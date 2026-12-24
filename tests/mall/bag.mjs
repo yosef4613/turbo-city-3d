@@ -30,14 +30,12 @@ try {
   const m0 = await ev(() => { const T = window.__TC3D, H = window.__B, s = H.m().plan().shops.find((q) => q.id === 'fishing'); H.m().walkTo(s.counter.x, s.counter.z, 0); T.step(3); T.input.tap('action'); T.step(2); return { m: H.m().menu(), money: T.api('economy').money() }; });
   let menu = m0.m; const seen = [];
   const pick = async (re) => { const i = menu ? menu.options.findIndex((o) => re.test(o)) : -1; if (i < 0) return null; const name = menu.options[i]; seen.push(name); await page.keyboard.press('Digit' + (i + 1)); await ev(() => window.__TC3D.step(3)); menu = await ev(() => window.__B.m().menu()); return name; };
-  await pick(/לקנות ציוד/); // כשיש דגים למכירה זו האפשרות האחרונה
   const BAIT = /^(פיתיון|תולע|דמוי)/;
-  for (let p = 0; p < 4 && menu && !menu.options.some((o) => BAIT.test(o)); p++) if (!(await pick(/^עוד…/))) break;
   const item = await pick(BAIT);
   ok('בחרו פיתיון בתפריט', !!item, seen.join(' → '));
   const a = await ev(() => { window.__TC3D.render(); return { money: window.__TC3D.api('economy').money(), bag: window.__B.m().bag().slice(-1)[0], open: !!document.querySelector('.tcui .choice.on') }; });
   ok('הכסף ירד, ומה שנבחר הוא מה שנקנה', a.money < m0.money && !!a.bag && !!item && item.startsWith(a.bag.item), JSON.stringify(a));
-  ok('התפריט נסגר אחרי הקנייה', !a.open);
+  ok('מסך הקנייה נשאר פתוח לעוד קניות, ו-E יוצא', a.open && (await (async () => { await page.keyboard.press('KeyE'); return ev(() => { window.__TC3D.step(3); return !document.querySelector('.tcui .choice.on') && !window.__B.m().menu(); }); })()));
   await ev(() => window.__B.secs(0.5)); ok('השקית נראית ביד מיד אחרי הקנייה', (await ev(() => window.__B.bag())) === true); await shot('1_after');
   const p0 = await ev(() => window.__B.pos()); await ev(async () => { window.__TC3D.input.hold('down'); await window.__B.secs(1); window.__TC3D.input.release('down'); }); const p1 = await ev(() => window.__B.pos());
   ok('הולכים במקשים אחרי הקנייה', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 0.5, JSON.stringify([p0, p1]));

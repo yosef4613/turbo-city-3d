@@ -13,8 +13,8 @@ try {
   await g.at(d.x + d.nx * 3, d.z + d.nz * 3, Math.atan2(-d.nx, d.nz)); await g.step(0.5, true); await g.down('KeyW');
   for (let i = 0; i < 90 && !(await I('inside')); i++) { await g.step(0.1, true); await g.page.waitForTimeout(120); if (i === 40) await g.up('KeyW'); } await g.up('KeyW'); await g.step(0.5, true);
   const openShop = async () => { const a = (await I('actions'))[0]; await I('walkTo', a.x, a.z); await g.step(0.4, true); await g.press('KeyF'); await g.step(0.3, true); return I('menu'); };
-  const find = async (re) => { await openShop(); for (let k = 0; k < 6; k++) { const m = await I('menu'); if (!m) return null; const i = m.options.findIndex((t) => re.test(t)); if (i >= 0) return { i, label: m.options[i] }; const n = m.options.findIndex((t) => /^עוד…/.test(t)); if (n < 0) return null; await g.press('Digit' + (n + 1)); await g.step(0.3, true); } return null; };
-  const buy = async (re) => { const q = await find(re); if (q) { await g.press('Digit' + (q.i + 1)); await g.step(0.3, true); } return q && q.label; };
+  const find = async (re) => { await ev(() => window.__TC3D.api('ui').closeChoice()); await openShop(); const m = await I('menu'), i = m ? m.options.findIndex((t) => re.test(t)) : -1; return i < 0 ? null : { i, label: m.options[i] }; }; // הכול במסך אחד
+  const buy = async (re) => { const q = await find(re); if (q) { if (q.i < 9) await g.press('Digit' + (q.i + 1)); else await ev((n) => { const c = document.querySelector(`.tcui .sh-card[data-opt="${n}"]`); if (!c.classList.contains('focus')) c.click(); c.click(); }, q.i); await g.step(0.3, true); } return q && q.label; };
   const close = async () => { await ev(() => { const m = window.__TC3D.api('city').inside().menu(); if (m) window.__TC3D.api('ui').closeChoice(m.id); }); await g.step(0.2, true); };
   const labels = [];
   for (const re of [/^רשת הרמה/, /^משקל דגים/, /^אפוד דייג/, /^קופסת ציוד/, /^צידנית לדגים/, /^חוט דיג/, /^חכת מצוף/, /^תולעת ים/]) { const q = await find(re); labels.push(q ? q.label : String(re)); if (out && /משקל/.test(String(re))) await g.shot(`${out}/shop.jpg`); await close(); }

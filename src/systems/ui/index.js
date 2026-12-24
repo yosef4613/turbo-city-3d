@@ -394,7 +394,7 @@ export default function create() {
     let used = false;
     if (help && help.key(e)) used = true;
     // חלון בחירה פתוח מתחת להפסקה / למפה / לטלפון: Enter והחצים שייכים לחלון שלמעלה, לא לתשובה שלא רואים (המספרים — גם כשהטלפון פתוח)
-    else if (menus.choiceOpen && !menus.isOpen && !fullmap.isOpen && (!phone.isOpen || !SWALLOW.has(code)) && menus.choiceKey(code)) used = true;
+    else if (menus.choiceOpen && !menus.isOpen && !fullmap.isOpen && (!phone.isOpen || (!menus.shop && !SWALLOW.has(code))) && menus.choiceKey(code, e)) used = true;
     else if (menus.isOpen) {
       // חלון המשבצות של מסך הפתיחה (src/ui/opening — "משחק חדש" / "טען משחק"): Esc / Backspace סוגרים אותו
       if ((code === 'Escape' || code === 'Backspace') && menus.kind === 'title' && !menus.sub && titlePanel()) { closeTitlePanel(); used = true; }
@@ -676,7 +676,7 @@ export default function create() {
 
   // ===== ה-api לפי החוזה =====
   const api = {
-    toast(text, opts = {}) { if (hud) hud.toast(text, opts); },
+    toast(text, opts = {}) { if (hud) hud.toast(text, opts); if (menus) menus.shopSay(text); }, // במסך הקנייה — גם בשורה שלמטה
     subtitle(who, text, ms = 3000) { subtitle(who, text, ms); },
     showObjective(text) { st.objective = text || null; if (hud) { if (text) hud.showObjective(text); else objFallback(); } },
     hideObjective() { st.objective = null; objFallback(); },
@@ -728,6 +728,8 @@ export default function create() {
       if (menus.choiceOpen && (id == null || menus.choiceId === id)) did = menus.closeChoice('api') || did;
       return did;
     },
+    /** נכנסים לחנות — ציורי המוצרים נטענים כבר עכשיו, ומסך הקנייה נפתח מלא ב-F הראשון */
+    preloadShop() { return menus ? menus.preloadShop() : undefined; },
     /** כמה מילים על המסך השחור של fade (null — מוחק) */
     fadeText(title, sub) {
       if (!fadeEl) return;
@@ -764,7 +766,7 @@ export default function create() {
         ctx, tok, pal, rootEl: root, objective: () => st.objective, storyNext: () => st.storyNext, storyHead: () => st.storyHead || 'הבא בסיפור', map: null, gpsEngine: null, test: !!ctx.test, params: ctx.params, nitroOn: false,
         busy: () => busy(), calm: () => calm(), cine: () => st.hudMode === 'cine', api: safe, emit: (t, p) => ctx.emit(t, p), settings: (k) => ctx.settings.get(k),
         time, chars: () => st.chars, char: resolveChar, chapters: () => st.chapters, stations: stationList,
-        playerPose: pose, district: (x, z) => safe('world', 'district', x, z),
+        playerPose: pose, money: () => safe('economy', 'money') || 0, district: (x, z) => safe('world', 'district', x, z),
         poi: (id) => safe('world', 'poi', id),
         setGps: (t, o) => setGps(t, o), gpsRoute: () => st.gps, gpsTarget: () => st.gps, allMarkers, policeBlips: (out) => safe('police', 'blips', out) || 0, openMap: () => openMap(false), closeMap: () => closeMap(), openPlaces: () => { openMap(false); fullmap.focusList(); },
         toast: (t, o) => hud.toast(t, o),
@@ -809,7 +811,7 @@ export default function create() {
       menus = createMenus(U);
       help = createHelp(U, () => ({
         mode: st.lastMode, menuKind: menus.isOpen ? menus.kind : null, menuSub: menus.isOpen && menus.sub, open: isOpen(), choice: menus.choiceOpen,
-        placeOpen: places ? places.openId() : null, nChoices: menus.choiceOpen ? menus.choiceEl.querySelectorAll('button').length : 0,
+        placeOpen: places ? places.openId() : null, nChoices: menus.choiceCount, shop: !!menus.shop,
         call: st.call ? (st.call.hands ? 'hands' : 'phone') : null, subOn: !!(subEl && subEl.classList.contains('on')),
         storyNext: st.storyNext, storyHead: st.storyHead, hud: st.hudMode,
       }));
@@ -952,6 +954,7 @@ export default function create() {
     snapshot: () => ({
       open: isOpen(),
       phoneApp: phone && phone.isOpen ? phone.app : null,
+      shop: menus && menus.shop ? menus.shop.state() : null, // מסך הקנייה הפתוח
       place: places ? places.nearId() : null,
       placeOpen: places ? places.openId() : null,
       menu: menus && menus.isOpen ? menus.screen : null,

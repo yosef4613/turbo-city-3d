@@ -70,7 +70,7 @@ export function createHelp(U, env) {
     const kmh = p ? Math.abs(p.kmh || 0) : 0;
     const vid = api('player', 'vehicle'), inCar = !!vid;
     const veh = vid ? api('vehicles', 'get', vid) : null; // (r6-bikes) על אופניים השורה שונה: בלי ניטרו ובלי רדיו
-    const s = { ctx: 'free', inCar, bike: !!veh && veh.type === 'bicycle', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
+    const s = { ctx: 'free', inCar, bike: !!veh && veh.type === 'bicycle', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
     if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
     else if (e.mode === 'menu') s.ctx = 'title';
     else if (e.open === 'map') s.ctx = 'map';
@@ -101,6 +101,7 @@ export function createHelp(U, env) {
     if (!s) { if (S.barKey !== '-') { S.barKey = '-'; S.barId = 'hidden'; bar.classList.remove('on'); } return; }
     const b = fk ? { id: 'fishing', keys: [...fk, ['F1', 'כל המקשים וההוראות', 'f1']] } : barFor(s);
     bar.classList.toggle('tut', !!(U.opening && U.opening.steps && U.opening.steps.on) && s.ctx !== 'phone' && s.ctx !== 'map' && s.ctx !== 'menu'); // בהדרכה — רק המקש החשוב ו-F1; השאר בכרטיס שלה
+    if (s.shop) b.keys = []; // במסך הקנייה המקשים כתובים במסך עצמו
     const key = b.id + '|' + b.keys.map((k) => k[0] + ':' + k[1]).join('|');
     if (key === S.barKey) return;
     S.barKey = key;

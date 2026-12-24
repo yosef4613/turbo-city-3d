@@ -1,18 +1,20 @@
 // תפריט קנייה של דברים שנשארים אצל יוסף (shared/belongings.js): תיקים — ביד, על הגב או בתא המטען; כלי בית — בבית. משותף לחנויות ברחוב ולקניון.
 // קונים פעם אחת; תיק שכבר יש — מחליפים בלי לשלם.
 import { belongings, byName } from '../../../shared/belongings.js';
+const ART = { case: 'case_', glasses: 'glassset', bread: 'breadbox' }; // סוגי הציור ב-ui/shop/art.js
+const CARRY = { hand: 'ביד, ובנסיעה בתא המטען', back: 'על הגב, ובנסיעה בתא המטען', roll: 'נגררת על גלגלים, ובנסיעה בתא המטען' };
 
-/** H: { open(menu), toast(text), buy(name, price) → true אם שולם, after?() — אחרי שהתיק ביד }. extra — עוד שורות */
-export function keepMenu(H, E, title, { page = 0, size = 7, extra = [] } = {}) {
-  const n = Math.ceil(E.items.length / size), held = belongings.held(), bag = E.keep === 'bags', done = () => { if (bag && H.after) H.after(); };
-  const opts = E.items.slice(page * size, page * size + size).map(([label, price]) => {
+/** H: { toast(text), buy(name, price) → true אם שולם, after?() — אחרי שהתיק ביד }. extra — עוד שורות */
+export function keepMenu(H, E, title, { extra = [] } = {}) {
+  const held = belongings.held(), bag = E.keep === 'bags', done = () => { if (bag && H.after) H.after(); };
+  const opts = E.items.map(([label, price]) => {
     const x = byName(label), has = belongings.has(x.id), on = held === x.id;
-    return { label: !has ? `${label} · ₪${price}` : !bag ? `${label} · כבר בבית` : on ? `${label} · אצלך עכשיו` : `${label} · כבר שלך, לקחת`, run: () => {
+    const item = { price, art: { kind: ART[x.kind] || x.kind, c: x.color, c2: x.trim }, state: !has ? null : !bag ? 'כבר בבית שלך' : on ? 'אצלך עכשיו' : 'כבר שלך', verb: has && bag && !on ? 'לקחת איתי' : null, note: bag ? CARRY[x.carry] : 'נשלח ישר לבית שלך' };
+    return { item, stay: !bag, label: !has ? `${label} · ₪${price}` : !bag ? `${label} · כבר בבית` : on ? `${label} · אצלך עכשיו` : `${label} · כבר שלך, לקחת`, run: () => {
       if (has) { if (bag && !on) { belongings.hold(x.id); H.toast(`${label} — אצלך`); done(); } else H.toast(bag ? 'התיק הזה כבר אצלך' : 'זה כבר בבית שלך'); return; }
-      if (!H.buy(label, price)) return;
+      if (!H.buy(label, price)) return false;
       belongings.own(x.id); H.toast(!bag ? 'נשלח הביתה — תראה אותו שם' : x.carry === 'back' ? 'התרמיל על הגב' : 'התיק ביד שלך'); done();
     } };
   });
-  if (n > 1) opts.push({ label: 'עוד…', run: () => H.open(keepMenu(H, E, title, { page: (page + 1) % n, size, extra })) });
-  return { title, opts: opts.concat(extra) };
+  return { title, opts: opts.concat(extra), shop: true, again: () => keepMenu(H, E, title, { extra }) };
 }

@@ -20,7 +20,7 @@ try {
     window.H = { T, A, I, W: () => A('player').wardrobe, prog: () => R().info.programs.length, mem: () => ({ ...R().info.memory }),
       mesh: () => { let m = null; A('render').scene().traverse((o) => { if (o.isSkinnedMesh && o.name === 'yosef') m = o; }); return m; }, count: () => { let c = 0; A('render').scene().traverse((o) => { if (o.name === 'yosef') c++; }); return c; },
       step: (k = 30) => { T.step(k); T.render && T.render(); },
-buy(id) { const x = W0().items().find((q) => q.id === id), cat = { shirt: 'חולצות', over: 'חליפות', trousers: 'מכנסיים', neck: 'עניבות', hat: 'כובעים', kippah: 'כיפות', glasses: 'משקפיים', hair: 'תספורת', beard: 'זקן' }[x.slot]; if (!I().openShop()) return null; const m0 = I().menu().options; if (cat && m0.some((o) => o.startsWith(cat))) I().choose(new RegExp('^' + cat)); let l = null; for (let k = 0; k < 4 && !(l = I().choose(new RegExp('^' + x.name))); k++) if (!I().choose(/^עוד…/)) break; return l; },
+buy(id) { const x = W0().items().find((q) => q.id === id), cat = { shirt: 'חולצות', over: 'חליפות', trousers: 'מכנסיים', neck: 'עניבות', hat: 'כובעים', kippah: 'כיפות', glasses: 'משקפיים', hair: 'תספורת', beard: 'זקן' }[x.slot]; if (!I().openShop()) return null; const m0 = I().menu().options; void m0; void cat; return I().choose(new RegExp('^' + x.name)); },
     };
     try { A('traffic').setDensity(0); } catch { /* */ } A('police').setEnabled && A('police').setEnabled(false); T.step(5); if (A('player').mode() === 'drive') { A('player').exit(); T.step(40); } A('economy').add ? A('economy').add(5000, 'test') : 0;
     document.querySelectorAll('.tcui').forEach((e) => { e.style.opacity = 0; });

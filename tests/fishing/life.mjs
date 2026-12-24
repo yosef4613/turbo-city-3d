@@ -46,7 +46,7 @@ const land = (id, extra = {}) => ev(([i, x]) => {
 const tp = (x, z, h = 0) => ev(([a, b, c]) => { window.__TC3D.api('player').teleport(a, b, c); window.__TC3D.step(90); }, [x, z, h]);
 const prompt = () => ev(() => { const e = document.querySelector('.tcui .prompt, .tcui .place-prompt'); return e ? e.textContent : ''; });
 const near = () => ev(() => window.__TC3D.api('ui').placeNear());
-const choiceText = () => ev(() => [...document.querySelectorAll('.tcui .choice.on .opts button, .tcui .on .opts button')].map((b) => b.textContent));
+const choiceText = () => ev(() => [...document.querySelectorAll('.tcui .choice.on [data-opt], .tcui .choice.on .opts button')].sort((a, b) => a.dataset.opt - b.dataset.opt).map((b) => b.textContent));
 const goStand = async (id) => {
   const s = await ev((i) => { const F = window.__TC3D.api('fishing'); const q = F.lifeTest.standAt(i); return q && { x: q.x, z: q.z, h: q.h }; }, id);
   await tp(s.x + Math.sin(s.h) * 0.85, s.z + Math.cos(s.h) * 0.85, -s.h);
@@ -152,7 +152,7 @@ try {
       await settle(200, 40);
       await key('KeyF', 6); await settle(200);
       const menu = await M('menu');
-      ok('בתפריט: למכור את הדגים, ולקנות ציוד', !!menu && menu.options[0].includes('למכור את הדגים') && menu.options.some((t) => t.includes('ציוד')), menu && menu.options.join(' | '));
+      ok('במסך הקנייה: למכור את הדגים, ולקנות חכה ופיתיון', !!menu && menu.options[0].includes('למכור את הדגים') && menu.options.some((t) => /^חכת/.test(t)) && menu.options.some((t) => /^תולעת/.test(t)), menu && menu.options.join(' | '));
       const value = await ev(() => window.__TC3D.api('fishing').quote(1)), m0 = await money();
       await key('Digit1', 30);
       ok('מחיר מלא בחנות', (await money()) - m0 === value, `${(await money()) - m0} / ${value}`);

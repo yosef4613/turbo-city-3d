@@ -4,6 +4,7 @@
 import { h, num, fmtMoney } from './dom.js';
 import { iconEl } from './icons.js';
 import { settingsSections } from './controls.js';
+import { createShopScreen, pricesIn } from './shop/index.js';
 import { createNav } from './nav.js';
 import { buildId } from '../../ui/version.js';
 
@@ -134,7 +135,8 @@ export function createMenus(U) {
 
   // ===== בחירה (משימות) =====
   const choiceEl = h('div', { class: 'choice glass' });
-  const CH = { id: null, opts: [], nav: createNav(), age: 0, x: 0, z: 0 };
+  const CH = { id: null, opts: [], nav: createNav(), age: 0, x: 0, z: 0, big: false };
+  const shop = createShopScreen(choiceEl, { money: () => U.money(), nav: CH.nav, answer: (i) => answer(i), close: () => closeChoice('closed') });
   // o.keep — החלטה בסיפור: נשארת פתוחה עד שעונים (או מתרחקים)
   function choice(id, question, options, o) {
     CH.id = id;
@@ -142,7 +144,12 @@ export function createMenus(U) {
     CH.age = 0;
     const p = U.playerPose && U.playerPose();
     CH.x = p ? p.x : 0; CH.z = p ? p.z : 0;
-    CH.opts = (options || []).map((o, i) => (typeof o === 'object' && o ? { id: o.id ?? i, label: o.label ?? o.text ?? String(o.id ?? i) } : { id: i, label: String(o) }));
+    CH.opts = (options || []).map((o, i) => (typeof o === 'object' && o ? { id: o.id ?? i, label: o.label ?? o.text ?? String(o.id ?? i), item: o.item } : { id: i, label: String(o) }));
+    // o.shop — מסך הקנייה הגדול, עם תמונות (shop/). 'auto' — רק כשיש כמה מחירים
+    const big = !!(o && o.shop && !CH.keep && (o.shop !== 'auto' || pricesIn(CH.opts) > 1));
+    if (CH.big && !big) shop.hide();
+    CH.big = big;
+    if (big) { choiceEl.classList.add('on'); shop.show(question || '', CH.opts); try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ } return; }
     choiceEl.replaceChildren(
       h('div', { class: 'q', text: question || '' }),
       h('div', { class: 'opts' }, ...CH.opts.map((o, i) => h('button', { class: 'btn tc-interactive', data: { nav: '1' }, on: { click: () => answer(i) } }, h('span', { class: 'keycap', text: String(i + 1) }), h('span', { text: o.label })))),
@@ -157,13 +164,15 @@ export function createMenus(U) {
     if (!o) return;
     const id = CH.id;
     CH.id = null;
-    choiceEl.classList.remove('on');
-    CH.nav.setScope(null);
+    if (!CH.big) hideChoice();
     U.emit('ui:choice', { id, choice: o.id, index: i, label: o.label });
+    if (CH.big && CH.id == null) hideChoice(); // החנות נשארה פתוחה (נפתחה שוב מיד אחרי הקנייה) — בלי הבהוב
   }
+  function hideChoice() { choiceEl.classList.remove('on'); CH.nav.setScope(null); if (CH.big) { CH.big = false; shop.hide(); } }
   // מקשים: מספר — תמיד; חצים / Enter — רק כשעומדים (בנסיעה הם של הנהיגה, R5-03)
-  function choiceKey(code) {
+  function choiceKey(code, e) {
     if (CH.id == null) return false;
+    if (CH.big) return shop.key(code, e);
     const m = /^(?:Digit|Numpad)([1-9])$/.exec(code);
     if (m) { answer(Number(m[1]) - 1); return true; }
     if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'Enter' || code === 'NumpadEnter') {
@@ -179,8 +188,7 @@ export function createMenus(U) {
     if (CH.id == null) return false;
     const id = CH.id;
     CH.id = null;
-    choiceEl.classList.remove('on');
-    CH.nav.setScope(null);
+    hideChoice();
     U.emit('ui:choice', { id, choice: null, index: -1, label: null, expired: true, reason: reason || 'closed' });
     return true;
   }
@@ -188,7 +196,8 @@ export function createMenus(U) {
     if (CH.id == null) return;
     CH.age += dt;
     const p = U.playerPose && U.playerPose();
-    if (CH.age > 20 && !CH.keep) closeChoice('timeout');
+    if (CH.big) shop.money();
+    if (CH.age > 20 && !CH.keep && !CH.big) closeChoice('timeout');
     else if (p && Math.hypot(p.x - CH.x, p.z - CH.z) > (CH.keep ? 25 : 150)) closeChoice('left');
   }
 
@@ -196,6 +205,10 @@ export function createMenus(U) {
     root, choiceEl, choice, choiceKey, closeChoice, choiceTick,
     get choiceOpen() { return CH.id != null; },
     get choiceId() { return CH.id; },
+    get choiceCount() { return CH.id != null ? CH.opts.length : 0; },
+    get shop() { return CH.id != null && CH.big ? shop : null; },
+    preloadShop: () => shop.load(),
+    shopSay(text) { if (CH.big) shop.say(text); },
     open(kind, screen) {
       M.kind = kind;
       M.stack = [];

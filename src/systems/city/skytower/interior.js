@@ -179,7 +179,7 @@ function enterTower({ ctx, V, start = 'lobby', t0, onExit }) {
   }
   function openMenu(id, title, opts) {
     S.menu = { id: 'skytower:' + id + ':' + Math.random().toString(36).slice(2, 6), opts };
-    call('ui', 'choice', S.menu.id, title, opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }]));
+    call('ui', 'choice', S.menu.id, title, opts.map((o, i) => ({ id: i, label: o.label, item: o.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'auto' });
   }
   const offChoice = ctx.on('ui:choice', (e) => {
     if (!S.menu || !e || e.id !== S.menu.id) return;

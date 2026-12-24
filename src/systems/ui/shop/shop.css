@@ -1,0 +1,58 @@
+/* מסך הקנייה הגדול (index.js): כל המסך כהה, ובאמצע לוח אטום — כרטיסים עם תמונות, ובצד הפרטים והכפתור */
+.tcui .choice.big { inset: 0; left: 0; bottom: 0; width: auto; padding: 0; transform: none; zoom: 1; display: flex; align-items: center; justify-content: center; background: rgba(4, 9, 14, 0.74); visibility: hidden; }
+.tcui .choice.big.on { visibility: visible; transform: none; }
+.tcui .sh-panel { zoom: var(--ui-k); width: min(1560px, calc(100vw / var(--ui-k) - 48px)); height: min(900px, calc(100vh / var(--ui-k) - 48px)); display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; background: #111d29; border: 1px solid var(--ui-edge-hi); box-shadow: var(--ui-shadow-lg); color: var(--tc-ink); }
+.tcui .choice.few .sh-panel { width: min(1180px, calc(100vw / var(--ui-k) - 48px)); height: min(620px, calc(100vh / var(--ui-k) - 48px)); }
+.tcui .sh-panel header { display: flex; align-items: center; gap: 18px; padding: 18px 26px; background: #0b1520; border-bottom: 1px solid var(--ui-edge); }
+.tcui .sh-panel h2 { flex: 1; margin: 0; font-size: 32px; font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tcui .sh-cash { font-size: 21px; color: var(--tc-mut); }
+.tcui .sh-cash .num { color: var(--tc-gold); font-weight: 800; font-size: 26px; }
+.tcui .sh-exit { display: flex; align-items: center; gap: 9px; padding: 9px 16px; border-radius: 12px; border: 1px solid var(--ui-edge-hi); background: var(--ui-hi); font-size: 20px; font-weight: 600; cursor: pointer; }
+.tcui .sh-exit:hover { background: var(--ui-hi-2); }
+.tcui .sh-body { flex: 1; min-height: 0; display: flex; }
+.tcui .sh-list { flex: 1; min-width: 0; overflow-y: auto; padding: 18px 24px 24px; scrollbar-width: thin; scrollbar-color: #3b5165 transparent; }
+.tcui .sh-list h4 { margin: 18px 2px 10px; font-size: 21px; font-weight: 700; color: var(--tc-gold); }
+.tcui .sh-list h4:first-child { margin-top: 0; }
+.tcui .sh-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.tcui .sh-grid + .sh-grid { margin-top: 14px; }
+/* מכירת הדגים — כרטיס רחב ונמוך, כדי שמתחתיו ייכנסו יותר מוצרים */
+.tcui .sh-card.wide { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 20px; padding: 0 0 0 26px; text-align: right; }
+.tcui .sh-card.wide .pic { width: 150px; flex: none; }
+.tcui .sh-card.wide .nm { justify-content: flex-start; font-size: 25px; }
+.tcui .sh-card.wide .pr { font-size: 29px; }
+.tcui .sh-card.wide .n { right: 9px; }
+.tcui .choice.few .sh-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tcui .sh-card { position: relative; display: flex; flex-direction: column; align-items: stretch; padding: 0 0 11px; border-radius: 14px; border: 2px solid transparent; background: #1b2b3a; color: inherit; font: inherit; text-align: center; cursor: pointer; overflow: hidden; outline: none; scroll-margin: 50px 0 20px; }
+.tcui .sh-card:hover { background: #223548; }
+.tcui .sh-card.focus { border-color: var(--tc-gold); background: #26394c; box-shadow: 0 0 0 3px var(--ui-gold-glow); }
+.tcui .sh-card .pic, .tcui .sh-panel aside .big { display: block; aspect-ratio: 4 / 3; background: radial-gradient(circle at 50% 42%, #f3f7f8 0%, #cfdae0 62%, #a9bac5 100%); }
+.tcui .sh-card canvas, .tcui .sh-panel aside canvas { display: block; width: 100%; height: 100%; }
+.tcui .sh-card .nm { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 50px; padding: 7px 8px 3px; font-size: 19px; line-height: 1.2; font-weight: 600; }
+.tcui .sh-card .pr { font-size: 23px; font-weight: 800; color: var(--tc-gold); }
+.tcui .sh-card .pr.gain { color: #7fe0a0; }
+.tcui .sh-card .st { font-size: 17px; line-height: 27px; font-weight: 600; color: #8fd8ac; padding: 0 6px; }
+.tcui .sh-card .go { font-size: 17px; line-height: 27px; color: var(--tc-mut); }
+.tcui .sh-card.own .pic { filter: saturate(0.55) brightness(0.86); }
+.tcui .sh-card.dear .pr { color: #ff9a8c; }
+.tcui .sh-card .n { position: absolute; top: 7px; right: 7px; min-width: 25px; height: 25px; border-radius: 7px; background: rgba(11, 21, 32, 0.72); color: #fff; font-size: 16px; line-height: 25px; font-weight: 700; text-align: center; }
+.tcui .sh-card .cnt { position: absolute; top: 7px; left: 7px; padding: 0 8px; height: 25px; border-radius: 7px; background: #1f7a4a; color: #fff; font-size: 15px; line-height: 25px; font-weight: 700; }
+.tcui .sh-panel aside { width: 400px; flex: none; display: flex; flex-direction: column; padding: 22px 24px; background: #0e1925; border-right: 1px solid var(--ui-edge); overflow-y: auto; }
+.tcui .sh-panel aside .big { width: 100%; border-radius: 16px; overflow: hidden; flex: none; }
+.tcui .sh-panel aside h3 { margin: 18px 0 6px; font-size: 28px; line-height: 1.2; font-weight: 800; }
+.tcui .sh-panel aside p { margin: 0 0 6px; font-size: 20px; line-height: 1.4; color: #cdd9e2; }
+.tcui .sh-panel aside .nt { color: #a8d8f0; }
+.tcui .sh-panel aside .hv { color: #8fd8ac; font-weight: 700; margin: 0 0 4px; }
+.tcui .sh-panel aside .grow { flex: 1; }
+.tcui .sh-panel .cost { font-size: 38px; font-weight: 800; color: var(--tc-gold); margin-bottom: 12px; }
+.tcui .sh-panel .cost:empty { display: none; }
+.tcui .sh-panel .cost.gain { color: #7fe0a0; }
+.tcui .sh-panel .cost.short { color: #ff9a8c; }
+.tcui .sh-buy { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 64px; padding: 8px 14px; border-radius: 15px; background: linear-gradient(180deg, #ffd766, #e9ab22); color: #1b1503; font-size: 25px; font-weight: 800; text-align: center; cursor: pointer; }
+.tcui .sh-buy:hover { filter: brightness(1.07); }
+.tcui .sh-buy.off { background: #2a3b4b; color: #b9c7d2; }
+.tcui .sh-buy .keycap { background: rgba(0, 0, 0, 0.72); color: #fff; font-size: 19px; }
+.tcui .sh-panel footer { display: flex; align-items: center; gap: 26px; min-height: 58px; padding: 8px 26px; background: #0b1520; border-top: 1px solid var(--ui-edge); font-size: 18px; }
+.tcui .sh-panel footer .dim { color: var(--tc-mut); }
+.tcui .sh-msg { flex: 1; text-align: left; font-size: 20px; font-weight: 700; color: #ffe08a; opacity: 0; }
+.tcui .sh-msg.on { opacity: 1; animation: sh-msg 0.3s var(--tc-ease); }
+@keyframes sh-msg { from { transform: translateY(8px); opacity: 0; } }
