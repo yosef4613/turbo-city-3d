@@ -149,10 +149,13 @@ export function buildStreets({ world, env, atlas }) {
 
   // ---------- המאגר ----------
   const slots = new Array(POOL_N).fill(null);
+  const drawn = new Array(POOL_N).fill(null); // הטקסט שצויר אחרון בכל תא (stats().wrong — לבדיקה tests/city/street_signs.mjs)
   const setRefs = (t, uv) => { for (const r of t.refs) { setQuadUV(r.c.uv, r.at, uv); r.c.dirty = true; } };
   function drawText(t) {
     const S = STYLE[t.style];
+    const at = t.slot;
     return (g, w, h) => {
+      drawn[at] = t.key;
       g.fillStyle = S.bg; g.fillRect(0, 0, w, h);
       g.strokeStyle = S.rim; g.lineWidth = 2; g.strokeRect(3, 3, w - 6, h - 6);
       say(g, t.str, w / 2, h / 2 + 1, w - 22, 30, S.fg, 'center', t.style === 'place' ? 600 : 700);
@@ -180,22 +183,22 @@ export function buildStreets({ world, env, atlas }) {
     gen++;
     for (let i = 0; i < nWant; i++) wantArr[i].keep = gen;
     // שחרור
-    for (let i = 0; i < POOL_N; i++) { const t = slots[i]; if (t && t.keep !== gen) { slots[i] = null; t.slot = -1; setRefs(t, blank[t.style]); } }
+    for (let i = 0; i < POOL_N; i++) { const t = slots[i]; if (t && t.keep !== gen) { slots[i] = null; t.slot = -1; if (t.job) { t.job.drop = true; t.job = null; } setRefs(t, blank[t.style]); } }
     // הקצאה
     let si = 0;
     for (let wi = 0; wi < nWant; wi++) {
       const t = wantArr[wi];
-      if (t.slot >= 0) continue;
+      if (t.slot >= 0) { if (t.job) t.job.prio = 2 + t.d / 1000; continue; } // עוד בתור: העדיפות לפי המרחק עכשיו, לא לפי הרגע שנכנס לטווח
       while (si < POOL_N && slots[si]) si++;
       if (si >= POOL_N) break;
       slots[si] = t; t.slot = si; assigned++;
       const cell = poolCell(si), mine = si;
-      atlas.paint(cell, drawText(t), 2 + t.d / 1000, () => { if (t.slot === mine) setRefs(t, atlas.uv(cell, 1)); });
+      t.job = atlas.paint(cell, drawText(t), 2 + t.d / 1000, () => { t.job = null; if (t.slot === mine) setRefs(t, atlas.uv(cell, 1)); });
     }
   }
   return {
     object: group,
-    stats: () => ({ poles: poles.length, places: placed, ofPlaces: places.length, streets: new Set(poles.flatMap((p) => [p.s1, p.s2]).filter(Boolean)).size, districts: poles.filter((p) => p.district).length, chunks: chunks.size, inPool: slots.filter(Boolean).length, assigned, tris: [...chunks.values()].reduce((n, c) => n + c.mesh.geometry.attributes.position.count / 3, 0) }),
+    stats: () => ({ poles: poles.length, places: placed, ofPlaces: places.length, streets: new Set(poles.flatMap((p) => [p.s1, p.s2]).filter(Boolean)).size, districts: poles.filter((p) => p.district).length, chunks: chunks.size, inPool: slots.filter(Boolean).length, assigned, wrong: slots.reduce((l, t, i) => (t && drawn[i] && drawn[i] !== t.key ? [...l, `${t.str} ← ${drawn[i]}`] : l), []), tris: [...chunks.values()].reduce((n, c) => n + c.mesh.geometry.attributes.position.count / 3, 0) }),
     frame(dt, cam, night) {
       mat.emissiveIntensity = 0.05 + 0.35 * night;
       for (const c of chunks.values()) c.mesh.visible = Math.hypot(c.cx - cam.x, c.cz - cam.z) < SHOW;

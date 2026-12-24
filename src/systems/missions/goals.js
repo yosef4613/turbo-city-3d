@@ -25,8 +25,10 @@ export function autoHelp(i) {
   if (s.type === 'follow') return 'שומרים מרחק: לא קרוב מדי, ולא לאבד אותו מהעין';
   if (s.type === 'stunt') return 'G מעביר לנקודת התנופה. משם גז מלא, ישר לאמצע הרמפה';
   if (where) return `${where}. המסלול מסומן במפה (M)`;
-  if (/^F /.test(i.objective || '')) return 'עמוד קרוב, מול הסימן הצהוב, ולחץ F';
-  if (/^[A-Z] /.test(i.objective || '')) return `לחץ ${i.objective[0]} כאן, בלי לזוז`; // m01.s8: R מדליק את הרדיו
+  // "R — הדלק את הרדיו" בתוך הרכב: המקש של השלב עצמו, לא "עמוד מול הסימן ולחץ F"
+  const k = /^([A-Z]) (?:— )?(.*)/.exec(i.objective || '');
+  if (k && (k[1] !== 'F' || p.vid)) return `לחץ ${k[1]}: ${k[2].replace(/^החזק: /, '')}`;
+  if (k) return 'עמוד קרוב, מול הסימן הצהוב, ולחץ F';
   return '';
 }
 

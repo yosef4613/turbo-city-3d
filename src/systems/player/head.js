@@ -61,11 +61,27 @@ const s8 = (c) => S8[(c <= 0 ? 0 : c >= 1 ? 1 : c) * 4096 | 0];
 
 // מפת הראש של דמות אחת
 const TEXC = new Map(); // מפתח מראה → {tex, n}
-export function* headTextureSteps(F, S) {
+// px — הפיקסלים כבר חושבו ב-Worker (core/interior_jobs.js 'npc.all'); בלי — מחושבים כאן, בצעדים
+export function* headTextureSteps(F, S, px = null) {
   const key = JSON.stringify([F.skin, F.hairC, F.browC, F.beardC, F.hair, F.beard, F.brow, F.age, F.wrinkles, F.child, S]);
   const hit = TEXC.get(key);
   if (hit) { hit.n++; return hit.tex; }
   yield;
+  const D = px || (yield* headPixels(F, S));
+  // דמות זהה נבנתה בין הצעדים
+  const twin = TEXC.get(key);
+  if (twin) { twin.n++; return twin.tex; }
+  const tex = new THREE.DataTexture(D, S, S, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.anisotropy = 2;
+  tex.name = 'human-face'; tex.needsUpdate = true;
+  tex.userData = { key };
+  TEXC.set(key, { tex, n: 1 });
+  return tex;
+}
+// הפיקסלים של מפת הראש — חישוב טהור (רץ גם ב-Worker)
+export function* headPixels(F, S) {
   const M = masksOf(S), n = S * S;
   const D = new Uint8Array(n * 4);
   const skin = F.skin, hair = F.hairC, brow = F.browC, bc = F.beardC;
@@ -128,17 +144,7 @@ export function* headTextureSteps(F, S) {
     const q = o * 4;
     D[q] = s8(r); D[q + 1] = s8(g); D[q + 2] = s8(b); D[q + 3] = clamp(rough, 0.2, 1) * 255;
   }
-  // דמות זהה נבנתה בין הצעדים
-  const twin = TEXC.get(key);
-  if (twin) { twin.n++; return twin.tex; }
-  const tex = new THREE.DataTexture(D, S, S, THREE.RGBAFormat, THREE.UnsignedByteType);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true;
-  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.anisotropy = 2;
-  tex.name = 'human-face'; tex.needsUpdate = true;
-  tex.userData = { key };
-  TEXC.set(key, { tex, n: 1 });
-  return tex;
+  return D;
 }
 export function releaseHeadTexture(tex) {
   const e = tex && tex.userData && TEXC.get(tex.userData.key);

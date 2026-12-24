@@ -35,11 +35,13 @@ export function createLeaves(places, env, add) {
   const list = []; for (const pl of places) for (const d of pl.doors) if (!d.hidden && d.draw !== false) { const y = d.y ?? env.H(d.wx + d.nx * 1.2, d.wz + d.nz * 1.2), a = Math.atan2(-d.nx, d.nz); for (const s of [-1, 1]) list.push({ d, s, y, a, h: d.kind === 'bay' ? 3.5 : 2.62 }); }
   if (!list.length) return null;
   const geo = new THREE.BoxGeometry(1, 1, 0.05), mat = new THREE.MeshStandardMaterial({ color: 0x9fc4d4, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.55 }); mat.name = 'rooms-entrance-leaf';
-  const im = new THREE.InstancedMesh(geo, mat, 24), o = new THREE.Object3D(); im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = im.receiveShadow = false; im.userData.shadow = false; im.userData.tcShadowSet = true; im.name = 'rooms-entrance-leaves'; add(im);
-  let key = '';
+  const im = new THREE.InstancedMesh(geo, mat, 24), o = new THREE.Object3D(); im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = im.receiveShadow = false; im.userData.shadow = false; im.userData.tcShadowSet = true; im.name = 'rooms-entrance-leaves'; im.renderOrder = 3; add(im); // אחרי התמונה של הפנים (shared/see_through.js: 2.5)
+  let key = '', rest = 0;
   return {
     update(x, z, held) {
-      let n = 0, k = ''; for (const l of list) { if (Math.abs(l.d.wx - x) > 60 || Math.abs(l.d.wz - z) > 60 || n >= 24) continue; let am = l.d.wd ? l.d.wd.amount || 0 : 0; if (held && held.length) for (const q of held) if (q.d === l.d) am = Math.max(am, Math.min(1, l.hk = Math.min(1, (l.hk || 0) + 0.05))); if (!held || !held.length) l.hk = 0; k += l.d.id + am.toFixed(2); l.am = am; n++; }
+      if (rest > 0 && !(held && held.length)) { rest--; return; }
+      let n = 0, k = '', any = false; for (const l of list) { if (!any && Math.abs(l.d.wx - x) < 80 && Math.abs(l.d.wz - z) < 80) any = true; if (Math.abs(l.d.wx - x) > 60 || Math.abs(l.d.wz - z) > 60 || n >= 24) continue; let am = l.d.wd ? l.d.wd.amount || 0 : 0; if (held && held.length) for (const q of held) if (q.d === l.d) am = Math.max(am, Math.min(1, l.hk = Math.min(1, (l.hk || 0) + 0.05))); if (!held || !held.length) l.hk = 0; k += l.d.id + am.toFixed(2); l.am = am; n++; }
+      if (!any) rest = 8; // אין כנף עד 80 מ'
       if (k === key) return; key = k; im.visible = n > 0; if (!n) return; n = 0;
       for (const l of list) { if (Math.abs(l.d.wx - x) > 60 || Math.abs(l.d.wz - z) > 60 || n >= 24) continue; const e = l.am * l.am * (3 - 2 * l.am), w = l.d.halfW, u = l.s * (w / 2 + e * w * 0.94); o.position.set(l.d.wx + Math.cos(l.a) * u + l.d.nx * (0.17 + e * 0.05), l.y + l.h / 2, l.d.wz + Math.sin(l.a) * u + l.d.nz * (0.17 + e * 0.05)); o.rotation.y = -l.a; o.scale.set(w - 0.03, l.h, 1); o.updateMatrix(); im.setMatrixAt(n++, o.matrix); }
       im.count = n; im.instanceMatrix.needsUpdate = true;

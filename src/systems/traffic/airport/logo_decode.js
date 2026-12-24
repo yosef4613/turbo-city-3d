@@ -5,7 +5,11 @@ import { texture } from '../../../../quarry/brands/rects.js';
 
 let W = null, seq = 0;
 const waits = new Map();
+// נסגר אחרי 4 שנ' בלי עבודה (הזיכרון שלו משתחרר), ונפתח שוב בבקשה הבאה
+let idle = 0;
+function rest() { clearTimeout(idle); idle = setTimeout(() => { if (waits.size) rest(); else if (W) { W.terminate(); W = null; } }, 4000); }
 function worker() {
+  if (W !== false) rest();
   if (W !== null) return W;
   try {
     if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function') throw new Error('אין Worker');
@@ -15,10 +19,15 @@ function worker() {
   } catch { W = false; }
   return W;
 }
+const IN_WORKER = typeof document === 'undefined'; // 'airport.row' (core/interior_jobs.js): כבר ב-Worker — מפענחים כאן, בלי Worker נוסף
+function newCanvas(w, h) {
+  if (IN_WORKER) return new OffscreenCanvas(w, h);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; return c;
+}
 function mainThread(part, mode, max) {
   const src = texture(part), w = src.width, h = src.height;
   if (mode === 'ink') {
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const c = newCanvas(w, h);
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0);
     const img = g.getImageData(0, 0, w, h), d = img.data;
     for (let i = 0; i < d.length; i += 4) { const dist = 255 - Math.min(d[i], d[i + 1], d[i + 2]); d[i + 3] = Math.round(d[i + 3] * Math.max(0, Math.min(1, (dist - 7) / 48))); }
@@ -26,12 +35,12 @@ function mainThread(part, mode, max) {
     return { bmp: c, w, h };
   }
   const s = Math.min(1, (max || 1024) / Math.max(w, h));
-  const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
+  const c = newCanvas(Math.round(w * s), Math.round(h * s));
   c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
   return { bmp: c, w: c.width, h: c.height };
 }
 export function decodeLogo(part, mode = 'trim', max = 1024) {
-  const w = worker();
+  const w = IN_WORKER ? null : worker();
   if (!w) return Promise.resolve().then(() => mainThread(part, mode, max));
   const key = ++seq;
   return new Promise((resolve, reject) => { waits.set(key, { resolve, reject }); w.postMessage({ key, logo: part, mode, max }); })

@@ -282,7 +282,8 @@ export const ambulance = {
     if ((st.phase === 'drive' || st.phase === 'transport') && p.vid && st.sirenVid !== p.vid) { st.sirenVid = p.vid; E.api('vehicles').setSiren(p.vid, true); }
     if (st.phase === 'drive') {
       if (!st.pick) return 'done';
-      if (av && st.lie && D(av, st.lie) <= 13 && av.kmh < 3) {
+      // גם מי שעצר בתוך העיגול המסומן (סביב מרכז הכביש) בנתיב הנגדי של שדרה: שם הפצוע רחוק יותר מ-13 מ', וקודם לא קרה כלום
+      if (av && st.lie && (D(av, st.lie) <= 13 || D(av, st.pick) <= 13) && av.kmh < 3) {
         st.phase = 'load'; st.lt = 0; st.loadPos = { x: av.x, z: av.z };
         ambulance.siren(E, false); st.sirenVid = null;
         E.emit('job:ambulance-load', { state: 'start', call: s.call });
