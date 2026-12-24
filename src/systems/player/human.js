@@ -12,12 +12,12 @@ import { clothUv } from './cloth_data.js';
 import { HEAD_GRIDS, FACE_S } from './human_prep.js';
 import { buildHead, headTextureSteps, headPixels, releaseHeadTexture, HEAD_O } from './head.js';
 import { takeMaterial, giveMaterial } from './human_mat.js';
-import { addAccessories } from './npc/acc.js';
+import { addAccessories, headset } from './npc/acc.js';
 
 const TAU = Math.PI * 2;
 // רמות הפירוט: 0 — קרוב (עד ~14 מ'), 1 — רחוק, 'y' — יוסף (הראש צפוף יותר)
 export const QUALITY = {
-  y: { torso: 26, arm: 12, leg: 12, head: HEAD_GRIDS.y, eye: true, hand: 2, detail: true, S: FACE_S, shoe: 8, neck: 12 },
+  y: { torso: 26, arm: 12, leg: 12, head: HEAD_GRIDS.y, eye: true, hand: 2, detail: true, S: FACE_S, shoe: 8, neck: 12, phones: true },
   0: { torso: 20, arm: 10, leg: 10, head: HEAD_GRIDS[0], eye: true, hand: 1, detail: true, S: FACE_S, shoe: 6, neck: 10 },
   1: { torso: 14, arm: 7, leg: 7, head: HEAD_GRIDS[1], eye: false, hand: 0, detail: false, S: FACE_S, shoe: 6, neck: 8 },
 };
@@ -711,8 +711,12 @@ function* buildGeometry(L, F, q) {
 
   mark('אביזרים'); yield;
   if (kid) scaleHead(bld, head, 1 + 0.24 * kid);
+  // האוזניות של יוסף (מכונה 92) — אחרונות באינדקס: מוצגות ומוסתרות ב-setDrawRange (character.js), בלי קריאת ציור, חומר או הידור
+  const bare = bld.idx.length;
+  if (q.phones) headset({ bld, B, C, q, head }, { behind: true, accent: lin('#f5b700') });
   const pivots = head.pivots;
   const geometry = bld.build();
+  if (q.phones) { geometry.userData.bare = bare; geometry.setDrawRange(0, bare); }
   return { geometry, pivots, headTop: head.top, parts };
 }
 

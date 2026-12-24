@@ -87,7 +87,7 @@
    "steps": [
     {"id": "m17.s1", "type": "drive_to", "hint": "הגע לשער הנמל", "poi": "port_gate", "radius": 40},
     {
-     "id": "m17.s2", "type": "tail", "hint": "עקוב אחרי המשאית הכחולה", "help": "שמור 50–120 מטר. מאחורי רכב אחר או בניין הוא לא רואה אותך",
+     "id": "m17.s2", "onDrop": {"kind": "scene", "lines": [{"id": "m17.30", "char": "yoni", "text": "נפל לו ארגז! ריק!"}, {"id": "m17.31", "char": "yosef", "text": "הוא לא עצר."}, {"id": "m17.32", "char": "yoni", "text": "אצל זאב עוצרים גם בשביל בורג."}]}, "type": "tail", "hint": "עקוב אחרי המשאית הכחולה", "help": "שמור 50–120 מטר. מאחורי רכב אחר או בניין הוא לא רואה אותך",
      "target": {"car": "mm_truck", "route": [{"x": 1362, "z": 2802, "approx": true, "near": "port_gate", "label": "בתוך הנמל"}, "port_gate", "ring_road_south", {"x": 1000, "z": 1420, "approx": true, "near": "marina", "label": "הכביש למרינה"}, "marina"]},
      "stopAt": 0.52, "cutAt": 0.33,
      "say": {"kind": "call", "lines": [

@@ -28,7 +28,7 @@ const rows = new Map(), row = (m, o) => rows.set(m, { ...(rows.get(m) || {}), ..
 const bad = []; const a = num(FROM), z = num(UPTO);
 for (let n = a; n <= z; n++) row(id(n), { ok: false, note: 'לא הגיעה' });
 if (a <= 10) {
-  const { txt } = await run('ch12', ['tests/missions/ch12_play.mjs', '--no-build', ...(a === 1 ? ['--newgame'] : ['--from=' + FROM]), '--upto=' + id(Math.min(z, 10)), '--shots'], { TC3D_SHOTS: path.join(OUT, 'ch12') });
+  const { txt } = await run('ch12', ['tests/missions/ch12_play.mjs', '--no-build', ...(a === 1 ? ['--newgame'] : ['--from=' + FROM, '--flow']), '--upto=' + id(Math.min(z, 10)), '--shots'], { TC3D_SHOTS: path.join(OUT, 'ch12') });
   let cur = '', jump = {};
   for (const l of txt.split('\n')) {
     let m = /^— (m\d\d): מתחילים/.exec(l); if (m) cur = m[1];

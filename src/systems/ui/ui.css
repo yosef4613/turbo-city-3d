@@ -142,6 +142,8 @@
 .tcui .radio .st { font-weight: 700; font-size: var(--tc-fs-md); color: var(--tc-ink); display: flex; align-items: center; gap: 8px; }
 .tcui .radio .st .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--st, var(--tc-gold)); box-shadow: 0 0 8px var(--st, var(--tc-gold)); will-change: opacity; animation: tcui-onair 1.6s ease-in-out infinite; }
 @keyframes tcui-onair { 50% { opacity: 0.35; } }
+.tcui .radio .hp { display: none; line-height: 0; }
+.tcui .radio.head .hp { display: inline-flex; }
 .tcui .radio .fq { grid-column: 2; grid-row: 1 / span 2; align-self: center; font: 700 var(--tc-fs-lg) var(--tc-font-num); color: var(--st, var(--tc-gold)); opacity: 0.9; }
 .tcui .radio .song { font-size: var(--tc-fs-sm); color: var(--tc-mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tcui .radio .song b { color: var(--tc-ink); font-weight: 500; }

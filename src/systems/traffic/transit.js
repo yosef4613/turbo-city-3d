@@ -509,7 +509,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   // אוניית הנוסעים "כוכב הים" וספינת הרכבים "גלי הכרמל" (חולפות בים), המכמורות "הדולפין" ו"הכריש" וסירת הדייגים,
   // המעבורת לאי, הגוררות "עוז", "איתן" ו"גבור" שמלוות את האוניות הגדולות פנימה והחוצה, וסירת הנתב.
   let atlas = null;
-  const shipAtlas = () => createShipAtlas({ getRenderer: (ctx.sync ?? ctx.test) ? null : () => ctx.api('render').renderer() });
+  const shipAtlas = () => createShipAtlas({ getRenderer: (ctx.sync ?? ctx.test) && !ctx.params.has('run') ? null : () => ctx.api('render').renderer() });
   function shipMesh(kind, name, liv) {
     if (!atlas) atlas = shipAtlas();
     const q = buildShipQ(kind, name, atlas, liv || 0);
@@ -588,16 +588,16 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       const r = mk('roro', 'גלי הכרמל', [{ kind: 'move', path: pr, v: sp.cargo }, { kind: 'away', t: 300 }], 0); r.s = pr.L * 0.1;
     }
     if (fi) {
-      const out = P(fi.pts), back = P(fi.pts.slice().reverse());
-      const fishPh = (vk) => [
+      // כל סירת דיג עוצרת במקום משלה מול המזח (off — מ' לפניו): המזח עצמו של המעבורת. קודם שלושתן והמעבורת עגנו באותה נקודה, זו בתוך זו
+      const fishPh = (vk, off) => { const [a, b] = fi.pts, k = off / Math.hypot(b[0] - a[0], b[1] - a[1]), pts = [[a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], ...fi.pts.slice(1)], out = P(pts), back = P(pts.slice().reverse()); return [
         { kind: 'move', path: out, v: sp.fishing * vk },
         { kind: 'away', t: 120 },
         { kind: 'move', path: back, v: sp.fishing * vk, slow: 1 },
         { kind: 'dock', t: 80 },
-      ];
-      mk('trawl', 'הדולפין', fishPh(1), 0);
-      const k2 = mk('trawl', 'הכריש', fishPh(0.95), 1); k2.ph = 2; k2.s = back.L * 0.3;
-      const k3 = mk('fish', 'שושנת הים', fishPh(1.1), 0); k3.ph = 0; k3.s = out.L * 0.5;
+      ]; };
+      mk('trawl', 'שחף הים', fishPh(1, 45), 0);
+      const k2 = mk('trawl', 'הכריש', fishPh(0.95, 80), 1); k2.ph = 2; k2.s = k2.phases[2].path.L * 0.3;
+      const k3 = mk('fish', 'שושנת הים', fishPh(1.1, 112), 0); k3.ph = 0; k3.s = k3.phases[0].path.L * 0.5;
     }
     for (const f of S.ferry || []) {
       const P0 = P(f.pts), P1 = P(f.pts.slice().reverse());

@@ -139,11 +139,11 @@ try {
       const T = window.__TC3D;
       const m = T.api('render').scene().getObjectByName('yosef');
       const groups = m ? m.geometry.groups.length : 0;
-      const tris = m ? m.geometry.index.count / 3 : 0;
+      const n = m ? m.geometry.index.count : 0, bare = m && m.geometry.userData.bare ? m.geometry.userData.bare : n, tris = bare / 3, phones = (n - bare) / 3; // האוזניות מוסתרות (setDrawRange) ונספרות לחוד
       // זמן update של השחקן (בערך): צעדים ברגל
       const t0 = performance.now(); T.input.hold('up'); T.step(300); T.input.clear();
       const ms = (performance.now() - t0) / 300;
-      return { groups, tris, ms, statuses: T.statuses(), contract: T.contract() };
+      return { groups, tris, phones, ms, statuses: T.statuses(), contract: T.contract() };
     });
     runs.push({ o, extra, errors });
     await page.close();
@@ -168,7 +168,7 @@ try {
   ok('flyover → cut → כבוי', o.fly === true && o.flyMode === 'cut' && o.flyOff === 'foot');
   for (const ev of ['player:exit-vehicle', 'player:enter-vehicle', 'player:jump', 'player:camera']) ok('אירוע ' + ev, o.events.includes(ev));
   ok('דטרמיניסטי (שתי ריצות זהות)', JSON.stringify(A.o) === JSON.stringify(B.o));
-  ok('הדמות: ≤ 10 אלף משולשים, ≤ 4 חומרים', A.extra.tris <= 10000 && A.extra.groups <= 4, `${A.extra.tris} משולשים, ${A.extra.groups} חומרים`);
+  ok('הדמות: ≤ 10 אלף משולשים, ≤ 4 חומרים; האוזניות עד 400', A.extra.tris > 0 && A.extra.tris <= 10000 && A.extra.phones > 0 && A.extra.phones <= 400 && A.extra.groups <= 4, `${A.extra.tris} משולשים, אוזניות ${A.extra.phones}, ${A.extra.groups} חומרים`);
   ok('המערכת במצב ok והחוזה מלא', A.extra.statuses.player === 'ok' && Object.keys(A.extra.contract).length === 0, JSON.stringify(A.extra.contract));
   console.log(`  (צעד סימולציה מלא ברגל — כל המערכות: ${A.extra.ms.toFixed(3)} מ"ש)`);
   ok('אין שגיאות בקונסול', A.errors.length + B.errors.length === 0, A.errors.concat(B.errors).slice(0, 3).join(' | '));
