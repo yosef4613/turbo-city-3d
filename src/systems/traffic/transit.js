@@ -668,7 +668,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     }
     const dx = tx - sh.x, dz = tz - sh.z, dist = Math.hypot(dx, dz);
     const vmax = sh.kind === 'pilot' ? 11 : 8;
-    const v = Math.min(vmax, dist * 0.6);
+    const v0 = Math.min(vmax, dist * 0.6), v = v0 > 0.05 ? v0 * yieldK(sh, v0, dt) : v0;
     let want = dist > 6 ? Math.atan2(dx, -dz) : th;
     const dh = Math.atan2(Math.sin(want - sh.h), Math.cos(want - sh.h));
     sh.h += Math.max(-0.5 * dt, Math.min(0.5 * dt, dh));
@@ -882,7 +882,43 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   }
   let wakeVid = null, wakeBoat = null;
   const wakeP = { x: null, z: null, h: 0, t: 0 };
+  // ---------- הסירה של השחקן לפני אונייה: צפירה, האטה ועצירה ----------
+  // שומרים מרחק לפי המהירות; נוגעים — עומדים. אחרי 12 שנ' (מי שחונה בדרך) ממשיכים לאט, והחרטום מזיז אותו הצידה (vehicles hitShips)
+  const pb = { on: false, anch: false, vid: null, boat: false, x: 0, z: 0, len: 6 }, _pb = {};
+  // דיג מהסירה: השחקן על הסיפון ולא נוהג — הסירה שמתחתיו (נקודות הדיג רחוקות מהנתיבים, אבל עם ההגה עוגנים בכל מקום)
+  let deckT = 0;
+  function readDeck(dt) {
+    if ((deckT -= dt) > 0) return; deckT = 0.5; pb.on = false; pb.anch = false;
+    const Pl = ctx.api('player'), V = ctx.api('vehicles'), p = Pl && Pl.position ? Pl.position() : null;
+    if (!p || !V.nearest || !Number.isFinite(p.x) || !isWater(p.x, p.z)) return;
+    const id = V.nearest(p.x, p.z, 9, (o) => { const s = V.spec(o.type); return !!s && s.kind === 'boat'; }), g = id && V.get(id);
+    if (g) { pb.on = pb.anch = true; pb.x = g.x; pb.z = g.z; pb.len = V.spec(g.type).len || 6; }
+  }
+  function readBoat(dt) {
+    const Pl = ctx.api('player'), vid = Pl && Pl.mode && Pl.mode() === 'drive' && Pl.vehicle ? Pl.vehicle() : null;
+    if (vid !== pb.vid) { pb.vid = vid; const V = ctx.api('vehicles'), g = vid ? V.get(vid) : null, sp = g && V.spec ? V.spec(g.type) : null; pb.boat = !!sp && sp.kind === 'boat'; pb.len = (sp && sp.len) || 6; }
+    if (vid == null) { readDeck(dt); return; }
+    pb.anch = false; pb.on = pb.boat; if (!pb.on) return;
+    const p = Pl.positionInto ? Pl.positionInto(_pb) : Pl.position(); pb.x = p.x; pb.z = p.z;
+  }
+  function yieldK(sh, v, dt) {
+    let want = 1;
+    const dx = pb.x - sh.x, dz = pb.z - sh.z;
+    if (pb.on && Math.abs(dx) < 260 && Math.abs(dz) < 260) {
+      const c = Math.cos(sh.h), s = Math.sin(sh.h), side = Math.abs(dx * c + dz * s), al = dx * s - dz * c, hb = sh.obj.userData.info.B / 2, half = sh.L / 2;
+      const free = al - half - pb.len * 0.6, look = 12 + v * 5;
+      if (al > sh.L * 0.3 && free < look && side < hb + 3) want = Math.max(0, Math.min(1, (free - 3) / look));
+      else if (side < hb + pb.len * 0.5 + 0.6 && Math.abs(al) < half + pb.len * 0.5 + 0.6) want = 0; // צמודה לדופן (אולי בין האונייה לרציף)
+    }
+    if (want < 1 && !(sh.honkT > 0)) { sh.honkT = 14; const A = ctx.api('audio'); if (A && A.play) A.play('horn', { x: sh.x, z: sh.z, y: 6, volume: 1, rate: 0.55 }); }
+    if (sh.honkT > 0) sh.honkT -= dt;
+    if (want < 0.3) sh.yT = (sh.yT || 0) + dt; else if (want === 1) sh.yT = Math.max(0, (sh.yT || 0) - dt * 2);
+    if (sh.yT > (pb.anch ? 90 : 12)) want = Math.max(want, 0.2);
+    const k = sh.yk ?? 1; sh.yk = want < k ? Math.max(want, k - 0.8 * dt) : Math.min(want, k + 0.25 * dt);
+    return sh.yk;
+  }
   function updateShips(dt) {
+    readBoat(dt);
     let docked = false, dockT = 0;
     HARBOR.req = null; HARBOR.passing = false;
     for (let i = 0; i < ships.length; i++) {
@@ -902,6 +938,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       if (sh.s < 60 && sh.ph > 0) v = Math.min(v, 1 + sh.s * 0.08);
       if (ph.unberth && ph.gateS > 0 && sh.s < ph.gateS - sh.L / 2 - 40) v = Math.min(v, 3.2); // הגוררות מסובבות אותה לאט באגן
       if (ph.gateS > 0 && HARBOR.built) v = gateSpeed(sh, ph, v);
+      v *= yieldK(sh, v, dt);
       sh.vs = v;
       sh.s += v * dt;
       if (sh.s >= ph.path.L) { sh.ph = (sh.ph + 1) % sh.phases.length; sh.s = 0; sh.t = 0; sh.vs = 0; }

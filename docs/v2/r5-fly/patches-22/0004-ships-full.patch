@@ -1,0 +1,333 @@
+From 3e238a13723e8d5e6f03f10a0a930715b83bd525 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 05:51:53 +0000
+Subject: [PATCH] =?UTF-8?q?=D7=90=D7=95=D7=A0=D7=99=D7=95=D7=AA=20=D7=95?=
+ =?UTF-8?q?=D7=94=D7=A1=D7=99=D7=A8=D7=94=20=D7=A9=D7=9C=20=D7=94=D7=A9?=
+ =?UTF-8?q?=D7=97=D7=A7=D7=9F:=20=D7=94=D7=90=D7=95=D7=A0=D7=99=D7=99?=
+ =?UTF-8?q?=D7=94=20=D7=A6=D7=95=D7=A4=D7=A8=D7=AA=20=D7=95=D7=A0=D7=A2?=
+ =?UTF-8?q?=D7=A6=D7=A8=D7=AA,=20=D7=94=D7=97=D7=A8=D7=98=D7=95=D7=9D=20?=
+ =?UTF-8?q?=D7=9E=D7=A1=D7=99=D7=98=20=D7=A8=D7=A7=20=D7=9C=D7=9E=D7=99?=
+ =?UTF-8?q?=D7=9D=20=D7=A4=D7=A0=D7=95=D7=99=D7=99=D7=9D,=20=D7=95-R=20?=
+ =?UTF-8?q?=D7=9E=D7=95=D7=A6=D7=99=D7=90=20=D7=9C=D7=9E=D7=99=D7=9D=20?=
+ =?UTF-8?q?=D7=A4=D7=AA=D7=95=D7=97=D7=99=D7=9D?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+מחליף את ההתנהגות של 0003. ההסטה בודקת מים עמוקים בצד (רציף, מזח, שובר גלים, חוף): צד חסום — הצד השני, שניהם — לא מזיזים.
+אונייה מאטה ונעצרת לפני סירה (גם כשדגים מהסיפון), ואחרי 12 שנ' (90 בעגינה) ממשיכה לאט, כדי שלא תיתקע.
+R מופיע אחרי פחות משנייה כשצמודים, והחילוץ לא מחזיר ליד אונייה או לפניה.
+בדיקות: ship_free (חדש — כל סוגי האוניות, זוויות, קירות, חנייה בדרך), ship_side.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zoyHoar6iS7iATGQq5
+---
+ src/systems/player/rescue.js   |  7 ++-
+ src/systems/traffic/transit.js | 39 +++++++++++++-
+ src/systems/vehicles/index.js  | 40 ++++++++++----
+ tests/vehicles/ship_free.mjs   | 95 ++++++++++++++++++++++++++++++++++
+ tests/vehicles/ship_side.mjs   |  4 +-
+ 5 files changed, 170 insertions(+), 15 deletions(-)
+ create mode 100644 tests/vehicles/ship_free.mjs
+
+diff --git a/src/systems/player/rescue.js b/src/systems/player/rescue.js
+index af3831d6..da4d789d 100644
+--- a/src/systems/player/rescue.js
++++ b/src/systems/player/rescue.js
+@@ -182,10 +182,12 @@ export function createRescue({ exitNow }) {
+   };
+   const HINTS_BOAT = {
+     stuck: 'הסירה תקועה · R — להחזיר אותה למים',
++    ship: 'צמוד לאונייה · R — למים פתוחים',
+     tilt: 'הסירה התהפכה · R — להחזיר אותה למים',
+     dead: 'הסירה הושבתה · R — גרירה ותיקון',
+   };
+   const isBoat = (vid) => { const V = A('vehicles'), q = V.get(vid), sp = q && V.spec(q.type); return !!sp && sp.kind === 'boat'; };
++  let shipT = 0;
+   function setHint(kind, boat) {
+     if (hint === kind) return;
+     hint = kind;
+@@ -478,7 +480,10 @@ export function createRescue({ exitNow }) {
+         if (buildT >= BUILD_AUTO) { autoCar(vid, 'building'); return; }
+         if (flipped && !dead && stuckT >= TILT_AUTO) { autoCar(vid, 'tilt'); return; }
+         if (!dead && !flipped && pushing && stuckT >= STUCK_AUTO) { autoCar(vid, 'stuck'); return; }
+-        if (stuckT >= STUCK_T || (flipped && stuckT >= TILT_HINT)) setHint(dead ? 'dead' : tilt ? 'tilt' : 'stuck', boat);
++        // סירה שצמודה לאונייה ולא מתרחקת (גם בין הדופן לרציף): R מיד, לא אחרי 5 שנ'
++        shipT = boat && tm.ship && Math.abs(v.speed) < 2.5 ? shipT + step : 0;
++        if (shipT >= 0.75 && !dead && !tilt) setHint('ship', true);
++        else if (stuckT >= STUCK_T || (flipped && stuckT >= TILT_HINT)) setHint(dead ? 'dead' : tilt ? 'tilt' : 'stuck', boat);
+         else if (!stuck) setHint(null);
+       } else { stuckT = 0; buildT = 0; setHint(null); }
+     } else {
+diff --git a/src/systems/traffic/transit.js b/src/systems/traffic/transit.js
+index 48bf5c56..14725c83 100644
+--- a/src/systems/traffic/transit.js
++++ b/src/systems/traffic/transit.js
+@@ -669,7 +669,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי
+     }
+     const dx = tx - sh.x, dz = tz - sh.z, dist = Math.hypot(dx, dz);
+     const vmax = sh.kind === 'pilot' ? 11 : 8;
+-    const v = Math.min(vmax, dist * 0.6);
++    const v0 = Math.min(vmax, dist * 0.6), v = v0 > 0.05 ? v0 * yieldK(sh, v0, dt) : v0;
+     let want = dist > 6 ? Math.atan2(dx, -dz) : th;
+     const dh = Math.atan2(Math.sin(want - sh.h), Math.cos(want - sh.h));
+     sh.h += Math.max(-0.5 * dt, Math.min(0.5 * dt, dh));
+@@ -885,7 +885,43 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי
+   }
+   let wakeVid = null, wakeBoat = null;
+   const wakeP = { x: null, z: null, h: 0, t: 0 };
++  // ---------- הסירה של השחקן לפני אונייה: צפירה, האטה ועצירה ----------
++  // שומרים מרחק לפי המהירות; נוגעים — עומדים. אחרי 12 שנ' (מי שחונה בדרך) ממשיכים לאט, והחרטום מזיז אותו הצידה (vehicles hitShips)
++  const pb = { on: false, anch: false, vid: null, boat: false, x: 0, z: 0, len: 6 }, _pb = {};
++  // דיג מהסירה: השחקן על הסיפון ולא נוהג — הסירה שמתחתיו (נקודות הדיג רחוקות מהנתיבים, אבל עם ההגה עוגנים בכל מקום)
++  let deckT = 0;
++  function readDeck(dt) {
++    if ((deckT -= dt) > 0) return; deckT = 0.5; pb.on = false; pb.anch = false;
++    const Pl = ctx.api('player'), V = ctx.api('vehicles'), p = Pl && Pl.position ? Pl.position() : null;
++    if (!p || !V.nearest || !Number.isFinite(p.x) || !isWater(p.x, p.z)) return;
++    const id = V.nearest(p.x, p.z, 9, (o) => { const s = V.spec(o.type); return !!s && s.kind === 'boat'; }), g = id && V.get(id);
++    if (g) { pb.on = pb.anch = true; pb.x = g.x; pb.z = g.z; pb.len = V.spec(g.type).len || 6; }
++  }
++  function readBoat(dt) {
++    const Pl = ctx.api('player'), vid = Pl && Pl.mode && Pl.mode() === 'drive' && Pl.vehicle ? Pl.vehicle() : null;
++    if (vid !== pb.vid) { pb.vid = vid; const V = ctx.api('vehicles'), g = vid ? V.get(vid) : null, sp = g && V.spec ? V.spec(g.type) : null; pb.boat = !!sp && sp.kind === 'boat'; pb.len = (sp && sp.len) || 6; }
++    if (vid == null) { readDeck(dt); return; }
++    pb.anch = false; pb.on = pb.boat; if (!pb.on) return;
++    const p = Pl.positionInto ? Pl.positionInto(_pb) : Pl.position(); pb.x = p.x; pb.z = p.z;
++  }
++  function yieldK(sh, v, dt) {
++    let want = 1;
++    const dx = pb.x - sh.x, dz = pb.z - sh.z;
++    if (pb.on && Math.abs(dx) < 260 && Math.abs(dz) < 260) {
++      const c = Math.cos(sh.h), s = Math.sin(sh.h), side = Math.abs(dx * c + dz * s), al = dx * s - dz * c, hb = sh.obj.userData.info.B / 2, half = sh.L / 2;
++      const free = al - half - pb.len * 0.6, look = 12 + v * 5;
++      if (al > sh.L * 0.3 && free < look && side < hb + 3) want = Math.max(0, Math.min(1, (free - 3) / look));
++      else if (side < hb + pb.len * 0.5 + 0.6 && Math.abs(al) < half + pb.len * 0.5 + 0.6) want = 0; // צמודה לדופן (אולי בין האונייה לרציף)
++    }
++    if (want < 1 && !(sh.honkT > 0)) { sh.honkT = 14; const A = ctx.api('audio'); if (A && A.play) A.play('horn', { x: sh.x, z: sh.z, y: 6, volume: 1, rate: 0.55 }); }
++    if (sh.honkT > 0) sh.honkT -= dt;
++    if (want < 0.3) sh.yT = (sh.yT || 0) + dt; else if (want === 1) sh.yT = Math.max(0, (sh.yT || 0) - dt * 2);
++    if (sh.yT > (pb.anch ? 90 : 12)) want = Math.max(want, 0.2);
++    const k = sh.yk ?? 1; sh.yk = want < k ? Math.max(want, k - 0.8 * dt) : Math.min(want, k + 0.25 * dt);
++    return sh.yk;
++  }
+   function updateShips(dt) {
++    readBoat(dt);
+     let docked = false, dockT = 0;
+     HARBOR.req = null; HARBOR.passing = false;
+     for (let i = 0; i < ships.length; i++) {
+@@ -905,6 +941,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי
+       if (sh.s < 60 && sh.ph > 0) v = Math.min(v, 1 + sh.s * 0.08);
+       if (ph.unberth && ph.gateS > 0 && sh.s < ph.gateS - sh.L / 2 - 40) v = Math.min(v, 3.2); // הגוררות מסובבות אותה לאט באגן
+       if (ph.gateS > 0 && HARBOR.built) v = gateSpeed(sh, ph, v);
++      v *= yieldK(sh, v, dt);
+       sh.vs = v;
+       sh.s += v * dt;
+       if (sh.s >= ph.path.L) { sh.ph = (sh.ph + 1) % sh.phases.length; sh.s = 0; sh.t = 0; sh.vs = 0; }
+diff --git a/src/systems/vehicles/index.js b/src/systems/vehicles/index.js
+index 488c28d0..270c9ca3 100644
+--- a/src/systems/vehicles/index.js
++++ b/src/systems/vehicles/index.js
+@@ -772,7 +772,7 @@ export default function create() {
+     const deep = (px, pz) => W.isWater(px, pz) && W.heightAt(px, pz) < -1.2 && !(W.deckAt && W.deckAt(px, pz) != null);
+     for (let d = 0; d <= 400; d += d < 60 ? 5 : 15) for (let k = 0; k < (d ? 16 : 1); k++) {
+       const a = (k / 16) * Math.PI * 2, px = x + Math.sin(a) * d, pz = z - Math.cos(a) * d;
+-      if (!deep(px, pz)) continue;
++      if (!deep(px, pz) || shipAt(px, pz, v.info.len * 0.6 + 3)) continue;
+       let ok = true, ax = 0, az = 0;
+       for (let i = 0; i < 8 && ok; i++) { const b = (i / 8) * Math.PI * 2; ok = deep(px + Math.sin(b) * R, pz - Math.cos(b) * R); if (deep(px + Math.sin(b) * 40, pz - Math.cos(b) * 40)) { ax += Math.sin(b); az -= Math.cos(b); } }
+       if (!ok) continue;
+@@ -787,7 +787,7 @@ export default function create() {
+     o.nitro = Math.round((v.nitro / v.ph.nitroCap) * 100) / 100; o.nitroOn = !!v.nitroOn; o.onGround = !!v.onGround; o.brake = Math.round(Math.max(0, Math.min(1, v.controls.brake || 0)) * 100) / 100;
+     o.speed = v.speed; o.kmh = Math.round(Math.abs(v.speed) * KMH); o.drift = Math.round((v.beta * 180) / Math.PI); o.airborne = !!v.air;
+     o.braking = v.controls.brake > 0.1; o.handbrake = !!v.controls.handbrake; o.damage = v.damage; o.inWater = !!v.inWater;
+-    o.ev = !!v.info.ev; o.kind = v.info.kind; o.lights = lightsOn(v); o.siren = !!v.siren; o.tier = v.sleep ? 'sleep' : v.tier; o.redline = v.ph.redline;
++    o.ev = !!v.info.ev; o.kind = v.info.kind; o.ship = v._shipN > 0; o.lights = lightsOn(v); o.siren = !!v.siren; o.tier = v.sleep ? 'sleep' : v.tier; o.redline = v.ph.redline;
+     // סבב 4: נטיית המרכב במעלות — pitch חיובי = האף למעלה (עלייה), roll חיובי = הצד הימני גבוה יותר
+     o.pitch = Math.round(Math.asin(Math.max(-1, Math.min(1, -2 * (v.q.y * v.q.z - v.q.w * v.q.x)))) * 573) / 10;
+     o.roll = Math.round(Math.asin(Math.max(-1, Math.min(1, -2 * (v.q.x * v.q.y - v.q.w * v.q.z)))) * 573) / 10;
+@@ -1100,10 +1100,20 @@ export default function create() {
+   }
+   // סירה של השחקן מול אונייה או המעבורת (קודם שטו דרך הסיפון): כמו קרון, אבל המתאר צר בחרטום
+   const _shipP = { pts: new Float64Array(12), minX: 0, maxX: 0, minZ: 0, maxZ: 0, h: 9, base: -3, top: 9, id: 'ship', kind: 'ship' }, _shipL = [_shipP], _shipF = [0.5, -0.5, 0.5, 0.32, 0.28, 0.5, -0.28, 0.5, -0.5, 0.32, -0.5, -0.5]; // (ימין, קדימה) ביחידות רוחב / אורך. חרטום קטום: על חוד הסירה "רכבה" והאונייה עלתה עליה
+-  const BOW_PUSH = 0.06; // מ' לצעד (3.6 מ'/שנ')
++  // יש מים עמוקים ופנויים בצד הזה, מהדופן של הסירה והלאה? (רציף, מזח, שובר גלים, חוף — לא)
++  function openSide(v, nx, nz) {
++    const W = ctx.api('world'), r = v.heading, e = Math.abs(nx * Math.cos(r) + nz * Math.sin(r)) * v.info.w * 0.5 + Math.abs(nx * Math.sin(r) - nz * Math.cos(r)) * v.info.len * 0.5;
++    for (const q of [-0.4, 0, 0.4]) for (const d of [e + 0.5, e + 1.4]) { // שלוש נקודות לרוחב, קרוב וקצת רחוק יותר
++      const x = v.p.x + nx * d - nz * q * v.info.len, z = v.p.z + nz * d + nx * q * v.info.len;
++      if (!W.isWater(x, z) || W.heightAt(x, z) > -0.7 || (W.deckAt && W.deckAt(x, z) != null)) return false;
++    }
++    return true;
++  }
++  const BOW_PUSH = 0.07; // מ' לצעד (עד 4 מ'/שנ', מתחיל בעדינות)
+   function hitShips(v) {
+     const Tr = ctx.api('traffic');
+     if (!Tr.shipsNear) return;
++    if (v._shipN > 0) v._shipN--; // צעדים מאז המגע האחרון (telemetry.ship — ההנחיה "R" של rescue)
+     _wag.length = 0;
+     Tr.shipsNear(v.p.x, v.p.z, v.info.len * 0.5 + 2, _wag);
+     for (let i = 0; i < _wag.length; i++) {
+@@ -1114,20 +1124,28 @@ export default function create() {
+         q[k * 2] = x; q[k * 2 + 1] = z;
+         if (x < P.minX) P.minX = x; if (x > P.maxX) P.maxX = x; if (z < P.minZ) P.minZ = z; if (z > P.maxZ) P.maxZ = z;
+       }
+-      const tx = s * w.v, tz = -c * w.v;
++      const tx = s * w.v, tz = -c * w.v, px = v.p.x, pz = v.p.z;
+       v.vel.x -= tx; v.vel.z -= tz;
+-      const px = v.p.x, pz = v.p.z;
+       collideStatic(v, NO_STATIC, E, _shipL);
+-      // נגיעה בחרטום: גל החרטום זורק הצידה (לצד שאליו כבר נוטים), אחרת אונייה בתנועה דוחפת את הסירה לפניה ואין איך לצאת
+-      if (v.p.x !== px || v.p.z !== pz) v._bowN = 30; // צעדים: הסירה מקפצת, והדחיפה ממשיכה גם בין מגע למגע
+-      if (v._bowN > 0) {
+-        v._bowN--;
++      v.vel.x += tx; v.vel.z += tz;
++      // נגיעה בחרטום: גל החרטום מסיט הצידה (לצד שאליו כבר נוטים), אחרת אונייה בתנועה דוחפת את הסירה לפניה ואין איך לצאת
++      if (v.p.x !== px || v.p.z !== pz) { if (!(v._shipN > 0)) v._bowK = 0; v._shipN = 30; } // הסירה מקפצת — ממשיכים גם בין מגע למגע
++      if (v._shipN > 0) {
+         const dx = v.p.x - w.x, dz = v.p.z - w.z, side = dx * c + dz * s, al = dx * s - dz * c;
+-        if (al > w.len * 0.32 && al < w.len * 0.5 + v.info.len && Math.abs(side) < w.w * 0.5 + v.info.w) { const k = (side < 0 ? -1 : 1) * BOW_PUSH; v.p.x += c * k; v.p.z += s * k; }
++        if (al > w.len * 0.32 && al < w.len * 0.5 + v.info.len && Math.abs(side) < w.w * 0.5 + v.info.w) {
++          const d0 = side < 0 ? -1 : 1, d = openSide(v, c * d0, s * d0) ? d0 : openSide(v, -c * d0, -s * d0) ? -d0 : 0;
++          if (d) { v._bowK = Math.min(1, (v._bowK || 0) + 0.04); const k = d * BOW_PUSH * v._bowK; v.p.x += c * k; v.p.z += s * k; } else v._bowK = 0; // רציף משני הצדדים: לא מזיזים — האונייה עומדת, ויש R
++        }
+       }
+-      v.vel.x += tx; v.vel.z += tz;
+     }
+   }
++  // נקודה במים שלא על אונייה ולא ממש לפניה (R, חילוץ): קודם הסירה חזרה צמודה לאותו דופן
++  const _shq = [];
++  function shipAt(x, z, r) {
++    const Tr = ctx.api('traffic'); if (!Tr.shipsNear) return false;
++    _shq.length = 0; Tr.shipsNear(x, z, r + 40, _shq);
++    return _shq.some((w) => { const c = Math.cos(w.heading), s = Math.sin(w.heading), dx = x - w.x, dz = z - w.z, al = dx * s - dz * c; return Math.abs(dx * c + dz * s) < w.w / 2 + r && al > -w.len / 2 - r && al < w.len / 2 + r + (w.v > 0.3 ? 30 : 4); });
++  }
+   // מכשולים מ-city (כשאין בניינים ב-world.json)
+   // r6-cpu: מטמון לכל רכב — שאילתה חדשה רק אחרי תזוזה של 2 מ' (ברדיוס גדול ב-2 מ'), כך שכל מכשול בטווח len+4
+   // מהמיקום הנוכחי כבר ברשימה; הבדיקה המדויקת (collideStatic) — כמו קודם
+diff --git a/tests/vehicles/ship_free.mjs b/tests/vehicles/ship_free.mjs
+new file mode 100644
+index 00000000..cba4bcb9
+--- /dev/null
++++ b/tests/vehicles/ship_free.mjs
+@@ -0,0 +1,95 @@
++// סירה מול אונייה בנסיעה: משתחררים לבד, במקש אחד (W / S) או ב-R תוך כ-3 שנ', בלי לעבור דרך הדופן, בלי לעלות על הסיפון ובלי זינוק.
++// כל סוגי האוניות שבתנועה · חרטום (במרכז ובצד), דופן, ירכתיים · 4 זוויות · וגם בין הדופן לרציף.
++// node tests/vehicles/ship_free.mjs [--kinds=ferry,container] · TC3D_DIST
++import { start } from '../qa/world/lib.mjs';
++const only = (process.argv.find((x) => x.startsWith('--kinds=')) || '').slice(8);
++const g = await start({ view: [160, 90] }); let bad = 0, n = 0;
++const ok = (name, c, i) => { n++; if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${name} — ${JSON.stringify(i)}`); };
++await g.ev(() => {
++  const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), W = T.api('world'), Tr = T.api('traffic'), I = T.input;
++  window.K = { fleet: () => Tr.fleet(), run(name, idx, s0, pose, key) {
++    const F = Tr.fleet().find((q) => q.name === name), ph = F.phases[idx], LIM = 3.5;
++    F.ph = idx; F.s = s0; F.t = 0; F.yk = 1; F.yT = 0; F.honkT = 0; T.stepOnly(1);
++    if (!window.B) { P.exit(true); P.teleport(F.x + 60, F.z, 0); window.B = V.spawn('motorboat', { x: F.x + 60, z: F.z, heading: 0 }, { driver: 'none' }); P.enter(window.B, true); T.stepOnly(2); }
++    const s = Math.sin(F.h), c = Math.cos(F.h), hw = F.obj.userData.info.B / 2, L = F.L, at = pose.world || { x: F.x + s * pose.al * L / 2 + s * pose.da + c * (pose.si * hw + pose.ds), z: F.z - c * pose.al * L / 2 - c * pose.da + s * (pose.si * hw + pose.ds) };
++    V.teleport(window.B, { x: at.x, z: at.z, heading: pose.world ? pose.world.h : F.h + pose.rel }); T.stepOnly(1);
++    const loc = () => { const v = V.get(window.B), dx = v.x - F.x, dz = v.z - F.z, cc = Math.cos(F.h), ss = Math.sin(F.h); return { a: dx * cc + dz * ss, b: dx * ss - dz * cc, x: v.x, y: v.y, z: v.z, h: v.heading - F.h }; };
++    // המרחק בין המלבן של הסירה (6×2.5) לבין הגוף (צר בחרטום), והחדירה העמוקה ביותר של פינה
++    const gap = (q) => { let m = 1e9; for (const [r, f] of [[1.1, 2.9], [-1.1, 2.9], [1.1, -2.9], [-1.1, -2.9], [0, 2.9], [0, -2.9], [1.1, 0], [-1.1, 0]]) { const a = q.a + r * Math.cos(q.h) + f * Math.sin(q.h), b = q.b + f * Math.cos(q.h) - r * Math.sin(q.h), t = b / L, w = t < 0.32 ? hw : hw * (1 - 0.44 * Math.min(1, (t - 0.32) / 0.18)); m = Math.min(m, Math.max(Math.abs(a) - w, Math.abs(b) - L / 2)); } return m; };
++    // קודם נוגעים: W עד 2.5 שנ' או עד מגע
++    let hit = false; I.hold('up'); for (let i = 0; i < 38 && !hit; i++) { T.stepOnly(4); hit = !!V.telemetry(window.B).ship; } I.release('up'); if (!hit) { T.stepOnly(2); return { hit: false }; }
++    let t = 0, free = null, deep = 0, up = -9, jump = 0, prev = loc(), R = false; const act = { W: 'up', S: 'down' }[key]; if (act) I.hold(act);
++    for (let i = 0; i < 15 * 6; i++) {
++      T.stepOnly(4); t += 4 / 60; const q = loc(), d = gap(q);
++      if (key === 'R' && !R && /R — למים/.test((document.querySelector('.tcr-hint.on') || {}).textContent || '')) { I.tap('radio'); T.stepOnly(2); R = t; prev = loc(); continue; }
++      deep = Math.max(deep, -d); up = Math.max(up, q.y); jump = Math.max(jump, Math.hypot(q.x - prev.x, q.z - prev.z)); prev = q;
++      if (d > 0.7 && !V.telemetry(window.B).ship) { free = +t.toFixed(1); break; }
++    }
++    if (act) I.release(act); T.stepOnly(2); return { hit: true, free, deep: +deep.toFixed(2), up: +up.toFixed(2), jump: +jump.toFixed(2), v: +F.vs.toFixed(1), R };
++  } };
++});
++const ships = await g.ev(() => { const o = {}; for (const f of window.K.fleet()) { const i = f.phases.findIndex((p) => p.kind === 'move'); if (i < 0 || o[f.kind]) continue; o[f.kind] = { name: f.name, kind: f.kind, i, L: f.L, B: f.obj.userData.info.B, path: f.phases[i].path.L }; } return Object.values(o); });
++console.log('אוניות: ' + ships.map((s) => `${s.kind} "${s.name}" ${Math.round(s.L)}×${Math.round(s.B)}`).join(' · '));
++const POSES = [['חרטום, מרכז', { al: 1, da: 5, si: 0, ds: 0.4 }], ['חרטום, צד', { al: 1, da: 4, si: 0.45, ds: 0 }], ['דופן', { al: 0.1, da: 0, si: 1, ds: 4 }], ['ירכתיים', { al: -1, da: -4.5, si: 0, ds: 0 }]];
++for (const sh of ships) {
++  if (only && !only.split(',').includes(sh.kind)) continue;
++  for (const [pn, p] of POSES) {
++    let worst = 0, deep = 0, up = -9, jump = 0, hits = 0; const slow = [], how = {};
++    for (const deg of [0, 90, 180, 270]) {
++      const r = {}; for (const key of ['', 'S', 'W', 'R']) { r[key || 'לבד'] = await g.ev(([sh, p, key]) => window.K.run(sh.name, sh.i, sh.path * 0.45, p, key), [sh, { ...p, rel: deg * Math.PI / 180 }, key]); const q = r[key || 'לבד']; if (q.hit) { deep = Math.max(deep, q.deep); up = Math.max(up, q.up); jump = Math.max(jump, q.jump); } if (!q.hit || (q.free != null && q.free <= 1.5)) break; }
++      const L = Object.entries(r).filter(([, q]) => q.hit); if (!L.length) continue; hits++;
++      const b = L.filter(([, q]) => q.free != null).sort((a, c) => a[1].free - c[1].free)[0]; if (!b) { worst = 99; slow.push(deg + '°: לא השתחררה'); } else { worst = Math.max(worst, b[1].free); how[deg] = b[0] + ' ' + b[1].free; }
++    }
++    if (!hits) { console.log(`— ${sh.kind} · ${pn}: הסירה לא מגיעה למגע (האונייה מתרחקת / עוצרת)`); continue; }
++    ok(`${sh.kind} · ${pn}`, worst <= 3.5 && deep < 0.6 && up < 1.2 && jump < 1.7, { hits, worst, deep, up, jump, how, slow });
++  }
++}
++// בין הדופן לרציף: הסירה בצד שבו אין מים, כשהאונייה נכנסת
++for (const sh of ships) {
++  if (only && !only.split(',').includes(sh.kind)) continue;
++  const pose = await g.ev((sh) => { const T = window.__TC3D, W = T.api('world'), F = window.K.fleet().find((q) => q.name === sh.name); F.ph = sh.i; for (let back = 2; back < 90; back += 4) { F.s = sh.path - back; T.stepOnly(1); const s = Math.sin(F.h), c = Math.cos(F.h), hw = sh.B / 2; for (const sd of [1, -1]) for (const al of [0.2, 0, -0.3, 0.6]) { const P = (d) => [F.x + s * al * sh.L / 2 + c * sd * (hw + d), F.z - c * al * sh.L / 2 + s * sd * (hw + d)]; if (!W.isWater(...P(1.8))) continue; for (let d = 3; d < 7; d += 0.5) if (!W.isWater(...P(d)) || (W.deckAt && W.deckAt(...P(d)) != null)) return { s0: sh.path - back, wall: d, world: { x: P(1.9)[0], z: P(1.9)[1], h: F.h } }; } } return null; }, sh);
++  if (!pose) { console.log(`— ${sh.kind}: אין רציף צמוד למסלול`); continue; }
++  const r = {}; for (const key of ['', 'S', 'W', 'R']) r[key || 'לבד'] = await g.ev(([sh, p, key]) => window.K.run(sh.name, sh.i, p.s0, p, key), [sh, pose, key]);
++  // כמה הסירה מטפסת על שפת הרציף באותו מקום בלי אונייה בכלל (W, אותו זמן)
++  const base = await g.ev(([sh, p]) => { const T = window.__TC3D, V = T.api('vehicles'), F = window.K.fleet().find((q) => q.name === sh.name); F.s = 5; T.stepOnly(1); let up = -9; V.teleport(window.B, p.world); T.input.hold('up'); for (let i = 0; i < 128; i++) { T.stepOnly(4); up = Math.max(up, V.get(window.B).y); } T.input.release('up'); T.stepOnly(2); return +up.toFixed(2); }, [sh, pose]);
++  const L = Object.values(r).filter((q) => q.hit), f = L.filter((q) => q.free != null).map((q) => q.free);
++  if (!L.length) { console.log(`— ${sh.kind}: בין הדופן לרציף אין מגע`); continue; }
++  ok(`${sh.kind} · בין הדופן לרציף (${pose.wall} מ')`, f.length && Math.min(...f) <= 3.5 && L.every((q) => q.deep < 0.9 && q.up < Math.max(1.2, base + 0.3)), { base, ...r });
++}
++// ליד קיר: החרטום, והסירה בינו לבין רציף / מזח / חוף, משני הצדדים. ההסטה לא מכניסה אותה לקיר ולא מעלה אותה ליבשה
++for (const sh of ships) {
++  if (only && !only.split(',').includes(sh.kind)) continue;
++  const spots = await g.ev((sh) => { const T = window.__TC3D, W = T.api('world'), F = window.K.fleet().find((q) => q.name === sh.name), out = []; const deep = (x, z) => W.isWater(x, z) && W.heightAt(x, z) < -0.7 && !(W.deckAt && W.deckAt(x, z) != null);
++    const at = (p, s) => { let j = 1; while (j < p.cs.length - 1 && p.cs[j] < s) j++; const a = p.pts[j - 1], b = p.pts[j], u = (s - p.cs[j - 1]) / ((p.cs[j] - p.cs[j - 1]) || 1); return { x: a[0] + (b[0] - a[0]) * u, z: a[2] + (b[2] - a[2]) * u, h: Math.atan2(b[0] - a[0], -(b[2] - a[2])) }; }; // המסלול ישירות, בלי צעדים
++    F.phases.forEach((ph, i) => { if (ph.kind !== 'move') return; for (const sd of [1, -1]) { let got = 0; for (let s0 = 4; s0 < ph.path.L - 2 && got < 2; s0 += 6) { const q = at(ph.path, s0), s = Math.sin(q.h), c = Math.cos(q.h), al = sh.L / 2 + 1.7; const P = (d, a = 0) => [q.x + s * (al + a) + c * sd * d, q.z - c * (al + a) + s * sd * d]; if (![[1, 0], [2.5, 0], [4, 0], [2.5, 3], [2.5, 1.5]].every(([d, a]) => deep(...P(d, a)))) continue; let wall = 0; for (let d = 4.5; d < 9 && !wall; d += 0.5) if (!deep(...P(d))) wall = d; if (!wall) continue; got++; s0 += 40; out.push({ i, s0, sd, wall, world: { x: P(2.5)[0], z: P(2.5)[1], h: q.h + Math.PI } }); } } }); return out.slice(0, 6); }, sh);
++  if (!spots.length) { console.log(`— ${sh.kind}: אין קיר ליד המסלול`); continue; }
++  for (const sp of spots) {
++    const q = await g.ev(([sh, sp]) => { const T = window.__TC3D, V = T.api('vehicles'), W = T.api('world'), F = window.K.fleet().find((f) => f.name === sh.name); F.ph = sp.i; F.s = sp.s0; F.yk = 1; F.yT = 99; T.stepOnly(1); // yT: כאילו כבר חיכתה — ממשיכה לדחוף
++      { const s = Math.sin(F.h), c = Math.cos(F.h), al = F.L / 2 + 1.7, deep = (x, z) => W.isWater(x, z) && W.heightAt(x, z) < -0.7 && !(W.deckAt && W.deckAt(x, z) != null); let put = null;
++        for (const d of [2.5, 1.5, 3.2, 0.5]) { const x = F.x + s * al + c * sp.sd * d, z = F.z - c * al + s * sp.sd * d; if ([[0, 0], [1.4, 0], [-1.4, 0], [0, 2], [0, -1]].every(([e, f]) => deep(x + c * e + s * f, z + s * e - c * f))) { put = { x, z, heading: F.h + Math.PI }; break; } }
++        if (!put) return { hit: false }; V.teleport(window.B, put); } /* מתחילים במים, לא על המזח */ T.stepOnly(1); let up = -9, land = 0, jump = 0, prev = V.get(window.B), hit = false, saved = 0, seq = T.events(1)[0].seq; const v0 = F.s;
++      for (let i = 0; i < 15 * 10; i++) { T.stepOnly(4); const b = V.get(window.B); up = Math.max(up, b.y); const st = Math.hypot(b.x - prev.x, b.z - prev.z); if (st < 6) jump = Math.max(jump, st); prev = b; if (!W.isWater(b.x, b.z) || (W.deckAt && W.deckAt(b.x, b.z) != null)) land++; hit = hit || !!V.telemetry(window.B).ship; }
++      return { hit, land, up: +up.toFixed(2), jump: +jump.toFixed(2), moved: +(F.s - v0).toFixed(0) }; }, [sh, sp]);
++    if (!q.hit) { console.log(`— ${sh.kind} · קיר ${sp.sd > 0 ? 'מימין' : 'משמאל'} (${sp.wall} מ'): אין מגע`); continue; }
++    ok(`${sh.kind} · חרטום, קיר ${sp.sd > 0 ? 'מימין' : 'משמאל'} (${sp.wall} מ', מסלול ${sp.i})`, !q.land && q.up < 1.2 && q.jump < 1.7, q);
++  }
++}
++// חונים בדרך ולא נוגעים במקשים: האונייה לא נתקעת, ממשיכה לאט והסירה זזה הצידה
++{
++  const sh = ships.find((s) => s.kind === 'ferry'), q = await g.ev((sh) => { const T = window.__TC3D, V = T.api('vehicles'), F = window.K.fleet().find((f) => f.name === sh.name); F.ph = sh.i; F.s = sh.path * 0.3; F.yk = 1; F.yT = 0; T.stepOnly(1); const s = Math.sin(F.h), c = Math.cos(F.h), s0 = F.s; V.teleport(window.B, { x: F.x + s * (F.L / 2 + 30), z: F.z - c * (F.L / 2 + 30), heading: F.h + 0.8 }); let t = 0; for (; t < 90; t += 4 / 60) { T.stepOnly(4); if (F.s - s0 > 110) break; } return { sec: Math.round(t), went: Math.round(F.s - s0) }; }, sh);
++  ok('סירה חונה בדרך: המעבורת לא נתקעת וממשיכה', q.went > 100, q);
++}
++// האונייה רואה את הסירה מרחוק: צופרת ונעצרת לפני מגע. ומי שדג מהסיפון (לא נוהג) — גם
++for (const mode of ['drive', 'deck']) {
++  const h = mode === 'deck' ? await start({ view: [160, 90] }) : g; // 'deck': דף חדש, ברגל — הסירה בלי נהג
++  const q = await h.ev(([sh, mode]) => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), F = T.api('traffic').fleet().find((f) => f.name === sh.name); F.ph = sh.i; F.s = sh.path * 0.45; F.yk = 1; F.yT = 0; F.honkT = 0; T.stepOnly(1);
++    if (!window.B && mode === 'deck') { P.exit(true); T.stepOnly(2); window.B = V.spawn('motorboat', { x: F.x + 60, z: F.z, heading: 0 }, { driver: 'none' }); }
++    if (!window.B) { P.exit(true); P.teleport(F.x + 60, F.z, 0); window.B = V.spawn('motorboat', { x: F.x + 60, z: F.z, heading: 0 }, { driver: 'none' }); P.enter(window.B, true); T.stepOnly(2); }
++    const s = Math.sin(F.h), c = Math.cos(F.h), v0 = F.phases[sh.i].v; V.teleport(window.B, { x: F.x + s * (F.L / 2 + 75), z: F.z - c * (F.L / 2 + 75), heading: F.h + 1.2 }); T.stepOnly(2); if (mode === 'deck') { const b = V.get(window.B); P.teleport(b.x + 1, b.z, 0); }
++    let min = 1e9, slow = 1e9, honk = false; for (let i = 0; i < 60 * 22 / 4; i++) { T.stepOnly(4); const b = V.get(window.B), dx = b.x - F.x, dz = b.z - F.z, sd = Math.sin(F.h), cd = Math.cos(F.h), front = dx * sd - dz * cd - F.L / 2; min = Math.min(min, front); slow = Math.min(slow, F.vs); honk = honk || F.honkT > 0; if (mode === 'deck' && i % 15 === 0) P.teleport(b.x + 1, b.z, 0); if (F.vs < 0.4) break; }
++    return { v0, slow: +slow.toFixed(1), front: +min.toFixed(1), honk, in: P.mode() }; }, [ships.find((s) => s.kind === 'ferry'), mode]);
++  ok('המעבורת צופרת ונעצרת לפני הסירה — ' + (mode === 'drive' ? 'נוהגים' : 'על הסיפון, לא נוהגים'), q.honk && q.slow < 0.8 && q.front > 1 && (mode === 'drive' ? q.in === 'drive' : q.in !== 'drive'), q);
++  if (h !== g) await h.end();
++}
++ok('אין שגיאות בקונסול', !g.errors.length, g.errors.slice(0, 2));
++await g.end(); console.log(`${n - bad}/${n} עברו`); process.exit(bad ? 1 : 0);
+diff --git a/tests/vehicles/ship_side.mjs b/tests/vehicles/ship_side.mjs
+index edd6bc3c..5398f81b 100644
+--- a/tests/vehicles/ship_side.mjs
++++ b/tests/vehicles/ship_side.mjs
+@@ -34,7 +34,7 @@ try {
+     for (let i = 0; i < 70; i++) {
+       await g.step(5);
+       const q = await g.ev((r) => { const T = window.__TC3D, v = T.api('vehicles').get(r.vid), f = T.api('traffic').fleet().find((s) => s.name === 'מעבורת האי'), dx = v.x - f.x, dz = v.z - f.z, c = Math.cos(f.h), s = Math.sin(f.h);
+-        return { a: Math.abs(dx * c + dz * s), b: dx * s - dz * c, y: v.y, kmh: v.kmh, hit: T.events(60).some((e) => e.type === 'vehicle:collision' && e.payload.vid === r.vid) }; }, r);
++        return { a: Math.abs(dx * c + dz * s), b: dx * s - dz * c, y: v.y, kmh: v.kmh, vs: +f.vs.toFixed(2), hit: T.events(60).some((e) => e.type === 'vehicle:collision' && e.payload.vid === r.vid) }; }, r);
+       last = q; hit = hit || q.hit; if (!Number.isFinite(q.a + q.y)) nan = true;
+       const hb = q.b < r.L * 0.32 ? 0.5 : 0.5 - 0.22 * (q.b / r.L - 0.32) / 0.18; // חצי הרוחב, צר לכיוון החרטום
+       if (q.a < r.B * hb - 0.3 && Math.abs(q.b) < r.L / 2 - 0.3) inside++;
+@@ -42,7 +42,7 @@ try {
+     }
+     await g.page.keyboard.up('KeyW'); await g.shot('ship_' + from);
+     ok(from + ': מרכז הסירה לא נכנס אל תוך המעבורת', !inside && !nan, { inside, near: +near.toFixed(1), type: r.type, last });
+-    ok(from + ': הגיעו למגע (הבדיקה באמת בדקה)', near < 4, { near: +near.toFixed(1), hit });
++    ok(from + (from === 'still' ? ': האונייה נעצרה לפני הסירה, או הגיעה למגע' : ': הגיעו למגע (הבדיקה באמת בדקה)'), near < 4 || (from === 'still' && last.vs < 1), { vs: last.vs, near: +near.toFixed(1), hit });
+   }
+   // ראש בראש מול מעבורת בנסיעה: החרטום זורק הצידה (קודם היא דחפה את הסירה לפניה, וגם רוורס לא שחרר ב-15 שנ')
+   for (const key of ['KeyW', 'KeyS']) {
+-- 
+2.43.0
+
