@@ -560,7 +560,7 @@ export function createDriver(env) {
             if (ovClear(a, c)) continue;
             const g = rel - c.len / 2 - front;
             a.ovCreep = true;
-            if (g > 0.9) continue;
+            if (g > 0.9 && !a.overtake.near) continue; // (ליד השחקן: זזים רק כשהצעד הבא באמת פנוי — creepClear)
           }
           if (c.zeb) {
             // מעבר חצייה: עוצרים לפניו. "רך" (מישהו מחכה / עוד לא הגיע לנתיב שלי) — רק מי שיכול לעצור בנוחות, או שכבר החליט
@@ -573,8 +573,12 @@ export function createDriver(env) {
           }
           // איפה שהשחקן יהיה בעוד רגע (רכה): רק מי שעוד יכול לעצור לפני כן. מי שכבר קרוב — ממשיך ומפנה, לא נעמד בדרכו
           if (c.pseudo && c.soft && rel - c.len / 2 - front < (a.v * a.v) / 9 + 1.5) continue;
-          if (c.pseudo && c.lat != null && Math.abs(c.lat - (a.lat || 0)) > (c.wid + a.wid) / 2 + (a.sqzT > 0 ? 0.15 : 0.7)) continue;
-          considerLead(rel - c.len / 2 - front, c.vAlong != null ? c.vAlong : c.v, c, c.pseudo ? 'pseudo' : 'car');
+          // נצמדים ימינה ועוברים ליד השחקן. לידו ממש — זוחלים רק כשהצעד הבא באמת פנוי (creepClear), ולא משפשפים אותו
+          if (a.sqzT > 0 && c.ref === 'player' && rel - c.len / 2 - front <= 3) { a.ovCreep = true; if (env.creepClear(a, a.stA || 0)) continue; }
+          else if (c.pseudo && c.lat != null && Math.abs(c.lat - (a.lat || 0)) > (c.wid + a.wid) / 2 + (a.sqzT > 0 ? 0.22 : 0.7)) continue;
+          // השחקן עומד על הדרך (לא בתור לרמזור): עוצרים רחוק יותר, כדי שיהיה לו מקום לתמרן — ולנו מקום להטות ולעבור לידו
+          const roomy = c.ref === 'player' && !c.soft && ln.sig == null && c.v < 0.3 && c.v > -0.3 && !a.overtake ? 5 : !c.pseudo && c.reason === 'player' && c.v < 0.3 && ln.sig == null ? 2.5 : 0; // (וגם מאחורי מי שהשחקן חוסם: שיוכל לסגת)
+          considerLead(rel - c.len / 2 - front - roomy, c.vAlong != null ? c.vAlong : c.v, c, c.pseudo ? 'pseudo' : 'car');
           break;
         }
       }
@@ -681,6 +685,7 @@ export function createDriver(env) {
   // עקיפה: הרווח לרוחב ביני (שמאלה, d<0) לבין המכשול מספיק
   function ovClear(a, c) {
     const cd = c.pseudo ? (c.lat || 0) : (c.d || 0);
+    if (a.overtake.near) { a.ovCreep = true; return a.lat <= 0.25 - a.overtake.sep && env.creepClear(a, a.stA || 0); }
     return cd - (a.d || 0) >= (a.wid + (c.wid || 1.9)) / 2 + 0.3;
   }
 
@@ -898,7 +903,8 @@ export function createDriver(env) {
     }
     if (v < -0.2 && !(a.revT > 0)) { hb = 1; brk = 0; thr = 0; }
     // ---------- הגה: מרדף טהור אחרי נקודה על הנתיב ----------
-    const ld = Math.max(4.5, 1.3 * a.wb, Math.min(15, 3 + 0.5 * Math.abs(v)));
+    const tight = a.ovCreep && ((a.overtake && a.overtake.near) || a.sqzT > 0); // עוברים צמוד לשחקן: מרדף קצר, הגה חד
+    const ld = tight ? Math.max(3, 1.1 * a.wb) : Math.max(4.5, 1.3 * a.wb, Math.min(15, 3 + 0.5 * Math.abs(v)));
     {
       let s = a.s + ld, pl = a.lane, k = 0;
       while (s > pl.L && k < a.path.length) { s -= pl.L; pl = a.path[k++]; }
@@ -940,6 +946,7 @@ export function createDriver(env) {
       a.pushT = (a.pushT || 0) + dt;
       if (a.pushT > 2.2) { a.pushT = 0; a.revT = 1.3; a.revSteer = -(Math.sign(steer) || 1) * 0.8; a.unstuck = (a.unstuck || 0) + 1; }
     } else if (a.pushT) a.pushT = Math.max(0, a.pushT - dt);
+    a.stA = steer * lim;
     out.throttle = thr; out.brake = brk; out.steer = steer; out.handbrake = hb; out.boost = 0; out.reverse = a.revT > 0 ? 1 : 0;
     V.setControls(a.vid, out);
   }
