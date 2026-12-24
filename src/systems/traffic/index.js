@@ -623,7 +623,7 @@ export default function create() {
   }
   function tryOvertake(a) {
     const ln = a.lane;
-    if (a.overtake || a.kind !== 'car' || a.bus || ln.kind !== 'road' || ln.left >= 0 || a.ghost || (a.holds.length && !(a.reason === 'player' && a.jamT > 4)) || ln.cls === 'highway' || a.behavior === 'follow') { a.ovWait = 0; return; }
+    if (a.overtake || a.kind !== 'car' || a.bus || ln.kind !== 'road' || ln.left >= 0 || a.ghost || a.holds.length || ln.cls === 'highway' || a.behavior === 'follow') { a.ovWait = 0; return; }
     // המכשול: הראשון לפניי בנתיב
     let c = null;
     const lc = ln.cars;
@@ -632,7 +632,7 @@ export default function create() {
     if (!c || c.zeb || gap > 32 || !standing(c)) { a.ovWait = 0; return; }
     a.ovWait = (a.ovWait || 0) + 10 * ctx.STEP;
     if (a.ovWait < 2.2) return;
-    if (ln.L - (c.s + c.len / 2) < 16 + a.len) { passPlayer(a, c, gap); return; } // קרוב מדי לצומת לעקיפה רגילה
+    if (ln.L - (c.s + c.len / 2) < 16 + a.len) return;
     const opp = oppOf(ln);
     if (!opp) return;
     // הנתיב הנגדי: מהמכשול ועוד מרחק "מפגש" (רכב שמגיע מולנו) ועד מעט מאחוריי
@@ -652,41 +652,8 @@ export default function create() {
     a.ovWait = 0;
     stats.overtakes = (stats.overtakes || 0) + 1;
   }
-  // המרווח בין שני מלבנים (מרכז, כיוון, אורך, רוחב): חיובי — יש רווח ביניהם
-  function boxGap(x1, z1, h1, l1, w1, x2, z2, h2, l2, w2) {
-    const s1 = Math.sin(h1), c1 = Math.cos(h1), s2 = Math.sin(h2), c2 = Math.cos(h2), dx = x2 - x1, dz = z2 - z1, C = Math.abs(s1 * s2 + c1 * c2), S = Math.abs(s1 * c2 - c1 * s2);
-    return Math.max(Math.abs(dx * s1 - dz * c1) - l1 / 2 - (C * l2 + S * w2) / 2, Math.abs(dx * c1 + dz * s1) - w1 / 2 - (S * l2 + C * w2) / 2,
-      Math.abs(dx * s2 - dz * c2) - l2 / 2 - (C * l1 + S * w1) / 2, Math.abs(dx * c2 + dz * s2) - w2 / 2 - (S * l1 + C * w1) / 2);
-  }
-  // הצעד הבא (עד 1.2 מ' קדימה, בהגה הנוכחי) משאיר לפחות 25 ס"מ מרכב השחקן — או שכבר מתרחקים ממנו
-  function creepClear(a, steer) {
-    const L = (focus.spec && focus.spec.len) || 4.5, W = (focus.spec && focus.spec.w) || 1.85, now = boxGap(a.x, a.z, a.h, a.len, a.wid, focus.x, focus.z, focus.h, L, W);
-    let x = a.x, z = a.z, h = a.h, g = now;
-    for (let k = 0; k < 3; k++) { h += (Math.tan(steer) * 0.4) / a.wb; x += Math.sin(h) * 0.4; z -= Math.cos(h) * 0.4; g = Math.min(g, boxGap(x, z, h, a.len, a.wid, focus.x, focus.z, focus.h, L, W)); }
-    return g > 0.25 || (g >= now - 0.01 && g > 0.05);
-  }
-  // השחקן עומד בפתח הצומת וחוסם את הנתיב: אחרי 8 שנ' עוברים לידו לאט, רק בהיסט שצריך, כשהנתיב הנגדי פנוי ויש מקום להטות
-  function passPlayer(a, c, gap) {
-    if (c.ref !== 'player' || focus.mode !== 'drive' || Math.abs(focus.v) > 0.5 || a.ovWait < 6 || gap < 1 || a.revT > 0) return;
-    const opp = oppOf(a.lane); if (!opp) return;
-    project(opp, a.x, a.z, null, po); const sMe = po.s, pO = pointAt(opp, sMe, tmpP), sep = Math.hypot(pO.x - a.x, pO.z - a.z) - (a.d || 0);
-    const off = (c.lat || 0) - (c.wid + a.wid) / 2 - 0.5;
-    if (off < -sep - 0.3 || sep < 2.4 || sep > 6) return; // לא מעבר לנתיב הנגדי
-    if (!oppClear(opp, sMe - gap - c.len - a.len - 8 * opp.vmax, sMe + a.len, a)) return;
-    a.overtake = { obj: c.ref, objId: 0, opp, sep: Math.max(0.8, -off), objLane: a.lane, t0: simT, done: false, near: true };
-    a.ovWait = 0; a.sqzT = 0; stats.passes = (stats.passes || 0) + 1;
-  }
-  function stepPass(a, ov, dt) {
-    const fx = Math.sin(a.h), fz = -Math.cos(a.h), al = (focus.x - a.x) * fx + (focus.z - a.z) * fz, pl = (focus.spec && focus.spec.len) || 4.5, reach = (a.len + pl) / 2;
-    const passed = al < -reach - 0.8 || Math.hypot(focus.x - a.x, focus.z - a.z) > 25, beside = al < reach + 0.4;
-    let abort = simT - ov.t0 > (beside ? 40 : 14) || (!beside && (Math.abs(focus.v) > 1.5 || focus.mode !== 'drive'));
-    if (!abort && !beside && a.lane === ov.objLane) { project(ov.opp, a.x, a.z, null, po); if (!oppClear(ov.opp, po.s - 6 - Math.max(8, (a.v + ov.opp.vmax) * 2.2), po.s + a.len, a)) abort = true; }
-    if (passed || abort) { a.overtake = null; a.lcCool = Math.max(a.lcCool, 3); return; }
-    const st = 1.5 * dt, tgt = -ov.sep; a.lat = Math.abs(a.lat - tgt) <= st ? tgt : a.lat + Math.sign(tgt - a.lat) * st;
-  }
   function stepOvertake(a, dt) {
     const ov = a.overtake;
-    if (ov.near) { stepPass(a, ov, dt); return; }
     const obj = typeof ov.obj === 'object' ? ov.obj : null;
     // המכשול (במסלול שלי): המיקום שלו על הנתיב
     let objS = null, objLen = 4.5;
@@ -714,12 +681,12 @@ export default function create() {
 
   // ---------- קיפאון ----------
   // אין רכב לידי בנתיב שמימין (לפני שנצמדים אליו)
-  // השחקן קרוב לפניי, ואין אף אחד ב-9 המטרים שמאחוריי
+  // השחקן קרוב לפניי (לא באותו כיוון נסיעה), ואין אף אחד ב-9 המטרים שמאחוריי
   function canGiveRoom(a) {
     const fx = Math.sin(a.h), fz = -Math.cos(a.h), px = focus.x - a.x, pz = focus.z - a.z, al = px * fx + pz * fz;
-    if (al < 1 || al > a.len / 2 + 6.5 || (Math.cos(a.h - focus.h) > 0.6 && a.jamT < 9)) return false; // מאחורי השחקן: רק אם באמת נתקעים, כדי שיהיה מקום להטות ולעבור
+    if (al < 1 || al > a.len / 2 + 6.5 || Math.cos(a.h - focus.h) > 0.6) return false;
     if (a.lane.kind !== 'road' && !(a.lane.kind === 'conn' && a.s < a.len / 2 + 1)) return false; // לא באמצע צומת: רק מי שהזנב שלו עוד על הרחוב שלו
-    const back = a.len / 2 + 4; // הנסיגה עצמה כ-2 מ'
+    const back = a.len / 2 + 9;
     const behind = (x, z, half) => { const dx = x - a.x, dz = z - a.z, l = -(dx * fx + dz * fz); return l > 0 && l < back + half && Math.abs(dx * fz - dz * fx) < 2.6; };
     for (let i = 0; i < others.length; i++) { const g = V().get(others[i].id); if (g && behind(g.x, g.z, others[i].len / 2)) return false; } // רכב שאינו של התנועה
     const C = ctx.api('city'), slots = C && C.parkedSlots ? C.parkedSlots() : null; // מכוניות חונות
@@ -902,14 +869,12 @@ export default function create() {
       drv.control(a, Vv);
       // הרכב של השחקן עומד באלכסון בפינה, מולי, ואנחנו מחכים זה לזה: אחרי 5 שנ' נצמד ימינה ועובר לידו אם יש מקום (drive: sqzT).
       // בלי זה הנהג צפר ועמד לנצח (רכב שחוסם אותו השחקן לא נעלם מול העיניים)
-      if (a.reason === 'player' && a.v < 1 && a.jamT > 5 && focus.mode === 'drive' && Math.abs(focus.v) < 1.5) a.sqzT = a.overtake ? 0 : 4;
+      if (a.reason === 'player' && a.v < 1 && a.jamT > 5 && focus.mode === 'drive' && Math.abs(focus.v) < 1.5) a.sqzT = 4;
       else if (a.sqzT > 0) a.sqzT -= dt;
       // אין מקום לעבור (צומת צר, אף מול אף): אחרי 7 שנ' נסוג כ-3 מ' ומשאיר לשחקן מקום לסיים את הפנייה — עד פעמיים, ורק כשפנוי מאחור
       if (a.v > 3) a.giveN = 0;
-      else if (a.reason === 'player' && a.jamT > 7 && focus.mode === 'drive' && Math.abs(focus.v) < 1.5 && (a.giveN || 0) < 4 && a.v < 0.2 && !(a.revT > 0) && cadence(a, 90) && canGiveRoom(a)) { a.giveN = (a.giveN || 0) + 1; a.revT = a.kind === 'car' ? 1.9 : 2.6; a.revSteer = 0; }
-      // כבר בתוך הצומת, לצד השחקן: שומרים על ההיסט עד שעברנו אותו (הדעיכה הרגילה הייתה מחזירה אותנו אליו)
-      if (a.sqzT > 0 && a.lane.kind === 'conn' && a.lat > 0.2 && a.reason === 'player') a.lat = Math.min(1.65, a.lat + 1.6 * dt);
-      if ((a.yieldT > 0 || a.oncT > 0 || a.sqzT > 0) && a.lane.kind === 'road' && !a.ghost && (a.lane.right < 0 || (a.sqzT > 0 && besideFree(a)))) a.lat = Math.min(Math.max(a.lane.park ? 1.45 - (a.wid || 1.9) / 2 : a.sqzT > 0 && a.lane.off >= 2.6 && a.lane.nLanes === 1 ? 1.65 : 1.4, a.lat || 0), (a.lat || 0) + 0.8 * dt * 2); // ליד שורת חניה — רק עד המכוניות החונות
+      else if (a.reason === 'player' && a.jamT > 7 && focus.mode === 'drive' && Math.abs(focus.v) < 1.5 && (a.giveN || 0) < 2 && !(a.revT > 0) && cadence(a, 60) && canGiveRoom(a)) { a.giveN = (a.giveN || 0) + 1; a.revT = a.kind === 'car' ? 2.4 : 3; a.revSteer = 0; }
+      if ((a.yieldT > 0 || a.oncT > 0 || a.sqzT > 0) && a.lane.kind === 'road' && !a.ghost && (a.lane.right < 0 || (a.sqzT > 0 && besideFree(a)))) a.lat = Math.min(Math.max(a.lane.park ? 1.45 - (a.wid || 1.9) / 2 : 1.4, a.lat || 0), (a.lat || 0) + 0.8 * dt * 2); // ליד שורת חניה — רק עד המכוניות החונות
       // (ברכב שמתעדכן כל k צעדים: הבדיקה בצעד העדכון הראשון שאחרי המועד)
       if (cadence(a, 10)) tryOvertake(a);
       if (cadence(a, a.yieldT > 0 ? 5 : 20)) { if (a.yieldT > 0 && a.lcCool > 1) a.lcCool = 0; drv.tryLaneChange(a); }
@@ -1203,7 +1168,7 @@ export default function create() {
         sg.off = ((Math.imul(sg.node + 17, 2654435761) >>> 0) / 4294967296) * cyc;
         sigByNode.set(sg.nodeId, i);
       }
-      drv = createDriver({ net, rng: rngTurn, now: () => simT, cfg, focus, creepClear, hooks: { busAcc: (a, v, v0, p) => (transit ? transit.busAcc(a, v, v0, p) : 1e9) } });
+      drv = createDriver({ net, rng: rngTurn, now: () => simT, cfg, focus, hooks: { busAcc: (a, v, v0, p) => (transit ? transit.busAcc(a, v, v0, p) : 1e9) } });
       await breathe();
       const airport = await import('./airport/index.js');
       const preFleet = await takePrebuilt('airport.fleet'), rowsP = airport.takeEarlyRows();
@@ -1272,7 +1237,7 @@ export default function create() {
             }
             return out;
           },
-          stats: () => ({ overtakes: stats.overtakes || 0, ovAbort: stats.ovAbort || 0, replans: stats.replans || 0, passes: stats.passes || 0 }),
+          stats: () => ({ overtakes: stats.overtakes || 0, ovAbort: stats.ovAbort || 0, replans: stats.replans || 0 }),
           // הזרועות של צומת עם רמזור: כיוון החוצה (heading) והמצב שרואה רכב שמגיע בזרוע
           arms(nodeId) {
             const i = sigByNode.get(nodeId);
