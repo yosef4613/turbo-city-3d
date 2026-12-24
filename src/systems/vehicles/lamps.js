@@ -62,7 +62,7 @@ export function lampPlan(S, info, sf) {
   // ---------------- הגריל ----------------
   const gr = ov.gr || ds.gr || 'wide';
   if (gr !== 'none' && gr !== 'intakes') {
-    const gwk = { wide: 0.98, big: 0.92, slit: 0.95, oval: 0.55, ribs: 1.0, vslits: 0.8 }[gr] || 0.9;
+    const gwk = { wide: 0.98, big: 0.92, slit: 0.95, oval: 0.55, ribs: 1.0, vslits: 0.8, temple: 1 }[gr] || 0.9;
     const gw = ov.gw || Math.max(0.2, (P.head.x0 - 0.035) * gwk);
     const gy1 = ov.gy1 || Math.min(P.head.yt - 0.01, nose - 0.04);
     const hgt = { wide: 0.13, big: 0.24, slit: 0.05, oval: 0.12, ribs: 0.22, vslits: 0.2 }[gr] || 0.14;

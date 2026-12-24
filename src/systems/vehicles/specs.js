@@ -3,6 +3,8 @@
 // d — המידות: L,W,H, wb (בין הסרנים), of (בליטה קדמית), hood/ws/roof/rw/trunk (אורכים מהחרטום), nose/belt/tail/gc (גבהים), wd (קוטר גלגל).
 // ds — העיצוב: zf/pf, zr/pr (עיגול החרטום/הזנב במבט מלמעלה), fl (קשתות), hl/gr/tl (פנסים, גריל, פנסי זנב), feat (פרטים).
 
+import { luxTypes } from './specs_lux.js';
+
 export const PALETTE = {
   red: '#C8312B', blue: '#2F7FD1', pearl: '#F1F1EE', black: '#15181C', silver: '#AEB4BA', yellow: '#F5B700',
   seagreen: '#1F8A70', orange: '#E06A1A', bordeaux: '#6E1F2B', teal: '#2AA6B8', graphite: '#4A4F55', cream: '#E9DFC8',
@@ -465,7 +467,7 @@ const X3 = {
     ds: { zf: 0.1, pf: 3.6, zr: 0.05, pr: 5, fl: 1.1, hl: 'slim', gr: 'wide', tl: 'vert', doors: 4, tumble: 0.11, rim: 'alloy', feat: ['rails', 'cladding'] },
   },
 };
-Object.assign(T, X, W2, X3);
+Object.assign(T, X, W2, X3, luxTypes(P)); // luxTypes — דגמי היוקרה והעל (r6-luxury)
 
 // ---- r4-gfx: צי טורבו (בקשת הבעלים: "משאיות עם הלוגו — זו ההצלחה של השחקן") — גופים קיימים, בצהוב ושחור של טורבו ועם הלוגו
 // (trim.js liveryBands / decals, השלטים באטלס של plates.js). אותן מידות ואותה פיזיקה של דגם הבסיס. מי שמציב אותם: growth/fleet.js

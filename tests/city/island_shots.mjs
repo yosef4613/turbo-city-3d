@@ -56,6 +56,9 @@ export const CAMS = {
   ramp: { cam: at(P(-214, -160), 10, P(-245, -153), 3), fov: 58 },
   west: { cam: WL(2, 7, 26, 60, 0, 1), fov: 62 },
   westview: { cam: WL(62, 6, 6, 92, -6, 3), fov: 66 },
+  tipair: { cam: at(P(95, -232), 34, P(108, -196), 2), fov: 50 },
+  lotair: { cam: at(P(-172, 95), 26, P(-135, 105), 2), fov: 55 },
+  hotelair: { cam: at(P(262, 0), 60, P(306, 0), 0), fov: 60 },
   ring: { cam: at(P(-30, 291), 5.2, P(-150, 252), 9), fov: 66 },
 };
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
