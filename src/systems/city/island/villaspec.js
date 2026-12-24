@@ -2,6 +2,7 @@
 // המידות של המרפסות והמזחים, ומסגרת המגרש [u, v] — decks.js.
 import { col, hash1 } from '../geo.js';
 import { palmPlan } from '../../../shared/palm.js';
+import { villaTypes } from '../../../shared/villa_value.js';
 
 // המסות הגסות לצללית הרחוקה: [u0, u1, v0, v1, מ-y, עד-y, גג, צבע]. גג: 0 — שטוח, חיובי — גובה גג משופע. צבע: 0 קיר, 1 הדגשה
 export const MASS = [
@@ -28,12 +29,11 @@ export function villaLooks() {
   if (LOOK) return LOOK;
   const plan = palmPlan();
   LOOK = [];
-  let prev = -1, prev2 = -1, tips = 0;
+  const types = villaTypes(plan); // הדגם נקבע במקום אחד — גם הערך של הבית (shared/villa_value.js) נגזר ממנו
+  let tips = 0;
   for (const v of plan.lots) {
     const r = (k) => hash1(v.id * 31 + k * 7 + 5);
-    let type = v.tip ? 6 : v.type;
-    // שני שכנים (וגם זה שאחריהם) — לא אותו דגם
-    if (!v.tip) { for (let k = 0; k < 6 && (type === prev || type === prev2); k++) type = (type + 1) % 6; prev2 = prev; prev = type; }
+    const type = types[v.id];
     const m = [-v.dir[1], v.dir[0]];
     let car = null;
     for (const c of plan.parked) {
