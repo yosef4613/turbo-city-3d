@@ -20,7 +20,7 @@ if (!argv.includes('--no-build')) {
 let fail = 0, n = 0;
 const ok = (name, cond, info = '') => { n++; if (!cond) fail++; console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
 
-const server = await serve(path.join(ROOT, process.env.TC3D_DIST || 'dist'), 0);
+const server = await serve(path.resolve(ROOT, process.env.TC3D_DIST || 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 try {
   const page = await browser.newPage({ viewport: { width: 160, height: 100 }, deviceScaleFactor: 1 });

@@ -11,7 +11,7 @@ import { palmXZ, palmHeading } from '../../src/shared/palm.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = path.join(ROOT, 'docs/v2/bicycle');
 fs.mkdirSync(OUT, { recursive: true });
-const server = await serve(path.join(ROOT, process.env.TC3D_DIST || 'dist'), 0);
+const server = await serve(path.resolve(ROOT, process.env.TC3D_DIST || 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 try {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
