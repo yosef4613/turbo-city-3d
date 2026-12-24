@@ -505,13 +505,13 @@ export default function createRender() {
   let later = 0; // 0 — אין, 1 — מחכה למסך הפתיחה, 2 — רץ, 3 — נגמר
   let laterP = null, laterHold = false;
   const splitLoad = () => !(ctx.sync ?? ctx.test) && !ctx.params.has('nomenu') && ctx.params.get('split') !== '0' && (ctx.params.get('split') === '1' || renderer.extensions.has('KHR_parallel_shader_compile'));
-  const _ss = new THREE.Sphere();
+  // רק מה שברור שאינו בפריים הראשון: מוסתר עכשיו, ושייך לאחד השורשים האלה. קודם נדחה כל מה שמוסתר — אבל את הנראות של חלק מהדברים
+  // קובע הפריים עצמו (צמחייה קרובה, רמות פירוט), והתוכניות שלהם התקמפלו אחת אחרי השנייה תוך כדי הציור הראשון, לפני התפריט
+  const LATER = /^(ch3-prewarm|ch4-warm|police-fx|lighthouse_beam|cablecar-|cable-bridge|train-|marina-|city-island-beam|airport-(lights|tower-glow|windsock)|skytower-(beacon|fountains)|city-rockslide|city-park-water|slide-doors|bridge-tower-lens|wakes)/;
   const shown = (o) => {
-    // מעבר לטווח הראייה של נקודת הפתיחה — לא בפריים הראשון (רק כשהכדור ידוע; מופעים — תמיד נחשבים קרובים)
-    const bs = !o.isInstancedMesh && !o.isBatchedMesh && !o.isSkinnedMesh && o.geometry.boundingSphere;
-    if (bs && o.frustumCulled && _ss.copy(bs).applyMatrix4(o.matrixWorld).center.distanceTo(camera.position) - _ss.radius > camera.far) return false;
-    for (; o; o = o.parent) if (!o.visible) return false;
-    return true;
+    let hid = false, far = false;
+    for (; o; o = o.parent) { if (!o.visible) hid = true; if (LATER.test(o.name)) far = true; }
+    return !(hid && far);
   };
   async function compileLater() {
     if (later !== 1 || lost) return;
@@ -525,6 +525,7 @@ export default function createRender() {
       ctx.log(`קומפילציה אחרי מסך הפתיחה: ${res.programs} תוכניות, ${res.ms} מ"ש${res.notReady ? `, ${res.notReady} לא מוכנות` : ''}`);
     } catch (err) { ctx.warn('קומפילציה אחרי מסך הפתיחה נכשלה', err && err.message); }
     later = 3;
+    variants.setPatient(false);
     dropSlow();
     ctx.emit('render:programs-ready', {}); // הכרטיס פנוי: מסך הפתיחה מכין את הסרט (ui/opening/index.js)
   }
@@ -1279,7 +1280,7 @@ export default function createRender() {
       shadows.update(shadowDir(), lightC, curLight.int);
       if (post && post.warm) post.warm(); // הטון ישר לקנבס — כשהרזולוציה הדינמית מגיעה ל-100% (לפני ההמתנה של precompile)
       const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000, onProgress, warm: !(ctx.sync ?? ctx.test), pick: splitLoad() ? shown : null });
-      if (splitLoad()) later = 1; else dropSlow();
+      if (splitLoad()) { later = 1; variants.setPatient(true); } else dropSlow();
       if (!(ctx.sync ?? ctx.test) && ctx.params.get('acomp') !== '0') { live = true; variants.setAsync(true); }
       if (res.notReady) ctx.warn(`קומפילציה מראש: ${res.notReady} תוכניות עוד לא מוכנות אחרי ${res.ms} מ"ש`);
       ctx.log(`קומפילציה מראש: ${res.programs} תוכניות ב-${res.ms} מ"ש (סצנה +${res.scene}, צל +${res.depth}, postfx +${res.post})`);
