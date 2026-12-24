@@ -526,6 +526,7 @@ export default function createRender() {
     } catch (err) { ctx.warn('קומפילציה אחרי מסך הפתיחה נכשלה', err && err.message); }
     later = 3;
     dropSlow();
+    ctx.emit('render:programs-ready', {}); // הכרטיס פנוי: מסך הפתיחה מכין את הסרט (ui/opening/index.js)
   }
   const startLater = () => (laterP || (laterP = compileLater()));
   // יוצאים ממסך הפתיחה: אם הקומפילציה עוד רצה — שכבה עד שהיא נגמרת (המשחק עומד)
