@@ -1,12 +1,13 @@
 // הדיג הגדול — מהמזח, מהחוף ומהבריכה: ההטלה, ההמתנה, הנשיכה, המאבק, הרשת, והדג ביד.
 // נטען רק כשמתקרבים לעמדה (index.js · load). הסימולציה ב-update (צעדים קבועים, ctx.rng), והציור ב-frame.
 // F עושה הכול: מחזיקים ועוזבים — הטלה · לוחצים — להכות בנשיכה · מחזיקים — לגלגל. A/D — כיוון ההטלה, ובמאבק להטות נגד הדג.
-// C — פיתיון, Q — חכה, E — לסיים. P תמיד הטלפון (הדיג מחכה כשחלון פתוח).
+// לפני ההטלה: מסך הבחירה (tackle_panel.js) — Q חכה, C פיתיון, חצים או עכבר, F סוגר ומתחילים. אחרי תפיסה: F שוב, E לסיים, C ציוד. P תמיד הטלפון (הדיג מחכה כשחלון פתוח).
 // הים מצויר אטום (render/water.js), ולכן הדג שמתחת למים הוא צללית כהה על פני המים, והדג עצמו נראה כשהוא שובר את פני המים.
 import * as THREE from 'three';
 import * as F3 from './models/index.js';
 import { createRig, fishingPose, fishPlace, rodDir } from './pose.js';
 import { createHud } from './hud.js';
+import { createTacklePanel } from './tackle_panel.js';
 import { LOST_TEXT } from './fight.js';
 import { todOf } from './engine.js';
 
@@ -25,7 +26,7 @@ const REEL_S = { none: 0, open: 1, spin: 1.15, free: 1.3, surf: 1.6 };
 
 export function createShore({ ctx, api, engine, call, toast, state: gearState, useBait, busy }) {
   const rng = ctx.rng('shore'), rnd = rng.next, inp = ctx.input;
-  const hud = createHud(ctx.el.hud, { kgText: api.weightText });
+  const hud = createHud(ctx.el.hud, { kgText: api.weightText }), panel = createTacklePanel(hud.root, { engine, gear: api.gear, data: api.gearData(), onPick: (k, id) => pickItem(k, id), onGo: () => closeMenu() });
   const group = new THREE.Group(); group.name = 'fishing-shore'; group.visible = false;
   const fx = F3.createFx(), line = F3.line(), net = F3.landingNet(true), cooler = F3.cooler();
   // בלילה: מקל אור צהוב על המצוף (כמו המצוף הזוהר במשחק הקודם), ובמאבק — על החוט ליד הדג
@@ -83,7 +84,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     S = { spot, phase: 'aim', t: 0, T: 0, base: spot.dir || 0, aim: 0, aimS: 0, charge: 0, dirUp: 1, charging: false, held: true, far: 0, rod: G.rod, bait: null, info: engine.rod(G.rod), level: Number.isFinite(spot.waterY) ? spot.waterY : SEA_Y,
       x: p.x, y: p.y, z: p.z, hx: 0, hy: 0, hz: 0, edge: 1, biteAt: 0, dip: 0, msg: '', msgT: 0, fight: null, c: null, row: null, k: 0, crank: 0, first: G.total === 0 || sure, assist, fails: 0, auto: false, told: false, uiOpen: false, off: 0, reeling: false, jumpT: 0, cam: null, sndT: 0 };
     ensureScene(); group.visible = true;
-    setRod(G.rod); pickBait();
+    setRod(G.rod); pickBait(); S.then = null; if (S.bait) openMenu();
     call('player', 'setControlEnabled', false);
     call('player', 'guide', spot.free ? { heading: S.base } : { x: spot.x, z: spot.z, heading: S.base });
     call('player', 'setAction', 'custom', { pose: (q, e, t) => fishingPose(R, q, e, t) });
@@ -108,7 +109,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     if (S.phase === 'show' && !S.freed) release();
     group.visible = false; net.group.visible = false; net.group.removeFromParent();
     if (rod) { rod.dispose(); rod = null; rodId = null; }
-    dropFish(); hud.show(false); hud.setKeys(null);
+    dropFish(); hud.show(false); hud.setKeys(null); hud.options(null); panel.hide();
     reelSound(false);
     call('player', 'setAction', null); call('player', 'guide', null); call('player', 'cameraCut', null); call('player', 'setControlEnabled', true);
     const id = S.spot.id; S = null; busy(null);
@@ -118,9 +119,10 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
 
   // ---------- ציוד בזמן הדיג ----------
   const rodsOwned = () => api.gear.list().filter((i) => i.kind === 'rod').map((i) => i.id);
-  function pickBait(next = false) {
+  const cycle = (L, cur, d) => L[(L.indexOf(cur) + d + L.length) % L.length];
+  function pickBait(next = 0) {
     const L = api.gear.baitsFor(S.rod, S.spot.water), cur = next ? S.bait : api.gear.bait();
-    S.bait = !L.length ? null : next ? L[(L.indexOf(cur) + 1) % L.length] : L.includes(cur) ? cur : L.includes(S.bait) ? S.bait : L[0];
+    S.bait = !L.length ? null : next ? cycle(L, cur, next) : L.includes(cur) ? cur : L.includes(S.bait) ? S.bait : L[0];
     if (S.bait) api.gear.equip(S.bait);
     setTackle(kindOf());
   }
@@ -128,13 +130,27 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   const waitFor = (o) => { const k = S.first || S.auto ? 1 : api.slow(S.spot); if (k > 1.6 && !S.told) { S.told = true; say('הדגים כאן כבר נזהרים. במקום אחר ינשכו מהר יותר', 5); } return engine.waitSec(o, rnd) * k; };
   const canSwap = () => S.phase === 'wait' && !S.c && !S.reeling && !!api.gear.own('vest') && api.gear.baitsFor(S.rod, S.spot.water).length > 1;
   function swapBait() {
-    pickBait(true); S.w = 0; S.dip = 0.8; fx.ripple(S.hx, S.hy, S.hz, 0.7); sfx('click', S.x, S.z, 0.6);
+    pickBait(1); S.w = 0; S.dip = 0.8; fx.ripple(S.hx, S.hy, S.hz, 0.7); sfx('click', S.x, S.z, 0.6);
     S.wait = waitFor({ far: S.dist0 / reach(), tod: todOf(ctx.clock.tod), easy: S.first }); S.nib = [S.wait - 1.9, S.wait - 1.1, S.wait - 0.55];
     S.msg = `${engine.bait(S.bait).name} על הקרס`; S.msgT = 2.5;
   }
-  function nextRod() {
-    const L = rodsOwned(); if (L.length < 2) return;
-    S.rod = L[(L.indexOf(S.rod) + 1) % L.length]; api.gear.equip(S.rod); setRod(S.rod); pickBait(); sfx('click', S.x, S.z, 0.6);
+  function useRod(id) { if (!id || id === S.rod) return; S.rod = id; api.gear.equip(id); setRod(id); pickBait(); }
+  const nextRod = (d = 1) => useRod(cycle(rodsOwned(), S.rod, d));
+  // ---------- מסך הבחירה ----------
+  function openMenu(col) { S.menu = true; S.col = col || (rodsOwned().length > 1 ? 'rod' : 'bait'); S.held = true; sfx('click', S.x, S.z, 0.5); }
+  function closeMenu() { if (!on || !S.menu) return; S.menu = false; S.held = true; sfx('click', S.x, S.z, 0.6); }
+  function pickItem(kind, id) { // בעכבר
+    if (!on || !S.menu) return; S.col = kind;
+    if (!api.gear.own(id)) { toast('עוד אין לך. קונים בחנות הדיג'); return; }
+    if (kind === 'rod') useRod(id); else if (engine.baitFits(S.rod, id, S.spot.water)) { api.gear.equip(id); pickBait(); } else { toast('הפיתיון הזה לא מתאים לחכה שביד'); return; }
+    sfx('click', S.x, S.z, 0.6);
+  }
+  function stepMenu(tap) {
+    const v = (inp.pressed('down') ? 1 : 0) - (inp.pressed('up') ? 1 : 0), q = inp.pressed('lookBack'), c = inp.pressed('camera');
+    if (inp.pressed('right')) S.col = 'rod'; else if (inp.pressed('left')) S.col = 'bait';
+    if (q) { S.col = 'rod'; nextRod(); } else if (c) { S.col = 'bait'; pickBait(1); } else if (v) { if (S.col === 'rod') nextRod(v); else pickBait(v); }
+    if (q || c || v) sfx('click', S.x, S.z, 0.6);
+    if (tap) closeMenu();
   }
   function noBait() {
     const free = engine.baitFits(S.rod, 'bait-bread', S.spot.water);
@@ -144,7 +160,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
 
   // ---------- השלבים ----------
   const go = (ph) => { S.phase = ph; S.t = 0; };
-  function toAim() { dropFish(); S.fight = null; S.c = null; S.row = null; S.charge = 0; S.dirUp = 1; S.charging = false; S.held = true; S.far = 0; if (!on) return; go('aim'); if (S.bait && !api.gear.own(S.bait)) pickBait(); if (!S.bait) pickBait(); hud.card(null); if (api.trialLeft() <= 0) { stop(); api.start(null); } }
+  function toAim() { dropFish(); S.fight = null; S.c = null; S.row = null; S.charge = 0; S.dirUp = 1; S.charging = false; S.held = true; S.far = 0; if (!on) return; go('aim'); if (S.bait && !api.gear.own(S.bait)) pickBait(); if (!S.bait) pickBait(); hud.card(null); if (api.trialLeft() <= 0) { stop(); api.start(null); return; } if (S.then === 'menu' && S.bait) openMenu(); S.then = null; }
   // מיקום בעולם במרחק d מהדייג, בכיוון ההטלה (off — סטייה לצד)
   function at(d, off = 0) { const h = S.base + S.aimS; const s = Math.sin(h), c = -Math.cos(h); V.set(S.x + s * d - c * off, 0, S.z + c * d + s * off); return V; }
   function findEdge() { let e = 0.6; for (let d = 0.6; d < 14; d += 0.2) { const p = at(d); if (isWater(p.x, p.z)) { e = d; break; } e = d; } S.edge = e; }
@@ -220,7 +236,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     const raw = inp.down('action'); if (!raw) S.held = false;
     const F = raw && !S.held, press = F && !S.prev; S.prev = F;
     const tap = press || (inp.pressed('action') && !raw && !S.held);
-    if (inp.pressed('use') && S.phase !== 'fight' && S.phase !== 'land') { inp.consume('use'); stop(); return; }
+    if (inp.pressed('use') && S.phase !== 'fight' && S.phase !== 'land') { inp.consume('use'); if (S.phase === 'show') { S.then = 'quit'; putAway(); } else { stop(); return; } } // דג ביד: קודם הוא נכנס לצידנית, ואז מסיימים
     const side = inp.axis('x');
     ({ aim: stepAim, cast: stepCast, wait: stepWait, bite: stepBite, fight: stepFight, land: stepLand, show: stepShow })[S.phase](dt, F, tap, side);
     inp.consume('action');
@@ -229,9 +245,10 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   }
 
   function stepAim(dt, F, tap, side) {
+    if (S.menu) { stepMenu(tap); return; }
     if (side && !S.charging) { S.aim = clamp(S.aim + side * dt * 0.8, -0.75, 0.75); }
-    if (inp.pressed('camera')) { pickBait(true); sfx('click', S.x, S.z, 0.6); }
-    if (inp.pressed('lookBack')) nextRod();
+    if (S.bait && !S.charging && (inp.pressed('camera') || inp.pressed('lookBack'))) { openMenu(inp.pressed('camera') ? 'bait' : 'rod'); return; }
+    if (!S.bait && inp.pressed('lookBack')) nextRod();
     S.aimS = damp(S.aimS, S.aim, 9, dt);
     if (!S.bait) { if (noBait() && tap) { if (call('economy', 'spend', 25, 'fishing:לחם')) { for (let i = 0; i < 5; i++) api.gear.give('bait-bread'); pickBait(); S.msgT = 0; S.held = true; } else toast('אין מספיק כסף לפיתיון', 'warn'); } return; }
     if (F) { S.charging = true; S.charge += (dt / CHARGE) * S.dirUp; if (S.charge >= 1) { S.charge = 1; S.dirUp = -1; } else if (S.charge <= 0.12 && S.dirUp < 0) S.dirUp = 1; }
@@ -285,15 +302,17 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     f.slip(); S.msg = 'דג כבד, והוא נשמט מהרשת הקטנה. עם רשת הרמה זה לא יקרה'; S.msgT = 3; S.slips = (S.slips || 0) + 1;
   }
   function stepLand() { if (S.t >= LAND_SEC) show(); }
+  function putAway() { if (S.leave) return; S.leave = 0.0001; hud.card(null); if (S.row.keep) sfx('doorOpen', S.x, S.z, 0.4); }
   function stepShow(dt, F, tap) {
-    if (!S.leave && ((tap && S.t > 0.5) || S.t > 14)) { S.leave = 0.0001; hud.card(null); if (S.row.keep) sfx('doorOpen', S.x, S.z, 0.4); }
+    if (!S.leave && inp.pressed('camera')) { S.then = 'menu'; putAway(); }
+    if ((tap && S.t > 0.5) || S.t > 14) putAway();
     if (S.leave) {
       S.leave += dt;
       if (!S.freed && S.leave > 0.6) {
         S.freed = true;
         if (!S.row.keep) { const q = at(S.edge + 1.2); S.hx = q.x; S.hz = q.z; S.hy = waterY(q.x, q.z); fx.splash(S.hx, S.hy, S.hz, 1.1); sfx('splash', S.hx, S.hz, 0.9); } else sfx('splashSmall', S.x, S.z, 0.4);
       }
-      if (S.leave > (S.row.keep ? 0.9 : 2.3)) toAim();
+      if (S.leave > (S.row.keep ? 0.9 : 2.3)) { if (S.then === 'quit') stop(); else toAim(); }
     }
   }
 
@@ -346,14 +365,21 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   function screen(F) {
     const b = S.bait && engine.bait(S.bait), msg = S.msgT > 0 ? S.msg : '';
     const L = api.gear.baitsFor(S.rod, S.spot.water).length;
-    hud.gear(S.phase === 'aim' || S.phase === 'wait' ? { rod: S.info.name, bait: b ? b.name : null, n: b ? api.gear.own(b.id) : 0, reuse: !!(b && b.reuse), canBait: L > 1 && (S.phase === 'aim' || canSwap()), canRod: S.phase === 'aim' && rodsOwned().length > 1 } : null);
+    hud.gear(S.phase === 'aim' || S.phase === 'wait' ? { rod: S.info.name, bait: b ? b.name : null, n: b ? api.gear.own(b.id) : 0, reuse: !!(b && b.reuse), canBait: S.phase === 'aim' || (L > 1 && canSwap()), canRod: S.phase === 'aim' } : null);
     if (S.phase !== 'fight') hud.info('', '');
+    if (S.phase !== 'show' || S.leave) hud.options(null);
+    if (S.phase === 'aim' && S.menu) {
+      hud.gear(null); hud.gauge(null); hud.say('', '');
+      panel.show({ rod: S.rod, bait: S.bait, water: S.spot.water, zone: S.spot.zone, first: S.first, species: api.journal, col: S.col });
+      hud.setKeys([['F', 'להתחיל לדוג', true], ['Q', 'חכה אחרת'], ['C', 'פיתיון אחר'], ['E', 'לצאת']]); return;
+    }
+    panel.hide();
     switch (S.phase) {
       case 'aim':
         if (!b) { hud.gauge(null); hud.say('F', S.msg, '', { down: F }); hud.setKeys([['F', 'לקנות לחם', true], ['Q', 'חכה אחרת'], END]); break; }
         hud.gauge(S.charging ? 'pow' : null, S.charge);
         if (S.charging) hud.say('F', 'עכשיו לעזוב — והקרס עף', '', { down: true, alert: S.charge > 0.75 }); else hud.say('F', 'להחזיק — ולעזוב כדי להטיל', msg || 'A / D — כיוון ההטלה');
-        hud.setKeys([['F', 'להחזיק ולעזוב — הטלה', true], ['A D', 'כיוון'], ...(L > 1 ? [['C', 'פיתיון אחר']] : []), ...(rodsOwned().length > 1 ? [['Q', 'חכה אחרת']] : []), END]);
+        hud.setKeys([['F', 'להחזיק ולעזוב — הטלה', true], ['A D', 'כיוון'], ['C', 'חכה, פיתיון וסיכויים'], END]);
         break;
       case 'cast': hud.gauge(null); hud.say('', '', ''); break;
       case 'wait':
@@ -372,7 +398,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
         break;
       }
       case 'land': hud.gauge(null); hud.say('', 'הרשת במים…', ''); hud.setKeys([]); break;
-      case 'show': hud.gauge(null); if (S.leave) hud.say('', S.row.keep ? 'לצידנית' : 'חזר למים', ''); else hud.say('F', S.row.keep ? 'לצידנית, ולהטיל שוב' : 'לשחרר אותו למים', ''); hud.setKeys([['F', S.row.keep ? 'לצידנית' : 'לשחרר', true], END]); break;
+      case 'show': hud.gauge(null); if (S.leave) hud.say('', S.row.keep ? 'לצידנית' : 'חזר למים', ''); else { hud.say('', ''); hud.options([['F', 'להטיל שוב'], ['E', 'לסיים לדוג'], ['C', 'להחליף חכה או פיתיון']], S.row.keep ? 'הדג נכנס לצידנית. מה עכשיו?' : 'הדג חוזר למים. מה עכשיו?'); } hud.setKeys([['F', 'להטיל שוב', true], ['E', 'לסיים לדוג'], ['C', 'חכה או פיתיון אחר']]); break;
       default:
     }
   }
@@ -474,8 +500,8 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   const ready = warm();
   return {
     hud, ready, scene: group, start, stop, update, frame, active: () => on,
-    state: () => ({ phase: S ? S.phase : 'idle', spot: S ? S.spot.id : null, rod: S ? S.rod : null, bait: S ? S.bait : null, dist: S ? Math.max(0, S.far - S.edge) : 0, fishIn: S && S.phase === 'wait' && S.c ? 1 - (S.wait - S.w) / 2.4 : 0, fight: S && S.fight ? { T: S.fight.T, dist: S.fight.dist, from: S.dist0, side: S.fight.side, stam: S.fight.stam, big: S.fight.big, jump: S.jumpT } : null }),
-    snapsalert: () => ({ phase: S.phase, t: +S.t.toFixed(2), charge: +S.charge.toFixed(2), bait: S.bait, fish: S.c ? S.c.id : null, text: hud.text() }),
-    dispose(keep = false) { stop(true); hud.dispose(); dropFish(); if (tackle) tackle.dispose(); fx.dispose(); line.dispose(); net.dispose(); cooler.dispose(); glow.geometry.dispose(); glow.material.dispose(); halo.geometry.dispose(); halo.material.dispose(); group.removeFromParent(); if (!keep) F3.teardown(); },
+    state: () => ({ phase: S ? S.phase : 'idle', spot: S ? S.spot.id : null, menu: !!(S && S.menu), rod: S ? S.rod : null, bait: S ? S.bait : null, dist: S ? Math.max(0, S.far - S.edge) : 0, fishIn: S && S.phase === 'wait' && S.c ? 1 - (S.wait - S.w) / 2.4 : 0, fight: S && S.fight ? { T: S.fight.T, dist: S.fight.dist, from: S.dist0, side: S.fight.side, stam: S.fight.stam, big: S.fight.big, jump: S.jumpT } : null }),
+    snapsalert: () => ({ phase: S.phase, t: +S.t.toFixed(2), charge: +S.charge.toFixed(2), bait: S.bait, fish: S.c ? S.c.id : null, text: hud.text(), panel: panel.text() }),
+    dispose(keep = false) { stop(true); panel.dispose(); hud.dispose(); dropFish(); if (tackle) tackle.dispose(); fx.dispose(); line.dispose(); net.dispose(); cooler.dispose(); glow.geometry.dispose(); glow.material.dispose(); halo.geometry.dispose(); halo.material.dispose(); group.removeFromParent(); if (!keep) F3.teardown(); },
   };
 }

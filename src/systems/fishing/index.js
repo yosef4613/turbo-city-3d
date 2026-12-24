@@ -276,7 +276,7 @@ export default function create() {
     // שבאמצע ('shore', 'load') נשאר תפוס, אחרת "F לדוג כאן" מופיע מתחת ללוח הדיג
     hold(who) { if (who) { if (busy && busy !== who) return false; busy = who; } else if (busy !== 'shore' && busy !== 'load') busy = null; return true; },
     // ציוד
-    gear: gearApi, ownedItem, shopItem,
+    gear: gearApi, gearData: () => gear, ownedItem, shopItem,
     // צידנית, יומן, מכירה
     creel: () => G.creel.map((r) => ({ ...r, name: eng.species(r.id).name })), sell, quote, take, marketNote, price: (v) => payOf(gear.pay, v),
     // slow(spot) — פי כמה ההמתנה ארוכה כי דגו כאן הרבה (1 — רגיל); seaWait — קצב הנשיכות בים

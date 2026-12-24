@@ -1,6 +1,6 @@
 // המסך של הדיג: הוראה אחת בכל רגע (המקש ומה הוא עושה), מד אחד (כוח ההטלה או מתח החוט), הציוד, וכרטיס התפיסה.
 // ה-DOM מתעדכן רק כשהערך משתנה. גם הדיג מהסירה (sea/*) משתמש בו: api.hud() אחרי api.load().
-//   hud.show(on) · hud.say(key, text, sub, {alert, red, down}) · hud.gauge(null | 'pow' | 'fight', 0..1) · hud.info(left, right)
+//   hud.show(on) · hud.say(key, text, sub, {alert, red, down}) · hud.options([[key, text]…] | null) — בחירה אחרי תפיסה · hud.gauge(null | 'pow' | 'fight', 0..1) · hud.info(left, right)
 //   hud.gear({rod, bait, n, reuse, canRod, canBait} | null) · hud.card(fish | null) · hud.setKeys([[key, text, alert]]) · hud.keys()
 import './hud.css';
 
@@ -8,9 +8,9 @@ const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (c
 const num = (n) => new Intl.NumberFormat('he-IL').format(n);
 
 export function createHud(parent, { kgText }) {
-  const key = el('kbd'), txt = el('span'), sub = el('small'), doIt = el('div', 'fh-do', key, el('div', '', txt, sub));
+  const key = el('kbd'), txt = el('span'), sub = el('small'), doIt = el('div', 'fh-do', key, el('div', '', txt, sub)), opts = el('div', 'fh-opts fh-hide');
   const fill = el('i'), meter = el('div', 'fh-gauge', fill, el('b')), left = el('span'), right = el('span', 'fh-side'), row = el('div', 'fh-row', left, right);
-  const gear = el('div', 'fh-gear'), box = el('div', 'fh-box', row, meter, doIt, gear), card = el('div', 'fh-card'), root = el('div', 'fishhud', box, card);
+  const gear = el('div', 'fh-gear'), box = el('div', 'fh-box', row, meter, doIt, opts, gear), card = el('div', 'fh-card'), root = el('div', 'fishhud', box, card);
   parent.appendChild(root);
   let on = false, keys = null;
   const last = {};
@@ -27,6 +27,7 @@ export function createHud(parent, { kgText }) {
       put('red', !!o.red, (v) => root.classList.toggle('red', v));
       put('down', !!o.down, (v) => key.classList.toggle('down', v));
     },
+    options(L, title = '') { put('opts', L ? title + JSON.stringify(L) : '', (v) => { opts.classList.toggle('fh-hide', !v); opts.replaceChildren(...(v ? [el('h4', '', title), ...L.map(([k, t], i) => el('div', i ? '' : 'first', el('kbd', '', k), t))] : [])); }); },
     gauge(kind, k = 0) {
       put('bk', kind || '', (v) => { meter.classList.toggle('fh-hide', !v); meter.classList.toggle('pow', v === 'pow'); });
       if (!kind) return;
@@ -59,7 +60,7 @@ export function createHud(parent, { kgText }) {
     },
     setKeys(k) { keys = k; },
     keys: () => (on ? keys : null),
-    text: () => ({ key: last.key, text: last.txt, sub: last.sub, card: card.classList.contains('on') ? card.textContent : null }),
+    text: () => ({ key: last.key, text: last.txt, sub: last.sub, options: last.opts || null, card: card.classList.contains('on') ? card.textContent : null }),
     dispose() { root.remove(); },
   };
 }
