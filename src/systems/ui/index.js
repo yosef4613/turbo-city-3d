@@ -600,6 +600,7 @@ export default function create() {
     on('business:income', (e) => { const b = (safe('economy', 'businesses') || []).find((x) => x.id === e.id); hud.status.income(b ? b.name : '', e.amount || 0); hud.status.markAssets(); });
     for (const t of ['business:bought', 'business:sold']) on(t, () => hud.status.markAssets());
     on('job:completed', () => hud.status.markCareer());
+    on('mission:completed', () => { hud.status.markCareer(); hud.status.markAssets(); }); // גם הסיפור נותן ניסיון, והמוסך הוא נכס (m02)
     on('job:rank', (e) => { const j = (safe('economy', 'jobs') || []).find((x) => x.id === e.job); hud.toast('דרגה חדשה ב' + ((j && j.name) || 'עבודה') + ': ' + (e.name || ''), { kind: 'ok', icon: 'trophy' }); });
     on('economy:unlocked', (e) => { if (UNLOCK_NAME[e.feature]) hud.toast('נפתח: ' + UNLOCK_NAME[e.feature], { kind: 'ok', icon: 'lock' }); });
     on('settings:changed', (e) => { if (e.key === 'showFps' || e.key === '*') fpsEl.style.display = ctx.settings.get('showFps') ? '' : 'none'; });
