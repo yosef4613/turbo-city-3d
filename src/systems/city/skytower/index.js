@@ -21,7 +21,7 @@ import { createShow } from './show.js';
 import { buildExtras } from './extras.js';
 import { buildExpo } from './expo.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
-import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
+import { createInteriorLoader, settled, enterSay } from '../../../core/interior_loader.js';
 import { walkDoor, arrive } from '../../../core/walkdoor.js';
 import { seeThrough } from '../../../shared/see_through.js';
 import { createSlideDoors } from '../../../shared/slide_doors.js';
@@ -486,7 +486,7 @@ export function withSkytower(lm, { world, env, ctx }) {
       IN.ctl = V.enter({ ctx, V, start, t0, onExit: () => { IN.ctl = null; LOAD.release(); icall('player', 'teleport', outP.x, outP.z, headingOf(0, 1)); icall('player', 'setControlEnabled', true); } });
       ov.uncover(); await settled(ctx); // הפריימים הראשונים — עוד מאחורי המסך
       ov.close(Math.max(0, 450 - (performance.now() - t0)));
-    } catch (e) { warn('הפנים — ' + (e && e.message)); IN.ctl = null; LOAD.release(); LOAD.drop(); ov.close(0); icall('player', 'setControlEnabled', true); }
+    } catch (e) { warn('הפנים — ' + (e && e.message)); IN.ctl = null; LOAD.fail(e); ov.close(0); icall('player', 'setControlEnabled', true); icall('ui', 'toast', enterSay(e), { icon: 'info' }); }
     IN.loading = false;
     return !!IN.ctl;
   }

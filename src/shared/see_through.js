@@ -17,7 +17,7 @@ import * as THREE from 'three';
 
 const AW = 2048, AH = 1440, SW = 512, SH = 288, STREET = { x: 0, y: 864, w: 1024, h: 576 };
 const CELLS = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) CELLS.push({ x: c * SW, y: r * SH }); for (let r = 0; r < 2; r++) for (let c = 2; c < 4; c++) CELLS.push({ x: c * SW, y: 864 + r * SH });
-const FAR = 130, MAXI = 16, FOV = 70, TAN = Math.tan((FOV * Math.PI) / 360), SFOV = 72;
+const FAR = 130, MAXI = 16, FOV = 70, TAN = Math.tan((FOV * Math.PI) / 360), SFOV = 72, NEAR_R = 6; // NEAR_R — אנשים קרובים מזה למצלמה (שעומדת 1.7 מ' בתוך הבניין) לא מצטלמים ברחוב
 
 const VERT = /* glsl */`
 attribute vec4 iO;   // אמצע הסף (עולם), והזווית של הכיוון פנימה
@@ -149,17 +149,20 @@ function create(ctx) {
   // ---------- מבפנים החוצה ----------
   async function takeStreet(d) {
     street = null; if (off || !init()) return false;
-    const eng = ctx.engine, r = R(), cov = eng ? eng.covered : false, back = -1.7, y = d.y + 1.75; // המצלמה בתוך הבניין, בערך איפה שהשחקן יעמוד; הקיר והדלת נחתכים במישור הקרוב
-    const cx = d.x + d.nx * back, cz = d.z + d.nz * back;
+    const eng = ctx.engine, r = R(), cov = eng ? eng.covered : false, out = d.photoAt || 0, back = out ? -0.3 : -1.7, y = d.y + 1.75; // photoAt — מ' לפני הדלת, מעבר לעמודים ולמשאבות שקרובים אליה (בהיטל על הרחוב הם נמרחים). בלי זה: המצלמה בתוך הבניין, בערך איפה שהשחקן יעמוד; הקיר והדלת נחתכים במישור הקרוב
+    const cx = d.x + d.nx * (out + back), cz = d.z + d.nz * (out + back);
     const P = api('player'), hide = (v) => { if (P && P.setHidden) P.setHidden(v); }; hide(true); // יוסף עומד עכשיו בפתח — לא בתמונה
+    // גם אנשים אחרים שקרובים למצלמה: התמונה מוקרנת על מישור הרחוב שממול, ומי שעמד ליד הדלת נראה בה כמו ענק
+    const near = [], W = api('peds'), wp = new THREE.Vector3(); if (W && W.hideIn) W.hideIn({ x: cx, z: cz, r: NEAR_R });
+    r.scene().traverseVisible((o) => { if (o.isSkinnedMesh && Math.hypot(wp.setFromMatrixPosition(o.matrixWorld).x - cx, wp.z - cz) < NEAR_R) near.push(o); }); for (const o of near) o.visible = false;
     try {
       const t = r.photo({ x: cx, y, z: cz, lx: cx + d.nx * 10, ly: y, lz: cz + d.nz * 10, fov: SFOV, near: 0.35 - back }, () => grab(STREET));
       if (eng) eng.covered = false;
-      const ok = await Promise.race([t, new Promise((q) => setTimeout(() => q(false), 900))]);
+      const ok = await Promise.race([t, new Promise((q) => setTimeout(() => q(false), 2000))]);
       if (!ok) { r.photo(null); return false; }
-    } catch (e) { ctx.warn('הרחוב מבפנים: ' + (e && e.message)); return false; } finally { hide(false); if (eng) eng.covered = cov; }
+    } catch (e) { ctx.warn('הרחוב מבפנים: ' + (e && e.message)); return false; } finally { hide(false); if (W && W.hideIn) W.hideIn(null); for (const o of near) o.visible = true; if (eng) eng.covered = cov; }
     const cv = r.canvas(), tv = Math.tan((SFOV * Math.PI) / 360), c = api('city');
-    let dist = d.dist || 0; if (!dist) { dist = 28; try { const h = c && c.raycast && c.raycast({ x: d.x + d.nx, y: y + 0.6, z: d.z + d.nz }, { x: d.nx, y: 0, z: d.nz }, 60); const q = h && (h.dist ?? h.distance ?? h.t); if (Number.isFinite(q)) dist = q; } catch { /* */ } }
+    let dist = d.dist || 0; if (!dist) { dist = 28; try { const h = c && c.raycast && c.raycast({ x: d.x + d.nx, y: y + 0.6, z: d.z + d.nz }, { x: d.nx, y: 0, z: d.nz }, 60); const q = h && (h.dist ?? h.distance ?? h.t); if (Number.isFinite(q)) dist = q; } catch { /* */ } dist -= out; }
     street = { y0: d.y, back, dist: Math.max(6, Math.min(45, dist + 1)), cam: [1.75, back, tv, tv * (cv.width / cv.height)], tod: ctx.clock ? ctx.clock.tod : 12, night: !!(r.isNight && r.isNight()) };
     return true;
   }

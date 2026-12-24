@@ -4,7 +4,7 @@ import { showOverlay } from '../../../core/interior_overlay.js';
 import { drawEntrance, createLeaves } from './entrance.js';
 import { walkDoor } from '../../../core/walkdoor.js';
 import { seeThrough } from '../../../shared/see_through.js';
-import { driving } from '../../../core/interior_loader.js';
+import { driving, arrive, enterSay } from '../../../core/interior_loader.js';
 import { createViews } from './kit_view.js';
 
 const BIZ = Object.values(import.meta.glob('./biz_props.js', { eager: true }))[0] || null; // הדירות והמשרדים למכירה — רק כשמערכת הנכסים קיימת
@@ -28,10 +28,6 @@ export function withRooms(lm, { world, env, ctx }) {
   }
 
   const loadKit = () => import('./kit_run.js');
-  // קובץ של מבנה שלא מגיע (הרשת נתקעה, בלי שגיאה): בלי תקרה יוסף נשאר נעול מאחורי ההחשכה, והשומרים רואים "בתוך מבנה" ולא משחררים.
-  // אחרי NET_MS יוצאים כמו בכניסה שנכשלה; ההורדה ממשיכה ברקע, והניסיון הבא נכנס מיד
-  const NET_MS = 25000;
-  const arrive = (p) => { let t = 0; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error('הקובץ לא הגיע'), { late: true })), NET_MS); })]).finally(() => clearTimeout(t)); };
   // המבנה נבנה ברקע כשמתקרבים (25 מ'), בצעדים של ~4 מ"ש בין פריימים, ונשאר בזיכרון ליציאה וכניסה הבאה (המבנה האחרון בלבד)
   let made = null;
   const SYNC = ctx.sync ?? ctx.test; // בבדיקות דטרמיניסטיות: רק לפי הדלת, בלי בנייה מוקדמת
@@ -82,8 +78,8 @@ export function withRooms(lm, { world, env, ctx }) {
     if (!o.keep) call('player', 'teleport', door.ox ?? door.x, door.oz ?? door.z, door.heading || 0); call('player', 'setControlEnabled', false);
     const ov = transition(pl, o.sub || pl.sub || 'נכנסים…');
     try {
-      await new Promise((r) => setTimeout(r, 150)); const sy = Number.isFinite(door.y) ? door.y : env.H(door.ox ?? door.x, door.oz ?? door.z); await SEE.street({ x: door.lx, y: sy, z: door.lz, nx: door.nx, nz: door.nz }); const shot = pl.views ? await VIEWS.shoot(pl).catch((e) => { ctx.warn('חדרים — הנוף: ' + (e && e.message)); return null; }) : null; call('render', 'setInterior', 8); // מאחורי ההחשכה מפסיקים לצייר את העיר: כל הזמן הולך לבנייה (kit_run.js: ROOMS_LAYER)
-      await arrive(Promise.all([loadKit(), MODS[pl.file]()]));
+      await new Promise((r) => setTimeout(r, 150)); const sy = Number.isFinite(door.y) ? door.y : env.H(door.ox ?? door.x, door.oz ?? door.z); await SEE.street({ x: door.lx, y: sy, z: door.lz, nx: door.nx, nz: door.nz, photoAt: door.photoAt }); const shot = pl.views ? await VIEWS.shoot(pl).catch((e) => { ctx.warn('חדרים — הנוף: ' + (e && e.message)); return null; }) : null; call('render', 'setInterior', 8); // מאחורי ההחשכה מפסיקים לצייר את העיר: כל הזמן הולך לבנייה (kit_run.js: ROOMS_LAYER)
+      await arrive(Promise.all([loadKit(), MODS[pl.file]()])); // קובץ שנתקע ברשת לא נועל את יוסף מאחורי ההחשכה
       const m = prepare(pl); m.fast = true; const [run, W] = await Promise.all([loadKit(), m.p]); VIEWS.apply(W, shot);
       T = await run.openBuilding({ ctx, world, W, pl, origin: { x: pl.x, y: pl.y, z: pl.z }, to, mem: mem[pl.id], progress: (v) => ov.progress(v), onExit: left });
       T.R.doorId = door.id; state = 'in'; mem[pl.id].visits = (mem[pl.id].visits || 0) + 1; enterMs = Math.round(performance.now() - t0);
@@ -95,7 +91,7 @@ export function withRooms(lm, { world, env, ctx }) {
       return true;
     } catch (e) {
       lastErr = (e && e.stack) || String(e); ctx.warn('חדרים: הכניסה נכשלה — ' + (e && e.message)); ov.close(0); T = null; state = 'out'; cur = null;
-      call('render', 'setInterior', 0); call('player', 'setControlEnabled', true); toast(e && e.late ? 'הטעינה נתקעה — אפשר לנסות שוב בעוד רגע' : 'אי אפשר להיכנס כרגע', 'info'); return false;
+      call('render', 'setInterior', 0); call('player', 'setControlEnabled', true); toast(enterSay(e), 'info'); return false;
     }
   }
   function left(doorId) {
