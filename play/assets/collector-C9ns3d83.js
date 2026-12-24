@@ -1,0 +1,1 @@
+var e={on:!1},t={blank:`#c9a23a`,tip:`#f2d98a`,wrap:`#7a1f2b`};export{e as n,t};
