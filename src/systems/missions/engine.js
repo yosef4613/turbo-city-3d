@@ -783,12 +783,14 @@ export function createEngine(ctx, story, acts) {
     return best ? `קרוב אליך: ${best.def.title} · ${Math.max(100, Math.round(Math.sqrt(bd) / 100) * 100)} מ'` : 'העיר פתוחה · עבודות בטלפון (P)';
   }
   let storyNextShown = null;
+  // הכותרת הקטנה אומרת מה זה: עבודה קרובה היא לא "הבא בסיפור"; ואחרי סוף הסיפור השורה נשארת — כדי שהשחקן ידע מה לעשות
+  const storyHead = (n, txt) => (!n ? 'העיר ממשיכה' : txt === freeText() ? 'בינתיים' : 'הבא בסיפור');
   function syncStoryNext() {
-    const txt = M || retry ? '' : storyNextText(storyNext());
+    const n = storyNext(), txt = M || retry ? '' : n ? storyNextText(n) : done.has(mainLast) ? freeText() : '';
     if (txt === storyNextShown) return;
     storyNextShown = txt;
     const U = api('ui');
-    if (U && typeof U.storyNext === 'function') U.storyNext(txt || null);
+    if (U && typeof U.storyNext === 'function') U.storyNext(txt || null, txt ? storyHead(n, txt) : null);
   }
 
   function syncStartMarkers() {
@@ -1334,7 +1336,7 @@ export function createEngine(ctx, story, acts) {
     const n = storyNext();
     if (n) {
       if (n.state === 'ready' && !n.call && Number.isFinite(n.x)) api('ui').setGps({ x: n.x, z: n.z, kind: 'user', label: n.title });
-      comms.notify(n.state === 'ready' && !n.call ? `הבא בסיפור: "${n.title}" — סע ${heb('ל', n.place || 'הסמן')}, ה-GPS מכוון לשם` : 'הבא בסיפור: ' + storyNextText(n), { ms: 4500 });
+      comms.notify(n.state === 'ready' && !n.call ? `הבא בסיפור: "${n.title}" — סע ${heb('ל', n.place || 'הסמן')}, ה-GPS מכוון לשם` : `${storyHead(n, storyNextText(n))}: ${storyNextText(n)}`, { ms: 4500 });
       return false;
     }
     comms.notify('אין כאן משימה. הטלפון (P) → "צוות טורבו"', { ms: 2500 });

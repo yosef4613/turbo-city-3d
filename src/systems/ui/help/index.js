@@ -205,7 +205,7 @@ export function createHelp(U, env) {
     if (!act) {
       const e = env();
       box.append(h('p', { class: 'hs-none', text: 'אין משימה פעילה.' }));
-      if (e.storyNext) box.append(h('p', { class: 'hs-next' }, h('b', { text: 'הבא בסיפור: ' }), e.storyNext));
+      if (e.storyNext) box.append(h('p', { class: 'hs-next' }, h('b', { text: (e.storyHead || 'הבא בסיפור') + ': ' }), e.storyNext));
       box.append(h('p', { class: 'hs-tip' }, ...kbds('G'), ' ליד עמוד האור הצהוב — מתחילים משימה. בלי סמן קרוב, G אומר לאן לנסוע.'));
       return box;
     }

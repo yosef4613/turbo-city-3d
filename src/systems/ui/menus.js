@@ -69,7 +69,7 @@ export function createMenus(U) {
     const card = (title, ...kids) => h('div', { class: 'pz-card glass' }, h('h3', { text: title }), ...kids);
     const next = !act && !U.objective() && U.storyNext ? U.storyNext() : null; // "הבא בסיפור" — אותו משפט כמו למעלה במשחק
     pzCards.replaceChildren(
-      card(next ? 'הבא בסיפור' : 'המשימה', h('div', { class: 'big', text: act ? (m ? m.title : act.title || 'משימה') : U.objective() || next || 'נסיעה חופשית' }), next ? null : h('div', { style: { color: 'var(--tc-mut)', marginTop: '6px', fontSize: '14px' }, text: act ? act.objective || '' : U.objective() ? 'ה-GPS מסומן במפה' : 'ריבי תודיע כשתגיע משימה חדשה.' })),
+      card(next ? U.storyHead() : 'המשימה', h('div', { class: 'big', text: act ? (m ? m.title : act.title || 'משימה') : U.objective() || next || 'נסיעה חופשית' }), next ? null : h('div', { style: { color: 'var(--tc-mut)', marginTop: '6px', fontSize: '14px' }, text: act ? act.objective || '' : U.objective() ? 'ה-GPS מסומן במפה' : 'ריבי תודיע כשתגיע משימה חדשה.' })),
       card('המצב', h('div', { class: 'st' },
         h('div', {}, h('small', { text: 'כסף' }), h('b', { dir: 'ltr', text: fmtMoney(U.api('economy', 'money') || 0), style: { color: 'var(--tc-ok)' } })),
         h('div', {}, h('small', { text: 'שעה' }), h('b', { dir: 'ltr', text: t.label })),
