@@ -325,7 +325,7 @@ export async function createSea(ctx, core) {
     if (S.at !== 'helm') deck.step(dt, { walk: !f && !ui.open && !S.asking && S.at !== 'ashore' && S.at !== 'berth', fixed: f ? f.stand : null });
     if (S.b && S.f) gear.step(dt, S.b, S.f);
     // לוח הסירה
-    if (S.b && S.at !== 'ashore') { ui.sonar.update(dt, S.sn = (S.hudT -= dt) <= 0 ? echo(b) : { ...S.sn, lure: S.f && S.f.phase !== 'show' ? S.f.depth : null }); if (S.hudT <= 0) { S.hudT = 0.2; const left = G.rental ? model.leftMin(G.rental, now()) : 0; ui.hud({ name: `"${b.def.name}"`.replace('"סירת המבחן"', 'סירת המבחן'), left: !G.rental ? '' : left >= 0 ? `נשארו ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : 'שעה נוספת', depth: S.sn.depth, knots: Math.abs(b.pose.speed) / KNOT, sea: W }); } }
+    if (S.b && S.at !== 'ashore') { ui.sonar.update(dt, S.sn = (S.hudT -= dt) <= 0 ? echo(b) : { ...S.sn, lure: S.f && S.f.phase !== 'show' ? S.f.depth : null }); if (S.hudT <= 0) { S.hudT = 0.2; const r = G.rental, left = r ? model.leftMin(r, now()) : 0; ui.hud({ over: left < 0 ? { price: model.price(b.def, 1), sum: model.settle(b.def, r, now(), 'berth').extra } : null /* אותו חישוב שנגבה במעגן */, name: `"${b.def.name}"`.replace('"סירת המבחן"', 'סירת המבחן'), left: !r ? '' : left >= 0 ? `נשארו ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : 'שעה נוספת', depth: S.sn.depth, knots: Math.abs(b.pose.speed) / KNOT, sea: W }); } }
   }
   // השחקן כבר לא על הסירה (משימה, קפיצה במפה, חילוץ): הסירה חוזרת לבד
   function abandoned() {

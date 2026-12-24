@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // הים העמוק במקשים אמיתיים, בדפדפן: צריך בנייה מוכנה (dist או TC3D_DIST). כל תרחיש — דף אחד, עד דקה.
-//   node tests/fishing/sea.mjs [trip|helm|deep|storm|exam|save …] [--shots <תיקייה>] [--q low|medium|high]     בלי שם — הכול, בזה אחר זה
-// rocks — מפליגים לשובר הגלים, יורדים, דגים מהאבנים, שמירה וטעינה, וחוזרים לסירה ולמרינה · trip — שוכרים, עולים בהליכה, מפליגים, תופסים, חוזרים ויורדים · helm — יוסף נוהג ועוצר לדוג · deep — "אלבטרוס" בלילה, חכת עומק
+//   node tests/fishing/sea.mjs [trip|over|helm|deep|storm|exam|save …] [--shots <תיקייה>] [--q low|medium|high]     בלי שם — הכול, בזה אחר זה
+// rocks — מפליגים לשובר הגלים, יורדים, דגים מהאבנים, שמירה וטעינה, וחוזרים לסירה ולמרינה · trip — שוכרים, עולים בהליכה, מפליגים, תופסים, חוזרים ויורדים · over — שעות נוספות: מה שכתוב בלוח הוא מה שנגבה במעגן · helm — יוסף נוהג ועוצר לדוג · deep — "אלבטרוס" בלילה, חכת עומק
 // חשמלית וגאף · storm — סערה קורעת את החוט וחוזרים · exam — מבחן הסירה, ארבעה שערים · save — שמירה בלב ים וטעינה
 import fs from 'node:fs';
 import path from 'node:path';
 const argv = process.argv.slice(2), opt = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 if (opt('--shots')) process.env.TC3D_SHOTS = path.resolve(opt('--shots'));
 const { start, ROOT } = await import('../qa/world/lib.mjs');
-const ALL = ['rocks', 'hold', 'trip', 'helm', 'deep', 'storm', 'exam', 'save'], want = argv.filter((a) => ALL.includes(a)), run = want.length ? want : ALL, QL = opt('--q', 'low'), shots = !!opt('--shots');
+const ALL = ['rocks', 'hold', 'trip', 'over', 'helm', 'deep', 'storm', 'exam', 'save'], want = argv.filter((a) => ALL.includes(a)), run = want.length ? want : ALL, QL = opt('--q', 'low'), shots = !!opt('--shots');
 const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/fishing/sea.json'), 'utf8'));
 let bad = 0, n = 0;
 const ok = (name, c, info = '') => { n++; if (!c) bad++; console.log(`${c ? '✔' : '✘'} ${name}${info !== '' ? ' — ' + info : ''}`); return !!c; };
@@ -89,6 +89,12 @@ const T = {
     s = await g.home(); ok('חזר ונקשר במעגן', s.at === 'done' && s.boats[0].mode === 'moored' && Math.hypot(s.boats[0].x - 838.5, s.boats[0].z - 1140) < 1.8 && !s.rental, `${s.boats[0].x},${s.boats[0].z}`); await g.pic('trip_dock');
     s = await g.ashore(); const p = await g.ev(() => { const P = window.__TC3D.api('player'); return { ...P.position(), m: P.mode(), c: P.crewed(), pup: P.puppetOn(), ctl: P.controlEnabled() }; }); ok('ירד בהליכה אל המזח', !s.at && p.m === 'foot' && !p.c && !p.pup && p.ctl && p.x > 840 && Math.abs(p.y - 1.7) < 0.2, `${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`);
     const x0 = p.x; await g.hold('KeyW', 60); ok('הולך כרגיל על המזח', (await g.ev(() => window.__TC3D.api('player').position().x)) > x0 + 1); await g.done();
+  },
+  async over() { // שעות נוספות: הלוח מראה את המחיר ואת הסכום שהצטבר, ובמעגן נגבה בדיוק הסכום הזה
+    const g = await boot(1140); await g.board(1); await g.sail(0); const hud = () => g.ev(() => { const e = document.querySelector('.sea-hud .ov.on'); return { left: document.querySelector('.sea-hud .hd span').textContent, over: e ? e.textContent : null }; });
+    let h = await hud(); ok('בזמן ההשכרה: רק הזמן שנשאר', /^נשארו 1:/.test(h.left) && !h.over, J(h)); const late = async (min) => { await g.ev((m) => { const s = window.__TC3D.api('fishing').sea(), r = s.G.rental, c = window.__TC3D.state(); r.from = (c.day - 1) * 1440 + c.tod * 60 - r.hours * 60 - m; }, min); await g.step(30); return hud(); };
+    h = await late(5); ok('5 דקות אחרי הזמן: שעה אחת, ₪70', h.left === 'שעה נוספת' && /₪70 לכל שעה/.test(h.over) && /עד עכשיו ₪70$/.test(h.over), J(h)); h = await late(250); ok('4:10 שעות: חמש שעות שהתחילו, ₪350', /₪70 לכל שעה/.test(h.over) && /עד עכשיו ₪350$/.test(h.over), J(h)); await g.pic('over_350');
+    const shown = +/₪(\d+)$/.exec(h.over)[1]; const s = await g.home(); ok('חזר למעגן', s.at === 'done' && !s.rental); const paid = await g.ev(() => window.__TC3D.events(4000).filter((e) => e.type === 'money:changed' && /תוספת השכרה/.test(e.payload.reason)).map((e) => e.payload.delta)); ok('נגבה בדיוק מה שהיה כתוב', J(paid) === `[-${shown}]`, `כתוב ₪${shown}, נגבה ${J(paid)}`); h = await hud(); ok('אחרי הקשירה השורה נעלמת', !h.over, J(h)); await g.done();
   },
   async helm() {
     const g = await boot(1140); await g.board(1); await g.tap('Digit7', 10); let s = await g.until((q) => q.at === 'helm', 900, 20); ok('"אני אנהג" — יוסף בהגה', s.at === 'helm');
