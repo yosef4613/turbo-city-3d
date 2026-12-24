@@ -6,6 +6,6 @@ export default ({ building, poi, H, edgeDoor }) => {
   return {
     id: 'mega', name: 'מגה־מוטורס', x: c[0], z: c[1], y: H(d.x, d.z), sub: 'נכנסים…', row: ['אולם תצוגה', 'מוסך', 'הנהלה'], icon: '◆', bg: 'radial-gradient(ellipse at 50% 40%,#8f1f1c 0%,#3a1216 55%,#14090c 100%)',
     hello: 'מגה־מוטורס. הכול מבריק, הכול שקט, ואף אחד לא נוגע בכלום',
-    doors: [{ id: 'main', ...d, kind: 'glass', view: 'showroom', w: 5, color: '#dfe4e8', accent: '#ff5a4a', label: 'מגה־מוטורס · אולם תצוגה', labelBg: '#C8312B', to: { room: 'hall', at: [2.4, -1.9], yaw: 0 } }],
+    doors: [{ id: 'main', ...d, recess: F, kind: 'glass', view: 'showroom', w: 5, color: '#dfe4e8', accent: '#ff5a4a', label: 'מגה־מוטורס · אולם תצוגה', labelBg: '#C8312B', to: { room: 'hall', at: [2.4, -1.9], yaw: 0 } }],
   };
 };
