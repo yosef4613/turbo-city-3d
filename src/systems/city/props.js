@@ -360,7 +360,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     const t = b.tint, k = off ? OFF_K : 1;
     set.setTint(b.item, t[0] * k, t[1] * k, t[2] * k);
     const idx = lampEntryOf.get(b.id);
-    if (idx != null && lampField.set(idx, !off)) { lampField.commit(); halos.setLamp(idx, !off); }
+    if (idx != null && lampField.set(idx, !off)) { lampField.commit(idx, ren()); halos.setLamp(idx, !off); }
   }
   function breakProp(id, by) {
     const b = breakablesById.get(id);
