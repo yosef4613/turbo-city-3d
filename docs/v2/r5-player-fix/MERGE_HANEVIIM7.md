@@ -1,6 +1,6 @@
 # מיזוג r5-player-fix עם r5-haneviim7 (בית השכן, דגם 7)
 
-שתי התנגשויות: ב-`DECISIONS.md` משאירים את שני הצדדים, וב-`src/shared/terrain.js`:
+יש התנגשות אחת, ב-`src/shared/terrain.js`:
 
 1. שתי שורות ה-import נשארות (`hillroad.js` ו-`homesite.js`).
 2. בסוף `heightCalc` — קודם היישור של דרך הגבעה, ואחריו המגרש:
@@ -16,4 +16,4 @@
    התיקון מוריד את תחתית הקירות אל הקרקע.
 
 רחוב העננים מול הכניסה לחניה נשאר בגובה הטבעי, ולכן `homesite.js` ו-`home.json` לא משתנים.
-נבדק מול r5-haneviim7 ‏24659f7c. הצילומים מהמיזוג הניסיוני: `hill_n7_lane.jpg`, `hill_n7_south.jpg`.
+נבדק מול r5-haneviim7 ‏1c0cea82. הצילומים מהמיזוג הניסיוני: `hill_n7_lane.jpg`, `hill_n7_south.jpg`.
