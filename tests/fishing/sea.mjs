@@ -76,8 +76,9 @@ const T = {
     await g.done();
   },
   async trip() {
-    const g = await boot(1140), m0 = await g.money(); const { a, r } = await g.board(1);
-    ok('F ליד "שחף" מציע השכרה', a && a.length === 4 && /₪140/.test(a[0]), J(a)); ok('שכר לשעתיים, 140', r && r.boat === 'shahaf' && m0 - (await g.money()) === 140);
+    const g = await boot(1140); const { a, r } = await g.board(1);
+    ok('F ליד "שחף" מציע השכרה', a && a.length === 4 && /₪140/.test(a[0]), J(a)); const paid = await g.ev(() => window.__TC3D.events(4000).filter((e) => e.type === 'money:changed' && /השכרת סירה/.test(e.payload.reason)).map((e) => e.payload.delta)); // התשלום עצמו: פרס "הפלגה ראשונה" נכנס מיד אחריו, והיתרה לא מעידה
+    ok('שכר לשעתיים, 140', r && r.boat === 'shahaf' && J(paid) === '[-140]', J(paid));
     let s = await g.snap(); ok('עלה לסירה בהליכה ונשאל לאן', s.at === 'berth' && s.asking.length === 8, s.at); await g.pic('trip_board');
     ok('הסקיפר על הסירה', await g.ev(() => { const q = window.__TC3D.api('npc').get('sea_skipper_shahaf'), p = window.__TC3D.api('player').position(); return !!q && Math.hypot(q.x - p.x, q.z - p.z) < 4; }));
     s = await g.sail(0); const b = s.boats[0]; ok('הגיע לשונית ועגן', s.at === 'spot' && s.spot === 'SEA-1' && Math.hypot(b.x - spotAt(0).x, b.z - spotAt(0).z) < 26, `${b.x},${b.z}`); await g.pic('trip_spot');
