@@ -892,6 +892,7 @@ export default function createRender() {
     scene: () => scene,
     camera: () => camera,
     renderer: () => renderer,
+    sceneTarget: () => (post && post.composer && post.composer.inputBuffer) || null, // המאגר שהסצנה מצוירת אליו (medium/high); null — ישר לקנבס. לחימום הציור הראשון (core/interior_loader.js)
     canvas: () => (renderer ? renderer.domElement : null),
     hasWebGL: () => !!renderer,
     // גאומטריה / טקסטורת נתונים שלא משתנות: אחרי ההעלאה לכרטיס המערכים יוצאים מהזיכרון (keep.js). אחרי זה לא קוראים את attribute.array
