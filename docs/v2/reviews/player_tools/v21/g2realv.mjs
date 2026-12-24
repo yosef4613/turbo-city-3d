@@ -1,0 +1,10 @@
+import {boot,S} from '../../../../t/lib.mjs'; import fs from 'node:fs'; fs.mkdirSync(S+'/shots/g2r',{recursive:true});
+const [,,save='p_g2',mode='w']=process.argv; const g=await boot({v:process.env.V,w:960,h:540}); const w=ms=>g.page.waitForTimeout(ms); await g.open(JSON.parse(fs.readFileSync(S+'/saves/'+save+'.json')).ls); await w(1200);
+await g.ev(()=>[...document.querySelectorAll('button')].find(b=>/^\s*המשך/.test(b.innerText)&&b.offsetParent).click()); await w(2500); await g.ev(()=>window.__TC3D.settings.set('quality','low'));
+const K=g.page.keyboard; const st=()=>g.ev(()=>{const T=window.__TC3D,P=T.api('player'),p=P.position(),a=T.api('missions').active(),e=T.api('render').camera().matrixWorld.elements;return {x:+p.x.toFixed(1),z:+p.z.toFixed(1),yaw:Math.atan2(-e[8],e[10]),m:P.mode(),ctl:P.controlEnabled(),st:a&&a.stepId+'/'+a.phase,o:a&&a.objective,in:T.api('growth').interior().inside(),tg:a&&a.target&&{x:a.target.x,z:a.target.z}}});
+let s; for(let i=0;i<60;i++){s=await st(); if(s.st)break; await K.press('KeyG'); await w(1000)} console.log('התחיל',JSON.stringify(s)); await w(4000);
+const keys=new Set(); const set=async(k,on)=>{if(on&&!keys.has(k)){keys.add(k);await K.down(k)}else if(!on&&keys.has(k)){keys.delete(k);await K.up(k)}};
+const t0=Date.now(); let ins=null,n=0; while(Date.now()-t0<55000){s=await st(); if(n%12===0)console.log(((Date.now()-t0)/1000).toFixed(0),JSON.stringify(s)); if(n%25===0)await g.page.screenshot({path:`${S}/shots/g2r/${mode}_${String(n).padStart(3,'0')}.jpg`,type:'jpeg',quality:70}); n++;
+ if(s.in&&!ins){ins=(Date.now()-t0)/1000;console.log('!! נכנס למוסך אחרי',ins)} if(!/go$/.test(s.st||'')){console.log('✓ הגיע לזאב',(Date.now()-t0)/1000);break}
+ if(mode==='w'){await set('KeyW',true)} else if(s.tg){let a=Math.atan2(s.tg.x-s.x,-(s.tg.z-s.z))-s.yaw;a=Math.atan2(Math.sin(a),Math.cos(a));await set('KeyW',Math.abs(a)<1.9);await set('KeyS',Math.abs(a)>1.9);await set('KeyD',a>.35&&a<2.8);await set('KeyA',a<-.35&&a>-2.8)} await w(60)}
+await g.page.screenshot({path:`${S}/shots/g2r/${mode}_end.jpg`,type:'jpeg',quality:75}); console.log('סוף',JSON.stringify(await st()),g.errors); await g.end();
