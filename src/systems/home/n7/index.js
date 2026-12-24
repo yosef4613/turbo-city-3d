@@ -27,6 +27,7 @@ const NEAR_IN = 140, NEAR_OUT = 165;  // מעבר בין רמות הפירוט (
 const DOOR_R = 3.2, CAR_R = 16, MIN_SHOW = 450, GROUND = 2.9, CEIL = 2.75;
 const OV_BG = 'radial-gradient(ellipse at 50% 40%,#5a4128 0%,#2c1e12 55%,#150d07 100%)';
 const WALNUT = 0x5d3d28;
+const VIEW_IN = 1000; // מבפנים, דרך החלונות, העיר נראית עד כאן (ב-low): פחות קריאות ציור, והרחוק נמוג לצבע האופק
 const round = (v) => Math.round(v * 100) / 100;
 
 export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
@@ -172,7 +173,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     view = makeView(); acts = createActions7({ ctx, group, walker, map, parts: v.parts, say });
     inside = true; showInside(); floors();
     call('player', 'teleport', e.stand.x, e.stand.z, e.stand.heading); call('player', 'setControlEnabled', false);
-    const cam = call('render', 'camera'); if (cam) { savedNear = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
+    const cam = call('render', 'camera'); if (cam) { savedNear = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); } call('render', 'setViewMax', VIEW_IN);
     ctx.emit('home:entered', { poi: POI.id, house: 'neighbor', ms: Math.round(performance.now() - t0) });
     hint('', null); say('ביקור אצל השכן · יוצאים בהליכה, בכל דלת · E — לפתוח ארונות ומגירות', 'home', 4200);
   }
@@ -195,7 +196,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     inside = false; if (view) { view.release(); view = null; } if (acts) { acts.dispose(); acts = null; }
     if (innerG) { group.remove(innerG); innerG = null; } heroBack(); V = null; walker = null; stats.interior = 0; LOAD.release();
     win.visible = true; for (const e of exits) if (e.lm) { e.lm.group.visible = true; e.lm.set(0); }
-    call('render', 'setCameraOverride', null); const cam = call('render', 'camera'); if (cam && savedNear != null) { cam.near = savedNear; cam.updateProjectionMatrix(); savedNear = null; }
+    call('render', 'setCameraOverride', null); call('render', 'setViewMax', null); const cam = call('render', 'camera'); if (cam && savedNear != null) { cam.near = savedNear; cam.updateProjectionMatrix(); savedNear = null; }
     const e = exits[at], o = e.leave || e.stand; call('player', 'teleport', o.x, o.z, o.heading, o.y); call('player', 'setControlEnabled', true);
     hint('', null); ctx.emit('home:exited', { poi: POI.id, house: 'neighbor' });
   }

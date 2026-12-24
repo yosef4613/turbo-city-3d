@@ -151,7 +151,7 @@ export default function createRender() {
   const sunV = new THREE.Vector3(0, 1, 0);
   const shCam = new THREE.Vector3(1e9, 0, 0);
   let shSkipped = false, shAuto = true, shOwn = true;
-  let viewOn = true, viewR = 0, viewOv = null, viewNear = VIEW.near;
+  let viewOn = true, viewR = 0, viewOv = null, viewNear = VIEW.near, viewMax = Infinity;
   const viewPrev = new THREE.Vector3(1e9, 0, 0);
 
   // סדר הציור (ראו DRAW למעלה): המחלקה נשמרת לכל רשת (WeakMap — בלי לגעת באובייקטים של מערכות אחרות)
@@ -331,7 +331,7 @@ export default function createRender() {
     const h = p.y - (g < SEA_LEVEL ? g : SEA_LEVEL);
     const k = clamp01((h - VIEW.h0) / (VIEW.h1 - VIEW.h0));
     // ease-out: מתון ליד h0 (כביש מוגבה לא "נושם"), נפתח מהר למעלה (תצפית בגבעות ~194 מ' → ~3 ק"מ)
-    return viewNear + Math.max(0, VIEW.far - viewNear) * (1 - (1 - k) * (1 - k));
+    return Math.min(viewMax, viewNear + Math.max(0, VIEW.far - viewNear) * (1 - (1 - k) * (1 - k)));
   }
   function updateView(dt) {
     const V = ATMO.view.value;
@@ -861,6 +861,8 @@ export default function createRender() {
     // גובה המאגר שהסצנה מצוירת אליו (r4-fast2x) — לגודל של נקודות אור (gl_PointSize); לא גובה הקנבס
     sceneHeight: () => (post && post.pipe ? post.size()[1] : renderer ? renderer.domElement.height : 720),
     setCameraOverride(pose) { override = pose && [pose.x, pose.y, pose.z, pose.lx, pose.ly, pose.lz].every(Number.isFinite) ? pose : null; }, // ערך לא תקין — המצלמה הרגילה, ולא NaN
+    // תקרה לטווח הראייה ב-low (מ'), או null — בלי: בתוך בית שרואים ממנו את העיר רק דרך חלונות (home/n7)
+    setViewMax(m) { viewMax = Number.isFinite(m) && m > 0 ? m : Infinity; viewR = 0; },
     // מצב פנים (הטרמינל): layer — שכבת three שרק אותה המצלמה מציירת; 0 — חזרה לעולם. בפנים לא מציירים את מפת הצל
     setInterior(layer) { interior = layer | 0; if (camera) camera.layers.set(interior || 0); return interior; },
     registerMaterial(mat, opts = {}) {
