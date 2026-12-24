@@ -1,0 +1,214 @@
+From 9f8746ee7ee70fd05b2a94f828b11c03171bac63 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 05:03:58 +0000
+Subject: [PATCH 1/2] =?UTF-8?q?=D7=94=D7=91=D7=95=D7=98=20=D7=A9=D7=9C=20?=
+ =?UTF-8?q?=D7=A4=D7=A8=D7=A7=D7=99=D7=9D=205=E2=80=936:=20=D7=A9=D7=95?=
+ =?UTF-8?q?=D7=A8=D7=94=20=D7=A9=D7=A2=D7=95=D7=93=20=D7=9C=D7=90=20=D7=94?=
+ =?UTF-8?q?=D7=95=D7=A7=D7=9C=D7=98=D7=94=20(=D7=9B=D7=AA=D7=95=D7=91?=
+ =?UTF-8?q?=D7=99=D7=AA)=20=D7=A0=D7=A1=D7=A4=D7=A8=D7=AA=20=D7=9B=D7=93?=
+ =?UTF-8?q?=D7=99=D7=91=D7=95=D7=A8=20=D7=95=D7=9C=D7=90=20=D7=9B=D7=A9?=
+ =?UTF-8?q?=D7=AA=D7=99=D7=A7=D7=94?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4znPZEx31JNHVYCqvX7
+---
+ src/systems/missions/engine.js | 1 +
+ tests/missions/play_ch56.mjs   | 4 +++-
+ 2 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/src/systems/missions/engine.js b/src/systems/missions/engine.js
+index 82b1558b..89dcb190 100644
+--- a/src/systems/missions/engine.js
++++ b/src/systems/missions/engine.js
+@@ -1802,6 +1802,7 @@ export function createEngine(ctx, story, acts) {
+     advance() { if (!M || !M.step) return false; if (M.introWait) { comms.cancel(M.id); M.introWait = false; enterStep(M.index < 0 ? 0 : M.index); return true; } completeStep(); return true; },
+     complete() { if (!M) return; exitStep(true); finish(true); },
+     fail: (reason) => finish(false, reason || 'fail'),
++    speaking: () => comms.current(), // השורה שנשמעת או כתובה עכשיו (גם בלי הקלטה) — לבודקים
+     abort: () => abort(false),
+     trigger(name, payload) {
+       if (name === 'start' || name === 'G') return pressG();
+diff --git a/tests/missions/play_ch56.mjs b/tests/missions/play_ch56.mjs
+index 8a837e2f..873890db 100644
+--- a/tests/missions/play_ch56.mjs
++++ b/tests/missions/play_ch56.mjs
+@@ -49,7 +49,9 @@ window.__p = (() => {
+     // הודעת טקסט: 4 שניות קריאה — גם היא תוכן
+     if ((V0.mAcc += n) >= 30) { V0.mAcc = 0; const m = (T.state().ui || {}).messages || 0; if (m > V0.msgs && V0.msgs >= 0) { V0.read = 240; V0.lines.push([Math.round(V0.t / 60), a.stepId, 'הודעה']); } V0.msgs = m; }
+     if (V0.read > 0) V0.read -= n;
+-    const talking = V0.on.size > 0 || V0.read > 0;
++    // שורה שעוד לא הוקלטה היא כתובית בלי קול — גם היא תוכן, ולא שתיקה
++    const c = M.speaking && M.speaking(); if (c && c.id !== V0.cur && !V0.on.size && c.kind !== 'msg' && !V0.lines.some((l) => l[2] === c.id)) V0.lines.push([Math.round(V0.t / 60), a.stepId, c.id + '(כתובית)']); V0.cur = c && c.id;
++    const talking = V0.on.size > 0 || V0.read > 0 || !!c;
+     if (talking) { V0.talk += n; V0.gap = 0; } else { V0.gap += n; if (V0.gap > V0.maxGap) { V0.maxGap = V0.gap; V0.maxGapAt = a.stepId + (a.phase ? '/' + a.phase : ''); } }
+   }
+   const step = (n) => { T.stepOnly(n); audit(n); };
+-- 
+2.43.0
+
+
+From 8ca5e149c70791a72c6ebb27b650263c618ee175 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 05:03:58 +0000
+Subject: [PATCH 2/2] =?UTF-8?q?m21:=20=D7=9B=D7=99=D7=A9=D7=9C=D7=95=D7=9F?=
+ =?UTF-8?q?=20=D7=91=D7=94=D7=95=D7=91=D7=9C=D7=AA=20=D7=94=D7=92=D7=A0?=
+ =?UTF-8?q?=D7=A8=D7=98=D7=95=D7=A8=20=D7=9E=D7=9E=D7=A9=D7=99=D7=9A=20?=
+ =?UTF-8?q?=D7=9E=D7=94=D7=93=D7=A8=D7=9A=20(35%,=2065%)=20=D7=95=D7=9C?=
+ =?UTF-8?q?=D7=90=20=D7=9E=D7=94=D7=A0=D7=9E=D7=9C,=20=D7=91=D7=9C=D7=99?=
+ =?UTF-8?q?=20=D7=9C=D7=A9=D7=9E=D7=95=D7=A2=20=D7=A9=D7=95=D7=91=20=D7=9E?=
+ =?UTF-8?q?=D7=94=20=D7=A9=D7=A0=D7=90=D7=9E=D7=A8;=20m22=20=E2=80=94=20?=
+ =?UTF-8?q?=D7=94=D7=9B=D7=91=D7=9C=20=D7=9E=D7=A6=D7=95=D7=9C=D7=9D=20?=
+ =?UTF-8?q?=D7=9E=D7=A6=D7=93=20=D7=94=D7=90=D7=9E=D7=91=D7=95=D7=9C=D7=A0?=
+ =?UTF-8?q?=D7=A1,=20=D7=A2=D7=9D=20=D7=99=D7=95=D7=A1=D7=A3=20=D7=91?=
+ =?UTF-8?q?=D7=A4=D7=A8=D7=99=D7=99=D7=9D?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4znPZEx31JNHVYCqvX7
+---
+ data/story/missions_ch5.json              |  2 +-
+ src/systems/missions/actions/ch1_road.js  | 10 ++++++----
+ src/systems/missions/actions/ch5_storm.js | 13 ++++++++-----
+ src/systems/missions/guard.js             | 17 ++++++++++++++---
+ 4 files changed, 29 insertions(+), 13 deletions(-)
+
+diff --git a/data/story/missions_ch5.json b/data/story/missions_ch5.json
+index 435674f4..ecceee49 100644
+--- a/data/story/missions_ch5.json
++++ b/data/story/missions_ch5.json
+@@ -69,7 +69,7 @@
+      "cargo": "גנרטור",
+      "time": 380,
+      "maxDamage": 70,
+-     "stage": "m21.power",
++     "midway": [0.35, 0.65], "stage": "m21.power",
+      "talk": {
+       "dark": [{"id": "m21.t8", "char": "shuki", "text": "מי כיבה את העיר?!"}, {"id": "m21.t9", "char": "yosef", "text": "ברק."}, {"id": "m21.t10", "char": "shuki", "text": "תגיד לו שאני באמצע פלאפל!"}],
+       "parasol": [{"id": "m21.t11", "char": "rivi", "text": "למה האטת?"}, {"id": "m21.t12", "char": "yosef", "text": "שמשייה חצתה את הכביש."}, {"id": "m21.t13", "char": "rivi", "text": "רשמתי: עיכוב, שמשייה. בגשם. אף אחד לא יאמין לי."}],
+diff --git a/src/systems/missions/actions/ch1_road.js b/src/systems/missions/actions/ch1_road.js
+index e03c56e1..f1ee9c9a 100644
+--- a/src/systems/missions/actions/ch1_road.js
++++ b/src/systems/missions/actions/ch1_road.js
+@@ -68,6 +68,8 @@ export function aheadOf(R, m, off = 0) {
+   return { x: q.x + Math.cos(h) * off, z: q.z + Math.sin(h) * off, h, s };
+ }
+ 
++const SAID = new Set(); // "נסה שוב": קטע שכבר נאמר לא נאמר שוב
++const idOf = (b) => { const l = (b.lines || (b.fork && b.fork.ask) || [])[0]; return l ? l.id : ''; };
+ const say = (M, E, b, lines) => E.roadSay(M, { kind: b.kind || 'call', lines, noRing: b.noRing });
+ 
+ // ---------- קיצור שבוחרים ----------
+@@ -138,7 +140,7 @@ function timed(R, M, E, a, dt, talking) {
+ 
+ export const HOOKS = {
+   '*': {
+-    enter(M, s, st, E) { const d = DATA.steps[s.id]; if (d) st.road = { spec: d, beats: d.beats.map((b) => ({ b, done: false })), quiet: 12, t: 0, slow: 0, left: 0, d0: 0, s: 0 }; if (d && d.ease) { st.road.eased = true; try { E.api('traffic').ease(d.ease); } catch { /* */ } } },
++    enter(M, s, st, E) { const d = DATA.steps[s.id]; if (d) st.road = { spec: d, beats: d.beats.map((b) => ({ b, done: !!M.retryPose && SAID.has(idOf(b)) })), quiet: 12, t: 0, slow: 0, left: 0, d0: 0, s: 0 }; if (d && d.ease) { st.road.eased = true; try { E.api('traffic').ease(d.ease); } catch { /* */ } } },
+     tick(M, s, st, E, dt) {
+       const R = st.road;
+       if (TAIL.size) { stepped = true; tailTick(dt); }
+@@ -173,10 +175,10 @@ export const HOOKS = {
+         if (!fits(b, E, M)) continue;
+         const due = prog >= (b.at ?? EARLY) ? R.quiet >= (b.calm ?? CALM) : R.quiet >= lull;
+         if (!due) break; // לפי הסדר
+-        if (b.fork) { x.done = true; const f = b.fork, pt = {}; for (const k of ['a', 'b']) pt[k] = f[k] && E.place(f[k].near || { x: f[k].x, z: f[k].z }, 'road'); R.fork = { spec: { ...f, kind: b.kind }, pt, done: false }; if (f.ask) say(M, E, b, f.ask); if (SHOWS.fork_sign) { try { R.fork.show = SHOWS.fork_sign({ E, M, R, ahead: (m, off) => aheadOf(R, m, off) }, f); if (R.fork.show) TAIL.add({ S: R.fork.show, E, t: -200 }); } catch { /* */ } } break; }
+-        if (b.show) { if (R.live) break; if (R.left < (b.ahead || 150) + 60) { x.done = true; continue; } if (x.next > R.t) continue; x.next = R.t + 0.8; if (startShow(R, M, E, b)) { x.done = true; break; } x.tries = (x.tries || 0) + 1; if (x.tries < 45) continue; /* כ-36 שנ' של חיפוש מקום מתאים */ x.done = true; continue; }
++        if (b.fork) { x.done = true; SAID.add(idOf(b)); const f = b.fork, pt = {}; for (const k of ['a', 'b']) pt[k] = f[k] && E.place(f[k].near || { x: f[k].x, z: f[k].z }, 'road'); R.fork = { spec: { ...f, kind: b.kind }, pt, done: false }; if (f.ask) say(M, E, b, f.ask); if (SHOWS.fork_sign) { try { R.fork.show = SHOWS.fork_sign({ E, M, R, ahead: (m, off) => aheadOf(R, m, off) }, f); if (R.fork.show) TAIL.add({ S: R.fork.show, E, t: -200 }); } catch { /* */ } } break; }
++        if (b.show) { if (R.live) break; if (R.left < (b.ahead || 150) + 60) { x.done = true; continue; } if (x.next > R.t) continue; x.next = R.t + 0.8; if (startShow(R, M, E, b)) { x.done = true; SAID.add(idOf(b)); break; } x.tries = (x.tries || 0) + 1; if (x.tries < 45) continue; /* כ-36 שנ' של חיפוש מקום מתאים */ x.done = true; continue; }
+         if (secOf(b.lines, E) > eta - 3 && !b.keep) { x.done = true; continue; } // אין זמן — מוותרים
+-        x.done = true; R.quiet = 0; say(M, E, b, b.lines); break;
++        x.done = true; R.quiet = 0; SAID.add(idOf(b)); say(M, E, b, b.lines); break;
+       }
+       jamTick(R, M, E, p, step, R.quiet < 1);
+       return null;
+diff --git a/src/systems/missions/actions/ch5_storm.js b/src/systems/missions/actions/ch5_storm.js
+index 87a5e0f4..91353049 100644
+--- a/src/systems/missions/actions/ch5_storm.js
++++ b/src/systems/missions/actions/ch5_storm.js
+@@ -777,12 +777,13 @@ function parasol(k, at) {
+     g.visible = t < 40;
+   });
+ }
++const reacted = new Set();
+ let metYaakov = false, heardMarket = false; // "נסה שוב": יעקב והדיווח מהשוק נשמעים פעם אחת
+ function stagePower(k) {
+   const { st, s, E, N } = k;
+   let er = null, lit = null, tree = false, ph = '', t = 0, dark = false, room = false;
+-  let way = null, port1 = null, again = false;
+-  const talk = s.talk || {}, react = (id) => { if (talk[id] && !k.busy()) k.say(talk[id], 'call'); }; // תגובה למה שקרה עכשיו בכביש
++  let way = null, port1 = null, again = false, retry = false;
++  const talk = s.talk || {}, react = (id) => { if (talk[id] && !k.busy() && !(retry && reacted.has(id))) { reacted.add(id); k.say(talk[id], 'call'); } }; // תגובה למה שקרה עכשיו בכביש
+   // הנמל: יעקב עומד ליד הגנרטור עם פנס, מצביע, ומדבר פנים אל פנים כשיוסף ניגש
+   function port(p) {
+     const q = st.rp && st.rp.list[0];
+@@ -837,7 +838,7 @@ function stagePower(k) {
+   }
+   return {
+     enter() {
+-      if (k.M.retryPose) { again = metYaakov; if (heardMarket) st.noSay = true; }
++      if (k.M.retryPose) { retry = true; again = metYaakov; if (heardMarket) st.noSay = true; }
+       heardMarket = true;
+       k.needCar(E.place(s.pickup, 'road'), 'יעקב: "קח את הטנדר של הנמל. לא סוחבים גנרטור ברגל."', () => (st.phase === 'pick' || st.phase === 'load'));
+       k.makeWay('הנהג ראה את הגנרטור, ופינה לך דרך', () => st.phase === 'drop' && dist(k.pos(), HOSP) > 40);
+@@ -1166,8 +1167,10 @@ function stageCall2(k) {
+   let shot = false;
+   function shoot() {
+     shot = true;
+-    const a = hold.at, h = headingOf(C.x - a.x, C.z - a.z), c = rel2({ x: a.x, z: a.z, h }, 2.7, -1.5), y = k.ground(a.x, a.z); // מהצד: מאחורי יוסף עומד האמבולנס, והמצלמה הייתה בתוך התא שלו
+-    k.cinema(true); k.cam({ x: c.x, y: y + 2, z: c.z, lx: a.x + fx(h) * 6, ly: y + 1.15, lz: a.z + fz(h) * 6, fov: 44, sec: 8, hold: true });
++    // מהצד החיצוני של האמבולנס, מאחורי יוסף: האמבולנס עומד צמוד אליו, ומאחוריו ישר — תוך התא
++    const a = hold.at, h = headingOf(C.x - a.x, C.z - a.z), v = amb(k), y = k.ground(a.x, a.z), p = k.pos();
++    const side = v && (p.x - v.x) * Math.cos(v.heading) + (p.z - v.z) * Math.sin(v.heading) > 0 ? 1 : -1, c = v ? rel2({ x: v.x, z: v.z, h: v.heading }, side * 3.1, -0.6) : rel2({ x: a.x, z: a.z, h }, 1.5, -2.5);
++    k.cinema(true); k.cam({ x: c.x, y: y + 2, z: c.z, lx: p.x + fx(h) * 3.4, ly: y + 1.25, lz: p.z + fz(h) * 3.4, fov: 52, sec: 8, hold: true });
+   }
+   function signs2() {
+     const S = shapes(), cw = { x: C2.car.x, z: C2.car.z, h: hd }, wy = k.ground(cw.x, cw.z) + 0.88;
+diff --git a/src/systems/missions/guard.js b/src/systems/missions/guard.js
+index e2870710..6054abe6 100644
+--- a/src/systems/missions/guard.js
++++ b/src/systems/missions/guard.js
+@@ -165,14 +165,25 @@ export function createGuard(host) {
+   // כמה שניות להחזיר לקטע שנשאר: מה שהיה, ולא פחות מ-60% מהזמן המקורי לקטע הזה (כל ניסיון נוסף — עוד 20%)
+   const fairLeft = (total, left, frac, tries) => Math.min(total, Math.max(left, total * clamp(frac, 0.05, 1) * Math.min(1, MIN_TIME + 0.2 * (tries || 0))));
+ 
++  function midway(M, s, st) {
++    const L = s.midway; if (!L || !st.drop || st.phase === 'pick' || st.phase === 'load' || st.phase === 'go') return 0;
++    const p = E.pos(); st._mid = st._mid || 0;
++    if (st.phase !== 'drop' || !p.vid || p.kmh < 15 || st._mid >= L.length) return st._mid;
++    if ((st.dmg || 0) !== st._midDmg) { st._midDmg = st.dmg || 0; st._midT = M.t; }
++    if (1 - DIST(p, st.drop) / (st.d0 || 1) < L[st._mid] || M.t - st._midT < 4) return st._mid;
++    const r = E.api('world').nearestRoad(p.x, p.z, 12);
++    if (r && DIST(r, p) < 7) st._mid++;
++    return st._mid;
++  }
+   // מתאמים לסוגי השלבים של המנוע שאין להם save/restore משלהם:
+   // sub(M,s,st) → מספר שמשתנה בכל נקודת ביניים · save → נתונים · restore → true | false (תחילת השלב) | 'wait' (מחכים לרכב)
+   const A = {
+     deliver: {
+-      sub: (M, s, st) => { if (!st.rp) return 0; let n = 0; for (const q of st.rp.list) n = n * 4 + (q.state === 'shop' ? 0 : q.state === 'carry' ? 1 : q.state === 'car' ? 2 : 3); return n; },
++      // midway: [0.35, 0.65] בנתונים — "נסה שוב" ממשיך מהדרך ולא מההעמסה. נרשם רק בנסיעה נקייה: על הכביש, 4 שנ' בלי מכה
++      sub: (M, s, st) => { if (!st.rp) return 0; let n = midway(M, s, st); for (const q of st.rp.list) n = n * 4 + (q.state === 'shop' ? 0 : q.state === 'carry' ? 1 : q.state === 'car' ? 2 : 3); return n; },
+       save(M, s, st) {
+         const dist = st.drop ? DIST(E.pos(), st.drop) : 0;
+-        const o = { dmg: r1(st.dmg || 0), d0: r1(st.d0 || 0) };
++        const o = { dmg: r1(st.dmg || 0), d0: r1(st.d0 || 0) }; if (st._mid) o.mid = st._mid;
+         if (s.time && st.t0 != null) { o.left = r1(s.time - (M.t - st.t0)); o.frac = r3(clamp(dist / (st.d0 || 1), 0, 1)); }
+         if (st.rp) { o.items = st.rp.list.map((q) => q.state); if (st.prog) o.prog = r1(st.prog); }
+         return o;
+@@ -181,7 +192,7 @@ export function createGuard(host) {
+         const H = HANDLERS.deliver, ph = ctx.cp.phase;
+         const vid = ctx.vid.cargo || ctx.vid.car || E.pos().vid;
+         const clock = () => {
+-          st.d0 = Math.max(50, o.d0 || 0);
++          st.d0 = Math.max(50, o.d0 || 0); if (o.mid) st._mid = o.mid;
+           // מטען שכבר נפגע קשה: לא חוזרים אל סף הכישלון
+           st.dmg = Math.min(o.dmg || 0, 0.6 * (s.maxDamage ?? (s.fragile ? 75 : 100)));
+           st.t0 = M.t - (s.time && o.left != null ? s.time - fairLeft(s.time, o.left, o.frac ?? 1, ctx.cp.tries) : 0);
+-- 
+2.43.0
+
