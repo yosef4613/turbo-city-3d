@@ -450,7 +450,8 @@
 .tcui .fullmap.on ~ .helpl .kbar { bottom: 140px; left: 30px; }
 .tcui .fullmap.on ~ .helpl .kbar .kb-row:not(.f1) { display: none; }
 /* "לאן נוסעים?" — הרשימה מימין (placelist.js). זום משלה: קריאה גם ב-1366×768, ששם שאר הממשק קטן יותר */
-.tcui .fullmap .places { position: absolute; top: 14px; bottom: 14px; right: 14px; width: 372px; zoom: max(var(--ui-k), 0.92); display: flex; flex-direction: column; gap: 8px; padding: 14px 12px 8px; background: var(--ui-glass-3); direction: rtl; pointer-events: none; }
+.tcui .fullmap .places { position: absolute; top: 14px; bottom: 14px; right: 14px; width: 372px; zoom: max(var(--ui-k), 0.92); display: flex; flex-direction: column; gap: 8px; padding: 14px 12px 8px; background: rgba(10, 19, 30, 0.965); direction: rtl; pointer-events: none; }
+.tcui:not([data-blur="on"]) .fullmap .places.glass { background: rgba(10, 19, 30, 0.965); } /* אטום: שמות מהמפה לא נקראים דרך הרשימה */
 .tcui .fullmap.on .places { pointer-events: auto; }
 .tcui .places .pl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 0 4px; }
 .tcui .places .pl-head b { display: block; font-size: 23px; font-weight: 800; line-height: 1.15; }
