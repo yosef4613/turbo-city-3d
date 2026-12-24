@@ -88,7 +88,7 @@ export function createScreens(defs, U, R0, getRenderer) {
   const me = new THREE.Mesh(ge, mat); me.name = 'rooms-screen'; me.visible = false; me.userData.screens = list;
   let key = '';
   const show = (vis) => {
-    let k = ''; for (const q of list) { q.on = vis.has(q.d.room); k += q.on && q.drawn ? 1 : 0; }
+    let k = ''; for (const q of list) { q.on = vis.has(q.d.room) || (!!q.d.room2 && vis.has(q.d.room2)); k += q.on && q.drawn ? 1 : 0; }
     if (k === key) return; key = k;
     const I = ge.index.array, box = new THREE.Box3(); let n = 0;
     list.forEach((q, i) => { if (k[i] !== '1') return; const o = i * 4; for (const j of [0, 1, 2, 0, 2, 3]) I[n++] = o + j; for (let j = 0; j < 4; j++) box.expandByPoint(v.fromBufferAttribute(ge.attributes.position, o + j)); });

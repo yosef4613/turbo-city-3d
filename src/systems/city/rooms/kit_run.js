@@ -73,7 +73,8 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   const hemi = new THREE.HemisphereLight(0xfff6e8, 0x8d8678, 1.5), sun = new THREE.DirectionalLight(0xfff1dc, 1.0); sun.position.set(-20, 60, 30); sun.target.position.set(0, 0, 0); root.add(hemi, sun, sun.target);
   const people = createPeople({ ctx, plan, groups: ST.map((q) => q.inner), layer: ROOMS_LAYER, nav, walker, quality, extraMeshes });
   for (const q of extraMeshes) root.add(q);
-  const screens = ST.map((q) => { const s = createScreens(q.S.screens, U, null, () => call('render', 'renderer')); if (s.me) q.inner.add(s.me); return s; });
+  const inside = (x, z, si, id) => { const r = walker.roomAt(x, z, si); return r && r.id !== id ? r.id : null; }; // חפץ או מסך שחדר אחד שם בתוך חדר אחר
+  const screens = ST.map((q, i) => { for (const d of q.S.screens) d.room2 = inside(d.x, d.z, i, d.room); const s = createScreens(q.S.screens, U, null, () => call('render', 'renderer')); if (s.me) q.inner.add(s.me); return s; });
   const setup = (o) => { o.layers.set(ROOMS_LAYER); if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; } };
   root.traverse(setup);
 
@@ -214,6 +215,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   }
   // חפץ קטן מאוד רחוק (פחות משני פיקסלים בערך) — קריאת ציור בשביל כלום
   function tiny(me, inner) { if (me.parent !== inner || !me.geometry) return false; if (!me.geometry.boundingSphere) me.geometry.computeBoundingSphere(); return Math.hypot(me.position.x - camL.x, me.position.z - camL.z) > 10 + me.geometry.boundingSphere.radius * 26; }
+  const sees = (p, Q) => { if (S.see.has(p.p.room)) return true; if (p.me.parent !== Q.inner) return false; const r = inside(p.me.position.x, p.me.position.z, Q.S.i, p.p.room); return !!r && S.see.has(r); };
   function visibility(force) {
     const r = walker.roomAt(st.x, st.z, st.si); if (r && r.id !== S.room) { const prev = S.room; S.room = r.id; ctx.emit('rooms:room', { building: B.id, room: r.id, prev, name: r.name }); }
     const w = wedge(); if (!force && st.si === S.vsi && (w ? w.k : '') === S.vk && Math.hypot(camL.x - S.vx, camL.z - S.vz) < 0.2 && S.t - S.visT < 0.5) return; S.vk = w ? w.k : '';
@@ -221,11 +223,12 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     S.vis.clear(); sight(st.si, st.x, st.z, S.room, S.vis); const cr = walker.roomAt(camL.x, camL.z, st.si); if (cr) sight(st.si, camL.x, camL.z, cr.id, S.vis);
     // S.see — מתוך אלה, החדרים שבכיוון המבט (מה שמאחורי המצלמה לא מצויר); S.vis נשאר להיגיון (אנשים, דיבור)
     S.see.clear(); if (w && cr) { sight(st.si, camL.x, camL.z, cr.id, S.see, w); sight(st.si, st.x, st.z, S.room, S.see, w); } else for (const id of S.vis) S.see.add(id);
+    for (const id of [...S.see]) { const q = plan.roomOf.get(id); if (q && q.also) for (const l of q.also) S.see.add(l); } // also — חדר שהקיר שלו נראה מבעד לחלון
     // ליד מדרגות או חלל כפול — גם הקומה המחוברת
     const linked = new Set(); const rr = r || (S.room && plan.roomOf.get(S.room)); for (const id of S.see) { const q = plan.roomOf.get(id); if (q && q.link) for (const l of [].concat(q.link)) linked.add(l); } void rr;
     for (const id in S.boxes) S.boxes[id].visible = S.see.has(id) || linked.has(id);
     for (const Q of ST) {
-      if (Q.S.i === st.si) { Q.g.visible = true; Q.b.main.show(S.see); for (const p of Q.props) { const h = p.hidden || p.me.hidden; p.me.visible = !h && ((S.see.has(p.p.room) && !tiny(p.me, Q.inner)) || p.me === S.carry || p.always || p.me.always); } }
+      if (Q.S.i === st.si) { Q.g.visible = true; Q.b.main.show(S.see); for (const p of Q.props) { const h = p.hidden || p.me.hidden; p.me.visible = !h && ((sees(p, Q) && !tiny(p.me, Q.inner)) || p.me === S.carry || p.always || p.me.always); } }
       else { const v = new Set(); for (const id of linked) { const q = plan.roomOf.get(id); if (q && q.storey === Q.S) { v.add(id); } } Q.g.visible = v.size > 0; if (v.size) { Q.b.main.show(v); for (const p of Q.props) p.me.visible = v.has(p.p.room); } }
     }
     if (ch) doors(0, true);

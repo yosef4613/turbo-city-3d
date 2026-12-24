@@ -1,10 +1,10 @@
 // מגדל המטה — הלובי של בניין 342 (שדרות הנביאים), והסניף בבניין 1343 (רחוב התבור): אותם פנים (hq.js), זיכרון אחד. השלט שעל הבניין כבר קיים.
 import { viewFrom } from './kit_view.js';
-import { wallSign, brandLogo } from './entrance_sign.js';
+import { wallSign, OVER_CANOPY, brandLogo } from './entrance_sign.js';
 export default ({ world, H, edgeDoor, env }) => [['hq', 342, 0], ['hq2', 1343, 2]].map(([id, bid, i]) => {
   const b = (world.buildings || []).find((q) => q.id === bid); if (!b) return null;
   const d = edgeDoor(b.poly, { i, out: 2.2 }), v = edgeDoor(b.poly, { i });
-  wallSign(env, d, { w: 7.4, h: 1.55, y: 4.12, out: 2.6, logo: brandLogo(env, 'hq'), text: 'מגדל המטה', sub: 'לשכת העבודה · קפה · הנהלה', bg: '#151916', fg: '#f3e6c8', fg2: '#e0b45a', ac: '#e0b45a' }); // מעל שני הגגונים: הם מסתירים מהכביש את השלט הישן
+  wallSign(env, d, { w: 7.4, h: 1.55, y: OVER_CANOPY, out: 2.6, logo: brandLogo(env, 'hq'), text: 'מגדל המטה', sub: 'לשכת העבודה · קפה · הנהלה', bg: '#151916', fg: '#f3e6c8', fg2: '#e0b45a', ac: '#e0b45a' }); // מעל שני הגגונים: הם מסתירים מהכביש את השלט הישן
   return {
     id, file: 'hq', world, name: 'מגדל המטה — לשכת העבודה', x: d.wx, z: d.wz, y: H(d.x, d.z), row: ['לשכת העבודה', 'קפה', 'הנהלה'], icon: '🏛', bg: 'radial-gradient(ellipse at 50% 40%,#2f5a4a 0%,#152a24 55%,#0a1210 100%)',
     logo: (g, x, y, w, h) => !!(env.brands && env.brands.drawBrand && env.brands.drawBrand(g, 'hq', 'logo', x, y, w, h, 'contain')),
