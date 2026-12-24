@@ -5,6 +5,11 @@
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
+import { addVolume, volumeFloor } from '../../src/shared/volumes.js';
+import { towerVolume } from '../../src/shared/clocktower.js';
+import { fortVolume } from '../../src/shared/fortress.js';
+// מגדל השעון והמבצר: השחקן עומד שם על הרצפות של shared/volumes.js (player/index.js), לא על קרקע המשחק
+addVolume(towerVolume()); addVolume(fortVolume());
 
 const opt = (k, d) => { const a = process.argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const s = await serve(opt('dist', process.env.TC3D_DIST || 'dist'), 0);
@@ -12,6 +17,7 @@ const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-g
 const p = await b.newPage({ viewport: { width: 320, height: 180 } });
 const errs = [];
 p.on('pageerror', (e) => errs.push(e.message));
+await p.exposeFunction('volFloors', (pts) => pts.map(([x, z, g]) => volumeFloor(x, z, g, g)));
 await p.goto(s.url + '?test&nomenu&nosave&keep=0');
 await p.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
 const only = opt('only', ''), part = opt('part', ''); // --part=1/3 — שליש מהמקומות, להרצה במקביל
@@ -25,13 +31,14 @@ for (const q of list) {
     if (P.vehicle && P.vehicle()) P.exit(true);
     P.teleport(q.x, q.z, 0); T.step(40); for (let k = 0; k < 40; k++) { await new Promise((f) => setTimeout(f, 25)); T.step(6); if (!C.surfaceReady || (C.surfaceReady(q.x - R, q.z - R) && C.surfaceReady(q.x + R, q.z + R) && k > 6)) break; }
     const st = 0.5, n = Math.round((2 * R) / st), x0 = q.x - R, z0 = q.z - R;
-    const foot = new Float32Array(n * n).fill(NaN), top = new Float32Array(n * n).fill(-1e9), who = new Int32Array(n * n).fill(-1);
+    const foot = new Float32Array(n * n).fill(NaN), top = new Float32Array(n * n).fill(-1e9), who = new Int32Array(n * n).fill(-1), at = [], ix0 = [];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = x0 + (i + 0.5) * st, z = z0 + (j + 0.5) * st;
       if (W.isWater(x, z) || (C.buildingAt && C.buildingAt(x, z))) continue;
       let g = W.raycastGround(x, z); if (!Number.isFinite(g)) g = W.heightAt(x, z);
-      if (Number.isFinite(g)) foot[j * n + i] = g + (C.standLift(x, z) || 0);
+      if (Number.isFinite(g)) { foot[j * n + i] = g + (C.standLift(x, z) || 0); at.push([x, z, g]); ix0.push(j * n + i); }
     }
+    (await window.volFloors(at)).forEach((h, k) => { if (h - at[k][2] >= 0.05) foot[ix0[k]] = h; }); // כמו player/surface.js: על רצפה כזו בלי הרמה
     const names = [], A = [0, 0, 0], B = [0, 0, 0], D = [0, 0, 0];
     const skip = /player|npc|ped|veh|car|sky|water|fx|shadow|contact|decal|rain|cloud|bird|tree|veg|grass|leaf|bush|flower/i;
     const tri = (e, pos, a, c, d, id) => {

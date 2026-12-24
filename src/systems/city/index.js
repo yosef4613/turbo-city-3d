@@ -22,6 +22,8 @@ import { buildStreetMarks } from './street/marks.js';
 import { groundReady } from './street/ground_tex.js';
 import { buildProps } from './props.js';
 import { seeThrough } from '../../shared/see_through.js';
+import { takePrebuilt } from '../../core/prebuild.js';
+import { RAW as CAR_RAW } from './street/parked_kinds.js';
 import * as brands from './brands.js';
 import createFallback from './fallback.js';
 import { createRockslide } from './rockslide.js';
@@ -183,8 +185,9 @@ export default function create() {
   let trApi = null;
   const sigOf = (id, heading) => { const st = trApi ? trApi.signal(id, heading) : null; return st === 'red' || st === 'yellow' || st === 'green' ? st : 'green'; };
 
+  let hFn = null; // בזמן הבנייה — פונקציית הגובה של העולם עצמה, בלי העטיפה של ctx.api (מאות אלפי קריאות)
   const H = (x, z) => {
-    const h = ctx.api('world').heightAt(x, z);
+    const h = hFn ? hFn(x, z) : ctx.api('world').heightAt(x, z);
     return Number.isFinite(h) ? h : 0;
   };
   const districtAt = (x, z) => {
@@ -1054,6 +1057,19 @@ export default function create() {
     if (prezHigh) { if (h < 12) prezHigh = false; } else if (h > 18) prezHigh = true;
     prezWant = prezHigh;
   }
+  const NEAR_UP = 120; // מ' — אריחים שעולים לכרטיס עוד מאחורי מסך הטעינה
+  function uploadRest(gl, list) {
+    const start = ctx.on('core:ready', () => {
+      if (start) start();
+      let k = 0, wait = 0;
+      const next = () => {
+        if (fb || k >= list.length) return false;
+        if (++wait >= (ctx.engine && ctx.engine.paused ? 1 : 12)) { wait = 0; const m = list[k++]; if (m.parent && m.geometry) uploadGeometry(gl, m.geometry); }
+        return k < list.length;
+      };
+      ctx.defer(next, { key: 'city-upload', maxWaitMs: 400 });
+    });
+  }
   function syncPrez() {
     const on = prezOn && prezWant;
     for (let k = 0; k < prez.length; k++) { const e = prez[k], v = on && e[0].visible && e[2].lod <= 1; if (e[1].visible !== v) e[1].visible = v; }
@@ -1307,6 +1323,7 @@ export default function create() {
         for (const p of d.poly || []) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
         return { id: d.id, poly: d.poly || [], minX, maxX, minZ, maxZ };
       });
+      hFn = (ctx.status('world') === 'ok' && ctx.api('world').heightFn && ctx.api('world').heightFn()) || null;
       mats = makeMaterials();
       if (U.uGoodsTex.value && ctx.api('render').keepTexture) ctx.api('render').keepTexture(U.uGoodsTex.value); // 8 מ"ב — אחרי ההעלאה לא נחוץ בזיכרון
       const deckY = makeDeckFn(world, H);
@@ -1403,7 +1420,10 @@ export default function create() {
       mark();
       await breathe();
       SEE = seeThrough(ctx); SEE.init(); // רואים את הפנים מבחוץ ואת הרחוב מבפנים: החומר בסצנה לפני הקומפילציה שמאחורי מסך הטעינה
+      env.kinds = await takePrebuilt('city.kinds'); // הדגמים של התפאורה — נבנו ב-Worker מתחילת הטעינה (street/kinds_job.js); null — נבנים כאן
+      if (env.kinds) for (const t of Object.keys(env.kinds.yard)) CAR_RAW.set(t, env.kinds.yard[t]);
       props = buildProps(world, net, signalHeads, env, mats);
+      env.kinds = null;
       try { rockslide = createRockslide(rockslideEnv(env)); } catch (e) { ctx.warn('המפולת בגבעות לא נבנתה: ' + (e && e.message)); }
       { const f = ctx.params && ctx.params.get ? ctx.params.get('rockslide') : null; if (f === '1' || f === '0') rsForce = f === '1'; }
       mark();
@@ -1444,7 +1464,7 @@ export default function create() {
       ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(rq()); });
       ctx.on('render:quality', (e) => { if (e && e.level) setQuality(e.level); });
       // r4-stall-gc: הדגימות לאורך הכבישים משמשות רק בבנייה (city, ובסוף הטעינה גם גרף הולכי הרגל) — ~320 אלף צמתים בערימה
-      ctx.on('core:ready', () => { if (net && net.E) for (const q of net.E) { q.samples = null; q.draw = null; } });
+      ctx.on('core:ready', () => { hFn = null; if (net && net.E) for (const q of net.E) { q.samples = null; q.draw = null; } });
       setQuality(rq());
       await groundReady(); // (r4-gfx-streets) מרקמי הקרקע — נצבעו ב-Worker במקביל לבנייה
       stats.initMs = Math.round(performance.now() - t0);
@@ -1471,7 +1491,17 @@ export default function create() {
       if (statics && shadow.on) statics.prime(); // low — static_cull.js
       const jobs = [];
       // כל האריחים לכרטיס כבר עכשיו (קודם: 2–4 מ"ב באמצע נסיעה, בפעם הראשונה שרואים אריח), ואז המערכים יוצאים מהזיכרון
-      const upload = async () => { const gl = ctx.api('render').renderer(); if (!gl || (ctx.sync ?? ctx.test)) return; for (const t of tileList) for (const m of t.meshes) { uploadGeometry(gl, m.geometry); await breathe(); } };
+      // לפני מסך הפתיחה — רק מה שליד השחקן (NEAR_UP); השאר אחריו, רשת בכל כמה פריימים: בתפריט מהר, ובמשחק לאט (uploadRest)
+      const upload = async () => {
+        const gl = ctx.api('render').renderer(); if (!gl || (ctx.sync ?? ctx.test)) return;
+        let p = null; try { p = ctx.api('player').position(); } catch { /* */ }
+        const far = [], d = (t) => Math.max(0, Math.abs(p.x - t.cx) - t.hx, Math.abs(p.z - t.cz) - t.hz);
+        for (const t of tileList) {
+          if (p && Number.isFinite(p.x) && d(t) > NEAR_UP) { far.push(t); continue; }
+          for (const m of t.meshes) { uploadGeometry(gl, m.geometry); await breathe(); }
+        }
+        if (far.length) uploadRest(gl, far.sort((a, b) => d(a) - d(b)).flatMap((t) => t.meshes));
+      };
       if (buildP) await buildP.then(upload); // האריחים — בלי תקרת זמן: בלעדיהם אין עיר (כשל כאן מגיע ליומן, systems.prewarmAll)
       if (lm && lm.insidePrewarm) lm.insidePrewarm();
       if (brandsP) jobs.push(brandsP.catch(() => null));

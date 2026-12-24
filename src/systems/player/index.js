@@ -6,6 +6,7 @@
 // E או Enter — כניסה/יציאה (F — תפריט המקום / פעולה במשימה, לא כאן), C מצלמה, Q מבט לאחור, עכבר — סיבוב (נעילת סמן בלחיצה על המשחק).
 import * as THREE from 'three';
 import { clamp, damp, lerp, wrapAngle, angleLerp, headingOf } from '../../core/util.js';
+import { takePrebuilt } from '../../core/prebuild.js';
 import { buildCharacter, characterSteps, prepHumans, YOSEF } from './character.js';
 import { createWardrobe } from './wardrobe.js';
 import { closetMenu } from './wardrobe_menu.js';
@@ -903,7 +904,7 @@ export default function createPlayer() {
     async init(c) {
       ctx = c;
       await prepHumans(); // בסיס הפנים מה-Worker (התחיל כשהמודול נטען)
-      char = buildCharacter();
+      char = buildCharacter({}, await takePrebuilt('npc.all')); // הרשת ופיקסלי הפנים — מה-Worker (core/main.js)
       body = createBody(char);
       phone = makePhone(); // נראה בפריים הראשון בלבד (הקומפילציה מראש של render מכירה אותו), ואז מוסתר עד לשיחה
       charGroup.add(char.mesh);

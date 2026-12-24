@@ -340,7 +340,7 @@ export function* textureSteps(renderer, tex, { rows = 256, until = Infinity } = 
       at.set(0, tex.flipY ? H - y - h : y);
       if (h !== rows) { c.height = h; strip.dispose(); g.drawImage(img, 0, y, W, h, 0, 0, W, h); }
       renderer.copyTextureToTexture(strip, tex, box, at);
-      yield;
+      yield GAP; // ברקע: רצועה אחת ואז פריימים בלי העלאה. לחוט הראשי רצועה עולה ~2 מ"ש, אבל לכרטיס משולב ~24 — 12 כאלה באותו פריים עצרו את התמונה ל-0.3 שנ'
     }
     if (mips) { tex.generateMipmaps = true; const one = document.createElement('canvas'); one.width = one.height = 1; one.getContext('2d').drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1); const t1 = new THREE.CanvasTexture(one); t1.colorSpace = tex.colorSpace; t1.generateMipmaps = false; t1.flipY = tex.flipY; renderer.copyTextureToTexture(t1, tex, null, new THREE.Vector2(0, tex.flipY ? H - 1 : 0)); t1.dispose(); }
   } finally { src.dataReady = true; tex.generateMipmaps = mips; strip.dispose(); }
