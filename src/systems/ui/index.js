@@ -41,11 +41,11 @@ export default function create() {
     gps: null, missionTarget: null, gpsCheck: 0, district: null, weather: 'clear', mapPause: false, mapFromPause: false,
     chars: [], charIdx: new Map(), stations: new Map(), chapters: [], lineKinds: new Map(), lineNames: new Map(), messages: [],
     call: null, subId: null, subTimer: null, k: 1, fps: { n: 0, t: 0, v: 0 }, upTap: 0, objective: null, domAge: 1, built: false,
-    lastMode: 'play', hudMode: 'on', notifHold: [], perf: { avg: 0, max: 0 }, storyNext: null,
+    lastMode: 'play', hudMode: 'on', notifHold: [], perf: { avg: 0, max: 0 }, storyNext: null, storyHead: null,
     extPrompt: null, // ui.prompt של מערכת אחרת (דלת הבית, הטרמינל) — גובר על ההנחיה של תפריט המקום (places.js)
   };
   // כשאין מטרה של משימה — "הבא בסיפור" (missions.storyNext) באותו מקום, או כלום
-  const objFallback = () => { if (!hud) return; if (st.storyNext) hud.showObjective(st.storyNext, null, 'הבא בסיפור'); else hud.hideObjective(); };
+  const objFallback = () => { if (!hud) return; if (st.storyNext) hud.showObjective(st.storyNext, null, st.storyHead || 'הבא בסיפור'); else hud.hideObjective(); };
   let subEl = null, subWho = null, subSrc = null, subTxt = null, fadeEl = null, fpsEl = null;
 
   // ===== עזרים =====
@@ -546,6 +546,7 @@ export default function create() {
       const again = !!(e && e.retry); // "נסה שוב": ישר לפעולה — הכרטיס והכותרת כיסו את המפה הקטנה ואת הכביש באמצע מרדף (m13, m30). J פותח את הכרטיס
       if (help && !again) help.missionStarted(e && e.id);
       menus.closeChoice('mission'); // "לנסות שוב?" של משימה קודמת — כבר לא רלוונטי (R5-03)
+      if (e && e.retry) hud.hideBanner(); // "המשימה נכשלה" נשאר באמצע הכביש אחרי שכבר התחילו שוב
       if (st.pendingChoice) { const id = st.pendingChoice[0]; st.pendingChoice = null; ctx.emit('ui:choice', { id, choice: null, index: -1, label: null, expired: true, reason: 'mission' }); }
       if (!again) hud.showBanner({ k: e.chapter ? 'פרק ' + e.chapter : e.kind === 'side' ? 'סיפור בעיר' : 'משימה חדשה', t: e.title || '', kind: 'gold', ms: 3400 });
       phone.refresh();
@@ -652,7 +653,8 @@ export default function create() {
     showObjective(text) { st.objective = text || null; if (hud) { if (text) hud.showObjective(text); else objFallback(); } },
     hideObjective() { st.objective = null; objFallback(); },
     // "הבא בסיפור" — מוצג כשאין מטרה של משימה (missions/engine.js, syncStoryNext)
-    storyNext(text) { st.storyNext = text || null; if (!st.objective) objFallback(); },
+    // head — הכותרת הקטנה: 'הבא בסיפור' / 'בינתיים' (עבודה קרובה) / 'העיר ממשיכה' (אחרי הסוף)
+    storyNext(text, head) { st.storyNext = text || null; st.storyHead = (text && head) || null; if (!st.objective) objFallback(); },
     setMarker(id, m) { if (m && Number.isFinite(m.x) && Number.isFinite(m.z)) { markers.set(id, { ...m }); fullmap && fullmap.markDirty(); } },
     removeMarker(id) { markers.delete(id); fullmap && fullmap.markDirty(); },
     markers: () => [...markers.entries()].map(([id, m]) => ({ id, ...m })),
@@ -725,7 +727,7 @@ export default function create() {
       const pt = readTokens(root, Object.values(PAL).map((v) => 'ui-map-' + v));
       for (const [k, v] of Object.entries(PAL)) pal[k] = pt['ui-map-' + v];
       U = {
-        ctx, tok, pal, rootEl: root, objective: () => st.objective, storyNext: () => st.storyNext, map: null, gpsEngine: null, test: !!ctx.test, params: ctx.params, nitroOn: false,
+        ctx, tok, pal, rootEl: root, objective: () => st.objective, storyNext: () => st.storyNext, storyHead: () => st.storyHead || 'הבא בסיפור', map: null, gpsEngine: null, test: !!ctx.test, params: ctx.params, nitroOn: false,
         busy: () => busy(), cine: () => st.hudMode === 'cine', api: safe, emit: (t, p) => ctx.emit(t, p), settings: (k) => ctx.settings.get(k),
         time, chars: () => st.chars, char: resolveChar, chapters: () => st.chapters, stations: stationList,
         playerPose: pose, district: (x, z) => safe('world', 'district', x, z),
@@ -775,7 +777,7 @@ export default function create() {
         mode: st.lastMode, menuKind: menus.isOpen ? menus.kind : null, menuSub: menus.isOpen && menus.sub, open: isOpen(), choice: menus.choiceOpen,
         placeOpen: places ? places.openId() : null, nChoices: menus.choiceOpen ? menus.choiceEl.querySelectorAll('button').length : 0,
         call: st.call ? (st.call.hands ? 'hands' : 'phone') : null, subOn: !!(subEl && subEl.classList.contains('on')),
-        storyNext: st.storyNext, hud: st.hudMode,
+        storyNext: st.storyNext, storyHead: st.storyHead, hud: st.hudMode,
       }));
       U.help = help;
       places = createPlaces(U, {
