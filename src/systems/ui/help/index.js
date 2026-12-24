@@ -68,8 +68,9 @@ export function createHelp(U, env) {
     if (e.mode === 'cutscene' || e.hud === 'cine') return null;
     const p = U.playerPose ? U.playerPose() : null;
     const kmh = p ? Math.abs(p.kmh || 0) : 0;
-    const inCar = !!api('player', 'vehicle');
-    const s = { ctx: 'free', inCar, kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices };
+    const vid = api('player', 'vehicle'), inCar = !!vid;
+    const veh = vid ? api('vehicles', 'get', vid) : null; // (r6-bikes) על אופניים השורה שונה: בלי ניטרו ובלי רדיו
+    const s = { ctx: 'free', inCar, bike: !!veh && veh.type === 'bicycle', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices };
     if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
     else if (e.mode === 'menu') s.ctx = 'title';
     else if (e.open === 'map') s.ctx = 'map';
