@@ -10,7 +10,7 @@ sed -i 's/^    stepOnly(n = 1) { loop\.step(n); },/    stepOnly(n = 1) { loop.st
 grep -c __DUR src/systems/audio/voices.js; grep -c stepQuiet src/core/testapi.js
 node "$ROOT/tests/review/story_durs.mjs" src/core/dur69.json "$2" | tail -1
 cp "$ROOT/tests/review/story_rec.js" src/core/rec69.js
-sed -i "1i import { installRec } from './rec69.js';" src/core/testapi.js
+sed -i "1i import { installRec } from './rec69.js';" src/core/testapi.js; sed -i "1i import * as T3_69 from 'three';" src/core/rec69.js; sed -i 's/window\.__T3\b/T3_69/' src/core/rec69.js
 sed -i 's/^  window\.__TC3D = api;/  window.__TC3D = api; installRec(api, loop);/' src/core/testapi.js
 grep -c installRec src/core/testapi.js
 npx vite build --logLevel error --outDir "$3" --emptyOutDir

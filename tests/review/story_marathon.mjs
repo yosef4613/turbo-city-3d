@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs'; import path from 'node:path';
 import { serve } from '../../tools/serve.mjs';
+import { chasePage } from './story_chase_page.mjs';
 const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').slice(k.length + 3) || d;
 const WT = path.resolve(arg('wt')), DIST = path.resolve(arg('dist')), OUT = path.resolve(arg('out')), PORT = +arg('port', 9333), T0 = Date.now();
 fs.mkdirSync(OUT, { recursive: true });
@@ -13,8 +14,9 @@ const PW = path.resolve('tests/review/story_pw.mjs'), M = path.join(WT, 'tests/m
 const patch = (f, out, list) => { let s = fs.readFileSync(path.join(M, f), 'utf8').replace(/from 'playwright'/, `from '${PW}'`); for (const [a, b] of list) { if (!s.includes(a)) throw new Error(`${f}: לא נמצא "${a.slice(0, 60)}"`); s = s.replace(a, b); } fs.writeFileSync(path.join(M, out), s); };
 patch('ch12_play.mjs', 'mar12.mjs', [["if (FROM && id < FROM) {", "if (FROM && id < FROM) { continue;"], ["if (FROM && id === FROM) {", "if (false) {"]]);
 patch('ch34_play.mjs', 'mar34.mjs', [["if (id < FROM) {", "if (id < FROM) { continue;"], ["    if (id === FROM) {\n", "    if (false) {\n"], ["if (id === FROM) await drainSkipped();", ""],
-  ["  let av = await avail(), waited = 0;", "  let av = await avail(), waited = 0; const RUN0 = ((await st()).a || {}).id === id; if (RUN0) av = { x: null };"], ["else { await tap('mission'); await step(10); }", "else if (!RUN0) { await tap('mission'); await step(10); }"], ["if (id === FROM && TOD[id] != null)", "if (false)"]]);
-patch('play_ch56.mjs', 'mar56.mjs', [["if (id < FROM) await ev(", "if (false) await ev("], ["T.setTime(16.5); for (let i = 0; i < 1500", "return; for (let i = 0; i < 1500"], ["if (T.api('missions').active()) return;", "return;"]]);
+  ["  let av = await avail(), waited = 0;", "  let av = await avail(), waited = 0; const RUN0 = ((await st()).a || {}).id === id; if (RUN0) av = { x: null };"], ["else { await tap('mission'); await step(10); }", "else if (!RUN0) { await tap('mission'); await step(10); }"], ["if (id === FROM && TOD[id] != null)", "if (false)"],
+  ["  if (await playSpecial(a, obj, s)) return true;", "  if (a.phase === 'mini_flee' && s.vid && await ev(() => !!window.__chase)) { const r = await ev(() => { window.__bot.off(); return window.__chase(300); }); await periodic('chase'); if (r.fail || r.win) console.log('   מרדף: ' + JSON.stringify({ win: r.win, t: Math.round(r.t / 60), gaps: r.gaps, backs: r.backs })); return true; }\n  if (await playSpecial(a, obj, s)) return true;"]]);
+patch('play_ch56.mjs', 'mar56.mjs', [["if (id < FROM) await ev(", "if (false) await ev("], ["T.setTime(16.5); for (let i = 0; i < 1500", "return; for (let i = 0; i < 1500"], ["if (T.api('missions').active() || go) return;", "return;"], ["if (FROM >= 'm21') await ev(", "if (false) await ev("], ["m24: [552, 1796] }[FROM]", "m24: [552, 1796] }['']"]]);
 fs.writeFileSync(path.join(M, 'human/marh.mjs'), fs.readFileSync(path.join(M, 'human/human.mjs'), 'utf8').replace(/from 'playwright'/, `from '${PW}'`));
 patch('human/seq.mjs', 'human/marseq.mjs', [["from './human.mjs'", "from './marh.mjs'"], ["for (let k = 0; k < 60; k++) {\n", "return { seq, at: to };\n  for (let k = 0; k < 60; k++) {\n"]]);
 
@@ -32,6 +34,7 @@ await page.waitForFunction(() => ['ready', 'error'].includes(document.body.datas
 // הבוט שמשחק במקשים מכבה את הציור (renderer.render) כדי לרוץ מהר: שומרים את המקורי, ומחזירים אחרי כל קטע
 await page.evaluate(() => { const r = window.__TC3D.api('render').renderer(); window.__realRender = r.render; });
 const drawOn = () => page.evaluate(() => { const r = window.__TC3D.api('render').renderer(); r.render = window.__realRender; delete r.__off; });
+await page.evaluate(chasePage, { every: 3, lag: 9, dead: 0.07, top: 17 }); // המרדף של m13: הנהג של story_chase
 const cdp = await ctx.newCDPSession(page); await cdp.send('Performance.enable'); await cdp.send('HeapProfiler.enable');
 const marks = [];
 async function mark(name) {
