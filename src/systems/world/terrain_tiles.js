@@ -18,6 +18,7 @@
 // ‎?test&tworker — מתג בדיקה בלבד: המסלול של המשחק גם במצב בדיקה (המדידה: tests/perf/r6-flow/terrain_drive.mjs).
 import * as THREE from 'three';
 import { buildTile, tileIndex, perimeter } from './terrain_gen.js';
+import { makeOrders, pickRange, tileBlocks, blockTops, frustumOf, cullTile } from './terrain_cull.js';
 
 const TILE = 500, NT = 8;
 // "תאים" (slots) של גאומטריה לכל אריח: 0–2 — רמות הפירוט הרגילות; 3 — הרמה הקרובה של איכות low (64 קטעים, ~7.8 מ')
@@ -53,7 +54,8 @@ function hasParam(k) {
   }
 }
 
-export function createTerrainTiles({ material, masks, test, log }) {
+// occluder() — { cam, seen(x0, x1, z0, z1, top) } של הפריים, או null (city)
+export function createTerrainTiles({ material, masks, test, log, occluder = () => null }) {
   const group = new THREE.Group();
   group.name = 'world-terrain';
   // השטח לא זז לעולם (world לא מזיז את הקבוצה שלו ולא את world-terrain): המטריצות נקבעות פעם אחת, ו-three לא
@@ -161,6 +163,17 @@ export function createTerrainTiles({ material, masks, test, log }) {
   // ---------- האריחים ----------
   // צויר (במצלמה כלשהי) — הגאומטריה כבר ב-GPU
   function onTileDrawn(r, s, c, geometry) { geometry.userData.up = true; }
+  // האריחים המפורטים (128 / 48 קטעים): רק הגושים שנראים (terrain_cull.js). ‏?tcull=0 — כמו קודם
+  let cull = !hasParam('tcull');
+  const NBLOCK = [8, 4], blocks = [null, null], tileFr = new THREE.Frustum();
+  function onTileDraw(t, camera) {
+    const l = t.cur, g = t.mesh.geometry;
+    if (l > 1 || g !== t.geo[l]) return;
+    if (!cull) { if (g.drawRange.count !== Infinity) { g.setIndex(indexAttr[l]); g.setDrawRange(0, Infinity); } return; }
+    const B = blocks[l] || (blocks[l] = tileBlocks(LODS[l].segs, NBLOCK[l], index[l], perimeter(LODS[l].segs)));
+    const top = g.userData.tops || (g.userData.tops = blockTops(B, g.attributes.position.array));
+    cullTile(g, B, t.x0, t.z0, TILE, g.boundingBox.min.y, top, camera, frustumOf(tileFr, camera), occluder());
+  }
   for (let tz = 0; tz < NT; tz++) for (let tx = 0; tx < NT; tx++) {
     // החומר ההתחלתי — של הרשת המאוחדת: ב-low האריח לא מצויר בעצמו לעולם, והקומפילציה מראש של render (גם רשתות
     // מוסתרות) לא תוסיף בגללו תוכנית; כשהאריח מוצג (לא low) — showMid() קובע את החומר
@@ -177,7 +190,9 @@ export function createTerrainTiles({ material, masks, test, log }) {
     group.add(mesh);
     // cur — התא המוצג (low: התא שבתוך lowMesh, או 2); ls — התא של low (slot); d — המרחק בעדכון האחרון;
     // need — התא שחסר ועוד לא התבקש
-    tiles.push({ i: tz * NT + tx, tx, tz, x0: tx * TILE, z0: tz * TILE, geo: new Array(NS).fill(null), pend: new Array(NS).fill(false), cur: -1, ls: -1, d: 0, need: -1, mesh });
+    const t = { i: tz * NT + tx, tx, tz, x0: tx * TILE, z0: tz * TILE, geo: new Array(NS).fill(null), pend: new Array(NS).fill(false), cur: -1, ls: -1, d: 0, need: -1, mesh };
+    mesh.onBeforeRender = (r, s, camera) => onTileDraw(t, camera);
+    tiles.push(t);
   }
   function buildSync(t, l) {
     t.geo[l] = makeGeo(buildTile(setReq(t, l), road, NA), t, l);
@@ -263,46 +278,27 @@ export function createTerrainTiles({ material, masks, test, log }) {
   // שמור ב-4 סדרים (החלקים ממוינים לאורך 4 כיוונים), ולפני כל ציור נבחר הסדר שבו הטווח הרציף שמכסה את כל החלקים
   // שבחרוט הראייה הוא הקצר ביותר. אותה קריאת ציור אחת, אותם פיקסלים, ~45% מהמשולשים בממוצע. מעבר הצל — תמיד הכול
   // (גבעה מחוץ למסך עדיין מטילה צל לתוכו). בלי הקצאות בפריים.
-  const FAR_DIRS = 4;
   function sortFar(m, parts, I) {
-    const g = m.geometry, n = parts.length, orders = [];
+    const g = m.geometry, n = parts.length;
     const box = parts.map((p) => { const b = new THREE.Box3().setFromArray(p.pos); return b.expandByScalar(0.5); });
     const cx = box.map((b) => (b.min.x + b.max.x) / 2), cz = box.map((b) => (b.min.z + b.max.z) / 2);
     const src = new Int32Array(n + 1);
     for (let i = 0; i < n; i++) src[i + 1] = src[i] + parts[i].idx.length;
-    const Arr = g.attributes.position.count > 65535 ? Uint32Array : Uint16Array;
-    for (let k = 0; k < FAR_DIRS; k++) {
-      const c = Math.cos(Math.PI * k / FAR_DIRS), sn = Math.sin(Math.PI * k / FAR_DIRS);
-      const ord = Int16Array.from(parts.map((_, i) => i).sort((a, b) => (cx[a] - cx[b]) * c + (cz[a] - cz[b]) * sn || a - b));
-      const J = new Arr(I.length), off = new Int32Array(n + 1);
-      for (let j = 0; j < n; j++) {
-        const i = ord[j];
-        J.set(I.subarray(src[i], src[i + 1]), off[j]);
-        off[j + 1] = off[j] + src[i + 1] - src[i];
-      }
-      orders.push({ ord, off, attr: new THREE.BufferAttribute(J, 1) });
-    }
-    const vis = new Uint8Array(n), fr = new THREE.Frustum(), pm = new THREE.Matrix4();
+    const orders = makeOrders(n, cx, cz, (i) => I.subarray(src[i], src[i + 1]), g.attributes.position.count > 65535 ? Uint32Array : Uint16Array);
+    const vis = new Uint8Array(n), fr = new THREE.Frustum();
     const all = () => { g.setIndex(orders[0].attr); g.setDrawRange(0, I.length); };
     all();
     m.onBeforeShadow = all;
     m.onBeforeRender = (renderer, scene, camera) => {
       if (camera.isArrayCamera || camera.isCubeCamera) { all(); return; }
-      pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      fr.setFromProjectionMatrix(pm, camera.coordinateSystem, camera.reversedDepth);
-      // אריח שמוצג בפירוט גבוה (hide) — השיידר ממילא מוחק אותו כאן
-      for (let i = 0; i < n; i++) vis[i] = (parts[i].tile < 64 && hide[parts[i].tile]) || !fr.intersectsBox(box[i]) ? 0 : 1;
-      let best = null, b0 = 0, bn = Infinity;
-      for (let k = 0; k < FAR_DIRS; k++) {
-        const O = orders[k];
-        let a = 0, b = n - 1;
-        while (a < n && !vis[O.ord[a]]) a++;
-        if (a === n) { best = O; b0 = 0; bn = 0; break; }
-        while (!vis[O.ord[b]]) b--;
-        const len = O.off[b + 1] - O.off[a];
-        if (len < bn) { best = O; b0 = O.off[a]; bn = len; }
+      frustumOf(fr, camera);
+      const O = cull ? occluder() : null, on = O && O.cam === camera ? O : null;
+      // אריח שמוצג בפירוט גבוה (hide) — השיידר ממילא מוחק אותו כאן. מאחורי הבניינים — לא נראה (city/occlusion.js)
+      for (let i = 0; i < n; i++) {
+        const b = box[i];
+        vis[i] = (parts[i].tile < 64 && hide[parts[i].tile]) || !fr.intersectsBox(b) || (on && !on.seen(b.min.x, b.max.x, b.min.z, b.max.z, b.max.y)) ? 0 : 1;
       }
-      g.setIndex(best.attr); g.setDrawRange(b0, bn);
+      const bn = pickRange(g, orders, n, vis);
       stats.farTris = bn / 3;
     };
   }
@@ -624,6 +620,7 @@ export function createTerrainTiles({ material, masks, test, log }) {
 
   const api = {
     group,
+    setCull(on) { cull = !!on; }, // לבדיקה: tests/world/terrain_cull.mjs
     stats,
     prepare,
     update,

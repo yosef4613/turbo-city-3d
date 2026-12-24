@@ -678,6 +678,8 @@ export default function create() {
     cheap: () => { const v = U.uCheap.value; return { noise: v.x > 0.5, env: v.y > 0.5, interior: v.z > 0.5, lamps: v.w > 0.5 }; },
     // מעבר העומק המקדים של הקירות (ברירת מחדל: פועל) — להשוואה ולמדידה
     setOccl(on) { occOn = !!on; }, // ‏?gpuprobe
+    // קו האופק של הבניינים בפריים הזה, למי שמצייר דברים משלו (world/terrain_cull.js): { cam, seen(x0, x1, z0, z1, top) }, או null
+    occluder: () => (horizon.cam && occ && occ.active ? horizon : null),
     setPrepass(on) { prezMode = on === 'auto' ? 'auto' : on ? 'on' : 'off'; prezOn = prezMode !== 'off'; syncPrez(); return prezMode; },
     prepass: () => ({ mode: prezMode, active: prezOn && prezWant }),
     // מפולת הסלעים בדרך לראש הגבעה (פרק 3): { on, rocks, tris, ramp: {x, z, endX, endZ, rise} } או null
@@ -1122,6 +1124,7 @@ export default function create() {
     const fr = camObj ? camFrustum(camObj) : null;
     // גם כשרואים מים עם השתקפות (medium/high): מצלמת ההשתקפות רואה את מה שהוסתר, דרך REFL_LAYER (r4-fast2x; קודם ההסתרה כבתה שם)
     const oc = !!camObj && occOn && !!occ && occ.begin(camObj);
+    horizon.cam = oc ? camObj : null; if (oc) horizon.seen = occ.seen;
     for (let ti = 0; ti < tileList.length; ti++) {
       const t = tileList[ti];
       t.ow = oc && !t.cull && occ.hidden(t.wc); t.og = oc && !t.cull && occ.hidden(t.gc);
@@ -1179,6 +1182,7 @@ export default function create() {
   // REFL_LAYER נדלק בפעם הראשונה ונשאר: מצלמת ההשתקפות ממשיכה לראות אותו, ורק אותה זה משנה
   function show0(m, on) { if (m && !!(m.layers.mask & 1) !== on) { if (on) m.layers.enable(0); else { m.layers.disable(0); m.layers.enable(REFL_LAYER); } } }
   // שכבת הפרטים (occlusion): התאים של קירות האריחים שמתחתיה, מורחבים (מרפסות וכרכובים בולטים עד ~2 מ' מהקיר)
+  const horizon = { cam: null, seen: null };
   const detOn = [];
   function detCells(t) {
     if (t.dc) return t.dc;
