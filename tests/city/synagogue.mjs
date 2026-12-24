@@ -230,7 +230,8 @@ try {
       const out = { door: d, before: S.state() };
       // הדלת מגיבה להליכה בלבד (core/walkdoor.js): חוצים את הסף עם 'up', בלי שום כפתור
       const push = async (k) => { T.input.hold('up'); for (let i = 0; i < k && S.state() === 'out'; i++) { T.step(3); await new Promise((q) => setTimeout(q, 15)); } T.input.clear(); return S.state(); };
-      H.foot(0, H.G.DOOR.s + 3); T.api('police').setWanted(1, 'test'); out.wanted = await push(50); out.sign = document.body.innerText.includes('המשטרה מחפשת'); T.api('police').clear('test'); T.step(5);
+      H.foot(0, H.G.DOOR.s + 3); T.api('police').setWanted(1, 'test'); out.wanted = await push(50); out.sign = document.body.innerText.includes('המשטרה מחפשת');
+      H.foot(0, H.G.DOOR.s + 8); T.api('police').clear('test'); T.step(5); out.away = S.state(); // מתרחקים לפני שהכוכבים יורדים: מי שעדיין דוחף את הדלת נכנס מיד, וזה נכון
       H.foot(0, H.G.DOOR.s + 3); T.step(30); out.amount0 = Math.max(...S.doorAmount());
       T.input.hold('up'); for (let i = 0; i < 40 && H.local().s > H.G.DOOR.s + 0.5; i++) T.step(4); out.amount1 = Math.max(...S.doorAmount()); T.input.clear();
       out.enter = await push(80); out.in = await wait('in'); T.step(40); out.rules = H.rules();
@@ -238,7 +239,7 @@ try {
       return out;
     });
     ok('הדלת: עם כוכבים לא נכנסים', r.before === 'out' && r.wanted === 'out' && r.sign, JSON.stringify([r.before, r.wanted, r.sign]));
-    ok('הדלת: נפתחת לבד כשמתקרבים', r.amount1 > 0.5, JSON.stringify([r.amount0, r.amount1]));
+    ok('הדלת: נפתחת לבד כשמתקרבים', r.away === 'out' && r.amount1 > 0.5, JSON.stringify([r.away, r.amount0, r.amount1]));
     ok('הדלת: נכנסים בהליכה, בלי כפתור (state = in), והכללים של הפנים פעילים', r.in === 'in' && r.rules && r.rules.zone === 'in', JSON.stringify([r.enter, r.in, r.rules]));
     ok('הדלת: יוצאים אל האכסדרה', r.in === 'in' && r.out === 'out' && Math.hypot(r.pos.v - DOOR.v, r.pos.s - DOOR.s) < 8 && !(r.rules2 && r.rules2.hush), JSON.stringify([r.exit, r.out, r.pos, r.rules2]));
   }
