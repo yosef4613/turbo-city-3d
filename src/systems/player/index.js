@@ -157,6 +157,8 @@ export default function createPlayer() {
       // כל כלי הרכב שנוגעים בנו (קודם — רק הקרוב ביותר לפי המרכז, עד 7 מ': דרך הקצה של משאית או בין שני רכבים צמודים עברו)
       const Va = V(), list = Va.listInto ? Va.listInto(vlist) : Va.list();
       vnear.length = 0;
+      // בלי שליטה (בתוך מבנה, סצנה) הגוף עומד ליד הדלת: רכב לא גורר אותו. קודם ניידת שעלתה על המדרכה הזיזה אותו 6 מ' והוציאה מהמבנה
+      if (!controlEnabled) return vnear;
       for (let i = 0; i < list.length; i++) {
         const v = list[i];
         if (v.id === vid && state !== 'foot') continue;

@@ -26,9 +26,11 @@ import { planCablecar } from '../../shared/cablecar.js';
 import { extendWorld } from '../../shared/bigbridges.js';
 import { towerPoi } from '../../shared/clocktower.js'; // r4-fortress
 import { fortPois, fortKeepOut } from '../../shared/fortress.js';
+import { clearSignViews } from '../../shared/signview.js';
 import { addPalm, palmDist, PALM, PALM_POLYS } from '../../shared/palm.js';
 import { PORT } from '../../shared/portstate.js';
 import { addFerry, ferryDeck } from '../../shared/ferry.js';
+import { addMallTrees } from '../../shared/mall_grounds.js';
 import { planParks } from '../../shared/parks.js';
 
 const SIZE = WORLD_SIZE;
@@ -270,7 +272,9 @@ export default function create() {
       const t0 = performance.now();
       world = applySite(await ctx.data.parts('world/world')); // + המגרש של בית הכנסת הגדול (r4-synagogue)
       validateWorld(world);
+      clearSignViews(world); // עצים שהסתירו שלט ודלת של מקום שנכנסים אליו — זזים הצידה (shared/signview.js)
       try { addPalm(world); } catch (e) { ctx.warn('world: אי הדקל לא נוסף — ' + (e && e.message)); } // r4-island
+      try { addMallTrees(world); } catch (e) { ctx.warn('world: העצים סביב הקניון — ' + (e && e.message)); }
       // גשר המגדלים (r4-bridges): הכביש החדש סביב אגן הנמל — לפני המסכות, אינדקס הכבישים וכל המערכות שקוראות data()
       try { extendWorld(world); } catch (e) { ctx.warn('world: כביש גשר המגדלים לא נוסף — ' + (e && e.message)); }
       // הרכבל מההר לעיר (r3-cablecar): שני מקומות (F4, מפה, GPS), קו למפה, ושטחים בלי עצים — מתכנן אחד משותף (shared/cablecar.js)

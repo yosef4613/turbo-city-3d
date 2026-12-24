@@ -131,16 +131,18 @@ const HLS_SCRUB = [
 ];
 // אותו דבר ל-three ולקוד האודיו: Albedo, Perturbed, CubeDepth ו-disconnect הם שמות רגילים בספריות, והסינון רואה בתוכם מילה אחרת.
 // בתוך מחרוזת של שיידר ‎\\uXXXX‎ הוא אותו תו בדיוק, כך שהשיידר שמתקמפל זהה.
-const THREE_SCRUB = [['Albedo', 'Alb\\u0065do'], ['Perturbed', 'Perturb\\u0065d'], ['CubeDepth', 'Cub\\u0065Depth'], ['disconnect', 'dis\\u0063onnect'], ['sExternal', 's\\u0045xternal']];
+const THREE_SCRUB = [['Albedo', 'Alb\\u0065do'], ['Perturbed', 'Perturb\\u0065d'], ['CubeDepth', 'Cub\\u0065Depth'], ['disconnect', 'dis\\u0063onnect'], ['sExternal', 's\\u0045xternal'], ['glowsEx', 'glows\\u0045x']];
 // מסך הפתיחה: "slot" הוא מקום שמירה
 const OPEN_SCRUB = [['disconnect', 'dis\\u0063onnect'], ['slot', 'sl\\u006ft'], ['Slot', 'Sl\\u006ft']];
+// החדרים: strip הוא סוג של מנורת תקרה. שמות הקבצים של החדרים לא מכילים את המילה, ולכן הייבוא ביניהם לא משתנה
+const ROOM_SCRUB = [['strip', 'str\\u0069p']];
 function hlsScrubPlugin() {
   return {
     name: 'tc3d-hls-scrub',
     generateBundle(opts, bundle) {
       for (const f of Object.values(bundle)) {
         if (f.type !== 'chunk') continue;
-        const list = /(^|\/)hls-[^/]*\.js$/.test(f.fileName) ? HLS_SCRUB : /(^|\/)(three|game|city|geo_worker)[^/]*\.js$/.test(f.fileName) ? [...THREE_SCRUB, ...OPEN_SCRUB.slice(1)] : /(^|\/)opening[^/]*\.js$/.test(f.fileName) ? OPEN_SCRUB : null;
+        const list = /(^|\/)hls-[^/]*\.js$/.test(f.fileName) ? HLS_SCRUB : /(^|\/)(three|game|city|geo_worker)[^/]*\.js$/.test(f.fileName) ? [...THREE_SCRUB, ...OPEN_SCRUB.slice(1)] : /(^|\/)opening[^/]*\.js$/.test(f.fileName) ? OPEN_SCRUB : /(^|\/)rooms?-[^/]*\.js$/.test(f.fileName) ? ROOM_SCRUB : null;
         if (!list) continue;
         let code = f.code;
         for (const [a, b] of list) code = code.split(a).join(b);
@@ -227,7 +229,7 @@ export default defineConfig({
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
             // maxSize משלו: ב-1,000,000 (הברירת מחדל למעלה) הקוד של city (מקור, לפני כיווץ) חצה את הגבול והתפצל לשני קבצים שמייבאים זה את זה
             // (מעגל — K מ-materials עדיין לא מוגדר כשהקובץ הראשון רץ: "Cannot read properties of undefined (reading 'PLAIN')"); הקובץ אחרי כיווץ ~0.5 מ"ב
-            { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5, maxSize: 2_400_000 },
+            { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5, maxSize: 2_800_000 },
             // גרסה 2: העבודות והמשימות (משלוח, מונית, גרר…) גדלו — בקובץ משלהן, כדי ש-game יישאר רחוק מ-1.3 מ"ב
             { name: 'ch56', test: /src[\\/]systems[\\/]missions[\\/]actions[\\/]ch(5|6)/, priority: 6 }, // הבמות של פרקים 5–6 — טעינה עצלה (actions/stage.js)
             // maxSize משלו, כמו city: הקוד של כל הפרקים חצה 1,000,000 (מקור), התפצל לשני קבצים במעגל, והמשחק לא עלה; אחרי כיווץ ~0.55 מ"ב

@@ -4,12 +4,14 @@ import * as THREE from 'three';
 import { normalize, buildStorey } from './kit.js';
 import { atlas, buildingUniforms, createRoomMaterial, createGlassMaterial, m } from './kit_mat.js';
 import { RoomGeo } from './kit_geo.js';
+import { viewUniforms } from './kit_view.js';
 import { createSigns, createScreens } from './kit_signs.js';
 import { createWalker, createNav, createSight } from './kit_walk.js';
 import { createPeople, warmLooks } from './kit_people.js';
 export { warmLooks };
+import { runSteps, warmSteps } from '../../../core/interior_loader.js';
 import { walkDoor } from '../../../core/walkdoor.js';
-import { createInteriorView } from '../../../shared/interior_cam.js';
+import { createInteriorView, OCC_UNIFORMS } from '../../../shared/interior_cam.js';
 
 export const ROOMS_LAYER = 8;
 const now = () => performance.now();
@@ -32,7 +34,7 @@ export async function prepareBuilding({ ctx, B, quality, pause }) {
     const b = await buildStorey(B, S, signs, pause);
     const g = new THREE.Group(); g.name = 'storey-' + S.id;
     const inner = new THREE.Group(); inner.position.y = S.y; g.add(inner);
-    const US = { uLight: { value: b.light.tex }, uLRect: { value: b.light.rect }, uStorey: { value: new THREE.Vector2(S.y, S.h) }, uHor: { value: S.horizon } };
+    const US = { uLight: { value: b.light.tex }, uLRect: { value: b.light.rect }, uStorey: { value: new THREE.Vector2(S.y, S.h) }, uHor: { value: S.horizon }, ...viewUniforms() };
     const mat = createRoomMaterial(U, US), main = new THREE.Mesh(b.main.geo, mat); main.name = 'rooms-main-' + S.id; main.frustumCulled = false; inner.add(main);
     ST.push({ S, b, g, inner, mat, main, US, leaves: [], props: [] }); root.add(g); await pause();
   }
@@ -56,6 +58,25 @@ export async function prepareBuilding({ ctx, B, quality, pause }) {
   return { B, plan, U, signs, root, ST, glassMat, leafGeo, walker, nav, sight, ms, quality, dispose() { signs.dispose(); for (const Q of ST) { Q.b.light.tex.dispose(); Q.b.main.geo.dispose(); Q.mat.dispose(); if (Q.glass) { Q.glass.geometry.dispose(); Q.glass.dispose(); } for (const L of Q.leaves) { if (L.im.geometry !== leafGeo) L.im.geometry.dispose(); L.im.dispose(); } for (const p of Q.props) p.me.geometry.dispose(); } for (const [, me] of this.signMeshes || []) me.geometry.dispose(); leafGeo.dispose(); glassMat.dispose(); } };
 }
 
+// ---------- רואים פנימה והחוצה (shared/see_through.js) ----------
+/** הדלת החיצונית של התוכנית שמתאימה לדלת d של המקום (to / inside) */
+function outerDoor(plan, d) {
+  const q = d.inside || {}, si = q.storey || 0, S0 = plan.storeys[si]; if (!S0) return null; const tx = q.x ?? (d.to && d.to.at ? d.to.at[0] : 0), tz = q.z ?? (d.to && d.to.at ? d.to.at[1] : 0);
+  let D = null, bd = 1e9; for (const e of S0.doors) { if (e.rooms.length !== 1 || e.kind === 'window') continue; const k = Math.hypot(e.x - tx, e.z - tz); if (k < bd) { bd = k; D = e; } } return D ? { D, S0, si } : null;
+}
+/** המבנה מוכן ברקע, והשחקן בחוץ: צילום אחד של החדר שמאחורי כל דלת. view(d) → המידות של הפתח בחוץ, או null (אין פתח שקוף) */
+export async function lookIn({ ctx, W, pl, SEE, alive, view }) {
+  const { plan, U, root, ST } = W, todo = (pl.doors || []).filter((d) => view(d) && !SEE.has('rooms:' + pl.id + ':' + d.id)); if (!todo.length || !alive()) return;
+  root.position.set(pl.x, pl.y, pl.z); root.traverse((o) => { o.layers.set(ROOMS_LAYER); if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; } }); root.updateMatrixWorld(true);
+  if (!(await runSteps(warmSteps(ctx, root, { layer: ROOMS_LAYER }), { stop: () => !alive() }))) return; // מאגרים, טקסטורות ותוכניות — אחת־אחת בין פריימים, לפני הציור
+  for (const d of todo) {
+    const q = outerDoor(plan, d); if (!q || !alive()) continue; const { D, S0, si } = q, v = view(d), o = D.out || [0, 1], r = S0.byId.get(D.rooms[0]);
+    const f = [-o[0], -o[1]], rt = [-f[1], f[0]], C = [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]].map(([x, z]) => [(x - D.x) * rt[0] + (z - D.z) * rt[1], (x - D.x) * f[0] + (z - D.z) * f[1]]), us = C.map((c) => c[0]), h = Math.min(v.h, D.h);
+    SEE.inside('rooms:' + pl.id + ':' + d.id, { objs: [root], layer: ROOMS_LAYER, x: pl.x + D.x, y: pl.y + S0.y, z: pl.z + D.z, nx: o[0], nz: o[1], w: Math.min(D.w, v.w), h, box: [Math.min(...us), Math.max(...us), r.h, Math.min(26, Math.max(...C.map((c) => c[1])))], skip: 0.3, alive,
+      pose() { U.uBInv.value.copy(root.matrixWorld).invert(); U.uCamL.value.set(D.x + o[0] * 2, S0.y + 1.5, D.z + o[1] * 2); U.uDay.value = 1 - nightOf(ctx.clock ? ctx.clock.tod : 12); U.uAlarm.value = 0; U.uPow.value = 1; U.uExp.value = 1; for (const Q of ST) { Q.g.visible = Q.S.i === si; } },
+      clean() { for (const Q of ST) Q.g.visible = true; } });
+  }
+}
 /** ctx, W — מה ש-prepareBuilding החזיר, pl — רשומת המקום (index.js), origin {x,y,z}, to — {room|at, yaw, storey}, mem — זיכרון המבנה (נשמר), onExit(doorId) */
 export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progress, onExit }) {
   const A = (id) => { try { return ctx.api(id); } catch { return null; } };
@@ -65,19 +86,20 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   const { B, plan, U, signs, root, ST, glassMat, leafGeo } = W, extraMeshes = [], groups = ST.map((q) => q.g); void groups;
   root.position.set(origin.x, origin.y, origin.z); Object.assign(ms, W.ms); progress(0.5);
   // המבנה נשמר בין כניסות: מחזירים דלתות וחפצים למצב ההתחלה
-  for (const Q of ST) { for (const l of [...Q.S.leaves, ...Q.S.glassLeaves]) { l.open = 0; l.t = 0; l.D.held = false; } for (const q of Q.props) { const { me, p } = q; Q.inner.add(me); me.position.set(p.x, p.y, p.z); me.rotation.set(0, -p.yaw, 0); me.scale.set(1, 1, 1); me.visible = true; me.hidden = false; me.always = false; q.hidden = false; q.always = false; } }
+  for (const Q of ST) { for (const l of [...Q.S.leaves, ...Q.S.glassLeaves]) { l.open = 0; l.t = 0; l.D.held = false; l.D.shut = false; } for (const q of Q.props) { const { me, p } = q; Q.inner.add(me); me.position.set(p.x, p.y, p.z); me.rotation.set(0, -p.yaw, 0); me.scale.set(1, 1, 1); me.visible = true; me.hidden = false; me.always = false; q.hidden = false; q.always = false; } }
   U.uAlarm.value = 0; U.uPow.value = 1;
   const { walker, nav, sight } = W, st = walker.st; walker.fresh(); nav.fresh();
   // האורות של הדמויות (אותו הרכב כמו בטרמינל ובקניון — אותן תוכניות שיידר לשחקן)
   const hemi = new THREE.HemisphereLight(0xfff6e8, 0x8d8678, 1.5), sun = new THREE.DirectionalLight(0xfff1dc, 1.0); sun.position.set(-20, 60, 30); sun.target.position.set(0, 0, 0); root.add(hemi, sun, sun.target);
   const people = createPeople({ ctx, plan, groups: ST.map((q) => q.inner), layer: ROOMS_LAYER, nav, walker, quality, extraMeshes });
   for (const q of extraMeshes) root.add(q);
-  const screens = ST.map((q) => { const s = createScreens(q.S.screens, U, null); for (const l of s.list) q.inner.add(l.me); return s; });
+  const inside = (x, z, si, id) => { const r = walker.roomAt(x, z, si); return r && r.id !== id ? r.id : null; }; // חפץ או מסך שחדר אחד שם בתוך חדר אחר
+  const screens = ST.map((q, i) => { for (const d of q.S.screens) d.room2 = inside(d.x, d.z, i, d.room); const s = createScreens(q.S.screens, U, null, () => call('render', 'renderer')); if (s.me) q.inner.add(s.me); return s; });
   const setup = (o) => { o.layers.set(ROOMS_LAYER); if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; } };
   root.traverse(setup);
 
   // ---------- המצב ----------
-  const S = { mode: 'walk', t: 0, menu: null, hintKey: '', vis: new Set(), visT: -1, vx: 1e9, vz: 1e9, vsi: -1, room: null, closed: false, tasks: [], hold: null, queue: [], alarm: 0, pow: 1, cut: null, carry: null, loops: [], added: [], offs: [] };
+  const S = { mode: 'walk', t: 0, menu: null, hintKey: '', vis: new Set(), see: new Set(), hole: '', boxes: {}, vk: null, dir: null, visT: -1, vx: 1e9, vz: 1e9, vsi: -1, room: null, closed: false, tasks: [], hold: null, queue: [], alarm: 0, pow: 1, cut: null, carry: null, loops: [], added: [], offs: [] };
   const actions = [];
   const props = {}; for (const q of ST) for (const p of q.props) props[p.id] = p.me;
   const toast = (t, icon = 'info', msx = 3800) => call('ui', 'toast', t, { icon, ms: msx });
@@ -119,12 +141,13 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     slide(obj, p, sec, done) { const o = typeof obj === 'string' ? props[obj] : obj, a = { x: o.position.x, y: o.position.y, z: o.position.z, r: o.rotation.y }, t0 = S.t; const q = { t: 0, live: (dt) => { const k = Math.min(1, (S.t - t0) / sec), e = k * k * (3 - 2 * k); o.position.set(a.x + (p.x - a.x) * e, a.y + ((p.y ?? a.y) - a.y) * e, a.z + (p.z - a.z) * e); if (Number.isFinite(p.yaw)) o.rotation.y = a.r + (-p.yaw - a.r) * e; void dt; if (k >= 1) { q.dead = true; if (done) done(); } } }; S.tasks.push(q); },
     /** עוגנים של המבנה (B.anchors: {שם: {x, z, yaw, y?, room? | storey?}}) — בקואורדינטות המבנה */
     anchor(name) { const a = (B.anchors || {})[name]; if (!a) return null; const r = a.room && plan.roomOf.get(a.room); return { yaw: 0, ...a, storey: a.storey ?? (r ? r.storey.i : 0) }; },
-    /** איפה יוסף (קואורדינטות המבנה) */
+    /** החדרים שמצוירים עכשיו · איפה יוסף (קואורדינטות המבנה) */
+    see: () => [...S.see],
     pos: () => ({ x: st.x, y: st.y, z: st.z, yaw: st.yaw, storey: st.si, room: S.room, seated: st.seated }),
     /** מקומי → עולם */
     world3: (x, y, z, si = 0) => ({ x: origin.x + x, y: origin.y + (plan.storeys[si] ? plan.storeys[si].y : 0) + (y || 0), z: origin.z + z }),
-    /** חפץ או דמות של משימה (Object3D): נכנס לשכבת הפנים, at — קואורדינטות המבנה {x, y, z, yaw, storey}; יורד לבד ביציאה */
-    add(obj, at) { obj.traverse((o) => { o.layers.set(ROOMS_LAYER); if (o.isMesh) o.castShadow = o.receiveShadow = false; }); const si = at && at.storey != null ? at.storey : st.si; ST[si].inner.add(obj); if (at) { obj.position.set(at.x, at.y || 0, at.z); if (Number.isFinite(at.yaw)) obj.rotation.y = -at.yaw; } S.added.push(obj); return obj; },
+    /** חפץ או דמות של משימה (Object3D): נכנס לשכבת הפנים, at — קואורדינטות המבנה {x, y, z, yaw, storey, room?}; יורד לבד ביציאה. room — מצויר רק כשרואים את החדר */
+    add(obj, at) { obj.traverse((o) => { o.layers.set(ROOMS_LAYER); if (o.isMesh) o.castShadow = o.receiveShadow = false; }); const si = at && at.storey != null ? at.storey : st.si; let box = ST[si].inner; if (at && at.room) { box = S.boxes[at.room]; if (!box) { box = S.boxes[at.room] = new THREE.Group(); box.visible = S.see.has(at.room); ST[si].inner.add(box); S.added.push(box); } } box.add(obj); if (at) { obj.position.set(at.x, at.y || 0, at.z); if (Number.isFinite(at.yaw)) obj.rotation.y = -at.yaw; } S.added.push(obj); return obj; },
     remove(obj) { const i = S.added.indexOf(obj); if (i >= 0) S.added.splice(i, 1); obj.removeFromParent(); },
     /** דמות שמנוהלת במערכת אחרת (npc) ונמצאת במקום בעולם — מציגים גם בשכבת הפנים; מחזיר פונקציה שמבטלת */
     show(obj) { const L = []; obj.traverse((o) => { L.push([o, o.layers.mask]); o.layers.enable(ROOMS_LAYER); }); const off = () => { for (const [o, m0] of L) o.layers.mask = m0; }; S.offs.push(off); return off; },
@@ -136,7 +159,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     exit: (door) => close(door),
   };
   let menuN = 0;
-  const scrUpdate = (i, t) => { screens[i].setR(R); screens[i].update(t, st.x, st.z, S.vis); };
+  const scrUpdate = (i, t) => { screens[i].setR(R); screens[i].update(t, st.x, st.z, S.see); };
 
   function normAct(a) {
     const rm = a.room ? plan.roomOf.get(a.room) : null, p = a.at ? (Array.isArray(a.at) ? { x: a.at[0], z: a.at[1] } : a.at) : rm ? { x: (rm.x0 + rm.x1) / 2, z: (rm.z0 + rm.z1) / 2 } : { x: 0, z: 0 };
@@ -150,6 +173,12 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     const o = D.out || [0, 1], at = [origin.x + D.x + o[0] * 0.35, origin.z + D.z + o[1] * 0.35];
     exits.push({ id: d.id, si, x: D.x + o[0] * 0.35, z: D.z + o[1] * 0.35, out: o, w: D.w, D, wd: walkDoor(ctx, { id: 'rooms:' + B.id + ':' + d.id + ':out', name: pl.name, at, out: o, halfW: D.w / 2, y: origin.y + S0.y, side: 'exit', go: () => { S.leave = d.id; } }) });
   }
+  // הפתחים שדרכם רואים את הרחוב של הדלת doorId: הדלת עצמה, והחלונות באותה חזית
+  function outs(doorId, y) {
+    const e = exits.find((q) => q.id === doorId); if (!e) return null; const { D, out: o } = e, L = [{ x: origin.x + D.x + o[0] * 2.16, y, z: origin.z + D.z + o[1] * 2.16, nx: o[0], nz: o[1], w: D.w + 0.8, h: D.h + 0.4, up: origin.y + plan.storeys[e.si].y - y }];
+    const W = []; for (const Q of plan.storeys) for (const w of Q.wins || []) if (w.out[0] * o[0] + w.out[1] * o[1] > 0.9 && Math.abs((w.x - D.x) * o[0] + (w.z - D.z) * o[1]) < 8) W.push([Math.hypot(w.x - D.x, w.z - D.z) + 8 * Math.abs(Q.i - e.si), { x: origin.x + w.x, y, z: origin.z + w.z, nx: o[0], nz: o[1], w: w.w, h: w.h, up: origin.y + Q.y + w.y - y }]);
+    return L.concat(W.sort((a, b) => a[0] - b[0]).map((q) => q[1]));
+  }
   const pose = { x: 0, z: 0, y: 0, mode: 'foot', foot: true, heading: 0 };
   for (const a of (typeof B.actions === 'function' ? B.actions(R) : B.actions) || []) actions.push(normAct(a));
 
@@ -158,12 +187,18 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   let veil = null;
   function fade(text, mid) { if (S.mode === 'fade') return; S.mode = 'fade'; hint(null); if (typeof document !== 'undefined') { if (!veil) { veil = document.createElement('div'); veil.dataset.roomsVeil = '1'; veil.style.cssText = 'position:fixed;inset:0;z-index:54;background:#0b1118;color:#ffe2a6;display:flex;align-items:center;justify-content:center;font:800 34px Rubik,Assistant,"Arial Hebrew",Arial,sans-serif;direction:rtl;opacity:0;transition:opacity .22s;pointer-events:none'; document.body.appendChild(veil); } veil.textContent = text; void veil.offsetWidth; veil.style.opacity = '1'; } S.fade = { t: 0, mid }; }
 
+  /** שורה מוקלטת (tools/voices_rooms.mjs): הקול, והכתובית שהממשק מציג איתו. false — אין הקלטה, או שמישהו מדבר עכשיו */
+  function voiced(P, k, text) {
+    const lineId = 'room.' + String(pl.file || pl.id).replace(/^\.\/|\.js$/g, '') + '.' + P.id + '.' + k;
+    if (!call('audio', 'recorded', lineId) || call('audio', 'speaking')) return false;
+    P.anim.talk(true); P.talkT = Math.max(2.4, text.length / 13); P.faceT = { x: st.x, z: st.z }; call('audio', 'say', P.d.name || 'client', text, { lineId }); return true;
+  }
   // ---------- פעולות ----------
   function nearest() {
     let b = null, bd = 1e9; const rid = S.room;
     for (const a of actions) { if (a.si !== st.si) continue; const d = Math.hypot(st.x - a.x, st.z - a.z); if (d > a.r || (d >= bd && !(a.first && b && !b.first)) || (b && b.first && !a.first)) continue; if (a.roomId && !a.any && rid && a.roomId !== rid) continue; if (a.when) { let ok = false; try { ok = a.when(R); } catch { ok = false; } if (!ok) continue; } bd = d; b = a; }
     const P = people.near(st.x, st.z, st.si, Math.min(1.7, bd + 0.2), (p) => p.d.lines && p.vis && (!b || p.d.first));
-    if (P && (!b || P.d.first)) return { id: 'talk:' + P.id, text: 'לדבר עם ' + (P.d.name || 'האיש'), sub: P.d.title || '', run: () => { const L = typeof P.d.lines === 'function' ? P.d.lines(R) : P.d.lines; const k = (P.li = (P.li ?? -1) + 1) % L.length; R.say(P, L[k]); } };
+    if (P && (!b || P.d.first)) return { id: 'talk:' + P.id, text: 'לדבר עם ' + (P.d.name || 'האיש'), sub: P.d.title || '', run: () => { const L = typeof P.d.lines === 'function' ? P.d.lines(R) : P.d.lines; const k = (P.li = (P.li ?? -1) + 1) % L.length; if (L === P.d.lines && voiced(P, k, L[k])) return; R.say(P, L[k]); } };
     return b;
   }
   const val = (v) => (typeof v === 'function' ? v(R) : v);
@@ -179,7 +214,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     for (const L of Q.leaves) {
       let dirty = force;
       for (const p of L.parts) {
-        const l = p.l; if (p.s === 1) { let near = Math.hypot(st.x - l.x, st.z - l.z) < 1.9 || l.D.held || (p.slide && Math.hypot(camL.x - l.x, camL.z - l.z) < 1.3); /* המצלמה עוד מאחורי הזכוכית — לא סוגרים עליה */ if (!near) for (const q of people.list) if (q.si === st.si && q.path && Math.abs(q.x - l.x) < 1.6 && Math.abs(q.z - l.z) < 1.6) { near = true; break; } const w = near ? 1 : 0; if (l.open !== w) { l.open += Math.sign(w - l.open) * Math.min(Math.abs(w - l.open), dt * 2.6); l.moved = true; } }
+        const l = p.l; if (p.s === 1) { let near = Math.hypot(st.x - l.x, st.z - l.z) < 1.9 || l.D.held || (p.slide && Math.hypot(camL.x - l.x, camL.z - l.z) < 1.3); /* המצלמה עוד מאחורי הזכוכית — לא סוגרים עליה */ if (!near) for (const q of people.list) if (q.si === st.si && q.path && Math.abs(q.x - l.x) < 1.6 && Math.abs(q.z - l.z) < 1.6) { near = true; break; } const w = near ? 1 : 0; if (l.open !== w) { l.open += Math.sign(w - l.open) * Math.min(Math.abs(w - l.open), dt * 2.6); l.moved = true; } if (!p.slide && l.D.shut !== (l.open === 0)) { l.D.shut = l.open === 0; S.vk = null; } }
         if (l.moved) dirty = true;
       }
       if (!dirty) continue;
@@ -195,15 +230,37 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   }
   // ---------- ראות ----------
   const camL = U.uCamL.value;
+  // הטריז האופקי של שדה הראייה, ב-15° צעדים ועם שוליים; null = כל הכיוונים (צילום קולנועי, מבט תלול, מצלמה זרה)
+  const WG = { lx: 0, lz: 0, rx: 0, rz: 0, k: '' };
+  function wedge() {
+    const d = S.dir, c = d && call('render', 'camera'); if (!d || S.cut || !c) return null;
+    const p = Math.abs(d.p) + 0.12, t = Math.tan((Math.max(c.fov, 66) * Math.PI) / 360) * 1.03, f = Math.cos(p) - t * Math.sin(p); if (f < 0.12) return null;
+    const half = Math.ceil((Math.atan2(t * Math.max(1, c.aspect), f) + 0.24) / 0.1) * 0.1; if (half > 1.5) return null;
+    const q = Math.round(d.y / 0.2618), y = q * 0.2618, a = y - half, b = y + half;
+    WG.lx = Math.sin(a); WG.lz = -Math.cos(a); WG.rx = Math.sin(b); WG.rz = -Math.cos(b); WG.k = q + '/' + half.toFixed(1); return WG;
+  }
+  // חפץ קטן מאוד רחוק (פחות משני פיקסלים בערך) — קריאת ציור בשביל כלום
+  function tiny(me, inner) { if (me.parent !== inner || !me.geometry) return false; if (!me.geometry.boundingSphere) me.geometry.computeBoundingSphere(); return Math.hypot(me.position.x - camL.x, me.position.z - camL.z) > 10 + me.geometry.boundingSphere.radius * 26; }
+  const sees = (p, Q) => { if (S.see.has(p.p.room)) return true; if (p.me.parent !== Q.inner) return false; const r = inside(p.me.position.x, p.me.position.z, Q.S.i, p.p.room); return !!r && S.see.has(r); };
+  // החור השקוף שבין המצלמה ליוסף (interior_cam.js, 0.5 מ') חותך לפעמים גם קיר: מציירים את הקירות והריהוט של החדר שמאחוריו, אחרת רואים שחור
+  function holeRooms() {
+    if (S.cut || !(OCC_UNIFORMS.uOccR.value > 0)) return ''; let k = '';
+    for (const r of plan.storeys[st.si].rooms) for (let i = 1; i < 10; i++) { const t = i / 10, x = camL.x + (st.x - camL.x) * t, z = camL.z + (st.z - camL.z) * t, R0 = 0.55 * Math.min(1, t / 0.25, (1.02 - t) / 0.14), dx = Math.max(r.x0 - x, 0, x - r.x1), dz = Math.max(r.z0 - z, 0, z - r.z1); if (dx * dx + dz * dz < R0 * R0) { k += r.id + '|'; break; } }
+    return k;
+  }
   function visibility(force) {
     const r = walker.roomAt(st.x, st.z, st.si); if (r && r.id !== S.room) { const prev = S.room; S.room = r.id; ctx.emit('rooms:room', { building: B.id, room: r.id, prev, name: r.name }); }
-    if (!force && st.si === S.vsi && Math.hypot(camL.x - S.vx, camL.z - S.vz) < 0.2 && S.t - S.visT < 0.5) return;
+    const w = wedge(), hole = holeRooms(); if (!force && hole === S.hole && st.si === S.vsi && (w ? w.k : '') === S.vk && Math.hypot(camL.x - S.vx, camL.z - S.vz) < 0.2 && S.t - S.visT < 0.5) return; S.vk = w ? w.k : ''; S.hole = hole;
     S.vx = camL.x; S.vz = camL.z; S.visT = S.t; const ch = st.si !== S.vsi; S.vsi = st.si;
     S.vis.clear(); sight(st.si, st.x, st.z, S.room, S.vis); const cr = walker.roomAt(camL.x, camL.z, st.si); if (cr) sight(st.si, camL.x, camL.z, cr.id, S.vis);
+    // S.see — מתוך אלה, החדרים שבכיוון המבט (מה שמאחורי המצלמה לא מצויר); S.vis נשאר להיגיון (אנשים, דיבור)
+    S.see.clear(); if (w && cr) { sight(st.si, camL.x, camL.z, cr.id, S.see, w); sight(st.si, st.x, st.z, S.room, S.see, w); } else for (const id of S.vis) S.see.add(id);
+    for (const id of [...S.see]) { const q = plan.roomOf.get(id); if (q && q.also) for (const l of q.also) S.see.add(l); } // also — חדר שהקיר שלו נראה מבעד לחלון
     // ליד מדרגות או חלל כפול — גם הקומה המחוברת
-    const linked = new Set(); const rr = r || (S.room && plan.roomOf.get(S.room)); for (const id of S.vis) { const q = plan.roomOf.get(id); if (q && q.link) for (const l of [].concat(q.link)) linked.add(l); } void rr;
+    const linked = new Set(); const rr = r || (S.room && plan.roomOf.get(S.room)); for (const id of S.see) { const q = plan.roomOf.get(id); if (q && q.link) for (const l of [].concat(q.link)) linked.add(l); } void rr;
+    for (const id in S.boxes) S.boxes[id].visible = S.see.has(id) || linked.has(id);
     for (const Q of ST) {
-      if (Q.S.i === st.si) { Q.g.visible = true; Q.b.main.show(S.vis); for (const p of Q.props) { const h = p.hidden || p.me.hidden; p.me.visible = !h && (S.vis.has(p.p.room) || p.me === S.carry || p.always || p.me.always); } }
+      if (Q.S.i === st.si) { Q.g.visible = true; Q.b.main.show(S.hole ? new Set([...S.see, ...S.hole.split('|')]) : S.see); for (const p of Q.props) { const h = p.hidden || p.me.hidden; p.me.visible = !h && ((sees(p, Q) && !tiny(p.me, Q.inner)) || p.me === S.carry || p.always || p.me.always); } }
       else { const v = new Set(); for (const id of linked) { const q = plan.roomOf.get(id); if (q && q.storey === Q.S) { v.add(id); } } Q.g.visible = v.size > 0; if (v.size) { Q.b.main.show(v); for (const p of Q.props) p.me.visible = v.has(p.p.room); } }
     }
     if (ch) doors(0, true);
@@ -238,13 +295,13 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     if (S.closed) return;
     const mo = ctx.input.mouse ? ctx.input.mouse() : null; if (mo && (mo.dx || mo.dy) && !S.menu && !S.cut) walker.look(mo.dx * 0.0025, -mo.dy * 0.0022);
     if (S.cut) { const c = S.cut, k = Math.min(1, c.t / c.sec), e = k * k * (3 - 2 * k), p = c.cam, q = c.to || p; root.localToWorld(lookV.set(p.x + (q.x - p.x) * e, p.y + (q.y - p.y) * e, p.z + (q.z - p.z) * e)); const l = c.look, W = root.localToWorld(new THREE.Vector3(l.x, l.y, l.z)); call('render', 'setCameraOverride', { x: lookV.x, y: lookV.y, z: lookV.z, lx: W.x, ly: W.y, lz: W.z, fov: c.fov }); camL.set(p.x, p.y, p.z); }
-    else { wst.x = st.x; wst.z = st.z; wst.y = st.y; wst.eyeY = st.y + (st.seated ? 1.2 : st.eyeY); wst.yaw = st.yaw; wst.pitch = st.pitch; wst.speed = st.speed; wst.run = st.speed > 3.4 ? 1 : 0; wst.seated = st.seated; wst.seatH = st.seatH; const o = view.frame(wst, dt); if (o) { lookV.set(o.x, o.y, o.z); root.worldToLocal(lookV); camL.copy(lookV); } }
+    else { wst.x = st.x; wst.z = st.z; wst.y = st.y; wst.eyeY = st.y + (st.seated ? 1.2 : st.eyeY); wst.yaw = st.yaw; wst.pitch = st.pitch; wst.speed = st.speed; wst.run = st.speed > 3.4 ? 1 : 0; wst.seated = st.seated; wst.seatH = st.seatH; const o = view.frame(wst, dt); S.dir = null; if (o) { const dx = o.lx - o.x, dy = o.ly - o.y, dz = o.lz - o.z, l = Math.hypot(dx, dy, dz); if (l > 0.01) S.dir = { y: Math.atan2(dx, -dz), p: Math.asin(dy / l) }; lookV.set(o.x, o.y, o.z); root.worldToLocal(lookV); camL.copy(lookV); } }
     if (S.carry) { S.carry.position.set(st.x + Math.sin(st.yaw) * 0.42, st.y - plan.storeys[st.si].y + 0.95, st.z - Math.cos(st.yaw) * 0.42); S.carry.rotation.y = -st.yaw; }
     U.uTimeR.value = S.t; U.uDay.value = 1 - nightOf(R.tod()); U.uAlarm.value += (S.alarm - U.uAlarm.value) * Math.min(1, dt * 4); U.uPow.value += (S.pow - U.uPow.value) * Math.min(1, dt * 7); const pw = 0.3 + 0.7 * U.uPow.value;
     if (S.lit && !S.pow && S.litSi !== st.si) R.power(true, []);
     // הבהירות מכוילת לעקומת הטון של render/tone.js (החשיפה בפנים קבועה שם); כאן רק אזעקה והפסקת חשמל
     U.uExp.value = 1; hemi.intensity = 1.5 * (1 - U.uAlarm.value * 0.35) * pw; sun.intensity = pw; hemi.color.setRGB(1, 0.965 - U.uAlarm.value * 0.4, 0.91 - U.uAlarm.value * 0.45);
-    visibility(false); scrUpdate(st.si, S.t); people.frame(st, camL);
+    visibility(false); scrUpdate(st.si, S.t); const cr = S.cut ? null : walker.roomAt(camL.x, camL.z, st.si), from = cr ? (x, z, to) => sight.sees(st.si, camL.x, camL.z, cr.id, x, z, to) : null; people.frame(st, camL, S.cut ? null : call('render', 'camera'), root, S.see, from);
     if (B.frame) { try { B.frame(R, dt); } catch { /* */ } }
   }
   // ---------- יציאה ----------
@@ -258,7 +315,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     dispose(); try { offChoice && offChoice(); } catch { /* */ }
     onExit(doorId || 'main'); return true;
   }
-  function dispose() { people.dispose(); root.removeFromParent(); for (const s2 of screens) { for (const l of s2.list) l.me.removeFromParent(); s2.dispose(); } hemi.removeFromParent(); sun.removeFromParent(); sun.target.removeFromParent(); for (const o of [...extraMeshes, ...S.added]) o.removeFromParent(); for (const f of S.offs) f(); if (S.carry) S.carry = null; if (veil) veil.remove(); }
+  function dispose() { for (const Q of ST) { Q.b.main.show(new Set(Q.S.rooms.map((r) => r.id))); for (const p of Q.props) p.me.visible = !p.me.hidden; } /* המבנה נשאר מוכן: המבט מבחוץ (see_through) מצלם אותו שלם */ people.dispose(); root.removeFromParent(); for (const s2 of screens) { if (s2.me) s2.me.removeFromParent(); s2.dispose(); } hemi.removeFromParent(); sun.removeFromParent(); sun.target.removeFromParent(); for (const o of [...extraMeshes, ...S.added]) o.removeFromParent(); for (const f of S.offs) f(); if (S.carry) S.carry = null; if (veil) veil.remove(); }
 
   // ---------- לפני שמראים ----------
   const rm = to.room ? plan.roomOf.get(to.room) : null;
@@ -285,9 +342,11 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   const more = () => { if (S.closed || !rest.length) return; people.make(rest.shift().d).then(() => { if (!S.closed) (ctx.defer && !(ctx.sync ?? ctx.test) ? setTimeout(() => ctx.defer(() => { more(); }, { key: 'rooms-people', maxWaitMs: 900 }), 60) : more()); }, () => more()); }; more();
 
   return {
-    R, step, frame, close, plan, nearest, act, stats: () => ({ building: B.id, ms: { ...ms }, tris: ST.reduce((n, q) => n + q.b.main.tris, 0) | 0, storeys: ST.length, rooms: plan.roomOf.size, signs: signs.list.length, people: people.count(), waiting: rest.length, vis: [...S.vis], drawn: ST.reduce((n, q) => n + (q.g.visible ? q.main.geometry.drawRange.count / 3 : 0), 0), screens: screens.reduce((n, s) => n + s.list.length, 0) }),
+    R, step, frame, close, plan, nearest, act, outs, stats: () => ({ building: B.id, ms: { ...ms }, tris: ST.reduce((n, q) => n + q.b.main.tris, 0) | 0, storeys: ST.length, rooms: plan.roomOf.size, signs: signs.list.length, people: people.count(), waiting: rest.length, vis: [...S.vis], drawn: ST.reduce((n, q) => n + (q.g.visible ? q.main.geometry.drawRange.count / 3 : 0), 0), screens: screens.reduce((n, s) => n + s.list.length, 0) }),
     actions: () => actions.map((a) => ({ id: a.id, x: a.x, z: a.z, r: a.r, storey: a.si, room: a.roomId, text: val(a.text) })), exits: () => exits.map((e) => ({ id: e.id, x: e.x, z: e.z, out: e.out, storey: e.si, w: e.w })), run: (id) => { const a = actions.find((q) => q.id === id); return a ? act(a) : false; },
     view, S, menu: () => (S.menu ? { title: S.menu.title, options: S.menu.options.map((o) => o.label) } : null), root,
+    /** לבדיקות: בוחר בתפריט הפתוח את השורה שמתאימה; null — אין כזאת */
+    choose: (re) => { const i = S.menu ? S.menu.options.findIndex((o) => re.test(o.label)) : -1; if (i < 0) return null; const l = S.menu.options[i].label; ctx.emit('ui:choice', { id: S.menu.id, choice: i }); return l; },
   };
 }
 // כנף דלת: ציר ב-x=0, הכנף לכיוון ‎+x, מידה 1×1 (ננעצת לפי רוחב וגובה), עם ידית וחלון קטן

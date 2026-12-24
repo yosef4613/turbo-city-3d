@@ -23,6 +23,7 @@ import { buildExpo } from './expo.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
 import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
 import { walkDoor, arrive } from '../../../core/walkdoor.js';
+import { seeThrough } from '../../../shared/see_through.js';
 import { createSlideDoors } from '../../../shared/slide_doors.js';
 
 const edgeLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -444,6 +445,13 @@ export function withSkytower(lm, { world, env, ctx }) {
   // הדלת מבחוץ: משקוף, שתי כנפי זכוכית שנפתחות ואור מהלובי — בפינה שבין שתי הכנפיים הדרומיות
   const front = createSlideDoors({ w: 3.0, h: 3, signs: ['כניסה · מגדל הרקיע'], color: '#3a2f22', accent: '#d9b163' });
   { const [fx, fz] = toWorld(0, SKY.T[1] + 9.0); front.group.name = 'skytower-door'; front.group.position.set(fx, G0 + 0.05, fz); front.group.rotation.y = Math.atan2(-outN[0], -outN[1]); front.group.visible = false; group.add(front.group); }
+  // מבחוץ רואים את הלובי עצמו (shared/see_through.js). מבפנים העיר ממילא אמיתית: הפנים של המגדל עומד בעולם
+  const SEE = seeThrough(ctx);
+  { const q = front.group.position; SEE.door('skytower', { x: q.x - outN[0] * 0.12, y: q.y, z: q.z - outN[1] * 0.12, nx: outN[0], nz: outN[1], w: 2.96, h: 2.98 }); }
+  function lookIn() {
+    if (SEE.off || SEE.has('skytower') || !LOAD.ready() || IN.ctl || IN.loading) return; const V = LOAD.value(), F = V && V.floors.lobby; if (!F) return;
+    SEE.inside('skytower', { objs: [V.root], layer: 0, x: F.cx + F.exitSill[0], y: F.y, z: F.cz + F.exitSill[1], nx: F.sx, nz: F.sz, w: 2.96, h: 2.98, box: [-13, 13, F.H, 12], skip: 0.2, alive: () => !IN.ctl && !IN.loading && LOAD.ready() });
+  }
   const doorIn = walkDoor(ctx, { id: 'skytower', name: 'מגדל הרקיע', at: sill, out: outN, halfW: 1.5, side: 'enter',
     open: () => ((icall('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true), go: () => { enterInterior('lobby'); } });
   const icall = (id, fn, ...a) => { try { const s2 = ctx.api(id); return s2 && typeof s2[fn] === 'function' ? s2[fn](...a) : undefined; } catch (e) { return undefined; } };
@@ -460,7 +468,7 @@ export function withSkytower(lm, { world, env, ctx }) {
     const P = ctx.api('player'), p = P.positionInto ? P.positionInto(_pos) : P.position();
     if (!p) return;
     const d = Math.hypot(p.x - sill[0], p.z - sill[1]), mode = P.mode();
-    LOAD.approach(d);
+    LOAD.approach(d); if (d < 60) lookIn();
     front.group.visible = d < 160;
     pose.x = p.x; pose.z = p.z; pose.foot = mode === 'foot';
     doorIn.step(dt, d < 60 ? pose : null);

@@ -144,7 +144,7 @@ export default function create() {
   // r6-cpu: בניית כל הדגמים ברקע (geo_worker.js) מיד בעלייה — כדי שהופעה ראשונה של דגם בתנועה לא תתקע את הפריים
   // (buildCar: ‏40–100 מ"ש לדגם). דגם שנדרש לפני שהגיע מה-Worker — נבנה כמו קודם, מיד; מה שמגיע אחר כך לא מחליף אותו.
   let geoW = null;
-  const GEO_IDLE = 15000;
+  const GEO_IDLE = 3000;
   function startGeoWorker(order) {
     if (typeof Worker === 'undefined') return;
     // נסגר אחרי GEO_IDLE בלי עבודה ונפתח שוב בבקשה הבאה: המטמון שלו החזיק ~115 מ"ב לכל אורך המשחק (tests/perf/memsum.mjs)
