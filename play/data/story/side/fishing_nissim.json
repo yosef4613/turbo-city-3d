@@ -1,0 +1,316 @@
+{
+ "id": "fish_nissim",
+ "name": "הדייג הוותיק מהמרינה",
+ "giver": "ss_fish_nissim",
+ "summary": "נסים דג מהמזח חמישים ושתיים שנה. במחברת שלו נשאר עמוד אחד ריק, והוא כבר לא יוצא לים.",
+ "cast": {
+  "ss_fish_nissim": {
+   "name": "נסים אלמליח",
+   "short": "נסים",
+   "role": "הדייג הוותיק מהמרינה",
+   "color": "#2b6f8f",
+   "voice": "Algenib",
+   "style": "a weathered old fisherman in his seventies, slow, gravelly and warm, pauses before the important word",
+   "gameVoice": {
+    "pitch": 105,
+    "range": 5,
+    "rate": 3.9,
+    "wave": "triangle",
+    "vibrato": 0.15,
+    "timbre": "זקן, חם",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.7,
+    "age": 74,
+    "build": {
+     "width": 1.04,
+     "belly": 0.45,
+     "shoulders": 1.0
+    },
+    "skin": "#cc9a78",
+    "hair": {
+     "style": "receding",
+     "color": "#c9c6c0"
+    },
+    "brows": {
+     "thick": 0.7,
+     "color": "#c9c6c0"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#d8d5cf",
+     "length": 1.2
+    },
+    "glasses": null,
+    "face": {
+     "jaw": 1.0,
+     "nose": "round",
+     "cheeks": 0.6,
+     "wrinkles": 0.9
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#d9d4c3",
+     "main": "#3c5f6b",
+     "trousers": "#2a2d33",
+     "trim": "#c9a25a",
+     "shoes": "#2a1e16",
+     "kippah": "#16324a"
+    },
+    "accessories": [
+     "cap",
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.4,
+     "energy": 0.3,
+     "gesture": "storyteller"
+    }
+   }
+  }
+ },
+ "start": {
+  "at": {
+   "x": 958.0,
+   "z": 1176.0,
+   "h": -1.5708
+  },
+  "if": "@g:fish_nissim_ready",
+  "hook": {
+   "char": "ss_fish_nissim",
+   "shout": {
+    "id": "ss_fish_nissim.00",
+    "char": "ss_fish_nissim",
+    "text": "נהג! כן, אתה. אמרו לי שאתה גם דג. בוא רגע."
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_fish_nissim.01",
+    "char": "ss_fish_nissim",
+    "text": "תראה לי את הידיים."
+   },
+   {
+    "id": "ss_fish_nissim.02",
+    "char": "yosef",
+    "text": "תפסתי כמה. אני עוד לומד."
+   },
+   {
+    "id": "ss_fish_nissim.03",
+    "char": "ss_fish_nissim",
+    "text": "חמישים ושתיים שנה אני דג מהמזח הזה. למדתי דבר אחד: מי שממהר חוזר עם סיפור. מי שמחכה חוזר עם דג."
+   },
+   {
+    "id": "ss_fish_nissim.04",
+    "char": "ss_fish_nissim",
+    "text": "תביא לי שניים מהחוף, לא משנה מה. אני רוצה לראות איך אתה מחזיק אותם."
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "s1",
+   "type": "fish_catch",
+   "hint": "תפוס 2 דגים מהחוף או מהמזחים",
+   "water": "shore",
+   "count": 2
+  },
+  {
+   "id": "s2",
+   "type": "drive_to",
+   "hint": "חזור לנסים במרינה",
+   "at": {
+    "x": 958.0,
+    "z": 1176.0
+   },
+   "onFoot": true,
+   "radius": 14
+  },
+  {
+   "id": "s3",
+   "type": "talk",
+   "hint": "דבר עם נסים",
+   "lines": [
+    {
+     "id": "ss_fish_nissim.05",
+     "char": "ss_fish_nissim",
+     "text": "ככה. יד רטובה, ולא לוחצים את הבטן. יפה."
+    },
+    {
+     "id": "ss_fish_nissim.06",
+     "char": "ss_fish_nissim",
+     "text": "עכשיו האמת. לא בשביל שני דגים קראתי לך."
+    },
+    {
+     "id": "ss_fish_nissim.07",
+     "char": "ss_fish_nissim",
+     "text": "יש לי מחברת. כל שונית, כל שעה, כל פיתיון. העמוד האחרון ריק כבר שבע שנים."
+    },
+    {
+     "id": "ss_fish_nissim.08",
+     "char": "yosef",
+     "text": "למה ריק?"
+    },
+    {
+     "id": "ss_fish_nissim.09",
+     "char": "ss_fish_nissim",
+     "text": "כי כתוב שם שותף. אברם. סיכמנו שאת העמוד הזה נמלא יחד, על דג מהמים העמוקים."
+    },
+    {
+     "id": "ss_fish_nissim.10",
+     "char": "ss_fish_nissim",
+     "text": "הוא הלך לעולמו, והסירה שלנו נמכרה. אני לבד כבר לא יוצא לים."
+    },
+    {
+     "id": "ss_fish_nissim.11",
+     "char": "ss_fish_nissim",
+     "text": "צא אתה. תשכור סירה, תוריד חוט, ותביא לי דג מהעומק."
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "type": "fish_catch",
+   "hint": "תפוס דג בים העמוק, מסירה (צריך רישיון)",
+   "water": "sea",
+   "count": 1
+  },
+  {
+   "id": "s5",
+   "type": "drive_to",
+   "hint": "קשור את הסירה וחזור לנסים",
+   "at": {
+    "x": 958.0,
+    "z": 1176.0
+   },
+   "onFoot": true,
+   "radius": 14
+  },
+  {
+   "id": "s6",
+   "type": "talk",
+   "hint": "הראה לנסים את הדג",
+   "lines": [
+    {
+     "id": "ss_fish_nissim.12",
+     "char": "ss_fish_nissim",
+     "text": "תראה אותו. אברם היה אומר: זה לא דג, זה מכתב מהים."
+    },
+    {
+     "id": "ss_fish_nissim.13",
+     "char": "ss_fish_nissim",
+     "text": "כתבתי בעמוד האחרון את השם שלך, ליד השם שלו."
+    },
+    {
+     "id": "ss_fish_nissim.14",
+     "char": "ss_fish_nissim",
+     "text": "עכשיו תגיד לי אתה. מה עושים עם מחברת שאין בה עמוד ריק?"
+    }
+   ]
+  },
+  {
+   "id": "s7",
+   "type": "choice",
+   "flag": "book",
+   "q": "המחברת של נסים. מה עושים איתה?",
+   "objective": "החלט מה עושים עם המחברת",
+   "options": [
+    {
+     "id": "home",
+     "label": "לקחת אותה הביתה ולשמור",
+     "lines": [
+      {
+       "id": "ss_fish_nissim.15",
+       "char": "ss_fish_nissim",
+       "text": "קח. אני זוכר אותה בעל פה. שלא תשכב אצלי במגירה."
+      },
+      {
+       "id": "ss_fish_nissim.16",
+       "char": "yosef",
+       "text": "אשמור עליה. ובפעם הבאה אתה בא איתי בסירה."
+      },
+      {
+       "id": "ss_fish_nissim.17",
+       "char": "ss_fish_nissim",
+       "text": "בסירה שלך? אם תיסע לאט. מאוד לאט."
+      }
+     ]
+    },
+    {
+     "id": "teach",
+     "label": "לפתוח איתו שיעורי דיג לילדים",
+     "lines": [
+      {
+       "id": "ss_fish_nissim.18",
+       "char": "yosef",
+       "text": "תשאיר אותה כאן, ותלמד ממנה. יש בעיר ילדים שדגים עם ביסקוויט."
+      },
+      {
+       "id": "ss_fish_nissim.19",
+       "char": "ss_fish_nissim",
+       "text": "ילדים? הם צועקים. הדגים בורחים."
+      },
+      {
+       "id": "ss_fish_nissim.20",
+       "char": "ss_fish_nissim",
+       "text": "...בוא ביום שלישי. ותביא להם חכות. ואחד שקט, אם יש."
+      },
+      {
+       "id": "ss_fish_nissim.21",
+       "char": "ss_fish_nissim",
+       "text": "את ההעתק קח הביתה. את המקור אני צריך לשיעור."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 600
+ },
+ "world": [
+  {
+   "npc": "ss_fish_nissim",
+   "at": {
+    "x": 958.0,
+    "z": 1176.0,
+    "h": -1.5708
+   },
+   "if": "done",
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_fish_nissim.30",
+     "char": "ss_fish_nissim",
+     "text": "הים שקט היום. לא טוב ולא רע. כמו שצריך."
+    },
+    {
+     "id": "ss_fish_nissim.31",
+     "char": "ss_fish_nissim",
+     "text": "מי שמחכה, חוזר עם דג."
+    }
+   ]
+  },
+  {
+   "prop": {
+    "kind": "sign",
+    "text": "שיעורי דיג אצל נסים",
+    "w": 1.6
+   },
+   "at": {
+    "x": 958.0,
+    "z": 1179.0,
+    "h": -1.5708
+   },
+   "up": 2.0,
+   "if": [
+    "done",
+    "book=teach"
+   ]
+  }
+ ]
+}

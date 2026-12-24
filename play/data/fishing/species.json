@@ -1,0 +1,33 @@
+{
+  "note": "24 המינים מהמשחק הקודם (LAKE_FISH, COAST_FISH, SEA). base — אורך בסיס בס\"מ, value — מחיר בסיס, k — משקל = k × (אורך במטרים)³, keep: false — תפוס ושחרר (מענק ממכון חקר הים). pond — משקל לכל סוג פיתיון; shore — לפי index של פיתיון החוף",
+  "sizes": ["קטן","בינוני","גדול","שיא"],
+  "sizeScale": [0.7,1,1.22,1.48],
+  "sizeValue": [0.8,1,1.7,4],
+  "sizeOdds": {"pond":[[55,35,9,1],[44,38,16,2],[34,38,24,4],[25,36,32,7],[17,33,40,10]],"shore":[[62,31,6.5,0.5],[53,35,11,1],[43,39,16.5,1.5],[34,42,22,2],[26,45,26,3]],"sea":[[40,38,18,4],[30,38,25,7],[24,36,30,10]]},
+  "species": [
+    {"id":"FS-LK-01","name":"קרפיון","base":60,"value":48,"quality":1,"minRod":1,"k":16,"keep":true,"water":["pond"],"pond":{"bread":7,"worm":2,"corn":8,"insect":2,"minnow":1,"lure":0}},
+    {"id":"FS-LK-02","name":"אמנון","base":35,"value":32,"quality":0,"minRod":1,"k":18.5,"keep":true,"water":["pond"],"pond":{"bread":7,"worm":2,"corn":4,"insect":5,"minnow":1,"lure":0}},
+    {"id":"FS-LK-03","name":"שפמנון","base":70,"value":60,"quality":2,"minRod":1,"k":8.2,"keep":false,"water":["pond"],"pond":{"bread":1,"worm":8,"corn":2,"insect":3,"minnow":5,"lure":0}},
+    {"id":"FS-LK-04","name":"פורל","base":45,"value":68,"quality":3,"minRod":2,"k":11.5,"keep":true,"water":["pond"],"pond":{"bread":1,"worm":6,"corn":1,"insect":8,"minnow":6,"lure":7}},
+    {"id":"FS-LK-05","name":"פייק","base":90,"value":96,"quality":3,"minRod":2,"k":6.8,"keep":true,"water":["pond"],"pond":{"bread":0.2,"worm":2,"corn":0.2,"insect":2,"minnow":10,"lure":9}},
+    {"id":"FS-LK-06","name":"צלופח","base":80,"value":78,"quality":2,"minRod":2,"k":1.9,"keep":false,"water":["pond"],"pond":{"bread":0.5,"worm":8,"corn":0.5,"insect":3,"minnow":6,"lure":0.5}},
+    {"id":"FS-LK-07","name":"בינית","base":55,"value":52,"quality":1,"minRod":1,"k":9.6,"keep":true,"water":["pond"],"pond":{"bread":3,"worm":6,"corn":4,"insect":7,"minnow":2,"lure":3}},
+    {"id":"FS-LK-08","name":"קרפיון עשב","base":85,"value":88,"quality":2,"minRod":2,"k":12.4,"keep":true,"water":["pond"],"pond":{"bread":6,"worm":1,"corn":10,"insect":1,"minnow":0.2,"lure":0}},
+    {"id":"FS-LK-09","name":"חדקן","base":130,"value":175,"quality":4,"minRod":4,"k":5.6,"keep":false,"water":["pond"],"pond":{"bread":0.5,"worm":5,"corn":2,"insect":1,"minnow":4,"lure":0.5}},
+    {"id":"FS-SE-01","name":"סרדין","base":18,"value":22,"quality":0,"minRod":1,"k":8.8,"keep":true,"water":["shore"],"shore":[7,4,2,1,2,3]},
+    {"id":"FS-SE-02","name":"מקרל","base":35,"value":42,"quality":1,"minRod":1,"k":9.3,"keep":true,"water":["shore","sea"],"shore":[2,5,1,4,6,8],"sea":{"depth":[0,45],"bottom":false,"rod":1,"pow":1.1,"tod":"any","hab":{"reef":3,"shelf":8,"open":6,"blue":2},"bait":{"jig":8,"plug":6,"mackerel":2,"sardine":5,"live":1,"chunk":3}}},
+    {"id":"FS-SE-03","name":"דניס","base":40,"value":58,"quality":2,"minRod":1,"k":15,"keep":true,"water":["shore"],"shore":[9,8,8,5,1,0.4]},
+    {"id":"FS-SE-04","name":"לברק","base":65,"value":86,"quality":3,"minRod":2,"k":10.9,"keep":true,"water":["shore","sea"],"shore":[2,7,2,6,6,10],"sea":{"depth":[0,30],"bottom":false,"rod":1,"pow":1,"tod":"dawn","hab":{"reef":6,"shelf":5,"open":2,"blue":0.3},"bait":{"jig":5,"plug":9,"mackerel":4,"sardine":3,"live":8,"chunk":2}}},
+    {"id":"FS-SE-05","name":"לוקוס","base":80,"value":118,"quality":4,"minRod":3,"k":14.6,"keep":true,"water":["shore","sea"],"shore":[1,4,7,9,8,4],"sea":{"depth":[15,160],"bottom":true,"rod":1,"pow":1,"tod":"day","hab":{"reef":10,"shelf":4,"open":1,"blue":0.4},"bait":{"jig":6,"plug":0.5,"mackerel":8,"sardine":6,"live":9,"chunk":4}}},
+    {"id":"FS-SE-06","name":"טונה כחולת סנפיר","base":150,"value":420,"quality":4,"minRod":0,"k":16.3,"keep":true,"water":["sea"],"sea":{"depth":[0,200],"bottom":false,"rod":2,"pow":1.3,"tod":"dawn","hab":{"reef":0.2,"shelf":1,"open":6,"blue":10},"bait":{"jig":4,"plug":8,"mackerel":3,"sardine":4,"live":10,"chunk":9}}},
+    {"id":"FS-SE-07","name":"ברקודה","base":110,"value":130,"quality":4,"minRod":3,"k":6,"keep":true,"water":["shore","sea"],"shore":[0.2,1,0.2,4,10,8],"sea":{"depth":[0,60],"bottom":false,"rod":1,"pow":1.15,"tod":"dawn","hab":{"reef":3,"shelf":6,"open":7,"blue":3},"bait":{"jig":6,"plug":10,"mackerel":2,"sardine":3,"live":8,"chunk":2}}},
+    {"id":"FS-SE-08","name":"דג חרב","base":220,"value":650,"quality":5,"minRod":0,"k":7.5,"keep":false,"water":["sea"],"sea":{"depth":[200,560],"depthNight":[0,120],"bottom":false,"rod":3,"rodNight":2,"pow":1.2,"tod":"night","hab":{"reef":0,"shelf":0.2,"open":2,"blue":8},"bait":{"jig":1,"plug":1,"mackerel":10,"sardine":3,"live":4,"chunk":3}}},
+    {"id":"FS-SE-09","name":"ברבוניה","base":28,"value":36,"quality":1,"minRod":1,"k":11.5,"keep":true,"water":["shore"],"shore":[10,8,7,2,0.5,0.3]},
+    {"id":"FS-SE-10","name":"בורי","base":50,"value":42,"quality":1,"minRod":1,"k":10.4,"keep":true,"water":["shore"],"shore":[5,4,5,1,0.4,0.2]},
+    {"id":"FS-SE-11","name":"סיגן","base":32,"value":34,"quality":1,"minRod":1,"k":14,"keep":true,"water":["shore"],"shore":[8,5,7,1,0.5,0.3]},
+    {"id":"FS-SE-12","name":"מורנה","base":110,"value":92,"quality":3,"minRod":3,"k":4.5,"keep":false,"water":["shore","sea"],"shore":[0.5,2,4,7,6,1],"sea":{"depth":[8,60],"bottom":true,"rod":1,"pow":0.9,"tod":"night","hab":{"reef":9,"shelf":2,"open":0.3,"blue":0},"bait":{"jig":1,"plug":0,"mackerel":8,"sardine":9,"live":2,"chunk":6}}},
+    {"id":"FS-SE-13","name":"דג משה רבנו","base":38,"value":62,"quality":2,"minRod":2,"k":17,"keep":true,"water":["shore"],"shore":[7,6,7,4,0.5,0.2]},
+    {"id":"FS-SE-14","name":"דג נפוח","base":24,"value":26,"quality":0,"minRod":1,"k":20,"keep":false,"water":["shore"],"shore":[3,4,6,3,1,0.4]},
+    {"id":"FS-SE-15","name":"אנשובי","base":13,"value":16,"quality":0,"minRod":1,"k":7,"keep":true,"water":["shore"],"shore":[5,3,2,0.5,0.5,0.5]}
+  ]
+}
