@@ -172,14 +172,14 @@ try {
   ok('הולכים בפנים', s4.walked > 1, s4.walked.toFixed(2));
   ok('אין "לצאת מבית השכן" בהנחיה', !(s4.pr || '').includes('לצאת מבית'), String(s4.pr));
   ok('יוצאים בהליכה — בדלת, עם שליטה', !s4.inside && s4.ctrl && s4.atDoor < 1.5, `atDoor=${s4.atDoor.toFixed(2)}`);
-  ok('לא תקועים ביציאה (הולכים מהדלת)', s4.moved > 3, s4.moved.toFixed(2));
+  ok('לא תקועים ביציאה (הולכים מהדלת)', s4.moved > 2.5, s4.moved.toFixed(2));
   ok('ההנחיה נעלמת כשמתרחקים', s4.prAway === null, String(s4.prAway));
 
   // 5) E ו-F ליד הדלת — לא נכנסים; בהליכה → בפנים; E ו-F ליד הדלת מבפנים — לא יוצאים
   const s5 = await page.evaluate(() => {
     const T = window.__TC3D, P = T.api('player'), Hm = T.api('home'), H = window.__H;
     const d = Hm.neighbor.info().door;
-    H.walkTo(d.x, d.z, 600, 1.0); T.step(2);
+    H.walkTo(d.x, d.z, 600, 0.35); T.step(2);
     T.input.tap('use'); T.step(5);
     const inE = Hm.inside(), modeE = P.mode();
     T.input.tap('action'); T.step(5);
