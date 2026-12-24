@@ -1,5 +1,6 @@
 // גלידרייה: ורוד ומנטה, רצפת שחמט ורודה, קיר פסים, ויטרינה ארוכה עם גבעות גלידה בכל הצבעים, גביע ענק, שרפרפי כרום וכדורי אור צבעוניים.
 import { face, awning, stool, strip } from './food_parts.js';
+import { tub, sorbet } from './shapes_stock.js';
 const PINK = '#f29cb3', MINT = '#8fd8bf', CREAM = '#fff4e4', ROSE = '#e2557c';
 const TASTE = ['#fff1cf', '#5b2c17', '#f58bab', '#9fdc8a', '#f7c23a', '#8b5aa8', '#ff9a4a', '#fffaf2', '#c98a45', '#d8324a', '#7cc7e8', '#f7d9a0'];
 export default {
@@ -35,6 +36,8 @@ export default {
       K.solid(-L / 2, -0.55, L / 2, 0.47, 1.4); strip(K, 0, -0.8, 1.2, 0.65, [1, 0.93, 0.84], L * 0.8, 0); strip(K, 0, 0, 0.7, 0.6, [1, 0.95, 0.88], L * 0.9, 0);
       K.person(0.2, 0.95, { kind: 'worker', act: 'serve' });
     });
+    // על הזכוכית: קופסאות משפחתיות וסורבה פירות (התפריט)
+    K.at(cx, cz, 0, () => { const y = 1.47; tub(K, -0.62, y, 0.16, '#f58bab', ROSE); tub(K, -0.38, y, 0.16, '#5b2c17', MINT); tub(K, -0.5, y + 0.172, 0.17, '#9fdc8a', '#f7c23a'); sorbet(K, 0.72, y, 0.12, '#ff8a3a', '#f2d23a'); sorbet(K, 0.93, y, 0.14, '#d8324a', '#ff9ab0'); });
     K.at(2.55, cz + 0.05, 0, () => { K.counter(1.7, { d: 0.8, h: 1.05, c: ROSE, k: S.gloss, top: CREAM, till: 0.45, wx: 0.1, logo: o.logo, led: '#ffe0ea' }); geo.cyl(-0.45, 1.1, 0, 0.17, 0.03, COL.chrome, S.chrome, { seg: 10 }); for (const [a, c] of [[0, '#f58bab'], [2.1, '#5b2c17'], [4.2, '#fff1cf']]) { const x = -0.45 + Math.cos(a) * 0.09, z = Math.sin(a) * 0.09; geo.cyl(x, 1.13, z, 0.012, 0.17, '#d99a4e', S.plain, { seg: 6, r2: 0.05 }); geo.ball(x, 1.33, z, 0.062, c, S.gloss, { seg: 6, rings: 4 }); } });
     // סוכך פסים מעל, ומאחור צנצנות סוכריות והמחירון
     K.at(0, D - 0.06, 0, () => { const a = cx - L / 2 - 0.1, b = 3.5; K.at(0, 0, 0, () => awning(K, a, b, H - 0.14, -1.15, 2.58, -2.15, ROSE, '#fffaf4', 18, 0.2)); for (const x of [a, b]) geo.rod([x, 2.58, -2.15], [x, H, -2.1], 0.018, COL.chrome, S.chrome, { seg: 4 }); });

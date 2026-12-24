@@ -2,6 +2,7 @@
 import { cell, goodsUV } from '../goods.js';
 import { text } from '../labels.js';
 import { face, barrelV, strip } from './food_parts.js';
+import { fishy, herring } from './shapes_stock.js';
 cell('fishbed', 256, 256, (g, w, h, r) => { // מבט מלמעלה: קרח, דגים שלמים, פילה סלמון, לימון ופטרוזיליה
   g.fillStyle = '#d3e8f2'; g.fillRect(0, 0, w, h); for (let k = 0; k < 420; k++) { g.fillStyle = ['#ffffff', '#bcd8e6', '#eaf6fb', '#a9cadb'][k % 4]; g.save(); g.translate(r() * w, r() * h); g.rotate(r() * 3); g.fillRect(-6, -4, 12, 8); g.restore(); }
   const fish = (x, y, L, a, c, b, s) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = 'rgba(30,60,80,.4)'; g.beginPath(); g.ellipse(4, 5, L * 0.5, L * 0.17, 0, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.moveTo(-L * 0.5, 0); g.quadraticCurveTo(-L * 0.2, -L * 0.24, L * 0.32, -L * 0.05); g.lineTo(L * 0.52, -L * 0.15); g.lineTo(L * 0.46, 0); g.lineTo(L * 0.52, L * 0.15); g.lineTo(L * 0.32, L * 0.05); g.quadraticCurveTo(-L * 0.2, L * 0.24, -L * 0.5, 0); g.fill(); g.fillStyle = b; g.beginPath(); g.ellipse(-L * 0.08, L * 0.055, L * 0.33, L * 0.055, 0.04, 0, 7); g.fill(); g.fillStyle = s; for (let i = 0; i < 9; i++) g.fillRect(-L * 0.22 + i * L * 0.055, -L * 0.08 + (i % 2) * 5, 3, 5); g.strokeStyle = 'rgba(20,30,40,.55)'; g.lineWidth = 2; g.beginPath(); g.arc(-L * 0.42, 0, L * 0.14, -0.8, 0.8); g.stroke(); g.fillStyle = '#0e1418'; g.beginPath(); g.arc(-L * 0.4, -L * 0.025, 4, 0, 7); g.fill(); g.restore(); };
@@ -24,6 +25,7 @@ export default {
       geo.box(-L / 2, 0.1, -0.62, L / 2, 0.72, 0.5, '#f4f8f8', S.tile); geo.box(-L / 2 + 0.05, 0, -0.56, L / 2 - 0.05, 0.1, 0.45, '#1b2a36', S.plain); geo.box(-L / 2 - 0.005, 0.16, -0.632, L / 2 + 0.005, 0.32, -0.62, SEA, S.gloss, { skip: 'k' }); geo.box(-L / 2 - 0.03, 0.72, -0.68, L / 2 + 0.03, 0.82, -0.6, COL.chrome, S.chrome); geo.box(-L / 2, 0.72, 0.42, L / 2, 1.3, 0.5, COL.steel, S.metal);
       for (const s of [-1, 1]) face(geo, [s * L / 2, 0.72, -0.62], [s * L / 2, 0.72, 0.5], [s * L / 2, 1.26, 0.45], [s * L / 2, 0.82, -0.62], [s, 0, 0], COL.steel, S.metal, 0.9);
       const m = 5, bw = L / m; for (let i = 0; i < m; i++) { const f = i % 2; bed(-L / 2 + bw * i, -L / 2 + bw * (i + 1), 0.79, -0.6, 1.22, 0.42, f ? 1 : 0, f ? 0 : 1); if (i) geo.box(-L / 2 + bw * i - 0.012, 0.8, -0.6, -L / 2 + bw * i + 0.012, 0.86, -0.56, COL.chrome, S.chrome); }
+      for (const [x, c] of [[-1.5, '#a58a5c'], [0.5, '#a58a5c'], [1.5, '#8f7448']]) fishy(K, x, 0.925, -0.36, 0.5, c, { flat: true }); // דג סול
       // תוויות מחיר צהובות על יתדות, ופס אור
       for (let i = 0; i < m; i++) { const x = -L / 2 + bw * (i + 0.5); geo.box(x - 0.11, 0.98, -0.44, x + 0.11, 1.12, -0.425, i % 2 ? '#ffe14a' : '#ffffff', S.plain); geo.box(x - 0.07, 1.035, -0.445, x + 0.07, 1.075, -0.44, NAVY, S.plain, { skip: 'kltrb' }); geo.box(x - 0.008, 0.82, -0.435, x + 0.008, 0.98, -0.425, COL.steel, S.metal); }
       K.label('fish_fresh', 500, 74, (g, a, b) => { g.clearRect(0, 0, a, b); text(g, 'דגים טריים מהנמל', a / 2, b / 2 + 2, a - 10, 62, NAVY, 'center', 900); }); K.sign('fish_fresh', 0, 0.36, -0.64, 2.3, 0.34, 0.2);
@@ -63,6 +65,7 @@ export default {
       for (let i = 0; i < 12; i++) { const q0 = i / 12 * Math.PI * 2, q1 = (i + 1) / 12 * Math.PI * 2, R = 0.42; geo.rod([Math.cos(q0) * R, 2.12 + Math.sin(q0) * R, -0.17], [Math.cos(q1) * R, 2.12 + Math.sin(q1) * R, -0.17], 0.1, i % 3 ? '#fbfaf4' : '#e0301e', S.gloss, { seg: 6 }); }
     });
     barrelV(K, w - 0.55, 0, 5.75, 0.36, 0.95, '#8a5a30', { top: '#cfe6f0' }); barrelV(K, w - 0.6, 0, 4.95, 0.33, 0.85, '#7a4f2a', { top: '#cfe6f0' });
+    for (const [z, y, x, r] of [[5.75, 0.95, w - 0.55, 0.36], [4.95, 0.85, w - 0.6, 0.33]]) for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3, q = i === 5 ? 0 : r * 0.5; herring(K, x + Math.cos(a) * q, y - 0.03, z + Math.sin(a) * q, a, ['#b7c4cb', '#c9b27a', '#9fb0b8'][i % 3]); } // דגים מלוחים עומדים בחבית
     for (const [x, z, y] of [[w - 0.75, 3.55, 0], [w - 0.75, 2.75, 0], [w - 0.7, 3.2, 0.36]]) K.at(x, z, Math.PI / 2, () => K.at(0, 0, 0, () => { geo.box(-0.36, 0, -0.28, 0.36, 0.34, 0.28, y ? '#e8eef0' : SEA, S.gloss, { aoB: 0.7 }); bed(-0.32, 0.32, 0.345, -0.25, 0.37, 0.25, 0, 0.62, 0.32, 0.86); }, y)); K.solid(w - 1.08, 2.35, w - 0.1, 3.95, 0.8);
     // סירת עץ תלויה מהתקרה, עם משוטים; ולצידה מצופי זכוכית מאירים
     K.at(1.75, 5.05, 1.0, () => {

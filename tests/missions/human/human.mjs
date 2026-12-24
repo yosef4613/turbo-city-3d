@@ -327,7 +327,7 @@ export async function openGame(o = {}) {
         if (a.type === 'chase') sp = 34;
         if (a.type === 'follow') { const gap = tg.min ? Math.max(tg.min + 14, Math.min(55, (tg.max || 120) * 0.45)) : 45; sp = d < gap ? 3 : d < gap + 25 ? 13 : 26; }
         const pts = (race && !boat && h.courseTo(a.stepId, s.p, tg)) || (race && d < 60 ? [[s.p.x, s.p.z], [tg.x, tg.z]] : undefined);
-        const r = await h.driveTo(tg, { speed: sp, stopShort, race: race || a.type === 'chase', chase, boost: race || a.type === 'chase', pts, max: chase ? 60 * 4 : race ? 60 * 40 : 60 * 240 });
+        const r = await h.driveTo(tg, { speed: process.env.TC3D_KMH && !chase && !race ? +process.env.TC3D_KMH / 3.6 : sp, stopShort, race: race || a.type === 'chase', chase, boost: race || a.type === 'chase', pts, max: chase ? 60 * 4 : race ? 60 * 40 : 60 * 240 });
         if (r.why === 'end' && d < (tg.radius || 10) + 6) await h.step(60);
         if (r.why === 'end' && same > 3 && !race) { await h.exitCar(); }
         if (r.why === 'novehicle') await h.step(60);

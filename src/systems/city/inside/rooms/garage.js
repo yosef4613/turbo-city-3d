@@ -2,6 +2,7 @@
 // כאן גם ה"רכב מהערכה" (car) והכלים הקטנים face / disc — משמשים גם את taxi.js ואת fuelshop.js.
 import { S, shade } from '../kit.js';
 import { text, plate } from '../labels.js';
+import { wipers } from './shapes_stock.js';
 
 // ---------- כלים ----------
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -151,7 +152,7 @@ export default {
     geo.cyl(-W / 2 + 1.5, oh - 0.3, oz + 1.2, 0.26, 0.2, or, S.gloss, { r2: 0.08, seg: 10 }); geo.cyl(-W / 2 + 1.5, oh - 0.31, oz + 1.2, 0.2, 0.01, '#fff0d0', S.lamp, { caps: 'b', seg: 10 });
     for (let i = 0; i < 5; i++) K.at(0, 0, 0, () => tireStack2(K, -W / 2 + 0.45 + i * 0.62, D - 0.5 - (i % 2) * 0.25, 1 + (i * 2) % 3), oh + 0.08);
     // ---- הדלפק ----
-    K.at(-0.85, 8.3, 0, () => K.counter(2.3, { c: '#33424c', k: S.gloss, top: '#a9743f', topK: S.wood, accent: or, logo: o.logo, wx: 0.1 }));
+    K.at(-0.85, 8.3, 0, () => K.counter(2.3, { c: '#33424c', k: S.gloss, top: '#a9743f', topK: S.wood, accent: or, logo: o.logo, wx: 0.1 })); K.at(-0.85, 8.3, 0, () => { K.row('@repairkit|bulbs', -1.1, -0.62, 1.07, -0.14, { sc: 0.9 }); wipers(K, -0.48, 1.07, -0.1, 0.4); wipers(K, -0.28, 1.07, -0.08, 0.4); K.row('motoroil', 0.88, 1.12, 1.07, -0.14, { sc: 0.7, u: 0 }); }); // מהתפריט
     K.back(-1.55, () => { K.sign(o.menu, 0, 1.55, -0.05, 1.75, 1.75 / K.labels.ratio(o.menu), 0.55); });
     // ---- תריס גלילה (קיר ‎+x) ----
     K.right(5.4, () => {
@@ -161,7 +162,7 @@ export default {
       K.label('garage_gate', 508, 100, (g, a, b) => { g.fillStyle = '#e2ab14'; g.fillRect(0, 0, a, b); g.fillStyle = '#1d1e20'; for (let x = -40; x < a; x += 44) { g.beginPath(); g.moveTo(x, b); g.lineTo(x + 22, b); g.lineTo(x + 34, b - 16); g.lineTo(x + 12, b - 16); g.fill(); g.beginPath(); g.moveTo(x, 16); g.lineTo(x + 22, 16); g.lineTo(x + 34, 0); g.lineTo(x + 12, 0); g.fill(); } text(g, 'זהירות — כניסת רכב', a / 2, b / 2 + 2, a - 40, 54, '#1d1e20', 'center', 900); }); K.sign('garage_gate', 0, h + 0.03, -0.43, 1.9, 0.374, 0.5);
     }, 0.02);
     // ---- קיר ‎-x: מדף שמנים וצמיגים ----
-    K.left(2.2, () => K.shelf(2.2, ['tires', 'motoroil', 'motoroil', 'parts'], { h: 2.3, n: 4, d: 0.42, c: '#4a5258', k: S.metal, price: '#e2ab14' }));
+    K.left(2.2, () => K.shelf(2.2, ['tires', 'motoroil', '@repairkit', '@bulbs'], { h: 2.3, n: 4, d: 0.42, c: '#4a5258', k: S.metal, price: '#e2ab14' }));
     K.left(6.9, () => { K.clock(2.9, 0.34); });
     // ---- צמיגים, חביות ----
     tireStack(K, W / 2 - 0.5, 1.0, 5); tireStack(K, W / 2 - 1.22, 0.75, 4); tireStack(K, W / 2 - 0.62, 1.78, 3); tireStack(K, -2.55, 8.02, 5); tireStack(K, -3.28, 8.1, 3);

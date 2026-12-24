@@ -15,10 +15,11 @@ try {
   await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 240000 });
   if (!has('hud')) await page.addStyleTag({ content: '.tcui{display:none!important}' });
   if (has('first')) await page.evaluate(() => window.__TC3D.settings.set('interiorCam', 'first'));
+  if (opt('level')) await page.evaluate((n) => window.__TC3D.api('city').rooms().bizLevel(n), +opt('level')); // רמת השדרוג של דירות ומשרדים (biz_props.js)
   const t0 = Date.now(), ok = await page.evaluate(async ({ id, door }) => { const r = window.__TC3D.api('city').rooms(); return r.enter(id, { force: true, door }); }, { id, door: opt('door', undefined) });
   console.log('כניסה:', ok, Date.now() - t0, 'ms', JSON.stringify(await page.evaluate(() => window.__TC3D.api('city').rooms().stats())));
   if (!ok) { console.log(await page.evaluate(() => window.__TC3D.api('city').rooms().err())); process.exitCode = 1; }
-  const snap = async (name) => { await page.evaluate(() => { const T = window.__TC3D; T.stepOnly(2); for (let i = 0; i < 6; i++) T.stepOnly(12); T.render(); }); const f = path.join(out, `${id}_${name}_${q}${+tod > 19 || +tod < 6 ? '_night' : ''}.jpg`); await page.screenshot({ path: f, type: 'jpeg', quality: 80 }); const s = await page.evaluate(() => { const r = window.__TC3D.api('render').renderer().info.render, s = window.__TC3D.api('city').rooms().stats(); return { calls: r.calls, tris: r.triangles, vis: s.vis.length, people: s.people }; }); console.log('📷', f, JSON.stringify(s)); };
+  const snap = async (name) => { await page.evaluate(() => { const T = window.__TC3D; T.stepOnly(2); for (let i = 0; i < 6; i++) T.stepOnly(12); T.render(); }); const f = path.join(out, `${id}_${name}${opt('level') ? '_L' + opt('level') : ''}_${q}${+tod > 19 || +tod < 6 ? '_night' : ''}.jpg`); await page.screenshot({ path: f, type: 'jpeg', quality: 80 }); const s = await page.evaluate(() => { const r = window.__TC3D.api('render').renderer().info.render, s = window.__TC3D.api('city').rooms().stats(); return { calls: r.calls, tris: r.triangles, vis: s.vis.length, people: s.people }; }); console.log('📷', f, JSON.stringify(s)); };
   // נטענים ב-low (העיר בחוץ כבדה לעיבוד בתוכנה) ועוברים לאיכות המבוקשת כשכבר בפנים
   if (q !== 'low') { await page.evaluate((q) => window.__TC3D.settings.set('quality', q), q); await page.waitForTimeout(500); }
   await page.waitForTimeout(300);

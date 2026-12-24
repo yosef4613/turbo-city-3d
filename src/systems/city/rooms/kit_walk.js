@@ -98,20 +98,44 @@ export function createNav(plan, W) {
 
 // ---------- ראות: אילו חדרים רואים מנקודה (דרך פתחים, חיתוך זוויות) ----------
 export function createSight(plan) {
-  const ports = plan.storeys.map((S) => { const M = new Map(S.rooms.map((r) => [r.id, []])); const add = (p, w) => { for (const a of p.rooms) for (const b of p.rooms) if (a !== b && M.has(a)) M.get(a).push({ to: b, ax: p.x - (p.axis === 'x' ? w / 2 : 0), az: p.z - (p.axis === 'x' ? 0 : w / 2), bx: p.x + (p.axis === 'x' ? w / 2 : 0), bz: p.z + (p.axis === 'x' ? 0 : w / 2) }); }; for (const d of S.doors) add(d, d.w); for (const g of S.panes || []) add(g, g.w); return M; });
-  return (si, x, z, room, out) => {
+  const ports = plan.storeys.map((S) => { const M = new Map(S.rooms.map((r) => [r.id, []])); const add = (p, w) => { for (const a of p.rooms) for (const b of p.rooms) if (a !== b && M.has(a)) M.get(a).push({ D: p, to: b, ax: p.x - (p.axis === 'x' ? w / 2 : 0), az: p.z - (p.axis === 'x' ? 0 : w / 2), bx: p.x + (p.axis === 'x' ? w / 2 : 0), bz: p.z + (p.axis === 'x' ? 0 : w / 2) }); }; for (const d of S.doors) add(d, d.w); for (const g of S.panes || []) add(g, g.w); return M; });
+  // w — טריז מבט {lx, lz, rx, rz} (פחות מ-180°): רק מה שבכיוון הזה
+  const within = (x, z, lx, lz, rx, rz) => lx * z - lz * x >= 0 && x * rz - z * rx >= 0;
+  // האם הקו מ-(x, z) אל (px, pz) עובר רק דרך פתחים (עם שוליים של 0.55 מ' לכל צד, כי דמות רחבה) — מי שמאחורי קיר לא מצויר
+  const M0 = 0.55;
+  const sees = (si, x, z, room, px, pz, to) => {
+    const M = ports[si]; if (!M || !M.has(room) || !M.has(to)) return true;
+    const dx = px - x, dz = pz - z;
+    const go = (id, path) => {
+      if (id === to) return true; if (path.length > 7) return false;
+      for (const p of M.get(id)) {
+        if (p.D.shut || path.includes(p.to)) continue;
+        const ex = p.bx - p.ax, ez = p.bz - p.az, L = Math.hypot(ex, ez) || 1, det = dx * ez - dz * ex, qx = p.ax - x, qz = p.az - z;
+        let ok; if (Math.abs(det) < 1e-6) ok = Math.abs(qx * dz - qz * dx) < M0 * Math.hypot(dx, dz); // הקו מקביל לפתח
+        else { const t = (qx * ez - qz * ex) / det, u = (qx * dz - qz * dx) / det * L; ok = t > -0.12 && t < 1.12 && u > -M0 && u < L + M0; }
+        if (!ok) { const cx = Math.max(Math.min(p.ax, p.bx), Math.min(Math.max(p.ax, p.bx), x)), cz = Math.max(Math.min(p.az, p.bz), Math.min(Math.max(p.az, p.bz), z)); ok = Math.hypot(cx - x, cz - z) < 0.7; } // המצלמה בתוך הפתח
+        if (!ok) { const cx = Math.max(Math.min(p.ax, p.bx), Math.min(Math.max(p.ax, p.bx), px)), cz = Math.max(Math.min(p.az, p.bz), Math.min(Math.max(p.az, p.bz), pz)); ok = Math.hypot(cx - px, cz - pz) < 0.7; } // הדמות בתוך הפתח
+        if (ok && go(p.to, [...path, id])) return true;
+      }
+      return false;
+    };
+    return go(room, []);
+  };
+  const sight = (si, x, z, room, out, w = null) => {
     const M = ports[si]; if (!M || !room) return out; out.add(room);
     const go = (id, from, lx, lz, rx, rz, depth, path) => {
       for (const p of M.get(id) || []) {
-        if (p.to === from || path.includes(p.to)) continue;
+        if (p.to === from || p.D.shut || path.includes(p.to)) continue; // shut — דלת אטומה סגורה: לא רואים דרכה
         let ax = p.ax - x, az = p.az - z, bx = p.bx - x, bz = p.bz - z; let near = false;
         { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1; let u = -(ax * dx + az * dz) / L; u = u < 0 ? 0 : u > 1 ? 1 : u; near = Math.hypot(ax + dx * u, az + dz * u) < 0.6; }
         if (near) { out.add(p.to); go(p.to, id, lx, lz, rx, rz, depth + 1, [...path, id]); continue; }
         if (ax * bz - az * bx < 0) { [ax, az, bx, bz] = [bx, bz, ax, az]; }
-        if (lx != null) { if ((ax + bx) * (lx + rx) + (az + bz) * (lz + rz) <= 0) continue; if (ax * lz - az * lx > 0) { ax = lx; az = lz; } if (rx * bz - rz * bx > 0) { bx = rx; bz = rz; } if (ax * bz - az * bx <= 1e-6) continue; }
+        if (w) { const ia = within(ax, az, lx, lz, rx, rz), ib = within(bx, bz, lx, lz, rx, rz); if (!ia && !ib && !within(lx, lz, ax, az, bx, bz)) continue; if (!ia) { ax = lx; az = lz; } if (!ib) { bx = rx; bz = rz; } }
+        else if (lx != null) { if ((ax + bx) * (lx + rx) + (az + bz) * (lz + rz) <= 0) continue; if (ax * lz - az * lx > 0) { ax = lx; az = lz; } if (rx * bz - rz * bx > 0) { bx = rx; bz = rz; } if (ax * bz - az * bx <= 1e-6) continue; }
         out.add(p.to); if (depth < 9) go(p.to, id, ax, az, bx, bz, depth + 1, [...path, id]);
       }
     };
-    go(room, null, null, 0, 0, 0, 0, []); return out;
+    if (w) go(room, null, w.lx, w.lz, w.rx, w.rz, 0, []); else go(room, null, null, 0, 0, 0, 0, []); return out;
   };
+  return Object.assign(sight, { sees });
 }

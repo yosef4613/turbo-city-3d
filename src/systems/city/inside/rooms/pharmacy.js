@@ -1,5 +1,6 @@
 // בית מרקחת הגפן: לבן וירוק, ומאחור — ארון רוקחים ישן מעץ (מגירות וצלוחיות). מכתש ענק, משקל עמוד, ובקבוקי ראווה צבעוניים מוארים.
 import { row, along, faced, vol, rr, bottle } from '../goods.js';
+import { travelKit, salts } from './shapes_stock.js';
 row('apoth', (g, w, h, r) => { // צלוחיות רוקחים: חרסינה לבנה, זכוכית חומה, כחולה וירוקה
   along(w, r, 38, 46, 7, (x, ww, i) => {
     const t = i % 4;
@@ -43,6 +44,7 @@ export default {
         for (const s of [-1, 1]) { for (const q of [-0.11, 0.11]) geo.rod([s * 0.35, 1.6, 0], [s * 0.35 + q, 1.3, 0], 0.007, brass, S.gloss, { seg: 3 }); geo.cyl(s * 0.35, 1.26, 0, 0.09, 0.05, brass, S.gloss, { seg: 10, r2: 0.15 }); }
       });
     });
+    K.at(0, D - 2.35, 0, () => { travelKit(K, -0.62, 1.07, -0.12); ['#f08a1d', '#2f9a55', '#e0567a', '#f08a1d'].forEach((c, i) => salts(K, 0.1 + i * 0.085, 1.07, -0.18 + (i % 2) * 0.07, c)); }); // ערכת נסיעות ומלחי שתייה
     // מדפים לבנים מוארים לאורך הקירות, עם כותרת ירוקה
     if (D > 11) for (const s of [-1, 1]) K.at(s * W * 0.22, D * 0.67, 0, () => K.gondola(1.5, ['meds', 'cleaning', 'meds'], ['apoth', 'meds', 'meds'], { h: 1.4, n: 3, d: 0.34, c: '#fbfcf8', k: S.gloss, backC: '#2f8059', topC: '#2f8059', price: '#2f8059', ends: 0 }));
     const z0 = 1.75, z1 = D - 2.5, bay = (side, a, b, goods) => K[side]((a + b) / 2, () => { K.shelf(b - a - 0.05, goods, { h: 2.25, n: 5, d: 0.4, c: '#fbfcf8', k: S.gloss, backC: '#cfe6d6', led: '#f4fff0', price: '#2f8059' }); geo.box(-(b - a) / 2 + 0.02, 2.28, -0.4, (b - a) / 2 - 0.02, 2.52, 0, '#2f8059', S.gloss); });
@@ -59,7 +61,7 @@ export default {
       geo.cyl(0, 0.5, 0, 0.3, 0.1, brass, S.gloss, { seg: 12, r2: 0.2 }); geo.cyl(0, 0.6, 0, 0.24, 0.6, brass, S.gloss, { seg: 14, r2: 0.44, top: '#6a4a1c' }); geo.torus(0, 1.2, 0, 0.43, 0.045, brassL, S.gloss, { seg: 14 });
       geo.rod([-0.02, 1.0, 0], [0.42, 1.88, 0.1], 0.06, brassL, S.gloss, { seg: 7 }); geo.ball(0.44, 1.92, 0.1, 0.11, brassL, S.gloss, { seg: 8, rings: 5 }); K.solid(-0.5, -0.5, 0.5, 0.5, 1.2); K.light(0, -0.4, 1.3, 0.5);
     });
-    K.at(-W * 0.25, D * 0.46, 0, () => K.table(1.5, 1.05, ['meds', 'apoth', 'meds'], { c: '#f7f8f3', k: S.gloss, sc: 0.8 }));
+    K.at(-W * 0.25, D * 0.46, 0, () => K.table(1.5, 1.05, ['@disinfect|bandage', 'meds', '@bandage|disinfect'], { c: '#f7f8f3', k: S.gloss, sc: 0.8 }));
     K.at(-W * 0.25, D * 0.46, 0, () => { geo.box(-0.7, 0.3, -0.478, 0.7, 0.42, 0.478, '#2f8059', S.gloss, { skip: 'tb' }); geo.box(-0.756, 0.715, -0.53, 0.756, 0.765, 0.53, '#2f8059', S.gloss, { skip: 'tb' }); });
     K.light(0, D / 2, W * 0.62, 0.3, [1, 0.97, 0.9], 0, D); // אור מילוי אחיד לכל החדר (בלי תפרים בין כתמי האור)
     if (o.city) K.at(w - 0.6, 0.85, 0, () => K.plant({ kind: 'bush', s: 1.1, pot: '#f4f6f0' }));

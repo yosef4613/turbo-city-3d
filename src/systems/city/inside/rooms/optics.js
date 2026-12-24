@@ -2,6 +2,7 @@
 import { row } from '../goods.js';
 import { text } from '../labels.js';
 import { ring, disc, mirror, drum, wash } from './shapes_r1.js';
+import { specCase } from './shapes_stock.js';
 
 // שורה: 8×2 משקפיים על רשת קבועה (כל תא 64 פיקסל) — אפשר לחתוך לפי עמודות בלי משקף חצוי
 row('frames', (g, w, h, r) => {
@@ -45,6 +46,7 @@ export default {
       const lw = 2.7, lh = lw / labels.ratio(o.logo); K.sign(o.logo, 0, gy - R - 0.14 - lh, -0.07, lw, lh, 0.7); wash(K, 0, -0.8, 2.4, 1.1, 0.6, [1, 0.88, 0.66]);
     });
     K.at(cx, D - 1.95, 0, () => K.counter(2.7, { c: '#f3efe4', k: S.gloss, top: wood, topK: S.wood, accent: gold, logo: o.logo, led: '#ffe9bd' }));
+    K.at(cx, D - 1.95, 0, () => { specCase(K, -1.12, 1.07, -0.1, '#7c1f2b'); specCase(K, -0.88, 1.07, -0.1, '#1f3a6b', true); specCase(K, -0.64, 1.07, -0.1, '#5b3a22'); for (const x of [-0.36, -0.16]) { geo.box(x - 0.07, 1.07, -0.14, x + 0.07, 1.09, 0.02, x < -0.2 ? gold : '#8fd0e8', S.fabric, { skip: 'b' }); geo.cyl(x, 1.09, -0.06, 0.03, 0.11, '#bfe6f2', S.gloss, { seg: 7, caps: '' }); geo.cyl(x, 1.12, -0.06, 0.031, 0.05, navy, S.gloss, { seg: 7, caps: '' }); geo.cyl(x, 1.2, -0.06, 0.02, 0.05, '#ffffff', S.gloss, { seg: 5 }); } }); // נרתיקים קשיחים וערכות ניקוי עדשות
     // ---- עמדת בדיקת הראייה: לוח מואר, כיסא בדיקה, זרוע עם מכשיר העדשות ----
     const ex = W / 2 - 1.45;
     K.back(ex, () => { geo.box(-0.62, 1.12, -0.12, 0.62, 2.86, 0, '#23262b', S.gloss, { skip: 'k' }); K.sign('optics_chart', 0, 1.18, -0.13, 1.12, 1.62, 0.85); wash(K, 0, -0.7, 0.8, 0.9, 0.7, [1, 0.96, 0.85]); });

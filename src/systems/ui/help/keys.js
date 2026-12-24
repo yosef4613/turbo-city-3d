@@ -39,9 +39,12 @@ export const KEY_GROUPS = [
   ['טלפון ומפה', 'phone', [
     ['הטלפון', ['P'], ['Tab']],
     ['טלפון בעמידה — לחיצה קצרה', ['↑']],
+    ['כל מה שקנית ויש לך: "הדברים שלי" בטלפון', ['P']],
     ['בתוך חלון: בחירה ואישור', ['↑', '↓'], ['Enter']],
     ['חזרה אחורה', ['Backspace']],
     ['במפה: זום', ['+', '−'], ['גלגלת']],
+    ['במפה: חיפוש מקום שנכנסים אליו', ['הקלדה']],
+    ['במפה: ברשימה', ['↑', '↓'], ['Enter']],
     ['סגירה', ['Esc']],
   ]],
   ['מצלמה ורדיו', 'radio', [
@@ -115,7 +118,8 @@ export function barFor(s) {
       break;
     default: {
       const m = s.mission;
-      if (s.sub) add('F', 'המשפט הבא');
+      if (s.sub && !(m ? m.interact : s.place)) add('F', 'המשפט הבא'); // F אחד בשורה: מה שהוא באמת עושה (engine.pressE)
+      const boost = s.bike ? 'לדווש חזק' : 'ניטרו', off = s.bike ? 'לרדת מהאופניים' : 'יציאה מהרכב'; // (r6-bikes)
       if (m) {
         id = s.inCar ? 'mission-car' : 'mission-foot';
         if (m.need === 'vehicle' || m.need === 'role') add('E', 'היכנס לרכב', true);
@@ -126,13 +130,13 @@ export function barFor(s) {
         else if (m.type === 'wait_time' && m.skippable) add('G', 'דלג על ההמתנה', true);
         else if (m.type === 'chase' && s.inCar) add('Shift', 'ניטרו — לברוח', true);
         add('J', 'הוראות המשימה');
-        if (s.inCar) { if (m.type !== 'stunt' && m.type !== 'chase') add('Shift', 'ניטרו'); if (m.need !== 'foot') add('E', 'יציאה מהרכב'); }
+        if (s.inCar) { if (m.type !== 'stunt' && m.type !== 'chase') add('Shift', boost); if (m.need !== 'foot') add('E', off); }
         else if (m.need !== 'vehicle' && m.need !== 'role') { add('Shift', 'ריצה'); add('E', 'כניסה לרכב'); }
         add('M', 'מפה');
       } else if (s.inCar) {
         id = 'car';
         if (s.place) add('F', s.place, true);
-        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); add('Shift', 'ניטרו'); add('E', 'יציאה מהרכב'); add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
+        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); add('Shift', boost); add('E', off); if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
       } else {
         id = 'foot';
         if (s.place) add('F', s.place, true);

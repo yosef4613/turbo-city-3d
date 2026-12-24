@@ -2,6 +2,7 @@
 import { S } from '../kit.js';
 import { text } from '../labels.js';
 import { car } from './garage.js';
+import { jerry } from './shapes_stock.js';
 
 /** מכונת קפה (גב ב-z=0): גוף כהה, חזית כרום, ידיות, כוס. גם ב-taxi.js */
 export function coffeeMachine(K, x, y, z, c = '#1f2226') {
@@ -83,6 +84,8 @@ export default {
     K.right(2.5, () => K.sign(o.menu, 0, 1.15, -0.04, 1.5, 1.5 / K.labels.ratio(o.menu), 0.6));
     // ---- מבצע ליד הכניסה: ארגזי מים ושמן, ומגבים ----
     K.at(3.3, 1.15, 0.0, () => { geo.box(-0.75, 0, -0.42, 0.75, 0.14, 0.42, '#b98a50', S.wood); K.row('bottles', -0.7, 0.7, 0.14, -0.36, { sc: 1 }); geo.box(-0.72, 0.14, -0.2, 0.72, 0.52, 0.36, '#2f8fd0', S.gloss); K.row('bottles', -0.6, 0.6, 0.52, -0.12, { sc: 0.95 }); geo.box(-0.6, 0.52, 0.04, 0.6, 0.60, 0.34, '#1f7ab8', S.gloss); K.at(0, 0, Math.PI, () => { K.row('bottles', -0.7, 0.7, 0.14, -0.40, { sc: 1, deep: 0 }); K.row('bottles', -0.6, 0.6, 0.52, -0.33, { sc: 0.95 }); }); K.solid(-0.75, -0.42, 0.75, 0.42, 0.9); });
+    K.at(4.55, 1.15, 0, () => { jerry(K, -0.2, 0, 0.1); jerry(K, 0.2, 0, 0.12); jerry(K, 0, 0, -0.2, '#c8201c'); K.solid(-0.38, -0.3, 0.38, 0.22, 0.5); }); // מיכלי דלק 10 ליטר
+    K.at(-W / 2 + 1.75, 4.2, -Math.PI / 2, () => { for (let i = 0; i < 3; i++) { const x = -0.3 + i * 0.17; geo.box(x - 0.065, 1.07, -0.24, x + 0.065, 1.27, -0.14, '#5fc0ee', S.gloss, { skip: 'b' }); geo.box(x - 0.05, 1.11, -0.245, x + 0.05, 1.2, -0.24, '#ffffff', S.plain, { skip: 'kbtlr' }); geo.cyl(x + 0.02, 1.27, -0.19, 0.022, 0.05, '#1f5aa6', S.gloss, { seg: 6 }); } }); // נוזל שמשות
     K.at(-W / 2 + 0.55, 0.8, 0, () => K.plant({ kind: 'bush', s: 0.95, pot: RED }));
     // ---- תאורה: פנלים מרובעים קרירים ----
     for (const x of [-2.9, 0.2, 3.3]) for (const z of [2.3, 4.7, 7.0]) K.lampPanel(x, z, 1.1, 0.5, { r: 2.1, i: 0.62, c: [1, 0.96, 0.88], color: '#fffaf0', frame: '#ffffff' });

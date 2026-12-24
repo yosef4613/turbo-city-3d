@@ -109,7 +109,7 @@ try {
   await key('KeyP');
   for (let i = 0; i < 30 && (await S()).focus !== 'settings'; i++) {
     const f = (await S()).focus;
-    await key(['team', 'contacts', 'msg', 'map', 'garage', 'radio'].includes(f) ? 'ArrowDown' : 'ArrowLeft');
+    await key(['team', 'contacts', 'msg', 'map', 'garage', 'radio', 'stuff'].includes(f) ? 'ArrowDown' : 'ArrowLeft');
   }
   await key('Enter');
   let s = await S();
@@ -325,6 +325,7 @@ try {
   s = await S();
   ok('P ליד המוסך — הטלפון (מסך הבית), לא המוסך (הבעלים, 23.12)', s.app === 'home' && s.dmode === '' && s.home, brief(s));
   await key('KeyP');
+  await step(6); // תפריט המקום מחושב כל 6 צעדים (0.1 שנ') — אחרי סגירת הטלפון, כמו אצל שחקן, לפני F
   await key('KeyF', 2);
   s = await S();
   ok('F ליד המוסך — המוסך (רשימה, לא התצוגה הישנה), עם מיקוד', s.app === 'garage' && s.dmode === 'garage' && !s.pv && !!s.focus, brief(s));

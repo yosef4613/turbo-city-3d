@@ -32,7 +32,7 @@ export function createStatus(U) {
   const asN = h('span', { class: 'as-n' });
   const asRate = h('span', { class: 'as-rate' });
   const chev = h('i', { class: 'chev' });
-  const assetsRow = h('div', { class: 'w-assets tc-interactive', title: 'הנכסים והעסקים' }, h('span', { class: 'as-ico' }, iconEl('shop', 16, tok['tc-gold'])), asN, asRate, chev);
+  const assetsRow = h('div', { class: 'w-assets tc-interactive', title: 'הדברים שלי' }, h('span', { class: 'as-ico' }, iconEl('shop', 16, tok['tc-gold'])), asN, asRate, chev);
   const list = h('div', { class: 'w-list' });
 
   const wallet = h('div', { class: 'wallet glass tc-card' }, moneyRow, rankRow, assetsRow, list);
@@ -161,7 +161,7 @@ export function createStatus(U) {
     const key = (mine ? 'g|' : '') + own.map((b) => b.id + ':' + Math.floor((b.till / Math.max(1, b.cap)) * 20)).join('|');
     if (key === S.listKey) return;
     S.listKey = key;
-    if (!own.length && !mine) { list.replaceChildren(h('div', { class: 'wl-empty', text: 'עוד אין לך עסקים — קונים בטלפון (P), ב"נכסים"' })); return; }
+    if (!own.length && !mine) { list.replaceChildren(h('div', { class: 'wl-empty', text: 'עוד אין לך נכסים — הרשימה בטלפון (P), ב"נכסים"' })); return; }
     const rows = own.slice(0, 5).map((b) => {
       const f = clamp(b.till / Math.max(1, b.cap), 0, 1);
       const bar = h('i'); bar.style.transform = 'scaleX(' + f.toFixed(3) + ')';
@@ -174,7 +174,7 @@ export function createStatus(U) {
     });
     if (mine) rows.unshift(h('div', { class: 'wl-row' }, h('span', { class: 'wl-dot', vars: { '--c': tok['tc-gold'] } }), h('span', { class: 'wl-name', text: 'המוסך של טורבו' })));
     if (own.length > 5) rows.push(h('div', { class: 'wl-more', text: 'ועוד ' + (own.length - 5) + '…' }));
-    rows.push(h('div', { class: 'wl-foot', text: 'הפירוט המלא — בטלפון, ב"נכסים"' }));
+    rows.push(h('div', { class: 'wl-foot', text: 'הכול — בטלפון (P), ב"הדברים שלי"' }));
     list.replaceChildren(...rows);
   }
   function setExpanded(on) {
@@ -183,7 +183,8 @@ export function createStatus(U) {
     wallet.classList.toggle('open', on);
     if (on) { S.listKey = ''; renderList(); }
   }
-  assetsRow.addEventListener('click', () => { S.manual = !S.expanded; setExpanded(!S.expanded); });
+  // לחיצה על שורת הנכסים — "הדברים שלי" בטלפון (הרשימה בכרטיס נפתחת יחד עם הטלפון). בלי טלפון (תפריט, סרט) — רק מרחיבים
+  assetsRow.addEventListener('click', () => { if (U.api('ui', 'openPhone', 'stuff')) return; S.manual = !S.expanded; setExpanded(!S.expanded); });
 
   // ===== כוכבים =====
   function setWanted(level, prev) {

@@ -90,7 +90,7 @@ const BOOT_CODE = [
 ];
 const BOOT_FILES = [
   'baked/world_masks.json', 'world/world.json', 'world/world_1.json', 'world/world_2.json', 'garage/growth.json', 'home/home.json', 'home/house8.json',
-  'traffic/config.json', 'economy/econ.json', 'police/config.json', 'radio/stations.json', 'radio/mordechai.json', 'radio/shows.json',
+  'traffic/config.json', 'economy/econ.json', 'economy/events.json', 'police/config.json', 'radio/stations.json', 'radio/mordechai.json', 'radio/shows.json',
   'story/chapters.json', 'story/characters.json', 'story/side.json', 'story/missions_growth.json', 'story/crew_chatter.json', 'story/npc_looks.json',
   ...[1, 2, 3, 4, 5, 6].map((i) => `story/missions_ch${i}.json`), 'voices/index.json',
   'activities/races.json', 'activities/stunts.json', 'activities/journal.json', 'activities/places.json', 'jobs/delivery.json', 'jobs/gigs.json',
@@ -120,9 +120,12 @@ async function boot() {
   const engine = { paused: false, save: null, ready: false, idle, drawMs: 0, busyMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: !SYNC || REALIDLE ? createMarks() : null, blackbox: null };
 
   const makeCtx = (entry, { api, status }) => {
+    // הביטול — גם מהרשימה של המערכת, אחרת מאזין זמני (כל שלב של משימה, כל כניסה למבנה) נשאר שם לנצח עם כל מה שהוא מחזיק
+    const off = (type, fn) => { const L = entry.listeners, i = L.findIndex((q) => q[0] === type && q[1] === fn); if (i >= 0) L.splice(i, 1); bus.off(type, fn); };
     const on = (type, fn) => {
       entry.listeners.push([type, fn]);
-      return bus.on(type, fn, entry.id);
+      bus.on(type, fn, entry.id);
+      return () => off(type, fn);
     };
     return {
       id: entry.id,
@@ -133,8 +136,7 @@ async function boot() {
       seed: SEED,
       STEP,
       on,
-      // גם מהרשימה של המערכת — אחרת מאזין זמני (כל שלב של משימה) נשאר שם לנצח
-      off: (type, fn) => { const L = entry.listeners, i = L.findIndex((q) => q[0] === type && q[1] === fn); if (i >= 0) L.splice(i, 1); bus.off(type, fn); },
+      off,
       emit: (type, payload) => bus.emit(type, payload),
       clock,
       defer: idle.defer,
@@ -154,6 +156,7 @@ async function boot() {
 
   systems = createSystems({ registry: REGISTRY, bus, makeCtx, params });
   engine.slowMeshes = slowMeshes;
+  engine.systemIds = REGISTRY.map((d) => d.id); // "הדברים שלי" (ui/apps/stuff.js) עובר על כל המערכות
   const saves = createSaveManager({ storage, systems, clock, bus });
   engine.save = saves;
   engine.persist = PERSIST; // יש שמירה אוטומטית (לא בבדיקה רגילה)

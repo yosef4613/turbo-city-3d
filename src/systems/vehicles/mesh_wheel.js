@@ -64,6 +64,9 @@ const ST = {
   twin5: { ar: 0.71, lip: 0.82, tyre: 'road', sp: { n: 5, kind: 'twin', wH: 0.062, wL: 0.075, gap: 0.17, dep: 0.26, th: 0.036, st: 2, pw: 1.4 }, face: FIN.mach, side: FIN.graphD, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.82, lugs: 5, hub: 0.34, hubF: FIN.graph },
   multi: { ar: 0.73, lip: 0.84, tyre: 'road', sp: { n: 15, kind: 'single', wH: 0.034, wL: 0.046, dep: 0.2, th: 0.03, st: 2, pw: 1.6 }, face: FIN.hyper, side: FIN.hyperD, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.8, lugs: 5, hub: 0.32 },
   sport: { ar: 0.76, lip: 0.9, tyre: 'sport', sp: { n: 5, kind: 'y', wH: 0.11, wL: 0.06, gap: 0.24, dep: 0.3, th: 0.036, st: 2, pw: 1.3 }, face: FIN.graph, side: FIN.graphD, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.88, lugs: 5, hub: 0.3 },
+  // r6-luxury: עשרה חישורים דקים כהים (מכוניות־על), ועשרים חישורים מלוטשים (סלון ושטח יוקרה)
+  super10: { ar: 0.77, lip: 0.91, tyre: 'sport', sp: { n: 10, kind: 'single', wH: 0.058, wL: 0.07, dep: 0.3, th: 0.036, st: 2, pw: 1.3 }, face: FIN.gun, side: FIN.gunD, bev: FIN.mach, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.88, lugs: 5, hub: 0.2 },
+  lux20: { ar: 0.75, lip: 0.86, tyre: 'road', sp: { n: 20, kind: 'single', wH: 0.026, wL: 0.036, dep: 0.16, th: 0.028, st: 1, pw: 1.5 }, face: FIN.mach, side: FIN.silverD, lipF: FIN.mach, cap: FIN.silver, ring: FIN.mach, disc: 0.78, lugs: 5, hub: 0.24 },
   offroad: { ar: 0.56, lip: 0.7, tyre: 'at', sp: { n: 6, kind: 'single', wH: 0.17, wL: 0.19, dep: 0.16, th: 0.045, bw: 0.012, bd: 0.012, st: 1, pw: 1 }, face: FIN.gun, side: FIN.gunD, bev: FIN.mach, lipF: FIN.gun, cap: FIN.black, ring: FIN.gun, disc: 0.78, lugs: 6, hub: 0.44, lock: 12 },
   aero: { ar: 0.73, lip: 0.84, tyre: 'road', cover: 'aero', lipF: FIN.aeroL, lugs: 5 },
   steel: { ar: 0.57, lip: 0.7, tyre: 'classic', cover: 'steel', lipF: FIN.white, lugs: 5 },

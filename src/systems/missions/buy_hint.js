@@ -7,7 +7,7 @@
 // בלי עבודה בכל פריים — רק באירוע ובטיימר שלו.
 // לא ממליצים על מה שלא נכנס למשחק (הכללים הקבועים: קולנוע/תאטרון/הופעות, איצטדיונים) — גם אם קיים בנתונים
 const BANNED = /קולנוע|תאטרון|תיאטרון|הופע|איצטדיון|אצטדיון|cinema|theat|stadium|concert/i;
-const WHERE = { vehicle: 'בטלפון ← מוסך ← רכבים', upgrade: 'בטלפון ← מוסך', business: 'בטלפון ← נכסים' };
+const WHERE = { vehicle: 'בטלפון ← מוסך ← רכבים', upgrade: 'בטלפון ← מוסך', business: 'קונים במקום או בבנק (טלפון ← נכסים)' };
 const ICON = { vehicle: 'coin', upgrade: 'upgrades', business: 'home' };
 const ORDER = {
   job: ['vehicle', 'upgrade', 'business'],

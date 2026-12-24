@@ -17,11 +17,11 @@ export function setRoadData(d) { DATA.steps = (d && d.steps) || {}; DATA.jam = (
 const LULL = 26, CALM = 7, EARLY = 0.12; // שניות שקט עד שמקדימים · רווח לפני קטע שהגיע זמנו · התחלת נסיעה
 const JAM = 20, STILL = 34; // שניות בפקק עד שהתנועה מידלדלת · שקט בעמידה עד שמישהו מדבר
 const lullOf = (R) => R.spec.gap || LULL;
-// דרך ארוכה או נהג איטי: מפזרים את מה שנשאר עד הסוף (26–37 שנ' בין קטע לקטע), ולא מסיימים הכול בחצי הדרך
+// דרך ארוכה או נהג איטי: מפזרים את מה שנשאר עד הסוף (26–48 שנ' בין קטע לקטע), ולא מסיימים הכול בחצי הדרך
 function spread(R, a, sec) {
   if (R.spec.gap) return R.spec.gap;
   let n = 0; for (const x of R.beats) if (!x.done && !x.b.on && x.b.sec == null && (!x.b.phase || x.b.phase === a.phase)) n++;
-  return Math.max(LULL, Math.min(37, sec / (n + 1) - 6));
+  return Math.max(LULL, Math.min(48, sec / (n + 1) - 6));
 }
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const clock = (E) => E.tod();
@@ -165,7 +165,7 @@ export const HOOKS = {
       if (!a || !a.target || a.intro || !p.vid || a.need) return null;
       if (legKey(a) !== R.leg) { const was = R.leg; if (D(p, a.target) < 120 && !was) return null; newLeg(R, M, E, a, p); }
       // קפיצה (G — דלג): מה שהיה אמור להיאמר בדרך שדילגו עליה — לא נערם בסוף. האחרון נשאר
-      if (R.at && D(R.at, p) > 200) { const k = 1 - (D(p, R.to) * 1.15) / (R.d0 || 1), past = R.beats.filter((x) => !x.done && x.b.at != null && (!x.b.phase || x.b.phase === a.phase) && x.b.at < k); for (const x of past.slice(0, -1)) x.done = true; if (R.fork) R.fork.done = true; if (R.live) { TAIL.add({ S: R.live.S, E, t: 100 }); R.live = null; } route(R, E, p); }
+      if (R.at && D(R.at, p) > 200) { route(R, E, p); const k = 1 - R.left / (R.d0 || 1), past = R.beats.filter((x) => !x.done && x.b.at != null && (!x.b.phase || x.b.phase === a.phase) && x.b.at < k); for (const x of past.slice(0, -1)) x.done = true; if (R.fork) R.fork.done = true; if (R.live) { TAIL.add({ S: R.live.S, E, t: 100 }); R.live = null; } }
       R.at = { x: p.x, z: p.z };
       follow(R, E, p, step);
       R.avg = (R.avg ?? 12) + (Math.min(30, Math.abs(p.speed || 0)) - (R.avg ?? 12)) * Math.min(1, step / 25); // מהירות ממוצעת בחצי הדקה האחרונה, כולל עמידה
@@ -180,10 +180,10 @@ export const HOOKS = {
         const b = x.b;
         if (x.done || b.on || b.sec != null) continue;
         if (b.phase && b.phase !== a.phase) continue;
-        if (still && (b.show || b.fork)) break; // אירוע שרואים — רק כשנוסעים
+        if (still && (b.show || b.fork)) continue; // אירוע שרואים — רק כשנוסעים. הוא מחכה, והשיחות שאחריו לא
         if (cops && (b.show || b.fork || b.clear)) continue; // כוכב אחד (רמזור אדום): האירוע מחכה, והשיחות שאחריו ממשיכות (קודם — 103 שנ' שתיקה ב-m12). clear — שורה שאומרת שהמשטרה כבר הלכה
         if (!fits(b, E, M)) continue;
-        const due = prog >= (b.at ?? EARLY) ? (b.show && talking) || R.quiet >= (b.calm ?? CALM) : R.quiet >= lull; // אירוע יוצא לדרך גם באמצע שיחה: עד שרואים אותו היא נגמרת (m01)
+        const due = prog >= (b.at ?? EARLY) ? (b.show && talking) || R.quiet >= (b.calm ?? CALM) : R.quiet >= (b.hold ? 50 : lull); // hold — שורה לסוף הדרך, לא מקדימים אותה סתם. אירוע יוצא לדרך גם באמצע שיחה: עד שרואים אותו היא נגמרת (m01)
         if (!due) break; // לפי הסדר
         if (talking && !b.show) break;
         if (b.fork) { x.done = true; SAID.add(idOf(b)); const f = b.fork, pt = {}; for (const k of ['a', 'b']) pt[k] = f[k] && E.place(f[k].near || { x: f[k].x, z: f[k].z }, 'road'); R.fork = { spec: { ...f, kind: b.kind }, pt, done: false }; if (f.ask) say(M, E, b, f.ask); if (SHOWS.fork_sign) { try { R.fork.show = SHOWS.fork_sign({ E, M, R, ahead: (m, off) => aheadOf(R, m, off) }, f); if (R.fork.show) TAIL.add({ S: R.fork.show, E, t: -200 }); } catch { /* */ } } break; }

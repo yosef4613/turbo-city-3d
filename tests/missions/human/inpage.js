@@ -224,7 +224,8 @@ window.__mkH = (net) => {
     }
     return ret('timeout');
   }
-  const look = (tx, tz, n = 40) => { mouseHold(true); for (let i = 0; i < n; i += 4) { const p = P.position(), dy = wrap(hd(tx - p.x, tz - p.z) - camYaw()); mouse(dy / 0.0028 * 0.4, 0); T.step(4); } mouseHold(false); };
+  // המצלמה המצוירת מפגרת אחרי הסיבוב (החלקה לפי פריימים): מסובבים, מחכים לה בפריימים בודדים, ואז מתקנים — אחרת מסתובבים יותר מדי
+  const look = (tx, tz, n = 40) => { mouseHold(true); for (let i = 0; i < n; i += 14) { const p = P.position(), dy = wrap(hd(tx - p.x, tz - p.z) - camYaw()); mouse(dy / 0.0028 * 0.95, 0); for (let k = 0; k < 14; k++) T.step(1); } mouseHold(false); };
 
   // המסלול על הכבישים, בהיסט לנתיב הימני
   function road(a, b) {

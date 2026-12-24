@@ -71,7 +71,8 @@ export function goblet(B, x, y, z, c, s = 1) { B.lathe(x, y, z, [[0.032 * s, 0],
 export function challah(B, x, y, z, ry = 0) { B.at(x, y, z, ry); for (let i = 0; i < 4; i++) B.soft(0.075, 0.07 - Math.abs(i - 1.5) * 0.012, 0.11 - Math.abs(i - 1.5) * 0.02, -0.1 + i * 0.066, 0.005, 0, i % 2 ? 0xb5742e : 0xc4853a, S.leather, 0.03, 0.01); B.pop(); }
 export function plate(B, x, y, z, r = 0.13, rim = 0x3f6fa8) { B.lathe(x, y, z, [[r * 0.6, 0.002], [r, 0.016, rim], [r * 0.92, 0.017, 0xfbfaf6], [0, 0.008]], 9, 0xfbfaf6, S.carpaint); }
 // מפה לבנה עם שוליים רקומים שנופלת מהשולחן, פמוטים, גביע, חלות מכוסות וצלחות. h — גובה פני השולחן
-export function shabbat(B, w, d, h, t) {
+// plates: false — הצלחות של יוסף (house8/keep8.js) במקום הרגילות
+export function shabbat(B, w, d, h, t, { plates = true } = {}) {
   const drop = 0.2, o = 0.02, white = 0xf8f6f0, trim = t >= 7 ? GOLD : 0x4a6fa8, silver = t >= 8 ? GOLD : SILVER;
   b0(B, w + o * 2, 0.008, d + o * 2, 0, h, 0, white, K.fabric, SB);
   // השוליים: קפלים — לוחות צרים בזווית מתחלפת
@@ -96,7 +97,7 @@ export function shabbat(B, w, d, h, t) {
   b0(B, 0.42, 0.014, 0.26, hx, y, hz, 0x9a6a3c, K.wood, SB); challah(B, hx, y + 0.014, hz + 0.05);
   B.soft(0.3, 0.085, 0.13, hx, y + 0.014, hz - 0.055, t >= 7 ? 0x23306a : 0x7c2430, K.fabric, 0.05); B.box(0.18, 0.002, 0.03, hx, y + 0.1, hz - 0.055, GOLD, K.fabric);
   // צלחות מול הכיסאות
-  if (!sm) { const n = Math.max(1, Math.round(w / 0.75)); for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const px = -w / 2 + (w * (i + 0.5)) / n; plate(B, px, y, s * (d / 2 - 0.16), 0.115, trim); if (t >= 5) goblet(B, px + 0.15, y, s * (d / 2 - 0.2), t >= 8 ? GOLD : 0xcfe0e6, 0.7); } }
+  if (!sm) { const n = Math.max(1, Math.round(w / 0.75)); for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const px = -w / 2 + (w * (i + 0.5)) / n; if (plates) plate(B, px, y, s * (d / 2 - 0.16), 0.115, trim); if (t >= 5) goblet(B, px + 0.15, y, s * (d / 2 - 0.2), t >= 8 ? GOLD : 0xcfe0e6, 0.7); } }
 }
 
 // ---------- כלי מטבח ----------

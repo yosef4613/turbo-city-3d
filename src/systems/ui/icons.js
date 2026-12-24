@@ -4,6 +4,7 @@
 import { hiCanvas, mix } from './dom.js';
 
 export const ICONS = {
+  door: [['p', 'M6 21V3h12v18M3.5 21h17'], ['c', 14.5, 12.5, 1]],
   // מהמחצבה (028 · PI)
   missions: [['p', 'M9 4h6l1 2h3v14H5V6h3z'], ['p', 'M9 13l2 2 4-4']],
   map: [['p', 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z'], ['p', 'M9 4v14M15 6v14']],

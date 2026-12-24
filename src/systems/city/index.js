@@ -6,6 +6,7 @@
 import { colBox } from '../../shared/boxes.js';
 import * as THREE from 'three';
 import { PADS, padLift, slabLift } from '../../shared/pads.js';
+import { driveLift } from '../../shared/villa_cars.js';
 import createGraph from 'ngraph.graph';
 import { aStar } from 'ngraph.path';
 import { MeshBVH } from 'three-mesh-bvh';
@@ -138,6 +139,7 @@ export default function create() {
   let insideSave = null; // מה שנקנה בעסקים (city/inside)
   let roomsSave = null; // פנים המבנים (rooms): השמירה, אם נטענה לפני שנבנו
   let SEE = null;
+  let terminalSave = null; // הטרמינל: מה שנקנה בחנויות שלו (אם נטען לפני שנבנה)
   let mallSave = null; // הקניון: התיק מהשמירה, אם נטען לפני שהקניון נבנה
   let rockslide = null, rsForce = null; // מפולת הסלעים בגבעות (פרק 3): לפי המשימות; ‎?rockslide=1|0 — בכוח
   let ng = null, finder = null, edgeByPair = null;
@@ -488,7 +490,8 @@ export default function create() {
         let g = w.raycastGround(x, z);
         if (!Number.isFinite(g)) g = w.heightAt(x, z);
         const d = Number.isFinite(g) ? surface.lift(x, z, g) : null;
-        if (d != null) return PADS.size ? Math.max(d, padLift(x, z, (a, b) => w.heightAt(a, b))) : d; // חצרות המוסך והמטה — רשת משלהן
+        const dl = driveLift(x, z); // השבילים של הבתים באי הדקל (נבנים מחוץ לאריחים — ה-Worker לא מכיר אותם)
+        if (d != null) return dl > 0 ? Math.max(d, dl) : PADS.size ? Math.max(d, padLift(x, z, (a, b) => w.heightAt(a, b))) : d; // חצרות המוסך והמטה — רשת משלהן
       }
       const R = 16, x0 = Math.floor((x - R) / CELL), x1 = Math.floor((x + R) / CELL), z0 = Math.floor((z - R) / CELL), z1 = Math.floor((z + R) / CELL);
       let walk = false, bank = 0;
@@ -506,7 +509,7 @@ export default function create() {
       if (net.FP && net.FP.yAt(x, z, h + ROAD_LIFT) != null) return ROAD_LIFT;
       if (!walk && bank > 0) return bank; // על הסוללה שבגב המדרכה — הנעליים על השיפוע
       if (walk || (net.WK && net.WK.yAt(x, z, h + ROAD_LIFT + CURB_H, 1e-3) != null)) return ROAD_LIFT + CURB_H;
-      const up = Math.max((areaLift ||= surfaceLift(world))(x, z), slabLift(x, z, h));
+      const up = Math.max((areaLift ||= surfaceLift(world))(x, z), slabLift(x, z, h), driveLift(x, z));
       return PADS.size ? Math.max(up, padLift(x, z, (a, b) => ctx.api('world').heightAt(a, b))) : up; // חצרות המוסך והמטה
     },
     surfaceRev: () => (surface ? surface.rev() : 0), // עולה כשמגיע משטח חדש — מי שעומד במקום מודד שוב
@@ -639,10 +642,16 @@ export default function create() {
     // גרסה 2 — החנויות של העיר (shops.js): המותג הקבוע של כל בניין, לשלט, לתפריט/לשם ולמפה.
     // shops() → [{ bid, brand, name, kind, place, district, x, z, biz, sign }] · shopAt(x, z, r=40) → החנות הקרובה או null
     // מכוניות חונות: כמה מקומות, כמה תפוסים עכשיו וכמה הפכו לרכב אמיתי
+    // (r6-bikes) מתקן אופניים עם זוג פנוי ליד (x, z) · לקיחה: מחזיר את מזהה הרכב החדש · list — לבדיקות
+    bikeRackNear: (x, z, r = 2) => (props && props.bikeRacks ? props.bikeRacks.near(x, z, r) : null),
+    bikeRackTake: (i) => (props && props.bikeRacks ? props.bikeRacks.take(ctx.api('vehicles'), i) : null),
+    bikeRacks: () => (props && props.bikeRacks ? props.bikeRacks.list() : []),
     parkedCars: () => (props && props.parked ? { ...props.parked.count(), ...props.parked.st } : null),
     // מה עומד ברחוב (לבדיקות — tests/city/door_strips.mjs): עמודים, מדחנים, ספסלים, פחים, תמרורים… ועצים
     streetItems: () => ({ moved: props ? props.doorMoves : [], items: props ? props.breakables.map((b) => ({ id: b.id, kind: b.kind, x: b.x, z: b.z, r: b.r })) : [], trees: ((world && world.props && world.props.trees) || []).map((t) => [t[0], t[1], t[2]]), billboards: ((world && world.props && world.props.billboards) || []).map((t) => [t.x, t.z]) }),
     parkedClear: (pts, r) => (props && props.parked && props.parked.keepClear ? props.parked.keepClear(pts, r) : 0),
+    /** השלטים "בבעלות טורבו": אילו נכסים בבעלות (economy). מחזיר כמה שלטים רואים, או null כשאין עיר */
+    ownerSigns: (ids) => (props && props.ownerSigns ? props.ownerSigns(ids) : null),
     parkedSlots: () => (props && props.parked ? props.parked.slots : []),
     shops() {
       const face = new Map();
@@ -1322,6 +1331,13 @@ export default function create() {
     if (props && props.setLampQuality) props.setLampQuality(lq[0], lq[1]);
   }
 
+  // (r6-bikes) אופניים שנלקחו מהמתקן: מתמלא שוב כשהשחקן רחוק
+  function stepRacks(V) {
+    const P = ctx.api('player');
+    const q = P && ((P.positionInto && P.positionInto(pkPos)) || (P.position && P.position()));
+    if (q) props.bikeRacks.step(V, q, P.lastVehicle ? P.lastVehicle() : null);
+  }
+
   // (r4-gfx-streets) מכוניות חונות (street/parked.js): מתחלפות ברכב אמיתי לפני פגיעה או כשעומדים לידן, ומתמלאות לפי השעה
   const pkArg = { V: null, vlist: null, pos: null, foot: false, hour: 12 }, pkPos = {};
   function stepParked(V, list) {
@@ -1438,6 +1454,7 @@ export default function create() {
       lm = await sliced(buildLandmarksSteps(world, env));
       await breathe();
       lm = await sliced((await import('./airport/index.js')).withAirportSteps(lm, { world, env, ctx })); // שדה התעופה החי (סבב 3)
+      if (terminalSave && lm?.airport?.terminal?.load) lm.airport.terminal.load(terminalSave);
       await breathe();
       lm = (await import('./brands/index.js')).withBrands(lm, { world, env, ctx }); // המותגים: ספורט, שלטים, עטיפות (סבב 4)
       await breathe();
@@ -1580,6 +1597,7 @@ export default function create() {
         const list = typeof V.listInto === 'function' ? V.listInto(vlist) : V.list();
         if (Array.isArray(list) && list.length) props.hits(list);
         stepParked(V, Array.isArray(list) ? list : []);
+        if (props.bikeRacks && tick % 30 === 0) stepRacks(V);
       }
     },
     frame() {
@@ -1631,8 +1649,8 @@ export default function create() {
         if (M) M.add('city.landmarks', performance.now() - tm);
       }
     },
-    save: () => ({ ...(props ? { broken: props.save() } : {}), ...(lm && lm.mall ? { mall: lm.mall.save() } : {}), ...(lm && lm.rooms ? { rooms: lm.rooms.save() } : roomsSave ? { rooms: roomsSave } : {}), ...(lm && lm.inside ? { inside: lm.inside.save() } : insideSave ? { inside: insideSave } : {}) }),
-    load(slice) { if (props && slice && slice.broken) props.restore(slice.broken); if (slice && slice.mall) { if (lm && lm.mall) lm.mall.load(slice.mall); else mallSave = slice.mall; } if (slice && slice.rooms) { if (lm && lm.rooms) lm.rooms.load(slice.rooms); else roomsSave = slice.rooms; } if (slice && slice.inside) { if (lm && lm.inside) lm.inside.load(slice.inside); else insideSave = slice.inside; } },
+    save: () => ({ ...(props ? { broken: props.save() } : {}), ...(lm?.airport?.terminal?.save ? { terminal: lm.airport.terminal.save() } : terminalSave ? { terminal: terminalSave } : {}), ...(lm && lm.mall ? { mall: lm.mall.save() } : {}), ...(lm && lm.rooms ? { rooms: lm.rooms.save() } : roomsSave ? { rooms: roomsSave } : {}), ...(lm && lm.inside ? { inside: lm.inside.save() } : insideSave ? { inside: insideSave } : {}) }),
+    load(slice) { if (props && slice && slice.broken) props.restore(slice.broken); if (lm?.airport?.terminal?.load) lm.airport.terminal.load(slice && slice.terminal); else terminalSave = (slice && slice.terminal) || null; if (lm && lm.mall) lm.mall.load((slice && slice.mall) || { bag: [] }); else mallSave = (slice && slice.mall) || null; /* שמירה בלי תיק — בלי הקניות של המשחק הקודם */ if (slice && slice.rooms) { if (lm && lm.rooms) lm.rooms.load(slice.rooms); else roomsSave = slice.rooms; } if (lm && lm.inside) lm.inside.load((slice && slice.inside) || { bag: [] }); else insideSave = (slice && slice.inside) || null; },
     snapshot() {
       if (fb) return { ...fb.snapshot(), mode: 'fallback-grid' };
       const c = props.count();

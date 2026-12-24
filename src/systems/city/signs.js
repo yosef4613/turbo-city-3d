@@ -240,7 +240,17 @@ export class SignBoard {
     it.hidden = true;
     if (!this.mesh) return;
     const P = this.mesh.geometry.attributes.position.array, a = it.start * 3;
+    if (it.toggle && !it.pos) it.pos = P.slice(a, a + it.count * 3); // שלט שחוזר (בבעלות טורבו)
     for (let k = 1; k < it.count; k++) { P[a + k * 3] = P[a]; P[a + k * 3 + 1] = P[a + 1]; P[a + k * 3 + 2] = P[a + 2]; }
-    this.mesh.geometry.attributes.position.needsUpdate = true;
+    this.moved(it);
   }
+  /** החזרת שלט מוסתר שנרשם עם toggle */
+  show(it) {
+    it.hidden = false;
+    if (!this.mesh || !it.pos) return;
+    this.mesh.geometry.attributes.position.array.set(it.pos, it.start * 3);
+    this.moved(it);
+  }
+  // רק הקודקודים של השלט עולים לכרטיס, לא כל הרשת
+  moved(it) { const at = this.mesh.geometry.attributes.position; at.addUpdateRange(it.start * 3, it.count * 3); at.needsUpdate = true; }
 }

@@ -389,6 +389,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
       title: 'מודיעין · איך אפשר לעזור?', opts: [
         { label: 'מה הטיסה הבאה?', run: () => toast('הטיסה הבאה: ' + flightLine(nextOf(() => true)), 'plane', 5200) },
         { label: 'מה יש בטרמינל?', run: () => toast("צ'ק-אין לפני הבידוק · אחריו: דיוטי פרי, חנויות, מתחם המזון (מזרח), חדר תפילה ושירותים (מערב), טרקלין, ושערים 1–8 מול החלונות", 'map', 7000) },
+        { label: 'חברת התעופה "טורבו אוויר" — לקנות או לנהל', run: () => call('ui', 'openPhone', 'bizinfo', { id: 'co_air', title: 'טורבו אוויר' }) },
         { label: 'איפה חדר התפילה?', run: () => toast('אחרי הבידוק, פונים מערבה (שמאלה) — ליד שירותים ופינת הילדים', 'map', 4500) },
       ],
     }));
@@ -674,6 +675,9 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     }),
     board: (kind = 'dep', n = 8) => (T ? T.board.rows(nowMin(), kind, n) : []),
     bought: () => bought.slice(),
+    shopName: (id) => [...SHOPS, ...FOOD, CAFE, HOTEL].find((s) => s && s.id === id)?.name || (id === 'lounge' ? 'טרקלין עסקים' : null),
+    save: () => ({ bag: bought.slice(-200) }),
+    load(s) { bought.length = 0; for (const it of (s && Array.isArray(s.bag) ? s.bag : [])) if (it && it.item) bought.push({ shop: String(it.shop || ''), item: String(it.item), price: Number(it.price) || 0 }); },
     // ---- צד הנחיתה ----
     arrivals: () => A,
     level: () => (T ? T.walker.st.lv : null),

@@ -5,7 +5,7 @@
 // קיצורים: K.back(x, fn) — צמוד לקיר האחורי · K.left(z, fn) / K.right(z, fn) — צמוד לקיר שמאל/ימין (פונה פנימה).
 // כל חלק דואג לבד להתנגשות, לצל המגע על הרצפה ולהצללה. ראו docs/v2/gfx_inside1.md — "איך מוסיפים עסק".
 import { S } from './material.js';
-import { goodsUV, ROW_LEN, ROW_H, ROW_W, rng } from './goods.js';
+import { goodsUV, ROW_LEN, ROW_H, ROW_W, rng, singles } from './goods.js';
 import { shade, rgb, mixc } from './geom.js';
 export { S, shade, mixc, rng };
 
@@ -17,13 +17,13 @@ export const COL = {
 const ROW_M = 0.375; // גובה שורת סחורה במטרים (96 פיקסל)
 
 export function createKit({ geo, glass, map, labels, y2 = 0 }) {
-  const segs = [], boxes = [], spots = [], doors = [], services = [], blobs = [];
+  const segs = [], boxes = [], spots = [], doors = [], services = [], blobs = [], counters = [], steams = [];
   const st = []; let F = { W: 10, D: 10, H: 4, lv: 0, clip: null, tag: 'room', seed: 1 };
   let R = rng(7);
   const rect = (x0, z0, x1, z1) => { const p = [geo.pt(x0, z0), geo.pt(x1, z0), geo.pt(x1, z1), geo.pt(x0, z1)]; const xs = p.map((q) => q[0]), zs = p.map((q) => q[1]); return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]; };
 
   const K = {
-    geo, glass, map, labels, segs, boxes, spots, doors, services, S, COL,
+    geo, glass, map, labels, segs, boxes, spots, doors, services, counters, steams, S, COL,
     get F() { return F; }, get W() { return F.W; }, get D() { return F.D; }, get H() { return F.H; }, rnd: () => R(),
     // ---------- מסגרות ----------
     /** מסגרת של חדר: מקור באמצע הדלת. o: {W, D, H, lv, tag, y, clip:false} */
@@ -107,9 +107,11 @@ export function createKit({ geo, glass, map, labels, y2 = 0 }) {
     /** פס לד זוהר (מתחת למדף, מאחורי דלפק) */
     led(x0, y, z, x1, c = COL.led, e = 0.8) { geo.box(x0, y, z - 0.012, x1, y + 0.025, z + 0.012, c, S.glow, { e: e * 255 }); },
     // ---------- סחורה ----------
-    /** שורת סחורה על מדף: מ-x0 עד x1, על גובה y, החזית ב-z (פונה ל-‎-z); עומק ד = גוף מאחור. sc — קנה מידה */
+    /** שורת סחורה על מדף: מ-x0 עד x1, על גובה y, החזית ב-z (פונה ל-‎-z); עומק ד = גוף מאחור. sc — קנה מידה.
+     *  '@school|cleankit' — מוצרים בודדים (goods.js · SINGLE) זה ליד זה, בקבוצות לפי הסדר */
     row(name, x0, x1, y, z, o = {}) {
       const sc = o.sc || 1, hM = ROW_M * sc, L = x1 - x0; if (L < 0.08) return;
+      if (typeof name === 'string' && name[0] === '@') { singles(K, name.slice(1).split('|'), x0, x1, y, z, sc, { glow: o.glow, tint: o.tint, ao: 1 }); return; }
       const len = ROW_LEN * sc; let x = x1, u = o.u == null ? R() * 0.5 : o.u;
       const names = Array.isArray(name) ? name : [name];
       while (x > x0 + 0.02) {
@@ -167,8 +169,10 @@ export function createKit({ geo, glass, map, labels, y2 = 0 }) {
       if (o.till !== 0) K.till(o.till == null ? w * 0.28 : o.till, h + 0.05, 0.02);
       K.solid(-w / 2 - 0.04, -d / 2 - 0.05, w / 2 + 0.04, d / 2 + 0.03, h);
       if (o.worker !== 0) K.person(o.wx || 0, d / 2 + 0.42, { kind: 'worker', act: 'serve' });
-      K.service(0, -d / 2 - 0.75, o.r || Math.max(2.2, w * 0.6 + 0.6), null, [0, 0]);
+      K.service(0, -d / 2 - 0.75, o.r || Math.max(2.2, w * 0.6 + 0.6), null, [0, 0]); { const p = geo.pt(0, 0); counters.push({ x: p[0], z: p[1], rot: geo.rot(), w, d }); }
     },
+    /** אדים עולים (קומקום, סיר, קיטור): owner.js. big — מתחזק בזמן פעולה */
+    steam(x, y, z, s = 0.1, big = false) { const p = geo.pt(x, z); steams.push({ x: p[0], y: geo.y0() + y, z: p[1], s, big }); },
     till(x, y, z = 0) { geo.box(x - 0.17, y, z - 0.13, x + 0.17, y + 0.09, z + 0.15, COL.dark, S.gloss); geo.box(x - 0.16, y + 0.13, z - 0.02, x + 0.16, y + 0.36, z + 0.01, COL.black, S.gloss); K.at(x, z + 0.012, Math.PI, () => K.card('screen', 0, y + 0.145, 0, 0.29, 0.2, { glow: 0.6 })); geo.box(x - 0.02, y + 0.08, z - 0.03, x + 0.02, y + 0.14, z + 0.02, COL.steel, S.metal); geo.box(x - 0.36, y, z - 0.18, x - 0.27, y + 0.03, z - 0.02, COL.black, S.gloss); },
     /** נקודת שירות ("F — …"): ממערכת החדר לעולם */
     service(x, z, r = 2.4, id = null, counter = null) { const p = geo.pt(x, z), c = counter && geo.pt(counter[0], counter[1]); services.push({ x: p[0], z: p[1], r, id: id || F.tag, tag: F.tag, lv: F.lv, cx: c ? c[0] : null, cz: c ? c[1] : null }); },

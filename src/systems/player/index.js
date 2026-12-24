@@ -10,6 +10,8 @@ import { takePrebuilt } from '../../core/prebuild.js';
 import { buildCharacter, characterSteps, prepHumans, YOSEF } from './character.js';
 import { createWardrobe } from './wardrobe.js';
 import { closetMenu } from './wardrobe_menu.js';
+import { createBag, bagMenu } from './bag.js'; // התיק שקנה: ביד, על הגב או בתא המטען
+import { belongings } from '../../shared/belongings.js';
 import { offload } from '../../core/interior_offload.js';
 import { breathe } from '../../core/interior_loader.js';
 import { createSurface } from './surface.js'; // גובה המשטח שרואים (מדרכה, כביש, רחבה) מעל הגובה הפיזי — שהנעליים לא יהיו קבורות
@@ -82,6 +84,7 @@ export default function createPlayer() {
   let envTex = null, envCheck = 0;
   let crewed = false; // false | true | 'helm' — יוסף על סיפון של סירה שמישהו אחר נוהג בה (api.setCrewed)
   let pup = null; // r3-interior-cam: יוסף בתוך מבנה (api.puppet)
+  let bag = null;
   let onePass = null; // החומר האחד של יוסף בתוך מבנים (3 קריאות → 1)
   const matOf = () => char.material;
   const reAdd = (e) => { if (e.id === 'render') ctx.api('render').add(root); };
@@ -281,6 +284,17 @@ export default function createPlayer() {
   }
 
   const isBoat = (v) => { const sp = v && V().spec(v.type); return !!sp && sp.kind === 'boat'; };
+  // r5-boats: סירה גדולה — המרכז שלה רחוק מהמזח (יאכטה 18 מ' — 9 מ' ויותר): הקרובה שהדופן שלה עד 2.4 מ' מיוסף
+  function boatBeside() {
+    let best = null, bd = 2.4;
+    for (const o of V().list()) {
+      if (o.driver !== 'none' || (V().isLocked && V().isLocked(o.id)) || (o.x - foot.x) ** 2 + (o.z - foot.z) ** 2 > 225 || !isBoat(o)) continue;
+      const sp = V().spec(o.type), c = Math.cos(o.heading), s = Math.sin(o.heading), dx = foot.x - o.x, dz = foot.z - o.z;
+      const d = Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - sp.w / 2), Math.max(0, Math.abs(-dx * s + dz * c) - sp.len / 2));
+      if (d < bd) { bd = d; best = o.id; }
+    }
+    return best;
+  }
   // יבשה (חוף/מזח) — הקרקע (כולל סיפון/מזח) לא מתחת למים
   const dry = (x, z, y) => ground(x, z, y) > (W().waterLevel() || 0) + 0.05; // (r4-bridges) y — גובה הסירה: סיפון שמעליה הוא לא חוף
   // נקודת יבשה ליד הסירה (עד 9 מ' מהדופן) — לשם יורדים. אין — null
@@ -288,11 +302,13 @@ export default function createPlayer() {
   const PIER_UP = 1.4;
   function landNear(v) {
     const top = v.y + PIER_UP;
-    for (let r = 1.5; r <= 10; r += 0.75) {
+    const sp = specOf(v.type) || { len: 6 }, c = Math.cos(v.heading), s = Math.sin(v.heading), far = Math.max(10, sp.len / 2 + 2.6); // r6-moored: יאכטה ארוכה שהחרטום שלה אל הרציף
+    for (let r = 1.5; r <= far; r += 0.75) {
       let best = null;
       for (let k = 0; k < 24; k++) {
         const a = v.heading + (k / 24) * Math.PI * 2;
         const x = v.x + Math.cos(a) * r, z = v.z + Math.sin(a) * r;
+        if (r > 10 && Math.abs((x - v.x) * c + (z - v.z) * s) > sp.w / 2 + 2.6) continue;
         if (dry(x, z, top)) { const d = Math.hypot(x - v.x, z - v.z); if (!best || d < best.d) best = { x, z, d }; }
       }
       if (best) {
@@ -339,6 +355,34 @@ export default function createPlayer() {
     return null;
   }
 
+  // (r6-bikes) מה E יעשה ליד אופניים: {rack: i} — לקחת מהמתקן · {vid} — אופניים שעומדים כאן · null — לא אופניים.
+  // רכב אחר שקרוב יותר (או משימה שמחכה כאן) קודם
+  const enterable = (v) => (v.driver === 'none' || v.driver === 'ai') && !(V().isLocked && V().isLocked(v.id));
+  let bikeAt = 0, bikeShown = false;
+  function bikeOffer() {
+    const C = ctx.api('city');
+    const id = V().nearest(foot.x, foot.z, ENTER_RADIUS, enterable);
+    const v = id ? V().get(id) : null;
+    let dv = 1e9;
+    if (v) { const sp = specOf(v.type); dv = Math.hypot(v.x - foot.x, v.z - foot.z) - (v.type === 'bicycle' || !sp ? 0 : (sp.w || 1.85) / 2); }
+    const r = C.bikeRackNear ? C.bikeRackNear(foot.x, foot.z, 2.2) : null;
+    if (r && Math.abs(r.y - foot.y) < 1.2 && Math.hypot(r.x - foot.x, r.z - foot.z) < dv && !missionHere()) return { rack: r.i };
+    return v && v.type === 'bicycle' ? { vid: id } : null;
+  }
+  function missionHere() {
+    const M = ctx.api('missions'), a = M && M.active ? M.active() : null;
+    if (!a) return false;
+    if (a.scene || a.intro) return true;
+    if (a.needVid) { const u = V().get(a.needVid); if (u && Math.hypot(u.x - foot.x, u.z - foot.z) < 12) return true; }
+    return !!(a.target && Math.hypot(a.target.x - foot.x, a.target.z - foot.z) < 8);
+  }
+  function bikeHint(on) {
+    if (on === bikeShown) return;
+    bikeShown = on;
+    const U = ctx.api('ui');
+    if (U.promptLow) U.promptLow(on ? { keys: ['E'], text: 'לרכוב על האופניים' } : null);
+  }
+
   // כניסה. instant — בלי אנימציה (משימות, טעינה, התחלה)
   function enter(id, instant = false) {
     const v = id && V().get(id);
@@ -356,7 +400,8 @@ export default function createPlayer() {
     pendingExit = false;
     // סירה — עולים ישר (אין דלת, והדרך "מסביב" עוברת במים)
     // דלת חסומה (צמוד לקיר/לרכב) — נכנסים ישר, מהצד השני
-    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo || isBoat(v) || !doorFree(v, geo)) {
+    // (r6-bikes) אופניים: אין דלת — עולים ישר
+    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo || isBoat(v) || v.type === 'bicycle' || !doorFree(v, geo)) {
       state = 'drive';
       approach = null;
       setDoor(V(), id, 0);
@@ -391,8 +436,9 @@ export default function createPlayer() {
       land = landNear(v);
       if (!land) {
         pendingExit = false;
-        if (simT - noExitT > 2) { noExitT = simT; ctx.api('ui').toast('אי אפשר לצאת כאן — התקרב לחוף או למזח', { kind: 'warn', ms: 2500 }); }
-        ctx.emit('player:exit-blocked', { vid: old, reason: 'water' });
+        const ev = { vid: old, reason: 'water', handled: false }; // handled — מערכת אחרת טיפלה (boats: איש המעגן קושר את הסירה במקום שלה)
+        ctx.emit('player:exit-blocked', ev);
+        if (!ev.handled && simT - noExitT > 2) { noExitT = simT; ctx.api('ui').toast('אי אפשר לצאת כאן — התקרב לחוף או למזח', { kind: 'warn', ms: 2500 }); }
         return false;
       }
     }
@@ -410,7 +456,7 @@ export default function createPlayer() {
       foot.x = land.x; foot.z = land.z; foot.heading = headingOf(land.x - v.x, land.z - v.z);
       foot.y = ground(foot.x, foot.z, v.y + PIER_UP);
       setDoor(V(), old, 0);
-    } else if (v && geo && !instant && Math.abs(v.speed) < 2.5) {
+    } else if (v && geo && !instant && v.type !== 'bicycle' && Math.abs(v.speed) < 2.5) {
       state = 'exit';
       seqT = prevSeqT = 0;
       const sp = exitPose(v, 0);
@@ -517,7 +563,7 @@ export default function createPlayer() {
     const sp = specOf(car.type || 'van');
     clearSpot(pose, sp ? sp.len : 4.6);
     const dmg = Number(car.damage) || 0;
-    const id = V().spawn(car.type || 'van', pose, { driver: 'none', color: car.color || undefined, livery: car.livery || undefined, plate: car.plate || undefined });
+    const id = V().spawn(car.type || 'van', pose, { driver: 'none', color: car.color || undefined, livery: car.livery || undefined, plate: car.plate || undefined, custom: car.custom || undefined });
     // רכב הרוס — נטען פגוע קשה אבל נוסע (אחרת הטעינה מתחילה ברכב שלא זז)
     if (id && dmg > 0 && V().setDamage) V().setDamage(id, Math.min(0.85, dmg));
     if (id) lastVid = id;
@@ -810,6 +856,7 @@ export default function createPlayer() {
     return liftK;
   }
   let lastX = 1e9, lastZ = 1e9;
+  const _ped = {};
   function placeCharacter(alpha) {
     const t = simT + alpha / 60, dt = clamp(t - lastBodyT, 0, 0.1);
     lastBodyT = t;
@@ -836,7 +883,10 @@ export default function createPlayer() {
       if (hatted && geo.rigHat === undefined) geo.rigHat = geo.rig && !geo.rig.bar && geo.h < 1.6 ? { ...geo.rig, hipY: geo.rig.hipY - 0.06 } : geo.rig;
       S.rig = hatted ? geo.rigHat : geo.rig;
       let rx = geo.seat.x, ry = geo.seat.y, rz = geo.seat.z, head = 0, gk = 0;
+      S.ped = null;
       if (key === 'sit') {
+        const Va = V(), pd = geo.rig && geo.rig.bar && Va.pedals ? Va.pedals(vid, _ped) : null; // (r6-bikes) רגלים על הדוושות
+        if (pd) { pd.cy = pd.y - geo.seat.y; pd.cz = pd.z - geo.seat.z; pd.ground = -geo.seat.y; S.ped = pd; }
         S.steer = lerp(prevSteerS, steerS, alpha); S.wheel = wheelS * S.steer; S.acc = accS; S.lat = latS;
       } else {
         const st = lerp(prevSeqT, seqT, alpha);
@@ -857,6 +907,7 @@ export default function createPlayer() {
     const up = key === 'foot' && !foot.grounded ? Math.max(0, foot.y - ground(foot.x, foot.z, foot.y)) : 0;
     contact.k = key === 'foot' ? 1 - smooth(0.05, 0.9, up) : key === 'sit' ? 0 : liftShade;
     contact.y = charGroup.position.y - up;
+    bagStep(dt, key, 0);
     const p = body.run(dt);
     if (act.prop) { placeProp(); const b = p.hy - 0.94; if (state === 'foot' && act.k >= 1) { act.prop.position.y += b; act.prop.position.x += p.hx; } }
     const ph2 = body.phoneK() > 0.35;
@@ -864,6 +915,17 @@ export default function createPlayer() {
     if (phone && phone.visible !== ph2) phone.visible = ph2;
     return true;
   }
+
+  // התיק (bag.js): איך היד מחזיקה אותו בפריים הזה
+  const bagIn = { S: null, foot: false, boarding: false, inside: false, speed: 0, seat: 0, act: false, prop: false, swim: false };
+  function bagStep(dt, key, seat) {
+    if (!bag) return;
+    const b = bagIn; b.S = body.S; b.boarding = state === 'enter' && !!approach; b.foot = !!pup || key === 'foot'; b.inside = !!pup; b.speed = pup ? pup.speed : foot.speed; b.seat = seat;
+    b.act = act.k > 0.1 && act.kind !== 'talk'; b.prop = !!act.prop && (!!act.want || act.k > 0.1); b.swim = (act.want && act.kind === 'swim') || !!(pup && pup.pitch);
+    bag.pose(b, dt);
+  }
+  const bagAt = { free: false, x: 0, y: 0, z: 0, vid: null, last: null };
+  const bagOut = { char: null, visible: false, inside: false, floor: 0, dt: 0, camera: null };
 
   // r3-interior-cam: התנוחה והמקום של "הבובה" (יוסף בתוך מבנה) — אותם מחוללים של הליכה/עמידה/ישיבה
   function placePuppet(dt) {
@@ -891,6 +953,7 @@ export default function createPlayer() {
       charGroup.position.copy(_wp.set(q.lx, q.ly + q.seatK * (q.seatH - SEAT.hipH - 0.02), q.lz).applyMatrix4(deck.matrixWorld));
       charGroup.quaternion.copy(_q).multiply(_q2.setFromAxisAngle(UP, -q.lh));
     }
+    bagStep(dt, 'foot', q.seatK);
     body.run(dt);
     if (phone) phone.visible = false;
     return true;
@@ -932,13 +995,17 @@ export default function createPlayer() {
   }
   const wardrobe = createWardrobe(YOSEF, (look) => setLook(look).catch((e) => { ctx.warn('בגדים: ' + (e && e.message)); return false; }));
   api.wardrobe = wardrobe.api;
+  api.belongings = belongings; // תיקים וכלי בית שקנה (shared/belongings.js)
+  api.bag = () => (bag ? bag.debug() : null);
   // הארון בבית (home/house8): outfits() → [{id, name}] של מה שיש לו · outfit() → id · setOutfit(id) → bool
   api.outfits = wardrobe.api.outfits; api.outfit = wardrobe.api.outfit; api.setOutfit = wardrobe.api.setOutfit;
   // הארון בבית: player.openWardrobe() — תפריט של מה שיש לו
   let closet = null;
   api.openWardrobe = (after) => {
     const U = ctx.api('ui'), H = { W: wardrobe.api, buy: () => false, toast: (t) => U.toast(t, { icon: 'info', ms: 2200 }), after: (x, p) => { H.toast(x.name); if (after) after(x, p); }, open(m) { closet = { id: 'closet:' + (++lookSeqMenu), opts: m.opts }; U.choice(closet.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); } };
-    H.open(closetMenu(H)); return true;
+    const m = closetMenu(H);
+    if (belongings.list('bags').length) m.opts.push({ label: 'התיקים שלי', run: () => H.open(bagMenu(H)) });
+    H.open(m); return true;
   };
   let lookSeqMenu = 0;
   const onCloset = (e) => { if (!closet || !e || e.id !== closet.id) return; const c = closet; closet = null; const o = c.opts[e.choice]; if (o) o.run(); };
@@ -954,6 +1021,7 @@ export default function createPlayer() {
       body = createBody(char);
       phone = makePhone(); // נראה בפריים הראשון בלבד (הקומפילציה מראש של render מכירה אותו), ואז מוסתר עד לשיחה
       charGroup.add(char.mesh);
+      bag = createBag({ ctx, group: charGroup });
       ctx.api('render').add(root);
       ctx.on('core:system-fallback', reAdd);
       ctx.on('radio:listening', onListen);
@@ -995,6 +1063,7 @@ export default function createPlayer() {
       act.k = clamp(act.k + (act.want && (state === 'foot' || pup) ? ACTION_RATE[act.kind] || 3 : -3) * dt, 0, 1); // r4-ch34: גם לבובה
       if (!act.want && act.k <= 0) act.kind = null;
       if (act.prop) act.prop.visible = state === 'foot' || !!pup;
+      if (bag) { const b = bagAt; b.free = state === 'foot' && !pup && !act.want && controlEnabled && !cut && !fly && !guided && !hiddenBy; b.x = foot.x; b.y = foot.y; b.z = foot.z; b.vid = state === 'drive' ? vid : null; b.last = lastVid; bag.step(b); }
       if (phones.g >= 0 || phones.on !== phones.shown || phones.shown) stepPhones(dt);
       rescue.update(dt);
       prevSeqT = seqT;
@@ -1138,10 +1207,17 @@ export default function createPlayer() {
           cam.pitch = damp(cam.pitch, -0.2, 0.8, dt);
         }
         if (controlEnabled && use && st0 === 'foot') {
-          const id = V().nearest(foot.x, foot.z, ENTER_RADIUS, (v) => (v.driver === 'none' || v.driver === 'ai') && !(V().isLocked && V().isLocked(v.id)));
-          if (id) enter((V().towedBy && V().towedBy(id)) || id); // רכב שמחובר לגרר לא נכנסים אליו — E לידו מכניס לגרר
+          const o = bikeOffer();
+          let id = o && o.vid;
+          if (o && o.rack != null) id = ctx.api('city').bikeRackTake(o.rack); // הזוג נעלם מהמתקן ואופניים אמיתיים במקומו — באותו צעד
+          if (!id) id = V().nearest(foot.x, foot.z, ENTER_RADIUS, enterable) || boatBeside() || ctx.api('moored').take(foot.x, foot.z, foot.y); // r6-moored: סירה חונה הופכת לרכב כשעולים עליה
+          const lk = id && V().moored ? V().moored(id) : null;
+          if (lk && lk.lock) ctx.api('ui').toast(lk.lock, { kind: 'info', icon: 'anchor', ms: 2600 }); // r5-boats: סירה למכירה / בעבודה
+          else if (id) enter((V().towedBy && V().towedBy(id)) || id); // רכב שמחובר לגרר לא נכנסים אליו — E לידו מכניס לגרר
         }
       }
+      // (r6-bikes) "E — לרכוב על האופניים"
+      if (simT >= bikeAt || state !== 'foot') { bikeAt = simT + 0.12; bikeHint(state === 'foot' && controlEnabled && !guided && !pup && !cut && !fly && !!bikeOffer()); }
       // קטע מצולם
       if (cut) {
         cut.t += dt;
@@ -1160,6 +1236,7 @@ export default function createPlayer() {
       const placed = pup ? placePuppet(real) : placeCharacter(alpha || 0);
       const cm = cameraMode();
       char.mesh.visible = pup ? pup.visible : placed && !(cm === 'hood' && state === 'drive') && !fly && !hiddenBy;
+      if (bag) { const b = bagOut; b.char = char; b.visible = char.mesh.visible; b.inside = !!pup; b.floor = pup ? pup.y : charGroup.position.y; b.dt = real; b.camera = camera; bag.frame(b); }
       // עכבר
       const ms = ctx.input.mouse();
       const active = !!(ms.locked || ms.buttons);
@@ -1178,6 +1255,7 @@ export default function createPlayer() {
       if (v) {
         const c = _car;
         c.obj = vehObj(); c.speed = v.speed; c.vmax = spec ? spec.vmax : 45; c.len = spec ? spec.len : 4.6; c.h = spec ? spec.h : 1.45;
+        c.bike = v.type === 'bicycle';
         c.eyeLocal = geo ? geo.eye : EYE0; c.nitro = tel ? !!tel.nitroOn : false; c.steer = steerS; c.airborne = tel ? tel.onGround === false : false;
         info.car = c;
       } else info.car = null;
@@ -1207,11 +1285,12 @@ export default function createPlayer() {
       // car — הרכב שנוהגים בו, או (ברגל) האחרון שנהגו בו אם הוא קרוב: עם הצבע, הנזק והמקום שלו
       const near = v || (lastVid && V().get(lastVid));
       const st = near && (v || Math.hypot(near.x - p.x, near.z - p.z) < 300) && V().saveState ? V().saveState(near.id) : null;
-      return { mode: api.mode(), x: p.x, y: p.y, z: p.z, heading: p.heading, vtype: v ? v.type : null, cam: camIdx, car: st || null, wear: wardrobe.save() };
+      return { mode: api.mode(), x: p.x, y: p.y, z: p.z, heading: p.heading, vtype: v ? v.type : null, cam: camIdx, car: st || null, wear: wardrobe.save(), own: bag ? bag.save(st ? near.id : null) : null };
     },
     load(s) {
       if (!s) return;
       wardrobe.load(s.wear); // שמירה ישנה בלי wear — הבגדים הרגילים
+      if (bag) bag.clear();
       foot.pace = 1;
       controlEnabled = true; // CH2-C01: שמירה נטענת — השליטה חוזרת (גם אם נטענה באמצע רצף שנעל אותה)
       if (Number.isInteger(s.cam)) camIdx = clamp(s.cam, 0, DRIVE_MODES.length - 1);
@@ -1244,6 +1323,7 @@ export default function createPlayer() {
           else if (!boat) spawnSaved(car, rescue.roadSpot(car.x, car.z, false));
         }
       }
+      if (bag) bag.load(s.own, lastVid); // אחרי הרכב: תיק שהיה בתא המטען — בתא של הרכב שנטען. שמירה ישנה — ריק
     },
     snapshot() {
       const p = position();
@@ -1256,6 +1336,7 @@ export default function createPlayer() {
     dispose() {
       if (canvasEl) canvasEl.removeEventListener('mousedown', onMouseDown);
       if (vid) setDoor(V(), vid, 0);
+      if (bag) { bag.dispose(); bag = null; }
       if (phone) { phone.userData.dispose(); phone.removeFromParent(); phone = null; }
       ctx && ctx.api('render').remove(root);
       if (char) { char.mesh.material = matOf(); char.dispose(); }

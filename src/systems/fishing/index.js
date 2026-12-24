@@ -272,8 +272,9 @@ export default function create() {
     stop() { if (shore && shore.active()) { shore.stop(); return true; } busy = null; return false; },
     state: () => (shore && shore.active() ? shore.state() : { phase: 'idle', spot: null, rod: G.rod, bait: G.bait }),
     busy: () => !!busy,
-    // sea/* תופס את הדיג בזמן שהשחקן דג מהסירה (שלא תיפתח הטלה מהיבשה) — hold(null) משחרר
-    hold(who) { if (who && busy && busy !== who) return false; busy = who || null; return true; },
+    // sea/* תופס את הדיג בזמן שהשחקן דג מהסירה (שלא תיפתח הטלה מהיבשה) — hold(null) משחרר, ורק את מה שהסירה תפסה: דיג מהמזח
+    // שבאמצע ('shore', 'load') נשאר תפוס, אחרת "F לדוג כאן" מופיע מתחת ללוח הדיג
+    hold(who) { if (who) { if (busy && busy !== who) return false; busy = who; } else if (busy !== 'shore' && busy !== 'load') busy = null; return true; },
     // ציוד
     gear: gearApi, ownedItem, shopItem,
     // צידנית, יומן, מכירה

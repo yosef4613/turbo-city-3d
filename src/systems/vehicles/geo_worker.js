@@ -5,12 +5,12 @@
 import { packGeo } from './geo_pack.js';
 
 self.onmessage = (e) => {
-  const { type, lod, style } = e.data || {};
+  const { type, lod, style, custom, key } = e.data || {};
   try {
-    const r = packGeo(type, lod, style);
+    const r = packGeo(type, lod, style, custom || null);
     if (!r) { self.postMessage({ type, lod, ok: false }); return; }
-    self.postMessage({ type, lod, ok: true, G: r.G }, r.tr);
+    self.postMessage({ type, lod, key, ok: true, G: r.G }, r.tr);
   } catch (err) {
-    self.postMessage({ type, lod, ok: false, error: String(err && err.message) });
+    self.postMessage({ type, lod, key, ok: false, error: String(err && err.message) });
   }
 };

@@ -90,7 +90,17 @@ export class RoomGeo {
     if (up) this.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], m, [[x0, z1], [x1, z1], [x1, z0], [x0, z0]], ao);
     else this.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, -1, 0], m, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], ao);
   }
-  build() {
+  /** rects — החדרים [{id, x0, z0, x1, z1}]: מה שחדר אחד צייר בתוך השטח של חדר אחר שייך לשניהם ('#א|ב'), כדי שלא ייעלם כשרואים רק אחד מהם */
+  build(rects = null) {
+    if (rects && rects.length > 1) for (const [id, a] of [...this.rooms]) {
+      const own = rects.find((r) => r.id === id); if (!own) continue; const P = this.p, keep = [], over = new Map(), M = 0.15;
+      for (let i = 0; i < a.length; i += 3) {
+        const x = (P[a[i] * 3] + P[a[i + 1] * 3] + P[a[i + 2] * 3]) / 3, z = (P[a[i] * 3 + 2] + P[a[i + 1] * 3 + 2] + P[a[i + 2] * 3 + 2]) / 3; let k = null;
+        if (x < own.x0 - M || x > own.x1 + M || z < own.z0 - M || z > own.z1 + M) for (const r of rects) if (r !== own && x > r.x0 + M && x < r.x1 - M && z > r.z0 + M && z < r.z1 - M) { k = '#' + id + '|' + r.id; break; }
+        if (!k) keep.push(a[i], a[i + 1], a[i + 2]); else { let b = over.get(k); if (!b) over.set(k, b = []); b.push(a[i], a[i + 1], a[i + 2]); }
+      }
+      if (over.size) { this.rooms.set(id, keep); for (const [k, b] of over) { const c = this.rooms.get(k); if (c) for (const v of b) c.push(v); else this.rooms.set(k, b); } }
+    }
     const g = new THREE.BufferGeometry(), n = this.n;
     g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, n * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(this.no.slice(0, n * 4), 4, true));
@@ -106,10 +116,10 @@ export class RoomGeo {
     let key = '*';
     return {
       geo: g, tris: total / 3,
-      // מציגים רק את החדרים שב-ids (Set) — מעתיקים את האינדקסים שלהם לתחילת המאגר
+      // מציגים רק את החדרים שב-ids (Set), ומה ששייך לשני חדרים ('#א|ב') כשרואים אחד מהם — מעתיקים את האינדקסים שלהם לתחילת המאגר
       show(ids) {
         const k = [...ids].sort().join(','); if (k === key) return false; key = k;
-        let w = 0; for (const [id, [a, len]] of ranges) if (id === '*' || ids.has(id)) { draw.set(all.subarray(a, a + len), w); w += len; }
+        let w = 0; for (const [id, [a, len]] of ranges) if (id === '*' || ids.has(id) || (id[0] === '#' && id.slice(1).split('|').some((q) => ids.has(q)))) { draw.set(all.subarray(a, a + len), w); w += len; }
         ix.clearUpdateRanges(); ix.addUpdateRange(0, w); ix.needsUpdate = true; g.setDrawRange(0, w); return true;
       },
     };

@@ -60,26 +60,59 @@ export function expMat(mat, U) {
   mat.onBeforeCompile = (sh) => { sh.uniforms.uExp = U.uExp; sh.fragmentShader = 'uniform float uExp;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= uExp;'); };
   mat.customProgramCacheKey = () => 'rooms-exp';
 }
-// המסכים החיים של קומה: רק עד 14 מ' ובחדר שרואים, ולכל היותר ציור אחד לפריים
-export function createScreens(defs, U, R0) {
+// המסכים החיים של קומה: רק עד 14 מ' ובחדר שרואים, ולכל היותר ציור אחד לפריים.
+// כל המסכים של הקומה הם רשת אחת וגיליון אחד בכרטיס (קריאת ציור אחת), וכל ציור מעלה רק את התא שלו
+export function createScreens(defs, U, R0, getRenderer) {
   let R = R0;
   const list = defs.map((d) => {
     const cv = document.createElement('canvas'); cv.width = d.px; cv.height = Math.max(16, Math.round((d.px * d.h) / d.w));
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
-    const mat = new THREE.MeshBasicMaterial({ map: tex, color: d.round ? 0xffffff : 0xffffff, transparent: false, alphaTest: d.round ? 0.5 : 0 }); mat.color.setScalar(d.round ? 0.95 : 1.35); mat.fog = false; expMat(mat, U);
-    const me = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), mat); me.position.set(d.x + Math.sin(d.yaw) * 0.006, d.y + d.h / 2, d.z - Math.cos(d.yaw) * 0.006); me.rotation.y = Math.PI - d.yaw; if (d.flat) { me.position.set(d.x, d.y, d.z); me.rotation.set(-Math.PI / 2, -d.yaw, 0, 'YXZ'); } /* (63) מסך שוכב על שולחן: yaw = לאן מסתכל הקורא */ me.name = 'rooms-screen';
-    return { d, cv, g: cv.getContext('2d'), tex, mat, me, next: 0, drawn: false };
+    return { d, cv, g: cv.getContext('2d'), src: new THREE.Texture(cv), x: 0, y: 0, next: 0, drawn: false, on: false };
   });
-  const paint = (q, t) => { try { q.g.save(); q.d.draw(q.g, q.cv.width, q.cv.height, t, R); q.g.restore(); q.tex.needsUpdate = true; q.drawn = true; } catch (e) { if (!q.err) { q.err = true; console.warn('[rooms] מסך', e); } } };
+  if (!list.length) return { list, me: null, setR() {}, update() {}, redraw() {}, dispose() {} };
+  // מדפים: מהגבוה לנמוך
+  const W = list.reduce((n, q) => n + q.cv.width * q.cv.height, 0) > 1.6e6 || list.some((q) => q.cv.width > 1024) ? 2048 : 1024;
+  let x = 0, y = 0, sh = 0;
+  for (const q of [...list].sort((a, b) => b.cv.height - a.cv.height)) { if (x + q.cv.width > W) { x = 0; y += sh + 2; sh = 0; } q.x = x; q.y = y; x += q.cv.width + 2; sh = Math.max(sh, q.cv.height); }
+  const H = y + sh;
+  const tex = new THREE.FramebufferTexture(W, H); tex.colorSpace = THREE.SRGBColorSpace; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.flipY = true;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, alphaTest: 0.5 }); mat.fog = false; expMat(mat, U);
+  const P = [], T = [], C = [], m = new THREE.Matrix4(), e = new THREE.Euler(), v = new THREE.Vector3();
+  for (const q of list) {
+    const d = q.d;
+    if (d.flat) { m.makeRotationFromEuler(e.set(-Math.PI / 2, -d.yaw, 0, 'YXZ')); m.setPosition(d.x, d.y, d.z); } /* (63) מסך שוכב על שולחן: yaw = לאן מסתכל הקורא */
+    else { m.makeRotationY(Math.PI - d.yaw); m.setPosition(d.x + Math.sin(d.yaw) * 0.006, d.y + d.h / 2, d.z - Math.cos(d.yaw) * 0.006); }
+    const u0 = (q.x + 0.5) / W, u1 = (q.x + q.cv.width - 0.5) / W, v1 = 1 - (q.y + 0.5) / H, v0 = 1 - (q.y + q.cv.height - 0.5) / H, b = d.round ? 0.95 : 1.35;
+    for (const [a, c, s, t] of [[-1, -1, u0, v0], [1, -1, u1, v0], [1, 1, u1, v1], [-1, 1, u0, v1]]) { v.set((a * d.w) / 2, (c * d.h) / 2, 0).applyMatrix4(m); P.push(v.x, v.y, v.z); T.push(s, t); C.push(b, b, b); }
+  }
+  const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); ge.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); ge.setIndex(new THREE.BufferAttribute(new Uint16Array(list.length * 6), 1)); ge.computeBoundingSphere();
+  const me = new THREE.Mesh(ge, mat); me.name = 'rooms-screen'; me.visible = false; me.userData.screens = list;
+  let key = '';
+  const show = (vis) => {
+    let k = ''; for (const q of list) { q.on = vis.has(q.d.room) || (!!q.d.room2 && vis.has(q.d.room2)); k += q.on && q.drawn ? 1 : 0; }
+    if (k === key) return; key = k;
+    const I = ge.index.array, box = new THREE.Box3(); let n = 0;
+    list.forEach((q, i) => { if (k[i] !== '1') return; const o = i * 4; for (const j of [0, 1, 2, 0, 2, 3]) I[n++] = o + j; for (let j = 0; j < 4; j++) box.expandByPoint(v.fromBufferAttribute(ge.attributes.position, o + j)); });
+    ge.index.needsUpdate = true; ge.setDrawRange(0, n); me.visible = n > 0; if (n) box.getBoundingSphere(ge.boundingSphere);
+  };
+  const pos = new THREE.Vector2();
+  const paint = (q, t) => {
+    const r = getRenderer && getRenderer(); if (!r) return;
+    try {
+      q.g.save(); q.d.draw(q.g, q.cv.width, q.cv.height, t, R); q.g.restore();
+      if (!q.d.round) { q.g.save(); q.g.setTransform(1, 0, 0, 1, 0, 0); q.g.globalAlpha = 1; q.g.globalCompositeOperation = 'destination-over'; q.g.fillStyle = '#000'; q.g.fillRect(0, 0, q.cv.width, q.cv.height); q.g.restore(); }
+      const gl = r.getContext(); r.state.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
+      r.copyTextureToTexture(q.src, tex, null, pos.set(q.x, H - q.y - q.cv.height)); q.drawn = true;
+    } catch (e) { if (!q.err) { q.err = true; console.warn('[rooms] מסך', e); } }
+  };
   let turn = 0;
   return {
-    list, setR(r) { R = r; },
+    list, me, setR(r) { R = r; },
     update(t, x, z, vis) {
-      for (const q of list) q.me.visible = vis.has(q.d.room);
-      for (let k = 0; k < list.length; k++) { const q = list[(turn + k) % list.length]; if (!q.me.visible || t < q.next) continue; if (q.drawn && Math.hypot(q.d.x - x, q.d.z - z) > 14) continue; q.next = t + 1 / q.d.fps; paint(q, t); turn = (turn + k + 1) % list.length; break; }
+      show(vis);
+      for (let k = 0; k < list.length; k++) { const q = list[(turn + k) % list.length]; if (!q.on || t < q.next) continue; if (q.drawn && Math.hypot(q.d.x - x, q.d.z - z) > 14) continue; q.next = t + 1 / q.d.fps; paint(q, t); turn = (turn + k + 1) % list.length; break; }
     },
     redraw(id) { for (const q of list) if (q.d.id === id) q.next = 0; },
-    dispose() { for (const q of list) { q.tex.dispose(); q.mat.dispose(); q.me.geometry.dispose(); } },
+    dispose() { tex.dispose(); mat.dispose(); ge.dispose(); },
   };
 }
 

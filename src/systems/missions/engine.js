@@ -190,6 +190,15 @@ export function createEngine(ctx, story, acts) {
     return { x: s.x + Math.sin(s.heading) * 9, z: s.z - Math.cos(s.heading) * 9, heading: s.heading };
   }
 
+  // כבר עומד שם רכב ריק (נשאר ממשימה קודמת, או שהשחקן חנה שם) — הרכב החדש מופיע לידו לאורך הכביש, לא בתוכו (h3: מכונית בתוך מכונית)
+  function besideCars(pose, type) {
+    if (!pose || isBoatType(type)) return pose;
+    const L = api('vehicles').list(), hit = (x, z) => L.some((v) => Math.abs(v.x - x) < 5 && Math.hypot(v.x - x, v.z - z) < 3.5), h = pose.heading || 0;
+    if (!hit(pose.x, pose.z)) return pose;
+    for (const d of [7, -7, 13, -13, 19]) { const x = pose.x + Math.sin(h) * d, z = pose.z - Math.cos(h) * d; if (!hit(x, z) && !env().isWater(x, z)) return { ...pose, x, z }; }
+    return pose;
+  }
+
   function spawnVehicle(role, pose, opts = {}) {
     const type = opts.type || pickType(role);
     const R = ROLES[role] || {};
@@ -199,6 +208,7 @@ export function createEngine(ctx, story, acts) {
       vid = api('traffic').spawnAi(type, pose, { route: opts.ai.route, behavior: opts.ai.behavior || 'cruise' }) || null;
       if (vid) trafficAi.add(vid);
     }
+    if (!opts.driver || opts.driver === 'none') pose = besideCars(pose, type);
     if (!vid) vid = api('vehicles').spawn(type, pose, { driver: opts.driver || 'none', color: opts.color ?? R.color, livery: R.livery }) || null;
     return vid;
   }
@@ -1005,15 +1015,36 @@ export function createEngine(ctx, story, acts) {
     }
     return parkBy({ x: base.x - Math.sin(h) * 14, z: base.z + Math.cos(h) * 14 });
   }
-  // רכב של משימה עומד להופיע ב-at: רכב ריק שכבר עומד שם (של השחקן, משמירה) זז לחניה פנויה — לא שני רכבים זה בתוך זה
+  // רכב של משימה עומד להופיע בדיוק ב-at: רכב ריק שכבר עומד שם (של השחקן, משמירה) זז לחניה פנויה — לא שני רכבים זה בתוך זה.
+  // רכב שהשחקן או נוסע יושבים בו לא זז אף פעם; ורכב שהשחקן רואה מקרוב זז רק מאחורי החשכה קצרה
+  const SEEN_R = 70;
+  function occupied(u) {
+    if ((u.driver && u.driver !== 'none') || u.id === readPos().vid) return true;
+    const N = npcApi();
+    if (N && N.riding) for (const id of N.list()) { const r = N.riding(id); if (r && r.vid === u.id) return true; }
+    return false;
+  }
+  function seen(u) {
+    const p = readPos();
+    if (cutting || (api('ui').faded && api('ui').faded()) || Math.hypot(u.x - p.x, u.z - p.z) > SEEN_R) return false;
+    const cam = api('render').camera && api('render').camera();
+    if (!cam) return false;
+    const e = cam.matrixWorld.elements, dx = u.x - e[12], dz = u.z - e[14], d = Math.hypot(dx, dz) || 1, l = Math.hypot(e[8], e[10]) || 1;
+    return d < 6 || (-dx * e[8] - dz * e[10]) / d / l > 0.45;
+  }
   function makeRoom(at, keep) {
     const V = api('vehicles'), own = new Set(M ? Object.values(M.vehicles) : []);
+    let dark = false;
     for (const u of V.list()) {
-      if (u.id === keep || own.has(u.id) || (u.driver && u.driver !== 'none') || Math.hypot(u.x - at.x, u.z - at.z) > 6) continue;
+      if (u.id === keep || own.has(u.id) || Math.hypot(u.x - at.x, u.z - at.z) > 6 || occupied(u)) continue;
+      if (!dark && seen(u)) { dark = true; api('ui').fade(true, 0); }
       const pose = freePark(at, V.list().filter((b) => b.id !== u.id).concat([at, readPos()]));
       V.teleport(u.id, pose); clearParking([pose], 5);
     }
+    if (dark) undark = 0.35; // נפתח בצעד מאוחר יותר (darkTick): החשכה ופתיחה באותו צעד לא מצוירות בכלל
   }
+  let undark = 0;
+  function darkTick(dt) { if (undark > 0 && (undark -= dt) <= 0) { undark = 0; if (!cutting) api('ui').fade(false, 420); } }
   function bringCar(vid, q, def) {
     let v = vehicle(vid);
     const busy = []; // לאורך הכביש שמול המקום (הכיוון של המקום עצמו — אל הרחוב)
@@ -1594,7 +1625,7 @@ export function createEngine(ctx, story, acts) {
     crewSafe(() => crew.tick(dt, p));
     npcTick();
     lapseTick(dt);
-    cutTick(dt);
+    cutTick(dt); darkTick(dt);
     laterTick(dt);
     if (flowOn && !cutting) { flow.tick(dt); goalsT += dt; if (goalsT >= 0.25) { goals.tick(goalsT); goalsT = 0; } }
     retryTick(p);

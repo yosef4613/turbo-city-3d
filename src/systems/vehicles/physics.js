@@ -74,11 +74,14 @@ export function derive(info, upg = {}) {
   const big = info.kind === 'bus' || info.kind === 'truck' || m > 3000;
   const sporty = info.power / m > 0.17;
   const eng = upg.engine || 0, brk = upg.brakes || 0, grp = upg.grip || 0, nit = upg.nitro || 0;
-  const P = info.power * 1000 * (1 + 0.1 * eng); // היה 0.06: רמה 1 קיצרה 0–100 ב-5% בלבד (8.98→8.53 שנ') — לא מורגש. כמו econ.json upgrades
-  const vmax = info.vmax * (1 + 0.025 * eng);
+  const tu = boat && upg.tune ? upg.tune : null; // r5-boats: סירה של השחקן — השדרוגים שלה (vehicles.tuneBoat) ולא של מוסך המכוניות
+  const P = tu ? info.power * 1000 * tu.a : info.power * 1000 * (1 + 0.1 * eng); // היה 0.06: רמה 1 קיצרה 0–100 ב-5% בלבד (8.98→8.53 שנ') — לא מורגש. כמו econ.json upgrades
+  const vmax = tu ? info.vmax * tu.v : info.vmax * (1 + 0.025 * eng);
   const Crr = boat ? 0 : 0.012;
   const eta = 0.9;
-  const CdA = Math.max(0.2, (P * eta - Crr * m * G * vmax) / (0.5 * RHO * vmax ** 3));
+  // (r6-bikes) אופניים: הכוח מהדוושות (stepFull) — התנגדות אוויר אמיתית, כדי שבירידה יתגלגלו מהר יותר
+  const pedal = !boat && info.id === 'bicycle';
+  const CdA = pedal ? 0.6 : Math.max(0.2, (P * eta - Crr * m * G * vmax) / (0.5 * RHO * vmax ** 3));
   const ev = !!info.ev;
   const ckind = ev ? 'ev' : big || info.id === 'pickup' || info.id === 'jeep' ? 'diesel' : 'petrol';
   const redline = ev ? 16000 : big ? 2600 : ckind === 'diesel' ? 4600 : info.id === 'oldpickup' ? 5000 : sporty ? (m < 1700 && info.power > 450 ? 8600 : 7600) : 6600;
@@ -115,14 +118,15 @@ export function derive(info, upg = {}) {
     // engBrake — האטה בלי גז (בלימת מנוע, מ"ש²; חשמלית — השבה) · brkAssist/hbAssist — בלימת ארקייד מעבר לצמיגים (חלק מ-g)
     // hbFront — בלם היד בולם גם מלפנים (ABS, חלק מהאחיזה), hbMu — חיכוך ההחלקה של גלגל נעול
     // steer* — ההיגוי של השחקן: הגה מלא = הפנייה החדה ביותר שהאחיזה מחזיקה (wbG/v² + slack), זמן עד הגה מלא (איטי → מהיר)
-    engBrake: boat ? 0 : big ? 1.25 : ev ? 2.3 : sporty ? 1.9 : 1.75,
+    engBrake: boat ? 0 : pedal ? 0.25 : big ? 1.25 : ev ? 2.3 : sporty ? 1.9 : 1.75,
+    pedal,
     brkAssist: big ? 0.02 : sporty ? 0.15 : 0.12, hbAssist: 0,
     hbFront: big ? 0.75 : 0.8, hbMu: 0.9,
     wbG: info.wb * info.mu * (1 + 0.055 * grp) * G * (big ? 0.9 : 1), steerSlack: big ? 0.1 : sporty ? 0.075 : 0.085, steerMin: big ? 0.09 : 0.07,
     steerT0: big ? 0.2 : sporty ? 0.085 : 0.11, steerT1: big ? 0.4 : sporty ? 0.18 : 0.22,
     revMax: big ? 5.5 : info.form === 'bike' ? 3 : 8.5, // דו־גלגלי: לאחור — דוחפים ברגליים (~10 קמ"ש)
     esc: big ? 3 : sporty ? 4.5 : 5,
-    ClA: boat ? 0 : sporty ? 0.55 : 0.18,
+    ClA: boat || pedal ? 0 : sporty ? 0.55 : 0.18,
     maxSteer: big ? 0.6 : 0.62, steerHi: big ? 0.2 : sporty ? 0.11 : 0.13,
     // כבדים (אוטובוס, משאית, כבאית, גרר): כמעט בלי דריפט — בלם יד בעיקר עוצר
     // דו־גלגלי: כמעט בלי דריפט (אופנוע לא מחליק הצידה כמו מכונית)
@@ -130,6 +134,26 @@ export function derive(info, upg = {}) {
     bike: info.form === 'bike', big, sporty, boat, shiftT: big ? 0.34 : sporty ? 0.09 : 0.15,
     driveF: info.drive === 'rwd' ? 0 : info.drive === 'fwd' ? 1 : 0.4,
   };
+}
+
+// (r6-bikes) הדוושות: מסתובבות לפי המהירות כשמדוושים; בגלגול (ירידה, עזיבת הגז) — נשארות מאוזנות; בעמידה — דוושה ימין
+// למעלה־קדימה, ורגל שמאל על הקרקע. crank — זווית (רדיאנים), footDown — 0..1
+export const CRANK_LEVEL = -0.38, CRANK_READY = -1.17;
+function stepCrank(v, ctl, fwdV, dt) {
+  const s = v.ph;
+  const vt = ctl.boost ? 8.9 : 6.4;
+  v.pedaling = v.driver === 'player' && ctl.thr > 0.1 && v.dir > 0 && fwdV > -0.2 && fwdV < vt - 0.02;
+  if (v.pedaling) v.crank += dt * Math.max(3, fwdV / s.r / 2.4);
+  else {
+    const still = Math.abs(fwdV) < 0.4;
+    const turn = still ? Math.PI * 2 : Math.PI; // בעמידה — דווקא ימין; בגלגול — איזו שקרובה
+    const goal = still ? CRANK_READY : CRANK_LEVEL;
+    let d = (goal - v.crank) % turn;
+    if (d > turn / 2) d -= turn; else if (d < -turn / 2) d += turn;
+    v.crank += clamp(d, -4 * dt, 4 * dt);
+  }
+  const down = Math.abs(fwdV) < 0.5 && !(ctl.thr > 0.1) || v.dir < 0 ? 1 : 0;
+  v.footDown = clamp(v.footDown + (down ? 3.5 : -5) * dt, 0, 1);
 }
 
 // ---------- הקמה ----------
@@ -149,6 +173,7 @@ export function initDyn(v, pose, ground) {
       w0.gh = 0; w0.prevC = 0; w0.cdot = 0; w0.t = 0; w0._acc = 0;
     }
   }
+  v.crank = CRANK_READY; v.footDown = 1; v.pedaling = false;
   v.steer = 0; v.gear = 1; v.rpm = s.idle; v.shift = 0; v.dir = 1; v.revHold = 0;
   v.nitro = s.nitroCap; v.nitroOn = false; v.air = false; v.airT = 0; v.airGap = 0; v.airStart = null; v.airSpin = 0;
   v.slip = 0; v.beta = 0; v.load = 0; v.onGround = true; v.flipT = 0; v.inWater = false; v.waterT = 0; v.hbT = 0; v.driftT = 0;
@@ -359,10 +384,19 @@ export function stepFull(v, dt, E) {
     // רוורס: תאוצה עד ~3.2 מ"ש², ונחלשת בהדרגה עד המהירות המרבית לאחור (בלי "קיר" פתאומי)
     if (v.gear < 0) Fdrive = -Math.min(Fdrive, s.m * 3.2) * clamp((s.revMax - Math.max(0, -fwdV)) / 2, 0, 1);
   }
+  // (r6-bikes) דוושות: 22 קמ"ש, ועם Shift (עומדים על הדוושות) 31 קמ"ש — בלי ניטרו
+  if (s.pedal) {
+    if (v.driver === 'player' && v.dir > 0 && !v.waterKill && !v.destroyed) {
+      const vt = ctl.boost ? 8.9 : 6.4, Pw = ctl.boost ? 700 : 370;
+      Fdrive = ctl.thr * Math.min(240, Pw / Math.max(1, fwdV)) * clamp((vt - fwdV) / 0.6, 0, 1);
+    }
+    stepCrank(v, ctl, fwdV, dt);
+  }
   // ניטרו
-  const nitroOn = ctl.boost && v.nitro > 0.01 && v.dir > 0 && !v.destroyed && !v.waterKill && (ctl.thr > 0.2 || true);
+  const nitroOn = !s.pedal && ctl.boost && v.nitro > 0.01 && v.dir > 0 && !v.destroyed && !v.waterKill && (ctl.thr > 0.2 || true);
   // ניטרו: דחיפה ישירה בגוף (לא דרך הצמיגים — בלי סחרור וענן עשן)
   let Fnitro = 0;
+  if (s.pedal && fwdV > 11) Fnitro = -60 * (fwdV - 11); // ירידה תלולה: לא מעבר ל-~45 קמ"ש
   if (nitroOn) { Fnitro = s.nitroP / Math.max(8, Math.abs(fwdV)); v.nitro = Math.max(0, v.nitro - dt * 0.26); }
   else v.nitro = Math.min(s.nitroCap, v.nitro + dt * (0.035 + (Math.abs(v.beta) > 0.2 && Math.abs(fwdV) > 10 ? 0.12 : 0)));
   if (nitroOn !== v.nitroOn) { v.nitroOn = nitroOn; E.emit('vehicle:nitro', { vid: v.id, on: nitroOn }); }
@@ -851,7 +885,9 @@ function stepBoat(v, dt, E, ctl) {
     const inW = wet > 0 ? wet / BUOY.length : 0;
     if (inW > 0) {
       // התנגדות המים: קטנה קדימה, גדולה לצדדים (שדרית), ריסון אנכי
-      const cdF = (s.P * s.eta) / (s.vmax ** 3);
+      // r5-boats: סירות החנות — בלי שההתנגדות הקווית תגזול מהמהירות של הקטלוג, היגוי לפי הגודל (יאכטה איטית, אופנוע ים חד) ונטייה בפנייה
+      const cdF = info.shop ? Math.max((0.2 * s.P * s.eta) / (s.vmax ** 3), ((s.P * s.eta) / s.vmax - s.m * 0.05 * s.vmax) / (s.vmax * s.vmax)) : (s.P * s.eta) / (s.vmax ** 3);
+      const tk = info.shop ? Math.max(info.turnK, 0.75) + (info.turnK - Math.max(info.turnK, 0.75)) * clamp(Math.abs(vf) / 7, 0, 1) : 1;
       _F.addScaledVector(fwd, -cdF * vf * Math.abs(vf) * inW - s.m * 0.05 * vf * inW);
       _F.addScaledVector(right, -s.m * (0.9 * vr + 0.25 * vr * Math.abs(vr)) * inW);
       _F.addScaledVector(up, -s.m * 0.8 * vu * inW);
@@ -863,6 +899,13 @@ function stepBoat(v, dt, E, ctl) {
         if (ctl.thr > 0) thrust = (ctl.thr * s.P * s.eta) / Math.max(2.5, Math.abs(vf)) * (ctl.boost && v.nitro > 0.01 && v.dir > 0 ? 1.5 : 1) * (v.dir < 0 ? -0.45 : 1);
         if (ctl.brk > 0) thrust -= ctl.brk * s.m * 2.2 * clamp(vf / 0.5, -1, 1);
       }
+      // r5-boats: מפרשית — הדחף לפי הזווית לרוח (E.wind — לאן היא נושבת). מהצד הכי מהר, נגד הרוח רק מנוע העזר; והיא נוטה לצד שאליו הרוח דוחפת
+      if (info.sail && E.wind) {
+        const hs = Math.hypot(fwd.x, fwd.z) || 1, along = (fwd.x * E.wind.x + fwd.z * E.wind.z) / hs, side = (right.x * E.wind.x + right.z * E.wind.z) / hs;
+        const up1 = clamp((along + 0.92) / 0.45, 0, 1), k = 0.12 + 0.88 * up1 * (1 - 0.3 * clamp(along, 0, 1)) * (0.6 + 0.4 * E.wind.k);
+        if (thrust > 0) thrust = Math.min(thrust, s.m * 1.5) * Math.max(k, 0.45 * clamp(3 - Math.abs(vf), 0, 1)); // r6-moored: עד 2–3 מ"ש מנוע העזר דוחף גם נגד הרוח — אחרת לא יוצאים מהמעגן
+        v._wind = side; _T.addScaledVector(fwd, side * s.I[2] * 0.55 * (0.5 + 0.5 * E.wind.k) * (0.35 + 0.65 * clamp(Math.abs(vf) / 3, 0, 1)) * inW);
+      }
       thrust = clamp(thrust, -s.m * 3, s.m * 6);
       // מהירות מרבית זמנית (vehicles.setSpeedCap — 5 קשר במרינה): מעליה אין דחף, והסירה מואטת ברכות
       if (v.cap > 0 && Math.abs(vf) > v.cap) { if (thrust * vf > 0) thrust = 0; _F.addScaledVector(fwd, -s.m * 1.1 * (vf - sgn(vf) * v.cap) * inW); }
@@ -870,12 +913,14 @@ function stepBoat(v, dt, E, ctl) {
       // הגה: מומנט סביב ציר ה-up לפי מהירות ודחף
       const steer = clamp(v.controls.steer || 0, -1, 1);
       // b.turn (סירות הדיג, מנוע חיצוני): קצב הסיבוב המלא ברד'/שנ', כבר מ-28% מהמהירות — פנייה הדוקה בשיט איטי (מקור: 074a physics, auth)
-      const yaw = b.turn ? 1.4 * b.turn * clamp(Math.abs(vf) / (0.28 * s.vmax), 0, 1) + 0.05 * Math.abs(thrust) / s.m : 0.07 * Math.abs(vf) + 0.0009 * Math.abs(thrust) / s.m * 60;
-      const yawT = -steer * s.I[1] * yaw * sgn(vf || 1) * inW;
+      const yaw = b.turn ? 1.4 * b.turn * clamp(Math.abs(vf) / (0.28 * s.vmax), 0, 1) + 0.05 * Math.abs(thrust) / s.m : 0.07 * Math.abs(vf) + 0.0009 * Math.abs(thrust) / s.m * 60
+        // r6-moored: סירות החנות — בשיט איטי המנוע מסובב אותן הדוק (יציאה מבין הרציפים), ומ-4 עד 9 מ"ש זה נעלם
+        + (info.shop ? 0.75 * Math.max(info.turnK, 0.75) * clamp(Math.abs(vf) / 1.2, 0, 1) * clamp((9 - Math.abs(vf)) / 5, 0, 1) : 0);
+      const yawT = -steer * tk * s.I[1] * yaw * sgn(vf || 1) * inW;
       _T.addScaledVector(up, yawT);
       _T.addScaledVector(up, -v.w.dot(up) * s.I[1] * 1.4 * inW);
       // נטייה פנימה בפנייה והרמת חרטום במהירות
-      _T.addScaledVector(fwd, steer * s.I[2] * 0.012 * Math.abs(vf) * inW);
+      _T.addScaledVector(fwd, steer * s.I[2] * (info.jet ? 0.075 : info.shop ? 0.028 : 0.012) * Math.abs(vf) * inW);
       // בגל־על: מדרון הגל דוחף את הסירה (במורד מאיצים, במעלה מאטים), והים הגבוה בולם אותה (~34 קמ"ש בגל של 2 מ').
       // v._sea — גובה הגל בזמן האחרון; בים רגוע 0, ואז שום דבר כאן לא רץ
       if (E.swell || E.sea) {

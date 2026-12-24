@@ -103,7 +103,7 @@ try {
   // הגיעו אל מול הדלת מהצד: W עד הקיר 2 מ' הצידה מהדלת (וכבר מעבר לקו הסף: 1.3 מ' במגה־מוטורס), ואז W עם D או A. נכנסים. ומי שלא אמור להיכנס — לא נכנס
   const slide = await page.evaluate(async () => {
     const T = window.__TC3D, P = T.api('player'), R = T.api('city').rooms(), I = T.api('city').inside(), out = []; T.api('traffic').setDensity(0); T.api('police').setEnabled(false); if (P.mode() === 'drive') { P.exit(); T.step(90); }
-    const L = ['mega', 'fire'].map((id) => { const p = R.places().find((q) => q.id === id), d = p.doors[0]; return { id, x: d.sill[0], z: d.sill[1], nx: d.out[0], nz: d.out[1], hw: d.halfW, past: id === 'mega' ? 1.3 : 0.5, st: () => R.state(), exit: () => R.exit() }; });
+    const L = ['mega', 'fire', 'metal', 'distribution', 'customs', 'station', 'station_center', 'hq', 'hq2', 'tech', 'summit', 'ferry_isle'].filter((id) => R.places().some((q) => q.id === id)).map((id) => { const p = R.places().find((q) => q.id === id), d = p.doors[0]; return { id, x: d.sill[0], z: d.sill[1], nx: d.out[0], nz: d.out[1], hw: d.halfW, past: id === 'mega' ? 1.3 : id === 'fire' ? 0.5 : 0.45 /* נמדד: הגוף נעצר 0.48–0.58 מ' מעבר לסף */, st: () => R.state(), exit: () => R.exit() }; });
     for (const b of ['hats', 'bakery', 'hotel2']) { const d = I.doors().find((q) => q.brand === b && !I.outAt(q).narrow); if (d) L.push({ id: b, x: d.x - d.nx * 0.35, z: d.z - d.nz * 0.35, nx: d.nx, nz: d.nz, hw: 0.95, past: 0.4, shop: true, st: () => I.state(), exit: () => I.exit() }); }
     const wait = async (f) => { for (let i = 0; i < 1500 && !f(); i++) { T.stepOnly(1); await new Promise((r) => setTimeout(r, 10)); } return f(); };
     for (const D of L) {

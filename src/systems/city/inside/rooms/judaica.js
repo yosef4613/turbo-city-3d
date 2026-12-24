@@ -1,5 +1,6 @@
 // יודאיקה טורבו: אבן ירושלמית ועץ אגוז, גומחות וויטרינות כסף מוארות, ספרי קודש, טליתות מקופלות וחנוכיית פליז גדולה. בלי כיתוב של פסוקים ובלי שמות קודש.
 import { row, along, vol } from '../goods.js';
+import { challah } from './shapes_food.js';
 row('tallit', (g, w, h, r) => { // ערמות טליתות מקופלות: לבן עם פסים, ופתילים בקצה
   along(w, r, 86, 96, 9, (x, ww, i) => { const n = 3 + (i % 2), c = ['#1b1d22', '#1f3f86', '#1b1d22', '#6b6f77'][i % 4], th = 19; for (let k = 0; k < n; k++) { const y = h - (k + 1) * th; g.fillStyle = k % 2 ? '#f1ede0' : '#fbf9f1'; g.fillRect(x + (k % 2) * 2, y, ww - 4, th - 1); g.fillStyle = c; for (const [a, b] of [[0.1, 9], [0.24, 4], [0.32, 4], [0.78, 9]]) g.fillRect(x + ww * a, y, b, th - 1); g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x, y + th - 4, ww - 2, 3); g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(x, y, ww - 4, 2); } g.strokeStyle = '#fbf9f1'; g.lineWidth = 2; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(x + ww - 5 + k * 1.5, h - n * th + 6); g.lineTo(x + ww - 4 + k * 2, h - 4); g.stroke(); } vol(g, x, h - n * th, ww, n * th, 0.35); });
 });
@@ -18,7 +19,7 @@ export default {
     };
     const top = Math.min(H - 0.25, 3.5), aw = Math.min(1.9, W * 0.19), ax = Math.min(W * 0.33, w - aw / 2 - 0.35);
     for (const s of [-1, 1]) K.back(s * ax, () => { arch(aw, 0.4, top, blue); for (let i = 0; i < 4; i++) { const y = 0.95 + i * 0.47; if (y > top - 0.75) break; geo.box(-aw / 2 + 0.02, y - 0.04, -0.34, aw / 2 - 0.02, y, 0, wal, S.wood); K.row('silver', -aw / 2 + 0.08, aw / 2 - 0.08, y, -0.24, { sc: 0.95, glow: 0.25, deep: 0 }); K.led(-aw / 2 + 0.06, y - 0.06, -0.3, aw / 2 - 0.06, '#ffe0a0', 1); } geo.box(-aw / 2, 0, -0.38, aw / 2, 0.9, 0, wal, S.wood); K.solid(-aw / 2 - 0.1, -0.4, aw / 2 + 0.1, 0, 2.6); K.light(0, -0.8, 1.2, 0.8, [1, 0.84, 0.55], aw, 0); });
-    K.back(0, () => { const mw = Math.min(3.4, 2 * (ax - aw / 2 - 0.42)); const sh = mw / K.labels.ratio(o.logo), y = Math.min(2.5, H - sh - 0.35); geo.box(-mw / 2 - 0.07, y - 0.07, -0.1, mw / 2 + 0.07, y + sh + 0.07, 0, gold, S.gloss); K.sign(o.logo, 0, y, -0.11, mw, sh, 0.85); K.shelf(mw, ['tallit', 'tallit', 'tallit'], { h: 2.2, n: 3, y0: 0.85, d: 0.42, c: wal, led: '#ffd9a0', glow: 0.06 }); });
+    K.back(0, () => { const mw = Math.min(3.4, 2 * (ax - aw / 2 - 0.42)); const sh = mw / K.labels.ratio(o.logo), y = Math.min(2.5, H - sh - 0.35); geo.box(-mw / 2 - 0.07, y - 0.07, -0.1, mw / 2 + 0.07, y + sh + 0.07, 0, gold, S.gloss); K.sign(o.logo, 0, y, -0.11, mw, sh, 0.85); K.shelf(mw, ['tallit', 'kippot', 'tallit'], { h: 2.2, n: 3, y0: 0.85, d: 0.42, c: wal, led: '#ffd9a0', glow: 0.06 }); });
     // מדפי ספרי קודש לאורך הקירות
     const a = 1.75, b = D - 2.0, n = Math.max(2, Math.round((b - a) / (D > 11 ? 3.3 : 2.3))), L = (b - a) / n;
     const crown = (l) => { geo.box(-l / 2 - 0.02, 2.5, -0.44, l / 2 + 0.02, 2.62, 0, dark, S.wood); geo.box(-l / 2, 2.44, -0.42, l / 2, 2.5, 0, gold, S.gloss); };
@@ -37,6 +38,8 @@ export default {
     }));
     // הדלפק
     K.at(0, D - 2.15, 0, () => { K.counter(2.9, { c: wal, top: dark, topK: S.wood, accent: gold, logo: o.logo, till: 1.0 }); geo.box(-1.2, 1.07, -0.24, -0.6, 1.13, 0.16, blue, S.fabric); geo.cyl(-0.9, 1.13, -0.04, 0.09, 0.03, silver, S.chrome, { seg: 9, r2: 0.03 }); geo.cyl(-0.9, 1.16, -0.04, 0.022, 0.1, silver, S.chrome, { seg: 6, caps: '' }); geo.cyl(-0.9, 1.26, -0.04, 0.05, 0.16, silver, S.chrome, { seg: 9, r2: 0.085, top: '#5a1020' }); });
+    // על הדלפק: נרות שבת ומגש חלות
+    K.at(0, D - 2.15, 0, () => { const y = 1.07; geo.box(-0.46, y, -0.16, -0.16, y + 0.09, 0.02, blue, S.gloss, { skip: 'b' }); geo.box(-0.45, y + 0.02, -0.165, -0.17, y + 0.07, -0.16, '#f7ecd0', S.plain, { skip: 'kbtlr' }); for (let i = 0; i < 6; i++) geo.cyl(-0.435 + i * 0.05, y + 0.05, -0.1 + (i % 2) * 0.05, 0.015, 0.16, '#fbf7ea', S.plain, { seg: 5 }); geo.box(0.02, y, -0.22, 0.5, y + 0.015, 0.1, silver, S.chrome, { skip: 'b' }); for (const s of [-1, 1]) geo.box(0.26 + s * 0.27 - 0.035, y + 0.012, -0.12, 0.26 + s * 0.27 + 0.035, y + 0.03, 0, silver, S.chrome); challah(K, 0.26, y + 0.015, -0.06, 0.36); });
     // נברשת פליז
     const chand = (x, z) => { const y = H - 0.95; geo.rod([x, y, z], [x, H, z], 0.02, gold, S.gloss, { seg: 4 }); geo.torus(x, y, z, 0.48, 0.022, gold, S.gloss, { seg: 12, tube: 3 }); geo.ball(x, y + 0.02, z, 0.1, gold, S.gloss, { seg: 7, rings: 4 }); for (let i = 0; i < 6; i++) { const t = i * Math.PI / 3, X = x + Math.cos(t) * 0.48, Z = z + Math.sin(t) * 0.48; geo.rod([x, y + 0.02, z], [X, y, Z], 0.013, gold, S.gloss, { seg: 3 }); geo.cyl(X, y + 0.02, Z, 0.045, 0.1, '#fbf7ea', S.plain, { seg: 6, r2: 0.06 }); geo.ball(X, y + 0.17, Z, 0.055, '#fff0cc', S.lamp, { seg: 5, rings: 3 }); } K.light(x, z, 2.7, 1.0, [1, 0.82, 0.54], 0.9, 0.9); };
     chand(0, D * 0.42);

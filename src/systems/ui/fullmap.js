@@ -1,9 +1,14 @@
 // המפה המלאה (M): כל העיר בקנבס — זום (גלגלת / + −), גרירה, לחיצה = יעד ← GPS על הכבישים, לחיצה ימנית = ביטול.
-// במקלדת: חצים — הזזה, Enter — יעד במרכז, Backspace — ביטול, M / Esc — סגירה.
+// מימין — "לאן נוסעים?" (placelist.js): כל המקומות שנכנסים אליהם; בזום קרוב — סמל דלת לכל אחד.
+// במקלדת: הקלדה — חיפוש · ↑↓ Enter — ברשימה · ←→ / Shift+חצים — הזזה · Backspace — ביטול · Esc — החיפוש ואז המפה · M — סגירה.
 // השמות: הרובעים (בזום רחוק), המקומות והתחנות (בזום קרוב). הציור — רק כשמשהו השתנה.
 import { h, hiCanvas, clamp, rgba, nf1 } from './dom.js';
 import { iconEl, drawIcon } from './icons.js';
 import { drawBase, drawRoute, toScreen, toWorld } from './mapdata.js';
+import { createPlaceList } from './placelist.js';
+import { gpsTargetOf } from './destinations.js';
+
+const DOOR_S = 0.9; // מהזום הזה — סמל דלת לכל מקום
 
 // "ב" + שם עם ה' הידיעה: "בהנמל" → "בנמל" (N3)
 const inPlace = (n) => 'ב' + (/^ה[\u05d0-\u05ea]/.test(n) ? n.slice(1) : n);
@@ -24,15 +29,47 @@ export function createFullMap(U) {
     h('div', { class: 'zoom' }, zin, zout),
     h('div', { class: 'keys glass' },
       h('span', {}, h('span', { class: 'keycap', text: 'לחיצה' }), 'יעד ו-GPS'),
+      h('span', {}, h('span', { class: 'keycap', text: 'הקלדה' }), 'חיפוש'),
       h('span', {}, h('span', { class: 'keycap', text: 'גרירה' }), 'הזזה'),
       h('span', {}, h('span', { class: 'keycap', text: 'גלגלת' }), 'זום'),
       h('span', {}, h('span', { class: 'keycap', text: 'לחיצה ימנית' }), 'ביטול היעד'),
       h('span', {}, h('span', { class: 'keycap', text: 'M' }), h('span', { class: 'keycap', text: 'Esc' }), 'סגירה')),
   );
-  root.append(cv, h('div', { class: 'vign' }), h('div', { class: 'cross' }), ui);
+  // ===== הפאנל "לאן נוסעים?" =====
+  let pick = null;      // המקום שנבחר ברשימה (מודגש במפה)
+  let doors = [];       // כל המקומות שנכנסים אליהם — לסמלי הדלת
+  const isDest = (r) => { const g = U.gpsTarget(); return !!(g && g.user && Math.hypot(g.x - r.x, g.z - r.z) < 0.5); };
+  const list = createPlaceList(U, {
+    pick: (r) => { U.setGps(gpsTargetOf(U, r), { user: true, label: r.name }); pick = r; flyTo(r.x, r.z); },
+    cancel: () => { U.setGps(null, { user: true }); pick = null; V.dirty = true; },
+    isDest,
+    onData: (items) => { doors = items; pick = items.find(isDest) || null; V.dirty = true; },
+    onFilter: (only) => { root.classList.toggle('only', only); V.dirty = true; },
+    close: () => U.closeMap && U.closeMap(),
+  });
+  root.append(cv, h('div', { class: 'vign' }), h('div', { class: 'cross' }), ui, list.el);
 
   const V = { x: 2000, z: 2000, s: 0.3, w: 0, h: 0, dpr: 1, dirty: true, open: false, anim: null };
   let drag = null;
+  // כמה מרוחב המסך הפאנל מכסה (ביחידות של הקנבס) — כדי שמקום שנבחר יופיע במרכז החלק הגלוי
+  const covered = () => { const a = list.el.getBoundingClientRect(), b = root.getBoundingClientRect(); return b.width ? Math.max(0, b.right - a.left) * (V.w / b.width) : 0; };
+  function flyTo(x, z) {
+    const s = clamp(Math.max(V.s, 1.15), fitScale() * 0.85, 3.2);
+    const from = { x: V.x, z: V.z, s: V.s };
+    V.s = s; V.x = x + covered() / 2 / s; V.z = z; clampView();
+    const to = { x: V.x, z: V.z, s: V.s };
+    if (!U.test) { Object.assign(V, from); V.anim = { from, to, t0: performance.now() }; }
+    root.classList.remove('kb');
+    V.dirty = true;
+  }
+  function tween() {
+    const a = V.anim;
+    if (!a) return;
+    const k = Math.min(1, (performance.now() - a.t0) / 320), e = k * k * (3 - 2 * k);
+    V.x = a.from.x + (a.to.x - a.from.x) * e; V.z = a.from.z + (a.to.z - a.from.z) * e; V.s = a.from.s + (a.to.s - a.from.s) * e;
+    if (k >= 1) V.anim = null;
+    V.dirty = true;
+  }
 
   function buildLegend() {
     const li = (sw, text) => h('div', { class: 'li' }, sw, h('span', { text }));
@@ -54,6 +91,7 @@ export function createFullMap(U) {
       li(disc('plane', 'blue'), 'שדה התעופה'),
       li(disc('fish', 'teal'), 'דיג'),
       li(disc('flag', 'red'), 'מסלול המירוצים'),
+      li(disc('door', 'green'), 'נכנסים פנימה (מקרוב)'),
       h('hr'),
       li(line(U.pal.r_highway), 'כביש הטבעת'),
       li(line(U.pal.r_avenue), 'שדרה'),
@@ -88,6 +126,7 @@ export function createFullMap(U) {
   };
 
   function zoomBy(f, sx, sy) {
+    V.anim = null;
     const c = cam();
     if (sx == null) { sx = V.w / 2; sy = V.h / 2; }
     const [wx, wz] = toWorld(c, sx, sy);
@@ -102,10 +141,12 @@ export function createFullMap(U) {
   }
 
   cv.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = localXY(e); zoomBy(e.deltaY < 0 ? 1.2 : 1 / 1.2, x, y); root.classList.remove('kb'); }, { passive: false });
-  cv.addEventListener('contextmenu', (e) => { e.preventDefault(); U.setGps(null, { user: true }); V.dirty = true; });
+  cv.addEventListener('contextmenu', (e) => { e.preventDefault(); U.setGps(null, { user: true }); pick = null; list.mark(); V.dirty = true; });
   cv.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     const [x, y] = localXY(e);
+    V.anim = null;
+    list.input.blur();
     drag = { x, y, vx: V.x, vz: V.z, moved: 0 };
     cv.setPointerCapture?.(e.pointerId);
     root.classList.remove('kb');
@@ -137,23 +178,42 @@ export function createFullMap(U) {
     const tgt = U.gpsTarget();
     if (tgt && tgt.user) {
       const [tx, ty] = toScreen(c, tgt.x, tgt.z);
-      if (Math.hypot(tx - sx, ty - sy) < 18) { U.setGps(null, { user: true }); V.dirty = true; return; }
+      if (Math.hypot(tx - sx, ty - sy) < 18) { U.setGps(null, { user: true }); pick = null; list.mark(); V.dirty = true; return; }
+    }
+    // לחיצה על סמל דלת — היעד הוא הדלת עצמה
+    if (doorsShown()) {
+      let best = null, bd = 13;
+      for (const r of doors) { const [x, y] = toScreen(c, r.x, r.z); const d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = r; } }
+      if (best) { U.setGps(gpsTargetOf(U, best), { user: true, label: best.name }); pick = best; list.reveal(best); V.dirty = true; return; }
     }
     const [wx, wz] = toWorld(c, sx, sy);
     if (wx < 0 || wz < 0 || wx > 4000 || wz > 4000) return;
     U.setGps({ x: wx, z: wz }, { user: true });
+    pick = null; list.mark();
     V.dirty = true;
   }
+  const doorsShown = () => list.only || V.s >= DOOR_S;
 
-  function key(code) {
+  // הקלדה ישר לחיפוש: המקש לא נחשב מקש משחק. M — סוגר את המפה (כמו תמיד); בתוך החיפוש הוא אות
+  function typeKey(e) {
+    if (!V.open || e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.code === 'Tab') { list.focus(); e.preventDefault(); return true; }
+    if (e.code === 'KeyM' || !e.key || e.key.length !== 1 || !/^(Key|Digit|Semicolon|Comma|Period|Quote|Slash)/.test(e.code)) return false;
+    list.focus(); // בלי preventDefault — האות נכנסת לשדה שקיבל עכשיו את המיקוד
+    return true;
+  }
+
+  function key(code, e) {
     if (!V.open) return false;
     const step = 90 / V.s;
+    if (!(e && e.shiftKey) && list.key(code)) { root.classList.remove('kb'); return true; }
+    V.anim = null;
     const m = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[code];
     if (m) { V.x += m[0] * step; V.z += m[1] * step; clampView(); V.dirty = true; root.classList.add('kb'); return true; }
     if (code === 'Equal' || code === 'NumpadAdd' || code === 'PageUp') { zoomBy(1.3); return true; }
     if (code === 'Minus' || code === 'NumpadSubtract' || code === 'PageDown') { zoomBy(1 / 1.3); return true; }
     if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') { clickAt(V.w / 2, V.h / 2); root.classList.add('kb'); return true; }
-    if (code === 'Backspace' || code === 'Delete') { U.setGps(null, { user: true }); V.dirty = true; return true; }
+    if (code === 'Backspace' || code === 'Delete') { U.setGps(null, { user: true }); pick = null; list.mark(); V.dirty = true; return true; }
     return false;
   }
 
@@ -167,6 +227,14 @@ export function createFullMap(U) {
     const route = U.gpsRoute();
     if (route) drawRoute(g, c, route.pts, route.mission ? U.pal.gpsMission : U.pal.gps, { dpr: V.dpr, width: Math.max(4, 7 * Math.sqrt(V.s)), dash: true });
     g.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
+    // הדלת רחוקה מהכביש (רחבה, גשר, שביל): מקצה המסלול אל הדלת — קו נקודות, ברגל
+    const tgt = route && route.user ? route : null, end = tgt && tgt.pts[tgt.pts.length - 1];
+    if (end && Math.hypot(end[0] - tgt.x, end[1] - tgt.z) > 25) {
+      g.save();
+      g.strokeStyle = U.pal.gps; g.lineWidth = 3.5; g.lineCap = 'round'; g.setLineDash([1, 8]);
+      g.beginPath(); g.moveTo(...toScreen(c, end[0], end[1])); g.lineTo(...toScreen(c, tgt.x, tgt.z)); g.stroke();
+      g.restore();
+    }
     // גבול העיר — מסגרת עדינה
     const [ax, ay] = toScreen(c, 0, 0), [bx, by] = toScreen(c, 4000, 4000);
     g.strokeStyle = 'rgba(255,255,255,.08)';
@@ -191,7 +259,7 @@ export function createFullMap(U) {
       }
     }
     // תחנות הרכבת
-    if (V.s > 0.55) {
+    if (V.s > 0.55 && !list.only) {
       g.font = `600 12px ${tok['tc-font']}`;
       for (const st of M.railStations) {
         const [x, y] = toScreen(c, st.x, st.z);
@@ -207,11 +275,11 @@ export function createFullMap(U) {
     const showLabels = V.s > 0.42;
     g.font = `600 ${Math.round(clamp(11 + V.s * 2, 12, 15))}px ${tok['tc-font']}`;
     g.textBaseline = 'middle';
-    for (const p of M.pois) {
+    for (const p of list.only ? [] : M.pois) {
       const [x, y] = toScreen(c, p.x, p.z);
       if (x < -40 || y < -40 || x > V.w + 40 || y > V.h + 40) continue;
       if (p.icon) U.hud.poiDot(g, x, y, p, p.big ? r + 3 : r);
-      if (showLabels && (p.icon || V.s > 0.8)) {
+      if (showLabels && (p.icon || V.s > 0.8) && !(pick && Math.hypot(p.x - pick.x, p.z - pick.z) < 45)) {
         g.textAlign = 'right';
         const tx = x - (p.icon ? r + 6 : 0);
         g.lineJoin = 'round';
@@ -222,11 +290,12 @@ export function createFullMap(U) {
         g.fillText(p.name, tx, y);
       }
     }
+    drawDoors(g, c);
     // סמנים
     for (const m of U.allMarkers()) {
       const [x, y] = toScreen(c, m.x, m.z);
       U.hud.markerDot(g, x, y, m, 11);
-      if (m.label) {
+      if (m.label && !(pick && Math.hypot(m.x - pick.x, m.z - pick.z) < 8)) {
         g.font = `700 13px ${tok['tc-font']}`;
         g.textAlign = 'center';
         g.lineWidth = 4; g.strokeStyle = 'rgba(5,10,16,.85)';
@@ -252,6 +321,64 @@ export function createFullMap(U) {
       g.strokeStyle = tok['tc-blue']; g.lineWidth = 2; g.stroke();
       g.restore();
     }
+    drawPick(g, c);
+  }
+
+  // סמל דלת קטן לכל מקום שנכנסים אליו (בזום קרוב, או במתג "רק מקומות שנכנסים אליהם")
+  function drawDoors(g, c) {
+    if (!doorsShown()) return;
+    const small = V.s < 0.6, r = small ? 4.5 : 8, names = list.only && V.s >= 0.42, used = [];
+    // המבנים אחרונים — מעל ריבועי החנויות
+    for (const p of [...doors].sort((a, b) => (a.src !== 'shop') - (b.src !== 'shop'))) {
+      const [x, y] = toScreen(c, p.x, p.z);
+      if (x < -20 || y < -20 || x > V.w + 20 || y > V.h + 20) continue;
+      const col = tok['ui-tone-' + p.tone] || tok['tc-mut'];
+      // בזום רחוק עם המתג: למבנה — עיגול עם הסמל שלו, לחנות — ריבוע קטן
+      if (small && p.src !== 'shop') {
+        g.fillStyle = rgba(tok['tc-bg'], 0.95); g.strokeStyle = col; g.lineWidth = 2;
+        g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.fill(); g.stroke();
+        drawIcon(g, p.icon, x - 6, y - 6, 12, col, 2.2);
+        continue;
+      }
+      g.fillStyle = rgba(tok['tc-bg'], 0.94);
+      g.strokeStyle = col;
+      g.lineWidth = 1.5;
+      g.beginPath(); g.roundRect(x - r, y - r, 2 * r, 2 * r, small ? 2 : 4); g.fill(); g.stroke();
+      if (small) continue;
+      drawIcon(g, 'door', x - 6, y - 6, 12, col, 2.2);
+      // שם — רק למבנים (לא לכל חנות), ורק אם יש מקום
+      if (names && p.src !== 'shop' && !used.some((q) => Math.abs(q[0] - x) < 110 && Math.abs(q[1] - y) < 15)) {
+        used.push([x, y]);
+        g.font = `600 12px ${tok['tc-font']}`;
+        g.textAlign = 'right'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+        g.lineWidth = 4; g.strokeStyle = 'rgba(5,10,16,.85)';
+        g.strokeText(p.name, x - r - 5, y);
+        g.fillStyle = tok['tc-ink'];
+        g.fillText(p.name, x - r - 5, y);
+      }
+    }
+  }
+
+  // המקום שנבחר: טבעות, ושם בתווית
+  function drawPick(g, c) {
+    if (!pick) return;
+    const [x, y] = toScreen(c, pick.x, pick.z);
+    g.save();
+    g.strokeStyle = 'rgba(5,10,16,.85)'; g.lineWidth = 7;
+    g.beginPath(); g.arc(x, y, 17, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = tok['tc-gold']; g.lineWidth = 3.5;
+    g.beginPath(); g.arc(x, y, 17, 0, Math.PI * 2); g.stroke();
+    g.globalAlpha = 0.45; g.lineWidth = 2;
+    g.beginPath(); g.arc(x, y, 27, 0, Math.PI * 2); g.stroke();
+    g.globalAlpha = 1;
+    g.font = `800 15px ${tok['tc-font']}`;
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+    const w = g.measureText(pick.name).width + 22, ly = y - 46;
+    g.fillStyle = tok['tc-gold'];
+    g.beginPath(); g.roundRect(x - w / 2, ly - 13, w, 26, 8); g.fill();
+    g.fillStyle = tok['tc-bg'];
+    g.fillText(pick.name, x, ly + 1);
+    g.restore();
   }
 
   function updateInfo() {
@@ -280,20 +407,28 @@ export function createFullMap(U) {
       V.s = Math.max(fitScale() * 1.6, 0.34);
       clampView();
       if (!legend.firstChild) buildLegend();
+      V.anim = null;
+      list.reset();
+      list.reload();
       updateInfo();
       V.dirty = true;
     },
     close() {
-      V.open = false; root.classList.remove('on'); drag = null;
+      V.open = false; root.classList.remove('on'); drag = null; V.anim = null;
       const a = document.activeElement;
       if (a && a !== document.body && root.contains(a) && typeof a.blur === 'function') a.blur();
     },
     get isOpen() { return V.open; },
     key,
-    markDirty() { V.dirty = true; if (V.open) updateInfo(); },
+    typeKey,
+    esc: () => list.esc(),
+    focusList() { list.focus(); },
+    places: () => list.items(),
+    markDirty() { V.dirty = true; if (V.open) { updateInfo(); if (pick && !isDest(pick)) { pick = null; list.mark(); } } },
     frame() {
       if (!V.open) return;
       resize();
+      tween();
       if (V.dirty || U.test) { V.dirty = false; draw(); }
     },
     view: () => ({ x: Math.round(V.x), z: Math.round(V.z), s: Math.round(V.s * 1000) / 1000 }),

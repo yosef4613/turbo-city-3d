@@ -10,6 +10,8 @@
 // (city/island/ground.js) בנויה מאותם פסים בדיוק, והרכב עומד על מה שרואים.
 // הנתונים של העולם (data/world/*.json) לא משתנים: addPalm(world) מוסיף צמתים, קשתות, מקומות ושטחים בזמן הטעינה.
 
+import { villaCars, HOTEL_CARS } from './villa_cars.js';
+
 export const PALM = {
   id: 'palm_island', name: 'אי הדקל',
   bridgeName: 'הגשר האדום', lightName: 'פנס המפרץ',
@@ -226,7 +228,11 @@ export function addPalm(world) {
     if (Array.isArray(world.props.trees)) for (const t of pl.trees) { const q = W1(t); world.props.trees.push([q[0], q[1], 'palm']); }
     if (Array.isArray(world.props.lamps)) for (const t of pl.lamps) { const q = W1(t); world.props.lamps.push([q[0], q[1], Math.round(palmHeading(t[2], t[3]) * 1000) / 1000]); }
   }
-  if (world.spawns && Array.isArray(world.spawns.parked)) for (const t of pl.parked) { const q = W1([t.s, t.l]); world.spawns.parked.push({ x: q[0], z: q[1], heading: Math.round(t.h * 1000) / 1000 }); }
+  if (world.spawns && Array.isArray(world.spawns.parked)) {
+    const put = (t, h, x) => { const q = W1([t.s, t.l]); world.spawns.parked.push({ x: q[0], z: q[1], heading: Math.round(h * 1000) / 1000, ...x }); };
+    for (const t of pl.parked) if (t.place) put(t, t.h, t.type ? { type: t.type, place: true } : null); // פנס המפרץ והמלון
+    for (const c of villaCars()) put(c, palmHeading(c.f[0], c.f[1]), { type: c.type, villa: c.lot, k: c.k }); // ליד הבתים — לפי הערך של הבית (villa_cars.js)
+  }
   world.palm = { roads, hub: hub.id, base: B.id };
   return world;
 }
@@ -242,10 +248,12 @@ function palmPlaces(trees, lamps, parked) {
   const L = (u, v) => [o[0] - t[0] * u + r[0] * v, o[1] - t[1] * u + r[1] * v], dir = (u, v) => [-t[0] * u + r[0] * v, -t[1] * u + r[1] * v];
   for (const [u, v] of [[13.5, 12.5], [21, 8.5], [-5, 19.5], [9, 21.5], [-3, -19], [21.5, -11.5]]) trees.push(L(u, v));
   for (const [u, v] of [[12.5, 9.5], [12.5, -9], [-11, 11], [-11, -11]]) { const n = Math.hypot(u, v), d = dir(-u / n, -v / n); lamps.push([...L(u, v), ...d]); }
-  for (const u of [11.7, 17.7]) { const q = L(u, -16.4), d = dir(0, 1); parked.push({ s: q[0], l: q[1], h: palmHeading(d[0], d[1]) }); }
+  for (const u of [11.7, 17.7]) { const q = L(u, -16.4), d = dir(0, 1); parked.push({ s: q[0], l: q[1], h: palmHeading(d[0], d[1]), place: true }); }
   // המלון: שדרת דקלים בצדי הרחבה, ליד הבריכה ובטיילת שמאחור
   const hs = DISC[2][0];
   for (const sd of [1, -1]) { for (const [u, v] of [[0.6, 14.2], [-2.4, 32.2], [10, 13.5], [-28, 14.2]]) trees.push([hs + u, v * sd]); for (const [u, v] of [[2.2, 10.5], [1.9, 32.6], [14.5, 8.2]]) lamps.push([hs + u, v * sd, 0.6, -0.8 * sd]); }
+  // רכבי יוקרה לפני האגפים, בין הגדר החיה למדרכה, פונים אל הרחבה (r6-luxury)
+  for (const [v, type] of HOTEL_CARS) { const sd = Math.sign(v); parked.push({ s: hs - 2.25, l: v, h: palmHeading(0, -sd), type, place: true }); }
   for (const [u, v] of [[-26, 43], [-34, -20], [-30, -27]]) trees.push([hs + u, v]);
   for (const k of [0, 1, 2]) trees.push([PALM.base + 1.6 * Math.cos(k * 2.09 + 0.5), 1.6 * Math.sin(k * 2.09 + 0.5)]); // הכיכר שלפני השער
   // המרינה: דקלים ופנסים לאורך הרציף
@@ -277,8 +285,6 @@ export function palmPlan() {
         // מזח: מקו המים החוצה — רק אם יש מים פתוחים
         const e0 = [s + dir[0] * 9.5, l + dir[1] * 9.5], e1 = [s + dir[0] * 25, l + dir[1] * 25];
         if (distSL(e1[0], e1[1]) < -7 && distSL(e0[0], e0[1]) < 3.5 && rnd(id * 11 + 5) < 0.72) docks.push({ lot: id, a: e0, b: e1, dir, boat: rnd(id * 13 + 1) < 0.62 ? 1 + Math.floor(rnd(id * 17 + 2) * 3) : 0 });
-        // רכב בחניה, מקביל לכביש
-        if (rnd(id * 19 + 7) < 0.5) { const q = pts[Math.max(0, i - 6)], tt = T(Math.max(0, i - 6)), c = [q[0] + dir[0] * 6.1, q[1] + dir[1] * 6.1]; /* בין המדרכה (4.9) לחזית הבית (7.2), ורחוק מהדקל שבין המגרשים */ parked.push({ s: c[0], l: c[1], h: palmHeading(tt[0] * -sd, tt[1] * -sd) }); }
       }
       // דקלים בין המגרשים, ופנסים
       for (let i = n - 18; i > 26; i -= PITCH) {

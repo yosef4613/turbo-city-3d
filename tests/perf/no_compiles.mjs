@@ -122,6 +122,21 @@ const SCN = {
     }
   } },
   // בריכת הדיג: מגיעים מהכביש, הביתן והדוכן נטענים, והולכים על המזח; ואז אותו דבר בלילה, ובנמל — שולחן המיון (מכונה 86)
+// r6-moored: עולים על סירות חונות מכל סוג (E), ביום ובלילה. הדגם נבנה ב-Worker כשמתקרבים; נמדד גם כמה לקח הצעד של החילוף
+  moored: { tod: 12, run: async () => {
+    const S = window.__NC, T = S.T, M = S.A('moored'), P = S.A('player'), V = S.A('vehicles'), W = S.A('world'); S.calm(); S.foot(); let max = 0, late = 0, n = 0;
+    for (const tod of [12, 22]) {
+      T.setTime(tod); S.f(4); const seen = new Set();
+      for (const s of M.list().filter((q) => /^mar/.test(q.id) && q.on)) { // בלילה — סירות אחרות: מקום שלקחו ממנו נשאר ריק כל עוד השחקן קרוב
+        const t = s.type.split('@')[0]; if (seen.has(t) || seen.size > 7) continue; seen.add(t); S.ph(t + ' ' + tod);
+        const f = [Math.sin(s.heading), -Math.cos(s.heading)]; P.teleport(s.x + f[0] * (s.L / 2 + 1.6), s.z + f[1] * (s.L / 2 + 1.6), s.heading + Math.PI, 1.7);
+        const g0 = performance.now(); while (!V.boatGeo(t, null) && performance.now() - g0 < 15000) await S.fa(2, 2); late = Math.max(late, performance.now() - g0); await S.fa(20, 2);
+        const p = P.position(); T.input.hold('use'); const a = performance.now(); T.stepOnly(1); const ms = performance.now() - a; T.input.clear(); max = Math.max(max, ms); await S.fa(4); if (P.mode() !== 'drive') { S.note('לא עלה ' + s.id + ' ' + JSON.stringify([p.x, p.y, p.z])); continue; } n++;
+        T.input.hold('down'); S.f(20); T.input.clear(); S.look(3); const v = P.vehicle(); V.teleport(v, { x: 2000, z: 2000, heading: 0 }); P.exit(true); V.despawn(v); P.teleport(900, 1050, 0, 1.7); S.f(2);
+      }
+    }
+    void W; S.note(`עלו ${n}; צעד החילוף עד ${max.toFixed(1)} מ"ש; הדגם הגיע מה-Worker תוך עד ${late.toFixed(0)} מ"ש`);
+  } },
   pond: { tod: 12, run: async () => {
     const S = window.__NC, P = S.A('player'), wait = () => new Promise((r) => setTimeout(r, 60)); S.foot();
     for (const [n, x, z, h, far] of [['pond', 1245.9, 1017, -Math.PI / 2, [1330, 1017]], ['night', 1245.9, 1017, -Math.PI / 2, [1330, 1017]]]) {

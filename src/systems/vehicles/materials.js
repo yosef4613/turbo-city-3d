@@ -21,7 +21,7 @@ const GAP_S = 16, GAP_T = 8; // מקטעי מרווח: בצד (z–y) ומלמע
 let VQ = 2;
 // מדים משותפים לכל החומרים שלנו: uTcK — עוצמת מפת הסביבה של הפריים (0.12 לילה … 1.07 יום) → מקדם הלילה
 const SH = { uTcK: { value: 1 } };
-const paintAll = new Set(), glassAll = new Set(), lightsAll = new Set();
+const paintAll = new Set(), glassAll = new Set(), lightsAll = new Set(), crankAll = new Set();
 const shared = {};
 const track = (set, m) => { set.add(m); m.addEventListener('dispose', () => set.delete(m)); };
 
@@ -630,7 +630,28 @@ export function glassMaterial(env) {
 // ---------- פרטים: צבע לקודקוד + מתכתיות/חספוס (aMR); aGrp: 0 חוץ · 1 תא הנוסעים ----------
 // משותף לרשת הפרטים ולגלגלים (InstancedMesh). הגימורים עצמם (כרום, חישוק מכורסם/צבוע, גומי, דיסק) — מהגאומטריה (aMR + צבע);
 // כאן רק: גומי (מתכתיות 0, חספוס ≥ 0.86, כהה) לא שחור לגמרי, ותא הנוסעים (aGrp = 1) — סגור: מעט אור סביבה ובלי מראה.
-const DETAIL_VS_PARS = 'attribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\n';
+// (r6-bikes) uCrank = (זווית הדוושות, y ו-z של ציר הארכובה, פועל). aGrp 5 — הארכובה (מסתובבת), 6/7 — דוושה ימנית/שמאלית
+// (זזה במעגל ונשארת אופקית). לכל הרכבים חוץ מאופניים w=0 — ואותה תוכנית שיידר לכולם.
+const DETAIL_VS_PARS = 'attribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\nuniform vec4 uCrank;\n';
+const CRANK_N = /* glsl */`
+	if (uCrank.w > 0.5 && aGrp > 4.5 && aGrp < 5.5) {
+		float cs = cos(uCrank.x), sn = sin(uCrank.x);
+		objectNormal.yz = vec2(objectNormal.y * cs + objectNormal.z * sn, objectNormal.z * cs - objectNormal.y * sn);
+	}
+`;
+const CRANK_P = /* glsl */`
+	if (uCrank.w > 0.5 && aGrp > 4.5) {
+		float cs = cos(uCrank.x), sn = sin(uCrank.x);
+		if (aGrp < 5.5) {
+			vec2 d = transformed.yz - uCrank.yz;
+			transformed.yz = uCrank.yz + vec2(d.x * cs + d.y * sn, d.y * cs - d.x * sn);
+		} else {
+			vec2 d = aGrp < 6.5 ? vec2(-0.06, -0.15) : vec2(0.06, 0.15);
+			transformed.yz += vec2(d.x * cs + d.y * sn, d.y * cs - d.x * sn) - d;
+		}
+	}
+`;
+const NO_CRANK = { value: new THREE.Vector4(0, 0, 0, 0) };
 const DETAIL_FS_PARS = 'varying vec2 vMR;\nvarying float vGrp;\n';
 const DETAIL_COLOR = /* glsl */`
 	float tcInt = step( 0.5, vGrp ) * step( vGrp, 1.5 );
@@ -658,24 +679,27 @@ const DETAIL_ENV = /* glsl */`
 	}
 	#endif
 `;
-export function detailMaterial(env) {
-  if (!shared.detail) {
-    const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMap: env || null });
-    m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, SH);
-      sh.vertexShader = `#define TC_VQ ${VQ}\n` + DETAIL_VS_PARS + rep(sh.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = aGrp;');
-      let fs = sh.fragmentShader;
-      fs = parsAt(fs, TC_DIRECT);
-      fs = rep(fs, '#include <color_fragment>', '#include <color_fragment>' + DETAIL_COLOR);
-      fs = rep(fs, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = tcRgh;');
-      fs = rep(fs, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = tcMet;');
-      fs = rep(fs, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + DETAIL_ENV);
-      sh.fragmentShader = `#define TC_VQ ${VQ}\n` + DETAIL_FS_PARS + fs;
-    };
-    m.customProgramCacheKey = () => 'tc3d-detail-q' + VQ;
-    m.userData.tcRole = 'detail';
-    shared.detail = m;
-  }
+function makeDetail(env, crank) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMap: env || null });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, SH, { uCrank: crank });
+    sh.vertexShader = `#define TC_VQ ${VQ}\n` + DETAIL_VS_PARS + rep(rep(sh.vertexShader, '#include <beginnormal_vertex>', '#include <beginnormal_vertex>' + CRANK_N), '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = aGrp;' + CRANK_P);
+    let fs = sh.fragmentShader;
+    fs = parsAt(fs, TC_DIRECT);
+    fs = rep(fs, '#include <color_fragment>', '#include <color_fragment>' + DETAIL_COLOR);
+    fs = rep(fs, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = tcRgh;');
+    fs = rep(fs, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = tcMet;');
+    fs = rep(fs, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + DETAIL_ENV);
+    sh.fragmentShader = `#define TC_VQ ${VQ}\n` + DETAIL_FS_PARS + fs;
+  };
+  m.customProgramCacheKey = () => 'tc3d-detail-q' + VQ;
+  m.userData.tcRole = 'detail';
+  return m;
+}
+// crank — רק לאופניים: חומר משלו עם הזווית (אותה תוכנית; לשחרר עם dispose)
+export function detailMaterial(env, crank) {
+  if (crank) { const m = makeDetail(env, crank); track(crankAll, m); return m; }
+  if (!shared.detail) shared.detail = makeDetail(env, NO_CRANK);
   return shared.detail;
 }
 
@@ -877,6 +901,7 @@ let _env = null;
 export function setEnv(env) {
   _env = env;
   if (shared.detail) _setEnvOf(shared.detail);
+  crankAll.forEach(_setEnvOf);
   glassAll.forEach(_setEnvOf);
   lightsAll.forEach(_setEnvOf);
   paintAll.forEach(_setEnvOf);
@@ -888,6 +913,7 @@ export function sharedEnvIntensity(k) {
   _k = k;
   SH.uTcK.value = k;
   if (shared.detail) shared.detail.envMapIntensity = k;
+  crankAll.forEach(_setK);
   glassAll.forEach(_setK);
   lightsAll.forEach(_setK);
 }
@@ -900,6 +926,7 @@ export function setVehicleQuality(level) {
   if (q === VQ) return VQ;
   VQ = q;
   if (shared.detail) shared.detail.needsUpdate = true;
+  crankAll.forEach(_upd);
   paintAll.forEach(_upd);
   glassAll.forEach(_upd);
   lightsAll.forEach(_upd);

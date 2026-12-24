@@ -58,9 +58,10 @@ try {
   await ev(() => { const F = window.__TC3D.api('fishing'); F.engine().catchFish = window.__cf; F.stop(); window.__ev = []; }); await g.step(0.6);
   const story = await ev(async () => { const T = window.__TC3D, F = T.api('fishing'), In = T.input, st = (n) => T.engine.loop.step(n, false), out = {}; const seen = () => T.events(300).filter((e) => /^fishing:(landed|lost)$/.test(e.type)).map((e) => [e.seq, e.type.slice(8), e.payload.id, e.payload.fails]);
     const cast = () => { st(60); In.hold('action'); st(45); In.release('action'); };
-    F.gear.give('bait-bread', 12); let s0 = Math.max(0, ...seen().map((q) => q[0])); out.started = F.start('marina_1', { sure: true, assist: 3 }); await new Promise((r) => setTimeout(r, 300)); st(60); cast();
+    F.gear.give('bait-bread', 12); let s0 = Math.max(0, ...seen().map((q) => q[0])); out.started = F.start('marina_1', { sure: true, assist: 3 }); await new Promise((r) => setTimeout(r, 300)); st(60); F.hold(null); out.kept = F.busy(); /* הסירה משחררת רק את מה שלה */ cast();
     let n = 0; for (; n < 1500 && F.state().phase !== 'show'; n++) { if (F.state().phase === 'aim' && n > 60) cast(); st(6); } out.log = seen().filter((q) => q[0] > s0); out.sec = n / 10; return out; });
   const lostN = story.log.filter((q) => q[1] === 'lost').length, got = story.log.find((q) => q[1] === 'landed');
+  ok('דיג מהמזח נשאר תפוס כשהסירה משחררת את שלה', story.kept === true, String(story.kept));
   ok('סיפור: מי שלא נוגע אחרי ההטלה — אחרי 3 כישלונות הדג עולה לבד, ו-landed מגיע עם id', story.started && lostN === 3 && !!got && !!got[2], JSON.stringify(story));
   // ---------- משקל דגים ----------
   const w = await ev(() => { const F = window.__TC3D.api('fishing'); F.sell(0); const L = () => { for (const [v, kg] of [[100, 3.42], [58, 0.744]]) F.land({ id: 'FS-SE-03', name: 'דניס', size: 1, len: 40, kg, value: v, keep: true }, { water: 'shore' }); };

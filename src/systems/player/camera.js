@@ -190,10 +190,11 @@ export function createCameraRig() {
         ch.acc = damp(ch.acc, clamp(acc, -25, 25), 4, dt);
         ch.lag = damp(ch.lag, clamp(ch.acc * 0.055, -0.7, 1.1), 3.5, dt);
         const L = c.len || 4.6, H = c.h || 1.45;
-        const baseDist = (L * 0.9 + 3.0) * md.dist;
-        const wantDist = baseDist + (md.up ? 1.8 : 2.3) * sf * md.dist + ch.lag;
+        // (r6-bikes) אופניים: קרוב ונמוך — הרוכב ממלא את המסך כמו שצריך, ורואים מעל הראש את הדרך
+        const baseDist = (c.bike ? 3.5 : L * 0.9 + 3.0) * md.dist;
+        const wantDist = baseDist + (c.bike ? 0.5 : md.up ? 1.8 : 2.3) * sf * md.dist + ch.lag;
         ch.dist = damp(ch.dist, wantDist, 3, dt);
-        const height = (md.up ? 1.9 + H * 0.85 : 1.25 + H * 0.55) * md.height;
+        const height = (c.bike ? (md.up ? 2.15 : 1.9) : md.up ? 1.9 + H * 0.85 : 1.25 + H * 0.55) * md.height;
         const yaw = ch.yaw + ch.orbitY + ch.lookBack;
         // סבב 4: עוקבים בעדינות אחרי הנטייה של הרכב (עלייה/ירידה, רמפת גשר) — המצלמה נשארת "על קו השיפוע" מאחור.
         // באוויר — מחזיקים את הערך (בלי לטלטל את המצלמה עם הסיבוב של הרכב)
@@ -216,7 +217,7 @@ export function createCameraRig() {
         if (dPos.y < gy) dPos.y = gy;
         // נקודת מבט: מעט קדימה לפי המהירות
         const ahead = (md.up ? 4 + clamp(sp * 0.3, -1, 8) : 1.5 + clamp(sp * 0.13, -1, 4.5)) * (info.lookBack ? -1 : 1);
-        const lookY = md.up ? H + 0.4 : H * 0.62 * md.look + 0.55;
+        const lookY = c.bike ? (md.up ? 1.4 : 1.2) : md.up ? H + 0.4 : H * 0.62 * md.look + 0.55;
         ch.look.set(anchor.x + fwd.x * ahead, ch.y + lookY + Math.sin(ch.cpitch) * ahead, anchor.z + fwd.z * ahead);
         // נטייה בסיבובים
         ch.roll = damp(ch.roll, clamp(-ch.yawRate * Math.abs(sp) * 0.0035, -0.065, 0.065), 4, dt);

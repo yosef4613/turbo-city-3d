@@ -167,6 +167,7 @@ export function createSpeedo(U) {
       txtGear = gt;
       gearEl.textContent = gt;
       gearEl.className = 'gear' + (gt === 'R' ? ' r' : gt === 'N' ? ' n' : '');
+      gearEl.style.display = nlab.style.display = gt ? '' : 'none';
     }
     const nc = S.nitroOn ? 'on' : S.nitro > 0.02 ? 'ready' : 'empty';
     if (nc !== nitroCls) { nitroCls = nc; nlab.className = 'nlab ' + nc; }

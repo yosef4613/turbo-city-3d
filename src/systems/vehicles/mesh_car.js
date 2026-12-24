@@ -40,9 +40,11 @@ function makeClassifier(S, info, lod) {
   const lowL = lod > 0;
   const under = lowL ? fixed(C.under) : A.under;
   const black = lowL ? fixed(C.trim) : A.trim;
+  // שני גוונים (r6-luxury): מכסה המנוע, הגג ותא המטען בגוון השני — הדפנות, החזית והאחור בצבע הרכב
+  const tone = feat.has('twoTone') ? fixed(ds.tone || '#C3C7CB') : null;
   const roofCol = feat.has('roofContrast') || feat.has('whiteRoof') ? fixed(feat.has('whiteRoof') ? '#f1efe6' : '#f1f1ee')
-    : feat.has('roofBlack') ? GLOSS : livery === 'bus' || livery === 'ambulance' ? fixed(C.white) : paint;
-  const pillarCol = feat.has('blackPillars') ? GLOSS : paint;
+    : tone ? tone : feat.has('roofBlack') ? GLOSS : livery === 'bus' || livery === 'ambulance' ? fixed(C.white) : paint;
+  const pillarCol = tone || (feat.has('blackPillars') ? GLOSS : paint);
   const inSide = (d) => { for (const [a, b] of Z.side) if (d > a && d < b) return true; return false; };
   const inBlack = (d) => { for (const [a, b] of Z.blackBands || []) if (d > a && d < b) return true; return false; };
   function busDoorAt(d, ym, right) {
@@ -81,12 +83,13 @@ function makeClassifier(S, info, lod) {
       if (bd) return bd;
       if (inSide(d)) return { to: 'glass', a: { t: tint } };
       if (inBlack(d)) return { to: 'shell', a: GLOSS };
-      return { to: 'shell', a: livery === 'bus' ? fixed(C.white) : pillarCol };
+      return { to: 'shell', a: livery === 'bus' ? fixed(C.white) : tone && (d < S.k0 - 0.01 || (!S.boxy && d > S.k3 + 0.02)) ? paint : pillarCol }; // מחוץ לתא הרצועה בגובה 0 — ובקצה הזנב היא נפתחת למשולש
     }
     // הפינה (15..17): אטם שחור דק מעל החלון, ועמודים / מסילת הגג
     if (i < 18) {
       if (Z.any && i === 15 && inSide(d)) return { to: 'shell', a: GLOSS };
       if (livery === 'bus') return { to: 'shell', a: fixed(C.white) };
+      if (kind === 'bus' && i >= 16) return { to: 'shell', a: paint }; // האוטובוס של טורבו: עמודים שחורים ושפת גג צהובה
       if (i >= 16 && d > S.k1 && (d < S.k2 || S.boxy) && roofCol !== paint) return { to: 'shell', a: roofCol };
       if (d > S.k0 - 0.01 && (d < S.k3 + 0.02 || S.boxy)) return { to: 'shell', a: pillarCol };
       return { to: 'shell', a: paint };
@@ -104,7 +107,7 @@ function makeClassifier(S, info, lod) {
     // אזור המגבים (cowl): פלסטיק שחור בין מכסה המנוע לשמשה
     if (ws && d > ws[0] - 0.075 && d <= ws[0]) return { to: lowL ? 'shell' : 'detail', a: black };
     if (d >= S.k1 - 0.01 && (d <= S.k2 + 0.01 || S.boxy)) {
-      if (kind === 'bus' && d > L - 0.25) return { to: 'shell', a: fixed(C.white) };
+      if (kind === 'bus' && d > L - 0.25) return { to: 'shell', a: livery === 'bus' ? fixed(C.white) : paint };
       if ((feat.has('pano') || feat.has('glassRoof')) && i >= 20 && d > S.k1 + 0.1 && d < (S.boxy ? L - 0.35 : S.k2 - 0.12)) return { to: 'glass', a: { t: 2 } };
       return { to: 'shell', a: roofCol };
     }
@@ -115,6 +118,7 @@ function makeClassifier(S, info, lod) {
       if (feat.has('oldCargo')) return { to: lowL ? 'shell' : 'detail', a: lowL ? fixed(C.wood) : { c: C.wood, mr: [0, 0.8] } };
       return { to: lowL ? 'shell' : 'detail', a: lowL ? fixed(C.tonneau) : { c: C.tonneau, mr: [0, 0.7] } };
     }
+    if (tone && (d < S.k0 ? d > S.recTopF + 0.05 : d < L - S.recTopR - 0.1 && ym > Math.min(dm.tail, S.topR) + 0.012)) return { to: 'shell', a: tone };
     return { to: 'shell', a: paint };
   };
 }

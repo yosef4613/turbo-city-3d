@@ -6,9 +6,9 @@ const PAGE = 6;
 function slotMenu(H, shop, slot, title, page = 0, back = null) {
   const list = H.W.items(shop, slot).filter((x) => (shop ? true : x.owned)).sort((a, b) => (shop ? a.owned - b.owned : 0)), n = Math.max(1, Math.ceil(list.length / PAGE)), opts = [];
   for (const x of list.slice(page * PAGE, page * PAGE + PAGE)) {
-    const label = x.worn ? `${x.name} · עליך עכשיו` : x.owned ? `${x.name} · כבר שלך, ללבוש` : `${x.name} · ₪${x.price}`;
+    const label = x.worn ? `${x.name} · ${x.slot === 'brim' ? 'כך היא עכשיו' : 'עליך עכשיו'}` : x.owned ? `${x.name} · כבר שלך, ללבוש` : `${x.name} · ₪${x.price}`;
     opts.push({ label, run: () => {
-      if (x.worn && x.slot !== 'hair' && x.slot !== 'beard') { H.toast('זה כבר עליך'); return; }
+      if (x.worn && x.slot !== 'hair' && x.slot !== 'beard') { H.toast(x.slot === 'brim' ? 'כך היא כבר מעוצבת' : 'זה כבר עליך'); return; }
       if (!x.owned && !H.buy(x.name, x.price)) return;
       H.W.own(x.id); const p = H.W.wear(x.id); if (H.after) H.after(x, p);
     } });

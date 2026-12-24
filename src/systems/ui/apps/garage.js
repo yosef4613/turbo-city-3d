@@ -338,6 +338,7 @@ export default function createGarage(K) {
 
   return {
     views: { garage },
+    takeOut, // "תביאו לי" — גם מ"הדברים שלי" (apps/stuff.js)
     onTick(open) {
       if (!open) return;
       if (S.mode || S.pv) {

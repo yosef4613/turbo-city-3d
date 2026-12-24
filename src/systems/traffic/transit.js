@@ -15,13 +15,14 @@ import { createWakes } from './wakes.js';
 import { PORT } from '../../shared/portstate.js';
 import { isWater, heightAt } from '../../shared/terrain.js';
 import { HARBOR, TB, harborShipPaths, unberthTurn } from '../../shared/bigbridges.js';
+import { addMooring, addPier, moorPart } from '../../shared/moorings.js'; // r6-moored
 
 const RAIL_DECK = 9;
 const STEP_S = 1 / 60; // צעד הסימולציה (לאינטרפולציה בציור)
 
 const r1 = (x) => Math.round(x * 10) / 10;
 export function* createTransitSteps(E) { // מחולל: yield בין השלבים הכבדים של ההקמה (shared/slice.js)
-  const { ctx, cfg, net, world, root, drv, field } = E; // field — שדה התעופה החי יחליף את המטוסים של השדה
+  const { ctx, cfg, net, world, root, drv, field, co } = E; // field — שדה התעופה החי יחליף את המטוסים של השדה
   const W = () => ctx.api('world');
   const group = new THREE.Group();
   group.name = 'transit';
@@ -78,7 +79,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       const line = { id: lp.id, name: lp.name, idx: li, groups, segs, path, stops, L: path.L, route: { groups } };
       lines.push(line);
       const n = (cfg.bus.perLine && cfg.bus.perLine[li]) || 2;
-      for (let k = 0; k < n; k++) vbus.push({ line, s: (line.L * (k + 0.37 * li)) / n % line.L, dwell: 0, agent: null, next: 0, cool: 0 });
+      for (let k = 0; k < n; k++) vbus.push({ line, s: (line.L * (k + 0.37 * li)) / n % line.L, dwell: 0, agent: null, next: 0, cool: 0, now: false });
     });
     for (const b of vbus) b.next = nextStopIdx(b.line, b.s);
   }
@@ -93,7 +94,26 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   function busArrive(b, st, x, z) {
     ctx.emit('transit:arrived', { kind: 'bus', line: b.line.id, stop: st.id, name: st.name, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, vid: b.agent ? b.agent.vid : null });
   }
+  // חברת האוטובוסים של טורבו (co_bus): כל שבעת האוטובוסים נוסעים ב-turbo_citybus. אוטובוס שכבר ברחוב חוזר להיות
+  // וירטואלי כשלא רואים אותו (אחד בכל פעם), ומופיע שוב בדגם הנכון; מי שעדיין וירטואלי — פשוט יופיע ככה
+  const busType = () => (co && co.has.co_bus ? 'turbo_citybus' : cfg.bus.type || 'bus');
+  let busSwapT = 0;
+  function swapBuses(dt, focus) {
+    const all = !!(co && co.fresh());
+    if (!all && (busSwapT += dt) < 1) return;
+    busSwapT = 0;
+    const want = busType();
+    for (let i = 0; i < vbus.length; i++) {
+      const b = vbus[i], a = b.agent;
+      if (!a || a.dead || a.type === want) continue;
+      const dx = a.x - focus.x, dz = a.z - focus.z;
+      if (!all && (E.visible(a.x, a.z) || dx * dx + dz * dz < 14400)) continue;
+      E.dropAgent(a, true); b.agent = null; b.cool = 0; b.now = all;
+      if (!all) return;
+    }
+  }
   function updateBuses(dt, focus) {
+    swapBuses(dt, focus);
     for (let bi = 0; bi < vbus.length; bi++) {
       const b = vbus[bi];
       if (b.cool > 0) b.cool -= dt;
@@ -130,7 +150,8 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       if (b.cool > 0) continue;
       samplePath(b.line.path, b.s, tmp);
       const tdx = tmp.x - focus.x, tdz = tmp.z - focus.z, d = Math.sqrt(tdx * tdx + tdz * tdz);
-      if (d > 380 || (E.visible(tmp.x, tmp.z) && d < 230 && E.now() > 1)) continue;
+      if (d > 380 || (E.visible(tmp.x, tmp.z) && d < 230 && E.now() > 1 && !b.now)) continue;
+      b.now = false;
       const k = segAt(b.line, b.s);
       const sg = b.line.segs[k];
       const ids = net.groups.get(sg.g);
@@ -143,7 +164,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       const lc = ln.cars;
       if (lc) for (let i = 0; i < lc.length; i++) if (Math.abs(lc[i].s - ls) < lc[i].len / 2 + 9) free = false;
       if (!free) { b.cool = 0.5; continue; }
-      const a = E.spawnAt(ln, ls, { type: cfg.bus.type || 'bus', owner: 'bus', route: b.line.route, bus: b, color: 0x2aa6b8 });
+      const a = E.spawnAt(ln, ls, co && co.has.co_bus ? { type: 'turbo_citybus', owner: 'bus', route: b.line.route, bus: b, own: true } : { type: cfg.bus.type || 'bus', owner: 'bus', route: b.line.route, bus: b, color: 0x2aa6b8 });
       if (!a) { b.cool = 5; continue; }
       a.routeK = k;
       a.bus = b;
@@ -313,17 +334,47 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     const w = v.coverage === 'full' ? 'allover' : v.coverage === 'pattern' ? 'dots' : v.coverage === 'classic' ? 'classic' : styleMap[a.id] || 'nose';
     return { n: a.nameHe, w, k: ['arc', 'bird', 'chev', 'diamond'][i % 4], b: hx(v.b), u: hx(v.u), s: hx(v.s), t: hx(v.t), m: hx(v.m), eng: hx(v.eng) };
   }
-  function planeObj(id, liv) {
-    let m;
+  function planeShape(id, liv) {
     // המטוס בצבעי העטיפה (בלי אטלס): גג בצבע הזנב, פס, בסיס, ובטן — והחלונות כמשטחים כהים
     const rgb = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
-    const P = { b: rgb(liv.b), u: rgb(liv.u), s: rgb(liv.s), t: rgb(liv.t), m: rgb(liv.m), eng: rgb(liv.eng) }, sw = [P.eng, P.t, P.b, P.u];
+    const P = { b: rgb(liv.b), u: rgb(liv.u), s: rgb(liv.s), t: rgb(liv.t), m: rgb(liv.m), eng: rgb(liv.eng), r: rgb(liv.r || liv.t) }, sw = [P.eng, P.t, P.b, P.u];
     const roof = 0.135, line = 0.158, belly = 0.37;
     const map = {
-      fus: (u, v) => { const d = Math.min(v, 1 - v); return [0, 0, ...(d < roof ? P.t : d < line ? P.m : d < belly ? P.b : P.u)]; },
+      fus: (u, v) => { const d = Math.min(v, 1 - v); return [0, 0, ...(d < roof ? P.r : d < line ? P.m : d < belly ? P.b : P.u)]; },
       fin: () => [0, 0, ...P.t], sw: (k) => [0, 0, ...sw[k]], none: () => [0, 0, 1, 1, 1],
     };
-    try { m = buildPlane(id, { lod: true, map, breaks: [roof, line, belly, 1 - belly, 1 - line, 1 - roof], winGeo: true }); } catch { return null; }
+    try { return buildPlane(id, { lod: true, map, breaks: [roof, line, belly, 1 - belly, 1 - line, 1 - roof], winGeo: true }); } catch { return null; }
+  }
+  // r5-econ (co_air): המטוס שמעל העיר בצבעי טורבו — רק תכונת הצבע של אותה רשת מתחלפת (והצורה בשכבה הרחוקה), כשלא רואים אותו
+  const TURBO_PLANE = { b: '#F5B700', u: '#14161a', s: '#14161a', t: '#14161a', m: '#F5B700', r: '#F5B700', eng: '#14161a' };
+  let circ0 = null, circT = 0;
+  function brandCircuit(dt) {
+    const on = !!(co && co.has.co_air);
+    if (on === !!(circ0 && circ0.on) || (circT += dt) < 0.4) return;
+    circT = 0;
+    const o = (planes.find((p) => p.circuit) || {}).obj;
+    if (!o) return;
+    const g = o.children[0].geometry, u = o.userData;
+    // ההכנה בשלושה צעדים נפרדים (הצבעים, הצורה לשכבה הרחוקה, ההחלפה) — לא הכול בפריים אחד
+    if (!circ0) {
+      const m = planeShape('AC-TP-01', TURBO_PLANE), old = g.attributes.color, c = m ? new THREE.BufferAttribute(m.color, 3) : old;
+      circ0 = { on: false, a: old, b: c.count === old.count ? c : old, f0: u.farId, f1: -2 };
+      return;
+    }
+    if (circ0.f1 === -2) {
+      const q = g.clone(); // רק בשביל הצורה הרחוקה: אותה רשת בצבעים החדשים
+      q.setAttribute('color', circ0.b);
+      circ0.f1 = E.far && circ0.f0 >= 0 ? E.far.shape([{ g: q }, ...(u.farHide || []).slice(1).map((h, k, l) => ({ g: h.geometry, glow: k === l.length - 1 ? 4 : 0 }))]) : -1;
+      return;
+    }
+    if (!co.fresh() && E.visible(o.position.x, o.position.z)) return;
+    circ0.on = on;
+    g.setAttribute('color', on ? circ0.b : circ0.a);
+    if (circ0.f0 >= 0) u.farId = on && circ0.f1 >= 0 ? circ0.f1 : circ0.f0;
+  }
+  function planeObj(id, liv) {
+    const m = planeShape(id, liv);
+    if (!m) return null;
     const geo = planeGeometry(m, false);
     const mat = stdMat({ roughness: 0.4, metalness: 0.2, side: THREE.DoubleSide });
     const body = new THREE.Mesh(geo, mat);
@@ -692,6 +743,17 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     const near = d < (marina.visible ? 480 : 440);
     marina.visible = near; marinaGlass.visible = near; marinaFar.visible = !near && d < 1300;
   }
+  // r6-moored: כל סירה במרינה — רישום עם הסוג של הרכב שמתחלף בה ועם הקודקודים שלה בשלוש הרשתות; והרציפים ושובר הגלים כמכשולים לשיט
+  const MOOR_V = { motor: 'boat_m600', console: 'boat_f600', sport: 'boat_f740', speed: 'boat_m650', rent: 'boat_m600', cruiser: 'boat_y46', sail: 'boat_s720', jetski: 'boat_j110', yacht: 'boat_y60' };
+  function registerMoored(B, P) {
+    B.slots.forEach((s, i) => {
+      const id = 'mar' + i, m = B.moored[i];
+      addMooring({ id, type: MOOR_V[s.t], color: s.liv.hull, stripe: s.liv.stripe, x: s.x, z: s.z, h: s.h, L: s.L, B: s.B, spot: m });
+      for (const [k, it, g] of [['body', s.bodyI, B.body], ['glass', s.glassI, B.glass], ['far', s.farI, B.far]]) moorPart(id, k, g, it.from, it.from + it.g.attributes.position.count);
+    });
+    for (const [i, p] of P.entries()) addPier('mar-pier' + i, [[p.x0, p.z0], [p.x1, p.z0], [p.x1, p.z1], [p.x0, p.z1]], 1.2);
+    for (const a of world.areas) if (a.kind === 'breakwater' && a.poly && a.poly.length > 2) addPier('mar-' + a.id, a.poly, 1.2);
+  }
   function buildMarina() {
     const piers = ((world && world.areas) || []).filter((a) => a.kind === 'pier' && /^pier_/.test(a.id) && a.poly && a.poly.length >= 4);
     if (!piers.length) return;
@@ -701,7 +763,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       for (const [x, z] of p.poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
       const along = x1 - x0 >= z1 - z0, cz = (z0 + z1) / 2, cx = (x0 + x1) / 2;
       const a = along ? [x0, cz] : [cx, z0], b = along ? [x1, cz] : [cx, z1];
-      return { a, b, hw: (along ? z1 - z0 : x1 - x0) / 2, wide: cz === zMin ? -1 : cz === zMax ? 1 : 0 };
+      return { a, b, hw: (along ? z1 - z0 : x1 - x0) / 2, wide: cz === zMin ? -1 : cz === zMax ? 1 : 0, short: cz === zMin ? 0 : -1, x0, x1, z0, z1 }; // short (r6-moored) — מול צד עם סירות עד 15 מ' קשורות רק קצרות: בין שני מזחים נשאר מקום לצאת
     });
     let seed = 7310;
     const rng = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -710,7 +772,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     for (const x of [760, 860, 960, 1060]) { const zc = x < 1000 ? 2900 : 2880; buoys.push([x, zc - 48, 'red'], [x, zc + 48, 'green']); }
     // שני קצות שובר הגלים של המרינה, ומצוף צהוב בין הרציפים
     for (const [x, z, c] of [[786, 1012, 'red'], [812, 1012, 'green'], [812, 1226, 'red'], [838, 1222, 'green'], [930, 1118, 'yellow'], [930, 1162, 'yellow']]) buoys.push([x, z, c]);
-    const B = buildMarinaQ(P, buoys.filter((b) => isWater(b[0], b[1])), rng, atlas || (atlas = shipAtlas()));
+    const B = buildMarinaQ(P, buoys.filter((b) => isWater(b[0], b[1])), rng, atlas || (atlas = shipAtlas()), (x, z, nx, nz, L, B) => { const d = L > 9 ? -1.7 : -1; for (const v of [-0.5, 0, 0.5]) for (const u of [-0.5, 0.5]) if (heightAt(x + nx * v * L - nz * u * B, z + nz * v * L + nx * u * B) > d) return false; return true; });
     marina = new THREE.Mesh(B.body, marinaMat(uTime, false));
     marina.name = 'marina-boats';
     marinaGlass = new THREE.Mesh(B.glass, marinaMat(uTime, true));
@@ -724,6 +786,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     group.add(marina, marinaGlass, marinaFar);
     marinaInfo = { boats: B.boats, buoys: B.buoys, cx: B.cx, cz: B.cz };
     moored = B.moored;
+    registerMoored(B, P);
   }
   // ---------- משאיות המכולות: נכנסות בשער, עוברות בנתיב שבין רגלי העגורנים, עוצרות מתחת לעגורן שמוריד מכולה,
   // מקבלות אותה (PORT.cranes — landmarks.js) ויוצאות בשער. שתי קריאות ציור (InstancedMesh: משאיות, מכולות) ----------
@@ -867,7 +930,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       const Pl = ctx.api('player');
       if (Pl && Pl.mode && Pl.mode() === 'drive') {
         const vid = Pl.vehicle ? Pl.vehicle() : null;
-        if (vid !== wakeVid) { wakeVid = vid; wakeBoat = null; const g = vid ? ctx.api('vehicles').get(vid) : null; if (g && /boat|yacht/.test(g.type)) wakeBoat = g.type; }
+        if (vid !== wakeVid) { wakeVid = vid; wakeBoat = null; const g = vid ? ctx.api('vehicles').get(vid) : null; if (g && /boat|yacht/.test(g.type)) { const sp = ctx.api('vehicles').spec(g.type) || {}; wakeBoat = { L: sp.len || 6, B: sp.w || 2.5 }; } }
         if (wakeBoat) {
           const p = Pl.position();
           if (p && Number.isFinite(p.x) && isWater(p.x, p.z)) {
@@ -876,8 +939,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
             const dtw = Math.max(1e-3, E.now() - (wakeP.t || 0));
             const v = Math.min(40, d / dtw);
             wakeP.x = p.x; wakeP.z = p.z; wakeP.t = E.now();
-            const len = wakeBoat === 'yacht' ? 20 : wakeBoat === 'fishboat' ? 11 : 6;
-            if (d < 30) wakes.feed('player', p.x, p.z, wakeP.h || 0, v, len === 20 ? 2.6 : len === 11 ? 1.8 : 1.25, len);
+            if (d < 30) wakes.feed('player', p.x, p.z, wakeP.h || 0, v, wakeBoat.B / 2, wakeBoat.L);
           }
         }
       }
@@ -1064,6 +1126,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       updateBuses(dt, focus);
       updateTrain(dt, focus);
       updatePlanes(dt);
+      brandCircuit(dt);
       updateShips(dt);
       updateTrucks(dt);
     },
@@ -1085,7 +1148,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     onDrop(a) { const b = a.bus; if (b && b.agent === a) { b.agent = null; b.cool = 3; } },
     // planes: מיקומים (לקול: רעש סילון ודופלר) — [{id, x, y, z, vx, vy, vz, phase}], phase: taxi|takeoff|climb|approach|landing|parked
     // סירה קשורה (תפאורת המרינה) בנקודה הזאת, עם שוליים
-    mooredAt(x, z, pad = 0.4) { for (const b of moored) { const dx = x - b[0], dz = z - b[1]; if (Math.abs(dx * b[2] + dz * b[3]) < b[4] + pad && Math.abs(dx * b[3] - dz * b[2]) < b[5] + pad) return true; } return false; },
+    mooredAt(x, z, pad = 0.4) { for (const b of moored) { if (!b[6]) continue; const dx = x - b[0], dz = z - b[1]; if (Math.abs(dx * b[2] + dz * b[3]) < b[4] + pad && Math.abs(dx * b[3] - dz * b[2]) < b[5] + pad) return true; } return false; },
     counts() { cOut.buses = vbus.length; cOut.trains = trains2 ? trains2.count() : train ? 1 : 0; cOut.planes = planeStates(); cOut.ships = ships.length; return cOut; },
     snapshot() {
       return {

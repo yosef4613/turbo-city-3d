@@ -47,6 +47,7 @@ const PALS = {
 };
 const PAL_OF = {
   luxury: 'lux', limo: 'lux', gt: 'lux', luxsuv: 'light', exec: 'tan', cabrio: 'tan', ev: 'light', evsuv: 'light', evhatch: 'light', sport: 'sport', wedge: 'sport', comet: 'sport', midengine: 'sport',
+  rearsport: 'sport', superv8: 'sport', superv12: 'sport', superspider: 'tan', hyperev: 'sport', evsport: 'light', sportsuv: 'sport', grandcoupe: 'tan', grandsuv: 'light', flagship: 'lux',
   muscle: 'sport', roadster: 'sport', hothatch: 'sport', sportsedan: 'sport', oldpickup: 'old', bus: 'bus', truck: 'work', firetruck: 'work', pumper: 'work', lighttruck: 'work', heavytow: 'work', tow: 'work',
   ambulance: 'work', boxamb: 'work', cargovan: 'work', delivan: 'work', servicevan: 'work', longvan: 'work', maint: 'work', workpickup: 'work', pickup: 'work', police: 'blue', policesuv: 'blue', taxi: 'def', taximpv: 'def',
   sedan: 'tan', suv: 'def', jeepopen: 'tan', jeep: 'tan',

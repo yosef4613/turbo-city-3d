@@ -1,6 +1,7 @@
 // מסעדה ביתית: טרקוטה ועץ כהה, תאי ספסלים מרופדים בבורדו, מפות משובצות באדום, אור נמוך וחם — ומאחור מטבח פתוח ומואר עם כיריים, סירים ומחבתות נחושת.
 import { row } from '../goods.js';
 import { face, bottle3, strip } from './food_parts.js';
+import { paperBag, takeBox, soup } from './shapes_stock.js';
 row('copper', (g, w, h, r) => { // מחבתות וסירים תלויים על מוט
   g.fillStyle = '#5a3a20'; g.fillRect(0, 0, w, 7);
   for (let i = 0; i < 8; i++) {
@@ -30,6 +31,8 @@ export default {
       for (const x of [-1.7, -0.9, -0.1]) K.pendant(x, 0, 1.78, { style: 'cone', color: '#b5502f', r: 0.15, lr: 1.0, i: 0.8, c: [1, 0.66, 0.36], top: hy });
       for (let i = 0; i < 5; i++) geo.cyl(1.05, 1.05 + i * 0.022, 0.08, 0.13, 0.018, '#f7f3ea', S.gloss, { seg: 10 });
     });
+    // מהתפריט: טייק־אוויי ארוז, מרק, קופסת קינוחים
+    K.at(cx, zp, 0, () => { const y = 1.05; paperBag(K, 0.52, y, 0, 0.23, 0.3); takeBox(K, 0.79, y, -0.08, 0.24, 0.09, 0.2, '#c99a62', '#7a4a2a'); takeBox(K, 0.79, y + 0.09, -0.08, 0.23, 0.09, 0.19, '#c99a62', '#7a4a2a', '#e8902a'); takeBox(K, 1.29, y, -0.12, 0.22, 0.1, 0.18, '#f2a9b8', '#fff4f0', '#6b3517'); soup(K, 2.08, y, -0.1, '#d9601e', 0.12); });
     // ---- המטבח: כיריים עם להבות וסירים, קולט אדים, מחבתות תלויות, מדף כלים
     K.back(-0.35, () => {
       geo.box(-1.55, 0, -0.75, 1.55, 0.88, 0, COL.steel, S.metal); geo.box(-1.55, 0.88, -0.78, 1.55, 0.92, 0, '#23262b', S.metal);

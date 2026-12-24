@@ -22,6 +22,7 @@ export default {
       const m = 12, q = cw / m; for (let i = 0; i < m; i++) { const x = -cw / 2 + q * i; geo.quad([x + q, 0.62, -0.362], [x, 0.62, -0.362], [x + q * 0.0 + (i === m - 1 ? 0 : q * 0.5), 0.9, -0.362], [Math.min(cw / 2, x + q * 1.5), 0.9, -0.362], [0, 0, -1], i % 2 ? BK : Y, S.gloss); } geo.quad([-cw / 2, 0.62, -0.361], [-cw / 2 - 0.001, 0.62, -0.361], [-cw / 2 - 0.001, 0.9, -0.361], [-cw / 2 + q * 0.5, 0.9, -0.361], [0, 0, -1], BK, S.gloss);
       geo.box(-1.35, 1.07, -0.2, -0.75, 1.32, 0.12, '#d0322a', S.gloss); geo.box(-1.35, 1.32, -0.2, -0.75, 1.36, 0.12, '#9a1f1a', S.gloss); geo.box(-1.2, 1.36, -0.06, -0.9, 1.44, -0.02, BK, S.metal);
     });
+    K.at(cx, D - 2.25, 0, () => K.row('@sockets|drills|gloves|straps', -0.68, 0.22, 1.07, -0.14, { sc: 0.85 })); // מהתפריט, על הדלפק
     // מדפי מתכת פתוחים: עמודים צהובים, מדפים אפורים, ארגזים למעלה
     const rack = (L, goods, h = 2.5) => {
       const n = goods.length, d = 0.55, s = (h - 0.15) / n; for (const x of [-L / 2, L / 2 - 0.07]) for (const z of [-d, -0.07]) geo.box(x, 0, z, x + 0.07, h, z + 0.07, Y, S.metal); geo.box(-L / 2, 0.1, -0.03, L / 2, h, 0, '#3c454c', S.metal, { skip: 'k' });
@@ -29,7 +30,7 @@ export default {
       K.solid(-L / 2, -d - 0.02, L / 2, 0.05, h); K.light(0, -d - 0.5, 1.0, 0.45, [1, 0.92, 0.75], L * 0.8, 0);
     };
     const a = 1.8, b = D - 2.0, nr = Math.max(2, Math.round((b - a) / 2.6)), L = Math.min(2.6, (b - a) / nr - 0.06);
-    K.left(b - L / 2, () => rack(L, ['motoroil', 'tools', 'parts', 'tools', 'box'])); for (let i = 1; i < nr; i++) K.left(b - L * (i + 0.5) - 0.06 * i, () => rack(L, i % 2 ? ['paint', 'paint', 'tools', 'parts', 'box'] : ['motoroil', 'parts', 'tools', 'cleaning', 'box']));
+    K.left(b - L / 2, () => rack(L, ['motoroil', '@gloves|straps', '@sockets|drills', '@repairkit', 'box'])); for (let i = 1; i < nr; i++) K.left(b - L * (i + 0.5) - 0.06 * i, () => rack(L, i % 2 ? ['paint', 'paint', 'tools', 'parts', 'box'] : ['motoroil', 'parts', 'tools', 'cleaning', 'box']));
     if (D > 11) K.at(W * 0.2, D * 0.45, 0, () => K.gondola(2.2, ['parts', 'tools', 'motoroil', 'tools'], ['paint', 'paint', 'tools', 'parts'], { h: 1.6, c: '#7d878f', backC: '#4a555d', topC: Y, price: Y, ends: 0 }));
     // הצד השני: קיר גוונים ומגדל דליי צבע, ואחריו ארגזי הברגים
     const pz = b - 1.15;

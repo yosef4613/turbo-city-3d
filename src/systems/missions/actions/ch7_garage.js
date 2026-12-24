@@ -234,7 +234,7 @@ const g_fix = {
     if (s.done) E.notify(s.done, { kind: 'ok', urgent: true });
     st.phase = 'after'; st.t = 0; st.req = null; if (st.onFixed) st.onFixed();
     // הרכב שבו הגיע יוסף זז הצידה מהבמה
-    if (s.parkCar && st.car && V(E).get(st.car)) { const q = spot(E, s.parkCar); V(E).teleport(st.car, { x: q.x, z: q.z, heading: q.h }); }
+    if (s.parkCar && st.car && V(E).get(st.car)) { const q = spot(E, s.parkCar); E.makeRoom(q, st.car); V(E).teleport(st.car, { x: q.x, z: q.z, heading: q.h }); }
     if (s.lines && s.lines.length) { st.sc = scene(M, E, st.W, { ...sceneSpec(E, s), kind: s.kind }, s.lines, { onLine: (l, k) => { if (l.act && l.act.sfx) sfx(E, l.act.sfx, 0.8); if (st.onLine) st.onLine(l, k); } }); st.sc.start(); }
     return null;
   },

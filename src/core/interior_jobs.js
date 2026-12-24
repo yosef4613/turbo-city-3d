@@ -40,10 +40,10 @@ export const JOBS = {
     const P = await openPack(text);
     return { near: extGeometry(P, 'near'), glass: extGeometry(P, 'glass') };
   },
-  // בית השחקן: הפנים ברמת חוץ n ורמת פנים t (hb — גובה הרצפה)
-  'house8.int': async ({ cfg, n, hb, t, fish }) => {
+  // בית השחקן: הפנים ברמת חוץ n ורמת פנים t (hb — גובה הרצפה, own — כלי הבית שיוסף קנה, fish — קיר השיאים של הדיג)
+  'house8.int': async ({ cfg, n, hb, t, own, fish }) => {
     const [{ computeLayout }, { buildInterior8 }] = await Promise.all([import('../systems/home/house8/layout.js'), import('../systems/home/house8/interior8.js')]);
-    return buildInterior8(computeLayout(cfg, n).main, hb, t, fish);
+    return buildInterior8(computeLayout(cfg, n).main, hb, t, own, fish);
   },
   // בית השחקן מבחוץ (קנייה, הצצה): הרשת הקרובה, ו-far — גם הרחוקה. הגובה — השטח המשותף (shared/terrain.js), כמו world.heightAt
   'house8.ext': async ({ cfg, n, Y0, far }) => {

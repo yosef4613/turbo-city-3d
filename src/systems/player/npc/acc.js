@@ -39,7 +39,8 @@ export function addAccessories(K) {
 
   // ===== מגבעת שחורה: כתר עם קפל, סרט, ושוליים מעוגלים =====
   if (acc.has('hat')) {
-    const SG = S(13, 10), hc = lin(L.outfit.hat || '#0d0d10'), rb = lin('#050506');
+    const SG = S(13, 10), hc = lin(L.outfit.hat || '#0d0d10'), rb = lin(L.outfit.hatBand || '#050506');
+    const round = !!L.outfit.hatRound, brimF = L.outfit.hatBrim === 'up' ? 0.02 : L.outfit.hatBrim === 'flat' ? 0.002 : -0.012; // כתר עגול בלי קפל, והשוליים מלפנים (עיצוב בקיטור — player/wardrobe.js)
     const tiltB = 0.06;
     const base = []; // קו הישיבה על הראש
     for (let k = 0; k <= SG; k++) { const p = surf((k / SG) * TAU, 0.62 + 0.02 * Math.cos((k / SG) * TAU), 0.0055); base.push(p); }
@@ -53,16 +54,16 @@ export function addAccessories(K) {
       const [y, s] = pr[j], [dx, dz] = rad(k);
       const front = Math.max(0, -dz / 0.1), x = dx * s, z = cz + dz * s;
       // צביטה בחזית וקפל לאורך הכתר
-      const pinch = 1 - 0.16 * front * smooth(0.05, 0.1, y) * (Math.abs(x) > 0.02 ? 1 : 0.4);
-      const dent = -0.016 * Math.exp(-((x / 0.022) ** 2)) * smooth(0.085, 0.1, y);
-      return [cx + x * pinch, Y(y + dent + 0.012 * front * smooth(0.05, 0.1, y), z), z];
+      const pinch = 1 - (round ? 0 : 0.16) * front * smooth(0.05, 0.1, y) * (Math.abs(x) > 0.02 ? 1 : 0.4);
+      const dent = round ? 0.012 * (1 - s) * (1 - s) : -0.016 * Math.exp(-((x / 0.022) ** 2)) * smooth(0.085, 0.1, y);
+      return [cx + x * pinch, Y(y + dent + (round ? 0 : 0.012) * front * smooth(0.05, 0.1, y), z), z];
     });
     addHead(g, MAT_CLOTH, (x, y, z, v) => { const j = v / (SG + 1) | 0; const [y0] = pr[j]; return y0 > 0.001 && y0 <= 0.0301 ? rb : mulc(hc, 1.25); }, 0.92);
-    const BR = S(2, 1), W = 0.066;
+    const BR = S(2, 1), W = L.outfit.hatWide || 0.066;
     const mk = (dy) => grid(BR, SG, (j, k) => {
       const t = j / BR, [dx, dz] = rad(k), l = Math.hypot(dx, dz), a = Math.atan2(dx, -dz);
       const w = W * t * (1 + 0.04 * Math.cos(2 * a)), z = cz + dz * (1 + w / l);
-      const roll = 0.016 * t * t * Math.pow(Math.abs(Math.sin(a)), 2) - 0.012 * t * t * Math.max(0, Math.cos(a)) + 0.004 * t * t * Math.max(0, -Math.cos(a));
+      const roll = 0.016 * t * t * Math.pow(Math.abs(Math.sin(a)), 2) + brimF * t * t * Math.max(0, Math.cos(a)) + 0.004 * t * t * Math.max(0, -Math.cos(a));
       return [dx * (1 + w / l), Y(roll + dy, z), z];
     });
     const b1 = mk(0.0012), b2 = mk(-0.0012);
