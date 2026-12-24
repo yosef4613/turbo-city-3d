@@ -51,6 +51,13 @@ ok('הרכב בדרגה של הבית (ארמון: 2–3 רכבים, הראשו�
   ok('אף רכב לא על הכביש או המדרכה', !road.length, road.slice(0, 5).join(' | '));
   ok('כולם על הרמה, לא על החוף', !sea.length, sea.slice(0, 5).join(' | '));
 }
+{ // הבעלים: כל בית נראה אחרת — מאגר של כמה דגמים וצבעים בכל דרגה, ואף פעם לא אותו דגם אצל שני שכנים (באותה סמטה, עד 24 מ')
+  let n = 0; const same = [];
+  for (const a of plan.lots) for (const b of plan.lots) if (a.id < b.id && a.fr === b.fr && Math.hypot(a.s - b.s, a.l - b.l) < 24) { n++; if (by.get(a.id).some((x) => by.get(b.id).some((y) => x.type === y.type))) same.push(`${a.id}/${b.id}`); }
+  ok('אין שני שכנים עם אותו דגם', !same.length, `${n - same.length} מתוך ${n} זוגות ${same.slice(0, 5).join(' ')}`);
+  const pool = [1, 2, 3, 4, 5].map((t) => { const T = [...new Set(cars.filter((c) => c.tier === t).map((c) => c.type))]; return [T.length, T.reduce((k, x) => k + new Set(CARS[x].col).size, 0)]; });
+  ok('בכל דרגה לפחות 3 דגמים ו-15 צירופי דגם וצבע', pool.every(([a, b]) => a >= 3 && b >= 15), pool.map(([a, b], i) => `${i + 1}: ${a} דגמים, ${b} צירופים`).join(' · '));
+}
 if (process.argv.includes('--node')) done();
 
 // ---------- בדפדפן ----------
