@@ -7,7 +7,7 @@ import { gateAhead } from '../../shared/bigbridges.js';
 import { clamp, lerp, wrapAngle, headingOf, angleLerp } from '../../core/util.js';
 import { createRoadNet } from './graph.js';
 import { lineClear } from './sight.js';
-import { planRoute, newPilot, followPath, steerTo } from './driver.js';
+import { planRoute, lanePath, newPilot, followPath, steerTo } from './driver.js';
 import { createPoliceFx } from './fx.js';
 import { createScenario } from './scenario.js';
 
@@ -660,7 +660,7 @@ export default function create() {
         const p = planRoute(net, v.x, v.z, v.heading, g.x, g.z);
         u.pilot.pathT = t;
         u.pilot.goalKey = gk;
-        if (p) { const e = p[p.length - 1]; if (wet && p.length > 1 && A('world').isWater(e[0], e[1]) && !A('city').onRoad(e[0], e[1])) p.pop(); u.pilot.path = p; u.pilot.pi = 0; } else { counts.pathFails++; u.pilot.path = null; }
+        if (p) { const e = p[p.length - 1]; if (wet && p.length > 1 && A('world').isWater(e[0], e[1]) && !A('city').onRoad(e[0], e[1])) p.pop(); u.pilot.path = u.role === 'patrol' ? lanePath(p, C.patrol.lane) : p; u.pilot.pi = 0; } else { counts.pathFails++; u.pilot.path = null; }
       }
       const look = clamp(C.drive.lookMin + Math.abs(v.speed) * 0.45, C.drive.lookMin, C.drive.lookMax);
       const f = followPath(u.pilot, v, look, corner, C.drive.decel);
