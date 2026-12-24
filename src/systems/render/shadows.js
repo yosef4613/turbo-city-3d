@@ -165,10 +165,10 @@ const STAG = { move: 6, turn: 2.5 };
 // מפת הצל היא עומק בלבד (r4-fast2x). three יוצר לכל מפה גם מאגר צבע RGBA8 בגודל שלה, מנקה אותו ומריץ עליו שיידר שאורז את העומק
 // לצבע — ואף אחד לא קורא אותו (הדגימה היא מ-depthTexture). בכרטיס משולב זה זיכרון משותף: 16 מ"ב כתיבה לכל ציור של מפה ב-2048.
 // כאן: אותה מפה בדיוק, אבל drawBuffers = NONE (הכרטיס מצייר עומק בלבד), והמאגר שחייבים לצרף — בית אחד לפיקסל. ‏?shcolor=1 — כמו קודם
-function depthMap(renderer, size, name) {
+function depthMap(renderer, size, name, d16 = false) {
   const rev = !!(renderer.capabilities && renderer.capabilities.reversedDepthBuffer);
   const rt = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
-  const d = rt.depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedIntType);
+  const d = rt.depthTexture = new THREE.DepthTexture(size, size, d16 ? THREE.UnsignedShortType : THREE.UnsignedIntType);
   d.name = name; rt.texture.name = name; d.format = THREE.DepthFormat;
   d.compareFunction = rev ? THREE.GreaterEqualCompare : THREE.LessEqualCompare;
   d.minFilter = d.magFilter = THREE.LinearFilter;
@@ -201,7 +201,7 @@ const _c = new THREE.Vector3();
 const LIT = (m) => m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial);
 
 // dbg (‏?shtight=…, לבדיקות): '0' — בלי הקופסה ההדוקה בכלל · 'nocull' — בלי בדיקת המטילים · 'nofar' — בלי קיצור העומק
-export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, stagger = true, depthOnly = true, skipLocal = true }) {
+export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, stagger = true, depthOnly = true, skipLocal = true, test = null }) {
   let pcf4On = pcf4;
   const C = THREE.ShaderChunk;
   const savedChunks = { begin: C.lights_fragment_begin, pars: C.lights_pars_begin, shadow: C.shadowmap_pars_fragment };
@@ -249,6 +249,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
   // restored — אחרי שחזור הקשר WebGL: מפות הצל הישנות כבר לא קיימות (לא משחררים, רק מסירים)
   function build(level, restored = false) {
     q = SHADOW_Q[level] || SHADOW_Q.high;
+    if (test && q.cascades > 1) q = { ...q, size: test.size || q.size, ...(test.one ? { cascades: 1, splits: [1], stagger: false } : null) }; // מדידה בלבד: ‏?shsize=1024, ‏?shone=1
     cullPending = false;
     if (csm) disposeCsm(restored);
     renderer.shadowMap.enabled = true;
@@ -282,7 +283,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
       // (ב-updateFrustums) — בלי זה מפת הצל הפוכה, ואין צללים בכלל
       l.shadow.camera._reversedDepth = !!(renderer.capabilities && renderer.capabilities.reversedDepthBuffer);
     }
-    if (depthOnly) csm.lights.forEach((l, i) => { const s = Math.min(q.size, renderer.capabilities.maxTextureSize); l.shadow.map = depthMap(renderer, s, 'tc-shadow-' + i); l.shadow.camera.updateProjectionMatrix(); writeColor(renderer, l.shadow.map, false); });
+    if (depthOnly) csm.lights.forEach((l, i) => { const s = Math.min(q.size, renderer.capabilities.maxTextureSize); l.shadow.map = depthMap(renderer, s, 'tc-shadow-' + i, !!(test && test.d16)); l.shadow.camera.updateProjectionMatrix(); writeColor(renderer, l.shadow.map, false); });
     // כל החומרים שהוגדרו — מחדש עם מספר השכבות החדש
     const old = [...setup.entries()];
     setup.clear();

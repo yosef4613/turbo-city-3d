@@ -1079,7 +1079,8 @@ export default function createRender() {
       normalP = takePrebuilt('water.normal').then(primeNormal);
       water = createWater({ quality, weak, refl: wrefl, lakes: 'later', sectors: ctx.params.get('wsec') !== '0' }); // המסכה האמיתית — ב-world:loaded (או ב-prewarm)
       scene.add(water.mesh);
-      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0', depthOnly: ctx.params.get('shcolor') !== '1', skipLocal: ctx.params.get('lskip') !== '0' });
+      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0', depthOnly: ctx.params.get('shcolor') !== '1', skipLocal: ctx.params.get('lskip') !== '0', test: { size: Number(ctx.params.get('shsize')) || 0, one: ctx.params.has('shone'), d16: ctx.params.has('shd16') } });
+      if (ctx.params.get('shoff') === '1') shadows.setEnabled(false); // מדידה בלבד
       variants = createVariants({ shadows, renderer, scene });
       // השתקפות המים — מעבר נפרד לפני הציור הראשי (water.js renderReflection): אחרי הווים של הצללים ושל העיר (city מוסיף את
       // שלו מאוחר יותר ורץ ראשון), ורק למצלמה הראשית

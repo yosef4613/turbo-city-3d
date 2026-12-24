@@ -29,7 +29,7 @@ if (r) {
   console.log(r.report);
   const rows = r.results[0].rows, by = (id) => (rows.find((x) => x.id === id) || {}).passes || [];
   if (MODE === 'probescene') {
-    for (const id of ['scene', 'scenev', 'scenef', 'scene0']) { const L = by(id); ok(L.filter((p) => p[0].startsWith('סצנה:') && p[2] > 0).length >= 6, `${id}: ${L.length} שורות`); }
+    for (const id of ['scene', 'scenev', 'scenef', 'scenes', 'scene0']) { const L = by(id); ok(L.filter((p) => p[0].startsWith('סצנה:') && p[2] > 0).length >= 6, `${id}: ${L.length} שורות`); }
     ok(by('scene').some((p) => /MSAA/.test(p[0])), 'איחוד הדגימות נמדד לחוד');
   } else for (const id of ['passes', 'shcolor']) for (const k of ['tc-shadow-0', 'tc-shadow-1', 'tc-shadow-2', 'tc-scene', 'tc-ldr', 'קנבס']) ok(by(id).some((p) => p[0].startsWith(k)), `${id}: ${k}`);
 }

@@ -10,6 +10,8 @@
 //   כרגיל · רק קודקודים (חיתוך לפיקסל אחד: כל הגאומטריה, בלי פיקסלים) · בלי MSAA. ההפרש בין השתיים הראשונות = מחיר הפיקסלים.
 // ‏ופעם רביעית אחרי עבודת מילוי: הכרטיס עסוק בה בזמן שהמעבד מכין את הפריים, ולכן שום שאילתה לא סופרת המתנה למעבד. קבוצה
 //   שיורדת שם לכמעט אפס — הייתה המתנה, לא ציור. ולכל גרסה: זמן המעבד בשלושת חלקי הפריים. ‏&probefill=N — כמה מילוי (12).
+// ‏וגם: אותו דבר כשמפות הצל לא מצוירות בפריים אבל נדגמות (‏scenes). ‏&probevars=scene,scenes — רק הגרסאות האלה, בלי לבנות את הצינור
+//   מחדש (פחות זיכרון). מתגי צל לטעינה שלמה: ‏?shoff=1 · ‏?shsize=1024 · ‏?shone=1 (שכבה אחת) · ‏?shd16=1 (עומק 16 ביט).
 // הדוח נשמר אחרי כל נקודה. מעט זיכרון — נקודה אחת בכל הרצה (‏&probespots=s4).
 // לא יחד עם ?diag (שתי מדידות TIME_ELAPSED באותו זמן — שגיאת GL).
 
@@ -62,6 +64,7 @@ export const PROBE_VARIANTS = [
   { id: 'scene', name: 'הסצנה לפי קבוצות', passes: true, groups: true, only: 'probescene' },
   { id: 'scenev', name: 'הסצנה לפי קבוצות, רק קודקודים', passes: true, groups: true, verts: true, only: 'probescene' },
   { id: 'scenef', name: 'הסצנה לפי קבוצות, אחרי מילוי (בלי המתנות למעבד)', passes: true, groups: true, fill: true, only: 'probescene' },
+  { id: 'scenes', name: 'הסצנה לפי קבוצות, מפות הצל קפואות (נדגמות, לא מצוירות)', passes: true, groups: true, shadowPass: false, only: 'probescene' },
   { id: 'scene0', name: 'הסצנה לפי קבוצות, בלי MSAA', passes: true, groups: true, pipe: { msaa: 0 }, only: 'probescene' },
   { id: 'base2', name: 'הכול שוב (יציבות המדידה)' },
 ];
@@ -77,7 +80,8 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
   const hq = !!(hooks.setPipe && hooks.meta().quality !== 'low');
   // ב-low — בלי הגרסאות של הצינור של high; ב-high — בלי ההשוואות שקיימות רק ב-low
   const isBase = (v) => v.id === 'base' || v.id === 'base2';
-  const VARS = PROBE_VARIANTS.filter((v) => (v.only && !params.has(v.only) ? false : params.has('probescene') ? v.only || isBase(v) : params.has('probepasses') ? v.passes || isBase(v) : hq ? !v.composer && !v.skyFull && !v.pcf5 : !v.hq));
+  const pick = (params.get('probevars') || '').split(',').filter(Boolean);
+  const VARS = PROBE_VARIANTS.filter((v) => pick.length ? pick.includes(v.id) || isBase(v) : (v.only && !params.has(v.only) ? false : params.has('probescene') ? v.only || isBase(v) : params.has('probepasses') ? v.passes || isBase(v) : hq ? !v.composer && !v.skyFull && !v.pcf5 : !v.hq));
   const SEC = Math.max(0.05, Number(params.get('probesec')) || 1.5);
   const SETTLE = Math.max(0.05, Number(params.get('probesettle')) || Math.min(1, SEC));
   const START = Number(params.get('probestart')) || (ctx.test ? 0.2 : 6);
