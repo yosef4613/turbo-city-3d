@@ -86,6 +86,12 @@ export function createPlaces(U, env) {
     return typeof a.objective === 'string' && /^F — /.test(a.objective);
   }
 
+  // יעד המשימה ממש כאן (מביאים משהו למוסך, מרכיבים בחצר): ההנחיה של המשימה לבד על המסך. המוסך — בטלפון (P)
+  function missionHere(p) {
+    const t = (safe('missions', 'active') || {}).target;
+    return !!t && Number.isFinite(t.x) && Math.hypot(t.x - p.x, t.z - p.z) < 45;
+  }
+
   function blocked() {
     const e = env.state();
     return e.mode !== 'play' || e.menu || e.map || e.choice || e.ext;
@@ -101,7 +107,7 @@ export function createPlaces(U, env) {
     { const gi = safe('growth', 'interior'); if (gi && typeof gi.state === 'function' && gi.state() !== 'out') return null; }
     // בפנים של הקניון, של חנות או של מבנה אחר בעיר: אותו דבר — ה-F של מה שבפנים
     for (const k of ['mall', 'inside', 'rooms']) { const m = safe('city', k); try { if (m && m.inside && m.inside()) return null; } catch { /* */ } }
-    return extraPlace(p) || garagePlace() || bizPlace(p);
+    return extraPlace(p) || (missionHere(p) ? null : garagePlace() || bizPlace(p));
   }
 
   function setHint(pl) {
