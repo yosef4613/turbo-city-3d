@@ -257,6 +257,77 @@ try {
     ok('קונים בסוכנות ורוכבים', buy.got && a.type === 'bicycle' && Math.hypot(b.x - a.x, b.z - a.z) > 5, `${a.type}, נסע ${Math.hypot(b.x - a.x, b.z - a.z).toFixed(1)} מ'`);
   } else ok('קונים בסוכנות ורוכבים', false, `buyVehicle=${buy.got}, בלי רכב`);
 
+  // ---------- המתקן מתמלא שוב כשהשחקן רחוק ----------
+  {
+    const r = sample.out[0];
+    const full = () => page.evaluate((i) => window.__TC3D.api('city').bikeRacks()[i].full, r.i);
+    const bikesAt = () => page.evaluate((r) => window.__TC3D.api('vehicles').list().filter((v) => v.type === 'bicycle' && Math.hypot(v.x - r.x, v.z - r.z) < 2).length, r);
+    await standAt(r.x + Math.cos(r.heading) * 1.1, r.z + Math.sin(r.heading) * 1.1);
+    await tap('KeyE'); await step(20); await tap('KeyE'); await step(20);
+    const taken = !(await full()) && (await bikesAt()) === 1;
+    await standAt(r.x + 60, r.z); await step(90);
+    const nearStill = !(await full());
+    await standAt(2000, 1500); await step(120);
+    const refilled = await full(), left = await bikesAt();
+    ok('המתקן מתמלא שוב כשרחוקים (ולא כשקרובים)', taken && nearStill && refilled && left === 0, `נלקח ${taken}, ב-60 מ' עוד ריק ${nearStill}, מרחוק מלא ${refilled}, אופניים במקום ${left}`);
+  }
+
+  // ---------- משימה קודמת: מטרה של משימה ליד המתקן — בלי הנחיה ----------
+  const rk = sample.out[0];
+  const near = await page.evaluate((r) => {
+    const W = window.__TC3D.api('world');
+    const c = [[r.x + Math.cos(r.heading) * 1.1, r.z + Math.sin(r.heading) * 1.1], [r.x - Math.cos(r.heading) * 1.1, r.z - Math.sin(r.heading) * 1.1]];
+    const d = c.map(([x, z]) => { const q = W.nearestRoad(x, z, 60); return q ? Math.hypot(q.x - x, q.z - z) : 1e9; });
+    return d[0] <= d[1] ? c[0] : c[1];
+  }, rk);
+  await page.evaluate(() => { const T = window.__TC3D, P = T.api('player'); if (P.mode() === 'drive') P.exit(true); P.teleport(2000, 1500, 0); T.step(1200); });
+  await standAt(near[0], near[1]);
+  const free = await info();
+  await page.evaluate((r) => { const M = window.__TC3D.api('missions'); window.__act = M.active; M.active = () => ({ id: 'x', target: { x: r.x, z: r.z } }); window.__TC3D.step(30); }, rk);
+  const busy = await info();
+  await tap('KeyE'); await step(10);
+  const busyE = await info();
+  await page.evaluate(() => { window.__TC3D.api('missions').active = window.__act; window.__TC3D.step(30); });
+  const back = await info();
+  ok('משימה במקום — ההנחיה של האופניים לא מופיעה', hint(free) && !hint(busy) && busyE.type !== 'bicycle' && hint(back), `${hint(free)} → ${hint(busy)} (${busyE.type || busyE.mode}) → ${hint(back)}`);
+
+  // ---------- בלי תוכניות שיידר חדשות בעלייה על אופניים ----------
+  const progs = () => page.evaluate(() => window.__TC3D.api('render').renderer().info.programs.map((p) => p.cacheKey));
+  await step(10); await page.waitForTimeout(500); await step(10);
+  const p0 = await progs();
+  await tap('KeyE');
+  for (let k = 0; k < 20; k++) await step(3);
+  const onBike = await info(), p1 = await progs();
+  const added = p1.filter((k) => !p0.includes(k));
+  ok('עלייה על אופניים — בלי תוכנית פרטים חדשה', onBike.type === 'bicycle' && !added.some((k) => k.includes('tc3d-detail')), `חדשות: ${added.length}${added.length ? ' — ' + added.map((k) => k.slice(-40)).join(' | ') : ''}`);
+
+  // ---------- משטרה והתנגשויות ----------
+  await mount(palm.x, palm.z, trunkH);
+  await page.evaluate(() => { const T = window.__TC3D; T.api('police').setWanted(2, 'test'); });
+  await page.keyboard.down('KeyW');
+  for (let k = 0; k < 40; k++) await step(30);
+  await page.keyboard.up('KeyW');
+  const pol = await info();
+  const lvl = await page.evaluate(() => window.__TC3D.api('police').wanted());
+  ok('מבוקש על אופניים — המשחק ממשיך', ['drive', 'foot'].includes(pol.mode) && Number.isFinite(pol.x), `רמה ${lvl}, ${pol.mode} ${pol.type || ''}`);
+  await page.evaluate(() => { const T = window.__TC3D; T.api('police').setWanted(0, 'test'); T.step(60); });
+  // אל קיר בניין בעשרים וכמה קמ"ש, ואז מכונית שנכנסת באופניים
+  await mount(palm.x, palm.z, trunkH + Math.PI / 2);
+  await page.keyboard.down('KeyW'); for (let k = 0; k < 30; k++) await step(20); await page.keyboard.up('KeyW');
+  const hitWall = await info();
+  await mount(palm.x, palm.z, trunkH);
+  const rammed = await page.evaluate(() => {
+    const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), id = P.vehicle(), v = V.get(id);
+    const car = V.spawn('sedan', { x: v.x - Math.sin(v.heading) * 12, z: v.z + Math.cos(v.heading) * 12, heading: v.heading }, { driver: 'ai' });
+    for (let k = 0; k < 90; k++) { V.setControls(car, { throttle: 1 }); T.step(2); }
+    const q = V.get(id); V.despawn(car);
+    return { x: q.x, y: q.y, moved: Math.hypot(q.x - v.x, q.z - v.z), damage: q.damage, destroyed: q.destroyed, mode: P.mode() };
+  });
+  ok('התנגשות בקיר ומכונית שנכנסת — בלי שבירה', Number.isFinite(hitWall.y) && Number.isFinite(rammed.y) && rammed.mode === 'drive', `קיר: ${hitWall.kmh.toFixed(0)} קמ"ש; מכונית: זזו ${rammed.moved.toFixed(1)} מ', נזק ${rammed.damage.toFixed(2)}${rammed.destroyed ? ' הרוסים' : ''}`);
+  await tap('KeyE'); // בתנועה: קודם בולמים ואז יורדים
+  for (let k = 0; k < 12 && (await info()).mode !== 'foot'; k++) await step(60);
+  ok('אחרי התנגשות יורדים', (await info()).mode === 'foot');
+
   ok('בלי שגיאות', errors.length === 0, errors.slice(0, 5).join(' | '));
 } finally {
   await browser.close();
