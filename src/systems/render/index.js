@@ -604,6 +604,26 @@ export default function createRender() {
   const skyCached = () => ctx.params.get('skycache') !== '0' && !probeSkyFull;
   let probePipe = null; // ‏?gpuprobe
   let probeComposer = false, probeSkyFull = false;
+  const bakeQ = []; let shotJob = null; const _bq = new THREE.Vector3(), _bqt = new THREE.Quaternion();
+  const photoBack = (j) => { if (camera && j.fov) { camera.fov = j.fov; camera.near = j.near; camera.updateProjectionMatrix(); } };
+  function bakeOne(dt) {
+    const j = bakeQ.shift(); if (j.alive && !j.alive()) { j.res(false); return; }
+    const sm = renderer.shadowMap, au = sm.autoUpdate, ex = renderer.toneMappingExposure, near = camera.near, fov = camera.fov, L0 = camera.layers.mask, added = [], t0 = performance.now(), hook = scene.onBeforeRender; scene.onBeforeRender = () => {}; // העיר לא מחשבת רמות פירוט לפי מצלמת הצילום
+    _bq.copy(camera.position); _bqt.copy(camera.quaternion); let ok = false;
+    try {
+      if (j.before) j.before();
+      for (const o of j.objs) if (o && !o.parent) { api.add(o); added.push(o); }
+      camera.position.set(j.pose.x, j.pose.y, j.pose.z); camera.lookAt(j.pose.lx, j.pose.ly, j.pose.lz); camera.fov = j.pose.fov; camera.near = j.pose.near; camera.layers.set(j.layer); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      renderer.toneMappingExposure = INTERIOR_EXPOSURE; sm.autoUpdate = false; interior = j.layer;
+      if (post) drawPost(dt); else renderer.render(scene, camera);
+      ok = !!j.grab();
+    } catch (e) { ctx.warn('צילום הפנים: ' + (e && e.message)); } finally {
+      interior = 0; scene.onBeforeRender = hook; for (const o of added) o.removeFromParent(); if (j.after) { try { j.after(); } catch { /* */ } }
+      camera.position.copy(_bq); camera.quaternion.copy(_bqt); camera.near = near; camera.fov = fov; camera.layers.mask = L0; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      renderer.toneMappingExposure = ex; sm.autoUpdate = au;
+    }
+    j.ms = Math.round((performance.now() - t0) * 10) / 10; j.res(ok);
+  }
   function directMode(level) { return level === 'low' && ctx.params.get('post') !== '1' && !probeComposer; }
   function buildPost(level, restored = false) {
     if (post) { if (!restored) post.dispose(); post = null; }
@@ -977,6 +997,11 @@ export default function createRender() {
     setCameraOverride(pose) { override = pose && [pose.x, pose.y, pose.z, pose.lx, pose.ly, pose.lz].every(Number.isFinite) ? pose : null; }, // ערך לא תקין — המצלמה הרגילה, ולא NaN
     // מצב פנים (הטרמינל): layer — שכבת three שרק אותה המצלמה מציירת; 0 — חזרה לעולם. בפנים לא מציירים את מפת הצל
     setInterior(layer) { interior = layer | 0; if (camera) camera.layers.set(interior || 0); return interior; },
+    // צילום אחד של הפנים מבחוץ (shared/see_through.js): מצויר לקנבס בתוך הפריים, לפני הציור הרגיל (שמוחק אותו) — אותן תוכניות
+    // שיידר כמו בכניסה עצמה. j: {objs, layer, pose, before, after, grab}. מחזיר הבטחה: true — צולם
+    bake(j) { return new Promise((res) => { j.res = res; bakeQ.push(j); }); },
+    // צילום העולם ממצלמה אחרת, כמה פריימים מאחורי מסך מעבר (הרחוב שרואים מבפנים): grab() אחרי הפריים השלישי. null — מבטל
+    photo(pose, grab) { if (shotJob) { shotJob.res(false); photoBack(shotJob); shotJob = null; } if (!pose) return null; return new Promise((res) => { shotJob = { pose, grab, res, n: 0, fov: camera ? camera.fov : 0, near: camera ? camera.near : 0 }; }); },
     registerMaterial(mat, opts = {}) {
       if (!mat || opts.wet === false || wetMats.has(mat)) return;
       wetMats.set(mat, {
@@ -1216,7 +1241,8 @@ export default function createRender() {
       time += dt;
       frames++;
 
-      if (override) {
+      if (shotJob) { const p = shotJob.pose; camera.position.set(p.x, p.y, p.z); camera.lookAt(p.lx, p.ly, p.lz); if (camera.fov !== p.fov || (p.near && camera.near !== p.near)) { camera.fov = p.fov; if (p.near) camera.near = p.near; camera.updateProjectionMatrix(); } }
+      else if (override) {
         camera.position.set(override.x, override.y, override.z);
         camera.lookAt(override.lx, override.ly, override.lz);
         if (override.fov && camera.fov !== override.fov) { camera.fov = override.fov; camera.updateProjectionMatrix(); }
@@ -1278,6 +1304,7 @@ export default function createRender() {
         shadows.update(shadowDir(), lightC, curLight.int);
       }
 
+      if (bakeQ.length && interior === 0 && !shotJob && !probe) bakeOne(dt);
       renderer.info.reset();
       const hk = ctx.engine && ctx.engine.hook, hk0 = hk ? hk.city + hk.world : 0;
       const tDraw = hk ? performance.now() : 0;
@@ -1286,6 +1313,7 @@ export default function createRender() {
       // ?test&budget: זמן הציור (ב-SwiftShader — המתנה ל-GPU בתוכנה), בלי עבודת city/world שרצה בתוכו
       if (hk) ctx.engine.drawMs = performance.now() - tDraw - (hk.city + hk.world - hk0);
       if (probe) probe.end();
+      if (shotJob && ++shotJob.n >= 3) { const j = shotJob; shotJob = null; let ok = false; try { ok = !!j.grab(); } catch (e) { ctx.warn('צילום הרחוב: ' + (e && e.message)); } photoBack(j); j.res(ok); }
       variants.flushAsync(camera); // חומרים שנולדו באמצע המשחק — הקומפילציה שלהם ברקע (variants.js)
       statsCache = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, gpu: gpuCost(skipSh) };
     },
