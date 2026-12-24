@@ -963,14 +963,14 @@ export function lodTrim(S, info, B, glows, level) {
   REC = null;
   const F = onEdge(sf.F, -L / 2), R = onEdge(sf.R, L / 2);
   const FW = [0, 0, -1], RW = [0, 0, 1];
-  const n = level === 1 ? 3 : 2;
+  const n = level === 1 ? 3 : 2, round = level === 1 && (info.ds.pf || 3) < 2.6;
   // אותה תוכנית פנסים כמו ב-L0 (lamps.js) — הפנסים באותם מקומות בכל המרחקים
   const LP = lampPlan(S, info, sf), HP = LP.head, TP = LP.tail;
   const hy1 = HP.yt, hy0 = HP.yb;
   const ty1 = TP ? TP.yt : 0, ty0 = TP ? TP.yb : 0;
   for (const sx of [-1, 1]) {
     if (HP.round) for (const [x, cy, r] of HP.round) patch(B.lights, (u, v) => F(sx * (x + (u - 0.5) * 1.7 * r), cy + (v - 0.5) * 1.7 * r), 1, 1, 0.008, { ...L_DRL, mr: [0.4, 0.1] }, FW);
-    else patch(B.lights, (u, v) => F(sx * lerp(HP.x0, HP.x1, u), headShape(HP, u, v)), n, 1, 0.012, L_HEAD, FW, (u, v) => [u, v]);
+    else patch(B.lights, (u, v) => F(sx * lerp(HP.x0, HP.x1, u), headShape(HP, u, v)), round ? 6 : n, 1, round ? 0.02 : 0.012, L_HEAD, FW, (u, v) => [u, v]); // חרטום עגול: בלי זה הפח בולט דרך הפנס
     if (!info.cabOnly) {
       if (TP.round) for (const [x, cy, r] of TP.round) patch(B.lights, (u, v) => R(sx * (x + (u - 0.5) * 1.7 * r), cy + (v - 0.5) * 1.7 * r), 1, 1, 0.008, L_TAIL, RW);
       else patch(B.lights, (u, v) => R(sx * lerp(TP.x0, TP.x1, u), tailShape(TP, u, v)), n, 1, 0.012, L_TAIL, RW, (u, v) => [u, v]);

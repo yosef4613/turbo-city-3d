@@ -9,7 +9,7 @@ import { ROAD_LIFT } from '../roads.js';
 import { BAY_L, BAY_W } from '../../../shared/parking.js';
 import { DRIVE } from '../../../shared/villa_cars.js';
 import { CARS } from './parked_data.js';
-import { carPart, showPart } from './parked_kinds.js';
+import { HI, carPart, showPart } from './parked_kinds.js';
 
 export const CLS_CAR = 7;
 const CURB = 0.16;                      // המרחק בין צד הרכב לאבן השפה
@@ -106,7 +106,7 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
     if (fixed) for (let n = 0; n < c.col.length && by.some((o) => o.hex === c.col[ci]); n++) ci = (ci + 1) % c.col.length; // שכנים באי — לא באותו צבע
     const hex = c.col[ci];
     const k = kindOf('parked:' + t, () => carPart(t, true, P));
-    if (set.lod[k] == null) set.setLod(k, kindOf('parked-far:' + t, () => carPart(t, false, P)), 42);
+    if (set.lod[k] == null) set.setLod(k, kindOf('parked-far:' + t, () => carPart(t, false, P)), HI.has(t) ? 26 : 42); // המפורטים — קרוב יותר: אותו מספר משולשים בערך
     const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: p.type ? -1 : hash1(id * 53 + 11), item: set.add(k, M, col(hex), CLS_CAR, true), on: true, vid: null, gone: false, villa: p.villa ?? null, k: p.k || 0 };
     slots.push(s); taken.push(s);
     { const k = Math.floor(x / 8) * 100003 + Math.floor(z / 8), l = lotG.get(k); if (l) l.push(s); else lotG.set(k, [s]); }

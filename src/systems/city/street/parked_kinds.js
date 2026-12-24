@@ -32,7 +32,7 @@ function sections(c, tol) {
 }
 
 function car(b, type, near, wheels = false) {
-  const c = CARS[type], S = sections(c, near ? 0.03 : 0.07), turbo = type.startsWith('turbo');
+  const c = CARS[type], S = sections(c, near ? 0.03 : 0.07), turbo = type.startsWith('turbo'), tn = mkInfo(type).ds.tone, tone = tn ? col(tn) : null; // tone — הגוון השני (מכסה, גג ותא מטען)
   const L2 = c.L / 2, sill = S[0].b + 0.16, W1 = g3(1), W8 = g3(0.72);
   const v = (s, x, y, z) => [s * x, y, z];
   for (let i = 0; i + 1 < S.length; i++) {
@@ -49,7 +49,7 @@ function car(b, type, near, wheels = false) {
     }
     // למעלה: מכסה / גג / שמשה (משטח משופע ליד החלונות)
     const sl = Math.abs(q.t - p.t) / Math.max(0.05, q.z - p.z), ws = sl > 0.3 && Math.max(p.t, q.t) > c.H * 0.7 && Math.min(p.t, q.t) > c.H * 0.5;
-    b.q(v(-1, p.x2, p.t, p.z), v(1, p.x2, p.t, p.z), v(1, q.x2, q.t, q.z), v(-1, q.x2, q.t, q.z), [0, 1, (p.t - q.t) * 0.6], ws ? GL : W1, null, ws ? GLASS : PAINT);
+    b.q(v(-1, p.x2, p.t, p.z), v(1, p.x2, p.t, p.z), v(1, q.x2, q.t, q.z), v(-1, q.x2, q.t, q.z), [0, 1, (p.t - q.t) * 0.6], ws ? GL : tone || W1, null, ws ? GLASS : tone ? PL : PAINT);
   }
   // חזית ואחור: פגוש כהה, גוף, ופנסים
   for (const e of [-1, 1]) {
@@ -100,7 +100,7 @@ function car(b, type, near, wheels = false) {
 // הגרסה הקרובה: הרשתות של הדגם האמיתי, מועתקות לרשת התפאורה (צבע הגוף — מהמופע; פסי הצבע של צי טורבו — כאן, כי אצל vehicles
 // הם בשיידר; הכיתובים והלוגו מגיעים מהאטלס שלהם ולכן מוחלפים בלוח כהה / צהוב)
 // (r6-luxury) רכבי היוקרה והספורט — מרמת הביניים (גריל, להב, כנף, תריסי מנוע, חישוקים מלאים): מסתכלים עליהם מקרוב, והם הופכים לרכב אמיתי
-const HI = new Set(Object.keys(CAR_SIZE).filter((t) => t !== 'ev'));
+export const HI = new Set(Object.keys(CAR_SIZE).filter((t) => t !== 'ev'));
 function model(b, type) {
   const hi = HI.has(type), c = CARS[type], info = mkInfo(type), G = buildCar(info, hi ? 1 : true), g = b.g, L2 = c.L / 2, turbo = type.startsWith('turbo');
   const put = (geo, par, tint, at) => {
