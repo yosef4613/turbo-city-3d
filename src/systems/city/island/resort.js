@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { col, mixCol, rngOf, Geo } from '../geo.js';
 import { K } from '../materials.js';
+import { T as SHOP } from '../street/types.js';
 import { PALM, PALM_DISCS } from '../../../shared/palm.js';
 import { frame, face, face3, fbox, fbeam, lathe, flat, rect, lit, LAMPP, UP, DOWN, colAt, colLine, bench, signCell } from './light.js';
 
@@ -86,9 +87,10 @@ function* buildHotel(g) {
         }
         yield;
       }
+      // (סוג החלון: מלון; שבר הזרע = רוחב המפרץ/16, כמו בחנויות — street/shader.js)
       // קומת הקרקע: ויטרינה מוארת לכל אורך החזית הפנימית, וסככה עם עמודים
       { const Q = wedge(sd, a, b, RI - 0.12, RO), aa = F.P(...Q[0]), bb = F.P(...Q[1]), h = dirOf(F, -Math.cos((a + b) * 0.5 * RAD), -Math.sin((a + b) * 0.5 * RAD) * sd);
-        face(g, q3(aa, Y + 0.3), q3(bb, Y + 0.3), q3(bb, Y + 3.7), q3(aa, Y + 3.7), h, col('#D8C9A8'), [K.STORE, SHOPLIT(seed * 40, 2), 3.7, 0], [[0, 0.3], [2, 0.3], [2, 3.7], [0, 3.7]]);
+        face(g, q3(aa, Y + 0.3), q3(bb, Y + 0.3), q3(bb, Y + 3.7), q3(aa, Y + 3.7), h, col('#D8C9A8'), [K.STORE, SHOPLIT(seed * 40, 2) + Math.min(7.5, Math.hypot(bb[0] - aa[0], bb[1] - aa[1]) / 2) / 16, 3.7, 2 * SHOP.HOTEL], [[0, 0.3], [2, 0.3], [2, 3.7], [0, 3.7]]);
         const cp = wedge(sd, a, b, RI - 3.4, RI);
         prism(g, F, cp, Y + 4.0, Y + 4.4, TURQ, lit(0.6), { topCol: TURQ });
         face(g, ...cp.map((p) => q3(F.P(...p), Y + 4.0)), DOWN, col('#FFE9C4'), lit(1.5));
