@@ -8,7 +8,7 @@ const run = async (dist) => {
   await page.goto(server.url + '?test&rq=low&tod=12&seed=7'); await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 }); const out = {};
   for (const id of STOPS) out[id] = await page.evaluate((id) => {
     const T = window.__TC3D, p = T.api('world').poi(id), n = T.api('city').nearestRoad(p.x, p.z, 400) || p; T.input.clear(); T.api('player').teleport(n.x, n.z, n.heading || 0);
-    for (let i = 0; i < 20; i++) T.step(30); T.timing(true); T.takeTiming(); const S = 900, F = 120; T.stepOnly(S); const u = T.takeTiming(); for (let i = 0; i < F; i++) { T.stepOnly(1); T.render(); } const f = T.takeTiming(); T.timing(false);
+    for (let i = 0; i < 60; i++) T.step(10); T.timing(true); T.takeTiming(); const S = 900, F = 120; T.simOnly(S); const u = T.takeTiming(); for (let i = 0; i < F; i++) T.step(1); /* צעד אחד וציור אחד */ const f = T.takeTiming(); T.timing(false);
     const o = {}; for (const k in u) o[k] = (u[k].u / S) * (4 / 3); for (const k in f) if (k !== 'render') o[k] = (o[k] || 0) + f[k].f / F; return o; }, id);
   await br.close(); if (server.close) server.close(); return out;
 };
