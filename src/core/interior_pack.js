@@ -17,6 +17,7 @@ export function pack(value) {
       const b = x.boundingBox, s = x.boundingSphere;
       return { __geo: 1, A, I: x.index ? attr(x.index) : null, groups: x.groups.slice(), bb: [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], bs: [s.center.x, s.center.y, s.center.z, s.radius], ud: Object.keys(x.userData).length ? walk(x.userData, at + '.userData') : null };
     }
+    if (x.__raw) { for (const a of x.tr) tr.add(a.buffer); return { __raw: x.__raw }; } // מבנה עם הפניות הדדיות: עובר כמו שהוא (structuredClone שומר עליהן)
     if (ArrayBuffer.isView(x)) { if (x.byteOffset === 0 && x.byteLength === x.buffer.byteLength) tr.add(x.buffer); return x; }
     if (Array.isArray(x)) {
       let same = true; const out = new Array(x.length);
@@ -36,6 +37,7 @@ export function pack(value) {
 export function unpack(x) {
   if (x === null || typeof x !== 'object' || ArrayBuffer.isView(x) || x instanceof Map || x instanceof Set) return x;
   if (Array.isArray(x)) { const t = x.length ? x[0] : null; if (t === null || typeof t !== 'object') return x; for (let i = 0; i < x.length; i++) x[i] = unpack(x[i]); return x; }
+  if (x.__raw) return x.__raw;
   if (x.__geo) {
     const g = new BufferGeometry();
     for (const k of Object.keys(x.A)) { const [a, n, nz] = x.A[k]; g.setAttribute(k, new BufferAttribute(a, n, nz)); }

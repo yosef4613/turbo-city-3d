@@ -797,6 +797,18 @@ function bankRails(q, g, env, ctx, poiPts) {
 // בערימה, רבע מכל מה שאיסוף הזבל הגדול עובר עליו (‏36–63 מ"ש בפריים אחד במעבד איטי). ו-yAt (הולכי הרגל, בכל צעד) יצר Set לכל
 // שאילתה — עכשיו בלי הקצאות. התוצאות זהות: אותם מספרים (Float64), אותו סדר. query (בנייה בלבד) מחזיר אובייקטים זמניים.
 const FT = 13; // לכל משולש: ax az bx bz cx cz · ay by cy · minX maxX minZ maxZ
+// רשת שהגיעה מה-Worker (roads_job.js): אותם מערכים, עם המתודות
+const footGrid = (o) => Object.assign(Object.create(FootGrid.prototype), o);
+/** הרשת אחרי המעבר מה-Worker: הפניות לעולם (קשתות, צמתים) והפונקציות, שלא עוברות */
+export function relinkNet(net, world) {
+  const R = world.roads, edges = R.edges, nodes = R.nodes;
+  net.nodes = nodes; net.edges = edges; net.classes = R.classes || {};
+  net.E.forEach((q, i) => { if (q.e === null) q.e = edges[i]; else if (q.e.pts === null) q.e.pts = edges[i].pts; if (q.pts === null) q.pts = edges[i].pts; });
+  for (const j of net.J) j.n = nodes[j.ni];
+  for (const k of ['FP', 'SH', 'WK']) net[k] = footGrid(net[k]);
+  net.clearAt = clearOfRoads(net.E, net.FP);
+  return net;
+}
 class FootGrid {
   constructor(cell) {
     this.c = cell; this.n = 0;

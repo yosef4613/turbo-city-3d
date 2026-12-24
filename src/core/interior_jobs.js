@@ -62,6 +62,9 @@ export const JOBS = {
   // בעלייה (core/prebuild.js): הפיקסלים של טקסטורות הקרקע
   'world.ground': async () => (await import('../systems/world/ground_pixels.js')).groundPixels(),
   // בעלייה (core/prebuild.js): הנתונים של צי שדה התעופה (שדה הצבע של העטיפות והרשתות)
+  // רשת הכבישים של העיר והגאומטריה שלה (~1 שנ' מעבד) — מתחיל ב-world, כשהנתונים מוכנים, ומחכה ל-init של city
+  'city.roads': async (a) => (await import('../systems/city/roads_job.js')).roadsNow(a),
+  'city.roads.load': async () => { await import('../systems/city/roads_job.js'); return null; }, // הקוד מוכן עוד לפני שהנתונים הגיעו
   'airport.fleet': async () => (await import('../systems/traffic/airport/fleet_job.js')).buildFleetData(),
   // שורה גמורה (עם הלוגו) של אטלס הצי — עבודה לכל שורה, כדי לא לעכב עבודות אחרות בתור. בחוט הראשי — null (fleet_rows.js)
   'airport.row': async ({ r }) => (await import('../systems/traffic/airport/fleet_rows.js')).buildRow(r),
