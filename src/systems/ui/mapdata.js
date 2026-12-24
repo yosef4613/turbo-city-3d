@@ -16,7 +16,7 @@ const DEFAULT_CLASSES = { highway: { width: 22 }, avenue: { width: 16 }, street:
 export const POI_STYLE = {
   garage_turbo: { icon: 'wrench', tone: 'gold', big: true },
   player_home: { icon: 'home', tone: 'green', big: true }, // בית השחקן — "הבית שלי" (r3-home8; נוסף מ-home אחרי שהמפה נבנית)
-  neighbor_home: { icon: 'key', tone: 'sand' }, // בית השכן — הבית של יוסף, הנביאים 5 (r3-home8: כבר לא "הבית שלי")
+  neighbor_home: { icon: 'key', tone: 'sand' }, // בית השכן — הבית של יוסף (r3-home8: כבר לא "הבית שלי")
   mega_motors: { icon: 'garage', tone: 'steel' },
   turbo_branch: { icon: 'wrench', tone: 'gold' }, // הסניף של טורבו (growth, שלב 3)
   sky_tower: { icon: 'skytower', tone: 'gold', big: true }, // מגדל הרקיע ואגם המזרקות (r3-skytower)
