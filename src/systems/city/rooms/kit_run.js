@@ -10,7 +10,7 @@ import { createWalker, createNav, createSight } from './kit_walk.js';
 import { createPeople, warmLooks } from './kit_people.js';
 export { warmLooks };
 import { walkDoor } from '../../../core/walkdoor.js';
-import { createInteriorView } from '../../../shared/interior_cam.js';
+import { createInteriorView, OCC_UNIFORMS } from '../../../shared/interior_cam.js';
 
 export const ROOMS_LAYER = 8;
 const now = () => performance.now();
@@ -79,7 +79,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   root.traverse(setup);
 
   // ---------- המצב ----------
-  const S = { mode: 'walk', t: 0, menu: null, hintKey: '', vis: new Set(), see: new Set(), boxes: {}, vk: null, dir: null, visT: -1, vx: 1e9, vz: 1e9, vsi: -1, room: null, closed: false, tasks: [], hold: null, queue: [], alarm: 0, pow: 1, cut: null, carry: null, loops: [], added: [], offs: [] };
+  const S = { mode: 'walk', t: 0, menu: null, hintKey: '', vis: new Set(), see: new Set(), hole: '', boxes: {}, vk: null, dir: null, visT: -1, vx: 1e9, vz: 1e9, vsi: -1, room: null, closed: false, tasks: [], hold: null, queue: [], alarm: 0, pow: 1, cut: null, carry: null, loops: [], added: [], offs: [] };
   const actions = [];
   const props = {}; for (const q of ST) for (const p of q.props) props[p.id] = p.me;
   const toast = (t, icon = 'info', msx = 3800) => call('ui', 'toast', t, { icon, ms: msx });
@@ -216,9 +216,15 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   // חפץ קטן מאוד רחוק (פחות משני פיקסלים בערך) — קריאת ציור בשביל כלום
   function tiny(me, inner) { if (me.parent !== inner || !me.geometry) return false; if (!me.geometry.boundingSphere) me.geometry.computeBoundingSphere(); return Math.hypot(me.position.x - camL.x, me.position.z - camL.z) > 10 + me.geometry.boundingSphere.radius * 26; }
   const sees = (p, Q) => { if (S.see.has(p.p.room)) return true; if (p.me.parent !== Q.inner) return false; const r = inside(p.me.position.x, p.me.position.z, Q.S.i, p.p.room); return !!r && S.see.has(r); };
+  // החור השקוף שבין המצלמה ליוסף (interior_cam.js, 0.5 מ') חותך לפעמים גם קיר: מציירים את הקירות והריהוט של החדר שמאחוריו, אחרת רואים שחור
+  function holeRooms() {
+    if (S.cut || !(OCC_UNIFORMS.uOccR.value > 0)) return ''; let k = '';
+    for (const r of plan.storeys[st.si].rooms) for (let i = 1; i < 10; i++) { const t = i / 10, x = camL.x + (st.x - camL.x) * t, z = camL.z + (st.z - camL.z) * t, R0 = 0.55 * Math.min(1, t / 0.25, (1.02 - t) / 0.14), dx = Math.max(r.x0 - x, 0, x - r.x1), dz = Math.max(r.z0 - z, 0, z - r.z1); if (dx * dx + dz * dz < R0 * R0) { k += r.id + '|'; break; } }
+    return k;
+  }
   function visibility(force) {
     const r = walker.roomAt(st.x, st.z, st.si); if (r && r.id !== S.room) { const prev = S.room; S.room = r.id; ctx.emit('rooms:room', { building: B.id, room: r.id, prev, name: r.name }); }
-    const w = wedge(); if (!force && st.si === S.vsi && (w ? w.k : '') === S.vk && Math.hypot(camL.x - S.vx, camL.z - S.vz) < 0.2 && S.t - S.visT < 0.5) return; S.vk = w ? w.k : '';
+    const w = wedge(), hole = holeRooms(); if (!force && hole === S.hole && st.si === S.vsi && (w ? w.k : '') === S.vk && Math.hypot(camL.x - S.vx, camL.z - S.vz) < 0.2 && S.t - S.visT < 0.5) return; S.vk = w ? w.k : ''; S.hole = hole;
     S.vx = camL.x; S.vz = camL.z; S.visT = S.t; const ch = st.si !== S.vsi; S.vsi = st.si;
     S.vis.clear(); sight(st.si, st.x, st.z, S.room, S.vis); const cr = walker.roomAt(camL.x, camL.z, st.si); if (cr) sight(st.si, camL.x, camL.z, cr.id, S.vis);
     // S.see — מתוך אלה, החדרים שבכיוון המבט (מה שמאחורי המצלמה לא מצויר); S.vis נשאר להיגיון (אנשים, דיבור)
@@ -228,7 +234,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     const linked = new Set(); const rr = r || (S.room && plan.roomOf.get(S.room)); for (const id of S.see) { const q = plan.roomOf.get(id); if (q && q.link) for (const l of [].concat(q.link)) linked.add(l); } void rr;
     for (const id in S.boxes) S.boxes[id].visible = S.see.has(id) || linked.has(id);
     for (const Q of ST) {
-      if (Q.S.i === st.si) { Q.g.visible = true; Q.b.main.show(S.see); for (const p of Q.props) { const h = p.hidden || p.me.hidden; p.me.visible = !h && ((sees(p, Q) && !tiny(p.me, Q.inner)) || p.me === S.carry || p.always || p.me.always); } }
+      if (Q.S.i === st.si) { Q.g.visible = true; Q.b.main.show(S.hole ? new Set([...S.see, ...S.hole.split('|')]) : S.see); for (const p of Q.props) { const h = p.hidden || p.me.hidden; p.me.visible = !h && ((sees(p, Q) && !tiny(p.me, Q.inner)) || p.me === S.carry || p.always || p.me.always); } }
       else { const v = new Set(); for (const id of linked) { const q = plan.roomOf.get(id); if (q && q.storey === Q.S) { v.add(id); } } Q.g.visible = v.size > 0; if (v.size) { Q.b.main.show(v); for (const p of Q.props) p.me.visible = v.has(p.p.room); } }
     }
     if (ch) doors(0, true);
