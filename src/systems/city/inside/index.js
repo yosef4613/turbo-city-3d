@@ -11,10 +11,11 @@ import { wearShopMenu } from '../../player/wardrobe_menu.js';
 import { createWalker } from './walker.js';
 import { crowdSteps } from './crowd.js';
 import { createDoors } from './doors.js';
+import { takeMaterial, giveMaterial } from '../../player/human_mat.js';
 import { createStreetDoor } from './doorway.js';
 import { seeThrough } from '../../../shared/see_through.js';
 import { walkDoor } from '../../../core/walkdoor.js';
-import { createInteriorLoader, settled, enterSay } from '../../../core/interior_loader.js';
+import { createInteriorLoader, settled, enterSay, runSteps, warmSteps } from '../../../core/interior_loader.js';
 import { nightFactor } from './material.js';
 import { skyColors } from '../airport/terminal/outside.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
@@ -284,8 +285,17 @@ export function createInside({ env, ctx, shops }) {
     U.uNight.value = nf; U.uSkyC.value.copy(c.horizon).lerp(c.zenith, 0.4); U.uTime.value = ctx.clock ? ctx.clock.t : 0;
     T.hemi.intensity = 1.5 - 0.35 * nf; T.sun.intensity = 1.1 - 0.4 * nf;
   }
+  // החומרים של כל החנויות והקניון (insideMats) ושל האנשים שבתוכם: הציור הראשון של תוכנית עוצר את הכרטיס (inside: ‏240–400 מ"ש, גם אחרי isReady).
+  // לכן הוא קורה פעם אחת מאחורי מסך הטעינה, על משולש אחד מכל סוג, מול אותם אורות; בהליכה הראשונה אל חנות התוכניות כבר שם
+  function firstDraw() {
+    const g = new THREE.Group(), M = insideMats(), sun = new THREE.DirectionalLight(0xffffff, 1), hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1), drs = createDoors([{ x: 0, z: 0, w: 1, h: 2, axis: 'x' }], M.glass), hm = takeMaterial();
+    const tri = (o) => { const q = new THREE.BufferGeometry(); for (const k in o) q.setAttribute(k, new THREE.BufferAttribute(new o[k][0](3 * o[k][1]), o[k][1], !!o[k][2])); q.setIndex([0, 1, 2]); return q; }, F = Float32Array, B = Int8Array, U = Uint8Array;
+    const kit = tri({ position: [F, 3], normal: [B, 4, 1], color: [U, 4, 1], aK: [U, 4], uv: [Uint16Array, 2, 1] }), hg = tri({ position: [F, 3], normal: [B, 4, 1], color: [Uint16Array, 4, 1], uv: [F, 2], aK: [U, 4], skinIndex: [U, 4], skinWeight: [Uint16Array, 4, 1] }), man = new THREE.SkinnedMesh(hg, hm), bone = new THREE.Bone(); man.add(bone); man.bind(new THREE.Skeleton([bone]));
+    g.add(new THREE.Mesh(kit, M.mat), new THREE.Mesh(kit, M.glass), ...drs.meshes, man, hemi, sun, sun.target); g.traverse((q) => { q.layers.set(INSIDE_LAYER); if (q.isMesh) { q.castShadow = q.receiveShadow = false; q.userData.shadow = false; q.userData.tcShadowSet = true; } }); g.updateMatrixWorld(true);
+    return runSteps(warmSteps(ctx, g, { layer: INSIDE_LAYER })).finally(() => { kit.dispose(); hg.dispose(); man.skeleton.dispose(); giveMaterial(hm); }); // drs נשאר: החומר שלו מחזיק את התוכנית של המסגרות
+  }
   return {
-    prewarm() { try { doors(); if (DOORS && DOORS.length) taken(DOORS[0]); } catch (e) { ctx.warn('הדלתות: ' + (e && e.message)); } }, // הרשימה (~20 מ"ש) נבנית מאחורי מסך הטעינה, ולא בצעד הראשון של המשחק
+    prewarm() { if (!ctx.sync) firstDraw().catch((e) => ctx.warn('חימום החנויות: ' + (e && e.message))); try { doors(); if (DOORS && DOORS.length) taken(DOORS[0]); } catch (e) { ctx.warn('הדלתות: ' + (e && e.message)); } }, // הרשימה (~20 מ"ש) נבנית מאחורי מסך הטעינה, ולא בצעד הראשון של המשחק
     step(dt) { try { if (state === 'out') stepOut(dt); else if (state === 'in' && T) stepIn(dt); } catch (e) { ctx.warn('העסק: ' + (e && e.message)); } },
     frame() { const n = performance.now(), dt = Math.min(0.1, (n - lastT) / 1000); lastT = n; if (state === 'in' && T) { try { frameIn(dt); } catch (e) { ctx.warn('העסק: ' + (e && e.message)); } } },
     api: {
