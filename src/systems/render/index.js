@@ -1147,6 +1147,7 @@ export default function createRender() {
             setShadowPass: (on) => { probeNoShPass = !on; },
             setShadows: (on) => shadows.setEnabled(on),
             setShColor: (on) => shadows.setColor(on),
+            sceneRT: () => (post && post.pipe ? post.composer.inputBuffer : null),
             setPcf5: (on) => shadows.setPcf4(!on && ctx.params.get('pcf') !== '5'),
             // מאגר הסצנה HalfFloat במקום R11G11B10 (בונים את ה-postfx מחדש)
             // ה-postfx הישן גם ב-low (ההשוואה לציור הישיר)

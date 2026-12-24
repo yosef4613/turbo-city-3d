@@ -6,6 +6,9 @@
 // בסוף: דוח בעברית בשכבה על המסך (כפתור העתקה), ב-localStorage (‏tc3d.gpuprobe.last) וב-snapshot().gpuProbe.
 // ‏&probesec=N — שניות מדידה לכל גרסה (ברירת מחדל 1.5) · ‏&probenight — גם בלילה · ‏&probespots=s3,s8 — רק אלה.
 // ‏&probepasses — רק זמן הכרטיס של כל מעבר לחוד (צל לכל שכבה, השתקפות, הסצנה, כל שלב של העיבוד), בפריים אחד: כ-15 שנ' לנקודה.
+// ‏&probescene — הסצנה עצמה (tc-scene) לפי קבוצות ציור: חזיתות, קרקע, צמחייה, רכבים… שאילתה לכל רצף, לא מקוננות. שלוש פעמים:
+//   כרגיל · רק קודקודים (חיתוך לפיקסל אחד: כל הגאומטריה, בלי פיקסלים) · בלי MSAA. ההפרש בין השתיים הראשונות = מחיר הפיקסלים.
+// הדוח נשמר אחרי כל נקודה. מעט זיכרון — נקודה אחת בכל הרצה (‏&probespots=s4).
 // לא יחד עם ?diag (שתי מדידות TIME_ELAPSED באותו זמן — שגיאת GL).
 
 // נקודות הצילום הכבדות (tests/shots/shots.json): מקום ומבט יחסית ל-POI, השעה ביום ובלילה
@@ -52,6 +55,9 @@ export const PROBE_VARIANTS = [
   // r4-fast2x: כל מעבר לחוד — שאילתה נפרדת לכל יעד ציור, ממוצע לפריים (שכבות הצל הרחוקות לא מצוירות בכל פריים)
   { id: 'passes', name: 'לפי מעבר', passes: true },
   { id: 'shcolor', name: 'לפי מעבר, כשהצל כותב גם צבע (כמו עד 2.1)', passes: true, shColor: true },
+  { id: 'scene', name: 'הסצנה לפי קבוצות', passes: true, groups: true, only: 'probescene' },
+  { id: 'scenev', name: 'הסצנה לפי קבוצות, רק קודקודים', passes: true, groups: true, verts: true, only: 'probescene' },
+  { id: 'scene0', name: 'הסצנה לפי קבוצות, בלי MSAA', passes: true, groups: true, pipe: { msaa: 0 }, only: 'probescene' },
   { id: 'base2', name: 'הכול שוב (יציבות המדידה)' },
 ];
 
@@ -65,7 +71,8 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
   const params = ctx.params;
   const hq = !!(hooks.setPipe && hooks.meta().quality !== 'low');
   // ב-low — בלי הגרסאות של הצינור של high; ב-high — בלי ההשוואות שקיימות רק ב-low
-  const VARS = PROBE_VARIANTS.filter((v) => (params.has('probepasses') ? v.passes || v.id === 'base' || v.id === 'base2' : hq ? !v.composer && !v.skyFull && !v.pcf5 : !v.hq));
+  const isBase = (v) => v.id === 'base' || v.id === 'base2';
+  const VARS = PROBE_VARIANTS.filter((v) => (v.only && !params.has(v.only) ? false : params.has('probescene') ? v.only || isBase(v) : params.has('probepasses') ? v.passes || isBase(v) : hq ? !v.composer && !v.skyFull && !v.pcf5 : !v.hq));
   const SEC = Math.max(0.05, Number(params.get('probesec')) || 1.5);
   const SETTLE = Math.max(0.05, Number(params.get('probesettle')) || Math.min(1, SEC));
   const START = Number(params.get('probestart')) || (ctx.test ? 0.2 : 6);
@@ -208,13 +215,39 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
     try { gl.endQuery(ext.TIME_ELAPSED_EXT); pending.push(active); } catch { /* */ }
     active = null;
   }
+  // probescene: החלפה של קבוצת ציור בתוך הסצנה סוגרת שאילתה ופותחת חדשה. הסדר של opaqueSort שומר כל קבוצה ברצף
+  const drawBuf = renderer.renderBufferDirect, blit = gl.blitFramebuffer, groupOf = new WeakMap();
+  let inScene = false, box = null;
+  function groupName(o, m) {
+    const e = groupOf.get(o); if (e && e.m === m) return e.n;
+    let top = o; while (top.parent && !top.parent.isScene) top = top.parent;
+    const t = top.name || '', mn = (m.name || o.name || m.type).replace(/[-_ ]?\d+/g, '');
+    const n = /^(city|world)/.test(t) ? `${/sheet/.test(o.name) ? 'רחוקים ' : ''}${mn}` : t.replace(/[-_ ]?\d+/g, '') || o.name.replace(/[-_ ]?\d+/g, '') || mn;
+    groupOf.set(o, { m, n }); return n;
+  }
+  function groups(on, verts) {
+    if (!on) { renderer.renderBufferDirect = drawBuf; gl.blitFramebuffer = blit; if (box) { box.scissorTest = false; box.scissor.set(0, 0, box.width, box.height); box = null; } return; }
+    renderer.renderBufferDirect = function (cam, sc, geo, m, o, grp) {
+      if (active && inScene) {
+        const n = 'סצנה: ' + groupName(o, m);
+        if (active.pass !== n) { stop(); start(n); }
+        if (state === 'measure' && cur) { // קריאות ומשולשים לקבוצה
+          const c = cur.count[n] || (cur.count[n] = [0, 0]), all = geo.index ? geo.index.count : geo.attributes.position ? geo.attributes.position.count : 0;
+          c[0]++; c[1] += (Math.min(all, grp ? grp.count : Infinity, geo.drawRange.count) / 3) * (o.isInstancedMesh ? o.count : 1);
+        }
+      }
+      drawBuf.call(renderer, cam, sc, geo, m, o, grp);
+    };
+    gl.blitFramebuffer = function (...a) { if (active && inScene) { stop(); start('סצנה: איחוד הדגימות (MSAA)'); } blit.apply(gl, a); };
+    if (verts) { const rt = hooks.sceneRT && hooks.sceneRT(); if (rt) { box = rt; rt.scissorTest = true; rt.scissor.set(0, 0, 1, 1); } }
+  }
   const passName = (rt) => (!rt ? 'קנבס' : `${(rt.texture && rt.texture.name) || rt.name || 'מאגר'} ${rt.width}×${rt.height}`);
   function split(on) {
     if (!on) { renderer.setRenderTarget = setRT; return; }
     target = renderer.getRenderTarget();
     renderer.setRenderTarget = function (rt, a, b) {
       setRT.call(renderer, rt, a, b);
-      if (active && (rt || null) !== target) { stop(); target = rt || null; start(passName(target)); }
+      if (active && (rt || null) !== target) { stop(); target = rt || null; inScene = !!target && target.texture && target.texture.name === 'tc-scene'; start(passName(target)); }
     };
   }
   // מיד לפני פקודות הציור (מפת הסביבה, הצל, הסצנה, post): מסתירים רשתות ופותחים שאילתה
@@ -228,6 +261,7 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
     }
     if (ext && !active) {
       if (v.passes) split(true);
+      if (v.groups) groups(true, v.verts);
       if (v.passes && state === 'measure') cur.frames++;
       start(v.passes ? passName(target) : '');
     }
@@ -236,6 +270,8 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
   function end() {
     stop();
     if (renderer.setRenderTarget !== setRT) split(false);
+    if (renderer.renderBufferDirect !== drawBuf) groups(false);
+    inScene = false;
     for (const o of hidden) o.visible = true;
     hidden.length = 0;
   }
@@ -264,7 +300,7 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
     if (state === 'variant') {
       const v = VARS[vi];
       applyVariant(v, true);
-      cur = { variant: v, gpu: [], wall: [], passes: {}, frames: 0 };
+      cur = { variant: v, gpu: [], wall: [], passes: {}, frames: 0, count: {} };
       phaseT = 0; state = 'settle';
       const r = runs[ri];
       status(`בדיקת GPU: ${r.spot.name} (${r.when}) — ${v.name}\nנקודה ${ri + 1}/${runs.length} · גרסה ${vi + 1}/${VARS.length}`);
@@ -282,20 +318,17 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
       // תוצאות השאילתות מגיעות באיחור של כמה פריימים
       if (ext && pending.some((p) => p.rec === cur) && phaseT < 1) return;
       const v = cur.variant;
-      results[results.length - 1].rows.push({ id: v.id, name: v.name, gpu: med(cur.gpu), wall: med(cur.wall), n: cur.gpu.length || cur.wall.length, passes: v.passes && cur.frames ? Object.entries(cur.passes).map(([k, t]) => [k, t / cur.frames]).sort((a, b) => b[1] - a[1]) : null });
+      results[results.length - 1].rows.push({ id: v.id, name: v.name, gpu: med(cur.gpu), wall: med(cur.wall), n: cur.gpu.length || cur.wall.length, passes: v.passes && cur.frames ? Object.entries(cur.passes).map(([k, t]) => [k, t / cur.frames, ...(cur.count[k] || []).map((n) => n / cur.frames)]).sort((a, b) => b[1] - a[1]) : null });
       applyVariant(v, false);
       cur = null;
       vi++;
       state = vi < VARS.length ? 'variant' : 'spot';
-      if (state === 'spot') ri++;
+      if (state === 'spot') { ri++; if (ri < runs.length) build(); }
     }
   }
 
-  function finish() {
-    done = true;
-    state = 'done';
-    hooks.setOverride(null);
-    if (origTime != null) { try { hooks.setTime(origTime); } catch { /* */ } }
+  // הדוח עד עכשיו: נשמר ונכתב לקונסול אחרי כל נקודה (הרצה שנעצרת באמצע לא מאבדת את מה שנמדד)
+  function build() {
     const M = hooks.meta();
     const L = [];
     L.push('בדיקת GPU לפי רכיבים (?gpuprobe) — טורבו סיטי 3D');
@@ -314,7 +347,7 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
         if (PROBE_VARIANTS.find((q) => q.id === x.id).passes) {
           if (!x.passes || !x.passes.length) continue;
           L.push(`  ${x.name} — מ"ש לפריים בממוצע, סך הכול ${f1(x.passes.reduce((n, p) => n + p[1], 0))} (פריים ${f1(x.wall)}):`);
-          for (const [k, t] of x.passes) if (t >= 0.05) L.push(`      ${k}: ${t.toFixed(2)}`);
+          for (const [k, t, c, n] of x.passes) if (t >= 0.05) L.push(`      ${k}: ${t.toFixed(2)}${c ? ` (${c.toFixed(0)} קריאות, ${(n / 1000).toFixed(0)}k משולשים)` : ''}`);
           continue;
         }
         const v = ext ? x.gpu : x.wall;
@@ -323,8 +356,16 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
       }
     }
     report = L.join('\n');
-    try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), timer: !!ext, meta: M, results, report })); } catch { /* */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), done, timer: !!ext, meta: M, results, report })); } catch { /* */ }
     try { console.log(report); } catch { /* */ }
+  }
+
+  function finish() {
+    done = true;
+    state = 'done';
+    hooks.setOverride(null);
+    if (origTime != null) { try { hooks.setTime(origTime); } catch { /* */ } }
+    build();
     status(report);
     if (overlay) {
       const btn = document.createElement('button');
