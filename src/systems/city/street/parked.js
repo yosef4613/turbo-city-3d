@@ -79,7 +79,7 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
     let x = p.x, z = p.z, h = p.heading, M;
     if (fixed) { // השביל של בית באי הדקל, ורחבת המלון שם: המקום, הדגם והדרך החוצה כבר נבדקו (shared/villa_cars.js), והשביל בגובה שלו
       const fx = Math.sin(h), fz = -Math.cos(h), Y = (u, w) => env.H(x + fx * u - fz * w, z + fz * u + fx * w);
-      M = basis(x, env.H(x, z) + DRIVE.y, z, fx, (Y(1.4, 0) - Y(-1.4, 0)) / 2.8, fz, (Y(0, 0.8) - Y(0, -0.8)) / 1.6);
+      M = basis(x, env.H(x, z) + DRIVE.lift, z, fx, (Y(1.4, 0) - Y(-1.4, 0)) / 2.8, fz, (Y(0, 0.8) - Y(0, -0.8)) / 1.6);
     } else if (p.bay) {
       const { q, side, fx, fz } = p.bay, rx = -fz, rz = fx;            // ימינה מהרכב — אל המדרכה (נוסעים בימין: חונים עם כיוון הנסיעה)
       // קרוב לשפה, ולא כולן בדיוק באותו קו: עד 8 ס"מ הצידה ועד הרווח שנשאר במקום לאורך

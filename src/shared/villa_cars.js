@@ -4,7 +4,7 @@
 //
 // הכול במסגרת המגרש [u, v]: u לאורך הכביש, v מהכביש אל הים, 0 — מרכז המגרש. בית רגיל: שביל ישר לכביש ליד הבית, והרכב עם
 // החזית לכביש — יוצאים בנסיעה קדימה. ארמון: רחבה משני צדי סוף הסמטה, והרכבים באלכסון אל הכביש.
-import { palmPlan } from './palm.js';
+import { PALM, PALM_R, PALM_DISCS, palmPlan, palmSL } from './palm.js';
 import { villaValues } from './villa_value.js';
 
 /** הדגמים לפי דרגת הבית, מהזול ליקר; [אורך, רוחב] — כמו ב-vehicles/specs.js (הבדיקה משווה) */
@@ -30,7 +30,7 @@ export const PALACE_2 = ['flagship', 'grandsuv', 'grandcoupe'], PALACE_3 = ['spo
 export const HOTEL_CARS = [[17.2, 'flagship'], [23.4, 'superv8'], [-17.2, 'grandcoupe'], [-23.4, 'superspider']];
 
 /** מידות השביל: מהמדרכה (v0) עד סוף הרחבה; PAD_Y — מעל הרמה */
-export const DRIVE = { v0: -6.32, half: 1.35, y: 0.06 };
+export const DRIVE = { v0: -6.32, half: 1.35, y: 0.06, lift: 0.07 }; // lift — פני הרצועות שמתחת לגלגלים
 const ROAD_V = -11.2, NOSE = -6.05;            // קו האמצע של הסמטה, והחזית של רכב חונה — במסגרת המגרש
 const TREE_R = 0.32, LAMP_R = 0.2, CAP = [0, -14.5, 5]; // סוף הסמטה מול הארמון: עיגול המדרכה (מרכז u, v, רדיוס)
 
@@ -115,4 +115,23 @@ export function villaCars() {
   }
   CARS = out.sort((a, b) => a.lot - b.lot || a.k - b.k);
   return CARS;
+}
+
+let CELLS = null;
+/** כמה השביל, רחבת הארמון או חניית המלון גבוהים מהקרקע בנקודה (עולם) — city.standLift: הגלגלים והנעליים עליהם ולא בתוכם. מחוץ לאי — 0 מיד */
+export function driveLift(x, z) {
+  const dx = x - PALM.C[0], dz = z - PALM.C[1];
+  if (dx * dx + dz * dz > PALM_R * PALM_R) return 0;
+  const [s, l] = palmSL(x, z), plan = palmPlan();
+  const a = s - PALM_DISCS[2].s, b = Math.abs(l);
+  if (a > -4.6 && a < 0 && b > 13 && b < 27) return DRIVE.lift;
+  if (!CELLS) {
+    CELLS = new Map();
+    for (const c of villaCars()) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = Math.floor(c.s / 12 + i) * 4096 + Math.floor(c.l / 12 + j), q = CELLS.get(k); if (q) q.push(c); else CELLS.set(k, [c]); }
+  }
+  for (const c of CELLS.get(Math.floor(s / 12) * 4096 + Math.floor(l / 12)) || []) {
+    const v = plan.lots[c.lot], p = s - v.s, q = l - v.l, u = -v.dir[1] * p + v.dir[0] * q, w = v.dir[0] * p + v.dir[1] * q;
+    if (v.tip ? Math.abs(u) > 3.2 && Math.abs(u) < 14.2 && w < -7.2 && w > -16.2 : Math.abs(u - c.u) < DRIVE.half && w > DRIVE.v0 && w < c.v + c.len / 2 + 0.5) return DRIVE.lift;
+  }
+  return 0;
 }

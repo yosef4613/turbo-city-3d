@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { palmPlan, palmXZ, palmDist, PALM } from '../../src/shared/palm.js';
 import { villaValues } from '../../src/shared/villa_value.js';
-import { villaCars, blockers, box, boxesHit, boxDist, CAR_SIZE, TIER_CARS, PALACE_2, PALACE_3, HOTEL_CARS } from '../../src/shared/villa_cars.js';
+import { villaCars, blockers, box, boxesHit, boxDist, CAR_SIZE, TIER_CARS, PALACE_2, PALACE_3, HOTEL_CARS, DRIVE } from '../../src/shared/villa_cars.js';
 import { mkInfo } from '../../src/systems/vehicles/specs.js';
 import { CARS } from '../../src/systems/city/street/parked_data.js';
 
@@ -67,6 +67,10 @@ await step(4);
 const S = await p.evaluate(() => { const C = window.__TC3D.api('city'); return { L: C.parkedSlots().filter((s) => s.villa != null).map((s) => ({ id: s.id, lot: s.villa, k: s.k, on: s.on, type: s.type, x: s.x, z: s.z, h: s.h, hex: s.hex, col: 0 })), hotel: C.parkedSlots().filter((s) => { const i = C.nearestRoad(s.x, s.z, 30); return s.villa == null && i && Math.hypot(s.x - i.x, s.z - i.z) < 30 && window.__TC3D.api('world').poi('palm_hotel') && Math.hypot(s.x - window.__TC3D.api('world').poi('palm_hotel').x, s.z - window.__TC3D.api('world').poi('palm_hotel').z) < 45; }).map((s) => s.type) }; });
 ok('במשחק: כל הרכבים הוצבו ומצוירים', S.L.length === cars.length && S.L.every((s) => s.on), `${S.L.filter((s) => s.on).length} מתוך ${cars.length}`);
 ok('במשחק: הרכבים שלפני המלון', S.hotel.length === HOTEL_CARS.length, S.hotel.join(', '));
+{ // הרכב האמיתי עומד בגובה של התפאורה ושל השביל המצויר — לא שוקע ולא קופץ כשהוא מחליף אותה
+  const low = await p.evaluate(([L, y]) => { const C = window.__TC3D.api('city'); return L.filter((s) => Math.abs(C.standLift(s.x, s.z) - y) > 0.015).map((s) => s.lot + '/' + s.type + ' ' + C.standLift(s.x, s.z).toFixed(3)); }, [S.L, DRIVE.lift]);
+  ok('הגלגלים על השביל, לא בתוכו', !low.length, `${S.L.length - low.length} מתוך ${S.L.length} ${low.slice(0, 4).join(' | ')}`);
+}
 // מדגם: מכל דרגה, ענפים שונים, וגם הרכב השני של הארמון
 const N = Number(arg('--n', 12)), pickN = [2, 2, 3, 2, 3], sample = [];
 for (let t = 1; t <= 5; t++) { const L = S.L.filter((s) => val[s.lot].tier === t && (t < 5 ? s.k === 0 : true)); for (let i = 0; i < pickN[t - 1]; i++) sample.push(L[Math.floor(((i + 0.5) / pickN[t - 1]) * L.length)]); }

@@ -6,6 +6,7 @@
 import { colBox } from '../../shared/boxes.js';
 import * as THREE from 'three';
 import { PADS, padLift, slabLift } from '../../shared/pads.js';
+import { driveLift } from '../../shared/villa_cars.js';
 import createGraph from 'ngraph.graph';
 import { aStar } from 'ngraph.path';
 import { MeshBVH } from 'three-mesh-bvh';
@@ -488,7 +489,8 @@ export default function create() {
         let g = w.raycastGround(x, z);
         if (!Number.isFinite(g)) g = w.heightAt(x, z);
         const d = Number.isFinite(g) ? surface.lift(x, z, g) : null;
-        if (d != null) return PADS.size ? Math.max(d, padLift(x, z, (a, b) => w.heightAt(a, b))) : d; // חצרות המוסך והמטה — רשת משלהן
+        const dl = driveLift(x, z); // השבילים של הבתים באי הדקל (נבנים מחוץ לאריחים — ה-Worker לא מכיר אותם)
+        if (d != null) return dl > 0 ? Math.max(d, dl) : PADS.size ? Math.max(d, padLift(x, z, (a, b) => w.heightAt(a, b))) : d; // חצרות המוסך והמטה — רשת משלהן
       }
       const R = 16, x0 = Math.floor((x - R) / CELL), x1 = Math.floor((x + R) / CELL), z0 = Math.floor((z - R) / CELL), z1 = Math.floor((z + R) / CELL);
       let walk = false, bank = 0;
@@ -506,7 +508,7 @@ export default function create() {
       if (net.FP && net.FP.yAt(x, z, h + ROAD_LIFT) != null) return ROAD_LIFT;
       if (!walk && bank > 0) return bank; // על הסוללה שבגב המדרכה — הנעליים על השיפוע
       if (walk || (net.WK && net.WK.yAt(x, z, h + ROAD_LIFT + CURB_H, 1e-3) != null)) return ROAD_LIFT + CURB_H;
-      const up = Math.max((areaLift ||= surfaceLift(world))(x, z), slabLift(x, z, h));
+      const up = Math.max((areaLift ||= surfaceLift(world))(x, z), slabLift(x, z, h), driveLift(x, z));
       return PADS.size ? Math.max(up, padLift(x, z, (a, b) => ctx.api('world').heightAt(a, b))) : up; // חצרות המוסך והמטה
     },
     surfaceRev: () => (surface ? surface.rev() : 0), // עולה כשמגיע משטח חדש — מי שעומד במקום מודד שוב
