@@ -176,7 +176,7 @@ export default function create() {
     a.udt = 0; a.tick = false; a.tierK = 1; a.ovRef = 'ov' + a.id; a.far = false;
     // כל השדות כבר כאן ובאותו סדר (גם אלה שנכתבים רק לפעמים) — צורה אחת לכל הסוכנים: גישה מונומורפית ובלי קופסאות למספרים
     a.fleet = false; // r4-gfx-inside2: הצי של טורבו (הסוכנים ממוחזרים)
-    a.zebRef = null; a.pushT2 = 0; a.oncT = 0; a.sqzT = 0; a.unstuck = 0; a.yieldFrom = null; a.wantLane = -1; a.mx = 0; a.mz = 0; a.mh = 0; a.partMask = 0;
+    a.zebRef = null; a.giveN = 0; a.pushT2 = 0; a.oncT = 0; a.sqzT = 0; a.unstuck = 0; a.yieldFrom = null; a.wantLane = -1; a.mx = 0; a.mz = 0; a.mh = 0; a.partMask = 0;
     drv.laneAdd(lane, a);
     agents.push(a);
     byVid.set(vid, a);
@@ -681,6 +681,19 @@ export default function create() {
 
   // ---------- קיפאון ----------
   // אין רכב לידי בנתיב שמימין (לפני שנצמדים אליו)
+  // השחקן קרוב לפניי (לא באותו כיוון נסיעה), ואין אף אחד ב-9 המטרים שמאחוריי
+  function canGiveRoom(a) {
+    const fx = Math.sin(a.h), fz = -Math.cos(a.h), px = focus.x - a.x, pz = focus.z - a.z, al = px * fx + pz * fz;
+    if (al < 1 || al > a.len / 2 + 6.5 || Math.cos(a.h - focus.h) > 0.6) return false;
+    const back = a.len / 2 + 9;
+    for (let i = 0; i < agents.length; i++) {
+      const o = agents[i]; if (o === a) continue;
+      const dx = o.x - a.x, dz = o.z - a.z, l = -(dx * fx + dz * fz);
+      if (l > 0 && l < back + o.len / 2 && Math.abs(dx * fz - dz * fx) < 3) return false;
+    }
+    for (let i = 0; i < pseudos.length; i++) if (pseudos[i].zeb && pseudos[i].lane === a.lane && pseudos[i].s < a.s && a.s - pseudos[i].s < back) return false; // מעבר חצייה תפוס
+    return true;
+  }
   function besideFree(a) {
     const cars = net.lanes[a.lane.right].cars;
     if (cars) for (let i = 0; i < cars.length; i++) if (Math.abs(cars[i].s - a.s) < (cars[i].len + a.len) / 2 + 4) return false;
@@ -853,6 +866,9 @@ export default function create() {
       // בלי זה הנהג צפר ועמד לנצח (רכב שחוסם אותו השחקן לא נעלם מול העיניים)
       if (a.reason === 'player' && a.v < 1 && a.jamT > 5 && focus.mode === 'drive' && Math.abs(focus.v) < 1.5) a.sqzT = 4;
       else if (a.sqzT > 0) a.sqzT -= dt;
+      // אין מקום לעבור (צומת צר, אף מול אף): אחרי 7 שנ' נסוג כ-3 מ' ומשאיר לשחקן מקום לסיים את הפנייה — עד פעמיים, ורק כשפנוי מאחור
+      if (a.v > 3) a.giveN = 0;
+      else if (a.reason === 'player' && a.jamT > 7 && focus.mode === 'drive' && Math.abs(focus.v) < 1.5 && (a.giveN || 0) < 2 && !(a.revT > 0) && cadence(a, 60) && canGiveRoom(a)) { a.giveN = (a.giveN || 0) + 1; a.revT = a.kind === 'car' ? 2.4 : 3; a.revSteer = 0; }
       if ((a.yieldT > 0 || a.oncT > 0 || a.sqzT > 0) && a.lane.kind === 'road' && !a.ghost && (a.lane.right < 0 || (a.sqzT > 0 && besideFree(a)))) a.lat = Math.min(Math.max(a.lane.park ? 1.45 - (a.wid || 1.9) / 2 : 1.4, a.lat || 0), (a.lat || 0) + 0.8 * dt * 2); // ליד שורת חניה — רק עד המכוניות החונות
       // (ברכב שמתעדכן כל k צעדים: הבדיקה בצעד העדכון הראשון שאחרי המועד)
       if (cadence(a, 10)) tryOvertake(a);
