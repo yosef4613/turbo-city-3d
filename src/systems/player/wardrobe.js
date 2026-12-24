@@ -70,7 +70,7 @@ export const SETS = [
   }),
 ];
 export const BY_ID = new Map(ITEMS.map((x) => [x.id, x]));
-const BASE = { shirt: 'shirt-white', trousers: 'tr-dark', kippah: 'kippah-black', shoes: 'shoes-black', hair: 'hair-short', beard: 'beard-short' };
+export const BASE = { shirt: 'shirt-white', trousers: 'tr-dark', kippah: 'kippah-black', shoes: 'shoes-black', hair: 'hair-short', beard: 'beard-short' };
 
 /** base — YOSEF (character.js). מחזיר מראה מלא לפי מה שלובשים */
 export function lookOf(base, worn) {
@@ -101,6 +101,7 @@ export function createWardrobe(base, apply) {
     },
     items: (shop, slot) => ITEMS.filter((x) => (!shop || x.shop === shop) && (!slot || x.slot === slot)).map((x) => ({ id: x.id, slot: x.slot, shop: x.shop, name: x.name, price: x.price, owned: owned.has(x.id), worn: worn[x.slot] === x.id })),
     owned: (id) => owned.has(id), worn: () => ({ ...worn }),
+    bought: () => [...owned].filter((x) => !START.includes(x)), // מה שקנה או זכה בו (לא מה שהיה מההתחלה)
     /** קנו: נכנס לארון. תספורת וזקן — שירות, לא נשמרים בארון */
     own(id) { const x = BY_ID.get(id); if (!x) return false; if (x.shop !== 'haircut') owned.add(id); return true; },
     /** ללבוש. מחזיר הבטחה שמתקיימת כשיוסף כבר נראה כך (או null אם אין שינוי) */

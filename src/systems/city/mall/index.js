@@ -482,6 +482,7 @@ export function withMall(lm, { world, env, ctx }) {
     doors: () => (T ? T.doors.state() : []),
     entranceOpen: () => (ent ? ent.open() : null),
     bag: () => bag.slice(),
+    shopName: (id) => [...P.shops, ...P.upper, ...P.foods, DEPT_SHOP, SUPER_SHOP].find((s) => s && s.id === id)?.name || null,
     stats() {
       if (!T) return { inside: false, state };
       const r = call('render', 'renderer');

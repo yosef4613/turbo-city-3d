@@ -314,6 +314,7 @@ export function createInside({ env, ctx, shops }) {
       view: () => (T && T.view ? T.view.debug() : null),
       openShop: () => { if (!T || !T.actions.length) return false; open(T.actions[0].menu()); return true; }, choose: (re) => { const i = menu ? menu.opts.findIndex((o) => re.test(o.label)) : -1; if (i < 0) return null; const l = menu.opts[i].label; ctx.emit('ui:choice', { id: menu.id, choice: i }); return l; }, // לבדיקות
       bag: () => bag.slice(),
+      shopName: (brand) => (entryOf(brand) || {}).name || (brandMeta(brand) || {}).name || null,
       stats: () => (T ? { brand: T.d.brand, ms: T.ms, tris: T.C.tris, labels: [T.C.labels.used, T.C.labels.H], people: T.crowd.count() } : { inside: false, state }),
       save: () => ({ bag: bag.slice(-200) }), load(s) { if (s && Array.isArray(s.bag)) bag = s.bag.filter((b) => b && b.item); },
     },

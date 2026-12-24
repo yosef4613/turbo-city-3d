@@ -117,3 +117,21 @@
 .tcui .gr-row.ok b { color: var(--tc-ok, #6fd08c); }
 .tcui .gr-row.bad b { color: var(--tc-warn, #f2a33a); }
 .tcui .gr-acts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+/* ---------- "הדברים שלי" (apps/stuff.js) ---------- */
+.tcui .st-sum { margin-bottom: 4px; padding: 7px; }
+.tcui .st-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.tcui .st-sum .bz-stat { padding: 4px 8px 5px; }
+.tcui .ph-item.st-cat, .tcui .ph-item.st-item { color: inherit; font: inherit; }
+.tcui .ph-item.st-cat { padding: 4px 10px; line-height: 1.25; }
+.tcui .st-cat .tx b, .tcui .st-item .tx b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .st-cat.none .tx b { color: var(--tc-mut); }
+.tcui .st-n { min-width: 26px; text-align: center; font-family: var(--tc-font-num); white-space: nowrap; }
+.tcui .st-item .pill { flex: none; white-space: nowrap; }
+.tcui .st-row { display: flex; align-items: center; gap: 6px; }
+.tcui .st-row .ph-item { flex: 1; min-width: 0; }
+.tcui .st-row .st-side { flex: none; white-space: nowrap; }
+.tcui .st-total { display: flex; justify-content: space-between; padding: 6px 12px; margin-bottom: 4px; border-radius: 12px; background: var(--ui-hi); font-size: var(--tc-fs-sm); color: var(--tc-mut); }
+.tcui .st-total .num { color: var(--tc-gold); font-weight: 700; }
+.tcui .st-empty { padding: 30px 14px 18px; }
+.tcui .st-more { width: 100%; justify-content: center; margin-top: 8px; }
