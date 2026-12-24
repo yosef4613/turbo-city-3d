@@ -70,14 +70,23 @@ export function createFilm(U, hooks = {}) {
   // r4-stall-warp: השחקנים של הסרט נבנים ועולים לכרטיס לפני השוט הראשון (על המסך השחור, או כבר במסך הפתיחה) — צעד אחרי צעד.
   // קודם: כל אחד נבנה בפריים של החיתוך אל השוט שלו
   let prepP = null;
-  // דילגו על הסרט — מפסיקים: המטוס והאולפן כבר לא יופיעו, והבנייה וההידור שלהם נפלו על השניות הראשונות של המשחק (r5-cpu)
+  // דילגו על הסרט: המטוס והאולפן כבר לא יופיעו, והבנייה וההידור שלהם נפלו על השניות הראשונות של המשחק — מפסיקים (r5-cpu).
+  // זאב ממשיך: הוא מחכה ליד הטרמינל במשימה הראשונה. סרט נוסף באותה ישיבה משלים את מה שנעצר
+  const cut = (name) => S.ended && name !== 'zeev';
   function prepare() {
     if (U.ctx.sync) return Promise.resolve();
-    if (!prepP) prepP = runSteps(prepSteps(), { stop: () => S.ended }).catch((e) => U.ctx.warn('opening: הכנה', e && e.message));
+    if (!prepP) prepP = runSteps(prepSteps()).catch((e) => U.ctx.warn('opening: הכנה', e && e.message));
     return prepP;
   }
   function* prepSteps() {
-    for (const name of ['plane', 'zeev', 'booth']) { const p = prop(name); yield; if (p && p.group) yield* warmSteps(U.ctx, p.group); }
+    for (const name of ['plane', 'zeev', 'booth']) {
+      if (cut(name)) { prepP = null; continue; }
+      const p = prop(name); yield;
+      if (!p || !p.group) continue;
+      const it = warmSteps(U.ctx, p.group);
+      for (let r = it.next(); !r.done; r = it.next(yield r.value)) if (cut(name)) { it.return(); prepP = null; break; }
+    }
+    if (S.ended) { prepP = null; return; }
     for (const shot of (S.data && S.data.shots) || []) for (const a of shot.actors || []) if (a.kind === 'pickup' && a.route) { routeFor(a, shot.id); yield; }
   }
   function pickupType() {
