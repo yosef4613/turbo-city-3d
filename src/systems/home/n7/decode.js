@@ -1,4 +1,4 @@
-// בית השכן (גרסה 7) — קורא את קובצי הנתונים שלנו (data/home/n7_*.nv; הכותב: tools/haneviim/mesh.mjs · pack).
+// בית השכן (גרסה 7) — קורא את קובצי הנתונים שלנו (data/home/n7_*.nv; הכותב: tools/neighbor7/mesh.mjs · pack).
 // הקובץ: '^' + ‏NV64 ← deflate-raw ← [אורך הכותרת, JSON, מערכים]. כל ערוץ נשמר בנפרד, כהפרשים (זיגזג), בית אחר בית.
 // טהור: רץ גם ב-Worker (core/interior_jobs.js). DecompressionStream אסינכרוני, ולכן ההכנה לבדיקות סינכרוניות — ב-init.
 const NV64 = 'bcdfghjklmnpqrstvwzBCDFGHJKLMNPQRSTVWZ26789-_.~!*()$@#%&;:,=|?]+';

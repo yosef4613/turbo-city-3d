@@ -1,5 +1,5 @@
 // מערכת הבית (home) — שני בתים בראש הגבעה:
-//   · בית השכן — הבית האמיתי של הבעלים (הנביאים 5), דגם 7: n7/* ונתונים ב-data/home/n7_*.nv. מבקרים בו, בלי שינה ושמירה. POI ‏neighbor_home.
+//   · בית השכן — דגם 7: n7/* ונתונים ב-data/home/n7_*.nv. מבקרים בו, בלי שינה ושמירה. POI ‏neighbor_home.
 //   · בית השחקן — בית נפרד במגרש הסמוך (house8/*, data/home/house8.json): 8 רמות חוץ + 8 רמות פנים, מוסך 1→12, שינה ושמירה,
 //     "הבית שלי" במפה, ב-GPS ובטלפון (POI ‏player_home).
 // נכנסים ויוצאים בהליכה דרך הדלתות, בלי כפתור (core/walkdoor.js). הפנים נבנה ב-Worker כשמתקרבים (core/interior_loader.js) ונשאר בזיכרון.
@@ -177,7 +177,7 @@ export default function create() {
       stairsTest: (f) => (house8 ? house8.stairsTest(f) : false),
       // ההולך בפנים (בית השחקן): מצב בעולם (קומה, מיקום, גובה, כיוון, "מטפס במדרגות") ו-free(X, Z, f) — לחסימה. null בחוץ / בבית השכן
       walker: () => (house8 ? house8.walker() : null),
-      // ---- בית השכן (הבית של יוסף, הנביאים 5) — ביקור בלבד: poi, info, enter(i), exit({door}), nearDoor, sill(i), exits, stats, parts, map ----
+      // ---- בית השכן (הבית של יוסף) — ביקור בלבד: poi, info, enter(i), exit({door}), nearDoor, sill(i), exits, stats, parts, map ----
       get neighbor() { return N ? N.api : null; },
     },
   };

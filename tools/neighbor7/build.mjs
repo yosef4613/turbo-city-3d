@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // בית השכן (גרסה 7): ממיר את הדגם המקורי (תיקייה מקומית, לא במאגר) לקובצי הנתונים של המשחק ב-data/home/.
-// שימוש: node tools/haneviim/build.mjs --src <תיקיית המקור: data/, tex/> --npm <תיקייה עם meshoptimizer ו-sharp> [--only ext,int,tex] [--out data/home]
+// שימוש: node tools/neighbor7/build.mjs --src <תיקיית המקור: data/, tex/> --npm <תיקייה עם meshoptimizer ו-sharp> [--only ext,int,tex] [--out data/home]
 import fs from 'node:fs';
 import path from 'node:path';
 import v8 from 'node:v8';

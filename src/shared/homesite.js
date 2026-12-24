@@ -43,3 +43,21 @@ export function tileSink(X, Z, cell) {
   const x = X - SITE.ox, z = Z - SITE.oz; if (x < -30 || x > 24 || z < -28 || z > 28) return 0;
   return lotDist(x, z) < Math.min(ringAt(x - cell, z - cell), ringAt(x + cell, z - cell), ringAt(x + cell, z + cell)) - cell * 1.42 ? 9 : 0;
 }
+// ---------- הגמר לאורך קירות המגרש מבחוץ ----------
+// שורת שיחים צמודה לקיר החצר (צד רחוב העננים והצד הדרומי), ולפניה מסלעה נמוכה: השיפוע מהמדרכה נגמר בצמחייה ולא בקיר חשוף.
+// נכנסים לרשימת השיחים של השטח (world/vegetation.js) — בלי רשת ובלי קריאת ציור נוספת. [x, z, גודל, סוג: 0 שיח, 1 פורח, 2 אבן]
+const EDGE = [[-10.95, -5.1], [-12.0, -0.1], [-12.05, 1.9], [-12.95, 5.9], [-14.15, 12.3], [-14.1, 12.7], [-2.8, 12.7], [0.4, 12.4]];
+export function siteShrubs() {
+  const out = []; let s = 0, n = 0;
+  for (let i = 0; i + 1 < EDGE.length; i++) {
+    const [ax, az] = EDGE[i], dx = EDGE[i + 1][0] - ax, dz = EDGE[i + 1][1] - az, l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l; // החוצה
+    for (; s < l; n++) {
+      const r = Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1, q = Math.abs(Math.sin(n * 78.233) * 9631.77) % 1, t = s / l, o = 0.62 + 0.18 * r;
+      out.push([SITE.ox + ax + dx * t + nx * o, SITE.oz + az + dz * t + nz * o, 0.62 + 0.3 * r, n % 4 === 2 ? 1 : 0]);
+      if (n % 2) { const w = 1.5 + 0.5 * q; out.push([SITE.ox + ax + dx * t + nx * w, SITE.oz + az + dz * t + nz * w, 0.5 + 0.35 * q, 2]); }
+      s += 0.95 + 0.35 * q;
+    }
+    s -= l;
+  }
+  return out;
+}
