@@ -102,10 +102,15 @@ export function createRoad(E, sim, opts) {
   const isRoad = (t) => t.mode === 'go' || t.mode === 'back';
 
   // ---------- צעד ----------
+  let pushed = 0; // כמה פעמים שוחררה נעילה בכניסה
   function gapAhead(t) { // בחצר: משאיות אחרות, השחקן, ורכבים אמיתיים על הדרך
     const fx = Math.sin(t.h), fz = -Math.cos(t.h);
     let g = 1e9;
-    for (const o of trucks) { if (o === t || o.hid || (isRoad(o) && !o.agent)) continue; /* משאית מחושבת בכביש — לא באמת שם */ const dx = o.x - t.x, dz = o.z - t.z, al = dx * fx + dz * fz, la = Math.abs(-dx * fz + dz * fx); if (al > 0.5 && al < 30 && la < 2.6) g = Math.min(g, al - LEN); }
+    // חוצים את הרחוב והמשאית שממול עומדת ומחכה לנו: אחרי 20 שנ' ממשיכים (אחרת שתיהן נעולות, והרחוב מאחוריהן)
+    const cross = t.mode === 'port' && t.s > 3.2 && t.s < t.leg.sLane;
+    if (!cross) t.push = false; else if (!t.push && (t.wt || 0) > 20 && (t.wt > 60 || !E.visible(t.x, t.z))) { t.push = true; pushed++; } // כשרואים — רק אחרי דקה (שתיהן נוגעות זו בזו לרגע). נשאר עד סוף החצייה: wt מתאפס ברגע שזזים
+    const free = t.push;
+    for (const o of trucks) { if (o === t || o.hid || (isRoad(o) && !o.agent) || (free && o.agent && o.v < 0.3)) continue; /* משאית מחושבת בכביש — לא באמת שם */ const dx = o.x - t.x, dz = o.z - t.z, al = dx * fx + dz * fz, la = Math.abs(-dx * fz + dz * fx); if (al > 0.5 && al < 30 && la < 2.6) g = Math.min(g, al - LEN); }
     const pl = opts.playerAt();
     if (pl) { const dx = pl.x - t.x, dz = pl.z - t.z, al = dx * fx + dz * fz, la = Math.abs(-dx * fz + dz * fx); if (al > 0 && al < 26 && la < 2.6) g = Math.min(g, al - LEN / 2 - 1.8 - (pl.half || 0)); }
     return g;
@@ -113,7 +118,7 @@ export function createRoad(E, sim, opts) {
   // הכביש שאליו משתלבים (או שחוצים) פנוי?
   function crossClear(hit, wait) { // חוצים את הנתיב הנגדי: רק מי שבנקודה עצמה או מגיע אליה. אחרי 12 שנ' — גם מול רכב שעומד רחוק יותר
     const cs = hit.lane.cars;
-    if (cs) for (let i = 0; i < cs.length; i++) { const c = cs[i], d = hit.s - c.s, v = Math.max(0, c.v || 0); if (d > -6.5 - (v < 0.5 ? 0 : 1) && d < (wait > 12 ? 6.5 : 8) + v * 2.6) return false; }
+    if (cs) for (let i = 0; i < cs.length; i++) { const c = cs[i], d = hit.s - c.s, v = Math.max(0, c.v || 0), more = Math.max(0, (c.len || 4.8) / 2 - 2.4); /* המרחקים נמדדו ממכונית: רכב ארוך — החרטום והזנב שלו רחוקים יותר מהמרכז */ if (d > -6.5 - more - (v < 0.5 ? 0 : 1) && d < (wait > 12 ? 6.5 : 8) + more + v * 2.6) return false; }
     return true;
   }
   function laneClear(hit, back) {
@@ -289,7 +294,7 @@ export function createRoad(E, sim, opts) {
   }
 
   return {
-    step, acc, trucks, dests,
+    step, acc, trucks, dests, opp: () => (oppIn ? oppIn.lane : null), pushed: () => pushed,
     yardCars() { yc.length = 0; for (const t of trucks) if (t.vid && !t.agent) yc.push(t); return yc; }, port: () => port,
     ready: () => ready,
     onDrop(a) { const t = a.haul; if (t && t.agent === a) { t.agent = null; t.vid = null; t.cool = 3; } a.haul = null; },
