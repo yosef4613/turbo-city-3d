@@ -22,14 +22,14 @@ function roundRect(g, x, y, w, h, r) {
   g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
   g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }
-// השלט בתחילת השביל: "הבית של יוסף · הכניסה" + חץ אל הדלת (arrowDir: 1 = ימינה, ‎-1 = שמאלה)
+// השלט בתחילת השביל: "בית השכן · הכניסה" + חץ אל הדלת (arrowDir: 1 = ימינה, ‎-1 = שמאלה)
 function signTexture(arrowDir) {
   return canvasTex(512, 256, (g, w, h) => {
     g.fillStyle = '#2f4a6a'; roundRect(g, 0, 0, w, h, 26); g.fill();
     g.strokeStyle = '#f4efe6'; g.lineWidth = 10; roundRect(g, 12, 12, w - 24, h - 24, 18); g.stroke();
     g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
     g.font = '700 64px Arial, sans-serif';
-    g.fillText('הבית של יוסף', w / 2 + 30 * arrowDir * -1, 92);
+    g.fillText('בית השכן', w / 2 + 30 * arrowDir * -1, 92);
     g.font = '600 40px Arial, sans-serif';
     g.fillStyle = '#d7e4f2';
     g.fillText('הכניסה', w / 2 + 30 * arrowDir * -1, 172);
@@ -47,7 +47,7 @@ function plateTexture() {
     g.fillStyle = '#f4efe6'; roundRect(g, 0, 0, w, h, 14); g.fill();
     g.strokeStyle = '#2c5a8a'; g.lineWidth = 6; roundRect(g, 8, 8, w - 16, h - 16, 10); g.stroke();
     g.fillStyle = '#2c5a8a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
-    g.font = '700 40px Arial, sans-serif'; g.fillText('משפחת יוסף', w / 2, 50);
+    g.font = '700 40px Arial, sans-serif'; g.fillText('בית השכן', w / 2, 50);
     g.font = '600 26px Arial, sans-serif'; g.fillText('ברוכים הבאים', w / 2, 92);
   });
 }

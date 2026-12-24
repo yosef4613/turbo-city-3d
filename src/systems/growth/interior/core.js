@@ -184,6 +184,17 @@ export function createInteriors(ctx, places) {
   }
   let gate = null; // הפתח שדרכו נכנסו / יוצאים (null — קפיצה, לא בהליכה)
 
+  // בזמן הכניסה, או כשהוא בפנים, מישהו אחר הזיז את יוסף (מעבר בין משימות, "נסה שוב") או הושיב אותו ברכב: הוא כבר לא כאן.
+  // בלי זה המוסך נשאר "בפנים" בזמן שנוסעים בעיר, וההוראה הייתה "צא מהמוסך דרך הפתח" (m04 ואז m05)
+  let at0 = null;
+  const pin = () => { const p = call('player', 'position'); at0 = p ? { x: p.x, z: p.z } : null; };
+  const gone = () => { if (call('player', 'vehicle')) return true; const p = at0 && call('player', 'position'); return !!p && Math.hypot(p.x - at0.x, p.z - at0.z) > 25; };
+  function abandon() {
+    restore(); leave(curPlace && loadOf(curPlace)); gate = null; hint(null); state = 'out';
+    call('player', 'setControlEnabled', true);
+    ctx.emit('growth:interior', { place: curPlace && curPlace.id, inside: false });
+  }
+
   // g — הפתח שחצו (בהליכה); בלי — קפיצה במפה, בדיקות: נקודת הכניסה הרגילה
   async function enter(pl, g = null) {
     if (state !== 'out' || !pl) return false;
@@ -191,13 +202,14 @@ export function createInteriors(ctx, places) {
     state = 'entering'; hint(null); gate = g;
     if (call('player', 'mode') === 'drive') call('player', 'exit');
     if (!g) call('player', 'teleport', pl.door.x, pl.door.z, pl.door.heading);
-    call('player', 'setControlEnabled', false);
+    call('player', 'setControlEnabled', false); pin();
     const LOAD = loadOf(pl), quick = LOAD.ready() && !ctx.sync; // כבר נבנה — מעבר קצר בלבד
     const ov = showOverlay(pl.name, 'נכנסים…', 0.1, { quick, engine: ctx.engine, ...OV });
     const t0 = performance.now();
     try {
       I = await LOAD.ensure({ onProgress: ov.progress });
       if (!ctx.sync) await ov.shown;
+      if (gone()) { leave(LOAD); gate = null; state = 'out'; ov.close(0); call('player', 'setControlEnabled', true); return false; }
       const { group, K, B, walker } = I;
       K.activate(); // interior_surf: החומרים משותפים לכל מקומות המוסך שבזיכרון
       const R0 = A('render');
@@ -398,7 +410,7 @@ export function createInteriors(ctx, places) {
   return {
     step(dt) {
       if (hold && (holdT -= dt) <= 0) hold = '';
-      try { if (state === 'out') stepOut(dt); else if (state === 'in' && I) stepIn(dt); } catch (e) { ctx.warn && ctx.warn('מוסך — פנים: ' + (e && e.message)); }
+      try { if (state === 'out') stepOut(dt); else if (state === 'in' && I) { if (gone()) abandon(); else stepIn(dt); } } catch (e) { ctx.warn && ctx.warn('מוסך — פנים: ' + (e && e.message)); }
     },
     frame(dt) { if (state === 'in' && I) { try { frameIn(dt); } catch (e) { ctx.warn && ctx.warn('מוסך — פנים: ' + (e && e.message)); } } },
     api: {
