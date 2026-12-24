@@ -155,7 +155,7 @@ try {
       const lostEv = T.events(40).some((e) => (e.type || e[0]) === 'render:context-lost');
       const lost = T.state().render.lost;
       ext.restoreContext();
-      await new Promise((r) => setTimeout(r, 800));
+      for (let i = 0; i < 40 && T.state().render.lost; i++) await new Promise((r) => setTimeout(r, 250)); // השחזור אסינכרוני (keep.js) — במכונה עמוסה יותר משנייה
       T.step(5);
       return { lostEv, lost, after: T.state().render.lost, status: T.statuses().render, calls: R.stats().calls };
     });
