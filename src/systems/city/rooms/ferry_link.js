@@ -1,9 +1,23 @@
 // כרטיס המעבורת — כל מה שהאולמות צריכים לדעת על ההפלגה, במקום אחד. ההפלגה עצמה שייכת למעבורת שבים (traffic), וכאן רק הכרטיס ולוח השעות.
-// מי שמפעיל את ההפלגה: מאזין ל-'ferry:ticket' {from, to, price}, או קורא ticketOf(ctx) ומנקה עם useTicket(ctx) כשהנוסע עלה.
+// החיבור למעבורת של מכונה 82 (r5-port, port/ferry.js), בלי תלות ישירה:
+//   ביציאה היא שולחת 'ferry:fare' {from: 'city'|'isle', car, paid: 0}. יש כרטיס מתאים — הוא נוצל כאן, ו-e.paid = 40; היא גובה רק את ההפרש (עם רכב: 50).
+//   הלוח: ctx.api('traffic').ferry() → {side, docked, leavesIn, arrivesIn: {city, isle}, night} בשניות. אין — לוח קבוע לפי השעון, ולא מוכרים לשחקן.
 export const FARE = 40, FARE_CAR = 90; // מהמשחק הקודם: 40 ברגל, 90 עם רכב
 export const SIDES = { city: { name: 'הטיילת', to: 'isle', at: 10 }, isle: { name: 'נמל הדייגים', to: 'city', at: 40 } }; // at — הדקה בכל שעה שבה יוצאים
 /** המתג: כל עוד אין הפלגה אמיתית שלוקחת את הכרטיס — לא מוכרים אותו לשחקן (הכסף היה הולך לאיבוד). כשמחברים את המעבורת: on: true. בבדיקות (ctx.test) תמיד פתוח */
 export const LINK = { on: false };
+/** מצב המעבורת עכשיו, או null כשהיא עוד לא במשחק */
+export function live(ctx) { try { const f = ctx.api('traffic').ferry, s = typeof f === 'function' ? f() : null; return s && s.arrivesIn ? s : null; } catch { return null; } }
+export const open = (ctx) => LINK.on || !!ctx.test || !!live(ctx);
+const span = (s) => { const n = Math.max(1, Math.round(s)), m = Math.floor(n / 60), q = n % 60; return !m ? `${n} שניות` : m === 1 ? (q ? `דקה ו-${q} שניות` : 'דקה') : q ? `${m} דקות ו-${q} שניות` : `${m} דקות`; };
+/** מתי עולים מהצד from, למשפט: "ב-12:10", "בעוד דקה" (עוגנת, ותצא) או "כשתגיע, בעוד 40 שניות" */
+export function when(ctx, from, tod) {
+  const s = live(ctx); if (!s) { const q = sailings(from, tod, 1)[0]; return 'ב-' + (q ? hm(q.min) : '05:40'); }
+  if (s.docked && s.side === from) return s.night ? 'בבוקר, אחרי 05:30' : 'בעוד ' + span(s.leavesIn);
+  return Number.isFinite(s.arrivesIn[from]) ? 'כשתגיע, בעוד ' + span(s.arrivesIn[from]) : 'בבוקר, אחרי 05:30';
+}
+/** פעם אחת בטעינה: כרטיס שנקנה בדלפק מכסה את הנסיעה */
+export function wireFare(ctx) { ctx.on('ferry:fare', (e) => { const t = e && !e.paid && ticketOf(ctx); if (t && t.from === e.from) { useTicket(ctx); e.paid = t.price; } }); }
 const NIGHT = [30, 330]; // 00:30–05:30 לא מפליגים
 const store = (ctx) => { try { return ctx.api('city').rooms().mem('ferry'); } catch { return null; } };
 export const ticketOf = (ctx) => { const m = store(ctx); return (m && m.ticket) || null; };
@@ -13,6 +27,6 @@ export function sailings(from, tod, n = 4) { const now = tod * 60, o = []; for (
 export const hm = (min) => String(Math.floor(min / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(min % 60)).padStart(2, '0');
 /** קונים כרטיס מהצד from. true — שולם ונשמר */
 export function buyTicket(R, from) {
-  const m = store(R.ctx); if (!m) return false; if (!LINK.on && !R.ctx.test) { R.toast('המעבורת עוד לא התחילה להפליג. בינתיים עוברים בגשר.', 'info', 4200); return false; } if (m.ticket && m.ticket.from === from) { R.toast('כבר יש לך כרטיס ל' + SIDES[SIDES[from].to].name, 'info'); return false; }
+  const m = store(R.ctx); if (!m) return false; if (!open(R.ctx)) { R.toast('המעבורת עוד לא התחילה להפליג. בינתיים עוברים בגשר.', 'info', 4200); return false; } if (m.ticket && m.ticket.from === from) { R.toast('כבר יש לך כרטיס ל' + SIDES[SIDES[from].to].name, 'info'); return false; }
   if (!R.pay(FARE, 'ferry')) return false; m.ticket = { from, to: SIDES[from].to, price: FARE, day: R.ctx.clock.day }; m.spent = (m.spent || 0) + FARE; R.sfx('ding'); R.redraw('sail'); R.emit('ferry:ticket', { from, to: m.ticket.to, price: FARE }); return true;
 }

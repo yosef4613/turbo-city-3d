@@ -2,7 +2,7 @@
 // תיקון רשת — העבודה מהמשחק הקודם (074zzP_places · WORK): 45 דקות, 75 ש"ח, פעם ביום. סוגרים ארבעה קרעים אחד אחרי השני. אין כאן דיג (מערכת הדיג — מכונה אחרת).
 import { m } from './kit_mat.js';
 import { C, NAVY, WHITE, COP, ORG, ROPE, STEEL, BLK, LAMP, TEAK, T, logo, sailBoard, bayMap, lifebuoy, coil } from './ferry_art.js';
-import { FARE, SIDES, buyTicket, ticketOf, sailings, hm } from './ferry_link.js';
+import { FARE, SIDES, buyTicket, ticketOf, when } from './ferry_link.js';
 import { clockNow, clockTo } from './trip.js';
 
 const PI = Math.PI, STONE = m('stone', '#d6c7a6'), PLANK = m('slats', '#8f7048'), NET = m('perf', '#3f8f8a'), FISHB = m('flat', '#2f8fae', { gloss: 0.6 }), CRATE = m('veneer', '#b98a58');
@@ -31,7 +31,7 @@ function mapNet(g, w, h, R) { // הרשת שעל המסגרת: מעוינים, �
 
 export default (place) => {
   let sway = 0;
-  const next = (R) => { const s = sailings('isle', R.tod(), 1)[0]; return s ? hm(s.min) : '05:40'; }, free = (R) => R.mem.net !== R.ctx.clock.day, left = (R) => (R.netJob ? HOLES.filter((q, i) => !(R.netJob.done & (1 << i))).length : 4);
+  const next = (R) => when(R.ctx, 'isle', R.tod()), free = (R) => R.mem.net !== R.ctx.clock.day, left = (R) => (R.netJob ? HOLES.filter((q, i) => !(R.netJob.done & (1 << i))).length : 4);
   const mend = (i) => ({ id: 'net' + i, room: 'store', at: [HOLES[i][0], -16.9], r: 0.85, text: 'לתקן את הקרע', sub: (R) => `נשארו ${left(R)} · בסוף ₪${NET_JOB.pay}`, when: (R) => free(R) && !(R.netJob && R.netJob.done & (1 << i)), run: (R) => { R.netJob = R.netJob || { done: 0 }; R.work(1.9, 'מחט, חוט, קשר דייגים…', () => { R.netJob.done |= 1 << i; R.redraw('net'); R.sfx('click'); if (R.netJob.done !== 15) return; R.netJob = null; R.mem.net = R.ctx.clock.day; R.mem.nets = (R.mem.nets || 0) + 1; clockTo(R.ctx, clockNow(R.ctx) + NET_JOB.mins); R.earn(NET_JOB.pay, 'net'); R.sfx('coin'); R.redraw('net'); R.emit('ferry:net', { pay: NET_JOB.pay, day: R.mem.net }); R.say('mender', `יפה! ארבעה קרעים, אף חור. הנה ₪${NET_JOB.pay}. מחר תהיה רשת חדשה.`); }); } });
   return {
     id: place.id, style: 'wood',
@@ -74,7 +74,7 @@ export default (place) => {
       },
     },
     people: [
-      { id: 'clerk', role: 'seller', v: 4, room: 'arrive', at: [-6.25, -5.0, PI / 2], do: 'talk', name: 'סימון מהרציף', lines: (R) => (ticketOf(R.ctx) ? [`הכרטיס שלך בסדר. יוצאים ב-${next(R)}.`] : ['הגעתם לאי. השעון כאן הולך, אבל לא רץ.', `חזרה לטיילת? ארבעים שקל, והבאה ב-${next(R)}.`]) },
+      { id: 'clerk', role: 'seller', v: 4, room: 'arrive', at: [-6.25, -5.0, PI / 2], do: 'talk', name: 'סימון מהרציף', lines: (R) => (ticketOf(R.ctx) ? [`הכרטיס שלך בסדר. יוצאים ${next(R)}.`] : ['הגעתם לאי. השעון כאן הולך, אבל לא רץ.', `חזרה לטיילת? ארבעים שקל, והבאה ${next(R)}.`]) },
       { id: 'brother', role: 'elder', v: 2, room: 'arrive', at: { x: 3.32, z: -1.2, yaw: 0, sit: true }, name: 'סבא מרדכי', lines: ['אני מחכה לאח שלי. הוא תמיד בהפלגה הבאה.'] }, { id: 'kid', role: 'boy', v: 4, room: 'arrive', roam: [[1.0, -6.4, 0], [-2.6, -2.4, PI / 2], [-1, -10.4, 0]], wait: [3, 7], name: 'שמעון הקטן', lines: ['הסירה במחסן? היא של אבא. היא ישנה בחורף.'] },
       { id: 'master', role: 'officer', v: 3, room: 'office', at: { x: 9.65, z: -4.6, yaw: PI / 2, sit: true }, do: 'type', name: 'מנהל הנמל, עמרם', lines: ['כל סירה שיוצאת נרשמת. כל סירה שחוזרת — מקבלת תה.', 'שישה מעגנים, שבע סירות. אל תשאל.'] },
       { id: 'mender', role: 'worker', v: 6, room: 'store', at: [-1.1, -16.4, -PI / 2], name: 'שלמה מתקן הרשתות', lines: (R) => (free(R) ? ['ארבעה קרעים. דג גדול, או סלע קטן. תן יד, יש שכר.', 'מחט מלמעלה, חוט מלמטה, וקשר אחד שלא מתווכח.'] : ['הרשת שלמה. מחר הים יקרע אותה שוב, ברוך השם.']) },
@@ -82,7 +82,7 @@ export default (place) => {
       { id: 'hand', role: 'worker', v: 2, room: 'store', at: [11.2, -17.9, 0], do: 'talk', extra: true },
     ],
     actions: [
-      { id: 'back', room: 'arrive', at: [-3.9, -5.4], r: 1.4, text: (R) => (ticketOf(R.ctx) ? 'לשאול מתי יוצאים' : `כרטיס חזרה לטיילת — ₪${FARE}`), sub: (R) => 'ההפלגה הבאה: ' + next(R), run: (R) => { if (ticketOf(R.ctx)) { R.say('clerk', `ב-${next(R)}. יש זמן לראות את המחסן.`); return; } if (buyTicket(R, 'isle')) R.say('clerk', `כרטיס אל ${SIDES.city.name}. ב-${next(R)} מהרציף.`); } },
+      { id: 'back', room: 'arrive', at: [-3.9, -5.4], r: 1.4, text: (R) => (ticketOf(R.ctx) ? 'לשאול מתי יוצאים' : `כרטיס חזרה לטיילת — ₪${FARE}`), sub: (R) => 'ההפלגה הבאה: ' + next(R), run: (R) => { if (ticketOf(R.ctx)) { R.say('clerk', `יוצאים ${next(R)}. יש זמן לראות את המחסן.`); return; } if (buyTicket(R, 'isle')) R.say('clerk', `כרטיס אל ${SIDES.city.name}. יוצאים ${next(R)}, מהרציף.`); } },
       { id: 'sailb', room: 'arrive', at: [-5.2, -7.4], r: 1.2, text: 'לקרוא בלוח ההפלגות', run: (R) => { R.shot({ x: -5.4, y: 2.2, z: -4.9, fov: 48 }, { x: -5.4, y: 2.4, z: -8.4 }, 4); } },
       { id: 'sit', room: 'arrive', at: [3.6, -2.0], r: 1.2, text: 'לשבת רגע', run: (R) => R.sit({ x: 3.88, z: -1.2, yaw: 0, outX: 3.88, outZ: -2.1 }) },
       { id: 'radio', room: 'office', at: [12.0, -7.3], r: 1.2, text: 'להקשיב בקשר', run: (R) => { R.sfx('click'); const L = ['"דג הזהב לנמל: שלושה ארגזים ושחף אחד על הסיפון."', '"נמל, כאן המעבורת. רוח קלה, נוסעים רעבים."', '"הדקל לנמל: מישהו ראה את הכובע שלי?"']; return L[(R.mem.rad = (R.mem.rad || 0) + 1) % L.length]; } },

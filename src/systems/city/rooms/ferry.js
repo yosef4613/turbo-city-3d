@@ -2,14 +2,14 @@
 // הכרטיס: ferry_link.js (buyTicket). ההפלגה עצמה — של המעבורת שבים, לא כאן.
 import { m } from './kit_mat.js';
 import { C, NAVY, WHITE, COP, ORG, ROPE, STEEL, BLK, LAMP, TEAK, T, logo, sailBoard, bayMap, ferry, lifebuoy, coil } from './ferry_art.js';
-import { FARE, SIDES, buyTicket, ticketOf, sailings, hm } from './ferry_link.js';
+import { FARE, SIDES, buyTicket, ticketOf, when } from './ferry_link.js';
 
 const PI = Math.PI, W1 = m('slats', '#e9e2d0'), CREAM = m('plaster', '#f1e7d2'), WATER = m('flat', '#2a93b5', { gloss: 0.95, glow: 0.18 }), FOAM = m('flat', '#e6f6fa', { glow: 0.3 });
 const beam = (g, x0, x1, z, y, h = 0.26) => g.box((x0 + x1) / 2, y, z, Math.abs(x1 - x0), h, 0.22, TEAK, { bottom: true });
 
 export default (place) => {
   let ph = 0, boost = 0, gull = 0;
-  const say = (R) => { const s = sailings('city', R.tod(), 1)[0]; return s ? hm(s.min) : '05:40'; };
+  const say = (R) => when(R.ctx, 'city', R.tod());
   return {
     id: place.id, style: 'wood',
     storeys: [{ id: 'g', y: 0, h: 5, horizon: 10, rooms: [
@@ -56,7 +56,7 @@ export default (place) => {
       },
     },
     people: [
-      { id: 'cash', role: 'seller', v: 2, room: 'hall', at: [7.55, -7.0, -PI / 2], do: 'talk', name: 'יונה מהקופה', lines: (R) => (ticketOf(R.ctx) ? [`יש לך כרטיס. ההפלגה הבאה ב-${say(R)}.`] : [`ארבעים שקל, והים כלול. הבאה יוצאת ב-${say(R)}.`, 'רכב? זה תשעים. סוס לא לוקחים, כבר ניסו.']) },
+      { id: 'cash', role: 'seller', v: 2, room: 'hall', at: [7.55, -7.0, -PI / 2], do: 'talk', name: 'יונה מהקופה', lines: (R) => (ticketOf(R.ctx) ? [`יש לך כרטיס. ההפלגה הבאה ${say(R)}.`] : [`ארבעים שקל, והים כלול. הבאה יוצאת ${say(R)}.`, 'רכב? זה תשעים. סוס לא לוקחים, כבר ניסו.']) },
       { id: 'w1', role: 'elder', v: 3, room: 'hall', at: { x: -6.48, z: -8.6, yaw: 0, sit: true }, name: 'סבא אליעזר', lines: ['אני נוסע לאי כל שבוע. הנכד חושב שאני קפטן. אני לא מתקן אותו.'] },
       { id: 'w2', role: 'boy', v: 2, room: 'hall', at: [-0.4, -3.9, 0], name: 'דודי', lines: ['המעבורת הקטנה תמיד מגיעה. הגדולה לפעמים מחכה לרוח.'] },
       { id: 'w3', role: 'visitor', v: 4, room: 'hall', roam: [[0.8, -2.2, 0], [-7.0, -5.0, -PI / 2], [0.6, -8.6, 0], [0.4, -12.6, 0]], wait: [4, 9] },
@@ -66,7 +66,7 @@ export default (place) => {
       { id: 'mate', role: 'worker', v: 3, room: 'captain', at: [11.6, -0.65, PI], do: 'type', extra: true },
     ],
     actions: [
-      { id: 'buy', room: 'hall', at: [5.5, -7.4], r: 1.5, text: (R) => (ticketOf(R.ctx) ? 'לשאול מתי יוצאים' : `לקנות כרטיס לאי — ₪${FARE}`), sub: (R) => 'ההפלגה הבאה: ' + say(R), run: (R) => { if (ticketOf(R.ctx)) { R.say('cash', `ב-${say(R)}. הכרטיס אצלך, לא לאבד.`); return; } if (buyTicket(R, 'city')) R.say('cash', `כרטיס אל ${SIDES.isle.name}. הבאה ב-${say(R)}.`); } },
+      { id: 'buy', room: 'hall', at: [5.5, -7.4], r: 1.5, text: (R) => (ticketOf(R.ctx) ? 'לשאול מתי יוצאים' : `לקנות כרטיס לאי — ₪${FARE}`), sub: (R) => 'ההפלגה הבאה: ' + say(R), run: (R) => { if (ticketOf(R.ctx)) { R.say('cash', `ההפלגה הבאה ${say(R)}. הכרטיס אצלך, לא לאבד.`); return; } if (buyTicket(R, 'city')) R.say('cash', `כרטיס אל ${SIDES.isle.name}. הבאה ${say(R)}.`); } },
       { id: 'sailb', room: 'hall', at: [-7.4, -6.6], r: 1.3, text: 'לקרוא בלוח ההפלגות', run: (R) => { R.shot({ x: -5.2, y: 2.4, z: -6.6, fov: 48 }, { x: -8.9, y: 2.6, z: -6.6 }, 4); } },
       { id: 'mini', room: 'hall', at: [0.4, -3.8], r: 1.5, text: 'להפליג את הדגם', run: (R) => { boost = 7; R.sfx('boatHorn', { volume: 0.25 }); R.shot({ x: 0.6, y: 2.1, z: -3.2, fov: 50 }, { x: 0, y: 0.9, z: -5.4 }, 5); } },
       { id: 'sit', room: 'hall', at: [5.6, -2.0], r: 1.2, text: 'לשבת ולחכות', run: (R) => R.sit({ x: 5.88, z: -1.2, yaw: 0, outX: 5.88, outZ: -2.1 }) },
