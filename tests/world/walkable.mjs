@@ -10,6 +10,8 @@ if (shots > 0) process.env.TC3D_SHOTS = path.resolve(process.argv[shots + 1]);
 const { start, ROOT } = await import('../qa/world/lib.mjs');
 const { scanInPage, SKIP } = await import('./walk_scan.mjs');
 const { mergeWorldPart } = await import('../../src/shared/worldload.js');
+const { RAIL, railPath, railKind } = await import('../../src/shared/rail.js');
+const { heightAt } = await import('../../src/shared/terrain.js');
 
 const dir = path.join(ROOT, 'data', 'world');
 const W = JSON.parse(fs.readFileSync(path.join(dir, 'world.json'), 'utf8'));
@@ -32,7 +34,9 @@ await g.step(200);
 ok('יוסף ברגל', (await g.ev(() => window.__TC3D.api('player').mode())) === 'foot');
 
 // ---------- א. סריקה ----------
-const r = await g.ev(scanInPage, { skip: SKIP });
+// רק במקום שהמסילה על גשר עמודים; סוללה ומסילה על הקרקע נשארות בסריקה
+const rail = []; { const P = railPath(W.rail); for (let s = 0; s < P.L; s += 2) { const a = P.at(s); if (railKind(a.y, heightAt(a.x, a.z)) === 'v') rail.push([a.x, a.z, a.y]); } }
+const r = await g.ev(scanInPage, { skip: SKIP, rail, railHw: RAIL.hw + 1 });
 const known = [], open = [];
 for (const f of r.findings) {
   const k = KNOWN.find(([x0, z0, x1, z1]) => f.at[0] >= x0 && f.at[0] <= x1 && f.at[1] >= z0 && f.at[1] <= z1);
