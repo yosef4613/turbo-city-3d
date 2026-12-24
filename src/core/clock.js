@@ -1,7 +1,12 @@
 // שעון המשחק. מתקדם רק בצעדי הסימולציה (דטרמיניסטי).
 // t — שניות סימולציה מאז ההתחלה. tod — השעה ביום (0–24). day — מספר היום (מ-1).
 // scale — דקות משחק לכל שנייה אמיתית (ברירת מחדל 1: יום שלם = 24 דקות אמיתיות).
+// שבת (shared/shabbat.js): השעון לא נכנס לשבת. בשקיעה של יום שישי הוא נעצר ב-17:59 ופולט 'clock:shabbat';
+// מי ששומר על המעבר (keeper — missions/shabbat.js) מציג כרטיס וקורא ל-pass() → מוצאי שבת. בלי שומר — עובר לבד אחרי שנייה.
+// set() לשעה שבתוך השבת עובר לזמן המתאים אחריה. set(h, day, true) — בדיוק מה שביקשו (בדיקות וצילומים של בית הכנסת).
 // אירועים: 'clock:hour' {hour, day} · 'clock:phase' {phase, prev} (dawn|day|dusk|night)
+
+import { isShabbat, outOfShabbat, AFTER } from '../shared/shabbat.js';
 
 export function phaseOf(tod) {
   if (tod >= 5 && tod < 7) return 'dawn';
@@ -13,14 +18,17 @@ export function phaseOf(tod) {
 export function createClock(bus, { tod = 17, day = 1, scale = 1 } = {}) {
   // catchUp (סבב 6, r6-flow): true בצעד סימולציה שאחריו יש עוד צעד באותו פריים (מחשב איטי: 2–6 צעדים לפריים).
   // מערכת יכולה לדלג בו על עבודה שרק התמונה צריכה (או על רכבים רחוקים) — בלי להאט את המשחק. בצעדים ידניים (בדיקות) — תמיד false.
-  const c = { t: 0, tod, day, scale, frozen: false, catchUp: false };
+  const c = { t: 0, tod, day, scale, frozen: false, catchUp: false, gate: 0, keeper: false };
   let lastHour = Math.floor(tod);
   let lastPhase = phaseOf(tod);
 
   function advance(dt) {
     c.t += dt;
     if (c.frozen) return;
+    if (c.gate) { c.gate += dt; if (!c.keeper && c.gate > 1) pass(); return; }
+    const was = isShabbat(c.day, c.tod), prev = c.tod;
     c.tod += (dt * c.scale) / 60;
+    if (!was && c.tod < 24 && isShabbat(c.day, c.tod)) { c.tod = prev; c.gate = 1e-6; bus.emit('clock:shabbat', { day: c.day }); return; }
     if (c.tod >= 24) {
       c.tod -= 24;
       c.day += 1;
@@ -37,9 +45,12 @@ export function createClock(bus, { tod = 17, day = 1, scale = 1 } = {}) {
     }
   }
 
-  function set(hours, d = c.day) {
+  function pass() { if (c.gate) set(AFTER, c.day + 1); }
+  function set(hours, d = c.day, exact = false) {
     c.tod = ((hours % 24) + 24) % 24;
     c.day = d;
+    c.gate = 0;
+    if (!exact) { const q = outOfShabbat(c.day, c.tod); c.day = q.day; c.tod = q.tod; }
     lastHour = Math.floor(c.tod);
     const p = phaseOf(c.tod);
     if (p !== lastPhase) {
@@ -51,6 +62,10 @@ export function createClock(bus, { tod = 17, day = 1, scale = 1 } = {}) {
   return {
     advance,
     set,
+    pass,
+    /** מחכים לכניסת השבת (17:59 של יום שישי) */
+    get gate() { return c.gate > 0; },
+    set keeper(v) { c.keeper = !!v; },
     get t() { return c.t; },
     get tod() { return c.tod; },
     get day() { return c.day; },

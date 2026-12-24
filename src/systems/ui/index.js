@@ -691,6 +691,11 @@ export default function create() {
       if (menus.choiceOpen && (id == null || menus.choiceId === id)) did = menus.closeChoice('api') || did;
       return did;
     },
+    /** כמה מילים על המסך השחור של fade (null — מוחק) */
+    fadeText(title, sub) {
+      if (!fadeEl) return;
+      fadeEl.replaceChildren(...(title ? [h('div', { style: 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#f6e7c3;text-align:center' }, h('div', { style: 'font-size:clamp(34px,6vw,64px);font-weight:800', text: title }), sub ? h('div', { style: 'font-size:clamp(16px,2.2vw,22px);opacity:.8', text: sub }) : null)] : []));
+    },
     fade(toBlack, ms = 600) {
       if (!fadeEl) return;
       fadeEl.style.transitionDuration = Math.max(0, ms | 0) + 'ms';

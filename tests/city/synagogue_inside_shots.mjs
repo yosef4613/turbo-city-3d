@@ -54,7 +54,7 @@ async function check() {
     out.loop = []; for (let i = 0; i < 10; i++) { const w = await walkIn(0); T.step(30); const stay = S.state() === 'in'; const q = await walkOut(); T.step(30); console.log('סיבוב ' + (i + 1)); out.loop.push([w.g && stay ? 1 : 0, w.ms, q && S.state() === 'out' ? 1 : 0]); if (i === 1) out.m2 = mem(); } out.m3 = mem();
     // התרחקות: משתחרר
     { const d = S.door(); I.dispose(); out.m4 = mem(); void d; }
-    T.api('core').setTime(10, 7); T.step(2); out.shabbat = S.isShabbat(); await go(); out.actsS = S.interior().actions(); out.sS = S.interior().stats().people; { const q = S.interior(), p = q.start(); for (const w of [[p.x, p.z, p.yaw], [2.4, 24, Math.PI], [0, 14, Math.PI], [0, 62, 0]]) { q.walkTo(...w, 0.3); for (let i = 0; i < 5; i++) T.step(1); out.calls.push(R.stats().calls); out.tris.push(R.stats().triangles); } } S.interior().walkTo(22.6, 24, Math.PI / 2); T.step(2); out.nearS = S.interior().near(); await bye(); return out;
+    T.api('core').setTime(10, 7, true); T.step(2); out.shabbat = S.isShabbat(); await go(); out.actsS = S.interior().actions(); out.sS = S.interior().stats().people; { const q = S.interior(), p = q.start(); for (const w of [[p.x, p.z, p.yaw], [2.4, 24, Math.PI], [0, 14, Math.PI], [0, 62, 0]]) { q.walkTo(...w, 0.3); for (let i = 0; i < 5; i++) T.step(1); out.calls.push(R.stats().calls); out.tris.push(R.stats().triangles); } } S.interior().walkTo(22.6, 24, Math.PI / 2); T.step(2); out.nearS = S.interior().near(); await bye(); return out;
   });
   ok('כניסה בהליכה', r.in1 && r.w1.g, JSON.stringify([r.w1, r.at, r.s1.enterMs, r.s1.ms])); ok('הליכה מהדלת עד הארון בלי להיתקע', r.stuck === 0, JSON.stringify(r.path)); ok('הליכה בלבד (Shift לא מריץ)', r.vmax < 2.6, r.vmax.toFixed(2) + " מ'/ש'");
   ok('המצלמה לא בתוך קיר', r.camBad === 0, r.camBad + ' ' + JSON.stringify(r.bad || '')); ok('≤ 25 קריאות, ≤ 220k משולשים (low)', Math.max(...r.calls) <= 25 && Math.max(...r.tris) <= 220000, Math.max(...r.calls) + ' / ' + Math.max(...r.tris));
@@ -71,7 +71,7 @@ try {
     await page.goto(`${server.url}?test&nosave&nomenu&rq=${q}&quality=${q}&tod=${tod}`);
     await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 60000 }).catch(() => console.log('לא עלה תוך 60 שנ׳', errs.slice(0, 3)));
     const st = await page.evaluate(async (day) => {
-      const T = window.__TC3D; if (day) T.api('core').setTime(T.state().tod ?? T.api('core').time().tod, day);
+      const T = window.__TC3D; if (day) T.api('core').setTime(T.state().tod ?? T.api('core').time().tod, day, true);
       const S = T.api('city').synagogue(), ok = await S.enter();
       return { ok, state: S.state(), q: T.api('render').quality(), ...S.interior().stats() };
     }, Number(arg('--day', '0')));
