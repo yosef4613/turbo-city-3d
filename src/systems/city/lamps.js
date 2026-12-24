@@ -65,7 +65,9 @@ export function buildLampField(entries, U, C = LAMP_CELL, S = LAMP_SLOTS) {
   const x0 = Math.floor(minX / C) * C, z0 = Math.floor(minZ / C) * C;
   const NX = Math.max(1, Math.ceil((maxX - x0) / C)), NZ = Math.max(1, Math.ceil((maxZ - z0) / C));
   // לכל תא: המועמדים עם התרומה המרבית שלהם בתוך התא (בנקודה הקרובה ביותר לפנס)
-  const cand = new Map();
+  // במערכים שטוחים (r4-load): [תא, ציון, פנס] לפי סדר הפנסים, ואז מיון יציב בתוך כל תא — במקום מערך לכל תא ולכל מועמד
+  let nc = 0, cell = new Int32Array(65536), sco = new Float64Array(65536), who = new Int32Array(65536);
+  const cnt = new Int32Array(NX * NZ + 1);
   entries.forEach((e, idx) => {
     const i0 = Math.floor((e.x - e.r - x0) / C), i1 = Math.floor((e.x + e.r - x0) / C);
     const j0 = Math.floor((e.z - e.r - z0) / C), j1 = Math.floor((e.z + e.r - z0) / C);
@@ -78,29 +80,34 @@ export function buildLampField(entries, U, C = LAMP_CELL, S = LAMP_SLOTS) {
         const q = 1 - d2 / (e.r * e.r);
         const k2 = (h * h) / (d2 + h * h);
         const score = k2 * q * q * (e.w || 1);
-        const key = j * NX + i;
-        let a = cand.get(key);
-        if (!a) cand.set(key, (a = []));
-        a.push([score, idx]);
+        if (nc >= cell.length) { const big = (a) => { const b = new a.constructor(nc * 2); b.set(a); return b; }; cell = big(cell); sco = big(sco); who = big(who); }
+        cell[nc] = j * NX + i; sco[nc] = score; who[nc] = idx; cnt[cell[nc++] + 1]++;
       }
     }
   });
   const data = new Float32Array(NX * S * NZ * 4);
   const where = entries.map(() => []); // אינדקס → מיקומי הטקסלים שלו (לכיבוי)
-  let overflow = 0;
-  for (const [key, a] of cand) {
-    a.sort((p, q) => q[0] - p[0]);
-    if (a.length > S) overflow++;
-    const i = key % NX, j = (key - i) / NX;
-    for (let s = 0; s < Math.min(S, a.length); s++) {
-      const e = entries[a[s][1]];
-      const o = ((j * NX + i) * S + s) * 4;
+  let overflow = 0, cells = 0;
+  for (let k = 0; k < NX * NZ; k++) cnt[k + 1] += cnt[k]; // cnt[k]..cnt[k + 1] — המועמדים של תא k
+  const fill = cnt.slice(), ord = new Int32Array(nc);
+  for (let n = 0; n < nc; n++) { // הכנסה למקום: ציון יורד, ובשוויון — לפי סדר הפנסים
+    const k = cell[n], v = sco[n]; let p = fill[k]++;
+    while (p > cnt[k] && sco[ord[p - 1]] < v) { ord[p] = ord[p - 1]; p--; }
+    ord[p] = n;
+  }
+  for (let k = 0; k < NX * NZ; k++) {
+    const len = cnt[k + 1] - cnt[k];
+    if (!len) continue;
+    cells++;
+    if (len > S) overflow++;
+    for (let s = 0; s < Math.min(S, len); s++) {
+      const id = who[ord[cnt[k] + s]], e = entries[id];
+      const o = (k * S + s) * 4;
       data[o] = e.x; data[o + 1] = e.z; data[o + 2] = e.y; data[o + 3] = e.sel * 64 + Math.min(63.9, e.r);
-      where[a[s][1]].push(o + 3);
+      where[id].push(o + 3);
     }
   }
-  const cells = cand.size;
-  cand.clear(); // r4-stall-gc: set() למטה חולק הקשר עם הבנייה והחזיק את כל המועמדים (~220 אלף צמתים בערימה) לכל המשחק
+  cell = sco = who = null; // set() למטה חולק הקשר עם הבנייה — לא מחזיקים את המועמדים לכל המשחק
   const tex = new THREE.DataTexture(data, NX * S, NZ, THREE.RGBAFormat, THREE.FloatType);
   tex.minFilter = tex.magFilter = THREE.NearestFilter;
   tex.generateMipmaps = false;

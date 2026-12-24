@@ -22,7 +22,7 @@ const _deck = new Float64Array(16);
 // (הבדיקה: השוואה מול הגרסה הקודמת על עשרות אלפי צעדים).
 const _K = {
   R: 0.5, tx: 0.5, tq: 0.5, // תיבת ההילוכים: היחס; עקומת המומנט: קלט / תוצאה
-  h: 0.5, mu0: 0.5, Fdrive: 0.5, Fnitro: 0.5, hbK: 0.5, hbF: 0.5, hbLock: 0.5, near: 0.5, nx: 0.5, ny: 0.5, nz: 0.5, slip: 0.5, contacts: 0,
+  h: 0.5, mu0: 0.5, Fdrive: 0.5, Fnitro: 0.5, Fhill: 0.5, hbK: 0.5, hbF: 0.5, hbLock: 0.5, near: 0.5, nx: 0.5, ny: 0.5, nz: 0.5, slip: 0.5, contacts: 0,
 };
 const _ax = new Float64Array(9); // צירי הרכב: ימינה, למעלה, קדימה
 const _wm = new Float64Array(16); // נקודות החיבור של הגלגלים בעולם (לכל תת־צעד): x, y, z, גובה הקרקע
@@ -387,7 +387,16 @@ export function stepFull(v, dt, E) {
     const os = sgn(yaw0) === sgn(v.beta) ? Math.abs(v.beta) - 0.06 : 0;
     if (os > 0) Fdrive *= 1 - 0.85 * Math.min(1, os / 0.15);
   }
-  _K.Fdrive = Fdrive; _K.Fnitro = Fnitro;
+  // טיפוס (r5): בגבעות יש כבישים של עד 46%, ובהילוך ראשון לטנדר הישן (וגם לעירונית, למיניוואן ולמשאית) אין שם מספיק כוח —
+  // ובגשם גם לא אחיזה — והם מתדרדרים אחורה. רק לשחקן, רק עם גז, רק בעלייה של יותר מ-12% ורק לאט (מלא עד 4 מ"ש, אפס מ-9):
+  // דחיפה בגוף, כמו הניטרו, שמקזזת את רכיב הכובד. בכביש ישר ובמהירות נסיעה — אפס, והתחושה לא משתנה.
+  let Fhill = 0;
+  if (v.driver === 'player' && v.dir > 0 && ctl.thr > 0 && fwdV < 9 && !v.destroyed && !v.waterKill) {
+    axesOf(v.q);
+    const up = _ax[7];
+    if (up > 0.12) Fhill = ctl.thr * s.m * G * up * Math.min(1, (up - 0.12) / 0.1) * clamp((9 - fwdV) / 5, 0, 1);
+  }
+  _K.Fdrive = Fdrive; _K.Fnitro = Fnitro; _K.Fhill = Fhill;
   const hbK = hb ? 1 : v.hbT / 0.3; // בלם היד, כולל דעיכה קצרה אחרי השחרור
   _K.hbK = hbK;
   // בלם היד מלפנים (ABS): ישר — כמעט מלא; עם הגה — פחות (הגלגלים הקדמיים צריכים אחיזה כדי לסובב את הרכב); עם גז — כלום (דריפט)
@@ -576,8 +585,8 @@ function subStep(v, E, ctl, bp) {
   Fx0 += Vx * k1; Fy0 += Vy * k1; Fz0 += Vz * k1;
   k1 = -0.5 * RHO * s.ClA * sp * sp;
   Fx0 += ux * k1; Fy0 += uy * k1; Fz0 += uz * k1;
-  const Fnitro = _K.Fnitro;
-  if (Fnitro && nC >= 2) { Fx0 += fx * Fnitro; Fy0 += fy * Fnitro; Fz0 += fz * Fnitro; }
+  const Fpush = _K.Fnitro + _K.Fhill; // ניטרו וטיפוס — דחיפה ישירה בגוף
+  if (Fpush && nC >= 2) { Fx0 += fx * Fpush; Fy0 += fy * Fpush; Fz0 += fz * Fpush; }
   // עזרי ארקייד
   const vf = Vx * fx + Vy * fy + Vz * fz, vr = Vx * rx + Vy * ry + Vz * rz;
   const avf = Math.abs(vf);

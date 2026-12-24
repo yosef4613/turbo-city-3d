@@ -22,7 +22,7 @@
    מפת ה-UV היא מפת הייחוס של המעצב (לא של מודל במשחק) — מי שבונה את המטוס בתלת־ממד מתאים אליה את ה-UV, או מצייר משטח-משטח. */
 import { AIR, col, field, rowPixels, rowV, VK, VY } from './livery_field.js';
 import { AIRLINES, PRIVATE, FRAMES } from '../../../../quarry/liveries/catalog.js';
-import { canvas as create } from '../../../../quarry/brands/rects.js';
+import { canvas as create, setCanvasFactory } from '../../../../quarry/brands/rects.js';
 import { decodeLogo, queue } from './logo_decode.js';
 
 /* ---- shim למותגים: רק החברות שבשימוש, בייבוא מפורש ---- */
@@ -453,3 +453,22 @@ export function paintRow(ctx, id, x, y, W, H, fusW, tailW, marksOnly = false, pi
 }
 export function loadLogos(ids, all = false) { return load(ids, all); }
 export function logosLoaded(id) { try { return isLoaded(id); } catch { return false; } }
+
+/** שורה גמורה של אטלס הצי (שדה הצבע, הסמלים, הזנבות) — הפיקסלים, W×H×4. רץ ב-Worker ('airport.row'): אותו paintRow בדיוק, על
+ *  OffscreenCanvas בתוכנה. y, all — המקום של השורה באטלס וגובהו: הקצוות הרכים תלויים במיקום, ובאותו מקום — אותם פיקסלים בדיוק.
+ *  null — אין OffscreenCanvas, או שהלוגו לא נטען: החוט הראשי טוען ומצייר כמו קודם. */
+let sheet = null; // קנבס אחד לכל השורות (משתחרר עם ה-Worker)
+export async function finalRow(id, W, H, fusW, tailW, y = 0, all = H) {
+  if (typeof OffscreenCanvas !== 'function' || typeof document !== 'undefined') return null;
+  // קנבסים בתוכנה (לא בכרטיס המסך): הציור לא מתחרה ב-GPU על מסך הטעינה, ואין העתקות חזרה מהכרטיס
+  setCanvasFactory((w, h) => { const c = new OffscreenCanvas(w, h); c.getContext('2d', { willReadFrequently: true }); return c; });
+  const air = parseId(id).id;
+  await load([id], true);
+  if (!isLoaded(id)) return null;
+  if (!sheet || sheet.canvas.height !== all) sheet = new OffscreenCanvas(W, all).getContext('2d', { willReadFrequently: true });
+  const g = sheet;
+  paintRow(g, id, 0, y, W, H, fusW, tailW);
+  // כל לוגו נחוץ לשורה אחת — משחררים (כמה מ"ב לכל אחד)
+  BDATA.delete(air); BLOAD.delete(air); MASTER.delete(air); INK.clear(); HALO.clear();
+  return g.getImageData(0, y, W, H).data;
+}

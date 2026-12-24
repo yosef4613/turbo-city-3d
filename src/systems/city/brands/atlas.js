@@ -65,7 +65,7 @@ export function createAtlas(ctx, { size = 2048, name = 'brands-atlas', budget = 
     gpu: !!gpu,
     uv(cell, inset = 0.5) { const [x, y, w, h] = cell; return [(x + inset) / size, (y + inset) / size, (x + w - inset) / size, (y + h - inset) / size]; },
     /** ציור לתוך תא: draw(g, w, h) על קנבס עבודה, ואז העלאה (בתור) */
-    paint(cell, draw, prio = 0, done = null) { q.push({ cell, draw, prio, done }); },
+    paint(cell, draw, prio = 0, done = null) { const j = { cell, draw, prio, done, drop: false }; q.push(j); return j; }, // המזמין רשאי לעדכן prio ולבטל (drop)
     /** תמונה מוכנה (ImageBitmap / קנבס) לתא */
     put(cell, img, prio = 0, done = null) { q.push({ cell, img, prio, done }); },
     pending: () => q.length,
@@ -75,9 +75,11 @@ export function createAtlas(ctx, { size = 2048, name = 'brands-atlas', budget = 
     flush(n = budget, ms = 0.15) {
       if (q.length > 1) q.sort((a, b) => a.prio - b.prio);
       credit = Math.min(credit + ms, q.length ? ms * 4 : ms);
-      for (let i = 0; i < n && q.length && credit > 0; i++) {
+      while (q.length && q[0].drop) q.shift(); // בוטל — בלי לצייר (אחרת היה נכתב על תא שכבר ניתן לשם אחר)
+      // near: כיתוב שהשחקן כבר עומד מולו (prio של השלטים = 2 + ק"מ) — אחד בפריים גם בלי אשראי: במחשב איטי הוא חיכה שניות
+      for (let i = 0; i < n && q.length && (credit > 0 || (i === 0 && q[0].prio < 2.06)); i++) {
         const t0 = performance.now();
-        const j = q.shift();
+        const j = q.shift(); if (j.drop) { i--; continue; }
         try {
           if (j.img) { blit(j.cell, j.img); if (j.img.close) j.img.close(); }
           else {

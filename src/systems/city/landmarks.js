@@ -16,6 +16,7 @@ import { containerBox, CONT, CARGO, cargoArt } from './containers.js';
 import { normRing, wall, flatPoly, offsetRing, parapet } from './buildings.js';
 import { isWater as terrainWater } from '../../shared/terrain.js';
 import { FONT } from './brands.js';
+import { SHOW } from './street/parked_kinds.js';
 import { PORT } from '../../shared/portstate.js';
 import { fuelSite, buildFuelSite } from './rooms/fuel_exterior.js'; // הרחבה, חלונות הראווה, והמרפסת במדרון
 import { LAMP_LED, LAMP_SODIUM } from './lamps.js';
@@ -188,7 +189,6 @@ export function* buildLandmarksSteps(world, env) {
     if (o.D !== 0) canopy(F, s - w / 2 - 0.8, s + w / 2 + 0.8, o.D || 3, F.y0 + h + 0.05, 0.45, o.canopy || colr, o);
   }
   // אולם תצוגה שרואים מהרחוב: רצפה, קיר אחורי עם פס אור, תקרה מוארת, עמודוני חזית דקים, במות ורכבים. הצבע והאור אפויים (INDOOR), ~230 משולשים
-  const SHOW = [['sport', '#C8312B'], ['luxury', '#23272C'], ['suv', '#F1F1EE'], ['ev', '#2F7FD1'], ['crossover', '#AEB4BA'], ['hatch', '#E0A020']];
   let showN = 0;
   function vitrine(F, s0, s1, h, top, deep = 6) {
     const g = F.g, y0 = F.y0, IN = [K.INDOOR, 0, 3, 0], p = (s, d, y) => at3(F.P(s, d), y), w = s1 - s0, n = Math.max(2, Math.round(w / 3.7));
@@ -404,7 +404,7 @@ export function* buildLandmarksSteps(world, env) {
     env.addCollider({ minX: cx - r0 - 1, maxX: cx + r0 + 1, minZ: cz - r0 - 1, maxZ: cz + r0 + 1, h: H, id: b.id, y0, y1: y0 + H }, ring);
     // האלומה המסתובבת (שני חרוטים שקופים)
     const coneGeo = new THREE.CylinderGeometry(9, 0.4, 260, 20, 1, true).translate(0, 130, 0).rotateZ(-Math.PI / 2);
-    const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff4c2, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, map: beamTexture() });
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff4c2, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, map: beamTexture() });
     const pivot = new THREE.Group();
     pivot.position.set(cx, yt + 1.7, cz);
     // שני החרוטים (גב אל גב) — גאומטריה אחת (קריאת ציור אחת)
@@ -806,6 +806,8 @@ export function* buildLandmarksSteps(world, env) {
     let near = 0, nd = Infinity;
     info.ring.forEach((p, k) => { const q = info.ring[(k + 1) % info.ring.length], d = poi ? Math.hypot((p[0] + q[0]) / 2 - poi.x, (p[1] + q[1]) / 2 - poi.z) : 0; if (d < nd) { nd = d; near = k; } });
     const CB = ['#2FA39A', '#E8A648', '#DB6B55', '#7DB8CF', '#F0C65A'];
+    // הדלתות הנוספות (mall/exterior.js): אמצע כל קיר חוץ מהחזית — הנקודה, הכיוון החוצה, וכמה הזכוכית בולטת שם
+    b.gates = info.ring.map((_, k) => { const F = frameOf(info, k), o = F.P(0, 0), n = F.P(0, 1); return { x: o[0], z: o[1], nx: n[0] - o[0], nz: n[1] - o[1], front: k === info.streetWall ? 1.45 : 0, len: F.L, near: k === near }; }).filter((q) => !q.near && q.len > 40);
     info.ring.forEach((_, k) => {
       const F = frameOf(info, k), w = F.L / 2, main = k === info.streetWall || k === near;
       if (main) {
@@ -964,6 +966,9 @@ export function* buildLandmarksSteps(world, env) {
         if (Math.abs(c.x - cx) + Math.abs(c.z - cz) > 2200) continue;
         const st = PORT.cranes[c.k] && PORT.cranes[c.k].st;
         const px = st ? st.x : c.x, pz = st ? st.z : c.z, ty = c.y0 + c.H + 1.0, sy = st ? st.y + 0.3 : ty - 6;
+        // עומד: אותן מטריצות — לא כותבים אותן שוב (ולא מעלים שוב לכרטיס)
+        if (c.sx === px && c.sy === sy && c.sz === pz) continue;
+        c.sx = px; c.sy = sy; c.sz = pz;
         pull.setMatrix(c.items[0], _m4.compose(_v3.set(px, ty, pz), c.q, _s3.set(1, 1, 1)).elements);
         pull.setMatrix(c.items[1], _m4.compose(_v3.set(px, sy, pz), c.q, _s3.set(1, 1, 1)).elements);
         pull.setMatrix(c.items[2], _m4.compose(_v3.set(px, ty - 1.2, pz), c.q, _s3.set(1, Math.max(0.1, ty - 1.2 - sy), 1)).elements);

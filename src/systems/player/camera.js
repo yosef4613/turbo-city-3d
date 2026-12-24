@@ -49,6 +49,9 @@ export function createCameraRig() {
     return out;
   }
 
+  // המלבן של הקרן: קופסה שלא נוגעת בו לא יכולה לחסום, ולכן גובה הקרקע שלה לא מחושב (r5-cpu)
+  const seg = { x0: 0, x1: 0, z0: 0, z1: 0 };
+  function segOf(a, b) { seg.x0 = Math.min(a.x, b.x) - 0.01; seg.x1 = Math.max(a.x, b.x) + 0.01; seg.z0 = Math.min(a.z, b.z) - 0.01; seg.z1 = Math.max(a.z, b.z) + 0.01; return seg; }
   // קרן מהציר אל המצלמה — כמה רחוק מותר (מטרים)
   function clearance(env, from, to) {
     tmpV.subVectors(to, from);
@@ -60,7 +63,7 @@ export function createCameraRig() {
     if (hit && hit.point) best = Math.min(best, Math.hypot(hit.point.x - from.x, hit.point.y - from.y, hit.point.z - from.z));
     else if (env.boxes) {
       // גיבוי: קופסאות הבניינים (AABB עם גובה)
-      for (const b of env.boxes((from.x + to.x) / 2, (from.z + to.z) / 2, L / 2 + 2, from.y)) {
+      for (const b of env.boxes((from.x + to.x) / 2, (from.z + to.z) / 2, L / 2 + 2, from.y, segOf(from, to))) {
         const t = rayBox(from, tmpV, b, L);
         if (t !== null && t < best) best = t;
       }

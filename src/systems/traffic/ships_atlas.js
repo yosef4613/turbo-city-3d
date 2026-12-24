@@ -3,6 +3,7 @@
 // אונייה (לוחות פלדה, פס, צבע תחתית, נזילות חלודה, כיתוב גדול). מפת הזוהר (חלונות מוארים בלילה) — אותן קואורדינטות בחצי רזולוציה.
 // 1024×2560 (צבע) + 512×1280 (זוהר).
 import * as THREE from 'three';
+import { createPatcher } from './airport/tex_patch.js';
 
 export const CARGO_BRANDS = [
   { id: 'boxline', he: 'בוקסליין', en: 'BOXLINE', c: '#164f89' },
@@ -30,10 +31,12 @@ export const TRIM_WIN = { house: [0.36, 0.66], bridge: [0.36, 0.82], balc: [0.3,
 let _seed = 1;
 const rnd = () => { _seed = (_seed * 16807) % 2147483647; return _seed / 2147483647; };
 
-export function createShipAtlas() {
+// getRenderer — הלוגואים שמגיעים תוך כדי משחק עולים לכרטיס ברצועות (pump בכל פריים); בלעדיו (בדיקות) — העלאה מלאה
+export function createShipAtlas({ getRenderer = null } = {}) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const em = document.createElement('canvas'); em.width = W / 2; em.height = H / 2;
-  const g = cv.getContext('2d'), ge = em.getContext('2d');
+  // קנבס בזיכרון הרגיל: העלאה חלקית לא קוראת אותו בחזרה מהכרטיס
+  const g = cv.getContext('2d', { willReadFrequently: true }), ge = em.getContext('2d');
   ge.fillStyle = '#000'; ge.fillRect(0, 0, W, H);
   ge.setTransform(0.5, 0, 0, 0.5, 0, 0); // אותן קואורדינטות כמו g
   _seed = 4177;
@@ -282,7 +285,13 @@ export function createShipAtlas() {
   etex.colorSpace = THREE.SRGBColorSpace; etex.wrapS = THREE.RepeatWrapping;
   // ביום הפליטה כמעט כבויה (אחרת החלונות חומים באור יום); בלילה — night()
   const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: etex, emissive: 0xffffff, emissiveIntensity: 0.04, alphaTest: 0.45, vertexColors: true, roughness: 0.6, metalness: 0.05 });
-  let nameN = 0, logoN = 0;
+  let nameN = 0, logoN = 0, patching = false;
+  const patcher = getRenderer ? createPatcher(tex, getRenderer) : null;
+  // רק שתי שורות החברות השתנו (1024×256): לא מעלים מחדש את כל האטלס (130 מ"ש בפריים אחד). עוד לא בכרטיס — העלאה מלאה
+  function upload() {
+    logoN = 0;
+    if (patcher && patcher.queue(0, 640, W, 256)) patching = true; else tex.needsUpdate = true;
+  }
   return {
     mat, tex, lampUV, brandUV, winUV: [416 / W, 1 - 544 / H], whiteUV: [480 / W, 1 - 544 / H], flagUV: R(2, 514, 124, 84), pilotUV: R(514, 514, 252, 60),
     winRect: R(386, 514, 60, 60), tireUV: R(513, 577, 62, 62), ringUV: R(577, 577, 62, 62), heliUV: R(193, 577, 62, 62), doorUV: R(641, 577, 62, 62), emblemUV: R(769, 513, 126, 126), waveUV: R(897, 513, 126, 126),
@@ -305,8 +314,10 @@ export function createShipAtlas() {
     },
     // הלוגו האמיתי של חברת המטען (quarry/brands, החלק sign) — נטען מבחוץ, כאן רק מציירים. ההעלאה לכרטיס פעם אחת, אחרי
     // הרביעי (או flush) — לא ארבע פעמים
-    drawLogo(i, fn) { const x = (i % 2) * 512, y = 640 + Math.floor(i / 2) * 128; paintBrand(g, CARGO_BRANDS[i], x, y, fn); if (++logoN === CARGO_BRANDS.length) { tex.needsUpdate = true; logoN = 0; } },
-    flush() { if (logoN) { logoN = 0; tex.needsUpdate = true; } },
+    drawLogo(i, fn) { const x = (i % 2) * 512, y = 640 + Math.floor(i / 2) * 128; paintBrand(g, CARGO_BRANDS[i], x, y, fn); if (++logoN === CARGO_BRANDS.length) upload(); },
+    flush() { if (logoN) upload(); },
+    // פעם בפריים: רצועה אחת, ואחרי האחרונה — המיפמפים
+    pump() { if (!patching) return; if (patcher.pending()) patcher.pump(); else { patcher.mips(); patching = false; } },
     night(n) { mat.emissiveIntensity = n ? 2.0 : 0.04; },
   };
 }

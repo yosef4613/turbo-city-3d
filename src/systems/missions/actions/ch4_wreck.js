@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { boatOutline } from '../../vehicles/mesh_boat.js';
 import { addFx, removeFx } from '../jobs/fx.js';
 import { dockPose } from '../dock.js';
+import { drain } from '../../../shared/slice.js';
 
 export const WRECK = { x: 450, z: 2720 };
 // הסלעים ליד האי: שני מקבצים ומעבר ביניהם (x≈664), מצפון לדרך הביתה
@@ -49,14 +50,17 @@ class Geo {
     this.tri(a, b, c, [cs[0], cs[1], cs[2]], uv && [uv[0], uv[1], uv[2]]); this.tri(a, c, d, [cs[0], cs[2], cs[3]], uv && [uv[0], uv[2], uv[3]]);
   }
   // add: גאומטריה של three, מיקום/סיבוב/קנה מידה, וצבע (קבוע או fn(x,y,z,nx,ny,nz))
-  add(g0, o, col) {
+  add(g0, o, col) { return drain(this.addSteps(g0, o, col)); }
+  // אותו דבר במנות (yield כל 128 קודקודים), לבנייה דחויה. nm מקומית: בין המנות בונים אחרים משתמשים ב-_nm
+  *addSteps(g0, o, col) {
     const g = g0.index ? g0.toNonIndexed() : g0;
     const m = new THREE.Matrix4().compose(new THREE.Vector3(...(o.p || [0, 0, 0])), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(o.r || [0, 0, 0]), o.order || 'YXZ')), new THREE.Vector3(...(o.s || [1, 1, 1])));
     if (o.m) m.premultiply(o.m);
-    _nm.getNormalMatrix(m);
+    const nm = new THREE.Matrix3().getNormalMatrix(m);
     const P = g.attributes.position, N = g.attributes.normal;
     for (let i = 0; i < P.count; i++) {
-      _v.fromBufferAttribute(P, i).applyMatrix4(m); _w.fromBufferAttribute(N, i).applyMatrix3(_nm).normalize();
+      if ((i & 127) === 127) yield;
+      _v.fromBufferAttribute(P, i).applyMatrix4(m); _w.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
       this.p.push(_v.x, _v.y, _v.z); this.n.push(_w.x, _w.y, _w.z);
       this.c.push(...(typeof col === 'function' ? col(_v.x, _v.y, _v.z, _w.x, _w.y, _w.z) : col)); this.u.push(0.5, 0.06);
     }
@@ -102,7 +106,7 @@ export const seaMaterial = () => seaMat || (seaMat = Object.assign(new THREE.Mes
 export const foamMaterial = () => foamMat || (foamMat = Object.assign(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }), { name: 'ch4-foam' }));
 
 // ================= העולם: התורן, המצוף, הסלעים =================
-function mastGeo() {
+function* mastSteps() {
   const G = new Geo(), wd = C('#6d5a45'), dark = C('#3f342a'), alg = C('#3d5236');
   const wood = (x, y, z) => mix(mix(wd, dark, 0.35 + 0.35 * noise2(y * 2.2, x * 9 + z * 7)), alg, smooth(1.3, -0.2, y) * 0.85);
   const tilt = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.1, 0, -0.17));
@@ -111,7 +115,8 @@ function mastGeo() {
   G.rod(T(-3.1, 5.6, 0.18), T(3.1, 6.25, 0.18), 0.12, 0.09, wood, 7); // קורה רוחבית
   G.rod(T(-1.6, 7.7, 0.12), T(1.5, 7.55, 0.12), 0.07, 0.06, wood, 6);
   G.add(new THREE.CylinderGeometry(0.75, 0.6, 0.2, 10), { p: T(0, 7.0, 0), r: [0.1, 0, -0.17] }, wood); // הסלסלה של הצופה
-  for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU; G.rod(T(Math.cos(a) * 0.68, 7.05, Math.sin(a) * 0.68), T(Math.cos(a) * 0.78, 7.6, Math.sin(a) * 0.78), 0.035, 0.03, wood, 4); }
+  for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU; G.rod(T(Math.cos(a) * 0.68, 7.05, Math.sin(a) * 0.68), T(Math.cos(a) * 0.78, 7.6, Math.sin(a) * 0.78), 0.035, 0.03, wood, 4); yield; }
+  yield;
   // שארית המפרש: רצועות בד קרועות
   const cv = C('#b9ae93'), cv2 = C('#7d745f');
   for (let i = 0; i < 9; i++) {
@@ -119,19 +124,24 @@ function mastGeo() {
     G.quad(T(x0, y0, 0.2), T(x1, y1, 0.2), T(x1 - 0.08, y1 - L * 0.55, bz), T(x0 + 0.05, y0 - L * 0.6, bz), [cv, cv, cv2, cv2]);
     G.tri(T(x0 + 0.05, y0 - L * 0.6, bz), T(x1 - 0.08, y1 - L * 0.55, bz), T(x0 + 0.2, y0 - L, bz * 0.6), [cv2, cv2, mul(cv2, 0.7)]);
   }
+  yield;
   const rope = C('#4b4234');
   G.rod(T(-3.0, 5.6, 0.18), T(0, 8.8, 0), 0.025, 0.025, rope, 4); G.rod(T(3.0, 6.2, 0.18), T(0, 8.8, 0), 0.025, 0.025, rope, 4);
   G.rod(T(0, 8.4, 0), [3.4, -0.6, 2.4], 0.025, 0.025, rope, 4); G.rod(T(0, 8.4, 0), [2.6, -0.6, -3.2], 0.025, 0.025, rope, 4);
+  yield;
   // ראש התורן: שבשבת בצורת נשר
   const br = C('#a87f35');
   G.add(ball(0.17, 8, 6), { p: T(0, 9.35, 0), s: [1, 1, 1.5] }, br); G.add(cone(0.06, 0.2, 5), { p: T(0, 9.42, -0.33), r: [-1.6, 0, 0] }, C('#d8b25a'));
   for (const s of [-1, 1]) G.tri(T(0, 9.42, 0.08), T(s * 0.75, 9.85, 0.26), T(0, 9.3, 0.3), br);
+  yield;
   // שני שחפים על הקורה
   const wh = C('#eef0ee'), gr = C('#8b949b'), yl = C('#e8a531');
   for (const [x, h] of [[-2.2, 0.4], [2.35, -0.7]]) {
+    yield;
     const q = T(x, 5.98 + (x + 3.1) * 0.105, 0.18), m = new THREE.Matrix4().makeRotationY(h).setPosition(...q);
     G.add(ball(0.13, 8, 6), { m, p: [0, 0.02, 0], s: [0.8, 0.8, 1.6] }, (px, py, pz, nx, ny) => (ny > 0.15 ? gr : wh)); G.add(ball(0.075, 7, 6), { m, p: [0, 0.17, -0.14] }, wh); G.add(cone(0.022, 0.1, 4), { m, p: [0, 0.16, -0.24], r: [-1.57, 0, 0] }, yl);
   }
+  yield;
   // המצוף: שחור־צהוב, עם שני כדורים (סכנה מבודדת), פנס ושלט
   const bx = 9.5, bz = 6, blk = C('#1c1f23'), ylw = C('#f0b400'), red = C('#c8281e');
   G.add(new THREE.CylinderGeometry(1.05, 0.75, 0.9, 14), { p: [bx, 0.15, bz] }, (x, y) => (y < 0.15 ? mul(blk, 1.4) : ylw));
@@ -139,36 +149,46 @@ function mastGeo() {
   for (const y of [3.05, 3.6]) G.add(ball(0.24), { p: [bx, y, bz] }, blk);
   G.rod([bx, 2.6, bz], [bx, 3.9, bz], 0.05, 0.05, blk, 5);
   G.box(1.5, 0.62, 0.06, { p: [bx, 1.72, bz + 0.72], r: [0, 0, 0] }, C('#f4f1e6')); for (const e of [-0.45, 0.45]) { G.tri([bx + e - 0.2, 1.5, bz + 0.76], [bx + e + 0.2, 1.5, bz + 0.76], [bx + e, 1.92, bz + 0.76], red); } G.box(0.1, 0.26, 0.02, { p: [bx, 1.79, bz + 0.76] }, blk); G.box(0.1, 0.09, 0.02, { p: [bx, 1.55, bz + 0.76] }, blk);
+  yield;
   return G.build();
 }
 
-function rocksGeo(list) {
+// מחולל: בבת אחת ~40 מ"ש (10 סלעים) — נבנה במנות (buildRocks)
+function* rocksSteps(list) {
   const G = new Geo(), F = new Geo();
   const a = C('#8d8274'), b = C('#5c544b'), wet = C('#2e2c29'), alg = C('#4d5a34'), guano = C('#cfc9ba');
-  list.forEach((q, k) => {
+  for (let k = 0; k < list.length; k++) {
+    const q = list[k];
+    yield;
     const g = ico(1, 4), P = g.attributes.position, sx = 1 + 0.25 * (hash(k, 1) - 0.5), sz = 1 + 0.3 * (hash(k, 2) - 0.5);
     for (let i = 0; i < P.count; i++) {
+      if ((i & 127) === 127) yield;
       _v.fromBufferAttribute(P, i);
       const an = Math.atan2(_v.z, _v.x), n = noise2(_v.x * 2.1 + k * 9, _v.z * 2.1 + _v.y * 1.7 + 5) * 0.55 + noise2(_v.x * 5.3 + _v.y * 4.1 + k, _v.z * 5.1) * 0.22;
       const ledge = 0.95 + 0.05 * Math.sign(Math.sin(_v.y * 11 + k * 2 + an * 0.9)); // מדרגות שכבה
       const r = (0.62 + n * 1.15) * ledge * (_v.y > 0 ? 1 - 0.25 * _v.y : 1);
       P.setXYZ(i, _v.x * q.r * sx * r, _v.y > 0 ? Math.pow(_v.y, 0.9) * q.h * (0.7 + 1.5 * noise2(_v.x * 3.1 + k * 7, _v.z * 3.1)) : _v.y * 5, _v.z * q.r * sz * r);
     }
+    yield;
     g.computeVertexNormals();
-    G.add(g, { p: [q.x, -0.25, q.z] }, (x, y, z, nx, ny) => {
+    yield* G.addSteps(g, { p: [q.x, -0.25, q.z] }, (x, y, z, nx, ny) => {
       let c = mix(b, a, clamp(0.25 + 0.7 * ny + 0.5 * (noise2(x * 0.9, z * 0.9 + y) - 0.5)));
       if (y > q.h * 0.72 && ny > 0.55) c = mix(c, guano, 0.75 * noise2(x * 1.7, z * 1.7));
       c = mix(c, alg, smooth(0.95, 0.35, y) * smooth(-0.2, 0.25, y) * 0.75); c = mix(c, wet, smooth(0.45, -0.1, y));
       return mul(c, 0.62 + 0.38 * smooth(-0.3, q.h * 0.7, y));
     });
     // קצף סביב הסלע: טבעת לא סדירה
+    yield;
     const n = 26, w = C('#f2f8f8'), o = C('#9fc4c6');
     for (let i = 0; i < n; i++) {
       const at = (j, e) => { const t = (j / n) * TAU, r = q.r * (0.86 + 0.24 * noise2(Math.cos(t) * 2 + k * 3, Math.sin(t) * 2)) * e + (e > 1 ? 0.6 + 0.9 * hash(j % n, k) : 0); return [q.x + Math.cos(t) * r * sx, 0.3, q.z + Math.sin(t) * r * sz]; };
       F.quad(at(i, 0.8), at(i + 1, 0.8), at(i + 1, 1.12), at(i, 1.12), [w, w, o, o]);
     }
-  });
-  return { rocks: G.build(), foam: F.build() };
+  }
+  yield;
+  const rocks = G.build();
+  yield;
+  return { rocks, foam: F.build() };
 }
 
 const SEA = { api: null, defer: null, root: null, mast: null, rocks: null, foam: null, cols: [], stat: [], t: 0, q: false };
@@ -180,21 +200,35 @@ function seaRoot() {
   return SEA.root;
 }
 function dropMesh(k) { const m = SEA[k]; if (!m) return; m.removeFromParent(); m.geometry.dispose(); SEA[k] = null; }
-function buildMast() {
-  if (SEA.mast) return;
-  const m = new THREE.Mesh(mastGeo(), seaMaterial());
+// כמו buildRocks: עד deadline; true — יש עוד
+function buildMast(deadline = Infinity) {
+  if (SEA.mast || !SEA.mastWanted) return false;
+  const it = SEA.mastIt || (SEA.mastIt = mastSteps());
+  let st = it.next();
+  while (!st.done) { if (performance.now() >= deadline) return true; st = it.next(); }
+  SEA.mastIt = null;
+  const m = new THREE.Mesh(st.value, seaMaterial());
   m.name = 'eagle-mast'; m.position.set(WRECK.x, 0, WRECK.z); m.castShadow = true; m.receiveShadow = true;
   seaRoot().add(m); SEA.mast = m;
+  return false;
 }
-function buildRocks() {
-  if (SEA.rocks) return;
-  const g = rocksGeo(ROCKS.list), m = new THREE.Mesh(g.rocks, seaMaterial()), f = new THREE.Mesh(g.foam, foamMaterial());
+function dropMast() { SEA.mastWanted = false; SEA.mastIt = null; dropMesh('mast'); }
+// מתקדם עד deadline; true — יש עוד. הרשתות וההתנגשות נכנסות רק כשהכול מוכן (אין מצב חצי־בנוי)
+function buildRocks(deadline = Infinity) {
+  if (SEA.rocks || !SEA.rocksWanted) return false;
+  const it = SEA.rocksIt || (SEA.rocksIt = rocksSteps(ROCKS.list));
+  let st = it.next();
+  while (!st.done) { if (performance.now() >= deadline) return true; st = it.next(); }
+  SEA.rocksIt = null;
+  const g = st.value, m = new THREE.Mesh(g.rocks, seaMaterial()), f = new THREE.Mesh(g.foam, foamMaterial());
   m.name = 'island-rocks'; m.castShadow = true; m.receiveShadow = true; f.name = 'island-rocks-foam'; f.renderOrder = 2;
   seaRoot().add(m, f); SEA.rocks = m; SEA.foam = f;
   const Cy = SEA.api('city');
   if (Cy && Cy.addSolid) for (const q of ROCKS.list) { const r = q.r * 0.72, b = Cy.addSolid({ id: `ch4-rock-${q.x}-${q.z}`, minX: q.x - r, maxX: q.x + r, minZ: q.z - r, maxZ: q.z + r, y0: -3, y1: q.h, h: q.h + 3 }); if (b) SEA.cols.push(b); }
+  return false;
 }
 function dropRocks() {
+  SEA.rocksWanted = false; SEA.rocksIt = null;
   dropMesh('rocks'); dropMesh('foam');
   const Cy = SEA.api && SEA.api('city');
   for (const b of SEA.cols.splice(0)) if (Cy && Cy.removeSolid) Cy.removeSolid(b);
@@ -207,10 +241,18 @@ export function seaTick(api, dt = 0.5) {
   let p = null;
   try { p = SEA.api('player').position(); } catch { p = null; }
   if (!p || !Number.isFinite(p.x)) return;
-  const later = (key, fn) => { if (SEA.defer) SEA.defer(() => { fn(); return false; }, { key, maxWaitMs: 1500 }); else fn(); };
+  const later = (key, fn, maxWaitMs = 1500) => { if (SEA.defer) SEA.defer((deadline) => fn(deadline) === true, { key, maxWaitMs }); else fn(); };
   const dm = Math.hypot(p.x - WRECK.x, p.z - WRECK.z), dr = Math.hypot(p.x - ROCKS.gate.x, p.z - ROCKS.gate.z);
-  if (dm < 900 && !SEA.mast && !FV.fast) later('ch4-mast', buildMast); else if (dm > 1050 && SEA.mast) dropMesh('mast'); // r5-fly: חולפים מהר באוויר — לא בונים (בנייה של 8–16 מ"ש)
-  if (dr < 400 && !SEA.rocks && !FV.fast) later('ch4-rocks', buildRocks); else if (dr > 520 && SEA.rocks) dropRocks();
+  // r5-fly: חולפים מהר באוויר — לא בונים (בנייה של 8–16 מ"ש)
+  if (dm < 900 && !SEA.mast && !FV.fast) {
+    SEA.mastWanted = true;
+    if (dm < 150) buildMast(); else later('ch4-mast', buildMast, 100);
+  } else if (dm > 1050) dropMast();
+  if (dr < 400 && !SEA.rocks && !FV.fast) {
+    SEA.rocksWanted = true;
+    // כבר ממש ליד (קפיצה למקום): ההתנגשות נדרשת עכשיו — מסיימים במקום. אחרת במנות; maxWaitMs קצר שגם בפריימים מלאים זה יתקדם
+    if (dr < 150) buildRocks(); else later('ch4-rocks', buildRocks, 100);
+  } else if (dr > 520) dropRocks();
 }
 // חימום מראש: קבוצה נסתרת (לא מצוירת אף פעם) עם רשת זעירה לכל צירוף חומר + סוג רשת של m19/m20. הקומפילציה של מסך הטעינה
 // (render/precompile) עוברת גם על נסתרים — כך אין תוכנית שיידר חדשה באמצע משחק, והקבוצה מחזיקה את התוכניות בחיים
@@ -249,7 +291,7 @@ export function heat(E, D = null) {
 export const WORLD = {
   init(ctx) { SEA.api = (id) => ctx.api(id); SEA.defer = typeof ctx.defer === 'function' ? (f, o) => ctx.defer(f, o) : null; buildWarm(); },
   tick(dt) { seaTick(null, dt); },
-  dispose() { if (!SEA.api) return; dropMesh('mast'); dropRocks(); if (SEA.warm) { SEA.warm.removeFromParent(); SEA.warm = SEA.warmSea = null; } if (SEA.root) { const R = SEA.api('render'); if (R && R.remove) R.remove(SEA.root); SEA.root.removeFromParent(); SEA.root = null; } },
+  dispose() { if (!SEA.api) return; dropMast(); dropRocks(); if (SEA.warm) { SEA.warm.removeFromParent(); SEA.warm = SEA.warmSea = null; } if (SEA.root) { const R = SEA.api('render'); if (R && R.remove) R.remove(SEA.root); SEA.root.removeFromParent(); SEA.root = null; } },
 };
 
 // ================= מצופים מתנדנדים (InstancedMesh אחד) =================

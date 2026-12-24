@@ -477,8 +477,16 @@ export default function create() {
     }
     if (u.role === 'patrol') {
       if (!u.goal || Math.hypot(u.goal.x - u.cur.x, u.goal.z - u.cur.z) < 25 || t - u.goalT > 45) {
-        const a = rngSearch.range(0, Math.PI * 2), r = rngSearch.range(120, 360);
-        let n = net && net.nearestNode(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r, 400);
+        // היעד הבא — לפנים: יעד מאחור הוא פניית פרסה ברחוב, בין שתי שורות של רכבים חונים
+        let n = null, nd = -2;
+        const fx = Math.sin(u.cur.h), fz = -Math.cos(u.cur.h);
+        for (let k = 0; net && k < 6 && nd < 0.5; k++) {
+          const a = rngSearch.range(0, Math.PI * 2), r = rngSearch.range(120, 360);
+          const q = net.nearestNode(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r, 400);
+          if (!q) continue;
+          const dx = q.x - u.cur.x, dz = q.z - u.cur.z, c = (dx * fx + dz * fz) / (Math.hypot(dx, dz) || 1);
+          if (c > nd) { nd = c; n = q; }
+        }
         // סיור — ברחובות, לא בסמטה צרה (הניידת חותכת שם פינות על המדרכה ונתקעת)
         if (n && n.links.every((l) => l.edge.cls === 'lane')) n = net.nodes.get((n.links.find((l) => net.nodes.get(l.to).links.some((q) => q.edge.cls !== 'lane')) || { to: n.id }).to);
         u.goal = n ? { x: n.x, z: n.z } : { x: P.x, z: P.z };

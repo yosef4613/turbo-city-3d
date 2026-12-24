@@ -61,6 +61,12 @@ export function createStaticCull({ root, occ, defer = null }) {
     const g = o.geometry, n = o.isInstancedMesh ? o.count : 1;
     if (!n || n > MAX_INST) return false;
     if (!g.boundingSphere) g.computeBoundingSphere();
+    if (!o.isInstancedMesh) {
+      const e = o.matrixWorld.elements, b = g.boundingSphere, p = b.center;
+      const x = e[0] * p.x + e[4] * p.y + e[8] * p.z + e[12], y = e[1] * p.x + e[5] * p.y + e[9] * p.z + e[13], z = e[2] * p.x + e[6] * p.y + e[10] * p.z + e[14];
+      const r = b.radius * Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10])) + 0.5;
+      return !occ.seen(x - r, x + r, z - r, z + r, y + r);
+    }
     for (let i = 0; i < n; i++) {
       _s.copy(g.boundingSphere);
       if (o.isInstancedMesh) { o.getMatrixAt(i, _m); _s.applyMatrix4(_m); }
@@ -70,18 +76,30 @@ export function createStaticCull({ root, occ, defer = null }) {
     }
     return true;
   }
-  // רשת אחת בכל פעם (בזמן הפנוי)
-  function build() {
+  // רשת אחת בכל פעם (בזמן הפנוי); רשת גדולה — מעבר הקודקודים מתחלק לפי deadline. true — יש עוד
+  let cur = null; // הרשת שבאמצע
+  function build(deadline = Infinity) {
+    if (cur) return step(deadline);
     const o = queue.shift();
     if (!o || !o.parent) return queue.length > 0;
     if (SPREAD.test(o.name) && !o.geometry.index) { addSpread(o); return queue.length > 0; }
     const g = o.geometry, src = g.attributes.position, idx = g.index, n = idx ? idx.count : src.count;
     o.updateWorldMatrix(true, false);
-    const p = new Float32Array(n * 3), v = new THREE.Vector3();
-    for (let i = 0; i < n; i++) { v.fromBufferAttribute(src, idx ? idx.getX(i) : i).applyMatrix4(o.matrixWorld); p[i * 3] = v.x; p[i * 3 + 1] = v.y; p[i * 3 + 2] = v.z; }
+    cur = { o, g, src, idx, n, i: 0, ver: src.version, p: new Float32Array(n * 3) };
+    return step(deadline);
+  }
+  function step(deadline) {
+    const { o, g, src, idx, n, ver, p } = cur, v = new THREE.Vector3();
+    for (let i = cur.i; i < n; i++) {
+      v.fromBufferAttribute(src, idx ? idx.getX(i) : i).applyMatrix4(o.matrixWorld); p[i * 3] = v.x; p[i * 3 + 1] = v.y; p[i * 3 + 2] = v.z;
+      if ((i & 511) === 511 && performance.now() >= deadline) { cur.i = i + 1; return true; }
+    }
+    // חישוב התאים — במנה משלו כשנגמר הזמן
+    if (cur.i < n && performance.now() >= deadline) { cur.i = n; return true; }
+    cur = null;
     const cells = cellsOf({ p }, 0, n - (n % 3));
     for (let i = 0; i < cells.length; i += 5) { cells[i] -= PAD; cells[i + 1] += PAD; cells[i + 2] -= PAD; cells[i + 3] += PAD; cells[i + 4] += PAD; }
-    list.push({ o, g, ver: src.version, m: Float64Array.from(o.matrixWorld.elements), cells: cellSet(cells), off: false, small: farD(o.name) });
+    list.push({ o, g, ver, m: Float64Array.from(o.matrixWorld.elements), cells: cellSet(cells), off: false, small: farD(o.name) });
     return queue.length > 0;
   }
   // רשת לא מאונדקסת שפזורה על העיר: המשולשים לפי תאים, ואינדקס דינמי של התאים שבתמונה
@@ -126,6 +144,7 @@ export function createStaticCull({ root, occ, defer = null }) {
     const dx = Math.max(b[0] - m[12], m[12] - b[1], 0), dz = Math.max(b[2] - m[14], m[14] - b[3], 0);
     return dx * dx + dz * dz + FV.alt * FV.alt > e.small * e.small;
   }
+  // (סטטיות — הבדיקה בתור, כל רשת פעם ב-8 פריימים)
   const moved = (e) => { const a = e.o.matrixWorld.elements, b = e.m; for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-4) return true; return false; };
 
   return {
@@ -146,14 +165,14 @@ export function createStaticCull({ root, occ, defer = null }) {
       if (tick++ % SCAN === 0 && !scanning) {
         scan();
         if (queue.length) {
-          if (!defer) while (build()); else { scanning = true; defer(() => { const more = build(); scanning = more; return more; }); }
+          if (!defer) while (build()); else { scanning = true; defer((deadline) => { const more = build(deadline); scanning = more; return more; }); }
         }
       }
       for (let i = 0; i < spread.length; i++) fillSpread(spread[i], camera);
       for (let i = list.length - 1; i >= 0; i--) {
         const e = list[i], o = e.o;
         // הוסרה, זזה או שהגאומטריה שלה השתנתה — כבר לא סטטית: יוצאת מהרשימה, גלויה
-        if (!o.parent || o.geometry !== e.g || e.g.attributes.position.version !== e.ver || moved(e)) { o.layers.enable(0); list.splice(i, 1); continue; }
+        if (!o.parent || o.geometry !== e.g || e.g.attributes.position.version !== e.ver || ((i + tick) % 8 === 0 && moved(e))) { o.layers.enable(0); list.splice(i, 1); continue; }
         if (!o.visible) continue;
         const off = (active && occ.hidden(e.cells)) || (e.small && FV.k > 0.5 && farOff(e, camera));
         if (off !== e.off) { e.off = off; if (off) o.layers.disable(0); else o.layers.enable(0); }
@@ -168,7 +187,7 @@ export function createStaticCull({ root, occ, defer = null }) {
       for (let i = movers.length - 1; i >= 0; i--) {
         const e = movers[i], o = e.o;
         if (!o.parent) { movers.splice(i, 1); continue; }
-        if (!o.visible) continue;
+        if (!o.visible || (!e.off && active && (i + tick) % 4 !== 0)) continue; // נראה — בודקים אם הוסתר פעם ב-4 פריימים; מוסתר — בכל פריים
         const off = active && moverHidden(o);
         if (off !== e.off) { e.off = off; if (off) o.layers.disable(0); else o.layers.enable(0); }
       }

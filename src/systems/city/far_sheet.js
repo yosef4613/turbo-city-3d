@@ -38,6 +38,7 @@ export function* unify(outs, kind) {
 
 /** הרשת. range(t) → [התחלה, אורך] באינדקס המשותף לרמה הנוכחית של האריח */
 export function createFarSheet({ attrs, name, material, tag }) {
+  attrs.index.tcLive = true; // render/keep.js: האינדקס המשותף נקרא בכל בנייה מחדש של הרשת, ולכן לא משתחרר מהזיכרון אחרי ההעלאה
   const src = attrs.index.array;
   let cap = 0, arr = null, attr = null, n = 0;
   const cur = [];

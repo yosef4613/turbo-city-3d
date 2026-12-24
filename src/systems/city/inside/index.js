@@ -54,9 +54,11 @@ export function createInside({ env, ctx, shops }) {
   let TAKEN = null;
   function taken(d) {
     if (!TAKEN) { TAKEN = []; try { const R = api('city').rooms && api('city').rooms(); for (const p of (R && R.places ? R.places() : [])) for (const q of p.doors || []) if (Number.isFinite(q.x)) TAKEN.push(q); } catch { /* */ } }
-    return TAKEN.some((q) => Math.hypot(q.x - d.x, q.z - d.z) < 12);
+    if (d.tk === undefined) d.tk = TAKEN.some((q) => Math.hypot(q.x - d.x, q.z - d.z) < 12); // הדלתות לא זזות
+    return d.tk;
   }
   function stepOut(dt) {
+    if (!near && (tick + 1) % 8) { tick++; return; } // אין דלת קרובה: רק החיפוש, פעם ב-8 צעדים
     const Pl = api('player'), p = Pl && (Pl.positionInto ? Pl.positionInto(_p) : Pl.position && Pl.position()); if (!p) return;
     const foot = call('player', 'mode') === 'foot';
     if (near) {
@@ -247,6 +249,7 @@ export function createInside({ env, ctx, shops }) {
     T.view.frame(wst, dt || 1 / 60); T.crowd.frame(st.seated);
   }
   return {
+    prewarm() { try { doors(); if (DOORS && DOORS.length) taken(DOORS[0]); } catch (e) { ctx.warn('הדלתות: ' + (e && e.message)); } }, // הרשימה (~20 מ"ש) נבנית מאחורי מסך הטעינה, ולא בצעד הראשון של המשחק
     step(dt) { try { if (state === 'out') stepOut(dt); else if (state === 'in' && T) stepIn(dt); } catch (e) { ctx.warn('העסק: ' + (e && e.message)); } },
     frame() { const n = performance.now(), dt = Math.min(0.1, (n - lastT) / 1000); lastT = n; if (state === 'in' && T) { try { frameIn(dt); } catch (e) { ctx.warn('העסק: ' + (e && e.message)); } } },
     api: {
@@ -276,5 +279,6 @@ export function withInside(lm, { env, ctx, shops }) {
   lm.step = function (dt) { if (s0) s0.call(lm, dt); I.step(dt); };
   lm.frame = function (...a) { if (f0) f0.apply(lm, a); I.frame(); }; // כל הפרמטרים עוברים הלאה (המגדלור כבוי / דולק)
   lm.inside = I.api;
+  lm.insidePrewarm = I.prewarm; // city.prewarm
   return I.api;
 }

@@ -30,14 +30,38 @@ class Hash {
   at(x, z) { return this.m.get(Math.floor(x / this.c) * 100003 + Math.floor(z / this.c)) || NONE; }
 }
 const NONE = [];
+// "מה כבר תופס מקום": עיגולים [x, z, r] בתאים של 4 מ', במערכים שטוחים (עשרות אלפי רישומים בטעינה — בלי מפה ובלי מערך לכל תא).
+// נקודה מחוץ לעולם נרשמת ונבדקת בתא הקצה — הבדיקה עצמה לפי המרחק, אז התוצאה זהה
+const OC = 4, OW = 1250, OO = 125; // ‎-500..4500 מ'
+const oc = (v) => { const i = Math.floor(v / OC) + OO; return i < 0 ? 0 : i >= OW ? OW - 1 : i; };
+class Circles {
+  constructor() { this.head = new Int32Array(OW * OW); this.c = new Float64Array(3 * 4096); this.n = 0; this.item = new Int32Array(32768); this.next = new Int32Array(32768); this.ne = 1; }
+  // pad — כמה מעבר לרדיוס הנקודה עוד נבדקת מולו
+  add(x, z, r, pad) {
+    const t = this.n++, R = r + pad, i1 = oc(x + R), j1 = oc(z + R);
+    if (t * 3 >= this.c.length) { const c = new Float64Array(this.c.length * 2); c.set(this.c); this.c = c; }
+    this.c[t * 3] = x; this.c[t * 3 + 1] = z; this.c[t * 3 + 2] = r;
+    for (let i = oc(x - R); i <= i1; i++) for (let j = oc(z - R); j <= j1; j++) {
+      const e = this.ne++, k = i * OW + j;
+      if (e >= this.item.length) { const big = (a) => { const b = new Int32Array(e * 2); b.set(a); return b; }; this.item = big(this.item); this.next = big(this.next); }
+      this.item[e] = t; this.next[e] = this.head[k]; this.head[k] = e;
+    }
+  }
+  // עיגול ברדיוס r ורווח gap סביב (x, z) נוגע במשהו?
+  hit(x, z, r, gap) {
+    const c = this.c;
+    for (let e = this.head[oc(x) * OW + oc(z)]; e > 0; e = this.next[e]) { const o = this.item[e] * 3, d = r + c[o + 2] + gap, dx = c[o] - x, dz = c[o + 1] - z; if (dx * dx + dz * dz < d * d) return true; }
+    return false;
+  }
+}
 
 export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, pose, signalHeads = [], stops = [] }) {
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
   const count = {}, placed = [], benches = [], ids = {};
 
   // ---------- מה כבר תופס מקום ----------
-  const occ = new Hash(4), MR = 2.4; // עיגולים [x, z, r]; כל אחד נרשם בתאים שברדיוס r + MR
-  const occupy = (x, z, r) => occ.put(x - r - MR, z - r - MR, x + r + MR, z + r + MR, [x, z, r]);
+  const occ = new Circles(), MR = 2.4; // כל עיגול נרשם בתאים שברדיוס r + MR
+  const occupy = (x, z, r) => occ.add(x, z, r, MR);
   const pr = world.props || {};
   for (const t of pr.trees || []) occupy(t[0], t[1], 0.45);
   for (const l of pr.lamps || []) occupy(l[0], l[1], 0.35);
@@ -95,7 +119,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
   };
   // נקודה פנויה לעיגול ברדיוס r. gap — רווח מפריטים אחרים; pass — לא לבדוק את פס ההליכה (רחבות)
   const freePt = (x, z, r, gap, pass) => {
-    for (const o of occ.at(x, z)) { const d = r + o[2] + gap; if ((o[0] - x) ** 2 + (o[1] - z) ** 2 < d * d) return false; }
+    if (occ.hit(x, z, r, gap)) return false;
     for (const p of pois.at(x, z)) if ((p.x - x) ** 2 + (p.z - z) ** 2 < 25) return false;
     for (const s of segs.at(x, z)) {
       const t = ((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2;
@@ -375,7 +399,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
 
   net.benches = benches; // (r3-pedestrians) הולכי הרגל יושבים עליהם (src/systems/peds) — {x, z, y, ang, id}; ‎−z המקומי = לאן פונים
   // "יש כאן ריהוט" — להולכי הרגל שמטיילים ברחבות (peds/sim.js plazaFree)
-  net.furnitureAt = (x, z, r = 0.45) => { for (const o of occ.at(x, z)) { const d = o[2] + r; if ((o[0] - x) ** 2 + (o[1] - z) ** 2 < d * d) return true; } return false; };
+  net.furnitureAt = (x, z, r = 0.45) => occ.hit(x, z, 0, r);
   return { count, placed, items: placed.length, ms: t0 ? Math.round(performance.now() - t0) : 0 };
 }
 const SPOTS = [
