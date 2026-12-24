@@ -235,6 +235,7 @@ export function* buildMasksSteps(world) {
   // רחבות, מדרגות ורחבות כניסה (city/index.js קורא addPaving על כל אריח לפני finishTiles). כלל אחד במקום רשימת מקומות.
   let pave = null;
   const PE = 0.45; // הרחבת המשולש (מ')
+  const ED = new Float64Array(15); // הצלעות של המשולש הנוכחי: px, pz, ex, ez, PE·l
   function addPaving(P, Q, count, low, skipKind, H) {
     if (!pave) pave = new Uint8Array((MAP * MAP) >> 3);
     const known = (x, z) => { // כבר חסום במסכות של 2 מ' (כביש/בניין) — חוסך את בדיקת הגובה
@@ -243,34 +244,43 @@ export function* buildMasksSteps(world) {
       return road[k] !== 0 || (blk[k] & 1) !== 0;
     };
     for (let i = 0; i < count; i += 3) {
-      if (Q[i * 4] === skipKind || Q[i * 4] === 29) continue; // דשא, סימוני כביש (K.MARK)
-      const a = i * 3, ax = P[a], ay = P[a + 1], az = P[a + 2], bx = P[a + 3], by = P[a + 4], bz = P[a + 5], cx = P[a + 6], cy = P[a + 7], cz = P[a + 8];
+      const kind = Q[i * 4];
+      if (kind === skipKind || kind === 29) continue; // דשא, סימוני כביש (K.MARK)
+      const a = i * 3, ax = P[a], az = P[a + 2], bx = P[a + 3], bz = P[a + 5], cx = P[a + 6], cz = P[a + 8];
       const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az); // כפול שטח ההיטל האופקי
-      if (Math.abs(ny) < 0.05) continue;
+      if (ny < 0.05 && ny > -0.05) continue;
+      const ay = P[a + 1], by = P[a + 4], cy = P[a + 7];
       const nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay), nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
       if (ny * ny < 0.4 * (nx * nx + ny * ny + nz * nz)) continue; // לא אופקי
       const mx = (ax + bx + cx) / 3, mz = (az + bz + cz) / 3;
+      const xl = ax < bx ? (ax < cx ? ax : cx) : bx < cx ? bx : cx, xh = ax > bx ? (ax > cx ? ax : cx) : bx > cx ? bx : cx;
+      const zl = az < bz ? (az < cz ? az : cz) : bz < cz ? bz : cz, zh = az > bz ? (az > cz ? az : cz) : bz > cz ? bz : cz;
       // (הקיצור רק למשולש קטן: בגוש גדול ארבע הנקודות יושבות בכביש ובבניין, והרצועה שביניהם נשארה לא מסומנת — עשב על הריצוף ליד הטיילת)
-      if (Math.max(ax, bx, cx) - Math.min(ax, bx, cx) < 6 && Math.max(az, bz, cz) - Math.min(az, bz, cz) < 6 && known(ax, az) && known(bx, bz) && known(cx, cz) && known(mx, mz)) continue;
-      if (low || Q[i * 4] === 20) { // הגובה (יקר) — רק איפה שהמשטח יכול להיות גבוה: אספלט של גשר, גג, מרפסת
+      if (xh - xl < 6 && zh - zl < 6 && known(ax, az) && known(bx, bz) && known(cx, cz) && known(mx, mz)) continue;
+      if (low || kind === 20) { // הגובה (יקר) — רק איפה שהמשטח יכול להיות גבוה: אספלט של גשר, גג, מרפסת
         const dy = (ay + by + cy) / 3 - H(mx, mz);
         if (dy > (low ? 0.8 : 2) || dy < -1.5) continue;
       }
       // סריקה בשורות: לכל שורה — הקטע שבתוך שלושת חצאי המישור (מוזזים PE החוצה), בלי בדיקה לכל תא
-      const s = ny > 0 ? 1 : -1, x0 = Math.min(ax, bx, cx) - PE, x1 = Math.max(ax, bx, cx) + PE;
-      const j0 = Math.max(0, Math.ceil(Math.min(az, bz, cz) - PE - 0.5)), j1 = Math.min(MAP - 1, Math.floor(Math.max(az, bz, cz) + PE - 0.5));
+      const s = ny > 0 ? 1 : -1, x0 = xl - PE, x1 = xh + PE;
+      const j0 = Math.max(0, Math.ceil(zl - PE - 0.5)), j1 = Math.min(MAP - 1, Math.floor(zh + PE - 0.5));
+      // שלוש הצלעות — פעם אחת למשולש (לא בכל שורה): ez·(x − px) − ex·(z − pz) ≥ −PE·l
+      for (let k = 0; k < 3; k++) {
+        const px = k === 0 ? ax : k === 1 ? bx : cx, pz = k === 0 ? az : k === 1 ? bz : cz, qx = k === 0 ? bx : k === 1 ? cx : ax, qz = k === 0 ? bz : k === 1 ? cz : az;
+        const ex = (qx - px) * s, ez = (qz - pz) * s, o = k * 5;
+        ED[o] = px; ED[o + 1] = pz; ED[o + 2] = ex; ED[o + 3] = ez; ED[o + 4] = PE * Math.sqrt(ex * ex + ez * ez);
+      }
       for (let j = j0; j <= j1; j++) {
         const z = j + 0.5;
         let lo = x0, hi = x1;
-        for (let k = 0; k < 3; k++) {
-          const px = k === 0 ? ax : k === 1 ? bx : cx, pz = k === 0 ? az : k === 1 ? bz : cz, qx = k === 0 ? bx : k === 1 ? cx : ax, qz = k === 0 ? bz : k === 1 ? cz : az;
-          const ex = (qx - px) * s, ez = (qz - pz) * s, l = Math.sqrt(ex * ex + ez * ez);
-          // ez·(x − px) − ex·(z − pz) ≥ −PE·l
-          const rhs = ex * (z - pz) - PE * l;
-          if (ez > 1e-6) lo = Math.max(lo, px + rhs / ez); else if (ez < -1e-6) hi = Math.min(hi, px + rhs / ez); else if (rhs > 0) hi = -1;
+        for (let o = 0; o < 15; o += 5) {
+          const ez = ED[o + 3], rhs = ED[o + 2] * (z - ED[o + 1]) - ED[o + 4];
+          if (ez > 1e-6) { const v = ED[o] + rhs / ez; if (v > lo) lo = v; } else if (ez < -1e-6) { const v = ED[o] + rhs / ez; if (v < hi) hi = v; } else if (rhs > 0) hi = -1;
         }
         const i0 = Math.max(0, Math.ceil(lo - 0.5)), i1 = Math.min(MAP - 1, Math.floor(hi - 0.5));
-        for (let n = j * MAP + i0, e = j * MAP + i1; n <= e; n++) pave[n >> 3] |= 1 << (n & 7);
+        for (let n = j * MAP + i0, e = j * MAP + i1; n <= e; n++) {
+          if ((n & 7) === 0 && n + 7 <= e) { pave[n >> 3] = 255; n += 7; } else pave[n >> 3] |= 1 << (n & 7);
+        }
       }
     }
   }

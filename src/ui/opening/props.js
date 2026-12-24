@@ -1305,7 +1305,7 @@ export function createRadioBooth() {
       }
     }
     sg.fillStyle = '#FFE08A'; sg.font = '700 26px Rubik, Heebo, Arial, sans-serif'; sg.textAlign = 'right';
-    sg.fillText('קול טורבו 99.5', sx + sw - 120, sy + sh - 22);
+    sg.fillText('קול טורבו 101.7', sx + sw - 120, sy + sh - 22);
     sg.fillStyle = '#9FB0BD'; sg.font = '600 24px Rubik, Heebo, Arial, sans-serif'; sg.textAlign = 'left';
     sg.direction = 'ltr';
     const sec = Math.floor(t) % 60, min = 17 + Math.floor(t / 60) % 40;
@@ -1320,7 +1320,7 @@ export function createRadioBooth() {
     sg.font = '800 62px Rubik, Heebo, Assistant, "Noto Sans Hebrew", Arial, sans-serif';
     sg.fillText('קול טורבו', px + pw / 2 + 40, py + ph / 2 + 2);
     sg.fillStyle = '#62C8F4'; sg.font = '700 40px Rubik, Heebo, Arial, sans-serif'; sg.direction = 'ltr';
-    sg.fillText('99.5FM', px + 80, py + ph / 2 + 2);
+    sg.fillText('101.7FM', px + 80, py + ph / 2 + 2);
   }
   drawSigns(0);
 

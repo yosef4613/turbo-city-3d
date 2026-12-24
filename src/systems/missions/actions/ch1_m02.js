@@ -193,7 +193,7 @@ function holdKettle(E, on) {
 // ---------- הג'ריקן ----------
 // r5: הג'ריקן עמד 0.75 מ' מסף הכניסה למוסך (core/walkdoor.js) — מי שהלך ישר אליו נבלע פנימה. עכשיו 3 מ' ויותר משני הפתחים,
 // ליד הקיר, ולא מתחת לרכב שחונה שם. [ימינה מהפתח, החוצה מהקיר]
-const CAN_AT = [[-4.8, 3], [4.8, 3.4], [-5.6, 1.6], [-7, 2.6]];
+const CAN_AT = [[-5.4, 2], [-6.6, 1.8], [4.8, 3.3]];
 function canSpot(E) {
   const cars = E.api('vehicles').list() || [];
   const free = CAN_AT.map(([r, o]) => doorPoint(r, o)).filter(Boolean);

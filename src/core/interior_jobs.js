@@ -50,9 +50,19 @@ export const JOBS = {
     return { b, f: far ? buildHouse8Far(layout, cfg, ground, b.bases) : null };
   },
   // רמת הביניים של דגם רכב (vehicles/mesh_car.js); הגלגל משותף לכמה דגמים ב-Worker — נשלח עותק
-  'vehicle.l1': async ({ type }) => { const s = (await import('../systems/vehicles/mesh_car.js')).buildL1(type); if (s && s.wheel) s.wheel = s.wheel.clone(); return s; },
+  'vehicle.l1': async ({ type }) => { const s = (await import('../systems/vehicles/mesh_car.js')).buildL1(type); if (s && s.wheel) { const u = { ...s.wheel.userData }; delete u.tcAlt; s.wheel = s.wheel.clone(); s.wheel.userData = u; } return s; }, // tcAlt — מצביע לגלגל הקרוב, שמצביע חזרה: האריזה נכנסה ללולאה ובנתה בחוט הראשי
   // העוצמה של הקלטה שפוענחה (audio/voices.js)
   'audio.gain': async ({ d, rate }) => (await import('../systems/audio/lib/loudness.js')).loudnessGain({ getChannelData: () => d, sampleRate: rate }),
+  // בעלייה: מפת הנורמלים של הגלים (render/water.js)
+  'water.normal': async ({ n }) => (await import('../systems/render/water_normal.js')).normalPixels(n),
+  // בעלייה (core/prebuild.js): דגמי התפאורה של העיר — מכוניות חונות, רכבי תצוגה וריהוט רחוב
+  'city.kinds': async () => (await import('../systems/city/street/kinds_job.js')).buildKinds(),
+  // בעלייה (core/prebuild.js): הגאומטריה הקרובה של הרכב שהשחקן מתחיל בו (vehicles/geo_pack.js — כמו geo_worker.js)
+  'vehicle.near': async ({ type }) => (await import('../systems/vehicles/geo_pack.js')).packNear(type),
+  // בעלייה (core/prebuild.js): הפיקסלים של טקסטורות הקרקע
+  'world.ground': async () => (await import('../systems/world/ground_pixels.js')).groundPixels(),
   // בעלייה (core/prebuild.js): הנתונים של צי שדה התעופה (שדה הצבע של העטיפות והרשתות)
   'airport.fleet': async () => (await import('../systems/traffic/airport/fleet_job.js')).buildFleetData(),
+  // שורה גמורה (עם הלוגו) של אטלס הצי — עבודה לכל שורה, כדי לא לעכב עבודות אחרות בתור. בחוט הראשי — null (fleet_rows.js)
+  'airport.row': async ({ r }) => (await import('../systems/traffic/airport/fleet_rows.js')).buildRow(r),
 };

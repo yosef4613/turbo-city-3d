@@ -262,7 +262,7 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
   // KHR_parallel_shader_compile), והרשת מופיעה כמה פריימים אחר כך. עד ASYNC_MAX_MS, ואז מציירים בכל מקרה.
   // פעיל רק אחרי setAsync(true) (render: אחרי מסך הטעינה; לא במצב בדיקה — שם הכול מיד, דטרמיניסטי).
   const ASYNC_MAX_MS = 4000;
-  let asyncOn = false;
+  let asyncOn = false, patient = false; // patient — בזמן שהתוכניות שנדחו מתקמפלות (תפריט): לא מציירים בכוח אחרי הזמן; הציור היה עוצר את כל תור הכרטיס
   let known = new WeakSet(); // חומרים שהתוכנית שלהם מוכנה
   const waiting = new Map(); // חומר → { obj, t0, sent }
   function readyToDraw(mat, obj) {
@@ -279,7 +279,7 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
       return true;
     }
     if (!w) { waiting.set(mat, (w = { obj, t0: performance.now(), sent: false })); stats.asyncMats++; }
-    if (performance.now() - w.t0 < ASYNC_MAX_MS) return false;
+    if (patient || performance.now() - w.t0 < ASYNC_MAX_MS) return false;
     waiting.delete(mat); known.add(mat);
     return true;
   }
@@ -332,5 +332,5 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
 
   // on — רשת הביטחון פעילה; קריאה חוזרת — מתחילים מחדש (אחרי החלפת איכות כל התוכניות חדשות)
   function setAsync(on) { asyncOn = !!on && !!renderer && renderer.extensions.has('KHR_parallel_shader_compile'); known = new WeakSet(); waiting.clear(); }
-  return { scan, scanLive, sync, setAsync, flushAsync, waiting: () => waiting.size, count: () => pairs.length, stats: () => ({ ...stats }) };
+  return { scan, scanLive, sync, setAsync, setPatient(on) { patient = !!on; }, flushAsync, waiting: () => waiting.size, count: () => pairs.length, stats: () => ({ ...stats }) };
 }
