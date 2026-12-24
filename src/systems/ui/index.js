@@ -348,8 +348,15 @@ export default function create() {
     const p = pose();
     return !!(p && Math.abs(p.kmh || 0) > 40 && safe('player', 'vehicle') && safe('missions', 'active'));
   }
+  // סוף הסיפור: בזמן השיר והמילים של מרדכי הודעות, קניות ועליית דרגה מחכות — עד 9 שנ' אחרי המילה האחרונה, ולכל היותר 75 שנ'
+  function calm() {
+    if (!st.calmTo) return false;
+    const t = performance.now(); if (safe('audio', 'speaking')) st.calmSaid = t;
+    if (t < st.calmTo && t - st.calmSaid < 9000) return true;
+    st.calmTo = 0; hud.pumpToasts(); hud.pumpRank(); return false;
+  }
   function notifTick() {
-    if (!st.notifHold.length || busy()) return;
+    if (calm() || !st.notifHold.length || busy()) return;
     const list = st.notifHold;
     st.notifHold = [];
     const last = list[list.length - 1];
@@ -509,6 +516,7 @@ export default function create() {
       const txt = starText(e);
       if (txt) hud.toast(txt, { kind: 'warn', icon: 'badge', ms: 5200 });
     });
+    on('story:flag', (e) => { if (e && e.name === 'story_complete' && e.value) { st.calmSaid = performance.now() + 8000; st.calmTo = performance.now() + 75000; } });
     on('police:escaped', () => { hud.toast('ברחת מהמשטרה', { kind: 'ok', icon: 'badge' }); hud.setSearch(null); hud.setSearching(false); });
     // סבב 4: הרכב של השחקן הושבת — אומרים מה עושים (לא להיתקע): יוצאים ב-E ולוקחים רכב אחר, או תיקון בטלפון
     on('vehicle:destroyed', (e) => { if (e && e.vid != null && e.vid === safe('player', 'vehicle')) hud.toast('הרכב הושבת — E לצאת ולקחת רכב אחר, או תיקון בטלפון', { kind: 'warn', icon: 'wrench', ms: 7000 }); });
@@ -641,7 +649,7 @@ export default function create() {
     const c = resolveChar(from);
     if (phone.isOpen && phone.app === 'thread') m.read = true;
     // במירוץ / נהיגה מהירה במשימה — ההתראות מחכות, ואחר כך אחת מסכמת ("לא ברמה" 5). ההודעה עצמה כבר בטלפון
-    if (busy() && !opts.urgent) { st.notifHold.push({ c, name: m.name, text: m.text, label: opts.app === 'team' ? 'צוות טורבו' : 'הודעה חדשה' }); phone.refresh(); return; }
+    if ((calm() || busy()) && !opts.urgent) { st.notifHold.push({ c, name: m.name, text: m.text, label: opts.app === 'team' ? 'צוות טורבו' : 'הודעה חדשה' }); phone.refresh(); return; }
     hud.showNotif(c || { color: U.tok['tc-blue'], icon: 'msg' }, m.name || 'הודעה', m.text, opts.app === 'team' ? 'צוות טורבו' : 'הודעה חדשה');
     phone.refresh();
   }
@@ -728,7 +736,7 @@ export default function create() {
       for (const [k, v] of Object.entries(PAL)) pal[k] = pt['ui-map-' + v];
       U = {
         ctx, tok, pal, rootEl: root, objective: () => st.objective, storyNext: () => st.storyNext, storyHead: () => st.storyHead || 'הבא בסיפור', map: null, gpsEngine: null, test: !!ctx.test, params: ctx.params, nitroOn: false,
-        busy: () => busy(), cine: () => st.hudMode === 'cine', api: safe, emit: (t, p) => ctx.emit(t, p), settings: (k) => ctx.settings.get(k),
+        busy: () => busy(), calm: () => calm(), cine: () => st.hudMode === 'cine', api: safe, emit: (t, p) => ctx.emit(t, p), settings: (k) => ctx.settings.get(k),
         time, chars: () => st.chars, char: resolveChar, chapters: () => st.chapters, stations: stationList,
         playerPose: pose, district: (x, z) => safe('world', 'district', x, z),
         poi: (id) => safe('world', 'poi', id),

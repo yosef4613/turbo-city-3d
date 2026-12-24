@@ -58,7 +58,7 @@
        {"id": "m21.07", "char": "yoni", "text": "יוסף, אני בשוק! הסוחרים בונים קיר מארגזי ירקות. זה נראה יפה, אבל לא יחזיק. תמהר!"}
       ]
      },
-     "prop": {"kind": "sack", "label": "שק חול", "count": 3, "gap": 0.55, "dropLabel": "הדוכנים בשוק"}
+     "prop": {"kind": "sack", "label": "שק החול", "count": 3, "gap": 0.55, "dropLabel": "הדוכנים בשוק"}
     },
     {
      "id": "m21.s3", "failSayReason": "damage", "failSay": {"kind": "call", "lines": [{"id": "m21.f1", "char": "rivi", "text": "הגנרטור חטף מכה. יעקב מצא עוד אחד. אל תשאל מאיפה. שוב, ולאט יותר."}]},

@@ -1464,6 +1464,11 @@ export function createEngine(ctx, story, acts) {
       comms.notify(n.state === 'ready' && !n.call ? `הבא בסיפור: "${n.title}" — סע ${heb('ל', n.place || 'הסמן')}, ה-GPS מכוון לשם` : `${storyHead(n, storyNextText(n))}: ${storyNextText(n)}`, { ms: 4500 });
       return false;
     }
+    if (done.has(mainLast)) {
+      const p = readPos(), job = offers.filter((o) => o.at).map((o) => ({ o, d: (o.at.x - p.x) ** 2 + (o.at.z - p.z) ** 2 })).sort((a, b) => a.d - b.d)[0];
+      if (job && job.d < 1500 * 1500) api('ui').setGps({ x: job.o.at.x, z: job.o.at.z, kind: 'user', label: job.o.def.title });
+      comms.notify(`העיר ממשיכה. ${freeText()}`, { ms: 4500 }); return false;
+    }
     comms.notify('אין כאן משימה. הטלפון (P) → "צוות טורבו"', { ms: 2500 });
     return false;
   }
