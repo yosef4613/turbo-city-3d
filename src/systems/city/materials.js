@@ -911,20 +911,19 @@ if (uNight > 0.004 && vWPos.y < 40.0 && uCheap.w < 0.5) {
   totalEmissiveRadiance += fl * sqrt(max(diffuseColor.rgb, vec3(0.0))) * 0.26 * (1.0 - 0.8 * cGlass);
 }
 `;
-// kinds — רק הענפים של סוגי המשטח האלה (facade_lean.js); null — הכול. leanFacade(kinds) — ל-pull.js
-export const leanFacade = (kinds) => facadeHook(leanFrag(FACADE_FRAG, kinds));
-// ניסוי הידור (מחשב אמיתי, התמונה לא נכונה): ‏?fk=0,1,2 — רק הסוגים האלה · ‏?fx=grad,noroom,nolamp
-const QS = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
-const FK = QS.get('fk'), FX = (QS.get('fx') || '').split(',');
-function facadeText() {
-  let s = FACADE_FRAG;
-  if (FX.includes('grad')) s = liftGrad(s);
-  if (FX.includes('noroom')) s = s.replace('float useIM = uCheap.z < 0.5 && fKind != 17.0 ?', 'float useIM = false ?').replace('if (useIM > 0.0) {', 'if (false) {');
-  return FK ? leanFrag(s, FK.split(',').map(Number)) : s;
+// בלי נגזרות בתוך ענפים (facade_lean.js · liftGrad): המהדר של Windows משאיר אותם ענפים. אותה תמונה — tests/city/facade_same.mjs
+const FACADE_TEXT = liftGrad(FACADE_FRAG);
+// kinds — רק הענפים של סוגי המשטח האלה (facade_lean.js). leanFacade(kinds) — ל-pull.js
+export const leanFacade = (kinds) => facadeHook(leanFrag(FACADE_TEXT, kinds));
+// לבדיקה: הנוסח המקורי, עם הנגזרות בתוך הענפים — לצייר את אותו פריים בשניהם
+export function facadeOther() {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  m.name = 'city-facade-other'; m.onBeforeCompile = facadeHook(FACADE_FRAG); m.customProgramCacheKey = () => 'tc3d-facade-other';
+  return m;
 }
 function patchFacade(mat) {
-  mat.onBeforeCompile = facadeHook(facadeText());
-  mat.customProgramCacheKey = () => 'tc3d-facade-8' + (FK || FX[0] ? '-' + FK + '-' + FX : '');
+  mat.onBeforeCompile = facadeHook(FACADE_TEXT);
+  mat.customProgramCacheKey = () => 'tc3d-facade-9';
   return mat;
 }
 function facadeHook(frag) {
@@ -935,7 +934,7 @@ function facadeHook(frag) {
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + frag)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = rough;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = metal;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;\n' + (FX.includes('nolamp') ? '' : FACADE_LAMP))
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;\n' + FACADE_LAMP)
       .replace('#include <opaque_fragment>', /* glsl */`
         {
           // אור שמיים מפוזר: פנים כלפי מעלה — שמיים, אנכי — חצי אופק וחצי החזר מהקרקע
