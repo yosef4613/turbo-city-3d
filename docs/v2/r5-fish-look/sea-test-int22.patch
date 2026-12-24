@@ -1,0 +1,39 @@
+From ae449e1b250dc4adc3544af1b3a0b632d4c1e240 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 05:58:49 +0000
+Subject: [PATCH] =?UTF-8?q?sea.mjs:=20=D7=9E=D7=97=D7=99=D7=A8=20=D7=94?=
+ =?UTF-8?q?=D7=94=D7=A9=D7=9B=D7=A8=D7=94=20=D7=A0=D7=91=D7=93=D7=A7=20?=
+ =?UTF-8?q?=D7=9C=D7=A4=D7=99=20=D7=90=D7=99=D7=A8=D7=95=D7=A2=20=D7=94?=
+ =?UTF-8?q?=D7=AA=D7=A9=D7=9C=D7=95=D7=9D=20=E2=80=94=20=D7=94=D7=A4=D7=A8?=
+ =?UTF-8?q?=D7=A1=20=D7=A9=D7=9C=20=D7=94=D7=94=D7=A4=D7=9C=D7=92=D7=94=20?=
+ =?UTF-8?q?=D7=94=D7=A8=D7=90=D7=A9=D7=95=D7=A0=D7=94=20=D7=A0=D7=9B=D7=A0?=
+ =?UTF-8?q?=D7=A1=20=D7=9E=D7=99=D7=93=20=D7=90=D7=97=D7=A8=D7=99=D7=95?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zpt6XkWX8gUngQ3aN2
+---
+ tests/fishing/sea.mjs | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/tests/fishing/sea.mjs b/tests/fishing/sea.mjs
+index 4020eeb4..a7a58ee2 100644
+--- a/tests/fishing/sea.mjs
++++ b/tests/fishing/sea.mjs
+@@ -76,8 +76,9 @@ const T = {
+     await g.done();
+   },
+   async trip() {
+-    const g = await boot(1140), m0 = await g.money(); const { a, r } = await g.board(1);
+-    ok('F ליד "שחף" מציע השכרה', a && a.length === 4 && /₪140/.test(a[0]), J(a)); ok('שכר לשעתיים, 140', r && r.boat === 'shahaf' && m0 - (await g.money()) === 140);
++    const g = await boot(1140); const { a, r } = await g.board(1);
++    ok('F ליד "שחף" מציע השכרה', a && a.length === 4 && /₪140/.test(a[0]), J(a)); const paid = await g.ev(() => window.__TC3D.events(4000).filter((e) => e.type === 'money:changed' && /השכרת סירה/.test(e.payload.reason)).map((e) => e.payload.delta)); // התשלום עצמו: פרס "הפלגה ראשונה" נכנס מיד אחריו, והיתרה לא מעידה
++    ok('שכר לשעתיים, 140', r && r.boat === 'shahaf' && J(paid) === '[-140]', J(paid));
+     let s = await g.snap(); ok('עלה לסירה בהליכה ונשאל לאן', s.at === 'berth' && s.asking.length === 8, s.at); await g.pic('trip_board');
+     ok('הסקיפר על הסירה', await g.ev(() => { const q = window.__TC3D.api('npc').get('sea_skipper_shahaf'), p = window.__TC3D.api('player').position(); return !!q && Math.hypot(q.x - p.x, q.z - p.z) < 4; }));
+     s = await g.sail(0); const b = s.boats[0]; ok('הגיע לשונית ועגן', s.at === 'spot' && s.spot === 'SEA-1' && Math.hypot(b.x - spotAt(0).x, b.z - spotAt(0).z) < 26, `${b.x},${b.z}`); await g.pic('trip_spot');
+-- 
+2.43.0
+
