@@ -12,7 +12,7 @@ export function live(ctx) { try { const f = ctx.api('traffic').ferry, s = typeof
 const linked = (ctx) => { try { return typeof ctx.api('traffic').ferry === 'function'; } catch { return false; } };
 export const calm = (ctx) => !linked(ctx) || !!live(ctx);
 export const open = (ctx) => LINK.on || !!ctx.test || linked(ctx);
-const span = (s) => { const n = Math.max(1, Math.round(s)), m = Math.floor(n / 60), q = n % 60; return !m ? `${n} שניות` : m === 1 ? (q ? `דקה ו-${q} שניות` : 'דקה') : q ? `${m} דקות ו-${q} שניות` : `${m} דקות`; };
+const span = (s) => { const n = Math.max(1, Math.round(s)), m = Math.floor(n / 60), q = n % 60; return n < 3 ? 'רגע' : !m ? `${n} שניות` : m === 1 ? (q ? `דקה ו-${q} שניות` : 'דקה') : q ? `${m} דקות ו-${q} שניות` : `${m} דקות`; };
 /** מתי עולים מהצד from, למשפט: "ב-12:10", "בעוד דקה" (עוגנת, ותצא) או "כשתגיע, בעוד 40 שניות" */
 export function when(ctx, from, tod) {
   const s = live(ctx); if (!calm(ctx)) return 'כשהים יירגע'; if (!s) { const q = sailings(from, tod, 1)[0]; return 'ב-' + (q ? hm(q.min) : '05:40'); }
