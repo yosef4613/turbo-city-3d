@@ -11,6 +11,24 @@ const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} 
 const server = await serve(path.resolve(ROOT, process.env.TC3D_DIST || 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 try {
+  { // בלי המעבר (שמירה, המשך משימה): רכב גדול כבר עומד בדיוק על המקום
+    const page = await browser.newPage({ viewport: { width: 480, height: 270 } });
+    await page.goto(server.url + '?test=missions&nosave&nomenu&quality=low');
+    await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 240000 });
+    for (const type of ['citivan', 'truck', 'minivan']) {
+      const r = await page.evaluate((type) => {
+        const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles');
+        if (M.active()) M.abort(); if (P.vehicle()) { P.exit(); T.step(60); }
+        P.teleport(1414, 2185.4, 0); T.step(30);
+        const big = V.spawn(type, { x: 1405, z: 2181, heading: -1.6 }, { driver: 'none' }); if (!big) return { why: 'אין ' + type }; T.step(30);
+        M.start('m06', { force: true }); T.step(200);
+        const car = V.list().find((v) => v.id !== big && /muscle|sport/.test(v.type) && Math.hypot(v.x - 1404, v.z - 2181.3) < 2.5), b = V.get(big);
+        const o = { car: !!car, d: car && +Math.hypot(b.x - car.x, b.z - car.z).toFixed(1) }; M.abort(); V.despawn(big); T.step(10); return o;
+      }, type);
+      ok(`${type} עומד על המקום: זז הצידה`, r.why || (r.car && r.d >= 6), JSON.stringify(r));
+    }
+    await page.close();
+  }
   for (const type of ['minivan', 'muscle', 'oldpickup']) {
     const page = await browser.newPage({ viewport: { width: 480, height: 270 } }), errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
