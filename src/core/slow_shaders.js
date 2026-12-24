@@ -4,7 +4,7 @@
 // והעיר נבנים. החומר האמיתי מגיע לאותו מפתח ולכן מקבל את התוכנית המוכנה. הבדיקה: tests/review/slow_shaders.mjs. ‏?slow1=0 — כבוי.
 import * as THREE from 'three';
 import { facadeProbe, groundProbe } from '../systems/city/materials.js';
-import { pullMaterial } from '../systems/city/pull.js';
+import { pullMaterial, SURF } from '../systems/city/pull.js';
 import { makePedMaterial } from '../systems/peds/mesh.js';
 import { createHomeMaterial } from '../systems/home/material.js';
 import { paintMaterial, setVehicleQuality } from '../systems/vehicles/materials.js';
@@ -26,7 +26,8 @@ export function slowMeshes(quality) {
     out.push(m);
   };
   // לפי משך ההידור: הארוכות קודם
-  add('pull', pullMaterial(facade, { value: null }, px, 'city'), true);
+  add('pull', pullMaterial(facade, { value: null }, px, 'city', SURF.main), true);
+  add('pull-deep', pullMaterial(facade, { value: null }, px, 'city', SURF.deep), true); // תחנות ושרוולים (חלונות)
   add('facade', facade);
   add('peds', makePedMaterial(), true);
   add('home', createHomeMaterial());
