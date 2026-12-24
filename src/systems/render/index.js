@@ -500,7 +500,7 @@ export default function createRender() {
   const photoBack = (j) => { if (camera && j.fov) { camera.fov = j.fov; camera.near = j.near; camera.updateProjectionMatrix(); } };
   function bakeOne(dt) {
     const j = bakeQ.shift(); if (j.alive && !j.alive()) { j.res(false); return; }
-    const sm = renderer.shadowMap, au = sm.autoUpdate, ex = renderer.toneMappingExposure, near = camera.near, fov = camera.fov, L0 = camera.layers.mask, added = [], hook = scene.onBeforeRender; scene.onBeforeRender = () => {}; // העיר לא מחשבת רמות פירוט לפי מצלמת הצילום
+    const sm = renderer.shadowMap, au = sm.autoUpdate, ex = renderer.toneMappingExposure, near = camera.near, fov = camera.fov, L0 = camera.layers.mask, added = [], t0 = performance.now(), hook = scene.onBeforeRender; scene.onBeforeRender = () => {}; // העיר לא מחשבת רמות פירוט לפי מצלמת הצילום
     _bq.copy(camera.position); _bqt.copy(camera.quaternion); let ok = false;
     try {
       if (j.before) j.before();
@@ -514,7 +514,7 @@ export default function createRender() {
       camera.position.copy(_bq); camera.quaternion.copy(_bqt); camera.near = near; camera.fov = fov; camera.layers.mask = L0; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
       renderer.toneMappingExposure = ex; sm.autoUpdate = au;
     }
-    j.res(ok);
+    j.ms = Math.round((performance.now() - t0) * 10) / 10; j.res(ok);
   }
   function directMode(level) { return level === 'low' && ctx.params.get('post') !== '1' && !probeComposer; }
   function buildPost(level, restored = false) {

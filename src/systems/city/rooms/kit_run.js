@@ -8,6 +8,7 @@ import { createSigns, createScreens } from './kit_signs.js';
 import { createWalker, createNav, createSight } from './kit_walk.js';
 import { createPeople, warmLooks } from './kit_people.js';
 export { warmLooks };
+import { runSteps, warmSteps } from '../../../core/interior_loader.js';
 import { walkDoor } from '../../../core/walkdoor.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
 
@@ -64,9 +65,9 @@ function outerDoor(plan, d) {
 }
 /** המבנה מוכן ברקע, והשחקן בחוץ: צילום אחד של החדר שמאחורי כל דלת. view(d) → המידות של הפתח בחוץ, או null (אין פתח שקוף) */
 export async function lookIn({ ctx, W, pl, SEE, alive, view }) {
-  const { plan, U, root, ST } = W, R = ctx.api('render'), todo = (pl.doors || []).filter((d) => view(d) && !SEE.has('rooms:' + pl.id + ':' + d.id)); if (!todo.length || !alive()) return;
+  const { plan, U, root, ST } = W, todo = (pl.doors || []).filter((d) => view(d) && !SEE.has('rooms:' + pl.id + ':' + d.id)); if (!todo.length || !alive()) return;
   root.position.set(pl.x, pl.y, pl.z); root.traverse((o) => { o.layers.set(ROOMS_LAYER); if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; } }); root.updateMatrixWorld(true);
-  await R.prepare(root, { layer: ROOMS_LAYER }); // התוכניות — ברקע, לפני הציור
+  if (!(await runSteps(warmSteps(ctx, root, { layer: ROOMS_LAYER }), { stop: () => !alive() }))) return; // מאגרים, טקסטורות ותוכניות — אחת־אחת בין פריימים, לפני הציור
   for (const d of todo) {
     const q = outerDoor(plan, d); if (!q || !alive()) continue; const { D, S0, si } = q, v = view(d), o = D.out || [0, 1], r = S0.byId.get(D.rooms[0]);
     const f = [-o[0], -o[1]], rt = [-f[1], f[0]], C = [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]].map(([x, z]) => [(x - D.x) * rt[0] + (z - D.z) * rt[1], (x - D.x) * f[0] + (z - D.z) * f[1]]), us = C.map((c) => c[0]), h = Math.min(v.h, D.h);

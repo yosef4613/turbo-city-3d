@@ -119,8 +119,9 @@ function create(ctx) {
     for (const k of ks) shots.set(k, rec);
     const cx = o.x + o.nx * C.back, cz = o.z + o.nz * C.back;
     const fail = () => { for (const k of ks) if (shots.get(k) === rec) shots.delete(k); };
-    Promise.resolve(R().bake({ objs: o.objs, layer: o.layer, pose: { x: cx, y: o.y + C.y, z: cz, lx: o.x, ly: o.y + C.y, lz: o.z, fov: FOV, near: C.back + (o.skip ?? 0.25) }, before: o.pose, after: o.clean, alive: o.alive, grab: () => grab({ ...slot, w: SW, h: SH }) }))
-      .then((ok) => { if (ok) { rec.on = true; bakes++; listT = 0; } else fail(); }, (e) => { fail(); ctx.warn('הפנים מבחוץ ' + k0 + ': ' + (e && e.message)); });
+    const job = { objs: o.objs, layer: o.layer, pose: { x: cx, y: o.y + C.y, z: cz, lx: o.x, ly: o.y + C.y, lz: o.z, fov: FOV, near: C.back + (o.skip ?? 0.25) }, before: o.pose, after: o.clean, alive: o.alive, grab: () => grab({ ...slot, w: SW, h: SH }) };
+    Promise.resolve(R().bake(job))
+      .then((ok) => { if (ok) { rec.on = true; rec.ms = job.ms; bakes++; listT = 0; } else fail(); }, (e) => { fail(); ctx.warn('הפנים מבחוץ ' + k0 + ': ' + (e && e.message)); });
     return true;
   }
   function freeSlot() {
@@ -178,5 +179,5 @@ function create(ctx) {
     const r = R(), nt = !!(r.isNight && r.isNight()), k = nt && !street.night ? 0.2 : 1; if (Math.abs(dim - k) > 0.01) { dim += Math.sign(k - dim) * Math.min(0.02, Math.abs(k - dim)); paint(); }
   }
   if (!off) ctx.on('core:loaded', () => panes(null));
-  return { door, inside, street: takeStreet, panes, frame, frameIn, init, has: (k) => !!(shots.get(k) && shots.get(k).on), off, info: () => ({ doors: doors.size, shots: [...shots].map(([k, s]) => [k, s.on]), bakes, street: street && { ...street }, panes: paneList ? paneList.length : 0 }) };
+  return { door, inside, street: takeStreet, panes, frame, frameIn, init, has: (k) => !!(shots.get(k) && shots.get(k).on), off, info: () => ({ doors: doors.size, shots: [...shots].map(([k, s]) => [k, s.on, s.ms]), bakes, street: street && { ...street }, panes: paneList ? paneList.length : 0 }) };
 }
