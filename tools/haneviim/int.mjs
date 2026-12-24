@@ -1,6 +1,6 @@
 // בית השכן (גרסה 7) — מבפנים: לכל קומה רשת אחת (אטומה) ורשת זכוכית, עם דלתות וארונות כ"חלקים" שזזים בשיידר, ואור אפוי בקודקודים ובמפת רצפה.
 import { chart, chartMap } from './charts.mjs';
-import { weld, pick, shift, concat, simplify, compact, box, PIN, slab, punch, STAIR_HOLE } from './mesh.mjs';
+import { weld, pick, shift, concat, components, simplify, compact, box, PIN, slab, punch, STAIR_HOLE } from './mesh.mjs';
 import { INNER } from './ext.mjs';
 import { bake } from './bake.mjs';
 
@@ -22,6 +22,18 @@ export function tessellate(M, L) {
 }
 const mul4 = (m, v, w = 1) => [0, 1, 2].map((k) => m[k] * v[0] + m[4 + k] * v[1] + m[8 + k] * v[2] + m[12 + k] * w);
 const place = (M, par, p) => { const pos = M.pos.slice(), nor = M.nor.slice(); for (let i = 0; i < M.n; i++) { const q = mul4(par, [pos[i * 3] + p[0], pos[i * 3 + 1] + p[1], pos[i * 3 + 2] + p[2]]), r = mul4(par, [nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]], 0); for (let k = 0; k < 3; k++) { pos[i * 3 + k] = q[k]; nor[i * 3 + k] = r[k]; } } return { ...M, pos, nor }; };
+
+// הזזות קטנות של רהיטים, למעבר נוח ביניהם. [קומה, תיבה x0 z0 x1 z1, גובה מרבי, dx, dz] — מזיזות את הגופים שהמרכז שלהם בתיבה (לא שטיחים, קירות ורצפה)
+const NUDGE = [
+  ['basement', -2.35, 3.8, -1.2, 5.2, 0.9, -0.3, 0], // שולחן הסלון — רחוק יותר מהספה
+  ['basement', -3.8, -2.9, -0.6, -0.6, 1.2, 0, -0.25], // שולחן הפינג־פונג — ממרכז החדר, מעבר מאחוריו
+  ['basement', -3.75, 7.35, -1.2, 8.3, 1.0, 0, 0.3], ['basement', -3.75, 9.1, -1.2, 10.05, 1.0, 0, -0.3], // הכיסאות של פינת האוכל — מתחת לשולחן
+  ['basement', -6.4, -9.4, -4.3, -6.95, 1.35, 0.3, 0], // המיטה בחדר האורחים — אל הקיר
+];
+function nudge(f, M) {
+  const Z = NUDGE.filter((q) => q[0] === f); if (!M.idx.length || !Z.length) return M;
+  return concat(components(M).map((C) => { const B = box(C); if (B.b[1] < 0.035 || B.s[0] > 3 || B.s[2] > 3) return C; const q = Z.find((q) => B.c[0] > q[1] && B.c[0] < q[3] && B.c[2] > q[2] && B.c[2] < q[4] && B.b[1] < q[5] && !(q[7] && Math.abs(q[7]) === 0.3 && B.s[0] > 1) && !(q[6] === 0.3 && (B.b[2] < -9.165 || B.s[0] > 2))); return q ? shift(C, q[6], 0, q[7]) : C; }));
+}
 
 export function collect(src, layers) {
   const { man, geos } = src, F = { basement: { solid: [], glass: [] }, ground: { solid: [], glass: [] } }, parts = [];
@@ -49,7 +61,7 @@ export function collect(src, layers) {
     let M = pick(geos.get(b.g), (c) => inHouse(f)(c) && !(f === 'ground' && c[1] < -0.4));
     if (['1vgiah91a2rb9h', '7qgns3rhs289'].includes(b.m)) for (const q of SLIDES) if (q.f === f) { q.L.push([b, pick(M, q.in)]); M = pick(M, (c) => !q.in(c)); }
     if (f === 'basement') { if (b.v === 'ceil' || (geos.get(b.g).names || []).includes('ceilings')) M = concat([slab(M, 1, -9, 2.7), punch(slab(M, 1, 2.7, 9), STAIR_HOLE)].filter((q) => q.idx.length).concat(M.idx.length ? [] : [M])); }
-    add(f, b, M);
+    add(f, b, nudge(f, M));
   }
   { // שולי פתח המדרגות: בין התקרה של המרתף לרצפה שמעליה
     const [x0, z0, x1, z1] = STAIR_HOLE, P = [], N = [], idx = [], q = (a, b, n) => { const o = P.length / 3; P.push(a[0], 2.78, a[1], b[0], 2.78, b[1], b[0], 2.905, b[1], a[0], 2.905, a[1]); for (let k = 0; k < 4; k++) N.push(...n); idx.push(o, o + 1, o + 2, o, o + 2, o + 3, o, o + 2, o + 1, o, o + 3, o + 2); };

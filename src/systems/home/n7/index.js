@@ -20,6 +20,7 @@ import { showOverlay } from '../../../core/interior_overlay.js';
 import { createInteriorLoader, settled, driving, uploadGeometry } from '../../../core/interior_loader.js';
 import { offload } from '../../../core/interior_offload.js';
 import { pointIn, EYE } from '../geom.js';
+import { LOT, DECK } from '../../../shared/homesite.js';
 
 const POI = { id: 'neighbor_home', kind: 'place', name: 'בית השכן', radius: 25 };
 const NEAR_IN = 140, NEAR_OUT = 165;  // מעבר בין רמות הפירוט (עם היסטרזיס)
@@ -59,7 +60,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     if (!best || best.d > 40) return null;
     const gw = toWorld(best.lx + best.nx * 1.5, 0, best.lz + best.nz * 1.5), e0 = toWorld(best.lx, 0, best.lz), dl = cfg.door; // 1.5 מ' מעבר לקצה השביל
     // השלט: בצד השביל, פונה לרחוב; החץ — לצד של הדלת כפי שרואים מהרחוב
-    const sd = best.nz !== 0 ? [best.q.x0 - 0.9, best.q.x1 + 0.9] : [best.q.z0 - 0.9, best.q.z1 + 0.9]; let sx, sz;
+    const sd = best.nz !== 0 ? [best.q.x0 - 1.6, best.q.x1 + 1.6] : [best.q.z0 - 1.6, best.q.z1 + 1.6]; let sx, sz;
     if (best.nz !== 0) { sx = Math.abs(sd[0] - dl.x) > Math.abs(sd[1] - dl.x) ? sd[0] : sd[1]; sz = best.lz - best.nz * 0.8; } else { sz = Math.abs(sd[0] - dl.z) > Math.abs(sd[1] - dl.z) ? sd[0] : sd[1]; sx = best.lx - best.nx * 0.8; }
     const arrow = (dl.x - sx) * best.nz + (dl.z - sz) * -best.nx >= 0 ? 1 : -1, hdg = Math.atan2(gw.x - e0.x, -(gw.z - e0.z));
     return { gps: { x: gw.x, z: gw.z, heading: (hdg + Math.PI) % (Math.PI * 2) }, sign: { x: sx, z: sz, y: ground(sx, sz), ry: Math.atan2(best.nx, best.nz), arrow } };
@@ -74,6 +75,13 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     pathStart = ps ? ps.gps : null;
     try { entrance = buildEntrance({ door: cfg.door, sign: ps ? ps.sign : null }); entrance.group.visible = false; group.add(entrance.group); } catch (e) { ctx.warn('home', 'entrance: ' + (e && e.message)); }
     group.updateMatrixWorld(true);
+  }
+  // הקירות סביב החניה והרחבה — לרכבים (הולך הרגל: field7.js, ולכן מזהה "vol:")
+  let walled = false;
+  function walls() {
+    const C = api('city'); if (!C || !C.addSolid) return; walled = true;
+    const box = (x0, z0, x1, z1, y0, y1) => { const a = toWorld(x0, 0, z0), b = toWorld(x1, 0, z1); try { C.addSolid({ minX: Math.min(a.x, b.x), maxX: Math.max(a.x, b.x), minZ: Math.min(a.z, b.z), maxZ: Math.max(a.z, b.z), y0: Hb + y0, y1: Hb + y1, h: y1 - y0, id: 'vol:' + POI.id + ':' + x0 + ',' + z0, rail: true }); } catch { /* */ } };
+    box(-10.4, -9.9, 9.4, -8.9, 0, 9); box(-10.4, -16.3, -10.1, -9.9, 0, DECK + 0.8);
   }
   function mountNear(G, W) {
     if (dead) return;
@@ -203,11 +211,13 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
   }
 
   // ---------- צעד ----------
-  const inLot = (X, Z, pad) => { const l = toLocal(X, Z); if (pointIn(l.x, l.z, cfg.lot)) return true; for (const [a, b] of [[pad, 0], [-pad, 0], [0, pad], [0, -pad]]) if (pointIn(l.x + a, l.z + b, cfg.lot)) return true; return false; };
+  // המגרש בלי החניה: לשם רכב לא נכנס (החניה והרחבה לפניה — פתוחות)
+  const LOW_LOT = [[-10.3, -9.9]].concat(LOT.filter(([, z]) => z > -9.95));
+  const inLot = (X, Z, pad) => { const l = toLocal(X, Z); if (pointIn(l.x, l.z, LOW_LOT)) return true; for (const [a, b] of [[pad, 0], [-pad, 0], [0, pad], [0, -pad]]) if (pointIn(l.x + a, l.z + b, LOW_LOT)) return true; return false; };
   function stepOut(dt) {
     const P = api('player'), p = P && (P.positionInto ? P.positionInto(_pos) : P.position && P.position()); if (!p) return;
     if (!nearOn && performance.now() > readyAt && !driving(ctx) && !ctx.sync && !(ctx.engine && ctx.engine.covered)) loadNear();
-    const d0 = Math.hypot(p.x - cfg.origin[0], p.z - cfg.origin[1]);
+    const d0 = Math.hypot(p.x - cfg.origin[0], p.z - cfg.origin[1]); if (!walled) walls();
     if (nearOn === 2) LOAD.approach(Math.max(0, d0 - 10));
     if (d0 > 45) { if (hintKey) hint('', null); for (const e of exits) { e.dIn.step(dt, null); if (e.lm) e.lm.set(e.dIn.amount); } if (call('player', 'mode') === 'drive') lastVeh = { x: p.x, z: p.z }; return; }
     const mode = call('player', 'mode');

@@ -33,3 +33,16 @@ export async function loadSource(dir, npmDir) {
   }
   return { man, geos };
 }
+
+// סגנון ספות אחר (הבעלים: "שהריקליינרים יהיו סגורים"): file — הקבוצות של אותו חומר כפי שהדגם בונה אותן בסגנון recliner (הסגור). מחליפות את הקבוצות של אותה קומה ואותו חומר
+export function applyStyle({ man, geos }, file, mats) {
+  const L = JSON.parse(fs.readFileSync(file, 'utf8')).o, F = (s) => { const b = Buffer.from(s, 'base64'); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+  let n = 0;
+  for (const q of L) {
+    if (!mats.includes(q.b.m)) continue; const b = man.floors[q.f].batches.find((x) => x.m === q.b.m && x.l === q.b.l && x.v === q.b.v); if (!b) throw new Error('אין קבוצה ' + q.f + ' ' + q.b.m);
+    const ib = Buffer.from(q.idx, 'base64'), id = 'style-' + q.f + '-' + q.b.m, old = geos.get(b.g); if (old.n === q.n && q.f === 'ground') continue;
+    geos.set(id, { ...old, id, n: q.n, names: q.names, tags: q.tags, pos: F(q.pos), nor: F(q.nor), col: F(q.col).map((v) => v * 2), uv: F(q.uv), idx: new Uint32Array(ib.buffer.slice(ib.byteOffset, ib.byteOffset + ib.byteLength)) });
+    console.log('סגנון', q.f, q.b.m, old.n, '→', q.n); b.g = id; n++;
+  }
+  return n;
+}

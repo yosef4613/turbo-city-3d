@@ -18,6 +18,8 @@
 // ‎?test&tworker — מתג בדיקה בלבד: המסלול של המשחק גם במצב בדיקה (המדידה: tests/perf/r6-flow/terrain_drive.mjs).
 import * as THREE from 'three';
 import { buildTile, tileIndex, perimeter } from './terrain_gen.js';
+import { buildSiteGround } from './site_ground.js';
+import { SITE } from '../../shared/homesite.js';
 
 const TILE = 500, NT = 8;
 // "תאים" (slots) של גאומטריה לכל אריח: 0–2 — רמות הפירוט הרגילות; 3 — הרמה הקרובה של איכות low (64 קטעים, ~7.8 מ')
@@ -306,6 +308,7 @@ export function createTerrainTiles({ material, masks, test, log }) {
       stats.farTris = bn / 3;
     };
   }
+  let site = null; // הקרקע סביב בית השכן (site_ground.js)
   function buildFar() {
     if (!farMat) return;
     const full = [], thinParts = [];
@@ -323,6 +326,7 @@ export function createTerrainTiles({ material, masks, test, log }) {
     // low: הגרסה הדלילה + מקום לאריחים המפורטים — רשת אחת, אותו מערך "הסתרה"; רק אחת מהשתיים גלויה
     lowMesh = buildLow(thinParts);
     far.visible = !lowMode; lowMesh.visible = lowMode;
+    if (!site) group.add((site = buildSiteGround(lowMode ? farMat : material, road, NA)));
     // מעכשיו: אריח ברמה 2 — בתוך far (ב-low: בחלק הדליל של lowMesh — initShow כבר הסתיר)
     if (!lowMode) for (const t of tiles) { t.cur = -1; showMid(t, 2); }
   }
@@ -457,6 +461,7 @@ export function createTerrainTiles({ material, masks, test, log }) {
     lowMode = low;
     if (!far) return;
     far.visible = !low; lowMesh.visible = low;
+    if (site) site.material = low ? farMat : material;
     // מעבר בין low לשאר: כל האריחים מוצגים מחדש במצב החדש (לפי התקציב, הקרוב קודם); התאים של low מתפנים
     for (const t of tiles) { t.cur = -1; t.ls = -1; t.mesh.visible = false; t.mesh.frustumCulled = true; hide[t.i] = 0; }
     slotT.fill(null); slotL.fill(-1); slotK.fill(-1); slotOn.fill(0); slotOut.fill(0);
@@ -522,6 +527,7 @@ export function createTerrainTiles({ material, masks, test, log }) {
     if (ready.length && intTick !== tick) { intTick = tick; integrate(ready.shift(), false); }
     relod(cam, sync, lodK, low);
     if (lowMode && lowMesh) cullLow(camera);
+    if (site) site.visible = Math.abs(cam.x - SITE.ox) < 480 && Math.abs(cam.z - SITE.oz) < 480;
     stats.queued = ready.length + deferred;
   }
   function relod(cam, sync, lodK, low) {

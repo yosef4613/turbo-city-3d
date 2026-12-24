@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import v8 from 'node:v8';
 import { createRequire } from 'node:module';
-import { loadSource } from './decode.mjs';
+import { loadSource, applyStyle } from './decode.mjs';
 import { initMesh, pack, pushIdx, compact, simplifyLit, splitCharts, concat } from './mesh.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
@@ -13,6 +13,7 @@ const SRC = path.resolve(arg('src', '')), NPM = path.resolve(arg('npm', '.')), O
 const sharp = createRequire(path.join(NPM, 'x.js'))('sharp');
 await initMesh(NPM);
 const src = await loadSource(path.join(SRC, 'data'), NPM);
+if (arg('style', '')) applyStyle(src, path.resolve(arg('style', '')), ['1of54291gutf2v', '1fx9tpqs274xq', '6yydhu12zbr12', 'dqw7dpxt8muf', '1jlagag18hlhd4', 'j91cnw1axevwy']); // הריקליינרים הסגורים
 const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 // דגימת טקסטורה (לינארי) לפי uv — רק ללוחות צבע
 const raw = new Map();
@@ -32,7 +33,7 @@ if (only.includes('ext')) {
   for (const [file, names] of [['n7_near.nv', ['near', 'glass']], ['n7_far.nv', ['far']]]) {
   const arrays = {}, meta = { m: {} };
   for (const name of names) {
-    const M = compact(E[name]), q = file === 'n7_far.nv' ? 100 : 2000; // חצי מילימטר
+    const M = compact(E[name]), q = file === 'n7_far.nv' ? 100 : 700; // 1.4 מ"מ; הטווח ±46.8 מ' (16 ביט) — עד סוף כביש הגישה
     console.log(name, M.idx.length / 3, 'משולשים', M.n, 'קודקודים');
     arrays[name + '.p'] = { a: M.pos.map((v) => Math.round(v * q)), k: 3 };
     arrays[name + '.n'] = { a: M.nor.map((v) => Math.round(v * 127)), k: 3, w: 1 };
@@ -99,6 +100,10 @@ if (only.includes('walk')) {
   for (const [c, S] of seen) { const L = S.slice().sort((x, y) => x - y); a[c] = enc(L[0]); if (L.length > 1) b[c] = enc(L[L.length - 1]); }
   const { any } = await import('./walk.mjs'), Bc = voxels([[R.out.basement.M, stat], [R.out.ground.M, stat], [E]]);
   [0, 2.9].forEach((y0, f) => { const lo = Math.round((y0 + 1.2 - G.y0) / G.v), hi = Math.round((y0 + 2.0 - G.y0) / G.v), t = new Uint8Array(N); for (let c = 0; c < N; c++) if (any(Bc, c, lo, hi)) t[c] = 1; for (let c = 0; c < N; c++) if (t[c]) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (i * i + j * j < 6) { const q = c + j * G.W + i; if (q >= 0 && q < N) cam[f][q] = 1; } });
+  if (arg('plan', '')) { // תוכנית מלמעלה עם השטח שהולכים בו, ורוחב המעברים בכל חדר
+    const { plans } = await import('./plan.mjs'), P = plans(B, [[R.out.basement.M], [R.out.ground.M]], src.man); for (const r of P.rooms) console.log(r.f ? 'קרקע' : 'מרתף', r.name, 'פנוי', r.free, '· ברוחב 40:', r.slim, '· ברוחב 70:', r.wide, r.wide < 0.3 ? '  ← אין מעבר של 70' : '');
+    for (const f of [0, 1]) await sharp(P.img[f], { raw: { width: P.W, height: P.H, channels: 3 } }).resize(P.W * 3, P.H * 3, { kernel: 'nearest' }).jpeg({ quality: 80 }).toFile(arg('plan', '') + (f ? '_ground.jpg' : '_basement.jpg'));
+  }
   const { LOT, SOLIDS } = await import('./site.mjs');
   save('n7_walk.nv', pack({ g: { W: G.W, H: G.H, c: G.c, x0: G.x0, z0: G.z0 }, inner: INNER, lot: LOT, solids: SOLIDS }, { a: { a, w: 1 }, b: { a: b, w: 1 }, cb: { a: cam[0], w: 1 }, cg: { a: cam[1], w: 1 } }));
 }

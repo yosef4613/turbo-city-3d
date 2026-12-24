@@ -1,5 +1,6 @@
 // בית השכן (גרסה 7) — מבחוץ: שכבות המעטפת, הדירה שמעל, הגג, הבית הצמוד, החצר והריהוט שלה → רשת קרובה (חומר הבית, material.js) ורחוקה.
 // נקרא מ-build.mjs. הצירים: x, z כמו במקור; y מוזז ב-2.9 (המרתף = 0).
+import { APRON, LANE } from '../../src/shared/homesite.js';
 import { weld, pick, shift, concat, components, simplify, box, axis, prismRod, compact, PIN, slab, punch, STAIR_HOLE } from './mesh.mjs';
 import { bvhOf, openness, cullHidden } from './rays.mjs';
 
@@ -8,9 +9,6 @@ export const INNER = { basement: [[.3, 10.45], [-5.12, 10.45], [-5.12, 7.05], [-
 const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 const hash = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
-// השער אל השביל (מול הדלת), והשביל עצמו: [x0, z0, x1, z1]
-export const GATE = { x: -11.86, z0: 0.12, z1: 1.72 };
-export const DRIVE = [[-17.3, -0.6, -14.1, 21.4], [-17.3, -4.5, -13.2, -0.6], [-14.1, -0.6, -13.0, 2.05]];
 // סוג החומר לפי הטקסטורה, ואם אין — לפי הצבע והמתכתיות
 const TEX = { cjf5ejr1les15y: 'stone', c1lc5osamdgn69: 'stone2', c1buxtx1q2rvg2: 'plaster', c18jpkao5rf6yv: 'swatch', c1ceb6ehdc5qdw: 'paving', chcyoh61aavvan: 'grass', cqgugrwhbxh85: 'leaf', ctp720x18ekqt6: 'pave', c1vm19sy12bvu0l: 'lawn', c1lfmn3v1f3qb60: 'soil', c1ynxnpqtoo42b: 'bark', cowx39nbswqwe: 'olive', c1utim261qd5d0d: 'plain', c1llln7813n1ytr: 'soil', cusysudapr93y: 'wood', cqbkii5p228hy: 'rug', cpog5sm1276ikh: 'plain', c1wwc7x0107wudd: 'tuft', cjpvcfl286eq: 'leaf', c1eb4a3d172i1h0: 'leaf', c1nbcoig1cyv5xd: 'flower', c1nbqqiyi4nrgv: 'geran', c38vdsn3kugjg: 'rosem', cj0a9we117nzdt: 'vine', c13xq5sr1p62due: 'wood' };
 // אבן ירושלמית חמה (כמו שאר הבתים בגבעה), מסגרות וספים, גג בטון, קירות תומכים
@@ -35,12 +33,6 @@ export function buildExt(src, texel, report, ground) {
     for (const [x0, y0, z0, x1, y1, z1, skip = ''] of L) for (const [n, q] of [[[1, 0, 0], [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]]], [[-1, 0, 0], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]]], [[0, 1, 0], [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]]], [[0, 0, 1], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]], [[0, 0, -1], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]]]]) { if (skip === 'top' && !n[1]) continue; const o = P.length / 3; for (const v of q) { P.push(...v); N.push(...n); } idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
     const n = P.length / 3; put({ n, pos: Float32Array.from(P), nor: Float32Array.from(N), col: Float32Array.from({ length: n * 3 }, (_, i) => col[i % 3]), uv: new Float32Array(n * 2), idx: Uint32Array.from(idx) }, kind);
   }
-  function pave(x0, z0, x1, z1, step = 1.6) { // ריצוף שיושב על הקרקע
-    const a = Math.max(1, Math.round((x1 - x0) / step)), b = Math.max(1, Math.round((z1 - z0) / step)), P = [], N = [], idx = [], H = (x, z) => ground(x, z) + 0.05;
-    for (let j = 0; j <= b; j++) for (let i = 0; i <= a; i++) { const x = x0 + ((x1 - x0) * i) / a, z = z0 + ((z1 - z0) * j) / b, gx = (H(x + 0.5, z) - H(x - 0.5, z)), gz = (H(x, z + 0.5) - H(x, z - 0.5)), l = Math.hypot(gx, 1, gz); P.push(x, H(x, z), z); N.push(-gx / l, 1 / l, -gz / l); }
-    for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) { const o = j * (a + 1) + i; idx.push(o, o + a + 1, o + a + 2, o, o + a + 2, o + 1); }
-    const n = P.length / 3; put({ n, pos: Float32Array.from(P), nor: Float32Array.from(N), col: Float32Array.from({ length: n * 3 }, (_, i) => hex(0xcdbf9f)[i % 3]), uv: new Float32Array(n * 2), idx: Uint32Array.from(idx) }, K.paving);
-  }
   // כורסת ביצה קלועה: קליפה של פסים (קווי אורך ורוחב) עם פתח מלפנים, כרית, ורגל עם צלב. (x, z) — המרכז, d — לאן פונים (1 = מזרחה), y0 — הרצפה
   function eggChair(x, z, y0, d) {
     const cy = y0 + 0.9, R = [0.36, 0.53, 0.4], P = [], N = [], idx = [], pt = (u, v, k = 1) => [x + d * Math.cos(u) * Math.cos(v) * R[0] * k, cy + Math.sin(v) * R[1] * k, z + Math.sin(u) * Math.cos(v) * R[2] * k];
@@ -53,32 +45,31 @@ export function buildExt(src, texel, report, ground) {
     { const P2 = [], N2 = [], I2 = [], A = 8, B = 4; for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const u = (i / A) * 6.2832, v = -1.5708 + (j / B) * 3.1416, n = [Math.cos(u) * Math.cos(v), Math.sin(v), Math.sin(u) * Math.cos(v)]; P2.push(x + d * 0.05 + n[0] * 0.28, cy - 0.34 + n[1] * 0.1, z + n[2] * 0.31); N2.push(...n); } for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const o = j * (A + 1) + i; I2.push(o, o + A + 1, o + A + 2, o, o + A + 2, o + 1); } mk(P2, N2, I2, [0.62, 0.52, 0.36], K.fabric); }
     boxes(K.metal, METAL, [[x - 0.03, y0 + 0.03, z - 0.03, x + 0.03, y0 + 0.4, z + 0.03], [x - 0.27, y0, z - 0.025, x + 0.27, y0 + 0.03, z + 0.025], [x - 0.025, y0, z - 0.27, x + 0.025, y0 + 0.03, z + 0.27]]);
   }
+  // כביש הגישה: אספלט על הקרקע המותאמת, עם אבני שפה משני הצדדים — מהשוליים של רחוב העננים ועד הרחבה
+  function road() {
+    const strip = (x0, x1, dy0, dy1, z0, z1, k, c, side) => { // לאורך z; אחר כך מסובבים: הכניסה נוסעת לאורך x
+      const n = Math.ceil((z1 - z0) / 1.1), P = [], N = [], idx = [], Y = (x, z) => ground(z, LANE.z); for (let j = 0; j <= n; j++) { const z = z0 + ((z1 - z0) * j) / n, y = Y(0, z); for (const [x, d] of side ? [[x0, dy0], [x0, dy1], [x1, dy1], [x1, dy0]] : [[x0, dy1], [x1, dy1]]) { P.push(z, y + d, -x); N.push(0, 1, 0); } }
+      const w = side ? 4 : 2; for (let j = 0; j < n; j++) for (let i = 0; i + 1 < w; i++) { const o = j * w + i; idx.push(o, o + w, o + w + 1, o, o + w + 1, o + 1); }
+      const m = P.length / 3, M = { n: m, pos: Float32Array.from(P), nor: Float32Array.from(N), col: Float32Array.from({ length: m * 3 }, (_, i) => c[i % 3]), uv: new Float32Array(m * 2), idx: Uint32Array.from(idx) };
+      // נורמל לכל פאה (קודקודים נפרדים)
+      const F = { n: idx.length, pos: new Float32Array(idx.length * 3), nor: new Float32Array(idx.length * 3), col: new Float32Array(idx.length * 3), uv: new Float32Array(idx.length * 2), idx: Uint32Array.from(idx, (_, i) => i) };
+      for (let t = 0; t < idx.length; t += 3) { const V = [0, 1, 2].map((q) => [0, 1, 2].map((e) => M.pos[idx[t + q] * 3 + e])), e = V[1].map((v, i) => v - V[0][i]), f = V[2].map((v, i) => v - V[0][i]), g = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...g) || 1; for (let q = 0; q < 3; q++) for (let e2 = 0; e2 < 3; e2++) { F.pos[(t + q) * 3 + e2] = V[q][e2]; F.nor[(t + q) * 3 + e2] = g[e2] / l; F.col[(t + q) * 3 + e2] = c[e2]; } }
+      put(weld(F), k); };
+    const x0 = -LANE.z - LANE.hw, x1 = -LANE.z + LANE.hw, a = LANE.x0 - 1.2, b = APRON.x0 + 0.32;
+    strip(x0, x1, 0, 0.045, a, b, K.asphalt, hex(0x4a4a48), false); strip(x0 - 0.22, x0, -0.35, 0.13, LANE.x0 + 0.3, b, K.stone, TRIM, true); strip(x1, x1 + 0.22, -0.35, 0.13, LANE.x0 + 0.3, b, K.stone, TRIM, true);
+  }
   function site() {
     eggChair(-3.2, 8.36, 2.9, 1); eggChair(-0.3, 8.36, 2.9, -1);
-    const g = GATE, drop = -ground(g.x - 1.5, (g.z0 + g.z1) / 2), n = Math.ceil(drop / 0.17), rise = drop / n, L = [];
-    for (let i = 0; i < n; i++) L.push([g.x - 0.32 * (i + 1), -drop - 0.4, g.z0, g.x - 0.32 * i, -rise * (i + 1) + 0.0, g.z1]);
-    L.pop(); // המדרגה האחרונה היא הקרקע
-    boxes(K.marble, TRIM, L);
-    g.steps = { n, rise, drop };
-    // קיר תומך מתחת לסף השער, ועמודים
-    boxes(K.stone, WALL, [[g.x - 0.02, -drop - 0.5, g.z0 - 0.1, g.x + 0.24, 0, g.z1 + 0.1], [g.x - 0.12, -drop - 0.4, g.z0 - 0.34, g.x + 0.24, 1.25, g.z0], [g.x - 0.12, -drop - 0.4, g.z1, g.x + 0.24, 1.25, g.z1 + 0.34]]);
-    boxes(K.plaster, TRIM, [[g.x - 0.17, 1.25, g.z0 - 0.39, g.x + 0.29, 1.32, g.z0 + 0.05], [g.x - 0.17, 1.25, g.z1 - 0.05, g.x + 0.29, 1.32, g.z1 + 0.39]]);
-    boxes(K.lamp, hex(0xfff2d8), [[g.x - 0.02, 1.32, g.z0 - 0.25, g.x + 0.14, 1.52, g.z0 - 0.09], [g.x - 0.02, 1.32, g.z1 + 0.09, g.x + 0.14, 1.52, g.z1 + 0.25]]);
-    // הרחבה הצפונית: מפלס 2.9, קיר עד הקרקע ומעקה אבן
-    const zN = -15.95, lo = Math.min(ground(-9.9, zN), ground(9, zN)) - 0.5;
-    boxes(K.paving, PAVE, [[-0.8, 2.6, zN, 8.95, 2.885, -10.3, 'top']]);
-    boxes(K.stone, WALL, [[-10.0, lo, zN - 0.12, 8.95, 3.75, zN + 0.12]]);
-    boxes(K.plaster, TRIM, [[-10.06, 3.75, zN - 0.17, 9.0, 3.82, zN + 0.17]]);
+    // החניה ולפניה הרחבה, בגובה הרחוב כמו במקור: פתוחות זו לזו ולכביש הגישה. ריצוף אבן, שפה, וקיר תומך בצדדים שבהם הקרקע נמוכה
+    const D = 2.885, A = APRON, L0 = LANE;
+    boxes(K.paving, PAVE, [[-0.8, 2.6, -16.3, 8.95, D, -10.3, 'top'], [A.x0, 2.5, -16.32, -0.8, D - 0.004, -15.9, 'top'], [8.95, 2.5, -16.32, 9.4, D, -9.9, 'top'], [A.x0 + 0.3, 2.5, A.z0 + 0.3, A.x1 - 0.3, D, -16.3, 'top']]);
+    const cw = 0.25, y1 = D + 0.1; // אבן שפה סביב הרחבה; פתוח לכניסה מהכביש
+    boxes(K.stone, WALL, [[A.x1 - cw, 1.5, A.z0, A.x1, y1, -16.3], [A.x0, 1.5, A.z0, A.x1 - cw, y1, A.z0 + cw], [A.x0, 1.5, L0.z + L0.hw, A.x0 + cw, y1, -16.3]]);
+    road();
     boxes(K.plaster, ROOF, [[-7.96, 2.84, 6.6, -5.1, 2.915, 7.12, 'top']]); // הגג הצר מעל קיר המטבח (במקור הוא פתוח)
-    for (const q of DRIVE) pave(...q);
   }
   const slim = (M) => { let i = 0; return concatOr(components(M).map((C) => { const A = axis(C), B = box(C); if (A.r < 0.02 && A.L < 1.3 && Math.abs(A.d[1]) > 0.9) return i++ % 3 ? null : prismRod(C, { ...A, r: A.r * 1.6 }); if (A.r < 0.05 && A.L > A.r * 6) return prismRod(C, A); if (Math.max(...B.s) < 0.2) return null; return simplify(C, 0.1, { nw: 0.002 }); }).filter(Boolean), M); };
 
-  // הגדר מול השער: מוטות בתחום הפתח נמחקים, והקורות מתקצרות
-  function gap(M) {
-    const a = GATE.z0 - 0.2, b = GATE.z1 + 0.3;
-    return concatOr(components(weld(M)).map((C) => { const B = box(C), z = B.c[2]; if (B.a[0] > -13 && B.b[2] < 6 && B.a[2] > -5.3 && B.s[2] < 0.6 && z > a && z < b) return null; if (B.s[2] > 3 && B.a[2] < a + 0.15 && B.b[2] > b && B.a[0] < -11) for (let i = 0; i < C.n; i++) if (C.pos[i * 3 + 2] < b) { const t = (b - C.pos[i * 3 + 2]) / B.s[2]; C.pos[i * 3 + 2] = b; C.pos[i * 3] += (B.a[0] - B.b[0]) * t; } return C; }).filter(Boolean), M);
-  }
   // הכנפיים של ארבע הדלתות החיצוניות. הכניסה והדלת לרחבה — כנפיים שנפתחות במשחק (doorleaf.js), והשתיים האחרות — עם החלונות (מוסתרות כשנמצאים בפנים)
   const LEAF = [[-7.86, 0.89, 0, 1], [-6.65, -8.75, 2.9, 1], [-4.08, 7.71, 2.9, 0], [-1.23, -9.54, 2.9, 0]];
   // הכנפיים של דלתות ההזזה (לחצר, ומחדר ההורים למרפסת) — גם הן עם החלונות
@@ -95,9 +86,7 @@ export function buildExt(src, texel, report, ground) {
   function one(layer, b, M) {
     const m = man.mats[b.m], t = m.maps && m.maps.map ? m.maps.map.t : null, T = t ? TEX[t] || 'plain' : null, nb = layer === 'neighbour', n0 = M.idx.length / 3;
     if (!n0) return;
-    if (layer === 'yard' && b.m === '45hsihkp614n') M = gap(M);
     if (layer === 'shell' || layer === 'first') { M = { ...M, pos: M.pos.slice() }; for (let i = 0; i < M.n; i++) { const [x, y, z] = [0, 1, 2].map((k) => M.pos[i * 3 + k]); if (x > -5.12 && x < 0.3 && z > 7 && z < 9 && y > 2.6 && y < 2.8) M.pos[i * 3 + 1] = 2.83; } } // תחתית המרפסת ירדה אל תוך פינת האוכל
-    if (layer === 'yard') M = concatOr(components(weld(M)).filter((C) => { const B = box(C); return !(B.a[2] > -0.2 && B.b[2] < 2.12 && B.a[0] > -12.4 && B.b[0] < -11.2 && B.a[1] > -1.6 && B.b[1] < 1.8); }), M); // קטע הקיר הנמוך שבמקום השער
     if (layer === 'yard') { M = { ...M, pos: M.pos.slice() }; for (let i = 0; i < M.n; i++) if (M.pos[i * 3] > 0 && M.pos[i * 3] < 0.16 && M.pos[i * 3 + 2] > 6.9) M.pos[i * 3] = 0.2; } // קיר הגבול חופף לקיר הפנימי של פינת האוכל
     M = weld(M);
     const before = near.length ? near.reduce((a, q) => a + q.idx.length / 3, 0) : 0, gb = glass.reduce((a, q) => a + q.idx.length / 3, 0);
@@ -173,7 +162,7 @@ export function buildExt(src, texel, report, ground) {
   for (let j = 0; j < near.length; j++) near[j] = concat(components(near[j]).map((C) => { const B = box(C); if (C.v_k[0] === K.leaf || Math.max(...B.s) > 3.2) return C; for (let i = 0; i < C.n; i++) { const N = [0, 1, 2].map((k) => C.nor[i * 3 + k]), o = openness(BV, [0, 1, 2].map((k) => C.pos[i * 3 + k]), N, 24, 1.6, 1), f = 0.5 + Math.round(5 * Math.min(1, o * 1.25)) * 0.1; for (let k = 0; k < 3; k++) C.col[i * 3 + k] *= f; } return C; }));
   // מרחוק: רק מה שנראה מ-150 מ' ומעלה — גופים גדולים, בפישוט גס
   const pickFar = (L, err) => L.flatMap((M) => components(M, 200).filter((C) => { const s = box(C).s.slice().sort((a, b) => b - a); return s[1] > 1.15 && s[0] > 1.8 && (M.v_k[0] !== K.leaf || s[0] > 1.5); }).map((C) => simplify(C, err, { nw: 0.002 })));
-  const N = concat(near), leaves = concat(near.filter((M) => M.v_k[0] === K.leaf)), big = pickFar(near.filter((M) => M.v_k[0] !== K.leaf), 0.25), G = pickFar(glass.filter((M) => M.v_k[0] === K.glass), 0.05);
+  const N = concat(near), leaves = concat(near.filter((M) => M.v_k[0] === K.leaf)), big = pickFar(near.filter((M) => M.v_k[0] !== K.leaf), 0.4), G = pickFar(glass.filter((M) => M.v_k[0] === K.glass), 0.05);
   const lv = []; for (let i = 0; i < leaves.idx.length; i += 6 * 36) lv.push(...leaves.idx.slice(i, i + 6)); // העץ: עלה אחד מ-36, מוגדל
   const O = compact({ ...leaves, idx: Uint32Array.from(lv) }); for (let i = 0; i < O.n; i += 3) { const c = [0, 1, 2].map((k) => (O.pos[i * 3 + k] + O.pos[i * 3 + 3 + k] + O.pos[i * 3 + 6 + k]) / 3); for (let v = i; v < i + 3; v++) for (let k = 0; k < 3; k++) O.pos[v * 3 + k] = c[k] + (O.pos[v * 3 + k] - c[k]) * 3; }
   return { near: N, glass: concat(glass), far: concat([...big, ...G, O]) };
