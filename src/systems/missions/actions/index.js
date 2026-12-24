@@ -3,12 +3,13 @@
 //   HOOKS    = { 'm07.s2': { enter(M,s,st,E), tick(M,s,st,E,dt), exit(M,s,st,E) }, '*': {…} } — תוספת לשלב קיים, לפי מזהה השלב;
 //              '*' רץ על כל שלב, לפני המפתח של השלב עצמו
 //   WORLD    = { init(ctx), tick(dt), dispose() } — תפאורה קבועה שקיימת גם בלי משימה. tick כל חצי שנייה; שגיאה מכבה רק את הקובץ שלה
+// סיפורי הצד: sidestories/act_*.js — אותו חוזה.
 // הקבצים של פרקים 5–6 כבדים ונטענים בעצלות (actions/stage.js) — לכן לא כאן.
 // הסדר — לפי שם הקובץ. ייצוא לא תקין או שם של סוג שכבר תפוס: אזהרה, והשאר נטענים.
 let mods = {};
 try {
   // vite מחליף את הקריאה הזאת בזמן הבנייה. ב-Node (בדיקות) אין import.meta.glob — נופלים ל-catch
-  mods = import.meta.glob(['./ch[1-4]*.js', './ch[7-8]*.js'], { eager: true });
+  mods = import.meta.glob(['./ch[1-4]*.js', './ch[7-8]*.js', '../sidestories/act_*.js'], { eager: true });
 } catch { mods = {}; }
 
 const warn = (t, e) => console.warn('missions/actions: ' + t + (e ? ' ' + (e.message || e) : ''));

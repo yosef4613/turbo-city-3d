@@ -37,10 +37,10 @@ export function buildHouse8(layout, cfg, ground, opt = {}) {
   // השביל מהרחוב והרחבה מול הבית
   const D = layout.drive;
   const drvCol = n >= 5 ? 0x8f8a82 : n >= 3 ? 0xb0a794 : 0x9d9688;
-  paveGrid(B, D.x0, D.z0, D.x1, D.z1, ground, drvCol, K.paving, 0.12, 0.9);
+  paveGrid(B, D.x0, D.z0, D.x1, D.z1, ground, drvCol, K.paving, 0.12, 0.9, null, null, D.edge);
   const ct = layout.court;
   paveGrid(B, ct.x0, ct.z0, ct.x1, ct.z1, ground, drvCol, K.paving, 0.12, 0.9);
-  for (const z of [D.z0 - 0.12, D.z1 + 0.12]) paveGrid(B, D.x0, z - 0.12, D.x1, z + 0.12, ground, C.stoneLight, K.stone, 0.14, 0.9);
+  for (const z of [D.z0 - 0.12, D.z1 + 0.12]) paveGrid(B, D.x0, z - 0.12, D.x1, z + 0.12, ground, C.stoneLight, K.stone, 0.14, 0.9, null, null, D.edge);
   // שביל להולכי רגל
   const W = layout.walk;
   for (let i = 1; i < W.length; i++) {
@@ -540,6 +540,6 @@ export function buildHouse8Far(layout, cfg, ground, bases) {
   for (const t of layout.trees) { const y = g(t.x, t.z); B.cyl(0.12 * t.s, 1.6 * t.s, t.x, y + 0.8 * t.s, t.z, C.trunk, K.wood, 4, false); B.cyl(1.2 * t.s, 1.7 * t.s, t.x, y + 2.4 * t.s, t.z, t.type === 'olive' ? C.olive : C.leaf, K.leaf, 6, true, 0.5 * t.s); }
   // הדשא והשביל (רשת גסה)
   paveGrid(B, cfg.lot.x0, cfg.lot.z0, cfg.lot.x1, cfg.lot.z1, ground, C.grass, K.grass, 0.04, 5.5, (x, z) => !inLot(cfg, x, z, -1));
-  paveGrid(B, layout.drive.x0, layout.drive.z0, layout.drive.x1, layout.drive.z1, ground, 0x9d9688, K.paving, 0.08, 4);
+  paveGrid(B, layout.drive.x0, layout.drive.z0, layout.drive.x1, layout.drive.z1, ground, 0x9d9688, K.paving, 0.08, 4, null, null, layout.drive.edge);
   return { main: B.build(), tris: B.tris };
 }

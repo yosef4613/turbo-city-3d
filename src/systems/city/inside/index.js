@@ -11,10 +11,11 @@ import { wearShopMenu } from '../../player/wardrobe_menu.js';
 import { createWalker } from './walker.js';
 import { crowdSteps } from './crowd.js';
 import { createDoors } from './doors.js';
+import { takeMaterial, giveMaterial } from '../../player/human_mat.js';
 import { createStreetDoor } from './doorway.js';
 import { seeThrough } from '../../../shared/see_through.js';
 import { walkDoor } from '../../../core/walkdoor.js';
-import { createInteriorLoader, settled, enterSay } from '../../../core/interior_loader.js';
+import { createInteriorLoader, settled, enterSay, runSteps, warmSteps } from '../../../core/interior_loader.js';
 import { nightFactor } from './material.js';
 import { skyColors } from '../airport/terminal/outside.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
@@ -208,7 +209,9 @@ export function createInside({ env, ctx, shops }) {
   }
 
   // ---------- פעולות ----------
-  function buy(shop, item, price) { if (call('economy', 'spend', price, 'shop:' + shop)) { bag.push({ shop, item, price }); toast(`קנית ${item} · ₪${price}`, 'shop'); ctx.emit('inside:bought', { shop, item, price }); return true; } toast(`אין מספיק כסף — ${item} עולה ₪${price}`, 'coin'); return false; }
+  const fishItem = (shop, item) => (/fishing$/.test(shop) ? call('fishing', 'shopItem', item) : null); // ציוד דיג: מה הוא עושה, ואם כבר יש או שאין מקום
+  const priced = (shop, it) => { const q = fishItem(shop, it[0]); return q && q.block ? `${it[0]} · ${q.note}` : `${it[0]} · ₪${it[1]}${q && q.note ? ` — ${q.note}` : ''}`; };
+  function buy(shop, item, price) { { const q = fishItem(shop, item); if (q && q.block) { toast(q.block === 'owned' ? `${item} — כבר בבעלותך` : `${item} — ${q.note}`, 'shop'); return false; } } if (call('economy', 'spend', price, 'shop:' + shop)) { bag.push({ shop, item, price }); toast(`קנית ${item} · ₪${price}`, 'shop'); ctx.emit('inside:bought', { shop, item, price }); return true; } toast(`אין מספיק כסף — ${item} עולה ₪${price}`, 'coin'); return false; }
   function skip(min, t) { const c = call('core', 'time') || {}; let h = (Number.isFinite(c.tod) ? c.tod : tod()) + min / 60, day = Number.isFinite(c.day) ? c.day : null; if (h >= 24) { h -= 24; if (day != null) day++; } if (day != null) call('core', 'setTime', h, day); else call('core', 'setTime', h); if (t) toast(t, 'clock'); }
   function sit(tag) { const st = T.walker.st, free = T.C.K.spots.filter((s) => s.kind === 'sit' && (!tag || s.tag === tag) && !T.crowd.people.some((p) => p.spot && Math.hypot(p.spot.x - s.x, p.spot.z - s.z) < 0.1)).sort((a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z))[0]; if (!free) return false; T.walker.place(free.x, free.z, free.yaw); T.walker.sit(true); return true; }
   const ACTS = {
@@ -220,7 +223,7 @@ export function createInside({ env, ctx, shops }) {
   };
   function actions(K, E, name, d) {
     const A = [];
-    for (const s of K.services) A.push({ id: s.id, x: s.x, z: s.z, r: s.r, text: E.service ? `${name} — לבחור` : `לקנות — ${name}`, menu: (page = 0) => shopMenu(E, name, d, page) });
+    for (const s of K.services) A.push({ id: s.id, x: s.x, z: s.z, r: s.r, text: E.service ? `${name} — לבחור` : `לקנות — ${name}`, menu: () => topMenu(E, name, d) });
     return A;
   }
   // חנות לבוש: קונים, יוסף לובש מיד, והמצלמה מראה אותו מלפנים. מספרה: יושבים בכיסא, עוברות כמה דקות, וקמים עם המראה החדש
@@ -232,10 +235,20 @@ export function createInside({ env, ctx, shops }) {
     } };
     return wearShopMenu(H, E.wear, name, rest.length ? [{ label: 'עוד בחנות', run: () => open(shopMenu({ ...E, wear: null, items: rest }, name, d)) }] : []);
   }
+  function fishStage() {
+    const s = T && T.C && T.C.K.services.find((q) => q.cx != null);
+    return s ? { group: T.group, x: s.cx, z: s.cz, y: 0, yaw: Math.atan2(s.x - s.cx, s.z - s.cz) } : null;
+  }
+  // חנות דיג: קודם למכור את הדגים מהצידנית (fishing/life) או לקנות ציוד
+  function topMenu(E, name, d) {
+    const fish = /^(coast)?fishing$/.test(d.brand) ? call('fishing', 'shopOptions', fishStage()) || [] : [];
+    if (!fish.length) return shopMenu(E, name, d);
+    return { title: name, opts: fish.concat([{ label: 'לקנות ציוד דיג', run: () => open(shopMenu(E, name, d)) }]) };
+  }
   function shopMenu(E, name, d, page = 0) {
     if (E.wear && (api('player') || {}).wardrobe) return wearMenu(E, name, d);
     const n = Math.ceil(E.items.length / PAGE), opts = [];
-    for (const it of E.items.slice(page * PAGE, page * PAGE + PAGE)) opts.push({ label: `${it[0]} · ₪${it[1]}`, run: () => { if (!buy(d.brand, it[0], it[1])) return; if (E.service) { sit('service'); skip(E.service, `${it[0]} — נראה מצוין! (עברו ${E.service} דקות)`); } else if (E.sit) open({ title: `${it[0]} — איפה?`, opts: [{ label: 'לשבת כאן (20 דקות)', run: () => { sit(); skip(20, 'בתיאבון!'); } }, { label: 'לקחת לדרך', run: () => toast('ארוז לדרך — בתיאבון', 'shop') }] }); } });
+    for (const it of E.items.slice(page * PAGE, page * PAGE + PAGE)) opts.push({ label: priced(d.brand, it), run: () => { if (!buy(d.brand, it[0], it[1])) return; if (E.service) { sit('service'); skip(E.service, `${it[0]} — נראה מצוין! (עברו ${E.service} דקות)`); } else if (E.sit) open({ title: `${it[0]} — איפה?`, opts: [{ label: 'לשבת כאן (20 דקות)', run: () => { sit(); skip(20, 'בתיאבון!'); } }, { label: 'לקחת לדרך', run: () => toast('ארוז לדרך — בתיאבון', 'shop') }] }); } });
     if (n > 1) opts.push({ label: 'עוד…', run: () => open(shopMenu(E, name, d, (page + 1) % n)) });
     for (const a of E.do || []) if (opts.length < 8) opts.push(ACTS[a]());
     if (d.biz && opts.length < 8) opts.push({ label: 'העסק עצמו — לקנות או לנהל', run: () => call('ui', 'openPhone', 'business') });
@@ -272,8 +285,17 @@ export function createInside({ env, ctx, shops }) {
     U.uNight.value = nf; U.uSkyC.value.copy(c.horizon).lerp(c.zenith, 0.4); U.uTime.value = ctx.clock ? ctx.clock.t : 0;
     T.hemi.intensity = 1.5 - 0.35 * nf; T.sun.intensity = 1.1 - 0.4 * nf;
   }
+  // החומרים של כל החנויות והקניון (insideMats) ושל האנשים שבתוכם: הציור הראשון של תוכנית עוצר את הכרטיס (inside: ‏240–400 מ"ש, גם אחרי isReady).
+  // לכן הוא קורה פעם אחת מאחורי מסך הטעינה, על משולש אחד מכל סוג, מול אותם אורות; בהליכה הראשונה אל חנות התוכניות כבר שם
+  function firstDraw() {
+    const g = new THREE.Group(), M = insideMats(), sun = new THREE.DirectionalLight(0xffffff, 1), hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1), drs = createDoors([{ x: 0, z: 0, w: 1, h: 2, axis: 'x' }], M.glass), hm = takeMaterial();
+    const tri = (o) => { const q = new THREE.BufferGeometry(); for (const k in o) q.setAttribute(k, new THREE.BufferAttribute(new o[k][0](3 * o[k][1]), o[k][1], !!o[k][2])); q.setIndex([0, 1, 2]); return q; }, F = Float32Array, B = Int8Array, U = Uint8Array;
+    const kit = tri({ position: [F, 3], normal: [B, 4, 1], color: [U, 4, 1], aK: [U, 4], uv: [Uint16Array, 2, 1] }), hg = tri({ position: [F, 3], normal: [B, 4, 1], color: [Uint16Array, 4, 1], uv: [F, 2], aK: [U, 4], skinIndex: [U, 4], skinWeight: [Uint16Array, 4, 1] }), man = new THREE.SkinnedMesh(hg, hm), bone = new THREE.Bone(); man.add(bone); man.bind(new THREE.Skeleton([bone]));
+    g.add(new THREE.Mesh(kit, M.mat), new THREE.Mesh(kit, M.glass), ...drs.meshes, man, hemi, sun, sun.target); g.traverse((q) => { q.layers.set(INSIDE_LAYER); if (q.isMesh) { q.castShadow = q.receiveShadow = false; q.userData.shadow = false; q.userData.tcShadowSet = true; } }); g.updateMatrixWorld(true);
+    return runSteps(warmSteps(ctx, g, { layer: INSIDE_LAYER })).finally(() => { kit.dispose(); hg.dispose(); man.skeleton.dispose(); giveMaterial(hm); }); // drs נשאר: החומר שלו מחזיק את התוכנית של המסגרות
+  }
   return {
-    prewarm() { try { doors(); if (DOORS && DOORS.length) taken(DOORS[0]); } catch (e) { ctx.warn('הדלתות: ' + (e && e.message)); } }, // הרשימה (~20 מ"ש) נבנית מאחורי מסך הטעינה, ולא בצעד הראשון של המשחק
+    prewarm() { if (!ctx.sync) firstDraw().catch((e) => ctx.warn('חימום החנויות: ' + (e && e.message))); try { doors(); if (DOORS && DOORS.length) taken(DOORS[0]); } catch (e) { ctx.warn('הדלתות: ' + (e && e.message)); } }, // הרשימה (~20 מ"ש) נבנית מאחורי מסך הטעינה, ולא בצעד הראשון של המשחק
     step(dt) { try { if (state === 'out') stepOut(dt); else if (state === 'in' && T) stepIn(dt); } catch (e) { ctx.warn('העסק: ' + (e && e.message)); } },
     frame() { const n = performance.now(), dt = Math.min(0.1, (n - lastT) / 1000); lastT = n; if (state === 'in' && T) { try { frameIn(dt); } catch (e) { ctx.warn('העסק: ' + (e && e.message)); } } },
     api: {

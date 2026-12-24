@@ -301,8 +301,7 @@ export default function create() {
         if (world.palm) masks.addBuilt(PALM_POLYS); // אי הדקל: בלי שיחים ודשא של השטח (הקרקע שלו — רשת משלה); העצים מהרשימה נשארים
         try { for (const poly of planParks(world).keepOut) masks.addKeepOut(poly); } catch (e) { ctx.warn('world: הפארקים לא תוכננו — ' + (e && e.message)); } // (r4-gfx-nature) שבילים, אגמים ומתקנים בפארקים
         try {
-          const [hc, hm] = await Promise.all([ctx.data.json('home/home.json'), ctx.data.json('home/model.json')]);
-          for (const poly of homeKeepOut(hc, hm)) masks.addKeepOut(poly);
+          for (const poly of homeKeepOut(await ctx.data.json('home/home.json'))) masks.addKeepOut(poly);
         } catch (e) { /* בלי נתוני הבית — בלי מגרש */ }
         try { for (const poly of growthKeepOut(await ctx.data.json('garage/growth.json'))) masks.addKeepOut(poly); } catch (e) { /* בלי נתוני המוסך */ }
         try {
@@ -319,7 +318,7 @@ export default function create() {
       material = createGroundMaterial(masks, await takePrebuilt('world.ground')); // הפיקסלים של הטקסטורות — מה-Worker
       await breathe();
       // ?test&budget (r3-perf3): ctx.sync=false — Workers ותקציבים כמו במשחק (בבדיקה רגילה — הכול מיד, כמו קודם)
-      terrain = createTerrainTiles({ material, masks, test: ctx.sync ?? ctx.test, log: ctx.log });
+      terrain = createTerrainTiles({ material, masks, test: ctx.sync ?? ctx.test, log: ctx.log, occluder: () => { const c = ctx.api('city'); return (c.occluder && c.occluder()) || null; } });
       root.add(terrain.group);
       water = createBasicWater({ coastTex: material.userData.uniforms.tMaskC.value });
       root.add(water.group);

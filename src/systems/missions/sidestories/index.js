@@ -1,0 +1,121 @@
+// מנוע סיפורי הצד: אילו סיפורים פתוחים, איך הם פוגשים את השחקן ברחוב, השהיה והמשך, והסימנים שנשארים בעולם.
+// הסיפור עצמו רץ כמשימה רגילה (engine.js): שלבים, סצנות, פעולות, נקודות ביניים ושמירה. המבנה של קובץ: data/story/side/README.md.
+//
+// איך סיפור מתחיל (start.hook) — בלי תפריט:
+//   · דמות (char) שעומדת ב-at, מנופפת וקוראת ליוסף (shout) כשהוא עובר; ניגשים אליה ברגל — והסיפור מתחיל. G — גם מהרכב
+//   · חפץ (prop) שמונח ב-at וזוהר קצת; ניגשים — ומתחיל
+//   · בלי hook — רק הסימון במפה והטלפון ("צוות טורבו")
+// סיפור שמשהים (G פעמיים, או משימה אחרת) — המקום בסיפור נשמר, והסמן עובר לשלב שבו עצרו. כמה סיפורים יכולים להיות פתוחים יחד.
+import { condOk } from './cond.js';
+import { createSideWorld, fixedSpot } from './world.js';
+import { makeProp } from '../actions/props.js';
+import { here } from '../actions/kit.js';
+import { REAL as K } from '../actions/real.js';
+
+export const OPEN_MAX = 4; // כמה סיפורי צד מסומנים יחד במפה
+const SHOW = 80, HIDE = 110, MEET = 2.9;
+
+export function createSideStories(E, defs, h) {
+  // h: { isDone(id), resumeAt(id) → אינדקס | null, active() → {id,index}|null, calm() → '' | סיבה, start(id), talking(), tod() }
+  const world = createSideWorld(E, defs, { active: h.active, talking: h.talking });
+  let shown = null; // { id, char?, prop?, pt, waveT, shouted, armed }
+  let t = 0, acc = 0;
+  const spots = new Map(); // id → המקום של ההתחלה
+
+  const hoursOk = (d) => { const q = d.start.hours; if (!q) return true; const x = h.tod(); return q[0] <= q[1] ? x >= q[0] && x < q[1] : x >= q[0] || x < q[1]; };
+  const open = (d) => !h.isDone(d.id) && (d.start.after || []).every((a) => h.isDone(a)) && condOk(d.start.if) && (h.resumeAt(d.id) != null || hoursOk(d));
+  const startSpot = (d) => { if (!spots.has(d.id)) spots.set(d.id, fixedSpot(E, d.start.at)); return spots.get(d.id); };
+  // המקום של שלב: שם ממשיכים סיפור שהושהה
+  const stepAt = (d, i) => { for (let k = i; k < d.steps.length; k++) { const s = d.steps[k], a = s.at || s.poi || s.pickup || (s.options && s.options[0].at); if (a) return a; } return d.start.at; };
+
+  function offers(max = OPEN_MAX) {
+    const p = E.pos(), out = [];
+    for (const d of defs) {
+      if (!open(d)) continue;
+      const i = h.resumeAt(d.id), at = i != null ? stepAt(d, i) : d.start.at, q = typeof at === 'string' ? E.place(at, 'road') : at;
+      if (!q || !Number.isFinite(q.x)) continue;
+      out.push({ d, at, resume: i != null, dist: Math.hypot(q.x - p.x, q.z - p.z) - (i != null ? 5000 : 0) }); // מה שכבר התחילו — קודם
+    }
+    out.sort((a, b) => a.dist - b.dist);
+    // מי שעומדים מולו לא נעלם מהרשימה כשסיפור אחר מתקרב
+    return out.slice(0, max).map((o) => ({ id: o.d.id, kind: 'side', at: o.at, resume: o.resume, def: () => o.d }));
+  }
+
+  function hide() {
+    const s = shown;
+    shown = null;
+    if (!s) return;
+    if (s.char && s.mine) { const N = K.npcOf(E); if (N && !(N.conversing && N.conversing())) N.despawn(s.char); }
+    if (s.prop) { const R = E.api('render'); if (R && R.remove) R.remove(s.prop.group); s.prop.dispose(); }
+  }
+  function show(d) {
+    const pt = startSpot(d), k = d.start.hook;
+    if (!pt || !k) return;
+    if (k.char) {
+      const N = K.npcOf(E), look = N && N.lookOf(k.char);
+      if (!look) return;
+      const had = N.get(k.char);
+      if (!had && !N.spawn(k.char, { x: pt.x, y: pt.room ? pt.y : undefined, z: pt.z, heading: pt.h, look })) return;
+      shown = { id: d.id, d, char: k.char, mine: !had, pt, waveT: 0, armed: true };
+    } else if (k.prop) {
+      const p = makeProp(k.prop.kind || 'parcel', { ...k.prop, ...K.propOpts(k.prop) });
+      p.group.position.set(pt.x, pt.y + (k.up || 0), pt.z); p.group.rotation.set(0, -pt.h + Math.PI, 0);
+      const R = E.api('render'); if (R && R.add) R.add(p.group);
+      shown = { id: d.id, d, prop: p, pt, waveT: 0, armed: true };
+    }
+    // נטענו או קפצו ממש לתוך המקום — לא מתחילים עד שמתרחקים קצת וחוזרים
+    if (shown && Math.hypot(here(E).x - pt.x, here(E).z - pt.z) < MEET + 1) shown.armed = false;
+  }
+  function hookTick(dt) {
+    const p = here(E), busy = h.active();
+    if (shown) {
+      const s = shown, d = Math.hypot(p.x - s.pt.x, p.z - s.pt.z);
+      if (busy) { if (busy.id === s.id) { s.mine = false; if (s.prop) hide(); shown = null; } else if (d > 25) hide(); return; } // הסיפור שלה התחיל — הדמות עוברת לשלב
+      if (d > HIDE || !open(s.d) || h.resumeAt(s.id) != null) { hide(); return; }
+      if (d > MEET + 3) s.armed = true;
+      const N = s.char ? K.npcOf(E) : null, calm = !h.calm() && !h.talking();
+      if (s.char && N) {
+        const g = N.get(s.char);
+        if (!g) { shown = null; return; }
+        if (d < 30) N.lookAt(s.char, p.x, p.y + 1.6, p.z);
+        if ((s.waveT -= dt) <= 0 && d < 45 && d > 4) { s.waveT = 6; N.wave(s.char, true); s.waveOff = 2.2; }
+        if (s.waveOff > 0 && (s.waveOff -= dt) <= 0) N.wave(s.char, false);
+        const k = s.d.start.hook, r = p.vid ? 24 : 15;
+        if (k.shout && !s.shouted && calm && d < r && (!p.vid || p.kmh < 40)) { s.shouted = true; E.sayRaw('ss-hook', { kind: 'scene', lines: [].concat(k.shout) }); }
+      } else if (s.prop) s.prop.glow(0.35 + 0.35 * Math.sin(t * 3));
+      if (s.armed && calm && !p.vid && d < MEET && Math.abs(p.y - s.pt.y) < 2.5) { s.armed = false; h.start(s.id); }
+      return;
+    }
+    if (busy) return;
+    let best = null, bd = SHOW;
+    for (const d of defs) {
+      if (!d.start.hook || !open(d) || h.resumeAt(d.id) != null) continue;
+      const q = startSpot(d); if (!q) continue;
+      const x = Math.hypot(p.x - q.x, p.z - q.z);
+      if (x < bd) { bd = x; best = d; }
+    }
+    if (best) show(best);
+  }
+
+  return {
+    defs, offers, world,
+    isOpen: (id) => { const d = defs.find((x) => x.id === id); return !!d && open(d); },
+    tick(dt) {
+      t += dt;
+      world.tick(dt);
+      if ((acc += dt) < 0.1) return;
+      const s = acc; acc = 0;
+      hookTick(s);
+    },
+    reset() { hide(); world.reset(); spots.clear(); },
+    // לבדיקות
+    spot: (id) => { const d = defs.find((x) => x.id === id); return d ? startSpot(d) : null; }, mark: (k) => world.spot(k),
+    state: () => ({ hook: shown ? { id: shown.id, char: shown.char || null, x: shown.pt.x, z: shown.pt.z, shouted: !!shown.shouted } : null, open: defs.filter(open).map((d) => d.id), world: world.list() }),
+  };
+}
+
+// הפרס של הסיפור לפי מה שהשחקן בחר: rewards: [{ if, money, unlock }] — הראשון שמתקיים; אחרת reward
+export function rewardOf(def) {
+  const r = (def.rewards || []).find((x) => condOk(x.if));
+  return r ? { ...(def.reward || {}), ...r, if: undefined } : { ...(def.reward || {}) };
+}

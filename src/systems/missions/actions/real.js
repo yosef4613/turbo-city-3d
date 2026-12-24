@@ -425,12 +425,15 @@ function isBoat(E, vid) {
 function cargoVid(E, st) {
   const c = CUR;
   const V = E.api('vehicles');
-  if (st.vid && V.get(st.vid)) return st.vid;
+  if (st.vid && V.get(st.vid) && V.get(st.vid).driver !== 'ai') return st.vid;
   const p = E.pos();
   if (p.vid) return p.vid;
-  if (c && c.vid && V.get(c.vid)) return c.vid;
+  if (c && c.vid && V.get(c.vid) && V.get(c.vid).driver !== 'ai') return c.vid;
   // הרכב הקרוב (אחרי שיחה ברגל — m18: ההוכחות מיעקב אל הרכב שחונה בשער)
-  const near = V.nearest ? V.nearest(p.x, p.z, 45, (v) => !isBoat(E, v.id) && !(E.isTrafficAi && E.isTrafficAi(v.id))) : null;
+  // קודם הרכב שיוסף בא איתו; אחרת רכב עומד בלי נהג — לא מכונית של התנועה, שנוסעת עם הסמן
+  const free = (v) => !isBoat(E, v.id) && v.driver !== 'ai' && Math.abs(v.speed || 0) < 1 && !(E.isTrafficAi && E.isTrafficAi(v.id));
+  const P = E.api('player'), last = P.lastVehicle && P.lastVehicle(), my = last && V.get(last);
+  const near = my && free(my) && D(p, my) < 200 ? last : V.nearest ? V.nearest(p.x, p.z, 45, free) : null;
   if (near) { st.vid = near; return near; }
   // חנו רחוק יותר (r5: m05, 60 מ' מהקניון): הרכב האחרון של השחקן. בלי זה "F — העמס לרכב" בלי חץ ובלי שום תגובה
   const l = E.lastCar ? E.lastCar() : null, lv = l && V.get(l);
@@ -767,7 +770,7 @@ function holdTick(M, s, st, E, dt, near, o) {
       const cam = (k, b) => ({ x: mx + sx * d * k - fwdX(h) * b, y: my + 0.9, z: mz + sz * d * k - fwdZ(h) * b });
       // בתוך חדר — מעל הכתף (משם באנו, אז אין שם קיר)
       const q = inRoom(E) ? { x: pp.x - fwdX(h) * 0.95 + sx * 0.6, y: gy + 1.85, z: pp.z - fwdZ(h) * 0.95 + sz * 0.6 } : clearCam(E, { x: mx, y: my, z: mz }, [cam(1, 1.2), cam(-1, 1.2), cam(0.55, 2.4), cam(-0.55, 2.4)]);
-      if (P.cameraCut) P.cameraCut({ x: q.x, y: q.y, z: q.z, lx: mx, ly: my, lz: mz, duration: o.seconds + 0.8, then: 'back', fov: 50 });
+      if (P.cameraCut) P.cameraCut({ x: q.x, y: q.y, z: q.z, lx: mx, ly: my, lz: mz, duration: o.seconds + 0.8, then: 'back', fov: 50, blend: 0 }); // חיתוך ישר: במעבר חלק המצלמה עוברת דרך העורף (m03)
     }
     if (o.onStart) o.onStart();
   }

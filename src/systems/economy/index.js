@@ -3,7 +3,7 @@
 // 10 העסקים (קופה שמתמלאת לפי שעת משחק ונאספת), 5 העבודות (שכר לפי מרחק/זמן/מקום, XP ודרגות), פתיחת יכולות לפי הסיפור.
 // לא נוגעת ב-DOM: המסך של המוסך הוא של ui (אפליקציית המוסך בטלפון) — כאן הנתונים (garageView) והפעולות.
 // התצוגה לפני קנייה: רכב תצוגה על "במה מסתובבת" מול המוסך (vehicles.spawn + teleport) ומצלמה עליו (player.cameraCut).
-import { PARTS, MAX_LEVEL, quoteJob, rankInfo, repairPrice, tillAfter, partEffect, statBars, damage01 } from './model.js';
+import { PARTS, MAX_LEVEL, quoteJob, rankInfo, repairPrice, tillAfter, partEffect, statBars, damage01, storyXp } from './model.js';
 import { createShowroom } from './showroom.js';
 import { createDemo } from './demo.js';
 
@@ -495,7 +495,7 @@ export default function create() {
     // r7-hud: הדרגה הכללית לתצוגה (קריאה בלבד) — סכום ה-XP של כל העבודות, על אותה טבלת דרגות.
     // {xp, rank, name, lo (ה-XP בתחילת הדרגה), next (לדרגה הבאה, או null), progress 0..1, max (מספר הדרגות)}
     career() {
-      let xp = 0;
+      let xp = storyXp(done, storyMap); // הסיפור (model.js) + כל העבודות
       for (const s of Object.values(jobs)) xp += s.xp || 0;
       const r = rankInfo(xp, cfg.jobs.ranks);
       return { xp: r.xp, rank: r.rank, name: r.name, lo: cfg.jobs.ranks.xp[r.rank - 1] || 0, next: r.next, progress: Math.round(r.progress * 1000) / 1000, max: cfg.jobs.ranks.xp.length };
@@ -587,6 +587,8 @@ export default function create() {
       ctx.on('clock:hour', onHour);
       ctx.on('mission:completed', onMissionCompleted);
       ctx.on('job:completed', onJobCompleted);
+      // דיג: ניסיון (XP) לכל תפיסה, בקצב של עבודה רגילה ולא לפי הכסף — אחרת דג יקר פותח נכסים מהר מדי. המספר מ-fishing (gear.json · pay.xp)
+      ctx.on('fishing:landed', (e) => { if (e && e.xp > 0) { const s = jobState('fishing'); s.count++; s.xp += e.xp; } });
       ctx.on('story:chapter', (e) => { if (e && Number.isFinite(e.chapter)) chapter = Math.max(chapter, Math.min(6, e.chapter)); });
       ctx.on('player:poi-enter', (e) => { if (e && e.poi === cfg.vehicles.spot.poi) { garage.at = true; } });
       ctx.on('player:poi-leave', (e) => {
