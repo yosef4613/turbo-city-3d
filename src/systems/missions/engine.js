@@ -1012,15 +1012,36 @@ export function createEngine(ctx, story, acts) {
     }
     return parkBy({ x: base.x - Math.sin(h) * 14, z: base.z + Math.cos(h) * 14 });
   }
-  // רכב של משימה עומד להופיע ב-at: רכב ריק שכבר עומד שם (של השחקן, משמירה) זז לחניה פנויה — לא שני רכבים זה בתוך זה
+  // רכב של משימה עומד להופיע בדיוק ב-at: רכב ריק שכבר עומד שם (של השחקן, משמירה) זז לחניה פנויה — לא שני רכבים זה בתוך זה.
+  // רכב שהשחקן או נוסע יושבים בו לא זז אף פעם; ורכב שהשחקן רואה מקרוב זז רק מאחורי החשכה קצרה
+  const SEEN_R = 70;
+  function occupied(u) {
+    if ((u.driver && u.driver !== 'none') || u.id === readPos().vid) return true;
+    const N = npcApi();
+    if (N && N.riding) for (const id of N.list()) { const r = N.riding(id); if (r && r.vid === u.id) return true; }
+    return false;
+  }
+  function seen(u) {
+    const p = readPos();
+    if (cutting || (api('ui').faded && api('ui').faded()) || Math.hypot(u.x - p.x, u.z - p.z) > SEEN_R) return false;
+    const cam = api('render').camera && api('render').camera();
+    if (!cam) return false;
+    const e = cam.matrixWorld.elements, dx = u.x - e[12], dz = u.z - e[14], d = Math.hypot(dx, dz) || 1, l = Math.hypot(e[8], e[10]) || 1;
+    return d < 6 || (-dx * e[8] - dz * e[10]) / d / l > 0.45;
+  }
   function makeRoom(at, keep) {
     const V = api('vehicles'), own = new Set(M ? Object.values(M.vehicles) : []);
+    let dark = false;
     for (const u of V.list()) {
-      if (u.id === keep || own.has(u.id) || (u.driver && u.driver !== 'none') || Math.hypot(u.x - at.x, u.z - at.z) > 6) continue;
+      if (u.id === keep || own.has(u.id) || Math.hypot(u.x - at.x, u.z - at.z) > 6 || occupied(u)) continue;
+      if (!dark && seen(u)) { dark = true; api('ui').fade(true, 0); }
       const pose = freePark(at, V.list().filter((b) => b.id !== u.id).concat([at, readPos()]));
       V.teleport(u.id, pose); clearParking([pose], 5);
     }
+    if (dark) undark = 0.35; // נפתח בצעד מאוחר יותר (darkTick): החשכה ופתיחה באותו צעד לא מצוירות בכלל
   }
+  let undark = 0;
+  function darkTick(dt) { if (undark > 0 && (undark -= dt) <= 0) { undark = 0; if (!cutting) api('ui').fade(false, 420); } }
   function bringCar(vid, q, def) {
     let v = vehicle(vid);
     const busy = []; // לאורך הכביש שמול המקום (הכיוון של המקום עצמו — אל הרחוב)
@@ -1439,8 +1460,21 @@ export function createEngine(ctx, story, acts) {
 
   // ---------- G / F (פעולה במשימה — F, כמו במשחק הקודם; E — רכב) ----------
   let cancelAsk = null; // {m, t} — G ראשון בעבודה
-  // שיחה של הסיפור שמחכה מול עבודה שהסמן שלה כאן: בזמן הצלצול — השיחה, ואחריו — העבודה שעומדים בה. ההנחיה על המסך לפי אותו סדר
+  // G על סמן של עבודה כשהסיפור מחכה: הסיפור קודם (מצלצל, שיחה שלא נענתה), והעבודה — ב-G שוב תוך SWAP_S, או מהטלפון.
+  // הסיפור ממשיך עוד רגע (עד SOON_S): G ראשון רק מודיע, G שוב מתחיל את העבודה. סיפור שהופסק באמצע (resume) — העבודה שעומדים בה קודם.
+  // ההנחיה על המסך (checkPrompt) לפי אותו סדר
+  const SWAP_S = 4, SOON_S = 12;
+  let jobAsk = null; // {id, t, m} — העבודה שמחכה ל-G שוב; m — המשימה שהתחילה במקומה (או null — הסיפור עוד לא התחיל)
+  const callFirst = () => storyAvail.find((a) => !a.at && a.kind === 'story' && !a.resume) || null;
+  function storySoon() { if (!flowOn) return null; const n = storyNext(); return n && n.state === 'soon' && n.inSec <= SOON_S ? n : null; }
+  const startOffer = (o) => start(o.id, o.def && !defs.has(o.id) ? { def: o.def } : {});
   function pressG() {
+    if (M && jobAsk && jobAsk.m === M && t - jobAsk.t > 0.5 && t - jobAsk.t < SWAP_S) {
+      const id = jobAsk.id; jobAsk = null;
+      abort(true); refreshAvailability();
+      const o = offers.find((x) => x.id === id);
+      return o ? startOffer(o) : false;
+    }
     if (M) {
       const H = HANDLERS[M.step && M.step.type] || {};
       if (H.skip && M.step.skippable && H.skip(M, M.step, M.st, E)) return true;
@@ -1465,7 +1499,7 @@ export function createEngine(ctx, story, acts) {
     }
     if (retry) return doRetry();
     const p = readPos();
-    // הסדר: סמן של הסיפור כאן → שיחה של הסיפור שמצלצלת → עבודה/מירוץ שהסמן שלהם כאן → שיחה שמחכה.
+    // הסדר: סמן של הסיפור כאן → שיחה של הסיפור (גם אחרי שלא נענתה) → עבודה/מירוץ שהסמן שלהם כאן → סיפור שהופסק באמצע.
     const nearest = (list) => {
       let best = null, bd = Infinity;
       for (const a of list) {
@@ -1479,8 +1513,23 @@ export function createEngine(ctx, story, acts) {
     if (story) return start(story.id);
     const call = storyAvail.find((a) => !a.at);
     const best = nearest(offers);
-    if (call && (!best || flow.ringing())) return start(call.id);
-    if (best) return start(best.id, best.def && !defs.has(best.id) ? { def: best.def } : {});
+    const first = callFirst();
+    if (first && best) {
+      const ok = start(first.id);
+      if (ok && M) { jobAsk = { id: best.id, t, m: M }; comms.flash(`ממשיכים את הסיפור · G שוב — ${best.def.title}`, SWAP_S * 1000); }
+      return ok;
+    }
+    if (call && !best) return start(call.id);
+    if (best) {
+      const soon = storySoon();
+      if (soon && !(jobAsk && !jobAsk.m && jobAsk.id === best.id && t - jobAsk.t < SWAP_S)) {
+        jobAsk = { id: best.id, t, m: null };
+        promptNear = null; checkPrompt(p); // השורה הקבועה מתחלפת מיד: "G שוב — …"
+        return false;
+      }
+      jobAsk = null;
+      return startOffer(best);
+    }
     // אין כאן משימה — אומרים מה הבא בסיפור (ולמשימה עם מקום: יעד GPS אל נקודת ההתחלה). בקשת הבעלים: "G אומר שאין כלום"
     const n = storyNext();
     if (n) {
@@ -1517,9 +1566,13 @@ export function createEngine(ctx, story, acts) {
     const callWaiting = storyAvail.some((a) => !a.at);
     for (const a of [...storyAvail, ...(callWaiting && flow.ringing() ? [] : offers)]) if (a.at && (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2 <= startR2(a, env())) { near = a; break; }
     // הנחיה קבועה כל עוד עומדים בנקודה (ברכב או ברגל) — לא הודעה חולפת שקל לפספס
-    if (near && promptNear !== near.id) {
-      promptNear = near.id;
-      api('ui').showObjective(`לחץ G — ${near.resume && near.kind === 'side' ? 'להמשיך: ' : ''}${near.def.title}`);
+    // על סמן של עבודה כשהסיפור מחכה — ההנחיה אומרת מה G באמת יעשה (pressG)
+    const offer = near && offers.includes(near), first = offer ? callFirst() : null, soon = offer && !first ? storySoon() : null;
+    const again = !!(soon && jobAsk && !jobAsk.m && jobAsk.id === near.id && t - jobAsk.t < SWAP_S);
+    const pk = near ? near.id + (first ? '>' + first.id : soon ? '~' + soon.id + (again ? '!' : '') : '') : null;
+    if (near && promptNear !== pk) {
+      promptNear = pk;
+      api('ui').showObjective(first ? `לחץ G — ממשיכים את הסיפור: ${first.def.title}` : again ? `הסיפור ממשיך עוד רגע · G שוב — ${near.def.title}` : soon ? `הסיפור ממשיך עוד רגע: ${soon.title}` : `לחץ G — ${near.resume && near.kind === 'side' ? 'להמשיך: ' : ''}${near.def.title}`);
     } else if (!near && callWaiting) {
       // CH1-12: שיחה של הסיפור מחכה — הנחיה קבועה על המסך, לא רק הודעה חולפת
       const c = storyAvail.find((a) => !a.at);
@@ -1569,7 +1622,7 @@ export function createEngine(ctx, story, acts) {
     crewSafe(() => crew.tick(dt, p));
     npcTick();
     lapseTick(dt);
-    cutTick(dt);
+    cutTick(dt); darkTick(dt);
     laterTick(dt);
     if (flowOn && !cutting) { flow.tick(dt); goalsT += dt; if (goalsT >= 0.25) { goals.tick(goalsT); goalsT = 0; } }
     retryTick(p);

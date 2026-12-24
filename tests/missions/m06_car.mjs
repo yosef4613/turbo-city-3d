@@ -27,6 +27,34 @@ try {
       }, type);
       ok(`${type} עומד על המקום: זז הצידה`, r.why || (r.car && r.d >= 6), JSON.stringify(r));
     }
+    // שתי הדרישות: רכב עם נוסע לא זז, ורכב שרואים מקרוב זז רק מאחורי החשכה
+    const q = await page.evaluate(() => {
+      const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), N = T.api('npc'), U = T.api('ui'), out = {};
+      const at = { x: 1404, z: 2181.3 }, set = (rider) => {
+        if (M.active()) M.abort(); T.step(60); P.teleport(1404, 2191, 0); const v = V.spawn('minivan', { x: at.x + 1, z: at.z, heading: -1.6 }, { driver: 'none' }); T.step(40);
+        if (rider) { N.spawn('nahum', { x: at.x, z: at.z + 3, heading: 0 }); T.step(5); N.board('nahum', { vid: v, seat: ['front'], instant: true }); T.step(200); }
+        return v;
+      };
+      const v1 = set(true), r = N.riding('nahum'); out.rides = !!(r && r.vid === v1);
+      M.start('m06', { force: true }); T.step(30); { const g = V.get(v1); out.rider = +Math.hypot(g.x - at.x - 1, g.z - at.z).toFixed(1); } M.abort(); N.despawn('nahum'); V.despawn(v1); T.step(60);
+      const v2 = set(false), g0 = V.get(v2); let dark = null, prev = { x: g0.x, z: g0.z };
+      M.start('m06', { force: true });
+      for (let k = 0; k < 120; k++) { T.step(1); const g = V.get(v2); if (Math.hypot(g.x - prev.x, g.z - prev.z) > 3) { dark = U.faded(); break; } prev = { x: g.x, z: g.z }; }
+      { const g = V.get(v2); out.moved = +Math.hypot(g.x - at.x, g.z - at.z).toFixed(1); } out.dark = dark; T.step(60); out.back = !U.faded(); M.abort(); V.despawn(v2);
+      return out;
+    });
+    // רכב תפקיד רגיל (הרכב של שוקי בקו הזינוק) מופיע בשוליים: המקום תפוס — הוא מופיע על ידו, והרכב שעמד שם לא זז
+    const w = await page.evaluate(() => {
+      const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), S = { x: 960, z: 2227 };
+      const near = (skip) => V.list().filter((v) => v.id !== skip && v.driver === 'none' && Math.hypot(v.x - S.x, v.z - S.z) < 45).sort((a, b) => Math.hypot(a.x - S.x, a.z - S.z) - Math.hypot(b.x - S.x, b.z - S.z))[0];
+      const go = () => { if (M.active()) M.abort(); T.step(60); if (P.vehicle()) { P.exit(); T.step(60); } P.teleport(S.x + 25, S.z, 0); T.step(30); for (let q; (q = near()); ) V.despawn(q.id); };
+      go(); M.start('m06', { force: true, from: 1 }); T.step(5); const t0 = near(); if (!t0) return { why: 'אין רכב תפקיד' };
+      const at = { x: t0.x, z: t0.z, heading: t0.heading }; go(); const b = V.spawn('minivan', at, { driver: 'none' }); T.step(30); const b0 = V.get(b);
+      M.start('m06', { force: true, from: 1 }); T.step(5); const t1 = near(b), b1 = V.get(b); const o = { at: [Math.round(at.x), Math.round(at.z)], d: t1 && +Math.hypot(t1.x - b1.x, t1.z - b1.z).toFixed(1), stay: +Math.hypot(b1.x - b0.x, b1.z - b0.z).toFixed(2) }; M.abort(); V.despawn(b); return o;
+    });
+    ok('רכב תפקיד מופיע על מקום פנוי, והחונה לא זז', w.d >= 5.3 && w.stay < 0.5, JSON.stringify(w));
+    ok('רכב עם נוסע לא זז', q.rides && q.rider < 2.6, JSON.stringify(q));
+    ok('רכב שרואים מקרוב זז רק מאחורי החשכה, והמסך חוזר', q.moved >= 6 && q.dark !== false && q.back, JSON.stringify(q));
     await page.close();
   }
   for (const type of ['minivan', 'muscle', 'oldpickup']) {

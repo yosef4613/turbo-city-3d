@@ -1141,7 +1141,7 @@ export default function createPlayer() {
         }
         if (controlEnabled && use && st0 === 'foot') {
           const id = V().nearest(foot.x, foot.z, ENTER_RADIUS, (v) => (v.driver === 'none' || v.driver === 'ai') && !(V().isLocked && V().isLocked(v.id)));
-          if (id) enter(id);
+          if (id) enter((V().towedBy && V().towedBy(id)) || id); // רכב שמחובר לגרר לא נכנסים אליו — E לידו מכניס לגרר
         }
       }
       // קטע מצולם
