@@ -297,13 +297,13 @@ if (!process.argv.includes('--no-walk')) {
   const bad = [], open2 = ['hotel', 'clocktower', 'cable_top', 'cable_bottom', 'baylight'];
   for (const id of open2) {
     const d = await ev((id) => { const T = window.__TC3D, C = T.api('city'), P = T.api('player'), q = T.api('ui').places().find((p) => p.id === id);
-      const L = C.island().light().door(); let h = Math.atan2(-1, 0), y;
-      if (id === 'baylight') h = Math.atan2(-L.nx, L.nz);
-      if (id === 'clocktower') h = C.clocktower().info().door.heading;
-      if (id.startsWith('cable_')) { const door = C.cablecar().stations()[id.slice(6)].door; h = door.heading; y = door.y; }
-      const dx = Math.sin(h), dz = -Math.cos(h);
-      if (P.mode() === 'drive') P.exit(); T.step(5); P.teleport(q.x - dx * 2, q.z - dz * 2, h, y); T.step(60);
-      return { x: q.x, z: q.z, dx, dz }; }, id);
+      let n = [1, 0];
+      if (id === 'baylight') { const L = C.island().light().door(); n = [L.nx, L.nz]; }
+      if (id.startsWith('cable_')) { const k = id.slice(6), e = C.cablecar().platform(k, 31.3, 0), f = C.cablecar().platform(k, 41, 0), l = Math.hypot(f.x - e.x, f.z - e.z); n = [(f.x - e.x) / l, (f.z - e.z) / l]; }
+      const h = id === 'clocktower' ? C.clocktower().info().door.heading : Math.atan2(-n[0], n[1]), dx = Math.sin(h), dz = -Math.cos(h);
+      if (P.mode() === 'drive') P.exit(); T.step(5); P.teleport(q.x - dx * 2, q.z - dz * 2, h); T.step(60);
+      return { x: q.x, z: q.z, dx, dz, foot: P.mode() === 'foot' }; }, id);
+    if (!d.foot) { bad.push(id + ' (לא ברגל)'); continue; }
     await page.keyboard.down('KeyW');
     let got = false;
     for (let i = 0; i < 45 && !got; i++) {

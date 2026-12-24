@@ -70,7 +70,8 @@ const SPECIAL = [
   (A) => { const d = A('city', 'clocktower')?.info().door; return at(d) && { id: 'clocktower', name: 'מגדל השעון', cat: ['fun'], icon: 'clocktower', tone: 'sand', x: d.x, z: d.z }; },
   // המבצר: ברכב מגיעים לתחתית שביל הנחש; הפנים (בור המים והארמון) — ברגל משם
   (A) => { const F = A('city', 'fortress'); const d = F && F.spot('foot'); return at(d) && { id: 'fortress', name: 'מבצר הצוק', note: 'עולים ברגל', cat: ['fun'], icon: 'fortress', tone: 'sand', x: d.x, z: d.z }; },
-  (A) => { const S = A('city', 'cablecar')?.stations(); return S && [['top', 'הרכבל — התחנה העליונה'], ['bottom', 'הרכבל — התחנה התחתונה']].filter(([k]) => at(S[k] && S[k].door)).map(([k, name]) => ({ id: 'cable_' + k, name, cat: ['transport'], icon: 'cablecar', tone: 'teal', x: S[k].door.x, z: S[k].door.z })); },
+  // הרכבל: פתח אולם התחנה (31.3 מ' לאורך הציר), ולא הנקודה שלפניו — שם עובר בתחנה העליונה מעקה של מרפסת התצפית
+  (A) => { const C = A('city', 'cablecar'); return C && [['top', 'הרכבל — התחנה העליונה'], ['bottom', 'הרכבל — התחנה התחתונה']].map(([k, name]) => { const e = C.platform(k, 31.3, 0), f = C.platform(k, 41, 0); return { id: 'cable_' + k, name, cat: ['transport'], icon: 'cablecar', tone: 'teal', x: e.x, z: e.z, nx: f.x - e.x, nz: f.z - e.z }; }); },
 ];
 
 const look = (id) => ROOM_LOOK.find((r) => r[0].test(id));
