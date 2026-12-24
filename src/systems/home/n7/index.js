@@ -120,8 +120,11 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     S.label('כרטיס');
     const M = createN7Materials(), g = new THREE.Group(); g.name = 'home-inside';
     const mk = (geo, m, name) => { const o = new THREE.Mesh(geo, m); o.name = name; o.castShadow = o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; if (m === M.glass) o.renderOrder = 2; g.add(o); return o; };
-    const v = { g, mesh: mk(joinFloors(B.main, G.main, B.stair, G.stair), M.mat, 'n7-inside'), glass: mk(joinFloors(B.glass, G.glass), M.glass, 'n7-inside-glass'), parts: createParts([...B.parts, ...G.parts]), tex: atlasTexture(T), lm: lightMap(B, G), wm: wallMap(B, G), grid: B.grid };
-    yield;
+    const v = { g, grid: B.grid };
+    // כל שלב בצעד משלו — אף אחד לא ארוך מפריים
+    v.mesh = mk(joinFloors(B.main, G.main, B.stair, G.stair), M.mat, 'n7-inside'); yield;
+    v.glass = mk(joinFloors(B.glass, G.glass), M.glass, 'n7-inside-glass'); v.parts = createParts([...B.parts, ...G.parts]); yield;
+    v.lm = lightMap(B, G); v.wm = wallMap(B, G); v.tex = atlasTexture(T); yield;
     const r = call('render', 'renderer');
     if (r && !S.sync) { // האטלס (‏~14 מ"ב) — שכבות־שכבות, והמיפים בסוף
       const t = v.tex, n = t.image.depth, K = 6; for (let i = 0; i < n; i += K) { for (let k = i; k < Math.min(n, i + K); k++) t.addLayerUpdate(k); t.generateMipmaps = i === 0 || i + K >= n; t.needsUpdate = true; r.initTexture(t); yield; }
