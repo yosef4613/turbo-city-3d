@@ -203,7 +203,7 @@ export async function openGame(o = {}) {
       if (!a) {
         const evs = h.timeline.slice(tl0);
         if (evs.some((e) => e.type === 'mission:completed' && e.p && e.p.id === id)) { out.ok = true; break; }
-        const f = evs.filter((e) => e.type === 'mission:failed' && e.p && e.p.id === id);
+        const f = evs.filter((e) => e.type === 'mission:failed' && e.p && e.p.id === id && e.p.code !== 'abort'); // טעינה באמצע משימה מפסיקה אותה — לא כישלון
         out.fails = f.map((e) => e.p.reason);
         await h.shot(id + '_fail_' + f.length);
         if (f.length >= (op.maxFails || 4)) { out.why = 'נכשלה ' + f.length + ' פעמים: ' + out.fails.join(','); break; }
