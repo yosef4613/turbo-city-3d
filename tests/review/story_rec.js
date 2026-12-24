@@ -27,6 +27,17 @@ export function installRec(api, loop) {
       fetch('http://127.0.0.1:8969/', { method: 'POST', mode: 'no-cors', body: JSON.stringify({ img: cv.toDataURL('image/jpeg', 0.7), name: `${d.step}_${d.show}_${ticks}` }) }).catch(() => {});
     } catch (e) { console.warn('photo69', e); }
   };
+  // כמה זמן האירוע באמת בתמונה: בכל 0.2 שנ' — מרחק, האם במסגרת, והאם קיר מסתיר. story_build.sh חושף את האירוע הפעיל ב-__SHOW69
+  let P3 = null, last = null, shotAt = 0;
+  const watch = () => {
+    const L = globalThis.__SHOW69; if (!L || !L.S || !L.S.at) return; const q = L.S.at(); if (!q) return;
+    const cam = api.api('render').camera(), T3 = window.__T3; P3 = P3 || new T3.Vector3(); let y = 0; try { y = api.api('world').raycastGround(q.x, q.z); } catch { /* */ }
+    P3.set(q.x, y + 1, q.z).project(cam); const on = P3.z < 1 && Math.abs(P3.x) < 1 && Math.abs(P3.y) < 1, p = api.api('player').position(), d = Math.hypot(p.x - q.x, p.z - q.z);
+    let clear = true; try { const C = api.api('city'); if (C.lineClear) clear = C.lineClear(p.x, p.z, q.x, q.z); } catch { /* */ }
+    if (last !== L) { last = L; shotAt = 0; } ev.push([ticks, 'show69', L.id, L.show, Math.round(d), on ? 1 : 0, clear ? 1 : 0]);
+    if (on && d < 32 && ticks - shotAt > 45 && (L.n = (L.n || 0) + 1) <= 3) { shotAt = ticks; due.push({ t: ticks, at: Math.round(d) + 'm', step: L.id, show: L.show + '_near', gm: 0.45 }); }
+    if (ticks - L.t0 > 60 * 60) globalThis.__SHOW69 = null;
+  };
   const sample = () => {
     if (!hooked) try { hook(); } catch { hooked = true; }
     let done = '';
@@ -37,5 +48,5 @@ export function installRec(api, loop) {
     } catch { /* עוד לא מוכן */ }
     if (done || ticks - sentAt > 5400) send(done || 'time');
   };
-  loop.step = (n = 1, r = true) => { let left = n; do { const c = Math.min(left, 12 - since); step0(c, r && left - c <= 0); left -= c; ticks += c; since += c; if (since >= 12) { since = 0; sample(); while (due.length && due.some((d) => d.t <= ticks)) { const i = due.findIndex((d) => d.t <= ticks); photo(due.splice(i, 1)[0]); } } } while (left > 0); };
+  loop.step = (n = 1, r = true) => { let left = n; do { const c = Math.min(left, 12 - since); step0(c, r && left - c <= 0); left -= c; ticks += c; since += c; if (since >= 12) { since = 0; sample(); try { watch(); } catch (e) { if (!window.__w69) { window.__w69 = 1; console.warn('watch69', e); } } while (due.length && due.some((d) => d.t <= ticks)) { const i = due.findIndex((d) => d.t <= ticks); photo(due.splice(i, 1)[0]); } } } while (left > 0); };
 }
