@@ -1,13 +1,14 @@
 // הלקוח של ה-Worker של הפנים: offload(job, args) → Promise לתוצאה (אחרי unpack).
 // אין Worker / נפל / לא ענה בזמן — אותה עבודה רצה בחוט הראשי (JOBS), כדי שהכניסה תמיד תצליח.
-// ה-Worker נוצר בעבודה הראשונה ונסגר אחרי 45 שנ' בלי עבודה (הזיכרון שלו משתחרר).
+// ה-Worker נוצר בעבודה הראשונה ונסגר אחרי 45 שנ' בלי עבודה (הזיכרון שלו משתחרר); השני, של העלייה — אחרי 15, ולפי העבודות שלו בלבד.
 import { unpack } from './interior_pack.js';
 
-const TIMEOUT_MS = 20000, IDLE_MS = 45000;
+const TIMEOUT_MS = 20000, IDLE_MS = [45000, 15000];
 // בעלייה — שניים (LANE: שורות אטלס המטוסים, ~1.5 שנ', בנפרד ממה שהעיר מחכה לו); אחר כך כמעט תמיד רק הראשון
 const Ws = [null, null];
 const LANE = (job) => (/^airport\./.test(job) && typeof navigator !== 'undefined' && navigator.hardwareConcurrency >= 4 ? 1 : 0);
-let dead = false, seq = 0, closeT = 0;
+let dead = false, seq = 0;
+const closeT = [0, 0];
 const waiting = new Map();
 export const offloadStats = { jobs: 0, main: 0, ms: 0, last: null, slow: null, slowMs: 0 };
 
@@ -40,21 +41,22 @@ function worker(lane) {
   };
   return (Ws[lane] = W);
 }
-function arm() {
-  clearTimeout(closeT);
-  closeT = setTimeout(() => { if (!waiting.size) close(); }, IDLE_MS);
+const busy = (lane) => { for (const j of waiting.values()) if (j.lane === lane) return true; return false; };
+function arm(lane) {
+  clearTimeout(closeT[lane]);
+  closeT[lane] = setTimeout(() => { if (busy(lane) || !Ws[lane]) return; try { Ws[lane].terminate(); } catch { /* */ } Ws[lane] = null; }, IDLE_MS[lane]);
 }
 export function offload(job, args) {
   offloadStats.jobs++;
-  const w = worker(LANE(job));
+  const lane = LANE(job), w = worker(lane);
   if (!w) return onMain(job, args);
-  clearTimeout(closeT);
+  clearTimeout(closeT[lane]);
   return new Promise((resolve, reject) => {
     const id = ++seq;
     let over = false;
-    const end = () => { over = true; clearTimeout(j.to); waiting.delete(id); if (!waiting.size) arm(); };
+    const end = () => { over = true; clearTimeout(j.to); waiting.delete(id); if (!busy(lane)) arm(lane); };
     const j = {
-      job, to: 0,
+      job, lane, to: 0,
       done: (v) => { if (over) return; end(); resolve(v); },
       main: () => { if (over) return; end(); onMain(job, args).then(resolve, reject); },
     };

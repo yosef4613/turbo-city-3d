@@ -20,6 +20,7 @@ self.onmessage = (e) => {
     try {
       const all = [...job.A, ...job.B];
       for (const t of all) for (const g of [t.ground, t.base]) if (g) store.ground(g);
+      for (const t of all) if (t.marks) store.ramps(t.marks);
       for (const t of all) for (const g of [t.walls, t.bld]) if (g) store.built(g);
     } catch { /* רק הנעליים — האריזה עצמה תקינה */ }
     self.postMessage({ id, out }, transfers(out));

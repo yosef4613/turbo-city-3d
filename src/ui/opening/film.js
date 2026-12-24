@@ -70,9 +70,10 @@ export function createFilm(U, hooks = {}) {
   // r4-stall-warp: השחקנים של הסרט נבנים ועולים לכרטיס לפני השוט הראשון (על המסך השחור, או כבר במסך הפתיחה) — צעד אחרי צעד.
   // קודם: כל אחד נבנה בפריים של החיתוך אל השוט שלו
   let prepP = null;
+  // דילגו על הסרט — מפסיקים: המטוס והאולפן כבר לא יופיעו, והבנייה וההידור שלהם נפלו על השניות הראשונות של המשחק (r5-cpu)
   function prepare() {
     if (U.ctx.sync) return Promise.resolve();
-    if (!prepP) prepP = runSteps(prepSteps()).catch((e) => U.ctx.warn('opening: הכנה', e && e.message));
+    if (!prepP) prepP = runSteps(prepSteps(), { stop: () => S.ended }).catch((e) => U.ctx.warn('opening: הכנה', e && e.message));
     return prepP;
   }
   function* prepSteps() {
