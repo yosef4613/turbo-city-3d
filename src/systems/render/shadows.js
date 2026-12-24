@@ -142,7 +142,7 @@ function patchFade(chunk) {
   const c = chunk.indexOf('#elif ( NUM_DIR_LIGHT_SHADOWS > 0 )', b);
   return a < 0 || b < 0 || c < 0 ? chunk : chunk.slice(0, a) + FADE_ONE + ONE + chunk.slice(c);
 }
-const CASCADE_LAYER = 10;
+const CASCADE_LAYER = 10; // עד 12 (שלוש שכבות). פנים של מבנה לא משתמשים במספרים האלה
 // עדכון מדורג של השכבות (r3-perf-gpu, ‏high): השכבה הקרובה (עד ~63 מ') — בכל פריים; שתי הרחוקות (63–308 מ', 308–1400 מ')
 // — לסירוגין, אחת בכל פריים. בפריים שבו שכבה לא מצוירת גם המטריצה שלה לא זזה (three מעדכן את shadow.matrix רק כשהוא
 // מצייר את המפה), כך שהמפה והמטריצה תמיד תואמות — צל של בניין במקום המדויק, צל של רכב רחוק מאחר בפריים אחד (בשכבה של

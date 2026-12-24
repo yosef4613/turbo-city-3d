@@ -182,10 +182,12 @@ export function createRescue({ exitNow }) {
   };
   const HINTS_BOAT = {
     stuck: 'הסירה תקועה · R — להחזיר אותה למים',
+    ship: 'צמוד לאונייה · R — למים פתוחים',
     tilt: 'הסירה התהפכה · R — להחזיר אותה למים',
     dead: 'הסירה הושבתה · R — גרירה ותיקון',
   };
   const isBoat = (vid) => { const V = A('vehicles'), q = V.get(vid), sp = q && V.spec(q.type); return !!sp && sp.kind === 'boat'; };
+  let shipT = 0;
   function setHint(kind, boat) {
     if (hint === kind) return;
     hint = kind;
@@ -478,7 +480,10 @@ export function createRescue({ exitNow }) {
         if (buildT >= BUILD_AUTO) { autoCar(vid, 'building'); return; }
         if (flipped && !dead && stuckT >= TILT_AUTO) { autoCar(vid, 'tilt'); return; }
         if (!dead && !flipped && pushing && stuckT >= STUCK_AUTO) { autoCar(vid, 'stuck'); return; }
-        if (stuckT >= STUCK_T || (flipped && stuckT >= TILT_HINT)) setHint(dead ? 'dead' : tilt ? 'tilt' : 'stuck', boat);
+        // סירה שצמודה לאונייה ולא מתרחקת (גם בין הדופן לרציף): R מיד, לא אחרי 5 שנ'
+        shipT = boat && tm.ship && Math.abs(v.speed) < 2.5 ? shipT + step : 0;
+        if (shipT >= 0.75 && !dead && !tilt) setHint('ship', true);
+        else if (stuckT >= STUCK_T || (flipped && stuckT >= TILT_HINT)) setHint(dead ? 'dead' : tilt ? 'tilt' : 'stuck', boat);
         else if (!stuck) setHint(null);
       } else { stuckT = 0; buildT = 0; setHint(null); }
     } else {
