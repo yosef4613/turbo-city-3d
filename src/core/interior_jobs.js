@@ -34,9 +34,9 @@ export const JOBS = {
     return buildInterior(buildPlan(model));
   },
   // בית השחקן: הפנים ברמת חוץ n ורמת פנים t (hb — גובה הרצפה)
-  'house8.int': async ({ cfg, n, hb, t }) => {
+  'house8.int': async ({ cfg, n, hb, t, fish }) => {
     const [{ computeLayout }, { buildInterior8 }] = await Promise.all([import('../systems/home/house8/layout.js'), import('../systems/home/house8/interior8.js')]);
-    return buildInterior8(computeLayout(cfg, n).main, hb, t);
+    return buildInterior8(computeLayout(cfg, n).main, hb, t, fish);
   },
   // בית השחקן מבחוץ (קנייה, הצצה): הרשת הקרובה, ו-far — גם הרחוקה. הגובה — השטח המשותף (shared/terrain.js), כמו world.heightAt
   'house8.ext': async ({ cfg, n, Y0, far }) => {

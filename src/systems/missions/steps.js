@@ -242,7 +242,7 @@ const deliver = {
     }
     if (st.phase === 'drop') {
       if (s.time) o += ' · ' + fmtTime(s.time - (M.t - st.t0));
-      if (s.maxDamage != null || s.fragile) o += ` · ${st.person ? 'נוחות' : st.tow ? 'הרכב הנגרר' : 'מטען'} ${Math.max(0, Math.round(100 - st.dmg))}%`;
+      if (s.maxDamage != null || s.fragile) o += ` · ${st.person ? 'נוחות' : st.tow ? 'הרכב הנגרר' : 'מטען'} ${Math.max(0, Math.round(100 - st.dmg * (s.hurt || 1)))}%`;
     }
     return o;
   },
@@ -432,6 +432,8 @@ const race = {
       const late = Math.max(0, Math.min(1, (ps / total - 0.6) / 0.2)), edge = lost ? -14 : 25 - 39 * late;
       // מי שכבר הפסיד ואיבד רגע בפנייה האחרונה: יריב שמוביל ב-40 מ' חייב להיות איטי בבירור מ-14 מ'/שנ', אחרת לא מדביקים אותו עד הקו
       const k = st.boat && s.mustWin && gap > edge ? (gap > 150 ? 0.6 : gap > 70 ? (lost ? 0.62 : 0.7) : lost && gap > 15 ? 0.68 : 0.8)
+        // נהג טוב פתח 200 מ' ולא היה מירוץ: בניסיון הראשון היריב מדביק (ובסוף נשאר קצת מאחור)
+        : st.boat && s.mustWin && !lost && gap < (late < 1 ? -15 : -35) ? (gap < -90 ? 1.5 : gap < -45 ? 1.35 : 1.2)
         : gap > 220 ? 0.75 : gap > 90 ? 0.86 : lost && gap > edge ? 0.88 : gap > 40 ? 0.95 : gap < -220 ? 1.18 : gap < -90 ? 1.07 : 1;
       const out = r.drv.control(v, dt, r.base * k);
       E.api('vehicles').setControls(r.vid, out.controls);

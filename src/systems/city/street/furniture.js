@@ -111,6 +111,8 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
     if (net.clearAt && !net.clearAt(x, z)) return false;
     return !inBuilding(x, z, r + 0.05);
   };
+  // רחוק מכל כביש וגם מהשול הצר (0.6 מ') שלאורך סמטה — לפריטים ברחבות ובפינות (tests/roads/clean.mjs: obj_on_road)
+  const offRoad = (x, z, m) => { for (const s of segs.at(x, z)) { const t = Math.max(0, Math.min(1, ((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2)); if (Math.hypot(s.ax + s.dx * t - x, s.az + s.dz * t - z) < s.q.hw + m) return false; } return true; };
   const dir = (fx, fz) => Math.atan2(-fz, fx) - Math.PI / 2; // ‎−z המקומי → הכיוון (fx, fz) (כמו הספסלים של סבב 2)
 
   // ---------- הצבת פריט ----------
@@ -344,6 +346,32 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
   // ---------- 5. רחבות סמטה שנשארו ריקות: מול תחנת הכיבוי, ובתחנת הרכבת של העיר העתיקה ----------
   // [סוג, x, z, לאן הפנים x, z]. put מוותר לבד על מקום תפוס (כביש, קיר, דלת, עמוד)
   for (const [k, x, z, fx, fz] of SPOTS) { const l = Math.hypot(fx, fz) || 1; put(k, x, z, fx / l, fz / l, { pass: true, gap: 0.25, key: 'sp' + Math.round(x) + '_' + Math.round(z) }); }
+
+  // ---------- 6. מפגשי סמטאות בעיר העתיקה: בפינות שבין הסמטאות — ספסל בין שני עציצים, אדנית או לוח מודעות ----------
+  const ends = new Map();
+  for (const q of net.E) {
+    const pt = q.e.pts, n = pt && pt.length; if (!n || n < 2) continue;
+    for (const [id, a, b] of [[q.e.a, pt[0], pt[1]], [q.e.b, pt[n - 1], pt[n - 2]]]) { let l = ends.get(id); if (!l) ends.set(id, (l = [])); l.push({ x: a[0], z: a[1], t: Math.atan2(b[1] - a[1], b[0] - a[0]), hw: q.hw, ok: !!q.alley && q.dist === 'oldtown' }); }
+  }
+  for (const [id, l] of ends) {
+    if (l.length < 3 || l.some((e) => !e.ok)) continue;
+    l.sort((a, b) => a.t - b.t);
+    l.forEach((a, i) => {
+      const b = l[(i + 1) % l.length], gap = (b.t - a.t + Math.PI * 2) % (Math.PI * 2); if (gap < 0.9) return;
+      const t = a.t + gap / 2, dx = Math.cos(t), dz = Math.sin(t), d = Math.min(15, Math.max(a.hw, b.hw) / Math.max(0.35, Math.sin(Math.min(gap, Math.PI) / 2)) + 1.5), o = { pass: true, gap: 0.2 };
+      const at = (k, s, e = 0) => { // מתרחקים מהמפגש עד שהפריט מחוץ לכביש ולשול
+        for (let u = e; u < e + 4; u += 0.6) { const x = a.x + dx * (d + u) - dz * s, z = a.z + dz * (d + u) + dx * s; if (offRoad(x, z, KINDS[k].hl + 1.1)) return put(k, x, z, -dx, -dz, { ...o, key: 'al' + id + '_' + i + '_' + Math.round(s * 10) }); }
+        return null;
+      }, m = (Number(id) + i * 2) % 4;
+      if (m === 0 || gap > 2.6) { at('bench', 0); at('pot', 1.5); at('pot', -1.5); } else if (m === 1) at('planterLong', 0); else if (m === 2) { at('noticeOld', 0, 0.3); at('pot', 1.4); } else { at('planter', 0); at('binOld', 1.2); }
+    });
+  }
+
+  // ---------- 7. כביש הטבעת: עמודוני סימון לבן־אדום מאחורי המעקה, כל 40 מ' בכל צד ----------
+  for (const q of net.E) {
+    const D = q.draw; if (q.e.cls !== 'highway' || !D || D.length < 2 || q.e.bridge || q.struct || q.race) continue;
+    for (let i = 0, next = 20; i + 1 < D.length; i++) { const p = D[i]; if (p.s < next || p.deck != null) continue; next = p.s + 40; for (const s of [-1, 1]) put('delin', p.x - p.tz * s * (q.hw + 2.2), p.z + p.tx * s * (q.hw + 2.2), -p.tx * s, -p.tz * s, { pass: true, key: 'dl' + q.e.id + '_' + i + '_' + s }); }
+  }
 
   net.benches = benches; // (r3-pedestrians) הולכי הרגל יושבים עליהם (src/systems/peds) — {x, z, y, ang, id}; ‎−z המקומי = לאן פונים
   // "יש כאן ריהוט" — להולכי הרגל שמטיילים ברחבות (peds/sim.js plazaFree)

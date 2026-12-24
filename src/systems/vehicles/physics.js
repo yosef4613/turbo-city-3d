@@ -772,6 +772,21 @@ export function waves(x, z, t) {
   return 0.12 * Math.sin(x * 0.045 + t * 0.9) + 0.08 * Math.sin(z * 0.06 - t * 1.13 + 1.3) + 0.04 * Math.sin((x + z) * 0.11 + t * 1.7);
 }
 const SEA_DRAG = 0.5;
+// חבל קשירה / עוגן / הסקיפר שמצמיד אל המזח (vehicles.setHold): קפיץ מרוסן אל נקודה וכיוון, במישור המים בלבד — הגלים ממשיכים
+// לנדנד. v.hold = { x, z, heading | null, k (1/שנ'²), slack (מ' — רדיוס חופשי סביב הנקודה) }
+function holdBoat(v, up, fwd) {
+  const H = v.hold, s = v.ph;
+  const dx = H.x - (v.p.x - up.x * s.comY + fwd.x * s.comZ), dz = H.z - (v.p.z - up.z * s.comY + fwd.z * s.comZ), d = Math.sqrt(dx * dx + dz * dz);
+  const k = H.k, c = 1.7 * Math.sqrt(k), pull = d > H.slack ? (k * (d - H.slack)) / d : 0;
+  let ax = dx * pull - v.vel.x * (pull > 0 ? c : 0.25), az = dz * pull - v.vel.z * (pull > 0 ? c : 0.25);
+  const a = Math.sqrt(ax * ax + az * az), mx = 2.5;
+  if (a > mx) { ax *= mx / a; az *= mx / a; }
+  _F.x += ax * s.m; _F.z += az * s.m;
+  if (H.heading != null) {
+    const e = H.heading - Math.atan2(fwd.x, -fwd.z), w = Math.atan2(Math.sin(e), Math.cos(e)), ky = H.ky || k;
+    _T.addScaledVector(up, s.I[1] * (-clamp(ky * w, -1.6, 1.6) - 1.8 * Math.sqrt(ky) * v.w.dot(up)));
+  }
+}
 function stepBoat(v, dt, E, ctl) {
   const s = v.ph, info = v.info, b = info.b;
   const sub = 2, h = dt / sub;
@@ -837,10 +852,14 @@ function stepBoat(v, dt, E, ctl) {
         if (ctl.brk > 0) thrust -= ctl.brk * s.m * 2.2 * clamp(vf / 0.5, -1, 1);
       }
       thrust = clamp(thrust, -s.m * 3, s.m * 6);
+      // מהירות מרבית זמנית (vehicles.setSpeedCap — 5 קשר במרינה): מעליה אין דחף, והסירה מואטת ברכות
+      if (v.cap > 0 && Math.abs(vf) > v.cap) { if (thrust * vf > 0) thrust = 0; _F.addScaledVector(fwd, -s.m * 1.1 * (vf - sgn(vf) * v.cap) * inW); }
       _F.addScaledVector(fwd, thrust * inW);
       // הגה: מומנט סביב ציר ה-up לפי מהירות ודחף
       const steer = clamp(v.controls.steer || 0, -1, 1);
-      const yawT = -steer * s.I[1] * (0.07 * Math.abs(vf) + 0.0009 * Math.abs(thrust) / s.m * 60) * sgn(vf || 1) * inW;
+      // b.turn (סירות הדיג, מנוע חיצוני): קצב הסיבוב המלא ברד'/שנ', כבר מ-28% מהמהירות — פנייה הדוקה בשיט איטי (מקור: 074a physics, auth)
+      const yaw = b.turn ? 1.4 * b.turn * clamp(Math.abs(vf) / (0.28 * s.vmax), 0, 1) + 0.05 * Math.abs(thrust) / s.m : 0.07 * Math.abs(vf) + 0.0009 * Math.abs(thrust) / s.m * 60;
+      const yawT = -steer * s.I[1] * yaw * sgn(vf || 1) * inW;
       _T.addScaledVector(up, yawT);
       _T.addScaledVector(up, -v.w.dot(up) * s.I[1] * 1.4 * inW);
       // נטייה פנימה בפנייה והרמת חרטום במהירות
@@ -864,6 +883,7 @@ function stepBoat(v, dt, E, ctl) {
     }
     // עלתה על החוף: רוורס מושך אותה בחזרה אל המים (קודם — המדחף באוויר, והסירה נשארה שם לתמיד)
     if (grounded && ctl.thr > 0 && v.dir < 0 && !v.destroyed) _F.addScaledVector(fwd, -s.m * ctl.thr * Math.min(7, 1.2 * grounded + 1.5) * clamp(1 - Math.max(0, -vf) / 2.5, 0, 1));
+    if (v.hold) holdBoat(v, up, fwd);
     // ריסון סיבוב
     _a.copy(v.w).addScaledVector(up, -v.w.dot(up));
     _T.addScaledVector(_a, -s.I[0] * 2.4);

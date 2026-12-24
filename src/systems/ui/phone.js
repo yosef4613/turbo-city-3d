@@ -23,6 +23,7 @@ export const APPS = [
   { id: 'house', name: 'הבית', icon: 'home', c: '#3f9a6a' }, // r3-home8: בית השחקן — רמות, קנייה, הצצה (apps/house.js)
   { id: 'save', name: 'שמירה', icon: 'save', c: '#4aa86a' },
   { id: 'settings', name: 'הגדרות', icon: 'gear', c: '#7d8c99' },
+  { id: 'fish', name: 'יומן דגים', icon: 'fish', c: '#1b8fb8', when: (U) => !!U.api('fishing', 'journal') }, // הדיג הגדול (fishing/life/app.js)
   // יומן רב־החובל (apps/journal.js) — רק אחרי שנפתח (m11)
   { id: 'journal', name: 'יומן', icon: 'book', c: '#b8874a', when: (U) => { const j = U.api('missions', 'journal'); return !!(j && j.on); } },
 ];
@@ -452,6 +453,15 @@ export function createPhone(U) {
     P.call.el.classList.add('live');
     P.call.lbl.textContent = 'בשיחה';
   }
+  // מי שמדבר עכשיו התחלף באמצע השיחה: השם, התפקיד, התמונה והצבע
+  function callWho(ch, name) {
+    if (!P.call) return;
+    P.call.ch = ch; P.call.name = name;
+    const el = P.call.el, set = (q, t) => { const n = el.querySelector(q); if (n) n.textContent = t; };
+    set('.nm', name); set('.rl', ch ? ch.role : '');
+    const av = el.querySelector('.av'); if (av) av.replaceChildren(avatarEl(ch, 120, { glow: true }));
+    el.style.setProperty('--cc', (ch && ch.color) || tok['tc-blue']);
+  }
   function callLine(who, text) {
     if (!P.call) return;
     P.call.cap.replaceChildren(h('b', { text: who + ': ' }), text);
@@ -542,7 +552,7 @@ export function createPhone(U) {
   }
 
   return {
-    root, open, close, key, tick, refresh, startCall, callLine, endCall, dropCall, answer,
+    root, open, close, key, tick, refresh, startCall, callLine, callWho, endCall, dropCall, answer,
     get isOpen() { return P.open; },
     get app() { return P.call ? 'call' : P.app; },
     get inCall() { return !!P.call; },

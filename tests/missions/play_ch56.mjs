@@ -22,6 +22,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const world = loadWorld();
 const net = createRoadNet(world.roads);
 const results = [];
+let seqC = 0;
 const ok = (name, cond, info = '') => { results.push(!!cond); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
 const log = (...a) => console.log('   ', ...a);
 
@@ -77,7 +78,13 @@ window.__p = (() => {
       const tp = at(s + look), err = wrap(Math.atan2(tp[0] - v.x, -(tp[1] - v.z)) - v.heading);
       const a2 = at(s + look + 25), curv = Math.abs(wrap(Math.atan2(a2[0] - tp[0], -(a2[1] - tp[1])) - Math.atan2(tp[0] - v.x, -(tp[1] - v.z))));
       let vmax = (o.speed || 20) * (curv > 1.2 ? 0.35 : curv > 0.7 ? 0.5 : curv > 0.35 ? 0.75 : 1);
-      if (!o.race) { vmax = Math.min(vmax, 3 + Math.sqrt(Math.max(0, left - (o.stop || 4))) * 2.2); if (left < 30 && o.slow) vmax = Math.min(vmax, 3); if (left < (o.stop || 4) + 1) vmax = 0; } else vmax = Math.max(vmax, 12);
+      if (!o.race) { vmax = Math.min(vmax, 3 + Math.sqrt(Math.max(0, left - (o.stop || 4))) * 2.2); if (left < 30 && o.slow) vmax = Math.min(vmax, 3); if (left < (o.stop || 4) + 1) vmax = 0; } else {
+        // מירוץ: בולמים לפני הפנייה לפי החדות שלה והמרחק אליה, כמו נהג סביר (קודם נכנסו לפניות ב-118 קמ"ש והחמיצו אותן)
+        vmax = o.speed || 20;
+        const hd = (a, c) => Math.atan2(c[0] - a[0], -(c[1] - a[1]));
+        for (let q = 6; q <= 96; q += 6) { if (s + q + 12 > total) break; const b = Math.abs(wrap(hd(at(s + q), at(s + q + 12)) - hd(at(s + q - 12), at(s + q)))), vc = b > 1 ? 7 : b > 0.6 ? 9 : b > 0.35 ? 13 : b > 0.2 ? 18 : b > 0.1 ? 25 : 99; vmax = Math.min(vmax, Math.sqrt(vc * vc + 2 * 4.5 * Math.max(0, q - 6))); }
+        if (Math.abs(err) > 0.6) vmax = Math.min(vmax, 8);
+      }
       maxK = Math.max(maxK, Math.round(spd * 3.6));
       if (spd < 0.8 && ticks > 60 && vmax > 0) stuck += N; else stuck = Math.max(0, stuck - N);
       if (stuck > 150 && !rev) { rev = 80; stuck = 0; revs++; drive.k = k0; drive.revs = revs; }
@@ -201,6 +208,8 @@ async function play(id) {
   }
   if (!step0 && !(s.a && s.a.id === id)) { ok(`${id}: התחילה`, false); return false; }
   await ev(() => { const v = window.__p.V0; v.talk = v.gap = v.maxGap = 0; v.lines = []; v.marks = []; v.t = 0; });
+  // כמו ברצף: המעבר ממשימה למשימה כבר הביא את השחקן ברגל למקום ההתחלה (start.bridge.cut)
+  if (step0) await ev((id) => { const T = window.__TC3D, P = T.api('player'), d = (T.api('missions').list ? T.api('missions').list() : []).find((q) => q.id === id), c = { m30: { x: 1968, z: 1754 } }[id] || (d && d.x != null ? d : null); if (c) { if (P.vehicle()) P.exit(true); P.teleport(c.x, c.z, 0); T.step(30); } }, id);
   if (step0) await ev(([id, k]) => window.__TC3D.api('missions').start(id, { force: true, cut: true, from: k }), [id, STEP0]);
   await run(5);
   const t0 = (await st()).tick, real0 = Date.now();
@@ -287,8 +296,17 @@ async function play(id) {
       const r = await ev(([p, o]) => window.__p.drive(p, o), [[[s.p.x, s.p.z], ...L.slice(Math.min(bi + 2, L.length - 1))], { race: false, speed: 17, stop: 0, max: 180, keep: true }]);
       tele += r.unstuck || 0; continue;
     }
+    // --lose=N: הפסד מכוון — ב-N הניסיונות הראשונים עומדים אחרי 20 שניות עד שהמירוץ אבוד (כדי לבחון את ההקלה ב"נסה שוב")
+    if (race && fails < +opt('lose', 0) && s.tick - stepT > 60 * 20) { await ev(() => window.__p.off()); await run(60); continue; }
     const pts = s.boat || (chase && d < 16) || (d < 25 && !a.line) ? [[s.p.x, s.p.z], [tg.x, tg.z]] : a.line || roadPath(s.p, tg);
     const r = await ev(([p, o]) => window.__p.drive(p, o), [pts, { race: race || chase, retarget: race, speed: race || chase ? 32 : 21, slow: !race && !chase, stop: Math.min(5, (tg.radius || 10) * 0.35), max: chase ? 90 : slice, keep: chase }]);
+    if (race && has('trace')) { const q = await st(); log(`נתיב: ${Math.round(q.p.x)},${Math.round(q.p.z)} → ${Math.round(tg.x)},${Math.round(tg.z)} · ${r.why} · ${r.maxK} קמ"ש · ${(q.a && q.a.objective) || ''}` + (r.unstuck ? ' · חולץ' : '')); }
+    // --trace: כל פגיעה וכל חילוץ — איפה, במה, ובאיזו עוצמה
+    if (has('trace')) {
+      const c = await ev((q0) => { const T = window.__TC3D, vid = T.api('player').vehicle(), E = T.events(300).filter((e) => e.type === 'vehicle:collision' && e.seq > q0 && e.payload && (e.payload.vid === vid || e.payload.other === vid)), v = vid && T.api('vehicles').get(vid); return { seq: (T.events(1)[0] || {}).seq || q0, l: E.map((e) => `${Math.round(e.payload.x)},${Math.round(e.payload.z)} ${e.payload.other}${e.payload.kind ? '/' + e.payload.kind : ''} ${Math.round(e.payload.impulse * 10) / 10}`), v: v && [Math.round(v.x), Math.round(v.z), v.type, Math.round((v.damage || 0) * 100)] }; }, seqC);
+      seqC = c.seq; if (c.l.length || r.unstuck) log(`פגיעות: ${c.l.join(' · ')}${r.unstuck ? ' · חולץ ×' + r.unstuck : ''} · רכב ${JSON.stringify(c.v)} · ${(await st()).obj || ''}`);
+      if (r.unstuck && SHOTS_ON) await shot(`${id}_stuck_${Math.round(s.p.x)}_${Math.round(s.p.z)}`);
+    }
     tele += r.unstuck || 0;
     if (r.why === 'end') await run(40);
   }

@@ -109,7 +109,8 @@ try {
           const how = g.last && g.last.stepId === (b && b.stepId) ? g.last.how + (g.last.why ? ' (' + g.last.why + ')' : '') : a && a.intro ? 'intro' : '-';
           const p = { tag, step: a && a.stepId, phase: a && a.phase, to: b && b.stepId, phase2: b && b.phase, left: a && a.timeLeft, left2: b && b.timeLeft, how, wait: g.wait, moved: g.moved };
           out.pts.push(p);
-          if (!b || b.id !== id || b.index !== a.index) out.bad.push('לא המשיך: ' + JSON.stringify(p));
+          // שלב אחד קדימה — בסדר: השלב היה גמור כבר (m20 מיד אחרי m19: יוסף כבר בסירה). אחורה או שניים קדימה — לא
+          if (!b || b.id !== id || b.index < a.index || b.index > a.index + 1) out.bad.push('לא המשיך: ' + JSON.stringify(p));
           return !!b;
         };
         // הפתיח

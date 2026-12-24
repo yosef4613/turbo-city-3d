@@ -118,6 +118,7 @@
      "id": "h2.s4", "type": "home_scene", "hint": "סביב השולחן", "kind": "scene",
      "scene": {"at": "table", "open": {"shot": "wide", "sec": 3}, "close": {"shot": "wide", "sec": 1}},
      "lines": [
+      {"id": "h2.20", "char": "nahum", "text": "קודם כול, הדג. את הדג הזה יוסף תפס. אני רק עמדתי לידו ודיברתי.", "need": "fish", "act": {"gesture": "point"}},
       {"id": "h2.04", "char": "nahum", "text": "פה הזרם מושך ימינה. פה הוא מושך למטה. ופה, איפה ש\"הנשר\" שוכבת, הוא לא מושך בכלל. שם צריך לפחד.", "act": {"gesture": "point"}},
       {"id": "h2.05", "char": "shuki", "text": "אז ישר, בגז. מה מסובך?", "act": {"shot": "over", "look": "nahum"}},
       {"id": "h2.06", "char": "shabtai", "text": "חישבתי. ישר בגז: אתה בסלע אחרי ארבעים שניות.", "act": {"shot": "over", "look": "shuki", "gesture": "watch"}},

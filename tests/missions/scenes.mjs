@@ -145,12 +145,12 @@ async function open() {
   return page;
 }
 // עד שלב מסוים במשימה (הסצנה שלו מתחילה לבד דרך המנוע)
-const toStep = (page, id, step, phase) => page.evaluate(([id, step, phase]) => {
+const toStep = (page, id, step, phase) => page.evaluate(async ([id, step, phase]) => {
   const T = window.__TC3D, M = T.api('missions');
   window.__scn.reset();
   window.__scn.had = [];
   M.start(id, { force: true });
-  const r = window.__solveMission(id, { noStart: true, untilStep: step, untilPhase: phase });
+  const r = await window.__solveMission(id, { noStart: true, untilStep: step, untilPhase: phase });
   window.__scn.had = T.api('npc').list();
   // השיחה הקודמת עוד מתנגנת — הסצנה מתחילה רק אחריה
   let w = 0; for (; w < 700 && phase === undefined && !M._scenes.active(); w++) T.stepOnly(5);
@@ -196,11 +196,11 @@ try {
   for (const id of storyIds) {
     console.log('— הסיפור: ' + id);
     const page = await open();
-    const res = await page.evaluate(([id, shots]) => {
+    const res = await page.evaluate(async ([id, shots]) => { // m18: הפותר מחזיר Promise (חדרים נטענים בזמן אמת)
       const T = window.__TC3D, R = window.__scn;
       R.watch(shots);
       T.api('missions').start(id, { force: true });
-      const r = window.__solveMission(id, { noStart: true });
+      const r = await window.__solveMission(id, { noStart: true });
       T.step(60);
       return { ok: r.ok, why: r.why, forced: r.forced, scenes: R.scenes };
     }, [id, shots]);
@@ -219,7 +219,7 @@ try {
       ok(`${t} ${s.lead}${s.car ? ' (ברכב)' : ''}: ${s.kinds.join(' → ')}`, !f.length, f.join(' · '));
       if (f.length) console.log('    ' + JSON.stringify(s.last).slice(0, 900));
     });
-    ok(`${id}: היו סצנות (${res.scenes.length}), בלי שגיאות`, res.scenes.length > 0 && !page.errs.length, page.errs.slice(0, 2).join(' | '));
+    ok(`${id}: היו סצנות (${res.scenes.length}), בלי שגיאות`, (res.scenes.length > 0 || ['m16', 'm18'].includes(id) /* מביימות בעצמן (createSeq), לא דרך scenes.play */) && !page.errs.length, page.errs.slice(0, 2).join(' | '));
     await page.close();
   }
   for (const id of ['m01', 'm06', 'm08', 'm16']) {

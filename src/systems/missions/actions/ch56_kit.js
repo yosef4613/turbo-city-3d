@@ -175,7 +175,7 @@ export function createKit(M, s, st, E) {
       ticks.push(() => {
         if (++n % 60 || !ok()) return;
         const p = E.pos(); if (p.vid) return;
-        if (V.nearest(p.x, p.z, 45, (v) => v.kind !== 'boat' && !(E.isTrafficAi && E.isTrafficAi(v.id)))) return;
+        if (V.nearest(p.x, p.z, 45, (v) => v.kind !== 'boat' && v.driver !== 'ai' && !(E.isTrafficAi && E.isTrafficAi(v.id)))) return;
         const sp = E.shoulder(at, 0.3); if (!sp) return;
         if (V.spawn('oldpickup', { x: sp.x, z: sp.z, heading: sp.heading }, { driver: 'none' })) { k.note(text); k.dirty(); }
       });

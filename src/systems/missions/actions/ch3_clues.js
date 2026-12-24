@@ -323,6 +323,7 @@ const ride = {
 // ---------- הפגישה עם נחום ----------
 // הוא עומד על שפת המים ליד השלט של המזח, רואים אותו מהכביש; יוצאים מהרכב, הוא בא לקראת יוסף, והשיחה — שניהם בתמונה
 export const MEET = { x: 946.5, z: 1191.6 };
+const fished = (E) => { try { return E.api('fishing').log().total > 0; } catch { return false; } }; // כבר דג לפני זה
 const meet = {
   enter(M, s, st) { st.phase = 'go'; st.t = 0; },
   tick(M, s, st, E, dt) {
@@ -359,7 +360,8 @@ const meet = {
     st.seq = createSeq(E, M, [
       { min: 1.1, max: 6, until: () => !st.path || st.path.done(), cam: (c) => c.go({ ...wide, x: mx + rx * 5.4 - fx * 3, y: y + 2.1, z: mz + rz * 5.4 - fz * 3, fov: 50 }, wide, 2.6) },
       say('m12.07', onHim, { act: (n) => n.gesture('nahum', 'thanks', 2) }), say('m12.08', onYou),
-      say('m12.09', { ...wide, fov: 44 }, { act: (n) => { n.lookAt('nahum', 915, 2.4, 1184); n.point('nahum', true); } }),
+      // הדיג (ch3_fishing.js): נחום לא מדבר עם מי שממהר — החכה עכשיו, והרמז על המזח הישן (m12.09) כשהדג עולה
+      say(fished(E) ? 'm12.27' : 'm12.24', onHim, { act: (n) => { n.lookAt('nahum', 925, 1, 1196); n.point('nahum', true); } }),
       { min: 0.3, start: () => { try { N && N.point('nahum', false); } catch { /* */ } } },
     ]);
   },

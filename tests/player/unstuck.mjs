@@ -420,7 +420,7 @@ try {
             const d = Math.round(Math.hypot(p.x - p0.x, p.z - p0.z));
             if (M.active()) M.abort();
             T.step(3);
-            return { offer, ok: !!ok, active: a ? a.id + ':' + a.index : null, d, away, veh: known ? veh : null, dock: !known && !!a && a.type === 'boat_to' };
+            return { offer, ok: !!ok, active: a ? a.id + ':' + a.index : null, d, away, veh: known ? veh : null, off: U.onRoad(p0.x, p0.z) == null, at: [Math.round(p0.x), Math.round(p0.z)], dock: !known && !!a && a.type === 'boat_to' };
           } catch (e) { return { err: e && e.message }; }
         }, [id, k, mode]);
         rows.push({ id, k, mode, ...r });
@@ -428,13 +428,14 @@ try {
     }
     const ran = rows.filter((r) => !r.skip && !r.err);
     const bad = ran.filter((r) => !(r.ok && r.active === `${r.id}:${r.k}` && (r.d < 150 || r.dock) && // dock: הבדיקה מתחילה את שלב הסירה מנקודת האיסוף, ומי שברגל חוזר נכון לרציף (m23)
-       (r.veh == null || r.veh < (r.id === 'm20' ? 140 : 120) /* הסירה קשורה לרציף שלה, 126 מ' מהכביש */)));
+       (r.veh == null || r.off /* הבדיקה התחילה את המשימה בלב ים, אחרי m20: אין כביש ב-100 מ' להעמיד עליו רכב */ || r.veh < (r.id === 'm20' ? 140 : 120) /* הסירה קשורה לרציף שלה, 126 מ' מהכביש */)));
     const busted = ran.filter((r) => r.mode === 'busted');
     const m14 = ran.filter((r) => r.id === 'm14');
     const maxD = ran.reduce((m, r) => Math.max(m, r.d || 0), 0);
     const missions = new Set(ran.map((r) => r.id));
     console.log(`  נבדקו ${ran.length} שלבים ב-${missions.size} משימות (דולגו ${rows.filter((r) => r.skip).length}, שגיאות ${rows.filter((r) => r.err).length}); המרחק הגדול ביותר: ${maxD} מ'`);
     for (const r of bad.slice(0, 10)) console.log('    ✗ ' + JSON.stringify(r));
+    for (const r of ran.filter((q) => q.off)) console.log('    · רחוק מכביש: ' + JSON.stringify(r));
     for (const r of rows.filter((x) => x.err).slice(0, 5)) console.log('    ! ' + JSON.stringify(r));
     ok('"נסה שוב": כל המשימות נבדקו', missions.size === (IDS.length || 30), `${missions.size} משימות`);
     ok('"נסה שוב" בכל השלבים: חוזרים לאותו שלב, פחות מ-150 מ\' מתחילת השלב, הרכב לידנו', ran.length > 0 && !bad.length, `${ran.length - bad.length}/${ran.length} · המרבי ${maxD} מ'`);

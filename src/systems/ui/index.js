@@ -172,6 +172,18 @@ export default function create() {
     return true;
   }
 
+  // המקומות של הדיג (fishing.mapPois — אחרי שהדיג עלה)
+  function addFishPois() {
+    if (!U || !U.map || !U.map.pois) return false;
+    for (const q of safe('fishing', 'mapPois') || []) {
+      const rec = { id: q.id, name: q.name, x: q.x, z: q.z, icon: 'fish', tone: 'teal' };
+      const i = U.map.pois.findIndex((r) => r.id === q.id);
+      if (i >= 0) U.map.pois[i] = rec; else U.map.pois.push(rec);
+    }
+    if (fullmap) fullmap.markDirty();
+    return true;
+  }
+
   // ===== הודעות הטלפון =====
   function addMessage(from, text, { me = false, read = false } = {}) {
     const c = resolveChar(from);
@@ -241,6 +253,11 @@ export default function create() {
       if (st.call.hands) hud.setHandsfree(caller, nameOf(caller), 0);
       else { st.call.byPhone = !phone.isOpen; phone.open('call'); phone.startCall(caller, caller ? caller.name : 'מספר לא מזוהה'); }
     } else if (!st.call.caller || (st.call.caller.id === 'client' && c && c.id !== 'yosef')) st.call.caller = c;
+    else if (c && c.id !== 'yosef' && c.id !== 'client' && c.id !== st.call.caller.id) {
+      // דובר אחר על אותו קו (ריבי מיד אחרי גדעון, לפני שהכרטיס נסגר): הכרטיס מראה את מי שמדבר עכשיו, ולא את הקודם (m09)
+      st.call.caller = c;
+      if (st.call.hands) hud.setHandsfree(c, nameOf(c), (performance.now() - st.call.t0) / 1000); else phone.callWho(c, c.name);
+    }
     if (st.call.caller && st.call.caller.id !== 'client') st.lastCaller = { c: st.call.caller, t: performance.now(), hands: st.call.hands };
     clearTimeout(st.call.endT);
     if (!st.call.hands) phone.callLine(nameOf(who), text);
@@ -320,11 +337,11 @@ export default function create() {
     return places ? places.near() : null;
   }
   // חלון אחד בכל פעם: "לנסות שוב?" במרכז — שיחה בטלפון עוברת לדיבורית (כרטיס קטן), ואפליקציה פתוחה נסגרת
-  function showChoice(id, question, options) {
+  function showChoice(id, question, options, o) {
     st.pendingChoice = null;
     if (st.call && !st.call.hands) callToHands();
     if (phone.isOpen) phone.close();
-    menus.choice(id, question, options);
+    menus.choice(id, question, options, o);
   }
   // "עמוס": ברכב, במשימה פעילה, מעל 40 קמ"ש (מירוץ, מרדף) — פחות טקסט על המסך
   function busy() {
@@ -423,7 +440,8 @@ export default function create() {
       ctx.data.json('radio/stations.json').catch(() => null),
       ctx.data.json('story/chapters.json').catch(() => null),
     ]);
-    st.chars = (chars && chars.characters) || [];
+    // card — התפקיד שהשחקן רואה; role הוא הערה לכותבים ומגלה את ההמשך (גדעון, ראש העיר)
+    st.chars = ((chars && chars.characters) || []).map((c) => (c.card ? { ...c, role: c.card } : c));
     for (const c of st.chars) { st.charIdx.set(c.id, c); st.charIdx.set(c.name, c); if (c.short) st.charIdx.set(c.short, c); }
     for (const s of (stations && stations.stations) || []) { st.stations.set(s.id, s); st.stations.set(s.name, s); }
     st.chapters = (chapters && chapters.chapters) || [];
@@ -525,10 +543,11 @@ export default function create() {
       if (e && e.id === st.subId) { clearTimeout(st.subTimer); st.subTimer = setTimeout(() => subEl.classList.remove('on'), 500); }
     });
     on('mission:started', (e) => {
-      if (help) help.missionStarted(e && e.id);
+      const again = !!(e && e.retry); // "נסה שוב": ישר לפעולה — הכרטיס והכותרת כיסו את המפה הקטנה ואת הכביש באמצע מרדף (m13, m30). J פותח את הכרטיס
+      if (help && !again) help.missionStarted(e && e.id);
       menus.closeChoice('mission'); // "לנסות שוב?" של משימה קודמת — כבר לא רלוונטי (R5-03)
       if (st.pendingChoice) { const id = st.pendingChoice[0]; st.pendingChoice = null; ctx.emit('ui:choice', { id, choice: null, index: -1, label: null, expired: true, reason: 'mission' }); }
-      hud.showBanner({ k: e.chapter ? 'פרק ' + e.chapter : 'משימה חדשה', t: e.title || '', kind: 'gold', ms: 3400 });
+      if (!again) hud.showBanner({ k: e.chapter ? 'פרק ' + e.chapter : e.kind === 'side' ? 'סיפור בעיר' : 'משימה חדשה', t: e.title || '', kind: 'gold', ms: 3400 });
       phone.refresh();
     });
     on('mission:step', (e) => {
@@ -572,6 +591,7 @@ export default function create() {
       if (e.poi === 'player_home') hud.toast('הבית שלך — הדלת בסוף השביל, ליד החניה · הולכים פנימה דרך הדלת', { kind: 'info', icon: 'home', ms: 4200 });
     });
     on('home:ready', () => addHomePoi());
+    on('fishing:ready', () => addFishPois());
     on('growth:poi', () => { try { syncGrowthPois(); } catch (e) { /* */ } });
     on('weather:changed', (e) => { st.weather = e.kind || 'clear'; });
     on('vehicle:nitro', (e) => { if (e.vid === safe('player', 'vehicle')) U.nitroOn = !!e.on; });
@@ -648,7 +668,7 @@ export default function create() {
     openMap() { return fullmap ? openMap(false) : false; },
     closeMap() { return fullmap ? closeMap() : false; },
     isOpen,
-    choice(id, question, options) { if (menus) showChoice(id, question, options); },
+    choice(id, question, options, o) { if (menus) showChoice(id, question, options, o); },
     // סגירת חלון בחירה לפי id (missions — כשההצעה פגה). בלי id — כל חלון פתוח. גם בחירה שמחכה בתור
     // הנחיה קבועה וגדולה (במרכז למטה) עם מקשים: { keys:['F'], text, sub, small? } · null — מסתירה (r9-home: דלת הבית).
     // אחת בכל פעם: של המערכת שקראה לכאן גוברת על ההנחיה של תפריט המקום
@@ -795,7 +815,7 @@ export default function create() {
       if (!w) return null;
       st.built = true;
       U.map = buildMap(w);
-      addHomePoi(); try { syncGrowthPois(); } catch (e) { /* */ }
+      addHomePoi(); addFishPois(); try { syncGrowthPois(); } catch (e) { /* */ }
       if (w.roads) { try { U.gpsEngine = createGps(U.map); } catch { U.gpsEngine = null; } }
       fullmap.markDirty();
       return { mapMs: U.map.buildMs || 0 };
@@ -818,7 +838,7 @@ export default function create() {
         if (w || !ctx.api('world') || ctx.status('world') === 'failed' || st.domAge > 5) {
           st.built = true;
           U.map = buildMap(w || null);
-          addHomePoi(); try { syncGrowthPois(); } catch (e) { /* */ }
+          addHomePoi(); addFishPois(); try { syncGrowthPois(); } catch (e) { /* */ }
           if (w && w.roads) { try { U.gpsEngine = createGps(U.map); } catch { U.gpsEngine = null; } }
           fullmap.markDirty();
         }

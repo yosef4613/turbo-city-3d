@@ -7,6 +7,7 @@
 //   target / objective / interact שמחזירים undefined — נופלים ל-handler.
 // שגיאה בבמה מכבה רק אותה: המשימה ממשיכה עם ה-handler הרגיל.
 import { HOOKS as ROAD } from './ch1_road.js';
+import { HOOKS as FISH } from './ch3_fish_links.js'; // הארגז והדגים לאי (m23) — גם כשהבמה מחזיקה את השלב
 let MOD = null, loading = null;
 export function loadStages() {
   if (!loading) loading = import('./ch56.js').then((m) => { MOD = m; return m; }).catch(() => { loading = null; return null; });
@@ -46,7 +47,7 @@ export function withStage(H) {
       const r = guard(st, s.stage, () => { g.k.tick(dt || 1 / 60); return g.tick ? g.tick(dt || 1 / 60) : undefined; });
       if (r === 'done' || (r && r.fail)) return r;
       // הבמה מחזיקה את השלב (כל שלבי scene) — ה-handler לא רץ, אבל מה שקורה בדרך (road.json) ממשיך
-      if (r === 'hold') { if (st.road) { try { ROAD['*'].tick(M, s, st, E, dt || 1 / 60); } catch (err) { st.road = null; console.warn('הדרך בבמה (' + s.stage + ') נכבתה:', err); } } return null; }
+      if (r === 'hold') { const fish = FISH[s.id]; if (fish && fish.tick) { try { fish.tick(M, s, st, E, dt || 1 / 60); } catch (err) { console.warn('הדיג בבמה (' + s.stage + '):', err); } } if (st.road) { try { ROAD['*'].tick(M, s, st, E, dt || 1 / 60); } catch (err) { st.road = null; console.warn('הדרך בבמה (' + s.stage + ') נכבתה:', err); } } return null; }
       if (!st.baseDone) {
         const b = H.tick(M, s, st, E, dt);
         if (b !== 'done') return b;
