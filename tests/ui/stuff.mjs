@@ -164,7 +164,14 @@ try {
   // ===== 4. עסק ורכב (בטלפון, בעכבר) =====
   await openCat('biz'); await click('[data-id="st_more"]');
   ok('"עסקים למכירה" — אל אפליקציית הנכסים', (await app()) === 'business');
-  await click('.bz-card:not(.locked):not(.own)'); await click('.bz-buy');
+  // ב-2.3 קונים ליד הדלת של העסק או בסניף של בנק המפרץ: רחוק משם רואים "נווט", ובמקום עצמו "קנה"
+  const biz = await ev(() => { const E = window.__TC3D.api('economy'), b = E.businesses().filter((x) => !x.owned && x.available && x.group === 'biz').sort((p, q) => p.price - q.price)[0]; return b && { id: b.id, x: b.door ? b.door[0] : b.x, z: b.door ? b.door[1] : b.z, name: b.name }; });
+  ok('רחוק מהעסק — אין כפתור קנייה', !(await ev((id) => window.__TC3D.api('economy').canBuyHere(id), biz.id)), JSON.stringify(biz));
+  await key('KeyP');
+  await ev((b) => { const T = window.__TC3D, P = T.api('player'); if (P.vehicle()) { P.exit(); T.step(150); } P.teleport(b.x, b.z, 0); T.step(60); }, biz);
+  await openCat('biz'); await click('[data-id="st_more"]');
+  await ev((id) => { const e = document.querySelector(`.tcui [data-id="${id}"]`) || document.querySelector(`.tcui [data-id$="${id}"]`); if (e) e.scrollIntoView({ block: 'center' }); }, biz.id);
+  await click(`.bz-card[data-id$="${biz.id}"]`); await click('.bz-buy');
   ok('קנינו עסק', (await ev(() => window.__TC3D.api('economy').businesses().filter((b) => b.owned).length)) === 1);
   await ev(() => { window.__TC3D.api('economy').unlock('garage'); window.__TC3D.api('economy').unlock('garage_upgrades'); window.__TC3D.step(5); });
   await openCat('vehicles');
