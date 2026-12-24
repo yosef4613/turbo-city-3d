@@ -452,6 +452,7 @@ function beginFlee(E, M, s, st) {
   const pts = [...lead, ...P.pts.slice(1)];
   if (typeof window !== 'undefined' && window.__TC3D) window.__TC3D.m13path = pts; // לבודק במקשים: כל הדרך של האפור, מהמקום שבו עקף (לא על רשת הכבישים)
   st.phase = 'mini_flee';
+  try { E.api('traffic').ease(0.35); } catch { /* */ } // הסמטאות צרות: פחות תנועה עד סוף המרדף
   try { V.setLights(M.greyVid, true); } catch { /* */ }
   st.rail = createRail(E, M.greyVid, pts, g ? g.heading : 0);
   st.off = st.rail.total - P.total; // אורך החיבור שלפני המסלול הקבוע
@@ -571,6 +572,8 @@ const alley_chase = {
       } else { st.spin.end(); st.spin = null; lockPlayer(E, false); }
     }
     if (st.say16 && calm && !st.spin) { st.say16 = false; talk(E, M, s, 'm13.16', 'msg'); }
+    // האפור מפנה את הדרך: 80 מ' לפני השחקן (מעבר לעיקול) אין מכונית שחוסמת סמטה ברוחב 7 מ'
+    if (st.phase === 'mini_flee' && (st.clr = (st.clr || 0) - dt) <= 0) { st.clr = 1.2; const me = alongRail(st.rail, p); if (me != null) { const q = pointAlong(st.rail.pts, Math.min(st.rail.total, me + 80)); E.api('traffic').clearArea(q.x ?? q[0], q.z ?? q[1], 14); } }
     const g = V.get(M.greyVid);
     if (!g) { // הרכב נעלם (ניקוי) — חוזר לאותה נקודה במסלול
       const s0 = st.rail.st.s, q = pointAlong(st.rail.pts, s0);
@@ -670,6 +673,7 @@ const alley_chase = {
   },
   exit(M, s, st, E) {
     showMeter('m13', null);
+    try { E.api('traffic').ease(1); } catch { /* */ }
     clearChaseMarks(E, st);
     if (st.seq) { st.seq.stop(); lockPlayer(E, false); }
     const N = REAL.npcOf(E);

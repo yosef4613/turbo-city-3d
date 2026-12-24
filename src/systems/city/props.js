@@ -14,6 +14,7 @@ import { buildPart } from './street/kinds_job.js';
 import { buildParked } from './street/parked.js';
 import { lampModern, lampClassic, signalPole, lampModernFar, lampClassicFar, signalFar } from './street/poles.js';
 import { buildFurniture } from './street/furniture.js';
+import { clearDoors } from './street/door_clear.js';
 import { SignBoard } from './signs.js';
 import { buildHalos } from './halos.js';
 import { createViewSlack } from '../../shared/view_wedge.js';
@@ -47,6 +48,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     return m4.compose(p3.set(x, y, z), q, s3.set(sx, sy, sz)).clone();
   };
 
+  const doorMoves = clearDoors(world, net, env, signalHeads); // פנסים ורמזורים שעמדו מול דלת של חנות — הצידה, לפני שמשהו נבנה
   // ---------- פנסים ----------
   const lamps = (world.props && world.props.lamps) || [];
   const classicD = new Set(['oldtown', 'island']);
@@ -528,7 +530,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
     group, breakProp, step, hits, solidsNear, frame, near, view, parked,
     breakables, signalHeads, bbAtlas, signAtlas, signBoard: board, material: propMat, paintSigns, signTex: () => board.tex,
-    furniture,
+    furniture, doorMoves,
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),
     pull: () => ({ PC: set.PC, kinds: set.kinds.length, rows: set.rows, items: set.n, cap: set.cap, count: set.count, shadow: set.shadowCount }),
     lensState: (k) => sigState[k],

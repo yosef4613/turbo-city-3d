@@ -24,7 +24,7 @@
 //   yield* S.warm(group, { layer });       — גאומטריות, טקסטורות ותוכניות — לכרטיס, אחת־אחת, לפני הפריים הראשון
 import * as THREE from 'three';
 import { offload, offloadStats } from './interior_offload.js';
-import { meshProxy } from '../shared/mesh_proxy.js';
+import { drawSig, meshProxy } from '../shared/mesh_proxy.js';
 
 export const PREFETCH_R = 260;  // מ' מהדלת: העבודות ב-Worker
 export const CLOSE_R = 110;     // מ' מהדלת: גם העבודה בחוט הראשי (בתקציב הרקע)
@@ -392,7 +392,7 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
     if (!o.geometry || !o.material) return;
     if (!geos.has(o.geometry)) geos.set(o.geometry, o);
     for (const m of [].concat(o.material)) {
-      const k = m.uuid + (o.isInstancedMesh ? 'i' + (o.instanceColor ? 'c' : '') : '') + (o.isSkinnedMesh ? 's' : '') + Object.keys(o.geometry.attributes).sort().join() + Object.keys(o.geometry.morphAttributes).join(); // morph — תוכנית אחרת לאותו חומר (המדפים של המטוס)
+      const k = drawSig(o, m); // כולל morph (המדפים של המטוס), מופעים עם morph, אצווה עם צבע וצבע עם שקיפות
       if (!mats.has(k)) mats.set(k, [o, m]);
       for (const n of ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap']) if (m[n] && m[n].isTexture && m[n].image) texs.add(m[n]);
     }

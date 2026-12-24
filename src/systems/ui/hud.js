@@ -165,7 +165,7 @@ export function createHud(U) {
     pumpToasts();
   }
   function pumpToasts() {
-    if (U.cine && U.cine()) return; // באמצע סצנה — ההודעות מחכות לסופה (setHudMode קורא שוב)
+    if ((U.cine && U.cine()) || (U.calm && U.calm())) return; // באמצע סצנה (ובדברי הסיום) — ההודעות מחכות לסופה (setHudMode קורא שוב)
     const max = U.busy && U.busy() ? 1 : 3;
     while (S.toastLive.length < max && S.toastQ.length) {
       const t = S.toastQ.shift();
@@ -302,7 +302,10 @@ export function createHud(U) {
   const hideBanner = () => banner.classList.remove('on');
 
   // r7-hud: כרזת עליית דרגה — לוח זכוכית כהה (קריא ביום ובלילה) עם מדליה, קרני אור מסתובבות ושם הדרגה בזהב
+  let rankHeld = null;
+  const pumpRank = () => { const r = rankHeld; rankHeld = null; if (r) rankBanner(r); };
   function rankBanner({ rank, name, max }) {
+    if (U.calm && U.calm()) { rankHeld = { rank, name, max }; return; } // דברי הסיום של הסיפור — הכרזה אחריהם
     banner.className = 'banner rank';
     banner.style.setProperty('--bd', '3.8s');
     banner.replaceChildren(h('i', { class: 'burst' }), h('div', { class: 'rk-plate' },
@@ -532,7 +535,7 @@ export function createHud(U) {
 
   return {
     root, status, toast, setMoney, setWanted, setSearching, showObjective, hideObjective, setObjTime, setClock, showDistrict,
-    setRadio, setSong, setTicker, stationCard, pumpToasts, showBanner, hideBanner, rankBanner, showNotif, setHandsfree, frame,
+    setRadio, setSong, setTicker, stationCard, pumpToasts, showBanner, hideBanner, rankBanner, pumpRank, showNotif, setHandsfree, frame,
     setSearch(a) { S.search = a; },
     setPrompt,
     get state() { return S; },

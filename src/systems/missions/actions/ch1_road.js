@@ -17,11 +17,11 @@ export function setRoadData(d) { DATA.steps = (d && d.steps) || {}; DATA.jam = (
 const LULL = 26, CALM = 7, EARLY = 0.12; // שניות שקט עד שמקדימים · רווח לפני קטע שהגיע זמנו · התחלת נסיעה
 const JAM = 20, STILL = 34; // שניות בפקק עד שהתנועה מידלדלת · שקט בעמידה עד שמישהו מדבר
 const lullOf = (R) => R.spec.gap || LULL;
-// דרך ארוכה או נהג איטי: מפזרים את מה שנשאר עד הסוף (26–37 שנ' בין קטע לקטע), ולא מסיימים הכול בחצי הדרך
+// דרך ארוכה או נהג איטי: מפזרים את מה שנשאר עד הסוף (26–48 שנ' בין קטע לקטע), ולא מסיימים הכול בחצי הדרך
 function spread(R, a, sec) {
   if (R.spec.gap) return R.spec.gap;
   let n = 0; for (const x of R.beats) if (!x.done && !x.b.on && x.b.sec == null && (!x.b.phase || x.b.phase === a.phase)) n++;
-  return Math.max(LULL, Math.min(37, sec / (n + 1) - 6));
+  return Math.max(LULL, Math.min(48, sec / (n + 1) - 6));
 }
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const clock = (E) => E.tod();
@@ -36,6 +36,7 @@ function fits(b, E, M) {
   if (c.not) { const v = E.vehicle(E.pos().vid); if (v && [].concat(c.not).includes(v.type)) return false; }
   if (c.dist && !(M.st.road.d0 >= c.dist)) return false; // רק בדרך ארוכה
   if (c.flag && !E.flag(c.flag)) return false;
+  if (c.done && !E.api('missions').isDone(c.done)) return false; // מי שעוד לא הכרנו לא מתקשר
   if (c.yoni != null && yoniHere(E) !== c.yoni) return false;
   return true;
 }
@@ -68,6 +69,8 @@ export function aheadOf(R, m, off = 0) {
   return { x: q.x + Math.cos(h) * off, z: q.z + Math.sin(h) * off, h, s };
 }
 
+const SAID = new Set(); // "נסה שוב": קטע שכבר נאמר לא נאמר שוב
+const idOf = (b) => { const l = (b.lines || (b.fork && b.fork.ask) || [])[0]; return l ? l.id : ''; };
 const say = (M, E, b, lines) => E.roadSay(M, { kind: b.kind || 'call', lines, noRing: b.noRing });
 
 // ---------- קיצור שבוחרים ----------
@@ -97,11 +100,17 @@ function startShow(R, M, E, b) {
 }
 // האירוע חי גם אחרי שהשלב נגמר (עד שמתרחקים ממנו) — בלי קפיצה מול העיניים
 const TAIL = new Set();
+// "רואים" = לפני השחקן, ובלי בניין באמצע (הכבאית של m21 הוכרזה כשהיא מאחורי בניין). מי שבא מאחור ועוקף — נראה כשהוא צמוד
+function seen(E, L, p, near) {
+  if (!L.S.at || near < 22 || (L.b.behind && near < 45)) return true; // behind: שומעים אותה מאחור לפני שרואים
+  const q = L.S.at(), f = (q.x - p.x) * Math.sin(p.heading) - (q.z - p.z) * Math.cos(p.heading); if (f < near * 0.3) return false;
+  try { const C = E.api('city'), dy = 0.3; return !(C && C.raycast && C.raycast({ x: p.x, y: (p.y || 0) + 1.6, z: p.z }, { x: (q.x - p.x) / near, y: dy / near, z: (q.z - p.z) / near }, near - 3)); } catch { return true; }
+}
 function showTick(R, M, E, p, dt) {
   const L = R.live; if (!L) return;
   L.t += dt;
   const near = L.S.at ? D(p, L.S.at()) : 0;
-  if (!L.saw && near < (L.b.see || 75)) { L.saw = true; if (L.b.lines && L.b.lines.length) say(M, E, L.b, L.b.lines); }
+  if (!L.saw && near < (L.b.see || 75) && seen(E, L, p, near)) { L.saw = true; if (L.b.lines && L.b.lines.length) say(M, E, L.b, L.b.lines); }
   const end = L.S.tick(dt, { near, saw: L.saw });
   if (L.saw && !L.passed && (L.S.passed ? L.S.passed() : near > 30 && near > (L.min || 1e9) + 12)) { L.passed = true; if (L.b.after && L.b.after.length) say(M, E, L.b, L.b.after); }
   L.min = Math.min(L.min ?? 1e9, near);
@@ -138,7 +147,7 @@ function timed(R, M, E, a, dt, talking) {
 
 export const HOOKS = {
   '*': {
-    enter(M, s, st, E) { const d = DATA.steps[s.id]; if (d) st.road = { spec: d, beats: d.beats.map((b) => ({ b, done: false })), quiet: 12, t: 0, slow: 0, left: 0, d0: 0, s: 0 }; if (d && d.ease) { st.road.eased = true; try { E.api('traffic').ease(d.ease); } catch { /* */ } } },
+    enter(M, s, st, E) { const d = DATA.steps[s.id]; if (d) st.road = { spec: d, beats: d.beats.map((b) => ({ b, done: !!M.retryPose && SAID.has(idOf(b)) })), quiet: 12, t: 0, slow: 0, left: 0, d0: 0, s: 0 }; if (d && d.ease) { st.road.eased = true; try { E.api('traffic').ease(d.ease); } catch { /* */ } } },
     tick(M, s, st, E, dt) {
       const R = st.road;
       if (TAIL.size) { stepped = true; tailTick(dt); }
@@ -155,6 +164,9 @@ export const HOOKS = {
       if ((p.kmh || 0) > 105) { R.fast = (R.fast || 0) + step; if (R.fast > 2.5) react(R, M, E, 'fast'); } else R.fast = 0;
       if (!a || !a.target || a.intro || !p.vid || a.need) return null;
       if (legKey(a) !== R.leg) { const was = R.leg; if (D(p, a.target) < 120 && !was) return null; newLeg(R, M, E, a, p); }
+      // קפיצה (G — דלג): מה שהיה אמור להיאמר בדרך שדילגו עליה — לא נערם בסוף. האחרון נשאר
+      if (R.at && D(R.at, p) > 200) { route(R, E, p); const k = 1 - R.left / (R.d0 || 1), past = R.beats.filter((x) => !x.done && x.b.at != null && (!x.b.phase || x.b.phase === a.phase) && x.b.at < k); for (const x of past.slice(0, -1)) x.done = true; if (R.fork) R.fork.done = true; if (R.live) { TAIL.add({ S: R.live.S, E, t: 100 }); R.live = null; } }
+      R.at = { x: p.x, z: p.z };
       follow(R, E, p, step);
       R.avg = (R.avg ?? 12) + (Math.min(30, Math.abs(p.speed || 0)) - (R.avg ?? 12)) * Math.min(1, step / 25); // מהירות ממוצעת בחצי הדקה האחרונה, כולל עמידה
       forkTick(R, M, E, p);
@@ -162,21 +174,22 @@ export const HOOKS = {
       const still = p.kmh < 12;
       const cops = E.api('police').wanted() || 0; // כוכב אחד (שריטה בניידת) לא משתיק את הנסיעה; מרדף אמיתי כן
       if (cops > 1) return null;
-      if (talking || busy || (still && R.quiet < STILL)) { jamTick(R, M, E, p, step, true); return null; }
+      if (busy || (still && (talking || R.quiet < STILL))) { jamTick(R, M, E, p, step, true); return null; }
       const prog = R.d0 > 0 ? 1 - R.left / R.d0 : 1, v = Math.max(9, Math.abs(p.speed || 0)), eta = R.left / v, lull = spread(R, a, R.left / Math.max(5, R.avg || 12));
       for (const x of R.beats) {
         const b = x.b;
         if (x.done || b.on || b.sec != null) continue;
         if (b.phase && b.phase !== a.phase) continue;
-        if (still && (b.show || b.fork)) break; // אירוע שרואים — רק כשנוסעים
+        if (still && (b.show || b.fork)) continue; // אירוע שרואים — רק כשנוסעים. הוא מחכה, והשיחות שאחריו לא
         if (cops && (b.show || b.fork || b.clear)) continue; // כוכב אחד (רמזור אדום): האירוע מחכה, והשיחות שאחריו ממשיכות (קודם — 103 שנ' שתיקה ב-m12). clear — שורה שאומרת שהמשטרה כבר הלכה
         if (!fits(b, E, M)) continue;
-        const due = prog >= (b.at ?? EARLY) ? R.quiet >= (b.calm ?? CALM) : R.quiet >= lull;
+        const due = prog >= (b.at ?? EARLY) ? (b.show && talking) || R.quiet >= (b.calm ?? CALM) : R.quiet >= (b.hold ? 50 : lull); // hold — שורה לסוף הדרך, לא מקדימים אותה סתם. אירוע יוצא לדרך גם באמצע שיחה: עד שרואים אותו היא נגמרת (m01)
         if (!due) break; // לפי הסדר
-        if (b.fork) { x.done = true; const f = b.fork, pt = {}; for (const k of ['a', 'b']) pt[k] = f[k] && E.place(f[k].near || { x: f[k].x, z: f[k].z }, 'road'); R.fork = { spec: { ...f, kind: b.kind }, pt, done: false }; if (f.ask) say(M, E, b, f.ask); if (SHOWS.fork_sign) { try { R.fork.show = SHOWS.fork_sign({ E, M, R, ahead: (m, off) => aheadOf(R, m, off) }, f); if (R.fork.show) TAIL.add({ S: R.fork.show, E, t: -200 }); } catch { /* */ } } break; }
-        if (b.show) { if (R.live) break; if (R.left < (b.ahead || 150) + 60) { x.done = true; continue; } if (x.next > R.t) continue; x.next = R.t + 0.8; if (startShow(R, M, E, b)) { x.done = true; break; } x.tries = (x.tries || 0) + 1; if (x.tries < 45) continue; /* כ-36 שנ' של חיפוש מקום מתאים */ x.done = true; continue; }
+        if (talking && !b.show) break;
+        if (b.fork) { x.done = true; SAID.add(idOf(b)); const f = b.fork, pt = {}; for (const k of ['a', 'b']) pt[k] = f[k] && E.place(f[k].near || { x: f[k].x, z: f[k].z }, 'road'); R.fork = { spec: { ...f, kind: b.kind }, pt, done: false }; if (f.ask) say(M, E, b, f.ask); if (SHOWS.fork_sign) { try { R.fork.show = SHOWS.fork_sign({ E, M, R, ahead: (m, off) => aheadOf(R, m, off) }, f); if (R.fork.show) TAIL.add({ S: R.fork.show, E, t: -200 }); } catch { /* */ } } break; }
+        if (b.show) { if (R.live) break; if (R.left < (b.ahead || 150) + 60) { x.done = true; continue; } if (x.next > R.t) continue; x.next = R.t + 0.8; if (startShow(R, M, E, b)) { x.done = true; SAID.add(idOf(b)); break; } x.tries = (x.tries || 0) + 1; if (x.tries < 45) continue; /* כ-36 שנ' של חיפוש מקום מתאים */ x.done = true; continue; }
         if (secOf(b.lines, E) > eta - 3 && !b.keep) { x.done = true; continue; } // אין זמן — מוותרים
-        x.done = true; R.quiet = 0; say(M, E, b, b.lines); break;
+        x.done = true; R.quiet = 0; SAID.add(idOf(b)); say(M, E, b, b.lines); break;
       }
       jamTick(R, M, E, p, step, R.quiet < 1);
       return null;

@@ -190,6 +190,15 @@ export function createEngine(ctx, story, acts) {
     return { x: s.x + Math.sin(s.heading) * 9, z: s.z - Math.cos(s.heading) * 9, heading: s.heading };
   }
 
+  // כבר עומד שם רכב ריק (נשאר ממשימה קודמת, או שהשחקן חנה שם) — הרכב החדש מופיע לידו לאורך הכביש, לא בתוכו (h3: מכונית בתוך מכונית)
+  function besideCars(pose, type) {
+    if (!pose || isBoatType(type)) return pose;
+    const L = api('vehicles').list(), hit = (x, z) => L.some((v) => Math.abs(v.x - x) < 5 && Math.hypot(v.x - x, v.z - z) < 3.5), h = pose.heading || 0;
+    if (!hit(pose.x, pose.z)) return pose;
+    for (const d of [7, -7, 13, -13, 19]) { const x = pose.x + Math.sin(h) * d, z = pose.z - Math.cos(h) * d; if (!hit(x, z) && !env().isWater(x, z)) return { ...pose, x, z }; }
+    return pose;
+  }
+
   function spawnVehicle(role, pose, opts = {}) {
     const type = opts.type || pickType(role);
     const R = ROLES[role] || {};
@@ -199,6 +208,7 @@ export function createEngine(ctx, story, acts) {
       vid = api('traffic').spawnAi(type, pose, { route: opts.ai.route, behavior: opts.ai.behavior || 'cruise' }) || null;
       if (vid) trafficAi.add(vid);
     }
+    if (!opts.driver || opts.driver === 'none') pose = besideCars(pose, type);
     if (!vid) vid = api('vehicles').spawn(type, pose, { driver: opts.driver || 'none', color: opts.color ?? R.color, livery: R.livery }) || null;
     return vid;
   }
@@ -1478,6 +1488,11 @@ export function createEngine(ctx, story, acts) {
       comms.notify(n.state === 'ready' && !n.call ? `הבא בסיפור: "${n.title}" — סע ${heb('ל', n.place || 'הסמן')}, ה-GPS מכוון לשם` : `${storyHead(n, storyNextText(n))}: ${storyNextText(n)}`, { ms: 4500 });
       return false;
     }
+    if (done.has(mainLast)) {
+      const p = readPos(), job = offers.filter((o) => o.at).map((o) => ({ o, d: (o.at.x - p.x) ** 2 + (o.at.z - p.z) ** 2 })).sort((a, b) => a.d - b.d)[0];
+      if (job && job.d < 1500 * 1500) api('ui').setGps({ x: job.o.at.x, z: job.o.at.z, kind: 'user', label: job.o.def.title });
+      comms.notify(`העיר ממשיכה. ${freeText()}`, { ms: 4500 }); return false;
+    }
     comms.notify('אין כאן משימה. הטלפון (P) → "צוות טורבו"', { ms: 2500 });
     return false;
   }
@@ -1816,6 +1831,7 @@ export function createEngine(ctx, story, acts) {
     advance() { if (!M || !M.step) return false; if (M.introWait) { comms.cancel(M.id); M.introWait = false; enterStep(M.index < 0 ? 0 : M.index); return true; } completeStep(); return true; },
     complete() { if (!M) return; exitStep(true); finish(true); },
     fail: (reason) => finish(false, reason || 'fail'),
+    speaking: () => comms.current(), // השורה שנשמעת או כתובה עכשיו (גם בלי הקלטה) — לבודקים
     abort: () => abort(false),
     trigger(name, payload) {
       if (name === 'start' || name === 'G') return pressG();

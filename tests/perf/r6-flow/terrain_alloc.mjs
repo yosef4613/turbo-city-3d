@@ -6,7 +6,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const GOLD = process.env.TC3D_TERRAIN_GOLD || 'd19d8c75'; // r5: c7621742 (סבב 6) כבר לא התאים מאז אי הדקל; זה הגיבוב של 6aaa8bde, לפני יישור דרך הגבעה
+const GOLD = process.env.TC3D_TERRAIN_GOLD || '1bb19664'; // 2.2: הגבעה בלי יישור דרך הגבעה, עם המגרש של בית השכן (homesite.js). לפניו: d19d8c75; ההבדל רק במגרש (x 3325–3360, z 810–852)
 if (!process.env.__TA_CHILD) {
   const r = spawnSync(process.execPath, ['--expose-gc', '--min-semi-space-size=512', '--max-semi-space-size=512', fileURLToPath(import.meta.url)], { env: { ...process.env, __TA_CHILD: '1' }, stdio: 'inherit' });
   process.exit(r.status);

@@ -121,13 +121,17 @@ function occupancy(road, blk, N, f) {
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export function buildMasks(world) { return drain(buildMasksSteps(world)); }
-// (r4-load) כמחולל — yield בין השלבים (מסך הטעינה, shared/slice.js); אותם מערכים בדיוק
-export function* buildMasksSteps(world) {
+// (r4-load) כמחולל — yield בין השלבים (מסך הטעינה, shared/slice.js); אותם מערכים בדיוק.
+// ready — הרסטר מוכן מהבנייה (baked.js), או null: מחשבים כאן
+export function* buildMasksSteps(world, ready = null) { return masksOf(world, ready || (yield* rasterSteps(world))); }
+
+const isDistrict = (d) => Array.isArray(d.poly) && d.poly.length >= 3;
+/** הרסטר: רק מהנתונים של העולם (areas, roads, buildings, districts) ומהשטח המשותף → { road, blk, dIdx, texA, texB, texC } */
+export function* rasterSteps(world) {
   const A2 = NA * NA;
   const sand = new Uint8Array(A2), lawn = new Uint8Array(A2), paved = new Uint8Array(A2), asphalt = new Uint8Array(A2);
   // blk — ביט 1: בניין; ביט 2: שטח בלי צמחייה שנוסף מבחוץ (keepout.js: שדה התעופה של city, מגרש הבית) — addKeepOut
   const road = new Uint8Array(A2), blk = new Uint8Array(A2);
-  let runway = null, field = null;
   for (const a of world.areas || []) {
     if (!Array.isArray(a.poly) || a.poly.length < 3) continue;
     switch (a.kind) {
@@ -139,12 +143,11 @@ export function* buildMasksSteps(world) {
       // (r4-gfx-inside2) שדה התעופה: מדשאה מכוסחת בתוך הגדר, ורצועה ירוקה סביב הטרמינל — במקום שיחים וכתמי חול
       case 'airfield': {
         const xs = a.poly.map((p) => p[0]), zs = a.poly.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), m = 10;
-        field = [x0, z0, x1, z1];
         rasterPolygon(lawn, NA, [[x0 + m, z0], [x1 - m, z0], [x1 - m, z1 - m], [x0 + m, z1 - m]], 255);
         rasterPolygon(lawn, NA, [[1650, z0 - 112], [2150, z0 - 112], [2150, z0 + 1], [1650, z0 + 1]], 255);
         break;
       }
-      case 'runway': rasterPolygon(asphalt, NA, a.poly, 255); runway = a.poly; break;
+      case 'runway': rasterPolygon(asphalt, NA, a.poly, 255); break;
       case 'taxiway': rasterPolygon(asphalt, NA, a.poly, 240); break;
       case 'parking': rasterPolygon(asphalt, NA, a.poly, 225); break;
       default: break;
@@ -167,28 +170,16 @@ export function* buildMasksSteps(world) {
 
   // טקסטורה A (הקצוות מתרככים בסינון הליניארי של הטקסטורה)
   const texA = new Uint8Array(A2 * 4);
-  // (r4-gfx-nature) ערוץ החול משמש רק בתוך המלבן של שטחי החול (sandBox); מחוצה לו — צל העצים על הקרקע (addTreeShade):
-  // כתם רך מתחת לכל עץ, גם הרחוק שאין לו צל אמיתי. בלי טקסטורה ובלי דגימה נוספת
-  const sandBox = [1e9, 1e9, -1e9, -1e9];
-  for (const a of world.areas || []) if (a.kind === 'sand' && Array.isArray(a.poly)) for (const p of a.poly) {
-    sandBox[0] = Math.min(sandBox[0], p[0] - 6); sandBox[1] = Math.min(sandBox[1], p[1] - 6);
-    sandBox[2] = Math.max(sandBox[2], p[0] + 6); sandBox[3] = Math.max(sandBox[3], p[1] + 6);
-  }
-  const inSandBox = (x, z) => x > sandBox[0] && x < sandBox[2] && z > sandBox[1] && z < sandBox[3];
   for (let i = 0; i < A2; i++) {
     const a = sand[i], b = lawn[i], c = paved[i], d = asphalt[i];
     if (a | b | c | d) { const o = i * 4; texA[o] = a; texA[o + 1] = b; texA[o + 2] = c; texA[o + 3] = d; }
   }
   free(sand, lawn, paved, asphalt);
   yield;
-  // סמנים לערוצים (במקום ארבעת המערכים — ראו למעלה)
-  const CH = (c) => ({ ch: c });
-  const chSand = CH(0), chLawn = CH(1), chPaved = CH(2), chAsphalt = CH(3);
-
   // טקסטורה B — לפי הרובעים (הראשון שמכיל קובע: מציירים בסדר הפוך ודורסים)
   const B2 = NB * NB;
   const dIdx = new Uint8Array(B2).fill(255);
-  const dists = (world.districts || []).filter((d) => Array.isArray(d.poly) && d.poly.length >= 3);
+  const dists = (world.districts || []).filter(isDistrict);
   for (let k = dists.length - 1; k >= 0; k--) rasterPolygon(dIdx, NB, dists[k].poly, k, true);
   const dry = new Float32Array(B2), fields = new Float32Array(B2), urban = new Float32Array(B2);
   for (let i = 0; i < B2; i++) {
@@ -223,6 +214,28 @@ export function* buildMasksSteps(world) {
     texC[k + 2] = onIsland(x, z) ? 255 : 0;
     texC[k + 3] = 255;
   } }
+  return { road, blk, dIdx, texA, texB, texC };
+}
+
+function masksOf(world, { road, blk, dIdx, texA, texB, texC }) {
+  const dists = (world.districts || []).filter(isDistrict);
+  let runway = null, field = null;
+  for (const a of world.areas || []) {
+    if (!Array.isArray(a.poly) || a.poly.length < 3) continue;
+    if (a.kind === 'runway') runway = a.poly;
+    else if (a.kind === 'airfield') { const xs = a.poly.map((p) => p[0]), zs = a.poly.map((p) => p[1]); field = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]; }
+  }
+  // (r4-gfx-nature) ערוץ החול משמש רק בתוך המלבן של שטחי החול (sandBox); מחוצה לו — צל העצים על הקרקע (addTreeShade):
+  // כתם רך מתחת לכל עץ, גם הרחוק שאין לו צל אמיתי. בלי טקסטורה ובלי דגימה נוספת
+  const sandBox = [1e9, 1e9, -1e9, -1e9];
+  for (const a of world.areas || []) if (a.kind === 'sand' && Array.isArray(a.poly)) for (const p of a.poly) {
+    sandBox[0] = Math.min(sandBox[0], p[0] - 6); sandBox[1] = Math.min(sandBox[1], p[1] - 6);
+    sandBox[2] = Math.max(sandBox[2], p[0] + 6); sandBox[3] = Math.max(sandBox[3], p[1] + 6);
+  }
+  const inSandBox = (x, z) => x > sandBox[0] && x < sandBox[2] && z > sandBox[1] && z < sandBox[3];
+  // סמנים לערוצים (במקום ארבעת המערכים — ראו למעלה)
+  const CH = (c) => ({ ch: c });
+  const chSand = CH(0), chLawn = CH(1), chPaved = CH(2), chAsphalt = CH(3);
 
   // תא תפוס ברדיוס pad סביב (x,z) לפי test(k)
   const anyIn = (x, z, pad, test) => {
