@@ -342,6 +342,34 @@ export default function createPlayer() {
     return null;
   }
 
+  // (r6-bikes) מה E יעשה ליד אופניים: {rack: i} — לקחת מהמתקן · {vid} — אופניים שעומדים כאן · null — לא אופניים.
+  // רכב אחר שקרוב יותר (או משימה שמחכה כאן) קודם
+  const enterable = (v) => (v.driver === 'none' || v.driver === 'ai') && !(V().isLocked && V().isLocked(v.id));
+  let bikeAt = 0, bikeShown = false;
+  function bikeOffer() {
+    const C = ctx.api('city');
+    const id = V().nearest(foot.x, foot.z, ENTER_RADIUS, enterable);
+    const v = id ? V().get(id) : null;
+    let dv = 1e9;
+    if (v) { const sp = specOf(v.type); dv = Math.hypot(v.x - foot.x, v.z - foot.z) - (v.type === 'bicycle' || !sp ? 0 : (sp.w || 1.85) / 2); }
+    const r = C.bikeRackNear ? C.bikeRackNear(foot.x, foot.z, 2.2) : null;
+    if (r && Math.abs(r.y - foot.y) < 1.2 && Math.hypot(r.x - foot.x, r.z - foot.z) < dv && !missionHere()) return { rack: r.i };
+    return v && v.type === 'bicycle' ? { vid: id } : null;
+  }
+  function missionHere() {
+    const M = ctx.api('missions'), a = M && M.active ? M.active() : null;
+    if (!a) return false;
+    if (a.scene || a.intro) return true;
+    if (a.needVid) { const u = V().get(a.needVid); if (u && Math.hypot(u.x - foot.x, u.z - foot.z) < 12) return true; }
+    return !!(a.target && Math.hypot(a.target.x - foot.x, a.target.z - foot.z) < 8);
+  }
+  function bikeHint(on) {
+    if (on === bikeShown) return;
+    bikeShown = on;
+    const U = ctx.api('ui');
+    if (U.promptLow) U.promptLow(on ? { keys: ['E'], text: 'לרכוב על האופניים' } : null);
+  }
+
   // כניסה. instant — בלי אנימציה (משימות, טעינה, התחלה)
   function enter(id, instant = false) {
     const v = id && V().get(id);
@@ -359,7 +387,8 @@ export default function createPlayer() {
     pendingExit = false;
     // סירה — עולים ישר (אין דלת, והדרך "מסביב" עוברת במים)
     // דלת חסומה (צמוד לקיר/לרכב) — נכנסים ישר, מהצד השני
-    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo || isBoat(v) || !doorFree(v, geo)) {
+    // (r6-bikes) אופניים: אין דלת — עולים ישר
+    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo || isBoat(v) || v.type === 'bicycle' || !doorFree(v, geo)) {
       state = 'drive';
       approach = null;
       setDoor(V(), id, 0);
@@ -413,7 +442,7 @@ export default function createPlayer() {
       foot.x = land.x; foot.z = land.z; foot.heading = headingOf(land.x - v.x, land.z - v.z);
       foot.y = ground(foot.x, foot.z, v.y + PIER_UP);
       setDoor(V(), old, 0);
-    } else if (v && geo && !instant && Math.abs(v.speed) < 2.5) {
+    } else if (v && geo && !instant && v.type !== 'bicycle' && Math.abs(v.speed) < 2.5) {
       state = 'exit';
       seqT = prevSeqT = 0;
       const sp = exitPose(v, 0);
@@ -813,6 +842,7 @@ export default function createPlayer() {
     return liftK;
   }
   let lastX = 1e9, lastZ = 1e9;
+  const _ped = {};
   function placeCharacter(alpha) {
     const t = simT + alpha / 60, dt = clamp(t - lastBodyT, 0, 0.1);
     lastBodyT = t;
@@ -839,7 +869,10 @@ export default function createPlayer() {
       if (hatted && geo.rigHat === undefined) geo.rigHat = geo.rig && !geo.rig.bar && geo.h < 1.6 ? { ...geo.rig, hipY: geo.rig.hipY - 0.06 } : geo.rig;
       S.rig = hatted ? geo.rigHat : geo.rig;
       let rx = geo.seat.x, ry = geo.seat.y, rz = geo.seat.z, head = 0, gk = 0;
+      S.ped = null;
       if (key === 'sit') {
+        const Va = V(), pd = geo.rig && geo.rig.bar && Va.pedals ? Va.pedals(vid, _ped) : null; // (r6-bikes) רגלים על הדוושות
+        if (pd) { pd.cy = pd.y - geo.seat.y; pd.cz = pd.z - geo.seat.z; pd.ground = -geo.seat.y; S.ped = pd; }
         S.steer = lerp(prevSteerS, steerS, alpha); S.wheel = wheelS * S.steer; S.acc = accS; S.lat = latS;
       } else {
         const st = lerp(prevSeqT, seqT, alpha);
@@ -1160,10 +1193,15 @@ export default function createPlayer() {
           cam.pitch = damp(cam.pitch, -0.2, 0.8, dt);
         }
         if (controlEnabled && use && st0 === 'foot') {
-          const id = V().nearest(foot.x, foot.z, ENTER_RADIUS, (v) => (v.driver === 'none' || v.driver === 'ai') && !(V().isLocked && V().isLocked(v.id)));
+          const o = bikeOffer();
+          let id = o && o.vid;
+          if (o && o.rack != null) id = ctx.api('city').bikeRackTake(o.rack); // הזוג נעלם מהמתקן ואופניים אמיתיים במקומו — באותו צעד
+          if (!id) id = V().nearest(foot.x, foot.z, ENTER_RADIUS, enterable);
           if (id) enter((V().towedBy && V().towedBy(id)) || id); // רכב שמחובר לגרר לא נכנסים אליו — E לידו מכניס לגרר
         }
       }
+      // (r6-bikes) "E — לרכוב על האופניים"
+      if (simT >= bikeAt || state !== 'foot') { bikeAt = simT + 0.12; bikeHint(state === 'foot' && controlEnabled && !guided && !pup && !cut && !fly && !!bikeOffer()); }
       // קטע מצולם
       if (cut) {
         cut.t += dt;
@@ -1201,6 +1239,7 @@ export default function createPlayer() {
       if (v) {
         const c = _car;
         c.obj = vehObj(); c.speed = v.speed; c.vmax = spec ? spec.vmax : 45; c.len = spec ? spec.len : 4.6; c.h = spec ? spec.h : 1.45;
+        c.bike = v.type === 'bicycle';
         c.eyeLocal = geo ? geo.eye : EYE0; c.nitro = tel ? !!tel.nitroOn : false; c.steer = steerS; c.airborne = tel ? tel.onGround === false : false;
         info.car = c;
       } else info.car = null;

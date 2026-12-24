@@ -7,6 +7,7 @@
 // חוקי ההצבה (free): לא על כביש ולא על שוליים (net.clearAt), לא על מעבר חצייה ובגישה אליו (3 מ'), לא בפס ההליכה (±0.65 מ'
 // סביב אמצע המדרכה — שם הולכי הרגל), לא בתוך בניין/מבנה, לא מול מקום במפה (POI, ‏5 מ'), ולא חופף לפנס, רמזור, תמרור, עץ,
 // שלט חוצות או פריט אחר. בלי התנגשות: כל פריט נשבר (city:prop-broken), כך שרכב לא נתקע.
+import { palmXZ, PALM_AXIS } from '../../../shared/palm.js';
 import { hash1 } from '../geo.js';
 import { CURB_H } from '../roads.js';
 import { KINDS, partsOf } from './furniture_kinds.js';
@@ -59,7 +60,7 @@ class Circles {
 
 export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, pose, signalHeads = [], stops = [] }) {
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-  const count = {}, placed = [], benches = [], ids = {};
+  const count = {}, placed = [], benches = [], ids = {}, racks = [];
 
   // ---------- מה כבר תופס מקום ----------
   const occ = new Circles(), MR = 2.4; // כל עיגול נרשם בתאים שברדיוס r + MR
@@ -168,6 +169,12 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
     const rec = { kind, x, z, y, ang, hl: D.hl, hd: D.hd, id };
     placed.push(rec);
     if (kind === 'bench') benches.push({ x, z, y, ang, id });
+    // (r6-bikes) הזוג האדום של המתקן — פריט נפרד באותה רשת (בלי קריאת ציור): כשלוקחים אותו הוא כבה, ואופניים אמיתיים במקומו
+    if (kind === 'bikes') {
+      const lx = -0.75, lz = -0.14, bx = x + lx * ux - lz * fx, bz = z + lx * uz - lz * fz; // ‎+x מקומי = (ux, uz), ‎+z = ‎−(fx, fz)
+      const spare = item(kindOf('st:bikeSpare', () => partsOf(KINDS.bikeSpare, P)), pose(bx, y, bz, ang), null, D.cls || CLS_SMALL, KINDS.bikeSpare.sh || 0);
+      racks.push({ id, x: bx, z: bz, y, heading: Math.atan2(ux, -uz), item: spare });
+    }
     return rec;
   }
   const RND = (a, b) => hash1((a | 0) * 7919 + b * 104729 + 13);
@@ -383,6 +390,15 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
   // [סוג, x, z, לאן הפנים x, z]. put מוותר לבד על מקום תפוס (כביש, קיר, דלת, עמוד)
   for (const [k, x, z, fx, fz] of [...mallFurniture(world), ...SPOTS]) { const l = Math.hypot(fx, fz) || 1; put(k, x, z, fx / l, fz / l, { pass: true, gap: 0.25, key: 'sp' + Math.round(x) + '_' + Math.round(z) }); }
 
+  // (r6-bikes) אי הדקל: אין לו תפריט ריהוט משלו — מתקני אופניים לאורך הגזע, ליד המרינה והמלון. בכל מקום: המרחק הראשון
+  // מציר הגזע שפנוי (לא כביש, לא קיר), בצד המזרחי ואם אין — במערבי
+  for (const s of [-270, -214, -120, -20, 80, 250]) {
+    spot: for (const sd of [1, -1]) for (let l = 9; l <= 24; l += 1) {
+      const [x, z] = palmXZ(s, l * sd);
+      if (offRoad(x, z, 0.9) && put('bikes', x, z, -PALM_AXIS.e[0] * sd, -PALM_AXIS.e[1] * sd, { pass: true, gap: 0.25, key: 'palm' + s })) break spot;
+    }
+  }
+
   // ---------- 6. מפגשי סמטאות בעיר העתיקה: בפינות שבין הסמטאות — ספסל בין שני עציצים, אדנית או לוח מודעות ----------
   const ends = new Map();
   for (const q of net.E) {
@@ -412,7 +428,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
   net.benches = benches; // (r3-pedestrians) הולכי הרגל יושבים עליהם (src/systems/peds) — {x, z, y, ang, id}; ‎−z המקומי = לאן פונים
   // "יש כאן ריהוט" — להולכי הרגל שמטיילים ברחבות (peds/sim.js plazaFree)
   net.furnitureAt = (x, z, r = 0.45) => occ.hit(x, z, 0, r);
-  return { count, placed, items: placed.length, ms: t0 ? Math.round(performance.now() - t0) : 0 };
+  return { count, placed, racks, items: placed.length, ms: t0 ? Math.round(performance.now() - t0) : 0 };
 }
 const SPOTS = [
   // תחנת הכיבוי: ברז כיבוי, ספסל ועציץ ליד הכבאית, ועוד מעבר לסמטה

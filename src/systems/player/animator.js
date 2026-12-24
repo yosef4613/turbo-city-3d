@@ -364,6 +364,31 @@ export function sitPose(p, steer, t, rig, wheelA, acc = 0, lat = 0) {
   return p;
 }
 
+// (r6-bikes) אופניים — אחרי sitPose: כפות הרגליים על הדוושות (בדיוק איפה ש-materials.js מצייר אותן), ובעמידה — יורדים
+// מהאוכף קדימה, רגל שמאל על הקרקע. ped = {a — זווית, cy, cz — ציר הארכובה יחסית לשורש, ground, foot 0..1, on, kmh}
+export function pedalPose(p, ped, rig) {
+  const c = Math.cos(ped.a), s = Math.sin(ped.a), f = ped.foot * ped.foot * (3 - 2 * ped.foot);
+  // דוושה ימנית (‎-0.06, ‎-0.15 מהציר בזווית 0), השמאלית מולה; הקרסול 10.7 ס"מ מעל ו-5 מאחור
+  const oy = -0.06 * c - 0.15 * s, oz = -0.15 * c + 0.06 * s;
+  const fx = rig && rig.bar ? rig.bar.footX : 0.125;
+  p.rx = fx; p.ry = ped.cy + oy + 0.107; p.rz = ped.cz + oz + 0.05;
+  p.lx = -fx; p.ly = ped.cy - oy + 0.107; p.lz = ped.cz - oz + 0.05;
+  p.rp = p.ry > ped.cy + 0.15 ? 0.12 : -0.08; p.lp = p.ly > ped.cy + 0.15 ? 0.12 : -0.08;
+  p.kneeL = 0.03; p.kneeR = -0.03;
+  if (ped.on) { // מתנדנד קלות עם הדוושות; מהר (Shift) — קם מהאוכף ונשען קדימה
+    const hard = Math.max(0, Math.min(1, (ped.kmh - 23) / 5));
+    p.hx += 0.012 * s; p.hr += 0.035 * s; p.sr -= 0.025 * s;
+    p.hy += 0.07 * hard; p.hz -= 0.08 * hard; p.sp += 0.12 * hard; p.hdp -= 0.1 * hard;
+  }
+  if (f > 0.001) {
+    p.hx += (-0.07 - p.hx) * f; p.hy += (0.3 - p.hy) * f; p.hz += (-0.19 - p.hz) * f;
+    const up = 1 - 0.55 * f; p.hp *= up; p.sp *= up; p.cp *= up; p.np *= up; p.hdp *= up;
+    p.lx += (-0.31 - p.lx) * f; p.lz += (-0.04 - p.lz) * f; p.ly += (ped.ground + 0.09 - p.ly) * f + 0.07 * Math.sin(Math.PI * f); p.lp *= 1 - f;
+    p.kneeL += 0.12 * f;
+  }
+  return p;
+}
+
 // ---------- פותר: תנוחה → עצמות ----------
 export function createSolver(char) {
   const b = char.bones;
