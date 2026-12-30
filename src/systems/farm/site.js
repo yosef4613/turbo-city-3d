@@ -1,7 +1,8 @@
 // חוות טורבו — האתר (מכונה 88, סוכן ג'): המבנים, החצר, הגדרות, השלטים, הפרות והמטע. בלי הגידולים, אדמת החלקות והטרקטור.
 // createSite(ctx) → { build(sync), frame(dt, cam), ready, group, statics, doors, setDoor, setApples, setOwned, trees, info, dispose }
 // הפריסה — shared/farm.js. הבנייה בחתיכות (מחולל, עד BUILD_MS לפריים). הכול בקואורדינטות עולם, בחומרים של העיר — בלי תוכניות שיידר חדשות.
-// הרשתות: רחוק (עד 900 מ'): קירות, קרקע, שלטים+עלים, זכוכית, רוטור. קרוב (עד 220 מ' מהגבול): פרטים, תפוחים, פרות, עובדים, דלתות. הפנים (מתבן, חנות, בית אריזה — רשת לכל אחד) — עד 38 מ' מהמבנה.
+// הרשתות: רחוק (עד 900 מ'): קירות ודלתות, קרקע, שלטים+עלים, זכוכית, רוטור. קרוב (עד 220 מ' מהגבול): תפוחים, פרות, עובדים.
+// הפרטים (220 מ'), הפנים (עד 38 מ' מהמבנה) והחממות (60 מ') — בהמשך רשת הקירות, באותה קריאת ציור (segs).
 import * as THREE from 'three';
 import { BOUNDS, BUILD, FARM as F, ORCHARD, PADDOCK, YARD, farmL, farmW } from '../../shared/farm.js';
 import { PADS } from '../../shared/pads.js';
@@ -21,7 +22,7 @@ import { buildCows, buildOrchard, cardGeometry, orchardTrees } from './site_life
 const BUILD_MS = 4, FAR = 900, NEAR = 220, INNER = 38;
 // טווחי הציור: [מלבן מקומי, מרחק המצלמה מהמלבן]. הפנים — לפי המרחק מהמבנה עצמו; רחוק יותר — לוח כהה מאחורי הפתחים (stops)
 const box = (b, p = 0) => ({ u0: b.u - b.w / 2 - p, v0: b.v - b.d / 2 - p, u1: b.u + b.w / 2 + p, v1: b.v + b.d / 2 + p });
-const RANGE = { detail: [BOUNDS, NEAR], green: [{ ...box(BUILD.ghW), u1: BUILD.ghE.u + BUILD.ghE.w / 2 }, 60], doors: [box(BUILD.barn), 320], apples: [ORCHARD, 170], cows: [PADDOCK, 130], barn: [box(BUILD.barn), INNER], shop: [box(BUILD.shop), INNER], pack: [box(BUILD.pack), INNER] };
+const RANGE = { detail: [BOUNDS, NEAR], green: [{ ...box(BUILD.ghW), u1: BUILD.ghE.u + BUILD.ghE.w / 2 }, 60], apples: [BOUNDS, NEAR], cows: [PADDOCK, 130], barn: [box(BUILD.barn), INNER], shop: [box(BUILD.shop), INNER], pack: [box(BUILD.pack), INNER] };
 let MATS = null, GLASS = null;
 // היריעה: חומר בסיסי שקוף — הזול ביותר, ובתוכנית שיידר שכבר קיימת במשחק. הצבע לפי השעה (frame), כי החומר לא מקבל אור
 export const glassMat = () => GLASS || (GLASS = Object.assign(new THREE.MeshBasicMaterial({ color: 0xe2f0f2, transparent: true, opacity: 0.2, depthWrite: false }), { name: 'farm-glass' }));
@@ -35,11 +36,28 @@ export function poolMat() {
   POOL = new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); POOL.name = 'farm-pools'; return POOL;
 }
 
+// כמה Geo → גאומטריה אחת, בחתיכות של ~1 מ"ש (הכול יחד: 31 מ"ש בצעד אחד, תוך כדי נסיעה אל החווה). אותם סוגי מאפיינים כמו Geo.build
+function* join(list, n) {
+  const P = new Float32Array(n * 3), N = new Int8Array(n * 3), F = new Float32Array(n * 2), Q = new Float32Array(n * 4), CH = 24576, box = new THREE.Box3(), v = new THREE.Vector3(); yield;
+  let ok = true; for (const g of list) for (let i = 0; i < g.count * 3 && ok; i++) if (!(g.c[i] >= 0 && g.c[i] <= 1)) ok = false; yield; // צבע מעל 1 (מואר) — עשרוני, כמו ב-packColors
+  const C = ok ? new Uint16Array(n * 3) : new Float32Array(n * 3); let o = 0; yield;
+  for (const g of list) {
+    const m = g.count, m3 = m * 3, b = o * 3; P.set(g.p.subarray(0, m3), b); F.set(g.f.subarray(0, m * 2), o * 2); Q.set(g.q.subarray(0, m * 4), o * 4); yield;
+    for (let s = 0; s < m3; s += CH) { const e = Math.min(m3, s + CH), sn = g.n, sc = g.c;
+      for (let i = s; i < e; i++) { const x = sn[i]; N[b + i] = Math.round((x > 1 ? 1 : x < -1 ? -1 : x) * 127); }
+      if (ok) for (let i = s; i < e; i++) C[b + i] = Math.round(sc[i] * 65535); else C.set(sc.subarray(s, e), b + s);
+      for (let i = s; i < e; i += 3) box.expandByPoint(v.set(g.p[i], g.p[i + 1], g.p[i + 2]));
+      yield; }
+    o += m;
+  }
+  const G = new THREE.BufferGeometry(); for (const [k, a, s, nm] of [['position', P, 3, false], ['normal', N, 3, true], ['color', C, 3, ok], ['aFac', F, 2, false], ['aPar', Q, 4, false]]) G.setAttribute(k, new THREE.BufferAttribute(a, s, nm));
+  G.boundingBox = box; G.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); return G;
+}
 export function createSite(ctx) {
   const A = (id) => { try { return ctx.api(id); } catch { return null; } };
   const H = (x, z) => { const W = A('world'), v = W && W.heightAt ? W.heightAt(x, z) : 0; return Number.isFinite(v) ? v : 0; };
   const group = new THREE.Group(); group.name = 'farm-site'; group.visible = false;
-  const statics = [], pads = [], lod = [], info = { ms: 0, stepMs: 0, steps: 0 };
+  const statics = [], pads = [], lod = [], segs = [], info = { ms: 0, stepMs: 0, steps: 0 };
   const doors = { barn: 1 }, st = { apples: false, picked: new Set(), owned: false };
   let job = null, ready = false, dead = false, board = null, apples = null, cows = null, leaf = null, rotor = null, signs = null, walls = null, pools = null, crew = null, own = null, t = 0;
   // הנתונים שמגיעים לבד: הלוגו והמחירים. השלטים שתלויים בהם מצוירים שוב כשהם מגיעים (בבנייה בחתיכות — מחכים להם קודם)
@@ -71,22 +89,30 @@ export function createSite(ctx) {
     while (!loaded && !info.sync) yield 'wait';
     if (!loaded) redo.push(...S.live);
     const it = board.finishSteps('farm-signs', { cpu: true, maxH: 4096 }); let r = it.next(); while (!r.done) { yield; r = it.next(); }
-    const sm = r.value; sm.userData.shadow = false; signs = { m: sm, leaf: board.items[firstLeaf].start, n: sm.geometry.attributes.position.count }; group.add(sm); board.tex.anisotropy = 4; yield;
+    const sm = r.value; sm.userData.shadow = false; signs = { m: sm, leaf: board.items[firstLeaf].start, n: sm.geometry.attributes.position.count }; sm.geometry.setDrawRange(0, signs.leaf); group.add(sm); board.tex.anisotropy = 4; yield;
     // לוחות כהים מאחורי הדלתות והחלונות של כל מבנה: מכווצים לנקודה כשהפנים שלו מצוירים
     const stops = {}; k.g = k.walls; for (const [id, b, h] of [['barn', BUILD.barn, 3.2], ['barn', { ...BUILD.barn, d: 6 }, 8.6], ['shop', BUILD.shop, 3.4], ['pack', BUILD.pack, 4.6]]) { const s0 = k.walls.count; const y = k.HL(b.u, b.v), q = box(b, -0.2), c = '#4a3a2a'; for (const [a, e, n] of [[[q.u0, q.v0], [q.u1, q.v0], [0, 0, -1]], [[q.u1, q.v0], [q.u1, q.v1], [1, 0, 0]], [[q.u1, q.v1], [q.u0, q.v1], [0, 0, 1]], [[q.u0, q.v1], [q.u0, q.v0], [-1, 0, 0]]]) k.face([[a[0], y - 0.4, a[1]], [e[0], y - 0.4, e[1]], [e[0], y + h, e[1]], [a[0], y + h, a[1]]], n, c, NIGHT(1.6)); stops[id] = [stops[id] ? stops[id][0] : s0, k.walls.count]; }
-    const parts = [['walls', k.walls], ['ground', k.ground], ['detail', k.detail], ['green', green], ...rooms];
-    for (const [n, geo] of parts) {
-      toWorld(geo); yield; const bs = geo.buildSteps(); let q = bs.next(); while (!q.done) { yield; q = bs.next(); }
-      info[n] = geo.count / 3; const m = mesh(q.value, n === 'ground' ? MATS.ground : MATS.facade, n, n === 'walls'); if (n === 'walls') { walls = { at: m.geometry.attributes.position, stops: {} }; for (const id in stops) { const [a, b] = stops[id]; walls.stops[id] = { a: a * 3, p: walls.at.array.slice(a * 3, b * 3) }; } } yield;
+    // r8-fast: כל המבנים, הדלתות והפנים — רשת אחת וקריאת ציור אחת. הסדר מהרחוק לקרוב, וכל פריים מציירים את ההתחלה עד הקרוב ביותר שנראה (segs); בצל רק הקירות
+    const y0 = H(...farmW(BARN.U1, BARN.vc)), lg = new Geo(1024); k.g = lg; barnLeaf(k, y0, -1); const n0 = lg.count; barnLeaf(k, y0, 1); info.doors = lg.count / 3;
+    const byId = Object.fromEntries(rooms), order = [['walls', k.walls], ['doors', lg], ['detail', k.detail], ['apples', orch.geo], ['green', green], ['shop', byId.shop], ['barn', byId.barn], ['pack', byId.pack]];
+    let sum = 0;
+    for (const [n, geo] of order) { info[n] = geo.count / 3; toWorld(geo); yield; sum += geo.count; segs.push({ name: n, end: sum, r: RANGE[n] && RANGE[n][0], d: RANGE[n] ? RANGE[n][1] : 0, on: false, far: !RANGE[n], drawn: !RANGE[n] }); }
+    for (const n of ['walls', 'ground']) {
+      let g; if (n === 'walls') g = yield* join(order.map((q) => q[1]), sum); else { info[n] = k.ground.count / 3; toWorld(k.ground); yield; const bs = k.ground.buildSteps(); let q = bs.next(); while (!q.done) { yield; q = bs.next(); } g = q.value; }
+      const m = mesh(g, n === 'ground' ? MATS.ground : MATS.facade, n, n === 'walls');
+      if (n === 'walls') {
+        const at = m.geometry.attributes.position, G = m.geometry; walls = { at, G, end: segs[1].end, stops: {} }; G.setDrawRange(0, walls.end);
+        for (const id in stops) { const [a, b] = stops[id]; walls.stops[id] = { a: a * 3, p: at.array.slice(a * 3, b * 3) }; }
+        m.onBeforeShadow = () => G.setDrawRange(0, segs[0].end); m.onAfterShadow = () => G.setDrawRange(0, walls.end);
+        const a = segs[0].end; leaf = { attr: at, a: a * 3, n: lg.count, n0, w: BARN.dw / 2 + 0.1, p: at.array.slice(a * 3, (a + lg.count) * 3) }; moveDoors();
+        const b = segs[2].end; apples = { at, a: b * 3, p: at.array.slice(b * 3, segs[3].end * 3), stride: orch.stride, n: orch.geo.count };
+      } yield;
     }
     { const P = new Float32Array(k.glass.length * 18), N = new Float32Array(k.glass.length * 18); let o = 0; const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); for (const q of k.glass) { const W = q.map(([u, y, v]) => { const [x, z] = farmW(u, v); return [x, y, z]; }); a.fromArray(W[0]); b.fromArray(W[1]).sub(a); c.fromArray(W[2]).sub(a); b.cross(c).normalize(); for (const i of [0, 1, 2, 0, 2, 3]) { P.set(W[i], o); N[o] = b.x; N[o + 1] = b.y; N[o + 2] = b.z; o += 3; } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); info.glass = P.length / 9; mesh(g, glassMat(), 'glass', false).renderOrder = 2; } yield;
     { const g = rotorGeo(), m = new THREE.Mesh(g.build(), MATS.facade), [x, z] = farmW(rp[0], rp[2]); m.name = 'farm-rotor'; m.position.set(x, rp[1], z); m.rotation.set(0, F.a, 0); m.castShadow = false; m.receiveShadow = false; m.userData.shadow = false; m.userData.tcShadowSet = true; group.add(m); rotor = m; info.rotor = g.count / 3; }
     // אור הפנסים על הקרקע בלילה
     { const q = poolGeo(k), n = q.P.length / 3, p = new Float32Array(q.P), g = new THREE.BufferGeometry(); for (let i = 0; i < n; i++) { const [x, z] = farmW(q.P[i * 3], q.P[i * 3 + 2]); p[i * 3] = x; p[i * 3 + 2] = z; } const nr = new Float32Array(n * 3); for (let i = 1; i < n * 3; i += 3) nr[i] = 1; g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nr, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q.T, 2)); info.pools = n / 3; pools = mesh(g, poolMat(), 'pools', false, false); pools.renderOrder = 1; pools.visible = false; } yield;
-    // הדלתות: רשת אחת, הקודקודים זזים לאורך החזית
-    { const g = new Geo(1024), y0 = H(...farmW(BARN.U1, BARN.vc)); k.g = g; barnLeaf(k, y0, -1); const n0 = g.count; barnLeaf(k, y0, 1); toWorld(g); leaf = { p: g.p.slice(0, g.count * 3), n0, w: BARN.dw / 2 + 0.1 }; const m = mesh(g.build(), MATS.facade, 'doors', false); leaf.attr = m.geometry.attributes.position; m.frustumCulled = false; info.doors = g.count / 3; moveDoors(); } yield;
-    { toWorld(orch.geo); const m = mesh(orch.geo.build(), MATS.facade, 'apples', false); apples = { m, p: m.geometry.attributes.position.array.slice(), stride: orch.stride, n: orch.geo.count }; info.apples = orch.geo.count / 3; } yield;
-    { cows = yield* buildCows(k, H); mesh(cows.geo, MATS.facade, 'cows', false); info.cows = cows.geo.attributes.position.count / 3; } yield;
+    { cows = yield* buildCows(k, H); mesh(cows.geo, MATS.facade, 'cows', false).onBeforeRender = cows.drawn; info.cows = cows.geo.attributes.position.count / 3; } yield;
     // האנשים: מוכר בחנות ובדוכן, שני אורזים, ופועל שהולך בחצר
     { const w = (u, v) => farmW(u, v), yaw = (a) => a - F.a; crew = new Crew((x, z) => H(x, z) + 0.05); const at = (q, o) => crew.add({ at: w(q[0], q[1]), yaw: yaw(q[2]), ...o });
       at(sh.seller, { role: 'stand', suit: '#f1ead8', vest: '#2f6b38', cap: '#e0c27a' }); at(vl.seller, { role: 'stand', suit: '#3f6f9a', vest: '#b5321f', cap: '#e0c27a', y: vl.y });
@@ -107,12 +133,12 @@ export function createSite(ctx) {
   // ---------- מצבים ----------
   function moveDoors() {
     if (!leaf) return; const a = Math.max(0, Math.min(1, doors.barn)) * leaf.w, P = leaf.attr.array, p = leaf.p, dx = F.sa * a, dz = F.ca * a;
-    for (let i = 0; i < leaf.attr.count; i++) { const s = i < leaf.n0 ? -1 : 1; P[i * 3] = p[i * 3] + dx * s; P[i * 3 + 2] = p[i * 3 + 2] + dz * s; } leaf.attr.needsUpdate = true;
+    const o = leaf.a; for (let i = 0; i < leaf.n; i++) { const s = i < leaf.n0 ? -1 : 1; P[o + i * 3] = p[i * 3] + dx * s; P[o + i * 3 + 2] = p[i * 3 + 2] + dz * s; } leaf.attr.addUpdateRange(o, leaf.n * 3); leaf.attr.needsUpdate = true;
   }
   function applyApples() {
-    if (!apples) return; apples.m.userData.off = !st.apples; for (const l of lod) if (l.m === apples.m) apples.m.visible = !!l.on && st.apples;
-    const P = apples.m.geometry.attributes.position, s = apples.stride;
-    for (let i = 0; i < s.length; i++) { const a = s[i] * 3, b = (i + 1 < s.length ? s[i + 1] : apples.n) * 3; if (st.picked.has(i)) for (let j = a; j < b; j++) P.array[j] = apples.p[a + (j % 3)]; else P.array.set(apples.p.subarray(a, b), a); } P.needsUpdate = true;
+    if (!apples) return; const P = apples.at, o = apples.a, s = apples.stride; // תפוח שנקטף (או שעוד לא הבשיל) — מכווץ לנקודה
+    for (let i = 0; i < s.length; i++) { const a = s[i] * 3, b = (i + 1 < s.length ? s[i + 1] : apples.n) * 3; if (!st.apples || st.picked.has(i)) for (let j = a; j < b; j++) P.array[o + j] = apples.p[a + (j % 3)]; else P.array.set(apples.p.subarray(a, b), o + a); }
+    P.addUpdateRange(o, apples.n * 3); P.needsUpdate = true;
   }
   let ownP = null;
   function toggleOwn() {
@@ -125,7 +151,7 @@ export function createSite(ctx) {
   }
   const cp = new THREE.Vector3();
   const gap = (q, u, v) => Math.hypot(Math.max(q.u0 - u, 0, u - q.u1), Math.max(q.v0 - v, 0, v - q.v1));
-  let vf = false, near = null;
+  let vf = false, near = false;
   function setStop(id, on) { const s = walls.stops[id], P = walls.at; for (let i = 0; i < s.p.length; i++) P.array[s.a + i] = on ? s.p[i] : s.p[i % 3]; P.addUpdateRange(s.a, s.p.length); P.needsUpdate = true; }
   const api = {
     group, statics, doors, info, ready: false, trees: [],
@@ -134,10 +160,12 @@ export function createSite(ctx) {
       if (job) advance(BUILD_MS); if (!ready) return; t += dt; if (!cam) return; cam.getWorldPosition(cp);
       const [u, v] = farmL(cp.x, cp.z), d = gap(BOUNDS, u, v), f = d < FAR + (vf ? 20 : 0);
       if (f !== vf) { vf = f; group.visible = f; } if (!f) return;
-      for (const l of lod) { const on = gap(l.r, u, v) < l.d + (l.on ? l.d * 0.06 : 0); if (on !== l.on) { l.on = on; if (walls.stops[l.name]) setStop(l.name, !on); l.m.visible = on && !l.m.userData.off; } if (l.name === 'detail' && on !== near) { near = on; signs.m.geometry.setDrawRange(0, on ? signs.n : signs.leaf); } }
+      for (const l of lod) { const on = gap(l.r, u, v) < l.d + (l.on ? l.d * 0.06 : 0); if (on !== l.on) { l.on = on; l.m.visible = on; } }
+      let end = 0; for (const s of segs) { if (!s.far) s.on = gap(s.r, u, v) < s.d + (s.on ? s.d * 0.06 : 0); if (s.far || s.on) end = s.end; }
+      if (end !== walls.end) { walls.end = end; walls.G.setDrawRange(0, end); for (const s of segs) { const on = s.end <= end; if (on !== s.drawn) { s.drawn = on; if (walls.stops[s.name]) setStop(s.name, !on); if (s.name === 'detail') { near = on; signs.m.geometry.setDrawRange(0, on ? signs.n : signs.leaf); } } } }
       const nt = U.uNight.value; GLASS.color.lerpColors(G_DAY, G_NIGHT, nt); { const on = nt > 0.02 && d < 260; if (pools.visible !== on) pools.visible = on; if (on) POOL.color.setScalar(0.34 * nt); }
       if (rotor) rotor.rotation.z = -t * 0.9 - Math.sin(t * 0.21) * 1.1;
-      if (near) cows.frame(dt, Math.hypot(cows.center.x - cp.x, cows.center.z - cp.z)); if (crew) crew.frame(dt, near ? d : 999);
+      if (near) cows.frame(dt, Math.hypot(cows.center.x - cp.x, cows.center.z - cp.z)); if (crew) crew.frame(dt, near ? d : 999, cp);
     },
     setDoor(id, a) { if (!(id in doors) || Math.abs(doors[id] - a) < 0.002) return; doors[id] = a; if (id === 'barn') moveDoors(); },
     setApples(ripe, picked) { st.apples = !!ripe; st.picked = new Set(picked || []); applyApples(); },

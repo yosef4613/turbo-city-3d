@@ -167,8 +167,12 @@
       out.dropPhase = phase(); out.dropObj = objective();
       M.trigger('interact');
       const car = H.stuckCar(), y1 = A('vehicles').get(car).y;
-      T().step(70); T().render(); out.midPitch = pitchOf(car);
-      T().step(76); T().render();
+      // עד סוף ההורדה (ליד קיר הגרר מתקדם, וזה לוקח יותר): השיפוע הגדול בדרך, ואיפה הרכב עמד כשהגיע לקרקע
+      const c0 = A('vehicles').get(car), t0 = A('vehicles').get(P.vehicle());
+      out.midPitch = null; let n = 0;
+      while (phase() === 'lowering' && n < 600) { T().step(6); n += 6; if (n % 18 === 0) { T().render(); const q = pitchOf(car); if (q && (!out.midPitch || Math.abs(q.deg) > Math.abs(out.midPitch.deg))) out.midPitch = q; } }
+      out.ticks = n; const cA = A('vehicles').get(car); T().step(40); T().render();
+      { const c1 = A('vehicles').get(car), t1 = A('vehicles').get(P.vehicle()), f = (a, b) => (a && b ? Math.round(Math.hypot(a.x - b.x, a.z - b.z) * 100) / 100 : null); out.pushed = f(c1, cA); out.carMoved = f(c1, c0); out.truckMoved = f(t1, t0); }
       out.carPitch = pitchOf(car);
       const c = A('vehicles').get(car), tv = A('vehicles').get(P.vehicle());
       out.carFlat = !!out.carPitch && Math.abs(out.carPitch.deg) < 3 && !!c && y1 - c.y > 0.8;

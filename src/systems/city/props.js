@@ -10,7 +10,8 @@ import { K, U } from './materials.js';
 import { buildLampField, setLampColors as setLampTint, LAMP_SODIUM, LAMP_LED, LAMP_MAST, LAMP_SLOTS } from './lamps.js';
 import { CURB_H, placeClear } from './roads.js';
 import { PullSet } from './pull.js';
-import { ATLAS, CELL as TILE, drawAtlas } from './street/furniture_kinds.js';
+import { ATLAS, ATLAS_H, CELL as TILE, drawAtlas } from './street/furniture_kinds.js';
+import { plateAtlas } from '../vehicles/plates.js';
 import { buildPart } from './street/kinds_job.js';
 import { buildParked } from './street/parked.js';
 import { lampModern, lampClassic, signalPole, lampModernFar, lampClassicFar, signalFar } from './street/poles.js';
@@ -26,8 +27,12 @@ const CELL = 40;
 // האטלס של רשת התפאורה: תא לבן (רוב החפצים — צבע הקודקוד), פני תמרור עצור, ותאי הפרטים של ריהוט הרחוב (furniture_kinds.js)
 const STOP_UV = TILE.stop;
 function propAtlas() {
-  const c = document.createElement('canvas'); c.width = c.height = ATLAS;
-  drawAtlas(c.getContext('2d'), drawStop);
+  const c = document.createElement('canvas'); c.width = ATLAS; c.height = ATLAS_H;
+  const g = c.getContext('2d');
+  drawAtlas(g, drawStop);
+  // (r8-bikes) הלוחיות והכיתובים של כלי הרכב האמיתיים, בחצי גודל — כלי חונה נושא אותם גם לפני שלוקחים אותו (parked_kinds.js: PLATE0, decal)
+  const P = plateAtlas().image;
+  g.drawImage(P, 0, 0, 1024, 512, 0, 512, 512, 256); g.drawImage(P, 0, 896, 1024, 384, 0, 768, 512, 192);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -538,7 +543,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
       }
       const sr = (lo ? 80 : 120) * (FV.on && FV.alt > 60 ? 0 : 1);
       if (set.shadowR !== sr) { set.shadowR = sr; set.dirty = true; }
-      if (!viewMode) set.refresh(cam.x, cam.z);
+      if (!viewMode) { set.tiers(cam.x, cam.z); set.refresh(cam.x, cam.z); }
     }
   }
   // r4-low: ב-low הרשימה לפי טריז הראייה — נקרא מ-city לפני הציור, כשהמצלמה כבר במקומה (view), ולא מכאן
@@ -546,7 +551,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   let viewMode = false;
   function view(camera, on) {
     if (on !== viewMode) { viewMode = on; set.dirty = true; if (!on) set.refresh(camera.position.x, camera.position.z); }
-    if (on) set.refresh(camera.position.x, camera.position.z, slack, camera);
+    if (on) { set.tiers(camera.position.x, camera.position.z); set.refresh(camera.position.x, camera.position.z, slack, camera); }
   }
 
   let armMode = false;
