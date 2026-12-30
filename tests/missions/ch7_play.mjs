@@ -96,17 +96,17 @@ async function drive(s) {
 async function mission(id, i) {
   await ev(([id, i]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) { P.exit(true); } const c = { m31: [1040, 2268], m32: [3290, 1150], m33: [1700, 2010] }[id]; const v = T.api('vehicles').spawn('sedan', { x: c[0], z: c[1], heading: 0 }, { driver: 'none' }); P.teleport(c[0] + 3, c[1], 0); T.stepOnly(30); if (v) P.enter(v); T.stepOnly(60); M.start(id, { force: true, cut: true, from: i }); }, [id, i]);
   if (id !== 'm30') await ev(() => window.__TC3D.api('missions').setFlag && window.__TC3D.api('missions').setFlag('lighthouse_lit', true));
-  await run(10); let last = '', guard = 0, same = 0, badN = 0; const steps = new Set(), loads = [], loaded = new Set(); let ticks = 0;
+  await run(10); let last = '', guard = 0, same = 0, badN = 0; const badBy = {}, steps = new Set(), loads = [], loaded = new Set(); let ticks = 0;
   while (guard++ < 6000) {
     const s = await st(); if (!s.a) break;
     const key = [s.a.step, s.a.phase, s.d && s.d.mode].join('|');
-    if (key !== last) { console.log('   ', key, '"' + s.a.obj + '"', s.d ? JSON.stringify(s.d).slice(0, 150) : ''); last = key; same = 0; badN = 0; await run(12); await shot(`${s.a.step}_${(s.d && s.d.mode) || s.a.phase || 'x'}`); if (!s.a.intro) steps.add(s.a.step); continue; }
+    if (key !== last) { console.log('   ', key, '"' + s.a.obj + '"', s.d ? JSON.stringify(s.d).slice(0, 150) : ''); last = key; same = 0; badN = (badBy[s.a.step] = (badBy[s.a.step] || 0) + (/back|bad/.test((s.d && s.d.mode) || '') ? 1 : 0)); await run(12); await shot(`${s.a.step}_${(s.d && s.d.mode) || s.a.phase || 'x'}`); if (!s.a.intro) steps.add(s.a.step); continue; }
     if (++same > 900) { await shot(`${s.a.step}_STUCK`); console.log('   תקוע', JSON.stringify(s).slice(0, 600)); break; }
     if (same % 60 === 20) await shot(`${s.a.step}_${(s.d && s.d.mode) || 'x'}_t`);
     if (has('resume') && !s.a.intro && same === 6 && !loaded.has(key) && !/done|end/.test(key)) {
       loaded.add(key); const r = await saveLoad(); loads.push([key, r.b, r.bp]); if (r.b !== s.a.step) console.log('   ⚠ טעינה:', JSON.stringify(r)); last = ''; continue;
     }
-    const bad = has('bad') && badN < 1 && same < 260;
+    const bad = has('bad') && badN < 3 && same < 260;
     if (has('idle') && s.d && /aim|look|mine|sail/.test(s.d.mode) && same < 220) { await set({}); await run(60); continue; }
     if (await play(s, bad)) continue;
     await set({});

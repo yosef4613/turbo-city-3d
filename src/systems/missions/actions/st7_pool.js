@@ -214,7 +214,7 @@ const KEYS = ['←', '→', '↑'];
 
 function oneStage(k) {
   const { st } = k; let mode = 'go', t = 0, B = null;
-  const X = base(k, { tod: 19.6, setup() { X.S.set('sea'); }, begin() { X.S.set('sea'); crewAround(k, X); X.S.want = [1, 0]; X.S.veil = 1; X.S.hatOn = false; B = sailing(k, X, {}); B.reset(); X.S.deep = [0, 0, 0]; mode = 'ready'; st.phase = 'sail'; X.T.say('go'); k.after(2.6, () => { B.on = true; mode = 'sail'; k.dirty(); }); } });
+  const X = base(k, { tod: 19.6, setup() { X.S.set('sea'); }, begin() { X.S.set('sea'); crewAround(k, X); X.S.want = [1, 0]; X.S.veil = 1; X.S.hatOn = false; B = sailing(k, X, {}); B.reset(); if (st.stgData && st.stgData.ok) { B.r = 0.71; B.f = -0.1; crash(); return; } X.S.deep = [0, 0, 0]; mode = 'ready'; st.phase = 'sail'; X.T.say('go'); k.after(2.6, () => { B.on = true; mode = 'sail'; k.dirty(); }); } });
   return {
     tick(dt) {
       if (!X.arrive()) return 'hold';
@@ -223,10 +223,11 @@ function oneStage(k) {
       return mode === 'done' ? 'done' : 'hold';
     },
     target: X.target, objective: () => (!X.on ? 'חזור אל הבריכה' : mode === 'crash' || mode === 'done' ? 'התנגשות' : 'השט את "הנשר" אל האור'),
+    save: () => (X.on ? { ok: mode === 'crash' ? 1 : 0 } : null), // נשמר אחרי ההתנגשות: ממשיכים מהשיחה, לא משיטים שוב
     exit() { X.T.hint([], null); k.st.req = undefined; if (X.S) { X.S.veil = 0; X.S.deep = [1, 1, 1]; } },
     debug: () => ({ mode, b: B && { r: B.r, f: B.f, h: B.h, v: B.v } }),
   };
-  function crash() { mode = 'crash'; B.on = false; B.v = 0; B.tilt = 0.45; X.S.deep = [1, 1, 1]; X.T.hint([], null); k.sound('clank'); k.sound('splashSmall'); if (k.N) k.N.wave('yoni', true); k.dirty(); k.after(1.5, () => { if (k.N) k.N.wave('yoni', false); k.dialogue(X.T.lines('hit'), { wide: wideOf(X), then: () => { mode = 'done'; } }); }); }
+  function crash() { mode = 'crash'; st.phase = 'talk'; B.on = false; B.v = 0; B.tilt = 0.45; X.S.deep = [1, 1, 1]; X.T.hint([], null); k.sound('clank'); k.sound('splashSmall'); if (k.N) k.N.wave('yoni', true); k.dirty(); k.after(1.5, () => { if (k.N) k.N.wave('yoni', false); k.dialogue(X.T.lines('hit'), { wide: wideOf(X), then: () => { mode = 'done'; } }); }); }
 }
 
 function pageStage(k) {
@@ -255,9 +256,9 @@ function pageStage(k) {
 
 function darkStage(k) {
   const { st } = k; let mode = 'go', B = null, tries = 0, t = 0, off = false, after = 0;
-  const X = base(k, { tod: 20, setup() { X.S.set('sea'); }, begin() { tries = st.stgData ? st.stgData.tries | 0 : 0; X.S.set('sea'); crewAround(k, X); B = sailing(k, X, {}); start(2.6); X.T.say('go'); } });
+  const X = base(k, { tod: 20, setup() { X.S.set('sea'); }, begin() { tries = st.stgData ? st.stgData.tries | 0 : 0; X.S.set('sea'); crewAround(k, X); B = sailing(k, X, {}); if (st.stgData && st.stgData.ok) { B.reset(); B.r = 0.9; B.f = -0.6; off = true; X.S.deep = [1, 1, 1]; X.S.want = [0, 0]; X.S.veil = 0; safe(); return; } start(2.6); X.T.say('go'); } });
   function start(w) { off = false; after = 0; t = 0; X.S.want = [1, 0]; X.S.veil = 1; X.S.hatOn = false; X.S.deep = [0, 0, 0]; B.reset(); B.on = false; mode = 'ready'; st.phase = 'sail'; k.after(w, () => { B.on = true; mode = 'sail'; k.dirty(); }); }
-  function safe() { mode = 'safe'; B.on = false; X.T.hint([], null); k.sound('cheer'); if (k.N) k.N.wave('yoni', true); k.dirty(); k.after(1.6, () => { if (k.N) k.N.wave('yoni', false); X.S.hatOn = false; k.dialogue(X.T.lines('safe'), { wide: wideOf(X), then: () => { mode = 'done'; } }); }); }
+  function safe() { mode = 'safe'; st.phase = 'talk'; B.on = false; X.T.hint([], null); k.sound('cheer'); if (k.N) k.N.wave('yoni', true); k.dirty(); k.after(1.6, () => { if (k.N) k.N.wave('yoni', false); X.S.hatOn = false; k.dialogue(X.T.lines('safe'), { wide: wideOf(X), then: () => { mode = 'done'; } }); }); }
   return {
     tick(dt) {
       if (!X.arrive()) return 'hold';
@@ -273,7 +274,7 @@ function darkStage(k) {
       return mode === 'done' ? 'done' : 'hold';
     },
     target: X.target, objective: () => (!X.on ? 'חזור אל הבריכה' : mode === 'safe' || mode === 'done' ? 'כולם בחיים' : off ? 'האור כבה! בלום לפני הכוסות' : 'השט אל האור. באמצע הוא ייכבה'),
-    save: () => (X.on ? { tries } : null),
+    save: () => (X.on ? { tries, ok: mode === 'safe' ? 1 : 0 } : null),
     exit() { X.T.hint([], null); k.st.req = undefined; if (X.S) { X.S.hatOn = false; X.S.veil = 0; X.S.deep = [1, 1, 1]; } },
     debug: () => ({ mode, off, tries, b: B && { r: B.r, f: B.f, h: B.h, v: B.v } }),
   };
@@ -283,11 +284,11 @@ function twoStage(k) {
   const { st } = k; let mode = 'go', B = null, tries = 0, e = 1, t = 0;
   const X = base(k, { tod: 20.2, setup() { X.S.set('sea'); }, begin() {
     tries = st.stgData ? st.stgData.tries | 0 : 0; X.S.set('sea'); X.S.veil = 0.25; X.S.want = [1, 1]; X.S.deep = [1, 1, 1];
-    X.cast({ yoni: [HILL.r - 0.02, HILL.f + PF + 0.42, Math.PI, 0.98] }); X.yosef(); k.lock(true); B = sailing(k, X, { look: 0.55, fov: 58 }); B.reset(); B.on = false; mode = 'talk';
+    X.cast({ yoni: [HILL.r - 0.02, HILL.f + PF + 0.42, Math.PI, 0.98] }); X.yosef(); k.lock(true); B = sailing(k, X, { look: 0.55, fov: 58 }); B.reset(); B.on = false; if (st.stgData && st.stgData.ok) { B.r = 0; B.f = 1.1; B.h = 0; win(); return; } mode = 'talk';
     k.dialogue(X.T.lines('go'), { wide: X.cam(3.6, -3.4, 2.5, -0.3, 2.6, 1.1, 54), then: () => { k.lock(true); start(0.6); } });
   } });
   function start(w) { B.reset(); B.on = false; t = 0; mode = 'ready'; st.phase = 'sail'; k.dirty(); k.after(w, () => { B.on = true; mode = 'sail'; k.dirty(); }); }
-  function win() { mode = 'win'; X.T.hint([], null); k.sound('cheer'); B.brake = true; if (k.N) k.N.wave('yoni', true); k.dirty(); k.after(1.7, () => { B.on = false; if (k.N) k.N.wave('yoni', false); k.dialogue(X.T.lines('end'), { wide: wideOf(X), then: () => { mode = 'done'; } }); }); }
+  function win() { mode = 'win'; st.phase = 'talk'; X.T.hint([], null); k.sound('cheer'); B.brake = true; if (k.N) k.N.wave('yoni', true); k.dirty(); k.after(1.7, () => { B.on = false; if (k.N) k.N.wave('yoni', false); k.dialogue(X.T.lines('end'), { wide: wideOf(X), then: () => { mode = 'done'; } }); }); }
   return {
     tick(dt) {
       if (!X.arrive()) return 'hold';
@@ -304,7 +305,7 @@ function twoStage(k) {
       return mode === 'done' ? 'done' : 'hold';
     },
     target: X.target, objective: () => (!X.on ? 'חזור אל הבריכה' : mode === 'win' || mode === 'done' ? 'כאן הדרך' : mode === 'talk' ? 'הקו שבפנקס' : 'שמור שני אורות זה מעל זה, ועבור בין הכוסות'),
-    save: () => (X.on ? { tries } : null),
+    save: () => (X.on ? { tries, ok: mode === 'win' ? 1 : 0 } : null),
     exit() { X.T.hint([], null); k.st.req = undefined; if (X.S) { X.S.want = [1, 1]; X.S.veil = 0; } },
     debug: () => ({ mode, e, tries, b: B && { r: B.r, f: B.f, h: B.h, v: B.v } }),
   };

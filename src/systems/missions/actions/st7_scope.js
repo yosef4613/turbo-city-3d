@@ -230,7 +230,7 @@ function gateStage(k) {
         const q = clamp((k.t - x0) / 4.6, 0, 1), e = 1 - (1 - q) * (1 - q), v = car && k.vehicle(car), c = { x: lerp(path.a.x, path.b.x, e), z: lerp(path.a.z, path.b.z, e) };
         if (v) k.V.teleport(car, { x: c.x, z: c.z, heading: Math.PI / 2 });
         const g = k.ground(me.x, me.z); T.hold({ x: me.x + 2.4, y: g + 2.2, z: me.z - 0.9, lx: lerp(c.x, me.x - 6, 0.4), ly: g + 0.9, lz: c.z, fov: 50 });
-        if (q >= 1) { mode = 'walk'; if (car) k.V.setControls(car, { brake: 1 }); k.sound('doorOpen'); k.npc('gideon', { x: path.b.x + 0.6, z: path.b.z + 1.9, h: Math.PI / 2 }); k.after(0.4, () => k.sound('doorClose')); x0 = k.t; k.walk('gideon', [{ x: him.x, z: him.z }], { h: him.h, then: talk }); }
+        if (q >= 1) { mode = 'walk'; if (car) k.V.setControls(car, { brake: 1 }); k.sound('doorOpen'); k.npc('gideon', { x: path.b.x + 4.6, z: path.b.z + 2.6, h: Math.PI / 2 }); k.after(0.4, () => k.sound('doorClose')); x0 = k.t; k.walk('gideon', [{ x: him.x, z: him.z }], { h: him.h, then: talk }); }
       }
       if (mode === 'walk') { k.look('gideon', { x: me.x, z: me.z }); T.hold(wide); if (k.t - x0 > 14) { k.npc('gideon', him); talk(); } }
       if (mode === 'come' || mode === 'drive' || mode === 'walk') { if ((k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); } }

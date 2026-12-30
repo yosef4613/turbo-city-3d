@@ -276,7 +276,12 @@
      "after": 8,
      "remind": 90,
      "cut": {
-      "at": "gas_station_2",
+      "at": {
+       "x": 3733.9,
+       "z": 1242,
+       "heading": 0.53,
+       "label": "דרך הרכס"
+      },
       "time": "night",
       "car": true
      }
