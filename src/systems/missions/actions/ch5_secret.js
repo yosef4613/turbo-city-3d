@@ -15,6 +15,7 @@ import { createDriver } from '../driver.js';
 import { progressOn, runLengths, pointAlong } from '../roadnet.js';
 import { drawEagleStamp } from './props.js';
 import { logAction } from './real.js';
+import { keyDown } from './ch34_kit.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","DejaVu Sans",sans-serif';
 const TAU = Math.PI * 2;
@@ -769,6 +770,22 @@ const joinStage = (k) => {
   const by = (...ids) => pick(k.s, ...ids);
   const near = () => dist(k.pos(), S.yosefAt) <= 1.5;
   // החצי הראשון, ואז החצי השני — שתי תנועות
+  // החצי השני ביד: A/D מסובבים אותו עד ששולי הקרע מתאימים, ואז הוא נצמד. מי שלא מסובב — אחרי 12 שנ' הוא מסתובב לשם לבד
+  const FIT = { from: 0.95, max: 1.25, speed: 0.75, hit: 0.1, tip: 5, auto: 12 };
+  let fit = null;
+  function turn() {
+    phase(k, 'fit'); k.lock(true); k.lightYosef(); face(k, S.yosefAt); k.pose('work'); k.cam({ ...C.sheet, ...HOLD });
+    S.sheet.right.visible = true; inR = 2; fit = { a: FIT.from, v: 0, t: 0, on: 0, side: 0 };
+  }
+  function fitTick(dt) {
+    const f = fit, l = keyDown(k.E, 'left'), r = keyDown(k.E, 'right'), auto = f.t > FIT.auto, key = l === r ? 0 : l ? 1 : -1; f.t += dt;
+    f.v += ((auto ? -Math.sign(f.a) * 0.6 : key * FIT.speed) - f.v) * Math.min(1, dt * 7);
+    f.a = clamp(f.a + f.v * dt, -FIT.max, FIT.max);
+    S.sheet.join(0); S.sheet.right.rotation.y += f.a;
+    const side = f.t > FIT.tip ? Math.sign(f.a) : 0; if (side !== f.side) { f.side = side; k.M.dirty = true; }
+    f.on = Math.abs(f.a) < FIT.hit && (!key || auto) ? f.on + dt : 0;
+    if (f.on > 0.25) { fit = null; k.sound('click'); put(true); }
+  }
   function put(second) {
     phase(k, second ? 'join' : 'first'); k.lock(true); k.cinema(true); k.lightYosef(); face(k, S.yosefAt); k.pose('work'); k.cam({ ...C.sheet, ...HOLD });
     if (!second) {
@@ -833,18 +850,19 @@ const joinStage = (k) => {
       if (inR >= 0 && inR < 1) { inR = Math.min(1, inR + dt / 0.7); S.sheet.join(0); S.sheet.right.position.z += (1 - ease(inR)) * 0.28; }
       if (j >= 0 && j < 1) { j = Math.min(1, j + dt / 1.5); S.sheet.join(j); if (j >= 1) k.sound('pickup'); }
       if (revT >= 0) { revT += dt; S.sheet.reveal(revT / 1.75); }
+      if (fit) fitTick(dt);
       return k.st.fin ? 'done' : 'hold';
     },
     interact() {
       const ph = k.st.phase; if (k.pos().vid || !near() || !built(S)) return false;
-      if (ph === 'walk') put(false); else if (ph === 'second') put(true); else if (ph === 'phone') plan(); else return false;
+      if (ph === 'walk') put(false); else if (ph === 'second') turn(); else if (ph === 'phone') plan(); else return false;
       return true;
     },
     target() { return /walk|second|phone/.test(k.st.phase) && !near() ? { ...S.yosefAt, radius: 1.2, label: 'השולחן' } : null; },
     objective() {
       const ph = k.st.phase;
       if (/walk|second|phone/.test(ph) && !near()) return 'גש אל השולחן';
-      return ph === 'walk' ? 'F — הנח את החצי הראשון' : ph === 'second' ? 'F — הצמד אליו את החצי השני' : ph === 'phone' ? 'F — ריבי רוצה לומר משהו: הגבר את הרמקול' : ph === 'read' ? 'קרא את הכתב שמתגלה' : ph === 'plan' ? 'הקשב לצוות — מתכננים את הלילה' : 'חבר את שני חלקי השטר';
+      return ph === 'walk' ? 'F — הנח את החצי הראשון' : ph === 'second' ? 'F — הצמד אליו את החצי השני' : ph === 'fit' ? (fit && fit.side ? (fit.side > 0 ? 'D — עוד קצת, עד ששולי הקרע נפגשים' : 'A — עוד קצת, עד ששולי הקרע נפגשים') : 'A/D — סובב את החצי עד ששולי הקרע נפגשים') : ph === 'phone' ? 'F — ריבי רוצה לומר משהו: הגבר את הרמקול' : ph === 'read' ? 'קרא את הכתב שמתגלה' : ph === 'plan' ? 'הקשב לצוות — מתכננים את הלילה' : 'חבר את שני חלקי השטר';
     },
   };
 };
