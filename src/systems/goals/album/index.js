@@ -20,8 +20,8 @@ export function createAlbum({ ctx, call, state, changed }) {
     ctx.on('sky:firework', (e) => { if (e) { boom.t = ctx.engine.now ? ctx.engine.now() : performance.now() / 1000; boom.x = e.x; boom.y = e.y; boom.z = e.z; } });
   }
 
-  // עמוד שהצללית שלו באה ממערכת (shape.api) מופיע רק כשהמערכת הזאת במשחק ונותנת photoList: אפשר להכניס שורות לפני שהחיות מוזגו
-  const there = new Map(), has = (id) => there.get(id) || (Array.isArray(call(id, 'photoList', 0, 0, 0)) && (there.set(id, true), true)), live = () => all.filter((p) => !p.shape || !p.shape.api || has(p.shape.api));
+  // עמוד שהחיה או הצללית שלו באות ממערכת אחרת מופיע רק כשהמערכת הזאת במשחק ונותנת photoList: אפשר להכניס שורות לפני שהחיות מוזגו
+  const there = new Map(), has = (id) => there.get(id) || (Array.isArray(call(id, 'photoList', 0, 0, 0)) && (there.set(id, true), true)), from3 = (p) => (p.fish ? null : (p.shape && p.shape.api) || (p.find && p.find.api && !SRC[p.find.api] ? p.find.api : null)), live = () => all.filter((p) => !from3(p) || has(from3(p)));
   // ---------- מה יש סביב ----------
   const at3 = new Vector3(), cars = [], shipsL = [], sec = () => (ctx.engine.now ? ctx.engine.now() : performance.now() / 1000);
   const SRC = {
