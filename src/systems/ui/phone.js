@@ -19,8 +19,10 @@ export const APPS = [
   { id: 'growth', name: 'טורבו גדל', icon: 'trophy', c: '#f5b700', when: (U) => !!(U.api('economy', 'unlocked', 'garage')) },
   { id: 'radio', name: 'רדיו', icon: 'radio', c: '#ff5a5f' },
   { id: 'news', name: 'חדשות', icon: 'mic', c: '#d8402f' }, // apps/news.js: מה שקרה בעיר, תוצאות ושיאים
+  { id: 'weather', name: 'מזג אוויר', icon: 'sunny', c: '#3b8fd9', when: (U) => !!U.api('render', 'season') }, // apps/weather.js: התחזית והעונה (r8-seasons)
   { id: 'business', name: 'נכסים', icon: 'shop', c: '#c24f86' },
   { id: 'stuff', name: 'הדברים שלי', icon: 'briefcase', c: '#c9862e' }, // apps/stuff.js: כל מה שקנית ויש לך
+  { id: 'goals', name: 'הישגים', icon: 'medal', c: '#d6b12f', when: (U) => (U.api('goals', 'count') || {}).n > 0 }, // r8-goals (apps/goals.js): הישגים, מקצועות וכמה עשיתי
   { id: 'flights', name: 'טיסות', icon: 'plane', c: '#3f7fd8' },     // לוח הטיסות של השדה (apps/flights.js)
   { id: 'house', name: 'הבית', icon: 'home', c: '#3f9a6a' }, // r3-home8: בית השחקן — רמות, קנייה, הצצה (apps/house.js)
   { id: 'farm', name: 'החווה', icon: 'flower', c: '#5c9a3c', when: (U) => !!U.api('farm', 'info') }, // r7-farm: מההתחלה, כדי שאפשר יהיה למצוא את החווה (apps/farm.js)
@@ -52,9 +54,9 @@ export function createPhone(U) {
   const backBtn = h('button', { class: 'ib tc-interactive', title: 'חזרה', on: { click: () => back() } }, iconEl('back', 18, tok['tc-ink'], 'ico', 2.4));
   const ttl = h('div', { class: 'ttl' });
   const head = h('div', { class: 'head home' }, backBtn, ttl);
-  const body = h('div', { class: 'pbody' });
+  const body = h('div', { class: 'pcont' });
   const callLayer = h('div', { class: 'call-layer' });
-  const screen = h('div', { class: 'screen' }, h('div', { class: 'island' }), status, head, body, h('div', { class: 'homebar tc-interactive', title: 'מסך הבית', on: { click: () => home() } }, h('i')), callLayer);
+  const screen = h('div', { class: 'screen' }, h('div', { class: 'island' }), status, head, body, h('div', { class: 'homeln tc-interactive', title: 'מסך הבית', on: { click: () => home() } }, h('i')), callLayer);
   const phone = h('div', { class: 'phone' }, screen);
   const root = h('div', { class: 'phone-wrap', data: { mode: '' } }, phone);
 
@@ -69,14 +71,15 @@ export function createPhone(U) {
     U.emit('ui:phone-app', { app: view.app });
   }
   // מסך רחב (טאבלט) לאפליקציות עם הרבה כרטיסים: המוסך, הנכסים, הבית, הדברים שלי. בנסיעה נשאר טלפון צר, שרואים את הכביש
-  const WIDE = new Set(['garage', 'growth', 'business', 'bizinfo', 'house', 'stuff', 'stuffcat', 'fish', 'team', 'flights', 'news']);
+  const WIDE = new Set(['garage', 'growth', 'business', 'bizinfo', 'house', 'stuff', 'stuffcat', 'fish', 'team', 'flights', 'news', 'goals']);
   const isWide = () => root.classList.contains('tab');
   function shape(app) { root.dataset.app = app; const p = U.playerPose && U.playerPose(); root.classList.toggle('tab', WIDE.has(app) && !(p && Math.abs(p.kmh || 0) > 8 && !isWide())); }
   // תמונה מצוירת (ui/shop/art.js, scenes.js) — נטענת פעם אחת, ונכנסת כשהיא מוכנה
   let art = null, artP = null;
+  const loadArt = () => (art ? Promise.resolve(art) : (artP || (artP = Promise.all([import('./shop/art.js'), import('./shop/scenes.js'), import('./shop/goals_art.js')]).then(([a]) => (art = a.productArt)))).catch((e) => { artP = null; throw e; }));
   function pic(kind, o, cls = '', name = '') { // בלי kind — הציור נבחר לפי שם המוצר
     const e = h('span', { class: 'ph-pic ' + cls }), put = () => e.append(art(name, kind ? { kind, ...o } : null));
-    if (art) put(); else (artP || (artP = Promise.all([import('./shop/art.js'), import('./shop/scenes.js')]).then(([a]) => { art = a.productArt; }))).then(put, () => { artP = null; });
+    if (art) put(); else loadArt().then(put, () => {});
     return e;
   }
   const byId = (id) => { try { return id ? body.querySelector(`[data-id="${window.CSS && CSS.escape ? CSS.escape(id) : id}"]`) : null; } catch { return null; } };
@@ -141,7 +144,7 @@ export function createPhone(U) {
       return [
         h('div', { class: 'ph-hero' },
           h('div', { class: 't', text: t.label }),
-          h('div', { class: 'wx' }, weatherEl(t.weather, t.night, 38), h('div', { text: WEATHER_NAME[t.weather] || '' })),
+          h('div', { class: 'wx', title: 'התחזית', on: { click: () => openApp('weather') } }, weatherEl(t.weather, t.night, 38), h('div', { text: WEATHER_NAME[t.weather] || '' })),
           h('div', { class: 'd', text: t.dayName + ' · ' + (t.district || 'טורבו סיטי') }),
           h('div', { class: 'm' }, h('span', { text: 'בחשבון' }), h('b', { dir: 'ltr', text: fmtMoney(money) }))),
         grid,
@@ -420,7 +423,7 @@ export function createPhone(U) {
       const out = [];
       for (const s of settingsSections(U)) {
         if (s.id === 'keys') continue;
-        out.push(h('div', { class: 'ph-card set-body' }, ...s.build()));
+        out.push(h('div', { class: 'ph-card set-in' }, ...s.build()));
       }
       return out;
     },
@@ -568,7 +571,7 @@ export function createPhone(U) {
   }
 
   return {
-    root, open, close, key, tick, refresh, startCall, callLine, callWho, endCall, dropCall, answer,
+    root, open, close, art: loadArt, key, tick, refresh, startCall, callLine, callWho, endCall, dropCall, answer,
     get isOpen() { return P.open; },
     get app() { return P.call ? 'call' : P.app; },
     get inCall() { return !!P.call; },

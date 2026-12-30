@@ -9,7 +9,7 @@ import { createViews } from './kit_view.js';
 
 const BIZ = Object.values(import.meta.glob('./biz_props.js', { eager: true }))[0] || null; // הדירות והמשרדים למכירה — רק כשמערכת הנכסים קיימת
 const PLACES = import.meta.glob('./*.place.js', { eager: true });
-const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js']);
+const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js', '!./shuls_crowd.js']);
 
 export function withRooms(lm, { world, env, ctx }) {
   // הפתח השקוף של דלת, מבחוץ (המידות של entrance.js / entrance_civic.js): רוחב, גובה, מרחק מהקיר. null — אין מה לראות דרכה
@@ -137,7 +137,7 @@ export function withRooms(lm, { world, env, ctx }) {
   const viewHooks = [], VIEWS = createViews(ctx, (f) => viewHooks.push(f));
   const ps = lm.step, pf = lm.frame; let lt = performance.now();
   lm.step = function (dt) { if (ps) ps.call(lm, dt); try { if (state === 'out') { for (const t of ticks) t.tick(dt); stepOut(dt); } else if (state === 'in' && T) { const q = outAt(); if (q && Math.hypot(q.x - anchorP.x, q.z - anchorP.z) > 6) abandon(); else T.step(dt); } } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — צעד: ' + e.message); } } };
-  lm.frame = function (...a) { if (pf) pf.apply(lm, a); for (const f of viewHooks) f(); const n = performance.now(), dt = Math.min(0.1, Math.max(0.001, (n - lt) / 1000)); lt = n; if (state === 'in' && T) { try { T.frame(dt); } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — פריים: ' + e.message); } } } };
+  lm.frame = function (...a) { if (pf) pf.apply(lm, a); for (const f of viewHooks) f(); if (state === 'out') for (const t of ticks) if (t.paint) t.paint(); const n = performance.now(), dt = Math.min(0.1, Math.max(0.001, (n - lt) / 1000)); lt = n; if (state === 'in' && T) { try { T.frame(dt); } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — פריים: ' + e.message); } } } };
 
   // הפצוע שהגיע באמבולנס — נזכר, ושוכב במיון כשנכנסים (hospital.js · start)
   ctx.on('job:patient-delivered', () => { if (mem.hospital) mem.hospital.delivered = (mem.hospital.delivered || 0) + 1; });
@@ -173,7 +173,7 @@ export function withRooms(lm, { world, env, ctx }) {
     pos: () => (T ? { x: T.R.st.x, z: T.R.st.z, y: T.R.st.y, yaw: T.R.st.yaw, storey: T.R.st.si, room: T.R.room(), seated: T.R.st.seated } : null), walkTo: (x, z, yaw, si, pitch) => { if (!T) return false; T.R.walker.place(x, z, yaw, si); if (Number.isFinite(pitch)) T.R.st.pitch = pitch; T.S.vsi = -1; return true; },
     face: (yaw) => { if (T) T.R.st.yaw = yaw; }, path: (x, z) => (T ? T.R.nav.path(T.R.st.si, T.R.st.x, T.R.st.z, x, z) : null), actions: () => (T ? T.actions() : []), exits: () => (T ? T.exits() : []), run: (id) => (T ? T.run(id) : false), near: () => { const a = T && T.nearest(); return a ? a.id : null; }, menu: () => (T ? T.menu() : null),
     plan: () => (T ? T.plan.storeys.map((s) => ({ id: s.id, i: s.i, y: s.y, rooms: s.rooms.map((r) => ({ id: r.id, name: r.name, x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1 })) })) : null), view: () => (T ? T.view.debug() : null), stats: () => (T ? { ...T.stats(), enterMs } : { inside: false, err: lastErr }), err: () => lastErr, choose: (re) => (T ? T.choose(re) : null),
-    save: () => JSON.parse(JSON.stringify(mem)), load(s) { abandon(); if (s) for (const k in s) { mem[k] = mem[k] || {}; Object.assign(mem[k], s[k]); } },
+    save: () => JSON.parse(JSON.stringify(mem)), load(s) { abandon(); for (const k in mem) for (const q in mem[k]) delete mem[k][q]; /* מה שקרה אחרי השמירה לא נשאר (שמירה מוקדמת) */ if (s) for (const k in s) { mem[k] = mem[k] || {}; Object.assign(mem[k], s[k]); } },
   };
   return lm.rooms;
 }

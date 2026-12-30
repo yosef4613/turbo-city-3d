@@ -142,9 +142,10 @@ function makePeds(c) {
     m.compose(p, q, s); mesh.setMatrixAt(i, m);
     const w = (name, a) => at[name] && at[name].array.set(a, i * 4);
     if (SIM.pedAttrs) SIM.pedAttrs(L, w); else { w('iShirt', [...L.shirt, 0]); w('iPants', [...L.pants, 0]); w('iSkin', [...L.skin, L.hair]); w('iAcc', [...L.acc, L.flags | (c.rain && L.umb ? PED.F.UMB : 0)]); }
-    w('iAnim', [i * 1.7, c.stand ? 0 : 0.8, c.sit ? 1 : 0, 0]);
+    const po = c.poses ? c.poses[i % c.poses.length] : c.sit ? 1 : 0;
+    w('iAnim', [c.poses ? 0.9 : i * 1.7, c.poses ? (po === 10 ? 0.7 : 0) : c.stand ? 0 : 0.8, po, 0]);
   }
-  mesh.count = n;
+  mesh.count = n; if (c.time != null) M.material.userData.time.value = c.time;
   g.add(mesh);
   return { g, tris: mesh.geometry.index.count / 3, dispose: () => { mesh.geometry.dispose(); M.material.dispose(); } };
 }

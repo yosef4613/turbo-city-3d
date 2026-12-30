@@ -47,10 +47,10 @@ async function shot(page, name, wait = 380) {
 }
 // גלישה בתוך הטלפון: אלמנט שיוצא מגבולות המסך לרוחב, או טקסט שנחתך בלי "…"
 const overflow = (page) => ev(page, () => {
-  const body = document.querySelector('.phone .pbody');
+  const body = document.querySelector('.phone .pcont');
   const r = body.getBoundingClientRect();
   const bad = [];
-  if (body.scrollWidth > body.clientWidth + 1) bad.push('pbody scrollWidth ' + body.scrollWidth + '>' + body.clientWidth);
+  if (body.scrollWidth > body.clientWidth + 1) bad.push('pcont scrollWidth ' + body.scrollWidth + '>' + body.clientWidth);
   for (const e of body.querySelectorAll('*')) {
     const b = e.getBoundingClientRect();
     if (!b.width) continue;
@@ -237,12 +237,12 @@ async function run(vp, tag) {
   ok(tag + ': תשלום צפוי לכל עבודה (₪)', paid.length >= 5, paid.map((j) => j.id + ':' + j.pay).join(' '));
   ok(tag + ': צוות טורבו — בלי גלישה', !(await overflow(page)).length, JSON.stringify(await overflow(page)));
   await shot(page, P('08_team'));
-  await ev(page, () => { document.querySelector('.phone .pbody').scrollTop = 9999; });
+  await ev(page, () => { document.querySelector('.phone .pcont').scrollTop = 9999; });
   await shot(page, P('09_team_bottom'), 200);
   const open1 = tm.jobs.find((j) => !j.locked && j.id === 'delivery') || tm.jobs.find((j) => !j.locked);
   ok(tag + ': יש עבודה פתוחה', !!open1, JSON.stringify(tm.jobs));
   if (open1) {
-    await ev(page, () => { document.querySelector('.phone .pbody').scrollTop = 0; });
+    await ev(page, () => { document.querySelector('.phone .pcont').scrollTop = 0; });
     await click(page, `.jb-card[data-job="${open1.id}"]`);
     await page.waitForTimeout(200);
     const st = await ev(page, () => { const T = window.__TC3D; T.step(2); return { act: T.api('missions').active(), open: T.state().ui.open, ev: T.events(60).filter((e) => e.type === 'job:started').map((e) => e.payload) }; });

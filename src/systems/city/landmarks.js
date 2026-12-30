@@ -315,6 +315,10 @@ export function* buildLandmarksSteps(world, env) {
   yield;
   safe('dealer', () => { if (env.dealer && byPoi.get('car_dealer')) { env.dealer.buildDealer(world, { env, board, group, wall, bump, mass, pane, upQ, at3 }); done.add('dealer'); } });
 
+  // ---------- בתי הכנסת בשכונות והישיבה (r8-shuls) ----------
+  yield;
+  safe('shuls', () => { if (env.shuls && byPoi.get('market_shul')) { env.shuls.buildShuls(world, { env, board, upQ }); done.add('shuls'); } });
+
   // ---------- "קול טורבו" — תחנת הרדיו והאנטנה ----------
   yield;
   safe('radio', () => {

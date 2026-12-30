@@ -443,7 +443,7 @@ export const ambulance = {
     }
     if (st.phase === 'load') return 'החובשים מעלים אותו לאמבולנס…';
     if (st.phase === 'transport') {
-      let o = `קריאה ${s.call} מתוך ${s.calls}: בדרך למיון · מצב הפצוע ${Math.round(st.cond)}%`;
+      let o = `קריאה ${s.call} מתוך ${s.calls}: סע בעדינות, בדרך למיון · מצב הפצוע ${Math.round(st.cond)}%`;
       const av = E && E.pos().vid ? E.vehicle(E.pos().vid) : null;
       if (av && st.drop && D(av, st.drop) < 60) o += ' · עצור בכניסת המיון';
       return o;

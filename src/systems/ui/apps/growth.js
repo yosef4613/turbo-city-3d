@@ -14,7 +14,7 @@ export default function create(K) {
 
   function bar(label, v, max, color) {
     const fill = css(h('i', {}), { display: 'block', height: '100%', width: Math.max(3, Math.min(100, (v / max) * 100)) + '%', background: color, borderRadius: '6px' });
-    return h('div', { class: 'gr-bar' },
+    return h('div', { class: 'gr-ln' },
       css(h('div', {}, h('span', { text: label }), h('b', { dir: 'ltr', text: String(v) })), { display: 'flex', justifyContent: 'space-between', fontSize: 'max(13px, var(--tc-min))', marginBottom: '3px' }),
       css(h('div', {}, fill), { height: '12px', background: 'rgba(255,255,255,.08)', borderRadius: '6px', overflow: 'hidden' }));
   }

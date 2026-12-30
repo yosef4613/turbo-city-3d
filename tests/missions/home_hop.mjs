@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import { open } from './probe_lib.mjs';
 const SOLVER = fs.readFileSync(new URL('./solver.js', import.meta.url), 'utf8');
-const h = await open(process.argv[2] || 'dist'); let bad = 0;
+const h = await open(process.argv[2] || process.env.TC3D_DIST || 'dist'); let bad = 0;
 await h.page.evaluate(SOLVER);
 for (const id of ['h2', 'h3']) {
   const r = await h.ev((id) => {

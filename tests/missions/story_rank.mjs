@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // (r5-story-drives) הדרגה הכללית עולה עם הסיפור, המוסך נספר בנכסים, ומשפט הכישלון מתאים למה שקרה. שימוש: node tests/missions/story_rank.mjs <dist>
 import { open } from './probe_lib.mjs';
-const h = await open(process.argv[2] || 'dist'); let bad = 0;
+const h = await open(process.argv[2] || process.env.TC3D_DIST || 'dist'); let bad = 0;
 const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n} — ${i}`); };
 const r = await h.ev(() => {
   const T = window.__TC3D, M = T.api('missions'), E = T.api('economy'), out = { r0: E.career(), a0: document.querySelector('.w-assets')?.textContent }, rank = {};
@@ -13,7 +13,7 @@ const r = await h.ev(() => {
 if (h.errors.length) console.log('קונסול:', h.errors.slice(0, 3).join(' | ')); await h.close();
 // משפטי הכישלון — כל אחד במשחק חדש (אחרי 30 משימות ברצף תור השיחות מלא)
 r.fails = {};
-const f = await open(process.argv[2] || 'dist');
+const f = await open(process.argv[2] || process.env.TC3D_DIST || 'dist');
 for (const [id, from, code] of [['m21', 2, 'damage'], ['m21', 2, 'time'], ['m23', 0, 'time'], ['m28', 0, 'time']]) r.fails[id + ':' + code] = await f.ev(([id, from, code]) => {
   const T = window.__TC3D, M = T.api('missions'), U = T.api('ui'), f0 = U.subtitle, heard = [];
   if (M.active()) M.abort(); T.step(60 * 12); M.start(id, { force: true, cut: true, from }); T.step(60);

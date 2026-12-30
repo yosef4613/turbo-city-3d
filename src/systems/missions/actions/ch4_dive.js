@@ -3,7 +3,7 @@
 // התפאורה — ch4_wreck.js; המצלמה, המד והדמויות — ch34_kit.js.
 // הצלילה היא סצנה בשכבה משלה (render.setInterior): יוסף — player.puppet בתנוחת 'swim', והסירה מחכה למעלה.
 import * as THREE from 'three';
-import { REAL, D as dist, clamp, lerp, smooth, wrap, headingOf, fwdX, fwdZ, KEY, keyDown, lockPlayer, createCam, showMeter, linesOf, sfx, cine, hopRoad } from './ch34_kit.js';
+import { REAL, D as dist, clamp, lerp, smooth, wrap, headingOf, fwdX, fwdZ, KEY, keyDown, lockPlayer, createCam, prompt, showMeter, linesOf, sfx, cine, hopRoad } from './ch34_kit.js';
 import { makeProp } from './props.js';
 import { createDriver } from '../driver.js';
 import { WRECK, ROCKS, START, DIVE_LAYER, CHEST_AT, DAVIT, BOAT, SHIP_M, seaTick, createDive, createBuoys, createStream, createSpray, createRig, crewGeo, davitGeo, scoped, peekScope, unscope, marinaDock, pierWay, onBoat, noYoni, pierSolid, namePlate, dressChest, heat } from './ch4_wreck.js';
@@ -150,6 +150,7 @@ const wreck_dive = {
   travel(M, s, st, E) { const p = E.pos(); if (st.phase !== 'go' || !p.vid || dist(p, ANCHOR) < 500) return false; E.travelTo({ x: ANCHOR.x + 90, z: ANCHOR.z - 150, heading: headingOf(-90, 150) }); return true; },
   tick(M, s, st, E, dt) {
     st.t += dt; sea(E, st, dt); spray(E, M).tick(dt); st.cam.tick(dt);
+    prompt(st.phase === 'ready' || st.phase === 'mini_dive' || st.phase === 'mini_up' || (st.phase === 'winch' && st.w < 1));
     const p = E.pos(), D = dive(E, M), vid = dolphinVid(E, M);
     if (st.phase !== 'go' && P(E).controlEnabled()) lockPlayer(E, true); // הסירה עוגנת כל הצלילה (שיחה שנגמרת מחזירה שליטה — לא כאן)
     if (!D.ready && near(p, WRECK, 900)) { st.bt = (st.bt || 0) + dt; if (st.bt > 0.2) { st.bt = 0; D.buildStep(); } }
@@ -254,7 +255,7 @@ const wreck_dive = {
     st.air = p.y > -0.75 ? Math.min(AIR, st.air + 45 * dt) : st.air - dt;
     if (st.air <= 0 && !st.gasp) { st.gasp = 0.001; E.api('ui').fade(true, 350); }
     if (st.gasp) { st.gasp += dt; if (st.gasp > 0.7 && st.gasp < 5) { st.gasp = 10; st.breaths = (st.breaths || 0) + 1; p.x = START.x; p.y = -0.6; p.z = START.z; st.pst.inside = st.pst.neck = false; st.yaw = headingOf(-p.x * 0.7, 21); st.air = AIR; st.cp = null; E.api('ui').fade(false, 500); E.notify('נשמת. עכשיו שוב למטה', { ms: 2600 }); } if (st.gasp > 11) st.gasp = 0; }
-    const a = clamp(st.air / AIR); showMeter('air', { label: 'אוויר', k: a, color: a < 0.25 ? '#e5533d' : a < 0.5 ? '#f2b33a' : '#5cc8f0', hint: st.hooked ? (st.tips.sp < 1 ? 'Space — למעלה' : '') : st.tips.w < 1.2 ? 'W — צלול קדימה' : st.tips.ad < 0.6 && !st.pst.inside ? 'A/D — פנייה' : a < 0.25 ? 'נגמר האוויר? עולים, נושמים וחוזרים' : '' });
+    const a = clamp(st.air / AIR); showMeter('air', { label: 'אוויר', k: a, color: a < 0.25 ? '#e5533d' : a < 0.5 ? '#f2b33a' : '#5cc8f0', hint: st.hooked ? (st.tips.sp < 1 ? 'Space — למעלה' : '') : st.nearChest ? `${KEY()} — החזק: חבר את הוו` : st.tips.w < 1.2 ? 'W — צלול קדימה' : st.tips.ad < 0.6 && !st.pst.inside ? 'A/D — פנייה' : a < 0.25 ? 'נגמר האוויר? עולים, נושמים וחוזרים' : '' });
     // --- יוסף ---
     if (busy) { P(E).setAction('work'); st.pitch = lerp(st.pitch || 0, 0.1, 0.1); } else { P(E).setAction('swim'); st.pitch = lerp(st.pitch || 0, clamp(Math.atan2(vy, Math.max(0.9, Math.abs(st.vel.f))) * 0.85, -0.95, 0.95), 1 - Math.exp(-4 * dt)); }
     puppetAt(E, { x: WRECK.x + p.x, y: p.y, z: WRECK.z + p.z }, st.yaw, st.pitch, DIVE_LAYER);
@@ -330,10 +331,11 @@ const wreck_dive = {
     return null;
   },
   target(M, s, st) { return st.phase === 'go' ? { ...ANCHOR, radius: 14, label: 'התורן של "הנשר"' } : null; },
+  help: (M, s, st) => ({ go: 'התורן בולט מהמים ומסומן במפה (M). מתקרבים עד 20 מטר ועוצרים עם S', mini_dive: 'הפתח באמצע הסיפון. W/A/S/D — לשחות, והתיבה מתחת לקורה', mini_up: 'שוחים אל הפתח המואר, ו-Space למעלה', winch: 'החזק F, והכננת מרימה את התיבה' }[st.phase] || ''),
   objective(M, s, st, E) {
     const k = KEY();
     switch (st.phase) {
-      case 'go': { const d = dist(E.pos(), ANCHOR); return d > 500 ? 'G — הפלג אל התורן של "הנשר"' : d < 40 ? 'עצור ליד התורן' : 'הפלג אל התורן של "הנשר"'; }
+      case 'go': { const d = dist(E.pos(), ANCHOR); return d > 500 ? 'G — הפלג אל התורן של "הנשר"' : d < 40 ? 'התקרב לתורן ועצור (S)' : 'הפלג אל התורן של "הנשר"'; }
       case 'ready': return `${k} — קפוץ למים עם הוו`;
       case 'jump': return 'קח אוויר…';
       case 'mini_dive': return st.nearChest ? `${k} — החזק: חבר את הוו לתיבה` : st.pst && st.pst.inside ? 'שחה אל התיבה שמתחת לקורה' : 'צלול אל האונייה, דרך הפתח שבסיפון';
@@ -345,7 +347,7 @@ const wreck_dive = {
   exit(M, s, st, E) {
     if (st.S) { interior(E, dive(E, M), false, st.S); st.S = null; }
     if (st.chest) { st.chest.dispose(); st.chest = null; }
-    showMeter('air', null); REAL.showBar(null); st.cam.end(); P(E).cameraCut(null);
+    prompt(false); showMeter('air', null); REAL.showBar(null); st.cam.end(); P(E).cameraCut(null);
     P(E).setAction(null, { prop: null }); P(E).puppet(null); lockPlayer(E, false);
     if (st.fade || st.gasp) E.api('ui').fade(false, 200);
     unscope(M, 'dive');

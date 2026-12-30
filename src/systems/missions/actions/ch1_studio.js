@@ -28,7 +28,7 @@ function toSeat(M, st, E, dt) {
   w.t += dt;
   const to = (ph) => { w.ph = ph; w.t = 0; M.dirty = true; };
   if (w.ph === 'lobby') {
-    ring(R, w.win.x, w.win.z, 0); R.goal = { x: w.win.x, z: w.win.z };
+    ring(R, w.win.x, w.win.z, 0); R.goal = { x: w.win.x, z: w.win.z, label: 'האולפן' };
     if (R.room() === 'studio' || far(R, w.win.x, w.win.z) < 2.4) { // מול הזכוכית: הנורה האדומה, ומרדכי רואה אותו
       to('wave'); R.command('phones_blink', 0); R.command('on_air', true); E.play('click');
       if (H) { R.people.talk(H, false); H.anim.gesture('open', 2.4); }
@@ -40,7 +40,7 @@ function toSeat(M, st, E, dt) {
     if (w.t > 2.6) { letGo(E, R); to('walk'); if (H) H.anim.point(false); }
   } else if (w.ph === 'walk') {
     const s = w.seat.stand || w.seat;
-    ring(R, s.x, s.z, 0); R.goal = { x: s.x, z: s.z };
+    ring(R, s.x, s.z, 0); R.goal = { x: s.x, z: s.z, label: 'כיסא האורח' };
     if (R.room() === 'studio' && far(R, s.x, s.z) < 1.1) { // מתיישב לבד
       ring(R, 0, 0, 0, false); R.goal = null; to('sit');
       hold(E, R, { x: w.seat.x, z: w.seat.z, yaw: w.seat.yaw });

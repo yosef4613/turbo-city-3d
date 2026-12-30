@@ -99,7 +99,7 @@ export function look(kind, r) {
 // done=תודה, fail=איחור/נסיעה פרועה) · board/ride/thanks/late/wild — שורות משלנו · kid — שורות של הילד
 const L = (id, text, char = 'client') => ({ id: 'taxi.' + id, char, text });
 export const RIDES = [
-  { id: 'mincha', type: 'prayer', dest: 'old_town_market', looks: ['avrech', 'elder', 'bochur'], when: 'day',
+  { id: 'mincha', type: 'prayer', dest: 'market_shul', looks: ['avrech', 'elder', 'bochur'], when: 'day',
     board: L('mincha.board', 'לבית הכנסת בשוק, בבקשה. מנחה מתחילה עוד כמה דקות, ואני לא רוצה לפספס את המניין.'),
     ride: [L('mincha.ride1', 'כל יום אני אומר לעצמי: מחר אצא מוקדם יותר. ומחר — זה תמיד מחר.'), L('mincha.ride2', 'אם נגיע בזמן, אתפלל גם עליך.')],
     thanks: L('mincha.thanks', 'הגענו בזמן! תודה רבה, ושיהיה לך יום מוצלח.'), late: L('mincha.late', 'המניין כבר התחיל… לא נורא, אצטרף באמצע. תודה.') },
@@ -116,7 +116,7 @@ export const RIDES = [
     board: L('fortress.board', 'לתצפית בגבעות. אנחנו עולים היום למבצר הצוק, בשביל הנחש!'),
     ride: [L('fortress.kid1', 'אבא, באמת יש שם בור ענק בתוך ההר?'), L('fortress.ride1', 'באמת. תשעים מדרגות למטה. והבאנו מים.')],
     thanks: L('fortress.thanks', 'תודה רבה! מפה ממשיכים ברגל.'), kidThanks: L('fortress.kidthanks', 'תודה, נהג! תעלה גם אתה פעם!') },
-  { id: 'chazan', type: 'prayer', dest: 'old_town_market', looks: ['bochur'],
+  { id: 'chazan', type: 'prayer', dest: 'old_shul', looks: ['bochur'],
     board: L('chazan.board', 'לשוק, לבית הכנסת הישן. יש שם מניין של בחורים — ואני החזן היום!'),
     ride: [L('chazan.ride1', 'אני חוזר על הניגון בראש כל הדרך. אל תדאג, לא אשיר בקול.')],
     thanks: L('chazan.thanks', 'תודה! עכשיו רק שלא אתבלבל בניגון.'), late: L('chazan.late', 'התחילו בלעדיי… מישהו אחר חזן. נו, בפעם הבאה.') },
@@ -663,7 +663,7 @@ const TX = {
     const T = s.taxi;
     if (st.phase === 'pickup') {
       const near = E && st.spot && D(E.pos(), st.spot) < 60;
-      return s.objective + (near ? ' · עצור ליד הנוסע' : '');
+      return near ? 'עצור ליד הנוסע — הוא יעלה לבד' : `סע אל הנוסע · ${String(s.objective).replace(/^איסוף נוסע: /, '').split(' · ')[0]}`;
     }
     if (st.phase === 'board') return 'הנוסע עולה… חכה רגע';
     if (st.phase === 'alight') return 'הנוסע יורד · ₪' + (st.pay || 0) + (st.tip ? ' (טיפ ₪' + st.tip + ')' : '');

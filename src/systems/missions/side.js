@@ -267,6 +267,8 @@ export function createSide(E, side, acts) {
   return {
     races, stunts, pages, photos,
     journal: jh.status,
+    // כמה נעשה ומתוך כמה (goals: הישגים ו"כמה עשיתי")
+    tally: () => ({ races: Object.keys(S.racesWon).length, racesN: races.length, stunts: Object.keys(S.stunts).length, stuntsN: stunts.length, pages: S.pages.length, pagesN: pages.length, photos: S.photos.length, photosN: photos.length, gigs: (S.gigs.done || []).length, gigsN: ((acts.gigs && acts.gigs.gigs) || []).length }),
     photosDone: () => S.photos.slice(), // קיר התמונות בקול טורבו (rooms/radio.js)
     journalHint: jh.buy, journalMap: jh.buyMap,
     offers,

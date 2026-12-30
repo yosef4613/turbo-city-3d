@@ -18,6 +18,8 @@ export function slowMeshes(quality) {
   setVehicleQuality(quality); // הרמה היא חלק מהמפתח (vehicles קורא לזה באותו ערך ב-init שלו)
   const g = geo(), px = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); px.needsUpdate = true;
   const facade = facadeProbe();
+  // טקסטורת הקודקודים היא של מספרים שלמים (pull.js): גם כאן מסוג זה — טקסטורה רגילה לא מתאימה לשיידר
+  const pt = new THREE.DataTexture(new Uint32Array(4), 1, 1, THREE.RGBAIntegerFormat, THREE.UnsignedIntType); pt.internalFormat = 'RGBA32UI'; pt.needsUpdate = true;
   const out = [];
   const add = (name, mat, inst = false) => {
     const m = inst ? new THREE.InstancedMesh(g, mat, 1) : new THREE.Mesh(g, mat);
@@ -26,8 +28,8 @@ export function slowMeshes(quality) {
     out.push(m);
   };
   // לפי משך ההידור: הארוכות קודם
-  add('pull', pullMaterial(facade, { value: null }, px, 'city', SURF.main), true);
-  add('pull-deep', pullMaterial(facade, { value: null }, px, 'city', SURF.deep), true); // תחנות ושרוולים (חלונות)
+  add('pull', pullMaterial(facade, { value: pt }, px, 'city', SURF.main), true);
+  add('pull-deep', pullMaterial(facade, { value: pt }, px, 'city', SURF.deep), true); // תחנות ושרוולים (חלונות)
   add('facade', facade);
   add('peds', makePedMaterial(), true);
   add('home', createHomeMaterial());

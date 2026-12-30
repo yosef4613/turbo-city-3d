@@ -17,7 +17,7 @@ const STEPS = {};
 for (const c of readJson('data/story/chapters.json').chapters) for (const m of readJson(c.file).missions) STEPS[m.id] = m.steps.map((s) => ({ id: s.id, type: s.type }));
 let bad = 0, n = 0;
 const ok = (name, cond, info = '') => { n++; if (!cond) bad++; console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
-const server = await serve(path.resolve(opt('dist') || path.join(ROOT, 'dist')), 0);
+const server = await serve(path.resolve(opt('dist') || process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const rows = [];
 try {
