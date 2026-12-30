@@ -213,7 +213,7 @@ const sukkot = {
   house(p, F, O, R) {
     let done = false;
     for (const t of F.tops) { if (done && R() < 0.5) continue; done = true; p.at(t.x, t.y, t.z, F.hOf(t)).sukkah(0, 0, t.dep / 2 + 0.05, Math.min(4.4, t.w * 0.94), t.dep, 2.1, CLOTH[Math.floor(R() * 5)], { simple: true }); }
-    if (!done && !F.store && F.road > 8 && F.L > 7 && F.floors < 4) { const s = R() < 0.5 ? -1 : 1, r = s * (F.L / 2 - 1.7); if (Math.abs(r - F.doorR) > 2.4) { p.at(F.mx, F.y, F.mz, F.h).sukkah(r, 0, 1.5, 2.9, 2.5, 2.25, CLOTH[Math.floor(R() * 5)], { simple: R() < 0.4 }); const w = p.world(r, 1.5); O.solid(w.x, w.z, 2.6, 2.6, 2.2); } }
+    if (!done && !F.store && F.road > 8 && F.L > 7 && F.floors < 4) { const s = R() < 0.5 ? -1 : 1, r = s * (F.L / 2 - 1.7); p.at(F.mx, F.y, F.mz, F.h); const o = p.world(r, 1.5); if (Math.abs(r - F.doorR) > 2.4 && O.free(o.x, o.z, 1.7)) { p.sukkah(r, 0, 1.5, 2.9, 2.5, 2.25, CLOTH[Math.floor(R() * 5)], { simple: R() < 0.4 }); const w = p.world(r, 1.5); O.solid(w.x, w.z, 2.6, 2.6, 2.2); } }
   },
 };
 

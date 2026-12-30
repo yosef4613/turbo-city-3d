@@ -45,6 +45,7 @@ function facade(q) {
   };
 }
 
+const inside = (R, x, z) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) if (R[i][1] > z !== R[j][1] > z && x < ((R[j][0] - R[i][0]) * (z - R[i][1])) / (R[j][1] - R[i][1]) + R[i][0]) c = !c; return c; };
 // אור האש על החול: עיגול שדועך החוצה (בצבעי הקודקודים, בלי אור חי)
 function glow(p, R) {
   const ring = [[0.1, '#7A3A12'], [0.5, '#3E2010'], [1, '#141219']], n = 14; p.mat('glow');
@@ -94,7 +95,7 @@ export function withFeasts(lm, { env, ctx }) {
       P.push({ key, ...SITES[key], mesh, men: men.length ? createStanders(men, 'feast-' + key) : null, flames: flamesOf(mesh, flames), solids, tris: g.count / 3 });
       yield;
     }
-    if (fires.length) { const g = new Geo(2048), p = createPen(g), y = flatY(fires[0].x, fires[0].z); for (const f of fires) { p.at(f.x, flatY(f.x, f.z) - y, f.z, 0); glow(p, f.k * 2.4); for (let i = 0; i < 9; i++) { const a = i * 0.7, r = (i % 3) * 0.32 * f.k; p.flame(Math.cos(a) * r, 0.25, Math.sin(a) * r, (2.6 - (i % 3) * 0.55) * f.k, ['#D8400E', '#F07812', '#FFB02A'][(i + 1) % 3]); } } const m = meshOf(g, 'feast-fire'); m.matrixAutoUpdate = true; m.position.y = y; (P.find((o) => o.key === 'beach') || P[0]).fire = m; }
+    if (fires.length) { const g = new Geo(2048), p = createPen(g), y = flatY(fires[0].x, fires[0].z); for (const f of fires) { p.at(f.x, flatY(f.x, f.z) - y, f.z, 0); glow(p, f.k * 1.45); for (let i = 0; i < 9; i++) { const a = i * 0.7, r = (i % 3) * 0.32 * f.k; p.flame(Math.cos(a) * r, 0.25, Math.sin(a) * r, (2.6 - (i % 3) * 0.55) * f.k, ['#D8400E', '#F07812', '#FFB02A'][(i + 1) % 3]); } } const m = meshOf(g, 'feast-fire'); m.matrixAutoUpdate = true; m.position.y = y; (P.find((o) => o.key === 'beach') || P[0]).fire = m; }
     let n = 0, sum = 0;
     if (D.house && !setsOnly) for (const q of homes) {
       if (sum > HOME_TRIS) break;
@@ -102,7 +103,7 @@ export function withFeasts(lm, { env, ctx }) {
       if (Object.values(SITES).some((s) => s === SITES.square && Math.hypot(s.x - x, s.z - z) < 20)) continue;
       let c = cs.get(k); if (!c) cs.set(k, (c = { g: new Geo(1024), flames: [], solids: [], x0: x, x1: x, z0: z, z1: z, n: 0, at: [] }));
       let s = 0; const R = () => hash1(q.id * 263 + ++s * 71);
-      const O = { flames: c.flames, y: flatY, flag: (f) => !!flags[f], solid: (sx, sz, w, d, h) => c.solids.push({ minX: sx - w / 2, maxX: sx + w / 2, minZ: sz - d / 2, maxZ: sz + d / 2, y0: q.y0 - 0.5, y1: q.y0 + h }) };
+      const O = { free: (x0, z0, r) => !env.polysNear || ![[0, 0], [r, r], [r, -r], [-r, r], [-r, -r]].some(([dx, dz]) => env.polysNear(x0 + dx, z0 + dz, 0.1).some((P) => P.id !== q.id && inside(P.ring, x0 + dx, z0 + dz))), flames: c.flames, y: flatY, flag: (f) => !!flags[f], solid: (sx, sz, w, d, h) => c.solids.push({ minX: sx - w / 2, maxX: sx + w / 2, minZ: sz - d / 2, maxZ: sz + d / 2, y0: q.y0 - 0.5, y1: q.y0 + h }) };
       const c0 = c.g.count; D.house(createPen(c.g), facade(q), O, R); sum += (c.g.count - c0) / 3;
       c.x0 = Math.min(c.x0, x); c.x1 = Math.max(c.x1, x); c.z0 = Math.min(c.z0, z); c.z1 = Math.max(c.z1, z); if (c.g.count > c0) c.n++; if (c.g.count > c0) c.at.push([x, z, Math.atan2(-(q.a[1] - q.c[1]), (q.c[0] - q.a[0])), q.style, q.id]);
       if (++n % 12 === 0) yield;
@@ -184,8 +185,8 @@ export function withFeasts(lm, { env, ctx }) {
   }
   try { ctx.on('clock:hour', (e) => { const p = e && (e.hour === 8 || e.hour === 9) && base.startsWith('rosh') && ctx.api('player').position(); if (p && Math.hypot(p.x - SITES.shul.x, p.z - SITES.shul.z) < 260) sfx('shofar', SITES.shul.x - 5, SITES.shul.z - 45, 0.9); }); } catch { /* */ }
   // הודעה לטלפון ולחדשות כשמתחילות ההכנות, וכשהחג מתחיל. לא בטעינה
-  let told;
-  function tell(f) { const k = f ? f.id + (f.during ? '+' : '') : ''; if (told === undefined) { told = k; return; } if (k === told) return; told = k; if (f) ctx.emit('feast:changed', { id: f.id, name: f.name, during: f.during, n: f.n, left: f.left }); }
+  let told, toldT = 0;
+  function tell(f) { const k = f ? f.id + (f.during ? '+' : '') : ''; const jump = Math.abs(ctx.clock.t - toldT) > 8; toldT = ctx.clock.t; if (told === undefined || jump) { told = k; return; } if (k === told) return; told = k; if (f) ctx.emit('feast:changed', { id: f.id, name: f.name, during: f.during, n: f.n, left: f.left }); }
   let hidT = 0, hid = false;
   function hidden() { if (--hidT <= 0) { hidT = 30; try { const a = ctx.api('missions').active(); hid = !!a && FESTIVAL.test(a.id || ''); } catch { hid = false; } } return hid; }
 

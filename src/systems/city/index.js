@@ -1423,6 +1423,7 @@ export default function create() {
         extra: [],
         primes: [], // אטלסים שעולים לכרטיס ברצועות בסוף הבנייה (airport)
         spots: [],
+        polysNear: (x, z, r) => api.polysNear(x, z, r), // הבניינים ליד נקודה — שסוכה בחצר לא תיכנס לבית השכן (feasts/)
         facades: [], // החזית לרחוב של כל בניין (buildings.js) — לקישוטי החגים (feasts/)
       };
       brands.setShopWorld(world); // שלט אמיתי לכל חנות: מיפוי קבוע בניין → מותג (shops.js), לפני הבניינים
