@@ -53,7 +53,7 @@ try {
     o.doors = E.businesses('biz').filter((b) => !['mall', 'fuel', 'farmshop'].includes(b.id)).filter((b) => { const d = D.get(b.building); return !d || Math.hypot(d.x - b.x, d.z - b.z) > 0.3 || d.biz !== b.id; }).map((b) => b.id);
     // מקום ובנק
     E.add(3000, 'test');
-    door('cafe'); o.far = [E.canBuyHere('corner'), E.buy('corner').ok, E.whyNot('corner')];
+    door('cafe'); o.far = [E.canBuyHere('corner'), E.whyNot('corner'), E.buy('antenna').ok, E.own('antenna')]; E.sellBusiness('antenna'); E.add(3000, 'test');
     door('corner'); const m0 = E.money(); o.here = [E.canBuyHere('corner'), E.buy('corner').ok, m0 - E.money() === E.price('corner') - 100, E.own('corner'), E.buy('corner').ok];
     o.rank = E.standing(); E.sellBusiness('corner'); const mm = E.money(); E.buyBusiness('corner'); o.again = mm - E.money() === E.price('corner'); T.step(200);
     o.locked = [E.buy('mall').ok, E.whyNot('mall')];
@@ -82,7 +82,7 @@ try {
     return o;
   });
   ok('הדלתות ברשימה הן הדלתות שבעיר', r.doors.length === 0, r.doors.join());
-  ok('רחוק מהנכס — לא קונים, עם סיבה', !r.far[0] && !r.far[1] && /בנק המפרץ/.test(r.far[2]), r.far[2]);
+  ok('רחוק מהנכס — קונים מהטלפון', !r.far[0] && r.far[1] === null && r.far[2] && r.far[3], r.far.join());
   ok('ליד הדלת — קונים פעם אחת, במחיר הנכון', r.here.join() === 'true,true,true,true,false', r.here.join());
   ok('אבן דרך: תואר ומענק פעם אחת', r.rank.title === 'בעל עסק' && r.rank.next.n === 5 && r.again, JSON.stringify(r.rank));
   ok('נכס של פרק מאוחר נעול', !r.locked[0] && /פרק/.test(r.locked[1]), r.locked[1]);

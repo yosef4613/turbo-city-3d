@@ -743,11 +743,12 @@ function clearFront(k) {
   const C = E.api('city'), all = k.V.list ? k.V.list() : [], used = [];
   // במוסך הישן — ליד המדרכה, לאורך הרחוב. במתחם אין רחוב ליד השולחן: מצידי הרחבה
   const onRoad = r && dist(r, g) < 14, h = g.heading || 0, spots = [];
-  if (onRoad) for (const f of [15, -15, 23, -23, 31, -31]) { const q = E.shoulder(rel({ x: r.x, z: r.z, h: r.heading }, 0, f), 0.3); if (q) spots.push(q); }
+  if (onRoad) for (const f of [15, -15, 23, -23, 31, -31, 40, -40, 50, -50]) { const q = E.shoulder(rel({ x: r.x, z: r.z, h: r.heading }, 0, f), 0.3); if (q) spots.push(q); }
   else for (const [x, f] of [[14, 0], [-14, 0], [14, -8], [-14, -8], [20, 0], [-20, 0], [0, -18]]) { const q = rel({ x: g.x, z: g.z, h }, x, f); spots.push({ x: q.x, z: q.z, heading: h }); }
   for (const v of all) {
     if (v.driver === 'ai' || (dist(v, g) > 11 && !(onRoad && dist(v, r) < 9))) continue;
-    const q = spots.find((a) => !used.includes(a) && dist(a, g) > 11 && !E.isWater(a.x, a.z) && !all.some((o) => o.id !== v.id && dist(o, a) < 5) && (onRoad || !(C.collidersNear(a.x, a.z, 2.6) || []).length));
+    const q = spots.find((a) => !used.includes(a) && dist(a, g) > 11 && !E.isWater(a.x, a.z) && !all.some((o) => o.id !== v.id && dist(o, a) < 5) && (onRoad || !(C.collidersNear(a.x, a.z, 2.6) || []).length))
+      || spots.find((a) => !used.includes(a) && dist(a, g) > 11 && !E.isWater(a.x, a.z) && !all.some((o) => o.id !== v.id && dist(o, a) < 3.6)); // הכול צפוף — העיקר לא על מקום השולחן
     if (!q) continue;
     used.push(q); k.V.teleport(v.id, { x: q.x, z: q.z, heading: q.heading });
   }

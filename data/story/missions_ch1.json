@@ -869,6 +869,7 @@
     }
    ],
    "fail": {
+    "on": ["time"],
     "kind": "msg",
     "lines": [
      {
