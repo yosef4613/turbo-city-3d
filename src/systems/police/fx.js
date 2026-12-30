@@ -389,14 +389,12 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
       }
     }
     pools.count = pi;
-    pools.instanceMatrix.needsUpdate = true;
-    if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
+    if (pi) { pools.instanceMatrix.needsUpdate = true; if (pools.instanceColor) pools.instanceColor.needsUpdate = true; } // r8-fast: בלי צפירה — בלי העלאות לכרטיס
     pools.visible = pi > 0;
     bars.count = bi;
     lenses.count = li;
-    bars.instanceMatrix.needsUpdate = true;
-    lenses.instanceMatrix.needsUpdate = true;
-    if (lenses.instanceColor) lenses.instanceColor.needsUpdate = true;
+    if (bi) bars.instanceMatrix.needsUpdate = true;
+    if (li) { lenses.instanceMatrix.needsUpdate = true; if (lenses.instanceColor) lenses.instanceColor.needsUpdate = true; }
     bars.visible = bi > 0;
     lenses.visible = li > 0;
 
@@ -462,9 +460,11 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
     cone.visible = spotOn;
     ground.visible = spotOn;
     if (!spotOn) spot.intensity = 0;
-    for (let i = fi; i < FL; i++) { fcol[i * 3] = fcol[i * 3 + 1] = fcol[i * 3 + 2] = 0; fpos[i * 3 + 1] = -1000; }
-    flareGeo.attributes.position.needsUpdate = true;
-    flareGeo.attributes.color.needsUpdate = true;
+    if (fi || flares.visible) {
+      for (let i = fi; i < FL; i++) { fcol[i * 3] = fcol[i * 3 + 1] = fcol[i * 3 + 2] = 0; fpos[i * 3 + 1] = -1000; }
+      flareGeo.attributes.position.needsUpdate = true;
+      flareGeo.attributes.color.needsUpdate = true;
+    }
     flareGeo.setDrawRange(0, Math.max(1, fi));
     flares.visible = fi > 0;
   }
