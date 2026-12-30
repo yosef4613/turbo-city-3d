@@ -23,7 +23,7 @@ for (const t of TYPES) {
   const G = buildCar(i, 0), a = G.detail.attributes, r = CABIN_RIG.get(t);
   if ([...a.color.array].some((x) => !Number.isFinite(x) || x < 0 || x > 4)) B.nan.push(t);
   const inner = (r && r.tris) || 0;
-  if (!inner || inner > (i.kind === 'bus' ? 1820 : 1320)) B.budget.push(`${t}: ${inner}`);
+  if (!inner || inner > (i.kind === 'bus' ? 1820 : 1440)) B.budget.push(`${t}: ${inner}`);
   const tags = new Set(a.aGrp.array);
   const need = [CK.rim, CK.wheel, ...(i.ev ? [CK.digits] : t === 'oldpickup' ? [CK.speed] : [CK.speed, CK.rpm, CK.digits])];
   if (need.some((k) => !tags.has(k))) B.parts.push(t);

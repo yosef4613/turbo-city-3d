@@ -65,7 +65,7 @@ const SCRIPT = () => {
   // יציאה (E — use, כמו במשחק הקודם; ‏F = תפריט המקום / פעולה בלבד)
   T.input.tap('use');
   out.exit1 = T.step(10).player;
-  T.step(70);
+  T.step(100); // EXIT.done — 1.55 שנ'
   out.exited = snap();
   // למקום פתוח, ליד הרכב שנשאר
   const car = T.state().vehicles.list.find((v) => v.id === out.start.vehicle);
