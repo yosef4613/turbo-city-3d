@@ -78,7 +78,7 @@ export function step(v, n = 1, simple = false) {
 }
 export const kmh = (v) => Math.abs(v.speed) * KMH;
 export const upY = (v) => 1 - 2 * (v.q.x * v.q.x + v.q.z * v.q.z);
-export const LAND = TYPES.filter((t) => mkInfo(t).kind !== 'boat');
+export const LAND = TYPES.filter((t) => mkInfo(t).kind !== 'boat' && mkInfo(t).form !== 'tractor'); // טרקטור (32 קמ"ש) — הבדיקה שלו: tests/farm/tractor.mjs
 export const BOAT = TYPES.filter((t) => mkInfo(t).kind === 'boat');
 
 // עד מהירות (גז מלא, ישר) — מחזיר צעדים או ‎-1

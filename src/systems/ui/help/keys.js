@@ -131,13 +131,13 @@ export function barFor(s) {
         else if (m.type === 'wait_time' && m.skippable) add('G', 'דלג על ההמתנה', true);
         else if (m.type === 'chase' && s.inCar) add('Shift', 'ניטרו — לברוח', true);
         add('J', 'הוראות המשימה');
-        if (s.inCar) { if (m.type !== 'stunt' && m.type !== 'chase') add('Shift', boost); if (m.need !== 'foot') add('E', off); }
+        if (s.inCar) { if (m.type !== 'stunt' && m.type !== 'chase' && !s.tractor) add('Shift', boost); if (m.need !== 'foot') add('E', off); }
         else if (m.need !== 'vehicle' && m.need !== 'role') { add('Shift', 'ריצה'); add('E', 'כניסה לרכב'); }
         add('M', 'מפה');
       } else if (s.inCar) {
         id = 'car';
         if (s.place) add('F', s.place, true);
-        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); add('Shift', boost); add('E', off); if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
+        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (!s.tractor) add('Shift', boost); add('E', off); if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
       } else {
         id = 'foot';
         if (s.place) add('F', s.place, true);

@@ -14,6 +14,7 @@ import { TYPES, mkInfo } from './specs.js';
 import { buildCabin } from './mesh_cabin.js';
 import { truckSigns, liveryBands, carTrim, truckBack, truckBackLod, lodTrim, doorLayout, glassZones, frontDoor } from './trim.js';
 import { buildMoto } from './mesh_moto.js';
+import { buildTractor } from './mesh_tractor.js';
 
 export { buildWheel, LG, LIGHT_COLORS, surf, roundRectShape, frontDoor };
 
@@ -194,10 +195,11 @@ export function buildCar(info, lod = false) {
 }
 /** ב-Worker: המערכים הועברו לחוט הראשי, ולכן הדגם הבא באותו סוג נבנה מחדש (photo.js מבקש אותו רכב יותר מפעם אחת) */
 export const forgetCar = (id, lod) => CACHE.delete(id + ':' + (lod === true ? 2 : lod | 0));
+const buildForm = (info, level) => (info.form === 'tractor' ? buildTractor : buildMoto)(info, level);
 function buildCarNow(info, level) {
   if (info.form) {
     // דו־גלגלי / טרקטורון (mesh_moto.js)
-    const out = buildMoto(info, level);
+    const out = buildForm(info, level);
     if (!LOOK.has(info.id)) LOOK.set(info.id, motoLook(info, out.seat));
     return out;
   }
@@ -211,7 +213,7 @@ function buildCarNow(info, level) {
 setLookProvider((type) => {
   const info = mkInfo(type);
   if (!info || info.kind === 'boat') return null;
-  if (info.form) return motoLook(info, buildMoto(info, 2).seat);
+  if (info.form) return motoLook(info, buildForm(info, 2).seat);
   if (info.kind === 'truck') {
     const S = makeShape(info.d, info.ds, info.kind);
     return lookData(S, info, null);

@@ -5,6 +5,7 @@
 // מקום בלי פנים לא נכנס לרשימה. מקום שהרישום מסמן secret, או שעוד לא נפתח בסיפור (locked), לא מוצג.
 import { nearestRoad } from './mapdata.js';
 import { HOTEL } from '../city/rooms/hotel_plan.js';
+import { BUILD, farmW } from '../../shared/farm.js';
 
 export const CATS = [
   ['all', 'הכול'], ['shops', 'חנויות'], ['food', 'אוכל'], ['homes', 'בתים ווילות'], ['hotels', 'מלונות'],
@@ -54,6 +55,8 @@ const SHOP_DEFAULT = [['shops'], 'shop', 'pink'];
 // כל פונקציה מחזירה רשומה, רשימה, או כלום (המקום לא קיים במשחק הזה / עוד לא נבנה)
 const at = (d) => d && Number.isFinite(d.x) && Number.isFinite(d.z);
 const SPECIAL = [
+  // חוות טורבו (r7-farm): פתח חנות התוצרת, שפונה אל החצר
+  (A) => { if (!(A('farm', 'markets') || []).length) return null; const b = BUILD.shop, [x, z] = farmW(b.u, b.v + b.d / 2), [ox, oz] = farmW(b.u, b.v + b.d / 2 + 1); return { id: 'farm', name: 'החווה — חוות טורבו', note: 'שדות, מטע וחנות התוצרת', cat: ['fun', 'shops'], icon: 'flower', tone: 'green', x, z, nx: ox - x, nz: oz - z }; },
   // הבתים: קו הסף שלהם; אם עוד אין — נקודת הדלת שב-POI
   (A, U) => { const sill = A('home', 'sill'); const n = U.ctx.api('home')?.neighbor?.sill(0); return (A('home', 'pois') || []).map((q) => {
     const mine = q.id === 'player_home', s = mine ? sill : n, p = s || q.door;

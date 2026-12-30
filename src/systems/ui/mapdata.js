@@ -48,6 +48,7 @@ export const POI_STYLE = {
   lighthouse: { icon: 'lighthouse', tone: 'gold' },
   cablecar_top: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' }, // הרכבל מההר לעיר (r3-cablecar)
   fortress: { icon: 'fortress', tone: 'sand', big: true, short: 'מבצר' }, // r4-fortress
+  turbo_farm: { icon: 'flower', tone: 'green', big: true, short: 'חווה' }, // r5-farm
   fortress_top: { icon: 'fortress', tone: 'sand' },
   clock_tower: { icon: 'clocktower', tone: 'sand', big: true, short: 'שעון' }, // r4-fortress
   cablecar_bottom: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' },
