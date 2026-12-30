@@ -40,7 +40,8 @@ export function newCar() {
   f.prof([[-1.0, 0.93], [-0.2, 1.43], [1.2, 1.41], [1.85, 0.93]], -0.76, 0.76, C.glass, { 3: null });
   for (const s of SIDES) { for (const z of [-1.35, 1.32]) f.wheel(s * 0.8, 0.32, z, 0.32, 0.2, 9); f.lamp('z-', -2.185, s * 0.62 - 0.17, s * 0.62 + 0.17, 0.56, 0.7, C.lamp); f.lamp('z+', 2.155, s * 0.66 - 0.15, s * 0.66 + 0.15, 0.62, 0.78, C.tail); }
   f.quad([-0.6, 0.955, -0.98], [0.6, 0.955, -0.98], [0.6, 0.835, -1.86], [-0.6, 0.835, -1.86], '#f4f6f6');
-  return [{ g: p.build('new-car'), tint: 1 }, { g: f.build('new-car-fix') }];
+  const P = [{ g: p.build('new-car'), tint: 1 }, { g: f.build('new-car-fix') }]; for (const q of P) q.g.scale(0.94, 0.96, 0.89); // שתיים בטור נכנסות על המוביל
+  return P;
 }
 /** משטח עץ עם ארגזים עטופים, על עגלת משטחים */
 export function palletLoad() {

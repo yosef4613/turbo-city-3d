@@ -16,7 +16,7 @@ export const CLS = {
   cont: { type: 'conttruck', turbo: 'conttruck_turbo', n: 4, home: 'port', len: '20', dests: ['logi_w', 'mall', 'logi_e'] },
   box: { type: 'truck', turbo: 'truck_turbo', n: 2, home: 'logi', dests: ['super', 'garage'], drop: 'pallet' },
   tank: { type: 'tanker', n: 1, home: 'fuel', dests: ['gas_w', 'gas_air'], drop: 'hose' },
-  cars: { type: 'carrier_empty', turbo: 'carrier_turbo', n: 1, home: 'cars', dests: ['mega'], drop: 'car' },
+  cars: { type: 'carrier_empty', n: 1, home: 'cars', dests: ['mega'], drop: 'car' },
 };
 /** היעדים. door — נכנסים בדלת אחת של המחסן ויוצאים מהשנייה; yard — רחבה עם מלגזת מכולות; bay — עומדים לאורך המחסן ומלגזת מכולות
     יוצאת מדלת רחבה; curb — עומדים בצד הדרך, במפרץ החניה (h — כיוון הנתיב) */

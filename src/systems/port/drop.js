@@ -6,8 +6,8 @@ import * as TM from './trailer_mesh.js';
 
 const T_CAR = 9.5, T_PAL = 13, T_HOSE = 26, SHOW = 170;
 export const CAR_COLS = ['#c3271f', '#1f5fa8', '#e9ecec', '#2b2f33', '#efb310', '#2f7d5b', '#9aa3a8'];
-/** המקומות על מוביל הרכבים: [לאורך (קדימה), גובה, הטיה] — ראו vehicles/trim.js */
-export const CAR_SLOTS = [[-2.35, 1.0, 0], [2.0, 1.02, 0], [-2.6, 2.72, 0], [1.75, 2.72, 0]];
+/** המקומות על מוביל הרכבים: [לאורך (קדימה), גובה, הטיה] — כמו carrierPlan ב-vehicles/trim_trucks.js */
+export const CAR_SLOTS = [[-2.93, 0.96, 0], [0.98, 0.96, 0], [-2.71, 2.54, 0], [1.95, 2.54, 0]];
 
 export function createDrops({ groundAt }) {
   const live = [], ids = {}, col = CAR_COLS.map((c) => new THREE.Color(c)), PC = ['#c98f4e', '#b9c4cc', '#d9b27a'].map((c) => new THREE.Color(c));
