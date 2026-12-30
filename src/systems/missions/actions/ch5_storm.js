@@ -680,7 +680,7 @@ export function createER(E) {
     g.add(S.mesh());
     const back = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5).rotateY(Math.PI), mat('#cfe6ee', { r: 0.3, m: 0, e: 0xbfe0ea, ei: 0.75 })); back.position.set(0, 1.27, -0.13); back.userData.own = [back.geometry]; g.add(back);
     for (const q of [-1, 1]) { const d = new THREE.Mesh(new THREE.BoxGeometry(1.24, 2.5, 0.05), mat('#7f98a6', { r: 0.2, m: 0.4 })); d.userData.own = [d.geometry]; d.position.set(q * 0.63, 1.27, -0.2); g.add(d); doors.push(d); }
-    const sign = textSign(['מיון', 'כניסת אמבולנסים'], { w: 3.6, h: 1.1, cross: true }); sign.rotation.y = Math.PI; sign.position.set(0, 4.15, -4.3); g.add(sign);
+    const sign = textSign(['מיון', 'כניסת אמבולנסים'], { w: 3.6, h: 1.1, magen: true }); sign.rotation.y = Math.PI; sign.position.set(0, 4.15, -4.3); g.add(sign);
   }
   let k = 0, want = 0;
   return {

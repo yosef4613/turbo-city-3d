@@ -2,7 +2,7 @@
 // m18, מחסן 228 בנמל: נכנסים ברגל מכל מקום בפתח שרואים, גם עם כוכבי משטרה, וגם כשרכב עומד ליד הדלת (הבעלים נתקע כאן, 30.12).
 // שימוש: node tests/missions/m18_door.mjs <dist> [צילום_בסיס]
 import { open } from './probe_lib.mjs';
-const [, , dist = 'dist', out] = process.argv; let bad = 0, n = 0;
+const [dist = 'dist', out] = process.argv.slice(2).filter((a) => !a.startsWith('--')); let bad = 0, n = 0;
 const ok = (name, c, info) => { n++; if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${name}${info === undefined ? '' : ' — ' + JSON.stringify(info)}`); };
 const h = await open(dist, '&q=low', { width: 640, height: 360 }), real = (ms) => h.page.waitForTimeout(ms);
 await h.ev(() => {
