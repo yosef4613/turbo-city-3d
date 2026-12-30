@@ -122,7 +122,7 @@ export function createInteriorView(ctx, o) {
   const v = {
     started: false, mode: interiorCamMode(ctx), camYaw: 0, bodyYaw: 0, dist: C.dist, coll: 99, blend: null,
     pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: C.fov, visible: true, hiddenBody: false,
-    pivot: new THREE.Vector3(), lastY: 0, vy: 0, lift: 0, liftT: 0, mir: 0, mirClose: false, mirOff: null,
+    pivot: new THREE.Vector3(), lastY: 0, vy: 0, lift: 0, liftT: 0, mir: 0, mirClose: false, mirOff: null, mirSide: 0, side: 0,
   };
   const P = { x: 0, y: 0, z: 0, heading: 0, speed: 0, run: 0, seat: 0, seatH: 0.46, climb: 0, layer, visible: true, noShade: !!o.noShade };
   const wA = new THREE.Vector3(), wB = new THREE.Vector3(), tA = new THREE.Vector3(), tB = new THREE.Vector3();
@@ -139,6 +139,17 @@ export function createInteriorView(ctx, o) {
       const ox = o.block(sx, sz, y) ? st.x : sx, oz = ox === st.x ? st.z : sz; let d = 0.12;
       while (d < want && !o.block(ox + bx * d, oz + bz * d, y + d * 0.15)) d += 0.08;
       if (d > bd + 0.2) { bd = d; best = Math.PI * k; } if (d >= 1.3) break;
+    }
+    return best;
+  }
+
+  // לאן יוסף פונה כשהוא מתלבש: אל הצד הפתוח ביותר בחדר (שם תעמוד המצלמה), ואם שווה — הכי קרוב לגב אל הארון
+  function openSide(st) {
+    const y0 = st.y || 0, R = 2.8; let best = st.yaw, bs = -1;
+    for (let k = 0; k < 24; k++) {
+      const yaw = st.yaw + Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12, fx = Math.sin(yaw), fz = -Math.cos(yaw); let free = R;
+      for (const s of [0, -0.35, 0.35]) for (const h of [0.9, 1.6]) for (let d = 0.35; d < free; d += 0.1) if (o.block(st.x + fx * d - fz * s, st.z + fz * d + fx * s, y0 + h)) { free = d; break; }
+      if (free > bs + 0.25) { bs = free; best = yaw; }
     }
     return best;
   }
@@ -203,6 +214,9 @@ export function createInteriorView(ctx, o) {
     // מבט: מעט לפני השחקן ומתחת לראש — כל הגוף בפריים (הראש בשליש העליון, הרגליים מעל תחתית המסך)
     const ahead = 2.0;
     v.look.set(st.x + Math.sin(yaw) * ahead, floorY + (near ? 1.52 : 0.95) - seatDrop * 0.6 - Math.min(0.9, (elev - C.elev) * 1.6), st.z - Math.cos(yaw) * ahead);
+    // לצד מסך הארון (side): המצלמה מסתובבת מעט, ויוסף עומד בצד המסך ולא מאחורי הלוח
+    v.side = damp(v.side, v.mir > 0 ? v.mirSide : 0, 5, dt);
+    if (Math.abs(v.side) > 0.002) { const c = Math.cos(v.side), s = Math.sin(v.side), x = v.look.x - v.pos.x, z = v.look.z - v.pos.z; v.look.x = v.pos.x + x * c - z * s; v.look.z = v.pos.z + x * s + z * c; }
     v.fov = C.fov + 3 * (st.run || 0);
     v.hiddenBody = v.dist < C.hideDist + (v.hiddenBody ? 0.08 : 0); // הגוף ברוחב חצי מטר: קרוב מזה המצלמה כבר בתוך החולצה
   }
@@ -227,8 +241,9 @@ export function createInteriorView(ctx, o) {
       ctx.emit && ctx.emit('player:interior-cam', { mode: next });
       return next;
     },
-    /** להראות את יוסף מלפנים (בגד חדש, תספורת): sec שניות; close — רק הפנים */
-    mirror(sec = 3, close = false) { v.mir = sec; v.mirOff = null; v.mirClose = !!close; },
+    /** להראות את יוסף מלפנים (בגד חדש, תספורת): sec שניות; close — רק הפנים; side — רדיאנים: המצלמה פונה ימינה ויוסף נשאר בצד שמאל של המסך (ליד לוח פתוח) */
+    openSide,
+    mirror(sec = 3, close = false, side = 0) { if (!(v.mir > 0 && v.mirClose === !!close)) v.mirOff = null; v.mir = sec; v.mirClose = !!close; v.mirSide = side; },
     mode: () => v.mode,
     // st — מצב ההולך (מקומי); dt — שניות אמיתיות
     frame(st, dt = 1 / 60) {
