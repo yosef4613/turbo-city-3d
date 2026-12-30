@@ -1274,7 +1274,7 @@
       "label": "בית החולים"
      },
      "cargo": "עוגת יום הולדת",
-     "time": 120,
+     "time": 150,
      "fragile": true,
      "onPickup": {
       "kind": "msg",

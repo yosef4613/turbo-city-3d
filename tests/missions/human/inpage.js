@@ -186,8 +186,13 @@ window.__mkH = (net) => {
         while (n < 900 && extra > 0) { const z = RM.pos(); if (!z) break; const e = wrap(a - z.yaw); set('right', e > 0.06); set('left', e < -0.06); set('up', Math.abs(e) < 0.4); T.step(2); n += 2; if (z.storey !== si) extra -= 2; }
         off(); ticks += n; path = null; if (RM.pos() && RM.pos().storey === si) return ret('stairs', d); continue;
       }
+      // באמצע גרם מדרגות: ממשיכים לאורכו, למעלה או למטה
+      if (R.st.onStair) {
+        const q0 = R.st.onStair, dir = q0.dir || (q0.q && q0.q.dir) || 'n', gy = g && g.point ? g.point.y - (w.y - p.y) : p.y, up = /למעלה/.test((q && q.label) || '') || (!/למטה/.test((q && q.label) || '') && gy > p.y + 0.02), v = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[dir], a = hd(up ? v[0] : -v[0], up ? v[1] : -v[1]), e = wrap(a - p.yaw);
+        set('right', e > 0.06); set('left', e < -0.06); set('up', Math.abs(e) < 0.3); T.step(2); ticks += 2; path = null; continue;
+      }
       if (d < (o.near || 0.7)) return ret('there', d);
-      if (!path || plan <= 0 || i >= path.length) { path = RM.path(q.x, q.z) || [[p.x, p.z], [q.x, q.z]]; i = 1; plan = 240; }
+      if (!path || plan <= 0 || i >= path.length) { path = (!o.straight && RM.path(q.x, q.z)) || [[p.x, p.z], [q.x, q.z]]; i = 1; plan = 240; }
       while (i < path.length - 1 && Math.hypot(path[i][0] - p.x, path[i][1] - p.z) < 0.35) i++;
       const e = wrap(hd(path[i][0] - p.x, path[i][1] - p.z) - p.yaw); set('right', e > 0.1); set('left', e < -0.1); set('up', Math.abs(e) < 0.45); T.step(2); ticks += 2; plan -= 2;
       if (last && Math.hypot(p.x - last[0], p.z - last[1]) < 0.01 && Math.abs(e) < 0.45) { if ((still += 2) > 90) return ret('stuck', d); } else still = 0; last = [p.x, p.z];

@@ -70,6 +70,18 @@ export async function openGame(o = {}) {
     return R.map((b) => [b[0] + o[0], b[1] + o[1], b[2] + o[0], b[3] + o[1]]);
   };
   h.status = async (full) => { const s = await ev((f) => window.__H.status(f), full); if (s.ext && s.ext !== ext0) { ext0 = s.ext; await ev((l) => window.__H.setBlocks(l), homeBlocks(ext0)); } return s; };
+  // יוצאים מהבית או ממבנה לפני שנוסעים הלאה: המדרגות ב-F, ומתוך הדלת החוצה
+  h.leaveIn = async () => {
+    for (let k = 0; k < 8; k++) {
+      const s = await h.status(); if (s.rm && s.rm.s !== 'out') { const e = await ev(() => { const RM = window.__TC3D.api('city').rooms(), p = RM.pos(); const q = p && RM.exits().filter((x) => x.storey === p.storey)[0]; if (!q) return 'none'; window.__H.roomWalk({ to: { x: q.x, z: q.z }, near: 0.3 }); return window.__H.roomWalk({ to: { x: q.x + q.out[0] * 2, z: q.z + q.out[1] * 2 }, near: 0.2, max: 240, straight: true }).why; }); await h.enterWait(); await h.step(30); if (e === 'none') { h.note('יציאה ממבנה מקומה אחרת — בפקודה'); await ev(() => window.__TC3D.api('city').rooms().exit()); await h.step(60); } continue; }
+      if (!s.in) return;
+      const down = await ev(() => { const q = document.querySelector('.actprompt.on'); return !!q && /לרדת/.test(q.textContent); });
+      if (s.in.f > 0 && down) { await h.tap('action'); await h.step(130); continue; }
+      if (s.in.f > 0) { h.note('ירידה מהקומה העליונה בבית — בפקודה (home.exit)'); await ev(() => window.__TC3D.api('home').exit()); await h.step(60); continue; }
+      const d = await ev(() => { const H = window.__TC3D.api('home'), q = H.info ? H.info() : null; return (q && q.door) || null; }); if (!d) { await ev(() => window.__TC3D.api('home').exit()); await h.step(60); continue; }
+      await h.indoor({ x: d.x, z: d.z - 0.6, label: 'הדלת' }, { near: 0.25, max: 900 }); await ev(() => window.__H.indoorPush(0, 1)); await h.step(40);
+    }
+  };
   // בתוך הבית: הליכה עם מקשים; הדלת — בהליכה (או F, עד ש-walkdoor קיים), המדרגות — F
   h.indoor = async (t, op = {}) => { const r = await ev(([x, z, op]) => window.__H.indoor(x, z, op), [t.x, t.z, op]); await h.pull(); log(`      בפנים → ${t.label || ''} (${t.x.toFixed(1)},${t.z.toFixed(1)}): ${r.why}, ${Math.round(r.ticks / 60)} שנ׳, נשאר ${r.d}`); return r; };
 
@@ -97,7 +109,7 @@ export async function openGame(o = {}) {
     if (!h.shotsDir) return null;
     fs.mkdirSync(h.shotsDir, { recursive: true });
     await page.setViewportSize({ width: 960, height: 540 });
-    await ev(async () => { window.__H.draw(true); window.dispatchEvent(new Event('resize')); await new Promise((r) => setTimeout(r, 450)); const g = window.__TC3D.api('render').renderer(); window.__pr = g.getPixelRatio(); g.setPixelRatio(1); window.__TC3D.render(); window.__TC3D.render(); });
+    await ev(async () => { window.__H.draw(true); window.dispatchEvent(new Event('resize')); await new Promise((r) => setTimeout(r, 450)); const g = window.__TC3D.api('render').renderer(); window.__pr = g.getPixelRatio(); g.setPixelRatio(1); for (let i = 0; i < 6; i++) window.__TC3D.render(); /* השמיים והתאורה מתעדכנים רק בציור */ });
     const f = path.join(h.shotsDir, String(h.shotN++).padStart(3, '0') + '_' + name.replace(/[^\w.-]/g, '_') + '.jpg');
     await page.screenshot({ path: f, type: 'jpeg', quality: 72 });
     await ev(() => { window.__TC3D.api('render').renderer().setPixelRatio(window.__pr); window.__H.draw(false); });
@@ -122,7 +134,6 @@ export async function openGame(o = {}) {
       rest = boat ? await ev(([a, b]) => window.__H.waterPath(a.x, a.z, b.x, b.z), [q, t]) : op.pts || (await h.road(q, t));
     }
     log(`      ${boat ? 'שיט' : 'נהיגה'} → ${Math.round(t.x)},${Math.round(t.z)}: ${r.why}, ${Math.round(tot / 60)} שנ׳, שיא ${r.maxK} קמ"ש, מכות ${r.hits}, נזק ${Math.round(r.dmg * 100)}%${r.revs ? ', רוורס ×' + r.revs : ''}`);
-    if (r.why === 'there' && /היציאה/.test(rm.goal.label || '')) { await ev(() => { const RM = window.__TC3D.api('city').rooms(), p = RM.pos(), e = p && RM.exits().filter((q) => q.storey === p.storey).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (e) window.__H.roomWalk({ to: { x: e.x + e.out[0] * 2, z: e.z + e.out[1] * 2 }, near: 0.2, max: 240 }); }); await h.enterWait(); await h.step(30); }
     if (r.why === 'stuck') h.note(`נתקע בנהיגה ב-(${r.x},${r.z}) בדרך ל-(${Math.round(t.x)},${Math.round(t.z)})`);
     h.driveT = (h.driveT || 0) + tot;
     return { ...r, ticks: tot };
@@ -138,7 +149,7 @@ export async function openGame(o = {}) {
   // הולכים אל רכב ולוחצים E
   h.enterCar = async (vid) => {
     for (let k = 0; k < 4; k++) {
-      const s = await h.status();
+      let s = await h.status(); if (s.in) { await h.leaveIn(); s = await h.status(); }
       if (s.vid === vid) return true;
       if (s.vid) { await h.exitCar(); continue; }
       const v = await ev((id) => { const v = window.__TC3D.api('vehicles').get(id); return v && { x: v.x, z: v.z, h: v.heading, type: v.type }; }, vid);
@@ -198,7 +209,7 @@ export async function openGame(o = {}) {
     if (!av) { out.why = 'לא נפתחה'; return out; }
     // נקודת התחלה על המפה — נוסעים אליה
     for (let k = 0; k < 4 && av.x != null; k++) {
-      s = await h.status();
+      await h.leaveIn(); s = await h.status();
       const d = Math.hypot(av.x - s.p.x, av.z - s.p.z);
       if (d < 22) break;
       if (s.vid && s.v.kind === 'boat') await h.exitCar();
@@ -227,6 +238,9 @@ export async function openGame(o = {}) {
         if (!q.a) { h.note(`${id}: אחרי כישלון (${out.fails.at(-1)}) G לא מחזיר (retry=${q.retry}, prompt=${JSON.stringify(q.prompt)})`); await h.step(240); await h.tap('mission'); await h.step(30); if (!(await h.status()).a) { out.why = 'אי אפשר לנסות שוב'; break; } }
         last = ''; continue;
       }
+      if (a.id !== id && op.onStep && /^job:/.test(a.id)) { // שחקן שטועה: G החליף את הסיפור בעבודה — מבטלים (G פעמיים) וחוזרים
+        await h.step(240); await h.tap('mission'); await h.step(20); await h.tap('mission'); await h.step(240); if (!(await h.status()).a) await h.tap('mission'); await h.step(60); last = ''; op.back = (op.back || 0) + 1; if (op.back < 4) { h.log('   ↩ ביטלנו את ' + a.id + ' וחזרנו'); continue; }
+      }
       if (a.id !== id) { if (h.timeline.slice(tl0).some((e) => e.type === 'mission:completed' && e.p && e.p.id === id)) out.ok = true; else out.why = 'פעילה אחרת ' + a.id; break; } // הבאה כבר התחילה לבד (chain)
       const k = [a.stepId, a.phase || '', a.need || '', a.intro ? 'i' : ''].join('|');
       if (k !== last) {
@@ -236,7 +250,7 @@ export async function openGame(o = {}) {
         await h.step(45); await h.shot(id + '_' + k.replace(/\|+/g, '_'));
         if (op.onStep && (await op.onStep(h, s, k))) continue;
       } else same++;
-      if (same > (op.patience || (['chase', 'follow', 'race', 'g_chase', 'g_convoy', 'g_parade'].includes(a.type) ? 80 : 24)) || s.tick - stepT > 60 * 60 * 10) { h.note(`${id}: תקוע ב-${k} — "${a.objective}" (${Math.round(s.p.x)},${Math.round(s.p.z)}) ${s.vid ? s.v.type : 'ברגל'}`); await h.shot(id + '_STUCK'); out.why = 'תקוע ב-' + k; break; }
+      if (same > (op.patience || (['chase', 'follow', 'race', 'g_chase', 'g_convoy', 'g_parade'].includes(a.type) || s.rm ? 80 : 24)) || s.tick - stepT > 60 * 60 * 10) { h.note(`${id}: תקוע ב-${k} — "${a.objective}" (${Math.round(s.p.x)},${Math.round(s.p.z)}) ${s.vid ? s.v.type : 'ברגל'}`); await h.shot(id + '_STUCK'); out.why = 'תקוע ב-' + k; break; }
       await h.act(s, a, same);
     }
     s = await h.status();
@@ -255,7 +269,7 @@ export async function openGame(o = {}) {
   };
   h.nearestCar = async (r = 250) => {
     const s = await h.status();
-    const vid = await ev(([p, r]) => window.__TC3D.api('vehicles').nearest(p.x, p.z, r, (o) => o.driver !== 'ai' && o.kind !== 'boat' && (o.damage || 0) < 0.9), [s.p, r]);
+    const vid = await ev(([p, r]) => window.__TC3D.api('vehicles').nearest(p.x, p.z, r, (o) => o.driver !== 'ai' && o.kind !== 'boat' && !/bicycle|scooter|tractor|forklift|quad|moped/.test(o.type) && (o.damage || 0) < 0.9), [s.p, r]);
     if (!vid) { h.note(`אין רכב פנוי עד ${r} מ' מ-(${Math.round(s.p.x)},${Math.round(s.p.z)})`); return false; }
     return h.enterCar(vid);
   };
@@ -287,10 +301,12 @@ export async function openGame(o = {}) {
   h.inRoom = async (s, a) => {
     const rm = s.rm;
     if (rm.menu) { const g = rm.goal || {}, want = /למטה/.test(g.label || '') ? /כניסה|קומה 0/ : /1/; let i = rm.menu.options.findIndex((o) => want.test(o)); if (i < 0) i = 0; log(`      תפריט "${rm.menu.title}": ${rm.menu.options.join(' / ')} → ${rm.menu.options[i]}`); await h.tap('Digit' + (i + 1)); await h.step(90); return; }
+    if (h.scenePics && (h.roomPic = (h.roomPic || 0) + 1) % 3 === 1) await h.shot('in_' + rm.id);
     if (rm.locked || !rm.goal) { await h.waitChange(60 * 6); return; }
     const r = await ev((op) => window.__H.roomWalk(op), { near: /היציאה/.test(rm.goal.label || '') ? 0.1 : 0.7 }); await h.pull();
     log(`      בתוך ${rm.id} → ${rm.goal.label || ''}: ${r.why}, ${Math.round(r.ticks / 60)} שנ׳${r.d != null ? ', נשאר ' + r.d + " מ'" : ''}`);
-    if (r.why === 'there') { const q = await ev(() => window.__H.roomState()); if (q && q.near && !/^(talk|ask):/.test(q.near)) await h.tap('action'); await h.step(50); }
+    if (r.why === 'there') { const q = await ev(() => window.__H.roomState()); if (q && q.near && !/^(talk|ask):/.test(q.near)) await h.tap('action'); await h.step(r.ticks > 30 ? 50 : 120); }
+    if (r.why === 'there' && /היציאה/.test(rm.goal.label || '')) { await ev(() => { const RM = window.__TC3D.api('city').rooms(), p = RM.pos(), e = p && RM.exits().filter((q) => q.storey === p.storey).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (e) window.__H.roomWalk({ to: { x: e.x + e.out[0] * 2, z: e.z + e.out[1] * 2 }, near: 0.2, max: 240, straight: true }); }); await h.enterWait(); await h.step(30); }
     if (r.why === 'stuck') h.note(`בתוך ${rm.id}: נתקע בדרך אל ${rm.goal.label || 'היעד'}`);
   };
   // פעולה אחת של שחקן לפי מה שכתוב על המסך
@@ -322,6 +338,9 @@ export async function openGame(o = {}) {
       if (was) { await h.indoor(t, { near: t.label === 'המדרגות' ? 0.7 : 0.6 }); await h.step(10); return; }
     }
     const obj = a.objective || '', tg = a.target, d = tg ? Math.hypot(tg.x - s.p.x, tg.z - s.p.z) : 0;
+    if (/שחרר על 40/.test(obj)) { // מפתח המומנט: מחזיקים, מסתכלים על המחוג, ומשחררים
+      await ev(() => { const v = () => { const q = document.querySelector('.tc-tq .v'); return q ? +q.textContent : 99; }; window.__H.hold('action'); for (let i = 0; i < 400; i++) { window.__H.step(1); if (i > 5 && v() >= 39) break; } window.__H.release('action'); window.__H.step(70); }); await h.pull(); return;
+    }
     if (/^F — |(מעלית|מדרגות).*\(F\)/.test(obj) || (/\(F\)/.test(obj) && d < 2.4)) { if (/החזק|להחזיק/.test(obj) || a.type === 'install') await h.hold('action', 60 * 8); else await h.tap('action'); if (/מדרגות/.test(obj)) await h.step(110); await h.step(60); return; }
     if (/^R — /.test(obj)) { await h.tap('radio'); await h.step(60); return; }
     if (/^G — /.test(obj)) { await h.tap('mission'); await h.step(60); return; }
