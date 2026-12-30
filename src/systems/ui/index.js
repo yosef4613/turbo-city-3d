@@ -400,7 +400,8 @@ export default function create() {
   }
   // לוח של מקום שפתוח על המסך (מסמך, כספת, מוצג במוזיאון, משקפת): יוצאים ממנו ב-E, וגם Esc יוצא — כמו מכל תפריט
   const OVERLAY = '[data-civic-sheet],.mzp.on,[data-summit-scope]';
-  const overlayOpen = () => { for (const e of document.querySelectorAll(OVERLAY)) if (e.style.opacity !== '0') return true; return false; };
+  // r8-fast: רק הילדים הישירים של הדף ושל ה-HUD (שם הלוחות נבנים), ורק כששואלים — חיפוש בכל ה-DOM רץ בכל פריים ועלה 0.12 מ"ש. לוח חדש בונים באחד משניהם
+  const overlayOpen = () => { for (const p of [document.body, ctx.el.hud]) for (let e = p && p.firstElementChild; e; e = e.nextElementSibling) if (e.matches(OVERLAY) && e.style.opacity !== '0') return true; return false; };
   const isOpen = () => (menus && menus.isOpen ? 'menu' : hall && hall.isOpen ? 'hall' : fullmap && fullmap.isOpen ? 'map' : phone && phone.isOpen ? 'phone' : null);
 
   // ===== מקלדת (הממשק בלבד; חיצים/Enter/Esc בתוך חלון פתוח לא מגיעים למשחק) =====
@@ -862,7 +863,7 @@ export default function create() {
       hall = createCarHall(U, ctx); U.hall = hall;
       help = createHelp(U, () => ({
         mode: st.lastMode, menuKind: menus.isOpen ? menus.kind : null, menuSub: menus.isOpen && menus.sub, open: isOpen(), choice: menus.choiceOpen,
-        placeOpen: places ? places.openId() : null, nChoices: menus.choiceCount, shop: !!menus.shop, overlay: overlayOpen(), wide: !!(phone && phone.wide),
+        placeOpen: places ? places.openId() : null, nChoices: menus.choiceCount, shop: !!menus.shop, get overlay() { return overlayOpen(); }, wide: !!(phone && phone.wide),
         call: st.call ? (st.call.hands ? 'hands' : 'phone') : null, subOn: !!(subEl && subEl.classList.contains('on')),
         storyNext: st.storyNext, storyHead: st.storyHead, hud: st.hudMode,
       }));

@@ -2,8 +2,9 @@
 // ומקומות ליד השחקן (קיר של בניין לחתול, קטע מדרכה ליונים) — בדיקות זולות, מקום אחד בכל קריאה.
 import { planParks } from '../../shared/parks.js';
 import { hash } from './kit.js';
+import { hypot2 as hyp } from '../../shared/hypot.js';
 
-const TAU = Math.PI * 2, hyp = Math.hypot;
+const TAU = Math.PI * 2;
 export const inPoly = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const zi = p[i][1], zj = p[j][1]; if (zi > z !== zj > z && x < ((p[j][0] - p[i][0]) * (z - zi)) / (zj - zi || 1e-9) + p[i][0]) c = !c; } return c; };
 
 export function createSites(ctx) {
