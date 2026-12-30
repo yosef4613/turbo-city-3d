@@ -1,0 +1,70 @@
+// כל מה שזז בפארק (r8-park) — רשת אחת, קריאת ציור אחת. לכל קודקוד מספר "עצם" (aBone), ולכל עצם מטריצה בטקסטורה קטנה (4 טקסלים):
+// הגאומטריה יושבת בכרטיס ולא נוגעים בה; בכל פריים עולות רק המטריצות (~8 ק"ב). עצם שלא משתמשים בו — מכווץ לנקודה.
+// החומר: חזיתות העיר (leanFacade, רק הסוגים PLAIN / LAMP / GLOW) — אותו אור, אותם פנסים, ואורות צבעוניים שנדלקים בלילה.
+import * as THREE from 'three';
+import { Geo } from '../geo.js';
+import { leanFacade } from '../materials.js';
+
+export const MAX_BONES = 128;
+export function moverMaterial(tex) {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  m.name = 'funpark-movers';
+  const base = leanFacade([0, 9, 12]);
+  m.onBeforeCompile = function (sh, r) {
+    base.call(this, sh, r);
+    sh.uniforms.uBones = { value: tex };
+    sh.vertexShader = 'attribute float aBone; uniform highp sampler2D uBones;\n' + sh.vertexShader
+      .replace('#include <beginnormal_vertex>', `int bI = int(aBone + 0.5) * 4;
+mat4 bM = mat4(texelFetch(uBones, ivec2(bI, 0), 0), texelFetch(uBones, ivec2(bI + 1, 0), 0), texelFetch(uBones, ivec2(bI + 2, 0), 0), texelFetch(uBones, ivec2(bI + 3, 0), 0));
+vec3 objectNormal = mat3(bM) * normal;`)
+      .replace('#include <begin_vertex>', 'vec3 transformed = (bM * vec4(position, 1.0)).xyz;');
+  };
+  m.customProgramCacheKey = () => 'tc3d-funpark-movers-1';
+  return m;
+}
+
+export function createMovers() {
+  const g = new Geo(4096), bones = []; // bones[k] = [קודקוד ראשון, אחרון)
+  const data = new Float32Array(MAX_BONES * 16), names = new Map();
+  const tex = new THREE.DataTexture(data, MAX_BONES * 4, 1, THREE.RGBAFormat, THREE.FloatType);
+  tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.NoColorSpace; tex.needsUpdate = true;
+  let mesh = null, dirty = false;
+  const E = new THREE.Matrix4(), S = new THREE.Vector3();
+  const M = {
+    tex, names,
+    /** n עצמים בשם name; draw(g, i) מצייר כל אחד במרחב שלו (‎-Z קדימה, Y למעלה). מחזיר את מספר העצם הראשון */
+    add(name, n, draw) {
+      const first = bones.length;
+      if (first + n > MAX_BONES) throw new Error('funpark: יותר מדי חלקים נעים');
+      for (let i = 0; i < n; i++) { const a = g.count; draw(g, i); bones.push([a, g.count]); }
+      names.set(name, [first, n]);
+      return first;
+    },
+    set(k, m4) { data.set(m4.elements, k * 16); dirty = true; },
+    /** מסגרת של מסלול: r ימינה, u למעלה, t קדימה */
+    frame(k, p, up = 0) {
+      const o = k * 16;
+      data[o] = p.rx; data[o + 1] = p.ry; data[o + 2] = p.rz; data[o + 3] = 0; data[o + 4] = p.ux; data[o + 5] = p.uy; data[o + 6] = p.uz; data[o + 7] = 0;
+      data[o + 8] = -p.tx; data[o + 9] = -p.ty; data[o + 10] = -p.tz; data[o + 11] = 0; data[o + 12] = p.x + p.ux * up; data[o + 13] = p.y + p.uy * up; data[o + 14] = p.z + p.uz * up; data[o + 15] = 1; dirty = true;
+    },
+    /** עמידה רגילה: מקום, סיבוב סביב Y (כיוון h: 0 = צפון), גודל */
+    stand(k, x, y, z, h = 0, s = 1) { E.makeRotationY(-h); if (s !== 1) E.scale(S.set(s, s, s)); E.setPosition(x, y, z); M.set(k, E); },
+    hide(k) { const o = k * 16; for (let i = 0; i < 16; i++) data[o + i] = 0; data[o + 13] = -50; data[o + 15] = 1; dirty = true; },
+    hidden: (k) => data[k * 16] === 0 && data[k * 16 + 5] === 0 && data[k * 16 + 10] === 0,
+    get: (k, m4) => m4.fromArray(data, k * 16),
+    count: () => bones.length, tris: () => g.count / 3,
+    finish(center, radius) {
+      const geo = g.build(true, false), at = new Float32Array(g.count);
+      bones.forEach(([a, b], k) => at.fill(k, a, b));
+      geo.setAttribute('aBone', new THREE.BufferAttribute(at, 1));
+      geo.boundingSphere = new THREE.Sphere(center, radius); geo.boundingBox = new THREE.Box3().setFromCenterAndSize(center, new THREE.Vector3(radius * 2, radius * 2, radius * 2));
+      mesh = new THREE.Mesh(geo, moverMaterial(tex)); mesh.name = 'funpark-movers'; mesh.matrixAutoUpdate = false;
+      mesh.castShadow = false; mesh.receiveShadow = false; mesh.userData.tcShadowSet = true; mesh.userData.shadow = false;
+      for (let k = bones.length; k < MAX_BONES; k++) M.hide(k);
+      return mesh;
+    },
+    flush() { if (dirty) { tex.needsUpdate = true; dirty = false; } },
+    mesh: () => mesh,
+  };
+  return M;
+}

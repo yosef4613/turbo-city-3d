@@ -410,7 +410,9 @@ export default function create() {
         const l = segGrid.get(a * 1000 + b);
         if (!l) continue;
         for (let k = 0; k < l.length; k++) {
-          const s = l[k], d = segDist(x, z, s.ax, s.az, s.bx, s.bz);
+          const s = l[k];
+        if (s.rect) { const q = s.rect; if (x >= q[0] && x <= q[1] && z >= q[2] && z <= q[3] && -1 - s.pr < bestD) { bestD = -1 - s.pr; y = s.ya + (s.yb - s.ya) * (s.alongX ? (x - q[0]) / (q[1] - q[0]) : (z - q[2]) / (q[3] - q[2])); ext = false; } continue; } // מלבן ישר (funpark/) — בלי קצוות עגולים
+        const d = segDist(x, z, s.ax, s.az, s.bx, s.bz);
           if (d <= maxDist && d < bestD) { bestD = d; bestS = s; bx = SD[0]; bz = SD[1]; bt = SD[2]; }
         }
       }
@@ -436,6 +438,7 @@ export default function create() {
     terminal: () => (lm && lm.airport && lm.airport.terminal) || null,
     // הרכבל מההר לעיר (cablecar/): תכנון, קרונות, נסיעה — או null
     cablecar: () => (lm && lm.cablecar) || null,
+    funpark: () => (lm && lm.funpark) || null, // פארק הטיילת (funpark/)
     clocktower: () => (lm && lm.clocktower) || null, // מגדל השעון בכיכר (r4-fortress)
     fortress: () => (lm && lm.fortress) || null, // מבצר הצוק (r4-fortress)
     // מגדל הרקיע (r3-skytower): info() / show() / startShow(delay) — לבדיקות ולממשק
@@ -1469,6 +1472,8 @@ export default function create() {
       try { (await import('./rooms/highdeck.js')).withHighDecks(lm, { world, env, ctx }); } catch (e) { ctx.warn('המרפסות הגבוהות לא נבנו: ' + (e && e.message)); } // גג המלון, מרפסת המגדלור, גשר התאומים
       await breathe();
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
+      await breathe();
+      try { lm = (await import('./funpark/index.js')).withFunpark(lm, { world, env, ctx }); } catch (e) { ctx.warn('הפארק לא נבנה: ' + (e && e.message)); } // פארק הטיילת (r8-park)
       await breathe();
       lm = (await import('./synagogue/index.js')).withSynagogue(lm, { world, env, ctx }); // בית הכנסת הגדול (r4-synagogue)
       await breathe();

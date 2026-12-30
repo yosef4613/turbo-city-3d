@@ -24,6 +24,7 @@ import { createBasicWater } from './water_basic.js';
 import { createAreas3d } from './areas3d.js';
 import { planCableBridge } from '../../shared/cablebridge.js';
 import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut, lotKeepOut, museumKeepOut, quayKeepOut, missionKeepOut, fuelKeepOut, shopKeepOut } from './keepout.js';
+import { parkPoi } from '../city/funpark/plan.js'; // פארק הטיילת (r8-park)
 import { planCablecar } from '../../shared/cablecar.js';
 import { extendWorld } from '../../shared/bigbridges.js';
 import { towerPoi } from '../../shared/clocktower.js'; // r4-fortress
@@ -289,7 +290,7 @@ export default function create() {
         }
       } catch (e) { ctx.warn('world: הרכבל לא נטען — ' + (e && e.message)); }
       // r4-fortress: מגדל השעון בכיכר ומבצר הצוק — מקומות במפה, ב-F4 וב-GPS
-      if (world && world.roads && Array.isArray(world.poi)) for (const q of [towerPoi(), ...fortPois(), farmPoi()]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
+      if (world && world.roads && Array.isArray(world.poi)) for (const q of [towerPoi(), ...fortPois(), farmPoi(), parkPoi()]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
       if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
       basePois = pois;
       if (world && world.roads) startPrebuild({ 'city.roads': roadsArgs(world) }); // העיר תצטרך אותם מיד אחרינו; נתוני העולם כבר סופיים

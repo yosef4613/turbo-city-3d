@@ -25,6 +25,7 @@ const PIN = [
   ['sky_tower', 'מגדל הרקיע ואגם המזרקות'],
   ['twin_towers', 'מגדלי התאומים'],
   ['science_museum', 'מוזיאון המדע'],
+  ['funpark', 'פארק הטיילת — רכבת ההרים והגלגל'],
   ['beach_wheel', 'גלגל הטיילת'],
   ['sail_hotel', 'מלון המפרש'],
   ['garage_turbo', 'מוסך טורבו'],

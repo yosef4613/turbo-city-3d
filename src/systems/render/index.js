@@ -1240,7 +1240,9 @@ export default function createRender() {
       if (shotJob) { const p = shotJob.pose; camera.position.set(p.x, p.y, p.z); camera.lookAt(p.lx, p.ly, p.lz); if (camera.fov !== p.fov || (p.near && camera.near !== p.near)) { camera.fov = p.fov; if (p.near) camera.near = p.near; camera.updateProjectionMatrix(); } }
       else if (override) {
         camera.position.set(override.x, override.y, override.z);
+        if (override.ux !== undefined) camera.up.set(override.ux, override.uy, override.uz); // r8-park: רכבת ההרים — המצלמה נוטה עם הקרון
         camera.lookAt(override.lx, override.ly, override.lz);
+        if (override.ux !== undefined) camera.up.set(0, 1, 0);
         if (override.fov && camera.fov !== override.fov) { camera.fov = override.fov; camera.updateProjectionMatrix(); }
       }
       updateView(dt);

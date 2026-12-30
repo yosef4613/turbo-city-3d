@@ -224,6 +224,7 @@ export function buildExtras({ world, env, ctx, safe }) {
       rim.matrix.copy(m); rim.matrixWorldNeedsUpdate = true;
       const P = cpos.array;
       for (let k = 0; k < NC; k++) {
+        if (k === parts.wheel?.ride.hide) { P.fill(0, k * nv * 3, (k + 1) * nv * 3); continue; } // התא של השחקן — הפנים שלו מצוירים בפארק (funpark/rides.js)
         const a = (k / NC) * Math.PI * 2 - th; // אותו כיוון כמו החישוק (RotX)
         v.set(0, Math.sin(a) * Rr, Math.cos(a) * Rr).applyQuaternion(q).add(hub);
         const o = k * nv * 3;
@@ -232,7 +233,7 @@ export function buildExtras({ world, env, ctx, safe }) {
       cpos.needsUpdate = true;
     };
     set(0);
-    parts.wheel = { rim, cabins, set, x: cx, z: cz, r: Rr, drawn: NaN };
+    parts.wheel = { rim, cabins, set, x: cx, z: cz, r: Rr, drawn: NaN, ride: { th: 0, y: hy, hide: -1, own: false } }; // ride — הפארק מסובב (r8-park)
     return true;
   });
 
@@ -249,6 +250,7 @@ export function buildExtras({ world, env, ctx, safe }) {
   if (parts.hotel) for (const m of parts.hotel.meshes) group.add(m);
   return {
     group,
+    wheel: () => (parts.wheel ? parts.wheel.ride : null),
     frame(night, t, cam) {
       const px = cam ? cam.x : 0, pz = cam ? cam.z : 0;
       if (parts.wheel) {
@@ -256,7 +258,7 @@ export function buildExtras({ world, env, ctx, safe }) {
         const on = d < 1800;
         W.rim.visible = on; W.cabins.visible = on && d < 1200;
         // סיבוב אחד ב-5 דקות. מרחוק — רק כשהשפה זזה יותר משליש פיקסל בערך
-        if (on) { W.th = (t / 300) * Math.PI * 2; if (!(Math.abs(W.th - W.drawn) * W.r < d * 3e-4)) { W.drawn = W.th; W.set(W.th); } }
+        if (on) { const base = (t / 300) * Math.PI * 2; if (W.ride.own) { W.th = W.ride.th; W.off = W.th - base; } else W.ride.th = W.th = base + (W.off || 0); if (W.ride.hide !== W.hid) { W.hid = W.ride.hide; W.drawn = NaN; } if (!(Math.abs(W.th - W.drawn) * W.r < d * 3e-4)) { W.drawn = W.th; W.set(W.th); } }
       }
       if (parts.hotel) parts.hotel.frame(night, t, cam);
     },
