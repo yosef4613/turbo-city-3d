@@ -18,7 +18,7 @@ export const WALLS = {
 export const lamp = (x, z, o) => ({ x, z, w: 0.22, d: 0.22, round: true, power: 0.85, range: 3.2, color: '#ffe6bd', ...o });
 
 /** טבעת אופקית ממוט */
-export function hoop(g, x, y, z, r, rad, mt, n = 24, a0 = 0, a1 = Math.PI * 2, seg = 5) { for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * i) / n, b = a0 + ((a1 - a0) * (i + 1)) / n; g.rod([x + Math.sin(a) * r, y, z - Math.cos(a) * r], [x + Math.sin(b) * r, y, z - Math.cos(b) * r], rad, mt, seg); } }
+export function hoop(g, x, y, z, r, rad, mt, n = 24, a0 = 0, a1 = Math.PI * 2, seg = 5) { for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * i) / n, b = a0 + ((a1 - a0) * (i + 1.06)) / n; g.rod([x + Math.sin(a) * r, y, z - Math.cos(a) * r], [x + Math.sin(b) * r, y, z - Math.cos(b) * r], rad, mt, seg); } }
 /** דיסקית / טבעת אופקית שטוחה (פנים up) */
 export function disc(g, x, y, z, r0, r1, mt, up = true, n = 40, a0 = 0, a1 = Math.PI * 2) {
   for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * i) / n, b = a0 + ((a1 - a0) * (i + 1)) / n, P = (t, r) => [x + Math.sin(t) * r, y, z - Math.cos(t) * r], q = [P(a, r1), P(a, r0), P(b, r0), P(b, r1)], uv = q.map((p) => [p[0], p[2]]); if (up) g.quad(q[0], q[1], q[2], q[3], [0, 1, 0], mt, uv); else g.quad(q[3], q[2], q[1], q[0], [0, -1, 0], mt, [uv[3], uv[2], uv[1], uv[0]], 0.95); }
@@ -37,7 +37,7 @@ export const sconce = (K, p, y = 1.9) => K.put(p, 0, 0, 0, (g) => { g.rod([0, y 
 export function porthole(K, p, w, y, wall = C.cream) {
   K.put(p, 0, 0, 0, (g) => {
     const r = w / 2 - 0.03, cy = y + w / 2, n = 28, z = -0.05; g.box(0, 0, 0, 0.001, 0.001, 0.001, wall);
-    for (let i = 0; i < n; i++) { const a = (i / n) * 6.28319, b = ((i + 1) / n) * 6.28319, sq = (t) => { const c = Math.cos(t), s = Math.sin(t), k = (w / 2 + 0.05) / Math.max(Math.abs(c), Math.abs(s)); return [c * k, cy + s * k, z]; }, ci = (t, q = r, d = z) => [Math.cos(t) * q, cy + Math.sin(t) * q, d]; g.quad(ci(a), ci(b), sq(b), sq(a), [0, 0, -1], wall, [ci(a), ci(b), sq(b), sq(a)].map((v) => [v[0], v[1]])); g.rod(ci(a, r, z - 0.03), ci(b, r, z - 0.03), 0.045, C.brass, 6); g.quad(ci(a, r - 0.01), ci(b, r - 0.01), ci(b, r - 0.01, 0.1), ci(a, r - 0.01, 0.1), [-Math.cos(a), -Math.sin(a), 0], C.brassD, [[0, 0], [0.1, 0], [0.1, 0.1], [0, 0.1]]); }
+    for (let i = 0; i < n; i++) { const a = (i / n) * 6.28319, b = ((i + 1) / n) * 6.28319, sq = (t) => { const c = Math.cos(t), s = Math.sin(t), k = (w / 2 + 0.05) / Math.max(Math.abs(c), Math.abs(s)); return [c * k, cy + s * k, z]; }, ci = (t, q = r, d = z) => [Math.cos(t) * q, cy + Math.sin(t) * q, d]; g.quad(ci(a), ci(b), sq(b), sq(a), [0, 0, -1], wall, [ci(a), ci(b), sq(b), sq(a)].map((v) => [v[0], v[1]])); g.rod(ci(a - 0.012, r, z - 0.03), ci(b + 0.012, r, z - 0.03), 0.045, C.brass, 6); g.quad(ci(a, r - 0.01), ci(b, r - 0.01), ci(b, r - 0.01, 0.1), ci(a, r - 0.01, 0.1), [-Math.cos(a), -Math.sin(a), 0], C.brassD, [[0, 0], [0.1, 0], [0.1, 0.1], [0, 0.1]]); }
     for (let i = 0; i < 8; i++) { const a = i * 0.7854 + 0.39; g.ball(Math.cos(a) * (r + 0.005), cy + Math.sin(a) * (r + 0.005), z - 0.075, 0.018, 0.018, 0.012, C.brassD, 6, 4); }
   });
 }
