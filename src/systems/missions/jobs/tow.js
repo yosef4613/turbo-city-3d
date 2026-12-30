@@ -400,9 +400,10 @@ export const tow = {
     }
     if (st.phase === 'lowering') {
       st.lowT += dt;
-      if (st.bed) V.towSlide(st.truck, 1 - tow.climb(st.lowT / DOWN_S), true);
+      const dur = st.bed ? DOWN_S + (st.roll || 0) * 0.45 : 1.6; // כשהגרר מתקדם מתחת לרכב — לאט יותר
+      if (st.bed) V.towSlide(st.truck, 1 - tow.climb(st.lowT / dur), true);
       else st.lift = 1 - ease(st.lowT / 1.4);
-      if (st.lowT >= (st.bed ? DOWN_S : 1.6)) {
+      if (st.lowT >= dur) {
         if (st.realTow) V.detachTow(st.truck); // מהמשטח: נשאר בדיוק במקום שאליו ירד
         st.realTow = false;
         if (!st.bed) {
@@ -522,9 +523,12 @@ export const tow = {
       return true;
     }
     if (st.phase === 'drop') {
-      st.phase = 'lowering'; st.lowT = 0; st.lowAt = M.t;
-      if (!s.story) E.flash('מוריד את הרכב…', 1400);
-      if (st.bed) V.towSlide(st.truck, 1, true);
+      // גב הגרר לקיר, לגדר או לרכב: הגרר מתקדם לאט והרכב נשאר במקומו. אין מקום גם מלפנים — אומרים, ובלחיצה שנייה מורידים בכל זאת
+      const room = st.bed && V.towRoom ? V.towRoom(st.truck) : 0;
+      if (room < 0 && !(M.t - st.noRoom < 12)) { st.noRoom = M.t; E.flash('אין מקום להוריד כאן — הזז את הגרר קצת', 2200, 'warn'); return true; }
+      st.phase = 'lowering'; st.lowT = 0; st.lowAt = M.t; st.roll = Math.max(0, room);
+      if (!s.story) E.flash(st.roll > 1 ? 'הגרר מתקדם, והרכב יורד במקום…' : 'מוריד את הרכב…', 1400);
+      if (st.bed) V.towSlide(st.truck, 1, true, st.roll);
       E.stepChanged(M);
       return true;
     }
