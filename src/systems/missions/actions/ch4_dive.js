@@ -161,7 +161,7 @@ const wreck_dive = {
     if (mm) { st.ca = (st.ca ?? 0) + dt * 0.09; steerTo(E, mm, { x: WRECK.x + 96 + Math.cos(st.ca) * 34, z: WRECK.z + 50 + Math.sin(st.ca) * 34 }, 5); }
     switch (st.phase) {
       case 'go':
-        if (p.vid && dist(p, ANCHOR) < 22 && p.kmh < 14) {
+        if (p.vid && dist(p, ANCHOR) < 30 && p.kmh < 14) { // 30 מ': מי שמחזיק S נעצר קצת לפני, ואז הסירה כבר נוסעת אחורה
           if (st.hooked) { lockPlayer(E, true); wreck_dive.startWinch(M, st, E); return null; }
           st.phase = 'ready'; st.t = 0; lockPlayer(E, true);
           radio(E, M, linesOf(s, 'm20.21'));

@@ -6,6 +6,7 @@
 //   halfW   — חצי רוחב הדלת (מ') · y — גובה הסף (רשות; בבניין עם קומות: הדלת עובדת רק בקומה שלה, ±1.5 מ')
 //   depth   — עד כמה מ' מעבר לסף עוד עומדים מולו בחוץ (עומק השקע עד הקיר). ברירת מחדל: DOOR.DEPTH
 //   open    — () => true, או טקסט קצר שאומר למה סגור ("סגור עד 08:00") · preload — נקרא פעם אחת כשמתקרבים ל-25 מ'
+//   clearCar — true: הרכב שהשחקן השאיר בתוך הפתח מתגלגל ממנו (clearer למטה)
 //   go      — חצו את הסף: להיכנס / לצאת. נקרא פעם אחת לכל חצייה
 // D.step(dt, pose) — בכל צעד. pose: { x, z, y?, foot? } — foot: false = ברכב (הדלת לא מגיבה). null = השחקן לא כאן
 // D.amount — ‏0..1 כמה הדלת פתוחה (לאנימציה של הכנפיים) · D.locked — הסיבה שסגור, או '' · D.dispose()
@@ -20,6 +21,7 @@
 // arrive(at, out, side) — איפה לעמוד אחרי המעבר: 1.2 מ' מעבר לסף, בכיוון ההליכה: { x, z, dir: [dx, dz] }.
 
 export const DOOR = { OPEN_R: 3.5, PRELOAD_R: 25, REARM_R: 1.5, ARRIVE: 1.2, REARM_SEC: 1, PUSH_SEC: 0.15, JUMP: 1.6, OPEN_SEC: 0.3, SIGN_R: 2.4, DEPTH: 1, FACE: 0.35 };
+let left = null; // הרכב האחרון שהשחקן נהג בו ליד דלת — רק הוא מתגלגל ממנה
 let lastGo = -1e9; // מתי עברו לאחרונה בדלת כלשהי (מ"ש)
 const WALK = ['up', 'down'];
 const held = { up: false, down: false }; // מקשי ההליכה שהיו לחוצים במעבר האחרון ועוד לא שוחררו — משותף לכל הדלתות
@@ -70,7 +72,7 @@ function clearer(ctx, spot) {
     foot += dt; if ((t += dt) < 0.4 || foot < 0.9) return; t = 0;
     const V = ctx.api('vehicles'), all = (V.list() || []).filter((v) => Math.hypot(v.x - spot.x, v.z - spot.z) < 22);
     for (const v of all) {
-      if (v.driver !== 'none' || Math.abs(v.speed || 0) > 0.6) continue;
+      if (v.id !== left || v.driver !== 'none' || Math.abs(v.speed || 0) > 0.6) continue;
       const sp = V.spec(v.type); if (!sp || sp.kind === 'boat' || !(sp.len > 0)) continue;
       const cols = (ctx.api('city').collidersNear(v.x, v.z, 16) || []).filter((c) => !(c.h < 0.4));
       const free = (b) => {
@@ -91,7 +93,7 @@ export function walkDoor(ctx, o) {
   const halfW = o.halfW || 1, depth = o.depth || DOOR.DEPTH;
   const spot = o.side === 'exit' ? null : { x: o.at[0], z: o.at[1], nx, nz, w: halfW, y: o.y };
   if (spot) OUTSIDE.add(spot);
-  const clear = spot ? clearer(ctx, spot) : null;
+  const clear = spot && o.clearCar ? clearer(ctx, spot) : null; // רק מבנים שנכנסים אליהם ברגל. שערי מוסך — לא: שם הרכב הוא העבודה
   let px = NaN, pz = NaN, pd = 0;   // המיקום בצעד הקודם, והמרחק מהסף בצד של מי שעומד לחצות (חיובי = עוד לא חצה)
   let since = 0, pushT = 0;         // כמה זמן עבר מאז שהדלת הפסיקה להיות דרוכה · כמה זמן דוחפים אותה
   // לוחצים עכשיו על מקש הליכה, בלחיצה שהתחילה אחרי המעבר
@@ -110,6 +112,7 @@ export function walkDoor(ctx, o) {
 
   function step(dt, p) {
     if (off) return;
+    if (clear && p && p.foot === false && Math.hypot(p.x - o.at[0], p.z - o.at[1]) < 25) { try { left = ctx.api('player').vehicle() || left; } catch { /* */ } }
     if (!p || p.foot === false || (o.y != null && p.y != null && Math.abs(p.y - o.y) > 1.5)) { idle(dt); return; }
     const x = p.x - o.at[0], z = p.z - o.at[1];
     const d = (x * nx + z * nz) * from, side = -x * nz + z * nx;           // מרחק מהסף · לאורך הסף
