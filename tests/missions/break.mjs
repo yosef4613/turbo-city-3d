@@ -220,7 +220,7 @@ const CASES = {
   }),
   // m18: הכוכבים שהמשימה הזעיקה יורדים כשהיא נכשלת, וחוזרים ב"נסה שוב"
   stars: async (h) => h.ev(async () => {
-    const { M, T } = B, out = (B.rows = []), Po = T.api('police'); await B.begin('m18', 0); await B.waitFor(() => Po.wanted() > 0, 40, 5); const a = Po.wanted();
+    const { M, T } = B, out = (B.rows = []), Po = T.api('police'); await B.clean(); Po.setEnabled(true); await B.begin('m18', 0); if (!Po.wanted()) await B.waitFor(() => Po.wanted() > 0, 25, 5); const a = Po.wanted();
     M.fail('time'); T.step(30); out.push(['בכישלון הכוכבים יורדים', a > 0 && !Po.wanted(), `${a} → ${Po.wanted()}`]);
     T.input.tap('mission'); await B.waitFor(() => Po.wanted() > 0, 40, 5); out.push(['וחוזרים ב"נסה שוב"', !!M.active() && Po.wanted() > 0, String(Po.wanted())]); await B.clean(); return out;
   }),
