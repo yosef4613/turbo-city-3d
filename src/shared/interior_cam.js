@@ -150,18 +150,19 @@ export function createInteriorView(ctx, o) {
   // לכל אפשרות: המרחק הפנוי מאחור, פחות מה שקרוב למצלמה בשדה הראייה. נשארים בבחירה הקודמת עד שיש טובה ממנה בהרבה.
   const LIFT2 = [0.3, 0.6], LIFTS = [0.3, 0.6, 0.9]; // steer: בפינה צפופה גם מבט גבוה, כדי שיוסף ייראה
   const OFFS = [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9], SIDE = [1.3, -1.3, 1.75, -1.75, 2.2, -2.2], FAN = [-0.75, -0.5, -0.25, 0.25, 0.5, 0.75];
+  // כמה הציר יכול לזוז הצדה (עד want) ועדיין להישאר עם רווח קטן מהקיר — ציר שנוגע בקיר היה מפיל את המצלמה אל תוך הדמות
+  function shoulderFree(st, cx, cz, py, want) { let q = want; while (q > 0.02 && o.block(st.x + cx * (q + 0.07), st.z + cz * (q + 0.07), py)) q -= 0.05; return Math.max(0, q); }
   function steerPick(st, base, py, want, elev) {
     const ce = Math.cos(elev), se = Math.sin(elev), moving = (st.speed || 0) > 0.4, cost = moving ? 0.9 : 0.5;
     let bs = -1e9, bo = 0, bd = 1, bestD = 0;
     const scan = (list) => { for (const off of list) for (const sd of [1, -1]) {
       const yaw = base + off, sn = Math.sin(yaw), cs = Math.cos(yaw);
-      let x = st.x + cs * C.shoulder * sd, z = st.z + sn * C.shoulder * sd, d = 0.12, s = 0;
-      if (o.block(x, z, py)) { x = st.x; z = st.z; s -= 0.15; }
+      const sh = shoulderFree(st, cs * sd, sn * sd, py, C.shoulder), x = st.x + cs * sd * sh, z = st.z + sn * sd * sh; let d = 0.12, s = (sh - C.shoulder) * 0.7;
       for (; d <= want; d += 0.12) { const X = x - sn * ce * d, Y = py + se * d, Z = z + cs * ce * d, c = o.ceiling ? o.ceiling(X, Z, Y) : 99, f = o.floor ? o.floor(X, Z, Y) : null; if (Y > c - 0.18 || (f != null && Y < f + 0.35) || o.block(X, Z, Y)) break; }
       d = Math.max(0, d - 0.12);
       const X = x - sn * ce * d, Y = py + se * d, Z = z + cs * ce * d;
-      for (const a of FAN) { const fx = Math.sin(yaw + a), fz = -Math.cos(yaw + a); let q = 0.15; while (q < 1.05 && !o.block(X + fx * q, Z + fz * q, Y - q * 0.25)) q += 0.15; s -= (1.05 - Math.min(q, 1.05)) * 0.45; }
-      s += Math.min(d, 2.3) - (d < C.hideDist ? 1 : 0) - Math.abs(off) * cost - (sd < 0 ? 0.08 : 0) + (off === v.offT && sd === v.sideT ? 0.3 : 0);
+      for (const a of FAN) { const fx = Math.sin(yaw + a), fz = -Math.cos(yaw + a); let q = 0.15; while (q < 1.05 && !o.block(X + fx * q, Z + fz * q, Y - q * 0.25)) q += 0.15; s -= (1.05 - Math.min(q, 1.05)) * 0.32; }
+      s += Math.min(d, 2.3) - (d < C.hideDist ? 2.2 : d < 0.95 ? 0.4 : 0) - Math.abs(off) * cost - (sd < 0 ? 0.08 : 0) + (off === v.offT && sd === v.sideT ? 0.3 : 0);
       if (s > bs) { bs = s; bo = off; bd = sd; bestD = d; }
     } };
     scan(OFFS);
@@ -199,7 +200,8 @@ export function createInteriorView(ctx, o) {
     // הציר: מעט ימינה מהכתף (כמו בחוץ); אם הציר עצמו בתוך קיר — מרכז הגוף
     let px = st.x + Math.cos(yaw) * C.shoulder * v.side, pz = st.z + Math.sin(yaw) * C.shoulder * v.side;
     const py = floorY + C.pivot - seatDrop;
-    if (o.block(px, pz, py)) { px = st.x; pz = st.z; }
+    if (o.steer) { const q = shoulderFree(st, Math.cos(yaw) * Math.sign(v.side || 1), Math.sin(yaw) * Math.sign(v.side || 1), py, C.shoulder * Math.abs(v.side)) * Math.sign(v.side || 1); px = st.x + Math.cos(yaw) * q; pz = st.z + Math.sin(yaw) * q; }
+    else if (o.block(px, pz, py)) { px = st.x; pz = st.z; }
     v.pivot.set(px, py, pz);
     const want = near ? 1.25 : C.dist + C.run * (st.run || 0);
     // הקרן מהציר אחורה (בזווית e): עד הקיר/הרהיט הגבוה הראשון, או עד התקרה/הרצפה
@@ -328,6 +330,6 @@ export function createInteriorView(ctx, o) {
     // לבדיקות: המצב, המרחק מהציר, האם הדמות מוצגת, המצלמה המקומית
     // לבדיקות: הסתרת הדמות (השוואת פיקסלים עם/בלי)
     testHide(on) { v.testHide = !!on; },
-    debug: () => ({ blocked: v.mode === 'behind' && !!o.block(v.pos.x, v.pos.z, v.pos.y), mode: v.mode, floor: +v.lastY.toFixed(2), dist: +v.dist.toFixed(2), coll: +Math.min(99, v.coll).toFixed(2), body: !v.hiddenBody, cut: cutR, blend: !!v.blend, cam: { x: +v.pos.x.toFixed(2), y: +v.pos.y.toFixed(2), z: +v.pos.z.toFixed(2) }, pivot: { x: +v.pivot.x.toFixed(2), y: +v.pivot.y.toFixed(2), z: +v.pivot.z.toFixed(2) } }),
+    debug: () => ({ blocked: v.mode === 'behind' && !!o.block(v.pos.x, v.pos.z, v.pos.y), mode: v.mode, floor: +v.lastY.toFixed(2), dist: +v.dist.toFixed(2), coll: +Math.min(99, v.coll).toFixed(2), body: !v.hiddenBody, cut: cutR, off: +v.off.toFixed(2), offT: v.offT, side: +v.side.toFixed(2), blend: !!v.blend, cam: { x: +v.pos.x.toFixed(2), y: +v.pos.y.toFixed(2), z: +v.pos.z.toFixed(2) }, pivot: { x: +v.pivot.x.toFixed(2), y: +v.pivot.y.toFixed(2), z: +v.pivot.z.toFixed(2) } }),
   };
 }

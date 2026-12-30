@@ -137,7 +137,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     }
     S.label('כרטיס');
     const M = createN7Materials(), g = new THREE.Group(); g.name = 'home-inside';
-    const mk = (geo, m, name) => { const o = new THREE.Mesh(geo, m); o.name = name; o.castShadow = o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; if (m === M.glass) o.renderOrder = 2; g.add(o); return o; };
+    const mk = (geo, m, name) => { const o = new THREE.Mesh(geo, m); o.name = name; o.castShadow = o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; if (m === M.glass) o.renderOrder = 2; else o.userData.tcFirst = true; g.add(o); return o; };
     const v = { g, grid: B.grid };
     // כל שלב בצעד משלו — אף אחד לא ארוך מפריים
     v.mesh = mk(joinFloors(B.main, G.main, B.stair, G.stair), M.mat, 'n7-inside'); yield;
@@ -182,7 +182,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     view = makeView(); acts = createActions7({ ctx, group, walker, map, parts: v.parts, say });
     inside = true; showInside(); floors();
     call('player', 'teleport', e.stand.x, e.stand.z, e.stand.heading); call('player', 'setControlEnabled', false);
-    const cam = call('render', 'camera'); if (cam) { savedNear = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); } call('render', 'setViewMax', VIEW_IN);
+    const cam = call('render', 'camera'); if (cam) { savedNear = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); } call('render', 'setViewMax', VIEW_IN); call('render', 'setIndoor', true);
     ctx.emit('home:entered', { poi: POI.id, house: 'neighbor', ms: Math.round(performance.now() - t0) });
     hint('', null); say('ביקור אצל השכן · יוצאים בהליכה, בכל דלת · E — לפתוח ארונות ומגירות', 'home', 4200);
   }
@@ -205,7 +205,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     inside = false; if (view) { view.release(); view = null; } if (acts) { acts.dispose(); acts = null; }
     if (innerG) { group.remove(innerG); innerG = null; } heroBack(); V = null; walker = null; stats.interior = 0; LOAD.release();
     win.visible = true; for (const e of exits) if (e.lm) { e.lm.group.visible = true; e.lm.set(0); }
-    call('render', 'setCameraOverride', null); call('render', 'setViewMax', null); const cam = call('render', 'camera'); if (cam && savedNear != null) { cam.near = savedNear; cam.updateProjectionMatrix(); savedNear = null; }
+    call('render', 'setCameraOverride', null); call('render', 'setViewMax', null); call('render', 'setIndoor', false); const cam = call('render', 'camera'); if (cam && savedNear != null) { cam.near = savedNear; cam.updateProjectionMatrix(); savedNear = null; }
     const e = exits[at], o = e.leave || e.stand; call('player', 'teleport', o.x, o.z, o.heading, o.y); call('player', 'setControlEnabled', true);
     hint('', null); ctx.emit('home:exited', { poi: POI.id, house: 'neighbor' });
   }

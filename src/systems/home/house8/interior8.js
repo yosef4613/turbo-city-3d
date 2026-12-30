@@ -100,6 +100,8 @@ export function buildInterior8(site, hb, t, own = [], fishWall = false) {
       }
       windows(X, r, { t, P, trimC, trimK, metalC, Bk, kids: kidsRoom(r) });
     }
+    // הארמון, קומת הגג: שולי גג הרעפים של הגוש הצפוני יורדים לתוך החדרים של הגוש המזרחי — קורה לבנה לאורכם
+    if (site.type === 'PH8' && f === 2) { const [ax, az] = toL(12.4 + EXT_IN, 7.02), [bx] = toL(site.W - EXT_IN, 7); B.box(bx - ax, 0.24, 0.62, (ax + bx) / 2, yc - 0.12, az + 0.31, trimC, S.paint, 0, { top: true }); }
     // ---- קווי הקירות החיצוניים: התנגשות (חוץ מדלתות המרפסת בקומות העליונות) ----
     outerSegs(site, f, toL, segs);
     for (const w of g.outer) if (w.rail) { const [ax, az] = toL(w.x0, w.y0), [bx, bz] = toL(w.x1, w.y1); segs.push([ax, az, bx, bz, 0.06]); }
@@ -257,12 +259,12 @@ function kitchen(X, r, t, P, { boxes, Bk, lamps }) {
   // חיפוי קרמיקה/שיש מעל המשטח
   const sp = { ...s, lo: x0, hi: x1 }; cover(X, sp, 0.92, Math.min(1.46, ih), KS.splash, t >= 6 ? K.marble : K.tile, 0.008);
   // קולט אדים מעל הכיריים
-  const sv = run.find((q) => q.k === 'stove');
-  if (sv) onWall(X, s, (sv.x0 + sv.x1) / 2, 0, () => {
+  const sv = run.find((q) => q.k === 'stove'), svWin = sv && s.holes.some((h) => h.o && h.b > sv.x0 + 0.1 && h.a < sv.x1 - 0.1); // חלון מאחורי הכיריים — בלי קולט שעומד מולו
+  if (sv && !svWin) onWall(X, s, (sv.x0 + sv.x1) / 2, 0, () => {
     const c = t >= 7 ? KS.front : 0xc3c9cc, k = t >= 7 ? S.carpaint : K.metal, w = sv.x1 - sv.x0; B.box(w, 0.07, 0.48, 0, 1.6, 0.25, c, k, 0, SN); B.box(w - 0.1, 0.006, 0.36, 0, 1.561, 0.25, 0x3a3f42, K.metal); B.box(w * 0.5, 0.008, 0.05, 0, 1.558, 0.38, 0xfff0d0, K.lamp);
     const Y = 1.635, H = 0.24, a = w / 2, b = 0.15; B.edge = 0; B.quad([-a, Y, 0.49], [a, Y, 0.49], [b, Y + H, 0.3], [-b, Y + H, 0.3], [0, 0.5, 0.86], c, k); B.quad([a, Y, 0.49], [a, Y, 0], [b, Y + H, 0], [b, Y + H, 0.3], [0.7, 0.5, 0], c, k); B.quad([-a, Y, 0], [-a, Y, 0.49], [-b, Y + H, 0.3], [-b, Y + H, 0], [-0.7, 0.5, 0], c, k); B.edge = 1; B.box(0.3, ih - Y - H, 0.3, 0, (ih + Y + H) / 2, 0.15, c, k, 0, SN); if (t >= 7) B.box(w + 0.03, 0.025, 0.5, 0, 1.645, 0.25, Pr.GOLD, K.metal, 0, SN);
   });
-  { const wy = s.pt(0)[1]; if (sv) X.camBox(toL((sv.x0 + sv.x1) / 2, 0)[0], wy + 0.25, (sv.x1 - sv.x0) / 2, 0.25, 1.5, 99); X.camTop = (a, b, top) => X.camBox(toL((a + b) / 2, 0)[0], wy + 0.18, (b - a) / 2, 0.19, 1.46, top); }
+  { const wy = s.pt(0)[1]; if (sv && !svWin) X.camBox(toL((sv.x0 + sv.x1) / 2, 0)[0], wy + 0.25, (sv.x1 - sv.x0) / 2, 0.25, 1.5, 99); X.camTop = (a, b, top) => X.camBox(toL((a + b) / 2, 0)[0], wy + 0.18, (b - a) / 2, 0.19, 1.46, top); }
   lamps.push([...at3(toL((x0 + x1) / 2, run[0].y0 + 0.5), y0 + 1.4), 0.32, 2.4]);
   // ארונות עליונים בקטעים הפנויים (בלי חלון ובלי הקולט)
   const free = spans({ ...s, lo: s.lo + 0.02, hi: s.hi - 0.02, holes: [...s.holes, ...(sv ? [{ a: sv.x0 - 0.02, b: sv.x1 + 0.02, lo: 0, hi: 9 }] : []), ...run.filter((q) => !low(q)).map((q) => ({ a: q.x0 - 0.03, b: q.x1 + 0.03, lo: 0, hi: 9 }))] }, 1.4, 2.2, 0.2);

@@ -306,6 +306,7 @@ export function createHouse8(env) {
     for (const q of data.meshes) {
       const a = new THREE.Mesh(q.main, IN.mat), b = new THREE.Mesh(q.glass, IN.glass), L = new THREE.Group();
       a.name = 'house8-interior-f' + q.f; b.name = 'house8-interior-glass-f' + q.f; b.renderOrder = 2;
+      a.userData.tcFirst = true; // נשלח ראשון לכרטיס (render drawClassOf): העיר שמאחורי הקירות לא נצבעת
       for (const m of [a, b]) { m.receiveShadow = false; m.castShadow = false; m.userData.shadow = false; L.add(m); }
       rooms.add(L);
     }
@@ -381,6 +382,7 @@ export function createHouse8(env) {
     call('player', 'setControlEnabled', false);
     const cam = call('render', 'camera');
     if (cam) { savedNear = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
+    call('render', 'setIndoor', true); call('render', 'setViewMax', 1000); // בחלונות העיר נראית עד ק"מ, כמו בבית השכן
     hintKey = ''; hint(null);
     ctx.emit('home:entered', { poi: cfg.poi.id, house: 'player', ext, int, ms: Math.round(performance.now() - t0), tris: I.tris });
     say('ברוך הבא הביתה · ' + levelOf(int).inside.split(' — ')[0] + ' · ' + AK() + ' בחדר ההורים — לישון · יוצאים בהליכה, דרך הדלת', 'home', 4200);
@@ -408,7 +410,7 @@ export function createHouse8(env) {
     actKey = ''; actNow = null;
     nearGlass.visible = true; sign.visible = true;
     if (leaf) leaf.set(0);
-    call('render', 'setCameraOverride', null);
+    call('render', 'setCameraOverride', null); call('render', 'setIndoor', false); call('render', 'setViewMax', null);
     const cam = call('render', 'camera');
     if (cam && savedNear != null) { cam.near = savedNear; cam.updateProjectionMatrix(); savedNear = null; }
     call('player', 'teleport', doorOutW.x, doorOutW.z, Math.PI);

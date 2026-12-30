@@ -40,22 +40,22 @@ export const KL = {
 
 // התבנית: מה כל חדר מקבל, לפי הסוג והרמה t
 function tpl(type, t, ctx) {
-  const I = [], add = (k, w, a, o) => I.push(Object.assign({ k, w, a: a || 'c' }, o || {}));
+  const A = ctx.w * ctx.h, I = [], add = (k, w, a, o) => I.push(Object.assign({ k, w, a: a || 'c' }, o || {}));
   switch (type) {
     case 'entry': add('mat', 'DOOR'); add('panel', 'S', 's'); add('coat', 'W', 's'); add('shoebench', 'E', 'e'); if (t >= 3) add('plant', 'N', 's'); if (t >= 6) add('statue', 'N', 'e'); if (t >= 7) add('chand', 'C'); if (t >= 2 && !ctx.display) add('shelf', 'N', 'c'); break;
-    case 'hall': add('plant', 'N', 'e'); if (t >= 5) add('lamp', 'S', 'e'); break;
-    case 'kitchen': add('fridge', 'N', 'e'); add('stove', 'N', 'c'); add('sink', 'N', 's'); add('counter', 'N', 's'); add('counter', 'N', 'e'); if (t >= 4) add('pantry', 'S', 'e'); if (t >= 3) add('island', 'C'); if (t === 1) add('shelf', 'W', 'e'); break;
+    case 'hall': add('plant', 'N', 'e', { again: 1 }); if (t >= 5) add('lamp', 'S', 'e'); if (A > 9) add('cabinet', 'E', 'c', { again: 1, act: null, ws: [1, 0.7] }); if (A > 15) { add('books', 'W', 'c', { again: 1, noWin: 1 }); add('plant', 'S', 's', { again: 1 }); } if (A > 24) add('arm', 'S', 'c', { again: 1 }); break;
+    case 'kitchen': add('fridge', 'N', 'e'); add('stove', 'N', 'c'); add('sink', 'N', 's'); add('counter', 'N', 's'); add('counter', 'N', 'e'); if (t >= 4) add('pantry', 'S', 'e'); if (t >= 3 && A > 12.5) add('island', 'C'); if (t === 1) add('shelf', 'W', 'e'); break;
     case 'dining': add(t >= 8 ? 'table10' : t >= 6 ? 'table8' : t >= 4 ? 'table6' : t >= 2 ? 'table4' : 'table2', 'C', null, { alt: ['table8', 'table6', 'table4', 'table2'].slice(t >= 8 ? 0 : t >= 6 ? 1 : t >= 4 ? 2 : 3) }); if (t >= 5) add('snack', 'N', 'c'); if (t >= 6) add('chand', 'C'); add('plant', 'S', 'e'); break;
     // הסלון: הספה לאורך הקיר הדרומי והשולחן הקטן לידה — באמצע נשאר שטח פנוי (כ-3×3 מ') לאורחים ולאירועים
     case 'living': add('cabinet', 'N', 'c'); add(t >= 4 ? 'sofa3' : 'sofa', 'S', 'c', { centre: { face: 'N', oy: 0.2 } }); add('coffee', 'BESIDE'); add('rug', 'C', null, { oy: 0 }); if (t >= 2) add('arm', 'E', 'c'); if (t >= 5) add('fire', 'W', 'c'); if (t >= 8) add('piano', 'W', 's'); add('seforim', 'W', 'c', { again: 1, noWin: 1, ws: [1, 0.78, 0.58] }); if (t >= 6) add('books', 'S', 's'); add('plant', 'N', 's'); add('lamp', 'S', 'e'); if (t >= 7) add('chand', 'C'); break;
-    case 'lounge': add('books', 'N', 'c'); add('sofa', 'C', null, { face: 'N', oy: 0.15 }); add('coffee', 'C', null, { oy: -0.08 }); add('rug', 'C'); if (t >= 7) add('chess', 'S', 'c'); add('plant', 'N', 'e'); break;
+    case 'lounge': add('books', 'N', 'c'); add('sofa', 'C', null, { face: 'N', oy: 0.15 }); add('coffee', 'C', null, { oy: -0.08 }); add('rug', 'C'); if (t >= 7) add('chess', 'S', 'c'); add('plant', 'N', 'e'); if (A > 20) { add('arm', 'E', 'c', { again: 1 }); add('cabinet', 'W', 'c', { again: 1, act: null }); } if (A > 32) { add('arm', 'E', 's', { again: 1 }); add('lamp', 'E', 'e', { again: 1 }); add('seforim', 'N', 's', { again: 1, noWin: 1 }); add('plant', 'S', 'e', { again: 1 }); } break;
     case 'master': add(t >= 5 ? 'cot3' : t >= 2 ? 'cot2' : 'cot1', 'N', 'c', { night: 1, alt: ['cot2', 'cot1'] }); add('rug', 'C', null, { oy: 0.25 }); if (!ctx.closet) { add('wardrobe', 'E', 's'); add('mirror', 'E', 'e'); } if (t >= 5 && ctx.h >= 3.8) add('vanity', 'S', 'c'); if (t >= 4 && ctx.w >= 4.6) add('arm', 'W', 'e'); add('lamp', 'S', 's'); break;
     case 'guest': add('cot2', 'N', 'c', { night: 1, alt: ['cot1'] }); add('wardrobe', 'E', 's'); add('rug', 'C', null, { oy: 0.25 }); add('plant', 'S', 'e'); if (ctx.kids) add('toys', 'W', 'c', { again: 1, ws: [1, 0.68] }); break;
-    case 'closet': { const n = Math.max(2, Math.min(6, Math.floor((ctx.w - 0.6) / 1.05))); for (let i = 0; i < n; i++) add('wardrobe', 'N', i % 2 ? 'e' : 's'); add('mirror', 'W', 'c'); add('ottoman', 'C'); if (t >= 3) add('shoes', 'E', 's'); if (t >= 6) add('shoewall', 'S', 'c'); if (t >= 5) add('shoes', 'E', 'e'); break; }
+    case 'closet': { const n = Math.max(2, Math.min(6, Math.floor((ctx.w - 0.6) / 1.05))); for (let i = 0; i < n; i++) add('wardrobe', 'N', i % 2 ? 'e' : 's', i ? { again: 1, noWin: 1 } : {}); add('mirror', 'W', 'c'); add('ottoman', 'C'); if (t >= 3) add('shoes', 'E', 's'); if (t >= 6) add('shoewall', 'S', 'c', { again: 1, noWin: 1 }); if (t >= 5) add('shoes', 'E', 'e'); break; }
     case 'wet': if (t >= 3 && ctx.w >= 2.55) add('tub', 'W', 's'); else add('rain', 'W', 's'); add('basin', 'N', 'e'); add('wc', 'E', 'e'); add('plant', 'S', 'e'); if (t >= 5 && ctx.w * ctx.h > 13) add('rain', 'W', 'e', { act: null, opt: 1 }); break;
-    case 'office': add('desk', 'N', 'c', { chair: 1 }); add('books', 'W', 'e'); if (t >= 3) add('trophy', 'E', 's'); add('plant', 'S', 'e'); break;
+    case 'office': add('desk', 'N', 'c', { chair: 1 }); add('books', 'W', 'e', { again: 1, noWin: 1 }); if (t >= 3) add('trophy', 'E', 's', { again: 1, noWin: 1 }); add('plant', 'S', 'e'); break;
     case 'storage': add('tools', 'N', 's'); add('rods', 'N', 'e'); add('shelf', 'E', 's'); if (t >= 5) add('shelf', 'W', 'e'); break;
-    case 'game': if (t >= 5) add('cue', 'C'); else add('pingpong', 'C'); if (t >= 6) add('foosball', 'N', 's'); add('chess', 'S', 'c'); add('plant', 'S', 'e'); break;
+    case 'game': if (t >= 5) add('cue', 'C'); else add('pingpong', 'C'); if (t >= 6) add('foosball', 'N', 's'); add('chess', 'S', 'c'); add('plant', 'S', 'e'); if (A > 24) { add('sofa', 'W', 'c', { again: 1 }); add('cabinet', 'E', 'c', { again: 1, act: null }); } if (A > 45) { add('foosball', 'E', 's', { again: 1 }); add('arm', 'W', 's', { again: 1 }); add('arm', 'W', 'e', { again: 1 }); add('books', 'N', 'e', { again: 1, noWin: 1 }); add('plant', 'N', 's', { again: 1 }); } break;
     case 'gym': add('tread', 'N', 's'); add('bench', 'C'); add('weights', 'N', 'e'); add('mirror', 'E', 'c', { act: null }); break;
     case 'hobby': add('minis', 'C'); add('vitrine', 'N', 's'); add('vitrine', 'N', 'e'); add('shelf', 'E', 'c'); add('plant', 'S', 'e'); break;
     case 'library': add('books', 'N', 's'); add('books', 'N', 'e'); add('books', 'E', 'c'); add('arm', 'C', null, { ox: -0.15 }); add('lamp', 'C', null, { ox: 0.12 }); break;
@@ -357,7 +357,7 @@ export function reach(G) {
   // מפת החסימה פעם אחת (כל רהיט וקיר מסמן את התאים שלו) — במקום לבדוק את כולם בכל תא
   const bl = new Uint8Array(nx * ny).fill(1), r0 = 0.22, mark = (ax, ay, bx, by, v, open) => { for (let j = Math.max(0, Math.floor(ay / s)); j <= Math.min(ny - 1, Math.ceil(by / s)); j++) for (let i = Math.max(0, Math.floor(ax / s)); i <= Math.min(nx - 1, Math.ceil(bx / s)); i++) { const X = i * s, Y = j * s; if (open ? X > ax && X < bx && Y > ay && Y < by : X >= ax && X <= bx && Y >= ay && Y <= by) bl[j * nx + i] = v; } };
   const ex = (m) => (m > WT ? m + 0.074 : 0); // קיר חיצוני: העובי שלו ורדיוס הגוף (walker8)
-  for (const r of G.rooms) mark(r.x0 + ex(r.mW), r.y0 + ex(r.mN), r.x1 - ex(r.mE), r.y1 - ex(r.mS), 0, false);
+  for (const r of G.rooms) { const o = r.t === 'balcony' || r.t === 'terrace' ? 0.28 : 0; mark(r.x0 + Math.max(o, ex(r.mW)), r.y0 + ex(r.mN), r.x1 - Math.max(o, ex(r.mE)), r.y1 - Math.max(o, ex(r.mS)), 0, false); } // במרפסת — המעקה ורדיוס הגוף
   if (G.front) mark(G.front.a + 0.2, G.D - 1, G.front.b - 0.2, G.D - 0.3, 0, false);
   for (const g of G.gaps || []) if (!g.v && (g.ext || g.r.some((r) => r.t === 'balcony'))) mark(g.a + 0.3, g.y - 0.6, g.b - 0.3, g.y + 0.4, 0, false); // דלת הזכוכית למרפסת
   for (const w of G.wells || []) mark(w[0] - 0.07, w[1] - 0.05, w[2] + 0.07, w[3] + 0.05, 1, true); // גרם המדרגות
