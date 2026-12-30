@@ -141,7 +141,7 @@ export function createCarHall(U, ctx) {
     const at = (!top && S.L.find((v) => S.cur && v.id === S.cur.id)) || S.L[0] || null; // סינון או מיון חדש — מההתחלה
     nav.setScope(E.grid, at ? cards.get(at.id).el : false); pick(at);
   }
-  function pick(v) { const was = S.cur && S.cur.id; S.cur = v || null; info(); if (!v || v.id !== was) big(); }
+  function pick(v) { const was = S.cur && S.cur.id; S.cur = v || null; info(); if (!v || v.id !== was) { if (was && E.msg) { E.msg.textContent = ''; E.msg.className = 'ch-msg'; } big(); } }
   function big() {
     if (!E.big) return; const v = S.cur; E.big.dataset.on = ''; root.classList.toggle('empty', !v); if (!photo) return;
     clearTimeout(S.bigT); if (!v) { photo.turn(null); return; }

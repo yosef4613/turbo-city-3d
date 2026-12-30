@@ -9,9 +9,9 @@ const L = await launch();
 try {
   const G = await open(L), ev = G.ev, hall = () => ev(() => window.__TC3D.state().ui.hall), money = () => ev(() => window.__TC3D.api('economy').money());
   const until = async (f, n = 90) => { let h; for (let i = 0; i < n; i++) { h = await hall(); if (h && f(h)) return h; await G.step(1, 60); } return h; };
-  const pics = () => ev(() => [...document.querySelectorAll('.ch-card.ready canvas')].map((c) => { const d = c.getContext('2d').getImageData(c.width * 0.2, c.height * 0.3, c.width * 0.6, c.height * 0.55).data, S = new Set(); let sum = 0; for (let i = 0; i < d.length; i += 28) { S.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)); sum += d[i] * 3 + d[i + 1]; } return [S.size, sum]; }));
+  const pics = () => ev(() => [...document.querySelectorAll('.ch-card.ready .pic canvas')].map((c) => { const d = c.getContext('2d').getImageData(c.width * 0.2, c.height * 0.3, c.width * 0.6, c.height * 0.55).data, S = new Set(); let sum = 0; for (let i = 0; i < d.length; i += 28) { S.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)); sum += d[i] * 3 + d[i + 1]; } return [S.size, sum]; }));
   const cash = (n) => ev((q) => { const E = window.__TC3D.api('economy'); if (E.money() > q) E.spend(E.money() - q, 'test'); else E.add(q - E.money(), 'test'); }, n);
-  await ev(() => { const M = window.__TC3D.api('missions'); if (M.setChapter) M.setChapter(6); });
+  await ev(() => window.__TC3D.emit('story:chapter', { chapter: 6 }));
   if (PART !== 'air') {
     await cash(5000); await ev(() => { const T = window.__TC3D, P = T.api('player'); if (P.mode() !== 'foot') P.exit(true); P.teleport(868, 1050, -Math.PI / 2); T.stepOnly(60); return T.api('boats').openShop('M-650'); }); await G.step(2);
     let h = await hall(); ok('סירות: המסך הגדול, 12 דגמים, והדגם שביקשו מסומן', h && h.all === 12 && h.cur.id === 'M-650', h && J([h.all, h.cur]));

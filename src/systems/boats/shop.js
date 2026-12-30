@@ -5,7 +5,8 @@
 import { MODELS, MOD, TYPES, STRIPES, HULLS, EXTRA_NAMES, statsOf, colorName } from './catalog.js';
 
 const names = { ...EXTRA_NAMES, ...Object.fromEntries([...STRIPES, ...HULLS]) };
-const colorsOf = (lv) => `${names[lv[0]] || colorName(lv[0])} עם פס ${names[lv[1]] || colorName(lv[1])}`;
+const nameOf = (c) => names[c] || (colorName(c) === 'צבע המפעל' ? '' : colorName(c));
+const colorsOf = (lv) => (nameOf(lv[1]) ? `${nameOf(lv[0]) || 'צבע המפעל'} עם פס ${nameOf(lv[1])}` : nameOf(lv[0]) || 'צבע המפעל');
 const ONE = { fishing: 'סירת דיג', jet: 'אופנוע ים', motor: 'סירת מנוע', sail: 'מפרשית', yacht: 'יאכטה' };
 const CATS = TYPES.map(([id, name]) => [id, name, ONE[id]]);
 const FAST = Math.max(...MODELS.map((m) => statsOf(m).kmh)), LONG = Math.max(...MODELS.map((m) => m.len)), MANY = Math.max(...MODELS.map((m) => m.seats));
