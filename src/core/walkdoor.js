@@ -6,12 +6,13 @@
 //   halfW   — חצי רוחב הדלת (מ') · y — גובה הסף (רשות; בבניין עם קומות: הדלת עובדת רק בקומה שלה, ±1.5 מ')
 //   depth   — עד כמה מ' מעבר לסף עוד עומדים מולו בחוץ (עומק השקע עד הקיר). ברירת מחדל: DOOR.DEPTH
 //   open    — (sent) => true, או טקסט קצר שאומר למה סגור ("סגור עד 08:00") · preload — נקרא פעם אחת כשמתקרבים ל-25 מ'
+//             sent — המשטרה מחפשת, וזו הדלת שהמשימה שולחת אליה: לא נועלים אותה בגלל הכוכב
 //   vis     — רוחב הפתח שרואים (מ', הרוחב המלא). הדלת מגיבה בכל הרוחב הזה, גם אם halfW צר ממנו (r8-doors)
 //   clearCar — הרכב שהשחקן השאיר בתוך הפתח מתגלגל ממנו (clearer למטה). ברירת מחדל: כן. false — שערי מוסך, שם הרכב הוא העבודה
-//             sent — המשטרה מחפשת, וזו הדלת שהמשימה שולחת אליה: לא נועלים אותה בגלל הכוכב
 //   police  — false: פתוח גם כשהמשטרה מחפשת (תחנת המשטרה). אחרת כוכב נועל, חוץ מהדלת שהמשימה הפעילה שולחת אליה (doorGoal);
 //             מי שנכנס ביעד של המשימה באמצע מרדף — הניידות מאבדות אותו. לא בודקים wanted במקום עצמו: policeShut כאן
 //   spots   — כל הדלתות של אותו מבנה, [{x, z}] או פונקציה: משימה ששולחת לאחת מהן פותחת את כולן (רשות)
+//   cue     — true (בחוץ): עד 6 מ' מולה כתוב "ללכת ישר פנימה, בלי כפתור"; מי שעומד שם 8 שנ' ולא נכנס — F מכניס אותו (fOk: () => bool — F לא תפוס בידי משימה)
 //   go      — חצו את הסף: להיכנס / לצאת. נקרא פעם אחת לכל חצייה
 // D.step(dt, pose) — בכל צעד. pose: { x, z, y?, foot? } — foot: false = ברכב (הדלת לא מגיבה). null = השחקן לא כאן
 // D.amount — ‏0..1 כמה הדלת פתוחה (לאנימציה של הכנפיים) · D.locked — הסיבה שסגור, או '' · D.dispose()
@@ -71,31 +72,36 @@ export function doorGap(x, z) {
 
 // רכב שהשחקן השאיר בתוך הפתח (המשימה מובילה עד הדלת, והוא עוצר ויורד): בלי זה אי אפשר להיכנס, ולפעמים גם לא לחזור לרכב.
 // הרכב מתגלגל בציר שלו, קדימה או אחורה, עד שהמעבר פנוי. clearShift — כמה מ' להזיז (0 — לא חוסם, null — אין לאן)
-export const CLEAR = { NEAR: 6, WIDE: 0.75, DEEP: 2.4, MAX: 9, SEC: 0.7 };
+export const CLEAR = { NEAR: 6, WIDE: 0.75, DEEP: 2.4, FAR: 9, LONG: 5.5, STUCK: 0.6, LATE: 4, MAX: 9, SEC: 0.7 }; // FAR/LONG — מי שנתקע ברכב בדרך אל הדלת (STUCK שנ' של דחיפה): גם רכב רחוק יותר זז
+export const CUE = { R: 6, WAIT: 8, TEXT: 'ללכת ישר פנימה, בלי כפתור', F: 'להיכנס' };
+const cues = new Set(); export const cueOn = () => cues.size > 0; // כתובית הכניסה על המסך: הרמז "לשאול את יוני" מחכה (missions/engine.js)
 const boxOf = (v, k, sp) => { const s = Math.sin(v.heading), c = Math.cos(v.heading); return { x: v.x + s * k, z: v.z - c * k, fx: s, fz: -c, hl: sp.len / 2 + 0.15, hw: sp.w / 2 + 0.15 }; };
 const inBox = (b, x, z, r = 0) => { const dx = x - b.x, dz = z - b.z; return Math.abs(dx * b.fx + dz * b.fz) < b.hl + r && Math.abs(-dx * b.fz + dz * b.fx) < b.hw + r; };
-export function blocksDoor(d, b) { // d: {x, z, nx, nz} — דוגמים את המעבר שמול הסף
-  for (let f = 0; f <= CLEAR.DEEP; f += 0.4) for (const s of [-CLEAR.WIDE, 0, CLEAR.WIDE]) if (inBox(b, d.x + d.nx * f - d.nz * s, d.z + d.nz * f + d.nx * s)) return true;
+export function blocksDoor(d, b, deep = CLEAR.DEEP) { // d: {x, z, nx, nz} — דוגמים את המעבר שמול הסף
+  for (let f = 0; f <= deep; f += 0.4) for (const s of [-CLEAR.WIDE, 0, CLEAR.WIDE]) if (inBox(b, d.x + d.nx * f - d.nz * s, d.z + d.nz * f + d.nx * s)) return true;
   return false;
 }
-export function clearShift(d, v, sp, free) {
-  if (!blocksDoor(d, boxOf(v, 0, sp))) return 0;
-  for (let k = 0.5; k <= CLEAR.MAX; k += 0.5) for (const s of [-k, k]) { const b = boxOf(v, s, sp); if (!blocksDoor(d, b) && free(b, s)) return s; }
+export function clearShift(d, v, sp, free, deep) {
+  if (!blocksDoor(d, boxOf(v, 0, sp), deep)) return 0;
+  for (let k = 0.5; k <= CLEAR.MAX; k += 0.5) for (const s of [-k, k]) { const b = boxOf(v, s, sp); if (!blocksDoor(d, b, deep) && free(b, s)) return s; }
   return null;
 }
 function clearer(ctx, spot) {
-  let t = 0, foot = 0, roll = null;
+  let t = 0, foot = 0, stuck = 0, sx = NaN, sz = NaN, roll = null;
+  const walking = () => { try { return !!ctx.input && WALK.some((k) => ctx.input.down(k)); } catch { return false; } };
   return (dt, p, gap) => {
     if (roll) { // מתגלגל
       const V = ctx.api('vehicles'), v = V.get(roll.id); if (!v || v.driver !== 'none') { roll = null; return; }
       roll.t = Math.min(1, roll.t + dt / CLEAR.SEC); const k = roll.k * roll.t * roll.t * (3 - 2 * roll.t);
       V.teleport(roll.id, { x: roll.x + Math.sin(roll.h) * k, z: roll.z - Math.cos(roll.h) * k, heading: roll.h }); if (roll.t >= 1) roll = null; return;
     }
-    if (gap > CLEAR.NEAR) { foot = 0; return; }
-    foot += dt; if ((t += dt) < 0.4 || foot < 0.9) return; t = 0;
+    if (gap > CLEAR.FAR) { foot = stuck = 0; return; }
+    stuck = walking() && Math.hypot(p.x - sx, p.z - sz) < 0.4 * dt ? stuck + dt : Math.max(0, stuck - dt * 2); sx = p.x; sz = p.z; // הולך ולא זז
+    foot = gap > CLEAR.NEAR ? 0 : foot + dt; const pushing = stuck > CLEAR.STUCK; if ((t += dt) < 0.4 || (foot < 0.9 && !pushing)) return; t = 0;
     const V = ctx.api('vehicles'), all = (V.list() || []).filter((v) => Math.hypot(v.x - spot.x, v.z - spot.z) < 22);
-    for (const v of all) {
-      if (v.id !== left || v.driver !== 'none' || Math.abs(v.speed || 0) > 0.6) continue;
+    let mine = left; try { mine = left || ctx.api('player').lastVehicle(); } catch { /* */ }
+    for (const v of all) { // רכב אחר שחוסם (גם אחרי טעינת שמירה) — רק כשיוסף באמת תקוע
+      if ((v.id !== mine && !pushing && foot < CLEAR.LATE) || v.driver !== 'none' || Math.abs(v.speed || 0) > 0.6) continue;
       const sp = V.spec(v.type); if (!sp || sp.kind === 'boat' || !(sp.len > 0)) continue;
       const cols = (ctx.api('city').collidersNear(v.x, v.z, 16) || []).filter((c) => !(c.h < 0.4));
       const free = (b) => {
@@ -104,7 +110,7 @@ function clearer(ctx, spot) {
         for (let i = -b.hl; i <= b.hl + 0.01; i += b.hl / 3) for (const j of [-b.hw, 0, b.hw]) { const x = b.x + b.fx * i - b.fz * j, z = b.z + b.fz * i + b.fx * j; if (ctx.api('world').isWater(x, z)) return false; for (const c of cols) if (x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ && Math.abs(c.maxX - c.minX) > 0.9 && Math.abs(c.maxZ - c.minZ) > 0.9) return false; }
         return true;
       };
-      const k = clearShift(spot, v, sp, free);
+      const k = clearShift(spot, v, sp, free, pushing ? CLEAR.LONG : CLEAR.DEEP);
       if (k) { roll = { id: v.id, x: v.x, z: v.z, h: v.heading, k, t: 0 }; return; }
     }
   };
@@ -131,12 +137,21 @@ export function walkDoor(ctx, o) {
   const inward = () => { try { const P = ctx.api('player'), q = P && P.positionInto && P.positionInto(_me); return !!q && q.speed > 0.4 && -(Math.sin(q.heading) * nx - Math.cos(q.heading) * nz) > DOOR.FACE; } catch { return false; } };
   let armed = true, loaded = false, amount = 0, locked = '', signOn = false, off = false;
 
-  function sign(text) {
+  let low = false; // הכתובית מוצגת בעדיפות נמוכה: הנחיה של מקום, סירה או משימה קודמת לה
+  function sign(text, F) {
     if (!text && !signOn) return;
+    const cue = text === CUE.TEXT; if (cue && signOn && low) return;
     signOn = !!text;
-    try { const U = ctx.api('ui'); if (U && typeof U.prompt === 'function') U.prompt(text ? { keys: [], text, sub: o.name || '' } : null); } catch { /* */ }
+    try {
+      const U = ctx.api('ui'), q = text ? { keys: F ? ['F'] : [], text, sub: o.name || '' } : null; if (!U || typeof U.prompt !== 'function') return;
+      if (low !== cue && U.promptLow) U.promptLow(cue ? q : null);
+      if (!cue && !(low && !text)) U.prompt(q);
+      if (cue && !low) U.prompt(null);
+      low = cue; if (cue) cues.add(o.id); else cues.delete(o.id);
+    } catch { /* */ }
   }
-  function idle(dt) { px = NaN; amount = Math.max(0, amount - dt / DOOR.OPEN_SEC); if (signOn) sign(''); }
+  let wait = 0; // כמה זמן עומדים מול הדלת בלי להיכנס
+  function idle(dt) { px = NaN; wait = 0; amount = Math.max(0, amount - dt / DOOR.OPEN_SEC); if (signOn) sign(''); }
 
   // רשת ביטחון: השחקן הולך אל הפתח (W, פונה אליו) ומשהו עוצר אותו יותר משנייה — רכב, מלווה, מעקה, קיר ליד הפתח — נכנסים.
   // מול הדלת שהמשימה שולחת אליה: מ-7 מ'. בשאר: מ-3 מ', ורק מי שפונה אל הפתח
@@ -174,7 +189,9 @@ export function walkDoor(ctx, o) {
     locked = ok === true ? '' : String(ok || 'סגור');
     const near = gap < DOOR.OPEN_R && !locked;
     amount = near ? Math.min(1, amount + dt / DOOR.OPEN_SEC) : Math.max(0, amount - dt / DOOR.OPEN_SEC);
-    sign(locked && gap < DOOR.SIGN_R && d > -0.5 ? locked : '');
+    const front = !!(o.cue && spot && !locked && gap < CUE.R && d > -depth); wait = front ? wait + dt : 0; const byF = front && wait > CUE.WAIT && gap < DOOR.OPEN_R && (!o.fOk || o.fOk());
+    sign(locked && gap < DOOR.SIGN_R && d > -0.5 ? locked : front ? (byF ? CUE.F : CUE.TEXT) : '', byF);
+    if (byF && ctx.input && ctx.input.pressed && ctx.input.pressed('action')) { if (ctx.input.consume) ctx.input.consume('action'); wait = 0; pass(sent); return; } // רשת ביטחון: לא הצליח להיכנס בהליכה
 
     const inW = Math.abs(side) <= halfW, crossed = pd > 0 && d <= 0 && inW, away = d > pd + 1e-4;
     pd = d;
@@ -186,6 +203,9 @@ export function walkDoor(ctx, o) {
     const again = pushT >= DOOR.PUSH_SEC && (armed || since >= DOOR.REARM_SEC);
     const jammed = spot && armed && !locked && stuck(dt, p, d, side, gap);
     if (locked || !(again || jammed || (crossed && armed))) return;
+    pass(sent);
+  }
+  function pass(sent) {
     if (sent) ask(ctx, 'police', 'clear', 'hidden'); // נכנסו ליעד של המשימה באמצע מרדף: הניידות איבדו אותו
     info.went++;
     armed = false; px = NaN; pushT = 0; lastGo = nowMs();
@@ -199,6 +219,6 @@ export function walkDoor(ctx, o) {
     get amount() { return amount; },
     get locked() { return locked; },
     get armed() { return armed; },
-    dispose() { off = true; ALL.delete(info); if (spot) OUTSIDE.delete(spot); if (signOn) sign(''); },
+    dispose() { off = true; ALL.delete(info); cues.delete(o.id); if (spot) OUTSIDE.delete(spot); if (signOn) sign(''); },
   };
 }

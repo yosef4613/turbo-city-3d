@@ -349,6 +349,29 @@ const CASES = {
     P.teleport(927, 1185, 0); await B.run(0.5, 5); out.push(['על המזח: מחפשים את העמוד', M.active().phase === 'mini_posts' && !/במים/.test(M.active().objective), M.active().objective]);
     return out;
   }),
+  // (r8-walk-b) m13, המרדף: מי שעומד 9 דקות ראה רק "רדוף אחרי הרכב האפור", בלי לאן. עכשיו רמז עם כיוון וחץ
+  chase_hint: async (h) => h.ev(async () => {
+    const { M, T } = B, out = (B.rows = []); await B.clean(); await B.begin('m13', 0); await B.until({ step: 'm13.s1', phase: 'mini_flee' }); out.push(['במרדף', (M.active() || {}).phase === 'mini_flee', (M.active() || {}).phase]);
+    let txt = ''; const ok = await B.waitFor(() => { const g = M.guide(); txt = (g.hint || g.where || '') + ' ' + document.querySelector('.tcui').textContent.match(/סע אחרי הרכב האפור[^F]{0,60}|$/)[0]; return /סע אחרי הרכב האפור/.test(txt); }, 150, 60);
+    const q = M.guide().point; out.push(['עומדים: רמז על המסך', ok, txt.slice(0, 90)], ['והכיוון אל האפור', !!q && q.label === 'הרכב האפור']); return out;
+  }),
+  // החלטות 30.12: h2 נשארת באותו ערב ולא נכנסת לשבת · g3: ריבי מדברת מול המגרש הריק · הסירה של גדעון שחורה · נסים: לכל היותר 8 דגים
+  eve_day: async (h) => h.ev(async () => {
+    const { M, T } = B, out = (B.rows = []), C = T.api('core');
+    for (const [name, day, tod, max] of [['יום שישי, 15:00', 6, 15, 17]]) { // הבית גדל פעם אחת בכל דף: הקשה מבין המקרים
+      await B.clean(); await B.begin('h2', 1); B.P.teleport(3372, 807, 0); C.setTime(tod, day); await B.waitFor(() => (M.active() || {}).phase === 'film', 30); await B.waitFor(() => (M.active() || {}).stepId === 'h2.s3', 40, 6); const b = C.time(), at = (M.active() || {}).stepId;
+      out.push([`h2: ${name} — אותו יום, רק קדימה`, at === 'h2.s3' && b.day === day && b.tod >= tod + 1.3 && b.tod <= max, `יום ${b.day} ${b.label} ${at}`]);
+    } return out;
+  }),
+  g3_order: async (h) => h.ev(async () => {
+    const { M, T } = B, out = (B.rows = []), G = T.api('growth'); await B.clean(); M.start('g3', { force: true }); let at = null, end = null;
+    await B.waitFor(() => { const q = M.speaking(), i = G.site(); if (q && q.id === 'g3.r7') at = i && i.build ? 'בונים' : 'ריק'; if (i && i.build && !end) end = q ? q.id : 'שקט'; return !!end; }, 60, 6);
+    out.push(['g3: "אין שם עדיין סניף" נאמר לפני הבנייה', at === 'ריק' && end === 'שקט', JSON.stringify([at, end])]); return out;
+  }),
+  nissim_ease: async (h) => h.ev(async () => {
+    const F = B.T.api('fishing'), out = (B.rows = []); const a = F.licenceLeft('FISH-OFF'); F.easeLicence('FISH-OFF', 8); const b = F.licenceLeft('FISH-OFF'), s = F.save ? F.save() : null;
+    out.push(['בלי הסיפור צריך 25', a.sum === 25, JSON.stringify(a)], ['נסים: 8 לכל היותר', b.sum === 8, JSON.stringify(b)], ['עדיין אי אפשר לקנות', F.licence('FISH-OFF') === 'none']); return out;
+  }),
 };
 if (argv.includes('--list')) { console.log(Object.keys(CASES).join('\n')); process.exit(0); }
 const only = opt('only').split(',').filter(Boolean), [pa, pn] = (opt('part') || '1/1').split('/').map(Number), names = Object.keys(CASES).filter((k) => !only.length || only.includes(k)).filter((_, i) => i % pn === pa - 1);

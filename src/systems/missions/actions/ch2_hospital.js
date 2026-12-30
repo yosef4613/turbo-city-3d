@@ -188,7 +188,7 @@ function visit(M, s, st, E, dt) {
     else if (w.stage !== 'lift') { ring(R, LIFT[0], LIFT[1], 0); R.goal = { x: LIFT[0], z: LIFT[1], act: 'lift0', label: 'המעלית' }; } // ירד לבד
   } else if (q.si === 1) {
     const P = w.shm;
-    ring(R, -8.7, -7.4, 1); R.goal = { x: -8.7, z: -7.4, label: 'חדר 102' };
+    ring(R, -8.7, -7.4, 1); R.goal = { x: -8.7, z: -7.4, storey: 1, label: 'חדר 102' };
     if (P && (w.stage !== 'room' || P.si !== 1)) { w.stage = 'room'; const near = far(R, UP.x, UP.z) < 3; P.path = null; P.roomNow = null; R.people.place(P, { x: near ? -17.4 : clamp(q.x + 1.6, -20, 20), z: -13.3, yaw: PI / 2, storey: 1 }, 'stand'); P.anim.wave(false); w.lead = { P, way: [[-8.4, -13.7], [-7, -10.4], BY], end: BY, i: -1, speed: 2.3 }; }
     if (w.lead) lead(R, w.lead, dt);
   } else { ring(R, 0, 0, 0, false); R.goal = null; }

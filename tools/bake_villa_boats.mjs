@@ -96,7 +96,7 @@ function exits(R, others, seen) {
 let placed, used, usedColor;
 const seen = new Uint8Array(W * H);
 // מגרשים שבבדיקה (tests/sea/moored.mjs) הסירה נתקעה בהם למרות הדרך הפנויה — צד, דחיפה או דגם אחר שיוצאים ממנו
-const OVER = { 44: { side: 1 }, 62: { type: 'boat_s720' }, 119: { side: 1 }, 79: { side: 1, type: 'boat_m650' }, 108: { side: -1 }, 135: { type: 'boat_s720', side: 1 } };
+const OVER = { 44: { side: 1 }, 53: { side: -1 }, 97: { side: 1 }, /* r8-play: 53 יצאה מכיס צר ב-71 שנ', עכשיו 24 */ 62: { type: 'boat_s720' }, 119: { side: 1 }, 79: { side: 1, type: 'boat_m650' }, 108: { side: -1 }, 135: { type: 'boat_s720', side: 1 } };
 function spot(d, type, sides, others) {
   const o1 = OVER[d.v.id] || {};
   if (o1.type && type !== o1.type && !d.v.tip) return null;
