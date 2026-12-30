@@ -244,7 +244,7 @@ function openStage(k) {
   function boot() {
     booted = true; noYoni(E, M); vid = getBoat(k); k.lock(true); k.cinema(true);
     k.V.teleport(vid, { x: AT.x, z: AT.z, heading: HEAD }); k.V.setControls(vid, { brake: 1 });
-    if (E.pos().vid === vid) k.P.exit(true);
+    if (E.pos().vid !== vid) { if (E.pos().vid) k.P.exit(true); k.P.teleport(AT.x, AT.z, HEAD); k.P.enter(vid, true); } // הוא נשאר בסירה כל הזמן; הבובה עומדת ליד הארגז
     crate = makeCrate(); k.add(crate.g); k.onDispose(() => crate.dispose()); crate.lens.visible = true; crate.lens.position.y = 0.0;
     gl = glow(0xffe9b0, 3, 0); k.add(gl);
     // יוסף מימין לארגז, גדעון משמאל, נחום ליד ההגה

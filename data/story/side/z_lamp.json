@@ -633,7 +633,7 @@
   {
    "id": "scope",
    "prop": {
-    "kind": "telescope"
+    "kind": "lamp_telescope"
    },
    "at": {
     "x": 1428,
