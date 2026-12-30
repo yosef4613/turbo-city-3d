@@ -42,12 +42,15 @@ export function arrive(at, out, side = 'enter', dist = DOOR.ARRIVE) {
 // ---------- המשטרה והמשימה: כלל אחד לכל הדלתות (r8-doors; הבעלים נתקע במחסן 228, 30.12) ----------
 export const POLICE_SHUT = 'סגור — המשטרה מחפשת אותך';
 const ask = (ctx, id, fn, ...a) => { try { const s = ctx.api(id); return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
-let asking = false;
+let asking = false, goalT = null, goalTick = NaN, goalMs = -1e9;
 /** המשימה הפעילה שולחת עכשיו אל אחת הנקודות האלה ([{x, z}]) */
 export function doorGoal(ctx, spots) {
-  // המשימה עצמה שואלת לפעמים "הדלת נעולה?" (rooms.places → shut) כדי לקבוע את היעד. בלי השער הזה השאלות קוראות זו לזו בלי סוף, והמשחק קופא
+  // המשימה עצמה שואלת לפעמים "הדלת נעולה?" (rooms.places → shut) כדי לקבוע את היעד. בלי asking השאלות קוראות זו לזו בלי סוף, והמשחק קופא.
+  // המטמון: חישוב אחד לכל הדלתות באותו צעד (ולכל היותר 50 מ"ש, כשהשעון עומד)
   if (asking) return false;
-  let t = null; asking = true; try { const a = ask(ctx, 'missions', 'active'); t = a && a.target; } finally { asking = false; }
+  const now = nowMs(), tick = ctx.clock ? ctx.clock.t : now;
+  if (tick !== goalTick || now - goalMs > 50 || now < goalMs) { goalT = null; asking = true; try { const a = ask(ctx, 'missions', 'active'); goalT = (a && a.target) || null; } finally { asking = false; goalTick = tick; goalMs = now; } }
+  const t = goalT;
   return !!t && Number.isFinite(t.x) && spots.some((d) => Math.hypot(d.x - t.x, d.z - t.z) < DOOR.GOAL_R);
 }
 /** '' — פתוח; אחרת למה סגור: המשטרה מחפשת, וזה לא היעד של המשימה */
