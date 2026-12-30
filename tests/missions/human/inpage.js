@@ -172,6 +172,8 @@ window.__mkH = (net) => {
   // בתוך מבנה של rooms (תחנת הרדיו, בית החולים, מגה־מוטורס…): הולכים במקשים אל הנקודה שהחץ שעל המסך מראה (missions.guide().point)
   const RMS = () => { try { return T.api('city').rooms(); } catch { return null; } };
   const roomState = () => { const RM = RMS(); if (!RM) return null; const s = RM.state(); if (s === 'out') return null; const p = s === 'in' ? RM.pos() : null, m = RM.menu(); return { s, id: RM.building(), p, menu: m, near: RM.near(), locked: !!(RM.R() && RM.R().locked), goal: (() => { const g = M.guide && M.guide(); return g && g.point ? g.point : null; })() }; };
+  // אמצע הגובה של הגרם: היעד מעליו — עולים עד הסוף, מתחתיו — יורדים עד הסוף (לא לפי הגובה הנוכחי, שגרם להתנדנד בראש המדרגות, m26)
+  const midY = (R, st, y) => { const S = R.plan.storeys.find((Z) => (Z.stairs || []).includes(st)); return S && st.rise ? S.y + st.rise / 2 : y + 0.02; };
   function roomWalk(o = {}) {
     const RM = RMS(), R = RM && RM.R(); let ticks = 0, path = null, i = 0, plan = 0, still = 0, last = null; const k0 = key(), s0 = RM.pos();
     const ret = (why, d) => { off(); return { why, ticks, d: d == null ? null : Math.round(d * 10) / 10 }; };
@@ -191,7 +193,7 @@ window.__mkH = (net) => {
       }
       // באמצע גרם מדרגות: ממשיכים לאורכו, למעלה או למטה
       if (R.st.onStair) {
-        const q0 = R.st.onStair, dir = q0.dir || (q0.q && q0.q.dir) || 'n', gy = g && g.point ? g.point.y - (w.y - p.y) : p.y, up = /למעלה/.test((q && q.label) || '') || (!/למטה/.test((q && q.label) || '') && gy > p.y + 0.02), v = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[dir], a = hd(up ? v[0] : -v[0], up ? v[1] : -v[1]), e = wrap(a - p.yaw);
+        const q0 = R.st.onStair, dir = q0.dir || (q0.q && q0.q.dir) || 'n', gy = g && g.point ? g.point.y - (w.y - p.y) : p.y, up = /למעלה/.test((q && q.label) || '') || (!/למטה/.test((q && q.label) || '') && gy > midY(R, q0, p.y)), v = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[dir], a = hd(up ? v[0] : -v[0], up ? v[1] : -v[1]), e = wrap(a - p.yaw);
         set('right', e > 0.06); set('left', e < -0.06); set('up', Math.abs(e) < 0.3); T.step(2); ticks += 2; path = null; continue;
       }
       if (d < (o.near || 0.7)) return ret('there', d);

@@ -313,6 +313,7 @@ export async function openGame(o = {}) {
   h.enterWait = async () => { for (let i = 0; i < 400; i++) { const r = await ev(() => window.__H.roomState()); if (!r || r.s !== 'entering') return r; await new Promise((q) => setTimeout(q, 100)); await ev(() => window.__H.step(2)); } h.note('הכניסה למבנה לא נגמרה תוך 40 שניות'); return null; };
   // צעד אחד של שחקן בתוך מבנה: הולכים אל מה שהחץ מראה, F, ובתפריט — האפשרות הראשונה שמתאימה (מקש ספרה)
   h.inRoom = async (s, a) => {
+    if (/^F — /.test(a.objective || '')) { if (/החזק/.test(a.objective)) await h.hold('action', 60 * 7); else await h.tap('action'); await h.step(60); return; } // מה שכתוב במרכז המסך, גם בלי יעד בחדר
     const rm = s.rm;
     if (rm.menu) { const g = rm.goal || {}, want = /למטה/.test(g.label || '') ? /כניסה|קומה 0/ : /1/; let i = rm.menu.options.findIndex((o) => want.test(o)); if (i < 0) i = 0; log(`      תפריט "${rm.menu.title}": ${rm.menu.options.join(' / ')} → ${rm.menu.options[i]}`); await h.tap('Digit' + (i + 1)); await h.step(90); return; }
     if (h.scenePics && (h.roomPic = (h.roomPic || 0) + 1) % 3 === 1) await h.shot('in_' + rm.id);

@@ -34,7 +34,7 @@ export async function sleep(h, want = 'לנוח') {
   for (let k = 0; k < 5 && !(await h.status()).in; k++) { await h.walkTo(D, { near: 0.6, max: 2400, slow: true, until: 'none' }); await h.ev(([x, z]) => window.__H.look(x, z), [D.x, D.z - 3]); await h.hold('up', 80); await h.step(60); }
   s = await h.status(); if (!s.in) { await h.shot('door'); console.log('   ☻ שינה: לא נכנסתי הביתה (' + Math.round(s.p.x) + ',' + Math.round(s.p.z) + ')'); return false; }
   const bed = await h.ev(() => (window.__TC3D.api('home').interior().actions || []).filter((a) => a.act === 'sleep').sort((a, b) => (a.y || 0) - (b.y || 0))[0]);
-  if (bed) await h.indoor({ x: bed.x, z: bed.z, label: 'המיטה' }, { near: 0.8, until: 'none', max: 3000 });
+  if (bed) await h.indoor({ x: bed.x, z: bed.z, label: 'המיטה' }, { near: 0.35, until: 'none', max: 3000 });
   await h.shot('bed'); await h.tap('action'); await h.real(0.6); await h.shot('bed_menu');
   for (let k = 0; k < 10 && !(await focus(h)).includes(want); k++) await press(h, k < 5 ? 'ArrowDown' : 'ArrowLeft'); const f = await focus(h);
   await press(h, 'action'); await h.real(3); await h.shot('slept'); const t1 = await h.ev(() => window.__TC3D.api('core').time().tod); if ((await h.status()).ui) await press(h, 'use');
