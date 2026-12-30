@@ -10,6 +10,7 @@ import { persist } from './ch56_lighthouse.js';
 import { logAction } from './real.js';
 import { tools, glow, lerp, NIGHT, seen } from './st7_kit.js';
 import { BRIDGE } from '../../../shared/north8.js';
+import { nroad } from '../../../shared/north.js';
 import { N8, hold, sim, bridge, noCard } from './st8_world.js';
 import { snow } from './st8_drop.js';
 import { RL, S_BR, at } from './st8_convoy.js';
@@ -106,14 +107,17 @@ function plowStage(k) {
 }
 
 // ---------- שמונה פנסים ----------
-const REV = (s) => { const q = at(RL - s); return { x: q.x, z: q.z, heading: q.heading + Math.PI }; }, REND = RL - 30, CARS = ['oldpickup', 'sedan', 'van', 'hatch', 'oldpickup', 'jeep', 'sedan', 'van'], PAINT = ['#7a8a5a', '#8a5a3a', '#d8d2c0', '#4a6a8a', '#a03a2a', '#3f5f4a', '#c8b06a', '#5a5a6a'];
+// הדרך חזרה: s=0 ברחבה. לפני זה (s שלילי) — התור מחכה על הדרך שבאה מהשער
+const TAIL = (() => { const e = at(RL), P = [[e.x, e.z], ...nroad('n8k').pts.slice(0, 5).reverse(), ...nroad('n8d').pts.slice().reverse()], o = [P[0]]; for (const p of P) { const l = o[o.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.8) o.push(p); } return o; })();
+function tail(d) { let i = 1; for (; i < TAIL.length - 1; i++) { const l = Math.hypot(TAIL[i][0] - TAIL[i - 1][0], TAIL[i][1] - TAIL[i - 1][1]); if (d <= l) break; d -= l; } const a = TAIL[i - 1], b = TAIL[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = Math.min(1, d / l); return { x: lerp(a[0], b[0], u), z: lerp(a[1], b[1], u), heading: headingOf(a[0] - b[0], a[1] - b[1]) }; }
+const REV = (s) => { if (s < 0) return tail(-s); const q = at(RL - s); return { x: q.x, z: q.z, heading: q.heading + Math.PI }; }, REND = RL - 30, CARS = ['oldpickup', 'sedan', 'van', 'hatch', 'oldpickup', 'jeep', 'sedan', 'van'], PAINT = ['#7a8a5a', '#8a5a3a', '#d8d2c0', '#4a6a8a', '#a03a2a', '#3f5f4a', '#c8b06a', '#5a5a6a'];
 function lampsStage(k) {
   const { E, s, st, V } = k, T = tools(k), D = st.stgData; let W = null, vid = null, mode = 'go', cars = [], t = 0, lost = 0, flash = 0, best = D ? D.s : 16, mine = null, view = 0;
   const own = (p) => RL - where2(p); function where2(p) { let b = 0, bd = 1e9; for (let q = 0; q <= RL; q += 1.5) { const a = at(q), d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd) { bd = d; b = q; } } return b; }
   function begin() {
     bridge(true); const S = persist('m42-snow', k, snowRoad).S; S.upTo(RL + 5); const p0 = REV(best); vid = truck(k, p0); blade(k, vid); mode = 'in';
     T.blink(() => { V.teleport(vid, p0); if (E.pos().vid !== vid) { if (E.pos().vid) k.P.exit(true); k.P.enter(vid, true); } for (let i = 0; i < 8; i++) { const sv = best - 12 - i * 9.5, q = i ? REV(sv) : REV(sv); let v = null; for (const ty of [CARS[i], 'sedan']) { try { v = V.spawn(ty, { ...q }, { driver: 'none', color: PAINT[i] }); } catch { v = null; } if (v) break; } if (!v) continue; const g = k.add(glow(0xffc870, 2.4, 0.9)), d = k.add(glow(0xffffff, 0.5, 1)); cars.push({ v, s: sv, sp: 0, g, d }); } if (k.N) { k.npc('shimon', { x: p0.x + 2, z: p0.z, h: 0 }, { keep: true }); k.N.board('shimon', { vid, seat: 'front', instant: true, priority: 1 }); } mine = k.add(glow(0xff5a3a, 1.8, 0.8)); st.phase = 'drive'; if (D) mode = 'drive'; else { // רואים את כולם: שמונה פנסים בשורה
-      mode = 'show'; k.lock(true); k.cinema(true); const a = REV(best + 13), b = REV(best - 26), c = side(a, -8.5), y = groundY(E, a.x, a.z); T.hold({ x: c.x, y: y + 4.4, z: c.z, lx: b.x, ly: y + 1.2, lz: b.z, fov: 52 }); T.say('sit', () => { k.lock(false); k.cinema(false); k.cam(null); mode = 'drive'; k.dirty(); }); } k.dirty(); }, 300);
+      mode = 'show'; k.lock(true); k.cinema(true); const a = REV(best + 9), b = REV(best - 34), c = side(a, 13), y = groundY(E, a.x, a.z); T.hold({ x: c.x, y: y + 7.5, z: c.z, lx: b.x, ly: y + 0.6, lz: b.z, fov: 56 }); T.say('sit', () => { k.lock(false); k.cinema(false); k.cam(null); mode = 'drive'; k.dirty(); }); } k.dirty(); }, 300);
     k.onDispose(() => { for (const c of cars) if (k.vehicle(c.v)) { V.carry(c.v, null); V.despawn(c.v); } });
   }
   return {
@@ -122,18 +126,18 @@ function lampsStage(k) {
       if (mode === 'show' && (k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); }
       if (mode === 'drive' || mode === 'show') {
         st.req = p.vid === vid ? null : { role: ROLE }; const me = own(v); best = Math.max(best, Math.min(me, best + 12)); flash = Math.max(0, flash - dt); let lead = me;
-        cars.forEach((c, i) => { const want = lead - (i ? 9.5 : 12.5), max = flash > 0 ? 13 : 8.2, room = want - c.s, sp = clamp(room * 0.9, 0, max); c.sp = lerp(c.sp, sp, Math.min(1, dt * 2)); c.s += c.sp * dt; const q = REV(clamp(c.s, 0, RL)); V.carry(c.v, { x: q.x, z: q.z, heading: q.heading, speed: c.sp }, dt); const o = V.get(c.v), y = o ? o.y : 13; c.g.position.set(q.x, y + 1.95, q.z); c.d.position.copy(c.g.position); lead = c.s; });
+        cars.forEach((c, i) => { const want = lead - (i ? 9.5 : 12.5), max = flash > 0 ? 13 : 8.2, room = want - c.s, sp = clamp(room * 0.9, 0, max); c.sp = lerp(c.sp, sp, Math.min(1, dt * 2)); c.s += c.sp * dt; const q = REV(Math.min(c.s, RL)); V.carry(c.v, { x: q.x, z: q.z, heading: q.heading, speed: c.sp }, dt); const o = V.get(c.v), y = o ? o.y : 13; c.g.position.set(q.x, y + 1.95, q.z); c.d.position.copy(c.g.position); lead = c.s; });
         const gap = cars[0] ? me - cars[0].s : 0; lost = lerp(lost, gap > 40 ? 1 : 0, Math.min(1, dt * 1.6)); for (const c of cars) { const w = 0.86 + 0.14 * Math.sin(t * 9 + c.s); c.g.material.opacity = 0.9 * w * (1 - lost * 0.85); c.d.material.opacity = 1 - lost * 0.8; } mine.position.set(v.x - Math.sin(v.heading) * 5, v.y + 1.4, v.z + Math.cos(v.heading) * 5); mine.material.opacity = flash > 0 && Math.sin(t * 16) > 0 ? 1 : 0.35; mine.scale.setScalar(flash > 0 ? 4 : 1.8);
         W.loadBy = true; W.load = [v, ...cars.map((c) => V.get(c.v))].filter((o) => o && Math.abs(o.x - BRIDGE.x) < 5).map((o) => ({ x: o.x, z: o.z, m: 0.12 }));
         if (gap > 40) T.say('lost', null, 30); if (mode === 'show') return 'hold'; T.hint(gap > 40 ? ['F'] : ['W'], gap > 40 ? 'עצור, והבהב להם באורות' : 'לאט. שמונה פנסים אחריך', gap > 40 ? 'הם לא רואים אותך בשלג' : `${Math.max(0, Math.round((REND - me)))} מ׳ עד העיקול`); if (me > 60) T.say('hundred'); if (me > REND - 4 && gap < 60) { mode = 'view'; view = 0; k.lock(true); k.cinema(true); T.hint([], null); st.phase = 'view'; try { V.setControls(vid, { throttle: 0, brake: 1, handbrake: 1 }); } catch { /* */ } show(v); k.dirty(); }
-      } else if (mode === 'view') { view += dt; if ((k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); } if (k.far) for (const [i, g] of k.far.entries()) g.material.opacity = 0.65 + 0.35 * Math.sin(view * 1.7 + i * 1.9); if (view > 1.2 && !k.a) { k.a = 1; T.say('view', () => { k.a = 2; T.fade(true, 600); k.after(0.8, () => { mode = 'done'; }); }); } }
+      } else if (mode === 'view') { view += dt; if (!k.stop8) k.stop8 = { x: v.x, z: v.z, heading: v.heading, speed: 0 }; V.carry(vid, k.stop8, dt); if ((k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); } if (k.far) for (const [i, g] of k.far.entries()) g.material.opacity = 0.65 + 0.35 * Math.sin(view * 1.7 + i * 1.9); if (view > 1.2 && !k.a) { k.a = 1; T.say('view', () => { k.a = 2; T.fade(true, 600); k.after(0.8, () => { mode = 'done'; }); }); } }
       return mode === 'done' ? 'done' : 'hold';
     },
     interact() { if (mode !== 'drive' || E.pos().vid !== vid) return false; flash = 4; k.sound('horn'); T.say('blink'); return true; },
-    target: () => (mode === 'drive' ? { ...REV(REND), radius: 9, label: 'העיקול האחרון' } : null), objective: () => (mode === 'drive' ? 'הובל את השיירה, לאט' : 'עצור רגע'), save: () => (mode === 'go' ? D || null : { s: Math.min(best, REND - 30) }), exit() { T.hint([], null); st.req = undefined; if (W) { W.loadBy = false; W.load = []; } k.gone('shimon'); if (E.pos().vid === vid) { k.P.exit(true); } }, debug: () => ({ mode, s: +best.toFixed(1), end: REND, gap: cars[0] && vid && V.get(vid) ? +(own(V.get(vid)) - cars[0].s).toFixed(1) : 0, vid, lost: +lost.toFixed(2) }),
+    target: () => (mode === 'drive' ? { ...REV(REND), radius: 9, label: 'העיקול האחרון' } : null), objective: () => (mode === 'drive' ? 'הובל את השיירה, לאט' : 'עצור רגע'), save: () => (mode === 'go' ? D || null : { s: Math.min(best, REND - 30) }), exit() { T.hint([], null); st.req = undefined; if (W) { W.loadBy = false; W.load = []; } k.gone('shimon'); if (vid && V.get(vid)) V.carry(vid, null); if (E.pos().vid === vid) { k.P.exit(true); } }, debug: () => ({ mode, s: +best.toFixed(1), end: REND, gap: cars[0] && vid && V.get(vid) ? +(own(V.get(vid)) - cars[0].s).toFixed(1) : 0, vid, lost: +lost.toFixed(2) }),
   };
   function show(v) { // מהעיקול רואים את העיר: המגדלור, והאור השני מעליו
-    const h = headingOf(LH2.x - v.x, LH2.z - v.z), y = v.y, d = { x: Math.sin(h), z: -Math.cos(h) }, r = { x: Math.cos(h), z: Math.sin(h) }; T.hold({ x: v.x - d.x * 13 + r.x * 4.5, y: y + 4.6, z: v.z - d.z * 13 + r.z * 4.5, lx: v.x + d.x * 40, ly: y + 8.5, lz: v.z + d.z * 40, fov: 52 }); k.far = [[0, 27, 9], [-7, 47, 12]].map(([a, u, z]) => { const g = k.add(glow(0xffe2a0, z * 3, 1)); g.position.set(v.x + d.x * 300 + r.x * a, y + u, v.z + d.z * 300 + r.z * a); const c = k.add(glow(0xffffff, z * 0.6, 1)); c.position.copy(g.position); return g; });
+    const h = headingOf(LH2.x - v.x, LH2.z - v.z), y = v.y, d = { x: Math.sin(h), z: -Math.cos(h) }, r = { x: Math.cos(h), z: Math.sin(h) }; T.hold({ x: v.x - d.x * 13 + r.x * 4.5, y: y + 4.6, z: v.z - d.z * 13 + r.z * 4.5, lx: v.x + d.x * 40, ly: y + 11, lz: v.z + d.z * 40, fov: 52 }); k.far = [[0, 62, 8], [0, 88, 11]].map(([a, u, z]) => { const g = k.add(glow(0xffe2a0, z * 3, 1)); g.position.set(v.x + d.x * 300 + r.x * a, y + u, v.z + d.z * 300 + r.z * a); const c = k.add(glow(0xffffff, z * 0.6, 1)); c.position.copy(g.position); return g; });
   }
 }
 const LH2 = { x: 1800, z: 1400 }; // לכיוון העיר
