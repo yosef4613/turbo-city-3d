@@ -117,8 +117,9 @@ export function trainRide({ M, crowd, call }) {
     zone: { x0: TRAIN.stop.x - 3.6, x1: TRAIN.stop.x - 1.05, z0: TRAIN.stop.z - 6.6, z1: TRAIN.stop.z + 2.6 }, at: { x: TRAIN.stop.x - 2, z: TRAIN.stop.z - 1.5, y: F + 0.24 }, out: { x: TRAIN.stop.x + 2, z: TRAIN.stop.z - 2, h: Math.PI / 2 },
     step(dt, hold, who) {
       bell -= dt; if (at()) { v = 0; dwell -= dt; if (dwell <= 0 && !hold && !mine) gone = 0.01; return; }
-      let want = T.v[0]; const left = T.L - gone; if (left < 8) want = Math.min(want, 0.3 + left * 0.55); trackAt(T, s + 3, p); // מישהו על הפסים לפני הקטר — מצפצפים ועוצרים
-      if (who && who.on && Math.hypot(who.x - p.x, who.z - p.z) < 2.6 && gone > 0.5) { want = 0; if (bell <= 0) { bell = 1.4; call('audio', 'play', 'ding', { volume: 0.5, pos: { x: p.x, y: F + 1, z: p.z } }); } }
+      let want = T.v[0]; const left = T.L - gone; if (left < 8) want = Math.min(want, 0.3 + left * 0.55); trackAt(T, s + 1.4, p); // מישהו על הפסים לפני הקטר (לא על הרציף שלידם) — מצפצפים ועוצרים
+      const dx = who ? who.x - p.x : 99, dz = who ? who.z - p.z : 99, ahead = dx * p.tx + dz * p.tz;
+      if (who && who.on && Math.abs(dx * p.rx + dz * p.rz) < 1.05 && ahead > -0.6 && ahead < 3.4 && gone > 0.5) { want = 0; if (bell <= 0) { bell = 1.4; call('audio', 'play', 'ding', { volume: 0.5, pos: { x: p.x, y: F + 1, z: p.z } }); } }
       v += clamp(want - v, -6 * dt, 1.4 * dt); const ds = v * dt; s = (s + ds) % T.L; gone += ds; if (gone >= T.L - 0.05) { gone = 0; s = STOP; dwell = 16; if (mine) fin = true; }
     },
     draw() { for (let i = 0; i < N; i++) { trackAt(T, s - i * GAP + (i ? -0.25 : 0), p); M.frame(k + i, p, 0.1); } },

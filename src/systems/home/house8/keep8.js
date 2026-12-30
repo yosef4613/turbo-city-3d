@@ -121,9 +121,9 @@ const PZ = {
   bell(B, x, y, z, c, t) { B.lathe(x, y, z, [[0.055, 0], [0.055, 0.02], [0.04, 0.026]], 14, t, K.wood); B.lathe(x, y + 0.045, z, [[0.066, 0], [0.056, 0.014], [0.046, 0.06], [0.03, 0.09], [0.008, 0.1]], 16, c, K.metal); B.rod([x, y + 0.026, z], [x, y + 0.05, z], 0.006, c, K.metal, 6); B.lathe(x, y + 0.143, z, [[0.008, 0], [0.013, 0.02], [0.01, 0.07], [0.015, 0.082], [0, 0.09]], 10, t, K.wood); },
   cup(B, x, y, z, c, t) { B.lathe(x, y, z, [[0.052, 0], [0.052, 0.035], [0.03, 0.04]], 14, t, S.carpaint); B.lathe(x, y + 0.04, z, [[0.026, 0], [0.01, 0.02], [0.01, 0.05], [0.04, 0.08], [0.058, 0.13], [0.062, 0.17], [0.054, 0.17], [0.045, 0.12]], 16, c, K.metal); for (const s of [-1, 1]) { const P = [[0.054, 0.155], [0.088, 0.15], [0.088, 0.11], [0.05, 0.095]]; for (let i = 0; i + 1 < P.length; i++) B.rod([x + s * P[i][0], y + 0.04 + P[i][1], z], [x + s * P[i + 1][0], y + 0.04 + P[i + 1][1], z], 0.006, c, K.metal, 6); } },
 };
-/** המדף: קרש על שני זוויתנים מעל המזנון (wall), או ישר על פני הרהיט */
-export function prizes(B, list, w, h, d, wall) {
-  let y = h, z = 0; const W = Math.min(w * 0.94, Math.max(0.9, list.length * 0.2 + 0.1));
-  if (wall) { y = h + 0.66; z = -d / 2 + 0.105; b0(B, W, 0.026, 0.2, 0, y - 0.026, z, 0x8a5a30, K.wood, SB); for (const s of [-1, 1]) { B.rod([s * (W / 2 - 0.12), y - 0.15, z - 0.095], [s * (W / 2 - 0.12), y - 0.026, z + 0.07], 0.007, Pr.GOLD, K.metal, 6); } }
-  list.forEach((k, i) => { const { c, t } = col(k), x = list.length > 1 ? -W / 2 + 0.1 + (i * (W - 0.2)) / (list.length - 1) : 0; PZ[k](B, x, y, z, c, t); });
+/** על המזנון (cab): מדרגת עץ נמוכה מאחור, מימין לאגרטל — מתחת לאדן החלון ולא לרוחבו. ברהיט אחר — ישר על פניו */
+export function prizes(B, list, w, h, d, cab) {
+  let y = h, z = 0, x0 = 0, W = Math.min(w * 0.94, Math.max(0.9, list.length * 0.2 + 0.1));
+  if (cab) { W = w - 0.42; x0 = 0.19; y = h + 0.2; z = -d / 2 + 0.1; b0(B, W, 0.022, 0.17, x0, y - 0.022, z, 0x8a5a30, K.wood, SB); for (const s of [-1, 1]) b0(B, 0.022, 0.178, 0.17, x0 + s * (W / 2 - 0.011), h, z, 0x7a4e29, K.wood); }
+  list.forEach((k, i) => { const { c, t } = col(k), x = x0 + (list.length > 1 ? -W / 2 + 0.09 + (i * (W - 0.18)) / (list.length - 1) : 0); PZ[k](B, x, y, z, c, t); });
 }

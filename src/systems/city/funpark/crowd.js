@@ -72,8 +72,8 @@ export function createCrowd({ group, onNight }) {
       i = 0; j = 0; cap = Math.round(MAXF * share); M.material.userData.time.value = t; M.material.userData.glow.value = night > 0.5 ? 0.16 : 0;
       if (Math.hypot(cx - 840, cz - 1452) < RANGE + 95) {
         // קודם מי שעומד ונוסע, ואז המטיילים; ב-low פחות מטיילים
-        for (const o of stand) if (!o.on || o.on()) put(o.x, o.y - (o.pose === 1 ? 0 : 0), o.z, o.yaw, o.L, o.ph, 0, o.pose, Math.sin(t * 0.35 + o.ph) * 0.45);
-        for (const o of riders) {
+        if (share > 0.2) for (const o of stand) if (!o.on || o.on()) put(o.x, o.y - (o.pose === 1 ? 0 : 0), o.z, o.yaw, o.L, o.ph, 0, o.pose, Math.sin(t * 0.35 + o.ph) * 0.45);
+        if (share > 0.2) for (const o of riders) { // סגור — אין תורים ואין נוסעים
           if (!o.on(o.n)) continue; o.getM(base); const e = base.elements, d = Math.hypot(e[12] - cx, e[13] - cy, e[14] - cz); if (d > RANGE || !seen(e[12], e[14], d)) continue; const sl = slot(d); if (!sl) continue;
           const k = o.L.h / 1.75; m.compose(p.set(o.st[0], o.st[1] - o.L.hip * k, o.st[2]), q.setFromAxisAngle(up, o.st[3] ? 0 : Math.PI), s.set(k, k, k)); loc.multiplyMatrices(base, m); loc.toArray(sl[0].instanceMatrix.array, sl[1] * 16);
           putPed(sl[0].geometry.attributes, sl[1], o.L, o.ph, 0, 1, Math.sin(t * 0.8 + o.ph) * 0.5);

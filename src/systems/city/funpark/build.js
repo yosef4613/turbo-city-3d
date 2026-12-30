@@ -84,7 +84,8 @@ export function buildPark({ env, ctx, world, H }) {
     for (let k = 0; k <= 26; k++) { const p = P(k / 26, 7.25); box(p[0], p[1], p[2], 0.86, 0.2, 0.2, BULB[k % 5], LAMP, { bottom: true }); }
     box(x, F + 5.9, st.z, 0.34, 11.4, 2.3, C.navy, PL, { bottom: true });
     for (const [o, r] of [[0.19, Math.PI / 2], [-0.19, -Math.PI / 2]]) sign(text(PARK.name, 'ברוכים הבאים', '#1E3A70'), 11, 2.1, x + o, F + 7.05, st.z, r, 1024);
-    for (const z of [-4.4, -1.5, 1.5, 4.4]) { g.cyl(x + 1.4, F, st.z + z, 0.2, 0.17, 0.95, 10, C.navy, PL, { topCol: C.gold }); disc(x + 1.4, st.z + z, 0.2, F - 0.4, F + 0.95, 'bollard', 6); }
+    for (let i = 0; i < 9; i++) { const z = -5.6 + i * 1.4; // רווח של מטר: אנשים עוברים, רכב לא
+      g.cyl(x + 1.4, F, st.z + z, 0.2, 0.17, 0.95, 10, C.navy, PL, { topCol: C.gold }); disc(x + 1.4, st.z + z, 0.2, F - 0.4, F + 0.95, 'bollard', 6); }
     // הקופה
     const kx = X1 - 6, kz = st.z - 9.6; box(kx, F, kz, 3.4, 3, 1.05, C.teal, LIT); for (const [a, b] of [[-1.55, -1.35], [1.55, -1.35], [-1.55, 1.35], [1.55, 1.35]]) box(kx + a, F + 1.05, kz + b, 0.16, 0.16, 1.5, C.cream, LIT); g.quadAuto([kx + 1.5, F + 1.1, kz - 1.35], [kx - 1.5, F + 1.1, kz - 1.35], [kx - 1.5, F + 2.55, kz - 1.35], [kx + 1.5, F + 2.55, kz - 1.35], C.navy, PL);
     g.cyl(kx, F + 2.55, kz, 2.7, 0.2, 1.7, 8, C.red, LIT, { flat: true }); g.cyl(kx, F + 4.25, kz, 0.14, 0.14, 0.3, 8, BULB[0], LAMP); bulbs(kx - 1.6, F + 2.62, kz + 1.9, kx + 1.6, F + 2.62, kz + 1.9, 8);
