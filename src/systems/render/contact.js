@@ -221,7 +221,10 @@ export function createContact({ ctx, scene }) {
     if (c ? c.k > 0.02 : !inCar(p.x, p.y, p.z)) putPerson(p.x, c ? c.y : p.y, p.z, 1, cp, c ? LIFT_PED : LIFT, c ? c.k : 1);
   }
   function putPeds(m, cp) {
-    if (!m || !m.visible || !m.count) return;
+    if (!m || !m.visible) return;
+    const q = m.userData.contacts; // רשימה מוכנה (בעלי חיים, r7-animals): [x, y, z, רדיוס]
+    if (q) { for (let i = 0; i < q.n && n < MAX; i++) putPerson(q.a[i * 4], q.a[i * 4 + 1], q.a[i * 4 + 2], q.a[i * 4 + 3] / PERSON, cp, LIFT_PED, 0.85); return; }
+    if (!m.count) return;
     const a = m.instanceMatrix.array;
     for (let i = 0; i < m.count && n < MAX; i++) {
       const j = i * 16, dx = a[j + 12] - cp.x, dz = a[j + 14] - cp.z;

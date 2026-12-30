@@ -320,6 +320,14 @@ export const MORE_LOOP = {
   },
 };
 
+/* בעלי חיים (r7-animals): המיית יונה, יללה, נפנוף כנפיים, נביחה קצרה. שקטים; הקורא נותן מקום, והמערבל מנמיך לפי המרחק */
+Object.assign(MORE_ONE, {
+  coo(c, o, t, p) { const v = V(p), k = rr(0.92, 1.1), lp = filt(c, 'lowpass', 900, 0.7, o); let tt = t; for (const [d, f0, f1] of [[0.16, 300, 330], [0.42, 340, 295], [0.2, 300, 285]]) { const g = env(c, lp, tt, 0.05, 0.16 * v, d * 0.6, 0.12), s = osc(c, 'triangle', f0 * k, tt, tt + d + 0.2, g); s.frequency.linearRampToValueAtTime(f1 * k, tt + d); lfo(c, 24, 14, s.frequency, 'sine', tt).stop(tt + d + 0.2); tt += d + 0.07; } return tt + 0.2; },
+  meow(c, o, t, p) { const v = V(p), k = rr(0.88, 1.18), d = rr(0.45, 0.7), bp = filt(c, 'bandpass', 900 * k, 2.2, o), g = env(c, bp, t, 0.07, 0.3 * v, d * 0.5, d * 0.7), s = osc(c, 'sawtooth', 480 * k, t, t + d + 0.3, g); s.frequency.linearRampToValueAtTime(720 * k, t + d * 0.35); s.frequency.linearRampToValueAtTime(430 * k, t + d); bp.frequency.setValueAtTime(800 * k, t); bp.frequency.linearRampToValueAtTime(1900 * k, t + d * 0.4); bp.frequency.linearRampToValueAtTime(750 * k, t + d); return t + d + 0.35; },
+  wings(c, o, t, p) { const v = V(p), bp = filt(c, 'bandpass', 1500, 0.8, o); for (let i = 0; i < 9; i++) { const q = t + i * rr(0.055, 0.07), g = env(c, bp, q, 0.008, 0.16 * v * (1 - i / 11), 0.012, 0.04); noise(c, 'pink', q, q + 0.09, g); } return t + 0.8; },
+  bark(c, o, t, p) { const v = V(p), k = rr(0.9, 1.1); for (let i = 0; i < 2; i++) { const q = t + i * 0.27, bp = filt(c, 'bandpass', 720 * k, 1.3, o), g = env(c, bp, q, 0.012, 0.36 * v, 0.05, 0.13), s = osc(c, 'sawtooth', 330 * k, q, q + 0.25, g); s.frequency.exponentialRampToValueAtTime(170 * k, q + 0.15); noise(c, 'pink', q, q + 0.12, gn(c, 0.35, g)); } return t + 0.7; },
+});
+
 /** רושם את הצלילים הנוספים בספרייה (פעם אחת) ומחזיר כמה יש בסך הכול */
 export function registerMore() {
   Object.assign(ONE, MORE_ONE);
