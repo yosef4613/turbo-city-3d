@@ -51,6 +51,7 @@ function cottage(E, h, i, W) {
   const L = w + 0.9, sl = Math.hypot(d / 2 + 0.45, rise), an = Math.atan2(rise, d / 2 + 0.45);
   for (const s of [-1, 1]) { bx(rc, L, 0.14, sl, 0, (s * (d / 2 + 0.45)) / 2, H + 0.3 + rise / 2, 0, -s * an); for (let k = 0; k < 5; k++) bx(k % 2 ? '#5f3527' : '#a3644a', L, 0.05, 0.1, 0, s * (d / 2 + 0.45) * (0.1 + k * 0.2), H + 0.4 + rise * (0.9 - k * 0.2), 0, -s * an); }
   bx('#5f3527', L, 0.16, 0.26, 0, 0, H + 0.32 + rise);
+  for (const s of [-1, 1]) W.caps.box('#eaf0f8', L + 0.12, 0.2, sl + 0.14, ...P(0, (s * (d / 2 + 0.5)) / 2, H + 0.44 + rise / 2), ry, -s * an); W.caps.box('#f2f6fb', L + 0.12, 0.2, 0.5, ...P(0, 0, H + 0.5 + rise), ry); W.caps.box('#f2f6fb', 0.86, 0.16, 0.86, ...P(w * 0.27, -d * 0.16, H + rise + 1.25), ry); // שלג על הגג: רשת אחת לכל הכפר, מוצגת רק כשיורד שלג
   for (const s of [-1, 1]) for (let k = 0; k < 6; k++) bx(c, 0.24, rise / 6 + 0.03, d * (1 - (k + 0.5) / 6), s * (w / 2 - 0.12), 0, H + 0.3 + (rise * (k + 0.5)) / 6);
   // ארובה, דלת, אדן, מדרגה
   bx('#a49b87', 0.66, 1.5, 0.66, w * 0.27, -d * 0.16, H + rise + 0.35); bx('#7f7665', 0.8, 0.14, 0.8, w * 0.27, -d * 0.16, H + rise + 1.12); W.chimneys.push(P(w * 0.27, -d * 0.16, H + rise + 1.25));
@@ -109,7 +110,7 @@ function works(E, W) {
   const M = MILL, w = 6.2, d = 6.6, P = (r, f, up) => { const p = loc(M, r, f); return [p.x, y + up, p.z]; }, ry = -M.h, bx = (c, ww, hh, dd, r, f, up, e = 0, rx = 0) => B.box(c, ww, hh, dd, ...P(r, f, up), ry + e, rx);
   bx('#a49b87', w, 3.2, d, 0, 0, 1.6); for (let k = 0; k < 30; k++) { const u = Math.sin(k * 91.7) * 43758.5, v = u - Math.floor(u); for (const s of [-1, 1]) bx(S[k % 4], 0.06, 0.26, 0.55 + v * 0.3, s * (w / 2 + 0.01), (v - 0.5) * (d - 0.9), 0.35 + ((k * 0.37) % 1) * 2.7); bx(S[(k + 1) % 4], 0.55 + v * 0.3, 0.26, 0.06, (v - 0.5) * (w - 0.9), -d / 2 - 0.01, 0.35 + ((k * 0.53) % 1) * 2.7); }
   bx('#7c5733', w + 0.3, 2.1, d + 0.3, 0, 0, 4.25); for (let k = 0; k < 14; k++) for (const s of [-1, 1]) { bx(k % 2 ? '#6b4a2b' : '#8a6540', 0.07, 2.1, 0.44, s * (w / 2 + 0.17), -d / 2 + (k + 0.4) * ((d + 0.2) / 14), 4.25); bx(k % 2 ? '#8a6540' : '#6b4a2b', 0.42, 2.1, 0.07, -w / 2 + (k + 0.4) * ((w + 0.2) / 14), s * (d / 2 + 0.17), 4.25); }
-  for (const s of [-1, 1]) bx('#7a4232', w + 1.1, 0.16, 4.6, 0, s * 2.0, 6.25, 0, -s * 0.62); bx('#5f3527', w + 1.1, 0.2, 0.3, 0, 0, 7.55); for (const s of [-1, 1]) for (let k = 0; k < 5; k++) bx('#8a6540', 0.2, 0.45, d * (1 - (k + 0.4) / 5), s * (w / 2), 0, 5.5 + k * 0.42);
+  for (const s of [-1, 1]) bx('#7a4232', w + 1.1, 0.16, 4.6, 0, s * 2.0, 6.25, 0, -s * 0.62); for (const s of [-1, 1]) W.caps.box('#eaf0f8', w + 1.2, 0.2, 4.7, ...P(0, s * 2.04, 6.4), ry, -s * 0.62); bx('#5f3527', w + 1.1, 0.2, 0.3, 0, 0, 7.55); for (const s of [-1, 1]) for (let k = 0; k < 5; k++) bx('#8a6540', 0.2, 0.45, d * (1 - (k + 0.4) / 5), s * (w / 2), 0, 5.5 + k * 0.42);
   bx('#4a3320', 1.5, 2.4, 0.12, 0, -d / 2 - 0.06, 1.2); bx('#7c5733', 1.26, 2.2, 0.1, 0, -d / 2 - 0.12, 1.12);
   for (const [r, f, e] of [[-1.9, -d / 2 - 0.2, Math.PI], [1.9, -d / 2 - 0.2, Math.PI]]) { const p = P(r, f, 4.3); B.box('#efe8d8', 1.1, 1.1, 0.08, ...p, ry - e); W.panes.push({ i: 8, x: p[0] + Math.sin(M.h + e) * 0.06, y: p[1], z: p[2] - Math.cos(M.h + e) * 0.06, h: M.h + e }); }
   W.wall('mill', [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([r, f]) => { const p = loc(M, r, f); return [p.x, p.z]; }), 7);
@@ -186,13 +187,13 @@ export const N8 = { get: () => W, ready: () => !!W && !W.queue.length, flush() {
 const flag = (n) => { try { const M = ctx.api('missions'); return !!(M && M.flag && M.flag(n)); } catch { return false; } };
 export function build(c) {
   if (W) return W; ctx = c; const E = { api: (n) => c.api(n) }, C = c.api('city'), V = c.api('vehicles');
-  W = { E, G: sceneGroup(E, 'north8'), own: [], panes: [], chimneys: [], solids: [], statics: [], flow: {}, gate: { a: 0, b: 1, c: 1 }, want: { a: 0, b: 1, c: 1 }, open: 0, wantOpen: 0, hatchK: 0, hatchWant: 0, lit: new Array(9).fill(0), angle: 0, spin: 0, stuck: 0, logOut: false, t: 0, y: groundY(E, VILLAGE.x, VILLAGE.z), lake: WATER.y, held: null, queue: [] };
+  W = { E, G: sceneGroup(E, 'north8'), own: [], panes: [], chimneys: [], caps: batch(), solids: [], statics: [], flow: {}, gate: { a: 0, b: 1, c: 1 }, want: { a: 0, b: 1, c: 1 }, open: 0, wantOpen: 0, hatchK: 0, hatchWant: 0, lit: new Array(9).fill(0), angle: 0, spin: 0, stuck: 0, logOut: false, t: 0, y: groundY(E, VILLAGE.x, VILLAGE.z), lake: WATER.y, held: null, queue: [] };
   W.wall = (id, pts, h, low) => { const sid = 'n8:' + id, xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]), y = groundY(E, xs[0], zs[0]); if (V.addStatic && V.addStatic(pts, h, sid, y - 0.5)) W.statics.push(sid); if (C.addSolid && !low) W.boxes(pts, y, h); };
   // להולך הרגל: קופסאות ישרות לאורך המצולע (הקירות מסובבים, והקופסאות של העיר לא)
   W.boxes = (pts, y, h) => { for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 0.9)); for (let k = 0; k < n; k++) { const x0 = a[0] + ((b[0] - a[0]) * k) / n, x1 = a[0] + ((b[0] - a[0]) * (k + 1)) / n, z0 = a[1] + ((b[1] - a[1]) * k) / n, z1 = a[1] + ((b[1] - a[1]) * (k + 1)) / n; const s = C.addSolid({ minX: Math.min(x0, x1) - 0.12, maxX: Math.max(x0, x1) + 0.12, minZ: Math.min(z0, z1) - 0.12, maxZ: Math.max(z0, z1) + 0.12, y0: y - 1, y1: y + h, h }); if (s) W.solids.push(s); } } };
   const part = (f) => W.queue.push(() => { W.B = batch(); f(); const m = W.B.mesh({ r: 0.88, m: 0.02 }); W.G.add(m); W.own.push(...m.userData.own); W.B = null; });
   part(() => { W.stones = {}; for (const q of STONES) { W.stones[q.id] = stone(W.B, E, q, W); if (q.sign) { const keep = W.B; if (q.id === 's1') W.B = batch(); W.sg = null; sign(E, q, W); if (q.id === 's1') { const m = W.B.mesh({ r: 0.88 }); W.G.add(m); W.own.push(...m.userData.own); W.sign1 = [m, W.sg]; W.B = keep; } } } }); // השלט שלפני המים נעלם כשהגשר עומד
-  part(() => gate(E, W)); HOUSES.forEach((h, i) => { if (i % 2 === 0) part(() => { cottage(E, h, i, W); if (HOUSES[i + 1]) cottage(E, HOUSES[i + 1], i + 1, W); }); }); part(() => cottage(E, FOUNDER, 9, W)); part(() => works(E, W)); part(() => square(E, W));
+  part(() => gate(E, W)); HOUSES.forEach((h, i) => { if (i % 2 === 0) part(() => { cottage(E, h, i, W); if (HOUSES[i + 1]) cottage(E, HOUSES[i + 1], i + 1, W); }); }); part(() => cottage(E, FOUNDER, 9, W)); part(() => works(E, W)); part(() => square(E, W)); W.queue.push(() => { const m = W.caps.mesh({ r: 0.95, m: 0, shadow: false }); m.visible = false; W.G.add(m); W.own.push(...m.userData.own); W.capM = m; });
   W.queue.push(() => panes(W), () => state(true));
   return W;
 }
@@ -273,7 +274,8 @@ function leafSolid() { // כנף סגורה עוצרת, פתוחה לא
   else { try { V.removeStatic('n8:leaf'); } catch { /* */ } W.statics = W.statics.filter((q) => q !== 'n8:leaf'); for (const s of W.leafSolids || []) C.removeSolid(s); W.leafSolids = []; }
 }
 export function frame(dt) {
-  if (!W) return; if (!W.held || W.queue.length) { if (!sim(dt)) return; } if ((slow += dt) > 0.5) { slow = 0; if (!W.held) state(false); }
+  if (!W) return; if (W.capM && (W.capT = (W.capT || 0) + dt) > 0.6) { W.capT = 0; const R = ctx.api('render'); W.capM.visible = !!(R && R.snowAt && R.snowAt(VILLAGE.x, WATER.y + 6, VILLAGE.z) > 0.35); }
+  if (!W.held || W.queue.length) { if (!sim(dt)) return; } if ((slow += dt) > 0.5) { slow = 0; if (!W.held) state(false); }
   for (const g of W.leaves) g.rotation.y = -GATE.h + g.userData.s * W.open * 1.75; W.shut.visible = W.wantOpen < 0.5; W.hatch.rotation.y = -W.hatchK * 2.2;
   const K = WORKS.wheel; W.log.visible = !W.logOut; if (!W.logAt) { W.log.position.set(K.x, W.y + 0.3, K.z - 1.15); W.log.rotation.set(0, 0.32, 0.12); } else { W.log.position.copy(W.logAt); W.log.rotation.set(0, W.logTurn || 0.32, 0.12); W.log.visible = true; }
   paint(W, dt);

@@ -116,7 +116,7 @@ function dropStage(k) {
   function build() {
     const B = batch(), L = batch(); RINGS.forEach((q, i) => { const y = (q.y = groundY(E, q.x, q.z)), m = new THREE.Mesh(new THREE.RingGeometry(R - 0.9, R, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb545, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide })); m.position.set(q.x, y + 0.35, q.z); m.userData.free = true; k.add(m); ringM.push(m); paint(i); for (let j = 0; j < 12; j++) { const a = (j / 12) * Math.PI * 2, x = q.x + Math.cos(a) * R, z = q.z + Math.sin(a) * R, g = groundY(E, x, z); B.box('#5a4326', 0.22, 0.06, 0.22, x, g + 0.05, z); B.box('#5a4326', 0.2, 0.05, 0.2, x, g + 0.52, z); L.box('#ffd27a', 0.16, 0.36, 0.16, x, g + 0.28, z); } });
     own(k, k.group(), B.mesh({ r: 0.8, shadow: false })); own(k, k.group(), L.mesh({ r: 0.6, e: 0xcc8a30, shadow: false }));
-    aim = k.add(pool(0xffffff, 8, 0)); aimR = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.3, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, depthTest: false })); aimR.renderOrder = 8; aimR.userData.free = true; k.add(aimR);
+    aim = k.add(pool(0xff8a2a, 8, 0)); aimR = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.3, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, depthTest: false })); aimR.renderOrder = 8; aimR.userData.free = true; k.add(aimR);
     C = k.crowd(40); RINGS.forEach((q, i) => { for (let j = 0; j < 4; j++) { const a = i * 1.3 + j * 1.57, x = q.x + Math.cos(a) * (R + 1.6), z = q.z + Math.sin(a) * (R + 1.6); C.add({ x, z, h: headingOf(q.x - x, q.z - z), kind: j === 3 ? 'man' : 'kid', speed: 4.2 }); } }); C.cheer = 0.6; for (const a of C.list) a.home = { x: a.x, z: a.z };
     smokeOf(k, W, wind);
   }
@@ -157,7 +157,7 @@ function dropStage(k) {
       if (mode === 'fly') {
         if (!s || s.destroyed || s.ground || E.pos().vid !== vid) { if ((bad += dt) > 0.8) { bad = -5; T.blink(() => pass()); } return 'hold'; } bad = Math.max(0, bad);
         chase(s, dt); const h = s.heading, w = wind(), help = miss >= 2, x = s.x + Math.sin(h) * 14 + (help ? w.x : 0), z = s.z - Math.cos(h) * 14 + (help ? w.z : 0), y = groundY(E, x, z), a = near(x, z), dV = Math.hypot(s.x - 1340, s.z + 890), in_ = dV < 120, hot = !!a && a.d < R;
-        aim.position.set(x, y + 0.5, z); aimR.position.set(x, y + 0.6, z); const on = dV < 230 ? 1 : 0; aim.material.opacity = on * 0.3; aimR.material.opacity = on * 0.95; aimR.material.color.set(hot && help ? 0x7dff9f : 0xffffff);
+        aim.position.set(x, y + 0.5, z); aimR.position.set(x, y + 0.6, z); const on = dV < 230 ? 1 : 0; aim.material.opacity = on * 0.3; aimR.material.opacity = on * 0.95; aimR.material.color.set(hot && help ? 0x2fd36a : 0xff6a1a); // כתום: לבן נבלע בשלג
         T.hint(in_ ? ['F'] : ['A', 'D'], in_ ? (help ? 'הטל כשהטבעת ירוקה' : 'הטל! הרוח לוקחת את הארגז לאן שהעשן הולך') : 'כוון את המטוס אל העיגולים', `בעיגולים ${count()} מתוך ${NEED} · ארגזים ${left}`);
         const past = (s.x - 1340) * Math.sin(h) - (s.z + 890) * Math.cos(h); if (past > (thrown ? 88 : 120) || dV > 420) { if (thrown) watch(); else { miss++; T.blink(() => pass(), 250); mode = 'turn'; } } else if (!left && thrown && past > 30) watch();
       } else if (mode === 'watch') {
