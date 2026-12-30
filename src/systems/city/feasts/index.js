@@ -88,7 +88,7 @@ export function withFeasts(lm, { env, ctx }) {
       D[key](createPen(g), O);
       yield;
       const mesh = meshOf(g, 'feast-' + key); yield;
-      P.push({ key, ...SITES[key], mesh, men: men.length ? createStanders(men, 'feast-' + key) : null, flames: flamesOf(mesh, flames), solids, tris: g.count / 3 });
+      P.push({ key, ...SITES[key], mesh, men: men.length ? createStanders(men, 'feast-' + key, { near: () => (low() ? 11 : 26), view: () => ctx.api('render').camera() }) : null, flames: flamesOf(mesh, flames), solids, tris: g.count / 3 });
       yield;
     }
     if (fires.length) { const m = createBonfires(fires.map((f) => ({ ...f, y: flatY(f.x, f.z) }))); (P.find((o) => o.key === 'beach') || P[0]).fire = m; yield; }

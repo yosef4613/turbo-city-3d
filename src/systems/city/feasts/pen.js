@@ -115,7 +115,7 @@ export function createPen(g) {
       par = PL; for (let i = 0; i < seg; i++) pen.beam(at(i / seg), at((i + 1) / seg), 0.025, kind === 'leaves' ? '#4B7A34' : '#2B3034');
       for (let i = 0; i < n; i++) {
         const p = at((i + 0.5) / n), q = colors[i % colors.length];
-        if (kind === 'bulbs' || kind === 'dark') { par = kind === 'dark' ? PL : GLOW; pen.ball(p[0], p[1] - 0.12, p[2], 0.11, kind === 'dark' ? '#8E8B82' : q, 5, 3, 1.25); par = PL; } else if (kind === 'flags') { const e = at(i / n), k = at((i + 1) / n), m = [(e[0] + k[0]) / 2, (e[1] + k[1]) / 2 - 0.52, (e[2] + k[2]) / 2]; pen.tri(e, k, m, q); } else { pen.ball(p[0], p[1], p[2], 0.2, i % 2 ? '#4E8B3A' : '#6BA84A', 5, 3); if (i % 2) pen.ball(p[0], p[1] - 0.2, p[2], 0.1, q, 5, 3); }
+        if (kind === 'bulbs' || kind === 'dark') { par = kind === 'dark' ? PL : GLOW; bulb(p[0], p[1] - 0.12, p[2], kind === 'dark' ? '#8E8B82' : q); par = PL; } else if (kind === 'flags') { const e = at(i / n), k = at((i + 1) / n), m = [(e[0] + k[0]) / 2, (e[1] + k[1]) / 2 - 0.52, (e[2] + k[2]) / 2]; pen.tri(e, k, m, q); } else { pen.ball(p[0], p[1], p[2], 0.2, i % 2 ? '#4E8B3A' : '#6BA84A', 5, 3); if (i % 2) pen.ball(p[0], p[1] - 0.2, p[2], 0.1, q, 5, 3); }
       }
       par = old; return pen;
     },
@@ -169,6 +169,8 @@ export function createPen(g) {
       return pen;
     },
   };
+  // נורה של שרשרת: שמונה משולשים — מאות מהן בכיכר
+  function bulb(r, y, f, color) { const k = 0.115, h2 = 0.15, P = [[k, 0], [0, k], [-k, 0], [0, -k]]; for (let i = 0; i < 4; i++) { const a = P[i], b = P[(i + 1) % 4], A = W(r + a[0], y, f + a[1]), B = W(r + b[0], y, f + b[1]), o = N(a[0] + b[0], 0, a[1] + b[1]); triOut([A, B, W(r, y + h2, f)], o, color); triOut([A, B, W(r, y - h2, f)], o, color); } }
   function triOut(T, o, color) {
     const [A, B, D] = T, ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = D[0] - A[0], vy = D[1] - A[1], vz = D[2] - A[2];
     const dot = (uy * vz - uz * vy) * o[0] + (uz * vx - ux * vz) * o[1] + (ux * vy - uy * vx) * o[2];
