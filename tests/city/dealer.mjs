@@ -40,6 +40,8 @@ try {
   await go(() => H.R.state() !== 'out'); ok('נכנסים בהליכה, בלי מקש', await inside(), await ev(() => H.R.err()));
   const st = await ev(() => { H.T.step(5); const i = H.T.api('render').renderer().info.render; return { calls: i.calls, tris: i.triangles, acts: H.R.actions().length }; });
   ok(`האולם: ${st.calls} קריאות ציור (עד 60)`, st.calls <= 60, st); await snap('2_hall');
+  const way = await ev((P) => P.filter(([x, z]) => { const p = H.R.path(x, z); return !p || !p.length; }), [[-16.4, -10.8], [-3.4, -17.5], [-11.2, -19.7], [-13.8, -17.4], [10.9, -8.9], [3.6, -16.4], [-17, -13.6]]);
+  ok('יש דרך פנויה מהכניסה אל הדלת הצדדית, זלמן, הקפה, הדו־גלגליים והיוקרה', !way.length, way);
   // ---------- קונים ליד רכב ----------
   const L = lineup(1), w1 = L[0], m0 = await ev(() => H.E.money());
   ok('ליד הרכב: F עם השם והמחיר', (await at(-10.9, -5.2)) === 'car:w1');

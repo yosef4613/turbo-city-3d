@@ -33,7 +33,7 @@ export default (place) => {
 
   function hall(K) {
     // הרצפה: אבן בהירה, שביל עץ מהדלת, פרקט כהה בפינת היוקרה ושטיח בפינת הקפה
-    K.rug(0, -4.2, 4.4, 8, { tex: 'wood', color: '#c08a50' }); K.rug(11.4, -14.6, 12.6, 14, { tex: 'wood', color: '#5b3a22' }); K.rug(-13, -18.2, 8.8, 6.6, { tex: 'carpet', color: '#d08a3c' }); K.rug(-13, -18.2, 8.3, 6.1, { tex: 'carpet', color: '#1d4f7c' });
+    K.rug(0, -4.2, 4.4, 8, { tex: 'wood', color: '#c08a50' }); K.rug(11.4, -14.6, 12.6, 14, { tex: 'wood', color: '#5b3a22' }); K.rug(-11, -18.1, 5.2, 6.2, { tex: 'carpet', color: '#1d4f7c' }); for (const e of [-1, 1]) { K.rug(-11 + e * 2.7, -18.1, 0.2, 6.6, { tex: 'carpet', color: '#d08a3c' }); K.rug(-11, -18.1 + e * 3.2, 5.2, 0.2, { tex: 'carpet', color: '#d08a3c' }); }
     // תקרת קורות עץ, ומנורות תלויות
     K.put([0, 0, 0], 0, 0, 0, (g) => { for (let x = X0 + 1.5; x <= X1 - 1.4; x += 3) g.box(x, H - 0.34, Z0 / 2, 0.2, 0.34, -Z0 - 0.1, OAK, { bottom: true, noTop: true }); for (const x of [-13.5, -8, 8, 13.5]) for (const z of [-3.6, -9.2, -15.4]) { g.rod([x, H - 0.3, z], [x, 4.36, z], 0.014, DARK, 4); g.cyl(x, 4.0, z, 0.46, 0.13, 0.36, NAVY, 18); g.cyl(x, 4.0, z, 0.4, 0.4, 0.015, WARM, 16, { bottom: true }); } });
     // הבמה המסתובבת: עיגול עץ ופליז, וטבעת אור מעליה
@@ -60,16 +60,16 @@ export default (place) => {
     // שולחן מכירה עם שני כיסאות אורח
     S.sale = K.desk([3.6, -18.6, PI], { w: 1.7, color: '#b9814b', chair: '#0c4272' }); K.chair([3.1, -17.2, 0.1], { color: '#d08a3c' }); K.chair([4.2, -17.2, -0.1], { color: '#d08a3c' });
     // פינת הקפה
-    S.sofa = K.sofa([-16.9, -18.2, PI / 2], { w: 2.6, color: '#b86a32' }); S.sofa2 = K.sofa([-13.2, -15.4, 0], { w: 1.9, color: '#0c4272' }); K.table([-14.4, -18.1, 0], { w: 1, round: true, h: 0.48, color: '#b9814b' });
-    S.bar = K.kitchen([-12.6, Z0 + 0.42, PI], { w: 4.2, color: '#8a5a33', top: '#efe6d6' });
-    K.put([-12.6, Z0 + 0.42, PI], 0, 0, 0, (g) => { g.box(-0.9, 0.92, 0.02, 0.52, 0.42, 0.4, m('metal', '#c9ced2', { gloss: 0.8 }), { bev: 0.04 }); g.box(-0.9, 1.0, -0.2, 0.36, 0.12, 0.03, DARK); g.cyl(-1.12, 1.34, 0.04, 0.05, 0.05, 0.12, CREAM, 10); for (let i = 0; i < 6; i++) g.cyl(0.0 + (i % 3) * 0.13, 0.92, -0.05 + Math.floor(i / 3) * 0.14, 0.035, 0.045, 0.09, i % 2 ? NAVY : CREAM, 10); g.cyl(0.95, 0.92, 0, 0.2, 0.2, 0.02, CREAM, 16); for (let i = 0; i < 7; i++) g.cyl(0.95 + Math.cos(i) * 0.11, 0.94, Math.sin(i) * 0.11, 0.045, 0.045, 0.025, m('flat', '#c58a4a'), 8); });
-    K.sign({ text: 'הקפה עלינו', x: -12.6, z: Z0 + 0.08, y: 2.2, w: 3, h: 0.62, yaw: PI, bg: '#7c4f2b', fg: '#ffe9c4' });
+    S.sofa = K.sofa([-8.95, -18, -PI / 2], { w: 2.4, color: '#b86a32' }); K.sofa([-11.6, -15.5, 0], { w: 1.9, color: '#0c4272' }); K.table([-11.3, -17.7, 0], { w: 1, round: true, h: 0.48, color: '#b9814b' });
+    K.kitchen([-11.2, Z0 + 0.42, PI], { w: 3.8, color: '#8a5a33', top: '#efe6d6' });
+    K.put([-11.2, Z0 + 0.42, PI], 0, 0, 0, (g) => { g.box(-0.9, 0.92, 0.02, 0.52, 0.42, 0.4, m('metal', '#c9ced2', { gloss: 0.8 }), { bev: 0.04 }); g.box(-0.9, 1.0, -0.2, 0.36, 0.12, 0.03, DARK); g.cyl(-1.12, 1.34, 0.04, 0.05, 0.05, 0.12, CREAM, 10); for (let i = 0; i < 6; i++) g.cyl(0.0 + (i % 3) * 0.13, 0.92, -0.05 + Math.floor(i / 3) * 0.14, 0.035, 0.045, 0.09, i % 2 ? NAVY : CREAM, 10); g.cyl(0.95, 0.92, 0, 0.2, 0.2, 0.02, CREAM, 16); for (let i = 0; i < 7; i++) g.cyl(0.95 + Math.cos(i) * 0.11, 0.94, Math.sin(i) * 0.11, 0.045, 0.045, 0.025, m('flat', '#c58a4a'), 8); });
+    K.sign({ text: 'הקפה עלינו', x: -11.2, z: Z0 + 0.08, y: 2.2, w: 3, h: 0.62, yaw: PI, bg: '#7c4f2b', fg: '#ffe9c4' });
     // תמונות של העיר, שעון ולוח "היום בתצוגה" ליד הכניסה
-    K.board([X0 + 0.08, -17.8, PI / 2], { w: 1.5, h: 0.9 }); K.clock([-7.6, Z0 + 0.06, PI], { y: 3 });
+    K.board([X0 + 0.08, -13.6, PI / 2], { w: 1.5, h: 0.9 }); K.clock([-7.9, Z0 + 0.06, PI], { y: 3 });
     // מסירה: שער עם סרט מול הדלת הצדדית
-    K.put([X0 + 0.35, -BAY_D, PI / 2], 0, 0, 0, (g) => { for (const x of [-1.7, 1.7]) { g.box(x, 0, 0, 0.16, 3.1, 0.16, NAVY); } g.box(0, 3.1, 0, 3.6, 0.2, 0.18, NAVY, { bottom: true }); for (let i = 0; i < 9; i++) g.ball(-1.6 + i * 0.4, 3.42 + Math.sin(i * 1.1) * 0.05, 0, 0.17, 0.2, 0.17, m('flat', ['#f2a33a', '#f6f1e7', '#2f7fd1', '#c8312b'][i % 4], { gloss: 0.6 }), 10, 7); });
-    K.sign({ text: 'מסירת רכב חדש', x: X0 + 0.46, z: -BAY_D, y: 3.13, w: 2.6, h: 0.34 * 0.55 + 0.03, yaw: PI / 2, bg: '#07355f', fg: '#ffe2a6' });
-    for (const [x, z, s] of [[-3.3, -0.8, 1.7], [3.3, -0.8, 1.7], [X1 - 0.8, -7.4, 1.8], [X0 + 0.8, -6.4, 1.6], [-8.4, Z0 + 0.7, 1.6], [6.2, Z0 + 0.7, 1.7]]) K.plant([x, z, 0], { s, pot: '#0c4272' });
+    K.put([X0 + 0.35, -BAY_D, PI / 2], 0, 0, 0, (g) => { for (const x of [-1.7, 1.7]) { g.box(x, 0, 0, 0.16, 3.1, 0.16, NAVY); } g.box(0, 3.1, 0, 3.6, 0.42, 0.18, NAVY, { bottom: true }); for (let i = 0; i < 9; i++) g.ball(-1.6 + i * 0.4, 3.66 + Math.sin(i * 1.1) * 0.05, 0, 0.17, 0.2, 0.17, m('flat', ['#f2a33a', '#f6f1e7', '#2f7fd1', '#c8312b'][i % 4], { gloss: 0.6 }), 10, 7); });
+    K.sign({ text: 'מסירת רכב חדש', x: X0 + 0.46, z: -BAY_D, y: 3.13, w: 3.2, h: 0.36, yaw: PI / 2, bg: '#07355f', fg: '#ffe2a6' });
+    for (const [x, z, s] of [[-3.3, -0.8, 1.7], [3.3, -0.8, 1.7], [X1 - 0.8, -7.4, 1.8], [X0 + 0.8, -6.4, 1.6], [-7.4, Z0 + 0.7, 1.5], [6.2, Z0 + 0.7, 1.7]]) K.plant([x, z, 0], { s, pot: '#0c4272' });
   }
 
   const near = (s) => { // איפה עומדים כדי לראות את הרכב: לידו, בצד הפתוח של האולם
@@ -95,7 +95,7 @@ export default (place) => {
     people: () => [
       { id: 'zalman', role: 'seller', v: 2, room: 'hall', at: [S.desk.workers[0].x, S.desk.workers[0].z, PI], name: 'זלמן', title: 'מנהל הסוכנות', do: 'talk', lines: ['שלום וברוך הבא! תסתובב, תיגע, תשב. רכב קונים בנחת.'] },
       { id: 'naftali', role: 'clerk', v: 4, room: 'hall', at: [5.4, -5.6, PI + 0.3], roam: [[5.4, -5.6, PI + 0.3], [-4.8, -8.6, -1.2], [-10.9, -7.8, PI], [9.8, -9.2, 0.3]], wait: [7, 14], name: 'נפתלי', title: 'יועץ מכירות', lines: ['אנחנו מחליפים את התצוגה כל בוקר. מה שראית אתמול, מחר כבר אצל מישהו.', 'משפחה גדולה? סטיישן או מיניוואן. לבד בכביש? תסתכל על הבמה.', 'רוצה להרגיש את הרכב? תיקח נסיעת מבחן, זה חינם.'] },
-      { id: 'dad', role: 'visitor', v: 5, room: 'hall', at: [-10.6, -8.3, 0.4], name: 'אבא של משפחה', lines: ['שמונה ילדים, שתי עגלות וכלב אחד בחלום. מיניוואן, אמרתי.', 'זלמן מסביר לי בפעם השלישית. סבלנות של ברזל.'] },
+      { id: 'dad', role: 'visitor', v: 2, room: 'hall', at: [-10.6, -8.3, 0.4], name: 'אבא של משפחה', lines: ['שמונה ילדים, שתי עגלות וכלב אחד בחלום. מיניוואן, אמרתי.', 'זלמן מסביר לי בפעם השלישית. סבלנות של ברזל.'] },
       { id: 'kid', role: 'boy', v: 3, room: 'hall', at: [-9.7, -8.1, -0.2], name: 'הבן שלו', lines: ['אבא, הרכב הזה מסתובב לבד!', 'אני כבר בחרתי. את האדום.'] },
       { id: 'zeide', role: 'elder', v: 1, room: 'hall', at: S.sofa.seats[1], extra: true, name: 'לקוח ותיק', lines: ['קניתי פה טנדר לפני ארבעים שנה. עדיין נוסע. אני, לא הטנדר.'] },
       { id: 'polish', role: 'worker', v: 6, room: 'hall', at: [16.4, -15.4, -1.9], extra: true, name: 'שמעון המבריק', lines: ['ככה. עוד מגבת אחת, ורואים בו את השמיים.'] },
@@ -103,9 +103,9 @@ export default (place) => {
     actions: (R) => [
       ...L.map((s) => ({ id: 'car:' + s.id, room: 'hall', ...near(s), text: `${s.name} · ${nis(s.price)}`, sub: () => { const c = shop.car(s.type); return c && c.owned ? 'כבר שלך' : 'מחיר, נתונים, קנייה ונסיעת מבחן'; }, run: () => shop.card(s.type, { color: s.color, done: after(R), leave: leave(R) }) })),
       { id: 'seller', room: 'hall', at: { x: S.desk.fronts[0].x, z: S.desk.fronts[0].z }, r: 1.9, first: true, text: 'לדבר עם זלמן', sub: 'כל הרכבים שבקטלוג', run: () => { R.say('zalman', 'ברוך הבא! הנה כל הקטלוג, תגיד לי מה מתאים לך.', 3.4); shop.openCatalog({ done: after(R) }); } },
-      { id: 'coffee', room: 'hall', at: [-13.4, -19.9], r: 1.5, text: 'קפה ועוגייה', sub: 'על חשבון הבית', run: () => { R.work(1.6, 'מוזג קפה', () => { R.sfx('ding'); R.toast('קפה חם ועוגיית שוקולד. עכשיו אפשר לבחור רכב בנחת', 'info'); }, { sfx: 'click' }); } },
-      { id: 'sofa', room: 'hall', at: [S.sofa.seats[0].x + 0.9, S.sofa.seats[0].z], r: 1.1, text: 'לשבת רגע', when: () => !R.st.seated, run: () => R.sit(S.sofa.seats[0]) },
-      { id: 'board', room: 'hall', at: [X0 + 1, -15.2], r: 1.1, text: 'מה בתצוגה היום', sub: 'מתחלף כל יום', run: () => 'היום באולם: ' + L.map((s) => s.name).join(', ') },
+      { id: 'coffee', room: 'hall', at: [-11.2, -19.9], r: 1.5, text: 'קפה ועוגייה', sub: 'על חשבון הבית', run: () => { R.work(1.6, 'מוזג קפה', () => { R.sfx('ding'); R.toast('קפה חם ועוגיית שוקולד. עכשיו אפשר לבחור רכב בנחת', 'info'); }, { sfx: 'click' }); } },
+      { id: 'sofa', room: 'hall', at: [S.sofa.seats[0].x - 0.9, S.sofa.seats[0].z], r: 1.1, text: 'לשבת רגע', when: () => !R.st.seated, run: () => R.sit(S.sofa.seats[0]) },
+      { id: 'board', room: 'hall', at: [X0 + 1, -13.6], r: 1.1, text: 'מה בתצוגה היום', sub: 'מתחלף כל יום', run: () => 'היום באולם: ' + L.map((s) => s.name).join(', ') },
     ],
     anchors: { seller: { room: 'hall', x: -3.4, z: -17.6, yaw: 0 }, stage: { room: 'hall', x: 0, z: -7.2, yaw: 0 }, delivery: { room: 'hall', x: X0 + 1.9, z: -BAY_D, yaw: -PI / 2 } },
     start(R) { R.call('ui', 'carHallWarm'); R.dealer = { shop, lineup: L, models: S }; },
