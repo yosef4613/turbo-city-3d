@@ -16,7 +16,7 @@ function showMeter(id, o) { meter0(id, o); if (o) { const L = document.querySele
 
 function slingStage(k) {
   const { E, st } = k, T = tools(k), air = k.V.air;
-  let cm = null, mode = 'go', booted = false, vid = null, lens = null, line = null, cradle = null, spot = null, ringG = null, top = 0, yB = 0, hov = 0, okT = 0, lost = 0, placeT = 0, swingT = 0, t0 = 0, dgl = '';
+  let pin = null, cm = null, mode = 'go', booted = false, vid = null, lens = null, line = null, cradle = null, spot = null, ringG = null, top = 0, yB = 0, hov = 0, okT = 0, lost = 0, placeT = 0, swingT = 0, t0 = 0, dgl = '';
   const L = { x: CRADLE.x, y: 0, z: CRADLE.z, vx: 0, vz: 0, a: 0 };
   const S = () => (vid ? air.state(vid) : null);
   function boot() {
@@ -46,7 +46,7 @@ function slingStage(k) {
     let at = null;
     if (mode === 'fly') at = { x: CRADLE.x + fx(h) * 20, z: CRADLE.z + fz(h) * 20, h, y: yB + 30 };
     if (mode === 'place') at = { x: SITE.x - fx(h) * 75, z: SITE.z - fz(h) * 75, h, y: top + LH + ROPE + 16 };
-    void D; spawn(at); if (vid) air.enter(vid);
+    void D; if (at) at.alt = Math.max(8, at.y - k.ground(at.x, at.z)); const w = at || PAD; if (E.pos().vid) k.P.exit(true); spawn(at); k.P.teleport(w.x + 2.6, w.z, w.h); pin = { at, t: 0 }; T.fade(true, 1); if (vid) air.enter(vid);
     if (mode !== 'hook') { hang(at); T.mark('on'); }
     k.dirty();
   }
@@ -95,6 +95,13 @@ function slingStage(k) {
         return 'hold';
       } lost = Math.max(0, lost);
       const inn = p.vid === vid;
+      if (pin) { // נכנסים למסוק באוויר: הוא עומד במקום עד שיוסף ליד ההגה
+        pin.t += dt; const q = pin.at, inside = inn && k.P.mode && k.P.mode() === 'drive';
+        if (q) { q.alt = clamp(q.alt + clamp(q.y - s.y, -20, 20) * 0.5, 4, 400); k.V.teleport(vid, { x: q.x, z: q.z, heading: q.h, alt: q.alt }); L.x = q.x; L.z = q.z; L.vx = L.vz = 0; L.px = undefined; }
+        if (!inn && pin.t > 1.2) { k.P.teleport(s.x + 2.6, s.z, 0); air.enter(vid); pin.t = 0.2; }
+        if (inside && pin.t > 0.5) { pin = null; T.fade(false, 500); if (mode !== 'hook') draw(hookAt()); }
+        return 'hold';
+      }
       if (mode === 'go') {
         st.req = null; if (inn) { mode = 'hook'; st.phase = 'hook'; k.dirty(); T.say('hook'); t0 = k.t; try { E.api('ui').closeBrief(); } catch { /* */ } } lens.position.set(CRADLE.x, yB + 0.2, CRADLE.z); return 'hold';
       }

@@ -14,7 +14,7 @@ const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0),
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); page.setDefaultTimeout(240000); const errs = [];
   page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && /חדרים|dealer|landmarks/.test(m.text()))) errs.push(m.text().slice(0, 200)); });
-  await page.goto(server.url + '?test&nomenu&rstill&quality=low&rq=low&tod=11'); await page.waitForFunction(() => document.body.dataset.state === 'ready');
+  await page.goto(server.url + '?test&persist&nosave&nomenu&rstill&quality=low&rq=low&tod=11'); await page.waitForFunction(() => document.body.dataset.state === 'ready');
   const ev = (f, a) => page.evaluate(f, a), wait = (ms) => page.waitForTimeout(ms), snap = async (n) => { if (shots) await page.screenshot({ path: path.join(shots, n + '.jpg'), type: 'jpeg', quality: 80 }); };
   await ev(() => { const T = window.__TC3D; window.H = { T, E: T.api('economy'), P: T.api('player'), V: T.api('vehicles'), R: T.api('city').rooms() }; H.st = () => ({ room: H.R.state(), money: H.E.money(), cars: H.E.ownedVehicles().map((v) => v.id), mode: H.P.mode(), pos: H.P.position() }); H.E.unlock('garage'); T.step(20); });
   const go = async (until, n = 30) => { for (let i = 0; i < n; i++) { await ev(() => { H.T.input.hold('up'); H.T.step(12); }); if (await ev(until)) break; } await ev(() => H.T.input.release('up')); };
@@ -73,6 +73,9 @@ try {
   await ev(async () => { if (H.P.mode() === 'drive') H.P.exit(); H.T.step(40); await H.R.enter('dealer', { force: true }); H.T.step(10); });
   const m2 = await ev(() => H.E.money()); await at(10.9, -5.2); const nr = await ev(() => H.R.near()); await ev(() => H.T.input.tap('action')); await wait(500); await press('Digit2'); for (let i = 0; i < 12; i++) { await wait(150); await ev(() => H.T.step(12)); }
   const t1 = await ev(() => ({ ...H.st(), v: H.P.vehicle() && H.V.get(H.P.vehicle()).type })); ok('נסיעת מבחן: יושבים ברכב בחוץ, בלי תשלום', t1.mode === 'drive' && t1.room === 'out' && t1.money === m2, { nr, t1 });
+  // שומרים באמצע נסיעת מבחן (או סוגרים את הדף): אחרי הטעינה — ברגל ליד הדלת, בלי רכב הסוכנות
+  const mid = await ev(() => { H.T.save('testdrive'); const d = JSON.parse(localStorage['tc3d.save.testdrive']).systems.player; return { d, still: H.P.mode() }; });
+  ok('שמירה באמצע נסיעת מבחן: הרכב של הסוכנות לא נשמר כרכב שלך', mid.still === 'drive' && mid.d.mode === 'foot' && !mid.d.car && Math.hypot(mid.d.x - toWorld(0, -4.2)[0], mid.d.z - toWorld(0, -4.2)[1]) < 1, mid.d);
   await ev(() => { H.tv = H.P.vehicle(); H.T.step(60 * 78); }); const t2 = await ev(() => ({ mode: H.P.mode(), gone: !H.V.get(H.tv), money: H.E.money() })); ok('אחרי הזמן: הרכב חוזר לסוכנות ויוסף ליד הדלת', t2.mode === 'foot' && t2.gone && t2.money === m2, t2);
   // ---------- הליכה בכל הסוכנות ----------
   ok('אין שגיאות', errs.length === 0, errs.slice(0, 4));

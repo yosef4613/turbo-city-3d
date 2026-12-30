@@ -1083,6 +1083,7 @@ function fountain(px, y, pz) {
   local.forEach(([lv, ln], i) => { LT.set(lv, i * 6); LT.set(ln, i * 6 + 3); });
   const PA = pa.array, NA = na.array, JR = { start: jetStart * 3, count: (pa.count - jetStart) * 3 };
   const place = (t) => {
+    if (pa.updateRanges.length && na.updateRanges.length) return; // r8-fast: הקודם עוד לא עלה לכרטיס — המזרקה לא בתמונה
     const E = m.elements, Q = nm.elements;
     for (let k = 0; k < jets.length; k++) {
       const j = jets[k];

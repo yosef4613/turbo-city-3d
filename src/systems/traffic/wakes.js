@@ -52,7 +52,8 @@ export function createWakes(root) {
       const gap = Math.max(1.2, L * 0.12, v * 0.7);
       if (v > 0.6 && (!last || Math.hypot(bx - last.x, bz - last.z) > gap)) { s.pts.unshift({ x: bx, z: bz, t: T, w: halfB, v }); if (s.pts.length > NS - 1) s.pts.length = NS - 1; }
     },
-    frame(dt, cam) {
+    // cam — מקום המצלמה; dir — לאן היא מביטה (וקטור, לא חובה): שובל שכולו מאחוריה לא מחושב ולא עולה לכרטיס
+    frame(dt, cam, dir = null) {
       T += dt; fc++;
       let n = 0;
       for (const [key, s] of src) {
@@ -60,6 +61,11 @@ export function createWakes(root) {
         if (n >= MAXSRC || !s.pts.length) continue;
         const away = cam ? Math.abs(s.bx - cam.x) + Math.abs(s.bz - cam.z) : 0;
         if (away > (s.L > 40 ? 1800 : 700)) continue; // שובל של סירה קטנה לא נראה מרחוק
+        if (cam && dir) { // r8-fast: כל הנקודות מאחורי המצלמה (עם שוליים לרוחב השובל)
+          const lim = (cam.y - Y) * dir.y - 60; let seen = (s.bx - cam.x) * dir.x + (s.bz - cam.z) * dir.z > lim;
+          for (let i = 0; i < s.pts.length && !seen; i++) seen = (s.pts[i].x - cam.x) * dir.x + (s.pts[i].z - cam.z) * dir.z > lim;
+          if (!seen) continue;
+        }
         const life = 14 + s.b * 0.6;
         if (!(s.v > 0.6) && T - s.pts[0].t > life) continue; // עומדת, והשובל שלה כבר דעך
         // רחוק מ-160 מ' — הרצועה נבנית מחדש בכל פריים שלישי (כשהיא באותו מקום ברשת)
@@ -92,7 +98,7 @@ export function createWakes(root) {
         }
         n++;
       }
-      geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+      if (n || jetOn > 0) { geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true; }
       const wi = n * (NS - 1) * (ACROSS.length - 1) * 6, jet = jetOn > 0;
       if (jet) jetOn--;
       geo.setDrawRange(jet ? 0 : JI, jet ? JI + wi : wi);
