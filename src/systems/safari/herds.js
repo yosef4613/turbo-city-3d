@@ -10,7 +10,7 @@ import { WILD } from '../animals/wild_table.js';
 import { PED_CROWDS } from '../../shared/ped_crowds.js';
 
 export const KINDS = Object.keys(HERDS), NEAR_R = 78;
-const NEAR_KINDS = { low: 2, medium: 4, high: 6 }, FAR_R = 620, SPARE = 1;
+const NEAR_KINDS = { low: 2, medium: 4, high: 6 }, FAR_R = 620, SPARE = 3; // לכל מין: מקום אחד למשימה, ושניים לחיות שהבעלים מוסיף
 // v — הליכה (מ'/ש'), run — ריצה קלה, eat — כמה הראש יורד באכילה, turn — כמה הראש פונה לצד, B — מה התנוחה השנייה ('rest' | 'show'),
 // shy — ממה מתרחקים (מ'), see — מאיזה מרחק מסתכלים ומגיבים, spot — רדיוס כתם הצל, bite — קצב הלעיסה
 const T = {
@@ -40,7 +40,8 @@ export function createHerds({ H, quality, sound }) {
     const f = hash(list.length * 3.7 + 5), [x, z] = safW(s.u, s.v), a = { id: `${kind}-${by[kind].length}`, kind, T: T[kind], hx: x, hz: z, x, z, y: 0, yaw: s.yaw ?? f * 6.28, r: s.r ?? 6, k: (s.k || 1) * (0.96 + 0.08 * hash(list.length + 9)), mane: s.mane ? 1 : 0, wet: !!s.wet, up: s.up || 0, fix: s.fix || null, rest: !!s.rest, look: Math.floor(f * WILD[kind].looks.length), f, st: 0, t: 2 + f * 6, tx: x, tz: z, sp: 0, ph: f * 6, amp: 0, eat: 0, head: 0, B: s.rest ? 1 : 0, wantB: s.rest ? 1 : 0, react: 0, cool: f * 6, hop: 0, extra, off: extra, near: false, dirty: true, goal: null, dist: 1e9 };
     list.push(a); by[kind].push(a); return a;
   }
-  const waterDepth = (a) => (a.kind === 'hippo' ? 1.02 : 0) * a.k;
+  const lookOf = (a) => a.skin || WILD[a.kind].looks[a.look % WILD[a.kind].looks.length];
+  const waterDepth = (a) => (a.kind === 'hippo' ? 0.88 : 0) * a.k;
   function ground(a) {
     if (a.fix) return a.fix.y; const h = H(a.x, a.z), [u, v] = safL(a.x, a.z);
     if (a.wet && poolY) return Math.min(h, poolY.pool - waterDepth(a)); // בבריכה: רואים את הגב והראש
@@ -48,8 +49,10 @@ export function createHerds({ H, quality, sound }) {
   }
   // ---------- בנייה (בזמן הטעינה: השיידר כבר בשימוש, אז אין הידור נוסף) ----------
   function* build() {
-    for (const kind of KINDS) { by[kind] = []; for (const s of HERDS[kind]) add(kind, s); for (let i = 0; i < SPARE; i++) add(kind, { u: 0, v: -900, r: 0, k: 0.55 }, true); }
-    add('gazelle', { u: CLINIC.bed[0], v: CLINIC.bed[1], r: 0, k: 0.72, rest: true, yaw: Math.PI / 2, fix: { y: 0, clinic: true } }).patient = true; yield;
+    for (const kind of KINDS) { by[kind] = []; for (const s of HERDS[kind]) add(kind, s); }
+    add('gazelle', { u: CLINIC.bed[0], v: CLINIC.bed[1], r: 0, k: 0.72, rest: true, yaw: Math.PI / 2, fix: { y: 0, clinic: true } }).patient = true;
+    const base = list.length; for (let i = 0; i < SPARE; i++) for (const kind of KINDS) add(kind, { u: 0, v: -900, r: 0, k: 0.55 }, true).slot = i; yield; // המקומות השמורים בסוף — הרשת הרחוקה מציירת רק עד האחרון שבשימוש
+
     const shapes = {}; let nv = 0, ni = 0;
     for (const kind of KINDS) {
       const geo = WILD[kind].make(), L = by[kind], m = animalMesh(geo, mat, L.length, 'safari-' + kind); m.visible = false; group.add(m); near[kind] = { m, at: geo.attributes, n: 0, d: 1e9, on: false }; yield;
@@ -58,7 +61,8 @@ export function createHerds({ H, quality, sound }) {
     // הרשת הרחוקה: לכל חיה מקום קבוע. position ו-aNor בעולם (מתעדכנים במעבד), aPosB — המקום המקומי לדגם העור; iA.z = -1 אומר לשיידר לקרוא משם
     const g = new THREE.BufferGeometry(), F = (n, k) => new THREE.BufferAttribute(new Float32Array(n * k), k), pos = F(nv, 3), nor = F(nv, 3), pb = F(nv, 3), aN = new THREE.BufferAttribute(new Int16Array(nv * 4), 4, true), aC = new THREE.BufferAttribute(new Uint8Array(nv * 4), 4, true), rig = F(nv, 4), piv = F(nv, 4), iC = F(nv, 4), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, q = 0;
     for (const a of list) { const s = shapes[a.kind], L = WILD[a.kind].looks[a.look % WILD[a.kind].looks.length]; a.s = s; a.v0 = v; lin.set(L[0]); const c0 = pack(lin.r, lin.g, lin.b); lin.set(L[2]); const c1 = pack(lin.r, lin.g, lin.b), w = L[3] + (a.f - 0.5) * 0.12;
-      pb.array.set(s.P, v * 3); aC.array.set(s.C, v * 4); for (let i = 0; i < s.n; i++) { put4(iC, v + i, c0, L[1], c1, w); if (s.R[i * 4] === RIG.mane && !a.mane) a.bald = true; } for (let i = 0; i < s.I.length; i++) idx[q++] = s.I[i] + v; v += s.n; }
+      pb.array.set(s.P, v * 3); aC.array.set(s.C, v * 4); for (let i = 0; i < s.n; i++) { put4(iC, v + i, c0, L[1], c1, w); if (s.R[i * 4] === RIG.mane && !a.mane) a.bald = true; } for (let i = 0; i < s.I.length; i++) idx[q++] = s.I[i] + v; v += s.n; a.iEnd = q; }
+    void base;
     for (const [n, at] of [['position', pos], ['normal', nor], ['aPosB', pb], ['aNor', aN], ['aCol', aC], ['aRig', rig], ['aPiv', piv], ['iC', iC]]) g.setAttribute(n, at);
     const one = (x, y, z, w) => new THREE.InstancedBufferAttribute(new Float32Array([x, y, z, w]), 4); g.setAttribute('iA', one(0, 0, -1, 0)); g.setAttribute('iB', one(0, 0, 0, 0)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(SAFARI.x - 52, 8, SAFARI.z + 205), 260);
     pos.setUsage(THREE.DynamicDrawUsage); aN.setUsage(THREE.DynamicDrawUsage);
@@ -67,6 +71,7 @@ export function createHerds({ H, quality, sound }) {
     group.userData.contacts = spots; PED_CROWDS.add(group);
   }
   // כתיבת חיה אחת לרשת הרחוקה (כ-250 קודקודים); off — מקופלת לנקודה
+  const range = () => { let e = 0; for (const a of list) if (!a.off && a.iEnd > e) e = a.iEnd; far.geometry.setDrawRange(0, e); };
   function bake(a, off) {
     const s = a.s, X = far.userData.pos.array, N = far.userData.nor.array, src = a.B > 0.5 ? s.PB : s.P, c = Math.cos(a.yaw) * a.k, w = Math.sin(a.yaw) * a.k, c1 = Math.cos(a.yaw), w1 = Math.sin(a.yaw), o = a.B > 0.5 ? 2 : 0;
     for (let i = 0, j = a.v0 * 3, q = a.v0 * 4; i < s.n; i++, j += 3, q += 4) {
@@ -133,8 +138,8 @@ export function createHerds({ H, quality, sound }) {
         const inN = on2 && !a.off && a.dist < (a.patient ? 13 : NEAR_R) + (a.near ? 6 : 0);
         if (inN !== a.near) { a.near = inN; bake(a, inN || a.off); } else if (a.off && !a.gone) { a.gone = true; bake(a, true); }
         if (!inN) continue; const i = N.n++, hop = a.hop > 0 ? Math.abs(Math.sin(a.hop * Math.PI)) * 0.38 : 0, nib = 0.93 + 0.07 * Math.sin(t * a.T.bite + a.f * 30), bird = a.kind === 'ostrich' || a.kind === 'peacock';
-        setLook(N.at, i, WILD[kind].looks[a.look % WILD[kind].looks.length], a.f); put4(N.at.iA, i, a.ph % 628.318, a.amp, a.B, a.f);
-        put4(N.at.iB, i, a.eat * a.T.eat * (bird ? 0.6 + 0.4 * Math.sin(t * a.T.bite + a.f * 30) : nib) + 0.03 * Math.sin(t * 0.7 + a.f * 9), a.head + 0.12 * a.T.turn * Math.sin(t * 0.37 + a.f * 20), a.kind === 'peacock' ? 0.004 * a.B : 0.05, kind === 'elephant' ? a.B * 0.5 + 0.15 : a.mane);
+        setLook(N.at, i, lookOf(a), a.f); put4(N.at.iA, i, a.ph % 628.318, a.amp, a.B, a.f);
+        put4(N.at.iB, i, (a.feedT ? a.feedT * 0.34 : a.eat * a.T.eat) * (bird ? 0.6 + 0.4 * Math.sin(t * a.T.bite + a.f * 30) : nib) + 0.03 * Math.sin(t * 0.7 + a.f * 9), a.head + 0.12 * a.T.turn * Math.sin(t * 0.37 + a.f * 20), a.kind === 'peacock' ? 0.004 * a.B : 0.05, kind === 'elephant' ? a.B * 0.5 + 0.15 : a.mane);
         M.compose(P.set(a.x, a.y + hop, a.z), Q.setFromAxisAngle(U, a.yaw), S.set(a.k, a.k, a.k)); M.toArray(N.m.instanceMatrix.array, i * 16);
         if (a.dist < 62 && spots.n < 24 && !a.wet && !a.up) { const o = spots.n++ * 4; spots.a[o] = a.x; spots.a[o + 1] = a.y; spots.a[o + 2] = a.z; spots.a[o + 3] = a.T.spot * a.k; }
       }
@@ -149,10 +154,10 @@ export function createHerds({ H, quality, sound }) {
   const pub = (a) => ({ id: a.id, kind: a.kind, x: a.x, y: a.y, z: a.z, yaw: a.yaw, B: a.B, sp: a.sp, st: a.st, react: a.react > 0, near: a.near, k: a.k, off: a.off, h: a.T.spot });
   return {
     group, list, by, build, warmUp() { warm = 3; }, step, frame, near, spots,
-    setWater(y, clinicY) { poolY = y; for (const a of list) { if (a.fix && a.fix.clinic) a.fix.y = clinicY; a.y = a.fix ? a.fix.y : ground(a); a.dirty = true; if (!a.near) bake(a, a.off); } },
+    setWater(y, clinicY) { poolY = y; for (const a of list) { if (a.fix && a.fix.clinic) a.fix.y = clinicY; a.y = a.fix ? a.fix.y : ground(a); a.dirty = true; if (!a.near) bake(a, a.off); } range(); },
     /** חיה נוספת למשימה או לבעלים (מהמקומות השמורים): spare('elephant', { u, v, r, k }) */
-    spare(kind, s) { const a = by[kind].find((q) => q.off && q.extra) || null; if (!a) return null; const [x, z] = safW(s.u, s.v); Object.assign(a, { x, z, hx: x, hz: z, tx: x, tz: z, r: s.r ?? 6, k: s.k || 1, yaw: s.yaw || 0, off: false, gone: false, B: 0, wantB: 0, st: 0, t: 3, goal: null }); a.y = ground(a); bake(a, false); return a; },
-    release(a) { if (!a) return; a.off = true; a.gone = false; a.goal = null; },
+    spare(kind, s, keep = false) { const a = by[kind].find((q) => q.off && q.extra && (keep ? q.slot > 0 : q.slot === 0)) || null; if (!a) return null; const [x, z] = safW(s.u, s.v); Object.assign(a, { x, z, hx: x, hz: z, tx: x, tz: z, r: s.r ?? 6, k: s.k || 1, yaw: s.yaw || 0, off: false, gone: false, B: 0, wantB: 0, st: 0, t: 3, goal: null, skin: null, feedT: 0, mane: 0 }); if (s.wet) a.wet = true; a.y = ground(a); a.near = false; bake(a, false); range(); return a; },
+    release(a) { if (!a) return; a.off = true; a.gone = false; a.goal = null; range(); },
     info: () => ({ n: list.filter((a) => !a.off).length, near: KINDS.filter((k) => near[k].n).map((k) => [k, near[k].n]), farTris: far ? far.geometry.index.count / 3 : 0, farVerts: far ? far.userData.pos.count : 0 }),
     pub, snapshot: () => list.filter((a) => !a.off).map(pub),
     dispose() { PED_CROWDS.delete(group); group.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.dispose) o.dispose(); } }); group.removeFromParent(); },

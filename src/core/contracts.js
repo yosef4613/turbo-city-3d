@@ -15,7 +15,7 @@ export const API_CONTRACT = {
   npc: ['spawn', 'despawn', 'scene', 'talk', 'lookAt', 'walkTo', 'converse', 'conversing', 'list', 'get'],
   growth: ['stage', 'info', 'stages', 'invest', 'grant', 'pois', 'poi', 'index', 'lot', 'site', 'setStage', 'finishBuild', 'fleet', 'interior'],
   farm: ['info', 'plots', 'plot', 'markets', 'near', 'sow', 'work', 'buySeed', 'sell', 'price', 'setPref', 'tractor', 'openShop', 'grow', 'draw'],
-  safari: ['info', 'animals', 'near', 'site', 'herds', 'gate', 'ready'],
+  safari: ['info', 'animals', 'near', 'site', 'herds', 'gate', 'ready', 'status', 'list'],
   moored: ['take', 'boat', 'list', 'taken'],
   home: ['poi', 'pois', 'info', 'inside', 'enter', 'exit', 'sleep', 'saveHere', 'nearDoor', 'stats', 'walkTo'],
   fishing: ['spots', 'nearest', 'addSpot', 'start', 'stop', 'state', 'creel', 'sell', 'log', 'licence', 'grantLicence', 'land', 'lost', 'engine', 'load', 'hold', 'keys'],

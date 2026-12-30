@@ -1,8 +1,7 @@
 // ספארי טורבו — הציורים של אטלס השלטים: השער, שלטי האזורים (הצללית של החיה — מהדגם עצמו), הקיוסק, הקופה והמרפאה, עלים ועשב יבש.
 import { FONT } from '../city/brands.js';
 import { hash1 } from '../city/geo.js';
-import { farShape } from '../animals/kit.js';
-import { WILD } from '../animals/wild_table.js';
+import { beast } from './silhouette.js';
 
 const DEEP = '#2f2413', CREAM = '#f6e9c8', GOLD = '#f4b52c', GREEN = '#2f5a33', ORANGE = '#d8681f';
 function txt(g, s, x, y, size, max, color, { w = 900, stroke = null, sw = 0.14, align = 'center' } = {}) {
@@ -19,21 +18,6 @@ function planks(g, w, h, base, n = 4) {
     g.strokeStyle = 'rgba(30,14,4,.16)'; g.lineWidth = Math.max(1, h * 0.006);
     for (let k = 0; k < 4; k++) { const y = ((i + 0.15 + 0.7 * hash1(i * 5 + k)) * h) / n; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + 4 * (hash1(k + i) - 0.5), w * 0.6, y - 4 * (hash1(k * 3 + i) - 0.5), w, y); g.stroke(); }
   }
-}
-// ---------- צללית של חיה מהצד: המשולשים של הדגם הרחוק, מצוירים על הקנבס ----------
-const SHAPE = new Map();
-function shape(kind) {
-  let q = SHAPE.get(kind); if (q) return q;
-  const g = farShape(WILD[kind].make), P = g.attributes.position.array, I = g.index.array; let z0 = 9, z1 = -9, y1 = 0;
-  for (let i = 0; i < P.length; i += 3) { z0 = Math.min(z0, P[i + 2]); z1 = Math.max(z1, P[i + 2]); y1 = Math.max(y1, P[i + 1]); }
-  q = { P: P.slice(), I: Array.from(I), z0, z1, y1 }; g.dispose(); SHAPE.set(kind, q); return q;
-}
-/** מצייר את הצללית בתוך התיבה, עומדת על התחתית; flip — מביטה שמאלה */
-export function beast(g, kind, x, y, w, h, color, flip = false) {
-  const { P, I, z0, z1, y1 } = shape(kind), s = Math.min(w / (z1 - z0), h / y1), ox = x + (w - (z1 - z0) * s) / 2, X = (i) => (flip ? ox + (z1 - P[i * 3 + 2]) * s : ox + (P[i * 3 + 2] - z0) * s), Y = (i) => y + h - P[i * 3 + 1] * s;
-  g.fillStyle = color; g.strokeStyle = color; g.lineWidth = 0.7; g.beginPath();
-  for (let i = 0; i < I.length; i += 3) { let [a, b, c] = [I[i], I[i + 1], I[i + 2]]; if ((X(b) - X(a)) * (Y(c) - Y(a)) - (Y(b) - Y(a)) * (X(c) - X(a)) < 0) [b, c] = [c, b]; g.moveTo(X(a), Y(a)); g.lineTo(X(b), Y(b)); g.lineTo(X(c), Y(c)); g.closePath(); } // כל המשולשים באותו כיוון — אחרת הקדמי והאחורי מבטלים זה את זה
-  g.fill('nonzero'); g.stroke();
 }
 const sunset = (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#f7a13a'); q.addColorStop(0.6, '#f6c65e'); q.addColorStop(1, '#e98a34'); g.fillStyle = q; g.fillRect(0, 0, w, h); };
 const frame = (g, w, h, c, t = 0.05) => { g.strokeStyle = c; g.lineWidth = h * t; g.strokeRect(h * t * 0.5, h * t * 0.5, w - h * t, h - h * t); };

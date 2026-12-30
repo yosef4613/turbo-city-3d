@@ -20,7 +20,7 @@ let MATS = null, WATER = null;
 export const waterMat = () => { if (!WATER) { WATER = lakeMaterial(); WATER.name = 'safari-water'; } return WATER; };
 const box = (b, p = 0) => ({ u0: b.u - b.w / 2 - p, v0: b.v - b.d / 2 - p, u1: b.u + b.w / 2 + p, v1: b.v + b.d / 2 + p });
 const GB = { u0: -112, v0: 240, u1: -72, v1: 332 }; // שערי האריות
-const RANGE = { inner: [box(CLINIC), INNER], gates: [GB, 95, { u0: -6, v0: 60, u1: 6, v1: 66 }], water: [{ u0: HOLE.u - 12, v0: HOLE.v - 9, u1: POOL.u + 25, v1: POOL.v + 19 }, 200] };
+const RANGE = { inner: [box(CLINIC), INNER], gates: [GB, 62, { u0: -6, v0: 60, u1: 6, v1: 66 }], water: [{ u0: HOLE.u - 12, v0: HOLE.v - 9, u1: POOL.u + 25, v1: POOL.v + 19 }, 200] };
 
 export function createSite(ctx) {
   const A = (id) => { try { return ctx.api(id); } catch { return null; } };
@@ -42,7 +42,7 @@ export function createSite(ctx) {
     const T = B.tufts(k); for (const [L, draw] of [[T.dry, art.dryGrass], [T.reed, art.reeds]]) { const cell = S.cell(160, 160, draw, 160); for (let j = 0; j < L.length; j += 220) { board.add(cell, cardGeometry(L.slice(j, j + 220), FR), 0, 0, 0, 0, [0.03, 0]); yield; } }
     for (const [i, c] of cards.entries()) { const cell = S.cell(256, 256, art.leaves(i, 5 + i), 256); for (let j = 0; j < c.length; j += 220) { board.add(cell, cardGeometry(c.slice(j, j + 220), FR), 0, 0, 0, 0, [0.03, 0]); yield; } }
     const it = board.finishSteps('safari-signs', { cpu: true, maxH: 4096 }); let r = it.next(); while (!r.done) { yield; r = it.next(); }
-    signs = r.value; signs.userData.shadow = false; group.add(signs); board.tex.anisotropy = 4; info.signs = signs.geometry.attributes.position.count / 3; yield;
+    signs = r.value; signs.userData.shadow = false; group.add(signs); board.tex.anisotropy = 4; signs.material.roughness = 0.96; signs.material.metalness = 0; /* עץ, עלים ועשב — בלי ברק השמש */ info.signs = signs.geometry.attributes.position.count / 3; yield;
     // המבנים והפרטים ברשת אחת: מרחוק — רק ההתחלה (המבנים), ובמפת הצל — תמיד רק המבנים
     const nW = k.walls.count; info.walls = nW / 3; info.detail = k.detail.count / 3; k.walls.append(k.detail); k.detail = null; yield;
     for (const [n, g, m] of [['main', k.walls, MATS.facade], ['ground', k.ground, MATS.ground], ['inner', k.inner, MATS.facade]]) { toWorld(g, FR); yield; const bs = g.buildSteps(); let q = bs.next(); while (!q.done) { yield; q = bs.next(); } if (n !== 'main') info[n] = g.count / 3; const M = mesh(q.value, m, n, n === 'main'); if (n === 'main') { main = { m: M, n: g.count, w: nW, near: true }; M.onBeforeShadow = () => M.geometry.setDrawRange(0, main.w); M.onAfterShadow = () => M.geometry.setDrawRange(0, main.near ? main.n : main.w); } yield; }
@@ -87,13 +87,13 @@ export function createSite(ctx) {
       if (f !== vf || group.visible !== f) { vf = f; group.visible = f; } if (!f) return;
       { const q = d < NEAR + (main.near ? 14 : 0); if (q !== main.near) { main.near = q; main.m.geometry.setDrawRange(0, q ? main.n : main.w); } }
       for (const l of lod) { const on = Math.min(gap(l.r, u, v), l.r2 ? gap(l.r2, u, v) : 1e9) < l.d + (l.on ? l.d * 0.06 : 0); if (on !== l.on) { l.on = on; l.m.visible = on; } }
-      if (crew) { const q = gap(YARD, u, v); crew.frame(dt, q < 70 ? q : 999); if (crew.mesh.visible !== q < 70) crew.mesh.visible = q < 70; }
-      for (const q of gates.P) { if (q.open === q.to) continue; const s = dt / (q.kind === 'arm' ? 0.9 : 1.7); q.open = q.to > q.open ? Math.min(1, q.open + s) : Math.max(0, q.open - s); gates.pose(q); }
+      if (crew) { const q = gap(YARD, u, v); crew.frame(dt, q < 42 ? q : 999); if (crew.mesh.visible !== q < 42) crew.mesh.visible = q < 42; }
+      for (const q of gates.P) if (q.shown !== q.open) { q.shown = q.open; gates.pose(q); }
     },
     // שער: open(id, true/false). ההתנגשות נפתחת כשהכנף כבר ברובה פתוחה, ונסגרת מיד
     gate(id) { return gates ? gates.P.find((q) => q.id === id) : null; },
     setGate(id, on) { const q = api.gate(id); if (!q) return; q.to = on ? 1 : 0; },
-    stepGates() { if (!gates) return; const V = A('vehicles'); for (const q of gates.P) { if (!q.solid) { q.solid = solidOf(q); q.blocked = null; } const b = q.open < (q.kind === 'arm' ? 0.6 : 0.8) && !(q.to === 0 && q.hold); if (q.solid && q.blocked !== b) { q.blocked = b; V.solidOn(q.solid, b); } } },
+    stepGates(dt) { if (!gates) return; const V = A('vehicles'); for (const q of gates.P) { if (q.open !== q.to) { const s = dt / (q.kind === 'arm' ? 0.9 : 1.7); q.open = q.to > q.open ? Math.min(1, q.open + s) : Math.max(0, q.open - s); } if (!q.solid) { q.solid = solidOf(q); q.blocked = null; } const b = q.open < (q.kind === 'arm' ? 0.6 : 0.8) && !(q.to === 0 && q.hold); if (q.solid && q.blocked !== b) { q.blocked = b; V.solidOn(q.solid, b); } } },
     dispose() { dead = true; job = null; const V = A('vehicles'); if (gates && V && V.solidOn) for (const q of gates.P) if (q.solid) V.solidOn(q.solid, false); removeVolume('safari'); for (const p of pads) PADS.delete(p); group.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); if (board && board.mesh) { if (board.tex) board.tex.dispose(); board.mesh.material.dispose(); } if (group.parent) group.parent.remove(group); group.clear(); ready = api.ready = false; statics.length = 0; },
   };
   return api;

@@ -41,7 +41,7 @@ export function* buildGround(k) {
 export function waterY(k, P) { let y = -1e9; for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; y = Math.max(y, k.HL(P.u + Math.cos(a) * P.a, P.v + Math.sin(a) * P.b)); } return y + 0.1; }
 /** רשת המים בפורמט של אגם הפארק (parks/water.js): aCol.r — קרבה לשפה */
 export function poolGeo(k, W) {
-  const P = [], CO = [], m = 40; for (const Q of [POOL, HOLE]) { const y = waterY(k, Q), w = (i) => 1 + 0.05 * Math.sin((i / m) * TAU * 3 + Q.u) + 0.04 * Math.sin((i / m) * TAU * 7), L = [[0, 0], [0.55, 0.12], [0.84, 0.5], [1.01, 1]], q = (i, r) => { const a = (i / m) * TAU, [x, z] = W(Q.u + Math.cos(a) * Q.a * r * w(i), Q.v + Math.sin(a) * Q.b * r * w(i)); return [x, y, z]; };
+  const P = [], CO = [], m = 40; for (const Q of [POOL, HOLE]) { const y = waterY(k, Q), w = (i) => 1 + 0.05 * Math.sin((i / m) * TAU * 3 + Q.u) + 0.04 * Math.sin((i / m) * TAU * 7), L = [[0, 0], [0.7, 0.08], [0.93, 0.45], [1.01, 1]], q = (i, r) => { const a = (i / m) * TAU, [x, z] = W(Q.u + Math.cos(a) * Q.a * r * w(i), Q.v + Math.sin(a) * Q.b * r * w(i)); return [x, y, z]; };
     for (let i = 0; i < m; i++) for (let j = 0; j + 1 < L.length; j++) { const a = q(i, L[j][0]), b = q(i + 1, L[j][0]), c = q(i + 1, L[j + 1][0]), d = q(i, L[j + 1][0]), s = [L[j][1], L[j + 1][1]]; const T = j ? [[a, s[0]], [b, s[0]], [c, s[1]], [a, s[0]], [c, s[1]], [d, s[1]]] : [[a, s[0]], [c, s[1]], [d, s[1]]]; for (const [p, e] of T) { P.push(...p); CO.push(e, 0, 0); } } }
   return { P, CO };
 }
