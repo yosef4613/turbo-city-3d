@@ -1078,12 +1078,11 @@ export default function create() {
     for (const p of pairs) if (p.wm) p.wm.castShadow = !shadow.on;
     if (shadow.mesh) { shadow.mesh.visible = shadow.on && shadow.n > 0; shadow.cx = 1e9; }
   }
-  // ברמה 0, באריח שרובו "שאר רחב" (הנמל — tiles.js) — הם במעבר המקדים במקום הבניינים. לא ב-low: שם השיידר זול
-  let prezWide = false;
+  // ברמה 0, באריח שרובו "שאר רחב" (הנמל — tiles.js) — הם במעבר המקדים במקום הבניינים. r8-light: גם ב-low (קודם רק ב-medium וב-high): מול ערימות המכולות 273 ← 154 אלף פיקסלים של חזית
   function setPrezRange(t) {
     if (!t.pm) return;
     if (t.lod < 1 && t.mall) { t.pm.geometry.setDrawRange(t.wr[0], t.wr[1]); return; }
-    const p = t.lod >= 1 ? 2 : prezWide && t.pz.length > 4 ? 4 : 0;
+    const p = t.lod >= 1 ? 2 : t.pz.length > 4 ? 4 : 0;
     t.pm.geometry.setDrawRange(t.pz[p], t.pz[p + 1]);
   }
   function setTileLod(t, lod) {
@@ -1339,7 +1338,6 @@ export default function create() {
     far2Dist = (FAR2[q] || FAR2.high) * k;
     setShadowMode(q === 'low');
     U.uIntDist.value = INT_DIST[q] || INT_DIST.high;
-    if (prezWide !== (q !== 'low')) { prezWide = !prezWide; for (const t of tileList) setPrezRange(t); }
     prezAlways = true; // מדידה אמיתית (pc2, ‏Intel UHD): בלי המעבר המקדים ברחוב ‏+9–11 מ"ש — תמיד פועל, בכל רמה
     // ב-low בלי רעש הטיח/האספלט (vnoise/fbm2 — כמעט בלי הבדל בצילום, 0.1–0.8% פיקסלים); השאר — אחרי מדידה על HD 620.
     // אחרי setCheap (בדיקה, ?diag, ‎?citycheap) — לא נוגעים

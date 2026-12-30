@@ -567,8 +567,33 @@ export function seabedAt(x, z) {
   _q[0] = x; _q[1] = z; heightCalc(_gv); return _hv[_gv];
 }
 // הגובה — נכתב ישר לתא k במטמון (סבב 6, הקצאות: heightCalc גדולה מדי ל-inline, ומספר שמוחזר ממנה "נארז")
+// r8-light: משבצת של 25 מ' שכולה עמוק בתוך אזור שטוח (מרכז העסקים, הנמל, שדה התעופה): הגובה הוא של האזור, בלי הגבעות, החוף והנהר —
+// הגלגלים של כל הרכבים שואלים כאן מאות פעמים בצעד. כל משבצת נבדקת פעם אחת, כשנשאלת: הפינות בתוך המצולע (קמור), והים, הנהר, דרך הגבעה
+// ואזור שטוח מאוחר יותר (הוא שקובע) — רחוקים ממרכזה יותר מחצי האלכסון. 0 — לא נבדקה, 1 — חישוב מלא, ‎2 + i — אזור i
+const FC = 25, FN = 160, _fc = new Uint8Array(FN * FN), HALF = FC * 0.70711 + 0.01;
+function flatOf(ci, cj) {
+  const x0 = ci * FC, z0 = cj * FC, cx = x0 + FC / 2, cz = z0 + FC / 2, P = _q;
+  const sx = P[0], sz = P[1];
+  let hit = -1;
+  for (let i = NF - 1; i >= 0 && hit < 0; i--) {
+    let all = true;
+    for (let c = 0; c < 4 && all; c++) { P[0] = x0 + (c & 1) * FC; P[1] = z0 + (c >> 1) * FC; all = inEdges(FPOLY[i], P); }
+    if (all) hit = i; else { P[0] = cx; P[1] = cz; polyDistInto(FPOLY[i], P); if (_pd[0] < FT[i * 2] + HALF) break; }
+  }
+  if (hit >= 0) {
+    P[0] = cx; P[1] = cz;
+    coastInto(P);
+    if (_cd[0] < HALF + 1 || seaAt(P) || riverAt(P, _ri).edge < 25 + HALF * 2 || (hrN > 0 && x0 < HR_X1 && x0 + FC > HR_X0 && z0 < HR_Z1 && z0 + FC > HR_Z0)) hit = -1;
+  }
+  P[0] = sx; P[1] = sz;
+  return (_fc[cj * FN + ci] = hit < 0 ? 1 : 2 + hit);
+}
 function heightCalc(k) {
   const x = _q[0], z = _q[1];
+  if (x >= 0 && z >= 0 && x < FN * FC && z < FN * FC) {
+    const ci = Math.floor(x / FC), cj = Math.floor(z / FC), f = _fc[cj * FN + ci] || flatOf(ci, cj);
+    if (f > 1) { _hv[k] = FT[(f - 2) * 2 + 1]; return; }
+  }
   // דרך הגבעה: קודם היעד והמשקל של כל רצועה. על הדרך עצמה (משקל 1) אין צורך לחשב את הגבעה שמתחתיה
   let on = -1, hr = false;
   if (hrN > 0 && x > HR_X0 && x < HR_X1 && z > HR_Z0 && z < HR_Z1) for (let i = 0; i < hrN; i++) {
