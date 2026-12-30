@@ -1263,10 +1263,11 @@ export default function create() {
             if (du < C.bust.radius && su < 9) { near = true; break; }
             // השחקן עומד (תקוע / הרכב הרוס) והניידת לא מצליחה להגיע צמוד (קיר, מדרכה) אבל רואה אותו מקרוב:
             // השוטרים יוצאים ברגל — מעצר מטווח קצר
-            u.reachT = u.role !== 'block' && u.sees && du < (C.bust.reach ?? 30) && su < 2 ? (u.reachT || 0) + dt : 0;
+            // ניידת שמנסה שוב ושוב (קדימה ורוורס לאט, מול מזרקה או גדר) — הספירה נעצרת לרגע ולא מתאפסת; קודם מי שעמד במזרקה לא נעצר לעולם
+            u.reachT = u.role !== 'block' && u.sees && du < (C.bust.reach ?? 30) && su < 6 ? (u.reachT || 0) + (su < 2 ? dt : 0) : 0;
             if (u.reachT > (C.bust.reachTime ?? 3)) { near = true; break; }
           }
-        }
+        } else for (const u of units.values()) u.reachT = 0; // השחקן זז — מתחילים לספור מחדש
         // ברגל, רץ וניידת צמודה אליו: המעצר מתקדם לאט (כ-8 שנ'). קודם מי שרץ על הכביש לא נעצר ולא ברח — ניידת נסעה אחריו לנצח
         let trail = false;
         if (!near && P.mode === 'foot' && seen) for (const u of units.values()) if (u.role !== 'leave' && u.sees && dist(u, P) < C.bust.radius) { trail = true; break; }
