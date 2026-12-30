@@ -109,7 +109,7 @@ export const scene = { stageOnly: true, enter() {}, tick: () => 'done', target: 
 // כמו scene, אבל השלב הפנימי נשמר: הבמה מחזירה save() → נתונים, ומקבלת אותם בכניסה הבאה ב-st.stgData (פרק 7, st7_*.js).
 // נקודת ביניים נשמרת בכל פעם ש-st.phase מתחלף (guard.watch)
 export const show = {
-  ...scene,
+  ...scene, stageOnly: false, // שמירה וטעינה משלו, למטה
   events: (s) => s.events || [], // אירועים שהבמה מחכה להם (ui:choice)
   save: (st) => { const g = st.stg; if (!g || !g.save) return null; try { return g.save() ?? st.stgData ?? null; } catch { return st.stgData ?? null; } }, // במה שעוד לא התחילה (אחרי טעינה) — הנתונים שקיבלה, שלא יאבדו בטעינה שנייה
   restore(M, s, st, E, data) {
