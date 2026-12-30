@@ -8,12 +8,14 @@ export const WAY = {
   nesher: [[1566, -714], [1520, -716], [1475, -730], [1440, -742], [1478, -768], [1530, -788], [1580, -805], [1620, -832], [1640, -870], [1625, -905], [1582, -926], [1540, -945], [1480, -955], [1440, -964], [1405, -946], [1330, -912]],
   // הדרך הישנה של המשאיות: נגמרת במים, איפה שהיה הגשר
   trucks: [[1440, -742], [1395, -762], [1352, -788], [1343, -803]],
+  bank: [[1330, -912], [1341, -888], [1343, -861]], // מהרחבה אל הגדה הצפונית
   dead2: [[1625, -905], [1652, -925], [1668, -950]],
   dead3: [[1480, -955], [1484, -925], [1470, -900]],
 };
 export const EDGE = { x: 1560, z: -714, h: -92 * D };          // קצה המפה: סוף הכביש הסלול
 export const VILLAGE = { x: 1330, z: -912, r: 50 };
-export const WATER = { x: 1340, z: -832, rx: 125, rz: 24 };    // האגם הצר שלפני הכפר
+export const WATER = { x: 1340, z: -832, rx: 125, rz: 24, y: 12, bed: 3.2 }; // האגם הצר שלפני הכפר
+export const MAP8 = { open: false };                            // הדרך כבר מופיעה במפה (הדגל north_road; ch8_north.js מעדכן, ui/mapdata.js מצייר)
 export const BRIDGE = { x: 1343, z0: -803, z1: -861 };          // מהגדה הדרומית אל הצפונית
 
 // ---------- הפיצולים: איפה האבן, לאן המקור מצביע, ומה בצד הלא נכון ----------
@@ -40,4 +42,15 @@ export const MILL = { x: 1287, z: -866.5, h: 180 * D, y: 0 };     // הטחנה:
 export const PIER = { x: 1378, z: -853, len: 13 };
 export const SPRING = { x: 1258, z: -906 };                       // מאיפה המים באים
 export const FENCE = { x: 1302, z: -872 };                        // הגדר השבורה: לשם באים בערב
+// מרחק (בערך, מ') מקו המים: שלילי במים
+export function edge8(x, z) {
+  const dx = (x - WATER.x) / WATER.rx, dz = (z - WATER.z) / WATER.rz, r = Math.sqrt(dx * dx + dz * dz); if (r > 6) return 300;
+  const a = Math.atan2(dz, dx), k = 1 + 0.05 * Math.sin(a * 4 + 0.6) + 0.035 * Math.sin(a * 9 + 2);
+  return (r / k - 1) * (r > 0.02 ? Math.sqrt((dx * dx * WATER.rx * WATER.rx + dz * dz * WATER.rz * WATER.rz) / (r * r)) : WATER.rz) * k;
+}
+export const inWater8 = (x, z) => x > WATER.x - 145 && x < WATER.x + 145 && z > WATER.z - 34 && z < WATER.z + 34 && edge8(x, z) < 0;
+export function ring8(n = 64, off = 0) {
+  const o = []; for (let i = 0; i < n; i++) { const t = (i / n) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); let lo = 4, hi = 260; for (let k = 0; k < 22; k++) { const m = (lo + hi) / 2; if (edge8(WATER.x + c * m, WATER.z + s * m) < off) lo = m; else hi = m; } o.push([WATER.x + c * lo, WATER.z + s * lo]); }
+  return o;
+}
 export const near8 = (x, z, r = 0) => Math.abs(x - 1450) < 260 + r && Math.abs(z + 850) < 180 + r;

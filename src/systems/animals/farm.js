@@ -78,7 +78,7 @@ export function gazelle() {
     body, bodyB: low(body, 0.42), neck, neckB: low(neck, 0.4), head: HEAD, dHead: dh, piv: [0.76, 0.26, 0.36, 0.26],
     fore, foreB: low(fore, 0), hind, hindB: low(hind, 0), hoof: hex('#231d19'), hoofN: 2, lift: 0.8, tail: tl, tailB: low(tl, 0.42), wag: 9,
     // הגוון השני הוא לבן: בטן, ירך, פנים הרגליים ופס בצד הפנים. הפס הכהה — בין החול ללבן
-    coat: (u, d, p, part) => { const k = d[1], dark = part === 'body' ? ss(-0.36, -0.22, k) * ss(0.02, -0.1, k) : part === 'head' ? 0.55 * ss(0.35, 0.5, Math.abs(d[0])) * ss(0.35, 0.05, Math.abs(k)) * ss(0.35, 0.6, u) : 0; return [0, part === 'body' ? Math.max(ss(-0.28, -0.42, k), ss(0.12, 0.02, u) * 0.9) : part === 'head' ? 0.8 * ss(-0.35, -0.75, k) : part === 'neck' ? 0.7 * ss(-0.5, -0.9, k) : part === 'tail' ? 0 : 0.55 * ss(0.5, 0.2, Math.abs(d[0])) * ss(0.7, 0.2, u), (part === 'tail' ? 0.25 : soft(d)) * (1 - 0.72 * dark)]; },
+    coat: (u, d, p, part) => { const k = d[1], dark = part === 'body' ? ss(-0.5, -0.36, k) * ss(-0.12, -0.24, k) : part === 'head' ? 0.55 * ss(0.35, 0.5, Math.abs(d[0])) * ss(0.35, 0.05, Math.abs(k)) * ss(0.35, 0.6, u) : 0; return [0, part === 'body' ? Math.max(ss(-0.48, -0.62, k), ss(0.1, 0.02, u) * 0.9) : part === 'head' ? 0.8 * ss(-0.35, -0.75, k) : part === 'neck' ? 0.45 * ss(-0.75, -0.95, k) : part === 'tail' ? 0 : 0.18 * ss(0.4, 0.1, Math.abs(d[0])) * ss(0.5, 0.1, u), (part === 'tail' ? 0.25 : soft(d)) * (1 - 0.72 * dark)]; },
     extra: (m, hd, coat) => {
       ear(m, hd, [0.04, 1.118, 0.45], [0.15, 1.175, 0.42], 0.03, 0.009, hex('#c9a596'), coat, { round: true, face: [0, 0.1, 1], droop: 0 });
       const H = [[0.468, 1.165, 0.016, 0.0125, 0.02], [0.452, 1.225, 0.0145, 0.011, 0.028], [0.425, 1.285, 0.012, 0.0095, 0.044], [0.405, 1.345, 0.0095, 0.0075, 0.058], [0.405, 1.4, 0.006, 0.005, 0.06], [0.412, 1.425, 0.001, 0.001, 0.055]];
@@ -141,7 +141,7 @@ export const LOOKS = {
   rooster: [['#ffffff', 0, '#ffffff', 0]],
   sheep: [['#e9e1cf', 0, '#2e2723', 0.5], ['#efe8da', 0, '#d9cbb5', 0.5], ['#5a4a3d', 0, '#2c2420', 0.5]],
   goat: [['#8a5a33', 0, '#f1ebdf', 0.6], ['#e8e1d2', 0, '#ffffff', 0.5], ['#3a302a', 0, '#efe8da', 0.55]],
-  gazelle: [['#b98a57', 0, '#f6f0e4', 0.9]],
+  gazelle: [['#b07c48', 0, '#f3ecdf', 0.55]],
   horse: [['#6b3a1e', 0, '#17110e', 0.5], ['#b98d56', 0, '#efe3c8', 0.5], ['#2b211c', 0, '#15100e', 0.5]],
   farmDog: [['#1d1a19', 0, '#f2ede4', 0.6], ['#7a4422', 0, '#f2ede4', 0.55]],
 };
@@ -157,7 +157,7 @@ let shared = null;
 export function sharedMaterial() { return shared || (shared = animalMaterial()); }
 
 // מהירות, צעד (מ'), תדירות, ראש למטה באכילה, מרחק בריחה, קנה מידה
-const GAIT = { hen: [0.35, 0.035, 9, 1.25, 2.4, 1], rooster: [0.3, 0.04, 8, 1.1, 2.4, 1], sheep: [0.55, 0.13, 5, 1.15, 3.5, 1], goat: [0.65, 0.13, 6, 1.1, 3, 1], gazelle: [0.95, 0.17, 6, 1.2, 0, 1], horse: [0.9, 0.3, 4, 1.35, 4, 1], farmDog: [1.2, 0.13, 8, 0.5, 0, 1] };
+const GAIT = { hen: [0.35, 0.035, 9, 1.25, 2.4, 1], rooster: [0.3, 0.04, 8, 1.1, 2.4, 1], sheep: [0.55, 0.13, 5, 1.15, 3.5, 1], goat: [0.65, 0.13, 6, 1.1, 3, 1], gazelle: [0.95, 0.17, 6, 1.2, 0, 1.15], horse: [0.9, 0.3, 4, 1.35, 4, 1], farmDog: [1.2, 0.13, 8, 0.5, 0, 1] };
 /** עדר בקריאת ציור אחת. frame רצה רק כשקוראים לה (הקורא מחליט על הטווח); בלי הקצאות בפריים */
 export function farmHerd(kind, spots, o = {}) {
   const geo = MAKE[kind](), n = spots.length, mesh = animalMesh(geo, sharedMaterial(), n, 'farm-' + kind), G = GAIT[kind], L = LOOKS[kind], at = geo.attributes, seed = o.seed || 1;

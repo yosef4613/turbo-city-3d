@@ -11,14 +11,14 @@ import { makeProp, registerProp } from './props.js';
 import { logAction } from './real.js';
 import { tools, glow, lerp, seen } from './st7_kit.js';
 import { GATE, HOUSES, VILLAGE } from '../../../shared/north8.js';
-import { N8, hold, sim, loc, WORKS } from './st8_world.js';
+import { N8, hold, sim, loc, WORKS, clearCars } from './st8_world.js';
 
 registerProp('ship_lamp', () => { const B = batch(); B.cyl('#8a6a2c', 0.15, 0.04, 0.15, 0, 0.02, 0); B.cyl('#ffe9b0', 0.11, 0.15, 0.11, 0, 0.12, 0); B.cyl('#8a6a2c', 0.16, 0.05, 0.16, 0, 0.22, 0); B.cyl('#6b5020', 0.08, 0.05, 0.08, 0, 0.26, 0); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.78; B.box('#8a6a2c', 0.014, 0.18, 0.014, Math.cos(a) * 0.068, 0.12, Math.sin(a) * 0.068); } B.bar('#c9a44a', [-0.06, 0.28, 0], [0, 0.36, 0], 0.008); B.bar('#c9a44a', [0.06, 0.28, 0], [0, 0.36, 0], 0.008); const m = B.mesh({ r: 0.4, m: 0.3, e: 0x3a2a10 }), g = new THREE.Group(); g.add(m); return { group: g, size: [0.16, 0.36, 0.16], height: 0.36, dispose() { for (const o of m.userData.own) o.dispose(); } }; });
 
 const evening = (E, h) => { const t = E.tod(); if (t < h - 0.4 || t > 23) { try { E.api('core').setTime(h); } catch { /* */ } } };
-const world = (k) => { let W = N8.get(); if (W && !W.held) W = hold(k); return N8.ready() ? W : null; };
+const world = (k) => { let W = N8.get(); if (W && !W.held) W = hold(k); if (W && !N8.ready()) sim(0); return N8.ready() ? W : null; };
 const MEET = loc(GATE, 7.6, 4.6), KID = { ...loc(GATE, 9.6, 5.4), h: GATE.h - 1.9 };
-const TRACK = [loc(GATE, 13, 4.4), loc(GATE, 22.5, 3.2), { x: 1398, z: -898 }, { x: 1379, z: -873 }, { x: 1338, z: -867.5 }, { x: 1309, z: -873 }];
+const TRACK = [loc(GATE, 8.8, 2.2), loc(GATE, 8.8, -3), { x: 1385, z: -921 }, { x: 1382, z: -897 }, { x: 1372, z: -876 }, { x: 1338, z: -869 }, { x: 1309, z: -873 }];
 const END = TRACK[TRACK.length - 1], K = WORKS;
 const POS = { shabtai: { x: 1284.6, z: -880.6, h: -2.4 }, yoni: { x: K.bEnd.x + 0.2, z: K.bEnd.z + 1.5, h: 0.75 }, elyakim: { x: 1300, z: -876, h: -1.7 } };
 // איפה עומדים ליד כל סכר, ומה שמו
@@ -36,10 +36,10 @@ function meetStage(k) {
   const cam = (r, f, u, lr, lf, lu, fov) => { const a = loc(GATE, r, f), b = loc(GATE, lr, lf), y = groundY(E, KID.x, KID.z); return { x: a.x, y: y + u, z: a.z, lx: b.x, ly: y + lu, lz: b.z, fov }; };
   return {
     tick(dt) {
-      const W = world(k), p = E.pos(); if (W) sim(dt); if (!k.ev && dist(p, GATE) < 260) { k.ev = true; evening(E, 19.4); }
+      const W = world(k), p = E.pos(); if (W) sim(dt); if (!k.ev && dist(p, GATE) < 260) { k.ev = true; evening(E, 19.05); }
       if (mode === 'go') {
         if (dist(p, GATE) < 90 && !k.get('elyakim')) { k.npc('elyakim', KID, { keep: true }); L = lamp(k); k.npc('yoni', { ...loc(GATE, 6.3, 7.4), h: GATE.h + 2.4 }, { keep: true }); k.npc('shabtai', { ...loc(GATE, 8.4, 8.2), h: GATE.h + 2.9 }, { keep: true }); }
-        st.req = p.vid && dist(p, MEET) < 20 && p.kmh < 30 ? { foot: true } : null; if (!W || p.vid || dist(p, MEET) > 5) return 'hold'; st.req = undefined; T.stand({ ...MEET, h: headingOf(KID.x - MEET.x, KID.z - MEET.z) }); mode = 'talk'; if (L) L.up = 1; k.warmFaces(true); k.lightYosef(true);
+        st.req = p.vid && dist(p, MEET) < 20 && p.kmh < 30 ? { foot: true } : null; if (!W || p.vid || dist(p, MEET) > 5 || k.busy()) return 'hold'; st.req = undefined; clearCars(k, loc(GATE, 7.5, 7.5), 9, { ...loc(GATE, -1.4, 17), h: GATE.h + Math.PI }); T.stand({ ...MEET, h: headingOf(KID.x - MEET.x, KID.z - MEET.z) }); mode = 'talk'; if (L) L.up = 1; k.warmFaces(true); k.lightYosef(true);
         k.dialogue(s.lines, { wide: cam(4.6, 12.2, 1.9, 8.6, 5.4, 1.05, 44), then: () => { mode = 'done'; } });
       }
       return mode === 'done' ? 'done' : 'hold';
@@ -54,10 +54,10 @@ function walkStage(k) {
   function start() { const p = E.pos(); i = dist(p, KID) < 26 ? 0 : near(p); const q = TRACK[Math.min(total - 1, i)]; const g = k.get('elyakim'); if (!g || dist(g, p) > 30) k.npc('elyakim', { x: i ? q.x : KID.x, z: i ? q.z : KID.z, h: GATE.h }, { keep: true }); L = lamp(k); crew(k, { elyakim: k.get('elyakim') || KID }); mode = 'walk'; k.dirty(); }
   return {
     tick(dt) {
-      const W = world(k); if (!W) return 'hold'; sim(dt); evening(E, 19.7); t += dt; const p = E.pos(); if (mode === 'go') start(); st.req = p.vid && dist(p, GATE) < 40 ? { foot: true } : null;
+      const W = world(k); if (!W) return 'hold'; sim(dt); evening(E, 19.1); t += dt; const p = E.pos(); if (mode === 'go') start(); st.req = p.vid && dist(p, GATE) < 40 ? { foot: true } : null;
       const g = k.get('elyakim'); if (!g) { mode = 'go'; return 'hold'; } const q = TRACK[i], me = dist(p, g), dn = Math.max(0.01, dist(g, q));
       // הולך לפנינו, מחכה כשמתרחקים, ורץ כשרצים אחריו
-      if (me > 13) { wait = 1; if (N) { N.lookAt('elyakim', p.x, null, p.z); } L.up = 1; if (g.state === 'walk') N.walkTo('elyakim', g.x, g.z); } else if (me < 9 || !wait) { if (wait || g.state !== 'walk' || k._i !== i) { N.walkTo('elyakim', q.x, q.z, { speed: 2.6 }); k._i = i; } wait = 0; L.up = 0; }
+      if (me > 13) { wait = 1; if (N) { N.lookAt('elyakim', p.x, null, p.z); } L.up = 1; if (g.state === 'walk') N.walkTo('elyakim', g.x, g.z); } else if (me < 9 || !wait) { if (wait || g.state !== 'walk' || k._i !== i) { N.walkTo('elyakim', q.x, q.z, 2.4); k._i = i; } wait = 0; L.up = 0; }
       if (dn < 1.4 && i < total - 1) { i++; } const lines = ['way1', 'way2', 'way3']; if (said < 3 && i > said * 1.5 && me < 14 && !k.busy()) T.say(lines[said++]);
       if (dist(p, END) < 9 && !p.vid && (dist(g, END) < 9 || t > 60)) return 'done'; return 'hold';
     },
@@ -70,7 +70,7 @@ function walkStage(k) {
 function waterStage(k) {
   const { E, st, N, P } = k, T = tools(k), D = st.stgData; let W = null, L = null, jam = false, cur = null, hk = 0, idle = 0, t = 0, goal = null, gT = 0, ran = null, pull = 0, knock = 0, wetT = 0, over = 0;
   const G = { a: D ? D.a : 0, b: D ? D.b : 1, c: D ? D.c : 1 };
-  function begin() { W.want = { ...G }; Object.assign(W.gate, G); W.logOut = !!(D && D.log); jam = !!(D && D.jam); if (D) { const F = W.flow; if (G.a) { F.s1.f = F.s1.v = 1; if (!G.b) { F.s3.f = 0.75; F.s3.v = 1; } else F.s2.f = F.s2.v = 1; } } W.litWant = new Array(9).fill(0); W.lit = new Array(9).fill(0); evening(E, 20.2); L = lamp(k); crew(k); k.lightYosef(true); if (D && D.log) { W.logAt = new THREE.Vector3(LOGP.x + 1.2, W.y + 0.25, LOGP.z - 0.6); } k.onDispose(() => { if (N8.get()) N8.get().logAt = null; }); T.say('start'); }
+  function begin() { W.want = { ...G }; Object.assign(W.gate, G); W.logOut = !!(D && D.log); jam = !!(D && D.jam); if (D) { const F = W.flow; if (G.a) { F.s1.f = F.s1.v = 1; if (!G.b) { F.s3.f = 0.75; F.s3.v = 1; } else F.s2.f = F.s2.v = 1; } } W.litWant = new Array(9).fill(0); W.lit = new Array(9).fill(0); evening(E, 19.2); L = lamp(k); crew(k); k.lightYosef(true); if (D && D.log) { W.logAt = new THREE.Vector3(LOGP.x + 1.2, W.y + 0.25, LOGP.z - 0.6); } k.onDispose(() => { if (N8.get()) N8.get().logAt = null; }); T.say('start'); }
   // מה עכשיו: הסכר הבא, או בול העץ
   function want() { if (!G.a) return 'a'; if (G.b) return 'b'; if (!W.logOut) { if (!jam) return G.c ? 'wait' : 'c'; return G.c ? 'c' : 'log'; } return G.c ? 'wait' : 'c'; }
   const at = (id) => (id === 'log' ? LOGP : GATES[id]);
@@ -94,7 +94,7 @@ function waterStage(k) {
         else { hk = Math.min(1, hk + dt / 1.7); W.want[cur] = G[cur] ? 1 - hk : hk; W.gate[cur] = W.want[cur]; if (hk >= 1) { const id = cur; cur = null; hk = 0; k.pose(null); k.lock(false); turned(id); k.dirty(); } }
         return 'hold';
       }
-      if (knock > 0) knock -= dt;
+      if (knock > 0) knock -= dt; { const n = nearest(), q = want(); T.hint(['F'], n && n !== q ? words(n) : null, ''); } // סכר שהוא לא הבא בתור: אפשר לגעת, אבל ההוראה למעלה נשארת על המטרה
       const q = want(); if (q !== goal) { goal = q; gT = 0; ran = null; k.dirty(); } gT += dt; idle += dt;
       if (q !== 'wait' && idle > 14 && ran !== q) { ran = q; const o = at(q), to = { x: o.x + (q === 'log' ? 1.4 : -1.5), z: o.z + (q === 'log' ? 0.8 : -0.6) }; k.walk('elyakim', [to], { then: () => { if (L) L.up = 1; if (N) N.lookAt('elyakim', E.pos().x, null, E.pos().z); } }); L.up = 1; T.say('hint_' + q, null, 40); }
       if (W.logOut && G.a && !G.b && G.c && W.spin > 0.85) { over += dt; if (over > 0.7) return 'done'; } else over = 0;
@@ -107,11 +107,11 @@ function waterStage(k) {
     },
     target() { if (!W || cur) return null; const q = want(); if (q === 'wait' || gT < 3 || dist(E.pos(), at(q)) < 1.7) return null; return { x: at(q).x, z: at(q).z, radius: 1.5, label: q === 'log' ? 'בול העץ' : GATES[q].name }; },
     objective() {
-      if (!W) return 'לך אל הטחנה'; if (cur) return `${words(cur)}… ${Math.round(hk * 100)}%`; const n = nearest(); if (n) return 'F — החזק: ' + words(n); const q = want();
+      if (!W) return 'לך אל הטחנה'; if (cur) return `${words(cur)}… ${Math.round(hk * 100)}%`; const n = nearest(), q = want(); if (n && n === q) return 'F — החזק: ' + words(n);
       return q === 'a' ? 'הרם את הסכר העליון' : q === 'b' ? 'המים בורחים לגינה. הורד את הסכר של הגינה' : q === 'log' ? 'שלוף את בול העץ מתחת לגלגל' : q === 'c' ? (jam && !W.logOut ? 'הגלגל תקוע. הורד קודם את הסכר של הטחנה' : 'הרם את הסכר של הטחנה') : 'המים בדרך אל הגלגל';
     },
     save: () => (L ? { a: G.a, b: G.b, c: G.c, jam, log: !!(W && W.logOut) } : null),
-    exit() { if (cur) release(); st.req = undefined; }, debug: () => ({ mode: cur ? 'hold' : 'water', G: { ...G }, jam, want: W ? want() : null, near: W ? nearest() : null, spin: W && +W.spin.toFixed(2), at: W && want() !== 'wait' ? at(want()) : null, stuck: W && +W.stuck.toFixed(2) }),
+    exit() { if (cur) release(); T.hint([], null); st.req = undefined; }, debug: () => ({ mode: cur ? 'hold' : 'water', G: { ...G }, jam, want: W ? want() : null, near: W ? nearest() : null, spin: W && +W.spin.toFixed(2), at: W && want() !== 'wait' ? at(want()) : null, stuck: W && +W.stuck.toFixed(2) }),
   };
 }
 const _v = new THREE.Vector3();
@@ -130,7 +130,7 @@ function lightStage(k) {
   return {
     tick(dt) {
       W = world(k); if (!W) return 'hold'; sim(dt); t += dt; if (k._c) { for (const c of k._c.list) if (c.wait && (c.at -= dt) < 0) { const to = c.wait; c.wait = null; k._c.walk(c, [to]); } } k._c = k.crowd(30);
-      if (mode === 'go') { evening(E, 20.4); on(); k.lightYosef(true); k.warmFaces(true); if (D && D.talk) { W.litWant.fill(1); lit = 8; shimon(); return 'hold'; } W.litWant = new Array(9).fill(0); W.litWant[8] = 1; mode = 'wheel'; t = 0; k.cinema(true); k.lock(true); T.stand(YOS); lamp(k); T.hold(cam(1299.5, -858, 2.6, 1290.5, -864.5, 1.8, 50)); k.sound('cheer'); }
+      if (mode === 'go') { evening(E, 19.7); on(); k.lightYosef(true); k.warmFaces(true); if (D && D.talk) { W.litWant.fill(1); lit = 8; shimon(); return 'hold'; } W.litWant = new Array(9).fill(0); W.litWant[8] = 1; mode = 'wheel'; t = 0; k.cinema(true); k.lock(true); T.stand(YOS); lamp(k); T.hold(cam(1299.5, -858, 2.6, 1290.5, -864.5, 1.8, 50)); k.sound('cheer'); }
       else if (mode === 'wheel' && t > 2.6) { mode = 'lit'; t = 0; st.phase = 'lit'; people(); k.crowdT = 0; k.dolly(cam(1292, -872, 7.4, 1322, -918, 1.5, 58), cam(1300, -878, 9.5, 1334, -924, 1.5, 58), 8.5); k.cinema(false); k.dialogue(T.lines('count'), { cam: false, lock: false, cine: false, then: () => { k.after(0.8, shimon); } }); k.cinema(true); }
       else if (mode === 'lit') { if (lit < 8 && t > 0.5 + lit * 0.95) { W.litWant[lit++] = 1; k.sound('ding'); } }
       else if (mode === 'talk') { while (lit < 8) W.litWant[lit++] = 1; }

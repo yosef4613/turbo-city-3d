@@ -5,6 +5,7 @@
 import { heightAt } from '../../shared/terrain.js';
 import { railKind } from '../../shared/rail.js';
 import { palmDist } from '../../shared/palm.js';
+import { MAP8 } from '../../shared/north8.js';
 
 export const CELL = 250;
 const SIZE = 4000;
@@ -115,6 +116,7 @@ export function buildMap(world) {
   polyPath(M.sea, w.sea);
   polyPath(M.river, w.river);
   polyPath(M.river, w.north); // אגם הצפון (r8-north)
+  if (w.north8) { M.w8 = new Path2D(); polyPath(M.w8, w.north8); }
   polyPath(M.island, w.island);
   if (Array.isArray(w.palm)) { M.palm = new Path2D(); for (const p of w.palm) ringPath(M.palm, p); } // אי הדקל (r4-island) — איחוד, nonzero
 
@@ -162,6 +164,7 @@ export function buildMap(world) {
   M.edges = roads.edges || [];
   for (const e of M.edges) {
     if (!e.pts || e.pts.length < 2) continue;
+    if (e.story) { if (e.name) linePath(M.story || (M.story = new Path2D()), e.pts); continue; } // הדרך לכפר הנשר: במפה רק אחרי m37 (r8-ch8)
     const [x0, z0, x1, z1] = bboxOf(e.pts);
     for (let i = cellOf(x0); i <= cellOf(x1); i++) for (let j = cellOf(z0); j <= cellOf(z1); j++) {
       const c = cell(i, j);
@@ -353,6 +356,7 @@ export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
     yield;
   }
   if (s < 0.12 && M.north && opts.roads !== false) { g.strokeStyle = pal.r_lane || pal.r_street; g.lineWidth = 1.5 * px; g.stroke(M.north); } // הדרך לצפון — גם כשרואים את כל המפה (r8-north)
+  if (MAP8.open && M.story && opts.roads !== false) { if (M.w8) { g.fillStyle = pal.river; g.fill(M.w8); } g.strokeStyle = pal.r_dirt || pal.r_lane || pal.r_street; g.lineWidth = Math.max(1.5 * px, widthOf('dirt')); g.stroke(M.story); }
   // גשרים — קו בהיר באמצע
   g.strokeStyle = pal.bridge;
   g.lineWidth = Math.max(2 * px, 4);

@@ -13,6 +13,9 @@ export const headTo = (a, b) => Math.atan2(b[0] - a.x, -(b[1] - a.z));
 // נקודה מקומית → עולם: r ימינה, f קדימה (לפי h), up
 export const loc = (o, r, f) => { const h = o.h ?? o.a ?? 0; return { x: o.x + Math.cos(h) * r + Math.sin(h) * f, z: o.z + Math.sin(h) * r - Math.cos(h) * f }; };
 
+// רכבים שחונים בתוך התמונה (של השחקן, או אחרים) זזים הצידה, רגע לפני שהמצלמה עוברת
+export function clearCars(k, at, r, spot) { const V = k.V; let n = 0; try { for (const v of V.list().filter((o) => o.kind !== 'boat' && o.id !== k.E.pos().vid && Math.hypot(o.x - at.x, o.z - at.z) < r)) { V.teleport(v.id, { x: spot.x + Math.sin(spot.h || 0) * -7 * n, z: spot.z + Math.cos(spot.h || 0) * 7 * n, heading: spot.h || 0 }); n++; } } catch { /* */ } }
+
 // ---------- אבן עם נשר: סלע, ועליו נשר מפוסל שמסתכל אל הדרך ----------
 function stone(B, E, q, W) {
   const y = groundY(E, q.x, q.z), h = headTo(q, q.to), S = ['#a9a294', '#958e80', '#b8b1a2'], P = (r, f, up) => { const p = loc({ ...q, h }, r, f); return [p.x, y + up, p.z]; }, bx = (c, w, hh, d, r, f, up, e = 0, rx = 0) => B.box(c, w, hh, d, ...P(r, f, up), -h + e, rx), sp = (c, w, hh, d, r, f, up, e = 0) => B.sph(c, w, hh, d, ...P(r, f, up), -h + e);
@@ -26,24 +29,24 @@ function stone(B, E, q, W) {
   return { y, h, head: P(0, 0.2, 2.2) };
 }
 function sign(E, q, W) { // שלט עץ בכתב יד, בסוף מבוי סתום
-  const y = groundY(E, q.at[0], q.at[1]), from = STONE_DEAD[q.id], h = Math.atan2(from[0] - q.at[0], -(from[1] - q.at[1])), B = W.B, o = { x: q.at[0], z: q.at[1], h };
-  for (const s of [-0.62, 0.62]) { const p = loc(o, s, -0.05); B.box('#6b4a2b', 0.11, 2.05, 0.1, p.x, y + 0.98, p.z, -h, 0, s * 0.04); }
+  const y = groundY(E, q.at[0], q.at[1]), from = STONE_DEAD[q.id], h = Math.atan2(from[0] - q.at[0], -(from[1] - q.at[1])), B = W.B, o = { ...loc({ x: q.at[0], z: q.at[1], h }, -2.3, 0), h }; // בצד הדרך, כדי שהרכב לא יסתיר
+  for (const s of [-0.62, 0.62]) { const p = loc(o, s, -0.05); B.box('#6b4a2b', 0.11, 2.6, 0.1, p.x, y + 1.2, p.z, -h, 0, s * 0.04); }
   const b = board(1.7, 0.95, (g, w, hh) => { rgb(g, '#b48a58'); g.fillRect(0, 0, w, hh); g.strokeStyle = 'rgba(70,40,15,.45)'; g.lineWidth = 3; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, (hh * i) / 4 + 2); g.lineTo(w, (hh * i) / 4 - 3); g.stroke(); } const n = q.sign.length; q.sign.forEach((t, i) => { g.save(); g.translate(w / 2, (hh * (i + 0.5 + (n === 1 ? 0 : 0))) / n + 4); g.rotate(-0.03 + i * 0.04); words(g, t, 0, 0, n === 1 ? hh * 0.62 : hh * 0.4, '#2a1a0c', 900); g.restore(); }); }, 384);
-  b.position.set(o.x, y + 1.55, o.z); b.rotation.y = Math.PI - h; const bk = b.clone(); void bk; W.G.add(b); W.own.push(...b.userData.own); B.box('#8f6a3e', 1.74, 0.99, 0.05, o.x - Math.sin(h) * 0.035, y + 1.55, o.z + Math.cos(h) * 0.035, -h);
+  b.position.set(o.x, y + 2.05, o.z); b.rotation.y = Math.PI - h; const bk = b.clone(); void bk; W.G.add(b); W.own.push(...b.userData.own); B.box('#8f6a3e', 1.74, 0.99, 0.05, o.x - Math.sin(h) * 0.035, y + 2.05, o.z + Math.cos(h) * 0.035, -h);
 }
 const STONE_DEAD = { s1: [1395, -762], s2: [1652, -925], s3: [1484, -925] };
 
 // ---------- בית אבן קטן ----------
 const WALL = ['#d9cdb4', '#cfc2a6', '#e0d6c0', '#c9bda4'], ROOF = ['#8c4a36', '#7a4232', '#94553d', '#6f4a3c'];
 function cottage(E, h, i, W) {
-  const B = W.B, y = W.y, w = h.w, d = h.d, H = h === FOUNDER ? 2.5 : 2.9, rise = d * 0.36, c = WALL[i % 4], rc = ROOF[i % 4], ry = -h.a, P = (r, f, up) => { const p = loc(h, r, f); return [p.x, y + up, p.z]; }, bx = (col, ww, hh, dd, r, f, up, e = 0, rx = 0, rz = 0) => B.box(col, ww, hh, dd, ...P(r, f, up), ry + e, rx, rz);
-  bx('#8f8775', w + 0.3, 0.9, d + 0.3, 0, 0, 0); bx(c, w, H, d, 0, 0, H / 2 + 0.3);
+  const B = W.B, y = (h.y = Math.min(groundY(E, h.x, h.z), groundY(E, loc(h, 0, h.d / 2 + 0.6).x, loc(h, 0, h.d / 2 + 0.6).z)) + 0.02), w = h.w, d = h.d, H = h === FOUNDER ? 2.5 : 2.9, rise = d * 0.36, c = WALL[i % 4], rc = ROOF[i % 4], ry = -h.a, P = (r, f, up) => { const p = loc(h, r, f); return [p.x, y + up, p.z]; }, bx = (col, ww, hh, dd, r, f, up, e = 0, rx = 0, rz = 0) => B.box(col, ww, hh, dd, ...P(r, f, up), ry + e, rx, rz);
+  bx('#8f8775', w + 0.3, 2.2, d + 0.3, 0, 0, -0.65); bx(c, w, H, d, 0, 0, H / 2 + 0.3);
   // אבני פינה, ופסי אבן שמראים שזה לא קופסה
   for (const s of [-1, 1]) for (const t of [-1, 1]) for (let k = 0; k < 5; k++) bx(k % 2 ? '#b9ad92' : '#c6bb9f', k % 2 ? 0.62 : 0.44, 0.5, k % 2 ? 0.44 : 0.62, s * (w / 2 - 0.18), t * (d / 2 - 0.18), 0.6 + k * 0.56);
   for (let k = 0; k < 16; k++) { const s = Math.sin(k * 12.9 + i * 7.7) * 43758.5, u = s - Math.floor(s); bx(k % 2 ? '#bfb297' : '#e6dcc6', 0.5 + u * 0.35, 0.2, 0.05, (u - 0.5) * (w - 1.4), d / 2 + 0.005, 0.6 + ((k * 0.37) % 1) * (H - 0.6)); }
   // גג שני שיפועים, עם גמלון
   const L = w + 0.9, sl = Math.hypot(d / 2 + 0.45, rise), an = Math.atan2(rise, d / 2 + 0.45);
-  for (const s of [-1, 1]) { bx(rc, L, 0.14, sl, 0, (s * (d / 2 + 0.45)) / 2, H + 0.3 + rise / 2, 0, s * an); for (let k = 0; k < 5; k++) bx(k % 2 ? '#5f3527' : '#a3644a', L, 0.05, 0.1, 0, s * (d / 2 + 0.45) * (0.1 + k * 0.2), H + 0.4 + rise * (0.9 - k * 0.2), 0, s * an); }
+  for (const s of [-1, 1]) { bx(rc, L, 0.14, sl, 0, (s * (d / 2 + 0.45)) / 2, H + 0.3 + rise / 2, 0, -s * an); for (let k = 0; k < 5; k++) bx(k % 2 ? '#5f3527' : '#a3644a', L, 0.05, 0.1, 0, s * (d / 2 + 0.45) * (0.1 + k * 0.2), H + 0.4 + rise * (0.9 - k * 0.2), 0, -s * an); }
   bx('#5f3527', L, 0.16, 0.26, 0, 0, H + 0.32 + rise);
   for (const s of [-1, 1]) for (let k = 0; k < 6; k++) bx(c, 0.24, rise / 6 + 0.03, d * (1 - (k + 0.5) / 6), s * (w / 2 - 0.12), 0, H + 0.3 + (rise * (k + 0.5)) / 6);
   // ארובה, דלת, אדן, מדרגה
@@ -59,11 +62,12 @@ function cottage(E, h, i, W) {
 }
 
 // ---------- השער ----------
+export const GAP = [7.4, 10.2]; // הפרצה בגדר, דרומית לשער: שם נכנסים בערב
 function gate(E, W) {
   const B = W.B, y = groundY(E, GATE.x, GATE.z), P = (r, f, up) => { const p = loc(GATE, r, f); return [p.x, y + up, p.z]; }, ry = -GATE.h, bx = (c, w, h, d, r, f, up, e = 0) => B.box(c, w, h, d, ...P(r, f, up), ry + e);
   for (const s of [-1, 1]) { for (let k = 0; k < 6; k++) bx(k % 2 ? '#a9a08c' : '#bdb49f', 1.34 - (k % 2) * 0.08, 0.62, 1.34 - (k % 2) * 0.08, s * 3.75, 0, 0.3 + k * 0.62); bx('#8f8775', 1.6, 0.22, 1.6, s * 3.75, 0, 3.9); B.sph('#8f8775', 0.62, 0.62, 0.62, ...P(s * 3.75, 0, 4.25)); }
   // גדר כלונסאות לשני הצדדים, עד היער
-  for (const s of [-1, 1]) for (let k = 0; k < 34; k++) { const r = s * (4.6 + k * 0.46), f = -0.004 * k * k * 0.5, p = loc(GATE, r, f), g = groundY(E, p.x, p.z), hh = 2.5 + ((k * 7) % 5) * 0.09; B.cyl(k % 3 ? '#7a5735' : '#8a6540', 0.4, hh, 0.4, p.x, g + hh / 2 - 0.2, p.z); B.sph('#9a744a', 0.38, 0.4, 0.38, p.x, g + hh - 0.2, p.z); }
+  for (const s of [-1, 1]) for (let k = 0; k < 34; k++) { const r = s * (4.6 + k * 0.46), f = -0.004 * k * k * 0.5, p = loc(GATE, r, f), g = groundY(E, p.x, p.z), gap = s > 0 && r > GAP[0] && r < GAP[1], hh = gap ? 0.5 + ((k * 3) % 4) * 0.14 : 2.5 + ((k * 7) % 5) * 0.09; B.cyl(k % 3 ? '#7a5735' : '#8a6540', 0.4, hh, 0.4, p.x, g + hh / 2 - 0.2, p.z); B.sph('#9a744a', 0.38, 0.4, 0.38, p.x, g + hh - 0.2, p.z); }
   // הכנפיים: כל אחת קבוצה על ציר. האשנב בכנף הימנית
   W.leaves = [-1, 1].map((s) => {
     const L = batch(), n = 6, wd = 3.02; for (let k = 0; k < n; k++) { const x = -s * (0.26 + k * (wd / n)), hole = s > 0 && (k === 3 || k === 4); const c = k % 2 ? '#6b4a2b' : '#7c5733'; if (!hole) L.box(c, 0.49, 3.3 - Math.abs(k - 2.5) * 0.02, 0.12, x, 1.75, 0); else { L.box(c, 0.49, 1.32, 0.12, x, 0.76, 0); L.box(c, 0.49, 1.42, 0.12, x, 2.69, 0); } }
@@ -74,8 +78,8 @@ function gate(E, W) {
   const hx = -(0.26 + 3.5 * (3.02 / 6)); { const h = batch(); h.box('#8a6540', 0.98, 0.6, 0.06, -0.49, 0, 0); h.box('#3a3d42', 1.0, 0.07, 0.08, -0.49, 0.16, 0); h.box('#3a3d42', 1.0, 0.07, 0.08, -0.49, -0.16, 0); const m = h.mesh(); W.hatch = new THREE.Group(); W.hatch.add(m); W.hatch.position.set(hx + 0.5, 1.7, 0.09); W.leaves[1].add(W.hatch); W.own.push(...m.userData.own); }
   // הסמל על הכנף השמאלית, והשלט "סגור." עם ה"תודה" שהוסיף הנכד
   const em = board(1.7, 1.7, (g, w) => { rgb(g, '#6b4a2b'); g.fillRect(0, 0, w, w); g.beginPath(); g.arc(w / 2, w / 2, w * 0.48, 0, 7); rgb(g, '#e3d6b4'); g.fill(); drawEagleStamp(g, w / 2, w / 2, w * 0.43, '#23405f'); }, 512); em.position.set(1.52, 1.75, -0.075); em.rotation.y = Math.PI; W.leaves[0].add(em); W.own.push(...em.userData.own);
-  const sg = (W.shut = board(1.55, 0.8, (g, w, h) => { rgb(g, '#d9c49a'); g.fillRect(0, 0, w, h); g.strokeStyle = '#4a3320'; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12); words(g, 'סגור.', w * 0.5, h * 0.42, h * 0.55, '#2a1a0c', 900); g.save(); g.translate(w * 0.27, h * 0.82); g.rotate(-0.12); g.font = `700 ${h * 0.22}px ${SANS}`; g.fillStyle = '#2f6fb0'; g.fillText('תודה', 0, 0); g.restore(); }, 384)); sg.position.set(hx + 0.02, 2.6, -0.1); sg.rotation.y = Math.PI; W.leaves[1].add(sg); W.own.push(...sg.userData.own);
-  for (const s of [-1, 1]) { const a = loc(GATE, s * 4.4, 0.7), b = loc(GATE, s * 4.4, -0.7), c = loc(GATE, s * 3.1, -0.7), d = loc(GATE, s * 3.1, 0.7); W.wall('g' + s, [[a.x, a.z], [b.x, b.z], [c.x, c.z], [d.x, d.z]], 4); const e = loc(GATE, s * 4.4, 0.25), f = loc(GATE, s * 20, -2.2), q = loc(GATE, s * 20, -2.8), t = loc(GATE, s * 4.4, -0.35); W.wall('p' + s, [[e.x, e.z], [f.x, f.z], [q.x, q.z], [t.x, t.z]], 2.6); }
+  const sg = (W.shut = board(1.55, 0.8, (g, w, h) => { rgb(g, '#d9c49a'); g.fillRect(0, 0, w, h); g.strokeStyle = '#4a3320'; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12); words(g, 'סגור.', w * 0.5, h * 0.36, h * 0.5, '#2a1a0c', 900); g.save(); g.translate(w * 0.3, h * 0.79); g.rotate(-0.12); g.font = `900 ${h * 0.3}px ${SANS}`; g.fillStyle = '#1f5fa8'; g.fillText('תודה', 0, 0); g.restore(); }, 384)); sg.position.set(hx + 0.02, 2.6, -0.1); sg.rotation.y = Math.PI; W.leaves[1].add(sg); W.own.push(...sg.userData.own);
+  for (const s of [-1, 1]) { const a = loc(GATE, s * 4.4, 0.7), b = loc(GATE, s * 4.4, -0.7), c = loc(GATE, s * 3.1, -0.7), d = loc(GATE, s * 3.1, 0.7); W.wall('g' + s, [[a.x, a.z], [b.x, b.z], [c.x, c.z], [d.x, d.z]], 4); for (const [n, r0, r1] of s > 0 ? [['a', 4.4, GAP[0]], ['b', GAP[1], 20]] : [['a', 4.4, 20]]) { const bend = (r) => -0.0094 * (r - 4.4) ** 2, e = loc(GATE, s * r0, bend(r0) + 0.25), f = loc(GATE, s * r1, bend(r1) + 0.25), q = loc(GATE, s * r1, bend(r1) - 0.3), t = loc(GATE, s * r0, bend(r0) - 0.3); W.wall('p' + s + n, [[e.x, e.z], [f.x, f.z], [q.x, q.z], [t.x, t.z]], 2.6); } }
 }
 
 // ---------- הטחנה, התעלות והסכרים ----------
@@ -102,7 +106,7 @@ function works(E, W) {
   const M = MILL, w = 6.2, d = 6.6, P = (r, f, up) => { const p = loc(M, r, f); return [p.x, y + up, p.z]; }, ry = -M.h, bx = (c, ww, hh, dd, r, f, up, e = 0, rx = 0) => B.box(c, ww, hh, dd, ...P(r, f, up), ry + e, rx);
   bx('#a49b87', w, 3.2, d, 0, 0, 1.6); for (let k = 0; k < 30; k++) { const u = Math.sin(k * 91.7) * 43758.5, v = u - Math.floor(u); for (const s of [-1, 1]) bx(S[k % 4], 0.06, 0.26, 0.55 + v * 0.3, s * (w / 2 + 0.01), (v - 0.5) * (d - 0.9), 0.35 + ((k * 0.37) % 1) * 2.7); bx(S[(k + 1) % 4], 0.55 + v * 0.3, 0.26, 0.06, (v - 0.5) * (w - 0.9), -d / 2 - 0.01, 0.35 + ((k * 0.53) % 1) * 2.7); }
   bx('#7c5733', w + 0.3, 2.1, d + 0.3, 0, 0, 4.25); for (let k = 0; k < 14; k++) for (const s of [-1, 1]) { bx(k % 2 ? '#6b4a2b' : '#8a6540', 0.07, 2.1, 0.44, s * (w / 2 + 0.17), -d / 2 + (k + 0.4) * ((d + 0.2) / 14), 4.25); bx(k % 2 ? '#8a6540' : '#6b4a2b', 0.42, 2.1, 0.07, -w / 2 + (k + 0.4) * ((w + 0.2) / 14), s * (d / 2 + 0.17), 4.25); }
-  for (const s of [-1, 1]) bx('#7a4232', w + 1.1, 0.16, 4.6, 0, s * 2.0, 6.25, 0, s * 0.62); bx('#5f3527', w + 1.1, 0.2, 0.3, 0, 0, 7.55); for (const s of [-1, 1]) for (let k = 0; k < 5; k++) bx('#8a6540', 0.2, 0.45, d * (1 - (k + 0.4) / 5), s * (w / 2), 0, 5.5 + k * 0.42);
+  for (const s of [-1, 1]) bx('#7a4232', w + 1.1, 0.16, 4.6, 0, s * 2.0, 6.25, 0, -s * 0.62); bx('#5f3527', w + 1.1, 0.2, 0.3, 0, 0, 7.55); for (const s of [-1, 1]) for (let k = 0; k < 5; k++) bx('#8a6540', 0.2, 0.45, d * (1 - (k + 0.4) / 5), s * (w / 2), 0, 5.5 + k * 0.42);
   bx('#4a3320', 1.5, 2.4, 0.12, 0, -d / 2 - 0.06, 1.2); bx('#7c5733', 1.26, 2.2, 0.1, 0, -d / 2 - 0.12, 1.12);
   for (const [r, f, e] of [[-1.9, -d / 2 - 0.2, Math.PI], [1.9, -d / 2 - 0.2, Math.PI]]) { const p = P(r, f, 4.3); B.box('#efe8d8', 1.1, 1.1, 0.08, ...p, ry - e); W.panes.push({ i: 8, x: p[0] + Math.sin(M.h + e) * 0.06, y: p[1], z: p[2] - Math.cos(M.h + e) * 0.06, h: M.h + e }); }
   W.wall('mill', [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([r, f]) => { const p = loc(M, r, f); return [p.x, p.z]; }), 7);
@@ -149,7 +153,7 @@ export const N8 = { get: () => W, ready: () => !!W && !W.queue.length, flush() {
 const flag = (n) => { try { const M = ctx.api('missions'); return !!(M && M.flag && M.flag(n)); } catch { return false; } };
 export function build(c) {
   if (W) return W; ctx = c; const E = { api: (n) => c.api(n) }, C = c.api('city'), V = c.api('vehicles');
-  W = { E, G: sceneGroup(E, 'north8'), own: [], panes: [], chimneys: [], solids: [], statics: [], flow: {}, gate: { a: 0, b: 1, c: 1 }, want: { a: 0, b: 1, c: 1 }, open: 0, wantOpen: 0, hatchK: 0, hatchWant: 0, lit: new Array(9).fill(0), angle: 0, spin: 0, stuck: 0, logOut: false, t: 0, y: groundY(E, VILLAGE.x, VILLAGE.z), held: null, queue: [] };
+  W = { E, G: sceneGroup(E, 'north8'), own: [], panes: [], chimneys: [], solids: [], statics: [], flow: {}, gate: { a: 0, b: 1, c: 1 }, want: { a: 0, b: 1, c: 1 }, open: 0, wantOpen: 0, hatchK: 0, hatchWant: 0, lit: new Array(9).fill(0), angle: 0, spin: 0, stuck: 0, logOut: false, t: 0, y: groundY(E, VILLAGE.x, VILLAGE.z), lake: WATER.y, held: null, queue: [] };
   W.wall = (id, pts, h, low) => { const sid = 'n8:' + id, xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]), y = groundY(E, xs[0], zs[0]); if (V.addStatic && V.addStatic(pts, h, sid, y - 0.5)) W.statics.push(sid); if (C.addSolid && !low) W.boxes(pts, y, h); };
   // להולך הרגל: קופסאות ישרות לאורך המצולע (הקירות מסובבים, והקופסאות של העיר לא)
   W.boxes = (pts, y, h) => { for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 0.9)); for (let k = 0; k < n; k++) { const x0 = a[0] + ((b[0] - a[0]) * k) / n, x1 = a[0] + ((b[0] - a[0]) * (k + 1)) / n, z0 = a[1] + ((b[1] - a[1]) * k) / n, z1 = a[1] + ((b[1] - a[1]) * (k + 1)) / n; const s = C.addSolid({ id: 'n8', minX: Math.min(x0, x1) - 0.12, maxX: Math.max(x0, x1) + 0.12, minZ: Math.min(z0, z1) - 0.12, maxZ: Math.max(z0, z1) + 0.12, y0: y - 1, y1: y + h, h }); if (s) W.solids.push(s); } } };
@@ -163,6 +167,16 @@ export function build(c) {
 function square(E, w) {
   const B = w.B, y = w.y, V = VILLAGE; B.cyl('#5a4028', 1.0, 3.6, 1.0, V.x, y + 1.7, V.z); for (let i = 0; i < 9; i++) { const a = i * 0.7, r = 1.4 + (i % 3) * 0.5; B.sph(['#4f7a3a', '#5f8d45', '#3f6a30'][i % 3], 3.0, 2.3, 3.0, V.x + Math.cos(a) * r, y + 4.2 + (i % 4) * 0.55, V.z + Math.sin(a) * r, a); } for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; B.box('#8a6540', 1.05, 0.08, 0.5, V.x + Math.cos(a) * 1.35, y + 0.48, V.z + Math.sin(a) * 1.35, -a + Math.PI / 2); B.box('#6b4a2b', 0.12, 0.45, 0.4, V.x + Math.cos(a) * 1.35, y + 0.22, V.z + Math.sin(a) * 1.35, -a + Math.PI / 2); }
   const wx = V.x + 11, wz = V.z + 8; for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; for (let k = 0; k < 2; k++) B.box(k ? '#b3aa96' : '#a29985', 0.56, 0.44, 0.34, wx + Math.cos(a + k * 0.26) * 0.95, y + 0.2 + k * 0.42, wz + Math.sin(a + k * 0.26) * 0.95, -(a + k * 0.26) + Math.PI / 2); } for (const s of [-1, 1]) B.box('#6b4a2b', 0.14, 2.3, 0.14, wx + s * 1.05, y + 1.15, wz); B.cyl('#7c5733', 0.2, 2.2, 0.2, wx, y + 2.0, wz, 0, 0, Math.PI / 2); for (const s of [-1, 1]) B.box('#7a4232', 2.7, 0.08, 1.0, wx, y + 2.62, wz + s * 0.4, 0, s * 0.5);
+  // חיים ברחבה: ריצוף סביב העץ, שבילי אבן אל הדלתות, גדרות נמוכות, עגלה, חציר וחביות
+  const ST = ['#b3aa96', '#a29985', '#c2b9a5', '#968d7a'], flat = (c, x, z, r, e = 0) => B.cyl(c, r * 2, 0.07, r * 1.7, x, groundY(E, x, z) + 0.02, z, e);
+  for (let ring = 0; ring < 4; ring++) for (let i = 0, n = 9 + ring * 6; i < n; i++) { const a = (i / n) * 6.283 + ring * 0.3, r = 2.3 + ring * 0.95; flat(ST[(i * 3 + ring) % 4], V.x + Math.cos(a) * r, V.z + Math.sin(a) * r, 0.44, a); }
+  for (const h of HOUSES) { const d = loc(h, -h.w * 0.1, h.d / 2 + 1), L = Math.hypot(d.x - V.x, d.z - V.z), n = Math.floor((L - 6.4) / 0.95); for (let k = 0; k < n; k++) { const t = (k * 0.95) / L, wob = Math.sin(k * 1.9 + h.x) * 0.22; flat(ST[(k * 3) % 4], lerp(d.x, V.x, t) + wob, lerp(d.z, V.z, t) + wob * 0.6, 0.36 + (k % 3) * 0.04, k); }
+    // גדר נמוכה וגינה קטנה ליד כל בית
+    for (let k = 0; k < 7; k++) { const p = loc(h, h.w / 2 + 0.9 + k * 0.62, h.d / 2 - 0.2), yy = groundY(E, p.x, p.z); B.box(k % 2 ? '#efe8d8' : '#e2dac6', 0.12, 0.85, 0.05, p.x, yy + 0.4, p.z, -h.a); if (k < 6) { const q = loc(h, h.w / 2 + 1.21 + k * 0.62, h.d / 2 - 0.23), y2 = groundY(E, q.x, q.z); for (const u of [0.28, 0.62]) B.box('#d8cfb8', 0.66, 0.07, 0.04, q.x, y2 + u, q.z, -h.a); } }
+    for (let k = 0; k < 6; k++) { const p = loc(h, -h.w * 0.36 + (k - 2.5) * 0.3, h.d / 2 + 0.45), yy = groundY(E, p.x, p.z); B.sph(['#4f8a3c', '#63a04a'][k % 2], 0.42, 0.4, 0.42, p.x, yy + 0.2, p.z); B.sph(['#f5b700', '#e2557a', '#ffffff', '#ef8a28'][(k + (h.x | 0)) % 4], 0.13, 0.13, 0.13, p.x, yy + 0.44, p.z); } }
+  { const cx = V.x - 12, cz = V.z + 15, a = 0.6, Pc = (r, f, u) => { const p = loc({ x: cx, z: cz, h: a }, r, f); return [p.x, groundY(E, cx, cz) + u, p.z]; }, bx = (c, w1, h1, d1, r, f, u, e = 0) => B.box(c, w1, h1, d1, ...Pc(r, f, u), -a, e); bx('#8a6540', 1.7, 0.1, 2.9, 0, 0, 0.92); for (const s of [-1, 1]) { bx('#7c5733', 0.08, 0.5, 2.9, s * 0.85, 0, 1.2); for (let k = 0; k < 12; k++) { const t = (k / 12) * 6.283, t2 = ((k + 1) / 12) * 6.283; B.bar('#6b4a2b', Pc(s * 1.0, Math.cos(t) * 0.62, 0.62 + Math.sin(t) * 0.62), Pc(s * 1.0, Math.cos(t2) * 0.62, 0.62 + Math.sin(t2) * 0.62), 0.05); if (k % 2) B.bar('#8a6540', Pc(s * 1.0, 0, 0.62), Pc(s * 1.0, Math.cos(t) * 0.6, 0.62 + Math.sin(t) * 0.6), 0.03); } B.bar('#8a6540', Pc(s * 0.5, 1.4, 0.95), Pc(s * 0.42, 3.4, 0.35), 0.05); } for (let k = 0; k < 6; k++) B.sph(['#d9b45a', '#cfa94e', '#e3c26c'][k % 3], 1.1, 0.8, 1.1, ...Pc((k % 2 - 0.5) * 0.7, -1 + Math.floor(k / 2) * 0.9, 1.42), k); }
+  for (const [x, z, s] of [[V.x + 20, V.z + 22, 1], [V.x + 23.5, V.z + 20.6, 0.8], [V.x - 24, V.z - 8.5, 0.9]]) { const yy = groundY(E, x, z); B.cyl('#d9b45a', 2.6 * s, 1.5 * s, 2.6 * s, x, yy + 0.7 * s, z); B.sph('#cfa94e', 2.7 * s, 1.7 * s, 2.7 * s, x, yy + 1.45 * s, z); B.cyl('#8a6540', 0.09, 3 * s, 0.09, x, yy + 1.6 * s, z); }
+  for (const [x, z] of [[MILL.x + 4.4, MILL.z - 2.2], [MILL.x + 4.1, MILL.z - 3.2], [V.x + 13.2, V.z + 9.2]]) { const yy = groundY(E, x, z); B.cyl('#8a6236', 0.72, 0.95, 0.72, x, yy + 0.47, z); for (const u of [0.2, 0.75]) B.cyl('#3a3d42', 0.75, 0.06, 0.75, x, yy + u, z); }
   // הגדר השבורה ליד הטחנה
   for (let i = 0; i < 12; i++) { if (i === 5 || i === 6) continue; const x = FENCE.x + 2 + i * 1.5 - 9, z = FENCE.z - 9.5 + i * 1.7; B.box('#7a5735', 0.13, 1.2, 0.13, x, y + 0.5, z); if (i < 11 && i !== 4) for (const u of [0.45, 0.9]) B.bar('#8a6540', [x, y + u, z], [x + 1.5, y + u - (i === 7 ? 0.35 : 0), z + 1.7], 0.045); }
   // המזח
@@ -178,7 +192,7 @@ function panes(w) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.MeshBasicMaterial({ map: t }), im = new THREE.InstancedMesh(g, m, w.panes.length); w.panes.forEach((p, i) => { _o.position.set(p.x, p.y, p.z); _o.rotation.set(0, Math.PI - p.h, 0); _o.scale.set(1, 1, 1); _o.updateMatrix(); im.setMatrixAt(i, _o.matrix); im.setColorAt(i, DARK); }); im.frustumCulled = false; w.paneMesh = im; w.G.add(im); w.own.push(g, t, m, im);
   const bg = new THREE.SphereGeometry(0.1, 6, 5), bm = new THREE.MeshBasicMaterial(), bi = new THREE.InstancedMesh(bg, bm, w.bulbs.length); w.bulbs.forEach((q, i) => { _o.position.set(...q.p); _o.rotation.set(0, 0, 0); _o.updateMatrix(); bi.setMatrixAt(i, _o.matrix); bi.setColorAt(i, DARK); }); bi.frustumCulled = false; w.bulbMesh = bi; w.G.add(bi); w.own.push(bg, bm, bi);
   // הילה חמה לפני כל בית: כתם אור על הקרקע, כשהחלונות דולקים בלילה
-  w.halo = HOUSES.map((h) => { const p = loc(h, 0, h.d / 2 + 1.2), q = glow(0xffb050, 5.4, 0); q.position.set(p.x, w.y + 1.4, p.z); w.G.add(q); return q; });
+  w.halo = HOUSES.map((h) => { const p = loc(h, 0, h.d / 2 + 1.2), q = glow(0xffb050, 5.4, 0); q.position.set(p.x, h.y + 1.4, p.z); w.G.add(q); return q; });
 }
 const tod = () => { try { return ctx.clock ? ctx.clock.tod : 12; } catch { return 12; } };
 function paint(w, dt) {

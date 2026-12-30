@@ -9,6 +9,8 @@ import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
 import { ROOT, loadWorld } from './world_node.mjs';
 import { createRoadNet } from '../../src/systems/missions/roadnet.js';
+import { nroad } from '../../src/shared/north.js';
+import '../../src/shared/terrain.js';
 
 const argv = process.argv.slice(2), has = (k) => argv.includes('--' + k);
 const opt = (k, d) => { const a = argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
@@ -59,6 +61,23 @@ async function saveLoad() {
 // הצעד הבא במשחקון, לפי המצב שהבמה חושפת
 async function play(s, bad) {
   const d = s.d; if (!d) return false;
+  // ניווט: נוסעים לאורך הדרך עצמה (כמו מי שקורא את האבנים). bad — נכנסים לכל מבוי סתום
+  if (s.a.step === 'm37.s2' && d.mode === 'road') {
+    if (/^F — /.test(s.a.obj)) return false;
+    if (d.n === 2 && !d.clean && Math.hypot(s.p.x - d.next.x, s.p.z - d.next.z) < 14) { if (s.vid) { await tap('use'); await run(110); } else await walk({ x: d.next.x + 0.9, z: d.next.z + 1.1 }, 1.6); await run(6); return true; }
+    if (!s.vid) { await ev(() => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), p = P.position(), v = V.nearest(p.x, p.z, 60); if (v) P.enter(v.id || v); }); await run(120); return true; }
+    let to = null; if (bad && roadBad < 3) { const w = [['n8t', 1], ['n8x', 2], ['n8y', 3]][roadBad]; if (d.n >= Math.min(4, w[1] + 1) || (w[1] === 2 && d.n >= 3)) to = w[0]; }
+    if (to) { await follow(to, true); await run(60); await shot('dead_' + to); await follow(to, false); roadBad++; return true; }
+    await follow('main', true, 24); return true;
+  }
+  if (s.a.step === 'm38.s2' && d.end) { const t = s.a.target || d.end; if (s.vid) { await tap('use'); await run(100); return true; } await walk(t, 2.5); await run(20); return true; }
+  if (s.a.step === 'm38.s3' && d.G) {
+    if (s.vid) { await tap('use'); await run(110); return true; }
+    if (d.mode === 'hold') { await set({ action: true }); await run(20); return true; } await set({});
+    if (bad && waterBad < 6) { const L = { 0: 'c', 1: 'b', 2: 'a', 3: 'a', 4: 'c', 5: 'b' }[waterBad]; const P = GATE8[L]; await walk(P, 1); await set({ action: true }); await run(130); await set({}); await run(60); waterBad++; await shot('water_bad' + waterBad); return true; }
+    if (bad && d.jam && !logBad) { logBad = 1; await walk(LOG8, 1.2); await tap('action'); await run(60); await shot('log_wet'); return true; }
+    if (!d.at) { await run(40); return true; } if (d.near !== d.want) { await walk(d.at, 0.8); await run(4); return true; } await set({ action: true }); await run(120); await set({}); await run(10); return true;
+  }
   if (s.a.step === 'm41.s1' && d.open) { await ev(() => { const b = [...document.querySelectorAll('.opts .btn')]; if (b[0]) b[0].click(); }); await run(30); return true; }
   if (s.a.step === 'm41.s2') {
     if (d.mode === 'fix') { await set({ down: true }); await run(5); await set({}); await run(40); return true; }
@@ -71,7 +90,17 @@ async function play(s, bad) {
   }
   return false;
 }
-let badTry = 0;
+let badTry = 0, roadBad = 0, waterBad = 0, logBad = 0;
+const GATE8 = { a: { x: 1263.95, z: -898.6 }, b: { x: 1264.6, z: -883.25 }, c: { x: 1280.9, z: -876.8 } }, LOG8 = { x: 1293.35, z: -865.5 };
+// נהיגה במקשים לאורך דרך עפר. max — כמה מטרים בקריאה אחת
+const PTS = { main: ['n8a', 'n8b', 'n8c', 'n8d'].flatMap((id, i) => nroad(id).pts.slice(i ? 1 : 0)), n8t: nroad('n8t').pts, n8x: nroad('n8x').pts, n8y: nroad('n8y').pts };
+async function follow(id, fwd, max = 400) {
+  const P = fwd ? PTS[id] : PTS[id].slice().reverse(); if (!fwd) await ev(() => { const T = window.__TC3D, v = T.api('player').vehicle(), q = T.api('player').position(); T.api('vehicles').teleport(v, { x: q.x, z: q.z, heading: q.heading + Math.PI }); });
+  return ev(([P, max]) => { const T = window.__TC3D, A = T.api('player'); let gone = 0, last = A.position(), still = 0; const st0 = T.api('missions').active();
+    for (let i = 0; i < 500; i++) { const p = A.position(); gone += Math.hypot(p.x - last.x, p.z - last.z); still = Math.hypot(p.x - last.x, p.z - last.z) < 0.03 ? still + 1 : 0; last = p; let b = 0, bd = 1e9; P.forEach((q, k) => { const d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d < bd) { bd = d; b = k; } }); if (gone > max || still > 60 || b >= P.length - 3) break; const g = window.__st7 && window.__st7.debug(); if (max < 100 && g && g.n === 2 && !g.clean && Math.hypot(p.x - g.next.x, p.z - g.next.z) < 11) break;
+      const t = P[Math.min(P.length - 1, b + 3)], a = Math.atan2(t[0] - p.x, -(t[1] - p.z)) - p.heading, e = Math.atan2(Math.sin(a), Math.cos(a)); window.__k.set({ up: p.kmh < (Math.abs(e) > 0.4 ? 16 : 30), down: p.kmh > 36, right: e > 0.05, left: e < -0.05 }); T.stepOnly(4); }
+    window.__k.set({ down: true }); T.stepOnly(max > 100 ? 40 : 1); window.__k.set({}); return { gone, step: st0 && st0.stepId }; }, [P, max]);
+}
 async function drive(s) {
   const t = s.a.target, D = Math.hypot(t.x - s.p.x, t.z - s.p.z);
   if (s.vid && D > 75 && !has('drive')) { // קיצור: 60 מ' לפני היעד, על הכביש
@@ -86,7 +115,7 @@ async function drive(s) {
   await walk(t, Math.max(0.7, (t.radius || 1) * 0.6)); await run(6);
 }
 async function mission(id, i) {
-  await ev(([id, i]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) { P.exit(true); } const c = { m37: [2100, 70], m38: [2100, 70], m41: [1290, 1905] }[id]; const v = T.api('vehicles').spawn('sedan', { x: c[0], z: c[1], heading: 0 }, { driver: 'none' }); P.teleport(c[0] + 3, c[1], 0); T.stepOnly(30); if (v) P.enter(v); T.stepOnly(60); M.start(id, { force: true, cut: true, from: i }); }, [id, i]);
+  await ev(([id, i]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) { P.exit(true); } const c = { m37: [1692, -723], m38: [1512, -951], m41: [1290, 1905] }[id]; const v = T.api('vehicles').spawn('sedan', { x: c[0], z: c[1], heading: 0 }, { driver: 'none' }); P.teleport(c[0] + 3, c[1], 0); T.stepOnly(30); if (v) P.enter(v); T.stepOnly(60); M.start(id, { force: true, cut: true, from: i }); }, [id, i]);
   await run(10); let last = '', lastP = '', guard = 0, same = 0, badN = 0; const badBy = {}, idleBy = {}, steps = new Set(), loads = [], loaded = new Set(); let ticks = 0;
   while (guard++ < 6000) {
     const s = await st(); if (!s.a) break;

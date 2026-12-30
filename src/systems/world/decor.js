@@ -8,7 +8,7 @@
 //   [bx*SB, (bx+1)*SB) (הצבע ליניארי). נקרא פעם אחת לבלוק של 128 מ', עד 2 בלוקים בפריים — עד ~2 מ"ש.
 // סוג צפוף (חיטה, ירק, כרם, מטע) מוגדר פעמיים-שלוש עם r שונה ואותה גאומטריה: מקרוב כל השורות, ומרחוק הן מתדללות
 // בהדרגה — כך המכסה של low (‏420 חתיכות) מספיקה, ואין "קו" שבו השדה נגמר.
-import { inNorth, northField, LAKE } from '../../shared/north.js';
+import { inNorth, northField, northLevel } from '../../shared/north.js';
 import * as THREE from 'three';
 import { Builder, CELL, cellUV, UV_BLOOM } from './trees.js';
 import { heightAt, isWater, coastSigned, noise2 } from '../../shared/terrain.js';
@@ -535,7 +535,7 @@ export function createDecor({ world, masks, hash, groundY }) {
       if (sand) { continue; }
       if (riv > 0.25 || coast > 0.55) {
         if (isWater(x, z)) continue;
-        const h = heightAt(x, z) - (z < 0 ? LAKE.y - 0.3 : 0); // מעל פני המים שלידם
+        const h = heightAt(x, z) - (z < 0 ? northLevel(x, z) - 0.3 : 0); // מעל פני המים שלידם
         if (riv > 0.25) { bank(x, z, h, gi, gj, h3, h4, rot, lawn, put); continue; }
         if (h < 2.4) { shore(x, z, h, gi, gj, h3, h4, rot, put); continue; }
       }

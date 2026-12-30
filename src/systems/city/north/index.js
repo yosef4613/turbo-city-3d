@@ -1,15 +1,16 @@
 // הצפון בעיר (r8-north): המבנים הקבועים (build.js), פני האגם (water.js), והמשקפות של מצפה הרכס.
 // מחוץ לצפון: האגם מוסתר לפי מרחק, והשאר באריחי העיר — אפס עלות בכיכר.
 import { LAKE, LOOK } from '../../../shared/north.js';
+import { WATER } from '../../../shared/north8.js';
 
 const LAKE_R = 1500; // מ' — מהמצפה ומהדרך רואים את האגם מרחוק
 
 export async function withNorth(lm, { world, env, ctx }) {
   if (!lm || !world.north) return lm;
   const done = lm.done || (lm.done = new Set());
-  const [{ buildNorthStatic }, { createLake }] = await Promise.all([import('./build.js'), import('./water.js')]); // קובץ משלהם (vite.config.js: north-site)
-  const stat = buildNorthStatic(env), lake = createLake();
-  env.extra.push(lake); done.add('north');
+  const [{ buildNorthStatic }, { createLake, createLake8 }] = await Promise.all([import('./build.js'), import('./water.js')]); // קובץ משלהם (vite.config.js: north-site)
+  const stat = buildNorthStatic(env), lake = createLake(), lake8 = createLake8();
+  env.extra.push(lake, lake8); done.add('north');
   const call = (id, fn, ...a) => { try { const s = ctx.api(id); return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
 
   // ---------- המשקפת: F — מביטים, חצים/WASD — מכוונים, F או E — מסיימים ----------
@@ -36,6 +37,7 @@ export async function withNorth(lm, { world, env, ctx }) {
   lm.frame = function (night, t, cam, ...rest) {
     if (pf) pf.call(lm, night, t, cam, ...rest);
     if (cam) lake.visible = Math.hypot(cam.x - LAKE.x, cam.z - LAKE.z) < LAKE_R && cam.z < 420;
+    if (cam) lake8.visible = Math.hypot(cam.x - WATER.x, cam.z - WATER.z) < 700; // מוקף גבעות: מרחוק לא רואים אותו
     if (sc) { const c = Math.cos(sc.pitch); call('render', 'setCameraOverride', { x: sc.x, y: sc.y, z: sc.z, lx: sc.x + Math.sin(sc.yaw) * c * 10, ly: sc.y + Math.sin(sc.pitch) * 10, lz: sc.z - Math.cos(sc.yaw) * c * 10, fov: 17 }); }
   };
   lm.north = { info: () => ({ ...stat, lake: lake.visible, tris: lake.geometry.attributes.position.count / 3, scope: !!sc }), look: (i = 0) => look(LOOK.scopes[i]), end };

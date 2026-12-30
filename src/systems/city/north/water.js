@@ -5,8 +5,19 @@ import * as THREE from 'three';
 import { lakeMaterial } from '../parks/water.js';
 import { swan, duck } from '../parks/birds.js';
 import { LAKE, NPIER, lakeEdge, lakeRing } from '../../../shared/north.js';
+import { WATER, ring8 } from '../../../shared/north8.js';
 
 const TAU = Math.PI * 2;
+/** האגם הצר של כפר הנשר (r8-ch8): אותו חומר, בלי ציפורים ובלי נופר */
+export function createLake8() {
+  const P = [], CO = [], wy = WATER.y, N = 64, lv = [[-1.2, 1], [1, 0.95], [4, 0.62], [9, 0.25], [15, 0.05]], R = lv.map(([d]) => ring8(N, -d)), v = (p, s) => { P.push(p[0], 0, p[1]); CO.push(s, 0, 0); };
+  for (let i = 0; i < N; i++) { const j = (i + 1) % N; for (let k = 0; k + 1 < lv.length; k++) { const a = R[k][i], b = R[k][j], c = R[k + 1][j], d = R[k + 1][i], s = lv[k][1], t = lv[k + 1][1]; v(a, s); v(b, s); v(c, t); v(a, s); v(c, t); v(d, t); } }
+  // האמצע: האליפסה ארוכה, ולכן רצועה בין שני הצדדים (i מול N-i)
+  const I = R[lv.length - 1]; for (let i = 0; i < N / 2; i++) { const a = I[i], b = I[i + 1], c = I[(N - i - 1) % N], d = I[(N - i) % N]; v(a, 0.05); v(b, 0.05); v(c, 0.05); v(a, 0.05); v(c, 0.05); v(d, 0.05); }
+  const n = P.length / 3, g = new THREE.BufferGeometry(), f = (a, k) => new THREE.Float32BufferAttribute(a, k); g.setAttribute('position', f(P, 3)); g.setAttribute('aCol', f(CO, 3)); g.setAttribute('aA', f(new Float32Array(n * 4), 4)); g.setAttribute('aM', f(new Float32Array(n), 1)); g.setAttribute('aN', new THREE.BufferAttribute(new Int8Array(n * 4), 4, true));
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(WATER.x, 0, WATER.z), 135); g.boundingBox = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(WATER.x, 0, WATER.z), new THREE.Vector3(280, 2, 70));
+  const m = new THREE.Mesh(g, lakeMaterial()); m.name = 'city-north-lake8'; m.position.y = wy; m.updateMatrix(); m.matrixAutoUpdate = false; m.visible = false; m.userData.tcShadowSet = true; m.castShadow = m.receiveShadow = false; return m;
+}
 export function createLake() {
   const P = [], CO = [], A = [], M = [], B = [], wy = LAKE.y, O4 = [0, 0, 0, 0];
   const v = (x, y, z, c, a, m) => { P.push(x, y - wy, z); CO.push(c[0], c[1], c[2]); A.push(a[0], a[1], a[2], a[3]); M.push(m); };
