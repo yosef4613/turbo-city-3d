@@ -1574,7 +1574,7 @@ export function createEngine(ctx, story, acts) {
       exitStep(false);
       M = null;
       if (reason === 'abort' && lapse) { const L = lapse; lapse = null; api('core').setTime(L.from, L.day); } // הופסקה כשהשעון רץ אליה — חוזר למקומו
-      comms.cancel(def.id);
+      comms.cancel(def.id, reason === 'abort');
       npcStop();
       // רכב משימה הרוס שהשחקן לא בתוכו — מסולק (בניסיון החוזר נוצר חדש ושלם)
       if (reason === 'wrecked') { const pv = readPos().vid; for (const vid of missionVids(m)) { const v = vehicle(vid); if (v && vid !== pv && (Number(v.damage) || 0) >= 0.999) { api('vehicles').despawn(vid); m.touched.delete(vid); } } }

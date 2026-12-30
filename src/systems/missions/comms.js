@@ -107,7 +107,12 @@ export function createComms(env) {
     if (g.arrivedAt != null) return;
     g.arrivedAt = t;
     g.until = Infinity;
-    g.rest = g.rest.filter((l) => l.keep);
+    // r8: שיחת טלפון שכבר התחילה לא נחתכת כשמגיעים: היא "זנב" — ממשיכה עד הסוף, ולא מעכבת את השלב (busy). רק מי שצריך לדבר עכשיו
+    // (שורה של השלב הבא, סצנה) קוטע אותה, ואחרי המשפט הנוכחי. שיחה אחרת: אם נשאלה שאלה, שומעים גם את התשובה
+    const live = g.started || (cur && cur.g === g), ask = cur && cur.g === g ? cur.line : g.prev;
+    if (g.kind === 'call' && live && !g.urgent) { g.rest = g.rest.filter((l) => l.keep || !l.optional); g.tail = g.rest.length > 0; }
+    else if (live && !g.urgent && g.rest.length && ask && /\?["”]?\s*$/.test(ask.text || '')) g.rest = g.rest.filter((l, i) => !i || l.keep);
+    else g.rest = g.rest.filter((l) => l.keep);
     if (!g.rest.length && !(cur && cur.g === g)) finishGroup(g);
   }
 
@@ -156,6 +161,7 @@ export function createComms(env) {
     let voiceId = null;
     let left = readTime(line.text);
     g.started = true;
+    if (g.tail && !line.keep) g.free = true; // מכאן השיחה כבר לא מחזיקה את השלב
     if (kind === 'call') onLine = { who: other(line) ? who : onLine && onLine.who, t };
     if (g.react) lastReact = t;
     if (kind === 'msg') {
@@ -244,6 +250,7 @@ export function createComms(env) {
     if (env.fast) return false;
     if (reason === 'crash') calmUntil = t + TRAVEL.calm;
     if (!cur || !cur.g.travel || cur.g.arrivedAt != null || cur.g.kind === 'msg' || cur.g.kind === 'ticker') return false;
+    if (reason === 'police' && cur.g.kind === 'call') return false; // ניידת שהופיעה לא מנתקת טלפון
     if (t - lastCut < TRAVEL.cutEvery) return false;
     calmUntil = t + TRAVEL.calm;
     lastCut = t;
@@ -272,7 +279,13 @@ export function createComms(env) {
     return (head && head.travel && queue.find((g) => g.urgent)) || head || null;
   }
 
+  // מישהו צריך לדבר עכשיו: השיחה שנגררה מהנסיעה מפנה את התור (חוץ משורות keep)
+  function dropTails() {
+    for (const g of queue.slice()) if (g.tail && !(cur && cur.g === g)) { g.tail = false; g.rest = g.rest.filter((l) => l.keep); if (!g.rest.length) finishGroup(g); }
+  }
+  const othersTalk = () => { const A = env.api('audio'); return !!(A && typeof A.speaking === 'function' && A.speaking()); };
   function advance() {
+    if (queue.length > 1 && queue[0].tail && queue.some((q) => !q.travel && !q.urgent && q.kind !== 'ticker')) dropTails();
     const g = nextGroupUp();
     if (!g) return;
     if (newCall(g) && t - onLine.t < CALL_GAP) return; // השיחה הקודמת עוד על המסך
@@ -333,7 +346,10 @@ export function createComms(env) {
     react,
     arrive,
     interrupt,
-    cancel(owner) {
+    // soft (השחקן עבר לפעילות אחרת): מי שבטלפון מסיים את המשפט, ולא נקטע באמצע מילה
+    cancel(owner, soft) {
+      const g = soft && !env.fast && cur && cur.g.owner === owner && cur.g.kind === 'call' ? cur.g : null;
+      if (g) { g.rest = []; g.onDone = null; g.owner = ''; g.tail = false; if (g.arrivedAt == null) g.arrivedAt = t; }
       for (let i = queue.length - 1; i >= 0; i--) if (queue[i].owner === owner) queue.splice(i, 1);
       if (cur && cur.g.owner === owner) stopCur(LINE_GAP, owner === 'crew' ? 'sentence' : 'word'); // הצוות מסיים את המשפט
     },
@@ -358,7 +374,7 @@ export function createComms(env) {
       }
     },
     // אחרי ההגעה לא מחכים לשורות הנסיעה יותר מ-6 שניות (מה שעוד נשמע — נגמר; הקולות עצמם בתור אחד ב-audio)
-    busy: (owner) => (owner == null ? queue.length > 0 : queue.some((g) => g.owner === owner && !(g.arrivedAt != null && t - g.arrivedAt > TRAVEL.arriveMax))),
+    busy: (owner) => (owner == null ? queue.length > 0 : queue.some((g) => g.owner === owner && !g.free && !(g.arrivedAt != null && t - g.arrivedAt > TRAVEL.arriveMax))),
     pending: () => queue.reduce((n, g) => n + g.rest.length, 0) + (cur ? 1 : 0),
     current: () => (cur ? { id: cur.line.id, char: cur.line.char, kind: cur.g.kind } : null),
     tick(dt) {
@@ -374,6 +390,7 @@ export function createComms(env) {
         silent += dt;
         if (gapLeft > 0) gapLeft -= dt;
         else if (queue.length && !(env.hold && env.hold())) advance();
+        else if (queue.length && queue[0].tail && othersTalk()) dropTails(); // בסצנה כבר מדברים: השיחה הישנה לא חוזרת אחריה
       }
       if (toastGap > 0) toastGap -= dt;
       else if (toasts.length) {
