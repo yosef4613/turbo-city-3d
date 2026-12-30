@@ -81,6 +81,7 @@ export function createHelp(U, env) {
     else if (e.open === 'phone') { s.ctx = 'phone'; s.place = !!e.placeOpen || e.wide; }
     else if (e.choice) s.ctx = 'choice';
     else if (api('home', 'inside')) s.ctx = 'home';
+    else if (api('farm', 'riding')) s.ctx = 'cart'; // העגלה של החווה (r8-herd)
     else if (inRoom()) { s.ctx = 'room'; s.place = U.placeNear ? U.placeNear() : null; } // r4-inside-civic: בתוך מבנה אין רכב להיכנס אליו
     else {
       const act = api('missions', 'active');

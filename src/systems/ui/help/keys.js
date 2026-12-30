@@ -108,6 +108,9 @@ export function barFor(s) {
       add('F', 'המשפט הבא', true);
       if (s.inCar) add('W A S D', 'הנהיגה ממשיכה');
       break;
+    case 'cart': // נוסעים בעגלה בחווה
+      add('W A S D', 'לנהוג בעגלה'); add('E', 'לרדת מהעגלה', true); add('עכבר', 'להסתכל מסביב');
+      break;
     case 'home':
       add('W A S D', 'הליכה — גם פנימה והחוצה, דרך הדלת'); add('F', 'פעולה: לישון, מדרגות, מקרר…', true);
       break;

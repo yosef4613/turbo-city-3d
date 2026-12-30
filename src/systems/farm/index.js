@@ -304,6 +304,7 @@ export default function create() {
     // לבדיקות: קידום הזמן של החווה, והמצב הפנימי
     site: () => (site && !site.dead ? site : null),
     herd: () => herd,
+    riding: () => !!(herd && herd.cart.riding()), // נוסעים עכשיו בעגלה
     herdTodo: () => (herd ? herd.todo() : []), // לאפליקציה: מה מחכה לטיפול
     grow(sec = 600) { R.tick(sec); herd.tick(sec); return R.S.clock; },
     // לצילומים ולבדיקות: כל החלקות בשלב k (1–4), כל חלקה עם הגידול שלה

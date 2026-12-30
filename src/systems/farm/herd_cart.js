@@ -122,6 +122,7 @@ export function createCart({ ctx, call, herd, mat, P, site, prompt, toast, sound
     for (const a of rules.S.list) if ((a.kind === 'horse' || a.kind === 'donkey') && a.id !== yoke) cards.push({ label: herd.nameOf(a), item: { name: herd.nameOf(a), verb: 'לרתום', note: (a.kind === 'horse' ? 'סוס' : 'חמור') + (rules.brushed(a) ? ' · מוברש ומהיר' : ''), art: { draw: (cv) => photo.draw(a.kind, a.i, cv) } }, run: () => harness(a.id) });
     menu = { id: 'farm-cart:' + ++n, cards }; call('ui', 'choice', menu.id, yoke ? 'העגלה' : 'את מי רותמים לעגלה?', cards.map((c, i) => ({ id: i, label: c.label, item: c.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'side' });
   }
+  ctx.on('mission:started', () => { if (ride) off(true); });
   ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const c = menu.cards[e.choice]; menu = null; if (c) c.run(); });
   return {
     mesh, C, geo: () => geos[''], nearCart, describe, step, frame, mount, off, harness, release, riding: () => !!ride, yoked: () => yoke, coming: () => !!come,
