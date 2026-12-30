@@ -82,6 +82,38 @@ const ST = {
   moto: { ar: 0.74 }, // אופנוע/קטנוע: makeMoto
   tractor: { ar: 0.6 }, // טרקטור (r5-farm): makeTractor
 };
+// ---------- החישוקים של המוסך (r8-tuning, tune.js) ----------
+// הסגנון "c:<חישוק>:<גימור>:<הסגנון של המפעל>:<רמת הצמיגים>" — שמונת החישוקים של המשחק הישן בששה גימורים, על הצמיג של הדגם עצמו
+// (שטח נשאר שטח). בלי <חישוק> — החישוק של המפעל, עם הצמיגים ששודרגו. face — הפנים, side — הדפנות, bev — השיפוע, lip — השפה
+const FINISH = {
+  silver: { face: FIN.silver, side: FIN.silverD, bev: FIN.mach, lip: FIN.mach },
+  black: { face: M('#1b1d20', 0.35, 0.26), side: M('#0c0d0f', 0.3, 0.4), bev: M('#4a4f56', 0.7, 0.3), lip: M('#24272b', 0.45, 0.28) },
+  graphite: { face: M('#5d646c', 0.75, 0.32), side: M('#23262a', 0.6, 0.42), bev: M('#a2a9b1', 0.85, 0.28), lip: M('#878e96', 0.8, 0.28) },
+  bronze: { face: M('#8a5a2c', 0.75, 0.32), side: M('#3d2612', 0.6, 0.45), bev: M('#c08a4c', 0.85, 0.28), lip: M('#a06a34', 0.8, 0.28) },
+  gold: { face: M('#d3a02c', 0.8, 0.27), side: M('#5e4310', 0.6, 0.42), bev: M('#f3d27a', 0.9, 0.24), lip: M('#e2e6ea', 0.85, 0.25) },
+  white: { face: M('#eeeeea', 0.05, 0.32), side: M('#8f9296', 0.05, 0.45), bev: M('#ffffff', 0.05, 0.3), lip: M('#eeeeea', 0.05, 0.32) },
+};
+const RIMS = {
+  five: { sp: { n: 5, kind: 'single', wH: 0.17, wL: 0.23, dep: 0.27, th: 0.042, bw: 0.013, bd: 0.01, st: 2, pw: 1.5 }, hub: 0.34 },
+  mesh: { sp: { n: 9, kind: 'mesh', wH: 0.03, wL: 0.036, dep: 0.17, th: 0.024, st: 2, pw: 1.3 }, hub: 0.25 },
+  ten: { sp: { n: 10, kind: 'single', wH: 0.056, wL: 0.072, dep: 0.28, th: 0.036, st: 2, pw: 1.4 }, hub: 0.24 },
+  turbine: { sp: { n: 11, kind: 'swirl', wH: 0.045, wL: 0.105, dep: 0.2, th: 0.03, st: 3, pw: 1.4 }, hub: 0.27 },
+  star: { sp: { n: 5, kind: 'y', wH: 0.12, wL: 0.066, gap: 0.24, dep: 0.29, th: 0.038, st: 2, pw: 1.3 }, hub: 0.3 },
+  seven: { sp: { n: 7, kind: 'single', wH: 0.1, wL: 0.125, dep: 0.27, th: 0.038, bw: 0.009, bd: 0.008, st: 2, pw: 1.4 }, hub: 0.29 },
+  steel: { cover: 'steel' }, disc: { cover: 'disc' },
+};
+const specs = new Map();
+/** המפרט של סגנון (רגיל או של המוסך) */
+function specOf(sty) {
+  if (!sty.startsWith('c:')) return ST[sty];
+  let q = specs.get(sty); if (q) return q;
+  const [, id, fin, stock0, lv] = sty.split(':'), stock = ST[ALIAS[stock0] || stock0] || ST.alloy, F = FINISH[fin] || FINISH.silver, R = RIMS[id], at = stock.tyre === 'at', big = stock.tyre === 'truck';
+  q = { ...stock, grip: Number(lv) || 0 };
+  if (R) q = { ar: at ? 0.6 : big ? 0.66 : Math.max(stock.ar, 0.74), lip: at ? 0.72 : big ? 0.7 : 0.87, tyre: stock.tyre === 'classic' ? 'road' : stock.tyre, face: F.face, side: F.side, bev: F.bev, lipF: F.lip, cap: FIN.black, ring: F.bev, hubF: F.face, paint: F.face, disc: 0.84, lugs: at ? 6 : 5, grip: q.grip, ...R };
+  if (q.grip > 1 && q.tyre === 'road') q.tyre = 'sport';
+  specs.set(sty, q);
+  return q;
+}
 const ALIAS = { turbine: 'aero', mesh: 'multi', classic: 'steel' };
 // הצמיגים: te — קצה הסוליה (חלק מחצי הרוחב), gx/gw — מיקום החריצים ההיקפיים וחצי רוחבם, sq — כתף מרובעת, lugs — גושי שטח בכתף,
 // text — כיתוב בדופן (0 בלי, 1 אפור, 2 לבן)
@@ -355,6 +387,12 @@ function spokes(B, st, rimR, xl, xh, hubR, lv) {
     const phi = (k / n) * TAU;
     if (sp.kind === 'single') {
       spoke(B, ts(0, 1, steps).map((t) => mk(phi, t, rimR * (sp.wH + (sp.wL - sp.wH) * t))), o);
+    } else if (sp.kind === 'mesh') {
+      // רשת: שתי סדרות חישורים נטויות שמצטלבות (הסדרה השנייה עמוקה מעט יותר — בלי הבהוב בהצטלבות)
+      for (const sg of [-1, 1]) spoke(B, ts(0, 1, steps).map((t) => { const q = mk(phi + sg * (TAU / n) * (0.95 * t - 0.2), t, rimR * (sp.wH + (sp.wL - sp.wH) * t)); if (sg > 0) q.x -= 0.004; return q; }), o);
+    } else if (sp.kind === 'swirl') {
+      // טורבינה: להבים מעוקלים שנפתחים אל השפה
+      spoke(B, ts(0, 1, steps).map((t) => mk(phi + 0.62 * t * t + 0.1 * t, t, rimR * (sp.wH + (sp.wL - sp.wH) * t))), o);
     } else if (sp.kind === 'twin') {
       // זוג חישורים: צמודים בטבור, נפרדים אל השפה
       for (const sg of [-1, 1]) spoke(B, ts(0, 1, steps).map((t) => mk(phi + (sg * rimR * (0.065 + sp.gap * t)) / rAt(t), t, rimR * (sp.wH + (sp.wL - sp.wH) * t))), o);
@@ -397,8 +435,16 @@ function cover(B, st, r, rimR, xl, h, seg, lv) {
     else fan(B, xc, rIn * 0.2, 8, FIN.aeroL, 1);
     return;
   }
+  if (kind === 'disc') {
+    // דיסק כרום: צלחת קמורה מלוטשת עם מדרגה, 12 חריצי אוורור בשוליים ומכסה מרכזי (הגימור צובע את הצלחת; כסף — כרום)
+    const a = st.paint === FIN.silver ? MET.chrome : st.paint, x0 = xl - 0.008;
+    if (lv === 2) { lathe(B, [[rIn, x0], [rIn * 0.55, x0 + 0.02], [0, x0 + 0.03]], 10, [ao(a, 0.7, 1), a]); return; }
+    lathe(B, [[rIn, x0 - 0.004], [rIn * 0.9, x0 + 0.004], [rIn * 0.62, x0 + 0.012], [rIn * 0.58, x0 + 0.026], [rIn * 0.24, x0 + 0.034], [rIn * 0.21, x0 + 0.046], [0, x0 + 0.05]], lv === 0 ? seg + 4 : 12, [ao(a, 0.5, 1), a, ao(a, 0.55, 0.9), a, ao(a, 0.6, 1), a], new Set([2, 3, 4, 5]));
+    for (let k = 0; k < 12; k++) { const c = (k / 12) * TAU, r0 = rIn * 0.68, r1 = rIn * 0.86, X = (q) => x0 + 0.0125 - 0.0085 * ((q / rIn - 0.62) / 0.28); quadF(B, [P3(X(r0), r0, c - 0.05), P3(X(r0), r0, c + 0.05), P3(X(r1), r1, c + 0.075), P3(X(r1), r1, c - 0.075)], MET.hole, [1, 0, 0]); }
+    return;
+  }
   // פלדה מוטבעת: קיר עמוק מהשפה → טבעת (עם חורים) → מדרגה מורמת → אזור הטבור. הצל בפינות אפוי.
-  const paint = kind === 'steel' ? FIN.white : kind === 'van' ? FIN.steel : FIN.truck;
+  const paint = st.paint ? st.paint : kind === 'steel' ? FIN.white : kind === 'van' ? FIN.steel : FIN.truck;
   const big = kind === 'truck' || kind === 'bus';
   const xr = xl - (big ? 0.085 : 0.05); // עומק הטבעת
   const rr0 = rIn - 0.012, rr1 = rimR * (big ? 0.52 : 0.6);
@@ -460,10 +506,11 @@ function cover(B, st, r, rimR, xl, h, seg, lv) {
 
 // ---------- אופנוע / קטנוע: גלגל דו־צדדי ----------
 // צמיג בפרופיל עגול, חישוק (שפה משני הצדדים, תוף פנימי), 5 זוגות חישורים (קטנוע: 5 בודדים), טבור, ושני דיסקי בלם מחוררים
-function makeMoto(B, r, tw, lv) {
+function makeMoto(B, r, tw, lv, cs = null) { // cs — ['c', חישוק, גימור, …] של המוסך
   const h = tw / 2, big = tw > 0.15, rimR = r * (big ? 0.75 : 0.67), sw = r - rimR, lx = h * 0.66;
   const seg = lv === 0 ? 24 : lv === 1 ? 12 : 10;
-  const face = big ? FIN.graph : FIN.silver, side = big ? FIN.graphD : FIN.silverD, lipF = big ? FIN.mach : FIN.silver;
+  const cf = cs && cs[1] ? FINISH[cs[2]] || FINISH.silver : null, id = cf ? cs[1] : '';
+  const face = cf ? cf.face : big ? FIN.graph : FIN.silver, side = cf ? cf.side : big ? FIN.graphD : FIN.silverD, lipF = cf ? cf.lip : big ? FIN.mach : FIN.silver;
   const mir = (H) => [...H.map(([a, x]) => [a, -x]), ...H.slice().reverse()]; // פרופיל סימטרי מ-‎-x אל ‎+x
   if (lv === 2) {
     lathe(B, [[rimR, -lx], [r, -h * 0.5], [r, h * 0.5], [rimR, lx]], seg, [RUB.side, RUB.tread, RUB.side]);
@@ -481,11 +528,16 @@ function makeMoto(B, r, tw, lv) {
   if (lv === 0) lathe(B, [[rimR + 0.004, lx], [rl, lx + 0.004], [rl - 0.008, lx * 0.35], [rl - 0.008, -lx * 0.35], [rl, -lx - 0.004], [rimR + 0.004, -lx]], seg, [lipF, ao(side, 1.1, 0.5), sh(side, 0.45), ao(side, 0.5, 1.1), lipF], new Set([1, 4]));
   else lathe(B, [[rimR + 0.004, lx], [rl, lx + 0.004], [rl, -lx - 0.004], [rimR + 0.004, -lx]], seg, [lipF, sh(side, 0.7), lipF], new Set([1, 2]));
   const hubR = rimR * 0.25, hx = h * 0.42;
-  const n = 5;
-  for (let k = 0; k < n; k++) {
+  const n = id === 'ten' ? 10 : id === 'star' ? 3 : 5, wk = id === 'ten' ? 0.62 : id === 'star' ? 2.3 : id === 'five' ? 1.5 : 1;
+  if (cs && cs[4] > 1) for (const s of [1, -1]) { const a = M(cs[4] > 2 ? '#d8202a' : '#f2b705', 0, 0.55); lathe(B, s > 0 ? [[rimR + 0.012, lx + 0.003], [rimR + 0.004, lx + 0.004]] : [[rimR + 0.004, -lx - 0.004], [rimR + 0.012, -lx - 0.003]], seg, [a]); }
+  if (id === 'disc') for (const s of [1, -1]) { // דיסק מלא משני הצדדים
+    const a = cf === FINISH.silver ? MET.chrome : face, P = [[rl - 0.002, lx * 0.5], [rl * 0.7, lx * 0.5 + 0.012], [hubR, lx * 0.5 + 0.014]];
+    lathe(B, s > 0 ? P : P.map(([q, x]) => [q, -x]).reverse(), seg, [ao(a, 0.7, 1), a]);
+  }
+  for (let k = 0; k < (id === 'disc' ? 0 : n); k++) {
     const phi = (k / n) * TAU;
-    for (const sg of lv === 0 && big ? [-1, 1] : [0]) {
-      const w0 = big ? 0.013 : 0.02, w1 = big ? 0.011 : 0.017;
+    for (const sg of lv === 0 && big && (!id || id === 'five') ? [-1, 1] : [0]) {
+      const w0 = (big ? 0.013 : 0.02) * wk, w1 = (big ? 0.011 : 0.017) * wk;
       const sc = (t) => { const rho = hubR * 0.8 + (rl - 0.004 - hubR * 0.8) * t; return { phi: phi + (sg * (0.016 + 0.036 * t)) / rho, rho, x: 0.017 - 0.003 * t, w: w0 + (w1 - w0) * t }; };
       if (lv === 0) spoke(B, [sc(0), sc(0.5), sc(1)], { face, side, bev: face, th: 0.03, bw: 0, bd: 0, k0: 0.7, square: true });
       else { const a = sc(0), b = sc(1); a.w *= 1.5; b.w *= 1.5; for (const s of [1, -1]) { const X = (q, t) => P3(s * 0.017, q.rho, q.phi + t / q.rho); quadF(B, [X(a, -a.w), X(a, a.w), X(b, b.w), X(b, -b.w)], face, [s, 0, 0]); } }
@@ -592,15 +644,15 @@ function makeTractor(B, r, tw, lv) {
 // ---------- הקליפר (נייח — לא חלק מהגלגל המסתובב) ----------
 // calipers(B, info, style) — מוסיף לרשת הפרטים של הרכב (GeoBuilder) ארבעה קליפרים במקום הנכון מאחורי החישורים.
 // 20 משולשים לקליפר. רק בסגנונות עם חישורים; ספורט — אדום, השאר — אפור מתכת. info: r, tw, w, zF, zR (כמו ב-mkInfo).
-export function calipers(B, info, style) {
-  const sty = ALIAS[style] || style, st = ST[sty];
+export function calipers(B, info, style, lv = 0) { // lv — רמת הבלמים (המוסך): צבועים, ומרמה 2 גם גדולים יותר
+  const sty = ALIAS[style] || style, st = specOf(sty);
   if (!st || !st.sp || info.tw <= 0.18) return;
   const { r, tw } = info, h = tw / 2, rimR = r * st.ar, xh = h * st.lip - rimR * st.sp.dep;
   const xw = info.w / 2 - h; // מרכז הגלגל (לפני fl; הקורא יכול לתת info.xw)
-  const a = sty === 'sport' ? M('#c4161c', 0.1, 0.32) : M('#74797f', 0.7, 0.4);
-  const r1 = rimR - 0.022, r0 = rimR * 0.46, x1 = xh - 0.024, x0 = xh - 0.075;
+  const a = lv ? M(['#c4161c', '#f2b705', '#ff5a12'][lv - 1], 0.1, 0.3) : sty === 'sport' ? M('#c4161c', 0.1, 0.32) : M('#74797f', 0.7, 0.4);
+  const r1 = rimR - (lv > 1 ? 0.014 : 0.022), r0 = rimR * (lv > 1 ? 0.4 : 0.46), x1 = xh - 0.024, x0 = xh - 0.075;
   for (const [z, dir] of [[info.zF, 1], [info.zR, 1]]) for (const s of [-1, 1]) {
-    const cx = s * (info.xw || xw), aa = dir * 0.62, al = 0.5;
+    const cx = s * (info.xw || xw), aa = dir * 0.62, al = lv > 1 ? 0.62 : 0.5;
     const p = (x, rho, t) => { const q = P3(x, rho, aa + t); return [cx + s * q[0], r + q[1], z + q[2]]; };
     const c = [cx, r + 0.8 * rimR * Math.cos(aa), z + 0.8 * rimR * Math.sin(aa)];
     const cells = [-al, 0, al], lt = a, dk = sh(a, 0.5);
@@ -623,13 +675,19 @@ function make(r, tw, sty, lv) {
   if (sty === 'moto') makeMoto(B, r, tw, lv);
   else if (sty === 'bicycle') makeBicycle(B, r, tw, lv);
   else if (sty === 'tractor') makeTractor(B, r, tw, lv);
+  else if (tw <= 0.18) makeMoto(B, r, tw, lv, sty.split(':'));
   else makeCar(B, r, tw, sty, lv);
   const g = B.build('detail');
   g.userData.tcLv = lv;
   return g;
 }
+// צמיגי ספורט / מסלול (שדרוג האחיזה): פס צבע דק מסביב לדופן — צהוב ברמה 2, אדום ברמה 3
+function gripRing(B, r, rimR, h, g, seg) {
+  const a = M(g > 2 ? '#d8202a' : '#f2b705', 0, 0.55), sw = r - rimR, r0 = rimR + sw * 0.6, r1 = rimR + sw * 0.74;
+  lathe(B, [[r1, h * 0.985 + 0.004], [r0, h + 0.005]], seg, [a]);
+}
 function makeCar(B, r, tw, sty, lv) {
-  const st = ST[sty], T = TY[st.tyre];
+  const st = specOf(sty), T = TY[st.tyre];
   const h = tw / 2;
   const rimR = r * st.ar;
   const xl = h * st.lip; // פני השפה
@@ -638,6 +696,7 @@ function makeCar(B, r, tw, sty, lv) {
   const seg0 = T.lugs ? 18 : big || st.cover === 'van' ? 20 : 24, segT = T.lugs ? 18 : 22;
   const seg = lv === 0 ? seg0 : lv === 1 ? 12 : 10;
   tyre(B, r, rimR, h, xl, T, lv === 0 ? segT : seg, lv);
+  if (st.grip > 1 && lv < 2) gripRing(B, r, rimR, h, st.grip, lv === 0 ? 24 : 12);
   rimLathe(B, rimR, xl, h, st.lipF, seg, lv, st.lock ? 0.024 : 0.012);
   if (st.cover) { if (lv === 0) backPlate(B, rimR, r - rimR, h); cover(B, st, r, rimR, xl, h, lv === 0 ? seg0 : 12, lv); return; }
   // הטבור שקוע בעומק הקעירות; האומים על פני הטבור
@@ -665,8 +724,8 @@ function makeCar(B, r, tw, sty, lv) {
 export function buildWheel(r, tw, style, lod, info) {
   void info; // הגאומטריה תלויה רק ב-(r, tw, style, lod) — היא משותפת בין דגמים
   let sty = ALIAS[style] || style;
-  if (!ST[sty]) sty = 'alloy';
-  if (tw <= 0.18 && sty !== 'bicycle') sty = 'moto'; // צמיג צר — דו־גלגלי (רואים את הגלגל משני הצדדים)
+  if (!sty.startsWith('c:') && !ST[sty]) sty = 'alloy';
+  if (tw <= 0.18 && sty !== 'bicycle' && !sty.startsWith('c:')) sty = 'moto'; // צמיג צר — דו־גלגלי (רואים את הגלגל משני הצדדים)
   const lv = !lod ? 0 : lod === 1 ? 1 : 2;
   if (lv === 2) return make(r, tw, sty, 2);
   const key = `${r.toFixed(4)}:${tw}:${sty}`;

@@ -299,7 +299,9 @@ export function createMarkers3d(heightAt) {
         icon.material.color.set(color);
         icon.position.y = 3.4 + Math.sin(t * 2) * 0.25;
         icon.rotation.y = t * 1.4;
-        const s = Math.max(1, d / 60);
+        // ממש ליד המצלמה (תא המטען, 5 מ') — קטן ונמוך: בגודל מלא הוא כיסה חצי מסך
+        const s = d < 16 ? Math.max(0.22, d / 32) : d < 32 ? 0.5 + (d - 16) / 32 : Math.max(1, d / 60);
+        if (d < 16) icon.position.y -= 1.1 * (1 - d / 16);
         icon.scale.setScalar(Math.min(s, 6));
       }
     };

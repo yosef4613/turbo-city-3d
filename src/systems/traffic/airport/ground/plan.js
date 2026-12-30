@@ -100,7 +100,8 @@ export function planFor(s, type, oz, C) {
     const hold = { x: ox + S.R + 0.2, z: oz + S.fh, y: S.sill - 0.2 };  // לאן המזוודות עולות (ביד)
     // פריקה 20–130, העמסה 230–370 (לפי NB; בסוגים אחרים — יחסית לעמידה)
     const k = S.dwell / 400;
-    svc.unload = { kind: 'train', at: 20, end: Math.round(130 * Math.min(1, k)), pos, hand, hold,
+    // wait — איפה השחקן מחכה למטוס שעוד בדרך: במסדרון שמחוץ לכנף (על העמדה עצמה המטוס עצר לפניו ולא נכנס)
+    svc.unload = { kind: 'train', wait: { x: ox + xc, z: oz + zfr, h: 0 }, at: 20, end: Math.round(130 * Math.min(1, k)), pos, hand, hold,
       arrive: arrive(fromGate(xc)), leave: [{ pts: out(door), r: 5 }], toDoor: true };
     svc.load = { kind: 'train', at: Math.round(S.dwell - 170 * Math.min(1, k)), end: S.dwell - 30, pos, hand, hold,
       arrive: arrive(doorIn), leave: [{ pts: out(toGate(xc).slice(1)), r: 5 }], fromDoor: true };
@@ -115,7 +116,7 @@ export function planFor(s, type, oz, C) {
     const zr = Math.min(S.LE(xi), S.LE(xi + Lf)) - 1.9;
     const px = xi + 0.3, pz = S.LE(px) + Math.min(1.6, (S.TE(px) - S.LE(px)) * 0.4);
     // 100–170 בשרטוט; מוזז ל-135–205 כדי שלא ייפגש עם רכבת הפריקה שיוצאת דרך השורה הזאת
-    svc.fuel = { kind: 'fuel', at: 135, end: 205, scale: Lf / VEH.fuel.L, pos: { x: ox + cx, z: oz + zr, h: 1.5 * Math.PI },
+    svc.fuel = { kind: 'fuel', wait: { x: ox + xc, z: oz + zr + 9, h: 0 }, at: 135, end: 205, scale: Lf / VEH.fuel.L, pos: { x: ox + cx, z: oz + zr, h: 1.5 * Math.PI },
       arrive: { pts: [...fromGate(xc), w(xc, zr), w(cx, zr)], r: 5 },
       leave: [{ rev: true, pts: [w(cx, zr), w(xc, zr), w(xc, zr - 6)], r: 5 }, { pts: [w(xc, zr - 6), w(xc, tail), ...toGate(xc).slice(1)], r: 5 }],
       panel: { x: ox + px, z: oz + pz, y: Math.max(1.2, S.wingY(px) - 0.15) },

@@ -12,10 +12,12 @@ import { makeShape, stations, loft, surf, meshField } from './body.js';
 import { buildWheel, calipers } from './mesh_wheel.js';
 import { TYPES, mkInfo } from './specs.js';
 import { buildCabin } from './mesh_cabin.js';
-import { truckSigns, liveryBands, carTrim, truckBack, truckBackLod, lodTrim, doorLayout, glassZones, frontDoor } from './trim.js';
+import { truckSigns, liveryBands, carTrim, truckBack, truckBackLod, lodTrim, doorLayout, glassZones, frontDoor, patch, edgeOf } from './trim.js';
 import { buildMoto } from './mesh_moto.js';
 import { buildTractor } from './mesh_tractor.js';
 import { heavyCab, cabGaps } from './trim_trucks.js';
+import { tuneParts } from './mesh_tune.js';
+import { LAMP_LOOK } from './tune.js';
 
 export { buildWheel, LG, LIGHT_COLORS, surf, roundRectShape, frontDoor };
 
@@ -187,6 +189,7 @@ function skin(S, info, B, lod, extraSt) {
 const CACHE = new Map();
 export function buildCar(info, lod = false) {
   const level = lod === true ? 2 : lod === false || lod == null ? 0 : Math.max(0, Math.min(2, lod | 0));
+  if (info.tune) return buildCarNow(info, level); // רכב עם שדרוגים (tune.js · styled): שלו בלבד, בלי המטמון המשותף
   const key = info.id + ':' + level;
   const hit = CACHE.get(key);
   if (hit) return hit;
@@ -256,6 +259,7 @@ setL1Provider((type) => {
 const CAPS = [[20000, 3600, 11000, 2400], [5600, 700, 64, 300], [2400, 300, 16, 120]];
 const builders = (level) => { const c = CAPS[level]; return { shell: new GeoBuilder(c[0]), glass: new GeoBuilder(c[1]), detail: new GeoBuilder(c[2]), lights: new GeoBuilder(c[3]) }; };
 
+const TRIM = { patch, edgeOf };
 function buildLevel(info, level) {
   const B = builders(level);
   const glows = [];
@@ -275,7 +279,7 @@ function buildLevel(info, level) {
     const g0 = glows.length;
     skin(Sc, cab, sub, level, dm.cabWin ? [dm.cabWin] : undefined);
     if (ds.cab) heavyCab(Sc, cab, sub, glows, surf(Sc), level);
-    if (level === 0) { carTrim(Sc, cab, sub, glows, surf(Sc), 0); buildCabin(Sc, cab, sub); } else lodTrim(Sc, cab, sub, glows, level);
+    if (level === 0) { carTrim(Sc, cab, sub, glows, surf(Sc), 0); buildCabin(Sc, cab, sub); tuneParts(Sc, cab, sub, glows, surf(Sc), TRIM); } else lodTrim(Sc, cab, sub, glows, level);
     for (const k of Object.keys(sub)) sub[k].translate(0, 0, offZ);
     for (let i = g0; i < glows.length; i++) glows[i].p[2] += offZ;
     if (glows.ex) for (const e of glows.ex) e[2] += offZ;
@@ -290,6 +294,7 @@ function buildLevel(info, level) {
     if (level === 0) {
       carTrim(S, info, B, glows, surf(S), 0);
       buildCabin(S, info, B);
+      tuneParts(S, info, B, glows, surf(S), TRIM);
     } else lodTrim(S, info, B, glows, level);
   }
   const r = dm.wd / 2;
@@ -297,7 +302,7 @@ function buildLevel(info, level) {
   const wheels = [];
   const hb = (info.tandem || 0) / 2; // סרן אחורי כפול (משאית מכולות)
   for (const [z, front] of hb ? [[info.zF, true], [info.zR - hb, false], [info.zR + hb, false]] : [[info.zF, true], [info.zR, false]]) for (const sx of [-1, 1]) wheels.push({ x: sx * wx, y: r, z, r, front, left: sx < 0 });
-  if (level === 0 && info.kind === 'car') calipers(B.detail, { ...info, xw: wx }, ds.rim || 'alloy');
+  if (level === 0 && info.kind === 'car') calipers(B.detail, { ...info, xw: wx }, ds.rim || 'alloy', info.tune && info.tune.pf ? info.tune.pf.b : 0);
   S.field = null; // רק לבנייה: הפונקציות שלו מחזיקות את כל מאגרי הבנייה (~1.3 מ"ב לדגם), ו-S נשאר במטמון
   const out = {
     shell: B.shell.build('paint'), glass: B.glass.build('plain'), detail: B.detail.build('detail'), lights: lightsGeo(B.lights),
@@ -371,9 +376,9 @@ export function buildFlame(ex0) {
 export function buildGlow(glows, info) {
   const P = [], CR = [], G = [], SZ = [], CL = [], FL = [], DR = [];
   const quad = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]];
-  const col = new THREE.Color();
+  const col = new THREE.Color(), lamp = (info && info.tune && LAMP_LOOK[info.tune.lamps] && LAMP_LOOK[info.tune.lamps].glow) || null; // פנסים צבעוניים של המוסך
   for (const g of glows) {
-    col.set(g.col);
+    col.set(lamp && g.g === LG.head ? lamp : g.col);
     for (const [cx, cy] of quad) {
       P.push(g.p[0], g.p[1], g.p[2]); CR.push(cx, cy); G.push(g.g); SZ.push(g.size); CL.push(col.r, col.g, col.b); FL.push(g.omni ? 2 : 0); DR.push(g.n[0], g.n[1], g.n[2]);
     }
@@ -382,7 +387,7 @@ export function buildGlow(glows, info) {
     const L = info.len, W = info.w, bike = info.form === 'bike'; // bike — הצל והאלומה לא נוטים איתו (materials.js · onRoad)
     // צל מגע (ראשון — מתחת לאלומות): הרכב "יושב" על הכביש גם ב-low ובצל
     for (const [cx, cy] of quad) { P.push(0, 0.03, 0); CR.push(cx, cy); G.push(0); SZ.push(1); CL.push(0, 0, 0); FL.push(bike ? 4 : 3); DR.push(W * (info.form === 'bike' ? 0.42 : 0.62), L * 0.545, 0); }
-    col.set('#fff0d8');
+    col.set(lamp || '#fff0d8');
     const len = info.kind === 'car' ? 16 : 18;
     for (const sx of [-0.28, 0.28]) {
       for (const [cx, cy] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) {

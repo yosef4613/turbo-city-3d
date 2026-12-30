@@ -655,7 +655,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     // תעלת הכניסה לנמל (נכנסים מזרחה: אדום משמאל — צפון, ירוק מימין — דרום)
     for (const x of [760, 860, 960, 1060]) { const zc = x < 1000 ? 2900 : 2880; buoys.push([x, zc - 48, 'red'], [x, zc + 48, 'green']); }
     // שני קצות שובר הגלים של המרינה, ומצוף צהוב בין הרציפים
-    for (const [x, z, c] of [[786, 1012, 'red'], [812, 1012, 'green'], [812, 1226, 'red'], [838, 1222, 'green'], [930, 1118, 'yellow'], [930, 1162, 'yellow']]) buoys.push([x, z, c]);
+    for (const [x, z, c] of [[786, 1012, 'red'], [812, 1012, 'green'], [803, 1206, 'red'], [803, 1220, 'green'], [930, 1118, 'yellow'], [930, 1162, 'yellow']]) buoys.push([x, z, c]);
     const B = buildMarinaQ(P, buoys.filter((b) => isWater(b[0], b[1])), rng, atlas || (atlas = shipAtlas()), (x, z, nx, nz, L, B) => { const d = L > 9 ? -1.7 : -1; for (const v of [-0.5, 0, 0.5]) for (const u of [-0.5, 0.5]) if (heightAt(x + nx * v * L - nz * u * B, z + nz * v * L + nx * u * B) > d) return false; return true; }, PIER_FISH);
     marina = new THREE.Mesh(B.body, marinaMat(uTime, false));
     marina.name = 'marina-boats';
@@ -688,7 +688,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     if (!wakes) return;
     for (let i = 0; i < ships.length; i++) {
       const sh = ships[i];
-      if (sh.phases[sh.ph].kind === 'away') continue;
+      if (sh.shut || sh.phases[sh.ph].kind === 'away') continue;
       if ((sh.vs || 0) > 0.6) wakes.feed(i, sh.x, sh.z, sh.h, sh.vs, sh.obj.userData.info.B / 2, sh.L);
     }
     try { const M = ctx.api('boats').moving() || []; for (let i = 0; i < M.length; i++) wakes.feed(M[i].id, M[i].x, M[i].z, M[i].h, M[i].v, M[i].B / 2, M[i].L); } catch { /* r5-boats: סירה עם סקיפר */ }
@@ -897,10 +897,12 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     fillPlanes() { for (const f of lazy) f(); lazy.length = 0; },
     rail: () => trains2,
     fleet: () => ships,
+    // סערה (m23): כלי השיט האלה לא יוצאים — לא מצוירים (גם לא בשכבה הרחוקה), לא חוסמים את הסירה ולא משאירים שובל
+    shut(names, on) { for (const sh of ships) if (names.includes(sh.name)) { sh.shut = !!on; if (on) sh.obj.visible = false; } },
     // האוניות במרחק ≤ r (מהדופן) — נוספות ל-out: {x,z,heading,len,w,v} — לסירה של השחקן האונייה היא קיר שזז (vehicles hitShips)
     shipsNear(x, z, r, out) {
       for (let i = 0; i < ships.length; i++) {
-        const sh = ships[i]; const ph = sh.phases[sh.ph]; if (ph.kind === 'away' || sh.hide) continue;
+        const sh = ships[i]; const ph = sh.phases[sh.ph]; if (ph.kind === 'away' || sh.hide || sh.shut) continue;
         const R = r + sh.L / 2; if (Math.abs(sh.x - x) > R || Math.abs(sh.z - z) > R) continue;
         const e = sh.near || (sh.near = { x: 0, z: 0, heading: 0, len: sh.L, w: sh.obj.userData.info.B, v: 0 });
         const v = (ph.astern ? -1 : 1) * (sh.vs || 0), go = v * fleetT; // הצי מתקדם פעם בכמה צעדים כשהוא רחוק

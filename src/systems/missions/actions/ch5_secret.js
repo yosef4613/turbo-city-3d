@@ -280,7 +280,7 @@ const GCAR = { x: 273, z: 2140 };
 const tower = (k) => {
   let L, gid = null, s3 = false, s4 = false, cellK = 0, open = false, hl = 0, hlT = 0, hold = 0;
   const lines = (...ids) => pick(k.s, ...ids);
-  const near = () => dist(k.pos(), L.A.standYosef) <= 1.7;
+  const near = () => dist(k.pos(), L.A.standYosef) <= 2.4;
   function look() {
     phase(k, 'look'); act(k, 'inspect', 'lighthouse_mech');
     k.lock(true); k.cinema(true); k.lightYosef(); face(k, L.A.standCell); k.pose('work');
@@ -506,9 +506,9 @@ const chaseStage = (k) => {
     sk = { u: 0, n: -1, a: { x: v.x, z: v.z, h: v.heading }, dh: wrap(O.stop.h - v.heading) };
     phase(k, 'skid'); k.lock(true); k.cinema(true); k.sound('skid'); if (!O.glow) O.glow = lamp; O.light(st.vid);
     const c = rel(O.B, 4.4, -0.6);
-    // המצלמה מלווה את המכונית במבט, מהרגע שהיא נכנסת לתמונה ועד שהיא עומדת לרוחב
+    // המצלמה מלווה את המכונית במבט בכל רגע, מהרגע שהיא נכנסת לתמונה ועד שהיא עומדת לרוחב (skidTick). קודם המבט זז בקצב משלו והמכונית יצאה מהתמונה
     const eye = { x: c.x, y: O.y + 1.5, z: c.z };
-    k.dolly(camAt(eye, { x: v.x, y: O.y + 0.8, z: v.z }, 44), camAt(eye, { x: O.stop.x, y: O.y + 0.75, z: O.stop.z }, 56), 1.7);
+    sk.eye = eye; k.P.cameraCut({ ...camAt(eye, { x: v.x, y: O.y + 0.8, z: v.z }, 44), duration: 9, then: 'hold', hard: true }); // חיתוך ישר: במעבר רך של שנייה ראו רק את החוף, וההחלקה כבר נגמרה
   }
   // עשן צמיגים
   function puff(x, z) {
@@ -531,6 +531,7 @@ const chaseStage = (k) => {
     const S = O.stop; sk.u = Math.min(1, sk.u + dt / 1.9);
     const e = 1 - (1 - sk.u) ** 2.2, x = sk.a.x + (S.x - sk.a.x) * e, z = sk.a.z + (S.z - sk.a.z) * e, h = sk.a.h + sk.dh * ease(clamp((sk.u - 0.12) / 0.8, 0, 1));
     k.V.teleport(st.vid, { x, z, heading: h }); k.V.setControls(st.vid, { brake: 1, handbrake: 1 });
+    if (!k.P.cameraMove || !k.P.cameraMove(sk.eye.x, sk.eye.y, sk.eye.z, x, O.y + 0.78, z, 44 + 12 * e)) k.cam({ ...camAt(sk.eye, { x, y: O.y + 0.78, z }, 44 + 12 * e), hold: true });
     const n = Math.floor(sk.u * 26);
     if (sk.u < 0.85 && n !== sk.n) { sk.n = n; const w = rel({ x, z, h }, n % 2 ? 0.8 : -0.8, -1.4); puff(w.x, w.z); }
     if (sk.u >= 1) { O.park(st.vid); k.after(1.1, () => { k.cam(null); k.cinema(false); k.lock(false); phase(k, 'arrive'); }); }
@@ -639,7 +640,7 @@ const block = (k) => {
           sheet.group.visible = true;
         }
       }
-      if (ph === 'walk' && !p.vid && dist(p, O.yosefAt) < 1.5 && !k.busy()) talk();
+      if (ph === 'walk' && !p.vid && (dist(p, O.yosefAt) < 1.8 || dist(p, O.alonAt) < 3) && !k.busy()) talk(); // גם מי שניגש לאלון עצמו
       if (mv) { mv.u = Math.min(1, mv.u + dt / 0.85); if (mv.u >= 1) { const f = mv.then; mv = null; f(); } }
       if (sheet.group.visible) place();
       return k.st.fin ? 'done' : 'hold';
@@ -769,13 +770,14 @@ const home = (k) => {
 const joinStage = (k) => {
   let S, C, j = -1, inT = -1, inR = -1, revT = -1, hop = false;
   const by = (...ids) => pick(k.s, ...ids);
-  const near = () => dist(k.pos(), S.yosefAt) <= 1.5;
+  const near = () => dist(k.pos(), S.yosefAt) <= 2.4;
   // החצי הראשון, ואז החצי השני — שתי תנועות
   // החצי השני ביד: A/D מסובבים אותו עד ששולי הקרע מתאימים, ואז הוא נצמד. מי שלא מסובב — אחרי 12 שנ' הוא מסתובב לשם לבד
   const FIT = { from: 0.95, max: 1.25, speed: 0.75, hit: 0.1, tip: 5, auto: 12 };
   let fit = null;
   function turn() {
-    phase(k, 'fit'); k.lock(true); k.lightYosef(); face(k, S.yosefAt); k.pose('work'); k.cam({ ...C.sheet, ...HOLD });
+    try { const u = k.E.api('ui'); if (u.closeBrief) u.closeBrief(); } catch { /* */ } // כרטיס המשימה (נסגר רק בנסיעה) כיסה את החצי הראשון
+    phase(k, 'fit'); k.lock(true); k.lightYosef(); face(k, S.yosefAt); k.pose('work'); k.cam({ ...C.fit, ...HOLD });
     S.sheet.right.visible = true; inR = 2; fit = { a: FIT.from, v: 0, t: 0, on: 0, side: 0 };
   }
   function fitTick(dt) {
@@ -802,7 +804,7 @@ const joinStage = (k) => {
   function read() {
     phase(k, 'read');
     k.dialogue(by('m25.02', 'm25.03', 'm25.04', 'm25.05', 'm25.06'), {
-      wide: C.wide, holdCam: true, shots: { 'm25.02': C.side, 'm25.03': C.phone, 'm25.04': C.sheet },
+      wide: C.wide, holdCam: true, shots: { 'm25.02': C.side, 'm25.03': C.phone, 'm25.04': C.read },
       onLine: (id) => {
         S.speak(id === 'm25.03');
         if (id === 'm25.04') revT = 0; else if (revT >= 0) { revT = -1; S.sheet.reveal(6); }
@@ -839,7 +841,10 @@ const joinStage = (k) => {
       night(k); clearFront(k); S = garageSet(k);
       const P = S.P;
       C = {
-        sheet: camAt(P(0, 0.2, S.top + 0.98), P(0, 0.055, S.top), 44), phone: camAt(P(0.38, 0.62, 1.22), P(0.76, -0.1, 0.96), 40),
+        sheet: camAt(P(0, 0.2, S.top + 0.98), P(0, 0.055, S.top), 44),
+        // fit — מסובבים את החצי: כל השטר בין לוחות המסך · read — כל השטר מעל הכתובית, גם החתימה והחותמת
+        fit: camAt(P(0.08, 0.17, S.top + 1.2), P(0.08, 0.025, S.top), 44), read: camAt(P(0, 0.42, S.top + 1.2), P(0, 0.2, S.top), 44),
+        phone: camAt(P(0.38, 0.62, 1.22), P(0.76, -0.1, 0.96), 40),
         wide: camAt(P(-1.45, 3.1, 1.95), P(0.15, -0.1, 1.12), 50), side: camAt(P(1.55, 1.5, 1.72), P(-0.7, -0.25, 1.22), 46), shuki: camAt(P(-0.45, 0.75, 1.62), P(1.62, 0.15, 1.6), 52),
       };
       ready(k, S, () => { S.cast(k); S.sheet.left.visible = S.sheet.right.visible = false; S.sheet.reveal(0); S.sheet.join(0); k.warmFaces(); });
@@ -947,12 +952,13 @@ const archive = (k) => {
     R = r; build();
     const mine = D, sc = k.group().parent, root = sc && sc.getObjectByName('rooms-archive');
     mine.steps.push(() => { mine.G.traverse((o) => o.layers.set(8)); if (root) root.add(mine.G); }); // 8 — שכבת הפנים (kit_run.js ROOMS_LAYER)
+    r.goal = { x: T.x, z: T.z + 0.95, storey: T.storey, label: 'שולחן העיון' };
     r.removeAction('archive_book'); r.removeAction('read');
-    r.addAction({ id: 'm25_stamps', room: 'hall', at: [T.x, T.z + 0.95], r: 1.7, text: 'להשוות את החותמות', when: () => k.st.phase === 'walk' && !mine.steps.length, run: compare });
+    r.addAction({ id: 'm25_stamps', room: 'hall', at: [T.x, T.z + 0.95], r: 2.2, text: 'להשוות את החותמות', when: () => k.st.phase === 'walk' && !mine.steps.length, run: compare });
     k.dirty();
   }
   function compare() {
-    phase(k, 'look'); act(k, 'inspect', 'stamp_compare'); R.locked = true; k.cinema(true); u = 0;
+    phase(k, 'look'); act(k, 'inspect', 'stamp_compare'); R.goal = null; R.locked = true; k.cinema(true); u = 0;
     R.walker.place(T.x, T.z + 0.98, 0, T.storey);
     // קודם שני המסמכים מלמעלה, ואז המצלמה צמודה לזכוכית: החותמת והסדק ממלאים את התמונה
     const all = over(0, -0.02, 1.1, 46), a = over(D.stampA.x - 0.02, D.stampA.z + 0.02, 0.78, 24), b = over(D.stampB.x - 0.03, D.stampB.z + 0.03, 0.78, 26);
@@ -993,7 +999,7 @@ const archive = (k) => {
     },
         interact() { if (!shut() || here() || k.st.phase !== 'walk' || dist(k.pos(), at) > 3) return false; phase(k, 'look'); act(k, 'inspect', 'stamp_compare'); k.say(pick(k.s, 'm25.15'), k.s.kind, sunrise); return true; },
     target() { return k.st.phase !== 'walk' || (shut() && dist(k.pos(), at) < 2.6) || (RM && RM.state && RM.state() !== 'out') ? null : { x: at.x, z: at.z, radius: 1.6, label: 'דלת הארכיון' }; },
-    objective() { return k.st.phase !== 'walk' ? 'אותו סדק בכנף' : here() ? (RM.room() === 'hall' ? 'גש אל שולחן העיון, ליד המנורה הירוקה' : 'חזור לאולם העיון') : !shut() ? 'היכנס לארכיון' : 'F — השווה את החותמות'; },
+    objective() { return k.st.phase !== 'walk' ? 'אותו סדק בכנף' : here() ? (RM.room() === 'hall' ? 'לך לשולחן עם המנורה הירוקה והשווה חותמות (F)' : 'חזור לאולם העיון') : !shut() ? 'היכנס לארכיון' : 'F — השווה את החותמות'; },
   };
 };
 

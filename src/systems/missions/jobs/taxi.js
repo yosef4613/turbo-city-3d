@@ -99,7 +99,7 @@ export function look(kind, r) {
 // done=תודה, fail=איחור/נסיעה פרועה) · board/ride/thanks/late/wild — שורות משלנו · kid — שורות של הילד
 const L = (id, text, char = 'client') => ({ id: 'taxi.' + id, char, text });
 export const RIDES = [
-  { id: 'mincha', type: 'prayer', dest: 'old_town_market', looks: ['avrech', 'elder', 'bochur'], when: 'day',
+  { id: 'mincha', type: 'prayer', dest: 'market_shul', looks: ['avrech', 'elder', 'bochur'], when: 'day',
     board: L('mincha.board', 'לבית הכנסת בשוק, בבקשה. מנחה מתחילה עוד כמה דקות, ואני לא רוצה לפספס את המניין.'),
     ride: [L('mincha.ride1', 'כל יום אני אומר לעצמי: מחר אצא מוקדם יותר. ומחר — זה תמיד מחר.'), L('mincha.ride2', 'אם נגיע בזמן, אתפלל גם עליך.')],
     thanks: L('mincha.thanks', 'הגענו בזמן! תודה רבה, ושיהיה לך יום מוצלח.'), late: L('mincha.late', 'המניין כבר התחיל… לא נורא, אצטרף באמצע. תודה.') },
@@ -116,7 +116,7 @@ export const RIDES = [
     board: L('fortress.board', 'לתצפית בגבעות. אנחנו עולים היום למבצר הצוק, בשביל הנחש!'),
     ride: [L('fortress.kid1', 'אבא, באמת יש שם בור ענק בתוך ההר?'), L('fortress.ride1', 'באמת. תשעים מדרגות למטה. והבאנו מים.')],
     thanks: L('fortress.thanks', 'תודה רבה! מפה ממשיכים ברגל.'), kidThanks: L('fortress.kidthanks', 'תודה, נהג! תעלה גם אתה פעם!') },
-  { id: 'chazan', type: 'prayer', dest: 'old_town_market', looks: ['bochur'],
+  { id: 'chazan', type: 'prayer', dest: 'old_shul', looks: ['bochur'],
     board: L('chazan.board', 'לשוק, לבית הכנסת הישן. יש שם מניין של בחורים — ואני החזן היום!'),
     ride: [L('chazan.ride1', 'אני חוזר על הניגון בראש כל הדרך. אל תדאג, לא אשיר בקול.')],
     thanks: L('chazan.thanks', 'תודה! עכשיו רק שלא אתבלבל בניגון.'), late: L('chazan.late', 'התחילו בלעדיי… מישהו אחר חזן. נו, בפעם הבאה.') },
@@ -268,7 +268,7 @@ export function makeTaxiJob(E, j, h, force) {
       objective: `איסוף נוסע: ${pickName} · הורדת נוסע ${h.heb('ב', destName)}`,
     }],
     reward: { money: Math.round(est / 10) * 10 }, // מתעדכן בסוף הנסיעה: המונה + הטיפ
-    bad: (force && force.bad) || null, badKind: (force && force.kind) || 'call',
+    bad: (force && force.bad) || null, rough: (force && force.rough) || null, badKind: (force && force.kind) || 'call',
     done: force && force.done ? [{ do: force.kind || 'call', lines: force.done }] : [], fail: { kind: 'scene', lines: [GEN.gone] }, variant: (trip.ride === ride && ride.from) || trip.ride.id, taxiRide: trip.ride.id,
   };
 }
@@ -551,7 +551,7 @@ const TX = {
         st.exitW.t += dt;
         if (st.exitW.t >= st.exitW.dur && st.N) { st.exitW = null; st.N.follow(PAX, null); st.N.spawn(PAX, { x: st.spot.x, z: st.spot.z, heading: st.spot.heading }); }
       }
-      if (st.wait > st.patience && D(p, st.pick) > 40) { sayLine(M, st, E, GEN.gone); return { fail: 'time' }; }
+      if (st.wait > st.patience && D(p, st.pick) > 40) { sayLine(M, st, E, GEN.gone); return { fail: 'left' }; }
       const near = D(p, st.spot || st.pick) < WAVE_R;
       if (st.N && near !== st.waving) { st.waving = near; st.N.wave(PAX, near); if (st.hasKid) st.N.wave(KID, near); }
       if (st.N && near) st.N.lookAt(PAX, p.x, null, p.z);
@@ -594,7 +594,7 @@ const TX = {
         if (!V.get(st.vid)) return { fail: 'wrecked' };
         st.alone = (st.alone || 0) + dt;
         if (!st.aloneSaid && st.alone > 5) { st.aloneSaid = true; sayLine(M, st, E, GEN.alone); }
-        if (st.alone > ALONE_MAX) { st.gaveUp = true; return { fail: 'time' }; } // השורה — def.fail ("הזמנתי מונית אחרת")
+        if (st.alone > ALONE_MAX) { st.gaveUp = true; return { fail: 'left' }; } // השורה — def.fail ("הזמנתי מונית אחרת")
         if (st.meter) updateMeter(s, st, dt);
         return null;
       }
@@ -663,7 +663,7 @@ const TX = {
     const T = s.taxi;
     if (st.phase === 'pickup') {
       const near = E && st.spot && D(E.pos(), st.spot) < 60;
-      return s.objective + (near ? ' · עצור ליד הנוסע' : '');
+      return near ? 'עצור ליד הנוסע — הוא יעלה לבד' : `סע אל הנוסע · ${String(s.objective).replace(/^איסוף נוסע: /, '').split(' · ')[0]}`;
     }
     if (st.phase === 'board') return 'הנוסע עולה… חכה רגע';
     if (st.phase === 'alight') return 'הנוסע יורד · ₪' + (st.pay || 0) + (st.tip ? ' (טיפ ₪' + st.tip + ')' : '');
@@ -712,6 +712,9 @@ function sayLine(M, st, E, line, who = PAX) {
   // נוסע עם שם (מנשה) — גם השורות הכלליות בקול ובשם שלו
   const own = s0Char(M, who);
   if (own && line.char === 'client') line = { ...line, char: own };
+  // נוסע עם שם אבל בלי קול משלו (אליהו, ר' פנחס) — השם שלו בכתובית, לא "לקוח"
+  const nm = who === PAX && line.char === 'client' && M.step && M.step.taxi && M.step.taxi.name;
+  if (nm) line = { ...line, name: nm };
   E.say(M, { kind: 'scene', lines: [line] });
   st.say = line.text; st.sayT = readTime(line.text) + 0.6;
   if (st.N) { st.N.talk(who, true); st.talkWho = who; st.talkT = readTime(line.text); }
@@ -738,6 +741,7 @@ function startBoard(M, s, st, E) {
   const v = V.get(st.vid);
   if (!v) return;
   st.phase = 'board';
+  { const U = E.api('ui'); if (U.closeBrief) U.closeBrief(); } // הבקשה של הנוסע כתובה על המונה
   st.bt = 0;
   st.stopAt = { x: v.x, z: v.z };
   st.boarded = false; st.kidBoarded = false;
@@ -777,7 +781,8 @@ function startAlight(M, s, st, E) {
   st.pay = meter + st.tip;
   st.result = { pay: st.pay, fare: meter, tip: st.tip, comfort: Math.round(st.comfort), meters: Math.round(st.meters), late, early, dmg: 0, timeLeft: tl, time: T.deadline, breakdown: tipBreakdown(T.type, st.inc) };
   M.def.reward = { ...(M.def.reward || {}), money: st.pay };
-  if (M.def.bad && (late || st.comfort < 40)) M.def.done = [{ do: M.def.badKind, lines: M.def.bad }]; // איחר / נסיעה פרועה — לא "נהגת כמו שעון"
+  // bad — איחר; rough — הגיע בזמן אחרי נסיעה פרועה. לא "נהגת כמו שעון", וגם לא "הוא עולה על הטיסה הבאה" כשהספיק
+  if (M.def.gig && (late || st.comfort < 40)) { const L = late ? M.def.bad : M.def.rough; M.def.done = L ? [{ do: M.def.badKind, lines: L }] : []; }
   E.emit('taxi:fare', { ride: T.ride, type: T.type, ...st.result, incidents: { ...st.inc }, gestures: [...new Set(st.gestLog || [])] });
   // יוצאים לצד המדרכה (ימין הרכב), והולכים משם קדימה לאורכה (riders.js)
   const v = E.api('vehicles').get(st.vid);

@@ -97,7 +97,7 @@ export default function create() {
     if (s.build > 0) {
       build = { stage: n, until: absHour() + s.build };
       ctx.emit('growth:building', { stage: n, until: build.until });
-      msg('rivi', 'started', { name: s.name, hours: s.build }, null);
+      msg('rivi', 'started', { name: s.name, hours: s.build <= 1 ? 'שעה' : s.build === 2 ? 'שעתיים' : s.build + ' שעות' }, null);
       refresh3d();
     } else complete(n);
     return { ok: true, stage: n, building: !!build };
@@ -248,7 +248,7 @@ export default function create() {
   }
   function onJob(e) {
     const s = S(stage);
-    if (!e || !s || !(s.jobBonus > 0) || !(e.pay > 0)) return;
+    if (!e || !s || !(s.jobBonus > 0) || !(e.pay > 0) || e.job === 'growth' || e.job === 'home') return; // תוספת לעבודות הצוות, לא למשימות הסיפור של המוסך
     const v = Math.round(e.pay * s.jobBonus);
     if (v > 0) { bonusPaid += v; call('economy', 'add', v, 'garage:growth:bonus'); }
   }
@@ -264,6 +264,9 @@ export default function create() {
   function finishBuildIfDue(force) {
     if (!build) return false;
     if (!force && absHour() < build.until) return false;
+    // משימת המוסך של השלב הזה כבר רצה: הסרטון שלה מריץ את השעון, פותח את השלב ומחזיר את הכסף (story). קודם הבנייה נגמרה באמצע
+    // הסרטון, נכתב "מחזיר לך את מה ששילמת" — והכסף לא חזר
+    { const a = call('missions', 'active'); if (!force && a && a.id === 'g' + build.stage) return false; }
     // המעבר (שלב 4) מחכה שהמשימה הפעילה תיגמר — שהיעד לא יזוז באמצע
     if (!force && build.stage === 4 && activeMission()) return false;
     complete(build.stage);

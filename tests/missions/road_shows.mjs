@@ -7,7 +7,7 @@ import path from 'node:path';
 import { open } from './probe_lib.mjs';
 
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || `--${k}=${d}`).slice(k.length + 3);
-const DIST = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'dist', OUT = arg('shots', ''), Q = arg('q', 'low'), only = arg('only', '').split(',').filter(Boolean);
+const DIST = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : process.env.TC3D_DIST || 'dist', OUT = arg('shots', ''), Q = arg('q', 'low'), only = arg('only', '').split(',').filter(Boolean);
 // דרכים: העיר (רחובות ושדרות), הטבעת הדרומית (כביש מהיר), והגבעות
 const CITY = { from: 'garage_turbo', to: 'mega_motors' }, RING = { from: 'airport_terminal', to: { x: 1300, z: 2528 } }, HILL = { from: { x: 2652, z: 1262 }, to: 'hills_lookout', skip: 1000 };
 const CASES = [
@@ -34,6 +34,12 @@ const CASES = [
   { id: 'siren_fire', beat: { show: 'siren', type: 'fire' }, way: RING, at: 0.2, shot: -16, moving: true },
   { id: 'siren_front', beat: { show: 'siren', type: 'ambulance', front: true }, way: CITY, shot: 26, hour: 21.5, weather: 'storm' },
   { id: 'siren_ambulance', beat: { show: 'siren', type: 'ambulance' }, way: CITY, at: 0.25, shot: -14, moving: true },
+  { id: 'towboat', beat: { show: 'towboat' }, way: CITY, shot: 24, slow: true },
+  { id: 'pulled', beat: { show: 'pulled' }, way: RING, shot: 24 },
+  { id: 'tickets', beat: { show: 'tickets' }, way: CITY, shot: 20, slow: true },
+  { id: 'buttons', beat: { show: 'buttons', ahead: 130 }, way: CITY, shot: 18 },
+  { id: 'eagle', beat: { show: 'eagle' }, way: CITY, shot: 22 },
+  { id: 'lookout', beat: { show: 'lookout' }, way: CITY, shot: 18 },
 ].filter((c) => !only.length || only.some((o) => c.id === o || c.beat.show === o || (o === 'fork' && c.fork)));
 
 // ביקורת: אותן דרכים בלי שום אירוע — כמה עומדים שם גם כך (רמזורים, פקק של התנועה)
@@ -93,7 +99,7 @@ const shot = async (name) => { if (!OUT) return; await h.ev(() => { const X = wi
 const warns = []; h.page.on('console', (m) => { if (m.type() === 'warning' && /road show|נכבה/.test(m.text())) warns.push(m.text().slice(0, 300)); });
 const look = () => h.ev(() => { const T = window.__TC3D, R = T.api('render'), cam = R.camera(), out = []; let sc = cam; const V3 = cam.position.constructor; const root = window.__RS.scene || (() => { let o = T.api('vehicles').object3d(window.__RS.vid); while (o.parent) o = o.parent; return (window.__RS.scene = o); })(); void sc; root.traverse((o) => { if (!/^road-/.test(o.name) || !(o.isMesh || o.isInstancedMesh)) return; const a = o.geometry.attributes.position, n = Math.min(a.count, 100000); const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < n; i += 7) for (let k = 0; k < 3; k++) { const q = a.array[i * 3 + k]; lo[k] = Math.min(lo[k], q); hi[k] = Math.max(hi[k], q); } const p = new V3(); o.getWorldPosition(p); let vis = true; for (let q = o; q; q = q.parent) vis = vis && q.visible; const e = p.clone().project(cam); out.push([o.name, vis, n, 'v' + a.version, lo.map((q) => +q.toFixed(1)).join(','), hi.map((q) => +q.toFixed(1)).join(','), 'scr ' + e.x.toFixed(2) + ',' + e.y.toFixed(2)]); }); return out; });
 // הרשת הדינמית של האירוע: בסצנה, גלויה, ולא ריקה. בלי זה "עברו אותו" יכול להצליח גם כשלא רואים כלום
-const MESH = { melons: 'road-melons', ducks: 'road-ducks', sheep: 'road-sheep', balloons: 'road-balloons', tree: 'road-tree', hat: 'road-hat' };
+const MESH = { melons: 'road-melons', ducks: 'road-ducks', sheep: 'road-sheep', balloons: 'road-balloons', tree: 'road-tree', hat: 'road-hat', buttons: 'road-melons', towboat: 'road-towboat', lookout: 'road-lookout' };
 let bad = 0;
 for (const c of CASES.flatMap((q) => Array(REP).fill(q))) {
   const t0 = Date.now(), e0 = h.errors.length, why = [], V0 = c.moving ? 17 : c.slow ? 9 : 13;

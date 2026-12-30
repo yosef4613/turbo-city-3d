@@ -41,8 +41,9 @@ export function createHud(U) {
   const objTime = h('span', { class: 'tl' });
   const objDist = h('span', { class: 'od' });
   const objHead = h('small', { class: 'oh', text: 'המשימה' });
+  const objHint = h('small', { class: 'ohint' }); // r8-clear: הרמז של מי שלא מתקדם — נשאר מתחת למטרה עד שמתקדמים
   const objective = h('div', { class: 'objective glass tc-card' }, h('i', { class: 'mk' }),
-    h('div', { class: 'ob' }, objHead, objText), objDist, objTime);
+    h('div', { class: 'ob' }, objHead, objText, objHint), objDist, objTime);
   root.append(objective);
 
   // ---- מד מהירות (hud/speedo.js)
@@ -212,6 +213,11 @@ export function createHud(U) {
     if (objTime.dir !== 'ltr') objTime.dir = 'ltr';
   }
   const hideObjective = () => objective.classList.remove('on');
+  function setObjHint(text, loud) {
+    const t = text || '';
+    if (objHint.textContent !== t) { objHint.textContent = t; if (t) { objHint.classList.remove('in'); void objHint.offsetWidth; objHint.classList.add('in'); } }
+    objective.classList.toggle('stuck', !!(t && loud));
+  }
   // מרחק אווירי ליעד של המשימה (מתעדכן בקצב ה-DOM, רק כשהטקסט השתנה)
   let distTxt = null;
   function setObjDist() {
@@ -324,7 +330,7 @@ export function createHud(U) {
   // ===== התראת טלפון =====
   let notifTimer = null;
   function showNotif(ch, name, text, label) {
-    notif.replaceChildren(avatarEl(ch, 42), h('div', { class: 'who' }, h('span', { text: name }), h('small', { text: label || 'הודעה' })), h('div', { class: 'txt', text }));
+    notif.replaceChildren(ch && ch.pic ? h('div', { class: 'avatar' }, ch.pic) : avatarEl(ch, 42), h('div', { class: 'who' }, h('span', { text: name }), h('small', { text: label || 'הודעה' })), h('div', { class: 'txt', text }));
     notif.classList.add('on');
     clearTimeout(notifTimer);
     notifTimer = setTimeout(() => notif.classList.remove('on'), 4600);
@@ -538,7 +544,7 @@ export function createHud(U) {
   }
 
   return {
-    root, status, toast, setMoney, setWanted, setSearching, showObjective, hideObjective, setObjTime, setClock, showDistrict,
+    root, status, toast, setMoney, setWanted, setSearching, showObjective, hideObjective, setObjHint, setObjTime, setClock, showDistrict,
     setRadio, setListening, setSong, setTicker, stationCard, pumpToasts, showBanner, hideBanner, rankBanner, pumpRank, showNotif, setHandsfree, frame,
     setSearch(a) { S.search = a; },
     setPrompt,

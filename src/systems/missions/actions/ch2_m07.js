@@ -68,14 +68,18 @@ const wheelchair = {
   tick(M, s, st, E, dt) {
     st.t += dt;
     const N = npcOf(E), g = wheelchair.goal(s, st, E);
-    if (g) { const n = D(E.pos(), g) < (st.ph === 'push' ? 2.1 : 1.7); if (n !== st.near) { st.near = n; M.dirty = true; } }
+    if (g) { // הכיסא מסתובב אל יוסף, אז מגיעים אליו מלפנים: נמדד מהכיסא עצמו. לתא המטען — גם מהצד, כשהרכב חונה צמוד לקיר
+      const p = E.pos(), v = st.ph === 'trunk' && E.vehicle(st.vid);
+      const n = D(p, g) < (st.ph === 'grab' ? 1.7 : 2.3) || (st.ph === 'grab' && D(p, st.pose) < 2.2) || !!(v && st.t > 8 && !p.vid && D(p, v) < (specOf(E, st.vid).len || 4.8) / 2 + 1.6); if (n !== st.near) { st.near = n; M.dirty = true; } }
     // בחוץ: הגענו עם הכיסא לדלת — נכנסים לבד
     if (st.ph === 'push' && s.mode === 'out' && st.near) { wheelchair.set(M, st, 'inside'); player(E).setAction(null); E.play('notify'); }
     if (st.ph === 'inside') { return st.t > 0.6 ? 'done' : null; }
     if (st.ph === 'board') {
       const r = N && N.riding(st.who);
-      if (!st.fold && st.t > 0.6) { st.fold = true; st.ch.fold(1); st.pose = { ...carPoint(E, st.vid, 0.1, -(specOf(E, st.vid).len || 4.8) / 2 + 0.1) }; st.pose.h = (E.vehicle(st.vid) || { heading: 0 }).heading + Math.PI / 2; }
-      if (!N || (r && r.phase === 'in') || st.t > 7) { if (r && r.phase !== 'in') N.board(st.who, { vid: st.vid, seat: ['front', 'rearR'], priority: 2, instant: true }); return 'done'; }
+      // שמואל ניגש אל הכיסא, מקפל אותו, ורק אז הכיסא בתא המטען ושמואל ברכב. קודם הכיסא נעלם אחרי חצי שנייה, כששמואל עוד ליד האמבולנס
+      if (!st.fold) { const g2 = N && N.get('shmuel'), here = !g2 || !st.pose || D(g2, st.pose) < 1.9; /* אחרי טעינה הכיסא כבר מקופל ואין לו מקום */ if (((here && st.t > 1.2) || st.t > 4.2)) { st.ft = (st.ft || 0) + dt; if (g2 && !st.fg) { st.fg = true; try { N.lookAt('shmuel', st.pose.x, 0.6, st.pose.z); N.gesture('shmuel', 'work', 1.4); } catch { /* */ } } st.ch.fold(clamp(st.ft / 0.9, 0, 1)); } }
+      if (!st.fold && st.ft > 1.1) { st.fold = true; if (N && N.get('shmuel')) N.board('shmuel', { vid: st.vid, seat: ['rearR', 'rearL', 'rearM'], priority: 2, speed: 1.9 }); st.ch.fold(1); st.pose = { ...carPoint(E, st.vid, 0.1, -(specOf(E, st.vid).len || 4.8) / 2 + 0.1) }; st.pose.h = (E.vehicle(st.vid) || { heading: 0 }).heading + Math.PI / 2; }
+      if (!N || (r && r.phase === 'in' && st.fold) || st.t > 9) { if (r && r.phase !== 'in') N.board(st.who, { vid: st.vid, seat: ['front', 'rearR'], priority: 2, instant: true }); return 'done'; }
     }
     if (st.ph === 'unfold') {
       if (!st.sat && st.t > 0.7) { st.sat = true; if (N) { if (N.riding(st.who)) N.unride(st.who); if (!N.get(st.who)) N.spawn(st.who, { x: st.pose.x, z: st.pose.z, heading: st.pose.h }); } seatOn(st, E, st.who); }
@@ -90,7 +94,7 @@ const wheelchair = {
     if (st.ph === 'grab') { P.teleport(st.pose.x - fwdX(st.pose.h) * 0.72, st.pose.z - fwdZ(st.pose.h) * 0.72, st.pose.h); P.setAction('carryHeavy', { prop: null }); E.play('pickup'); wheelchair.set(M, st, 'push'); return true; }
     if (st.ph === 'push' && s.mode !== 'out') {
       P.setAction(null); wheelchair.set(M, st, 'board');
-      if (N) { N.follow(st.who, null); N.board(st.who, { vid: st.vid, seat: ['front', 'rearR', 'rearL'], priority: 2, hurt: true, speed: 0.8 }); if (N.get('shmuel')) { N.board('shmuel', { vid: st.vid, seat: ['rearR', 'rearL', 'rearM'], priority: 2, speed: 1.9 }); } }
+      if (N) { N.follow(st.who, null); N.board(st.who, { vid: st.vid, seat: ['front', 'rearR', 'rearL'], priority: 2, hurt: true, speed: 0.8 }); if (N.get('shmuel')) { const q = carPoint(E, st.vid, (specOf(E, st.vid).w || 1.9) / 2 + 2.1, -0.5); if (!N.walkTo('shmuel', q.x, q.z, 2.4)) N.board('shmuel', { vid: st.vid, seat: ['rearR', 'rearL', 'rearM'], priority: 2, speed: 1.9 }); } }
       return true;
     }
     if (st.ph === 'trunk') {
@@ -119,10 +123,10 @@ const wheelchair = {
   target(M, s, st, E) { const g = wheelchair.goal(s, st, E); return g && !st.near ? { x: g.x, z: g.z, radius: 1.5, label: { grab: 'מנשה', trunk: 'הכיסא בתא המטען', push: s.mode === 'out' ? 'המיון' : 'דלת הרכב' }[st.ph] } : null; },
   objective(M, s, st) {
     switch (st.ph) {
-      case 'grab': return st.near ? 'F — אחוז בכיסא הגלגלים' : 'לך אל מנשה';
+      case 'grab': return st.near ? 'F — אחוז בכיסא הגלגלים' : 'גש אל הכיסא של מנשה';
       case 'push': return st.near ? 'F — עזור למנשה להיכנס לרכב' : s.mode === 'out' ? 'מהר! דחוף אותו פנימה, אל המיון' : 'דחוף את הכיסא אל דלת הרכב';
       case 'board': return 'מנשה נכנס… שמואל מקפל את הכיסא';
-      case 'trunk': return st.near ? 'F — הוצא את הכיסא' : 'קח את הכיסא מתא המטען';
+      case 'trunk': return st.near ? 'F — הוצא את הכיסא' : 'גש אל תא המטען והוצא את הכיסא';
       case 'unfold': return 'מושיבים את מנשה…';
       default: return s.objective;
     }
@@ -203,7 +207,7 @@ const rescue = {
     if (!st.hit) { st.hit = true; if (s.onDamage) E.say(M, s.onDamage); }
   },
   target: (M, s, st) => (st.tg ? { ...st.tg, radius: s.radius || 16 } : null),
-  objective: (M, s) => s.objective,
+  objective: (M, s, st, E) => (st.tg && D(E.pos(), st.tg) < 45 ? 'עצור ליד הכניסה של המיון' : s.objective),
   timeLeft: (M, s, st) => Math.max(0, st.left),
   exit(M, s, st, E) { removeFx(st.fx); pulse(null); if (st.esc && st.esc.vid) { const V = E.api('vehicles'); if (V.setSiren) V.setSiren(st.esc.vid, false); V.setControls(st.esc.vid, { brake: 1 }); } },
 };
@@ -245,8 +249,8 @@ function chairToYosef(E, dt) {
 }
 export const HANDLERS = { wheelchair, rescue };
 export const HOOKS = {
-  'm07.s1': { enter(M, s, st, E) { stage(M, E); sitMenashe(E); }, tick(M, s, st, E, dt) { chairToYosef(E, dt); return null; } },
-  'm07.s2': { enter(M, s, st, E) { stage(M, E); sitMenashe(E); }, tick(M, s, st, E, dt) { chairToYosef(E, dt); return null; } },
+  'm07.s1': { exit: unprop, enter(M, s, st, E) { stage(M, E); sitMenashe(E); }, tick(M, s, st, E, dt) { chairToYosef(E, dt); return null; } },
+  'm07.s2': { exit: unprop, enter(M, s, st, E) { stage(M, E); sitMenashe(E); }, tick(M, s, st, E, dt) { chairToYosef(E, dt); return null; } },
   'm07.s3': { enter(M, s, st, E) { const a = AMB; if (!a) stage(M, E); unprop(); } },
   'm07.s4': { enter(M, s, st, E) { unprop(); if (M.ambHood && !E.api('vehicles').get(M.ambVid)) M.ambHood.dispose(); } },
 };

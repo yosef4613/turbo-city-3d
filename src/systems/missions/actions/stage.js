@@ -78,6 +78,8 @@ export function withStage(H) {
       const r = st.stg && st.stg.objective ? guard(st, s.stage, () => st.stg.objective(base)) : undefined;
       return r !== undefined ? r : base;
     },
+    help(M, s, st, E) { const r = st.stg && st.stg.help ? guard(st, s.stage, () => st.stg.help()) : ''; return r || (H.help ? H.help(M, s, st, E) : ''); },
+    guideAt(M, s, st, E) { const r = st.stg && st.stg.guideAt ? guard(st, s.stage, () => st.stg.guideAt()) : null; return r != null ? r : H.guideAt ? H.guideAt(M, s, st, E) : null; },
     extra(M, s, st, E) {
       const b = H.extra ? H.extra(M, s, st, E) || [] : [];
       const r = st.stg && st.stg.extra ? guard(st, s.stage, () => st.stg.extra()) : null;
@@ -117,4 +119,5 @@ export function ambientTick(E, dt, info) {
 let ambPend = null;
 export const ambientSave = () => { try { return ambPend || (MOD && MOD.ambientSave ? MOD.ambientSave() : null); } catch { return null; } };
 export const ambientLoad = (q) => { ambPend = q && typeof q === 'object' ? q : null; };
+export function sceneryReset() { try { if (MOD && MOD.sceneryReset) MOD.sceneryReset(); } catch { /* */ } }
 export function ambientReset() { try { if (MOD && MOD.ambientReset) MOD.ambientReset(); } catch { /* */ } }

@@ -36,7 +36,7 @@ await st(() => window.__TC3D.step(10));
 const v = await check('במשחק');
 const hit = await st(() => {
   const a = document.getElementById('tc-ver').getBoundingClientRect(), out = [];
-  for (const e of document.querySelectorAll('.tcui .krow, .tcui .district')) { const r = e.getBoundingClientRect(); if (r.width && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top) out.push(e.className); }
+  for (const e of document.querySelectorAll('.tcui .kline, .tcui .district')) { const r = e.getBoundingClientRect(); if (r.width && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top) out.push(e.className); }
   const m = document.querySelector('.tcui .minimap').getBoundingClientRect(), cx = (m.left + m.right) / 2, cy = (m.top + m.bottom) / 2; // המפה עגולה
   const dx = Math.max(a.left - cx, 0, cx - a.right), dy = Math.max(a.top - cy, 0, cy - a.bottom);
   if (Math.hypot(dx, dy) < m.width / 2) out.push('minimap ' + Math.hypot(dx, dy).toFixed(1) + '/' + (m.width / 2).toFixed(1));
