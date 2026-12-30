@@ -31,7 +31,7 @@ const pix = (x, z) => ev(([x, z]) => { const c = document.querySelector('.tcui .
 ok('ברירת המחדל — צבעונית', await ev(() => __TC3D.settings.get('mapStyle')) === 'color');
 let q = await until((s) => s && s.usable && s.blobs >= 40);
 ok('כל המפה מוכנה ברקע, בלי שנגענו במפה', q && q.usable && q.blobs >= 40 && !q.errors, JSON.stringify(q));
-ok('כל הדמויות של המקומות המפורסמים', (q = await until((s) => s.sprites >= 28)).sprites >= 28, q.sprites);
+ok('כל הדמויות של המקומות המפורסמים, של היום', (q = await until((s) => s.sprites >= 14)).sprites >= 14, q.sprites); // של הלילה מצוירות אחרונות, או כשמחשיך
 
 // נסיעה: אף משבצת חדשה לא מצוירת
 const drive = await ev(() => {
@@ -85,6 +85,7 @@ ok('חזרה ל"צבעונית" מיד', back[1] > 110, JSON.stringify(back));
 // לילה
 await ev(() => __TC3D.setTime(22)); q = await until((r) => r.night && r.usable && r.miss === 0);
 const nt = await pix(1280, 640);
+q = await until((r) => r.sprites >= 28); ok('וגם הדמויות של הלילה', q.sprites >= 28, q.sprites);
 ok('בלילה — גוון ערב, לא מסנוור', q.night && nt[0] + nt[1] + nt[2] < back[0] + back[1] + back[2] - 150, JSON.stringify(nt));
 await page.screenshot({ path: path.join(SHOTS, 'night.png') });
 ok('בלי שגיאות', !errors.length, errors.slice(0, 3).join(' | '));
