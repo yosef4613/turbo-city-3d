@@ -1,4 +1,4 @@
-// סרט הפתיחה — מודלים תלת־ממדיים בקוד בלבד (בלי קובצי מודל/תמונה): מטוס נוסעים של "טורבו אייר",
+// סרט הפתיחה — מודלים תלת־ממדיים בקוד בלבד (בלי קובצי מודל/תמונה): מטוס נוסעים של "טורבו אוויר",
 // זאב המכונאי, ואולפן הרדיו של מרדכי. "ריאליזם מסוגנן" (PLAN.md §15): צורות נקיות, פרטים מעטים ומדויקים.
 // יחידות: מטרים, Y למעלה, החזית אל ‎-Z (צפון) — כך ש-rotation.y = -heading מסובב נכון (§12.0).
 // ביצועים (Intel HD 620): הגאומטריות מוזגו לפי חומר, צבע לקודקוד, אין אורות three — רק Basic/emissive והילות אדיטיביות.
@@ -308,7 +308,7 @@ function envSetter(materials) {
 }
 
 // =====================================================================================
-// 1. מטוס נוסעים צר־גוף — "טורבו אייר"
+// 1. מטוס נוסעים צר־גוף — "טורבו אוויר"
 // =====================================================================================
 // ראשית: על הקרקע, מתחת למרכז המטוס (הגלגלים נוגעים ב-y=0 כשהם פתוחים). החרטום ב-‎-Z.
 export const AIRLINER_DIM = {
@@ -316,7 +316,7 @@ export const AIRLINER_DIM = {
 };
 
 const LIVERY_DEFAULT = {
-  name: 'טורבו אייר',
+  name: 'טורבו אוויר',
   body: '#F1F1EE', // לבן פנינה
   belly: '#B4BAC0', // אפור־כסף
   blue: '#62C8F4',
@@ -455,7 +455,7 @@ export function createAirliner({ livery = {} } = {}) {
       g2.fill();
     }
   }
-  // הכתובת "טורבו אייר" — RTL, קריאה נכונה בשני הצדדים
+  // הכתובת "טורבו אוויר" — RTL, קריאה נכונה בשני הצדדים
   const drawName = (side) => {
     const z0 = -8.2, h0 = 1.08, a0 = aAt(h0, side);
     g2.save();
@@ -833,9 +833,17 @@ export function createAirliner({ livery = {} } = {}) {
   }
   update(0, {});
 
+  // תחתית הצמיגים (הראשיים והקדמי) וקצה הזנב מעל y0 — מהקודקודים האמיתיים (בדיקות)
+  function wheelGaps(y0) {
+    group.updateMatrixWorld(true);
+    const low = (m) => { const a = m.geometry.attributes.position, v = new THREE.Vector3(); let y = 1e9; for (let i = 0; i < a.count; i++) y = Math.min(y, v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).y); return y - y0; };
+    return { main: Math.min(low(pivR.children[0]), low(pivL.children[0])), nose: low(pivN.children[0]), body: Math.min(low(meshPaint), low(meshMetal)) };
+  }
+
   return {
     group,
     update,
+    wheelGaps,
     setEnvMap: envSetter(mats),
     stats,
     dispose() { disposeTree(group); },
