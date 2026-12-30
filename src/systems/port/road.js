@@ -106,7 +106,8 @@ export function createRoad(E, sim, opts) {
     if (!a || !b) return null;
     const pa = poseOn(a), pb = poseOn(b);
     const R = makeRoute([[pa.x, pa.z], [...L(u1, D.road), 7], [...L(u2, 0), 7], L(0, 0), [...L(u3, 0), 7], [...L(u4, D.road), 7], [pb.x, pb.z]], 7);
-    return { kind: 'dest', key: D.id, D, R, inn: a, out: b, h, sStop: nearS(R, D.x, D.z), hide0: 1e9, hide1: -1, wait: 0, st: { t: -1, box: null, pile: [] }, sMerge: nearS(R, ...L((u3 + u4) / 2 - 2, D.road * 0.35), R.L * 0.5, R.L) };
+    const clear = []; for (const [v0, v1] of [[u0, u2], [u3, u5]]) for (let u = v0; u <= v1; u += 3) { const [x, z] = L(u, D.road + 3.4); clear.push({ x, z }); } // בלי מכוניות חונות בכניסה וביציאה
+    return { kind: 'dest', key: D.id, D, R, inn: a, out: b, h, clear, sStop: nearS(R, D.x, D.z), hide0: 1e9, hide1: -1, wait: 0, st: { t: -1, box: null, pile: [] }, sMerge: nearS(R, ...L((u3 + u4) / 2 - 2, D.road * 0.35), R.L * 0.5, R.L) };
   }
   function* build() {
     const inn = laneAt(GATE_IN.x + 1.8, GATE_IN.z + 9, 0), out = laneAt(GATE_OUT.x - 1.8, GATE_OUT.z + 14, Math.PI);
