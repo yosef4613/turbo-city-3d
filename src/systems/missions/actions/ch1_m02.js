@@ -143,8 +143,9 @@ const shutter = {
   spot: () => doorPoint(0.3, DEEP + 0.75),
   tick(M, s, st, E, dt) {
     if (!G) return 'done';
-    const p = E.pos(), sp = shutter.spot(), near = D(p, sp) < 1.9;
+    const p = E.pos(), sp = shutter.spot(), near = D(p, sp) < 2.4;
     st.t += dt;
+    { const far = !near && /lift|stuck/.test(st.phase); if (far !== !!st.far) { st.far = far; M.dirty = true; } } // הלכו משם באמצע — הסמן והמשפט מחזירים
     if (st.phase === 'walk') { if (near) { st.phase = 'lock'; M.dirty = true; } return null; }
     if (!near && st.phase !== 'open') { if (st.phase === 'lock') { st.phase = 'walk'; M.dirty = true; } if (st.lifting) shutter.drop(st, E); return null; }
     if (st.phase === 'unlock') { if (st.t > 1.1) { G.lock.visible = false; E.play('clank'); player(E).setAction(null, { prop: null }); st.phase = 'lift'; M.dirty = true; } return null; }
@@ -167,8 +168,9 @@ const shutter = {
     if (st.phase === 'stuck') { st.phase = 'open'; st.t = 0; G.want = 1; G.shake = 1.1; E.play('crash'); player(E).setAction(null); yoniIn(E); M.dirty = true; return true; }
     return false;
   },
-  target: (M, s, st) => { const p = shutter.spot(); return st.phase === 'walk' && p ? { ...p, radius: 1.4, label: 'התריס של המוסך' } : null; },
+  target: (M, s, st) => { const p = shutter.spot(); return (st.phase === 'walk' || st.far) && p ? { ...p, radius: 1.4, label: 'התריס של המוסך' } : null; },
   objective(M, s, st) {
+    if (st.far) return 'חזור אל התריס של המוסך';
     return { walk: 'לך אל התריס של המוסך', lock: 'F — פתח את המנעול', unlock: 'המנעול הישן…', lift: 'F — החזק: הרם את התריס', stuck: 'F — נתקע! תן לו בעיטה', open: 'הופה!' }[st.phase] || s.objective;
   },
   exit(M, s, st, E) { player(E).setAction(null, { prop: null }); if (st.key) st.key.dispose(); if (G) { G.want = 1; G.lock.visible = false; } },

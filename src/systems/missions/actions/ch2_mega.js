@@ -12,7 +12,7 @@ import { office } from './ch2_m09.js';
 
 const ID = 'mega', H2 = Math.PI / 2, DOOR = 'הכניסה למגה־מוטורס';
 const RAIL = { x: 8.2, z: -12.5, yaw: -2.6, storey: 1 }, DESK = [24.3, -11.2, -H2], CASE = [20.35, -8.0, -0.6];
-const FOOT = { x: 5.7, z: -15.8 }, TOP = { x: 16.5, z: -15.8 }, OUT = { x: 2.4, z: -1.3 };
+const FOOT = { x: 5.7, z: -15.8, label: 'המדרגות' }, TOP = { x: 16.5, z: -15.8, label: 'המשרד של גדעון' }, OUT = { x: 2.4, z: -1.3 };
 const ENV = { x: 23.5, y: 0.785, z: -11.05, yaw: -H2 }, ENV_TO = { x: 22.82, z: -11.2 };
 
 // שוטים: { a → b (המצלמה), la → lb (המבט), sec, fov, from — החלק של השורה שבו הוא מתחיל }
@@ -127,7 +127,7 @@ function toSeat(M, st, E, dt) {
     return w.t > 3.4;
   }
   if (r !== 'in') return false;
-  ring(R, o[0], o[1], 1); R.goal = { x: o[0], z: o[1], storey: 1 };
+  ring(R, o[0], o[1], 1); R.goal = { x: o[0], z: o[1], storey: 1, label: 'הכיסא' };
   if (R.room() !== 'office' || !G) return false;
   if (G.path == null && !w.offer) { w.offer = true; G.faceT = { x: s.x, z: s.z }; gest(G, 'open', 2.6); } // "שב, שב"
   if (far(R, o[0], o[1]) > 1.2) return false;
@@ -140,7 +140,7 @@ function toSeat(M, st, E, dt) {
   return false;
 }
 const outSay = (E) => (wanted(E) ? 'קודם תיפטר מהמשטרה — הדלת סגורה' : null);
-const SAY = { hall: 'עבור באולם, אל המדרגות של ההנהלה', rail: 'גדעון קורא לך מלמעלה', climb: 'עלה למשרד של גדעון', up: 'שב מול גדעון', sit: 'שב מול גדעון' };
+const SAY = { hall: 'עבור באולם, אל המדרגות של ההנהלה', rail: 'גדעון קורא לך מלמעלה', climb: 'עלה למשרד של גדעון', up: 'גש לכיסא שמול גדעון', sit: 'שב מול גדעון' };
 
 // ---------- m09.s2: ההצעה ----------
 const s2 = {
@@ -224,18 +224,18 @@ const s3 = {
       if (r === 'off') { st.rooms = false; st.ph = st.phase = 'go'; st.t = 0; E.stage(M, { kind: 'scene', lines: s.lines }); office(M, E); M.dirty = true; return null; }
       if (r !== 'in' || !st.w.G) return 'wait';
       const w = st.w; if (!w.set) { w.set = true; R0.people.place(w.G, { x: CASE[0], z: CASE[1], yaw: CASE[2], storey: 1 }, 'stand'); }
-      ring(R0, w.door.x, w.door.z, 1); R0.goal = { x: w.door.x, z: w.door.z, storey: 1 };
+      ring(R0, w.door.x, w.door.z, 1); R0.goal = { x: w.door.x, z: w.door.z, storey: 1, label: 'דלת המשרד' };
       if (R0.room() === 'office' && far(R0, w.door.x, w.door.z) < 1.6) begin(M, s, st, E, R0, w);
       return 'wait';
     }
     st.w = w0; w0.t += dt; st.req = { foot: true };
-    ring(R0, w0.door.x, w0.door.z, 1); R0.goal = { x: w0.door.x, z: w0.door.z, storey: 1 };
+    ring(R0, w0.door.x, w0.door.z, 1); R0.goal = { x: w0.door.x, z: w0.door.z, storey: 1, label: 'דלת המשרד' };
     if (w0.G && !w0.gone && w0.t > 0.5) { w0.gone = true; w0.G.faceT = null; go(R0, w0.G, CASE, 2); } // הולך אל ארון הזכוכית
     if (far(R0, w0.door.x, w0.door.z) < 1.5 || R0.room() !== 'office') begin(M, s, st, E, R0, w0);
     return 'wait';
   },
   event: s2.event,
-  objective: (M, s, st, E) => (!st.rooms ? null : st.call ? 'גדעון קורא אחריך' : st.w ? (st.w.ph === 'leave' ? 'לך אל הדלת' : st.w.ph === 'up' ? 'גדעון קורא לך' : SAY[st.w.ph]) : outSay(E) || 'גדעון קורא לך — היכנס אליו'),
+  objective: (M, s, st, E) => (!st.rooms ? null : st.call ? 'גדעון קורא אחריך' : st.w ? (st.w.ph === 'leave' ? 'לך אל הדלת' : st.w.ph === 'up' ? 'לך לטבעת, ליד דלת המשרד' : SAY[st.w.ph]) : outSay(E) || 'גדעון קורא לך — היכנס אליו'),
   target: (M, s, st, E) => (!st.rooms ? null : st.w ? false : doorTarget(E, ID, 'main', DOOR)),
   exit(M, s, st, E) { if (st.rooms) release(E, st); }, // האור בדגם נשאר דולק
 };
@@ -306,8 +306,8 @@ const m08s1 = {
     if (g !== 'in') { if (f.R) { f.R = null; M.dirty = true; } return null; }
     const R = inside(E, FUEL), a = anchor(R, 'engine_crate');
     if (f.R !== R) {
-      f.R = R; f.take = false; M.dirty = true; ring(R, a.x, a.z, 0); R.goal = { x: a.x, z: a.z, act: 'm08_crate' };
-      R.addAction({ id: 'm08_crate', room: 'store', at: [a.x, a.z], r: 1.5, first: true, text: 'להרים את ערכת המנוע', sub: 'שמונים קילו', run: () => { f.take = true; } });
+      f.R = R; f.take = false; M.dirty = true; ring(R, a.x, a.z, 0); R.goal = { x: a.x, z: a.z, act: 'm08_crate', label: 'ערכת המנוע' };
+      R.addAction({ id: 'm08_crate', room: 'store', at: [a.x, a.z], r: 2.2, first: true, text: 'להרים את ערכת המנוע', sub: 'שמונים קילו', run: () => { f.take = true; } });
     }
     if (!f.take) return null;
     f.take = false;
@@ -322,7 +322,7 @@ const m08s1 = {
     return null;
   },
   interact: (M, s, st) => inStore(st) && !st.fuel.pick, // בחוץ אין מה להרים
-  objective: (M, s, st, E) => (st.fout ? 'צא עם הארגז אל הרכב' : !inStore(st) ? null : st.fuel.R ? 'הרם את ערכת המנוע, במחסן שמאחורי החנות' : outSay(E) || 'היכנס לחנות של התחנה, אל המחסן'),
+  objective: (M, s, st, E) => (st.fout ? 'צא עם הארגז אל הרכב' : !inStore(st) ? null : st.fuel.R ? 'לך למחסן שמאחורי החנות והרם את הערכה (F)' : outSay(E) || 'היכנס לחנות של התחנה, אל המחסן'),
   target: (M, s, st, E) => (st.fout ? false : !inStore(st) ? null : st.fuel.R ? false : doorTarget(E, FUEL, 'main', SHOP)),
   exit(M, s, st, E) { const R = inside(E, FUEL); if (R) clear8(R); },
 };

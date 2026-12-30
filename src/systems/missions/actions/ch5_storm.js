@@ -580,7 +580,7 @@ function stageSacks(k) {
     E.flash('הקיר נפרץ!', 1800, 'warn');
     N.gesture('yoni', 'brace', 2);
     mk.stand = W.at(U, 1.05);
-    hold = k.holdF({ at: mk.stand, r: 2.6, sec: 4, pose: 'pull', label: 'להחזיק את הקיר', onProgress: (q) => { if (!shut) { if (k.P.guide) k.P.guide({ x: mk.stand.x, z: mk.stand.z, heading: mk.stand.h }); k.cinema(true); face(0.12, -2.7, 1.95, 6, true); } shut = q; }, onDone: () => { open = false; jet.visible = false; for (const b of br) W.crate(b.i); saved(); } });
+    hold = k.holdF({ at: mk.stand, r: 2.6, sec: 4, pose: 'pull', label: 'החזק את הקיר', onProgress: (q) => { if (!shut) { if (k.P.guide) k.P.guide({ x: mk.stand.x, z: mk.stand.z, heading: mk.stand.h }); k.cinema(true); face(0.12, -2.7, 1.95, 6, true); } shut = q; }, onDone: () => { open = false; jet.visible = false; for (const b of br) W.crate(b.i); saved(); } });
     // מהצד של המים אל הפנים: המים פורצים בין הארגזים
     face(0.2, -3.6, 2.5, 2.4);
     // כולם רצים אל הפרצה
