@@ -22,8 +22,8 @@ registerProps({
 
 // בד מכוסה על רכב: רשת שיורדת לפי הצללית של הדגם, עם קפלים
 function sheet(sp) {
-  const d = sp.d || {}, L = (d.L || sp.len || 4.8) + 0.24, W = (d.W || sp.w || 1.9) + 0.26, H = (d.H || 1.4) + 0.06;
-  const nose = (d.nose || 0.75) + 0.04, belt = (d.belt || 0.95), hood = d.hood || 1.4, ws = d.ws || 0.7, roof = d.roof || 1.2, rw = d.rw || 0.6;
+  const d = sp.d || {}, L = (d.L || sp.len || 4.8) + 0.4, W = (d.W || sp.w || 1.9) + 0.5, H = (d.H || 1.4) + 0.12; // רווח מהגוף: המכסה, המראות והירכתיים בלטו דרך הבד וגילו את ההפתעה
+  const nose = (d.nose || 0.75) + 0.14, belt = (d.belt || 0.95) + 0.12, hood = d.hood || 1.4, ws = d.ws || 0.7, roof = d.roof || 1.2, rw = d.rw || 0.6;
   const top = (u) => { const s = u * L; const a = hood + 0.1, b = a + ws, c = b + roof, e = c + rw; const m = (x, x0, x1, y0, y1) => y0 + (y1 - y0) * smooth((x - x0) / (x1 - x0)); return s < 0.12 ? nose * 0.9 : s < a ? m(s, 0, a, nose, belt) : s < b ? m(s, a, b, belt, H) : s < c ? H : s < e ? m(s, c, e, H, belt + 0.06) : belt + 0.03; };
   const nx = 13, nz = 27, pos = [], idx = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {

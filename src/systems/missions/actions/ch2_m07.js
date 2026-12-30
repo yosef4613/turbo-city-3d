@@ -76,8 +76,10 @@ const wheelchair = {
     if (st.ph === 'inside') { return st.t > 0.6 ? 'done' : null; }
     if (st.ph === 'board') {
       const r = N && N.riding(st.who);
-      if (!st.fold && st.t > 0.6) { st.fold = true; st.ch.fold(1); st.pose = { ...carPoint(E, st.vid, 0.1, -(specOf(E, st.vid).len || 4.8) / 2 + 0.1) }; st.pose.h = (E.vehicle(st.vid) || { heading: 0 }).heading + Math.PI / 2; }
-      if (!N || (r && r.phase === 'in') || st.t > 7) { if (r && r.phase !== 'in') N.board(st.who, { vid: st.vid, seat: ['front', 'rearR'], priority: 2, instant: true }); return 'done'; }
+      // שמואל ניגש אל הכיסא, מקפל אותו, ורק אז הכיסא בתא המטען ושמואל ברכב. קודם הכיסא נעלם אחרי חצי שנייה, כששמואל עוד ליד האמבולנס
+      { const g2 = N && N.get('shmuel'), here = !g2 || D(g2, st.pose) < 1.9; if (!st.fold && ((here && st.t > 1.2) || st.t > 4.2)) { st.ft = (st.ft || 0) + dt; if (g2 && !st.fg) { st.fg = true; try { N.lookAt('shmuel', st.pose.x, 0.6, st.pose.z); N.gesture('shmuel', 'work', 1.4); } catch { /* */ } } st.ch.fold(clamp(st.ft / 0.9, 0, 1)); } }
+      if (!st.fold && st.ft > 1.1) { st.fold = true; if (N && N.get('shmuel')) N.board('shmuel', { vid: st.vid, seat: ['rearR', 'rearL', 'rearM'], priority: 2, speed: 1.9 }); st.ch.fold(1); st.pose = { ...carPoint(E, st.vid, 0.1, -(specOf(E, st.vid).len || 4.8) / 2 + 0.1) }; st.pose.h = (E.vehicle(st.vid) || { heading: 0 }).heading + Math.PI / 2; }
+      if (!N || (r && r.phase === 'in' && st.fold) || st.t > 9) { if (r && r.phase !== 'in') N.board(st.who, { vid: st.vid, seat: ['front', 'rearR'], priority: 2, instant: true }); return 'done'; }
     }
     if (st.ph === 'unfold') {
       if (!st.sat && st.t > 0.7) { st.sat = true; if (N) { if (N.riding(st.who)) N.unride(st.who); if (!N.get(st.who)) N.spawn(st.who, { x: st.pose.x, z: st.pose.z, heading: st.pose.h }); } seatOn(st, E, st.who); }
@@ -92,7 +94,7 @@ const wheelchair = {
     if (st.ph === 'grab') { P.teleport(st.pose.x - fwdX(st.pose.h) * 0.72, st.pose.z - fwdZ(st.pose.h) * 0.72, st.pose.h); P.setAction('carryHeavy', { prop: null }); E.play('pickup'); wheelchair.set(M, st, 'push'); return true; }
     if (st.ph === 'push' && s.mode !== 'out') {
       P.setAction(null); wheelchair.set(M, st, 'board');
-      if (N) { N.follow(st.who, null); N.board(st.who, { vid: st.vid, seat: ['front', 'rearR', 'rearL'], priority: 2, hurt: true, speed: 0.8 }); if (N.get('shmuel')) { N.board('shmuel', { vid: st.vid, seat: ['rearR', 'rearL', 'rearM'], priority: 2, speed: 1.9 }); } }
+      if (N) { N.follow(st.who, null); N.board(st.who, { vid: st.vid, seat: ['front', 'rearR', 'rearL'], priority: 2, hurt: true, speed: 0.8 }); if (N.get('shmuel')) { const q = carPoint(E, st.vid, (specOf(E, st.vid).w || 1.9) / 2 + 2.1, -0.5); if (!N.walkTo('shmuel', q.x, q.z, 2.4)) N.board('shmuel', { vid: st.vid, seat: ['rearR', 'rearL', 'rearM'], priority: 2, speed: 1.9 }); } }
       return true;
     }
     if (st.ph === 'trunk') {

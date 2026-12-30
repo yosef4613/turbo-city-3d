@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// node tests/missions/human/play.mjs --from=m01 --upto=m05 [--dist=dist] [--shots=dir] [--out=report.json] [--fails=4] [--quiet]
+// node tests/missions/human/play.mjs --from=m01 --upto=m05 [--dist=dist] [--shots=dir] [--out=report.json] [--fails=4] [--quiet] [--more=12] (צילום גם באמצע: כל שורה וכל 12 שנ׳) [--quality=low]
 import fs from 'node:fs';
 import { openGame } from './human.mjs';
 const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').slice(k.length + 3) || d;
 const from = arg('from', 'm01'), upto = arg('upto', from), t0 = Date.now();
-const h = await openGame({ dist: arg('dist'), shots: arg('shots', null), quiet: process.argv.includes('--quiet'), params: arg('params', '') });
+const h = await openGame({ dist: arg('dist'), shots: arg('shots', null), quiet: process.argv.includes('--quiet'), params: arg('params', ''), more: +arg('more', 0), quality: arg('quality') });
 const out = [];
 try {
   if (from !== 'm01') await h.skipTo(from);
