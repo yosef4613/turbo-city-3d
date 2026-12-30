@@ -53,7 +53,7 @@ export async function createSea(ctx, core) {
     const L = core.licence('FISH-OFF');
     if (L !== 'owned') {
       if (L === 'can') { ask('לדיג בים העמוק צריך רישיון דיג עמוק. לקנות עכשיו?', [['לקנות · ₪250', () => { if (call('economy', 'spend', 250, 'fishing:רישיון דיג עמוק')) { core.grantLicence('FISH-OFF'); offer(b); } else toast('אין מספיק כסף — הרישיון עולה ₪250', 'warn'); }], ['לא עכשיו', () => {}]]); return; }
-      const w = core.log().water, a = Math.max(0, 15 - w.pond), c = Math.max(0, 10 - w.shore);
+      const q = core.licenceLeft('FISH-OFF'), a = q.pond, c = q.shore; if (q.sum < a + c) { toast(`לים העמוק צריך רישיון דיג עמוק. עוד ${q.sum} תפיסות, מהבריכה או מהחוף`, 'warn', 5200); return; }
       toast('לים העמוק צריך רישיון דיג עמוק. חסרות עוד ' + [a ? a + ' תפיסות בבריכה' : '', c ? c + ' מהחוף' : ''].filter(Boolean).join(' ו-'), 'warn', 5200); return;
     }
     const W = sea(); if (W.storm) { deck.line(b, 'storm_no'); return; }

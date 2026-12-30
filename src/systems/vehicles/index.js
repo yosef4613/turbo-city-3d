@@ -228,7 +228,7 @@ export default function create() {
   const customOf = (c) => {
     if (!c) return null;
     const u = c.up || {}, up = { engine: u.engine | 0, tank: u.tank | 0, fishing: u.fishing | 0, elec: u.elec | 0, design: u.design | 0 };
-    return { stripe: c.stripe || null, up, key: `${c.stripe || ''}:${up.engine}${up.tank}${up.fishing}${up.elec}${up.design}` };
+    return { stripe: c.stripe || null, gel: c.gel || null, up, key: `${c.gel ? c.gel + '/' : ''}${c.stripe || ''}:${up.engine}${up.tank}${up.fishing}${up.elec}${up.design}` };
   };
   // כמו מהמפעל (פס וציוד) — הגאומטריה המשותפת של הדגם, שנבנתה ב-Worker
   const FACTORY = (info) => `${info.b.lv.stripe}:00${info.fish0 | 0}00`;
@@ -263,7 +263,7 @@ export default function create() {
   function customReady(info, c) {
     const id = baseOf(info.id), key = id + '|' + (c.st ? c.gkey : c.key);
     if (customCache.has(key) || ctx.sync || !geoW || geoW.dead || customBad.has(key)) return true;
-    if (!customAsked.has(key)) { customAsked.add(key); geoW.queue.unshift({ type: id, lod: false, key, custom: c.st || { stripe: c.stripe, up: c.up } }); geoW.done = false; geoW.pump(); }
+    if (!customAsked.has(key)) { customAsked.add(key); geoW.queue.unshift({ type: id, lod: false, key, custom: c.st || { stripe: c.stripe, gel: c.gel, up: c.up } }); geoW.done = false; geoW.pump(); }
     return false;
   }
   function adoptCustom(d) {
@@ -684,7 +684,7 @@ export default function create() {
       const old = v.ph; v.ph = derive(v.info, v.upg); v.ph.comY = old.comY; v.ph.comZ = old.comZ;
       return true;
     },
-    // setCustom(vid, {stripe, up}) — צבע הפס והשדרוגים שרואים על הסירה; null — כמו מהמפעל
+    // setCustom(vid, {stripe, up, gel}) — gel: צבע הגוף במקום לבן (הסירה השחורה של גדעון) · צבע הפס והשדרוגים שרואים על הסירה; null — כמו מהמפעל
     setCustom(id, c) {
       const v = list.get(id);
       if (!v) return false;

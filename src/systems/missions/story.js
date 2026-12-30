@@ -12,7 +12,7 @@ export const ROLES = {
   ambulance: { types: ['ambulance', 'VS-AM-01'], name: 'האמבולנס', color: 0xffffff },
   apron: { types: ['maint', 'servicevan', 'pickup'], name: 'כלי הרחבה', color: 0xf2b01e },   // שירותי קרקע (jobs/ground.js) — במקומו מצויר הכלי האמיתי
   boat_motor: { types: ['boat_motor', 'motor', 'motorboat', 'boat'], name: 'הדולפין', boat: true, color: 0xf4f4f0 },
-  speedboat_mm: { types: ['speedboat_mm', 'motorboat', 'motor', 'boat'], name: 'הסירה של מגה־מוטורס', boat: true, color: 0x151515 },
+  speedboat_mm: { types: ['speedboat_mm', 'motorboat', 'motor', 'boat'], name: 'הסירה של מגה־מוטורס', boat: true, color: 0x151515, custom: { stripe: '#c8202a', gel: '#17191d' } },
   shuki_coupe: { types: ['shuki_coupe', 'sport'], name: 'הקופה של שוקי', color: 0xe6402e },
   old_coupe: { types: ['muscle', 'sport'], name: 'הקופה של זאב', color: 0x1f5fa8 }, // m06: חיכתה עשרים שנה מתחת לכיסוי
   grey_sedan: { types: ['grey_sedan', 'sedan'], name: 'הרכב האפור', color: 0x8a8f96 },

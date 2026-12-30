@@ -218,6 +218,7 @@ export function createEngine(ctx, story, acts) {
     }
     if (!opts.driver || opts.driver === 'none') pose = besideCars(pose, type);
     if (!vid) vid = api('vehicles').spawn(type, pose, { driver: opts.driver || 'none', color: opts.color ?? R.color, livery: R.livery }) || null;
+    if (vid && R.custom) { try { api('vehicles').setCustom(vid, R.custom); } catch { /* צבע הגוף בלבד */ } }
     return vid;
   }
 
