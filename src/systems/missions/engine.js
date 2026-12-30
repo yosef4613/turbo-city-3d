@@ -998,6 +998,17 @@ export function createEngine(ctx, story, acts) {
     try { const G = api('growth'); if (G.interior) out(G.interior()); } catch { /* */ }
     for (const k of ['rooms', 'mall', 'terminal', 'skytower', 'inside']) { try { const C = api('city'); if (C[k]) out(C[k]()); } catch { /* */ } }
   }
+  // r8: אחרי מעבר לבוקר יוסף עמד עם הגב לקיר של המוסך, והמצלמה נדחקה אל העורף שלו (m05, m08, g2). בוחרים כיוון שיש בו מקום למצלמה מאחוריו
+  function openHeading(x, z, h) {
+    const y = (api('world').heightAt(x, z) || 0) + 1.7; let best = h, far = 0;
+    for (const a of [0, Math.PI, Math.PI / 2, -Math.PI / 2]) {
+      let d = 6;
+      try { const r = api('city').raycast({ x, y, z }, { x: -Math.sin(h + a), y: 0, z: Math.cos(h + a) }, 6); if (r && Number.isFinite(r.distance)) d = r.distance; } catch { return h; }
+      if (d >= 5) return h + a;
+      if (d > far) { far = d; best = h + a; }
+    }
+    return best;
+  }
   let cutting = null; // {t, id, opts, to, phase}
   function cutTick(dt) {
     const c = cutting;
@@ -1025,7 +1036,7 @@ export function createEngine(ctx, story, acts) {
       } else {
         const last = readPos().vid || lastCar;
         if (readPos().vid && c.to.foot !== false) P.exit(true);
-        P.teleport(q.x, q.z, q.heading || 0);
+        P.teleport(q.x, q.z, openHeading(q.x, q.z, q.heading || 0));
         if (!c.to.foot) mine = { last, q };
       }
       readPos();
