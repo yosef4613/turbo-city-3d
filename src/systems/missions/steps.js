@@ -240,7 +240,7 @@ const deliver = {
     }
     if (st.phase === 'drop') {
       if (s.time) o += ' · ' + fmtTime(s.time - (M.t - st.t0));
-      if (s.maxDamage != null || s.fragile) o += ` · ${st.person ? 'נוחות' : st.tow ? 'הרכב הנגרר' : 'מטען'} ${Math.max(0, Math.round(100 - st.dmg * (s.hurt || 1)))}%`;
+      if (s.maxDamage != null || s.fragile) o += ` · ${st.person ? 'נוחות' : st.tow ? 'הרכב הנגרר' : 'מטען'} ${Math.max(0, Math.round(100 * (1 - st.dmg / (s.maxDamage ?? 75))))}%`; // 0% = הסף לכישלון (קודם נכשלו ב"מטען 30%")
     }
     return o;
   },
