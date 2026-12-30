@@ -3,7 +3,8 @@ import { m, C, WALLS, hoop, disc, painting, lift, sconce, armchair, lamp, rose, 
 import { ROOM, STAIR3, FL, Y0 } from './cruise_plan.js';
 import { takeHelm, scope, menu } from './cruise_sail.js';
 import * as SHIP from './cruise_sail_plan.js';
-import { cityMap, FONT } from './kit_signs.js';
+import { FONT } from './kit_signs.js';
+import { cruiseTour } from '../../port/routes.js';
 
 const P = Math.PI, E = P / 2, W = { ...WALLS.navy, wall: m('veneer', '#a96f42', { gloss: 0.3 }), dado: m('veneer', '#7a4a2a', { gloss: 0.4 }), dadoH: 0.98, rail: null, ceil: m('acoustic', '#e9ecec') };
 const PANEL = m('metal', '#2b3a49', { gloss: 0.35 }), PANELT = m('flat', '#1f2b37', { gloss: 0.3 }), GRN = m('flat', '#5fe08a', { glow: 0.9 }), AMB = m('flat', '#ffb347', { glow: 0.9 }), RED = m('flat', '#ff5a4a', { glow: 0.8 }), BLU = m('flat', '#6fc7ff', { glow: 0.85 });
@@ -28,7 +29,17 @@ function gauges(g, w, h) {
   gfx(g, w, h); const s = SHIP.ship(), v = s ? (s.vs || 0) * 1.944 : 0, hd = s ? ((((s.h * 180) / P) % 360) + 360) % 360 : 0; const dial = (x, k, a, l, n) => { const y = h * 0.52, r = h * 0.33; g.strokeStyle = '#2d5a78'; g.lineWidth = 5; g.beginPath(); g.arc(x, y, r, P * 0.75, P * 2.25); g.stroke(); g.strokeStyle = '#6fd0ff'; g.beginPath(); g.arc(x, y, r, P * 0.75, P * (0.75 + 1.5 * Math.min(1, k))); g.stroke(); txt(g, a, x, y, h * 0.2, '#ffffff'); txt(g, l, x, h * 0.9, h * 0.1, '#8fb6cc'); void n; };
   dial(w * 0.2, v / 22, v.toFixed(1), 'קשרים'); dial(w * 0.5, hd / 360, String(Math.round(hd)).padStart(3, '0'), 'כיוון'); dial(w * 0.8, 0.5 + (s ? (s.rud || 0) * 0.3 + (s.psi || 0) : 0), s && s.rud ? (s.rud > 0 ? 'ימינה' : 'שמאלה') : 'ישר', 'הגה');
 }
-const chart = cityMap({ title: () => (SHIP.state() === 'tour' ? 'הפלגה מול העיר' : 'כוכב הים ברציף'), box: [100, 1500, 1300, 2700], bg: '#3f6b52', water: '#17557c', road: '#7fa08c', road2: '#cfd8c8', park: '#4f8a5c', marks: () => { const s = SHIP.ship(); return s ? [{ x: s.x, z: s.z, color: '#ffd23e', label: 'אנחנו', r: 7 }, { x: 900, z: 2178, color: '#7fd0ff', label: 'הרציף', r: 4 }] : []; } });
+// מפת הניווט: הים והיבשה האמיתיים (נדגמים פעם אחת), המסלול, והמקום שלנו עכשיו
+let SEA = null; const CB = { x0: -60, z0: 1620, k: 14 }; // k — מטרים לתא
+function chart(g, w, h, t, R) {
+  const nx = 100, nz = 56, sx = w / nx, sz = h / nz;
+  if (!SEA) { const W = R && R.api('world'); if (!W || !W.isWater) return; SEA = document.createElement('canvas'); SEA.width = nx; SEA.height = nz; const c = SEA.getContext('2d'); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = CB.x0 + (i + 0.5) * CB.k, z = CB.z0 + (j + 0.5) * CB.k, q = W.isWater(x, z); c.fillStyle = q ? (j % 7 === 0 || i % 7 === 0 ? '#1a5a80' : '#164f74') : W.heightAt(x, z) < 1.2 ? '#d9c48c' : '#5d8a5a'; c.fillRect(i, j, 1, 1); } }
+  g.imageSmoothingEnabled = true; g.drawImage(SEA, 0, 0, w, h); const X = (x) => ((x - CB.x0) / CB.k) * sx, Y = (z) => ((z - CB.z0) / CB.k) * sz;
+  g.strokeStyle = '#ffd98a'; g.lineWidth = 2.5; g.setLineDash([8, 6]); g.beginPath(); cruiseTour().forEach(([x, z], i) => (i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z)))); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#7fe0ff'; g.beginPath(); g.arc(X(208), Y(2050), 5, 0, 7); g.fill(); txt(g, 'המגדלור', X(208), Y(2050) - 15, 15, '#eaf4fb');
+  const s = SHIP.ship(); if (s) { g.save(); g.translate(X(s.x), Y(s.z)); g.rotate(s.h); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(0, -13); g.lineTo(6, 9); g.lineTo(-6, 9); g.fill(); g.restore(); g.strokeStyle = '#ffd23e'; g.lineWidth = 2; g.beginPath(); g.arc(X(s.x), Y(s.z), 16 + Math.sin(t * 3) * 3, 0, 7); g.stroke(); }
+  g.fillStyle = 'rgba(5,14,22,.72)'; g.fillRect(0, 0, w, h * 0.13); txt(g, SHIP.state() === 'tour' ? 'הפלגה מול העיר' : 'כוכב הים ברציף', w / 2, h * 0.07, h * 0.085, '#ffe2a6');
+}
 
 // ---------- רהיטים ----------
 /** עמדת פיקוד: ארון, משטח משופע עם מסכים וכפתורים. w — רוחב; scr — ציורי המסכים */

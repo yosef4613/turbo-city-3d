@@ -10,5 +10,6 @@ export default () => ({
   open: canBoard, live: { pose, leave: canLeave },
   // בונים את הפנים רק כשהשחקן ברגל על הרציף, והאונייה כאן (או ממש חוזרת)
   near: (p) => p.foot && p.x < Q.gate.x + 3 && p.z > Q.z0 && p.z < Q.z1 && (state() === 'quay' ? left() > 14 : back() < 45),
+  at: { x: Q.ramp.x, z: Q.ramp.zFoot + 1.4, nx: 0, nz: 1 }, // במפה: תחתית הכבש (הדלת עצמה באוויר, מעל המים)
   doors: [{ id: 'main', wx: HULL, wz: Z, nx: 1, nz: 0, x: HULL + 2, z: Z, y: Q.ramp.head, heading: -E, sill: 0.85, land: [Q.ramp.x, Z], w: 1.6, pass: 1.5, draw: false, to: { room: 'lobby', at: [DOOR.x - 1.8, DOOR.z], yaw: -E } }],
 });
