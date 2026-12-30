@@ -98,7 +98,7 @@ const BOOT_FILES = [
 
 async function boot() {
   // חישובים כבדים של העלייה — ב-Worker, במקביל לטעינה (גם במצב בדיקה: אותו קוד, אותה תוצאה)
-  startPrebuild({ 'world.ground': null, 'city.kinds': null, 'npc.all': { look: YOSEF, lods: ['y'] }, 'vehicle.near': { type: 'van' }, 'airport.fleet': null, 'water.normal': { n: 256 }, 'npc.all#warm': { look: {}, lods: [0] } });
+  startPrebuild({ 'city.roads.load': null, 'world.ground': null, 'city.kinds': null, 'npc.all': { look: YOSEF, lods: ['y'] }, 'vehicle.near': { type: 'van' }, 'airport.fleet': null, 'water.normal': { n: 256 }, 'npc.all#warm': { look: {}, lods: [0] } });
   // הסדר — לפי מי שמחכה ראשון. 'van' — הרכב שהשחקן מתחיל בו (player/index.js · init)
   let systems = null;
   const bus = createBus({ onListenerError: (owner, type, err) => systems && systems.reportError(owner, 'event:' + type, err) });
@@ -250,6 +250,7 @@ async function boot() {
   loading.set(P3, 'כמעט מוכן…');
   const tSettle = performance.now();
   const settle = TEST && !REALIDLE ? { frames: 0 } : await settleFrames(loop, idle, systems, (p) => loading.set(P3 + p * (1 - P3)));
+  if (!ctxSync) { const re = systems.entries.get('render'); if (re && re.impl && re.impl.warmRest) re.impl.warmRest(); }
   const settleMs = performance.now() - tSettle;
   // loadMs — מתחילת טעינת הדף עד שאפשר לנהוג
   const timings = { loadMs: performance.now(), prewarm: prewarm.render || null, dataMs, prewarmMs, settleMs, settleFrames: settle.frames };

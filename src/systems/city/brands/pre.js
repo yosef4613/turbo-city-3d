@@ -33,3 +33,35 @@ export function blit(g, id, part, x, y, w, h, fit) {
 export const settled = (ms = 8000) => Promise.race([Promise.all([...PEND.values()]), new Promise((r) => setTimeout(r, ms))]);
 // האטלס צויר — התמונות משתחררות
 export function release() { for (const [k, b] of DONE) if (!KEEP.has(k)) { DONE.delete(k); if (b.close) b.close(); } }
+
+// ---------- ציור בשני מעברים, תוך כדי המשחק (r7-fast) ----------
+// שלט בתוך חנות שמתקרבים אליה: לוגו וקטורי אחד היה ~200 מ"ש ברצף בחוט הראשי (האטה 4x). deferred(draw) מריץ את הציור כשכל לוגו כבד
+// רק נרשם ונשלח ל-Worker, ומחזיר הבטחה; אחריה ready(draw) מצייר שוב, והלוגו מודבק מוכן — במידה האמיתית בקנבס (כולל הקנה מידה).
+// ‏null — אין לוגו כבד (או אין Worker) והציור כבר שלם. לוגו שנכשל מצויר במקום, כמו קודם
+const HEAVY = 4000; // תווים של נתיבים: פחות מזה הציור עצמו קצר
+const heavy = new WeakMap();
+const isHeavy = (P) => { let h = heavy.get(P); if (h === undefined) { let n = 0; for (const [, d] of P.L) n += d ? d.length : 0; heavy.set(P, (h = n > HEAVY)); } return h; };
+let mode = 0, waits = null, used = null;
+export function deferred(draw) {
+  if (!hasWorker()) { draw(); return null; }
+  mode = 1; waits = [];
+  try { draw(); } finally { mode = 0; }
+  const w = waits; waits = null;
+  return w.length ? Promise.race([Promise.all(w), new Promise((r) => setTimeout(r, 8000))]) : null;
+}
+export function ready(draw) {
+  mode = 2; used = new Set();
+  try { draw(); } finally { mode = 0; for (const k of used) { const b = DONE.get(k); if (b && !KEEP.has(k)) { DONE.delete(k); if (b.close) b.close(); } } used = null; }
+}
+export function inTwo(g, id, part, P, x, y, w, h, fit) {
+  if (!mode || !isHeavy(P)) return false;
+  const T = g.getTransform();
+  if (T.b || T.c || !(T.a > 0) || !(T.d > 0)) return false;
+  const X = T.a * x + T.e, Y = T.d * y + T.f, W = T.a * w, H = T.d * h, k = keyOf(id, part, frac(X), frac(Y), W, H, fit);
+  if (mode === 1) { if (!DONE.has(k)) { want(id, part, P, X, Y, W, H, fit); const p = PEND.get(k); if (p) waits.push(p); } else waits.push(Promise.resolve()); return true; }
+  const b = DONE.get(k);
+  if (!b) return false;
+  used.add(k);
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(b, Math.floor(f4(X)), Math.floor(f4(Y))); g.restore();
+  return true;
+}

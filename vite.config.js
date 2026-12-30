@@ -93,8 +93,22 @@ function threeAllocPlugin() {
     // להוסיף כלום לתמונה. צבע שחור → מיקום קבוע, והמטמון של האחידים לא שולח אותו שוב
     [/(const uniforms = state\.(spot|point)\[ \w+ \];)(\s*uniforms\.position\.setFromMatrixPosition\( light\.matrixWorld \);\s*uniforms\.position\.applyMatrix4\( viewMatrix \);)/g, 2,
       '$1\n\n\t\t\t\tif ( tcDark( uniforms ) ) { $2Length ++; continue; }\n$3'],
+    // r7-fast: מאפיין של שלמים לא מנורמלים (skinIndex, סוג חומר) עולה לכרטיס כ-float. ב-Windows ‏(ANGLE/D3D11) אין המרה כזאת בחומרה, ולכן
+    // בציור הראשון של כל תוכנית כזאת הדפדפן הידר לה שיידר קודקודים שני — סינכרוני, מאות מ"ש באמצע המשחק (יציאה מהרכב ליד בית)
+    [/(function createBuffer\( attribute, bufferType \) \{\s*)const array = attribute\.array;(\s*const usage = attribute\.usage;\s*)const size = array\.byteLength;/g, 1, '$1const array = tcAttr( attribute, bufferType );$2const size = attribute.array.byteLength;'],
+    [/(attribute\.onUploadCallback\(\);\s*let type;\s*)if \( array instanceof Float32Array \) \{/g, 1, '$1if ( array.tcHalf === true ) {\n\n\t\t\ttype = gl.HALF_FLOAT;\n\n\t\t} else if ( array instanceof Float32Array ) {'],
+    [/(function updateBuffer\( buffer, attribute, bufferType \) \{\s*)const array = attribute\.array;/g, 1, '$1const array = tcAttr( attribute, bufferType );'],
   ];
   const HEAD = `
+const tcHalfs = new Uint16Array( 384 ); // -128..255
+for ( let v = - 128; v < 256; v ++ ) { if ( v === 0 ) continue; const a = Math.abs( v ), e = 31 - Math.clz32( a ); tcHalfs[ v + 128 ] = ( v < 0 ? 0x8000 : 0 ) | ( ( e + 15 ) << 10 ) | ( ( a / ( 1 << e ) - 1 ) * 1024 ); }
+function tcAttr( attribute, target ) {
+	const a = attribute.array;
+	if ( target !== 0x8892 || attribute.normalized !== false || attribute.isFloat16BufferAttribute || attribute.gpuType === IntType ) return a;
+	if ( a instanceof Uint8Array || a instanceof Int8Array || a instanceof Uint8ClampedArray ) { const h = new Uint16Array( a.length ); for ( let i = 0, n = a.length; i < n; i ++ ) h[ i ] = tcHalfs[ a[ i ] + 128 ]; h.tcHalf = true; return h; }
+	if ( a instanceof Uint16Array || a instanceof Int16Array ) return new Float32Array( a );
+	return a;
+}
 const tcDark = ( u ) => { const c = u.color; if ( c.r !== 0 || c.g !== 0 || c.b !== 0 ) return false; u.position.set( 0, 0, 1 ); if ( u.direction ) u.direction.set( 0, 0, 1 ); return true; };
 const tcD = new Float64Array( 4 ), tcU2 = new Float32Array( 2 ), tcU3 = new Float32Array( 3 ), tcU4 = new Float32Array( 4 ), tcM3 = new Float32Array( 9 ), tcM4 = new Float32Array( 16 );
 const tcFloatLen = { 0x1406: 1, 0x8b50: 2, 0x8b51: 3, 0x8b52: 4, 0x8b5a: 4, 0x8b5b: 9, 0x8b5c: 16 };

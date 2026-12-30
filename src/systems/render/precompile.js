@@ -96,6 +96,17 @@ export async function waitPrograms(renderer, timeoutMs, onProgress = null) {
   }
 }
 
+// (r7-fast) רשת שכרגע אין בה מה לצייר (אפס מופעים, אפס פריטים באצווה, טווח ריק) לא מגיעה לכרטיס, והציור הראשון שלה היה נשאר למשחק:
+// רכבים רחוקים (אצווה), הילות הפנסים, הדלת ברחוב. מציירים משולש אחד, ו-undo מחזיר את הגאומטריה המשותפת
+function oneTriangle(p, undo) {
+  const g = p.geometry;
+  if (p.isInstancedMesh && !p.count && p.instanceMatrix && p.instanceMatrix.count) p.count = 1;
+  if (p.isBatchedMesh) { p._multiDrawStarts = new Int32Array(1); p._multiDrawCounts = new Int32Array([3]); p._multiDrawCount = 1; }
+  if (g.isInstancedBufferGeometry && !g.instanceCount) { g.instanceCount = 1; undo.push(() => { g.instanceCount = 0; }); }
+  const d = g.drawRange;
+  if (!d.count) { d.count = 3; undo.push(() => { d.count = 0; }); }
+}
+
 // ציור ראשון לכל תוכנית (r4-stall-gc) — מאחורי מסך הטעינה. גם אחרי שהתוכנית מוכנה, הציור הראשון שלה עולה: three שואל את
 // הדרייבר על כל האחידים (עשרות שאלות חוסמות לתוכנית), ו-ANGLE/D3D11 (Windows) משלים גרסה של השיידר לפי מבנה הקודקודים ורק
 // בציור עצמו. לכל תוכנית שעוד לא צוירה: "בובה" של הרשת הקטנה ביותר שמשתמשת בה, בציור אחד של הסצנה לפיקסל אחד.
@@ -120,7 +131,7 @@ export function warmDraw({ renderer, scene, camera, post, limit = Infinity }) {
   if (!best.size) return 0;
   if (best.size > limit) for (const k of [...best.keys()].slice(limit)) best.delete(k);
   for (const k of best.keys()) warmed.add(k);
-  const root = new THREE.Object3D();
+  const root = new THREE.Object3D(), undo = [];
   root.name = 'tc-warm';
   root.userData.tcProxy = true;
   root.matrixAutoUpdate = false;
@@ -129,7 +140,7 @@ export function warmDraw({ renderer, scene, camera, post, limit = Infinity }) {
     p.material = m; p.children = []; p.parent = root; p.visible = true; p.frustumCulled = false; p.castShadow = false;
     p.layers = new THREE.Layers(); p.layers.mask = camera.layers.mask;
     p.updateMatrixWorld = noop; p.onBeforeRender = noop; p.onAfterRender = noop;
-    if (o.isInstancedMesh && !o.count && o.instanceMatrix && o.instanceMatrix.count) p.count = 1;
+    oneTriangle(p, undo);
     root.children.push(p);
   }
   const buf = post && post.composer && post.composer.inputBuffer;
@@ -146,6 +157,7 @@ export function warmDraw({ renderer, scene, camera, post, limit = Infinity }) {
     renderer.autoClear = true;
     renderer.render(scene, camera);
   } finally {
+    for (const f of undo) f();
     const i = scene.children.indexOf(root);
     if (i >= 0) scene.children.splice(i, 1);
     root.parent = null; root.children.length = 0;
@@ -154,6 +166,28 @@ export function warmDraw({ renderer, scene, camera, post, limit = Infinity }) {
     if (buf) { buf.viewport.copy(vp); buf.scissor.copy(sc); buf.scissorTest = scOn; } else { renderer.setViewport(vp); renderer.setScissor(sc); renderer.setScissorTest(scOn); }
   }
   return best.size;
+}
+
+// (r7-fast) אותו דבר לתוכניות של מפת הצל, למאגר כמו שלה: עומק בלבד, בלי צבע. התוכנית קושרה כאילו יש יעד צבע, ולכן ב-ANGLE/D3D11 הציור
+// הראשון למפה משלים גם שיידר פיקסלים בלי פלט — קודם זה קרה באמצע המשחק (הצל של הדמות ביציאה מהרכב). root — בובות העומק שהוגשו
+export function warmDepth({ renderer, scene, camera, root, target }) {
+  const all = root.children, undo = [];
+  if (!all.length || !target) return 0;
+  const sc = new THREE.Scene(), cam = camera.clone(false), rt = renderer.getRenderTarget(), auto = renderer.autoClear, au = renderer.shadowMap.autoUpdate, nu = renderer.shadowMap.needsUpdate;
+  sc.matrixWorldAutoUpdate = false; sc.userData.tcProxy = true;
+  scene.traverseVisible((o) => { if (o.isLight && o.layers.test(camera.layers)) sc.children.push(o); });
+  for (const p of all) {
+    p.visible = true; p.frustumCulled = false; p.castShadow = false; p.layers = cam.layers;
+    p.updateMatrixWorld = noop; p.onBeforeRender = noop; p.onAfterRender = noop;
+    oneTriangle(p, undo);
+    sc.children.push(p);
+  }
+  target.viewport.set(0, 0, 1, 1); target.scissor.set(0, 0, 1, 1); target.scissorTest = true;
+  try {
+    renderer.shadowMap.autoUpdate = renderer.shadowMap.needsUpdate = false;
+    renderer.setRenderTarget(target); renderer.autoClear = true; renderer.render(sc, cam);
+  } finally { for (const f of undo) f(); renderer.shadowMap.autoUpdate = au; renderer.shadowMap.needsUpdate = nu; renderer.autoClear = auto; renderer.setRenderTarget(rt); sc.children.length = 0; }
+  return all.length;
 }
 
 // כל מה שמצויר מתחת ל-obj, בלי האורות שלו (compile מוסיף את האורות של הסצנה, ושל אובייקט שכבר בתוכה — פעם שנייה)
@@ -221,10 +255,11 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
   try { await submit(drawables(scene, pick, part ? part.sent : undefined), buf); } catch (err) { warn('קומפילציה מראש (סצנה) נכשלה', err && err.message); }
   const n1 = progs();
   res.scene = n1 - n0 - res.post;
+  let depthRoot = null;
   try {
     // tcShadowMask === 0 (shadows.js) — בלי אף שכבה (ב-low: חלקי רכב שאינם הגוף, traffic-far) — לא מצויר בצל
     const root = depthProxies(scene, (o) => o.userData.tcShadowMask === 0, part ? part.depth : undefined);
-    res.depthVariants = root.children.length;
+    res.depthVariants = root.children.length; depthRoot = root;
     if (root.children.length) {
       // r3-perf3: מפת הצל היא מאגר יעד — three מקמפל את חומרי העומק בלי מיפוי טונים ובמרחב ליניארי. בלי מאגר
       // (low, בלי postfx) הבובות קומפלו מול הקנבס (עם ACES) — 9 תוכניות שהצל האמיתי אף פעם לא השתמש בהן, והצל
@@ -239,6 +274,9 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
   if (warm && !res.notReady) {
     const tw = performance.now();
     try { res.warmed = warmDraw({ renderer, scene, camera, post }); } catch (err) { warn('ציור ראשון מראש נכשל', err && err.message); }
+    let dt = null;
+    // כל המטילים, ולא רק מה שנוסף בסוף: חלק מתוכניות הצל הוגשו כבר בשלבים המוקדמים של הטעינה
+    try { dt = shadows.depthTarget && shadows.depthTarget(); if (dt && depthRoot) res.warmed += warmDepth({ renderer, scene, camera, root: depthRoot, target: dt }); } catch (err) { warn('ציור ראשון מראש (צל) נכשל', err && err.message); } finally { if (dt) dt.dispose(); }
     res.warmMs = Math.round(performance.now() - tw);
   }
   res.programs = progs();
