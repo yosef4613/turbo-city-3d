@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { PALM, PALM_R, PALM_RAMP, palmPlan, palmXZ, palmDist } from '../../../shared/palm.js';
 import { deckLine, bridgeColliders, bridgeLights } from './bridge.js';
 import { buildFar } from './far.js';
-import { dockDecks } from './decks.js';
+import { dockDecks, lotFrame, frameXZ } from './decks.js';
+import { villaLooks, gateOf } from './villaspec.js';
 import { createLight, lightColliders, lightFar, lightSign } from './light.js';
 import { resortColliders, hotelFar, marinaFar, resortSigns, hotelLeaves, HOTEL_DOOR } from './resort.js';
 import { rampDecks } from './ramp.js';
@@ -32,12 +33,17 @@ export function withIsland(lm, { world, env: cityEnv, ctx }) {
     for (const d of dockDecks(pl)) env.addDeck(d); // המרפסות, הכבשים והמזחים — הולכים עליהם באמת
     if (env.addDeck) for (const d of rampDecks()) env.addDeck(d); // קפיצת הפעלולים (ramp.js)
     rampSides(env);
+    const looks = villaLooks();
     for (const v of pl.lots) {
       const m = [-v.dir[1], v.dir[0]];
       const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => palmXZ(v.s + (m[0] * a * v.w) / 2 + (v.dir[0] * b * v.d) / 2, v.l + (m[1] * a * v.w) / 2 + (v.dir[1] * b * v.d) / 2));
       let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
       for (const [x, z] of ring) { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, z); d = Math.max(d, z); }
       env.addCollider({ minX: a, maxX: c, minZ: b, maxZ: d, h: 6.5, y0: PALM.Y, y1: PALM.Y + 6.5, id: 'palm:v' + v.id }, ring);
+      { // שער הגינה הסגור (villas.js · yard): עוצר את מי שהולך אל הדלת
+        const G = gateOf(looks[v.id], v.tip), F = lotFrame(v, looks[v.id].flip), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => frameXZ(F, G.u + i * (G.w + 0.3), G.v + j * 0.12)), xs = q.map((w) => w[0]), zs = q.map((w) => w[1]);
+        env.addCollider({ minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs), h: 1.15, y0: PALM.Y - 0.3, y1: PALM.Y + 1.15, id: 'palm:g' + v.id, exact: true }, q);
+      }
     }
   } catch (e) { warn('התנגשויות — ' + (e && e.message)); }
   // פנס המפרץ (האלומה וההילה — כבר עכשיו, שהשיידר יתקמפל במסך הטעינה), המלון והמרינה
