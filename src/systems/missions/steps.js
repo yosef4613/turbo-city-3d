@@ -40,8 +40,19 @@ export function requirement(s, st) {
   if (s.type === 'collect' && s.winch) return { boat: true, role: 'boat_motor' };
   if (s.type === 'chase' && s.vehicleKind === 'boat') return { boat: true, role: 'boat_motor' };
   if (s.vehicle) return { role: s.vehicle };
+  if (s.type === 'deliver' && st && st.phase === 'drop' && st.rd && st.rd.vid) return { vehicle: true, vid: st.rd.vid, rider: true }; // הנוסע יושב ברכב הזה — לא מגיעים בלעדיו ברכב אחר
   if (s.type === 'deliver' || s.type === 'tow' || s.type === 'ambulance' || s.type === 'race' || s.type === 'chase' || s.type === 'follow' || s.type === 'stunt' || s.type === 'speed' || s.type === 'landed') return { vehicle: true };
   return null;
+}
+
+// כמה נוסעים צריכים מקום ברכב בשלב הזה (הנהג לא נספר): ride, נוסע / מטופל במשלוח, מנשה בכיסא הגלגלים (m07).
+// המנוע (engine.js gate) שולח להחליף רכב כשאין אף מושב — קודם האיש "עלה" על האופניים ונעלם
+export function riders(s, st) {
+  if (Array.isArray(s.ride) && s.ride.length) return s.ride.length;
+  if (s.type === 'wheelchair') return s.mode === 'out' ? 0 : 2;
+  if (s.cargoCar || (s.type === 'deliver' && s.prop && s.prop.from !== 'hand' && !s.prop.small)) return 'cargo'; // מטען: כל רכב עם תא מטען — לא אופניים
+  if (s.type === 'deliver' && !s.prop && (s.cargo === 'passenger' || s.cargo === 'patient')) return st && st.rd && st.rd.ids ? Math.max(1, st.rd.ids.length) : 1;
+  return 0;
 }
 
 // ---------- הגעה ----------
@@ -99,8 +110,11 @@ const talk = {
   walkTick(M, s, st, E, dt) {
     const p = E.pos(), g = E.npc(st.who);
     st.wt += dt;
+    if (g) st.home = { x: g.x, z: g.z, heading: g.heading || 0 };
+    // איננה (פונתה כשהתרחקנו, או מצב אחר): חוזרת למקום שלה כשמתקרבים, ועד אז הסמן שם. קודם השיחה התחילה באמצע הדרך, והדמות צצה מול יוסף
+    else if (st.home && D(p, st.home) > 6 && st.wt < 600) { if (D(p, st.home) < 90 && (st.back = (st.back || 0) + 1) % 30 === 1) E.stage(M, s, st.home); return; }
     const d = g ? D(p, g) : 0;
-    // הדמות נעלמה, או שהדרך אליה חסומה (עומדים קרוב הרבה זמן) — מדברים מכאן
+    // הדמות לא חזרה, או שהדרך אליה חסומה (עומדים קרוב הרבה זמן) — מדברים מכאן
     if (g && d > (s.talkR || TALK_R) && !(d < 16 && st.wt > 40)) return;
     st.phase = 'talk'; st.req = undefined;
     talk.begin(M, s, st, E);
@@ -128,7 +142,12 @@ const talk = {
   tick(M, s, st, E, dt) {
     if (st.phase === 'walk') { talk.walkTick(M, s, st, E, dt || 1 / 60); return null; }
     if (st.cineT > 0) { st.cineT -= dt || 1 / 60; if (st.cineT <= 0) { st.cineDone = true; talk.begin(M, s, st, E); } return null; }
-    if (st.pending && !E.busy(M)) talk.begin(M, s, st, E);
+    if (st.pending && !E.busy(M)) {
+      // השיחה חיכתה לסוף השורות הקודמות, והשחקן בינתיים הלך — חוזרים ל"דבר עם…" במקום לדבר מרחוק
+      const g = st.who && (E.npc(st.who) || st.home);
+      if (g && D(E.pos(), g) > 16) { st.pending = false; st.phase = 'walk'; st.req = { foot: true }; st.wt = 0; E.stepChanged(M); return null; }
+      talk.begin(M, s, st, E);
+    }
     return st.finished ? 'done' : null;
   },
   objective(M, s, st, E) {
@@ -137,7 +156,7 @@ const talk = {
   },
   target(M, s, st, E) {
     if (st.phase !== 'walk') return null;
-    const g = E.npc(st.who);
+    const g = E.npc(st.who) || st.home;
     return g ? { x: g.x, z: g.z, radius: 2, label: E.charName(st.who) } : null;
   },
 };
@@ -764,9 +783,18 @@ const stunt = {
     st.ramp = { ...ramp, both: !ramp.oneWay, pad: run.heading }; // pad — כיוון החצים על הכביש (markers3d)
   },
   // המהירות הנדרשת בשלב: לפי הרכב (jumpNeed), פחות הקלה של 5 קמ"ש אחרי כל ניסיון איטי (עד 20) — אף אחד לא נתקע כאן
-  need(E, s, st) { return Math.max(40, jumpNeed(E, s.minSpeed) - (st.relax || 0)); },
+  need(E, s, st) { return Math.max(st.lowNeed || 40, jumpNeed(E, s.minSpeed) - (st.relax || 0)); },
   travel(M, s, st, E) {
-    if (!st.run || D(E.pos(), st.run) < 25) return false;
+    if (!st.run) return false;
+    // מכונית קלה מחכה בנקודת התנופה (ch3_jump.js, אחרי שני ניסיונות): G מחליף אליה, והרכב הכבד חונה בצד במקומה
+    const p = E.pos(), L = st.light && p.vid !== st.light ? E.vehicle(st.light) : null;
+    if (L && p.vid) {
+      const V = E.api('vehicles'), P = E.api('player'), old = p.vid, side = { x: L.x, z: L.z, heading: L.heading };
+      P.exit(); V.teleport(old, side); V.teleport(L.id, { x: st.run.x, z: st.run.z, heading: st.run.heading }); P.enter(L.id);
+      E.notify(`מכונית קלה. גז מלא, ניטרו ב-Shift, ישר לאמצע הרמפה — צריך ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true, ms: 5000 });
+      return true;
+    }
+    if (D(p, st.run) < 25) return false;
     E.travelTo({ x: st.run.x, z: st.run.z, heading: st.run.heading });
     E.notify(`מול הרמפה. גז מלא, ניטרו ב-Shift, ישר לאמצע הרמפה — צריך ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true, ms: 5000 });
     return true;
@@ -777,7 +805,8 @@ const stunt = {
     if (r.wrong) { E.notify('עוברים על הרמפה לאורך הכביש, ישר דרך האמצע — לא מהצד. G — לנקודת התנופה מולה', { kind: 'warn', urgent: true, ms: 5000 }); return; }
     if (r.slow) {
       E.notify(`מהר יותר! צריך ${need} קמ"ש (היית ב-${Math.round(r.kmh)}) — G לנקודת התנופה, ונסה שוב`, { kind: 'warn', urgent: true });
-      if ((st.relax || 0) < 20 && r.kmh > need * 0.6) { st.relax = (st.relax || 0) + 5; E.notify(`שבתאי חישב שוב: מספיק ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true }); }
+      st.slowN = (st.slowN || 0) + 1;
+      if ((st.relax || 0) < 20 && r.kmh > need * 0.6 && need > (st.lowNeed || 40)) { st.relax = (st.relax || 0) + 5; E.notify(`שבתאי חישב שוב: מספיק ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true }); }
       return;
     }
     const fast = r.kmh >= need;

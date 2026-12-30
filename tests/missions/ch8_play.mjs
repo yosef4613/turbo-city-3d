@@ -167,9 +167,10 @@ async function drive(s) {
 }
 async function mission(id, i) {
   await ev(([id, i]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) { P.exit(true); } const c = { m37: [1692, -723], m38: [1441, -964], m39: [2570, 3500], m40: [1462, -734], m41: [1290, 1905], m42: [1590, -716] }[id]; const v = T.api('vehicles').spawn('sedan', { x: c[0], z: c[1], heading: 0 }, { driver: 'none' }); P.teleport(c[0] + 3, c[1], 0); T.stepOnly(30); if (v) P.enter(v); T.stepOnly(60); M.start(id, { force: true, cut: true, from: i }); }, [id, i]);
-  await run(10); let last = '', lastP = '', guard = 0, same = 0, badN = 0; const badBy = {}, idleBy = {}, steps = new Set(), loads = [], loaded = new Set(); let ticks = 0;
+  await run(10); let last = '', lastP = '', guard = 0, same = 0, badN = 0; const badBy = {}, idleBy = {}, steps = new Set(), staged = new Set(), loads = [], loaded = new Set(); let ticks = 0;
   while (guard++ < 6000) {
     const s = await st(); if (!s.a) break;
+    if (s.d && s.d.mode) staged.add(s.a.step);
     const key = [s.a.step, s.a.phase, s.d && s.d.mode].join('|');
     if (key !== last) { if (s.a.step + s.a.phase !== lastP) console.log('   ', key, '"' + s.a.obj + '"', s.d ? JSON.stringify(s.d).slice(0, 150) : ''); last = key; lastP = s.a.step + s.a.phase; same = 0; badN = (badBy[s.a.step] = (badBy[s.a.step] || 0) + (/back|bad/.test((s.d && s.d.mode) || '') ? 1 : 0)); await run(12); await shot(`${s.a.step}_${(s.d && s.d.mode) || s.a.phase || 'x'}`); if (!s.a.intro) steps.add(s.a.step); continue; }
     if (same % 40 === 39) console.log('      …', JSON.stringify({ o: s.a.obj, t: s.a.target && [s.a.target.x | 0, s.a.target.z | 0], p: [s.p.x | 0, s.p.z | 0], v: !!s.vid, say: s.say }), JSON.stringify(s.d).slice(0, 160));
@@ -191,6 +192,7 @@ async function mission(id, i) {
   await set({}); await run(30);
   const done = await ev((id) => window.__TC3D.api('missions').isDone(id), id);
   ok(`${id}: הושלמה מקצה לקצה`, done, [...steps].join(' '));
+  ok(`${id}: כל שלב שוחק בבמה שלו`, steps.size > 0 && [...steps].every((q) => staged.has(q)), [...steps].filter((q) => !staged.has(q)).join(' ')); // במה שלא נטענה מדולגת בשקט, והמשימה "מצליחה" בלי שקרה כלום
   if (has('resume')) ok(`${id}: שמירה וטעינה בכל שלב פנימי — חוזרים לאותו שלב`, loads.length > 2 && loads.every(([k, b]) => b === k.split('|')[0]), `${loads.length} טעינות` + (loads.filter(([k, b]) => b !== k.split('|')[0]).length ? ' ' + JSON.stringify(loads.filter(([k, b]) => b !== k.split('|')[0])) : ''));
   await shot(`${id}_done`);
   const left = await ev(() => { const T = window.__TC3D, sc = T.api('render').scene(), P = T.api('player'); let n = 0; sc.traverse((o) => { if (/^stage-m(3[7-9]|4)/.test(o.name)) n++; }); return { n, ctl: P.controlEnabled ? P.controlEnabled() : null }; });

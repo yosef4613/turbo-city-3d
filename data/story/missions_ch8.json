@@ -346,7 +346,7 @@
      "char": "shmuel",
      "after": 8,
      "remind": 90,
-     "cut": {"at": {"x": 2476, "z": 3345, "label": "שדה התעופה"}, "time": "morning", "car": true}
+     "cut": {"at": {"x": 2566, "z": 3494, "label": "שדה התעופה"}, "time": "morning", "car": true}
     }
    },
    "intro": {
@@ -569,7 +569,7 @@
      "type": "show",
      "stage": "m40_pier",
      "hint": "הרכב הראשון על הגשר",
-     "at": {"x": 1378, "z": -853, "label": "המזח"},
+     "at": {"x": 1378, "z": -866, "label": "המזח"},
      "quiet": true,
      "lines": [
       {"id": "m40.29", "char": "gideon", "text": "אני ברק. הסבא של אבא שלי כיבה את האור."},

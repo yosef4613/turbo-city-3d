@@ -255,7 +255,9 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
     if (focus) focusRef = focus;
     prepare(dt); slots(dt);
     for (const T of trains) {
-      step(T, dt, focus);
+      // רכבת רחוקה: כל צעד רביעי, עם הזמן שהצטבר (place מוסיף אותו, והתנועה חלקה)
+      T.lag = (T.lag || 0) + dt; if (T.near > 700 * 700 && !T.aboard && T.lag < Math.min(dt * 3.5, 0.06)) continue;
+      const dts = T.lag; T.lag = 0; step(T, dts, focus);
       const c = T.units[T.units.length >> 1]; T.near = (c.x - focusRef.x) ** 2 + (c.z - focusRef.z) ** 2;
       if (T.near < 460 * 460 || T.aboard) { walk.before(T); pose(T, T.s); walk.carry(T); } else unitPose(T, c, T.s, c);
     }
@@ -267,7 +269,7 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
     night(); const cam = camera();
     for (const T of trains) {
       // הרכבת שהשחקן בתוכה: בדיוק לפי המיקום המצויר שלו (בין הצעד הקודם לנוכחי); האחרות ממשיכות קדימה לפי המהירות
-      const s = P.wrap(T.s + (T.dwell > 0 ? 0 : T.dir * T.v * (T.aboard ? alpha - 1 : alpha) * STEP_S)), openX = T.door * (DOOR_W / 2 - 0.05);
+      const s = P.wrap(T.s + (T.dwell > 0 ? 0 : T.dir * T.v * ((T.aboard ? alpha - 1 : alpha) * STEP_S + (T.lag || 0)))), openX = T.door * (DOOR_W / 2 - 0.05);
       for (const u of T.units) { unitPose(T, u, s, PO); const g = u.grp; g.position.set(PO.x, PO.y, PO.z); g.rotation.set(PO.p, -PO.h, 0, 'YXZ'); g.visible = true; if (T.near < 40000) setDoors(u, openX); }
       if (T.kind === 'steam' && cam && (T.units[0].x - cam.x) ** 2 + (T.units[0].z - cam.z) ** 2 < 420 * 420) steam(T, cam, real);
     }

@@ -27,7 +27,7 @@ registerProp('alley_lamp', (o = {}) => {
   const pm = new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (q, w) => { const r = q.createRadialGradient(w / 2, w / 2, 4, w / 2, w / 2, w / 2); r.addColorStop(0, 'rgba(255,214,130,.75)'); r.addColorStop(1, 'rgba(255,214,130,0)'); q.fillStyle = r; q.fillRect(0, 0, w, w); }), transparent: true, depthWrite: false }), pg = new THREE.PlaneGeometry(o.hood ? 4 : 6.5, o.hood ? 4 : 6.5);
   const pool = put(new THREE.Mesh(pg, pm), 0, 0.05, 0.5); pool.rotation.x = -Math.PI / 2; pool.userData.own = [pg, pm, pm.map]; pool.renderOrder = 2; p.group.add(pool);
   p.light = (on) => { m.emissiveIntensity = on ? 2.4 : 0; m.color.set(on ? '#fff2c8' : '#6d6a60'); pool.visible = !!on; };
-  p.light(o.lit !== false);
+  p.light(o.lit !== false); p.group.traverse((q) => { q.userData.thin = true; }); // עמוד של 5 ס"מ: הצל שלו לא נראה, ועולה שתי קריאות
   return p;
 });
 registerProp('lamp_telescope', () => {

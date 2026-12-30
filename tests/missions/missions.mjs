@@ -11,6 +11,7 @@
 //  ח) דמויות פנים אל פנים (npc): m01 זאב, m02 זאב בפתיח, m06 שוקי, m07 מנשה — נוצרת, פונה ליוסף, מדברת, נעלמת כשמתרחקים.
 //  ו) צילומים (ל-TC3D_SHOTS או scratchpad): עמוד ההתחלה בטרמינל, שער מירוץ, דף יומן.
 import os from 'node:os';
+import { near8 } from '../../src/shared/north8.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { registerHooks } from 'node:module';
@@ -69,7 +70,8 @@ if (run('a')) {
           if (!q) { badPlace.push(s.id + ' לא נפתרה'); continue; }
           const wet = env.isWater(q.x, q.z);
           if (boat ? !wet : wet) badPlace.push(`${s.id} ${pl.label || ''} (${q.x},${q.z}) ${wet ? 'במים' : 'ביבשה'}`);
-          if (!boat) { const r = env.net.nearest(q.x, q.z, { maxDist: FOOT_ACT.has(s.type) ? 60 : 30 }); if (!r) badPlace.push(`${s.id} ${pl.label || ''} רחוק מכביש`); }
+          const field = q.x > 2280 && q.x < 2640 && q.z > 3400 && q.z < 3520; // רחבות המטוסים: שטח פתוח בלי כבישים
+          if (!boat && !field && !near8(q.x, q.z)) { /* כפר הנשר: הדרך אליו נסתרת, ולכן לא ברשת הכבישים (shared/north8.js) */ const r = env.net.nearest(q.x, q.z, { maxDist: FOOT_ACT.has(s.type) ? 60 : 30 }); if (!r) badPlace.push(`${s.id} ${pl.label || ''} רחוק מכביש`); }
           if (pl.near) { const a = env.poi(pl.near); if (a && Math.hypot(a.x - q.x, a.z - q.z) > 650) badPlace.push(`${s.id} ${pl.label || ''} רחוק מ-${pl.near}`); }
         }
       }
