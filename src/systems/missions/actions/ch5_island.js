@@ -100,11 +100,13 @@ function brightCooler() {
   p.group.traverse((o) => { for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) if (m.map && !m.emissiveMap) { m.emissiveMap = m.map; m.emissive.set('#ffffff'); m.emissiveIntensity = 0.4; } });
   return p;
 }
-// המעבורת וסירות הדייגים (traffic) לא יוצאות בסערה: מוסתרות לזמן השלב — אחרת הן שטות בדיוק במסלול שלנו ועוגנות על המזח
+// המעבורת וסירות הדייגים (traffic) לא יוצאות בסערה: לא מצוירות ולא חוסמות לזמן השלב — אחרת הן שטות בדיוק במסלול שלנו ועוגנות על המזח
+const STORM_SHUT = ['מעבורת האי', 'שחף הים', 'הכריש', 'שושנת הים'];
 function harbourClosed(k) {
-  const R = k.E.api('render'), sc = R.scene ? R.scene() : null, L = [];
-  if (sc) sc.traverse((o) => { if (/^ship:(מעבורת האי|הדולפין|הכריש|שושנת הים)$/.test(o.name)) o.traverse((q) => { if (q.layers.isEnabled(0)) { q.layers.disable(0); L.push(q); } }); });
-  k.onDispose(() => { for (const q of L) q.layers.enable(0); });
+  const T = k.E.api('traffic');
+  if (!T || !T.harbourShut) return;
+  T.harbourShut(STORM_SHUT, true);
+  k.onDispose(() => T.harbourShut(STORM_SHUT, false));
 }
 const night = (E) => { if (!E.isPhase('night')) E.setTimeOfDay('night'); };
 const BENCH = { y: 1.43, z: 1.62, max: 0.62 };
@@ -281,6 +283,7 @@ function windowTex(kind) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
+export function clinicReset() { if (CLN) CLN.dispose(); }
 function clinic(E) {
   if (CLN) return CLN;
   const at = CLINIC, y0 = Math.max(groundY(E, rel(at, -2.6, 3).x, rel(at, -2.6, 3).z), groundY(E, at.x, at.z)) + 0.06;

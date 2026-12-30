@@ -141,7 +141,7 @@ export function createPeople({ ctx, plan, groups, layer, nav, walker, quality, e
       }
     },
     frame(me, cam, camera, root, see, from) {
-      const out = (P) => { if (see && P.roomNow && !see.has(P.roomNow)) return true; if (from && P.roomNow && !from(P.x, P.z, P.roomNow)) return true; if (!seen) return false; SPH.center.set(P.x, P.y + 0.95, P.z); return !seen.intersectsSphere(SPH); };
+      const out = (P) => { if (see && P.roomNow && !see.has(P.roomNow)) return true; if (from && P.roomNow && !from(P.x, P.z, P.roomNow)) return true; if (!seen) return false; SPH.center.set(P.x, plan.storeys[P.si].y + P.y + 0.95, P.z); /* עם גובה הקומה: בלעדיו רס"ר אלון בקומה 2 נחשב מחוץ לתמונה ונעלם באמצע שהוא מדבר (m18.s5) */ return !seen.intersectsSphere(SPH); };
       let n = 0, seen = null, a = null, ad = quality === 'low' ? 5 : 6.5;
       if (camera && root) { seen = FR.setFromProjectionMatrix(PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld)); } // בקואורדינטות המבנה; המצלמה של הפריים הקודם, לכן הרדיוס נדיב
       for (const P of list) { if (!P.vis) continue; if (out(P)) continue; const d = P.lod === 0 ? P.dist * 0.8 : P.dist; if (d < ad) { a = P; ad = d; } }
