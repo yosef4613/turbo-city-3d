@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // מסכי הבחירה הגדולים (src/systems/ui/shop): נכנסים למקום, F אמיתי, כל תמונה היא צילום מהמשחק (לא ציור שטוח), אין טקסט חתוך או קטן, והמסך נפתח מהר.
-//   TC3D_DIST=<בנייה> node tests/ui/screens.mjs [--only=shop:cafe/0,room:hotel/eat] [--shots=<תיקייה>] [--size=s|l] [--no-build]
+//   TC3D_DIST=<בנייה> node tests/ui/screens.mjs [--only=shop:cafe/0,room:hotel/eat] [--shots=<תיקייה>] [--size=s|l] [--quality=low|medium|high] [--no-build]
 import fs from 'node:fs';
 import { SIZES, launch, open, drivers } from './lib/menus_kit.mjs';
 const arg = (n) => (process.argv.find((a) => a.startsWith(`--${n}=`)) || '').split('=')[1], SHOTS = arg('shots'), SZ = SIZES[arg('size') || 's'], only = (arg('only') || '').split(',').filter(Boolean);
@@ -9,7 +9,7 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 let bad = 0; const t0 = Date.now(), ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i !== '' ? ' — ' + i : ''}`); };
 const L = await launch();
 try {
-  const G = await open(L, { size: SZ, q: '&hide' }); await drivers(G); let at = null;
+  const G = await open(L, { size: SZ, q: '&hide' + (arg('quality') ? '&quality=' + arg('quality') : '') }); await drivers(G); let at = null;
   for (const w of only.length ? only : LIST) {
     const [pl, act] = w.split('/'), [k, id] = pl.split(':'); if (at !== pl || !(await G.ev((k) => window.__DR.D[k].on(), k))) { if (!(await G.ev(([k, id]) => window.__DR.enter(k, id), [k, id]))) { ok(w, false, 'לא נכנסים'); continue; } at = pl; }
     const acts = await G.ev((k) => window.__DR.acts(k), k), a = /^\d+$/.test(act) ? acts[Number(act)] : acts.find((q) => q.id === act) || acts.find((q) => q.id.startsWith(act)); if (!a || !(await G.ev(([k, id]) => window.__DR.stand(k, id), [k, a.id]))) { ok(w, false, 'אין פעולה: ' + acts.map((q) => q.id).join(',').slice(0, 200)); continue; }

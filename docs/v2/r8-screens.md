@@ -48,3 +48,21 @@
 
 ## בדיקות
 `tests/ui/screens.mjs` (‎`--only=shop:cafe/0,room:hotel/eat` ‏`--shots=<תיקייה>`): F אמיתי, כל תמונה היא צילום ולא ציור שטוח, אין טקסט חתוך או קטן מ-12 פיקסלים, ו-E יוצא. ‏`tests/ui/menu_map.mjs` — המיפוי. הפרמטר ‎`?hide` מפעיל את `hideWorld` גם בבדיקות.
+
+הרצות על הבנייה הסופית או על בנייה כמעט זהה לה, הכול בענן ובלי כרטיס מסך:
+
+| בדיקה | תוצאה |
+|---|---|
+| `ui/all_menus` | small 19, ‏a 17, ‏b 17, ‏c 18, ‏d 13 (בנייה מוקדמת יותר); screens 26, phone 23, cars 26 — הכול עבר |
+| `ui/shop`, ‏`ui/garage`, ‏`city/dealer` | 31, ‏44, ‏29 — עבר |
+| `ui/carhall` | 28, שלוש פעמים מתוך שלוש. לפני התיקון נפלה לסירוגין, גם ב-`int-25`: במחשב איטי לחיצה כפולה על F קנתה וסגרה את המסך. עכשיו ההגנה מחכה גם ל-10 ציורים |
+| `city/rooms` | חדרים ופעולות 375; דלתות: 323 במבנים מ-`customs` והלאה, ולפניהם 107 בלי כישלון (הריצה הראשונה נעצרה במגבלת זמן) |
+| `city/places23_tech`, ‏`places23_hq` | 13, ‏12 — עבר |
+| `fishing/flow`, ‏`smoke` | 9, ‏24 — עבר |
+| `tools/check_build` | עבר, ציון הטקסטים יחד 15.5 |
+
+- באיכות גבוהה נבדקו קפה, כובעים, מעלית המלון ולוח המטה. **לא נבדק על מחשב אמיתי.**
+- לא נבדק: "קריאות" בתחנת המשטרה. בבדיקה אין תנועה בעיר ולכן כנראה אין ניידת, והמסך לא נפתח.
+
+## צילומים
+[קפה](r8-screens/shop_cafe_shop.jpg) · [קפה באיכות גבוהה](r8-screens/cafe_high_1366.jpg) · [מסעדה](r8-screens/shop_table_shop.jpg) · [כובעים](r8-screens/shop_hats_shop.jpg) · [מספרה](r8-screens/shop_haircut_shop.jpg) · [מעלית המלון](r8-screens/room_hotel_lift_up.jpg) · [שער בטרמינל](r8-screens/terminal_gate-3.jpg) · [בית מרקחת](r8-screens/room_hospital_buyph.jpg) · [עירייה](r8-screens/room_cityhall_ticket.jpg) · [בנק](r8-screens/shop_bay_shop.jpg) · [מגדל הרקיע](r8-screens/sky_lobby_shop.jpg) · [צעצועים](r8-screens/shop_toys_shop.jpg) · [אופק](r8-screens/room_tech_shopm.jpg) · [לוח העבודות](r8-screens/room_hq_board.jpg)
