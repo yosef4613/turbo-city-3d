@@ -11,6 +11,11 @@ export function scanInPage(opts) {
   const names = [];
   sc.updateMatrixWorld(true);
   let tris = 0;
+  // סיפון הרכבת: לפי המקום (opts.rail — [x, z, גובה ראש המסילה] לאורך הציר), לא לפי שם הרשת — הוא נבנה לתוך רשת הקרקע של העיר
+  const RC = 16, railAt = new Map(); for (const q of opts.rail || []) { const k = Math.floor(q[0] / RC) * 1000 + Math.floor(q[1] / RC); let l = railAt.get(k); if (!l) railAt.set(k, l = []); l.push(q); }
+  const onRail = (x, z, y) => { const a = Math.floor(x / RC), b = Math.floor(z / RC); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) for (const q of railAt.get(i * 1000 + j) || []) if (Math.abs(y - q[2]) < 1.6 && Math.hypot(x - q[0], z - q[1]) < opts.railHw) return true; return false; };
+  // בתוך בניין שהריצוף שלו נמשך אל מתחת לקירות (opts.inside — מצולעים [x, z]): לא מקום שמגיעים אליו ברגל
+  const inside = (x, z) => (opts.inside || []).some((P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < ((P[j][0] - P[i][0]) * (z - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; });
   sc.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
     let path = []; for (let p = o; p && p !== sc; p = p.parent) path.unshift(p.name || p.type);
@@ -18,9 +23,10 @@ export function scanInPage(opts) {
     if (skip.test(name)) return;
     const ni = names.push(name) - 1;
     const pos = o.geometry.attributes.position, idx = o.geometry.index, e = o.matrixWorld.elements;
-    const n = idx ? idx.count : pos.count;
+    // רק מה שמצויר: רשת משותפת מקצה מקום מראש, ומה שמעבר ל-drawRange אינו על המסך
+    const dr = o.geometry.drawRange, n0 = Math.max(0, dr.start || 0), n = Math.min(idx ? idx.count : pos.count, n0 + (Number.isFinite(dr.count) ? dr.count : Infinity));
     const v = new Float64Array(9);
-    for (let t = 0; t + 2 < n; t += 3) {
+    for (let t = n0; t + 2 < n; t += 3) {
       for (let c = 0; c < 3; c++) {
         const a = idx ? idx.getX(t + c) : t + c;
         const x = pos.getX(a), y = pos.getY(a), z = pos.getZ(a);
@@ -46,7 +52,7 @@ export function scanInPage(opts) {
         const y = l0 * v[1] + l1 * v[4] + l2 * v[7];
         if (y < -0.2) continue;
         const g = ground(i, j);
-        if (!(y - g > 0.6)) continue;
+        if (!(y - g > 0.6) || onRail(px, pz, y) || inside(px, pz)) continue;
         const k = j * N + i; let l = cells.get(k);
         if (!l) cells.set(k, l = []);
         let dup = false; for (let q = 0; q < l.length; q += 2) if (Math.abs(l[q] - y) < 0.15) { dup = true; break; }

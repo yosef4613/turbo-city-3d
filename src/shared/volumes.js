@@ -69,6 +69,7 @@ export function createVolume(id, frame, opts = {}) {
   return v;
 }
 
+// field — מקום שמביא מפת הליכה משלו במקום מצולעים (בית השכן, home/n7/field7.js): { id, minX, maxX, minZ, maxZ, field: { floor(x, z, y, base), move(x0, z0, x, z, y, r, out), ray(o, d, far) } }
 export function addVolume(v) { const i = list.findIndex((o) => o.id === v.id); if (i >= 0) list[i] = v; else list.push(v); return v; }
 export function removeVolume(id) { const i = list.findIndex((o) => o.id === id); if (i >= 0) list.splice(i, 1); }
 export const volumes = () => list;
@@ -83,6 +84,7 @@ const hollowAt = (c, x, z, y) => { for (const h of c.voids) if (y >= h.y0 - 0.8 
 export function volumeFloor(x, z, y, base) {
   const v = volumeAt(x, z);
   if (!v) return base;
+  if (v.field) return v.field.floor(x, z, y, base);
   const c = cellOf(v, x, z);
   if (!c) return base;
   if (y == null) y = v.enterY != null ? v.enterY : Infinity;
@@ -109,6 +111,7 @@ export function volumeMove(x0, z0, x, z, y, r) {
   _q.x = x; _q.z = z;
   const v = volumeAt(x, z, 1);
   if (!v) return _q;
+  if (v.field) { v.field.move(x0, z0, x, z, y, r, _q); return _q; }
   if (blocked(v, x, z, y) && !blocked(v, x0, z0, y)) {
     if (!blocked(v, x, z0, y)) _q.z = z0; else if (!blocked(v, x0, z, y)) _q.x = x0; else { _q.x = x0; _q.z = z0; }
   }
@@ -140,6 +143,7 @@ export function volumeRay(o, d, far) {
   const ex = o.x + d.x * far, ez = o.z + d.z * far;
   let v = volumeAt(o.x, o.z, 1) || volumeAt(ex, ez, 1);
   if (!v) return Infinity;
+  if (v.field) return v.field.ray(o, d, far);
   let best = Infinity;
   seen.clear();
   const i0 = Math.floor(Math.min(o.x, ex) / CELL), i1 = Math.floor(Math.max(o.x, ex) / CELL), j0 = Math.floor(Math.min(o.z, ez) / CELL), j1 = Math.floor(Math.max(o.z, ez) / CELL);

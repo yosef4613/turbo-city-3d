@@ -17,7 +17,7 @@ const mmss = (t) => { t = Math.round(t / 60); return Math.floor(t / 60) + ':' + 
 
 // מנעול: לכל היותר 2 דפדפנים בבת אחת במחשב הזה (סוכנים במקביל)
 const LOCKS = path.join('/tmp', 'tc3d_browser_slots');
-export async function slot(max = 2) {
+export async function slot(max = +(process.env.TC3D_SLOTS || 2)) {
   fs.mkdirSync(LOCKS, { recursive: true });
   for (;;) {
     for (let i = 0; i < max; i++) {
@@ -204,7 +204,7 @@ export async function openGame(o = {}) {
       if (!a) {
         const evs = h.timeline.slice(tl0);
         if (evs.some((e) => e.type === 'mission:completed' && e.p && e.p.id === id)) { out.ok = true; break; }
-        const f = evs.filter((e) => e.type === 'mission:failed' && e.p && e.p.id === id);
+        const f = evs.filter((e) => e.type === 'mission:failed' && e.p && e.p.id === id && e.p.code !== 'abort'); // טעינה באמצע משימה מפסיקה אותה — לא כישלון
         out.fails = f.map((e) => e.p.reason);
         await h.shot(id + '_fail_' + f.length);
         if (f.length >= (op.maxFails || 4)) { out.why = 'נכשלה ' + f.length + ' פעמים: ' + out.fails.join(','); break; }
@@ -328,7 +328,7 @@ export async function openGame(o = {}) {
         if (a.type === 'chase') sp = 34;
         if (a.type === 'follow') { const gap = tg.min ? Math.max(tg.min + 14, Math.min(55, (tg.max || 120) * 0.45)) : 45; sp = d < gap ? 3 : d < gap + 25 ? 13 : 26; }
         const pts = (race && !boat && h.courseTo(a.stepId, s.p, tg)) || (race && d < 60 ? [[s.p.x, s.p.z], [tg.x, tg.z]] : undefined);
-        const r = await h.driveTo(tg, { speed: sp, stopShort, race: race || a.type === 'chase', chase, boost: race || a.type === 'chase', pts, max: chase ? 60 * 4 : race ? 60 * 40 : 60 * 240 });
+        const r = await h.driveTo(tg, { speed: process.env.TC3D_KMH && !chase && !race ? +process.env.TC3D_KMH / 3.6 : sp, stopShort, race: race || a.type === 'chase', chase, boost: race || a.type === 'chase', pts, max: chase ? 60 * 4 : race ? 60 * 40 : 60 * 240 });
         if (r.why === 'end' && d < (tg.radius || 10) + 6) await h.step(60);
         if (r.why === 'end' && same > 3 && !race) { await h.exitCar(); }
         if (r.why === 'novehicle') await h.step(60);

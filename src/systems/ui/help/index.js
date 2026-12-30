@@ -30,13 +30,13 @@ function kbds(key, cls = '') {
  */
 export function createHelp(U, env) {
   const S = {
-    screen: false, pauseOwned: false, card: null, pending: null, barKey: '', barId: '', barKeys: [], barT: 0,
+    screen: false, pauseOwned: false, card: null, pending: null, rowKey: '', rowId: '', barKeys: [], rowT: 0,
     lastClosed: new Map(), cardsShown: 0, briefCache: null,
   };
   const api = (id, fn, ...a) => { try { return U.api(id, fn, ...a); } catch { return undefined; } };
 
   // ===== DOM =====
-  const bar = h('div', { class: 'kbar', 'aria-live': 'polite' });
+  const bar = h('div', { class: 'krow', 'aria-live': 'polite' });
   const card = h('div', { class: 'mbrief tc-interactive', role: 'dialog', 'aria-label': 'הוראות המשימה' });
   const cardBar = h('i', { class: 'mb-auto' });
   const scr = h('div', { class: 'helpscr tc-interactive', role: 'dialog', 'aria-label': 'כל המקשים וההוראות' });
@@ -68,8 +68,9 @@ export function createHelp(U, env) {
     if (e.mode === 'cutscene' || e.hud === 'cine') return null;
     const p = U.playerPose ? U.playerPose() : null;
     const kmh = p ? Math.abs(p.kmh || 0) : 0;
-    const inCar = !!api('player', 'vehicle');
-    const s = { ctx: 'free', inCar, kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices };
+    const vid = api('player', 'vehicle'), inCar = !!vid;
+    const veh = vid ? api('vehicles', 'get', vid) : null; // (r6-bikes) על אופניים השורה שונה: בלי ניטרו ובלי רדיו
+    const s = { ctx: 'free', inCar, bike: !!veh && veh.type === 'bicycle', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
     if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
     else if (e.mode === 'menu') s.ctx = 'title';
     else if (e.open === 'map') s.ctx = 'map';
@@ -84,6 +85,7 @@ export function createHelp(U, env) {
       s.sub = !!e.subOn || e.call === 'hands';
       // ליד מקום עם תפריט (המוסך, עסק — ui/places.js): "F — המוסך של טורבו" גם בשורה
       s.place = U.placeNear ? U.placeNear() : null;
+      s.phones = !inCar && api('audio', 'listening') === 'headphones';   // באוזניות R מחליף תחנה גם ברגל
       if (talking) s.ctx = 'talk';
       else if (act) {
         const b = activeBrief(act);
@@ -95,13 +97,15 @@ export function createHelp(U, env) {
   }
   function renderBar() {
     const s = barState();
-    if (!s) { if (S.barKey !== '-') { S.barKey = '-'; S.barId = 'hidden'; bar.classList.remove('on'); } return; }
-    const b = barFor(s);
+    const fk = s && s.ctx === 'free' ? api('fishing', 'keys') : null; // דגים עכשיו: המקשים של הדיג
+    if (!s) { if (S.rowKey !== '-') { S.rowKey = '-'; S.rowId = 'hidden'; bar.classList.remove('on'); } return; }
+    const b = fk ? { id: 'fishing', keys: [...fk, ['F1', 'כל המקשים וההוראות', 'f1']] } : barFor(s);
     bar.classList.toggle('tut', !!(U.opening && U.opening.steps && U.opening.steps.on) && s.ctx !== 'phone' && s.ctx !== 'map' && s.ctx !== 'menu'); // בהדרכה — רק המקש החשוב ו-F1; השאר בכרטיס שלה
+    if (s.shop) b.keys = []; // במסך הקנייה המקשים כתובים במסך עצמו
     const key = b.id + '|' + b.keys.map((k) => k[0] + ':' + k[1]).join('|');
-    if (key === S.barKey) return;
-    S.barKey = key;
-    S.barId = b.id;
+    if (key === S.rowKey) return;
+    S.rowKey = key;
+    S.rowId = b.id;
     S.barKeys = b.keys.map((k) => k[0] + ' — ' + k[1]);
     bar.replaceChildren(...b.keys.map(([k, t, hot]) => h('div', { class: 'kb-row' + (hot === 'f1' ? ' f1' : hot ? ' hot' : '') }, h('span', { class: 'kb-k' }, ...kbds(k)), h('span', { class: 'kb-t', text: t }))));
     bar.dataset.ctx = b.id;
@@ -207,7 +211,7 @@ export function createHelp(U, env) {
     if (!act) {
       const e = env();
       box.append(h('p', { class: 'hs-none', text: 'אין משימה פעילה.' }));
-      if (e.storyNext) box.append(h('p', { class: 'hs-next' }, h('b', { text: 'הבא בסיפור: ' }), e.storyNext));
+      if (e.storyNext) box.append(h('p', { class: 'hs-next' }, h('b', { text: (e.storyHead || 'הבא בסיפור') + ': ' }), e.storyNext));
       box.append(h('p', { class: 'hs-tip' }, ...kbds('G'), ' ליד עמוד האור הצהוב — מתחילים משימה. בלי סמן קרוב, G אומר לאן לנסוע.'));
       return box;
     }
@@ -246,7 +250,7 @@ export function createHelp(U, env) {
     S.screen = true;
     if (e.mode === 'play') { S.pauseOwned = true; api('core', 'pause'); }
     scr.classList.add('on');
-    bar.classList.remove('on'); S.barKey = '';
+    bar.classList.remove('on'); S.rowKey = '';
     try { U.ctx.input.clearKeys?.(); } catch { /* */ }
     U.emit('ui:help', { open: true });
     return true;
@@ -293,17 +297,17 @@ export function createHelp(U, env) {
     frame(dt) {
       const e = env();
       tickCard(dt, e);
-      S.barT += dt;
-      if (S.barT >= BAR_EVERY || U.test) { S.barT = 0; renderBar(); }
+      S.rowT += dt;
+      if (S.rowT >= BAR_EVERY || U.test) { S.rowT = 0; renderBar(); }
     },
-    missionStarted, missionEnded, missionStep() { S.briefCache = null; S.barT = BAR_EVERY; },
+    missionStarted, missionEnded, missionStep() { S.briefCache = null; S.rowT = BAR_EVERY; },
     openScreen, closeScreen, toggleScreen: () => (S.screen ? closeScreen() : openScreen()),
     showCard: (id, o) => showCard(id || (api('missions', 'active') || {}).id, o), closeCard,
     get pausing() { return S.pauseOwned; },
     get screenOpen() { return S.screen; },
     get cardVisible() { return !!(S.card && S.card.visible); },
     snapshot: () => ({
-      bar: S.barId, barKeys: S.barKeys.slice(), screen: S.screen,
+      bar: S.rowId, barKeys: S.barKeys.slice(), screen: S.screen,
       card: S.card ? { id: S.card.id, visible: S.card.visible, manual: S.card.manual, age: Math.round(S.card.age * 10) / 10 } : null,
       pending: S.pending ? S.pending.id : null, cardsShown: S.cardsShown,
     }),

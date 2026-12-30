@@ -7,7 +7,7 @@ async function unzip(buf) { return new Response(new Blob([buf]).stream().pipeThr
 async function pump() {
   if (busy) return; busy = true;
   while (Q.length) {
-    await new Promise((r) => setTimeout(r, 400)); // לאט: במעבד של 2 ליבות המשחק קודם
+    await new Promise((r) => setTimeout(r, 100)); // לאט: במעבד של 2 ליבות המשחק קודם
     const id = Q.shift(), e = M.get(id);
     if (!e || e.z || e.buf.byteLength < 65536) continue;
     try { const z = await zip(e.buf); if (M.get(id) === e && z.byteLength < e.buf.byteLength * 0.9) { e.buf = z; e.z = true; } } catch { /* נשאר כמו שהוא */ }

@@ -15,8 +15,10 @@ import { createWakes } from './wakes.js';
 import { PORT } from '../../shared/portstate.js';
 import { isWater, heightAt } from '../../shared/terrain.js';
 import { HARBOR, TB, harborShipPaths, unberthTurn } from '../../shared/bigbridges.js';
+import { addMooring, addPier, moorPart } from '../../shared/moorings.js'; // r6-moored
 
 const RAIL_DECK = 9;
+const PIER_FISH = [[854, 1093.9], [862, 1138.9], [876, 1183.9]]; // marina_2–4 ב-data/fishing/spots.json
 const STEP_S = 1 / 60; // צעד הסימולציה (לאינטרפולציה בציור)
 
 const r1 = (x) => Math.round(x * 10) / 10;
@@ -559,7 +561,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   // אוניית הנוסעים "כוכב הים" וספינת הרכבים "גלי הכרמל" (חולפות בים), המכמורות "הדולפין" ו"הכריש" וסירת הדייגים,
   // המעבורת לאי, הגוררות "עוז", "איתן" ו"גבור" שמלוות את האוניות הגדולות פנימה והחוצה, וסירת הנתב.
   let atlas = null;
-  const shipAtlas = () => createShipAtlas({ getRenderer: (ctx.sync ?? ctx.test) ? null : () => ctx.api('render').renderer() });
+  const shipAtlas = () => createShipAtlas({ getRenderer: (ctx.sync ?? ctx.test) && !ctx.params.has('run') ? null : () => ctx.api('render').renderer() });
   function shipMesh(kind, name, liv) {
     if (!atlas) atlas = shipAtlas();
     const q = buildShipQ(kind, name, atlas, liv || 0);
@@ -638,16 +640,16 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       const r = mk('roro', 'גלי הכרמל', [{ kind: 'move', path: pr, v: sp.cargo }, { kind: 'away', t: 300 }], 0); r.s = pr.L * 0.1;
     }
     if (fi) {
-      const out = P(fi.pts), back = P(fi.pts.slice().reverse());
-      const fishPh = (vk) => [
+      // כל סירת דיג עוצרת במקום משלה מול המזח (off — מ' לפניו): המזח עצמו של המעבורת. קודם שלושתן והמעבורת עגנו באותה נקודה, זו בתוך זו
+      const fishPh = (vk, off) => { const [a, b] = fi.pts, k = off / Math.hypot(b[0] - a[0], b[1] - a[1]), pts = [[a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], ...fi.pts.slice(1)], out = P(pts), back = P(pts.slice().reverse()); return [
         { kind: 'move', path: out, v: sp.fishing * vk },
         { kind: 'away', t: 120 },
         { kind: 'move', path: back, v: sp.fishing * vk, slow: 1 },
         { kind: 'dock', t: 80 },
-      ];
-      mk('trawl', 'הדולפין', fishPh(1), 0);
-      const k2 = mk('trawl', 'הכריש', fishPh(0.95), 1); k2.ph = 2; k2.s = back.L * 0.3;
-      const k3 = mk('fish', 'שושנת הים', fishPh(1.1), 0); k3.ph = 0; k3.s = out.L * 0.5;
+      ]; };
+      mk('trawl', 'שחף הים', fishPh(1, 45), 0);
+      const k2 = mk('trawl', 'הכריש', fishPh(0.95, 80), 1); k2.ph = 2; k2.s = k2.phases[2].path.L * 0.3;
+      const k3 = mk('fish', 'שושנת הים', fishPh(1.1, 112), 0); k3.ph = 0; k3.s = k3.phases[0].path.L * 0.5;
     }
     for (const f of S.ferry || []) {
       const P0 = P(f.pts), P1 = P(f.pts.slice().reverse());
@@ -719,7 +721,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     }
     const dx = tx - sh.x, dz = tz - sh.z, dist = Math.hypot(dx, dz);
     const vmax = sh.kind === 'pilot' ? 11 : 8;
-    const v = Math.min(vmax, dist * 0.6);
+    const v0 = Math.min(vmax, dist * 0.6), v = v0 > 0.05 ? v0 * yieldK(sh, v0, dt) : v0;
     let want = dist > 6 ? Math.atan2(dx, -dz) : th;
     const dh = Math.atan2(Math.sin(want - sh.h), Math.cos(want - sh.h));
     sh.h += Math.max(-0.5 * dt, Math.min(0.5 * dt, dh));
@@ -734,12 +736,24 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   // ---------- המרינה: סירות קשורות לרציפים (pier_*), מצופים בכניסה למרינה ובתעלת הנמל, ומתנדנדות בשיידר ----------
   const uTime = { value: 0 };
   let marina = null, marinaGlass = null, marinaFar = null, marinaInfo = null;
+  let moored = [];
   // מקרוב (עד ~450 מ' מהמרכז) — הסירות המפורטות והחלונות; רחוק יותר — הגרסה הפשוטה (אותו נדנוד); מעבר ל-2.5 ק"מ — כלום
   function marinaLod(cp) {
     if (!marina || !cp) return;
     const d = Math.hypot(cp.x - marinaInfo.cx, cp.z - marinaInfo.cz);
     const near = d < (marina.visible ? 480 : 440);
     marina.visible = near; marinaGlass.visible = near; marinaFar.visible = !near && d < 1300;
+  }
+  // r6-moored: כל סירה במרינה — רישום עם הסוג של הרכב שמתחלף בה ועם הקודקודים שלה בשלוש הרשתות; והרציפים ושובר הגלים כמכשולים לשיט
+  const MOOR_V = { motor: 'boat_m600', console: 'boat_f600', sport: 'boat_f740', speed: 'boat_m650', rent: 'boat_m600', cruiser: 'boat_y46', sail: 'boat_s720', jetski: 'boat_j110', yacht: 'boat_y60' };
+  function registerMoored(B, P) {
+    B.slots.forEach((s, i) => {
+      const id = 'mar' + i, m = B.moored[i];
+      addMooring({ id, type: MOOR_V[s.t], color: s.liv.hull, stripe: s.liv.stripe, x: s.x, z: s.z, h: s.h, L: s.L, B: s.B, spot: m });
+      for (const [k, it, g] of [['body', s.bodyI, B.body], ['glass', s.glassI, B.glass], ['far', s.farI, B.far]]) moorPart(id, k, g, it.from, it.from + it.g.attributes.position.count);
+    });
+    for (const [i, p] of P.entries()) addPier('mar-pier' + i, [[p.x0, p.z0], [p.x1, p.z0], [p.x1, p.z1], [p.x0, p.z1]], 1.2);
+    for (const a of world.areas) if (a.kind === 'breakwater' && a.poly && a.poly.length > 2) addPier('mar-' + a.id, a.poly, 1.2);
   }
   function buildMarina() {
     const piers = ((world && world.areas) || []).filter((a) => a.kind === 'pier' && /^pier_/.test(a.id) && a.poly && a.poly.length >= 4);
@@ -750,7 +764,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       for (const [x, z] of p.poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
       const along = x1 - x0 >= z1 - z0, cz = (z0 + z1) / 2, cx = (x0 + x1) / 2;
       const a = along ? [x0, cz] : [cx, z0], b = along ? [x1, cz] : [cx, z1];
-      return { a, b, hw: (along ? z1 - z0 : x1 - x0) / 2, wide: cz === zMin ? -1 : cz === zMax ? 1 : 0 };
+      return { a, b, hw: (along ? z1 - z0 : x1 - x0) / 2, wide: cz === zMin ? -1 : cz === zMax ? 1 : 0, short: cz === zMin ? 0 : -1, x0, x1, z0, z1 }; // short (r6-moored) — מול צד עם סירות עד 15 מ' קשורות רק קצרות: בין שני מזחים נשאר מקום לצאת
     });
     let seed = 7310;
     const rng = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -759,7 +773,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     for (const x of [760, 860, 960, 1060]) { const zc = x < 1000 ? 2900 : 2880; buoys.push([x, zc - 48, 'red'], [x, zc + 48, 'green']); }
     // שני קצות שובר הגלים של המרינה, ומצוף צהוב בין הרציפים
     for (const [x, z, c] of [[786, 1012, 'red'], [812, 1012, 'green'], [812, 1226, 'red'], [838, 1222, 'green'], [930, 1118, 'yellow'], [930, 1162, 'yellow']]) buoys.push([x, z, c]);
-    const B = buildMarinaQ(P, buoys.filter((b) => isWater(b[0], b[1])), rng, atlas || (atlas = shipAtlas()));
+    const B = buildMarinaQ(P, buoys.filter((b) => isWater(b[0], b[1])), rng, atlas || (atlas = shipAtlas()), (x, z, nx, nz, L, B) => { const d = L > 9 ? -1.7 : -1; for (const v of [-0.5, 0, 0.5]) for (const u of [-0.5, 0.5]) if (heightAt(x + nx * v * L - nz * u * B, z + nz * v * L + nx * u * B) > d) return false; return true; }, PIER_FISH);
     marina = new THREE.Mesh(B.body, marinaMat(uTime, false));
     marina.name = 'marina-boats';
     marinaGlass = new THREE.Mesh(B.glass, marinaMat(uTime, true));
@@ -772,6 +786,8 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     marinaFar.visible = false;
     group.add(marina, marinaGlass, marinaFar);
     marinaInfo = { boats: B.boats, buoys: B.buoys, cx: B.cx, cz: B.cz };
+    moored = B.moored;
+    registerMoored(B, P);
   }
   // ---------- משאיות המכולות: נכנסות בשער, עוברות בנתיב שבין רגלי העגורנים, עוצרות מתחת לעגורן שמוריד מכולה,
   // מקבלות אותה (PORT.cranes — landmarks.js) ויוצאות בשער. שתי קריאות ציור (InstancedMesh: משאיות, מכולות) ----------
@@ -915,7 +931,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       const Pl = ctx.api('player');
       if (Pl && Pl.mode && Pl.mode() === 'drive') {
         const vid = Pl.vehicle ? Pl.vehicle() : null;
-        if (vid !== wakeVid) { wakeVid = vid; wakeBoat = null; const g = vid ? ctx.api('vehicles').get(vid) : null; if (g && /boat|yacht/.test(g.type)) wakeBoat = g.type; }
+        if (vid !== wakeVid) { wakeVid = vid; wakeBoat = null; const g = vid ? ctx.api('vehicles').get(vid) : null; if (g && /boat|yacht/.test(g.type)) { const sp = ctx.api('vehicles').spec(g.type) || {}; wakeBoat = { L: sp.len || 6, B: sp.w || 2.5 }; } }
         if (wakeBoat) {
           const p = Pl.position();
           if (p && Number.isFinite(p.x) && isWater(p.x, p.z)) {
@@ -924,8 +940,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
             const dtw = Math.max(1e-3, E.now() - (wakeP.t || 0));
             const v = Math.min(40, d / dtw);
             wakeP.x = p.x; wakeP.z = p.z; wakeP.t = E.now();
-            const len = wakeBoat === 'yacht' ? 20 : wakeBoat === 'fishboat' ? 11 : 6;
-            if (d < 30) wakes.feed('player', p.x, p.z, wakeP.h || 0, v, len === 20 ? 2.6 : len === 11 ? 1.8 : 1.25, len);
+            if (d < 30) wakes.feed('player', p.x, p.z, wakeP.h || 0, v, wakeBoat.B / 2, wakeBoat.L);
           }
         }
       }
@@ -933,7 +948,43 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   }
   let wakeVid = null, wakeBoat = null;
   const wakeP = { x: null, z: null, h: 0, t: 0 };
+  // ---------- הסירה של השחקן לפני אונייה: צפירה, האטה ועצירה ----------
+  // שומרים מרחק לפי המהירות; נוגעים — עומדים. אחרי 12 שנ' (מי שחונה בדרך) ממשיכים לאט, והחרטום מזיז אותו הצידה (vehicles hitShips)
+  const pb = { on: false, anch: false, vid: null, boat: false, x: 0, z: 0, len: 6 }, _pb = {};
+  // דיג מהסירה: השחקן על הסיפון ולא נוהג — הסירה שמתחתיו (נקודות הדיג רחוקות מהנתיבים, אבל עם ההגה עוגנים בכל מקום)
+  let deckT = 0;
+  function readDeck(dt) {
+    if ((deckT -= dt) > 0) return; deckT = 0.5; pb.on = false; pb.anch = false;
+    const Pl = ctx.api('player'), V = ctx.api('vehicles'), p = Pl && Pl.position ? Pl.position() : null;
+    if (!p || !V.nearest || !Number.isFinite(p.x) || !isWater(p.x, p.z)) return;
+    const id = V.nearest(p.x, p.z, 9, (o) => { const s = V.spec(o.type); return !!s && s.kind === 'boat'; }), g = id && V.get(id);
+    if (g) { pb.on = pb.anch = true; pb.x = g.x; pb.z = g.z; pb.len = V.spec(g.type).len || 6; }
+  }
+  function readBoat(dt) {
+    const Pl = ctx.api('player'), vid = Pl && Pl.mode && Pl.mode() === 'drive' && Pl.vehicle ? Pl.vehicle() : null;
+    if (vid !== pb.vid) { pb.vid = vid; const V = ctx.api('vehicles'), g = vid ? V.get(vid) : null, sp = g && V.spec ? V.spec(g.type) : null; pb.boat = !!sp && sp.kind === 'boat'; pb.len = (sp && sp.len) || 6; }
+    if (vid == null) { readDeck(dt); return; }
+    pb.anch = false; pb.on = pb.boat; if (!pb.on) return;
+    const p = Pl.positionInto ? Pl.positionInto(_pb) : Pl.position(); pb.x = p.x; pb.z = p.z;
+  }
+  function yieldK(sh, v, dt) {
+    let want = 1;
+    const dx = pb.x - sh.x, dz = pb.z - sh.z;
+    if (pb.on && Math.abs(dx) < 260 && Math.abs(dz) < 260) {
+      const c = Math.cos(sh.h), s = Math.sin(sh.h), side = Math.abs(dx * c + dz * s), al = dx * s - dz * c, hb = sh.obj.userData.info.B / 2, half = sh.L / 2;
+      const free = al - half - pb.len * 0.6, look = 12 + v * 5;
+      if (al > sh.L * 0.3 && free < look && side < hb + 3) want = Math.max(0, Math.min(1, (free - 3) / look));
+      else if (side < hb + pb.len * 0.5 + 0.6 && Math.abs(al) < half + pb.len * 0.5 + 0.6) want = 0; // צמודה לדופן (אולי בין האונייה לרציף)
+    }
+    if (want < 1 && !(sh.honkT > 0)) { sh.honkT = 14; const A = ctx.api('audio'); if (A && A.play) A.play('horn', { x: sh.x, z: sh.z, y: 6, volume: 1, rate: 0.55 }); }
+    if (sh.honkT > 0) sh.honkT -= dt;
+    if (want < 0.3) sh.yT = (sh.yT || 0) + dt; else if (want === 1) sh.yT = Math.max(0, (sh.yT || 0) - dt * 2);
+    if (sh.yT > (pb.anch ? 90 : 12)) want = Math.max(want, 0.2);
+    const k = sh.yk ?? 1; sh.yk = want < k ? Math.max(want, k - 0.8 * dt) : Math.min(want, k + 0.25 * dt);
+    return sh.yk;
+  }
   function updateShips(dt) {
+    readBoat(dt);
     let docked = false, dockT = 0;
     HARBOR.req = null; HARBOR.passing = false;
     for (let i = 0; i < ships.length; i++) {
@@ -953,6 +1004,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       if (sh.s < 60 && sh.ph > 0) v = Math.min(v, 1 + sh.s * 0.08);
       if (ph.unberth && ph.gateS > 0 && sh.s < ph.gateS - sh.L / 2 - 40) v = Math.min(v, 3.2); // הגוררות מסובבות אותה לאט באגן
       if (ph.gateS > 0 && HARBOR.built) v = gateSpeed(sh, ph, v);
+      v *= yieldK(sh, v, dt);
       sh.vs = v;
       sh.s += v * dt;
       if (sh.s >= ph.path.L) { sh.ph = (sh.ph + 1) % sh.phases.length; sh.s = 0; sh.t = 0; sh.vs = 0; }
@@ -1097,6 +1149,8 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     onDrop(a) { const b = a.bus; if (b && b.agent === a) { b.agent = null; b.cool = 3; } },
     // planes: מיקומים (לקול: רעש סילון ודופלר) — [{id, x, y, z, vx, vy, vz, phase}], phase: taxi|takeoff|climb|approach|landing|parked
     makeShip: (kind, name, liv) => shipMesh(kind, name, liv), // אונייה לסצנה של סיפור: מי שביקש מזיז ומסיר אותה
+    // סירה קשורה (תפאורת המרינה) בנקודה הזאת, עם שוליים
+    mooredAt(x, z, pad = 0.4) { for (const b of moored) { if (!b[6]) continue; const dx = x - b[0], dz = z - b[1]; if (Math.abs(dx * b[2] + dz * b[3]) < b[4] + pad && Math.abs(dx * b[3] - dz * b[2]) < b[5] + pad) return true; } return false; },
     counts() { cOut.buses = vbus.length; cOut.trains = trains2 ? trains2.count() : train ? 1 : 0; cOut.planes = planeStates(); cOut.ships = ships.length; return cOut; },
     snapshot() {
       return {
@@ -1123,5 +1177,16 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     lines, vbus,
     fillPlanes() { for (const f of lazy) f(); lazy.length = 0; },
     rail: () => trains2,
+    fleet: () => ships,
+    // האוניות במרחק ≤ r (מהדופן) — נוספות ל-out: {x,z,heading,len,w,v} — לסירה של השחקן האונייה היא קיר שזז (vehicles hitShips)
+    shipsNear(x, z, r, out) {
+      for (let i = 0; i < ships.length; i++) {
+        const sh = ships[i]; if (sh.phases[sh.ph].kind === 'away') continue;
+        const R = r + sh.L / 2; if (Math.abs(sh.x - x) > R || Math.abs(sh.z - z) > R) continue;
+        const e = sh.near || (sh.near = { x: 0, z: 0, heading: 0, len: sh.L, w: sh.obj.userData.info.B, v: 0 });
+        e.x = sh.x; e.z = sh.z; e.heading = sh.h; e.v = sh.vs || 0; out.push(e);
+      }
+      return out;
+    },
   };
 }

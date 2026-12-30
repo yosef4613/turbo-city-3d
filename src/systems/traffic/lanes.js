@@ -6,6 +6,7 @@
 
 import { drain } from '../../shared/slice.js';
 import { BAY_L, PARK_END, PARK_IN, busStops, laneShift, parkSide } from '../../shared/parking.js';
+import { free } from '../../shared/free.js';
 
 const LANE_GEO = { highway: [0.7, 0.55], avenue: [0.2, 0.3] }; // [מרווח פנימי מקו האמצע, שוליים חיצוניים]
 const SW = (cls, d) => {
@@ -576,7 +577,8 @@ function cellGrid(X, Z, n, CELL) {
   // key(x,z) — התא, או -1 מחוץ לתחום (אין שם נקודות)
   const key = (x, z) => { const i = Math.floor(x / CELL) - gx0, j = Math.floor(z / CELL) - gz0; return i < 1 || j < 1 || i >= H - 1 || j >= W - 1 ? -1 : i * W + j; };
   const from = (c) => S[c + 1], to = (c) => (c + 2 <= H * W ? S[c + 2] : n);
-  return { items, W, key, from, to };
+  free(cellOf);
+  return { items, W, key, from, to, done: () => free(start, items) };
 }
 
 function* computeAllConflicts(net) {
@@ -692,6 +694,7 @@ function* computeAllConflicts(net) {
     }
     ln.zones.sort((p, q) => p.s0 - q.s0);
   }
+  free(sx, sz, ss, own); G.done();
 }
 
 // נתיבי כביש שמתקרבים זה לזה מתחת ל-2.6 מ' (קשתות קצרות ומעוקלות, כבישים מקבילים צמודים):
@@ -750,6 +753,7 @@ function* computeRoadZones(net) {
     l.rzones = list.sort((a, b) => a.s0 - b.s0);
   }
   net.stats.rzones = cnt;
+  free(PX, PZ, PS, PL); G.done();
 }
 
 function markMain(net) {

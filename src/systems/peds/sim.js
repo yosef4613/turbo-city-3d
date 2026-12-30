@@ -173,7 +173,7 @@ export function createPedSim(ctx) {
   let tick = 0, simT = 0;
   let qual = 'low', qCfg = Q.low;
   let density = 1;
-  let enabled = true;
+  let enabled = true, hole = null; // hole — עיגול שבו לא מציירים הולכי רגל (צילום הרחוב מהדלת, shared/see_through.js)
   let viewAt = null;
   let noCull = false; // בדיקות עם מצלמה מוחלפת (render.setCameraOverride חל אחרי הפריים שלנו): בלי סינון לפי חרוט הראייה
   const poiPts = []; // נקודות משימה ודלתות — לא עומדים לידן
@@ -1048,6 +1048,7 @@ export function createPedSim(ctx) {
         if (a.st === ST.INSIDE) continue;
         // (כמו inView — אותו חישוב, כאן במקום: רץ לכל הולך רגל בכל פריים)
         const dx = a.x - ci.x, dz = a.z - ci.z, d = hyp(dx, dz);
+        if (hole && hyp(a.x - hole.x, a.z - hole.z) < hole.r) continue;
         if (d > q.farD || (!noCull && d >= 4 && !((dx * ci.dx + dz * ci.dz) / (d * ci.h) > ci.lim))) continue;
         a._d = d; vis.push(a);
       }
@@ -1135,6 +1136,7 @@ export function createPedSim(ctx) {
       }
       return out;
     },
+    hideIn(at) { hole = at || null; },
     // סצנה: בלי עוברי אורח בעיגול הזה בשניות הקרובות (הסצנה קוראת שוב ושוב)
     keepClear(x, z, r = 7, sec = 1) { clearX = x; clearZ = z; clearR = r; clearT = sec; },
     // בדיקות: הולך רגל שעומד במקום (x, z) — הקרוב לשם עובר לשם (הולך על הנתיב הקרוב)

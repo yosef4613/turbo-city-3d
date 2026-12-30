@@ -2,7 +2,7 @@
 // מעבד לפריים: כמה בניות באותו דפדפן, לסירוגין, במנות קצרות על אותו מסלול (r4-stall-gc). עומס על המכונה פוגע בכולן באותה מידה,
 // ולכן ההשוואה יציבה הרבה יותר מריצה נפרדת לכל בנייה בהאטה. צעדים קבועים (‏--k צעדי סימולציה לפריים, כמו מחשב חלש ב-20 fps);
 // קריאות הציור מבוטלות: נמדד המעבד בלבד. לא מודד: כרטיס, ומה שקורה בין הפריימים (Workers, הרכבת העמוד).
-//   node tests/perf/cpu_ab.mjs שם=תיקייה שם=תיקייה … [--q low] [--rounds 10] [--sec 8] [--k 3] [--th 25] [--prof] [--route a,b,c]
+//   node tests/perf/cpu_ab.mjs שם=תיקייה שם=תיקייה … [--q low] [--rounds 10] [--sec 8] [--k 3] [--th 25] [--prof] [--route a,b,x/z,c]
 // ‏--prof — פרופיל לפי פונקציה: ההפרש בין הבנייה האחרונה לראשונה (לבנות עם --minify false)
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
@@ -20,7 +20,7 @@ for (const [name, dir] of B) {
   const load = (Date.now() - t0) / 1000;
   await page.evaluate(({ ROUTE, K }) => {
     const T = window.__TC3D, A = (i) => T.api(i), Pl = A('player'), V = A('vehicles'), C = A('city'), W = A('world'), pts = [];
-    const ids = ROUTE.map((i) => W.poi(i)).filter(Boolean); for (let i = 0; i + 1 < ids.length; i++) for (const p of C.route({ x: ids[i].x, z: ids[i].z }, { x: ids[i + 1].x, z: ids[i + 1].z }) || []) pts.push([p[0], p[1]]);
+    const ids = ROUTE.map((i) => (i.includes('/') ? { x: +i.split('/')[0], z: +i.split('/')[1] } : W.poi(i))).filter(Boolean); for (let i = 0; i + 1 < ids.length; i++) for (const p of C.route({ x: ids[i].x, z: ids[i].z }, { x: ids[i + 1].x, z: ids[i + 1].z }) || []) pts.push([p[0], p[1]]);
     const posOf = Pl.position.bind(Pl); let on = false; Pl.position = (...a) => { const o = posOf(...a); if (on && o && Pl.mode() === 'drive') { o.speed = 25; o.kmh = 90; } return o; };
     const p0 = Pl.position(); let vid = V.nearest(p0.x, p0.z, 300); if (!vid) vid = V.spawn('sedan', { x: pts[0][0], z: pts[0][1], heading: 0 }); const v = V.get(vid); Pl.teleport(v.x + 1.2, v.z, v.heading); T.stepOnly(5); Pl.enter(vid); T.stepOnly(200);
     let pi = 0, pos = pts[0].slice();

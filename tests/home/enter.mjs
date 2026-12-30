@@ -18,7 +18,7 @@ if (!process.argv.includes('--no-build')) {
 }
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 
 try {
@@ -37,7 +37,7 @@ try {
     // מקומי (של הבית) → עולם — כמו home.toWorld (info.x/z = המקומי ‎(-4, 0))
     H.w = (x, z) => { const i = A('home').neighbor.info(), c = Math.cos(i.rotY), s = Math.sin(i.rotY), o = [i.x - (-4) * c, i.z + (-4) * s]; return { x: o[0] + x * c + z * s, z: o[1] - x * s + z * c }; };
     // צועדים בכיוון h עד שהתנאי מתקיים (הדלת בהליכה — core/walkdoor.js)
-    H.go = (h, cond, max = 500) => { const P = A('player'), p = P.position(); P.teleport(p.x, p.z, ((h % 6.2831853) + 6.2831853) % 6.2831853); T.input.hold('up'); let n = 0; for (; n < max && !cond(); n++) T.step(1); T.input.release('up'); T.step(3); return cond(); };
+    H.go = (h, cond, max = 500) => { const P = A('player'), p = P.position(); P.teleport(p.x, p.z, ((h % 6.2831853) + 6.2831853) % 6.2831853, p.y); T.input.hold('up'); let n = 0; for (; n < max && !cond(); n++) T.step(1); T.input.release('up'); T.step(3); return cond(); };
     H.prompt = () => { const e = document.querySelector('.tcui .actprompt.on'); return e ? e.textContent : null; };
     H.walkTo = (x, z, maxSteps = 900, r = 1.0) => {
       const P = A('player');
@@ -46,7 +46,7 @@ try {
         const d = Math.hypot(x - p.x, z - p.z);
         if (d < r) { T.input.release('up'); return { ok: true, d, n }; }
         let h = Math.atan2(x - p.x, -(z - p.z)); if (h < 0) h += Math.PI * 2;
-        P.teleport(p.x, p.z, h); // מסובבים במקום (כיוון ההליכה = כיוון המצלמה)
+        P.teleport(p.x, p.z, h, p.y); // מסובבים במקום (כיוון ההליכה = כיוון המצלמה)
         T.input.hold('up'); T.step(10);
       }
       T.input.release('up');
@@ -133,12 +133,11 @@ try {
     Hm.exit(); T.step(3);
     // אחר כך — ביקור בבית השכן (הבית של יוסף), שנשאר כמו שהוא
     const d = Hm.neighbor.info().door;
-    P.teleport(H.w(-15.7, 21).x, H.w(-15.7, 21).z, 0); T.step(3);
-    // בקו ישר מהכביש — החצר המוגבהת (קיר אבן) בדרך; נכנסים בשביל הגישה: תחתית השביל, ראש השביל, הדלת
-    const a1 = H.w(-15.7, 19), a2 = H.w(-15.7, -0.5);
-    const w1 = H.walkTo(a1.x, a1.z, 900, 1.5), w2 = H.walkTo(a2.x, a2.z, 900, 1.5);
-    const w = H.walkTo(d.x, d.z, 600, 1.2);
-    w.via = [w1.ok, w2.ok];
+    P.teleport(H.w(-19.5, -19.3).x, H.w(-19.5, -19.3).z, 0); T.step(3);
+    // נכנסים מרחוב העננים: החניה, מדרגות החוץ, החצר והדלת (דגם 7)
+    const via = [[-13, -19.3], [-8.6, -17], [-8.7, -8.6], [-9.4, -7.2], [-9.6, -5], [-10.05, -1.8], [-10.05, 0.3]].map(([x, z]) => { const q = H.w(x, z); return H.walkTo(q.x, q.z, 700, 0.3).ok; });
+    const w = H.walkTo(d.x, d.z, 600, 0.35);
+    w.via = via;
     T.step(2);
     const pr = H.prompt(), snap = T.state().ui.prompt;
     H.go(d.heading + Math.PI, () => Hm.inside());
@@ -162,7 +161,8 @@ try {
     const pr = H.prompt();
     const d = Hm.neighbor.info().door, p0 = P.position();
     const out = { walked: Math.hypot(b.x - a.x, b.z - a.z), pr, inside: Hm.inside(), ctrl: P.controlEnabled(), atDoor: Math.hypot(p0.x - d.x, p0.z - d.z) };
-    // לא תקועים: הולכים 3 שניות מהדלת החוצה
+    // לא תקועים: הולכים 3 שניות לאורך החצר (מול הדלת, 4 מ' ממנה — הגדר)
+    P.teleport(p0.x, p0.z, Math.PI, p0.y);
     T.input.hold('up'); T.step(180); T.input.release('up'); T.step(2);
     const p1 = P.position();
     out.moved = Math.hypot(p1.x - p0.x, p1.z - p0.z);
@@ -172,14 +172,14 @@ try {
   ok('הולכים בפנים', s4.walked > 1, s4.walked.toFixed(2));
   ok('אין "לצאת מבית השכן" בהנחיה', !(s4.pr || '').includes('לצאת מבית'), String(s4.pr));
   ok('יוצאים בהליכה — בדלת, עם שליטה', !s4.inside && s4.ctrl && s4.atDoor < 1.5, `atDoor=${s4.atDoor.toFixed(2)}`);
-  ok('לא תקועים ביציאה (הולכים מהדלת)', s4.moved > 3, s4.moved.toFixed(2));
+  ok('לא תקועים ביציאה (הולכים מהדלת)', s4.moved > 2.5, s4.moved.toFixed(2));
   ok('ההנחיה נעלמת כשמתרחקים', s4.prAway === null, String(s4.prAway));
 
   // 5) E ו-F ליד הדלת — לא נכנסים; בהליכה → בפנים; E ו-F ליד הדלת מבפנים — לא יוצאים
   const s5 = await page.evaluate(() => {
     const T = window.__TC3D, P = T.api('player'), Hm = T.api('home'), H = window.__H;
     const d = Hm.neighbor.info().door;
-    H.walkTo(d.x, d.z, 600, 1.0); T.step(2);
+    H.walkTo(d.x, d.z, 600, 0.35); T.step(2);
     T.input.tap('use'); T.step(5);
     const inE = Hm.inside(), modeE = P.mode();
     T.input.tap('action'); T.step(5);
@@ -200,7 +200,7 @@ try {
     const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), Hm = T.api('home'), H = window.__H;
     const i = Hm.neighbor.info();
     V.teleport(vid, { x: i.parking.x, z: i.parking.z, heading: i.parking.heading }); T.step(20);
-    P.teleport(i.door.x, i.door.z, i.door.heading); T.step(3);
+    { const q = H.w(-6.4, -13.4); P.teleport(q.x, q.z, i.door.heading); } T.step(3); // בחניה, בצד הנהג
     const prCar = H.prompt();
     T.input.tap('use'); T.step(150);
     const intoCar = P.mode() === 'drive' && !Hm.inside();

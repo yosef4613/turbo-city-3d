@@ -12,6 +12,7 @@ const ease = (t) => t * t * (3 - 2 * t);
 
 export const ACTION_KINDS = ['carry', 'carryHeavy', 'carrySmall', 'inspect', 'look', 'work', 'give', 'pull', 'fuel', 'phone', 'connect', 'take',
   // ערכת הפעולות (missions/actions/kit.js). 'talk' — body.js (ידיים מדברות)
+  'custom', // פונקציית תנוחה של מערכת אחרת: setAction('custom', { pose: (p, k, t) => … }) — הדיג (r5-fish-core)
   'lift', 'rummage', 'reach', 'drag', 'plug', 'turn', 'peek', 'crouch', 'swim', 'talk', 'eat', 'knead'];
 // מיקום החפץ בידיים (מרכז תחתית החפץ), לפי התנוחה
 export const HOLD = {
@@ -29,7 +30,8 @@ export const HOLD = {
   eat: { x: 0.045, y: 1.43, z: -0.27 }, // פרוסה ליד הפה
 };
 // קצב הכניסה של התנוחה (1/שנ'): הרמת חפץ — מתכופפים ומרימים, לא "קופצים" אליו
-export const ACTION_RATE = { carry: 2.2, carryHeavy: 1.7, carrySmall: 2.8, give: 2.8, fuel: 2.4, work: 2.6, inspect: 2.2, look: 3, pull: 2.8, phone: 2.2, connect: 2.6, take: 2.8, lift: 2.2, crouch: 2.2 };
+export const ACTION_RATE = { carry: 2.2, carryHeavy: 1.7, carrySmall: 2.8, give: 2.8, fuel: 2.4, work: 2.6, inspect: 2.2, look: 3, pull: 2.8, phone: 2.2, connect: 2.6, take: 2.8, lift: 2.2, crouch: 2.2, custom: 3.6 };
+export const CUSTOM = { fn: null };
 const LIFT = { carry: 0.62, carryHeavy: 0.55, carrySmall: 0.25, eat: 0.42 };
 // ברירת מחדל למידות החפץ: חצי רוחב, גובה, חצי עומק (מ')
 export const DEF_BOX = { hw: 0.2, h: 0.24, hd: 0.15 };
@@ -148,7 +150,14 @@ export function actionPose(p, kind, k, t, box) {
       hand(p, KL, 1, -x, y, z, k); hand(p, KR, 1, x, y, z, k); p.elbL = lerp(p.elbL, -0.5, k); p.elbR = lerp(p.elbR, 0.5, k);
       break;
     }
+    case 'custom': if (CUSTOM.fn) CUSTOM.fn(p, e, t); break;
     case 'phone': phonePose(p, e, t); break;
+    case 'phones': { // שמים / מורידים אוזניות: שתי הכפות אל האוזניים, המרפקים פתוחים; יחסית לחזה, גם בהליכה
+      const lean = p.hp + p.sp + p.cp, dy = p.hy - 0.935, z = -0.02 - lean * 0.6;
+      for (const K of [KL, KR]) { putHand(p, K, e, K.sx * 0.165 + p.hx, 1.545 + dy, z, -0.15 * K.sx); aimHand(p, K, e, -0.12 * K.sx, 0.96, 0.05, -K.sx, -0.1, 0); fingers(p, K, e, 0.3, 0.35, 0); }
+      p.hdp += 0.08 * e; p.hdy *= 1 - 0.6 * e;
+      break;
+    }
     case 'eat': { // נוגסים: היד עם הפרוסה ליד הפה, הראש יורד אליה ולועס (sidestories/act_bakery.js)
       holdAt(kind, k, b, hold);
       const bite = Math.pow((Math.sin(t * 3.4) + 1) / 2, 3);

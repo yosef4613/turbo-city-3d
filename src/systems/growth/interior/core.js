@@ -15,9 +15,10 @@ import * as THREE from 'three';
 import { createKit } from './kit.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
 import { createActionMarks } from '../../../shared/interior_surf.js';
+import { seeThrough } from '../../../shared/see_through.js';
 import { walkDoor, arrive } from '../../../core/walkdoor.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
-import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
+import { createInteriorLoader, settled, enterSay } from '../../../core/interior_loader.js';
 
 export const GARAGE_LAYER = 8;
 const IN_GAP = 0.7; // קו הסף מבפנים: מ' מהקיר (ההולך נעצר ב-0.27)
@@ -110,7 +111,7 @@ export function createInteriors(ctx, places) {
   const A = (id) => { try { return ctx.api(id); } catch (e) { return null; } };
   const call = (id, fn, ...a) => { const s = A(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch (e) { return undefined; } };
   let state = 'out', I = null, hintKey = '', curPlace = null, nearPl = null, buildMs = 0, lastErr = null;
-  const _pos = {};
+  const _pos = {}, SEE = seeThrough(ctx);
   const wst = { x: 0, z: 0, y: 0, eyeY: 1.62, yaw: 0, pitch: 0, speed: 0, run: 0, seated: false }; // r3-interior-cam
   const toast = (t, icon = 'garage', ms = 3200) => call('ui', 'toast', t, { icon, ms });
 
@@ -183,6 +184,17 @@ export function createInteriors(ctx, places) {
   }
   let gate = null; // הפתח שדרכו נכנסו / יוצאים (null — קפיצה, לא בהליכה)
 
+  // בזמן הכניסה, או כשהוא בפנים, מישהו אחר הזיז את יוסף (מעבר בין משימות, "נסה שוב") או הושיב אותו ברכב: הוא כבר לא כאן.
+  // בלי זה המוסך נשאר "בפנים" בזמן שנוסעים בעיר, וההוראה הייתה "צא מהמוסך דרך הפתח" (m04 ואז m05)
+  let at0 = null;
+  const pin = () => { const p = call('player', 'position'); at0 = p ? { x: p.x, z: p.z } : null; };
+  const gone = () => { if (call('player', 'vehicle')) return true; const p = at0 && call('player', 'position'); return !!p && Math.hypot(p.x - at0.x, p.z - at0.z) > 25; };
+  function abandon() {
+    restore(); leave(curPlace && loadOf(curPlace)); gate = null; hint(null); state = 'out';
+    call('player', 'setControlEnabled', true);
+    ctx.emit('growth:interior', { place: curPlace && curPlace.id, inside: false });
+  }
+
   // g — הפתח שחצו (בהליכה); בלי — קפיצה במפה, בדיקות: נקודת הכניסה הרגילה
   async function enter(pl, g = null) {
     if (state !== 'out' || !pl) return false;
@@ -190,18 +202,25 @@ export function createInteriors(ctx, places) {
     state = 'entering'; hint(null); gate = g;
     if (call('player', 'mode') === 'drive') call('player', 'exit');
     if (!g) call('player', 'teleport', pl.door.x, pl.door.z, pl.door.heading);
-    call('player', 'setControlEnabled', false);
+    call('player', 'setControlEnabled', false); pin();
     const LOAD = loadOf(pl), quick = LOAD.ready() && !ctx.sync; // כבר נבנה — מעבר קצר בלבד
     const ov = showOverlay(pl.name, 'נכנסים…', 0.1, { quick, engine: ctx.engine, ...OV });
     const t0 = performance.now();
     try {
       I = await LOAD.ensure({ onProgress: ov.progress });
       if (!ctx.sync) await ov.shown;
+      if (gone()) { leave(LOAD); gate = null; state = 'out'; ov.close(0); call('player', 'setControlEnabled', true); return false; }
       const { group, K, B, walker } = I;
       K.activate(); // interior_surf: החומרים משותפים לכל מקומות המוסך שבזיכרון
       const R0 = A('render');
       R0.add(group);
       group.updateMatrixWorld(true);
+      { // מבפנים רואים את הרחוב האמיתי שמול הפתח (shared/see_through.js)
+        const h = pl.door.heading || 0, q = g ? { x: g.sill.x, z: g.sill.z, nx: g.out[0], nz: g.out[1] } : { x: pl.door.x, z: pl.door.z, nx: Math.sin(h), nz: -Math.cos(h) };
+        await SEE.street({ ...q, y: pl.origin.y });
+        const a = group.localToWorld(new THREE.Vector3(0, 0, -0.75)), b2 = group.localToWorld(new THREE.Vector3(0, 0, -1.75));
+        SEE.panes([{ x: a.x, y: a.y - 0.03, z: a.z, nx: b2.x - a.x, nz: b2.z - a.z, w: 40, h: 9 }], GARAGE_LAYER);
+      }
       if (R0 && typeof R0.setInterior === 'function') R0.setInterior(GARAGE_LAYER);
       const cam = call('render', 'camera');
       if (cam) { I.savedNear = cam.near; cam.near = 0.06; cam.updateProjectionMatrix(); }
@@ -223,21 +242,22 @@ export function createInteriors(ctx, places) {
       buildMs = Math.round(performance.now() - t0);
       ov.uncover(); await settled(ctx); // הפריימים הראשונים — עוד מאחורי המסך
       const wait = Math.max(0, MIN_SHOW - (performance.now() - t0));
-      ov.close(wait);
+      ov.close(wait); if (state !== 'in') return true; // יצאו כבר בזמן הפריימים הראשונים
       ctx.emit('growth:interior', { place: pl.id, stage: pl.stage, inside: true, ms: buildMs, tris: K.stats().tris });
       setTimeout(() => { if (state === 'in') toast((B.title || pl.name) + ' · חצים/WASD — הליכה, Shift — ריצה, F — פעולה ליד שולחן או כלי', 'garage', 5200); }, wait + 300);
       return true;
     } catch (e) {
       lastErr = e && e.message;
       ctx.warn && ctx.warn('מוסך — פנים: ' + lastErr);
-      restore(); leave(LOAD); LOAD.drop(); ov.close(0); state = 'out';
+      restore(); leave(LOAD); LOAD.fail(e); ov.close(0); state = 'out';
       call('player', 'setControlEnabled', true);
-      toast(lastErr && lastErr.startsWith('אין עדיין') ? 'הפנים של המקום הזה עוד בבנייה' : 'אי אפשר להיכנס כרגע', 'garage');
+      toast(lastErr && lastErr.startsWith('אין עדיין') ? 'הפנים של המקום הזה עוד בבנייה' : enterSay(e), 'garage');
       return false;
     }
   }
   // המצלמה והשכבה — חזרה לעולם
   function restore() {
+    SEE.panes(null);
     const R0 = A('render');
     if (R0 && typeof R0.setInterior === 'function') R0.setInterior(0);
     call('render', 'setCameraOverride', null);
@@ -289,7 +309,8 @@ export function createInteriors(ctx, places) {
   // הדלתות מבחוץ: אחת לכל פתח; נבנות מחדש כשהשלב (רשימת המקומות) משתנה
   let outDoors = [], outFor = null;
   const pose = { x: 0, z: 0, foot: true };
-  const wantedMsg = () => ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true);
+  let hold = '', holdT = 0; // הדלת סגורה לרגע: משימה שעובדים בה ליד הדלת, שלא ייכנסו בטעות (כמו holdDoor של הבית)
+  const wantedMsg = () => (hold ? hold : (call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true);
   // r5: שלב שנעשה ביד מחוץ לדלת — פותחים את התריס, מתדלקים, מרימים וסוחבים מטען ליד המוסך, או הולכים אל סצנה שלידו (g2: מתחילים צמוד לדלת): הפתח לא מגיב, ולא בולע את מי שעומד עליו
   const handsBusy = () => {
     const a = call('missions', 'active');
@@ -300,6 +321,7 @@ export function createInteriors(ctx, places) {
     for (const q of outDoors) for (const x of q.doors) x.d.dispose();
     outFor = list;
     outDoors = list.map((pl) => ({ pl, on: false, doors: (pl.gates || []).map((g, i) => ({ g, d: walkDoor(ctx, { id: 'garage-' + pl.id + '-' + i, name: pl.name, at: [g.sill.x, g.sill.z], out: g.out, halfW: g.halfW, side: 'enter', open: wantedMsg, go: () => { enter(pl, g); } }) })) }));
+    for (const pl of list) if (pl.id === 'old') (pl.gates || []).forEach((g, i) => SEE.door('garage-old-' + i, { key: seeKey(pl, i), x: g.sill.x - g.out[0] * 0.56, y: pl.origin.y - 0.03, z: g.sill.z - g.out[1] * 0.56, nx: g.out[0], nz: g.out[1], w: 4.78, h: 3.97 }));
     return outDoors;
   }
   // ברכב: נוסעים לאט (עד 14 קמ"ש) אל תוך שער גדול — נכנסים, והרכב מחכה בחוץ. לא באמצע משימה
@@ -317,6 +339,16 @@ export function createInteriors(ctx, places) {
     }
     slowT = hit ? slowT + dt : 0;
     if (slowT > 0.35) { slowT = 0; enter(hit.pl, hit.g); }
+  }
+  // המוסך הישן: מבעד לשני השערים הפתוחים רואים את האולם עצמו (במקום הציור — world3d.js · buildDoors; הפתח שם 4.8×4, ‏17 ס"מ מהקיר).
+  // בשאר המקומות האולם ממילא בנוי ופתוח גם בחוץ
+  const seeKey = (pl, i) => 'garage:' + pl.id + ':' + pl.stage + (pl.museum ? 'm' : '') + ':' + i;
+  function lookIn(pl) {
+    const L = loadOf(pl); if (SEE.off || !L.ready()) return; const V = L.value(); if (!V) return;
+    pl.gates.forEach((g, i) => { const key = seeKey(pl, i); if (SEE.has(key)) return;
+      const a = V.group.localToWorld(new THREE.Vector3(g.x, 0, 0)), b = V.group.localToWorld(new THREE.Vector3(g.x, 0, -1)), s = Math.sign(g.x);
+      SEE.inside(key, { objs: [V.group], layer: GARAGE_LAYER, x: a.x, y: a.y, z: a.z, nx: b.x - a.x, nz: b.z - a.z, w: 4.8, h: 3.97, box: [...(s < 0 ? [-16, 6] : [-6, 16]), 5, 13], skip: 0.6, alive: () => state === 'out' && L.ready(),
+        pose: () => { V.K.activate(); const t = ctx.clock ? ctx.clock.tod : 12; V.K.update(V.t, 0, t); V.K.ambient(dayOf(t), V.inv); V.K.lightAt(g.x, 3, 0); } }); });
   }
   function stepOut(dt) {
     const Pl = A('player');
@@ -340,7 +372,7 @@ export function createInteriors(ctx, places) {
     }
     if (!pose.foot) { driveIn(p, dt); if (state !== 'out') return; } else slowT = 0;
     // הבנייה ברקע: רק המקום הקרוב; האחרים נעצרים עד שיהיו הקרובים
-    if (best && bd < 500) loadOf(best).approach(bd);
+    if (best && bd < 500) { loadOf(best).approach(bd); if (best.id === 'old' && bd < 60) lookIn(best); }
     if (best !== nearPl) { if (nearPl && (!best || nearPl.id !== best.id)) { const q = LOADS.get(nearPl.id); if (q) q.load.approach(1e9); } nearPl = best; }
     if (hintKey) hint(null);
   }
@@ -377,10 +409,12 @@ export function createInteriors(ctx, places) {
 
   return {
     step(dt) {
-      try { if (state === 'out') stepOut(dt); else if (state === 'in' && I) stepIn(dt); } catch (e) { ctx.warn && ctx.warn('מוסך — פנים: ' + (e && e.message)); }
+      if (hold && (holdT -= dt) <= 0) hold = '';
+      try { if (state === 'out') stepOut(dt); else if (state === 'in' && I) { if (gone()) abandon(); else stepIn(dt); } } catch (e) { ctx.warn && ctx.warn('מוסך — פנים: ' + (e && e.message)); }
     },
     frame(dt) { if (state === 'in' && I) { try { frameIn(dt); } catch (e) { ctx.warn && ctx.warn('מוסך — פנים: ' + (e && e.message)); } } },
     api: {
+      holdDoor(why) { hold = why || ''; holdT = 0.5; }, // קוראים בכל צעד; בלי קריאה חוזרת — נפתחת לבד
       inside: () => state === 'in',
       state: () => state,
       place: () => (curPlace && state === 'in' ? { id: curPlace.id, stage: curPlace.stage } : null),

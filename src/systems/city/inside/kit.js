@@ -169,13 +169,13 @@ export function createKit({ geo, glass, map, labels, y2 = 0 }) {
       if (o.till !== 0) K.till(o.till == null ? w * 0.28 : o.till, h + 0.05, 0.02);
       K.solid(-w / 2 - 0.04, -d / 2 - 0.05, w / 2 + 0.04, d / 2 + 0.03, h);
       if (o.worker !== 0) K.person(o.wx || 0, d / 2 + 0.42, { kind: 'worker', act: 'serve' });
-      K.service(0, -d / 2 - 0.75, o.r || Math.max(2.2, w * 0.6 + 0.6)); { const p = geo.pt(0, 0); counters.push({ x: p[0], z: p[1], rot: geo.rot(), w, d }); }
+      K.service(0, -d / 2 - 0.75, o.r || Math.max(2.2, w * 0.6 + 0.6), null, [0, 0]); { const p = geo.pt(0, 0); counters.push({ x: p[0], z: p[1], rot: geo.rot(), w, d }); }
     },
     /** אדים עולים (קומקום, סיר, קיטור): owner.js. big — מתחזק בזמן פעולה */
     steam(x, y, z, s = 0.1, big = false) { const p = geo.pt(x, z); steams.push({ x: p[0], y: geo.y0() + y, z: p[1], s, big }); },
     till(x, y, z = 0) { geo.box(x - 0.17, y, z - 0.13, x + 0.17, y + 0.09, z + 0.15, COL.dark, S.gloss); geo.box(x - 0.16, y + 0.13, z - 0.02, x + 0.16, y + 0.36, z + 0.01, COL.black, S.gloss); K.at(x, z + 0.012, Math.PI, () => K.card('screen', 0, y + 0.145, 0, 0.29, 0.2, { glow: 0.6 })); geo.box(x - 0.02, y + 0.08, z - 0.03, x + 0.02, y + 0.14, z + 0.02, COL.steel, S.metal); geo.box(x - 0.36, y, z - 0.18, x - 0.27, y + 0.03, z - 0.02, COL.black, S.gloss); },
     /** נקודת שירות ("F — …"): ממערכת החדר לעולם */
-    service(x, z, r = 2.4, id = null) { const p = geo.pt(x, z); services.push({ x: p[0], z: p[1], r, id: id || F.tag, tag: F.tag, lv: F.lv }); },
+    service(x, z, r = 2.4, id = null, counter = null) { const p = geo.pt(x, z), c = counter && geo.pt(counter[0], counter[1]); services.push({ x: p[0], z: p[1], r, id: id || F.tag, tag: F.tag, lv: F.lv, cx: c ? c[0] : null, cz: c ? c[1] : null }); },
     /** ויטרינה/מקרר דלפק עם זכוכית: goods בפנים (מואר) */
     display(w, goods, o = {}) {
       const d = o.d || 0.75, h = o.h || 1.25, c = o.c || COL.cream, k = o.k == null ? S.gloss : o.k, gs = Array.isArray(goods) ? goods : [goods];

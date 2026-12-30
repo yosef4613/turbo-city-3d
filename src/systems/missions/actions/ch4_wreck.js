@@ -834,8 +834,10 @@ export function createNamePlate() {
 }
 export const namePlate = (E, M) => { const v = M.vehicles && M.vehicles.boat_motor; if (v) scoped(E, M, 'name', () => createNamePlate()).ensure(E, v); };
 // חצי המפה: קלף ישן קרוע באלכסון — קו החוף, האי, הספינה הטרופה, ונתיב מקווקו שנקטע בקרע ליד המגדלור
-export function halfMapMat() {
-  const W = 768, H = 520, c = document.createElement('canvas'); c.width = W; c.height = H; const q = c.getContext('2d'), r = rng(77), ink = '#4a2c12', F = '"Rubik","Assistant","Heebo","Arial Hebrew",Arial,sans-serif';
+export const HALF_MAP = { W: 768, H: 520 };
+// הציור עצמו, גם ל-m24–m25 (ch5_secret.js): אותו חצי בדיוק. מחזיר את קו הקרע [[x, y], …]
+export function paintHalfMap(q) {
+  const { W, H } = HALF_MAP, r = rng(77), ink = '#4a2c12', F = '"Rubik","Assistant","Heebo","Arial Hebrew",Arial,sans-serif';
   const tear = []; for (let i = 0; i <= 26; i++) { const k = i / 26; tear.push([W * (0.94 - 0.24 * k) + (r() - 0.5) * 26, H * k]); }
   const edge = () => { q.beginPath(); q.moveTo(10, 8); for (const [x, y] of tear) q.lineTo(x, Math.min(H - 8, Math.max(8, y))); q.lineTo(8, H - 10); q.closePath(); };
   q.save(); edge(); q.clip();
@@ -851,6 +853,10 @@ export function halfMapMat() {
   q.font = `800 36px ${F}`; q.fillStyle = '#7a1c12'; q.fillText('המחצית השנייה — אצל האור', 278, 474);
   q.strokeStyle = 'rgba(110,70,30,.35)'; q.lineWidth = 4; for (const x of [250, 500]) { q.beginPath(); q.moveTo(x, 0); q.lineTo(x + 6, H); q.stroke(); }
   q.restore(); edge(); q.strokeStyle = 'rgba(120,75,30,.8)'; q.lineWidth = 9; q.stroke();
+  return tear;
+}
+export function halfMapMat() {
+  const c = document.createElement('canvas'); c.width = HALF_MAP.W; c.height = HALF_MAP.H; paintHalfMap(c.getContext('2d'));
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const m = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide, color: 0xf2ead8 }), d0 = m.dispose.bind(m); m.dispose = () => { t.dispose(); d0(); };
   return m;

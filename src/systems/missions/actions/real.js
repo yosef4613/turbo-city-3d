@@ -425,12 +425,15 @@ function isBoat(E, vid) {
 function cargoVid(E, st) {
   const c = CUR;
   const V = E.api('vehicles');
-  if (st.vid && V.get(st.vid)) return st.vid;
+  if (st.vid && V.get(st.vid) && V.get(st.vid).driver !== 'ai') return st.vid;
   const p = E.pos();
   if (p.vid) return p.vid;
-  if (c && c.vid && V.get(c.vid)) return c.vid;
+  if (c && c.vid && V.get(c.vid) && V.get(c.vid).driver !== 'ai') return c.vid;
   // הרכב הקרוב (אחרי שיחה ברגל — m18: ההוכחות מיעקב אל הרכב שחונה בשער)
-  const near = V.nearest ? V.nearest(p.x, p.z, 45, (v) => !isBoat(E, v.id) && !(E.isTrafficAi && E.isTrafficAi(v.id))) : null;
+  // קודם הרכב שיוסף בא איתו; אחרת רכב עומד בלי נהג — לא מכונית של התנועה, שנוסעת עם הסמן
+  const free = (v) => !isBoat(E, v.id) && v.driver !== 'ai' && Math.abs(v.speed || 0) < 1 && !(E.isTrafficAi && E.isTrafficAi(v.id));
+  const P = E.api('player'), last = P.lastVehicle && P.lastVehicle(), my = last && V.get(last);
+  const near = my && free(my) && D(p, my) < 200 ? last : V.nearest ? V.nearest(p.x, p.z, 45, free) : null;
   if (near) { st.vid = near; return near; }
   // חנו רחוק יותר (r5: m05, 60 מ' מהקניון): הרכב האחרון של השחקן. בלי זה "F — העמס לרכב" בלי חץ ובלי שום תגובה
   const l = E.lastCar ? E.lastCar() : null, lv = l && V.get(l);
@@ -438,6 +441,7 @@ function cargoVid(E, st) {
   return null;
 }
 
+const canHop = (M, s, st, E) => !!s.hop && st.phase === 'drop' && !!st.drop && !!E.pos().vid && M.t - (st.t0 || 0) > 12 && D(E.pos(), st.drop) > 900;
 export function withRealDeliver(base) {
   const R = {
     wantsInteract: (M, s) => !!s.prop,
@@ -719,7 +723,7 @@ export function withRealDeliver(base) {
           return t ? `לך אל ${nm}` : `${k} — הרם את ${nm}${cnt((q) => q.state !== 'shop')}`;
         }
         case 'load': return R.target(M, s, st, E) ? `סחוב אל הרכב · ${name}` : `${k} — העמס לרכב`;
-        case 'drop': return base.objective(M, s, st, E);
+        case 'drop': { const o = base.objective(M, s, st, E); return canHop(M, s, st, E) && typeof o === 'string' ? `${o} · G — ${s.hop.label || 'דלג לשם'}` : o; }
         case 'unload': return R.target(M, s, st, E) ? 'לך אל תא המטען' : `${k} — הוצא את ${name}`;
         case 'place': { const t = R.target(M, s, st, E); return t ? `סחוב אל ${P.dropLabel || 'היעד'}` : `${k} — ${P.handTo ? 'מסור' : 'הנח'} את ${name}${cnt((q) => q.state === 'placed' || q.state === 'carry')}`; }
         case 'install': return holdObjective(st, R.target(M, s, st, E) ? `לך אל ${P.dropLabel || 'המקום'}` : null, P.install.label || 'התקן');
@@ -727,6 +731,16 @@ export function withRealDeliver(base) {
       }
     },
     event(M, s, st, E, type, e) { if (base.event) base.event(M, s, st, E, type, e); },
+    // hop: דרך ארוכה שכבר מכירים (הביתה, h2 ו-h3). G — אל אותו כביש, s.hop.left מטרים לפני היעד, ונוסעים את הסוף
+    travel(M, s, st, E) {
+      if (!canHop(M, s, st, E)) return false;
+      const p = E.pos(), r = E.env().net.route({ x: p.x, z: p.z }, st.drop); if (!r || r.length < 2) return false;
+      const pts = r.map((q) => (Array.isArray(q) ? q : [q.x, q.z])); let L = 0, i = pts.length - 1;
+      while (i > 1 && L < (s.hop.left || 600)) { L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); i--; }
+      const h = headingOf(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+      E.travelTo({ x: pts[i][0] + Math.cos(h) * 2.4, z: pts[i][1] + Math.sin(h) * 2.4, heading: h }); E.stepChanged(M);
+      return true;
+    },
     timeLeft(M, s, st) { return st.phase === 'drop' && s.time ? Math.max(0, s.time - (M.t - st.t0)) : null; },
     exit(M, s, st, E) {
       if (base.exit) base.exit(M, s, st, E);
@@ -767,7 +781,7 @@ function holdTick(M, s, st, E, dt, near, o) {
       const cam = (k, b) => ({ x: mx + sx * d * k - fwdX(h) * b, y: my + 0.9, z: mz + sz * d * k - fwdZ(h) * b });
       // בתוך חדר — מעל הכתף (משם באנו, אז אין שם קיר)
       const q = inRoom(E) ? { x: pp.x - fwdX(h) * 0.95 + sx * 0.6, y: gy + 1.85, z: pp.z - fwdZ(h) * 0.95 + sz * 0.6 } : clearCam(E, { x: mx, y: my, z: mz }, [cam(1, 1.2), cam(-1, 1.2), cam(0.55, 2.4), cam(-0.55, 2.4)]);
-      if (P.cameraCut) P.cameraCut({ x: q.x, y: q.y, z: q.z, lx: mx, ly: my, lz: mz, duration: o.seconds + 0.8, then: 'back', fov: 50 });
+      if (P.cameraCut) P.cameraCut({ x: q.x, y: q.y, z: q.z, lx: mx, ly: my, lz: mz, duration: o.seconds + 0.8, then: 'back', fov: 50, blend: 0 }); // חיתוך ישר: במעבר חלק המצלמה עוברת דרך העורף (m03)
     }
     if (o.onStart) o.onStart();
   }

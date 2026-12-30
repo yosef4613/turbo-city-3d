@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { heightAt, isWater, inSea, WORLD_SIZE } from '../../shared/terrain.js';
 import { DEFAULT_POIS, DEFAULT_SPAWN } from './pois.js';
 import { buildMasksSteps } from './masks.js';
+import { loadMasks, MASKS_FILE } from './baked.js';
 import { sliced, breathe } from '../../shared/slice.js';
 import { polyIndex, roadIndex, pointGrid } from './query.js';
 import { createGroundMaterial } from './ground_material.js';
@@ -27,6 +28,7 @@ import { towerPoi } from '../../shared/clocktower.js'; // r4-fortress
 import { fortPois, fortKeepOut } from '../../shared/fortress.js';
 import { clearSignViews } from '../../shared/signview.js';
 import { addPalm, palmDist, PALM, PALM_POLYS } from '../../shared/palm.js';
+import { addMallTrees } from '../../shared/mall_grounds.js';
 import { planParks } from '../../shared/parks.js';
 
 const SIZE = WORLD_SIZE;
@@ -265,10 +267,12 @@ export default function create() {
     async init(c) {
       ctx = c;
       const t0 = performance.now();
+      ctx.data.json(MASKS_FILE); // יורד במקביל
       world = applySite(await ctx.data.parts('world/world')); // + המגרש של בית הכנסת הגדול (r4-synagogue)
       validateWorld(world);
       clearSignViews(world); // עצים שהסתירו שלט ודלת של מקום שנכנסים אליו — זזים הצידה (shared/signview.js)
       try { addPalm(world); } catch (e) { ctx.warn('world: אי הדקל לא נוסף — ' + (e && e.message)); } // r4-island
+      try { addMallTrees(world); } catch (e) { ctx.warn('world: העצים סביב הקניון — ' + (e && e.message)); }
       // גשר המגדלים (r4-bridges): הכביש החדש סביב אגן הנמל — לפני המסכות, אינדקס הכבישים וכל המערכות שקוראות data()
       try { extendWorld(world); } catch (e) { ctx.warn('world: כביש גשר המגדלים לא נוסף — ' + (e && e.message)); }
       // הרכבל מההר לעיר (r3-cablecar): שני מקומות (F4, מפה, GPS), קו למפה, ושטחים בלי עצים — מתכנן אחד משותף (shared/cablecar.js)
@@ -286,7 +290,7 @@ export default function create() {
       if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
       basePois = pois;
       if (world) {
-        masks = await sliced(buildMasksSteps(world)); // בחתיכות — מסך הטעינה זז (r4-load)
+        masks = await sliced(buildMasksSteps(world, await loadMasks(ctx, world))); // הרסטר מוכן מהבנייה (baked.js); בלעדיו — מחושב כאן, בחתיכות (r4-load)
         // בלי צמחייה (סבב 4): שדה התעופה של city ומגרש הבית — לפני בניית הצמחייה (שיחים, דשא, והסרת עצים)
         for (const poly of airportKeepOut(world)) masks.addKeepOut(poly);
         for (const poly of museumKeepOut(world)) masks.addKeepOut(poly); // (r4-inside-civic) השביל אל המוזיאון
@@ -301,8 +305,7 @@ export default function create() {
         if (world.palm) masks.addBuilt(PALM_POLYS); // אי הדקל: בלי שיחים ודשא של השטח (הקרקע שלו — רשת משלה); העצים מהרשימה נשארים
         try { for (const poly of planParks(world).keepOut) masks.addKeepOut(poly); } catch (e) { ctx.warn('world: הפארקים לא תוכננו — ' + (e && e.message)); } // (r4-gfx-nature) שבילים, אגמים ומתקנים בפארקים
         try {
-          const [hc, hm] = await Promise.all([ctx.data.json('home/home.json'), ctx.data.json('home/model.json')]);
-          for (const poly of homeKeepOut(hc, hm)) masks.addKeepOut(poly);
+          for (const poly of homeKeepOut(await ctx.data.json('home/home.json'))) masks.addKeepOut(poly);
         } catch (e) { /* בלי נתוני הבית — בלי מגרש */ }
         try { for (const poly of growthKeepOut(await ctx.data.json('garage/growth.json'))) masks.addKeepOut(poly); } catch (e) { /* בלי נתוני המוסך */ }
         try {
@@ -319,7 +322,7 @@ export default function create() {
       material = createGroundMaterial(masks, await takePrebuilt('world.ground')); // הפיקסלים של הטקסטורות — מה-Worker
       await breathe();
       // ?test&budget (r3-perf3): ctx.sync=false — Workers ותקציבים כמו במשחק (בבדיקה רגילה — הכול מיד, כמו קודם)
-      terrain = createTerrainTiles({ material, masks, test: ctx.sync ?? ctx.test, log: ctx.log });
+      terrain = createTerrainTiles({ material, masks, test: ctx.sync ?? ctx.test, log: ctx.log, occluder: () => { const c = ctx.api('city'); return (c.occluder && c.occluder()) || null; } });
       root.add(terrain.group);
       water = createBasicWater({ coastTex: material.userData.uniforms.tMaskC.value });
       root.add(water.group);

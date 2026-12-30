@@ -12,3 +12,12 @@ export function meshProxy(o) {
   p.parent = null; p.children = [];
   return p;
 }
+// פעם אחת לכל צירוף של חומר, סוג רשת ומאפייני גאומטריה — מה ש-three בונה ממנו את מפתח התוכנית (‎~1000 עצמים, ~350 חומרים:
+// לכל אחד הוא מחשב מחדש את כל הפרמטרים, פעמיים בעלייה).
+// חתימה אחת לכל מי שמחמם (render/precompile.js, core/interior_loader.js): שתי חתימות שונות הן תוכנית שאחד מהם מפספס
+export function drawSig(o, m) {
+  const g = o.geometry || {}, A = g.attributes || {}, M = g.morphAttributes || {};
+  return m.id + (o.isInstancedMesh ? 'I' + (o.instanceColor ? 'C' : '') + (o.morphTexture ? 'm' : '') : '') + (o.isBatchedMesh ? 'B' + (o._colorsTexture ? 'C' : '') : '')
+    + (o.isSkinnedMesh ? 'S' : '') + (o.isMesh ? '' : o.type) + (o.receiveShadow ? 'r' : '') + '|' + Object.keys(A).join() + (A.color ? A.color.itemSize : '')
+    + (M.position ? 'p' + M.position.length : '') + (M.normal ? 'n' + M.normal.length : '') + (M.color ? 'c' + M.color.length : '');
+}

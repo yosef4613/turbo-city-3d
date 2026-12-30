@@ -5,6 +5,7 @@
 import { PLACES as CIVIC } from '../systems/city/rooms/entrance_civic_data.js';
 import { heightAt, riverInfo, RIVER_LINE, pointInPoly } from './terrain.js';
 import { planCablecar } from './cablecar.js';
+import { POND_PARK, planPond, shoreKeepOut } from './fishing_places.js';
 
 const TAU = Math.PI * 2;
 const hyp = Math.hypot;
@@ -321,6 +322,12 @@ export function planParks(world) {
     const onPath = (x, z, gap) => { const s = near(paths, x, z); return s && s.d < s.p.w / 2 + gap; };
     const used = []; // חפצים שכבר הוצבו
     const freeAt = (x, z, r, gapP = 0.3) => !inDoorway(x, z) && treeDist(x, z, r + 4) > r + 1.3 && !onPath(x, z, r + gapP) && solidDist(x, z) > r + 1.5 && roadDist(x, z) > r + 3.5 && !used.some((u) => hyp(u[0] - x, u[1] - z) < u[2] + r) && !circles.slice(0, 2).some((c) => hyp(c.x - x, c.z - z) < c.r + r) && hyp((x - l0.x) / (l0.rx * 1.2 + 3.4 + r), (z - l0.z) / (l0.rz * 1.2 + 3.4 + r)) > 1;
+    // בריכת הדיג (r5-fish-look): 4 מזחי עץ וביתן — לפני הספסלים והפנסים, שלא יעמדו בכניסה למזח
+    if (D.id === POND_PARK) {
+      lake.fish = planPond(lake, { near: (x, z) => near(paths, x, z), free: (x, z, r) => freeAt(x, z, r, 0.4) });
+      for (const p of lake.fish.piers) { const c = Math.cos(p.a), s = Math.sin(p.a), o = (r) => [l0.x + s * r, l0.z - c * r]; for (const k of [1, 3.6]) used.push([...o(p.r1 + k), 1.9]); }
+      const k = lake.fish.kiosk; if (k) used.push([k.x, k.z, 3.4]);
+    }
     const tables = [];
     for (const c of picnic) for (let k = 0, m = 0; k < 40 && m < c.n; k++) {
       const t = k * 2.4 + 0.5, r = 2.6 + k * 0.42, x = c.x + Math.cos(t) * r, z = c.z + Math.sin(t) * r;
@@ -370,6 +377,7 @@ export function planParks(world) {
     keepOut.push(disc(plaza.x, plaza.z, plaza.r - 1.2), disc(play.x, play.z, play.r - 1), ring.map((p) => { const d = hyp(p[0] - l0.x, p[1] - l0.z), k = (d + 0.6) / d; return [l0.x + (p[0] - l0.x) * k, l0.z + (p[1] - l0.z) * k]; }));
     for (const t of tables) keepOut.push(disc(t.x, t.z, 1.4, 8));
     for (const b of beds) keepOut.push(disc(b.x, b.z, Math.max(1.2, b.r - 0.4), 8));
+    if (lake.fish && lake.fish.kiosk) keepOut.push(disc(lake.fish.kiosk.x, lake.fish.kiosk.z, 3, 10));
     parks.push({ id: D.id, name: D.name, surf: D.surf, paths, plaza, lake, play, tables, pergola, benches, lamps, bins, beds, gates, poly });
   }
 
@@ -422,6 +430,7 @@ export function planParks(world) {
     const s0 = near(pk.paths, ...D.toRiver[0]), s1 = near(prom, ...D.toRiver[1]);
     if (s0 && s1 && s1.d < 60) { const p = { pts: thin(fine(relax(spline([[s0.x, s0.z], D.toRiver[1], [s1.x, s1.z]], false, 4), { w: 3 }), false), false), w: 3, closed: false, kind: 'river', i: pk.paths.length }; pk.paths.push(p); strip(p.pts); }
   }
+  keepOut.push(...shoreKeepOut()); // מתלי הרשתות ושולחן המיון (r5-fish-look)
   const plan = { parks, prom, keepOut, near: (x, z) => near(parks.flatMap((p) => p.paths).concat(prom), x, z) };
   CACHE.set(world, plan);
   return plan;

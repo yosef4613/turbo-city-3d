@@ -19,10 +19,12 @@ export const APPS = [
   { id: 'growth', name: 'טורבו גדל', icon: 'trophy', c: '#f5b700', when: (U) => !!(U.api('economy', 'unlocked', 'garage')) },
   { id: 'radio', name: 'רדיו', icon: 'radio', c: '#ff5a5f' },
   { id: 'business', name: 'נכסים', icon: 'shop', c: '#c24f86' },
+  { id: 'stuff', name: 'הדברים שלי', icon: 'briefcase', c: '#c9862e' }, // apps/stuff.js: כל מה שקנית ויש לך
   { id: 'flights', name: 'טיסות', icon: 'plane', c: '#3f7fd8' },     // לוח הטיסות של השדה (apps/flights.js)
   { id: 'house', name: 'הבית', icon: 'home', c: '#3f9a6a' }, // r3-home8: בית השחקן — רמות, קנייה, הצצה (apps/house.js)
   { id: 'save', name: 'שמירה', icon: 'save', c: '#4aa86a' },
   { id: 'settings', name: 'הגדרות', icon: 'gear', c: '#7d8c99' },
+  { id: 'fish', name: 'יומן דגים', icon: 'fish', c: '#1b8fb8', when: (U) => !!U.api('fishing', 'journal') }, // הדיג הגדול (fishing/life/app.js)
   // יומן רב־החובל (apps/journal.js) — רק אחרי שנפתח (m11)
   { id: 'journal', name: 'יומן', icon: 'book', c: '#b8874a', when: (U) => { const j = U.api('missions', 'journal'); return !!(j && j.on); } },
 ];
@@ -50,7 +52,7 @@ export function createPhone(U) {
   const head = h('div', { class: 'head home' }, backBtn, ttl);
   const body = h('div', { class: 'pbody' });
   const callLayer = h('div', { class: 'call-layer' });
-  const screen = h('div', { class: 'screen' }, h('div', { class: 'island' }), status, head, body, h('div', { class: 'homebar tc-interactive', title: 'מסך הבית', on: { click: () => home() } }, h('i')), callLayer);
+  const screen = h('div', { class: 'screen' }, h('div', { class: 'island' }), status, head, body, h('div', { class: 'homeline tc-interactive', title: 'מסך הבית', on: { click: () => home() } }, h('i')), callLayer);
   const phone = h('div', { class: 'phone' }, screen);
   const root = h('div', { class: 'phone-wrap' }, phone);
 
@@ -126,7 +128,7 @@ export function createPhone(U) {
         h('div', { class: 'ph-hero' },
           h('div', { class: 't', text: t.label }),
           h('div', { class: 'wx' }, weatherEl(t.weather, t.night, 38), h('div', { text: WEATHER_NAME[t.weather] || '' })),
-          h('div', { class: 'd', text: 'יום ' + t.dayName + ' · ' + (t.district || 'טורבו סיטי') }),
+          h('div', { class: 'd', text: t.dayName + ' · ' + (t.district || 'טורבו סיטי') }),
           h('div', { class: 'm' }, h('span', { text: 'בחשבון' }), h('b', { dir: 'ltr', text: fmtMoney(money) }))),
         grid,
         h('div', { class: 'ph-hint', text: 'חצים · Enter · Backspace — חזרה · P — סגירה' }),
@@ -268,6 +270,7 @@ export function createPhone(U) {
         h('div', { style: { display: 'flex', gap: '8px', margin: '10px 0 4px' } },
           btn('מפה מלאה', () => { close(); U.openMap(); }, 'primary', 'map'),
           route ? btn('בטל GPS', () => { U.setGps(null, { user: true }); refresh(); }, '', 'close') : null),
+        item('places', iconEl('door', 26, tok['tc-ok']), 'לאן נוסעים?', 'כל המקומות שנכנסים אליהם', h('span', { class: 'pill blue', text: 'לרשימה' }), () => { close(); U.openPlaces(); }),
         sec('יעדים מהירים'),
         dest('player_home', 'הבית שלי', 'home'),
         dest('garage_turbo', 'המוסך של טורבו', 'wrench'),
@@ -343,11 +346,11 @@ export function createPhone(U) {
           h('div', { class: 'fq', dir: 'ltr', text: s.freq || '' }),
           h('div', { style: { flex: 1 } }, h('b', { text: s.name }), h('small', { text: cur === s.id && np && np.title ? '♪ ' + np.title : s.tagline || '' })),
           cur === s.id ? iconEl('music', 22, s.color || tok['tc-gold']) : iconEl('play', 18, tok['tc-mut']));
-        b.addEventListener('click', () => { U.api('audio', 'setStation', s.id); refresh(); });
+        b.addEventListener('click', () => { U.api('audio', 'pick', s.id); refresh(); });
         return b;
       });
       const off = h('button', { class: 'stn tc-interactive' + (cur === 'off' ? ' on' : ''), data: { nav: '1', id: 's_off' }, vars: { '--st': tok['tc-mut'] } }, iconEl('power', 26, tok['tc-mut']), h('div', { style: { flex: 1 } }, h('b', { text: 'כבוי' }), h('small', { text: 'שקט בדרכים' })));
-      off.addEventListener('click', () => { U.api('audio', 'setStation', 'off'); refresh(); });
+      off.addEventListener('click', () => { U.api('audio', 'pick', 'off'); refresh(); });
       return [...out, off, h('div', { class: 'ph-hint', text: 'R — החלפת תחנה גם בלי הטלפון' })];
     },
 
@@ -416,6 +419,7 @@ export function createPhone(U) {
     refresh: () => refresh(), rerender: () => { if (P.open && !P.call) render(); }, close: () => close(), openApp: (id, args) => openApp(id, args),
     back: () => back(), view: () => P.viewArgs, body, phoneRoot: root, isOpen: () => P.open, inCall: () => !!P.call,
     setMode: (m) => { root.dataset.mode = m || ''; },
+    app: (id) => appApis[id], hasView: (name) => !!VIEWS[name],
   };
   const appApis = {};
   for (const [id, make] of Object.entries(APP_MODULES)) {

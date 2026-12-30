@@ -386,7 +386,39 @@ export function* buildBridgesSteps(net, env) { // (r4-load) yield אחרי כל 
     if (type === 'long' || (type === 'beam' && q.e.cls === 'highway')) bridgeLamps(q, g, env, type);
     void info;
   }
+  gores(net, env);
   return info;
+}
+
+// (r5-story-drives) פתח בין שני מעקות: בצומת שממנו יוצאים שני גשרים המעקות מתחילים במרחק 3–14 מ' זה מזה, וביניהם ירידה ישר למים.
+// משאית שלקחה את הפנייה רחב נכנסה לשם וטבעה (g4, ליד 1133,2248). סוגרים בקטע מעקה — רק כשהקו לא חוצה כביש ויש מים מאחוריו
+function gores(net, env) {
+  const L = env.railEnds || [], used = new Set(), pairs = [];
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+    const a = L[i], b = L[j], d = Math.hypot(a.x - b.x, a.z - b.z);
+    if (a.e === b.e || (a.bank && b.bank) || d < 3 || d > 14 || Math.abs(a.y - b.y) > 1.6) continue;
+    pairs.push([d, a, b]);
+  }
+  pairs.sort((p, q) => p[0] - q[0]);
+  for (const [d, a, b] of pairs) {
+    if (used.has(a) || used.has(b)) continue;
+    const nx = -(b.z - a.z) / d, nz = (b.x - a.x) / d;
+    let road = false, wet = 0;
+    for (let k = 1; k < 8 && !road; k++) { const x = a.x + (b.x - a.x) * k / 8, z = a.z + (b.z - a.z) * k / 8, r = env.roadDist(x, z); road = k > 1 && k < 7 && !!r && r.dist < 0.25; /* מטר מהקצה — עוד על השוליים */ for (const s of [-6, 6]) if (terrainWater(x + nx * s, z + nz * s)) wet++; }
+    if (road || !wet) continue;
+    used.add(a); used.add(b);
+    // קצה שני באותה נקודה (קשת קצרה בין שני צמתים) — כבר סגור
+    for (const q of L) if (Math.hypot(q.x - a.x, q.z - a.z) < 1.2 || Math.hypot(q.x - b.x, q.z - b.z) < 1.2) used.add(q);
+    const g = env.geo((a.x + b.x) / 2, (a.z + b.z) / 2, 'walls'), n = Math.ceil(d / RAIL_PIECE), at = (t) => [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t];
+    const guardC = col('#B9BEC2'), postC = col('#8E9499');
+    for (let k = 0; k < n; k++) {
+      const [x0, y0, z0] = at(k / n), [x1, y1, z1] = at((k + 1) / n), foot = Math.min(y0, env.H(x0, z0));
+      g.beam(x0, y0 + 0.75, z0, x1, y1 + 0.75, z1, 0.3, guardC, PAR);
+      g.beam(x0, foot - 0.1, z0, x0, y0 + 0.75, z0, 0.12, postC, PAR);
+      const top = Math.max(y0, y1) + RAIL_H, lo = Math.min(y0, y1, env.H(x0, z0), env.H(x1, z1));
+      env.addCollider({ minX: Math.min(x0, x1) - RAIL_T, maxX: Math.max(x0, x1) + RAIL_T, minZ: Math.min(z0, z1) - RAIL_T, maxZ: Math.max(z0, z1) + RAIL_T, h: top - lo, id: `rail:gore:${a.e}-${b.e}:${k}`, y0: lo - 0.45, y1: top, rail: true, seg: [x0, z0, x1, z1, RAIL_T, 0, 0] }, null);
+    }
+  }
 }
 
 // גובה תחתית הדופן בנקודה: מעל מים — קורה (מתעבה עד D, לא נוגעת במים); ביבשה קרוב לקרקע — קיר תומך עד הקרקע; גבוה — קורה
@@ -501,6 +533,7 @@ function railing(q, g, env, type) {
         g.beam(ax, ya + RAIL_H * 0.5, az, bx, yb + RAIL_H * 0.5, bz, 0.06, steel, PAR);
       }
       if (!el) continue;
+      if (env.railEnds && (i === 0 || i + 2 === S.length)) env.railEnds.push(i === 0 ? { x: ax, z: az, y: ya, e: q.e.id } : { x: bx, z: bz, y: yb, e: q.e.id });
       // התנגשות
       const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / RAIL_PIECE));
       for (let k = 0; k < n; k++) {

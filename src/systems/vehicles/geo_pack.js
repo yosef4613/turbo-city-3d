@@ -24,17 +24,18 @@ function ser(g, tr, copy = false) {
 }
 
 /** דגם שלם → { G, tr } (tr — המערכים להעברה), או null כשאין דגם כזה */
-export function packGeo(type, lod, style) {
+export function packGeo(type, lod, style, custom = null) {
   const info = mkInfo(type);
   if (!info) return null;
   // סירות (r2-perf1): בלי גלגלים ובלי רמה רחוקה (index.js משתמש באותה גאומטריה) — buildBoat ‏11–20 מ"ש בחוט הראשי
   if (info.kind === 'boat') {
-    const G = buildBoat(info);
+    const G = buildBoat(info, custom);
     const tr = new Set();
     const out = {
       shell: ser(G.shell, tr), glass: ser(G.glass, tr), detail: ser(G.detail, tr), lights: ser(G.lights, tr),
       flame: null, glowGeo: ser(buildGlow(G.glows, info), tr), wheelGeo: null,
       glows: G.glows.slice(), glowsEx: G.glows.ex || null, wheels: G.wheels, door: null, doorHx: null,
+      sail: G.sail ? { geo: ser(G.sail.geo, tr), pivot: G.sail.pivot } : null,
     };
     return { G: out, tr: [...tr] };
   }

@@ -241,7 +241,7 @@ const ACTIONS = [
   act('safe', (R) => (R.arch && R.arch.safe.open ? 'הכספת הפתוחה' : 'סובב את החוגה'), safeUI, { r: 1.3 }), act('press', null, (R) => run(R, L.pressStart(R.arch.press, R.t()), 'press'), { r: 1.4, when: (R) => R.arch.press.at === null }),
 ];
 
-const LADDER_ACT = { id: 'ladder', room: 'stacks', storey: 1, at: at(-0.2, D.LADDER.start), r: 1.3, text: 'לתפוס את הסולם', run: (R) => { if (R._sheet) R._sheet.close(true); R.arch.ladIdle = 0; run(R, L.ladderAct(R.arch.ladder, 'grab'), 'ladder'); R.locked = true; hintKeys(R, '◄► להזיז · ▲▼ לטפס · F — לפתוח תיבה · E — לרדת'); } };
+const LADDER_ACT = { id: 'ladder', room: 'stacks', storey: 1, at: at(-0.2, D.LADDER.start), r: 1.3, text: 'לתפוס את הסולם', when: (R) => !(R.arch && R.arch.find.active && !R.arch.find.found), /* במשימה 11 המדף קודם */ run: (R) => { if (R._sheet) R._sheet.close(true); R.arch.ladIdle = 0; run(R, L.ladderAct(R.arch.ladder, 'grab'), 'ladder'); R.locked = true; hintKeys(R, '◄► להזיז · ▲▼ לטפס · F — לפתוח תיבה · E — לרדת'); } };
 
 export default (place) => {
   const B = {

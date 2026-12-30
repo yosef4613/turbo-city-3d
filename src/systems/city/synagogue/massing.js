@@ -157,9 +157,10 @@ function collide(env, k) {
   for (let v = -stairs.v + w; v <= stairs.v - w + 0.01; v += (2 * (stairs.v - w)) / 8) {
     deck(v, stairs.s1, v, l1, G0, ym, w); deck(v, l1, v, l0, ym, ym, w); deck(v, l0, v, stairs.s0, ym, F, w);
   }
-  for (const s of [47.6, 50.4, 53.2]) deck(-podium.v + 1, s, podium.v - 1, s, F, F, 1.9);
+  // כל הריצוף עד הקירות והמעקה, בלי פסים פתוחים ביניהם: מי שדורך בפס כזה נופל 6 מ' (tests/world/synagogue_floor.mjs)
+  for (const s of [47.6, 50.4, 53.7]) deck(-podium.v + 1, s, podium.v - 1, s, F, F, 2);
   deck(-19, 41, 19, 41, F, F, 5.2);
-  for (const m of [-1, 1]) { deck(m * 46, podium.s0 + 2, m * 46, 48, F, F, 4.2); deck(m * 36, 28, m * 36, 48, F, F, 5.6); deck(m * 36, -40, m * 36, -33, F, F, 5.6); deck(m * 25, 38, m * 25, 47, F, F, 4); }
+  for (const m of [-1, 1]) { deck(m * 45.7, podium.s0 + 2, m * 45.7, 48, F, F, 4.5); deck(m * 35.6, 25, m * 35.6, 48, F, F, 6.4); deck(m * 35.6, -40, m * 35.6, -31, F, F, 6.4); deck(m * 25, 38, m * 25, 47, F, F, 4.3); }
   deck(-46, -40, 46, -40, F, F, 4.2);
   for (let v = -42; v <= 42; v += 6) deck(v, 95, v, stairs.s1 + 4.2, HD(v, 95), HD(v, stairs.s1 + 4.2), 4.2);
 }

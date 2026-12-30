@@ -3,6 +3,7 @@
 // אחרי האריזה הוא נשאר ושומר את הרצפות (surface.js): { surf, x, z, r } → המשטחים שסביב הנקודה.
 import { packPair, transfers } from './tiles.js';
 import { createStore } from './surface.js';
+import { free } from '../../shared/free.js';
 
 const store = createStore();
 
@@ -24,6 +25,7 @@ self.onmessage = (e) => {
       for (const t of all) for (const g of [t.walls, t.bld]) if (g) store.built(g);
     } catch { /* רק הנעליים — האריזה עצמה תקינה */ }
     self.postMessage({ id, out }, transfers(out));
+    for (const t of [...job.A, ...job.B]) for (const k in t) if (t[k] && t[k].p) free(t[k].p, t[k].n, t[k].c, t[k].f, t[k].q); // הקלט — עד 130 מ"ב שאף אחד לא היה מפנה
   } catch (err) {
     self.postMessage({ id, error: String((err && err.message) || err), job });
   }

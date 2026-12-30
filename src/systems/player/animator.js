@@ -351,8 +351,13 @@ export function sitPose(p, steer, t, rig, wheelA, acc = 0, lat = 0) {
     if (r.bar) {
       // כידון: האצבעות סביב הידית, הכף מלמעלה, האגודל פנימה
       gripBar(p, K, 1, K.sx * r.bar.hw, r.bar.y, r.bar.z + K.sx * steer * 0.06, 0, -0.45, -0.893, -K.sx, 0, 0, 0.85, K.sx * 0.35);
+    } else if (r.tiller) {
+      // סירת גומי: יד שמאל על ידית המנוע שמאחור, ימין נחה על הברך
+      if (i) { putHand(p, K, 1, 0.17, 0.56, r.hipZ - 0.33, 0.3); aimHand(p, K, 1, -0.1, -0.2, -0.97, 0, -1, 0.15); fingers(p, K, 1, 0.3, 0.3, 0); }
+      else gripBar(p, K, 1, r.tiller[0] - steer * 0.08, r.tiller[1], r.tiller[2], -0.8, -0.6, 0, 0, 0, -1, 0.85, -0.2);
     } else wheelHand(p, K, a, r);
   }
+  if (r.tiller) { p.sy += 0.16; p.cy += 0.12; p.ny -= 0.14; p.hdy -= 0.14; }
   if (r.bar) {
     // רכיבה: גוף קדימה אל הכידון, רגליים על המדרסים
     const l = r.bar.lean + 0.5 * smooth(-0.58, -0.72, r.bar.z); p.hp = l * 0.5; p.sp = l * 0.35 + 0.04 + fA * 0.4; p.cp = l * 0.25 + 0.04; p.np = -l * 0.2; p.hdp = -l * 0.7 - 0.04;
@@ -361,6 +366,31 @@ export function sitPose(p, steer, t, rig, wheelA, acc = 0, lat = 0) {
   }
   calmFace(p);
   p.gzy = -steer * 0.2;
+  return p;
+}
+
+// (r6-bikes) אופניים — אחרי sitPose: כפות הרגליים על הדוושות (בדיוק איפה ש-materials.js מצייר אותן), ובעמידה — יורדים
+// מהאוכף קדימה, רגל שמאל על הקרקע. ped = {a — זווית, cy, cz — ציר הארכובה יחסית לשורש, ground, foot 0..1, on, kmh}
+export function pedalPose(p, ped, rig) {
+  const c = Math.cos(ped.a), s = Math.sin(ped.a), f = ped.foot * ped.foot * (3 - 2 * ped.foot);
+  // דוושה ימנית (‎-0.06, ‎-0.15 מהציר בזווית 0), השמאלית מולה; הקרסול 10.7 ס"מ מעל ו-5 מאחור
+  const oy = -0.06 * c - 0.15 * s, oz = -0.15 * c + 0.06 * s;
+  const fx = rig && rig.bar ? rig.bar.footX : 0.125;
+  p.rx = fx; p.ry = ped.cy + oy + 0.107; p.rz = ped.cz + oz + 0.05;
+  p.lx = -fx; p.ly = ped.cy - oy + 0.107; p.lz = ped.cz - oz + 0.05;
+  p.rp = p.ry > ped.cy + 0.15 ? 0.12 : -0.08; p.lp = p.ly > ped.cy + 0.15 ? 0.12 : -0.08;
+  p.kneeL = 0.03; p.kneeR = -0.03;
+  if (ped.on) { // מתנדנד קלות עם הדוושות; מהר (Shift) — קם מהאוכף ונשען קדימה
+    const hard = Math.max(0, Math.min(1, (ped.kmh - 23) / 5));
+    p.hx += 0.012 * s; p.hr += 0.035 * s; p.sr -= 0.025 * s;
+    p.hy += 0.07 * hard; p.hz -= 0.08 * hard; p.sp += 0.12 * hard; p.hdp -= 0.1 * hard;
+  }
+  if (f > 0.001) {
+    p.hx += (-0.07 - p.hx) * f; p.hy += (0.3 - p.hy) * f; p.hz += (-0.19 - p.hz) * f;
+    const up = 1 - 0.55 * f; p.hp *= up; p.sp *= up; p.cp *= up; p.np *= up; p.hdp *= up;
+    p.lx += (-0.31 - p.lx) * f; p.lz += (-0.04 - p.lz) * f; p.ly += (ped.ground + 0.09 - p.ly) * f + 0.07 * Math.sin(Math.PI * f); p.lp *= 1 - f;
+    p.kneeL += 0.12 * f;
+  }
   return p;
 }
 

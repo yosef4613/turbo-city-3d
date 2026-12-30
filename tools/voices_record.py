@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # כל השרשרת: שורות todo מ-data/voices/QUEUE.json ← Gemini TTS ← חיתוך ועוצמה ← בדיקה (voices_check) ← Opus ← NV64 ← חבילה חדשה.
-#   python3 tools/voices_record.py [--work /tmp/w68/wav] [--jobs 3] [--only <תחילית מפתח>] [--limit N] [--no-pack]
+#   python3 tools/voices_record.py [--work /tmp/w68/wav] [--jobs 3] [--only <תחילית מפתח>] [--limit N] [--no-pack] [--first fsea,ss_fish] [--ready]
 # ריצה חוזרת ממשיכה מהמקום שנעצרה (--work/state.json). שורה שלא עברה נשארת todo. מכסה נגמרה — עוצר ואורז את מה שעבר.
 import sys, os, re, json, time, base64, argparse, subprocess, threading, glob
 from concurrent.futures import ThreadPoolExecutor
@@ -14,6 +14,11 @@ NV64 = 'bcdfghjklmnpqrstvwzBCDFGHJKLMNPQRSTVWZ26789-_.~!*()$@#%&;:,=|?]+'       
 B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 PACK_MAX, TRIES, PEAK = 1_250_000, 3, -1.5
 STOP = threading.Event()
+GAP = float(os.environ.get('TTS_GAP', '6.2')); _gl = threading.Lock(); _next = [0.0]    # המכסה: 10 בקשות בדקה (Tier 1) — מרווח קבוע בין בקשות, במקום לקבל 429
+def turn():
+    with _gl:
+        t = max(time.time(), _next[0]); _next[0] = t + GAP
+    time.sleep(max(0, t - time.time()))
 
 def nv(b): return '^' + base64.b64encode(b).decode().rstrip('=').translate(str.maketrans(B64, NV64))
 def un(s):
@@ -45,7 +50,7 @@ def tts(q):
     body = {'model': gemini_tts.MODEL, 'input': [{'type': 'user_input', 'content': [{'type': 'text', 'text': q['text'], 'annotations': [ann]}]}],
             'response_format': {'type': 'audio', 'mime_type': 'audio/wav'}, 'generation_config': {'speech_config': [{'voice': q['voice']}]}}
     for k in range(4):
-        c, j = gemini_tts.req('POST', '/interactions', body, timeout=180)
+        turn(); c, j = gemini_tts.req('POST', '/interactions', body, timeout=180)
         j = j[0] if isinstance(j, list) and j else j
         if c == 200:
             aud = [x for s in j.get('steps', []) if s.get('type') == 'model_output' for x in s.get('content', []) if x.get('type') == 'audio']
@@ -131,12 +136,18 @@ def pack(done, A):
     wr(mp, md[:last] + '\n' + '\n'.join(rows) + md[last:])
     print('\n'.join(rows))
 
+def rank(k, first):
+    """--first a,b,c: שורות שהמפתח שלהן מתחיל ב-a קודם, אחריהן b…; השאר בסוף"""
+    return next((i for i, p in enumerate(first) if re.match(p, k)), len(first))
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--work', default='/tmp/w68/wav'); ap.add_argument('--jobs', type=int, default=3); ap.add_argument('--only', default=''); ap.add_argument('--limit', type=int, default=0); ap.add_argument('--no-pack', action='store_true')
+    ap = argparse.ArgumentParser(); ap.add_argument('--first', type=lambda t: [x for x in t.split(',') if x], default=[]); ap.add_argument('--ready', action='store_true'); ap.add_argument('--work', default='/tmp/w68/wav'); ap.add_argument('--jobs', type=int, default=3); ap.add_argument('--only', default=''); ap.add_argument('--limit', type=int, default=0); ap.add_argument('--no-pack', action='store_true')
     A = ap.parse_args()
     for d in ('raw', 'wav', 'ogg'): os.makedirs(os.path.join(A.work, d), exist_ok=True)
     Q = json.loads(rd(os.path.join(VD, 'QUEUE.json')))['queue']
-    todo = sorted([q for q in Q if q['status'] == 'todo' and q['key'].startswith(A.only)], key=lambda q: q.get('prio', 9))
+    todo = sorted([q for q in Q if q['status'] == 'todo' and q['key'].startswith(A.only)], key=lambda q: (rank(q['key'], A.first), q.get('prio', 9)))
+    if A.ready:                                                                                      # רק לארוז את מה שכבר הוקלט ועבר (באמצע ריצה ארוכה)
+        st = json.loads(rd(os.path.join(A.work, 'state.json'))); todo = [q for q in todo if st.get(q['key'], {}).get('ok') and st[q['key']].get('text') == q['text']]
     if A.limit: todo = todo[:A.limit]
     if not todo: print('אין שורות todo'); return
     tg = targets(Q, sorted({q['char'] for q in todo}), A.work); print('עוצמות יעד (LUFS):', tg, flush=True)

@@ -45,9 +45,8 @@ export function createEntrance(P) {
   const gates = P.gates.map((f, i) => {
     const g1 = new THREE.Group(), mesh = (geo, m, name, order = 0) => { const o = new THREE.Mesh(geo, m); o.name = name; o.renderOrder = order; o.castShadow = o.receiveShadow = false; g1.add(o); return o; };
     g1.name = 'mall-gate-' + i; g1.position.set(f.OX, f.G, f.OZ); g1.rotation.y = f.yaw; g1.visible = i === 0;
-    // השם "קניון טורבו": בצפון ובמערב יש מעל הדלת חופה גדולה של הבניין (landmarks.js · mall: עד 6 מ', בגובה 5–5.8) שהסתירה אותו — שם הוא עומד על הקצה שלה
-    const big = i === 0 || f.v[0] > 0.9;
-    mesh(frameGeo, fmat, 'mall-entrance-frame'); { const n = mesh(signGeo, smat, 'mall-entrance-sign'); if (big) { n.scale.set(1.5, 1.5, 1); n.position.set(0, 6.95 - 5.1 * 1.5, 4.63 - 6.06); } } mesh(rugGeo, mat2, 'mall-entrance-rug'); mesh(portalGeo, gmat, 'mall-entrance-door', 2);
+    // השם: כשיש חופה גדולה מעל הדלת — עומד על הקצה שלה, ולא מוסתר מתחתיה
+    mesh(frameGeo, fmat, 'mall-entrance-frame'); { const n = mesh(signGeo, smat, 'mall-entrance-sign'); if (f.canopyD) { n.scale.set(1.5, 1.5, 1); n.position.set(0, 6.95 - 5.1 * 1.5, 4.63 - f.canopyD - 0.06); } } mesh(rugGeo, mat2, 'mall-entrance-rug'); mesh(portalGeo, gmat, 'mall-entrance-door', 2);
     const leaves = [-1, 1].map((s, k) => { const m = mesh(leafGeo[k], gmat, 'mall-entrance-leaf', 3); m.position.set(s * 1.36, 0, -FRONT - 0.3); return m; });
     group.add(g1);
     return { g: g1, leaves, open: 0 };

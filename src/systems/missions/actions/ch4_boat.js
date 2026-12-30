@@ -214,7 +214,17 @@ const PARTS = {
   },
   home: {
     enter(M, s, st, E) { say(E, M, linesOf(s, 'm19.08')); },
-    tick(M, s, st, E, dt, p) { escort(M, st, E, dt, p); return near(p, marinaDock(E), 95); },
+    tick(M, s, st, E, dt, p) {
+      escort(M, st, E, dt, p);
+      // הדרך חזרה: חצי דקה של ים ושיחה, ואז חיתוך אל פתח המרינה (קודם — ארבע דקות של אותו ים, אחרי שכבר למדו הכול)
+      st.ht = (st.ht || 0) + dt; const far = dist(p, EXIT[2]);
+      if (!st.hc && p.vid && far > 450 && ((st.ht > 24 && !E.busy(M)) || st.ht > 45)) { st.hc = 0.001; E.api('ui').fade(true, 400); }
+      if (st.hc > 0) {
+        st.hc += dt;
+        if (st.hc > 0.55) { const ux = (ISLAND.x - EXIT[2].x) / dist(ISLAND, EXIT[2]), uz = (ISLAND.z - EXIT[2].z) / dist(ISLAND, EXIT[2]); st.hc = -1; E.travelTo({ x: EXIT[2].x + ux * 210, z: EXIT[2].z + uz * 210, heading: headingOf(-ux, -uz) }); E.api('ui').fade(false, 700); }
+      }
+      return near(p, marinaDock(E), 95);
+    },
     target: (M, s, st, E) => { const d = marinaDock(E), p = E.pos(), q = p.z > 1262 ? EXIT[2] : EXIT[1]; return dist(p, d) < 100 ? { x: d.x, z: d.z, radius: 6 } : { ...q, radius: 14, label: 'המרינה' }; },
     objective: () => 'הפלג חזרה למרינה',
   },

@@ -40,9 +40,11 @@ function makeClassifier(S, info, lod) {
   const lowL = lod > 0;
   const under = lowL ? fixed(C.under) : A.under;
   const black = lowL ? fixed(C.trim) : A.trim;
+  // שני גוונים (r6-luxury): מכסה המנוע, הגג ותא המטען בגוון השני — הדפנות, החזית והאחור בצבע הרכב
+  const tone = feat.has('twoTone') ? fixed(ds.tone || '#C3C7CB') : null;
   const roofCol = feat.has('roofContrast') || feat.has('whiteRoof') ? fixed(feat.has('whiteRoof') ? '#f1efe6' : '#f1f1ee')
-    : feat.has('roofBlack') ? GLOSS : livery === 'bus' || livery === 'ambulance' ? fixed(C.white) : paint;
-  const pillarCol = feat.has('blackPillars') ? GLOSS : paint;
+    : tone ? tone : feat.has('roofBlack') ? GLOSS : livery === 'bus' || livery === 'ambulance' ? fixed(C.white) : paint;
+  const pillarCol = tone || (feat.has('blackPillars') ? GLOSS : paint);
   const inSide = (d) => { for (const [a, b] of Z.side) if (d > a && d < b) return true; return false; };
   const inBlack = (d) => { for (const [a, b] of Z.blackBands || []) if (d > a && d < b) return true; return false; };
   function busDoorAt(d, ym, right) {
@@ -81,7 +83,7 @@ function makeClassifier(S, info, lod) {
       if (bd) return bd;
       if (inSide(d)) return { to: 'glass', a: { t: tint } };
       if (inBlack(d)) return { to: 'shell', a: GLOSS };
-      return { to: 'shell', a: livery === 'bus' ? fixed(C.white) : pillarCol };
+      return { to: 'shell', a: livery === 'bus' ? fixed(C.white) : tone && (d < S.k0 - 0.01 || (!S.boxy && d > S.k3 + 0.02)) ? paint : pillarCol }; // מחוץ לתא הרצועה בגובה 0 — ובקצה הזנב היא נפתחת למשולש
     }
     // הפינה (15..17): אטם שחור דק מעל החלון, ועמודים / מסילת הגג
     if (i < 18) {
@@ -116,6 +118,7 @@ function makeClassifier(S, info, lod) {
       if (feat.has('oldCargo')) return { to: lowL ? 'shell' : 'detail', a: lowL ? fixed(C.wood) : { c: C.wood, mr: [0, 0.8] } };
       return { to: lowL ? 'shell' : 'detail', a: lowL ? fixed(C.tonneau) : { c: C.tonneau, mr: [0, 0.7] } };
     }
+    if (tone && (d < S.k0 ? d > S.recTopF + 0.05 : d < L - S.recTopR - 0.1 && ym > Math.min(dm.tail, S.topR) + 0.012)) return { to: 'shell', a: tone };
     return { to: 'shell', a: paint };
   };
 }
@@ -269,7 +272,7 @@ function buildLevel(info, level) {
     for (const k of Object.keys(sub)) sub[k].translate(0, 0, offZ);
     for (let i = g0; i < glows.length; i++) glows[i].p[2] += offZ;
     if (glows.ex) for (const e of glows.ex) e[2] += offZ;
-    for (const k of Object.keys(sub)) B[k].append(sub[k]);
+    for (const k of Object.keys(sub)) { B[k].append(sub[k]); sub[k].release(); }
     S = full;
     if (level === 0) truckBack(S, info, B, glows); else truckBackLod(info, B, glows, level);
     truckSigns(info, B, level);
@@ -287,11 +290,14 @@ function buildLevel(info, level) {
   const wheels = [];
   for (const [z, front] of [[info.zF, true], [info.zR, false]]) for (const sx of [-1, 1]) wheels.push({ x: sx * wx, y: r, z, r, front, left: sx < 0 });
   if (level === 0 && info.kind === 'car') calipers(B.detail, { ...info, xw: wx }, ds.rim || 'alloy');
-  return {
+  S.field = null; // רק לבנייה: הפונקציות שלו מחזיקות את כל מאגרי הבנייה (~1.3 מ"ב לדגם), ו-S נשאר במטמון
+  const out = {
     shell: B.shell.build('paint'), glass: B.glass.build('plain'), detail: B.detail.build('detail'), lights: lightsGeo(B.lights),
     glows, wheels, S, door: info.kind === 'car' ? frontDoor(S, info) : null,
     flame: level === 0 && glows.ex ? buildFlame(glows.ex) : null,
   };
+  for (const k of Object.keys(B)) B[k].release();
+  return out;
 }
 
 // דו־גלגלי: המושב (לזיהוי יוסף על האוכף), בלי מרווחי פחים

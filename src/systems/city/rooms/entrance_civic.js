@@ -38,16 +38,19 @@ export function frameOf(place, world, env) {
   return { b, u: best.u, n: best.n, ox: best.ox + best.u[0] * s, oz: best.oz + best.u[1] * s };
 }
 
+// הרצפה: הגובה של הקרקע הגבוהה ביותר מתחת לפורטל (שלא תבצבץ דרכו)
+function baseOf(place, F, env) {
+  let y = -Infinity; const hw = place.w / 2, D = place.depth, J = place.jamb;
+  for (const a of [-hw - J, 0, hw + J]) for (const o of [0.2, D, D + 1]) y = Math.max(y, env.H(F.ox + F.u[0] * a + F.n[0] * o, F.oz + F.u[1] * a + F.n[1] * o));
+  return y + 0.06;
+}
 function buildOne(place, world, env, mat) {
   const F = frameOf(place, world, env);
   if (!F) return null;
   const { u, n } = F, ang = Math.atan2(u[1], u[0]), S = place.style;
   const W = (a, o) => [F.ox + u[0] * a + n[0] * o, F.oz + u[1] * a + n[1] * o];
   const hw = place.w / 2, D = place.depth, H = place.h, J = place.jamb;
-  // הרצפה: הגובה של הקרקע הגבוהה ביותר מתחת לפורטל (שלא תבצבץ דרכו)
-  let y = -Infinity;
-  for (const a of [-hw - J, 0, hw + J]) for (const o of [0.2, D, D + 1]) { const p = W(a, o); y = Math.max(y, env.H(p[0], p[1])); }
-  y += 0.06;
+  const y = baseOf(place, F, env);
   const g = env.geo(F.ox + n[0], F.oz + n[1], 'walls');
   // תיבה: מרכז a לאורך החזית, o0..o1 החוצה
   const box = (a, o0, o1, y0, w, h, c, par = PL, opts) => { const p = W(a, (o0 + o1) / 2); g.box(p[0], y + y0, p[1], w, Math.abs(o1 - o0), h, ang, col(c), par, opts); };
@@ -168,7 +171,7 @@ function buildOne(place, world, env, mat) {
     L(0.01, f, 0.02, lh, 0.08, C.leaf, PL); L(lw - f, lw - 0.01, 0.02, lh, 0.08, C.leaf, PL);
     L(f, lw - f, 0.02, S.leaf === 'wood' ? 0.95 : 0.14, 0.08, C.leaf, PL); L(f, lw - f, lh - f, lh, 0.08, C.leaf, PL);
     if (S.leaf === 'wood') { L(f + 0.08, lw - f - 0.08, 0.2, 0.78, 0.11, C.leaf2, PL); }
-    L(f, lw - f, S.leaf === 'wood' ? 0.95 : 0.14, lh - f, 0.03, C.glass, GL);
+    // בלי לוח זכוכית אטום: מבעד למסגרת רואים את החדר עצמו (shared/see_through.js), והברק של הזגוגית מצויר שם
     L(0.1, 0.15, 0.85, 1.45, 0.2, C.handle, PL); // ידית ליד קו האמצע
     return q.build();
   };
@@ -201,7 +204,7 @@ function buildOne(place, world, env, mat) {
 export function civicDoor(id, { world, env }, o = {}) {
   const place = PLACES.find((p) => p.id === id), F = place && frameOf(place, world, env); if (!F) return null;
   // sill — קו הסף (מהקיר) של walkDoor; pass — רוחב המעבר. הערכה מחשבת מהם איפה נכנסים ולאן יוצאים
-  return { id: 'main', x: F.ox + F.n[0] * (place.depth + 0.9), z: F.oz + F.n[1] * (place.depth + 0.9), heading: (Math.atan2(-F.n[0], F.n[1]) + Math.PI * 2) % (Math.PI * 2), wx: F.ox, wz: F.oz, nx: F.n[0], nz: F.n[1], w: place.w, pass: place.w - 0.2, sill: place.depth * 0.65, draw: false, ...o };
+  return { id: 'main', x: F.ox + F.n[0] * (place.depth + 0.9), z: F.oz + F.n[1] * (place.depth + 0.9), heading: (Math.atan2(-F.n[0], F.n[1]) + Math.PI * 2) % (Math.PI * 2), wx: F.ox, wz: F.oz, nx: F.n[0], nz: F.n[1], w: place.w, pass: place.w - 0.2, sill: place.depth * 0.65, draw: false, see: { w: place.w - 0.02, h: place.h, o: place.depth - 0.245, y: baseOf(place, F, env) }, ...o };
 }
 
 /** בונה את חמש הכניסות. לקרוא אחרי buildLandmarks/withSkytower ולפני סגירת האריחים. מחזיר { group, get(id), ids, see(x, z) } */

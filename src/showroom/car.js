@@ -9,11 +9,12 @@ import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMateri
 
 const _m = new THREE.Matrix4(), _r = new THREE.Matrix4();
 
-export function createCar(type, color, lod, env) {
+// custom — סירות של חנות הסירות: {stripe, up} (mesh_boats5.js)
+export function createCar(type, color, lod, env, custom = null) {
   const info = mkInfo(type);
   const boat = info.kind === 'boat';
   setEnv(env);
-  const G = boat ? buildBoat(info) : buildCar(info, lod);
+  const G = boat ? buildBoat(info, custom) : buildCar(info, lod);
   const glowGeo = buildGlow(G.glows, info);
   let wheelGeo = null;
   if (!boat) {

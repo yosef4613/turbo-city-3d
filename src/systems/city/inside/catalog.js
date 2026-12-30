@@ -38,7 +38,8 @@ export const CATALOG = {
   dept: { room: 'clothes', wear: 'dept', items: DEPT_SHOP.counters.clothes.items.concat(DEPT_SHOP.counters.home.items, GENERAL), say: 'החליפות בצד ימין.' },
   flowers: { room: 'flowers', items: mallItems('flowers'), say: 'זר לשבת?' },
   fishing: { room: 'fishing', items: mallItems('fishing'), say: 'הים שקט היום, יום טוב לדיג.' },
-  coastfishing: { room: 'fishing', items: mallItems('fishing').concat([['חוט עמיד למי מלח', 160], ['נרתיק ציוד חופי', 125], ['מעמד חכה לחוף', 110], ['צידנית לדגים', 240]]), say: 'הים שקט היום, יום טוב לדיג.' },
+  // חנות דיג החוף (B6-TACKLE במשחק הקודם): פיתיונות הים, לחם, החכות והרישיון. השמות = data/fishing/gear.json · shop → הציוד של הדיג
+  coastfishing: { room: 'fishing', name: 'חנות דיג החוף', items: [['תולעת ים', 18], ['דמוי סיליקון', 26], ['בצק ריחני', 22], ['רצועות מקרל', 34], ['חתיכות סרדין', 30], ['דמוי דגיג (פלאג)', 150], ['פיתיון לחם', 5], ...mallItems('fishing').filter((i) => /רמה|רישיון|מחוזק|משקל|אפוד|קופסת/.test(i[0])), ['חוט עמיד למי מלח', 160], ['נרתיק ציוד חופי', 125], ['מעמד חכה לחוף', 110], ['צידנית לדגים', 240]], say: 'שלום! לים צריך פיתיון של ים. מה תופסים היום?' },
   boatrental: { room: 'boats', items: [['אפוד הצלה', 120], ['חבל עגינה', 55], ['מפת החוף', 30], ['קרם הגנה', 32]], say: 'הסירות קשורות למזח.' },
   tools: { room: 'tools', items: [['סט בוקסות', 180], ['כפפות עבודה', 55], ['סט מקדחים', 95], ['רצועות ראצ׳ט', 120], ['ערכת תיקון', 180]], say: 'מה בונים היום?' },
   vine: { room: 'pharmacy', items: mallItems('vine'), say: 'במה אפשר לעזור?' },

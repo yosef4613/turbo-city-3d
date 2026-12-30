@@ -6,7 +6,7 @@ window.__mkH = (net) => {
   // צעדים בלי ציור (input.tap של testapi: צעד אחד בלי פריים) ופריים אחד כל 12 צעדים — פי כמה מהר יותר ב-SwiftShader
   let sinceFrame = 0;
   // יומן אירועים שלא מאבד כלום: bus.history שומר רק 300 אירועים, וקטע נהיגה של 20 שנ׳ מוחק שורות (→ "רגעים מתים" שלא היו). דוגמים כל 20 צעדים, עם הזמן המדויק
-  const KEEP = /^(mission|audio:voice-start|ui:(phone|toast|choice)|vehicle:(collision|destroyed|landed)|police|player:(enter|exit|bust|death|wasted|rescue)|job|story|activity|economy|money|npc|growth|taxi:|photo:|delivery:)/;
+  const KEEP = /^(mission|audio:voice-start|ui:(phone|toast|choice)|vehicle:(collision|destroyed|landed)|police|player:(enter|exit|bust|death|wasted|rescue)|job|story|activity|economy|money|npc|growth|taxi:|photo:|delivery:|fishing:prize)/;
   let evSeq = (T0.events(1)[0] || { seq: 0 }).seq, evBuf = [], evT = 0;
   const sweep = () => { evT = ticks0; for (const e of T0.events(300)) if (e.seq > evSeq) { evSeq = e.seq; if (KEEP.test(e.type)) { let p = null; try { p = JSON.parse(JSON.stringify(e.payload || {})); } catch { /* */ } evBuf.push({ t: ticks0, seq: e.seq, type: e.type, p }); } } };
   const takeEvents = () => { sweep(); const r = evBuf; evBuf = []; return r; };
@@ -224,7 +224,8 @@ window.__mkH = (net) => {
     }
     return ret('timeout');
   }
-  const look = (tx, tz, n = 40) => { mouseHold(true); for (let i = 0; i < n; i += 4) { const p = P.position(), dy = wrap(hd(tx - p.x, tz - p.z) - camYaw()); mouse(dy / 0.0028 * 0.4, 0); T.step(4); } mouseHold(false); };
+  // המצלמה המצוירת מפגרת אחרי הסיבוב (החלקה לפי פריימים): מסובבים, מחכים לה בפריימים בודדים, ואז מתקנים — אחרת מסתובבים יותר מדי
+  const look = (tx, tz, n = 40) => { mouseHold(true); for (let i = 0; i < n; i += 14) { const p = P.position(), dy = wrap(hd(tx - p.x, tz - p.z) - camYaw()); mouse(dy / 0.0028 * 0.95, 0); for (let k = 0; k < 14; k++) T.step(1); } mouseHold(false); };
 
   // המסלול על הכבישים, בהיסט לנתיב הימני
   function road(a, b, k = 1) { // k: כמה ימינה מהאמצע (1 — כרגיל; פחות — עוקפים שורה של חונים)
@@ -288,5 +289,5 @@ window.__mkH = (net) => {
     if (!a || full) { const S = T.state(); Object.assign(o, { avail: M.available(), retry: S.missions.retry, done: S.missions.done, next: S.ui.storyNext, prompt: S.ui.prompt, objective: S.ui.objective, open: S.ui.open }); }
     return o;
   }
-  return { setBlocks, indoor, indoorPush, takeEvents, road, footPath, draw, ticks: () => ticks0, step: (n) => simStep(n), key, tkey, hold, release, tap, off, mouse, drive, tail, walk, look, waterPath, status, camYaw, wanted, wrap };
+  return { setBlocks, indoor, indoorPush, takeEvents, road, footPath, draw, ticks: () => ticks0, step: (n) => simStep(n), key, tkey, hold, release, tap, off, mouse, drive, tail, walk, look, mouseHold, waterPath, status, camYaw, wanted, wrap };
 };

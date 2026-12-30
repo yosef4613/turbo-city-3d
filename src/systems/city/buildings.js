@@ -106,11 +106,11 @@ export function normRing(poly) {
 }
 
 // קיר אחד מ-a ל-b (טבעת בכיוון חיובי → הנורמל החוצה), y0..y1, עם קואורדינטות חזית
-export function wall(g, a, b, y0, y1, v0, v1, bays, colr, par) {
+export function wall(g, a, b, y0, y1, v0, v1, bays, colr, par, u0 = 0) {
   const dx = b[0] - a[0], dz = b[1] - a[1];
   const L = hypot2(dx, dz) || 1;
   g.quad([b[0], y0, b[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]], [dz / L, 0, -dx / L], colr,
-    [bays, v0], [0, v0], [0, v1], [bays, v1], par);
+    [u0 + bays, v0], [u0, v0], [u0, v1], [u0 + bays, v1], par);
 }
 // מצולע אופקי (קמור או כמעט) כמניפה — פונה למעלה
 export function flatPoly(g, ring, y, colr, par) {
@@ -651,8 +651,21 @@ function buildOne(b, env) {
     } else {
       const ce = wk === K.PUNCHED ? cladEx + accEx : 0;
       const pw = [wk, sTop(wk, seed + i * 13, midTop - y0), st.flH, wk === K.INDUS ? midTop - y0 : wk === K.LOGGIA ? upEx(wk) : ex + ce];
-      wall(g, a, c, yb, midTop, -(y0 - yb), midTop - y0, bays, base, pw);
-      wall(gf, a, c, yb, midTop, -(y0 - yb), midTop - y0, bays, base, pw);
+      // בית על מדרון תלול (r5: ליד דרך הגבעה המיושרת, עד 14 מ' הפרש): במקום קיר חלק — קומות עם חלונות גם מתחת לכניסה, ומתחתן
+      // מסד האבן. בקיר צד הקומות יורדות במדרגות עם הקרקע, מפתח אחרי מפתח. אותה רשת ואותו חומר
+      const slope = kind === K.VILLA && wk === kind && y0 - yb > 6.6 && bays > 1, at = (u) => [a[0] + ((c[0] - a[0]) * u) / bays, a[1] + ((c[1] - a[1]) * u) / bays];
+      const low = slope ? Array.from({ length: bays }, (_, u) => { let h = -Infinity; for (const t of [0, 0.5, 1]) { const p = at(u + t); h = Math.max(h, env.H(p[0], p[1])); } return Math.max(0, Math.floor((y0 - h - 0.7) / st.flH)); }) : null;
+      const M = low ? Math.max(...low) : 0;
+      for (const G of [g, gf]) {
+        if (!M) { wall(G, a, c, yb, midTop, -(y0 - yb), midTop - y0, bays, base, pw); continue; }
+        for (let u = 0; u < bays;) {
+          let e = u + 1; while (e < bays && low[e] === low[u]) e++;
+          const yl = y0 - low[u] * st.flH, v0 = (M - low[u]) * st.flH, A1 = at(u), C1 = at(e);
+          wall(G, A1, C1, yb, yl, -(yl - yb), 0, e - u, base, pw);
+          wall(G, A1, C1, yl, midTop, v0, v0 + midTop - yl, e - u, base, pw, u);
+          u = e;
+        }
+      }
     }
   }
   // קומת עמודים: קיר פנימי (לובי זכוכית לרחוב), תקרה, ריצוף ועמודים

@@ -48,6 +48,7 @@ const uncover = {
     if (E.pos().vid) player(E).exit();
     if (E.api('traffic').clearArea) E.api('traffic').clearArea(a.x, a.z, 8);
     st.vid = E.ensureRole(M, s.role, { x: a.x, z: a.z });
+    E.makeRoom(a, st.vid);
     if (st.vid) V.teleport(st.vid, a);
     st.g = sceneGroup(E, 'story-cover');
     st.m = sheet(specOf(E, st.vid));
@@ -78,7 +79,7 @@ const uncover = {
     st.pull = true; E.play('whoosh'); M.dirty = true;
     return true;
   },
-  target(M, s, st, E) { const p = uncover.spot(st, E); return p && !st.near ? { x: p.x, z: p.z, radius: 1.5, label: 'מתחת לכיסוי' } : null; },
+  target(M, s, st, E) { const p = uncover.spot(st, E); return p && !st.near ? { x: p.x, z: p.z, radius: 1.5, label: 'הכיסוי שליד המוסך' } : null; },
   objective: (M, s, st) => (st.pull ? 'הופה!' : st.near ? 'F — הסר את הכיסוי' : s.objective),
   exit(M, s, st, E) { player(E).setAction(null); const g = st.g, m = st.m; setTimeout(() => { m.geometry.dispose(); g.userData.dispose(); }, st.k >= 1 ? 12000 : 0); if (st.vid) M.touched.add(st.vid); },
 };

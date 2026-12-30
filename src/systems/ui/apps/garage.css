@@ -181,7 +181,7 @@
 .tcui .phone-wrap[data-mode='preview'] .island,
 .tcui .phone-wrap[data-mode='preview'] .status,
 .tcui .phone-wrap[data-mode='preview'] .head,
-.tcui .phone-wrap[data-mode='preview'] .homebar { display: none; }
+.tcui .phone-wrap[data-mode='preview'] .homeline { display: none; }
 .tcui .phone-wrap[data-mode='preview'] .pbody { flex: none; overflow: visible; padding: 14px 16px 12px; }
 
 /* ===== מסך המוסך: פאנל רחב לכל הגובה בצד ימין; מרכז המסך פנוי לרכב ===== */
@@ -199,7 +199,7 @@
 .tcui .phone-wrap[data-mode='garage'] .island,
 .tcui .phone-wrap[data-mode='garage'] .status,
 .tcui .phone-wrap[data-mode='garage'] .head,
-.tcui .phone-wrap[data-mode='garage'] .homebar { display: none; }
+.tcui .phone-wrap[data-mode='garage'] .homeline { display: none; }
 .tcui .phone-wrap[data-mode='garage'] .pbody { padding: 22px 24px 18px; }
 .tcui .phone-wrap[data-mode='garage'] .gr-tabs { background: var(--tc-glass-strong); }
 .tcui .phone-wrap[data-mode='garage'] .gr-tab { flex-direction: row; justify-content: center; gap: 7px; padding: 10px 4px; font-size: var(--tc-fs-sm); }

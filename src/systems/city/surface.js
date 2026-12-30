@@ -3,6 +3,7 @@
 // גבהים — ה-Worker של האריזה (tiles_worker.js) שומר את המשולשים שפונים למעלה וקרובים לקרקע, ולפי בקשה מחזיר את אלה שסביב השחקן,
 // מסודרים בתאים של 2 מ'. החוט הראשי רק קורא: כמה משולשים לנקודה, בלי בנייה ובלי סריקה.
 // בלי Worker, או לפני התשובה הראשונה, או רחוק מהשחקן — city.standLift כמו קודם (לפי סוג השטח).
+import { free } from '../../shared/free.js';
 const BIG = 32, FINE = 2;
 export const REACH = 36;            // מ' מהשחקן לכל צד
 // כמה מותר למשטח להיות מעל / מתחת לקרקע המשחק: רצפה — גם מוגבהת (הטרמינל); משהו שבנוי על הרצפה — עד מדרגה (גבוה יותר — ספסל, קיר נמוך)
@@ -14,7 +15,7 @@ export function createStore() {
   const cells = new Map(), top = new Map(); // top — הרצפה הגבוהה בכל תא (מה שגבוה ממנה הוא גג)
   const key = (i, j) => i * 4096 + j;
   function put(P, a, built) {
-    if (n === W.length) { const b = new Float32Array(T.length * 2), c = new Uint8Array(n * 2); b.set(T); c.set(W); T = b; W = c; }
+    if (n === W.length) { const b = new Float32Array(T.length * 2), c = new Uint8Array(n * 2); b.set(T); c.set(W); free(T, W); T = b; W = c; }
     W[n] = built;
     for (let v = 0; v < 9; v++) T[n * 9 + v] = P[a + v];
     const i0 = Math.floor(Math.min(P[a], P[a + 3], P[a + 6]) / BIG), i1 = Math.floor(Math.max(P[a], P[a + 3], P[a + 6]) / BIG);

@@ -40,7 +40,7 @@ try {
   ok('כובעי הדר: דלת אמיתית, נכנסים', await enter('hats'));
   const hat = await ev(() => { const H = window.__H, I = H.I(), W = H.P().wardrobe, m0 = H.E().money(); I.openShop(); const t = I.menu(); I.choose(/^כובעים/); const list = I.menu(); I.choose(/רחבת שוליים/); return { t, n: list && list.options.length, paid: m0 - H.E().money(), worn: W.worn().hat }; });
   ok('קונים מגבעת: שילמו 320 והיא על יוסף', hat.paid === 320 && hat.worn === 'hat-wide', hat); await settle();
-  ok('הכובעים, המצחיות והכיפות בתפריט', hat.t && ['כובעים', 'כיפות'].every((q) => hat.t.options.some((o) => o.includes(q))), hat.t && hat.t.options);
+  ok('הכובעים, המצחיות והכיפות בתפריט', hat.t && [/^מגבעת/, /מצחייה/, /^כיפ/].every((q) => hat.t.options.some((o) => q.test(o))), hat.t && hat.t.options);
   const st = await ev(() => { const H = window.__H; const near = H.go('steam'), m = H.f(), l = H.I().choose(/למעלה/); return { near, m, l, brim: H.P().wardrobe.worn().brim, look: H.P().wardrobe.look().outfit.hatBrim }; });
   ok('קיטור: F ליד הדוד מעצב את השוליים', st.near === 'steam' && st.brim === 'brim-up' && st.look === 'up', st); await settle();
 

@@ -114,7 +114,10 @@ try {
   ok('עמודים בעיר: לכל עמוד קופסת התנגשות משלו, אין בניין, ולא על כביש', base.cols.every((c, i) => c.includes('cablecar-pylon-' + i) && c.every((id) => typeof id === 'string')) && base.onRoad.every((r) => !r), JSON.stringify(base.cols).slice(0, 200));
   ok('המקומות בעולם: cablecar_top ו-cablecar_bottom (F4, GPS)', base.poiTop && base.poiBot && /הרכבל/.test(base.poiTop.name) && /הרכבל/.test(base.poiBot.name), (base.poiTop && base.poiTop.name) + ' / ' + (base.poiBot && base.poiBot.name));
   ok('במפה ובמיני־מפה: קו הרכבל ושתי התחנות', base.map && base.map.cable === true && base.map.cablePois === 2, JSON.stringify(base.map));
-  ok('סיפוני הליכה לתחנות ולחניה (רציף, רמפה, חניה)', base.static && base.static.decks.length >= 6 && base.static.signs >= 8, base.static ? `${base.static.decks.length} סיפונים · ${base.static.signs} שלטים · ${base.static.colliders} התנגשויות` : '');
+  ok('סיפוני הליכה לתחנות (רציף ורמפה בכל אחת)', base.static && base.static.decks.length >= 4 && base.static.signs >= 8, base.static ? `${base.static.decks.length} סיפונים · ${base.static.signs} שלטים · ${base.static.colliders} התנגשויות` : '');
+  // החניה יושבת על המדרון: מהכביש, דרך הכניסה, ועד סוף החניה — בלי מדרגה בקרקע שהרכב נוסע עליה
+  const lot = await page.evaluate(() => { const T = window.__TC3D, W = T.api('world'), L = T.api('city').cablecar().static().lot, P = [[3405, 575.6], [3417, 578], [3425, 582], [L.x0, 586], [L.x1 - 1, 586]], out = { step: 0, off: 0, L }; let y = null; for (let i = 0; i + 1 < P.length; i++) for (let t = 0; t < 1; t += 0.02) { const x = P[i][0] + (P[i + 1][0] - P[i][0]) * t, z = P[i][1] + (P[i + 1][1] - P[i][1]) * t, h = W.raycastGround(x, z); if (y != null) out.step = Math.max(out.step, Math.abs(h - y)); y = h; out.off = Math.max(out.off, Math.abs(h - W.heightAt(x, z))); } return out; });
+  ok('מהכביש אל החניה: רצף בלי מדרגה, על הקרקע עצמה', lot.step < 0.2 && lot.off < 0.05, JSON.stringify(lot));
 
   // --- קרונות נעים ---
   const mv = await page.evaluate(() => {
