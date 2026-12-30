@@ -899,7 +899,6 @@
   "collectRadius": 45,
   "buyRadius": 14,
   "bankRadius": 9,
-  "whereText": "קונים במקום עצמו, או בסניף של בנק המפרץ",
   "payback": {
    "קטן": 60,
    "בינוני": 75,

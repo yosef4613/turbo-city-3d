@@ -126,6 +126,7 @@
     {"do": "set_flag", "flag": "island_saved", "value": true}
    ],
    "fail": {
+    "on": ["time"],
     "kind": "call",
     "lines": [
      {"id": "m26.21", "char": "rivi", "text": "לא הספקנו — אבל ראש העיר עוד לא חתם. הוא התחיל פרק שני בנאום. יש לנו עוד הזדמנות. מהר!"}
@@ -150,6 +151,7 @@
    "steps": [
     {
      "id": "m27.s1",
+     "cargoCar": true,
      "type": "scene",
      "stage": "m27_fuel",
      "hint": "הגע לדלק המירוצים לפני אנשי גדעון",
@@ -177,6 +179,7 @@
     },
     {
      "id": "m27.s2",
+     "cargoCar": true,
      "type": "scene",
      "stage": "m27_turbo",
      "hint": "קח את המגדש מבעל התחנה",
@@ -198,6 +201,7 @@
     },
     {
      "id": "m27.s3",
+     "cargoCar": true,
      "type": "scene",
      "stage": "m27_wheels",
      "hint": "תפוס את הגלגלים בסדנה ליד הטרמינל",
@@ -213,6 +217,7 @@
     },
     {
      "id": "m27.s4",
+     "cargoCar": true,
      "type": "scene",
      "stage": "m27_chassis",
      "hint": "העמס את השלדה מתחת למנוף בנמל",
@@ -228,6 +233,7 @@
     },
     {
      "id": "m27.s5",
+     "cargoCar": true,
      "type": "drive_to",
      "stage": "m27_home",
      "hint": "חזור למוסך עם כל החלקים",
@@ -400,6 +406,7 @@
     {"do": "set_flag", "flag": "lighthouse_ready", "value": true}
    ],
    "fail": {
+    "on": ["damage"],
     "kind": "call",
     "lines": [
      {"id": "m28.11", "char": "shabtai", "text": "הגלגל נפגע. לא נורא — בסדנה חורטים עוד אחד. הפעם תביא אותו כמו שמביאים עוגה."}
@@ -613,6 +620,7 @@
     {"do": "set_flag", "flag": "story_complete", "value": true}
    ],
    "fail": {
+    "on": ["race"],
     "kind": "radio",
     "lines": [
      {"id": "m30.25", "char": "mordechai", "text": "גדעון ברק חוצה ראשון! אבל רגע — ראש העיר מכריז על מירוץ חוזר! כי בפסטיבל, כולם מקבלים הזדמנות נוספת!"}

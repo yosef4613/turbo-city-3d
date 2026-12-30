@@ -47,7 +47,7 @@
   "steps": [ …שלבים… ],
   "reward": { "money": 250, "unlock": ["jobs:tow"] },
   "done": [ …פעולות… ],
-  "fail": { "kind": "call", "lines": [ … ] }
+  "fail": { "kind": "call", "lines": [ … ] }  // בשורש המשימה. "on": ["time"] — רק בסיבות האלה (time, damage, race, lost, busted, wrecked…), "steps": ["m23.s2"] — רק בשלבים האלה
 }
 ```
 - `start.after` — המשימות שחייבות להסתיים קודם. `delay` — שניות אחרי שהתנאים מתקיימים. `at` (רשות) — סמן המשימה על המפה; בלי `at` המשימה מתחילה בשיחה/הודעה.
