@@ -45,6 +45,17 @@
 האנשים מצוירים ברשתות של הולכי הרגל (`peds.setWalkers`), בלי קריאת ציור נוספת. חפצי אירוע: 1–3 קריאות, רק בזמן האירוע.
 תוספות ב-api: ‏`peds.sidewalk / along / setBlocks / clearZone`, ‏`city.parkedHold / streetFurniture / tuckProp`. ‏`?life=0` מכבה הכול (להשוואה).
 
+## בדיקות (על 60388f66, כולל int-25 ‏2026fe02)
+| בדיקה | תוצאה |
+|---|---|
+| missions | 146/146 |
+| smoke | 24/24 |
+| city/life (עשרת האירועים, משוחקים עד הסוף) | 35/35 |
+| city/life --alone (לא עוצרים, נגמר לבד) | 13/13 |
+| city/life_street | 13/13 |
+| city/pedestrians | 17/17 |
+| check_build | עבר, ציון 13.4 |
+
 ## מהירות
 `tests/perf/gate.mjs --quick`, ‏low, ‏12:00, אותה מכונה, בזו אחר זו, בלי עומס אחר. "אחרי" נמדד על 7d1c70fe, לפני התיקון של העמידה והאכלוס אחרי קפיצה.
 
