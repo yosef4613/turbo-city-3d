@@ -310,6 +310,12 @@ const CASES = {
     out.push(['רכב שחונה בצד לא זז', Math.hypot(V.get(w).x - a.x, V.get(w).z - a.z) < 0.3]);
     return out;
   }),
+  // לפני film_day: הסניף נבנה פעם אחת בכל דף
+  g3_order: async (h) => h.ev(async () => {
+    const { M, T } = B, out = (B.rows = []), G = T.api('growth'); await B.clean(); M.start('g3', { force: true }); let at = null, end = null;
+    await B.waitFor(() => { const q = M.speaking(), i = G.site(); if (q && q.id === 'g3.r7') at = i && i.build ? 'בונים' : 'ריק'; if (i && i.build && !end) end = q ? q.id : 'שקט'; return !!end; }, 60, 6);
+    out.push(['g3: "אין שם עדיין סניף" נאמר לפני הבנייה', at === 'ריק' && end === 'שקט', JSON.stringify([at, end])]); return out;
+  }),
   // (r8-walk-b) סרטון הבנייה של הסניף אחרי ערב: השעון ממשיך למחר, ולא חוזר אחורה באותו יום — גם כשמדלגים
   film_day: async (h) => h.ev(async () => {
     const { M, T } = B, out = (B.rows = []), C = T.api('core');
@@ -362,11 +368,6 @@ const CASES = {
       await B.clean(); await B.begin('h2', 1); B.P.teleport(3372, 807, 0); C.setTime(tod, day); await B.waitFor(() => (M.active() || {}).phase === 'film', 30); await B.waitFor(() => (M.active() || {}).stepId === 'h2.s3', 40, 6); const b = C.time(), at = (M.active() || {}).stepId;
       out.push([`h2: ${name} — אותו יום, רק קדימה`, at === 'h2.s3' && b.day === day && b.tod >= tod + 1.3 && b.tod <= max, `יום ${b.day} ${b.label} ${at}`]);
     } return out;
-  }),
-  g3_order: async (h) => h.ev(async () => {
-    const { M, T } = B, out = (B.rows = []), G = T.api('growth'); await B.clean(); M.start('g3', { force: true }); let at = null, end = null;
-    await B.waitFor(() => { const q = M.speaking(), i = G.site(); if (q && q.id === 'g3.r7') at = i && i.build ? 'בונים' : 'ריק'; if (i && i.build && !end) end = q ? q.id : 'שקט'; return !!end; }, 60, 6);
-    out.push(['g3: "אין שם עדיין סניף" נאמר לפני הבנייה', at === 'ריק' && end === 'שקט', JSON.stringify([at, end])]); return out;
   }),
   nissim_ease: async (h) => h.ev(async () => {
     const F = B.T.api('fishing'), out = (B.rows = []); const a = F.licenceLeft('FISH-OFF'); F.easeLicence('FISH-OFF', 8); const b = F.licenceLeft('FISH-OFF'), s = F.save ? F.save() : null;
