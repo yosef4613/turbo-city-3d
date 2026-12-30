@@ -105,7 +105,7 @@ function lightStage(k) {
   }
   function hit() {
     mode = 'back'; tries++; S.v = 0; k.sound('shipHorn'); T.hint([], null);
-    k.after(0.7, () => T.blink(() => { place(n); mode = 'aim'; camX = null; T.say('again', null, 1); k.dirty(); }));
+    k.after(0.7, () => T.blink(() => { place(n); mode = 'aim'; camX = null; T.say('again', null, 45); k.dirty(); }));
   }
   function sail(dt) {
     // הכתם: חצים, מהר ככל שהוא רחוק. גבולות המפרץ שלפני הצוק
@@ -119,7 +119,7 @@ function lightStage(k) {
     const g = GATES[n], sees = moved > 0.15 && d < 210 + 60 * ease() && Math.abs(a) < 1.45, was = lit;
     lit = clamp(lit + (sees ? dt * 1.6 : -dt * 0.8), 0, 1);
     let want = lit > 0.35 ? headingOf(aim.x - S.x, aim.z - S.z) : headingOf(HOUSE.x - S.x, HOUSE.z - S.z);
-    if (tries > 2 && moved > 0.4) { const b = headingOf(g.x - S.x, g.z - S.z), q = Math.min(0.85, (tries - 2) * 0.3); want += wrap(b - want) * q; } // נתקעו כמה פעמים: הקברניט כבר זוכר את הדרך
+    if (tries > 2 && (moved > 0.4 || tries > 5)) { const b = headingOf(g.x - S.x, g.z - S.z), q = Math.min(0.85, (tries - 2) * 0.3); want += wrap(b - want) * q; } // נתקעו כמה פעמים: הקברניט כבר זוכר את הדרך
     const rate = (lit > 0.35 ? 0.2 : 0.09) * (1 + ease() * 0.4), turn = clamp(wrap(want - S.h), -rate * dt, rate * dt);
     S.h += turn; S.roll = lerp(S.roll, clamp(-turn / dt * 0.12, -0.03, 0.03), dt);
     S.v = lerp(S.v, 11.5 - 2.5 * ease(), dt * 0.5); S.x += fx(S.h) * S.v * dt; S.z += fz(S.h) * S.v * dt;
