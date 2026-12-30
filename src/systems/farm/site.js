@@ -36,6 +36,23 @@ export function poolMat() {
   POOL = new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); POOL.name = 'farm-pools'; return POOL;
 }
 
+// כמה Geo → גאומטריה אחת, בחתיכות של ~1 מ"ש (הכול יחד: 31 מ"ש בצעד אחד, תוך כדי נסיעה אל החווה). אותם סוגי מאפיינים כמו Geo.build
+function* join(list, n) {
+  const P = new Float32Array(n * 3), N = new Int8Array(n * 3), F = new Float32Array(n * 2), Q = new Float32Array(n * 4), CH = 24576, box = new THREE.Box3(), v = new THREE.Vector3(); yield;
+  let ok = true; for (const g of list) for (let i = 0; i < g.count * 3 && ok; i++) if (!(g.c[i] >= 0 && g.c[i] <= 1)) ok = false; yield; // צבע מעל 1 (מואר) — עשרוני, כמו ב-packColors
+  const C = ok ? new Uint16Array(n * 3) : new Float32Array(n * 3); let o = 0; yield;
+  for (const g of list) {
+    const m = g.count, m3 = m * 3, b = o * 3; P.set(g.p.subarray(0, m3), b); F.set(g.f.subarray(0, m * 2), o * 2); Q.set(g.q.subarray(0, m * 4), o * 4); yield;
+    for (let s = 0; s < m3; s += CH) { const e = Math.min(m3, s + CH), sn = g.n, sc = g.c;
+      for (let i = s; i < e; i++) { const x = sn[i]; N[b + i] = Math.round((x > 1 ? 1 : x < -1 ? -1 : x) * 127); }
+      if (ok) for (let i = s; i < e; i++) C[b + i] = Math.round(sc[i] * 65535); else C.set(sc.subarray(s, e), b + s);
+      for (let i = s; i < e; i += 3) box.expandByPoint(v.set(g.p[i], g.p[i + 1], g.p[i + 2]));
+      yield; }
+    o += m;
+  }
+  const G = new THREE.BufferGeometry(); for (const [k, a, s, nm] of [['position', P, 3, false], ['normal', N, 3, true], ['color', C, 3, ok], ['aFac', F, 2, false], ['aPar', Q, 4, false]]) G.setAttribute(k, new THREE.BufferAttribute(a, s, nm));
+  G.boundingBox = box; G.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); return G;
+}
 export function createSite(ctx) {
   const A = (id) => { try { return ctx.api(id); } catch { return null; } };
   const H = (x, z) => { const W = A('world'), v = W && W.heightAt ? W.heightAt(x, z) : 0; return Number.isFinite(v) ? v : 0; };
@@ -76,13 +93,13 @@ export function createSite(ctx) {
     // לוחות כהים מאחורי הדלתות והחלונות של כל מבנה: מכווצים לנקודה כשהפנים שלו מצוירים
     const stops = {}; k.g = k.walls; for (const [id, b, h] of [['barn', BUILD.barn, 3.2], ['barn', { ...BUILD.barn, d: 6 }, 8.6], ['shop', BUILD.shop, 3.4], ['pack', BUILD.pack, 4.6]]) { const s0 = k.walls.count; const y = k.HL(b.u, b.v), q = box(b, -0.2), c = '#4a3a2a'; for (const [a, e, n] of [[[q.u0, q.v0], [q.u1, q.v0], [0, 0, -1]], [[q.u1, q.v0], [q.u1, q.v1], [1, 0, 0]], [[q.u1, q.v1], [q.u0, q.v1], [0, 0, 1]], [[q.u0, q.v1], [q.u0, q.v0], [-1, 0, 0]]]) k.face([[a[0], y - 0.4, a[1]], [e[0], y - 0.4, e[1]], [e[0], y + h, e[1]], [a[0], y + h, a[1]]], n, c, NIGHT(1.6)); stops[id] = [stops[id] ? stops[id][0] : s0, k.walls.count]; }
     // r8-fast: כל המבנים, הדלתות והפנים — רשת אחת וקריאת ציור אחת. הסדר מהרחוק לקרוב, וכל פריים מציירים את ההתחלה עד הקרוב ביותר שנראה (segs); בצל רק הקירות
-    const one = new Geo(65536), y0 = H(...farmW(BARN.U1, BARN.vc)), lg = new Geo(1024); k.g = lg; barnLeaf(k, y0, -1); const n0 = lg.count; barnLeaf(k, y0, 1); info.doors = lg.count / 3;
-    const byId = Object.fromEntries(rooms), order = [['walls', k.walls], ['doors', lg], ['detail', k.detail], ['apples', orch.geo], ['shop', byId.shop], ['barn', byId.barn], ['pack', byId.pack], ['green', green]];
-    for (const [n, geo] of order) { info[n] = geo.count / 3; toWorld(geo); yield; one.append(geo); segs.push({ name: n, end: one.count, r: RANGE[n] && RANGE[n][0], d: RANGE[n] ? RANGE[n][1] : 0, on: false, far: !RANGE[n], drawn: !RANGE[n] }); yield; }
-    for (const [n, geo] of [['walls', one], ['ground', k.ground]]) {
-      if (n === 'ground') { info[n] = geo.count / 3; toWorld(geo); yield; }
-      const bs = geo.buildSteps(); let q = bs.next(); while (!q.done) { yield; q = bs.next(); }
-      const m = mesh(q.value, n === 'ground' ? MATS.ground : MATS.facade, n, n === 'walls');
+    const y0 = H(...farmW(BARN.U1, BARN.vc)), lg = new Geo(1024); k.g = lg; barnLeaf(k, y0, -1); const n0 = lg.count; barnLeaf(k, y0, 1); info.doors = lg.count / 3;
+    const byId = Object.fromEntries(rooms), order = [['walls', k.walls], ['doors', lg], ['detail', k.detail], ['apples', orch.geo], ['green', green], ['shop', byId.shop], ['barn', byId.barn], ['pack', byId.pack]];
+    let sum = 0;
+    for (const [n, geo] of order) { info[n] = geo.count / 3; toWorld(geo); yield; sum += geo.count; segs.push({ name: n, end: sum, r: RANGE[n] && RANGE[n][0], d: RANGE[n] ? RANGE[n][1] : 0, on: false, far: !RANGE[n], drawn: !RANGE[n] }); }
+    for (const n of ['walls', 'ground']) {
+      let g; if (n === 'walls') g = yield* join(order.map((q) => q[1]), sum); else { info[n] = k.ground.count / 3; toWorld(k.ground); yield; const bs = k.ground.buildSteps(); let q = bs.next(); while (!q.done) { yield; q = bs.next(); } g = q.value; }
+      const m = mesh(g, n === 'ground' ? MATS.ground : MATS.facade, n, n === 'walls');
       if (n === 'walls') {
         const at = m.geometry.attributes.position, G = m.geometry; walls = { at, G, end: segs[1].end, stops: {} }; G.setDrawRange(0, walls.end);
         for (const id in stops) { const [a, b] = stops[id]; walls.stops[id] = { a: a * 3, p: at.array.slice(a * 3, b * 3) }; }
