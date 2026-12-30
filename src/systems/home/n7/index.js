@@ -43,7 +43,6 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
   const headingWorld = (yaw) => { let h = yaw - cfg.rotY; h %= Math.PI * 2; if (h < 0) h += Math.PI * 2; return h; };
   const terrain = (X, Z) => { const w = api('world'), h = w && w.heightAt ? w.heightAt(X, Z) : 0; return Number.isFinite(h) ? h : 0; };
   const wanted = () => (call('police', 'wanted') || 0) > 0;
-  const openWhy = () => (wanted() ? 'לא עכשיו — המשטרה מחפשת אותך' : true);
   const hint = (key, h) => { if (key === hintKey) return; hintKey = key; setHint(h); };
 
   // הסף: מי שהולך אל דלת פתוחה עובר בה — מותר לעמוד עד 0.3 מ' מעבר לקו, ושם הדלת מעבירה אותו (go)
@@ -256,7 +255,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
       cfg = c; Hb = cfg.base; createN7Materials();
       exits = cfg.exits.map((e, i) => { const w = toWorld(e.at[0], e.y, e.at[1]), n = toWorld(e.at[0] + e.out[0], e.y, e.at[1] + e.out[1]), o = arrive(e.at, e.out, 'exit'), s = toWorld(o.x, 0, o.z);
         return { ...e, stand: { x: s.x, z: s.z, y: Hb + e.y, heading: headingWorld(Math.atan2(e.out[0], -e.out[1])) }, sill: { x: w.x, z: w.z, out: [n.x - w.x, n.z - w.z] }, locked: false,
-          dIn: walkDoor(ctx, { id: 'neighbor_home' + (i ? '-' + e.id : ''), name: 'בית השכן', at: [w.x, w.z], out: [n.x - w.x, n.z - w.z], halfW: e.halfW, y: w.y, side: 'enter', open: openWhy, go: () => { enter(i); } }),
+          dIn: walkDoor(ctx, { id: 'neighbor_home' + (i ? '-' + e.id : ''), name: 'בית השכן', at: [w.x, w.z], out: [n.x - w.x, n.z - w.z], halfW: e.halfW, y: w.y, vis: e.leaf ? e.leaf.w : 0, spots: () => exits.map((q) => q.sill), side: 'enter', go: () => { enter(i); } }),
           dOut: walkDoor(ctx, { id: 'neighbor_home-exit' + (i ? '-' + e.id : ''), at: e.at, out: e.out, halfW: e.halfW, y: e.y, side: 'exit', go: () => { exit({ smooth: true, door: i }); } }) }; });
       buildFar(await openPack(farText));
       LOAD = createInteriorLoader(ctx, { id: 'home', build: buildIn, drop });
