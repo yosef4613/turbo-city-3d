@@ -269,7 +269,7 @@ export default function create(K) {
     for (const c of cats) {
       const n = c.badge || String(c.rows.length);
       const names = c.rows.slice(0, 3).map((r) => r.title).join(' · ');
-      const b = item('st_' + c.id, CAT_PIC[c.id] ? K.pic(CAT_PIC[c.id], { n: 3 }, 'st-pic') : iconEl(c.icon, 24, c.rows.length ? tok['tc-gold'] : tok['tc-mut']), c.name, c.sub || names || c.short,
+      const b = item('st_' + c.id, c.rows[0] && c.rows[0].shot ? carShot(U, c.rows[0].shot, 'st') : CAT_PIC[c.id] ? K.pic(CAT_PIC[c.id], { n: 3 }, 'st-pic') : iconEl(c.icon, 24, c.rows.length ? tok['tc-gold'] : tok['tc-mut']), c.name, c.sub || names || c.short,
         h('span', { class: 'pill st-n' + (c.rows.length ? ' gold' : ''), text: n }), () => open('stuffcat', { cat: c.id, title: c.name }, 'st_' + c.id));
       b.classList.add('st-cat');
       if (!c.rows.length) b.classList.add('none');
