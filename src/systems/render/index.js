@@ -15,7 +15,7 @@ import { createSky, applySky } from './sky.js';
 import { installTone, uninstallTone, toneConst } from './tone.js';
 import { createWater, expectNormal, primeNormal } from './water.js';
 import { takePrebuilt } from '../../core/prebuild.js';
-import { seasonAt, setLook, forceSeason, smooth as sstep, hillsAt, snowAt, dayHash, LOOK, SEASON_NAME, SEASON_DAYS } from '../../shared/season.js'; // r8-seasons
+import { SEASON_U, seasonAt, setLook, forceSeason, smooth as sstep, hillsAt, snowAt, dayHash, LOOK, SEASON_NAME, SEASON_DAYS } from '../../shared/season.js'; // r8-seasons
 import { createWeatherState, createRain, createLightning, rainbowTarget, BOLT_T, KINDS } from './weather.js';
 import { createShadows } from './shadows.js';
 import { createContact } from './contact.js';
@@ -252,6 +252,13 @@ export default function createRender() {
     sea = seasonAt(ctx.clock.day, ctx.clock.tod);
     setLook(sea.w, sstep(0.3, 0.95, sea.w[3]), wx.S.dust);
   }
+  let timedT = -99, timedV = false;
+  function timedNow() {
+    if (Math.abs(ctx.clock.t - timedT) < 1) return timedV;
+    timedT = ctx.clock.t; timedV = false;
+    try { const a = ctx.api('missions').active(); timedV = !!a && (a.timeLeft != null || /^(race|stunt|job):/.test(a.id || '')); } catch { /* גיבוי */ }
+    return timedV;
+  }
   function mistNow() {
     const M = ATMO.mist.value, tod = ctx.clock.tod;
     M.x = 0;
@@ -262,14 +269,17 @@ export default function createRender() {
     M.x = 0.0125 * sstep(4, 5.4, tod) * (1 - sstep(7.6, 9.6, tod)) * (w[0] * 0.8 + w[1] * 0.4 + w[2] + w[3]) * (0.45 + 0.75 * day) * (1 - Math.min(1, wx.S.cur.rain * 2));
   }
   // המצלמה במושב הנהג ברכב עם שמשה — שם רואים טיפות ומגבים
-  let glassK = 0, glassV = null, glassOk = false;
+  let glassK = 0, glassV = null, glassOk = false, glassLen = 4;
   function windshield(dt) {
     let on = false;
     if (!override && !interior) try {
       const P = ctx.api('player'), vid = P.cameraMode && P.cameraMode() === 'hood' && P.mode() === 'drive' ? P.vehicle() : null;
       if (vid != null) {
-        if (vid !== glassV) { const V = ctx.api('vehicles'), v = V.get(vid), q = v && V.spec(v.type); glassV = vid; glassOk = !!q && V.windshield ? V.windshield(vid) : false; }
-        on = glassOk;
+        if (vid !== glassV) { const V = ctx.api('vehicles'), v = V.get(vid), q = v && V.spec(v.type); glassV = vid; glassLen = (q && q.len) || 4; glassOk = !!q && V.windshield ? V.windshield(vid) : false; }
+        if (glassOk) { // רק כשהמצלמה כבר בתוך התא: בזמן המעבר ממבט המרדף היא עוד מאחורי הרכב
+          const v = ctx.api('vehicles').get(vid), c = camera.position, dy = v ? c.y - v.y : 9;
+          on = !!v && (c.x - v.x) ** 2 + (c.z - v.z) ** 2 < (glassLen * 0.5 + (glassK > 0 ? 2 : -0.4)) ** 2 && dy > 0.2 && dy < 4.2;
+        }
       }
     } catch { /* גיבוי */ }
     glassK = on ? Math.min(1, glassK + dt * 4) : 0;
@@ -1279,6 +1289,8 @@ export default function createRender() {
         if (H >= wx.S.manualUntil) {
           const k = wx.slot(H); wx.S.byMission = false;
           const prev = wx.S.kind;
+          // באמצע מירוץ או משימה על זמן לא מתחיל פתאום גשם: הכביש שמדדו עליו נשאר יבש. הלוח ממשיך כשהיא נגמרת
+          if (k !== prev && (k === 'rain' || k === 'storm' || k === 'snow') && timedNow()) return;
           if (k !== prev && wx.set(k, 90)) ctx.emit('weather:changed', { kind: k, prev });
         }
       }
@@ -1316,6 +1328,7 @@ export default function createRender() {
       flash = bolts.L.flash;
 
       seasonStep();
+      SEASON_U.tcRain.value = wx.S.cur.flakes > 0.5 ? 0 : Math.min(1, wx.S.cur.rain);
       mistNow();
       applyLighting();
       if (dbg.size) applyDebug();

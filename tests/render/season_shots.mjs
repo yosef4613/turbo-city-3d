@@ -37,7 +37,7 @@ for (const id of only) for (const c of conds) {
       R.setCameraOverride(null);
       const p = P(s.chase); T.api('player').teleport(p.x, p.z, s.chase.heading || 0); T.input.hold('up'); T.stepOnly(s.chase.steps); T.input.clear();
       while (s.chase.cam && T.api('player').cameraMode() !== s.chase.cam) { T.input.tap('camera'); T.stepOnly(3); if ((window.__g = (window.__g || 0) + 1) > 12) break; }
-      window.__g = 0;
+      window.__g = 0; if (s.chase.cam) for (let i = 0; i < 40; i++) T.step(1);
     } else { const a = P(s.from), b = P(s.to); R.setCameraOverride({ x: a.x, y: a.y, z: a.z, lx: b.x, ly: b.y, lz: b.z, fov: s.fov }); }
     const wet = kind === 'rain' || kind === 'storm';
     for (let i = 0; i < 60 && (wet ? R.wetness() < 0.95 : kind === 'snow' ? R.season().snowCity < 0.97 : R.wetness() > 0.02); i++) { T.stepOnly(60); if (kind === 'snow') T.render(); }

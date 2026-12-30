@@ -9,6 +9,7 @@ import { groundTex } from './street/ground_tex.js';
 import { buildGoodsTex } from './street/goods_tex.js';
 import { leanFrag } from './facade_lean.js';
 import { SEASON_U, SEASON_DECL, SNOW_GLSL } from '../../shared/season.js'; // r8-seasons
+import { SEASON_ROOF, PUDDLE_GLSL } from '../../shared/season_city.js';
 
 // סוגי המשטחים (aPar.x)
 export const K = {
@@ -54,7 +55,7 @@ export const U = {
   // (r4-gfx-streets) מרקמי הקרקע, הסחורה בחלונות הראווה, ופנסי הרכב של השחקן: uHead = (x, z, y, עוצמה), uHeadDir = (כיוון x, z)
   uGndTex: { value: null }, uGoodsTex: { value: null },
   uHead: { value: new THREE.Vector4(0, 0, 0, 0) }, uHeadDir: { value: new THREE.Vector4(0, -1, 0, 0) },
-  tcSea: SEASON_U.tcSea, tcSnow: SEASON_U.tcSnow, tcVegG: SEASON_U.tcVegG,
+  tcSea: SEASON_U.tcSea, tcSnow: SEASON_U.tcSnow, tcRain: SEASON_U.tcRain, tcVegG: SEASON_U.tcVegG,
 };
 
 const COMMON = /* glsl */`
@@ -1012,17 +1013,7 @@ emis += base * (1.0 - glass) * uNight * (fKind > 29.5 && vPar.z > 8.0 ? 0.0 : 1.
 ${STORE_END}
 // r4-island: תאורת הצפה — משטח חלק (PLAIN) עם aPar.w > 0 מואר בלילה בצבע שלו (מגדלי הגשר האדום, פנס המפרץ)
 if (fKind == 0.0) emis += base * max(vPar.w, 0.0) * uNight;
-// שלג על גגות, מרפסות וכרכובים (r8-seasons): רק מה שפונה למעלה, ולא בתוך מבנים
-if (tcSnow.z > 0.004 && fKind != 19.0 && fKind != 12.0 && vPar.z < 60.0) {
-  float snK = tcSnowK(vWPos);
-  if (snK > 0.01) {
-    float snY = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz).y;
-    if (fKind > 29.5 && fKind < 32.5 && vPar.z > 8.0) snY = 0.0;
-    float sn = smoothstep(0.16, 0.34, snK * smoothstep(0.35, 0.75, snY) + 0.05 * sin(vWPos.x * 1.7 + sin(vWPos.z * 1.3) * 1.4) * sin(vWPos.z * 2.1));
-    base = mix(base, TC_SNOW, sn * 0.96); glass *= 1.0 - sn; rough = mix(rough, 0.9, sn); metal *= 1.0 - sn;
-  }
-}
-diffuseColor.rgb = base;
+${SEASON_ROOF}diffuseColor.rgb = base;
 float cGlass = max(glass, sGlass); float cJit = jit; float cF0 = gF0; vec3 cTint = gTint * mix(1.0, wShade, 0.45); float cCam = camD;
 `;
 
@@ -1087,7 +1078,7 @@ function patchGround(mat, key) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_BODY);
-    sh.fragmentShader = COMMON + LAMPS_GLSL + STREET_UNIFORMS + STREAK_GLSL + sh.fragmentShader
+    sh.fragmentShader = COMMON + LAMPS_GLSL + STREET_UNIFORMS + STREAK_GLSL + PUDDLE_GLSL + sh.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + GROUND_FRAG)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + GROUND_LAMP)
       .replace('#include <opaque_fragment>', GROUND_OUT);

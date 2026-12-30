@@ -85,11 +85,12 @@ export function createWeatherState(seed = 1) {
     slot: (absHours) => planned(Math.floor(absHours / 3)),
     /** התחזית: n משבצות של 3 שעות מהשעה absHours — [{ day, hour, kind }]. זה הלוח עצמו, ולכן התחזית מתקיימת (אלא אם משימה קובעת אחרת) */
     forecast(absHours, n = 8) { const i0 = Math.floor(absHours / 3), out = []; for (let k = 0; k < n; k++) { const h = (i0 + k) * 3; out.push({ day: Math.floor(h / 24) + 1, hour: h % 24, kind: planned(i0 + k) }); } return out; },
-    save: () => ({ kind: S.kind, wet: Math.round(S.wet * 1000) / 1000, dust: Math.round(S.dust * 1000) / 1000, manualUntil: S.manualUntil }),
+    save: () => ({ kind: S.kind, wet: Math.round(S.wet * 1000) / 1000, dust: Math.round(S.dust * 1000) / 1000, manualUntil: S.manualUntil, byMission: S.byMission ? 1 : 0 }),
     load(o) {
       if (!o || !KINDS.includes(o.kind)) return;
       S.kind = o.kind; S.cur = { ...PRESETS[o.kind] }; S.from = { ...S.cur }; S.t = 1;
       S.wet = Math.min(1, Math.max(0, +o.wet || 0));
+      S.byMission = !!o.byMission;
       S.dust = Math.min(1, Math.max(0, +o.dust || 0));
       S.manualUntil = Number.isFinite(o.manualUntil) ? o.manualUntil : -1;
     },
@@ -169,8 +170,8 @@ void main() {
 		float asp = uRes.x / uRes.y, D = 1.05;
 		vec2 hv = vec2( asp, 1.0 ) * uGlass.w * D; // חצי התמונה במטרים
 		float L = min( hv.x * 0.92, 0.78 );
-		// הצירים: למטה, משמאל ובאמצע; שני המגבים נעים יחד, מימין לשמאל
-		vec2 pa = vec2( - L * 0.62, - hv.y * 0.60 ), pb = vec2( L * 0.42, - hv.y * 0.60 );
+		// הצירים: למטה, מול הנהג (שיושב משמאל) ומימין לו; שני המגבים נעים יחד, מימין לשמאל
+		vec2 pa = vec2( 0.0, - hv.y * 0.60 ), pb = vec2( L * 0.86, - hv.y * 0.60 );
 		if ( aB.x > 4.5 ) {
 			vec2 pv = aB.w < 0.5 ? pa : pb;
 			float an = mix( 0.10, 2.05, uGlass.y );
@@ -184,6 +185,7 @@ void main() {
 			return;
 		}
 		vec2 p = ( aA.xy * 2.0 - 1.0 ) * hv;
+		if ( p.y < - hv.y * 0.52 ) return; // מתחת לשמשה
 		// כמה זמן עבר מאז שהמגב עבר כאן (בחלקי מחזור): הוא עולה בחצי הראשון ויורד בשני
 		float since = 1.0;
 		for ( int k = 0; k < 2; k ++ ) {
