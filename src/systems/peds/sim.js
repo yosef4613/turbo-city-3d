@@ -998,7 +998,7 @@ export function createPedSim(ctx) {
     const jump = lastPX == null || hyp(px - lastPX, pz - lastPZ) > 120;
     lastPX = px; lastPZ = pz;
     if (jump) { while (agents.length) removeAgent(agents.length - 1); for (const s of stops) s.n = 0; candT = -10; }
-    if (simT - avoidT > 2) { avoidT = simT; refreshAvoid(); const R = api('render'); const w = R && R.wetness ? R.wetness() : 0; rainHurry = Number.isFinite(w) && w > 0.35; }
+    if (simT - avoidT > 2) { avoidT = simT; refreshAvoid(); const R = api('render'); const w = R && R.wetness ? R.wetness() : 0; const k = R && R.weather ? R.weather() : ''; rainHurry = Number.isFinite(w) && (w > 0.35 && k !== 'clear' && k !== 'cloudy' || k === 'snow'); } // מטריות נסגרות כשהגשם נגמר, ולא כשהכביש מתייבש
     if (simT - candT > 1 || jump) { candT = simT; refreshCandidates(px, pz, q.R); }
     if (tick % 15 === 0 || jump) pollCrossings(px, pz, q.R);
     // הופעה / היעלמות
