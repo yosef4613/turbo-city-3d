@@ -407,7 +407,7 @@ export function createPhone(U) {
       const out = [];
       for (const s of settingsSections(U)) {
         if (s.id === 'keys') continue;
-        out.push(h('div', { class: 'ph-card set-body' }, ...s.build()));
+        out.push(h('div', { class: 'ph-card set-main' }, ...s.build()));
       }
       return out;
     },

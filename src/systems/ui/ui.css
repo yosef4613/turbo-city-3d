@@ -547,15 +547,15 @@
 .tcui .set-nav .btn { font-size: var(--tc-fs-md); padding: 11px 14px; }
 .tcui .set-nav .btn.on { background: linear-gradient(180deg, rgba(255, 224, 138, 0.22), rgba(255, 224, 138, 0.06)); border-color: rgba(255, 224, 138, 0.45); }
 .tcui .set-nav .sp { flex: 1; }
-.tcui .set-body { padding: 26px 34px; overflow-y: auto; scrollbar-width: thin; }
-.tcui .set-body h3 { margin: 0 0 6px; font-size: var(--tc-fs-lg); }
-.tcui .set-body h3 + p { margin: 0 0 14px; color: var(--tc-mut); font-size: var(--tc-fs-sm); }
+.tcui .set-main { padding: 26px 34px; overflow-y: auto; scrollbar-width: thin; }
+.tcui .set-main h3 { margin: 0 0 6px; font-size: var(--tc-fs-lg); }
+.tcui .set-main h3 + p { margin: 0 0 14px; color: var(--tc-mut); font-size: var(--tc-fs-sm); }
 .tcui .keys-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; }
 .tcui .keys-h { margin: 14px 0 2px; font-size: var(--tc-fs-sm); color: var(--tc-gold); }
 .tcui .keys-grid .row { font-size: var(--tc-fs-sm); }
 .tcui .keys-grid .row .kc { display: flex; gap: 5px; direction: ltr; } /* W A S D — לא D S A W */
 .tcui .keys-grid .row.focus { background: none; box-shadow: none; }
-.tcui .phone .set-body { padding: 0; overflow: visible; }
+.tcui .phone .set-main { padding: 0; overflow: visible; }
 .tcui .phone .row { font-size: var(--tc-fs-sm); padding: 9px 2px; }
 .tcui .phone .slider { width: 120px; }
 .tcui .phone .seg button { padding: 5px 9px; font-size: var(--tc-fs-xs); }
@@ -575,9 +575,9 @@
 .tcui .fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition-property: opacity; transition-timing-function: ease-in-out; }
 .tcui .fade.on { opacity: 1; }
 .tcui .fpsm { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); font: 600 11px var(--tc-font-num); color: var(--tc-ok); text-shadow: 0 1px 3px #000; direction: ltr; }
-.tcui .phone .ph-card.set-body { padding: 12px 14px 6px; overflow: visible; }
-.tcui .phone .set-body h3 { font-size: var(--tc-fs-md); margin-bottom: 2px; }
-.tcui .phone .set-body h3 + p { font-size: var(--tc-fs-xs); margin-bottom: 6px; }
+.tcui .phone .ph-card.set-main { padding: 12px 14px 6px; overflow: visible; }
+.tcui .phone .set-main h3 { font-size: var(--tc-fs-md); margin-bottom: 2px; }
+.tcui .phone .set-main h3 + p { font-size: var(--tc-fs-xs); margin-bottom: 6px; }
 .tcui .phone .row .lab small { display: none; }
 .tcui .contact-hero { display: flex; flex-direction: column; align-items: center; }
 .tcui .contact-hero canvas.avatar { margin-bottom: -6px !important; }

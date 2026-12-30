@@ -51,11 +51,11 @@ export function createShopScreen(el, U) {
     el.classList.add('big'); el.classList.remove('glass'); el.classList.toggle('few', few); el.classList.toggle('side', side);
     if (side) el.replaceChildren(h('div', { class: 'sh-panel', on: { wheel: (e) => e.stopPropagation() } },
       h('header', null, h('h2', { text: question || '' }), h('div', { class: 'sh-exit tc-interactive', role: 'button', on: { click: () => leave() } }, h('span', { class: 'keycap', text: 'E' }), 'לצאת')),
-      h('div', { class: 'sh-body' }, E.list),
+      h('div', { class: 'sh-main' }, E.list),
       h('footer', null, h('div', { class: 'sh-now' }, E.nm, E.note), E.msg, E.buy)));
     else el.replaceChildren(h('div', { class: 'sh-panel', on: { wheel: (e) => e.stopPropagation() } },
       h('header', null, h('h2', { text: question || '' }), E.cash, h('div', { class: 'sh-exit tc-interactive', role: 'button', on: { click: () => leave() } }, h('span', { class: 'keycap', text: 'E' }), 'לצאת')),
-      h('div', { class: 'sh-body' }, E.list, h('aside', null, E.big, E.nm, E.say, E.note, h('div', { class: 'grow' }), E.have, E.price, E.buy)),
+      h('div', { class: 'sh-main' }, E.list, h('aside', null, E.big, E.nm, E.say, E.note, h('div', { class: 'grow' }), E.have, E.price, E.buy)),
       h('footer', null, h('span', null, h('span', { class: 'keycap', text: '▲▼◀▶' }), ' לבחור'), h('span', null, h('span', { class: 'keycap', text: 'F' }), ' לקנות'), h('span', null, h('span', { class: 'keycap', text: 'E' }), ' לצאת'), h('span', { class: 'dim', text: 'אפשר גם בעכבר, או ללחוץ על המספר' }), E.msg)));
     money(); if (same) told();
     const at = (same && (L.find((q) => q.key === same.key) || L[Math.min(same.at, L.length - 1)])) || L.find((q) => q.gain) || (side && L.find((q) => q.state != null)) || L[0] || null;

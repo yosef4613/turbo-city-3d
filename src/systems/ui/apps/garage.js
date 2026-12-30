@@ -109,7 +109,7 @@ export default function createGarage(K) {
       const d = a - b;
       return h('div', { class: 'gr-stat' },
         h('span', { class: 'l', text: label }),
-        h('div', { class: 'bar' }, h('i', { class: 'b', style: { width: Math.min(a, b) + '%' } }), d > 0 ? h('i', { class: 'd', style: { left: b + '%', width: d + '%' } }) : null),
+        h('div', { class: 'gauge' }, h('i', { class: 'b', style: { width: Math.min(a, b) + '%' } }), d > 0 ? h('i', { class: 'd', style: { left: b + '%', width: d + '%' } }) : null),
         h('span', { class: 'v' }, num(String(a)), d > 0 ? num('+' + d, 'up') : null));
     }));
   }

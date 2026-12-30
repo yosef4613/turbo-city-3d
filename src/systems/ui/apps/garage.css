@@ -35,10 +35,10 @@
 .tcui .phone .gr-stats.compact { gap: 5px; margin-top: 10px; }
 .tcui .phone .gr-stat { display: grid; grid-template-columns: 54px 1fr 58px; align-items: center; gap: 8px; font-size: var(--tc-fs-xs); }
 .tcui .phone .gr-stat .l { color: var(--tc-mut); }
-.tcui .phone .gr-stat .bar { position: relative; height: 7px; border-radius: 4px; background: var(--ui-hi-2); overflow: hidden; direction: ltr; }
-.tcui .phone .gr-stat .bar i { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
-.tcui .phone .gr-stat .bar .b { left: 0; background: linear-gradient(90deg, var(--ui-blue-deep), var(--tc-blue)); }
-.tcui .phone .gr-stat .bar .d { background: linear-gradient(90deg, var(--tc-gold), var(--ui-gold-deep)); box-shadow: 0 0 8px var(--ui-gold-glow); }
+.tcui .phone .gr-stat .gauge { position: relative; height: 7px; border-radius: 4px; background: var(--ui-hi-2); overflow: hidden; direction: ltr; }
+.tcui .phone .gr-stat .gauge i { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.tcui .phone .gr-stat .gauge .b { left: 0; background: linear-gradient(90deg, var(--ui-blue-deep), var(--tc-blue)); }
+.tcui .phone .gr-stat .gauge .d { background: linear-gradient(90deg, var(--tc-gold), var(--ui-gold-deep)); box-shadow: 0 0 8px var(--ui-gold-glow); }
 .tcui .phone .gr-stat .v { display: flex; gap: 5px; justify-content: flex-start; direction: ltr; font: 700 var(--tc-fs-xs) var(--tc-font-num); }
 .tcui .phone .gr-stat .v .up { color: var(--tc-ok); }
 
