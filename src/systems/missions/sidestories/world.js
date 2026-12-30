@@ -12,6 +12,7 @@ import { here } from '../actions/kit.js';
 import { REAL as K } from '../actions/real.js';
 import { groundY } from '../jobs/fx.js';
 import { roomLook } from './act_room.js';
+import { bakeStatic } from './static_prop.js';
 
 const CODE = new Map();
 export const registerMark = (name, d) => CODE.set(name, d);
@@ -93,7 +94,8 @@ export function createSideWorld(E, defs, info) {
       if (p.reveal && w.reveal != null) p.reveal(w.reveal);
       let col = null;
       if (w.solid && !pt.room) { const C = E.api('city'), a = w.solid[0] / 2 + 0.05, b = w.solid[1] / 2 + 0.05, c = Math.abs(Math.cos(pt.h)), s = Math.abs(Math.sin(pt.h)), hx = a * c + b * s, hz = a * s + b * c; if (C && C.addSolid) col = C.addSolid({ minX: pt.x - hx, maxX: pt.x + hx, minZ: pt.z - hz, maxZ: pt.z + hz, y0: pt.y, y1: pt.y + (p.height || 1) }); }
-      return { prop: p, col, layer: 0 };
+      let undo = null; try { undo = bakeStatic(p.group); } catch (e) { E.warn('סימן בלי מיזוג: ' + w.key + ' ' + (e && e.message)); } // אחרי open/reveal — מכאן הוא לא זז
+      return { prop: p, col, undo };
     }
     if (it.kind === 'car') {
       const vid = E.api('vehicles').spawn(w.car, { x: pt.x, z: pt.z, heading: pt.h }, { driver: 'none', color: w.color });
@@ -108,14 +110,13 @@ export function createSideWorld(E, defs, info) {
     it.on = null;
     if (!o) return;
     if (o.npc && o.mine) { const N = npcApi(); if (N) { if (o.held) { try { N.hold(o.npc, null); } catch { /* */ } o.held.dispose(); } if (o.worn) { try { N.wear(o.npc, null); } catch { /* */ } o.worn.dispose(); } if (!(N.conversing && N.conversing() === o.npc) && !(N.riding && N.riding(o.npc))) N.despawn(o.npc); } } // נוסע ברכב — לא נעלם
-    if (o.prop) { const C = E.api('city'); if (o.col && C && C.removeSolid) C.removeSolid(o.col); const Rr = E.api('render'); if (Rr && Rr.remove) Rr.remove(o.prop.group); o.prop.dispose(); }
+    if (o.prop) { const C = E.api('city'); if (o.col && C && C.removeSolid) C.removeSolid(o.col); const Rr = E.api('render'); if (Rr && Rr.remove) Rr.remove(o.prop.group); if (o.undo) o.undo(); o.prop.dispose(); }
     if (o.vid) { const V = E.api('vehicles'); if (E.api('player').vehicle() !== o.vid) V.despawn(o.vid); }
     if (o.code && o.code.off) o.code.off(E, it.w, o.h);
   }
   function live(it, me, dt) {
     const o = it.on, w = it.w;
     if (o.code && o.code.tick) { o.code.tick(E, w, o.h, dt, me); return; }
-    if (o.prop && me.layer && o.layer !== me.layer) { o.layer = me.layer; o.prop.group.traverse((x) => x.layers.enable(me.layer)); }
     if (o.vid && !E.vehicle(o.vid)) { it.on = null; return; }
     if (!o.npc) return;
     const N = npcApi(), g = N && N.get(o.npc);
