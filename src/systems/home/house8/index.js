@@ -298,17 +298,8 @@ export function createHouse8(env) {
   // איזה פנים לבנות: הרמה שנקנתה, או (בהצצה) הרמה שמציצים בה
   let peekInt = 0;
   const ownHome = () => belongings.list('home').map((x) => x.id); // קנו עוד משהו — הפנים נבנה מחדש בביקור הבא
-  function* buildIn(S) {
-    if (extJob) yield extJob; // קנו רמת חוץ והיא עוד נבנית — הפנים לפי הבניין החדש
-    const s = layout.main, hb = built.bases[s.b], t = peekInt || int, own = ownHome();
-    const fish = !!call('fishing', 'hasTrophy'); // קיר שיאים בסלון — רק כשיש מה לתלות
-    const job = S.job('house8.int', { cfg, n: layout.n, hb, t, own, fish }, () => buildInterior8(s, hb, t, own, fish));
-    if (job.catch) job.catch(() => {});
-    yield S.CLOSE;
-    S.label('גאומטריה (Worker)');
-    const data = yield job;
-    const g = new THREE.Group(); g.name = 'house8-inside';
-    // interior_surf: חומר הפנים המשותף והאור האפוי; רשת וזכוכית לכל קומה, וטבעת עדינה לכל פעולה — בקומה של ההולך
+  // מהנתונים שהגיעו מה-Worker לרשתות: לכל קומה רשת וזכוכית, וטבעת עדינה לכל פעולה
+  function assemble(data, g) {
     const IN = INSIDE(), rooms = new THREE.Group(); rooms.name = 'house8-interior';
     for (const q of data.meshes) {
       const a = new THREE.Mesh(q.main, IN.mat), b = new THREE.Mesh(q.glass, IN.glass), L = new THREE.Group();
@@ -319,19 +310,46 @@ export function createHouse8(env) {
     }
     const rings = data.floors.map((L) => createActionMarks(data.actions.filter((a) => a.f === L.f && a.act !== 'exit'), { y: 0.05 }));
     g.add(rooms); for (const q of rings) if (q) { q.mesh.visible = false; g.add(q.mesh); }
+    return { data, rooms, rings };
+  }
+  // סידור הבית תוך כדי ביקור: הפנים נבנה מחדש ב-Worker ומתחלף בפריים אחד; יוסף נשאר איפה שהוא. הבחירה האחרונה מנצחת
+  let decoSeq = 0;
+  async function redeco() {
+    if (!inside || !I) { LOAD.invalidate(); return false; }
+    const my = ++decoSeq, s = layout.main, hb = built.bases[s.b], own = ownHome(), fish = !!call('fishing', 'hasTrophy'), deco = life.deco();
+    const data = ctx.sync ? buildInterior8(s, hb, int, own, fish, deco) : await offload('house8.int', { cfg, n: layout.n, hb, t: int, own, fish, deco });
+    const V = LOAD.value(); if (my !== decoSeq || !inside || !I || !V) { for (const q of data.meshes) { q.main.dispose(); q.glass.dispose(); } return false; }
+    const st = { ...walker.st };
+    V.rooms.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); V.g.remove(V.rooms); for (const q of V.rings) if (q) { V.g.remove(q.mesh); q.dispose(); }
+    Object.assign(V, assemble(data, V.g)); I = V.data; inner = V.rooms; marks = V.rings;
+    mountInside(I.bake, group, I.ceil); walker = createWalker8(I); walker.place(st.x, st.z, Math.min(st.f, I.nf - 1), st.yaw); view.release(); view = makeView();
+    life.redo(I, walker); actKey = ''; actNow = null; LOAD.rekey(); ctx.emit('home:deco', { deco });
+    return true;
+  }
+  function* buildIn(S) {
+    if (extJob) yield extJob; // קנו רמת חוץ והיא עוד נבנית — הפנים לפי הבניין החדש
+    const s = layout.main, hb = built.bases[s.b], t = peekInt || int, own = ownHome();
+    const fish = !!call('fishing', 'hasTrophy'); // קיר שיאים בסלון — רק כשיש מה לתלות
+    const job = S.job('house8.int', { cfg, n: layout.n, hb, t, own, fish, deco: life.deco() }, () => buildInterior8(s, hb, t, own, fish, life.deco()));
+    if (job.catch) job.catch(() => {});
+    yield S.CLOSE;
+    S.label('גאומטריה (Worker)');
+    const data = yield job;
+    const g = new THREE.Group(); g.name = 'house8-inside';
+    const { rooms, rings } = assemble(data, g); // interior_surf: חומר הפנים המשותף והאור האפוי
     yield 0.7;
     S.label('כרטיס');
     if (!S.sync) yield* S.warm(g);
     return { g, data, rooms, rings };
   }
-  const LOAD = createInteriorLoader(ctx, { id: 'house8', build: buildIn, drop: (V) => { V.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const q of V.rings) if (q) q.dispose(); }, variant: () => ext + ':' + (peekInt || int) + ':' + ownHome().join() + (call('fishing', 'hasTrophy') ? ':f' : '') });
+  const LOAD = createInteriorLoader(ctx, { id: 'house8', build: buildIn, drop: (V) => { V.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const q of V.rings) if (q) q.dispose(); }, variant: () => ext + ':' + (peekInt || int) + ':' + ownHome().join() + (call('fishing', 'hasTrophy') ? ':f' : '') + ':' + life.decoKey() });
   function mountInterior(V) {
     I = V.data;
     innerG = V.g; inner = V.rooms; marks = V.rings;
     group.add(innerG);
     mountInside(I.bake, group, I.ceil); // interior_surf
     walker = createWalker8(I);
-    life.enter(I, walker, null, { group, toW, Y0, passTime });
+    life.enter(I, walker, null, { group, toW, Y0, passTime, redeco });
   }
   // מציירים את הקומה של ההולך, ועוד קומה רק כשהמדרגות אליה קרובות (רואים אותה מבעד לפתח)
   function showFloors(st) {

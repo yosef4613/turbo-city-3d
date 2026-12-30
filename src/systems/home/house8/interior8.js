@@ -19,7 +19,7 @@ const TABLE = /^table/;
 const rect = (r) => r.t === 'balcony' || r.t === 'terrace';
 
 // site — בניין מ-layout, hb — גובה הרצפה (מקומי), t — רמת הפנים, own — כלי הבית שיוסף קנה (מזהים, keep8.js), fishWall — להשאיר קיר לשיאי הדיג
-export function buildInterior8(site, hb, t, own = [], fishWall = false) {
+export function buildInterior8(site, hb, t, own = [], fishWall = false, deco = null) {
   const fh = site.fh, nf = site.nf;
   const toL = (x, y) => [site.x0 + x, site.z0 + y];
   const floors = [], actions = [], seats = [], open = [], meshes = []; // רשת לכל קומה — מציירים רק את הקומה שבה נמצאים (ומה שרואים מבעד למדרגות)
@@ -33,7 +33,7 @@ export function buildInterior8(site, hb, t, own = [], fishWall = false) {
   const Bk = createBake({ x0: site.x0 - 0.5, z0: site.z0 - 0.5, x1: site.x1 + 0.5, z1: site.z1 + 1.8, floors: bakeFloors(floorsY(hb, fh, nf)), cell: 0.15 });
   // פריטים שחוסמים מהלך מדרגות (בבית של 3 קומות) — לא נבנים
   const blocked = (it, f) => flights.some((q) => (q.f === f || q.f === f - 1) && it.x0 < q.x1 && it.x1 > q.x0 && it.y0 < q.y1 + 0.6 && it.y1 > q.y0 - 0.6) && it.k !== 'rug' && it.k !== 'mat';
-  const gens = Array.from({ length: nf }, (_, f) => gen(site, t, f)), KP = planKeep(gens, own, blocked);
+  const gens = Array.from({ length: nf }, (_, f) => gen(site, t, f, deco)), KP = planKeep(gens, own, blocked);
   // הבית החי (home/life): איפה חותכים, ואיפה הכיריים, המקרר, השולחנות והסלון — כדי לצייר עליהם את מה שקורה
   const spots = [], prep = pickPrep(gens, blocked); if (prep) KP.on.set(prep, { ...(KP.on.get(prep) || {}), prep: true });
   for (let f = 0; f < nf; f++) {

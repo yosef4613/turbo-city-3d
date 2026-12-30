@@ -31,4 +31,8 @@ export const SHOTS = [
   ['g4_talk', S((T, o) => { const H = T.api('home'), G = H.guests(); T.input.tap('action'); const t = run(T, 9, (i) => 0); return [t, H.life()]; })],
   ['g5_serve', S((T, o) => { const H = T.api('home'); run(T, 40, (i) => !i.busy, true); H.pantry().add('chicken', 2); H.cook('family'); run(T, 30, (i) => !i.busy, true); const p = H.lifeSpot('rug'); H.walkTo(p.x, p.z, Math.PI, 0); T.engine.loop.step(4, false); const h = H.life().holding; T.input.tap('action'); run(T, 1.6); H.viewSettle(1); return [h, H.life().guests]; })],
   ['g6_l1', S((T, o) => { home(T, o); const H = T.api('home'), G = H.guests(); G.invite('zeev'); run(T, 0.4); G.openUp(); const t = run(T, 14, (i) => i.guests.ph === 'sit'); const p = H.lifeSpot('rug'); H.walkTo(p.x, p.z, Math.PI, 0); T.engine.loop.step(6, false); T.input.tap('action'); run(T, 6); return [t, H.life().guests]; }), { l: 1 }],
+  ['d1_menu', S((T, o) => { home(T, o); const H = T.api('home'); H.lifeMenu(); run(T, 0.4); return H.life().menu; }), { l: 4 }],
+  ['d2_fab', S((T, o) => { const H = T.api('home'); H.setDeco({ fab: '#7a2a35', wall: '#c3cba4', rug: '#34496b', acc: '#e0b03a' }); run(T, 0.3); return H.life().deco; })],
+  ['d3_plan', S((T, o) => { const H = T.api('home'); H.setDeco({ fab: '#2f8288', wall: '#f0cdb0', plan: 2, unit: 'books', floor: '#7d5233' }); run(T, 0.3); return H.life().deco; })],
+  ['d4_l1', S((T, o) => { home(T, o); const H = T.api('home'); H.setDeco({ plan: 1, unit: 'vitrine' }); H.lifeMenu(); run(T, 0.4); H.setDeco(null); return 1; }), { l: 1 }],
 ];
