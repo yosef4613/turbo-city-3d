@@ -104,6 +104,7 @@ export const scene = { enter() {}, tick: () => 'done', target: () => null };
 // נקודת ביניים נשמרת בכל פעם ש-st.phase מתחלף (guard.watch)
 export const show = {
   ...scene,
+  events: (s) => s.events || [], // אירועים שהבמה מחכה להם (ui:choice)
   save: (st) => { const g = st.stg; if (!g || !g.save) return null; try { return g.save() ?? null; } catch { return null; } },
   restore(M, s, st, E, data) { if (!data) return 'start'; st.stgData = data; if (st.stg && st.stg.load) st.stg.load(data); return true; },
 };

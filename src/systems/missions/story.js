@@ -23,6 +23,7 @@ export const ROLES = {
   festival_racer_2: { types: ['festival_racer_2', 'sport'], name: 'נהג מהפסטיבל', color: 0x8e5bd6 },
   radio_van: { types: ['radio_van', 'minivan', 'van'], name: 'הניידת של קול טורבו', color: 0xf2a33a },
   broken_car: { types: ['sedan', 'hatch'], name: 'הרכב התקוע', color: 0x9a3b2b },
+  north_truck: { types: ['turbo_flatbed', 'heavytow', 'truck'], name: 'המשאית לצפון', color: 0xf5b700 }, // m41: שיירה לכפר הנשר
   rival: { types: ['sport', 'sedan'], name: 'יריב', color: 0x3a7bd5 },
   // m24: הג׳יפ של הדייגים באי ("המפתחות בפנים") — מחכה ליד נמל הדייגים, ובו רודפים אחרי גדעון מהמגדלור
   police_block: { types: ['police', 'sedan'], name: 'ניידת במחסום' },

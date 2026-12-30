@@ -92,7 +92,7 @@ const BOOT_FILES = [
   'baked/world_masks.json', 'world/world.json', 'world/world_1.json', 'world/world_2.json', 'garage/growth.json', 'home/home.json', 'home/house8.json', 'farm/farm.json',
   'traffic/config.json', 'economy/econ.json', 'economy/events.json', 'police/config.json', 'radio/stations.json', 'radio/mordechai.json', 'radio/shows.json',
   'story/chapters.json', 'story/characters.json', 'story/side.json', 'story/missions_growth.json', 'story/crew_chatter.json', 'story/npc_looks.json',
-  ...[1, 2, 3, 4, 5, 6, 7].map((i) => `story/missions_ch${i}.json`), 'voices/index.json',
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `story/missions_ch${i}.json`), 'voices/index.json',
   'activities/races.json', 'activities/stunts.json', 'activities/journal.json', 'activities/places.json', 'jobs/delivery.json', 'jobs/gigs.json',
 ];
 

@@ -74,6 +74,15 @@
    "color": "#e0b040",
    "file": "data/story/missions_ch7.json",
    "missions": ["m31", "m32", "m33"]
+  },
+  {
+   "id": "ch8",
+   "num": 8,
+   "name": "הדרך צפונה",
+   "summary": "מאחורי הרכס, איפה שהמפה ריקה, מישהו הבהב \"לבד\". דרך בלי שלטים, ילד עם פנס, שמונה חלונות, ושולחן אחד לכולם.",
+   "color": "#7fb0c8",
+   "file": "data/story/missions_ch8.json",
+   "missions": ["m41"]
   }
  ]
 }
