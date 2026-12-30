@@ -1,19 +1,21 @@
 // שריפה — איפה: בוחרים בניין שכבאית באמת יכולה להגיע אליו. בלי three ובלי דפדפן (נבדק ב-node: tests/traffic/fire.mjs).
 // לכל בניין: חזית מול נתיב ימני, מקום לעצור לידה, ומפת מרחקים לאחור (דייקסטרה) מכל רחוב אל נקודת העצירה — כך יודעים מאיפה
 // הכבאית מגיעה ב-30–60 שנ', ומה הפנייה הבאה מכל נתיב (גם אם היא סטתה מהדרך).
-import { pointAt, project } from './lanes.js';
+import { hash1, pointAt, project } from './lanes.js';
 import { SITE } from '../../shared/homesite.js';
 
 const STYLES = new Set(['house', 'apartment', 'stone', 'white', 'office', 'fisher', 'glass', 'tower']);
 // ליד מי לא: המוסך והבית של השחקן, בית החולים, ותחנת הכיבוי עצמה
 const KEEP = { garage_turbo: 140, hospital: 90, fire_station: 90, airport_terminal: 150 };
 const WB = 4.8; // בסיס הגלגלים של הכבאית: פנייה חדה מדי — רק כשאין ברירה
+// מגדלי מגורים עם מרפסות עמוקות סביב (city/buildings.js, resid): האש הייתה נבלעת בתוך המרפסות
+const balconies = (b) => (b.style === 'tower' || b.style === 'glass') && hash1(b.id * 101 + 377) < 0.2;
 const o = { s: 0, d: 0, i: 0, dist: 0 }, p0 = { x: 0, z: 0, tx: 0, tz: 0, i: 0 };
 
 export function createSpots({ net, world, deckLift = () => 0, homes = () => [] }) {
   const all = [];
   for (const b of (world && world.buildings) || []) {
-    if (b.poi || !b.poly || !STYLES.has(b.style) || (b.use === 'landmark') || (b.floors || 0) < 2 || (b.h || 0) > 95) continue; // בבניין גבוה — קומות 3–5, במקום שהמים מגיעים
+    if (b.poi || !b.poly || !STYLES.has(b.style) || (b.use === 'landmark') || (b.floors || 0) < 2 || b.use === 'hotel' || balconies(b) || (b.h || 0) > 95) continue; // בבניין גבוה — קומות 3–5, במקום שהמים מגיעים
     let x = 0, z = 0;
     for (const q of b.poly) { x += q[0]; z += q[1]; }
     all.push({ b, x: x / b.poly.length, z: z / b.poly.length });
@@ -108,7 +110,7 @@ export function createSpots({ net, world, deckLift = () => 0, homes = () => [] }
         if (!(d < d1 + 200) || ln.group === F.lane.group || !ln.spawnable || ln.blocked || ln.bridge || ln.L < 34) continue;
         const total = d + F.s;
         // המקום על הרחוב שנותן את הדרך הקרובה ביותר לרצויה
-        const s = Math.max(20, Math.min(ln.L - 12, total - (d0 + d1) / 2)), way = total - s;
+        const s = Math.max(24, Math.min(ln.L - 12, total - (d0 + d1) / 2)), way = total - s;
         if (way < d0 || way > d1) continue;
         pointAt(ln, s, p0);
         if (deckLift(p0.x, p0.z) > 0.6 || !hidden(p0.x, p0.z) || !clear(ln, s)) continue;

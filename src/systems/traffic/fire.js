@@ -72,7 +72,7 @@ export function createFire({ ctx, root, rng, T, now }) {
       if (fl < 1 || used.has(col * 20 + fl)) return; used.add(col * 20 + fl);
       // כמה קיר יש מעל החלון — הפיח לא עולה מעל קו הגג
       let up = fh * 1.6; if (solid) for (up = 0.6; up < fh * 1.6 && face(x, y + up + 0.3, z); up += 0.3);
-      const out = h ? clamp((h.x - x) * F.nx + (h.z - z) * F.nz, -0.6, 2.2) : 0;
+      const out = h ? clamp((h.x - x) * F.nx + (h.z - z) * F.nz, 0, 2.2) : 0;
       P.push({ x: x + F.nx * out, y, z: z + F.nz * out, w: Math.min(1.5, bw * 0.5), h: Math.min(1.8, fh * 0.54), heat: 0, peak: 0, delay, up, roof: false, wet: 0, seed: hash(col * 7 + fl * 13 + b.id) });
     };
     const side = mid + 1 < bays ? mid + 1 : mid - 1;
@@ -108,10 +108,11 @@ export function createFire({ ctx, root, rng, T, now }) {
     T.V().setSiren(a.vid, true);
     return { vid: a.vid, halt, parked: false, t0: ev.t };
   }
-  const findStart = (F, D) => { const clear = (ln, s) => s > 18 && T.clearAt(ln, s, 14); return spots.start(F, D, WAY[0], WAY[1], hiddenAt, clear) || spots.start(F, D, 180, 440, hiddenAt, clear) || spots.start(F, D, WAY_WIDE[0], WAY_WIDE[1], hiddenAt, clear); };
+  // wide — גם מרחוק (רק לכבאית שנייה ולטעינה). שריפה חדשה: אם אין מאיפה להגיע תוך כדקה, בוחרים בניין אחר
+  const findStart = (F, D, wide = false) => { const clear = (ln, s) => s > 22 && T.clearAt(ln, s, 14); return spots.start(F, D, WAY[0], WAY[1], hiddenAt, clear) || spots.start(F, D, 180, 440, hiddenAt, clear) || (wide ? spots.start(F, D, WAY_WIDE[0], WAY_WIDE[1], hiddenAt, clear) : null); };
   function dispatch(from) {
     ev.truck = launch(from, 'firetruck', ev.halt); if (!ev.truck) return false;
-    const s2 = from.s - 15;
+    const s2 = from.s - 17.5;
     if (!ev.police && s2 > 4 && T.clearAt(from.lane, s2, 5, ev.truck.vid)) ev.police = launch({ lane: from.lane, s: s2 }, 'police', ev.haltP);
     ev.left = 1e9; ev.stuck = 0; return true;
   }
@@ -156,14 +157,14 @@ export function createFire({ ctx, root, rng, T, now }) {
       if (c.stuck > 3) { const fx = Math.sin(a.h), fz = -Math.cos(a.h); for (let i = T.agents.length - 1; i >= 0; i--) { const b = T.agents[i], dx = b.x - a.x, dz = b.z - a.z; if (b.owner === 'traffic' && dx * dx + dz * dz < 32 * 32 && dx * fx + dz * fz > -2 && hiddenAt(b.x, b.z, 150)) T.dropAgent(b, true); } }
       // ירדה מהנתיב ונתקעה בקיר או בעמוד: חוזרת אל הנתיב (עדיף כשלא רואים)
       if (a.lostT > 3 && c.stuck > 1.5 && (hiddenAt(a.x, a.z, 200) || a.lostT > 9)) { const q = pointAt(a.lane, clamp(a.s, 6, Math.max(6, a.lane.L - 2)), { x: 0, z: 0, tx: 0, tz: 0, i: 0 }); if (T.deckLift(q.x, q.z) < 0.8) { T.V().teleport(a.vid, { x: q.x, z: q.z, heading: Math.atan2(q.tx, -q.tz) }); a.lostT = 0; a.vT = 0; a.lat = 0; c.stuck = 0; stat.moved++; } }
-      const slow = ev.t - c.t0 > 32 && left > 125;
-      if ((c.stuck > 7 || slow) && hiddenAt(a.x, a.z) && jump(c, a, left)) return 'moved';
+      const slow = ev.t - c.t0 > 26 && left > 125;
+      if ((c.stuck > 7 || slow) && left > 60 && a.reason !== 'player' && hiddenAt(a.x, a.z, 220) && jump(c, a, left)) return 'moved';
     }
     return 'way';
   }
   // תקועה במקום שלא רואים: ממשיכה מנקודה קרובה יותר על אותה דרך (גם היא לא מול העיניים)
   function jump(c, a, left) {
-    const want = slowTarget(left), clear = (ln, s) => s > 8 && T.clearAt(ln, s, 14, c.vid), q = spots.start(ev.F, ev.D, want * 0.55, Math.max(want * 1.25, 160), (x, z) => hiddenAt(x, z, 260), clear) || (c.stuck > 14 && spots.start(ev.F, ev.D, 90, left * 1.6 + 200, hiddenAt, clear));
+    const want = slowTarget(left), clear = (ln, s) => s > 8 && T.clearAt(ln, s, 14, c.vid), q = spots.start(ev.F, ev.D, want * 0.55, Math.max(want * 1.25, 160, left - 50), (x, z) => hiddenAt(x, z, 220), clear) || (c.stuck > 14 && spots.start(ev.F, ev.D, 90, left * 1.6 + 200, hiddenAt, clear));
     if (!q) return false;
     const type = a.type; T.dropAgent(a, true); const n = launch(q, type, c.halt); if (!n) { c.vid = null; return true; }
     c.vid = n.vid; c.stuck = 0; c.t0 = ev.t - 14; stat.moved++; return true;
@@ -330,7 +331,7 @@ export function createFire({ ctx, root, rng, T, now }) {
     if ((r === 'lost' || (c && c.stuck > 18)) && tick % 30 === 0) {
       // בדרך אחרת: הנתיב שבו היא עומדת, ומה שלפניה, יקרים עכשיו מאוד
       const s0 = r !== 'lost' && T.agent(c.vid); if (s0) { ev.avoid = ev.avoid || new Set(); ev.avoid.add(s0.lane.id); if (s0.lane.group !== ev.F.lane.group) { ev.D = spots.distances(ev.F.lane.group, ev.avoid); ev.halt.D = ev.haltP.D = ev.D; } }
-      const from = findStart(ev.F, ev.D); if (!from) return;
+      const from = findStart(ev.F, ev.D, true); if (!from) return;
       if (r !== 'lost') { const a = T.agent(c.vid); if (a) { a.halt = null; a.route = null; a.owner = 'traffic'; a.ignoreSig = false; a.p.vf = 1; a.wantFor = -1; T.rebuild(a); T.V().setSiren(c.vid, false); } }
       ev.truck = null; stat.redo++; dispatch(from);
     }
@@ -353,7 +354,7 @@ export function createFire({ ctx, root, rng, T, now }) {
   function restore() {
     const r = resume, e = spots.byId(r.id), F = e && spots.facade(e);
     if (!F || ++r.tries > 20) { resume = null; next = Math.min(next, 120); return; }
-    const D = spots.distances(F.lane.group), from = r.there ? { lane: F.lane, s: F.s } : findStart(F, D); if (!from) return;
+    const D = spots.distances(F.lane.group), from = r.there ? { lane: F.lane, s: F.s } : findStart(F, D, true); if (!from) return;
     open(e, F, D, r); resume = null;
     ev.P.forEach((p, i) => { p.heat = r.heat[i] ?? 0.6; p.dead = !!(r.dead || [])[i]; p.peak = p.dead ? 1 : p.heat; p.lit = p.heat > 0; if (!p.dead && p.heat > 0) p.delay = 0; });
     ev.t = 20; ev.helped = !!r.helped; ev.link = ev.helped; ev.state = r.state;

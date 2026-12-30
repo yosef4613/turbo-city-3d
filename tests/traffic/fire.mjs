@@ -20,7 +20,7 @@ for (let k = 0; k < AREAS.length; k++) {
       s.step(1); const q = fire.state(); if (!q) break;
       const h = q.heat.reduce((a, b) => a + b, 0); if (last && h < last.h - 0.02 && q.phase !== 'fight' && last.ph !== 'fight') cheat++; last = { h, ph: q.phase };
       if (!arrived && q.phase !== 'drive') arrived = s.t - t0; if (!out && q.state === 'out') out = s.t - t0;
-      if (q.phase === 'cold') { cold = s.t - t0; s.stand(x + 900, z, 0); } // הפיח נשאר עד שמתרחקים
+      if (q.phase === 'cold') { cold = s.t - t0; s.stand(q.x + (q.x > 2000 ? -1100 : 1100), q.z, 0); } // הפיח נשאר עד שמתרחקים
       const c = q.truck && s.cars.get(q.truck); if (c) { if (px && Math.hypot(c.x - px[0], c.z - px[1]) > 6 && Math.hypot(c.x - s.pl.x, c.z - s.pl.z) < 60) jumpSeen++; px = [c.x, c.z]; }
       if (V && i % 600 === 0) console.log('   ', JSON.stringify({ t: Math.round(q.t), ph: q.phase, left: q.left, heat: q.heat, crew: q.crew, truck: c && [Math.round(c.x), Math.round(c.z), +c.speed.toFixed(1)], way: q.way, pl: [s.pl.x|0, s.pl.z|0] }));
     }
