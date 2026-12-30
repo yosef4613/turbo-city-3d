@@ -310,12 +310,12 @@ const race = {
     if (st.phase === 'count') {
       st.cd -= dt;
       const n = Math.ceil(st.cd);
-      if (n !== st.lastN && n > 0) { st.lastN = n; E.flash(String(n), 800); }
+      if (n !== st.lastN && n > 0) { st.lastN = n; E.emit('race:count', { n }); }
       for (const r of st.rivals) E.api('vehicles').setControls(r.vid, { brake: 1 });
       if (st.cd <= 0) {
         st.phase = 'run';
         st.t0 = M.t;
-        E.flash('צא!', 900, 'ok');
+        E.emit('race:count', { n: 0 });
         E.api('player').setControlEnabled(true);
         E.emit('race:started', { id: s.raceId || M.id });
         E.stepChanged(M);

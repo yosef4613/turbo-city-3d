@@ -108,8 +108,21 @@ B.sign = (o) => {
   for (const [x, y, sw, sh] of [[0, 0.015, w + 0.06, 0.03], [0, h + 0.045, w + 0.06, 0.03], [-w / 2 - 0.015, h / 2 + 0.03, 0.03, h + 0.06], [w / 2 + 0.015, h / 2 + 0.03, 0.03, h + 0.06]]) {
     const b = box(sw, sh, 0.05, fr); b.position.set(x, y, 0); lift.add(b);
   }
+  // light(k) — מחוברים לחשמל (m03): הלוח מאיר, ונורות מסביב למסגרת. הנורות נבנות רק כשנדלקים
+  let bulbs = null;
+  const light = (k) => {
+    if (!bulbs) {
+      const nx = 9, ny = 3, geo = new THREE.SphereGeometry(0.036, 8, 6), m = new THREE.MeshBasicMaterial({ color: 0xffffff }), P = [];
+      for (let i = 0; i <= nx; i++) for (const y of [0.0, h + 0.06]) P.push([-w / 2 - 0.02 + (i * (w + 0.04)) / nx, y]);
+      for (let i = 1; i < ny; i++) for (const x of [-w / 2 - 0.02, w / 2 + 0.02]) P.push([x, (i * (h + 0.06)) / ny]);
+      bulbs = new THREE.InstancedMesh(geo, m, P.length); const M4 = new THREE.Matrix4();
+      P.forEach(([x, y], i) => bulbs.setMatrixAt(i, M4.makeTranslation(x, y, 0.035))); bulbs.userData.own = [geo, m, bulbs]; lift.add(bulbs);
+      const back = bulbs.clone(); back.position.z = -0.07; lift.add(back);
+    }
+    face.material.emissiveIntensity = 0.15 + 0.85 * k; bulbs.material.color.setRGB(0.32 + 0.68 * k, 0.28 + 0.54 * k, 0.2 + 0.2 * k);
+  };
   // open(k) — תולים: השלט עולה לגובה הקיר (2.1 מ')
-  return { group: g, size: [w + 0.06, h + 0.06, 0.06], height: h + 0.06, flat: true, open(k) { lift.position.y = 2.1 * k; }, dispose: () => g.traverse((x) => { for (const d of x.userData.own || []) d.dispose(); }) };
+  return { group: g, size: [w + 0.06, h + 0.06, 0.06], height: h + 0.06, flat: true, light, open(k) { lift.position.y = 2.1 * k; }, dispose: () => g.traverse((x) => { for (const d of x.userData.own || []) d.dispose(); }) };
 };
 
 // שק חול
