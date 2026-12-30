@@ -92,6 +92,7 @@ export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], geos = null, face
     mesh.name = name + '-lod' + lods[i];
     mesh.bind(skeleton, bind);
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.3); // רק לסדר הציור. בלי זה three מחשב אותו בפריים הראשון, קודקוד־קודקוד דרך השלד
     mesh.visible = i === 0;
     root.add(mesh);
     return mesh;
