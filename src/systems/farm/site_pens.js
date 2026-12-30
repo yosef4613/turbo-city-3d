@@ -14,14 +14,14 @@ export function pondLevel(HL) { const p = PENS.ducks; let y = -1e9; for (let i =
 
 // ---------- קרקע: רצפות כבושות, שביל בין המכלאות, סוללת הבריכה והמים ----------
 export function* buildPenGround(k) {
-  k.use('ground'); const g = k.g, HL = k.HL, sand = col('#b7a27d'), mud = col('#8d7759'), grass = col('#8b9159'), lawn = col('#77914a'), lawn2 = col('#8d9c55'), hay = col('#cfae62');
+  k.use('ground'); const g = k.g, HL = k.HL, sand = col('#b7a27d'), mud = col('#8d7759'), grass = col('#8b9159'), lawn = col('#77914a'), lawn2 = col('#8d9c55'), hay = col('#cfae62'), path = col('#a08a66');
   const V = (u, y, v, c, par = DIRT, n = [0, 1, 0]) => g.v(u, y, v, n[0], n[1], n[2], c[0], c[1], c[2], u, v, ...par);
   const H = PENS.hens, S = PENS.sheep, O = PENS.horses, W = PENS.cows, D = PENS.ducks;
   const noise = (u, v, q) => { const x = u * q, y = v * q, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, h = (m, n) => hash1(m * 157 + n * 311 + 9), s = (t) => t * t * (3 - 2 * t); return (h(i, j) * (1 - s(a)) + h(i + 1, j) * s(a)) * (1 - s(b)) + (h(i, j + 1) * (1 - s(a)) + h(i + 1, j + 1) * s(a)) * s(b); };
   // מרחב מלבן עד הנקודה (שלילי — בפנים); כל כתם נבלע בדשא בשוליים לא ישרים
   const box = ([a, b, c, d], u, v) => { const x = Math.max(a - u, u - c), y = Math.max(b - v, v - d); return x > 0 && y > 0 ? Math.hypot(x, y) : Math.max(x, y); };
   const spots = [
-    [[H.u0 + 1, H.v0 + 1, H.u1 - 1, H.v1 - 1], mud, 1.6], [[O.u0 + 1.4, O.v0 + 1.2, O.u1 - 1.4, O.shed[3]], sand, 2.2], [[S.rack[0] - 3.5, S.v0 + 1, S.trough[0] + 3, S.v0 + 5.5], sand, 2.4], [[S.shed[0] - 2.5, S.shed[1], S.shed[2], S.shed[3]], sand, 2.4],
+    [[H.u0 + 1, H.v0 + 1, H.u1 - 1, H.v1 - 1], mud, 1.6], [[O.u0 + 2.4, O.v0 + 2, O.u1 - 2.4, O.shed[3]], sand, 3.4], [[O.gate[1] - 1.2, O.v0 - 1, O.gate[1] + 1.2, O.shed[1]], path, 1.9], [[O.trough[0] - 1.8, O.v0 + 1, O.trough[0] + 2.4, O.v0 + 4.6], mud, 2.2], [[O.rack[0] - 2, O.v0 + 1.2, O.rack[0] + 2, O.v0 + 4], hay, 2.4], [[O.shed[0], O.shed[1] - 1.6, O.shed[2], O.shed[1]], path, 2], [[S.rack[0] - 3.5, S.v0 + 1, S.trough[0] + 3, S.v0 + 5.5], sand, 2.4], [[S.shed[0] - 2.5, S.shed[1], S.shed[2], S.shed[3]], sand, 2.4],
     [[W.rack[0] - 3.4, 152, W.rack[0] + 3.4, 157], mud, 3], [[W.trough[0] - 3, 152, W.trough[0] + 3, 156], mud, 3], [[W.shed[0], W.shed[1] - 3.5, W.shed[2], W.shed[3]], mud, 3],
   ], floors = [O.shed, S.shed, W.shed];
   const at = (u, v) => { const n = noise(u, v, 0.21), m = noise(u + 50, v, 0.7); let c = mixCol(lawn, lawn2, Math.min(1, n * 0.8 + m * 0.35)); for (const [b, q, w] of spots) { const d = box(b, u, v) + (m - 0.5) * w; if (d < w) c = mixCol(c, q, Math.min(1, 1 - d / w)); } for (const b of floors) if (box(b, u, v) < 0.4) c = mixCol(hay, mud, 0.25 * m); const t = 0.9 + 0.2 * m; return [c[0] * t, c[1] * t, c[2] * t]; };
@@ -82,7 +82,36 @@ function coop(k, u, v) {
   k.box(u - 0.2, v - 1.23, y + 1.0, 0.8, 0.05, 0.55, '#2a2018'); k.box(u - 0.2, v - 1.25, y + 1.24, 0.86, 0.05, 0.07, WHITE);
   k.solid('coop', u - 1.65, v - 1.25, u + 1.65, v + 1.25, 2);
 }
-const post = (k, u, v, s) => { const y = k.HL(u, v); for (const e of [-1, 1]) if (s === 'n') k.box(u + e * 0.8, v, y - 0.2, 0.1, 0.1, 1.75, '#6b4e33'); else k.box(u, v + e * 0.8, y - 0.2, 0.1, 0.1, 1.75, '#6b4e33'); };
+const post = (k, u, v, s) => { const y = k.HL(u, v); for (const e of [-1, 1]) if (s === 'n') k.box(u + e * 1.02, v, y - 0.2, 0.11, 0.11, 2.4, '#6b4e33'); else k.box(u, v + e * 1.02, y - 0.2, 0.11, 0.11, 2.4, '#6b4e33'); };
+
+// ---------- החצר של הסוסים: מתלה אוכפים, חבילות חציר, דליים, מריצה, קורת קשירה, קש פזור ועשב לאורך הגדר ----------
+function* yardLife(k) {
+  const O = PENS.horses, HL = k.HL, w = '#8d6138', wd = '#6b4e33', HAY = ['#d9bd68', '#c9a94f', '#e2c878'];
+  // מתלה אוכפים (מזרח): שני אוכפים על קורה, עם שמיכות
+  { const u = 28.9, v = 185.6, y = HL(u, v); for (const e of [-1.1, 1.1]) for (const s of [-1, 1]) k.beam([u + s * 0.32, y - 0.05, v + e], [u, y + 1.02, v + e], 0.08, wd); k.box(u, v, y + 0.98, 0.14, 2.7, 0.12, w); k.box(u, v, y + 0.34, 0.07, 2.2, 0.07, wd);
+    for (const [e, c, b] of [[-0.62, '#5a3520', '#7d1d17'], [0.62, '#6b4226', '#2f5d34']]) { for (const s of [-1, 1]) { k.beam([u + s * 0.05, y + 1.13, v + e], [u + s * 0.3, y + 0.72, v + e], 0.04, b); k.face([[u + s * 0.04, y + 1.125, v + e - 0.34], [u + s * 0.04, y + 1.125, v + e + 0.34], [u + s * 0.34, y + 0.66, v + e + 0.34], [u + s * 0.34, y + 0.66, v + e - 0.34]], [s, 0.6, 0], b); k.face([[u + s * 0.05, y + 1.17, v + e - 0.22], [u + s * 0.05, y + 1.17, v + e + 0.2], [u + s * 0.33, y + 0.8, v + e + 0.16], [u + s * 0.33, y + 0.8, v + e - 0.16]], [s, 0.6, 0], c); k.beam([u + s * 0.33, y + 0.82, v + e], [u + s * 0.34, y + 0.5, v + e], 0.025, '#3a2114'); k.box(u + s * 0.34, v + e, y + 0.42, 0.03, 0.12, 0.1, '#b9c2c8'); }
+      k.ball(u, v + e, y + 1.16, 0.25, c, 8, 0.42); k.ball(u, v + e - 0.26, y + 1.22, 0.1, c, 6, 1.2); k.ball(u, v + e + 0.24, y + 1.2, 0.14, c, 6, 0.8); }
+    k.solid('saddles', u - 0.4, v - 1.4, u + 0.4, v + 1.4, 1.2); }
+  yield;
+  // חבילות חציר (מזרח, ליד האורווה) וקילשון
+  for (const [u, v, h, a] of [[28.7, 190.2, 0, 0], [28.7, 191.5, 0, 0], [28.7, 190.85, 0.46, 0.12]]) { const y = HL(28.7, 190.8) + h; k.box(u, v, y, 0.85, 1.18, 0.46, HAY[h ? 2 : 0], P0, { bays: 0.12 }, a); for (const e of [-0.3, 0.3]) k.box(u, v + e, y + 0.005, 0.87, 0.03, 0.47, '#8d6f36', P0, undefined, a); } k.solid('ybales', 28.2, 189.5, 29.2, 192.2, 1);
+  { const u = 28.15, v = 192.9, y = HL(u, v); k.beam([u, y, v], [u + 0.75, y + 1.65, v + 0.1], 0.04, '#a9794a'); for (const e of [-0.09, 0, 0.09]) k.beam([u + 0.02, y + 0.05, v + e], [u - 0.14, y - 0.02, v + e], 0.022, '#4a4f55'); }
+  // דליים: ליד השוקת, ליד המתלה, ומתחת לקורת הקשירה
+  const bucket = (u, v, c, fill) => { const y = HL(u, v); k.cyl(u, v, y - 0.03, 0.15, 0.19, 0.34, 11, c, P0, { topCol: col(fill) }); k.beam([u - 0.19, y + 0.3, v], [u - 0.1, y + 0.46, v], 0.014, '#4a4f55'); k.beam([u - 0.1, y + 0.46, v], [u + 0.1, y + 0.46, v], 0.014, '#4a4f55'); k.beam([u + 0.1, y + 0.46, v], [u + 0.19, y + 0.3, v], 0.014, '#4a4f55'); };
+  bucket(12.9, 172.4, '#3a6ea5', '#6fa6bd'); bucket(13.4, 172.2, '#b9c2c8', '#d9b95c'); bucket(28.6, 187.6, '#a4402f', '#d9b95c'); bucket(7.0, 180.4, '#b9c2c8', '#6fa6bd');
+  // קורת קשירה (מערב) עם חבל, וארגז מברשות
+  { const u = 7.0, v = 184, y = HL(u, v); for (const e of [-1.5, 1.5]) k.box(u, v + e, y - 0.3, 0.13, 0.13, 1.42, wd); k.beam([u, y + 1.02, v - 1.75], [u, y + 1.02, v + 1.75], 0.11, w); for (const e of [-0.6, 0.5]) { k.box(u, v + e, y + 0.93, 0.15, 0.1, 0.17, '#d8c8a4'); k.beam([u + 0.07, y + 0.94, v + e], [u + 0.1, y + 0.42, v + e + 0.08], 0.03, '#d8c8a4'); } k.solid('hitch', u - 0.12, v - 1.75, u + 0.12, v + 1.75, 1.1);
+    const t = HL(u, 187); k.box(u, 187, t - 0.04, 0.42, 0.7, 0.3, '#98795a', P0, { bays: 0.12 }); k.box(u, 187, t + 0.26, 0.05, 0.7, 0.16, wd); k.box(u + 0.1, 186.85, t + 0.24, 0.1, 0.2, 0.07, '#a9794a'); k.box(u - 0.1, 187.12, t + 0.24, 0.1, 0.2, 0.07, '#5b3d22'); }
+  yield;
+  // מריצה עם חציר (מערב, ליד האורווה)
+  { const u = 7.15, v = 190.6, y = HL(u, v); k.loft([[u, y + 0.34, v, 0.26, 0.4], [u, y + 0.68, v, 0.38, 0.62]], 4, '#2f6b38', { up: true }); k.ball(u, v, y + 0.68, 0.46, HAY[0], 9, 0.55); k.cyl(u - 0.04, v - 0.72, y + 0.05, 0.2, 0.2, 0.08, 10, '#2b2b2b'); for (const s of [-1, 1]) { k.beam([u + s * 0.12, y + 0.24, v - 0.8], [u + s * 0.32, y + 0.62, v + 1.15], 0.05, w); k.beam([u + s * 0.26, y + 0.5, v + 0.45], [u + s * 0.28, y - 0.02, v + 0.5], 0.05, '#4a4f55'); } k.solid('barrow', u - 0.45, v - 0.9, u + 0.45, v + 0.8, 0.8); }
+  // קש פזור: ליד האבוס, לפני התאים ובשביל
+  for (let i = 0; i < 64; i++) { const g = i % 3, h1 = hash1(i * 7 + 1), h2 = hash1(i * 11 + 5), u = g === 0 ? O.rack[0] - 2.6 + h1 * 5.2 : g === 1 ? O.shed[0] + 0.5 + h1 * 19 : 16.5 + h1 * 3, v = g === 0 ? O.v0 + 1.4 + h2 * 3.2 : g === 1 ? O.shed[1] - 1.7 + h2 * 2.6 : O.v0 + 1 + h2 * 22, y = HL(u, v) + 0.035, a = hash1(i * 13) * 3.14, l = 0.12 + 0.16 * hash1(i * 17); k.beam([u - Math.cos(a) * l, y, v - Math.sin(a) * l], [u + Math.cos(a) * l, y + 0.03 * h2, v + Math.sin(a) * l], 0.022, HAY[i % 3]); }
+  yield;
+  // עשב לאורך הגדרות
+  for (let i = 0; i < 54; i++) { const t = hash1(i * 5 + 2), s = i % 3, u = s === 0 ? O.u0 + 0.25 + 0.5 * hash1(i) : s === 1 ? O.u1 - 0.25 - 0.5 * hash1(i) : t < 0.42 ? O.u0 + 0.6 + t * 22 : 20.4 + (t - 0.42) * 15.5, v = s < 2 ? O.v0 + 0.4 + t * 23.5 : O.v0 + 0.25 + 0.35 * hash1(i * 3), y = HL(u, v), c = i % 4 ? '#6d8a3c' : '#8aa04c'; for (let j = 0; j < 4; j++) { const a = j * 1.57 + hash1(i + j) * 1.2, h = 0.2 + 0.22 * hash1(i * 3 + j); k.beam([u + Math.cos(a) * 0.05, y - 0.02, v + Math.sin(a) * 0.05], [u + Math.cos(a) * 0.17, y + h, v + Math.sin(a) * 0.17], 0.028, c); } }
+  yield;
+}
 
 // ---------- הכול ----------
 export function* buildPens(k, S) {
@@ -109,7 +138,9 @@ export function* buildPens(k, S) {
   { const Q = PENS.horses, [u0, v0, u1, v1] = Q.shed, y = shed(k, 'stable', Q.shed, 'n', 4, 3.7, 2.8, RED, C.roof), w = (u1 - u0) / STALLS; yield;
     k.on('detail', () => { for (let i = 0; i < STALLS; i++) { const u = u0 + i * w; if (i) { k.box(u, (v0 + 3 + v1) / 2, y - 0.2, 0.1, v1 - v0 - 3, 1.55, '#a8845a', P0, { bays: 0.3 }); k.box(u, v0 + 3, y - 0.2, 0.18, 0.18, 2.6, C.woodD); k.solid('stall' + i, u - 0.06, v0 + 3, u + 0.06, v1, 1.4); } k.box(u + w / 2, v1 - 0.4, y - 0.1, w * 0.62, 0.5, 0.85, '#8d6138', P0, { topCol: col('#d8b662') }); }
       for (const e of [0.25, 0.75]) { const u = u0 + (u1 - u0) * e; k.cyl(u, v0 - 0.3, y + 3.0, 0.3, 0.1, 0.26, 9, C.green); k.box(u, v0 - 0.3, y + 2.95, 0.24, 0.24, 0.07, '#ffe2a6', LAMP, { bottom: true }); k.beam([u, y + 3.24, v0 - 0.3], [u, y + 3.4, v0 + 0.1], 0.05, C.dark); } });
-    rack(k, 'hrack', ...Q.rack); trough(k, 'htrough', ...Q.trough); const c = S.cell(520, 100, S.art.wood('האורווה', '', { bg: '#efe3c6', fg: '#7d1d17', frame: '#7d1d17', n: 2 }), 520); S.put(c, (u0 + u1) / 2, v0 - 0.1, y + 3.32, 4.2, 0.8, 'n', [0.1, 0.8]); } yield;
+    rack(k, 'hrack', ...Q.rack); trough(k, 'htrough', ...Q.trough); const c = S.cell(480, 128, S.art.wood('האורווה', '', { bg: '#efe3c6', fg: '#7d1d17', frame: '#7d1d17', n: 2 }), 480); k.box((u0 + u1) / 2, v0 - 0.05, y + 2.3, 4.0, 0.06, 1.1, '#5b3d22'); S.put(c, (u0 + u1) / 2, v0 - 0.09, y + 2.34, 3.86, 1.03, 'n', [0.1, 0.8]); } yield;
+  // החצר של הסוסים: הכול לאורך הגדרות, מחוץ לשטח שבו הם מסתובבים (herd_sim.js · AREA.horses)
+  yield* yardLife(k);
   // הרפת באחו, האבוס והשוקת (היו כאן, r5-farm)
   { const Q = PENS.cows; k.use('detail'); shed(k, 'cowshed', Q.shed, 'n', 5, 3.5, 2.6, '#93826a', '#7d2a1e'); yield; rack(k, 'rack', ...Q.rack); trough(k, 'trough', ...Q.trough); } yield;
   // הבריכה: המים, אבנים, קני סוף ובית ברווזים. הולך הרגל נעצר בסוללה
@@ -122,7 +153,7 @@ export function* buildPens(k, S) {
     for (let i = 0; i < 20; i++) { const q = (j) => { const a = (j / 20) * 6.28319; return [p.u + Math.cos(a) * (p.ru + 2), p.v + Math.sin(a) * (p.rv + 2)]; }, a = q(i), b = q(i + 1); k.walk.push(['wall', a[0], a[1], b[0], b[1], L - 1, 2.4, 0.1, L - 1, false]); }
     k.solid('pond', p.u - p.ru * 0.74, p.v - p.rv * 0.72, p.u + p.ru * 0.74, p.v + p.rv * 0.72, 0.6); k.solid('pond2', p.u - p.ru, p.v - p.rv * 0.3, p.u + p.ru, p.v + p.rv * 0.3, 0.6); } yield;
   // שלטים ליד כל שער
-  for (const [id, u, v, s] of [['hens', 15.4, 150.6, 'n'], ['sheep', 32.6, 167.4, 'w'], ['ducks', 33.6, 183.2, 'w'], ['cows', -29.6, 150.6, 'n']]) { k.use('detail'); post(k, u, v, s); const y = HL(u, v), c = S.cell(360, 120, S.art.wood(PENS[id].name, '', { n: 3 }), 360); if (s === 'n') { k.box(u, v, y + 0.9, 1.9, 0.06, 0.66, '#5b3d22'); for (const f of ['n', 's']) S.put(c, u, v + (f === 'n' ? -0.04 : 0.04), y + 0.92, 1.84, 0.61, f, [0.06, 0.4]); } else { k.box(u, v, y + 0.9, 0.06, 1.9, 0.66, '#5b3d22'); for (const f of ['w', 'e']) S.put(c, u + (f === 'w' ? -0.04 : 0.04), v, y + 0.92, 1.84, 0.61, f, [0.06, 0.4]); } }
+  for (const [id, u, v, s] of [['hens', 15.4, 150.6, 'n'], ['sheep', 32.6, 167.4, 'w'], ['ducks', 33.6, 183.2, 'w'], ['cows', -29.6, 150.6, 'n']]) { k.use('detail'); post(k, u, v, s); const y = HL(u, v), c = S.cell(360, 120, S.art.wood(PENS[id].name, '', { n: 3 }), 360); if (s === 'n') { k.box(u, v, y + 1.4, 1.96, 0.06, 0.66, '#5b3d22'); for (const f of ['n', 's']) S.put(c, u, v + (f === 'n' ? -0.04 : 0.04), y + 1.42, 1.84, 0.61, f, [0.06, 0.4]); } else { k.box(u, v, y + 1.4, 0.06, 1.96, 0.66, '#5b3d22'); for (const f of ['w', 'e']) S.put(c, u + (f === 'w' ? -0.04 : 0.04), v, y + 1.42, 1.84, 0.61, f, [0.06, 0.4]); } }
   yield;
 }
 
@@ -132,7 +163,7 @@ export function buildStock(k) {
   const part = (id, kind, o, fn) => { const a = g.count; fn(); parts.push({ id, kind, a, b: g.count, v: 1, ...o }); };
   for (const id of ['hens', 'sheep', 'horses', 'cows']) { // כנף שער: ציר בקצה אחד, סגורה = לאורך הגדר
     const Q = PENS[id], [side, m, w] = Q.gate, n = side === 'n', u = n ? m - w / 2 : Q.u0, v = n ? Q.v0 : m - w / 2, eu = n ? m + w / 2 - 0.1 : u, ev = n ? v : m + w / 2 - 0.1, y0 = HL(u, v), y1 = HL(eu, ev), c = '#d8ccb0', [x, z] = farmW(u, v);
-    part('gate:' + id, 'gate', { x, z, s: n ? 1.45 : -1.45, u: (u + eu) / 2, w: (v + ev) / 2, v: -1, r: w / 2 + 3 }, () => { for (const h of [0.22, 0.5, 0.78, 1.12]) k.beam([u, y0 + h, v], [eu, y1 + h, ev], 0.09, c); for (const f of [0.03, 0.5, 0.98]) k.box(u + (eu - u) * f, v + (ev - v) * f, y0 + (y1 - y0) * f + 0.12, 0.1, 0.1, 1.1, c); k.beam([u, y0 + 0.22, v], [eu, y1 + 1.12, ev], 0.08, c); });
+    part('gate:' + id, 'gate', { x, z, n, s: n ? 2.88 : -2.88, u: (u + eu) / 2, w: (v + ev) / 2, v: -1, r: w / 2 + 3 }, () => { for (const h of [0.22, 0.5, 0.78, 1.12]) k.beam([u, y0 + h, v], [eu, y1 + h, ev], 0.09, c); for (const f of [0.03, 0.5, 0.98]) k.box(u + (eu - u) * f, v + (ev - v) * f, y0 + (y1 - y0) * f + 0.12, 0.1, 0.1, 1.1, c); k.beam([u, y0 + 0.22, v], [eu, y1 + 1.12, ev], 0.08, c); });
   }
   for (const id of ['sheep', 'horses', 'cows']) {
     const [u, v] = PENS[id].rack, y = HL(u, v), [tu, tv] = PENS[id].trough, ty = HL(tu, tv);

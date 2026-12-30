@@ -1016,7 +1016,7 @@ export default function create() {
         if (v.type === 'tractor') nitro = 0; // (r7-farm) לטרקטור אין ניטרו
       }
       const hs = fr.hs;
-      hs.x = p.x; hs.z = p.z; hs.heading = p.heading || 0; hs.kmh = Math.abs(p.kmh || 0); hs.rpm = rpm; hs.gear = gear; hs.nitro = nitro; hs.nitroOn = U.nitroOn; hs.vmax = vmax; hs.inCar = !!vid;
+      hs.x = p.x; hs.z = p.z; hs.heading = p.heading || 0; hs.kmh = Math.abs(p.kmh || 0); hs.rpm = rpm; hs.gear = gear; hs.nitro = nitro; hs.nitroOn = U.nitroOn; hs.vmax = vmax; hs.inCar = !!vid; hs.cart = !vid && !!safe('farm', 'riding');
       const MK = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (core/main.js)
       let tk = MK ? performance.now() : 0;
       const upd = hud.frame(real, hs);
