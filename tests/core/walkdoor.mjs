@@ -49,6 +49,7 @@ const backS = (W, vz, sec) => { for (let i = 0; i < sec * 20; i++) W.walk(0, ctx
   r = run({ spots: [{ x: 0, z: 0 }, { x: 40, z: 0 }] }, 0); ok('דלת שנייה של אותו מבנה — פתוחה', r.ins === 1);
   S.wanted = 1; r = run({ police: false }, 0); ok('תחנת המשטרה — פתוחה', r.ins === 1); S.wanted = 0; S.target = null;
   r = run({}, 1.8); ok('מחוץ לרוחב — לא נכנסים בחצייה', run({}, 1.8, 9).ins === 0); r = run({ vis: 4 }, 1.8); ok('vis: נכנסים בכל הרוחב שרואים', r.ins === 1);
+  { clock += 1e5; let outs = 0; const D = walkDoor(c, { id: 'q', at: [0, 0], out: [0, -1], halfW: 0.3, side: 'exit', go: () => outs++ }), p = { x: 0.1, z: 3, yaw: 0 }; keys.up = true; for (let i = 0; i < 260 && !outs; i++) { clock += DT * 1000; p.z = Math.max(0.12, p.z - 2 * DT); D.step(DT, p); } ok('פתח צר מבפנים, נתקע במשקוף — יוצא', outs === 1); outs = 0; Object.assign(p, { z: 3, yaw: 1.57 }); for (let i = 0; i < 260 && !outs; i++) { clock += DT * 1000; p.z = Math.max(0.12, p.z - 2 * DT); D.step(DT, p); } ok('…ומי שפונה הצדה — לא', outs === 0); keys.up = false; D.dispose(); }
   r = run({}, 0, -1.5); ok('נתקע 1.5 מ׳ לפני הסף והולך אל הדלת — נכנס', r.ins === 1); r = run({}, 0, -4.5); ok('נתקע רחוק, בלי משימה — לא', r.ins === 0);
 }
 ok('arrive: 1.2 מ׳ מעבר לסף, באותו כיוון', Math.abs(arrive([5, 5], [1, 0], 'exit').x - 5 - DOOR.ARRIVE) < 1e-9 && arrive([5, 5], [1, 0], 'enter').dir[0] === -1);

@@ -244,7 +244,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     if (!busy) walker.step(fwd, 0, input.down('boost') ? 1 : 0, turn * 2.2 * dt, dt);
     for (const p of V.parts.list) if (p.w) { const y0 = p.f === 'ground' ? GROUND : 0, d = Math.abs(st.h - y0) < 1 ? Math.hypot(st.x - p.c[0], st.z - p.c[2]) : 9; if (d < 1.25) p.to = 1; else if (d > 1.7) p.to = 0; }
     V.parts.step(dt); floors();
-    poseIn.x = st.x; poseIn.z = st.z; poseIn.y = st.h;
+    poseIn.x = st.x; poseIn.z = st.z; poseIn.y = st.h; poseIn.yaw = st.yaw;
     for (const e of exits) { e.dOut.step(dt, poseIn); if (!inside || leaving) return; }
     const h = acts.hint(); hint(h ? h.id : '', h ? h.prompt : null);
   }

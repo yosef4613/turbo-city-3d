@@ -171,6 +171,14 @@ export function walkDoor(ctx, o) {
     jam.t = 0; return gap < DOOR.STUCK_R || goal();
   }
 
+  // אותו דבר מבפנים: עומד צמוד לסף, לוחץ W אל הדלת ולא זז (פתח צר, המשקוף תופס את הכתף) — יוצאים
+  function caught(dt, p, d, inW) {
+    const yaw = Number.isFinite(p.yaw) ? p.yaw : p.heading;
+    if (!(d > 0 && d < 0.6 && inW && down('up')) || (Number.isFinite(yaw) && Math.sin(yaw) * nx - Math.cos(yaw) * nz < 0.7)) { jam.x = NaN; return false; }
+    if (!(Math.hypot(p.x - jam.x, p.z - jam.z) <= 0.1)) { jam.x = p.x; jam.z = p.z; jam.t = 0; return false; }
+    return (jam.t += dt) > 0.5;
+  }
+
   function step(dt, p) {
     if (off) return;
     info.steps++; info.p = p;
@@ -204,7 +212,7 @@ export function walkDoor(ctx, o) {
     // וגם מי שהדלת דרוכה לו, והגיע אל מולה מהצד: כבר מעבר לסף, ופונה פנימה
     pushT = d <= 0 && inW && (armed ? spot && d >= -depth : fresh) && (spot ? inward() : !away) ? pushT + dt : 0;
     const again = pushT >= DOOR.PUSH_SEC && (armed || since >= DOOR.REARM_SEC);
-    const jammed = spot && armed && !locked && stuck(dt, p, d, side, gap);
+    const jammed = !locked && (spot ? armed && stuck(dt, p, d, side, gap) : (armed || (fresh && since >= DOOR.REARM_SEC)) && caught(dt, p, d, inW));
     if (locked || !(again || jammed || (crossed && armed))) return;
     pass(sent);
   }

@@ -138,6 +138,7 @@ async function goal(g) {
 /** דלת סגורה: לא נכנסים, הכנפיים לא נפתחות, וכתוב לידה למה */
 async function closed(q, re, how) {
   const r = await ev(([q, star]) => { const T = window.__TC3D, G = window.__G; T.api('police').clear('test'); const d = G.find(q); if (!d) return { no: 1 }; let p = null; for (const x of [3, 2.2, 1.4]) { p = G.put(d, x, 0); if (p.off < 0.45 && (d.y == null || Math.abs(p.y - d.y) < 1.2)) break; } G.refresh(); if (star) T.api('police').setWanted(1, 'test'); T.stepOnly(35); return { locked: G.cur.locked, prompt: G.prompt(), amount: G.cur.amount }; }, [q, how === 'כוכב']);
+  if (how === 'כוכב' && !r.locked) { await real(600); Object.assign(r, await ev(() => { const T = window.__TC3D, G = window.__G; for (let i = 0; i < 40; i++) T.step(1); T.stepOnly(10); return { locked: G.cur.locked, prompt: G.prompt(), amount: G.cur.amount, צעדים: G.cur.steps, wanted: T.api('police').wanted(), ...G.rel() }; })); } // הגענו בקפיצה: המקום מתעורר לפי המצלמה
   if (r.no) return ok(`${q.id}: הדלת קיימת`, false);
   if (how !== 'כוכב' && !r.locked) return console.log(`  ${q.id}: פתוחה בשעה הזאת`);
   const w = await key('KeyW', () => ev(() => window.__G.walkIn(150))); if (w.in) await reset();
