@@ -15,6 +15,8 @@ export const DEALER = {
   bay: { x0: -27.4, x1: -18.6, d0: 1, d1: 13.5, h: 4.3 },  // סככת המסירה, שמאלה מהאולם
   lot: { x0: -28, x1: 27, d0: -29.3, d1: 23 },             // המגרש עד המדרכה
   drive: { x: -13.5, half: 4.2 },                          // הכניסה מהשדרה: מול הרחוב שמגיע לצומת, בין שני מעברי החצייה
+  deep: 12.5,                                              // עומק האולם שמצויר בחוץ, מאחורי הזכוכית
+  bayDoor: 10.8,                                           // הדלת הצדדית (d), מהאולם אל סככת המסירה
   apron: -7.4, aisle: -14.6,                               // רחבת הולכי הרגל עד apron, מעבר הרכבים עד aisle
 };
 /** (x, d) → [X, Z] בעולם */
@@ -23,6 +25,8 @@ export const toWorld = (x, d) => [O[0] - U[0] * x + V[0] * d, O[1] - U[1] * x + 
 export const toLocal = (X, Z) => { const a = X - O[0], b = Z - O[1]; return [-(a * U[0] + b * U[1]), a * V[0] + b * V[1]]; };
 /** כיוון מקומי (yaw כמו בערכת החדרים: 0 — פנימה, PI/2 — ימינה) → heading של העולם (0 צפון, עם כיוון השעון) */
 export const headingOf = (yaw) => { const dx = Math.sin(yaw), dd = Math.cos(yaw), X = -U[0] * dx + V[0] * dd, Z = -U[1] * dx + V[1] * dd; let h = Math.atan2(X, -Z); if (h < 0) h += Math.PI * 2; return h; };
+/** רצפת האולם (גובה עולם): מעל הקרקע בכל השטח שרואים. gh(x, z) — גובה הקרקע */
+export function floorY(gh) { let y = -1e9; for (const x of [DEALER.hall.x0, 0, DEALER.hall.x1]) for (const d of [0, 6, DEALER.deep]) y = Math.max(y, gh(...toWorld(x, d))); return y + 0.04; }
 export const inLot = (X, Z, pad = 0) => { const [x, d] = toLocal(X, Z), L = DEALER.lot; return x > L.x0 - pad && x < L.x1 + pad && d > L.d0 - pad && d < L.d1 + pad; };
 
 // ---------- הרכבים שבחוץ ----------

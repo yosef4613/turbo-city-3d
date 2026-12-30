@@ -2,10 +2,9 @@
 // מתחלפת כל יום (shared/dealer.js · lineup). חלון ראווה, במה מסתובבת, פינת יוקרה וספורט, פינת אופניים וקטנועים, דלפק של זלמן, פינת קפה, ומסירה בדלת הצדדית.
 import { m } from './kit_mat.js';
 import { realCars, carInfo } from './dealer_cars.js';
-import { BAY_D } from './dealer.place.js';
 import { DEALER as D, lineup } from '../../../shared/dealer.js';
 
-const PI = Math.PI, H = 5.6, X0 = D.hall.x0, X1 = D.hall.x1, Z0 = -D.hall.d;
+const PI = Math.PI, BAY_D = D.bayDoor, H = 5.6, X0 = D.hall.x0, X1 = D.hall.x1, Z0 = -D.hall.d;
 const NAVY = m('flat', '#0c4272', { gloss: 0.35 }), OAK = m('veneer', '#b9814b', { gloss: 0.3 }), OAKD = m('veneer', '#7c4f2b', { gloss: 0.3 }), BRASS = m('metal', '#d9a441', { gloss: 0.75 }), CREAM = m('flat', '#efe6d6', { gloss: 0.4 }), AMBER = m('flat', '#ffc46b', { glow: 1 }), WARM = m('flat', '#ffe7bd', { glow: 1 }), DARK = m('flat', '#22282e', { gloss: 0.3 }), STONE = m('terrazzo', '#e2d8c6', { gloss: 0.7 });
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew",Arial,sans-serif';
 const PAD = { window: 0.1, family: 0.1, lux: 0.16, bike: 0.12, hero: 0.32 };
@@ -89,8 +88,8 @@ export default (place) => {
     doors: [{ at: [0, 0], w: 3, h: 2.62, kind: 'slide' }, { at: [X0, -BAY_D], w: 2, h: 2.5, kind: 'slide' }] }],
     furnish: { hall },
     async models({ ctx: c, pause }) {
-      const env = c.api('render').envMap(), fixed = await realCars(L.filter((s) => s !== hero), { env, pause, lod: 0 }), h = await realCars([{ ...hero, at: [0, 0, 0] }], { env, pause, lod: 0 });
-      h.group.position.set(hero.at[0], hero.y, hero.at[1]); h.group.rotation.y = -hero.at[2]; for (const me of h.group.children) me.matrixAutoUpdate = false; S.group = h.group; S.tris = fixed.tris + h.tris; S.calls = fixed.calls + h.calls;
+      const env = c.api('render').envMap(), fixed = await realCars(L.filter((s) => s !== hero), { env, pause, sync: !!(c.sync ?? c.test) }), h = await realCars([{ ...hero, at: [0, 0, 0] }], { env, pause, sync: !!(c.sync ?? c.test) });
+      h.group.position.set(hero.at[0], hero.y, hero.at[1]); h.group.rotation.y = -hero.at[2]; S.group = h.group; S.tris = fixed.tris + h.tris; S.calls = fixed.calls + h.calls;
       return [{ obj: fixed.group, dispose: fixed.dispose }, { obj: h.group, dispose: h.dispose }];
     },
     people: () => [

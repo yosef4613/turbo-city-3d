@@ -1,21 +1,19 @@
 // סוכנות הרכב מבחוץ (r7-dealer): אולם זכוכית פתוח לרחוב עם רכבים אמיתיים, גג עץ חם עם גמלון מעל הכניסה, סככת מסירה, סדנה, ומגרש עם שורות רכבים.
 // הכול בגאומטריה של אריחי העיר, הרכבים ברשת התפאורה המשותפת (street/parked.js) והשלטים באטלס של העיר: קריאת ציור נוספת אחת בלבד — הזכוכית.
-// נקרא מ-landmarks.js. המידות והצירים: shared/dealer.js (כאן s = ‎-x, o = ‎-d: החוצה).
+// קובץ משלו (room-dealer): city/index.js טוען אותו לפני הבנייה (env.dealer), ו-landmarks.js קורא לו. המידות והצירים: shared/dealer.js (כאן s = ‎-x, o = ‎-d: החוצה).
 import * as THREE from 'three';
 import { col, mixCol } from '../geo.js';
 import { K } from '../materials.js';
 import { PADS } from '../../../shared/pads.js';
 import { CURB_H } from '../roads.js';
-import { DEALER as D, toWorld, toLocal, headingOf, LOT_CARS, LOT_ROWS, GUEST, PICKUP, SPOTS, WINDOW, LINEUPS, lineup } from '../../../shared/dealer.js';
+import { LAMP_LED, LAMP_SODIUM } from '../lamps.js';
+import { DEALER as D, floorY, toWorld, headingOf, LOT_CARS, LOT_ROWS, GUEST, SPOTS, LINEUPS, lineup } from '../../../shared/dealer.js';
 import { brandLogo } from './entrance_sign.js';
 
 export const PAL = { navy: '#07355f', deep: '#141d24', cream: '#f0e7d8', stone: '#ddd9d3', oak: '#b9814b', oakD: '#8a5a33', amber: '#f2a33a', leaf: '#4d7f42' };
-const PL = [K.PLAIN, 0, 3, 0], GLOW = [K.GLOW, 0, 3, 0], LAMP = [K.LAMP, 0, 3, 0], IN = [K.INDOOR, 0, 3, 0], PAV = [K.STONE, 0, 3, 9], MARK = [K.MARK, 0, 3, 0], ASPH = [K.ASPHALT, 0, 3, 0];
-const DEEP = 12.5, H = 5.2; // עומק האולם שרואים מהרחוב, וגובה הזכוכית
+const PL = [K.PLAIN, 0, 3, 0], GLOW = [K.GLOW, 0, 3, 0], LAMP = [K.LAMP, 0, 3, 0], IN = [K.INDOOR, 0, 3, 0], PAV = [K.STONE, 0, 3, 9];
+const DEEP = D.deep, H = 5.2; // גובה הזכוכית
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew",Arial,sans-serif';
-
-/** רצפת האולם (גובה עולם): מעל הקרקע בכל השטח שרואים */
-export function floorY(gh) { let y = -1e9; for (const x of [D.hall.x0, 0, D.hall.x1]) for (const d of [0, 6, DEEP]) y = Math.max(y, gh(...toWorld(x, d))); return y + 0.04; }
 
 const signDraw = (logo) => (g, w, h) => {
   const c = g.createLinearGradient(0, 0, 0, h); c.addColorStop(0, '#0b426f'); c.addColorStop(1, PAL.navy); g.fillStyle = c; g.fillRect(0, 0, w, h); g.fillStyle = PAL.amber; g.fillRect(0, h * 0.92, w, h * 0.08);
@@ -86,7 +84,7 @@ export function buildDealer(world, T) {
     for (const s of [s0 + 2.2, s1 - 2.2]) for (const o of [o1 - 2, o1 - 7]) flat(g, s - 0.7, s + 0.7, o - 0.2, o + 0.2, yb - 0.02, '#ffe2b0', LAMP, -1);
     for (const [s, o] of [[s0 + 0.2, o1 + 0.3], [s1 - 0.2, o1 + 0.3], [s1 - 0.2, o0 + 0.3], [s0 + 0.2, o0 + 0.3]]) { const c = F.P(s, o), y = gh(c[0], c[1]) - 0.3; g.cyl(c[0], y, c[1], 0.15, 0.15, yb - y, 10, col(PAL.oakD), PL, { noTop: true }); env.addCollider({ minX: c[0] - 0.15, maxX: c[0] + 0.15, minZ: c[1] - 0.15, maxZ: c[1] + 0.15, h: 4, id: 'dealer:post', y0: y, y1: yb }); }
     lay(gr, s0, s1, o0, o1 + 0.8, 0.1, '#cbb796', PAV); if (board) { const c = board.cell(768, 96, (q, w, h) => { q.fillStyle = PAL.navy; q.fillRect(0, 0, w, h); q.fillStyle = '#ffe2a6'; q.direction = 'rtl'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `800 ${h * 0.62}px ${FONT}`; q.fillText('מסירת רכב חדש — מזל טוב!', w / 2, h * 0.52); }, 512); sign(c, 6.4, 0.8, (s0 + s1) / 2, o1 + 0.84, yb - 0.72, [0.25, 0.8]); }
-    if (env.spots) for (const p of [F.P((s0 + s1) / 2, o1 - 4), F.P(0, 3), F.P(-11, 2.5), F.P(11, 2.5)]) env.spots.push([p[0], p[1], 11, 0xffe2b0, 0.6]); }
+    if (env.spots) for (const [p, y] of [[F.P((s0 + s1) / 2, o1 - 4), 4.1], [F.P(0, 2), H - 0.1], [F.P(-11, 2), H - 0.1], [F.P(11, 2), H - 0.1]]) env.spots.push([p[0], p[1], 11, 0xffe2b0, 0.6, LAMP_SODIUM, y]); }
 
   // ---------- המגרש: האספלט עצמו ב-areas.js (kind 'dealer') ----------
   const o9 = -D.lot.d0, sA = -D.lot.x1, sB = -D.lot.x0, dh = D.drive.half, ds = -D.drive.x;
@@ -108,7 +106,7 @@ export function buildDealer(world, T) {
   for (const s of [-3.7, 3.7]) { const p = F.P(s, 1.5); g.cyl(p[0], Y, p[1], 0.34, 0.44, 0.62, 12, col(PAL.navy), PL, { topCol: col('#4a3626') }); g.cyl(p[0], Y + 0.6, p[1], 0.44, 0.06, 1.35, 9, col('#4a7a3f'), PL); }
   // עמוד השלט ליד הכניסה מהשדרה, ושרשרת דגלונים בין עמודים נמוכים — כולם בתוך המגרש
   { const s = ds - dh - 1.5, o = o9 - 1.6, p = F.P(s, o), y = gh(p[0], p[1]); for (const e of [-0.9, 0.9]) { const q = F.P(s + e, o); g.box(q[0], y - 0.3, q[1], 0.18, 0.18, 3.6, F.ang, col(PAL.oakD), PL); } box(s, o, y + 3.2, 2.5, 0.3, 2.9, PAL.navy); if (board) { const c = board.cell(384, 432, pylonDraw(logo), 384); sign(c, 2.4, 2.7, s, o + 0.17, y + 3.3, [0.15, 0.8]); sign(c, 2.4, 2.7, s, o - 0.17, y + 3.3, [0.15, 0.8], true); } env.addCollider({ minX: p[0] - 1, maxX: p[0] + 1, minZ: p[1] - 0.6, maxZ: p[1] + 0.6, h: 3, id: 'dealer:pylon', y0: y - 0.3, y1: y + 6 }); }
-  const mast = (s, o) => { const p = F.P(s, o), y = gh(p[0], p[1]); g.cyl(p[0], y - 0.3, p[1], 0.09, 0.06, 5.3, 8, col('#e9e4da'), PL); env.addCollider({ minX: p[0] - 0.12, maxX: p[0] + 0.12, minZ: p[1] - 0.12, maxZ: p[1] + 0.12, h: 5, id: 'dealer:mast', y0: y - 0.3, y1: y + 5 }); if (env.spots) env.spots.push([p[0], p[1], 13, 0xffe9c8, 0.55]); box(s, o, y + 4.98, 0.5, 0.5, 0.1, '#fff2d6', LAMP, { bottom: true }); return [p[0], y + 4.85, p[1]]; };
+  const mast = (s, o) => { const p = F.P(s, o), y = gh(p[0], p[1]); g.cyl(p[0], y - 0.3, p[1], 0.09, 0.06, 5.3, 8, col('#e9e4da'), PL); env.addCollider({ minX: p[0] - 0.12, maxX: p[0] + 0.12, minZ: p[1] - 0.12, maxZ: p[1] + 0.12, h: 5, id: 'dealer:mast', y0: y - 0.3, y1: y + 5 }); if (env.spots) env.spots.push([p[0], p[1], 13, 0xffe9c8, 0.55, LAMP_LED, 4.9]); box(s, o, y + 4.98, 0.5, 0.5, 0.1, '#fff2d6', LAMP, { bottom: true }); return [p[0], y + 4.85, p[1]]; };
   const FLAG = [PAL.amber, '#f6f1e7', '#2f7fd1', '#c8312b'], str = (a, b) => { const l = Math.hypot(b[0] - a[0], b[2] - a[2]), k = Math.round(l / 1.1), at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 0.9 * 4 * t * (1 - t) * Math.min(1, l / 18), a[2] + (b[2] - a[2]) * t]; for (let i = 0; i < k; i++) { const p = at(i / k), q = at((i + 1) / k), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - 0.42, (p[2] + q[2]) / 2]; g.beam(...p, ...q, 0.025, col('#d9d4c8'), PL); g.triAuto(p, q, m, col(FLAG[i % 4]), PL); g.triAuto(q, p, m, col(FLAG[i % 4]), PL); } };
   { const o = 22.3, A = [mast(-26.2, o), mast(-9.4, o), mast(ds - dh - 1.4, o)], B2 = [mast(ds + dh + 0.6, o), mast(26.8, o)]; str(A[0], A[1]); str(A[1], A[2]); str(B2[0], B2[1]); str(A[0], mast(-26.2, 12.8)); str(B2[1], mast(26.8, 12.8)); }
 
@@ -117,7 +115,6 @@ export function buildDealer(world, T) {
   for (const q of LOT_CARS) { const p = toWorld(q.x, q.d); put(q.x, q.d, q.yaw, q.type, q.color, undefined, { lot: true });
     const R = [[-0.95, -2.35], [0.95, -2.35], [0.95, 2.35], [-0.95, 2.35]].map(([a, b]) => toWorld(q.x + a, q.d + b)), y = gh(p[0], p[1]); env.addCollider({ ...bounds(R), h: 1.5, id: 'dealer:car', y0: y - 0.3, y1: y + 1.45, exact: true }, R); }
   for (let n0 = 0; n0 < LINEUPS; n0++) for (const s of lineup(n0)) if (s.zone === 'window' || s.zone === 'hero') put(s.at[0], -s.at[1], s.at[2], s.type, s.color, Y + (s.zone === 'hero' ? 0.27 : 0.02), { day: n0 });
-  void WINDOW; void PICKUP; void ASPH; void MARK; void toLocal;
   return { Y };
 }
 function bounds(R) { const xs = R.map((p) => p[0]), zs = R.map((p) => p[1]); return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }; }

@@ -18,7 +18,6 @@ import { FONT } from './brands.js';
 import { SHOW } from './street/parked_kinds.js';
 import { PORT } from '../../shared/portstate.js';
 import { fuelSite, buildFuelSite } from './rooms/fuel_exterior.js'; // הרחבה, חלונות הראווה, והמרפסת במדרון
-import { buildDealer } from './rooms/dealer_exterior.js';
 import { LAMP_LED, LAMP_SODIUM } from './lamps.js';
 
 const PL = [K.PLAIN, 0, 3, 0], LV = [K.LOUVER, 1, 3, 0], LAMPP = [K.LAMP, 0, 3, 0], GLOWP = [K.GLOW, 0, 3, 0];
@@ -313,7 +312,7 @@ export function* buildLandmarksSteps(world, env) {
 
   // ---------- סוכנות הרכב (r7-dealer) ----------
   yield;
-  safe('dealer', () => { if (byPoi.get('car_dealer')) { buildDealer(world, { env, board, group, wall, bump, mass, pane, upQ, at3 }); done.add('dealer'); } });
+  safe('dealer', () => { if (env.dealer && byPoi.get('car_dealer')) { env.dealer.buildDealer(world, { env, board, group, wall, bump, mass, pane, upQ, at3 }); done.add('dealer'); } });
 
   // ---------- "קול טורבו" — תחנת הרדיו והאנטנה ----------
   yield;
