@@ -129,6 +129,7 @@ export default function create() {
   let bvh = null, bvhIds = null;
   let lm = null;
   let civicDoors = null; // r4-inside-civic: הכניסות של המבנים הציבוריים
+  let feastsSave = null; // מה שנעשה בחגים (city/feasts)
   let insideSave = null; // מה שנקנה בעסקים (city/inside)
   let roomsSave = null; // פנים המבנים (rooms): השמירה, אם נטענה לפני שנבנו
   let SEE = null;
@@ -453,6 +454,8 @@ export default function create() {
     synagogue: () => (lm && lm.synagogue) || null,
     /** הכניסות מבחוץ של קול טורבו, העירייה, הארכיון, מוזיאון המדע והיכל התערוכות (rooms/entrance_civic.js) */
     civicDoors: () => civicDoors,
+    // החגים בעיר (r8-chagim): now(), info(), light(on) … — או null
+    feasts: () => (lm && lm.feasts) || null,
     // פנים של עסקים בעיר (city/inside — חדר אמיתי לכל סוג חנות)
     inside: () => (lm && lm.inside) || null,
     // הפנים של שאר המבנים (city/rooms — r4-inside-kit): places(), enter(id, {door, room}), onEnter(id, fn) …; docs/v2/rooms_kit.md
@@ -1421,6 +1424,7 @@ export default function create() {
         extra: [],
         primes: [], // אטלסים שעולים לכרטיס ברצועות בסוף הבנייה (airport)
         spots: [],
+        facades: [], // החזית לרחוב של כל בניין (buildings.js) — לקישוטי החגים (feasts/)
       };
       brands.setShopWorld(world); // שלט אמיתי לכל חנות: מיפוי קבוע בניין → מותג (shops.js), לפני הבניינים
       // (r4-load) הבנייה בחתיכות (shared/slice.js) — מסך הטעינה זז בין השלבים; אותו סדר ואותה תוצאה
@@ -1477,6 +1481,7 @@ export default function create() {
       lm = (await import('./clocktower/index.js')).withClocktower(lm, { world, env, ctx }); // מגדל השעון בכיכר (r4-fortress)
       await breathe();
       lm = (await import('./fortress/index.js')).withFortress(lm, { world, env, ctx }); // מבצר הצוק מעל הרכבל (r4-fortress)
+      try { const F = await import('./feasts/index.js'); lm = F.withFeasts(lm, { world, env, ctx }); if (feastsSave) lm.feasts.load(feastsSave); } catch (e) { ctx.warn('קישוטי החגים לא נבנו: ' + (e && e.message)); } // חגים (r8-chagim)
       try { civicDoors = (await import('./rooms/entrance_civic.js')).buildCivicEntrances({ world, env, ctx }); if (lm && lm.group) lm.group.add(civicDoors.group); } catch (e) { ctx.warn('הכניסות של המבנים הציבוריים: ' + (e && e.message)); } // r4-inside-civic
       await breathe();
       try { lm = (await import('./island/index.js')).withIsland(lm, { world, env, ctx }); } catch (e) { ctx.warn('אי הדקל לא נבנה: ' + (e && e.message)); } // אי הדקל והגשר האדום (r4-island)
@@ -1652,8 +1657,8 @@ export default function create() {
         if (M) M.add('city.landmarks', performance.now() - tm);
       }
     },
-    save: () => ({ ...(left ? { left: left.save() } : leftSave ? { left: leftSave } : {}), ...(props ? { broken: props.save() } : {}), ...(lm?.airport?.terminal?.save ? { terminal: lm.airport.terminal.save() } : terminalSave ? { terminal: terminalSave } : {}), ...(lm && lm.mall ? { mall: lm.mall.save() } : {}), ...(lm && lm.rooms ? { rooms: lm.rooms.save() } : roomsSave ? { rooms: roomsSave } : {}), ...(lm && lm.inside ? { inside: lm.inside.save() } : insideSave ? { inside: insideSave } : {}) }),
-    load(slice) { { const l = (slice && slice.left) || []; if (left) left.load(l); else leftSave = l; } if (props && slice && slice.broken) props.restore(slice.broken); if (lm?.airport?.terminal?.load) lm.airport.terminal.load(slice && slice.terminal); else terminalSave = (slice && slice.terminal) || null; if (lm && lm.mall) lm.mall.load((slice && slice.mall) || { bag: [] }); else mallSave = (slice && slice.mall) || null; /* שמירה בלי תיק — בלי הקניות של המשחק הקודם */ if (slice && slice.rooms) { if (lm && lm.rooms) lm.rooms.load(slice.rooms); else roomsSave = slice.rooms; } if (lm && lm.inside) lm.inside.load((slice && slice.inside) || { bag: [] }); else insideSave = (slice && slice.inside) || null; },
+    save: () => ({ ...(lm && lm.feasts ? { feasts: lm.feasts.save() } : feastsSave ? { feasts: feastsSave } : {}), ...(left ? { left: left.save() } : leftSave ? { left: leftSave } : {}), ...(props ? { broken: props.save() } : {}), ...(lm?.airport?.terminal?.save ? { terminal: lm.airport.terminal.save() } : terminalSave ? { terminal: terminalSave } : {}), ...(lm && lm.mall ? { mall: lm.mall.save() } : {}), ...(lm && lm.rooms ? { rooms: lm.rooms.save() } : roomsSave ? { rooms: roomsSave } : {}), ...(lm && lm.inside ? { inside: lm.inside.save() } : insideSave ? { inside: insideSave } : {}) }),
+    load(slice) { feastsSave = (slice && slice.feasts) || null; if (lm && lm.feasts) lm.feasts.load(feastsSave); { const l = (slice && slice.left) || []; if (left) left.load(l); else leftSave = l; } if (props && slice && slice.broken) props.restore(slice.broken); if (lm?.airport?.terminal?.load) lm.airport.terminal.load(slice && slice.terminal); else terminalSave = (slice && slice.terminal) || null; if (lm && lm.mall) lm.mall.load((slice && slice.mall) || { bag: [] }); else mallSave = (slice && slice.mall) || null; /* שמירה בלי תיק — בלי הקניות של המשחק הקודם */ if (slice && slice.rooms) { if (lm && lm.rooms) lm.rooms.load(slice.rooms); else roomsSave = slice.rooms; } if (lm && lm.inside) lm.inside.load((slice && slice.inside) || { bag: [] }); else insideSave = (slice && slice.inside) || null; },
     snapshot() {
       if (fb) return { ...fb.snapshot(), mode: 'fallback-grid' };
       const c = props.count();

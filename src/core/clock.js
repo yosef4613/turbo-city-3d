@@ -3,10 +3,12 @@
 // scale — דקות משחק לכל שנייה אמיתית (ברירת מחדל 1: יום שלם = 24 דקות אמיתיות).
 // שבת (shared/shabbat.js): השעון לא נכנס לשבת. בשקיעה של יום שישי הוא נעצר ב-17:59 ופולט 'clock:shabbat';
 // מי ששומר על המעבר (keeper — missions/shabbat.js) מציג כרטיס וקורא ל-pass() → מוצאי שבת. בלי שומר — עובר לבד אחרי שנייה.
+// חגים (shared/calendar.js): אותו דבר — מהערב שלפני החג ועד מוצאי החג, וכמה ימים צמודים בבת אחת.
 // set() לשעה שבתוך השבת עובר לזמן המתאים אחריה. set(h, day, true) — בדיוק מה שביקשו (בדיקות וצילומים של בית הכנסת).
 // אירועים: 'clock:hour' {hour, day} · 'clock:phase' {phase, prev} (dawn|day|dusk|night)
 
-import { isShabbat, outOfShabbat, AFTER } from '../shared/shabbat.js';
+import { isShabbat, outOfShabbat, SUNSET } from '../shared/shabbat.js';
+import { calendar } from '../shared/calendar.js';
 
 export function phaseOf(tod) {
   if (tod >= 5 && tod < 7) return 'dawn';
@@ -15,10 +17,12 @@ export function phaseOf(tod) {
   return 'night';
 }
 
-export function createClock(bus, { tod = 17, day = 1, scale = 1 } = {}) {
+export function createClock(bus, { tod = 17, day = 1, scale = 1, today = null, real = null } = {}) {
   // catchUp (סבב 6, r6-flow): true בצעד סימולציה שאחריו יש עוד צעד באותו פריים (מחשב איטי: 2–6 צעדים לפריים).
   // מערכת יכולה לדלג בו על עבודה שרק התמונה צריכה (או על רכבים רחוקים) — בלי להאט את המשחק. בצעדים ידניים (בדיקות) — תמיד false.
   const c = { t: 0, tod, day, scale, frozen: false, catchUp: false, gate: 0, keeper: false };
+  calendar.reset(); // התאריך העברי. today() — התאריך האמיתי (abs), או null בבדיקות; real() — ההגדרה "לפי התאריך של היום"
+  if (real && real() && today) calendar.setReal(true, day, today());
   let lastHour = Math.floor(tod);
   let lastPhase = phaseOf(tod);
 
@@ -45,7 +49,7 @@ export function createClock(bus, { tod = 17, day = 1, scale = 1 } = {}) {
     }
   }
 
-  function pass() { if (c.gate) set(AFTER, c.day + 1); }
+  function pass() { if (c.gate) set(SUNSET, c.day); } // set מעביר אל אחרי כל ימי המנוחה הצמודים
   function set(hours, d = c.day, exact = false) {
     c.tod = ((hours % 24) + 24) % 24;
     c.day = d;
@@ -82,14 +86,21 @@ export function createClock(bus, { tod = 17, day = 1, scale = 1 } = {}) {
       const mm = Math.floor((c.tod - h) * 60);
       return String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
     },
-    save: () => ({ t: c.t, tod: c.tod, day: c.day, scale: c.scale }),
+    save: () => ({ t: c.t, tod: c.tod, day: c.day, scale: c.scale, cal: calendar.save() }),
     load(s) {
       if (!s) return;
       // שמירה פגומה (null / טקסט במקום מספר) — לא מקלקלת את השעון
       const num = (v, d) => (Number.isFinite(v) ? v : d);
       c.t = Math.max(0, num(s.t, c.t));
       c.scale = num(s.scale, 0) > 0 ? s.scale : c.scale;
-      set(num(s.tod, c.tod), Math.max(1, Math.round(num(s.day, c.day))));
+      const d = Math.max(1, Math.round(num(s.day, c.day)));
+      calendar.load(real && s.cal ? { ...s.cal, real: real() } : s.cal, d, today ? today() : null);
+      if (real && real() && !calendar.real && today) calendar.setReal(true, d, today());
+      set(num(s.tod, c.tod), d);
     },
+    /** הלוח לפי התאריך של היום (true) או לפי קצב המשחק (false) */
+    setRealDate(on) { if (!!on === calendar.real) return; calendar.setReal(on, c.day, today ? today() : calendar.absOf(c.day)); set(c.tod); },
+    /** מעבר להכנות של החג הקרוב מהסוג הזה (הטלפון) */
+    jumpToFeast(id) { if (!calendar.jumpTo(id, c.day, c.tod)) return false; set(c.tod); return true; },
   };
 }

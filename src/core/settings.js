@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = {
   timeScale: 1, // דקות משחק לשנייה אמיתית
   interiorCam: 'behind', // r3-interior-cam: בתוך מבנים — 'behind' (רואים את יוסף, מצלמה מאחור) | 'first' (גוף ראשון). C מחליף
   crewChatter: true, // "הצוות מדבר": ריבי, שמואל ושוקי מתקשרים גם בין המשימות (missions/crew_chatter.js)
+  calendar: 'game', // r8-chagim: התאריך העברי — 'game' (מתקדם עם ימי המשחק, משבוע של חג לשבוע של חג) | 'real' (התאריך של היום)
   settingsVersion: 3,
 };
 
