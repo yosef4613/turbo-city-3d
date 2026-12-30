@@ -10,13 +10,13 @@ import { parkedCar } from './growth/yard.js';
 import { GATES, SOUTH } from '../port/plan.js';
 import { BOOTHS, ARM, RUNS, PALLET_X, LIGHT } from '../port/life_sim.js';
 
-const PM = [K.PLAIN, 0, 3, 0], LAMP = [K.LAMP, 0, 3, 0], CONC = [K.CONCRETE, 0, 3, 0], METAL = [K.METAL, 1, 3, 0], GLS = [K.GLASS, 7611, 3.4, 1];
+const PM = [K.PLAIN, 0, 3, 0], LAMP = [K.LAMP, 0, 3, 0], IN = [K.INDOOR, 0, 3, 0], CONC = [K.CONCRETE, 0, 3, 0], METAL = [K.METAL, 1, 3, 0], GLS = [K.GLASS, 7611, 3.4, 1];
 const C = {
   white: col('#eef0ee'), off: col('#d5d9d9'), navy: col('#1b4f82'), blue: col('#1f6fb0'), yellow: col('#f0b818'), black: col('#1d1f21'), steel: col('#8c9298'), dark: col('#33383c'), red: col('#c8312b'), lamp: col('#fff2d6'), cool: col('#f4f8ff'),
   glass: col('#7fb2c4'), wood: col('#a97f4d'), woodD: col('#7d5b35'), green: col('#2f7d5b'), conc: col('#b4afa5'), concD: col('#8f8b83'), wall: col('#d9dcd8'), roof: col('#6f8794'), crate: col('#c39a63'), wrap: col('#b9cdd6'), teal: col('#2a8a94'), orange: col('#e2661a'),
 };
 /** עמודי התאורה: [x, z] — בין גושי המכולות ולאורך הרחוב, מחוץ לכל נתיב */
-export const MASTS = [[1286.7, 2636], [1286.7, 2719], [1286.6, 2803], [1286.6, 2872], [1234, 2801.8], [1234, 2869.8], [1234, 2937.4], [1249.5, 2980.5], [1253, 2606.5], [1253, 2716.8]];
+export const MASTS = [[1286.7, 2636], [1287.1, 2738], [1286.7, 2808.5], [1286.7, 2917], [1235.2, 2801.8], [1235.2, 2869.8], [1235.2, 2937.4], [1249.5, 2980.5], [1253.6, 2606.4], [1253.6, 2682.4]];
 
 /** o: { env, board, y0 — פני הבטון, M, drive, mark, rect, arrow } של portquay.js */
 export function buildPortYard({ env, board, y0, M, drive, rect, arrow }) {
@@ -52,7 +52,8 @@ export function buildPortYard({ env, board, y0, M, drive, rect, arrow }) {
     const { x, z } = b, g = env.geo(x, z, 'walls'), w = 2.5, d = 1.9, t = Y + 0.14;
     g.box(x, Y - 0.1, z, w + 0.5, d + 0.4, 0.24, 0, C.concD, CONC);
     g.box(x, t, z, w, d, 0.95, 0, C.white, PM, { noTop: true }); g.box(x, t + 0.78, z, w + 0.05, d + 0.05, 0.17, 0, C.blue, PM);
-    g.box(x, t + 0.95, z, w - 0.08, d - 0.08, 1.2, 0, C.glass, GLS, { noTop: true, bays: 1.25 }); // החלונות — נדלקים בלילה
+    g.box(x, t + 0.95, z, w - 0.08, d - 0.08, 0.42, 0, col('#5d6f73'), IN, { noTop: true }); g.box(x, t + 1.37, z, w - 0.08, d - 0.08, 0.5, 0, col('#93a19a'), IN, { noTop: true }); g.box(x, t + 1.87, z, w - 0.08, d - 0.08, 0.28, 0, col('#e6d3a4'), IN, { noTop: true }); // החלונות: פנים מואר, גם בלילה
+    for (const [ax, az, aw, ad] of [[0, d / 2 - 0.02, 0.06, 0.05], [w / 2 - 0.02, 0, 0.05, 0.06], [-w / 2 + 0.02, 0.35, 0.05, 0.06]]) g.box(x + ax, t + 0.95, z + az, aw, ad, 1.2, 0, C.white, PM, { noTop: true });
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.box(x + sx * (w / 2 - 0.06), t + 0.95, z + sz * (d / 2 - 0.06), 0.13, 0.13, 1.22, 0, C.white, PM, { noTop: true });
     g.box(x, t + 2.15, z, w + 0.1, d + 0.1, 0.2, 0, C.white, PM, { noTop: true }); g.box(x, t + 2.35, z, w + 0.8, d + 0.6, 0.16, 0, C.navy, PM, { bottom: true, topCol: C.roof });
     for (const s of [-1, 1]) g.box(x + s * (w / 2 + 0.16), t + 2.29, z, 0.18, 1.3, 0.06, 0, C.lamp, LAMP, { bottom: true });
@@ -148,7 +149,7 @@ export function buildPortYard({ env, board, y0, M, drive, rect, arrow }) {
   }
   for (const r of RUNS) for (let z = r.a[2][0] + 5; z < r.b[0][0] - 5; z += 6) vline(1271.5, z, z + 3, 0.12, C.yellow);
   {
-    const xa = 1281.0, xb = 1287.3, z0 = 2657.4, z1 = 2692.6, h = 5.6, bays = 6, g = env.geo(xb, (z0 + z1) / 2, 'walls');
+    const xa = 1281.0, xb = 1287.3, z0 = 2862.2, z1 = 2897.8, h = 5.6, bays = 6, g = env.geo(xb, (z0 + z1) / 2, 'walls');
     for (let i = 0; i <= bays; i++) {
       const z = z0 + ((z1 - z0) * i) / bays;
       g.box(xa, Y, z, 0.26, 0.26, h, 0, C.navy, PM, { noTop: true }); g.beam(xa - 1.4, Y + h + 0.42, z, xb, Y + h - 0.35, z, 0.24, C.navy, PM); solid(xa - 0.15, xa + 0.15, z - 0.15, z + 0.15, h, 'shed' + i);
@@ -161,8 +162,8 @@ export function buildPortYard({ env, board, y0, M, drive, rect, arrow }) {
     plate(cell(1024, 128, (c, W, H) => { c.fillStyle = '#1b4f82'; c.fillRect(0, 0, W, H); rtl(c, 'מחסן 4 · קבלת סחורה', W / 2, H / 2 + 5, 92, '#ffffff', 900, W - 40); }, 768), 6.4, 0.8, xa - 1.6, Y + h + 0.62, (z0 + z1) / 2, -Math.PI / 2, [0.14, 0.95]);
     solid(xb - 0.15, xb + 0.15, z0, z1, h, 'shed-e'); solid(xa + 1.8, xb, z0 - 0.12, z0 + 0.12, h, 'shed-n'); solid(xa + 1.8, xb, z1 - 0.12, z1 + 0.12, h, 'shed-s');
     // מדפים לאורך הקיר, עם ארגזים; שולחן ופח ליד המחסנאי
-    for (const [a, b] of [[2667.2, 2673.4], [2677.8, 2683.6]]) { const zc = (a + b) / 2, L = b - a; for (const y of [0.1, 1.55, 3.0]) { g.box(1286.5, Y + y, zc, 1.1, L, 0.1, 0, C.orange, PM, { bottom: true }); for (let i = 0; i < 4; i++) { const q = (i * 5 + Math.round(y * 3 + a)) % 5; if (q) g.box(1286.5, Y + y + 0.1, a + (L * (i + 0.5)) / 4, 0.85, L / 4 - 0.25, 0.55 + q * 0.14, 0, [C.crate, C.wrap, C.off, C.teal, C.crate][q], PM); } } for (const z of [a, zc, b]) g.box(1285.98, Y, z, 0.09, 0.09, 4.3, 0, C.blue, PM); solid(1285.9, 1287.2, a, b, 4.3, 'rack' + Math.round(a)); }
-    if (env.spots) for (const z of [2663, 2675, 2687]) env.spots.push([xa + 1.5, z, 16, 0xf4f8ff, 0.8, LAMP_LED, 5.2]);
+    for (const [a, b] of [[2873.6, 2879.4], [2881, 2886.8]]) { const zc = (a + b) / 2, L = b - a; for (const y of [0.1, 1.55, 3.0]) { g.box(1286.5, Y + y, zc, 1.1, L, 0.1, 0, C.orange, PM, { bottom: true }); for (let i = 0; i < 4; i++) { const q = (i * 7 + Math.round(y * 4 + a) * 3 + i * i) % 5; if (q) g.box(1286.5, Y + y + 0.1, a + (L * (i + 0.5)) / 4, 0.85, L / 4 - 0.25, 0.55 + q * 0.14, 0, [C.crate, C.wrap, C.off, C.teal, C.crate][q], PM); } } for (const z of [a, zc, b]) g.box(1285.98, Y, z, 0.09, 0.09, 4.3, 0, C.blue, PM); solid(1285.9, 1287.2, a, b, 4.3, 'rack' + Math.round(a)); }
+    if (env.spots) for (const z of [2868, 2880, 2892]) env.spots.push([xa + 1.5, z, 16, 0xf4f8ff, 0.8, LAMP_LED, 5.2]);
   }
 
   // ---------- עמודי תאורה גבוהים: 27 מ', כתר עם שישה זרקורים ----------

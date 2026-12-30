@@ -18,9 +18,13 @@ export function lens() {
   return b.build('gate-lens');
 }
 export function beacon() { const b = mk(); b.flat = true; b.cyl(0, 0, 0, 0.1, 0.17, 'y', '#ffb02e', 6); return b.build('beacon'); }
-export function clipboard() { const b = mk(); b.flat = true; b.quad([-0.13, -0.05, 0.05], [0.13, -0.05, 0.05], [0.13, 0.03, -0.2], [-0.13, 0.03, -0.2], '#f3f4f0'); b.quad([-0.14, 0.022, -0.21], [0.14, 0.022, -0.21], [0.14, -0.062, 0.06], [-0.14, -0.062, 0.06], '#7d5b35'); b.box(-0.05, 0.05, 0.02, 0.045, -0.2, -0.17, C.steel); return b.build('clip'); }
-/** חבל קשירה: 1 מ' לאורך ‎+Z */
-export function rope() { const b = mk(); b.flat = true; b.beam([0, 0, 0], [0, 0, 1], 0.1, 0.1, '#8a7f63'); return b.build('rope'); }
+export function clipboard() { const b = mk(); b.flat = true; b.quad([-0.14, -0.08, 0.05], [0.14, -0.08, 0.05], [0.14, 0.2, -0.12], [-0.14, 0.2, -0.12], '#f3f4f0'); b.quad([-0.16, 0.215, -0.135], [0.16, 0.215, -0.135], [0.16, -0.1, 0.055], [-0.16, -0.1, 0.055], '#6e4d2c'); b.box(-0.05, 0.05, 0.18, 0.225, -0.13, -0.1, C.steel); return b.build('clip'); }
+/** חבל קשירה תלוי: מ-(0,0,0) ל-(0,0,1), והשקע ‎-1 באמצע. המטריצה (life.js) מותחת את Z מהאונייה לעמוד ואת Y לפי השקע — מופע אחד לחבל */
+export function rope() {
+  const b = mk(), n = 7, P = (i, x, y) => { const t = i / n; return [x, y - Math.sin(t * Math.PI), t]; }; b.flat = true;
+  for (let i = 0; i < n; i++) { const w = 0.05, h = 0.09; b.quad(P(i, -w, h), P(i + 1, -w, h), P(i + 1, w, h), P(i, w, h), '#93876a'); b.quad(P(i, w, 0), P(i, w, h), P(i + 1, w, h), P(i + 1, w, 0), '#7d7259'); b.quad(P(i, -w, h), P(i, -w, 0), P(i + 1, -w, 0), P(i + 1, -w, h), '#7d7259'); b.quad(P(i, w, 0), P(i + 1, w, 0), P(i + 1, -w, 0), P(i, -w, 0), '#5a5240'); }
+  return b.build('rope');
+}
 
 /** משטח עץ וסחורה (1.2 × 1.0, גובה 1.04): 0 ארגזי עץ, 1 עטוף ניילון, 2 חביות */
 export function pallet(kind) {
@@ -36,6 +40,7 @@ export function pallet(kind) {
 /** גוף המלגזה, עם הנהג. ראשית: מתחת לסרן הקדמי; הזנב עד z=1.95 */
 export function truckBody() {
   const b = mk(), Y = C.yellow, D = C.dark;
+  b.flat = true; b.quad([-0.62, 0.012, 2.0], [0.62, 0.012, 2.0], [0.62, 0.012, -0.6], [-0.62, 0.012, -0.6], '#68645d'); b.quad([-0.5, 0.02, 1.85], [0.5, 0.02, 1.85], [0.5, 0.02, -0.45], [-0.5, 0.02, -0.45], '#4a4743'); b.flat = false; // צל מגע
   b.box(-0.5, 0.5, 0.16, 0.56, -0.38, 1.4, Y, { ao: 0.7 });
   b.box(-0.55, 0.55, 0.52, 0.6, -0.42, 0.62, D);
   b.box(-0.5, 0.5, 0.56, 1.0, 0.52, 1.36, Y, { tzf: 0.05 }); // מכסה המנוע

@@ -600,10 +600,9 @@ export function* buildLandmarksSteps(world, env) {
     for (const s of [-3.6, 3.6]) { const ya = y0 + H + 2.1; for (const h of [0.55, 1.1]) bm(P(s, -b0 - 3, ya + h), P(s, b0 + 46, ya + h), 0.09, yl); for (let i = 0; i < 6; i++) bx(s, -b0 - 3 + i * 12.8, ya, 0.1, 0.1, 1.1, yl, par, { noTop: true }); }
     // זרקורים על הקורה הנמוכה, אל הנתיבים
     for (const s of [-5.5, 5.5]) bx(s, -b0 + 0.7, y0 + 11.2, 1.1, 0.4, 0.4, cool, lamp, { bottom: true });
-    // המספר: על הקורה הנמוכה, אל החצר ואל המים
-    const cell = board && board.cell(512, 176, (q, W, h) => { q.fillStyle = '#F1F1EE'; q.fillRect(0, 0, W, h); q.fillStyle = '#1D1F21'; q.direction = 'rtl'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `900 124px ${FONT}`; q.fillText('עגורן ' + no, W / 2, h / 2 + 8); }, 512);
-    if (cell) for (const s of [-1, 1]) { const q = P(0, s * (b0 + 0.56), y0 + 13); board.add(cell, new THREE.PlaneGeometry(6.6, 2.27), q[0], q[1], q[2], Math.atan2(nx * s, nz * s), [0.12, 0.8]); }
-    if (cell) bx(0, -b0, y0 + 11.9, 6.8, 1.08, 2.25, c, par); if (cell) bx(0, b0, y0 + 11.9, 6.8, 1.08, 2.25, c, par);
+    // המספר על בית המכונות: אל החצר, ולשני הצדדים לאורך הרציף
+    const cell = board && board.cell(512, 176, (q, W, h) => { q.fillStyle = '#F1F1EE'; q.fillRect(0, 0, W, h); q.fillStyle = '#1D1F21'; q.direction = 'rtl'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `900 132px ${FONT}`; q.fillText('עגורן ' + no, W / 2, h / 2 + 8); }, 512);
+    if (cell) for (const [a, b, dx, dz] of [[0, -b0 - 12.45, -nx, -nz], [-3.55, -b0 - 8.2, -ux, -uz], [3.55, -b0 - 8.2, ux, uz]]) { const q = P(a, b, y0 + H + 3.75); board.add(cell, new THREE.PlaneGeometry(6.4, 2.2), q[0], q[1], q[2], Math.atan2(dx, dz), [0.12, 0.8]); }
   }
   function crane(g, x, z, ux, uz, nx, nz, colr, y0) {
     const c = col(colr), w = col('#F1F1EE'), par = [K.PLAIN, 0, 3, 0];

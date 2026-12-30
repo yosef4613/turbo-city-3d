@@ -99,7 +99,7 @@ export function createLife({ ctx, group, sim: port, road, groundAt }) {
 
   function makeMen() {
     sim.step(0, null, 0, true); // המכוונים מצטרפים כשעגורני הרציף ידועים
-    for (const m of sim.men) { m.L = look(m.k, m.role); m.y = Y + (m.role === 'fuel' ? 0.18 : m.role === 'guard' ? 0 : 0); m.hidden = false; }
+    for (const m of sim.men) { m.L = look(m.k, m.role); m.y = Y + (m.role === 'fuel' ? 0.18 : 0); m.hidden = false; }
     st.men = createStanders(sim.men, 'port-men');
     st.men.group.visible = false; group.add(st.men.group);
   }
@@ -124,20 +124,22 @@ export function createLife({ ctx, group, sim: port, road, groundAt }) {
     (K) => { sh.mast = lit(K, M.truckMast()); sh.forks = lit(K, M.truckForks()); sh.clip = lit(K, M.clipboard()); sh.rope = lit(K, M.rope()); },
     (K) => { sh.pal = [0, 1, 2].map((k) => lit(K, M.pallet(k))); },
   ];
-  const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3(), v3 = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
+  const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0);
   let built = 0, time = 0, cam = null;
   const seen = (x, z, r = SEE) => (x - cam.x) ** 2 + (z - cam.z) ** 2 < r * r;
+  let KK = null, n = 0;
+  const put = (id, x, y, z, h, col) => { KK.put(id, x, y, z, h, col); n++; };
   const extra = {
     active: () => false, // לא מעיר את הציור של הנמל לבד: כשהנמל מצויר — גם אנחנו
     draw(K) {
       if (!st.awake || !cam) return;
       if (built < steps.length) { steps[built++](K); return; }
-      st.draws++; let n = 0;
-      const put = (id, x, y, z, h, col) => { K.put(id, x, y, z, h, col); n++; };
+      st.draws++; KK = K; n = 0;
       for (const q of sim.gates) {
         const g = q.g; if (!seen(g.x, g.z)) continue;
         const a = q.a * q.a * (3 - 2 * q.a);
         m4.compose(p3.set(g.x, Y + ARM.y, ARM.z(g)), q4.setFromAxisAngle(X, -a * 1.46), s3.set(1, 1, ARM.len(g))); K.F.put(sh.arm, m4, WHITE); n++;
+        if (!seen(g.x, g.z, 160)) continue;
         const lx0 = g.x - g.dir * 0.165, z = ARM.z(g) - LIGHT.dz, go = q.a > 0.8;
         put(sh.lens, lx0, Y + LIGHT.y + 0.19, z, 0, go ? OFF : RED); put(sh.lens, lx0, Y + LIGHT.y - 0.19, z, 0, go ? GREEN : OFF);
       }
@@ -147,7 +149,7 @@ export function createLife({ ctx, group, sim: port, road, groundAt }) {
           put(sh.body, f.x, Y, f.z, f.h); put(sh.mast, f.x, Y + f.fork * 0.5, f.z, f.h); put(sh.forks, f.x, Y + f.fork, f.z, f.h);
           if ((time + f.i * 0.3) % 0.9 < 0.45) put(sh.beacon, f.x - Math.sin(f.h) * 1.0 + Math.cos(f.h) * 0.3, Y + 2.15, f.z + Math.cos(f.h) * 1.0 + Math.sin(f.h) * 0.3, f.h);
         }
-        for (const p of f.pals) if (seen(p.x, p.z, 200)) put(sh.pal[p.kind], p.x, Y + p.y, p.z, p.h);
+        for (const p of f.pals) if (seen(p.x, p.z, p === f.pal ? SEE : 130)) put(sh.pal[p.kind], p.x, Y + p.y, p.z, p.h);
       }
       // מהבהבים: גוררים בתנועה, ומנופי חצר שנוסעים
       for (const t of port.S.tractors) if (t.v > 0.3 && (time + t.i * 0.37) % 0.9 < 0.45 && seen(t.x, t.z, 220)) { const c = Math.cos(t.h), s = Math.sin(t.h); put(sh.beacon, t.x - 0.5 * c + 2.7 * s, t.gy + 3.27, t.z - 0.5 * s - 2.7 * c, t.h); }
@@ -155,12 +157,9 @@ export function createLife({ ctx, group, sim: port, road, groundAt }) {
       for (const m of sim.men) if (m.clip && m.pose === 3 && seen(m.x, m.z, 60)) put(sh.clip, m.x + Math.sin(m.yaw) * 0.44, m.y + 1.07 * m.L.h / 1.75, m.z + Math.cos(m.yaw) * 0.44, -m.yaw + Math.PI);
       for (const o of moored) {
         const s = o.sh, L = o.L; if (s.t < 5 || s.t > s.phases[s.ph].t - 7 || !seen(s.x, s.z, 330)) continue;
-        for (let i = 0; i < 36; i += 6) {
-          let ax = L[i], ay = L[i + 1], az = L[i + 2]; const N = seen(L[i + 3], L[i + 5], 110) ? 4 : 2, sag = 0.25 + Math.abs(L[i + 5] - L[i + 2]) * 0.03;
-          for (let k = 1; k <= N; k++) {
-            const t = k / N, x = L[i] + (L[i + 3] - L[i]) * t, z = L[i + 2] + (L[i + 5] - L[i + 2]) * t, y = L[i + 1] + (L[i + 4] - L[i + 1]) * t - Math.sin(t * Math.PI) * sag;
-            v3.set(x - ax, y - ay, z - az); const l = v3.length(); q4.setFromUnitVectors(Z, v3.divideScalar(l)); K.F.put(sh.rope, m4.compose(p3.set(ax, ay, az), q4, s3.set(1, 1, l)), WHITE); n++; ax = x; ay = y; az = z;
-          }
+        for (let i = 0; i < 36; i += 6) { // Z — מהאונייה לעמוד, Y — השקע, X — הרוחב
+          const x = L[i + 3] - L[i], y = L[i + 4] - L[i + 1], z = L[i + 5] - L[i + 2], h = Math.hypot(x, z), sag = 0.45 + h * 0.03;
+          m4.set(z / h, 0, x, L[i], 0, sag, y, L[i + 1], -x / h, 0, z, L[i + 2], 0, 0, 0, 1); K.F.put(sh.rope, m4, WHITE); n++;
         }
       }
       st.puts = n;
