@@ -14,8 +14,8 @@ const SKIP = /^city-(walls|ground|prez|detail|shadow)/;
 const SPREAD = /^(brands-signs|city-signs)$/;
 const PAD = 1.5; // מ' סביב הרשת
 const MOVERS = /^(traffic|transit|airport)/, MOVER_TRI = 700, MAX_INST = 24;
-// r8-fast: עומדים במקום, אבל בקבוצות של מערכות אחרות: המוסך הישן, דוכני הדיג, מקומות של הסיפור, המזחים, והסירות הרחוקות של המרינה
-const STILL = /^(growth|fish-stand-|spot-|world)/, STILL_MESH = /^(growth-(walls|signs)-|piers-breakwater$|marina-far$)/;
+// r8-fast: עומדים במקום, אבל בקבוצות של מערכות אחרות: המוסך הישן, דוכני הדיג, מקומות של הסיפור, המזחים, והסירות של המרינה
+const STILL = /^(growth|fish-stand-|spot-|world)/, STILL_MESH = /^(growth-(walls|signs)-|piers-breakwater$|marina-(far|boats)$)/;
 
 export function createStaticCull({ root, occ, defer = null }) {
   const list = [], spread = [], movers = [], seen = new WeakSet(), queue = [];
