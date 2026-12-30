@@ -380,14 +380,14 @@ export function buildGlow(glows, info) {
     }
   }
   if (info && info.kind !== 'boat') {
-    const L = info.len, W = info.w;
+    const L = info.len, W = info.w, bike = info.form === 'bike'; // bike — הצל והאלומה לא נוטים איתו (materials.js · onRoad)
     // צל מגע (ראשון — מתחת לאלומות): הרכב "יושב" על הכביש גם ב-low ובצל
-    for (const [cx, cy] of quad) { P.push(0, 0.03, 0); CR.push(cx, cy); G.push(0); SZ.push(1); CL.push(0, 0, 0); FL.push(3); DR.push(W * (info.form === 'bike' ? 0.42 : 0.62), L * 0.545, 0); }
+    for (const [cx, cy] of quad) { P.push(0, 0.03, 0); CR.push(cx, cy); G.push(0); SZ.push(1); CL.push(0, 0, 0); FL.push(bike ? 4 : 3); DR.push(W * (info.form === 'bike' ? 0.42 : 0.62), L * 0.545, 0); }
     col.set(lamp || '#fff0d8');
     const len = info.kind === 'car' ? 16 : 18;
     for (const sx of [-0.28, 0.28]) {
       for (const [cx, cy] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) {
-        P.push(sx * W, 0.03, -L / 2 - 0.3); CR.push(cx, cy); G.push(LG.head); SZ.push(W * 0.55); CL.push(col.r, col.g, col.b); FL.push(1); DR.push(sx * 1.5, 0, -len);
+        P.push(sx * W, 0.03, -L / 2 - 0.3); CR.push(cx, cy); G.push(LG.head); SZ.push(W * 0.55); CL.push(col.r, col.g, col.b); FL.push(bike ? 1.25 : 1); DR.push(sx * 1.5, 0, -len);
       }
     }
   }

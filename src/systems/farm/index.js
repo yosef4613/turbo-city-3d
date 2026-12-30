@@ -364,6 +364,7 @@ export default function create() {
       }
       if (tool.vid && !tool.down) { /* הכלי נשאר על הטרקטור */ }
       if (W) { stepHand(dt); return; }
+      if (!P.foot && dist <= 6 && Math.abs(P.kmh || 0) < 4 && !busyUi() && plotAt(P.u, P.v, 3)) { prompt({ keys: ['E'], text: 'לרדת מהרכב כדי לעבוד בשדה', sub: 'או עם הטרקטור שבחצר', small: true }); return; }
       if (!P.foot || dist > 6) { if (promptOn) prompt(null); return; }
       if (tick % 6 === 0 || ctx.input.pressed('action')) {
         const b = busyUi(); target = b ? null : findTarget();

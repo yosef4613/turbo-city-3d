@@ -1,5 +1,5 @@
 /* מצב צילום (photo.js) */
-.tcui.photoing > .fpsm, .tcui.photoing .kbar, .tcui.photoing .subs, .tcui.photoing .lbox { display: none !important; }
+.tcui.photoing > .fpsm, .tcui.photoing .kline, .tcui.photoing .subs, .tcui.photoing .lbox { display: none !important; }
 .tcui .pm { position: absolute; inset: 0; pointer-events: auto; }
 .tcui .pm-frame { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .tcui .pm-frame:active { cursor: grabbing; }

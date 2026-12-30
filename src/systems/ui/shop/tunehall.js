@@ -59,7 +59,7 @@ export function createTuneHall(U, ctx) {
     stage.addEventListener('pointerdown', (e) => { if (e.target === E.big) { drag = e.clientX; stage.setPointerCapture(e.pointerId); } }); stage.addEventListener('pointermove', (e) => { if (drag != null && photo) { photo.nudge((e.clientX - drag) * 0.011); drag = e.clientX; } }); for (const t of ['pointerup', 'pointercancel']) stage.addEventListener(t, () => { drag = null; });
     root.replaceChildren(
       h('header', null, h('div', { class: 'tt' }, h('small', { text: 'המוסך של טורבו' }), h('h2', { text: S.V.car ? 'שדרוגים: ' + S.V.car.name : 'שדרוגים' })), E.cash, btn('ch-exit', () => close(), key('E'), 'לצאת')),
-      E.chips, h('div', { class: 'ch-body' }, E.list, h('aside', null, stage, E.colors, E.info, E.msg, h('div', { class: 'th-acts' }, E.add, E.buy))),
+      E.chips, h('div', { class: 'ch-in' }, E.list, h('aside', null, stage, E.colors, E.info, E.msg, h('div', { class: 'th-acts' }, E.add, E.buy))),
       h('footer', null, h('span', null, key('▲▼◀▶'), ' לראות על הרכב'), h('span', null, key('F'), ' להזמנה'), h('span', null, key('רווח'), ' להתקין'), h('span', null, key('B'), ' לפני / אחרי'), h('span', null, key('Q'), key('R'), ' לשונית')));
     root.classList.add('on'); U.rootEl.classList.add('hall'); U.api('render', 'hideWorld', true);
     seen = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((q) => { for (const e of q) { const c = e.target._c; if (!c) continue; c.cv.dataset.seen = e.isIntersecting ? '1' : ''; if (e.isIntersecting) shoot(c); } }, { root: E.list, rootMargin: '200px 0px' });

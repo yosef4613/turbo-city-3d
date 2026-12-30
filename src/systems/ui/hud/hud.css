@@ -51,6 +51,7 @@
   color: var(--tc-ink); text-shadow: var(--ui-num-shadow);
   transition: color 450ms var(--tc-ease);
 }
+.tcui .w-money .amt.long { font-size: 24px; }
 .tcui .w-money .amt.up { color: var(--tc-ok); transition-duration: 80ms; }
 .tcui .w-money .amt.down { color: var(--tc-red); transition-duration: 80ms; }
 .tcui .w-flash { position: absolute; inset: -12px -14px -6px; border-radius: var(--ui-card-r) var(--ui-card-r) 8px 8px; opacity: 0; pointer-events: none; }

@@ -1574,7 +1574,7 @@ export default function create() {
           let dh = v.heading - v._lh;
           dh = Math.atan2(Math.sin(dh), Math.cos(dh));
           v._lh = v.heading; v._lt = simT;
-          const tgt = v.destroyed ? 0 : Math.max(-0.65, Math.min(0.65, Math.atan((v.speed * dh) / dts / 9.81)));
+          const tgt = v.destroyed ? 0 : Math.max(-0.82, Math.min(0.82, Math.atan((v.speed * dh) / dts / 9.81)));
           v._lean += (tgt - v._lean) * Math.min(1, dts * 8);
         }
         _qL.setFromAxisAngle(Z_AX, LEAN_SIGN * v._lean);
