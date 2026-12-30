@@ -129,7 +129,8 @@ export function createTiles({ onTile, log = () => {} }) {
     if (o.ahead) { const [a2, b2, c2, d2] = vis(cam, L, o.ahead); for (let i = a2; i <= c2; i++) for (let j = b2; j <= d2; j++) { const k = key(L, i, j, n), e = bmp.get(k); if (e) e.t = ++clock; else need(k, L, i, j, n, 4); } }
     cam.miss = miss;
     // חסרות: קודם כיסוי מיידי מהרמה הדחוסה הקרובה מלמטה (פענוח של כמה מ"ש), ואז החדות
-    if (miss) for (let q = KEEP.length - 1; q >= 0; q--) {
+    // רק כשרוב המסך חסר: כשהזיכרון כמעט מלא (אחרי כל ההכנה) הכיסוי והחדות דחקו זה את זה בלי סוף
+    if (miss > k0) for (let q = KEEP.length - 1; q >= 0; q--) {
       if (KEEP[q] >= L) continue;
       const [e, f, u, v] = vis(cam, KEEP[q]); if ((u - e + 1) * (v - f + 1) > 12) continue;
       for (let i = e; i <= u; i++) for (let j = f; j <= v; j++) { const k = key(KEEP[q], i, j, n); if (blob.has(k)) need(k, KEEP[q], i, j, n, 0.5); }
@@ -146,7 +147,6 @@ export function createTiles({ onTile, log = () => {} }) {
       const l = LEVELS[q], [e, f, u, v] = q === li ? [a, b, c, d] : vis(cam, l), z = T / l, m = G / l;
       for (let i = e; i <= u; i++) for (let j = f; j <= v; j++) {
         const t = bmp.get(key(l, i, j, n)); if (!t) continue;
-        if (q < li) t.t = ++clock;
         g.drawImage(t.b, reg[0] + i * z - m, reg[1] + j * z - m, z + 2 * m, z + 2 * m);
         if (++cnt % 3 === 0) yield;
       }
