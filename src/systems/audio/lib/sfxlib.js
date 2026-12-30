@@ -13,6 +13,7 @@
 /* TCSFXLIB — המתכונים של כל הצלילים. אותו קוד בדיוק נטען בדף התוכנית (Sound_plan.html), כדי שהבעלים ישמע לפני הבנייה.
    צליל קצר: ONE[שם](c, out, t, p) → זמן הסוף. צליל מתמשך: LOOP[שם](c, out, p) → {set(p,t), stop(t)}. ‏p.v — עוצמה (ברירת מחדל 1). */
 import { kr } from './krate.js';
+import { railSfx } from './rail_sfx.js'; // r7-trains
 const TCSFXLIB=(function(){
  const R=Math.random,NB=new WeakMap(),rr=(a,b)=>a+R()*(b-a),mtof=m=>440*Math.pow(2,(m-69)/12);
  function bufs(c){let b=NB.get(c);if(b)return b;const n=Math.floor(c.sampleRate*3),mk=()=>c.createBuffer(1,n,c.sampleRate),w=mk(),p=mk(),br=mk(),wd=w.getChannelData(0),pd=p.getChannelData(0),bd=br.getChannelData(0);
@@ -149,6 +150,7 @@ const TCSFXLIB=(function(){
   let b0=0,b1=0,b2=0,l=0;for(let i=0;i<n;i++){const x=R()*2-1;wd[i]=x;b0=.99765*b0+x*.099;b1=.963*b1+x*.2965;b2=.57*b2+x*1.0526;pd[i]=(b0+b1+b2+x*.1848)*.16;l=(l+.02*x)/1.02;bd[i]=l*3.5;if((i&16383)===16383){await pause();if(NB.get(c))return NB.get(c)}}
   const F=Math.floor(c.sampleRate*.02);for(const d of [wd,pd,bd])for(let i=0;i<F;i++){const a=i/F;d[n-F+i]=d[n-F+i]*(1-a)+d[i]*a}
   if(NB.get(c))return NB.get(c);const b={white:w,pink:p,brown:br};NB.set(c,b);return b}
+ {const Q=railSfx({noise,osc,filt,gn,env,lfo,bell,stopAll,V,rr});Object.assign(ONE,Q.ONE);Object.assign(LOOP,Q.LOOP)}
  return{ONE,LOOP,bufs,warmBufs,mtof,engineParams}})();
 /*@@SFXLIB-END*/
 

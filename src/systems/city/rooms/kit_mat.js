@@ -120,6 +120,7 @@ const FB = /* glsl */`
   // הפסקת חשמל: בחדרים שברשימה האור כבר חזר (R.power(true, 'חדר'))
   float pw = uPow; if (uLitN > 0) { vec2 q = vLoc.xz + nn.xz * 0.12; for (int i = 0; i < 16; i++) { if (i >= uLitN) break; vec4 r = uLit[i]; if (q.x > r.x && q.x < r.z && q.y > r.y && q.y < r.w) pw = 1.0; } }
   if ((kd > 0.5 && kd < 1.5) || kd > 4.5) {
+    if (uViewN < -0.5) discard; // העיר עצמה כבר מצוירת מאחור (render · drawLive)
     vec3 o; bool real = cityView(V, o); if (!real) o = outdoors(V) * 0.72;
     float gl = (1.0 - smoothstep(0.0, 0.35, abs(fract((vLoc.x + vLoc.z) * 0.22 + vLoc.y * 0.12) - 0.5))) * 0.05;
     diffuseColor.rgb = o + gl * uDay * step(kd, 1.5) * (real ? 0.3 : 0.72);
@@ -182,7 +183,7 @@ export function createRoomMaterial(U, S) {
     sh.vertexShader = sh.vertexShader.replace('#include <color_pars_vertex>', '').replace('#include <color_vertex>', '');
     patchOccluder(sh);
   };
-  mat.customProgramCacheKey = () => 'rooms-9' + OCC_KEY;
+  mat.customProgramCacheKey = () => 'rooms-10' + OCC_KEY;
   return mat;
 }
 void OCC_UNIFORMS;

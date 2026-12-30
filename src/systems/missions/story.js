@@ -11,10 +11,13 @@ export const ROLES = {
   race_car: { types: ['race_car', 'sport'], name: 'מכונית המירוץ', color: 0xf2a33a },
   ambulance: { types: ['ambulance', 'VS-AM-01'], name: 'האמבולנס', color: 0xffffff },
   apron: { types: ['maint', 'servicevan', 'pickup'], name: 'כלי הרחבה', color: 0xf2b01e },   // שירותי קרקע (jobs/ground.js) — במקומו מצויר הכלי האמיתי
+  port_semi: { types: ['semi', 'conttruck'], name: 'ראש התורן', color: 0x1f5fa8 },   // הובלה כבדה בנמל
+  port_truck: { types: ['conttruck', 'truck'], name: 'משאית המכולות', color: 0x1f5fa8 },   // משמרות בנמל (jobs/port.js)
   boat_motor: { types: ['boat_motor', 'motor', 'motorboat', 'boat'], name: 'הדולפין', boat: true, color: 0xf4f4f0 },
   speedboat_mm: { types: ['speedboat_mm', 'motorboat', 'motor', 'boat'], name: 'הסירה של מגה־מוטורס', boat: true, color: 0x151515, custom: { stripe: '#c8202a', gel: '#17191d' } },
   shuki_coupe: { types: ['shuki_coupe', 'sport'], name: 'הקופה של שוקי', color: 0xe6402e },
   old_coupe: { types: ['muscle', 'sport'], name: 'הקופה של זאב', color: 0x1f5fa8 }, // m06: חיכתה עשרים שנה מתחת לכיסוי
+  taxi_one: { types: ['oldtaxi', 'taxi'], name: 'מונית 1', color: 0xa8925e }, // סיפור הצד "הרכב באסם"
   grey_sedan: { types: ['grey_sedan', 'sedan'], name: 'הרכב האפור', color: 0x8a8f96 },
   mm_truck: { types: ['mm_truck', 'truck'], name: 'המשאית של מגה־מוטורס', color: 0x1f56b8, livery: 'mega_motors' },
   gideon_gt: { types: ['gideon_gt', 'wedge', 'sport'], name: 'המכונית של גדעון', color: 0x111111 },
@@ -27,6 +30,12 @@ export const ROLES = {
   // m24: הג׳יפ של הדייגים באי ("המפתחות בפנים") — מחכה ליד נמל הדייגים, ובו רודפים אחרי גדעון מהמגדלור
   police_block: { types: ['police', 'sedan'], name: 'ניידת במחסום' },
   works_truck: { types: ['truck'], name: 'משאית עבודות', color: 0xf2a33a }, // m28: "עבודות בגשר, נתיב אחד"
+  // סיפורי הצד (sidestories/act_side_b.js)
+  zevulun_truck: { types: ['truck'], name: 'המשאית של זבולון', color: 0x2f5f93 }, // z_truck
+  bus5: { types: ['bus'], name: 'האוטובוס של קו 5', color: 0x2f6fb0 },
+  gemach_van: { types: ['minivan', 'van'], name: 'הרכב של הגמ"ח', color: 0x5f7f9a },
+  yosef_own: { types: ['hatch', 'sedan'], name: 'הרכב הצהוב שלך', color: 0xffc828 }, // גמ"ח הרכבים: יוסף נותן את הרכב שלו, לא את הגרר
+  gideon_red: { types: ['luxury', 'sedan'], name: 'הרכב האדום של גדעון', color: 0xc8102e, livery: 'mega_motors' },
   island_jeep: { types: ['island_jeep', 'jeep', 'suv'], name: 'הג׳יפ של הנמל', color: 0x4f6b3a },
 };
 

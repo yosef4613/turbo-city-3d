@@ -92,6 +92,7 @@ export function createWraps({ ctx }) {
     if (!grp) return false;
     const shell = grp.children.find((o) => o.isMesh && o.geometry && o.geometry.attributes.position);
     if (!shell) return false;
+    if (grp.userData.noWrap) return false; // (r5-careers) רכב עם מראה משלו — משאית האשפה של העירייה (careers/cityworks.js)
     if (!shell.geometry.boundingBox) shell.geometry.computeBoundingBox();
     const h = hash(Number(String(v.id).replace(/\D/g, '')) || String(v.id).length * 977);
     let big = null, small = null, brand = null;
@@ -130,7 +131,7 @@ export function createWraps({ ctx }) {
       }
       cand.sort((a, b) => a.d - b.d);
       const want = new Set(cand.slice(0, MAX).map((c) => c.v.id));
-      for (const vid of [...on.keys()]) { const o = on.get(vid); if (!want.has(vid) || !o.grp.parent) detach(vid); }
+      for (const vid of [...on.keys()]) { const o = on.get(vid); if (!want.has(vid) || !o.grp.parent || o.grp.userData.noWrap) detach(vid); }
       if (want.size && !init()) return;
       for (const c of cand.slice(0, MAX)) if (!on.has(c.v.id)) attach(c.v);
       stats = { buses: 0, trucks: 0, taxis: 0 };

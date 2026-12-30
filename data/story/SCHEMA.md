@@ -42,6 +42,7 @@
 {
   "id": "m04", "chapter": 1, "order": 4, "name": "גרירה בכביש הטבעתי", "giver": "mordechai",
   "summary": "…",
+  "brief": {"where": "השוק", "vehicles": ["כל רכב"], "keys": [["Q", "מבט לאחור"]]},   // רשות: כרטיס המשימה, כשהשלבים מספרים דבר לא נכון (רכב שעוד לא נבנה, יעד שרק באמצע)
   "start": { "after": ["m03"], "delay": 30, "at": "garage_turbo", "time": "morning", "weather": "storm", "requireMoney": 1000 },
   "intro": { "kind": "call", "lines": [ … ] },
   "steps": [ …שלבים… ],

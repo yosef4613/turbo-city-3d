@@ -19,7 +19,7 @@ ok('תנאים', condOk(['a', '!b', 'who=boy', 'who!=man', '@done:m1', '@now:nig
 const chars = new Set(J('data/story/characters.json').characters.map((c) => c.id));
 const looks = J('data/story/npc_looks.json').characters;
 const dir = 'data/story/side';
-const seen = new Map(), storyIds = new Set();
+const casts = new Map(), seen = new Map(), storyIds = new Set();
 const files = fs.readdirSync(path.join(ROOT, dir)).filter((f) => f.endsWith('.json')).sort();
 for (const f of files) {
   let j; try { j = J(dir + '/' + f); } catch (e) { ok(`${f}: JSON תקין`, false, e.message); continue; }
@@ -32,6 +32,8 @@ for (const f of files) {
     for (const [id, c] of Object.entries(raw.cast || {})) {
       ok(T(`דמות ${id}`), id.startsWith('ss_') && c.name && c.voice && c.style && (c.voiceOnly ? !c.look : !!c.look), 'צריך name, voice, style, ו-look (או voiceOnly)');
     }
+    // אותו מזהה בשני קבצים = אותו אדם: ההגדרה חייבת להיות זהה (הראשון שנטען קובע לכולם)
+    for (const [id, c] of Object.entries(raw.cast || {})) { const j2 = JSON.stringify(c), had = casts.get(id); ok(T(`דמות ${id} זהה בכל הסיפורים`), !had || had[1] === j2, had && 'מוגדרת אחרת ב-' + had[0]); if (!had) casts.set(id, [raw.id, j2]); }
     const seesNpc = (id) => !!((raw.cast || {})[id] || {}).look || !!looks[id];
     const flags = new Set(), used = [], choices = [];
     const walk = (o, k) => {

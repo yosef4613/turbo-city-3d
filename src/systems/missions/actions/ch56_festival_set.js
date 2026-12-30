@@ -210,7 +210,9 @@ function make(E) {
       const W = [0.36, 0.23, 0.115], W2 = [0.24, 0.16, 0.085];
       disc(1938, 1719, 14, [0.5, 0.35, 0.19]); disc(1935, 1708, 9, W2); disc(1935, 1730, 9, W2);
       for (const [x, z] of [[1943, 1697], [1960, 1697], [1976, 1697], [1991, 1697], [1953, 1743], [1965, 1743], [1977, 1743], [1991, 1743]]) disc(x, z, 13, W);
-      disc(1917, 1729, 8.5, W); disc(1917, 1710, 7, W2); disc(1978, 1720, 12, W); // ומאחורי הבמה — הפריקה disc(1945, 1707, 11, W); disc(1945, 1731, 11, W);
+      disc(1917, 1729, 8.5, W); disc(1917, 1710, 7, W2); disc(1978, 1720, 12, W);
+      // ומאחורי הבמה — הפריקה
+      disc(1945, 1707, 11, W); disc(1945, 1731, 11, W);
       for (const [x, z] of stalls) disc(x, z + (z < SQ.cz ? 2.4 : -2.4), 4.2, [0.4, 0.24, 0.1]);
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       poolM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false });

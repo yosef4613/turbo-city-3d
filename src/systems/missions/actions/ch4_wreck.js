@@ -4,6 +4,7 @@
 //     סצנה בשכבה משלה (כמו חדרי הפנים), כך שבצלילה מציירים רק אותה
 //   · עזרים לסירות: מצופים מתנדנדים, צוללנים בסירה, מנוף קטן, דולפין, רסס
 // הכול דטרמיניסטי: בלי Math.random. צבעי קודקוד עם הצללה אפויה; חומרים רגילים בלבד.
+import { flightView as FV } from '../../../shared/flight_view.js';
 import * as THREE from 'three';
 import { boatOutline } from '../../vehicles/mesh_boat.js';
 import { addFx, removeFx } from '../jobs/fx.js';
@@ -242,11 +243,12 @@ export function seaTick(api, dt = 0.5) {
   if (!p || !Number.isFinite(p.x)) return;
   const later = (key, fn, maxWaitMs = 1500) => { if (SEA.defer) SEA.defer((deadline) => fn(deadline) === true, { key, maxWaitMs }); else fn(); };
   const dm = Math.hypot(p.x - WRECK.x, p.z - WRECK.z), dr = Math.hypot(p.x - ROCKS.gate.x, p.z - ROCKS.gate.z);
-  if (dm < 900 && !SEA.mast) {
+  // r5-fly: חולפים מהר באוויר — לא בונים (בנייה של 8–16 מ"ש)
+  if (dm < 900 && !SEA.mast && !FV.fast) {
     SEA.mastWanted = true;
     if (dm < 150) buildMast(); else later('ch4-mast', buildMast, 100);
   } else if (dm > 1050) dropMast();
-  if (dr < 400 && !SEA.rocks) {
+  if (dr < 400 && !SEA.rocks && !FV.fast) {
     SEA.rocksWanted = true;
     // כבר ממש ליד (קפיצה למקום): ההתנגשות נדרשת עכשיו — מסיימים במקום. אחרת במנות; maxWaitMs קצר שגם בפריימים מלאים זה יתקדם
     if (dr < 150) buildRocks(); else later('ch4-rocks', buildRocks, 100);

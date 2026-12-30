@@ -155,12 +155,12 @@ function drawMatch(g, E, W, H, m) {
   g.strokeStyle = '#6b4a22'; g.lineWidth = 6; g.strokeRect(16, 148, W - 32, mapH);
   g.fillStyle = '#fff6de'; g.fillRect(16, 12, W - 32, 122);
   const k = Math.min(2, m.k);
-  text(g, m.k >= 3 ? 'שלושה רמזים, שלושה מקומות' : `ביומן, משפט ${k + 1} מתוך 3 — איזה מקום במפה זה?`, W / 2, 46, 34, '#7a5320');
+  text(g, m.msg || (m.k >= 3 ? 'שלושה רמזים, שלושה מקומות' : `ביומן, משפט ${k + 1} מתוך 3 — איזה מקום במפה זה?`), W / 2, 46, m.msg ? 36 : 34, m.msg ? '#b3241a' : '#7a5320', { max: W - 60 });
   text(g, m.k >= 3 ? 'העיר העתיקה · הגבעות · המרינה' : SENT[k], W / 2, 98, 50, '#1d1408', { weight: 800, max: W - 70 });
   const hit = m.hit = [];
   PLACES.forEach((p, i) => {
     const [x, y] = P(p.x, p.z); hit[i] = { x, y };
-    const n = ANSWER.indexOf(p.id), done = n >= 0 && n < m.k, sel = m.k < 3 && i === m.sel;
+    const n = ANSWER.indexOf(p.id), done = n >= 0 && n < m.k, sel = m.k < 3 && i === m.sel && !done;
     if (m.k < 3 && m.h && m.h.help && m.h.blink && n === m.k) { g.fillStyle = 'rgba(255,205,40,.85)'; g.beginPath(); g.arc(x, y, 66, 0, Math.PI * 2); g.fill(); }
     if (sel) { g.strokeStyle = '#d0352a'; g.lineWidth = 9; g.beginPath(); g.arc(x, y, 34, 0, Math.PI * 2); g.stroke(); }
     g.fillStyle = done ? '#1f7a43' : sel ? '#d0352a' : '#5b3a18';
@@ -720,15 +720,14 @@ function matchPick(M, s, st, E) {
   if (m.k >= 3) return false;
   if (E.lockMark) E.lockMark(); // חידה ארוכה: השומר של השחקן לא ישחרר באמצע
   if (p.id !== ANSWER[m.k]) {
-    // הודעה רגילה מוסתרת בזמן שהמפה פתוחה, ומופיעה רק אחרי שהחידה נגמרה — כותבים על המפה
-    m.wrong = p.wrong || 'קרוב, אבל לא זה. תקרא שוב את המשפט.'; m.wrongT = 4.5;
-    if (!st.inside) E.notify(m.wrong, { ms: 3200, urgent: true });
+    // על המפה עצמה: באמצע הסצנה הודעות רגילות מוסתרות, ומי שטעה לא קיבל שום תשובה
+    m.msg = p.wrong || 'קרוב, אבל לא זה. תקרא שוב את המשפט.'; m.msgT = 3.4; matchPaint(st, E);
     if (m.h) m.h.miss++;
     m.shake = 0.5; sfx(E, 'click', 0.9);
     matchPaint(st, E);
     return true;
   }
-  m.k++; m.wrong = ''; sfx(E, 'click', 0.6);
+  m.k++; m.msg = null; m.msgT = 0; sfx(E, 'click', 0.6);
   act(M, s, E, 'mark', 'map');
   if (m.k >= 3) m.done = 0;
   m.h = newHelp();
@@ -745,6 +744,7 @@ function tickMatch(M, s, st, E, dt) {
     if (on && !m.held[k] && m.k < 3) { m.sel = (m.sel + d + PLACES.length) % PLACES.length; matchPaint(st, E); sfx(E, 'click', 0.25); }
     m.held[k] = on;
   }
+  if (m.msgT > 0 && (m.msgT -= dt) <= 0) { m.msg = null; matchPaint(st, E); }
   while (m.queue && m.queue.length) { const i = m.queue.shift(); if (m.k < 3) { m.sel = i; matchPaint(st, E); matchPick(M, s, st, E); } }
   if (m.k < 3) {
     const h = tickHelp(m.h, dt);

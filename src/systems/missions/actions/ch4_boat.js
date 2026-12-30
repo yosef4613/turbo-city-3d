@@ -3,7 +3,7 @@
 // stall — המנוע נכבה, מושכים בחוט פעמיים · island — נמל הדייגים · home · dock — עגינה · bye — הפרידה על המזח.
 // בלי שום כישלון: טעות מקבלת רמז קצר. התפאורה (מצופים, דולפין, שולחן התה, סימון העגינה) — ch4_wreck.js.
 import * as THREE from 'three';
-import { REAL, D as dist, clamp, lerp, smooth, wrap, headingOf, fwdX, fwdZ, KEY, lockPlayer, createCam, showMeter, keyDown, linesOf, npcPath, sfx } from './ch34_kit.js';
+import { REAL, D as dist, clamp, lerp, smooth, wrap, headingOf, fwdX, fwdZ, KEY, lockPlayer, createCam, prompt, showMeter, keyDown, linesOf, npcPath, sfx } from './ch34_kit.js';
 import { LOOKS, addFx, removeFx } from '../jobs/fx.js';
 import { BOAT, pierWay, seaTick, createBuoys, createSpray, createDolphin, dockMarkGeo, teaGeo, seaMaterial, scoped, peekScope, unscope, release, marinaDock, onBoat, noYoni, pierSolid, namePlate, heat } from './ch4_wreck.js';
 
@@ -93,7 +93,7 @@ export function startCord(E, st, o = {}) {
       t += dt; sm.tick(dt); wet.tick(dt);
       const p = E.pos(), vid = p.vid, h = p.heading; if (!vid) return false;
       { const vy = V(E).get(vid).y || 0, e = 1 - Math.exp(-1.5 * dt); if (B.h == null) { B.h = h; B.y = vy; } B.y += (vy - B.y) * e; B.h = wrap(B.h + wrap(h - B.h) * e); }
-      cam.tick(dt);
+      cam.tick(dt); prompt(t >= 1.7 && ctl.ready());
       if (P(E).controlEnabled()) lockPlayer(E, true);
       if (V(E).push && p.kmh > 5) { const s = Math.sign(V(E).get(vid).speed) || 1; V(E).push(vid, -fwdX(h) * 9 * dt * s, -fwdZ(h) * 9 * dt * s); }
       if (t < 1.9 && (puff -= dt) <= 0) { puff = 0.22; const m = onBoat(E, vid, 0, 1.45, 3.2); sm.burst(m.x, m.y, m.z, 3, 0.8); }
@@ -115,7 +115,7 @@ export function startCord(E, st, o = {}) {
       if (k >= need && pull <= 0) { up += dt; if (up > 0.8) { ctl.stop(); return true; } }
       return false;
     },
-    stop() { if (off) return; off = true; cam.end(); P(E).setAction(null, { prop: null }); P(E).puppet(null); lockPlayer(E, false); sm.dispose(); wet.dispose(); if (R && R.remove) R.remove(cord); cord.removeFromParent(); cg.dispose(); cm.dispose(); },
+    stop() { if (off) return; off = true; prompt(false); cam.end(); P(E).setAction(null, { prop: null }); P(E).puppet(null); lockPlayer(E, false); sm.dispose(); wet.dispose(); if (R && R.remove) R.remove(cord); cord.removeFromParent(); cg.dispose(); cm.dispose(); },
   };
   if (st) st.cord = ctl;
   return ctl;
@@ -351,7 +351,7 @@ const deal = {
     const N = NPC(E), d = c.d, at = c.at, S = (n, p, l, f, p2, l2, f2, sec) => { if (c.n >= n) return; c.n = n; c.cam.go({ ...p, lx: l.x, ly: l.y, lz: l.z, fov: f }, { ...p2, lx: l2.x, ly: l2.y, lz: l2.z, fov: f2 }, sec); };
     const boat = { x: d.x, y: 0.7, z: d.z };
     if (N && N.get('nahum')) { N.talk('nahum', E.busy(M) && (c.t < 9 || (c.t * 0.5) % 1 < 0.8)); if (c.t > 0.8 && !c.pt) { c.pt = true; N.point('nahum', true); N.lookAt('nahum', boat.x, 0.6, boat.z); } if (c.t > 4.4 && c.pt && !c.pe) { c.pe = true; N.point('nahum', false); const p = E.pos(); N.lookAt('nahum', p.x, d.deck + 1.6, p.z); } }
-    if (c.t < 3.4) S(1, at(5.7, 0.9, 2.0), at(0.5, -1.0, 0.1), 54, at(5.1, 0.6, 1.85), at(0.5, -0.9, 0.2), 50, 3.6);
+    if (c.t < 3.4) S(1, at(-2.9, 3.7, 2.0), at(0.9, -0.8, 0.75), 54, at(-2.4, 3.3, 1.9), at(0.9, -0.7, 0.8), 50, 3.6); // מהצד של נחום: הוא מדבר ורואים אותו, יוסף והסירה מאחוריו
     else if (c.t < 7.2) S(2, at(4.3, -0.6, 0.9), { x: d.x + 1.2, y: 0.3, z: d.z - 1.1 * -c.sg }, 40, at(3.9, -1.2, 0.6), { x: d.x + 1.2, y: 0.28, z: d.z + 0.95 * c.sg }, 33, 4);
     else S(3, at(-0.7, 3.6, 1.75), at(1.0, 0.5, 1.05), 48, at(-0.2, 3.1, 1.7), at(1.05, 0.6, 1.15), 42, 12);
   },

@@ -922,7 +922,9 @@ export default function create() {
     return P.kmh > R.minKmh && A('traffic').signal(n.raw, junction.h + Math.PI) === 'red' ? n : null;
   }
 
+  const inAir = (P) => { const Va = V(); return !!(P.vid && Va.air && Va.air.is(P.vid)); }; // r5-fly: בטיסה אין רמזורים ואין הגבלת מהירות
   function continuousOffenses(P) {
+    if (P.vid && inAir(P)) { junction = null; return; }
     if (P.mode !== 'drive' || !net || String(missionId || '').startsWith('race:')) { junction = null; return; } // מירוץ של שוקי: המסלול סגור, בלי רמזורים ומהירות
     const red = ranRed(P);
     if (!witnessed()) return;
@@ -994,6 +996,7 @@ export default function create() {
   }
 
   function offenseHit(kind, P, amount, kmh, force) {
+    if (P.vid && inAir(P)) return; // r5-fly: פגיעה בבניין בטיסה — נזק לכלי הטיס, לא כוכב
     if (!amount) return;
     starNote = { t, kmh: Math.round(kmh) };
     offense(kind, P, { amount, force });
@@ -1067,6 +1070,8 @@ export default function create() {
       const h = base >= 5 ? th[5] : th[base] + frac * (th[base + 1] - th[base]);
       if (h > heat) addHeatRaw(h - heat, reason);
     },
+    /** הכוכבים שיש עכשיו באו מהמשימה (missions מוריד אותם כשהיא נגמרת או נכשלת) */
+    missionWanted: () => missionWanted && level > 0,
     clear(reason = 'clear') {
       heat = 0;
       peak = 0;
@@ -1278,7 +1283,8 @@ export default function create() {
             if (du < C.bust.radius && su < 9) { near = true; break; }
             // השחקן עומד (תקוע / הרכב הרוס) והניידת לא מצליחה להגיע צמוד (קיר, מדרכה) אבל רואה אותו מקרוב:
             // השוטרים יוצאים ברגל — מעצר מטווח קצר
-            u.reachT = u.role !== 'block' && u.sees && du < (C.bust.reach ?? 30) && su < 2 ? (u.reachT || 0) + dt : 0;
+            // ניידת תקועה מנסה שוב כל שנייה וחצי: קפיצה קטנה (עד 6 מ'/ש') מורידה מעט ולא מאפסת — שתי ניידות צמודות ב-10 מ' לא עצרו אף פעם
+            u.reachT = u.role === 'block' || !u.sees || du >= (C.bust.reach ?? 30) || su >= 6 ? 0 : su < 2 ? (u.reachT || 0) + dt : Math.max(0, (u.reachT || 0) - dt);
             if (u.reachT > (C.bust.reachTime ?? 3)) { near = true; break; }
           }
         }

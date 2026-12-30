@@ -68,6 +68,7 @@ export function cleanStyle(info, st) {
   if (o.rim) o.rimC = RIM_COLORS.includes(st.rimC) ? st.rimC : 'silver';
   if (o.wrap) o.wrapC = HEX.test(st.wrapC || '') ? st.wrapC.toLowerCase() : '#f1f1ee';
   const t = Math.round(Number(st.tint)); if (F.tint.includes(t)) o.tint = t;
+  if (o.roof !== 'black' && !info.form && !info.livery && HEX.test(st.roofC || '')) o.roofC = st.roofC.toLowerCase(); // גג צבוע (נקנה בגרסה 3)
   const p = F.plate.length ? plateText(st.plate) : ''; if (p) o.plate = p;
   const q = st.pf || {}, lv = (n) => Math.max(0, Math.min(3, n | 0)), pf = { e: lv(q.e), b: lv(q.b), g: lv(q.g), n: lv(q.n) };
   if (pf.e > 1 || pf.b || pf.g > 1 || pf.n) o.pf = pf;
@@ -81,7 +82,7 @@ export function tuneOf(info, st) {
   const bare = s.wrap && (info.ds.feat || []).includes('stripes') ? 'w' : ''; // פסי המפעל יורדים כששמים עטיפה
   const g = [s.rim ? s.rim + '/' + s.rimC : '', s.spoiler, s.roof, s.lamps, s.skirt, s.bumper, s.exhaust, s.pf ? `${pf.e}${pf.b}${pf.g}${pf.n}` : '', bare].map((x) => x || '').join('.');
   const gkey = /[^.]/.test(g) ? g : '';
-  return { st: s, gkey, key: [gkey, s.wrap, s.wrapC, s.tint, s.plate].map((x) => x || '').join('|') };
+  return { st: s, gkey, key: [gkey, s.wrap, s.wrapC, s.tint, s.plate, s.roofC].map((x) => x || '').join('|') };
 }
 
 // מה שיש כבר בדגם באותו מקום יורד כשמתקינים חלק אחר

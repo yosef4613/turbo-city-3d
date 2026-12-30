@@ -524,6 +524,13 @@
     }
    ]
   },
+  "port": {
+   "name": "משמרת בנמל",
+   "giver": "yaakov",
+   "unlock": "jobs:port",
+   "template": {"type": "port", "reward": {"base": 700}},
+   "variants": [{"id": "side.port.01"}]
+  },
   "tow": {
    "name": "גרירה",
    "giver": "rivi",
