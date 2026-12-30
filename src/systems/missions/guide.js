@@ -3,6 +3,7 @@
 //   help(M, s, st, E)  → טקסט הרמז לשלב הפנימי של עכשיו (או בנתונים: helps: {"walk": "…"} לפי st.phase / st.ph)
 //   guideAt(M, s, st, E) → {x, y?, z, label} — המקום המדויק (y — הרצפה), כשה-target הרגיל לא מספיק · false — אין מה לסמן
 // point() — הסדר: guideAt של השלב · המקום של הסיפור בחדר (R.goal / הטבעת) · החץ הצהוב של הפעולות (REAL.setMark) · ה-target.
+import { guide as homeWay } from './actions/ch8_kit.js';
 import { sideOf, dist } from './goals.js';
 
 const NEAR = 1.6; // קרוב מזה כבר לא מצביעים
@@ -61,6 +62,9 @@ export function createGuide(h) {
       const b = quiet(() => h.api('city').rooms().where());
       if (tg && b && Math.hypot(tg.x - b.x, tg.z - b.z) > 45) return exitOf(R); // היעד בחוץ
     }
+    // בתוך הבית, והיעד בחוץ: המדרגות, ואז הדלת — לא חץ אל המרינה דרך הקיר (m20 מתחילה בחדר השינה)
+    const W = quiet(() => { const H8 = h.api('home'); return H8 && H8.inside && H8.inside() && H8.walker ? H8.walker() : null; });
+    if (W && tg && Math.hypot(tg.x - W.x, tg.z - W.z) > 45) { const q = quiet(() => homeWay(h.E, { x: tg.x, z: tg.z })); if (q && (q.stairs || q.door)) return { x: q.mx ?? q.x, y: q.y, z: q.mz ?? q.z, label: q.stairs ? 'המדרגות — למטה' : 'היציאה', room: true }; }
     const c = h.cur(), k = c && c.mark;
     if (k && (!tg || Math.hypot(tg.x - k.x, tg.z - k.z) < 25) && Math.hypot(k.x - p.x, k.z - p.z) < 60) return { x: k.x, y: k.y, z: k.z, top: k.top || 0.6, label: (tg && tg.label) || '' };
     if (!tg) return R && /(^|[!·.] ?)צא מ/.test(h.objective() || '') ? exitOf(R) : null; // "צא מהעירייה" בלי מטרה (m26): החץ מראה את היציאה

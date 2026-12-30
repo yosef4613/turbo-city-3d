@@ -34,7 +34,8 @@ async function open() {
         const want = i, rows = [], hints = [], at0 = { }; let seq = Math.max(0, ...T.events(300).map((e) => e.seq)), key = '', idle = 0;
         for (let k = 0; k < secs * 6; k++) {
           T.step(10);
-          if (k % 24 === 0) { T.api('ui').closePhone(); T.render(); }
+          if (k % 24 === 0) T.render();
+          if (T.api('ui').isOpen() === 'phone') T.api('ui').closePhone(); // המסך של השיחה נסגר לפי שעון אמיתי, וכאן הזמן מואץ
           const a = M.active();
           if (!a || a.id !== id || a.index !== want) { rows.push({ t: k / 6, end: a ? a.id + '.' + a.index : 'נגמרה' }); break; }
           for (const e of T.events(60)) if (e.seq > seq) { seq = e.seq; if (e.type === 'mission:hint') hints.push({ t: Math.round(k / 6), n: e.payload.n, loud: e.payload.loud, text: e.payload.text }); }

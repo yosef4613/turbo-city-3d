@@ -277,7 +277,7 @@ if (!process.argv.includes('--node-only')) {
       let far = null, root = null;
       T.api('render').scene().traverse((o) => { if (o.name === 'city-island-far') far = o; if (o.name === 'city-island') root = o; });
       const ramp = root.children.some((m) => m.name === 'city-island-ramp');
-      P.teleport(3300, 700, 0); await H.frames(4);
+      P.teleport(3300, 700, 0); for (let i = 0; i < 20 && I.info().near; i++) await H.frames(1); // המשחק בודק מרחק פעם ב-15 פריימים
       return {
         fleet, near, ramp, after: I.info().near, meshesAfter: root.children.length,
         far: far && { mesh: far.isMesh, children: far.children.length, groups: far.geometry.groups.length, multi: Array.isArray(far.material), tris: far.geometry.attributes.position.count / 3 },

@@ -141,6 +141,7 @@
    "name": "מכונית המירוץ",
    "giver": "shabtai",
    "summary": "גדעון הזמין אותך למירוץ הגדול. אוספים ארבעה חלקים, בונים מכונית במוסך, ולומדים את המסלול עם שוקי.",
+   "brief": {"where": "תחנת הדלק ליד שדה התעופה", "vehicles": ["כל רכב"]},
    "start": {"after": ["m26"], "delay": 30, "time": "morning", "clock": 0.4, "nextDay": true, "bridge": {"kind": "call", "char": "shabtai", "after": 6, "cut": {"at": {"x": 2703, "z": 2669, "heading": 3.27, "label": "שדרות האלונים"}, "time": "morning", "car": true}}},
    "intro": {
     "kind": "call",
@@ -394,6 +395,7 @@
      "lines": [
       {"id": "m28.06", "char": "shabtai", "text": "עכשיו… סיבוב אחד ביד. שומע? זה הצליל של מאה שנה שמתעוררות."},
       {"id": "m28.07", "char": "yosef", "text": "נדליק?"},
+      {"id": "m28.12", "char": "shabtai", "text": "לא עכשיו. אחרי המירוץ."},
       {"id": "m28.09", "char": "shabtai", "text": "יוסף… תודה. לא על הגלגל. על זה שהבאת אותנו עד הנה."},
       {"id": "m28.10", "char": "yosef", "text": "הבאנו את עצמנו. ביחד."}
      ]

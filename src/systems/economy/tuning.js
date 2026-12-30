@@ -1,11 +1,14 @@
 // שדרוגים שרואים על הרכב (r8-tuning): מה מותקן על כל רכב שלך, מה אפשר להתקין ובכמה, וההתקנה. הצורות עצמן — vehicles/tune.js ו-mesh_tune.js,
 // השמות והמחירים — data/economy/tuning.json, המסך — ui/shop/tunehall.js, הרכב על המתקן — install.js.
 // נשמר לפי הרכב שבבעלותך (carStyle), ולכן נשאר עליו כשמחליפים רכב, אחרי טעינה, בחניה בבית, במסך הרכבים וב"הדברים שלי".
+// לשונית "חישוקים" של גרסה 3 (economy/style.js) — אותם שמונה חישוקים בשמות אחרים; הם עוברים לכאן (adopt)
+const OLD_RIM = { alloy: 'five', multi: 'mesh', ten: 'ten', aero: 'turbine', steel: 'steel', sport: 'star', seven: 'seven', chrome: 'disc' };
+
 export function createTuning({ ctx, cfg, call, state }) {
   const style = {}; // הדגם שבבעלותך → { rim, rimC, … } (נשמר)
   const lastKey = new Map(); // vid → מה הוחל עליו
   const part = (id) => cfg.parts.find((p) => p.id === id);
-  const KEYS = ['rim', 'rimC', 'spoiler', 'roof', 'lamps', 'skirt', 'bumper', 'exhaust', 'wrap', 'wrapC', 'tint', 'plate'];
+  const KEYS = ['rim', 'rimC', 'spoiler', 'roof', 'lamps', 'skirt', 'bumper', 'exhaust', 'wrap', 'wrapC', 'tint', 'plate', 'roofC'];
   const pfOf = () => { const u = state.up(); return { e: u.engine, b: u.brakes, g: u.grip, n: u.nitro }; };
   const some = (o) => Object.values(o).some((x) => x > 0);
 
@@ -15,7 +18,15 @@ export function createTuning({ ctx, cfg, call, state }) {
     const pf = pfOf(), o = { ...(style[id] || {}) }; if (some(pf)) o.pf = pf;
     return Object.keys(o).length ? o : null;
   }
+  // מה שנקנה בלשונית של גרסה 3 (חישוק, גג צבוע) עובר לכאן, ואז מתנהג כמו כל שדרוג: בתמונות, ברחוב, בשמירה וכשמורידים אותו
+  function adopt(id, o) {
+    if (!id || !o) return; const st = { ...(style[id] || {}) };
+    if (OLD_RIM[o.rim] && !st.rim) { st.rim = OLD_RIM[o.rim]; st.rimC = 'silver'; }
+    if (/^#[0-9a-f]{6}$/i.test(o.roof || '') && !st.roof && !st.roofC) st.roofC = o.roof.toLowerCase();
+    if (Object.keys(st).length) style[id] = st;
+  }
   function applyTo(vid, id) {
+    const old = call('vehicles', 'style', vid); if (old && (old.rim || old.roof)) { adopt(id, old); call('vehicles', 'setStyle', vid, { rim: null, roof: null }); }
     const c = customOf(id), k = JSON.stringify(c); if (lastKey.get(vid) === k) return;
     if (call('vehicles', 'setCustom', vid, c) !== undefined) lastKey.set(vid, k);
   }
@@ -49,7 +60,7 @@ export function createTuning({ ctx, cfg, call, state }) {
     const t = target(); if (!t || (!t.fits && !perf.length)) return { ok: false, reason: 'אין רכב', price: 0, lines: [] };
     const st = style[t.id] || {}, lines = []; let bad = null;
     for (const p of cfg.parts) {
-      if (!(p.id in order)) continue; const want = order[p.id] || null, now = st[p.id] || null, ck = p.id === 'rim' ? 'rimC' : p.id === 'wrap' ? 'wrapC' : null;
+      if (!(p.id in order)) continue; const want = order[p.id] || null, now = st[p.id] || (p.id === 'roof' && st.roofC ? '__paint' : null), ck = p.id === 'rim' ? 'rimC' : p.id === 'wrap' ? 'wrapC' : null;
       if (want === now) { if (want && ck && order[ck] && order[ck] !== st[ck]) lines.push({ part: p.id, name: p.name + ': צבע אחר', price: cfg.recolor }); continue; }
       if (!want) { lines.push({ part: p.id, name: 'להוריד: ' + p.name, price: 0 }); continue; }
       const o = p.id === 'plate' ? { name: want, price: p.price } : p.options.find((q) => q.id === want);
@@ -71,6 +82,7 @@ export function createTuning({ ctx, cfg, call, state }) {
     if (!q.id) return { ...q, apply() {} };
     const st = { ...(style[q.id] || {}) };
     for (const k of KEYS) if (k in order) { if (order[k]) st[k] = order[k]; else delete st[k]; }
+    if ('roof' in order && (!order.roof || order.roof === 'black')) delete st.roofC; // חוזרים לגג של המפעל, או צובעים שחור
     if (!st.rim) delete st.rimC; if (!st.wrap) delete st.wrapC;
     if (Object.keys(st).length) style[q.id] = st; else delete style[q.id];
     const apply = () => applyTo(q.vid, q.id); if (!later) apply();
@@ -87,9 +99,10 @@ export function createTuning({ ctx, cfg, call, state }) {
     born(vid, id) { lastKey.set(vid, JSON.stringify(customOf(id))); },
     gone(vid) { lastKey.delete(vid); },
     save: () => JSON.parse(JSON.stringify(style)),
-    load(s) {
+    load(s, old) {
       for (const k of Object.keys(style)) delete style[k]; lastKey.clear();
       if (s && typeof s === 'object') for (const [id, q] of Object.entries(s)) { if (!q || typeof q !== 'object') continue; const o = {}; for (const k of KEYS) if (typeof q[k] === 'string' || typeof q[k] === 'number') o[k] = q[k]; if (Object.keys(o).length) style[id] = o; }
+      if (old && typeof old === 'object') for (const [id, o] of Object.entries(old)) adopt(id, o); // שמירה של גרסה 3
     },
   };
 }

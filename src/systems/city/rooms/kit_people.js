@@ -31,6 +31,7 @@ export const roles = {
   tech: (r) => ({ outfit: { top: pick(r, ['shirt', 'vest']), shirt: pick(r, ['#6a7f95', '#8a9aa8']), main: '#39434f', trousers: '#2b3036', trim: '#7fb0c9', shoes: '#1c1c1e' }, accessories: ['headphones'], age: 24 + r() * 18 }),
   worker: (r) => ({ outfit: { top: 'overalls', shirt: '#e4ddcc', main: pick(r, ['#3f5a78', '#5d6b45', '#7a5a34']), trousers: '#3f5a78', trim: '#2d4258', shoes: '#3a2a1e' }, accessories: ['rag'], age: 25 + r() * 30 }),
   seller: (r) => ({ outfit: { top: 'vest', shirt: '#ffffff', main: pick(r, ['#7a1f2b', '#1f5a3a', '#5a3a1f']), trousers: '#22262c', trim: '#c9a64a', shoes: '#141414' }, accessories: ['badge'], age: 26 + r() * 30 }),
+  pilot: (r) => ({ outfit: { top: 'suit', shirt: '#ffffff', main: '#16263a', trousers: '#16263a', trim: '#F5B700', shoes: '#101214' }, accessories: ['tie', 'badge', 'watch'], age: 44 + r() * 8 }), // טורבו אוויר
   cook: () => ({ outfit: { top: 'shirt', shirt: '#fbfbf8', main: '#fbfbf8', trousers: '#3a404b', trim: '#c8372d', shoes: '#1c1c1e' }, accessories: ['rag'], age: 40, belly: 0.5 }),
   visitor: (r) => { const top = pick(r, ['suit', 'shirt', 'vest', 'shirt_sweater', 'suit']); return { outfit: { top, shirt: pick(r, ['#f1f0eb', '#ffffff', '#dfe8f1']), main: pick(r, ['#1d1f24', '#2f3540', '#4b3b2f', '#3f5a78', '#5b4636']), trousers: pick(r, ['#1d1f24', '#2f3540', '#4a4f55']), trim: '#2a2a2a', shoes: '#1c1512' }, accessories: r() < 0.4 ? ['watch'] : [], age: 20 + r() * 45 }; },
   elder: (r) => ({ outfit: { top: 'suit', shirt: '#f4f2ea', main: pick(r, ['#2a2623', '#3c3f47']), trousers: '#26282e', trim: '#4a3a2a', shoes: '#1c1512' }, accessories: [], age: 70 + r() * 10 }),
@@ -46,11 +47,11 @@ function lookOf(role, v) {
     outfit: d.outfit, accessories: [...d.accessories, ...(d.accessories.includes('police_cap') ? [] : ['kippah'])], anim: { posture: age > 60 ? 0.35 : 0.05, energy: kid ? 0.9 : 0.3 + r() * 0.4, gesture: kid ? 'lively' : pick(r, ['calm', 'calm', 'storyteller']) },
   };
 }
-async function lib() { if (!LIB) { const [b, a] = await Promise.all([import('../../player/npc/build.js'), import('../../player/npc/anim.js')]); LIB = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim, faceRig: b.faceRig, makeHumanMaterial: b.makeHumanMaterial }; MAT = new THREE.MeshLambertMaterial({ vertexColors: true }); MAT.fog = false; MAT.name = 'rooms-people'; occludable(MAT); } return LIB; }
+async function lib() { if (!LIB) { const [b, a] = await Promise.all([import('../../player/npc/build.js'), import('../../player/npc/anim.js')]); LIB = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim, faceRig: b.faceRig, makeHumanMaterial: b.makeHumanMaterial }; MAT = new THREE.MeshLambertMaterial({ vertexColors: true }); MAT.fog = false; MAT.name = 'rooms-people'; MAT.userData.tcInside = true; occludable(MAT); } return LIB; }
 const keyOf = (d) => (d.look ? 'look:' + (d.look.id || d.id) : d.char ? 'look:' + d.char : (d.role || 'visitor') + ':' + (d.v ?? 0));
 // חומר הדמויות (player/human_mat.js) לכל מראה: מפת הפנים שלו, אור מילוי קבוע של פנים, וההסתרה מול המצלמה
 const FILL_IN = { value: 0.1 };
-function humanMat(L, face) { const m = L.makeHumanMaterial('rooms-human', FILL_IN); if (face) m.map = face; m.fog = false; return occludable(m, true); }
+function humanMat(L, face) { const m = L.makeHumanMaterial('rooms-human', FILL_IN); if (face) m.map = face; m.fog = false; m.userData.tcInside = true; return occludable(m, true); }
 // הדמות המקורית של מראה (נבנית פעם אחת)
 async function source(ctx, d) {
   if (d.char && !d.look) { if (!LOOKS) { try { LOOKS = await ctx.data.json('story/npc_looks.json'); } catch { LOOKS = {}; } } const q = (LOOKS.characters || {})[d.char]; if (q) d.look = { id: d.char, ...q }; }
@@ -117,7 +118,7 @@ export function createPeople({ ctx, plan, groups, layer, nav, walker, quality, e
     get: (id) => list.find((p) => p.id === id) || null,
     /** לשלוח דמות לנקודה (באותה קומה); done — כשהגיעה */
     go(P, to, done, speed) { if (typeof P === 'string') P = api.get(P); if (!P) return false; to = toP(to); const path = nav.path(P.si, P.x, P.z, to.x, to.z); if (!path) { if (done) done(false); return false; } P.path = path; P.pi = 1; P.goal = to; P.done = done || null; P.lie = false; P.y = 0; P.anim.talk(false); P.anim.point(false); P.sp = speed || P.d.speed || 1.15; P.anim.setWalk(P.sp); set(P, 'walk'); return true; },
-    place(P, at, act) { if (typeof P === 'string') P = api.get(P); if (!P) return; P.path = null; if (Number.isFinite(at.storey) && at.storey !== P.si) { groups[P.si].remove(P.holder); P.si = at.storey; groups[P.si].add(P.holder); } settle(P, toP(at), act); },
+    place(P, at, act) { if (typeof P === 'string') P = api.get(P); if (!P) return; P.path = null; P.roomNow = null; /* חדר אחר — נבדק מחדש, אחרת הדמות לא מצוירת */ if (Number.isFinite(at.storey) && at.storey !== P.si) { groups[P.si].remove(P.holder); P.si = at.storey; groups[P.si].add(P.holder); } settle(P, toP(at), act); },
     talk(P, on, look) { if (typeof P === 'string') P = api.get(P); if (P) { P.anim.talk(on); P.talkT = on ? 99 : 0; if (look) P.faceT = look; else if (!on) P.faceT = null; } },
     hide(P, on = true) { if (typeof P === 'string') P = api.get(P); if (P) P.hidden = on; },
     near(x, z, si, r = 1.6, f = null) { let b = null, bd = r; for (const p of list) { if (p.si !== si || p.hidden || (f && !f(p))) continue; const q = Math.hypot(p.x - x, p.z - z); if (q < bd) { bd = q; b = p; } } return b; },
@@ -141,7 +142,7 @@ export function createPeople({ ctx, plan, groups, layer, nav, walker, quality, e
       }
     },
     frame(me, cam, camera, root, see, from) {
-      const out = (P) => { if (see && P.roomNow && !see.has(P.roomNow)) return true; if (from && P.roomNow && !from(P.x, P.z, P.roomNow)) return true; if (!seen) return false; SPH.center.set(P.x, P.y + 0.95, P.z); return !seen.intersectsSphere(SPH); };
+      const out = (P) => { if (see && P.roomNow && !see.has(P.roomNow)) return true; if (from && P.roomNow && !from(P.x, P.z, P.roomNow)) return true; if (!seen) return false; SPH.center.set(P.x, plan.storeys[P.si].y + P.y + 0.95, P.z); /* עם גובה הקומה: בלעדיו רס"ר אלון בקומה 2 נחשב מחוץ לתמונה ונעלם באמצע שהוא מדבר (m18.s5) */ return !seen.intersectsSphere(SPH); };
       let n = 0, seen = null, a = null, ad = quality === 'low' ? 5 : 6.5;
       if (camera && root) { seen = FR.setFromProjectionMatrix(PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld)); } // בקואורדינטות המבנה; המצלמה של הפריים הקודם, לכן הרדיוס נדיב
       for (const P of list) { if (!P.vis) continue; if (out(P)) continue; const d = P.lod === 0 ? P.dist * 0.8 : P.dist; if (d < ad) { a = P; ad = d; } }

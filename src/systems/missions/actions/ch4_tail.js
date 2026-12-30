@@ -316,6 +316,8 @@ const tail = {
     if (e.vid === st.vid || e.otherVid === st.vid) { if ((e.impulse || 4) > 2) st.bump = st.away ? 60 : 12; } else if ((e.impulse || 0) > 5 && e.other !== 'terrain' && D(E.pos(), v) < 60 && !(st.bT > M.t)) { st.bump = 16; st.bT = M.t + 1.5; }
   },
   target(M, s, st, E) { if (st.phase === 'park') return { ...PARK, radius: 14, label: 'חניה מאחורי המשאית' }; const v = E.vehicle(st.vid); if (v && st.phase !== 'wait' && st.seen && D(E.pos(), v) > RULES.far) return { ...st.seen, radius: 20, label: 'כאן נראתה לאחרונה' }; return v ? { x: v.x, z: v.z, radius: st.phase === 'wait' ? 25 : 10, label: name17() } : null; },
+  // המשאית כבר חנתה: "שמור 50–120 מטר" סותר את "עצור מאחוריה"
+  help: (M, s, st) => (st.phase === 'park' ? 'סע אל הסימון שמאחורי המשאית ועצור. עכשיו מותר להתקרב' : ''),
   objective(M, s, st, E) {
     const v = E.vehicle(st.vid), d = v ? Math.round(D(E.pos(), v)) : 0;
     if (st.phase === 'wait') return 'סע אל המשאית הכחולה, ליד השער';
@@ -324,7 +326,7 @@ const tail = {
     if (!st.away) return st.by ? 'המשאית עוקפת אותך. חכה, וסע אחריה' : st.mine ? `זוז ${st.free ? st.free.dir : 'הצידה'}, אתה חוסם את המשאית` : 'תן למשאית לעבור, וסע אחריה';
     if (d > RULES.lost) return `חזור לטווח: ${Math.max(0, Math.ceil(RULES.back - st.far))} שנ'`;
     if (d > RULES.far) return `התקרב, המשאית מחכה ברחוב · ${d} מ'`;
-    if (st.cut && st.cut.st === 'drive') return 'משאית עבודות נכנסה ביניכם. היא מסתירה אותך';
+    if (st.cut && st.cut.st === 'drive') return 'משאית נכנסה ביניכם. היא מסתירה אותך';
     if (st.cut && st.cut.st === 'slow') return 'היא מאטה. עקוף אותה, אל תאבד אותו';
     if (st.redNow) return 'הוא עצר ברמזור. שמור מרחק';
     if (st.trickOn) return 'הוא מאט פתאום. תאט גם אתה';
@@ -544,6 +546,16 @@ const dock_sneak = {
 // יוני מחכה ליד הרכב ולא נכנס להתגנבות; חוזר כשהיא נגמרת
 function yoniAway(E, on) { try { E.api('npc').companion({ with: !on }); } catch { /* */ } }
 const LISTEN = COVERS[2];
+// הטלפון של גדעון: הוא מדבר איתו, ולא לעצמו
+function gideonPhone(st, E, on) {
+  const N = REAL.npcOf(E);
+  if (on) {
+    if (st.tel || !N || !N.hold || !N.get('gideon')) return;
+    const g = new THREE.Group(), a = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.155, 0.076), new THREE.MeshStandardMaterial({ color: '#15181c', roughness: 0.35, metalness: 0.4 })), b = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.138), new THREE.MeshBasicMaterial({ color: '#9fd4ff', side: THREE.DoubleSide }));
+    b.position.x = -0.0095; b.rotation.y = -Math.PI / 2; g.add(a, b); g.position.set(-0.03, -0.05, 0); g.name = 'm17-phone';
+    if (N.hold('gideon', g) !== false) st.tel = g;
+  } else if (st.tel) { try { if (N) N.hold('gideon', null); } catch { /* */ } st.tel.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); st.tel = null; }
+}
 const dock_listen = {
   wantsInteract: () => true,
   enter(M, s, st, E) {
@@ -569,13 +581,13 @@ const dock_listen = {
   tick(M, s, st, E, dt) {
     // בצעד הראשון ולא ב-enter: ה-hook '*' של ch2_m08 (heal) מחזיר את יוני אחרי כל enter. והוא נעלם בחיתוך, כדי שלא יקפא מאחורי יוסף
     if (!st.yt) { st.yt = 1; yoniAway(E, true); try { E.api('npc').despawn('yoni'); } catch { /* */ } }
-    cast17(st.S, M); return st.seq.tick(dt) ? 'done' : null;
+    cast17(st.S, M); gideonPhone(st, E, true); if (st.tel && (st.telT = (st.telT || 0) - dt) <= 0) { st.telT = 2; try { REAL.npcOf(E).gesture('gideon', 'think', 2.6); } catch { /* */ } } /* היד עם הטלפון ליד הפנים */ return st.seq.tick(dt) ? 'done' : null;
   },
   interact(M, s, st, E) { if (st.phase !== 'mini:duck') return false; st.duck = 1; sfx(E, 'step', 0.6); return true; },
   manual(M, s, st, E, name) { if (name !== 'solve') return false; st.duck = 1; return true; },
   target: () => null,
   objective: (M, s, st) => (st.phase === 'mini:duck' ? `${KEY()} — התכופף` : s.objective),
-  exit(M, s, st, E) { showMeter('duck', null); if (st.seq) st.seq.stop(); lockPlayer(E, false); REAL.setPose(E, null); if (st.S) st.S.freeze = null; const N = REAL.npcOf(E); if (N) N.talk('gideon', false); yoniAway(E, false); },
+  exit(M, s, st, E) { gideonPhone(st, E, false); showMeter('duck', null); if (st.seq) st.seq.stop(); lockPlayer(E, false); REAL.setPose(E, null); if (st.S) st.S.freeze = null; const N = REAL.npcOf(E); if (N) N.talk('gideon', false); yoniAway(E, false); },
 };
 export const HANDLERS = { tail, dock_sneak, dock_listen };
 // הרכב שנשאר מ-m16 בנתיב של המשאית (z ‎2805.6, מהשער מזרחה): עובר לשול שממול, בקפיצת הזמן לבוקר, כשהשחקן רחוק ממנו

@@ -62,6 +62,13 @@ export const MORE_ONE = {
     metal(c, o, t, 0.012 * V(p), 900, 2, 0.08);
     return t + 0.12;
   },
+  /* הנמל: צפצוף אזהרה של מנוף או מלגזה בתנועה, ומכולה שמונחת (מכה נמוכה ורחוקה וצלצול פח קצר) */
+  portBeep(c, o, t, p) { const g = env(c, filt(c, 'lowpass', 2400, 0.7, o), t, 0.008, 0.05 * V(p), 0.26, 0.05), f = (p && p.f) || 1180; osc(c, 'square', f, t, t + 0.4, g); return t + 0.42; },
+  boxDrop(c, o, t, p) {
+    const v = V(p), s = osc(c, 'sine', 92, t, t + 0.6, env(c, o, t, 0.004, 0.42 * v, 0.05, 0.34)); s.frequency.exponentialRampToValueAtTime(44, t + 0.3);
+    noise(c, 'brown', t, t + 0.4, env(c, filt(c, 'lowpass', 520, 0.8, o), t, 0.003, 0.5 * v, 0.03, 0.2)); metal(c, o, t + 0.01, 0.03 * v, 260, 4, 0.45);
+    return t + 0.85;
+  },
   /* ---------- הרכב ---------- */
   /* התנגשות חזקה: מכת גוף נמוכה, קריסת פח, ו(אם p.glass) זכוכית. p.v — עוצמה (≈ impulse/40) */
   crash(c, o, t, p) {
