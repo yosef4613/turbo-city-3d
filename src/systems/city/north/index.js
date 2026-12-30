@@ -8,7 +8,7 @@ const LAKE_R = 1500; // מ' — מהמצפה ומהדרך רואים את האג
 export async function withNorth(lm, { world, env, ctx }) {
   if (!lm || !world.north) return lm;
   const done = lm.done || (lm.done = new Set());
-  const [{ buildNorthStatic }, { createLake, createLake8 }] = await Promise.all([import('./build.js'), import('./water.js')]); // קובץ משלהם (vite.config.js: north-site)
+  const [{ buildNorthStatic }, { createLake, createLake8 }] = await Promise.all([import('./build.js'), import('./water.js')]); // קובץ משלהם (vite.config.js: north-land)
   const stat = buildNorthStatic(env), lake = createLake(), lake8 = createLake8();
   env.extra.push(lake, lake8); done.add('north');
   const call = (id, fn, ...a) => { try { const s = ctx.api(id); return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
