@@ -151,7 +151,7 @@ function dropStage(k) {
   function chase(s, dt) { if (!cm) cm = { h: s.heading, y: s.y }; cm.h += Math.atan2(Math.sin(s.heading - cm.h), Math.cos(s.heading - cm.h)) * Math.min(1, dt * 3); cm.y = lerp(cm.y, s.y, Math.min(1, dt * 4)); const f = (d) => ({ x: s.x + Math.sin(cm.h) * d, z: s.z - Math.cos(cm.h) * d }), a = f(-30), b = f(10); T.hold({ x: a.x, y: cm.y + 13, z: a.z, lx: b.x, ly: cm.y - 17, lz: b.z, fov: 68 }); }
   return {
     reopen: true, tick(dt) {
-      W = world(k); t += dt; if (mode === 'go') { if (!k.up) { k.up = true; T.fade(true, 1); snowy(k); day(E, 10.5); k.lock(true); land(k, k.M.vehicles[ROLE]); k.P.teleport(VILLAGE.x + 45, VILLAGE.z + 6, 0); } if (!W || t < 0.6) return 'hold'; build(); pass(!D); k.after(0.4, () => T.fade(false, 600)); return 'hold'; }
+      W = world(k); t += dt; if (mode === 'go') { if (!k.up) { k.up = true; T.fade(true, 1); snowy(k); day(E, 10.5); k.lock(true); land(k, k.M.vehicles[ROLE]); k.P.teleport(VILLAGE.x + 45, VILLAGE.z + 6, 0); } if (!W || t < 0.6) return 'hold'; build(); if (count() >= NEED) { mode = 'end'; wt = 0; T.hold({ x: 1352, y: 19, z: -858, lx: 1326, ly: 15, lz: -900, fov: 52 }); k.after(0.4, () => T.fade(false, 600)); return 'hold'; } pass(!D); k.after(0.4, () => T.fade(false, 600)); return 'hold'; }
       if (!W) return 'hold'; sim(dt); cd -= dt; flyBoxes(dt); noCard(k, dt); if ((k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); }
       const s = V.air.state(vid);
       if (mode === 'fly') {
