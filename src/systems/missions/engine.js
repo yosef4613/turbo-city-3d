@@ -692,16 +692,20 @@ export function createEngine(ctx, story, acts) {
     api, E, M: () => M, H: (s) => HANDLERS[s.type] || HANDLERS.drive_to, target: () => currentTarget(), objective: () => currentObjective(), pos: () => pos || readPos(), cur: () => REAL.cur(),
   });
   // ההנחיה של המקש במרכז המסך, והחץ על הדבר הבא: בתוך מבנה — תמיד (שם אין עמוד אור), בחוץ — רק למי שתקוע
+  const KEY_FIRST = /^(?:[A-Z]|Space|Shift)(?:\/[A-Z])* — (?!הלאה|דל)/; let actShown = false;
   let shownPtr = false;
   function guideTick(dt) {
     const ui = api('ui');
     if (!ui.pointer) return;
     const busy = !M || !M.step || M.introWait || cutting || !!npcConv || director() || (M.st && (M.st.cine || M.st.seq)) || locked();
+    // סצנה מסתירה את ההוראה, חוץ מרגע שבו השחקן צריך לפעול: מקש בתחילת ההוראה ("F — משוך בחוט", "A/D — בחר מזח") או מיני־משחק (צלילה)
+    const ph = (M && M.st && M.st.phase) || '', doit = !!(M && M.step && M.obj && !M.introWait && (KEY_FIRST.test(M.obj) || (/^mini/.test(ph) && !/scene|show|end|lost|shake/.test(ph))));
+    if (doit !== actShown && typeof document !== 'undefined') { const r = document.querySelector('.tcui'); if (r) { actShown = doit; if (doit) r.dataset.act = '1'; else delete r.dataset.act; } }
     const near = guide.tick(dt), k = busy ? null : guide.keys(M.obj);
     const room = api('city').rooms ? api('city').rooms() : null;
     if (ui.missionFoot) { const rq = M && M.step && requirement(M.step, M.st); ui.missionFoot(!!M && (!!(rq && rq.foot) || /^mini_/.test((M.st && M.st.phase) || ''))); }
     if (k) ui.missionPrompt({ keys: [k.key], text: k.text, over: !(room && room.inside && room.inside()) });
-    else if (!busy && near && !comms.busy()) ui.missionPrompt({ keys: ['F'], text: 'מה עכשיו? לשאול את ' + comms.charName(near), small: true });
+    else if (!busy && near && !comms.busy()) ui.missionPrompt({ keys: ['F'], text: 'מה עכשיו? לשאול את ' + (/[a-z]/i.test(comms.charName(near)) ? 'האיש' : comms.charName(near)), small: true });
     else ui.missionPrompt(null);
     const loud = goals.loud(), inside = !busy && guide.me().room, q = !busy && (loud || inside) ? guide.point() : null;
     if (q || shownPtr) ui.pointer(q ? { ...q, loud } : null);
@@ -907,8 +911,9 @@ export function createEngine(ctx, story, acts) {
     if (flowOn) {
       const fs = flow.state();
       if (n.state === 'ready' && n.call && fs && fs.id === n.id && !resume[n.id]) {
-        if (fs.phase === 'ring') return `${n.giverName} על הקו · G לענות`;
-        if (fs.phase === 'missed') return `${q} — שיחה שלא נענתה מ${n.giverName} · G לחזור`;
+        const who = fs.char ? comms.charName(fs.char) : n.giverName; // מי שבאמת מתקשר (m20: יעקב, לא נחום)
+        if (fs.phase === 'ring') return `${who} על הקו · G לענות`;
+        if (fs.phase === 'missed') return `${q} — שיחה שלא נענתה מ${who} · G לחזור`;
         if (fs.kind === 'call') return freeText();
       }
       if (n.state === 'soon') return freeText();

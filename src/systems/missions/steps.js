@@ -795,6 +795,8 @@ const stunt = {
       return true;
     }
     if (D(p, st.run) < 25) return false;
+    // רכב מושבת בנקודת התנופה לא זז, והמסך אומר "גז מלא" — שבתאי מתקן אותו בדרך
+    { const v = p.vid && E.vehicle(p.vid); if (v && (Number(v.damage) || 0) >= 0.8) E.api('vehicles').repair(p.vid); }
     E.travelTo({ x: st.run.x, z: st.run.z, heading: st.run.heading });
     E.notify(`מול הרמפה. גז מלא, ניטרו ב-Shift, ישר לאמצע הרמפה — צריך ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true, ms: 5000 });
     return true;

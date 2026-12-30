@@ -37,7 +37,7 @@ export function createComms(env) {
   let nextGroup = 1;
 
   const charName = (id) => {
-    const c = env.chars.get(id);
+    const c = env.chars.get(id) || env.chars.get(String(id || '').split('_')[0]); // alon_home — אלון בלי המדים
     return c ? c.short || c.name || id : id || '';
   };
 

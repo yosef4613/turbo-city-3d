@@ -171,6 +171,7 @@ export function createHelp(U, env) {
     if (S.screen || e.mode !== 'play' || e.hud === 'cine' || e.open || e.choice || e.call === 'phone') return false;
     const act = api('missions', 'active');
     if (act && act.intro && act.type === 'talk') return false;
+    if (act && /^mini/.test(act.phase || '')) return false; // טעינה באמצע חידה: הכרטיס כיסה את המפה
     if (act && act.scene) return false; // סצנה פנים אל פנים — הכרטיס מחכה לסופה (מכונה 68)
     return true;
   }
