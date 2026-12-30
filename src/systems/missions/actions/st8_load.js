@@ -219,7 +219,7 @@ function loadStage(k) {
   };
   function finish() {
     T.hint([], null); if (!level(items, placed)) { T.say('tilt', null, 12); mode = 'fix'; k.dirty(); return; }
-    mode = 'end'; t = 0; st.phase = 'end'; flagIt(); k.sound('cheer'); k.crowd().cheer = 1; cheerT = 4; X.npc('yoni', 3.7, 2.9, Math.PI - 0.35); /* לידינו, ולא בתוך מי שבא עם הדבר שלו */ k.dirty(); k.after(1.2, () => k.dialogue(T.lines('end'), { wide: X.cam(9.5, 8.5, 3.4, 0, -0.5, 2.0, 48), then: () => { t = 1; } })); t = -1e9;
+    mode = 'end'; t = 0; st.phase = 'end'; flagIt(); k.sound('cheer'); k.crowd().cheer = 1; cheerT = 4; X.npc('yoni', 2.5, 0.3, 0.5); /* לידינו, ולא בתוך מי שבא עם הדבר שלו */ k.dirty(); k.after(1.2, () => k.dialogue(T.lines('end'), { wide: X.cam(9.5, 8.5, 3.4, 0, -0.5, 2.0, 48), then: () => { t = 1; } })); t = -1e9;
   }
 }
 export const STAGES = { m41_market: seen(marketStage), m41_load: seen(loadStage) };
