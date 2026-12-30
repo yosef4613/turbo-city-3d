@@ -106,6 +106,7 @@ export function createTitle(U, slots, hooks) {
     }
   }
   function decorate(ttl) {
+    for (const e of ttl.querySelectorAll('[data-tco]')) e.remove(); // חוזרים למסך הפתיחה בלי שהתפריט נבנה מחדש — שלא יהיו שני "טען משחק"
     const btns = [...ttl.querySelectorAll('button')];
     const latest = slots.latest();
     for (const b of btns) {
