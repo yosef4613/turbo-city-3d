@@ -7,7 +7,7 @@ import { PED_CROWDS } from '../../shared/ped_crowds.js';
 import * as A1 from '../animals/farm.js';
 import * as A2 from '../animals/farm_more.js';
 import { animalMesh, put4, ATTRS } from '../animals/material.js';
-import { lowGeo } from '../animals/kit.js';
+import { farShape } from '../animals/kit.js';
 import { STALLS, pondLevel } from './site_pens.js';
 
 const LOOKS = { ...A1.LOOKS, ...A2.MORE_LOOKS };
@@ -24,7 +24,7 @@ export const KINDS = {
 };
 export const KIND_IDS = Object.keys(KINDS);
 // מכאן (מ', כפול איכות) — הדגם הדליל, ומכאן — הרשת המשותפת של הרחוקים
-const LOWD = 17, FARD = 34, ONE = [1, 1, 1];
+const LOWD = 21, FARD = 34, ONE = [1, 1, 1];
 const TAU = Math.PI * 2, STAND = 0, WALK = 1, ASIDE = 2, REST = 3, RACK = 4, HELD = 5, INSIDE = 6, YOKED = 7;
 export const MODE = { STAND, WALK, ASIDE, REST, RACK, HELD, INSIDE, YOKED };
 const wrap = (q) => q - Math.round(q / TAU) * TAU, cl = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -53,7 +53,7 @@ export function createHerdSim({ ground, sound = () => {} }) {
   function buildKind(k) {
     const K = KINDS[k], geo = K.make(), m = animalMesh(geo, A1.sharedMaterial(), K.max, 'farm-' + k), [u0, v0, u1, v1] = AREA[K.pen].box, [x, z] = farmW((u0 + u1) / 2, (v0 + v1) / 2);
     m.frustumCulled = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, 7, z), Math.hypot(u1 - u0, v1 - v0) / 2 + 2); m.visible = false; m.userData.tcShadowSet = true; m.matrixAutoUpdate = false;
-    const lo = lowGeo(() => K.make()); for (const n of ATTRS) lo.setAttribute(n, geo.attributes[n]); // הדגם הדליל: אותם מופעים
+    const lo = farShape(() => K.make()); for (const n of ATTRS) lo.setAttribute(n, geo.attributes[n]); // הדגם הדליל: אותם מופעים
     G[k] = { m, hi: geo, lo, at: geo.attributes, n: 0, home: m.boundingSphere.radius, near: 1e9, on: false, far: false, size: A2.FAR_SIZE[k] || null, look: true }; group.add(m);
   }
   const farMesh = animalMesh(A2.farBeast(), A1.sharedMaterial(), 28, 'farm-far'), fat = farMesh.geometry.attributes; farMesh.visible = false; farMesh.userData.tcShadowSet = true; farMesh.matrixAutoUpdate = false; group.add(farMesh); // כל מי שרחוק, מכל המינים: קריאה אחת
@@ -183,7 +183,7 @@ export function createHerdSim({ ground, sound = () => {} }) {
       if (g.far) { M.toArray(farMesh.instanceMatrix.array, q * 16); const c = g.at.iC.array; put4(fat.iC, q, c[j * 4], c[j * 4 + 1], c[j * 4 + 2], c[j * 4 + 3]); } else M.toArray(g.m.instanceMatrix.array, j * 16);
       if (d < 38 && spots.n < 20 && !a.wet) { const o = spots.n++ * 4; spots.a[o] = x; spots.a[o + 1] = a.y; spots.a[o + 2] = z; spots.a[o + 3] = K.sh * (a.m > 0.5 ? 1.15 : 1); }
     }
-    for (let i = 0; i < KIND_IDS.length; i++) { const g = G[KIND_IDS[i]]; g.m.visible = g.on && !g.far; if (!g.m.visible) continue; const ld = (KINDS[KIND_IDS[i]].R < 0.25 ? 8 : LOWD) * far, lo = g.near > (g.m.geometry === g.lo ? ld * 0.92 : ld); g.m.geometry = lo ? g.lo : g.hi; g.m.count = g.n; g.m.instanceMatrix.needsUpdate = true; g.at.iA.needsUpdate = true; g.at.iB.needsUpdate = true; }
+    for (let i = 0; i < KIND_IDS.length; i++) { const g = G[KIND_IDS[i]]; g.m.visible = g.on && !g.far; if (!g.m.visible) continue; const ld = (KINDS[KIND_IDS[i]].R < 0.25 ? 10 : LOWD) * far, lo = g.near > (g.m.geometry === g.lo ? ld * 0.92 : ld); g.m.geometry = lo ? g.lo : g.hi; g.m.count = g.n; g.m.instanceMatrix.needsUpdate = true; g.at.iA.needsUpdate = true; g.at.iB.needsUpdate = true; }
     farMesh.visible = nf > 0; farMesh.count = Math.min(28, nf); if (nf) { farMesh.instanceMatrix.needsUpdate = true; fat.iA.needsUpdate = true; fat.iB.needsUpdate = true; fat.iC.needsUpdate = true; }
     group.visible = calls > 0;
   }
