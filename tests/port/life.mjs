@@ -73,7 +73,7 @@ if (process.env.TC3D_DIST) {
     await page.goto(`${server.url}?test&tod=10&quality=low`);
     await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
     const near = await page.evaluate(() => { const T = window.__TC3D; T.api('player').teleport(1277, 2776, 0); for (let i = 0; i < 24; i++) T.step(2); /* הצורות נבנות מנה בפריים */ const L = T.api('traffic').port().life; return L.info(); });
-    ok(near.awake && near.men >= 12 && near.puts > 5, 'ליד השער: ' + JSON.stringify(near));
+    ok(near.awake && near.workers >= 12 && near.men >= 5 && near.puts > 5, 'ליד השער: ' + JSON.stringify(near));
     // הצליל: אחרי לחיצה, ליד העגורנים — לולאה אחת או שתיים; רחוק — אף אחת (למטה)
     await page.mouse.click(160, 90);
     const snd = await page.evaluate(async () => { const T = window.__TC3D, L = T.api('traffic').port().life, A = T.api('audio'); A.unlock && A.unlock(); T.api('player').teleport(1203, 2700, 0); let max = 0; for (let i = 0; i < 60; i++) { T.simOnly(20); T.step(1); max = Math.max(max, L.info().loops); await new Promise((r) => setTimeout(r, 20)); } const c = A.context && A.context(); return { max, ctx: c ? c.state : 'none' }; });
