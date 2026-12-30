@@ -1,8 +1,8 @@
 // החווה — המכלאות של החיות (r8-herd): לול פתוח, מכלאת כבשים ועיזים, אורווה עם שמונה תאים, רפת באחו ובריכת ברווזים.
 // הפריסה — PENS ב-shared/farm.js. מה שלא זז נבנה לתוך הרשתות הקיימות (walls, detail, ground) — בלי קריאת ציור נוספת.
-// מה שזז (שערים, חציר, מים בשוקת, ביצים בקן) — רשת אחת, buildStock; מתעדכנת רק כשמשהו השתנה.
+// מה שזז (שערים, חציר, מים בשוקת, ביצים בקן) — buildStock, קטע בתוך רשת המבנים (site.js · segs); מתעדכן רק כשמשהו השתנה.
 import { PENS, farmW, FARM as F } from '../../shared/farm.js';
-import { Geo, K, P0, RIB, SHINGLE, LAMP, C, col, mixCol, hash1, toWorld } from './site_kit.js';
+import { Geo, K, P0, RIB, SHINGLE, LAMP, C, col, mixCol, hash1 } from './site_kit.js';
 import { fenceRun } from './site_yard.js';
 
 const DIRT = [K.DIRT, 0, 3, 0], WATER = [K.CARGLASS, 0, 3, 0], RED = C.red, WHITE = C.white;
@@ -141,14 +141,16 @@ export function buildStock(k) {
   }
   const cy = HL(PENS.hens.nests[0] + NESTS * 0.31 - 0.31, N[1]) + 0.42;
   for (let i = 0; i < NESTS; i++) { const [u, v] = nestAt(i); part('egg:' + i, 'show', {}, () => { for (const [a, b] of [[-0.07, 0.02], [0.07, -0.02], [0, 0.09]]) k.ball(u + a, v + b, cy, 0.055, i % 3 === 1 ? '#c98f5e' : '#f3e4cd', 7, 1.25); }); }
-  toWorld(g); const byId = Object.fromEntries(parts.map((q) => [q.id, q])), geo = g.build(), P = geo.attributes.position, base = P.array.slice(); let dirty = false;
+  const byId = Object.fromEntries(parts.map((q) => [q.id, q])), n = g.count * 3; let P = null, base = null, O = 0, lo = 1e9, hi = 0;
   function set(id, v) {
-    const q = byId[id]; if (!q || Math.abs(q.v - v) < 0.004) return; q.v = v; dirty = true; const A = P.array;
-    if (q.kind === 'gate') { const c = Math.cos(q.s * v), s = Math.sin(q.s * v); for (let i = q.a * 3; i < q.b * 3; i += 3) { const x = base[i] - q.x, z = base[i + 2] - q.z; A[i] = q.x + x * c - z * s; A[i + 2] = q.z + x * s + z * c; } }
-    else if (q.kind === 'fill') { const e = v <= 0.01 ? 0 : q.lo + (1 - q.lo) * v; for (let i = q.a * 3 + 1; i < q.b * 3; i += 3) A[i] = q.y + (base[i] - q.y) * e; }
-    else for (let i = q.a * 3; i < q.b * 3; i++) A[i] = v > 0.5 ? base[i] : base[q.a * 3 + (i % 3)];
+    const q = byId[id]; if (!P || !q || Math.abs(q.v - v) < 0.004) return; q.v = v; lo = Math.min(lo, q.a * 3); hi = Math.max(hi, q.b * 3); const A = P.array;
+    if (q.kind === 'gate') { const c = Math.cos(q.s * v), s = Math.sin(q.s * v); for (let i = q.a * 3; i < q.b * 3; i += 3) { const x = base[i] - q.x, z = base[i + 2] - q.z; A[O + i] = q.x + x * c - z * s; A[O + i + 2] = q.z + x * s + z * c; } }
+    else if (q.kind === 'fill') { const e = v <= 0.01 ? 0 : q.lo + (1 - q.lo) * v; for (let i = q.a * 3 + 1; i < q.b * 3; i += 3) A[O + i] = q.y + (base[i] - q.y) * e; }
+    else for (let i = q.a * 3; i < q.b * 3; i++) A[O + i] = v > 0.5 ? base[i] : base[q.a * 3 + (i % 3)];
   }
-  for (const q of parts) if (q.kind === 'gate') { q.v = -1; set(q.id, 0); }
-  return { geo, tris: g.count / 3, parts, set, value: (id) => (byId[id] ? byId[id].v : 0), gates: parts.filter((q) => q.kind === 'gate'), flush() { if (dirty) { dirty = false; P.needsUpdate = true; } } };
+  return { g, parts, set,
+    /** אחרי האיחוד: המאגר המשותף, והקודקוד הראשון שלנו בו */
+    attach(attr, first) { P = attr; O = first * 3; base = attr.array.slice(O, O + n); },
+    value: (id) => (byId[id] ? byId[id].v : 0), gates: parts.filter((q) => q.kind === 'gate'), flush() { if (hi > lo) { P.addUpdateRange(O + lo, hi - lo); P.needsUpdate = true; lo = 1e9; hi = 0; } } };
 }
 export { F as PENS_FRAME, nestAt };

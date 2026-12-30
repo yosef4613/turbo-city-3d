@@ -22,7 +22,7 @@ p = await walk(45, 179, SOUTH, 240); ok('הבריכה עוצרת', p[1] < 184.5 
 if (P2) {
 // קריאות ציור: סיבוב שלם מכמה מקומות
 const draws = await E(() => { const R = __F.A('render'), W = __F.A('world'), H = __F.A('farm').herd(), out = []; for (const [u, v] of [[30, 150], [28, 180], [3, 160], [-30, 170]]) { __F.go(u, v); for (let k = 0; k < 6; k++) { const [x, z] = __F.W(u, v), a = k * 1.047; R.setCameraOverride({ x, y: W.heightAt(x, z) + 3, z, lx: x + Math.cos(a) * 9, ly: W.heightAt(x, z) + 2, lz: z + Math.sin(a) * 9, fov: 62 }); __TC3D.render(); out.push(H.sim.calls); } } R.setCameraOverride(null); return out; });
-ok('עד 5 קריאות ציור לחיות, מכל כיוון', Math.max(...draws) <= 5 && Math.max(...draws) >= 3, draws.join());
+ok('עד 6 קריאות ציור לחיות, מכל כיוון', Math.max(...draws) <= 6 && Math.max(...draws) >= 3, draws.join());
 await E(() => { __F.A('player').teleport(1500, 2200, 0); __TC3D.step(40); });
 ok('מחוץ לחווה: אפס', await E(() => { const g = __F.A('farm').herd().sim.group; return !g.visible && g.children.every((m) => m.count === 0 || !g.visible); }));
 // לילה: כולן בפנים, ומיד כשמגיעים

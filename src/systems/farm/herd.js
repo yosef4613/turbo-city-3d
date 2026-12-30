@@ -15,7 +15,7 @@ export const NAMES = {
   horse: ['ברק', 'סופה', 'רעם', 'דבש'], donkey: ['פלפל', 'קינמון', 'אגוז', 'אפור'], hen: ['נקודה', 'זהבה', 'פזיזה', 'חומית', 'גרגיר', 'מנומרת', 'ציפי', 'נוצה', 'שקדיה', 'כרבולת', 'פעמונית', 'ביצית', 'קמח', 'תירסית'], rooster: ['השכם'], duck: ['טבולה', 'לבן', 'שלולית', 'אדווה', 'טיפה', 'אגם', 'קשקש', 'נוצץ'],
 };
 const VOICE = { cow: 'moo', sheep: 'baa', goat: 'baa', horse: 'neigh', donkey: 'bray', hen: 'cluck', rooster: 'crow', duck: 'quack' };
-const WAKE = 160, CAP = { low: 5, medium: 8, high: 9 };
+const WAKE = 160, CAP = { low: 6, medium: 8, high: 9 };
 // מה עושים: משך (שנ'), תנוחה, כלי, חלקיקים, צליל
 const DO = {
   food: { sec: 2.6, pose: 'fork', prop: 'fork', fx: 'harvest', text: 'ממלאים את האבוס' }, grain: { sec: 2.4, pose: 'scatter', prop: 'grain', fx: 'sow', text: 'מפזרים גרגירים' }, water: { sec: 2.2, pose: 'pour', prop: 'water', fx: 'water', text: 'ממלאים מים' },
@@ -37,7 +37,7 @@ export function createHerd({ ctx, call, P, site, quality, fx, propMat, bag, good
   let t = 0, near = false, ready = false, W = null, dirty = true, fxT = 0;
   // הציור — מתוך renderer.render (כמו הצמחים): לפי המצלמה שמצוירת באמת, גם כשסרטון או מצב צילום מזיזים אותה אחרינו
   const base = sim.group.updateMatrixWorld.bind(sim.group);
-  sim.group.updateMatrixWorld = (force) => { const cam = near && ready && call('render', 'camera'); if (cam) { const q = quality(); sim.draw(t, cam, q === 'low' ? 0.8 : 1, (CAP[q] || 5) - (W && W.prop ? 1 : 0) - (cart.mesh.visible ? 1 : 0)); } base(force); };
+  sim.group.updateMatrixWorld = (force) => { const cam = near && ready && call('render', 'camera'); if (cam) { const q = quality(); sim.draw(t, cam, q === 'low' ? 0.8 : 1, (CAP[q] || 6) - (W && W.prop ? 1 : 0) - (cart.mesh.visible ? 1 : 0)); } base(force); };
   const isNight = () => { const h = ctx.clock.tod; return h < 6.2 || h >= 19.6; };
   const sync = () => { stop(); sim.clear(); for (const a of rules.S.list) sim.add(a.kind, { id: a.id, name: NAMES[a.kind][a.i] || '', look: a.i, seed: (a.i * 0.377 + a.kind.length * 0.131) % 1, shorn: rules.shorn(a) }); dirty = true; };
   const nameOf = (a) => NAMES[a.kind][a.i] || ANIMALS[a.kind].name;

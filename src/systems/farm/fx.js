@@ -10,7 +10,7 @@ const KIND = {
   harvest: { c: [0.9, 0.74, 0.3], c2: [0.7, 0.62, 0.25], up: 2.1, side: 1.1, g: -5, life: 0.8, s: 0.09 },
 };
 export function createFx() {
-  const geo = new THREE.BoxGeometry(1, 1, 1), mat = new THREE.MeshLambertMaterial({ color: 0xffffff }); mat.name = 'farm-fx';
+  const geo = new THREE.BoxGeometry(1, 1, 1), mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }); /* חומר רגיל: תוכנית שכבר קיימת, בלי אחת נוספת לחלקיקים */ mat.name = 'farm-fx';
   const m = new THREE.InstancedMesh(geo, mat, N); m.name = 'farm-fx'; m.setColorAt(0, new THREE.Color(1, 1, 1));
   m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; m.userData.shadow = false; m.userData.tcShadowSet = true;
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
