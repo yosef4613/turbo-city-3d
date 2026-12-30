@@ -116,8 +116,13 @@ const jump = play([{ cmd: 'm11_begin' }, { shelf: 'recipes' }, { desk: 1 }, { dt
 ok('משימה 11: ישר למתכונים, בלי הרמזים — עובד עד הסוף', jump.ev.join(' ') === 'logbook_found logbook_read visitors_book' && L.findStep(jump.s.find) === null, jump.ev.join(' '));
 {
   let s = L.findAct(L.findInit(), { type: 'begin' }, 0).s; const h = (t) => L.findHint(s, t);
-  const a = h(39).mark, b = h(41).mark; s = L.findAct(s, { type: 'shelf', topic: 'ships' }, 50).s; const c = h(89).mark; s = L.findAct(s, { type: 'map_table' }, 60).s;
-  ok('הסימון מופיע רק אחרי 40 שניות בלי התקדמות', a === null && b === 'shelf_ships' && c === null && h(99).mark === null && h(101).mark === 'shelf_recipes' && h(139).nudge === 0 && h(145).nudge === 1);
+  const a = h(19).mark, b = h(21).mark; s = L.findAct(s, { type: 'shelf', topic: 'ships' }, 50).s; const c = h(69).mark; s = L.findAct(s, { type: 'map_table' }, 60).s;
+  ok('הסימון מופיע רק אחרי 20 שניות בלי התקדמות', a === null && b === 'shelf_ships' && c === null && h(79).mark === null && h(81).mark === 'shelf_recipes' && h(104).nudge === 0 && h(110).nudge === 1);
+  // שואלים בארכיון (הבעלים, 30.12: "האיש במרתף ייתן רמז שזה במתכונים"): הארכיונאי — התחנה הבאה, הכורך — המדף עצמו
+  const beg = L.findAct(L.findInit(), { type: 'begin' }, 0).s, ask = (q, who) => L.findAct(q, { type: 'ask', who }, 5), say = (r) => (r.out.find((o) => o.type === 'line') || {}).text || '';
+  const b1 = ask(beg, 'binder'), c1 = ask(beg, 'clerk'), sh = L.findAct(beg, { type: 'shelf', topic: 'ships' }, 1).s, c2 = ask(sh, 'clerk');
+  ok('הכורך במרתף אומר "מתכונים", והסימון עולה מיד', /מתכונים/.test(say(b1)) && b1.s.told && ids(b1.out).join() === 'told' && L.findHint(b1.s, 6).mark === 'shelf_recipes' && !ids(ask(b1.s, 'binder').out).length && L.findInit(L.findSave(b1.s)).told);
+  ok('הארכיונאי שולח לתחנה הבאה', /ספינות/.test(say(c1)) && !c1.s.told && /המפות/.test(say(c2)) && !ask(L.findInit(), 'clerk').out.length && L.peopleAt(23, 'm11').includes('binder'));
 }
 { // שמירה וטעינה בכל שלב
   const seq = [(s, t) => L.findAct(s, { type: 'begin' }, t), (s, t) => L.findAct(s, { type: 'enter' }, t), (s, t) => L.findAct(s, { type: 'shelf', topic: 'ships' }, t), (s, t) => L.findAct(s, { type: 'map_table' }, t), (s, t) => L.findAct(s, { type: 'shelf', topic: 'recipes' }, t), (s, t) => L.findAct(s, { type: 'reading_desk' }, t), (s, t) => { L.findTick(s, t); let r = L.findTick(s, t); r = L.findTick(r.s, t + 9); return r; }, (s, t) => L.findAct(s, { type: 'visitors_book' }, t)];
