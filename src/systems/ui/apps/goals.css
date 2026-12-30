@@ -2,11 +2,11 @@
 .tcui { --gl-3: #f5c33b; --gl-2: #c9d3db; --gl-1: #cd8a4e; }
 .tcui .phone-wrap.tab[data-app='goals'] .view { display: block !important; }
 .tcui .gl-tabs { margin: 2px 0 14px !important; }
-.tcui .gl-body .gl-tabs { margin: 0 !important; }
-.tcui .gl-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.tcui .gl-body.all { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.tcui .gl-body > .ph-sec, .tcui .gl-body > .gl-hero, .tcui .gl-body > .gl-tabs, .tcui .gl-body > .gl-note { grid-column: 1 / -1; margin: 0; }
-.tcui .phone-wrap:not(.tab) .gl-body, .tcui .phone-wrap:not(.tab) .gl-body.all { grid-template-columns: minmax(0, 1fr); }
+.tcui .gl-list .gl-tabs { margin: 0 !important; }
+.tcui .gl-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tcui .gl-list.all { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tcui .gl-list > .ph-sec, .tcui .gl-list > .gl-hero, .tcui .gl-list > .gl-tabs, .tcui .gl-list > .gl-note { grid-column: 1 / -1; margin: 0; }
+.tcui .phone-wrap:not(.tab) .gl-list, .tcui .phone-wrap:not(.tab) .gl-list.all { grid-template-columns: minmax(0, 1fr); }
 .tcui .gl-hero { display: flex; align-items: center; gap: 22px; padding: 12px 18px; border-radius: 18px; background: linear-gradient(100deg, rgba(245, 183, 0, 0.26), rgba(245, 183, 0, 0.05)); border: 1px solid rgba(245, 195, 59, 0.4); }
 .tcui .gl-big { font: 800 44px/1 var(--tc-font-num); color: var(--tc-gold); white-space: nowrap; }
 .tcui .gl-big small { font: 600 var(--tc-fs-sm) var(--tc-font); color: var(--tc-ink); margin-inline-start: 8px; }
@@ -43,8 +43,8 @@
 .tcui .gl-card .gl-tx { padding: 0 4px 3px; }
 .tcui .gl-card .gl-prog { flex-wrap: wrap; row-gap: 3px; }
 .tcui .gl-card.on { background: linear-gradient(180deg, rgba(245, 183, 0, 0.17), rgba(245, 183, 0, 0.05)); }
-.tcui .gl-body.near .gl-card { flex-direction: row; align-items: center; }
-.tcui .gl-body.near .gl-card .gl-pic { width: 104px; }
+.tcui .gl-list.near .gl-card { flex-direction: row; align-items: center; }
+.tcui .gl-list.near .gl-card .gl-pic { width: 104px; }
 .tcui .gl-day { display: block; margin-top: 5px; font-size: var(--tc-fs-xs); color: var(--tc-gold); }
 .tcui .gl-jh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tcui .gl-jh .pill { flex: none; }

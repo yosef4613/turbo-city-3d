@@ -51,10 +51,10 @@ async function screens() {
   // המסכים, במקשים
   await G.ev(() => window.__TC3D.api('ui').openPhone('goals')); await G.wait(900);
   for (const t of ['near', 'all', 'jobs', 'sum']) {
-    if (t !== 'near') await G.key('ArrowLeft', 4); await G.wait(500); ok(`חץ שמאלה עובר ל"${t}"`, (await G.ev(() => document.querySelector('.gl-body').className)) === 'gl-body ' + t);
-    for (const k of ['s', 'l']) { await G.page.setViewportSize(SIZES[k]); await G.step(4, 300); const s = await G.scan('.tcui .phone'), n = await G.ev(() => [document.querySelectorAll('.gl-body > button, .gl-body > .gl-card').length, document.querySelectorAll('.gl-body .ph-pic canvas').length]); ok(`"${t}" · ${SIZES[k].width}: הטקסט שלם, ולכל שורה ציור`, !s.cut.length && !s.small.length && n[0] > 3 && n[1] >= n[0], `${n.join('/')} ${[...s.cut, ...s.small].slice(0, 4).join(' ; ')}`); if (SHOTS) await G.shot(`${SHOTS}/${t}_${SIZES[k].width}.jpg`); } await G.page.setViewportSize(SIZES.s); await G.step(2, 150);
+    if (t !== 'near') await G.key('ArrowLeft', 4); await G.wait(500); ok(`חץ שמאלה עובר ל"${t}"`, (await G.ev(() => document.querySelector('.gl-list').className)) === 'gl-list ' + t);
+    for (const k of ['s', 'l']) { await G.page.setViewportSize(SIZES[k]); await G.step(4, 300); const s = await G.scan('.tcui .phone'), n = await G.ev(() => [document.querySelectorAll('.gl-list > button, .gl-list > .gl-card').length, document.querySelectorAll('.gl-list .ph-pic canvas').length]); ok(`"${t}" · ${SIZES[k].width}: הטקסט שלם, ולכל שורה ציור`, !s.cut.length && !s.small.length && n[0] > 3 && n[1] >= n[0], `${n.join('/')} ${[...s.cut, ...s.small].slice(0, 4).join(' ; ')}`); if (SHOTS) await G.shot(`${SHOTS}/${t}_${SIZES[k].width}.jpg`); } await G.page.setViewportSize(SIZES.s); await G.step(2, 150);
   }
-  await G.key('ArrowDown', 4); await G.key('KeyF', 6); await G.wait(400); ok('F על תחום פותח את המסך שלו', (await G.ev(() => window.__TC3D.state().ui.phoneApp)) === 'team', await G.ev(() => window.__TC3D.state().ui.phoneApp)); await G.key('Backspace', 6); await G.wait(300); ok('וחזרה — לאותו מקום', (await G.ev(() => document.querySelector('.gl-body')?.className)) === 'gl-body sum');
+  await G.key('ArrowDown', 4); await G.key('KeyF', 6); await G.wait(400); ok('F על תחום פותח את המסך שלו', (await G.ev(() => window.__TC3D.state().ui.phoneApp)) === 'team', await G.ev(() => window.__TC3D.state().ui.phoneApp)); await G.key('Backspace', 6); await G.wait(300); ok('וחזרה — לאותו מקום', (await G.ev(() => document.querySelector('.gl-list')?.className)) === 'gl-list sum');
   await G.key('KeyE', 6); await G.wait(300); ok('E סוגר', !(await G.ev(() => window.__TC3D.state().ui.phoneApp)));
   await errs(G); await G.page.close();
 }
