@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // "לשבור את הסיפור" — התקלות שמכונה 134 מצאה ותיקנה (docs/v2/r8-story-b.md). כל מקרה מתחיל נקי ורץ לבד.
-// שימוש: node tests/missions/break.mjs --no-build [--dist=<תיקייה>] [--only=שם,שם] [--list]
+// שימוש: node tests/missions/break.mjs --no-build [--dist=<תיקייה>] [--only=שם,שם] [--part=1/2] [--list]
 import path from 'node:path';
 import { openB, ROOT } from './breaker/lib.mjs';
 const argv = process.argv.slice(2), opt = (k) => (argv.find((a) => a.startsWith(`--${k}=`)) || '').slice(k.length + 3);
@@ -273,7 +273,7 @@ const CASES = {
   }),
 };
 if (argv.includes('--list')) { console.log(Object.keys(CASES).join('\n')); process.exit(0); }
-const only = opt('only').split(',').filter(Boolean), names = Object.keys(CASES).filter((k) => !only.length || only.includes(k));
+const only = opt('only').split(',').filter(Boolean), [pa, pn] = (opt('part') || '1/1').split('/').map(Number), names = Object.keys(CASES).filter((k) => !only.length || only.includes(k)).filter((_, i) => i % pn === pa - 1);
 let bad = 0, n = 0;
 const h = await openB({ dist: opt('dist') || process.env.TC3D_DIST || path.join(ROOT, 'dist') });
 for (const k of names) {
