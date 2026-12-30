@@ -23,12 +23,12 @@ export async function buy(h) {
   const m0 = (await h.status()).money; await h.tap('phone'); await h.real(0.6); if (!(await h.status()).ui) { await h.tap('phone'); await h.real(0.6); }
   const find = async (re, keys) => { const seen = []; for (const k of keys) { const f = await focus(h); seen.push(f.slice(0, 20)); if (re.test(f)) return true; await press(h, k); } console.log('   קנייה: לא נמצא ' + re + ' · ' + [...new Set(seen)].join(' / ')); return false; };
   let got = ''; const grid = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown'];
-  if (await find(/^מוסך/, grid)) { await h.shot('garage_tile'); await press(h, 'enter'); await h.real(0.6); await h.shot('garage_open'); if (await find(/^(מנוע|בלמים|אחיזה|צמיגים|ניטרו).*₪/, Array(24).fill('ArrowDown'))) { got = await focus(h); await h.shot('buy'); await press(h, 'enter'); await h.real(0.6); await h.shot('bought'); } }
-  for (let k = 0; k < 6 && (await h.status()).ui; k++) { await h.tap('phone'); await h.real(0.4); }
+  if (await find(/^מוסך/, grid)) { await h.shot('garage_tile'); await press(h, 'enter'); await h.real(0.6); await h.shot('garage_open'); if (await find(/^(מנוע|בלמים|אחיזה|צמיגים|ניטרו).*₪/, Array(24).fill('ArrowDown'))) { got = await focus(h); await h.shot('buy'); await press(h, 'enter'); await h.real(0.8); await h.shot('buy_confirm'); await press(h, 'action'); await h.real(0.8); await h.shot('bought'); } }
+  for (let k = 0; k < 6 && (await h.status()).ui; k++) { await h.tap(k ? 'phone' : 'use'); await h.real(0.4); }
   const m1 = (await h.status()).money; console.log(`   ☻ קנייה באמצע: ${got} · ₪${m0} → ₪${m1}`); return m1 < m0;
 }
 export async function sleep(h, want = 'לנוח') {
-  const D = { x: 3373, z: 808, label: 'הבית' }, t0 = await h.ev(() => window.__TC3D.api('core').time().tod); let s = await h.status();
+  const q0 = await h.ev(() => window.__TC3D.api('home').sill()), D = { x: q0.x, z: q0.z, label: 'הבית' }, t0 = await h.ev(() => window.__TC3D.api('core').time().tod); let s = await h.status();
   if (!s.vid && Math.hypot(s.p.x - D.x, s.p.z - D.z) > 90) await h.nearestCar(400);
   if ((await h.status()).vid) { await h.driveTo(D, { stopShort: 22, until: 'none', max: 60 * 420 }); await h.exitCar(); }
   for (let k = 0; k < 5 && !(await h.status()).in; k++) { await h.walkTo(D, { near: 0.6, max: 2400, slow: true, until: 'none' }); await h.ev(([x, z]) => window.__H.look(x, z), [D.x, D.z - 3]); await h.hold('up', 80); await h.step(60); }
