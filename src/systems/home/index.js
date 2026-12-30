@@ -141,6 +141,7 @@ export default function create() {
       // r3-interior-cam: מצב מצלמת הפנים (לבדיקות) — בבית השכן או בבית השחקן
       view: () => (N && N.view() ? N.view().debug() : house8 && house8.view ? house8.view() : null),
       viewTestHide: (on) => { if (N && N.view()) { N.view().testHide(on); return true; } return !!(house8 && house8.viewTestHide && house8.viewTestHide(on)); },
+      viewSettle: (sec) => (house8 && house8.isInside() ? house8.viewSettle(sec) : null), viewOcc: () => (house8 ? house8.viewOcc() : null), rooms: () => (house8 ? house8.rooms() : null), // לסריקת המצלמה (tests/home/cam_scan.mjs)
       // לישון עד השעה hour (ברירת מחדל 07:00) ולשמור
       sleep: (hour = 7) => sleep(hour),
       saveHere: () => saveHere(),

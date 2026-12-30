@@ -9,8 +9,9 @@ import { HOME_UNIFORMS } from '../material.js';
 import { pointIn, K, EYE as EYE8 } from '../geom.js';
 import { buildInterior8, roomCenter } from './interior8.js';
 import { createWalker8 } from './walker8.js';
+import { createCam8 } from './cam8.js';
 import { ACTIONS } from '../../../core/input.js';
-import { createInteriorView, segBoxBlock } from '../../../shared/interior_cam.js';
+import { createInteriorView } from '../../../shared/interior_cam.js';
 import { createActionMarks } from '../../../shared/interior_surf.js';
 import { INSIDE, mountInside, unmountInside } from '../inside.js'; // interior_surf
 import { heightAt } from '../../../shared/terrain.js';
@@ -58,13 +59,11 @@ export function createHouse8(env) {
   // הקומה שבה המצלמה עובדת: הקומה של ההולך, ובטיפוס — לפי הגובה (מעבר באמצע המהלך)
   const camFloor = () => { const st = walker.st; let f = 0; for (let k = 0; k < I.nf; k++) if (I.floors[k].y0 <= st.h + 0.6) f = k; return st.climb ? f : st.f; };
   function makeView() {
-    const blocks = I.floors.map((L) => segBoxBlock(L.segs, L.boxes, 0.2)); // רהיטים בלי top — לא חוסמים את המצלמה
+    const C = createCam8(I); // קירות, רהיטים ומה שתלוי — לפי הגובה של הנקודה (cam8.js)
     return createInteriorView(ctx, {
       toWorld: (x, y, z, out) => out.set(cfg.origin[0] + x, Y0 + y, cfg.origin[1] + z),
-      block: (x, z, y) => blocks[camFloor()](x, z, y),
-      ceiling: () => I.floors[camFloor()].yc,
-      floor: () => I.floors[camFloor()].y0,
-      layer: 0,
+      block: C.block, ceiling: C.ceiling, floor: C.floor, layer: 0,
+      steer: true, cut: 0, // המצלמה נשארת בחדר ופונה לצד הפנוי; בלי חיתוך קירות (רשת הנקודות)
     });
   }
   const tmp = new THREE.Vector3();
@@ -626,6 +625,10 @@ export function createHouse8(env) {
     // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)
     view: () => (view ? view.debug() : null),
     viewTestHide: (on) => { if (view) view.testHide(on); return !!view; },
+    // לסריקת המצלמה (tests/home/cam_scan.mjs): המצלמה מתייצבת במקום שבו ההולך עומד — sec שניות, בלי לצייר
+    viewSettle(sec = 1.6) { if (!view || !inside) return null; for (let t = 0; t < sec; t += 1 / 30) this.frame(1 / 30); return view.debug(); },
+    viewOcc: () => (view ? { R: view.debug().cut } : null),
+    rooms: () => (I ? I.floors.map((L) => L.rooms.map((r) => ({ t: r.t, out: !!r.out, poly: r.poly.map((p) => [round(cfg.origin[0] + p[0]), round(cfg.origin[1] + p[1])]) }))) : null),
     interior: () => (I ? { tris: I.tris, floors: I.nf, flights: I.flights.length, keep: (I.keep || []).map((a) => ({ ...a, x: round(cfg.origin[0] + a.x), z: round(cfg.origin[1] + a.z), y: round(Y0 + a.y) })), actions: I.actions.map((a) => ({ f: a.f, k: a.k, act: a.act, label: a.label, x: round(cfg.origin[0] + a.x), z: round(cfg.origin[1] + a.z) })), walker: walker ? { f: walker.st.f, x: round(cfg.origin[0] + walker.st.x), z: round(cfg.origin[1] + walker.st.z), h: round(Y0 + walker.st.h), climbing: !!walker.st.climb } : null } : null),
     // לבדיקות: הזזת ההולך בפנים (קואורדינטות עולם, קומה f)
     walkTo(X, Z, yaw, f) {
@@ -790,7 +793,7 @@ export function createHouse8(env) {
         const st = walker.st;
         wst.x = st.x; wst.z = st.z; wst.y = st.climb ? st.h : st.eyeY - EYE8; wst.eyeY = st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch;
         wst.speed = st.climb ? 1.3 : st.speed; wst.run = st.speed > 2.5 ? 1 : 0;
-        wst.seated = false;
+        wst.seated = false; wst.climb = !!st.climb;
         if (doing && doing.seat) { wst.seated = true; wst.x = doing.seat.x; wst.z = doing.seat.z; }
         else if (doing && doing.run) { wst.speed = 3; wst.x = doing.a.cx; wst.z = doing.a.cz; } // ההליכון: רצים במקום
         if (view) view.frame(wst, real || 1 / 60);

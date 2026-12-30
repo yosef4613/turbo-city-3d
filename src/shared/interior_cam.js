@@ -113,7 +113,9 @@ export function interiorCamMode(ctx) {
 }
 
 // o: { toWorld(x, y, z, out) → out (עולם), heading(yaw) → כיוון בעולם, block(x, z, y) → true אם המצלמה לא יכולה להיות שם,
-//      ceiling(x, z, y) → גובה התקרה המקומי, floor?(x, z, y) → גובה הרצפה מתחת (או null), layer — שכבת הפנים (0 = הסצנה הרגילה) }
+//      ceiling(x, z, y) → גובה התקרה המקומי, floor?(x, z, y) → גובה הרצפה מתחת (או null), layer — שכבת הפנים (0 = הסצנה הרגילה),
+//      steer? — בחדר קטן או בפינה המצלמה פונה מעט לצד הפנוי (steerPick), cut? — רדיוס השקיפות (ברירת מחדל 0.5; ‏0 — לא חותכים כלום,
+//      למבנה שבו block מכיר גם כל רהיט ודבר תלוי: אז אין מה שיסתיר) }
 export function createInteriorView(ctx, o) {
   const C = INTERIOR_CAM;
   const api = (id) => { try { return ctx.api(id); } catch { return null; } };
@@ -122,8 +124,9 @@ export function createInteriorView(ctx, o) {
   const v = {
     started: false, mode: interiorCamMode(ctx), camYaw: 0, bodyYaw: 0, dist: C.dist, coll: 99, blend: null,
     pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: C.fov, visible: true, hiddenBody: false,
-    pivot: new THREE.Vector3(), lastY: 0, vy: 0, lift: 0, liftT: 0, mir: 0, mirClose: false, mirOff: null,
+    pivot: new THREE.Vector3(), lastY: 0, vy: 0, lift: 0, liftT: 0, mir: 0, mirClose: false, mirOff: null, off: 0, offT: 0, side: 1, sideT: 1, pickT: 0,
   };
+  const cutR = Number.isFinite(o.cut) ? o.cut : 0.5;
   const P = { x: 0, y: 0, z: 0, heading: 0, speed: 0, run: 0, seat: 0, seatH: 0.46, climb: 0, layer, visible: true, noShade: !!o.noShade };
   const wA = new THREE.Vector3(), wB = new THREE.Vector3(), tA = new THREE.Vector3(), tB = new THREE.Vector3();
   const out = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: C.fov };
@@ -141,6 +144,30 @@ export function createInteriorView(ctx, o) {
       if (d > bd + 0.2) { bd = d; best = Math.PI * k; } if (d >= 1.3) break;
     }
     return best;
+  }
+
+  // steer: כמה המצלמה פונה הצדה מאחורי יוסף (offT, רדיאנים) ומאיזו כתף (sideT) — כדי שתהיה במרחק טוב ושקיר או ארון לא ימלא חצי מסך.
+  // לכל אפשרות: המרחק הפנוי מאחור, פחות מה שקרוב למצלמה בשדה הראייה. נשארים בבחירה הקודמת עד שיש טובה ממנה בהרבה.
+  const LIFT2 = [0.3, 0.6], LIFTS = [0.3, 0.6, 0.9]; // steer: בפינה צפופה גם מבט גבוה, כדי שיוסף ייראה
+  const OFFS = [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9], SIDE = [1.3, -1.3, 1.75, -1.75, 2.2, -2.2], FAN = [-0.75, -0.5, -0.25, 0.25, 0.5, 0.75];
+  function steerPick(st, base, py, want, elev) {
+    const ce = Math.cos(elev), se = Math.sin(elev), moving = (st.speed || 0) > 0.4, cost = moving ? 0.9 : 0.5;
+    let bs = -1e9, bo = 0, bd = 1, bestD = 0;
+    const scan = (list) => { for (const off of list) for (const sd of [1, -1]) {
+      const yaw = base + off, sn = Math.sin(yaw), cs = Math.cos(yaw);
+      let x = st.x + cs * C.shoulder * sd, z = st.z + sn * C.shoulder * sd, d = 0.12, s = 0;
+      if (o.block(x, z, py)) { x = st.x; z = st.z; s -= 0.15; }
+      for (; d <= want; d += 0.12) { const X = x - sn * ce * d, Y = py + se * d, Z = z + cs * ce * d, c = o.ceiling ? o.ceiling(X, Z, Y) : 99, f = o.floor ? o.floor(X, Z, Y) : null; if (Y > c - 0.18 || (f != null && Y < f + 0.35) || o.block(X, Z, Y)) break; }
+      d = Math.max(0, d - 0.12);
+      const X = x - sn * ce * d, Y = py + se * d, Z = z + cs * ce * d;
+      for (const a of FAN) { const fx = Math.sin(yaw + a), fz = -Math.cos(yaw + a); let q = 0.15; while (q < 1.05 && !o.block(X + fx * q, Z + fz * q, Y - q * 0.25)) q += 0.15; s -= (1.05 - Math.min(q, 1.05)) * 0.45; }
+      s += Math.min(d, 2.3) - (d < C.hideDist ? 1 : 0) - Math.abs(off) * cost - (sd < 0 ? 0.08 : 0) + (off === v.offT && sd === v.sideT ? 0.3 : 0);
+      if (s > bs) { bs = s; bo = off; bd = sd; bestD = d; }
+    } };
+    scan(OFFS);
+    // עומד צמוד לפינה או בין ארון לקיר, ומאחוריו אין מקום: מבט מהצד, כדי שיוסף ייראה
+    if (!moving && bestD < 0.95) scan(SIDE);
+    v.offT = bo; v.sideT = bd;
   }
 
   // המצב הרצוי (מקומי) → v.pos / v.look / v.fov
@@ -161,11 +188,16 @@ export function createInteriorView(ctx, o) {
     if (v.mir > 0 && v.mirOff == null) v.mirOff = mirrorAngle(st, floorY);
     v.camYaw = angDamp(v.camYaw, st.yaw + (v.mir > 0 ? v.mirOff : 0), v.mir > 0 || v.mirBack > 0 ? 4 : 10, dt); v.mirBack = v.mir > 0 ? 1.2 : Math.max(0, (v.mirBack || 0) - dt);
     const near = v.mir > 0 && v.mirClose;
-    const yaw = v.camYaw;
     let elev = clamp(C.elev - (st.pitch || 0) * 0.55, -0.12, 0.85);
     const seatDrop = st.seated ? 0.42 : 0;
+    if (o.steer) {
+      if (v.mir > 0 || st.climb) { v.offT = 0; v.sideT = 1; v.pickT = 0; }
+      else if ((v.pickT -= dt) <= 0) { v.pickT = 0.12; steerPick(st, st.yaw, floorY + C.pivot - seatDrop, C.dist + C.run * (st.run || 0), elev); }
+      v.off = damp(v.off, v.offT, 3.5, dt); v.side = damp(v.side, v.sideT, 4, dt);
+    }
+    const yaw = v.camYaw + v.off;
     // הציר: מעט ימינה מהכתף (כמו בחוץ); אם הציר עצמו בתוך קיר — מרכז הגוף
-    let px = st.x + Math.cos(yaw) * C.shoulder, pz = st.z + Math.sin(yaw) * C.shoulder;
+    let px = st.x + Math.cos(yaw) * C.shoulder * v.side, pz = st.z + Math.sin(yaw) * C.shoulder * v.side;
     const py = floorY + C.pivot - seatDrop;
     if (o.block(px, pz, py)) { px = st.x; pz = st.z; }
     v.pivot.set(px, py, pz);
@@ -188,7 +220,7 @@ export function createInteriorView(ctx, o) {
     const base = ray(elev);
     if (base < 1.2) {
       let bestE = 0, bestA = base;
-      for (const ex of [0.3, 0.6]) { const a = ray(elev + ex); if (a > bestA + 0.25) { bestA = a; bestE = ex; } if (a >= 1.4) break; }
+      for (const ex of o.steer ? LIFTS : LIFT2) { const a = ray(elev + ex); if (a > bestA + 0.25) { bestA = a; bestE = ex; } if (a >= 1.4) break; }
       v.liftT = bestE;
     } else v.liftT = 0;
     v.lift = damp(v.lift, v.liftT, 3, dt);
@@ -235,7 +267,7 @@ export function createInteriorView(ctx, o) {
       dt = clamp(dt || 1 / 60, 0.0005, 0.1);
       const mode = v.mir > 0 ? 'behind' : interiorCamMode(ctx);
       if (!v.started) {
-        v.started = true; v.mode = mode; v.camYaw = st.yaw; v.bodyYaw = st.yaw; v.coll = 99; v.lastY = st.y || 0;
+        v.started = true; v.mode = mode; v.camYaw = st.yaw; v.bodyYaw = st.yaw; v.coll = 99; v.lastY = st.y || 0; v.off = v.offT = 0; v.side = v.sideT = 1; v.pickT = 0;
         startBlend(0.7);
       } else if (mode !== v.mode) { v.mode = mode; startBlend(0.4); }
       desired(st, dt, mode);
@@ -265,10 +297,10 @@ export function createInteriorView(ctx, o) {
       if (mode === 'behind' && !v.blend && cutK <= 0) {
         OCC_UNIFORMS.uOccA.value.copy(v.pos);
         OCC_UNIFORMS.uOccB.value.set(st.x, (st.y || 0) + (st.seated ? 0.85 : 1.2), st.z);
-        OCC_UNIFORMS.uOccR.value = 0.5;
+        OCC_UNIFORMS.uOccR.value = cutR;
         OCC_W_UNIFORMS.uOccWA.value.copy(wA);
         toW(st.x, (st.y || 0) + (st.seated ? 0.85 : 1.2), st.z, OCC_W_UNIFORMS.uOccWB.value);
-        OCC_W_UNIFORMS.uOccWR.value = 0.5;
+        OCC_W_UNIFORMS.uOccWR.value = cutR;
       } else { OCC_UNIFORMS.uOccR.value = 0; OCC_W_UNIFORMS.uOccWR.value = 0; }
       // הדמות: אותו יוסף של player, במקום ההולך
       const fy = st.y || 0;
@@ -296,6 +328,6 @@ export function createInteriorView(ctx, o) {
     // לבדיקות: המצב, המרחק מהציר, האם הדמות מוצגת, המצלמה המקומית
     // לבדיקות: הסתרת הדמות (השוואת פיקסלים עם/בלי)
     testHide(on) { v.testHide = !!on; },
-    debug: () => ({ blocked: v.mode === 'behind' && !!o.block(v.pos.x, v.pos.z, v.pos.y), mode: v.mode, floor: +v.lastY.toFixed(2), dist: +v.dist.toFixed(2), coll: +Math.min(99, v.coll).toFixed(2), body: !v.hiddenBody, blend: !!v.blend, cam: { x: +v.pos.x.toFixed(2), y: +v.pos.y.toFixed(2), z: +v.pos.z.toFixed(2) }, pivot: { x: +v.pivot.x.toFixed(2), y: +v.pivot.y.toFixed(2), z: +v.pivot.z.toFixed(2) } }),
+    debug: () => ({ blocked: v.mode === 'behind' && !!o.block(v.pos.x, v.pos.z, v.pos.y), mode: v.mode, floor: +v.lastY.toFixed(2), dist: +v.dist.toFixed(2), coll: +Math.min(99, v.coll).toFixed(2), body: !v.hiddenBody, cut: cutR, blend: !!v.blend, cam: { x: +v.pos.x.toFixed(2), y: +v.pos.y.toFixed(2), z: +v.pos.z.toFixed(2) }, pivot: { x: +v.pivot.x.toFixed(2), y: +v.pivot.y.toFixed(2), z: +v.pivot.z.toFixed(2) } }),
   };
 }
