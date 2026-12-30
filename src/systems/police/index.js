@@ -61,6 +61,7 @@ export default function create() {
   // הכוכבים נשמרים, והמרדף ממשיך כשיוצאים. { wait: [{x, z, heading}…] } או null
   // בתוך גדר שדה התעופה, על הקרקע: הניידות נעצרות בכביש שבחוץ, והשחקן יודע שזה הכלל
   const airside = (P) => { const A = AIR.airside; return P.x > A.x0 && P.x < A.x1 && P.z > A.z0 && P.z < A.z1 && (P.y ?? 0) < AIR.G + 6; };
+  let stillT = 0; // מתי השחקן עמד לאחרונה בלי שניידת קרובה
   let fieldT = 0, fieldTold = false;
   let ward = null;
   const units = new Map(); // vid → unit
@@ -259,8 +260,9 @@ export default function create() {
   }
 
   // מקום לניידת חדשה: צומת 190–380 מ' מהשחקן, שהשחקן לא רואה, לא צמוד לניידת אחרת, ועדיף מאחוריו
-  function findSpawn(P, { ahead = false, min = C.spawn.min, max = C.spawn.max, noFront = false } = {}) {
+  function findSpawn(P, { ahead = false, min = C.spawn.min, max = C.spawn.max, noFront = false, strict = false } = {}) {
     if (!net) return null;
+    let far = null, tries = 0; // far — קרוב בקו אווירי ורחוק בנסיעה (הגדה השנייה של הנהר): רק כשאין אחר, וב-strict אף פעם
     const fx = Math.sin(P.heading), fz = -Math.cos(P.heading);
     const cand = [];
     for (const n of net.nodesNear(P.x, P.z, max)) {
@@ -292,9 +294,17 @@ export default function create() {
       }
       const x = c.n.x + Math.sin(best) * 3, z = c.n.z - Math.cos(best) * 3;
       if (playerSees(P, x, z)) continue;
-      return { x, z, heading: best, d: c.d };
+      const s = { x, z, heading: best, d: c.d };
+      if (level > 0 && tries < 6) {
+        tries++;
+        const r = planRoute(net, x, z, best, P.x, P.z);
+        let len = r ? 0 : Infinity;
+        for (let q = 1; r && q < r.length; q++) len += Math.hypot(r[q][0] - r[q - 1][0], r[q][1] - r[q - 1][1]);
+        if (len > c.d * 2.2 + 80) { far = far || s; continue; }
+      }
+      return s;
     }
-    return null;
+    return strict ? null : far;
   }
 
   // העברה של ניידת קיימת למקום אחר (רק כשהשחקן לא רואה לא את המקום הישן ולא את החדש)
@@ -363,6 +373,17 @@ export default function create() {
         const u = active.find((q) => q.role !== 'leave' && !playerSees(P, q.cur.x, q.cur.z));
         const s = u && findSpawn(P, { min: C.spawn.firstMin, max: C.spawn.firstMax, noFront: true });
         if (s) relocate(u, s);
+      }
+    }
+    // עומד על הכביש, גלוי, ואף ניידת לא הגיעה (עיקוף ארוך או תקועה בפינה): עובר אורח מדווח, והכי פחות מועילה מופיעה מעבר לפינה.
+    // בלי זה הן הסתובבו במרחק 300 מ' עד ש"ברחת" בעמידה. מי שמתחבא מחוץ לכביש, או כוכבים שהמשימה עצמה הזעיקה — כרגיל
+    if (level === 0 || ward || Math.abs(P.speed) > 2 || airside(P) || t < graceUntil || api.missionWanted?.() || !A('city').onRoad(P.x, P.z)) stillT = t;
+    else if (t - stillT > C.still.after) {
+      const L = active.filter((u) => u.role !== 'leave').sort((a, b) => dist(b, P) - dist(a, P));
+      if (L.length && !L.some((u) => dist(u, P) < C.still.near)) {
+        stillT = t;
+        const u = L.find((q) => !playerSees(P, q.cur.x, q.cur.z)), s = u && findSpawn(P, { min: C.still.min, max: C.still.max, noFront: true, strict: true }) || u && findSpawn(P, { min: C.still.min + 40, max: C.still.max + 80, strict: true });
+        if (s) { relocate(u, s); markSeen(P); evade = 0; informedUntil = Math.max(informedUntil, t + C.dispatch); } // בלי ניידת קרובה — הבריחה ממשיכה להיספר, לא מתחילים שוב
       }
     }
     // מחסומים ב-4+
