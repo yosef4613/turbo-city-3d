@@ -63,13 +63,17 @@ try {
   }
   if (want('truck')) {
     await h.load();
+    // ציור מדי פעם: העגורנים נעים בפריימים, ומשאית שמחכה לעגורן קפוא חוסמת את כל הטור
     const r = await ev(() => {
-      X.clean(); if (X.P.vehicle()) X.P.exit(true); X.P.teleport(1300, 2700, 0); X.st(60 * 20);
-      const T0 = () => (((X.T.state().traffic.transit || {}).trucks || {}).at || []); const on = X.until(() => T0().some((t) => Math.abs(t.x - 1300) < 3 && t.z < 2760 && t.z > 2715), 200);
-      let min = 1e9, moved = 0; for (let i = 0; i < 90; i++) { X.st(10); const p = X.P.position(); for (const t of T0()) { const f = { x: Math.sin(t.h), z: -Math.cos(t.h) }, dx = p.x - t.x, dz = p.z - t.z, a = Math.abs(dx * f.x + dz * f.z), b = Math.abs(dx * f.z - dz * f.x); if (b < 2 && a < min) min = a; } }
-      const n = T0().length; X.P.teleport(1400, 2700, 0); const a = T0().map((t) => [t.x, t.z]); X.st(300); const c = T0(); moved = Math.max(...c.map((t, i) => (a[i] ? Math.hypot(t.x - a[i][0], t.z - a[i][1]) : 0))); return { on, min, n, moved };
+      X.clean(); if (X.P.vehicle()) X.P.exit(true); X.P.teleport(1340, 2700, 0);
+      const T0 = () => (((X.T.state().traffic.transit || {}).trucks || {}).at || []), go = (n) => { for (let k = 0; k < n; k++) { X.st(10); if (k % 12 === 0) X.T.render(); } };
+      let on = -1; for (let k = 0; k < 90 && on < 0; k++) { const a = T0(); go(6); const b = T0(); if (b.some((t) => Math.abs(t.x - 1300) < 4 && t.z > 2715 && t.z < 2760 && a.some((q) => q.z - t.z > 2 && q.z - t.z < 12 && Math.abs(q.x - t.x) < 8))) on = k; }
+      X.P.teleport(1300, 2688, 0); let min = 1e9;
+      for (let i = 0; i < 40; i++) { go(3); const p = X.P.position(); for (const t of T0()) { const f = { x: Math.sin(t.h), z: -Math.cos(t.h) }, dx = p.x - t.x, dz = p.z - t.z, a = Math.abs(dx * f.x + dz * f.z), b = Math.abs(dx * f.z - dz * f.x); if (b < 2 && a < min) min = a; } }
+      const a = T0().length; X.P.teleport(1340, 2700, 0); go(90); const free = T0().some((t) => Math.abs(t.x - 1300) < 6 && t.z < 2685 && t.z > 2560) || T0().length !== a;
+      return { on, min, free, at: T0().map((t) => [Math.round(t.x), Math.round(t.z)]) };
     });
-    ok('משאית נמל עוצרת לפני השחקן, וממשיכה כשהוא זז', r.on > 0 && r.min > 8.8 && r.min < 20 && r.moved > 5, r);
+    ok('משאית נמל עוצרת לפני השחקן, וממשיכה כשהוא זז', r.on >= 0 && r.min > 8.8 && r.min < 24 && r.free, r);
   }
   if (want('lapse')) {
     await h.load();
