@@ -160,7 +160,8 @@ export function walkDoor(ctx, o) {
   // מול הדלת שהמשימה שולחת אליה: מ-7 מ'. בשאר: מ-3 מ', ורק מי שפונה אל הפתח
   const jam = { x: NaN, z: 0, t: 0 };
   function stuck(dt, p, d, side, gap) {
-    const q = gap < DOOR.STUCK_GOAL_R && down('up') ? ask(ctx, 'player', 'positionInto', _me) : null;
+    // ההליכה נעולה (עבודה, סצנה): הוא עומד כי המשחק עצר אותו, לא כי נתקע (m21, חיבור הגנרטור ליד המיון)
+    const q = gap < DOOR.STUCK_GOAL_R && down('up') && ask(ctx, 'player', 'controlEnabled') !== false ? ask(ctx, 'player', 'positionInto', _me) : null;
     if (!q || d < -depth) { jam.x = NaN; return false; }
     if (gap > 0.6) { // פונה אל הנקודה הקרובה בפתח
       const s = Math.max(-halfW, Math.min(halfW, side)), tx = o.at[0] - nz * s - p.x, tz = o.at[1] + nx * s - p.z, L = Math.hypot(tx, tz) || 1;
