@@ -209,11 +209,16 @@ export function createFire({ ctx, root, rng, T, now }) {
 
   // ---------- מתחילים ----------
   function busy() { const M = api('missions'); return !!((M && M.active && M.active()) || call('audio', 'speaking') || call('police', 'wanted') > 0); }
+  /** משימה עם שעון או מירוץ */
+  function timed() { const a = call('missions', 'active'); return !!a && (a.timeLeft != null || a.type === 'race'); }
+  /** הפתעה בדרך (life/road.js) קורית עכשיו — לא מתחילים שריפה, ומחכים עוד קצת אחריה */
+  const roadShow = () => { const q = call('life', 'road'); return !!(q && q.id); };
   function indoors() { return !!(call('home', 'inside') || (() => { const t = call('city', 'terminal'); return t && t.inside && t.inside(); })()); }
   // בניין אחד בכל ניסיון (10 פעמים בשנייה) — בלי קפיצה בפריים
   function search(focus, force = null) {
     if (!pool || !pool.length) { pool = force ? spots.around(force.x, force.z, force.r0 ?? 0, force.r1 ?? 160, rng.next, recent.slice(-1)) : spots.around(focus.x, focus.z, SEE[0], SEE[1], rng.next, recent); if (!pool.length) { pool = null; return false; } }
     const e = pool.pop(), F = spots.facade(e); if (!F || !T.clearAt(F.lane, F.s, 6)) { stat.rejects++; return false; }
+    const l = force ? null : (call('life', 'info') || {}).at; if (l && Math.hypot(l.x - F.x, l.z - F.z) < 120) { stat.rejects++; return false; } // אירוע רחוב באותו מקום
     return begin(e, F);
   }
   function begin(e, F) {
@@ -283,10 +288,12 @@ export function createFire({ ctx, root, rng, T, now }) {
       if (!enabled || !focus.ok) return;
       if (next > 0) { next -= dt; return; }
       if (tick % 6 || focus.mode === 'view' || busy() || indoors()) return;
+      if (roadShow()) { next = 40; return; }
       if (search(focus)) next = lerp(EVERY[0], EVERY[1], rng.next());
       return;
     }
     ev.t += dt; ev.phT += dt; next = Math.max(0, next - dt);
+    if (tick % 30 === 0 && ev.ph !== 'cold' && dist() > 300 && timed()) { emit('out'); clear(); return; } // משימה עם שעון התחילה, והשריפה רחוקה: נגמרת בשקט, בלי כבאית ורחוב סגור בדרך
     people.step(dt); if (hurry.length && tick % 30 === 0) calm(false);
     for (const m of ev.crew) if (m.wave > 0 && (m.wave -= dt) <= 0) m.pose = 0;
     // האש גדלה עד שמגיעים המים; מוקד שכבה לא נדלק שוב

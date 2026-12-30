@@ -1,5 +1,5 @@
 // הפתעות הדרך (r8-road): בנסיעה ארוכה קורה משהו מצחיק או יפה, גם בלי משימה. שתים־עשרה הפתעות: road_shows_a.js, road_shows_b.js.
-// מתי: אחרי קילומטר של נסיעה, לכל היותר אחת ב-4 דקות, ואף פעם לא אותה אחת פעמיים בשעה. לא בזמן שיחה, מרדף, מירוץ, שלב עם שעון, או שלב
+// מתי: אחרי קילומטר של נסיעה, לכל היותר אחת ב-4 דקות, ואף פעם לא אותה אחת פעמיים בשעה. לא בזמן שיחה, מרדף, מירוץ, שריפה בסביבה, שלב עם שעון, או שלב
 // שכבר קורה בו משהו בדרך (data/story/road.json). הכול נבנה במסך הטעינה ומחכה מוסתר; בנסיעה רק מזיזים. עד 6 קריאות ציור, ומוסתר מעבר ל-160 מ'.
 // בלי כפתור: עוצרים ליד — עזרת; ממשיכים — המשכת. מי שעזרו לו זוכר, אחרי יומיים במשחק.
 import { spot, roadCar, roadAt, threats, runLengths, along, groundY, inView } from '../missions/actions/ch1_road_kit.js';
@@ -61,7 +61,9 @@ export function createRoadside({ ctx, call, lines, info }) {
     if ((call('police', 'wanted') || 0) > 0) return 'police'; if (call('player', 'cutNow') || call('player', 'crewed') || call('player', 'platform')) return 'scene';
     const m = call('core', 'mode'); if (m && m !== 'play') return 'mode'; if (call('ui', 'isOpen')) return 'ui'; if (call('audio', 'speaking')) return 'talk';
     const a = call('missions', 'active'); if (a) { if (a.timeLeft != null || a.type === 'race' || a.scene || a.locked || a.intro || a.need || !a.target || /mini|flee|race|chase/.test(a.phase || '')) return 'mission'; if (busySteps.has(a.stepId)) return 'story'; if (hyp(a.target.x - P.x, a.target.z - P.z) < 450) return 'arriving'; }
-    const l = info(); if (l && l.id) return 'life'; return '';
+    const l = info(); if (l && l.id) return 'life';
+    const F = call('traffic', 'fire'), f = F && F.state(); if (f && f.phase !== 'cold' && hyp(f.x - P.x, f.z - P.z) < 700) return 'fire'; // שריפה בסביבה (traffic/fire.js) — לא שני דברים באותו מקום
+    return '';
   }
   const hot = () => { const a = call('missions', 'active'); return (call('police', 'wanted') || 0) > 0 || (a && (a.timeLeft != null || a.type === 'race')); }; // באמצע הפתעה: מרדף או שעון — מסיימים בלי מילים
 
