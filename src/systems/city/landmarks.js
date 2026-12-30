@@ -19,6 +19,7 @@ import { SHOW } from './street/parked_kinds.js';
 import { PORT } from '../../shared/portstate.js';
 import { fuelSite, buildFuelSite } from './rooms/fuel_exterior.js'; // הרחבה, חלונות הראווה, והמרפסת במדרון
 import { LAMP_LED, LAMP_SODIUM } from './lamps.js';
+import { buildStuntRamps } from './stunt_ramps.js';
 
 const PL = [K.PLAIN, 0, 3, 0], LV = [K.LOUVER, 1, 3, 0], LAMPP = [K.LAMP, 0, 3, 0], GLOWP = [K.GLOW, 0, 3, 0];
 const WHITE = '#F4F1EA', WARM = '#FFE2B0';
@@ -923,6 +924,10 @@ export function* buildLandmarksSteps(world, env) {
     group.add(anim.jets.mesh);
     done.add('fountain');
   });
+
+  // ---------- הרמפות של עשר הקפיצות ----------
+  yield;
+  safe('stunts', () => { buildStuntRamps(env, { K, col, hash1 }); done.add('stunts'); });
 
   // ---------- עדכון ----------
   return {
