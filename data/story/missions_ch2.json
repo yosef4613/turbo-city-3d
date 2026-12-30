@@ -614,7 +614,7 @@
    },
    "steps": [
     {
-     "id": "m08.s1",
+     "id": "m08.s1", "hop": {"left": 650, "label": "דלג לעיר"},
      "type": "deliver",
      "hint": "הבא את ערכת המנוע מתחנת הדלק בדרום אל המוסך",
      "pickup": "gas_station_3",

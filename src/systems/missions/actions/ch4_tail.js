@@ -210,7 +210,7 @@ const tail = {
       if (!st.away) { if (d > 34 && (behind || st.goT > 25)) st.away = true; q.r = Math.min(q.r, 0); q.why = st.mine ? 'אתה חוסם לו את הנתיב. זוז הצידה' : 'תן לו לעבור, ואז סע אחריו'; }
       st.rate = q.r; st.why = q.why; st.covered = covered;
     }
-    st.k = clamp(st.k + (st.bump || 0) + st.rate * (st.rate > 0 && SPOTTED >= 2 ? 0.55 : 1) * dt, 0, 100); st.bump = 0;
+    st.k = clamp(st.k + (st.bump || 0) + st.rate * (st.rate > 0 && SPOTTED >= 2 ? 0.55 : 1) * dt, 0, 100); st.bump = 0; st.kMax = Math.max(st.kMax || 0, st.k);
     showMeter('m17', { k: st.k / 100, label: 'חשד', hint: st.why, color: st.k > 70 ? '#e5533d' : st.k > 40 ? '#f2b33a' : '#4cd17b' });
     if (st.k > 70 && !st.warned) { st.warned = true; tail.later(st, s.onTooClose, 1.5); } else if (st.k < 35) st.warned = false;
     if (st.k >= 100) { SPOTTED++; return tail.fail(s, st, 'spotted'); }
@@ -224,7 +224,7 @@ const tail = {
     // נקודת ביניים על המסלול: כישלון מחזיר לכאן, לא לשער
     if (st.phase === 'tail' && st.k < 45 && d < 130 && st.drv.progress() > (st.ck || 200) + 220) { st.ck = st.drv.progress(); const q = pointAlong(st.path, st.ck - 55); if (M.ckpt) M.ckpt.pose = { x: q.x, z: q.z, heading: q.heading }; }
     // הגיעה: חונה ליד המרינה. השחקן חונה מאחור, ומשם ברגל
-    if (st.drv.state.done && st.phase === 'tail') { st.phase = 'park'; st.req = null; SPOTTED = 0; showMeter('m17', null); sfx(E, 'airBrake', 0.6); E.stepChanged(M); }
+    if (st.drv.state.done && st.phase === 'tail') { st.phase = 'park'; st.req = null; E.setFlag('road_m17', SPOTTED || (st.kMax || 0) > 60 ? 'seen' : 'clean'); /* יעקב מספר על זה ב-m19 (road.json) */ SPOTTED = 0; showMeter('m17', null); sfx(E, 'airBrake', 0.6); E.stepChanged(M); }
     return null;
   },
   // מסלול קצר מסביב לרכב שחוסם: בצד הרחוק ממנו, בתוך הכביש, וחזרה לקו

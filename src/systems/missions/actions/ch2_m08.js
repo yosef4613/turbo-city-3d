@@ -702,6 +702,11 @@ const heal = { enter(M, s, st, E) { if (M.id !== 'm08' || s.type === 'garage_bui
 const lap = {
   tick(M, s, st, E, dt) {
     const vid = E.pos().vid;
+    // המסלול 3.5 ק"מ מהמוסך, ובדרך לשם לא קורה כלום (r8-drives): נכנסים לרכב — מעבר קצר, וכבר ליד קו הזינוק
+    if (vid && st.phase === 'gather' && st.start && !st.near && (st.at = (st.at || 0) + dt) > 2.2) {
+      st.near = true; const h = st.start.heading || 0;
+      if (D(E.pos(), st.start) > 1200) { E.travelTo({ x: st.start.x - Math.sin(h) * 46, z: st.start.z + Math.cos(h) * 46, heading: h }); E.stepChanged(M); }
+    }
     if (vid !== st.uv) { st.uv = vid; st.ut = 0.1; }
     if (vid && st.ut > 0 && (st.ut -= dt) <= 0 && (!M.built || M.built === vid)) install.effect(M, { effect: 'upgrade' }, { vid }, E);
     return null;
