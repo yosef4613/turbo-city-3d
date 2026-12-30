@@ -126,6 +126,7 @@
     {"do": "set_flag", "flag": "island_saved", "value": true}
    ],
    "fail": {
+    "on": ["time"],
     "kind": "call",
     "lines": [
      {"id": "m26.21", "char": "rivi", "text": "לא הספקנו — אבל ראש העיר עוד לא חתם. הוא התחיל פרק שני בנאום. יש לנו עוד הזדמנות. מהר!"}
@@ -404,6 +405,7 @@
     {"do": "set_flag", "flag": "lighthouse_ready", "value": true}
    ],
    "fail": {
+    "on": ["damage"],
     "kind": "call",
     "lines": [
      {"id": "m28.11", "char": "shabtai", "text": "הגלגל נפגע. לא נורא — בסדנה חורטים עוד אחד. הפעם תביא אותו כמו שמביאים עוגה."}
@@ -617,6 +619,7 @@
     {"do": "set_flag", "flag": "story_complete", "value": true}
    ],
    "fail": {
+    "on": ["race"],
     "kind": "radio",
     "lines": [
      {"id": "m30.25", "char": "mordechai", "text": "גדעון ברק חוצה ראשון! אבל רגע — ראש העיר מכריז על מירוץ חוזר! כי בפסטיבל, כולם מקבלים הזדמנות נוספת!"}

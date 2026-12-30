@@ -6,6 +6,8 @@ import { addFx, removeFx, sceneGroup, groundY, LOOKS, headingOf, clamp, ease } f
 import { makePedMeshes, pedBody, putPed, PED_ATTRS, F } from '../../peds/mesh.js';
 import { PED_CROWDS } from '../../../shared/ped_crowds.js';
 
+// התפאורה עוד בשימוש: המשימה שבנתה אותה פעילה (התרחקו וחוזרים — היא חייבת להיות שם; קודם המרפאה ב-m23 נעלמה, והרופא קיבל את התרופות בשדה)
+export const missionNow = (E) => { try { return (E.api('missions').active() || {}).id || ''; } catch { return ''; } };
 export { groundY, headingOf, clamp, ease, F, LOOKS };
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

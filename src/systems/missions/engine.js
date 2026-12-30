@@ -1150,6 +1150,10 @@ export function createEngine(ctx, story, acts) {
     return M.def.start.at ? place(M.def.start.at) : null;
   }
 
+  // המטרה והסמן נשאלים גם מחוץ לצעד של המשימה (המסך, המפה, החילוץ). שגיאה כאן לא מפילה את כל המשימות: היא עוברת ל-stepCrash בצעד הבא
+  let askErr = null;
+  function asked(H, k, s) { if (!H[k]) return null; try { return H[k](M, s, M.st, E); } catch (err) { askErr = err; return null; } }
+
   function currentTarget() {
     if (!M || !M.step || M.introWait) return null;
     const s = M.step;
@@ -1157,7 +1161,7 @@ export function createEngine(ctx, story, acts) {
     // "צא מהרכב" — הסמן נשאר על היעד עצמו (קודם הוא נעלם יחד עם המסלול)
     if (g && (g.target || g.need !== 'foot')) return g.target;
     const H = HANDLERS[s.type] || HANDLERS.drive_to;
-    const tg = H.target ? H.target(M, s, M.st, E) : null;
+    const tg = asked(H, 'target', s);
     if (!tg) return null;
     const far = g ? null : farOnFoot(tg);
     if (far) return { x: far.x, z: far.z, radius: 4, label: 'הרכב שלך' };
@@ -1177,9 +1181,9 @@ export function createEngine(ctx, story, acts) {
     if (g) return g.objective;
     const s = M.step;
     const H = HANDLERS[s.type] || HANDLERS.drive_to;
-    let o = H.objective ? H.objective(M, s, M.st, E) : s.objective;
+    let o = H.objective ? asked(H, 'objective', s) ?? s.objective : s.objective;
     if (s.timeLimit && s.type !== 'deliver') o += ' · ' + fmtTime(s.timeLimit - M.stepT);
-    if (o && !/^[FG] — /.test(o) && farOnFoot(H.target ? H.target(M, s, M.st, E) : null)) return `היכנס לרכב (E) · ${o}`;
+    if (o && !/^[FG] — /.test(o) && farOnFoot(asked(H, 'target', s))) return `היכנס לרכב (E) · ${o}`;
     return o || M.def.title;
   }
   // ברגל, והיעד רחוק (יצאו מבניין, הרכב נהרס או נשאר מאחור): מסמנים את הרכב, ואם אין אחד קרוב — רכב מחכה בכביש.
@@ -1260,7 +1264,7 @@ export function createEngine(ctx, story, acts) {
     if (req.vid && p.vid !== req.vid) {
       // המטען ברכב מסוים (הפעולות האמיתיות) — חוזרים אליו
       const v = vehicle(req.vid);
-      if (v) return { need: 'vehicle', vid: req.vid, objective: 'חזור לרכב עם המטען (E)', target: { x: v.x, z: v.z, radius: 4, label: 'המטען' } };
+      if (v) return { need: 'vehicle', vid: req.vid, objective: req.rider ? 'חזור לרכב עם הנוסע (E)' : 'חזור לרכב עם המטען (E)', target: { x: v.x, z: v.z, radius: 4, label: req.rider ? 'הנוסע' : 'המטען' } };
     }
     if (req.vehicle && !p.vid) {
       // סמן ו-GPS לרכב האחרון של השחקן; אין (או רחוק/הרוס) — רכב שמחכה ליד (STUCK #1)
@@ -1452,7 +1456,8 @@ export function createEngine(ctx, story, acts) {
         // השורה לפי הסיבה בפועל (דוח ch4-6 שורה 5, באג הבעלים ב-m17): failSay רק כשהסיבה מתאימה (failSayReason), ואז בלי def.fail
         const fsOk = s && s.failSay && (s.failSayReason ? s.failSayReason === reason : reason !== 'busted' && reason !== 'wrecked');
         if (fsOk) comms.play(asGroup(s.failSay), { owner: 'fail:' + def.id });
-        else if (def.fail) comms.play(asGroup(def.fail), { owner: 'fail:' + def.id });
+        // fail.on — הסיבות שהשורה נכונה בהן, fail.steps — השלבים ("גדעון חוצה ראשון" כשהרכב טבע לפני הזינוק). אחרת — רק ההודעה עם הסיבה
+        else if (def.fail && (!def.fail.on || def.fail.on.includes(reason)) && (!def.fail.steps || (s && def.fail.steps.includes(s.id)))) comms.play(asGroup(def.fail), { owner: 'fail:' + def.id });
       }
       cleanupVehicles(m);
       clearMissionUi();
@@ -1618,6 +1623,7 @@ export function createEngine(ctx, story, acts) {
   // קירבה לנקודת התחלה → הזמנה אחת ("G — …"), לא יותר
   function checkPrompt(p) {
     if (M) return;
+    if (retry) { if (promptNear) { promptNear = null; api('ui').hideObjective(); } return; } // G הוא "נסה שוב" (pressG) — לא מציגים לידו "לחץ G" אחר
     let near = null;
     const callWaiting = storyAvail.some((a) => !a.at);
     for (const a of [...storyAvail, ...(callWaiting && flow.ringing() ? [] : offers)]) if (a.at && (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2 <= startR2(a, env())) { near = a; break; }
@@ -1667,6 +1673,7 @@ export function createEngine(ctx, story, acts) {
         M.stepT += dt;
         if (M.afterQueue && (!comms.busy() || M.t > 12)) { const f = M.afterQueue; M.afterQueue = null; f(); }
         if (p.vid) M.touched.add(p.vid);
+        if (askErr) { const err = askErr; askErr = null; throw err; }
         if (testBreak > 0) { testBreak--; throw new Error('בדיקה: שלב שבור'); }
         tickMission(dt);
       }

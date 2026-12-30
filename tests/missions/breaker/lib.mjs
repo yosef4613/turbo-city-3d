@@ -102,7 +102,7 @@ export async function openB(o = {}) {
   if (process.env.TC3D_PRIO) { fs.mkdirSync(path.dirname(want), { recursive: true }); fs.writeFileSync(want, String(process.pid)); }
   else for (;;) { let pid = 0; try { pid = +fs.readFileSync(want, 'utf8'); process.kill(pid, 0); } catch { break; } await new Promise((r) => setTimeout(r, 1000)); }
   const free = await slot(+process.env.TC3D_SLOTS);
-  if (process.env.TC3D_PRIO) fs.rmSync(want, { force: true });
+  if (process.env.TC3D_PRIO) { try { if (fs.readFileSync(want, 'utf8') === String(process.pid)) fs.rmSync(want); } catch { /* */ } }
   const server = await serve(path.resolve(o.dist || process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
   const errors = [];

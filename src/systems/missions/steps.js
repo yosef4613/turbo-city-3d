@@ -38,6 +38,7 @@ export function requirement(s, st) {
   if (s.type === 'collect' && s.winch) return { boat: true, role: 'boat_motor' };
   if (s.type === 'chase' && s.vehicleKind === 'boat') return { boat: true, role: 'boat_motor' };
   if (s.vehicle) return { role: s.vehicle };
+  if (s.type === 'deliver' && st && st.phase === 'drop' && st.rd && st.rd.vid) return { vehicle: true, vid: st.rd.vid, rider: true }; // הנוסע יושב ברכב הזה — לא מגיעים בלעדיו ברכב אחר
   if (s.type === 'deliver' || s.type === 'tow' || s.type === 'ambulance' || s.type === 'race' || s.type === 'chase' || s.type === 'follow' || s.type === 'stunt' || s.type === 'speed' || s.type === 'landed') return { vehicle: true };
   return null;
 }

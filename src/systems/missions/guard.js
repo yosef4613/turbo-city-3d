@@ -248,7 +248,7 @@ export function createGuard(host) {
         if (ph === 'drop') { H.go(M, st, E, 'drop'); if (s.blockers && H.blockers) H.blockers(M, s, st, E); return true; }
         if (s.prop.handTo) receiver(M, s, st);
         if (ph === 'install') st.prog = o.prog || 0;
-        H.go(M, st, E, list.some((q) => q.state === 'car') ? 'unload' : 'install');
+        H.go(M, st, E, list.some((q) => q.state === 'car') ? 'unload' : s.prop.install ? 'install' : 'place'); // הכול הונח ואין מה להתקין (m21.s2, הפרצה בקיר): השלב ממשיך משם. קודם 'install' בלי נתונים הפיל את כל המשימות
         return true;
       },
     },

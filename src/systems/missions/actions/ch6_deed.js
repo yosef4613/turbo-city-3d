@@ -3,7 +3,7 @@
 // "סט" (stay) — תפאורה שנשארת בעולם אחרי סוף המשימה (הקהל, הבמה, קו הסיום) עד שמתרחקים; כל השאר נמחק עם השלב.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { createCrowd, rel, dist, wrap, clamp, ease, groundY, headingOf, rand, LOOKS } from './ch56_kit.js';
+import { createCrowd, rel, dist, wrap, clamp, ease, groundY, headingOf, missionNow, rand, LOOKS } from './ch56_kit.js';
 import { addFx, removeFx, sceneGroup, mat, box, cyl } from '../jobs/fx.js';
 import { carSlotFor, trunkPointOf } from '../jobs/delivery.js';
 import { makeProp } from './props.js';
@@ -88,7 +88,7 @@ function stay(E, name, center, R = 230) {
   let S = SETS.get(name);
   if (S) return S;
   const N = E.api('npc'), V = E.api('vehicles');
-  S = { name, center, group: sceneGroup(E, name), crowd: null, npcs: new Set(), statics: [], vids: [], queue: [], ticks: [], props: [], t: 0, dead: false, isNew: true };
+  S = { name, center, group: sceneGroup(E, name), crowd: null, npcs: new Set(), statics: [], vids: [], queue: [], ticks: [], props: [], t: 0, dead: false, isNew: true, mission: missionNow(E) };
   S.add = (o) => { S.group.add(o); return o; };
   S.people = (max) => S.crowd || (S.crowd = createCrowd(E, max));
   S.npc = (id, at, o = {}) => { const look = typeof o.look === 'string' ? LOOKS[o.look] : o.look; N.spawn(id, { x: at.x, z: at.z, y: at.y, heading: at.h || 0, look }); S.npcs.add(id); return N.get(id); };
@@ -117,7 +117,7 @@ function stay(E, name, center, R = 230) {
     if (S.queue.length) S.queue.shift()();
     if (S.ticks.length) { const L = S.ticks; S.ticks = []; S.ticks.push(...L.filter((f) => f(dt) !== false)); }
     if (S.crowd) { S.crowd.tick(dt); S.crowd.frame(); }
-    if ((chk += dt) > 1) { chk = 0; if (dist(E.pos(), center) > R) S.dispose(); }
+    if ((chk += dt) > 1) { chk = 0; if (dist(E.pos(), center) > R && !(S.mission && missionNow(E) === S.mission)) S.dispose(); }
   } });
   SETS.set(name, S);
   return S;

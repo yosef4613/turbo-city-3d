@@ -179,15 +179,16 @@ const jumpHook = {
     const T = V.telemetry(J.vid);
     if (!T || !v || p.vid !== J.vid || J.t > 7) { jumpHook.close(M, st, E); return; }
     if (J.stage === 'wheel') {
-      if (along(p, L) > 0 && T.airborne) {
+      // airborne נדלק רק אחרי ~0.15 שנ' באוויר (מהר = כבר 5–7 מ'): מספיק שהגלגלים עזבו את הקצה. קודם קפיצה מהירה וטובה נסגרה כ"לא המריא" ונאמר "נחתת על הסלעים"
+      if (along(p, L) > 0 && (T.airborne || T.onGround === false)) {
         const fl = flight(sp, v.y - gy(E, p.x + A.x * 25, p.z + A.z * 25));
         J.stage = 'air'; J.X = Math.max(16, fl.X); J.airT = 0;
         if (J.view) rate(E, 0.35, Math.min(5, (fl.T * 1.1) / 0.35 + 0.3));
         sfx(E, 'whoosh', 1); J.dust.burst(L.x, gy(E, L.x, L.z) + R.rise, L.z, { n: 9, r: 0.4, spread: 1.2, vx: A.x * 5, vz: A.z * 5 });
-      } else if (along(p, L) > 6 || J.t > 2.5) jumpHook.close(M, st, E); // לא המריא
+      } else if (along(p, L) > 10 || J.t > 2.5) jumpHook.close(M, st, E); // לא המריא
     } else if (J.stage === 'air') {
       J.airT += dt;
-      if ((J.airT > 0.2 && !T.airborne) || (J.airT > 0.8 && sp < 2)) { // גם מי שנתקע על הסלעים "נחת"
+      if ((J.airT > 0.2 && !T.airborne && T.onGround !== false) || (J.airT > 0.8 && sp < 2)) { // גם מי שנתקע על הסלעים "נחת"
         J.stage = 'land'; J.t2 = 0;
         rate(E, 1);
         const y = gy(E, p.x, p.z);
