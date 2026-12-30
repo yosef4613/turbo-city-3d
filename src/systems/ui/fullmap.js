@@ -44,7 +44,7 @@ export function createFullMap(U) {
     pick: (r) => { U.setGps(gpsTargetOf(U, r), { user: true, label: r.name }); pick = r; flyTo(r.x, r.z); },
     cancel: () => { U.setGps(null, { user: true }); pick = null; V.dirty = true; },
     isDest,
-    onData: (items) => { doors = items; pick = items.find(isDest) || null; V.dirty = true; },
+    onData: (items) => { doors = items.filter((r) => !r.outdoor); /* מקום פתוח (r8-north) — יש לו סמל משלו */ pick = items.find(isDest) || null; V.dirty = true; },
     onFilter: (only) => { root.classList.toggle('only', only); V.dirty = true; },
     close: () => U.closeMap && U.closeMap(),
   });
