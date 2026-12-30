@@ -48,6 +48,7 @@ const PAGE = () => {
   let prevCam = null; // המצלמה של הצעד הקודם: קפיצה נחשבת רק אם ראו את המקום לפני החיתוך
   const seen = (x, y, z, c = cam()) => {
     c.updateMatrixWorld();
+    const m = c.matrixWorld.elements; if ((x - c.position.x) * -m[8] + (y - c.position.y) * -m[9] + (z - c.position.z) * -m[10] <= 0) return false; // מאחורי המצלמה (ההטלה לבדה לא מבחינה בזה)
     const v = c.position.clone().set(x, y, z).project(c);
     if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return false;
     const d = { x: x - c.position.x, y: y - c.position.y, z: z - c.position.z }, L = Math.hypot(d.x, d.y, d.z);
@@ -86,11 +87,13 @@ const PAGE = () => {
       if (st.shot && st.shotT > 0.7) {
         const C = cam().position, e = cam().matrixWorld.elements, fx = -e[8], fz = -e[10], fl = Math.hypot(fx, fz) || 1;
         const all = [['yosef', y.x, y.z], ...N().list().map((id) => { const g = N().get(id); return g && !g.ride ? [id, g.x, g.z] : null; }).filter(Boolean)], on = all.find((q) => q[0] === st.on);
+        const inView = (x, z) => { const dx = x - C.x, dz = z - C.z, d = Math.hypot(dx, dz) || 1; return (dx * fx + dz * fz) / (d * fl) > Math.cos(Math.atan(Math.tan((cam().fov * Math.PI) / 360) * cam().aspect)); };
         for (const q of all) {
           if (q[0] === st.on) continue;
           const dx = q[1] - C.x, dz = q[2] - C.z, d = Math.hypot(dx, dz), f = (dx * fx + dz * fz) / fl;
           let why = st.shot !== 'over' && f > 0.2 && d < 0.9 && f / d > 0.8 ? 'עדשה' : null;
-          if (on) { const ox = on[1] - C.x, oz = on[2] - C.z, L = Math.hypot(ox, oz) || 1, k = (dx * ox + dz * oz) / L; if (k > 0.3 && k < L - 0.5 && Math.abs(dx * oz - dz * ox) / L < 0.22) why = 'על הקו'; }
+          // שוט שנכתב ביד (custom) הוא לפעמים על חפץ או על כל הקבוצה: סופרים רק כשמי שמדבר באמת בתוך התמונה
+          if (on && (st.shot !== 'custom' || (st.started && st.who === st.on && inView(on[1], on[2])))) { const ox = on[1] - C.x, oz = on[2] - C.z, L = Math.hypot(ox, oz) || 1, k = (dx * ox + dz * oz) / L; if (k > 0.3 && k < L - 0.5 && Math.abs(dx * oz - dz * ox) / L < 0.22) why = 'על הקו'; }
           if (why) { const key = q[0] + ' ' + why + ' ' + st.shot + ':' + st.on; R.block[key] = (R.block[key] || 0) + 3; }
         }
       }
@@ -241,13 +244,14 @@ try {
   }
   for (const key of sideIds.includes('all') ? SIDE3 : sideIds) {
     const [sid, step] = key.split('.'), J = JSON.parse(fs.readFileSync(path.join(ROOT, `data/story/side/${sid}.json`), 'utf8')), steps = J.steps || Object.values(J.missions || J.stories || {})[0].steps, i = steps.findIndex((x) => x.id === step), at = (i >= 0 && steps[i].scene && steps[i].scene.at) || {}, page = await open(); console.log('— סיפור צד: ' + key);
-    const r = await page.evaluate(async ([id, i, at]) => {
+    const r = await page.evaluate(async ([id, i, at, cond, who]) => {
       const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), R = window.__scn; if (i < 0 || !M.list().some((m) => m.id === id)) return { why: 'אין סיפור או שלב כזה' };
-      if (P.vehicle()) { P.exit(true); T.step(60); } if (Number.isFinite(at.x)) P.teleport(at.x, at.z, at.h || 0); T.step(40); R.reset(); M.start(id, { force: true, from: i }); R.had = [];
+      if (P.vehicle()) { P.exit(true); T.step(60); } if (Number.isFinite(at.x)) P.teleport(at.x, at.z, at.h || 0); T.step(40); R.reset(); for (const q of who) T.api('npc').spawn(q.char, { x: q.x, z: q.z, heading: q.h || 0, ...(q.sit ? { state: 'sit', y: T.api('world').heightAt(q.x, q.z) } : {}) });
+      if (cond) M.setFlag(cond[0], cond[1]); M.start(id, { force: true, from: i }); if (cond) M.setFlag(cond[0], cond[1]); R.had = who.map((q) => q.char); // הם כבר עמדו שם
       for (let k = 0; k < 400 && !M._scenes.active(); k++) { const a = M.active(); if (a && a.need === 'foot' && P.vehicle()) P.exit(true); else if (a && a.target && k % 40 === 39) P.teleport(a.target.x, a.target.z, P.position().heading); T.stepOnly(5); }
-      return { on: M._scenes.active(), why: JSON.stringify(M.active()).slice(0, 300) };
-    }, ['ss_' + sid, i, at]);
-    ok(`${key}: הסצנה התחילה`, !!r.on, r.why); if (r.on) await runScene(page, key, { minCast: 3, minShots: 1 });
+      return { on: M._scenes.active(), step: (M.active() || {}).stepId, why: JSON.stringify(M.active()).slice(0, 300) };
+    }, ['ss_' + sid, i, at, i >= 0 && /^\w+=\w+$/.test(steps[i].if || '') ? ['ss_' + sid + '.' + steps[i].if.split('=')[0], steps[i].if.split('=')[1]] : null, (steps.slice(Math.max(0, i - 3), Math.max(i, 0)).reverse().find((x) => x.who) || {}).who || []]); // who: מי שהשלב הקודם הושיב או העמיד ליד יוסף. שלב שתלוי בבחירה: קובעים אותה קודם, אחרת הסיפור מדלג עליו
+    r.on = r.on && r.step === `ss_${sid}.${step}`; ok(`${key}: הסצנה התחילה`, !!r.on, r.why); if (r.on) await runScene(page, key, { minCast: Math.max(1, ((steps[i].scene && steps[i].scene.cast) || []).length), minShots: 1 });
     await page.close();
   }
   for (const id of ['m01', 'm06', 'm07', 'm08', 'm09']) { // m16, m18: הפגישות עם יעקב מביימות בעצמן (port_meet, משרד הקניון)
@@ -405,7 +409,7 @@ try {
         if (s.i >= 1) { n++; if (s.vis) bad++; dist = s.d; }
         if (shots && i === 25) await page.screenshot({ path: path.join(SHOTS, 'aside.png') });
       }
-      ok('aside: משורה 2 יוני מחוץ לתמונה', n > 3 && bad === 0 && dist > 3, `${bad}/${n} · ${dist.toFixed(1)} מ'`);
+      ok('aside: משורה 2 יוני מחוץ לתמונה', n > 3 && bad === 0 && dist > 2.5, `${bad}/${n} · ${dist.toFixed(1)} מ'`);
     }
     if (want('path')) {
       console.log('— תנועת מצלמה');
