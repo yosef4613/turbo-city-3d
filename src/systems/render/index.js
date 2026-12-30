@@ -978,6 +978,7 @@ export default function createRender() {
     pipe: () => ({ name: pipeName(), fault: pipeOff }), // new / old / direct (blackbox: הדוח ב-F1)
     // גובה המאגר שהסצנה מצוירת אליו (r4-fast2x) — לגודל של נקודות אור (gl_PointSize); לא גובה הקנבס
     sceneHeight: () => (post && post.pipe ? post.size()[1] : renderer ? renderer.domElement.height : 720),
+    cameraPose: () => override, // המצלמה הנעולה, אם יש (r8-reef: מי נראה עכשיו, גם דרך מצלמת הטלפון)
     setCameraOverride(pose) { override = pose && [pose.x, pose.y, pose.z, pose.lx, pose.ly, pose.lz].every(Number.isFinite) ? pose : null; }, // ערך לא תקין — המצלמה הרגילה, ולא NaN
     // תקרה לטווח הראייה ב-low (מ'), או null — בלי: בתוך בית שרואים ממנו את העיר רק דרך חלונות (home/n7)
     setViewMax(m) { viewMax = Number.isFinite(m) && m > 0 ? m : Infinity; viewR = 0; },
