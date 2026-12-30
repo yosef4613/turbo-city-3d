@@ -86,7 +86,7 @@ function createMarks() {
 // קוד שמערכות טוענות ב-import() בתוך ה-init שלהן: ההורדה והפענוח מתחילים כבר עכשיו, במקביל לעולם ולעיר
 const BOOT_CODE = [
   (fresh) => import('../systems/traffic/airport/index.js').then((m) => (fresh ? m.earlyLogos() : null)), () => import('../systems/player/npc/index.js'),
-  () => import('../systems/growth/index.js'), () => import('../systems/farm/index.js'), () => import('../systems/safari/index.js'), () => import('../systems/peds/sim.js'), () => import('../systems/animals/sim.js'),
+  () => import('../systems/growth/index.js'), () => import('../systems/farm/index.js'), () => import('../systems/safari/index.js'), () => import('../systems/peds/sim.js'), () => import('../systems/animals/sim.js'), () => import('../systems/sealife/surface.js'),
 ];
 const BOOT_FILES = [
   'baked/world_masks.json', 'world/world.json', 'world/world_1.json', 'world/world_2.json', 'garage/growth.json', 'home/home.json', 'home/house8.json', 'farm/farm.json',

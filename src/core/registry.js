@@ -43,6 +43,7 @@ import fishingPrimary from '../systems/fishing/index.js';
 import fishingFallback from '../systems/fishing/fallback.js';
 import goalsPrimary from '../systems/goals/index.js';
 import goalsFallback from '../systems/goals/fallback.js';
+import sealifePrimary, { fallback as sealifeFallback } from '../systems/sealife/index.js';
 
 export const REGISTRY = [
   { id: 'core', name: 'ליבה', needs: [], primary: corePrimary, fallback: coreFallback },
@@ -66,6 +67,7 @@ export const REGISTRY = [
   { id: 'animals', name: 'בעלי חיים', needs: ['city', 'player', 'peds'], primary: animalsPrimary, fallback: animalsFallback }, // r7-animals
   { id: 'life', name: 'החיים ברחוב', needs: ['city', 'player', 'peds', 'ui'], primary: lifePrimary, fallback: lifeFallback }, // r8-life
   { id: 'fishing', name: 'הדיג', needs: ['world', 'player', 'economy', 'ui'], primary: fishingPrimary, fallback: fishingFallback }, // r5-fish-core
+  { id: 'sealife', name: 'הים החי', needs: ['render', 'world', 'player', 'fishing'], primary: sealifePrimary, fallback: sealifeFallback }, // r8-reef
   { id: 'moored', name: 'הסירות החונות', needs: ['vehicles', 'player', 'traffic'], primary: mooredPrimary, fallback: mooredFallback }, // r6-moored
   { id: 'goals', name: 'מטרות והישגים', needs: ['player', 'economy', 'missions', 'ui', 'home', 'fishing', 'animals'], primary: goalsPrimary, fallback: goalsFallback }, // r8-goals — אחרונה: קוראת מכולן
 ];

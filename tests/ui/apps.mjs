@@ -94,7 +94,7 @@ async function run(vp, tag) {
     T.step(1);
     return { money: E.money(), d, n: list.length, brands: list.filter((b) => b.brand && b.colors).length };
   });
-  ok(tag + ': 47 נכסים ו-4 חברות עם מותג וצבעים', setup.n === 51 && setup.brands === 51, JSON.stringify({ n: setup.n, brands: setup.brands }));
+  ok(tag + ': 47 נכסים ו-5 חברות עם מותג וצבעים', setup.n === 52 && setup.brands === 52, JSON.stringify({ n: setup.n, brands: setup.brands }));
   const far = setup.d.filter((x) => x.avail && x.d != null && x.d > 60).map((x) => x.id);
   ok(tag + ': יש עסקים זמינים רחוקים מהשחקן', far.length >= 2, JSON.stringify(setup.d));
   const [A, B] = far;
@@ -106,7 +106,7 @@ async function run(vp, tag) {
   // hats, bags, homeware — הלוגו שלהם מגיע ממכונה 83 (city/marks.js); עד אז לוחית בצבעי המותג
   ok(tag + ': לשונית העסקים — 35 כרטיסים עם לוגו וסיכום', (await app(page)) === 'business' && L.cards === 35 && L.logos >= 30 && L.sum, JSON.stringify(L));
   const tabs = await ev(page, () => ['apt', 'office', 'company', 'own', 'biz'].map((t) => { document.querySelector(`[data-tab=${t}]`).click(); return document.querySelectorAll('.bz-card').length; }));
-  ok(tag + ': לשוניות — 8 דירות, 4 משרדים, 4 חברות, 0 שלי', tabs.join() === '8,4,4,0,35', tabs.join());
+  ok(tag + ': לשוניות — 8 דירות, 4 משרדים, 5 חברות, 0 שלי', tabs.join() === '8,4,5,0,35', tabs.join());
   // הלוגו מצויר באמת (לא ריק): פיקסלים בצבעים שונים
   const px = await ev(page, () => {
     const c = document.querySelector('.bz-card canvas.bz-logo');

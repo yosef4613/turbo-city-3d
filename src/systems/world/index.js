@@ -9,6 +9,7 @@ import { walkMatrices } from '../../shared/matrices.js';
 import { applySite } from '../city/synagogue/layout.js';
 import { applyDealer } from '../../shared/dealer.js';
 import { applyShuls } from '../../shared/shuls.js'; // בתי הכנסת בשכונות והישיבה (r8-shuls)
+import { applyAquarium } from '../../shared/aquarium.js';
 import * as THREE from 'three';
 import { heightAt, isWater, inSea, WORLD_SIZE, waterLevelAt } from '../../shared/terrain.js';
 import { DEFAULT_POIS, DEFAULT_SPAWN } from './pois.js';
@@ -276,7 +277,7 @@ export default function create() {
       ctx = c;
       const t0 = performance.now();
       ctx.data.json(MASKS_FILE); // יורד במקביל
-      world = applyShuls(applyDealer(applySite(await ctx.data.parts('world/world')))); // סוכנות הרכב (r7-dealer) + + המגרש של בית הכנסת הגדול (r4-synagogue)
+      world = applyAquarium(applyShuls(applyDealer(applySite(await ctx.data.parts('world/world'))))); // סוכנות הרכב (r7-dealer) + + המגרש של בית הכנסת הגדול (r4-synagogue)
       validateWorld(world);
       clearSignViews(world); // עצים שהסתירו שלט ודלת של מקום שנכנסים אליו — זזים הצידה (shared/signview.js)
       try { addPalm(world); } catch (e) { ctx.warn('world: אי הדקל לא נוסף — ' + (e && e.message)); } // r4-island

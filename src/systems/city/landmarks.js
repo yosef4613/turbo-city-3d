@@ -313,6 +313,8 @@ export function* buildLandmarksSteps(world, env) {
   // ---------- סוכנות הרכב (r7-dealer) ----------
   yield;
   safe('dealer', () => { if (env.dealer && byPoi.get('car_dealer')) { env.dealer.buildDealer(world, { env, board, group, wall, bump, mass, pane, upQ, at3 }); done.add('dealer'); } });
+  yield;
+  safe('aquarium', () => { if (env.aquarium && byPoi.get('aquarium')) { env.aquarium.buildAquarium(world, { env, board, wall, bump, mass, pane, upQ, at3 }); done.add('aquarium'); } }); // r8-reef
 
   // ---------- בתי הכנסת בשכונות והישיבה (r8-shuls) ----------
   yield;
