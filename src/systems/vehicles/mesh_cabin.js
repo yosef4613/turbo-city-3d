@@ -571,7 +571,7 @@ function digitsAt(K, p0, p1, p2, N) {
 
 // הרדיו של הטנדר הישן: כרום
 function radio(D) {
-  const y = D.yAc - 0.05;
+  const y = D.yAc - 0.13;
   D.on(-0.14, 0.1, y - 0.03, y + 0.03, M('#d9dde0', 0.7, 0.25)); D.on(-0.11, 0.0, y - 0.014, y + 0.014, M('#3a2a1a', 0.1, 0.4), 0.007); D.on(0.03, 0.06, y - 0.015, y + 0.015, M('#22201c', 0, 0.4), 0.007);
 }
 
@@ -588,10 +588,10 @@ function screen(K, D, old) {
   let dz = Math.max(0.45, Math.min(far, eyeD - (dR + out0))), sw, sh, xc, yLo, X, N, Up, dC;
   // כל המידות — ביחס למרחק (כך הגודל בתמונה אחיד בכל דגם); אם צריך להקדים את המסך כדי שלא ייכנס ללוח — מחשבים שוב מהמרחק החדש
   for (let it = 0; it < 4; it++) {
-    sw = dz * (ev ? 0.254 : phone ? 0.21 : 0.23); sh = 2 * (sw - b) * asp + 2 * b;
+    sw = dz * (ev ? 0.254 : old ? 0.19 : phone ? 0.21 : 0.23); sh = 2 * (sw - b) * asp + 2 * b;
     xc = rig.xs + Math.max(0.33, wheelK) * dz + sw; // הקצה השמאלי — מימין להגה
-    // לגובה: מעט מעל הלוח, אבל כולו מתחת לקו הכביש; כשהלוח נמוך מאוד — גבוה יותר, שכל המסך יהיה בתמונה
-    const y1 = Math.min(Math.max(yB + (phone ? 0.07 : 0.06), eyeY - 0.68 * dz + sh), eyeY - 0.21 * dz, K.yGlass(eyeD - dz - 0.02, Math.abs(xc) + sw) - 0.02);
+    // לגובה: מעט מעל הלוח, אבל כולו מתחת לקו הכביש (בטנדר הישן הלוח גבוה — הטלפון עומד עליו, והרדיו נשאר גלוי מתחתיו); כשהלוח נמוך מאוד — גבוה יותר, שכל המסך יהיה בתמונה
+    const y1 = Math.min(Math.max(yB + (phone ? 0.07 : 0.06), eyeY - 0.68 * dz + sh), eyeY - (old ? 0.04 : 0.21) * dz, K.yGlass(eyeD - dz - 0.02, Math.abs(xc) + sw) - 0.02);
     yLo = y1 - sh;
     const yaw = 0.13, t = Math.max(0.1, Math.min(0.3, Math.atan2(eyeY - y1 + sh / 2, dz) * 0.4)); // מוטה מעט אל הנהג; יותר מזה — הכיתוב נראה עקום
     // X — לאורך המסך, N — אל הנהג (שמאלה, למעלה ואחורה), Up
