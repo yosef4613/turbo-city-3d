@@ -96,6 +96,8 @@ export function createPlaces(U, env) {
     // סצנה או שליטה נעולה: F מדלג על שורה. קודם F נוסף באמצע הסצנה על המזח (m12, m20) פתח דיג, והשחקן נשאר תקוע בו כשהמשימה נגמרה
     if (a.scene || a.locked || safe('player', 'controlEnabled') === false) return true;
     if (a.type === 'talk' || a.intro || a.quiet) return true; // quiet על השלב: רגע של סיפור — הצעות המקום מחכות (הבנייה ב-m27, השולחן ב-m25)
+    // חפץ של המשימה בידיים ("סחוב אל…", התרופות של m23): F מיותר על המזח פתח דיג, והשחקן נעמד עם חכה באמצע ההצלה
+    if (/^(load|place|carry)$/.test(a.phase || '') || /^סחוב /.test(a.objective || '')) return true;
     return typeof a.objective === 'string' && /^F — /.test(a.objective);
   }
 

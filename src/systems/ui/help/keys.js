@@ -130,7 +130,7 @@ export function barFor(s) {
         else if (m.interact) add('F', m.interact === 'photo' ? 'צלם' : 'פעולה במשימה', true);
         else if (s.place) add('F', s.place, true);
         else if (m.type === 'wait_time' && m.skippable) add('G', 'דלג על ההמתנה', true);
-        else if (m.type === 'chase' && s.inCar) add('Shift', 'ניטרו — לברוח', true);
+        else if (m.type === 'chase' && s.inCar) add('Shift', 'ניטרו — מהר יותר', true);
         add('J', 'הוראות המשימה');
         if (s.inCar) { if (m.type !== 'stunt' && m.type !== 'chase' && !s.tractor) add('Shift', boost); if (m.need !== 'foot') add('E', off); }
         else if (m.need !== 'vehicle' && m.need !== 'role') { add('Shift', 'ריצה'); add('E', 'כניסה לרכב'); }

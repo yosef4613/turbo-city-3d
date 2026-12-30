@@ -665,7 +665,7 @@ export function createEngine(ctx, story, acts) {
   function guideTick(dt) {
     const ui = api('ui');
     if (!ui.pointer) return;
-    const busy = !M || !M.step || M.introWait || cutting || !!npcConv || director() || (M.st && (M.st.cine || M.st.seq)) || locked();
+    const busy = !M || !M.step || M.introWait || cutting || !!npcConv || director() || (M.st && (M.st.cine || M.st.seq)) || locked() || (ui.isOpen && ui.isOpen() === 'phone'); // הטלפון פתוח: F בוחר בו, ולא "F — קח את המגדש"
     const near = guide.tick(dt), k = busy ? null : guide.keys(M.obj);
     const room = api('city').rooms ? api('city').rooms() : null;
     if (k) ui.missionPrompt({ keys: [k.key], text: k.text, over: !(room && room.inside && room.inside()) });
