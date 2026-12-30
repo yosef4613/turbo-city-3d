@@ -24,7 +24,7 @@ export default function create() {
   let ctx = null, R = null, cfg = null, draw = null, site = null, siteOn = false, statics = [];
   let fx = null, fxT = 0, fxHold = 0, shop = null, herd = null;
   let pend = 0; // זמן שעבר מאז רענון הצמחים האחרון
-  let tick = 0, dist = 1e9, lastAbs = null;
+  let tick = 0, away = 0, dist = 1e9, lastAbs = null;
   const cp = { x: 0, z: 0, dx: 0, dz: 0 };
   const P = { x: 0, y: 0, z: 0, heading: 0, u: 0, v: 0, foot: true, vid: null, kmh: 0, speed: 0 };
   let W = null;       // עבודה ביד: { id, kind, t, dur, k0, x, z } (id 'A6-APPLE' — קטיף תפוחים)
@@ -396,6 +396,7 @@ export default function create() {
     frame(alpha, real) {
       if (!draw) return;
       const cam = call('render', 'camera'), dt = Math.min(0.1, real || 0.016); if (!cam) return;
+      if (dist > 900 && Math.hypot(cam.position.x - FARM.x, cam.position.z - FARM.z) > 1200) { if (++away > 6) return; } else away = 0; // רחוק: אחרי שהכול כבה — כלום
       pend += dt;
       if (dist < 700) draw.warm();
       frameTool(dt);
