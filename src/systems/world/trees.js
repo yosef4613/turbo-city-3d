@@ -34,6 +34,8 @@ const BARK = [null, [0.012, 0.272], [0.30, 0.42]];
 export const UV_OPAQUE = [OP.x, OP.y];
 // פרח בודד (4 פינות נגד כיוון השעון)
 export const UV_BLOOM = [cellUV(CELL.SOLID, 0.765, 0.015), cellUV(CELL.SOLID, 0.985, 0.015), cellUV(CELL.SOLID, 0.985, 0.235), cellUV(CELL.SOLID, 0.765, 0.235)];
+// (r8-beauty) שיבולת פרחים (תורמוס), בפינה פנויה של אותו תא: 4 פינות נגד כיוון השעון
+export const UV_SPIKE = [cellUV(CELL.SOLID, 0.746, 0.276), cellUV(CELL.SOLID, 0.848, 0.276), cellUV(CELL.SOLID, 0.848, 0.490), cellUV(CELL.SOLID, 0.746, 0.490)];
 export function createLeafAtlas() {
   let cv = null;
   const W = 1024, H = 512, C = 256;
@@ -119,6 +121,13 @@ export function createLeafAtlas() {
       g.fillRect(74, 128 + (k * 14.3) + j * 1.03, 36, 1.4);
     }
     for (let i = 0; i < 90; i++) { g.fillStyle = fill(120 + rnd() * 120); g.fillRect(74 + rnd() * 35, 128 + rnd() * 124, 1, 3 + rnd() * 5); }
+    // שיבולת: דורים של פרחים קטנים סביב גבעול, רחבה למטה ומחודדת בקצה — UV_SPIKE
+    g.fillStyle = 'rgb(200,0,0)'; g.fillRect(186, 128, 38, 60);
+    g.fillStyle = fill(120); g.fillRect(202.6, 140, 2.8, 48);
+    for (let k = 0; k < 8; k++) {
+      const y = 168 - k * 4.7, w = 10.5 * (1 - k / 9.4);
+      for (const [dx, b] of [[-0.8, 175], [0.8, 200], [-0.3, 235], [0.35, 255]]) { g.fillStyle = fill(b - 22 * (k % 2)); g.beginPath(); g.ellipse(204 + dx * w, y + Math.abs(dx) * 1.6, 1.2 + w * 0.27, 1.9, dx * 0.6, 0, 6.3); g.fill(); }
+    }
     // הפינה הימנית התחתונה (64×64): פרח בודד — UV_BLOOM
     g.fillStyle = 'rgb(200,0,0)'; g.fillRect(188, 188, 68, 68);
     for (let k = 0; k < 7; k++) { const b = (k / 7) * 6.283; g.save(); g.translate(224, 224); g.rotate(b); g.fillStyle = fill(k % 2 ? 250 : 215); g.beginPath(); g.ellipse(17, 0, 13, 8, 0, 0, 6.3); g.fill(); g.restore(); }
@@ -555,11 +564,30 @@ export function buildTreeGeometries() {
 }
 
 // ---------- שיחים ודשא (צבע לבן — הגוון מגיע מצבע המופע) ----------
+// (r8-beauty) כיפה נמוכה שיושבת על הקרקע (12) ו-13 כרטיסי עלים צמודים אליה מכל הצדדים (26) = 38, כמו השיח הפורח (decor.js).
+// קודם: איקוסהדרון ו-9 כרטיסים גדולים — ראו את המצולע ואת הכרטיסים שמתעופפים ממנו
 export function buildBushGeometry() {
-  const b = new Builder();
-  const o = { crown: V(0, 0.3, 0), crownR: V(1, 0.9, 1), y0: 0, y1: 1.15, leaf: '#D0D0D0', tip: '#FFFFFF', cell: CELL.SMALL, dark: 0.86, sway: 0.4, upN: 0.8 };
-  // ליבה אחת + 9 כרטיסים = 38 משולשים (חתיכה אחת ב"שליפה"). הליבה כמעט בגוון העלים ומלאה יותר — כהה וקטנה היא נראתה כמו שיח חלול
-  clump(b, V(0, 0.52, 0), V(0.82, 0.62, 0.82), Object.assign({ cards: 9, size: 1.02, seed: 3 }, o));
+  const b = new Builder(), rnd = mulberry(3), C = (k) => col('#FFFFFF').multiplyScalar(k);
+  const ring = (y, r, t) => [0, 1, 2, 3].map((i) => V(Math.cos(i * 1.571 + t) * r, y, Math.sin(i * 1.571 + t) * r));
+  const lo = ring(-0.1, 0.62, 0.3), mi = ring(0.56, 0.64, 0.9), T = V(0, 0.98, 0);
+  const uv = [[0.08, 0.55], [0.58, 0.55], [0.33, 0.95], [0.83, 0.95]].map(([u, v]) => cellUV(CELL.SOLID, u, v));
+  const nn = (q) => V(q.x, q.y * 0.5, q.z).normalize().addScaledVector(UP, 0.8).normalize();
+  const c0 = C(0.42), c1 = C(0.66), c2 = C(0.84);
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    b.tri(lo[j], lo[i], mi[i], nn(lo[j]), nn(lo[i]), nn(mi[i]), c0, c0, c1, 0.05, 0.05, 0.2, uv[0], uv[1], uv[2]);
+    b.tri(lo[j], mi[i], mi[j], nn(lo[j]), nn(mi[i]), nn(mi[j]), c0, c1, c1, 0.05, 0.2, 0.2, uv[0], uv[2], uv[3]);
+    b.tri(mi[j], mi[i], T, nn(mi[j]), nn(mi[i]), nn(T), c1, c1, c2, 0.2, 0.2, 0.35, uv[0], uv[1], uv[2]);
+  }
+  for (let i = 0; i < 13; i++) {
+    const y = 0.97 - 0.90 * (i / 12), q = Math.sqrt(1 - y * y), a = i * 2.399963 + rnd() * 0.4, d = V(Math.cos(a) * q, y, Math.sin(a) * q);
+    const p = V(d.x * 0.78, 0.14 + d.y * 0.84, d.z * 0.78), N = d.clone().add(V(rnd() - 0.5, rnd() * 0.5, rnd() - 0.5).multiplyScalar(0.7)).normalize();
+    const t1 = V(0, 0, 0).crossVectors(N, Math.abs(N.y) < 0.9 ? UP : V(1, 0, 0)).normalize(), t2 = V(0, 0, 0).crossVectors(t1, N).normalize();
+    const h = 0.42 + rnd() * 0.12, k = 0.66 + 0.4 * y + rnd() * 0.12, n = nn(p), A = C(k * 0.8), B = C(k * 1.08), cell = i % 3 === 1 ? CELL.SMALL : CELL.BROAD;
+    const Q = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([x, z]) => p.clone().addScaledVector(t1, x).addScaledVector(t2, z)), U = [cellUV(cell, 0.02, 0.02), cellUV(cell, 0.98, 0.02), cellUV(cell, 0.98, 0.98), cellUV(cell, 0.02, 0.98)];
+    b.tri(Q[0], Q[1], Q[2], n, n, n, A, A, B, 0.3, 0.3, 0.4, U[0], U[1], U[2]);
+    b.tri(Q[0], Q[2], Q[3], n, n, n, A, B, B, 0.3, 0.4, 0.4, U[0], U[2], U[3]);
+  }
   return b.geometry();
 }
 // קנים / עשב גבוה (גדות הנהר, דיונות)

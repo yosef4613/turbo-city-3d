@@ -56,6 +56,8 @@ export const SHOTS = [
   { id: 'e_palm', drive: [335, 1270] },
   { id: 'e_hood', drive: [2003, 1660], hood: true },
   { id: 'e_hood_sub', drive: [2105, 2290], hood: true },
+  { id: 'e_glass1', drive: [2003, 1660], flip: true },
+  { id: 'e_glass2', drive: [2160, 1300], flip: true },
   { id: 'e_garage', at: [1398, 2160], h: 2.6 },
   { id: 'e_park', at: [2700, 1640], h: 0.8 },
   { id: 'e_beach', at: [880, 1620], h: 5.6 },
