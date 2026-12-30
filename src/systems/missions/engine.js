@@ -165,7 +165,8 @@ export function createEngine(ctx, story, acts) {
   const NAMED = new Set(['radio_van', 'old_coupe', 'pickup_old', 'race_car', 'island_jeep']);
   const hex = (c) => (typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : String(c || '').toLowerCase()); // vehicles מחזיר מחרוזת
   const fits = (role, v) => sameType(v.type, pickType(role)) && (!NAMED.has(role) || (ROLES[role] || {}).color == null || hex(v.color) === hex(ROLES[role].color));
-  const isBoatType = (type) => { const sp = api('vehicles').spec(type); return !!(sp && sp.kind === 'boat'); };
+  const boatTypes = new Map(); // סוג → סירה או לא (קבוע; נשאל בכל צעד)
+  const isBoatType = (type) => { let b = boatTypes.get(type); if (b === undefined) { const sp = api('vehicles').spec(type); b = !!(sp && sp.kind === 'boat'); if (sp) boatTypes.set(type, b); } return b; };
   const hasBoats = () => { if (!typesCache) typesCache = api('vehicles').types() || []; return typesCache.some(isBoatType); };
 
   function shoulder(p, extra = 0) {
@@ -820,6 +821,7 @@ export function createEngine(ctx, story, acts) {
     }
     return null;
   }
+  let seqDefs = [], seqN = -1;
   function refreshAvailability() {
     const prevIds = new Set([...storyAvail, ...offers].map((x) => x.id));
     storyAvail = [];
@@ -841,7 +843,8 @@ export function createEngine(ctx, story, acts) {
     offers = []; // לפני הספירה — אחרת ההצעות של הפעם הקודמת ממלאות את המכסה
     // משימות נוספות שנרשמו (register) ומשימות צמיחת המוסך — זמינות כשהתנאים מתקיימים
     // המוסך והבית קודם: משימות צד שנרשמו (המבצר…) לא דוחקות אותם מהמכסה
-    for (const d of [...defs.values()].sort((a, b) => !!b.seq - !!a.seq)) {
+    if (seqN !== defs.size) { seqN = defs.size; seqDefs = [...defs.values()].filter((d) => d.kind !== 'story' && d.kind !== 'side').sort((a, b) => !!b.seq - !!a.seq); } // נבנה מחדש רק כשנרשמה משימה
+    for (const d of seqDefs) {
       if (d.kind === 'story' || d.kind === 'side' || done.has(d.id) || d.id === sid || (M && M.id === d.id)) continue;
       if (d.seq && !passed(d.id) && !(d.start.growth && growthStage() >= d.start.growth)) continue; // עוד יגיע ברצף
       if (!(d.start.after || []).every((a) => done.has(a))) continue;
@@ -2122,7 +2125,7 @@ export function createEngine(ctx, story, acts) {
     register(def) {
       if (!def || !def.id || !Array.isArray(def.steps) || !def.steps.length) return false;
       const d = normalizeDef(def);
-      defs.set(d.id, d);
+      defs.set(d.id, d); seqN = -1;
       return true;
     },
     isDone: (id) => done.has(id),
