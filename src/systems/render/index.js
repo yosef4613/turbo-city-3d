@@ -14,7 +14,7 @@ import { lightingAt, smooth, lerp } from './sun.js';
 import { installAtmosphere, uninstallAtmosphere, ATMO } from './atmo.js';
 import { createSky, applySky } from './sky.js';
 import { installTone, uninstallTone, toneConst } from './tone.js';
-import { createWater, expectNormal, primeNormal } from './water.js';
+import { createWater, expectNormal, primeNormal, primeMask, maskReady } from './water.js';
 import { takePrebuilt } from '../../core/prebuild.js';
 import { SEASON_U, seasonAt, setLook, forceSeason, smooth as sstep, hillsAt, snowAt, dayHash, LOOK, SEASON_NAME, SEASON_DAYS } from '../../shared/season.js'; // r8-seasons
 import { createWeatherState, createRain, createLightning, rainbowTarget, BOLT_T, KINDS } from './weather.js';
@@ -573,7 +573,7 @@ export default function createRender() {
       return out;
     },
   };
-  let normalP = null; // מפת הנורמלים של הגלים, בדרך מה-Worker
+  let normalP = null, maskP = null, worldIn = false; // מפת הנורמלים של הגלים ומסכת המים, בדרך מה-Worker
   let early = null; // ההגשה המוקדמת (prewarmEarly)
   let live = false; // אחרי prewarm: המשחק רץ (רשת הביטחון של variants.js פעילה)
   // r5-cpu: במסך הטעינה מתקמפל רק מה שנראה בפריים הראשון. השאר (תפאורה של משימות, רכבל, רכבת, אפקטים של משטרה…) — ברקע אחרי
@@ -1231,6 +1231,7 @@ export default function createRender() {
       const wrefl = ctx.params.get('wrefl');
       expectNormal();
       normalP = takePrebuilt('water.normal').then(primeNormal);
+      maskP = takePrebuilt('water.mask').then((d) => { primeMask(d); if (worldIn && maskP && water.bare && !lost) bakeWater(null); });
       water = createWater({ quality, weak, refl: wrefl, lakes: 'later', sectors: ctx.params.get('wsec') !== '0' }); // המסכה האמיתית — ב-world:loaded (או ב-prewarm)
       scene.add(water.mesh);
       shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0', depthOnly: ctx.params.get('shcolor') !== '1', skipLocal: ctx.params.get('lskip') !== '0' });
@@ -1278,7 +1279,10 @@ export default function createRender() {
       ctx.on('world:loaded', () => {
         const wd = ctx.api('world').data && ctx.api('world').data();
         const lakes = wd && wd.water && wd.water.lakes;
-        if (water.bare || (Array.isArray(lakes) && lakes.length)) bakeWater(Array.isArray(lakes) && lakes.length ? lakes : null);
+        const has = Array.isArray(lakes) && lakes.length > 0;
+        worldIn = true;
+        if (has) maskP = null; else if (!maskReady() && maskP && !(ctx.sync ?? ctx.test)) return; // המסכה עוד ב-Worker: המים ייבנו כשתגיע
+        if (water.bare || has) bakeWater(has ? lakes : null);
       });
 
       applyLighting();
@@ -1480,7 +1484,9 @@ export default function createRender() {
       try {
       if (early) await early.catch(() => null);
       if (normalP) { await normalP; normalP = null; } // מפת הגלים (water.js)
+      if (maskP) { await maskP; maskP = null; }
       if (water.bare) bakeWater(null); // העולם לא הודיע world:loaded
+      primeMask(null); // מה שלא נוצל (מצב בדיקה בונה מיד) — משתחרר
       applyLighting();
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);

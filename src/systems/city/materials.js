@@ -1116,9 +1116,9 @@ function patchGround(mat, key) {
 // אותם שני חומרים בלי הטקסטורות — רק כדי להגיש את התוכניות שלהם בתחילת הטעינה (core/slow_shaders.js). אותו קוד ואותו מפתח
 export const facadeProbe = () => patchFacade(new THREE.MeshLambertMaterial({ vertexColors: true }));
 export const groundProbe = () => patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-5');
-export function makeMaterials() {
+export function makeMaterials(goodsLater = false) { // goodsLater — city ממלא את uGoodsTex בעצמו לפני הציור הראשון
   U.uGndTex.value = groundTex();
-  if (!U.uGoodsTex.value) U.uGoodsTex.value = buildGoodsTex();
+  if (!U.uGoodsTex.value && !goodsLater) U.uGoodsTex.value = buildGoodsTex();
   // r4-gfx-buildings: Lambert ולא Standard — ההשתקפות, ברק השמש והשמיים מחושבים בשיידר עצמו (FACADE_FRAG), כך שחישוב
   // ה-PBR ושלוש הדגימות ממפת הסביבה מיותרים. את אור השמיים המפוזר (שהגיע ממפת הסביבה) נותן uAmb*.
   const facade = patchFacade(new THREE.MeshLambertMaterial({ vertexColors: true }));
