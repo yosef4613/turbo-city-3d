@@ -40,7 +40,8 @@ const PIXEL_RATIO = { high: 1.25, medium: 1, low: 1 };
 // r4-fast2x: הסצנה ב-high מצוירת בחלק מהקנבס, וההגדלה החדה (pipe.js) משלימה
 // כמה מהקנבס מצויר באמת. כרטיס משולב (הבעלים: קנבס 1920×1080): מתחיל ב-62% (‏1190×670, במקום 1536×864 שהדפדפן מתח) — בצילומים
 // חד לפחות כמו קודם; יעד ~40 fps. כרטיס חזק: מתחיל ב-85% ועולה ל-100% אם הוא עומד ב-60 fps.
-const INNER = { weak: { start: 0.62, min: 0.5, max: 0.8, targetMs: 25 }, strong: { start: 0.85, min: 0.6, max: 1, targetMs: 17.5 } };
+// (r7-fast) היעד של כרטיס חלש 22 מ"ש ולא 25: בלי זה מה שנחסך בציור חוזר לרזולוציה ולא לתמונות בשנייה
+const INNER = { weak: { start: 0.62, min: 0.5, max: 0.8, targetMs: 22 }, strong: { start: 0.85, min: 0.6, max: 1, targetMs: 17.5 } };
 const HIGH_LOD_K = (ctx, weak) => { const v = Number(ctx && ctx.params.get('lodk')); return v > 0 ? v : weak ? 0.68 : 0.85; };
 const LOST_WAIT_MS = 7000; // אחרי זה — מציעים טעינה מחדש
 // כרטיס מסך משולב חלש (Intel HD/UHD 6xx וכדומה — אצל הבעלים HD 620: ‏6–11 fps ב-high): האוטומטית מתחילה ב-low
@@ -611,7 +612,7 @@ export default function createRender() {
     try {
       if (pipeLevel(level) && !(probePipe && probePipe.old)) {
         const ms = ctx.params.get('msaa'), ed = Number(ctx.params.get('fsedge'));
-        post = createPipe({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'tc', innerScale: probePipe && probePipe.inner ? probePipe.inner : innerFor(level), msaa: probePipe && probePipe.msaa != null ? probePipe.msaa : ms == null ? null : Number(ms), edge: ed > 0 ? ed : 0.025, sabotage: ctx.params.get('pipefail') || '' });
+        post = createPipe({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'tc', innerScale: probePipe && probePipe.inner ? probePipe.inner : innerFor(level), msaa: probePipe && probePipe.msaa != null ? probePipe.msaa : ms == null ? null : Number(ms), edge: ed > 0 ? ed : weak ? 0.05 : 0.025, sabotage: ctx.params.get('pipefail') || '' });
         post.setSize();
         if (guard) guard.reset();
         renderer.toneMapping = THREE.NoToneMapping;
