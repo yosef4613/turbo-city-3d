@@ -90,3 +90,11 @@ export function truckRoute(inPose, outPose) {
   return makeRoute([[inPose.x, inPose.z + 9], [inPose.x, GATE_IN.z, 8], [LANE_OUT, GATE_IN.z, 9], [LANE_OUT, GATE_OUT.z, 9], [outPose.x, GATE_OUT.z, 8], [outPose.x, GATE_OUT.z + 14]], 8);
 }
 export const CROSS = { x0: 1286, x1: 1314, z: 3033 }; // החצייה של רחוב הרציף
+
+// החצר הדרומית (r7-port): לולאה קצרה מרחוב הרציף — מכליות (עמדת מילוי) ומובילי רכבים (מגרש הרכבים מספינת הרכבים)
+export const SOUTH = { zin: 2974, zout: 2987, x0: 1242, fuel: { x: 1262, z: 2974 }, cars: { x: 1262, z: 2987 } };
+// השערים של המשאיות: ביתן, מחסום ושלט. dir — כיוון הנסיעה על x ‏(‎-1 נכנסים, 1 יוצאים); hw — חצי רוחב הנתיב
+export const GATES = [
+  { id: 'in', x: 1285, z: GATE_IN.z, dir: -1, hw: 3.4 }, { id: 'out', x: 1285, z: GATE_OUT.z, dir: 1, hw: 3.4 },
+  { id: 's_in', x: 1285, z: SOUTH.zin, dir: -1, hw: 3.2 }, { id: 's_out', x: 1285, z: SOUTH.zout, dir: 1, hw: 3.2 },
+];

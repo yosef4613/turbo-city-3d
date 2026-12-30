@@ -18,14 +18,14 @@ export const CONT_DECK = { y: 1.16, z: 1.02 };
 /** ציר הזרוע של מלגזת המכולות (stackerBoom) ביחס לגוף */
 export const STACKER_PIVOT = { x: 0, y: 3.0, z: 2.6 };
 
-const C = {
+export const C = {
   white: '#e9ecec', off: '#c9cfd2', grey: '#8d969d', steel: '#6c757c', dark: '#30363c', black: '#17191c', tyre: '#1b1d20', rim: '#b9bfc4', rimY: '#e0b02a',
   glass: '#15212b', glassT: '#3d5666', yellow: '#efb310', yellowD: '#c98f0c', blue: '#1f5fa8', red: '#c3271f', orange: '#e2661a', lamp: '#fff3cf', tail: '#b3141a', amber: '#ff9d14', deck: '#5d656b',
 };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
-// ---------- הבונה: משולשים שטוחים עם צבע והצללה לכל קודקוד ----------
-function mk() {
+// ---------- הבונה: משולשים שטוחים עם צבע והצללה לכל קודקוד (גם ל-life_mesh.js ול-trailer_mesh.js) ----------
+export function mk() {
   const P = [], N = [], K = [], LP = [], LN = [], LK = [];
   const cache = new Map();
   const colOf = (c) => { if (typeof c !== 'string') return c; let v = cache.get(c); if (!v) cache.set(c, (v = new THREE.Color(c))); return v; };
