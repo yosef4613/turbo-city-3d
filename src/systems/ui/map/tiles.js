@@ -82,12 +82,13 @@ export function createTiles({ onTile, log = () => {} }) {
     if (busy || !(idle || open)) return;
     let best = null, bk = null;
     for (const [k, w] of want) { if (blob.has(k) || dec.has(k)) continue; if (w.seq < seq - (open ? 1 : 6)) { want.delete(k); continue; } if (!best || w.pri < best.pri) { best = w; bk = k; } }
-    if (best && best.pri >= 5) { const s = nextSprite(); if (s) { busy = s; W0.postMessage(s); return; } }
-    if (!best) { const s = nextSprite(); if (s) { busy = s; W0.postMessage(s); return; } best = nextBake(); if (!best) return; bk = best.k; }
+    // הסדר: מה שרואים עכשיו, העיר כולה בגס, הדמויות של השעה הזאת, שאר ההכנה, ובסוף הדמויות של השעה השנייה. קודם כל 28 הדמויות באו לפני העיר — ובמחשב איטי המפה נשארה פשוטה 15 שניות
+    if (!best || best.pri >= 5) { const s = whole() ? nextSprite(night) : null; if (s) { busy = s; W0.postMessage(s); return; } }
+    if (!best) { best = nextBake(); if (!best) { const s = nextSprite(night) || nextSprite(!night); if (s) { busy = s; W0.postMessage(s); } return; } bk = best.k; }
     busy = best;
     W0.postMessage({ t: 'tile', key: bk, L: best.L, i: best.i, j: best.j, T, G, night: best.n, bmp: !!best.bmp, blob: KEEP.includes(best.L) });
   }
-  const nextSprite = () => { for (const n of [night, !night]) for (const id of api.ids || []) if (!sprites.has((n ? 'n' : 'd') + id)) return { t: 'sprite', id, H: 132, night: n }; return null; };
+  const nextSprite = (n) => { for (const id of api.ids || []) if (!sprites.has((n ? 'n' : 'd') + id)) return { t: 'sprite', id, H: 132, night: n }; return null; };
   // ההכנה מראש: כל המפה ב-1/8, ואז 1/4 ו-1/2 — מהמקום של השחקן והחוצה; אחר כך השעה השנייה (יום/לילה)
   let bakeAt = [2000, 2000], bakeQ = null;
   function nextBake() {
