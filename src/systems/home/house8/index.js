@@ -21,6 +21,7 @@ import { showOverlay } from '../../../core/interior_overlay.js';
 import { createInteriorLoader, settled, warmSteps } from '../../../core/interior_loader.js';
 import { offload } from '../../../core/interior_offload.js';
 import { belongings } from '../../../shared/belongings.js'; // כלי הבית שיוסף קנה (keep8.js)
+import { createHomeLife } from '../life/index.js'; // מטבח, שולחן, אורחים (r8-homelife)
 
 // שם המקש של פעולה (מהמיפוי של core/input — אחרי החלפת המקשים E/F הטקסטים מתעדכנים מעצמם)
 const keyOf = (a) => { const k = (ACTIONS[a] || [])[0] || ''; return k.startsWith('Key') ? k.slice(3) : k; };
@@ -35,6 +36,7 @@ const PEEK_S = 14;       // משך ההצצה (שניות) — או E / F לחז
 
 export function createHouse8(env) {
   const { ctx, api, call, hint, say } = env;
+  const life = createHomeLife(env);
   let cfg = null, mat = null, glassMat = null;
   let group = null, near = null, nearGlass = null, far = null, sign = null;
   let layout = null, built = null, Y0 = 0;
@@ -329,6 +331,7 @@ export function createHouse8(env) {
     group.add(innerG);
     mountInside(I.bake, group, I.ceil); // interior_surf
     walker = createWalker8(I);
+    life.enter(I, walker, null, { group, toW, Y0, passTime });
   }
   // מציירים את הקומה של ההולך, ועוד קומה רק כשהמדרגות אליה קרובות (רואים אותה מבעד לפתח)
   function showFloors(st) {
@@ -340,6 +343,7 @@ export function createHouse8(env) {
     });
   }
   function unmountInterior() {
+    life.leave();
     if (innerG) group.remove(innerG);
     unmountInside(); // interior_surf
     innerG = null; inner = null; marks = null; I = null; walker = null;
@@ -492,6 +496,7 @@ export function createHouse8(env) {
   function doAction(a) {
     if (!a) return;
     ctx.emit('home:action', { act: a.act, k: a.k });
+    if (life.act(a)) { hint(null); return; }
     if (a.act === 'sleep') { call('ui', 'choice', 'home8-door', 'לישון — ' + levelOf(int).inside.split(' — ')[0], sleepOpts(), { shop: 'side' }); ctx.emit('home:door-menu', { ext, int, spot: true }); return; }
     if (a.act === 'work' || a.act === 'read') { call('ui', 'openPhone', 'team'); return; }
     if (a.act === 'house' || a.act === 'design') { call('ui', 'openPhone', 'house'); return; }
@@ -514,6 +519,7 @@ export function createHouse8(env) {
       if (doing.t >= doing.D.t) stopDoing(true);
       return;
     }
+    if (life.step(dt, input)) { if (!life.busy()) walker.st.speed = 0; actKey = ''; actNow = null; return; } // מבשלים, אוכלים, או שהתפריט פתוח
     walker.step(fwd, 0, input.down('boost') ? 1 : 0, turnKeys * 2.2 * dt, dt);
     if (walker.st.climb) { if (actKey) { actKey = ''; hint(null); } return; }
     const st = walker.st;
@@ -529,7 +535,7 @@ export function createHouse8(env) {
     for (const a of I.actions) {
       if (a.f !== st.f || a.act === 'exit' || (a.act === 'sleep' && missionOut(dt))) continue;
       const d = Math.hypot(st.x - a.x, st.z - a.z);
-      if (d < 0.75 && d < bd) { best = { ...a, keys: [AK()] }; bd = d; }
+      if (d < 0.75 && d < bd) { const label = life.label(a); if (label) { best = { ...a, label, keys: [AK()] }; bd = d; } }
     }
     const key = best ? best.act + ':' + (best.k || '') + ':' + best.label : '';
     if (key !== actKey) { actKey = key; hint(best ? { keys: best.keys, text: best.label, sub: best.act === 'sleep' ? 'והמשחק נשמר' : '' } : null); }
@@ -747,6 +753,7 @@ export function createHouse8(env) {
     // ---- בכל צעד (כשהשחקן לא בבית השכן) ----
     update(dt, input, quiet) {
       if (!group) return;
+      life.tick(dt);
       if (peekS) {
         peekS.t += dt;
         if (peekS.t > PEEK_S || (peekS.t > 0.15 && (input.pressed('action') || input.pressed('use')))) endPeek();
@@ -786,7 +793,9 @@ export function createHouse8(env) {
       const key = mode === 'drive' && dDoor < 16 && Math.abs(p.kmh || 0) < 6 ? 'car' : '';
       if (key !== hintKey) { hintKey = key; hint(key ? { keys: [UK()], text: 'לצאת מהרכב', sub: 'הביתה נכנסים ברגל, בדלת' } : null); }
     },
+    life, // המטבח, השולחן והאורחים (home/life)
     onChoice(e) {
+      if (life.onChoice(e)) return true;
       if (e && e.id === 'home8-wear') return e.choice && e.choice !== 'no' ? wear(e.choice) : false;
       if (!e || e.id !== 'home8-door' || e.choice == null || e.choice === 'no') return false;
       return sleepFor(e.choice);
@@ -810,8 +819,9 @@ export function createHouse8(env) {
         wst.seated = false; wst.climb = !!st.climb;
         if (doing && doing.seat) { wst.seated = true; wst.x = doing.seat.x; wst.z = doing.seat.z; }
         else if (doing && doing.run) { wst.speed = 3; wst.x = doing.a.cx; wst.z = doing.a.cz; } // ההליכון: רצים במקום
-        if (view) view.frame(wst, real || 1 / 60);
         showFloors(st); // interior_surf
+        life.frame(real || 1 / 60, wst, inner.children.map((q) => q.visible)); // לפני המצלמה: האוכל קובע איפה יושבים
+        if (view) view.frame(wst, real || 1 / 60);
         if (marks) marks.forEach((q, f) => { if (!q) return; q.mesh.visible = f === st.f && !st.climb; if (q.mesh.visible) q.update(HOME_UNIFORMS.uTime.value, actNow && actNow.k ? I.actions.find((a) => a.f === f && a.k === actNow.k && a.x === actNow.x && a.z === actNow.z) : null); });
         return;
       }
@@ -834,11 +844,12 @@ export function createHouse8(env) {
         }
       }
     },
-    save: () => ({ ext, int, cars: [...parked.keys()], outfit: call('player', 'outfit') || null }),
+    save: () => ({ ext, int, cars: [...parked.keys()], outfit: call('player', 'outfit') || null, life: life.save() }),
     load(s) {
       if (!s || typeof s !== 'object') return;
       const e = Number(s.ext) || 1, i = Number(s.int) || 1;
       this.setLevels(e, i, true);
+      life.load(s.life);
       call('player', 'setOutfit', typeof s.outfit === 'string' ? s.outfit : 'white'); // home נטענת אחרי player
     },
     dispose() {

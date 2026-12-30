@@ -110,7 +110,7 @@ export default function create() {
       N.frame(nf, real);
     },
     save() { return { inside: false, house8: house8 ? house8.save() : null }; },
-    load(s) { if (s && s.house8 && house8) house8.load(s.house8); },
+    load(s) { if (s && s.house8 && house8) house8.load(s.house8); else if (house8) house8.life.load(null); },
     snapshot() {
       const st = N ? N.walker() : null, s = N ? N.stats() : null;
       return {
@@ -176,6 +176,8 @@ export default function create() {
       interior: () => (house8 ? house8.interior() : null),
       goToAction: (k) => (house8 ? house8.goToAction(k) : null),
       doing: () => (house8 ? house8.doing() : null),
+      lifeSpot: (k) => { const s = house8 && house8.life.spot(k); return s ? { ...house8.toWorld(s.x, s.z), y: house8.Y0() + s.y + s.h } : null; },
+      life: () => (house8 ? house8.life.info() : null), pantry: () => (house8 ? house8.life.pantry : null), cook: (id) => (house8 ? house8.life.cook(id) : false), // המטבח (home/life)
       stairsTest: (f) => (house8 ? house8.stairsTest(f) : false),
       // ההולך בפנים (בית השחקן): מצב בעולם (קומה, מיקום, גובה, כיוון, "מטפס במדרגות") ו-free(X, Z, f) — לחסימה. null בחוץ / בבית השכן
       walker: () => (house8 ? house8.walker() : null),

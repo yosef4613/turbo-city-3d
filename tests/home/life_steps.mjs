@@ -1,0 +1,28 @@
+// השלבים של צילומי הבית החי. כל שלב: [שם, פונקציה (T, arg) שרצה בדף, arg]
+const home = (T, o) => {
+  const H = T.api('home'); if (H.inside()) H.exit(); H.setLevels(o.e || o.l, o.l); T.step(2); if (o.day != null) T.setTime(o.tod, o.day, true); else if (o.tod != null) T.setTime(o.tod, 2);
+  if (T.api('player').mode() === 'drive') { T.api('player').exit(); T.step(120); }
+  const f = H.info(); T.api('player').teleport(f.door.x, f.door.z, 0); T.step(20); H.enter(); T.step(3);
+  if (o.at) { const a = H.interior().actions.filter((q) => q.k === o.at || q.act === o.at)[o.i || 0]; H.walkTo(a.x, a.z, (o.deg || 0) * Math.PI / 180, a.f); H.viewSettle(1.5); T.step(3); H.viewSettle(0.3); }
+  return H.life();
+};
+// צעדים עם פריימים (הנפשה): עד שהתנאי מתקיים, או sec שניות
+const run = `const run = (T, sec, until, tap) => { const H = T.api('home'); for (let i = 0; i < sec * 20; i++) { if (tap && i % 14 === 7) T.input.tap('action'); T.engine.loop.step(3, false); if (H.inside()) H.viewSettle(0.05); if (until && until(H.life())) return i / 20; } return -1; };`;
+const S = (fn) => fn.toString().replace('=> {', `=> { const home = ${home.toString()}; ${run}`);
+export const SHOTS = [
+  ['k1_stove', S((T, o) => { return home(T, o); }), { l: 1, at: 'cook' }],
+  ['k2_menu', S((T, o) => { T.input.tap('action'); T.step(4); return T.api('home').life().menu; })],
+  ['k3_chop', S((T, o) => { home(T, { l: 1, at: 'cook' }); T.api('home').cook('pasta'); run(T, 6, (i) => (T.i3 = (T.i3 || 0) + 1) > 62, true); return T.api('home').life(); })],
+  ['k4_stir', S((T, o) => { const t = run(T, 7, () => 0, false); return [t, T.api('home').life()]; })],
+  ['k5_carry', S((T, o) => { const t = run(T, 12, (i) => i.holding && !i.busy); T.api('home').viewSettle(1); return [t, T.api('home').life()]; })],
+  ['k6_eat', S((T, o) => { const H = T.api('home'), a = H.interior().actions.find((q) => q.act === 'eat'); H.walkTo(a.x, a.z, 0, a.f); T.step(3); T.input.tap('action'); run(T, 4.2); return H.life(); })],
+  ['k7_ate', S((T, o) => { const t = run(T, 30, (i) => !i.busy); return [t, T.api('home').life().pantry.fed]; })],
+  ['k8_fridge', S((T, o) => { home(T, { l: 4, at: 'fridge' }); const P = T.api('home').pantry(); for (const k of ['chicken', 'fish', 'fruit', 'cheese', 'rice', 'pasta']) P.add(k, 3); P.store('chicken', 1); P.bought('רוגלך — מגש'); T.input.tap('action'); run(T, 1.6); return T.api('home').life(); })],
+  ['k9_fire4', S((T, o) => { home(T, { l: 4, at: 'cook' }); T.api('home').pantry().add('chicken', 3); T.api('home').pantry().add('rice', 3); T.api('home').cook('chicken'); run(T, 13); return T.api('home').life(); })],
+  ['t1_week', S((T, o) => { return home(T, o); }), { l: 4, at: 'eat', deg: 0 }],
+  ['t2_lit', S((T, o) => { return home(T, o); }), { l: 4, at: 'eat', deg: 0, day: 6, tod: 17.4 }],
+  ['t3_lit8', S((T, o) => { return home(T, o); }), { l: 8, at: 'eat', deg: 40, day: 6, tod: 17.4 }],
+  ['c1_candles', S((T, o) => { home(T, o); const H = T.api('home'), s = H.interior().actions.find((q) => q.act === 'eat'), i = H.info(); const c = H.lifeSpot('table'); T.api('render').setCameraOverride({ x: c.x - 0.9, y: c.y + 0.65, z: c.z + 1.0, lx: c.x, ly: c.y + 0.1, lz: c.z, fov: 45 }); T.engine.loop.step(20, false); T.render(); T.api('player').cameraCut({ x: c.x - 0.9, y: c.y + 0.65, z: c.z + 1.0, lx: c.x, ly: c.y + 0.1, lz: c.z, fov: 45, duration: 60, hard: true }); H.viewSettle(0.2); return 1; }), { l: 4, at: 'eat', deg: 0, day: 6, tod: 17.4 }],
+  ['t4_living', S((T, o) => { return home(T, o); }), { l: 4, at: 'sit', deg: 200 }],
+  ['t5_livingF', S((T, o) => { return home(T, o); }), { l: 4, at: 'sit', deg: 200, day: 6, tod: 12 }],
+];

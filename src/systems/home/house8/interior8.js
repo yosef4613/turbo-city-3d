@@ -34,6 +34,8 @@ export function buildInterior8(site, hb, t, own = [], fishWall = false) {
   // פריטים שחוסמים מהלך מדרגות (בבית של 3 קומות) — לא נבנים
   const blocked = (it, f) => flights.some((q) => (q.f === f || q.f === f - 1) && it.x0 < q.x1 && it.x1 > q.x0 && it.y0 < q.y1 + 0.6 && it.y1 > q.y0 - 0.6) && it.k !== 'rug' && it.k !== 'mat';
   const gens = Array.from({ length: nf }, (_, f) => gen(site, t, f)), KP = planKeep(gens, own, blocked);
+  // הבית החי (home/life): איפה חותכים, ואיפה הכיריים, המקרר, השולחנות והסלון — כדי לצייר עליהם את מה שקורה
+  const spots = [], prep = pickPrep(gens, blocked); if (prep) KP.on.set(prep, { ...(KP.on.get(prep) || {}), prep: true });
   for (let f = 0; f < nf; f++) {
     const B = createInside(90000, true), g = gens[f], P = g.P;
     const y0 = hb + f * fh, yc = y0 + fh - 0.16, ih = yc - y0; // רצפה, תקרה
@@ -43,7 +45,7 @@ export function buildInterior8(site, hb, t, own = [], fishWall = false) {
     const roomFloors = [], segs = [], boxes = [], lamps = [];
     const cam = []; // מה שחוסם את המצלמה (cam8.js): {x, z, hw, hd, bot, top}
     const camBox = (x, z, hw, hd, bot, top) => cam.push({ x, z, hw, hd, bot: y0 + bot, top: y0 + top });
-    const X = { site, g, f, toL, y0, ih, B, KP, fishWall: fishWall && f === 0, camBox };
+    const X = { site, g, f, toL, y0, ih, B, KP, fishWall: fishWall && f === 0, camBox, spots, needPrep: !prep };
     const inR = (q, r) => q && q.x0 >= r.x0 - 0.01 && q.x1 <= r.x1 + 0.01 && q.y0 >= r.y0 - 0.01 && q.y1 <= r.y1 + 0.01;
     const holePoly = (q) => { const [a, b] = toL(q.x0, q.y0), [c, d] = toL(q.x1, q.y1); return [[a, b], [a, d], [c, d], [c, b]]; };
     const kidsRoom = (r) => r === g.kidsRoom;
@@ -114,7 +116,8 @@ export function buildInterior8(site, hb, t, own = [], fishWall = false) {
       const back = { N: 'S', S: 'N', E: 'W', W: 'E' }[it.face], sd = r.sides && r.sides.find((q) => q.id === back), u = sd ? (back === 'N' || back === 'S' ? (it.x0 + it.x1) / 2 : (it.y0 + it.y1) / 2) : 0;
       const low = it.k === 'shelf' && sd && sd.holes.some((q) => q.open && u > q.a && u < q.b);
       placeItem(B, it, P, y0 + 0.012, toL, t, { lamps, kids: kidsRoom(r), low, closet: r.t === 'closet', keep: KP.on.get(it) });
-      if (KP.on.has(it) && !KP.on.get(it).top) for (const kind of Object.keys(KP.on.get(it))) KP.spots.push({ kind, k: it.k, f, x: cx, z: cz, y: y0 + (TABLE.test(it.k) ? 0.75 : it.h), face: it.face });
+      if (KP.on.has(it) && !KP.on.get(it).top) for (const kind of Object.keys(KP.on.get(it))) if (kind !== 'prep') KP.spots.push({ kind, k: it.k, f, x: cx, z: cz, y: y0 + (TABLE.test(it.k) ? 0.75 : it.h), face: it.face });
+      if (LIFE.test(it.k)) { const sd2 = it.face === 'E' || it.face === 'W'; spots.push({ k: it.k, f, x: cx, z: cz, y: y0 + 0.012, h: it.h, w: sd2 ? hd * 2 : hw * 2, d: sd2 ? hw * 2 : hd * 2, ry: { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 }[it.face || 'S'], room: r.t, prep: it === prep, keep: { ...(KP.on.get(it) || {}) } }); }
       const flatK = it.k === 'rug' || it.k === 'mat' || it.k === 'panel' || it.k === 'swatch' || it.k === 'mirror', chair = it.k === 'chair' || it.k === 'dchair';
       if (!flatK) Bk.box(cx, cz, hw * 0.94, hd * 0.94, { f, k: chair ? 0.42 : /^table|coffee|chess|chairs2|minis|pingpong/.test(it.k) ? 0.5 : it.k === 'plant' || it.k === 'lamp' || it.k === 'coat' ? 0.4 : 0.8, soft: chair ? 0.2 : 0.34 });
       if (it.h > 0.3) camBox(cx, cz, hw, hd, 0, low ? Math.min(it.h, 1.1) : it.h);
@@ -139,7 +142,17 @@ export function buildInterior8(site, hb, t, own = [], fishWall = false) {
   const [ix, iz] = toL(site.doorX, site.D - 0.75);
   const fl = flights.map((q) => { const [ax, az] = toL(q.x0, q.y0), [bx, bz] = toL(q.x1, q.y1); return { f: q.f, x0: ax, z0: az, x1: bx, z1: bz, up: q.up, y0: hb + q.f * fh, rise: fh }; });
   const fish = site.fishSpot || null; delete site.fishSpot;
-  return { meshes, bake: bakeData(Bk), ceil: fh - 0.16, tris, floors, flights: fl, keep: KP.spots, actions, seats, open, entry: { x: ix, z: iz, y: hb, yaw: 0 }, fh, nf, hb, fish };
+  return { meshes, bake: bakeData(Bk), ceil: fh - 0.16, tris, floors, flights: fl, keep: KP.spots, spots, t, actions, seats, open, entry: { x: ix, z: iz, y: hb, yaw: 0 }, fh, nf, hb, fish };
+}
+const LIFE = /^(stove|counter|sink|island|fridge|pantry|table\d+|coffee|sofa3?|arm|cabinet|rug|mat|night|fire|desk)$/;
+// המשטח שחותכים עליו: הארון הרחב הקרוב לכיריים
+function pickPrep(gens, gone) {
+  for (let f = 0; f < gens.length; f++) {
+    const L = gens[f].items.filter((it) => !gone(it, f)), sv = L.find((it) => it.k === 'stove'); if (!sv) continue;
+    const c = L.filter((it) => it.k === 'counter' && it.room === sv.room && it.face === 'S').sort((a, b) => Math.abs(a.x0 - sv.x0) - Math.abs(b.x0 - sv.x0));
+    if (c.length) return c[0];
+  }
+  return null;
 }
 const floorsY = (hb, fh, nf) => Array.from({ length: nf }, (_, f) => hb + f * fh);
 
@@ -244,15 +257,19 @@ function kitchen(X, r, t, P, { boxes, Bk, lamps }) {
   const { B, g, y0, ih, toL, f, KP } = X, KS = kitchenStyle(P, t), s = r.sides.find((q) => q.id === 'N'), RUN = new Set(['fridge', 'stove', 'sink', 'counter', 'pantry']);
   const run = g.items.filter((it) => it.room === r.i && RUN.has(it.k) && it.face === 'S').sort((a, b) => a.x0 - b.x0);
   if (!run.length) return;
-  const low = (it) => it.k !== 'fridge' && it.k !== 'pantry', add = (a, b) => { // ארון מילוי
+  const low = (it) => it.k !== 'fridge' && it.k !== 'pantry', add = (a, b, prep) => { // ארון מילוי
     if (b - a < 0.04) return; const it = { k: 'filler', x0: a, x1: b, y0: run[0].y0, y1: run[0].y0 + 0.65, face: 'S', h: 0.92 };
     if (g.items.some((q) => q.room === r.i && q.k !== 'rug' && q.x0 < b - 0.01 && q.x1 > a + 0.01 && q.y0 < it.y1 && q.y1 > it.y0)) return;
     if (g.clear.some((c) => c.x0 < b && c.x1 > a && c.y0 < it.y1 && c.y1 > it.y0)) return;
-    const brd = KP.bread && b - a >= 0.46; const [cx, cz] = toL((a + b) / 2, (it.y0 + it.y1) / 2);
-    placeItem(B, it, P, y0 + 0.012, toL, t, brd ? { keep: { bread: true } } : {}); if (brd) { KP.bread = false; KP.spots.push({ kind: 'bread', k: 'filler', f, x: cx, z: cz, y: y0 + 0.92, face: 'S' }); } boxes.push({ x: cx, z: cz, hw: (b - a) / 2, hd: 0.325, c: 1, s: 0 }); Bk.box(cx, cz, (b - a) / 2, 0.32, { f, k: 0.8 }); run.push(it);
+    const brd = KP.bread && b - a >= (prep ? 0.95 : 0.46); const [cx, cz] = toL((a + b) / 2, (it.y0 + it.y1) / 2);
+    placeItem(B, it, P, y0 + 0.012, toL, t, brd || prep ? { keep: { bread: brd, prep } } : {}); if (prep) { X.needPrep = false; X.spots.push({ k: 'filler', f, x: cx, z: cz, y: y0 + 0.012, h: 0.92, w: b - a, d: 0.65, ry: 0, room: 'kitchen', prep: true, keep: { bread: brd } }); } if (brd) { KP.bread = false; KP.spots.push({ kind: 'bread', k: 'filler', f, x: cx, z: cz, y: y0 + 0.92, face: 'S' }); } boxes.push({ x: cx, z: cz, hw: (b - a) / 2, hd: 0.325, c: 1, s: 0 }); Bk.box(cx, cz, (b - a) / 2, 0.32, { f, k: 0.8 }); run.push(it);
   };
-  const base = run.slice(); for (let i = 0; i + 1 < base.length; i++) { const d = base[i + 1].x0 - base[i].x1; if (d > 0.03 && d < 1.4) add(base[i].x1, base[i + 1].x0); }
-  if (base[0].x0 - s.lo < 0.7) add(s.lo + 0.005, base[0].x0); if (s.hi - base[base.length - 1].x1 < 0.7) add(base[base.length - 1].x1, s.hi - 0.005);
+  const base = run.slice(), gaps = [];
+  for (let i = 0; i + 1 < base.length; i++) { const d = base[i + 1].x0 - base[i].x1; if (d > 0.03 && d < 1.4) gaps.push([base[i].x1, base[i + 1].x0]); }
+  if (base[0].x0 - s.lo < 0.7) gaps.push([s.lo + 0.005, base[0].x0]); if (s.hi - base[base.length - 1].x1 < 0.7) gaps.push([base[base.length - 1].x1, s.hi - 0.005]);
+  // אין ארון רחב לחתוך עליו — ארון המילוי הרחב ביותר (home/life)
+  const cut = X.needPrep ? gaps.filter((q) => q[1] - q[0] > 0.4).sort((a, b) => b[1] - b[0] - (a[1] - a[0]))[0] || null : null;
+  for (const q of gaps) add(q[0], q[1], q === cut);
   if (KP.bread && KP.fridge && KP.fridge.f === f) { const q = KP.fridge, [cx, cz] = toL((q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2); KP.bread = false; B.at(cx, y0 + 0.012, cz, 0); keepBread(B, 0, q.h, 0.08); B.pop(); KP.spots.push({ kind: 'bread', k: 'fridge', f, x: cx, z: cz, y: y0 + q.h, face: 'S' }); }
   run.sort((a, b) => a.x0 - b.x0);
   const cnt = run.filter(low), x0 = Math.min(...cnt.map((q) => q.x0)), x1 = Math.max(...cnt.map((q) => q.x1));

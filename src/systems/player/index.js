@@ -717,6 +717,8 @@ export default function createPlayer() {
     action: () => (act.want ? act.kind : null),
     // קצב ההליכה: 1 רגיל, 0.55 במים עד הברכיים (missions/actions/ch5_storm.js). כניסה לרכב וטעינה — חזרה ל-1
     setPace(k) { foot.pace = Number.isFinite(k) ? clamp(k, 0.25, 1) : 1; },
+    // האנרגיה מארוחה טובה בבית (home/life): כמה מהר יותר רצים, 0..0.25. נשמר אצל הבית
+    setVigor(k) { foot.vigor = Number.isFinite(k) ? clamp(k, 0, 0.25) : 0; return foot.vigor; },
     // הולכים לבד אל נקודת העבודה ופונים אליה (פעולות המשימות): {x, z, heading}. null — ביטול. guiding() — עוד בדרך.
     // עד 1.6 שנ' (נחסם — פונים מהמקום); המצלמה לא נקפצת, להבדיל מ-teleport
     guide(o) {
