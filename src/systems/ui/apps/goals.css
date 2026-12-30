@@ -1,0 +1,80 @@
+/* אפליקציית "הישגים" (goals.js) — מסך רחב. הצבעים מהאסימונים; ארד, כסף וזהב — המסגרת של הציור. */
+.tcui { --gl-3: #f5c33b; --gl-2: #c9d3db; --gl-1: #cd8a4e; }
+.tcui .phone-wrap.tab[data-app='goals'] .view { display: block !important; }
+.tcui .gl-tabs { margin: 2px 0 14px !important; }
+.tcui .gl-body .gl-tabs { margin: 0 !important; }
+.tcui .gl-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tcui .gl-body.all { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tcui .gl-body > .ph-sec, .tcui .gl-body > .gl-hero, .tcui .gl-body > .gl-tabs, .tcui .gl-body > .gl-note { grid-column: 1 / -1; margin: 0; }
+.tcui .phone-wrap:not(.tab) .gl-body, .tcui .phone-wrap:not(.tab) .gl-body.all { grid-template-columns: minmax(0, 1fr); }
+.tcui .gl-hero { display: flex; align-items: center; gap: 22px; padding: 12px 18px; border-radius: 18px; background: linear-gradient(100deg, rgba(245, 183, 0, 0.26), rgba(245, 183, 0, 0.05)); border: 1px solid rgba(245, 195, 59, 0.4); }
+.tcui .gl-big { font: 800 44px/1 var(--tc-font-num); color: var(--tc-gold); white-space: nowrap; }
+.tcui .gl-big small { font: 600 var(--tc-fs-sm) var(--tc-font); color: var(--tc-ink); margin-inline-start: 8px; }
+.tcui .gl-hero-m { flex: 1; min-width: 0; }
+.tcui .gl-hero-m .meter { height: 12px; }
+.tcui .gl-hero-m p { margin: 8px 0 0; font-size: var(--tc-fs-sm); color: #cdd9e2; }
+.tcui .gl-medals { display: flex; gap: 18px; margin-top: 9px; font-size: var(--tc-fs-sm); }
+.tcui .gl-medal { display: flex; align-items: center; gap: 5px; }
+.tcui .gl-medal i { width: 15px; height: 15px; border-radius: 50%; margin-inline-end: 2px; background: var(--gl-1); box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.22); }
+.tcui .gl-medal.t2 i { background: var(--gl-2); }
+.tcui .gl-medal.t3 i { background: var(--gl-3); }
+.tcui .gl-note { padding: 10px 14px; border-radius: 13px; background: var(--ui-hi); font-size: var(--tc-fs-sm); line-height: 1.45; color: #d6e0e8; }
+.tcui .gl-near, .tcui .gl-card, .tcui .gl-sum { display: flex; gap: 14px; align-items: center; width: 100%; min-width: 0; margin: 0; padding: 11px; border-radius: 17px; border: 2px solid transparent; background: var(--ui-hi); color: inherit; font: inherit; text-align: right; outline: none; }
+.tcui button.gl-near, .tcui button.gl-sum { cursor: pointer; }
+.tcui .gl-near.focus, .tcui .gl-card.focus, .tcui .gl-sum.focus { background: var(--ui-hi-2); border-color: var(--tc-gold); }
+.tcui .gl-near .gl-pic { width: 164px; align-self: center; }
+.tcui .gl-pic { border: 3px solid rgba(255, 255, 255, 0.16); border-radius: 13px; }
+.tcui .gl-pic.t1.on { border-color: var(--gl-1); }
+.tcui .gl-pic.t2.on { border-color: var(--gl-2); }
+.tcui .gl-pic.t3.on { border-color: var(--gl-3); box-shadow: 0 0 16px rgba(245, 195, 59, 0.45); }
+.tcui .gl-card .gl-pic.off, .tcui .gl-job .gl-pic.off { filter: saturate(0.3) brightness(0.72); }
+.tcui .gl-tx { flex: 1; min-width: 0; }
+.tcui .gl-tx b { display: block; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+.tcui .gl-tx p { margin: 3px 0 0; font-size: var(--tc-fs-sm); color: #cdd9e2; line-height: 1.32; }
+.tcui .gl-area { display: block; font-size: var(--tc-fs-xs); color: var(--tc-gold); }
+.tcui .gl-sum .gl-area, .tcui .gl-job .gl-area { color: #b9c7d2; margin-top: 4px; }
+.tcui .gl-prog { display: flex; align-items: center; gap: 9px; margin-top: 8px; }
+.tcui .gl-prog .meter { flex: 1; min-width: 0; height: 9px; }
+.tcui .gl-n { flex: none; font-size: var(--tc-fs-xs); font-weight: 700; white-space: nowrap; }
+.tcui .gl-left { margin-top: 6px; font-size: var(--tc-fs-sm) !important; color: var(--tc-ok); }
+.tcui .gl-card { flex-direction: column; align-items: stretch; gap: 9px; padding: 9px; }
+.tcui .gl-card .gl-pic { width: 100%; box-sizing: border-box; aspect-ratio: 16 / 10; }
+.tcui .gl-card .gl-pic canvas { object-fit: cover; }
+.tcui .gl-card .gl-tx { padding: 0 4px 3px; }
+.tcui .gl-card .gl-prog { flex-wrap: wrap; row-gap: 3px; }
+.tcui .gl-card.on { background: linear-gradient(180deg, rgba(245, 183, 0, 0.17), rgba(245, 183, 0, 0.05)); }
+.tcui .gl-body.near .gl-card { flex-direction: row; align-items: center; }
+.tcui .gl-body.near .gl-card .gl-pic { width: 104px; }
+.tcui .gl-day { display: block; margin-top: 5px; font-size: var(--tc-fs-xs); color: var(--tc-gold); }
+.tcui .gl-jh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tcui .gl-jh .pill { flex: none; }
+.tcui .gl-jr { display: flex; align-items: center; gap: 9px; margin-top: 4px; font-size: var(--tc-fs-sm); color: var(--tc-gold); }
+.tcui .gl-stars { display: flex; gap: 4px; }
+.tcui .gl-stars i { width: 17px; height: 17px; background: rgba(255, 255, 255, 0.18); clip-path: polygon(50% 0, 62% 36%, 100% 36%, 69% 58%, 81% 95%, 50% 73%, 19% 95%, 31% 58%, 0 36%, 38% 36%); }
+.tcui .gl-stars i.on { background: #dfe7ec; }
+.tcui .gl-stars i.sp { background: var(--gl-3); }
+.tcui .gl-job.gold { background: linear-gradient(100deg, rgba(245, 183, 0, 0.3), rgba(245, 183, 0, 0.07)); }
+.tcui .gl-job { align-items: flex-start; }
+.tcui .gl-job .gl-pic { width: 138px; align-self: flex-start; }
+.tcui .gl-take { display: inline-flex; margin-top: 8px; pointer-events: none; }
+.tcui .gl-spic { width: 92px; }
+.tcui .gl-sum .meter { height: 9px; margin-top: 7px; }
+.tcui .gl-pc { font: 800 22px/1 var(--tc-font-num); color: var(--tc-gold); }
+.tcui .gl-sum.full { background: linear-gradient(100deg, rgba(61, 190, 120, 0.25), rgba(61, 190, 120, 0.06)); }
+/* הכרטיס שקופץ במשחק */
+.tcui .notif .goal-pic { width: 74px; border: 2px solid var(--gl-1); }
+.tcui .notif .goal-pic.t2 { border-color: var(--gl-2); }
+.tcui .notif .goal-pic.t3 { border-color: var(--gl-3); }
+.tcui .notif:has(.goal-pic) .avatar { width: auto; height: auto; background: none; border: 0; box-shadow: none; border-radius: 0; }
+.tcui .notif:has(.goal-pic) .who { flex-direction: column-reverse; justify-content: flex-start; gap: 0; }
+.tcui .notif:has(.goal-pic) .who small { color: var(--tc-gold); font-weight: 700; }
+.tcui .banner .goal .goal-pic { width: 250px; border: 4px solid var(--gl-3); border-radius: 16px; box-shadow: 0 14px 44px rgba(0, 0, 0, 0.55); }
+/* הגביע שמסתכלים עליו במדף בבית */
+.tcui .gl-sheet.glass { position: absolute; right: 60px; top: 50%; transform: translateY(-50%); width: 380px; padding: 24px 26px; border-radius: 24px; background: rgba(12, 20, 30, 0.97); border: 1px solid rgba(245, 195, 59, 0.45); text-align: center; }
+.tcui:has(.gl-sheet) .toasts, .tcui:has(.gl-sheet) .notif, .tcui:has(.gl-sheet) .banner { opacity: 0 !important; }
+.tcui .gl-sheet small { display: block; font-size: var(--tc-fs-sm); color: var(--tc-gold); }
+.tcui .gl-sheet > b { display: block; margin: 4px 0 14px; font-size: 32px; line-height: 1.15; }
+.tcui .gl-sheet .gl-pic { width: 260px; margin: 0 auto; }
+.tcui .gl-sheet p { margin: 14px 0 6px; font-size: 21px; line-height: 1.35; }
+.tcui .gl-sheet .day { color: #b9c7d2; }
+.tcui .gl-keys { display: flex; justify-content: center; gap: 22px; margin-top: 18px; font-size: var(--tc-fs-sm); }

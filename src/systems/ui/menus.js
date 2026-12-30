@@ -58,6 +58,7 @@ export function createMenus(U) {
       h('div', { class: 'pz-list' },
         btn('המשך לשחק', () => U.menuResume(), 'primary', h('span', { class: 'k', text: 'Esc' })),
         btn('מפת העיר', () => U.menuMap(), '', h('span', { class: 'k', text: 'M' })),
+        btn('מצב צילום', () => U.menuPhoto(), '', h('span', { class: 'k', text: 'O' })),
         btn('הגדרות', () => go('settings')),
         btn('שמירה', () => { const ok = U.doSave('auto'); U.toast(ok ? 'המשחק נשמר' : 'השמירה נכשלה', { kind: ok ? 'ok' : 'warn', icon: 'save' }); buildPause(); }),
         btn('תפריט ראשי', () => U.menuTitle()))),

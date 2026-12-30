@@ -582,6 +582,19 @@ export default function createRender() {
   const skyCached = () => ctx.params.get('skycache') !== '0' && !probeSkyFull;
   let probePipe = null; // ‏?gpuprobe
   let probeComposer = false, probeSkyFull = false;
+  // מצב צילום (ui/photo.js): הפריים הזה מצויר פעם אחת ברוחב w פיקסלים ומועתק לקנבס, ואז הכול חוזר לרזולוציה הרגילה — ומצויר שוב, בלי הבהוב
+  let snap = null;
+  function snapNow(w, dt) {
+    const W = window.innerWidth, H = Math.max(1, window.innerHeight), c = document.createElement('canvas'); let out = null;
+    try {
+      renderer.setPixelRatio(Math.min(Math.max(1, w / W), 4096 / Math.max(W, H))); if (post) { post.setSize(W, H); if (post.pipe) post.setInner(1); }
+      renderer.shadowMap.needsUpdate = true;
+      if (post) post.render(dt); else renderer.render(scene, camera);
+      const d = renderer.domElement; c.width = d.width; c.height = d.height; c.getContext('2d').drawImage(d, 0, 0); out = c;
+    } catch (e) { ctx.warn('צילום: ' + (e && e.message)); }
+    renderer.setPixelRatio(pixelRatioFor(quality)); resize(); if (post && post.pipe) post.setInner(innerFor(quality)); syncSharpen();
+    return out;
+  }
   const offQ = []; let worldOff = false;
   function offOne() { const f = offQ.shift(); try { f(renderer); } catch (e) { ctx.warn('ציור קטן: ' + (e && e.message)); } }
   const bakeQ = []; let shotJob = null; const _bq = new THREE.Vector3(), _bqt = new THREE.Quaternion();
@@ -990,6 +1003,8 @@ export default function createRender() {
     // ציור קטן לתוך הקנבס לפני הציור של הפריים (vehicles/photo.js — תמונות הרכבים בתפריט): עבודה אחת בכל פריים; fn(renderer) מעתיק
     // את התוצאה ומחזיר את המצב. worldOff — מסך אטום מכסה את כל המשחק: העולם לא מצויר, רק העבודות האלה
     offscreen(fn) { offQ.push(fn); },
+    /** תמונה נקייה של מה שהמצלמה רואה, ברוחב w פיקסלים (בלי הממשק) → Promise<canvas | null> */
+    capture: (w = 1920) => new Promise((res) => { if (!renderer || lost) res(null); else snap = { w, res }; }),
     hideWorld(on) { worldOff = !!on; return worldOff; },
     toneMapping: () => toneConst(ctx.params.get('tone')),
     bake(j) { return new Promise((res) => { j.res = res; bakeQ.push(j); }); },
@@ -1305,6 +1320,7 @@ export default function createRender() {
       renderer.info.reset();
       const hk = ctx.engine && ctx.engine.hook, hk0 = hk ? hk.city + hk.world : 0;
       const tDraw = hk ? performance.now() : 0;
+      if (snap) { const j = snap; snap = null; j.res(snapNow(j.w, dt)); }
       if (post && !dbg.has('nopost') && !probeNoPost) drawPost(dt);
       else renderer.render(scene, camera);
       // ?test&budget: זמן הציור (ב-SwiftShader — המתנה ל-GPU בתוכנה), בלי עבודת city/world שרצה בתוכו

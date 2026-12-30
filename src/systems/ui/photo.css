@@ -1,0 +1,25 @@
+/* מצב צילום (photo.js) */
+.tcui.photoing > .fpsm, .tcui.photoing .kbar, .tcui.photoing .subs, .tcui.photoing .lbox { display: none !important; }
+.tcui .pm { position: absolute; inset: 0; pointer-events: auto; }
+.tcui .pm-frame { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.tcui .pm-frame:active { cursor: grabbing; }
+.tcui .pm::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.tcui .pm.flash::after { animation: tcui-flash 0.42s ease-out; }
+@keyframes tcui-flash { 0% { opacity: 0.85; } 100% { opacity: 0; } }
+.tcui .pm-bar.glass { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(1180px, calc(100% - 60px)); display: grid; grid-template-columns: 1fr auto; gap: 9px 26px; align-items: center; padding: 12px 22px; border-radius: 22px; background: rgba(10, 17, 26, 0.9); transition: opacity 0.2s, transform 0.2s; }
+.tcui .pm-bar.off { opacity: 0; transform: translate(-50%, 30px); pointer-events: none; }
+.tcui .pm-mid { display: grid; gap: 11px; min-width: 0; }
+.tcui .pm-row { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.tcui .pm-row > small { flex: none; width: 66px; font-size: var(--tc-fs-md); color: var(--tc-gold); font-weight: 700; }
+.tcui .pm-row > b { flex: none; width: 74px; font: 700 24px/1 var(--tc-font-num); text-align: center; }
+.tcui .pm-track { flex: 1; height: 16px; border-radius: 9px; overflow: hidden; cursor: pointer; direction: ltr; background: linear-gradient(90deg, #16233f 0%, #16233f 19%, #e39a5a 26%, #8fd0f2 34%, #8fd0f2 68%, #e8884a 76%, #2b2f56 82%, #16233f 100%); }
+.tcui .pm-track i { display: block; height: 100%; box-sizing: border-box; border-right: 6px solid #fff; }
+.tcui .pm-chips { flex: 1; display: flex; flex-wrap: wrap; gap: 7px; }
+.tcui .pm-chip { padding: 6px 15px; border-radius: 999px; border: 0; background: var(--ui-hi-2); color: inherit; font: 600 var(--tc-fs-sm) var(--tc-font); cursor: pointer; }
+.tcui .pm-chip.on { background: var(--tc-gold); color: #1b1503; }
+.tcui .pm-shot { font-size: 21px; gap: 10px; padding: 16px 24px; }
+.tcui .pm-keys { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.12); font-size: var(--tc-fs-sm); }
+.tcui .ph-k { white-space: nowrap; }
+.tcui .ph-k .keycap { margin-inline-end: 3px; }
+.tcui .pm-note { position: absolute; left: 50%; top: 30px; transform: translateX(-50%); padding: 11px 24px; border-radius: 999px; background: rgba(10, 17, 26, 0.92); color: var(--tc-ink); font-size: var(--tc-fs-md); opacity: 0; transition: opacity 0.2s; pointer-events: none; white-space: nowrap; }
+.tcui .pm-note.on { opacity: 1; }

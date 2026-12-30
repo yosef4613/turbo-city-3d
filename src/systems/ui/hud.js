@@ -324,7 +324,7 @@ export function createHud(U) {
   // ===== התראת טלפון =====
   let notifTimer = null;
   function showNotif(ch, name, text, label) {
-    notif.replaceChildren(avatarEl(ch, 42), h('div', { class: 'who' }, h('span', { text: name }), h('small', { text: label || 'הודעה' })), h('div', { class: 'txt', text }));
+    notif.replaceChildren(ch && ch.pic ? h('div', { class: 'avatar' }, ch.pic) : avatarEl(ch, 42), h('div', { class: 'who' }, h('span', { text: name }), h('small', { text: label || 'הודעה' })), h('div', { class: 'txt', text }));
     notif.classList.add('on');
     clearTimeout(notifTimer);
     notifTimer = setTimeout(() => notif.classList.remove('on'), 4600);
