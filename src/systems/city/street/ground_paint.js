@@ -5,7 +5,7 @@
 export const SIZE = 512;
 // שכבה: [שם, כמה מטרים בעולם לאריח]
 export const L = { ASPHALT: 0, WEAR: 1, GRANITE: 2, PAVER: 3, STONE: 4, WAVE: 5, CONCRETE: 6, GRASS: 7, DIRT: 8, PLAZA: 9 };
-export const METERS = [3.2, 19, 2.4, 1.6, 3.2, 3.2, 3, 4.2, 4, 4.8];
+export const METERS = [1.6, 19, 2.4, 1.6, 3.2, 3.2, 3, 4.2, 4, 4.8];
 
 const N = SIZE, M = N - 1;
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -73,17 +73,28 @@ function tiles(D, o, cellOf, opt) {
 }
 
 const LAYERS = [
-  // 0 אספלט: אגרגט (אבנים בהירות וכהות בגודל 1–2 פיקסלים), כתמי שחיקה וסדקים דקים. A = גובה (שקעים מתמלאים בגשם)
+  // 0 אספלט (r7-look, 1.6 מ'): אבני אגרגט אמיתיות בביטומן כהה — כל אבן בצורה, בגודל ובגוון משלה, עם צד מואר וצד מוצל. A = גובה
   (D, o) => {
-    const f1 = grainMap(), f2 = share('n', 128, 1), m = stainMap(), cr = new Float32Array(N * N), r = rng(41);
-    for (let k = 0; k < 5; k++) { let s = [r() * N, r() * N, r() * 6.28]; s = crawl(cr, ...s, 60 + r() * 90, 0.35, r, 0.9, 0.8); if (r() < 0.6) crawl(cr, s[0], s[1], s[2] + 1, 40, 0.2, r, 1.1, 0.6); }
+    const f1 = grainMap(), m = stainMap(), C = 100, cs = N / C, H = new Float32Array(N * N), T = new Float32Array(N * N), W = new Float32Array(N * N);
+    const cx = new Float32Array(C * C), cy = new Float32Array(C * C), cr = new Float32Array(C * C);
+    for (let i = 0; i < C * C; i++) { cx[i] = (i % C) + 0.12 + 0.76 * h2(i, 1, 3); cy[i] = ((i / C) | 0) + 0.12 + 0.76 * h2(i, 2, 3); cr[i] = 0.30 + 0.34 * h2(i, 3, 3); }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const u = x / cs, v = y / cs, iu = u | 0, iv = v | 0;
+      let best = 9, id = 0;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+        const q = ((iv + j + C) % C) * C + ((iu + i + C) % C);
+        let dx = Math.abs(u - cx[q]), dy = Math.abs(v - cy[q]); if (dx > C / 2) dx = C - dx; if (dy > C / 2) dy = C - dy;
+        const d = (dx + dy * 0.35 > dy + dx * 0.35 ? dx + dy * 0.35 : dy + dx * 0.35) / cr[q];   // מצולע ולא עיגול
+        if (d < best) { best = d; id = q; }
+      }
+      const p = y * N + x, h = cl(1.25 - best);
+      H[p] = h; const t = h2(id, 5, 3); W[p] = h2(id, 6, 3) - 0.5;
+      T[p] = 0.34 + ss(0.05, 0.45, h) * (t > 0.93 ? 0.42 : t > 0.6 ? 0.21 : t > 0.25 ? 0.14 : 0.03);
+    }
     for (let p = 0; p < N * N; p++) {
-      const x = p & M, y = p >> 9, s = h2(x, y, 7), s2 = h2(x >> 1, y >> 1, 19);
-      let k = 0.5 * (0.80 + 0.40 * m[p]) * (1 + (f1[p] - 0.5) * 0.45 + (f2[p] - 0.5) * 0.25);
-      if (s2 > 0.93) k *= 1.42 + 0.3 * s; else if (s2 < 0.08) k *= 0.66; // אבן בהירה / שקע
-      k *= 1 - 0.55 * cr[p];
-      const w = (m[p] - 0.5) * 0.05;
-      put(D, o + p * 4, k * (1 + w), k, k * (1 - w), 0.5 + (f1[p] - 0.5) * 0.6 + (f2[p] - 0.5) * 0.5 - cr[p] * 0.5);
+      const x = p & M, y = p >> 9, e = H[((y + 1) & M) * N + x] - H[((y - 1) & M) * N + x] + H[y * N + ((x + 1) & M)] - H[y * N + ((x - 1) & M)];
+      const k = 1.13 * T[p] * (1 + cl(e, -0.7, 0.7) * 0.30) * (0.90 + 0.20 * m[p]) * (0.92 + 0.16 * f1[p]), w = W[p] * 0.14 * cl(H[p] * 2);
+      put(D, o + p * 4, k * (1 + w), k, k * (1 - w), 0.32 + 0.42 * H[p] + (f1[p] - 0.5) * 0.35);
     }
   },
   // 1 בלאי (19 מ'): R — טלאים וגוונים (0.5 = רגיל), G — סדקים אטומים בזפת, B — כתמי שמן, A — שלוליות
@@ -100,9 +111,19 @@ const LAYERS = [
         P[p] = t; if (e < 1.6) G[p] = Math.max(G[p], 0.4);
       }
     }
-    for (let k = 0; k < 7; k++) { let s = [r() * N, r() * N, r() * 6.28]; for (let q = 0; q < 2; q++) { s = crawl(G, ...s, 80 + r() * 110, 0.5, r, 0.55, 0.95); s[2] += (r() - 0.5) * 2; } }
-    for (let k = 0; k < 34; k++) {
-      const x0 = r() * N, y0 = r() * N, R = 3 + r() * r() * 15, a = 0.35 + r() * 0.6;
+    // (r7-look) סדק בכביש רץ לאורך או לרוחב ומסתעף; הקווים שהסתלסלו חופשי נראו כמו שרבוטים
+    const crack = (x, y, dir, len, w, val, br) => {
+      let a = dir;
+      for (let i = 0; i < len; i += 7) {
+        [x, y] = crawl(G, x, y, a, 7, w, r, 0.12, val * (0.75 + 0.25 * r()));
+        a = dir + (r() - 0.5) * 0.95;
+        if (br && r() < 0.05) crack(x, y, dir + (r() < 0.5 ? 1 : -1) * (0.7 + r() * 0.6), 18 + r() * 40, w * 0.6, val * 0.75, false);
+      }
+    };
+    for (let k = 0; k < 3; k++) crack(r() * N, r() * N, 0.02, 120 + r() * 170, 0.32, 0.72, true);
+    for (let k = 0; k < 4; k++) crack(r() * N, r() * N, Math.PI / 2, 60 + r() * 110, 0.30, 0.66, true);
+    for (let k = 0; k < 22; k++) {
+      const x0 = r() * N, y0 = r() * N, R = 3 + r() * r() * 12, a = 0.18 + r() * 0.42;
       for (let y = -R * 1.5; y <= R * 1.5; y++) for (let x = -R * 1.5; x <= R * 1.5; x++) {
         const p = ((y0 + y) & M) * N + ((x0 + x) & M), d = Math.hypot(x, y) / R + (m2[p] - 0.5) * 1.1;
         const v = a * (1 - ss(0.45, 1, d)); if (v > O[p]) O[p] = v;
@@ -110,11 +131,20 @@ const LAYERS = [
     }
     for (let p = 0; p < N * N; p++) put(D, o + p * 4, 0.5 + (m[p] - 0.5) * 0.55 + (m2[p] - 0.5) * 0.16 + P[p], G[p], O[p], ss(0.28, 0.76, pd[p]));
   },
-  // 2 גרניט (המרכז): לוחות 60×40 בהיסט, אפור בהיר/כהה ומעט חם
+  // 2 גרניט (המרכז): לוחות 60×40 בהיסט. (r7-look) גבישים כהים ובהירים, גוון ברור לכל לוח, מישק עמוק, פינות שבורות וכתמי מסטיק
   (D, o) => {
-    const gr = grainMap(), st = stainMap();
+    const gr = grainMap(), st = stainMap(), fl = share('f', 48, 2), sp = new Float32Array(N * N);
+    for (let p = 0; p < N * N; p++) { const x = p & M, y = p >> 9, a = h2(x >> 1, y >> 1, 31), b = h2(x, y, 33); sp[p] = 0.5 + (a > 0.90 ? 0.55 : a < 0.13 ? -0.62 : 0) + (b - 0.5) * 0.5 + (fl[p] - 0.5) * 0.7 + (gr[p] - 0.5) * 0.3; }
     tiles(D, o, (x, y) => { const h = N / 6, w = N / 4, r = Math.floor(y / h), xx = (x + (r % 2) * w * 0.5) % N, c = Math.floor(xx / w); return [r * 16 + c, xx - c * w, y - r * h, w, h]; },
-      { joint: 2, bevel: 4, bev: 0.09, jointC: 0.27, grain: gr, gAmp: 0.13, stain: st, sAmp: 0.1, tone: (id) => { const a = h2(id, 1, 5), b = h2(id, 2, 5); const t = a < 0.22 ? 0.40 : 0.48 + 0.08 * b; return [t * 1.02, t, t * (0.95 + 0.06 * a)]; } });
+      { joint: 2.6, bevel: 5, bev: 0.15, jointC: 0.17, grain: sp, gAmp: 0.105, stain: st, sAmp: 0.13, tone: (id) => { const a = h2(id, 1, 5), b = h2(id, 2, 5), c = h2(id, 9, 5); const t = a < 0.24 ? 0.375 : a > 0.86 ? 0.60 : 0.46 + 0.09 * b; return [t * (1.015 + 0.03 * c), t, t * (0.935 + 0.05 * b)]; } });
+    const r = rng(63);
+    for (let k = 0; k < 26; k++) {
+      const x0 = r() * N, y0 = r() * N, R = k < 6 ? 6 + r() * 8 : 2 + r() * 2.2, a = k < 6 ? 0.16 : 0.34;
+      for (let y = -R - 1; y <= R + 1; y++) for (let x = -R - 1; x <= R + 1; x++) {
+        const v = 1 - a * (1 - ss(0.6, 1, Math.hypot(x, y) / R)), i = o + ((((y0 + y) & M) * N + ((x0 + x) & M)) << 2);
+        D[i] *= v; D[i + 1] *= v; D[i + 2] *= v;
+      }
+    }
   },
   // 3 אבן משתלבת (הפרברים): 20×10 ס"מ בדוגמת "אדרה" — זוגות אנכיים/אופקיים, אפור–חול–אדמדם
   (D, o) => {
@@ -177,12 +207,12 @@ const LAYERS = [
     tiles(D, o, (x, y) => {
       const i = Math.floor(x / u), j = Math.floor(y / u);
       return [j * 8 + i, x - i * u, y - j * u, u, u];
-    }, { joint: 2, bevel: 4, bev: 0.08, jointC: 0.30, grain: gr, gAmp: 0.12, stain: st, sAmp: 0.10, tone: (id, x, y) => {
+    }, { joint: 2.4, bevel: 5, bev: 0.13, jointC: 0.22, grain: gr, gAmp: 0.20, stain: st, sAmp: 0.16, tone: (id, x, y) => {
       const b = h2(id, 8, 2), fr = Math.min(x, y, N - x, N - y), d = Math.abs(x - N / 2) + Math.abs(y - N / 2);
       if (fr < 20) return [0.29, 0.285, 0.28];                       // מסגרת בזלת
       if (d > 92 && d < 112) return [0.33, 0.30, 0.27];              // קו המעוין
       if (d <= 92) return [0.60 + 0.03 * b, 0.50 + 0.03 * b, 0.38];  // מילוי חם
-      return [0.52 + 0.08 * b, 0.505 + 0.08 * b, 0.46 + 0.08 * b];
+      { const t = 0.45 + 0.17 * b, c = h2(id, 11, 2); return [t * 1.01, t * (0.965 + 0.02 * c), t * (0.86 + 0.09 * c)]; }
     } });
   },
 ];
