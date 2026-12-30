@@ -2,6 +2,7 @@
 // מבחוץ: רשת רחוקה אחת (עם העלייה), ורשת קרובה שנטענת אחרי העלייה — רק כשלא נוהגים. החצר, מדרגות החוץ והרחבה הן חלק מהעולם: הולכים בהן רגיל (field7.js).
 // מבפנים: ארבע דלתות (home.json · exits), כולן בהליכה בלי כפתור (core/walkdoor.js). הפנים עומד בדיוק במקומו בעולם, כך שיוצאים מכל דלת למקום שלה.
 // הקומה שבה נמצאים מצוירת, והשנייה — רק ליד המדרגות. הדלתות נפתחות לבד, הארונות והמגירות ב-E (interior7.js · createParts).
+import { plugTexture } from '../../../shared/plug_texture.js';
 import * as THREE from 'three';
 import { openPack } from './decode.js';
 import { extGeometry } from './exterior7.js';
@@ -153,7 +154,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     return v;
   }
   const drop = (v) => { v.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); v.tex.dispose(); v.lm.dispose(); v.wm.dispose(); v.parts.dispose(); };
-  function plug(v) { const u = N7.u, q = v.grid; u.uTx.value = v.tex; u.uMp.value = v.lm; u.uWl.value = v.wm; u.uWlR.value.set(16 / v.wm.image.width, 16 / v.wm.image.height); u.uPt.value = v.parts.tex; u.uMpR.value.set(q.x0, q.z0, 1 / (q.W * q.cell), 1 / (q.H * q.cell)); group.updateMatrixWorld(true); u.uInv.value.copy(group.matrixWorld).invert(); }
+  function plug(v) { const u = N7.u, q = v.grid; plugTexture(u.uTx, v.tex); plugTexture(u.uMp, v.lm); plugTexture(u.uWl, v.wm); u.uWlR.value.set(16 / v.wm.image.width, 16 / v.wm.image.height); u.uPt.value = v.parts.tex; u.uMpR.value.set(q.x0, q.z0, 1 / (q.W * q.cell), 1 / (q.H * q.cell)); group.updateMatrixWorld(true); u.uInv.value.copy(group.matrixWorld).invert(); }
 
   function enter(i = 0) {
     if (!group || inside || entering) return false;
