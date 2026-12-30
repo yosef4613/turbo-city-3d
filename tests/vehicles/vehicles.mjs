@@ -82,7 +82,7 @@ try {
   // r3-car-types: 19 הוותיקים + 32 של r7-cars2 + 3 סירות (ודו־גלגליים — אם נוספו)
   const BASE22 = ['hatch', 'sedan', 'jeep', 'pickup', 'sport', 'wedge', 'comet', 'suv', 'minivan', 'luxury', 'ev', 'oldpickup', 'taxi', 'police', 'ambulance', 'firetruck', 'bus', 'truck', 'tow', 'motorboat', 'yacht', 'fishboat'];
   ok('כל הדגמים: ≥ 54 סוגים, כולל 22 הוותיקים', base.types.length >= 54 && BASE22.every((t) => base.types.includes(t)), `${base.types.length}: ${base.types.join(',')}`);
-  ok('אולם התצוגה: כל הדגמים חונים', base.count >= base.types.length, `${base.count} רכבים`);
+  ok('אולם התצוגה: כל הדגמים חונים (חוץ מסוס הרכיבה)', base.count >= base.types.filter((t) => t !== 'horse').length, `${base.count} רכבים`);
   const ext = await page.evaluate(() => { const { V } = window.H; const id = V.spawn('sedan', V.testGround().spots.lane(3), { driver: 'none' }); const r = { door: V.setDoor(id, 'left', 0.5), seat: V.seat(id, 'driver'), doors: V.doors(id).length, st: V.state(id) }; V.despawn(id); return r; });
   ok('תוספות: setDoor, seat, doors, state', ext.door === true && ext.seat && Number.isFinite(ext.seat.eye.y) && ext.doors === 2 && ext.st && Number.isFinite(ext.st.rpm), JSON.stringify(ext.seat));
   // סבב 3: שדות ה-telemetry שנסגרו (nitro כמות 0..1, nitroOn, siren, brake, slip, drift), setColor, ולהבת הניטרו
