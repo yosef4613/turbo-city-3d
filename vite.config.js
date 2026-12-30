@@ -40,7 +40,7 @@ function dataPlugin() {
       server.middlewares.use((req, res, next) => {
         const url = decodeURIComponent((req.url || '').split('?')[0]);
         const m = url.match(/\/data\/(.+)$/);
-        if (!m) return next();
+        if (!m || /[?&]import\b/.test(req.url)) return next(); // ‎?import — קובץ JSON שהקוד מייבא כמודול: Vite ממיר אותו בעצמו
         if (m[1] === 'manifest.json') {
           res.setHeader('Content-Type', 'application/json; charset=utf-8');
           return res.end(JSON.stringify({ files: listData() }));

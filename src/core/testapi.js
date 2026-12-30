@@ -7,6 +7,7 @@
 // flow() / flowReset() — מדד הזרימה (אחוזונים של זמן הפריים) · idle() — העבודה הדחויה (core/idle.js)
 import { checkContracts } from './contracts.js';
 import { interiorSnapshot } from './interior_loader.js';
+import { doorList } from './walkdoor.js';
 
 export function exposeTestApi({ loop, systems, bus, clock, input, saves, settings, engine, timings = null }) {
   const state = () => ({
@@ -63,6 +64,7 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
     initHeap: () => (systems.initHeap ? systems.initHeap() : {}),
     // המקומות שנכנסים אליהם (core/interior_loader.js): מצב, צעדים, הצעד הארוך, זמן לכל שלב
     interiors: () => interiorSnapshot(),
+    doors: () => doorList(), // דלתות הכניסה שבחוץ: [{ x, z, nx, nz, w }]
     // מדידת זמן לכל מערכת (כלי הביצועים tests/perf/cpu.mjs): timing(true) ואז takeTiming() — מצטבר מאז הקריאה הקודמת
     timing: (on = true) => systems.setTiming(on),
     takeTiming: () => systems.takeTiming(),

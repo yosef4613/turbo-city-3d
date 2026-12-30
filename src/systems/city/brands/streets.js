@@ -4,6 +4,7 @@
 //   · בצומת הקרוב למרכז כל רובע — שלט ירוק גדול עם שם הרובע
 // הטקסט: מאגר תאים דינמי באטלס (147 × 288×48). כל חצי שנייה — השמות של השלטים בטווח ~320 מ' מקבלים תאים לפי הקרבה;
 // תא שמתפנה — הלהב חוזר לצבע ריק. ציור הטקסט בחוט הראשי (קנבס קטן) והעלאה חלקית, עד 3 לפריים. רשת לכל משבצת 800 מ'.
+import { onRoad, offRoad } from '../geo.js';
 import * as THREE from 'three';
 import { PLACES } from '../../../../quarry/brands/places.js';
 import { BRANDS } from '../../../../quarry/brands/meta.js';
@@ -71,7 +72,9 @@ export function buildStreets({ world, env, atlas }) {
     let k2 = -1; for (let k = 1; k < L.length; k++) if (names[k] && names[k] !== names[0]) { k2 = k; break; }
     const [rx, rz] = rot(a.tx, a.tz);
     const off = qa.hw + Math.max(0.9, (qa.sw || 0) * 0.55);
-    const x = a.px + rx * off + a.tx * 1.2, z = a.pz + rz * off + a.tz * 1.2;
+    let x = a.px + rx * off + a.tx * 1.2, z = a.pz + rz * off + a.tz * 1.2;
+    // (r7-roads) בצומת אלכסוני הפינה נופלת על הרחוב השני — מחפשים פינה פנויה
+    if (onRoad(env, x, z, 0.3)) [x, z] = offRoad(env, x, z, 0.5, 12);
     poles.push({ j, x, z, y: env.H(x, z) + 0.1 + (qa.sw > 0 ? 0.15 : 0), dist: env.district ? env.district(x, z) : null,
       ta: [a.tx, a.tz], tb: k2 >= 0 ? [L[k2].tx, L[k2].tz] : null, s1: names[0] || null, s2: k2 >= 0 ? names[k2] : null, place: null, district: null });
   }
