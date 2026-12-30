@@ -61,7 +61,7 @@ export function computeLayout(cfg, n) {
     if (L.n === 5) aqua = { x0: main.x1 + 3, z0: -5.2, w: P.w, d: P.d };
     else if (L.n === 6) aqua = { x0: cx1 - 10.5, z0: 3.6, w: P.w, d: P.d };
     else if (L.n === 7) aqua = { x0: cx1 - 8, z0: 4.6, w: P.w, d: P.d };
-    else aqua = { x0: main.x0 + (main.W - P.w) / 2, z0: main.z1 + 2.6, w: P.w, d: P.d };
+    else aqua = { x0: Math.min(main.x0 + (main.W - P.w) / 2, main.x0 + main.doorX - 4 - P.w), /* לא מתחת למדרגות הכניסה הרחבות */ z0: main.z1 + 2.6, w: P.w, d: P.d };
     aqua.x1 = aqua.x0 + aqua.w; aqua.z1 = aqua.z0 + aqua.d;
   }
   const pad = L.pad ? { x: cfg.pad.x, z: cfg.pad.z, r: cfg.pad.r } : null;

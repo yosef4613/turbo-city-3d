@@ -72,7 +72,7 @@ export function createGuests(A) {
     const go = mine ? follow(findPath(W.free, 0, st.x, st.z, mine.st[0], mine.st[1]) || [[st.x, st.z], mine.st], mine.yaw, 1.4) : null;
     let p = go ? 'go' : 'say', i = -1, left = 0, k = 0;
     if (!go) st.yaw = Math.atan2(g.seat.x - st.x, -(g.seat.z - st.z));
-    const cam = () => { const ax = mine ? mine.x : st.x, az = mine ? mine.z : st.z, mx = (ax + g.seat.x) / 2, mz = (az + g.seat.z) / 2, fx = Math.sin(g.seat.yaw), fz = -Math.cos(g.seat.yaw), y = I.floors[0].y0 + 0.95, R = [[2.1, 0], [1.9, 0.6], [1.9, -0.6], [1.6, 1.1], [1.6, -1.1], [1.4, 0], [1.1, 0.9], [1.1, -0.9]]; A.shot(mx, y, mz, 900, R.map(([d, o]) => [fx * d - fz * o, 0.55, fz * d + fx * o]), [mx, y + 0.02, mz], 54); };
+    const cam = () => { const ax = mine ? mine.x : st.x, az = mine ? mine.z : st.z, sep = Math.hypot(ax - g.seat.x, az - g.seat.z), far = Math.max(1, Math.min(1.5, sep / 1.9)), mx = (ax + g.seat.x * 1.6) / 2.6, mz = (az + g.seat.z * 1.6) / 2.6, fx = Math.sin(g.seat.yaw), fz = -Math.cos(g.seat.yaw), y = I.floors[0].y0 + 0.95, R = [[2.1, 0], [1.9, 0.6], [1.9, -0.6], [1.6, 1.1], [1.6, -1.1], [1.4, 0], [1.1, 0.9], [1.1, -0.9]]; A.shot(mx, y, mz, 900, (far > 1.05 ? R.map(([d, o]) => [d * far, o * far]) : []).concat(R).map(([d, o]) => [fx * d - fz * o, 0.55, fz * d + fx * o]), [mx, y + 0.02, mz], 56); };
     return {
       kind: 'talk', id: g.who,
       step(dt, input) {
