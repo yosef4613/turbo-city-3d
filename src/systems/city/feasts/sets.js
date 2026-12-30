@@ -46,7 +46,7 @@ function garland(p, O, kind, colors) {
 const goods = (p, n, w, fn) => { for (let i = 0; i < n; i++) fn(-w / 2 + (w * (i + 0.5)) / n, i); };
 // דוכן במקום: x, z, לאן פונה, רוחב, צבע, ומה מונח עליו (מיקום לרוחב, מספר)
 function stall(p, O, x, z, h, w, c, fn, n = 6) { p.at(x, O.y(x, z), z, h).stall(0, 0, w, c); goods(p, n, w - 0.4, fn); O.solid(x, z, Math.abs(Math.cos(h)) > 0.5 ? w : 1.1, Math.abs(Math.cos(h)) > 0.5 ? 1.1 : w, 1.1); const b = p.world(0, -0.85); return b; }
-const donut = (p, r, y, f, k, i) => { p.ring(r, y, f, 0.1 * k, 0.07 * k, '#C98A45', 8); p.cyl(r, y, f, 0.095 * k, 0.07 * k, 0.085 * k, '#D79A52', 7, { top: ['#F7EFE4', '#6B3A22', '#C8312B'][i % 3] }); };
+const donut = (p, r, y, f, k, i) => { p.ring(r, y, f, 0.1 * k, 0.07 * k, '#C98A45', 6); p.cyl(r, y, f, 0.095 * k, 0.07 * k, 0.085 * k, '#D79A52', 5, { top: ['#F7EFE4', '#6B3A22', '#C8312B'][i % 3] }); };
 const matzaStack = (p, r, y, f, n, k = 1) => { for (let i = 0; i < n; i++) p.cyl(r + (i % 3) * 0.008, y + i * 0.035, f, 0.17 * k, 0.17 * k, 0.018, i % 2 ? '#E8CF9A' : '#DDBB7C', 9); };
 const jar = (p, r, y, f, k = 1) => { p.cyl(r, y, f, 0.07 * k, 0.075 * k, 0.13 * k, '#E09A1C', 7).cyl(r, y + 0.13 * k, f, 0.06 * k, 0.06 * k, 0.03 * k, '#F4EBD6', 7); };
 const bigBox = (p, r, y, f, w, hh, d, c = '#C89A62') => { p.box(r, y, f, w, hh, d, c, { top: shade(c, 0.2) }).box(r, y + 0.002, f, 0.07, hh + 0.004, d + 0.006, '#EADBB8'); };
