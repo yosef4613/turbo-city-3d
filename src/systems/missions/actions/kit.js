@@ -612,10 +612,12 @@ const cable = make('cable', {
     // הלכו רחוק מדי: הכבל נמתח ונשמט, ומרימים אותו מהמקום שנפל
     const p = here(E), max = D(st.A, st.B) * 1.5 + 14;
     if (D(p, st.A) > max) { const y = groundY(E, p.x, p.z) + 0.06; st.end = { x: p.x, y, z: p.z, ry: -p.heading }; glide(st.plug, st.end, st.end, 1, 0); st.phase = 'walk'; rest(E); E.notify('הכבל נמתח ונשמט', { kind: 'warn' }); E.play('clank'); E.stepChanged(M); return null; }
-    const done = hold(M, s, st, E, dt, near, {
+    let done = hold(M, s, st, E, dt, near, {
       seconds: st.holdSec, label: 'מחבר את ' + st.nm, pose: 'plug', prop: st.plug, focus: { x: st.sb.x, y: st.sb.y + 0.1, z: st.sb.z }, stand: D(p, st.standB) < 4.5 ? st.standB : undefined, floor: here(E).room ? here(E).y : undefined, camDist: 2.2,
       onProgress: (k) => { if (k > 0.35) { if (!st.a1) { st.a1 = posOf(st.plug); K.setPose(E, 'plug', { prop: null }); E.play('click'); } glide(st.plug, st.a1, st.sb, clamp((k - 0.35) / 0.4, 0, 1), 0); } if (k > 0.8 && !st.lit) { st.lit = true; st.jbx.open(1); st.ja.open(1); E.play('clank'); } },
     });
+    // עזבו את F אחרי שהנורה נדלקה, רגע לפני הסוף: הכבל כבר מחובר. קודם השלב חיכה להחזקה נוספת, כשעל המסך כתוב שהשלט דולק (m03)
+    if (st.lit && !st.holding) done = true;
     if (!st.holding && !done && st.a1) { st.a1 = null; if (!st.lit) cable0(M, s, st, E, true); } // עזבו באמצע — הקצה חוזר ליד
     if (!done) return null;
     glide(st.plug, st.sb, st.sb, 1, 0);
