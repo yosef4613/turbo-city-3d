@@ -309,7 +309,7 @@ export function createMarkers3d(heightAt) {
     if (vis.target && !vis.target.checkpoint) placeBeacon(vis.target.x, vis.target.z, vis.target.vehicle ? '#7fd3ff' : '#f2c14e', Math.min(14, Math.max(2.2, vis.target.radius * 0.6)), 60, { icon: !vis.target.vehicle });
     for (const it of vis.items) placeBeacon(it.x, it.z, '#f2c14e', 2.2, 35, { icon: true });
     for (const r of vis.ramps) {
-      placeBeacon(r.ramp.x, r.ramp.z, '#ff8a3d', 1.6, 18, {});
+      placeBeacon(r.ramp.x, r.ramp.z, '#ff8a3d', 1.6, 18, { label: r.real && r.name ? `${r.name} · ${r.minSpeed} קמ"ש` : null });
       // 7 חצים על הכביש עד הרמפה, נדלקים בגל לכיוון הנסיעה
       const hp = Number.isFinite(r.ramp.pad) ? r.ramp.pad : r.ramp.heading;
       if (!Number.isFinite(hp) || Math.hypot(cam.x - r.ramp.x, cam.z - r.ramp.z) > 320) continue;

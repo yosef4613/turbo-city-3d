@@ -8,31 +8,28 @@
    "near": "port_containers",
    "kind": "side",
    "mission": null,
-   "minSpeed": 90,
-   "minDist": 35,
+   "minSpeed": 75,
+   "minDist": 20,
    "reward": 300,
    "ramp": {
-    "x": 1297.8,
-    "z": 2900,
+    "x": 1280,
+    "z": 2650,
     "heading": 3.142,
-    "length": 12,
-    "width": 5.5,
-    "height": 2.4,
-    "road": {
-     "x": 1300,
-     "z": 2900,
-     "cls": "street"
-    }
+    "length": 14,
+    "width": 6,
+    "height": 2.9
    },
    "landing": {
-    "x": 1297.8,
-    "z": 2935,
+    "x": 1280,
+    "z": 2690.8,
     "radius": 30
    },
    "approach": {
-    "x": 1297.8,
-    "z": 2780
-   }
+    "x": 1280,
+    "z": 2540
+   },
+   "real": true,
+   "type": "containers"
   },
   {
    "id": "stunt_02",
@@ -40,31 +37,28 @@
    "near": "old_town_market",
    "kind": "side",
    "mission": null,
-   "minSpeed": 70,
-   "minDist": 25,
+   "minSpeed": 60,
+   "minDist": 12,
    "reward": 350,
    "ramp": {
-    "x": 1447,
-    "z": 1830.7,
-    "heading": 1.848,
-    "length": 12,
-    "width": 5.5,
-    "height": 2.4,
-    "road": {
-     "x": 1447.6,
-     "z": 1828.5,
-     "cls": "street"
-    }
+    "x": 1160,
+    "z": 2120,
+    "heading": 3.142,
+    "length": 11,
+    "width": 6,
+    "height": 2
    },
    "landing": {
-    "x": 1447,
-    "z": 1830.7,
+    "x": 1160,
+    "z": 2147.6,
     "radius": 30
    },
    "approach": {
-    "x": 1331.6,
-    "z": 1797.8
-   }
+    "x": 1160,
+    "z": 2010
+   },
+   "real": true,
+   "type": "wood"
   },
   {
    "id": "stunt_03",
@@ -72,31 +66,28 @@
    "near": "mall",
    "kind": "side",
    "mission": null,
-   "minSpeed": 100,
-   "minDist": 45,
+   "minSpeed": 65,
+   "minDist": 16,
    "reward": 400,
    "ramp": {
-    "x": 2543.2,
-    "z": 1362.4,
-    "heading": 3.283,
-    "length": 12,
-    "width": 5.5,
-    "height": 2.4,
-    "road": {
-     "x": 2545.4,
-     "z": 1362.7,
-     "cls": "street"
-    }
+    "x": 2560,
+    "z": 1640,
+    "heading": 3.338,
+    "length": 13,
+    "width": 6,
+    "height": 2.6
    },
    "landing": {
-    "x": 2546.9,
-    "z": 1407.1,
+    "x": 2553.4,
+    "z": 1673.1,
     "radius": 30
    },
    "approach": {
-    "x": 2560.1,
-    "z": 1243.6
-   }
+    "x": 2581.5,
+    "z": 1532.1
+   },
+   "real": true,
+   "type": "bridge"
   },
   {
    "id": "stunt_04",
@@ -104,31 +95,28 @@
    "near": "marina",
    "kind": "side",
    "mission": null,
-   "minSpeed": 95,
-   "minDist": 40,
+   "minSpeed": 65,
+   "minDist": 14,
    "reward": 450,
    "ramp": {
-    "x": 1163.4,
-    "z": 1236,
-    "heading": 5.945,
-    "length": 12,
-    "width": 5.5,
-    "height": 2.4,
-    "road": {
-     "x": 1161.3,
-     "z": 1236.8,
-     "cls": "street"
-    }
+    "x": 1320,
+    "z": 1170,
+    "heading": 6.087,
+    "length": 11,
+    "width": 6,
+    "height": 2.1
    },
    "landing": {
-    "x": 1154.2,
-    "z": 1197.1,
+    "x": 1314.1,
+    "z": 1140.3,
     "radius": 30
    },
    "approach": {
-    "x": 1203.2,
-    "z": 1349.3
-   }
+    "x": 1341.4,
+    "z": 1277.9
+   },
+   "real": true,
+   "type": "wood"
   },
   {
    "id": "stunt_05",
@@ -136,31 +124,28 @@
    "near": "stadium",
    "kind": "side",
    "mission": null,
-   "minSpeed": 110,
-   "minDist": 50,
+   "minSpeed": 65,
+   "minDist": 15,
    "reward": 500,
    "ramp": {
-    "x": 3294.9,
-    "z": 3148.1,
-    "heading": 3.016,
+    "x": 3370,
+    "z": 3160,
+    "heading": 5.89,
     "length": 12,
-    "width": 5.5,
-    "height": 2.4,
-    "road": {
-     "x": 3299.6,
-     "z": 3147.5,
-     "cls": "avenue"
-    }
+    "width": 6.5,
+    "height": 2.4
    },
    "landing": {
-    "x": 3301.6,
-    "z": 3197.6,
+    "x": 3357.6,
+    "z": 3130.1,
     "radius": 30
    },
    "approach": {
-    "x": 3279.9,
-    "z": 3029
-   }
+    "x": 3412.1,
+    "z": 3261.6
+   },
+   "real": true,
+   "type": "steel"
   },
   {
    "id": "stunt_06",
@@ -168,31 +153,28 @@
    "near": "airport_runway",
    "kind": "side",
    "mission": null,
-   "minSpeed": 140,
-   "minDist": 70,
+   "minSpeed": 65,
+   "minDist": 16,
    "reward": 550,
    "ramp": {
-    "x": 2000,
-    "z": 3347.3,
-    "heading": 1.571,
-    "length": 12,
-    "width": 5.5,
-    "height": 2.4,
-    "road": {
-     "x": 2000,
-     "z": 3345,
-     "cls": "street"
-    }
+    "x": 1980,
+    "z": 3180,
+    "heading": 2.16,
+    "length": 14,
+    "width": 5.6,
+    "height": 2.8
    },
    "landing": {
-    "x": 2070,
-    "z": 3347.3,
+    "x": 2009.3,
+    "z": 3199.6,
     "radius": 30
    },
    "approach": {
-    "x": 1880,
-    "z": 3347.3
-   }
+    "x": 1888.5,
+    "z": 3118.9
+   },
+   "real": true,
+   "type": "carrier"
   },
   {
    "id": "stunt_07",
@@ -200,31 +182,28 @@
    "near": "river_bridge_suspension",
    "kind": "side",
    "mission": null,
-   "minSpeed": 130,
-   "minDist": 60,
+   "minSpeed": 70,
+   "minDist": 18,
    "reward": 600,
    "ramp": {
-    "x": 2140.6,
-    "z": 2350.6,
-    "heading": 2.692,
-    "length": 12,
-    "width": 5.5,
-    "height": 2.4,
-    "road": {
-     "x": 2142.7,
-     "z": 2349.6,
-     "cls": "street"
-    }
+    "x": 2230,
+    "z": 2060,
+    "heading": 4.516,
+    "length": 14,
+    "width": 6,
+    "height": 2.9
    },
    "landing": {
-    "x": 2173.1,
-    "z": 2400.9,
+    "x": 2192.6,
+    "z": 2067.4,
     "radius": 30
    },
    "approach": {
-    "x": 2088.4,
-    "z": 2242.5
-   }
+    "x": 2337.9,
+    "z": 2038.5
+   },
+   "real": true,
+   "type": "bridge"
   },
   {
    "id": "stunt_08",
@@ -232,31 +211,28 @@
    "near": "hills_lookout",
    "kind": "side",
    "mission": null,
-   "minSpeed": 110,
-   "minDist": 55,
+   "minSpeed": 60,
+   "minDist": 13,
    "reward": 650,
    "ramp": {
-    "x": 3327.9,
-    "z": 980.8,
-    "heading": 1.386,
+    "x": 3550,
+    "z": 1190,
+    "heading": 5.694,
     "length": 12,
-    "width": 5.5,
-    "height": 2.4,
-    "road": {
-     "x": 3327.5,
-     "z": 978.6,
-     "cls": "street"
-    }
+    "width": 6.5,
+    "height": 2.2
    },
    "landing": {
-    "x": 3382.2,
-    "z": 971.9,
+    "x": 3533.8,
+    "z": 1165.8,
     "radius": 30
    },
    "approach": {
-    "x": 3209.9,
-    "z": 1002.8
-   }
+    "x": 3611.1,
+    "z": 1281.5
+   },
+   "real": true,
+   "type": "dirt"
   },
   {
    "id": "stunt_09",
@@ -264,31 +240,28 @@
    "near": "ring_road_south",
    "kind": "side",
    "mission": null,
-   "minSpeed": 120,
-   "minDist": 50,
+   "minSpeed": 65,
+   "minDist": 15,
    "reward": 700,
    "ramp": {
-    "x": 2060,
-    "z": 3342.8,
-    "heading": 4.712,
-    "length": 12,
-    "width": 5.5,
-    "height": 2.4,
-    "road": {
-     "x": 2060,
-     "z": 3345,
-     "cls": "street"
-    }
+    "x": 2650,
+    "z": 3290,
+    "heading": 3.142,
+    "length": 13,
+    "width": 6,
+    "height": 2.5
    },
    "landing": {
-    "x": 2010,
-    "z": 3342.8,
+    "x": 2650,
+    "z": 3323.2,
     "radius": 30
    },
    "approach": {
-    "x": 2180,
-    "z": 3342.8
-   }
+    "x": 2650,
+    "z": 3180
+   },
+   "real": true,
+   "type": "dirt"
   },
   {
    "id": "stunt_10",
@@ -296,31 +269,28 @@
    "near": "lighthouse",
    "kind": "side",
    "mission": null,
-   "minSpeed": 100,
-   "minDist": 45,
+   "minSpeed": 60,
+   "minDist": 12,
    "reward": 750,
    "ramp": {
-    "x": 299.4,
-    "z": 1816.4,
-    "heading": 1.035,
-    "length": 12,
-    "width": 5.5,
-    "height": 2.4,
-    "road": {
-     "x": 298.3,
-     "z": 1814.5,
-     "cls": "street"
-    }
+    "x": 240,
+    "z": 2180,
+    "heading": 2.553,
+    "length": 11,
+    "width": 6,
+    "height": 2
    },
    "landing": {
-    "x": 299.4,
-    "z": 1816.4,
+    "x": 255.3,
+    "z": 2202.9,
     "radius": 30
    },
    "approach": {
-    "x": 196.3,
-    "z": 1877.7
-   }
+    "x": 178.9,
+    "z": 2088.5
+   },
+   "real": true,
+   "type": "wood"
   },
   {
    "id": "story_m14",

@@ -135,6 +135,14 @@ const SOFT_SHADOW = `#if defined( USE_SHADOWMAP )
 // רעש למסיכת ההמסה — אותו רעש לעץ הקרוב ול-billboard, כך שכל פיקסל מצויר בדיוק באחד מהם
 const DITHER = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))';
 
+// r8-story-c: עלווה של עץ שנכנסת בין המצלמה לשחקן נמסה — המצלמה כבר לא "בתוך צמרת" (גרר, חניה מתחת לעץ, סמטה ירוקה).
+const NEAR_MAX = 24;
+// uNear.x — המרחק מהמצלמה עד השחקן; uNear.y — עד איזה עומק נמס בכל רוחב המסך. סביב קו המבט (2.5–5 מ') נמס כמעט עד השחקן.
+// רק עצים (vTcF ≤ 1): לשיחים ולדשא vTcF = 2, כדי שלא ייפער "חור" בדשא שלפני המצלמה. הצל על הקרקע נשאר
+const NEAR_FADE = `if (vTcF < 1.5) {
+float tcLim = mix(uNear.x, uNear.y, smoothstep(2.5, 5.0, length(vViewPosition.xy)));
+if (vViewPosition.z < tcLim && ${DITHER} >= (vViewPosition.z - tcLim) / 1.6 + 1.0) discard; }
+`;
 // צבע הקודקוד × צבע המופע, לפי העונה (במקום color_vertex של three)
 const SEA_COLOR = (v) => `#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA ) || defined( USE_INSTANCING_COLOR )
 vColor = vec4(1.0);
@@ -148,10 +156,10 @@ vColor.rgb = ${v};
 // רוח בקודקודים (aSway) + פרמטר זמן
 function windMaterial(opts, uniforms, atlas) {
   const m = new THREE.MeshLambertMaterial(Object.assign({}, opts, atlas ? { map: atlas, alphaTest: 0.5 } : {}));
-  m.customProgramCacheKey = () => 'tc-veg-wind-5';
+  m.customProgramCacheKey = () => 'tc-veg-wind-6';
   m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTcF;\nvarying float vTcS;')
-      .replace('#include <map_fragment>', `if (vTcF < 1.0 && ${DITHER} >= vTcF) discard;\n` + LEAF_MAP).replace('#include <color_fragment>', LEAF_SEA).replace('#include <lights_fragment_begin>', SOFT_SHADOW);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTcF;\nuniform vec2 uNear;\nvarying float vTcS;')
+      .replace('#include <map_fragment>', NEAR_FADE + `if (vTcF < 1.0 && ${DITHER} >= vTcF) discard;\n` + LEAF_MAP).replace('#include <color_fragment>', LEAF_SEA).replace('#include <lights_fragment_begin>', SOFT_SHADOW);
     Object.assign(sh.uniforms, SEASON_U);
     sh.uniforms.uTime = uniforms.uTime;
     sh.uniforms.uWind = uniforms.uWind;
@@ -167,7 +175,7 @@ TC_BARE(gl_VertexID / 6)
 vTcS = 0.0;
 vTcF = 1.0;
 #endif` + windGlsl('aSway'));
-    sh.uniforms.uFade = uniforms.uFade;
+    sh.uniforms.uFade = uniforms.uFade; sh.uniforms.uNear = uniforms.uNear;
     // בלי היפוך הנורמל בצד האחורי (עלים דו־צדדיים מוארים כמו הצד הקדמי)
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
   };
@@ -186,12 +194,12 @@ vec2 tcUv = vec2(tcV1.w, tcV2.w);`;
 // אותו מראה כמו windMaterial (עלים, רוח, נורמל דו־צדדי); הצבע: צבע הקודקוד × צבע המופע
 function pullMaterial(uniforms, vtx, atlas) {
   const m = new THREE.MeshLambertMaterial(Object.assign({ side: THREE.DoubleSide }, atlas ? { map: atlas, alphaTest: 0.5 } : {}));
-  m.customProgramCacheKey = () => 'tc-veg-pull-5';
+  m.customProgramCacheKey = () => 'tc-veg-pull-6';
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uniforms.uTime;
     sh.uniforms.uWind = uniforms.uWind;
     sh.uniforms.uVtx = vtx; Object.assign(sh.uniforms, SEASON_U);
-    sh.uniforms.uFade = uniforms.uFade;
+    sh.uniforms.uFade = uniforms.uFade; sh.uniforms.uNear = uniforms.uNear;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\n' + PULL_DECL + '\nuniform float uTime;\nuniform float uWind;\nuniform vec4 uFade;\nvarying float vTcF;' + SEA_VERT)
       .replace('#include <uv_vertex>', PULL_FETCH + '\n#ifdef USE_MAP\nvMapUv = tcUv;\n#endif')
@@ -200,14 +208,14 @@ function pullMaterial(uniforms, vtx, atlas) {
       .replace('#include <begin_vertex>', `vec3 transformed = tcV0.xyz;
 float tcCls = floor(tcV0.w * 0.5 + 0.001);
 float tcD = distance(cameraPosition, instanceMatrix[3].xyz);
-vTcF = tcCls < 0.5 ? clamp((uFade.x - tcD) / ${FADE_H}, 0.0, 1.0) : 1.0;
+vTcF = tcCls < 0.5 ? clamp((uFade.x - tcD) / ${FADE_H}, 0.0, 1.0) : 2.0;
 TC_SNOWV((instanceMatrix * vec4(transformed, 1.0)).xyz, objectNormal.y)
 if (tcCls < 0.5) { TC_BARE(tcRw * 19 + gl_VertexID / 6) }
 if (tcCls > 1.5) transformed.y *= 1.0 - 0.75 * smoothstep(0.2, 0.7, vTcS); // הדשא נקבר בשלג
 if (tcCls > 0.5) transformed *= clamp(((tcCls > 1.5 ? uFade.z : uFade.y * fract(aRow) * 2.5) - tcD) / (tcCls > 1.5 ? 8.0 : 12.0), 0.0, 1.0);` + windGlsl('(tcV0.w - 2.0 * tcCls)'));
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vTcF;\nvarying float vTcS;')
-      .replace('#include <map_fragment>', `if (vTcF < 1.0 && ${DITHER} >= vTcF) discard;\n` + LEAF_MAP).replace('#include <color_fragment>', LEAF_SEA)
+      .replace('#include <common>', '#include <common>\nvarying float vTcF;\nuniform vec2 uNear;\nvarying float vTcS;')
+      .replace('#include <map_fragment>', NEAR_FADE + `if (vTcF < 1.0 && ${DITHER} >= vTcF) discard;\n` + LEAF_MAP).replace('#include <color_fragment>', LEAF_SEA)
       .replace('#include <lights_fragment_begin>', SOFT_SHADOW)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
   };
@@ -310,7 +318,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   const group = new THREE.Group();
   group.name = 'world-vegetation';
   // uFade: x — המרחק שבו העץ הקרוב נעלם לגמרי (לפניו רצועת המסה), y — סוף טווח השיחים והתפאורה, z — סוף טווח הדשא, w — כמו x עבור ה-billboard (שלילי: בלי המסה)
-  const uniforms = { uTime: { value: 0 }, uWind: { value: 0.06 }, uFade: { value: new THREE.Vector4(-1e4, 1e4, 1e4, 0) } };
+  const uniforms = { uTime: { value: 0 }, uWind: { value: 0.06 }, uFade: { value: new THREE.Vector4(-1e4, 1e4, 1e4, 0) }, uNear: { value: new THREE.Vector2(0, 0) } };
   let Q = QUALITY[quality] || QUALITY.high;
 
   // ---------- העצים ----------
@@ -997,6 +1005,8 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     // המסכות השתנו (הריצוף של העיר נוסף): בונים מחדש את הבלוקים ברענון הבא
     invalidate() { shrubBlocks.clear(); decorBlocks.clear(); grassBlocks.clear(); last.set(1e9, 0, 1e9); },
     setWind(w) { uniforms.uWind.value = w; },
+    // המרחק מהמצלמה אל השחקן; רחוק מ-NEAR_MAX (סצנה, תמונה, מבט-על) — רק מה שממש צמוד לעדשה נמס
+    setNear(d) { uniforms.uNear.value.set(d > NEAR_MAX ? 2.2 : Math.max(2.2, d - 1), d > NEAR_MAX ? 2.2 : 3.2); },
     // גזעים להתנגשות של הרכב של השחקן (vehicles): [{x, z, r, h, id}] לתוך out. רק עצים שמצוירים (keptOut — "רחוקים")
     // לפי תאים של 32 מ' (r5-cpu: קודם מעבר על כל אלפי העצים בכל 2 מ' של נסיעה); אותה תוצאה באותו סדר
     trunksNear(x, z, r, out) {
