@@ -281,6 +281,7 @@ const CASES = {
       U.showObjective = () => { n++; throw new Error('בדיקה: ui'); }; U.setMarker = () => { n++; throw new Error('בדיקה: סמן'); };
       T.step(60); M.fail('time'); T.step(60); T.input.tap('mission'); T.step(90); U.showObjective = f; U.setMarker = g; await B.run(2, 5);
       out.push(['שגיאות ב-ui לא מפילות את המשימות', n > 0 && T.statuses().missions === 'ok' && !!M.active(), `${n} שגיאות · ${T.statuses().missions} · ${(M.active() || {}).stepId}`]);
+      { const er = T.errors().missions || []; out.push(['והשגיאה רשומה ב-errors()', er.some((e) => /בדיקה: /.test(e.error)), JSON.stringify(er.slice(-2))]); }
       const r = await B.stepOn(); out.push(['והשלב נגמר', !!r && !r.forced.length && (M.active() || {}).stepId === 'm08.s2', (M.active() || {}).stepId]); return out;
     });
     h.errors.splice(n0); return r;
@@ -288,7 +289,7 @@ const CASES = {
   // נסעו משם באמצע פעולה ברגל — "חזור", והסמן במקום שעצרו בו
   // m23.s3: הגיעו לנמל האי בסירה, אבל המזח עוד לא בהישג יד — ההנחיה אומרת להתקרב אליו, ויש סמן; ליד המזח אפשר לרדת
   boat_land: async (h) => h.ev(async () => {
-    const { M, P, T, V } = B, out = (B.rows = []), J = JSON.stringify, W = T.api('world'); await B.clean(); if (P.vehicle()) { P.exit(); T.step(60); }
+    const { M, P, T, V } = B, out = (B.rows = []), J = JSON.stringify, W = T.api('world'); await B.clean(); if (P.vehicle()) { const w = P.vehicle(); P.exit(); T.step(60); if (P.vehicle()) { V.despawn(w); T.step(10); } } // מקרה קודם יכול להשאיר אותו בסירה בלב ים, ושם לא יורדים
     const v = V.spawn('motorboat', { x: 580, z: 1761, heading: 0 }, { driver: 'none' }); P.teleport(580, 1761, 0); P.enter(v); T.step(30);
     M.start('m23', { force: true, from: 2 }); T.step(20); await B.waitFor(() => M.active() && M.active().stepId === 'm23.s3', 5);
     V.teleport(v, { x: 580, z: 1761, heading: 0 }); if (P.vehicle() !== v) P.enter(v); T.step(60); await B.run(1, 5);
@@ -296,6 +297,12 @@ const CASES = {
     if (a.target) { V.teleport(v, { x: a.target.x, z: a.target.z, heading: 0 }); T.step(60); const b = M.active(); out.push(['ליד המזח: אפשר לרדת', P.canLand() && /^רד מהסירה/.test(b.objective), J([b.objective])]); P.exit(); T.step(90); out.push(['ויורדים', P.mode() === 'foot', P.mode()]); }
     return out;
   }),
+  // כל חפץ רשום פעם אחת. קודם הטלסקופ של סיפורי הצד דרס את הטלסקופ של הבית (h1.s11): השלב נפל, והסצנה נעלמה
+  props_once: async (h) => {
+    const n0 = h.errors.length; await h.fresh(); await h.ev(() => B.run(3, 20)); const dup = h.errors.slice(n0).filter((x) => /כבר רשום/.test(x));
+    const r = await h.ev(async () => { const { M, T } = B, H = T.api('home'); if (H.setLevels) H.setLevels(2, 2); T.step(5); await B.begin('h1', 10); await B.run(3, 15); return { a: (M.active() || {}).stepId, e: (T.errors().missions || []).map((x) => x.error) }; });
+    return [['אין שני חפצים באותו שם', !dup.length, dup[0] || ''], ['h1.s11: הטלסקופ מורכב, בלי שגיאה', r.a === 'h1.s11' && !r.e.length, JSON.stringify(r)]];
+  },
 // זאב שהביא את הגרר (m04) מחכה לידו גם כשמתרחקים וחוזרים
   people_back: async (h) => h.ev(async () => {
     const { P, T } = B, out = (B.rows = []), N = T.api('npc'); await B.begin('m04', 0); await B.waitFor(() => N.get('zeev') || N.get('mordechai'), 25);
@@ -421,7 +428,10 @@ if (argv.includes('--list')) { console.log(Object.keys(CASES).join('\n')); proce
 const only = opt('only').split(',').filter(Boolean), [pa, pn] = (opt('part') || '1/1').split('/').map(Number), names = Object.keys(CASES).filter((k) => !only.length || only.includes(k)).filter((_, i) => i % pn === pa - 1);
 let bad = 0, n = 0;
 const h = await openB({ dist: opt('dist') || process.env.TC3D_DIST || path.join(ROOT, 'dist') });
+const pristine = await h.ev(() => { const J = JSON.stringify, T = window.__TC3D; let d = null; T.step(20); JSON.stringify = (v, ...x) => { const r = J(v, ...x); if (v && v.systems && v.clock) d = r; return r; }; try { T.save('pristine'); } finally { JSON.stringify = J; } return d; });
 for (const k of names) {
+  // כל מקרה מתחיל מאותה שמירה נקייה: קודם רכב הרוס, סירה בלב ים או שלב שנשאר ממקרה אחד הפילו את הבא אחריו
+  await h.ev(async (raw) => { const J = JSON.stringify, T = window.__TC3D; await B.clean(); const w = B.P.vehicle(); JSON.stringify = (v, ...a) => (v && v.systems && v.clock ? raw : J(v, ...a)); try { T.save('pristine'); } finally { JSON.stringify = J; } T.load('pristine'); T.step(20); const p = B.P.vehicle(); if (w && w !== p) B.V.despawn(w); T.step(10); }, pristine);
   let rows; const e0 = h.errors.length;
   try { rows = await CASES[k](h); } catch (e) { rows = [...(await h.ev(() => B.rows || []).catch(() => [])), ['חריגה', false, e.message.slice(0, 300)]]; }
   const errs = h.errors.slice(e0).filter((x) => !/Failed to load resource/.test(x)); if (errs.length) rows.push(['בלי שגיאות', false, errs[0]]);

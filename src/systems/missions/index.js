@@ -52,7 +52,7 @@ export default function create() {
   // שגיאה אחת לא מוחקת לשחקן את הסיפור: core/systems.js מעביר מערכת לגיבוי, לתמיד, על כל חריגה ב-update, ב-frame או בקריאת api.
   // כאן כל כניסה מוגנת: השגיאה נרשמת פעם אחת בקונסול, והמשימות ממשיכות (engine.js — part ו-stepCrash מתקנים את השלב עצמו)
   const seen = new Set();
-  const soft = (name, fn, d) => { try { return fn(); } catch (err) { if (!seen.has(name)) { seen.add(name); console.error(`[missions] שגיאה ב-${name} — המשימות ממשיכות:`, err); } return d; } };
+  const soft = (name, fn, d) => { try { return fn(); } catch (err) { if (!seen.has(name)) { seen.add(name); if (ctx && ctx.noteError) ctx.noteError(name, err); console.error(`[missions] שגיאה ב-${name} — המשימות ממשיכות:`, err); } return d; } };
   const DEF = { list: [], available: [], jobs: [], active: null, brief: null, progress: null };
   function shield(a) {
     for (const k of Object.keys(a)) { const f = a[k]; if (typeof f !== 'function') continue; a[k] = (...x) => soft('api.' + k, () => f.apply(a, x), k in DEF ? DEF[k] : false); }
