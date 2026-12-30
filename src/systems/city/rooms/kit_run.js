@@ -92,7 +92,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   function follow() { live.pose(O); O.c = Math.cos(O.h); O.s = Math.sin(O.h); root.position.set(O.x, O.y, O.z); root.rotation.y = -O.h; root.updateMatrixWorld(true); U.uBInv.value.copy(root.matrixWorld).invert(); }
   // האם חלון (או שמיים פתוחים) נמצא עכשיו בתוך התמונה — אחרת אין טעם לצייר את העיר מאחוריו
   const FRL = new THREE.Frustum(), PML = new THREE.Matrix4(), BXL = new THREE.Box3();
-  function world() {
+  function cityInView() { // לא world: זה השם של נתוני העולם שהחדרים קוראים (R.world)
     const c = call('render', 'camera'); if (!c) return false; for (const id of S.see) { const r = plan.roomOf.get(id); if (r && r.sky) return true; }
     FRL.setFromProjectionMatrix(PML.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).multiply(root.matrixWorld));
     for (const Q of ST) { if (!Q.g.visible) continue; for (const w of Q.S.wins || []) { if (w.room && !S.see.has(w.room) && Q.S.i === st.si) continue; const ox = w.out[0], oz = w.out[1]; if ((w.x - camL.x) * ox + (w.z - camL.z) * oz < -0.05) continue; const hx = Math.abs(oz) * w.w / 2 + 0.05, hz = Math.abs(ox) * w.w / 2 + 0.05; BXL.min.set(w.x - hx, Q.S.y + w.y, w.z - hz); BXL.max.set(w.x + hx, Q.S.y + w.y + w.h, w.z + hz); if (FRL.intersectsBox(BXL)) return true; } }
@@ -354,7 +354,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   doors(0, true); people.update(1 / 60, st, vis0); visibility(true);
   // קומפילציה מראש (במקביל, בלי לחסום) — לפני שמסך המעבר נעלם
   if (renderer && renderer.compileAsync && cam) { const L = cam.layers.mask; cam.layers.set(ROOMS_LAYER); try { const y = call('player', 'puppetMesh'), sc = call('render', 'scene'), env = new THREE.Scene(); env.environment = sc.environment; env.environmentRotation.copy(sc.environmentRotation); env.environmentIntensity = sc.environmentIntensity; env.fog = sc.fog; /* לא מול הסצנה עצמה: המבנה כבר בתוכה, האורות שלו נספרו פעמיים, ונבנו תוכניות שאף אחד לא מצייר איתן (והנכונות — בפריים הראשון) */ const p = Promise.all([renderer.compileAsync(root, cam, env), y ? renderer.compileAsync(y, cam, call('render', 'scene')) : null]); cam.layers.mask = L; await Promise.race([p, new Promise((r) => setTimeout(r, 6000))]); } catch { cam.layers.mask = L; } }
-  if (cam) { cam.near = 0.06; cam.updateProjectionMatrix(); } call('render', 'setInterior', ROOMS_LAYER, live ? { world } : null);
+  if (cam) { cam.near = 0.06; cam.updateProjectionMatrix(); } call('render', 'setInterior', ROOMS_LAYER, live ? { world: cityInView } : null);
   mark('ready'); void readyAt; progress(1);
   for (const a of [].concat(B.ambience === undefined ? { id: 'crowd', volume: 0.05 } : B.ambience || [])) { const h = call('audio', 'play', a.id, { volume: a.volume ?? 0.2, loop: true }); if (h) S.loops.push(h); }
   const more = () => { if (S.closed || !rest.length) return; people.make(rest.shift().d).then(() => { if (!S.closed) (ctx.defer && !(ctx.sync ?? ctx.test) ? setTimeout(() => ctx.defer(() => { more(); }, { key: 'rooms-people', maxWaitMs: 900 }), 60) : more()); }, () => more()); }; more();
