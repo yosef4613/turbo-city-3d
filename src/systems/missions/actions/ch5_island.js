@@ -3,7 +3,7 @@
 // הפסגה הבאה תגיע לסירה (במהירות שלה עכשיו), ו-"7" הוא השביעית האחרונה לפניה. "גל ענק" — גל נוסף משלנו: vehicles.setWave + רשת.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { dist, rel, rand, clamp, ease, groundY, headingOf } from './ch56_kit.js';
+import { dist, rel, rand, clamp, ease, groundY, headingOf, missionNow } from './ch56_kit.js';
 import { mat, textSign, beam, cyl, box, sphere, addFx, removeFx, LOOKS, makePerson } from '../jobs/fx.js';
 import { makeProp } from './props.js';
 import { logAction } from './real.js';
@@ -100,11 +100,13 @@ function brightCooler() {
   p.group.traverse((o) => { for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) if (m.map && !m.emissiveMap) { m.emissiveMap = m.map; m.emissive.set('#ffffff'); m.emissiveIntensity = 0.4; } });
   return p;
 }
-// המעבורת וסירות הדייגים (traffic) לא יוצאות בסערה: מוסתרות לזמן השלב — אחרת הן שטות בדיוק במסלול שלנו ועוגנות על המזח
+// המעבורת וסירות הדייגים (traffic) לא יוצאות בסערה: לא מצוירות ולא חוסמות לזמן השלב — אחרת הן שטות בדיוק במסלול שלנו ועוגנות על המזח
+const STORM_SHUT = ['מעבורת האי', 'שחף הים', 'הכריש', 'שושנת הים'];
 function harbourClosed(k) {
-  const R = k.E.api('render'), sc = R.scene ? R.scene() : null, L = [];
-  if (sc) sc.traverse((o) => { if (/^ship:(מעבורת האי|הדולפין|הכריש|שושנת הים)$/.test(o.name)) o.traverse((q) => { if (q.layers.isEnabled(0)) { q.layers.disable(0); L.push(q); } }); });
-  k.onDispose(() => { for (const q of L) q.layers.enable(0); });
+  const T = k.E.api('traffic');
+  if (!T || !T.harbourShut) return;
+  T.harbourShut(STORM_SHUT, true);
+  k.onDispose(() => T.harbourShut(STORM_SHUT, false));
 }
 const night = (E) => { if (!E.isPhase('night')) E.setTimeOfDay('night'); };
 const BENCH = { y: 1.43, z: 1.62, max: 0.62 };
@@ -281,6 +283,7 @@ function windowTex(kind) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
+export function clinicReset() { if (CLN) CLN.dispose(); }
 function clinic(E) {
   if (CLN) return CLN;
   const at = CLINIC, y0 = Math.max(groundY(E, rel(at, -2.6, 3).x, rel(at, -2.6, 3).z), groundY(E, at.x, at.z)) + 0.06;
@@ -347,7 +350,7 @@ function clinic(E) {
       o.doorK += clamp(o.doorTo - o.doorK, -dt * 1.5, dt * 1.5); door.rotation.y = -ease(o.doorK) * 1.75; inner.material.opacity = 0.42 * ease(o.doorK);
       o.kidLight += clamp(o.kidTo - o.kidLight, -dt * 0.8, dt * 0.8); const q = 0.045 + 0.955 * ease(o.kidLight); kid.color.setRGB(q, q, q);
       const p = E.pos();
-      if (Math.hypot(p.x - at.x, p.z - at.z) > 420 && (o.far += dt) > 4) o.dispose(); else if (o.far && Math.hypot(p.x - at.x, p.z - at.z) < 400) o.far = 0;
+      if (Math.hypot(p.x - at.x, p.z - at.z) > 420 && (o.far += dt) > 4) { if (missionNow(E) === 'm23') o.far = 0; else o.dispose(); } else if (o.far && Math.hypot(p.x - at.x, p.z - at.z) < 400) o.far = 0;
     },
     dispose() {
       if (CLN !== o) return;
@@ -811,7 +814,7 @@ function clinicStage(k) {
   const atBoat = () => { const v = vid && V.get(vid), p = E.pos(); return !v || dist(p, v) <= 5.8 || (dist(v, PIER) < 16 && dist(p, PIER) < 3.5); };
   st.phase = 'land';
   st.req = { foot: true };
-  function build() { if (!cl) { cl = clinic(E); cl.guests.add('island_fisher'); cl.guests.add('island_doctor'); fisherman(k); } }
+  function build() { if (!cl || CLN !== cl) { cl = clinic(E); cl.guests.add('island_fisher'); cl.guests.add('island_doctor'); fisherman(k); } }
   // הרופא שומע אותו בא: הדלת נפתחת כשיוסף עוד בדרך, והרופא יוצא אל האור. הצילום מתחיל רק כששניהם שם
   let came = false;
   function welcome() {
@@ -908,12 +911,13 @@ function clinicStage(k) {
       return true;
     },
     target() {
+      if (st.phase === 'land') return { x: PIER.x, z: PIER.z, radius: 3, label: 'המזח' };
       if (st.phase === 'take') { if (atBoat()) return null; const v = V.get(vid), q = dist(v, PIER) < 16 ? PIER : v; return { x: q.x, z: q.z, radius: 2.5, label: 'הסירה' }; }
       if (st.phase === 'carry') { const f = cl.at(-2.6, -3.9); return { x: f.x, z: f.z, radius: 1.6, label: 'המרפאה' }; }
       return null;
     },
     objective() {
-      if (st.phase === 'land') return 'רד למזח (E)';
+      if (st.phase === 'land') return 'רד מהסירה אל המזח (E)';
       if (st.phase === 'take') return atBoat() ? 'F — קח את הצידנית מהסירה' : 'חזור אל הסירה — הצידנית שם';
       if (st.phase === 'carry') return 'רוץ אל המרפאה — הבית עם החלון המואר';
       return /rivi|over/.test(st.phase) ? 'הקשב לריבי בטלפון' : 'מסור את התרופות לרופא';

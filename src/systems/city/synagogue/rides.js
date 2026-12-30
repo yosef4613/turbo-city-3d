@@ -1,6 +1,7 @@
 // בית הכנסת הגדול — הסעות ועבודות אל המקום (המונית, משימות הצד, המשלוחים). בלי three.
 //   · בשבת אין: לא מציעים נסיעה או משלוח אל המקום. נסיעה נמשכת כמה שעות משחק (שעת משחק = דקה), ולכן מפסיקים להציע כבר לפני.
 //   · מי שיורד כאן הולך ברגל: מהמדרכה, בין שני עמודונים ליד הציר, ברחבה, במדרגות ואל הדלת.
+import { SHULS } from '../../../shared/shuls.js';
 import { SYN, F, G0, toWorld, toLocal, isShabbat } from './layout.js';
 
 export const SHUL = SYN.id;
@@ -11,7 +12,7 @@ const MARGIN = 3; // שעות משחק לפני השקיעה
 export const ridesOff = (day, tod) => isShabbat(day, tod) || isShabbat(day, tod + MARGIN);
 /** יעד שלא מסיעים אליו עכשיו? E — הסביבה של המשימות */
 export function closedNow(E, dest) {
-  if (dest !== SHUL) return false;
+  if (dest !== SHUL && !SHULS.some((s) => s.id === dest)) return false; // גם בתי הכנסת בשכונות והישיבה (r8-shuls)
   let t = null;
   try { t = E.api('core').time(); } catch { /* בלי שעון */ }
   return !!t && ridesOff(t.day, t.tod);

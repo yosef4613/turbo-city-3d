@@ -21,7 +21,7 @@ const opt = (k) => (argv.find((a) => a.startsWith(`--${k}=`)) || '').slice(k.len
 const ONLY = opt('only').split(',').filter(Boolean);
 const IDS = opt('ids').split(',').filter(Boolean);
 const run = (k) => !ONLY.length || ONLY.includes(k);
-const DIST = path.resolve(opt('dist') || path.join(ROOT, 'dist'));
+const DIST = path.resolve(opt('dist') || process.env.TC3D_DIST || path.join(ROOT, 'dist'));
 const STEPS = {}; // משימה → מזהי השלבים
 for (const c of readJson('data/story/chapters.json').chapters) for (const m of readJson(c.file).missions) STEPS[m.id] = m.steps.map((s) => s.id);
 const results = [];

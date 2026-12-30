@@ -193,7 +193,10 @@ export function createSide(E, side, acts) {
       if (out.length < limit) out.push(gig);
       else {
         let k = -1;
-        for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === 'photo' || out[i].kind === 'race') { k = i; break; }
+        // קודם הצילום, ואז העבודה הרגילה מאותו סוג. המירוץ נשאר: אין לו סמן אחר (הוא נעלם כל עוד חיכתה משימת צד)
+        for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === 'photo') { k = i; break; }
+        if (k < 0) k = out.findIndex((o) => o.kind === 'job' && o.job === gig.job);
+        if (k < 0) for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === 'job') { k = i; break; }
         out[k >= 0 ? k : out.length - 1] = gig;
       }
     }
@@ -234,7 +237,8 @@ export function createSide(E, side, acts) {
     const need = jumpNeed(E, st.minSpeed, lastVid);
     if (r.wrong) return;
     if (r.slow) { E.notify(`מהר יותר! צריך ${need} קמ"ש (היית ב-${Math.round(r.kmh)}) — נסה שוב`, { kind: 'warn' }); return; }
-    const good = r.kmh >= need && (r.distance || 0) >= st.minDist;
+    // קפיצה מדומה: המרחק נגזר מהמהירות, ולכן מי שהגיע למהירות שנכתבה — הצליח (היה: "צריך 95", ב-105 "קצרה מדי")
+    const good = r.kmh >= need && (r.virtual || (r.distance || 0) >= st.minDist);
     if (!good && r.soft && !st.real) return; // קפיצונת מקרית — לא נחשבת ניסיון (רמפה אמיתית — כן)
     stuntCand = null;
     if (good) { stuntCool = 6; stuntSuccess(st, Math.round((r.distance || 0) * 10 + (r.airtime || 0) * 100 + r.kmh)); }
@@ -257,6 +261,8 @@ export function createSide(E, side, acts) {
   return {
     races, stunts, pages, photos,
     journal: jh.status,
+    // כמה נעשה ומתוך כמה (goals: הישגים ו"כמה עשיתי")
+    tally: () => ({ races: Object.keys(S.racesWon).length, racesN: races.length, stunts: Object.keys(S.stunts).length, stuntsN: stunts.length, pages: S.pages.length, pagesN: pages.length, photos: S.photos.length, photosN: photos.length, gigs: (S.gigs.done || []).length, gigsN: ((acts.gigs && acts.gigs.gigs) || []).length }),
     photosDone: () => S.photos.slice(), // קיר התמונות בקול טורבו (rooms/radio.js)
     journalHint: jh.buy, journalMap: jh.buyMap,
     offers,
@@ -277,7 +283,9 @@ export function createSide(E, side, acts) {
       if (id === 'photo') { const s = photos.find((p) => !S.photos.includes(p.id)); return s ? photoDef(s) : null; }
       if (id === 'races') {
         const i = races.findIndex((r) => (!r.unlockAfter || E.isDone(r.unlockAfter)) && S.racesWon[r.id] == null);
-        const k = i >= 0 ? i : races.findIndex((r) => !r.unlockAfter || E.isDone(r.unlockAfter));
+        // ניצחו בכולם — בכל פעם מירוץ אחר, לא תמיד הראשון
+        const all = races.map((r, n) => n).filter((n) => !races[n].unlockAfter || E.isDone(races[n].unlockAfter));
+        const k = i >= 0 ? i : all.length ? all[S.rot % all.length] : -1;
         return k >= 0 ? raceDef(races[k], k) : null;
       }
       if (!jobUnlocked(id)) return null;

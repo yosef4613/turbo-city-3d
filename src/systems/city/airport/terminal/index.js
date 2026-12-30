@@ -411,6 +411,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     }
     add('hotel', P.counters.hotel.x, P.counters.hotel.z - 1.0, 2.8, `${HOTEL.name} — קבלה`, () => ({
       title: `${HOTEL.name} · לישון`, opts: SLEEP.map(([k, name]) => ({ label: `${name} · ₪${sleepPrice(k)}`, run: () => {
+        { const why = call('missions', 'noSleep'); if (why) { toast(why, 'bed', 3600); return; } } // לפני התשלום
         if (!buy(HOTEL.id, `${HOTEL.name} — ${name}`, sleepPrice(k))) return;
         const t = call('core', 'time') || {};
         if (k === 'morning') { const d = Number.isFinite(t.day) ? (t.tod >= 7 ? t.day + 1 : t.day) : null; if (d != null) call('core', 'setTime', 7, d); else call('core', 'setTime', 7); }

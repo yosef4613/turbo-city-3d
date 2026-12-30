@@ -9,7 +9,7 @@ const net = createRoadNet(loadWorld().roads);
 const only = ((process.argv.find((a) => a.startsWith('--only=')) || '').slice(7) || '0,1,2').split(',').map(Number);
 const STARTS = [['מהמרינה (אחרי m12)', 995, 1374], ['מהמוסך', 1414, 2176], ['ממזרח', 1760, 1770]]; let bad = 0;
 for (const i of only) {
-  const [name, x, z] = STARTS[i], h = await open(process.argv[2] || 'dist');
+  const [name, x, z] = STARTS[i], h = await open(process.argv[2] || process.env.TC3D_DIST || 'dist');
   const road = net.route({ x, z }, { x: 1326, z: 1771 }).map((p) => (Array.isArray(p) ? p : [p.x, p.z]));
   const r = await h.ev(([x, z, road]) => {
     const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), C = T.api('city'), I = T.input, W = (a) => Math.atan2(Math.sin(a), Math.cos(a)), out = { log: [], fails: 0, rev: 0 };

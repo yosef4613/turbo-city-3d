@@ -1,7 +1,7 @@
 // הדיבור וההודעות של המשימות — תור אחד, בלי הצפה.
 // שורות (call/scene/radio) → audio.say, שורה אחת בכל פעם: הבאה רק אחרי audio:voice-end (או אחרי זמן קריאה, אם הקול לא ענה).
 // הודעות (msg) → ui.phoneMessage, בזמן קריאה. פס הרדיו (ticker) → audio.ticker, בזמן קריאה, בלי קול (שורת רדיו שלא הוקלטה). התראות קצרות (notify) → ui.toast, עם מרווח מינימלי, בלי כפילויות.
-// שורות של נסיעה (playTravel) — מתפזרות לפי הזמן שנשאר עד ההגעה (travel.js), נקטעות בתאונה / יציאה מהרכב / משטרה וממשיכות כשנרגע.
+// שורות של נסיעה (playTravel) — מתפזרות לפי הזמן שנשאר עד ההגעה (travel.js), נקטעות בתאונה / משטרה / יציאה מהרכב (לא שיחת טלפון) וממשיכות כשנרגע.
 // שורות אירוע (play עם urgent) — אחרי השורה הנוכחית ולפני שאר שורות הנסיעה, ופגות אחרי 8 שניות. arrive(owner) — הגיעו ליעד.
 // כל קבוצה שייכת ל"בעלים" (מזהה משימה) — cancel(owner) מוחק את מה שעוד לא הושמע (למשל כשהמשימה נכשלה).
 import { TRAVEL, createEta, isHardHit, lineSec, planTravel, readTime } from './travel.js';
@@ -20,6 +20,7 @@ export { readTime };
 
 export function createComms(env) {
   // env: { api(id), chars: Map, fast: bool, hold() → bool, dur(lineId) → שניות ההקלטה | undefined, vid() → הרכב של השחקן | null,
+  //        beside(char) → bool — הדמות נראית ליד השחקן עכשיו, mouth(char, on) — היא מדברת (הפה, המבט),
   //        recorded(lineId) → bool — יש הקלטה; שורת סיפור בלי הקלטה מוצגת ככתובית בלבד (בלי קול ממוחשב) }
   const queue = []; // קבוצות לפי הסדר: {gid, owner, kind, rest: [שורות], onDone, started, urgent, until, travel, arrivedAt, prev, cut}
   let cur = null; // השורה שנשמעת: {g, line, voiceId, left, sec, startT, t0, resume}
@@ -130,8 +131,17 @@ export function createComms(env) {
     return Math.min(8, Math.round(h * 100) / 100);
   }
 
+  // r8: הדובר עומד כאן, ליד השחקן (או יושב איתו ברכב) — לא מתקשרים אליו: מדברים. קודם שמואל התקשר מהפתח של המיון, שלושה מטרים מיוסף (m22)
+  function faceToFace(g, line) {
+    if (g.kind !== 'call' || g.started || env.fast || !env.beside) return;
+    const l = other(line) ? line : g.rest.find(other);
+    if (l && env.beside(l.char)) { g.kind = 'scene'; g.here = l.char; }
+  }
+  const mouth = (g, line, on) => { if (g.here && line.char === g.here && env.mouth) env.mouth(g.here, on); };
   function begin(g, line, resume) {
+    faceToFace(g, line);
     const kind = g.kind;
+    mouth(g, line, true);
     const who = line.char || 'client';
     // name על השורה ("הרופא", "הדייג"): השם שמוצג במקום "לקוח". הקול — לפי char
     const name = line.name || charName(who), shown = line.name || who;
@@ -182,6 +192,7 @@ export function createComms(env) {
     if (!cur) return;
     const { g, line, resume } = cur;
     cur = null;
+    mouth(g, line, false);
     if (!resume) g.prev = line;
     if (onLine && g.kind === 'call') onLine.t = t;
     silent = 0;
@@ -264,7 +275,7 @@ export function createComms(env) {
     if (newCall(g) && t - onLine.t < CALL_GAP) return; // השיחה הקודמת עוד על המסך
     if (!g.travel || g.arrivedAt != null) { begin(g, g.rest.shift()); return; }
     const tr = g.travel;
-    if (!tr.foot && inCar()) tr.needCar = true;
+    if (!tr.foot && g.kind !== 'call' && inCar()) tr.needCar = true; // שיחת טלפון לא תלויה ברכב: יוצאים, והיא ממשיכה
     if (tr.needCar && !inCar()) { calmUntil = Math.max(calmUntil, t + TRAVEL.settle); return; }
     if (t < calmUntil) return;
     if (g.started && tr.eta.remaining() === 0) { arriveGroup(g); return; }
@@ -350,8 +361,8 @@ export function createComms(env) {
     tick(dt) {
       t += dt;
       const now = inCar();
-      // שורה אחרונה של שיחת טלפון ממשיכה גם ברגל — אחרת היא נשמעת שוב מההתחלה (m23.01)
-      if (wasIn && !now && cur && cur.g.travel && cur.g.travel.needCar && !(cur.g.kind === 'call' && !cur.g.rest.length)) interrupt('exit');
+      // מי שיושב ברכב מחכה עד שחוזרים; שיחת טלפון ממשיכה גם ברגל (הבעלים, 30.12)
+      if (wasIn && !now && cur && cur.g.travel && cur.g.travel.needCar) interrupt('exit');
       wasIn = now;
       for (const g of queue) if (g.travel && g.arrivedAt == null) g.travel.eta.update(dt);
       if (cur) {

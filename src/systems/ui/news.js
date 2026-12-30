@@ -7,7 +7,8 @@ export const KINDS = { story: ['הסיפור', 'missions'], race: ['מירוצי
 const nis = (n) => '₪' + new Intl.NumberFormat('he-IL').format(Math.round(n || 0));
 /** 83.4 → "1:23.4" */
 export const lap = (s) => { const n = Math.round(s * 10) / 10, m = Math.floor(n / 60); return `\u200e${m}:${(n - m * 60).toFixed(1).padStart(4, '0')}`; };
-const WEATHER = { storm: ['סערה בטורבו סיטי', 'רוח חזקה וגלים גבוהים. נוסעים לאט'], rain: ['גשם בעיר', 'הכביש רטוב, ומרחק הבלימה ארוך יותר'], fog: ['ערפל כבד', 'הראות קצרה. מדליקים אורות'], clear: ['הגשם נגמר', 'השמיים מתבהרים מעל המפרץ'] };
+const WEATHER = { storm: ['סערה בטורבו סיטי', 'רוח חזקה וגלים גבוהים. נוסעים לאט'], rain: ['גשם בעיר', 'הכביש רטוב, ומרחק הבלימה ארוך יותר'], fog: ['ערפל כבד', 'הראות קצרה. מדליקים אורות'], snow: ['שלג בטורבו סיטי', 'שכבה דקה על הגגות והמדרכות. ממהרים לראות לפני שנמס'], clear: ['הגשם נגמר', 'השמיים מתבהרים מעל המפרץ'] };
+const SEASON = { spring: ['האביב הגיע', 'הגבעות ירוקות והשקדיות פורחות'], summer: ['מתחיל הקיץ', 'חם ויבש. השדות מזהיבים'], autumn: ['הסתיו הגיע', 'העצים מצהיבים, ועלים על המדרכות'], winter: ['מתחיל החורף', 'צפויים גשמים בעיר ושלג בגבעות'] };
 const SHIP = { container: 'אוניית המכולות', tanker: 'המכלית' };
 
 // החגים (city/feasts): כשמתחילות ההכנות, ומה עושים; וכשהחג עצמו מתחיל
@@ -57,7 +58,8 @@ export function createNews({ api, on, clock, names, changed }) {
   on('growth:overtake', () => add('biz', 'טורבו עקפו את מגה־מוטורס', 'לראשונה, המוסך של זאב מוביל בעיר', { big: true }));
   on('home:upgraded', (e) => { if (e && !e.grant && e.price > 0) add('home', e.kind === 'ext' ? `הבית של יוסף גדל לרמה ${e.level}` : `עיצוב חדש בבית של יוסף: רמה ${e.level}`, `ההשקעה: ${nis(e.price)}`); });
   on('port:ship', (e) => { if (e) add('port', `${SHIP[e.kind] || 'האונייה'} "${e.name}" עגנה בנמל`, e.kind === 'container' ? 'העגורנים מתחילים לפרוק' : 'הפריקה התחילה', { x: 'ship:' + e.name }); });
-  on('weather:changed', (e) => { const k = e && e.kind, w = WEATHER[k]; if (!w || (k === 'clear' && !/rain|storm/.test(e.prev || ''))) return; add('weather', w[0], w[1], { x: 'weather', big: k === 'storm' }); });
+  on('weather:changed', (e) => { const k = e && e.kind, w = WEATHER[k]; if (!w || (k === 'clear' && !/rain|storm/.test(e.prev || ''))) return; add('weather', w[0], w[1], { x: 'weather', big: k === 'storm' || k === 'snow' }); });
+  on('season:changed', (e) => { const q = e && SEASON[e.id]; if (q) add('weather', q[0], q[1], { x: 'season', big: true }); });
   on('feast:changed', (e) => { const f = e && FEAST[e.id]; if (f) add('feast', e.during ? f[2] : f[0], e.during ? '' : f[1], { x: 'feast', big: !e.during }); });
   on('police:escaped', (e) => { if (!e || (e.prev || 0) >= 2) add('police', 'המרדף נגמר בלי מעצר', 'המשטרה איבדה את הרכב. הכבישים פתוחים'); });
   on('police:busted', (e) => { add('police', 'נהג נעצר אחרי מרדף', e && e.fine ? `הקנס: ${nis(e.fine)}` : ''); });

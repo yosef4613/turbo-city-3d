@@ -51,7 +51,7 @@ async function click(sel) { await page.locator(sel).first().click(); await tick(
 const S = () => ev(() => {
   const T = window.__TC3D, s = T.state();
   const wrap = document.querySelector('.tcui .phone-wrap');
-  const body = wrap.querySelector('.pbody');
+  const body = wrap.querySelector('.pcont');
   const f = body.querySelector('.focus');
   const a = document.activeElement;
   const fm = document.querySelector('.tcui .fullmap');
@@ -134,7 +134,7 @@ try {
       s = await enterApp(app);
       let where = app;
       if (inner) {
-        await click('.tcui .phone .pbody ' + INNER[app]);
+        await click('.tcui .phone .pcont ' + INNER[app]);
         s = await S();
         where = app + '/' + INNER_APP[app] + (app === 'garage' ? '(תצוגה)' : '');
         ok(`${where}: נכנסו`, s.app === INNER_APP[app] && (app !== 'garage' || (s.dmode === 'preview' && !!s.pv)), brief(s));
@@ -151,7 +151,7 @@ try {
   for (const app of APPS) {
     // Backspace: מסך פנימי → האפליקציה → הבית → סגור
     s = await enterApp(app);
-    if (INNER[app]) { await click('.tcui .phone .pbody ' + INNER[app]); }
+    if (INNER[app]) { await click('.tcui .phone .pcont ' + INNER[app]); }
     let count = 0;
     for (; count < 4 && (await S()).open === 'phone'; count++) await key('Backspace');
     s = await S();
@@ -167,7 +167,7 @@ try {
   }
   // Esc מתוך מסך פנימי — סוגר את הטלפון; פתיחה — הבית
   await enterApp('msg');
-  await click('.tcui .phone .pbody ' + INNER.msg);
+  await click('.tcui .phone .pcont ' + INNER.msg);
   await key('Escape');
   s = await S();
   ok('Esc מתוך שיחת הודעות — סוגר (בלי השהיה)', s.open === null && s.mode === 'play', brief(s));
@@ -186,7 +186,7 @@ try {
 
   // ===== המפה מתוך הטלפון =====
   await enterApp('map');
-  await click('.tcui .phone .pbody .btn.primary');
+  await click('.tcui .phone .pcont .btn.primary');
   s = await S();
   ok('הטלפון → "מפה מלאה": המפה פתוחה, הטלפון סגור, המשחק עצר', s.map && s.open === 'map' && s.paused, brief(s));
   const dist = await ev(() => document.querySelector('.tcui .fullmap .title small').textContent);
@@ -312,8 +312,8 @@ try {
   s = await S();
   ok('F — נפתח שוב', s.app === 'garage', brief(s));
   await page.waitForTimeout(900); await step(5); // אנימציית הפתיחה של הטלפון — לפני לחיצת עכבר (באמצע היא עוד מחוץ למסך)
-  await click('.tcui .phone .pbody [data-id="tab_upgrades"]');
-  await click('.tcui .phone .pbody [data-id="u_grip"]');
+  await click('.tcui .phone .pcont [data-id="tab_upgrades"]');
+  await click('.tcui .phone .pcont [data-id="u_grip"]');
   s = await S();
   ok('מסך המוסך → תצוגת שדרוג', s.dmode === 'preview' && !!s.pv, brief(s));
   await key('KeyP');

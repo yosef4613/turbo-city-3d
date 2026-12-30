@@ -217,7 +217,7 @@ await key('Escape');
 await ev(() => window.__TC3D.api('ui').openPhone('map'));
 await step(3);
 await shot('05_phone_1366');
-await click('.tcui .phone .pbody [data-id="places"]');
+await click('.tcui .phone .pcont [data-id="places"]');
 s = await S();
 ok('הטלפון → "לאן נוסעים?": המפה נפתחת ברשימה, מוכנה להקלדה', s.map && s.open === 'map' && s.typing);
 await key('Escape'); await key('Escape');

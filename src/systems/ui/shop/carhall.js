@@ -75,7 +75,7 @@ export function createCarHall(U, ctx) {
       h('header', null, h('div', { class: 'tt' }, h('small', { text: o.place || 'סוכנות הרכב' }), h('h2', { text: o.title || (o.mine ? 'הרכבים שלי' : 'רכבים') })), E.cash,
         h('div', { class: 'ch-exit tc-interactive', role: 'button', on: { click: () => close() } }, key('E'), 'לצאת')),
       E.chips,
-      h('div', { class: 'ch-body' }, E.list, h('aside', null, h('div', { class: 'ch-stage' }, E.big, E.wait), E.info, E.msg, E.buy)),
+      h('div', { class: 'ch-in' }, E.list, h('aside', null, h('div', { class: 'ch-stage' }, E.big, E.wait), E.info, E.msg, E.buy)),
       h('footer', null, h('span', null, key('▲▼◀▶'), ' לבחור'), h('span', null, key('F'), o.mine ? ' להוציא' : ' לקנות'), o.mine ? null : h('span', null, key('1–9'), ' סינון'), o.mine ? null : h('span', null, key('R'), ' מיון'), h('span', null, key('E'), ' לצאת')));
     root.classList.toggle('solo', !!o.mine);
     root.classList.add('on'); U.rootEl.classList.add('hall');

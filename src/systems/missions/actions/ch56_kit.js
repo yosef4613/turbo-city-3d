@@ -6,6 +6,8 @@ import { addFx, removeFx, sceneGroup, groundY, LOOKS, headingOf, clamp, ease } f
 import { makePedMeshes, pedBody, putPed, PED_ATTRS, F } from '../../peds/mesh.js';
 import { PED_CROWDS } from '../../../shared/ped_crowds.js';
 
+// התפאורה עוד בשימוש: המשימה שבנתה אותה פעילה (התרחקו וחוזרים — היא חייבת להיות שם; קודם המרפאה ב-m23 נעלמה, והרופא קיבל את התרופות בשדה)
+export const missionNow = (E) => { try { return (E.api('missions').active() || {}).id || ''; } catch { return ''; } };
 export { groundY, headingOf, clamp, ease, F, LOOKS };
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -175,7 +177,7 @@ export function createKit(M, s, st, E) {
       ticks.push(() => {
         if (++n % 60 || !ok()) return;
         const p = E.pos(); if (p.vid) return;
-        if (V.nearest(p.x, p.z, 45, (v) => v.kind !== 'boat' && v.driver !== 'ai' && !(E.isTrafficAi && E.isTrafficAi(v.id)))) return;
+        if (V.nearest(p.x, p.z, 45, (v) => v.kind !== 'boat' && !(V.spec(v.type) || {}).form && v.driver !== 'ai' && !(E.isTrafficAi && E.isTrafficAi(v.id)))) return;
         const sp = E.shoulder(at, 0.3); if (!sp) return;
         if (V.spawn('oldpickup', { x: sp.x, z: sp.z, heading: sp.heading }, { driver: 'none' })) { k.note(text); k.dirty(); }
       });

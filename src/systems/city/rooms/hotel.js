@@ -140,6 +140,7 @@ export default {
       { id: 'window', room: 'corridor', at: [-12.9, -6.3], text: 'להציץ מהחלון', run: () => 'מכאן הגשר נראה כמו סרגל, והרכבים כמו צעצועים' },
       { id: 'curtains', room: 'suite', at: [0.5, -15.8], r: 1.8, text: () => (open ? 'לסגור את הווילון' : 'לפתוח את הווילון'), run: () => { R.curt(open ? 0 : 1, 1.4); R.mem.curtains = open ? 1 : 0; if (open) return 'הים כולו שלך'; } },
       { id: 'sleep', room: 'suite', at: [-2.1, -13.4], r: 1.5, text: 'לישון עד הבוקר', sub: () => (R.mem.booked ? 'החדר שלך' : `צריך לשכור חדר · ₪${PRICE}`), run: () => {
+        { const why = R.call('missions', 'noSleep'); if (why) return why; }
         const go = () => R.work(2.4, 'ישנים…', () => { R.mem.booked = 0; R.call('core', 'setTime', 7, (R.ctx.clock && R.ctx.clock.day ? R.ctx.clock.day : 1) + 1); R.curt(1, 1.5); R.mem.curtains = 1; R.toast('בוקר טוב! 07:00, הים שקט, והקפה בלובי עלינו'); });
         if (R.mem.booked) return go(); R.menu('חדר 2407 פנוי הלילה', [{ label: `לשכור ולישון · ₪${PRICE}`, run: () => { if (R.pay(PRICE, 'night')) go(); } }]); } },
       { id: 'coffee', room: 'suite', at: [-1.6, -9.0], r: 1.5, text: 'להכין קפה', run: () => R.work(2, 'הקפה מטפטף…', () => 'קפה חזק עם נוף. אין דבר שהם לא פותרים יחד') },
