@@ -16,7 +16,7 @@ function showMeter(id, o) { meter0(id, o); if (o) { const L = document.querySele
 
 function slingStage(k) {
   const { E, st } = k, T = tools(k), air = k.V.air;
-  let cm = null, mode = 'go', booted = false, vid = null, lens = null, line = null, cradle = null, spot = null, ringG = null, top = 0, yB = 0, hov = 0, okT = 0, lost = 0, placeT = 0, swingT = 0, t0 = 0, dgl = '';
+  let pin = null, cm = null, mode = 'go', booted = false, vid = null, lens = null, line = null, cradle = null, spot = null, ringG = null, top = 0, yB = 0, hov = 0, okT = 0, lost = 0, placeT = 0, swingT = 0, t0 = 0, dgl = '';
   const L = { x: CRADLE.x, y: 0, z: CRADLE.z, vx: 0, vz: 0, a: 0 };
   const S = () => (vid ? air.state(vid) : null);
   function boot() {
@@ -33,10 +33,11 @@ function slingStage(k) {
     const d = st.stgData; if (d && d.m) resume(d.m); else { spawn(); st.phase = 'go'; }
   }
   function spawn(at) { // at — באוויר, במקום הזה
+    { const q = E.pos().vid; if (q && q !== vid && (k.vehicle(q) || {}).type === TYPE) { k.P.exit(true); k.V.despawn(q); } } // טעינה: המסוק מהשמירה — מתחילים אחד חדש
     if (vid && k.vehicle(vid)) { if (E.pos().vid === vid) k.P.exit(true); k.V.despawn(vid); }
     const occ = air.occupant('ch7_beach'); if (!at && occ) k.V.despawn(occ);
     vid = air.spawn(TYPE, at ? { x: at.x, z: at.z, heading: at.h, alt: at.alt, y: at.y } : { x: PAD.x, z: PAD.z, heading: PAD.h }, { color: '#e06a1a' });
-    k.M.vehicles.ch7_heli = vid; if (vid) k.onDispose(() => { if (k.vehicle(vid) && E.pos().vid !== vid) k.V.despawn(vid); });
+    if (vid) k.onDispose(() => { if (k.vehicle(vid) && E.pos().vid !== vid) k.V.despawn(vid); });
   }
   const PH = { hook: 'hook', fly: 'fly', place: 'place' };
   function resume(m) { // טעינה או אחרי התרסקות: באוויר, במקום הנכון, עם המטען
@@ -45,7 +46,7 @@ function slingStage(k) {
     let at = null;
     if (mode === 'fly') at = { x: CRADLE.x + fx(h) * 20, z: CRADLE.z + fz(h) * 20, h, y: yB + 30 };
     if (mode === 'place') at = { x: SITE.x - fx(h) * 75, z: SITE.z - fz(h) * 75, h, y: top + LH + ROPE + 16 };
-    void D; spawn(at); if (vid) air.enter(vid);
+    void D; if (at) at.alt = Math.max(8, at.y - k.ground(at.x, at.z)); const w = at || PAD; if (E.pos().vid) k.P.exit(true); spawn(at); k.P.teleport(w.x + 2.6, w.z, w.h); pin = { at, t: 0 }; T.fade(true, 1); if (vid) air.enter(vid);
     if (mode !== 'hook') { hang(at); T.mark('on'); }
     k.dirty();
   }
@@ -94,6 +95,14 @@ function slingStage(k) {
         return 'hold';
       } lost = Math.max(0, lost);
       const inn = p.vid === vid;
+      if (pin) { // נכנסים למסוק באוויר: הוא עומד במקום עד שיוסף ליד ההגה
+        pin.t += dt; const q = pin.at, inside = inn && (k.vehicle(vid) || {}).driver === 'player';
+        // עולים על הקרקע (מתחת למסך שחור), ורק אז המסוק קופץ לגובה: מי שנכנס באוויר נחשב "נפל"
+        if (q) { if (inside) { pin.up = (pin.up || 0) + 1; q.alt = clamp(q.alt + (pin.up > 1 ? clamp(q.y - s.y, -20, 20) * 0.5 : 0), 4, 400); } k.V.teleport(vid, { x: q.x, z: q.z, heading: q.h, alt: inside ? q.alt : 0 }); L.x = q.x; L.z = q.z; L.vx = L.vz = 0; L.px = undefined; }
+        if (!inn && pin.t > 1.5) { k.P.teleport(s.x + 2.6, s.z, 0); air.enter(vid); pin.t = 0.2; }
+        if (inside && (!q || pin.up > 20)) { pin = null; T.fade(false, 500); if (mode !== 'hook') draw(hookAt()); }
+        return 'hold';
+      }
       if (mode === 'go') {
         st.req = null; if (inn) { mode = 'hook'; st.phase = 'hook'; k.dirty(); T.say('hook'); t0 = k.t; try { E.api('ui').closeBrief(); } catch { /* */ } } lens.position.set(CRADLE.x, yB + 0.2, CRADLE.z); return 'hold';
       }
@@ -132,7 +141,7 @@ function slingStage(k) {
     objective: () => (mode === 'go' ? 'עלה למסוק (E)' : mode === 'hook' ? 'רחף מעל העדשה עד שהחבל מתחבר' : mode === 'fly' ? 'הטס את העדשה אל הגבעה, לאט' : mode === 'place' ? 'הנח את העדשה על הטבעת שבראש המגדל' : 'העדשה במקום'),
     save: () => (PH[mode] ? { m: mode } : mode === 'set' ? { m: 'place' } : null),
     load(d) { if (booted && d.m) resume(d.m); },
-    exit() { showMeter('load', null); st.req = undefined; T.hint([], null); if (vid && E.pos().vid === vid) { k.P.exit(true); k.P.teleport(SITE.x + 9.5, SITE.z + 7, headingOf(-9.5, -7)); } },
+    exit() { showMeter('load', null); st.req = undefined; T.hint([], null); if (vid && E.pos().vid === vid) { k.P.exit(true); k.P.teleport(SITE.x + 9.5, SITE.z + 7, headingOf(-9.5, -7)); if (mode === 'done') k.V.despawn(vid); } },
     debug: () => ({ mode, L: { x: L.x, y: L.y, z: L.z, a: L.a }, s: S(), top, site: SITE, cradle: { ...CRADLE, y: yB }, ROPE, LH, hint: dgl }),
   };
 }

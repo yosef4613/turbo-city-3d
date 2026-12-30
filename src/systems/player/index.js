@@ -46,6 +46,7 @@ export default function createPlayer() {
   let closingDoor = null; // הדלת נסגרת לבד אחרי יציאה שנקטעה בהליכה
   let approachT = 0, approachStall = 0, seqStartYaw = 0;
   let yOff = 0;
+  let loan = null; // { vid, x, z, heading } — רכב מושאל, והמקום שחוזרים אליו (save)
   let camIdx = 0; // מצב המצלמה ברכב (DRIVE_MODES)
   let lastCamEv = null;
   let simT = 0;
@@ -1070,6 +1071,7 @@ export default function createPlayer() {
       ctx.on('core:system-fallback', reAdd);
       ctx.on('radio:listening', onListen);
       ctx.on('vehicle:collision', onCollision);
+      ctx.on('player:loan', (e) => { loan = e && e.vid != null ? { vid: e.vid, x: e.x, z: e.z, heading: e.heading } : null; });
       ctx.on('vehicle:landed', onLanded);
       ctx.on('audio:voice-start', onVoiceStart);
       ctx.on('audio:voice-end', onVoiceEnd);
@@ -1329,6 +1331,8 @@ export default function createPlayer() {
       const p = position();
       { const q = state === 'foot' && volumeAt(p.x, p.z), o = q && q.field && q.field.safe ? q.field.safe() : null; if (o) { p.x = o.x; p.z = o.z; p.heading = o.heading; p.y = ground(o.x, o.z); } } // r7-trains: שמירה בתוך רכבת
       const tool = (id) => !!(id && V().isTool && V().isTool(id)); // המלגזה של משמרת בנמל לא נשמרת
+      // רכב שלא שלנו (נסיעת מבחן, האירוע player:loan): אחרי טעינה הנסיעה נגמרה — יוסף ברגל במקום ההחזרה, ולא נשאר עם הרכב
+      if (loan && loan.vid === vid) return { mode: 'foot', x: loan.x, z: loan.z, heading: loan.heading, vtype: null, cam: camIdx, car: null, wear: wardrobe.save(), own: bag ? bag.save(null) : null };
       const v = vid && !tool(vid) && V().get(vid);
       // car — הרכב שנוהגים בו, או (ברגל) האחרון שנהגו בו אם הוא קרוב: עם הצבע, הנזק והמקום שלו
       const near = v || (lastVid && !tool(lastVid) && V().get(lastVid));

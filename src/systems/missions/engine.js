@@ -977,6 +977,13 @@ export function createEngine(ctx, story, acts) {
     try { const G = api('growth'); if (G.interior) out(G.interior()); } catch { /* */ }
     for (const k of ['rooms', 'mall', 'terminal', 'skytower', 'inside']) { try { const C = api('city'); if (C[k]) out(C[k]()); } catch { /* */ } }
   }
+  // יורדים מהרכב לפני מעבר. מסירה בלב ים אי אפשר לרדת (m34 נגמרת שם): מאחורי ההחשכה היא נקשרת במזח, ויורדים שם
+  function getOut(P) {
+    if (!readPos().vid || P.exit(true)) return;
+    const v = vehicle(readPos().vid); if (!v || !isBoatType(v.type)) return;
+    const W = api('world'), p = readPos(), d = dockPose((W.data() || {}).areas, p, env().isWater, W.heightAt, 2500);
+    if (d) { api('vehicles').teleport(v.id, d); P.exit(true); }
+  }
   let cutting = null; // {t, id, opts, to, phase}
   function cutTick(dt) {
     const c = cutting;
@@ -999,11 +1006,11 @@ export function createEngine(ctx, story, acts) {
         // vtype — רכב מסוים (m28: טנדר לגלגל הכבד, לא מכונית המירוץ של אתמול)
         const vt = c.to.vtype;
         if (!usableCar(v) || (vt && v.type !== vt)) v = vehicle(spawnVehicle('_wait', pose, { driver: 'none', ...(vt ? { type: vt } : null) }));
-        if (v) { api('vehicles').teleport(v.id, pose); if (readPos().vid !== v.id) { if (pos.vid) P.exit(true); P.enter(v.id, true); } }
+        if (v) { api('vehicles').teleport(v.id, pose); if (readPos().vid !== v.id) { getOut(P); P.enter(v.id, true); } }
         else P.teleport(q.x, q.z, q.heading || 0);
       } else {
         const last = readPos().vid || lastCar;
-        if (readPos().vid && c.to.foot !== false) P.exit(true);
+        if (readPos().vid && c.to.foot !== false) getOut(P);
         P.teleport(q.x, q.z, q.heading || 0);
         if (!c.to.foot) mine = { last, q };
       }

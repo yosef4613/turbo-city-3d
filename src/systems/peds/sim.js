@@ -1090,9 +1090,7 @@ export function createPedSim(ctx) {
   function markInst(M) {
     if (!M.count) return;
     markRange(M.instanceMatrix, M.count * 16);
-    const A = M.geometry.attributes;
-    markRange(A.iShirt, M.count * 4); markRange(A.iPants, M.count * 4); markRange(A.iSkin, M.count * 4); markRange(A.iAcc, M.count * 4); markRange(A.iAnim, M.count * 4);
-    markRange(A.iCoat, M.count * 4); markRange(A.iBody, M.count * 4);
+    M.geometry.attributes.iAnim.needsUpdate = true; // כל תכונות המופע במאגר אחד (shared/planar.js)
   }
   // כמו clearUpdateRanges + addUpdateRange(0, count), עם אותו אובייקט טווח בכל פריים
   function markRange(at, count) {

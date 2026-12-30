@@ -138,7 +138,9 @@ export function createCameraRig() {
       const pivot = pivotV.set(f.x + Math.cos(ft.yaw) * sh, f.y + 1.5 + 0.22 * ft.open - 0.06 * f.run, f.z + Math.sin(ft.yaw) * sh);
       dPos.copy(pivot).addScaledVector(fwd, -ft.dist);
       const wallAt = clearance(info.env, pivot, dPos), allow = tallClear(info.env, pivot, dPos, wallAt);
-      ft.up = damp(ft.up, allow < wallAt ? clamp((1.7 - allow) * 0.3, 0, 0.36) : 0, 6, dt); // גב אל רכב גבוה: מבט מעל הכתף, לא צמוד לעורף
+      // גב אל רכב גבוה: מבט מעל הכתף, לא צמוד לעורף. גב אל קיר: מעל הראש — אחרת המצלמה בתוך הגוף ורואים את הזקן והחולצה מבפנים
+      const tight = Math.max(0.6, Math.min(allow, ft.coll) - 0.25);
+      ft.up = damp(ft.up, Math.max(allow < wallAt ? clamp((1.7 - allow) * 0.3, 0, 0.36) : 0, clamp((1.2 - tight) * 1.05, 0, 0.62)), tight < 0.9 ? 14 : 6, dt);
       ft.coll = allow < ft.coll ? allow : damp(ft.coll, allow, 4, dt);
       if (ft.coll < ft.dist) dPos.copy(pivot).addScaledVector(fwd, -Math.max(0.6, ft.coll - 0.25));
       dPos.y += ft.up;
