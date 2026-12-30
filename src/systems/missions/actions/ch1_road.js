@@ -3,6 +3,7 @@
 //   { at: 0.3, kind: 'call'|'scene'|'radio'|'msg', lines: [...] }            — שיחה, מהרגע שעברו 30% מהדרך
 //   { at: 0.4, show: 'ducks', ahead: 150, lines: [...], after: [...] }        — אירוע בכביש (ch1_road_shows.js): lines כשרואים, after אחרי שעברו
 //   { on: 'hit'|'fast'|'jump', lines: [...] }                                 — תגובה למה שהשחקן עשה, פעם אחת
+//   { show: 'towboat', flag: 'road_m19', picks: { yes: [...] } }               — אירוע עם בחירה: מה שקרה נאמר מיד ונשמר בדגל, ו-if.flag במשימה אחרת זוכר אותו
 //   { sec: 24, phase: 'run', lines: [...] }                                   — לפי זמן ולא לפי דרך (הקפה במסלול, המתנה)
 //   { fork: { a: מקום, b: מקום, … } }                                        — שתי דרכים: השחקן בוחר בהגה, והצוות מגיב
 //   ease: 0.35 על השלב                                                       — פחות תנועה מתחילת השלב (מרדף בסמטאות, m13)
@@ -35,7 +36,7 @@ function fits(b, E, M) {
   if (c.vtype) { const v = E.vehicle(E.pos().vid); if (!v || ![].concat(c.vtype).includes(v.type)) return false; }
   if (c.not) { const v = E.vehicle(E.pos().vid); if (v && [].concat(c.not).includes(v.type)) return false; }
   if (c.dist && !(M.st.road.d0 >= c.dist)) return false; // רק בדרך ארוכה
-  if (c.flag && !E.flag(c.flag)) return false;
+  if (c.flag && (Array.isArray(c.flag) ? !c.flag.slice(1).includes(E.flag(c.flag[0])) : !E.flag(c.flag))) return false; // ["road_m19", "yes"] — רק מי שבחר כך
   if (c.done && !E.api('missions').isDone(c.done)) return false; // מי שעוד לא הכרנו לא מתקשר
   if (c.yoni != null && yoniHere(E) !== c.yoni) return false;
   return true;
@@ -79,22 +80,32 @@ function forkTick(R, M, E, p) {
   const f = R.fork; if (!f || f.done) return;
   for (const k of ['a', 'b']) {
     const q = f.pt[k]; if (!q || D(p, q) > (f.spec[k].r || 45)) continue;
-    f.done = true; const S = k === 'a' ? f.spec.onA : f.spec.onB, bonus = f.spec[k].bonus || 0;
+    f.done = true; if (f.spec.flag) E.setFlag(f.spec.flag, k); const S = k === 'a' ? f.spec.onA : f.spec.onB, bonus = f.spec[k].bonus || 0;
     if (S && S.length) say(M, E, f.spec, S);
-    if (bonus && Number.isFinite(M.st.timeLeft)) { M.st.timeLeft += bonus; E.notify(`+${bonus} שנ׳`, { ms: 2200 }); }
+    if (bonus && Number.isFinite(M.st.left ?? M.st.timeLeft)) { if (Number.isFinite(M.st.left)) M.st.left += bonus; /* הצלה (m07) */ else { M.st.timeLeft += bonus; if (Number.isFinite(M.st.t0)) M.st.t0 += bonus; /* משלוח: השעון נמדד מ-t0 */ } E.notify(`+${bonus} שנ׳`, { ms: 2200 }); }
     E.emit('story:fork', { id: M.id, step: M.step && M.step.id, took: k });
     if (f.show) f.show.leave = true;
     return;
   }
 }
 
+const cops0 = (E) => { try { return E.api('police').wanted() > 0; } catch { return false; } };
+function openFork(R, M, E, b) {
+  SAID.add(idOf(b)); const f = b.fork, pt = {}; if (f.flag) E.setFlag(f.flag, ''); // הבחירה של עכשיו, לא של ניסיון קודם
+  for (const k of ['a', 'b']) pt[k] = f[k] && E.place(f[k].near || { x: f[k].x, z: f[k].z }, 'road');
+  R.fork = { spec: { ...f, kind: b.kind }, pt, done: false }; if (f.ask) say(M, E, b, f.ask);
+  if (SHOWS.fork_sign) { try { R.fork.show = SHOWS.fork_sign({ E, M, R, ahead: (m, off) => aheadOf(R, m, off) }, f); if (R.fork.show) TAIL.add({ S: R.fork.show, E, t: -200 }); } catch { /* */ } }
+}
+
 function startShow(R, M, E, b) {
   const make = SHOWS[b.show];
   if (!make) return false;
   let S = null;
-  try { S = make({ E, M, R, ahead: (m, off) => aheadOf(R, m, off), say: (l, kind) => say(M, E, { kind }, l) }, b); } catch (e) { if (typeof console !== 'undefined') console.warn('road show', b.show, e); }
+  // pick(מה) — האירוע יודע מה השחקן בחר (עצר לעזור, התחמק, נשאר מאחור): b.on[מה] נאמר עכשיו במקום after, ו-b.flag נשמר למשימות הבאות
+  const L = { b, t: 0, saw: false, took: null }, pick = (k) => { if (L.took) return; L.took = k; if (b.flag) E.setFlag(b.flag, k); E.emit('story:pick', { id: M.id, step: M.step && M.step.id, show: b.show, took: k }); const l = b.picks && b.picks[k]; if (l && l.length && E.api('missions').active()) say(M, E, b, l); };
+  try { S = make({ E, M, R, ahead: (m, off) => aheadOf(R, m, off), say: (l, kind) => say(M, E, { kind }, l), pick, took: () => L.took }, b); } catch (e) { if (typeof console !== 'undefined') console.warn('road show', b.show, e); }
   if (!S) return false;
-  R.live = { S, b, t: 0, saw: false };
+  R.live = Object.assign(L, { S });
   E.emit('story:road', { id: M.id, step: M.step.id, show: b.show });
   return true;
 }
@@ -112,7 +123,7 @@ function showTick(R, M, E, p, dt) {
   const near = L.S.at ? D(p, L.S.at()) : 0;
   if (!L.saw && near < (L.b.see || 75) && seen(E, L, p, near)) { L.saw = true; if (L.b.lines && L.b.lines.length) say(M, E, L.b, L.b.lines); }
   const end = L.S.tick(dt, { near, saw: L.saw });
-  if (L.saw && !L.passed && (L.S.passed ? L.S.passed() : near > 30 && near > (L.min || 1e9) + 12)) { L.passed = true; if (L.b.after && L.b.after.length) say(M, E, L.b, L.b.after); }
+  if (L.saw && !L.passed && (L.S.passed ? L.S.passed() : near > 30 && near > (L.min || 1e9) + 12)) { L.passed = true; if (!L.took && L.b.after && L.b.after.length) say(M, E, L.b, L.b.after); }
   L.min = Math.min(L.min ?? 1e9, near);
   L.near = near;
   if (L.saw && (L.seen = (L.seen || 0) + dt) < 20) R.quiet = 0; // אירוע שעוד רחוק, או שכבר נמשך 20 שנ', לא נחשב למשהו שקורה
@@ -170,6 +181,8 @@ export const HOOKS = {
       follow(R, E, p, step);
       R.avg = (R.avg ?? 12) + (Math.min(30, Math.abs(p.speed || 0)) - (R.avg ?? 12)) * Math.min(1, step / 25); // מהירות ממוצעת בחצי הדקה האחרונה, כולל עמידה
       forkTick(R, M, E, p);
+      // now — שאלה על פיצול שנמצא ממש ביציאה: נשאלת מיד, גם כשהרכב עוד עומד
+      const ask = R.beats.find((x) => !x.done && x.b.now && (!x.b.phase || x.b.phase === a.phase) && fits(x.b, E, M)); if (ask && !talking && !cops0(E)) { ask.done = true; openFork(R, M, E, ask.b); return null; }
       const busy = R.live && R.quiet < lullOf(R) && (R.live.saw || (R.live.near ?? 0) < 130); // אירוע שנתקע מאחור (כבאית בפקק) לא משתיק את מה שאחריו
       const still = p.kmh < 12;
       const cops = E.api('police').wanted() || 0; // כוכב אחד (שריטה בניידת) לא משתיק את הנסיעה; מרדף אמיתי כן
@@ -186,7 +199,7 @@ export const HOOKS = {
         const due = prog >= (b.at ?? EARLY) ? (b.show && talking) || R.quiet >= (b.calm ?? CALM) : R.quiet >= (b.hold ? 50 : lull); // hold — שורה לסוף הדרך, לא מקדימים אותה סתם. אירוע יוצא לדרך גם באמצע שיחה: עד שרואים אותו היא נגמרת (m01)
         if (!due) break; // לפי הסדר
         if (talking && !b.show) break;
-        if (b.fork) { x.done = true; SAID.add(idOf(b)); const f = b.fork, pt = {}; for (const k of ['a', 'b']) pt[k] = f[k] && E.place(f[k].near || { x: f[k].x, z: f[k].z }, 'road'); R.fork = { spec: { ...f, kind: b.kind }, pt, done: false }; if (f.ask) say(M, E, b, f.ask); if (SHOWS.fork_sign) { try { R.fork.show = SHOWS.fork_sign({ E, M, R, ahead: (m, off) => aheadOf(R, m, off) }, f); if (R.fork.show) TAIL.add({ S: R.fork.show, E, t: -200 }); } catch { /* */ } } break; }
+        if (b.fork) { x.done = true; openFork(R, M, E, b); break; }
         if (b.show) { if (R.live) break; if (R.left < (b.ahead || 150) + 60) { x.done = true; continue; } if (x.next > R.t) continue; x.next = R.t + 0.8; if (startShow(R, M, E, b)) { x.done = true; SAID.add(idOf(b)); break; } x.tries = (x.tries || 0) + 1; if (x.tries < 45) continue; /* כ-36 שנ' של חיפוש מקום מתאים */ x.done = true; continue; }
         if (secOf(b.lines, E) > eta - 3 && !b.keep) { x.done = true; continue; } // אין זמן — מוותרים
         x.done = true; R.quiet = 0; SAID.add(idOf(b)); say(M, E, b, b.lines); break;

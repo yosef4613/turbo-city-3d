@@ -65,7 +65,7 @@ export function createKit(g, proj, hair = 0.4) {
       for (const f of F) {
         g.beginPath();
         f.p.forEach((q, i) => { const s = proj(q[0], q[1], q[2]); if (i) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); });
-        const c = night ? (f.o.glow && (f.w || f.o.flat) ? rgbOf(f.o.glow) : f.o.glow ? mixc(rgbOf(f.c).map((v, i) => v * [0.34, 0.4, 0.66][i]), f.o.glow, 0.62) : mixc(rgbOf(f.c).map((v, i) => v * [0.34, 0.4, 0.66][i]), '#1a2450', 0.12)) : f.c;
+        const c = night ? (f.o.glow && (f.w || f.o.flat) ? rgbOf(f.o.glow) : f.o.glow ? mixc(rgbOf(f.c).map((v, i) => v * [0.52, 0.56, 0.82][i]), f.o.glow, 0.62) : mixc(rgbOf(f.c).map((v, i) => v * [0.52, 0.56, 0.82][i]), '#2a3670', 0.1)) : f.c;
         if (f.w) { g.strokeStyle = css(c); g.lineCap = 'round'; g.lineWidth = Math.max(hair, f.w * (proj.s || 1)); g.stroke(); continue; }
         g.closePath();
         g.fillStyle = css(c); g.fill();

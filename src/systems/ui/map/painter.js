@@ -41,8 +41,8 @@ const area = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = 
 const path = (g, p, close = true) => { g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]); if (close) g.closePath(); };
 const offset = (p, d) => p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - ((b[1] - a[1]) / l) * d, q[1] + ((b[0] - a[0]) / l) * d]; });
 
-export function* createPainter(world, looks, makeCanvas, region = [-1024, -1024, 5120, 5120], area = [0, 0, 4000, 4000]) {
-  const ground = yield* createGround(world, makeCanvas, region, area);
+export function* createPainter(world, looks, makeCanvas, region = [-1024, -1024, 5120, 5120], bounds = [0, 0, 4000, 4000]) {
+  const ground = yield* createGround(world, makeCanvas, region, bounds);
   const parks = (() => { try { return planParks(world); } catch (e) { return { parks: [], prom: [] }; } })();
   yield;
   // ---- הכנה: תיבות, מיון ומצב ----
@@ -314,9 +314,9 @@ export function* createPainter(world, looks, makeCanvas, region = [-1024, -1024,
       const a = r[i], d = r[(i + 1) % r.length], L = Math.hypot(d[0] - a[0], d[1] - a[1]) || 1, nx = (d[1] - a[1]) / L, nz = -(d[0] - a[0]) / L;
       if (nz < 0.04) continue;
       const f = 0.7 + 0.16 * Math.max(0, -nx) - 0.12 * Math.max(0, nx);
-      g.fillStyle = S.night ? css(mixc(rgbOf(c).map((v, k) => v * f * [0.33, 0.38, 0.62][k]), '#1c2752', 0.15)) : css(c, f);
+      g.fillStyle = S.night ? css(mixc(rgbOf(c).map((v, k) => v * f * [0.5, 0.52, 0.74][k]), '#2a3670', 0.12)) : css(c, f);
       g.beginPath(); g.moveTo(a[0], a[1] - l0); g.lineTo(d[0], d[1] - l0); g.lineTo(d[0], d[1] - l1); g.lineTo(a[0], a[1] - l1); g.closePath(); g.fill();
-      if (s < 1 || y1 - y0 < 3 || L < 4) { if (S.night && s < 1 && hash(b.id * 3 + i) < 0.6) { g.fillStyle = 'rgba(255,205,120,.75)'; const t = 0.2 + 0.6 * hash(b.id + i), m = (l0 + l1) / 2, w = Math.max(1, 1.1 / s); g.fillRect(a[0] + (d[0] - a[0]) * t - w / 2, a[1] + (d[1] - a[1]) * t - m - w / 2, w, w); } continue; }
+      if (s < 1 || y1 - y0 < 3 || L < 4) { if (S.night && s < 1 && hash(b.id * 3 + i) < 0.8) { g.fillStyle = 'rgba(255,214,130,.95)'; const t = 0.2 + 0.6 * hash(b.id + i), m = (l0 + l1) / 2, w = Math.max(1.4, 1.35 / s); g.fillRect(a[0] + (d[0] - a[0]) * t - w / 2, a[1] + (d[1] - a[1]) * t - m - w / 2, w, w); } continue; }
       // חלונות: קומות ומפתחים — אבל לא צפוף מפיקסל וחצי
       const fl = Math.max(1, Math.round((y1 - y0) / Math.max(3.2, ((y1 - y0) * 2.6) / ((l1 - l0) * s)))), nb = Math.max(1, Math.round(L / Math.max(3.4, 3.4 / s)));
       const dy = (l1 - l0) / fl, wx = (d[0] - a[0]) / nb, wz = (d[1] - a[1]) / nb;
@@ -324,13 +324,13 @@ export function* createPainter(world, looks, makeCanvas, region = [-1024, -1024,
       g.beginPath();
       for (let k = 0; k < fl; k++) for (let m = 0; m < nb; m++) {
         const x = a[0] + wx * (m + 0.26), z = a[1] + wz * (m + 0.26) - l0 - dy * (k + 0.78), X = x + wx * 0.48, Z = z + wz * 0.48, p = [x, z, X, Z];
-        if (S.night && hash(b.id * 17 + k * 31 + m * 7 + i) < 0.46) { lit.push(p); continue; }
+        if (S.night && hash(b.id * 17 + k * 31 + m * 7 + i) < 0.58) { lit.push(p); continue; }
         g.moveTo(x, z); g.lineTo(X, Z); g.lineTo(X, Z + dy * 0.52); g.lineTo(x, z + dy * 0.52); g.closePath();
       }
       if (!S.night) g.fill(); else { g.fillStyle = 'rgba(12,18,44,.6)'; g.fill(); g.fillStyle = '#ffd587'; g.beginPath(); for (const p of lit) { g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); g.lineTo(p[2], p[3] + dy * 0.52); g.lineTo(p[0], p[1] + dy * 0.52); g.closePath(); } g.fill(); }
     }
   }
-  const nightC = (c, f = 1) => css(mixc(rgbOf(c).map((v, k) => v * f * [0.36, 0.42, 0.68][k]), '#1c2752', 0.12));
+  const nightC = (c, f = 1) => css(mixc(rgbOf(c).map((v, k) => v * f * [0.52, 0.56, 0.82][k]), '#2a3670', 0.1));
   function roofOf(g, S, r, y, b, kind, col) {
     const s = S.s, l = lift(y), C = S.night ? nightC : css, up = (p) => [p[0], p[1] - l], P = r.map(up);
     const poly = (p, c) => { g.fillStyle = c; g.beginPath(); path(g, p); g.fill(); };
@@ -476,16 +476,16 @@ export function* createPainter(world, looks, makeCanvas, region = [-1024, -1024,
   // ---- לילה: הקרקע מוחשכת לכחול, ועליה אור חם של פנסים ורחובות ----
   let glowCv = null, shCv = null;
   function nightGround(g, S, q) {
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#39467f'; g.fillRect(0, 0, S.W, S.W); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(14,20,52,.16)'; g.fillRect(0, 0, S.W, S.W); g.restore();
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#6a78b8'; g.fillRect(0, 0, S.W, S.W); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(20,28,72,.14)'; g.fillRect(0, 0, S.W, S.W); g.restore();
     g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round';
     // נתיב אחד לכל סוג כביש — כדי שהאור לא יוכפל בצמתים
-    for (const [c, k] of [['lane', 0.5], ['street', 0.8], ['avenue', 1.1], ['highway', 1.25]]) {
+    for (const [c, k] of [['lane', 0.5], ['street', 0.8], ['avenue', 0.92], ['highway', 0.95]]) {
       const L = E.filter((r) => r.cls === c && hit(r.box, q)); if (!L.length) continue;
       g.lineCap = c === 'lane' ? 'butt' : 'round'; g.beginPath(); for (const r of L) path(g, r.e.pts, false);
-      for (const [w, a] of [[L[0].w + 14, 0.07], [Math.max(L[0].w, 1.6 / S.s), 0.27]]) { g.strokeStyle = `rgba(255,176,92,${a * k})`; g.lineWidth = w; g.stroke(); }
+      for (const [w, a] of [[L[0].w + 26, 0.05], [L[0].w + 12, 0.09], [Math.max(L[0].w, 1.7 / S.s), 0.36]]) { g.strokeStyle = `rgba(255,176,92,${a * k})`; g.lineWidth = w; g.stroke(); }
     }
-    if (!glowCv) { glowCv = makeCanvas(32, 32); const c = glowCv.getContext('2d'), gr = c.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,214,140,.42)'); gr.addColorStop(0.3, 'rgba(255,180,90,.17)'); gr.addColorStop(1, 'rgba(255,160,70,0)'); c.fillStyle = gr; c.fillRect(0, 0, 32, 32); }
-    if (S.s >= 0.5) for (const l of lamps) if (l[0] > q[0] - 14 && l[0] < q[2] + 14 && l[1] > q[1] - 14 && l[1] < q[3] + 14) g.drawImage(glowCv, l[0] - 12, l[1] - 12, 24, 24);
+    if (!glowCv) { glowCv = makeCanvas(32, 32); const c = glowCv.getContext('2d'), gr = c.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,222,150,.62)'); gr.addColorStop(0.3, 'rgba(255,184,96,.24)'); gr.addColorStop(1, 'rgba(255,160,70,0)'); c.fillStyle = gr; c.fillRect(0, 0, 32, 32); }
+    if (S.s >= 0.5) for (const l of lamps) if (l[0] > q[0] - 14 && l[0] < q[2] + 14 && l[1] > q[1] - 14 && l[1] < q[3] + 14) g.drawImage(glowCv, l[0] - 15, l[1] - 15, 30, 30);
     g.restore();
   }
 

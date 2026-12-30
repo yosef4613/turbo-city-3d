@@ -97,6 +97,17 @@ export function withChapters(base, ch = got, find = hooksFor) {
         for (let i = 0; i < l.length; i++) { const o = call(l[i], 'target', s, i, M, s, st, E); if (o === false) return null; if (o != null) return o; }
         return H.target ? H.target(M, s, st, E) : null;
       },
+      // help / guideAt (missions/guide.js): הרמז והמקום המדויק של עכשיו
+      help(M, s, st, E) {
+        const l = find(s.id);
+        for (let i = 0; i < l.length; i++) { const o = call(l[i], 'help', s, i, M, s, st, E); if (o) return o; }
+        return H.help ? H.help(M, s, st, E) : '';
+      },
+      guideAt(M, s, st, E) {
+        const l = find(s.id);
+        for (let i = 0; i < l.length; i++) { const o = call(l[i], 'guideAt', s, i, M, s, st, E); if (o != null) return o; }
+        return H.guideAt ? H.guideAt(M, s, st, E) : null;
+      },
       interact(M, s, st, E) {
         const l = find(s.id);
         for (let i = 0; i < l.length; i++) if (call(l[i], 'interact', s, i, M, s, st, E)) return true;

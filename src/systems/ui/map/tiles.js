@@ -1,13 +1,14 @@
 // המשבצות של המפה הצבעונית (r8-map), בחוט הראשי: מי צריך איזו משבצת, מה כבר מוכן, וציור הבסיס ממשבצות.
 // משמש את המפה המלאה, העיגול, הטלפון ומסך הרכב — דרך drawBaseSteps של mapdata.js (paintSteps כאן).
 //
-// רמות: L פיקסלים למטר — 1/8 (כל המפה, תמיד בזיכרון), 1/4, 1/2, 1, 2, 4. משבצת — T=384 פיקסלים, ועוד שוליים של 2.
-// זיכרון: התמונות המוכנות — עד CAP (24 מ"ב); הישנה ביותר יוצאת. 1/4 ו-1/2 (העיגול, מסך הרכב, והמפה בפתיחה) נשמרות גם
-//   דחוסות (WebP, כ-40 ק"ב כל אחת) — הפענוח מחוץ לחוט הראשי, ולכן בנסיעה לא מציירים שום דבר חדש.
+// רמות: L פיקסלים למטר — 1/16 (כל המפה, תמיד בזיכרון), ואז קפיצות של √2 מ-1/8 עד 4. משבצת — T=256 פיקסלים, ועוד שוליים של 2.
+// זיכרון: עד CAP (12 מ"ב) לכול יחד — התמונות המוכנות והדחוסות; הישנה ביותר יוצאת. 1/8, 1/4 ו-1/2 (העיגול, מסך הרכב,
+//   והכיסוי המיידי של המפה) נשמרות דחוסות (WebP) — הפענוח מחוץ לחוט הראשי, ולכן בנסיעה לא מציירים שום דבר חדש.
 // מתי מציירים: רק כשעומדים, בתפריט או כשהמפה פתוחה (idle). בנסיעה — רק מפענחים מה שכבר מוכן.
-const T = 384, G = 2, W = T + 2 * G, BYTES = W * W * 4;
-export const CAP = 24 * 1048576;
-const LEVELS = [0.125, 0.25, 0.5, 1, 2, 4];
+const T = 256, G = 2, W = T + 2 * G, BYTES = W * W * 4;
+export const CAP = 12 * 1048576;
+const BASE = 0.0625, KEEP = [0.125, 0.25, 0.5]; // BASE — כל המפה; KEEP — נשמרות דחוסות
+const LEVELS = [BASE, 0.125, 0.1768, 0.25, 0.3536, 0.5, 0.7071, 1, 1.4142, 2, 2.8284, 4];
 
 export function createTiles({ onTile, log = () => {} }) {
   let W0 = null, state = 'off', night = false, busy = null, clock = 0, rev = 0, seq = 0;
@@ -18,12 +19,12 @@ export function createTiles({ onTile, log = () => {} }) {
   // השטח שהמשבצות מכסות: גבולות העולם (mapdata.js · bounds) ועוד 900 מ' לפחות, מעוגל ל-1024 — אזור חדש בעולם מגדיל אותו לבד
   let area = [0, 0, 4000, 4000], reg = [-1024, -1024, 5120, 5120];
   const nx = (L) => Math.ceil(((reg[2] - reg[0]) * L) / T), nz = (L) => Math.ceil(((reg[3] - reg[1]) * L) / T);
-  let MAXT = 34; // כמה משבצות מותר למסך אחד: התקרה פחות "כל המפה" ושלוש לביטחון
+  let blobB = 0; // בתים של הדחוסות
+  const maxT = () => Math.floor((CAP - Math.max(blobB, 2.4e6)) / BYTES) - nx(BASE) * nz(BASE); // כמה משבצות מותר למסך אחד
 
   // ---- העברת הנתונים: בחלקים קטנים, חלק לפריים (העתקה של כל העולם בבת אחת — עשרות מ"ש) ----
   function start(world, looks, bounds) {
     if (bounds) { area = bounds; const f = (v) => Math.floor((v - 900) / 1024) * 1024, c = (v) => Math.ceil((v + 900) / 1024) * 1024; reg = [f(area[0]), f(area[1]), c(area[2]), c(area[3])]; }
-    MAXT = Math.floor(CAP / BYTES) - nx(0.125) * nz(0.125) - 3;
     if (state !== 'off' || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') { if (state === 'off') state = 'dead'; return state !== 'dead'; }
     try { W0 = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); } catch (e) { state = 'dead'; return false; }
     W0.onmessage = (e) => got(e.data);
@@ -48,19 +49,19 @@ export function createTiles({ onTile, log = () => {} }) {
     if (m.t === 'error') { log('המפה הצבעונית: ' + m.msg); S.errors++; if (m.key) { bad.add(m.key); want.delete(m.key); } if (m.id) { sprites.set('d' + m.id, null); sprites.set('n' + m.id, null); } busy = null; if (!m.key && !m.id) { state = 'dead'; onTile(); } return; }
     busy = null; want.delete(m.key);
     S.made++; S.ms += m.ms; S.max = Math.max(S.max, m.ms);
-    if (m.blob) blob.set(m.key, m.blob);
+    if (m.blob) { blobB += m.blob.size - (blob.has(m.key) ? blob.get(m.key).size : 0); blob.set(m.key, m.blob); }
     if (m.b) { put(m.key, m.b); onTile(); }
   }
   function put(k, b) {
     const old = bmp.get(k); if (old) old.b.close();
-    bmp.set(k, { b, t: ++clock, pin: k.startsWith(night ? 'n0.125' : 'd0.125') }); rev++;
-    while (bmp.size * BYTES > CAP) {
+    bmp.set(k, { b, t: ++clock, pin: k.startsWith((night ? 'n' : 'd') + BASE + ':') }); rev++;
+    while (bmp.size * BYTES + blobB > CAP) {
       let o = null, ot = Infinity;
       for (const [q, v] of bmp) if (!v.pin && v.t < ot) { ot = v.t; o = q; }
       if (!o) break;
       bmp.get(o).b.close(); bmp.delete(o); S.evicted++;
     }
-    S.peak = Math.max(S.peak, bmp.size * BYTES);
+    S.peak = Math.max(S.peak, bmp.size * BYTES + blobB);
   }
   const need = (k, L, i, j, n, pri) => { if (bmp.has(k) || bad.has(k)) return; const w = want.get(k); if (w) { w.pri = Math.min(w.pri, pri); w.seq = seq; } else want.set(k, { L, i, j, n, pri, seq, bmp: true }); };
 
@@ -69,11 +70,11 @@ export function createTiles({ onTile, log = () => {} }) {
     if (state === 'send') { if (idle || open) { for (let n = open ? 3 : 1; n > 0 && parts.length; n--) W0.postMessage(parts.shift()()); if (!parts.length) { parts = null; state = 'prep'; } } return; }
     if (state !== 'on') return;
     // מוכן דחוס — מפענחים (מחוץ לחוט הראשי), שניים במקביל
-    if (dec.size < 2) for (const k of want.keys()) {
+    if (dec.size < 4) for (const k of want.keys()) {
       if (!blob.has(k) || dec.has(k)) continue;
       dec.add(k);
-      createImageBitmap(blob.get(k)).then((b) => { dec.delete(k); want.delete(k); S.decoded++; put(k, b); onTile(); }, () => { dec.delete(k); blob.delete(k); });
-      if (dec.size >= 2) break;
+      createImageBitmap(blob.get(k)).then((b) => { dec.delete(k); want.delete(k); S.decoded++; put(k, b); onTile(); }, () => { dec.delete(k); blobB -= blob.get(k) ? blob.get(k).size : 0; blob.delete(k); });
+      if (dec.size >= 4) break;
     }
     if (busy || !(idle || open)) return;
     let best = null, bk = null;
@@ -81,7 +82,7 @@ export function createTiles({ onTile, log = () => {} }) {
     if (best && best.pri >= 5) { const s = nextSprite(); if (s) { busy = s; W0.postMessage(s); return; } }
     if (!best) { const s = nextSprite(); if (s) { busy = s; W0.postMessage(s); return; } best = nextBake(); if (!best) return; bk = best.k; }
     busy = best;
-    W0.postMessage({ t: 'tile', key: bk, L: best.L, i: best.i, j: best.j, T, G, night: best.n, bmp: !!best.bmp, blob: best.L === 0.25 || best.L === 0.5 });
+    W0.postMessage({ t: 'tile', key: bk, L: best.L, i: best.i, j: best.j, T, G, night: best.n, bmp: !!best.bmp, blob: KEEP.includes(best.L) });
   }
   const nextSprite = () => { for (const n of [night, !night]) for (const id of api.ids || []) if (!sprites.has((n ? 'n' : 'd') + id)) return { t: 'sprite', id, H: 132, night: n }; return null; };
   // ההכנה מראש: כל המפה ב-1/8, ואז 1/4 ו-1/2 — מהמקום של השחקן והחוצה; אחר כך השעה השנייה (יום/לילה)
@@ -89,27 +90,28 @@ export function createTiles({ onTile, log = () => {} }) {
   function nextBake() {
     if (!bakeQ) {
       bakeQ = [];
-      for (const n of [night, !night]) for (const L of [0.125, 0.25, 0.5]) {
+      for (const n of [night, !night]) for (const L of [BASE, ...KEEP]) {
         const q = [];
-        for (let i = 0; i < nx(L); i++) for (let j = 0; j < nz(L); j++) { const x = reg[0] + ((i + 0.5) * T) / L, z = reg[1] + ((j + 0.5) * T) / L, r = T / 2 / L; if (L > 0.125 && (x + r < area[0] - 260 || z + r < area[1] - 120 || x - r > area[2] + 260 || z - r > area[3] + 160)) continue; q.push({ k: key(L, i, j, n), L, i, j, n, pri: 90, d: Math.hypot(x - bakeAt[0], z - bakeAt[1]), bmp: L === 0.125 && n === night }); }
+        for (let i = 0; i < nx(L); i++) for (let j = 0; j < nz(L); j++) { const x = reg[0] + ((i + 0.5) * T) / L, z = reg[1] + ((j + 0.5) * T) / L, r = T / 2 / L; if (L > BASE && (x + r < area[0] - 380 || z + r < area[1] - 380 || x - r > area[2] + 380 || z - r > area[3] + 380)) continue; q.push({ k: key(L, i, j, n), L, i, j, n, pri: 90, d: Math.hypot(x - bakeAt[0], z - bakeAt[1]), bmp: L === BASE && n === night }); }
         q.sort((a, b) => a.d - b.d); bakeQ.push(...q);
       }
     }
-    while (bakeQ.length) { const q = bakeQ.shift(); if (blob.has(q.k) || (q.L === 0.125 && (!q.bmp || bmp.has(q.k))) || bad.has(q.k)) continue; return q; }
+    while (bakeQ.length) { const q = bakeQ.shift(); if (blob.has(q.k) || (q.L === BASE && (!q.bmp || bmp.has(q.k))) || bad.has(q.k)) continue; return q; }
     return null;
   }
   function setNight(n) {
     n = !!n; if (n === night) return;
     night = n; rev++;
     for (const v of bmp.values()) v.pin = false;
-    for (const [k, v] of bmp) if (k.startsWith((n ? 'n' : 'd') + '0.125')) v.pin = true;
+    for (const [k, v] of bmp) if (k.startsWith((n ? 'n' : 'd') + BASE + ':')) v.pin = true;
     want.clear(); bakeQ = null;
   }
 
   // ---- הציור ----
   const pickL = (s, w, h) => { // הרמה שהכי קרובה לגודל שרואים; מסך ענק — יורדים רמה, שהכול ייכנס לתקרה
-    let i = 0; while (i < LEVELS.length - 1 && s / LEVELS[i] > 1.62) i++;
-    for (; i > 0; i--) { const t = (T * s) / LEVELS[i]; if ((Math.ceil(w / t) + 1) * (Math.ceil(h / t) + 1) <= MAXT) break; }
+    let i = 0; while (i < LEVELS.length - 1 && s / LEVELS[i] > 1.2) i++;
+    const m = maxT();
+    for (; i > 0; i--) { const t = (T * s) / LEVELS[i]; if ((Math.ceil(w / t) + 1) * (Math.ceil(h / t) + 1) <= m) break; }
     return LEVELS[i];
   };
   const vis = (cam, L, pad = 0) => { const r = (Math.hypot(cam.w, cam.h) / 2) / cam.s, hw = cam.rot ? r : cam.w / 2 / cam.s, hh = cam.rot ? r : cam.h / 2 / cam.s, c = T / L, f = (v, o) => Math.floor((v - o) / c), k = (v, n) => Math.max(0, Math.min(n - 1, v)); const mx = cam.x + (cam.w / 2 - cam.cx) / cam.s, mz = cam.z + (cam.h / 2 - cam.cy) / cam.s; return [k(f(mx - hw - pad, reg[0]), nx(L)), k(f(mz - hh - pad, reg[1]), nz(L)), k(f(mx + hw + pad, reg[0]), nx(L)), k(f(mz + hh + pad, reg[1]), nz(L))]; };
@@ -122,9 +124,16 @@ export function createTiles({ onTile, log = () => {} }) {
     for (let i = a; i <= c; i++) for (let j = b; j <= d; j++) { const k = key(L, i, j, n), e = bmp.get(k); if (e) { e.t = ++clock; k0++; } else { miss++; need(k, L, i, j, n, 1 + Math.hypot(i - mx, j - mz) * 0.1); } }
     if (o.ahead) { const [a2, b2, c2, d2] = vis(cam, L, o.ahead); for (let i = a2; i <= c2; i++) for (let j = b2; j <= d2; j++) { const k = key(L, i, j, n), e = bmp.get(k); if (e) e.t = ++clock; else need(k, L, i, j, n, 4); } }
     cam.miss = miss;
+    // חסרות: קודם כיסוי מיידי מהרמה הדחוסה הקרובה מלמטה (פענוח של כמה מ"ש), ואז החדות
+    if (miss) for (let q = KEEP.length - 1; q >= 0; q--) {
+      if (KEEP[q] >= L) continue;
+      const [e, f, u, v] = vis(cam, KEEP[q]); if ((u - e + 1) * (v - f + 1) > 12) continue;
+      for (let i = e; i <= u; i++) for (let j = f; j <= v; j++) { const k = key(KEEP[q], i, j, n); if (blob.has(k)) need(k, KEEP[q], i, j, n, 0.5); }
+      break;
+    }
     g.save();
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = n ? '#071340' : '#174586'; g.fillRect(0, 0, cam.w, cam.h);
+    g.fillStyle = n ? '#0b2358' : '#174586'; g.fillRect(0, 0, cam.w, cam.h);
     g.translate(cam.cx, cam.cy); if (cam.rot) g.rotate(cam.rot); g.scale(cam.s, cam.s); g.translate(-cam.x, -cam.z);
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'medium';
     let cnt = 0;
@@ -141,16 +150,16 @@ export function createTiles({ onTile, log = () => {} }) {
     g.restore();
     return k0;
   }
-  const whole = () => { for (let i = 0; i < nx(0.125); i++) for (let j = 0; j < nz(0.125); j++) if (!bmp.has(key(0.125, i, j, night))) return false; return true; };
+  const whole = () => { for (let i = 0; i < nx(BASE); i++) for (let j = 0; j < nz(BASE); j++) if (!bmp.has(key(BASE, i, j, night))) return false; return true; };
   const api = {
     ids: [],
     start, pump, setNight, paintSteps,
     get night() { return night; }, get rev() { return rev; }, get state() { return state; },
-    /** אפשר לצייר ממשבצות: כל המפה ב-1/8 כבר כאן */
+    /** אפשר לצייר ממשבצות: כל המפה ב-1/16 כבר כאן */
     get usable() { return state === 'on' && whole(); },
     near(x, z) { bakeAt = [x, z]; }, // מאיפה להתחיל להכין
     sprite: (id) => sprites.get((night ? 'n' : 'd') + id) || null,
-    stats: () => ({ state, night, tiles: bmp.size, mb: +((bmp.size * BYTES) / 1048576).toFixed(1), peakMb: +(S.peak / 1048576).toFixed(1), blobs: blob.size, blobMb: +([...blob.values()].reduce((a, b) => a + b.size, 0) / 1048576).toFixed(2), want: want.size, left: bakeQ ? bakeQ.length : -1, made: S.made, decoded: S.decoded, avgMs: Math.round(S.ms / Math.max(1, S.made)), maxMs: Math.round(S.max), prepMs: S.prepMs, errors: S.errors, evicted: S.evicted, sprites: [...sprites.values()].filter(Boolean).length }),
+    stats: () => ({ state, night, tiles: bmp.size, mb: +((bmp.size * BYTES + blobB) / 1048576).toFixed(1), peakMb: +(S.peak / 1048576).toFixed(1), blobs: blob.size, blobMb: +(blobB / 1048576).toFixed(2), want: want.size, left: bakeQ ? bakeQ.length : -1, made: S.made, decoded: S.decoded, avgMs: Math.round(S.ms / Math.max(1, S.made)), maxMs: Math.round(S.max), prepMs: S.prepMs, errors: S.errors, evicted: S.evicted, sprites: [...sprites.values()].filter(Boolean).length }),
     dispose() { if (W0) W0.terminate(); W0 = null; state = 'dead'; for (const v of bmp.values()) v.b.close(); bmp.clear(); blob.clear(); },
   };
   return api;

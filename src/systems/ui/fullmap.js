@@ -10,7 +10,7 @@ import { drawBase, drawRoute, toScreen, toWorld } from './mapdata.js';
 import { createPlaceList } from './placelist.js';
 import { gpsTargetOf } from './destinations.js';
 
-const FAR_S = 0.5, NEAR_S = 1.15;
+const FAR_S = 0.5, NEAR_S = 1.15, DOOR_FULL = 2.4; // DOOR_FULL — מכאן כל חנות עם סמל משלה
 const DOOR_S = 0.9; // מהזום הזה — סמל דלת לכל מקום
 
 // איפה מחפשים מקום לשם של רובע: [חצאי רוחב, גבהי שורה] מהמרכז שלו והחוצה
@@ -81,13 +81,14 @@ export function createFullMap(U) {
     const li = (sw, text) => h('div', { class: 'li' }, sw, h('span', { text }));
     const disc = (icon, tone) => {
       const col = tok['ui-tone-' + tone] || tok['tc-mut'];
-      const s = h('span', { class: 'sw2', style: { background: rgba(tok['tc-bg'], 0.9), boxShadow: 'inset 0 0 0 1.5px ' + col } });
+      const s = h('span', { class: 'sw2', style: U.colorMap ? { background: '#14202e', boxShadow: '0 0 0 1.5px #ffffff' } : { background: rgba(tok['tc-bg'], 0.9), boxShadow: 'inset 0 0 0 1.5px ' + col } });
       s.append(iconEl(icon, 14, col, 'ico', 2.2));
       return s;
     };
     const line = (col) => h('span', { class: 'ln', style: { background: col } });
     legend.replaceChildren(...[
-      h('h4', { text: 'מקרא' }),
+      h('button', { class: 'lg-h tc-interactive', 'aria-expanded': String(!V.legendOff), title: V.legendOff ? 'פתיחת המקרא' : 'קיפול המקרא', on: { click: () => { V.legendOff = !V.legendOff; buildLegend(); V.pan = null; V.dirty = true; } } }, h('span', { text: 'מקרא' }), h('i', { text: V.legendOff ? '▾' : '▴' })),
+      ...(V.legendOff ? [] : [
       li(disc('home', 'green'), 'הבית שלי'),
       li(disc('wrench', 'gold'), 'המוסך של טורבו'),
       li(disc('fuel', 'gold'), 'תחנת דלק'),
@@ -98,12 +99,15 @@ export function createFullMap(U) {
       li(disc('fish', 'teal'), 'דיג'),
       li(disc('flag', 'red'), 'מסלול המירוצים'),
       li(disc('door', 'green'), 'נכנסים פנימה (מקרוב)'),
+      U.colorMap ? li(h('span', { class: 'sw2' }, h('span', { style: { width: '9px', height: '9px', borderRadius: '50%', background: tok['ui-tone-pink'], boxShadow: '0 0 0 1.5px #ffffff' } })), 'חנות (מעבר עכבר — השם)') : null,
       h('hr'),
       li(line(U.colorMap ? '#ffcf4d' : U.pal.r_highway), 'כביש הטבעת'),
       U.colorMap ? null : li(line(U.pal.r_avenue), 'שדרה'),
       U.colorMap ? null : li(line(U.pal.r_street), 'רחוב'),
       li(line(U.pal.gps), 'מסלול ה-GPS'),
       li(line(U.pal.gpsMission), 'מסלול המשימה'),
+      U.colorMap ? h('div', { class: 'lg-g' }, ...(U.tiles && U.tiles.night ? [['#2c4a3c', 'דשא'], ['#1c55a0', 'ים'], ['#5d5a68', 'שדות'], ['#ffc67d', 'רחוב מואר']] : [['#9fd05c', 'דשא'], ['#2f9fc8', 'מים'], ['#ecca62', 'שדות'], ['#6b9a45', 'יער'], ['#f3e0ae', 'חול']]).map(([c, t]) => h('span', {}, h('i', { style: { background: c } }), t))) : null,
+      ]),
     ].filter(Boolean));
   }
 
@@ -159,9 +163,10 @@ export function createFullMap(U) {
     cv.setPointerCapture?.(e.pointerId);
     root.classList.remove('kb');
   });
+  cv.addEventListener('pointerleave', () => { if (V.mouse) { V.mouse = null; V.dirty = true; } });
   cv.addEventListener('pointermove', (e) => {
-    if (!drag) return;
     const [x, y] = localXY(e);
+    if (!drag) { const o = V.mouse && hotAt(V.mouse[0], V.mouse[1]), n = hotAt(x, y); V.mouse = [x, y]; if ((o && o.q) !== (n && n.q)) { cv.style.cursor = n ? 'pointer' : ''; V.dirty = true; } return; }
     drag.moved = Math.max(drag.moved, Math.hypot(x - drag.x, y - drag.y));
     if (drag.moved > 4) {
       cv.classList.add('drag');
@@ -188,10 +193,12 @@ export function createFullMap(U) {
       const [tx, ty] = toScreen(c, tgt.x, tgt.z);
       if (Math.hypot(tx - sx, ty - sy) < 18) { U.setGps(null, { user: true }); pick = null; list.mark(); V.dirty = true; return; }
     }
-    // לחיצה על סמל דלת — היעד הוא הדלת עצמה
+    // לחיצה על סמל דלת — היעד הוא הדלת עצמה; על "8 חנויות" — מתקרבים אליהן
     if (doorsShown()) {
-      let best = null, bd = 13;
-      for (const r of doors) { const [x, y] = toScreen(c, r.x, r.z); const d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = r; } }
+      const o = hotAt(sx, sy);
+      if (o && o.q.many) { const f = { x: V.x, z: V.z, s: V.s }; V.s = Math.min(3.2, V.s * 2); V.x = o.q.x + covered() / 2 / V.s; V.z = o.q.z; clampView(); const t = { x: V.x, z: V.z, s: V.s }; if (!U.test) { Object.assign(V, f); V.anim = { from: f, to: t, t0: performance.now() }; } V.mouse = null; V.dirty = true; return; }
+      let best = null, bd = o ? 13 : 9;
+      for (const r of o ? o.q.l : doors) { const [x, y] = toScreen(c, r.x, r.z); const d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = r; } }
       if (best) { U.setGps(gpsTargetOf(U, best), { user: true, label: best.name }); pick = best; list.reveal(best); V.dirty = true; return; }
     }
     const [wx, wz] = toWorld(c, sx, sy);
@@ -290,7 +297,7 @@ export function createFullMap(U) {
     figureNames(g, F, taken);
     for (const [p, x, y, R] of shown) if (V.s > 0.42 ? p.icon || V.s > 0.8 : figs && p.big) poiName(g, x, y, p, R, taken);
     if (V.s > 0.9) for (const [q, x, y] of st) nameBeside(g, q.name, x, y, 9, 12, taken);
-    drawDoors(g, c);
+    drawDoors(g, c, taken);
     // סמנים
     for (const m of V.marks) {
       const [x, y] = toScreen(c, m.x, m.z);
@@ -323,7 +330,7 @@ export function createFullMap(U) {
       g.strokeStyle = tok['tc-blue']; g.lineWidth = 2; g.stroke(); }
       g.restore();
     }
-    drawPick(g, c);
+    drawPick(g, c); drawHover(g);
     V.drawMs = performance.now() - td;
   }
 
@@ -332,7 +339,7 @@ export function createFullMap(U) {
   const free = (taken, a) => { if (hits(taken, a)) return false; taken.push(a); return true; };
   // הפאנלים שמכסים את המפה — שם לא כותבים שמות (נמדד פעם אחת בפתיחה ובשינוי גודל)
   function panels() {
-    if (!V.pan) { const b = root.getBoundingClientRect(), k = b.width ? V.w / b.width : 1; V.pan = [list.el, legend, infoEl, ...ui.querySelectorAll('.title, .keys, .zoom')].map((e) => e.getBoundingClientRect()).filter((q) => q.width).map((q) => [(q.left - b.left) * k, (q.top - b.top) * k, (q.right - b.left) * k, (q.bottom - b.top) * k]); }
+    if (!V.pan) { const b = root.getBoundingClientRect(), k = b.width ? V.w / b.width : 1; V.pan = [list.el, legend, infoEl, ...ui.querySelectorAll('.title, .keys, .zoom'), ...document.querySelectorAll('.tcui .helpl .kbar')].map((e) => e.getBoundingClientRect()).filter((q) => q.width).map((q) => [(q.left - b.left) * k - 4, (q.top - b.top) * k - 4, (q.right - b.left) * k + 4, (q.bottom - b.top) * k + 4]); const O = 1e5; V.pan.push([-O, -O, 4, O], [V.w - 4, -O, O, O], [-O, -O, O, 4], [-O, V.h - 4, O, O]); } // וגם שפת המסך: שם לא נחתך
     return V.pan.slice();
   }
   function label(g, s, x, y, px, col = '#ffffff', w = 700) {
@@ -380,7 +387,7 @@ export function createFullMap(U) {
   // שמות הרחובות לאורך הכביש — רק מקרוב, כל שם פעם אחת באזור
   function streetNames(g, c, M) {
     if (V.s < NEAR_S) return;
-    const used = [], px = clamp(9 + V.s * 2.2, 12, 15);
+    const used = [], pan = panels(), px = clamp(9 + V.s * 2.2, 12, 15);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const e of M.edges) {
       if (!e.name || !e.pts || e.cls === 'dirt') continue;
@@ -389,45 +396,76 @@ export function createFullMap(U) {
       g.font = `700 ${px}px ${tok['tc-font']}`;
       const p0 = e.pts[0], p1 = e.pts[e.pts.length - 1];
       if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) * V.s < g.measureText(e.name).width * 0.9) continue; // הרחוב קצר מהשם
+      { const w = (g.measureText(e.name).width / 2) * 0.9; if (hits(pan, [x - w, y - 12, x + w, y + 12])) continue; }
       used.push([e.name, x, y]);
       let t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (t > Math.PI / 2) t -= Math.PI; if (t < -Math.PI / 2) t += Math.PI;
       g.save(); g.translate(x, y); g.rotate(t); label(g, e.name, 0, 0, px, '#ffffff', 700); g.restore();
     }
   }
 
-  // סמל דלת קטן לכל מקום שנכנסים אליו (בזום קרוב, או במתג "רק מקומות שנכנסים אליהם")
-  function drawDoors(g, c) {
+  // ===== הדלתות =====
+  // מבנה שנכנסים אליו — עיגול קטן עם דלת. חנות — נקודה עדינה; כמה חנויות צפופות — תווית אחת ("8 חנויות", לחיצה מקרבת).
+  // בזום מלא (DOOR_FULL) — כל חנות עם סמל דלת. מעבר עכבר — השמות. הקיבוץ לפי רשת בעולם, כך שהוא לא קופץ בגרירה.
+  let groups = { key: '', list: [] };
+  function doorGroups() {
+    const full = V.s >= DOOR_FULL, cell = full ? 0 : 2 ** Math.ceil(Math.log2(74 / V.s)), key = cell + ':' + doors.length + ':' + (doors[0] ? doors[0].id : '');
+    if (groups.key === key) return groups.list;
+    const by = new Map(), out = [];
+    for (const p of doors) {
+      if (p.src !== 'shop' || !cell) { out.push({ x: p.x, z: p.z, l: [p], shop: p.src === 'shop' }); continue; }
+      const k = Math.floor(p.x / cell) + ':' + Math.floor(p.z / cell); let q = by.get(k); if (!q) by.set(k, (q = [])); q.push(p);
+    }
+    for (const l of by.values()) {
+      if (l.length < 3) for (const p of l) out.push({ x: p.x, z: p.z, l: [p], shop: true });
+      else out.push({ x: l.reduce((a, p) => a + p.x, 0) / l.length, z: l.reduce((a, p) => a + p.z, 0) / l.length, l, shop: true, many: true });
+    }
+    groups = { key, list: out };
+    return out;
+  }
+  let hot = []; // מה שמצויר עכשיו ואפשר להצביע עליו: { x, y, hw, hh, q }
+  function drawDoors(g, c, taken) {
+    hot = [];
     if (!doorsShown()) return;
-    const small = V.s < 0.6, r = small ? 4.5 : 8, names = list.only && V.s >= 0.42, used = [];
-    // המבנים אחרונים — מעל ריבועי החנויות
-    for (const p of [...doors].sort((a, b) => (a.src !== 'shop') - (b.src !== 'shop'))) {
-      const [x, y] = toScreen(c, p.x, p.z);
-      if (x < -20 || y < -20 || x > V.w + 20 || y > V.h + 20) continue;
-      const col = tok['ui-tone-' + p.tone] || tok['tc-mut'];
-      // בזום רחוק עם המתג: למבנה — עיגול עם הסמל שלו, לחנות — ריבוע קטן
-      if (small && p.src !== 'shop') {
-        g.fillStyle = rgba(tok['tc-bg'], 0.95); g.strokeStyle = col; g.lineWidth = 2;
-        g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.fill(); g.stroke();
-        drawIcon(g, p.icon, x - 6, y - 6, 12, col, 2.2);
-        continue;
-      }
-      g.fillStyle = rgba(tok['tc-bg'], 0.94);
-      g.strokeStyle = col;
-      g.lineWidth = 1.5;
-      g.beginPath(); g.roundRect(x - r, y - r, 2 * r, 2 * r, small ? 2 : 4); g.fill(); g.stroke();
-      if (small) continue;
-      drawIcon(g, 'door', x - 6, y - 6, 12, col, 2.2);
-      // שם — רק למבנים (לא לכל חנות), ורק אם יש מקום
-      if (names && p.src !== 'shop' && !used.some((q) => Math.abs(q[0] - x) < 110 && Math.abs(q[1] - y) < 15)) {
-        used.push([x, y]);
-        g.font = `600 12px ${tok['tc-font']}`;
-        g.textAlign = 'right'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-        g.lineWidth = 4; g.strokeStyle = 'rgba(5,10,16,.85)';
-        g.strokeText(p.name, x - r - 5, y);
-        g.fillStyle = tok['tc-ink'];
-        g.fillText(p.name, x - r - 5, y);
+    const names = list.only && V.s >= 0.42, L = [];
+    for (const q of doorGroups()) { const [x, y] = toScreen(c, q.x, q.z); if (x > -20 && y > -20 && x < V.w + 20 && y < V.h + 20) L.push([q, x, y]); }
+    L.sort((a, b) => !!b[0].shop - !!a[0].shop || !!a[0].many - !!b[0].many); // המבנים אחרונים — מעל החנויות
+    g.textBaseline = 'middle';
+    for (const [q, x, y] of L) {
+      const p = q.l[0], col = tok['ui-tone-' + p.tone] || tok['tc-mut'];
+      if (q.many) {
+        const t = q.l.length + ' חנויות'; g.font = `700 11.5px ${tok['tc-font']}`;
+        const w = g.measureText(t).width / 2 + 7, long = !hits(taken, [x - w, y - 9, x + w, y + 9]), hw = long ? w : 10;
+        taken.push([x - hw, y - 9, x + hw, y + 9]);
+        g.fillStyle = 'rgba(16,28,44,.78)'; g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 1;
+        g.beginPath(); g.roundRect(x - hw, y - 9, 2 * hw, 18, 9); g.fill(); g.stroke();
+        g.textAlign = 'center'; g.fillStyle = '#ffffff'; g.fillText(long ? t : String(q.l.length), x, y + 0.5);
+        hot.push({ x, y, hw, hh: 9, q });
+      } else if (q.shop && V.s < DOOR_FULL) {
+        g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, 3.9, 0, Math.PI * 2); g.fill();
+        g.fillStyle = col; g.beginPath(); g.arc(x, y, 2.7, 0, Math.PI * 2); g.fill();
+        hot.push({ x, y, hw: 6, hh: 6, q });
+      } else {
+        const r = q.shop ? 6 : 8;
+        g.fillStyle = 'rgba(16,28,44,.9)'; g.strokeStyle = q.shop ? 'rgba(255,255,255,.7)' : '#ffffff'; g.lineWidth = q.shop ? 1 : 1.5;
+        g.beginPath(); if (q.shop) g.roundRect(x - r, y - r, 2 * r, 2 * r, 3.5); else g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
+        drawIcon(g, V.s < DOOR_S && !q.shop ? p.icon : 'door', x - r * 0.72, y - r * 0.72, r * 1.44, col, 2.3);
+        if (names && !q.shop) nameBeside(g, p.name, x, y, r + 5, 12, taken);
+        hot.push({ x, y, hw: r + 1, hh: r + 1, q });
       }
     }
+  }
+  const hotAt = (x, y) => { for (let i = hot.length - 1; i >= 0; i--) { const h0 = hot[i]; if (Math.abs(x - h0.x) <= h0.hw && Math.abs(y - h0.y) <= h0.hh) return h0; } return null; };
+  // מעבר עכבר: השמות של מה שמתחת לסמן
+  function drawHover(g) {
+    const o = V.mouse && !drag && hotAt(V.mouse[0], V.mouse[1]);
+    if (!o) return;
+    const N = [...new Set(o.q.l.map((p) => p.name))], rows = N.slice(0, 7); if (N.length > 7) rows.push('ועוד ' + (N.length - 7));
+    g.save(); g.direction = 'rtl'; g.font = `600 13px ${tok['tc-font']}`;
+    const w = Math.max(...rows.map((t) => g.measureText(t).width)) + 22, hh = rows.length * 19 + 10, x = clamp(o.x - w / 2, 6, V.w - w - 6), y = o.y - o.hh - hh - 8 > 6 ? o.y - o.hh - hh - 8 : o.y + o.hh + 8;
+    g.fillStyle = 'rgba(12,22,36,.95)'; g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; g.beginPath(); g.roundRect(x, y, w, hh, 8); g.fill(); g.stroke();
+    g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';
+    rows.forEach((t, i) => g.fillText(t, x + w - 11, y + 15 + i * 19));
+    g.restore();
   }
 
   // המקום שנבחר: טבעות, ושם בתווית

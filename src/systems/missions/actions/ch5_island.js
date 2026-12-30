@@ -908,12 +908,13 @@ function clinicStage(k) {
       return true;
     },
     target() {
+      if (st.phase === 'land') return { x: PIER.x, z: PIER.z, radius: 3, label: 'המזח' };
       if (st.phase === 'take') { if (atBoat()) return null; const v = V.get(vid), q = dist(v, PIER) < 16 ? PIER : v; return { x: q.x, z: q.z, radius: 2.5, label: 'הסירה' }; }
       if (st.phase === 'carry') { const f = cl.at(-2.6, -3.9); return { x: f.x, z: f.z, radius: 1.6, label: 'המרפאה' }; }
       return null;
     },
     objective() {
-      if (st.phase === 'land') return 'רד למזח (E)';
+      if (st.phase === 'land') return 'רד מהסירה אל המזח (E)';
       if (st.phase === 'take') return atBoat() ? 'F — קח את הצידנית מהסירה' : 'חזור אל הסירה — הצידנית שם';
       if (st.phase === 'carry') return 'רוץ אל המרפאה — הבית עם החלון המואר';
       return /rivi|over/.test(st.phase) ? 'הקשב לריבי בטלפון' : 'מסור את התרופות לרופא';

@@ -53,12 +53,12 @@ const cdp = await page.context().newCDPSession(page);
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 const open = await ev(() => { const t0 = performance.now(); __TC3D.api('ui').openMap(); const a = performance.now() - t0; __TC3D.step(1); const s = __TC3D.api('ui').mapTiles(); return { open: Math.round(a), draw: s.drawMs, miss: s.miss }; });
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-ok('המפה נפתחת בתוך חצי שנייה במעבד איטי פי 4', open.open + open.draw < 500, JSON.stringify(open));
+ok('המפה נפתחת עד 0.3 שנייה במעבד איטי פי 4', open.open + open.draw < 300, JSON.stringify(open));
 q = await until((s) => s.miss === 0);
 ok('כל המשבצות של המסך הגיעו', q.miss === 0);
 for (const [x, z, s] of [[2000, 2000, 0.17], [2100, 1750, 0.75], [1420, 2150, 1.7], [2150, 1880, 3.2], [900, 1300, 1.1], [3400, 600, 2.2]]) { await ev((v) => __TC3D.api('ui').mapView(...v), [x, z, s]); q = await until((r) => r.miss === 0); if (q.miss) break; }
 ok('שש תצוגות, שלוש רמות זום — מלאות', q.miss === 0, q.miss);
-ok('זיכרון המשבצות עד 24 מ"ב', q.peakMb <= 24, q.peakMb + ' מ"ב');
+ok('זיכרון המשבצות עד 12 מ"ב', q.peakMb <= 12, q.peakMb + ' מ"ב');
 
 // הצבעים: ים כחול, דשא ירוק, נהר
 const sea = await pix(150, 2900), grass = await pix(2300, 700), river = await pix(2300, 2230);
