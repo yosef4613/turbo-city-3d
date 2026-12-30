@@ -178,7 +178,8 @@ try {
   const cars0 = await ev(() => window.__TC3D.api('economy').ownedVehicles().length);
   await click('.st-item');
   ok('שורת רכב — אל המוסך', (await app()) === 'garage', String(await app()));
-  await click('.gr-row.car:not(.own):not(.locked)'); await click('[data-id="pv_buy"]');
+  await click('[data-id="g_dealer"]'); if (!(await ev(() => window.__TC3D.state().ui.hall))) await ev(() => window.__TC3D.api('ui').carHall({})); // הקנייה במסך הרכבים
+  await click('.ch-card:not(.own):not(.lock):not(.poor)'); await click('.ch-buy'); await key('KeyE');
   ok('קנינו רכב', (await ev(() => window.__TC3D.api('economy').ownedVehicles().length)) === cars0 + 1);
   const toasts2 = await ev(() => window.__toasts.filter((t) => t.includes('הדברים שלי')).length);
   ok('ההודעה הגיעה פעם אחת בלבד', toasts2 === 1, String(toasts2));
