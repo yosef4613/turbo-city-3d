@@ -188,8 +188,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
   const pref = (q) => (ground && ground.job && ground.job.prefer(q) ? 1 : 0);
   const pickDep = () => planes.filter((q) => q.phase === 'parked' && !q.depPending && q.t > 180 && (!ground || ground.ready(q))).sort((a, b) => pref(b) - pref(a) || b.t - a.t)[0];
   function schedule() {
-    if (hold) { nextSlot = Math.max(nextSlot, simT + 140); return; }
     if (atc) { nextSlot += 1 / 60; return; } // משמרת במגדל — השחקן קובע
+    if (hold) { nextSlot = Math.max(nextSlot, simT + 140); return; }
     if (ground && nextKind === 'dep' && !preCand && simT >= nextSlot - LEAD.dep - TUG_LEAD) {
       const c = pickDep(); if (c) { preCand = c; ground.requestPush(c); }
     }
@@ -554,7 +554,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
     }
   }
   return {
-    update, frame, runwayHold, atc: atcApi,
+    update, frame, atc: atcApi, runwayHold,
     planes: () => planes.map((p) => ({ id: p.id, type: p.type, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vyw, vz: p.vz, phase: p.phase })),
     snapshot: () => ({
       t: r1(simT), next: r1(nextSlot), nextKind,

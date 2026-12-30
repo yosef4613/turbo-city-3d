@@ -352,7 +352,7 @@ export function createFleet(E) {
     v = Math.min(v, sh.cap);
     sh.v += Math.max(-1.1 * dt, Math.min(acc * dt, v - sh.v));
     if (sh.v < 0.02) sh.v = v > 0.02 ? 0.02 : 0;
-    const k = yieldK(sh, sh.v, dt); if (k < 1) sh.v = Math.min(sh.v, v * k);
+    const k = yieldK(sh, v, dt); /* לפי המהירות הרצויה ולא הנוכחית — אחרת המרחק לעצירה מתקצר ככל שמאטים, והיא זוחלת אל הסירה */ if (k < 1) sh.v = Math.min(sh.v, v * k);
     sh.vs = sh.v; sh.s += sh.v * dt;
   }
   // לפני הפתח: אם הגשר (עוד או כבר) לא פתוח — מאטים ועוצרים בקו ההמתנה
