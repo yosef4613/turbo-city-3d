@@ -32,6 +32,17 @@ function rep(src, find, by) {
   return src.replace(find, by);
 }
 
+// הטקסט הערוך נשמר: כל רכב חדש מביא ארבעה חומרים חדשים, ו-three קורא ל-onBeforeCompile של כל אחד גם כשהתוכנית כבר קיימת. קודם כל אחד
+// חיפש והחליף מחדש כתריסר מקומות בשיידר של עשרות ק"ב, בפריים שבו הרכב מופיע. מדים (uniforms) — לכל חומר משלו, בכל קריאה
+const EDITED = new Map();
+const edited = (id, uniforms, edit) => (sh) => {
+  uniforms(sh);
+  const k = id + VQ, v = sh.vertexShader, f = sh.fragmentShader, e = EDITED.get(k);
+  if (e && e.v === v && e.f === f) { sh.vertexShader = e.V; sh.fragmentShader = e.F; return; }
+  edit(sh);
+  EDITED.set(k, { v, f, V: sh.vertexShader, F: sh.fragmentShader });
+};
+
 // ---------- GLSL משותף ----------
 // גיבוב בלי sin (יציב בכל ה-GPU), רעש ערך, כיוון/צבע השמש בעולם, דגימת מפת הסביבה בחספוס נתון,
 // והסביבה העירונית של ההחזרה (tcCity).
@@ -252,6 +263,7 @@ uniform vec4 uGap[${GAP_S + GAP_T}];
 uniform vec2 uGapN;
 uniform vec4 uArch[4];
 uniform vec4 uLook;
+uniform vec4 uRoof;
 uniform vec4 uLivB[3];
 uniform vec4 uLivC[3];
 uniform float uFlake;
@@ -334,7 +346,7 @@ float tcWrap( vec4 b, float m, vec3 p, float sd, float px, vec3 base, inout vec3
 `;
 // תחילת main: צבע הבסיס, לכלוך, מכות ושריטות, שרוף, ומרווחי הפאנלים (כיסוי + שיפוע השפה)
 const PAINT_BASE = /* glsl */`
-	vec4 diffuseColor = vec4( mix( vPaint.rgb, diffuse, vPaint.a ), opacity );
+	vec4 diffuseColor = vec4( mix( vPaint.rgb, uRoof.w > 0.0 ? mix( diffuse, uRoof.rgb, smoothstep( uRoof.w - 0.006, uRoof.w + 0.006, vOP.y ) ) : diffuse, vPaint.a ), opacity );
 	float tcPx = max( length( fwidth( vOP ) ), 1e-5 );
 	// פסי צבע של רכבי שירות (trim.js liveryBands): מוחלקים לפי גודל הפיקסל
 	if ( uLivC[ 0 ].w >= 0.0 && vPaint.a > 0.5 ) {
@@ -553,6 +565,7 @@ function setBands(U, bands) {
 export function tuneLook(st, type, { paint, glass, lights }) {
   const lk = lookOf(type), w = st && wrapBands(st, lk), q = st && LAMP_LOOK[st.lamps];
   setBands(paint.userData.U, w || (lk && lk.bands));
+  { const u = paint.userData.U.uRoof.value; if (st && st.roofC) { const c = new THREE.Color(st.roofC); u.set(c.r, c.g, c.b, ((lk && lk.H) || 1.4) * 0.87); } else u.w = 0; }
   glass.userData.U.uTint.value = st && st.tint ? [0, 0.42, 0.72, 0.93][st.tint] : 0;
   const U = lights.userData.U;
   U.uLC.value[LG.head].set(q ? q.lc : LIGHT_COLORS[LG.head]).multiplyScalar(3.2);
@@ -588,6 +601,7 @@ export function paintMaterial(color, env, type) {
     uGap: { value: gap }, uGapN: { value: new THREE.Vector2(ns, nt) }, uArch: { value: arch },
     uLook: { value: new THREE.Vector4(lk ? lk.gc || 0.18 : 0.2, lk ? lk.belt || 0.9 : 0.9, lk ? lk.H || 1.4 : 1.4, lk ? 1 : 0) },
     uLivB: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uLivC: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, -1)) },
+    uRoof: { value: new THREE.Vector4(0, 0, 0, 0) }, // r5-careers: גג בצבע אחר (vehicles.setStyle)
     uFlake: { value: P.f }, uFlop: { value: Math.min(0.9, P.m * 1.45) },
   };
   setBands(U, lk && lk.bands);
@@ -595,8 +609,7 @@ export function paintMaterial(color, env, type) {
   m.userData.seat = lk && lk.seat ? lk.seat : null;
   m.userData.type = type; // look.js: רמת הביניים לפי הדגם
   m.onBeforeRender = (r, scene, camera, g, obj) => vehicleHook(m, scene, camera, obj);
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U, SH);
+  m.onBeforeCompile = edited('paint', (sh) => Object.assign(sh.uniforms, U, SH), (sh) => {
     let vs = sh.vertexShader;
     vs = rep(vs, '#include <beginnormal_vertex>', DOOR_N);
     vs = rep(vs, '#include <begin_vertex>', PAINT_VS_BEGIN);
@@ -613,7 +626,7 @@ export function paintMaterial(color, env, type) {
     fs = rep(fs, '#include <aomap_fragment>', '#include <aomap_fragment>' + PAINT_AO);
     fs = rep(fs, '#include <opaque_fragment>', PAINT_GAP_OUT + '#include <opaque_fragment>');
     sh.fragmentShader = `#define TC_VQ ${VQ}\n` + PAINT_FS_PARS + fs;
-  };
+  });
   m.customProgramCacheKey = () => 'tc3d-paint-q' + VQ;
   track(paintAll, m);
   return m;
@@ -663,8 +676,7 @@ export function glassMaterial(env) {
   m.userData.tcRole = 'glass';
   const U = { uDoor: { value: new THREE.Vector4(0, 0, 0, 0) }, uTint: { value: 0 } };
   m.userData.U = U;
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U, SH);
+  m.onBeforeCompile = edited('glass', (sh) => Object.assign(sh.uniforms, U, SH), (sh) => {
     let vs = sh.vertexShader;
     vs = rep(vs, '#include <beginnormal_vertex>', DOOR_N);
     vs = rep(vs, '#include <begin_vertex>', '#include <begin_vertex>' + DOOR_P + '\n vTint = aTint; vON = normal; vGZ = position.z;');
@@ -676,7 +688,7 @@ export function glassMaterial(env) {
     fs = rep(fs, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + GLASS_ENV);
     fs = rep(fs, '#include <opaque_fragment>', GLASS_OUT + '#include <opaque_fragment>');
     sh.fragmentShader = `#define TC_VQ ${VQ}\n` + GLASS_FS_PARS + fs;
-  };
+  });
   m.customProgramCacheKey = () => 'tc3d-glass-q' + VQ;
   track(glassAll, m);
   return m;
@@ -736,8 +748,7 @@ const DETAIL_ENV = /* glsl */`
 `;
 function makeDetail(env, crank) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMap: env || null });
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, SH, { uCrank: crank });
+  m.onBeforeCompile = edited('detail', (sh) => Object.assign(sh.uniforms, SH, { uCrank: crank }), (sh) => {
     sh.vertexShader = `#define TC_VQ ${VQ}\n` + DETAIL_VS_PARS + rep(rep(sh.vertexShader, '#include <beginnormal_vertex>', '#include <beginnormal_vertex>' + CRANK_N), '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = aGrp;' + CRANK_P);
     let fs = sh.fragmentShader;
     fs = parsAt(fs, TC_DIRECT);
@@ -746,7 +757,7 @@ function makeDetail(env, crank) {
     fs = rep(fs, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = tcMet;');
     fs = rep(fs, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + DETAIL_ENV);
     sh.fragmentShader = `#define TC_VQ ${VQ}\n` + DETAIL_FS_PARS + fs;
-  };
+  });
   m.customProgramCacheKey = () => 'tc3d-detail-q' + VQ;
   m.userData.tcRole = 'detail';
   return m;
@@ -910,8 +921,7 @@ export function lightMaterial(env, plateSeed) {
   m.userData.U = { uL: { value: L }, uLC: { value: LC }, uPlateTex: { value: plateAtlas() }, uPlate: { value: new THREE.Vector4(cell.x, cell.y, PLATE_CELL.x, PLATE_CELL.y) }, uLens: { value: new THREE.Vector3(1, 1, 1) } };
   m.userData.plateSeed = plateSeed;
   m.userData.tcRole = 'lights';
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, m.userData.U, SH);
+  m.onBeforeCompile = edited('lights', (sh) => Object.assign(sh.uniforms, m.userData.U, SH), (sh) => {
     sh.vertexShader = `#define TC_VQ ${VQ}\n` + LIGHT_VS_PARS + rep(sh.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = aGrp; vPUv = uv; vOP = position; vON = normal;');
     let fs = sh.fragmentShader;
     fs = parsAt(fs, TC_DIRECT);
@@ -923,7 +933,7 @@ export function lightMaterial(env, plateSeed) {
     fs = rep(fs, '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n #ifdef USE_CLEARCOAT\n material.clearcoat *= tcCcA;\n #endif');
     fs = rep(fs, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + LIGHT_ENV);
     sh.fragmentShader = `#define TC_VQ ${VQ}\n` + LIGHT_FS_PARS + fs;
-  };
+  });
   m.customProgramCacheKey = () => 'tc3d-lights-q' + VQ;
   track(lightsAll, m);
   return m;

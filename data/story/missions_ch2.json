@@ -474,6 +474,12 @@
      "type": "wheelchair",
      "hint": "הכנס את מנשה למיון",
      "who": "menashe",
+     "ride": [
+      {
+       "char": "menashe",
+       "seat": "front"
+      }
+     ],
      "mode": "out",
      "at": {
       "x": 2667.5,
@@ -716,7 +722,11 @@
         "look": "yosef",
         "stay": true
        }
-      ]
+      ],
+      "open": {
+       "shot": "wide",
+       "sec": 1.8
+      }
      },
      "lines": [
       {
@@ -724,7 +734,8 @@
        "char": "shabtai",
        "text": "בלמים חדשים. אירוני, נכון? צריך לנסוע מהר כדי להביא משהו שעוזר לעצור.",
        "act": {
-        "gesture": "shrug"
+        "gesture": "shrug",
+        "shot": "close"
        }
       }
      ],
@@ -764,9 +775,14 @@
      "done": "השדרוג הותקן: מנוע ובלמים",
      "lines": [
       {
+       "id": "m08.19",
+       "char": "shabtai",
+       "text": "בורג שלוש, מומנט ארבעים."
+      },
+      {
        "id": "m08.07",
        "char": "shabtai",
-       "text": "בורג שלוש, מומנט ארבעים. לא ארבעים ואחד. ארבעים."
+       "text": "לא ארבעים ואחד. ארבעים."
       },
       {
        "id": "m08.08",
@@ -1178,20 +1194,7 @@
      "type": "talk",
      "hint": "שאל את מנשה על המפה",
      "kind": "scene",
-     "scene": {
-      "cast": [
-       {
-        "char": "menashe",
-        "look": "yosef",
-        "stay": true
-       },
-       {
-        "char": "shmuel",
-        "look": "menashe",
-        "stay": true
-       }
-      ]
-     },
+     "npc": false,
      "lines": [
       {
        "id": "m10.06",

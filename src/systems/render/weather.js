@@ -3,6 +3,7 @@
 // המצב והרטיבות מתקדמים בצעדי הסימולציה (update — דטרמיניסטי: מערכות אחרות קוראות wetness לאחיזה).
 // לוח אוטומטי (כשלא במצב בדיקה): משבצות של 3 שעות משחק לפי הזרע — מעובד מ-quarry/world/weather.js.
 import * as THREE from 'three';
+import { dryNear, dryAt, DRY_EDGES, DRY_MAX } from '../../shared/dry.js';
 import { seasonAt, dayHash } from '../../shared/season.js';
 
 // snow (r8-seasons) — שלג קל בעיר: רק מהלוח האוטומטי, בבוקר חורפי, לעתים רחוקות
@@ -124,12 +125,25 @@ uniform highp sampler2D uLampTex;
 uniform vec4 uLampGrid;
 uniform vec3 uLampCol[4];
 uniform float uLampSlots;
+uniform vec3 uDry[${DRY_EDGES * DRY_MAX}]; // הגגות הקרובים (shared/dry.js): נורמל החוצה ומרחק לכל צלע
+uniform vec4 uDryY; // רצפה ותקרה של כל אחד (0,0 — אין)
 uniform float uFlake; // 0 גשם … 1 כל הטיפות הן פתיתי שלג
 uniform vec3 uOffS;
 uniform vec4 uGlass; // השמשה (מבט הנהג): כמה (0..1), מקום המגב 0..1, מחזור המגב 0..1, tan של חצי הזווית לגובה
 varying vec2 vQ;
 varying vec4 vC;
 varying vec3 vS;
+// מתחת לגג — אין טיפה
+bool tcDry( vec3 w ) {
+	for ( int k = 0; k < ${DRY_MAX}; k ++ ) {
+		vec2 yy = k == 0 ? uDryY.xy : uDryY.zw;
+		if ( w.y <= yy.x || w.y >= yy.y ) continue;
+		float m = -1e6;
+		for ( int i = 0; i < ${DRY_EDGES}; i ++ ) { vec3 e = uDry[ k * ${DRY_EDGES} + i ]; m = max( m, dot( e.xy, w.xz ) - e.z ); }
+		if ( m < 0.0 ) return true;
+	}
+	return false;
+}
 // האור של הפנסים על טיפה: עמוד אור מתחת לראש הפנס (מעליו — כלום)
 vec3 tcLamps( vec3 w ) {
 	vec3 acc = vec3( 0.0 );
@@ -245,6 +259,7 @@ void main() {
 	vec3 e = abs( rel ) / ( box * 0.5 );
 	float edge = 1.0 - smoothstep( 0.72, 1.0, max( e.x, max( e.y, e.z ) ) );
 	rel += mid;
+	if ( tcDry( rel ) ) return;
 	if ( flake ) {
 		// ---- פתית: מרחף לצדדים, עגול ורך; רחוק — לפחות שני פיקסלים ----
 		float ph = aA.w * 91.0 + aB.y * 47.0;
@@ -384,6 +399,7 @@ export function createRain(count = 3000, splashes = 200) {
     uFlake: { value: 0 }, uOffS: V3(), uGlass: { value: new THREE.Vector4(0, 0, 0, 0.6) },
     uLampTex: { value: null }, uLampGrid: { value: new THREE.Vector4(0, 0, 1 / 16, 0) },
     uLampCol: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, uLampSlots: { value: 0 },
+    uDry: { value: Array.from({ length: DRY_EDGES * DRY_MAX }, () => new THREE.Vector3()) }, uDryY: { value: new THREE.Vector4() },
   };
   const mat = new THREE.ShaderMaterial({
     name: 'TcRain', uniforms, vertexShader: RAIN_VERT, fragmentShader: RAIN_FRAG,
@@ -400,9 +416,21 @@ export function createRain(count = 3000, splashes = 200) {
   const cen = new THREE.Vector3(1e9, 0, 0);
   const wrap = (v) => v - Math.floor(v / WRAP) * WRAP;
   const R = Math.random; // קישוט בלבד (frame) — לא נוגע בסימולציה
+  const dry = [];
+  let dry0 = null, dry1 = null;
+  function roofs(p) {
+    dryNear(p.x, p.z, dry);
+    const a = dry[0] || null, b = dry[1] || null;
+    if (a === dry0 && b === dry1) return;
+    dry0 = a; dry1 = b;
+    uniforms.uDryY.value.set(a ? a.y0 : 0, a ? a.y1 : 0, b ? b.y0 : 0, b ? b.y1 : 0);
+    for (let k = 0; k < dry.length; k++) for (let i = 0; i < DRY_EDGES; i++) uniforms.uDry.value[k * DRY_EDGES + i].fromArray(dry[k].E, i * 3);
+  }
   function place(i, now, ground, cam, yaw, fresh) {
     const a = yaw + (R() + R() - 1) * 1.05, r = SPLASH.r0 + (SPLASH.r1 - SPLASH.r0) * Math.pow(R(), 0.75);
-    const x = cam.x + vel.x * 0.2 + Math.sin(a) * r, z = cam.z + vel.z * 0.2 + Math.cos(a) * r, y = ground(x, z);
+    const x = cam.x + vel.x * 0.2 + Math.sin(a) * r, z = cam.z + vel.z * 0.2 + Math.cos(a) * r;
+    let y = ground(x, z);
+    if (y != null && dry.length && dryAt(x, y + 0.1, z, dry)) y = null; // רצפה מתחת לגג
     const o = i * 4, life = B[o + 2];
     A[o] = x; A[o + 2] = z;
     A[o + 1] = y == null ? -1e4 : y + 0.1;
@@ -434,6 +462,7 @@ export function createRain(count = 3000, splashes = 200) {
     if (GL.x > 0) { wipe = (wipe + dt / (amount > 1.1 ? 1.15 : 1.7)) % 1; GL.z = wipe; GL.y = 0.5 - 0.5 * Math.cos(wipe * Math.PI * 2); GL.w = Math.tan((camera.fov * Math.PI) / 360); }
     U.uCam.value.copy(p);
     U.uAmount.value = amount;
+    roofs(p);
     if (!ground || !splashes || p.y - camGround > SPLASH.high) return;
     const yaw = Math.atan2(fwd.x, fwd.z), far2 = (SPLASH.r1 + 14) ** 2, all = cen.distanceToSquared(p) > 400;
     let ch = false;

@@ -49,9 +49,11 @@ export function buildHuman(look, opts) {
 // אותה בנייה בחלקים קטנים (yield כל ~1–4 מ"ש): לקהל שנבנה ברקע. הערך המוחזר — הדמות.
 // for (const g = buildHumanSteps(look); !(r = g.next()).done;) … ; דמות שננטשה באמצע לא משאירה כלום על הכרטיס
 // opts.geos — הרשתות כבר נבנו ב-Worker (core/interior_jobs.js 'npc.geo'); opts.facePx — גם פיקסלי הפנים ('npc.all')
-export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], geos = null, facePx = null, name = 'npc-' + (lookIn.id || 'char') } = {}) {
+// opts.late — הדמות חוזרת מיד, מוכנה לתנועה ולמיקום, בלי גוף; fill({geos, facePx}) מלביש אותה כשהרשתות מגיעות מה-Worker (npc/pool.js)
+export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], geos = null, facePx = null, late = false, name = 'npc-' + (lookIn.id || 'char') } = {}) {
   const L = normLook(lookIn);
   const F = faceOf(L);
+  if (late) geos = lods.map(emptyGeo);
   if (!geos) { geos = []; for (const lod of lods) { geos.push(yield* buildGeometry(L, F, QUALITY[lod])); yield; } }
   const bones = {};
   for (const n of ALL_BONES) { const b = new THREE.Bone(); b.name = n; bones[n] = b; }
@@ -61,8 +63,10 @@ export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], geos = null, face
     else bones[n].position.set(j[0], j[1], j[2]);
   }
   bones.root.add(bones.shade);
-  const pv = geos[0].pivots, hj = JOINT.head;
-  for (const n of FACE_BONES) { const p = pv[n] || HEAD_O; bones[n].position.set(p[0] - hj[0], p[1] - hj[1], p[2] - hj[2]); bones.head.add(bones[n]); }
+  const hj = JOINT.head;
+  const placeFace = (pv) => { for (const n of FACE_BONES) { const p = pv[n] || HEAD_O; bones[n].position.set(p[0] - hj[0], p[1] - hj[1], p[2] - hj[2]); } };
+  placeFace(geos[0].pivots);
+  for (const n of FACE_BONES) bones.head.add(bones[n]);
   for (const sd of ['L', 'R']) {
     const wj = JOINT['hand' + sd], sx = sd === 'L' ? 1 : -1; // הציר מחושב לשמאל; ימין — שיקוף
     const at = (n) => { const p = HAND_PIV[n]; return [p[0] * sx, p[1], p[2]]; };
@@ -75,7 +79,7 @@ export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], geos = null, face
   bones.root.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton(ALL_BONES.map((n) => bones[n]));
   const S = QUALITY[lods[0]].S;
-  const face = yield* headTextureSteps(F, S, facePx);
+  let face = late ? null : yield* headTextureSteps(F, S, facePx);
   const material = takeMaterial(face);
   const root = new THREE.Group();
   root.name = name;
@@ -88,11 +92,13 @@ export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], geos = null, face
     mesh.name = name + '-lod' + lods[i];
     mesh.bind(skeleton, bind);
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.3); // רק לסדר הציור. בלי זה three מחשב אותו בפריים הראשון, קודקוד־קודקוד דרך השלד
     mesh.visible = i === 0;
     root.add(mesh);
     return mesh;
   });
-  let lod = 0, dead = false;
+  let lod = 0, dead = false, bare = late;
+  if (late) for (const m of meshes) m.visible = false;
   const rig = faceRig(bones);
   return {
     root, bones, skeleton, lods: meshes, material, materials: [material], single: true,
@@ -101,17 +107,32 @@ export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], geos = null, face
     points: { eye: [0, HEAD_O[1] + 0.0005, -0.09], headTop: [0, geos[0].headTop, 0], mouth: [0, 1.608, -0.1] },
     props: {},
     get lod() { return lod; },
-    setLod(i) { lod = Math.max(0, Math.min(meshes.length - 1, i | 0)); for (let n = 0; n < meshes.length; n++) meshes[n].visible = n === lod; },
+    setLod(i) { lod = Math.max(0, Math.min(meshes.length - 1, i | 0)); for (let n = 0; n < meshes.length; n++) meshes[n].visible = !bare && n === lod; },
+    get bare() { return bare; },
+    // מה שהגיע מה-Worker נכנס לדמות שכבר עומדת וזזה. עצמות הפנים עוברות למקומן, והמנוחה שלהן בשלד — איתן (במנוחה אין סיבובים: רק הזזה)
+    fill(all) {
+      if (dead || !bare) return;
+      const it = headTextureSteps(F, S, all.facePx || null); let r; do r = it.next(); while (!r.done);
+      face = r.value; material.map = face;
+      all.geos.forEach((g, i) => { const old = geos[i]; geos[i] = g; meshes[i].geometry = g.geometry; old.geometry.dispose(); this.triangles[i] = g.geometry.index.count / 3; this.parts[i] = g.parts; });
+      const pv = geos[0].pivots;
+      placeFace(pv); rig.rebase();
+      for (const n of FACE_BONES) { const p = pv[n] || HEAD_O; skeleton.boneInverses[skeleton.bones.indexOf(bones[n])].makeTranslation(-p[0], -p[1], -p[2]); }
+      this.points.headTop[1] = geos[0].headTop;
+      bare = false; this.setLod(lod);
+    },
     ...rig,
     dispose() {
       if (dead) return;
       dead = true;
       for (const g of geos) g.geometry.dispose();
       skeleton.dispose(); root.removeFromParent();
-      giveMaterial(material); releaseHeadTexture(face);
+      giveMaterial(material); if (face) releaseHeadTexture(face);
     },
   };
 }
+
+const emptyGeo = () => { const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute([], 3)); geometry.setIndex([]); return { geometry, pivots: {}, headTop: 1.8, parts: [] }; };
 
 // רק הרשתות (קוד טהור, רץ גם ב-Worker)
 export function buildHumanGeometry(look = {}, lods = [0, 1]) {
@@ -127,8 +148,9 @@ export function buildHumanFace(look = {}, lods = [0, 1]) {
 
 // הפעלת עצמות הפנים והאצבעות (בלי הקצאות)
 export function faceRig(b) {
-  const rest = b.brow.position.y;
+  let rest = b.brow.position.y;
   const api = {
+    rebase() { rest = b.brow.position.y; }, // עצמות הפנים זזו למקומן (fill)
     // צל המגע מתחת לנעליים: 1 עומד על הקרקע … 0 באוויר / יושב ברכב
     setShade(k) { b.shade.scale.setScalar(k > 0.02 ? k : 0.0001); },
     // פה: 0 סגור … 1 פתוח

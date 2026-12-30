@@ -171,8 +171,8 @@ void main() {
 	float level = mix( uSeaY, uRiverY, river );
 	// חוף חולי: החול מתחיל במדרגה של ~1.8 מ' מעל הים — בעשרת המטרים האחרונים פני המים עולים עם המדרון (הגל מטפס על
 	// החול), ושם קו המים הוא הגלישה שבשיידר הפיקסלים ולא חיתוך ישר עם הקרקע. רק מקרוב, שם הרשת צפופה מספיק
-	float lift = m.a * ( 1.0 - river ) * ( 1.0 - smoothstep( 1.0, 11.0, shore ) ) * ( 1.0 - smoothstep( 80.0, 160.0, dist ) );
-	level += lift * 1.64;
+	float lift = min( 1.0, m.a * 2.0 ) * ( 1.0 - river ) * ( 1.0 - smoothstep( 1.0, 11.0, shore ) ) * ( 1.0 - smoothstep( 80.0, 160.0, dist ) );
+	level += lift * mix( 0.45, 1.64, clamp( m.a * 2.0 - 1.0, 0.0, 1.0 ) ); // חול בלי מדרגה (אי הדקל): עלייה קטנה, אחרת המים מכסים את החוף ואת תחילת המזחים
 	float amp = uWaveGain * mix( 0.4, 1.0, smoothstep( 0.5, 7.0, depth ) ) * ( 1.0 - 0.92 * river ) * ( 1.0 - smoothstep( 140.0, 420.0, dist ) ) * smoothstep( -4.0, 6.0, shore ) * ( 1.0 - 0.85 * lift );
 	vec3 disp = vec3( 0.0 );
 	vec3 nrm = vec3( 0.0, 1.0, 0.0 );
@@ -326,7 +326,7 @@ void main() {
 	vec4 m = inside ? texture2D( uMask, uv ) : vec4( p.x < 60.0 ? 1.0 : 0.0, 0.0, 1.0, 0.0 );
 	float s = ( m.r - 0.5 ) * 64.0; // מרחק חתום מקו המים (מ')
 	if ( s < -4.5 ) discard;
-	float river = m.g, sandy = m.a * ( 1.0 - m.g );
+	float river = m.g, sandy = min( 1.0, m.a * 2.0 ) * ( 1.0 - m.g );
 	float depth = m.b * m.b * 22.0;
 
 	vec3 toCam = cameraPosition - vWorld;

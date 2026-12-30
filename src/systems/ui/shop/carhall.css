@@ -57,6 +57,15 @@
 .carhall .ch-stat .bar u, .carhall .cmp u { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-inline-start: -1px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 2px #0f1b27; }
 .carhall .cmp u { position: static; display: inline-block; height: 15px; margin: 0 2px 0 8px; vertical-align: -2px; }
 .carhall .ch-stat .v { font-weight: 800; text-align: left; }
+.carhall .ch-stats.free .ch-stat { grid-template-columns: 82px 1fr 148px; }
+.carhall .ch-stat .t { font-weight: 800; white-space: nowrap; }
+.carhall .ch-looks { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.carhall .ch-looks .l { flex: 1; display: flex; align-items: center; gap: 9px; font-size: 18px; color: #c3d1db; }
+.carhall .ch-look { width: 44px; height: 44px; padding: 0; border: 2px solid rgba(255, 255, 255, 0.22); border-radius: 50%; cursor: pointer; }
+.carhall .ch-look.on { border-color: var(--tc-gold); box-shadow: 0 0 0 3px rgba(255, 214, 102, 0.35); }
+.carhall .ch-more { flex: none; display: flex; gap: 12px; margin: -8px 26px 20px; }
+.carhall .ch-act { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; border: 1px solid var(--ui-edge-hi); border-radius: 13px; background: var(--ui-hi); font-size: 19px; font-weight: 700; cursor: pointer; }
+.carhall .ch-act:hover { background: var(--ui-hi-2); }
 .carhall .ch-stat .d { font-size: max(16px, var(--tc-min)); font-weight: 700; color: var(--tc-mut); white-space: nowrap; }
 .carhall .ch-stat .d.up { color: #7fe0a0; }
 .carhall .ch-stat .d.dn { color: #ff9a8c; }

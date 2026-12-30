@@ -2,6 +2,7 @@
 // מבחוץ: רשת רחוקה אחת (עם העלייה), ורשת קרובה שנטענת אחרי העלייה — רק כשלא נוהגים. החצר, מדרגות החוץ והרחבה הן חלק מהעולם: הולכים בהן רגיל (field7.js).
 // מבפנים: ארבע דלתות (home.json · exits), כולן בהליכה בלי כפתור (core/walkdoor.js). הפנים עומד בדיוק במקומו בעולם, כך שיוצאים מכל דלת למקום שלה.
 // הקומה שבה נמצאים מצוירת, והשנייה — רק ליד המדרגות. הדלתות נפתחות לבד, הארונות והמגירות ב-E (interior7.js · createParts).
+import { plugTexture } from '../../../shared/plug_texture.js';
 import * as THREE from 'three';
 import { openPack } from './decode.js';
 import { extGeometry } from './exterior7.js';
@@ -153,7 +154,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     return v;
   }
   const drop = (v) => { v.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); v.tex.dispose(); v.lm.dispose(); v.wm.dispose(); v.parts.dispose(); };
-  function plug(v) { const u = N7.u, q = v.grid; u.uTx.value = v.tex; u.uMp.value = v.lm; u.uWl.value = v.wm; u.uWlR.value.set(16 / v.wm.image.width, 16 / v.wm.image.height); u.uPt.value = v.parts.tex; u.uMpR.value.set(q.x0, q.z0, 1 / (q.W * q.cell), 1 / (q.H * q.cell)); group.updateMatrixWorld(true); u.uInv.value.copy(group.matrixWorld).invert(); }
+  function plug(v) { const u = N7.u, q = v.grid; plugTexture(u.uTx, v.tex); plugTexture(u.uMp, v.lm); plugTexture(u.uWl, v.wm); u.uWlR.value.set(16 / v.wm.image.width, 16 / v.wm.image.height); u.uPt.value = v.parts.tex; u.uMpR.value.set(q.x0, q.z0, 1 / (q.W * q.cell), 1 / (q.H * q.cell)); group.updateMatrixWorld(true); u.uInv.value.copy(group.matrixWorld).invert(); }
 
   function enter(i = 0) {
     if (!group || inside || entering) return false;
@@ -231,7 +232,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     if (nearOn === 2) LOAD.approach(Math.max(0, d0 - 10));
     if (d0 > 45) { if (hintKey) hint('', null); for (const e of exits) { e.dIn.step(dt, null); if (e.lm) e.lm.set(e.dIn.amount); } if (call('player', 'mode') === 'drive') lastVeh = { x: p.x, z: p.z }; return; }
     const mode = call('player', 'mode');
-    if (mode === 'drive') { const id = call('player', 'vehicle'); if (id != null && inLot(p.x, p.z, 0.9)) { if (lastVeh) call('vehicles', 'teleport', id, { x: lastVeh.x, z: lastVeh.z, heading: p.heading }); } else lastVeh = { x: p.x, z: p.z }; }
+    if (mode === 'drive') { const id = call('player', 'vehicle'); const VA = api('vehicles').air; if (id != null && VA && VA.is && VA.is(id)) lastVeh = null; /* כלי טיס: הקירות נבדקים בטיסה עצמה */ else if (id != null && inLot(p.x, p.z, 0.9)) { if (lastVeh) call('vehicles', 'teleport', id, { x: lastVeh.x, z: lastVeh.z, heading: p.heading }); } else lastVeh = { x: p.x, z: p.z }; }
     else if (nearOn !== 2 && inLot(p.x, p.z, 0.1)) { const w = exits[0].stand; if (Math.hypot(p.x - w.x, p.z - w.z) > 0.6) call('player', 'teleport', pathStart ? pathStart.x : w.x, pathStart ? pathStart.z : w.z, p.heading); } // המפה עוד לא נטענה
     pose.x = p.x; pose.z = p.z; pose.y = p.y; pose.foot = mode === 'foot';
     for (const e of exits) { e.dIn.step(dt, pose); if (entering || inside) return; e.locked = !!e.dIn.locked; if (e.lm) e.lm.set(e.dIn.amount); }
