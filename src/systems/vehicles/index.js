@@ -860,6 +860,8 @@ export default function create() {
     },
     detachTow,
     object3d: (id) => (list.has(id) && list.get(id).vis ? list.get(id).vis.grp : null),
+    /** ענן עשן/קיטור אחד בעולם (הארובה של רכבת הקיטור): מקום, מהירות, וגוון 0..1 */
+    puff(x, y, z, vx, vy, vz, c = 0.9) { if (fx) fx.smoke.spawn({ x: x + (Math.random() - 0.5) * 0.3, y, z: z + (Math.random() - 0.5) * 0.3, vx: vx + (Math.random() - 0.5) * 0.7, vy: vy + Math.random() * 0.8, vz: vz + (Math.random() - 0.5) * 0.7, life: 0, max: 2.6 + Math.random() * 1.6, s0: 0.7, s1: 5.2, a0: 0.5, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.8, r: c, g: c, b: c * 1.02, seed: Math.random(), drag: 0.7, lift: 0.7 }); },
     telemetry(id) {
       const v = list.get(id);
       return v ? telInto(v, {}) : null;

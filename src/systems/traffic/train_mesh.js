@@ -170,8 +170,8 @@ export function createTrainAtlas(names, o = {}) {
   for (const p of o.paint || []) p(g, e);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const etex = new THREE.CanvasTexture(em); etex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: etex, emissive: 0xffffff, emissiveIntensity: 0.12, alphaTest: 0.45, vertexColors: true, roughness: 0.34, metalness: 0.16 });
-  return { mat, finish() { paintPalette(g, e); tex.needsUpdate = etex.needsUpdate = true; }, night(n) { mat.emissiveIntensity = n ? 1.05 : 0.12; }, dispose() { tex.dispose(); etex.dispose(); mat.dispose(); } };
+  const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: etex, emissive: 0xffffff, emissiveIntensity: 0.3, alphaTest: 0.45, vertexColors: true, roughness: 0.34, metalness: 0.16 });
+  return { mat, finish() { paintPalette(g, e); tex.needsUpdate = etex.needsUpdate = true; }, night(n) { mat.emissiveIntensity = n ? 1.05 : 0.3; }, dispose() { tex.dispose(); etex.dispose(); mat.dispose(); } };
 }
 
 // ---------- הרכבת העירונית: המידות, הצבעים והחרטום (הגאומטריה — train_car.js) ----------
@@ -217,78 +217,3 @@ export const URBAN = {
   units: (L, head, tail) => (head ? [[2.2, 3.0], [6.6, 2.4]] : tail ? [[-6.6, 2.4], [-2.2, 3.0]] : [[-4.9, 3.0], [4.9, 3.0]]), panto: (head) => head, pantoZ: -3.4,
 };
 export const buildTrainCar = (L, head, tail, doorZ, seed = 0) => buildCar(URBAN, L, head, tail, doorZ, seed);
-
-// ---------- רכבת המשא: קטר, קרון שטוח ומכולה (אותו אטלס ואותו חומר) ----------
-const bogie = (B, z, r, wb, n) => {
-  for (const s of [1, -1]) {
-    for (const w of [-wb / 2, wb / 2]) B.wheel(s, 0.86, r, z + w, r, n, '#59636A');
-    B.box(s * 0.98, r + 0.14, z, 0.16, 0.24, wb + 0.7, '#4b555c', { ao: 0.7 });
-    B.box(s * 1.02, r + 0.02, z, 0.18, 0.3, 0.5, '#30373d', { ao: 0.6 });
-  }
-};
-const C_BODY = '#E06A1F', C_CAB = '#EFEBDF', C_FRAME = '#343B41';
-export function buildLoco(L) {
-  const B = builder(), h = L / 2, cz = -h + 3.15, hz0 = cz + 1.5, hz1 = h - 0.9, hm = (hz0 + hz1) / 2, hl = hz1 - hz0;
-  B.box(0, 1.05, 0, 2.86, 0.42, L - 0.3, C_FRAME, { ao: 0.6 });
-  for (const s of [1, -1]) B.quad([s * 1.44, 0.98, -h + 0.2], [s * 1.44, 0.98, h - 0.2], [s * 1.44, 1.14, h - 0.2], [s * 1.44, 1.14, -h + 0.2], [s, 0, 0], '#F2C230');
-  // מכסה המנוע, הגג והארובות
-  for (const s of [1, -1]) B.quad([s * 1.02, 1.26, s > 0 ? hz1 : hz0], [s * 1.02, 1.26, s > 0 ? hz0 : hz1], [s * 0.98, 3.3, s > 0 ? hz0 : hz1], [s * 0.98, 3.3, s > 0 ? hz1 : hz0], [s, 0, 0], '#ffffff', [0.62, 0.62, 1, 1], UV.loco);
-  for (const s of [1, -1]) B.quad([s * 0.98, 3.3, hz0], [s * 0.98, 3.3, hz1], [s * 0.6, 3.56, hz1], [s * 0.6, 3.56, hz0], [s, 1, 0], C_BODY);
-  B.quad([-0.6, 3.56, hz0], [0.6, 3.56, hz0], [0.6, 3.56, hz1], [-0.6, 3.56, hz1], [0, 1, 0], '#B9541A');
-  B.quad([-1.02, 1.26, hz1], [1.02, 1.26, hz1], [0.98, 3.4, hz1], [-0.98, 3.4, hz1], [0, 0, 1], C_BODY, [0.6, 0.6, 1, 1]);
-  for (const z of [hm - 2.6, hm + 2.6]) B.box(0, 3.62, z, 1.1, 0.14, 1.7, '#8d969c', { top: UV.grill, ao: 0.6 });
-  for (const z of [hm - 0.4, hm + 0.3]) B.box(0, 3.72, z, 0.36, 0.34, 0.42, '#30363b', { ao: 0.6 });
-  // התא: דפנות בהירות, פס כתום, חלונות
-  B.box(0, 2.52, cz, 2.84, 2.52, 3.0, C_CAB, { tx: 0.1, tz: 0.08, ao: 0.68 });
-  B.box(0, 3.86, cz, 2.7, 0.16, 3.1, '#5a6369', { tx: 0.12, tz: 0.1 });
-  for (const s of [1, -1]) {
-    const x = s * 1.415;
-    B.quad([s * 1.425, 1.62, cz - 1.48], [s * 1.425, 1.62, cz + 1.48], [x, 1.95, cz + 1.48], [x, 1.95, cz - 1.48], [s, 0, 0], C_BODY);
-    for (const [a, b] of [[-1.25, -0.15], [0.1, 1.2]]) B.quad([s * 1.405, 2.5, cz + a], [s * 1.405, 2.5, cz + b], [s * 1.36, 3.4, cz + b], [s * 1.36, 3.4, cz + a], [s, 0, 0], '#5d7a8b', [0.35, 0.35, 1.1, 1.1]);
-    B.quad([s * 0.12, 2.62, cz - 1.485], [s * 1.2, 2.62, cz - 1.485], [s * 1.15, 3.42, cz - 1.45], [s * 0.12, 3.42, cz - 1.45], [0, 0, -1], '#5d7a8b', [0.35, 0.35, 1.1, 1.1]);
-  }
-  // האף הנמוך, פנסים, פסי אזהרה וידיות
-  B.box(0, 1.86, -h + 1.0, 2.0, 1.2, 1.36, C_BODY, { tx: 0.12, tz: 0.12, ao: 0.62 });
-  B.quad([1.42, 0.7, -h + 0.13], [-1.42, 0.7, -h + 0.13], [-1.42, 1.3, -h + 0.13], [1.42, 1.3, -h + 0.13], [0, 0, -1], '#ffffff', 1, UV.hazard);
-  B.quad([-1.42, 0.7, h - 0.13], [1.42, 0.7, h - 0.13], [1.42, 1.3, h - 0.13], [-1.42, 1.3, h - 0.13], [0, 0, 1], '#ffffff', 1, UV.hazard);
-  for (const s of [1, -1]) {
-    B.quad([s * 0.35, 1.6, -h + 0.29], [s * 0.75, 1.6, -h + 0.29], [s * 0.75, 1.82, -h + 0.32], [s * 0.35, 1.82, -h + 0.32], [0, 0, -1], '#ffffff', 1, UV.head);
-    B.quad([s * 0.08, 3.5, cz - 1.47], [s * 0.38, 3.5, cz - 1.47], [s * 0.38, 3.7, cz - 1.47], [s * 0.08, 3.7, cz - 1.47], [0, 0, -1], '#ffffff', 1, UV.head);
-    B.beam([s * 1.36, 2.2, hz0 + 0.1], [s * 1.36, 2.2, h - 0.35], 0.045, '#F2C230');
-    for (let k = 0; k <= 4; k++) { const z = hz0 + 0.15 + ((h - 0.5 - hz0 - 0.15) * k) / 4; B.beam([s * 1.36, 1.26, z], [s * 1.36, 2.2, z], 0.04, '#F2C230'); }
-  }
-  B.box(0, 0.62, 0, 2.3, 0.56, 4.4, '#454e55', { ao: 0.5, uv: UV.gear });
-  for (const z of [-h + 3.4, h - 3.4]) bogie(B, z, 0.5, 2.3, 9);
-  const F = builder(), LH = builder();
-  F.box(0, 1.05, 0, 2.86, 0.42, L - 0.3, C_FRAME, { ao: 0.6 });
-  F.box(0, 2.4, hm, 2.0, 2.3, hl, C_BODY, { tx: 0.2, ao: 0.6 }); F.box(0, 1.92, hm, 2.06, 0.2, hl, '#F2EFE6');
-  F.box(0, 2.52, cz, 2.84, 2.7, 3.0, C_CAB, { tx: 0.1, tz: 0.08, ao: 0.68 }); F.box(0, 1.78, cz, 2.86, 0.32, 3.02, C_BODY); F.box(0, 2.98, cz, 2.85, 0.8, 2.4, '#33444f', { tx: 0.04 }); F.box(0, 2.98, cz, 2.3, 0.8, 3.02, '#33444f', { tz: 0.03 });
-  F.box(0, 1.86, -h + 1.0, 2.0, 1.2, 1.36, C_BODY, { tx: 0.12, tz: 0.12, ao: 0.62 }); F.box(0, 0.62, 0, 2.3, 0.56, 4.4, '#343b41', { ao: 0.5 });
-  for (const z of [-h + 3.4, h - 3.4]) F.box(0, 0.5, z, 2.1, 0.9, 3.2, '#2b3136', { ao: 0.5 });
-  for (const s of [1, -1]) LH.quad([s * 0.35, 1.6, -h + 0.27], [s * 0.75, 1.6, -h + 0.27], [s * 0.75, 1.84, -h + 0.27], [s * 0.35, 1.84, -h + 0.27], [0, 0, -1], '#fffdf2');
-  return { geo: B.build(), far: [{ g: F.build() }, { g: LH.build(), glow: 1 }] };
-}
-// מכולה 12.19 מ' על ראש הקרון (y=1.33)
-function containerInto(B, col, simple) {
-  const x = 1.22, y0 = 1.33, y1 = 3.92, z = 6.095;
-  for (const s of [1, -1]) B.quad([s * x, y0, s * z], [s * x, y0, -s * z], [s * x, y1, -s * z], [s * x, y1, s * z], [s, 0, 0], col, simple ? [0.6, 0.6, 0.82, 0.82] : [0.72, 0.72, 1, 1], simple ? null : UV.cont);
-  B.quad([-x, y1, -z], [x, y1, -z], [x, y1, z], [-x, y1, z], [0, 1, 0], col, 0.95, simple ? null : UV.cont);
-  for (const s of [1, -1]) B.quad([-x, y0, s * z], [x, y0, s * z], [x, y1, s * z], [-x, y1, s * z], [0, 0, s], col, simple ? [0.55, 0.55, 0.8, 0.8] : [0.7, 0.7, 1, 1], simple ? null : UV.contDoor);
-}
-export function buildContainer(col) { const B = builder(); containerInto(B, col, false); return B.build(); }
-export function buildWagon(L, col) {
-  const mk = (simple, cont) => {
-    const B = builder();
-    B.box(0, 1.17, 0, 2.62, 0.3, L, '#7A4B33', { ao: 0.6 });
-    B.box(0, 0.85, 0, 1.5, 0.4, L - 3, '#30373d', { ao: 0.5 });
-    if (simple) for (const z of [-L / 2 + 2.2, L / 2 - 2.2]) B.box(0, 0.42, z, 2.0, 0.76, 2.5, '#2b3136', { ao: 0.5 });
-    else {
-      for (const s of [1, -1]) for (let k = 0; k < 6; k++) B.box(s * 1.32, 1.17, (k - 2.5) * 2.3, 0.06, 0.34, 0.1, '#C9A13A');
-      for (const e of [1, -1]) { B.box(0, 0.98, e * (L / 2 + 0.16), 0.36, 0.28, 0.42, '#4b555c'); B.quad([-1.3, 1.02, e * (L / 2 + 0.005)], [1.3, 1.02, e * (L / 2 + 0.005)], [1.3, 1.32, e * (L / 2 + 0.005)], [-1.3, 1.32, e * (L / 2 + 0.005)], [0, 0, e], '#ffffff', 1, UV.hazard); }
-      for (const z of [-L / 2 + 2.2, L / 2 - 2.2]) bogie(B, z, 0.44, 1.8, 7);
-    }
-    if (cont) containerInto(B, col, simple);
-    return B.build();
-  };
-  return { mk, full: () => [{ g: mk(true, true) }], empty: () => [{ g: mk(true, false) }] };
-}

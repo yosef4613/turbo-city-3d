@@ -131,7 +131,7 @@ export function buildCar(S, L, head, tail, doorZ, seed = 0) {
   }
   // ליד הדלתות: מוטות, ידית תקרה ולולאות אחיזה
   for (const d of doorZ) for (const e of [-1, 1]) for (const s of [-1, 1]) B.beam([s * 0.9, IN.floor, d + e * (dh + 0.02)], [s * 0.9, IN.ceil, d + e * (dh + 0.02)], 0.04, C.grab);
-  for (const s of [-1, 1]) { B.beam([s * 0.4, 2.98, z0 + 0.3], [s * 0.4, 2.98, z1 - 0.3], 0.035, C.grab); for (let z = z0 + 0.8; z < z1 - 0.5; z += 2.07) { B.beam([s * 0.4, 2.98, z], [s * 0.4, 2.8, z], 0.025, '#2b3136'); B.box(s * 0.4, 2.76, z, 0.025, 0.09, 0.13, '#eef1f2', { ao: 0.9 }); } }
+  for (const s of [-1, 1]) { B.beam([s * 0.4, 2.98, z0 + 0.3], [s * 0.4, 2.98, z1 - 0.3], 0.035, C.grab); for (let z = z0 + 0.8; z < z1 - 0.5; z += 2.07) { B.beam([s * 0.4, 2.98, z], [s * 0.4, 2.83, z], 0.014, '#2b3136'); B.box(s * 0.4, 2.8, z, 0.018, 0.05, 0.1, '#dfe4e6', { ao: 0.9 }); } }
   // הקצוות מבפנים: פתח מעבר לקרון הבא, או דלת התא של הנהג; מעליהם — מסך "התחנה הבאה"
   for (const [ze, open, n] of [[z0 + 0.05, !head, 1], [z1 - 0.05, !tail, -1]]) {
     const H = [0, 0, n], gw = 0.42, gy = 2.92;

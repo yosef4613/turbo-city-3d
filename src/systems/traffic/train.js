@@ -1,18 +1,26 @@
-// (r3-rail) הרכבות על המסילה החדשה (world.rail גרסה 2) — נקרא מ-transit.js.
-// · שתי רכבות של 3 קרונות, אחת בכל מסילה ובכל כיוון (נסיעה בימין): הגובה מהפרופיל (rail.y) — עולות על הגשרים ויורדות לשדה.
-// · מהירות לפי העקומות (תאוצה צדית ≤ 1.1 מ'/ש²) ובלימה רכה לכל תחנה; עוצרות בכל 8 התחנות (22 שנ').
-// · דלתות הזזה בצד הרציף נפתחות אחרי העצירה ונסגרות לפני היציאה.
-// · נוסעים (רק גברים, בחורים וילדים — מערכת הדמויות הקיימת, player/npc) יורדים מהרכבת והולכים ליציאה, ואחרים שחיכו
-//   על הרציף עולים — רק כשהשחקן קרוב (≤ 170 מ'), מתוך מאגר קטן של דמויות.
+// הרכבות על המסילה (world.rail גרסה 2) — נקרא מ-transit.js. r7-trains: כמה סוגי רכבות (train_fleet.js), ונוסעים בהן באמת (rail_walk.js).
+// · הגובה מהפרופיל (rail.y): עולות על הגשרים ויורדות לשדה. המהירות — לפי העקומות (תאוצה צדית ≤ 1.1 מ'/ש²) ולפי סוג הרכבת.
+// · כמה רכבות על אותה מסילה: כל אחת שומרת מרווח מזו שלפניה, ומחכה מחוץ לתחנה עד שהרציף מתפנה.
+// · דלתות ההזזה בצד הרציף נפתחות אחרי העצירה ונסגרות לפני היציאה; השחקן בפתח — הדלת מחכה לו.
+// · נוסעים (רק גברים, בחורים וילדים — player/npc) יורדים מהרכבת והולכים ליציאה, ואחרים שחיכו על הרציף עולים — רק כשהשחקן קרוב.
+// · השחקן על הרציף והרכבת הבאה עוד רחוקה: היא מתקרבת (מחוץ לטווח הראייה), כדי שלא יחכו יותר מכחצי דקה.
 import { flightView as FV } from '../../shared/flight_view.js';
 import * as THREE from 'three';
-import { createGB } from './geo.js';
 import { RAIL, railPath } from '../../shared/rail.js';
-import { DOOR_W, createTrainAtlas, buildTrainCar, prepSigns, setSigns, buildLoco, buildWagon } from './train_mesh.js';
+import { stationPlan, PLAT_UP, IN, OUT } from '../../shared/railstation.js';
+import { createTrainAtlas, DOOR_W } from './train_mesh.js';
+import { paint as paintIC } from './train_ic.js';
+import { paint as paintSteam } from './train_steam.js';
+import { paint as paintFreight, buildFreightLoco, buildFlat, buildTank } from './train_freight.js';
+import { KINDS, LINES, slotKind, buildConsist, setDoors, showSigns, spinWheels } from './train_fleet.js';
+import { createRailWalk } from './rail_walk.js';
+import { createRailBoard } from './rail_board.js';
+import { createRailSound } from './rail_sound.js';
 
 const STEP_S = 1 / 60;
-const PLAT_UP = 0.95;     // הרציף מעל ראש המסילה (כמו city/rail.js)
 const NEAR = 170;         // נוסעים — רק כשהשחקן קרוב לתחנה
+const SWAP_R = 620;       // החלפת רכבת / קירוב רכבת רחוקה — רק מעבר למרחק הזה מהשחקן
+const HEADWAY = 26;       // המרווח המזערי מהרכבת שלפניי
 // רק גברים, בחורים וילדים (לעולם לא אישה או בת מעל גיל 6) — כמו LOOKS ב-missions/jobs/fx.js
 const LOOKS = [
   { height: 1.76, age: 42, build: { width: 1.05, belly: 0.3 }, skin: '#c8956f', hair: { style: 'short', color: '#2b221b' }, beard: { style: 'short', color: '#2b221b' }, outfit: { top: 'shirt', shirt: '#9db7d6', main: '#3b4250', trousers: '#3b4250' }, accessories: ['kippah', 'watch'] },
@@ -23,113 +31,71 @@ const LOOKS = [
   { height: 1.3, age: 10, build: { width: 0.9 }, skin: '#d4a07a', hair: { style: 'short', color: '#2a1d14' }, outfit: { top: 'shirt', shirt: '#cfe3c4', main: '#3a3a44', trousers: '#3a3a44' }, accessories: ['kippah'] },
 ];
 
-export function createTrains({ ctx, cfg, world, group, farReg, stdMat }) {
-  const R = world.rail;
-  const P = railPath(R);
-  const TC = cfg.train || {};
-  const nCars = TC.cars || 3, cl = TC.carLen || 19.5, vmax = TC.speed || 17, dwellT = TC.dwell || 22;
-  const len = cl * nCars + (nCars - 1) * 0.8;
-  const stations = (R.stations || []).map((st) => ({ id: st.id, name: st.name, s: st.s, x: st.x, z: st.z, y: st.y, exit: st.exit || null })).sort((a, b) => a.s - b.s);
+export function createTrains({ ctx, cfg, world, group, farReg }) {
+  const R = world.rail, P = railPath(R), H = (x, z) => ctx.api('world').heightAt(x, z);
+  const short = (n) => n.replace(/^תחנת /, '').replace(' — ', ' · ');
+  const stations = (R.stations || []).map((st) => ({ id: st.id, name: st.name, short: short(st.name).replace(' · שדה התעופה', ''), s: st.s, x: st.x, z: st.z, y: st.y, exit: st.exit || null, plan: stationPlan(P, st, H) })).sort((a, b) => a.s - b.s);
   if (!stations.length) return null;
+  const NSt = stations.length;
 
-  // ---- מגבלת מהירות בעקומות (טבלה כל 4 מ'), עם בלימה מראש לכל כיוון ----
-  const DS = 4, NS = Math.ceil(P.L / DS);
-  const vCurve = new Float32Array(NS);
-  const a0 = {}, a1 = {};
+  // ---- מגבלת מהירות בעקומות (טבלה כל 4 מ'), עם בלימה מראש לכל כיוון, וזמן נסיעה מצטבר (ללוח הזמנים) ----
+  const DS = 4, NS = Math.ceil(P.L / DS), vCurve = new Float32Array(NS), a0 = {}, a1 = {};
   for (let k = 0; k < NS; k++) {
     P.at(k * DS - 8, a0); P.at(k * DS + 8, a1);
     const d = Math.abs(Math.atan2(a0.tx * a1.tz - a0.tz * a1.tx, a0.tx * a1.tx + a0.tz * a1.tz));
-    const rad = d > 1e-4 ? 16 / d : 1e9;
-    vCurve[k] = Math.min(vmax, Math.sqrt(1.1 * rad));
+    vCurve[k] = Math.sqrt(1.1 * (d > 1e-4 ? 16 / d : 1e9));
   }
-  const brake = (dirSign) => {
-    const v = Float32Array.from(vCurve);
-    for (let rep = 0; rep < 2; rep++) for (let i = 0; i < NS; i++) {
-      // לכיוון +: הנקודה שלפני (k) מוגבלת לפי הבאה (k+1)
-      const k = dirSign > 0 ? (NS - 1 - i) : i, nx = dirSign > 0 ? (k + 1) % NS : (k - 1 + NS) % NS;
-      v[k] = Math.min(v[k], Math.sqrt(v[nx] * v[nx] + 2 * 0.8 * DS));
-    }
-    return v;
-  };
-  const vLim = { 1: brake(1), [-1]: brake(-1) };
-  const limAt = (s, dir) => vLim[dir][((Math.round(P.wrap(s) / DS) % NS) + NS) % NS];
+  const lim = {};
+  for (const kind of Object.keys(KINDS)) for (const dir of [1, -1]) {
+    const v = new Float32Array(NS), t = new Float32Array(NS + 1); for (let k = 0; k < NS; k++) v[k] = Math.min(KINDS[kind].vmax, vCurve[k]);
+    for (let rep = 0; rep < 2; rep++) for (let i = 0; i < NS; i++) { const k = dir > 0 ? NS - 1 - i : i, nx = dir > 0 ? (k + 1) % NS : (k - 1 + NS) % NS; v[k] = Math.min(v[k], Math.sqrt(v[nx] * v[nx] + 2 * 0.7 * DS)); }
+    for (let k = 0; k < NS; k++) t[k + 1] = t[k] + DS / v[k];
+    lim[kind + dir] = { v, t };
+  }
+  const limAt = (q, s) => q.v[((Math.round(P.wrap(s) / DS) % NS) + NS) % NS];
+  // זמן נסיעה (שניות) מ-s0 אל s1 בכיוון dir, בלי עצירות
+  const runTime = (q, s0, s1, dir) => { const i = Math.floor(P.wrap(s0) / DS), j = Math.floor(P.wrap(s1) / DS), T = q.t[NS], d = dir > 0 ? q.t[j] - q.t[i] : q.t[i] - q.t[j]; return d < 0 ? d + T : d; };
 
-  // ---- הקרון (train_mesh.js): רשת אחת בחומר אחד — קריאת ציור אחת לקרון, גם כשהדלתות פתוחות ----
-  // שלושה סוגים (ראשון עם חרטום ופנסים, אמצעי, אחרון עם פנסי זנב) נבנים פעם אחת; לכל קרון — מיקומים משלו (הכנפיים זזות)
-  // ו-uv משלו (שלט היעד), והנורמלים והצבעים משותפים.
-  const atlas = createTrainAtlas(stations.map((st) => st.name.replace(/^תחנת /, '').replace(' — ', ' · ')));
-  const carTypes = new Map();
-  function carMesh(L, head, tail) {
-    const key = (head ? 'h' : '') + (tail ? 't' : ''), doorZ = [-L / 4, L / 4]; // שתי דלתות בכל צד
-    let T = carTypes.get(key);
-    if (!T) { T = buildTrainCar(L, head, tail, doorZ); prepSigns(T.geo, T.signs); carTypes.set(key, T); }
-    const geo = new THREE.BufferGeometry(), A = T.geo.attributes;
-    geo.setAttribute('position', A.position.clone());
-    geo.setAttribute('normal', A.normal);
-    geo.setAttribute('color', A.color);
-    geo.setAttribute('uv', A.uv.clone());
-    geo.boundingSphere = T.geo.boundingSphere.clone();
-    geo.userData.signFlip = T.geo.userData.signFlip;
-    const body = new THREE.Mesh(geo, atlas.mat);
-    body.castShadow = true;
-    const grp = new THREE.Group();
-    grp.add(body);
-    grp.userData.car = { geo, base: A.position.array, leaves: T.leaves, signs: T.signs, open: 0 };
-    grp.userData.doorZ = doorZ;
-    grp.userData.farParts = T.far; // הגרסה למרחק (transit.farReg — צורה אחת לכל סוג)
-    return grp;
-  }
-  // מצב הדלתות של קרון (openX — כמה כל כנף זזה, 0 = סגור): רק הקודקודים של כנפי צד הרציף, ורק כשזזות
-  function setDoors(c, openX) {
-    const u = c.userData.car;
-    const o = Math.round(openX * 100) / 100;
-    if (o === u.open) return;
-    u.open = o;
-    const at = u.geo.attributes.position, a = at.array;
-    at.clearUpdateRanges();
-    for (const l of u.leaves) {
-      for (let i = l.i0 * 3 + 2, e = (l.i0 + l.n) * 3; i < e; i += 3) a[i] = u.base[i] + l.sgn * o;
-      at.addUpdateRange(l.i0 * 3, l.n * 3);
-    }
-    at.needsUpdate = true;
-  }
-  // שלט היעד: התחנה הבאה — מעל הדלתות ובראש השמשה
-  function showNext(T) { for (const c of T.cars) setSigns(c.userData.car.geo, c.userData.car.signs, T.next); }
-  let nightN = 0, nightV = -1;
-  function night() {
-    if (nightN++ % 30) return;
-    const Rn = ctx.api('render'), n = Rn && Rn.isNight && Rn.isNight() ? 1 : 0;
-    if (n !== nightV) { nightV = n; atlas.night(n); }
-  }
-
-  // ---- הרכבות ----
-  const nextIdx = (s, dir) => {
-    if (dir > 0) { const i = stations.findIndex((st) => st.s > s + 1); return i < 0 ? 0 : i; }
-    for (let i = stations.length - 1; i >= 0; i--) if (stations[i].s < s - 1) return i;
-    return stations.length - 1;
+  // ---- האטלס, והרכבות עצמן ----
+  const atlas = createTrainAtlas(stations.map((st) => short(st.name)), { paint: [paintIC, paintSteam, paintFreight] });
+  let nightN = 0, nightV = -1, board = null;
+  function night() { if (nightN++ % 30) return; const Rn = ctx.api('render'), n = Rn && Rn.isNight && Rn.isNight() ? 1 : 0; if (n !== nightV) { nightV = n; atlas.night(n); if (board) board.night(n); } }
+  const stopsAt = (kind, i) => { const L = KINDS[kind].stops; return !L || L.includes(stations[i].id); };
+  const nextIdx = (kind, s, dir) => { // התחנה הבאה שהרכבת עוצרת בה (‎−1 — לא עוצרת)
+    if (KINDS[kind].stops && !KINDS[kind].stops.length) return -1;
+    let best = -1, bd = 1e9; for (let i = 0; i < NSt; i++) { if (!stopsAt(kind, i)) continue; let d = dir > 0 ? P.wrap(stations[i].s - s) : P.wrap(s - stations[i].s); if (d < 1) d += P.L; if (d < bd) { bd = d; best = i; } }
+    return best;
   };
-  function mk(id, dir, off, s0) {
-    const cars = [];
-    for (let k = 0; k < nCars; k++) {
-      const m = carMesh(cl, k === 0, k === nCars - 1);
-      m.name = `train-${id}-${k}`;
-      group.add(m);
-      cars.push(m);
-      farReg(m);
-    }
-    const T = { id, dir, off, cars, s: P.wrap(s0), v: 0, dwell: 0, next: 0, door: 0, at: null, stops: 0 };
-    T.next = nextIdx(T.s, dir);
-    showNext(T);
-    return T;
+  const tod = () => (ctx.clock ? ctx.clock.tod : 12);
+  const trains = [], ta = {}, tb = {}, PO = { x: 0, y: 0, z: 0, h: 0, p: 0 };
+  for (const q of LINES) {
+    const sets = {}; for (const kind of q.kinds) { const C = buildConsist(kind, q.id + (q.kinds.length > 1 ? '-' + kind : ''), atlas.mat); for (const u of C.units) { group.add(u.grp); farReg(u.grp); u.grp.visible = false; } sets[kind] = C; }
+    const T = { id: q.id, dir: q.dir, off: q.dir * RAIL.track, sets, kind: '', C: null, units: null, len: 0, K: null, q: null, s: P.wrap(P.L * q.at), v: 0, dwell: 0, next: 0, door: 0, at: null, stops: 0, near: 0, aboard: false, hold: 0, spin: 0, gap: 1e9 };
+    setKind(T, q.kinds.length > 1 ? slotKind(tod()) : q.kinds[0]); trains.push(T);
   }
-  const half = Math.floor(stations.length / 2);
-  const trains = [mk('A', 1, RAIL.track, stations[0].s + 60), mk('B', -1, -RAIL.track, stations[half].s - 60)];
+  atlas.finish();
+  // לא מתחילים בתוך תחנה
+  for (const T of trains) for (const st of stations) if (Math.abs(P.wrap(T.s - st.s + 100) - 100) < 90) T.s = P.wrap(st.s - T.dir * 95);
+  for (const T of trains) { T.next = nextIdx(T.kind, T.s, T.dir); showNext(T); pose(T, T.s); }
+  function setKind(T, kind) {
+    if (T.C) for (const u of T.C.units) u.grp.visible = false;
+    T.kind = kind; T.C = T.sets[kind]; T.units = T.C.units; T.len = T.C.len; T.K = KINDS[kind]; T.q = lim[kind + T.dir]; T.door = 0; T.at = null; T.dwell = 0;
+  }
+  function showNext(T) { if (T.next >= 0) showSigns(T.C, T.next); }
+
+  // ---- איפה כל קרון (גם לסימולציה וגם לציור): המיתר בין שני הבוגים ----
+  function unitPose(T, u, s, o) {
+    const m = s + T.dir * (T.len / 2 - u.off), k = u.L * 0.35; P.at(m + T.dir * k, ta); P.at(m - T.dir * k, tb);
+    const tx = (ta.tx + tb.tx) / 2, tz = (ta.tz + tb.tz) / 2;
+    o.x = (ta.x + tb.x) / 2 - tz * T.off; o.y = (ta.y + tb.y) / 2; o.z = (ta.z + tb.z) / 2 + tx * T.off;
+    o.h = Math.atan2(ta.x - tb.x, -(ta.z - tb.z)); o.p = Math.atan2(ta.y - tb.y, 2 * k); return o;
+  }
+  function pose(T, s) { for (const u of T.units) unitPose(T, u, s, u); }
 
   // ---- נוסעים ----
-  let npc = null, npcLoading = false;
-  const pool = [];       // { p:{root,set,update}, busy }
-  const walkers = [];    // { obj, pts:[[x,y,z]…], i, speed, wait, done, kind }
   let focusRef = { x: 0, z: 0 };
+  const walkers = [], pool = [];
+  let npc = null, npcLoading = false;
   function loadNpc() {
     if (npc || npcLoading) return;
     npcLoading = true;
@@ -142,7 +108,7 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat }) {
   function person() {
     let it = pool.find((q) => !q.busy);
     if (!it) {
-      if (!npc || making || pool.length >= 14) return null;
+      if (!npc || making || pool.length >= 16) return null;
       const look = LOOKS[pool.length % LOOKS.length];
       if (!npc.sync) { make(); return null; } // עוד לא מוכן — יעלה בתחנה הבאה
       try { it = add(look, npc.buildNpc(look, { lods: [1] })); } catch { return null; }
@@ -183,28 +149,21 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat }) {
   const platPt = (T, st, s, lat) => { P.at(s, _q); const sg = Math.sign(T.off); return [_q.x - _q.tz * lat * sg, st.y + PLAT_UP, _q.z + _q.tx * lat * sg]; };
   function spawnStop(T, st, kind) {
     if (!npc) { loadNpc(); return; }
-    if (FV.on && (FV.fast || FV.alt > 60)) return; // r5-fly: מלמעלה לא רואים את הנוסעים, ובניית 2–4 דמויות בצעד אחד עלתה ~50 מ"ש
+    if (FV.on && (FV.fast || FV.alt > 60)) return; // r5-fly: מלמעלה לא רואים את הנוסעים
     if ((st.x - focusRef.x) ** 2 + (st.z - focusRef.z) ** 2 > NEAR * NEAR) return;
-    const doorS = [];
-    for (let k = 0; k < nCars; k++) {
-      const mid = st.s + T.dir * (len / 2 - cl / 2 - k * (cl + 0.8));
-      for (const dz of T.cars[0].userData.doorZ) doorS.push(mid - T.dir * dz); // מקומי −Z = קדימה
-    }
-    const exitS = st.exit ? st.s + (st.exit.ds || 0) : st.s + RAIL.platformLen / 2 - 4;
-    const n = 2 + ((T.stops * 7 + st.id.length) % 3);
+    const doorS = []; for (const u of T.units) if (u.plan) for (const d of u.plan.doors) doorS.push(st.s + T.dir * (T.len / 2 - u.off - d.z)); // מקומי −Z = קדימה
+    if (!doorS.length) return;
+    const sg = Math.sign(T.off), ex = st.plan.exits.find((e) => e.sg === sg), exitS = ex ? ex.s + 0.4 : st.s + 33;
+    const n = 3 + ((T.stops * 7 + st.id.length) % 3);
     for (let i = 0; i < n; i++) {
       const it = person(); if (!it) break;
-      const ds = doorS[(i * 3 + T.stops) % doorS.length];
-      const sideLat = RAIL.hw + 1.6 + (i % 3) * 0.7;
-      if (kind === 'off') {
-        // יוצאים מהדלת, צעד אל הרציף, והולכים ליציאה
-        const pts = [platPt(T, st, ds, Math.abs(T.off) + 0.6), platPt(T, st, ds, sideLat), platPt(T, st, exitS + (i - 1) * 1.2, RAIL.hw + RAIL.platformW - 1.6)];
-        walkers.push({ it, pts, i: 0, speed: 1.15 + (i % 2) * 0.15, wait: 0.3 + i * 0.7, kind, life: 45, gate: () => T.at === st && T.door > 0.85 });
-      } else {
-        // מחכים על הרציף ליד הדלת, ואחרי שהדלת נפתחת — עולים
-        const pts = [platPt(T, st, ds + (i % 2 ? 1.5 : -1.5), sideLat + 0.8), platPt(T, st, ds, Math.abs(T.off) + 1.7), platPt(T, st, ds, Math.abs(T.off) + 0.3)];
-        // אחרי שהיורדים יצאו (3 שנ' מפתיחת הדלת) — ועד שהדלת נסגרת
-        walkers.push({ it, pts, i: 0, speed: 1.1, wait: 3.0 + i * 0.8, kind, life: 70, gate: () => T.at === st && T.door > 0.85 });
+      const ds = doorS[(i * 3 + T.stops) % doorS.length], side = IN + 1.7 + (i % 3) * 0.6;
+      if (kind === 'off') { // יוצאים מהדלת, צעד אל הרציף, והולכים אל המדרגות
+        const pts = [platPt(T, st, ds, Math.abs(T.off) + 0.3), platPt(T, st, ds, side), platPt(T, st, exitS, side + 0.4), platPt(T, st, exitS, OUT + 2)];
+        walkers.push({ it, pts, i: 0, speed: 1.2 + (i % 2) * 0.15, wait: 0.3 + i * 0.7, life: 60, gate: () => T.at === st && T.door > 0.85 });
+      } else { // מחכים ליד הדלת, ואחרי שהיורדים יצאו — עולים
+        const pts = [platPt(T, st, ds + (i % 2 ? 1.6 : -1.6), side + 0.5), platPt(T, st, ds, Math.abs(T.off) + 2.5), platPt(T, st, ds, Math.abs(T.off) + 0.2)];
+        walkers.push({ it, pts, i: 0, speed: 1.1, wait: 3.0 + i * 0.8, life: 90, gate: () => T.at === st && T.door > 0.85 });
       }
     }
   }
@@ -227,88 +186,124 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat }) {
   }
 
   // ---- מישהו על המסילה (השחקן, או רכב שהושאר עליה): הנהג צופר, בולם ומחכה שיתפנה ----
-  const hz = createHazard(ctx, P);
+  const hz = createHazard(ctx, P, () => !!walk.aboard()); // מי שבתוך רכבת לא עומד על הפסים
+  const headway = (T) => { // המרחק הפנוי עד הזנב של הרכבת שלפניי באותה מסילה
+    let g = 1e9; const f = T.s + T.dir * T.len / 2;
+    for (const o of trains) if (o !== T && o.dir === T.dir) { const r = o.s - o.dir * o.len / 2, d = T.dir > 0 ? P.wrap(r - f) : P.wrap(f - r); if (d < g) g = d; }
+    return g > P.L - 80 ? 0 : g;
+  };
+  const farFrom = (s, r) => { P.at(s, _q); return (_q.x - focusRef.x) ** 2 + (_q.z - focusRef.z) ** 2 > r * r; };
+  let slotT = 0;
+  function slots(dt) {
+    if ((slotT -= dt) > 0) return; slotT = 1.5;
+    for (const T of trains) { if (!T.sets.cargo) continue; const want = slotKind(tod()); if (want !== T.kind && !T.aboard && T.dwell <= 0 && farFrom(T.s, SWAP_R)) { setKind(T, want); T.next = nextIdx(want, T.s, T.dir); T.waitFor = null; showNext(T); } }
+  }
+  /** כמה שניות עד שהרכבת תעמוד בתחנה i (0 — עומדת עכשיו, null — לא עוצרת בה) */
+  function etaAt(T, i) {
+    if (!stopsAt(T.kind, i) || T.next < 0) return null; const S = stations[i]; if (T.at === S && T.door > 0) return 0; if (T.at === S) return 1;
+    let t = T.at ? T.dwell : 0, n = 0; const from = T.at ? T.at.s : T.s, far = T.dir > 0 ? P.wrap(S.s - from) : P.wrap(from - S.s);
+    for (let k = 0; k < NSt; k++) if (k !== i && stations[k] !== T.at && stopsAt(T.kind, k)) { const d = T.dir > 0 ? P.wrap(stations[k].s - from) : P.wrap(from - stations[k].s); if (d < far) n++; }
+    return t + runTime(T.q, from, S.s, T.dir) + n * (T.K.dwell + T.K.vmax * 1.15) + T.K.vmax * 0.6;
+  }
+  const etas = []; // ללוח: הרכבות הבאות בתחנה i, לפי הזמן (מאגר קבוע)
+  function departures(i, out = etas) {
+    out.length = 0;
+    for (const T of trains) { if (!T.eta) T.eta = {}; const e = etaAt(T, i); if (e == null) continue; const q = T.eta; q.T = T; q.t = e; q.kind = T.kind; q.dir = T.dir; q.platform = T.dir > 0 ? 1 : 2; q.to = nextIdx(T.kind, stations[i].s + T.dir * 2, T.dir); out.push(q); }
+    return out.sort((a, b) => a.t - b.t);
+  }
+  /** השחקן מחכה על הרציף (side — ‎1/‎−1): אם הרכבת הבאה עוד רחוקה — מקרבים אותה, כשלא רואים */
+  function hurry(i, dir) {
+    const S = stations[i]; let best = null, bt = 1e9;
+    for (const T of trains) if (T.dir === dir) { const e = etaAt(T, i); if (e != null && e < bt) { bt = e; best = T; } }
+    if (!best || bt < 48 || best.aboard) return false;
+    const s = P.wrap(S.s - dir * 520); if (!farFrom(s, 330) || !farFrom(best.s, SWAP_R)) return false;
+    for (const o of trains) if (o !== best && o.dir === dir) { const a = dir > 0 ? P.wrap(S.s - o.s) : P.wrap(o.s - S.s); if (a < 760) return false; } // מישהו כבר בדרך
+    best.s = s; best.v = Math.min(best.K.vmax, 12); best.dwell = 0; best.at = null; best.door = 0; best.next = nextIdx(best.kind, s, dir); best.waitFor = null; showNext(best); pose(best, s); return true;
+  }
+
   // ---- עדכון ----
+  function step(T, dt, focus) {
+    if (T.dwell > 0) {
+      T.dwell -= dt; T.v = 0;
+      const since = T.K.dwell - T.dwell; let want = since > 1.2 && T.dwell > 3.5 ? 1 : 0;
+      if (!want && since > 2 && T.hold < 14 && walk.inDoor(T)) { want = 1; T.hold += dt; T.dwell = Math.max(T.dwell, 3.4); }
+      if (want > 0.5 && T.door < 0.05 && !T.dSnd) { T.dSnd = 1; sound.doors(T, true); } else if (!want && T.door > 0.95 && T.dSnd) { T.dSnd = 0; sound.doors(T, false); }
+      T.door += Math.max(-dt / 1.4, Math.min(dt / 1.4, want - T.door));
+      if (T.dwell <= 0) { T.door = 0; T.hold = 0; T.dSnd = 0; ctx.emit('transit:departed', { kind: 'train', line: 'rail', train: T.id, type: T.kind, stop: T.at ? T.at.id : null }); walk.departed(T, T.at); T.at = null; }
+      return;
+    }
+    const st = T.next >= 0 ? stations[T.next] : null, K = T.K; let dist = 1e9;
+    if (st) { dist = T.dir > 0 ? P.wrap(st.s - T.s) : P.wrap(T.s - st.s); if (dist > P.L - 2) dist = 0; }
+    const vStop = Math.sqrt(Math.max(0, 2 * K.brk * Math.max(0, dist - 0.5))) + 0.4;
+    const gap = hz.gap(T, P.wrap(T.s + T.dir * T.len / 2), T.dir, T.off, focus, dt), hd = headway(T);
+    const vt = Math.min(K.vmax, vStop, limAt(T.q, T.s), limAt(T.q, T.s + T.dir * 24), gap, Math.sqrt(2 * 0.6 * Math.max(0, hd - HEADWAY)));
+    T.v += Math.max(-(gap < K.vmax ? 2.8 : 1.25) * dt, Math.min(K.acc * dt, vt - T.v)); if (T.v < 0) T.v = 0;
+    T.braking = vt < T.v - 0.3 || (dist < 90 && T.v > 1);
+    T.s = P.wrap(T.s + T.dir * T.v * dt); T.spin += T.v * dt;
+    if (!st) return;
+    if (dist < 260 && T.waitFor !== st.id) { T.waitFor = st.id; spawnStop(T, st, 'on'); walk.approaching(T, st); }
+    if (dist < 0.8 && T.v < 1) {
+      T.dwell = K.dwell; T.v = 0; T.at = st; T.stops++; T.s = st.s; T.hold = 0;
+      ctx.emit('transit:arrived', { kind: 'train', line: 'rail', train: T.id, type: T.kind, dir: T.dir, stop: st.id, name: st.name, x: Math.round(st.x * 10) / 10, z: Math.round(st.z * 10) / 10 });
+      spawnStop(T, st, 'off'); T.next = nextIdx(T.kind, st.s + T.dir * 2, T.dir); showNext(T);
+    }
+  }
   function update(dt, focus) {
     if (focus) focusRef = focus;
-    prepare(dt);
+    prepare(dt); slots(dt);
     for (const T of trains) {
-      if (T.dwell > 0) {
-        T.dwell -= dt; T.v = 0;
-        const since = dwellT - T.dwell;
-        const want = since > 1.2 && T.dwell > 3.5 ? 1 : 0;
-        T.door += Math.max(-dt / 1.4, Math.min(dt / 1.4, want - T.door));
-        if (T.dwell <= 0) { T.door = 0; ctx.emit('transit:departed', { kind: 'train', line: 'rail', train: T.id, stop: T.at ? T.at.id : null }); T.at = null; }
-        continue;
-      }
-      const st = stations[T.next];
-      let dist = T.dir > 0 ? P.wrap(st.s - T.s) : P.wrap(T.s - st.s);
-      if (dist > P.L - 2) dist = 0;
-      const vAllow = Math.sqrt(Math.max(0, 2 * 0.9 * Math.max(0, dist - 0.5))) + 0.4;
-      const gap = hz.gap(T, P.wrap(T.s + T.dir * len / 2), T.dir, T.off, focus, dt);
-      const vt = Math.min(vmax, vAllow, limAt(T.s, T.dir), limAt(T.s + T.dir * 24, T.dir), gap);
-      T.v += Math.max(-(gap < vmax ? 2.8 : 1.2) * dt, Math.min(0.7 * dt, vt - T.v));
-      T.s = P.wrap(T.s + T.dir * T.v * dt);
-      // נוסעים מחכים: כשהרכבת מתקרבת (~250 מ')
-      if (dist < 250 && T.waitFor !== st.id) { T.waitFor = st.id; spawnStop(T, st, 'on'); }
-      if (dist < 0.8 && T.v < 1) {
-        T.dwell = dwellT; T.v = 0; T.at = st; T.stops++;
-        ctx.emit('transit:arrived', { kind: 'train', line: 'rail', train: T.id, dir: T.dir, stop: st.id, name: st.name, x: Math.round(st.x * 10) / 10, z: Math.round(st.z * 10) / 10 });
-        spawnStop(T, st, 'off');
-        T.next = T.dir > 0 ? (T.next + 1) % stations.length : (T.next - 1 + stations.length) % stations.length;
-        showNext(T);
-      }
+      step(T, dt, focus);
+      const c = T.units[T.units.length >> 1]; T.near = (c.x - focusRef.x) ** 2 + (c.z - focusRef.z) ** 2;
+      if (T.near < 400 * 400 || T.aboard) { walk.before(T); pose(T, T.s); walk.carry(T); } else unitPose(T, c, T.s, c);
     }
     if (walkers.length) updateWalkers(dt);
+    if (freight) freight.update(dt, focus);
+    walk.update(dt); board.update(dt); sound.update(dt);
   }
-  const ta = {}, tb = {};
-  function place(alpha) {
-    night();
+  function place(alpha, real) {
+    night(); const cam = camera();
     for (const T of trains) {
-      const sNow = P.wrap(T.s + (T.dwell > 0 ? 0 : T.dir * T.v * alpha * STEP_S));
-      const front = sNow + T.dir * len / 2;
-      const openX = T.door * (DOOR_W / 2 - 0.05);
-      for (let k = 0; k < T.cars.length; k++) {
-        const c = T.cars[k];
-        const sMid = front - T.dir * (cl / 2 + k * (cl + 0.8));
-        P.at(sMid + T.dir * cl * 0.35, ta); P.at(sMid - T.dir * cl * 0.35, tb);
-        const mx = (ta.x + tb.x) / 2, mz = (ta.z + tb.z) / 2;
-        // הצד של המסילה (ימין לכיוון s עולה = (−tz, tx))
-        const tx = (ta.tx + tb.tx) / 2, tz = (ta.tz + tb.tz) / 2;
-        c.position.set(mx - tz * T.off, (ta.y + tb.y) / 2, mz + tx * T.off);
-        c.rotation.set(Math.atan2(ta.y - tb.y, cl * 0.7), -Math.atan2(ta.x - tb.x, -(ta.z - tb.z)), 0, 'YXZ');
-        c.visible = true;
-        setDoors(c, openX);
-      }
+      // הרכבת שהשחקן בתוכה: בדיוק לפי המיקום המצויר שלו (בין הצעד הקודם לנוכחי); האחרות ממשיכות קדימה לפי המהירות
+      const s = P.wrap(T.s + (T.dwell > 0 ? 0 : T.dir * T.v * (T.aboard ? alpha - 1 : alpha) * STEP_S)), openX = T.door * (DOOR_W / 2 - 0.05);
+      for (const u of T.units) { unitPose(T, u, s, PO); const g = u.grp; g.position.set(PO.x, PO.y, PO.z); g.rotation.set(PO.p, -PO.h, 0, 'YXZ'); g.visible = true; if (T.near < 40000) setDoors(u, openX); }
+      if (T.kind === 'steam' && T.near < 250 * 250) steam(T, cam, real);
     }
+    if (freight) freight.place(alpha);
+    walk.frame(alpha, real); board.frame();
   }
-  // ---- רכבת המשא (נמל ↔ שדה התעופה) ----
-  // הקרונות ליד נקודה (לשחקן ברגל וברכב — לא עוברים דרכם). v — מהירות לאורך heading
+  const camera = () => { try { const c = ctx.api('render').camera(); return c ? c.position : null; } catch { return null; } };
+  // ---- הקיטור: גלגלים ומוטות מקרוב, ועשן מהארובה (החלקיקים של vehicles/fx) ----
+  let puffT = 0; const PUFF = 0.16;
+  function steam(T, cam, real) {
+    const u = T.units[0]; if (cam && (u.x - cam.x) ** 2 + (u.z - cam.z) ** 2 < 70 * 70) spinWheels(u, T.spin);
+    puffT -= real || 0; if (puffT > 0 || !u.chimney) return; puffT = T.v > 0.5 ? PUFF : 0.5;
+    const V = ctx.api('vehicles'); if (!V.puff) return; const c = u.chimney, s = Math.sin(u.h), k = Math.cos(u.h), w = T.v < 1 || T.braking ? 0.95 : 0.78;
+    V.puff(u.x + c[0] * k - c[2] * s, u.y + c[1], u.z + c[0] * s + c[2] * k, Math.sin(u.h) * T.v * 0.45, 2.2 + T.v * 0.12, -Math.cos(u.h) * T.v * 0.45, w);
+  }
+
+  // הקרונות ליד נקודה (לשחקן ברגל וברכב — לא עוברים דרכם). קרון שההליכה בתוכו ועל הרציף מנוהלת ב-rail_walk — מדלגים
   function near(x, z, r, out) {
-    for (const T of trains) for (const c of T.cars) {
-      const p = c.position;
-      if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) out.push({ x: p.x, y: p.y + 0.3, z: p.z, heading: -c.rotation.y, len: cl, w: 2.95, h: 3.8, side: T.v > 0.5, v: T.dwell > 0 ? 0 : T.v });
-    }
+    for (const T of trains) { if (walk.owns(T)) continue; for (const u of T.units) if ((u.x - x) ** 2 + (u.z - z) ** 2 < r * r) out.push({ x: u.x, y: u.y + 0.3, z: u.z, heading: u.h, len: u.L, w: 2.95, h: 3.8, side: T.v > 0.5, v: T.dwell > 0 ? 0 : T.v }); }
     if (freight) freight.near(x, z, r, out);
   }
   const freight = R.freight && Array.isArray(R.freight.pts) && (R.freight.terminals || []).length >= 2 ? createFreight({ ctx, R, group, farReg, skin: atlas.mat }) : null;
-  const update0 = update, place0 = place;
-  function updateAll(dt, focus) { update0(dt, focus); if (freight) freight.update(dt, focus); }
-  function placeAll(alpha) { place0(alpha); if (freight) freight.place(alpha); }
+  const api = { ctx, trains, stations, path: P, KINDS, group, atlas, departures, etaAt, hurry, unitPose };
+  const sound = createRailSound(api, freight), walk = createRailWalk(api); board = createRailBoard(api);
+  api.walk = walk;
+  atlas.finish();
   return {
-    trains, stations, path: P, freight, near,
-    update: updateAll, place: placeAll,
+    trains, stations, path: P, freight, near, update, place, departures, walk,
     count: () => trains.length,
-    dispose: () => atlas.dispose(),
+    dispose: () => { walk.dispose(); board.dispose(); sound.dispose(); atlas.dispose(); },
     passengers: () => walkers.length,
-    snapshot: () => trains.map((T) => ({ id: T.id, dir: T.dir, s: Math.round(T.s), v: Math.round(T.v * 10) / 10, next: stations[T.next] ? stations[T.next].id : null, at: T.at ? T.at.id : null, door: Math.round(T.door * 100) / 100, stops: T.stops })),
+    snapshot: () => trains.map((T) => ({ id: T.id, kind: T.kind, dir: T.dir, s: Math.round(T.s), v: Math.round(T.v * 10) / 10, next: T.next >= 0 ? stations[T.next].id : null, at: T.at ? T.at.id : null, door: Math.round(T.door * 100) / 100, stops: T.stops, aboard: T.aboard })),
     freightSnapshot: () => (freight ? freight.snapshot() : null),
   };
 }
 
 // הרווח (מ') מחזית הרכבת אל מה שעומד על המסילה שלפניה → מהירות מרבית מותרת (1e9 — פנוי). בודק את השחקן (ברגל או ברכב)
 // בכל צעד, ואת שאר הרכבים שליד המסילה — פעמיים בשנייה; רק כשהרכבת עד 260 מ' מהשחקן. מי שנתפס ממש לפני החזית — מוסט הצידה.
-function createHazard(ctx, P) {
+function createHazard(ctx, P, riding = () => false) {
   const pp = {}, q = {}, vl = [], objs = [];
   let scanT = 0;
   const onTrack = (x, y, z, off, hw) => {
@@ -343,7 +338,7 @@ function createHazard(ctx, P) {
       if (d < best) best = d;
     };
     const pv = Pl && Pl.vehicle ? Pl.vehicle() : null;
-    if (p && Number.isFinite(p.x)) test(p.x, p.y, p.z, pv ? 2.6 : 0.4, pv ? 2.6 : 1.75, pv);
+    if (p && Number.isFinite(p.x) && !riding(T)) test(p.x, p.y, p.z, pv ? 2.6 : 0.4, pv ? 2.6 : 1.6, pv);
     scanT -= dt;
     if (scanT <= 0) {
       scanT = 0.5; objs.length = 0;
@@ -363,32 +358,29 @@ function createHazard(ctx, P) {
 // ---------- רכבת המשא: קטר דיזל ו-5 קרונות, הלוך וחזור בין מסוף הנמל למסוף המטען האווירי ----------
 // (r5-port) ארבעת הקרונות הראשונים מחזיקים מכולות מהפנקס של הנמל (systems/port: אותה מכולה, צבע ומספר) — שם מציירים אותן,
 // ושם מחליטים מתי הקרון הבא זז אל מתחת לעגורן ומתי יוצאים (setControl). הקרון האחרון נושא מכולה קבועה.
-const FR = { vmax: 8, dwell: 36, wagons: 5, live: 4, wagonL: 13.6, locoL: 17.5, gap: 0.9, deck: 1.33 };
+const FR = { vmax: 8, dwell: 36, wagons: 5, live: 4, wagonL: 13.6, tankL: 14, locoL: 17.5, gap: 0.9, deck: 1.33 };
 function createFreight({ ctx, R, group, farReg, skin }) {
   const F = R.freight;
   const P = railPath(F);
   const terms = F.terminals.slice().sort((a, b) => a.s - b.s);
   const A = terms[0], B = terms[terms.length - 1];
-  const len = FR.locoL + FR.wagons * FR.wagonL + FR.wagons * FR.gap;
+  const len = FR.locoL + (FR.wagons - 1) * FR.wagonL + FR.tankL + FR.wagons * FR.gap;
   // הקטר בקצה שפונה לשדה התעופה (s גבוה); הקרונות אחריו. כל קרון: [מרכז יחסית לקצה ה-s הגבוה]
   const units = [{ k: 'loco', L: FR.locoL }];
-  for (let i = 0; i < FR.wagons; i++) units.push({ k: 'wagon', L: FR.wagonL, i });
+  for (let i = 0; i < FR.wagons; i++) units.push({ k: 'wagon', L: i < FR.live ? FR.wagonL : FR.tankL, i });
   let acc = 0;
   for (const u of units) { u.off = acc + u.L / 2; acc += u.L + FR.gap; }
   const stopS = (t, i = 0) => t.s + units[i + 1].off; // הקצה הגבוה של הרכבת, כשקרון i מתחת לעגורן
-  const conts = ['#C0392B', '#2471A3', '#1E8449', '#D68910', '#7D3C98'];
   // הקטר והקרונות (train_mesh.js, החומר של רכבת הנוסעים): רשת אחת לכל יחידה
   function locoMesh(L) {
-    const q = buildLoco(L), m = new THREE.Mesh(q.geo, skin); m.castShadow = true;
+    void L; const q = buildFreightLoco(), m = new THREE.Mesh(q.geo, skin); m.castShadow = true;
     const grp = new THREE.Group(); grp.add(m); grp.userData.farParts = q.far; return grp;
   }
-  function wagonMesh(L, i) {
-    const q = buildWagon(L, conts[i % conts.length]), fixed = i >= FR.live;
-    const m = new THREE.Mesh(q.mk(false, fixed), skin); m.castShadow = true;
-    const grp = new THREE.Group(); grp.add(m); grp.userData.farParts = fixed ? q.full() : q.empty();
-    return grp;
+  function wagonMesh(L, i) { // ארבעת קרונות המכולות, ובסוף קרון מכל
+    const live = i < FR.live, q = live ? buildFlat(i) : buildTank(2), m = new THREE.Mesh(live ? q.mk(false, false) : q.geo, skin); m.castShadow = true;
+    const grp = new THREE.Group(); grp.add(m); grp.userData.farParts = live ? q.empty() : q.far; return grp;
   }
-  const meshes = units.map((u) => { const m = u.k === 'loco' ? locoMesh(u.L) : wagonMesh(u.L, u.i); m.name = 'freight-' + u.k + (u.i ?? ''); group.add(m); farReg(m); return m; });
+  const meshes = units.map((u) => { const m = u.k === 'loco' ? locoMesh(u.L) : wagonMesh(u.L, u.i); m.name = 'freight-' + u.k + (u.i ?? ''); m.userData.farAll = true; group.add(m); farReg(m); return m; });
   const hz = createHazard(ctx, P);
   const T = { s: stopS(A, 2), v: 0, dir: 1, dwell: 0.01, wait: 0, at: A, trips: 0, moved: 0 }; // מתחילה בנמל, בטעינה
   let ctl = null;
@@ -451,7 +443,7 @@ function createFreight({ ctx, R, group, farReg, skin }) {
   }
   const side = (t) => { const q = P.at(t.s, {}); return Math.sign(q.tx * (t.stack || 1)) || 1; }; // הצד (z) של הערימה מהמסילה
   return {
-    update, place, near, T, path: P, aligned, wagonMatrix,
+    update, place, near, T, path: P, aligned, wagonMatrix, head: () => meshes[0].position,
     wagonPos: (i) => { const q = P.at(T.s - units[i + 1].off, {}); return { x: q.x, y: q.y + FR.deck, z: q.z }; },
     terms: [A, B].map((t) => ({ id: t.id, x: P.at(t.s, {}).x, z: P.at(t.s, {}).z, y: t.y, side: side(t) })),
     at: () => (T.at ? T.at.id : null),

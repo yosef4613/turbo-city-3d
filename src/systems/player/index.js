@@ -133,6 +133,7 @@ export default function createPlayer() {
       if (platform) return platform.ground(x, z) == null;
       const w = W();
       if (!w.isWater(x, z)) return false;
+      { const q = volumeAt(x, z); if (q && q.field && q.field.dry && q.field.dry(x, z, y)) return false; } // r7-trains: רציף, קרון שנוסע מעל הנהר
       // (r4-bridges) על סיפון של גשר (הרגליים בגובה שלו) — הולכים גם מעל מים עמוקים; מתחתיו — לא
       if (y !== undefined) { const b = ctx.api('city').heightOnRoad(x, z); if (b != null && b > (w.waterLevel() || 0) + 0.6 && y > b - 1.2) return false; }
       if (w.deckAt && w.deckAt(x, z) != null) return false; // על רציף — הולכים
@@ -685,7 +686,7 @@ export default function createPlayer() {
       pup.visible = p.visible !== false;
       // על סיפון של סירה (systems/fishing/sea): vid + נקודה מקומית (lx ימינה, ly למעלה, lz אחורה, lh כיוון ביחס לסירה) — המקום נקבע
       // בזמן הציור לפי הסירה המצוירת, ויוסף נוטה איתה (x, y, z — הערכה, למי ששואל איפה הוא)
-      pup.vid = p.vid || null; pup.lx = p.lx || 0; pup.ly = p.ly || 0; pup.lz = p.lz || 0; pup.lh = p.lh || 0;
+      pup.sync = p.sync || null; pup.vid = p.vid || null; pup.lx = p.lx || 0; pup.ly = p.ly || 0; pup.lz = p.lz || 0; pup.lh = p.lh || 0;
       return true;
     },
     puppetOn: () => !!pup,
@@ -967,8 +968,8 @@ export default function createPlayer() {
   const bagOut = { char: null, visible: false, inside: false, floor: 0, dt: 0, camera: null };
 
   // r3-interior-cam: התנוחה והמקום של "הבובה" (יוסף בתוך מבנה) — אותם מחוללים של הליכה/עמידה/ישיבה
-  function placePuppet(dt) {
-    const q = pup;
+  function placePuppet(dt, alpha = 0) {
+    const q = pup; if (q.sync) q.sync(q, alpha); // r7-trains: יושבים ברכבת שנוסעת — המקום נקבע ברגע הציור
     dt = clamp(dt || 1 / 60, 0.001, 0.1);
     q.runW = damp(q.runW, smooth(2.7, 4.8, q.speed), 6, dt);
     q.moving = damp(q.moving, smooth(0.05, 0.7, q.speed), 10, dt);
@@ -1272,7 +1273,7 @@ export default function createPlayer() {
       const camera = render.camera();
       if (!camera) return;
       if ((envCheck += real || 0) > 1) { envCheck = 0; applyEnvMap(); }
-      const placed = pup ? placePuppet(real) : placeCharacter(alpha || 0);
+      const placed = pup ? placePuppet(real, alpha || 0) : placeCharacter(alpha || 0);
       const cm = cameraMode();
       char.mesh.visible = pup ? pup.visible && !hiddenBy : placed && !(cm === 'hood' && state === 'drive') && !fly && !hiddenBy;
       if (bag) { const b = bagOut; b.char = char; b.visible = char.mesh.visible; b.inside = !!pup; b.floor = pup ? pup.y : charGroup.position.y; b.dt = real; b.camera = camera; bag.frame(b); }
@@ -1321,6 +1322,7 @@ export default function createPlayer() {
     },
     save() {
       const p = position();
+      { const q = state === 'foot' && volumeAt(p.x, p.z), o = q && q.field && q.field.safe ? q.field.safe() : null; if (o) { p.x = o.x; p.z = o.z; p.heading = o.heading; p.y = ground(o.x, o.z); } } // r7-trains: שמירה בתוך רכבת
       const tool = (id) => !!(id && V().isTool && V().isTool(id)); // המלגזה של משמרת בנמל לא נשמרת
       const v = vid && !tool(vid) && V().get(vid);
       // car — הרכב שנוהגים בו, או (ברגל) האחרון שנהגו בו אם הוא קרוב: עם הצבע, הנזק והמקום שלו

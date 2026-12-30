@@ -10,8 +10,7 @@ const atlas = M.createTrainAtlas(['העיר העתיקה', 'המרכז', 'הקנ
 const L = 19.5, D = [-L / 4, L / 4], models = {};
 const add = (n, f) => { try { models[n] = f(); } catch (e) { console.error(n + ': ' + e.stack); } };
 add('urban_head', () => M.buildTrainCar(L, true, false, D)); add('urban_mid', () => M.buildTrainCar(L, false, false, D)); add('urban_tail', () => M.buildTrainCar(L, false, true, D));
-add('old_loco', () => M.buildLoco(17.5));
-for (const X of [IC, ST, FR]) if (X && X.models) for (const [n, q] of Object.entries(X.models())) add(n, () => q);
+for (const X of [IC, ST, FR]) if (X && X.models) for (const [n, q] of Object.entries(X.models())) add(n, () => (typeof q === 'function' ? q() : q));
 if (atlas.finish) atlas.finish();
 const ren = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.append(ren.domElement);
 ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.0; ren.shadowMap.enabled = true;

@@ -38,7 +38,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   const planes = [];
   const mats = [];
   let night = -1;
-  let frameN = 0;
+  let frameN = 0, realDt = 0;
 
   // ---------- אוטובוסים ----------
   function buildLines() {
@@ -263,7 +263,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   // r6-cpu (ממצא של r6-flow): הציור לפי המצב + המהירות × alpha (החלק של הצעד הבא שכבר עבר) — ב-45 fps יש בפריים
   // לסירוגין צעד אחד או שניים, ובלי זה הרכבת, האוניות והמטוסים "קופצים"
   function placeTrain(alpha) {
-    if (trains2) { trains2.place(alpha); return; }
+    if (trains2) { trains2.place(alpha, realDt); return; }
     const T = train;
     if (!T) return;
     let sNow = T.s + (T.dwell > 0 ? 0 : T.v * alpha * STEP_S);
@@ -785,13 +785,13 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   function placeFar() {
     const F = E.far;
     const cam = F ? F.camera() : null;
-    const on = !!cam && F.lowQ();
+    const on = !!cam && F.lowQ(), on2 = !!cam && !on; // r7-trains: ברמות הגבוהות — רק קרונות רכבת (farAll), מ-120 מ'
     // (group לא זז — matrixWorld שלו מהציור הקודם)
     for (let i = 0; i < farObjs.length; i++) {
       const o = farObjs[i], u = o.userData;
       let far = false;
-      if (on && o.visible && !u.noFar) { // noFar — מוסתר לתמיד מבחוץ (מטוסי השדה הישנים — airport/index.js)
-        const lim = (u.far ? FAR_T[1] : FAR_T[0]) + (u.farR || 0); // farR — אוניות גדולות: השם, הדגל והלוגואים נראים מרחוק יותר
+      if ((on || (on2 && u.farAll)) && o.visible && !u.noFar) { // noFar — מוסתר לתמיד מבחוץ (מטוסי השדה הישנים — airport/index.js)
+        const lim = (u.far ? FAR_T[1] : FAR_T[0]) + (u.farR || 0) + (on2 ? 62 : 0); // farR — אוניות גדולות: השם, הדגל והלוגואים נראים מרחוק יותר
         far = o.position.distanceToSquared(cam.position) > lim * lim;
         if (far) {
           o.updateMatrix();
@@ -846,7 +846,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       if (port) { try { port.update(dt, focus); } catch (e) { portFail(e); } }
     },
     frame(alpha, real) {
-      frameN++;
+      frameN++; realDt = Math.min(0.1, real || 0);
       if (frameN % 30 === 1) updateNight();
       const a = Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 0;
       placeTrain(a);
