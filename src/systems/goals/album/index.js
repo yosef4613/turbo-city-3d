@@ -15,7 +15,7 @@ export function createAlbum({ ctx, call, state, changed }) {
     cfg = await ctx.data.json('album/album.json'); if (!cfg || !Array.isArray(cfg.pages)) throw new Error('data/album/album.json חסר');
     const life = await ctx.data.json('fishing/life.json').catch(() => null);
     // הדגים: שורה לכל מין של הדיג, לבד. מי שמצייר דג במים נותן photoList עם אותו מזהה (kind: 'FS-SE-05')
-    const fish = ((life && life.species) || []).map((s) => ({ id: s.id, album: 'fish', area: s.water === 'pond' ? 'pond' : s.water === 'sea' ? 'deep' : 'shore', name: s.name, hint: `${s.where}. ${s.when}`, fish: s, find: { api: 'reef', kind: s.id, h: Math.max(0.14, (s.len / 100) * (s.girth || 0.3)), w: s.len / 100 } }));
+    const fish = ((life && life.species) || []).map((s) => ({ id: s.id, album: 'fish', area: s.water === 'pond' ? 'pond' : s.water === 'sea' ? 'deep' : 'shore', name: s.name, hint: `${s.where}. ${s.when}`, fish: s, find: { api: 'sealife', kind: s.id, h: Math.max(0.14, (s.len / 100) * (s.girth || 0.3)), w: s.len / 100 } }));
     fishN = fish.length; all = [...cfg.pages.filter((p) => p && p.id && p.album), ...fish]; byId = new Map(all.map((p) => [p.id, p]));
     ctx.on('safari:photo', (e) => { if (e && e.by !== 'phone') fromSafari(e.kind, e.stars); });
     ctx.on('sky:firework', (e) => { if (e) { boom.t = ctx.engine.now ? ctx.engine.now() : performance.now() / 1000; boom.x = e.x; boom.y = e.y; boom.z = e.z; } });
