@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { current } from '../../fishing/life/current.js';
 import { registerMark } from './world.js';
+import { REAL } from '../actions/real.js';
 import { box, signBoard, disposeTree } from '../../fishing/life/show.js';
 
 const WATER = { pond: 'בבריכה', shore: 'בחוף', sea: 'בים' };
@@ -124,4 +125,33 @@ registerMark('fish_bench', {
     return { g };
   },
   off(E, w, h) { if (h && h.g) disposeTree(h.g); },
+});
+
+// "חזור עם סבא אל הבריכה": סבא פנחס באמת הולך עם יוסף (world: { code: 'fish_saba_walk', steps }). נעצר לידו, ולא נכנס בו.
+// follow (npc) נקרא בכל צעד של 1/60; בזמן שיחה הדמויות שייכות לשיחה, והמעקב מתחדש אחריה
+const SABA = 'ss_fish_saba';
+registerMark('fish_saba_walk', {
+  on: () => ({ fn: null }),
+  tick(E, w, h, dt, me) {
+    const N = REAL.npcOf(E); let g = N && N.get(SABA);
+    if (!N || (N.conversing && N.conversing())) { h.fn = null; return; }
+    if (!g || Math.hypot(g.x - me.x, g.z - me.z) > 45) { // אחרי טעינה, או כשיוסף התרחק מהר
+      const a = me.heading || 0, q = { x: me.x - Math.sin(a) * 3, z: me.z + Math.cos(a) * 3, heading: a, look: N.lookOf(SABA) };
+      if (g) N.despawn(SABA);
+      if (!q.look || !N.spawn(SABA, q)) return;
+      g = N.get(SABA); h.fn = null;
+    }
+    if (h.fn) return;
+    let x = g.x, z = g.z, a = g.heading || 0, go = false;
+    h.fn = () => {
+      const p = E.pos(), dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz);
+      go = d > (go ? 1.9 : 2.8);
+      if (!go) return { x, z, heading: d > 0.3 ? Math.atan2(dx, -dz) : a, state: 'stand' };
+      const v = d > 9 ? 3.6 : d > 4 ? 2.2 : 1.35;
+      x += (dx / d) * v / 60; z += (dz / d) * v / 60; a = Math.atan2(dx, -dz);
+      return { x, z, heading: a, state: 'walk', speed: v };
+    };
+    N.follow(SABA, h.fn);
+  },
+  off(E) { const N = REAL.npcOf(E); if (N && N.get(SABA)) N.follow(SABA, null); },
 });

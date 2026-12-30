@@ -193,6 +193,7 @@ export function createRescue({ exitNow }) {
   // r7: הגיעו למזח והמשימה אומרת "צא מהרכב" — לא שולחים בחזרה למים פתוחים (m23, m20)
   const toLand = () => { try { const a = A('missions').active(); return !!a && a.need === 'foot'; } catch { return false; } };
   function setHint(kind, boat) {
+    if (kind) { try { const u = A('ui'); if (u && u.choiceOpen && u.choiceOpen()) kind = null; } catch { /* */ } } // "לנסות שוב?" פתוח: שם E הוא "לא עכשיו", והרמז כיסה את הכותרת
     if (hint === kind) return;
     hint = kind;
     dom();

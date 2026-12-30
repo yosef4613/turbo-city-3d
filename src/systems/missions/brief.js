@@ -40,6 +40,7 @@ export function missionBrief(def, opt = {}) {
       st.laps = s.laps || 1;
       st.mustWin = !!s.mustWin;
       st.clock = !!s.clock; // לבד, נגד השעון (r8-north)
+      if (s.drift) { st.drift = s.drift.scoreTarget; st.timeLimit = s.drift.timeLimit || 0; } else if (!(s.rivals || []).length) st.solo = true;
     } else if (s.type === 'collect') {
       const it = (s.items || [])[0];
       st.place = it ? nm(it.poi || it.near || it) : '';
