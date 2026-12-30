@@ -998,6 +998,7 @@ export default function createPlayer() {
   api.belongings = belongings; // תיקים וכלי בית שקנה (shared/belongings.js)
   api.bag = () => (bag ? bag.debug() : null);
   // הארון בבית (home/house8): outfits() → [{id, name}] של מה שיש לו · outfit() → id · setOutfit(id) → bool
+  api.setCrewBadge = (n) => { wardrobe.api.setBadge(n); return wardrobe.api.badge(); }; // goals
   api.outfits = wardrobe.api.outfits; api.outfit = wardrobe.api.outfit; api.setOutfit = wardrobe.api.setOutfit;
   // הארון בבית: player.openWardrobe(after, closed) — לוח עם תמונות של כל מה שיש לו (ui/shop, מצב 'side'). אחרי כל החלפה הוא נשאר פתוח; closed() — כשיצאו
   let closet = null;

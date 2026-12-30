@@ -37,7 +37,7 @@ export default function create() {
     const best = L.slice().sort((a, b) => b.tier - a.tier)[0], names = L.map((d) => d.name);
     call('audio', 'play', 'level', { volume: 0.7 });
     if (L.length === 1) call('ui', 'goalCard', { art: best.art, tier: best.tier, k: best.hidden ? 'הפתעה! הישג חדש' : 'הישג חדש', t: best.name, s: best.desc + (best.cup ? ' · גביע חדש על המדף בבית' : '') });
-    else call('ui', 'goalCard', { art: { kind: 'trophy2' }, tier: many ? 3 : Math.min(2, best.tier), big: many, k: 'הישגים', t: many ? `${L.length} הישגים כבר שלך` : `${L.length} הישגים חדשים`, s: many ? 'כל מה שעשית עד היום נספר. הכול בטלפון (P), ב"הישגים"' : names.slice(0, 3).join(' · ') + (names.length > 3 ? ` ועוד ${names.length - 3}` : '') });
+    else call('ui', 'goalCard', { art: { kind: 'trophy2' }, tier: many ? 3 : Math.min(2, best.tier), big: many, k: 'הישגים', t: many ? `${L.length} הישגים כבר שלך` : `${L.length} הישגים חדשים`, s: many ? 'כל מה שעשית עד היום נספר. הכול בטלפון (P), ב"הישגים"' : names.slice(0, 2).join(' · ') + (names.length > 2 ? ` ועוד ${names.length - 2}` : '') });
   }
 
   // ---------- מה שרק כאן נספר: מרחקים, מהירות, לילה, גשם, מקומות וחיות — דגימה כל חצי שנייה ----------
@@ -96,7 +96,7 @@ export default function create() {
       if (r.bonus) call('economy', 'add', r.bonus, 'job:' + job + ':special');
       call('ui', 'toast', `המשימה המיוחדת הושלמה: ${name}, דרגה ${r.rank} · +₪${r.bonus.toLocaleString('he-IL')}`, { kind: 'ok', icon: 'badge', ms: 6000 });
       ctx.emit('goals:special', { job, rank: r.rank, bonus: r.bonus, gold });
-      if (gold) badge();
+      if (gold) { badge(); call('ui', 'toast', 'תג זהב על חולצת הצוות! לובשים אותה בארון שבבית', { kind: 'ok', icon: 'badge', ms: 7000 }); }
     });
     ctx.on('job:rank', (e) => { if (e && e.rank >= 2) call('ui', 'toast', `נפתחה משימה מיוחדת ב${nameOf(e.job)} — בטלפון, ב"הישגים"`, { kind: 'info', icon: 'badge', ms: 5200 }); });
     ctx.on('core:loaded', () => { if (!loaded) S = fresh(); if (!loaded) { summary = true; backfill(); } loaded = false; rows = null; dirty = true; tellAt = tick + 240; last.x = NaN; badge(); });
