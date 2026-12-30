@@ -793,8 +793,11 @@ export function createEngine(ctx, story, acts) {
         if (flowOn && (br !== 'wait' || !where)) continue; // הטלפון מצלצל בעצמו / המשימה מתחילה לבד — בלי הודעה כתובה לפני
         if (flowOn) { api('ui').phoneMessage(a.def.giver || 'rivi', NO_NPC.has(a.def.giver) ? `"${a.def.title}" — סימנתי לך את המקום במפה: ${where}.` : `אני מחכה לך ${heb('ב', where)}. סימנתי לך במפה.`, { app: 'messages', mission: a.id, name: comms.charName(a.def.giver) }); continue; }
         api('ui').phoneMessage(a.def.giver || 'rivi', where ? `"${a.def.title}" — מחכה לך ${heb('ב', where)}. לחץ G כשתגיע.` : `"${a.def.title}" — לחץ G כדי לענות.`, { app: 'messages', mission: a.id, name: comms.charName(a.def.giver) });
+      } else if (a.kind === 'side' && announced.has('offer:side') && !announced.has('offer:' + a.id)) { // כל סיפור נוסף — הודעה משלו, פעם אחת
+        announced.add('offer:' + a.id);
+        if (!a.resume) comms.notify(`"${a.def.title}" — מישהו מחכה לך, מסומן במפה`, { ms: 3500 });
       } else if (a.kind !== 'story' && !announced.has('offer:' + a.kind)) {
-        announced.add('offer:' + a.kind);
+        announced.add('offer:' + a.kind); if (a.kind === 'side') announced.add('offer:' + a.id);
         crewSafe(() => crew.hush(10));
         comms.notify(a.kind === 'side' ? 'מישהו בעיר צריך אותך — הסיפורים מסומנים במפה' : a.kind === 'race' ? 'מירוצים של שוקי — מסומנים במפה' : a.kind === 'photo' ? 'מרדכי מבקש צילומים — "קול טורבו"' : 'עבודות חדשות בטלפון — "צוות טורבו"', { ms: 3500 });
       }
@@ -1449,7 +1452,7 @@ export function createEngine(ctx, story, acts) {
     refreshAvailability();
   }
   const BUST_NEAR = new Set(['drive_to', 'deliver', 'collect']); // שלבי נסיעה — לא שיחה במקום / המתנה במקום
-  const REASONS = { wrecked: 'הרכב הושבת', race: 'לא הגעת ראשון', time: 'נגמר הזמן', damage: 'המטען נפגע', lost: 'איבדת אותו', spotted: 'הבחינו בך', slow: 'לא מספיק מהר', busted: 'נתפסת', abort: 'המשימה הופסקה', fail: 'המשימה נכשלה' };
+  const REASONS = { wrecked: 'הרכב הושבת', race: 'לא הגעת ראשון', time: 'נגמר הזמן', damage: 'המטען נפגע', lost: 'איבדת אותו', spotted: 'הבחינו בך', slow: 'לא מספיק מהר', busted: 'נתפסת', left: 'הנוסע לא חיכה', abort: 'המשימה הופסקה', fail: 'המשימה נכשלה' };
 
   function abort(silent) {
     if (!M) return;
