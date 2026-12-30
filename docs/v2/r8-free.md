@@ -110,7 +110,8 @@
 ![תפריט הבישול, לפני](r8-free/15_cook_before.jpg)
 
 ### בדיקות הסבב השני
-הסבב הסופי עוד רץ; התוצאות יתווספו כאן כשיסתיים. עד עכשיו עברו: smoke 25, port/shifts 98 (fork 18, haul+heavy 40, count+crane 40), check_build.
+עברו: smoke 25 · missions 146 · economy 53 · sea/boats 49 · air/air 60 · air/shop 87 · save 57 · port/shifts 98 · port/ferry 33 · cablecar 50 · dealer 29 · goals 33 · help 29 · hud 18 · player 25 · home/life 31 · ui/shop חלק 1 ‏22 · check_build (460 קבצים). port/shifts, ‏home/life ו-ui/shop רצו על בנייה מוקדמת מעט מהאחרונה.
+**נכשלות:** ui/apps (2 סעיפים) ו-ui/stuff (1). שלושתם זהים גם בסוף הסבב הראשון, לפני השינויים של הסבב הזה: ui/apps דורשת "בלי קנה" מרחוק אף שהיום קונים מהטלפון, ו-ui/stuff מחפשת עסק זמין לפני שהפרק פתוח. לא תוקנו. ב-goals/goals תוקנה רק ההכנה: היא חיפשה עסק זמין לפני שהפרק פתוח.
 
 ## נשאר
 - הניידות לא נכנסות לשדה התעופה.
