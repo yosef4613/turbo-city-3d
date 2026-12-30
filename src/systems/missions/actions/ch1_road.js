@@ -82,11 +82,19 @@ function forkTick(R, M, E, p) {
     const q = f.pt[k]; if (!q || D(p, q) > (f.spec[k].r || 45)) continue;
     f.done = true; if (f.spec.flag) E.setFlag(f.spec.flag, k); const S = k === 'a' ? f.spec.onA : f.spec.onB, bonus = f.spec[k].bonus || 0;
     if (S && S.length) say(M, E, f.spec, S);
-    if (bonus && Number.isFinite(M.st.timeLeft)) { M.st.timeLeft += bonus; E.notify(`+${bonus} שנ׳`, { ms: 2200 }); }
+    if (bonus && Number.isFinite(M.st.left ?? M.st.timeLeft)) { if (Number.isFinite(M.st.left)) M.st.left += bonus; /* הצלה (m07) */ else { M.st.timeLeft += bonus; if (Number.isFinite(M.st.t0)) M.st.t0 += bonus; /* משלוח: השעון נמדד מ-t0 */ } E.notify(`+${bonus} שנ׳`, { ms: 2200 }); }
     E.emit('story:fork', { id: M.id, step: M.step && M.step.id, took: k });
     if (f.show) f.show.leave = true;
     return;
   }
+}
+
+const cops0 = (E) => { try { return E.api('police').wanted() > 0; } catch { return false; } };
+function openFork(R, M, E, b) {
+  SAID.add(idOf(b)); const f = b.fork, pt = {}; if (f.flag) E.setFlag(f.flag, ''); // הבחירה של עכשיו, לא של ניסיון קודם
+  for (const k of ['a', 'b']) pt[k] = f[k] && E.place(f[k].near || { x: f[k].x, z: f[k].z }, 'road');
+  R.fork = { spec: { ...f, kind: b.kind }, pt, done: false }; if (f.ask) say(M, E, b, f.ask);
+  if (SHOWS.fork_sign) { try { R.fork.show = SHOWS.fork_sign({ E, M, R, ahead: (m, off) => aheadOf(R, m, off) }, f); if (R.fork.show) TAIL.add({ S: R.fork.show, E, t: -200 }); } catch { /* */ } }
 }
 
 function startShow(R, M, E, b) {
@@ -173,6 +181,8 @@ export const HOOKS = {
       follow(R, E, p, step);
       R.avg = (R.avg ?? 12) + (Math.min(30, Math.abs(p.speed || 0)) - (R.avg ?? 12)) * Math.min(1, step / 25); // מהירות ממוצעת בחצי הדקה האחרונה, כולל עמידה
       forkTick(R, M, E, p);
+      // now — שאלה על פיצול שנמצא ממש ביציאה: נשאלת מיד, גם כשהרכב עוד עומד
+      const ask = R.beats.find((x) => !x.done && x.b.now && (!x.b.phase || x.b.phase === a.phase) && fits(x.b, E, M)); if (ask && !talking && !cops0(E)) { ask.done = true; openFork(R, M, E, ask.b); return null; }
       const busy = R.live && R.quiet < lullOf(R) && (R.live.saw || (R.live.near ?? 0) < 130); // אירוע שנתקע מאחור (כבאית בפקק) לא משתיק את מה שאחריו
       const still = p.kmh < 12;
       const cops = E.api('police').wanted() || 0; // כוכב אחד (שריטה בניידת) לא משתיק את הנסיעה; מרדף אמיתי כן
@@ -189,7 +199,7 @@ export const HOOKS = {
         const due = prog >= (b.at ?? EARLY) ? (b.show && talking) || R.quiet >= (b.calm ?? CALM) : R.quiet >= (b.hold ? 50 : lull); // hold — שורה לסוף הדרך, לא מקדימים אותה סתם. אירוע יוצא לדרך גם באמצע שיחה: עד שרואים אותו היא נגמרת (m01)
         if (!due) break; // לפי הסדר
         if (talking && !b.show) break;
-        if (b.fork) { x.done = true; SAID.add(idOf(b)); const f = b.fork, pt = {}; if (f.flag) E.setFlag(f.flag, ''); /* הבחירה של עכשיו, לא של ניסיון קודם */ for (const k of ['a', 'b']) pt[k] = f[k] && E.place(f[k].near || { x: f[k].x, z: f[k].z }, 'road'); R.fork = { spec: { ...f, kind: b.kind }, pt, done: false }; if (f.ask) say(M, E, b, f.ask); if (SHOWS.fork_sign) { try { R.fork.show = SHOWS.fork_sign({ E, M, R, ahead: (m, off) => aheadOf(R, m, off) }, f); if (R.fork.show) TAIL.add({ S: R.fork.show, E, t: -200 }); } catch { /* */ } } break; }
+        if (b.fork) { x.done = true; openFork(R, M, E, b); break; }
         if (b.show) { if (R.live) break; if (R.left < (b.ahead || 150) + 60) { x.done = true; continue; } if (x.next > R.t) continue; x.next = R.t + 0.8; if (startShow(R, M, E, b)) { x.done = true; SAID.add(idOf(b)); break; } x.tries = (x.tries || 0) + 1; if (x.tries < 45) continue; /* כ-36 שנ' של חיפוש מקום מתאים */ x.done = true; continue; }
         if (secOf(b.lines, E) > eta - 3 && !b.keep) { x.done = true; continue; } // אין זמן — מוותרים
         x.done = true; R.quiet = 0; SAID.add(idOf(b)); say(M, E, b, b.lines); break;

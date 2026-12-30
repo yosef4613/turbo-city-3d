@@ -400,7 +400,7 @@
      "hint": "לבית החולים: מהר, אבל חלק",
      "poi": "hospital",
      "radius": 18,
-     "time": 170,
+     "time": 185,
      "maxDamage": 80,
      "ride": [
       {

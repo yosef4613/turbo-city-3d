@@ -17,8 +17,10 @@ await h.ev((c) => { const T = window.__TC3D, w = typeof c === 'string' ? T.api('
 await h.pull(); h.timeline.length = 0;
 const legs = []; let leg = null, guard = 0, solved = '', rep = 0, miss = 0, foot = 0, cars = 0;
 const close = () => { if (leg) { legs.push(leg); leg = null; } };
+const toRoad = (s) => h.ev(([x, z]) => { const T = window.__TC3D, q = T.api('city').nearestRoad(x, z, 300), v = T.api('player').vehicle(); T.api('vehicles').teleport(v, { x: q.x + Math.cos(q.heading) * 2.3, z: q.z + Math.sin(q.heading) * 2.3, heading: q.heading }); window.__H.step(20); }, [s.p.x, s.p.z]);
 while (guard++ < 260) {
   const s = await h.status(), a = s.a; if (!a || a.id !== id) { if (h.timeline.some((e) => e.type === 'mission:completed' && e.p && e.p.id === id) || ++miss > 3) break; close(); await h.step(150); await h.tap('mission'); await h.step(60); await h.pull(); continue; } // נכשלה: G, נסה שוב
+  if (a.need === 'vehicle' && s.vid && ++cars < 40) { await h.step(30); if (a.needVid && a.needVid !== s.vid) await h.exitCar(); continue; }
   if (a.need === 'vehicle' && !s.vid && ++cars < 40) { // ההליכה לרכב — בקיצור; הנסיעה עצמה במקשים
     await h.ev((nv) => { const T = window.__TC3D, C = T.api('city'), RM = C.rooms ? C.rooms() : null, P = T.api('player'), V = T.api('vehicles'); if (RM && RM.inside && RM.inside()) { RM.exit('main'); T.stepOnly(30); } const p = P.position(); let v = (nv && V.get(nv) && nv) || V.nearest(p.x, p.z, 400, (o) => o.driver === 'none' && o.kind !== 'boat'); if (!v) { const q = C.nearestRoad(p.x, p.z, 300); v = V.spawn('sedan', { x: q.x + Math.cos(q.heading) * 2.3, z: q.z + Math.sin(q.heading) * 2.3, heading: q.heading }, {}); } const o = V.get(v); P.teleport(o.x + 2, o.z, 0); T.stepOnly(3); P.enter(v, true); window.__H.step(20); }, a.needVid); continue; }
   if (!s.vid && !s.in && !a.intro && a.target && /drive_to|deliver|ch3_ride|scene|give|take|race/.test(a.type) && Math.hypot(a.target.x - s.p.x, a.target.z - s.p.z) > 60 && ++foot < 30) { if (a.need) await h.act(s, a, 0); else if (!(await h.nearestCar(300))) await h.ev(() => { const T = window.__TC3D, p = T.api('player').position(), q = T.api('city').nearestRoad(p.x, p.z, 300), v = T.api('vehicles').spawn('sedan', { x: q.x, z: q.z, heading: q.heading }, {}); T.api('player').teleport(q.x, q.z, 0); window.__H.step(3); T.api('player').enter(v, true); window.__H.step(20); }); continue; }
@@ -26,10 +28,11 @@ while (guard++ < 260) {
   const d = a.target ? Math.hypot(a.target.x - s.p.x, a.target.z - s.p.z) : 0, dr = !!s.vid && !a.need && a.target && d > 45 && !/race|boat|tail|tow/.test(a.type) && s.v.kind !== 'boat' && !(a.type === 'race');
   const k = a.stepId + '|' + (a.phase || '');
   if (dr) {
-    if (!leg || leg.k !== k) { close(); leg = { k, t0: s.tick, d0: Math.round(d), p0: [s.p.x, s.p.z].map(Math.round), off: await h.ev(() => window.__TC3D.state().tick - window.__H.ticks()) }; /* כתוביות נרשמות לפי שעון המשחק, והשאר לפי צעדי השחקן */ rep = 0; }
+    if (!leg || leg.k !== k) { close(); leg = { k, t0: s.tick, d0: Math.round(d), p0: [s.p.x, s.p.z].map(Math.round), off: await h.ev(() => window.__TC3D.state().tick - window.__H.ticks()) }; /* כתוביות נרשמות לפי שעון המשחק, והשאר לפי צעדי השחקן */ rep = 0; if (solved) await toRoad(s); }
+    if (leg.px != null && Math.hypot(leg.px - s.p.x, leg.pz - s.p.z) < 12) { leg.res = (leg.res || 0) + 1; await toRoad(s); } leg.px = s.p.x; leg.pz = s.p.z; // תקוע במקום שהפותר השאיר אותו: לכביש
     if (++rep > 14) { console.log('✗ תקוע בנסיעה', k, Math.round(s.p.x), Math.round(s.p.z)); break; }
     const R = road[a.stepId], F = R && R.beats.find((b) => b.fork && (!b.phase || b.phase === a.phase));
-    if (F && !leg.forked) { leg.forked = true; const q = F.fork[pick]; await h.driveTo(q, { speed: +process.env.TC3D_KMH / 3.6, stopShort: 12, max: 60 * 120 }); leg.t1 = (await h.status()).tick; continue; }
+    if (F && !leg.forked) { leg.forked = true; const q = F.fork[pick]; await h.driveTo(q, { speed: +process.env.TC3D_KMH / 3.6, stopShort: 12, max: 60 * 90 }); leg.t1 = (await h.status()).tick; continue; }
     // עוצרים למי שצריך עזרה
     const w = stop ? await h.ev(() => { const S = window.__TC3D.roadShow; return S && !S.dead() && S.pose ? S.pose : null; }) : null; void w;
     await h.act(s, a, rep); leg.t1 = (await h.status()).tick; leg.x = 1;
@@ -47,7 +50,7 @@ close(); await h.pull();
 const tl = h.timeline, done = tl.some((e) => e.type === 'mission:completed' && e.p && e.p.id === id), fails = tl.filter((e) => e.type === 'mission:failed');
 for (const L of legs) {
   const ev = tl.map((e) => (e.type === 'subtitle' ? { ...e, t: e.t - L.off } : e)).filter((e) => e.t >= L.t0 && e.t <= (L.t1 || 1e12)).sort((a, b) => a.t - b.t), talk = ev.filter((e) => /voice-start|subtitle|ui:phone-message|story:road/.test(e.type) || /^ui:phone/.test(e.type)); let prev = L.t0, q = 0; for (const e of [...talk, { t: L.t1 }]) { q = Math.max(q, e.t - prev); prev = e.t; }
-  console.log(`${L.k} · ${L.d0} מ' בקו אוויר · ${Math.round((L.t1 - L.t0) / 60)} שנ' · שקט ארוך ${Math.round(q / 60)}`);
+  console.log(`${L.k} · ${L.d0} מ' בקו אוויר · ${Math.round((L.t1 - L.t0) / 60)} שנ' · שקט ארוך ${Math.round(q / 60)}${L.res ? ' · חילוץ ×' + L.res : ''}`);
   for (const e of ev) if (/^story:(road|fork|pick)|vehicle:collision|police:wanted/.test(e.type) || /voice-start|subtitle|ui:phone-message/.test(e.type)) { if (e.type === 'vehicle:collision') continue; console.log(`   ${String(Math.round((e.t - L.t0) / 60)).padStart(4)} ${e.type.startsWith('story') || e.type.startsWith('police') ? '◆ ' + e.type + ' ' + String(JSON.stringify(e.p || e.info || '')).slice(0, 110) : '🗣 ' + (e.p ? `[${e.p.lineId || ''}] ${e.p.who || e.p.from || ''}: ${String(e.p.text || '').slice(0, 70)}` : e.info || '')}`); }
 }
 console.log(`${done ? '✓' : '✗'} ${id} · כישלונות ${fails.length}${fails.length ? ' ' + fails.map((f) => f.p && f.p.reason).join(',') : ''} · שגיאות ${h.errors.length} ${h.errors.slice(0, 2).join(' | ')} · ${JSON.stringify(await h.ev(() => window.__TC3D.errors())).slice(0, 200)}`);
