@@ -18,8 +18,8 @@ export function createDrops({ groundAt }) {
   const at = { x: 0, y: 0, z: 0, h: 0, p: 0 };
   const W = (d, u, n, y, h = 0, p = 0) => { const s = Math.sin(d.h), c = Math.cos(d.h); at.x = d.x + s * u + c * n; at.z = d.z - c * u + s * n; at.y = y; at.h = d.h + h; at.p = p; return at; };
   // מכונית: מהמקום שלה על המוביל, אחורה וברמפה אל הכביש, ואז קדימה וימינה אל הדלת. f — 0..1
-  function carPose(d, slot, f) {
-    const [u0, y0] = CAR_SLOTS[slot], tail = -d.L / 2 + 1.6, foot = -d.L / 2 - (y0 > 2 ? 6.5 : 3.6), back = -d.L / 2 - 9;
+  function carPose(d, stow, f) {
+    const [u0, y0] = CAR_SLOTS[stow], tail = -d.L / 2 + 1.6, foot = -d.L / 2 - (y0 > 2 ? 6.5 : 3.6), back = -d.L / 2 - 9;
     if (f < 0.5) {
       const u = u0 + (back - u0) * ss(0, 0.5, f), k = u > tail ? 0 : u < foot ? 1 : (tail - u) / (tail - foot);
       return W(d, u, 0, y0 * (1 - k), 0, k > 0 && k < 1 ? Math.atan2(y0, tail - foot) : 0);
@@ -59,9 +59,9 @@ export function createDrops({ groundAt }) {
           } else { const e = 1 - (f - 0.62) / 0.38, a = path(e); a.h += Math.PI; a.gy = groundAt(a.x, a.z) + 0.03; if (e < 0.92) put(K, shape(K, Math.floor(d.t * 3.2) & 1 ? 'm1' : 'm2'), a, WHITE); }
           continue;
         }
-        const k = Math.floor(d.t / T_CAR), f = d.t / T_CAR - k, slot = d.kind === 'load' ? d.n - 1 - k : k; if (k >= d.n) continue;
-        const a = carPose(d, slot, d.kind === 'load' ? 1 - f : f), g0 = groundAt(d.x, d.z), k2 = Math.min(1, a.y / 1); a.gy = (groundAt(a.x, a.z) + 0.04) * (1 - k2) + g0 * k2;
-        put(K, shape(K, 'car'), a, col[((d.n - 1 - slot) * 3 + d.seed * 2 + 1) % col.length]);
+        const k = Math.floor(d.t / T_CAR), f = d.t / T_CAR - k, stow = d.kind === 'load' ? d.n - 1 - k : k; if (k >= d.n) continue;
+        const a = carPose(d, stow, d.kind === 'load' ? 1 - f : f), g0 = groundAt(d.x, d.z), k2 = Math.min(1, a.y / 1); a.gy = (groundAt(a.x, a.z) + 0.04) * (1 - k2) + g0 * k2;
+        put(K, shape(K, 'car'), a, col[((d.n - 1 - stow) * 3 + d.seed * 2 + 1) % col.length]);
         man(K, d, -d.L / 2 - 2, -2.2, Math.PI / 2, false);
       }
     },

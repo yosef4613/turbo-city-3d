@@ -5,6 +5,7 @@ import * as M from './mesh.js';
 import { boxGeo } from './boxes.js';
 import { roadTrailer, wideDoor } from './trailer_mesh.js';
 import { TR } from './trailer.js';
+import { citySight } from '../../shared/city_sight.js';
 import { SHAPES, COLORS, RTG, CENTER, BOX_H, OWNERS } from './plan.js';
 
 const NEAR = 1300;          // מ' מהמצלמה למרכז הנמל
@@ -62,13 +63,13 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
   const slotBox = [], slotT = [];
   let painted = 0;
   function slotFor(b, t) {
-    if (b.slot != null && slotBox[b.slot] === b) { slotT[b.slot] = t; return b.slot; }
+    if (b.stow != null && slotBox[b.stow] === b) { slotT[b.stow] = t; return b.stow; }
     if (painted >= 6) return -1; // עד 6 מספרים חדשים בפריים
     let k = -1;
     for (let i = 0; i < nums.capacity; i++) if (!slotBox[i]) { k = i; break; }
     if (k < 0) { let old = t - 1; for (let i = 0; i < nums.capacity; i++) if (slotT[i] < old) { old = slotT[i]; k = i; } }
     if (k < 0) return -1;
-    slotBox[k] = b; slotT[k] = t; b.slot = k; painted++;
+    slotBox[k] = b; slotT[k] = t; b.stow = k; painted++;
     nums.setSlot(k, b.num, b.ty === 'tank' ? -1 : b.own, COLORS[b.ci]);
     return k;
   }
@@ -95,7 +96,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
   function letGo(b) { const c = b.at; still.hide(c.k); freeK.push(c.k); c.k = -1; held.delete(b); }
   function drawUnit(u) {
     if (u.sh) { // על הסיפון: עם הנדנוד של האונייה
-      const sl = u.slot; if (!sl || !u.sh.obj) return;
+      const sl = u.stow; if (!sl || !u.sh.obj) return;
       // מרחוק (מעל 600 מ') ואונייה קשורה: הנדנוד קטן מפיקסל — המכולות עומדות ברשת הקבועה, והמקום מתעדכן פעם בשנייה
       if (still && !(u.sh.vs > 0.01) && d2xz(u.sh.x, u.sh.z) > 360000) {
         const n = u.boxes.length;
@@ -156,12 +157,33 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     return half >= Math.PI || (dx * fx + dz * fz) / (d * l) > Math.cos(half);
   }
 
+  // r8-fast: מאחורי הבניינים — כל התאים (80 מ') שיש בהם מכולה, מנוף או גורר מוסתרים. רק מעל 600 מ' מהמרכז; התאים מתעדכנים כל ~3 שנ'
+  const sight = citySight(() => { const R = ctx.api('render'); return R && R.scene ? R.scene() : null; }), cellK = new Map();
+  let cells = [], cellT = 0, sawAt = 0;
+  function buildCells() {
+    cellK.clear();
+    const add = (x, z, top) => { const i = Math.floor(x / 80), j = Math.floor(z / 80), k = i * 4096 + j, c = cellK.get(k); if (c) c[4] = Math.max(c[4], top); else cellK.set(k, [i * 80 - 8, i * 80 + 88, j * 80 - 8, j * 80 + 88, top]); };
+    const S = sim.S; for (const u of S.units) { if (u.truck || u.wagon) continue; const x = u.sh ? u.sh.x : u.x, z = u.sh ? u.sh.z : u.z; if (u.sh) { for (const a of [-80, 0, 80]) for (const b of [-80, 0, 80]) add(x + a, z + b, sim.gy + 45); } else add(x, z, sim.gy + 22); }
+    for (const t of S.tractors) add(t.x, t.z, sim.gy + 6);
+    for (const c of sim.rtg) for (let x = RTG.cx - 40; x <= RTG.cx + 40; x += 40) add(x, c.a, sim.gy + RTG.h + 8);
+    if (sim.rail) add(sim.rail.x, sim.rail.z, rail ? rail.y + rail.h + 4 : 40);
+    cells = [...cellK.values()].sort((a, b) => b[4] - a[4]); sawAt = 0;
+  }
+  function inSight() {
+    if (d2xz(CENTER.x, CENTER.z) < 360000) return true;
+    if ((cellT -= 1) <= 0) { cellT = 150; buildCells(); }
+    const see = (c) => !sight.hides(c[0], c[1], c[2], c[3], c[4]);
+    if (sawAt < cells.length && see(cells[sawAt])) return true; // התא שנראה בפעם הקודמת — קודם
+    for (let i = 0; i < cells.length; i++) if (see(cells[i])) { sawAt = i; return true; }
+    return !cells.length;
+  }
+
   function frame(camera, alpha, dt) {
     void alpha;
     clock += dt;
     if (!F || !camera) return;
     cam = camera.position;
-    const inPort = d2xz(CENTER.x, CENTER.z) < NEAR * NEAR && ahead(camera);
+    const inPort = d2xz(CENTER.x, CENTER.z) < NEAR * NEAR && ahead(camera) && inSight();
     let any = inPort; K.F = F;
     if (!any && road.ready()) for (const t of road.trucks) if (t.vid && d2xz(t.x, t.z) < 420 * 420) { any = true; break; }
     if (!any && rail && d2xz(rail.air.x, rail.air.z) < 700 * 700) any = true;

@@ -18,6 +18,8 @@ import { sliced, breathe } from '../../shared/slice.js';
 import { polyIndex, roadIndex, pointGrid } from './query.js';
 import { createGroundMaterial } from './ground_material.js';
 import { startPrebuild, takePrebuilt } from '../../core/prebuild.js';
+import { early, fillWhile } from '../../core/early.js';
+import { buildNetSteps } from '../traffic/lanes.js';
 import { roadsArgs } from '../../shared/roads_args.js';
 import { createTerrainTiles } from './terrain_tiles.js';
 import { createVegetation } from './vegetation.js';
@@ -337,7 +339,8 @@ export default function create() {
       poiGrid = pointGrid(pois, (p) => [p.x, p.z], 64);
       const t1 = performance.now();
       await breathe();
-      material = createGroundMaterial(masks, await takePrebuilt('world.ground')); // הפיקסלים של הטקסטורות — מה-Worker
+      if (world && world.roads && world.roads.edges && world.roads.edges.length) early('traffic.net', buildNetSteps(world, { district: (x, z) => { const d = district(x, z); return d ? d.id : null; } })); // traffic ייקח אותו
+      material = createGroundMaterial(masks, await fillWhile(takePrebuilt('world.ground'))); // הפיקסלים של הטקסטורות — מה-Worker
       await breathe();
       // ?test&budget (r3-perf3): ctx.sync=false — Workers ותקציבים כמו במשחק (בבדיקה רגילה — הכול מיד, כמו קודם)
       terrain = createTerrainTiles({ material, masks, test: ctx.sync ?? ctx.test, log: ctx.log, occluder: () => { const c = ctx.api('city'); return (c.occluder && c.occluder()) || null; } });
@@ -349,7 +352,7 @@ export default function create() {
       rebuildVegetation();
       await breathe();
       const sp = api.spawn();
-      await terrain.prepare(sp, quality() === 'low');
+      await fillWhile(terrain.prepare(sp, quality() === 'low'));
       const t2 = performance.now();
       ctx.api('render').add(root);
       ctx.on('core:system-fallback', reAdd);

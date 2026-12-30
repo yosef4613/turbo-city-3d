@@ -6,6 +6,7 @@
 // · השחקן על הרציף והרכבת הבאה עוד רחוקה: היא מתקרבת (מחוץ לטווח הראייה), כדי שלא יחכו יותר מכחצי דקה.
 import { flightView as FV } from '../../shared/flight_view.js';
 import * as THREE from 'three';
+import { citySight } from '../../shared/city_sight.js';
 import { RAIL, railPath } from '../../shared/rail.js';
 import { stationPlan, PLAT_UP, IN, OUT } from '../../shared/railstation.js';
 import { createTrainAtlas, DOOR_W } from './train_mesh.js';
@@ -93,6 +94,7 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
   function pose(T, s) { for (const u of T.units) unitPose(T, u, s, u); }
 
   // ---- נוסעים ----
+  const sight = citySight(() => { const q = ctx.api('render'); return q && q.scene ? q.scene() : null; });
   let focusRef = { x: 0, z: 0 };
   const walkers = [], pool = [];
   let npc = null, npcLoading = false;
@@ -276,6 +278,8 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
     }
     if (freight) freight.place(alpha);
     walk.frame(alpha, real); board.frame();
+    // r8-fast: נוסע שכולו מאחורי בניין לא מצויר (קריאה ו-2,300 משולשים לכל אחד)
+    for (const k of walkers) if (k.placed) { const o = k.it.p.root, q = o.position; o.visible = k.it.busy && !sight.hides(q.x - 2, q.x + 2, q.z - 2, q.z + 2, q.y + 2.6); }
   }
   const camera = () => { try { const c = ctx.api('render').camera(); return c ? c.position : null; } catch { return null; } };
   // ---- הקיטור: גלגלים ומוטות מקרוב, ועשן מהארובה (החלקיקים של vehicles/fx) ----

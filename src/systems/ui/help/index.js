@@ -206,7 +206,12 @@ export function createHelp(U, env) {
   function toggleCardJ() {
     if (S.card) { closeCard('key'); return true; }
     const act = api('missions', 'active');
-    if (!act) { U.toast('אין משימה פעילה · G — ליד עמוד האור הצהוב · F1 — כל ההוראות', { kind: 'info', icon: 'missions', ms: 2600 }); return false; }
+    if (!act) {
+      // מה שכתוב למעלה עכשיו קודם: "שיחה נכנסת — לחץ G כדי לענות", "לחץ G — המשך…", או "הבא בסיפור"
+      const now = U.objective && U.objective(), next = U.storyNext && U.storyNext();
+      U.toast(now || (next ? `הבא בסיפור: ${next}` : 'אין משימה פעילה · G — ליד עמוד האור הצהוב · F1 — כל ההוראות'), { kind: 'info', icon: 'missions', ms: now || next ? 4200 : 2600 });
+      return false;
+    }
     return showCard(act.id, { manual: true });
   }
 
