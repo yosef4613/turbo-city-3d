@@ -204,6 +204,12 @@ try {
     out.ev = T.events(80).filter((e) => e.type === 'activity:collected').map((e) => e.payload).pop();
     U.openPhone('journal'); T.step(1);
     out.app = (document.querySelector('.tcui .phone .view') || {}).innerText || '';
+    // המפה של כל הדפים: קנייה אחת, 39 סימונים, וה-GPS עובר לבד לדף הבא
+    EC.add(1000, 'test'); const marks = () => U.markers().filter((m) => m.id.startsWith('journal:p:')).length, gps = () => { const g = T.state().ui.gps; return g && { x: g.x, z: g.z }; };
+    const k0 = EC.money(), b1 = M.journalMap(), k1 = EC.money(); M.journalMap(); const k2 = EC.money(); const n1 = marks();
+    const g1 = gps(), t = pages.find((q) => q.id === b1.id); P.teleport(t.x + 2, t.z, 0); T.step(25); const g2 = gps(), n2 = marks();
+    T.save('jtest'); T.load('jtest'); T.step(2);
+    out.map = { b1, paid: k0 - k1, again: k1 - k2, n1, n2, moved: !!g1 && !!g2 && Math.hypot(g1.x - g2.x, g1.z - g2.z) > 5, back: marks(), found: M.journal().found };
     return out;
   }, pages);
   await page.waitForTimeout(500);
@@ -217,6 +223,7 @@ try {
   ok('שמירה וטעינה — הסמן חוזר', j.afterLoad);
   ok('איסוף: 1 מתוך 40, ₪100, הסמן נעלם, הטקסט ביומן', j.found1 === 1 && j.money3 === 950 && j.markerGone && !!j.text && j.ev && j.ev.count === 1 && j.ev.total === 40, JSON.stringify({ f: j.found1, m: j.money3, gone: j.markerGone }));
   ok('האפליקציה: "1 מתוך 40", רמז לדף הבא, רשימת המקומות והרמזים', /נמצאו\s*1\s*מתוך\s*40/.test(j.app) && /קנה רמז לדף הבא/.test(j.app) && /לא נמצאו \(39\)/.test(j.app), j.app.slice(0, 160).replace(/\s+/g, ' '));
+  ok('המפה של כל הדפים: ₪1,000 פעם אחת, כולם מסומנים, וה-GPS עובר לבא, גם אחרי טעינה', j.map.b1.ok && j.map.paid === 1000 && j.map.again === 0 && j.map.n1 === 39 && j.map.n2 === 38 && j.map.moved && j.map.back === 38 && j.map.found === 2, JSON.stringify(j.map));
   const se = await page.evaluate(() => Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.map((x) => x.error).join('; ')));
   ok('אין שגיאות מערכת ובקונסול', !se.length && !errors.length, se.concat(errors).slice(0, 3).join(' | '));
 } finally {

@@ -162,7 +162,9 @@ export function createTitle(U, slots, hooks) {
     scr.classList.add('tco-panel');
     T.panelOpen = true;
     // הניווט במקלדת של ui: מסמנים ישירות את המשבצת הראשונה (בלי keydown מלאכותי — הוא נשאר "לחוץ" ב-core, R5-01)
-    const first = T.panel.querySelector('.tco-slot:not(.dis)') || T.panel.querySelector('[data-nav]');
+    // משחק חדש: על משבצת ריקה, ואם אין — על "חזרה". אף פעם לא על משחק שמור. טעינה: על המשחק האחרון
+    const last = mode === 'load' ? slots.latest() : null;
+    const first = (mode === 'new' ? T.panel.querySelector('.tco-slot.empty') || T.panel.querySelector('.tco-back') : (last && T.panel.querySelector(`.tco-slot[data-slot="${last}"]`)) || T.panel.querySelector('.tco-slot:not(.dis)')) || T.panel.querySelector('[data-nav]');
     if (U.menuFocus) U.menuFocus(first);
   }
   function closePanel() {
