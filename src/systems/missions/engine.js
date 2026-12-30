@@ -691,6 +691,7 @@ export function createEngine(ctx, story, acts) {
   // השליטה נעולה (סרטון, סצנה של פרק): אין מה לרמוז. בתוך מבנה השליטה היא של ההולך בפנים — לא נעול. נעילה שנתקעה — player/rescue.js
   const locked = () => { const P = api('player'), ui = api('ui'); return !!(ui.isCine && ui.isCine()) || !!(P.controlEnabled && !P.controlEnabled() && !guard.building()); };
   const guide = createGuide({
+    need: () => { const g = gate(); return g ? g.need : ''; },
     api, E, M: () => M, H: (s) => HANDLERS[s.type] || HANDLERS.drive_to, target: () => currentTarget(), objective: () => currentObjective(), pos: () => pos || readPos(), cur: () => REAL.cur(),
   });
   // ההנחיה של המקש במרכז המסך, והחץ על הדבר הבא: בתוך מבנה — תמיד (שם אין עמוד אור), בחוץ — רק למי שתקוע
@@ -1658,13 +1659,16 @@ export function createEngine(ctx, story, acts) {
   // ההנחיה על המסך (checkPrompt) לפי אותו סדר
   const SWAP_S = 4, SOON_S = 12;
   let jobAsk = null; // {id, t, m} — העבודה שמחכה ל-G שוב; m — המשימה שהתחילה במקומה (או null — הסיפור עוד לא התחיל)
-  const callFirst = () => storyAvail.find((a) => !a.at && a.kind === 'story' && !a.resume) || null;
+  let swapped = null; // הסיפור שהוחלף בעבודה ב-G שוב: כשהעבודה נגמרת או מתבטלת, G באותו סמן מחזיר אליו (קודם G פתח שם עבודה אחרי עבודה)
+  const callFirst = () => storyAvail.find((a) => !a.at && a.kind === 'story' && (!a.resume || a.id === swapped)) || null;
   function storySoon() { if (!flowOn) return null; const n = storyNext(); return n && n.state === 'soon' && n.inSec <= SOON_S ? n : null; }
   const startOffer = (o) => start(o.id, o.def && !defs.has(o.id) ? { def: o.def } : {});
+  let gAt = -9; // הלחיצה הקודמת על G: מי שלוחץ מהר שוב ושוב לא מחליף את הסיפור בעבודה בלי לשים לב
   function pressG() {
+    const calm = t - gAt > 0.7; gAt = t;
     if (cutting) return false; // ההחשכה של מעבר בסיפור: עוד רגע המשימה מתחילה
-    if (M && jobAsk && jobAsk.m === M && t - jobAsk.t > 0.5 && t - jobAsk.t < SWAP_S) {
-      const id = jobAsk.id; jobAsk = null;
+    if (M && jobAsk && jobAsk.m === M && calm && t - jobAsk.t < SWAP_S) {
+      const id = jobAsk.id; jobAsk = null; swapped = M.id;
       abort(true); refreshAvailability();
       const o = offers.find((x) => x.id === id);
       return o ? startOffer(o) : false;

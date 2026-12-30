@@ -2,7 +2,7 @@
 // מכוון את המצלמה בגרירת עכבר, נוהג עם עקיפת מכשולים, הולך ברגל ומשיט סירה. בלי טלפורט ובלי trigger.
 // כל פונקציה רצה עד ~maxTicks צעדים ומחזירה למה עצרה; ה-Node (human.mjs) מחליט מה הלאה.
 window.__mkH = (net) => {
-  const T0 = window.__TC3D; let ticks0 = window.__tick0 || 0; // דף חדש (reopen) ממשיך את אותו שעון
+  const T0 = window.__TC3D; let ticks0 = window.__H0 || 0;
   // צעדים בלי ציור (input.tap של testapi: צעד אחד בלי פריים) ופריים אחד כל 12 צעדים — פי כמה מהר יותר ב-SwiftShader
   let sinceFrame = 0;
   // יומן אירועים שלא מאבד כלום: bus.history שומר רק 300 אירועים, וקטע נהיגה של 20 שנ׳ מוחק שורות (→ "רגעים מתים" שלא היו). דוגמים כל 20 צעדים, עם הזמן המדויק
@@ -169,6 +169,40 @@ window.__mkH = (net) => {
     return ret('timeout');
   }
 
+  // בתוך מבנה של rooms (תחנת הרדיו, בית החולים, מגה־מוטורס…): הולכים במקשים אל הנקודה שהחץ שעל המסך מראה (missions.guide().point)
+  const RMS = () => { try { return T.api('city').rooms(); } catch { return null; } };
+  const roomState = () => { const RM = RMS(); if (!RM) return null; const s = RM.state(); if (s === 'out') return null; const p = s === 'in' ? RM.pos() : null, m = RM.menu(); return { s, id: RM.building(), p, menu: m, near: RM.near(), locked: !!(RM.R() && RM.R().locked), goal: (() => { const g = M.guide && M.guide(); return g && g.point ? g.point : null; })() }; };
+  function roomWalk(o = {}) {
+    const RM = RMS(), R = RM && RM.R(); let ticks = 0, path = null, i = 0, plan = 0, still = 0, last = null; const k0 = key(), s0 = RM.pos();
+    const ret = (why, d) => { off(); return { why, ticks, d: d == null ? null : Math.round(d * 10) / 10 }; };
+    if (!R || !s0) return ret('out'); if (s0.seated) { tap('up', 20); }
+    while (ticks < (o.max || 1500)) {
+      const p = RM.state() === 'in' && RM.pos(); if (!p) return ret('out');
+      if (key() !== k0) return ret('step'); if (RM.menu()) return ret('menu');
+      if (R.locked) { off(); T.step(6); ticks += 6; path = null; continue; }
+      const w = RM.where(), g = M.guide && M.guide(), q = o.to || (g && g.point ? { x: g.point.x - (w.x - p.x), z: g.point.z - (w.z - p.z), label: g.point.label } : null);
+      if (!q) return ret('noguide');
+      const d = Math.hypot(q.x - p.x, q.z - p.z), stairs = /המדרגות/.test(q.label || '');
+      if (stairs && d < 0.9) { // עולים או יורדים: ישר לאורך הגרם עד שהקומה מתחלפת
+        const up = /למעלה/.test(q.label), low = up ? p.storey : p.storey - 1; let c = null; for (const st of (R.plan.storeys[low] || {}).stairs || []) { const cx = (st.r[0] + st.r[2]) / 2, cz = (st.r[1] + st.r[3]) / 2; if (!c || Math.hypot(cx - p.x, cz - p.z) < c.d) c = { cx, cz, d: Math.hypot(cx - p.x, cz - p.z) }; }
+        const a = hd(c.cx - q.x, c.cz - q.z), si = p.storey; let n = 0, extra = 40;
+        while (n < 900 && extra > 0) { const z = RM.pos(); if (!z) break; const e = wrap(a - z.yaw); set('right', e > 0.06); set('left', e < -0.06); set('up', Math.abs(e) < 0.4); T.step(2); n += 2; if (z.storey !== si) extra -= 2; }
+        off(); ticks += n; path = null; if (RM.pos() && RM.pos().storey === si) return ret('stairs', d); continue;
+      }
+      // באמצע גרם מדרגות: ממשיכים לאורכו, למעלה או למטה
+      if (R.st.onStair) {
+        const q0 = R.st.onStair, dir = q0.dir || (q0.q && q0.q.dir) || 'n', gy = g && g.point ? g.point.y - (w.y - p.y) : p.y, up = /למעלה/.test((q && q.label) || '') || (!/למטה/.test((q && q.label) || '') && gy > p.y + 0.02), v = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[dir], a = hd(up ? v[0] : -v[0], up ? v[1] : -v[1]), e = wrap(a - p.yaw);
+        set('right', e > 0.06); set('left', e < -0.06); set('up', Math.abs(e) < 0.3); T.step(2); ticks += 2; path = null; continue;
+      }
+      if (d < (o.near || 0.7)) return ret('there', d);
+      if (!path || plan <= 0 || i >= path.length) { path = (!o.straight && RM.path(q.x, q.z)) || [[p.x, p.z], [q.x, q.z]]; i = 1; plan = 240; }
+      while (i < path.length - 1 && Math.hypot(path[i][0] - p.x, path[i][1] - p.z) < 0.35) i++;
+      const e = wrap(hd(path[i][0] - p.x, path[i][1] - p.z) - p.yaw); set('right', e > 0.1); set('left', e < -0.1); set('up', Math.abs(e) < 0.45); T.step(2); ticks += 2; plan -= 2;
+      if (last && Math.hypot(p.x - last[0], p.z - last[1]) < 0.01 && Math.abs(e) < 0.45) { if ((still += 2) > 90) return ret('stuck', d); } else still = 0; last = [p.x, p.z];
+    }
+    return ret('timeout');
+  }
+
   // בתוך הבית: פונים לכיוון (dx, dz) והולכים ישר — חציית הסף בדלת
   function indoorPush(dx, dz, n = 90) {
     const Hm = T.api('home');
@@ -176,38 +210,7 @@ window.__mkH = (net) => {
     off();
   }
 
-  // בתוך חדר של העיר (rooms): פונים ב-A/D והולכים ב-W לפי הדרך של החדר; נתקעו — צעד הצידה
-  const RMS = () => { const C = T.api('city'); return C.rooms ? C.rooms() : null; };
   const inRoom = () => { const R = RMS(); return !!(R && R.building && R.building() && R.where()); };
-  function room(tx, tz, o = {}) {
-    const k0 = key(), t0 = o.sub || ''; let ticks = 0, still = 0, last = null, side = 1, d = 1e9, side_t = 0, way = null, plan = 0, stair = null;
-    const ret = (why) => { off(); return { why, ticks, d: Math.round(d * 10) / 10 }; };
-    const obj0 = (M.active() || {}).objective; void t0;
-    while (ticks < (o.max || 2400)) {
-      const w = inRoom() && RMS().where(); if (!w) return ret('out');
-      const q = RMS().pos(), ox = w.x - q.x, oz = w.z - q.z, oy = w.y - q.y, R = RMS().R(), P = R.plan || (R.B && R.B.plan), up = Number.isFinite(o.y) ? o.y - w.y : 0;
-      d = Math.hypot(tx - w.x, tz - w.z); if (Math.abs(up) < 1.4 && d < (o.near || 0.6)) return ret('there'); void oy;
-      if (plan <= 0) {
-        plan = 40; way = null;
-        let g = [tx - ox, tz - oz];
-        if (Math.abs(up) > 1.4 && P && P.storeys) {
-          const Sx = P.storeys[up > 0 ? q.storey : q.storey - 1] || P.storeys[q.storey], L = (Sx.stairs || []).map((s) => { const [x0, z0, x1, z1] = s.r, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, lo = s.dir === 'n' ? [cx, z1 + 0.5] : s.dir === 's' ? [cx, z0 - 0.5] : s.dir === 'e' ? [x0 - 0.5, cz] : [x1 + 0.5, cz], hi = s.dir === 'n' ? [cx, z0 - 0.5] : s.dir === 's' ? [cx, z1 + 0.5] : s.dir === 'e' ? [x1 + 0.5, cz] : [x0 - 0.5, cz]; return up > 0 ? { a: lo, b: hi } : { a: hi, b: lo }; }).sort((a, b) => Math.hypot(a.a[0] - q.x, a.a[1] - q.z) - Math.hypot(b.a[0] - q.x, b.a[1] - q.z));
-          if (!R.st.onStair) stair = L[0] || null;
-          if (stair) g = R.st.onStair || Math.hypot(stair.a[0] - q.x, stair.a[1] - q.z) < 0.6 ? stair.b : stair.a;
-        } else if (!R.st.onStair) stair = null; else if (stair) g = stair.b;
-        way = (g === (stair && stair.b) ? null : RMS().path(g[0], g[1])) || [g]; way = way.map((a) => [a[0] + ox, a[1] + oz]);
-      }
-      while (way.length > 1 && Math.hypot(way[0][0] - w.x, way[0][1] - w.z) < 0.35) way.shift();
-      const e = wrap(hd(way[0][0] - w.x, way[0][1] - w.z) + (side_t > 0 ? side * 1.1 : 0) - w.heading); side_t -= 2; plan -= 2;
-      set('right', e > 0.1); set('left', e < -0.1); set('up', Math.abs(e) < 0.5);
-      T.step(2); ticks += 2;
-      if (last && Math.hypot(w.x - last[0], w.z - last[1]) < 0.015 && Math.abs(e) < 0.5) still += 2; else still = 0; last = [w.x, w.z];
-      if (still > 24) { still = 0; side = -side; side_t = 50; }
-      if (key() !== k0 || (ticks % 40 < 2 && (M.active() || {}).objective !== obj0 && !/\d/.test(obj0 || ''))) return ret('step');
-    }
-    return ret('blocked');
-  }
-
   // מסלול ברגל: A* ברשת 1 מ' סביב השחקן, לפי הקופסאות של הבניינים, הרכבים והמים (מה שעין אנושית רואה)
   function footPath(tx, tz) {
     const p = P.position(), C = T.api('city'), R0 = 70;
@@ -320,9 +323,9 @@ window.__mkH = (net) => {
     const a = M.active(), p = P.position(), vid = P.vehicle(), v = vid && V.get(vid), U = T.api('ui');
     const o = { tick: ticks0, tod: Math.round(T.api('core').time().tod * 100) / 100, a, p: { x: p.x, y: p.y, z: p.z, h: p.heading }, mode: P.mode(), vid: vid || null, v: v ? { type: v.type, kind: (V.spec(v.type) || {}).kind, dmg: v.damage || 0, spd: v.speed || 0 } : null,
       in: (() => { try { const w = T.api('home').walker(); return w ? { x: w.x, z: w.z, f: w.f } : null; } catch { return null; } })(), ext: (() => { try { return T.api('home').levels().ext; } catch { return 0; } })(),
-      money: T.api('economy').money(), wanted: wanted(), ui: !!U.isOpen(), real: M.realState ? M.realState() : null };
+      money: T.api('economy').money(), wanted: wanted(), ui: !!U.isOpen(), rm: roomState(), real: M.realState ? M.realState() : null };
     if (!a || full) { const S = T.state(); Object.assign(o, { avail: M.available(), retry: S.missions.retry, done: S.missions.done, next: S.ui.storyNext, prompt: S.ui.prompt, objective: S.ui.objective, open: S.ui.open }); }
     return o;
   }
-  return { inRoom, room, setBlocks, indoor, indoorPush, takeEvents, road, footPath, draw, ticks: () => ticks0, step: (n) => simStep(n), key, tkey, hold, release, tap, off, mouse, drive, tail, walk, look, mouseHold, waterPath, status, camYaw, wanted, wrap };
+  return { inRoom, setBlocks, roomWalk, roomState, indoor, indoorPush, takeEvents, road, footPath, draw, ticks: () => ticks0, step: (n) => simStep(n), key, tkey, hold, release, tap, off, mouse, drive, tail, walk, look, mouseHold, waterPath, status, camYaw, wanted, wrap };
 };

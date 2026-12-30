@@ -152,7 +152,7 @@ export function barFor(s) {
         else if (m.type === 'chase' && s.inCar) add('Shift', m.mode === 'pursue' ? 'ניטרו — להדביק אותו' : 'ניטרו — לברוח', true);
         add('J', 'הוראות המשימה');
         if (s.inCar) { if (m.type !== 'stunt' && m.type !== 'chase' && !s.tractor) add('Shift', boost); if (m.need !== 'foot') add('E', off); }
-        else if (m.need !== 'vehicle' && m.need !== 'role') { add('Shift', 'ריצה'); add('E', 'כניסה לרכב'); }
+        else if (m.need !== 'vehicle' && m.need !== 'role') { if (m.id === 'm01') add('W A S D', 'הליכה'); /* שחקן חדש */ add('Shift', 'ריצה'); add('E', 'כניסה לרכב'); }
         add('M', 'מפה');
       } else if (s.inCar) {
         id = 'car';

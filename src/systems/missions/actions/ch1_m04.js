@@ -165,6 +165,25 @@ const tow_story = {
     }
     return null;
   },
+  // נקודת ביניים (guard.js): הניידת כבר על הגרר — ממשיכים משם. קודם כל טעינה החזירה את השחקן 2 ק"מ, להעמיס הכול מחדש
+  save: (st) => ({ ph: st.ph, cond: Math.round(st.cond), aired: !!st.aired, horned: !!st.horned, dmgSaid: !!st.dmgSaid }),
+  restore(M, s, st, E, q) {
+    const V = E.api('vehicles'), N = npcOf(E), vid = M.vehicles.tow_truck, tv = vid && V.get(vid), c = st.car && V.get(st.car);
+    if (!q || !['tow', 'drop', 'lowering'].includes(q.ph) || !tv || !c) return true;
+    const L = specOf(E, vid).len || 6.8, back = L / 2 + st.cl / 2;
+    V.teleport(st.car, { x: tv.x - Math.sin(tv.heading) * back, z: tv.z + Math.cos(tv.heading) * back, heading: tv.heading });
+    st.tvid = st.truck = vid; st.end = 1; st.hu = tv.heading;
+    tow.hookCheck(E, st, E.vehicle(vid), V.get(st.car));
+    st.realTow = st.bed = !!V.attachTow(vid, st.car, { slide: true });
+    if (!st.realTow) return true;
+    V.towSlide(vid, 1);
+    st.phase = 'tow'; st.cond = Number.isFinite(q.cond) ? q.cond : 100; st.dmgSaid = !!q.dmgSaid; st.horned = !!q.horned; st.aired = !!q.aired;
+    if (N && st.who) N.board(st.who, { vid: st.car, seat: ['front', 'rearR'], priority: 2, instant: true });
+    if (st.van) st.van.onAir(true);
+    st._sayAt = null;
+    tow_story.set(M, st, 'tow');
+    return true;
+  },
   // השידור החי: אחרי "תגיד שלום למאזינים" — צופרים, וכל הכביש עונה
   live(M, s, st, E, dt) {
     // הצופר — אחרי "נהג של מעשים" (m04.11), שנאמרת בהמשך הדרך
