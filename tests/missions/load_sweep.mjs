@@ -94,7 +94,7 @@ await boot();
 const reopen = async () => { for (const e of h.errors.splice(0).slice(0, 3)) console.log('   ' + e.slice(0, 700)); await h.close(); h = await openB({ dist }); await boot(); };
 const real = !argv.includes('--made'), fin = opt('finish') || 'all', fresh = argv.includes('--fresh');
 const say = (step, r) => { bad.push({ step, ...r }); console.log(`✗ ${step} · ${r.name} — ${r.why}`.slice(0, 300)); };
-const quiet = (r) => { const e = h.errors.splice(0).filter((x) => /\[missions\]|pageerror/.test(x)); if (e.length && !r.why) r.why = 'שגיאה בקונסול: ' + e[0].slice(0, 200); return r; }; // שגיאה שהמגן עצר — עדיין תקלה
+const quiet = (r) => { const e = h.errors.splice(0).filter((x) => /\[missions\]|pageerror/.test(x)); if (e.length) { console.log('   ' + e[0].slice(0, 900)); if (!r.why) r.why = 'שגיאה בקונסול: ' + e[0].slice(0, 200); } return r; }; // שגיאה שהמגן עצר — עדיין תקלה
 // --from=תיקייה: שמירות שנרשמו בנהיגה אמיתית במקשים (human/play.mjs --snap=תיקייה)
 const from = opt('from');
 for (const f of from ? fs.readdirSync(from).filter((x) => x.endsWith('.json') && (!opt('ids') || ids.includes(x.slice(0, 3)))).sort() : []) {

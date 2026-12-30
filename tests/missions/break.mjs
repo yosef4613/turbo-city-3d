@@ -266,6 +266,12 @@ const CASES = {
     if (a.target) { V.teleport(v, { x: a.target.x, z: a.target.z, heading: 0 }); T.step(60); const b = M.active(); out.push(['ליד המזח: אפשר לרדת', P.canLand() && /^רד מהסירה/.test(b.objective), J([b.objective])]); P.exit(); T.step(90); out.push(['ויורדים', P.mode() === 'foot', P.mode()]); }
     return out;
   }),
+  // כל חפץ רשום פעם אחת. קודם הטלסקופ של סיפורי הצד דרס את הטלסקופ של הבית (h1.s11): השלב נפל, והסצנה נעלמה
+  props_once: async (h) => {
+    const n0 = h.errors.length; await h.fresh(); await h.ev(() => B.run(3, 20)); const dup = h.errors.slice(n0).filter((x) => /כבר רשום/.test(x));
+    const r = await h.ev(async () => { const { M, T } = B, H = T.api('home'); if (H.setLevels) H.setLevels(2, 2); T.step(5); await B.begin('h1', 10); await B.run(3, 15); return { a: (M.active() || {}).stepId, e: (T.errors().missions || []).map((x) => x.error) }; });
+    return [['אין שני חפצים באותו שם', !dup.length, dup[0] || ''], ['h1.s11: הטלסקופ מורכב, בלי שגיאה', r.a === 'h1.s11' && !r.e.length, JSON.stringify(r)]];
+  },
 // זאב שהביא את הגרר (m04) מחכה לידו גם כשמתרחקים וחוזרים
   people_back: async (h) => h.ev(async () => {
     const { P, T } = B, out = (B.rows = []), N = T.api('npc'); await B.begin('m04', 0); await B.waitFor(() => N.get('zeev') || N.get('mordechai'), 25);
