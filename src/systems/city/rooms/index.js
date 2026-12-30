@@ -82,7 +82,7 @@ export function withRooms(lm, { world, env, ctx }) {
       await arrive(Promise.all([loadKit(), MODS[pl.file]()])); // קובץ שנתקע ברשת לא נועל את יוסף מאחורי ההחשכה
       const m = prepare(pl); m.fast = true; const [run, W] = await Promise.all([loadKit(), m.p]); VIEWS.apply(W, shot);
       T = await run.openBuilding({ ctx, world, W, pl, origin: { x: pl.x, y: pl.y, z: pl.z }, to, mem: mem[pl.id], progress: (v) => ov.progress(v), onExit: left });
-      T.R.doorId = door.id; state = 'in'; mem[pl.id].visits = (mem[pl.id].visits || 0) + 1; enterMs = Math.round(performance.now() - t0);
+      T.R.doorId = door.id; state = 'in'; for (const q of pl.doors) if (q.wd) q.wd.step(0, null); /* שלט "סגור" של הדלת לא נשאר על המסך */ mem[pl.id].visits = (mem[pl.id].visits || 0) + 1; enterMs = Math.round(performance.now() - t0);
       SEE.panes(T.outs(door.id, sy), 8); T.step(1 / 60); T.frame(1 / 60); ov.close(); { const q = outAt(); if (q) { anchorP.x = q.x; anchorP.z = q.z; } }
       ctx.emit('rooms:enter', { building: pl.id, door: door.id, ms: enterMs });
       for (const h of hooks) if (h.building === pl.id || h.building === '*') { try { h.fn(T.R, { door: door.id }); } catch (e) { ctx.warn('חדרים — חיבור משימה: ' + (e && e.message)); } }

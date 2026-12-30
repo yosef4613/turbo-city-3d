@@ -307,7 +307,7 @@ export function createFleet(E) {
         if (ph.swing) pose(sh, 0, sh);
         if (sh.hide) continue;
         const go = ph.ferry && sh.go !== null ? sh.go : sh.t >= ph.t && !(ph.hold && sh.t < ph.t + ph.hold && busyWater(sh, R.CRUISE_TURN, 100));
-        if (go) { enter(sh, sh.tour && ph.dwell ? 4 : ph.nx ?? (sh.ph + 1) % sh.phases.length); if (ph.dwell) ph.t = ph.dwell; if (ph.kind === 'away') sh.v = nextV(sh); pose(sh, 0, sh); }
+        if (go) { enter(sh, sh.tour && ph.dwell ? 4 : ph.nx ?? (sh.ph + 1) % sh.phases.length); if (ph.dwell) { ph.t = ph.dwell; ph.hold = 260; } if (ph.kind === 'away') sh.v = nextV(sh); pose(sh, 0, sh); }
         continue;
       }
       const rem = ph.path.L - sh.s, g = ph.path.gateS || 0;

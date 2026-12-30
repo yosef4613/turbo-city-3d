@@ -11,6 +11,8 @@ let ref = null, info = null;
 export const ship = () => { if (!ref && PORT.fleet) ref = PORT.fleet.find((s) => s.kind === 'cruise') || null; return ref; };
 /** cruisequay.js מוסר כאן את מצב הגשרון */
 export const setQuay = (f) => { info = f; };
+/** כלי השיט האחרים (למכ"ם) */
+export const neighbours = () => (PORT.fleet || []).filter((q) => q !== ref && !q.hide && q.phases[q.ph].kind !== 'away');
 const phase = (s) => s.phases[s.ph];
 /** 'quay' — קשורה · 'tour' — ההפלגה הקצרה · 'sea' — יוצאת לים, רחוקה או חוזרת */
 export function state() { const s = ship(); if (!s) return 'none'; const p = phase(s); return p.kind === 'dock' ? 'quay' : p.tour ? 'tour' : 'sea'; }
@@ -27,7 +29,7 @@ export function back() {
 /** השחקן על האונייה: בפעם הבאה שהיא יוצאת — הפלגה קצרה ולא הים הפתוח */
 export function aboard(on) { const s = ship(); if (s) s.tour = !!on; }
 /** מפליגים בעוד sec שניות */
-export function depart(sec = CALL) { const s = ship(); if (!s || phase(s).kind !== 'dock') return false; phase(s).t = Math.min(phase(s).t, s.t + Math.max(sec, 14)); phase(s).hold = 45; return true; }
+export function depart(sec = CALL) { const s = ship(); if (!s || phase(s).kind !== 'dock') return false; phase(s).t = Math.min(phase(s).t, s.t + Math.max(sec, 14)); phase(s).hold = 150; return true; }
 /** חוזרים מיד לרציף: האונייה כמעט צמודה, והעגינה נגמרת מול העיניים */
 export function skip() { const s = ship(); if (!s || !phase(s).tour) return false; const L = phase(s).path.L; s.s = Math.max(s.s, L - 9); s.v = s.vs = 0.8; s.off = s.psi = s.rud = 0; return true; }
 /** ההגה: ‎-1 (שמאלה) … 1 (ימינה) */

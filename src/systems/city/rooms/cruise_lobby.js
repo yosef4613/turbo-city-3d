@@ -1,5 +1,6 @@
 // "כוכב הים" — הלובי הגבוה (r7-cruise): שני גרמי מדרגות מעוגלים, נברשת, דלפק קבלה, והמרפסת שמעליו (קומת הטיילת).
 import { m, C, WALLS, lamp, hoop, disc, band, panels, sconce, armchair, sofa, lowTable, floorLamp, suitcase, lift, painting, rose } from './cruise_parts.js';
+import { menu } from './cruise_sail.js';
 import { FL, HX, AT, STAIRS, STAIR2, LAND, ROOM, holeAt } from './cruise_plan.js';
 
 const P2 = Math.PI * 2, Z0 = 12.9, Z1 = 34.9, H0 = 4.0, H1 = 4.5, R = AT.r, box = [AT.x - R, AT.z - R, AT.x + R, AT.z + R], CEIL = WALLS.grand.ceil;
@@ -99,4 +100,23 @@ export const rooms = {
   stairhall: { id: 'stairhall', name: 'המדרגות לתאים', r: ROOM.stairhall, h: 4.5, ...WALLS.grand, floor: m('herring', '#b98350', { gloss: 0.5 }), light: 1.3, ceilHole: STAIR2.r, link: 'cabhall', windows: [{ side: 'e', n: 3, w: 2.6, y0: 0.75, y1: 3.4 }], lamps: [[1.2, -10], [1.2, -5], [4, -12], [4, -7], [9.8, -5], [9.8, -10]].map(([x, z]) => lamp(x, z)) },
 };
 export const stairs = STAIRS.map((arc) => ({ r: [AT.x - 6.2, AT.z - 6.2, AT.x + 6.2, AT.z + 6.2], dir: 'arc', arc, rise: FL.prom, room: 'lobby' }));
-export const furnish = { lobby, gallery };
+function stairhall(K) {
+  const g = K.G; g.at(0, 0, 0, 0); g.flat(-0.6, -13.6, 5.8, -2.4, 0.012, m('carpet', '#c9a86a'), true); g.flat(-0.5, -13.5, 5.7, -2.5, 0.016, m('carpet', '#1d4274'), true);
+  painting(K, K.wall('w', 6, 0.02), 2.4, 1.4, 1.8, 'lighthouse'); for (const u of [2.6, 9.4]) sconce(K, K.wall('w', u, 0.03), 2.1); painting(K, K.wall('n', 3.2, 0.02), 1.7, 1.1, 1.9, 'dusk'); for (const u of [1.2, 5.2]) sconce(K, K.wall('n', u, 0.03), 2.1);
+  const r = K.put([-0.55, -8, Math.PI / 2], 2.4, 0.6, 0.5, (b) => { b.box(0, 0, 0, 2.4, 0.4, 0.54, C.wood, { bev: 0.01 }); b.box(0, 0.4, 0, 2.4, 0.12, 0.58, C.navyF, { bev: 0.04 }); }); S.hall = { x: r.x, z: r.z, yaw: r.yaw, sit: true };
+  for (const [x, z] of [[-0.4, -13.4], [-0.4, -2.7], [10.6, -13.3]]) K.plant([x, z, x + z], { s: 1.4, pot: '#e8dcc2' }); K.sign({ text: 'לתאים ↑', x: 7.5, z: -2.1, y: 2.6, w: 1.4, h: 0.32, yaw: 0, bg: '#16355f', fg: '#ffe2a6' });
+}
+export const furnish = { lobby, gallery, stairhall };
+export const people = () => [
+  { id: 'lb_clerk1', role: 'clerk', v: 2, room: 'lobby', at: [S.desk[0].x, S.desk[0].z, Math.PI / 2], name: 'פקיד הקבלה', lines: ['המזנון בטיילת, קומה אחת למעלה. המדרגות יפות יותר מהמעלית', 'הסוויטה הכחולה פתוחה להצצה, בקומת התאים', 'הפלגה קצרה? אצלנו בדלפק, או ישר אצל רב החובל'] },
+  { id: 'lb_clerk2', role: 'clerk', v: 5, room: 'lobby', at: [S.desk[1].x, S.desk[1].z, Math.PI / 2], name: 'סגן הקבלה', lines: ['המפתח של 226? שוב נעלם?', 'החדר לילדים מימין למעלית'], extra: true },
+  { id: 'lb_porter', role: 'seller', v: 1, room: 'lobby', roam: [[9.0, 21.4, -1.2], [2.6, 14.6, 0], [-6.6, 17.4, 0], [2.0, 32.8, 3.1]], wait: [5, 11], name: 'הסבל', lines: ['מזוודות אני זוכר לפי הגלגלים', 'שלושים מדרגות. ספרתי. פעמיים ביום'] },
+  { id: 'lb_reader', role: 'elder', v: 1, room: 'lobby', at: S.sofa[0].seats[0], name: 'ר׳ פנחס', lines: ['הגעתי מוקדם. שלושה ימים מוקדם', 'הנברשת הזו? מנקים אותה שעתיים, בסולם'] },
+  { id: 'lb_boy', role: 'boy', v: 3, room: 'lobby', at: [-1.2, 26.1, -1.2], do: 'point', name: 'דובי', lines: ['אבא, תראה, כוכב ענק על הרצפה!'], extra: true },
+  { id: 'lb_view', role: 'visitor', v: 5, room: 'gallery', at: [9.9, 20.2, Math.PI / 2], name: 'נוסע', lines: ['מכאן רואים את כל הטיילת'] },
+];
+export const actions = [
+  { id: 'desk', room: 'lobby', at: [-7.65, AT.z], r: 1.7, first: true, text: 'לדבר עם הקבלה', sub: 'כרטיס, שעות, ומה יש באונייה', run: (R) => menu(R, 'הקבלה') },
+  { id: 'lobby-sit', room: 'lobby', at: [8.6, 17.5], r: 1.2, text: 'לשבת', when: (R) => !R.st.seated, run: (R) => R.sit({ ...S.sofa[0].seats[2], outX: R.st.x, outZ: R.st.z }) },
+  { id: 'gallery-sit', room: 'gallery', at: [-9.9, 30.4], r: 1.3, text: 'לשבת מול הים', when: (R) => !R.st.seated, run: (R) => R.sit({ ...S.bench[1], outX: -9.7, outZ: 30.4 }) },
+];

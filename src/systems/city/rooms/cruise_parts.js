@@ -11,8 +11,8 @@ export const C = {
 };
 /** סגנונות קיר: להוסיף ל-room עם ... */
 export const WALLS = {
-  grand: { wall: m('plaster', '#fff3dc'), dado: m('veneer', '#9a5f34', { gloss: 0.35 }), dadoH: 1.25, rail: C.brass, base: m('veneer', '#4d2c1a'), ceil: m('plaster', '#fbf6ea') },
-  navy: { wall: m('fabric', '#234a7c'), dado: m('veneer', '#8a5430', { gloss: 0.35 }), dadoH: 1.0, rail: C.brass, base: m('veneer', '#43271a'), ceil: m('plaster', '#f8f2e4') },
+  grand: { wall: m('plaster', '#fff3dc'), dado: m('veneer', '#9a5f34', { gloss: 0.35 }), dadoH: 1.25, rail: m('veneer', '#c9a261', { gloss: 0.7 }), base: m('veneer', '#4d2c1a'), ceil: m('plaster', '#fbf6ea') },
+  navy: { wall: m('fabric', '#234a7c'), dado: m('veneer', '#8a5430', { gloss: 0.35 }), dadoH: 1.0, rail: m('veneer', '#c9a261', { gloss: 0.7 }), base: m('veneer', '#43271a'), ceil: m('plaster', '#f8f2e4') },
   wood: { wall: m('veneer', '#a56a3d', { gloss: 0.3 }), base: m('veneer', '#4d2c1a'), ceil: m('plaster', '#f7efe0') },
 };
 export const lamp = (x, z, o) => ({ x, z, w: 0.22, d: 0.22, round: true, power: 0.85, range: 3.2, color: '#ffe6bd', ...o });
