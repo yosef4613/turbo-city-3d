@@ -16,11 +16,14 @@
 //   ב-low (ובלי מים קרובים) — בלי מעבר ציור: קו רקיע משוער לכיוון היבשה (דגימה של המסכה בכיוון ההשתקפות) עם חלונות
 //   דולקים ופסי פנסים בלילה.
 // בלי קובצי תמונה — הכול DataTexture/Canvas בזמן ריצה.
+import { REFL_LAYER } from '../../shared/layers.js';
 import * as THREE from 'three';
 import { SEA_POLY, ISLAND_POLY, RIVER_POLY, RIVER_LINE, riverHalfWidth, RIVER_LENGTH, SEA_LEVEL, RIVER_LEVEL, heightAt, isWater } from '../../shared/terrain.js';
 import { PALM_POLYS } from '../../shared/palm.js';
 import { atmoUniforms } from './atmo.js';
+import { normalPixels } from './water_normal.js';
 import { buildSectors, sectorRange } from './water_cull.js';
+import { free } from '../../shared/free.js';
 
 export const MASK = { x0: -300, z0: -300, size: 4600, res: 1024 };
 // מעל פני הים של המחולל: מונע "הבהוב" מול משטחים שטוחים בגובה 0 (קרקע הגיבוי, הים השטוח שלה ב-0.05)
@@ -100,6 +103,7 @@ function bakeShore(R, G, N, k, lakes) {
     out[q + 2] = w ? Math.round(Math.sqrt((sea + (riv - sea) * r) / DEEP) * 255) : 0;
     out[q + 3] = Math.round(beach[n] * 255);
   }
+  free(dist, beach);
   return out;
 }
 
@@ -220,52 +224,19 @@ export function waterDist(wdist, x, z) {
 // ---------- טקסטורת הגלים (מתאחה) ----------
 // RG — הנורמל האופקי (סטיית תקן קבועה), B — גובה, A — תחרת קצף (הקירות של תאי Worley, בשני גדלים). הגלים — רכסים חדים
 // ועמקים רחבים (exp(sin)), רובם בערך לאותו כיוון; השיידר דוגם בסיבובים ובגדלים שונים, כך שהחזרה לא נראית.
-let normalData = null; // הנתונים נשמרים — המים נבנים פעמיים בעלייה
-function normalPixels(n) {
-  if (normalData && normalData.length === n * n * 4) return normalData;
-  let seed = 9173;
-  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-  const TAU = Math.PI * 2, NN = n * n, H = new Float32Array(NN), DX = new Float32Array(NN), DY = new Float32Array(NN);
-  // מספרי גל שלמים → הפאזה היא אינדקס שלם בטבלה (בלי sin לכל פיקסל)
-  const T0 = new Float32Array(n), T1 = new Float32Array(n);
-  for (let i = 0; i < n; i++) { const s = Math.sin((TAU * i) / n), e = Math.exp((s - 1) * 1.1); T0[i] = e; T1[i] = e * Math.cos((TAU * i) / n) * 1.1; }
-  for (let w = 0; w < 64; w++) {
-    const f = 2 + Math.pow(rnd(), 1.7) * 34, ang = (rnd() + rnd() - 1) * 1.45;
-    const kx = Math.round(Math.cos(ang) * f), ky = Math.round(Math.sin(ang) * f), ph = Math.floor(rnd() * n);
-    if (!kx && !ky) continue;
-    const a = 1 / Math.pow(Math.hypot(kx, ky), 1.25);
-    for (let y = 0, j = 0; y < n; y++) for (let x = 0; x < n; x++, j++) {
-      const q = (((kx * x + ky * y + ph) % n) + n) % n, d = T1[q] * a;
-      H[j] += T0[q] * a; DX[j] += d * kx; DY[j] += d * ky;
-    }
-  }
-  let lo = 1e9, hi = -1e9, ss = 0;
-  for (let j = 0; j < NN; j++) { if (H[j] < lo) lo = H[j]; if (H[j] > hi) hi = H[j]; ss += DX[j] * DX[j] + DY[j] * DY[j]; }
-  const ks = 0.16 / Math.sqrt(ss / NN);
-  const lace = new Float32Array(NN);
-  for (const [c, amp, wide] of [[7, 0.62, 0.42], [17, 0.38, 0.5]]) {
-    const gx = new Float32Array(c * c), gy = new Float32Array(c * c);
-    for (let i = 0; i < c * c; i++) { gx[i] = rnd(); gy[i] = rnd(); }
-    for (let y = 0, j = 0; y < n; y++) for (let x = 0; x < n; x++, j++) {
-      const u = (x / n) * c, v = (y / n) * c, iu = Math.floor(u), iv = Math.floor(v);
-      let f1 = 9, f2 = 9;
-      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
-        const q = ((iv + b + c) % c) * c + ((iu + a + c) % c), ex = iu + a + gx[q] - u, ey = iv + b + gy[q] - v, d = ex * ex + ey * ey;
-        if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
-      }
-      lace[j] += amp * Math.max(0, 1 - (Math.sqrt(f2) - Math.sqrt(f1)) / wide);
-    }
-  }
-  const data = new Uint8Array(NN * 4), b8 = (v) => Math.round(Math.min(1, Math.max(0, v)) * 255);
-  for (let j = 0, q = 0; j < NN; j++, q += 4) {
-    data[q] = b8(0.5 - DX[j] * ks); data[q + 1] = b8(0.5 - DY[j] * ks);
-    data[q + 2] = b8((H[j] - lo) / (hi - lo)); data[q + 3] = b8(lace[j]);
-  }
-  normalData = data;
-  return data;
+// הנתונים באים מה-Worker (render.init → primeNormal). מים שנבנו לפני שהם הגיעו — הטקסטורה שלהם מתמלאת אז (prewarm מחכה לזה,
+// לפני הציור הראשון). בלי הזמנה (כלים) — החישוב כאן, מיד
+let normalData = null, waiting = null;
+export function expectNormal() { if (!normalData) waiting = waiting || []; }
+export function primeNormal(d) {
+  const w = waiting; waiting = null;
+  normalData = d && d.length ? d : normalPixels(256);
+  if (w) for (const t of w) { t.image.data = normalData; t.needsUpdate = true; }
 }
 export function makeNormalTexture(n = 256) {
-  const t = new THREE.DataTexture(normalPixels(n), n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
+  if (!waiting && (!normalData || normalData.length !== n * n * 4)) normalData = normalPixels(n);
+  const t = new THREE.DataTexture(waiting ? new Uint8Array(n * n * 4) : normalData, n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
+  if (waiting) waiting.push(t);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -792,6 +763,7 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
   let rt = null, busy = false, calls = 0, lastRender = -1e9, lastT = -1;
   const reflCam = new THREE.PerspectiveCamera();
   reflCam.matrixAutoUpdate = true;
+  reflCam.layers.enable(REFL_LAYER);
   const tmpV = new THREE.Vector3(), tmpT = new THREE.Vector3(), tmpL = new THREE.Vector3(), rotM = new THREE.Matrix4();
   const invP = new THREE.Matrix4(), q4 = new THREE.Vector4(), cp = new THREE.Vector4(), plane = new THREE.Plane();
   const UP = new THREE.Vector3(0, 1, 0);
@@ -897,6 +869,7 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
         for (const c of o.children) {
           const n = c.name || '';
           // (r4-island) אי הדקל והגשר: הצללית הרחוקה משתקפת (קריאה אחת, בכל רמה); הגושים המפורטים — לא (היו מוכפלים במעבר הזה)
+          if (/^city-(walls|ground)-sheet$/.test(n)) { hideList.push(c); continue; } // האריחים הרחוקים של המצלמה הראשית (city/far_sheet.js): כאן כל אריח לבדו
           if (n === 'city-island') { hideList.push(c); continue; }
           if (n === 'city-island-far') continue;
           if (/^city-(ground|marks|base)-/.test(n)) hideList.push(c);
@@ -1124,6 +1097,21 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     reflDebug: () => cands.map((e) => ({ name: e.o.name || e.o.type, near: Math.round(Math.hypot(e.cx - F.x, e.cz - F.z) - e.r), r: Math.round(e.r), top: Math.round(e.top), pass: e.pass })),
     // גובה גל־העל ב-(x, z) מעל המפלס הרגוע (מ') בזמן t — אותה נוסחה ואותה דעיכה לפי עומק כמו בשיידר הקודקודים.
     // בלי הקצאות. לא כולל את הגלים הקטנים (הם לפי הזמן של render) ואת דעיכת ההזזה הרחק מהמצלמה
+    // גובה פני המים המצוירים מעל המפלס, עם הגלים הקטנים (אותה נוסחה כמו ב-VERT; r5-fish-core: המצוף, החוט והדג יושבים על המים
+    // שרואים). depth — עומק המים במ'. קרוב למצלמה בלבד, בים פתוח מהחוף. הגל מזיז גם לצד — שני סיבובי תיקון
+    surfaceAt(x, z, depth, t) {
+      const W = uniforms.uWaves.value, T = uniforms.uTime.value, q = Math.min(1, Math.max(0, (depth - 0.5) / 6.5)), amp = uniforms.uWaveGain.value * (0.4 + 0.6 * q * q * (3 - 2 * q));
+      let y = 0, dx = 0, dz = 0;
+      for (let it = 0; it < 3; it++) {
+        const px = x - dx, pz = z - dz; y = dx = dz = 0;
+        for (let i = 0; i < 4; i++) {
+          const w = W[i], l = Math.hypot(w.x, w.y), ux = w.x / l, uz = w.y / l, k = 6.28318 / w.w, A = w.z * amp, Q = A > 1e-4 ? Math.min(1, 0.16 / (k * A)) : 0;
+          const f = k * (ux * px + uz * pz - Math.sqrt(9.81 / k) * T), c = Math.cos(f);
+          dx += Q * A * ux * c; dz += Q * A * uz * c; y += A * Math.sin(f);
+        }
+      }
+      return y + this.waveAt(x, z, t);
+    },
     waveAt(x, z, t) {
       const A = uniforms.uSwell.value;
       if (!(A > 0.001)) return 0;

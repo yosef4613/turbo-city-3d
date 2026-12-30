@@ -549,17 +549,19 @@ function bicycle(X) {
   tube(D, sc, sd, 0.0135, M.alu, lod ? 5 : 8);
   D.sweep([[0, sd[1] + 0.028, sd[2] - 0.16], [0, sd[1] + 0.032, sd[2] - 0.07], [0, sd[1] + 0.036, sd[2] + 0.03], [0, sd[1] + 0.045, sd[2] + 0.1]], [[0.018, 0.014], [0.03, 0.02], [0.07, 0.024, 2.6], [0.078, 0.022, 2.6]], M.seat, { seg: lod ? 6 : 12, cap0: true, cap1: true });
   // ארכובה: גלגל שיניים, זרועות ודוושות, שרשרת
-  D.cyl(0.05, bb[1], bb[2], 0.096, 0.096, 0.006, 'x', M.alu, lod ? 10 : 22);
+  // (r6-bikes) g: 5 — מסתובב עם הארכובה, 6/7 — דוושה ימנית/שמאלית (materials.js CRANK_P)
+  const crankA = { ...M.alu, g: 5 }, crankD = { ...M.engineD, g: 5 };
+  D.cyl(0.05, bb[1], bb[2], 0.096, 0.096, 0.006, 'x', crankA, lod ? 10 : 22);
   if (!lod) {
-    D.cyl(0.0535, bb[1], bb[2], 0.074, 0.074, 0.004, 'x', M.engineD, 16);
-    for (let k = 0; k < 5; k++) { const t = (k / 5) * 6.283; tube(D, [0.058, bb[1], bb[2]], [0.058, bb[1] + Math.cos(t) * 0.082, bb[2] + Math.sin(t) * 0.082], 0.007, M.alu, 4); }
+    D.cyl(0.0535, bb[1], bb[2], 0.074, 0.074, 0.004, 'x', crankD, 16);
+    for (let k = 0; k < 5; k++) { const t = (k / 5) * 6.283; tube(D, [0.058, bb[1], bb[2]], [0.058, bb[1] + Math.cos(t) * 0.082, bb[2] + Math.sin(t) * 0.082], 0.007, crankA, 4); }
     D.cyl(0.05, r, zR, 0.04, 0.034, 0.02, 'x', M.steel, 12);
     for (const s of [1, -1]) tube(D, [0.05, bb[1] + s * 0.094, bb[2]], [0.05, r + s * 0.036, zR], 0.0045, M.engineD, 4);
   }
   const pf = [bb[1] - 0.06, bb[2] - 0.15], pb = [bb[1] + 0.06, bb[2] + 0.15];
   for (const [sx, pp] of [[1, pf], [-1, pb]]) {
-    tube(D, [sx * 0.07, bb[1], bb[2]], [sx * 0.08, pp[0], pp[1]], 0.011, M.alu, 6);
-    D.cbox(sx * 0.125, pp[0], pp[1], 0.09, 0.02, 0.07, 0.006, M.black);
+    tube(D, [sx * 0.07, bb[1], bb[2]], [sx * 0.08, pp[0], pp[1]], 0.011, crankA, 6);
+    D.cbox(sx * 0.125, pp[0], pp[1], 0.09, 0.02, 0.07, 0.006, { ...M.black, g: sx > 0 ? 6 : 7 });
   }
   // מתלה אחורי וכנפיים
   if (lod < 2) for (const sx of SX) {

@@ -289,6 +289,12 @@ export function createPipe({ renderer, scene, camera, level = 'high', tone = 'tc
     setSharpen() { /* ההגדלה עצמה חדה */ },
     // הקומפילציה מראש: שני המעברים האחרונים (הרזולוציה הדינמית יכולה להגיע ל-100%)
     warm() { for (const m of [mTone, mScale]) { mesh.material = m; renderer.compile(fsScene, fsCam); } },
+    // טעינה: כל המעברים לקומפילציה, מול היעד האמיתי של כל אחד, בלי לצייר (precompile.js). הבדיקה (verify) — בציור הראשון
+    submit() {
+      const rt = renderer.getRenderTarget();
+      for (const [m, t] of [[mFirst, downs[0]], [mDown, downs[1]], [mUp, ups[1]], [mMix, ups[0]], [mTone, ldrRT], [mTone, null], [mScale, null]]) { mesh.material = m; renderer.setRenderTarget(t); renderer.compile(fsScene, fsCam); }
+      renderer.setRenderTarget(rt);
+    },
     render,
     dispose() {
       sceneRT.dispose(); if (sceneRT.depthTexture) sceneRT.depthTexture.dispose();

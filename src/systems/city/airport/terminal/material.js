@@ -204,6 +204,7 @@ export function createTermMats() {
   for (const u of [up, low]) { u.uLampC.value.setRGB(1, 0.905, 0.765); u.uAmbG.value.setRGB(0.36, 0.34, 0.315); } // אור לבן־חם של אולם גדול
   const basic = () => { const m = new THREE.MeshBasicMaterial({ color: 0xffffff }); m.fog = false; return m; };
   const glassMat = new THREE.MeshBasicMaterial({ color: 0xbfdbe6, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }); glassMat.fog = false;
+  glassMat.forceSinglePass = true; // צבע ושקיפות אחידים בלי כתיבת עומק: הסדר לא משנה, ומעבר אחד במקום שניים (אחורי ואז קדמי) נותן אותה תמונה
   return { U: { up, low }, mat: createSurfMaterial(up), matLow: createSurfMaterial(low), glassMat, signMat: basic(), boardMat: basic(), arrSignMat: basic(), beltMat: basic() };
 }
 /** המפה האפויה: מהנתונים של buildTerminalAll → טקסטורה + sample (האור על הדמויות) */

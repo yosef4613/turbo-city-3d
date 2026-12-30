@@ -191,6 +191,14 @@ function holdKettle(E, on) {
 }
 
 // ---------- הג'ריקן ----------
+// r5: הג'ריקן עמד 0.75 מ' מסף הכניסה למוסך (core/walkdoor.js) — מי שהלך ישר אליו נבלע פנימה. עכשיו 3 מ' ויותר משני הפתחים,
+// ליד הקיר, ולא מתחת לרכב שחונה שם. [ימינה מהפתח, החוצה מהקיר]
+const CAN_AT = [[-5.4, 2], [-6.6, 1.8], [4.8, 3.3]];
+function canSpot(E) {
+  const cars = E.api('vehicles').list() || [];
+  const free = CAN_AT.map(([r, o]) => doorPoint(r, o)).filter(Boolean);
+  return free.find((p) => !cars.some((v) => D(v, p) < 3.4)) || free[0] || null;
+}
 const refuel = {
   wantsInteract: () => true,
   enter(M, s, st, E) {
@@ -200,7 +208,7 @@ const refuel = {
     st.phase = 'pick'; st.pour = 0;
     st.can = makeProp('jerrycan', {});
     st.g = sceneGroup(E, 'story-can');
-    st.at = doorPoint(W / 2 + 0.25, DEEP + 0.45) || E.pos();
+    st.at = canSpot(E) || E.pos();
     st.g.position.set(st.at.x, groundY(E, st.at.x, st.at.z), st.at.z);
     st.g.add(st.can.group);
   },
@@ -324,8 +332,10 @@ export const HOOKS = {
       st.wt += dt; setWipe(st.w0 + (1 - st.w0) * clamp(st.wt / 1.6, 0, 1));
       return null;
     },
-    exit(M, s, st, E) { setWipe(1); yoniUp(E, false); },
+    // זאב נפרד כשיוסף כבר חופשי לזוז ולהיכנס לטנדר — לא עוד שמונה שניות של שליטה נעולה. ריבי מתקשרת אחריו (talk מחכה ל-E.busy)
+    exit(M, s, st, E) { setWipe(1); yoniUp(E, false); if (s.bye) E.sayRaw(M.id, s.bye); },
   },
   // ריבי בטלפון: כבר אפשר לצאת לדרך — הקו במפה מוביל אל השוק, שם מתחילה משימה 3
-  'm02.s6': { enter(M, s, st, E) { garageFront(E); setWipe(1); if (G) G.want = 1; st.mk = E.place('old_town_market', 'road'); }, target: (M, s, st) => (st.mk ? { x: st.mk.x, z: st.mk.z, radius: 15, label: 'השוק' } : null) },
+  'm02.s6': { enter(M, s, st, E) { garageFront(E); setWipe(1); if (G) G.want = 1; st.mk = E.place('old_town_market', 'road'); },
+    tick(M, s, st, E) { const N = npcOf(E), c = E.speaking(), on = !!(c && c.char === 'zeev'); if (N && N.get('zeev') && on !== !!st.zt) { st.zt = on; N.talk('zeev', on); if (N.wave) N.wave('zeev', on); } return null; }, target: (M, s, st) => (st.mk ? { x: st.mk.x, z: st.mk.z, radius: 15, label: 'השוק' } : null) },
 };

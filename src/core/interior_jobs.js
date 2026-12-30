@@ -28,15 +28,22 @@ export const JOBS = {
     const { buildNpcGeometry } = await import('../systems/player/npc/build.js');
     return buildNpcGeometry(look, lods);
   },
-  // בית השכן: הפנים (קירות, רהיטים, אור אפוי) + נתוני ההליכה
-  'home.int': async ({ model }) => {
-    const [{ buildPlan }, { buildInterior }] = await Promise.all([import('../systems/home/plan.js'), import('../systems/home/interior.js')]);
-    return buildInterior(buildPlan(model));
+  // דמות שלמה: הרשתות ופיקסלי הפנים — בחוט הראשי נשארים רק השלד והחומר
+  'npc.all': async ({ look, lods }) => (await import('../systems/player/npc/build.js')).buildNpcAll(look, lods),
+  // האטלס של ערכת החדרים (OffscreenCanvas; אין — אותו ציור בחוט הראשי)
+  'rooms.atlas': async () => (await import('../systems/city/rooms/kit_atlas.js')).atlasPixels(),
+  // בית השכן (home/n7): קומה אחת מבפנים, אטלס הטקסטורות (פיקסלים), והרשת הקרובה מבחוץ — פענוח של קובצי data/home/n7_*.nv
+  'n7.floor': async ({ text }) => (await import('../systems/home/n7/interior7.js')).floorData(text),
+  'n7.tex': async ({ text }) => (await import('../systems/home/n7/interior7.js')).texData(text),
+  'n7.near': async ({ text }) => {
+    const [{ openPack }, { extGeometry }] = await Promise.all([import('../systems/home/n7/decode.js'), import('../systems/home/n7/exterior7.js')]);
+    const P = await openPack(text);
+    return { near: extGeometry(P, 'near'), glass: extGeometry(P, 'glass') };
   },
-  // בית השחקן: הפנים ברמת חוץ n ורמת פנים t (hb — גובה הרצפה)
-  'house8.int': async ({ cfg, n, hb, t }) => {
+  // בית השחקן: הפנים ברמת חוץ n ורמת פנים t (hb — גובה הרצפה, own — כלי הבית שיוסף קנה, fish — קיר השיאים של הדיג)
+  'house8.int': async ({ cfg, n, hb, t, own, fish }) => {
     const [{ computeLayout }, { buildInterior8 }] = await Promise.all([import('../systems/home/house8/layout.js'), import('../systems/home/house8/interior8.js')]);
-    return buildInterior8(computeLayout(cfg, n).main, hb, t);
+    return buildInterior8(computeLayout(cfg, n).main, hb, t, own, fish);
   },
   // בית השחקן מבחוץ (קנייה, הצצה): הרשת הקרובה, ו-far — גם הרחוקה. הגובה — השטח המשותף (shared/terrain.js), כמו world.heightAt
   'house8.ext': async ({ cfg, n, Y0, far }) => {
@@ -45,6 +52,20 @@ export const JOBS = {
     const layout = computeLayout(cfg, n), b = buildHouse8(layout, cfg, ground);
     return { b, f: far ? buildHouse8Far(layout, cfg, ground, b.bases) : null };
   },
+  // רמת הביניים של דגם רכב (vehicles/mesh_car.js); הגלגל משותף לכמה דגמים ב-Worker — נשלח עותק
+  'vehicle.l1': async ({ type }) => { const s = (await import('../systems/vehicles/mesh_car.js')).buildL1(type); if (s && s.wheel) { const u = { ...s.wheel.userData }; delete u.tcAlt; s.wheel = s.wheel.clone(); s.wheel.userData = u; } return s; }, // tcAlt — מצביע לגלגל הקרוב, שמצביע חזרה: האריזה נכנסה ללולאה ובנתה בחוט הראשי
+  // העוצמה של הקלטה שפוענחה (audio/voices.js)
+  'audio.gain': async ({ d, rate }) => (await import('../systems/audio/lib/loudness.js')).loudnessGain({ getChannelData: () => d, sampleRate: rate }),
+  // בעלייה: מפת הנורמלים של הגלים (render/water.js)
+  'water.normal': async ({ n }) => (await import('../systems/render/water_normal.js')).normalPixels(n),
+  // בעלייה (core/prebuild.js): דגמי התפאורה של העיר — מכוניות חונות, רכבי תצוגה וריהוט רחוב
+  'city.kinds': async () => (await import('../systems/city/street/kinds_job.js')).buildKinds(),
+  // בעלייה (core/prebuild.js): הגאומטריה הקרובה של הרכב שהשחקן מתחיל בו (vehicles/geo_pack.js — כמו geo_worker.js)
+  'vehicle.near': async ({ type }) => (await import('../systems/vehicles/geo_pack.js')).packNear(type),
+  // בעלייה (core/prebuild.js): הפיקסלים של טקסטורות הקרקע
+  'world.ground': async () => (await import('../systems/world/ground_pixels.js')).groundPixels(),
   // בעלייה (core/prebuild.js): הנתונים של צי שדה התעופה (שדה הצבע של העטיפות והרשתות)
   'airport.fleet': async () => (await import('../systems/traffic/airport/fleet_job.js')).buildFleetData(),
+  // שורה גמורה (עם הלוגו) של אטלס הצי — עבודה לכל שורה, כדי לא לעכב עבודות אחרות בתור. בחוט הראשי — null (fleet_rows.js)
+  'airport.row': async ({ r }) => (await import('../systems/traffic/airport/fleet_rows.js')).buildRow(r),
 };

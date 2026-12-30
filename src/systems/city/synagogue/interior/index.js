@@ -13,13 +13,14 @@ import { createUniforms, createHallMaterial, createRays, createGlows, applyLight
 import { createCrowd } from './crowd.js';
 import { createWalker } from '../../airport/terminal/walker.js';
 import { showOverlay } from '../../../../core/interior_overlay.js';
-import { createInteriorLoader, cubeSteps, settled } from '../../../../core/interior_loader.js';
+import { createInteriorLoader, cubeSteps, settled, enterSay } from '../../../../core/interior_loader.js';
 import { nightFactor } from '../../airport/terminal/material.js';
 import { createInteriorView } from '../../../../shared/interior_cam.js';
 import { ACTIONS } from '../../../../core/input.js';
 import { walkDoor } from '../../../../core/walkdoor.js';
+import { meshProxy } from '../../../../shared/mesh_proxy.js';
 
-export const SYN_LAYER = 12;
+export const SYN_LAYER = 15; // לא 10–12: השכבות של מפת הצל (render/shadows.js · CASCADE_LAYER) דלוקות על כל מי שמטיל צל, והעיר צוירה בתוך האולם · 14 — הצלילה
 const keyF = () => String((ACTIONS && ACTIONS.action && ACTIONS.action[0]) || 'KeyF').replace(/^Key/, ''); // בזמן ריצה בלבד
 const START_PITCH = 0.34;
 const BG = 'radial-gradient(ellipse at 50% 38%,#1d2f63 0%,#0d1838 52%,#050a1a 100%)';
@@ -71,7 +72,7 @@ export function createInterior({ ctx, call, warn }) {
     // העיטורים: מערך טקסטורות — שתי שכבות בכל צעד
     S.label('עיטורים');
     const tex = V.tex = new THREE.DataArrayTexture(out.tex, TN, TN, COUNT), R = call('render', 'renderer'); tex.format = THREE.RGBAFormat; tex.type = THREE.UnsignedByteType; tex.colorSpace = THREE.NoColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.name = 'synagogue-ornaments';
-    if (R) for (let i = 0; i < COUNT; i += 2) { tex.addLayerUpdate(i); if (i + 1 < COUNT) tex.addLayerUpdate(i + 1); tex.needsUpdate = true; R.initTexture(tex); yield; }
+    if (R) for (let i = 0; i < COUNT; i += 2) { if (i + 2 >= COUNT) call('render', 'keepTexture', tex); tex.addLayerUpdate(i); if (i + 1 < COUNT) tex.addLayerUpdate(i + 1); tex.needsUpdate = true; R.initTexture(tex); yield; }
     U.uTex.value = tex; mark('tex'); yield 0.75;
     S.label('כרטיס'); yield* linear(V); yield* S.warm(group, { layer: SYN_LAYER }); mark('gpu'); yield 0.9;
     S.label('השתקפות'); yield* envSteps(V); mark('total');
@@ -83,7 +84,7 @@ export function createInterior({ ctx, call, warn }) {
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }), cam = new THREE.PerspectiveCamera(), ls = new THREE.Scene(), seen = new Set(), list = [], W = []; cam.layers.set(SYN_LAYER);
     ls.fog = scene.fog; ls.environment = scene.environment; ls.environmentIntensity = scene.environmentIntensity; ls.updateMatrixWorld = () => {}; ls.children.push(V.hemi, V.key);
     (V.low ? V.shell : V.group).traverse((o) => { if (o.isMesh && !seen.has(o.material)) { seen.add(o.material); list.push(o); } });
-    for (const o of list) { const p = Object.create(o), prev = R.getRenderTarget(); p.children = []; p.parent = null; R.setRenderTarget(rt); try { W.push(R.compileAsync(p, cam, ls)); } catch (e) { warn('קומפילציה — ' + (e && e.message)); } finally { R.setRenderTarget(prev); } yield; }
+    for (const o of list) { const p = meshProxy(o), prev = R.getRenderTarget(); p.children = []; p.parent = null; R.setRenderTarget(rt); try { W.push(R.compileAsync(p, cam, ls)); } catch (e) { warn('קומפילציה — ' + (e && e.message)); } finally { R.setRenderTarget(prev); } yield; }
     yield Promise.race([Promise.all(W).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]); ls.children = []; rt.dispose();
   }
   // קוביית ההשתקפות: צילום המבנה לבדו מתוך האולם, פאה בכל צעד — הברק של הרצפה, הזהב והבדולח
@@ -117,7 +118,7 @@ export function createInterior({ ctx, call, warn }) {
       if (V.people.key !== crowdKey()) await LOAD.run(people(V));                                  // השעה התחלפה מאז שנבנה
       if (Math.abs(nightFactor(tod()) - nightFactor(V.envTod)) > 0.2 || Math.abs(V.envTod - tod()) > 2) await LOAD.run(envSteps(V));
       T = V; call('render', 'add', T.group);
-    } catch (e) { warn('הפנים לא נבנו — ' + (e && (e.stack || e.message))); T = null; LOAD.release(); LOAD.drop(); ov.close(0); state = 'out'; call('player', 'setControlEnabled', true); return false; }
+    } catch (e) { warn('הפנים לא נבנו — ' + (e && (e.stack || e.message))); T = null; LOAD.fail(e); ov.close(0); state = 'out'; call('player', 'setControlEnabled', true); call('ui', 'toast', enterSay(e), { icon: 'info' }); return false; }
     call('render', 'setInterior', SYN_LAYER);
     const cam = call('render', 'camera'); if (cam) { T.near = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
     T.walker.place(DOOR.x, DOOR.z, DOOR.yaw); T.walker.st.pitch = START_PITCH; T.walker.st.speed = 0; T.fy = undefined; before = null; doorA = 1; // הדלת נסגרת מאחוריו

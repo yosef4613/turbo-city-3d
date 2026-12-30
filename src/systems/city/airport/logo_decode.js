@@ -5,7 +5,11 @@ import { texture } from '../../../../quarry/brands/rects.js';
 
 let W = null, seq = 0;
 const waits = new Map();
+// נסגר אחרי 4 שנ' בלי עבודה (הזיכרון שלו משתחרר), ונפתח שוב בבקשה הבאה
+let idle = 0;
+function rest() { clearTimeout(idle); idle = setTimeout(() => { if (waits.size) rest(); else if (W) { W.terminate(); W = null; } }, 4000); }
 function worker() {
+  if (W !== false) rest();
   if (W !== null) return W;
   try {
     if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function') throw new Error('אין Worker');

@@ -189,6 +189,7 @@
       return {
         patient: !!P, look: P ? P.userData.look : null, visible: !!(P && P.visible),
         lying: body ? Math.round(body.rotation.x * 100) / 100 : null,
+        onRoad: P ? A('city').heightOnRoad(P.position.x, P.position.z) != null : null,
         dist: P && tg ? Math.round(Math.hypot(P.position.x - tg.x, P.position.z - tg.z) * 10) / 10 : null,
         medics, siren: pv ? !!(A('vehicles').telemetry(pv) || {}).siren : null,
       };
@@ -219,6 +220,16 @@
       out.sirenAfter = !!(V.telemetry(pv) || {}).siren;
       return out;
     },
+    // עצירה בנתיב הנגדי, בתוך העיגול המסומן (7 מ' ממרכז הכביש, בצד הרחוק מהפצוע) — גם שם מתחילה הטעינה
+    ambFarLane() {
+      const tg = A('missions').active().target, P = A('player'), V = A('vehicles'), q = scene().getObjectByName('amb-patient').position;
+      const d = Math.hypot(q.x - tg.x, q.z - tg.z), x = tg.x - ((q.x - tg.x) / d) * 7, z = tg.z - ((q.z - tg.z) / d) * 7, h = A('city').nearestRoad(tg.x, tg.z, 60).heading;
+      P.teleport(x, z, h + Math.PI); T().step(40);
+      const out = { phase: phase(), far: Math.round(Math.hypot(q.x - x, q.z - z) * 10) / 10 }, v = V.get(P.vehicle());
+      V.teleport(P.vehicle(), { x: v.x + Math.sin(h) * 45, z: v.z - Math.cos(h) * 45, heading: h }); T().step(10); // חוזרים לנסיעה
+      out.back = phase();
+      return out;
+    },
     ambFinishLoad() { for (let k = 0; k < 200 && phase() === 'load'; k++) T().step(6); return phase(); },
     // נסיעה עדינה מול בלימת חירום — מצב הפצוע
     ambDrive() {
@@ -226,10 +237,15 @@
       const out = { c0: cond() };
       I.hold('up'); T().step(70); I.release('up'); T().step(160);
       out.gentle = cond();
-      I.hold('up'); I.hold('boost'); T().step(170); I.release('boost'); I.release('up');
+      // הפגיעה תלויה במהירות שבה בולמים (ambulance.feel: עד 30 קמ"ש — עדין, מ-80 — חד), לכן בולמים מ-80
+      // על שדרות העצמאות — 340 מ' ישרים, כדי שרק הבלימה תיבדק ולא פנייה או מכה; hits — התנגשויות (צריך 0)
+      { const q = A('city').nearestRoad(2005, 1827, 60); A('vehicles').teleport(A('player').vehicle(), { x: q.x, z: q.z, heading: q.heading }); T().step(90); out.gentle = cond(); }
+      const pv = A('player').vehicle(), t0 = T().state().t;
+      I.hold('up'); I.hold('boost'); for (let i = 0; i < 90 && A('player').position().kmh < 80; i++) T().step(5); I.release('boost'); I.release('up');
       out.kmh = A('player').position().kmh;
-      I.hold('down'); I.hold('handbrake'); T().step(100); I.release('down'); I.release('handbrake'); T().step(10);
+      I.hold('down'); I.hold('handbrake'); T().step(180); I.release('down'); I.release('handbrake'); T().step(10);
       out.braked = cond();
+      out.hits = T().events(400).filter((e) => e.type === 'vehicle:collision' && e.payload.vid === pv && (e.t == null || e.t >= t0)).length;
       out.obj = objective();
       return out;
     },

@@ -1,0 +1,1 @@
+function e(e=480,t=8){let n=0;return{skip:()=>n>0&&(n--,!0),seen(r){n=r>e?t:0}}}export{e as t};

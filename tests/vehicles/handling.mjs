@@ -134,7 +134,7 @@ for (const r of rows) {
   const [c, d] = T.brk[g];
   ok(`בלם ${sp}→0 (${t})`, r.brk && r.brk.done && r.brk.dist >= c && r.brk.dist <= d && r.brk.lat < 0.3, `${f1(r.brk.dist)} מ', ${r.brk.t.toFixed(2)} שנ׳ (יעד ${c}–${d}), סטייה ${r.brk.lat.toFixed(2)} מ'`);
   ok(`הבלם (S) חזק מבלם היד (${t})`, r.brk.dist <= r.hb.dist + 0.5, `${f1(r.brk.dist)} ≤ ${f1(r.hb.dist)} מ'`);
-  const [e1, e2, e3] = T.coast[g];
+  const [e1, e2, e3] = t === 'bicycle' ? [6, 14, 40] : T.coast[g]; // אופניים מתגלגלים בלי מנוע שבולם — כמו במציאות, יותר זמן ויותר דרך
   ok(`גלישה 50→0 בלי גז (${t})`, r.coast.t >= e1 && r.coast.t <= e2 && r.coast.d <= e3, `${r.coast.t.toFixed(1)} שנ׳, ${r.coast.d.toFixed(0)} מ' (יעד ${e1}–${e2} שנ׳, ≤ ${e3} מ')`);
   const rv = r.rev;
   ok(`בלם → רוורס בלי השהיה (${t})`, rv.tGear >= 0 && rv.tGear - rv.tStop <= 0.15 && rv.tBack - rv.tStop <= 0.6, `עמד ${rv.tStop.toFixed(2)} → הילוך אחורי ${rv.tGear.toFixed(2)} → ‎-1 מ"ש ${rv.tBack.toFixed(2)} שנ׳`);

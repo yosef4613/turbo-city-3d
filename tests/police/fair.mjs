@@ -3,7 +3,7 @@
 // 1) פגיעה איטית ברכב חונה (מתחת ל-25 קמ"ש) — אין כוכב; נגיעה איטית בניידת — אין כוכב; 4 פגיעות של ~32 קמ"ש — כוכב,
 //    וההודעה אומרת למה ("פגעת ברכב") ואיך בורחים.
 // 2) משטרה רכה (m04): לכל היותר כוכב אחד; ניידת שמגיעה לשחקן העומד — אזהרה (police:warned), לא מעצר, והמשימה ממשיכה.
-// 3) מעצר באמצע משימה רגילה (m25, שלב נסיעה): המשימה נכשלת, השחקן מועבר לתחנה, "נסה שוב" עדיין זמין שם,
+// 3) מעצר באמצע משימה רגילה (m19, שלב נסיעה; ב-m25 המשטרה כבויה — police: false): המשימה נכשלת, השחקן מועבר לתחנה, "נסה שוב" עדיין זמין שם,
 //    ו-G מחזיר אותו לנקודה קרובה (≤150 מ') למקום שבו נעצר.
 // 4) m18 (בריחה מהמשטרה): מתחילה ב-★★ עם חסד — השחקן שעומד במקום שורד 20 שנ' בלי להיתפס.
 // 5) רמזור אדום מול ניידת, בנסיעה אמיתית: פעם ראשונה — אזהרה וקנס קטן בלי כוכב; פעם שנייה — כוכב; ואין מעצר ב-8 השניות
@@ -155,7 +155,7 @@ try {
       const T = window.__TC3D, P = T.api('police'), Pl = T.api('player'), M = T.api('missions'), H = window.__h;
       const out = {};
       T.step(30);
-      const a = H.start('m25');
+      const a = H.start('m19');
       out.step = a && a.type;
       out.soft = P.fair().soft;
       const start = Pl.position();
@@ -195,12 +195,12 @@ try {
       out.dist = Math.round(Math.hypot(p2.x - bustAt.x, p2.z - bustAt.z));
       return out;
     });
-    ok('m25 בשלב נסיעה, לא משטרה רכה', r.step === 'drive_to' && !r.soft, `${r.step} · soft ${r.soft}`);
+    ok('m19 בשלב נסיעה, לא משטרה רכה', r.step === 'drive_to' && !r.soft, `${r.step} · soft ${r.soft}`);
     ok('השחקן הועבר רחוק מנקודת הביקורת', r.node && r.fromStart > 300, `${r.fromStart} מ'`);
     ok('נתפסת → המשימה נכשלה (busted)', r.busted && r.failed === 'busted', `${r.busted} · ${r.failed}`);
     ok('הועבר לתחנה', r.atHq >= 0 && r.atHq < 200, `${r.atHq} מ' מהתחנה`);
-    ok('"נסה שוב" זמין בתחנה (גם אחרי 10 שנ\')', r.retry === 'm25' && r.retry10 === 'm25', `${r.retry} · ${r.retry10}`);
-    ok('G → המשימה חוזרת, ≤150 מ\' מהמקום שבו נעצר', r.again === 'm25' && r.dist <= 150, `${r.again} · ${r.dist} מ'`);
+    ok('"נסה שוב" זמין בתחנה (גם אחרי 10 שנ\')', r.retry === 'm19' && r.retry10 === 'm19', `${r.retry} · ${r.retry10}`);
+    ok('G → המשימה חוזרת, ≤150 מ\' מהמקום שבו נעצר', r.again === 'm19' && r.dist <= 150, `${r.again} · ${r.dist} מ'`);
     ok('אין שגיאות בקונסול (3)', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();
   }
@@ -225,7 +225,7 @@ try {
       out.stillWanted = P.wanted();
       return out;
     });
-    ok('m18 מתחילה בשלב בריחה עם ★★ וחסד', r.type === 'chase' && r.stars === 2 && r.grace > 5, `${r.type} · ★${r.stars} · חסד ${r.grace} שנ'`);
+    ok('m18 מתחילה בשלב בריחה עם ★★ וחסד', ['chase', 'mall_escape'].includes(r.type) && r.stars === 2 && r.grace > 5, `${r.type} · ★${r.stars} · חסד ${r.grace} שנ'`);
     ok('עומד במקום 20 שנ\' — לא נתפס, המשימה פעילה', !r.busted && r.active === 'm18', `busted ${r.busted} · ${r.active} · ניידות עד ${r.maxUnits} · ★${r.stillWanted}`);
     ok('אין שגיאות בקונסול (4)', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();

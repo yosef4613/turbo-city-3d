@@ -35,6 +35,9 @@ import farmPrimary from '../systems/farm/lazy.js';
 import farmFallback from '../systems/farm/fallback.js';
 import pedsPrimary from '../systems/peds/index.js';
 import pedsFallback from '../systems/peds/fallback.js';
+import mooredPrimary, { fallback as mooredFallback } from '../systems/boats/moored.js';
+import fishingPrimary from '../systems/fishing/index.js';
+import fishingFallback from '../systems/fishing/fallback.js';
 
 export const REGISTRY = [
   { id: 'core', name: 'ליבה', needs: [], primary: corePrimary, fallback: coreFallback },
@@ -54,4 +57,6 @@ export const REGISTRY = [
   { id: 'growth', name: 'מוסך טורבו גדל', needs: ['world', 'economy'], primary: growthPrimary, fallback: growthFallback },
   { id: 'npc', name: 'דמויות הסיפור', needs: ['player', 'audio', 'ui'], primary: npcPrimary, fallback: npcFallback },
   { id: 'peds', name: 'הולכי רגל', needs: ['city', 'player'], primary: pedsPrimary, fallback: pedsFallback }, // r3-pedestrians
+  { id: 'fishing', name: 'הדיג', needs: ['world', 'player', 'economy', 'ui'], primary: fishingPrimary, fallback: fishingFallback }, // r5-fish-core
+  { id: 'moored', name: 'הסירות החונות', needs: ['vehicles', 'player', 'traffic'], primary: mooredPrimary, fallback: mooredFallback }, // r6-moored
 ];

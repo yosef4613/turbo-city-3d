@@ -11,7 +11,10 @@ import { createMarkers3d } from './markers3d.js';
 import { frameJobs } from './jobs/fx.js'; // הציור של הגרר והאמבולנס (אחרי vehicles, לפני הציור)
 import { createBuyHint } from './buy_hint.js';
 import { loadStages } from './actions/stage.js';
+import { createFishLines } from './fish_lines.js'; // הדיג בסיפור: שיחות לילה של נחום, והדגים לאי (m23)
+import { createShabbat } from './shabbat.js'; // השעון לא נכנס לשבת: כרטיס וממשיכים במוצאי שבת
 import { createHomeLines } from './home_lines.js'; // שורה לכל עליית רמה בבית + ניקוי אחרי טעינה
+import { setRoadData } from './actions/ch1_road.js';
 import { worldInit, worldTick, worldDispose } from './actions/index.js'; // תפאורה קבועה של הפרקים (WORLD)
 
 // האירועים ש"הצוות מדבר" מגיב להם (engine.crewEvent)
@@ -20,7 +23,7 @@ const CREW_EVS = ['job:completed', 'mission:completed', 'mission:failed', 'activ
 
 export default function create() {
   let ctx = null;
-  let eng = null;
+  let eng = null, fishLines = null, shabbat = null;
   let marks = null;
   let gKey = false;
   let keyTarget = null;
@@ -62,6 +65,7 @@ export default function create() {
         voiceIndex: await ctx.data.json('voices/index.json').catch(() => null),
         voiceDur: await ctx.data.json('voices/durations.json').catch(() => null), // אורך כל הקלטה (tools/voices_durations.mjs)
       };
+      setRoadData(await ctx.data.json('story/road.json').catch(() => null)); // מה קורה בדרך (actions/ch1_road.js)
       if (ctx.test) await loadStages(); // בבדיקות הצעדים סינכרוניים — הבמות של פרקים 5–6 טעונות מראש; במשחק — בעצלות (stage.js)
       eng = createEngine(ctx, story, acts);
       setTaxiInput(ctx.input); // הצופר — לנוסעים שמבקשים שקט (jobs/taxi.js)
@@ -73,7 +77,9 @@ export default function create() {
       ctx.on('ui:choice', (e) => eng.choice(e));
       hint = createBuyHint(ctx, ctx.params.has('hintgap') ? { gap: Number(ctx.params.get('hintgap')) || 0, same: 0 } : {});
       for (const type of ['activity:collected', 'mission:completed', 'job:completed']) ctx.on(type, (e) => hint.on(type, e || {}));
+      shabbat = createShabbat(ctx, () => !eng.free());
       createHomeLines(ctx, eng, await ctx.data.json('story/missions_home.json').catch(() => null));
+      fishLines = createFishLines(ctx, eng, await ctx.data.json('story/fish_lines.json').catch(() => null));
       for (const type of CREW_EVS) ctx.on(type, (e) => eng.crewEvent(type, e || {}));
       ctx.on('core:system-fallback', (e) => { if (e.id === 'render') addToScene(); });
       if (!ctx.test || ctx.params.has('keys')) { keyTarget = window; window.addEventListener('keydown', onKey); }
@@ -95,6 +101,8 @@ export default function create() {
       gKey = false;
       eng.update(dt, g);
       if (hint) hint.update(dt);
+      if (shabbat) shabbat.tick(dt);
+      if (fishLines) fishLines.tick(dt);
       worldTick(dt);
     },
     frame(alpha, real) {

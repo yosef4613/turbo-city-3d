@@ -11,6 +11,7 @@ const VIEWS = {
   showroom: { wall: '#eef0f1', floor: '#e3e6e8', ceil: '#f7f8f8', dado: '#c81e1e', back: '#c81e1e', lamp: '#ffffff', show: true },
   towers: { wall: '#cdd6de', floor: '#aeb9c4', ceil: '#eef3f7', dado: '#35506b', back: '#48657f', desk: '#2c445c', lamp: '#f2f8ff' },
   shop: { wall: '#e7dcc4', floor: '#c9c3b6', ceil: '#f3f1ea', dado: '#123f63', back: '#2a6f9c', lamp: '#ffffff', shelves: true },
+  station: { wall: '#efe3c8', floor: '#d9c9a8', ceil: '#f6ecd6', dado: '#7d2430', back: '#1d3148', desk: '#6d1620', lamp: '#fff0cc' },
   club: { wall: '#eee6d2', floor: '#a9753f', ceil: '#8a5c33', dado: '#14506a', back: '#58b4d4', lamp: '#ffe2a6', helm: true },
   depot: { wall: '#9aa4ad', floor: '#8a9097', ceil: '#6b737b', dado: '#2f4f66', back: '#7f8a94', lamp: '#fff6e0', lanes: true, stacks: true },
 };

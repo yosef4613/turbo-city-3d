@@ -197,10 +197,11 @@ try {
   });
   await page.keyboard.press('Digit1');
   const b1 = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.step(3); return { after: T.api('economy').money(), bag: H.m().bag(), open: H.choiceOpen(), ev: T.events(20).filter((e) => e.type === 'mall:bought').length }; });
+  await page.evaluate(() => { const T = window.__TC3D; T.api('ui').closeChoice(); T.step(2); }); // המסך נשאר פתוח לעוד קניות
   const bought = b1.bag[b1.bag.length - 1] || {};
   ok('קנייה בדף ועט: הכסף ירד במחיר והפריט נכנס לתיק', b1.bag.length === b0.bag + 1 && b0.before - b1.after === bought.price && bought.item === 'רומן מתח' && bought.price === 55, `${b0.before} → ${b1.after} · ${bought.item} ₪${bought.price}`);
 
-  // חנות הדיג: יותר מ-7 פריטים — עמודים
+  // חנות הדיג: כל המלאי במסך אחד, בלי עמודים
   const fish = await page.evaluate(() => {
     const T = window.__TC3D, H = window.__H, m = H.m(), pl = m.plan(), s = pl.shops.find((x) => x.id === 'fishing');
     m.walkTo(s.x, 29, 0);
@@ -208,9 +209,8 @@ try {
     T.step(2); T.input.tap('action'); T.step(2);
     return { menu: m.menu() };
   });
-  await page.keyboard.press('Digit8');
   const fish2 = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.step(3); const mm = H.m().menu(); T.api('ui').closeChoice(); T.step(2); return mm; });
-  ok('קרס וחכה: כל המלאי (חכות רמה 2–5, פיתיונות) בעמודים', fish.menu && fish.menu.options.some((o) => o.includes('עוד')) && fish2 && fish2.options.some((o) => o.includes('3500') || o.includes('3,500') || o.includes('פיתיון')), JSON.stringify(fish2 && fish2.options.slice(0, 4)));
+  ok('קרס וחכה: כל המלאי (חכות רמה 2–5, פיתיונות) במסך אחד', fish.menu && fish2 && fish2.options.length > 7 && fish2.options.some((o) => /3,?500/.test(o)) && fish2.options.some((o) => /^תולעת/.test(o)), JSON.stringify(fish2 && fish2.options.slice(0, 4)));
 
   // ---------- 6) כלבו השדרה, שיבולת, מתחם המזון ----------
   const s6 = await page.evaluate(() => {

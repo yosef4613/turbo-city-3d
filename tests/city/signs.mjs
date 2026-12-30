@@ -89,9 +89,10 @@ try {
     if (b.building == null || !byBid.has(b.building)) continue; // לא בניין חנות (הקניון — בניין ציון)
     bizN++;
     const s = byBid.get(b.building);
+    if (!A.brands.some((q) => q.id === b.brand) && ['hats', 'bags', 'homeware'].includes(b.brand)) continue; // הלוגו מגיע ממכונה 83 (marks.js)
     if (BANNED.has(b.brand) ? BANNED.has(s.brand) : s.brand !== b.brand) bizBad.push(`${b.id}→${s.brand}`);
   }
-  ok('העסקים של הכלכלה: אותו מותג בשלט ובטלפון', A.biz.length === 0 || (bizN >= 6 && bizBad.length === 0), `${bizN} עסקים בבנייני חנות${bizBad.length ? ' · ' + bizBad.join(', ') : ''}${A.biz.length ? '' : ' (הכלכלה לא זמינה)'}`);
+  ok('העסקים של הכלכלה: אותו מותג בשלט ובטלפון', A.biz.length === 0 || (bizN >= 30 && bizBad.length === 0), `${bizN} עסקים בבנייני חנות${bizBad.length ? ' · ' + bizBad.join(', ') : ''}${A.biz.length ? '' : ' (הכלכלה לא זמינה)'}`);
   // פיזור: כמה מותגים בכל רובע
   const per = {};
   for (const s of A.shops) { (per[s.district] = per[s.district] || new Set()).add(s.brand); }

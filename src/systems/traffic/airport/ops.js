@@ -35,6 +35,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
   let fidsT = 0;
 
   // ---------- יצירה ----------
+  let home = null; // r5-econ: החברה שנושאת את העטיפה של טורבו (index.js)
   function newPlane(type, livery) {
     const p = {
       id: 'AP' + (++serial), type, info: PLANE_INFO[type], livery, h: fleet.add(type, livery),
@@ -76,6 +77,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
     const pick = (air) => { const id = ls.find((x) => String(x).split(':')[0] === air); return id || air + ':0'; };
     if (type === 'AC-CG-01' || (s && s.cargo)) return pick(CARGO_AIRLINES[k % CARGO_AIRLINES.length]);
     if (s && s.airline) return pick(s.airline);
+    if (home && !planes.some((p) => String(p.livery).split(':')[0] === home)) return pick(home); // r5-econ: תמיד יש מטוס של טורבו בשדה
     return pick(PASSENGER_AIRLINES[k % PASSENGER_AIRLINES.length]);
   }
   function cargoLivery() { const ls = fleet.liveries ? fleet.liveries() : []; const i = ls.findIndex((x) => /crateway|boxline|swiftpak|pelicarga/.test(String(x))); return i >= 0 ? i : 0; }
@@ -451,6 +453,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
       planes: planes.map((p) => ({ id: p.id, type: p.type, livery: String(p.livery), stand: p.stand ? p.stand.id : null, phase: p.phase, he: p.depPending ? 'גורר מתחבר' : (PHASE_HE[p.phase] || p.phase), x: r1(p.x), y: r1(p.y), z: r1(p.z), v: r1(p.v), pitch: r1(p.pitch / D2R), gear: r1(p.gear), heading: r1(p.heading / D2R) })),
     }),
     flights: () => flights.rows(),
+    /** r5-econ: החברה air היא של טורבו (או כבר לא) — השם בלוחות, ומטוס שלה במרוחקות כשאין אף אחד */
+    setHome(air, on) { home = on ? air : null; flights.rename(air, on); },
     dispose() { for (const p of planes) fleet.remove(p.h); planes.length = 0; },
   };
 }

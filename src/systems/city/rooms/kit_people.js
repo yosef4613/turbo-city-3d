@@ -6,9 +6,11 @@
 //   roam: [נקודה…] (הולך ביניהן), wait: [4, 10], speed, name, lines: ['…'] (F — לדבר), v (גרסת מראה), char ('shmuel' — דמות סיפור מ-npc_looks.json), look (מראה מלא משלכם), extra: true (רק ב-medium/high) }
 import * as THREE from 'three';
 import * as SkelUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { offload } from '../../../core/interior_offload.js';
 import { occludable } from '../../../shared/interior_cam.js';
 
 let LIB = null, MAT = null, LOOKS = null;
+const MAKING = new Map(); // מראה → הבטחה (שתי דמויות באותו מראה מחכות לאותה בנייה)
 const CACHE = new Map(); // מראה → הדמות המקורית (לא מוצגת; משכפלים ממנה)
 const pick = (r, a) => a[Math.floor(r() * a.length) % a.length];
 const rng = (s) => () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -52,9 +54,18 @@ function humanMat(L, face) { const m = L.makeHumanMaterial('rooms-human', FILL_I
 // הדמות המקורית של מראה (נבנית פעם אחת)
 async function source(ctx, d) {
   if (d.char && !d.look) { if (!LOOKS) { try { LOOKS = await ctx.data.json('story/npc_looks.json'); } catch { LOOKS = {}; } } const q = (LOOKS.characters || {})[d.char]; if (q) d.look = { id: d.char, ...q }; }
-  const L = await lib(), key = keyOf(d); let src = CACHE.get(key);
-  if (!src) { const look = d.look || lookOf(d.role || 'visitor', d.v ?? 0); src = L.buildNpc(look, { lods: [0, 1] }); src.look = look; const mat = src.single ? humanMat(L, src.material.map) : MAT; for (const m of src.lods) { m.geometry.clearGroups(); m.material = mat; m.frustumCulled = false; } CACHE.set(key, src); }
-  return src;
+  const L = await lib(), key = keyOf(d);
+  if (CACHE.has(key)) return CACHE.get(key);
+  if (MAKING.has(key)) return MAKING.get(key);
+  // הרשתות והפנים ב-Worker (קודם: 25–60 מ"ש לדמות בתוך פריים אחד, פי 5 במחשב חלש, 15 דמויות בזו אחר זו בזמן נסיעה)
+  const p = (async () => {
+    const look = d.look || lookOf(d.role || 'visitor', d.v ?? 0), lods = [0, 1, 2], all = ctx.sync ? null : await offload('npc.all', { look, lods }).catch(() => null);
+    const src = L.buildNpc(look, { lods, ...all }); src.look = look;
+    const mat = src.single ? humanMat(L, src.material.map) : MAT; for (const m of src.lods) { m.geometry.clearGroups(); m.material = mat; m.frustumCulled = false; }
+    CACHE.set(key, src); return src;
+  })();
+  MAKING.set(key, p);
+  try { return await p; } finally { MAKING.delete(key); }
 }
 /** בונה מראש את המראות של הדמויות (ברקע, כשמתקרבים למבנה) */
 export async function warmLooks(ctx, defs, pause) { for (const d of defs) { await source(ctx, d); await pause(); } }
@@ -77,7 +88,7 @@ export function createPeople({ ctx, plan, groups, layer, nav, walker, quality, e
   const rand = rng(plan.storeys.length * 101 + 7); // זרם משלנו — לא נוגעים באקראיות של המשחק
   const list = [], S1 = 1 / 60, blobs = new THREE.InstancedMesh(blobGeo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }), 48);
   blobs.name = 'rooms-blobs'; blobs.frustumCulled = false; blobs.count = 0; blobs.renderOrder = 1; blobs.material.fog = false; blobs.layers.set(layer); extraMeshes.push(blobs);
-  const M4 = new THREE.Matrix4();
+  const M4 = new THREE.Matrix4(), PM = new THREE.Matrix4(), FR = new THREE.Frustum(), SPH = new THREE.Sphere(new THREE.Vector3(), 1.7);
   function norm(d) { const a = Array.isArray(d.at) ? { x: d.at[0], z: d.at[1], yaw: d.at[2] || 0 } : d.at || (d.roam && toP(d.roam[0])); const room = d.room || null, si = d.storey ?? (room && plan.roomOf.get(room) ? plan.roomOf.get(room).storey.i : 0); return { d, at: a, si, room }; }
   const toP = (q) => (Array.isArray(q) ? { x: q[0], z: q[1], yaw: q[2], do: q[3] } : q);
   async function make(d) {
@@ -129,11 +140,17 @@ export function createPeople({ ctx, plan, groups, layer, nav, walker, quality, e
         P.acc += dt; const every = d < 9 ? 1 : d < 18 ? 2 : 4; if (P.vis && ++P.tick % every === 0) { P.anim.update(Math.min(0.1, P.acc)); P.acc = 0; P.dirty = true; } else if (!P.vis) P.acc = 0;
       }
     },
-    frame(me, cam) {
-      let n = 0;
+    frame(me, cam, camera, root, see, from) {
+      const out = (P) => { if (see && P.roomNow && !see.has(P.roomNow)) return true; if (from && P.roomNow && !from(P.x, P.z, P.roomNow)) return true; if (!seen) return false; SPH.center.set(P.x, P.y + 0.95, P.z); return !seen.intersectsSphere(SPH); };
+      let n = 0, seen = null, a = null, ad = quality === 'low' ? 5 : 6.5;
+      if (camera && root) { seen = FR.setFromProjectionMatrix(PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld)); } // בקואורדינטות המבנה; המצלמה של הפריים הקודם, לכן הרדיוס נדיב
+      for (const P of list) { if (!P.vis) continue; if (out(P)) continue; const d = P.lod === 0 ? P.dist * 0.8 : P.dist; if (d < ad) { a = P; ad = d; } }
       for (const P of list) {
-        P.holder.visible = P.vis; if (!P.vis) continue; if (cam && !P.lie && P.dist < 4 && Math.abs(cam.y - me.y - 1.2) < 1.6 && Math.hypot(cam.x - P.x, cam.z - P.z) < 0.5) { P.holder.visible = false; continue; } // צמוד לעדשה — לא ממלאים את המסך בפנים
-        const lod = P.dist < (quality === 'low' ? 5 : 9) ? 0 : 1; if (lod !== P.lod) { P.lod = lod; P.b.setLod(lod); P.dirty = true; }
+        P.holder.visible = P.vis; if (!P.vis) continue;
+        // מחוץ לשדה הראייה (מאחורי המצלמה) — לא מציירים ולא מחשבים תנוחה. הרדיוס כולל תנועות ידיים; הצל שעל הרצפה נשאר
+        if (out(P)) { P.holder.visible = false; if (!P.lie && n < 46) { M4.makeTranslation(P.x, plan.storeys[P.si].y + 0.02, P.z); blobs.setMatrixAt(n++, M4); } continue; }
+        if (cam && !P.lie && P.dist < 4 && Math.abs(cam.y - me.y - 1.2) < 1.6 && Math.hypot(cam.x - P.x, cam.z - P.z) < 0.5) { P.holder.visible = false; continue; } // צמוד לעדשה — לא ממלאים את המסך בפנים
+        const lod = P === a || P.dist < 2.2 ? 0 : P.dist < (quality === 'low' ? 6 : 7.5) + (P.lod === 2 ? 0 : 0.8) ? 1 : 2; /* פירוט מלא: הקרוב ביותר שרואים, ומי שממש לידנו; מרחוק — פשוט יותר */ if (lod !== P.lod) { P.lod = lod; P.b.setLod(lod); P.dirty = true; }
         const gy = P.path || P.lie ? 0 : 0; P.holder.position.set(P.x, P.y + (P.lie ? 0.1 : 0) + gy, P.z); P.holder.rotation.set(P.lie ? Math.PI / 2 : 0, -P.yaw, 0); if (P.dirty) { P.anim.apply(); P.dirty = false; }
         if (!P.lie && n < 46) { M4.makeTranslation(P.x, plan.storeys[P.si].y + 0.02, P.z); blobs.setMatrixAt(n++, M4); }
       }

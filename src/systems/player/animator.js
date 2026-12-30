@@ -305,7 +305,27 @@ function wheelHand(p, K, a, r) {
   const fI = 0.15, fN = 0.9887;
   const fx = -rx * fI - Nx * fN, fy = -ry * fI - Ny * fN, fz = -rz * fI - Nz * fN;
   const R = r.R + 0.004, up = 0.004 + 0.055 * lift;
-  gripBar(p, K, 1, r.wx + rx * R + Nx * up, r.wy + ry * R + Ny * up, r.wz + rz * R + Nz * up, fx, fy, fz, tx, ty, tz, lerp(0.8, 0.3, lift), K.sx * 0.12);
+  gripFull(p, K, r.wx + rx * R + Nx * up, r.wy + ry * R + Ny * up, r.wz + rz * R + Nz * up, fx, fy, fz, tx, ty, tz, lerp(0.8, 0.3, lift), K.sx * 0.12);
+}
+// כמו gripBar במשקל 1 על יד במנוחה (driveArm) — כל שדה בשמו, בלי p[K.x]: הנהג מחושב בכל פריים
+function gripFull(p, K, gx, gy, gz, fx, fy, fz, tx, ty, tz, curl, elb) {
+  const s = K.sx < 0 ? 1 : -1;
+  const nx = (fy * tz - fz * ty) * s, ny = (fz * tx - fx * tz) * s, nz = (fx * ty - fy * tx) * s;
+  const x = gx - fx * GRIP_F - nx * GRIP_N, y = gy - fy * GRIP_F - ny * GRIP_N, z = gz - fz * GRIP_F - nz * GRIP_N;
+  if (K.sx < 0) {
+    p.ikLw = 1; p.ikLx = x; p.ikLy = y; p.ikLz = z; p.elbL = elb; p.hLw = 1; p.hLfx = fx; p.hLfy = fy; p.hLfz = fz; p.hLnx = nx; p.hLny = ny; p.hLnz = nz; p.fLc = curl; p.fLt = 0.75; p.fLp = 0;
+  } else {
+    p.ikRw = 1; p.ikRx = x; p.ikRy = y; p.ikRz = z; p.elbR = elb; p.hRw = 1; p.hRfx = fx; p.hRfy = fy; p.hRfz = fz; p.hRnx = nx; p.hRny = ny; p.hRnz = nz; p.fRc = curl; p.fRt = 0.75; p.fRp = 0;
+  }
+}
+// הזרוע של הנהג לפני האחיזה (המנוחה של restArm, עם זוויות הישיבה)
+function driveArmL(p) {
+  p.aLsp = 0.9; p.aLab = 0.15; p.aLtw = 0.2; p.aLel = 0.6; p.aLft = 0.5; p.aLhp = 0; p.aLhr = 0.1; p.aLhy = 0.3; p.ikLw = 0; p.ikLx = 0; p.ikLy = 0; p.ikLz = 0; p.elbL = 0;
+  p.hLw = p.hLfx = p.hLfy = p.hLfz = p.hLnx = p.hLny = p.hLnz = 0; p.fLc = 0.36; p.fLt = 0.3; p.fLp = 0;
+}
+function driveArmR(p) {
+  p.aRsp = 0.9; p.aRab = 0.15; p.aRtw = 0.2; p.aRel = 0.6; p.aRft = 0.5; p.aRhp = 0; p.aRhr = 0.1; p.aRhy = 0.3; p.ikRw = 0; p.ikRx = 0; p.ikRy = 0; p.ikRz = 0; p.elbR = 0;
+  p.hRw = p.hRfx = p.hRfy = p.hRfz = p.hRnx = p.hRny = p.hRnz = 0; p.fRc = 0.36; p.fRt = 0.3; p.fRp = 0;
 }
 // steer ‎-1..1 (ימינה חיובי) · wheelA — זווית ההגה ברדיאנים (ברירת המחדל steer·1.15) · acc — תאוצה קדימה, lat — תאוצת צד אל ימין (מ/ש²)
 export function sitPose(p, steer, t, rig, wheelA, acc = 0, lat = 0) {
@@ -327,13 +347,17 @@ export function sitPose(p, steer, t, rig, wheelA, acc = 0, lat = 0) {
   p.kneeL = 0.14; p.kneeR = -0.12;
   for (let i = 0; i < 2; i++) {
     const K = i ? KR : KL;
-    restArm(p, K, 0);
-    p[K.sp] = 0.9; p[K.ab] = 0.15; p[K.tw] = 0.2; p[K.el] = 0.6; p[K.ft] = 0.5; p[K.hp] = 0; p[K.hr] = 0.1; p[K.hy] = 0.3;
+    if (i) driveArmR(p); else driveArmL(p);
     if (r.bar) {
       // כידון: האצבעות סביב הידית, הכף מלמעלה, האגודל פנימה
       gripBar(p, K, 1, K.sx * r.bar.hw, r.bar.y, r.bar.z + K.sx * steer * 0.06, 0, -0.45, -0.893, -K.sx, 0, 0, 0.85, K.sx * 0.35);
+    } else if (r.tiller) {
+      // סירת גומי: יד שמאל על ידית המנוע שמאחור, ימין נחה על הברך
+      if (i) { putHand(p, K, 1, 0.17, 0.56, r.hipZ - 0.33, 0.3); aimHand(p, K, 1, -0.1, -0.2, -0.97, 0, -1, 0.15); fingers(p, K, 1, 0.3, 0.3, 0); }
+      else gripBar(p, K, 1, r.tiller[0] - steer * 0.08, r.tiller[1], r.tiller[2], -0.8, -0.6, 0, 0, 0, -1, 0.85, -0.2);
     } else wheelHand(p, K, a, r);
   }
+  if (r.tiller) { p.sy += 0.16; p.cy += 0.12; p.ny -= 0.14; p.hdy -= 0.14; }
   if (r.bar) {
     // רכיבה: גוף קדימה אל הכידון, רגליים על המדרסים
     const l = r.bar.lean + 0.5 * smooth(-0.58, -0.72, r.bar.z); p.hp = l * 0.5; p.sp = l * 0.35 + 0.04 + fA * 0.4; p.cp = l * 0.25 + 0.04; p.np = -l * 0.2; p.hdp = -l * 0.7 - 0.04;
@@ -342,6 +366,31 @@ export function sitPose(p, steer, t, rig, wheelA, acc = 0, lat = 0) {
   }
   calmFace(p);
   p.gzy = -steer * 0.2;
+  return p;
+}
+
+// (r6-bikes) אופניים — אחרי sitPose: כפות הרגליים על הדוושות (בדיוק איפה ש-materials.js מצייר אותן), ובעמידה — יורדים
+// מהאוכף קדימה, רגל שמאל על הקרקע. ped = {a — זווית, cy, cz — ציר הארכובה יחסית לשורש, ground, foot 0..1, on, kmh}
+export function pedalPose(p, ped, rig) {
+  const c = Math.cos(ped.a), s = Math.sin(ped.a), f = ped.foot * ped.foot * (3 - 2 * ped.foot);
+  // דוושה ימנית (‎-0.06, ‎-0.15 מהציר בזווית 0), השמאלית מולה; הקרסול 10.7 ס"מ מעל ו-5 מאחור
+  const oy = -0.06 * c - 0.15 * s, oz = -0.15 * c + 0.06 * s;
+  const fx = rig && rig.bar ? rig.bar.footX : 0.125;
+  p.rx = fx; p.ry = ped.cy + oy + 0.107; p.rz = ped.cz + oz + 0.05;
+  p.lx = -fx; p.ly = ped.cy - oy + 0.107; p.lz = ped.cz - oz + 0.05;
+  p.rp = p.ry > ped.cy + 0.15 ? 0.12 : -0.08; p.lp = p.ly > ped.cy + 0.15 ? 0.12 : -0.08;
+  p.kneeL = 0.03; p.kneeR = -0.03;
+  if (ped.on) { // מתנדנד קלות עם הדוושות; מהר (Shift) — קם מהאוכף ונשען קדימה
+    const hard = Math.max(0, Math.min(1, (ped.kmh - 23) / 5));
+    p.hx += 0.012 * s; p.hr += 0.035 * s; p.sr -= 0.025 * s;
+    p.hy += 0.07 * hard; p.hz -= 0.08 * hard; p.sp += 0.12 * hard; p.hdp -= 0.1 * hard;
+  }
+  if (f > 0.001) {
+    p.hx += (-0.07 - p.hx) * f; p.hy += (0.3 - p.hy) * f; p.hz += (-0.19 - p.hz) * f;
+    const up = 1 - 0.55 * f; p.hp *= up; p.sp *= up; p.cp *= up; p.np *= up; p.hdp *= up;
+    p.lx += (-0.31 - p.lx) * f; p.lz += (-0.04 - p.lz) * f; p.ly += (ped.ground + 0.09 - p.ly) * f + 0.07 * Math.sin(Math.PI * f); p.lp *= 1 - f;
+    p.kneeL += 0.12 * f;
+  }
   return p;
 }
 
@@ -398,7 +447,7 @@ export function createSolver(char) {
   }
 
   const pole = new THREE.Vector3(), tgt = new THREE.Vector3(), hip = new THREE.Vector3();
-  const qYaw = new THREE.Quaternion();
+  const qYaw = new THREE.Quaternion(), qW = new THREE.Quaternion();
 
   // שדות הצד נקראים במפורש (p[K.x] עם שני שמות מקצה מספר בכל קריאה)
   const a_ = { sp: 0, tw: 0, ab: 0, el: 0, ft: 0, w: 0, x: 0, y: 0, z: 0, elb: 0, hp: 0, hr: 0, hy: 0, ow: 0, fx: 0, fy: 0, fz: 0, nx: 0, ny: 0, nz: 0 };
@@ -417,14 +466,15 @@ export function createSolver(char) {
     pole.set(0, 0, -1).applyQuaternion(qYaw);
     pole.y += 0.9 * smooth(-0.05, -0.3, p.hp); // בישיבה הברכיים מצביעות למעלה־קדימה
     twoBone(hip, tgt, LEN.thigh, LEN.shin, pole, -1, qT, qK, 0.0025); // רגל: fitHips כבר דואג שהאגן לא גבוה מדי
+    // qW: כל כתיבה לסיבוב של עצם מחשבת גם את הזוויות שלה (three), ולכן כותבים פעם אחת
     qInv.copy(qH).invert();
-    S.thigh.quaternion.copy(qT).premultiply(qInv);
+    S.thigh.quaternion.copy(qW.multiplyQuaternions(qInv, qT));
     qInv.copy(qT).invert();
-    S.shin.quaternion.copy(qK).premultiply(qInv);
+    S.shin.quaternion.copy(qW.multiplyQuaternions(qInv, qK));
     // כף הרגל: סטייה ונטייה (במרחב הדמות)
     qe(qF, gp, gyaw, 0);
     qInv.copy(qK).invert();
-    S.foot.quaternion.copy(qF).premultiply(qInv);
+    S.foot.quaternion.copy(qW.multiplyQuaternions(qInv, qF));
   }
 
   function arm(S) {
@@ -475,12 +525,13 @@ export function createSolver(char) {
     qY.setFromAxisAngle(UP, tw * 0.6);
     qLm.multiply(qY);
     qInv.copy(qY).invert(); qG.premultiply(qInv);
-    qInv.copy(qCm).invert(); S.upper.quaternion.copy(qUm).premultiply(qInv);
-    qInv.copy(qUm).invert(); S.fore.quaternion.copy(qLm).premultiply(qInv);
+    qInv.copy(qCm).invert(); S.upper.quaternion.copy(qW.multiplyQuaternions(qInv, qUm));
+    qInv.copy(qUm).invert(); S.fore.quaternion.copy(qW.multiplyQuaternions(qInv, qLm));
     S.hand.quaternion.copy(qG);
   }
   const qSm = new THREE.Quaternion(), qCm = new THREE.Quaternion();
 
+  const fin = [NaN, NaN, NaN, NaN, NaN, NaN];
   function solve(p) {
     // אגן
     qe(qH, -p.hp, p.hyaw, p.hr);
@@ -500,7 +551,11 @@ export function createSolver(char) {
     leg(p, L_, p.lx, p.ly, p.lz, p.lp, p.lyaw, p.kneeL); leg(p, R_, p.rx, p.ry, p.rz, p.rp, p.ryaw, p.kneeR);
     loadL(p); arm(L_); loadR(p); arm(R_);
     // פנים ואצבעות — רק אם המודל תומך
-    if (char.setHand) { char.setHand('L', clamp(p.fLc, 0, 1), clamp(p.fLt, 0, 1), clamp(p.fLp, 0, 1)); char.setHand('R', clamp(p.fRc, 0, 1), clamp(p.fRt, 0, 1), clamp(p.fRp, 0, 1)); }
+    // האצבעות — רק כשהן זזו (ליד ההגה הן קבועות)
+    if (char.setHand) {
+      if (p.fLc !== fin[0] || p.fLt !== fin[1] || p.fLp !== fin[2]) { fin[0] = p.fLc; fin[1] = p.fLt; fin[2] = p.fLp; char.setHand('L', clamp(p.fLc, 0, 1), clamp(p.fLt, 0, 1), clamp(p.fLp, 0, 1)); }
+      if (p.fRc !== fin[3] || p.fRt !== fin[4] || p.fRp !== fin[5]) { fin[3] = p.fRc; fin[4] = p.fRt; fin[5] = p.fRp; char.setHand('R', clamp(p.fRc, 0, 1), clamp(p.fRt, 0, 1), clamp(p.fRp, 0, 1)); }
+    }
     if (char.setGaze) char.setGaze(clamp(p.gzy, -0.45, 0.45), clamp(p.gzp, -0.25, 0.25));
     if (char.setBrow) char.setBrow(clamp(p.brw, -1, 1));
     if (char.setMouth) char.setMouth(clamp(p.mth, 0, 1));

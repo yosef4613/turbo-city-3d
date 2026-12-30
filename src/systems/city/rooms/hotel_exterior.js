@@ -209,7 +209,7 @@ function createLobbyLife({ ctx }) {
   const toast = (t, icon = 'info') => call('ui', 'toast', t, { icon, ms: 4200 });
   const rooms = () => call('city', 'rooms'), decks = () => call('city', 'decks');
   let placed = false, menu = null, n = 0, bell = 0, people = null, making = false, group = null, q = 'low';
-  const open = (title, options) => { menu = { id: 'hotel-lobby:' + ++n, options }; call('ui', 'choice', menu.id, title, options.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); return true; };
+  const open = (title, options) => { menu = { id: 'hotel-lobby:' + ++n, options }; call('ui', 'choice', menu.id, title, options.map((o, i) => ({ id: i, label: o.label, item: o.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'auto' }); return true; };
   ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const m = menu; menu = null; const o = m.options[e.choice]; if (o) { const r = o.run(); if (typeof r === 'string') toast(r); } });
   const foot = () => call('player', 'mode') === 'foot' && call('player', 'position') && call('player', 'position').y < Y + 3;
   function lift() {

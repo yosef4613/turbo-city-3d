@@ -33,12 +33,17 @@
     "fallbackBase": 120,
     "fallbackPerMeter": 0.08
   },
+  "island": {
+    "chance": 0.2,
+    "hotel": 0.15,
+    "marina": 0.15
+  },
   "shops": [
     {
       "id": "market",
       "brand": "market",
       "poi": "old_town_market",
-      "slot": 0,
+      "sl\u006ft": 0,
       "goods": [
         "spices",
         "eggs"
@@ -48,7 +53,7 @@
       "id": "shibolet",
       "brand": "shibolet",
       "poi": "old_town_market",
-      "slot": 1,
+      "sl\u006ft": 1,
       "goods": [
         "eggs",
         "groceries"
@@ -58,7 +63,7 @@
       "id": "flowers",
       "brand": "flowers",
       "poi": "city_square",
-      "slot": 0,
+      "sl\u006ft": 0,
       "goods": [
         "flowers"
       ]
@@ -67,7 +72,7 @@
       "id": "cafe",
       "brand": "cafe",
       "poi": "city_square",
-      "slot": 1,
+      "sl\u006ft": 1,
       "goods": [
         "cake",
         "cookies",
@@ -78,7 +83,7 @@
       "id": "eyes",
       "brand": "eyes",
       "poi": "city_square",
-      "slot": 2,
+      "sl\u006ft": 2,
       "goods": [
         "glasses"
       ]
@@ -87,7 +92,7 @@
       "id": "post",
       "brand": "post",
       "poi": "city_hall",
-      "slot": 0,
+      "sl\u006ft": 0,
       "goods": [
         "docs",
         "keys",
@@ -98,7 +103,7 @@
       "id": "bay",
       "brand": "bay",
       "poi": "city_hall",
-      "slot": 1,
+      "sl\u006ft": 1,
       "goods": [
         "docs"
       ]
@@ -107,7 +112,7 @@
       "id": "antenna",
       "brand": "antenna",
       "poi": "mall",
-      "slot": 0,
+      "sl\u006ft": 0,
       "goods": [
         "laptop",
         "camera"
@@ -117,7 +122,7 @@
       "id": "dept",
       "brand": "dept",
       "poi": "mall",
-      "slot": 1,
+      "sl\u006ft": 1,
       "goods": [
         "glass",
         "parcel"
@@ -127,7 +132,7 @@
       "id": "table",
       "brand": "table",
       "poi": "promenade",
-      "slot": 0,
+      "sl\u006ft": 0,
       "goods": [
         "pizza",
         "meal"
@@ -137,7 +142,7 @@
       "id": "icecream",
       "brand": "icecream",
       "poi": "promenade",
-      "slot": 1,
+      "sl\u006ft": 1,
       "goods": [
         "icecream"
       ]
@@ -146,7 +151,7 @@
       "id": "vine",
       "brand": "vine",
       "poi": "hospital",
-      "slot": 0,
+      "sl\u006ft": 0,
       "goods": [
         "meds"
       ]
@@ -155,7 +160,7 @@
       "id": "garage",
       "brand": "garage",
       "poi": "mega_motors",
-      "slot": 0,
+      "sl\u006ft": 0,
       "goods": [
         "parts"
       ]
@@ -164,7 +169,7 @@
       "id": "tools",
       "brand": "tools",
       "poi": "gas_station_1",
-      "slot": 0,
+      "sl\u006ft": 0,
       "goods": [
         "parts",
         "keys"
@@ -174,7 +179,7 @@
       "id": "books",
       "brand": "books",
       "poi": "radio_station",
-      "slot": 0,
+      "sl\u006ft": 0,
       "goods": [
         "books",
         "seforim",
@@ -185,7 +190,7 @@
       "id": "depot",
       "brand": "depot",
       "poi": "port_gate",
-      "slot": 0,
+      "sl\u006ft": 0,
       "goods": [
         "parcel"
       ]
@@ -194,7 +199,7 @@
       "id": "fishmarket",
       "brand": "fishmarket",
       "poi": "island_harbor",
-      "slot": 0,
+      "sl\u006ft": 0,
       "goods": [
         "fish"
       ]
@@ -203,7 +208,7 @@
       "id": "coastcafe",
       "brand": "coastcafe",
       "poi": "marina",
-      "slot": 0,
+      "sl\u006ft": 0,
       "goods": [
         "coffee",
         "cake",
@@ -516,6 +521,24 @@
       "intro": "חלות חמות מהמאפייה, ישר מהתנור. הריח כבר ברכב. שיגיעו חמות!",
       "fail": "החלות הגיעו קרות. עדיין טעימות, אבל זה לא אותו דבר."
     },
+    "benches": {
+      "name": "זוג ספסלי עץ",
+      "shape": "bench",
+      "size": [
+        1.3,
+        0.88,
+        0.42
+      ],
+      "fragile": 0,
+      "needs": "b\u0065d",
+      "timeMul": 1.35,
+      "to": [
+        "great_synagogue"
+      ],
+      "label": "ספסלים",
+      "intro": "זוג ספסלי עץ חדשים לבית הכנסת הגדול. הם מגיעים מצוחצחים — שיישארו ככה.",
+      "fail": "הספסלים לא הגיעו. הגבאי אמר שיסתדרו עוד יום עם הישנים."
+    },
     "seforim": {
       "name": "ארגז ספרי קודש",
       "shape": "crate",
@@ -684,11 +707,11 @@
     "title": "משלוחים",
     "routeTitle": "סבב משלוחים · {n} תחנות",
     "specialTitle": "משלוח מיוחד · דרגה {r}",
-    "toShop": "סע ל{shop} — {what} מחכה לך שם",
-    "toShopMany": "סע ל{shop} — {n} חבילות מחכות לך שם",
+    "toShop": "סע {shop} — מחכה לך שם: {what}",
+    "toShopMany": "סע {shop} — {n} חבילות מחכות לך שם",
     "parkShop": "עצור ליד הדוכן של {shop}",
     "walkToParcel": "גש לדוכן ואסוף: {parcel}",
-    "pickUp": "F — הרם את {parcel}",
+    "pickUp": "F — הרם: {parcel}",
     "carryToCar": "סחוב אל תא המטען של הרכב",
     "load": "F — העמס לרכב",
     "loaded": "{parcel} הועמס · {left}",
@@ -697,9 +720,14 @@
     "driveOne": "סע אל {where}",
     "backToCar": "החבילות ברכב השני — חזור אליו (E)",
     "parkDoor": "עצור ליד הבית",
-    "takeOut": "F — הוצא את {parcel} מהרכב",
+    "parkPlace": "עצור ליד הדלת עם הסימון",
+    "takeOut": "F — הוצא מהרכב: {parcel}",
     "toTrunk": "גש אל תא המטען — {parcel} שם",
     "carryToDoor": "מסור ללקוח בדלת",
+    "carryToGabbai": "הבא לגבאי, ליד הכניסה לרחבה",
+    "handGabbai": "F — מסור לגבאי",
+    "parkPlaza": "עצור ליד הרחבה",
+    "loan": "{parcel} לא ייכנסו לרכב הזה — הטנדר של {shop} מחכה ליד הדוכן",
     "handOver": "F — מסור ללקוח",
     "thanks": "הלקוח מקבל את החבילה…",
     "delivered": "נמסר: {parcel} · ₪{pay}",
@@ -770,7 +798,7 @@
       "holy": {
         "hitMul": 0.5,
         "cleanMul": 1.25,
-        "rough": 4
+        "rough": 7
       },
       "short": "ספרי קודש — בלי אף מכה"
     }

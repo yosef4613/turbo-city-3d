@@ -4,6 +4,8 @@
 // השלד (קו החוף, האי, הנהר, הגבעות, אזורים שטוחים) מוגדר כאן — מקור אמת אחד לגובה ולמים.
 
 import { palmDist, palmProfile, PALM_FAR } from './palm.js'; // אי הדקל (r4-island)
+import { siteHeight } from './homesite.js'; // המגרש של בית השכן
+import { HILL_ROAD, HILL_SIDE, HILL_STEP } from './hillroad.js'; // דרך הגבעה (r5): הציר והגובה המתוכנן, ושני רחובות שיוצאים ממנה
 
 export const WORLD_SEED = 7310;
 export const SEA_LEVEL = 0;
@@ -27,6 +29,9 @@ function makeNoise(seed) {
   for (let i = 255; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = p[i]; p[i] = p[j]; p[j] = t; }
   const perm = new Uint8Array(512);
   for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+  // הגרדיאנט של כל תא בטבלאות שטוחות (GRAD[perm & 7]) — בלי מערך בתוך מערך בכל קודקוד
+  const GX = new Float64Array(512), GY = new Float64Array(512);
+  for (let i = 0; i < 512; i++) { GX[i] = GRAD[perm[i] & 7][0]; GY[i] = GRAD[perm[i] & 7][1]; }
   const F2 = 0.5 * (Math.sqrt(3) - 1), G2 = (3 - Math.sqrt(3)) / 6;
   // סבב 6 (r6-flow, הקצאות): גוף הרעש גדול מדי ל-inline של V8, וכל קריאה לפונקציה כזו "אורזת" כל מספר עשרוני
   // שעובר בה — שני הארגומנטים והתוצאה (~48 בתים לקריאה, 4–8 קריאות בכל heightAt, מאות בצעד מגלגלי הרכבים).
@@ -45,11 +50,11 @@ function makeNoise(seed) {
     const ii = i & 255, jj = j & 255;
     let n = 0;
     let t0 = 0.5 - x0 * x0 - y0 * y0;
-    if (t0 > 0) { const g = GRAD[perm[ii + perm[jj]] & 7]; t0 *= t0; n += t0 * t0 * (g[0] * x0 + g[1] * y0); }
+    if (t0 > 0) { const g = ii + perm[jj]; t0 *= t0; n += t0 * t0 * (GX[g] * x0 + GY[g] * y0); }
     let t1 = 0.5 - x1 * x1 - y1 * y1;
-    if (t1 > 0) { const g = GRAD[perm[ii + i1 + perm[jj + j1]] & 7]; t1 *= t1; n += t1 * t1 * (g[0] * x1 + g[1] * y1); }
+    if (t1 > 0) { const g = ii + i1 + perm[jj + j1]; t1 *= t1; n += t1 * t1 * (GX[g] * x1 + GY[g] * y1); }
     let t2 = 0.5 - x2 * x2 - y2 * y2;
-    if (t2 > 0) { const g = GRAD[perm[ii + 1 + perm[jj + 1]] & 7]; t2 *= t2; n += t2 * t2 * (g[0] * x2 + g[1] * y2); }
+    if (t2 > 0) { const g = ii + 1 + perm[jj + 1]; t2 *= t2; n += t2 * t2 * (GX[g] * x2 + GY[g] * y2); }
     io[2] = 70 * n; // בערך -1..1
   }
   const noise = function (xin, yin) { io[0] = xin; io[1] = yin; body(); return io[2]; };
@@ -131,6 +136,17 @@ function smoothWithCorners(pts, step) {
 function r1(v) { return Math.round(v * 10) / 10; }
 export function pointInPoly(x, z, poly) { _pp[0] = x; _pp[1] = z; return inPolyAt(poly, _pp); }
 const _pp = new Float64Array(2);
+// אותה בדיקה על רשימת צלעות שטוחה [xi, zi, xj, zj, …] (הסדר לא משנה — זוגיות החציות)
+const flatEdges = (poly) => { const E = new Float64Array(poly.length * 4); poly.forEach((p, i) => { const q = poly[(i + poly.length - 1) % poly.length]; E.set([p[0], p[1], q[0], q[1]], i * 4); }); return E; };
+function inEdges(E, P) {
+  const x = P[0], z = P[1];
+  let inside = false;
+  for (let o = 0; o < E.length; o += 4) {
+    const zi = E[o + 1], zj = E[o + 3];
+    if ((zi > z) !== (zj > z)) { const xi = E[o]; if (x < (E[o + 2] - xi) * (z - zi) / (zj - zi) + xi) inside = !inside; }
+  }
+  return inside;
+}
 function inPolyAt(poly, P) {
   const x = P[0], z = P[1];
   let inside = false;
@@ -204,12 +220,22 @@ export const FLATS = [
 // טבלאות שטוחות לחישוב הגובה (סבב 4): [x, z, h, r] לכל גבעה, [blend, h] לכל אזור שטוח
 const NH = HILLS.length, HT = new Float64Array(NH * 4);
 HILLS.forEach((g, i) => { HT[i * 4] = g.x; HT[i * 4 + 1] = g.z; HT[i * 4 + 2] = g.h; HT[i * 4 + 3] = g.r; });
-const NF = FLATS.length, FT = new Float64Array(NF * 2), FPOLY = FLATS.map((f) => f.poly);
+const NF = FLATS.length, FT = new Float64Array(NF * 2), FPOLY = FLATS.map((f) => flatEdges(f.poly));
 FLATS.forEach((f, i) => { FT[i * 2] = f.blend; FT[i * 2 + 1] = f.h; });
 const ALL_FLATS = Int32Array.from(FLATS.map((f, i) => i)); // מחוץ לרשת התאים
 
 // ---------- האצה: רשימות קטעים לפי תאים ----------
 const CELL = 100, NC = 46, ORIGIN = -300; // מכסה -300..4300
+// לכל תא: הגבעות שמגיעות אליו (מרחק < 3 רדיוסים, כמו התנאי ב-heightCalc), באותו סדר: HL[HS[c]] עד HL[HS[c + 1]]
+const HS = new Int32Array(NC * NC + 1), HL = (() => {
+  const L = [];
+  for (let c = 0; c < NC * NC; c++) {
+    const x0 = ORIGIN + (c % NC) * CELL, z0 = ORIGIN + Math.floor(c / NC) * CELL;
+    for (let i = 0; i < NH; i++) { const o = i * 4, dx = Math.max(x0 - HT[o], HT[o] - x0 - CELL, 0), dz = Math.max(z0 - HT[o + 1], HT[o + 1] - z0 - CELL, 0), r = HT[o + 3] * 3 + 0.01; if (dx * dx + dz * dz < r * r) L.push(i); }
+    HS[c + 1] = L.length;
+  }
+  return Int32Array.from(L);
+})();
 let _acc = null;
 function buildAcc() {
   const coastSegs = [];
@@ -262,7 +288,10 @@ function buildAcc() {
     return P;
   });
   const flatCells = coastNear.map((_, k) => Int32Array.from(ALL_FLATS.filter((i) => polyDistOutside(MX(k), MZ(k), FPOLY[i]) < FT[i * 2] + TOUCH)));
-  _acc = { COAST_R, RIVER_R, seaCell, islCell, riverPack, coastPack, flatCells };
+  // תא עם קו חוף: רק הצלעות שחוצות את שורת התאים שלו (מתוך 209) יכולות להיחצות על ידי הקרן — אותה תוצאה בדיוק
+  const rowsOf = (poly) => { const E = flatEdges(poly), out = []; for (let r = 0; r < NC; r++) { const z0 = ORIGIN + r * CELL - 1, z1 = z0 + CELL + 2, l = []; for (let o = 0; o < E.length; o += 4) if (Math.min(E[o + 1], E[o + 3]) <= z1 && Math.max(E[o + 1], E[o + 3]) >= z0) l.push(E[o], E[o + 1], E[o + 2], E[o + 3]); out.push(Float64Array.from(l)); } return out; };
+  const seaRows = rowsOf(SEA_POLY), islRows = rowsOf(ISLAND_POLY);
+  _acc = { COAST_R, RIVER_R, seaRows, islRows, seaCell, islCell, riverPack, coastPack, flatCells };
 }
 function cellIdx(P) {
   const x = P[0], z = P[1];
@@ -277,14 +306,14 @@ function seaAt(P) {
   if (!_acc) buildAcc();
   const ci = cellIdx(P);
   const c = ci >= 0 ? _acc.seaCell[ci] : -1;
-  return c >= 0 ? c === 1 : inPolyAt(SEA_POLY, P);
+  return c >= 0 ? c === 1 : ci >= 0 ? inEdges(_acc.seaRows[(ci / NC) | 0], P) : inPolyAt(SEA_POLY, P);
 }
 function islandPoly(x, z) { _pq[0] = x; _pq[1] = z; return islandAt(_pq); }
 function islandAt(P) {
   if (!_acc) buildAcc();
   const ci = cellIdx(P);
   const c = ci >= 0 ? _acc.islCell[ci] : -1;
-  return c >= 0 ? c === 1 : inPolyAt(ISLAND_POLY, P);
+  return c >= 0 ? c === 1 : ci >= 0 ? inEdges(_acc.islRows[(ci / NC) | 0], P) : inPolyAt(ISLAND_POLY, P);
 }
 // מרחק לחוף (כולל האי), עד COAST_R (מעבר לזה מוחזר COAST_R)
 const _cd = new Float64Array(1);
@@ -344,12 +373,15 @@ const RIVER_HW = riverHalfWidth(RIVER_LENGTH); // החצי הרחב ביותר
 export function inRiver(x, z) {
   // (r4-load) הקטע הקרוב ביותר לתא רחוק יותר מחצי הנהר הרחב ביותר — יבש, בלי חישוב (רוב העיר)
   if (!_acc) buildAcc();
-  const ci = cellIdx(x, z);
+  _pq[0] = x; _pq[1] = z;
+  const ci = cellIdx(_pq); // (r5-cpu: קודם cellIdx(x, z) — תמיד NaN, והקיצור הזה לא עבד אף פעם)
   if (ci >= 0 && (!_acc.riverPack[ci].length || _acc.riverPack[ci][6] > RIVER_HW + CELL * 0.7072 + 0.5)) return false;
   return riverInto(x, z, _ri).edge < 0;
 }
 // מים: ים או נהר
 export function isWater(x, z) { return inSea(x, z) || inRiver(x, z); }
+// בטוח שאין מים (isWater) ברדיוס r (עד 250 מ') סביב הנקודה: לא בים, וקו החוף והנהר רחוקים יותר. false — אולי יש
+export function farFromWater(x, z, r) { return !seaPoly(x, z) && coastDist(x, z) > r && riverInto(x, z, _ri).d > r + RIVER_HW; }
 // מרחק חתום מקו החוף: חיובי ביבשה, שלילי בים (בלי הנהר)
 export function coastSigned(x, z) { const d = coastDist(x, z); return inSea(x, z) ? -d : d; }
 
@@ -357,12 +389,12 @@ const _po = new Float64Array(2); // מאגר משלו: buildAcc קורא לכא�
 function polyDistOutside(x, z, poly) { _po[0] = x; _po[1] = z; polyDistInto(poly, _po); return _pd[0]; }
 // אותו חישוב, והתוצאה ב-_pd[0] — בלי "אריזת" המספר בכל קריאה (heightCalc קורא לזה 5 פעמים לכל נקודה ביבשה)
 const _pd = new Float64Array(1);
-function polyDistInto(poly, P) {
-  if (inPolyAt(poly, P)) { _pd[0] = 0; return; }
+function polyDistInto(E, P) { // E — flatEdges
+  if (inEdges(E, P)) { _pd[0] = 0; return; }
   const x = P[0], z = P[1];
   let d = Infinity;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const ax = poly[j][0], az = poly[j][1], dx = poly[i][0] - ax, dz = poly[i][1] - az, L = dx * dx + dz * dz; // (segDist, כאן במקום)
+  for (let o = 0; o < E.length; o += 4) {
+    const ax = E[o + 2], az = E[o + 3], dx = E[o] - ax, dz = E[o + 1] - az, L = dx * dx + dz * dz; // (segDist, כאן במקום)
     let t = L ? ((x - ax) * dx + (z - az) * dz) / L : 0;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
     const qx = ax + t * dx - x, qz = az + t * dz - z;
@@ -370,6 +402,119 @@ function polyDistInto(poly, P) {
     if (v < d) d = v;
   }
   _pd[0] = d;
+}
+
+// ---------- דרך הגבעה (r5-player-fix) ----------
+// הכביש הנחשי היה מונח על הגבעה כמו שהיא (שיפוע צד עד 49%), ורכבים התדרדרו ממנו. רצועה של flat מ' לכל צד של הציר
+// בגובה המתוכנן, ומעבר חלק לגבעה הטבעית (לכל נקודה הטווח שלה, עד max). השורות של הדרך מרוחקות 76 מ' זו מזו, כך שלכל נקודה
+// יש רק קטע אחד בטווח. בקצוות היישור נעלם בהדרגה ב-end מ'. אחרי הדרך — הרחובות הצדדיים, שאחרת היו מטפסים ישר על הסוללה.
+// data: x, z, y, טווח — כל HILL_STEP מ' (tools/worldgen/hillroad.mjs)
+const HR_CELL = 16, _st = new Float64Array(8), _sd = new Float64Array(8), _sy = new Float64Array(4), _sw = new Float64Array(4);
+function makeStrip(data, flat, max, end) {
+  const n = data.length / 4, D = Float64Array.from(data), LIM = new Float64Array(n);
+  const inv = new Float64Array(n - 1); // 1 / אורך הקטע בריבוע
+  let X0 = Infinity, Z0 = Infinity, X1 = -Infinity, Z1 = -Infinity;
+  for (let i = 0; i < n; i++) {
+    X0 = Math.min(X0, D[i * 4] - max); X1 = Math.max(X1, D[i * 4] + max); Z0 = Math.min(Z0, D[i * 4 + 1] - max); Z1 = Math.max(Z1, D[i * 4 + 1] + max);
+    if (i + 1 < n) inv[i] = 1 / ((D[i * 4 + 4] - D[i * 4]) ** 2 + (D[i * 4 + 5] - D[i * 4 + 1]) ** 2);
+  }
+  const NX = Math.ceil((X1 - X0) / HR_CELL), NZ = Math.ceil((Z1 - Z0) / HR_CELL);
+  // לכל תא: הקטע הראשון והאחרון בטווח (רצף אחד לאורך הדרך), או ‎-1
+  const A = new Int32Array(NX * NZ).fill(-1), B = new Int32Array(NX * NZ).fill(-1);
+  for (let c = 0; c < A.length; c++) {
+    const mx = X0 + ((c % NX) + 0.5) * HR_CELL, mz = Z0 + (Math.floor(c / NX) + 0.5) * HR_CELL;
+    for (let i = 0; i + 1 < n; i++) if (segDist(mx, mz, D[i * 4], D[i * 4 + 1], D[i * 4 + 4], D[i * 4 + 5]) < max + HR_CELL * 0.7072) { if (A[c] < 0) A[c] = i; B[c] = i; }
+  }
+  // מעבר למרחק הזה מהנקודה הקרובה (בדילוגים של 3: עד 6 מ' לאורך הדרך) הנקודה מחוץ לכל טווח שבסביבה
+  for (let i = 0; i < n; i++) { let r = 0; for (let k = Math.max(0, i - 4); k <= Math.min(n - 1, i + 4); k++) r = Math.max(r, D[k * 4 + 3]); LIM[i] = (r + 6.5) ** 2; }
+  // המשיק בכל נקודה (הכיוון בין שתי השכנות) — להיטל הרציף
+  const TX = new Float64Array(n), TZ = new Float64Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1) * 4, b = Math.min(n - 1, i + 1) * 4, dx = D[b] - D[a], dz = D[b + 1] - D[a + 1], l = Math.hypot(dx, dz); TX[i] = dx / l; TZ[i] = dz / l; }
+  // על הדרך עצמה: ההיטל לפי משיק שמתחלף ברציפות בין הנקודות, והגובה — B-spline. חלק גם בפנייה, בלי גל של 4 מ' בין הנקודות.
+  // m — הנקודה הקרובה. מחזיר את המקום לאורך הציר (בנקודות)
+  function along(x, z, m) {
+    let i = m > n - 2 ? n - 2 : m, o = i * 4, f0 = (x - D[o]) * TX[i] + (z - D[o + 1]) * TZ[i];
+    while (f0 < 0 && i > 0) { i--; o -= 4; f0 = (x - D[o]) * TX[i] + (z - D[o + 1]) * TZ[i]; }
+    if (f0 <= 0) return i;
+    let f1 = (x - D[o + 4]) * TX[i + 1] + (z - D[o + 5]) * TZ[i + 1];
+    while (f1 >= 0) { if (i === n - 2) return n - 1; i++; o += 4; f0 = f1; f1 = (x - D[o + 4]) * TX[i + 1] + (z - D[o + 5]) * TZ[i + 1]; }
+    const ex = TX[i + 1] - TX[i], ez = TZ[i + 1] - TZ[i], a = -((D[o + 4] - D[o]) * ex + (D[o + 5] - D[o + 1]) * ez), b = f1 - f0 - a;
+    let t = f0 / (f0 - f1);
+    for (let k = 0; k < 2; k++) t -= (f0 + t * (b + a * t)) / (b + 2 * a * t);
+    return i + (t < 0 ? 0 : t > 1 ? 1 : t);
+  }
+  // היעד (_sy[j]) והמשקל (_sw[j]) בנקודה. הגובה והטווח — ממוצע של הקטעים הקרובים, במשקל שיורד מהר עם המרחק: בלי קפיצה בצד הפנימי של פנייה
+  function probe(j, x, z) {
+    const c = Math.floor((z - Z0) / HR_CELL) * NX + Math.floor((x - X0) / HR_CELL), a = A[c], b = B[c];
+    if (a < 0) return;
+    // קודם הנקודה הקרובה בדילוגים של 3, ואז רק הקטעים שסביבה
+    let near = 1e9, m = a;
+    for (let i = a; i <= b; i += 3) { const px = D[i * 4] - x, pz = D[i * 4 + 1] - z, d2 = px * px + pz * pz; if (d2 < near) { near = d2; m = i; } }
+    if (near > LIM[m]) return;
+    let d, R, y, s;
+    const near2 = near < 169; // הנקודה הקרובה עד 13 מ': על הדרך או בשוליה
+    let q = 1; // 1 — ממוצע הקטעים, 0 — ההיטל החלק
+    if (near2) {
+      s = along(x, z, m);
+      const i = s >= n - 1 ? n - 2 : Math.floor(s), t = s - i, o = i * 4, u = 1 - t, p0 = i > 0 ? D[o - 2] : D[o + 2], p3 = i + 2 < n ? D[o + 10] : D[o + 6];
+      const qx = D[o] + (D[o + 4] - D[o]) * t - x, qz = D[o + 1] + (D[o + 5] - D[o + 1]) * t - z;
+      d = Math.sqrt(qx * qx + qz * qz); R = D[o + 3] + (D[o + 7] - D[o + 3]) * t;
+      y = (u * u * u * p0 + (3 * t * t * t - 6 * t * t + 4) * D[o + 2] + (3 * u * u * u - 6 * u * u + 4) * D[o + 6] + t * t * t * p3) / 6;
+      q = d <= 7 ? 0 : d >= 11 ? 1 : (d - 7) / 4;
+      q = q * q * (3 - 2 * q);
+    }
+    if (q > 0) { // רחוק מהציר: בצד הפנימי של עיקול חד אין היטל יחיד — ממוצע של הקטעים הקרובים
+      const i0 = m - 4 < 0 ? 0 : m - 4, i1 = m + 3 > n - 2 ? n - 2 : m + 3;
+      // קודם המרחק (רוב הנקודות באזור רחוקות מהטווח — יוצאים כאן), ורק אז המשקלים
+      let best = max * max, s2 = -1, top = 0;
+      for (let i = i0; i <= i1; i++) {
+        const o = i * 4, dx = D[o + 4] - D[o], dz = D[o + 5] - D[o + 1], ux = x - D[o], uz = z - D[o + 1];
+        let t = (ux * dx + uz * dz) * inv[i];
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const qx = t * dx - ux, qz = t * dz - uz, d2 = qx * qx + qz * qz;
+        _st[i - i0] = t; _sd[i - i0] = d2;
+        if (d2 < best) { best = d2; s2 = i + t; }
+        if (D[o + 3] > top) top = D[o + 3];
+      }
+      if (D[i1 * 4 + 7] > top) top = D[i1 * 4 + 7];
+      if (s2 < 0 || best >= top * top) return;
+      let sw = 0, sy = 0, sr = 0;
+      for (let i = i0; i <= i1; i++) {
+        const o = i * 4, t = _st[i - i0];
+        let g = 1 / (_sd[i - i0] + 2); g *= g; g *= g;
+        sw += g; sy += g * (D[o + 2] + (D[o + 6] - D[o + 2]) * t); sr += g * (D[o + 3] + (D[o + 7] - D[o + 3]) * t);
+      }
+      const d2 = Math.sqrt(best);
+      if (q === 1) { d = d2; R = sr / sw; y = sy / sw; s = s2; } else { d += (d2 - d) * q; R += (sr / sw - R) * q; y += (sy / sw - y) * q; s += (s2 - s) * q; }
+    }
+    if (d >= R) return;
+    const f = flat < R / 2 ? flat : R / 2; // טווח צר (ליד בית השכן): גם הרצועה הישרה צרה
+    let w = d <= f ? 1 : 1 - (d - f) / (R - f);
+    w = w * w * (3 - 2 * w);
+    let e = Math.min(1, (Math.min(s, n - 1 - s) * HILL_STEP) / end);
+    e = e * e * (3 - 2 * e);
+    _sy[j] = y; _sw[j] = w * e;
+  }
+  /** המרחק בריבוע מהציר, או Infinity מחוץ לטווח */
+  function dist2(x, z) {
+    if (!(x > X0 && x < X1 && z > Z0 && z < Z1)) return Infinity;
+    const c = Math.floor((z - Z0) / HR_CELL) * NX + Math.floor((x - X0) / HR_CELL);
+    let d2 = Infinity;
+    if (A[c] >= 0) for (let i = A[c]; i <= B[c]; i++) d2 = Math.min(d2, (D[i * 4] - x) ** 2 + (D[i * 4 + 1] - z) ** 2);
+    return d2;
+  }
+  return { X0, Z0, X1, Z1, probe, dist2, flat, max };
+}
+const STRIPS = HILL_ROAD.length ? [makeStrip(HILL_ROAD, 7.5, 30, 24), ...HILL_SIDE.map((q) => makeStrip(q.data, q.flat, q.max, q.end))] : [];
+let HR_X0 = Infinity, HR_Z0 = Infinity, HR_X1 = -Infinity, HR_Z1 = -Infinity, hrN = STRIPS.length;
+for (const q of STRIPS) { HR_X0 = Math.min(HR_X0, q.X0); HR_X1 = Math.max(HR_X1, q.X1); HR_Z0 = Math.min(HR_Z0, q.Z0); HR_Z1 = Math.max(HR_Z1, q.Z1); }
+/** כלים ובדיקות בלבד: הגבעה בלי היישור (0 / false), רק הדרך (1), הכול (true) */
+export function setHillRoad(on) { hrN = on === true ? STRIPS.length : Math.min(STRIPS.length, Number(on) || 0); _hx.fill(NaN); }
+/** הנקודה על הסוללה של דרך הגבעה (ליד הרצועה המיושרת, לא עליה) — הקרקע מתעקלת מהר, ורחוב שעובר כאן נדגם צפוף (city/roads.js) */
+export function onHillBank(x, z) {
+  if (!hrN) return false;
+  const q = STRIPS[0], d2 = q.dist2(x, z);
+  return d2 > (q.flat - 1) ** 2 && d2 < q.max * q.max;
 }
 
 // ---------- הגובה ----------
@@ -394,6 +539,15 @@ export function seabedAt(x, z) { _q[0] = x; _q[1] = z; heightCalc(_gv); return _
 // הגובה — נכתב ישר לתא k במטמון (סבב 6, הקצאות: heightCalc גדולה מדי ל-inline, ומספר שמוחזר ממנה "נארז")
 function heightCalc(k) {
   const x = _q[0], z = _q[1];
+  // דרך הגבעה: קודם היעד והמשקל של כל רצועה. על הדרך עצמה (משקל 1) אין צורך לחשב את הגבעה שמתחתיה
+  let on = -1, hr = false;
+  if (hrN > 0 && x > HR_X0 && x < HR_X1 && z > HR_Z0 && z < HR_Z1) for (let i = 0; i < hrN; i++) {
+    const q = STRIPS[i]; _sw[i] = 0;
+    if (x > q.X0 && x < q.X1 && z > q.Z0 && z < q.Z1) q.probe(i, x, z);
+    if (_sw[i] > 0) { hr = true; if (_sw[i] === 1) on = i; }
+  }
+  // (לא במגרש של בית השכן, x 3325–3360, z 810–852: שם siteHeight של דגם 7 רץ בסוף הפונקציה, על התוצאה)
+  if (on >= 0 && !(x > 3325 && x < 3360 && z > 810 && z < 852)) { let h = _sy[on]; for (let i = on + 1; i < hrN; i++) h += (_sy[i] - h) * _sw[i]; _hv[k] = h; return; }
   const sea = seaAt(_q);
   const isl = sea && islandAt(_q);
   coastInto(_q);
@@ -421,12 +575,14 @@ function heightCalc(k) {
     // (סבב 4, מהירות: הגבעות מטבלה שטוחה — עם גישה לשדות של אובייקט (g.x…) ‏V8 עשה ל-heightCalc ‏deopt חוזר
     //  "Insufficient type feedback for generic named access", ‏~3 בשנייה בנסיעה, ובינתיים קוד לא ממוטב שמקצה
     //  מספר לכל פעולה (~150 ק"ב לצעד). אותה תוצאה בדיוק.)
-    for (let i = 0; i < NH; i++) {
-      const o = i * 4;
+    let nb = 0, nbOk = false; // הרעש זהה לכל הגבעות בנקודה — מחשבים פעם אחת (r5: האזור עם כמה גבעות היה היקר במפה)
+    const hc = cellIdx(_q), hE = hc < 0 ? NH : HS[hc + 1];
+    for (let n = hc < 0 ? 0 : HS[hc]; n < hE; n++) {
+      const o = (hc < 0 ? n : HL[n]) * 4;
       const dx = x - HT[o], dz = z - HT[o + 1], r = HT[o + 3], d2 = (dx * dx + dz * dz) / (r * r);
       if (d2 < 9) {
-        nbIo[0] = x / 220; nbIo[1] = z / 220; nbBody(); // noiseB(x / 220, z / 220)
-        land += HT[o + 2] * Math.exp(-d2) * (1 + 0.12 * nbIo[2]);
+        if (!nbOk) { nbIo[0] = x / 220; nbIo[1] = z / 220; nbBody(); nb = nbIo[2]; nbOk = true; } // noiseB(x / 220, z / 220)
+        land += HT[o + 2] * Math.exp(-d2) * (1 + 0.12 * nb);
       }
     }
     // החוף: חול נמוך ליד המים, עלייה הדרגתית פנימה
@@ -461,7 +617,9 @@ function heightCalc(k) {
       }
     }
   }
+  if (hr) for (let i = 0; i < hrN; i++) h += (_sy[i] - h) * _sw[i];
   _hv[k] = h;
+  if (x > 3325 && x < 3360 && z > 810 && z < 852) _hv[k] = siteHeight(x, z, _hv[k]); // המגרש של בית השכן (homesite.js) — אחרי דרך הגבעה
 }
 // שיפוע (מטר למטר) — לבדיקות ולשדה הכיוונים של הגבעות
 export function gradAt(x, z, e = 4) {

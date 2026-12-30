@@ -2,6 +2,7 @@
 import { row } from '../goods.js';
 import { text } from '../labels.js';
 import { bottle3, stool, strip } from './food_parts.js';
+import { takeBox, goCup, tumbler } from './shapes_stock.js';
 row('cakes', (g, w, h, r) => {
   const C = [['#f7ecd0', '#d8332a', '#e8c48a'], ['#4a2413', '#f7ecd0', '#6b3517'], ['#f2c230', '#fffaf0', '#d9a35a'], ['#fffaf0', '#7a4f9e', '#d9a35a'], ['#8a4a22', '#f0e0c0', '#5d2f17']];
   for (let i = 0; i < 5; i++) {
@@ -23,6 +24,8 @@ export default {
     const cz = D - 2.35;
     K.at(1.0, cz, 0, () => { K.counter(3.7, { d: 0.85, c: '#efe8da', k: S.tile, top: wood, topK: S.wood, till: -0.35, wx: -0.4, led: '#ffcf8a' }); const q = K.labels.ratio(o.logo); K.sign(o.logo, 0, 0.36, -0.44, 2.3, 2.3 / q, 0.45); });
     K.at(-2.0, cz, 0, () => K.display(2.1, ['cakes', 'pastry'], { c: teal, k: S.gloss, sc: 1, h: 1.35, d: 0.85, top: wood }));
+    // על הוויטרינה: קופסאות מאפים, אספרסו לדרך, קפה קר וכוסות תרמיות (התפריט)
+    K.at(-2.0, cz, 0, () => { const y = 1.39; takeBox(K, -0.76, y, 0.02, 0.34, 0.11, 0.26, '#e9a9b6', '#fff4ee', '#8a4a22'); takeBox(K, -0.76, y + 0.11, 0.02, 0.32, 0.11, 0.25, teal, '#f7ecd4', '#c67f33'); for (let i = 0; i < 4; i++) goCup(K, -0.42 + i * 0.1, y, -0.12 + (i % 2) * 0.1, '#f7f3ea', cop); for (let i = 0; i < 3; i++) goCup(K, 0.12 + i * 0.12, y, -0.1 + (i % 2) * 0.1, ['#c69a6c', '#a87444', '#d9b48a'][i], null, { s: 1.3, lid: '#eef4f6', straw: '#2c8a5a' }); [teal, '#c8392b', '#e0a83a', '#2b2f36'].forEach((c, i) => tumbler(K, 0.52 + i * 0.12, y, -0.1 + (i % 2) * 0.09, c, 0.24)); });
     // מכונת האספרסו: גוף כרום עם לוחות אדומים, ידיות, כוסות למעלה; לצידה מגדל נחושת ושתי מטחנות
     K.at(2.0, cz, 0, () => {
       const y = 1.07, r = '#b3261e';

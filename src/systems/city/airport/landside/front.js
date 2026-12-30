@@ -214,7 +214,7 @@ export function buildFront(Z) {
 
   // ---------- מעברי חצייה בדרך הטרמינל (מול הכיכר) ----------
   for (const xc of [cx - 34, cx + 34]) {
-    for (let k = 0; k < 9; k++) stripe(gm(xc + k, S.road.z), xc - 4 + k * 1.0, S.road.z - S.road.hw + 0.2, xc - 4 + k * 1.0, S.road.z + S.road.hw - 0.2, 0.55, G + 0.135, C.white);
+    for (let k = 0; k < 9; k++) stripe(gm(xc + k, S.road.z), xc - 4 + k * 1.0, S.road.z - S.road.hw + 0.2, xc - 4 + k * 1.0, S.road.z + S.road.hw - 0.2, 0.55, G + 0.125, C.white); // ס"מ מעל קו הנתיב (0.115), לא יותר: גבוה מזה הנעליים שקועות בצבע
   }
   // שלט הולכים אל התחנות (בצד הכיכר של מעבר החצייה): "אוטובוסים / רכבת" פונה דרומה ליוצאים — כבר בגגון; כאן עמוד שפה עם פנס
   return {};

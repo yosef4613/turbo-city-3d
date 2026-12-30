@@ -276,7 +276,7 @@
      "at": {
       "poi": "radio_station",
       "dx": -8,
-      "dz": -12,
+      "dz": -20,
       "roof": true
      },
      "heading": 3.1416

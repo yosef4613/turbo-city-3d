@@ -54,7 +54,7 @@ export function buildTower(L, env) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colA, 3));
   geo.computeBoundingSphere();
-  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, fog: false });
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false });
   const glow = new THREE.Mesh(geo, mat);
   glow.name = 'airport-tower-glow';
   glow.userData.tcShadowSet = true; glow.castShadow = false; glow.receiveShadow = false;

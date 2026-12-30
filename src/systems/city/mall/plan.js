@@ -63,7 +63,7 @@ export const SHOPS = [
   { id: 'cellar', brand: 'cellar', name: 'מרתף הכרם', old: 'C2-WINE', type: 'cellar', side: 'S', x: 42.3,
     items: [['יין אדום מהגליל', 85], ['יין לבן קריר', 75], ['סל מתנה של הכרם', 240], ['פותחן מקצועי', 60], ['זוג כוסות יין', 90]] },
 ];
-// הקומה העליונה: 6 חנויות אמיתיות (room — חדר מ-city/inside/rooms, המלאי מ-inside/catalog.js) ו-6 חלונות ראווה (window — מה מוצג)
+// הקומה העליונה: 8 חנויות אמיתיות (room — חדר מ-city/inside/rooms, המלאי מ-inside/catalog.js) ו-4 חלונות ראווה (window — מה מוצג)
 export const UPPER = [
   { id: 'up-suits', cat: 'dept', room: 'clothes', name: 'כלבו השדרה — חליפות וכובעים', brand: 'dept', side: 'N', x: -30 },
   { id: 'up-toys', cat: 'toys', room: 'toys', name: 'עולם הצעצועים', side: 'N', x: -18, colors: ['#d9531e', '#ffe08a'] },
@@ -73,8 +73,8 @@ export const UPPER = [
   { id: 'up-cafe', cat: 'cafe', room: 'cafe', name: 'קפה טורבו — הגלריה', brand: 'cafe', side: 'S', x: 19.7 },
   { id: 'win-books', name: 'ספרים ועיתונים', brand: 'books', side: 'N', x: -42, window: ['books0', 'books1', 'books2'] },
   { id: 'win-gifts', name: 'מתנות', side: 'N', x: 42, window: ['gifts', 'silver', 'gifts'], colors: ['#5a1f3a', '#f2c230'] },
-  { id: 'win-home', name: 'בית יפה', side: 'S', x: -42.3, window: ['pots', 'plates', 'mugs'], colors: ['#2c4a52', '#f2d9a8'] },
-  { id: 'win-bags', name: 'תיקים ומזוודות', side: 'S', x: -31, window: ['bags', 'bags', 'bags'], colors: ['#3a2a1c', '#e0b070'] },
+  { id: 'up-home', cat: 'homeware', room: 'homeware', name: 'בית יפה', brand: 'homeware', side: 'S', x: -42.3, colors: ['#2c4a52', '#f2d9a8'] },
+  { id: 'up-bags', cat: 'bags', room: 'bags', name: 'ארוז ומוכן', brand: 'bags', side: 'S', x: -31, colors: ['#b04a12', '#ffe9c4'] },
   { id: 'win-eyes', name: 'משקפי המגדלים', brand: 'eyes', side: 'S', x: 31, window: ['glasses', 'glasses', 'glasses'] },
   { id: 'win-shoes', name: 'סוליה — ילדים', brand: 'sole', side: 'S', x: 42.3, window: ['shoes1', 'shoes0', 'shoes1'] },
 ];
@@ -114,6 +114,8 @@ export const SUPER_SHOP = {
   fridges: ['חלב', 'גבינות', 'יוגורט', 'מיצים', 'ביצים'],
 };
 
+/** כמה קיר הזכוכית שבאמצע החזית בולט מקו הבניין (landmarks.js · mall) */
+export const FRONT = 1.45;
 /** makePlan(world, env) → מיקום הקניון בעולם, החנויות במערכת המקומית, ונקודות הכניסה */
 export function makePlan(b, poi, H) {
   // החזית: הצלע של הבניין הקרובה ל-POI של הקניון (בחניה)
@@ -143,8 +145,11 @@ export function makePlan(b, poi, H) {
     const w = SHOP_W[s.side], [z0, z1] = SHOP_Z[s.side];
     return { ...s, x0: s.x - w / 2, x1: s.x + w / 2, z0, z1, front: s.side === 'N' ? z1 : z0, out: s.side === 'N' ? 1 : -1 };
   });
+  // כניסה לכל צד של הבניין: אותה מערכת צירים כמו בחזית (x לאורך הקיר, ‎-z החוצה), כך שהדלת והסף באותן קואורדינטות בכולן
+  const frame = (ox, oz, u, v) => ({ OX: ox, OZ: oz, G, u, v, yaw: Math.atan2(-u[1], u[0]), toWorld: (x, z) => ({ x: ox + x * u[0] + z * v[0], z: oz + x * u[1] + z * v[1] }) });
+  const gates = [{ ...frame(OX, OZ, [ux, uz], [vx, vz]), canopyD: b.canopyD || 0 }, ...(b.gates || []).map((q) => { const v0 = [-q.nx, -q.nz], k = FRONT - q.front; return { ...frame(q.x + v0[0] * k, q.z + v0[1] * k, [v0[1], -v0[0]], v0), canopyD: q.canopyD ? q.canopyD + k : 0 }; })]; // canopyD — עד איפה מגיעה החופה הגדולה של הבניין בצד הזה (0 — אין)
   return {
-    OX, OZ, G, u: [ux, uz], v: [vx, vz], yaw: Math.atan2(-uz, ux), width: L, toWorld,
+    gates, OX, OZ, G, u: [ux, uz], v: [vx, vz], yaw: Math.atan2(-uz, ux), width: L, toWorld,
     shops, upper: UPPER.map((u) => { const w = SHOP_W[u.side], front = u.side === 'N' ? 22.4 : 41.6; return { ...u, w, front, x0: u.x - w / 2, x1: u.x + w / 2 }; }), foods: FOODS, door: { x: 0, z: 0.9 },
     // הדלת בחוץ (מול החזית) — לרמז הכניסה וליציאה
     doorOut: toWorld(0, -3.1),

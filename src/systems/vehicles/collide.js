@@ -47,7 +47,12 @@ export function createStatic() {
     for (const P of polys) if (P.id === id && P.minX !== Infinity) { P.minX = Infinity; P.maxX = -Infinity; P.minZ = Infinity; P.maxZ = -Infinity; n++; }
     return n;
   }
-  return { add, remove, near, count: () => polys.length, clear() { polys.length = 0; grid.clear(); } };
+  // r6-moored: מצולע שנדלק ונכבה (סירות חונות ורציפים — רק כשהשחקן שט): "מחוץ לעולם" בלי להסיר ובלי לגדול
+  function toggle(P, on) {
+    if (on === (P.minX !== Infinity)) return;
+    if (!on) { P._bb = [P.minX, P.maxX, P.minZ, P.maxZ]; P.minX = P.minZ = Infinity; P.maxX = P.maxZ = -Infinity; } else [P.minX, P.maxX, P.minZ, P.maxZ] = P._bb;
+  }
+  return { add, remove, toggle, near, count: () => polys.length, clear() { polys.length = 0; grid.clear(); } };
 }
 
 // קטע מעקה (seg מ-city/bridges, city/roads: [x0, z0, x1, z1, חצי עובי, קצה פתוח בהתחלה, קצה פתוח בסוף]) → מלבן לאורך המעקה.

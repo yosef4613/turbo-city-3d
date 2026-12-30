@@ -182,10 +182,12 @@ export function createRescue({ exitNow }) {
   };
   const HINTS_BOAT = {
     stuck: 'הסירה תקועה · R — להחזיר אותה למים',
+    ship: 'צמוד לאונייה · R — למים פתוחים',
     tilt: 'הסירה התהפכה · R — להחזיר אותה למים',
     dead: 'הסירה הושבתה · R — גרירה ותיקון',
   };
   const isBoat = (vid) => { const V = A('vehicles'), q = V.get(vid), sp = q && V.spec(q.type); return !!sp && sp.kind === 'boat'; };
+  let shipT = 0;
   function setHint(kind, boat) {
     if (hint === kind) return;
     hint = kind;
@@ -352,6 +354,7 @@ export function createRescue({ exitNow }) {
   // ספירה לפני מירוץ / התקנה במוסך (wait_time) בתוך משימה.
   function legitLock() {
     try { if (A('player').puppetOn && A('player').puppetOn()) return 'puppet'; } catch { /* */ } // יוסף מוצג כבובה (פנים מבנה, צלילה, עבודה על סיפון)
+    try { if (A('fishing').busy()) return 'puppet'; } catch { /* */ } // דגים: עומדים במקום בכוונה, כמה זמן שרוצים
     try { const N = A('npc'); if (N.conversing && N.conversing()) return 'converse'; } catch { /* */ }
     try { const H = A('home'); if (H.inside && H.inside()) return 'home'; } catch { /* */ }
     // בתוך עסק, הקניון, הטרמינל, מגדל הרקיע או המוסך: השליטה של ההולך בפנים, השחקן שבחוץ נעול בכוונה (קודם הוא שוחרר אחרי 6 ש' והלך ברחוב)
@@ -370,6 +373,7 @@ export function createRescue({ exitNow }) {
       if (m && m.locked) { if (m.locked !== lockMark) { lockMark = m.locked; lockAll = 0; } return 'stage'; }
       if (m && (m.type === 'race' || m.type === 'wait_time' || m.type === 'inspect' || m.type === 'install' || m.type === 'legend' || m.type === 'lapse' || m.type === 'vignette' || m.type === 'called_back' || m.type === 'binoculars' || m.type === 'forgot' || m.type === 'arrive' || KIT_TYPES.has(m.type))) return 'mission';
     } catch { /* */ }
+    try { if (A('fishing').shiftActive && A('fishing').shiftActive()) return 'mission'; } catch { /* */ } // משמרת מיון / תיקון רשת (fishing/life)
     try { const C = A('city').cablecar && A('city').cablecar(); if (C && C.riding && C.riding()) return 'cablecar'; } catch { /* */ } // נוסעים ברכבל (r3-cablecar): נסיעה של ~3 דקות, השליטה נעולה בכוונה
     try { const R = A('city').rooms && A('city').rooms(); if (R && R.state && R.state() !== 'out') return 'rooms'; } catch { /* */ } // בתוך מבנה (ערכת החדרים): יוסף שבחוץ נעול בכוונה, אחרת הוא הולך שם במקביל
     return null;
@@ -476,7 +480,10 @@ export function createRescue({ exitNow }) {
         if (buildT >= BUILD_AUTO) { autoCar(vid, 'building'); return; }
         if (flipped && !dead && stuckT >= TILT_AUTO) { autoCar(vid, 'tilt'); return; }
         if (!dead && !flipped && pushing && stuckT >= STUCK_AUTO) { autoCar(vid, 'stuck'); return; }
-        if (stuckT >= STUCK_T || (flipped && stuckT >= TILT_HINT)) setHint(dead ? 'dead' : tilt ? 'tilt' : 'stuck', boat);
+        // סירה שצמודה לאונייה ולא מתרחקת (גם בין הדופן לרציף): R מיד, לא אחרי 5 שנ'
+        shipT = boat && tm.ship && Math.abs(v.speed) < 2.5 ? shipT + step : 0;
+        if (shipT >= 0.75 && !dead && !tilt) setHint('ship', true);
+        else if (stuckT >= STUCK_T || (flipped && stuckT >= TILT_HINT)) setHint(dead ? 'dead' : tilt ? 'tilt' : 'stuck', boat);
         else if (!stuck) setHint(null);
       } else { stuckT = 0; buildT = 0; setHint(null); }
     } else {

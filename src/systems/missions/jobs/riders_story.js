@@ -18,6 +18,7 @@ function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h
 // מי עולה: הדוברים של onPickup (בלי יוסף, ריבי וכו'), לכל היותר 3; אין דוברים — אדם אחד (נוסע / מטופל)
 function castOf(s) {
   const out = [];
+  for (const b of Array.isArray(s.board) ? s.board : []) if (typeof b === 'string' && !SKIP.has(b) && !out.includes(b)) out.push(b); // כתוב במפורש מי עולה (סיפורי הצד)
   const lines = (s.onPickup && s.onPickup.lines) || [];
   for (const l of lines) if (l && l.char && !SKIP.has(l.char) && !out.includes(l.char)) out.push(l.char);
   if (!out.length) out.push(s.cargo === 'patient' ? 'patient' : 'client');

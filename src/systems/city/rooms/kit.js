@@ -111,7 +111,7 @@ export async function buildStorey(B, S, signs, pause) {
     shell(R, S, G, glass, col);
     if (pause) await pause();
   }
-  for (const D of S.doors) { G.room(D.rooms[0]); doorFrame(D, S, G, K); }
+  for (const D of S.doors) { G.room('#' + D.rooms.join('|')); /* המשקוף נראה משני הצדדים */ doorFrame(D, S, G, K); }
   // מאחורי דלת החוצה: רצפת כניסה והעיר (השיידר של החלון), כדי שלא רואים "כלום" כשהיא נפתחת
   for (const D of S.doors) if (D.rooms.length === 1 && D.kind !== 'window') {
     const R = S.byId.get(D.rooms[0]), mid = D.axis === 'x' ? R.z0 + R.z1 < 2 * D.z : R.x0 + R.x1 < 2 * D.x, s = mid ? 1 : -1, ox = D.axis === 'x' ? 0 : s, oz = D.axis === 'x' ? s : 0; D.out = [ox, oz];
@@ -131,7 +131,7 @@ export async function buildStorey(B, S, signs, pause) {
   G.at(0, 0, 0, 0);
   const light = (S.light = await bakeStorey(S, pause)); // S.light — (63) מבנה יכול לעמעם אזור בזמן ריצה (כיבוי שורות בארכיון)
   if (pause) await pause();
-  const main = G.build(); if (pause) await pause();
+  const main = G.build(S.rooms); if (pause) await pause();
   return { main, light, glass, col, K };
 }
 
@@ -177,7 +177,7 @@ function shell(R, S, G, glass, col) {
       if (c.a > u) { solid(u, c.a, 0, h); addSeg(col, ox, oz, sd, u, c.a, S); }
       if (c.y1 < h) solid(c.a, c.b, c.y1, h);
       if (c.y0 > 0) { solid(c.a, c.b, 0, c.y0); addSeg(col, ox, oz, sd, c.a, c.b, S); }
-      if (c.win) windowPane(G, R, sd, ox, oz, c, h);
+      if (c.win) { windowPane(G, R, sd, ox, oz, c, h); (S.wins || (S.wins = [])).push({ x: ox + sd.u[0] * (c.a + c.b) / 2 + sd.nrm[0] * -0.03, z: oz + sd.u[1] * (c.a + c.b) / 2 + sd.nrm[1] * -0.03, y: c.y0, w: c.b - c.a, h: c.y1 - c.y0, out: [-sd.nrm[0], -sd.nrm[1]] }); }
       if (c.glass && !c.other) glassPane(G, glass, R, sd, ox, oz, c, col, S);
       u = Math.max(u, c.b);
     }

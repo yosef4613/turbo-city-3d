@@ -160,7 +160,7 @@ export function buildExtras({ world, env, ctx, safe }) {
     // בסיס: רחבה ותא כרטיסים
     g.box(cx, y0 - 1, cz, 14, 22, 1.25, Wd.ang, col('#DCD3C1'), [K.STONE, 0, 3, 0]);
     const [kx, kz] = L(4, -13.5);
-    g.box(kx, y0, kz, 4.5, 3, 3.2, Wd.ang, col('#E8463C'), [K.STORE, 77, 3.2, 0], { topCol: col('#F4F1EA') });
+    g.box(kx, y0, kz, 4.5, 3, 3.2, Wd.ang, col('#E8463C'), [K.STORE, 77 + 4.5 / 16, 3.2, 0], { topCol: col('#F4F1EA') });
     // רגלי A משני הצדדים + הציר
     for (const u of [-4.6, 4.6]) {
       const [hx, hz] = L(u, 0);
@@ -232,7 +232,7 @@ export function buildExtras({ world, env, ctx, safe }) {
       cpos.needsUpdate = true;
     };
     set(0);
-    parts.wheel = { rim, cabins, set, x: cx, z: cz };
+    parts.wheel = { rim, cabins, set, x: cx, z: cz, r: Rr, drawn: NaN };
     return true;
   });
 
@@ -255,7 +255,8 @@ export function buildExtras({ world, env, ctx, safe }) {
         const W = parts.wheel, d = Math.hypot(px - W.x, pz - W.z);
         const on = d < 1800;
         W.rim.visible = on; W.cabins.visible = on && d < 1200;
-        if (on) { W.th = (t / 300) * Math.PI * 2; W.set(W.th); } // סיבוב אחד ב-5 דקות
+        // סיבוב אחד ב-5 דקות. מרחוק — רק כשהשפה זזה יותר משליש פיקסל בערך
+        if (on) { W.th = (t / 300) * Math.PI * 2; if (!(Math.abs(W.th - W.drawn) * W.r < d * 3e-4)) { W.drawn = W.th; W.set(W.th); } }
       }
       if (parts.hotel) parts.hotel.frame(night, t, cam);
     },

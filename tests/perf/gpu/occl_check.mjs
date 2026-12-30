@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // הסתרת אריחים (city/occlusion.js, ב-high) לא מעלימה בניינים: נסיעה מהירה וסיבובי מצלמה במרכז העסקים, בעיר העתיקה ובנמל. בכל כמה
 // פריימים מציירים את אותו פריים פעמיים למאגר קטן — כמו שהוא, ועם כל האריחים המוסתרים מוצגים — ומשווים. ‏TC3D_DIST — בנייה אחרת.
-// node tests/perf/gpu/occl_check.mjs
+// node tests/perf/gpu/occl_check.mjs [--q high|low] [--real]
+// ‎--real — כמו במשחק: בתנועה ההסתרה מחושבת בפריים אחד מתוך שניים עם שוליים (city lodDue); הדגימה נופלת על שני סוגי הפריימים
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -10,12 +11,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
+const Q = process.argv.includes('--q') ? process.argv[process.argv.indexOf('--q') + 1] : 'high', REAL = process.argv.includes('--real');
 const errs = [];
 page.on('pageerror', (e) => errs.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
-await page.goto(server.url + '?test&nomenu&nosave&rstill&rsoft=0&rq=high&rweak=1&tod=12&weather=clear');
+await page.goto(server.url + '?test&nomenu&nosave&rstill&rsoft=0&rq=' + Q + '&rweak=1&tod=12&weather=clear' + (REAL ? '&realidle' : ''));
 await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
-const { out: r, self } = await page.evaluate(async () => {
+const { out: r, self } = await page.evaluate(async (EVERY) => {
   const T = window.__TC3D, R = T.api('render'), W = T.api('world'), C = T.api('city'), P = T.api('player');
   const ren = R.renderer(), gl = ren.getContext(), scene = R.scene(), cam = R.camera();
   const w = 320, h = 180;
@@ -41,7 +43,7 @@ const { out: r, self } = await page.evaluate(async () => {
     for (let i = 0; i < steps; i++) {
       if (steer && i % 60 === 0) { T.input.release('left'); T.input.release('right'); T.input.hold((i / 60) % 2 ? 'left' : 'right'); }
       T.step(2); await new Promise((s) => setTimeout(s, 0));
-      if (i % 6) continue;
+      if (i % EVERY) continue;
       tiles.length = 0; probe.traverse((o) => { if (/^city-(walls|ground|detail|prez)-/.test(o.name)) tiles.push(o); });
       const off = tiles.filter((o) => !(o.layers.mask & 1) && o.visible);
       hid += off.length; k++;
@@ -63,7 +65,7 @@ const { out: r, self } = await page.evaluate(async () => {
   const self = diff(a, shot());
   for (const o of walls) o.layers.enable(0);
   return { out, self };
-});
+}, REAL ? 5 : 6);
 let bad = 0;
 for (const x of r) { const ok = x.worst < 0.35; if (!ok) bad++; console.log(`${ok ? '✓' : '✗'} ${x.poi}: בפריים הגרוע ${x.worst.toFixed(2)}% פיקסלים שונים, ממוצע ${x.avg.toFixed(3)}% · ${x.hidden.toFixed(1)} רשתות מוסתרות בממוצע`); }
 const any = r.some((x) => x.hidden > 1); if (!any) bad++;

@@ -1,12 +1,13 @@
 // הגוף של יוסף: מכונת המצבים של התנוחה (עמידה, הליכה, אוויר, רכב, "בובה" בתוך מבנה) ומעליה כל השכבות — מעברים חלקים,
 // כפות רגליים נעולות, הטיה בהאצה/בלימה/פנייה, מבט, דיבור, טלפון, פעולות. לא תלוי ב-ctx: index.js ממלא את S וקורא ל-pose().
 // (כך גם גלריית הבדיקה מריצה בדיוק את אותו קוד.) בלי הקצאות בכל פריים.
-import { newPose, blendInto, copyPose, idlePose, gaitPose, airPose, applyLanding, sitPose, createSolver, CONTACT, KL, KR, putHand } from './animator.js';
+import { newPose, blendInto, copyPose, idlePose, gaitPose, airPose, applyLanding, sitPose, pedalPose, createSolver, CONTACT, KL, KR, putHand } from './animator.js';
 import { createInertia, createFeet, createGaze, createFidget, fitHips } from './motion.js';
 import { createSpeech } from './speech.js';
 import { createTalker } from './talker.js';
 import { actionPose, phonePose } from './action_pose.js';
 import { gesturePose, isGesture, LOOKS_DOWN } from './gestures.js';
+import { bagPose } from './bag.js';
 import { DIM } from './character.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -25,11 +26,12 @@ export function createBody(char) {
     key: 'foot', t: 0, x: 0, z: 0, h: 0,
     speed: 0, run: 0, turn: 0, moving: 0, phase: 0, grounded: true, vy: 0, airT: 0, landK: 0,
     act: null, actK: 0, box: null, prop: false, // פעולה
-    steer: 0, wheel: 0, acc: 0, lat: 0, rig: null, // נהיגה
+    steer: 0, wheel: 0, acc: 0, lat: 0, rig: null, ped: null, // נהיגה (ped — אופניים)
     fr: null, // רצף כניסה/יציאה
     seatK: 0, seatH: 0.46, climb: 0, climbK: 0, // בובה
     lookOn: false, lookY: 0, lookP: 0, // מטרת מבט (יחסית לגוף)
     talk: false, listen: false, phone: false, level: undefined,
+    bagK: 0, bagW: 0.05, bagRoll: false, // תיק ביד (bag.js)
   };
   let lastKey = '', acc = 0, prevSp = 0, land = 0, lean = 0, tk = 0, phk = 0, lsn = 0, brake = 0, turnS = 0, handsBusy = 0;
   let gKind = null, gUntil = 0, gw = 0, gShow = null, gU = 0; // מחווה בשם (gesture)
@@ -153,9 +155,10 @@ export function createBody(char) {
       if (S.seatK > 0.005) { chair(pose); sit = S.seatK > 0.5; }
       if (key === 'foot' && S.seatK < 0.3) feet.apply(pose, S.x, S.z, S.h, dt, w, CONTACT.L, CONTACT.R, CONTACT.fzL, CONTACT.fzR, S.speed);
       else feet.reset();
-    } else if (key === 'sit') { sitPose(pose, S.steer, S.t, S.rig, S.wheel, S.acc, S.lat); sit = true; }
+    } else if (key === 'sit') { sitPose(pose, S.steer, S.t, S.rig, S.wheel, S.acc, S.lat); if (S.ped) pedalPose(pose, S.ped, S.rig); sit = true; }
     else { seq(pose); }
     layers(pose, dt, sit);
+    if (S.bagK > 0.001 && (key === 'foot' || key === 'air')) bagPose(pose, S);
     inertia.apply(pose, dt);
     if (key === 'foot' && S.seatK < 0.05) fitHips(pose, S.moving);
     solver.solve(pose);

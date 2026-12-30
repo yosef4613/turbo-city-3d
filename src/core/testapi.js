@@ -44,7 +44,7 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
     },
     save: (slot = 'test') => saves.save(slot),
     load: (slot = 'test') => saves.load(slot),
-    setTime: (h) => clock.set(h),
+    setTime: (h, day = clock.day, exact = false) => clock.set(h, day, exact), // exact: גם שעה שבתוך השבת (shared/shabbat.js)
     settings: { get: (k) => settings.get(k), set: (k, v) => settings.set(k, v) },
     fps: () => loop.fps,
     // מדד הזרימה (src/core/loop.js): אחוזוני זמן הפריים, פריימים מעל 33/50 מ"ש, CPU של המשחק לפריים; flowReset — מאפס

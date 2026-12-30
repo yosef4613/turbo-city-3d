@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // נסיעה ליד המקומות שיש להם פנים: אף שיידר לא מתקמפל תוך כדי נסיעה (סבב 4, מכונה 46; נמצא אצל מכונה 70).
-//   node tests/perf/drive_by.mjs [--dist <dir>] [--sec 180] [--seg mall,terminal,garage,house8,skytower]
+//   node tests/perf/drive_by.mjs [--dist <dir>] [--sec 180] [--seg mall,terminal,garage,house8,neighbor,skytower]
 // הלולאה האמיתית רצה, הרכב נוסע הלוך וחזור על הכביש הקרוב לדלת. קומפילציה (linkProgram) נספרת "בנסיעה" כשהרכב זז ב-0.7 השניות
 // האחרונות. בסוף: עוצרים ויורדים ליד הקניון — והבנייה ברקע כן מתקדמת. הציור עצמו מנוטרל (SwiftShader).
 import path from 'node:path';
@@ -9,7 +9,7 @@ import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), argv = process.argv.slice(2);
 const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
-const DIST = path.resolve(arg('--dist', path.join(ROOT, 'dist'))), SEC = Number(arg('--sec', 180)), SEGS = arg('--seg', 'mall,terminal,garage,house8,skytower').split(',');
+const DIST = path.resolve(arg('--dist', path.join(ROOT, 'dist'))), SEC = Number(arg('--sec', 180)), SEGS = arg('--seg', 'mall,terminal,garage,house8,neighbor,skytower').split(',');
 let fail = 0; const ok = (n, c, x) => { console.log((c ? '✓ ' : '✗ ') + n + ' — ' + x); if (!c) fail++; };
 const server = await serve(DIST, 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
@@ -27,7 +27,7 @@ const each = SEC / SEGS.length;
 for (const seg of SEGS) {
   const r = await page.evaluate(async ([seg, sec]) => {
     const T = window.__TC3D, P = T.api('player'), C = T.api('city'), D = window.__DB;
-    const d = { mall: () => C.mall().door(), terminal: () => C.terminal().door(), garage: () => T.api('growth').interior().places()[0].door, house8: () => T.api('home').info().door, skytower: () => C.skytower().door() }[seg]();
+    const d = { mall: () => C.mall().door(), terminal: () => C.terminal().door(), garage: () => T.api('growth').interior().places()[0].door, house8: () => T.api('home').info().door, neighbor: () => T.api('home').neighbor.info().door, skytower: () => C.skytower().door() }[seg]();
     const near = T.api('world').nearestRoad(d.x, d.z, 200) || C.nearestRoad(d.x, d.z, 200);
     if (P.mode() !== 'drive') return { err: 'לא ברכב' };
     const h = near && near.heading != null ? near.heading : near && near.tx != null ? Math.atan2(near.tx, -near.tz) : 0;

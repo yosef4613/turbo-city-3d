@@ -17,9 +17,10 @@ export class AnimMesh {
     this.dirty = false;
   }
   // מסובב חלק לזווית ang (רדיאנים) סביב הציר שלו; dy — הזזה אנכית
-  turn(i, ang, dy = 0) {
+  // eps — שינוי קטן ממנו לא נכתב (מרחוק: פחות מחצי פיקסל)
+  turn(i, ang, dy = 0, eps = 1e-4) {
     const q = this.parts[i];
-    if (Math.abs(q.ang - ang) < 1e-4 && (q.dy || 0) === dy) return;
+    if (Math.abs(q.ang - ang) < eps && (q.dy || 0) === dy) return;
     q.ang = ang; q.dy = dy;
     const c = Math.cos(ang), s = Math.sin(ang), [kx, ky, kz] = q.axis, [ox, oy, oz] = q.p, P = this.P, N = this.N;
     const A = this.mesh.geometry.attributes.position.array, B = this.mesh.geometry.attributes.normal.array;

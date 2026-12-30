@@ -7,10 +7,13 @@
 // חוקי ההצבה (free): לא על כביש ולא על שוליים (net.clearAt), לא על מעבר חצייה ובגישה אליו (3 מ'), לא בפס ההליכה (±0.65 מ'
 // סביב אמצע המדרכה — שם הולכי הרגל), לא בתוך בניין/מבנה, לא מול מקום במפה (POI, ‏5 מ'), ולא חופף לפנס, רמזור, תמרור, עץ,
 // שלט חוצות או פריט אחר. בלי התנגשות: כל פריט נשבר (city:prop-broken), כך שרכב לא נתקע.
+import { palmXZ, PALM_AXIS } from '../../../shared/palm.js';
 import { hash1 } from '../geo.js';
 import { CURB_H } from '../roads.js';
 import { KINDS, partsOf } from './furniture_kinds.js';
 import { T, typeOfBrand } from './types.js';
+import { inStrip, shopDoors } from './door_clear.js';
+import { mallFurniture } from '../../../shared/mall_grounds.js';
 
 const CLS_BUS = 5, CLS_SMALL = 6;
 const WALK = 0.65;          // חצי רוחב פס ההליכה
@@ -30,14 +33,38 @@ class Hash {
   at(x, z) { return this.m.get(Math.floor(x / this.c) * 100003 + Math.floor(z / this.c)) || NONE; }
 }
 const NONE = [];
+// "מה כבר תופס מקום": עיגולים [x, z, r] בתאים של 4 מ', במערכים שטוחים (עשרות אלפי רישומים בטעינה — בלי מפה ובלי מערך לכל תא).
+// נקודה מחוץ לעולם נרשמת ונבדקת בתא הקצה — הבדיקה עצמה לפי המרחק, אז התוצאה זהה
+const OC = 4, OW = 1250, OO = 125; // ‎-500..4500 מ'
+const oc = (v) => { const i = Math.floor(v / OC) + OO; return i < 0 ? 0 : i >= OW ? OW - 1 : i; };
+class Circles {
+  constructor() { this.head = new Int32Array(OW * OW); this.c = new Float64Array(3 * 4096); this.n = 0; this.item = new Int32Array(32768); this.next = new Int32Array(32768); this.ne = 1; }
+  // pad — כמה מעבר לרדיוס הנקודה עוד נבדקת מולו
+  add(x, z, r, pad) {
+    const t = this.n++, R = r + pad, i1 = oc(x + R), j1 = oc(z + R);
+    if (t * 3 >= this.c.length) { const c = new Float64Array(this.c.length * 2); c.set(this.c); this.c = c; }
+    this.c[t * 3] = x; this.c[t * 3 + 1] = z; this.c[t * 3 + 2] = r;
+    for (let i = oc(x - R); i <= i1; i++) for (let j = oc(z - R); j <= j1; j++) {
+      const e = this.ne++, k = i * OW + j;
+      if (e >= this.item.length) { const big = (a) => { const b = new Int32Array(e * 2); b.set(a); return b; }; this.item = big(this.item); this.next = big(this.next); }
+      this.item[e] = t; this.next[e] = this.head[k]; this.head[k] = e;
+    }
+  }
+  // עיגול ברדיוס r ורווח gap סביב (x, z) נוגע במשהו?
+  hit(x, z, r, gap) {
+    const c = this.c;
+    for (let e = this.head[oc(x) * OW + oc(z)]; e > 0; e = this.next[e]) { const o = this.item[e] * 3, d = r + c[o + 2] + gap, dx = c[o] - x, dz = c[o + 1] - z; if (dx * dx + dz * dz < d * d) return true; }
+    return false;
+  }
+}
 
 export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, pose, signalHeads = [], stops = [] }) {
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-  const count = {}, placed = [], benches = [], ids = {};
+  const count = {}, placed = [], benches = [], ids = {}, racks = [];
 
   // ---------- מה כבר תופס מקום ----------
-  const occ = new Hash(4), MR = 2.4; // עיגולים [x, z, r]; כל אחד נרשם בתאים שברדיוס r + MR
-  const occupy = (x, z, r) => occ.put(x - r - MR, z - r - MR, x + r + MR, z + r + MR, [x, z, r]);
+  const occ = new Circles(), MR = 2.4; // כל עיגול נרשם בתאים שברדיוס r + MR
+  const occupy = (x, z, r) => occ.add(x, z, r, MR);
   const pr = world.props || {};
   for (const t of pr.trees || []) occupy(t[0], t[1], 0.45);
   for (const l of pr.lamps || []) occupy(l[0], l[1], 0.35);
@@ -93,9 +120,14 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
     for (const a of plazas) if (inPoly(x, z, a.poly)) return h + 0.13;
     return h + 0.05;
   };
+  // הפס שמול דלת של חנות (door_clear.js): שום פריט לא עומד בו
+  const strips = new Hash(8);
+  for (const d of shopDoors(env)) strips.put(d.x - 4, d.z - 4, d.x + 4, d.z + 4, d);
+  const atDoor = (x, z, r) => { for (const d of strips.at(x, z)) if (inStrip(d, x, z, r)) return true; return false; };
+  let doorHit = false; // הפריט האחרון נדחה רק בגלל דלת — מי שמציב מזיז אותו לאורך המדרכה, ולא מוותר עליו
   // נקודה פנויה לעיגול ברדיוס r. gap — רווח מפריטים אחרים; pass — לא לבדוק את פס ההליכה (רחבות)
   const freePt = (x, z, r, gap, pass) => {
-    for (const o of occ.at(x, z)) { const d = r + o[2] + gap; if ((o[0] - x) ** 2 + (o[1] - z) ** 2 < d * d) return false; }
+    if (occ.hit(x, z, r, gap)) return false;
     for (const p of pois.at(x, z)) if ((p.x - x) ** 2 + (p.z - z) ** 2 < 25) return false;
     for (const s of segs.at(x, z)) {
       const t = ((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2;
@@ -109,7 +141,9 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
       if (al < 3 + r && ac < c.hw + 5) return false;
     }
     if (net.clearAt && !net.clearAt(x, z)) return false;
-    return !inBuilding(x, z, r + 0.05);
+    if (inBuilding(x, z, r + 0.05)) return false;
+    if (atDoor(x, z, r)) { doorHit = true; return false; }
+    return true;
   };
   // רחוק מכל כביש וגם מהשול הצר (0.6 מ') שלאורך סמטה — לפריטים ברחבות ובפינות (tests/roads/clean.mjs: obj_on_road)
   const offRoad = (x, z, m) => { for (const s of segs.at(x, z)) { const t = Math.max(0, Math.min(1, ((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2)); if (Math.hypot(s.ax + s.dx * t - x, s.az + s.dz * t - z) < s.q.hw + m) return false; } return true; };
@@ -118,7 +152,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
   // ---------- הצבת פריט ----------
   // (fx, fz) — לאן הפנים. o: {gap, pass, y, key} ; מחזיר את הפריט או null
   function put(kind, x, z, fx, fz, o = {}) {
-    const D = KINDS[kind];
+    const D = KINDS[kind]; doorHit = false;
     const ux = -fz, uz = fx; // הציר הארוך (x מקומי) — עד כדי סימן
     const n = Math.max(1, Math.ceil(D.hl / D.hd)), rr = D.hd, gap = o.gap ?? 0.12, pts = [];
     for (let i = 0; i < n; i++) { const t = n === 1 ? 0 : -D.hl + rr + ((D.hl - rr) * 2 * i) / (n - 1); pts.push([x + ux * t, z + uz * t]); }
@@ -135,6 +169,12 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
     const rec = { kind, x, z, y, ang, hl: D.hl, hd: D.hd, id };
     placed.push(rec);
     if (kind === 'bench') benches.push({ x, z, y, ang, id });
+    // (r6-bikes) הזוג האדום של המתקן — פריט נפרד באותה רשת (בלי קריאת ציור): כשלוקחים אותו הוא כבה, ואופניים אמיתיים במקומו
+    if (kind === 'bikes') {
+      const lx = -0.75, lz = -0.14, bx = x + lx * ux - lz * fx, bz = z + lx * uz - lz * fz; // ‎+x מקומי = (ux, uz), ‎+z = ‎−(fx, fz)
+      const spare = item(kindOf('st:bikeSpare', () => partsOf(KINDS.bikeSpare, P)), pose(bx, y, bz, ang), null, D.cls || CLS_SMALL, KINDS.bikeSpare.sh || 0);
+      racks.push({ id, x: bx, z: bz, y, heading: Math.atan2(ux, -uz), item: spare });
+    }
     return rec;
   }
   const RND = (a, b) => hash1((a | 0) * 7919 + b * 104729 + 13);
@@ -242,7 +282,8 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
     for (const side of [-1, 1]) {
       const key = id * 2 + (side > 0 ? 1 : 0);
       // הנחה: s — לאורך הקשת, row — 'c' שורת השפה, 'b' שורת הבניינים; out — הפנים החוצה (לבניין) במקום לכביש; along — לאורך
-      const at = (kind, s, row = 'b', o = {}) => {
+      const at0 = (kind, s, row = 'b', o = {}) => {
+        doorHit = false;
         const D = KINDS[kind];
         if (s < s0 + 1.2 + D.hl || s > s1 - 1.2 - D.hl) return null;
         const p = sampleAt(S, s), [ex, ez] = rot(p.tx, p.tz), ox = ex * side, oz = ez * side;
@@ -251,8 +292,10 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
         if (row === 'c' && nearBus(x, z, 9)) return null;
         return put(kind, x, z, ox * f, oz * f, o);
       };
+      // מול דלת של חנות — אותו פריט, מעט הלאה לאורך המדרכה
+      const at = (kind, s, row, o) => { const r = at0(kind, s, row, o); if (r || !doorHit) return r; for (const d of [0.8, -0.8, 1.4, -1.4, 2, -2, 2.7, -2.7, 3.5, -3.5]) { const q = at0(kind, s + d, row, o); if (q) { q.s = s + d; return q; } } return null; };
       // מזיז מעט לאורך עד שיש מקום (עצים ופנסים)
-      const seek = (kind, s, row, o) => { for (const d of [0, 0.9, -0.9, 1.8, -1.8, 2.7, -2.7]) { const r = at(kind, s + d, row, o); if (r) { r.s = s + d; return r; } } return null; };
+      const seek = (kind, s, row, o) => { for (const d of [0, 0.9, -0.9, 1.8, -1.8, 2.7, -2.7]) { const r = at0(kind, s + d, row, o); if (r) { r.s = s + d; return r; } } return at(kind, s, row, o); };
       const binK = q.dist === 'oldtown' || q.dist === 'island' ? 'binOld' : 'binCity', brdK = q.dist === 'oldtown' || q.dist === 'suburbs' ? 'noticeOld' : 'noticeCity';
       // הצד של הים?
       const pm = sampleAt(S, (s0 + s1) / 2), [mx2, mz2] = rot(pm.tx, pm.tz), far = q.hw + sw + 9;
@@ -345,7 +388,16 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
 
   // ---------- 5. רחבות סמטה שנשארו ריקות: מול תחנת הכיבוי, ובתחנת הרכבת של העיר העתיקה ----------
   // [סוג, x, z, לאן הפנים x, z]. put מוותר לבד על מקום תפוס (כביש, קיר, דלת, עמוד)
-  for (const [k, x, z, fx, fz] of SPOTS) { const l = Math.hypot(fx, fz) || 1; put(k, x, z, fx / l, fz / l, { pass: true, gap: 0.25, key: 'sp' + Math.round(x) + '_' + Math.round(z) }); }
+  for (const [k, x, z, fx, fz] of [...mallFurniture(world), ...SPOTS]) { const l = Math.hypot(fx, fz) || 1; put(k, x, z, fx / l, fz / l, { pass: true, gap: 0.25, key: 'sp' + Math.round(x) + '_' + Math.round(z) }); }
+
+  // (r6-bikes) אי הדקל: אין לו תפריט ריהוט משלו — מתקני אופניים לאורך הגזע, ליד המרינה והמלון. בכל מקום: המרחק הראשון
+  // מציר הגזע שפנוי (לא כביש, לא קיר), בצד המזרחי ואם אין — במערבי
+  for (const s of [-270, -214, -120, -20, 80, 250]) {
+    spot: for (const sd of [1, -1]) for (let l = 9; l <= 24; l += 1) {
+      const [x, z] = palmXZ(s, l * sd);
+      if (offRoad(x, z, 0.9) && put('bikes', x, z, -PALM_AXIS.e[0] * sd, -PALM_AXIS.e[1] * sd, { pass: true, gap: 0.25, key: 'palm' + s })) break spot;
+    }
+  }
 
   // ---------- 6. מפגשי סמטאות בעיר העתיקה: בפינות שבין הסמטאות — ספסל בין שני עציצים, אדנית או לוח מודעות ----------
   const ends = new Map();
@@ -375,8 +427,8 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
 
   net.benches = benches; // (r3-pedestrians) הולכי הרגל יושבים עליהם (src/systems/peds) — {x, z, y, ang, id}; ‎−z המקומי = לאן פונים
   // "יש כאן ריהוט" — להולכי הרגל שמטיילים ברחבות (peds/sim.js plazaFree)
-  net.furnitureAt = (x, z, r = 0.45) => { for (const o of occ.at(x, z)) { const d = o[2] + r; if ((o[0] - x) ** 2 + (o[1] - z) ** 2 < d * d) return true; } return false; };
-  return { count, placed, items: placed.length, ms: t0 ? Math.round(performance.now() - t0) : 0 };
+  net.furnitureAt = (x, z, r = 0.45) => occ.hit(x, z, 0, r);
+  return { count, placed, racks, items: placed.length, ms: t0 ? Math.round(performance.now() - t0) : 0 };
 }
 const SPOTS = [
   // תחנת הכיבוי: ברז כיבוי, ספסל ועציץ ליד הכבאית, ועוד מעבר לסמטה

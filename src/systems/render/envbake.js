@@ -64,10 +64,12 @@ export function createEnvBake(renderer, envScene, skyCube) {
       job = null; cam = cubeCam;
       cubeCam.update(renderer, envScene);
       if (!gen._ggxMaterial && gen._applyPMREM) {
-        // הפעם הראשונה: three יוצר את החומרים בתוך fromCubemap — מפעילים, מחליפים את מספר הדגימות, וממשיכים איתם
-        target = gen.fromCubemap(skyCube.texture, target);
+        // הפעם הראשונה: three יוצר את החומרים בתוך fromCubemap. מפעילים אותו בלי לצייר, מחליפים את מספר הדגימות, ורק אז באמת:
+        // מתקמפלת גרסה אחת (64) ולא שתיים. הגרסה של 256 — לולאה ארוכה ש-D3D מקמפל לאט, וסתם
+        const rc = gen._renderCube, tc = gen._textureToCubemap;
+        gen._renderCube = () => {}; gen._textureToCubemap = () => { gen._getSourceTarget(); };
+        try { target = gen.fromCubemap(skyCube.texture, target); } finally { gen._renderCube = rc; gen._textureToCubemap = tc; }
         patch();
-        // ...ושוב, מיד: אחרת הגרסה המוחלפת מתקמפלת רק בעדכון הבא של השמיים, באמצע נסיעה (מכונה 44: ‏12–25 מ"ש, פעם אחת)
         target = gen.fromCubemap(skyCube.texture, target);
       } else target = gen.fromCubemap(skyCube.texture, target);
       return target;

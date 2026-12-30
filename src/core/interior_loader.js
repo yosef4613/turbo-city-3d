@@ -1,6 +1,6 @@
 // מנגנון הטעינה של כל מקום שנכנסים אליו (r4-stall-doors, מכונה 46). המדריך לכותבי תוכן: docs/v2/interiors_guide.md.
 // מקום נבנה בגנרטור, צעד אחרי צעד: כל yield הוא "נקודת נשימה" שבה המשחק ממשיך לרוץ. אותו גנרטור רץ בשלושה קצבים:
-//   · ברקע — כשהשחקן מתקרב: פרוסה של עד 8 מ"ש אחרי כל פריים. העבודה הכבדה (גאומטריה, אפייה, דמויות) — ב-Worker.
+//   · ברקע — כשהשחקן מתקרב: פרוסה של עד 4 מ"ש אחרי כל פריים. העבודה הכבדה (גאומטריה, אפייה, דמויות) — ב-Worker.
 //   · מאחורי מסך המעבר — פרוסות של עד 26 מ"ש, וביניהן הדפדפן מצייר, מטפל בקלט ומזין את השמע.
 //   · מיד (ctx.sync — בדיקות דטרמיניסטיות) — הכול ברצף; אם אין בדרך הבטחות (Promise) התוצאה מוכנה באותה קריאה.
 // ביציאה המקום נשאר בזיכרון (עד KEEP מקומות), והכניסה הבאה רק מחזירה אותו לסצנה.
@@ -9,6 +9,7 @@
 //   L.approach(d, speed?)  — בכל צעד בחוץ, עם המרחק לדלת: מתחיל בנייה ברקע (PREFETCH/CLOSE) ומפסיק כשמתרחקים
 //   await L.ensure({ onProgress })  — מאחורי מסך המעבר: מסיים את הבנייה ומחזיר T (או זורק)
 //   L.ensureNow()  — סינכרוני (ctx.sync); מחזיר T, או null אם הבנייה מחכה להבטחה
+//   L.fail(e)  — ב-catch של ensure/run (במקום release+drop); toast(enterSay(e)) — ההודעה לשחקן
 //   L.ready() · L.value() · L.drop()
 //
 // בתוך build:
@@ -23,21 +24,31 @@
 //   yield* S.warm(group, { layer });       — גאומטריות, טקסטורות ותוכניות — לכרטיס, אחת־אחת, לפני הפריים הראשון
 import * as THREE from 'three';
 import { offload, offloadStats } from './interior_offload.js';
+import { drawSig, meshProxy } from '../shared/mesh_proxy.js';
 
 export const PREFETCH_R = 260;  // מ' מהדלת: העבודות ב-Worker
 export const CLOSE_R = 110;     // מ' מהדלת: גם העבודה בחוט הראשי (בתקציב הרקע)
 export const FAR_R = 420;       // התרחק: הבנייה ברקע נעצרת (ממשיכה כשחוזרים)
 const KEEP = 2;                 // כמה מקומות נשארים בזיכרון
-const BG_SLICE = 8;              // מ"ש לפריים ברקע, אחרי הפריים (רק בשניות שבהן מתקרבים לדלת; צעד בודד — עד 15)
+const BG_SLICE = 4;              // מ"ש לפריים ברקע, אחרי הפריים (רק בשניות שבהן מתקרבים לדלת; צעד בודד — עד 15)
 const FG_SLICE = 26;            // מ"ש — פרוסה מאחורי מסך המעבר
 const FG_COVERED = 44;          // … וכשהמסך כבר אטום (אין מה לצייר מאחוריו): פחות עצירות, ועדיין הרבה מתחת ל-100
 const STILL_MS = 700;           // רכב שעומד כך הרבה זמן — כנראה חונים ונכנסים
 const GAP_FRAMES = 3;           // ברקע: שיידר אחד בכל כמה פריימים (yield GAP)
 const STUCK_MS = 60000;         // הבנייה לא התקדמה אף צעד הרבה זמן: מוותרים, והשליטה חוזרת לשחקן. מחשב חלש שמתקדם לאט — ממשיך
+const NET_MS = 25000;           // מחכים לקובץ (או לעבודה) שלא מגיע — הרשת נתקעה: השליטה חוזרת, והבנייה ממשיכה ברקע
 const STEP_WARN = 15;
 
 const now = () => performance.now();
 const isP = (x) => !!x && typeof x.then === 'function';
+// הבטחה עם תקרה: אחרי NET_MS נזרקת שגיאה עם late (ההבטחה עצמה ממשיכה, והניסיון הבא מוצא אותה מוכנה)
+export const LATE_SAY = 'הטעינה נתקעה — אפשר לנסות שוב בעוד רגע', FAIL_SAY = 'אי אפשר להיכנס כרגע';
+export const enterSay = (e) => (e && e.late ? LATE_SAY : FAIL_SAY);
+const lateErr = () => Object.assign(new Error('הקובץ לא הגיע'), { late: true });
+export function arrive(p) {
+  let t = 0;
+  return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(lateErr()), NET_MS); })]).finally(() => clearTimeout(t));
+}
 const kept = [];                // [{ id, drop, busy }] — הישן ראשון
 const ALL = new Map();
 export const interiorSnapshot = () => ({ offload: { ...offloadStats }, places: Object.fromEntries([...ALL].map(([k, m]) => [k, m.stats()])) });
@@ -56,11 +67,12 @@ export const nextFrame = () => new Promise((r) => {
   setTimeout(f, 120);
 });
 
-const CLOSE = Symbol('close'), GAP = Symbol('gap');
+const CLOSE = Symbol('close');
+export const GAP = Symbol('gap');
 
 // השחקן נוסע עכשיו (מעל קמ"ש ספורים, ועד STILL_MS אחרי שעצר). מחושב פעם אחת לפריים, לכל המקומות
 let drvAt = -1e9, drv = false, moveAt = -1e9;
-function driving(ctx) {
+export function driving(ctx) {
   const t = now(); if (t - drvAt < 15) return drv;
   drvAt = t; drv = false;
   try { const P = ctx.api('player'); if (P && P.mode() === 'drive') { if (Math.abs(P.position().speed || 0) > 1) moveAt = t; drv = t - moveAt < STILL_MS; } } catch { /* */ }
@@ -205,7 +217,7 @@ export function createInteriorLoader(ctx, spec) {
   // ---------- מאחורי מסך המעבר ----------
   let fg = null;
   async function pumpFg() {
-    const t00 = now(); let alive = t00;
+    const t00 = now(); let alive = t00, late = false;
     try {
       while (gen) {
         const t0 = now();
@@ -214,9 +226,11 @@ export function createInteriorLoader(ctx, spec) {
         while (gen && !pend && now() - t0 < slice) { r = step(); alive = now(); if (r === 'wait' || r === 'done') break; }
         if (!gen) break;
         if (now() - alive > STUCK_MS) { const g = gen; settle(new Error('הבנייה נתקעה')); try { g.return(); } catch { /* */ } break; }
+        // הרשת נתקעה: הכניסה מוותרת, ומה שכבר נבנה נשאר — ממשיכים ברקע כשהקובץ יגיע
+        if (pend && now() - alive > NET_MS) { late = true; const W = waiters.filter((w) => w.fg); waiters = waiters.filter((w) => !w.fg); for (const w of W) w.reject(lateErr()); break; }
         if (pend) { const p = pend; await Promise.race([p.then(() => {}, () => {}), new Promise((q) => setTimeout(q, 1000))]); } else await breathe();
       }
-    } finally { fg = null; st.mode = ''; st.fgMs = Math.round(now() - t00); }
+    } finally { fg = null; st.mode = late && gen ? 'bg' : ''; if (st.mode) pumpBg(); st.fgMs = Math.round(now() - t00); }
   }
 
   let busy = false; // בשימוש עכשיו (השחקן בפנים) — לא מפנים מהזיכרון
@@ -254,7 +268,7 @@ export function createInteriorLoader(ctx, spec) {
       start();
       if (st.state === 'ready') { st.hits++; use(); return T; }
       onProg = onProgress; if (onProg) onProg(Math.max(0.1, prog));
-      const p = new Promise((resolve, reject) => waiters.push({ resolve, reject }));
+      const p = new Promise((resolve, reject) => waiters.push({ resolve, reject, fg: true }));
       st.mode = 'fg';
       if (!fg) fg = pumpFg();
       try { const v = await p; use(); return v; } finally { onProg = null; }
@@ -268,8 +282,10 @@ export function createInteriorLoader(ctx, spec) {
     },
     // השחקן יצא: נשאר בזיכרון (או משתחרר, אם keep=false)
     release() { busy = false; if (!keep) drop(); else if (T) remember(); },
+    // הכניסה נכשלה (catch של ensure): משתחרר ונמחק; רק מה שמחכה לרשת נשאר וממשיך ברקע
+    fail(e) { me.release(); if (!(e && e.late && gen)) drop(); },
     // גנרטור קצר מאחורי מסך המעבר (למשל ההשתקפות לפי השעה), באותו קצב
-    async run(it) { let t0 = now(), v; for (;;) { const r = it.next(v); v = undefined; if (r.done) return r.value; if (isP(r.value)) { v = await r.value; t0 = now(); } else if (now() - t0 > FG_SLICE && !ctx.sync) { await breathe(); t0 = now(); } } },
+    async run(it) { let t0 = now(), v; for (;;) { const r = it.next(v); v = undefined; if (r.done) return r.value; if (isP(r.value)) { v = await arrive(r.value); t0 = now(); } else if (now() - t0 > FG_SLICE && !ctx.sync) { await breathe(); t0 = now(); } } },
     // מה שנבנה כבר לא מתאים (רמה חדשה, תוכן שהשתנה)
     invalidate() { if (!busy) drop(); },
   };
@@ -339,7 +355,7 @@ export function* textureSteps(renderer, tex, { rows = 256, until = Infinity } = 
       at.set(0, tex.flipY ? H - y - h : y);
       if (h !== rows) { c.height = h; strip.dispose(); g.drawImage(img, 0, y, W, h, 0, 0, W, h); }
       renderer.copyTextureToTexture(strip, tex, box, at);
-      yield;
+      yield GAP; // ברקע: רצועה אחת ואז פריימים בלי העלאה. לחוט הראשי רצועה עולה ~2 מ"ש, אבל לכרטיס משולב ~24 — 12 כאלה באותו פריים עצרו את התמונה ל-0.3 שנ'
     }
     if (mips) { tex.generateMipmaps = true; const one = document.createElement('canvas'); one.width = one.height = 1; one.getContext('2d').drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1); const t1 = new THREE.CanvasTexture(one); t1.colorSpace = tex.colorSpace; t1.generateMipmaps = false; t1.flipY = tex.flipY; renderer.copyTextureToTexture(t1, tex, null, new THREE.Vector2(0, tex.flipY ? H - 1 : 0)); t1.dispose(); }
   } finally { src.dataReady = true; tex.generateMipmaps = mips; strip.dispose(); }
@@ -357,6 +373,15 @@ function patchTexture(renderer, tex, canvas, x, y, last = false) {
 // כל הגאומטריות, הטקסטורות והתוכניות של group — כל אחת בצעד משלה. layer — שכבת הפנים (0: האורות של העיר).
 // הקבוצה עוד לא חייבת להיות בסצנה. בלי ציור: הרשתות "מצוירות" בחומר פשוט עם חיתוך ריק — רק כדי ש-three יעלה את המאגרים.
 let upScene = null, upMat = null, upCam = null;
+// מאגרי הקודקודים של גאומטריה אחת — לכרטיס, בלי לצייר (render ריק עם drawRange 0)
+export function uploadGeometry(renderer, g) {
+  if (!upScene) { upScene = new THREE.Scene(); upMat = new THREE.MeshBasicMaterial({ fog: false, toneMapped: false }); upMat.name = 'tc-upload'; upMat.colorWrite = false; upMat.depthWrite = false; upCam = new THREE.PerspectiveCamera(); upCam.layers.enableAll(); }
+  const m = new THREE.Mesh(g, upMat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.userData.tcShadowSet = true;
+  upScene.children.length = 0; upScene.children.push(m);
+  const ac = renderer.autoClear, rt = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, dr = [g.drawRange.start, g.drawRange.count];
+  renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; g.setDrawRange(0, 0);
+  try { renderer.render(upScene, upCam); } finally { renderer.autoClear = ac; renderer.shadowMap.autoUpdate = au; renderer.setRenderTarget(rt); g.setDrawRange(dr[0], dr[1]); upScene.children.length = 0; }
+}
 // target — מאגר היעד שאליו יצויר (מפת סביבה): three מקמפל תוכנית אחרת לכל מרחב צבע/מיפוי טונים, אז מחממים מול היעד הנכון.
 //   lights — אורות אחרים מאלה שדולקים בקבוצה (המוסך: מספר הנורות הדלוקות משתנה לפי המקום), עם programsOnly — רק התוכניות.
 //   בלי target — הציור הרגיל למסך. extra — עצמים שמצוירים גם הם במקום (יוסף), מול האורות שלו.
@@ -368,7 +393,7 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
     if (!o.geometry || !o.material) return;
     if (!geos.has(o.geometry)) geos.set(o.geometry, o);
     for (const m of [].concat(o.material)) {
-      const k = m.uuid + (o.isInstancedMesh ? 'i' + (o.instanceColor ? 'c' : '') : '') + (o.isSkinnedMesh ? 's' : '') + Object.keys(o.geometry.attributes).sort().join();
+      const k = drawSig(o, m); // כולל morph (המדפים של המטוס), מופעים עם morph, אצווה עם צבע וצבע עם שקיפות
       if (!mats.has(k)) mats.set(k, [o, m]);
       for (const n of ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap']) if (m[n] && m[n].isTexture && m[n].image) texs.add(m[n]);
     }
@@ -376,15 +401,7 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
   group.traverse(look);
   if (layer && !target) { const P = ctx.api('player'), pr = P && P.puppetMesh ? P.puppetMesh() : null; if (pr) look(pr); for (const x of extra || []) if (x) x.traverse(look); }
   // 1) מאגרים (עם target הם כבר עלו)
-  if (!upScene) { upScene = new THREE.Scene(); upMat = new THREE.MeshBasicMaterial({ fog: false, toneMapped: false }); upMat.name = 'tc-upload'; upMat.colorWrite = false; upMat.depthWrite = false; upCam = new THREE.PerspectiveCamera(); upCam.layers.enableAll(); }
-  if (!target && !programsOnly) for (const g of geos.keys()) {
-    const m = new THREE.Mesh(g, upMat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.userData.tcShadowSet = true;
-    upScene.children.length = 0; upScene.children.push(m);
-    const ac = renderer.autoClear, rt = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, dr = [g.drawRange.start, g.drawRange.count];
-    renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; g.setDrawRange(0, 0);
-    try { renderer.render(upScene, upCam); } finally { renderer.autoClear = ac; renderer.shadowMap.autoUpdate = au; renderer.setRenderTarget(rt); g.setDrawRange(dr[0], dr[1]); upScene.children.length = 0; }
-    yield;
-  }
+  if (!target && !programsOnly) for (const g of geos.keys()) { uploadGeometry(renderer, g); yield; }
   // 2) טקסטורות
   if (!target && !programsOnly) for (const t of texs) yield* textureOnce(renderer, t);
   // 3) תוכניות: מול האורות שיהיו בפועל (שכבת הפנים: רק האורות של הקבוצה)
@@ -392,11 +409,15 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
   let ls = scene;
   if (layer) { ls = new THREE.Scene(); ls.fog = scene.fog; ls.environment = scene.environment; ls.environmentIntensity = scene.environmentIntensity; ls.updateMatrixWorld = () => {}; group.traverseVisible((o) => { if (o.isLight) ls.children.push(o); }); }
   const waits = [];
-  for (const [o, m] of mats.values()) {
-    const p = Object.create(o); p.material = m; p.children = []; p.parent = null;
+  for (const pair of mats.values()) {
+    const [o, m] = pair, p = meshProxy(o); p.material = m; p.children = []; p.parent = null;
     const rt0 = renderer.getRenderTarget();
     if (target) renderer.setRenderTarget(target); // render עוטף את compile: בלי יעד הוא מקמפל מול מאגר ה-postfx או המסך, כמו הציור האמיתי
     try { waits.push(renderer.compileAsync(p, c2, ls)); } catch (e) { ctx.warn('חימום תוכנית — ' + (e && e.message)); } finally { if (target) renderer.setRenderTarget(rt0); }
+    // render מנרמל את הבובה לפני הקומפילציה (variants.visit: צבע מופעים לבן, חומר לפי סוג הרשת) ורושם ב-userData המשותף שהרשת מוכנה.
+    // בלי להעביר את זה לרשת עצמה היא מצוירת בלי הצבע: תוכנית אחרת מזו שחוממה, שמתקמפלת באמצע המשחק
+    if (p.instanceColor && !o.instanceColor) o.instanceColor = p.instanceColor;
+    pair[1] = p.material;
     yield GAP;
   }
   yield Promise.race([Promise.all(waits).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
@@ -410,7 +431,7 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
   {
     const lights = ls.children.slice(), R2 = new THREE.Vector4();
     for (const [o, m] of mats.values()) {
-      const p = Object.create(o); p.material = m; p.children = []; p.parent = null; p.frustumCulled = false; p.visible = true; p.onBeforeRender = () => {}; p.layers = c2.layers;
+      const p = meshProxy(o); p.material = m; p.children = []; p.parent = null; p.frustumCulled = false; p.visible = true; p.onBeforeRender = () => {}; p.layers = c2.layers;
       ls.children = lights.concat(p);
       const ac = renderer.autoClear, au = renderer.shadowMap.autoUpdate, st = renderer.getScissorTest();
       const buf = target || (R.sceneTarget ? R.sceneTarget() : null), rt0 = renderer.getRenderTarget();

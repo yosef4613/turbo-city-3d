@@ -247,7 +247,11 @@ try {
 
   // ---------- 9) ביצועים: בפנים מול בחוץ ----------
   const inM = await page.evaluate(() => { const T = window.__TC3D, H = window.__H, tm = H.tm(); tm.walkTo(0, 30, Math.PI); T.step(20); return H.flow(120); });
-  ok('בפנים: לא יותר קריאות ציור מאשר בחוץ ליד הטרמינל', inM.calls <= outM.calls + 5, `בחוץ ${outM.calls} קריאות / ${Math.round(outM.tris / 1000)} אלף משולשים · בפנים ${inM.calls} / ${Math.round(inM.tris / 1000)} אלף`);
+  // התקרה קבועה ולא "כמו בחוץ": מאז הסתרת האריחים (occlusion.js) החוץ ירד מ-55 ל-38 קריאות, והפנים לא קשור לזה.
+  // נמדד ב-2.0.4 (000acb1, ‏low, 1280×720, אותן נקודות, 1,500 צעדים בכל אחת): עד 45 קריאות בשני המפלסים, ולמעלה עד 341 אלף משולשים.
+  // התקרה היא ‎+5%. האנשים והמטוסים זזים, ולכן המספר משתנה ב-1–2 בין צעדים.
+  const CALLS_MAX = 47, TRIS_MAX = 358e3;
+  ok('בפנים: לא יותר מ-2.0.4 ‏(+5%) בקריאות ובמשולשים', inM.calls <= CALLS_MAX && inM.tris <= TRIS_MAX, `בחוץ ${outM.calls} קריאות / ${Math.round(outM.tris / 1000)} אלף משולשים · בפנים ${inM.calls} / ${Math.round(inM.tris / 1000)} אלף`);
   ok('בפנים: CPU לפריים לא גדל', inM.cpu <= outM.cpu * 1.25 + 0.5, `בחוץ ${outM.cpu} מ"ש (הגשה ${outM.submit}) · בפנים ${inM.cpu} מ"ש (הגשה ${inM.submit})`);
 
   // ---------- 10) לילה ----------
@@ -400,7 +404,7 @@ try {
   ok('דלתות "יציאה · מוניות": מגיעים אליהן, בלי כפתור', a4.t2.ok && !(a4.prompt || '').includes('לצאת'), String(a4.prompt));
   // ביצועים במפלס הנחיתות (אולם הכבודה, מבט על הסרטים)
   const lowM = await page.evaluate(() => { const T = window.__TC3D, H = window.__H, tm = H.tm(); tm.walkTo(104, 30, -Math.PI / 2, -0.1, 1); T.step(30); return H.flow(120); });
-  ok('מפלס הנחיתות: לא יותר קריאות ציור מאשר בחוץ', lowM.calls <= outM.calls + 5, `בחוץ ${outM.calls} / ${Math.round(outM.tris / 1000)} אלף · למטה ${lowM.calls} / ${Math.round(lowM.tris / 1000)} אלף`);
+  ok('מפלס הנחיתות: לא יותר קריאות מ-2.0.4 ‏(+5%)', lowM.calls <= CALLS_MAX, `בחוץ ${outM.calls} / ${Math.round(outM.tris / 1000)} אלף · למטה ${lowM.calls} / ${Math.round(lowM.tris / 1000)} אלף`);
   ok('מפלס הנחיתות: CPU לפריים לא גדל', lowM.cpu <= outM.cpu * 1.25 + 0.5, `בחוץ ${outM.cpu} מ"ש · למטה ${lowM.cpu} מ"ש`);
   const a5 = await page.evaluate(() => {
     const T = window.__TC3D, H = window.__H, tm = H.tm(), Z = tm.arrZones(), A = (id) => T.api(id);

@@ -18,6 +18,7 @@ import { expectedPay } from './common.js';
 import { PHOTO_HANDLERS } from './photo.js'; // הצילומים למרדכי — נרשמים יחד עם שלבי המשלוח (steps.js: ...DELIVERY_HANDLERS)
 import { SHUL, GAP_V, closedNow, walkY, sOf } from '../../city/synagogue/rides.js';
 import { toWorld as shulPt, headingOf as shulH } from '../../city/synagogue/layout.js';
+import { CAR_DIMS } from '../../../shared/car_dims.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -538,7 +539,7 @@ export function markerMesh() {
   arrow.rotation.x = Math.PI;
   g.add(arrow);
   const ringG = new THREE.RingGeometry(0.45, 0.58, 28);
-  const rm = new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false });
+  const rm = new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false, transparent: true, opacity: 0.7, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
   const ring = new THREE.Mesh(ringG, rm);
   ring.rotation.x = -Math.PI / 2;
   g.add(ring);
@@ -682,13 +683,6 @@ export function carSlotFor(E, vid, k, total, spec) {
   const z = dd ? dd.z - row * 0.45 : L * 0.22 - row * 0.45;
   return { x: sx, y, z };
 }
-// גבהים ומקומות ידועים לפי הדגם (מטרים; z — מהמרכז אחורה)
-export const CAR_DIMS = {
-  pickup: { bed: 1.2 }, oldpickup: { bed: 0.8 },
-  hatch: { cargo: 0.62, z: 1.45 }, sedan: { cargo: 0.6, z: 0.75 }, taxi: { cargo: 0.6, z: 0.75 }, police: { cargo: 0.6, z: 0.75 },
-  jeep: { cargo: 0.85, z: 1.6 }, suv: { cargo: 0.8, z: 1.75 }, minivan: { cargo: 0.68, z: 1.65 }, luxury: { cargo: 0.62, z: 0.8 }, ev: { cargo: 0.6, z: 0.85 },
-  truck: { floor: 1.1 }, tow: { floor: 1.1 }, ambulance: { floor: 0.95 }, bus: { floor: 0.6 }, firetruck: { floor: 1.2 },
-};
 // נקודת הגישה לתא המטען (בעולם): מאחורי הרכב; לטנדר — ליד הדופן האחורית
 export function trunkPointOf(E, vid) {
   const V = E.api('vehicles');
@@ -852,11 +846,12 @@ export function createDelivery(E, cfg, jobDef, state) {
     }
     const steps = [
       { id: 'job.delivery.shop', type: 'dlv_shop', needVehicle: true, objective: n > 1 ? fmt(T.toShopMany, { shop: heb('ל', shopName), n }) : fmt(T.toShop, { shop: heb('ל', shopName), what }) },
-      { id: 'job.delivery.load', type: 'dlv_load', onFoot: true, interact: true, objective: fmt(T.walkToParcel, { parcel: what }) },
+      // ckpt: false — בלי נקודת ביניים (guard.js): החבילות של הסבב חיות רק בזיכרון, ו"נסה שוב" מתחיל מהחנות
+      { id: 'job.delivery.load', type: 'dlv_load', ckpt: false, onFoot: true, interact: true, objective: fmt(T.walkToParcel, { parcel: what }) },
     ];
     for (let i = 0; i < n; i++) {
-      steps.push({ id: `job.delivery.drive${i + 1}`, type: 'dlv_drive', needVehicle: true, stop: i, objective: n > 1 ? fmt(T.drive, { where: stops[i].label, i: i + 1, n }) : fmt(T.driveOne, { where: stops[i].label }) });
-      steps.push({ id: `job.delivery.hand${i + 1}`, type: 'dlv_hand', onFoot: true, interact: true, stop: i, objective: T.carryToDoor });
+      steps.push({ id: `job.delivery.drive${i + 1}`, type: 'dlv_drive', ckpt: false, needVehicle: true, stop: i, objective: n > 1 ? fmt(T.drive, { where: stops[i].label, i: i + 1, n }) : fmt(T.driveOne, { where: stops[i].label }) });
+      steps.push({ id: `job.delivery.hand${i + 1}`, type: 'dlv_hand', ckpt: false, onFoot: true, interact: true, stop: i, objective: T.carryToDoor });
     }
     // השכר הצפוי (בלי בונוס זמן) — לכרטיס ההוראות; הסכום הסופי נקבע במסירות (finishRoute)
     const est = stops.reduce((a, q) => a + expectedPay(E, 'delivery', { distance: q.dist, dist: q.dist, timeLimit: q.time, time: q.time }, 120 + 0.08 * q.dist), 0);

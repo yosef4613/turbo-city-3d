@@ -224,17 +224,23 @@ function raceStage(k) {
   // floor — מתחת לזה הוא לא יורד: מי שנוהג לאט מפסיד. top — הוא לא מדביק הכול: מי שנוהג היטב מנצח.
   function pace(dt) {
     const u = S.ps, end = u > finS - 380, soft = Math.pow(0.93, Math.min(5, losses));
+    // המהירות של השחקן, מוחלקת: בלימה לפנייה לא מאטה את גדעון באותו רגע
+    S.sp = S.sp == null ? 6 : S.sp + (Math.abs(E.pos().speed || 0) - S.sp) * Math.min(1, dt / 2.5);
     const want = u < 90 ? 8 : u < 640 ? 16 : u < 1350 ? -8 : u < 2060 ? 4 : u < 2560 ? 14 : u < finS - 420 ? 6 : u < finS - 220 ? 2 : -8;
     st.rivals.forEach((r, i) => {
       const d = r.drv, c = d.cfg, g = d.progress() - u, e = g - (i === 0 ? want : -28 - i * 22);
-      c.top = clamp(33 - e * 0.6, S.wait ? 8 : (i === 0 ? 21.5 : 19) * soft, (end ? 34 : 52) * (losses > 1 ? soft : 1));
-      // ניסיון חוזר מתחיל מעמידה: גדעון לא נוסע מהר בהרבה מהשחקן, כדי שמי שנוהג עד הסוף ינצח (מי שעומד — עדיין מפסיד)
-      if (losses) c.top = Math.min(c.top, Math.max(9, Math.abs(E.pos().speed || 0) + 3 - Math.min(3, losses)));
+      // בקטע האחרון, כשהוא מוביל — הרצפה יורדת: מי שנוהג נקי ב-70 קמ"ש ונצמד אליו יכול לעקוף לפני הקו
+      const floor = i === 0 ? (end && g > 4 ? 18 : 21.5) : 19;
+      c.top = clamp(33 - e * 0.6, S.wait ? 8 : floor * soft, (end ? 34 : 52) * (losses > 1 ? soft : 1));
+      // ניסיון חוזר: כשגדעון מוביל הוא נוסע במהירות קבועה (68, 60, 54 קמ"ש) ובצד, כך שאפשר לעקוף; מאחור — מדביק עד 12 מ' ונשאר צמוד, שיהיה מירוץ.
+      // קבועה, ולא "קצת פחות מהשחקן": מי שנצמד לפגוש שלו היה מאט איתו, ושניהם זחלו. מי שנוהג עד הסוף מנצח
+      // בקטע האחרון עוד 2.5 מ'/שנ' פחות: "נסה שוב" מתחיל שם מעמידה, 250 מ' ושתי פניות חדות לפני הקו
+      if (losses) { const slow = [19, 16.5, 15][Math.min(3, losses) - 1] - (end ? 2.5 : 0); c.top = Math.min(c.top, g > -12 ? (g > -5 ? slow : Math.max(9, S.sp - 0.5)) : g > -60 ? Math.max(9, S.sp + 3) : 99); }
       c.grip = clamp(1 - e / 260, 0.88, end ? 1 : 1.12);
-      if (i === 0) c.off = end && Math.abs(g) < 40 ? (S.lat > 0 ? -1.9 : 1.9) : 0.4; // בקטע האחרון — לא חוסם: נתיב לכל אחד
+      if (i === 0) c.off = (end || losses) && Math.abs(g) < 40 ? (S.lat > 0 ? -1.9 : 1.9) : 0.4; // בקטע האחרון — לא חוסם: נתיב לכל אחד
       c.early = i === 0 && d.progress() < 130 ? 1 : 0;
       // חוסם: השחקן צמוד מאחור — זז לקו שלו לשתי שניות, ואז משאיר מקום לעקוף
-      c.block = i === 0 && u > 380 && !end && g > 4 && g < 24 && k.t % 6 < 2.4 ? clamp(S.lat, -line.half(u) + 1.6, line.half(u) - 1.6) : null;
+      c.block = i === 0 && !losses && u > 380 && !end && g > 4 && g < 24 && k.t % 6 < 2.4 ? clamp(S.lat, -line.half(u) + 1.6, line.half(u) - 1.6) : null;
       const v = E.vehicle(r.vid);
       c.avoid = null;
       if (!v) return;
@@ -441,6 +447,8 @@ function lightStage(k) {
     k.cam({ ...L.shot('mech'), sec: 4, hold: true });
     k.sound('clank'); k.sound('ratchet');
   }
+  // מכוניות המתחרים חנו לרוחב היציאה משביל המגדלור, ומשם יוצאים לפתיחת המטה (g5) — מתפנות כשהמצלמה גבוה מעל העיר
+  const clearRivals = () => { const pv = E.pos().vid; for (const vid of k.M.npcs.splice(0)) if (vid !== pv) { try { E.api('vehicles').despawn(vid); } catch { /* */ } } };
   return {
     enter() { keepNight(E); st.req = null; },
     tick(dt) {
@@ -460,6 +468,7 @@ function lightStage(k) {
       } else {
         if ((S.live = (S.live || 0) + dt) > 5) { S.live = 0; k.alive(); }
         const over = fin.tick(dt);
+        if (over && S.mode === 'finale') clearRivals();
         if (S.mode === 'finale' && over) { if (CREDITS_AT_M30) { S.mode = 'credits'; credits = playCredits(E, { onDone: () => { S.credDone = true; } }); } else S.mode = 'out'; }
         if (S.mode === 'credits') { credits.tick(); if (S.credDone) S.mode = 'out'; }
         if (S.mode === 'out') return 'done'; // exit מחזיר את יוסף, המצלמה והשליטה

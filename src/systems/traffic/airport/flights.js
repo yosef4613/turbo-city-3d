@@ -36,6 +36,14 @@ export function createFlights({ clock }) {
   const flights = [];      // כל הטיסות שעל הלוח
   const byPlane = new Map(); // plane.id → { arr, dep }
   let serial = 0;
+  // r5-econ: חברה שטורבו קנתה — אותו מזהה (הצבעים והשערים לא זזים), שם וקוד של טורבו אוויר, גם בטיסות שכבר על הלוח
+  const alias = new Map(), OURS = { code: 'TB', name: 'טורבו אוויר' };
+  const nameOf = (air) => (alias.has(air) ? OURS : AIRLINE_HE[air]) || { code: 'TC', name: air };
+  function rename(air, on) {
+    if (on) alias.set(air, 1); else alias.delete(air);
+    const A = nameOf(air);
+    for (const f of flights) if (f.airline === air) { f.name = A.name; f.code = A.code; f.flight = `${A.code} ${f.num}`; }
+  }
 
   function airlineOf(p) { return String(p.livery || 'aurelia:0').split(':')[0]; }
   function gateOf(s) {
@@ -45,13 +53,13 @@ export function createFlights({ clock }) {
     const m = /\d+/.exec(s.name || ''); return m ? m[0] : s.id;
   }
   function make(p, kind, t, base) {
-    const air = airlineOf(p), A = AIRLINE_HE[air] || { code: 'TC', name: air };
+    const air = airlineOf(p), A = nameOf(air);
     const h = fnv1a(p.id + ':' + air + ':' + (++serial));
     const num = base != null ? base + 1 : 100 + (h % 800);
     let city = CITIES[(h >>> 7) % CITIES.length];
     if (base != null && byPlane.get(p.id) && byPlane.get(p.id).arr && byPlane.get(p.id).arr.city === city) city = CITIES[((h >>> 7) + 5) % CITIES.length];
     const f = { id: p.id + kind, plane: p.id, kind, airline: air, name: A.name, code: A.code, num, flight: `${A.code} ${num}`, city, gate: gateOf(p.stand),
-      t: r5(t), est: t, st: 'ontime', cargo: !!A.cargo, type: p.type, until: null };
+      t: r5(t), est: t, st: 'ontime', cargo: !!(AIRLINE_HE[air] && AIRLINE_HE[air].cargo), type: p.type, until: null };
     flights.push(f);
     return f;
   }
@@ -148,5 +156,5 @@ export function createFlights({ clock }) {
     }
     return out;
   }
-  return { arrival, planned, drop, parked, update, rows, flights: () => flights, of: (id) => byPlane.get(id) || null };
+  return { rename, arrival, planned, drop, parked, update, rows, flights: () => flights, of: (id) => byPlane.get(id) || null };
 }

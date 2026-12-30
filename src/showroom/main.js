@@ -38,8 +38,12 @@ const VIEWS = [
 const S = {
   m: Q.get('m') || 'sedan', t: Q.has('t') ? +Q.get('t') : 12, c: Q.get('c') || null, lod: +(Q.get('lod') || 0), v: Q.has('v') ? +Q.get('v') : 0,
   lights: null, brake: false, hazard: false, siren: true, nitro: false, door: 0, auto: Q.get('auto') === '1', lamp: Q.get('lamp') === '1', wear: 0,
-  ui: Q.get('ui') !== '0',
+  ui: Q.get('ui') !== '0', water: Q.get('water') === '1', custom: null, // custom — צבע פס ושדרוגים של סירה (set({custom}))
 };
+// משטח ים (‎?water=1) — לראות סירה בקו המים שלה
+const water = new THREE.Mesh(new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#1d5a78', roughness: 0.25, metalness: 0 }));
+water.visible = false;
+scene.add(water);
 if (!mkInfo(S.m)) S.m = 'sedan';
 let car = null;
 let pov = null; // מבט מכיסא הנהג (aimPov)
@@ -55,7 +59,9 @@ function rebuild() {
   cockpit.off();
   if (car) { scene.remove(car.grp); car.dispose(); car = null; }
   if (!S.c) S.c = defaultColor(S.m);
-  car = createCar(S.m, S.c, S.lod, stage.env());
+  car = createCar(S.m, S.c, S.lod, stage.env(), S.custom);
+  water.visible = S.water && car.info.kind === 'boat';
+  if (water.visible) water.position.y = car.info.b.draft;
   car.setDoor(S.door);
   scene.add(car.grp);
   ui.sync();
@@ -234,6 +240,7 @@ window.__showroom = {
     let need = false;
     if (o.m && o.m !== S.m && mkInfo(o.m)) { S.m = o.m; S.c = o.c || null; need = true; }
     if (o.c && o.c !== S.c) { S.c = o.c; if (car && !need) car.setColor(o.c); }
+    if ('custom' in o) { S.custom = o.custom; need = true; }
     if (o.lod != null && +o.lod !== S.lod) { S.lod = +o.lod; need = true; }
     for (const k of ['lights', 'brake', 'hazard', 'siren', 'nitro', 'lamp', 'wear']) if (k in o) S[k] = o[k];
     if (need) rebuild();

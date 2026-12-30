@@ -3,20 +3,25 @@
 // מסגרת שחורה בולטת, פס כחול משמאל עם דגל קטן ו-IL.
 // כל רכב מקבל תא אחר דרך uniform בחומר הפנסים שלו (הלוחית היא חלק מרשת הפנסים — בלי קריאת ציור נוספת).
 import * as THREE from 'three';
+import { turboMark, turboText } from '../../shared/turbo_mark.js';
 
-// 16 שורות של לוחיות וכיתובים, ומתחתיהן 4 שורות לשני שלטים גדולים (512×256) של צי טורבו
-export const PLATE_COLS = 4, PLATE_ROWS = 20, PLATE_N = PLATE_COLS * 16 - 8;
+// 16 שורות של לוחיות וכיתובים, מתחתיהן 4 שורות לשני שלטים גדולים (512×256) של צי טורבו, ועוד 4 לשלטי האוטובוס העירוני
+export const PLATE_COLS = 4, PLATE_ROWS = 24, PLATE_N = PLATE_COLS * 16 - 8;
 // שמונת התאים האחרונים: כיתובים לרכבי השירות (r4-gfx) — [טקסט, רקע, צבע]
 export const DECALS = {
   police: ['משטרה', '#1f4fa8', '#ffffff'], taxi: ['מונית', '#17181a', '#ffc81a'], ambulance: ['אמבולנס', '#d02a2a', '#ffffff'], fire: ['כבאות והצלה', '#f1f1ee', '#c0151b'],
   deliv: ['משלוחים', '#E06A1A', '#ffffff'], svc: ['שירות דרך', '#f5c400', '#16181b'], maint: ['תחזוקה', '#f4f6f8', '#c65a10'], sign: ['מונית', '#ffcf2a', '#141414'],
 };
 const BIG = ['turbo', 'turboRear']; // שלטים גדולים (שתי עמודות בתחתית האטלס)
+// שלטי האוטובוס העירוני של טורבו (r5-econ, חברת האוטובוסים) — [x0, רוחב] בפיקסלים ברצועה התחתונה (1024×256): לוגו צד 11:4 ואחורי 5:4
+const BUS_SIGN = { turboBus: [0, 704], turboBusRear: [704, 320] };
 const DECAL_KEYS = Object.keys(DECALS);
 // UV בתוך האטלס של כיתוב: u משמאל לימין (כמו שקוראים), v מלמטה למעלה
 export function decalUV(name, u, v) {
+  const bs = BUS_SIGN[name];
+  if (bs) return [(bs[0] + 3 + u * (bs[1] - 6)) / (CW * PLATE_COLS), (0.012 + v * 0.976) * 4 / PLATE_ROWS];
   const b = BIG.indexOf(name);
-  if (b >= 0) return [(b + 0.006 + u * 0.988) / 2, (0.012 + v * 0.976) * 4 / PLATE_ROWS];
+  if (b >= 0) return [(b + 0.006 + u * 0.988) / 2, (4 + (0.012 + v * 0.976) * 4) / PLATE_ROWS];
   const i = PLATE_N + DECAL_KEYS.indexOf(name), col = i % PLATE_COLS, row = Math.floor(i / PLATE_COLS), e = 0.03;
   return [(col + e * 0.4 + u * (1 - e * 0.8)) / PLATE_COLS, 1 - (row + 1 - (e + v * (1 - 2 * e))) / PLATE_ROWS];
 }
@@ -138,17 +143,6 @@ function drawDecal(g, ox, oy, [text, bg, ink]) {
 }
 
 // הלוגו של צוות טורבו: ברק בתוך מד סיבובים, והשם באותיות נטויות עם פסי מהירות
-function turboMark(g, cx, cy, r) {
-  g.lineCap = 'butt';
-  g.strokeStyle = '#ffc21a'; g.lineWidth = r * 0.2;
-  g.beginPath(); g.arc(cx, cy, r, Math.PI * 0.8, Math.PI * 1.86); g.stroke();
-  g.strokeStyle = '#e8402a';
-  g.beginPath(); g.arc(cx, cy, r, Math.PI * 1.9, Math.PI * 2.2); g.stroke();
-  g.fillStyle = '#ffffff';
-  g.beginPath();
-  for (const [x, y] of [[0.2, -0.78], [-0.42, 0.12], [-0.06, 0.12], [-0.2, 0.8], [0.44, -0.16], [0.08, -0.16]]) g.lineTo(cx + x * r, cy + y * r);
-  g.closePath(); g.fill();
-}
 function drawTurbo(g, ox, oy, rear) {
   const w = 512, h = 256;
   g.save();
@@ -159,8 +153,7 @@ function drawTurbo(g, ox, oy, rear) {
   g.beginPath(); g.moveTo(ox, oy + h); g.lineTo(ox + 96, oy + h); g.lineTo(ox, oy + h - 96); g.fill();
   g.beginPath(); g.moveTo(ox + w, oy); g.lineTo(ox + w - 96, oy); g.lineTo(ox + w, oy + 96); g.fill();
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
-  const F = '"Arial Black", Heebo, Arial, "Liberation Sans", "DejaVu Sans", sans-serif';
-  const big = (t, x, y, px, maxW, c) => { g.font = `900 ${px}px ${F}`; const k = Math.min(1, maxW / g.measureText(t).width); g.save(); g.translate(x, y); g.transform(1, 0, -0.16, 1, 0, 0); g.scale(k, 1); g.fillStyle = c; g.fillText(t, 0, 0); g.restore(); };
+  const big = (t, x, y, px, maxW, c) => turboText(g, t, x, y, px, maxW, c);
   if (rear) {
     turboMark(g, ox + w / 2, oy + 74, 52);
     big('טורבו', ox + w / 2, oy + 164, 82, 400, '#ffc21a');
@@ -169,6 +162,26 @@ function drawTurbo(g, ox, oy, rear) {
     turboMark(g, ox + w - 88, oy + 112, 60);
     big('טורבו', ox + 190, oy + 104, 128, 280, '#ffc21a');
     big('צוות טורבו · שירות', ox + 214, oy + 206, 46, 330, '#ffffff');
+  }
+  g.restore();
+}
+
+// האוטובוס העירוני: שחור עם פסי מהירות צהובים, הסמל ו"טורבו" ענק — נקרא גם מהצד השני של השדרה
+function drawBusSign(g, ox, oy, w, rear) {
+  const h = 256;
+  g.save();
+  g.beginPath(); g.rect(ox, oy, w, h); g.clip();
+  g.fillStyle = '#14161a'; g.fillRect(ox, oy, w, h);
+  const big = (t, x, y, px, maxW, c) => turboText(g, t, x, y, px, maxW, c, 1.25);
+  if (rear) {
+    turboMark(g, ox + w / 2, oy + 78, 56);
+    big('טורבו', ox + w / 2, oy + 194, 96, 290, '#ffc21a');
+  } else {
+    g.fillStyle = '#ffc21a';
+    for (const [x, d] of [[0, 34], [48, 16], [78, 8]]) { g.beginPath(); g.moveTo(ox + x, oy + h); g.lineTo(ox + x + d, oy + h); g.lineTo(ox + x + d + 70, oy); g.lineTo(ox + x + 70, oy); g.fill(); }
+    turboMark(g, ox + w - 112, oy + 128, 84);
+    big('טורבו', ox + 330, oy + 104, 168, 340, '#ffc21a');
+    big('אוטובוסי העיר', ox + 312, oy + 214, 50, 330, '#ffffff');
   }
   g.restore();
 }
@@ -183,6 +196,7 @@ export function plateAtlas() {
   DECAL_KEYS.forEach((k, j) => { const i = PLATE_N + j; drawDecal(g, (i % PLATE_COLS) * CW, Math.floor(i / PLATE_COLS) * CH, DECALS[k]); });
   drawTurbo(g, 0, CH * 16, false);
   drawTurbo(g, 512, CH * 16, true);
+  for (const k in BUS_SIGN) drawBusSign(g, BUS_SIGN[k][0], CH * 20, BUS_SIGN[k][1], k === 'turboBusRear');
   atlas = new THREE.CanvasTexture(cv);
   atlas.colorSpace = THREE.SRGBColorSpace;
   atlas.anisotropy = 4;

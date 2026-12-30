@@ -137,7 +137,8 @@ function* sampleProfile(sg, gg, L) {
     // שמשות זקופות בקצוות: הזכוכית, וגם המסגרת השחורה שסביבה (בגוף: צבע קבוע שחור לגמרי)
     for (const g of [gg, sg]) {
       const P = g.attributes.position, idx = g.index, n = idx ? idx.count : P.count, pa = g === sg ? sg.attributes.aPaint : null;
-      for (let k = 0; k + 2 < n; k += 3) {
+      for (let k = 0, c = 0; k + 2 < n; k += 3) {
+        if (++c === SCAN_CHUNK * 2) { c = 0; yield; } // בלי דגימה לאורך — משולש זול, מנה כפולה
         const I = [0, 1, 2].map((j) => (idx ? idx.getX(k + j) : k + j)), [i, j, l] = I, zm = (P.getZ(i) + P.getZ(j) + P.getZ(l)) / 3;
         if (L / 2 - Math.abs(zm) > 0.06 * L + 0.1) continue;
         if (pa && (pa.getW(i) > 0.01 || pa.getX(i) + pa.getY(i) + pa.getZ(i) > 0.012)) continue;
@@ -207,6 +208,7 @@ function* silhouetteGen(o, a, dbg = null) {
   }
   const lg = o.children[3] && o.children[3].isMesh ? o.children[3].geometry : null;
   const S = yield* sampleProfile(sg, gg, L);
+  yield; // סוף הדגימה והחתכים — כל אחד במנה משלו
   const B = builder();
   const zc = (b) => -L / 2 + ((b + 0.5) / NB) * L;
   const hasG = (b) => S.gt[b] > S.gb[b] + 0.06;
@@ -274,6 +276,7 @@ function* silhouetteGen(o, a, dbg = null) {
   }
   const last = sec.length - 1;
   for (let i = 0; i < last; i++) {
+    if (i % 3 === 0) yield;
     const b0 = st[i], b1 = Math.max(b0, st[i + 1] - (i + 1 < last ? 1 : 0));
     if (col(S.side, b0, b1, sideC)) { prevSide.c.copy(sideC.c); prevSide.m = sideC.m; } else { sideC.c.copy(prevSide.c); sideC.m = prevSide.m; }
     if (!col(S.roof, b0, b1, roofC)) { roofC.c.copy(sideC.c); roofC.m = sideC.m; }
@@ -312,6 +315,7 @@ function* silhouetteGen(o, a, dbg = null) {
       }
     }
   }
+  yield;
   // חזית ואחור: הפח, שמשה זקופה (אוטובוס, משאית, ואן), סבכה / פגוש כהה ולוחית
   for (const [i, hz, b] of [[0, -1, st[0]], [last, 1, st[st.length - 1]]]) {
     const p = sec[i], h = [0, 0, hz], z = p[0], y1 = p[4], ym = p[1] + (y1 - p[1]) * 0.24;
@@ -361,6 +365,7 @@ function* silhouetteGen(o, a, dbg = null) {
   if (lg && lg.attributes.aGrp) {
     const P = lg.attributes.position, G = lg.attributes.aGrp;
     for (let i = 0; i < P.count; i++) {
+      if ((i & 255) === 255) yield;
       const g = Math.round(G.getX(i)), z = P.getZ(i);
       if (!(g === 0 && z < 0) && !(g === 1 && z > 0)) continue;
       const x = Math.abs(P.getX(i)), y = P.getY(i), e = lb[g];

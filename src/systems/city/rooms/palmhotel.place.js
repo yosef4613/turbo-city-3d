@@ -10,7 +10,7 @@ export default ({ world, H }) => {
     // ברכב לא נכנסים: ההנחיה היחידה ליד הדלת היא לצאת מהרכב
     open: (ctx) => { try { return ctx.api('player').mode() === 'drive' ? 'נכנסים ברגל — E לצאת מהרכב' : true; } catch { return true; } },
     doors: [
-      { id: 'main', ...main, draw: false, w: 3, pass: 3, label: 'מלון הדקל', to: { room: 'lobby', at: [0, -1.8], yaw: 0 }, inside: { x: 0, z: 0 } },
+      { id: 'main', ...main, photoAt: 7, draw: false, see: { w: 3.1, h: 2.9, o: -0.092 }, w: 3, pass: 3, label: 'מלון הדקל', to: { room: 'lobby', at: [0, -1.8], yaw: 0 }, inside: { x: 0, z: 0 } },
       { id: 'pool', ...pool, kind: 'glass', w: 3.2, depth: 2.2, color: '#d9a441', accent: '#ffe2a6', canopy: '#1fa39b', label: 'הבריכה · כניסה למלון', labelBg: '#137a78', labelFg: '#fff3d2', to: { room: 'dining', at: [-21, -1.8], yaw: 0 }, inside: { x: -21, z: 0 } },
     ],
   };

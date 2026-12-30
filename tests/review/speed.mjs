@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // מסלול הבדיקה הקבוע של מבקר המהירות (סבב 4, מכונה 70).
 // משחק אמיתי בזמן אמת, בהאטת מעבד מכוילת פי 4, ואותו תסריט על כל בנייה (גם ישנה, בלי הקופסה השחורה).
-//   node tests/review/speed.mjs [--stations center,city,...] [--q low] [--reps 3] [--sec 180] [--json קובץ] [--label שם]
+//   node tests/review/speed.mjs [--stations center,city,...] [--q low] [--reps 3] [--sec 180] [--json קובץ] [--label שם] [--rate 5.2 — האטה קבועה, להשוואה בין בניות]
 //   TC3D_DIST — הבנייה הנמדדת. תחנות: center, city, mission, police, rainnight, interiors, warps, soak
 // קריאות הציור מבוטלות (כמו ב-tests/perf/blackbox.mjs): נמדד המעבד. עלות הכרטיס: tests/perf/gpu/hq.mjs ו-tests/perf/gate.mjs.
 // להריץ לבד: דפדפן אחד במכונה ושום עבודה אחרת.
@@ -46,7 +46,7 @@ async function oneRun(rep) {
     const r = []; for (let i = 0; i < 7; i++) r.push(run()[0]);
     return r.sort((x, y) => x - y)[3];
   });
-  const RATE = Math.min(10, Math.max(1.5, REF ? 4 * REF / calib : 4));
+  const RATE = arg('--rate', null) ? Number(arg('--rate', 0)) : Math.min(10, Math.max(1.5, REF ? 4 * REF / calib : 4));
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
   const t0 = Date.now();
   await page.goto(server.url + `?test&run&realidle&keys&kt&nomenu&nosave&rsoft=0&rq=${Q}&tod=12&seed=3`);

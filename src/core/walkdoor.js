@@ -4,6 +4,7 @@
 //   at      — אמצע קו הסף. בחוץ: לשים אותו במקום שהשחקן באמת מגיע אליו (כ-0.4 מ' לפני הקיר שעוצר אותו)
 //   out     — הכיוון החוצה מהבניין (גם בדלת היציאה), במערכת הצירים של pose
 //   halfW   — חצי רוחב הדלת (מ') · y — גובה הסף (רשות; בבניין עם קומות: הדלת עובדת רק בקומה שלה, ±1.5 מ')
+//   depth   — עד כמה מ' מעבר לסף עוד עומדים מולו בחוץ (עומק השקע עד הקיר). ברירת מחדל: DOOR.DEPTH
 //   open    — () => true, או טקסט קצר שאומר למה סגור ("סגור עד 08:00") · preload — נקרא פעם אחת כשמתקרבים ל-25 מ'
 //   go      — חצו את הסף: להיכנס / לצאת. נקרא פעם אחת לכל חצייה
 // D.step(dt, pose) — בכל צעד. pose: { x, z, y?, foot? } — foot: false = ברכב (הדלת לא מגיבה). null = השחקן לא כאן
@@ -14,12 +15,15 @@
 // סרטון) לא "חוצה" אותה: קפיצה של המיקום היא לא הליכה. מי שהסתובב מיד וחזר אל הדלת לא נתקע: שנייה אחרי המעבר היא
 // נפתחת לו — אבל רק בלחיצה חדשה: מקש הליכה שהיה לחוץ ברגע המעבר ועוד לא שוחרר לא פותח אותה.
 // מי שעובר אחורה עם S: המקש מושתק (input.hush) עד שעוזבים אותו. המצלמה מתהפכת, ובלי זה אותו S מוליך חזרה פנימה.
+// מי שעבר את קו הסף ליד הפתח (צמוד לחזית) וגלש אל מולו לא "חצה" אותו. הוא נכנס אם הוא הולך אל הדלת:
+// יוסף זז ופונה פנימה (DOOR.FACE), 0.15 שנ'. מי שעובר לאורך החזית לא פונה פנימה, ולא נכנס.
 // arrive(at, out, side) — איפה לעמוד אחרי המעבר: 1.2 מ' מעבר לסף, בכיוון ההליכה: { x, z, dir: [dx, dz] }.
 
-export const DOOR = { OPEN_R: 3.5, PRELOAD_R: 25, REARM_R: 1.5, ARRIVE: 1.2, REARM_SEC: 1, PUSH_SEC: 0.15, JUMP: 1.6, OPEN_SEC: 0.3, SIGN_R: 2.4 };
+export const DOOR = { OPEN_R: 3.5, PRELOAD_R: 25, REARM_R: 1.5, ARRIVE: 1.2, REARM_SEC: 1, PUSH_SEC: 0.15, JUMP: 1.6, OPEN_SEC: 0.3, SIGN_R: 2.4, DEPTH: 1, FACE: 0.35 };
 let lastGo = -1e9; // מתי עברו לאחרונה בדלת כלשהי (מ"ש)
 const WALK = ['up', 'down'];
 const held = { up: false, down: false }; // מקשי ההליכה שהיו לחוצים במעבר האחרון ועוד לא שוחררו — משותף לכל הדלתות
+const _me = {};
 const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 export function arrive(at, out, side = 'enter', dist = DOOR.ARRIVE) {
@@ -27,15 +31,30 @@ export function arrive(at, out, side = 'enter', dist = DOOR.ARRIVE) {
   return { x: at[0] + dx * dist, z: at[1] + dz * dist, dir: [dx, dz] };
 }
 
+// הדלתות שבחוץ (side: 'enter'), כדי שמשימה לא תשים חפץ או נקודת עבודה על סף: doorGap(x, z) — המרחק מהפתח הקרוב ביותר (מ')
+const OUTSIDE = new Set();
+export function doorGap(x, z) {
+  let best = Infinity;
+  for (const d of OUTSIDE) {
+    const ax = x - d.x, az = z - d.z, f = ax * d.nx + az * d.nz, side = Math.abs(-ax * d.nz + az * d.nx);
+    best = Math.min(best, Math.hypot(f, Math.max(0, side - d.w)));
+  }
+  return best;
+}
+
 export function walkDoor(ctx, o) {
   const L = Math.hypot(o.out[0], o.out[1]) || 1, nx = o.out[0] / L, nz = o.out[1] / L;
   const from = o.side === 'exit' ? -1 : 1; // באיזה צד של הסף עומד מי שעומד לחצות: בחוץ (+) או בפנים (−)
-  const halfW = o.halfW || 1;
+  const halfW = o.halfW || 1, depth = o.depth || DOOR.DEPTH;
+  const spot = o.side === 'exit' ? null : { x: o.at[0], z: o.at[1], nx, nz, w: halfW };
+  if (spot) OUTSIDE.add(spot);
   let px = NaN, pz = NaN, pd = 0;   // המיקום בצעד הקודם, והמרחק מהסף בצד של מי שעומד לחצות (חיובי = עוד לא חצה)
   let since = 0, pushT = 0;         // כמה זמן עבר מאז שהדלת הפסיקה להיות דרוכה · כמה זמן דוחפים אותה
   // לוחצים עכשיו על מקש הליכה, בלחיצה שהתחילה אחרי המעבר
   const down = (k) => { try { return !!(ctx.input && ctx.input.down(k)); } catch { return false; } };
   const freshPress = () => { let any = false, old = false; for (const k of WALK) { const d = down(k); if (!d) held[k] = false; else if (held[k]) old = true; else any = true; } return any && !old; };
+  // השחקן הולך עכשיו פנימה (לא לאורך הקיר). בחוץ בלבד, ונקרא רק כשהוא כבר עומד בפתח
+  const inward = () => { try { const P = ctx.api('player'), q = P && P.positionInto && P.positionInto(_me); return !!q && q.speed > 0.4 && -(Math.sin(q.heading) * nx - Math.cos(q.heading) * nz) > DOOR.FACE; } catch { return false; } };
   let armed = true, loaded = false, amount = 0, locked = '', signOn = false, off = false;
 
   function sign(text) {
@@ -69,9 +88,10 @@ export function walkDoor(ctx, o) {
     pd = d;
     const fresh = freshPress();
     if (!armed) since += dt;
-    // הסתובב מיד וחזר (פחות מ-1.5 מ'): דוחף את הדלת בלחיצה חדשה (ולא מתרחק ממנה), לפחות שנייה אחרי המעבר
-    pushT = !armed && d <= 0 && inW && fresh && !away ? pushT + dt : 0;
-    const again = pushT >= DOOR.PUSH_SEC && since >= DOOR.REARM_SEC;
+    // הסתובב מיד וחזר (פחות מ-1.5 מ'): דוחף את הדלת בלחיצה חדשה, לפחות שנייה אחרי המעבר. בחוץ — רק מי שפונה פנימה; בפנים — מי שלא מתרחק
+    // וגם מי שהדלת דרוכה לו, והגיע אל מולה מהצד: כבר מעבר לסף, ופונה פנימה
+    pushT = d <= 0 && inW && (armed ? spot && d >= -depth : fresh) && (spot ? inward() : !away) ? pushT + dt : 0;
+    const again = pushT >= DOOR.PUSH_SEC && (armed || since >= DOOR.REARM_SEC);
     if (locked || !(again || (crossed && armed))) return;
     armed = false; px = NaN; pushT = 0; lastGo = nowMs();
     for (const k of WALK) held[k] = down(k);
@@ -84,6 +104,6 @@ export function walkDoor(ctx, o) {
     get amount() { return amount; },
     get locked() { return locked; },
     get armed() { return armed; },
-    dispose() { off = true; if (signOn) sign(''); },
+    dispose() { off = true; if (spot) OUTSIDE.delete(spot); if (signOn) sign(''); },
   };
 }

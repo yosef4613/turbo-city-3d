@@ -3,6 +3,7 @@
 // aPar = (kind, seed, floorH, extra): kind — סוג המשטח בשיידר (ראו materials.js, K).
 import * as THREE from 'three';
 import { hypot3 } from '../../shared/hypot.js';
+import { free } from '../../shared/free.js';
 
 const Z2 = [0, 0]; // קואורדינטת חזית ריקה (קריאה בלבד)
 
@@ -26,7 +27,7 @@ export class Geo {
   }
   grow() {
     const cap = this.cap * (this.cap < 16384 ? 4 : 2); // (r4-load) פחות העתקות בדרך — build() ממילא חותך לגודל המדויק
-    const g = (a, k) => { const b = new Float32Array(cap * k); b.set(a); return b; };
+    const g = (a, k) => { const b = new Float32Array(cap * k); b.set(a); free(a); return b; };
     this.p = g(this.p, 3); this.n = g(this.n, 3); this.c = g(this.c, 3); this.f = g(this.f, 2); this.q = g(this.q, 4);
     this.cap = cap;
   }
@@ -238,6 +239,7 @@ export class Geo {
     g.setAttribute('aFac', new THREE.BufferAttribute(take(this.f, 2), 2));
     g.setAttribute('aPar', new THREE.BufferAttribute(take(this.q, 4), 4));
     if (!noBounds) { g.computeBoundingSphere(); g.computeBoundingBox(); }
+    if (own) { const A = g.attributes; free(this.n, this.c); for (const [a, k] of [[this.p, 'position'], [this.f, 'aFac'], [this.q, 'aPar']]) if (A[k].array !== a) free(a); }
     return g;
   }
 }

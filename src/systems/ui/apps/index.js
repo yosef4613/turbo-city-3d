@@ -9,5 +9,7 @@ import flights from './flights.js';
 import growth from './growth.js';
 import house from './house.js';
 import farm from './farm.js';
+import stuff from './stuff.js';
+import fish from '../../fishing/life/app.js';
 
-export const APP_MODULES = { garage, business, team, radio, journal, flights, growth, house, farm };
+export const APP_MODULES = { garage, business, team, radio, journal, flights, growth, house, farm, fish, stuff };

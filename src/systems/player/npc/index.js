@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, wrapAngle, angleLerp, headingOf } from '../../../core/util.js';
 import { buildNpc, setNpcFill } from './build.js';
+import { takePrebuilt } from '../../../core/prebuild.js';
 import { prebuildNpc, takeNpc } from './pool.js';
 import { createNpcAnim } from './anim.js';
 import { findSpot, spotFree, ringPts, buildStudio, buildBlueprints } from './scene.js';
@@ -410,7 +411,7 @@ export function createNpc(ctx) {
       if (v) { const sp = V().spec(v.type) || { len: 5, w: 2 }; out.push({ x: v.x, z: v.z, r: Math.max(sp.len || 5, sp.w || 2) / 2 + 0.3 }); }
       return out;
     },
-    nameOf: (c) => names.get(c) || c,
+    nameOf: (c) => names.get(c) || (looks[c] && looks[c].name) || c, // looks — גם דמויות של סיפורי צד, שנוספות אחרי הטעינה
   });
 
   // ---------- הבמה (w68-scene, missions/scenes.js) ----------
@@ -518,9 +519,11 @@ export function createNpc(ctx) {
     n.y = (Number.isFinite(v.y) ? v.y : ground(v.x, v.z)) + q.ly;
     n.h = wrapAngle(v.heading + rd.lh);
     n.walk = null; n.turnTo = null;
-    if (n.state !== 'sit') n.state = 'sit';
-    n.anim.set('sit');
-    n.fstate = 'sit';
+    // q.stand — עומד על סיפון של סירה (systems/fishing/sea); אחרת יושב
+    const st = q.stand ? 'stand' : 'sit';
+    if (n.state !== st) n.state = st;
+    n.anim.set(st);
+    n.fstate = st;
     return true;
   }
   function stepNpc(n, dt) {
@@ -544,7 +547,7 @@ export function createNpc(ctx) {
     }
     if (!local && n.ride) n.ride.vid = null;
     // ברכב: ידיים על הירכיים וגב למשענת (גם בכניסה וביציאה); החגורה — רק כשיושבים
-    const inCar = local || !!(n.rider && n.rider.phase !== 'walk' && n.rider.phase !== 'out' && n.rider.phase !== 'leave' && n.rider.phase !== 'stood');
+    const inCar = (local && n.state === 'sit') || !!(n.rider && n.rider.phase !== 'walk' && n.rider.phase !== 'out' && n.rider.phase !== 'leave' && n.rider.phase !== 'stood');
     const low = inCar && n.rider && n.rider.seat ? n.rider.seat.low || null : null;
     if (n.anim.setSeat && (inCar !== !!n.carSeat || low !== (n.lowSeat || null))) { n.carSeat = inCar; n.lowSeat = low; n.anim.setSeat(inCar ? 'car' : 'chair', low); }
     if (wasRide !== local) { n.px = n.x; n.pz = n.z; n.py = n.y; n.ph = n.h; }
@@ -690,9 +693,10 @@ export function createNpc(ctx) {
   const surface = createSurface(ctx);
   function standLift(n) {
     if (n.studio) return n.liftT || 0; // האולפן: הבמה כולה הורמה (scene)
-    if (n.lx == null || Math.abs(n.x - n.lx) > 0.2 || Math.abs(n.z - n.lz) > 0.2 || Math.abs(n.y - n.ly) > 0.03) {
+    const cty = ctx.api('city'), rev = cty && cty.surfaceRev ? cty.surfaceRev() : 0;
+    if (n.lx == null || n.upRev !== rev || Math.abs(n.x - n.lx) > 0.2 || Math.abs(n.z - n.lz) > 0.2 || Math.abs(n.y - n.ly) > 0.03) {
       const first = n.lx == null || Math.abs(n.x - n.lx) + Math.abs(n.z - n.lz) > 3, was = n.upT, ly = n.ly;
-      n.lx = n.x; n.lz = n.z; n.ly = n.y;
+      n.lx = n.x; n.lz = n.z; n.ly = n.y; n.upRev = rev;
       n.upT = surface.lift(n.x, n.z, n.y);
       if (first) n.up = n.upT;
       else if (!was !== !n.upT && Math.abs(ly - n.y) < 0.4) n.up += ly - n.y; // הועמדה על המשטח המצויר עצמו והתחילה ללכת — בלי קפיצה
@@ -888,7 +892,7 @@ export function createNpc(ctx) {
       // render (renderer.compile — רק עצמים "נראים") תכיר את התוכניות של הדמויות, בלי עצירה בהופעה הראשונה במשימה.
       // מוסרת בצעד הראשון אחרי הטעינה
       try {
-        warm = buildNpc({}, { lods: [0] });
+        warm = buildNpc({}, { lods: [0], ...(await takePrebuilt('npc.all#warm')) }); // הרשת והפנים — מה-Worker (core/main.js)
         warm.root.position.set(0, -500, 0);
         warm.root.frustumCulled = true;
         root.add(warm.root);

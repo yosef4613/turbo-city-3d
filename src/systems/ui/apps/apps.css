@@ -72,6 +72,44 @@
 .tcui .bz-acts .btn.armed { border-color: var(--tc-red); background: color-mix(in srgb, var(--tc-red) 22%, transparent); color: var(--tc-ink); }
 .tcui .bz-reason, .tcui .bz-fee { display: flex; align-items: center; justify-content: center; gap: 6px; margin: -2px 0 3px; font-size: var(--tc-fs-xs); color: var(--tc-mut); text-align: center; }
 .tcui .bz-reason { color: var(--tc-warn); }
+.tcui .bz-reason.soft { color: var(--tc-mut); }
+/* הלשוניות: שלי / עסקים / דירות / משרדים / חברות */
+.tcui .bz-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, auto)); gap: 4px; margin: 8px 0; position: sticky; top: -1px; z-index: 2; }
+.tcui .bz-tab { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px 5px; border-radius: 11px; border: 1px solid var(--ui-edge); background: var(--tc-panel, #16202b); color: var(--tc-mut); font: 600 12.5px var(--tc-font); cursor: pointer; min-width: 0; }
+.tcui .bz-tab small { font-size: 11px; opacity: 0.8; }
+.tcui .bz-tab.on { background: var(--tc-gold); border-color: var(--tc-gold); color: #17130a; }
+.tcui .bz-tab.on small { opacity: 1; }
+.tcui .bz-tab.focus:not(.on), .tcui .bz-tab:hover:not(.on) { border-color: var(--tc-gold); color: var(--tc-ink); }
+.tcui .bz-tab.focus.on { box-shadow: 0 0 0 2px var(--tc-ink); }
+.tcui .bz-rank { margin-bottom: 9px; }
+.tcui .bz-rank-t { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+.tcui .bz-rank-t b { font-size: var(--tc-fs-md); font-weight: 700; color: var(--tc-gold); }
+.tcui .bz-rank-t small { font-size: var(--tc-fs-xs); color: var(--tc-mut); }
+.tcui .bz-rank .meter { height: 5px; }
+/* אירוע בעסק */
+.tcui .bz-ev { margin: 2px 0 8px; padding: 11px 12px; display: flex; flex-direction: column; gap: 7px; border-color: color-mix(in srgb, var(--tc-gold) 60%, transparent); }
+.tcui .bz-ev-h { display: flex; align-items: center; gap: 8px; }
+.tcui .bz-ev-h b { font-size: var(--tc-fs-md); font-weight: 700; }
+.tcui .bz-ev small { font-size: var(--tc-fs-sm); line-height: 1.45; color: var(--tc-ink); }
+.tcui .bz-ev-acts { display: flex; gap: 6px; }
+.tcui .bz-ev-acts .btn { flex: 1; justify-content: center; }
+/* שדרוג ועובד */
+.tcui .bz-grow, .tcui .bz-staff { margin-top: 8px; padding: 11px 12px; display: flex; flex-direction: column; gap: 8px; }
+.tcui .bz-box-h { display: flex; align-items: center; justify-content: space-between; }
+.tcui .bz-box-h b { font-size: var(--tc-fs-md); font-weight: 700; }
+.tcui .bz-grow small, .tcui .bz-staff small { font-size: var(--tc-fs-xs); color: var(--tc-mut); line-height: 1.45; }
+.tcui .bz-grow .btn { width: 100%; justify-content: center; }
+.tcui .bz-lv { display: flex; gap: 4px; }
+.tcui .bz-lv i { width: 22px; height: 6px; border-radius: 3px; background: var(--ui-hi); }
+.tcui .bz-lv i.on { background: var(--tc-gold); }
+.tcui .bz-man { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 9px; border-radius: 12px; border: 1px solid var(--ui-edge); background: var(--ui-hi); color: inherit; font: inherit; text-align: right; cursor: pointer; }
+.tcui .bz-man.on { border-color: color-mix(in srgb, var(--tc-ok) 55%, transparent); cursor: default; }
+.tcui .bz-man.focus, .tcui .bz-man:hover:not(.on) { border-color: var(--tc-gold); }
+.tcui .bz-man .bz-tx b { font-size: var(--tc-fs-sm); }
+.tcui .bz-man .bz-tx small { white-space: normal; }
+.tcui .bz-man .ico { flex: none; }
+.tcui .bz-man-r { flex: none; text-align: left; }
+.tcui .bz-man-r b { display: block; font-size: var(--tc-fs-sm); color: var(--tc-ok); white-space: nowrap; }
 
 /* ---------- צוות טורבו ---------- */
 .tcui .tm-rivi { align-items: center; }
@@ -117,3 +155,21 @@
 .tcui .gr-row.ok b { color: var(--tc-ok, #6fd08c); }
 .tcui .gr-row.bad b { color: var(--tc-warn, #f2a33a); }
 .tcui .gr-acts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+/* ---------- "הדברים שלי" (apps/stuff.js) ---------- */
+.tcui .st-sum { margin-bottom: 4px; padding: 7px; }
+.tcui .st-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.tcui .st-sum .bz-stat { padding: 4px 8px 5px; }
+.tcui .ph-item.st-cat, .tcui .ph-item.st-item { color: inherit; font: inherit; }
+.tcui .ph-item.st-cat { padding: 4px 10px; line-height: 1.25; }
+.tcui .st-cat .tx b, .tcui .st-item .tx b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .st-cat.none .tx b { color: var(--tc-mut); }
+.tcui .st-n { min-width: 26px; text-align: center; font-family: var(--tc-font-num); white-space: nowrap; }
+.tcui .st-item .pill { flex: none; white-space: nowrap; }
+.tcui .st-row { display: flex; align-items: center; gap: 6px; }
+.tcui .st-row .ph-item { flex: 1; min-width: 0; }
+.tcui .st-row .st-side { flex: none; white-space: nowrap; }
+.tcui .st-total { display: flex; justify-content: space-between; padding: 6px 12px; margin-bottom: 4px; border-radius: 12px; background: var(--ui-hi); font-size: var(--tc-fs-sm); color: var(--tc-mut); }
+.tcui .st-total .num { color: var(--tc-gold); font-weight: 700; }
+.tcui .st-empty { padding: 30px 14px 18px; }
+.tcui .st-more { width: 100%; justify-content: center; margin-top: 8px; }

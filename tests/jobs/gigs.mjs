@@ -126,7 +126,7 @@ try {
     out.runs.push(runGig('captain_meal'));
     // בית הכנסת הגדול (r4-synagogue): ספסלים — לא בשבת; ההסעה — רק בערב
     const C = T.api('core');
-    C.setTime(11, 7); T.step(80); out.shabbatBenches = st('shul_benches').open;
+    C.setTime(11, 7, true); T.step(80); out.shabbatBenches = st('shul_benches').open;
     C.setTime(11, 9); T.step(80);
     out.runs.push(runGig('shul_benches'));
     rankUp('taxi', 3);

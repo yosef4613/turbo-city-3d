@@ -14,7 +14,7 @@ const arrive = {
       st.drv = createDriver(st.path, { speed: 17 });
       st.vid = E.spawnNpc(M, s.car, { ...st.drv.poseAt(0) }, { driver: 'ai' });
     }
-    if (!st.vid) { st.vid = E.ensureRole(M, s.car, s.at); if (st.vid) V.teleport(st.vid, s.at); st.ph = 'stop'; }
+    if (!st.vid) { st.vid = E.ensureRole(M, s.car, s.at); if (st.vid) { E.makeRoom(s.at, st.vid); V.teleport(st.vid, s.at); } st.ph = 'stop'; }
     dropPerson(E, s.who);
     E.play('horn');
   },
@@ -26,7 +26,7 @@ const arrive = {
       const d = D(v, s.at), out = st.drv.control(v, dt, d < 45 ? Math.max(3, d * 0.34) : 17);
       V.setControls(st.vid, d < 5 ? { brake: 1, handbrake: 1 } : out.controls);
       if (out.teleport && D(v, E.pos()) > 45) V.teleport(st.vid, out.teleport);
-      if ((d < 6 && Math.abs(v.speed) < 1) || st.t > 16) { if (d > 12) V.teleport(st.vid, s.at); st.ph = 'stop'; st.t = 0; E.play('skid'); }
+      if ((d < 6 && Math.abs(v.speed) < 1) || st.t > 16) { if (d > 12) { E.makeRoom(s.at, st.vid); V.teleport(st.vid, s.at); } st.ph = 'stop'; st.t = 0; E.play('skid'); }
       return null;
     }
     V.setControls(st.vid, { brake: 1, handbrake: 1 });

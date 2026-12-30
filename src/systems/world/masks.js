@@ -8,8 +8,10 @@
 // masks.sand / lawn / paved / asphalt — "סמנים" לערוץ ב-texA, כך ש-masks.at(masks.sand, x, z) עובד כמו קודם. road — מערך
 // כמו קודם (terrain_tiles וכלי הכבישים קוראים אותו ישירות). חיסכון: ~20 מ"ב.
 // הטקסטורות עצמן (DataTexture) נוצרות ב-ground_material.js מהמערכים האלה.
+import { SITE, LANE } from '../../shared/homesite.js';
 import { coastSigned, riverInfo, onIsland } from '../../shared/terrain.js';
 import { drain } from '../../shared/slice.js';
+import { free } from '../../shared/free.js';
 
 export const MAP = 4000;
 export const NA = 2048, NB = 512, NC = 256;
@@ -119,13 +121,17 @@ function occupancy(road, blk, N, f) {
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export function buildMasks(world) { return drain(buildMasksSteps(world)); }
-// (r4-load) כמחולל — yield בין השלבים (מסך הטעינה, shared/slice.js); אותם מערכים בדיוק
-export function* buildMasksSteps(world) {
+// (r4-load) כמחולל — yield בין השלבים (מסך הטעינה, shared/slice.js); אותם מערכים בדיוק.
+// ready — הרסטר מוכן מהבנייה (baked.js), או null: מחשבים כאן
+export function* buildMasksSteps(world, ready = null) { return masksOf(world, ready || (yield* rasterSteps(world))); }
+
+const isDistrict = (d) => Array.isArray(d.poly) && d.poly.length >= 3;
+/** הרסטר: רק מהנתונים של העולם (areas, roads, buildings, districts) ומהשטח המשותף → { road, blk, dIdx, texA, texB, texC } */
+export function* rasterSteps(world) {
   const A2 = NA * NA;
   const sand = new Uint8Array(A2), lawn = new Uint8Array(A2), paved = new Uint8Array(A2), asphalt = new Uint8Array(A2);
   // blk — ביט 1: בניין; ביט 2: שטח בלי צמחייה שנוסף מבחוץ (keepout.js: שדה התעופה של city, מגרש הבית) — addKeepOut
   const road = new Uint8Array(A2), blk = new Uint8Array(A2);
-  let runway = null, field = null;
   for (const a of world.areas || []) {
     if (!Array.isArray(a.poly) || a.poly.length < 3) continue;
     switch (a.kind) {
@@ -137,12 +143,11 @@ export function* buildMasksSteps(world) {
       // (r4-gfx-inside2) שדה התעופה: מדשאה מכוסחת בתוך הגדר, ורצועה ירוקה סביב הטרמינל — במקום שיחים וכתמי חול
       case 'airfield': {
         const xs = a.poly.map((p) => p[0]), zs = a.poly.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), m = 10;
-        field = [x0, z0, x1, z1];
         rasterPolygon(lawn, NA, [[x0 + m, z0], [x1 - m, z0], [x1 - m, z1 - m], [x0 + m, z1 - m]], 255);
         rasterPolygon(lawn, NA, [[1650, z0 - 112], [2150, z0 - 112], [2150, z0 + 1], [1650, z0 + 1]], 255);
         break;
       }
-      case 'runway': rasterPolygon(asphalt, NA, a.poly, 255); runway = a.poly; break;
+      case 'runway': rasterPolygon(asphalt, NA, a.poly, 255); break;
       case 'taxiway': rasterPolygon(asphalt, NA, a.poly, 240); break;
       case 'parking': rasterPolygon(asphalt, NA, a.poly, 225); break;
       default: break;
@@ -158,33 +163,23 @@ export function* buildMasksSteps(world) {
     for (let k = 0; k + 1 < p.length; k++) rasterCapsule(road, NA, p[k][0], p[k][1], p[k + 1][0], p[k + 1][1], w, 255);
     yield;
   }
+  rasterCapsule(road, NA, SITE.ox + LANE.x0, SITE.oz + LANE.z, SITE.ox + LANE.x1, SITE.oz + LANE.z, LANE.hw, 255); // הכניסה לרכב של בית השכן
   for (const n of roads.nodes || []) if (n.kind === 'roundabout' && n.r) rasterCapsule(road, NA, n.x, n.z, n.x, n.z, n.r + 8, 255);
   for (const b of world.buildings || []) if (Array.isArray(b.poly)) rasterPolygon(blk, NA, b.poly, 1);
   yield;
 
   // טקסטורה A (הקצוות מתרככים בסינון הליניארי של הטקסטורה)
   const texA = new Uint8Array(A2 * 4);
-  // (r4-gfx-nature) ערוץ החול משמש רק בתוך המלבן של שטחי החול (sandBox); מחוצה לו — צל העצים על הקרקע (addTreeShade):
-  // כתם רך מתחת לכל עץ, גם הרחוק שאין לו צל אמיתי. בלי טקסטורה ובלי דגימה נוספת
-  const sandBox = [1e9, 1e9, -1e9, -1e9];
-  for (const a of world.areas || []) if (a.kind === 'sand' && Array.isArray(a.poly)) for (const p of a.poly) {
-    sandBox[0] = Math.min(sandBox[0], p[0] - 6); sandBox[1] = Math.min(sandBox[1], p[1] - 6);
-    sandBox[2] = Math.max(sandBox[2], p[0] + 6); sandBox[3] = Math.max(sandBox[3], p[1] + 6);
-  }
-  const inSandBox = (x, z) => x > sandBox[0] && x < sandBox[2] && z > sandBox[1] && z < sandBox[3];
   for (let i = 0; i < A2; i++) {
     const a = sand[i], b = lawn[i], c = paved[i], d = asphalt[i];
     if (a | b | c | d) { const o = i * 4; texA[o] = a; texA[o + 1] = b; texA[o + 2] = c; texA[o + 3] = d; }
   }
+  free(sand, lawn, paved, asphalt);
   yield;
-  // סמנים לערוצים (במקום ארבעת המערכים — ראו למעלה)
-  const CH = (c) => ({ ch: c });
-  const chSand = CH(0), chLawn = CH(1), chPaved = CH(2), chAsphalt = CH(3);
-
   // טקסטורה B — לפי הרובעים (הראשון שמכיל קובע: מציירים בסדר הפוך ודורסים)
   const B2 = NB * NB;
   const dIdx = new Uint8Array(B2).fill(255);
-  const dists = (world.districts || []).filter((d) => Array.isArray(d.poly) && d.poly.length >= 3);
+  const dists = (world.districts || []).filter(isDistrict);
   for (let k = dists.length - 1; k >= 0; k--) rasterPolygon(dIdx, NB, dists[k].poly, k, true);
   const dry = new Float32Array(B2), fields = new Float32Array(B2), urban = new Float32Array(B2);
   for (let i = 0; i < B2; i++) {
@@ -219,6 +214,28 @@ export function* buildMasksSteps(world) {
     texC[k + 2] = onIsland(x, z) ? 255 : 0;
     texC[k + 3] = 255;
   } }
+  return { road, blk, dIdx, texA, texB, texC };
+}
+
+function masksOf(world, { road, blk, dIdx, texA, texB, texC }) {
+  const dists = (world.districts || []).filter(isDistrict);
+  let runway = null, field = null;
+  for (const a of world.areas || []) {
+    if (!Array.isArray(a.poly) || a.poly.length < 3) continue;
+    if (a.kind === 'runway') runway = a.poly;
+    else if (a.kind === 'airfield') { const xs = a.poly.map((p) => p[0]), zs = a.poly.map((p) => p[1]); field = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]; }
+  }
+  // (r4-gfx-nature) ערוץ החול משמש רק בתוך המלבן של שטחי החול (sandBox); מחוצה לו — צל העצים על הקרקע (addTreeShade):
+  // כתם רך מתחת לכל עץ, גם הרחוק שאין לו צל אמיתי. בלי טקסטורה ובלי דגימה נוספת
+  const sandBox = [1e9, 1e9, -1e9, -1e9];
+  for (const a of world.areas || []) if (a.kind === 'sand' && Array.isArray(a.poly)) for (const p of a.poly) {
+    sandBox[0] = Math.min(sandBox[0], p[0] - 6); sandBox[1] = Math.min(sandBox[1], p[1] - 6);
+    sandBox[2] = Math.max(sandBox[2], p[0] + 6); sandBox[3] = Math.max(sandBox[3], p[1] + 6);
+  }
+  const inSandBox = (x, z) => x > sandBox[0] && x < sandBox[2] && z > sandBox[1] && z < sandBox[3];
+  // סמנים לערוצים (במקום ארבעת המערכים — ראו למעלה)
+  const CH = (c) => ({ ch: c });
+  const chSand = CH(0), chLawn = CH(1), chPaved = CH(2), chAsphalt = CH(3);
 
   // תא תפוס ברדיוס pad סביב (x,z) לפי test(k)
   const anyIn = (x, z, pad, test) => {
@@ -235,6 +252,7 @@ export function* buildMasksSteps(world) {
   // רחבות, מדרגות ורחבות כניסה (city/index.js קורא addPaving על כל אריח לפני finishTiles). כלל אחד במקום רשימת מקומות.
   let pave = null;
   const PE = 0.45; // הרחבת המשולש (מ')
+  const ED = new Float64Array(15); // הצלעות של המשולש הנוכחי: px, pz, ex, ez, PE·l
   function addPaving(P, Q, count, low, skipKind, H) {
     if (!pave) pave = new Uint8Array((MAP * MAP) >> 3);
     const known = (x, z) => { // כבר חסום במסכות של 2 מ' (כביש/בניין) — חוסך את בדיקת הגובה
@@ -243,34 +261,43 @@ export function* buildMasksSteps(world) {
       return road[k] !== 0 || (blk[k] & 1) !== 0;
     };
     for (let i = 0; i < count; i += 3) {
-      if (Q[i * 4] === skipKind || Q[i * 4] === 29) continue; // דשא, סימוני כביש (K.MARK)
-      const a = i * 3, ax = P[a], ay = P[a + 1], az = P[a + 2], bx = P[a + 3], by = P[a + 4], bz = P[a + 5], cx = P[a + 6], cy = P[a + 7], cz = P[a + 8];
+      const kind = Q[i * 4];
+      if (kind === skipKind || kind === 29) continue; // דשא, סימוני כביש (K.MARK)
+      const a = i * 3, ax = P[a], az = P[a + 2], bx = P[a + 3], bz = P[a + 5], cx = P[a + 6], cz = P[a + 8];
       const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az); // כפול שטח ההיטל האופקי
-      if (Math.abs(ny) < 0.05) continue;
+      if (ny < 0.05 && ny > -0.05) continue;
+      const ay = P[a + 1], by = P[a + 4], cy = P[a + 7];
       const nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay), nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
       if (ny * ny < 0.4 * (nx * nx + ny * ny + nz * nz)) continue; // לא אופקי
       const mx = (ax + bx + cx) / 3, mz = (az + bz + cz) / 3;
+      const xl = ax < bx ? (ax < cx ? ax : cx) : bx < cx ? bx : cx, xh = ax > bx ? (ax > cx ? ax : cx) : bx > cx ? bx : cx;
+      const zl = az < bz ? (az < cz ? az : cz) : bz < cz ? bz : cz, zh = az > bz ? (az > cz ? az : cz) : bz > cz ? bz : cz;
       // (הקיצור רק למשולש קטן: בגוש גדול ארבע הנקודות יושבות בכביש ובבניין, והרצועה שביניהם נשארה לא מסומנת — עשב על הריצוף ליד הטיילת)
-      if (Math.max(ax, bx, cx) - Math.min(ax, bx, cx) < 6 && Math.max(az, bz, cz) - Math.min(az, bz, cz) < 6 && known(ax, az) && known(bx, bz) && known(cx, cz) && known(mx, mz)) continue;
-      if (low || Q[i * 4] === 20) { // הגובה (יקר) — רק איפה שהמשטח יכול להיות גבוה: אספלט של גשר, גג, מרפסת
+      if (xh - xl < 6 && zh - zl < 6 && known(ax, az) && known(bx, bz) && known(cx, cz) && known(mx, mz)) continue;
+      if (low || kind === 20) { // הגובה (יקר) — רק איפה שהמשטח יכול להיות גבוה: אספלט של גשר, גג, מרפסת
         const dy = (ay + by + cy) / 3 - H(mx, mz);
         if (dy > (low ? 0.8 : 2) || dy < -1.5) continue;
       }
       // סריקה בשורות: לכל שורה — הקטע שבתוך שלושת חצאי המישור (מוזזים PE החוצה), בלי בדיקה לכל תא
-      const s = ny > 0 ? 1 : -1, x0 = Math.min(ax, bx, cx) - PE, x1 = Math.max(ax, bx, cx) + PE;
-      const j0 = Math.max(0, Math.ceil(Math.min(az, bz, cz) - PE - 0.5)), j1 = Math.min(MAP - 1, Math.floor(Math.max(az, bz, cz) + PE - 0.5));
+      const s = ny > 0 ? 1 : -1, x0 = xl - PE, x1 = xh + PE;
+      const j0 = Math.max(0, Math.ceil(zl - PE - 0.5)), j1 = Math.min(MAP - 1, Math.floor(zh + PE - 0.5));
+      // שלוש הצלעות — פעם אחת למשולש (לא בכל שורה): ez·(x − px) − ex·(z − pz) ≥ −PE·l
+      for (let k = 0; k < 3; k++) {
+        const px = k === 0 ? ax : k === 1 ? bx : cx, pz = k === 0 ? az : k === 1 ? bz : cz, qx = k === 0 ? bx : k === 1 ? cx : ax, qz = k === 0 ? bz : k === 1 ? cz : az;
+        const ex = (qx - px) * s, ez = (qz - pz) * s, o = k * 5;
+        ED[o] = px; ED[o + 1] = pz; ED[o + 2] = ex; ED[o + 3] = ez; ED[o + 4] = PE * Math.sqrt(ex * ex + ez * ez);
+      }
       for (let j = j0; j <= j1; j++) {
         const z = j + 0.5;
         let lo = x0, hi = x1;
-        for (let k = 0; k < 3; k++) {
-          const px = k === 0 ? ax : k === 1 ? bx : cx, pz = k === 0 ? az : k === 1 ? bz : cz, qx = k === 0 ? bx : k === 1 ? cx : ax, qz = k === 0 ? bz : k === 1 ? cz : az;
-          const ex = (qx - px) * s, ez = (qz - pz) * s, l = Math.sqrt(ex * ex + ez * ez);
-          // ez·(x − px) − ex·(z − pz) ≥ −PE·l
-          const rhs = ex * (z - pz) - PE * l;
-          if (ez > 1e-6) lo = Math.max(lo, px + rhs / ez); else if (ez < -1e-6) hi = Math.min(hi, px + rhs / ez); else if (rhs > 0) hi = -1;
+        for (let o = 0; o < 15; o += 5) {
+          const ez = ED[o + 3], rhs = ED[o + 2] * (z - ED[o + 1]) - ED[o + 4];
+          if (ez > 1e-6) { const v = ED[o] + rhs / ez; if (v > lo) lo = v; } else if (ez < -1e-6) { const v = ED[o] + rhs / ez; if (v < hi) hi = v; } else if (rhs > 0) hi = -1;
         }
         const i0 = Math.max(0, Math.ceil(lo - 0.5)), i1 = Math.min(MAP - 1, Math.floor(hi - 0.5));
-        for (let n = j * MAP + i0, e = j * MAP + i1; n <= e; n++) pave[n >> 3] |= 1 << (n & 7);
+        for (let n = j * MAP + i0, e = j * MAP + i1; n <= e; n++) {
+          if ((n & 7) === 0 && n + 7 <= e) { pave[n >> 3] = 255; n += 7; } else pave[n >> 3] |= 1 << (n & 7);
+        }
       }
     }
   }
