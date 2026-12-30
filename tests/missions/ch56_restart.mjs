@@ -9,7 +9,7 @@ const opt = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || `--$
 const ids = opt('ids', 'm21,m22,m23,m24,m25,m26,m27,m28,m29,m30').split(',');
 const N = {};
 for (const f of ['ch5', 'ch6']) { const d = JSON.parse(fs.readFileSync(new URL(`../../data/story/missions_${f}.json`, import.meta.url), 'utf8')); for (const m of d.missions || d) N[m.id] = m.steps.length; }
-const srv = await serve(path.resolve(opt('dist', 'dist')), 0);
+const srv = await serve(path.resolve(opt('dist', process.env.TC3D_DIST || 'dist')), 0);
 const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 192, height: 108 } });
 const errors = [];

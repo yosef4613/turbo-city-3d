@@ -18,6 +18,10 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
+// דגם דליל (r8-herd): lowGeo(() => cow()) — אותה חיה ואותן תנוחות, בפחות צלעות וחתכים; למי שעומד רחוק
+let thin = 0;
+export function lowGeo(make) { thin = 1; try { return make(); } finally { thin = 0; } }
+
 export class Body {
   constructor() { this.a = []; this.b = []; this.c = []; this.r = []; this.p = []; this.i = []; }
 
@@ -26,7 +30,7 @@ export class Body {
    * col(u, d, p) → [r, g, b, a] (d — הכיוון מהמרכז, p — המקום), rig(u) → [מצב, משקל, z, w], piv [4], mirror — גם בצד השני
    */
   loft(A, o = {}) {
-    const n = o.n || 8, K = A.length, B = o.B || A;
+    const n0 = o.n || 8, n = thin ? Math.max(4, Math.round(n0 * 0.55)) : n0, K = A.length, B = o.B || A, rows = []; for (let i = 0; i < K; i++) if (!thin || K < 6 || i % 2 === 0 || i === K - 1) rows.push(i);
     const ring = (S, hint, i) => {
       const s = S[i], q = S[Math.max(0, i - 1)], e = S[Math.min(K - 1, i + 1)], X = (t) => t[4] || 0;
       const T = norm([X(e) - X(q), e[1] - q[1], e[0] - q[0]]);
@@ -41,7 +45,7 @@ export class Body {
     const hA = o.hint || [1, 0, 0], hB = o.hintB || o.hint || [1, 0, 0];
     for (const m of o.mirror ? [1, -1] : [1]) {
       const base = this.a.length / 3;
-      for (let i = 0; i < K; i++) {
+      for (const i of rows) {
         const ra = ring(A, hA, i), rb = B === A ? ra : ring(B, hB, i), u = i / (K - 1), rg = o.rig ? o.rig(u, i) : null, pv = o.piv || [0, 0, 0, 0];
         for (let j = 0; j < n; j++) {
           const pa = ra[j], pb = rb[j], g = (j / n) * TAU, s = A[i];
@@ -54,7 +58,7 @@ export class Body {
           this.p.push(o.pivMir ? pv[0] * m : pv[0], pv[1], pv[2], pv[3]);
         }
       }
-      for (let i = 0; i + 1 < K; i++) for (let j = 0; j < n; j++) {
+      for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j < n; j++) {
         const a = base + i * n + j, b = base + (i + 1) * n + j, c = base + i * n + ((j + 1) % n), d = base + (i + 1) * n + ((j + 1) % n);
         if (m > 0) this.i.push(a, b, c, c, b, d); else this.i.push(a, c, b, c, d, b);
       }

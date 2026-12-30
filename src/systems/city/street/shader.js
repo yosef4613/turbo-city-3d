@@ -5,6 +5,7 @@
 //   כביש (20/28): aFac = (אורך, רוחב מהשפה השמאלית), aPar.y = מספר הנתיבים, aPar.w = הרוחב (שלילי — כביש עם שוליים); 0 — צומת/מגרש
 //   מדרכה (21/24): aFac = (אורך, מרחק מאבן השפה), aPar.y = 1 + צבע השפה (0 — לא מדרכה), aPar.z = רוחב, aPar.w = דוגמת הריצוף (שכבה)
 //   אבן שפה (22): aFac = (אורך, גובה), aPar.w = צבע (1 אדום-לבן, 2 כחול-לבן)
+import { SEASON_GROUND } from '../../../shared/season_city.js'; // r8-seasons: עלים בסתיו ושלג
 export const STREET_UNIFORMS = /* glsl */`
 uniform highp sampler2DArray uGndTex; uniform vec4 uHead; uniform vec4 uHeadDir;
 `;
@@ -14,6 +15,7 @@ float ex = vPar.w;
 vec3 base = diffuseColor.rgb;
 float rough = 0.92;
 vec2 wp = vWPos.xz;
+float camLeaf = distance(cameraPosition, vWPos);
 bool isRoad = fKind == 20.0 || fKind == 28.0;
 float roadW = isRoad ? abs(ex) : 0.0;
 float walk = (fKind == 21.0 || fKind == 24.0) && vPar.y > 0.5 ? 1.0 : 0.0;
@@ -171,7 +173,7 @@ else if (fKind == 29.0) {
 float gWet = uWet;
 puddle *= gWet;
 if (gWet > 0.004) { base *= 1.0 - 0.28 * gWet; rough = mix(rough, mix(0.42, 0.08, puddle), gWet); }
-diffuseColor.rgb = base;
+${SEASON_GROUND}diffuseColor.rgb = base;
 `;
 
 // הפנסים על הקרקע: albedo דחוס × אור; ובנוסף — האלומות של הרכב של השחקן (שני פנסים, בלי אור אמיתי), ובגשם מריחות
@@ -229,10 +231,11 @@ export const GROUND_OUT = /* glsl */`
 if (gWet > 0.004) {
   vec3 Vg = normalize(vWPos - cameraPosition);
   vec2 rip = (g0.rg - 0.5) * (1.0 - puddle) * 0.35;
+  if (puddle > 0.05 && tcRain > 0.05) rip += tcRings(vWPos.xz, camLeaf) * puddle;
   vec3 Ng = normalize(vec3(rip.x, 1.0, rip.y));
   float fc = 1.0 - max(dot(-Vg, Ng), 0.0); fc *= fc * fc * fc;
   float mirror = (0.03 + 0.97 * fc) * mix(0.34, 0.95, puddle) * gWet;
-  outgoingLight = outgoingLight * (1.0 - mirror * 0.75) + skyRefl(reflect(Vg, Ng)) * mirror * (1.0 - 0.35 * uNight);
+  outgoingLight = outgoingLight * (1.0 - mirror * 0.75) + tcStreetRefl(reflect(Vg, Ng), puddle) * mirror * (1.0 - 0.35 * uNight);
   outgoingLight += wetGlow * (0.10 + 0.30 * puddle) * (0.45 + 1.1 * g0.a);
 }
 #include <opaque_fragment>`;

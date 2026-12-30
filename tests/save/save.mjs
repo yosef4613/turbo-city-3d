@@ -137,6 +137,7 @@ try {
     // מכסה מלאה
     const quota = await g.ev(async () => {
       __TC3D.load('base'); __TC3D.save('q'); const before = localStorage['tc3d.save.q'];
+      for (const x of ['auto', 'slot1', 'slot2', 'slot3']) delete localStorage[`tc3d.save.${x}.bak`]; // גיבוי ישן שנמחק מפנה מקום, ואז השמירה מצליחה בצדק — תלוי אם הייתה שמירה אוטומטית שנייה
       let s = 'x'.repeat(1 << 20), i = 0; while (s.length) { try { localStorage['fill' + i++] = s; } catch { s = s.slice(0, s.length >> 1); } }
       __S.A('ui').phoneMessage('zeev', 'הודעה ארוכה '.repeat(400)); __S.A('economy').add(777, 'test');
       const r = __TC3D.save('q'); const ev = __TC3D.events(30).some((e) => e.type === 'core:save-failed' && e.payload.reason === 'quota');

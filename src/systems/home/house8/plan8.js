@@ -5,6 +5,7 @@
 //     "cinema" → hobby (חדר הדגמים: ויטרינות ושולחן דגמים).
 // הקואורדינטות: מטרים במרחב הבניין — x מזרחה, y דרומה, 0,0 = הפינה הצפון-מערבית (כמו במקור).
 import { PAL, ROOM_NAME } from './levels.js';
+import { paint, arrange } from '../life/deco.js'; // מה שהשחקן בחר: צבעים, סידור הסלון
 
 export const WT = 0.16, DW = 1.0;
 export const EXT_IN = 0.336; // הפנים של ציפוי הקיר החיצוני, מקו הבניין פנימה (WALL_T + ציפוי) — הרהיטים נשענים עליו ולא שקועים בו (r4-gfx-inside2)
@@ -44,7 +45,7 @@ function tpl(type, t, ctx) {
   switch (type) {
     case 'entry': add('mat', 'DOOR'); add('panel', 'S', 's'); add('coat', 'W', 's'); add('shoebench', 'E', 'e'); if (t >= 3) add('plant', 'N', 's'); if (t >= 6) add('statue', 'N', 'e'); if (t >= 7) add('chand', 'C'); if (t >= 2 && !ctx.display) add('shelf', 'N', 'c'); break;
     case 'hall': add('plant', 'N', 'e', { again: 1 }); if (t >= 5) add('lamp', 'S', 'e'); if (A > 9) add('cabinet', 'E', 'c', { again: 1, act: null, ws: [1, 0.7] }); if (A > 15) add('books', 'W', 'c', { again: 1, noWin: 1 }); if (A > 24) add('arm', 'S', 'c', { again: 1 }); break;
-    case 'kitchen': add('fridge', 'N', 'e'); add('stove', 'N', 'c'); add('sink', 'N', 's'); add('counter', 'N', 's'); add('counter', 'N', 'e'); if (t >= 4) add('pantry', 'S', 'e'); if (t >= 3 && A > 12.5) add('island', 'C'); if (t === 1) add('shelf', 'W', 'e'); break;
+    case 'kitchen': add('fridge', 'N', 'e'); add('stove', 'N', 'c'); add('sink', 'N', 's', { ws: [1, 0.85] }); add('counter', 'N', 's'); add('counter', 'N', 'e'); if (t >= 4) add('pantry', 'S', 'e'); if (t >= 3 && A > 12.5) add('island', 'C'); if (t === 1) add('shelf', 'W', 'e'); break;
     case 'dining': add(t >= 8 ? 'table10' : t >= 6 ? 'table8' : t >= 4 ? 'table6' : t >= 2 ? 'table4' : 'table2', 'C', null, { alt: ['table8', 'table6', 'table4', 'table2'].slice(t >= 8 ? 0 : t >= 6 ? 1 : t >= 4 ? 2 : 3) }); if (t >= 5) add('snack', 'N', 'c'); if (t >= 6) add('chand', 'C'); add('plant', 'S', 'e'); break;
     // הסלון: הספה לאורך הקיר הדרומי והשולחן הקטן לידה — באמצע נשאר שטח פנוי (כ-3×3 מ') לאורחים ולאירועים
     case 'living': add('cabinet', 'N', 'c'); add(t >= 4 ? 'sofa3' : 'sofa', 'S', 'c', { centre: { face: 'N', oy: 0.2 } }); add('coffee', 'BESIDE'); add('rug', 'C', null, { oy: 0 }); if (t >= 2) add('arm', 'E', 'c'); if (t >= 5) add('fire', 'W', 'c'); if (t >= 8) add('piano', 'W', 's'); add('seforim', 'W', 'c', { again: 1, noWin: 1, ws: [1, 0.78, 0.58] }); if (t >= 6) add('books', 'S', 's'); add('plant', 'N', 's'); add('lamp', 'S', 'e'); if (t >= 7) add('chand', 'C'); break;
@@ -69,11 +70,11 @@ function tpl(type, t, ctx) {
 }
 
 // site: { W, D, doorX, st, floors, pal } (מ-layout), t — רמת הפנים, f — הקומה
-export function gen(site, t, f) {
+export function gen(site, t, f, deco = null) {
   const rooms0 = site.floors[f];
   if (!rooms0) return null;
   const W = site.W, D = site.D, doorX = site.doorX, nf = site.floors.length;
-  const P = Object.assign({}, PAL[site.pal || t]);
+  const P = paint(Object.assign({}, PAL[site.pal || t]), deco);
   const rooms = rooms0.map((r, i) => ({ i, t: r[0], x0: r[1], y0: r[2], x1: r[3], y1: r[4], he: r[5] || ROOM_NAME[r[0]] || r[0] }));
   const has = (k) => rooms.some((r) => r.t === k) || site.floors.some((fl) => fl.some((r) => r[0] === k));
   // הצלעות המשותפות
@@ -213,14 +214,16 @@ export function gen(site, t, f) {
     const r = rooms.find((q) => (stairs.x0 + stairs.x1) / 2 > q.x0 && (stairs.x0 + stairs.x1) / 2 < q.x1 && (stairs.y0 + stairs.y1) / 2 > q.y0 && (stairs.y0 + stairs.y1) / 2 < q.y1);
     if (r) items.push({ k: 'stairs', act: 'stairs', room: r.i, h: 2.6, x0: stairs.x0, y0: stairs.y0, x1: stairs.x1, y1: stairs.y1, face: 'S', up: f < nf - 1, down: f > 0 });
   }
+  const avoid = deco && deco.plan && rooms.some((r) => r.t === 'living') ? Array.from({ length: deco.plan }, (_, p) => { const g = gen(site, t, f, { ...deco, plan: p || undefined }), i = g.rooms.findIndex((r) => r.t === 'living'); return g.items.find((q) => /^sofa/.test(q.k) && q.room === i); }).filter(Boolean) : null; // הספה בסידורים הקודמים
   const kidsRoom = rooms.find((r) => r.t === 'guest'); // חדר ילדים: החדר הקטן הראשון בקומה
   for (const r of rooms) {
-    const rw = r.x1 - r.x0, rh = r.y1 - r.y0, ctx = { w: rw, h: rh, closet: has('closet'), display: has('display'), kids: kidsRoom === r }, list = tpl(r.t, t, ctx);
+    const rw = r.x1 - r.x0, rh = r.y1 - r.y0, ctx = { w: rw, h: rh, closet: has('closet'), display: has('display'), kids: kidsRoom === r }, list = arrange(r.t, tpl(r.t, t, ctx), deco, avoid);
     const later = new Set(['mirror', 'wardrobe', 'shelf', 'desk', 'basin', 'arm', 'trophy', 'tools', 'vitrine', 'cot1', 'cot2', 'cot3', 'vanity', 'chairs2']);
     for (const s0 of list) {
      let done = false;
      // הניסיונות: כמו בתבנית, אחר כך החלופות (מיטה/שולחן קטנים יותר), אי מוקטן, ולבסוף קיר אחר (r4: כשהקיר החיצוני בעוביו האמיתי צפוף יותר; again — סיבוב שני, אחרי שכל החדר סודר)
      const tries = [s0, ...(s0.alt || []).map((k) => Object.assign({}, s0, { k }))];
+     if (s0.back) { for (const w of s0.back) tries.push(Object.assign({}, s0, { w, face: w === 'C' ? 'N' : undefined, a: 'c' })); tries.push(Object.assign({}, s0, { avoid: null }), Object.assign({}, s0, { w: 'S', face: undefined, avoid: null })); } // סידור של השחקן שלא נכנס בחדר הזה
      if (s0.centre) tries.push(Object.assign({}, s0, { w: 'E' }), Object.assign({}, s0, { w: 'C' }, s0.centre));
      if (s0.k === 'island') tries.push(Object.assign({}, s0, { sc: 0.72 }), Object.assign({}, s0, { sc: 0.55 }));
      if (s0.again) for (const w of 'NESW') if (w !== s0.w) tries.push(Object.assign({}, s0, { w }));
@@ -258,7 +261,7 @@ export function gen(site, t, f) {
       }
       if (s.w !== 'C' && s.w !== 'BESIDE' && TALL.has(s.k)) { const q = cands.map((c) => winBehind(r, s.w, c)); cands.splice(0, cands.length, ...cands.filter((c, i) => !q[i]), ...cands.filter((c, i) => q[i])); } // רהיט גבוה — קודם לא מול חלון
       let ok = false;
-      for (const c of cands) if (!(s.noWin && winBehind(r, s.w, c)) && put(c)) { ok = true; break; }
+      for (const c of cands) if (!(s.avoid && s.avoid.some((q) => q.face === c.face && Math.hypot(q.x0 - c.x0, q.y0 - c.y0) < 0.7)) && !(s.noWin && winBehind(r, s.w, c)) && put(c)) { ok = true; break; }
       if (!ok) continue; // החלופה הבאה (מיטה קטנה יותר)
       if (it.k === 'panel' || it.k === 'mirror') { const F = it.face, dd = 0.85; clear.push(F === 'N' ? { x0: it.x0 - 0.1, y0: it.y0 - dd, x1: it.x1 + 0.1, y1: it.y0 } : F === 'S' ? { x0: it.x0 - 0.1, y0: it.y1, x1: it.x1 + 0.1, y1: it.y1 + dd } : F === 'E' ? { x0: it.x1, y0: it.y0 - 0.1, x1: it.x1 + dd, y1: it.y1 + 0.1 } : { x0: it.x0 - dd, y0: it.y0 - 0.1, x1: it.x0, y1: it.y1 + 0.1 }); }
       if (s.night && it.face === 'S') for (const sx of [-1, 1]) { const q = { k: 'night', act: null, room: r.i, h: K.night[2], face: 'S', y0: it.y0, y1: it.y0 + K.night[1] }; q.x0 = sx < 0 ? it.x0 - 0.06 - K.night[0] : it.x1 + 0.06; q.x1 = q.x0 + K.night[0]; if (free(q, r)) items.push(q); }
@@ -267,6 +270,8 @@ export function gen(site, t, f) {
         for (const sd of [-1, 1]) for (let k = 0; k < nx; k++) { const cx = it.x0 + (tw * (k + 0.5)) / nx, q = { k: 'chair', act: null, room: r.i, h: K.chair[2], face: sd < 0 ? 'S' : 'N', x0: cx - cw / 2, x1: cx + cw / 2, y0: sd < 0 ? it.y0 - 0.05 - cw : it.y1 + 0.05, y1: sd < 0 ? it.y0 - 0.05 : it.y1 + 0.05 + cw, seat: it }; if (free(q, r)) items.push(q); }
         for (const sx of [-1, 1]) { const cy = (it.y0 + it.y1) / 2, q = { k: 'chair', act: null, room: r.i, h: K.chair[2], face: sx < 0 ? 'E' : 'W', y0: cy - cw / 2, y1: cy + cw / 2, x0: sx < 0 ? it.x0 - 0.05 - cw : it.x1 + 0.05, x1: sx < 0 ? it.x0 - 0.05 : it.x1 + 0.05 + cw, seat: it }; if (free(q, r)) items.push(q); }
       }
+      // שולחן בלי אף כיסא — אי אפשר לשבת לידו (הבית הקטן, פנים 4–8): שולחן קטן יותר
+      if (/^table/.test(it.k) && !items.some((q) => q.seat === it) && s !== tries[tries.length - 1]) { items.splice(items.indexOf(it), 1); continue; }
       if (s.chair) { const q = { k: 'dchair', act: null, room: r.i, h: K.dchair[2], face: 'N', x0: (it.x0 + it.x1) / 2 - 0.28, x1: (it.x0 + it.x1) / 2 + 0.28, y0: it.y1 + 0.08, y1: it.y1 + 0.64 }; if (free(q, r)) items.push(q); }
       if (it.k === 'island' || it.k === 'snack') { const q0 = it.y1 + 0.06, nn = it.k === 'snack' ? 2 : 3; for (let k = 0; k < nn; k++) { const cx = it.x0 + ((it.x1 - it.x0) * (k + 0.5)) / nn, q = { k: 'chair', act: null, room: r.i, h: 0.9, stool: 1, face: 'N', x0: cx - 0.2, x1: cx + 0.2, y0: q0, y1: q0 + 0.4 }; if (free(q, r)) items.push(q); } }
       done = true;

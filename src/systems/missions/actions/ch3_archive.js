@@ -883,8 +883,23 @@ function roomEvent(M, s, st, E, id) {
 const searchObj = (g, hinted) => (g.told || (g.maps_card && hinted) ? 'קח את היומן: חדר המדפים, מדף "מתכונים" (שורה 2)'
   : g.maps_card ? 'היומן נכרך עם ספר של טבח — חפש במדף שמתאים לטבח'
     : g.ships_empty ? 'היומן הועבר — בדוק בחדר המפות, בשולחן האור' : 'חפש את יומן "הנשר" במדף "ספינות" (שורה 4)');
-const roomObj = (st) => (!st.got.enter ? 'היכנס לארכיון' : !st.got.logbook_found && !st.got.logbook_read ? searchObj(st.got, st.hinted) : !st.got.logbook_read ? 'קרא את היומן בשולחן עם המנורה' : !st.got.visitors_book ? 'בדוק מי חתם בספר המבקרים' : 'יומן "הנשר"');
+const roomObj = (st) => (!st.got.enter ? 'היכנס לארכיון, בדלת הראשית' : !st.got.logbook_found && !st.got.logbook_read ? searchObj(st.got, st.hinted) : !st.got.logbook_read ? 'קרא את היומן בשולחן עם המנורה' : !st.got.visitors_book ? 'בדוק מי חתם בספר המבקרים' : 'יומן "הנשר"');
 
+// (r8-clear) התחנה הבאה בתוך המבנה, לחץ של המנוע (guide.js · R.goal). "מתכונים" הוא הפתרון: מסומן רק אחרי שמישהו אמר, או אחרי הרמז
+const NEXT_AT = [['shelf_ships', 'מדף "ספינות"'], ['map_table', 'שולחן האור'], ['shelf_recipes', 'מדף "מתכונים"'], ['read', 'שולחן הקריאה'], ['guest_book', 'ספר המבקרים']];
+function nextStop(st) {
+  const g = st.got;
+  if (g.logbook_read) return st.matched && !g.visitors_book ? 4 : -1;
+  if (g.logbook_found) return 3;
+  if (g.told || (g.maps_card && st.hinted)) return 2;
+  return g.maps_card ? -1 : g.ships_empty ? 1 : 0;
+}
+function markNext(st, E, R) {
+  const i = nextStop(st), k = i < 0 ? null : NEXT_AT[i];
+  if (R.goal && R.goal.id === (k && k[0])) return;
+  const q = k && roomsKit(E).actions().find((a) => a.id === k[0]);
+  R.goal = q ? { id: k[0], x: q.x, z: q.z, storey: q.storey, label: k[1] } : null;
+}
 // יעד ההליכה בחוץ
 function outTarget(st, E) {
   if (!SET) return null;
@@ -975,6 +990,7 @@ export const HANDLERS = {
         // יש חדר — יש רק חדר. הארונות בחוץ מופיעים רק אם הוא באמת לא נפתח: עומדים על הסף 20 שנ' ואין כניסה
         if (!st.got.enter) { st.wait = doorStuck(E) ? st.wait + dt : 0; if (st.wait > 20) goOutside(M, s, st, E); }
         { const out = strayed(E); if (out !== st.out) { st.out = out; M.dirty = true; } }
+        { const R = insideRoom(E); if (R) markNext(st, E, R); }
         if (st.visEarly && st.matched && st.pending <= 0) { st.visEarly = false; roomSay(M, s, st, E, 'visitors_book'); }
         return st.finished && st.pending <= 0 ? 'done' : null;
       }
@@ -1069,6 +1085,17 @@ export const HANDLERS = {
     target(M, s, st, E) {
       if (st.inside) { const q = roomDoor(E) || ROOM_DOOR; return st.got.enter && !strayed(E) ? null : { x: q.x, z: q.z, radius: 2, label: 'ארכיון העירייה' }; }
       return st.introT != null ? null : outTarget(st, E);
+    },
+    // הרמז: בחוץ — להיכנס, ואיפה הדלת. רק בפנים מדברים על המדפים והכרטיס
+    help(M, s, st, E) {
+      if (!st.inside || st.phase === 'mini_match') return '';
+      if (!insideRoom(E)) return 'הדלת הראשית מתחת לשלט "ארכיון העירייה". הולכים אליה ברגל ונכנסים, בלי מקש';
+      const g = st.got;
+      if (g.logbook_read) return st.matched ? 'ספר המבקרים פתוח על הדלפק באולם. עמוד מולו ולחץ F' : '';
+      if (g.logbook_found) return 'סחוב את היומן אל השולחן עם המנורה הירוקה, ולחץ F';
+      if (g.told || (g.maps_card && st.hinted)) return 'היומן במדף "מתכונים", בחדר המדפים. עמוד מולו ולחץ F';
+      if (g.maps_card) return 'לפי הכרטיס היומן נכרך עם ספר של טבח. לא יודע? שאל את הארכיונאי (F)';
+      return g.ships_empty ? 'במקום היומן יש כרטיס: הוא עבר לחדר המפות. חפש את השולחן המואר ולחץ F' : 'המדפים בחדר המדפים. עמוד מול "ספינות" ולחץ F. אפשר גם לשאול את הארכיונאי';
     },
     objective(M, s, st, E) {
       if (st.phase === 'mini_match') return st.m.k < 3 ? 'איזה מקום מתאים למשפט? A/D — בחירה · F — זה המקום' : 'שלושה מקומות!';

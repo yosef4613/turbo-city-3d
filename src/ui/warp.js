@@ -16,6 +16,7 @@ const frame = () => new Promise((r) => { let d = false; const f = () => { if (!d
 const PIN = [
   // [id, תווית] — מקומות חדשים ומרכזיים בראש הרשימה (מופיעים רק אם קיימים בעולם)
   ['great_synagogue', 'בית הכנסת הגדול'],
+  ['market_shul', 'בית הכנסת בשוק'], ['old_shul', 'בית הכנסת הישן'], ['new_shul', 'בית הכנסת החדש'], ['yeshiva', 'הישיבה'],
   // אי הדקל והגשר האדום (r4-island) — ראשונים ברשימה
   ['palm_island', 'אי הדקל'],
   ['palm_marina', 'מרינת הדקל'],

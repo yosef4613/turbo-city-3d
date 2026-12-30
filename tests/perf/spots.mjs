@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 // שבע נקודות קבועות, בנייה מול בנייה (r8-fast): זמן צעד, זמן פריים (JS בלבד), קריאות, משולשים, תוכניות, זיכרון וזמן טעינה.
-// node tests/perf/spots.mjs run <בנייה> <תווית> <low|high> <קובץ.jsonl> [--draw] [--only square,farm]   — ריצה אחת (דפדפן אחד), שורה אחת בקובץ
+// node tests/perf/spots.mjs run <בנייה> <תווית> <low|high> <קובץ.jsonl> [--draw] [--only square,farm] [--tod 6]   — ריצה אחת (דפדפן אחד), שורה אחת בקובץ
 // node tests/perf/spots.mjs cmp <קובץ.jsonl> <תווית לפני> <תווית אחרי>                                   — טבלה: חציון של הריצות, והטווח שלהן
+// ‏TC3D_QS='&season=winter&weather=rain' — פרמטרים נוספים לכתובת.
 // מודדים לבד במכונה ולסירוגין (לפני, אחרי, אחרי, לפני…). קריאות הציור מבוטלות בזמן המדידה, כך שהמספר הוא החוט הראשי בלבד;
 // ‏--draw מוסיף זמן ציור ב-SwiftShader (מעבד, לא כרטיס): מראה כיוון, לא קצב אצל השחקן.
 import fs from 'node:fs';
 const [mode, ...a] = process.argv.slice(2);
 const arg = (k, d) => (a.includes(k) ? a[a.indexOf(k) + 1] : d);
 // [x, z, heading]: ברגל, במקום שרואים ממנו את מה שבודקים. home — הדלת של הבית הנוכחי
-const SPOTS = { square: [1961, 1720.6, 6.224], market: [1335, 1832, 0.151], dealer: [1572.7, 2380.1, 2.686], farm: [1880.2, 93, 3.07], farmyard: [1882.9, 133.5, 3.07], palm: null, mall: [2260.1, 1142.8, 3.083], home: null };
+const SPOTS = { square: [1961, 1720.6, 6.224], market: [1335, 1832, 0.151], dealer: [1572.7, 2380.1, 2.686], farm: [1880.2, 93, 3.07], farmyard: [1882.9, 133.5, 3.07], palm: null, mall: [2260.1, 1142.8, 3.083], home: null, hills: null };
+const FARM = { pens: [1908.9, 263.3, 3.07], field: [1835, 207, 1.5], ride: [1835, 207, 1.5] }; // (r8-herd) בין המכלאות, בשדה, ורכיבה על סוס בשדה (בבנייה בלי סוס — אופניים). רק עם ‎--only
+const POI = { port: 'port_containers', gate: 'port_gate', bridge: 'river_bridge_suspension', islebridge: 'island_bridge', promenade: 'promenade', marina: 'marina', airport: 'airport_terminal', sky: 'city_square' }; // על הכביש הקרוב (רק עם ‎--only)
 if (mode === 'run') {
   const { chromium } = await import('playwright'); const { serve } = await import('../../tools/serve.mjs');
   const [dist, label, q, out] = a, server = await serve(dist, 0), only = arg('--only', Object.keys(SPOTS).join(',')).split(',');
@@ -23,15 +26,18 @@ if (mode === 'run') {
     P.bindBuffer = function (t, b) { cur.set(t, b); return bb.call(this, t, b); }; P.bufferData = function (t, d, ...r) { const b = cur.get(t); if (b) B.set(b, typeof d === 'number' ? d : d ? d.byteLength : 0); return bd.call(this, t, d, ...r); }; P.deleteBuffer = function (b) { B.delete(b); return db.call(this, b); }; void cd;
   });
   const t0 = Date.now();
-  await page.goto(server.url + `?test&realidle&nosave&nomenu&rq=${q}&tod=12&seed=7${process.env.TC3D_QS || ''}`);
+  await page.goto(server.url + `?test&realidle&nosave&nomenu&rq=${q}&tod=${arg('--tod', '12')}&seed=7${process.env.TC3D_QS || ''}`);
   await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
   const rec = { label, q, load: (Date.now() - t0) / 1000, spots: {} };
   rec.initMs = await page.evaluate(() => { const l = window.__TC3D.loadTimes(); return l && { ...l.sys }; });
-  for (const id of only) rec.spots[id] = await page.evaluate(async ({ id, at, DRAW }) => {
+  for (const id of only) rec.spots[id] = await page.evaluate(async ({ id, at, poi, DRAW }) => {
     const T = window.__TC3D, A = (s) => T.api(s), R = A('render'), ren = R.renderer(), gl = ren.getContext(), W = A('world'), P = A('player');
     if (id === 'home') { const d = A('home').info().door; at = [d.x, d.z, d.heading ?? 0]; }
+    if (poi) { const p = W.poi(poi), n = A('city').nearestRoad(p.x, p.z, 400) || p; at = [n.x, n.z, n.heading || 0]; }
     if (id === 'palm') { const p = W.poi('palm_hotel') || W.data().poi.find((q) => /palm/.test(q.id)); at = [p.x, p.z, p.heading || 0]; }
     T.input.clear(); window.__ND = 1; P.teleport(at[0], at[1], at[2]);
+    if (id === 'sky') R.setCameraOverride({ x: at[0] - 320, y: 210, z: at[1] + 420, lx: at[0], ly: 30, lz: at[1], fov: 60 }); // כמו מהמטוס, מעל המרכז
+    if (id === 'ride') { const V = A('vehicles'), v = V.spawn((V.types() || []).includes('horse') ? 'horse' : 'bicycle', { x: at[0], z: at[1], heading: at[2] }, { driver: 'none' }); T.stepOnly(2); P.enter(v, true); T.input.hold('up'); T.input.hold('boost'); }
     const tick = () => new Promise((r) => setTimeout(r, 0));
     for (let i = 0; i < 300; i++) { T.stepOnly(2); if (i % 10 === 0) await tick(); if (i > 150 && !T.loopStats().pending) break; }
     if (window.gc) window.gc();
@@ -49,9 +55,10 @@ if (mode === 'run') {
     Object.assign(o, { calls: c, tris: t, programs: ren.info.programs.length, geos: ren.info.memory.geometries, tex: ren.info.memory.textures });
     window.__ND = 0;
     if (DRAW) { const px = new Uint8Array(4), sync = () => { gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; const d = []; for (let i = 0; i < 4; i++) { T.render(); } sync(); for (let i = 0; i < 6; i++) { const q = performance.now(); T.render(); T.render(); sync(); d.push((performance.now() - q) / 2); } o.draw = d.sort((x, y) => x - y)[2]; }
+    if (id === 'sky') R.setCameraOverride(null);
     if (window.gc) { window.gc(); window.gc(); } o.heap = performance.memory.usedJSHeapSize / 1048576; let b = 0; for (const v of window.__B.values()) b += v; o.buf = b / 1048576;
     return o;
-  }, { id, at: SPOTS[id], DRAW: a.includes('--draw') });
+  }, { id, at: SPOTS[id] || FARM[id], poi: { ...POI, hills: 'hills_lookout' }[id], DRAW: a.includes('--draw') });
   rec.errs = errs.slice(0, 3); fs.appendFileSync(out, JSON.stringify(rec) + '\n');
   console.log(label, q, 'load', rec.load.toFixed(1), Object.entries(rec.spots).map(([k, v]) => `${k} ${v.frame.toFixed(2)}/${v.calls}/${Math.round(v.tris / 1000)}k${v.draw ? '/' + v.draw.toFixed(0) : ''}`).join(' · '), errs.length ? errs[0] : '');
   await br.close(); await server.close();

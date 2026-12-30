@@ -73,7 +73,7 @@
 .tcui .phone .gr-tab.on { background: linear-gradient(180deg, color-mix(in srgb, var(--tc-gold) 22%, transparent), color-mix(in srgb, var(--tc-gold) 6%, transparent)); color: var(--tc-gold); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc-gold) 40%, transparent); }
 .tcui .phone .gr-tab.focus { color: var(--tc-ink); box-shadow: inset 0 -2px 0 var(--tc-gold); }
 .tcui .phone .gr-tab.on.focus { color: var(--tc-gold); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc-gold) 40%, transparent), inset 0 -2px 0 var(--tc-gold); }
-.tcui .phone .gr-body { padding-top: 10px; }
+.tcui .phone .gr-in { padding-top: 10px; }
 
 /* ===== שדרוגים ===== */
 .tcui .phone .gr-upg { display: block; width: 100%; text-align: right; margin-bottom: 10px; padding: 12px; border-radius: 16px; color: var(--tc-ink); font-family: var(--tc-font); cursor: pointer; outline: none; background: linear-gradient(160deg, var(--ui-hi-2), var(--ui-hi)); border: 1px solid var(--ui-edge); transition: border-color 180ms var(--tc-ease), background 180ms var(--tc-ease); }
@@ -181,8 +181,8 @@
 .tcui .phone-wrap[data-mode='preview'] .island,
 .tcui .phone-wrap[data-mode='preview'] .status,
 .tcui .phone-wrap[data-mode='preview'] .head,
-.tcui .phone-wrap[data-mode='preview'] .homebar { display: none; }
-.tcui .phone-wrap[data-mode='preview'] .pbody { flex: none; overflow: visible; padding: 14px 16px 12px; }
+.tcui .phone-wrap[data-mode='preview'] .homeln { display: none; }
+.tcui .phone-wrap[data-mode='preview'] .pcont { flex: none; overflow: visible; padding: 14px 16px 12px; }
 
 /* ===== מסך המוסך: פאנל רחב לכל הגובה בצד ימין; מרכז המסך פנוי לרכב ===== */
 .tcui .phone-wrap[data-mode='garage'] { top: 0; bottom: 0; right: 0; width: min(700px, calc(47vw / var(--ph-k, 1))); height: auto; }
@@ -205,8 +205,8 @@
 .tcui .phone-wrap[data-mode='garage'] .island,
 .tcui .phone-wrap[data-mode='garage'] .status,
 .tcui .phone-wrap[data-mode='garage'] .head,
-.tcui .phone-wrap[data-mode='garage'] .homebar { display: none; }
-.tcui .phone-wrap[data-mode='garage'] .pbody { padding: 22px 24px 18px; }
+.tcui .phone-wrap[data-mode='garage'] .homeln { display: none; }
+.tcui .phone-wrap[data-mode='garage'] .pcont { padding: 22px 24px 18px; }
 .tcui .phone-wrap[data-mode='garage'] .gr-tabs { background: var(--tc-glass-strong); }
 .tcui .phone-wrap[data-mode='garage'] .gr-tab { flex-direction: row; justify-content: center; gap: 7px; padding: 10px 4px; font-size: var(--tc-fs-sm); }
 .tcui .phone-wrap[data-mode='garage'] .gr-upg .nm small { font-size: var(--tc-fs-xs); }
@@ -221,9 +221,9 @@
 .tcui .gr-pic.car { width: 92px; }
 .tcui .gr-pic.row { width: 62px; }
 .tcui .gr-pic.sw { width: 100%; border-radius: 10px; }
-.tcui .phone-wrap.tab[data-mode=''] .gr-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.tcui .phone-wrap.tab[data-mode=''] .gr-body > * { margin: 0; }
-.tcui .phone-wrap.tab[data-mode=''] .gr-body > .gr-sec, .tcui .phone-wrap.tab[data-mode=''] .gr-body > .gr-note, .tcui .phone-wrap.tab[data-mode=''] .gr-body > .gr-list, .tcui .phone-wrap.tab[data-mode=''] .gr-body > .gr-swatches { grid-column: 1 / -1; }
+.tcui .phone-wrap.tab[data-mode=''] .gr-in { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tcui .phone-wrap.tab[data-mode=''] .gr-in > * { margin: 0; }
+.tcui .phone-wrap.tab[data-mode=''] .gr-in > .gr-sec, .tcui .phone-wrap.tab[data-mode=''] .gr-in > .gr-note, .tcui .phone-wrap.tab[data-mode=''] .gr-in > .gr-list, .tcui .phone-wrap.tab[data-mode=''] .gr-in > .gr-swatches { grid-column: 1 / -1; }
 .tcui .phone-wrap.tab[data-mode=''] .gr-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .tcui .phone-wrap.tab[data-mode=''] .gr-swatches { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 /* המוסך פתוח: שורת המשימה והכסף שמאחוריו לא מציצים; שם הרכב וההסבר בשתי שורות, לא נחתכים */

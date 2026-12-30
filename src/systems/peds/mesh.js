@@ -13,9 +13,9 @@ import * as THREE from 'three';
 import { planarAttrs } from '../../shared/planar.js';
 
 // חלקים (שלד)
-export const P = { TORSO: 0, HEAD: 1, LEGL: 2, LEGR: 3, FOOTL: 4, FOOTR: 5, ARL: 6, ARR: 7, CART: 8, UMB: 9, SKIRT: 10, HAT: 11, HELD: 12, CANE: 13, PHONE: 14, SHADOW: 15 };
+export const P = { TORSO: 0, HEAD: 1, LEGL: 2, LEGR: 3, FOOTL: 4, FOOTR: 5, ARL: 6, ARR: 7, CART: 8, UMB: 9, SKIRT: 10, HAT: 11, HELD: 12, CANE: 13, PHONE: 14, SHADOW: 15, BIKE: 16 };
 // משבצות ציור
-const S = { SKIN: 0, TOP: 1, PANTS: 2, SHOE: 3, HEAD: 4, ACC: 5, SHADOW: 6, METAL: 7, COLLAR: 8, BLACK: 9, SLEEVE: 10, SKIRT: 11, HAT: 12, HAIR: 13, PACK: 14, PELV: 15, HAND: 16, HELD: 17, NECK: 18, BOOK: 19, WOOD: 20, FRAME: 21 };
+const S = { SKIN: 0, TOP: 1, PANTS: 2, SHOE: 3, HEAD: 4, ACC: 5, SHADOW: 6, METAL: 7, COLLAR: 8, BLACK: 9, SLEEVE: 10, SKIRT: 11, HAT: 12, HAIR: 13, PACK: 14, PELV: 15, HAND: 16, HELD: 17, NECK: 18, BOOK: 19, WOOD: 20, FRAME: 21, BIKE: 22 };
 // דגלים (מספר שלם במופע, עד 23 סיביות — מדויק ב-float)
 export const F = {
   HAT: 1, CAP: 2, KIPPAH: 4, BEARD: 8, BAG: 16, PACK: 32, CART: 64, UMB: 128, JACKET: 256,
@@ -29,6 +29,21 @@ export const F = {
 };
 // סגנון הבגד (iCoat.w, מספר שלם): 0 רגיל, 1 עניבה / רוכסן, 2 אפודה זוהרת, 3 ז'קט ספורט עם פס
 export const STYLE = { PLAIN: 0, TIE: 1, HIVIS: 2, SPORT: 3 };
+
+// תנוחות (iAnim.z): r8-life הוסיפה 5–14. מי שיושב: SIT, SITTALK. הכול באותה תוכנית שיידר, בלי קריאת ציור
+export const POSE = {
+  NONE: 0, SIT: 1, UP: 2, CART: 3, WAVE: 4,
+  TALK: 5,      // עומד ומדבר עם הידיים
+  CARRY: 6,     // מחזיק משהו לפניו בשתי ידיים (ארגז, אלונקה)
+  KNEEL: 7,     // כורע על ברך אחת, הידיים קדימה ולמטה
+  ARRANGE: 8,   // מסדר סחורה: הידיים עולות ויורדות לסירוגין
+  BIKE: 9,      // רוכב: האופניים חלק מהגאומטריה, הרגליים על הדוושות
+  PUSH: 10,     // דוחף: נשען קדימה, הידיים ישרות
+  CALL: 11,     // טלפון ליד האוזן
+  POINT: 12,    // מצביע קדימה
+  SITTALK: 13,  // יושב ומדבר / שותה
+  HOLDHAND: 14, // ילד שנותן יד לאבא (יד שמאל למעלה)
+};
 
 // המפרקים (גובה 1.75)
 const HY = 0.9, KY = 0.48, AY = 0.085, SY = 1.385, SX = 0.170, EY = 1.115, NY = 1.5;
@@ -189,7 +204,7 @@ function nearGeometry() {
   for (const [sd, part] of [[-1, P.ARL], [1, P.ARR]]) {
     const A = (n, y, c, rx, rz, cz = 0) => ring(n, y, rx, rz, rz, sd * c, cz, 2);
     g.loft(part, S.SLEEVE, 0, [A(6, 0.875, 0.220, 0.030, 0.035, 0.004), A(6, 1.07, 0.210, 0.038, 0.044), A(6, 1.16, 0.203, 0.041, 0.047), A(6, 1.29, 0.187, 0.045, 0.053), A(6, 1.368, 0.170, 0.044, 0.056, -0.002), A(6, 1.408, 0.150, 0.034, 0.044, -0.005)], { top: [sd * 0.120, 1.428, -0.005] });
-    g.loft(part, S.HAND, 0, [A(6, 0.742, 0.220, 0.012, 0.031, 0.010), A(6, 0.825, 0.223, 0.018, 0.040, 0.006), A(6, 0.895, 0.220, 0.021, 0.026, 0.002)], { bot: [sd * 0.218, 0.722, 0.010] });
+    g.loft(part, S.HAND, 0, [A(6, 0.733, 0.2195, 0.0115, 0.026, 0.011), A(6, 0.758, 0.2205, 0.0145, 0.036, 0.010), A(6, 0.825, 0.223, 0.018, 0.040, 0.006), A(6, 0.895, 0.220, 0.021, 0.026, 0.002)], { bot: [sd * 0.219, 0.725, 0.011] });
     const th = (y, x, z, q) => [[sd * x, y, z + q], [sd * x + q * 0.8, y, z - q * 0.6], [sd * x - q * 0.8, y, z - q * 0.6]];
     g.loft(part, S.HAND, 0, [th(0.800, 0.206, 0.045, 0.0085), th(0.862, 0.214, 0.026, 0.013)], { bot: [sd * 0.206, 0.788, 0.047], ao: 0.92 });
   }
@@ -201,7 +216,7 @@ function nearGeometry() {
     g.loft(P.TORSO, S.COLLAR, 0, [lo, hi], { ao: 0.95 });
   }
   // ראש: לסת, לחיים, רכס מצח, עורף; השיער בולט החוצה (הצבע — בשיידר הפיקסל)
-  headGeo(g, 12, [[1.521, 0.030, 0.074, 0.004], [1.548, 0.051, 0.089, 0.045], [1.590, 0.064, 0.091, 0.076], [1.630, 0.0705, 0.0905, 0.088], [1.664, 0.0745, 0.0875, 0.095], [1.700, 0.0745, 0.0915, 0.097], [1.746, 0.060, 0.072, 0.082]], 1.760);
+  headGeo(g, 14, [[1.521, 0.030, 0.074, 0.004], [1.548, 0.051, 0.089, 0.045], [1.590, 0.064, 0.091, 0.076], [1.630, 0.0705, 0.0905, 0.088], [1.664, 0.0745, 0.0875, 0.095], [1.700, 0.0745, 0.0915, 0.097], [1.734, 0.0655, 0.080, 0.088], [1.757, 0.044, 0.056, 0.062]], 1.765);
   // אף ואוזניים
   { const b = [0, 1.656, 0.086], t = [0, 1.6135, 0.1085], l = [-0.0165, 1.606, 0.088], r = [0.0165, 1.606, 0.088], d = [0, 1.6035, 0.09]; const i0 = g.n;
     for (const [p, n, ao] of [[b, [0, 0.35, 0.94], 1], [l, [-0.5, 0.05, 0.86], 0.9], [r, [0.5, 0.05, 0.86], 0.9], [t, [0, 0.05, 1], 1.06], [d, [0, -0.9, 0.4], 0.6]]) { g.pos.push(...p); g.nrm.push(...n); g.data.push(P.HEAD, S.SKIN, 0, ao); }
@@ -211,7 +226,7 @@ function nearGeometry() {
     if (sd < 0) lp.reverse();
     g.loft(P.HEAD, S.SKIN, 0, [lp], { top: [sd * 0.086, 1.649, -0.013], ao: 0.9 });
   }
-  hatGeo(g, 10, [[0, 1], [2, 3], [4, 5, 6, 7]]);
+  hatGeo(g, 14, [[0, 1], [2, 3], [4, 5, 6, 7]]);
   // פאות (מסולסלות ליד האוזן)
   for (const sd of [-1, 1]) {
     const pr = (y, x, z, r) => [[sd * x + r, y, z + r * 0.7], [sd * x, y, z - r], [sd * x - r, y, z + r * 0.7]];
@@ -234,6 +249,13 @@ function headGeo(g, n, prof, topY) {
 }
 // חפצים: עגלה, מטרייה, תיק/שקית, מקל, טלפון, ספר. מיקום ביחס ליד (HELD, CANE, PHONE) או לגוף
 function propsGeo(g, near) {
+  { // אופניים (רק בתנוחת BIKE): שני לוחות צמודים עם צללית, גלגלים שנראים גם מלפנים, כידון, אוכף וארגז משלוחים
+    const y1 = 1.02, z0 = -0.88, z1 = 0.92;
+    for (const [x, d] of near ? [[0.018, 1], [-0.018, -1]] : [[0, 1], [0, -1]]) g.poly(P.BIKE, S.BIKE, 0, d > 0 ? [[x, 0, z1], [x, 0, z0], [x, y1, z0], [x, y1, z1]] : [[x, 0, z0], [x, 0, z1], [x, y1, z1], [x, y1, z0]]);
+    if (near) g.box(P.BIKE, S.BLACK, 0, -0.25, 0.25, 1.0, 1.028, 0.37, 0.4, { faces: 'fbtlr' });
+    if (near) g.box(P.BIKE, S.BLACK, 0, -0.07, 0.07, 0.86, 0.91, -0.34, -0.08, { faces: 'fbtlr' });
+    g.box(P.BIKE, S.ACC, 0, -0.21, 0.21, 0.74, 1.14, -0.86, -0.44, { faces: 'fbtlr' });
+  }
   if (near) {
     // עגלת קניות: סל מתרחב (רשת מצוירת), קניות, ידית, רגליים
     g.box(P.CART, S.METAL, F.CART, -0.2, 0.2, 0.42, 0.84, 0.5, 1.02, { tx: 1.25, tz: 1.12, faces: 'fblrd' });
@@ -264,23 +286,23 @@ function propsGeo(g, near) {
 // רמה 1 (רחוק): אותם חלקים, משבצות ומיקומים — הציור זהה, רק פחות צלעות
 function farGeometry() {
   const g = new G();
-  const R = (y, rx, rf, rb, cz = 0, e = 2.3) => ring(6, y, rx, rf, rb, 0, cz, e);
-  g.loft(P.TORSO, S.TOP, 0, [R(0.958, 0.168, 0.114, 0.114), R(1.30, 0.182, 0.130, 0.128), R(1.40, 0.170, 0.092, 0.106), R(1.5, 0.056, 0.05, 0.058)]);
-  g.loft(P.SKIRT, S.SKIRT, 0, [ring(6, 0, 1, 1, 1, 0, 0, 2.3), ring(6, 1, 1, 1, 1, 0, 0, 2.3)], { ao: 0.92 }); // עם חולצה בפנים — זה האגן (בשיידר)
+  const R = (y, rx, rf, rb, cz = 0, e = 2.3) => ring(8, y, rx, rf, rb, 0, cz, e);
+  g.loft(P.TORSO, S.TOP, 0, [R(0.958, 0.166, 0.112, 0.112), R(1.18, 0.170, 0.122, 0.116), R(1.32, 0.177, 0.124, 0.125), R(1.405, 0.160, 0.090, 0.104), R(1.5, 0.056, 0.05, 0.058)]);
+  g.loft(P.SKIRT, S.SKIRT, 0, [ring(8, 0, 1, 1, 1, 0, 0, 2.3), ring(8, 1, 1, 1, 1, 0, 0, 2.3)], { ao: 0.92 }); // עם חולצה בפנים — זה האגן (בשיידר)
   for (const [sd, leg, foot] of [[-1, P.LEGL, P.FOOTL], [1, P.LEGR, P.FOOTR]]) {
     const L = (y, rx, rz, cx) => ring(4, y, rx * 1.18, rz * 1.18, rz * 1.18, sd * cx, 0, 2.6, 0.5);
     g.loft(leg, S.PANTS, 0, [L(0.07, 0.052, 0.058, 0.09), L(0.48, 0.060, 0.064, 0.087), L(0.88, 0.076, 0.086, 0.082)]);
     const x = sd * 0.09, o = sd * 0.02;
     const sh = (y0, y1, zf, zb, w) => [[x + o + w, y1, zf], [x + w, y0, zb], [x - w, y0, zb], [x + o - w, y1, zf]];
-    g.loft(foot, S.SHOE, 0, [sh(0, 0, 0.155, -0.075, 0.040), sh(0.10, 0.045, 0.135, -0.055, 0.034)], { ao: 0.95 });
+    g.loft(foot, S.SHOE, 0, [sh(0, 0, 0.155, -0.075, 0.040), sh(0.115, 0.050, 0.130, -0.055, 0.034)], { ao: 0.95, top: [x + o * 0.4, 0.105, 0.02] });
   }
   for (const [sd, part] of [[-1, P.ARL], [1, P.ARR]]) {
-    const A = (y, c, r) => ring(3, y, r, r * 1.15, r * 0.9, sd * c, 0, 2);
-    g.loft(part, S.HAND, 0, [A(0.735, 0.220, 0.026), A(0.89, 0.220, 0.034)]);
-    g.loft(part, S.SLEEVE, 0, [A(0.88, 0.220, 0.043), A(1.115, 0.206, 0.053), A(1.37, 0.176, 0.062)], { top: [sd * 0.138, 1.428, 0] });
+    const A = (y, c, r, n = 4) => ring(n, y, r, r * 1.12, r, sd * c, 0, 2.6, 0.5);
+    g.loft(part, S.HAND, 0, [A(0.735, 0.220, 0.018), A(0.80, 0.220, 0.030), A(0.89, 0.220, 0.028)]);
+    g.loft(part, S.SLEEVE, 0, [A(0.88, 0.220, 0.040), A(1.115, 0.206, 0.049), A(1.33, 0.182, 0.056), A(1.395, 0.160, 0.046)], { top: [sd * 0.125, 1.428, 0] });
   }
-  g.loft(P.HEAD, S.HEAD, 0, [ring(6, 1.505, 0.046, 0.066, 0.045, 0, 0, 2.15), ring(6, 1.58, 0.070, 0.098, 0.078, 0, 0, 2.15), ring(6, 1.703, 0.083, 0.100, 0.108, 0, 0, 2.15)]);
-  hatGeo(g, 6, [[2, 3], [4, 6, 7]], 0); // בלי כובע — כיפת השיער (פרופיל 6)
+  g.loft(P.HEAD, S.HEAD, 0, [ring(8, 1.505, 0.040, 0.064, 0.040, 0, 0, 2.1), ring(8, 1.565, 0.062, 0.094, 0.066, 0, 0, 2.1), ring(8, 1.64, 0.076, 0.095, 0.094, 0, 0, 2.1), ring(8, 1.703, 0.079, 0.096, 0.103, 0, 0, 2.1)]);
+  hatGeo(g, 8, [[2, 3], [4, 5, 6, 7]], 0); // בלי כובע — כיפת השיער (פרופיל 6)
   g.loft(P.TORSO, S.PACK, F.PACK, [ring(4, 1.02, 0.17, 0.09, 0.1, 0, -0.17, 2, 0.5), ring(4, 1.37, 0.16, 0.09, 0.08, 0, -0.16, 2, 0.5)], { ao: 0.95 });
   propsGeo(g, false);
   return g.geometry();
@@ -315,7 +337,7 @@ const VERT_RIG = /* glsl */ `
   int part = int(aData.x + 0.5), tile = int(aData.y + 0.5);
   float ph = iAnim.x, amp = iAnim.y, sPh = sin(ph);
   int pose = int(iAnim.z + 0.5);
-  bool sit = pose == 1;
+  bool sit = pose == 1 || pose == 13, bike = pose == 9, kneel = pose == 7;
   float wid = iBody.x, belly = iBody.y, hs = iBody.z, stoop = iBody.w, lr = iPants.w;
   float seed = fract(iSkin.x * 13.7 + iPants.x * 7.1 + iBody.x * 31.0 + iShirt.y * 5.3) * 6.2831;
   float still = 1.0 - clamp(amp * 2.5, 0.0, 1.0);
@@ -335,7 +357,13 @@ const VERT_RIG = /* glsl */ `
   float TL = ${f3(HY - KY)} * lr, SL = ${f3(KY - AY)} * lr;
   float lift = 0.0;
   if (sit) { th = vec2(1.5, 1.47); kn = vec2(1.42, 1.5) + 0.1 * sin(seed); fw = vec2(0.0); }
-  else {
+  else if (kneel) { th = vec2(1.42, 0.10); kn = vec2(1.40, 1.66); fw = vec2(0.0, -1.0); }
+  if (bike) { // הרגליים על הדוושות: שתי עצמות אל נקודת הדוושה
+    vec2 pf = vec2(0.235) + 0.165 * cos(lp), pd = vec2(0.66) + 0.165 * sin(lp), d2 = pf * pf + pd * pd, dd = sqrt(d2);
+    kn = acos(clamp((d2 - TL * TL - SL * SL) / (2.0 * TL * SL), -1.0, 1.0));
+    th = atan(pf, pd) + acos(clamp((TL * TL + d2 - SL * SL) / (2.0 * TL * dd), -1.0, 1.0));
+    fw = vec2(-0.15); lift = 0.13;
+  } else if (!sit) {
     vec2 sole = ${f3(AY)} * cos(fw) + max(vec2(0.075) * sin(fw), vec2(-0.12) * sin(fw));
     vec2 low = TL * cos(th) + SL * cos(th - kn) + sole;
     lift = max(low.x, low.y) - ${f3(HY)};
@@ -350,8 +378,9 @@ const VERT_RIG = /* glsl */ `
   float breath = sin(uPedTime * 1.5 + seed) * 0.0035 * still;
 
   // ---- עמוד השדרה: סיבוב נגדי של אגן וכתפיים, כפיפות ----
-  float lean = 0.035 * amp + (sit ? -0.03 : 0.0) + stoop;
+  float lean = 0.035 * amp + (sit ? -0.03 : 0.0) + stoop + (bike ? 0.42 : pose == 10 ? 0.50 : kneel ? 0.34 : pose == 8 ? 0.10 : 0.0);
   float twP = 0.10 * amp * sPh, twS = -0.15 * amp * sPh;
+  if (bike) { twP = 0.0; twS = 0.0; }
   #define SPINE(q, nq) { float t_ = smoothstep(0.92, 1.38, q.y); mat3 r_ = rX(lean * t_) * rY(mix(twP, twS, t_)); vec3 pv_ = vec3(0.0, 0.95, 0.0); q = pv_ + r_ * (q - pv_); nq = r_ * nq; }
 
   // הכתף: נורמל אחד לחזה ולשרוול (אליפסואיד סביב מפרק הכתף), אחרת ההצללה נשברת בקו החיבור והזרוע נראית מודבקת
@@ -399,7 +428,7 @@ const VERT_RIG = /* glsl */ `
     vec3 pv = vec3(0.0, ${f3(NY)}, 0.0), nb = pv, dum = vec3(0.0);
     SPINE(nb, dum)
     float yaw = iAnim.w + still * 0.22 * sin(uPedTime * 0.31 + seed * 2.0) * step(abs(iAnim.w), 0.01);
-    float pit = stoop * 0.35 + ((fl & ${F.PHONE}) != 0 ? 0.30 : 0.02);
+    float pit = stoop * 0.35 + (bike || pose == 10 ? -0.36 : kneel ? 0.10 : pose == 8 ? 0.12 : 0.0) + ((fl & ${F.PHONE}) != 0 ? 0.30 : 0.02);
     mat3 r = rY(yaw) * rX(pit);
     pp = nb + vec3(0.0, -0.012, 0.004) + r * (pp - pv) * hs * 1.05; nn = r * nn;
   } else if (part >= ${P.LEGL} && part <= ${P.FOOTR}) {
@@ -453,7 +482,10 @@ const VERT_RIG = /* glsl */ `
     if (y > 0.9) SPINE(pp, nn)
   } else if (part == ${P.SHADOW}) {
     pp.x *= wid; pp.z *= 0.82;
+    if (bike) { pp.x *= 0.8; pp.z *= 3.4; } if (kneel) pp.z *= 1.5;
     if (sit) { pp.z += 0.24; pp.y = ${f3(HY)} - 0.45 / (length(instanceMatrix[1].xyz) * comp); } // הקרקע מתחת לספסל
+  } else if (part == ${P.BIKE}) {
+    hide = !bike; pp.y *= 1.0 / comp; pp.xz *= 1.0 / comp; pp.y -= lift;
   } else if (part != ${P.CART}) {
     // ---- זרועות ומה שבידיים ----
     bool right = part == ${P.ARR} || part == ${P.UMB} || (part == ${P.HELD} && (fl & ${F.UMB}) == 0 && pose != 4);
@@ -462,6 +494,8 @@ const VERT_RIG = /* glsl */ `
     float ar = 0.34 * amp * sw - 0.03, el = 0.20 + amp * (0.22 + 0.22 * sw), inw = 0.35, abd = 0.035 + (wid - 1.0) * 0.25;
     ar += still * 0.03 * sin(uPedTime * 0.8 + seed + sd);
     bool umb = (fl & ${F.UMB}) != 0;
+    // עומדים בלי חפצים: שליש שלובי ידיים מלפנים, והשאר במרפק רפוי — לא כולם באותה עמידה זקופה
+    if (pose == 0 && (fl & ${F.UMB | F.BAG | F.SHOPBAG | F.PHONE | F.CANE | F.BOOK | F.CART}) == 0) { float hc = still * step(4.2, seed); ar = mix(ar + 0.05 * still, 0.02 + 1.6 * belly, hc); el = mix(el + 0.10 * still, 0.98, hc); inw = mix(inw, 0.92, hc); abd = mix(abd, 0.13, hc); }
     if ((fl & ${F.BAG | F.SHOPBAG}) != 0 && right != (umb || pose == 4) && pose != 2) { ar *= 0.45; el = 0.08; }
     if (sit) { ar = 0.15 + 0.03 * sd; el = 0.99; inw = 0.42; abd = 0.10; }
     if (!right && (fl & ${F.PHONE}) != 0) { ar = 0.34 + 0.04 * sPh * amp; el = 1.62; inw = 0.62; }
@@ -469,6 +503,19 @@ const VERT_RIG = /* glsl */ `
     if (!right && (fl & ${F.BOOK}) != 0) { ar = -0.10; el = 1.38; inw = 0.28; }
     if (right && umb) { ar = 0.18; el = 1.95; inw = 0.25; }
     if (pose == 2) { ar = 2.45; el = 0.45; abd = 0.3; inw = 0.0; }
+    if (pose > 4) {
+      float tk = uPedTime + seed * 3.0, w_ = smoothstep(-0.25, 0.35, sin(tk * 0.62)); // מדבר, נח, מדבר
+      if (pose == 5) { ar = mix(ar, 0.30 + 0.14 * sin(tk * 2.3 + sd), w_); el = mix(el, 1.30 + 0.30 * sin(tk * 3.1 + sd * 0.9), w_); inw = 0.12; abd += 0.08 * w_; }
+      else if (pose == 13) { ar = right ? mix(0.20, 0.42 + 0.12 * sin(tk * 2.3), w_) : 0.42; el = right ? mix(0.99, 1.38 + 0.28 * sin(tk * 3.0), w_) : 0.99 + 1.02 * smoothstep(0.80, 0.97, sin(tk * 0.37)); inw = right ? 0.10 : 0.42; abd = 0.10; }
+      else if (pose == 6) { ar = 0.26; el = 1.22; inw = 0.10; abd = 0.10; }
+      else if (kneel) { ar = 0.62 + 0.10 * sin(tk * 1.9 + sd * 1.2); el = 0.48 + 0.14 * sin(tk * 2.4 + sd); inw = 0.24; abd = 0.06; }
+      else if (pose == 8) { float u_ = 0.5 + 0.5 * sin(tk * 1.7 + (right ? 0.0 : 2.4)); ar = mix(0.55, 1.50, u_); el = mix(1.05, 0.42, u_); inw = 0.10; }
+      else if (bike) { ar = 1.02; el = 0.42; inw = 0.0; abd = 0.12; }
+      else if (pose == 10) { ar = 1.62; el = 0.22; inw = 0.05; abd = 0.07; }
+      else if (pose == 11 && right) { ar = 0.86; el = 2.30; inw = 0.30; abd = 0.24; }
+      else if (pose == 12 && right) { ar = 1.46 + 0.04 * sin(tk * 2.0); el = 0.06; inw = 0.0; abd = 0.12; }
+      else if (pose == 14 && !right) { ar = 0.10; el = 0.10; inw = 0.0; abd = 1.02; }
+    }
     if ((pose == 3 || (fl & ${F.CART}) != 0) && !sit) { ar = 0.52; el = 0.72; inw = 0.34; }
     if (pose == 4 && right) { ar = 2.35; el = 0.55; abd = 0.35 + 0.28 * sin(uPedTime * 9.0); inw = 0.0; }
     bool cart = (pose == 3 || (fl & ${F.CART}) != 0) && !sit;
@@ -525,6 +572,7 @@ const VERT_RIG = /* glsl */ `
   else if (tile == ${S.SLEEVE}) { if (over && (fl & ${F.VEST}) == 0) { A = iCoat.rgb; B = iShirt.rgb; } }
   else if (tile == ${S.PANTS} || tile == ${S.PELV}) { A = iPants.rgb; B = iSkin.rgb; }
   else if (tile == ${S.ACC} || tile == ${S.HAT} || tile == ${S.HELD}) { A = iAcc.rgb; }
+  else if (tile == ${S.BIKE}) A = vec3(0.55, 0.05, 0.03);
   else if (tile == ${S.PACK}) { A = outer ? iAcc.rgb : iCoat.rgb; }
   else if (tile == ${S.BOOK}) A = vec3(0.20, 0.045, 0.035);
   else if (tile == ${S.SHOE}) A = vec3(fract(seed * 1.7) * 0.35);
@@ -747,6 +795,21 @@ vec3 pedPaint() {
     bool up = p.y > 0.7;
     if (up ? (p.y < 0.985 && abs(ax - 0.215) > 0.012) : (ax < 0.172 && abs(p.y - 0.13) > 0.012)) discard;
     c = up || p.y < 0.10 ? vec3(0.02) : vec3(0.42, 0.44, 0.46);
+  } else if (tile == ${S.BIKE}) { // האופניים: צללית מצוירת על לוח (גלגלים, חישורים, שלדה) — השאר חתוך
+    vec2 q = p.zy; const vec2 W0 = vec2(-0.52, 0.335), W1 = vec2(0.56, 0.335), CR = vec2(-0.04, 0.29), ST = vec2(-0.20, 0.86), HD = vec2(0.40, 0.88);
+    #define SEG(a, b) length(q - (a) - ((b) - (a)) * clamp(dot(q - (a), (b) - (a)) / dot((b) - (a), (b) - (a)), 0.0, 1.0))
+    vec2 dw = abs(q.x + 0.52) < abs(q.x - 0.56) ? q - W0 : q - W1; float rw = length(dw), t = max(0.0, fw * 0.8);
+    float tyre = abs(rw - 0.315) - 0.022, rim = abs(rw - 0.285) - 0.008, hub = rw - 0.032;
+    float spoke = max(rw - 0.29, abs(sin(atan(dw.y, dw.x) * 6.0 + 0.0)) * rw - 0.0045);
+    float fr = min(min(SEG(CR, ST), SEG(CR, HD)), min(SEG(ST, HD), min(SEG(W0, CR), SEG(W0, ST - vec2(0.0, 0.10))))) - 0.017;
+    fr = min(fr, min(SEG(W1, HD + vec2(-0.02, 0.10)) - 0.015, length(q - CR) - 0.075));
+    float all = min(min(tyre, rim), min(hub, min(spoke, fr)));
+    if (all > t) discard;
+    c = fr <= min(tyre, rim) && fr < t ? A : tyre < t ? vec3(0.02) : vec3(0.45, 0.46, 0.48); pedRough = 0.5;
+  } else if (tile == ${S.HAND}) { // קווי האצבעות והציפורניים — ציור בלבד
+    float z = p.z - 0.010, k = smoothstep(0.800, 0.780, p.y) * near;
+    c *= 1.0 - 0.34 * k * (1.0 - smoothstep(0.0007, 0.0024, abs(abs(z) - 0.0165) - 0.0002)) - 0.34 * k * (1.0 - smoothstep(0.0009, 0.0026, abs(z)));
+    c *= mix(vec3(1.0), vec3(1.06, 0.93, 0.90), smoothstep(0.80, 0.74, p.y));
   } else if (tile == ${S.BLACK}) c = vec3(0.022);
   else if (tile == ${S.SHADOW}) {
     float r = length(p.xz) / 0.3;

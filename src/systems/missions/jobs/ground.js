@@ -59,7 +59,14 @@ export const ground = {
   enter(M, s, st, E) {
     st.phase = 'go'; st.t0 = M.t; st.T = s.time || 300; st.kind = s.kind;
     const g = G(E);
-    st.claim = g ? g.claim(s.kind, null) : null;
+    // קודם מטוס שכבר חונה וצריך שירות, גם אם זה שירות אחר: מי שקיבל מטוס "בדרך" חיכה 3–5 דקות
+    st.claim = g ? g.claim(s.kind, null, { now: true }) : null;
+    for (const k of GROUND_KINDS) {
+      if (st.claim || !g || k === s.kind) continue;
+      st.claim = g.claim(k, null, { now: true });
+      if (st.claim) { s.kind = st.kind = k; M.def.title = 'שירותי קרקע · ' + NAME[k]; }
+    }
+    if (!st.claim && g) st.claim = g.claim(s.kind, null);
     // אין מטוס שצריך את השירות הזה עכשיו — עוברים לשירות אחר שכן צריך (קודם העבודה נכשלה מיד כשהתחילו אותה)
     for (const k of GROUND_KINDS) {
       if (st.claim || !g || k === s.kind) continue;
@@ -111,6 +118,7 @@ export const ground = {
     const v = st.vid ? E.vehicle(st.vid) : null;
     if (!v) return { fail: 'vehicle' };
     const inside = p.vid === st.vid;
+    if (st.off !== !inside) { st.off = !inside; E.stepChanged(M); } // ירדו מהכלי על הרחבה
     const r = g.step(inside ? { x: v.x, z: v.z, h: v.heading, v: (v.kmh || 0) / 3.6 } : null);
     if (!r) return { fail: 'none' };
     // הגורר צמוד לגלגל האף: הרכב זז עם המטוס
@@ -141,8 +149,9 @@ export const ground = {
     if (turn !== !!st.turn) { st.turn = turn; E.stepChanged(M); }
     return null;
   },
-  target(M, s, st) {
+  target(M, s, st, E) {
     if (st.phase === 'go') return st.gate && (st.near ? { ...st.gate, radius: 1.5, label: 'שער העובדים' } : { ...st.go, radius: 40, label: 'שער העובדים בטרמינל' });
+    if (st.off) { const v = E.vehicle(st.vid); if (v) return { x: v.x, z: v.z, radius: 4, label: 'הכלי שלך' }; }
     if (st.phase === 'back') return st.depot && { x: st.depot.x, z: st.depot.z, radius: 12, label: 'חניון כלי הרחבה' };
     const r = st.r;
     if (!r) return st.claim && { x: st.claim.target.x, z: st.claim.target.z, radius: 4, label: LABEL[s.kind] };
@@ -153,7 +162,8 @@ export const ground = {
     const c = st.claim;
     const where = c ? `${c.standName}` : '';
     if (st.phase === 'go') return st.near ? 'צא מהרכב ועבור ברגל בשער העובדים (הפתח הצהוב)' : 'סע לטרמינל — שער העובדים';
-    if (st.phase === 'back') return 'החזר את המכלית לחניון הכלים';
+    if (st.off) return 'חזור לכלי שלך (E) — הוא מסומן';
+    if (st.phase === 'back') return 'החזר את המכלית לחניון הכלים ועצור';
     const r = st.r, ph = r ? r.phase : 'drive';
     if (ph === 'drive' && r && r.wait) return `המטוס בדרך ל${where} — חנה על הסימון הצהוב וחכה לו`;
     if (ph === 'drive' && st.turn) return 'אתה במקום — סובב את הכלי לכיוון החץ הצהוב שעל הרחבה';
@@ -179,7 +189,7 @@ export const ground = {
         P.exit(true); P.teleport(st.gate.x, st.gate.z - 2.4, 0);
         E.api('vehicles').despawn(st.vid);
         U.fade(false, 600);
-      }
+      } else if (st.vid && E.api('vehicles').get(st.vid)) E.api('vehicles').despawn(st.vid); // ירדו ממנו / כישלון: הכלי לא נשאר על הרחבה ליד הבא אחריו
     } catch { /* */ }
   },
   debug: (st) => ({ phase: st.phase, r: st.r ? st.r.phase : null, kind: st.kind, plane: st.claim ? st.claim.plane : null }),

@@ -120,6 +120,7 @@ export function createRules(cfg) {
   function sell(id, all, bonus = 0) { const n = sat(id), k0 = all ? S.bag[id] || 0 : 1, sum = sellValue(id, Math.min(k0, S.bag[id] || 0), bonus), k = take(id, all); if (!k) return { n: 0, sum: 0 }; S.mkt[id] = { n: n + k, t: S.clock }; return { n: k, sum }; }
   function addBag(id, n) { if (item(id) && n > 0) S.bag[id] = Math.min(9999, (S.bag[id] || 0) + Math.floor(n)); }
   function addSeeds(id, n = 1) { S.seeds[id] = (S.seeds[id] || 0) + n; }
+  function takeHome(id, n) { const have = S.bag[id] || 0, k = Math.max(0, Math.min(have, Math.floor(n) || 0)); if (k) { S.bag[id] = have - k; if (!S.bag[id]) delete S.bag[id]; } return k; }
   function take(id, all) { const have = S.bag[id] || 0, k = all ? have : Math.min(1, have); if (!k) return 0; S.bag[id] = have - k; if (!S.bag[id]) delete S.bag[id]; S.n.sold += k; return k; }
 
   // ---------- שמירה ----------
@@ -165,6 +166,6 @@ export function createRules(cfg) {
     S, plots, crops, byId, cfg, get: (id) => plots.get(id) || null, tick(sec) { if (sec > 0) S.clock += sec; }, reset,
     phase, stage, progress, isReady, need, fits, cropsFor, can, begin, cover, coverTo, finish, done01, total, handSec,
     left: (s) => (s.phase === 'growing' ? Math.max(0, Math.ceil(s.ready - S.clock)) : 0),
-    applesRipe, pickApples, item, priceOf, sellValue, sell, addSeeds, addBag, take, save, load, get rev() { return rev; }, bump() { for (const s of plots.values()) touch(s); },
+    applesRipe, pickApples, item, priceOf, sellValue, sell, addSeeds, addBag, take, takeHome, save, load, get rev() { return rev; }, bump() { for (const s of plots.values()) touch(s); },
   };
 }

@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2);
 const arg = (k) => (argv.find((a) => a.startsWith('--' + k + '=')) || '').slice(k.length + 3);
 const only = arg('only').split(',').filter(Boolean);
-const DIST = path.resolve(arg('dist') || path.join(ROOT, 'dist'));
+const DIST = path.resolve(arg('dist') || process.env.TC3D_DIST || path.join(ROOT, 'dist'));
 const SHOTS = path.resolve(process.env.TC3D_SHOTS || '/tmp/w68/shots-kit');
 const noShots = argv.includes('--no-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -93,7 +93,7 @@ const CASES = [
     shots: [['k.hide', 0, 'hide_0'], ['k.hide', 2.4, 'hide_1_cut'], ['k.hide', 4.9, 'hide_2_pass'], ['k.hide2', 3.2, 'hide_3_car'], ['k.hide2', 6, 'hide_4_car']] },
 ];
 
-if (!argv.includes('--no-build') && !arg('dist')) {
+if (!argv.includes('--no-build') && !arg('dist') && !process.env.TC3D_DIST) {
   console.log('בונה…');
   const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'warn'], { cwd: ROOT, stdio: 'inherit' });
   if (b.status !== 0) { console.error('הבנייה נכשלה'); process.exit(1); }
@@ -282,10 +282,10 @@ try {
     }, S);
     ok(`רחוק: ${S.type} — "${r.obj1}", סמן במקום, ואז ברגל`, r.need0 === 'vehicle' && !r.need1 && /^סע/.test(r.obj1) && r.d1 < 90 && r.need2 === 'foot' && r.tg2 && r.fin.ok, JSON.stringify(r));
   }
-  // inspect: המצלמה תמיד בצד שהחפץ פונה אליו — גם כשניגשים מאחור (m12.s2 האבן החקוקה, m16.s4 המכולה)
-  if (want('face')) for (const [mid, sid, kind] of [['m12', 'm12.s2', 'stone_rose'], ['m16', 'm16.s4', 'container']]) {
-    const S = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story', mid === 'm12' ? 'missions_ch3.json' : 'missions_ch4.json'), 'utf8')).missions.find((m) => m.id === mid).steps.find((x) => x.id === sid);
-    const step = { ...S, id: 'face.' + kind, lines: [], onDone: [] };
+  // inspect: המצלמה תמיד בצד שהחפץ פונה אליו — גם כשניגשים מאחור. שלבים של הבדיקה עצמה: בסיפור השלבים האלה כבר פעולות אחרות
+  // (m12.s2 — ch3_ring, ‏m16.s4 — port_stamp), והפעולה inspect נשארה כללית
+  if (want('face')) for (const [sid, kind, at] of [['האבן', 'stone_rose', { x: 1475.3, z: 1732.8, near: 'old_town_market' }], ['המכולה', 'container', { x: 1408, z: 2795.6, near: 'port_gate' }]]) {
+    const step = { id: 'face.' + kind, type: 'inspect', hint: 'בדוק', at, prop: { kind, label: sid }, lines: [], onDone: [] };
     for (const back of [false, true]) {
       const r = await page.evaluate(({ step, kind, back }) => {
         const T = window.__TC3D, M = T.api('missions'), K = window.__kit, P = T.api('player');
