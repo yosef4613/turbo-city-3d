@@ -28,7 +28,7 @@ const ticker = (E, text) => { try { E.api('audio').ticker(text); } catch { /* */
 /** info — כמו ב-ambient. מחזיר true כשהכיכר צריכה לעמוד עם הקהל בשביל ההופעה */
 export function weeklyStep(E, dt, info) {
   const day = E.day(), tod = E.tod(), free = !info.active, f = fest();
-  posters(E, info, day, tod);
+  posters(E, info, day, tod); arrow(E, dt);
   // ההזמנה לערב הפתיחה: פעם אחת, אחרי שמכונית המירוץ מוכנה, כשאין משימה
   if (!W.invited && info.done('m27')) {
     if (info.done('m29')) W.invited = true;
@@ -56,7 +56,7 @@ function run(E, dt, f, d, day, tod) {
     W.ph = 'wait'; W.t = 0;
     S.prepare((q) => { const L = q.songs || [], n = L.length; return n ? [0, 1, 2].map((i) => L[(W.n + i) % n].id) : []; });
     if (N) { N.spawn('mordechai', { x: SPOTS.conduct.x, z: SPOTS.conduct.z, y: SPOTS.conduct.y + 0.16, heading: SQ.h + Math.PI }); f.npcs.add('mordechai'); }
-    E.notify('פרחי שמיים עולים לבמה', { kind: 'ok' });
+    E.notify('פרחי שמיים עולים לבמה — עקוב אחרי הסימון', { kind: 'ok' });
   }
   if (W.ph === 'wait' && ((W.t += dt) > 14 || (W.t > 3 && S.ready()))) {
     W.ph = 'song'; W.t = 0; W.held = day; W.n++; W.fw = false; W.cheer = 0; S.conduct = true; S.play(); W.title = S.title;
@@ -70,6 +70,22 @@ function run(E, dt, f, d, day, tod) {
     if (!W.fw && S.t >= FIRE_AT - 1.1) { W.fw = true; f.fw.show(16, { sites: [{ x: 1862, z: 1712 }, { x: 1846, z: 1698 }, { x: 1868, z: 1688 }], y: [SQ.y + 64, SQ.y + 104], size: 1.1, rate: 1.1, finale: 5 }); f.cheer(1, 10); }
     if (!S.on || S.t > SONG) { W.ph = 'end'; W.vol = -1; S.stop(4); S.conduct = false; if (N && N.conduct) N.conduct('mordechai', null); f.cheer(1, 6); }
   }
+}
+/** סימון אל הבמה בערב ההופעה, כשאין משימה: אלומה וכיתוב מול הבמה, עד שמגיעים. null — אין */
+export function weeklyGuide(E) {
+  try { if (E.api('missions').active()) return null; } catch { /* */ }
+  if (!W.told || W.told !== E.day() || W.ph === 'end' || (W.held === E.day() && W.ph !== 'song') || !concertNight(E.day(), E.tod())) return null;
+  const q = SQ.p(0, 8.5); return dist(E.pos(), q) < 14 ? null : { x: q.x, z: q.z, title: 'הבמה של פרחי שמיים' };
+}
+// חץ על המסך אל הבמה, לפי כיוון המצלמה: גם מי שעומד עם הגב אליה יודע לאן ללכת
+let ARW = null, arA = 0;
+function arrow(E, dt) {
+  if ((arA += dt) < 0.1) return; arA = 0;
+  const g = weeklyGuide(E), p = E.pos(), near = g && dist(p, g) < 140 && !p.vid;
+  if (!near) { if (ARW) { ARW.el.remove(); ARW = null; } return; }
+  if (!ARW) { const el = document.createElement('div'), i = document.createElement('i'), s = document.createElement('span'); el.className = 'tc-show-arrow'; el.dir = 'rtl'; i.textContent = '\u2191'; el.append(i, s); (document.getElementById('hud') || document.body).appendChild(el); ARW = { el, i, s, d: -1, a: 1e9 }; }
+  const e = E.api('render').camera().matrixWorld.elements, dx = g.x - p.x, dz = g.z - p.z, a = Math.round(Math.atan2(dx * e[0] + dz * e[2], -(dx * e[8] + dz * e[10])) * 57.3 / 5) * 5, m = Math.round(dist(p, g));
+  if (a !== ARW.a) { ARW.a = a; ARW.i.style.transform = `rotate(${a}deg)`; } if (m !== ARW.d) { ARW.d = m; ARW.s.textContent = `הבמה · ${m} מ׳`; }
 }
 export const weeklySave = () => (W.n || W.told || W.invited ? { n: W.n, told: W.told, held: W.held, news: W.news, inv: W.invited, title: W.title } : null);
 export function weeklyLoad(q) { Object.assign(W, { n: 0, told: 0, held: 0, news: 0, invited: false, ph: null, title: '', fw: false, vol: -1 }); if (q) { W.n = q.n | 0; W.told = q.told | 0; W.held = q.held | 0; W.news = q.news | 0; W.invited = !!q.inv; W.title = String(q.title || ''); } }
@@ -116,4 +132,4 @@ function buildPosters(E) {
   return { n, at, root, drop() { if (R && R.remove) R.remove(root); root.removeFromParent(); for (const o of [a, b]) o.geometry.dispose(); m1.dispose(); m2.dispose(); tex.dispose(); } };
 }
 export const posterSpots = () => (PO ? PO.at.map((o) => ({ x: Math.round(o.x), z: Math.round(o.z) })) : []);
-export function weeklyReset() { if (PO) { PO.drop(); PO = null; } W.ph = null; W.fw = false; W.vol = -1; }
+export function weeklyReset() { if (ARW) { ARW.el.remove(); ARW = null; } if (PO) { PO.drop(); PO = null; } W.ph = null; W.fw = false; W.vol = -1; }

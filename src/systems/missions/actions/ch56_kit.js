@@ -23,6 +23,7 @@ const REMOTE = /בטלפון|בקשר|בשידור|מרחוק|ברדיו/;
 const SH = [[0.93, 0.93, 0.9], [0.9, 0.92, 0.95], [0.62, 0.72, 0.84], [0.85, 0.8, 0.7], [0.55, 0.62, 0.7], [0.75, 0.82, 0.78]];
 const PT = [[0.07, 0.07, 0.09], [0.12, 0.13, 0.17], [0.2, 0.19, 0.17], [0.1, 0.12, 0.2]];
 const SK = [[0.93, 0.75, 0.61], [0.95, 0.79, 0.66], [0.85, 0.65, 0.51], [0.96, 0.81, 0.69]]; // בהיר: בלילה פנים בגוון אמיתי נראות שחורות ליד חולצה לבנה
+const SK_KID = [[0.98, 0.82, 0.69], [0.96, 0.78, 0.64], [0.94, 0.75, 0.6], [1, 0.85, 0.73]];
 const AC = [[0.08, 0.08, 0.1], [0.1, 0.12, 0.22], [0.25, 0.1, 0.1], [0.12, 0.2, 0.14]];
 const sq = (c) => c.map((v) => v * v); // sRGB → ליניארי בקירוב
 export function createCrowd(E, max = 200) {
@@ -53,7 +54,8 @@ export function createCrowd(E, max = 200) {
       const d = { sh: pick(SH), pt: pick(PT), sk: pick(SK), ac: pick(AC), hair: kind === 'elder' ? 0.9 : kind === 'man' ? r() * r() * 0.35 : r() * 0.05, fl: F.KIPPAH }; // hair: 0 שחור-חום … 1 לבן; אפור — רק למבוגרים
       if (kind === 'man' || kind === 'elder') d.fl = (r() < 0.6 ? F.HAT : F.KIPPAH) | (r() < 0.75 ? F.BEARD : 0) | (r() < 0.6 ? F.JACKET : 0);
       if (kind === 'bochur') { d.sh = sq(SH[0]); d.fl = (r() < 0.5 ? F.HAT : F.KIPPAH) | (r() < 0.5 ? F.JACKET : 0); }
-      if (kind === 'choir') { d.sh = sq([0.97, 0.97, 0.95]); d.pt = sq([0.06, 0.07, 0.12]); d.ac = sq([0.05, 0.06, 0.12]); d.fl = F.KIPPAH | F.VEST; d.pat = 5; } // תלבושת אחידה: חולצה לבנה, אפודה כחולה ועניבת זהב
+      if (kind === 'choir') { d.sh = sq([0.97, 0.97, 0.95]); d.pt = sq([0.06, 0.07, 0.12]); d.ac = sq([0.05, 0.06, 0.12]); d.fl = F.KIPPAH | F.VEST | F.PEOT; d.pat = 5; d.hair = r() < 0.35 ? r() * 0.06 : 1.05 + r() * 0.7; d.sk = pick(SK_KID); }
+      if (kind === 'kid') { d.fl |= F.PEOT | F.TUCK; d.sk = pick(SK_KID); if (r() < 0.6) d.hair = 1.05 + r() * 0.7; } // כיפה גדולה, פאות ונעליים שחורות // תלבושת אחידה: חולצה לבנה, אפודה כחולה ועניבת זהב
       if (o.umbrella) d.fl |= F.UMB;
       if (o.shirt) d.sh = sq(o.shirt);
       // בגד עליון בצבע המכנסיים (חליפה)
@@ -71,7 +73,7 @@ export function createCrowd(E, max = 200) {
     // רמת התלהבות 0..1 (נפנופים, ידיים למעלה, קפיצות ילדים) · face — לאן מסתכלים {x,z}
     // party: { b — הפעימה, sway, clap — איזה חלק מהקהל (0..1) מניף ידיים / מוחא כפיים, hop } — הופעה חיה (ch56_show.js)
     party: null,
-    cheer: 0, face: null, glow(v) { M.material.userData.glow.value = v; },
+    cheer: 0, face: null, sing(v) { M.material.userData.sing.value = v; }, glow(v) { M.material.userData.glow.value = v; },
     tick(dt) {
       t += dt;
       for (let i = list.length - 1; i >= 0; i--) {

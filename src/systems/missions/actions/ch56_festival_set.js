@@ -69,6 +69,23 @@ mesh(m, name) { const g = new THREE.BufferGeometry(); g.setAttribute('position',
   };
 }
 
+// זר לאורך האדנית: שיחים עגולים, ומעליהם פרחים בני חמישה עלי כותרת סביב לב צהוב. כמה מאות משולשים לאדנית
+let PETAL = null, HEART = null, BUSH = null;
+function flowers(B, r0) {
+  if (!PETAL) {
+    const p = []; for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU, at = (d, w, y) => [Math.cos(a) * d - Math.sin(a) * w, y, Math.sin(a) * d + Math.cos(a) * w], c = [at(0.05, 0, 0), at(0.5, 0.36, 0.13), at(0.86, 0.36, 0.15), at(1.06, 0, 0.12), at(0.86, -0.36, 0.15), at(0.5, -0.36, 0.13)]; for (let k = 1; k < 5; k++) p.push(...c[0], ...c[k], ...c[k + 1]); }
+    PETAL = new THREE.BufferGeometry(); PETAL.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); PETAL.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    HEART = new THREE.OctahedronGeometry(0.26, 0); BUSH = new THREE.SphereGeometry(1, 8, 4, 0, TAU, 0, Math.PI / 2);
+  }
+  const rnd = rand(Math.round(r0 * 100) + 900), C = ['#ff5a4d', '#fff2f6', '#ffc53a', '#ff8fb4', '#f7f3ff'];
+  for (let i = 0; i < 6; i++) { const q = SQ.p(r0 - 1.42 + i * 0.568, -0.9, SQ.H + 0.47); B.push(BUSH, M4(q.x, q.y, q.z, 0, i, 0, 0.47, 0.2 + (i % 2) * 0.05, 0.36), i % 2 ? '#1d5a30' : '#26693a'); }
+  for (let i = 0; i < 23; i++) {
+    const u = -1.57 + i * 0.143, w = ((i * 2) % 3 - 1) * 0.27 + (rnd() - 0.5) * 0.08, y = 0.22 + 0.06 * rnd() - Math.abs(w) * 0.22, q = SQ.p(r0 + u, -0.9 + w, SQ.H + 0.47 + y), s = 0.1 + rnd() * 0.03;
+    // נוטים קצת אל המצלמות: קדימה ולצד שלהם
+    const m = M4(q.x, q.y, q.z, (rnd() - 0.5) * 0.5, rnd() * 6, -0.45 - w * 0.9, s, s, s); B.push(PETAL, m, C[i % 5]); B.push(HEART, M4(q.x, q.y + 0.012, q.z, 0, 0, 0, s, s, s), i % 5 === 2 ? '#a8571c' : '#ffc23a');
+  }
+}
+
 // ---------- השלטים: טקסטורה אחת לכולם ----------
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
 const SIGNS = [
@@ -144,7 +161,7 @@ function make(E) {
     // המיקרופון
     for (const m of ['mic', 'host']) { const s = SPOTS[m]; B.cyl(s.x + 0.42, s.y + 0.72, s.z, 0.016, 1.44, '#20242a'); B.cyl(s.x + 0.42, s.y + 0.02, s.z, 0.16, 0.03, '#20242a'); B.ball(s.x + 0.38, s.y + 1.46, s.z, 0.055, '#5d646d'); }
     // שני אדניות פרחים משני צידי המנצח (הדרומית מכסה אדנית קבועה של הכיכר שבולטת ברצפת הבמה)
-    for (const r of [-3.7, 3.7]) { bx(r, -0.9, SQ.H + 0.24, 3.4, 0.48, 1.0, NAVY); bx(r, -0.9, SQ.H + 0.46, 3.5, 0.06, 1.08, GOLD); for (let i = 0; i < 66; i++) { const q = SQ.p(r - 1.6 + (i % 22) * 0.152, -1.25 + Math.floor(i / 22) * 0.35, SQ.H + 0.54 + ((i * 7) % 5) * 0.035); B.ball(q.x, q.y, q.z, 0.105, i % 2 ? '#2f7a3e' : ['#e2453a', '#f3d9e2', '#f3b52f'][i % 3]); } }
+    for (const r of [-3.7, 3.7]) { bx(r, -0.9, SQ.H + 0.24, 3.4, 0.48, 1.0, NAVY); bx(r, -0.9, SQ.H + 0.46, 3.5, 0.06, 1.08, GOLD); flowers(B, r); }
     // עמדת המנצח
     { const s = SPOTS.conduct; B.box(s.x, s.y + 0.08, s.z, 1.1, 0.16, 1.1, '#43202a'); B.cyl(s.x - 0.75, s.y + 0.55, s.z, 0.02, 1.1, '#20242a'); B.box(s.x - 0.75, s.y + 1.12, s.z, 0.05, 0.36, 0.55, '#efe8d4', { rz: 0.9 }); }
     yield;

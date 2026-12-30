@@ -422,7 +422,9 @@ const VERT_RIG = /* glsl */ `
       if (ty == 0) { if (rim) { pp.y += 0.016 * d.x * d.x - 0.006 * d.y * d.y; pp.z -= d.y * 0.016; } if (k == 6) pp.x *= 1.0 - 0.22 * max(0.0, d.y); if (farHat) { if (k == 3) pp.y += 0.016; if (rim) pp.y -= 0.004; } }
       if (rim && (ty == 1 || ty == 3 || ty == 7)) { float v = smoothstep(0.55, 0.85, d.y); pp.z += v * (ty == 1 ? 0.078 : ty == 3 ? 0.05 : 0.034); pp.y -= v * 0.016; pp.x *= 1.0 - 0.12 * v; }
       if (ty == 3 && k > 3) { pp.z += 0.008; pp.y -= 0.010 * d.y; }
-      if (ty == 4 || ty == 5) { pp.y += (position.z > 0.0 ? -0.004 : 0.016) * d.y; pp.z -= 0.014; }
+      // ילד: כיפה גדולה, קטיפה, עד קו השיער מלפנים — רואים אותה גם פנים אל פנים
+      if (ty == 4 && hs > 1.12) { pp.xz *= 1.17; pp.y = 1.789 - (1.784 - pp.y) * 1.3; pp.y += 0.006 * d.y; pp.z -= 0.004; }
+      else if (ty == 4 || ty == 5) { pp.y += (position.z > 0.0 ? -0.004 : 0.016) * d.y; pp.z -= 0.014; }
       rest = pp;
     } else if ((fl & ${F.BEARD}) != 0 && tile == ${S.HEAD}) {
       // זקן: הלסת והסנטר מתנפחים; זקן מלא גם יורד
@@ -605,7 +607,7 @@ const VERT_RIG = /* glsl */ `
   if (outer && tile == ${S.PANTS}) ao *= 1.0 - 0.3 * smoothstep((fl & ${F.COAT}) != 0 ? 0.36 : 0.68, (fl & ${F.COAT}) != 0 ? 0.5 : 0.8, rest.y);
   if (tile == ${S.HEAD} && (fl & ${F.HAT | F.CAP | F.FLATCAP}) != 0) ao *= 1.0 - 0.35 * smoothstep(1.655, 1.70, rest.y);
   vPedR = vec4(rest, ao);
-  vPedI = ivec3(tile, fl, int(iCoat.w + 0.5) + 8 * int(iShirt.w + 0.5) + (farK ? 64 : 0));
+  vPedI = ivec3(tile, fl, int(iCoat.w + 0.5) + 8 * int(iShirt.w + 0.5) + (farK ? 64 : 0) + (hs > 1.12 ? 128 : 0));
   vec3 objectNormal = nn;
 `;
 
@@ -615,6 +617,8 @@ varying vec3 vPedB;
 varying vec4 vPedR;
 flat varying highp ivec3 vPedI;
 uniform float uPedGlow;
+uniform float uPedTime;
+uniform float uPedSing; // 0..1 — המקהלה שרה: הפה נפתח ונסגר (דוגמה 5)
 float pedRough = 0.85;
 // ציור הבגדים והפנים לפי המיקום במנוחה (מ'). fw — גודל פיקסל: הקווים מתרככים ונעלמים ממרחק
 vec3 pedPaint() {
@@ -622,6 +626,7 @@ vec3 pedPaint() {
   vec3 p = vPedR.xyz, A = vPedA, B = vPedB, c = A;
   float ax = abs(p.x), fw = max(max(fwidth(p.x), fwidth(p.y)), 1e-4) * 0.75;
   float near = 1.0 - smoothstep(0.004, 0.012, fw); // פרטים דקים
+  bool kid = (vPedI.z & 128) != 0;
   #define IN(d) smoothstep(-fw, fw, (d))
   #define LINE(d, w) (IN((w) - abs(d)) * near)
   bool front = p.z > 0.0;
@@ -633,7 +638,7 @@ vec3 pedPaint() {
     float hair = IN(p.y - hl);
     if (bald) hair *= 1.0 - IN(p.y - 1.70 - 0.02 * smoothstep(0.0, -0.09, p.z));
     c = A;
-    c = mix(c, c * vec3(1.10, 0.86, 0.82), 0.55 * smoothstep(0.03, 0.0, length(vec2(ax - 0.042, p.y - 1.612))) * step(0.03, p.z)); // לחיים
+    c = mix(c, c * vec3(1.10, 0.86, 0.82), (kid ? 0.95 : 0.55) * smoothstep(0.03, 0.0, length(vec2(ax - 0.042, p.y - 1.612))) * step(0.03, p.z)); // לחיים
     if (p.z > 0.02) {
       // ממרחק 4–8 מ' עין היא פיקסל אחד ונמרחת: תווי הפנים גדלים מעט עם גודל הפיקסל (big), והפנים נשארות קריאות
       float big = 1.0 + 0.75 * smoothstep(0.0016, 0.0050, fw), bx = (ax - 0.0295) / mix(1.0, big, 0.6), ey = (p.y - 1.6555) / big;
@@ -646,10 +651,15 @@ vec3 pedPaint() {
       c = mix(c, vec3(0.035, 0.022, 0.016), IN(ir) * white);
       c = mix(c, A * 0.22, LINE(p.y - 1.6618 + bx * bx * 18.0, 0.0014) * step(abs(bx), 0.0145));     // עפעף
       float bwL = 0.0032 - 0.0009 * smoothstep(0.0, 0.018, abs(bx));
-      c = mix(c, B * 0.8 + 0.004, IN(bwL * big - abs(p.y - 1.6745 - 0.0045 * (big - 1.0) + bx * bx * 14.0)) * step(abs(bx), 0.0185) * 0.88); // גבות
-      float my = p.y - 1.5835 - ax * ax * 5.0;
-      c = mix(c, A * vec3(0.82, 0.58, 0.54), IN(0.0058 * mix(1.0, big, 0.4) - abs(my)) * IN(0.021 - ax) * (0.75 + 0.12 * (big - 1.0)));          // שפתיים
-      c = mix(c, A * 0.22, LINE(my, 0.0011) * IN(0.021 - ax));
+      c = mix(c, B * 0.8 + 0.004, IN(bwL * big - abs(p.y - (kid ? 1.6785 : 1.6745) - 0.0045 * (big - 1.0) + bx * bx * (kid ? 26.0 : 14.0))) * step(abs(bx), 0.0185) * 0.88); // גבות
+      float sg = pat == 5 ? uPedSing : 0.0, my = kid ? p.y - 1.5795 - ax * ax * mix(17.0, 9.0, sg) : p.y - 1.5835 - ax * ax * 5.0, mw = kid ? mix(0.026, 0.017, sg) : 0.021; // ילד מחייך
+      c = mix(c, A * vec3(0.82, 0.58, 0.54), IN(0.0058 * mix(1.0, big, 0.4) - abs(my)) * IN(mw - ax) * (0.75 + 0.12 * (big - 1.0)));          // שפתיים
+      c = mix(c, A * 0.22, LINE(my, 0.0011) * IN(mw - ax));
+      if (pat == 5 && uPedSing > 0.01) { // שרים: הפה פתוח, שיניים למעלה
+        float op = uPedSing * (0.35 + 0.65 * abs(sin(uPedTime * 4.4 + A.r * 90.0))), sy = 0.0025 + 0.0125 * op, dy = p.y - 1.5775 - ax * ax * 15.0, e = 1.0 - length(vec2(ax / 0.0165, dy / sy));
+        c = mix(c, A * vec3(0.78, 0.46, 0.42), IN((e + 0.32) * 0.008)); c = mix(c, vec3(0.13, 0.022, 0.02), IN(e * 0.008));
+        c = mix(c, vec3(0.62, 0.60, 0.56), IN(e * 0.008) * IN(dy - sy * 0.42) * smoothstep(0.2, 0.5, op));
+      }
       c *= 1.0 - 0.25 * smoothstep(0.008, 0.0, abs(p.y - 1.5985)) * smoothstep(0.02, 0.004, ax);     // צל מתחת לאף
     }
     if ((fl & ${F.BEARD}) != 0) {
@@ -665,6 +675,7 @@ vec3 pedPaint() {
       c = mix(c, B * st * (lg ? 1.0 : 1.25), b * (lg ? 0.98 : 0.9));
     }
     float hs = 1.0 - (B.r > 0.3 ? 0.025 : 0.11) * (1.0 + sin(p.x * 520.0 + sin(p.z * 160.0) * 1.6)) * near;
+    if (kid) c *= pat == 5 ? vec3(1.16, 0.95, 0.76) : vec3(1.07, 0.98, 0.90);                         // אור חם על הפנים
     c = mix(c, B * hs, hair);
     if ((fl & ${F.GLASSES}) != 0) {
       vec2 g = vec2(ax - 0.0305, p.y - 1.654);
@@ -771,7 +782,7 @@ vec3 pedPaint() {
     }
   } else if (tile == ${S.SHOE}) {
     pedRough = 0.45;
-    bool sport = (fl & ${F.TUCK | F.JACKET | F.COAT}) == 0;
+    bool sport = (fl & ${F.TUCK | F.JACKET | F.COAT}) == 0 && pat != 5;
     c = sport ? (A.r > 0.24 ? vec3(0.33, 0.33, 0.34) : A.r > 0.10 ? vec3(0.10, 0.065, 0.04) : vec3(0.045, 0.048, 0.06)) : vec3(0.022, 0.019, 0.017);
     c = mix(c, sport ? vec3(0.48) : vec3(0.012), IN(0.017 - p.y));
     if (sport && p.z > 0.02 && p.z < 0.11) c = mix(c, vec3(0.5), 0.6 * LINE(mod(p.z, 0.022) - 0.011, 0.002) * step(0.05, p.y));
@@ -791,9 +802,9 @@ vec3 pedPaint() {
     else if ((fl & ${F.BEANIE}) != 0) c *= 1.0 - 0.22 * near * smoothstep(0.0, 0.8, sin(atan(p.x, p.z) * 46.0)) - 0.12 * IN(1.712 - p.y);
     else if ((fl & ${F.FLATCAP}) != 0) c *= 1.0 - 0.18 * near * smoothstep(0.3, 0.9, sin(p.x * 260.0) * sin(p.z * 260.0));
     else {
-      float r = length(vec2(p.x, (p.z + 0.016) * 0.833)), R = (fl & ${F.LONG}) != 0 ? 0.074 : 0.060;
+      float r = length(vec2(p.x, (p.z + 0.016) * 0.833)), R = kid ? 0.088 : (fl & ${F.LONG}) != 0 ? 0.074 : 0.060;
       c = mix(c, c * 0.6 + 0.07, 0.55 * near * IN(r - R + 0.009));
-      if (vPedI.z >= 64) c = mix(c, B, max(IN(r - R), IN(1.704 - p.y)));
+      if ((vPedI.z & 64) != 0) c = mix(c, B, max(IN(r - R), IN(1.704 - p.y)));
     }
   } else if (tile == ${S.HAIR}) c = B;
   else if (tile == ${S.PACK}) {
@@ -845,7 +856,9 @@ export function makePedMaterial() {
   m.name = 'peds';
   m.userData.glow = { value: 0 }; // בלילה — מעט "אור" עצמי (פנסי הרחוב בעיר מזויפים, לא אורות אמיתיים)
   m.userData.time = { value: 0 }; // זמן לתנועות העמידה (נשימה, העברת משקל, נפנוף)
+  m.userData.sing = { value: 0 };
   m.onBeforeCompile = (sh) => {
+    sh.uniforms.uPedSing = m.userData.sing;
     sh.uniforms.uPedGlow = m.userData.glow;
     sh.uniforms.uPedTime = m.userData.time;
     sh.vertexShader = VERT_HEAD + sh.vertexShader
@@ -856,7 +869,7 @@ export function makePedMaterial() {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = pedRough;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += pedC * uPedGlow;');
   };
-  m.customProgramCacheKey = () => 'peds-v2';
+  m.customProgramCacheKey = () => 'peds-v3';
   return m;
 }
 

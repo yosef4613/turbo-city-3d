@@ -33,15 +33,22 @@
      "top": "vest",
      "shirt": "#f6f6f1",
      "main": "#2a5cb4",
-     "trousers": "#161a2b"
+     "trousers": "#161a2b",
+     "kippahSize": 0.9,
+     "kippahTilt": 0.2
     },
     "accessories": [
-     "kippah"
+     "kippah",
+     "peyot"
     ],
     "anim": {
      "posture": 0.05,
      "energy": 0.7,
      "gesture": "lively"
+    },
+    "face": {
+     "smile": 1,
+     "cheeks": 0.75
     }
    }
   },
@@ -68,21 +75,28 @@
     "skin": "#d9a982",
     "hair": {
      "style": "short",
-     "color": "#241a14"
+     "color": "#3a2718"
     },
     "outfit": {
      "top": "vest",
      "shirt": "#f6f6f1",
      "main": "#2a5cb4",
-     "trousers": "#161a2b"
+     "trousers": "#161a2b",
+     "kippahSize": 0.9,
+     "kippahTilt": 0.2
     },
     "accessories": [
-     "kippah"
+     "kippah",
+     "peyot"
     ],
     "anim": {
      "posture": 0.05,
      "energy": 0.7,
      "gesture": "lively"
+    },
+    "face": {
+     "smile": 1,
+     "cheeks": 0.75
     }
    }
   },
@@ -115,15 +129,22 @@
      "top": "vest",
      "shirt": "#f6f6f1",
      "main": "#2a5cb4",
-     "trousers": "#161a2b"
+     "trousers": "#161a2b",
+     "kippahSize": 0.9,
+     "kippahTilt": 0.2
     },
     "accessories": [
-     "kippah"
+     "kippah",
+     "peyot"
     ],
     "anim": {
      "posture": 0.05,
      "energy": 0.7,
      "gesture": "lively"
+    },
+    "face": {
+     "smile": 1,
+     "cheeks": 0.75
     }
    }
   },
@@ -156,10 +177,13 @@
      "top": "vest",
      "shirt": "#f6f6f1",
      "main": "#2a5cb4",
-     "trousers": "#161a2b"
+     "trousers": "#161a2b",
+     "kippahSize": 0.9,
+     "kippahTilt": 0.2
     },
     "accessories": [
-     "kippah"
+     "kippah",
+     "peyot"
     ],
     "anim": {
      "posture": 0.05,
@@ -169,6 +193,10 @@
     "glasses": {
      "style": "round",
      "color": "#2a2f3a"
+    },
+    "face": {
+     "smile": 1,
+     "cheeks": 0.75
     }
    }
   },
@@ -195,21 +223,28 @@
     "skin": "#c99673",
     "hair": {
      "style": "short",
-     "color": "#1e1612"
+     "color": "#4a3020"
     },
     "outfit": {
      "top": "vest",
      "shirt": "#f6f6f1",
      "main": "#2a5cb4",
-     "trousers": "#161a2b"
+     "trousers": "#161a2b",
+     "kippahSize": 0.9,
+     "kippahTilt": 0.2
     },
     "accessories": [
-     "kippah"
+     "kippah",
+     "peyot"
     ],
     "anim": {
      "posture": 0.05,
      "energy": 0.7,
      "gesture": "lively"
+    },
+    "face": {
+     "smile": 1,
+     "cheeks": 0.75
     }
    }
   }

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createCrowd, groundY, dist, wrap, fx, fz, rand, tickLingers, clearLingers } from './ch56_kit.js';
 import { mat, sceneGroup, addFx, removeFx } from '../jobs/fx.js';
 import { festStep, festDrop, fest } from './ch56_festival_set.js';
-import { weeklyStep, weeklySave, weeklyLoad, weeklyReset, weeklyInfo, posterSpots } from './ch56_weekly.js';
+import { weeklyStep, weeklySave, weeklyLoad, weeklyReset, weeklyInfo, posterSpots, weeklyGuide } from './ch56_weekly.js';
 import { createFlood, createSplash, waterDrag, fallenTree, fillTick, CREW } from './ch5_storm.js';
 
 // ---------- סערה ----------
@@ -162,4 +162,5 @@ export function ambient(E, dt, info) { stormAmbient(E, dt, info); festivalAmbien
 export function ambientReset() { clearLingers(); stormClose(); festivalReset(); }
 
 // מצב ההופעה — לבדיקות ולאבחון: { stage, clock, on, src, part, … } או null
-export function festInfo() { const f = fest(), S = f && f.show; const w = { week: weeklyInfo(), posters: posterSpots() }; return f ? { ...w, stage: f.stage || null, ready: !!(f.people && f.cast), crowd: f.crowd ? f.crowd.list.length : 0, booms: f.fw ? f.fw.booms : 0, ...(S ? { ...S.info(), clock: S.on ? S.t : -1 } : {}) } : { ...w, stage: null, on: false }; }
+export function festInfo() { const f = fest(), S = f && f.show; const w = { week: weeklyInfo(), posters: posterSpots(), guide: weeklyGuide(FS.E) }; return f ? { ...w, stage: f.stage || null, ready: !!(f.people && f.cast), crowd: f.crowd ? f.crowd.list.length : 0, booms: f.fw ? f.fw.booms : 0, ...(S ? { ...S.info(), clock: S.on ? S.t : -1 } : {}) } : { ...w, stage: null, on: false }; }
+export const festGuide = () => (FS.E ? weeklyGuide(FS.E) : null);

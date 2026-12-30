@@ -172,7 +172,7 @@ export function createShow(E, f, SQ, B) {
 
   const sh = { root, t: -1, on: false, src: null, level: 0.25, sung: null, title: '', out: 0, conduct: false };
   const look = { ...LOOK.idle, A: LOOK.idle.A.clone(), B: LOOK.idle.B.clone() }, party = { b: 0, sway: 0, clap: 0, hop: 0 };
-  let bpm = 96, player = null, file = null, vol = 0.9, time = 0, solo = null, hit = 0, lastB = -1, sticks = [], card = null, fading = 0, prepped = false, cfg = {}, gen = 0;
+  let bpm = 96, player = null, file = null, vol = 0.9, time = 0, solo = null, hit = 0, lastB = -1, sticks = [], card = null, fading = 0, prepped = false, cfg = {}, gen = 0, sing = 0;
   const synth = () => sh.src === 'synth';
   // הפעימה: המנגינה שלנו — לפי התווים; שיר מוקלט — קצב קבוע (הקצב האמיתי לא ידוע, ולכן התנועות רחבות)
   const beat = () => (sh.t < 0 ? time * 0.8 : synth() ? beatAt(sh.t) : (sh.t * bpm) / 60);
@@ -254,6 +254,7 @@ export function createShow(E, f, SQ, B) {
     hit = Math.max(0, hit - dt * 2.6);
     const Cw = f.crowd;
     if (Cw) {
+      sing += ((P && P.id !== 'after' ? 1 : 0) - sing) * Math.min(1, dt * 4); Cw.sing(sing);
       if (sh.on) { party.b = b; party.sway += (L.sway - party.sway) * k; party.clap += (L.clap - party.clap) * k; party.hop = L.hop; Cw.party = party; } else Cw.party = null;
     }
     choir(dt, b, P);

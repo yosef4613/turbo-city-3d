@@ -99,6 +99,11 @@ function doorsOf(E, vid, want) {
       for (const sd of [-1, 1]) { const w = new THREE.Mesh(BOX, GLASS); w.scale.set(0.03, 1.95, 0.6); w.position.set(1.31, 1.42, z + sd * 0.31); w.userData = { z, sd }; q.wings.push(w); q.g.add(w); }
     }
     o.add(q.g); DOORS.set(vid, q);
+    if (SIGN) { // האוטובוס של המקהלה: עטיפה משלו בשני הצדדים, ובלי הפרסומת המתחלפת של העיר (city/brands/wraps.js)
+      o.userData.noWrap = true;
+      const paint = (g, W, H) => { const s = g.createLinearGradient(0, 0, W, 0); s.addColorStop(0, '#0a1c56'); s.addColorStop(0.5, '#1f63d6'); s.addColorStop(1, '#0a1c56'); g.fillStyle = s; g.fillRect(0, 0, W, H); for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect((i * 389) % W, (i * 83) % H, 3 + (i % 3), 3 + (i % 3)); } g.fillStyle = '#ffd35a'; g.fillRect(0, H - 16, W, 16); text(g, SIGN[0], W / 2, H * 0.44, H * 0.5, '#ffd35a', 900); text(g, 'בניצוח מרדכי', W / 2, H * 0.8, H * 0.19, '#ffffff', 800); };
+      for (const [w, x, z, ry] of [[3.42, 1.31, -2.2, Math.PI / 2], [6, -1.31, 0.7, -Math.PI / 2]]) { const t = plane(w, 1.42, canvasTex(w > 4 ? 1024 : 512, Math.round(((w > 4 ? 1024 : 512) * 1.42) / w), paint), { r: 0.45, e: 0.12 }); t.position.set(x, 1.83, z); t.rotation.y = ry; o.add(t); }
+    }
     for (const [w, h, x, y, z, ry, big] of [[1.9, 0.46, 0, 2.72, -6.03, Math.PI, 1], [2.6, 0.5, 1.3, 2.62, -2.2, Math.PI / 2, 0], [2.6, 0.5, -1.3, 2.62, -2.2, -Math.PI / 2, 0], [1.1, 0.5, 0, 2.6, 6.03, 0, 1]]) { const t = plane(w, h, canvasTex(512, Math.round((512 * h) / w), (g, W, H) => { g.fillStyle = '#14181d'; g.fillRect(0, 0, W, H); text(g, (SIGN || [])[1] || '5', W * 0.86, H * 0.54, H * 0.82, '#ffc928', 900, 'ltr'); text(g, (SIGN || [])[0] || 'מול הים', W * 0.4, H * 0.54, H * (big ? 0.5 : 0.56), '#ffc928', 800); }), { ds: true, e: 0.5 }); t.position.set(x, y, z); t.rotation.y = ry; o.add(t); }
     q.fx = { frame(dt) { if (!q.g.parent || !E.vehicle(vid)) { removeFx(q.fx); DOORS.delete(vid); return; } q.k += clamp(q.want - q.k, -dt * 1.3, dt * 1.3); q.g.visible = q.k > 0.01; for (const w of q.wings) { w.position.z = w.userData.z + w.userData.sd * (0.31 + 0.56 * q.k); w.position.x = 1.31 + 0.07 * Math.min(1, q.k * 4); } } };
     addFx(q.fx);
