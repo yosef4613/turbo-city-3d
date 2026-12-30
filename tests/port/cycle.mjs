@@ -33,12 +33,12 @@ try {
         for (const u of S.units) for (const b of u.boxes) {
           if (!b.hist.includes('sts')) continue;
           let x = u.x, z = u.z;
-          if (u.wagon) { const q = P.rail.wagonPos(u.wagon - 1); x = q.x; z = q.z; } else if (u.truck) { const t = u.truck; x = t.x; z = t.z; }
+          if (u.wagon) { const q = P.rail.wagonPos(u.wagon - 1); x = q.x; z = q.z; } 
           const c = Math.cos(u.h), s = Math.sin(u.h); if (!u.truck && !u.wagon) { x -= s * b.oz; z += c * b.oz; }
           let k = W.track.get(b.id);
           if (!k) W.track.set(b.id, (k = { num: b.num, ci: b.ci, t0: W.t, log: [], st: '' }));
-          else { const d = Math.hypot(x - k.x, z - k.z); if (d > (u.truck ? 9 : 4.2)) W.jumps.push([b.num, k.st + '←' + u.stage, Math.round(d * 10) / 10, Math.round(W.t)]); }
-          k.x = x; k.z = z;
+          else { const d = Math.hypot(x - k.x, z - k.z), real = !u.truck || !!u.truck.vid; /* משאית מחושבת בלבד — לא מצוירת, ומותר לה להתיישר על המסלול */ if (d > (u.truck ? 9 : 4.2) && real && k.real) W.jumps.push([b.num, k.st + '←' + u.stage, Math.round(d * 10) / 10, Math.round(W.t)]); }
+          k.x = x; k.z = z; k.real = !u.truck || !!u.truck.vid;
           let st = u.stage; if (st === 'truck' && u.truck && u.truck.mode === 'go') st = 'gate';
           if (st !== k.st) { k.st = st; k.log.push(st + '@' + Math.round(W.t - k.t0)); if (!W.first[st]) W.first[st] = { num: b.num, x, z, t: W.t }; }
           if (k.num !== b.num || k.ci !== b.ci) W.jumps.push([b.num, 'הזהות השתנתה']);

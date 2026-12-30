@@ -665,6 +665,8 @@ export function createFarCars({ ctx, root, isSiren }) {
     return B.count() ? B.build() : null;
   }
   function shape(parts) { const g = build(parts); return g ? addGeo(g) : -1; }
+  // גאומטריה שכבר עברה build: נוספת לשכבה, ואפשר להשתמש בה שוב (createStill)
+  const addBuilt = (g) => (g ? addGeo(g) : -1);
 
   function end() {
     if (!bm) return;
@@ -678,7 +680,7 @@ export function createFarCars({ ctx, root, isSiren }) {
     mat.dispose();
   }
   return {
-    begin, cars, end, shape, build, createStill, prepare, release, dispose,
+    begin, cars, end, shape, build, addBuilt, createStill, prepare, release, dispose,
     // תחבורה: מופע של צורה (מטריצה מקומית=עולם) — false כשאין מקום או שאין שכבה
     put: (gid, m, color = WHITE) => put(gid, m, color),
     lowQ: () => low,

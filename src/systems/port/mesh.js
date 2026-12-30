@@ -18,14 +18,14 @@ export const CONT_DECK = { y: 1.16, z: 1.02 };
 /** ציר הזרוע של מלגזת המכולות (stackerBoom) ביחס לגוף */
 export const STACKER_PIVOT = { x: 0, y: 3.0, z: 2.6 };
 
-const C = {
+export const C = {
   white: '#e9ecec', off: '#c9cfd2', grey: '#8d969d', steel: '#6c757c', dark: '#30363c', black: '#17191c', tyre: '#1b1d20', rim: '#b9bfc4', rimY: '#e0b02a',
   glass: '#15212b', glassT: '#3d5666', yellow: '#efb310', yellowD: '#c98f0c', blue: '#1f5fa8', red: '#c3271f', orange: '#e2661a', lamp: '#fff3cf', tail: '#b3141a', amber: '#ff9d14', deck: '#5d656b',
 };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
-// ---------- הבונה: משולשים שטוחים עם צבע והצללה לכל קודקוד ----------
-function mk() {
+// ---------- הבונה: משולשים שטוחים עם צבע והצללה לכל קודקוד (גם ל-life_mesh.js ול-trailer_mesh.js) ----------
+export function mk() {
   const P = [], N = [], K = [], LP = [], LN = [], LK = [];
   const cache = new Map();
   const colOf = (c) => { if (typeof c !== 'string') return c; let v = cache.get(c); if (!v) cache.set(c, (v = new THREE.Color(c))); return v; };
@@ -388,9 +388,9 @@ export function stackerBoom() {
 
 // ---------- מספרים ומותגים ----------
 // InstancedMesh אחד: כל מופע — כל הכיתובים של מכולה אחת, מצוירים ישר על הצלעות (שקוף, כמו צבע מותז): מספר, לוגו ושם בשני
-// הצדדים (בקצוות בלבד), מספר ולוגו בדלתות, מספר בחזית, מספר ולוגו בגג. האטלס 1024×1024: רבע — 4 החברות, השאר — מספרים (עד 216).
+// הצדדים (בקצוות בלבד), מספר ולוגו בדלתות, מספר בחזית, מספר ולוגו בגג. האטלס 1024×1024: למעלה — החברות (טורבו וארבע חברות המטען), השאר — מספרים (עד 174).
 const FONT = "'Heebo','Arial Hebrew','Noto Sans Hebrew',Arial,sans-serif";
-const AT = 1024, BRH = 256;
+const AT = 1024, BRH = 384;
 const GRIDS = [[4, 32], [5, 26], [6, 21]]; // [טורים, גובה שורה] — לפי כמה מקומות ביקשו
 const LOGO_SRC = {
   boxline: () => import('../../../quarry/brands/data/hq_boxline.js'),
@@ -399,6 +399,8 @@ const LOGO_SRC = {
   swiftpak: () => import('../../../quarry/brands/data/hq_swiftpak.js'),
 };
 // aK לכל קודקוד: [סוג (0 מספר, 1 לוגו, 2 שם), הקצה (±1 × חצי האורך), y של ציר ההגדלה]. position.z — היחסי לקצה
+// הסדר של OWNERS (plan.js): טורבו, ואז חברות המטען
+let BRANDS = null; // נבנה ב-createNumbers (ייבוא מעגלי עם ships_atlas.js)
 function numbersGeo() {
   const P = [], N = [], U = [], A = [], UV = [[0, 0], [1, 0], [1, 1], [0, 1]];
   const quad = (v, n, kind, end, py = 0) => { for (const i of [0, 1, 2, 0, 2, 3]) { P.push(...v[i]); N.push(...n); U.push(...UV[i]); A.push(kind, end, py); } };
@@ -425,6 +427,7 @@ function numbersGeo() {
  * brandIdx < 0 — בלי מותג. בפריים: begin, ‏put(המטריצה של המכולה, len, slot) לכל מכולה קרובה, end.
  */
 export function createNumbers(max = 96) {
+  BRANDS = BRANDS || [{ id: 'turbo', he: 'טורבו מטענים', en: 'TURBO', c: '#1b2a3a' }, ...CARGO_BRANDS];
   const [cols, rowH] = GRIDS.find(([c, h]) => c * Math.floor((AT - BRH) / h) >= max) || GRIDS[GRIDS.length - 1];
   const cap = cols * Math.floor((AT - BRH) / rowH), cw = Math.floor(AT / cols);
   const cv = document.createElement('canvas'); cv.width = cv.height = AT;
@@ -436,18 +439,22 @@ export function createNumbers(max = 96) {
   wipe(0, 0, AT, AT);
   // חברה i: תא 512×128 — ריבוע הלוגו 128, והשם 384
   function paintBrand(i, img = null) {
-    const b = CARGO_BRANDS[i], x = (i % 2) * 512, y = Math.floor(i / 2) * 128;
+    const b = BRANDS[i], x = (i % 2) * 512, y = Math.floor(i / 2) * 128;
     wipe(x, y, 512, 128);
-    g.fillStyle = '#ffffff'; g.fillRect(x + 5, y + 5, 118, 118);
+    if (i) { g.fillStyle = '#ffffff'; g.fillRect(x + 5, y + 5, 118, 118); }
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'ltr';
-    if (img) { const k = Math.min(106 / img.w, 106 / img.h), w = img.w * k, h = img.h * k; g.drawImage(img.bmp, x + 64 - w / 2, y + 64 - h / 2, w, h); } else {
+    if (img) { const k = Math.min(106 / img.w, 106 / img.h), w = img.w * k, h = img.h * k; g.drawImage(img.bmp, x + 64 - w / 2, y + 64 - h / 2, w, h); } else if (!i) { // הסמל של טורבו: עיגול כהה, טבעת צהובה ו-T נטויה עם פסי מהירות
+      const X = x + 64, Y = y + 64; g.fillStyle = b.c; g.beginPath(); g.arc(X, Y, 59, 0, 7); g.fill(); g.strokeStyle = '#f5b700'; g.lineWidth = 7; g.beginPath(); g.arc(X, Y, 53, 0, 7); g.stroke();
+      g.fillStyle = '#ffffff'; g.beginPath(); for (const [a, c] of [[-22, -30], [36, -30], [32, -14], [15, -14], [4, 34], [-14, 34], [-3, -14], [-26, -14]]) g.lineTo(X + a, Y + c); g.fill();
+      g.fillStyle = '#f5b700'; for (let k = 0; k < 3; k++) g.fillRect(X - 38 + k * 3, Y - 4 + k * 13, 20 - k * 3, 6);
+    } else {
       g.fillStyle = b.c; g.fillRect(x + 13, y + 13, 102, 102); g.fillStyle = '#ffffff'; g.font = `900 84px ${FONT}`; g.fillText(b.en[0], x + 64, y + 70);
     }
     g.fillStyle = '#ffffff';
     g.font = `900 76px ${FONT}`; g.fillText(b.en, x + 320, y + 48, 366);
     g.font = `800 36px ${FONT}`; g.direction = 'rtl'; g.fillText(b.he, x + 320, y + 104, 366); g.direction = 'ltr';
   }
-  CARGO_BRANDS.forEach((_, i) => paintBrand(i));
+  BRANDS.forEach((_, i) => paintBrand(i));
 
   const U = { uNight: { value: 0 } };
   const mat = new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
@@ -490,7 +497,7 @@ export function createNumbers(max = 96) {
     _c.set(hex);
     const dark = _c.r * 0.2126 + _c.g * 0.7152 + _c.b * 0.0722 > 0.4; // מכולה בהירה — דיו כהה
     const s = slots[i] || (slots[i] = { text: null, bi: 0, ink: [1, 1, 1], u: 0, v: 0 });
-    s.bi = brandIdx < 0 ? -1 : brandIdx % CARGO_BRANDS.length;
+    s.bi = brandIdx < 0 ? -1 : brandIdx % BRANDS.length;
     s.ink[0] = dark ? 0.018 : 1; s.ink[1] = dark ? 0.024 : 1; s.ink[2] = dark ? 0.034 : 1;
     if (s.text === text) return true;
     s.text = text;
@@ -508,7 +515,7 @@ export function createNumbers(max = 96) {
     if (logos) return; logos = 1;
     import('../traffic/airport/logo_decode.js').then(({ decodeLogo, queue }) => Promise.all(CARGO_BRANDS.map((b, i) => queue(() => LOGO_SRC[b.id]().then((m) => {
       const d = m.default || {};
-      return d.logo ? decodeLogo(d.logo, 'trim', 256).then((r) => paintBrand(i, r)) : null;
+      return d.logo ? decodeLogo(d.logo, 'trim', 256).then((r) => paintBrand(i + 1, r)) : null;
     }), 400)))).then(() => { logos = 2; dirty = true; }).catch(() => { logos = 3; });
   }
   return {

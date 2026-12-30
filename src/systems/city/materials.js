@@ -717,12 +717,14 @@ else if (fKind == 5.0 || fKind == 8.0) {
     rough = 0.6; metal = 0.3;
     if (ex > 0.5) {
       base *= 1.0 - 0.26 * cFr;
+      base = mix(base, vec3(0.20, 0.085, 0.035), 0.55 * smoothstep(0.52, 0.74, dirt) * (exp(-max(f.y, 0.0) * 3.2) + 0.35 * cFr)); // חלודה בקורה התחתונה ובמסגרת
       float cu = abs(f.x - 4.0);
       if (cDoor > 0.5) {
         base *= 1.0 - 0.55 * (1.0 - smoothstep(0.05, 0.05 + cAx * 2.0, cu)) - 0.12 * (1.0 - cFr) * step(0.5, fract(f.y * 1.35)); // המישק בין הדלתות, ופח אופקי
-        float cb = 1.0 - smoothstep(0.09, 0.09 + cAx * 2.0, min(abs(cu - 0.95), abs(cu - 2.8)));
-        float ch = (1.0 - smoothstep(0.045, 0.045 + cAy * 2.0, abs(f.y - 1.05))) * step(0.95, cu) * step(cu, 2.8);
-        base = mix(base, vec3(0.42, 0.43, 0.44), max(cb, ch) * 0.85 * step(0.08, f.y));
+        float cb = 1.0 - smoothstep(0.06, 0.06 + cAx * 1.6, min(abs(cu - 0.95), abs(cu - 2.8)));
+        float ch = (1.0 - smoothstep(0.045, 0.045 + cAy * 2.0, abs(f.y - 1.05))) * (step(0.95, cu) * step(cu, 1.5) + step(2.25, cu) * step(cu, 2.8)); // ידית קצרה לכל מוט
+        float cg = (1.0 - smoothstep(0.13, 0.13 + cAx, abs(cu - 3.55))) * step(abs(fract(f.y * 1.55) - 0.5), 0.13); // צירים
+        base = mix(base, vec3(0.40, 0.41, 0.42), max(max(cb, ch) * 0.62, cg * 0.75) * step(0.08, f.y));
       } else if (ex > 20.0) {
         // מספר המכולה: שתי שורות קטנות של תווים ליד הפינה העליונה, ומתחת לרכה — פס לכלוך
         vec2 cq = vec2((f.x - (ex - 9.0)) / 0.62, (f.y - 1.86) / 0.2); vec2 ci = floor(cq);

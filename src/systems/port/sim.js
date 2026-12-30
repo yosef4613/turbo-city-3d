@@ -2,7 +2,7 @@
 // סיפון האונייה ← עגורן רציף ← גורר ← מנוף חצר ← ערימה ← מנוף חצר ← גורר ← עגורן הרכבת ← קרון, או ← משאית כביש ← העיר.
 // בלי THREE ובלי ציור (view.js). רצה תמיד; רחוק מהשחקן — בצעדים גדולים יותר (index.js). דטרמיניסטית (rng מבחוץ).
 import {
-  LEN40, LEN20, BOX_H, COLORS, OWNERS, ROWS, BAYS, TIERS, bayZ, RTG, RTG_ZONE, LANE_STOP, LANE_PASS, LANE_IN, LANE_OUT,
+  LEN40, LEN20, BOX_H, COLORS, OWNERS, OWN_CI, WHITE_CI, typeFor, shapeOf, ROWS, BAYS, TIERS, bayZ, RTG, RTG_ZONE, LANE_STOP, LANE_PASS, LANE_IN, LANE_OUT,
   RAIL_LANE, RAIL_BUF, RAIL_H, loopRoute, railRoute, at, nearS, CROSS,
 } from './plan.js';
 
@@ -37,15 +37,16 @@ export function createPortSim(opts) {
   function makeBox(len) {
     const id = nextId++;
     const serial = String(100000 + Math.floor(rnd() * 899999));
-    const own = Math.floor(rnd() * OWNERS.length);
+    const own = Math.floor(rnd() * OWNERS.length), c = rnd(), ty = typeFor(id, len); // סוג: רגילה / קירור / גג פתוח / מכל
     S.stats.made++;
-    return { id, num: OWNERS[own] + ' ' + serial + ' ' + (id * 7) % 10, own, ci: Math.floor(rnd() * COLORS.length), len, oz: 0, hist: [], u: null };
+    return { id, num: OWNERS[own] + ' ' + serial + ' ' + (id * 7) % 10, own, ci: ty === 'reefer' ? WHITE_CI : c < 0.55 ? OWN_CI[own] : Math.floor(((c - 0.55) / 0.45) * (COLORS.length - 1)), ty, sk: shapeOf(ty, len), len, oz: 0, hist: [], u: null };
   }
   // יחידה: מכולת 40 אחת, או שתי מכולות 20 שנעות יחד (twin), או 20 אחת
   function makeUnit(kind) {
     const u = { boxes: [], x: 0, y: 0, z: 0, h: 0, held: null, stage: '', dest: kind === '40' ? 'rail' : 'road', busy: false, t: S.t };
     if (kind === '40') u.boxes.push(makeBox(LEN40));
     else { for (const sd of [-1, 1]) { const b = makeBox(LEN20); b.oz = sd * (LEN20 / 2 + 0.035); u.boxes.push(b); } }
+    if (kind === '40' && (Math.imul(u.boxes[0].id, 40503) >>> 4) % 100 < 28) u.dest = 'road'; // כרבע מה-40 יוצאות על ראש תורן, והשאר ברכבת
     for (const b of u.boxes) b.u = u;
     S.units.add(u);
     return u;
@@ -91,12 +92,12 @@ export function createPortSim(opts) {
     return best;
   }
   // המכולה הבאה ליציאה: רק מראש ערימה (הקומה הראשונה נשארת), החדשה ביותר קודם — כך רואים את אותה מכולה ממשיכה בדרך
-  function pickOut(dest, zone, maxZ = 1e9) {
+  function pickOut(dest, zone, maxZ = 1e9, big = null) {
     let best = null, bt = -1;
     for (let b = zone[0]; b <= zone[1]; b++) for (const c of S.cells[b]) {
       if (c.us.length < 2 || c.lock || c.rsv || c.z > maxZ) continue;
       const u = c.us[c.us.length - 1];
-      if (u.busy || u.dest !== dest) continue;
+      if (u.busy || u.dest !== dest || (big !== null && (u.boxes[0].len > 9) !== big)) continue;
       if (S.t - u.t < 4 && S.t > 60) continue;
       const sc = u.t + (u.tq ? 1e5 : 0); // מה שירד מהאונייה — קודם
       if (sc > bt) { bt = sc; best = u; }
@@ -358,10 +359,10 @@ export function createPortSim(opts) {
     }
   }
   // משאית כביש שעומדת בנתיב היציאה (road.js): מקבלת מכולת 20 אחת. truck: { x, z, h, y, ready(), got(u) }
-  function requestRoad() { // בוחרים מראש את המפרץ שבו המשאית תעצור → { z, load(truck) }
+  function requestRoad(kind = '20', maxZ = 1e9) { // בוחרים מראש את המפרץ שבו המשאית תעצור → { z, load(truck) }
     for (const cr of byLoad()) {
       if (cr.manual && !cr.open) continue;
-      const src = pickOut('road', cr.zone);
+      const src = pickOut('road', cr.zone, maxZ, kind === '40') || (kind === '40' ? pickOut('rail', cr.zone, maxZ, true) : null); // אין 40 לכביש — גם אחת שממתינה לרכבת
       if (!src) continue;
       const cell = src.cell;
       cell.lock = true; src.busy = true;
@@ -388,10 +389,10 @@ export function createPortSim(opts) {
     return null;
   }
   // רחוק מהשחקן: מכולת 20 מראש ערימה, בלי מנוף (או חדשה, כשהערימה נמוכה)
-  function takeNow() {
+  function takeNow(kind = '20') {
     let u = null;
-    for (const cr of rtg) { if (cr.manual) continue; const src = pickOut('road', cr.zone); if (!src) continue; if (src.boxes.length < 2) { src.cell.us.pop(); src.cell = null; src.boxes[0].oz = 0; u = src; } else u = split(src, 0); break; }
-    if (!u) { u = makeUnit('20'); u.boxes.length = 1; u.boxes[0].oz = 0; }
+    for (const cr of rtg) { if (cr.manual) continue; const src = pickOut('road', cr.zone, 1e9, kind === '40'); if (!src) continue; if (src.boxes.length < 2) { src.cell.us.pop(); src.cell = null; src.boxes[0].oz = 0; u = src; } else u = split(src, 0); break; }
+    if (!u) { u = makeUnit(kind); u.boxes.length = 1; u.boxes[0].oz = 0; }
     u.busy = true; stage(u, 'truck'); S.stats.road++;
     return u;
   }

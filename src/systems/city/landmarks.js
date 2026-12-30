@@ -514,12 +514,13 @@ export function* buildLandmarksSteps(world, env) {
       const ux = (B[0] - A[0]) / Lx, uz = (B[1] - A[1]) / Lx, vx = (D[0] - A[0]) / Lz, vz = (D[1] - A[1]) / Lz;
       const nL = Math.max(1, Math.floor(Lx / 12.5)), nW = Math.max(1, Math.floor(Lz / 2.6));
       const tiers = Math.max(1, Math.min(4, Math.round((b.h || 5.2) / 2.6)));
-      const r = rngOf(b.id * 17);
+      const r = rngOf(b.id * 17), hs = new Int8Array(nL * nW), lay = Math.sign(-uz * vx + ux * vz) || 1; // hs — גובה כל טור: פאות שנוגעות במכולה שכנה לא נבנות
       for (let i = 0; i < nL; i++) for (let j = 0; j < nW; j++) {
         const hgt = Math.max(1, tiers - (r() < 0.3 ? 1 : 0) - (r() < 0.12 ? 1 : 0));
+        hs[i * nW + j] = hgt;
         for (let k = 0; k < hgt; k++) {
           const px = A[0] + ux * (6.25 + i * 12.5) * (Lx / (nL * 12.5)) + vx * (1.3 + j * 2.6), pz = A[1] + uz * (6.25 + i * 12.5) * (Lx / (nL * 12.5)) + vz * (1.3 + j * 2.6);
-          list.push({ x: px, z: pz, y: env.H(px, pz) + 0.05 + k * 2.6, ang: Math.atan2(uz, ux), c: C[Math.floor(r() * C.length)], side: nW > 1 && j > 0 && j < nW - 1 ? 0 : j === 0 ? -1 : 1 });
+          list.push({ x: px, z: pz, y: env.H(px, pz) + 0.05 + k * 2.6, ang: Math.atan2(uz, ux), c: C[Math.floor(r() * C.length)], side: nW > 1 && j > 0 && j < nW - 1 ? 0 : j === 0 ? -1 : 1, hide: () => { const at = (q) => q >= 0 && q < nW && hs[i * nW + q] > k; return (at(j - lay) ? 1 : 0) | (at(j + lay) ? 4 : 0) | (k < hgt - 1 ? 16 : 0); } });
         }
       }
       let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -532,7 +533,7 @@ export function* buildLandmarksSteps(world, env) {
     const art = CARGO.map(([n, hex]) => board.cell(512, 96, (c, W, H) => cargoArt(c, W, H, n, hex, FONT), 512));
     list.forEach((o, i) => {
       const n = (Math.imul(i + 11, 2654435761) >>> 0) % 1000;
-      containerBox(env.geo(o.x, o.z, 'walls'), o.x, o.y, o.z, o.ang, col(o.c), n);
+      containerBox(env.geo(o.x, o.z, 'walls'), o.x, o.y, o.z, o.ang, col(o.c), n, o.hide());
       if (!o.side || n % 5) return;
       const s = o.side, nx = -Math.sin(o.ang) * s, nz = Math.cos(o.ang) * s, d = CONT.W / 2 + 0.03;
       board.add(art[(n / 5 | 0) % art.length], new THREE.PlaneGeometry(6.4, 1.2), o.x + nx * d, o.y + 1.36, o.z + nz * d, Math.atan2(nx, nz), [0.02, 0.12]);
@@ -587,6 +588,31 @@ export function* buildLandmarksSteps(world, env) {
     buildPortQuay(world, env, board, anim.cranes);
     done.add('port:' + cranes);
   }
+  // (r7-port) מה שהופך עגורן למכונה: בית מכונות, אלכסונים בצדדים, מדרגות ומעלית על הרגליים האחוריות, מעקות על הזרוע, זרקורים ומספר.
+  // סטטי, כ-380 משולשים לעגורן. P(לאורך הרציף, אל המים, גובה)
+  function craneFit(g, P, ux, uz, nx, nz, y0, H, gauge, c, w, par, no) {
+    const ang = Math.atan2(uz, ux), b0 = gauge / 2, dk = col('#33383C'), st = col('#8C9298'), yl = col('#F5B700'), lamp = [K.LAMP, 0, 3, 0], cool = col('#F4F8FF');
+    const bm = (A, B, t, k = c) => g.beam(A[0], A[1], A[2], B[0], B[1], B[2], t, k, par), bx = (a, b, y, la, lb, h, k, pr = par, o = {}) => { const q = P(a, b, y); g.box(q[0], q[1], q[2], la, lb, h, ang, k, pr, o); };
+    // אלכסונים בשני הצדדים, וברכיים בפינות העליונות (הפתח שבו עוברת המכולה נשאר פנוי)
+    for (const s of [-9, 9]) { bm(P(s, -b0, y0 + 12.4), P(s, b0, y0 + 27), 0.7); bm(P(s, b0, y0 + 27), P(s, -b0, y0 + H - 0.4), 0.7); for (const e of [-b0, b0]) bm(P(s, e, y0 + H - 6.5), P(s * 0.45, e, y0 + H - 0.4), 0.6); }
+    // בית המכונות על הזרוע האחורית: רפפות, דלת ופס צבע
+    bx(0, -b0 - 8.2, y0 + H + 2.15, 8.6, 10, 0.25, dk, par, { bottom: true }); bx(0, -b0 - 8.2, y0 + H + 2.4, 7, 8.4, 3.9, w, [K.LOUVER, 1, 3, 0], { topCol: st, topPar: par }); bx(0, -b0 - 8.2, y0 + H + 5.0, 7.1, 8.5, 0.7, c, par, { noTop: true });
+    // מדרגות בזיגזג על רגל אחת, מעלית על השנייה
+    const n = 6, hh = (H + 1.4) / n, lo = -b0 - 0.4, hi = -b0 + 3.2;
+    for (let i = 0; i < n; i++) {
+      const [f, t] = i % 2 ? [hi, lo] : [lo, hi], ya = y0 + i * hh, yb = ya + hh, a = -10.5;
+      bm(P(a, f, ya + 0.1), P(a, t, yb), 0.5, st); bm(P(a - 0.35, f, ya + 1.1), P(a - 0.35, t, yb + 1.0), 0.09, yl);
+      const q = [[a - 0.5, t - 0.7], [a + 0.9, t - 0.7], [a + 0.9, t + 0.7], [a - 0.5, t + 0.7]].map(([u, v]) => P(u, v, yb)); g.quadAuto(q[0], q[1], q[2], q[3], st, par); g.quadAuto(q[3], q[2], q[1], q[0], dk, par);
+    }
+    bx(10.5, -b0, y0 + 0.2, 1.5, 1.5, H + 1.6, st, par, { topCol: dk }); bx(10.5, -b0, y0 + 9 + no * 6, 1.62, 1.62, 2.4, yl, par, { noTop: true });
+    // מעקות לאורך הזרוע
+    for (const s of [-3.6, 3.6]) { const ya = y0 + H + 2.1; for (const h of [0.55, 1.1]) bm(P(s, -b0 - 3, ya + h), P(s, b0 + 46, ya + h), 0.09, yl); for (let i = 0; i < 6; i++) bx(s, -b0 - 3 + i * 12.8, ya, 0.1, 0.1, 1.1, yl, par, { noTop: true }); }
+    // זרקורים על הקורה הנמוכה, אל הנתיבים
+    for (const s of [-5.5, 5.5]) bx(s, -b0 + 0.7, y0 + 11.2, 1.1, 0.4, 0.4, cool, lamp, { bottom: true });
+    // המספר על בית המכונות: אל החצר, ולשני הצדדים לאורך הרציף
+    const cell = board && board.cell(512, 176, (q, W, h) => { q.fillStyle = '#F1F1EE'; q.fillRect(0, 0, W, h); q.fillStyle = '#1D1F21'; q.direction = 'rtl'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `900 132px ${FONT}`; q.fillText('עגורן ' + no, W / 2, h / 2 + 8); }, 512);
+    if (cell) for (const [a, b, dx, dz] of [[0, -b0 - 12.45, -nx, -nz], [-3.55, -b0 - 8.2, -ux, -uz], [3.55, -b0 - 8.2, ux, uz]]) { const q = P(a, b, y0 + H + 3.75); board.add(cell, new THREE.PlaneGeometry(6.4, 2.2), q[0], q[1], q[2], Math.atan2(dx, dz), [0.12, 0.8]); }
+  }
   function crane(g, x, z, ux, uz, nx, nz, colr, y0) {
     const c = col(colr), w = col('#F1F1EE'), par = [K.PLAIN, 0, 3, 0];
     const gauge = 15, span = 9, H = 42;
@@ -625,6 +651,7 @@ export function* buildLandmarksSteps(world, env) {
     for (const sd of [-1, 1]) { const F = P(sd * 6, 0, y0 + H - 0.6); g.box(F[0], F[1], F[2], 1.6, 0.9, 0.35, Math.atan2(uz, ux), col('#F4F8FF'), [K.LAMP, 0, 3, 0], { bottom: true }); }
     if (env.spots) { env.spots.push([x, z, 70, 0xe8f0ff, 0.6]); const S2 = P(0, gauge / 2 + 14, 0); env.spots.push([S2[0], S2[2], 60, 0xe8f0ff, 0.6]); }
     for (let s = -10; s < 46; s += 8) { const L = P(0, gauge / 2 + s, y0 + H + 0.2); g.box(L[0], L[1], L[2], 0.9, 0.5, 0.25, Math.atan2(uz, ux), col('#E8F0FF'), [K.LAMP, 0, 3, 0]); }
+    craneFit(g, P, ux, uz, nx, nz, y0, H, gauge, c, w, par, anim.cranes.length + 1);
     // החלקים הזזים: עגלה על הזרוע, כבלים ותופסן (מונפשים ב-frame) — פריטים ברשת התפאורה המשותפת (env.pull, מחלקה 2)
     const PP = (fn) => { const g2 = new Geo(); fn(g2); const geo = g2.build(); const a = partOf(geo); geo.dispose(); return [a]; };
     const kT = pull.kindOf('crane-trolley', () => PP((g2) => g2.box(0, -1.2, 0, 4.5, 6, 2.4, 0, col('#3A3F44'), [K.PLAIN, 0, 3, 0])));

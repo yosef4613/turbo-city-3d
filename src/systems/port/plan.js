@@ -2,9 +2,20 @@
 // המסמך: docs/v2/r5-port.md
 
 export const LEN40 = 12.19, LEN20 = 6.06, BOX_H = 2.59, BOX_W = 2.44;
-export const COLORS = ['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A', '#F5B700', '#6E1F2B', '#2AA6B8', '#8E979F', '#E9DFC8', '#3E5E8E'];
-// קידומות בעלים אמיתיות למראה ("ACT_OWNERS" במשחק הקודם, part 040) — כאן קידומות בדיוניות של חברות המטען של העיר
+export const COLORS = ['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A', '#F5B700', '#6E1F2B', '#2AA6B8', '#8E979F', '#E9DFC8', '#3E5E8E', '#F1F3F2'];
+// הצבע של כל חברה (אינדקס ב-COLORS), לפי הסדר של OWNERS. מכולת קירור — לבנה (WHITE_CI)
+export const OWN_CI = [4, 9, 3, 2, 0], WHITE_CI = 10;
+// קידומות בעלים אמיתיות למראה ("ACT_OWNERS" במשחק הקודם, part 040) — כאן קידומות בדיוניות של חברות המטען של העיר: טורבו, בוקסליין, קרייטווי, פליקרגו, סוויפטפאק
 export const OWNERS = ['TCBU', 'BXLU', 'CRWU', 'PLCU', 'SWPU'];
+
+// סוגי המכולות (הדגמים — boxes.js): רגילה, קירור, גג פתוח, מכל (20 בלבד). SHAPES — הצורות לפי הסדר [סוג, אורך]
+export const SHAPES = [['dry', LEN40], ['dry', LEN20], ['reefer', LEN40], ['reefer', LEN20], ['open', LEN40], ['open', LEN20], ['tank', LEN20]];
+export const shapeOf = (ty, len) => (ty === 'tank' ? 6 : (ty === 'reefer' ? 2 : ty === 'open' ? 4 : 0) + (len > 9 ? 0 : 1));
+/** הסוג לפי המספר הסידורי (בלי לצרוך אקראיות מהסימולציה) */
+export function typeFor(id, len) {
+  const h = (Math.imul(id, 2654435761) >>> 0) % 100;
+  return len > 9 ? (h < 68 ? 'dry' : h < 88 ? 'reefer' : 'open') : (h < 62 ? 'dry' : h < 75 ? 'reefer' : h < 87 ? 'open' : 'tank');
+}
 
 export const CENTER = { x: 1250, z: 2790 };
 // עגורני הרציף: נתיב עצירה מתחתיהם, ונתיב עוקף
@@ -86,7 +97,17 @@ export function railRoute(term) {
 }
 // משאיות הכביש בתוך הנמל: מרחוב הרציף, מערבה, צפונה בנתיב היציאה של הערימה, ומזרחה בחזרה לרחוב
 export const GATE_IN = { x: 1300, z: 2767.5 }, GATE_OUT = { x: 1300, z: 2597.5 };
-export function truckRoute(inPose, outPose) {
-  return makeRoute([[inPose.x, inPose.z + 9], [inPose.x, GATE_IN.z, 8], [LANE_OUT, GATE_IN.z, 9], [LANE_OUT, GATE_OUT.z, 9], [outPose.x, GATE_OUT.z, 8], [outPose.x, GATE_OUT.z + 14]], 8);
+export function truckRoute(inPose, outPose, r = 9) {
+  return makeRoute([[inPose.x, inPose.z + 9], [inPose.x, GATE_IN.z, r - 1], [LANE_OUT, GATE_IN.z, r], [LANE_OUT, GATE_OUT.z, r], [outPose.x, GATE_OUT.z, r - 1], [outPose.x, GATE_OUT.z + 14]], 8);
 }
 export const CROSS = { x0: 1286, x1: 1314, z: 3033 }; // החצייה של רחוב הרציף
+
+// החצר הדרומית (r7-port): לולאה קצרה מרחוב הרציף — מכליות (עמדת מילוי) ומובילי רכבים (מגרש הרכבים מספינת הרכבים)
+export const SOUTH = { zin: 2974, zout: 2987, x0: 1242, fuel: { x: 1262, z: 2974 }, cars: { x: 1262, z: 2987 } };
+// השערים של המשאיות: ביתן, מחסום ושלט. dir — כיוון הנסיעה על x ‏(‎-1 נכנסים, 1 יוצאים); hw — חצי רוחב הנתיב
+export const GATES = [
+  { id: 'in', x: 1285, z: GATE_IN.z, dir: -1, hw: 3.4 }, { id: 'out', x: 1285, z: GATE_OUT.z, dir: 1, hw: 3.4 },
+  { id: 's_in', x: 1285, z: SOUTH.zin, dir: -1, hw: 3.2 }, { id: 's_out', x: 1285, z: SOUTH.zout, dir: 1, hw: 3.2 },
+];
+// הלולאה הדרומית: נכנסים מערבה ב-zin, פונים שמאלה פעמיים, ויוצאים מזרחה ב-zout
+export function southRoute(i, o) { const S = SOUTH; return makeRoute([[i.x, S.zin + 18], [i.x, S.zin, 7.5], [S.x0, S.zin, 6.2], [S.x0, S.zout, 6.2], [o.x, S.zout, 7.5], [o.x, S.zout + 14]], 7); }

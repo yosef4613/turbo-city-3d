@@ -4,7 +4,7 @@
 //   count — הולכים לכל מכולה שברשימה, F, ודוח ליעקב; וגם שלוש טעויות;  fork — נוהגים במקשים, שיניים, 3 משטחים;
 //   crane — סולם, תא, מקשים בלבד: 3 הרמות אמיתיות (מנוף חצר ועגורן רציף).  ובכל משמרת: ביטול באמצע, סיבוב שני, ושמירה/טעינה.
 // נסיעות ארוכות — הצבה ביעד (teleport). הפנקס נבדק אחרי כל משמרת: אף מכולה לא אבדה, אין נעילות ואין מנוף תקוע.
-// צריך dist בנוי (או TC3D_DIST). שימוש: node tests/port/shifts.mjs [--only haul,count,fork,crane] [--shots <dir>] [--no-shots]
+// צריך dist בנוי (או TC3D_DIST). שימוש: node tests/port/shifts.mjs [--only haul,heavy,count,fork,crane] [--shots <dir>] [--no-shots]
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,7 +14,7 @@ import { serve } from '../../tools/serve.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-const ONLY = arg('--only', 'haul,count,fork,crane').split(',');
+const ONLY = arg('--only', 'haul,heavy,count,fork,crane').split(',');
 const SHOTS = process.argv.includes('--no-shots') ? null : path.resolve(arg('--shots', path.join(os.tmpdir(), 'tc3d_shots', 'shifts')));
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const server = await serve(process.env.TC3D_DIST ? path.resolve(process.env.TC3D_DIST) : path.join(ROOT, 'dist'), 0);
@@ -57,7 +57,7 @@ await ev(() => {
       for (let i = 0; i < 900 && !H.s().kind; i++) {
         H.st(6);
         const el = document.querySelector('.choice.on');
-        if (el && !asked) { asked = [...el.querySelectorAll('button')].map((b) => b.textContent); const k = { haul: 'הובלה', count: 'ספירה', fork: 'מלגזה', crane: 'מנוף' }[kind]; const b = [...el.querySelectorAll('button')].find((q) => q.textContent.includes(k)); if (!b) return 'אין אפשרות: ' + asked.join('|'); b.click(); }
+        if (el && !asked) { asked = [...el.querySelectorAll('button')].map((b) => b.textContent); const k = { haul: 'הובלה', count: 'ספירה', fork: 'מלגזה', crane: 'מנוף', heavy: 'הובלה כבדה' }[kind]; const b = [...el.querySelectorAll('button')].find((q) => q.textContent.includes(k)); if (!b) return 'אין אפשרות: ' + asked.join('|'); b.click(); }
       }
       return H.s().kind === kind ? asked : 'kind ' + H.s().kind;
     },
@@ -80,7 +80,7 @@ await ev(() => {
     },
     // כל הנעילות משתחררות כשהתורים מתרוקנים (המנופים ממשיכים לעבוד)
     locks() { const sim = window.__TC3D_PORT(); let n = 0; for (const r of sim.S.cells) for (const c of r) if (c.lock) n++; return n; },
-    tools: () => A('vehicles').list().filter((v) => v.type === 'micro' && v.driver !== 'ai' && !v.parked || (v.type === 'conttruck' && v.driver !== 'ai')).map((v) => v.type + '/' + v.driver),
+    tools: () => A('vehicles').list().filter((v) => v.type === 'micro' && v.driver !== 'ai' && !v.parked || (/^(conttruck|semi)$/.test(v.type) && v.driver !== 'ai')).map((v) => v.type + '/' + v.driver),
     laneFree: (z) => !H.port().road.some((t) => t.mode === 'port' && Math.abs(t.x - 1241.5) < 6 && t.z > z - 14 && t.z < z + 60),
     wrap,
   };
@@ -110,9 +110,9 @@ const health = async (what) => { const h = await ev(() => ({ h: window.__S.healt
 const paid = async (m0, what) => { const r = await ev(() => ({ m: window.__S.money(), a: window.__S.act(), e: window.__TC3D.events(200).filter((e) => e.type === 'mission:completed').map((e) => e.payload.id).pop() })); ok(!r.a && r.m > m0 && r.e === 'job:port', `${what}: הושלמה ושולמה`, `₪${r.m - m0}`); };
 
 // ---------- הובלה ----------
-async function haul(round) {
+async function haul(round, kind = 'haul') {
   const m0 = await ev(() => window.__S.money());
-  const b = await ev(() => window.__S.begin('haul'));
+  const b = await ev((k) => window.__S.begin(k), kind);
   ok(Array.isArray(b), 'הובלה: יעקב שואל איזו משמרת, ובוחרים', JSON.stringify(b));
   const a = await ev(async () => {
     const H = window.__S, V = H.A('vehicles'), P = H.A('player'), out = {};
@@ -126,7 +126,7 @@ async function haul(round) {
     H.st(60);
     return out;
   });
-  ok(a.in && a.type === 'conttruck' && a.s.num, 'עולים (E) על משאית המכולות; ההזמנה היא מכולה מהערימה', `${a.s.num} → ${a.s.dest}`);
+  ok(a.in && a.type === (kind === 'heavy' ? 'semi' : 'conttruck') && a.s.num, 'עולים (E) על משאית המכולות; ההזמנה היא מכולה מהערימה', `${a.s.num} → ${a.s.dest}`);
   if (round === 1) await shot('haul_1_truck');
   const l = await ev(() => {
     const H = window.__S, V = H.A('vehicles'), s = H.s(), q = s.stop, sim = window.__TC3D_PORT(), out = {};
@@ -163,6 +163,10 @@ async function haul(round) {
   await paid(m0, 'הובלה, סיבוב ' + round);
   const h = await health('הובלה');
   ok(!h.t.length, 'בלי משאית יתומה', JSON.stringify(h.t));
+}
+if (ONLY.includes('heavy')) { // ראש תורן, נגרר ומכולת 40 — מדרגה 4
+  const r = await ev(() => { let r = 1; for (let i = 0; i < 60 && r < 4; i++) r = window.__S.rank(900); return r; }); ok(r >= 4, 'דרגה 4 פותחת הובלה כבדה', r);
+  await haul(3, 'heavy');
 }
 if (ONLY.includes('haul')) {
   await haul(1);
@@ -270,7 +274,8 @@ if (ONLY.includes('fork')) {
     const b = await ev(() => { const H = window.__S, r = H.begin('fork'), P = H.A('player'), s = H.s(); if (!Array.isArray(r)) return r; P.teleport(s.x - 6, s.z + 3, 0); H.st(5); H.walk(s.x - 1.2, s.z + 1.5, 0.9, 10); H.tap('use'); H.until(() => H.s().inside, 12); H.st(130); return { in: H.s().inside, obj: H.act().objective }; });
     ok(b && b.in, `מלגזה, סיבוב ${round}: עולים עליה ב-E`, JSON.stringify(b));
     if (round === 1) await shot('fork_1_seat');
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) { // מדרגה 4 — ארבעה משטחים
+      if (!(await ev(() => !!(window.__S.act() && window.__S.s().next)))) break;
       const r = await ev(() => {
         const H = window.__S, q = H.s().next, fx = Math.sin(q.h), fz = -Math.cos(q.h);
         const a = H.go(q.x - fx * 10, q.z - fz * 10), b = H.line(q.x, q.z, q.h, 1.86); H.st(6);
@@ -366,7 +371,7 @@ H.climb = () => { for (let k = 0; k < 4 && H.s().sub !== 'cab'; k++) { const L =
   }
   const a = await ev(() => {
     const H = window.__S, sim = window.__TC3D_PORT(), out = {}; window.__TC3D_SHIFT.force = 'rtg'; H.begin('crane'); H.ck = 'rtg';
-    out.up = H.climb(); H.lift(200, true); H.keys({ boost: 1 }); H.st(40); H.keys({});
+    out.up = H.climb(); if (!H.s().cargo) H.lift(200, true); H.keys({ boost: 1 }); H.st(40); H.keys({});
     const s = H.s(), c = sim.rtg[s.k]; out.num = s.cargo;
     H.A('missions').abort(); H.st(10); out.man = c.manual; out.done = H.until(() => !c.cargo, 90); out.stage = sim.find(out.num) && sim.find(out.num).u.stage; H.st(1200); out.moves = c.moves; return out;
   });
