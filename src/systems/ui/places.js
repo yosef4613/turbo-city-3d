@@ -31,7 +31,7 @@ export function createPlaces(U, env) {
     if (!safe('economy', 'unlocked', 'garage')) return null;
     const poi = safe('world', 'poi', GARAGE_POI);
     return {
-      id: 'garage', name: 'המוסך של טורבו', sub: 'תיקון, שדרוגים, צבע ורכבים',
+      id: 'garage', name: 'המוסך של טורבו', sub: 'תיקון, שדרוגים, צבע והרכבים שלי',
       x: poi ? poi.x : null, z: poi ? poi.z : null, r: (poi && poi.radius) || 40,
       open: () => env.phone.open('garage'),
       app: ['garage'],

@@ -3,6 +3,7 @@
 // המפה נבנית מ-world.data() (mapdata.js) וה-GPS — ngraph.path על world.roads (gps.js).
 // רק המערכת הזו נוגעת ב-DOM של ה-HUD. מקשים: P/Tab טלפון · M מפה · Esc הפסקה (core) · בתוך חלון: חצים, Enter, Backspace.
 // עזרה (help/): שורת מקשים קבועה לפי המצב · F1 — כל המקשים וההוראות (עוצר את המשחק) · כרטיס הוראות בתחילת משימה · J — הכרטיס שוב.
+import { carPic } from './apps/garage.js';
 import './ui.css';
 import { h, readTokens, clamp } from './dom.js';
 import { buildMap, POI_STYLE } from './mapdata.js';
@@ -720,6 +721,8 @@ export default function create() {
     /** המקומות שברשימה "לאן נוסעים?" (לבדיקות ולמערכות אחרות) — כמו שנבנו בפתיחת המפה האחרונה */
     places() { return fullmap ? fullmap.places().map((r) => ({ id: r.id, group: r.group, src: r.src, ref: r.ref, name: r.name, cat: r.cat.slice(), mine: r.mine, shut: r.shut, x: r.x, z: r.z })) : []; },
     isOpen,
+    /** הציור של רכב למסך קנייה: carPic(רכב מהקטלוג, i) → art */
+    carPic: (v, i) => { const [kind, o] = carPic(v, i); return { kind, ...o }; },
     choice(id, question, options, o) { if (menus) showChoice(id, question, options, o); },
     // סגירת חלון בחירה לפי id (missions — כשההצעה פגה). בלי id — כל חלון פתוח. גם בחירה שמחכה בתור
     // הנחיה קבועה וגדולה (במרכז למטה) עם מקשים: { keys:['F'], text, sub, small? } · null — מסתירה (r9-home: דלת הבית).

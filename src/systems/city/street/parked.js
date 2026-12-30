@@ -9,6 +9,7 @@ import { ROAD_LIFT } from '../roads.js';
 import { BAY_L, BAY_W } from '../../../shared/parking.js';
 import { DRIVE } from '../../../shared/villa_cars.js';
 import { CARS } from './parked_data.js';
+import { LINEUPS } from '../../../shared/dealer.js';
 import { HI, carPart, showPart } from './parked_kinds.js';
 
 export const CLS_CAR = 7;
@@ -114,12 +115,21 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
   });
   st.slots = slots.length;
   // רכבי התצוגה שמאחורי חלונות הראווה (landmarks.js: vitrine) — תפאורה בלבד: לא נפגעים ולא נכנסים אליהם
+  // day — תצוגה שמתחלפת כל יום (סוכנות הרכב): רק של היום מוצגת. lot — עומד בחוץ למכירה: הדגם של הרחוב, באור היום ועם צל
+  const daily = [];
   for (const s of env.showCars || []) {
+    if (s.lot) {
+      const c = CARS[s.type], k = kindOf('parked:' + s.type, () => carPart(s.type, true, P)), Y = (u, w) => env.H(s.x + Math.sin(s.h) * u + Math.cos(s.h) * w, s.z - Math.cos(s.h) * u + Math.sin(s.h) * w);
+      if (set.lod[k] == null) set.setLod(k, kindOf('parked-far:' + s.type, () => carPart(s.type, false, P)), HI.has(s.type) ? 26 : 42);
+      if (c) set.add(k, basis(s.x, s.y, s.z, Math.sin(s.h), (Y(1.4, 0) - Y(-1.4, 0)) / 2.8, -Math.cos(s.h), (Y(0, 0.8) - Y(0, -0.8)) / 1.6), col(s.hex), CLS_CAR, true);
+      continue;
+    }
     const id = s.type + s.hex, k = kindOf('show:' + id, () => showPart(s.type, s.hex, true, P));
     if (set.lod[k] == null) set.setLod(k, kindOf('show-far:' + id, () => showPart(s.type, s.hex, false, P)), 30);
-    set.add(k, basis(s.x, s.y, s.z, Math.sin(s.h), 0, -Math.cos(s.h), 0), null, CLS_CAR, false);
+    const it = set.add(k, basis(s.x, s.y, s.z, Math.sin(s.h), 0, -Math.cos(s.h), 0), null, CLS_CAR, false);
+    if (s.day != null) daily.push([s.day, it]);
   }
-  return { slots, st, ...runtime(slots, set, env) };
+  return { slots, st, ...runtime(slots, set, env, daily) };
 }
 
 // בסיס מקומי: קדימה (−z מקומי) בכיוון fx,fz עם שיפוע dy, ימינה (+x) עם הטיה rl
@@ -132,7 +142,7 @@ function basis(x, y, z, fx, dy, fz, rl) {
 
 const REFILL = 215;     // מעבר לטווח הציור (high ‏200, ‏low ‏130) — רק שם מכונית מופיעה או נעלמת
 const FOOT = 1.15, MAX_LIVE = 6;
-function runtime(slots, set) {
+function runtime(slots, set, env, daily = []) {
   const G = 48, grid = new Map(), live = [];
   slots.forEach((s) => { const k = Math.floor(s.x / G) * 4096 + Math.floor(s.z / G), l = grid.get(k); if (l) l.push(s); else grid.set(k, [s]); });
   let cur = 0, tick = 0, inited = false;
@@ -168,8 +178,9 @@ function runtime(slots, set) {
   }
   let want = null;
   // נקרא כל 2 צעדי סימולציה (city update)
-  function step({ V, vlist, pos, foot, hour }) {
+  function step({ V, vlist, pos, foot, hour, day }) {
     tick++;
+    if (day != null) setDay(day);
     if (!slots.length || !pos) return;
     if (!inited) { inited = true; for (const s of slots) show(s, s.r < fillAt(s.d, hour)); }
     // שעות: כמה מקומות בכל צעד, רק רחוק מהשחקן
@@ -220,8 +231,13 @@ function runtime(slots, set) {
       }
     }
   }
+  let shown = -1;
+  const setDay = (day) => { const n = ((Math.floor(day) || 0) % LINEUPS + LINEUPS) % LINEUPS; if (n === shown) return; shown = n; for (const [d, it] of daily) set.setOff(it, d !== n); };
+  setDay(1);
   return {
     step,
+    /** התצוגה באולם של סוכנות הרכב לפי היום במשחק */
+    setDay,
     // (r4-gfx-inside1) מול דלת שנכנסים בה בהליכה לא חונים: P — נקודות {x, z} על המעבר, r — המרחק מצד הרכב. מחזיר כמה מקומות בוטלו
     keepClear(P, r = 1.1) {
       let n = 0;

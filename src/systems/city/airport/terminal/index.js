@@ -420,7 +420,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     add('rental', P.counters.rental.x, P.counters.rental.z + 1.6, 3.6, 'השכרת רכב · מוניות', () => ({
       title: 'השכרת רכב · מוניות', opts: [
         { label: `להזמין מונית לעיר (פתיחה ₪${TAXI_BASE} + מונה)`, run: () => toast('המונית מחכה בתחנת המוניות, מול היציאה', 'car', 4200) },
-        { label: 'לשאול על השכרת רכב', run: () => toast('את הרכבים קונים ומשדרגים במוסך — בטלפון (P), אפליקציית המוסך', 'car', 4500) },
+        { label: 'לשאול על השכרת רכב', run: () => toast('רכבים קונים בסוכנות הרכב, בשדרות הנהר. היא מסומנת במפה', 'car', 4500) },
       ],
     }));
     add('atm', 122.5, 2.6, 1.8, 'כספומט — יתרה', () => { toast(`היתרה שלך: ₪${money()}`, 'coin'); return null; });
@@ -469,7 +469,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     ] }));
     L1('arr-rental', A.rental.x, A.rental.z + 1.8, 3.0, 'השכרת רכב · מוניות', () => ({ title: 'השכרת רכב · מוניות', opts: [
       { label: `מונית לעיר (פתיחה ₪${TAXI_BASE} + מונה) — לצאת לתחנה`, run: () => exit('taxi', { smooth: true }) },
-      { label: 'לשאול על השכרת רכב', run: () => toast('את הרכבים קונים ומשדרגים במוסך — בטלפון (P), אפליקציית המוסך', 'car', 4500) },
+      { label: 'לשאול על השכרת רכב', run: () => toast('רכבים קונים בסוכנות הרכב, בשדרות הנהר. היא מסומנת במפה', 'car', 4500) },
     ] }));
     L1('arr-atm', 147, 3.4, 1.6, 'כספומט — יתרה', () => { toast(`היתרה שלך: ₪${money()}`, 'coin'); return null; });
     L1('arr-cafe', 105, ZB - 3.2, 3.2, 'קפה הנחיתות — לקנות', () => shopMenu('arrcafe', 'קפה הנחיתות', CAFE.items, true));

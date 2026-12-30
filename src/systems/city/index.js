@@ -1344,7 +1344,7 @@ export default function create() {
     if (!props || !props.parked) return;
     const P = ctx.api('player');
     if (!P || !P.position) return;
-    pkArg.V = V; pkArg.vlist = list; pkArg.hour = ctx.clock.tod;
+    pkArg.V = V; pkArg.vlist = list; pkArg.hour = ctx.clock.tod; pkArg.day = ctx.clock.day;
     pkArg.pos = (P.positionInto && P.positionInto(pkPos)) || P.position();
     pkArg.foot = P.mode ? P.mode() === 'foot' : false;
     props.parked.step(pkArg);

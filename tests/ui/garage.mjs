@@ -173,10 +173,14 @@ try {
   await page.keyboard.press('ArrowRight');
   await step(page, 2);
   ok('→ — חזרה לקודם', (await st(page)).preview?.id === 'hatch');
-  await click(page, 'pv_buy');
+  // (r7-dealer) רכבים קונים בסוכנות: בתצוגה אין "קנה", אלא ניווט לסוכנות, בלי חיוב
+  ok('תצוגת רכב במוסך — בלי "קנה", עם "לסוכנות הרכב"', !(await page.$('.phone-wrap [data-id="pv_buy"]')) && !!(await page.$('.phone-wrap [data-id="pv_dealer"]')));
+  await click(page, 'pv_dealer');
   s = await st(page);
-  const cat = await ev(page, () => window.__TC3D.api('economy').vehicleCatalog().find((v) => v.id === 'hatch'));
-  ok('"קנה" — הכסף ירד במחיר הרכב, הרכב שלך, התצוגה נסגרה', s.money === mv - cat.price && cat.owned && s.preview === null && s.mode === 'garage', JSON.stringify({ money: s.money, mv, price: cat.price, owned: cat.owned, mode: s.mode }));
+  const gps = await ev(page, () => { const T = window.__TC3D, g = T.api('ui').gps(), p = T.api('world').poi('car_dealer'); return !!g && Math.hypot(g.x - p.x, g.z - p.z) < 5; });
+  ok('"לסוכנות הרכב" — מסומנת במפה, הכסף לא ירד, התצוגה נסגרה', gps && s.money === mv && s.preview === null && s.mode === 'garage', JSON.stringify({ gps, money: s.money, mv, mode: s.mode }));
+  ok('השורה "לקנות רכב: סוכנות הרכב" בראש הלשונית', /סוכנות הרכב/.test(await page.textContent('.phone-wrap [data-id="g_dealer"]')));
+  await ev(page, () => { window.__TC3D.api('economy').buyVehicle('hatch'); window.__TC3D.step(3); }); // הקנייה עצמה — tests/city/dealer.mjs
   await shot(page, '1080_garage_cars_owned', 4);
   // רכב שבבעלותך — "הוצא מהמוסך"; Backspace — ביטול (חזרה לרשימה)
   await click(page, 'v_hatch');
@@ -266,9 +270,9 @@ try {
   s = await st(p2);
   ok('720: תצוגת רכב — כרטיס בתוך המסך', s.preview && s.mode === 'preview' && fits(s) && s.spill === 0, JSON.stringify({ pv: s.preview, rect: s.rect, spill: s.spill }));
   await shot(p2, '720_preview_vehicle', 40);
-  await click(p2, 'pv_buy');
+  await click(p2, 'pv_dealer');
   s = await st(p2);
-  ok('720: קנייה — הכסף ירד', s.money === m2 - 2600 && s.preview === null, JSON.stringify({ money: s.money, m2 }));
+  ok('720: ניווט לסוכנות — בלי חיוב', s.money === m2 && s.preview === null, JSON.stringify({ money: s.money, m2 }));
   await click(p2, 'tab_upgrades');
   await click(p2, 'u_grip');
   await shot(p2, '720_preview_upgrade', 30);

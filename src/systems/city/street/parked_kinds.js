@@ -1,6 +1,7 @@
 // (r4-gfx-streets) דגמי המכוניות החונות: נבנים מהחתכים שנאפו מהרכבים האמיתיים (parked_data.js, tools/bake_parked.mjs), כך שהצללית
 // זהה לרכב שמחליף אותם כשפוגעים בהם. קדימה = −z. הגרסה הקרובה (עד 42 מ') — אותו דגם בדיוק של הרכבים בתנועה (רמת הביניים של
 // vehicles/mesh_car.js: קשתות, דלתות, פנסים, חישוקים), והרחוקה — מהחתכים (~70 משולשים). הגוף — K.CARPAINT (צבע המופע), הזכוכית — K.CARGLASS (street/shader.js).
+import { lineup } from '../../../shared/dealer.js';
 import { col } from '../geo.js';
 import { K } from '../materials.js';
 import { Fb } from './furniture_kinds.js';
@@ -165,3 +166,5 @@ export const SHOW = [['sport', '#C8312B'], ['luxury', '#23272C'], ['suv', '#F1F1
 export const RAW = new Map();
 export const CAR_TYPES = Object.keys(CARS);
 export const carPart = (type, near, P) => { let b = null, i = 0; return [P((g) => { b = new Fb(g); if (near === true) model(b, type); else car(b, type, false, near === 'wheels'); b._w(); }, () => b.uv[i++])]; };
+// רכבי התצוגה שבאולם של סוכנות הרכב (shared/dealer.js: חלון הראווה והבמה), ארבע תצוגות. מה שכבר ברשימה של מגה־מוטורס — אותו דגם
+export const SHOW_DEALER = [...new Map([0, 1, 2, 3].flatMap((n) => lineup(n)).filter((s) => s.zone === 'window' || s.zone === 'hero').map((s) => [s.type + s.color, [s.type, s.color]])).values()].filter(([t, c]) => !SHOW.some((q) => q[0] === t && q[1] === c));
