@@ -64,6 +64,11 @@ export default function create() {
     show(s, false);
     mine.push({ vid, slot: s.id });
     ctx.emit('boats:taken', { slot: s.id, vid, type: s.type });
+    // קשורה עם החרטום אל הרציף (כל המרינה): W לא מזיז אותה, אז אומרים מה ללחוץ
+    for (let d = 0.8; d < 6; d += 0.8) {
+      const k = s.L / 2 + d, deck = call('world', 'deckAt', s.x + Math.sin(s.h) * k, s.z - Math.cos(s.h) * k);
+      if (deck != null) { call('ui', 'toast', 'החרטום אל הרציף — S כדי לצאת לאחור', { kind: 'info', icon: 'anchor', ms: 5200 }); break; }
+    }
     return vid;
   }
   function take(x, z, y) {

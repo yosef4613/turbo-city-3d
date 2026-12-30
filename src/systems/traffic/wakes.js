@@ -49,13 +49,19 @@ export function createWakes(root) {
       const gap = Math.max(1.2, L * 0.12, v * 0.7);
       if (v > 0.6 && (!last || Math.hypot(bx - last.x, bz - last.z) > gap)) { s.pts.unshift({ x: bx, z: bz, t: T, w: halfB, v }); if (s.pts.length > NS - 1) s.pts.length = NS - 1; }
     },
-    frame(dt, cam) {
+    // cam — מקום המצלמה; dir — לאן היא מביטה (וקטור, לא חובה): שובל שכולו מאחוריה לא מחושב ולא עולה לכרטיס
+    frame(dt, cam, dir = null) {
       T += dt;
       let n = 0;
       for (const [key, s] of src) {
         if (T - s.seen > 3 && (!s.pts.length || T - s.pts[0].t > 25)) { src.delete(key); continue; }
         if (n >= MAXSRC || !s.pts.length) continue;
         if (cam && Math.abs(s.bx - cam.x) + Math.abs(s.bz - cam.z) > 1800) continue;
+        if (cam && dir) { // r8-fast: כל הנקודות מאחורי המצלמה (עם שוליים לרוחב השובל)
+          const lim = (cam.y - Y) * dir.y - 60; let seen = (s.bx - cam.x) * dir.x + (s.bz - cam.z) * dir.z > lim;
+          for (let i = 0; i < s.pts.length && !seen; i++) seen = (s.pts[i].x - cam.x) * dir.x + (s.pts[i].z - cam.z) * dir.z > lim;
+          if (!seen) continue;
+        }
         const life = 14 + s.b * 0.6;
         // r3-perf3: החרטום + ההיסטוריה בלי מערך חדש בכל פריים (היה [{...}, ...s.pts] לכל מקור, 45 פעמים בשנייה)
         const hd = s.hd || (s.hd = { x: 0, z: 0, t: 0, w: 0, v: 0 });
@@ -84,7 +90,7 @@ export function createWakes(root) {
         }
         n++;
       }
-      geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+      if (n) { geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true; }
       geo.setDrawRange(0, n * (NS - 1) * (ACROSS.length - 1) * 6);
       mesh.visible = n > 0;
       return n;
