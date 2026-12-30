@@ -36,7 +36,7 @@ export function coasterRide({ M, crowd, call }) {
     ready: () => !run(), wait: () => { if (!run()) return 0; const c = T.T[Math.floor(S.s / T.ds) % T.N], e = T.T[Math.floor(STOP / T.ds)]; return ((e - c + T.T[T.N]) % T.T[T.N]) + 1; },
     begin() { mine = true; fin = false; }, go() { R.leave(); }, done: () => fin, end() { mine = false; fin = false; S.dwell = 14; },
     eye(o) { // המושב הקדמי: העין 1.32 מ' מעל המסילה, מביטים קצת קדימה לתוך הפנייה
-      trackAt(T, S.s + 0.05, p); trackAt(T, S.s + 4.5, q); const e = 1.42, b = 0.28; o.x = p.x + p.ux * e - p.tx * -b - p.tx * 0.1; o.y = p.y + p.uy * e + p.ty * b; o.z = p.z + p.uz * e + p.tz * b;
+      trackAt(T, S.s + 0.05, p); trackAt(T, S.s + 4.5, q); const e = 1.56, b = 0.5; o.x = p.x + p.ux * e - p.tx * -b - p.tx * 0.1; o.y = p.y + p.uy * e + p.ty * b; o.z = p.z + p.uz * e + p.tz * b;
       o.fx = p.tx * 0.45 + q.tx * 0.55 - p.ux * 0.07; o.fy = p.ty * 0.45 + q.ty * 0.55 - p.uy * 0.07; o.fz = p.tz * 0.45 + q.tz * 0.55 - p.uz * 0.07; o.ux = p.ux; o.uy = p.uy; o.uz = p.uz; o.fov = 72 + clamp(S.v - 10, 0, 14) * 0.7; o.shake = clamp(S.v - 9, 0, 16) * 0.0011; return o;
     },
     side(o) { trackAt(T, S.s - 5, p); o.x = p.x; o.y = p.y; o.z = p.z; return o; },
@@ -67,10 +67,11 @@ export function wheelRide({ M, wheel }) {
   const R = {
     id: 'wheel', name: 'גלגל הטיילת', what: 'הגלגל הענק', price: 20, near: 500, rush: 1, hint: '70 מטר מעל החוף · סיבוב של דקה וחצי',
     at: { x: W.x + 3, z: W.z, y: F + 2.75, r: 2.6 }, zone: { x0: W.x + 1.5, x1: W.x + 4.6, z0: W.z - 2.8, z1: W.z + 8 }, out: { x: W.x - 3, z: W.z - 1, h: 0, y: F + 2.75 },
-    step(dt) { let rate = SLOW; if (S.cab >= 0) { const d = Math.abs(off(S.cab)); rate = (N / 82) * clamp(0.16 + d * 1.6, 0.16, 1); } wheel.th = (wheel.th + rate * dt) % (N * 1000); if (S.cab >= 0) S.th += rate * dt; },
+    step(dt) { let rate = SLOW; if (S.cab >= 0) { const d = Math.abs(off(S.cab)); rate = (N / 82) * (S.fast ? 2.4 : 1) * clamp(0.16 + d * 1.6, 0.16, 1); } wheel.th = (wheel.th + rate * dt) % (N * 1000); if (S.cab >= 0) S.th += rate * dt; },
     draw() { if (S.cab < 0) { M.hide(k0); return; } cabin(S.cab, pos); M.stand(k0, pos.x, pos.y, pos.z, W.ang); },
     ready: () => lowest()[1] < 0.075, wait: () => 3,
-    begin() { S.cab = lowest()[0]; S.th = 0; wheel.hide = S.cab; }, done: () => S.th >= N - 0.03, end() { S.cab = -1; wheel.hide = -1; },
+    /** בסיפור: כבר ראינו מה שחיפשנו — יורדים מהר יותר */ hurry() { S.fast = true; },
+    begin() { S.cab = lowest()[0]; S.th = 0; S.fast = false; wheel.hide = S.cab; }, done: () => S.th >= N - 0.03, end() { S.cab = -1; wheel.hide = -1; },
     eye(o) { cabin(S.cab, pos); o.x = pos.x + 0.55; o.y = pos.y - 1.48; o.z = pos.z; o.fx = -1; o.fy = -0.1 - 0.12 * Math.max(0, Math.sin(angle(S.cab))); o.fz = 0.12; o.ux = 0; o.uy = 1; o.uz = 0; o.fov = 64; o.shake = 0; return o; },
     side(o) { cabin(S.cab, pos); o.x = pos.x; o.y = pos.y; o.z = pos.z; return o; },
     info: () => ({ cab: S.cab, turned: S.th / N, th: wheel.th, y: S.cab >= 0 ? cabin(S.cab, pos).y : null }), speed: () => 1,

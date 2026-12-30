@@ -36,7 +36,7 @@ const park_ride = {
   interact(M, s, st, E) { if (!park_ride.atRide(s, st, E)) return false; park(E).guest(s.ride); return true; },
   tick(M, s, st, E) {
     if (st.done) return 'done'; const K = park(E); if (!K) return 'done';
-    if (st.on && s.lines && !st.said) { const o = {}, R = K.ride(s.ride); if (R.side(o).y > (s.high || 0)) { st.said = true; E.say(M, { kind: 'scene', lines: s.lines }, () => {}); E.stepChanged(M); } }
+    if (st.on && s.lines && !st.said) { const o = {}, R = K.ride(s.ride); if (R.side(o).y > (s.high || 0)) { st.said = true; E.say(M, { kind: 'scene', lines: s.lines }, () => { if (R.hurry) R.hurry(); }); E.stepChanged(M); } }
     return null;
   },
   target(M, s, st, E) { const K = park(E), R = K && K.ride(s.ride); return R && !st.on ? { x: R.at.x, z: R.at.z, radius: 3, label: R.name } : null; },

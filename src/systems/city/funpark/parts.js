@@ -167,8 +167,9 @@ export function towerRing(g) {
 }
 
 // ---------- נתז וזיקוקים: עצמות שגדלות ומתכווצות ----------
-export function splashFan(g, i) { // מניפת מים: משולשים צרים לכל הכיוונים
-  const n = 26; for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + i, h = 0.55 + ((k * 7 + i * 3) % 10) / 14, r = 0.35 + ((k * 3 + i) % 7) / 9, w = 0.075; const x = Math.cos(a), z = Math.sin(a); const p = [x * 0.15 - z * w, 0, z * 0.15 + x * w], q = [x * 0.15 + z * w, 0, z * 0.15 - x * w], t = [x * r, h, z * r]; g.triAuto(p, q, t, C.foam, [K.PLAIN, 0, 3, 0.25]); g.triAuto(q, p, t, C.foam, [K.PLAIN, 0, 3, 0.25]); g.box(x * r * 1.12, h * 0.96, z * r * 1.12, 0.05, 0.05, 0.05, 0, C.foam, [K.PLAIN, 0, 3, 0.25], { bottom: true }); }
+export function splashFan(g, i) { // נתז: טיפות קטנות בקשתות החוצה (לא במרכז — שם הסירה), ושולי קצף נמוכים
+  const L = [K.PLAIN, 0, 3, 0.25]; for (let k = 0; k < 46; k++) { const a = k * 2.39996 + i, q = ((k * 7 + i * 5) % 11) / 10, r = 0.42 + q * 0.62, h = 0.2 + (((k * 5 + i * 3) % 9) / 9) * 0.8 * (1.1 - q * 0.6), d = 0.016 + ((k + i) % 4) * 0.006; g.box(Math.cos(a) * r, h, Math.sin(a) * r, d * 1.3, d * 1.3, d, a, C.foam, L, { bottom: true }); }
+  for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2, b = a + 0.3, r = 0.62, u = [Math.cos(a) * r, 0, Math.sin(a) * r], v = [Math.cos(b) * r, 0, Math.sin(b) * r], m = (a + b) / 2, t = [Math.cos(m) * 0.92, 0.1 + (k % 3) * 0.05, Math.sin(m) * 0.92]; g.triAuto(u, v, t, C.foam, L); g.triAuto(v, u, t, C.foam, L); }
 }
 export function firework(g, i) { // כדור ניצוצות ברדיוס 1: פסים שיוצאים מהמרכז
   const n = 70, c = ['#8a4a08', '#8a0f0a', '#0a4a8a', '#0f7a1c', '#5a118a', '#7a6a4a'].map((h) => col(h))[i % 6], c2 = mixCol(c, [1, 1, 1], 0.22);

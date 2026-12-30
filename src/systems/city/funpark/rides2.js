@@ -140,7 +140,7 @@ export function chairsRide({ M, crowd, owned }) {
     zone: { x0: A.x - 3, x1: A.x + 3, z0: A.z + 6.4, z1: A.z + 10.2 }, at: { x: A.x, z: A.z + 8.6, y: F }, out: { x: A.x + 3, z: A.z - 9.4, h: 0 },
     step(dt, hold) { c.step(dt, hold); w = c.k > 0 ? 1.12 * ramp(c.k, LEN, 14, 13) : 0; a = (a + w * dt) % (TAU * 100); },
     draw() { if (!on()) { for (let i = 0; i < P.CHAIRS + 2; i++) M.hide(i < 2 ? (i ? kT : kB) : kC + i - 2); return; } M.stand(kB, A.x, F, A.z, 0); M.stand(kT, A.x, F + lift(), A.z, a); for (let i = 0; i < P.CHAIRS; i++) { const o = frame(i); f.tx = T1.x; f.ty = 0; f.tz = T1.z; f.ux = U1.x; f.uy = U1.y; f.uz = U1.z; f.rx = f.ty * f.uz - f.tz * f.uy; f.ry = f.tz * f.ux - f.tx * f.uz; f.rz = f.tx * f.uy - f.ty * f.ux; f.x = o.x; f.y = o.y; f.z = o.z; M.frame(kC + i, f); } },
-    eye(e) { const o = frame(0), d = -P.CHAIR_LEN + 0.95; e.x = o.x + U1.x * d; e.y = o.y + U1.y * d; e.z = o.z + U1.z * d; e.fx = T1.x + B.x * 0.35; e.fy = -0.16; e.fz = T1.z + B.z * 0.35; e.ux = U1.x; e.uy = U1.y; e.uz = U1.z; e.fov = 74; e.shake = 0; return e; },
+    eye(e) { const o = frame(0), d = -P.CHAIR_LEN + 0.95; e.x = o.x + U1.x * d; e.y = o.y + U1.y * d; e.z = o.z + U1.z * d; e.fx = T1.x + B.x * 0.35; e.fy = -0.16; e.fz = T1.z + B.z * 0.35; e.ux = U1.x * 0.45; e.uy = U1.y * 0.45 + 0.55; e.uz = U1.z * 0.45; e.fov = 74; e.shake = 0; return e; }, // הראש מתיישר חצי דרך
     side(o) { o.x = A.x; o.y = F + 5; o.z = A.z; return o; }, info: () => ({ a, w, t: c.t }) };
 }
 export function towerRide({ M, crowd, owned, call }) {

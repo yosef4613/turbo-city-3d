@@ -1,8 +1,8 @@
 {
   "version": 1,
   "note": "תור ההקלטות — לפי סדר חשיבות: פרק 1, השדרן, פרקים 2–6, משימות צד. status: todo / done / skip. מפתח = מזהה השורה בנתונים.",
-  "total": 2311,
-  "byChar": {"zeev": 75, "yosef": 280, "mordechai": 306, "yoni": 216, "rivi": 268, "client": 355, "alon": 32, "shuki": 134, "shmuel": 167, "menashe": 28, "shabtai": 128, "gideon": 37, "nahum": 65, "yaakov": 33, "mayor": 12, "chani": 10, "esti": 13, "malki": 8, "elkana": 9, "ss_fish_gabbai": 14, "ss_fish_eliyahu": 13, "ss_fish_saba": 9, "ss_fish_nissim": 20, "sea_uri": 20, "sea_gavriel": 20, "sea_rafael": 4, "ss_park_shimi": 6, "ss_park_baruch": 2, "ss_park_yehuda": 5, "ss_park_menashe": 22},
+  "total": 2312,
+  "byChar": {"zeev": 75, "yosef": 280, "mordechai": 306, "yoni": 216, "rivi": 268, "client": 355, "alon": 32, "shuki": 134, "shmuel": 167, "menashe": 28, "shabtai": 128, "gideon": 37, "nahum": 65, "yaakov": 33, "mayor": 12, "chani": 10, "esti": 13, "malki": 8, "elkana": 9, "ss_fish_gabbai": 14, "ss_fish_eliyahu": 13, "ss_fish_saba": 9, "ss_fish_nissim": 20, "sea_uri": 20, "sea_gavriel": 20, "sea_rafael": 4, "ss_park_shimi": 7, "ss_park_baruch": 2, "ss_park_yehuda": 5, "ss_park_menashe": 22},
   "queue": [
   {"key": "m01.01", "char": "zeev", "voice": "Rasalgethi", "style": "an old mechanic in his seventies, warm and gravelly, full of stories, fatherly, unhurried", "text": "יוסף? כאן זאב, מהמוסך. אני מחכה לך מחוץ לטרמינל, ליד הטנדר הכחול. הוא נראה עייף, אבל הלב שלו חזק. כמו שלי.", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
   {"key": "m01.02", "char": "yosef", "voice": "Iapetus", "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated", "text": "אני יוצא עכשיו. איך אזהה אותך?", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
@@ -2314,6 +2314,7 @@
   {"key": "ss_park_stuck.12", "char": "ss_park_menashe", "voice": "Orus", "style": "a cheerful amusement park manager in his fifties, a bit out of breath, warm and quick", "text": "כל שבוע! שימנתי הבוקר!", "status": "todo", "prio": 9, "src": "data/story/side/park_stuck.json"},
   {"key": "ss_park_stuck.13", "char": "ss_park_menashe", "voice": "Orus", "style": "a cheerful amusement park manager in his fifties, a bit out of breath, warm and quick", "text": "אם משהו חורק, אני כבר יודע למי להתקשר.", "status": "todo", "prio": 9, "src": "data/story/side/park_stuck.json"},
   {"key": "ss_park_stuck.21", "char": "ss_park_menashe", "voice": "Orus", "style": "a cheerful amusement park manager in his fifties, a bit out of breath, warm and quick", "text": "כל העשרים חזרו. ועם בני דודים!", "status": "todo", "prio": 9, "src": "data/story/side/park_stuck.json"},
-  {"key": "ss_park_stuck.22", "char": "ss_park_menashe", "voice": "Orus", "style": "a cheerful amusement park manager in his fifties, a bit out of breath, warm and quick", "text": "השרשרת משומנת. גם אני, קצת.", "status": "todo", "prio": 9, "src": "data/story/side/park_stuck.json"}
+  {"key": "ss_park_stuck.22", "char": "ss_park_menashe", "voice": "Orus", "style": "a cheerful amusement park manager in his fifties, a bit out of breath, warm and quick", "text": "השרשרת משומנת. גם אני, קצת.", "status": "todo", "prio": 9, "src": "data/story/side/park_stuck.json"},
+  {"key": "ss_park_dad.22", "char": "ss_park_shimi", "voice": "Leda", "style": "a bright seven year old boy, a little worried, honest and fast", "text": "אבא קשר לי סרט צהוב לתיק. עכשיו הוא לא ילך לאיבוד.", "status": "todo", "prio": 9, "src": "data/story/side/park_dad.json"}
 ]
 }
