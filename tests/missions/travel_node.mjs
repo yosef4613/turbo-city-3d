@@ -377,5 +377,36 @@ for (const bare of [false, true]) {
 }
 
 console.log('\n' + table.join('\n'));
+// ---------- ט) (הבעלים, 30.12) שיחת טלפון לא נפסקת בלי סיבה שהשחקן מבין ----------
+{
+  const CALL = [L('p1', 'gideon', 'ראיתי את הדגם.'), L('p2', 'gideon', 'יש לי שאלה אחת.'), L('p3', 'yosef', 'מה השאלה?'), L('p4', 'gideon', 'כמה זמן זה לקח.')], R = { p1: 4, p2: 4, p3: 2, p4: 4, n1: 3, u1: 2 };
+  const go = (o = {}) => { const W = world({ recs: R, hold: () => !!W.scene }); W.rem = 5000; W.v = 14; W.travel({ kind: 'call', lines: CALL }, o); W.run(2); return W; };
+  const clean = (W) => W.log.every((l) => !l.cut), all = 'p1 p2 p3 p4';
+  let W = go(); W.C.arrive('m'); W.run(5); const held = W.C.busy('m'); W.run(25);
+  ok('ט: הגיעו באמצע שיחה — היא נגמרת עד הסוף, והשלב לא מחכה לה', W.ids() === all && clean(W) && !held, W.ids() + ' ' + held);
+  W = go(); W.C.arrive('m'); W.vid = null; W.run(30);
+  ok('ט: הגיעו, ויצאו מהרכב', W.ids() === all && clean(W), W.ids());
+  W = go(); W.C.arrive('m'); W.C.play({ lines: [L('n1', 'zeev', 'שלום יוסף.')] }, { owner: 'm' }); W.run(30);
+  ok('ט: הגיעו, ומישהו צריך לדבר עכשיו — המשפט נגמר, ואז הוא', W.ids() === 'p1 n1' && clean(W), W.ids());
+  W = go(); W.C.arrive('m'); W.scene = true; W.run(6); W.scene = false; W.run(25);
+  ok('ט: סצנה שותקת — השיחה חוזרת אחריה', W.ids() === all && clean(W), W.ids());
+  W = go(); W.travel({ kind: 'scene', lines: [L('n1', 'zeev', 'קדימה.')] }, { leg: 'b' }); W.run(40);
+  ok('ט: שלב נסיעה חדש — קודם השיחה נגמרת', W.ids() === all + ' n1' && clean(W), W.ids());
+  W = go(); W.C.event('police:wanted', { level: 1, prev: 0 }); W.run(60);
+  ok('ט: משטרה לא מנתקת טלפון', W.ids() === all && clean(W), W.ids());
+  W = go(); W.hit(4); W.run(60);
+  ok('ט: מכה קלה לא נוגעת בשיחה', W.ids() === all && clean(W), W.ids());
+  W = go(); W.hit(20); W.run(60); const once = all.split(' ').every((x) => W.log.some((l) => l.id === x && !l.cut));
+  ok('ט: מכה חזקה — השיחה חוזרת, ונשמעת עד הסוף', once, W.ids());
+  W = go(); W.vid = null; W.run(3); W.vid = 'other'; W.run(60);
+  ok('ט: החליפו רכב באמצע', W.ids() === all && clean(W), W.ids());
+  W = go(); W.C.cancel('m', true); W.C.play({ lines: [L('n1', 'rivi', 'משימה חדשה.')] }, { owner: 'side' }); W.run(20);
+  ok('ט: עברו למשימת צד — המשפט נגמר, ואז היא', W.ids() === 'p1 n1' && clean(W), W.ids());
+  W = go(); W.C.cancel('m'); W.run(5);
+  ok('ט: כישלון — נעצרת מיד (הודעת הכישלון באה)', W.log[0].cut, JSON.stringify(W.log));
+  W = world({ recs: R }); W.rem = 5000; W.v = 14; W.travel({ kind: 'scene', lines: [L('p3', 'yosef', 'מה השאלה?'), L('p4', 'gideon', 'כמה זמן זה לקח.'), L('p1', 'gideon', 'ועוד משהו.')] }); W.run(1); W.C.arrive('m'); W.run(20);
+  ok('ט: ברכב, הגיעו מיד אחרי שאלה — התשובה נשמעת', W.ids() === 'p3 p4', W.ids());
+}
+
 console.log(`\n${pass}/${pass + bad} עברו`);
 process.exit(bad ? 1 : 0);

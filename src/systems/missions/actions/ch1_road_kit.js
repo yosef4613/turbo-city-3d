@@ -168,11 +168,20 @@ function flareMat() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return FLARE = new THREE.MeshBasicMaterial({ map: t, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide });
 }
-/** back — אורות החירום הכתומים מאחור (וגם מלפנים); אחרת — הפנסים הראשיים. set(0..1) */
+/** back — אורות החירום הכתומים מאחור (וגם מלפנים); 'cop' — כחול ואדום על הגג, set(כחול, אדום); אחרת — הפנסים הראשיים. set(0..1) */
 export function flashers(E, vid, back = false) {
+  if (back === 'cop') { const a = roofFlash(E, vid, -1, [0.12, 0.35, 1]), b = roofFlash(E, vid, 1, [1, 0.1, 0.08]); return { set(k, r) { a.set(k); b.set(r); }, dispose() { a.dispose(); b.dispose(); } }; }
   const V = E.api('vehicles'), v = V.get(vid), sp = v && V.spec(v.type), o = v && V.object3d(vid); if (!o || !sp) return { set() {}, dispose() {} };
   const p = [], uv = [], col = [], y = Math.min(0.95, sp.h * (back ? 0.56 : 0.5)), x = sp.w * 0.37, C = back ? [1, 0.42, 0.04] : [1, 0.97, 0.88], r = back ? 0.42 : 0.62;
   for (const z of back ? [sp.len / 2 + 0.06, -sp.len / 2 - 0.06] : [-sp.len / 2 - 0.08]) for (const s of [1, -1]) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { p.push(s * x + a * r, y + b * r, z); uv.push((a + 1) / 2, (b + 1) / 2); col.push(...C); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const m = new THREE.Mesh(g, flareMat()); m.visible = false; m.name = 'road-flash'; m.renderOrder = 5; o.add(m);
+  return { set(k) { m.visible = k > 0.02; }, dispose() { m.removeFromParent(); g.dispose(); } };
+}
+
+function roofFlash(E, vid, side, C) {
+  const V = E.api('vehicles'), v = V.get(vid), sp = v && V.spec(v.type), o = v && V.object3d(vid); if (!o || !sp) return { set() {}, dispose() {} };
+  const p = [], uv = [], col = []; for (const t of [0, 1]) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { p.push(side * 0.42 + (t ? 0 : a * 0.7), sp.h + 0.12 + b * 0.55, 0.1 + (t ? a * 0.7 : 0)); uv.push((a + 1) / 2, (b + 1) / 2); col.push(...C); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   const m = new THREE.Mesh(g, flareMat()); m.visible = false; m.name = 'road-flash'; m.renderOrder = 5; o.add(m);
   return { set(k) { m.visible = k > 0.02; }, dispose() { m.removeFromParent(); g.dispose(); } };

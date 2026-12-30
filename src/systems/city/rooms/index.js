@@ -9,7 +9,7 @@ import { createViews } from './kit_view.js';
 
 const BIZ = Object.values(import.meta.glob('./biz_props.js', { eager: true }))[0] || null; // הדירות והמשרדים למכירה — רק כשמערכת הנכסים קיימת
 const PLACES = import.meta.glob('./*.place.js', { eager: true });
-const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js']);
+const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js', '!./shuls_crowd.js']);
 
 export function withRooms(lm, { world, env, ctx }) {
   // הפתח השקוף של דלת, מבחוץ (המידות של entrance.js / entrance_civic.js): רוחב, גובה, מרחק מהקיר. null — אין מה לראות דרכה
@@ -154,7 +154,7 @@ export function withRooms(lm, { world, env, ctx }) {
   const viewHooks = [], VIEWS = createViews(ctx, (f) => viewHooks.push(f));
   const ps = lm.step, pf = lm.frame; let lt = performance.now();
   lm.step = function (dt) { if (ps) ps.call(lm, dt); try { if (state === 'out') { for (const t of ticks) t.tick(dt); stepOut(dt); } else if (state === 'in' && T) { const q = outAt(); if (q && Math.hypot(q.x - anchorP.x, q.z - anchorP.z) > 6) abandon(); else T.step(dt); } } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — צעד: ' + e.message); } } };
-  lm.frame = function (...a) { if (pf) pf.apply(lm, a); for (const f of viewHooks) f(); const n = performance.now(), dt = Math.min(0.1, Math.max(0.001, (n - lt) / 1000)); lt = n; if (state === 'in' && T) { try { T.frame(dt); } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — פריים: ' + e.message); } } } };
+  lm.frame = function (...a) { if (pf) pf.apply(lm, a); for (const f of viewHooks) f(); if (state === 'out') for (const t of ticks) if (t.paint) t.paint(); const n = performance.now(), dt = Math.min(0.1, Math.max(0.001, (n - lt) / 1000)); lt = n; if (state === 'in' && T) { try { T.frame(dt); } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — פריים: ' + e.message); } } } };
 
   // הפצוע שהגיע באמבולנס — נזכר, ושוכב במיון כשנכנסים (hospital.js · start)
   ctx.on('job:patient-delivered', () => { if (mem.hospital) mem.hospital.delivered = (mem.hospital.delivered || 0) + 1; });

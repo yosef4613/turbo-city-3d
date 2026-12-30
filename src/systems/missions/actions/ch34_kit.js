@@ -90,6 +90,8 @@ export function createCam(E, o = {}) {
     track(f, sec = 0) { fn = f; a = b = null; t = 0; T = sec; const s = cur(); if (s) put(s); },
     tick(dt) { if (!on) return; t += dt; if ((beat += dt) > 5) { beat = 0; mark(E); } if (fn || b) { const s = cur(); if (s) put(s); } },
     on: () => on,
+    // רגע שבו השחקן בוחר או לוחץ: ההוראה, המקשים וההודעות חוזרים למסך, והמצלמה נשארת (hud(false) — חזרה לסצנה)
+    hud(v) { v = !!v; if (!!o.hud === v) return; o.hud = v; if (on) { cine(!v); if (v) hideBrief(E); } },
     end() { if (!on) return; on = false; if (!o.hud) cine(false); mark(E, held); a = b = fn = null; try { player(E).cameraCut(null); } catch { /* */ } },
   };
 }
@@ -185,6 +187,9 @@ export function showMeter(name, info) {
     METERS.set(name, el);
   }
   const k = Math.round(clamp(info.k) * 100), key = info.label + '|' + k + '|' + (info.hint || '') + '|' + (info.color || '');
+  // רמז בן שתי שורות מתחת למטרה — הפס יורד מתחתיו ולא מכסה אותו (נבדק פעם בחצי שנייה)
+  const now = performance.now();
+  if (!(now - el.at < 500)) { el.at = now; const o = document.querySelector('.tcui .objective'), r = o && o.getBoundingClientRect(), top = Math.round(Math.max(96, r && r.height ? r.bottom + 8 : 0)); if (top !== el.top) { el.top = top; el.root.style.top = top + 'px'; } }
   if (key === el.key) return; // בלי נגיעה ב-DOM כשלא השתנה כלום
   el.key = key;
   el.b.textContent = info.label;

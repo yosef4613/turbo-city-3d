@@ -2,7 +2,7 @@
 // שימוש: node tests/missions/road_star.mjs --dist=<בנייה>
 import { openGame } from './human/human.mjs';
 const opt = (k, d) => { const a = process.argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
-const h = await openGame({ dist: opt('dist', 'dist'), quiet: true }); let bad = 0;
+const h = await openGame({ dist: opt('dist', process.env.TC3D_DIST || 'dist'), quiet: true }); let bad = 0;
 const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
 const D = await h.ev(async () => { const r = await (await fetch('./data/story/road.json')).json(), m = (await (await fetch('./data/story/missions_ch3.json')).json()).missions.find((q) => q.id === 'm12'); return { beats: r.steps['m12.s3'].beats, k: m.steps.findIndex((q) => q.id === 'm12.s3') }; });
 const texts = new Map(); D.beats.forEach((b, i) => (b.lines || []).forEach((l) => texts.set(l.text, { i, show: b.show || '' })));

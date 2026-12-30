@@ -46,11 +46,11 @@ function stove(B, w, d, h, t, seed, kp) { // תנור נירוסטה עם שתי
   if (kp.pots) Kp.pots(B, w, h + 0.026); else {
   Pr.pot(B, -w / 4, h + 0.026, -0.13, 0.1, 0.13, t >= 7 ? 0xc77f3a : CHROME); Pr.pot(B, w / 4, h + 0.026, -0.13, 0.115, 0.17, t <= 3 ? 0xb5342a : CHROME, true, t <= 3 ? S.carpaint : K.metal);
   }
-  if (seed % 2 && !kp.pots) Pr.pan(B, w / 4, h + 0.026, 0.11, 0.095, -0.4);
-  if (kp.kettle) Kp.kettle(B, -w / 4, h + 0.026, 0.11); else if (!(seed % 2)) Pr.kettle(B, -w / 4, h + 0.026, 0.11, t >= 7 ? 0xc77f3a : 0xc9ced2);
+  // הלהבות הקדמיות פנויות לבישול: הקומקום והמחבת שעליהן — life/room.js
 }
 // מה שמונח על המשטח: צנצנות, קרש חיתוך, סכינים, תבלינים, קומקום, מצנם…
 function counterTop(B, w, d, h, t, i, KS, wood, acc, kp = {}) {
+  if (kp.prep) { if (kp.bread) Kp.bread(B, -w / 2 + 0.24, h, -0.06); else if (w > 0.6) Pr.jars(B, -w / 2 + 0.1, h, -0.2, 2, KS.splash, wood); if (w > 0.7) Pr.knifeBlock(B, w / 2 - 0.12, h, -0.17); return; } // כאן חותכים: האמצע פנוי, והקרש — life/room.js
   if (kp.bread) { Kp.bread(B, w > 0.7 ? -w / 2 + 0.24 : 0, h, -0.06); if (w > 0.85) Pr.cutting(B, w / 2 - 0.22, h, 0.05); return; } // ארגז הלחם של יוסף, ולידו קרש החיתוך
   if (w < 0.3) return;
   if (w <= 0.7) { if (i % 2) Pr.jars(B, -0.06, h, -0.1, 2, KS.splash, wood); else Pr.knifeBlock(B, 0, h, -0.15); return; }
@@ -227,7 +227,7 @@ export function placeItem(B, it, P, y, toL, t, X = {}) {
       break;
     }
     case 'snack': woodCab(); b0(B, w + 0.1, 0.05, d + 0.2, 0, h, 0.07, KS.top, KS.topK); Pr.kettle(B, -w * 0.32, h + 0.05, 0, TAP); for (let i = 0; i < 4; i++) Pr.mug(B, -w * 0.12 + (i % 2) * 0.1, h + 0.05, -0.08 + (i >> 1) * 0.12, i % 2 ? acc : 0xf4f1ea); Pr.fruitBowl(B, w * 0.18, h + 0.05, 0, 1); Pr.jars(B, w * 0.34, h + 0.05, -0.12, 2, KS.splash, wood); break;
-    case 'table2': case 'table4': case 'table6': case 'table8': case 'table10': F('table', { wood }, w, d, 0.75); Pr.shabbat(B, w, d, 0.75, t, { plates: !kp.plates }); if (kp.plates) Kp.plates(B, w, d, 0.761); if (kp.glasses) Kp.glasses(B, -w * (t >= 7 && w > 1.8 ? 0.3 : 0.5) + (t >= 7 && w > 1.8 ? 0 : 0.15), 0.761, 0, true); if (kp.vase) Kp.vase(B, w / 2 - 0.12, 0.761, 0); if (t >= 7) for (const s of [-1, 1]) if (w > 1.8 || !(s < 0 ? kp.glasses : kp.vase)) Pr.flowers(B, s * w * 0.4, 0.765, 0, 1.3, 0xf4e6d0, seed + s); break;
+    case 'table2': case 'table4': case 'table6': case 'table8': case 'table10': F('table', { wood }, w, d, 0.75); b0(B, w - 0.05, 0.0015, d - 0.05, 0, 0.7502, 0, mix(acc, 0xf8f4ea, 0.78), K.fabric, SB); /* מה שעל השולחן — ביום חול, בערב שבת ובארוחה — life/room.js */ if (kp.plates) Kp.plates(B, w, d, 0.761); if (kp.glasses) Kp.glasses(B, -w * (t >= 7 && w > 1.8 ? 0.3 : 0.5) + (t >= 7 && w > 1.8 ? 0 : 0.15), 0.761, 0, true); if (kp.vase) Kp.vase(B, w / 2 - 0.12, 0.761, 0); if (t >= 7) for (const s of [-1, 1]) if (w > 1.8 || !(s < 0 ? kp.glasses : kp.vase)) Pr.flowers(B, s * w * 0.4, 0.765, 0, 1.3, 0xf4e6d0, seed + s); break;
     case 'chair':
       if (it.stool) { B.soft(0.36, 0.07, 0.36, 0, 0.7, 0, fab, S.leather, 0.03, 0.01); B.lathe(0, 0, 0, [[0.19, 0], [0.19, 0.012], [0.03, 0.03], [0.022, 0.7]], 12, rich ? Pr.GOLD : metal, K.metal); B.lathe(0, 0.28, 0, [[0.14, 0], [0.152, 0.008], [0.14, 0.016]], 12, metal, K.metal); break; }
       F('chair', { wood, color: t >= 2 ? fab : mix(fab, 0xf1e6d0, 0.35) }, w, d, t >= 7 ? 1.05 : h);

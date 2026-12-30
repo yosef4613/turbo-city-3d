@@ -270,7 +270,7 @@ export function createFleet(E) {
       const o = ships[i];
       if (o === sh) continue;
       const k = o.phases[o.ph].kind;
-      if (k === 'away' || o.hide || (k === 'follow' && (big || !o.busy))) continue;
+      if (k === 'away' || o.hide || o.shut || (k === 'follow' && (big || !o.busy))) continue;
       const mv = moving(o) || k === 'follow';
       if (mv && k !== 'follow' && (o.prio < sh.prio || (o.prio === sh.prio && o.i > sh.i))) continue;
       if (big && !mv) continue; // הנתיבים של הגדולות לא עוברים דרך רציפים ומעגנים (נבדק)
@@ -291,7 +291,7 @@ export function createFleet(E) {
   // ---------- צעד ----------
   let lookT = 0.4; // כל כמה זמן אונייה בודקת מי לפניה: רחוק מהשחקן — חצי מהפעמים (התחזית היא ל-26–36 שניות)
   function update(dt, coarse = false) {
-    lookT = coarse ? 0.8 : 0.4;
+    lookT = coarse ? 1.6 : 0.4;
     HARBOR.req = null; HARBOR.passing = false;
     if (port.crane.length) updateConvoy(dt);
     for (let i = 0; i < ships.length; i++) {
@@ -305,7 +305,7 @@ export function createFleet(E) {
           continue;
         }
         if (ph.swing) pose(sh, 0, sh);
-        if (sh.hide) continue;
+        if (sh.hide || sh.shut) continue; // shut — סערה (m23): לא יוצאים
         const go = ph.ferry && sh.go !== null ? sh.go : sh.t >= ph.t && !(ph.hold && sh.t < ph.t + ph.hold && busyWater(sh, R.CRUISE_TURN, 100));
         if (go) { enter(sh, sh.tour && ph.dwell ? 4 : ph.nx ?? (sh.ph + 1) % sh.phases.length); if (ph.dwell) { ph.t = ph.dwell; ph.hold = 260; } if (ph.kind === 'away') sh.v = nextV(sh); pose(sh, 0, sh); }
         continue;
@@ -421,7 +421,7 @@ export function createFleet(E) {
   function touches(sh, x, z, h, h0, m) {
     for (let i = 0; i < ships.length; i++) {
       const o = ships[i];
-      if (o === sh || Math.abs(o.x - x) + Math.abs(o.z - z) > o.L + sh.L || o.phases[o.ph].kind === 'away') continue;
+      if (o === sh || o.shut || Math.abs(o.x - x) + Math.abs(o.z - z) > o.L + sh.L || o.phases[o.ph].kind === 'away') continue;
       const g = hullGap(x, z, h, sh.L, sh.B, o.x, o.z, o.h, o.L, o.B);
       if (g < m && g < hullGap(sh.x, sh.z, h0, sh.L, sh.B, o.x, o.z, o.h, o.L, o.B) - 1e-4) return true;
     }
@@ -477,7 +477,7 @@ export function createFleet(E) {
     for (let i = 0; i < ships.length; i++) {
       const sh = ships[i], ph = sh.phases[sh.ph], o = sh.obj;
       // סירות קטנות לא מצוירות ממרחק שבו הן כמה פיקסלים
-      if (ph.kind === 'away' || sh.hide || (cam && sh.L < 60 && Math.abs(sh.x - cam.x) + Math.abs(sh.z - cam.z) > (sh.L < 25 ? 1300 : 2200))) { o.visible = false; continue; }
+      if (ph.kind === 'away' || sh.hide || sh.shut || (cam && sh.L < 60 && Math.abs(sh.x - cam.x) + Math.abs(sh.z - cam.z) > (sh.L < 25 ? 1300 : 2200))) { o.visible = false; continue; }
       const was = o.visible; o.visible = true;
       // רחוק מהמצלמה (1.2 ק"מ): ההצבה והנדנוד פעם ב-4 פריימים
       if (was && sh.placed && cam && ((placeN + i) & 3) && Math.abs(sh.x - cam.x) + Math.abs(sh.z - cam.z) > 1700 && (sh.x - cam.x) ** 2 + (sh.z - cam.z) ** 2 > 1440000) continue;

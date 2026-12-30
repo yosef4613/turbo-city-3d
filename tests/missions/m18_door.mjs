@@ -2,7 +2,7 @@
 // m18, מחסן 228 בנמל: נכנסים ברגל מכל מקום בפתח שרואים, גם עם כוכבי משטרה, וגם כשרכב עומד ליד הדלת (הבעלים נתקע כאן, 30.12).
 // שימוש: node tests/missions/m18_door.mjs <dist> [צילום_בסיס]
 import { open } from './probe_lib.mjs';
-const [a0, out] = process.argv.slice(2).filter((a) => !a.startsWith('--')), dist = a0 || process.env.TC3D_DIST || 'dist'; let bad = 0, n = 0;
+const [, , dist = 'dist', out] = process.argv; let bad = 0, n = 0;
 const ok = (name, c, info) => { n++; if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${name}${info === undefined ? '' : ' — ' + JSON.stringify(info)}`); };
 const h = await open(dist, '&q=low', { width: 640, height: 360 }), real = (ms) => h.page.waitForTimeout(ms);
 await h.ev(() => {
@@ -28,7 +28,7 @@ for (const [d, s, hd] of [[3, 0, 0], [3.5, 1.5, 0.6], [2.6, 0.8, 1.57], [5, 2, 0
   await h.ev(() => { const T = window.__TC3D; T.api('player').exit(true); T.stepOnly(90); window.__D.face(); }); await go(`רכב ספורט ${d} מ' מהדלת`);
 }
 // בלי משימה שמובילה לשם, כוכב עדיין נועל
-await h.ev(() => { const T = window.__TC3D, M = T.api('missions'); if (M.active()) M.abort(true); T.stepOnly(30); { const P = window.__D.at(4, 0); for (const v of T.api("vehicles").list()) if (Math.hypot(v.x - P[0], v.z - P[1]) < 14) T.api("vehicles").teleport(v.id, { x: v.x + 60, z: v.z + 60, heading: 0 }); } window.__D.foot(6, 0); T.api('police').setWanted(1, 'test'); T.stepOnly(10); window.__D.walk(40); });
+await h.ev(() => { const T = window.__TC3D, M = T.api('missions'); if (M.active()) M.abort(true); T.stepOnly(30); window.__D.foot(6, 0); T.api('police').setWanted(1, 'test'); T.stepOnly(10); window.__D.walk(40); });
 { const b = await st(); ok('בלי משימה, כוכב עדיין נועל', b.state === 'out' && b.wanted > 0, b); }
 ok('קונסול נקי', !h.errors.length, h.errors.slice(0, 2)); await h.close();
 console.log(bad ? `נכשלו ${bad} מתוך ${n}` : `הכול עבר (${n})`); process.exit(bad ? 1 : 0);

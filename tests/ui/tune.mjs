@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+// שדרוגים שרואים על הרכב (r8-tuning): המסך הגדול של המוסך במקשים ובעכבר, ההזמנה והתשלום, ההתקנה על המתקן, השמירה, והחלפת רכב.
+//   node tests/ui/tune.mjs [--part=1|2|3] [--shots=<תיקייה>] · TC3D_DIST — בנייה אחרת · כל חלק בערך דקה
+import fs from 'node:fs';
+import { SIZES, launch, open } from './lib/menus_kit.mjs';
+const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1], SHOTS = arg('shots'), PART = arg('part'); if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+let bad = 0; const t0 = Date.now(), J = JSON.stringify, ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i !== '' ? ' — ' + i : ''}`); };
+const L = await launch();
+try {
+  const G = await open(L), ev = G.ev, S = () => ev(() => window.__TC3D.state().ui.tune), money = () => ev(() => window.__TC3D.api('economy').money());
+  const until = async (f, n = 80) => { let h; for (let i = 0; i < n; i++) { h = await S(); if (h && f(h)) return h; await G.step(1, 60); } return h; };
+  // רכב שלי, מול המוסך
+  const mine = (id, x = 0) => ev(([id, x]) => { const T = window.__TC3D, E = T.api('economy'), P = T.api('player'); E.unlock('garage'); E.unlock('garage_upgrades'); if (!E.ownedVehicles().some((v) => v.id === id)) E.buyVehicle(id); if (P.vehicle()) { P.exit(); T.stepOnly(200); } const g = T.api('world').poi('garage_turbo'); P.teleport(g.x + x, g.z, 0); T.stepOnly(20); const vid = E.takeVehicle(id, { enter: true }); T.stepOnly(260); return { vid, cur: P.vehicle(), at: T.state().economy.garage.at }; }, [id, x]);
+  const saved = (vid) => ev((v) => { const s = window.__TC3D.api('vehicles').saveState(v); return s && s.custom ? s.custom : null; }, vid);
+  if (!PART || PART === '1') {
+    const m = await mine('sedan'); ok('נוהג ברכב שלי מול המוסך', m.vid && m.cur === m.vid && m.at, J(m)); const m0 = await money();
+    ok('המסך נפתח', await ev(() => { const r = window.__TC3D.api('ui').tuneHall({}); window.__TC3D.stepOnly(2); return r; })); let h = await S();
+    ok('כל הלשוניות לסדאן', J(h.tabs) === J(['rim', 'spoiler', 'roof', 'lamps', 'skirt', 'bumper', 'exhaust', 'wrap', 'tint', 'plate', 'perf']), J(h.tabs)); ok('שמונה חישוקים, ומה שיש עכשיו', h.ids.length === 9 && h.ids[0] === '__none', J(h.ids));
+    h = await until((q) => q.ready >= 6 && q.big); ok('כל חלק מצולם על הרכב שלי', h.ready >= 6 && h.big, J([h.ready, h.photo]));
+    const pics = await ev(() => [...document.querySelectorAll('.tune .ch-card.ready canvas')].map((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 64) s = (s * 31 + d[i] + d[i + 1] * 3) % 1e9; return s; })); ok('ובכל תמונה חישוק אחר', new Set(pics).size === pics.length, J(pics.length));
+    // מקשים: חצים מראים על הרכב, C צבע, F הזמנה
+    for (let i = 0; i < 9 && (await S()).cur.id !== 'mesh'; i++) await G.key(i % 4 === 3 ? 'ArrowDown' : 'ArrowLeft', 2); h = await S(); if (h.cur.id !== 'mesh') { await G.page.locator('.tune .ch-card[data-opt="mesh"]').click(); await G.step(2); }
+    h = await until((q) => q.cur.id === 'mesh' && /mesh/.test(q.bigCar)); ok('החישוק המסומן נראה על הרכב הגדול, בלי לשלם', /mesh/.test(h.bigCar) && (await money()) === m0 && !(await saved(m.vid)), h.bigCar.slice(0, 80));
+    await G.key('KeyC', 2); h = await S(); ok('C — הצבע הבא', h.color === 'black', h.color); await G.key('KeyF', 2); h = await S(); ok('F — בהזמנה', h.order.rim === 'mesh' && h.order.rimC === 'black' && h.quote.price === 420, J([h.order, h.quote.price]));
+    if (SHOTS) { await until((q) => /black/.test(q.bigCar)); await G.step(6, 120); await G.shot(SHOTS + '/hall_rims.jpg'); }
+    await G.key('Digit2', 2); h = await S(); ok('2 — ספוילר, רק מה שמתאים לסדאן', h.tab === 'spoiler' && J(h.ids) === J(['__none', 'lip', 'duck', 'wing', 'gt']), J(h.ids));
+    await G.page.locator('.tune .ch-card[data-opt="wing"]').click(); await G.step(2); h = await S(); ok('לחיצת עכבר רק מראה', h.cur.id === 'wing' && !h.order.spoiler); await G.page.locator('.tune .ch-card[data-opt="wing"]').click(); await G.step(2); h = await S(); ok('לחיצה שנייה מוסיפה, והמחיר מצטבר', h.order.spoiler === 'wing' && h.quote.price === 1100, J(h.quote.price));
+    h = await until((q) => /wing/.test(q.bigCar) && q.ready >= 5); ok('הספוילר על הרכב הגדול, עם החישוקים שבהזמנה', /mesh.*wing|wing.*mesh/.test(h.bigCar), h.bigCar.slice(0, 120)); if (SHOTS) { await G.step(10, 120); await G.shot(SHOTS + '/hall_spoiler.jpg'); }
+    await G.key('KeyB', 3); h = await S(); ok('B — לפני', h.before && !/wing/.test((await until((q) => !/wing/.test(q.bigCar))).bigCar)); await G.key('KeyB', 3); await until((q) => /wing/.test(q.bigCar));
+    // לוחית אישית: הקלדה אמיתית
+    await G.key('Digit0', 2); await G.page.locator('.tune .ch-card[data-opt="__own"]').click(); await G.step(2); await G.key('KeyF', 2); await G.page.keyboard.type('תל-770!'); await G.page.keyboard.press('Enter'); await G.step(2); await G.key('KeyF', 2); h = await S(); ok('לוחית: מה שהקלדתי, בלי סימנים אסורים', h.order.plate === 'תל-770', J(h.order.plate));
+    await G.key('KeyR', 2); h = await S(); ok('R — ביצועים', h.tab === 'perf' && h.ids.length === 4, J(h.ids)); await G.page.locator('.tune .ch-card[data-opt="brakes"]').click(); await G.step(2); await G.key('KeyF', 2); h = await S(); const side = await ev(() => document.querySelector('.tune aside').innerText.replace(/\s+/g, ' ')); ok('בלמים בהזמנה, והפסים מראים כמה זה מוסיף', h.perf[0] === 'brakes' && /▲/.test(side) && h.quote.price === 1100 + 350 + 400, J([h.quote.price, side.slice(0, 200)])); if (SHOTS) { await until((q) => q.ready >= 4); await G.step(10, 120); await G.shot(SHOTS + '/hall_perf.jpg'); }
+    // רווח — משלמים פעם אחת, והרכב עולה על המתקן
+    const price = h.quote.price; await G.page.keyboard.press('Space'); await G.step(2); ok('רווח — שילמתי פעם אחת, והמסך נסגר', (await money()) === m0 - price && !(await S()), J([m0, await money(), price]));
+    const inst = () => ev(() => window.__TC3D.api('economy').tuneInstall()); let q = await inst(); ok('ההתקנה התחילה, והחלקים עוד לא על הרכב', q && q.phase === 'up' && !q.applied && !(await saved(m.vid)), J(q));
+    const y = () => ev((v) => window.__TC3D.api('vehicles').object3d(v).position.y, m.vid), y0 = await y(); let top = 0, seen = null; for (let i = 0; i < 90; i++) { await G.step(10, 6); q = await inst(); if (!q) break; top = Math.max(top, (await y()) - y0); if (q.applied && !seen) { seen = { phase: q.phase, k: q.k, c: await saved(m.vid) }; } if (SHOTS && [16, 34, 46, 54].includes(i)) await G.shot(SHOTS + `/install_${i}.jpg`); }
+    ok('הרכב הורם על המתקן', top > 1.1, top.toFixed(2)); ok('החלקים הופיעו כשהוא למעלה', seen && seen.phase === 'work' && seen.k > 0.9 && seen.c && seen.c.rim === 'mesh' && seen.c.spoiler === 'wing', J(seen)); ok('ההתקנה נגמרה', !q);
+    await G.step(260); const end = await ev((v) => { const T = window.__TC3D; return { in: T.api('player').vehicle() === v, y: T.api('vehicles').object3d(v).position.y, up: T.api('economy').upgrades().brakes }; }, m.vid); ok('יוסף חזר לרכב, והרכב על הקרקע', end.in && Math.abs(end.y - y0) < 0.4 && end.up === 1, J([end, y0]));
+    const c = await saved(m.vid); ok('על הרכב: חישוקים שחורים, כנף, לוחית ובלמים', c && c.rimC === 'black' && c.plate === 'תל-770' && c.pf.b === 1, J(c)); if (SHOTS) await G.shot(SHOTS + '/world_after.jpg');
+    // נשאר ברכב כשמחליפים, ומופיע ברשימות
+    const other = await mine('hatch', 1); ok('הרכב השני בלי החלקים של הראשון', J(Object.keys((await saved(other.vid)) || {})) === '["pf"]', J(await saved(other.vid))); ok('הראשון נשאר עם שלו', (await saved(m.vid)).spoiler === 'wing');
+    const own = await ev(() => { const E = window.__TC3D.api('economy'); return [E.ownedVehicles(), E.garageView().vehicles].map((l) => { const v = l.find((q) => q.id === 'sedan'); return v.custom && v.custom.spoiler; }); }); ok('"הדברים שלי" ומסך הרכבים מקבלים את הרכב עם החלקים', J(own) === '["wing","wing"]', J(own));
+    ok('אין שגיאות', !G.errors.length, G.errors.slice(0, 3).join(' ; '));
+  }
+  if (!PART || PART === '2') {
+    // שמירה וטעינה: על הנתונים, ועל רכב שיוצא מהמוסך אחרי הטעינה
+    await ev(() => window.__TC3D.emit('story:chapter', { chapter: 6 })); const m = await mine('jeep'); const r = await ev(() => { const E = window.__TC3D.api('economy'); const a = E.buyTune({ rim: 'star', rimC: 'gold', roof: 'rack', bumper: 'bull', wrap: 'camo', wrapC: '#15181c', tint: 3 }); window.__TC3D.stepOnly(20); return a; }); ok('ג׳יפ: כמה חלקים בבת אחת', r && (await saved(m.vid)).roof === 'rack', J(await saved(m.vid)));
+    ok('חלק שלא מתאים לא נמכר', !(await ev(() => window.__TC3D.api('economy').buyTune({ spoiler: 'gt' })))); ok('אותו חלק פעמיים לא נמכר', !(await ev(() => window.__TC3D.api('economy').buyTune({ roof: 'rack' }))));
+    const m1 = await money(); ok('צבע אחר לחישוק: רק מחיר הצביעה', await ev(() => window.__TC3D.api('economy').buyTune({ rim: 'star', rimC: 'white' })) && m1 - (await money()) === 90, J(m1 - (await money()))); ok('להוריד חלק — חינם', await ev(() => window.__TC3D.api('economy').buyTune({ wrap: null })) && m1 - (await money()) === 90 && !(await saved(m.vid)).wrap);
+    const calls = await ev((v) => { const T = window.__TC3D, V = T.api('vehicles'), n = () => V.object3d(v).children.filter((c) => c.visible).length; return n(); }, m.vid); ok('בלי רשתות נוספות על הרכב', calls <= 6, calls);
+    // שמירה וטעינה באותו סשן: הרכב שבו נוהגים, ורכב שיוצא מהמוסך אחר כך
+    const re = await ev(() => { const T = window.__TC3D, E = T.api('economy'), P = T.api('player'), V = T.api('vehicles'), c = (v) => { const s = V.saveState(v); return s && s.custom; }; T.save(); E.buyTune({ roof: null, bumper: null }); T.stepOnly(10); const mid = E.ownedVehicles().find((v) => v.id === 'jeep').custom; T.load(); T.stepOnly(90); return { mid, now: E.ownedVehicles().find((v) => v.id === 'jeep').custom, car: c(P.vehicle()) }; }); ok('אחרי טעינה: מה שהיה בשמירה, גם על הרכב שנוהגים בו', !re.mid.roof && re.now.roof === 'rack' && re.car && re.car.roof === 'rack' && re.car.rimC === 'white', J(re));
+    const app = await ev(async () => { const T = window.__TC3D, U = T.api('ui'); U.openPhone('garage'); T.stepOnly(4); const e = document.querySelector('[data-id="g_tune"]'); if (!e) return 'אין שורה'; e.click(); T.stepOnly(2); const on = !!T.state().ui.tune; U.closeTuneHall(); return on; }); ok('מאפליקציית המוסך נכנסים למסך הגדול', app === true, app);
+    for (const [id, tabs] of [['motorbike', ['rim', 'spoiler', 'roof', 'lamps', 'bumper', 'exhaust', 'wrap', 'plate', 'perf']], ['cargovan', ['rim', 'spoiler', 'roof', 'lamps', 'skirt', 'bumper', 'wrap', 'tint', 'plate', 'perf']]]) { await ev((id) => { const E = window.__TC3D.api('economy'); E.add(60000, 'test'); }, id); const q = await mine(id); await ev(() => { window.__TC3D.api('ui').tuneHall({ tab: 'wrap' }); window.__TC3D.stepOnly(2); }); const h = await until((s) => s.ready >= 3 && s.big, 50); ok(id + ': הלשוניות שלו', h && J(h.tabs) === J(tabs), J(h && h.tabs)); if (SHOTS) { await G.step(8, 120); await G.shot(`${SHOTS}/hall_${id}.jpg`, SIZES.l); await G.page.setViewportSize(SIZES.s); } const bads = await G.scan('.carhall.tune'); ok(id + ': בלי טקסט חתוך או קטן', !bads.cut.length && !bads.small.length, J([bads.cut.slice(0, 3), bads.small.slice(0, 3)])); await G.key('KeyE', 2); void q; }
+    // רכב שלא שלי: רואים, ולא קונים
+    await ev(() => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), p = P.position(); if (P.vehicle()) { P.exit(); T.stepOnly(200); } const id = V.spawn('gt', { x: p.x + 3, z: p.z + 3, heading: 0 }, { driver: 'none' }); P.enter(id); T.stepOnly(260); T.api('ui').tuneHall({}); T.stepOnly(2); }); const h = await S(); ok('רכב לא שלי: אומר למה אי אפשר', h && /לא שלך/.test(h.reason), J(h && h.reason)); await G.key('Escape', 2); ok('Esc סוגר', !(await S())); ok('אין שגיאות', !G.errors.length, G.errors.slice(0, 3).join(' ; '));
+  }
+  if (!PART || PART === '3') {
+    // רכב משודרג שעזבו ברחוב נשאר עם כל החלקים, גם אחרי שמירה וטעינה; ורכב זר מאותו דגם לא מקבל אותם
+    const m = await mine('sedan'); await ev(() => { const T = window.__TC3D, E = T.api('economy'); E.buyTune({ rim: 'ten', rimC: 'gold', spoiler: 'wing', wrap: 'wave', plate: 'שלי' }); T.stepOnly(20); });
+    const r = await ev((vid) => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), E = T.api('economy'), C = T.api('city'), out = {}; const g = T.api('world').poi('garage_turbo'), n = C.nearestRoad(g.x + 260, g.z + 40, 200);
+      V.teleport(vid, { x: n.x, z: n.z, heading: n.heading }); T.stepOnly(90); P.exit(); T.stepOnly(260); out.a = V.saveState(vid);
+      const o = V.spawn('sedan', { x: g.x + 14, z: g.z + 6, heading: 0 }, { driver: 'none', color: '#15181C' }); P.teleport(g.x + 11, g.z + 6, 0); T.stepOnly(20); P.enter(o); T.stepOnly(400); out.foreign = [P.vehicle() === o, E.ownedId(o), (V.saveState(o) || {}).custom || null, E.tuneView().reason]; P.exit(); T.stepOnly(260); V.despawn(o);
+      P.teleport(g.x - 1500, g.z, 0); T.stepOnly(200); out.far = V.get(vid) ? V.saveState(vid) : null; T.save(); V.despawn(vid); T.stepOnly(120);
+      const at = () => { const L = V.list().filter((q) => q.type === 'sedan' && Math.hypot(q.x - out.a.x, q.z - out.a.z) < 2); return { n: L.length, s: L[0] && V.saveState(L[0].id), own: L[0] && E.ownedId(L[0].id), out: E.ownedVehicles().find((v) => v.id === 'sedan').vid === (L[0] && L[0].id) }; };
+      T.load(); T.stepOnly(120); out.one = at(); T.load(); T.stepOnly(120); out.two = at(); return out; }, m.vid);
+    const J2 = (c) => c && c.rim === 'ten' && c.rimC === 'gold' && c.spoiler === 'wing' && c.wrap === 'wave' && c.plate === 'שלי';
+    ok('התרחקתי 1.5 ק"מ: הרכב נשאר ברחוב עם כל החלקים', r.far && J2(r.far.custom), J(r.far)); ok('רכב זר מאותו דגם: בלי החלקים שלי, ולא נמכרים לו חלקים', r.foreign[0] && !r.foreign[1] && !r.foreign[2] && /לא שלך/.test(r.foreign[3]), J(r.foreign));
+    ok('אחרי טעינה: אותו מקום, צבע וחלקים, והוא שלי', r.one.n === 1 && J2(r.one.s.custom) && r.one.s.color === r.a.color && r.one.own === 'sedan' && r.one.out, J(r.one)); ok('טעינה שנייה: בלי כפילות', r.two.n === 1 && J2(r.two.s.custom) && r.two.own === 'sedan', J(r.two)); ok('אין שגיאות', !G.errors.length, G.errors.slice(0, 3).join(' ; '));
+  }
+} catch (e) { ok('הבדיקה רצה עד הסוף', false, String(e.stack || e).slice(0, 600)); }
+await L.close(); console.log(`${bad ? `נכשלו ${bad}` : 'הכול עבר.'} (${((Date.now() - t0) / 1000).toFixed(0)} שנ׳)`); process.exit(bad ? 1 : 0);

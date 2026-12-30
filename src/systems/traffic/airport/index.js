@@ -80,7 +80,9 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
     transit.update(dt, focus, t);
     simT += dt;
     brandCheck(dt);
-    try { ops.update(dt); } catch (e) { ctx.warn('שדה התעופה (update): ' + e.message); }
+    // מעל 900 מ' משפת השדה: שירותי הקרקע (רכבים ועובדים על הרחבה) — צעד אחד מכל 4, עם הזמן שהצטבר. המטוסים — כל צעד
+    const far = !!focus && (Math.max(F.x0 - focus.x, focus.x - F.x1, 0) ** 2 + Math.max(F.z0 - focus.z, focus.z - F.z1, 0) ** 2 > 810000);
+    try { ops.update(dt, far); } catch (e) { ctx.warn('שדה התעופה (update): ' + e.message); }
   };
   out.frame = function (alpha, real, focus) {
     transit.frame(alpha, real, focus);
@@ -110,7 +112,7 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
   let jobVid = null;
   const setVehVisible = (vid, on) => { try { const o = ctx.api('vehicles').object3d(vid); if (o) o.visible = on; } catch { /* מתעלמים */ } };
   const groundJob = {
-    claim(kind, vid) { if (!ground) return null; const r = ground.sim.job.claim(kind); if (r) { if (jobVid && jobVid !== vid) setVehVisible(jobVid, true); jobVid = vid || null; } return r; },
+    claim(kind, vid, opts) { if (!ground) return null; const r = ground.sim.job.claim(kind, opts); if (r) { if (jobVid && jobVid !== vid) setVehVisible(jobVid, true); jobVid = vid || null; } return r; },
     bind(vid) { if (jobVid && jobVid !== vid) setVehVisible(jobVid, true); jobVid = vid || null; },
     step(pose) { return ground ? ground.sim.job.step(pose, ctx.STEP || 1 / 60) : null; },
     release() { if (ground) ground.sim.job.release(); if (jobVid) setVehVisible(jobVid, true); jobVid = null; },

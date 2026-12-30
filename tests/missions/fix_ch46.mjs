@@ -38,8 +38,9 @@ async function reset(x, z, heading = 0) {
   await ev(([x, z, h]) => {
     const T = window.__TC3D, M = T.api('missions'), P = T.api('player');
     if (M.active()) M.abort();
-    if (P.vehicle()) P.exit();
-    T.step(60);
+    // גם מסירה באמצע הים (אחרי m20): קודם יוסף נשאר בדולפין, וכל התרחיש שאחריו רץ על הים
+    { const v = P.vehicle(); if (v) { P.exit(); T.step(60); if (P.vehicle()) { T.api('vehicles').despawn(v); T.step(30); } } }
+    T.step(30);
     P.teleport(x, z, h);
     T.step(10);
   }, [x, z, heading]);
@@ -158,9 +159,14 @@ async function reset(x, z, heading = 0) {
   const look = () => ev(() => { const T = window.__TC3D, M = T.api('missions'); return { lit: !!M.flag('lighthouse_lit'), a: M.active(), credits: !!document.querySelector('.tc-credits') }; });
   await ev(() => { const T = window.__TC3D; T.api('missions').start('m30', { force: true, from: 2 }); T.step(20); T.api('missions').trigger('E'); T.step(60); });
   const far = await look();
-  await ev(() => { const T = window.__TC3D, P = T.api('player'); P.teleport(193.0, 2052.2, -Math.PI / 2); T.step(10); T.api('missions').trigger('E'); T.step(60 * 3); });
+  // אל הדלת, ואז אל הידית (לפי הסימון של המשימה), ומחזיקים את F
+  const inn = await ev(async () => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), RM = T.api('city').rooms(); let o = '';
+    for (let i = 0; i < 300; i++) { const a = M.active(), t = a && a.target; o = a && a.objective; if (RM.inside() && !t) break; // החדר נטען בזמן אמת
+      if (t) { P.teleport(t.x, t.z, P.position().heading); if (!RM.inside() && /היכנס/.test(o) && RM.state() === 'out') RM.enter('lighthouse', { force: true }); } T.step(10); await new Promise((r) => setTimeout(r, 40)); }
+    T.input.hold('action'); T.step(60 * 2); return { o, a: M.active() && M.active().objective }; });
+  ok('m30.s3: נכנסים למגדלור ומגיעים אל הידית', !/היכנס/.test(inn.o || ''), JSON.stringify(inn));
   const pull = await look();
-  await step(60 * 9);
+  await step(60 * 5); await ev(() => window.__TC3D.input.release('action')); await step(60 * 4);
   const lit = await look();
   ok('m30.s3: E מבחוץ לא מדליק; היעד — הדלת', !far.lit && far.a && !!far.a.target, JSON.stringify(far));
   ok('m30.s3: באמצע המשיכה האור עוד כבוי', !pull.lit, JSON.stringify(pull));

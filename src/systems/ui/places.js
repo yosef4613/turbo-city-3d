@@ -83,6 +83,7 @@ export function createPlaces(U, env) {
       const r = d.r || 15;
       const q = (d.x - p.x) ** 2 + (d.z - p.z) ** 2;
       if (q > r * r || q >= bd) continue;
+      if (d.shy && missionHere()) continue; // shy: לא נפתח כשהמשימה קורית ממש כאן (דיג ליד המזח של m12 ו-m20) — ההנחיה מוסתרת, ו-F היה פותח בהפתעה
       if (d.when) { let ok = false; try { ok = !!d.when(); } catch { ok = false; } if (!ok) continue; }
       bd = q; best = d;
     }
@@ -96,7 +97,13 @@ export function createPlaces(U, env) {
     // סצנה או שליטה נעולה: F מדלג על שורה. קודם F נוסף באמצע הסצנה על המזח (m12, m20) פתח דיג, והשחקן נשאר תקוע בו כשהמשימה נגמרה
     if (a.scene || a.locked || safe('player', 'controlEnabled') === false) return true;
     if (a.type === 'talk' || a.intro || a.quiet) return true; // quiet על השלב: רגע של סיפור — הצעות המקום מחכות (הבנייה ב-m27, השולחן ב-m25)
-    return typeof a.objective === 'string' && /^F — /.test(a.objective);
+    const o = typeof a.objective === 'string' ? a.objective : '';
+    if (/^F — /.test(o)) return true;
+    // גם "גש לכל עמוד ובדוק אותו (F)" כשהמקום כאן, ובאמצע מיני־משחק (mini_*): בלי זה F ליד עמוד על המזח ב-m12 פתח דיג. שלב דיג — ה-F של המקום
+    const mini = /^mini_/.test(a.phase || '');
+    if (a.type === 'fish_catch' || !(mini || /\(F\)/.test(o))) return false;
+    const t = a.target, q = U.playerPose ? U.playerPose() : null, r = mini ? HUSH_R : 6;
+    return !t || !q || !Number.isFinite(t.x) || (t.x - q.x) ** 2 + (t.z - q.z) ** 2 < r * r;
   }
 
   // המשימה קורית כאן ועכשיו (המטרה שלה לידנו, אין לה מטרה, או שהיא מבקשת E — רכב / ברגל): הנחיה אחת על המסך, של המשימה.
@@ -104,6 +111,7 @@ export function createPlaces(U, env) {
   function missionHere() {
     const a = safe('missions', 'active');
     if (!a) return false;
+    if (a.type === 'fish_catch') return false; // r8-clear: השלב מבקש לדוג או לשכור סירה — "F — לדוג כאן" היא ההנחיה שהוא צריך (קודם היא הוסתרה דווקא בעמדה)
     if (a.need || env.state().sub) return true; // בזמן דיבור F עובר למשפט הבא — לא שני F על המסך
     const t = a.target, p = U.playerPose ? U.playerPose() : null;
     if (!t || !Number.isFinite(t.x) || !Number.isFinite(t.z) || !p) return true;

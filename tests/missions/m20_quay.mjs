@@ -2,7 +2,7 @@
 // (r5-story-drives) m20: מי שנוסע עם הרכב עד קצה הרציף ונופל למים לא נכשל — הוא עומד ברגל ביבשה, והמשימה ממשיכה אל הסירה.
 // שימוש: node tests/missions/m20_quay.mjs <dist>
 import { open } from './probe_lib.mjs';
-const h = await open(process.argv[2] || 'dist');
+const h = await open(process.argv[2] || process.env.TC3D_DIST || 'dist');
 const r = await h.ev(() => {
   const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles');
   if (P.vehicle()) { P.exit(); T.step(90); }

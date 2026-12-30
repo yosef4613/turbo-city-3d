@@ -13,10 +13,10 @@ await key('Escape'); await g.step(2); await key('ArrowDown', 2); await key('Ente
 for (const tab of ['sound', 'gfx', 'ctl']) {
   for (let i = 0; i < 6 && !(await ev((t) => document.querySelector(`.set-nav [data-tab="${t}"]`).classList.contains('focus'), tab)); i++) await key(tab === 'sound' ? 'ArrowUp' : 'ArrowDown');
   await key('Enter'); await key('ArrowLeft');
-  const inBody = await ev(() => !!document.querySelector('.set-main .row.focus')); ok(tab + ': חץ שמאלה עובר לשורות ההגדרה', inBody);
-  for (let i = 0; i < 8 && !(await ev(() => document.querySelector('.set-main .row').classList.contains('focus'))); i++) await key('ArrowUp');
-  const n = await ev(() => document.querySelectorAll('.set-main .row[data-nav]').length);
-  for (let i = 0; i < n; i++) { const lab = await ev(() => { const r = document.querySelector('.set-main .row.focus'); return r && [r.querySelector('.lab').firstChild.textContent, !!r._adj]; }); if (lab) await key(lab[1] ? 'ArrowLeft' : 'Enter'); if (lab && lab[0] === 'איכות') await key('ArrowLeft', 2); await key('ArrowDown'); }
+  const inBody = await ev(() => !!document.querySelector('.set-in .row.focus')); ok(tab + ': חץ שמאלה עובר לשורות ההגדרה', inBody);
+  for (let i = 0; i < 8 && !(await ev(() => document.querySelector('.set-in .row').classList.contains('focus'))); i++) await key('ArrowUp');
+  const n = await ev(() => document.querySelectorAll('.set-in .row[data-nav]').length);
+  for (let i = 0; i < n; i++) { const lab = await ev(() => { const r = document.querySelector('.set-in .row.focus'); return r && [r.querySelector('.lab').firstChild.textContent, !!r._adj]; }); if (lab) await key(lab[1] ? 'ArrowLeft' : 'Enter'); if (lab && lab[0] === 'איכות') await key('ArrowLeft', 2); await key('ArrowDown'); }
   // חזרה ללשוניות: דרך Backspace? אין — חץ ימינה על שורה משנה ערך; Tab-nav: סוגרים ופותחים
   await key('Backspace'); await key('ArrowDown', 2); await key('Enter');
 }
@@ -30,7 +30,7 @@ const cine = await ev(() => { const T = window.__TC3D; T.api('core').setMode('cu
 ok('כתובית בסרט מעל הפס השחור', cine[0] <= cine[1], cine.join(' ≤ '));
 // נחיתות
 await ev(() => { const T = window.__TC3D; const r = (f, c) => ({ time: '10:00', flight: f, city: c, name: 'x', gate: 'A1', he: 'בזמן', c: '#fff' }); T.emit('airport:flights', { dep: [r('TC1', 'רומא')], arr: [r('TC2', 'פריז')] }); T.api('ui').openPhone('flights'); T.step(3); });
-await key('ArrowLeft'); await key('Enter'); await P().waitForTimeout(200); ok('לשונית "נחיתות" במקלדת', await ev(() => /נחיתות · שדה/.test(document.querySelector('.phone .pbody').textContent)));
+await key('ArrowLeft'); await key('Enter'); await P().waitForTimeout(200); ok('לשונית "נחיתות" במקלדת', await ev(() => /נחיתות · שדה/.test(document.querySelector('.phone .pcont').textContent)));
 await ev(() => window.__TC3D.api('ui').closePhone()); await g.step(4);
 // שמירה בטלפון למשבצת 2 → מסך הפתיחה
 await ev(() => window.__TC3D.api('ui').openPhone('save')); await g.step(2); await g.shot('save_app');

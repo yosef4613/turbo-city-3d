@@ -688,7 +688,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     if (!wakes) return;
     for (let i = 0; i < ships.length; i++) {
       const sh = ships[i];
-      if (sh.phases[sh.ph].kind === 'away') continue;
+      if (sh.shut || sh.phases[sh.ph].kind === 'away') continue;
       if ((sh.vs || 0) > 0.6) wakes.feed(i, sh.x, sh.z, sh.h, sh.vs, sh.obj.userData.info.B / 2, sh.L);
     }
     try { const M = ctx.api('boats').moving() || []; for (let i = 0; i < M.length; i++) wakes.feed(M[i].id, M[i].x, M[i].z, M[i].h, M[i].v, M[i].B / 2, M[i].L); } catch { /* r5-boats: סירה עם סקיפר */ }
@@ -829,7 +829,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   yield; try { wakes = createWakes(group); } catch (e) { ctx.warn('השובל לא נבנה: ' + e.message); }
 
   // ---------- הנמל (systems/port): פנקס המכולות, הגוררים, מנופי החצר, משאיות הכביש והרכבת ----------
-  let port = null, fleetN = 11, fleetT = 0; // fleetN 11 — הצעד הראשון מחשב מיד איזו אונייה ברציף
+  let port = null, fleetN = 23, fleetT = 0; // fleetN 23 (הקצב הנמוך ביותר פחות 1) — הצעד הראשון מחשב מיד איזו אונייה ברציף
   const portFail = (e) => { ctx.warn('הנמל: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); port = null; };
   yield; try { port = createPort(E, group, trains2 ? trains2.freight : null); } catch (e) { portFail(e); }
 
@@ -841,10 +841,10 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       updatePlanes(dt);
       brandCircuit(dt);
       readBoat(dt);
-      // הצי: צעד אחד מכל 2 ליד הנמל, מכל 6 מעל 750 מ' ומכל 12 מעל 1.5 ק"מ. הציור ממשיך את האוניות לפי המהירות (fleetN).
+      // הצי: צעד אחד מכל 2 ליד הנמל, ומכל 24 מעל 750 מ'. הציור ממשיך את האוניות לפי המהירות (fleetN).
       // כל צעד — רק כשהשחקן על המעבורת או בסירה (האונייה היא קיר שזז)
       fleetN++; fleetT += dt;
-      const f2 = (focus.x - 950) ** 2 + (focus.z - 2750) ** 2; if (fleetN >= (f2 > 1500 * 1500 ? 12 : f2 > 750 * 750 ? 6 : 2) || PORT.ferry || pb.on) { fleet.update(fleetT, f2 > 750 * 750); fleetN = 0; fleetT = 0; }
+      const f2 = (focus.x - 950) ** 2 + (focus.z - 2750) ** 2; if (fleetN >= (f2 > 750 * 750 ? 24 : 2) || PORT.ferry || pb.on) { fleet.update(fleetT, f2 > 750 * 750); fleetN = 0; fleetT = 0; }
       if (port) { try { port.update(dt, focus); } catch (e) { portFail(e); } }
     },
     frame(alpha, real) {
@@ -897,10 +897,12 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     fillPlanes() { for (const f of lazy) f(); lazy.length = 0; },
     rail: () => trains2,
     fleet: () => ships,
+    // סערה (m23): כלי השיט האלה לא יוצאים — לא מצוירים (גם לא בשכבה הרחוקה), לא חוסמים את הסירה ולא משאירים שובל
+    shut(names, on) { for (const sh of ships) if (names.includes(sh.name)) { sh.shut = !!on; if (on) sh.obj.visible = false; } },
     // האוניות במרחק ≤ r (מהדופן) — נוספות ל-out: {x,z,heading,len,w,v} — לסירה של השחקן האונייה היא קיר שזז (vehicles hitShips)
     shipsNear(x, z, r, out) {
       for (let i = 0; i < ships.length; i++) {
-        const sh = ships[i]; const ph = sh.phases[sh.ph]; if (ph.kind === 'away' || sh.hide) continue;
+        const sh = ships[i]; const ph = sh.phases[sh.ph]; if (ph.kind === 'away' || sh.hide || sh.shut) continue;
         const R = r + sh.L / 2; if (Math.abs(sh.x - x) > R || Math.abs(sh.z - z) > R) continue;
         const e = sh.near || (sh.near = { x: 0, z: 0, heading: 0, len: sh.L, w: sh.obj.userData.info.B, v: 0 });
         const v = (ph.astern ? -1 : 1) * (sh.vs || 0), go = v * fleetT; // הצי מתקדם פעם בכמה צעדים כשהוא רחוק

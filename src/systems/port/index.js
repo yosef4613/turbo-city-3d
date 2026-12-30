@@ -86,7 +86,7 @@ export function createPort(E, group, freight) {
     const P = PORT.cranes;
     while (stsN < P.length && P[stsN]) { P[stsN].st = sim.addSts({ k: stsN, z: P[stsN].z, y0: P[stsN].y0 }); stsN++; }
   }
-  let acc = 0, near = true, skip = 0;
+  let acc = 0, near = true, skip = 0, ferT = 0, ferN = 0;
   const pp = {};
   function update(dt, f) {
     focus = f;
@@ -96,14 +96,15 @@ export function createPort(E, group, freight) {
     if (stsN < 4) bindSts();
     PORT.docked = !!(PORT.ship ? PORT.ship.docked : PORT.docked);
     shift.step(dt);
-    ferry.update(dt, f);
+    // המעבורת רחוקה: פעם ב-8 צעדים, עם הזמן שהצטבר
+    ferT += dt; if (ferry.near() || ++ferN >= 8) { ferry.update(ferT, f); ferT = 0; ferN = 0; }
     life.step(dt, d, f, plOk ? pl : null);
-    near = d < 1000;
+    near = d < 850 || shift.drawing() > 0;
     road.step(dt, f, near);
     acc += dt;
-    // רחוק: צעד אחד מכל 16, באורך 4 צעדים — החצר עובדת לאט (אף אחד לא רואה), והמשאיות מקבלות מכולה מהערימה מיד (road.js)
-    if (!near) { if (++skip < 16) return; skip = 0; acc = dt * 4; }
-    // 700–1000 מ' (העיר העתיקה): אותו קצב עבודה, אבל צעד אחד מכל ארבעה. מרחוק לא רואים, וזה חוסך זמן וזבל זיכרון
+    // רחוק: צעד אחד מכל 48, באורך 8 צעדים — החצר עובדת לאט (אף אחד לא רואה), והמשאיות מקבלות מכולה מהערימה מיד (road.js)
+    if (!near) { if (++skip < 48) return; skip = 0; acc = dt * 8; }
+    // 700–850 מ': אותו קצב עבודה, אבל צעד אחד מכל ארבעה. מרחוק לא רואים, וזה חוסך זמן וזבל זיכרון
     else if (d > 700 && !shift.drawing() && ++skip % 4) return;
     const h = acc; acc = 0;
     if (PORT.fleet) sim.shipLoads(PORT.fleet);

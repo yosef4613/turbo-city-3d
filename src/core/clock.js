@@ -21,6 +21,7 @@ export function createClock(bus, { tod = 17, day = 1, scale = 1 } = {}) {
   const c = { t: 0, tod, day, scale, frozen: false, catchUp: false, gate: 0, keeper: false };
   let lastHour = Math.floor(tod);
   let lastPhase = phaseOf(tod);
+  let shown = null; // view(h): השעה שרואים בלבד (מצב צילום) — בלי אירועים, בלי שמירה, והשעון עצמו לא זז
 
   function advance(dt) {
     c.t += dt;
@@ -67,9 +68,10 @@ export function createClock(bus, { tod = 17, day = 1, scale = 1 } = {}) {
     get gate() { return c.gate > 0; },
     set keeper(v) { c.keeper = !!v; },
     get t() { return c.t; },
-    get tod() { return c.tod; },
+    get tod() { return shown ?? c.tod; },
+    view(h) { shown = Number.isFinite(h) ? ((h % 24) + 24) % 24 : null; },
     get day() { return c.day; },
-    get phase() { return lastPhase; },
+    get phase() { return shown != null ? phaseOf(shown) : lastPhase; },
     get scale() { return c.scale; },
     set scale(v) { c.scale = v; },
     get frozen() { return c.frozen; },

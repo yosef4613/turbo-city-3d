@@ -46,7 +46,7 @@ const key = async (code, ms = 260) => { await page.keyboard.down(code); await wa
 const info = () => ev(() => { const T = window.__TC3D, A = T.api('audio'), r = document.querySelector('.tcui .radio'); return { mode: T.api('player').mode(), by: A.listening(), head: A.headphones(), st: A.station(), plate: !r.classList.contains('off'), badge: r.classList.contains('head') }; });
 const peak = async (k, ms) => { let m = -200; for (const t = Date.now(); Date.now() - t < ms;) { m = Math.max(m, await ev((k) => window.__TC3D.state().audio.level[k], k)); await wait(70); } return m; };
 /* הטלפון, בחיצים בלבד, עד הכפתור id: כל שורה — עד הקצה לשני הצדדים, ואז שורה למטה */
-const focus = () => ev(() => { const f = document.querySelector('.tcui .phone-wrap .pbody .focus'); return f ? f.dataset.id || f.textContent : null; });
+const focus = () => ev(() => { const f = document.querySelector('.tcui .phone-wrap .pcont .focus'); return f ? f.dataset.id || f.textContent : null; });
 const goTo = async (id) => {
   let f = await focus();
   for (let row = 0; row < 12; row++) {
@@ -60,7 +60,7 @@ const radioApp = async () => {
   await key('KeyP'); await until(() => window.__TC3D.state().ui.open === 'phone');
   // הסמל של הרדיו בלוח הבית — שורה שנייה: למטה, ואז שמאלה
   await key('ArrowDown', 60);
-  for (let i = 0; i < 4; i++) { if (await ev(() => /רדיו/.test((document.querySelector('.tcui .phone-wrap .pbody .focus') || {}).textContent || ''))) break; await key('ArrowLeft', 60); }
+  for (let i = 0; i < 4; i++) { if (await ev(() => /רדיו/.test((document.querySelector('.tcui .phone-wrap .pcont .focus') || {}).textContent || ''))) break; await key('ArrowLeft', 60); }
   await key('Enter', 80); return until(() => window.__TC3D.state().ui.phoneApp === 'radio', null, 5000);
 };
 /* שעון הנגן, כל 40 מ"ש — והבדיקה: רציף (לא חוזר ולא עומד), באותו קצב כמו השעון האמיתי, ובאותה טעינה */
