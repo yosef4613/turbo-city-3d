@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // בדיקת הדלת בהליכה (src/core/walkdoor.js) — ב-Node, בלי דפדפן. node tests/core/walkdoor.mjs
-import { walkDoor, arrive, DOOR } from '../../src/core/walkdoor.js';
+import { walkDoor, arrive, policeShut, POLICE_SHUT, DOOR } from '../../src/core/walkdoor.js';
 let fail = 0; const ok = (n, c, x = '') => { console.log((c ? '✓ ' : '✗ ') + n + (x !== '' ? ' — ' + x : '')); if (!c) fail++; };
 let clock = 1e6; performance.now = () => clock;
 const prompts = []; const keys = { up: false, down: false }, hushed = new Set(); // hush: כמו src/core/input.js
@@ -38,5 +38,18 @@ const backS = (W, vz, sec) => { for (let i = 0; i < sec * 20; i++) W.walk(0, ctx
 { let why = 'סגור עד 08:00'; const W = world({ open: () => why }); W.walk(0, 2, 6.2); ok('סגור — לא נכנסים, והשלט אומר למה', W.ins === 0 && W.max === 0 && prompts.some((p) => p && p.text === why)); why = true; W.p.z = -5; W.walk(0, 2, 3); ok('נפתח — נכנסים', W.ins === 1); }
 { clock += 1e5; const W = world(); W.walk(0, 2, 6.05); W.walk(0, 0, 0.2); ok('נכנס בטעות', W.where === 'in'); keys.up = true; W.walk(0, -2, 0.65); ok('לוחץ מיד על הדלת — עוד לא', W.where === 'in'); W.walk(0, 0, 0.5); ok('…ואחרי שנייה היא נפתחת, בלי להתרחק קודם', W.where === 'out' && W.outs === 1, W.outs); keys.up = false; W.walk(0, 0, 3); ok('ולא חוזר פנימה לבד', W.ins === 1); }
 { const W = world(); W.enter.dispose(); W.walk(0, 2, 7); ok('dispose', W.ins === 0); }
+// r8-doors: המשטרה, היעד של המשימה, רוחב הפתח שרואים, ומשהו שחוסם את הדרך
+{
+  const S = { wanted: 1, target: null, ask: 0, D: null, player: { x: 0, z: 0, heading: Math.PI, speed: 2 } };
+  const c = { ...ctx, api: (id) => ({ police: { wanted: () => S.wanted, clear: () => { S.wanted = 0; } }, missions: { active: () => { S.ask++; policeShut(c, [{ x: 0, z: 0 }]); return S.target ? { target: S.target } : null; } }, player: { positionInto: (o) => Object.assign(o, S.player) }, ui: { prompt: (p) => prompts.push(p) } })[id] };
+  const run = (o, x, stopZ = 0.4) => { clock += 1e5; let ins = 0; const D = walkDoor(c, { id: 'p', name: '', at: [0, 0], out: [0, -1], halfW: 0.6, side: 'enter', go: () => ins++, ...o }), p = { x, z: -5, foot: true }; keys.up = true; for (let i = 0; i < 400 && !ins; i++) { clock += DT * 1000; p.z = Math.min(stopZ, p.z + 2 * DT); Object.assign(S.player, { x: p.x, z: p.z }); D.step(DT, p); } keys.up = false; const l = D.locked; D.dispose(); return { ins, l }; };
+  let r = run({}, 0); ok('כוכב, בלי משימה — סגור', r.ins === 0 && r.l === POLICE_SHUT);
+  S.target = { x: 1, z: -1 }; r = run({}, 0); ok('כוכב, והמשימה שולחת לכאן — פתוח, המרדף נגמר, ובלי שאלה בלולאה', r.ins === 1 && S.wanted === 0 && S.ask < 2000, S.ask);
+  S.wanted = 1; S.target = { x: 40, z: 0 }; r = run({}, 0); ok('כוכב, והמשימה שולחת למקום אחר — סגור', r.ins === 0);
+  r = run({ spots: [{ x: 0, z: 0 }, { x: 40, z: 0 }] }, 0); ok('דלת שנייה של אותו מבנה — פתוחה', r.ins === 1);
+  S.wanted = 1; r = run({ police: false }, 0); ok('תחנת המשטרה — פתוחה', r.ins === 1); S.wanted = 0; S.target = null;
+  r = run({}, 1.8); ok('מחוץ לרוחב — לא נכנסים בחצייה', run({}, 1.8, 9).ins === 0); r = run({ vis: 4 }, 1.8); ok('vis: נכנסים בכל הרוחב שרואים', r.ins === 1);
+  r = run({}, 0, -1.5); ok('נתקע 1.5 מ׳ לפני הסף והולך אל הדלת — נכנס', r.ins === 1); r = run({}, 0, -4.5); ok('נתקע רחוק, בלי משימה — לא', r.ins === 0);
+}
 ok('arrive: 1.2 מ׳ מעבר לסף, באותו כיוון', Math.abs(arrive([5, 5], [1, 0], 'exit').x - 5 - DOOR.ARRIVE) < 1e-9 && arrive([5, 5], [1, 0], 'enter').dir[0] === -1);
 console.log(fail ? `נכשלו ${fail}` : 'הכול עבר'); process.exit(fail ? 1 : 0);

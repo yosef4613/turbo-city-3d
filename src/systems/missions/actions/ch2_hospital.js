@@ -211,7 +211,7 @@ function say10(st, E) {
   const v = st.v;
   if (!v) return null;
   if (v.at) return 'גש אל מנשה, ליד הכניסה';
-  if (!v.R) return wanted(E) ? 'קודם תיפטר מהמשטרה — הדלת סגורה' : 'היכנס לבית החולים, אל מנשה';
+  if (!v.R) return 'היכנס לבית החולים, אל מנשה';
   const si = v.R.st.si, w = v.R.m10;
   if (si === 2) return 'רד במעלית לקומה 1';
   if (si === 1) return w && w.stage === 'sit' ? 'שב ליד מנשה' : 'לך אחרי שמואל, לחדר 102';
@@ -318,7 +318,7 @@ const m05s5 = {
   interact: (M, s, st) => st.phase === 'place' && !!st.gate && !st.gate.off && !st.letPut, // בחוץ F לא מניח אותה על המדרכה
   objective(M, s, st, E) {
     if (st.c) return st.c.done ? 'העוגה הגיעה, והקצפת בצד הנכון' : 'לך אל דלפק המודיעין והנח את העוגה (F)';
-    return st.phase === 'place' && st.gate && !st.gate.off ? (wanted(E) ? 'קודם תיפטר מהמשטרה — הדלת סגורה' : 'היכנס עם העוגה לבית החולים') : null;
+    return st.phase === 'place' && st.gate && !st.gate.off ? 'היכנס עם העוגה לבית החולים' : null;
   },
   target: (M, s, st, E) => (st.c ? false : st.phase === 'place' && st.gate && !st.gate.off ? doorTarget(E, 'main', 'הכניסה לבית החולים') : null),
   exit(M, s, st, E) { const c = st.c; if (!c) return; st.c = null; if (inside(E) === c.R) { if (!c.done) c.off(); letGo(E, c.R); } },
