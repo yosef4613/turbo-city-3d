@@ -32,7 +32,7 @@ import { paintTurboRow } from './turbo_livery.js';
 
 const ROWS = TABLE.length, ATLAS_H = ROWS * RH;
 // D_LOAD — הלוגואים נטענים רק כשמתקרבים לרחבה (היה 3000 — כמעט כל העיר, ולכן הטעינה התחילה אצל כל שחקן אחרי 5 שנ׳)
-const D_FULL = 300, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, D_GEAR_FULL = 140, HYST = 15, D_LOAD = 900;
+const D_FULL = 300, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, D_GEAR_FULL = 140, HYST = 15, D_LOAD = 900, D_BOOT = 450; // D_BOOT — מתחילים ממש ליד הרחבה (city/airport/index.js)
 
 // ---------- השיידר של הצי: הפרטים מצוירים לפי aDet (planes_q.js) — חדים מקרוב, ומרחוק מתמזגים לממוצע (בלי הבהוב) ----------
 // קו ברוחב w (מטרים) במרחק d ממנו; px — גודל פיקסל באותן יחידות: קו דק מפיקסל — חלש יותר, לא נעלם ומופיע
@@ -117,7 +117,9 @@ export function createFleet({ ctx, root, layout, pre = null, finals = null, rows
   group.name = 'airport-fleet';
   root.add(group);
   const test = !!(ctx && (ctx.sync ?? ctx.test)); // ?test&budget — כמו במשחק
-  const born = performance.now();
+  const born = performance.now(); let since = 0;
+  // 5 שנ׳ אחרי שהמשחק התחיל (לא אחרי הבנייה: במחשב חלש הן עוברות עוד במסך הטעינה)
+  const playing = () => { const E = ctx && ctx.engine, t = performance.now(); if (!E || E.ready === undefined) return t - born > 5000; if (!E.ready) return false; if (!since) since = t; return t - since > 5000; };
   let frameNo = 0;
 
   // ---------- האטלס ----------
@@ -204,7 +206,7 @@ export function createFleet({ ctx, root, layout, pre = null, finals = null, rows
     return loadP;
   }
   const apronC = () => (layout ? [(layout.apron.x0 + layout.apron.x1) / 2, (layout.apron.z0 + layout.apron.z1) / 2] : null);
-  function near(x, z) { const a = apronC(); return !a || Math.hypot(x - a[0], z - a[1]) < D_LOAD; }
+  function near(x, z, r = D_BOOT) { const a = apronC(); return !a || Math.hypot(x - a[0], z - a[1]) < r; }
   // ליד הרחבה כבר בעלייה (נקרא בזמן מסך הטעינה — index.js): הלוגואים נטענים מיד, בלי ההפסקות שבין לוגו ללוגו;
   // אם הם מוכנים לפני הפריים הראשון — השורות מצוירות ועולות לכרטיס (והמיפמפים) עוד מאחורי מסך הטעינה
   let started = false;
@@ -509,7 +511,7 @@ void main() {
     // הלוגואים: רק כשהמצלמה קרובה לשדה (בבדיקות — מיד)
     if (!loadStarted) {
       // הלוגואים: רק כשהמצלמה קרובה לרחבה (D_LOAD), ולא ב-5 השניות הראשונות (ליד הרחבה בעלייה — preload, כבר בטעינה)
-      if (test || (performance.now() - born > 5000 && near(cx, cz))) startLoad();
+      if (test || (playing() && near(cx, cz, D_LOAD))) startLoad();
     }
     // ציור שורות האטלס (שדה הצבע — חישוב לכל פיקסל): שורה אחת כל 6 פריימים, כדי לא לתקוע פריים;
     // כל שורה עולה לכרטיס לבד (2048×192), והמיפמפים — פעם אחת בסוף
