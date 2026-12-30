@@ -281,15 +281,13 @@ export function* buildLandmarksSteps(world, env) {
       g.fillText('מגה־מוטורס', w / 2, h / 2 - 6);
     } });
     roofSign(info, 18, 3.5, tex);
-    // דגלים מול האולם
+    // דגלים על הגג, משני צידי השלט. (לפני כן הם עמדו 7 מ' מהחזית — באמצע הכביש: המדרכה כאן רק 2.25 מ')
     const r = info.ring, i = info.streetWall, a = r[i], c = r[(i + 1) % r.length];
     const L = edgeLen(a, c), ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
-    for (let k = 0; k < 5; k++) {
-      const t = 0.1 + k * 0.2;
-      const x = a[0] + (c[0] - a[0]) * t + uz * 7, z = a[1] + (c[1] - a[1]) * t - ux * 7;
-      const y = env.H(x, z);
-      info.g.cyl(x, y, z, 0.07, 0.05, 9, 6, col('#D8DCDF'), [K.PLAIN, 0, 3, 0]);
-      info.g.box(x + ux * 0.6, y + 7.2, z + uz * 0.6, 1.2, 0.05, 1.8, Math.atan2(uz, ux), col(k % 2 ? '#C8312B' : '#F1F1EE'), [K.PLAIN, 0, 3, 0]);
+    for (const [k, s] of [-1, -0.5, 0.5, 1].entries()) {
+      const u = Math.sign(s) * (11.5 + (L / 2 - 13) * (Math.abs(s) * 2 - 1)), x = (a[0] + c[0]) / 2 + ux * u - uz * 0.9, z = (a[1] + c[1]) / 2 + uz * u + ux * 0.9, y = info.roofTop;
+      info.g.cyl(x, y - 0.2, z, 0.08, 0.05, 7.2, 6, col('#D8DCDF'), [K.PLAIN, 0, 3, 0]);
+      info.g.box(x + ux * 1.25, y + 5.4, z + uz * 1.25, 2.4, 0.05, 1.5, Math.atan2(uz, ux), col(k % 2 ? '#C8312B' : '#F1F1EE'), [K.PLAIN, 0, 3, 0]);
     }
     // אולם תצוגה: מסגרת לבנה עמוקה סביב חזית הזכוכית המוארת, פס אדום, שער כניסה אדום, ומאחור גוף שירות גבוה
     const F = frameOf(info), T = info.roofTop;
@@ -702,7 +700,9 @@ export function* buildLandmarksSteps(world, env) {
       // שעון ודגלים
       board.add(cellOf(clockTexture()), new THREE.CircleGeometry(2.2, 32), (a[0] + c[0]) / 2 + nx * 0.25, info.top - 3.2, (a[1] + c[1]) / 2 + nz * 0.25, Math.atan2(nx, nz), SIGN_EM);
       for (const t of [0.2, 0.8]) {
-        const x = a[0] + (c[0] - a[0]) * t + nx * 9, z = a[1] + (c[1] - a[1]) * t + nz * 9;
+        const bx = a[0] + (c[0] - a[0]) * t, bz = a[1] + (c[1] - a[1]) * t;
+        let d = 9; for (; d > 1.2; d -= 0.5) { const q = env.roadDist(bx + nx * d, bz + nz * d); if (!q || q.dist > 0.8) break; } // לא על הכביש
+        const x = bx + nx * d, z = bz + nz * d;
         const y = env.H(x, z);
         info.g.cyl(x, y, z, 0.08, 0.05, 11, 6, col('#D8DCDF'), [K.PLAIN, 0, 3, 0]);
         info.g.box(x + ux * 0.9, y + 9.2, z + uz * 0.9, 1.8, 0.04, 1.2, Math.atan2(uz, ux), col('#F1F1EE'), [K.PLAIN, 0, 3, 0]);
