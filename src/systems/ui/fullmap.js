@@ -277,6 +277,7 @@ export function createFullMap(U) {
       if (p.icon) { if (V.s < FAR_S && hits(taken, a)) continue; U.hud.poiDot(g, x, y, p, R); taken.push(a); }
       shown.push([p, x, y, R]);
     }
+    hot = []; drawOwned(g, c, taken);
     const st = []; // תחנות הרכבת
     if (V.s > 0.75 && all) for (const q of M.railStations) {
       const [x, y] = toScreen(c, q.x, q.z); if (!vis(x, y)) continue;
@@ -445,30 +446,31 @@ export function createFullMap(U) {
     return c;
   }
   let hot = []; // מה שמצויר עכשיו ואפשר להצביע עליו: { x, y, hw, hh, q }
+  // הנכסים והסניפים שלך — לפני השמות: נקודת זהב לא מכסה שם, ולוגו (מקרוב) תופס מקום; כשאין לו מקום — נקודה
+  function drawOwned(g, c, taken) {
+    const near = V.s >= DOOR_S, r = V.s < 0.3 ? 3.4 : near ? 5.5 : 4.4, dots = [];
+    for (const q of doorGroups()) {
+      if (!q.mine) continue;
+      const [x, y] = toScreen(c, q.x, q.z); if (x < -20 || y < -20 || x > V.w + 20 || y > V.h + 20) continue;
+      const p = q.l[0], w = 36, hh = 23, a = [x - w / 2 - 2, y - hh / 2 - 2, x + w / 2 + 2, y + hh / 2 + 2], logo = near && p.brand && !hits(taken, a) && mineLogo(p);
+      if (!logo) { dots.push([x, y]); hot.push({ x, y, hw: r + 2, hh: r + 2, q }); continue; }
+      taken.push(a);
+      const plate = () => { g.beginPath(); g.roundRect(x - w / 2, y - hh / 2, w, hh, 5); };
+      plate(); g.strokeStyle = '#14202e'; g.lineWidth = 5; g.stroke();
+      g.save(); g.clip(); g.drawImage(logo, x - w / 2, y - hh / 2, w, hh); g.restore();
+      plate(); g.strokeStyle = MINE; g.lineWidth = 2.2; g.stroke();
+      hot.push({ x, y, hw: w / 2, hh: hh / 2, q });
+    }
+    for (const [rad, col] of [[r + 1.6, '#14202e'], [r, MINE]]) { g.fillStyle = col; g.beginPath(); for (const [x, y] of dots) { g.moveTo(x + rad, y); g.arc(x, y, rad, 0, Math.PI * 2); } g.fill(); }
+  }
   function drawDoors(g, c, taken) {
-    hot = [];
-    const all = doorsShown();
+    if (!doorsShown()) return;
     const names = list.only && V.s >= 0.42, L = [];
-    for (const q of doorGroups()) { if (!all && !q.mine) continue; const [x, y] = toScreen(c, q.x, q.z); if (x > -20 && y > -20 && x < V.w + 20 && y < V.h + 20) L.push([q, x, y]); }
-    L.sort((a, b) => !!a[0].mine - !!b[0].mine || !!b[0].shop - !!a[0].shop || !!a[0].many - !!b[0].many); // המבנים אחרונים — מעל החנויות
+    for (const q of doorGroups()) { if (q.mine) continue; const [x, y] = toScreen(c, q.x, q.z); if (x > -20 && y > -20 && x < V.w + 20 && y < V.h + 20) L.push([q, x, y]); }
+    L.sort((a, b) => !!b[0].shop - !!a[0].shop || !!a[0].many - !!b[0].many); // המבנים אחרונים — מעל החנויות
     g.textBaseline = 'middle';
     for (let [q, x, y] of L) {
       const p = q.l[0], col = tok['ui-tone-' + p.tone] || tok['tc-mut'];
-      if (q.mine) {
-        const logo = V.s >= DOOR_S && p.brand && mineLogo(p);
-        if (logo) {
-          const w = 40, hh = 26;
-          g.fillStyle = '#ffffff'; g.strokeStyle = '#14202e'; g.lineWidth = 5; g.beginPath(); g.roundRect(x - w / 2, y - hh / 2, w, hh, 6); g.stroke(); g.fill();
-          g.save(); g.beginPath(); g.roundRect(x - w / 2, y - hh / 2, w, hh, 6); g.clip(); g.drawImage(logo, x - w / 2, y - hh / 2, w, hh); g.restore();
-          g.strokeStyle = MINE; g.lineWidth = 2.5; g.beginPath(); g.roundRect(x - w / 2, y - hh / 2, w, hh, 6); g.stroke();
-          hot.push({ x, y, hw: w / 2, hh: hh / 2, q });
-        } else {
-          const r = V.s < 0.3 ? 4.5 : 6;
-          g.fillStyle = '#14202e'; g.beginPath(); g.arc(x, y, r + 2, 0, Math.PI * 2); g.fill(); g.fillStyle = MINE; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-          hot.push({ x, y, hw: r + 2, hh: r + 2, q });
-        }
-        continue;
-      }
       if (q.many) {
         const t = q.l.length + ' חנויות'; g.font = `700 11.5px ${tok['tc-font']}`;
         const w = g.measureText(t).width / 2 + 7, spot = [0, 20, -20, 38, -38].find((d) => !hits(taken, [x - w, y + d - 9, x + w, y + d + 9])), long = spot !== undefined, hw = long ? w : 10; // לא מעל שם או סמל
