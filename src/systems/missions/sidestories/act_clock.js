@@ -39,7 +39,8 @@ registerProps({
   pocketwatch: () => {
     const g = new THREE.Group(), gd = mat('#d9a93a', { r: 0.35, m: 0.4, e: 0x8a6414, ei: 0.5 }), c = cyl(0.045, 0.018, gd); c.rotation.x = Math.PI / 2; g.add(at(c, 0, 0.05, 0));
     const tex = canvasTex(128, 128, (q, w) => { q.fillStyle = '#fbf6e6'; q.beginPath(); q.arc(64, 64, 62, 0, 7); q.fill(); q.strokeStyle = '#22303b'; q.lineWidth = 5; for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6; q.beginPath(); q.moveTo(64 + Math.sin(a) * 46, 64 - Math.cos(a) * 46); q.lineTo(64 + Math.sin(a) * 56, 64 - Math.cos(a) * 56); q.stroke(); } q.lineWidth = 7; q.beginPath(); q.moveTo(64, 64); q.lineTo(40, 46); q.moveTo(64, 64); q.lineTo(64, 18); q.stroke(); void w; });
-    const f = plane(0.076, 0.076, tex, { transparent: true, r: 0.4, e: 0.2 }), k = new THREE.Mesh(f.geometry, f.material); k.rotation.y = Math.PI; g.add(at(f, 0, 0.05, 0.0105)); g.add(at(k, 0, 0.05, -0.0105)); // לוח משני הצדדים: רואים אותו גם מולו g.add(at(cyl(0.008, 0.02, gd), 0, 0.105, 0));
+    const f = plane(0.076, 0.076, tex, { transparent: true, r: 0.4, e: 0.2 }), k = new THREE.Mesh(f.geometry, f.material); k.rotation.y = Math.PI; g.add(at(f, 0, 0.05, 0.0105)); g.add(at(k, 0, 0.05, -0.0105)); // לוח משני הצדדים: רואים אותו גם מולו
+    g.add(at(cyl(0.008, 0.02, gd), 0, 0.105, 0));
     const ch = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.004, 5, 12), gd); ch.userData.own = [ch.geometry]; g.add(at(ch, 0, 0.13, 0));
     return { group: g, size: [0.09, 0.15, 0.02], height: 0.15, dispose: own(g) };
   },
