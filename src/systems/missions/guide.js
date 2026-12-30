@@ -57,10 +57,14 @@ export function createGuide(h) {
     const p = me(), R = R0(), tg = h.target();
     if (R) {
       if (R.goal && Number.isFinite(R.goal.x)) return inRoom(R, R.goal, R.goal.label);
-      const r = R.ringMe;
-      if (r && r.visible) return inRoom(R, { x: r.position.x, z: r.position.z, storey: R.ringSi || 0 }, tg && tg.label);
       const b = quiet(() => h.api('city').rooms().where());
-      if (tg && b && Math.hypot(tg.x - b.x, tg.z - b.z) > 45) return exitOf(R); // היעד בחוץ
+      // היעד בחוץ, גם כשהוא קרוב (הרכב שליד בית החולים): קודם מראים את היציאה, ולא קיר
+      if (tg && b) { const x = tg.x - (b.x - R.st.x), z = tg.z - (b.z - R.st.z), in_ = R.plan.storeys.some((S) => S.rooms.some((q) => x > q.x0 - 0.8 && x < q.x1 + 0.8 && z > q.z0 - 0.8 && z < q.z1 + 0.8)); if (!in_ || /^(vehicle|role)$/.test(quiet(() => h.need()) || '')) return exitOf(R); }
+      const r = R.ringMe;
+      // הטבעת שליד דלת החוצה (m08.s1, m09.s4): "היציאה", ולא "לכאן" או שם המקום שנוסעים אליו אחר כך
+      const ex = r && r.visible && (quiet(() => h.api('city').rooms().exits(), []) || []).find((e) => e.storey === (R.ringSi || 0) && Math.hypot(e.x - r.position.x, e.z - r.position.z) < 2.2);
+      if (ex) return inRoom(R, { x: ex.x, z: ex.z, storey: ex.storey }, 'היציאה');
+      if (r && r.visible) return inRoom(R, { x: r.position.x, z: r.position.z, storey: R.ringSi || 0 }, tg && tg.label);
     }
     // בתוך הבית, והיעד בחוץ: המדרגות, ואז הדלת — לא חץ אל המרינה דרך הקיר (m20 מתחילה בחדר השינה)
     const W = quiet(() => { const H8 = h.api('home'); return H8 && H8.inside && H8.inside() && H8.walker ? H8.walker() : null; });
