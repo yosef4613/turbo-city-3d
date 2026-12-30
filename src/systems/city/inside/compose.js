@@ -8,6 +8,7 @@ import { createLabels } from './labels.js';
 import { createKit } from './kit.js';
 import { viewSort } from '../../../shared/view_sort.js';
 import { goodsTexture } from './goods.js';
+import { plugTexture } from '../../../shared/plug_texture.js';
 import { createInsideUniforms, createInsideMaterial, createInsideGlass } from './material.js';
 
 let MATS = null;
@@ -34,7 +35,7 @@ export function* compose(o, build, S = null) {
   return {
     K, main, glass: gl, mapTex, signs, goods, labels, ms, tris: geo.tris + glass.tris,
     /** לפני הציור: מחבר את הטקסטורות של המבנה הזה לחומר המשותף */
-    bind() { map.apply(M.U, mapTex); M.U.uGoods.value = goods; M.U.uSigns.value = signs; },
+    bind() { map.apply(M.U, mapTex); M.U.uGoods.value = goods; plugTexture(M.U.uSigns, signs); },
     dispose() { main.geometry.dispose(); gl.geometry.dispose(); mapTex.dispose(); labels.dispose(); },
   };
 }

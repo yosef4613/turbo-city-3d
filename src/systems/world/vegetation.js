@@ -84,15 +84,17 @@ float tcOwn = 0.0;
 // q ≥ 1 — עץ נשיר: צבע המופע הוא הצבע עצמו, מוכפל בבהירות של הקודקוד; (q − 1)/7 — כמה מהעלים כבר נשרו.
 const SEA_VERT = `
 ${SEASON_DECL}
-uniform vec3 tcVegG;
+uniform vec3 tcVegG; uniform float tcNight;
 varying float vTcS;
 ${SNOW_GLSL}
 float tcQ;
+// (r8-beauty) בלילה אור הירח הכחול הפך פריחה לבנה־ורודה לכחול־סגול בוהק: צבע חיוור מתעמעם ומתחמם, עלה ירוק לא משתנה
+vec3 tcPale(vec3 c) { return c * mix(vec3(1.0), vec3(0.62, 0.42, 0.25), tcNight * smoothstep(0.45, 0.75, min(c.r, min(c.g, c.b)) / max(max(c.r, max(c.g, c.b)), 1e-3))); }
 vec3 tcTint(vec3 v, vec3 inst) {
   tcQ = floor(inst.b * 0.125 + 1e-4);
   vec3 t = vec3(inst.rg, inst.b - tcQ * 8.0);
   float gr = step(max(v.r * 1.03, v.b * 1.05), v.g);
-  if (tcQ > 0.5) { vec3 c = mix(v, t * dot(v, vec3(0.3, 0.6, 0.1)), gr); tcQ = min(0.92, (tcQ - 1.0) / 7.0 * 1.35) * gr; return c; }
+  if (tcQ > 0.5) { t = tcPale(t); vec3 c = mix(v, t * dot(v, vec3(0.3, 0.6, 0.1)), gr); tcQ = min(0.92, (tcQ - 1.0) / 7.0 * 1.35) * gr; return c; }
   tcQ = 0.0;
   return v * t * mix(vec3(1.0), tcVegG, step(max(v.r * t.r * 1.03, v.b * t.b), v.g * t.g));
 }
@@ -246,7 +248,7 @@ function billboardMaterial(atlas, cols, rows, views, uniforms) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aCell;\nuniform vec4 uFade;\nvarying float vTcF;\nvarying vec3 vTcQ;' + SEA_VERT)
       // העץ כבר מצויר באטלס: הצבע של המופע עובר כמו שהוא, והעלים נצבעים בפיקסל (vTcQ: 0 או 1 + הנשירה, המקום בתא)
-      .replace('#include <color_vertex>', '{ tcQ = floor(instanceColor.b * 0.125 + 1e-4); vColor = vec4(instanceColor.rg, instanceColor.b - tcQ * 8.0, 1.0); if (tcQ < 0.5) vColor.rgb *= tcVegG; vTcQ = vec3(tcQ, uv); }')
+      .replace('#include <color_vertex>', '{ tcQ = floor(instanceColor.b * 0.125 + 1e-4); vColor = vec4(instanceColor.rg, instanceColor.b - tcQ * 8.0, 1.0); if (tcQ < 0.5) vColor.rgb *= tcVegG; else vColor.rgb = tcPale(vColor.rgb); vTcQ = vec3(tcQ, uv); }')
       .replace('#include <uv_vertex>', '')
       .replace('#include <beginnormal_vertex>', `
 vec4 tcC = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
@@ -382,10 +384,10 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     const c = geos[T].lod0.attributes.color.array; let r = 0, g = 0, b = 0, n = 0;
     for (let k = 0; k < c.length; k += 3) if (c[k + 1] >= Math.max(c[k] * 1.03, c[k + 2] * 1.05)) { r += c[k]; g += c[k + 1]; b += c[k + 2]; n++; }
     const l = n ? (0.3 * r + 0.6 * g + 0.1 * b) : 1;
-    return n ? [r / l, g / l, b / l, l / n] : [1, 1, 1, 0.2];
+    return n ? [r / l * 1.1, g / l * 0.88, b / l * 1.15, l / n] : [1, 1, 1, 0.2]; // r8-beauty: ירוק רגוע, כמו tcVegG לירוקי־העד
   });
   const linC = (h, k = 1) => { const c = new THREE.Color(h); return [c.r * k, c.g * k, c.b * k]; };
-  const FALL = ['#CF9A34', '#C27A34', '#A8542E', '#B98A3A', '#944032', '#C4A648'].map((h) => linC(h, 0.92)), BLOSSOM = ['#F6C9D8', '#FBE6EA', '#F2B4CB'].map((h) => linC(h, 1.05)), TWIG = linC('#8A7458'), YOUNG = linC('#8FBF45');
+  const FALL = ['#CF9A34', '#C27A34', '#A8542E', '#B98A3A', '#944032', '#C4A648'].map((h) => linC(h, 0.92)), BLOSSOM = ['#F6C9D8', '#FBE6EA', '#F2B4CB'].map((h) => linC(h, 1.05)), TWIG = linC('#8A7458'), YOUNG = linC('#8FAE55');
   let treeRev = -1;
   function paintTrees() {
     if (treeRev === LOOK.rev) return false;

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// בדיקת פארק הטיילת (r8-park). צריך בנייה מוכנה (TC3D_DIST או dist).
+// בדיקת פארק הטיילת (r8-park). ההגעה ברגל מהשער — funpark_walk.mjs. צריך בנייה מוכנה (TC3D_DIST או dist).
 //   node tests/city/funpark.mjs [--part=base|coaster|wheel|…|all] [--shots <dir>]
 // כל מתקן נבדק באותה דרך: עומדים בתור, קונים כרטיס, עולים, המצלמה בתוך המתקן ולא נכנסת לעמוד או לדק, נגמר לבד, יורדים בצד השני והשליטה חוזרת.
 import fs from 'node:fs';

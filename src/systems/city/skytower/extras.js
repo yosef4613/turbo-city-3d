@@ -170,7 +170,7 @@ export function buildExtras({ world, env, ctx, safe }) {
     }
     const [a1x, a1z] = L(-5.4, 0), [a2x, a2z] = L(5.4, 0);
     g.beam(a1x, hy, a1z, a2x, hy, a2z, 1.4, steel, [K.PLAIN, 0, 3, 0]);
-    env.addCollider({ ...bbox(normRing(b.poly)), h: 3, id: b.id, y0: y0 - 1.2, y1: y0 + 0.3 }, normRing(b.poly));
+    // בלי התנגשות לבסיס: פארק הטיילת (funpark/grounds.js) רושם לבד את הרגליים, המנוע והמעקות, והקופסה הישנה (14×22 מ') חסמה את הדרך ברגל אל המדרגות
     // החלק המסתובב (רשת משלנו, מקומית סביב הרכזת): שני חישוקים, חישורים, אורות
     const IN = Rr - 3.7; // החישוק הפנימי: בשיא הגובה עובר מתחת לרצפת התא ולא מול החלון
     const R = new Geo(8192), N = 48, rimC = col('#F4F4F2');

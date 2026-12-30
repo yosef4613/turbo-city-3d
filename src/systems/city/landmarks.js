@@ -20,6 +20,7 @@ import { SHOW } from './street/parked_kinds.js';
 import { PORT } from '../../shared/portstate.js';
 import { fuelSite, buildFuelSite } from './rooms/fuel_exterior.js'; // הרחבה, חלונות הראווה, והמרפסת במדרון
 import { LAMP_LED, LAMP_SODIUM } from './lamps.js';
+import { addDry } from '../../shared/dry.js';
 import { buildPortQuay, inLiveYard, LIVE_YARD } from './portquay.js'; // הרציף, הנתיבים והערימה החיה (r5-port)
 import { buildStuntRamps } from './stunt_ramps.js';
 
@@ -932,6 +933,7 @@ export function* buildLandmarksSteps(world, env) {
     // החופה: תקרה לבנה עם לוחות אור, מצח צהוב עם פס אדום זוהר, ושכבה עליונה מוגבהת
     const canX = A[0] + ux * Lx * 0.36 + vx * Lz * 0.5, canZ = A[1] + uz * Lx * 0.36 + vz * Lz * 0.5, cs = Lx * 0.14;
     const cw = Lx * 0.31, cd = Lz * 0.45, md = -Lz * 0.5;
+    addDry('gas-' + Math.round(cx) + ',' + Math.round(cz), [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => G.P(cs + i * cw, md + j * cd)), y0 - 2, y0 + 5.3);
     bump(G, cs - cw, cs + cw, md - cd, md + cd, y0 + 5.05, y0 + 6.2, '#F5B700', PL, { back: true, bot: [PL, '#F1F1EE'], top: '#E9E4DA' });
     bump(G, cs - cw - 0.04, cs + cw + 0.04, md - cd - 0.04, md + cd + 0.04, y0 + 5.05, y0 + 5.3, '#C8312B', GLOWP, { back: true, noTop: true });
     bump(G, cs - cw * 0.72, cs + cw * 0.72, md - cd * 0.55, md + cd * 0.55, y0 + 6.2, y0 + 7.1, WHITE, PL, { back: true, top: '#C9C3B8' });

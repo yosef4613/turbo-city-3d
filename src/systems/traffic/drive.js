@@ -99,7 +99,7 @@ export function createDriver(env) {
     a.holdT = 0;
   }
   const holds = (a, c) => a.holds.indexOf(c) >= 0;
-  const me = (a, c) => c === a || (c.mine !== null && c.mine === a.vid); // אני, או הנגרר שלי (מכשול שנרשם עם mine — systems/port/trailer.js)
+  const me = (a, c) => c === a || (c.mine !== null && c.mine === a.vid) || (c.pseudo && c.ref === a.offRef); // אני, הנגרר שלי (מכשול שנרשם עם mine — systems/port/trailer.js), או הרשומה שלי בנתיבים שהוסטתי אליהם
   // כמה הרכב התקדם על המחבר (האחורי) — לבדיקת "עבר את אזור הקונפליקט"
   function progressOn(h, c) {
     if (h.lane === c) return h.s - h.len / 2;

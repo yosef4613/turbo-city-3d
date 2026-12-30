@@ -2,8 +2,11 @@
 import * as THREE from 'three';
 import { GW, GH, drawGoods } from './goods.js';
 import { TYPE_COUNT } from './types.js';
+import { drain } from '../../../shared/slice.js';
 
-export function buildGoodsTex() {
+export const buildGoodsTex = () => drain(goodsTexSteps());
+// שכבה בכל פעם: city מקדים את זה בזמן ההמתנה לכבישים (core/early.js)
+export function* goodsTexSteps() {
   const n = TYPE_COUNT * 2, D = new Uint8Array(GW * GH * 4 * n);
   const c = document.createElement('canvas'); c.width = GW; c.height = GH;
   const g = c.getContext('2d', { willReadFrequently: true });
@@ -17,6 +20,7 @@ export function buildGoodsTex() {
     if (k) { r /= k; gg /= k; b /= k; }
     for (let p = 0; p < d.length; p += 4) if (d[p + 3] < 8) { d[p] = r; d[p + 1] = gg; d[p + 2] = b; }
     D.set(d, i * GW * GH * 4);
+    yield;
   }
   const t = new THREE.DataArrayTexture(D, GW, GH, n);
   t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;

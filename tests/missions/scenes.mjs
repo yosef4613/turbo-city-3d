@@ -18,7 +18,9 @@ const argv = process.argv.slice(2);
 const arg = (k) => (argv.find((a) => a.startsWith(`--${k}=`)) || '').slice(k.length + 3);
 const only = arg('only').split(',').filter(Boolean);
 const storyIds = arg('story').split(',').filter(Boolean); // --story=m01,m02 — משחקים את המשימה עצמה ובודקים כל סצנה שיש בה, גם את שיחת הסיום
-const want = (k) => !storyIds.length && (!only.length || only.includes(k));
+const sideIds = arg('side').split(',').filter(Boolean); // --side=bus5.stop,118.sale | --side=all — הסצנות של סיפורי הצד עם 3 דמויות ומעלה, במקום האמיתי שלהן
+const SIDE3 = ['118.open', '118.sale', 'air.healA', 'air.healB', 'bus5.stop', 'bus5.last', 'gemach.keys', 'z_kite.ship', 'z_parcel.guestA', 'z_parcel.guestB'];
+const want = (k) => !storyIds.length && !sideIds.length && (!only.length || only.includes(k));
 const shots = !argv.includes('--no-shots');
 const DIST = path.resolve(arg('dist') || process.env.TC3D_DIST || path.join(ROOT, 'dist'));
 if (!arg('dist')) {
@@ -235,6 +237,17 @@ try {
       if (f.length) console.log('    ' + JSON.stringify(s.last).slice(0, 900));
     });
     ok(`${id}: היו סצנות (${res.scenes.length}), בלי שגיאות`, (res.scenes.length > 0 || !firstTalk(id) || id === 'm18' /* מביימות בעצמן (createSeq, give), לא דרך scenes.play */) && !page.errs.length, page.errs.slice(0, 2).join(' | '));
+    await page.close();
+  }
+  for (const key of sideIds.includes('all') ? SIDE3 : sideIds) {
+    const [sid, step] = key.split('.'), J = JSON.parse(fs.readFileSync(path.join(ROOT, `data/story/side/${sid}.json`), 'utf8')), steps = J.steps || Object.values(J.missions || J.stories || {})[0].steps, i = steps.findIndex((x) => x.id === step), at = (i >= 0 && steps[i].scene && steps[i].scene.at) || {}, page = await open(); console.log('— סיפור צד: ' + key);
+    const r = await page.evaluate(async ([id, i, at]) => {
+      const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), R = window.__scn; if (i < 0 || !M.list().some((m) => m.id === id)) return { why: 'אין סיפור או שלב כזה' };
+      if (P.vehicle()) { P.exit(true); T.step(60); } if (Number.isFinite(at.x)) P.teleport(at.x, at.z, at.h || 0); T.step(40); R.reset(); M.start(id, { force: true, from: i }); R.had = [];
+      for (let k = 0; k < 400 && !M._scenes.active(); k++) { const a = M.active(); if (a && a.need === 'foot' && P.vehicle()) P.exit(true); else if (a && a.target && k % 40 === 39) P.teleport(a.target.x, a.target.z, P.position().heading); T.stepOnly(5); }
+      return { on: M._scenes.active(), why: JSON.stringify(M.active()).slice(0, 300) };
+    }, ['ss_' + sid, i, at]);
+    ok(`${key}: הסצנה התחילה`, !!r.on, r.why); if (r.on) await runScene(page, key, { minCast: 3, minShots: 1 });
     await page.close();
   }
   for (const id of ['m01', 'm06', 'm07', 'm08', 'm09']) { // m16, m18: הפגישות עם יעקב מביימות בעצמן (port_meet, משרד הקניון)

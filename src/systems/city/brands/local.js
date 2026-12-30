@@ -10,11 +10,11 @@ import { LOCAL_IDS, localCell, flatPt } from './cells.js';
 import { say } from './text.js';
 
 const HQ = {
-  'apt-hotel': () => import('../../../../quarry/brands/data/hq_apt-hotel.js'),
-  'airport-taxi': () => import('../../../../quarry/brands/data/hq_airport-taxi.js'),
-  'island-marina': () => import('../../../../quarry/brands/data/hq_island-marina.js'),
-  'village-workshop': () => import('../../../../quarry/brands/data/hq_village-workshop.js'),
-  'village-barn': () => import('../../../../quarry/brands/data/hq_village-barn.js'),
+  'apt-hotel': () => import('../../../../quarry/brands/data/hq_apt-hotel.js?sign'),
+  'airport-taxi': () => import('../../../../quarry/brands/data/hq_airport-taxi.js?sign'),
+  'island-marina': () => import('../../../../quarry/brands/data/hq_island-marina.js?sign'),
+  'village-workshop': () => import('../../../../quarry/brands/data/hq_village-workshop.js?sign'),
+  'village-barn': () => import('../../../../quarry/brands/data/hq_village-barn.js?sign'),
 };
 export const loadHQ = (id) => (HQ[id] ? HQ[id]() : Promise.reject(new Error(id)));
 const NEAR = 600;

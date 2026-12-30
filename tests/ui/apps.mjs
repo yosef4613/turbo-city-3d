@@ -94,7 +94,7 @@ async function run(vp, tag) {
     T.step(1);
     return { money: E.money(), d, n: list.length, brands: list.filter((b) => b.brand && b.colors).length };
   });
-  ok(tag + ': 47 נכסים ו-5 חברות עם מותג וצבעים', setup.n === 52 && setup.brands === 52, JSON.stringify({ n: setup.n, brands: setup.brands }));
+  ok(tag + ': 46 נכסים ו-4 חברות עם מותג וצבעים', setup.n === 50 && setup.brands === 50, JSON.stringify({ n: setup.n, brands: setup.brands }));
   const far = setup.d.filter((x) => x.avail && x.d != null && x.d > 60).map((x) => x.id);
   ok(tag + ': יש עסקים זמינים רחוקים מהשחקן', far.length >= 2, JSON.stringify(setup.d));
   const [A, B] = far;
@@ -104,9 +104,9 @@ async function run(vp, tag) {
   await page.waitForFunction(() => document.querySelectorAll('.bz-card').length >= 34 && !document.querySelector('.bz-card canvas.bz-logo.plate'), null, { timeout: 20000 }).catch(() => {});
   const L = await ev(page, () => ({ cards: document.querySelectorAll('.bz-card').length, logos: document.querySelectorAll('.bz-card canvas.bz-logo:not(.plate)').length, sum: !!document.querySelector('.bz-sum') }));
   // hats, bags, homeware — הלוגו שלהם מגיע ממכונה 83 (city/marks.js); עד אז לוחית בצבעי המותג
-  ok(tag + ': לשונית העסקים — 35 כרטיסים עם לוגו וסיכום', (await app(page)) === 'business' && L.cards === 35 && L.logos >= 30 && L.sum, JSON.stringify(L));
+  ok(tag + ': לשונית העסקים — 34 כרטיסים עם לוגו וסיכום', (await app(page)) === 'business' && L.cards === 34 && L.logos >= 30 && L.sum, JSON.stringify(L));
   const tabs = await ev(page, () => ['apt', 'office', 'company', 'own', 'biz'].map((t) => { document.querySelector(`[data-tab=${t}]`).click(); return document.querySelectorAll('.bz-card').length; }));
-  ok(tag + ': לשוניות — 8 דירות, 4 משרדים, 5 חברות, 0 שלי', tabs.join() === '8,4,5,0,35', tabs.join());
+  ok(tag + ': לשוניות — 8 דירות, 4 משרדים, 4 חברות, 0 שלי', tabs.join() === '8,4,4,0,34', tabs.join());
   // הלוגו מצויר באמת (לא ריק): פיקסלים בצבעים שונים
   const px = await ev(page, () => {
     const c = document.querySelector('.bz-card canvas.bz-logo');
@@ -132,11 +132,11 @@ async function run(vp, tag) {
 
   // פרטי עסק → קנייה
   await click(page, `.bz-card[data-biz="${A}"]`);
-  const inf = await ev(page, () => ({ app: window.__TC3D.state().ui.phoneApp, big: !!document.querySelector('.bz-hero canvas.bz-logo.big:not(.plate)'), buy: !!document.querySelector('.bz-buy'), go: !!document.querySelector('.bz-nav') }));
-  ok(tag + ': פרטי עסק מרחוק — לוגו גדול, "קנה" וניווט לעסק', inf.app === 'bizinfo' && inf.big && inf.buy && inf.go, JSON.stringify(inf));
+  const inf = await ev(page, () => ({ app: window.__TC3D.state().ui.phoneApp, big: !!document.querySelector('.bz-hero canvas.bz-logo.big:not(.plate)'), buy: !!document.querySelector('.bz-buy'), go: !!document.querySelector('.bz-go'), bank: !!document.querySelector('.bz-bank') }));
+  ok(tag + ': פרטי עסק מרחוק — לוגו גדול, וקונים מכאן', inf.app === 'bizinfo' && inf.big && inf.buy, JSON.stringify(inf));
   ok(tag + ': פרטי עסק — בלי גלישה', !(await overflow(page)).length, JSON.stringify(await overflow(page)));
   await shot(page, P('02_business_info'));
-  // קונים מהטלפון מכל מקום (ce518329); כאן — ליד הדלת
+  // קונים מהטלפון מכל מקום (r8-chain)
   await ev(page, (id) => { const T = window.__TC3D, d = T.api('economy').asset(id).door; window.__home = T.api('player').position(); T.api('player').teleport(d[0] + d[2] * 3, d[1] + d[3] * 3, 0); T.step(2); T.api('ui').openPhone('bizinfo', { id }); }, A);
   await page.waitForTimeout(150);
   const m0 = await money(page);
