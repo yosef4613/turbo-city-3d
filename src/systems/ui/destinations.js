@@ -41,6 +41,18 @@ const ROOM_LOOK = [
   [/^customs$/, ['city'], 'crane', 'blue'],
   [/^distribution$/, ['city'], 'crane', 'orange'],
   [/^hq$/, ['city'], 'briefcase', 'gold'],
+  [/^bakery$/, ['food', 'fun'], 'shop', 'orange'],
+  [/^icefactory$/, ['food', 'fun'], 'shop', 'pink'],
+  [/^choco$/, ['food', 'fun'], 'shop', 'sand'],
+  [/^printhouse$/, ['city', 'fun'], 'book', 'blue'],
+  [/^library$/, ['city', 'fun'], 'book', 'gold'],
+  [/^busstation$/, ['transport'], 'car', 'blue'],
+  [/^pitstop$/, ['fuel', 'fun'], 'wrench', 'red'],
+  [/^carpentry$/, ['city', 'fun'], 'toolbox', 'sand'],
+  [/^squaretower$/, ['city', 'fun'], 'skytower', 'teal'],
+  [/^aircargo$/, ['transport', 'fun'], 'plane', 'blue'],
+  [/^power$/, ['city', 'fun'], 'gear', 'gold'],
+  [/^community$/, ['fun', 'city'], 'home', 'orange'],
 ];
 // חנויות הרחוב: לפי סוג החדר (city/inside/rooms)
 const SHOP_LOOK = {

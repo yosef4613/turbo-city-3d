@@ -222,6 +222,7 @@ export default defineConfig({
             { name: 'bridges-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/](tower|cable)[\\/]near[^\\/]*\.js$/, priority: 6 },
             // r4-fortress: הקרקע והפריסות המשותפות (בלי תלות באף מערכת) — בקובץ משלהן: city קורא אותן כבר בטעינת המודול, ומ-game זה מעגל
             { name: 'places', test: /src[\\/]shared[\\/](terrain|palm|volumes|fortress|clocktower)\.js$/, priority: 7 },
+            { name: 'places-made', test: /rooms[\\/](?:entrance_make|entrance_sign|(?:bakery|printhouse|library|busstation|icefactory|choco|carpentry|pitstop|squaretower|aircargo|power|community)\.place)\.js$/, priority: 9 }, // r8-rooms: הכניסות של 12 המקומות — נטענות עם העיר, בקובץ משלהן (city קרוב ל-1.3 מ"ב)
             { name: 'dealer-out', test: /rooms[\\/]dealer_exterior\.js$/, priority: 9 }, // נטען עם העיר, בקובץ משלו
             { name: 'places', test: /src[\\/](?:shared[\\/]dealer|systems[\\/]city[\\/]rooms[\\/]dealer_shop)\.js$/, priority: 9 }, // סוכנות הרכב: בלי תלות באף מערכת
             { name: 'places', test: /src[\\/]systems[\\/]city[\\/]synagogue[\\/]layout\.js$/, priority: 7 }, // נקרא גם מ-world (applySite)
