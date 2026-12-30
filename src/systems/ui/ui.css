@@ -330,8 +330,8 @@
 .tcui .phone .head .ib { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--ui-hi-2); display: grid; place-items: center; cursor: pointer; }
 .tcui .phone .pbody { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 16px 16px; scrollbar-width: none; position: relative; }
 .tcui .phone .pbody::-webkit-scrollbar { display: none; }
-.tcui .phone .homebar { height: 22px; flex: none; display: grid; place-items: center; cursor: pointer; }
-.tcui .phone .homebar i { width: 120px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.55); }
+.tcui .phone .homeln { height: 22px; flex: none; display: grid; place-items: center; cursor: pointer; }
+.tcui .phone .homeln i { width: 120px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.55); }
 .tcui .phone .view { animation: tcui-view 220ms var(--tc-ease) both; }
 @keyframes tcui-view { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
 /* מסך הבית */
