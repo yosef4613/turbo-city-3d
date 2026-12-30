@@ -35,7 +35,9 @@ const wheelchair = {
   enter(M, s, st, E) {
     const N = npcOf(E), p = E.pos(), V = E.api('vehicles');
     st.who = s.who || 'menashe'; st.req = { foot: true }; st.t = 0;
-    st.vid = p.vid || M.lastCar || (V.nearest && V.nearest(p.x, p.z, 60, (v) => v.driver !== 'ai' && v.type !== 'ambulance')) || E.ensureRole(M, 'old_coupe', { x: p.x, z: p.z }) || null;
+    // in: הרכב שבא בו, אם יש בו מקום לשניהם (לא אופניים) — אחרת מכונית שמחכה. out: הרכב שבו הם יושבים
+    const on = s.mode === 'out' && N && N.riding(st.who);
+    st.vid = (on && on.vid) || (s.mode === 'out' ? p.vid || E.lastCar() : E.carFor(2)) || (V.nearest && V.nearest(p.x, p.z, 60, (v) => v.driver !== 'ai' && v.type !== 'ambulance')) || E.ensureRole(M, 'old_coupe', { x: p.x, z: p.z }) || null;
     if (p.vid) player(E).exit();
     st.ch = makeProp('wheelchair', {}); st.g = sceneGroup(E, 'story-wheelchair'); st.g.add(st.ch.group);
     if (s.mode === 'out') { st.ph = 'trunk'; st.pose = null; st.g.visible = false; }
@@ -101,6 +103,20 @@ const wheelchair = {
       E.play('doorOpen'); wheelchair.set(M, st, 'unfold'); return true;
     }
     return false;
+  },
+  // נקודת ביניים (guard.js): דוחפים את הכיסא — ממשיכים לדחוף; מנשה כבר עולה — הוא בפנים
+  save: (st) => ({ ph: st.ph }),
+  restore(M, s, st, E, q) {
+    if (!q || q.ph === 'grab' || q.ph === 'trunk') return true;
+    const N = npcOf(E), p = E.pos();
+    if (q.ph === 'board') {
+      if (N) { N.follow(st.who, null); for (const [c, seat] of [[st.who, ['front', 'rearR', 'rearL']], ['shmuel', ['rearR', 'rearL', 'rearM']]]) { if (!N.get(c)) N.spawn(c, { x: p.x + 1, z: p.z, heading: p.heading }); N.board(c, { vid: st.vid, seat, priority: 2, instant: true }); } }
+      st.pose = null; st.g.visible = false; st.fold = true; wheelchair.set(M, st, 'board'); return true;
+    }
+    st.pose = { x: p.x, z: p.z, h: p.heading }; st.g.visible = true;
+    if (N && !N.get(st.who)) N.spawn(st.who, { x: p.x, z: p.z, heading: p.heading });
+    seatOn(st, E, st.who); wheelchair.set(M, st, 'push'); player(E).setAction('carryHeavy', { prop: null });
+    return true;
   },
   target(M, s, st, E) { const g = wheelchair.goal(s, st, E); return g && !st.near ? { x: g.x, z: g.z, radius: 1.5, label: { grab: 'מנשה', trunk: 'הכיסא בתא המטען', push: s.mode === 'out' ? 'המיון' : 'דלת הרכב' }[st.ph] } : null; },
   objective(M, s, st) {

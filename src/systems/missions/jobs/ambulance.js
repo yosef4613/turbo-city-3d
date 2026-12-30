@@ -34,6 +34,8 @@ function callPlace(E, v, hosp, randomRoad) {
   const W = E.api('world');
   if (pl.poi) { const q = roadSpot(E, pl.poi); if (q) return q; }
   let p = randomRoad(hosp, 350, 1100, false);
+  // בלי מקום בנתונים ("נפל בגינה") — רחוב מגורים, לא גבעה ריקה
+  if (!pl.district && W.district) for (let k = 0; k < 24 && ['hills', 'rural', 'port_airport'].includes((W.district(p.x, p.z) || {}).id); k++) p = randomRoad(hosp, 350, 1100, false);
   if (pl.district && W.district) for (let k = 0; k < 24 && (W.district(p.x, p.z) || {}).id !== pl.district; k++) p = randomRoad(hosp, 350, 1500, false);
   return p;
 }

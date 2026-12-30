@@ -5,10 +5,25 @@
 import * as THREE from 'three';
 import { current } from '../../fishing/life/current.js';
 import { registerMark } from './world.js';
+import { REAL } from '../actions/real.js';
 import { box, signBoard, disposeTree } from '../../fishing/life/show.js';
 
 const WATER = { pond: 'בבריכה', shore: 'בחוף', sea: 'בים' };
 
+// (r8-clear) הים העמוק: אין שם עמדה, ולכן לא היה סימון, והשורה לא אמרה שצריך רישיון וסירה. הסדר: תפיסות לרישיון → הסירה להשכרה → הסקיפר
+const RENT = { x: 842, z: 1140, label: 'הסירה "שחף"' }; // sea.json · berth.deck
+function seaNow(E) {
+  const F = E.api('fishing'); if (!F || !F.licence) return null;
+  if (F.licence('FISH-OFF') === 'none') {
+    const w = (F.log() || {}).water || {}, a = Math.max(0, 15 - (w.pond || 0)), b = Math.max(0, 10 - (w.shore || 0));
+    return { need: a ? 'pond' : 'shore', text: `כדי לצאת לים: עוד ${a ? a + ' דגים מהבריכה' : ''}${a && b ? ' ו-' : ''}${b ? b + ' מהחוף' : ''}`, help: 'הסקיפר מוציא לים העמוק רק מי שיש לו רישיון דיג עמוק: 15 דגים מהבריכה ו-10 מהחוף' };
+  }
+  let s = null; try { const q = F.sea && F.sea(); s = q && q.snapshot ? q.snapshot() : null; } catch { /* הים עוד לא נטען */ }
+  if (s && s.at) return { at: s.at, text: s.at === 'spot' ? 'הורד את הפיתיון ותפוס דג' : 'הפלג לנקודת דיג ותפוס דג', help: 'F — הסקיפר שואל לאן. בנקודת הדיג F מוריד את הפיתיון, ושוב F כשהחכה מתכופפת' };
+  if (s && s.rental) return { board: true, text: 'עלה על הסירה ששכרת, ליד הסקיפר', help: 'הסירה קשורה בקצה המזח. פשוט הולכים אליה, ויוסף עולה' };
+  return { rent: true, text: 'שכור סירה עם סקיפר, במזח המרינה (F)', help: 'בקצה המזח קשורה "שחף". F לידה, בוחרים שעות, ואז הולכים אל הסירה' };
+}
+const spotFor = (st, E, water) => { const L = current.life, p = E.pos(); if (!st.sp || st.spW !== water) { st.spW = water; st.sp = L ? L.spotFor(water, p) : null; } return st.sp && { x: st.sp.x, z: st.sp.z, radius: 8, label: 'עמדת דיג' }; };
 const fish_catch = {
   events: () => ['fishing:landed'],
   enter(M, s, st, E) {
@@ -35,8 +50,16 @@ const fish_catch = {
     if (st.n >= (s.count || 1)) st.done = true;
     E.stepChanged(M);
   },
-  target(M, s, st) { return st.tg ? { x: st.tg.x, z: st.tg.z, radius: 8, label: 'עמדת דיג' } : null; },
-  objective(M, s, st) {
+  target(M, s, st, E) {
+    if (s.water === 'sea') { const q = seaNow(E); if (!q || q.at) return null; return q.need ? spotFor(st, E, q.need) : { ...RENT, radius: 5 }; }
+    return st.tg ? { x: st.tg.x, z: st.tg.z, radius: 8, label: 'עמדת דיג' } : null;
+  },
+  help(M, s, st, E) {
+    if (s.water === 'sea') { const q = seaNow(E); return q ? q.help : ''; }
+    return 'בעמדה: F מתחיל לדוג. מחזיקים F ועוזבים כדי להטיל, וכשהמצוף שוקע לוחצים F';
+  },
+  objective(M, s, st, E) {
+    if (s.water === 'sea') { const q = seaNow(E); if (q) return q.text; }
     if (s.hours && current.life) { const h = current.life.tod(); if (h < s.hours[0] || h >= s.hours[1]) return `הדג הזה עולה רק ב-${s.hours[0]}:00–${s.hours[1]}:00 — חזור אז לבריכה`; }
     if (s.kg) return `${s.objective} (${(st.kg || 0).toFixed(1)}/${s.kg} ק״ג)`;
     return (s.count || 1) > 1 ? `${s.objective} (${st.n || 0}/${s.count})` : s.objective;
@@ -69,6 +92,18 @@ const fish_give = {
   help: (M, s) => (current.life && current.life.keepKg() < s.kg - 1e-6 ? 'דגים מכל עמדת דיג: הבריכה בפארק, הטיילת או המזחים. שומרים בצידנית ולא מוכרים' : ''),
 };
 
+// (r8-clear) אחרי הדג עוד עומדים על הסירה בלב ים: קודם חוזרים למעגן. בלי זה נכתב "סע אל נסים", בלי איך
+const atSea = (E) => { try { const q = E.api('fishing').sea(); return (q && q.snapshot().at) || null; } catch { return null; } };
+const HOME = { ride: 'הסירה בדרך — F מדלג אל הנקודה', home: 'הסקיפר מחזיר אותך למרינה — F לדלג', done: 'רד מהסירה אל המזח, בהליכה', berth: 'F, ואז "לרדת מהסירה"', land: 'F, ואז "חזרה למרינה"', ashore: 'יורדים אל המזח' };
+const seaWatch = (M, st, E) => { const at = atSea(E); if (at !== (st.sea || null)) { st.sea = at; if (at) st.req = null; else delete st.req; M.dirty = true; } return at; };
+const back = {
+  enter: (M, s, st, E) => { seaWatch(M, st, E); },
+  tick: (M, s, st, E) => (seaWatch(M, st, E) ? 'wait' : null),
+  objective: (M, s, st, E) => { const at = st.sea && atSea(E); return at ? HOME[at] || 'E — חזור למרינה עם הסקיפר' : null; },
+  target: (M, s, st) => (st.sea ? false : null),
+  help: (M, s, st) => (!st.sea ? '' : st.sea === 'done' ? 'הולכים אל דופן הסירה שליד המזח, ויורדים בלי מקש' : 'E פותח את השאלה "לאן עכשיו?". בוחרים "חזרה למרינה", ו-F מדלג על ההפלגה'),
+};
+export const HOOKS = { 'ss_fish_nissim.s5': back };
 export const HANDLERS = { fish_catch, fish_give };
 
 // הסימן של 'הדג של הבוקר': ספסל עם לוחית ודלי מים ליד הבריכה (world: { code: 'fish_bench' })
@@ -90,4 +125,33 @@ registerMark('fish_bench', {
     return { g };
   },
   off(E, w, h) { if (h && h.g) disposeTree(h.g); },
+});
+
+// "חזור עם סבא אל הבריכה": סבא פנחס באמת הולך עם יוסף (world: { code: 'fish_saba_walk', steps }). נעצר לידו, ולא נכנס בו.
+// follow (npc) נקרא בכל צעד של 1/60; בזמן שיחה הדמויות שייכות לשיחה, והמעקב מתחדש אחריה
+const SABA = 'ss_fish_saba';
+registerMark('fish_saba_walk', {
+  on: () => ({ fn: null }),
+  tick(E, w, h, dt, me) {
+    const N = REAL.npcOf(E); let g = N && N.get(SABA);
+    if (!N || (N.conversing && N.conversing())) { h.fn = null; return; }
+    if (!g || Math.hypot(g.x - me.x, g.z - me.z) > 45) { // אחרי טעינה, או כשיוסף התרחק מהר
+      const a = me.heading || 0, q = { x: me.x - Math.sin(a) * 3, z: me.z + Math.cos(a) * 3, heading: a, look: N.lookOf(SABA) };
+      if (g) N.despawn(SABA);
+      if (!q.look || !N.spawn(SABA, q)) return;
+      g = N.get(SABA); h.fn = null;
+    }
+    if (h.fn) return;
+    let x = g.x, z = g.z, a = g.heading || 0, go = false;
+    h.fn = () => {
+      const p = E.pos(), dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz);
+      go = d > (go ? 1.9 : 2.8);
+      if (!go) return { x, z, heading: d > 0.3 ? Math.atan2(dx, -dz) : a, state: 'stand' };
+      const v = d > 9 ? 3.6 : d > 4 ? 2.2 : 1.35;
+      x += (dx / d) * v / 60; z += (dz / d) * v / 60; a = Math.atan2(dx, -dz);
+      return { x, z, heading: a, state: 'walk', speed: v };
+    };
+    N.follow(SABA, h.fn);
+  },
+  off(E) { const N = REAL.npcOf(E); if (N && N.get(SABA)) N.follow(SABA, null); },
 });

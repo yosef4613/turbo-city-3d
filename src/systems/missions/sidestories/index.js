@@ -26,7 +26,8 @@ export function createSideStories(E, defs, h) {
   const open = (d) => !h.isDone(d.id) && (d.start.after || []).every((a) => h.isDone(a)) && condOk(d.start.if) && (h.resumeAt(d.id) != null || hoursOk(d));
   const startSpot = (d) => { if (!spots.has(d.id)) spots.set(d.id, fixedSpot(E, d.start.at)); return spots.get(d.id); };
   // המקום של שלב: שם ממשיכים סיפור שהושהה
-  const stepAt = (d, i) => { for (let k = i; k < d.steps.length; k++) { const s = d.steps[k], a = s.at || s.poi || s.pickup || (s.options && s.options[0].at); if (a) return a; } return d.start.at; };
+  // שלב בלי מקום (שיחה, החלטה) קורה איפה שהגיעו אליו — המקום של השלב האחרון שהיה לו, ולא של השלב שאחריו
+  const stepAt = (d, i) => { for (let k = Math.min(i, d.steps.length - 1); k >= 0; k--) { const s = d.steps[k], a = s.at || s.poi || s.pickup || (s.options && s.options[0].at); if (a) return a; } return d.start.at; };
 
   function offers(max = OPEN_MAX) {
     const p = E.pos(), out = [];

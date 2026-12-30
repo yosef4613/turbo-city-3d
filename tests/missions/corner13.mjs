@@ -1,7 +1,7 @@
 // הפינה הצרה של m13 (1523,1698): האם אדם יכול להיתפס שם, ומה המשחק אומר. שימוש: node tests/missions/corner13.mjs --dist=<בנייה>
 import { open } from './probe_lib.mjs';
 const opt = (k, d) => { const a = process.argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
-const h = await open(opt('dist', 'dist'));
+const h = await open(opt('dist', process.env.TC3D_DIST || 'dist'));
 const r = await h.ev(async () => {
   const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), I = T.input, C = T.api('city'), M = T.api('missions'), out = { free: [], cases: [] };
   if (P.vehicle()) { P.exit(); T.step(90); } if (M.active()) M.abort(); T.api('traffic').setDensity(0);

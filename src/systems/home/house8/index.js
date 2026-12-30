@@ -248,6 +248,8 @@ export function createHouse8(env) {
     return SLEEP.map((o) => { const h = o.item && o.item.art.h; return h && now != null ? { ...o, item: { ...o.item, note: `עכשיו ${at(0)}, קמים ב-${at(h)}` } } : o.id === 'save' ? { ...o, item: { ...o.item, note: 'השעה לא משתנה' } } : o; });
   }
   function sleepFor(id) {
+    const why = /^(morning|h\d)$/.test(id) ? call('missions', 'noSleep') : null;
+    if (why) { say(why, 'bed', 3600); return false; }
     const t = call('core', 'time') || ctx.clock;
     const tod = t && Number.isFinite(t.tod) ? t.tod : 12, day = t && Number.isFinite(t.day) ? t.day : null;
     let to = null, d = day;
