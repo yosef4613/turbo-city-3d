@@ -1,9 +1,9 @@
 // בדיקת במאי הסצנות (src/systems/missions/scenes.js) על סצנות אמיתיות מהסיפור: m01.s2 (זאב), m06 (שוקי), m08 (שבתאי),
-// m09 (גדעון), m18 (יעקב), שבתאי ויוני יחד, וסצנה עם הגדרה כתובה (cast / open / act / close).
+// m07 (מנשה ושמואל), m09 (גדעון), שבתאי ויוני יחד, וסצנה עם הגדרה כתובה (cast / open / act / close).
 // בודק: אין הקפצות מול העיניים (גם יוסף), הדמויות במקום ומסתכלות נכון, הפה רק עם הקול, המצלמה לא בקיר ולא מתחת לקרקע,
 // הסוף חלק (אין קפיצת מצלמה מעל 1.5 מ' בין פריימים), השליטה חוזרת, onDone פעם אחת, דילוג על שורה ועל סצנה, stop באמצע, דמות שנעלמת.
 // צילומים (960×540) של כל שוט → $TC3D_SHOTS או <tmp>/tc3d_shots/scenes.
-// שימוש: node tests/missions/scenes.mjs [--dist=תיקייה] [--only=m01,m06,m08,m09,m18,pair,spec,skip,stop,gone,crowd,give,path,aside] [--no-shots]
+// שימוש: node tests/missions/scenes.mjs [--dist=תיקייה] [--only=m01,m06,m07,m08,m09,pair,spec,skip,stop,gone,crowd,give,path,aside] [--no-shots]
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -75,7 +75,8 @@ const PAGE = () => {
           // הופעה או קפיצה — מותרת רק מחוץ לתמונה
           const pc = prevCam || cam();
           if (jump > 0.5 && ((seen(g.x, g.y + 1.4, g.z) && seen(g.x, g.y + 1.4, g.z, pc)) || (was && seen(was.x, g.y + 1.4, was.z, pc))) && !(was === undefined && R.had && R.had.includes(a.id))) R.pops.push([a.id, st.phase, +jump.toFixed(2), st.index]);
-          if (g.talking && !(st.started && st.who === a.id)) R.mouth.push([a.id, st.index]);
+          const sp = T.api('missions').speaking && T.api('missions').speaking(); // שורה של התור (עומד ליד יוסף) שעוד נשמעת כשהסצנה נפתחת
+          if (g.talking && !(st.started && st.who === a.id) && !(sp && sp.char === a.id)) R.mouth.push([a.id, st.index]);
           R.prev[a.id] = { x: g.x, z: g.z };
         }
       }
@@ -233,10 +234,10 @@ try {
       ok(`${t} ${s.lead}${s.car ? ' (ברכב)' : ''}: ${s.kinds.join(' → ')}`, !f.length, f.join(' · '));
       if (f.length) console.log('    ' + JSON.stringify(s.last).slice(0, 900));
     });
-    ok(`${id}: היו סצנות (${res.scenes.length}), בלי שגיאות`, (res.scenes.length > 0 || ['m16', 'm18'].includes(id) /* מביימות בעצמן (createSeq), לא דרך scenes.play */) && !page.errs.length, page.errs.slice(0, 2).join(' | '));
+    ok(`${id}: היו סצנות (${res.scenes.length}), בלי שגיאות`, (res.scenes.length > 0 || !firstTalk(id) || id === 'm18' /* מביימות בעצמן (createSeq, give), לא דרך scenes.play */) && !page.errs.length, page.errs.slice(0, 2).join(' | '));
     await page.close();
   }
-  for (const id of ['m01', 'm06', 'm08', 'm09', 'm18']) { // m16: הפגישה עם יעקב היא היום port_meet, שמביים בעצמו
+  for (const id of ['m01', 'm06', 'm07', 'm08', 'm09']) { // m16, m18: הפגישות עם יעקב מביימות בעצמן (port_meet, משרד הקניון)
     if (!want(id)) continue;
     const step = firstTalk(id);
     if (!step) { ok(`${id}: יש שיחה פנים אל פנים לבדוק`, false, 'השלב השתנה — לבחור משימה אחרת ברשימה'); continue; }
