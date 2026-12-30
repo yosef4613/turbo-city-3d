@@ -1260,6 +1260,13 @@ export function createEngine(ctx, story, acts) {
       if (q && Number.isFinite(q.x) && Math.hypot(q.x - p.x, q.z - p.z) > 90) return { need: '', far: true, objective: q.label ? `סע אל ${q.label}` : 'סע אל הסימון במפה', target: { x: q.x, z: q.z, radius: q.radius || 15, label: q.label } };
       // נסע משם באמצע, והשלב לא אומר לאן (הגרר של m04, המים של m22): חוזרים למקום שבו היה ברגל. קודם הסמן נסע יחד עם הרכב
       if (!q || !Number.isFinite(q.x)) { const b = M.st._footAt; if (b && Math.hypot(b.x - p.x, b.z - p.z) > 90) return { need: '', far: true, objective: 'חזור למקום שבו עצרת', target: { x: b.x, z: b.z, radius: 15, label: 'חזור לכאן' } }; }
+      // בסירה, והמזח עוד לא בהישג יד (m23.s3: מגיעים עד 25 מ' מהנמל): E אומר "אי אפשר לצאת כאן", אז ההנחיה אומרת לאן
+      const bv = p.vid && vehicle(p.vid);
+      if (bv && isBoatType(bv.type)) {
+        const near = api('player').canLand ? api('player').canLand() : true, W = api('world');
+        const d = near ? null : dockPose((W.data() || {}).areas, p, env().isWater, W.heightAt, 200);
+        return { need: 'foot', objective: near ? 'רד מהסירה (E) והמשך ברגל' : 'התקרב למזח, ואז E — רד מהסירה', target: d ? { x: d.x, z: d.z, radius: 6, label: 'המזח' } : req.target || null };
+      }
       return { need: 'foot', objective: 'צא מהרכב (E) והמשך ברגל', target: req.target || null };
     }
     if (req.role && !(ROLES[req.role] && ROLES[req.role].boat && !hasBoats() && p.vid)) {

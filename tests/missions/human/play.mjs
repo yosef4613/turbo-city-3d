@@ -5,10 +5,16 @@ import { openGame } from './human.mjs';
 const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').slice(k.length + 3) || d;
 const from = arg('from', 'm01'), upto = arg('upto', from), t0 = Date.now();
 const h = await openGame({ dist: arg('dist'), shots: arg('shots', null), quiet: process.argv.includes('--quiet'), params: arg('params', '') });
-const out = [];
+const out = [], snap = arg('snap', null); // --snap=תיקייה: שמירה בכל שינוי מצב, בשביל load_sweep.mjs --from=
+if (snap) { await h.page.addScriptTag({ path: 'tests/missions/breaker/record.js' }); fs.mkdirSync(snap, { recursive: true }); }
 try {
   if (from !== 'm01') await h.skipTo(from);
-  for (let i = +from.slice(1); i <= +upto.slice(1); i++) out.push(await h.play('m' + String(i).padStart(2, '0'), { maxFails: +arg('fails', 4) }));
+  for (let i = +from.slice(1); i <= +upto.slice(1); i++) {
+    const id = 'm' + String(i).padStart(2, '0');
+    if (snap) await h.ev(() => { window.__rec = window.__record(); });
+    out.push(await h.play(id, { maxFails: +arg('fails', 4) }));
+    if (snap) fs.writeFileSync(`${snap}/${id}.json`, JSON.stringify(await h.ev((id) => window.__rec.stop().filter((x) => x.id === id), id)));
+  }
 } catch (e) { console.error('חריגה:', e); }
 const sys = await h.ev(() => Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.map((x) => x.phase + ' ' + x.error).join('; '))).catch(() => []);
 console.log('\n===== סיכום =====');

@@ -249,6 +249,23 @@ const CASES = {
     h.errors.splice(n0); return r;
   },
   // נסעו משם באמצע פעולה ברגל — "חזור", והסמן במקום שעצרו בו
+  // m23.s3: הגיעו לנמל האי בסירה, אבל המזח עוד לא בהישג יד — ההנחיה אומרת להתקרב אליו, ויש סמן; ליד המזח אפשר לרדת
+  boat_land: async (h) => h.ev(async () => {
+    const { M, P, T, V } = B, out = (B.rows = []), J = JSON.stringify, W = T.api('world'); await B.clean(); if (P.vehicle()) { P.exit(); T.step(60); }
+    const v = V.spawn('motorboat', { x: 580, z: 1761, heading: 0 }, { driver: 'none' }); P.teleport(580, 1761, 0); P.enter(v); T.step(30);
+    M.start('m23', { force: true, from: 2 }); T.step(20); await B.waitFor(() => M.active() && M.active().stepId === 'm23.s3', 5);
+    V.teleport(v, { x: 580, z: 1761, heading: 0 }); if (P.vehicle() !== v) P.enter(v); T.step(60); await B.run(1, 5);
+    const a = M.active(), can = P.canLand(); out.push(['רחוק מהמזח: מתקרבים, ויש סמן במים', !can && /התקרב למזח/.test(a.objective) && !!a.target && W.isWater(a.target.x, a.target.z), J([P.vehicle() === v, can, a.objective, a.target])]);
+    if (a.target) { V.teleport(v, { x: a.target.x, z: a.target.z, heading: 0 }); T.step(60); const b = M.active(); out.push(['ליד המזח: אפשר לרדת', P.canLand() && /^רד מהסירה/.test(b.objective), J([b.objective])]); P.exit(); T.step(90); out.push(['ויורדים', P.mode() === 'foot', P.mode()]); }
+    return out;
+  }),
+// זאב שהביא את הגרר (m04) מחכה לידו גם כשמתרחקים וחוזרים
+  people_back: async (h) => h.ev(async () => {
+    const { P, T } = B, out = (B.rows = []), N = T.api('npc'); await B.begin('m04', 0); await B.waitFor(() => N.get('zeev') || N.get('mordechai'), 25);
+    const id = N.get('zeev') ? 'zeev' : 'mordechai', g = N.get(id); if (!g) { out.push(['m04: הדמות הופיעה', false, JSON.stringify(N.list())]); return out; } const at = { x: g.x, z: g.z }; if (P.vehicle()) { P.exit(); T.step(60); }
+    P.teleport(at.x + 430, at.z, 0); await B.run(3, 10); const away = !N.get(id); P.teleport(at.x + 6, at.z, 0); await B.run(3, 10); const b = N.get(id);
+    out.push([`m04: ${id} במקום אחרי שחזרו`, !!b && Math.hypot(b.x - at.x, b.z - at.z) < 5, JSON.stringify([away, b && Math.round(Math.hypot(b.x - at.x, b.z - at.z))])]); return out;
+  }),
   foot_far: async (h) => h.ev(async () => {
     const { M, P, T } = B, out = (B.rows = []); await B.begin('m22', 4); await B.waitFor(() => (M.active() || {}).need === 'foot' || !P.vehicle(), 20); if (!P.vehicle()) B.car('sedan'); const p = { ...P.position() };
     P.teleport(p.x + 430, p.z, 0); await B.run(2, 5); const a = M.active(), d = a.target ? Math.hypot(a.target.x - p.x, a.target.z - p.z) : null;
