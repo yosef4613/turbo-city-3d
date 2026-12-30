@@ -1,6 +1,7 @@
 // מסך הקנייה הגדול (בקשת הבעלים, 24.12: "מסך גדול עם תמונות של כל אופציה"). מצויר בתוך חלון הבחירה (menus.js .choice) במקום השורות הקטנות:
 // משמאל לימין — כרטיס לכל מוצר עם תמונה, שם ומחיר; ובצד — תמונה גדולה, הסבר, מה כבר יש לך וכפתור הקנייה.
-//   U.choice(id, שם החנות, [{ id, label, item? }], { shop: true | 'auto' }) — 'auto': רק כשיש לפחות שני מחירים, ורק ברגל.
+//   U.choice(id, שם החנות, [{ id, label, item? }], { shop: true | 'auto' | 'side' }) — 'auto': רק כשיש לפחות שני מחירים, ורק ברגל.
+//   'side' — לא חנות: לוח בצד ימין של המסך, בלי כסף ובלי עמודת פרטים, והעולם נראה לידו (הארון בבית: יוסף במראה; השינה).
 //   item (לא חובה; בלעדיו קוראים מהשורה עצמה "שם · ₪מחיר — הסבר"): { name, price, note, state, count, group, art, gain, verb }
 //     group — כותרת מעל הכרטיסים · state — "כבר שלך" וכו' במקום מחיר · gain — מקבלים כסף · art — { kind, c } ל-art.js · verb — הכתוב על הכפתור
 // מקשים: חצים / WASD — לבחור · F / Enter — לקנות · 1–9 — ישר · E / Esc — לצאת · עכבר: לחיצה בוחרת, לחיצה שנייה (או הכפתור) קונה.
@@ -21,37 +22,42 @@ export const pricesIn = (options) => options.filter((o) => o && typeof o === 'ob
 
 /** U: { money(), nav, answer(i), close() } */
 export function createShopScreen(el, U) {
-  let L = [], cur = null, lib = null, wait = null, title = '', pics = new Map(), raf = 0, cash = null, last = null;
+  let side = false, L = [], cur = null, lib = null, wait = null, title = '', pics = new Map(), raf = 0, cash = null, last = null;
   const load = () => wait || (wait = Promise.all([import('./art.js'), import('./say.js')]).then(([a, s]) => { lib = { art: a.productArt, say: s.sayOf }; }, () => { wait = null; }));
   const shut = (o) => /^(לסגור|ביטול)$/.test(o.label);
   const E = {}; // האלמנטים של המסך הפתוח
   const isAct = (q) => VERB.test(q.name) || q.verb;
 
-  function show(question, options) {
+  function show(question, options, mode) {
+    side = mode === 'side';
     const same = title === question && cur ? { key: cur.key, top: E.list ? E.list.scrollTop : 0, at: L.indexOf(cur) } : null;
     title = question; if (!same) pics = new Map();
-    L = options.map((o, i) => { const q = { ...parse(o.label), ...(o.item || {}), i }; q.key = q.name.replace(/\s*\(\d+\)$/, ''); if (!q.art && /לאן נוסעים|כרטיס אל/.test(question)) q.art = { kind: 'ticket', t: 'רכבת' }; return q; }).filter((q) => !shut(options[q.i]));
+    L = options.map((o, i) => { const q = { ...parse(o.label), ...(o.item || {}), i }; q.key = (q.group || '') + '|' + q.name.replace(/\s*\(\d+\)$/, ''); if (!q.art && /לאן נוסעים|כרטיס אל/.test(question)) q.art = { kind: 'ticket', t: 'רכבת' }; return q; }).filter((q) => !shut(options[q.i]));
     { const G = [...new Set(L.map((q) => q.group || ''))]; L.sort((a, b) => G.indexOf(a.group || '') - G.indexOf(b.group || '') || a.i - b.i); } // כל סוג יחד
-    const exit = options.findIndex(shut), few = L.length <= 3;
+    const exit = options.findIndex(shut), few = !side && L.length <= 3;
     E.exit = exit; E.list = h('div', { class: 'sh-list' }); let box = null, name = null;
     for (const q of L) {
       if (!box || (q.group || '') !== name) { name = q.group || ''; if (name) E.list.append(h('h4', { text: name })); box = h('div', { class: 'sh-grid' }); E.list.append(box); }
-      const own = q.state != null, tag = own ? h('span', { class: 'st', text: q.state }) : q.price != null ? h('span', { class: 'pr' + (q.gain ? ' gain' : '') }, num(fmtMoney(q.price))) : h('span', { class: 'go', text: isAct(q) ? 'לפתוח' : 'לבחור' });
+      const own = q.state != null, tag = own ? h('span', { class: 'st', text: q.state }) : q.price != null ? h('span', { class: 'pr' + (q.gain ? ' gain' : '') }, num(fmtMoney(q.price))) : h('span', { class: 'go', text: side ? q.verb || 'לבחור' : isAct(q) ? 'לפתוח' : 'לבחור' });
       q.pic = h('span', { class: 'pic' });
-      q.el = h('button', { class: 'sh-card tc-interactive' + (own ? ' own' : '') + (q.gain ? ' gain' : '') + (!few && q.group && isAct(q) && L.filter((x) => x.group === q.group).length === 1 ? ' wide' : ''), type: 'button', data: { nav: '1', opt: String(q.i) }, on: { click: () => { if (cur === q) U.answer(q.i); else { U.nav.focus(q.el); pick(q); } } } },
+      q.el = h('button', { class: 'sh-card tc-interactive' + (own ? ' own' : '') + (q.gain ? ' gain' : '') + (!few && !side && q.group && isAct(q) && L.filter((x) => x.group === q.group).length === 1 ? ' wide' : ''), type: 'button', data: { nav: '1', opt: String(q.i) }, on: { click: () => { if (cur === q) U.answer(q.i); else { U.nav.focus(q.el); pick(q); } } } },
         q.pic, q.i < 9 ? h('span', { class: 'n', text: String(q.i + 1) }) : null, q.count ? h('span', { class: 'cnt', text: `יש לך ${q.count}` }) : null, h('span', { class: 'nm', text: q.name }), tag);
       box.append(q.el);
     }
     E.big = h('div', { class: 'big' }); E.nm = h('h3'); E.say = h('p', { class: 'say' }); E.note = h('p', { class: 'nt' }); E.have = h('p', { class: 'hv' }); E.price = h('div', { class: 'cost' });
     E.buy = h('div', { class: 'sh-buy tc-interactive', role: 'button', on: { click: () => cur && U.answer(cur.i) } });
     E.cash = h('div', { class: 'sh-cash' }); E.msg = h('div', { class: 'sh-msg' }); cash = null;
-    el.classList.add('big'); el.classList.remove('glass'); el.classList.toggle('few', few);
-    el.replaceChildren(h('div', { class: 'sh-panel', on: { wheel: (e) => e.stopPropagation() } },
+    el.classList.add('big'); el.classList.remove('glass'); el.classList.toggle('few', few); el.classList.toggle('side', side);
+    if (side) el.replaceChildren(h('div', { class: 'sh-panel', on: { wheel: (e) => e.stopPropagation() } },
+      h('header', null, h('h2', { text: question || '' }), h('div', { class: 'sh-exit tc-interactive', role: 'button', on: { click: () => leave() } }, h('span', { class: 'keycap', text: 'E' }), 'לצאת')),
+      h('div', { class: 'sh-body' }, E.list),
+      h('footer', null, h('div', { class: 'sh-now' }, E.nm, E.note), E.msg, E.buy)));
+    else el.replaceChildren(h('div', { class: 'sh-panel', on: { wheel: (e) => e.stopPropagation() } },
       h('header', null, h('h2', { text: question || '' }), E.cash, h('div', { class: 'sh-exit tc-interactive', role: 'button', on: { click: () => leave() } }, h('span', { class: 'keycap', text: 'E' }), 'לצאת')),
       h('div', { class: 'sh-body' }, E.list, h('aside', null, E.big, E.nm, E.say, E.note, h('div', { class: 'grow' }), E.have, E.price, E.buy)),
       h('footer', null, h('span', null, h('span', { class: 'keycap', text: '▲▼◀▶' }), ' לבחור'), h('span', null, h('span', { class: 'keycap', text: 'F' }), ' לקנות'), h('span', null, h('span', { class: 'keycap', text: 'E' }), ' לצאת'), h('span', { class: 'dim', text: 'אפשר גם בעכבר, או ללחוץ על המספר' }), E.msg)));
     money(); if (same) told();
-    const at = (same && (L.find((q) => q.key === same.key) || L[Math.min(same.at, L.length - 1)])) || L.find((q) => q.gain) || L[0] || null;
+    const at = (same && (L.find((q) => q.key === same.key) || L[Math.min(same.at, L.length - 1)])) || L.find((q) => q.gain) || (side && L.find((q) => q.state != null)) || L[0] || null;
     U.nav.setScope(E.list, at ? at.el : false); if (same) E.list.scrollTop = same.top; pick(at);
     cancelAnimationFrame(raf); if (lib) paint(); else load().then(() => { if (E.list && E.list.isConnected) { paint(); pick(cur); } });
   }
@@ -71,7 +77,7 @@ export function createShopScreen(el, U) {
   function cost() {
     const q = cur; if (!q || !E.buy) return; const m = U.money(), short = q.price != null && !q.gain && q.state == null && m < q.price;
     E.price.replaceChildren(...(q.price != null && q.state == null ? [num(fmtMoney(q.price))] : [])); E.price.className = 'cost' + (q.gain ? ' gain' : short ? ' short' : '');
-    const text = q.verb || (q.state != null ? 'כבר יש לך' : short ? `חסרים לך ${fmtMoney(q.price - m)}` : isAct(q) ? q.name.replace(/\s*\(\d+\)$/, '') : q.price != null ? 'לקנות' : 'לבחור');
+    const text = q.verb || (side ? q.state || 'לבחור' : q.state != null ? 'כבר יש לך' : short ? `חסרים לך ${fmtMoney(q.price - m)}` : isAct(q) ? q.name.replace(/\s*\(\d+\)$/, '') : q.price != null ? 'לקנות' : 'לבחור');
     E.buy.className = 'sh-buy tc-interactive' + (short || (q.state != null && !q.verb) ? ' off' : ''); E.buy.replaceChildren(h('span', { class: 'keycap', text: 'F' }), text);
   }
   function money() { const m = U.money(); if (m === cash || !E.cash) return; cash = m; E.cash.replaceChildren('יש לך ', num(fmtMoney(m))); for (const q of L) q.el.classList.toggle('dear', q.price != null && !q.gain && q.state == null && q.price > m); cost(); }
@@ -80,14 +86,14 @@ export function createShopScreen(el, U) {
   const WASD = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' };
   return {
     show, load, money,
-    hide() { cancelAnimationFrame(raf); el.classList.remove('big', 'few'); el.classList.add('glass'); el.replaceChildren(); L = []; cur = null; title = ''; pics = new Map(); for (const k of Object.keys(E)) delete E[k]; },
+    hide() { cancelAnimationFrame(raf); el.classList.remove('big', 'few', 'side'); el.classList.add('glass'); el.replaceChildren(); L = []; cur = null; title = ''; pics = new Map(); for (const k of Object.keys(E)) delete E[k]; },
     say(text) { last = { text, t: performance.now() }; told(); }, // גם באמצע קנייה: המסך נבנה שוב מיד אחריה, וההודעה נשארת
     // true — המקש שלנו ולא מגיע למשחק. הטלפון (P) ומקשי F1–F12 ממשיכים
     key(code, e) {
       if (e && (e.ctrlKey || e.metaKey || e.altKey)) return false;
       const rep = !!(e && e.repeat), arrow = WASD[code] || (/^Arrow/.test(code) ? code : null), d = /^(?:Digit|Numpad)([1-9])$/.exec(code);
       if (arrow) { if (WASD[code] && rep) return true; U.nav.key(arrow); const q = L.find((x) => x.el === U.nav.current()); if (q && q !== cur) pick(q); return true; }
-      if (d) { if (!rep) U.answer(Number(d[1]) - 1); return true; }
+      if (d) { if (!rep) { const i = Number(d[1]) - 1, q = L.find((x) => x.i === i); if (q) { U.nav.focus(q.el); pick(q); } U.answer(i); } return true; }
       if (code === 'KeyF' || code === 'Enter' || code === 'NumpadEnter') { if (!rep && cur) U.answer(cur.i); return true; }
       if (code === 'KeyE' || code === 'Escape' || code === 'Backspace') { if (!rep) leave(); return true; }
       return code !== 'KeyP' && /^(Key[A-Z]|Space|Tab|Shift|Digit|Numpad|Page|Home|End)/.test(code);

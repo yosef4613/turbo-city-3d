@@ -67,14 +67,18 @@ buy(id) { const x = W0().items().find((q) => q.id === id), cat = { shirt: 'חו�
   const home = await page.evaluate(async () => {
     const H = window.H, A = H.A, P = A('player'), hi = A('home').info(), w8 = async () => { for (let i = 0; i < 80 && H.W().busy(); i++) await new Promise((r) => setTimeout(r, 50)); };
     P.teleport(hi.door.x, hi.door.z, 0); H.T.step(20); await A('home').enter(); H.T.step(60); for (let i = 0; i < 60 && !(A('home').inside ? A('home').inside() : true); i++) { H.T.step(5); await new Promise((r) => setTimeout(r, 50)); }
-    A('home').goToAction('wear'); H.T.step(4); H.T.input.tap('action'); H.T.step(4); const el = document.querySelector('.choice.on'); await w8(); return { menu: el ? el.textContent.replace(/\s+/g, ' ').slice(0, 400) : null };
+    A('home').goToAction('wear'); H.T.step(4); H.T.input.tap('action'); H.T.step(4); const el = document.querySelector('.choice.on'); await w8(); for (let i = 0; i < 400 && [...document.querySelectorAll('.choice.on .sh-card .pic')].some((e) => !e.firstChild); i++) await new Promise((r) => setTimeout(r, 50)); const hp = document.querySelector('.actprompt'); return { menu: el ? el.textContent.replace(/\s+/g, ' ').slice(0, 900) : null, pics: [...document.querySelectorAll('.choice.on .sh-card .pic')].every((e) => e.firstChild), bare: [...document.querySelectorAll('.choice.on .sh-card')].filter((e) => !e.querySelector('.pic').firstChild).map((e) => e.textContent).slice(0, 6), hint: !!hp && getComputedStyle(hp).visibility !== 'hidden' };
   });
-  ok('הבית: הארון פותח תפריט עם מה שנקנה', home.menu && /טורבו/.test(home.menu) && /הבגדים שקניתי/.test(home.menu) && /פריט־פריט/.test(home.menu), home.menu);
+  ok('הבית: הארון פותח תפריט עם מה שנקנה', home.menu && /טורבו/.test(home.menu) && /הבגדים שקניתי/.test(home.menu) && /חליפה כחולה|חליפות, אפודות/.test(home.menu) && home.pics && !home.hint, { pics: home.pics, bare: home.bare, hint: home.hint, menu: (home.menu || '').slice(0, 200) });
   await page.keyboard.press('Digit4'); await page.evaluate(() => window.H.step(4)); await wait(() => !window.H.W().busy());
   const h1 = await page.evaluate(() => window.H.A('player').outfit()); await shot('98_home', 60);
-  await page.evaluate(() => { const H = window.H; H.A('home').goToAction('wear'); H.T.step(4); H.T.input.tap('action'); H.T.step(4); }); await page.keyboard.press('Digit7'); await page.evaluate(() => window.H.step(4)); await wait(() => !window.H.W().busy());
+  // הלוח נשאר פתוח, יוסף נראה מלפנים לידו, ואפשר להחליף שוב בלי לפתוח מחדש
+  const stay = await page.evaluate(() => { const s = window.H.T.state().ui.shop; return s && { cur: s.cur, on: s.items.filter((q) => q.state).map((q) => q.name) }; });
+  ok('הארון נשאר פתוח ומסמן מה לובשים', stay && stay.on.includes('חולצת צוות טורבו') && stay.cur === 'חולצת צוות טורבו', stay);
+  await page.keyboard.press('Digit7'); await page.evaluate(() => window.H.step(4)); await wait(() => !window.H.W().busy());
   const h2 = await page.evaluate(() => ({ o: window.H.A('player').outfit(), over: window.H.W().worn().over })); await shot('98_home_suit', 60);
   ok('הבית: מחליפים בארון, וחוזרים לחליפה שנקנתה', h1 === 'turbo' && h2.o === 'mine' && h2.over === 'suit-navy', { h1, ...h2 });
+  await page.keyboard.press('KeyE'); await page.evaluate(() => window.H.step(4)); ok('E סוגר את הארון', await page.evaluate(() => !document.querySelector('.choice.on')));
   await page.evaluate(() => { window.H.A('home').exit(); window.H.T.step(60); }); await wait(() => true);
   await shot('99_street', 30);
   ok('אין שגיאות', !errs.length, errs.slice(0, 4));
