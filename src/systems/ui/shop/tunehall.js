@@ -3,6 +3,7 @@
 //   ctx.api('ui').tuneHall({ tab }) → true אם נפתח. הנתונים: economy.tuneView / tuneQuote / buyTune
 // מקשים: חצים — חלק (רואים אותו מיד על הרכב) · F — להוסיף להזמנה או להוריד ממנה · רווח / Enter — לשלם ולהתקין · 1–9, 0 — הלשונית · Q / R — הלשונית
 // הקודמת / הבאה · C — הצבע הבא (חישוקים, עטיפה) · B — לפני / אחרי · E / Esc — לצאת. עכבר: לחיצה מראה, לחיצה שנייה מוסיפה, גרירה מסובבת את הרכב
+import { createSure } from '../sure.js';
 import './carhall.css';
 import './tunehall.css';
 import { h, num, fmtMoney } from '../dom.js';
@@ -48,7 +49,7 @@ export function createTuneHall(U, ctx) {
 
   // ---------- המסך ----------
   function open(o = {}) {
-    if (S.on) close(true);
+    sure.off(); if (S.on) close(true);
     S.on = true; S.tab = o.tab || 'rim'; S.order = {}; S.perf = new Set(); S.color = {}; S.cur = null; S.before = false; S.text = ''; S.t = performance.now(); S.cash = null; S.o = o; read();
     try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ }
     const key = (t) => h('span', { class: 'keycap', text: t }), btn = (cls, f, ...k) => h('div', { class: cls + ' tc-interactive', role: 'button', on: { click: f } }, ...k);
@@ -145,7 +146,7 @@ export function createTuneHall(U, ctx) {
     ].filter(Boolean));
     const add = o && ordered(o), can = o && !S.V.reason && !o.reason && !o.max && !(same(o) && !(o.part in S.order));
     E.add.className = 'th-add tc-interactive' + (can ? '' : ' off'); E.add.replaceChildren(h('span', { class: 'keycap', text: 'F' }), o && o.id === '__own' && !S.text ? 'לכתוב' : add ? 'להוריד מההזמנה' : o && o.id === '__none' && S.V.style[o.part] ? 'להוריד את החלק' : 'להוסיף להזמנה');
-    E.buy.className = 'ch-buy tc-interactive' + (q.ok ? '' : ' off'); E.buy.replaceChildren(h('span', { class: 'keycap', text: 'רווח' }), !any ? 'בחרו חלק' : q.ok ? 'להתקין' : left < 0 ? 'אין מספיק כסף' : 'להתקין');
+    E.buy.className = 'ch-buy tc-interactive' + (q.ok ? '' : ' off'); E.buy.replaceChildren(h('span', { class: 'keycap', text: 'רווח' }), !any ? 'בחרו חלק' : q.ok && sure.key === bill(q) ? `בטוח? לשלם ${fmtMoney(q.price)}` : q.ok ? 'להתקין' : left < 0 ? 'אין מספיק כסף' : 'להתקין');
   }
   const say = (t, bad) => { E.msg.textContent = t; E.msg.className = 'ch-msg'; void E.msg.offsetWidth; E.msg.className = 'ch-msg on' + (bad ? ' bad' : ''); };
   function toggle() {
@@ -156,9 +157,11 @@ export function createTuneHall(U, ctx) {
     if (ordered(o) || same(o)) { delete S.order[o.part]; if (k) delete S.order[k]; } else { delete S.order[k]; Object.assign(S.order, sel(o)); }
     refresh(); big();
   }
+  const sure = createSure(), bill = (q) => q.lines.map((l) => l.name).join('|'); // מעל ₪5,000: שאלת אישור אחת
   function pay() {
     if (performance.now() - S.t < 300) return; const B = basket(), q = quote(B.order, B.perf);
     if (!q.ok) { say(q.reason === 'אין מספיק כסף' ? 'חסרים לך ' + fmtMoney(q.price - U.money()) : S.V.reason || q.reason, true); return; }
+    if (!sure.ask(bill(q), q.price)) { info(); say('קנייה גדולה: רווח כדי לאשר', false); return; }
     const names = q.lines.map((l) => l.name.replace(/^.*: /, '')).join(', '), ok = eco('buyTune', B.order, { perf: [...B.perf], show: true, done: () => U.toast('הותקן: ' + names, { kind: 'ok', icon: 'check', ms: 5000 }) });
     if (!ok) { say('ההתקנה לא הצליחה, נסו שוב', true); return; }
     U.api('audio', 'play', 'cash', { volume: 0.6 }); U.emit('ui:tune-buy', { price: q.price }); close();
@@ -178,7 +181,7 @@ export function createTuneHall(U, ctx) {
       if (code === 'KeyB') { if (!rep) flip(); return true; }
       if (code === 'KeyF') { if (!rep && performance.now() - S.t > 250) toggle(); return true; }
       if (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') { if (!rep) pay(); return true; }
-      if (code === 'KeyE' || code === 'Escape' || code === 'Backspace') { if (!rep) close(); return true; }
+      if (code === 'KeyE' || code === 'Escape' || code === 'Backspace') { if (!rep) { if (sure.off()) { info(); say(''); } else close(); } return true; }
       return !/^F\d+$/.test(code);
     },
     state: () => (S.on ? { tab: S.tab, tabs: S.tabs.map((t) => t.id), ids: S.L.map((o) => o.id), cur: S.cur && { id: S.cur.id, price: S.cur.price, reason: S.cur.reason || null }, order: { ...S.order }, perf: [...S.perf], color: S.cur && colorKey(S.cur.part) ? colorOf(S.cur.part) : null, before: S.before, reason: S.V.reason, quote: quote(basket().order, basket().perf), msg: E.msg.textContent, ready: [...cards.values()].filter((c) => c.el.classList.contains('ready')).length, big: E.big.dataset.on === '1', bigCar: E.big.dataset.car || '', photo: photo ? photo.stats() : null } : null),

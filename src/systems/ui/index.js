@@ -6,7 +6,7 @@
 import { AIR } from '../../shared/air_plan.js';
 import './ui.css';
 import { createPointer } from './pointer.js';
-import { h, readTokens, clamp } from './dom.js';
+import { h, readTokens, clamp, fmtMoney } from './dom.js';
 import { buildMap, POI_STYLE } from './mapdata.js';
 import { dayLabel } from '../../shared/shabbat.js';
 import { createGps } from './gps.js';
@@ -16,6 +16,9 @@ import { createFullMap } from './fullmap.js';
 import { createCarHall } from './shop/carhall.js';
 import { createTuneHall } from './shop/tunehall.js';
 import { createPhone } from './phone.js';
+import { createSure } from './sure.js';
+import { createNewPlaces } from './newplaces.js';
+import { collect } from './destinations.js';
 import { carShot } from './apps/car_shot.js';
 import { createMenus } from './menus.js';
 import { createHelp } from './help/index.js';
@@ -42,7 +45,7 @@ const FAST_KMH = 50; // מעל זה — שיחה נכנסת בדיבורית, ב
 export default function create() {
   let ctx = null;
   let root = null;
-  let U = null;
+  let U = null, newPlaces = null, placeTick = 0; const sureP = createSure();
   let pointer = null, carNav = null, hud = null, fullmap = null, phone = null, menus = null, help = null, places = null, hall = null, tune = null;
   const markers = new Map();
   const listeners = [];
@@ -724,7 +727,7 @@ export default function create() {
     for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'business:bought']) on(t, () => phone.refresh());
     // הכנסה מעסק — הבזק עדין בארנק (מטבע מבריק + הסכום הצף עם שם העסק), בלי הודעה בתור (r7-hud)
     on('business:income', (e) => { const b = (safe('economy', 'businesses') || []).find((x) => x.id === e.id); hud.status.income(b ? b.name : '', e.amount || 0); hud.status.markAssets(); });
-    for (const t of ['business:bought', 'business:sold', 'business:upgraded', 'business:hired']) on(t, () => hud.status.markAssets());
+    for (const t of ['funpark:bought', 'business:bought', 'business:sold', 'business:upgraded', 'business:hired']) on(t, () => hud.status.markAssets());
     on('job:completed', () => hud.status.markCareer());
     on('mission:completed', () => { hud.status.markCareer(); hud.status.markAssets(); }); // גם הסיפור נותן ניסיון, והמוסך הוא נכס (m02)
     on('job:rank', (e) => { const j = (safe('economy', 'jobs') || []).find((x) => x.id === e.job); hud.toast('דרגה חדשה ב' + ((j && j.name) || 'עבודה') + ': ' + (e.name || ''), { kind: 'ok', icon: 'trophy' }); });
@@ -912,6 +915,8 @@ export default function create() {
         poi: (id) => safe('world', 'poi', id),
         setGps: (t, o) => setGps(t, o), gpsRoute: () => st.gps, gpsTarget: () => st.gps, allMarkers, policeBlips: (out) => safe('police', 'blips', out) || 0, openMap: () => openMap(false), closeMap: () => closeMap(), openPlaces: () => { openMap(false); fullmap.focusList(); },
         toast: (t, o) => hud.toast(t, o),
+        /** קנייה באפליקציה בטלפון: מעל ₪5,000 הלחיצה הראשונה שואלת, והשנייה קונה */
+        sureBuy: (key, price) => sureP.ask(key, price) || (hud.toast(`קנייה גדולה: ללחוץ שוב כדי לשלם ${fmtMoney(price)}`, { kind: 'warn', icon: 'shop' }), false),
         messages: () => st.messages, threads, thread: (id) => st.messages.filter((m) => m.from === id), lastMessage: (id) => { for (let i = st.messages.length - 1; i >= 0; i--) if (st.messages[i].from === id) return st.messages[i]; return null; },
         unreadCount: () => st.messages.filter((m) => !m.read && !m.me).length, unreadFrom: (id) => st.messages.some((m) => m.from === id && !m.read && !m.me),
         markRead: (id) => { for (const m of st.messages) if (m.from === id) m.read = true; },
@@ -954,6 +959,11 @@ export default function create() {
       carNav = createCarNav(U); // r7-carnav: הניווט על המסך שבתוך הרכב
       fullmap = createFullMap(U);
       phone = createPhone(U);
+      if (!ctx.test || (ctx.params && ctx.params.get('newplaces'))) newPlaces = createNewPlaces({
+        done: () => (safe('missions', 'list') || []).filter((m) => m.status === 'done' && /^m\d/.test(m.id)).length, pos: pose,
+        free: () => st.lastMode === 'play' && !st.cine && !st.call && !isOpen() && !menus.choiceOpen && !calm() && !busy() && !safe('missions', 'active') && !(safe('police', 'wanted') > 0) && !safe('sealife', 'diving') && !safe('city', 'funpark')?.riding(),
+        at: () => collect(U).map((r) => ({ id: r.id.replace(/^room_/, ''), x: r.x, z: r.z })), send: (t) => phoneMessage('mordechai', t),
+      });
       menus = createMenus(U);
       U.news = createNews({ api: safe, on: (t, fn) => { ctx.on(t, fn); listeners.push([t, fn]); }, clock: () => ({ day: ctx.clock.day, label: ctx.clock.label() }), names: () => ctx.data.json('story/side.json'), changed: () => { if (phone) { phone.hook('onEvent', 'ui:news', {}); if (phone.app === 'home') phone.refresh(); } } });
       hall = createCarHall(U, ctx); U.hall = hall; tune = createTuneHall(U, ctx); U.tune = tune;
@@ -1026,7 +1036,7 @@ export default function create() {
       if (inp.pressed('phone') && !menus.isOpen && !fullmap.isOpen && mode !== 'cutscene') { if (!phone.isOpen) phone.open(); else if (!(places && places.keyPhone())) phone.close(); }
       if (inp.pressed('map') && !menus.isOpen && mode !== 'cutscene' && mode !== 'menu') { if (fullmap.isOpen) closeMap(); else openMap(false); }
       // F — תפריט המקום שלידו (אחרי missions: פעולה במשימה כבר קיבלה את F אם הייתה לה)
-      if (places) places.update(inp);
+      if (places) places.update(inp); if (newPlaces && ++placeTick >= 60) { placeTick = 0; newPlaces.tick(); }
     },
 
     frame(alpha, real) {
@@ -1098,9 +1108,9 @@ export default function create() {
       st.perf.max = Math.max(st.perf.max * 0.995, tf);
     },
 
-    save: () => ({ messages: st.messages.slice(-80), news: U.news ? U.news.save() : null }),
+    save: () => ({ messages: st.messages.slice(-80), news: U.news ? U.news.save() : null, places: newPlaces ? newPlaces.save() : [] }),
     load(slice) {
-      if (U && U.news) U.news.load(slice && slice.news);
+      if (U && U.news) U.news.load(slice && slice.news); if (newPlaces) newPlaces.load(slice && slice.places);
       if (slice && Array.isArray(slice.messages)) st.messages = slice.messages.filter((m) => m && typeof m.text === 'string').slice(-240);
       // מה שהיה על המסך לפני הטעינה: שיחה פתוחה, מסך שחור, ההנחיה של הדלת
       st.pendingChoice = null; st.gift = null;
@@ -1112,6 +1122,7 @@ export default function create() {
     snapshot: () => ({
       open: isOpen(),
       phoneApp: phone && phone.isOpen ? phone.app : null,
+      digitPicks: !!(menus && menus.digitPicks), // מספר רק בוחר, F מאשר
       shop: menus && menus.shop ? menus.shop.state() : null, // מסך הקנייה הפתוח
       hall: hall ? hall.state() : null, // מסך הרכבים
       tune: tune ? tune.state() : null, // מסך השדרוגים

@@ -58,7 +58,7 @@ try {
   const pick = async (getMenu, re) => {
     const m = await ev(getMenu); const i = m ? m.options.findIndex((o) => new RegExp(re).test(o)) : -1;
     if (i < 0) return null;
-    if (i < 9) await page.keyboard.press('Digit' + (i + 1));
+    if (i < 9) { await page.keyboard.press('Digit' + (i + 1)); if (await ev(() => window.__TC3D.state().ui.digitPicks)) { await tick(2); await page.keyboard.press('KeyF'); } } // מספר בוחר, F קונה
     else { const c = page.locator(`.tcui .sh-card[data-opt="${i}"]`); if (!(await c.evaluate((e) => e.classList.contains('focus')))) await c.click(); await c.click(); } // מהמוצר העשירי — בעכבר
     await tick(4);
     return m.options[i];

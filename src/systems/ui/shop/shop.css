@@ -50,6 +50,8 @@
 .tcui .sh-panel .cost.short { color: #ff9a8c; }
 .tcui .sh-buy { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 64px; padding: 8px 14px; border-radius: 15px; background: linear-gradient(180deg, #ffd766, #e9ab22); color: #1b1503; font-size: 25px; font-weight: 800; text-align: center; cursor: pointer; }
 .tcui .sh-buy:hover { filter: brightness(1.07); }
+.tcui .sh-buy.sure, .tcui .ps .sh-buy.sure { background: linear-gradient(180deg, #ffd98a, #f0a42a); color: #17120a; }
+.tcui .choice .opts .btn.sure { background: #f0a42a; color: #17120a; }
 .tcui .sh-buy.off { background: #2a3b4b; color: #b9c7d2; }
 .tcui .sh-buy .keycap { background: rgba(0, 0, 0, 0.72); color: #fff; font-size: 19px; }
 .tcui .sh-panel footer { display: flex; align-items: center; gap: 26px; min-height: 58px; padding: 8px 26px; background: #0b1520; border-top: 1px solid var(--ui-edge); font-size: 18px; }

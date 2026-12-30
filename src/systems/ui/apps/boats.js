@@ -71,7 +71,7 @@ export default function createBoats(K) {
       h('div', { class: 'gr-swatches' }, ...m.liv.map((l, i) => swatch(l[0], C.names[l[0]] || 'צבע ' + (i + 1), !S.custom && S.liv === i, () => pick(i), l[1]))),
       h('div', { class: 'bt-acts col' },
         near ? btn('לנסות בים, בחינם', () => { const r = B('tryBoat', m.id, lv); if (r && r.ok) K.close(); else say(r); }, '', 'wheel') : null,
-        near ? btn(can.ok ? `קנייה · ${fmtMoney(m.price)}` : can.reason || 'אי אפשר', () => { const r = B('buy', m.id, lv); if (r && r.ok) { U.toast(`קנית את "${m.name}". היא מגיעה עכשיו מהים למקום ${r.berth}`, { kind: 'ok', icon: 'anchor', ms: 4500 }); K.close(); } else say(r); }, can.ok ? 'primary' : 'ghost', can.ok ? 'coin' : 'lock') : null),
+        near ? btn(can.ok ? `קנייה · ${fmtMoney(m.price)}` : can.reason || 'אי אפשר', () => { if (can.ok && !U.sureBuy('boat:' + m.id, m.price)) return; const r = B('buy', m.id, lv); if (r && r.ok) { U.toast(`קנית את "${m.name}". היא מגיעה עכשיו מהים למקום ${r.berth}`, { kind: 'ok', icon: 'anchor', ms: 4500 }); K.close(); } else say(r); }, can.ok ? 'primary' : 'ghost', can.ok ? 'coin' : 'lock') : null),
       near ? null : farNote(),
     ];
   }
@@ -109,7 +109,7 @@ export default function createBoats(K) {
           h('button', { class: 'bt-uph tc-interactive', data: { nav: '1', id: 'up_' + c }, on: { click: () => { S.up = open ? null : c; K.rerender(); } } }, iconEl(UP_ICON[c], 22, tok['tc-gold']), h('div', { class: 'tx' }, h('b', { text: C.up[c].he }), h('small', { text: C.up[c].txt[lv] })), h('span', { class: 'bt-dots' }, ...Array.from({ length: mx }, (_, i) => h('i', { class: i < lv ? 'on' : '' })))),
           open ? h('div', {}, nx ? h('div', { class: 'bt-note', text: 'הבא: ' + C.up[c].txt[lv + 1] }) : h('div', { class: 'bt-note', text: 'הדרגה הגבוהה ביותר' }),
             nx && (c === 'engine' || c === 'tank') ? bars(m, b.stats, B('statsOf', m.id, { ...b.up, [c]: lv + 1 })) : null,
-            nx ? h('div', { class: 'bt-acts' }, btn(nx.ok && idle ? `להתקין · ${fmtMoney(price)}` : (!idle && 'הסירה צריכה להיות קשורה') || nx.reason, () => say(B('order', b.id, c, lv + 1), 'המכונאי מתחיל לעבוד על הסירה'), nx.ok && idle ? 'primary' : 'ghost', nx.ok && idle ? 'wrench' : 'lock')) : null) : null));
+            nx ? h('div', { class: 'bt-acts' }, btn(nx.ok && idle ? `להתקין · ${fmtMoney(price)}` : (!idle && 'הסירה צריכה להיות קשורה') || nx.reason, () => (!nx.ok || !idle || U.sureBuy(`up:${b.id}:${c}`, price)) && say(B('order', b.id, c, lv + 1), 'המכונאי מתחיל לעבוד על הסירה'), nx.ok && idle ? 'primary' : 'ghost', nx.ok && idle ? 'wrench' : 'lock')) : null) : null));
       }
       const P = S.paint;
       out.push(sec('צבע ועיצוב'));
@@ -119,7 +119,7 @@ export default function createBoats(K) {
         out.push(h('div', { class: 'bt-note', text: 'גוף' }), h('div', { class: 'gr-swatches wide' }, ...C.hulls.map(([x, n]) => swatch(x, n, P.hull === x, () => set('hull', x)))),
           h('div', { class: 'bt-note', text: 'פס' }), h('div', { class: 'gr-swatches wide' }, ...C.stripes.map(([x, n]) => swatch(x, n, P.stripe === x, () => set('stripe', x), ''))),
           h('div', { class: 'bt-note', text: 'עיצוב' }), h('div', { class: 'bt-designs' }, ...C.designs.map((n, i) => h('button', { class: 'bt-tab tc-interactive' + (P.design === i ? ' on' : ''), data: { nav: '1', id: 'ds_' + i }, on: { click: () => set('design', i) } }, h('span', { text: n })))),
-          h('div', { class: 'bt-acts' }, btn(c.ok && idle ? `לצבוע · ${fmtMoney(price)}` : c.reason || 'הסירה צריכה להיות קשורה', () => { const r = B('order', b.id, 'paint', { ...P }); if (r && r.ok) { S.paint = null; show(); } say(r, 'המכונאי מתחיל לצבוע'); }, c.ok && idle ? 'primary' : 'ghost', c.ok && idle ? 'check' : 'lock'), btn('ביטול', () => { S.paint = null; show(); K.rerender(); }, 'ghost', 'close')));
+          h('div', { class: 'bt-acts' }, btn(c.ok && idle ? `לצבוע · ${fmtMoney(price)}` : c.reason || 'הסירה צריכה להיות קשורה', () => { if (c.ok && idle && !U.sureBuy('paint:' + b.id, price)) return; const r = B('order', b.id, 'paint', { ...P }); if (r && r.ok) { S.paint = null; show(); } say(r, 'המכונאי מתחיל לצבוע'); }, c.ok && idle ? 'primary' : 'ghost', c.ok && idle ? 'check' : 'lock'), btn('ביטול', () => { S.paint = null; show(); K.rerender(); }, 'ghost', 'close')));
       }
       out.push(sec('מכירה'));
       out.push(h('div', { class: 'bt-acts' }, btn(S.armed ? `בטוח? למכור ב-${fmtMoney(b.value)}` : `למכור · ${fmtMoney(b.value)}`, () => { if (!S.armed) { S.armed = true; K.rerender(); return; } const r = B('sell', b.id); if (r && r.ok) { go('berth'); } say(r, `"${b.name}" נמכרה · ${fmtMoney(b.value)}`); }, S.armed ? 'red' : 'ghost', 'coin')));

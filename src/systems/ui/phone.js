@@ -405,6 +405,7 @@ export function createPhone(U) {
       for (const b of list) {
         out.push(item('b_' + b.id, iconEl('shop', 28, b.owned ? tok['tc-ok'] : tok['tc-gold']), b.name, (b.owned ? 'שלך · ' : 'מחיר ' + fmtMoney(b.price) + ' · ') + 'הכנסה ' + fmtMoney(b.income) + ' לשעה', b.owned ? h('span', { class: 'pill ok', text: 'שלך' }) : h('span', { class: 'pill gold', text: 'קנה' }), () => {
           if (b.owned) { const p = U.poi(b.poi); if (p) U.setGps({ x: p.x, z: p.z }, { user: true, label: b.name }); return; }
+          if (b.available && !U.sureBuy('biz:' + b.id, b.price)) return;
           if ((U.api('economy', 'buy', b.id) || {}).ok) { U.toast('קנית את ' + b.name + '!', { kind: 'ok' }); refresh(); }
           else U.toast(U.api('economy', 'whyNot', b.id) || 'אי אפשר לקנות עכשיו', { kind: 'warn' });
         }));

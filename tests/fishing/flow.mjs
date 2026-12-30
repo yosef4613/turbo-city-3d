@@ -16,7 +16,7 @@ async function enterShop(brand) {
 }
 async function counter() { await ev(() => window.__TC3D.api('ui').closeChoice()); const a = (await I('actions'))[0]; await I('walkTo', a.x, a.z); await g.step(0.4, true); await g.press('KeyF'); await g.step(0.3, true); return I('menu'); }
 // בוחרים במסך הקנייה לפי הטקסט: במקש המספר, ומהמוצר העשירי — בעכבר (לחיצה בוחרת, ועוד אחת קונה)
-async function pick(re) { const m = await I('menu'), i = m ? m.options.findIndex((t) => re.test(t)) : -1; if (i < 0) return null; if (i < 9) await g.press('Digit' + (i + 1)); else await ev((n) => { const c = document.querySelector(`.tcui .sh-card[data-opt="${n}"]`); if (!c.classList.contains('focus')) c.click(); c.click(); }, i); await g.step(0.3, true); return m.options[i]; }
+async function pick(re) { const m = await I('menu'), i = m ? m.options.findIndex((t) => re.test(t)) : -1; if (i < 0) return null; if (i < 9) { await g.press('Digit' + (i + 1)); } else await ev((n) => { const c = document.querySelector(`.tcui .sh-card[data-opt="${n}"]`); if (!c.classList.contains('focus')) c.click(); c.click(); }, i); await g.step(0.3, true); return m.options[i]; }
 async function catchOne(tries = 5) { for (let i = 0; i < tries; i++) { await g.cast(0.8); const b = await g.until('bite', 25); if (b.phase !== 'bite') continue; await g.press('KeyF'); await g.fight(); const s = await g.until(['show', 'aim'], 6); if (s.phase === 'show') { await g.step(0.6); await g.press('KeyF'); await g.until('aim', 6); return s; } } return null; }
 console.log('נטען', ((Date.now() - t0) / 1000).toFixed(0) + 's');
 try {

@@ -21,7 +21,7 @@ window.__mkH = (net) => {
   const release = (k) => { const c = codeOf(k); if (held.has(c)) { held.delete(c); fire('keyup', c); } };
   const set = (k, on) => (on ? hold(k) : release(k));
   const off = () => { for (const c of [...held]) release(c); };
-  const tap = (k, ticks = 6) => { hold(k); T.stepOnly(ticks); release(k); T.stepOnly(2); };
+  const tap = (k, ticks = 6) => { hold(k); T.stepOnly(ticks); release(k); T.stepOnly(2); if (/^Digit/.test(k) && T.state().ui.digitPicks) tap('KeyF', ticks); }; // במסך עם מחירים מספר רק בוחר, ו-F קונה
   const mouse = (dx, dy) => { const o = { bubbles: true, movementX: dx, movementY: dy, buttons: 1 }; document.body.dispatchEvent(new MouseEvent('mousemove', o)); };
   const mouseHold = (on) => document.body.dispatchEvent(new MouseEvent(on ? 'mousedown' : 'mouseup', { bubbles: true, buttons: on ? 1 : 0 }));
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

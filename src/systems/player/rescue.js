@@ -82,6 +82,7 @@ export function createRescue({ exitNow }) {
   let lastSafe = null, unstuck = 0, lastUnstuck = null;
   let dryT = 0, climbT = 0, pend = null; // pend: רכב שיוצא מהמים (אחרי שהמסך התכהה)
   const A = (id) => ctx.api(id);
+  const riding = () => { const C = A('city'), P = C && C.funpark && C.funpark(); return !!(P && P.riding()); }; // על מתקן בפארק הטיילת: הרכבת עוברת מעל הים, והוא לא במים
 
   function dom() {
     const host = (ctx.el && ctx.el.hud) || (typeof document !== 'undefined' ? document.body : null);
@@ -501,7 +502,7 @@ export function createRescue({ exitNow }) {
       setHint(null); stuckT = 0;
       const p = P.positionInto ? P.positionInto(_p) : P.position();
       if (underCheck(p.x, p.y, p.z, step, false)) { toRoad('underground'); return; }
-      wet = W.isWater(p.x, p.z) && W.heightAt(p.x, p.z) < lvl(W, p.x, p.z) - 0.45 && p.y < lvl(W, p.x, p.z) + 0.2;
+      wet = !riding() && W.isWater(p.x, p.z) && W.heightAt(p.x, p.z) < lvl(W, p.x, p.z) - 0.45 && p.y < lvl(W, p.x, p.z) + 0.2;
       // ברגל בתוך בניין: הולכים ולא זזים, בעומק הקופסה — 3 שנ'
       const inp = ctx.input;
       const walking = inp.down('up') || inp.down('down') || inp.down('left') || inp.down('right');
@@ -515,7 +516,7 @@ export function createRescue({ exitNow }) {
         return;
       }
     }
-    if (!wet && !vid && underQuay()) wet = true; // נפל מרציף: מים רדודים מתחת לקיר, בלי שום דרך למעלה
+    if (!wet && !vid && !riding() && underQuay()) wet = true; // נפל מרציף: מים רדודים מתחת לקיר, בלי שום דרך למעלה
     if (!wet) trackSafe(step, vid);
     // היסטרזיס: רכב שצף "קופץ" בין במים / לא במים — מאפסים רק אחרי 1.2 שנ' ברצף ביבש
     if (wet) { wetT += step; dryT = 0; } else if ((dryT += step) >= DRY_RESET) wetT = 0;

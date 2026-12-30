@@ -81,6 +81,7 @@
 .carhall .ch-buy { flex: none; display: flex; align-items: center; justify-content: center; gap: 13px; min-height: 66px; margin: 4px 26px 20px; border-radius: 15px; background: linear-gradient(180deg, #ffd766, #e9ab22); color: #1b1503; font-size: 26px; font-weight: 800; cursor: pointer; }
 .carhall .ch-buy:hover { filter: brightness(1.07); }
 .carhall .ch-buy.take { background: linear-gradient(180deg, #86dfab, #3fa870); }
+.carhall .ch-buy.sure { background: linear-gradient(180deg, #ffd98a, #f0a42a); }
 .carhall .ch-buy.off { background: #2a3b4b; color: #c3d1db; }
 .carhall .ch-buy .keycap { background: rgba(0, 0, 0, 0.72); color: #fff; font-size: 19px; }
 .carhall footer { display: flex; align-items: center; gap: 28px; min-height: 48px; padding: 0 30px; background: #0a121b; border-top: 1px solid var(--ui-edge); font-size: 18px; }

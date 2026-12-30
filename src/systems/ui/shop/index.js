@@ -7,7 +7,7 @@
 //     group — כותרת מעל הכרטיסים · state — "כבר שלך" וכו' במקום מחיר · gain — מקבלים כסף · verb — הכתוב על הכפתור · wear — מזהה בגד (צילום על יוסף)
 //     art — מה מצלמים: { kind, c, …} מוצר מ-models/ · { view: { room } | { storey, at } | { cam, look } } חדר במבנה · { city: { x, y, z, lx, ly, lz } } מקום בעיר ·
 //           { car: { type, color } } רכב · { draw(canvas) } ציור משלך · { none: true } בלי תמונה
-// מקשים: חצים / WASD — לבחור · F / Enter — לאשר · 1–9 — ישר · E / Esc — לצאת · עכבר: לחיצה מסמנת, לחיצה שנייה (או הכפתור) מאשרת; בלוח הצד, כשאין מחיר, לחיצה אחת מבצעת.
+// מקשים: חצים / WASD / 1–9 — לבחור · F / Enter — לאשר (מעל ₪5,000 שואלים פעם אחת: sure.js) · במסך בלי מחירים 1–9 מבצע מיד · E / Esc — לצאת · עכבר: לחיצה מסמנת, לחיצה שנייה (או הכפתור) מאשרת; בלוח הצד, כשאין מחיר, לחיצה אחת מבצעת.
 import './shop.css';
 import './place.css';
 import { h, num, fmtMoney } from '../dom.js';
@@ -33,7 +33,7 @@ const SIZE = { catalog: [264, 330], tower: [480, 270], desk: [420, 260], board: 
 
 /** U: { money(), nav, answer(i), close(), api(id), ctx } */
 export function createShopScreen(el, U) {
-  let side = false, rows = false, L = [], cur = null, lib = null, wait = null, title = '', pics = new Map(), raf = 0, cash = null, last = null, th = null, seen = null, hid = false, heroK = '', heroT = 0, info = null, gen = 0;
+  let side = false, rows = false, L = [], cur = null, lib = null, wait = null, title = '', pics = new Map(), raf = 0, cash = null, last = null, th = null, seen = null, hid = false, heroK = '', heroT = 0, info = null, gen = 0, asked = null;
   const api = (id) => { try { return U.api(id); } catch { return null; } };
   const load = () => wait || (wait = Promise.all([import('./art.js'), import('./say.js'), import('./scenes.js'), import('./pics.js'), import('./studio.js'), import('./views.js'), import('./themes.js')]).then(([a, s, c, p, st, v, t]) => { lib = { art: a.productArt, say: s.sayOf, sceneFor: c.artFor, subjectOf: p.subjectOf, whereIs: t.whereIs, themeOf: t.themeOf, studio: U.ctx ? st.studio(U.ctx) : null, views: U.ctx ? v.createViews(U.ctx) : null }; }, () => { wait = null; }));
   /** כשנכנסים למקום: הקוד, והחומרים של הצילום — ברקע */
@@ -47,7 +47,7 @@ export function createShopScreen(el, U) {
     { const m = new Map(); for (const q of L) { const n = m.get(q.key) || 0; m.set(q.key, n + 1); if (n) q.key += '#' + n; } } // שני מוצרים באותו שם — לכל אחד ציור משלו
     { const G = [...new Set(L.map((q) => q.group || ''))]; L.sort((a, b) => G.indexOf(a.group || '') - G.indexOf(b.group || '') || a.i - b.i); } // כל סוג יחד
   }
-  function show(question, options, mode, x) {
+  function show(question, options, mode, x) { asked = null;
     side = mode === 'side'; info = x || info || {};
     if (!lib) { const me = ++gen; title = question; el.classList.add('big'); el.classList.remove('glass'); el.replaceChildren(h('div', { class: 'sh-panel ps wait' })); read(question, options); load().then(() => { if (me === gen && lib) show(question, options, mode, x); }); return; }
     gen++; const same = title === question && cur ? { key: cur.key, top: E.list ? E.list.scrollTop : 0, at: L.indexOf(cur) } : null;
@@ -79,7 +79,7 @@ export function createShopScreen(el, U) {
     P.style.setProperty('--d', th.c[0]); P.style.setProperty('--a', th.c[1]); P.style.setProperty('--l', th.c[2]); P.style.setProperty('--on', ink(th.c[1])); P.style.setProperty('--ah', th.layout === 'kids' ? '#22304a' : th.light || /^(catalog|clinic)$/.test(th.layout) ? th.c[0] : readable(th.c[1], th.c[0])); // כתב מודגש: כהה על מסך בהיר, בהיר על מסך כהה
     P.append(E.bg, h('div', { class: 'ps-tex' }), h('header', null, E.logo, h('div', { class: 'tt' }, th.sub ? h('small', { text: th.sub }) : null, h('h2', { text: name })), E.cash, exitBtn()),
       h('div', { class: 'sh-in' }, E.list, E.heroBox, h('aside', null, h('div', { class: 'what' }, E.nm, E.say, E.note, E.have), h('div', { class: 'deal' }, h('div', { class: 'sum' }, E.price, E.left), E.buy))),
-      h('footer', null, h('span', null, key('▲▼◀▶'), ' לבחור'), h('span', null, key('F'), ' לאשר'), h('span', null, key('E'), ' לצאת'), n > 1 ? h('span', { class: 'dim', text: `או מספר, 1–${Math.min(9, n)}` }) : null, E.msg));
+      h('footer', null, h('span', null, key('▲▼◀▶'), ' לבחור'), h('span', null, key('F'), ' לאשר'), h('span', null, key('E'), ' לצאת'), n > 1 ? h('span', { class: 'dim', text: L.some((q) => q.price != null) ? `מספר 1–${Math.min(9, n)} בוחר, F מאשר` : `או מספר, 1–${Math.min(9, n)}` }) : null, E.msg));
     el.classList.remove('side', 'rows', 'slim', 'duo', 'few', 'mid', 'mid4', 'glass'); el.classList.add('big'); el.replaceChildren(P); { const r = E.heroBox, W = r.clientWidth, H = r.clientHeight; if (W > 60 && H > 60) { const k = Math.min(1, 1100 / W, 900 / H) || 1; E.hero.width = Math.round(W * k); E.hero.height = Math.round(H * k); } } { const p = L.find((q) => q.pic), r = p && p.pic.parentElement, W = r ? r.clientWidth : 0, H = r ? r.clientHeight : 0; if (H > 50 && Math.abs(W / H - sz[0] / sz[1]) > 0.04 && /^(civic|bank|clinic|vitrine|tech|kids|bench|dock|market)$/.test(th.layout) && P.querySelectorAll('.sh-grid').length === 1) for (const q of L) if (q.pic) q.pic.height = Math.round(Math.min(420, (sz[0] * H) / W)); } // וגם הכרטיסים
     logo(); cover(true, same); // התמונה הגדולה ביחס של המסגרת שלה: שום דבר לא נחתך
     if (seen) seen.disconnect(); seen = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((Q) => { for (const e of Q) { e.target.dataset.seen = e.isIntersecting ? '1' : ''; if (e.isIntersecting) shoot(e.target._q); } }, { root: E.list, rootMargin: '220px 0px' }); for (const q of L) if (q.pic) { if (seen) seen.observe(q.pic); else shoot(q); }
@@ -134,7 +134,7 @@ export function createShopScreen(el, U) {
     if (left) raf = requestAnimationFrame(paint);
   }
   function pick(q) {
-    cur = q; if (!q || !E.nm) return; const say = q.say || (lib && lib.say(q.name)) || '';
+    if (asked && asked !== q) { asked = null; last = null; E.msg.textContent = ''; if (U.unsure) U.unsure(); } cur = q; if (!q || !E.nm) return; const say = q.say || (lib && lib.say(q.name)) || '';
     E.nm.textContent = q.name; E.say.textContent = say; E.note.textContent = q.note && q.note !== say && !(rows && side) ? q.note : ''; E.have.textContent = q.state != null ? q.state : q.count ? `יש לך כבר ${q.count}` : '';
     hero(q); cost();
   }
@@ -142,27 +142,28 @@ export function createShopScreen(el, U) {
     const q = cur; if (!q || !E.buy) return; const m = U.money(), short = q.price != null && !q.gain && q.state == null && m < q.price;
     E.price.replaceChildren(...(q.price != null && q.state == null ? [num(fmtMoney(q.price))] : [])); E.price.className = 'cost' + (q.gain ? ' gain' : short ? ' short' : ''); E.left.textContent = q.price != null && q.state == null && !short ? (q.gain ? `יהיו לך ${fmtMoney(m + q.price)}` : `יישאר לך ${fmtMoney(m - q.price)}`) : '';
     const text = q.verb || (side && q.price == null ? q.state || 'לבחור' : q.state != null ? 'כבר יש לך' : short ? `חסרים לך ${fmtMoney(q.price - m)}` : isAct(q) ? (q.name.length < 26 ? q.name.replace(/\s*\(\d+\)$/, '') : 'לאשר') : (th && q.price == null ? (/^(menu|market|catalog|clinic|bench)$/.test(th.layout) ? 'לבחור' : VERBS[th.layout]) : th && VERBS[th.layout] !== 'לבחור' && VERBS[th.layout]) || (q.price != null ? 'לקנות' : 'לבחור'));
-    E.buy.className = 'sh-buy tc-interactive' + (short || (q.state != null && !q.verb) || /נעול/.test(q.verb || '') ? ' off' : ''); E.buy.replaceChildren(h('span', { class: 'keycap', text: 'F' }), text);
+    const sure = asked === q; E.buy.className = 'sh-buy tc-interactive' + (sure ? ' sure' : '') + (short || (q.state != null && !q.verb) || /נעול/.test(q.verb || '') ? ' off' : ''); E.buy.replaceChildren(h('span', { class: 'keycap', text: 'F' }), sure ? `בטוח? לשלם ${fmtMoney(q.price)}` : text);
   }
   function money() { const m = U.money(); if (m === cash || !E.cash) return; cash = m; E.cash.replaceChildren('יש לך ', num(fmtMoney(m))); for (const q of L) q.el.classList.toggle('dear', q.price != null && !q.gain && q.state == null && q.price > m); cost(); }
   function told() { if (!E.msg || !last || performance.now() - last.t > 1200) return; E.msg.textContent = last.text; E.msg.classList.remove('on'); void E.msg.offsetWidth; E.msg.classList.add('on'); }
-  const leave = () => { if (E.exit >= 0) U.answer(E.exit); else U.close(); };
+  const leave = () => { if (asked) { asked = null; last = null; E.msg.textContent = ''; E.msg.classList.remove('on'); if (U.unsure) U.unsure(); cost(); return; } if (E.exit >= 0) U.answer(E.exit); else U.close(); };
   const WASD = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' };
   return {
     show, load, warm, money,
-    hide() { gen++; cancelAnimationFrame(raf); clearTimeout(heroT); if (seen) seen.disconnect(); seen = null; if (lib) { if (lib.studio) lib.studio.drop(); if (lib.views) lib.views.drop(); } if (hero.car) { hero.car.drop(); hero.car = null; } cover(false); cover.last = null; el.classList.remove('big', 'few', 'side', 'rows', 'slim', 'duo', 'mid', 'mid4'); el.classList.add('glass'); el.replaceChildren(); L = []; cur = null; title = ''; th = null; info = null; heroK = ''; pics = new Map(); for (const k of Object.keys(E)) delete E[k]; },
+    hide() { gen++; asked = null; cancelAnimationFrame(raf); clearTimeout(heroT); if (seen) seen.disconnect(); seen = null; if (lib) { if (lib.studio) lib.studio.drop(); if (lib.views) lib.views.drop(); } if (hero.car) { hero.car.drop(); hero.car = null; } cover(false); cover.last = null; el.classList.remove('big', 'few', 'side', 'rows', 'slim', 'duo', 'mid', 'mid4'); el.classList.add('glass'); el.replaceChildren(); L = []; cur = null; title = ''; th = null; info = null; heroK = ''; pics = new Map(); for (const k of Object.keys(E)) delete E[k]; },
     say(text) { last = { text, t: performance.now() }; told(); }, // גם באמצע קנייה: המסך נבנה שוב מיד אחריה, וההודעה נשארת
+    sure(i) { const q = L.find((x) => x.i === i); if (!q) return; if (q !== cur) { if (q.el) U.nav.focus(q.el); pick(q); } asked = q; cost(); last = { text: 'קנייה גדולה: F לאשר, E לבטל', t: performance.now() }; told(); },
     // true — המקש שלנו ולא מגיע למשחק. הטלפון (P) ומקשי F1–F12 ממשיכים
-    key(code, e) {
+    key(code, e, digitPicks) {
       if (e && (e.ctrlKey || e.metaKey || e.altKey)) return false;
       const rep = !!(e && e.repeat), arrow = WASD[code] || (/^Arrow/.test(code) ? code : null), d = /^(?:Digit|Numpad)([1-9])$/.exec(code);
       if (arrow) { if (WASD[code] && rep) return true; U.nav.key(arrow); const q = L.find((x) => x.el === U.nav.current()); if (q && q !== cur) pick(q); return true; }
-      if (d) { if (!rep) { const i = Number(d[1]) - 1, q = L.find((x) => x.i === i); if (q) { if (q.el) U.nav.focus(q.el); pick(q); } U.answer(i); } return true; }
+      if (d) { if (!rep) { const i = Number(d[1]) - 1, q = L.find((x) => x.i === i); if (q) { if (q.el) U.nav.focus(q.el); pick(q); } if (!q || !digitPicks) U.answer(i); } return true; }
       if (code === 'KeyF' || code === 'Enter' || code === 'NumpadEnter') { if (!rep && cur) U.answer(cur.i); return true; }
       if (code === 'KeyE' || code === 'Escape' || code === 'Backspace') { if (!rep) leave(); return true; }
       return code !== 'KeyP' && /^(Key[A-Z]|Space|Tab|Shift|Digit|Numpad|Page|Home|End)/.test(code);
     },
-    state: () => ({ title, layout: th ? th.layout : null, place: th ? th.key : null, items: L.map((q) => ({ name: q.name, price: q.price ?? null, state: q.state ?? null, count: q.count || 0, group: q.group || '', note: q.note || '', pic: side ? !!(q.pic && q.pic.firstChild) || !!(q.art && q.art.none) : true, shot: q.subj ? q.subj.type : null, ready: !!(q.pic && q.pic.classList.contains('ready')), flat: !!(q.pic && q.pic.classList.contains('flat')) })), rows, side, cur: cur && cur.name, buy: E.buy ? E.buy.textContent : '', say: E.say ? E.say.textContent : '', msg: E.msg ? E.msg.textContent : '', hero: E.heroBox ? { type: E.heroBox.dataset.k, on: E.heroBox.classList.contains('on') } : null, studio: lib && lib.studio ? lib.studio.stats() : null }),
+    state: () => ({ title, layout: th ? th.layout : null, place: th ? th.key : null, items: L.map((q) => ({ i: q.i, name: q.name, price: q.price ?? null, state: q.state ?? null, count: q.count || 0, group: q.group || '', note: q.note || '', pic: side ? !!(q.pic && q.pic.firstChild) || !!(q.art && q.art.none) : true, shot: q.subj ? q.subj.type : null, ready: !!(q.pic && q.pic.classList.contains('ready')), flat: !!(q.pic && q.pic.classList.contains('flat')) })), rows, side, cur: cur && cur.name, buy: E.buy ? E.buy.textContent : '', say: E.say ? E.say.textContent : '', msg: E.msg ? E.msg.textContent : '', hero: E.heroBox ? { type: E.heroBox.dataset.k, on: E.heroBox.classList.contains('on') } : null, studio: lib && lib.studio ? lib.studio.stats() : null }),
   };
 }
 const lum = (c) => { const n = parseInt(String(c).slice(1), 16), f = (v) => { v /= 255; return v < 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255); };

@@ -121,6 +121,9 @@ export function barFor(s) {
       add('F', 'המשפט הבא', true);
       if (s.inCar) add('W A S D', 'הנהיגה ממשיכה');
       break;
+    case 'ride': // על מתקן או בדוכן משחק בפארק הטיילת
+      for (const [q, text, hot] of s.ride || []) add(q, text, hot);
+      break;
     case 'cart': // נוסעים בעגלה בחווה
       add('W A S D', 'לנהוג בעגלה'); add('E', 'לרדת מהעגלה', true); add('עכבר', 'להסתכל מסביב');
       break;

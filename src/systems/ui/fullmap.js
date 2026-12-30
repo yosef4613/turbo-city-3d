@@ -92,6 +92,8 @@ export function createFullMap(U) {
       li(disc('plane', 'blue'), 'שדה התעופה'),
       li(disc('fish', 'teal'), 'דיג'),
       li(disc('flag', 'red'), 'מסלול המירוצים'),
+      li(disc('ferris', 'red'), 'פארק הטיילת'),
+      li(disc('paw', 'orange'), 'ספארי'),
       li(disc('door', 'green'), 'נכנסים פנימה (מקרוב)'),
       h('hr'),
       li(line(U.pal.r_highway), 'כביש הטבעת'),
