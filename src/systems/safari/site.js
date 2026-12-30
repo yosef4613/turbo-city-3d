@@ -1,4 +1,4 @@
-// ספארי טורבו — האתר: נבנה כולו במסך הטעינה (מחולל, בפרוסות), הרשתות, השערים הזזים, האנשים וההתנגשות.
+// ספארי טורבו — האתר: נבנה כשמתקרבים (מחולל, בפרוסות קטנות — core/far_region.js), הרשתות, השערים הזזים, האנשים וההתנגשות.
 // הכול בחומרים קיימים של העיר, של אטלס השלטים ושל אגמי הפארק — בלי תוכניות שיידר חדשות. קריאות ציור: קרקע, מבנים, פרטים, שלטים+עלים,
 // מים, שערים, אנשים (רק ליד הכניסה), ופנים המרפאה (רק מ-34 מ').
 import * as THREE from 'three';
@@ -27,7 +27,7 @@ export function createSite(ctx) {
   const H = (x, z) => { const W = A('world'), v = W && W.heightAt ? W.heightAt(x, z) : 0; return Number.isFinite(v) ? v : 0; };
   const group = new THREE.Group(); group.name = 'safari-site'; group.visible = false;
   const statics = [], pads = [], lod = [], info = { ms: 0, stepMs: 0, steps: 0 }, y = {};
-  let job = null, ready = false, dead = false, board = null, crew = null, gates = null, signs = null, main = null, warm = 0;
+  let ready = false, dead = false, board = null, crew = null, gates = null, signs = null, main = null, warm = 0;
 
   function mesh(geo, mat, name, cast, recv = true) {
     const m = new THREE.Mesh(geo, mat); m.name = 'safari-' + name; m.castShadow = cast; m.receiveShadow = recv; m.matrixAutoUpdate = false; m.updateMatrix(); m.userData.tcShadowSet = true; if (!cast) m.userData.shadow = false;
@@ -76,14 +76,14 @@ export function createSite(ctx) {
   }
   const solidOf = (q) => { const V = A('vehicles'); if (!V || !V.solid) return null; const [w, d] = q.kind === 'arm' ? [ARM, 0.16] : [0.2, LEAF_W], x = q.kind === 'arm' ? q.x + (q.s * w) / 2 : q.x; return V.solid([[x - w / 2, q.z + d / 2], [x + w / 2, q.z + d / 2], [x + w / 2, q.z - d / 2], [x - w / 2, q.z - d / 2]], q.kind === 'arm' ? 0.3 : 3.8, 'safari:' + q.id, q.kind === 'arm' ? q.y - 0.3 : q.y - 0.4); };
 
-  function advance(budget) { const t0 = performance.now(); while (job) { const a = performance.now(), q = job.next(), d = performance.now() - a; info.ms += d; info.steps++; if (d > info.stepMs) info.stepMs = d; if (d > 8) (info.slow || (info.slow = [])).push([info.steps, Math.round(d)]); if (q.done) { job = null; ready = api.ready = true; return; } if (performance.now() - t0 > budget) return; } }
-  function warming() { if (warm === 3) { group.visible = true; group.traverse((o) => { if (o.isMesh) { o.userData.fc = o.frustumCulled; o.frustumCulled = false; o.userData.vis = o.visible; o.visible = true; } }); } else if (warm === 1) { group.traverse((o) => { if (o.isMesh) { o.frustumCulled = o.userData.fc; o.visible = o.userData.vis; } }); group.visible = false; vf = false; const R = A('render'); if (board) board.release(R && R.renderer ? R.renderer() : null); /* הקנבס של השלטים כבר בכרטיס */ } warm--; }
+  const release = () => { const R = A('render'); if (board) board.release(R && R.renderer ? R.renderer() : null); }; // הקנבס של השלטים כבר בכרטיס
+  function warming() { if (warm === 3) { group.visible = true; group.traverse((o) => { if (o.isMesh) { o.userData.fc = o.frustumCulled; o.frustumCulled = false; o.userData.vis = o.visible; o.visible = true; } }); } else if (warm === 1) { group.traverse((o) => { if (o.isMesh) { o.frustumCulled = o.userData.fc; o.visible = o.userData.vis; } }); group.visible = false; vf = false; release(); } warm--; }
   const fru = new THREE.Frustum(), pm = new THREE.Matrix4(), ball = new THREE.Sphere(), seen = (x, y, z, r, far) => { if (Math.hypot(x - cp.x, z - cp.z) > far) return false; ball.center.set(x, y, z); ball.radius = r; return fru.intersectsSphere(ball); };
   const cp = new THREE.Vector3(), gap = (q, u, v) => Math.hypot(Math.max(q.u0 - u, 0, u - q.u1), Math.max(q.v0 - v, 0, v - q.v1)); let vf = false;
   const api = {
     group, statics, info, y, ready: false, warmUp() { warm = 3; }, restoreSigns() { if (board && board.tex) board.restore(); },
-    // בנייה מלאה במסך הטעינה: פרוסות של עד 12 מ"ש, ובין לבין המסך מתעדכן
-    async build() { job = steps(); while (job && !dead) { advance(12); if (job) await new Promise((q) => setTimeout(q)); } },
+    /** הבנייה, צעד אחרי צעד. show() — אחרי שהכול עלה לכרטיס (או warmUp במצב סינכרוני): מכאן מצוירים */
+    build: steps, show() { ready = api.ready = !dead; }, release,
     frame(dt, cam) {
       if (!ready || !cam) return; cam.getWorldPosition(cp); const [u, v] = safL(cp.x, cp.z), d = gap(BOUNDS, u, v), f = d < FAR + (vf ? 20 : 0);
       if (warm > 0) { warming(); return; } // במסך הטעינה: הכול מצויר פעם אחת, כדי שהרשתות והאטלס יעלו לכרטיס עכשיו ולא בדרך אל הפארק
@@ -102,7 +102,7 @@ export function createSite(ctx) {
     gate(id) { return gates ? gates.P.find((q) => q.id === id) : null; },
     setGate(id, on) { const q = api.gate(id); if (!q) return; q.to = on ? 1 : 0; },
     stepGates(dt) { if (!gates) return; const V = A('vehicles'); for (const q of gates.P) { if (q.open !== q.to) { const s = dt / (q.kind === 'arm' ? 0.9 : 1.7); q.open = q.to > q.open ? Math.min(1, q.open + s) : Math.max(0, q.open - s); } if (!q.solid) { q.solid = solidOf(q); q.blocked = null; } const b = q.open < (q.kind === 'arm' ? 0.6 : 0.8) && !(q.to === 0 && q.hold); if (q.solid && q.blocked !== b) { q.blocked = b; V.solidOn(q.solid, b); } } },
-    dispose() { dead = true; job = null; const V = A('vehicles'); if (gates && V && V.solidOn) for (const q of gates.P) if (q.solid) V.solidOn(q.solid, false); removeVolume('safari'); for (const p of pads) PADS.delete(p); group.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); if (board && board.mesh) { if (board.tex) board.tex.dispose(); board.mesh.material.dispose(); } if (group.parent) group.parent.remove(group); group.clear(); ready = api.ready = false; statics.length = 0; },
+    dispose() { dead = true; const V = A('vehicles'); if (gates && V && V.solidOn) for (const q of gates.P) if (q.solid) V.solidOn(q.solid, false); removeVolume('safari'); for (const p of pads) PADS.delete(p); group.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); if (board && board.mesh) { if (board.tex) board.tex.dispose(); board.mesh.material.dispose(); } if (group.parent) group.parent.remove(group); group.clear(); ready = api.ready = false; statics.length = 0; },
   };
   return api;
 }
