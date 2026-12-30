@@ -55,7 +55,7 @@ export function createSurface(ctx) {
   function eye() { const c = call('render', 'camera'); return c ? c.position : null; }
   function scan() {
     const p = call('player', 'position'), c = eye(), vid = call('player', 'vehicle'); if (!p || !c) return;
-    const tm = vid ? call('vehicles', 'telemetry', vid) : null, boat = !!tm && tm.kind === 'boat', fast = !!vid && !boat && Math.abs(p.kmh || 0) > 45;
+    const tm = vid ? call('vehicles', 'telemetry', vid) : null, boat = !!tm && tm.kind === 'boat', fast = !!vid && !boat && Math.abs(p.speed || 0) > 12.5;
     const max = !on || hold || fast ? 0 : vid && !boat ? 34 : NEAR; // ברכב — רק ממש ליד המים; מהר — כלום
     for (const g of G) if (g.s) { g.far = Math.hypot(g.s.x - c.x, g.s.z - c.z); if (g.far > (max ? max + FAR - NEAR : 0)) sleep(g); }
     if (max) {
