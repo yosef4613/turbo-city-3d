@@ -8,7 +8,7 @@ import path from 'node:path';
 const argv = process.argv.slice(2), opt = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 if (opt('--shots')) process.env.TC3D_SHOTS = path.resolve(opt('--shots'));
 const { start, ROOT } = await import('../qa/world/lib.mjs');
-const ALL = ['rocks', 'hold', 'trip', 'over', 'helm', 'deep', 'storm', 'exam', 'save'], want = argv.filter((a) => ALL.includes(a)), run = want.length ? want : ALL, QL = opt('--q', 'low'), shots = !!opt('--shots');
+const ALL = ['rocks', 'hold', 'trip', 'over', 'helm', 'deep', 'storm', 'exam', 'ferry', 'save'], want = argv.filter((a) => ALL.includes(a)), run = want.length ? want : ALL, QL = opt('--q', 'low'), shots = !!opt('--shots');
 const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/fishing/sea.json'), 'utf8'));
 let bad = 0, n = 0;
 const ok = (name, c, info = '') => { n++; if (!c) bad++; console.log(`${c ? '✔' : '✘'} ${name}${info !== '' ? ' — ' + info : ''}`); return !!c; };
@@ -117,13 +117,20 @@ const T = {
   },
   async exam() {
     const g = await boot(1185, { lic: false }), m0 = await g.money(); const { a } = await g.board(1); ok('המבחן מוצע ליד סירת המבחן', a && /120/.test(a[0]), J(a)); let s = await g.snap(); ok('בהגה, והמבחן רץ', s.at === 'helm' && s.exam && m0 - (await g.money()) === 120);
-    const X = D.exam.gates, pts = [[828, 1205, 4], [824, 1228, 4], [803, 1243, 7], ...X.flatMap((q) => [[q.x - Math.sin(q.h) * 16, q.z + Math.cos(q.h) * 16, 7], [q.x + Math.sin(q.h) * 5, q.z - Math.cos(q.h) * 5, 7]]), [742, 1046, 5], [772, 1100, 7], [774, 1190, 7], [788, 1244, 6], [812, 1240, 4], [826, 1222, 3], [829, 1203, 2.4]];
+    const X = D.exam.gates, pts = [[828, 1198, 3], [822, 1211, 3], [801, 1213, 4], [776, 1215, 7], ...X.flatMap((q) => [[q.x - Math.sin(q.h) * 16, q.z + Math.cos(q.h) * 16, 7], [q.x + Math.sin(q.h) * 5, q.z - Math.cos(q.h) * 5, 7]]), [742, 1046, 5], [772, 1100, 7], [768, 1195, 7], [776, 1214, 5], [801, 1213, 3], [823, 1210, 2.6], [829, 1199, 2.4]];
     // נהג: אירועי מקלדת לפי המיקום — W/S/A/D כמו שחקן
     const r = await g.ev((pts) => { const T = window.__TC3D, L = T.engine.loop, V = T.api('vehicles'), P = T.api('player'), F = T.api('fishing'), held = {}, set = (k, v) => { if (!!held[k] !== v) { held[k] = v; window.dispatchEvent(new KeyboardEvent(v ? 'keydown' : 'keyup', { code: k, bubbles: true })); } }; let i = 0, n = 0;
       for (; n < 2600 && i < pts.length; n++) { const v = V.get(P.vehicle()); if (!v || F.sea().S.at !== 'helm') break; const [x, z, sp] = pts[i], d = Math.hypot(x - v.x, z - v.z); if (d < 7) { i++; continue; } const h = Math.atan2(x - v.x, -(z - v.z)), dh = Math.atan2(Math.sin(h - v.heading), Math.cos(h - v.heading)), lim = Math.abs(dh) > 0.6 ? Math.min(sp, 3) : sp; set('KeyW', v.speed < lim); set('KeyS', v.speed > lim + 1.5); set('KeyD', dh > 0.06); set('KeyA', dh < -0.06); L.step(6, false); }
       for (const k of Object.keys(held)) set(k, false); return { i, of: pts.length }; }, pts);
     s = await g.snap(); ok('ארבעה שערים', s.exam && s.exam.next === 4, J(r) + ' ' + J(s.exam && { t: Math.round(s.exam.t), why: s.exam.why })); await g.pic('exam'); await g.step(60); await g.tap('KeyE', 10); s = await g.until((q) => q.at === 'done', 5000, 60);
     ok('רישיון סירה', (await g.ev(() => window.__TC3D.api('fishing').licence('BOAT-B'))) === 'owned'); s = await g.ashore(); ok('ירד מסירת המבחן', !s.at); await g.done();
+  },
+  // המעבורת של האי לנה במרינה 00:30–05:30, לרוחב הפתח: הסירה הכי רחבה יוצאת וחוזרת לידה בלי לגעת ובלי לחכות לבוקר
+  async ferry() {
+    const g = await boot(1095, { hour: 2 }), F = () => g.ev(() => { const f = window.__TC3D.api('traffic').fleet().find((q) => q.name === 'מעבורת האי'), b = window.__TC3D.api('fishing').sea().snapshot().boats.find((q) => q.id === 'albatros'), dx = b.x - f.x, dz = b.z - f.z, s = Math.sin(f.h), c = Math.cos(f.h); return { at: [Math.round(f.x), Math.round(f.z)], dock: f.phases[f.ph].kind === 'dock', gap: +Math.max(Math.abs(dx * c + dz * s) - 8.5, Math.abs(dx * s - dz * c) - f.L / 2).toFixed(1) }; });
+    const pass = async (end) => { let min = 1e9, f, t = 0, s; for (; t < 6000; t += 15) { await g.step(15); f = await F(); min = Math.min(min, f.gap); s = await g.snap(); if (end(s, s.boats.find((b) => b.id === 'albatros'))) break; } return { ok: t < 6000, sec: Math.round(t / 60), min, dock: f.dock }; };
+    await g.board(3); let f = await F(); ok('המעבורת קשורה בפתח המרינה', f.dock && Math.hypot(f.at[0] - 825, f.at[1] - 1232) < 6, J(f)); await g.tap('Digit1', 10); let q = await pass((s, b) => b.x < 772); ok('יוצאים לים לידה', q.ok && q.dock && q.min > 2.5, J(q)); await g.pic('ferry_out');
+    await g.step(60); await g.tap('KeyF', 60); await g.until((s) => s.at === 'spot', 9000, 60); await g.ev(() => window.__TC3D.setTime(2)); await g.step(120); await g.tap('KeyE', 10); const a = (await g.snap()).asking || []; await g.tap('Digit' + a.length, 20); q = await pass((s) => s.at === 'done'); ok('חוזרים לידה ונקשרים במעגן', q.ok && q.dock && q.min > 2.5, J(q)); await g.ashore(); await g.done();
   },
   async save() {
     const g = await boot(1140); await g.board(2); let s = await g.sail(0); const a = s.boats[0]; await g.ev(() => { window.__TC3D.save('sea1'); window.__TC3D.load('sea1'); }); s = await g.until((q) => q.at === 'spot', 600, 20);

@@ -31,6 +31,7 @@ export function createFleet(ctx, D, model) {
       const x = x0 + ((x1 - x0) * k) / n, z = z0 + ((z1 - z0) * k) / n;
       if (!(H(x, z) < -1.0)) return false;
       if (x > 778 && z > 1026 && z < 1212) return false; // שובר הגלים והרציפים
+      if (x > 786 && z > 1216 && z < 1250) return false; // המעבורת של האי, כשהיא קשורה בפתח (shared/ferry.js)
     }
     return true;
   }
@@ -123,12 +124,13 @@ export function createFleet(ctx, D, model) {
   }
   const vmaxOf = (b) => (V().spec(b.def.type) || { vmax: 11 }).vmax;
 
-  // המעבורת והאוניות: הסקיפר מחכה כשמישהו גדול חוצה את הדרך שלפניו (traffic.fleet)
+  // המעבורת והאוניות: הסקיפר מחכה כשמישהו גדול חוצה את הדרך שלפניו (traffic.fleet). מי שקשור לרציף לא חוצה: המעבורת לנה במרינה
+  // כל הלילה, ופתח המרינה (sea.json: mouth, out) עובר בין הירכתיים שלה לשובר הגלים
   let shipT = 0, ships = [];
   function blocked(b) {
     if (!ships.length) return false;
     const p = b.pose, fx = Math.sin(p.heading), fz = -Math.cos(p.heading);
-    for (const s of ships) { const dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz); if (d < 24 + (s.L || 40) / 2 && dx * fx + dz * fz > 0) return true; }
+    for (const s of ships) { const ph = s.phases && s.phases[s.ph]; if (ph && ph.kind === 'dock') continue; const dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz); if (d < 24 + (s.L || 40) / 2 && dx * fx + dz * fz > 0) return true; }
     return false;
   }
 
@@ -139,7 +141,7 @@ export function createFleet(ctx, D, model) {
     if (b.mode === 'route') {
       const n = b.path.length, last = b.i >= n - 1, [x, z] = b.path[b.i], d = Math.hypot(x - p.x, z - p.z), basin = model.inBasin(p.x, p.z);
       let v = basin ? Math.min(b.vmax, M.knots * KNOT * 1.25) : b.vmax;
-      if (!basin && b.path[n - 1][0] > 812 && b.path[n - 1][1] < 1230 && Math.hypot(M.mouth[0] - p.x, M.mouth[1] - p.z) < 60) v = Math.min(v, 4); // מאטים לפני הפתח
+      if (!basin && p.x > M.sea[0] && Math.hypot(M.mouth[0] - p.x, M.mouth[1] - p.z) < 60) v = Math.min(v, b.path[n - 1][0] > 812 && b.path[n - 1][1] < 1230 ? 4 : M.knots * KNOT * 1.25); // בפתח לאט, פנימה והחוצה: סירה שמאיצה באמצע הפנייה מתרחבת עד דופן המעבורת
       if (last && b.stopEnd) v = Math.min(v, Math.max(1.3, d * 0.28));
       if (blocked(b)) { K.steer = 0; K.throttle = 0; K.brake = p.speed > 1.2 ? 0.6 : 0; V().setControls(b.vid, K); b.stuck = 0; return; }
       steerTo(b, x, z, v);
