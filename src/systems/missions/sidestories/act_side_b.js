@@ -291,9 +291,10 @@ const ss_escort = {
     const d = D(p, v), dp = D(p, st.to), dv = D(v, st.to);
     // השחקן על אותו מסלול ומאחור — האוטובוס מאט ומחכה; לפניו (או בדרך אחרת) — נוסע אחריו לפי המרחק, ואף פעם לא נתקע
     const pr = progressOn(st.path, st.drv.lens, p.x, p.z, 1, st.path.length), on = pr.dist < 22, behind = on && pr.s < st.drv.progress() - 4;
+    st.ahead = behind || (d > 40 && dv < dp - 30); // האוטובוס כבר לפני השחקן (נסע בדרך אחרת): לא אומרים לו "חכה, הוא מאחוריך"
     st.jam = p.vid && d < 16 && dv > 60 && Math.abs(p.kmh) > 0.6 && Math.abs(p.kmh) < 9 ? st.jam + dt : Math.max(0, st.jam - dt * 0.3); if (st.jam > 7) { ss_escort.line(st, E); return null; }
     st.lag = d > (s.maxGap || 90) ? (st.lag || 0) + dt : 0;
-    if (st.lag > 6 && !st.warned) { st.warned = true; E.notify('חכה לאוטובוס — הוא מאחוריך'); }
+    if (st.lag > 6 && !st.warned) { st.warned = true; E.notify(st.ahead ? 'האוטובוס כבר לפניך — סע אל הסימון' : 'חכה לאוטובוס — הוא מאחוריך'); }
     if (d < 70) st.warned = false;
     const want = !p.vid ? 0 : dp < 45 ? 7 : behind ? 2.5 : d > 200 ? 8 : clamp((d - 14) * 0.45, 0, 13.5);
     const near = dv < 14;
@@ -306,7 +307,7 @@ const ss_escort = {
   },
   exit(M, s, st, E) { standUp(E, [...(s.riders || []), s.driver].filter(Boolean)); if (E.vehicle(st.vid)) { V(E).setControls(st.vid, { brake: 1, handbrake: 1 }); V(E).setDriver(st.vid, 'none'); } }, // האוטובוס חונה בתחנה ונשאר שם, לא נעלם כרכב תנועה
   target: (M, s, st) => ({ ...st.to, radius: s.radius || 22 }),
-  objective(M, s, st, E) { const v = E.vehicle(st.vid), p = E.pos(); return `${s.objective} · האוטובוס ${v ? Math.round(D(p, v)) : 0} מ׳ מאחוריך`; },
+  objective(M, s, st, E) { const v = E.vehicle(st.vid), p = E.pos(); return `${s.objective} · האוטובוס ${v ? Math.round(D(p, v)) : 0} מ׳ ${st.ahead ? 'לפניך' : 'מאחוריך'}`; },
 };
 
 // ---------- הרכבת ----------

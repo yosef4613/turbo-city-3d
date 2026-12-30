@@ -121,6 +121,7 @@ try {
         if (a.target) { const p = P.position(); if (Math.hypot(p.x - a.target.x, p.z - a.target.z) > 1) P.teleport(a.target.x, a.target.z, p.heading); G.step(6); }
         if (a.type === 'ss_fly') { M.trigger('ss-go'); G.step(60); return { a }; }
         if (/^ss_(room|hold|paint)$/.test(a.type)) M.trigger('ss-go'); // שלבים של act_side_b.js
+        if (listen && M._comms.busy()) { G.step(20); return { a, wait: true }; } // השורה התחילה עכשיו: F היה מדלג עליה
         M.trigger('interact'); G.step(20);
         if (M.active() && M.active().type === 'talk') M.trigger('skip');
         return { a };

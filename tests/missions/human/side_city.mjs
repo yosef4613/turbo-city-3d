@@ -51,7 +51,7 @@ h.act = async (s, a, same) => {
   }
   if (a.type === 'ss_bus' && s.vid && tg) { const r = await h.ev((o) => window.__H.tail(o), { gap: 26, max: 60 * 14 }); await h.pull(); if (same % 2 === 0) await h.shot(id + '_bus' + (sn++)); if (r.why === 'novehicle') await h.step(60); return; }
   if (/עלה לאוטובוס/.test(a.objective || '')) { if (s.vid) { await h.exitCar(); return; } await h.walkTo(tg, { near: 5.5, max: 1200 }); await h.tap('action'); await h.step(260); return; }
-  if (a.type === 'ss_escort' && s.vid) { const gap = +(/(\d+) מ׳/.exec(a.objective || '') || [])[1] || 0; if (gap > 55 || d < 14) { await h.step(90); return; } await h.driveTo(tg, { speed: 11, stopShort: 5, max: 60 * 6 }); if (same % 3 === 0) await h.shot(id + '_esc' + (sn++)); return; }
+  if (a.type === 'ss_escort' && s.vid) { const gap = +(/(\d+) מ׳/.exec(a.objective || '') || [])[1] || 0; if ((gap > 55 && /מאחוריך/.test(a.objective)) || d < 14) { await h.step(90); return; } await h.driveTo(tg, { speed: 11, stopShort: 5, max: 60 * 6 }); if (same % 3 === 0) await h.shot(id + '_esc' + (sn++)); return; }
   if ((a.type === 'ss_paint' || a.type === 'ss_hold' || a.type === 'ss_page') && tg) {
     if (/^החזק F/.test(a.objective || '')) { await h.shot(id + '_' + a.stepId.split('.')[1]); await h.hold('action', 200); await h.shot(id + '_' + a.stepId.split('.')[1] + '_mid'); await h.hold('action', 60 * 8); await h.shot(id + '_' + a.stepId.split('.')[1] + '_end'); await wait0(60 * 40); return; }
     if (s.vid && d < 40) { await h.exitCar(); return; }
