@@ -949,7 +949,7 @@ export function createEngine(ctx, story, acts) {
     if (def.intro && from === 0 && !opts.pose && !guard.resuming(def.id)) { // "נסה שוב" (pose) והמשך אחרי טעינה — בלי לשמוע שוב את כל הפתיח
       // CH1-11: פתיח פנים אל פנים לא עולה על שיחה של המשימה הקודמת ("הגענו…") — מחכים שהתור יתרוקן (עד 12 שנ')
       if (def.intro.kind === 'scene' && comms.busy()) {
-        const m = M, blocking = first && first.type === 'talk';
+        const m = M, blocking = first && (first.type === 'talk' || def.kind === 'race');
         M.introWait = true;
         M.afterQueue = () => {
           if (M !== m || !m.introWait) return;
@@ -961,7 +961,8 @@ export function createEngine(ctx, story, acts) {
         refreshAvailability();
         return true;
       }
-      if (first && first.type === 'talk') {
+      // מירוץ: קודם שוקי מסיים לדבר, ורק אז הזינוק. קודם הספירה והזינוק קרו מאחורי הסצנה, והשחקן עוד הסתכל על שוקי
+      if (first && (first.type === 'talk' || def.kind === 'race')) {
         M.introWait = true;
         const m = M;
         const go = () => { if (M === m) { m.introWait = false; enterStep(from); } };
@@ -1479,7 +1480,7 @@ export function createEngine(ctx, story, acts) {
     refreshAvailability();
   }
   const BUST_NEAR = new Set(['drive_to', 'deliver', 'collect']); // שלבי נסיעה — לא שיחה במקום / המתנה במקום
-  const REASONS = { wrecked: 'הרכב הושבת', race: 'לא הגעת ראשון', time: 'נגמר הזמן', damage: 'המטען נפגע', lost: 'איבדת אותו', spotted: 'הבחינו בך', slow: 'לא מספיק מהר', busted: 'נתפסת', left: 'הנוסע לא חיכה', abort: 'המשימה הופסקה', fail: 'המשימה נכשלה' };
+  const REASONS = { wrecked: 'הרכב הושבת', race: 'לא הגעת ראשון', time: 'נגמר הזמן', damage: 'המטען נפגע', lost: 'איבדת אותו', spotted: 'הבחינו בך', slow: 'לא מספיק מהר', busted: 'נתפסת', left: 'הנוסע לא חיכה', score: 'לא הגעת לניקוד', abort: 'המשימה הופסקה', fail: 'המשימה נכשלה' };
 
   function abort(silent) {
     if (!M) return;
@@ -1548,11 +1549,11 @@ export function createEngine(ctx, story, acts) {
         comms.notify(`${M.def.title} — G שוב עוצר את הסיפור לעכשיו`, { ms: 3500 });
         return false;
       }
-      // עבודה (לא סיפור): G פעמיים — מבטלים. במירוץ G מחזיר לקו הזינוק
-      if (!defs.has(M.id) && M.step && M.step.type !== 'race') {
-        if (cancelAsk && cancelAsk.m === M && t - cancelAsk.t < 4) { cancelAsk = null; abort(true); comms.notify('העבודה בוטלה', { ms: 2500 }); return true; }
+      // עבודה או מירוץ (לא סיפור): G פעמיים — מבטלים
+      if (!defs.has(M.id) && M.step && (M.step.type !== 'race' || M.def.kind === 'race')) {
+        if (cancelAsk && cancelAsk.m === M && t - cancelAsk.t < 4) { cancelAsk = null; const rc = M.def.kind === 'race'; abort(true); comms.notify(rc ? 'המירוץ בוטל' : 'העבודה בוטלה', { ms: 2500 }); return true; }
         cancelAsk = { m: M, t };
-        comms.notify(`${M.def.title} — G שוב מבטל את העבודה`, { ms: 3500 });
+        comms.notify(`${M.def.title} — G שוב מבטל את ה${M.def.kind === 'race' ? 'מירוץ' : 'עבודה'}`, { ms: 3500 });
         return false;
       }
       comms.notify('משימה פעילה: ' + M.def.title);
@@ -2074,7 +2075,7 @@ export function createEngine(ctx, story, acts) {
     } else if (M.step && !M.introWait) {
       const tg = currentTarget();
       const gt = gate();
-      if (tg && (!gt || gt.far)) out.target = { ...tg, checkpoint: M.step.type === 'race' };
+      if (tg && (!gt || gt.far)) out.target = { ...tg, checkpoint: M.step.type === 'race' && !M.step.drift };
       else if (tg) out.target = { ...tg, vehicle: true };
       const H = HANDLERS[M.step.type] || {};
       const nx = H.next ? H.next(M, M.step, M.st, E) : null;

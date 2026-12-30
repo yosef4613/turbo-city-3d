@@ -304,7 +304,8 @@ const race = {
   tick(M, s, st, E, dt) {
     const p = E.pos();
     if (st.phase === 'gather') {
-      if (D(p, st.start) <= 25 && p.vid) race.setup(M, s, st, E);
+      // דריפט: מספיק להיכנס לאזור שמסומן; במירוץ — לקו הזינוק
+      if (D(p, st.start) <= (s.drift ? Math.max(25, st.zone.radius * 0.8) : 25) && p.vid) race.setup(M, s, st, E);
       return null;
     }
     if (st.phase === 'count') {
@@ -335,7 +336,7 @@ const race = {
       }
       st.lastH = v ? v.heading : null;
       if (st.score >= s.drift.scoreTarget) { st.result = { place: 1, time: tt }; E.emit('race:finished', { id: s.raceId || M.id, place: 1, time: Math.round(tt * 100) / 100 }); return 'done'; }
-      if (tt > s.drift.timeLimit) return { fail: 'slow' };
+      if (tt > s.drift.timeLimit) return { fail: 'score' };
       return null;
     }
     // נקודות ביקורת של השחקן
@@ -388,7 +389,7 @@ const race = {
     const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h);
     // מפנים את קו הזינוק מתנועה; השחקן בשורה הראשונה מימין, היריבים לידו ומאחוריו
     E.api('traffic').clearArea(st.start.x, st.start.z, 45);
-    E.api('player').teleport(st.start.x + rx * 2.6, st.start.z + rz * 2.6, h);
+    if (!s.drift) E.api('player').teleport(st.start.x + rx * 2.6, st.start.z + rz * 2.6, h); // דריפט: מתחילים איפה שעומדים, בתוך האזור
     const rivals = s.rivals || [];
     rivals.forEach((rv, i) => {
       const row = Math.floor((i + 1) / 2), col = (i + 1) % 2 === 0 ? 1 : -1;
