@@ -30,7 +30,7 @@ registerProp('alley_lamp', (o = {}) => {
   p.light(o.lit !== false); p.group.traverse((q) => { q.userData.thin = true; }); // עמוד של 5 ס"מ: הצל שלו לא נראה, ועולה שתי קריאות
   return p;
 });
-registerProp('telescope', () => {
+registerProp('zone_telescope', () => {
   const f = forge(); for (const a of [0, 2.1, 4.2]) f.bar([0, 0.75, 0], [Math.sin(a) * 0.36, 0, Math.cos(a) * 0.36], 0.018, '#7a5535');
   f.bar([0, 0.68, -0.32], [0, 1.18, 0.36], 0.055, '#2f4f6b').bar([0, 1.18, 0.36], [0, 1.25, 0.46], 0.07, '#c8a24a').bar([0, 0.62, -0.4], [0, 0.68, -0.32], 0.03, '#1b1c1e');
   return wrap(f.mesh(), [0.7, 1.3, 0.9]);
@@ -53,7 +53,7 @@ registerMark('z_lamp', {
 
 // מה שרואים בטלסקופ: עיגול שחור עם שבתאי והטבעת (תקריב, ss_page)
 registerProp('saturn_view', () => {
-  const p = makeProp('telescope'), t = board(1.5, 0.95, 1024, (g, w, h) => {
+  const p = makeProp('zone_telescope'), t = board(1.5, 0.95, 1024, (g, w, h) => {
     g.fillStyle = '#04060b'; g.fillRect(0, 0, w, h); g.save(); g.beginPath(); g.arc(w / 2, h / 2, h * 0.36, 0, TAU); g.clip(); g.fillStyle = '#0b1226'; g.fillRect(0, 0, w, h);
     let s = 7; for (let i = 0; i < 90; i++) { s = (s * 7919 + 13) % 99991; g.fillStyle = `rgba(255,255,255,${0.25 + (s % 7) / 12})`; g.fillRect(w * 0.27 + (s % 471), (s * 31) % h, 1.5 + (s % 3), 1.5 + (s % 3)); }
     g.translate(w / 2, h / 2); g.rotate(-0.32); const R = h * 0.1, ring = (a, b) => { for (const [k, c, q] of [[2.25, '#cdb27c', 9], [1.95, '#efd9a6', 13], [1.6, '#a98e5d', 7]]) { g.strokeStyle = c; g.lineWidth = q; g.beginPath(); g.ellipse(0, 0, R * k, R * k * 0.34, 0, a, b); g.stroke(); } };
