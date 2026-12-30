@@ -237,6 +237,23 @@ const CASES = {
     await load((m) => { m.amb = { end: 1800, open: 0 }; }); await B.waitFor(() => fest().length, 15, 40); const f = fest(); await load((m) => { m.amb = null; }); await B.run(3, 20);
     out.push(['הפסטיבל אחרי הסיום נשאר בטעינה, ונגמר בזמן', f.length > 0 && !fest().length, J([f, fest()])]); return out;
   }),
+  // שגיאה בכל חלק של המשימות לא מפילה את המערכת: ה-api, הציור, האירועים והצעד מוגנים, והמשימה ממשיכה
+  shield: async (h) => {
+    const n0 = h.errors.length, r = await h.ev(async () => {
+      const { M, T } = B, out = (B.rows = []); await B.begin('m08', 0); await B.run(1, 5); const U = T.api('ui'), f = U.showObjective, g = U.setMarker; let n = 0;
+      U.showObjective = () => { n++; throw new Error('בדיקה: ui'); }; U.setMarker = () => { n++; throw new Error('בדיקה: סמן'); };
+      T.step(60); M.fail('time'); T.step(60); T.input.tap('mission'); T.step(90); U.showObjective = f; U.setMarker = g; await B.run(2, 5);
+      out.push(['שגיאות ב-ui לא מפילות את המשימות', n > 0 && T.statuses().missions === 'ok' && !!M.active(), `${n} שגיאות · ${T.statuses().missions} · ${(M.active() || {}).stepId}`]);
+      const r = await B.stepOn(); out.push(['והשלב נגמר', !!r && !r.forced.length && (M.active() || {}).stepId === 'm08.s2', (M.active() || {}).stepId]); return out;
+    });
+    h.errors.splice(n0); return r;
+  },
+  // נסעו משם באמצע פעולה ברגל — "חזור", והסמן במקום שעצרו בו
+  foot_far: async (h) => h.ev(async () => {
+    const { M, P, T } = B, out = (B.rows = []); await B.begin('m22', 4); await B.waitFor(() => (M.active() || {}).need === 'foot' || !P.vehicle(), 20); if (!P.vehicle()) B.car('sedan'); const p = { ...P.position() };
+    P.teleport(p.x + 430, p.z, 0); await B.run(2, 5); const a = M.active(), d = a.target ? Math.hypot(a.target.x - p.x, a.target.z - p.z) : null;
+    out.push(['m22.s5: הסמן נשאר במקום', !!a.target && d < 150 && !/^צא מהרכב/.test(a.objective), `${a.objective} · ${d && Math.round(d)} מ'`]); return out;
+  }),
 };
 if (argv.includes('--list')) { console.log(Object.keys(CASES).join('\n')); process.exit(0); }
 const only = opt('only').split(',').filter(Boolean), names = Object.keys(CASES).filter((k) => !only.length || only.includes(k));
