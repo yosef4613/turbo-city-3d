@@ -88,7 +88,7 @@ try {
   await ev(() => window.H.I().exit()); await until(() => { window.H.T.step(1); return window.H.I().state() === 'out'; });
 
   // --- חלק מהרשת, מהטלפון ומרחוק ---
-  const p0 = await ev(() => { const H = window.H; H.E.add(9000, 'test'); H.go(1900, 300); H.U.openPhone('bizinfo', { id: 'cafe', title: 'קפה טורבו' }); H.T.step(2); return { offers: [...document.querySelectorAll('[data-offer]')].map((q) => q.textContent), share: (document.querySelector('.bz-share') || {}).textContent, seen: [...document.querySelectorAll('[data-offer]')].every((q) => { const a = q.getBoundingClientRect(), v = document.querySelector('.phone .pbody').getBoundingClientRect(); return a.top >= v.top && a.bottom <= v.bottom && a.left >= v.left && a.right <= v.right; }) }; });
+  const p0 = await ev(() => { const H = window.H; H.E.add(9000, 'test'); H.go(1900, 300); H.U.openPhone('bizinfo', { id: 'cafe', title: 'קפה טורבו' }); H.T.step(2); return { offers: [...document.querySelectorAll('[data-offer]')].map((q) => q.textContent), share: (document.querySelector('.bz-share') || {}).textContent, seen: [...document.querySelectorAll('[data-offer]')].every((q) => { const a = q.getBoundingClientRect(), v = document.querySelector('.phone-wrap .pcont').getBoundingClientRect(); return a.top >= v.top && a.bottom <= v.bottom && a.left >= v.left && a.right <= v.right; }) }; });
   await shot('phone_business');
   ok('בטלפון: "יש לך 1 מתוך N", הסניף הקרוב וכל מה שנשאר', /1 מתוך/.test(p0.share) && p0.offers.length === 2 && /הסניף הקרוב/.test(p0.offers[0]) && /כל מה שנשאר/.test(p0.offers[1]), p0);
   ok('ב-1366×768 שתי הבחירות והמחירים נראים בלי גלילה', p0.seen);

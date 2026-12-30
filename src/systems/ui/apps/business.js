@@ -83,7 +83,7 @@ export default function create(K) {
     if (!near) return [];
     const offer = (what, icon, title, sub, D) => {
       const on = armed === 'buy:' + b.id + ':' + what;
-      return h('button', { class: 'bz-offer tc-interactive' + (D.reason ? ' off' : '') + (on ? ' armed' : ''), data: { nav: '1', id: 'buy_' + (what === 'all' ? 'all' : 'one'), offer: what === 'all' ? 'all' : 'one' }, on: { click: () => buyBranch(b, what, D) } },
+      return h('button', { class: 'bz-offer tc-interactive' + (what === 'all' ? '' : ' bz-buy') + (D.reason ? ' off' : '') + (on ? ' armed' : ''), data: { nav: '1', id: 'buy_' + (what === 'all' ? 'all' : 'one'), offer: what === 'all' ? 'all' : 'one' }, on: { click: () => buyBranch(b, what, D) } },
         iconEl(icon, 30, D.reason ? tok['tc-mut'] : tok['tc-gold']),
         h('span', { class: 'bz-tx' }, h('b', { text: title }), h('small', { text: sub }), h('small', { class: 'bz-gain' }, 'עוד ', mny(D.add), ' לשעה · חוזר תוך ', num(D.back), ' דק׳')),
         h('span', { class: 'bz-offer-p' }, D.price < D.sum ? h('s', {}, mny(D.sum)) : null, h('b', {}, mny(D.price)), h('small', { text: on ? 'בטוח? יישארו ' + fmtMoney(money() - D.price) : D.reason && D.reason.startsWith('נפתח') ? D.reason : D.reason ? 'חסר כסף' : 'לקנות' })));
