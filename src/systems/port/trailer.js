@@ -27,7 +27,7 @@ export function createRigs({ ctx, sim, groundAt }) {
     if (all.has(vid)) return all.get(vid);
     let sp = null; try { sp = V().spec(type); } catch { /* */ }
     const q = (sp && sp.hitch) || HITCH, semi = isSemi(type);
-    const r = { vid, type, semi, py: q.y, pz: q.z, hx: 1e9, hz: 1e9, th: 0, x: 0, z: 0, h: 0, v: 0, y0: 0, y1: 0, cargo: null, cars: null, own: null };
+    const r = { vid, towed: vid, cache: { n: -1, ents: [], x: 0, z: 0 }, type, semi, py: q.y, pz: q.z, hx: 1e9, hz: 1e9, th: 0, x: 0, z: 0, h: 0, v: 0, y0: 0, y1: 0, cargo: null, cars: null, own: null };
     all.set(vid, r); list.push(r);
     return r;
   }
@@ -57,7 +57,7 @@ export function createRigs({ ctx, sim, groundAt }) {
       }
     },
     /** הנגררים כמכשול לתנועה (traffic/index.js) */
-    obstacles(add2) { for (const r of list) if (r.semi && r.hx < 1e8) { const s = Math.sin(r.th), c = Math.cos(r.th), m = 6.2; add2(r, r.hx - s * m, r.hz + c * m, r.th, r.v, 11.6, 2.5); } },
+    obstacles(add2) { for (const r of list) if (r.semi && r.hx < 1e8) { const s = Math.sin(r.th), c = Math.cos(r.th), m = 6.2; add2(r, r.hx - s * m, r.hz + c * m, r.th, r.v, 11.6, 2.5, r.cache); } },
     /** קיר לשחקן: ברגל וברכב. לא הנגרר שהוא עצמו גורר */
     near(x, z, rad, out, mine) {
       for (const r of list) if (r.semi && r.vid !== mine && r.hx < 1e8) {

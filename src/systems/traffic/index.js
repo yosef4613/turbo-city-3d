@@ -162,7 +162,7 @@ export default function create() {
     const a = pool.pop() || { path: [], holds: [] };
     a.id = nextId++;
     a.vid = vid; a.type = type;
-    a.len = sp.len; a.wid = sp.w; a.wb = sp.wb; a.kind = sp.kind; a.hgt = sp.h || 1.5; a.color = opts.color ?? null;
+    a.mine = null; a.len = sp.len; a.wid = sp.w; a.wb = sp.wb; a.kind = sp.kind; a.hgt = sp.h || 1.5; a.color = opts.color ?? null;
     a.p = paramsFor(sp.kind, opts.aggressive ?? rngDrv.chance(cfg.idm.aggressive));
     a.lane = lane; a.s = s; a.d = 0; a.laneDist = 0;
     a.path.length = 0; a.holds.length = 0;
@@ -341,7 +341,7 @@ export default function create() {
   let predicting = false; // הרשומה היא תחזית (איפה שהשחקן יהיה), לא המקום שלו עכשיו
   function pushPseudo(ref, ln, s, lat, len, w, v, along) {
     const e = pseudoPool.pop() || { holds: EMPTY, path: EMPTY };
-    e.pseudo = true; e.ref = ref; e.lane = ln; e.s = s; e.len = len; e.wid = w; e.lat = lat;
+    e.pseudo = true; e.ref = ref; e.mine = (ref && ref.towed) || null; e.lane = ln; e.s = s; e.len = len; e.wid = w; e.lat = lat;
     e.v = v; e.vAlong = along; e.p = cfg.idm.car; e.acc = 0; e.d = lat;
     e.zeb = false; e.soft = predicting;
     drv.laneAdd(ln, e);
@@ -454,7 +454,7 @@ export default function create() {
         if (!hard && !soft) continue;
         const ln = E[k];
         const e = pseudoPool.pop() || { holds: EMPTY, path: EMPTY };
-        e.pseudo = true; e.ref = X; e.lane = ln; e.s = E[k + 1]; e.len = 3.4; e.wid = 3; e.lat = 0;
+        e.pseudo = true; e.ref = X; e.mine = null; e.lane = ln; e.s = E[k + 1]; e.len = 3.4; e.wid = 3; e.lat = 0;
         e.v = 0; e.vAlong = 0; e.p = cfg.idm.car; e.acc = 0; e.d = 0; e.zeb = true; e.soft = !hard;
         drv.laneAdd(ln, e);
         ln.pedStep = stepNo;
@@ -516,7 +516,7 @@ export default function create() {
       policeCars.push(pc);
     }
   }
-  const portObstacle = (ref, x, z, h, v, len, w) => addObstacle(ref, x, z, h, v, len, w, null);
+  const portObstacle = (ref, x, z, h, v, len, w, cache = null) => addObstacle(ref, x, z, h, v, len, w, cache);
   function buildObstacles() {
     clearPseudos();
     if (transit && transit.port) transit.port.obstacles(portObstacle); // גוררי הנמל שחוצים את רחוב הרציף, ונגררים של משאיות (systems/port/trailer.js)

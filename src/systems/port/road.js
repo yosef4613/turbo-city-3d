@@ -13,7 +13,7 @@ const CURB = 2.6; // כמה ימינה מאמצע הנתיב עומדים בצד
 /** הסוגים: n — כמה, home — מאיפה יוצאים, len — המכולה, dests — היעדים. turbo — הדגם בצבעי טורבו (כשהמוסך גדל או כשהמסוף שלך) */
 export const CLS = {
   semi: { type: 'semi', turbo: 'semi_turbo', n: 3, home: 'port', len: '40', dests: ['bay_w', 'bay_e'] },
-  cont: { type: 'conttruck', turbo: 'conttruck_turbo', n: 3, home: 'port', len: '20', dests: ['mall', 'logi_w', 'logi_e'] },
+  cont: { type: 'conttruck', turbo: 'conttruck_turbo', n: 4, home: 'port', len: '20', dests: ['logi_w', 'mall', 'logi_e'] },
   box: { type: 'truck', turbo: 'truck_turbo', n: 2, home: 'logi', dests: ['super', 'garage'], drop: 'pallet' },
   tank: { type: 'tanker', n: 1, home: 'fuel', dests: ['gas_w', 'gas_air'], drop: 'hose' },
   cars: { type: 'carrier_empty', turbo: 'carrier_turbo', n: 1, home: 'cars', dests: ['mega'], drop: 'car' },
@@ -135,7 +135,7 @@ export function createRoad(E, sim, opts) {
     if (!all.has('cont')) return;
     for (const d of all.get('cont')) dests.push(d);
     // הפיזור ההתחלתי: [סוג, רגל, חלק מהדרך]. אחת בנמל, אחת בדרך לשם, והשאר בעיר — בערך משאית כל חצי דקה
-    const P0 = [['cont', 'port', 0], ['semi', 'back', 0.86], ['cont', 'go', 0.35], ['cars', 'port', 0.1], ['box', 'go', 0.55], ['cont', 'back', 0.6], ['semi', 'go', 0.8], ['tank', 'go', 0.2], ['semi', 'back', 0.3], ['box', 'back', 0.4]];
+    const P0 = [['cont', 'port', 0], ['semi', 'back', 0.86], ['cont', 'go', 0.35], ['cars', 'port', 0.1], ['box', 'go', 0.55], ['cont', 'back', 0.6], ['semi', 'go', 0.8], ['tank', 'go', 0.2], ['semi', 'back', 0.3], ['box', 'back', 0.4], ['cont', 'back', 0.25]];
     const nth = {};
     P0.forEach(([c, mode, f], i) => {
       const L0 = all.get(c); if (!L0) return;
