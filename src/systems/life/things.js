@@ -29,9 +29,13 @@ export function hoodMesh(w, d, up = 0.95) {
   B.box(W * 0.8, 0, -d * c * 0.8, 0.02, d * s * 0.8, 0.02, 'metal');
   return named(B, 'hood');
 }
-/** כבל תלוי בין שתי נקודות (קו שרשרת מקורב), אדום ושחור זה ליד זה */
-export function cableMesh(a, b, sag = 0.5) {
-  const B = builder(), n = 9, dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
+/** כבלים לאורך נקודות (מסביב לרכב, לא דרכו), אדום ושחור זה ליד זה; כל קטע תלוי מעט */
+export function cableMesh(pts, sag = 0.2) {
+  const B = builder(); for (let i = 0; i + 1 < pts.length; i++) hang(B, pts[i], pts[i + 1], sag * Math.min(1, Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z) / 3));
+  return named(B, 'cable');
+}
+function hang(B, a, b, sag) {
+  const n = 9, dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
   for (const [o, cell] of [[-0.07, 'red'], [0.07, 'dark']]) {
     let P = null;
     for (let i = 0; i <= n; i++) {
@@ -40,7 +44,6 @@ export function cableMesh(a, b, sag = 0.5) {
       P = q;
     }
   }
-  return named(B, 'cable');
 }
 /** פח בוער: גוף הפח מפוחם. flamesMesh — הלהבות (שלושה לוחות מצטלבים), מוזזות ומשתנות בגודל בכל פריים */
 export const binMesh = () => named(builder().tube(0, 0, 0, 0.27, 0.31, 0.82, 'dark', 12).tube(0, 0.70, 0, 0.32, 0.33, 0.08, 'metal', 12), 'bin');

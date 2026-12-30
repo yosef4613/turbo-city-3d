@@ -69,7 +69,7 @@ if (!process.argv.includes('--alone')) for (const id of list) {
       continue;
     }
     const pr = await page.evaluate(() => { const T = window.__TC3D; T.stepOnly(59); T.step(1); return T.api('life').info().stage; });
-    if (pr && !seen.has('st:' + pr) && ['coming', 'medics', 'load', 'spray', 'pushing', 'down', 'leaves'].includes(pr)) { seen.add('st:' + pr); if (SHOTS) { await page.evaluate((n) => window.__TC3D.stepOnly(n), pr === 'load' ? 90 : pr === 'spray' ? 200 : pr === 'pushing' ? 100 : pr === 'medics' ? 260 : 40); const q = await page.evaluate((s) => { const T = window.__TC3D, i = T.api('life').info(); if (s === 'pushing') { const p = T.api('player').position(); return { x: p.x, z: p.z }; } return i.at; }, pr); if (q) await shot(`${id}_${pr}`, q, 9, 3); } }
+    if (pr && !seen.has('st:' + pr) && ['coming', 'medics', 'load', 'spray', 'pushing', 'down', 'leaves'].includes(pr)) { seen.add('st:' + pr); if (SHOTS) { await page.evaluate((n) => window.__TC3D.stepOnly(n), pr === 'load' ? 90 : pr === 'spray' ? 200 : pr === 'pushing' ? 100 : pr === 'medics' ? 260 : 40); const q = await page.evaluate((s) => { const T = window.__TC3D, i = T.api('life').info(); if (s === 'pushing') { const p = T.api('player').position(); return { x: p.x, z: p.z }; } return i.at; }, pr); if (q) await shot(`${id}_${pr}`, q, pr === 'load' || pr === 'medics' ? -5.5 : 9, 2.6); } }
   }
   i = await st(); const dm = i.money - m0;
   ok(`${id}: שוחק עד הסוף, ותודה`, !i.id && i.stats.helped === h0 + 1, `כסף ${dm >= 0 ? '+' : ''}${dm}, נקודות ${i.stats.points}, סוף: ${i.stats.last}${i.id ? ', תקוע ב-' + i.stage : ''}`);

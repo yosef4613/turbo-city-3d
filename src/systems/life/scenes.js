@@ -284,7 +284,7 @@ function* cables(K) {
   K.center = c; const st = { x: mine.x, z: mine.z, h: mine.heading }, spec = V.spec(mine.type) || { len: 4.6 }, own = rel(st, (spec.len || 4.6) * 0.36, 0); K.mark('הכבלים', own);
   const o = yield K.ask({ name: 'לחבר את הכבלים לרכב שלך', at: own, r: 3, max: 120 }); if (o !== 'yes') return;
   yield K.act('connect', 2.2, own); const h2 = yield K.ask({ name: 'לחבר למצבר שלו', at: eng, r: 3, max: 120 }); if (h2 !== 'yes') return;
-  yield K.act('connect', 2.0, eng); K.sfx('pop', { x: eng.x, y: y + 1, z: eng.z }); const cb = K.mesh(cableMesh({ x: own.x, y: y + 0.95, z: own.z }, { x: eng.x, y: y + 0.95, z: eng.z }, 0.35));
+  yield K.act('connect', 2.0, eng); K.sfx('pop', { x: eng.x, y: y + 1, z: eng.z }); const cb = K.mesh(cableMesh([[own, 0.95], [rel(st, (spec.len || 4.6) * 0.36, 1.12), 0.72], [rel(c, 1.75, 1.12), 0.72], [eng, 0.95]].map(([q, h]) => ({ x: q.x, y: y + h, z: q.z })), 0.4));
   yield K.wait(0.6); man.pose = 0; K.sfx('gearShift', { x: c.x, y, z: c.z }); V.setLights(car, true); let t = 0; yield (dt) => { t += dt; const s = Math.sin(t * 46) * 0.004; hood.position.y = y + 0.93 + s; return t > 2.2 ? 'ok' : null; };
   man.pose = POSE.WAVE; cast.face(man, K.pos()); K.say('cables.done'); K.thanks('התנעת לו את הרכב עם הכבלים', 100); yield K.wait(2); cb.userData.off(); hood.userData.off(); man.pose = 0; K.unmark();
   yield K.walk(man, [p2(rel(c, 0.3, 1.35))], 1.6); man.on = false; K.sfx('doorClose', { x: c.x, y, z: c.z }); yield K.drive(K.roads.drive(car, K.roads.fromBay(S.ei, S.side, bay), { v: 11, stop: false, len: 4.8 }), 40);
