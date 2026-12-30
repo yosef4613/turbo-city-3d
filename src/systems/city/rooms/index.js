@@ -30,7 +30,7 @@ export function withRooms(lm, { world, env, ctx }) {
   for (const f in PLACES) {
     try {
       const def = PLACES[f].default, list = typeof def === 'function' ? def(help) : def;
-      for (const p of [].concat(list || [])) { if (!p || !p.doors || !p.doors.length) continue; p.ctx = ctx; p.file = './' + (p.file || p.id) + '.js'; if (!MODS[p.file]) { ctx.warn('חדרים: אין קובץ ' + p.file); continue; } for (const d of p.doors) { d.halfW = d.halfW || (d.pass || Math.max(1.3, Math.min((d.w || 4.4) * 0.54, 4.4))) / 2; if (d.draw !== false) { try { drawEntrance(env, p, d); } catch (e) { ctx.warn('חדרים — כניסה ' + p.id + ': ' + (e && e.message)); } } if (d.camWall) camWall(p, d); } places.push(p); mem[p.id] = mem[p.id] || {}; }
+      for (const p of [].concat(list || [])) { if (!p || !p.doors || !p.doors.length) continue; p.ctx = ctx; p.file = './' + (p.file || p.id) + '.js'; if (!MODS[p.file]) { ctx.warn('חדרים: אין קובץ ' + p.file); continue; } for (const d of p.doors) { d.halfW = d.halfW || (d.pass || (d.kind === 'bay' && d.w ? d.w - 0.2 : 0) || Math.max(1.3, Math.min((d.w || 4.4) * 0.54, 4.4))) / 2; if (d.draw !== false) { try { drawEntrance(env, p, d); } catch (e) { ctx.warn('חדרים — כניסה ' + p.id + ': ' + (e && e.message)); } } if (d.camWall) camWall(p, d); } places.push(p); mem[p.id] = mem[p.id] || {}; }
     } catch (e) { ctx.warn('חדרים: ' + f + ' — ' + (e && e.message)); }
   }
 
@@ -75,9 +75,13 @@ export function withRooms(lm, { world, env, ctx }) {
   function abandon() { if (state === 'entering') { dropIn = true; return true; } if (!T) return false; quiet = true; try { T.close(T.R.doorId); } finally { quiet = false; } return true; }
   const outAt = () => { const P = A('player'); return P && P.position ? P.position() : null; };
   ctx.on('core:loaded', () => { abandon(); });
+  // המבנה הוא היעד של המשימה עכשיו: פתוח גם כשהמשטרה מחפשת (כוכב אחד נעל את מחסן 228 ב-m18, והשלב לא יכול היה להיגמר)
+  function goalOf(pl) { let a = null; try { a = A('missions').active(); } catch { /* */ } const g = a && !a.intro && a.target; return !!g && pl.doors.some((d) => Math.hypot(g.x - (d.ox ?? d.x), g.z - (d.oz ?? d.z)) < 4); }
+  const busyF = () => { try { const a = A('missions').active(); return !!a && (!!a.scene || /(^|\()F\b/.test(a.objective || '')); } catch { return false; } }; // המשימה מחכה ל-F ליד הדלת (להניח ארגז)
   async function enter(id, o = {}) {
     if (state !== 'out') return false;
     const pl = places.find((p) => p.id === id); if (!pl) return false;
+    if ((call('police', 'wanted') || 0) > 0 && goalOf(pl)) call('police', 'clear', 'entered'); // המשימה שולחת לכאן: בפנים כבר לא מחפשים אותו
     if (!o.force && (call('police', 'wanted') || 0) > 0 && !pl.wantedOk) { toast('לא עכשיו — המשטרה מחפשת אותך', 'badge'); return false; }
     const door = pl.doors.find((d) => d.id === o.door) || pl.doors[0], to = o.room || o.at ? { room: o.room, at: o.at, yaw: o.yaw, storey: o.storey } : { ...(door.to || {}), fromDoor: door.id };
     dropIn = false; state = 'entering'; const t0 = performance.now(); cur = { pl, door };
@@ -115,7 +119,7 @@ export function withRooms(lm, { world, env, ctx }) {
     const th = d.sill ?? 0.8; d.lx = d.wx + d.nx * th; d.lz = d.wz + d.nz * th; d.ox = d.lx + d.nx * 1.3; d.oz = d.lz + d.nz * 1.3;
     { const v = seeOf(d); if (v) SEE.door('rooms:' + pl.id + ':' + d.id, { x: d.wx + d.nx * v.o, y: v.y ?? d.y ?? env.H(d.wx + d.nx * 1.2, d.wz + d.nz * 1.2), z: d.wz + d.nz * v.o, nx: d.nx, nz: d.nz, w: v.w, h: v.h }); }
     if (d.hidden) continue;
-    d.wd = walkDoor(ctx, { id: 'rooms:' + pl.id + ':' + d.id, name: pl.name, at: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, depth: th + (d.recess || 0) + 0.5, side: 'enter', clearCar: true, open: () => (state !== 'out' ? 'רגע' : (call('police', 'wanted') || 0) > 0 && !pl.wantedOk ? 'סגור — המשטרה מחפשת אותך' : pl.open ? pl.open(ctx) : true), preload: () => preload(pl), go: () => enter(pl.id, { door: d.id }) });
+    d.wd = walkDoor(ctx, { id: 'rooms:' + pl.id + ':' + d.id, name: pl.name, at: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, depth: th + (d.recess || 0) + 0.5, side: 'enter', clearCar: true, cue: true, fOk: () => goalOf(pl) || !busyF(), open: () => (state !== 'out' ? 'רגע' : (call('police', 'wanted') || 0) > 0 && !pl.wantedOk && !goalOf(pl) ? 'סגור — המשטרה מחפשת אותך' : pl.open ? pl.open(ctx) : true), preload: () => preload(pl), go: () => enter(pl.id, { door: d.id }) });
   }
   let leaves = null; try { leaves = createLeaves(places, env, (o) => { const R = A('render'); if (R && R.add) R.add(o); }); } catch (e) { ctx.warn('חדרים — כנפי הדלתות: ' + (e && e.message)); }
   const ticks = places.filter((p) => p.tick); // מקום עם משהו שרץ גם בחוץ (סוכנות הרכב: נסיעת מבחן)
@@ -144,7 +148,7 @@ export function withRooms(lm, { world, env, ctx }) {
 
   // למפה: למה סגור עכשיו ('' — פתוח). "נכנסים ברגל" אינו סגור
   function shutWhy(p) {
-    if ((call('police', 'wanted') || 0) > 0 && !p.wantedOk) return 'המשטרה מחפשת אותך';
+    if ((call('police', 'wanted') || 0) > 0 && !p.wantedOk && !goalOf(p)) return 'המשטרה מחפשת אותך';
     let r = true; try { r = p.open ? p.open(ctx) : true; } catch { /* */ }
     return r === true || String(r).includes('ברגל') ? '' : String(r || 'סגור');
   }
