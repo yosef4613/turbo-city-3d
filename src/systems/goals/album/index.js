@@ -9,21 +9,23 @@ import { catOf } from '../../vehicles/specs.js';
 
 const FULL_W = 960, THUMB_W = 320, NEAR = 260;
 export function createAlbum({ ctx, call, state, changed }) {
-  let cfg = null, pages = [], byId = new Map(), fishN = 0; const pics = createPics({ persist: !!(ctx.engine && ctx.engine.persist), warn: (t) => ctx.warn(t) }), boom = { t: -99, x: 0, y: 0, z: 0 };
+  let cfg = null, all = [], byId = new Map(), fishN = 0; const pics = createPics({ persist: !!(ctx.engine && ctx.engine.persist), warn: (t) => ctx.warn(t) }), boom = { t: -99, x: 0, y: 0, z: 0 };
   const A = () => state().album, newId = (c) => c + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36), gid = () => A().gid || (A().gid = newId('g'));
   async function init() {
     cfg = await ctx.data.json('album/album.json'); if (!cfg || !Array.isArray(cfg.pages)) throw new Error('data/album/album.json חסר');
     const life = await ctx.data.json('fishing/life.json').catch(() => null);
     // הדגים: שורה לכל מין של הדיג, לבד. מי שמצייר דג במים נותן photoList עם אותו מזהה (kind: 'FS-SE-05')
     const fish = ((life && life.species) || []).map((s) => ({ id: s.id, album: 'fish', area: s.water === 'pond' ? 'pond' : s.water === 'sea' ? 'deep' : 'shore', name: s.name, hint: `${s.where}. ${s.when}`, fish: s, find: { api: 'reef', kind: s.id, h: Math.max(0.14, (s.len / 100) * (s.girth || 0.3)), w: s.len / 100 } }));
-    fishN = fish.length; pages = [...cfg.pages.filter((p) => p && p.id && p.album), ...fish]; byId = new Map(pages.map((p) => [p.id, p]));
+    fishN = fish.length; all = [...cfg.pages.filter((p) => p && p.id && p.album), ...fish]; byId = new Map(all.map((p) => [p.id, p]));
     ctx.on('sky:firework', (e) => { if (e) { boom.t = ctx.engine.now ? ctx.engine.now() : performance.now() / 1000; boom.x = e.x; boom.y = e.y; boom.z = e.z; } });
   }
 
+  // עמוד שהצללית שלו באה ממערכת (shape.api) מופיע רק כשהמערכת הזאת במשחק ונותנת photoList: אפשר להכניס שורות לפני שהחיות מוזגו
+  const there = new Map(), has = (id) => there.get(id) || (Array.isArray(call(id, 'photoList', 0, 0, 0)) && (there.set(id, true), true)), live = () => all.filter((p) => !p.shape || !p.shape.api || has(p.shape.api));
   // ---------- מה יש סביב ----------
   const at3 = new Vector3(), cars = [], shipsL = [], sec = () => (ctx.engine.now ? ctx.engine.now() : performance.now() / 1000);
   const SRC = {
-    animals: (x, z) => [...(call('animals', 'near', x, z, NEAR) || []), ...(call('animals', 'drawn') || [])],
+    animals: (x, z) => [...(call('animals', 'near', x, z, NEAR) || []), ...(call('animals', 'drawn') || []), ...(call('animals', 'photoList', x, z, NEAR) || [])],
     parks: (x, z) => { const P = call('city', 'parks'); return (P && P.birds && P.birds(x, z)) || []; },
     npc: () => { const N = ctx.api('npc'), out = []; for (const id of (N && N.list && N.list()) || []) { const q = N.get(id); if (q && q.visible && !q.ride) out.push({ kind: id, x: q.x, y: q.y, z: q.z, h: 1.76, w: 0.6 }); }
       try { const Q = call('city', 'rooms'), R = Q && Q.inside && Q.inside() && Q.R && Q.R(); for (const P of (R && R.people && R.people.list) || []) { const d = P.d || {}, id = d.char || (d.look && d.look.id) || d.id; if (P.hidden || !P.holder) continue; P.holder.getWorldPosition(at3); out.push({ kind: id, x: at3.x, y: at3.y, z: at3.z, h: d.do === 'sit' || d.do === 'type' ? 1.35 : 1.76, w: 0.6 }); } } catch (e) { ctx.warn('אלבום · דמויות: ' + (e && e.message)); } return out; }, // מי שעומד עכשיו בעיר, ומי שעובד במבנה שאנחנו בו
@@ -56,7 +58,7 @@ export function createAlbum({ ctx, call, state, changed }) {
   }
   /** כל מי שבפריים, הטוב קודם: [{ page, g, why, p }]. quick — לתווית החיה: בודקים הסתרה רק לשלושה הראשונים */
   function look(v, quick = false) {
-    if (!v || !pages.length) return []; took = new Map(); const best = new Map(), t = ctx.clock.tod, night = !!(ctx.api('render').isNight && call('render', 'isNight'));
+    const pages = live(); if (!v || !pages.length) return []; took = new Map(); const best = new Map(), t = ctx.clock.tod, night = !!(ctx.api('render').isNight && call('render', 'isNight'));
     const put = (page, r, q) => { if (!r) return; r.page = page; r.q = q; const c = best.get(page.id); if (better(r, c)) best.set(page.id, r); };
     for (const page of pages) {
       const f = page.find; if (!f || f.sky || (v.inside && f.api !== 'npc')) continue;
@@ -85,12 +87,12 @@ export function createAlbum({ ctx, call, state, changed }) {
     return { id: row.id, row, best: good[0] || miss, fresh, prizes: won, lost: !!row.temp || pics.lost };
   }
   /** צילום של עבודת מרדכי (missions/jobs/photo.js): לגלריה, ולעמוד של אותו מקום */
-  function fromJob(cv, spot, stars) { const page = pages.find((p) => p.find && p.find.spot === spot), P = call('player', 'position') || { x: 0, z: 0 }, q = document.createElement('canvas'); q.width = cv.width; q.height = cv.height; q.getContext('2d').drawImage(cv, 0, 0); return add(q, { x: 0, y: 0, w: q.width, h: q.height }, page ? [{ page, g: Math.max(1, Math.min(3, stars | 0)), why: '', p: { x: 0, y: 0, s: 0.4 } }] : [], { place: call('ui', 'districtName', P.x, P.z) || 'טורבו סיטי', day: ctx.clock.day, tod: ctx.clock.tod }); }
+  function fromJob(cv, spot, stars) { const page = all.find((p) => p.find && p.find.spot === spot), P = call('player', 'position') || { x: 0, z: 0 }, q = document.createElement('canvas'); q.width = cv.width; q.height = cv.height; q.getContext('2d').drawImage(cv, 0, 0); return add(q, { x: 0, y: 0, w: q.width, h: q.height }, page ? [{ page, g: Math.max(1, Math.min(3, stars | 0)), why: '', p: { x: 0, y: 0, s: 0.4 } }] : [], { place: call('ui', 'districtName', P.x, P.z) || 'טורבו סיטי', day: ctx.clock.day, tod: ctx.clock.tod }); }
   const used = (id) => Object.values(A().pg).some((v) => v[1] === id), unpin = (id) => { if (id && !used(id)) pics.patch(id, { pin: false }); };
   /** פרסים: אזור שהושלם, ואז האלבום כולו. פרס שניתן לא נלקח גם אם נוספו אחר כך עמודים */
   function prizes() {
     const out = [], give = (key, name, n) => { if (A().prz.includes(key)) return; A().prz.push(key); if (n > 0) call('economy', 'add', n, 'album:' + key); out.push({ key, name, n }); ctx.emit('album:done', { key, name, n }); };
-    for (const al of cfg ? cfg.albums : []) { const L = pages.filter((p) => p.album === al.id && !p.bonus); if (!L.length) continue; for (const a of al.areas || []) { const Q = L.filter((p) => p.area === a.id); if (Q.length && Q.every((p) => on(p))) give(al.id + '.' + a.id, a.name, a.prize || 0); } if (L.every((p) => on(p))) give(al.id, al.name, al.prize || 0); }
+    for (const al of cfg ? cfg.albums : []) { const L = live().filter((p) => p.album === al.id && !p.bonus); if (!L.length) continue; for (const a of al.areas || []) { const Q = L.filter((p) => p.area === a.id); if (Q.length && Q.every((p) => on(p))) give(al.id + '.' + a.id, a.name, a.prize || 0); } if (L.every((p) => on(p))) give(al.id, al.name, al.prize || 0); }
     return out;
   }
   // דג שנתפס בדיג נכנס גם בלי תמונה
@@ -100,10 +102,10 @@ export function createAlbum({ ctx, call, state, changed }) {
   const row = (p) => { const v = A().pg[p.id], c = !!p.fish && !v && fishOn(p.id); return { id: p.id, name: p.name, hint: p.hint, art: p.art || p.id, fish: p.fish || null, area: p.area || '', shape: p.shape || null, bonus: !!p.bonus, on: !!v || c, caught: c, g: v ? v[0] : 0, pic: v ? v[1] : '', day: v ? v[2] : 0 }; };
   const api = {
     init, look, add, fromJob, near: (id, x, z) => { took = new Map(); return source(id, x, z); }, // מה מקור אחד נותן עכשיו (לבדיקות)
-    tip, GRADES, pics, gid, prizes, pages: () => pages, page: (id) => (byId.has(id) ? row(byId.get(id)) : null),
+    tip, GRADES, pics, gid, prizes, pages: live, page: (id) => (byId.has(id) ? row(byId.get(id)) : null),
     /** לגלריה: [{ id, name, icon, have, n, areas: [{ id, name, prize, done, pages: [עמוד] }], prize, done }] */
-    list: () => (cfg ? cfg.albums : []).map((al) => { const L = pages.filter((p) => p.album === al.id).map(row), areas = (al.areas || [{ id: '', name: '' }]).map((a) => { const Q = L.filter((p) => p.area === a.id || !al.areas); return { id: a.id, name: a.name, prize: a.prize || 0, done: A().prz.includes(al.id + '.' + a.id), pages: Q }; }).filter((a) => a.pages.length); return { id: al.id, name: al.name, icon: al.icon, prize: al.prize || 0, done: A().prz.includes(al.id), have: L.filter((p) => p.on && !p.bonus).length, n: L.filter((p) => !p.bonus).length, best: L.filter((p) => p.g === 3).length, areas }; }).filter((a) => a.n),
-    stat(k) { const L = pages.filter((p) => (k === 'all' || p.album === k) && !p.bonus); return { have: L.filter((p) => on(p)).length, n: L.length, best: L.filter((p) => (A().pg[p.id] || [])[0] === 3).length }; },
+    list: () => (cfg ? cfg.albums : []).map((al) => { const L = live().filter((p) => p.album === al.id).map(row), areas = (al.areas || [{ id: '', name: '' }]).map((a) => { const Q = L.filter((p) => p.area === a.id || !al.areas); return { id: a.id, name: a.name, prize: a.prize || 0, done: A().prz.includes(al.id + '.' + a.id), pages: Q }; }).filter((a) => a.pages.length); return { id: al.id, name: al.name, icon: al.icon, prize: al.prize || 0, done: A().prz.includes(al.id), have: L.filter((p) => p.on && !p.bonus).length, n: L.filter((p) => !p.bonus).length, best: L.filter((p) => p.g === 3).length, areas }; }).filter((a) => a.n),
+    stat(k) { const L = live().filter((p) => (k === 'all' || p.album === k) && !p.bonus); return { have: L.filter((p) => on(p)).length, n: L.length, best: L.filter((p) => (A().pg[p.id] || [])[0] === 3).length }; },
     // ---------- הגלריה ----------
     photos: () => pics.list(gid()), fav: (id, v) => pics.patch(id, { fav: !!v }),
     async del(id) { for (const k of Object.keys(A().pg)) if (A().pg[k][1] === id) A().pg[k][1] = ''; const i = A().hung.indexOf(id); if (i >= 0) { A().hung[i] = ''; ctx.emit('album:hung', {}); } await pics.del(id); changed('photo'); },

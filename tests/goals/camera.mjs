@@ -72,6 +72,8 @@ try {
     for (const r of R) ok(`מקום "${r.id}": יש מאיפה לצלם`, r.best >= 2 && r.n >= 2, `ציון ${r.best}, ${r.n} נקודות${r.at ? ', למשל ' + r.at : ''}${r.best < 2 ? ' · ' + r.why : ''}`);
     const S = await A(() => { const T = window.__TC3D, c = (l) => l.reduce((m, q) => { m[q.kind] = (m[q.kind] || 0) + 1; return m; }, {}); T.step(4); const P = T.api('city').parks(), lake = P.info().parks[0].lake, tr = T.api('traffic').transit(); return { parks: c(P.birds(lake[0], lake[1])), planes: [...new Set(tr.planes.map((p) => p.phase))], ships: [...new Set(T.api('traffic').shipsNear(1000, 2600, 4000, []).map((s) => s.kind))], }; });
     ok('הברבורים, הברווזים והצבים של האגם', S.parks.swan >= 2 && S.parks.duck >= 2 && S.parks.chick >= 1 && S.parks.turtle >= 1, JSON.stringify(S.parks)); ok('מטוסים ואוניות', S.planes.length > 0 && S.ships.length > 2, JSON.stringify(S));
+    // שורות של מערכת שעוד לא במשחק לא מוצגות (ולא מונעות השלמה); כשהיא נותנת photoList הן מופיעות
+    const N = await A(() => { const T = window.__TC3D, Al = T.api('goals').album(), an = T.api('animals'), n = () => Al.pages().filter((p) => p.area === 'north').length, had = Array.isArray(an.photoList && an.photoList(0, 0, 0)), a = n(); if (!had) an.photoList = (x, z) => [{ kind: 'ibex', x: x + 6, y: T.api('world').heightAt(x + 6, z), z }]; const p = T.api('player').position(), v = { x: p.x, y: p.y + 1.6, z: p.z, yaw: Math.PI / 2, pitch: -0.15, tan: 0.466, asp: 1.86, inside: false }, seen = Al.look(v).some((r) => r.page.id === 'ibex'); return { had, a, b: n(), seen }; }); ok('עמודי הצפון מופיעים רק כשהחיות במשחק', (N.had || (N.a === 0 && N.seen)) && N.b === 8, JSON.stringify(N));
     await errs(G, 'הגעה'); await G.page.close();
   }
   if (on('crew')) {
