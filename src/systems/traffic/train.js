@@ -257,8 +257,8 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
     if (focus) focusRef = focus;
     prepare(dt); slots(dt);
     for (const T of trains) {
-      // רכבת רחוקה: כל צעד רביעי, עם הזמן שהצטבר (place מוסיף אותו, והתנועה חלקה)
-      T.lag = (T.lag || 0) + dt; if (T.near > 700 * 700 && !T.aboard && T.lag < Math.min(dt * 3.5, 0.06)) continue;
+      // רכבת רחוקה: כל צעד רביעי (מעל 1.2 ק"מ — שמיני), עם הזמן שהצטבר (place מוסיף אותו, והתנועה חלקה)
+      T.lag = (T.lag || 0) + dt; if (T.near > 700 * 700 && !T.aboard && T.lag < (T.near > 1200 * 1200 ? Math.min(dt * 7.5, 0.13) : Math.min(dt * 3.5, 0.06))) continue;
       const dts = T.lag; T.lag = 0; step(T, dts, focus);
       const c = T.units[T.units.length >> 1]; T.near = (c.x - focusRef.x) ** 2 + (c.z - focusRef.z) ** 2;
       if (T.near < 460 * 460 || T.aboard) { walk.before(T); pose(T, T.s); walk.carry(T); } else unitPose(T, c, T.s, c);

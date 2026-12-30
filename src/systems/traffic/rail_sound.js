@@ -10,12 +10,15 @@ export function createRailSound(R, freight) {
   const one = (id, x, y, z, volume, d) => { const a = A(); if (a && a.play) a.play(id, { x, y, z, volume, d }); };
   const keep = (q, k, name, o) => { const a = A(); if (!a || !a.move) return; if (q[k] && a.move(q[k], o)) return; q[k] = a.play(name, o); };
   const drop = (q, k) => { if (q[k]) { const a = A(); if (a) a.stop(q[k]); q[k] = null; } };
+  let quiet = false;
   function update(dt) {
     if ((acc += dt) < 0.1) return; const h = acc; acc = 0;
     const a = A(), P = ctx.api('player'); if (!a || !a.move || !P.positionInto) return; P.positionInto(pl);
     for (const q of S) { // הקרון הקרוב ביותר
       q.d = 1e9; if (q.T.near > 300 * 300 && !q.T.aboard) { continue; } for (const u of q.T.units) { const d = (u.x - pl.x) ** 2 + (u.z - pl.z) ** 2; if (d < q.d) { q.d = d; q.x = u.x; q.y = u.y; q.z = u.z; } } q.d = Math.sqrt(q.d);
     }
+    let any = false; for (const q of S) if (q.d < FAR) any = true;
+    if (!any && quiet) return; quiet = !any; // אף רכבת לא בטווח שמיעה, והכול כבר כבוי
     let n1 = null, n2 = null; for (const q of S) if (q.d < FAR) { if (!n1 || q.d < n1.d) { n2 = n1; n1 = q; } else if (!n2 || q.d < n2.d) n2 = q; }
     for (const q of S) {
       const T = q.T; if (q !== n1 && q !== n2) { drop(q, 'roll'); drop(q, 'voice'); continue; }

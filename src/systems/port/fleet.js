@@ -291,7 +291,7 @@ export function createFleet(E) {
   // ---------- צעד ----------
   let lookT = 0.4; // כל כמה זמן אונייה בודקת מי לפניה: רחוק מהשחקן — חצי מהפעמים (התחזית היא ל-26–36 שניות)
   function update(dt, coarse = false) {
-    lookT = coarse ? 0.8 : 0.4;
+    lookT = coarse ? 1.6 : 0.4;
     HARBOR.req = null; HARBOR.passing = false;
     if (port.crane.length) updateConvoy(dt);
     for (let i = 0; i < ships.length; i++) {
