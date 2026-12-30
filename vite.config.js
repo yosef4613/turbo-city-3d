@@ -98,6 +98,10 @@ function threeAllocPlugin() {
     [/(function createBuffer\( attribute, bufferType \) \{\s*)const array = attribute\.array;(\s*const usage = attribute\.usage;\s*)const size = array\.byteLength;/g, 1, '$1const array = tcAttr( attribute, bufferType );$2const size = attribute.array.byteLength;'],
     [/(attribute\.onUploadCallback\(\);\s*let type;\s*)if \( array instanceof Float32Array \) \{/g, 1, '$1if ( array.tcHalf === true ) {\n\n\t\t\ttype = gl.HALF_FLOAT;\n\n\t\t} else if ( array instanceof Float32Array ) {'],
     [/(function updateBuffer\( buffer, attribute, bufferType \) \{\s*)const array = attribute\.array;/g, 1, '$1const array = tcAttr( attribute, bufferType );'],
+    // r8-fast: מאגר שלא השתנה (רוב הגאומטריה) — חזרה מיד, בלי שני חיפושים ב-WeakMap לכל תכונה של כל רשת בכל פריים. buffers שונה אחרי אובדן הקשר
+    [/(function update\( attribute, bufferType \) \{\s*if \( attribute\.isInterleavedBufferAttribute \) attribute = attribute\.data;\s*)(if \( attribute\.isGLBufferAttribute \))/g, 1, '$1if ( attribute.tcV === attribute.version && attribute.tcW === buffers ) return;\n\n\t\t$2'],
+    [/(const data = buffers\.get\( attribute \);\s*)(if \( data === undefined \) \{\s*buffers\.set\( attribute, createBuffer\( attribute, bufferType \) \);)/g, 1, '$1attribute.tcV = attribute.version;\n\t\tattribute.tcW = buffers;\n\n\t\t$2'],
+    [/(gl\.deleteBuffer\( data\.buffer \);\s*)(buffers\.delete\( attribute \);)/g, 1, '$1attribute.tcW = undefined;\n\n\t\t\t$2'],
   ];
   const HEAD = `
 const tcHalfs = new Uint16Array( 384 ); // -128..255
