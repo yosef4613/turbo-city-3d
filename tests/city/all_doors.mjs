@@ -87,7 +87,8 @@ async function once(q, o, far) {
   const p = await ev(([d, o]) => { const G = window.__G; const list = (o.aim ? [4.5, 3.5, 2.5] : [5, 3.5, 2.5, 1.6, 1, 0.6]).filter((x) => x <= o.far); let r = null, k = 0; for (const x of list) { const lat = o.aim ? o.aim * x * 0.8 : o.lat; r = G.put(d, x * (o.aim ? 0.75 : 1), lat, !!o.aim); if (r.off < 0.45 && r.front > 0.3 && (d.y == null || Math.abs(r.y - d.y) < 1.2)) { k = x; break; } } return { ...r, from: k }; }, [q, { ...o, far }]);
   if (!p.from) return { skip: 'אין איפה לעמוד', p };
   await ev(() => window.__G.refresh()); tr('put');
-  const r = await key('KeyW', () => ev(() => window.__G.walkIn(600)));
+  const r = await key('KeyW', () => ev((aim) => { const T = window.__TC3D, P = T.api('player'), G = window.__G; let q = null; // באלכסון: רכב חונה מסיט הצדה, ושחקן פונה שוב אל הדלת כל 1.5 שנ'
+    for (let i = 0; i < (aim ? 7 : 1); i++) { q = G.walkIn(aim ? 90 : 600); if (q.in || !aim) break; const p = P.position(); P.teleport(p.x, p.z, Math.atan2(G.cur.x - p.x, -(G.cur.z - p.z)), G.cur.y); T.stepOnly(2); } return q; }, !!o.aim));
   tr('walk ' + JSON.stringify(r)); if (!r.in) return { d: r.d, stuck: p.from > (o.aim ? 2.5 : 1.6) && r.d > 1.7, bad: `לא נכנסים מ-${p.from} מ'${r.locked ? ' (' + r.locked + ')' : ''} ${JSON.stringify({ d: r.d, s: r.s })}` };
   if (o.count) return {};
   if (!(await wait(() => !!window.__G.live()))) return { bad: 'חצינו את הסף ולא נכנסנו' };
