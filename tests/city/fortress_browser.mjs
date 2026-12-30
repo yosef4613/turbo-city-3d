@@ -30,10 +30,10 @@ export default async function run({ ok, ONLY, SHOTS, ROOT, arg }) {
         for (let k = 0; k < 400 && ct.info().inside !== 'ready'; k++) { await new Promise((r) => setTimeout(r, 25)); T.step(30); }
         o.near = ct.info().inside; o.tris = ct.inside() ? Math.round(ct.inside().tris) : 0;
         // המחוגים
-        o.hands = [3, 9.5, 13.25, 23.75].map((h) => { T.setTime(h); T.step(1); const g = ct.angles(), tod = T.state().tod; return { m: Math.abs(g.m - (tod % 1) * Math.PI * 2), h: Math.abs(g.h - ((tod % 12) / 12) * Math.PI * 2) }; });
+        o.hands = [3, 9.5, 13.25, 23.75].map((h) => { T.setTime(h); T.step(1); const g = ct.angles(), tod = (T.state().tod - (ct.late ? ct.late() : 0) / 60 + 24) % 24; return { m: Math.abs(g.m - (tod % 1) * Math.PI * 2), h: Math.abs(g.h - ((tod % 12) / 12) * Math.PI * 2) }; });
         // הצלצול בשעה עגולה
-        T.setTime(11.99); const c0 = ct.info().chimes; T.step(90); o.chime = ct.info().chimes - c0;
-        { const M = T.api('missions'), was = M.active; M.active = () => ({ id: 'm29', index: 0 }); const c1 = ct.info().chimes; T.setTime(19.99); T.step(90); o.quiet = ct.info().chimes - c1; M.active = was; }
+        const LT = (ct.late ? ct.late() : 0) / 60; T.setTime(11.5 + LT); T.step(30); T.setTime(11.99 + LT); const c0 = ct.info().chimes; T.step(90); o.chime = ct.info().chimes - c0;
+        { const M = T.api('missions'), was = M.active; M.active = () => ({ id: 'm29', index: 0 }); T.setTime(19.5 + LT); T.step(30); const c1 = ct.info().chimes; T.setTime(19.99 + LT); T.step(90); o.quiet = ct.info().chimes - c1; M.active = was; }
         // הליכה אמיתית פנימה, עם המקש
         const go = (h, n) => { const p = P.position(); P.teleport(p.x, p.z, h, p.y); T.input.hold('up'); T.step(n); T.input.clear(); T.step(5); return P.position(); };
         o.inside = go(i0.door.heading, 130); o.floor = i0.floor;

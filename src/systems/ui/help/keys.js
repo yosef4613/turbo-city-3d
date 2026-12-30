@@ -15,6 +15,15 @@ export const KEY_GROUPS = [
     ['צופר', ['H']],
     ['מבט לאחור', ['Q']],
   ]],
+  ['טיסה — מסוק ומטוס קל', 'plane', [
+    ['קדימה / אחורה (במטוס: יותר גז / פחות גז)', ['W', 'S'], ['↑', '↓']],
+    ['פנייה', ['A', 'D'], ['←', '→']],
+    ['לעלות', ['Shift']],
+    ['לרדת', ['רווח']],
+    ['כניסה, ויציאה אחרי נחיתה', ['E'], ['Enter']],
+    ['מצב קל / מצב אמיתי (על הקרקע)', ['F']],
+    ['מצלמה: מאחור, רחוק, קרוב, תא הטייס', ['C']],
+  ]],
   ['ברגל', 'person', [
     ['הליכה', ['W', 'A', 'S', 'D'], ['חצים']],
     ['ריצה', ['Shift']],
@@ -119,10 +128,20 @@ export function barFor(s) {
       break;
     default: {
       const m = s.mission;
+      if (s.air) { // r5-fly: המקשים של הטיסה תמיד על המסך
+        const a = s.air, heli = a.air === 'heli';
+        id = 'air-' + a.air + (a.ground ? '-ground' : '');
+        if (s.sub) add('F', 'המשפט הבא'); else if (m && m.interact && !a.ground) add('F', 'פעולה במשימה', true);
+        add('Shift', heli ? 'לעלות' : a.ground ? 'להמריא (אחרי שצוברים מהירות)' : 'לעלות', heli && a.ground);
+        add('רווח', 'לרדת'); add('W S', heli ? 'קדימה ואחורה' : a.ground ? 'גז ובלם' : 'יותר ופחות גז', !heli && a.ground); add('A D', 'פנייה');
+        if (a.ground) { add('E', 'יציאה'); add('F', a.mode === 'real' ? 'מצב אמיתי ← קל' : 'מצב קל ← אמיתי'); } else { add('C', 'מצלמה'); }
+        break;
+      }
       if (s.sub && !(m ? m.interact : s.place)) add('F', 'המשפט הבא'); // F אחד בשורה: מה שהוא באמת עושה (engine.pressE)
       const boost = s.bike ? 'לדווש חזק' : 'ניטרו', off = s.bike ? 'לרדת מהאופניים' : 'יציאה מהרכב'; // (r6-bikes)
       if (m) {
         id = s.inCar ? 'mission-car' : 'mission-foot';
+        if (m.keys) { for (const q of m.keys) add(q[0], q[1], q[2]); add('J', 'הוראות המשימה'); break; } // השלב מציג את המקשים שלו (מנוף, מלגזה)
         if (m.need === 'vehicle' || m.need === 'role') add('E', 'היכנס לרכב', true);
         else if (m.need === 'foot' && s.inCar) add('E', 'צא מהרכב — ממשיכים ברגל', true);
         else if (m.type === 'stunt') add('Shift', 'ניטרו — צריך ' + (m.minSpeed || 120) + ' קמ"ש', true);

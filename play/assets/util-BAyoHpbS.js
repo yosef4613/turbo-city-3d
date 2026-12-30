@@ -1,0 +1,1 @@
+var e=(e,t,n)=>e<t?t:e>n?n:e,t=(e,t,n)=>e+(t-e)*n,n=(e,n,r,i)=>t(e,n,1-Math.exp(-r*i)),r=Math.PI*2,i=e=>((e+Math.PI)%r+r)%r-Math.PI,a=(e,t,n)=>e+i(t-e)*n,o=(e,t)=>Math.atan2(e,-t),s=3.6;export{o as a,n as i,a as n,t as o,e as r,i as s,s as t};

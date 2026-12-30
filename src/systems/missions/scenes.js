@@ -8,7 +8,7 @@
 // הכול בצעדי הסימולציה (tick), בלי setTimeout ובלי Math.random. בכל צעד אין הקצאות — רק בהחלפת שוט ובתכנון.
 import { clamp, damp, wrapAngle, headingOf } from '../../core/util.js';
 
-const MAX_CAST = 5; // כתובות ב-cast
+const MAX_CAST = 6; // כתובות ב-cast
 const MAX_AUTO = 4; // בלי cast — הדוברים שבשורות
 const GAP = 0.28; // הפסקה אחרי סוף הקול
 const MIN_LINE = 1.8;
@@ -305,7 +305,7 @@ export function createScenes(host) {
     }
   }
   // בלי הגדרה: קשת מול יוסף (או ליד החלון של הרכב)
-  const ARC = [null, [0], [-0.55, 0.55], [-0.95, 0, 0.95], [-1.2, -0.4, 0.4, 1.2], [-1.5, -0.75, 0, 0.75, 1.5]];
+  const ARC = [null, [0], [-0.55, 0.55], [-0.95, 0, 0.95], [-1.2, -0.4, 0.4, 1.2], [-1.5, -0.75, 0, 0.75, 1.5], [-1.65, -0.99, -0.33, 0.33, 0.99, 1.65]];
   function autoMarks() {
     const list = S.cast.filter((a) => !a.placed);
     if (!list.length) return;
@@ -333,7 +333,7 @@ export function createScenes(host) {
     let d0 = S.oh, bd = 16;
     for (const a of S.cast) if (a.exists) { const d = Math.hypot(a.x - S.ym.x, a.z - S.ym.z); if (d > 0.4 && d < bd) { bd = d; d0 = headingOf(a.x - S.ym.x, a.z - S.ym.z); } }
     const others = S.cast.filter((a) => a.placed);
-    const arc = ARC[list.length], R = S.inCar ? 2.6 : [0, STAND, 1.75, 1.75, 1.9, 2.05][list.length];
+    const arc = ARC[list.length], R = S.inCar ? 2.6 : [0, STAND, 1.75, 1.75, 1.9, 2.05, 2.3][list.length];
     // מי שכבר כאן — רק מקום שהוא באמת יכול להגיע אליו ברגל (walk); אין כזה והוא קרוב — מדברים מאיפה שהוא עומד
     for (const mode of [0, 1, 2, 3]) {
     if (mode === 2) {

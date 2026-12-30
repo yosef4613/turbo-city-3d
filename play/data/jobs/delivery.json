@@ -43,7 +43,7 @@
       "id": "market",
       "brand": "market",
       "poi": "old_town_market",
-      "sl\u006ft": 0,
+      "spot": 0,
       "goods": [
         "spices",
         "eggs"
@@ -53,7 +53,7 @@
       "id": "shibolet",
       "brand": "shibolet",
       "poi": "old_town_market",
-      "sl\u006ft": 1,
+      "spot": 1,
       "goods": [
         "eggs",
         "groceries"
@@ -63,7 +63,7 @@
       "id": "flowers",
       "brand": "flowers",
       "poi": "city_square",
-      "sl\u006ft": 0,
+      "spot": 0,
       "goods": [
         "flowers"
       ]
@@ -72,7 +72,7 @@
       "id": "cafe",
       "brand": "cafe",
       "poi": "city_square",
-      "sl\u006ft": 1,
+      "spot": 1,
       "goods": [
         "cake",
         "cookies",
@@ -83,7 +83,7 @@
       "id": "eyes",
       "brand": "eyes",
       "poi": "city_square",
-      "sl\u006ft": 2,
+      "spot": 2,
       "goods": [
         "glasses"
       ]
@@ -92,7 +92,7 @@
       "id": "post",
       "brand": "post",
       "poi": "city_hall",
-      "sl\u006ft": 0,
+      "spot": 0,
       "goods": [
         "docs",
         "keys",
@@ -103,7 +103,7 @@
       "id": "bay",
       "brand": "bay",
       "poi": "city_hall",
-      "sl\u006ft": 1,
+      "spot": 1,
       "goods": [
         "docs"
       ]
@@ -112,7 +112,7 @@
       "id": "antenna",
       "brand": "antenna",
       "poi": "mall",
-      "sl\u006ft": 0,
+      "spot": 0,
       "goods": [
         "laptop",
         "camera"
@@ -122,7 +122,7 @@
       "id": "dept",
       "brand": "dept",
       "poi": "mall",
-      "sl\u006ft": 1,
+      "spot": 1,
       "goods": [
         "glass",
         "parcel"
@@ -132,7 +132,7 @@
       "id": "table",
       "brand": "table",
       "poi": "promenade",
-      "sl\u006ft": 0,
+      "spot": 0,
       "goods": [
         "pizza",
         "meal"
@@ -142,7 +142,7 @@
       "id": "icecream",
       "brand": "icecream",
       "poi": "promenade",
-      "sl\u006ft": 1,
+      "spot": 1,
       "goods": [
         "icecream"
       ]
@@ -151,7 +151,7 @@
       "id": "vine",
       "brand": "vine",
       "poi": "hospital",
-      "sl\u006ft": 0,
+      "spot": 0,
       "goods": [
         "meds"
       ]
@@ -160,7 +160,7 @@
       "id": "garage",
       "brand": "garage",
       "poi": "mega_motors",
-      "sl\u006ft": 0,
+      "spot": 0,
       "goods": [
         "parts"
       ]
@@ -169,7 +169,7 @@
       "id": "tools",
       "brand": "tools",
       "poi": "gas_station_1",
-      "sl\u006ft": 0,
+      "spot": 0,
       "goods": [
         "parts",
         "keys"
@@ -179,7 +179,7 @@
       "id": "books",
       "brand": "books",
       "poi": "radio_station",
-      "sl\u006ft": 0,
+      "spot": 0,
       "goods": [
         "books",
         "seforim",
@@ -190,7 +190,7 @@
       "id": "depot",
       "brand": "depot",
       "poi": "port_gate",
-      "sl\u006ft": 0,
+      "spot": 0,
       "goods": [
         "parcel"
       ]
@@ -199,7 +199,7 @@
       "id": "fishmarket",
       "brand": "fishmarket",
       "poi": "island_harbor",
-      "sl\u006ft": 0,
+      "spot": 0,
       "goods": [
         "fish"
       ]
@@ -208,7 +208,7 @@
       "id": "coastcafe",
       "brand": "coastcafe",
       "poi": "marina",
-      "sl\u006ft": 0,
+      "spot": 0,
       "goods": [
         "coffee",
         "cake",
