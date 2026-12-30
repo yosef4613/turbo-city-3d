@@ -75,7 +75,7 @@ export function createFireworks(kOrE, o = {}) {
   const camPos = () => { const c = R && R.camera ? R.camera() : null; return c ? c.position : E.pos(); };
 
   function sound(sh, what) {
-    const c = camPos(), d = Math.hypot(sh.x - c.x, sh.y - (c.y || 0), sh.z - c.z), v = clamp(130 / Math.max(60, d), 0.12, 1);
+    const c = camPos(), d = Math.hypot(sh.x - c.x, sh.y - (c.y || 0), sh.z - c.z), v = clamp(130 / Math.max(60, d), 0.12, 1) * (o.vol ?? 1);
     const go = () => {
       if (what === 'boom') { booms++; if (t - lastBoom < 0.16) return; lastBoom = t; }
       try { const A = E.api('audio'); if (what === 'boom') A.play('boom', { volume: 0.34 * v, rate: 1.15 }); else if (what === 'crackle') A.play('pop', { volume: 0.3 * v }); else A.play('whoosh', { volume: 0.22 * v }); } catch { /* */ }

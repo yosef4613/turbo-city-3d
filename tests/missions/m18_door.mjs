@@ -27,6 +27,17 @@ for (const [d, s, hd] of [[3, 0, 0], [3.5, 1.5, 0.6], [2.6, 0.8, 1.57], [5, 2, 0
   if (!s) ok('בתוך הרכב ההוראה אומרת לצאת', /^צא מהרכב \(E\)/.test(await h.ev(() => window.__D.say())), await h.ev(() => window.__D.say()));
   await h.ev(() => { const T = window.__TC3D; T.api('player').exit(true); T.stepOnly(90); window.__D.face(); }); await go(`רכב ספורט ${d} מ' מהדלת`);
 }
+// (r8-walk-b) מלווה באמצע הפתח, גשם, רכב זר שחוסם אחרי טעינת שמירה, הכתובית, התריס, ו-F אחרי 8 שנ'
+await h.ev(() => { window.__D.start(); const T = window.__TC3D, Q = window.__D.at(1.2, 0), N = T.api('city').npcs ? T.api('city').npcs() : T.api('npc'); if (N && N.spawn) N.spawn('yoni', { x: Q[0], z: Q[1], heading: Q[2] }); window.__D.foot(6, 0); }); await go('מלווה עומד באמצע הפתח');
+await h.ev(() => { window.__D.start(); window.__TC3D.api('render').setWeather('rain'); window.__D.foot(6, 1.9); }); await go('בגשם');
+for (const d of [2.6, 5]) {
+  await h.ev((d) => { window.__D.start(); const T = window.__TC3D, V = T.api('vehicles'), Q = window.__D.at(d, 0); for (const v of V.list()) if (v.driver !== 'player' && Math.hypot(v.x - Q[0], v.z - Q[1]) < 14) V.despawn(v.id); V.spawn('sport', { x: Q[0], z: Q[1], heading: Q[2] + 1.57 }, { driver: 'none' }); window.__D.foot(d + 4, 0); T.save('disk'); T.load('disk'); T.stepOnly(40); const M = T.api('missions'); for (let i = 0; i < 20 && !M.active(); i++) { M.trigger('start'); T.stepOnly(30); } }, d);
+  await go(`טעינת שמירה מול הדלת, ורכב חוסם ב-${d} מ'`);
+}
+await h.ev(() => { window.__D.start(); window.__D.foot(2.4, 0); window.__TC3D.stepOnly(60); }); await real(300);
+const text = () => h.ev(() => { window.__TC3D.stepOnly(2); window.__TC3D.render(); return [...document.querySelectorAll('.actprompt.on')].map((e) => e.textContent).join(' '); });
+{ const a = await text(), o = await h.ev(() => window.__TC3D.api('city').rooms().doorOpen('port', 'main')); ok('כתובית: ללכת ישר פנימה, בלי כפתור', /ישר פנימה, בלי כפתור/.test(a), a); ok('והתריס פתוח', o > 0.9, o); if (out) await h.page.screenshot({ path: `${out}_cue.png` });
+  await h.ev(() => window.__TC3D.stepOnly(60 * 9)); const b = await text(); await h.ev(() => window.__TC3D.input.tap('action')); for (let i = 0; i < 20 && (await st()).state !== 'in'; i++) { await real(300); await h.ev(() => window.__TC3D.stepOnly(2)); } ok("עמדו 8 שנ': F מכניס", /להיכנס/.test(b) && (await st()).state === 'in', b); await leave(); }
 // בלי משימה שמובילה לשם, כוכב עדיין נועל
 await h.ev(() => { const T = window.__TC3D, M = T.api('missions'); if (M.active()) M.abort(true); T.stepOnly(30); window.__D.foot(6, 0); T.api('police').setWanted(1, 'test'); T.stepOnly(10); window.__D.walk(40); });
 { const b = await st(); ok('בלי משימה, כוכב עדיין נועל', b.state === 'out' && b.wanted > 0, b); }

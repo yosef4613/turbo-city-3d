@@ -28,7 +28,7 @@ export const isExit = (o) => /^(לסגור|ביטול|לא עכשיו|לא הי�
 /** U: { money(), nav, answer(i), close() } */
 export function createShopScreen(el, U) {
   let side = false, rows = false, L = [], cur = null, lib = null, wait = null, title = '', pics = new Map(), raf = 0, cash = null, last = null;
-  const load = () => wait || (wait = Promise.all([import('./art.js'), import('./say.js'), import('./scenes.js')]).then(([a, s, c]) => { lib = { art: a.productArt, say: s.sayOf, sceneFor: c.artFor }; }, () => { wait = null; }));
+  const load = () => wait || (wait = Promise.all([import('./art.js'), import('./say.js'), import('./scenes.js')]).then(([a, s, c]) => { lib = { art: (n, o) => a.productArt(n, o || (a.kindOf(n) ? null : c.sceneOf(n))), /* פעולה שאינה מוצר (שיעור, מבחן, תיקון) מקבלת ציור של הפעולה ולא שקית קניות */ say: s.sayOf, sceneFor: c.artFor }; }, () => { wait = null; }));
   const shut = isExit;
   const E = {}; // האלמנטים של המסך הפתוח
   const isAct = (q) => VERB.test(q.name) || q.verb;
@@ -47,7 +47,7 @@ export function createShopScreen(el, U) {
     E.exit = exit; E.list = h('div', { class: 'sh-list' }); let box = null, name = null;
     for (const q of L) {
       if (!box || (q.group || '') !== name) { name = q.group || ''; if (name) E.list.append(h('h4', { text: name })); box = h('div', { class: 'sh-grid' }); E.list.append(box); }
-      const own = q.state != null, tag = own ? h('span', { class: 'st', text: q.state }) : q.price != null ? h('span', { class: 'pr' + (q.gain ? ' gain' : '') }, num(fmtMoney(q.price))) : h('span', { class: 'go', text: side ? q.verb || 'לבחור' : isAct(q) ? 'לפתוח' : 'לבחור' });
+      const own = q.state != null, tag = own ? h('span', { class: 'st', text: q.state }) : q.price != null ? h('span', { class: 'pr' + (q.gain ? ' gain' : '') }, num(fmtMoney(q.price))) : h('span', { class: 'go', text: q.tag || (side ? q.verb || 'לבחור' : isAct(q) ? 'לפתוח' : 'לבחור') });
       q.pic = h('span', { class: 'pic' });
       q.el = h('button', { class: 'sh-card tc-interactive' + (own ? ' own' : '') + (q.gain ? ' gain' : '') + (q.lead ? ' lead' : '') + (q.facts ? ' facts' : '') + (!few && !side && q.group && isAct(q) && L.filter((x) => x.group === q.group).length === 1 ? ' wide' : ''), type: 'button', data: { nav: '1', opt: String(q.i) }, on: { click: () => { if (cur === q || (side && q.price == null)) U.answer(q.i); else { U.nav.focus(q.el); pick(q); } } } },
         q.art && q.art.none ? null : q.pic, q.i < 9 ? h('span', { class: 'n', text: String(q.i + 1) }) : null, q.count ? h('span', { class: 'cnt', text: `יש לך ${q.count}` }) : null, h('span', { class: 'nm' }, h('span', { text: q.name }), (side ? q.note && (rows || q.note.length < 34) : q.lead && q.note) ? h('small', { text: q.note }) : null, ...(q.facts || []).map((t) => h('small', { text: t }))), rows && !own && q.price == null ? null : tag);
@@ -64,7 +64,7 @@ export function createShopScreen(el, U) {
     else el.replaceChildren(h('div', { class: 'sh-panel', on: { wheel: (e) => e.stopPropagation() } },
       h('header', null, h('h2', { text: question || '' }), E.cash, h('div', { class: 'sh-exit tc-interactive', role: 'button', on: { click: () => leave() } }, h('span', { class: 'keycap', text: 'E' }), 'לצאת')),
       h('div', { class: 'sh-in' }, E.list, h('aside', null, E.big, E.nm, E.say, E.note, h('div', { class: 'grow' }), E.have, E.price, E.buy)),
-      h('footer', null, h('span', null, h('span', { class: 'keycap', text: '▲▼◀▶' }), ' לבחור'), h('span', null, h('span', { class: 'keycap', text: 'F' }), ' לקנות'), h('span', null, h('span', { class: 'keycap', text: 'E' }), ' לצאת'), h('span', { class: 'dim', text: 'אפשר גם בעכבר, או ללחוץ על המספר' }), E.msg)));
+      h('footer', null, h('span', null, h('span', { class: 'keycap', text: '▲▼◀▶' }), ' לבחור'), h('span', null, h('span', { class: 'keycap', text: 'F' }), L.every((q) => q.price != null) ? ' לקנות' : ' לבחור'), h('span', null, h('span', { class: 'keycap', text: 'E' }), ' לצאת'), h('span', { class: 'dim', text: 'אפשר גם בעכבר, או ללחוץ על המספר' }), E.msg)));
     money(); if (same) told();
     const at = (same && (L.find((q) => q.key === same.key) || L[Math.min(same.at, L.length - 1)])) || L.find((q) => q.gain && !q.quiet) || (side && L.find((q) => q.state != null)) || L.find((q) => !q.lead) || L[0] || null;
     U.nav.setScope(E.list, at ? at.el : false); if (same) E.list.scrollTop = same.top; pick(at);

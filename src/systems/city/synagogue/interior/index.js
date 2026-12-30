@@ -166,7 +166,7 @@ export function createInterior({ ctx, call, warn }) {
     if (W.st.seated && f && before) { const p = W.st.pitch; W.place(before.x, before.z, before.yaw); W.st.pitch = p; before = null; } // קמים — חזרה למעבר
     W.step(f, 0, 0, turn * 1.9 * dt, dt); // הליכה בלבד
     T.people.update(dt, W.st.x, W.st.z);
-    T.exitDoor.step(dt, W.st.seated ? null : { x: W.st.x, z: W.st.z, foot: true }); if (state !== 'in') return; // יוצאים בהליכה
+    T.exitDoor.step(dt, W.st.seated ? null : { x: W.st.x, z: W.st.z, yaw: W.st.yaw, foot: true }); if (state !== 'in') return; // יוצאים בהליכה
     doorA += (T.exitDoor.amount - doorA) * Math.min(1, dt * 7); T.leafL.rotation.y = doorA * 1.45; T.leafR.rotation.y = -doorA * 1.45;
     if (busy > 0) { busy -= dt; return; }
     const a = nearest(W.st.x, W.st.z);

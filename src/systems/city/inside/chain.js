@@ -45,7 +45,7 @@ export function buyMenu(H, b, bid) {
 /** ניהול: קופה, שדרוג, עובד ומכירה. הכול לכל הסניפים שלך יחד */
 export function manageMenu(H, b, bid) {
   const id = b.id, { call, toast } = H, here = call('economy', 'own', id, bid), many = b.have > 1, opts = [], forAll = many ? `לכל ${b.have} הסניפים` : '';
-  opts.push({ label: b.till > 0 ? `לקחת את הקופה · ${N(b.till)}` : 'הקופה ריקה כרגע', item: b.till > 0 ? { gain: true, art: { kind: 'coins' }, note: many ? 'הקופה של כל הסניפים שלך' : '' } : { art: { kind: 'coins' } }, run: () => { const n = call('economy', 'collect', id, here ? { at: bid } : { remote: true }) || 0; toast(n ? `לקחת ${N(n)} מהקופה` : 'עוד אין מה לקחת', 'coin'); H.again(); } });
+  opts.push({ label: b.till > 0 ? `לקחת את הקופה · ${N(b.till)}` : 'הקופה ריקה כרגע', item: b.till > 0 ? { gain: true, art: { kind: 'coins' }, note: many ? 'הקופה של כל הסניפים שלך' : '' } : { art: { kind: 'coins' }, name: 'הקופה', state: 'ריקה כרגע', note: `כל שעה במשחק נכנסים ${N(b.income)}. אפשר לחזור אחר כך`, verb: 'הקופה עוד מתמלאת' }, run: () => { const n = call('economy', 'collect', id, here ? { at: bid } : { remote: true }) || 0; toast(n ? `לקחת ${N(n)} מהקופה` : 'עוד אין מה לקחת', 'coin'); H.again(); } });
   if (H.restock && here) opts.push(H.restock);
   const rest = b.total > b.have && call('economy', 'branchDeal', id, 'all');
   if (rest) opts.push({ item: { name: 'לקנות עוד סניפים', art: { kind: 'chain', c: color(b) }, note: `יש לך ${b.have} מתוך ${b.total}. כל ${rest.n > 1 ? rest.n + ' הנותרים' : 'מה שנשאר'}: ${N(rest.price)}` }, label: 'לקנות עוד סניפים', run: () => {

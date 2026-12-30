@@ -188,7 +188,7 @@ export function createRescue({ exitNow }) {
     dead: 'הסירה הושבתה · R — גרירה ותיקון',
   };
   const isBoat = (vid) => { const V = A('vehicles'), q = V.get(vid), sp = q && V.spec(q.type); return !!sp && sp.kind === 'boat'; };
-  let shipT = 0;
+  let shipT = 0, lingerT = 0;
   // r7: הגיעו למזח והמשימה אומרת "צא מהרכב" — לא שולחים בחזרה למים פתוחים (m23, m20)
   const toLand = () => { try { const a = A('missions').active(); return !!a && a.need === 'foot'; } catch { return false; } };
   function setHint(kind, boat) {
@@ -492,7 +492,10 @@ export function createRescue({ exitNow }) {
         shipT = boat && tm.ship && Math.abs(v.speed) < 2.5 ? shipT + step : 0;
         if (shipT >= 0.75 && !dead && !tilt && !toLand()) setHint('ship', true);
         else if (stuckT >= STUCK_T || (flipped && stuckT >= TILT_HINT)) setHint(dead ? 'dead' : tilt ? 'tilt' : 'stuck', boat);
-        else if (!stuck) setHint(null);
+        else if (!stuck) { // עזבו את הגז כדי ללחוץ R: ההנחיה נשארת עוד 4 שנ' כל עוד לא זזו (קודם נעלמה תוך רבע שנייה, ו-R החליף תחנת רדיו)
+          if (!(hint === 'stuck' && !boat && Math.abs(v.speed) < 0.6 && (lingerT += step) < 4)) setHint(null);
+        }
+        if (stuck) lingerT = 0;
       } else { stuckT = 0; buildT = 0; setHint(null); }
     } else {
       setHint(null); stuckT = 0;

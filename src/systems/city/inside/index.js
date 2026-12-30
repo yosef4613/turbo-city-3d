@@ -82,7 +82,7 @@ export function createInside({ env, ctx, shops }) {
     if (!SD) SD = createStreetDoor((g) => call('render', 'add', g));
     SD.show(best, y, (entryOf(best.brand) || {}).room); SEE.door('shop', { key: seeKey(best), x: best.x - best.nx * 0.985, y, z: best.z - best.nz * 0.985, nx: best.nx, nz: best.nz, w: 2.08, h: 2.55 }); SD.light(tod());
     // הסף: 0.75 מ' לפני החזית (השחקן נעצר בקיר 0.4–0.72 מ' ממנה)
-    WD = walkDoor(ctx, { id: 'shop-' + best.bid, name: best.name, at: [best.x - best.nx * 0.35, best.z - best.nz * 0.35], out: [best.nx, best.nz], halfW: 0.95, depth: 0.75, side: 'enter', open: () => (testLock === true ? 'סגור' : (call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true), go: () => { if (testLock) testHits++; else enter(best); } });
+    WD = walkDoor(ctx, { id: 'shop-' + best.bid, name: best.name, at: [best.x - best.nx * 0.35, best.z - best.nz * 0.35], out: [best.nx, best.nz], vis: 2.08, depth: 0.75, side: 'enter', open: () => (testLock === true ? 'סגור' : true), go: () => { if (testLock) testHits++; else enter(best); } });
   }
   // עוד דלת אחת, סגורה: הקרובה ביותר אחרי best, כשהשחקן עומד מול החזית שלה. בלעדיה רואים שם חזית בלי דלת
   let two = null;

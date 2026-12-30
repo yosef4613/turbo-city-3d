@@ -23,7 +23,7 @@ export default function create() {
   const moving = [];            // הגורר: {id, vid, from, to, t, sec, done}
   let jobs = null, lines = new Map(), byText = new Map(), dur = {}; // עבודות האוויר והשורות (data/air/lines.json)
   let ses = null;               // שיעור / מבחן / טיסת ניסיון
-  let hintKey = '', menu = null, menuN = 0, slow = 0, time = 0, padHidden = false, board = null, retry = null, rented = null, invite = 0, warmed = false, loadT = 0, acc = 0, idle = false;
+  let hintKey = '', menu = null, menuN = 0, slow = 0, time = 0, padHidden = false, board = null, retry = null, rented = null, rentAsk = null, invite = 0, warmed = false, loadT = 0, acc = 0, idle = false;
   const api_ = (id) => { try { return ctx.api(id); } catch { return null; } };
   const call = (id, fn, ...a) => { const s = api_(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch (e) { ctx.warn('air: ' + id + '.' + fn + ' — ' + (e && e.message)); return undefined; } };
   const toast = (t, icon = 'info', ms = 4200) => call('ui', 'toast', t, { icon, ms });
@@ -83,7 +83,7 @@ export default function create() {
     }
   }
   const isMoving = (o) => moving.some((q) => q.id === o.id);
-  function pullOut(o) { if (isMoving(o)) return false; const t = pullAt(o.bay); return tow(o, t, () => { o.at = { x: t.x, y: G, z: t.z, h: t.h }; glow(o); }); }
+  function pullOut(o) { if (isMoving(o)) return false; toast(`הגורר מוציא את "${M.craft(o.m).name}" לרחבה. עוד כמה שניות, ואז E ליד הדלת שלו`, 'plane', 5000); const t = pullAt(o.bay); return tow(o, t, () => { o.at = { x: t.x, y: G, z: t.z, h: t.h }; glow(o); }); }
   function pushIn(o, quiet) { if (isMoving(o)) return false; if (quiet) { hideCraft(o.id); o.at = 'bay'; showCraft(o); return true; } return tow(o, bayAt(o.bay), () => { o.at = 'bay'; glow(o); }); }
   /** להביא כלי להאנגר או למנחת בבית, מכל מקום */
   function bring(id, where = 'bay') {
@@ -128,13 +128,13 @@ export default function create() {
     const R = call('city', 'rooms'); if (R && R.inside && R.inside()) R.exit('south');
     if (call('player', 'mode') === 'drive') call('player', 'exit');
     s.vid = C.spawn(M.craft(s.model), s.at, s.look, { session: true }); if (!s.vid) { stop('הכלי לא זמין עכשיו'); return; }
-    call('player', 'teleport', s.at.x + 2.5, s.at.z, s.at.h); if (C.enter(s.vid) !== true || call('player', 'vehicle') !== s.vid) { stop('אי אפשר לעלות עכשיו'); return; } s.phase = 'fly'; s.dmg0 = (C.pose(s.vid) || {}).dmg || 0;
+    call('player', 'teleport', s.at.x + 2.5, s.at.z, s.at.h); if (C.enter(s.vid) !== true || call('player', 'vehicle') !== s.vid) { stop('אי אפשר לעלות עכשיו'); return; } s.phase = 'fly'; if (s.mode === 'lesson') { const a = C.air(); if (a && a.setMode) a.setMode('easy'); } /* שיעור ראשון תמיד במצב הקל */ s.dmg0 = (C.pose(s.vid) || {}).dmg || 0;
     if (s.course) { if (!rings) rings = createRings((o) => call('render', 'add', o), (o) => call('render', 'remove', o)); rings.show(s.course.steps, G); if (!bar) bar = createBar(); target(s); say(s, s.mode === 'exam' ? 'המבחן התחיל. אני לא מתערב, רק יושב לידך. בהצלחה!' : 'שיעור ראשון. לאט ובעדינות, אני כאן לידך.'); }
     else { if (!bar) bar = createBar(); say(s, `טיסת ניסיון ב"${M.craft(s.model).name}". שלוש דקות, ואז חוזרים. ליהנות!`); }
     setTimeout(() => call('ui', 'fade', false, 450), 350);
   }
   /** שורה מדוברת: יש הקלטה — נשמעת (audio מציג את הכתובית), אין — כתובית לזמן קריאה */
-  const speak = (name, l) => { if (dur[l.id]) call('audio', 'say', l.char, l.text, { lineId: l.id, kind: 'scene' }); else call('ui', 'subtitle', name, l.text, Math.round(1900 + l.text.length * 55)); };
+  const speak = (name, l) => { call('ui', 'lineName', l.id, name); if (dur[l.id]) call('audio', 'say', l.char, l.text, { lineId: l.id, kind: 'scene' }); else call('ui', 'subtitle', name, l.text, Math.round(1900 + l.text.length * 55)); };
   const say = (s, text) => speak(cfg.instructor.name, byText.get(text) || { id: '', char: 'uri', text });
   function target(s) { const q = current(s.run); if (!q) return; if (q.x != null) call('ui', 'setMarker', 'air', { x: q.x, z: q.z, y: q.y, label: q.text, kind: 'mission', icon: 'flag', color: '#F5B700' }); else call('ui', 'removeMarker', 'air'); }
   function stop(why, ok = false) {
@@ -147,7 +147,7 @@ export default function create() {
     if (s.mode === 'exam') {
       if (s.ok) { M.setBest(s.kind, s.run.t, s.run.stars); M.setPaid(s.lid, false); if (M.grant(s.lid, { at: Math.round(ctx.clock.t), stars: s.run.stars })) { granted(s.lid); showCertificate({ name: cfg.licenses[s.lid].name, stars: s.run.stars, time: s.run.t }); call('audio', 'play', 'cheer', { volume: 0.7 }); } }
       else { toast(`המבחן לא עבר. ${s.why}`, 'info', 6500); retry = { t: 1.4, mode: 'exam', kind: s.kind }; }
-    } else if (s.mode === 'lesson') { if (s.ok) { M.setLesson(s.kind); toast('השיעור הושלם. אפשר לגשת למבחן העיוני, במחשב שבכיתה', 'trophy', 6500); } else if (s.why) toast(s.why, 'info', 5000); }
+    } else if (s.mode === 'lesson') { if (s.ok) { M.setLesson(s.kind); toast('השיעור הושלם. אפשר לגשת למבחן העיוני, במחשב שבכיתה', 'trophy', 6500); } else if (s.why) { toast(s.why, 'info', 5000); retry = { t: 1.4, mode: 'lesson', kind: s.kind }; } }
     else toast(`אז מה דעתך על "${M.craft(s.model).name}"? הוא מחכה באולם`, 'info', 5200);
   }
   function sesStep(dt) {
@@ -156,7 +156,7 @@ export default function create() {
     if (s.phase === 'end') { if (!s.faded && s.pt > (s.ok ? 1.6 : 1.1)) { s.faded = true; s.ft = 0; call('ui', 'fade', true, 350); } if (s.faded && (s.ft += dt) > 0.45) finish(s); return; }
     const p = C.pose(s.vid); if (!p) { stop('הכלי נפגע'); return; }
     if (!Number.isFinite(p.vy)) p.vy = s.py != null ? (p.y - s.py) / Math.max(dt, 1e-3) : 0; s.py = p.y; if (!p.ground) s.air = true;
-    if (p.dmg - s.dmg0 > 0.35) { stop('הכלי נפגע חזק'); return; }
+    if (p.dmg - s.dmg0 > 0.35) { stop('הכלי נפגע חזק. נוחתים לאט: רווח בלחיצות קצרות ליד הקרקע'); return; }
     if (call('player', 'vehicle') !== s.vid && s.pt > 2.5) { stop(s.mode === 'trial' ? '' : 'יצאת מהכלי באמצע'); return; }
     if (s.mode === 'trial') { const left = TRIAL_SEC - s.pt; bar.set('טיסת ניסיון', 0, 0, left); if (left <= 0) stop(''); return; }
     const ev = runStep(s.run, dt, p); rings.update(time, s.run.i, dt); bar.set(s.course.name, s.run.i, s.course.steps.length, s.mode === 'exam' ? s.course.limit - s.run.t : null);
@@ -191,12 +191,12 @@ export default function create() {
   /** מסך הכלי. באולם (room) — קנייה וטיסת ניסיון; onLook מצייר את הצבע על הכלי האמיתי */
   function modelPanel(mid, { onLook, onClose, onTrial, onBuy, look: lk } = {}) {
     const m = M.craft(mid); if (!m) return null; const v = { color: m.color, accent: m.accent, logo: 'turbo', ...lk }; let P = null;
-    const rows = () => { const why = M.buyBlock(mid, money(), chapter()), L = cfg.licenses[m.lic]; return norm([...lookRows(v), { id: 'buy', kind: 'button', primary: true, label: 'לקנות', note: ils(m.price), off: why ? (why === 'אין מספיק כסף' ? `${ils(m.price)} · חסרים ${ils(m.price - money())}` : why) : null }, { id: 'trial', kind: 'button', label: 'טיסת ניסיון עם אורי', note: 'חינם · 3 דקות', off: C.ready(m) ? null : 'בטיפול' }, { id: 'lic', kind: 'button', label: `רישיון ${L.name}`, note: M.has(m.lic) ? 'יש לך ✓' : 'לומדים כאן, בכיתה' }]); };
+    const rows = () => { const why = M.buyBlock(mid, money(), chapter()), L = cfg.licenses[m.lic]; return norm([...lookRows(v), { id: 'buy', kind: 'button', primary: true, label: 'לקנות', note: ils(m.price), off: why ? `${ils(m.price)} · ${why === 'אין מספיק כסף' ? 'חסרים ' + ils(m.price - money()) : why}` : null }, { id: 'trial', kind: 'button', label: 'טיסת ניסיון עם אורי', note: 'חינם · 3 דקות', off: C.ready(m) ? null : 'בטיפול' }, { id: 'lic', kind: 'button', label: `רישיון ${L.name}`, note: M.has(m.lic) ? 'יש לך ✓' : 'לומדים כאן, בכיתה' }]); };
     P = openPanel({
       title: m.title, sub: m.class + ' · טורבו אוויר', desc: m.desc, stats: statsOf(m), rows: rows(), foot: '↑ ↓ לעבור · ← → לבחור · F לאשר · E לסגור',
       onChange(id, val) { v[id] = val; if (onLook) onLook({ ...v }); }, onOff: (t) => toast(t, 'coin'),
       onRun(id) {
-        if (id === 'buy') { const r = buy(mid, v); if (!r.ok) { toast(r.reason, 'coin'); return; } P.close(); toast(`"${m.name}" שלך! הוא מחכה בהאנגר, מקום ${r.bay}`, 'trophy', 6500); if (onBuy) onBuy(r); }
+        if (id === 'buy') { const r = buy(mid, v); if (!r.ok) { toast(r.reason, 'coin'); return; } P.close(); toast(`"${m.name}" שלך! הוא בהאנגר שלך, מקום ${r.bay}: יוצאים בדלת שבקצה האולם אל הרחבה, ופונים שמאלה`, 'trophy', 6500); if (onBuy) onBuy(r); }
         else if (id === 'trial') { const r = start('trial', mid, v); if (!r.ok) { toast(r.reason, 'info'); return; } P.close(); if (onTrial) onTrial(); }
         else if (id === 'lic') toast(M.has(m.lic) ? `יש לך רישיון ${cfg.licenses[m.lic].name}` : 'בית הספר לטיסה נמצא בכיתה, בצד ימין של האולם', 'info');
       }, onClose,
@@ -250,20 +250,21 @@ export default function create() {
       ctx.on('story:chapter', (e) => { if (e && e.chapter >= 2) invite = Math.max(invite, 25); });
       { const a = C.air(); if (a && a.setGate) { a.setGate(gateOf); for (const p of AIR.pads) a.registerPad({ id: 'air_' + p.id.toLowerCase(), name: 'טורבו אוויר, מנחת ' + p.id.slice(1), kind: 'heli', x: p.x, z: p.z, y: G, r: p.r, heading: 0 }); } }
       // כלי של מועדון הטיסה: השכרה, כמו במשחק הקודם (250 למסוק, 200 למטוס)
-      ctx.on('air:enter', (e) => { if (!e || (ses && e.vid === ses.vid) || call('missions', 'active') || [...live.values()].includes(e.vid) || rented === e.vid) return; const L = lidOf(e.type); if (!L || !M.has(L)) return; const fee = rentOf(e.type); if (pay(fee, 'rent')) { rented = e.vid; toast(`השכרה של מועדון הטיסה: ${ils(fee)}`, 'coin'); } });
+      ctx.on('air:enter', (e) => { if (!e || (ses && e.vid === ses.vid) || call('missions', 'active') || [...live.values()].includes(e.vid) || rented === e.vid) return; const L = lidOf(e.type); if (!L || !M.has(L)) return; rentAsk = { vid: e.vid, type: e.type, t: 0.8 }; }); // הכסף אחרי רגע: בטעינת שמירה מהאוויר השחקן נכנס לכלי שלו לפני שהמערכת הזאת יודעת שהוא שלו
       ctx.on('player:exit-vehicle', (e) => { if (!e || !e.vid || ses) return; for (const [id, vid] of live) if (vid === e.vid) { const v = C.get(vid); if (v) parked(M.byId(id), v); } });
       ctx.on('vehicle:despawned', (e) => { if (!e) return; for (const [id, vid] of live) if (vid === e.vid) live.delete(id); });
       // שמירה ישנה בלי air: הכול ריק, ולא מה שהיה לפני הטעינה
-      ctx.on('core:loaded', () => { if (!gotLoad) { M.load(null); } gotLoad = false; loadT = 1.6; for (const id of [...live.keys()]) hideCraft(id); live.clear(); moving.length = 0; menu = null; if (jobs) jobs.reset(); if (M.has('LIC-14') || M.has('LIC-16')) call('economy', 'unlock', 'jobs:air'); retry = null; rented = null; if (padHidden) { padHidden = false; call('home', 'padClear', false); } home = null; if (ses) { if (rings) rings.clear(); if (bar) { bar.dispose(); bar = null; } call('ui', 'removeMarker', 'air'); call('ui', 'hideObjective'); call('ui', 'fade', false, 200); if (ses.vid) C.despawn(ses.vid); ses = null; } prompt(null); });
+      ctx.on('core:loaded', () => { if (!gotLoad) { M.load(null); } gotLoad = false; loadT = 1.6; for (const id of [...live.keys()]) hideCraft(id); live.clear(); moving.length = 0; menu = null; if (jobs) jobs.reset(); if (M.has('LIC-14') || M.has('LIC-16')) call('economy', 'unlock', 'jobs:air'); retry = null; rented = null; rentAsk = null; if (padHidden) { padHidden = false; call('home', 'padClear', false); } home = null; if (ses) { if (rings) rings.clear(); if (bar) { bar.dispose(); bar = null; } call('ui', 'removeMarker', 'air'); call('ui', 'hideObjective'); call('ui', 'fade', false, 200); if (ses.vid) C.despawn(ses.vid); ses = null; } prompt(null); });
     },
     update(dt) {
       if (!M) return;
       // רחוק מהשדה ומהכלים ובלי שום דבר פעיל: בודקים 5 פעמים בשנייה, לא בכל צעד
       acc += dt; if (idle && !ses && !jobs.busy() && !board && !moving.length && !menu && acc < 0.2) return; dt = acc; acc = 0; time += dt; towStep(dt); if (board) board.step(ctx.input);
       const p = call('player', 'position'); if (!p) return;
-      try { jobs.step(dt); } catch (e) { ctx.warn('עבודת אוויר: ' + (e && (e.stack || e.message))); jobs.reset(); } if (ses) { sesStep(dt); } else if (retry && (retry.t -= dt) <= 0) { const r = retry; retry = null; ask('לנסות שוב את המבחן? האגרה כבר שולמה', [{ label: 'כן, מההתחלה', run: () => { const q = start(r.mode, r.kind); if (!q.ok) toast(q.reason); } }]); }
+      try { jobs.step(dt); } catch (e) { ctx.warn('עבודת אוויר: ' + (e && (e.stack || e.message))); jobs.reset(); } if (ses) { sesStep(dt); } else if (retry && (retry.t -= dt) <= 0) { const r = retry; retry = null; ask(r.mode === 'lesson' ? 'לנסות שוב את השיעור? הוא חינם' : 'לנסות שוב את המבחן? האגרה כבר שולמה', [{ label: 'כן, מההתחלה', run: () => { const q = start(r.mode, r.kind); if (!q.ok) toast(q.reason); } }]); }
       if (invite > 0 && !ses && (invite -= dt) <= 0) { if (M.told() || M.count() || M.has('LIC-14')) invite = 0; else if (call('missions', 'active')) invite = 8; else { M.setTold(); call('ui', 'phoneMessage', 'אורי, טורבו אוויר', 'שלום יוסף יהודה! השיעור הראשון בבית הספר לטיסה בחינם. אנחנו בשדה התעופה, אחרי החניון של הטרמינל. בוא לראות את המסוקים.'); } }
       if (!warmed && inBox(p, { x0: AIR.hall.x0, x1: AIR.apron.x1, z0: AIR.forecourt.z0, z1: AIR.apron.z1 }, 130)) { warmed = true; C.prepare(cfg.models); } // מתקרבים לאולם: הדגמים נבנים ב-Worker
+      if (rentAsk && (rentAsk.t -= dt) <= 0) { const q = rentAsk; rentAsk = null; if (call('player', 'vehicle') === q.vid && ![...live.values()].includes(q.vid)) { const fee = rentOf(q.type); if (pay(fee, 'rent')) { rented = q.vid; toast(`השכרה של מועדון הטיסה: ${ils(fee)}`, 'coin'); } } }
       if (loadT > 0 && (loadT -= dt) <= 0) { pullLicenses(); // שמירה שנעשתה באמצע שיעור או טיסת ניסיון: הכלי של בית הספר לא נשאר אצל השחקן
         const v = call('player', 'vehicle'), a = C.air(), t = v && a && a.state(v), club = t && (t.type === 'heli_light' || t.type === 'plane_light');
         if (t && ![...live.values()].includes(v) && !call('missions', 'active') && !(club && M.has(lidOf(t.type)))) { call('player', 'exit', true); C.despawn(v); call('player', 'teleport', AIR.school.x, AIR.school.z, AIR.school.h); }

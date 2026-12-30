@@ -176,6 +176,8 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     for (const d of order) {
       const e = entries.get(d.id);
       e.ctx = makeCtx(e, { api, status: (id) => entries.get(id)?.status || 'missing' });
+      // מערכת שתופסת שגיאה בעצמה וממשיכה (missions: shield, part) — רושמת אותה כאן, כדי ש-errors() והבדיקות יראו אותה
+      e.ctx.noteError = (phase, err) => note(e, phase, err, true);
       if (onProgress && now() - tYield > 50 && typeof requestAnimationFrame === 'function') {
         // (בלשונית מוסתרת requestAnimationFrame לא נקרא — ממשיכים בכל מקרה אחרי 100 מ"ש)
         await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 100); });

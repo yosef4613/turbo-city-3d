@@ -333,6 +333,8 @@ function buildWorkshop(k) {
   const sign = textSign(['סדנת שדה התעופה', 'חרטות · גלגלי שיניים · תיקונים'], { w: 4.4, h: 0.86, bg: '#1f3d33', fg: '#ffe2a0' });
   { const q = P(0, 2.55, 3.62); sign.position.set(q.x, q.y, q.z); sign.rotation.y = Math.atan2(fx(WS.h), fz(WS.h)); g.add(sign); }
   k.add(g);
+  // הקיר האחורי עוצר את המצלמה: מי שעמד ליד הגלגל עם הפנים לרחוב ראה רק פח אפור על כל המסך (נטענו באמצע, או הסתובבו)
+  { const C = k.E.api('city'), a = P(-3.7, -1.95, 0), c = P(3.7, -1.95, 3.05), box = C.addSolid ? C.addSolid({ minX: Math.min(a.x, c.x), maxX: Math.max(a.x, c.x), minZ: a.z - 0.1, maxZ: a.z + 0.1, y0: Y, y1: Y + 3.05 }) : null; if (box) k.onDispose(() => C.removeSolid(box)); }
   return { P, Y };
 }
 // ניצוצות: 70 נקודות מהסכין החוצה ולמטה

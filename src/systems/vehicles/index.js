@@ -18,7 +18,7 @@
 //   מתחלפות), ומודל ההגה של המקלדת (חד באיטי, יציב במהיר). בלי keys — סמנטיקה של נהג מחשב גם ברכב של השחקן:
 //   רוורס רק עם reverse: 1, בלם הוא תמיד בלם, וגבול ההגה הקבוע ש-traffic/police מחשבים לפיו.
 // doors(vid) → [{role:'driver'|'passenger', x,y,z, heading}] — נקודות העמידה ליד הדלתות בעולם (driver = שמאל).
-// setDoor(vid, 'left'|'right', 0..1) → bool — פתיחת הדלת הקדמית (אנימציה בשיידר; רק kind 'car'). מי שפותח — סוגר (0).
+// setDoor(vid, 'left'|'right'|'rearL'|'rearR', 0..1) → bool — פתיחת דלת (אנימציה בשיידר; false — אין דלת כזאת). מי שפותח — סוגר (0).
 // seat(vid, 'driver'|'passenger') → {x,y,z, eye:{x,y,z}} — המושב ונקודת העין במערכת המקומית של object3d(vid)
 //   (x ימינה, y למעלה מהקרקע, z אחורה; החרטום ב-‎-len/2).
 // setColor(vid, '#rrggbb'|number) — צבע המרכב (המוסך, קניית רכב). setSiren/setLights כמו בחוזה.
@@ -34,7 +34,7 @@ import { buildBoat } from './mesh_boat.js';
 import { lookOf, LOOK } from './geo.js';
 import { deser } from './geo_unpack.js';
 import { carPhoto } from './photo.js';
-import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS, setVehicleQuality, tuneLook } from './materials.js';
+import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS, setVehicleQuality, tuneLook, bindDoors, moveDoors, DOOR_MAX, DOOR_MAX_R } from './materials.js';
 import { tuneOf, styled, fitsOf } from './tune.js';
 import { createLiftShow } from './lift_show.js';
 import { derive, initDyn, place, stepFull, stepSimple, headingOfQ, waves } from './physics.js';
@@ -227,7 +227,7 @@ export default function create() {
     if (D.glowsMore) glows.ex = D.glowsMore;
     const g = {
       shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels,
-      sail: D.sail ? { geo: deser(D.sail.geo), pivot: D.sail.pivot } : null, S: null, door: D.door, doorHx: D.doorHx, flame: deser(D.flame), glowGeo: deser(D.glowGeo),
+      sail: D.sail ? { geo: deser(D.sail.geo), pivot: D.sail.pivot } : null, S: null, door: D.door, hinge: D.hinge, flame: deser(D.flame), glowGeo: deser(D.glowGeo),
     };
     if (info.kind !== 'boat') {
       const wk = wheelKey(info, lod);
@@ -263,7 +263,7 @@ export default function create() {
   const customOf = (c) => {
     if (!c) return null;
     const u = c.up || {}, up = { engine: u.engine | 0, tank: u.tank | 0, fishing: u.fishing | 0, elec: u.elec | 0, design: u.design | 0 };
-    return { stripe: c.stripe || null, up, key: `${c.stripe || ''}:${up.engine}${up.tank}${up.fishing}${up.elec}${up.design}` };
+    return { stripe: c.stripe || null, gel: c.gel || null, up, key: `${c.gel ? c.gel + '/' : ''}${c.stripe || ''}:${up.engine}${up.tank}${up.fishing}${up.elec}${up.design}` };
   };
   // כמו מהמפעל (פס וציוד) — הגאומטריה המשותפת של הדגם, שנבנתה ב-Worker
   const FACTORY = (info) => `${info.b.lv.stripe}:00${info.fish0 | 0}00`;
@@ -298,12 +298,12 @@ export default function create() {
   function customReady(info, c) {
     const id = baseOf(info.id), key = id + '|' + (c.st ? c.gkey : c.key);
     if (customCache.has(key) || ctx.sync || !geoW || geoW.dead || customBad.has(key)) return true;
-    if (!customAsked.has(key)) { customAsked.add(key); geoW.queue.unshift({ type: id, lod: false, key, custom: c.st || { stripe: c.stripe, up: c.up } }); geoW.done = false; geoW.pump(); }
+    if (!customAsked.has(key)) { customAsked.add(key); geoW.queue.unshift({ type: id, lod: false, key, custom: c.st || { stripe: c.stripe, gel: c.gel, up: c.up } }); geoW.done = false; geoW.pump(); }
     return false;
   }
   function adoptCustom(d) {
     const D = d.G, glows = D.glows; if (D.glowsMore) glows.ex = D.glowsMore;
-    if (!customCache.has(d.key)) keepCustom(d.key, { shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels, glowGeo: deser(D.glowGeo), door: D.door, doorHx: D.doorHx, flame: deser(D.flame), wheelGeo: deser(D.wheelGeo), sail: D.sail ? { geo: deser(D.sail.geo), pivot: D.sail.pivot } : null }, mkInfo(d.type));
+    if (!customCache.has(d.key)) keepCustom(d.key, { shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels, glowGeo: deser(D.glowGeo), door: D.door, hinge: D.hinge, flame: deser(D.flame), wheelGeo: deser(D.wheelGeo), sail: D.sail ? { geo: deser(D.sail.geo), pivot: D.sail.pivot } : null }, mkInfo(d.type));
     for (const v of list.values()) if (v.custom && v.vis && geoKey(v) === d.key) { if (v.custom.st) swapGeo(v); else redraw(v); }
   }
   const redraw = (v) => { disposeVisual(v); makeVisual(v); applyFrame(v, 1); };
@@ -398,16 +398,11 @@ export default function create() {
       grp.add(flame);
     }
     const glassM = glass.material;
-    if (G.door) {
-      // ציר הדלת הקדמית: z בקצה הקדמי, x — רוחב הצד שם
-      const hz = G.door[0] - info.len / 2;
-      const hx = G.doorHx != null ? G.doorHx : G.S.section(G.door[0]).pts[9][0];
-      paint.userData.U.uDoor.value.set(hz, hx, 0, 0);
-      glassM.userData.U.uDoor.value.set(hz, hx, 0, 0);
-    }
+    bindDoors(G.hinge, paint, glassM, lightM);
     v.vis = { grp, shell, glass, detail, lights, glow, wheels, flame, paint, lightM, glowM, glassM, crank, lod: !near0, dents: [], burnt: false, _acc: 0.5 };
     if (!near0) detail.visible = false;
     if (v.roof) roofOn(v);
+    if (v.doors) moveDoors(paint, detail, v.doors);
     v.vis._acc = 0;
     // r6-cpu: החלקים יושבים בראשית של הקבוצה ולא זזים בתוכה — בלי חישוב מטריצה מקומית בכל פריים (updateMatrixWorld
     // עדיין מכפיל אותם במטריצה של הקבוצה)
@@ -423,6 +418,7 @@ export default function create() {
     if (v.info.kind === 'air') { air.disposeVisual(v); return; }
     if (v.driver === 'player') cockpit.off();
     root.remove(v.vis.grp);
+    if (v.doors) moveDoors(v.vis.paint, v.vis.detail, {}); // מחזיר את החומר למאגר
     if (v.vis.crank) v.vis.detail.material.dispose();
     v.vis.paint.dispose(); v.vis.lightM.dispose(); v.vis.glowM.dispose(); v.vis.glassM.dispose();
     if (v.vis.wheels) v.vis.wheels.dispose();
@@ -767,7 +763,7 @@ export default function create() {
       const old = v.ph; v.ph = derive(v.info, v.upg); v.ph.comY = old.comY; v.ph.comZ = old.comZ;
       return true;
     },
-    // setCustom(vid, {stripe, up}) — צבע הפס והשדרוגים שרואים על הסירה; null — כמו מהמפעל
+    // setCustom(vid, {stripe, up, gel}) — gel: צבע הגוף במקום לבן (הסירה השחורה של גדעון) · צבע הפס והשדרוגים שרואים על הסירה; null — כמו מהמפעל
     setCustom(id, c) {
       const v = list.get(id);
       if (!v) return false;
@@ -975,12 +971,19 @@ export default function create() {
     // פתיחת דלת קדמית (0..1) — לאנימציית הכניסה/היציאה של player
     setDoor(id, side, amount) {
       const v = list.get(id);
-      if (!v || !v.vis || v.info.kind !== 'car') return false;
-      v.doors = v.doors || { left: 0, right: 0 };
-      v.doors[side === 'right' ? 'right' : 'left'] = Math.max(0, Math.min(1, Number(amount) || 0));
-      const a = 1.12;
-      for (const U of [v.vis.paint.userData.U, v.vis.glassM.userData.U]) { U.uDoor.value.z = v.doors.left * a; U.uDoor.value.w = v.doors.right * a; }
+      if (!v || !v.vis || v.info.form || v.info.kind === 'boat' || v.info.kind === 'air') return false;
+      const k = side === 'right' || side === 'rearL' || side === 'rearR' ? side : 'left', G = geoCache.get(v.type) || geomsFor(v.type, true);
+      if (!G.hinge || ((k === 'rearL' || k === 'rearR') && !G.hinge.r) || (k !== 'left' && v.info.kind === 'bus')) return false;
+      v.doors = v.doors || { left: 0, right: 0, rearL: 0, rearR: 0 };
+      v.doors[k] = Math.max(0, Math.min(1, Number(amount) || 0));
+      moveDoors(v.vis.paint, v.vis.detail, v.doors);
       return true;
+    },
+    // הדלת של הדגם (מקומי, לצד ימין): z/x הציר, z1 הקצה, hx/hy/hz הידית, max הזווית המלאה. null — אין דלת נפתחת
+    doorAt(id, side = 'left') {
+      const v = list.get(id); if (!v || v.info.form || v.info.kind === 'boat' || v.info.kind === 'air') return null;
+      const H = (geoCache.get(v.type) || geomsFor(v.type, true)).hinge, rear = side === 'rearL' || side === 'rearR', q = H && (side === 'left' || v.info.kind !== 'bus') && (rear ? H.r : H.f);
+      return q ? { ...q, max: rear ? DOOR_MAX_R : DOOR_MAX } : null;
     },
     // המושב (במערכת המקומית של object3d: x ימינה, y למעלה מהקרקע, z אחורה) ונקודת העין
     seat(id, which = 'driver') {
@@ -1034,7 +1037,9 @@ export default function create() {
       if (!v) return [];
       const info = v.info, d = api.seat(id, 'driver');
       if (!d) return [];
-      const S0 = (k, q, door) => ({ id: k, x: q.x, y: q.y, z: q.z, door });
+      // open — הדלת שנפתחת (setDoor), dz — איפה עומדים לידה (מאחורי הקצה שלה)
+      const F = api.doorAt(id, 'left'), Q = api.doorAt(id, 'rearL'), way = (door, rear) => { const q = rear ? Q : F; return !door || !q ? {} : { open: rear ? (door === 'left' ? 'rearL' : 'rearR') : door, dz: q.z1 + 0.18 }; };
+      const S0 = (k, q, door) => ({ id: k, x: q.x, y: q.y, z: q.z, door, ...way(door, false) });
       if (info.form) {
         const out = [S0('driver', d, null)];
         if (info.form === 'bike' && info.seats >= 2) out.push({ id: 'pillion', x: 0, y: d.y + 0.06, z: d.z + 0.42, door: null });
@@ -1046,8 +1051,8 @@ export default function create() {
       if (info.kind === 'car' && info.seats >= 4 && !info.ds.feat.includes('vanBox') && info.h < 2.2) {
         const rz = d.z + (info.id === 'limo' ? 2.2 : info.len > 4.9 ? 1.0 : info.len < 4.1 ? 0.78 : 0.9);
         const rx = info.w * 0.24;
-        out.push({ id: 'rearL', x: -rx, y: d.y, z: rz, door: 'left' }, { id: 'rearR', x: rx, y: d.y, z: rz, door: 'right' });
-        if (info.seats >= 5 && info.w >= 1.75) out.push({ id: 'rearM', x: 0, y: d.y, z: rz, door: 'right' });
+        out.push({ id: 'rearL', x: -rx, y: d.y, z: rz, door: 'left', ...way('left', !!Q) }, { id: 'rearR', x: rx, y: d.y, z: rz, door: 'right', ...way('right', !!Q) });
+        if (info.seats >= 5 && info.w >= 1.75) out.push({ id: 'rearM', x: 0, y: d.y, z: rz, door: 'right', ...way('right', !!Q) });
       }
       return out;
     },
