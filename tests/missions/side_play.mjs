@@ -85,7 +85,8 @@ try {
         if (!a || a.id !== id) return { over: true };
         await new Promise((r) => setTimeout(r, 4));
         const RM = G.api('city').rooms && G.api('city').rooms(), q = M._room();
-        if (listen && (M._comms.busy() || a.scene || a.locked || a.intro || (q && q.speaking) || (G.api('npc') && G.api('npc').conversing && G.api('npc').conversing()))) { G.step(20); return { a, wait: true }; }
+        if (listen && (M._comms.busy() || a.scene || a.intro || (q && q.speaking) || (G.api('npc') && G.api('npc').conversing && G.api('npc').conversing()))) { G.step(20); return { a, wait: true }; }
+        if (listen && a.locked) { M.trigger('interact'); G.step(20); return { a, wait: true }; } // נעול ושקט: פעולה שמחכה ללחיצות F (ניפוח הגלגל)
         if (shots && q && q.ask && window.__askSeen !== a.stepId) { window.__askSeen = a.stepId; G.step(30); return { a, ask: true }; } // רגע ההחלטה — מצלמים לפני שבוחרים
         if ((a.type === 'choice' || (q && q.ask)) && !a.intro && want != null) { if (M.trigger('choose', want)) { G.step(30); return { a, chose: want }; } }
         if (q) a.q = q;
