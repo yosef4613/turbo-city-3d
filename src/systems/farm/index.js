@@ -3,7 +3,7 @@
 // מהמשחק הקודם: 074v_farm.js (farmSow / farmStart / farmStep / farmSell), ‏074v_farm_plots.js (20 החלקות, 3 נקודות המכירה).
 // F — הפעולה: לחרוש, לזרוע (בוחרים בטלפון), להשקות, לקצור, לקטוף תפוחים, לקנות ולמכור; בטרקטור — להוריד ולהרים את הכלי. P תמיד טלפון.
 // רחוק: רק השעון (tick) — בלי ציור, בלי מבנים ובלי טרקטור.
-import { FARM, PLOTS, MARKETS, BUILD, ORCHARD, TRACTOR, farmW, farmL, farmH, plotAt, inFarm } from '../../shared/farm.js';
+import { FARM, PLOTS, MARKETS, BUILD, PENS, ORCHARD, TRACTOR, farmW, farmL, farmH, plotAt, inFarm } from '../../shared/farm.js';
 import { createRules, OP_NAME, CELL } from './rules.js';
 import { createCropsDraw } from './crops_draw.js';
 import { createSite, glassMat, poolMat } from './site.js';
@@ -277,7 +277,26 @@ export default function create() {
   const plotInfo = (s) => ({ id: s.p.id, name: s.p.name, kind: s.p.kind, gh: !!s.p.gh, low: s.p.low, phase: R.phase(s), stage: R.stage(s), crop: s.crop, cropName: s.crop ? R.byId[s.crop].name : null, left: R.left(s), progress: Math.round(R.progress(s) * 100) / 100, need: R.need(s), op: s.op ? { kind: s.op.kind, by: s.op.by, done: Math.round(R.done01(s) * 100) / 100 } : null, x: 0, z: 0 });
   const withPos = (o, p) => { const [x, z] = farmW(p.st[0], p.st[1]); o.x = Math.round(x * 10) / 10; o.z = Math.round(z * 10) / 10; return o; };
 
+  // המצלמה לא נכנסת לקירות של מבני החווה (הם לא ברשת של העיר) — כמו home.camHit. [u0, v0, u1, v1, גובה]; מי שבפנים — הקופסה שלו לא חוסמת
+  let camBoxes = null;
+  function camHit(o, d, far) {
+    if (dist > 40) return null;
+    if (!camBoxes) camBoxes = [BUILD.barn, BUILD.shop, BUILD.pack, BUILD.village].map((b) => [b.u - b.w / 2, b.v - b.d / 2, b.u + b.w / 2, b.v + b.d / 2, b.top - 0.4]).concat([PENS.sheep, PENS.horses, PENS.cows].map((p) => [...p.shed, 4.4]));
+    const a = farmL(o.x, o.z), b = farmL(o.x + d.x, o.z + d.z), du = b[0] - a[0], dv = b[1] - a[1], g = call('world', 'heightAt', o.x, o.z) || 0; let best = null;
+    for (const q of camBoxes) {
+      if (a[0] > q[0] && a[0] < q[2] && a[1] > q[1] && a[1] < q[3]) continue;
+      let t0 = 0, t1 = best ?? far;
+      for (const [p, v, lo, hi] of [[a[0], du, q[0] - 0.15, q[2] + 0.15], [a[1], dv, q[1] - 0.15, q[3] + 0.15], [o.y - g, d.y, -3, q[4]]]) {
+        if (Math.abs(v) < 1e-6) { if (p < lo || p > hi) t1 = -1; continue; }
+        const x = (lo - p) / v, y = (hi - p) / v; t0 = Math.max(t0, Math.min(x, y)); t1 = Math.min(t1, Math.max(x, y));
+      }
+      if (t0 <= t1 && t0 > 0) best = t0;
+    }
+    return best;
+  }
+
   const api = {
+    camHit,
     // חנות החווה במסך הקנייה הגדול — רק כשעומדים בנקודת מכירה
     openShop() { const t = R && findTarget(); if (!P.foot || !t || !t.market) return false; call('ui', 'closePhone'); return shop.open(t.market.id); },
     info: () => ({ crops: cfg ? cfg.crops : [], apple: cfg && cfg.apple, goods: cfg ? cfg.goods : [], clock: R ? R.S.clock : 0, seeds: R ? { ...R.S.seeds } : {}, bag: R ? { ...R.S.bag } : {}, n: R ? { ...R.S.n } : {}, pref: R && R.S.pref, visited: !!(R && R.S.visited), bonus: cfg ? bonus() : 0, applesIn: R ? Math.max(0, Math.ceil(R.S.apples.ripeAt - R.S.clock)) : 0, fee: cfg ? cfg.machine.fee : 0 }),

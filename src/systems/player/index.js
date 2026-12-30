@@ -199,6 +199,8 @@ export default function createPlayer() {
       let H = null; try { H = ctx.api('home'); } catch (e) { /* */ }
       const h = H && H.camHit ? H.camHit(o, d, Math.min(far, t, hit ? hit.distance : Infinity)) : null;
       if (h != null) t = Math.min(t, h);
+      let W = null; try { W = ctx.api('farm'); } catch (e) { /* */ }
+      const w = W && W.camHit ? W.camHit(o, d, Math.min(far, t, hit ? hit.distance : Infinity)) : null; if (w != null) t = Math.min(t, w); // מבני החווה
       if (t < Infinity && !(hit && hit.distance <= t)) return { point: { x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t }, distance: t };
       return hit;
     },
