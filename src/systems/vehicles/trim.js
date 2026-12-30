@@ -4,6 +4,7 @@
 // גם: איפה הדלתות, החלונות והעמודים (glassZones / doorLayout) — לסיווג הגוף ולמרווחי הפחים בחומר (LOOK).
 import * as THREE from 'three';
 import { luxFeat } from './trim_lux.js';
+import { cabSeatD } from './specs.js';
 import { lin, LG, LIGHT_COLORS } from './geo.js';
 import { surf as surfFull } from './body.js';
 import { decalUV } from './plates.js';
@@ -163,8 +164,58 @@ function rearDoor(S, info, fd) {
   const end = S.boxy ? S.dB - S.ra * 0.92 : Math.min(S.k3 - 0.06, S.dB - S.ra * 0.42);
   return [fd[1] + 0.006, Math.max(fd[1] + 0.5, end)];
 }
+// ---------- הדלת הנפתחת (r8-cardoors) ----------
+// frontDoor — לפי המידות של הדגם, וממנה נקבע מקום הנהג (לא לשנות). כאן — איפה הפח נחתך באמת: הקצה הקדמי צמוד לעמוד הקדמי ולקשת,
+// הסף נשאר בגוף, והדלת האחורית עוקפת את קשת הגלגל. d — מהחרטום, y — גובה. code — aDoor: 1/2 קדמית שמאל/ימין, 4/5 אחורית.
+export const DOOR_REAR = 3;
+export function doorPlan(S, info) {
+  if (S._doors !== undefined) return S._doors;
+  const cab = cabDoors(S, info);
+  if (cab) return (S._doors = cab);
+  const fd = frontDoor(S, info);
+  if (!fd) return (S._doors = null);
+  const dm = info.d, feat = new Set(info.ds.feat || []), lip = feat.has('cladding') ? 0.07 : 0.026, arch = S.dA + S.ra + lip + 0.014;
+  const y0 = dm.gc + Math.min(0.2, (dm.belt - dm.gc) * 0.22), hip = (fd[0] + fd[1]) / 2 + 0.12;
+  const c0 = info.doors ? Math.max(fd[0], arch) : Math.max(S.k0 + 0.03, arch);
+  let c1 = fd[1];
+  if (c1 - c0 > 1.35) c1 = Math.min(c1, Math.max(hip + 0.34, c0 + 1)); // ואן: דלת רגילה, ומאחוריה פח — לא דלת של 1.8 מ'
+  const list = [{ code: 1, c0, c1, y0, arc: null }];
+  const rd = rearDoor(S, info, fd);
+  if (rd) {
+    // קשת הגלגל האחורי: מצולע משיקים סביב השפה
+    const ra = S.ra + lip + 0.016, pl = [];
+    for (let k = 0; k <= 3; k++) { const t = Math.PI * (1 - k / 6); pl.push([Math.cos(t), Math.sin(t)]); }
+    const V = [[S.dB - ra, y0]], g = Math.tan(Math.PI / 12) * ra;
+    for (const [c, q] of pl.slice(0, 3)) V.push([S.dB + c * ra + q * g, S.r + q * ra - c * g]);
+    const r1 = rd[1], out = [];
+    for (let i = 0; i < V.length; i++) {
+      if (V[i][0] >= r1) { if (i) { const a = V[i - 1], b = V[i], t = (r1 - a[0]) / (b[0] - a[0]); out.push([r1, a[1] + (b[1] - a[1]) * t]); } break; }
+      if (V[i][1] >= y0 - 1e-6) out.push(V[i]);
+    }
+    list.push({ code: 1 + DOOR_REAR, c0: rd[0], c1: r1, y0, arc: out.length > 1 ? { d: S.dB, y: S.r, ra, pl, out } : null });
+  }
+  return (S._doors = { list, front: list[0], rear: list[1] || null, y0, open: feat.has('openTop') });
+}
+// קבינה של משאית: הדלת מעל קשת הגלגל (כמו cabGaps ב-trim_trucks.js); קבינה כפולה — גם דלת צוות. אוטובוס — דלת נהג, רק בשמאל
+function cabDoors(S, info) {
+  const dm = info.d;
+  if (info.kind === 'bus') { const q = { code: 1, c0: 0.2, c1: 1.3, y0: dm.gc + 0.2, arc: null, only: -1 }; return { list: [q], front: q, rear: null, y0: q.y0, open: false }; }
+  if (!info.cabOnly) return null;
+  const y0 = dm.wd + 0.13, c0 = info.ds.cab ? 0.2 : S.k0 + 0.03, end = S.L - 0.16, crew = (info.ds.doors || 2) >= 4, m = (S.k0 + 0.06 + end) / 2;
+  const full = end + 0.03, c1 = crew ? m : dm.cabWin ? dm.cabWin + 0.03 : full - c0 > 1.35 ? Math.min(full, Math.max(cabSeatD(info) + 0.46, c0 + 1.05)) : full;
+  const list = [{ code: 1, c0, c1, y0, arc: null }];
+  if (crew) list.push({ code: 1 + DOOR_REAR, c0: m + 0.006, c1: end + 0.03, y0, arc: null });
+  return { list, front: list[0], rear: list[1] || null, y0, open: false };
+}
+/** המראה הצדדית — על הדלת (ולא על הכנף שלפניה) */
+const mirrorD = (S, info) => { const P = doorPlan(S, info), md = S.k0 + Math.min(0.2, (S.k1 - S.k0) * 0.22); return P ? Math.max(md, P.front.c0 + 0.07) : md; };
+// כל מה שנבנה מאז from ({shell, detail, lights}: כמה קודקודים היו) — שייך לדלת
+export const markDoor = (B, from, code) => {
+  for (const k of ['shell', 'detail', 'lights', 'glass']) { if (from[k] == null) continue; const g = B[k]._grp; for (let i = from[k]; i < B[k].n; i++) if (k === 'shell' || k === 'glass') g[i] = code; else if (g[i] < 100) g[i] += 100 * code; }
+};
+export const nowAt = (B) => ({ shell: B.shell.n, detail: B.detail.n, lights: B.lights.n, glass: B.glass.n });
 const SPORTY = new Set(['sport', 'wedge', 'comet', 'superv8', 'superv12', 'superspider', 'hyperev']);
-export function glassZones(S, info) {
+export function glassZones(S, info, lod = 0) {
   const dm = info.d, ds = info.ds, feat = new Set(ds.feat || []), L = S.L, kind = info.kind;
   const Z = { side: [], ws: null, rw: null, any: false, blackBand: null, busDoors: null };
   if (dm.ws > 0.08) Z.ws = [S.k0, S.k1];
@@ -174,27 +225,37 @@ export function glassZones(S, info) {
   if (kind === 'bus') {
     Z.busDoors = [[10.55, 11.75], [5.6, 6.8], [1.6, 2.8]].map(([x0, x1]) => [L - x1, L - x0]);
     let p0 = start;
-    for (let d = 0.95; d < L - 0.4; d += 1.32) { if (d - 0.05 > p0 + 0.2) Z.side.push([p0, d - 0.05]); bands.push([d - 0.05, d + 0.05]); p0 = d + 0.05; }
+    for (let d = 1.3; d < L - 0.4; d += 1.32) { if (d - 0.05 > p0 + 0.2) Z.side.push([p0, d - 0.05]); bands.push([d - 0.05, d + 0.05]); p0 = d + 0.05; }
     if (L - 0.3 > p0 + 0.2) Z.side.push([p0, L - 0.3]);
   } else if (info.cabOnly) {
     const end = L - 0.16;
     if ((ds.doors || 2) >= 4) { const m = (start + end) / 2; Z.side.push([start, m - 0.04], [m + 0.04, end]); bands.push([m - 0.04, m + 0.04]); }
     else if (dm.cabWin) { Z.side.push([start, dm.cabWin]); if (end - dm.cabWin < 0.3) bands.push([dm.cabWin, end]); }
-    else Z.side.push([start, end]);
+    else { const c1 = doorPlan(S, info).front.c1; if (end - c1 > 0.2) { Z.side.push([start, c1 - 0.03], [c1 + 0.05, end]); bands.push([c1 - 0.03, c1 + 0.05]); } else Z.side.push([start, end]); } // קבינה ארוכה: עמוד מאחורי הדלת
   } else if (kind === 'car') {
-    const fd = frontDoor(S, info), rd = rearDoor(S, info, fd);
+    const fd0 = frontDoor(S, info), rd = rearDoor(S, info, fd0), P = doorPlan(S, info), fd = P ? [P.front.c0, P.front.c1] : fd0;
     const tailEnd = S.boxy ? L - (S.big ? 0.14 : 0.17) : S.k3 - Math.max(0.1, Math.min(0.3, dm.rw * 0.3 + 0.1));
     if (feat.has('vanBox')) Z.side.push([start, fd[1] - 0.03]);
     else if (rd) {
       Z.side.push([start, fd[1] - 0.035]); bands.push([fd[1] - 0.035, fd[1] + 0.045]);
+      if (rd[0] - fd[1] > 0.2) { Z.side.push([fd[1] + 0.045, rd[0] - 0.04]); bands.push([rd[0] - 0.04, rd[0] + 0.04]); }
       if (S.boxy) {
-        Z.side.push([fd[1] + 0.045, rd[1] - 0.035]); bands.push([rd[1] - 0.035, rd[1] + 0.055]);
+        Z.side.push([Math.max(fd[1] + 0.045, rd[0] + 0.039), rd[1] - 0.035]); bands.push([rd[1] - 0.035, rd[1] + 0.055]);
         if (tailEnd - rd[1] > 0.25) Z.side.push([rd[1] + 0.055, tailEnd]);
-      } else Z.side.push([fd[1] + 0.045, Math.min(tailEnd, rd[1] + 0.12)]);
+      } else Z.side.push([Math.max(fd[1] + 0.045, rd[0] + 0.039), Math.min(tailEnd, rd[1] - 0.03)]), bands.push([rd[1] - 0.03, rd[1] + 0.035]), tailEnd - rd[1] > 0.2 && Z.side.push([rd[1] + 0.035, Math.min(tailEnd, rd[1] + 0.3)]);
     } else {
       Z.side.push([start, fd[1] - 0.025]);
       const q0 = fd[1] + 0.06;
       if (!SPORTY.has(info.id) && tailEnd - q0 > 0.3) { Z.side.push([q0, tailEnd]); bands.push([fd[1] - 0.025, q0]); }
+    }
+  }
+  // הדלת נפתחת: מה שלפני הקצה הקדמי שלה נשאר בגוף — משולש שחור, או חלון קבוע קטן עם עמוד (מיניוואן)
+  const P = !lod && kind !== 'bus' ? doorPlan(S, info) : null;
+  if (P && Z.side.length) {
+    const c0 = P.front.c0, s0 = Z.side[0];
+    if (c0 + 0.035 > s0[0] && c0 < s0[1] - 0.3) {
+      if (c0 - start > 0.16) { Z.side.unshift([s0[0], c0 - 0.03]); bands.push([c0 - 0.03, c0 + 0.035]); } else bands[0][1] = c0 + 0.035;
+      s0[0] = c0 + 0.035;
     }
   }
   // עמודים נוספים לאורך החלונות (לימוזינה — ds.pillars, מרחקים מהחרטום)
@@ -212,11 +273,13 @@ export function glassZones(S, info) {
   return Z;
 }
 const W2 = (S) => S.W / 2;
+/** קווי הדלת של קבינה (LOOK) */
+export const boxGaps = (P, z, belt) => P.list.flatMap((q) => [[z(q.c0), q.y0, z(q.c0), belt - 0.01], [z(q.c1), q.y0, z(q.c1), belt - 0.01], [z(q.c0), q.y0, z(q.c1), q.y0]]);
 // הדלתות למרווחים (LOOK) ולתחנות הלופט
-export function doorLayout(S, info) {
+export function doorLayout(S, info, lod = 0) {
   const dm = info.d, L = S.L, z = (d) => d - L / 2;
   const fd = frontDoor(S, info), rd = rearDoor(S, info, fd);
-  const Z = glassZones(S, info);
+  const Z = glassZones(S, info, lod), P = doorPlan(S, info);
   const st = [];
   for (const [a, b] of Z.side) st.push(a, b);
   for (const [a, b] of Z.blackBands || []) st.push(a, b);
@@ -225,21 +288,20 @@ export function doorLayout(S, info) {
   if (Z.busDoors) for (const [a, b] of Z.busDoors) st.push(a, a + 0.06, (a + b) / 2 - 0.025, (a + b) / 2 + 0.025, b - 0.06, b);
   if ((info.ds.feat || []).some((f) => f === 'oldCargo' || f === 'bed')) st.push(S.k3 + 0.04, L - 0.07);
   const gapsSide = [], gapsTop = [];
+  if (!fd && P) for (const q of P.list) st.push(q.c0, q.c1);
+  if (!fd && P && info.kind === 'bus') gapsSide.push(...boxGaps(P, z, dm.belt));
   if (fd && info.kind === 'car') {
-    st.push(fd[0], fd[1]);
-    const ySill = dm.gc + Math.min(0.2, (dm.belt - dm.gc) * 0.22);
-    const yTop = dm.belt - 0.012;
-    // הדלת הקדמית: קצה קדמי (צמוד לקשת), קצה אחורי, תחתית
-    gapsSide.push([z(fd[0]), ySill, z(fd[0]) + 0.02, yTop]);
-    const back = rd ? rd[1] : fd[1];
-    gapsSide.push([z(fd[1]), ySill, z(fd[1]), yTop]);
-    if (rd) {
-      st.push(rd[1]);
-      const yArch = Math.min(yTop - 0.08, S.r * 2 + 0.07);
-      gapsSide.push([z(rd[1]), yArch, z(rd[1]) - 0.01, yTop]);
-      gapsSide.push([z(rd[1]), yArch, z(Math.max(rd[0] + 0.3, S.dB - S.ra * 0.95)), ySill + 0.03]);
+    const yTop = dm.belt - 0.012, f = P.front, q = P.rear;
+    st.push(f.c0, f.c1); if (q) st.push(q.c0, q.c1);
+    // הדלת הקדמית: קצה קדמי, קצה אחורי ותחתית; האחורית — עוקפת את הקשת
+    gapsSide.push([z(f.c0), f.y0, z(f.c0), yTop], [z(f.c1), f.y0, z(f.c1), yTop]);
+    if (q && q.c0 - f.c1 > 0.05) gapsSide.push([z(q.c0), q.y0, z(q.c0), yTop], [z(q.c0), q.y0, z(q.arc ? q.arc.out[0][0] : q.c1), q.y0], [z(f.c0), f.y0, z(f.c1), f.y0]);
+    else gapsSide.push([z(f.c0), f.y0, z(q ? (q.arc ? q.arc.out[0][0] : q.c1) : f.c1), f.y0]);
+    if (q) {
+      const o = q.arc ? q.arc.out : [[q.c1, q.y0]];
+      for (let i = 1; i < o.length; i++) gapsSide.push([z(o[i - 1][0]), o[i - 1][1], z(o[i][0]), o[i][1]]);
+      gapsSide.push([z(q.c1), o[o.length - 1][1], z(q.c1), yTop]);
     }
-    gapsSide.push([z(fd[0]) + 0.01, ySill, z(Math.min(back, rd ? S.dB - S.ra * 0.95 : back)), ySill]);
     // תפר הכנף / הפגוש: מפינת הפנס אל הקשת הקדמית; והאחורי — מהפנס האחורי אל הקשת האחורית
     // קו הפגוש: כמעט אופקי, מתחתית הפנס אל שפת הקשת
     const seam = (y, da, s) => { const yy = Math.min(y, S.r + S.ra * 0.8), q = Math.sqrt(Math.max(0, S.ra * S.ra - (yy - S.r) ** 2)); return [z(da + s * (q + 0.004)), yy]; };
@@ -586,11 +648,12 @@ export function carTrim(S, info, B, glows, sf) {
   }
 
   // ================= הצד =================
-  const fd = frontDoor(S, info), rd = rearDoor(S, info, fd);
+  const fd = frontDoor(S, info);
   if (ds.cab && info.cabOnly) { /* מראות גדולות — trim_trucks.js */ } else if (kind !== 'bus') {
     // מראות: בסיס שחור ליד העמוד הקדמי, זרוע, כיפה בצבע הרכב, זכוכית אחורה, איתות
-    const md = S.k0 + Math.min(0.2, (S.k1 - S.k0) * 0.22);
+    const md = mirrorD(S, info), onDoor = doorPlan(S, info);
     for (const sx of [-1, 1]) {
+      const from = nowAt(B);
       const yb0 = belt + (big ? 0.25 : 0.02);
       const p = SD(md, yb0, sx);
       const mw = big ? 0.13 : 0.2, mh = big ? 0.3 : 0.105, mz = big ? 0.09 : 0.075;
@@ -604,6 +667,7 @@ export function carTrim(S, info, B, glows, sf) {
       ellipsoid(B.detail, [cx, cy, cz + 0.004], mw * 0.42, mh * 0.4, 0.012, A.mirror, [0, sx * 0.08, 0], 14, 4, [0, Math.PI]);
       // איתות על הכיפה
       patch(B.lights, (u, v) => [cx + sx * (mw * 0.12 + u * mw * 0.32), cy - mh * 0.22 + v * mh * 0.12, cz - mz * 0.82], 1, 1, 0.003, amberL(sx), [0, 0, -1]);
+      if (onDoor) markDoor(B, from, sx < 0 ? 1 : 2); // המראה זזה עם הדלת
     }
   } else {
     for (const sx of [-1, 1]) {
@@ -613,14 +677,15 @@ export function carTrim(S, info, B, glows, sf) {
     }
   }
   // ידיות דלתות (שטוחות, בצבע או כרום) מעל קו הכתף
-  if (kind === 'car' && fd) {
+  if (doorPlan(S, info) && !ds.cab) {
     const handleA = feat.has('chromeLine') || feat.has('chromeBumpers') ? A.chrome : paint;
     const yH = belt - (big ? 0.2 : 0.085);
-    for (const sx of [-1, 1]) for (const dr of [fd, rd]) {
-      if (!dr) continue;
-      const d = dr[1] - 0.2;
+    for (const sx of [-1, 1]) for (const dr of doorPlan(S, info).list) {
+      if (dr.only && dr.only !== sx) continue;
+      const d = dr.c1 - 0.2, from = nowAt(B);
       patch(B.detail, (u, v) => SD(d + (u - 0.5) * 0.13, yH + (v - 0.5) * 0.034, sx), 2, 1, 0.0025, A.gloss, [sx, 0, 0]);
       patch(handleA === paint ? B.shell : B.detail, (u, v) => { const q = SD(d + (u - 0.5) * 0.115, yH + 0.003 + (v - 0.5) * 0.02, sx); return q; }, 2, 1, 0.008, handleA, [sx, 0, 0]);
+      markDoor(B, from, dr.code + (sx > 0 ? 1 : 0));
     }
     if (feat.has('chromeLine')) for (const sx of [-1, 1]) patch(B.detail, (u, v) => SD(S.k0 + 0.15 + (S.k3 - S.k0 - 0.3) * u, belt - 0.004 + v * 0.01, sx), 10, 1, 0.004, A.chrome, [sx, 0, 0]);
     // פתח אוויר צדי (מכוניות־על): טרפז — השפה הקדמית נוטה לאחור כלפי מעלה, השפה התחתונה ארוכה; מסגרת כהה מבריקה,
@@ -989,7 +1054,7 @@ export function lodTrim(S, info, B, glows, level) {
       else patch(B.lights, (u, v) => R(sx * lerp(TP.x0, TP.x1, u), tailShape(TP, u, v)), n, 1, 0.012, L_TAIL, RW, (u, v) => [u, v]);
     }
     if (level === 1 && !info.cabOnly && info.kind !== 'bus') {
-      const md = S.k0 + Math.min(0.2, (S.k1 - S.k0) * 0.22), p = [sx * S.section(md).hw, dm.belt + 0.04, md - L / 2];
+      const md = mirrorD(S, info), p = [sx * S.section(md).hw, dm.belt + 0.04, md - L / 2];
       B.shell.box(p[0] + sx * 0.1, p[1] + 0.05, p[2] + 0.05, 0.18, 0.1, 0.08, paint);
     }
   }

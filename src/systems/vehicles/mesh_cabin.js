@@ -18,7 +18,7 @@
 import { cabSeatD } from './specs.js';
 import { lin, LG } from './geo.js';
 import { surf } from './mesh_car.js';
-import { glassZones } from './trim.js';
+import { glassZones, doorPlan, markDoor } from './trim.js';
 
 export const CABIN_RIG = new Map();
 // סימוני aGrp בתוך התא (כולם בין 0.5 ל-1.5 — "פנים" בחומר הפרטים)
@@ -366,9 +366,9 @@ function bakeAO(B, i0, K) {
       if (ny < -0.5) k *= 2.3; // תקרה: מוארת מהחזר של המושבים והרצפה
       memo.set(key, k);
     }
-    const g = k * lift(C[i * 3], C[i * 3 + 1], C[i * 3 + 2], B._grp[i] > 0.5 ? K.gainIn : K.gain);
+    const g = k * lift(C[i * 3], C[i * 3 + 1], C[i * 3 + 2], B._grp[i] % 100 > 0.5 ? K.gainIn : K.gain);
     // האור בתא מגיע מהשמיים (כחול) למעלה ומהקרקע (חום) למטה — איזון לבן, אחרת אפור נראה כחול כהה ותקרה בהירה נראית חומה
-    const w = B._grp[i] > 0.5 || !K.warm ? 0 : ny < -0.5 ? -1 : 1;
+    const w = B._grp[i] % 100 > 0.5 || !K.warm ? 0 : ny < -0.5 ? -1 : 1;
     C[i * 3] *= g * (1 + 0.25 * w); C[i * 3 + 1] *= g; C[i * 3 + 2] *= g * (1 - 0.35 * w);
   }
 }
@@ -715,12 +715,19 @@ function lining(K, opt) {
   const pt = (d, i) => { const [a, b, t] = S.tableAt(Math.max(0, Math.min(L, d))); return [a.pts[i][0] * (1 - t) + b.pts[i][0] * t, a.pts[i][1] * (1 - t) + b.pts[i][1] * t]; };
   const inX = (d, y) => sp.side(d, y) - 0.055;
   // הדלתות: תחנות לאורך — מחיצת המנוע, אחרי הלוח, סוף הדלת הקדמית, (סוף האחורית), סוף התא
-  const fd = info.kind === 'car' && zones.side.length ? zones.side[0][1] + 0.03 : null;
+  const doors = K.doors = doorPlan(S, info), fd = doors && info.kind === 'car' ? doors.front.c1 : null;
   let st = [dFire, K.dash.dR + 0.02];
   if (S.big) st = [dFire, dFire + 0.13, Math.max(K.dash.dR, dFire + 0.3) + 0.02];
   if (bus) { const q = st[st.length - 1]; for (let i = 1; i <= 4; i++) st.push(q + ((dEnd - q) * i) / 5); } else if (fd && fd < dEnd - 0.4) st.push(fd);
   if (!bus && dEnd - st[st.length - 1] > 1.95) st.push((dEnd + st[st.length - 1]) / 2);
   st.push(dEnd);
+  if (doors) {
+    // תחנות בקצות הדלתות: שם הדיפון נחתך, וזז עם הדלת (mesh_doors.js)
+    const s1 = st[1];
+    for (const q of doors.list) for (const d of [q.c0, q.c1]) if (d > dFire + 0.04 && d < dEnd - 0.03 && !st.some((x) => Math.abs(x - d) < 0.012)) st.push(d);
+    st.sort((a, b) => a - b); K.toe = s1;
+  }
+  K.cut = [];
   const yS = (d) => { const p = pt(d, 11); return Math.min(p[1], dm.belt + 0.06); };
   const arm = yFl + (dm.belt - yFl) * 0.52;
   const arch = S.dA + S.ra, flo = [];
@@ -731,9 +738,15 @@ function lining(K, opt) {
       return [[s * xl, yFl, z(d)], [s * (Math.max(xl, x1 - 0.004)), arm, z(d)], [s * x1, y - 0.045, z(d)], [s * (x1 + 0.012), y - 0.008, z(d)], [s * Math.max(x1 + 0.014, xg - 0.006), y + 0.008, z(d)]];
     };
     flo.push(st.map((d) => col(d)[0]));
-    const C = st.map(col);
+    const C = st.map(col), n0 = B.n;
+    if (!K.cardX) K.cardX = (d, y) => { // חצי הרוחב של הדיפון בנקודה — לעובי הדלת
+      let k = 0; while (k < st.length - 2 && st[k + 1] < d) k++;
+      const at = (c) => { let i = 0; while (i < 3 && c[i + 1][1] < y) i++; const p = c[i], q = c[i + 1], t = Math.max(0, Math.min(1, (y - p[1]) / Math.max(1e-6, q[1] - p[1]))); return Math.abs(p[0] + (q[0] - p[0]) * t); };
+      const t = Math.max(0, Math.min(1, (d - st[k]) / (st[k + 1] - st[k]))), a = at(C[k]);
+      return a + (at(C[k + 1]) - a) * t;
+    };
     sheet(B, C[0].map((_, r) => C.map((c) => c[r])), (r) => (r === 0 ? Tr : r === 1 ? Tc : Sl), (m) => [-s, m[1] > dm.belt - 0.02 ? 1 : 0, 0], 0.8);
-    if (bus) continue;
+    if (bus) { if (s < 0) K.cut.push([n0, B.n]); continue; }
     // משענת יד עם מגירה, ידית פתיחה ורמקול — בדלת הקדמית; משענת יד באחורית
     const ds = [[Math.max(K.dash.dR + 0.12, rig.hipD - 0.42), Math.min(rig.hipD + 0.2, (fd || dEnd) - 0.08)]];
     if (fd && K.rear && K.id !== 'police') ds.push([K.rear.hipD - 0.36, Math.min(K.rear.hipD + 0.08, dEnd - 0.15)]);
@@ -747,12 +760,17 @@ function lining(K, opt) {
       const xh = inX(a + 0.1, y + 0.08) - 0.008;
       quad(B, [s * xh, y + 0.07, z(a + 0.03)], [s * xh, y + 0.07, z(a + 0.16)], [s * xh, y + 0.095, z(a + 0.16)], [s * xh, y + 0.095, z(a + 0.03)], M(pal.spoke, 0.5, 0.35), [-s, 0, 0]);
     });
+    if (doors) doorCards(K, s, arm, ds);
+    K.cut.push([n0, B.n]);
   }
   // רצפה, רצפת הרגליים המשופעת ומחיצת המנוע — רצועה אחת
   // הקצוות = תחתית לוחות הדלת בדיוק (בלי חריץ)
   const xF = inX(dFire, K.dash.yLow), fr = st.map((_, k) => [flo[0][k], flo[1][k]]).reverse();
-  const f0 = fr.pop(), toe = Math.min(dFire + (S.big ? 0.1 : 0.3), st[1] - 0.02), kT = (toe - dFire) / (st[1] - dFire), nx = fr[fr.length - 1];
-  fr.push([0, 1].map((k) => [f0[k][0] + (nx[k][0] - f0[k][0]) * kT, yFl, z(toe)]), [0, 1].map((k) => [f0[k][0], yFl + 0.14, z(dFire + 0.02)]), [[-xF, K.dash.yLow, z(dFire + 0.02)], [xF, K.dash.yLow, z(dFire + 0.02)]]);
+  const f0 = fr.pop(), toe = Math.min(dFire + (S.big ? 0.1 : 0.3), (K.toe || st[1]) - 0.02);
+  // תחנות שלפני רצפת הרגליים המשופעת — בגובה שלה
+  const xAt = (k) => { let i = 0; while (i < st.length - 2 && st[i + 1] < toe) i++; const t = (toe - st[i]) / (st[i + 1] - st[i]); return flo[k][i][0] + (flo[k][i + 1][0] - flo[k][i][0]) * t; };
+  const pre = []; while (st[st.length - 1 - (fr.length - 1)] < toe + 0.005 && fr.length > 1) { const q = fr.pop(), d = q[0][2] + L / 2; if (d < toe - 0.02) pre.push(q.map((p) => [p[0], yFl + 0.14 * (toe - d) / (toe - dFire - 0.02), p[2]])); }
+  fr.push([0, 1].map((k) => [xAt(k), yFl, z(toe)]), ...pre, [0, 1].map((k) => [f0[k][0], yFl + 0.14, z(dFire + 0.02)]), [[-xF, K.dash.yLow, z(dFire + 0.02)], [xF, K.dash.yLow, z(dFire + 0.02)]]);
   sheet(B, fr, Fl, [0, 1, 0.1], 0.9);
   // דוושות
   if (!bus && pal !== PALS.old && dFire + 0.3 < rig.hipD - 0.4) for (const [x, w] of [[0.09, 0.022], [-0.02, 0.035]]) quad(B, [rig.xs + x - w, yFl + 0.06, z(dFire + 0.24)], [rig.xs + x + w, yFl + 0.06, z(dFire + 0.24)], [rig.xs + x + w, yFl + 0.17, z(dFire + 0.17)], [rig.xs + x - w, yFl + 0.17, z(dFire + 0.17)], M(pal === PALS.sport ? '#b9bfc5' : '#4a4d52', 0.3, 0.5), [0, 0.4, 1]);
@@ -827,6 +845,32 @@ function lining(K, opt) {
       for (const s of [-1, 1]) quad(B, [s * gx, yb, z(dEnd)], [s * xb, yb, z(dEnd)], [s * xt, gy1, z(dEnd)], [s * gx, gy1, z(dEnd)], Rf, [0, 0, -1]);
     }
   }
+}
+
+// הדיפון של הדלת: רמקול, כיס, ידית משיכה ופס קישוט. d — לאורך, y — גובה; הכול על הלוח עצמו (cardX). s — הצד
+function doorCards(K, s, arm, arms) {
+  const { B, pal, yFl, z } = K, rgb = M(pal.dashTop, 0, 0.8), deep = M('#0b0c0d', 0, 0.9), met = M(pal.spoke, 0.5, 0.35), card = M(pal.trimC, 0, 0.8);
+  K.doors.list.forEach((q, k) => {
+    const from = { detail: B.n }, y0 = Math.max(q.y0, yFl) + 0.035, X = (d, y, o) => [s * (K.cardX(d, y) - o), y, z(d)], back = q.arc ? Math.min(q.c1, q.arc.out[0][0]) : q.c1;
+    const w = back - q.c0, h = arm - 0.06 - y0;
+    if (w < 0.35 || h < 0.1) return;
+    // רמקול: טבעת ורשת
+    const r = Math.min(0.078, h * 0.42), dc = q.c0 + 0.09 + r, yc = y0 + r + 0.01, n = 8, P = (rr, o, j) => { const t = (j / n) * Math.PI * 2; return X(dc + Math.cos(t) * rr, yc + Math.sin(t) * rr, o); };
+    for (let j = 0; j < n; j++) { if (!k) quad(B, P(r, 0.004, j), P(r, 0.004, j + 1), P(r * 0.84, 0.012, j + 1), P(r * 0.84, 0.012, j), rgb, [-s, 0, 0]); triN(B, X(dc, yc, 0.007), P(r * 0.84, 0.009, j), P(r * 0.84, 0.009, j + 1), ...Array(3).fill([-s, 0, 0]), deep); }
+    // כיס: לוח שבולט 4 ס"מ, ופתח כהה מעליו
+    const a = dc + r + 0.07, b = back - 0.07, yp = y0 + Math.min(0.15, h * 0.75);
+    if (b - a > 0.18) {
+      quad(B, X(a, y0, 0.018), X(b, y0, 0.018), X(b, yp, 0.042), X(a, yp, 0.042), card, [-s, 0, 0]);
+      quad(B, X(a, yp, 0.042), X(b, yp, 0.042), X(b, yp - 0.012, 0.002), X(a, yp - 0.012, 0.002), deep, [0, 1, 0]);
+      quad(B, X(a, y0, 0.018), X(a, yp, 0.042), X(a, yp, 0.001), X(a, y0, 0.001), card, [0, 0, -1]);
+      quad(B, X(b, y0, 0.018), X(b, yp, 0.042), X(b, yp, 0.001), X(b, y0, 0.001), card, [0, 0, 1]);
+    }
+    // פס קישוט מעל משענת היד, לכל אורך הדלת
+    const yk = arm + 0.135; if (yk < K.info.d.belt - 0.09) quad(B, X(q.c0 + 0.05, yk, 0.005), X(q.c1 - 0.05, yk, 0.005), X(q.c1 - 0.05, yk + 0.016, 0.005), X(q.c0 + 0.05, yk + 0.016, 0.005), met, [-s, 0, 0]);
+    // ידית פתיחה גם מאחור
+    const g = arms[k]; if (k && g) { const d = Math.max(q.c0 + 0.08, g[0] - 0.02), y = arm + 0.09; quad(B, X(d, y, 0.012), X(d + 0.12, y, 0.012), X(d + 0.12, y + 0.022, 0.012), X(d, y + 0.022, 0.012), met, [-s, 0, 0]); }
+    markDoor({ detail: B }, from, q.code + (s > 0 ? 1 : 0));
+  });
 }
 
 // מראה פנימית: זרוע, בית מעוגל ומראה כחלחלה אל הנהג
@@ -1134,4 +1178,5 @@ export function buildCabin(S, info, B) {
     wheel: [rig.xs, rig.wY, rig.wD - L / 2], wheelR: rig.R, wheelTilt: rig.tilt,
     tris: (D.n - nSeat0 + B.shell.n - nShell0 + B.lights.n - nLight0) / 3,
   });
+  return K;
 }

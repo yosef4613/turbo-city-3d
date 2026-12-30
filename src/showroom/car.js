@@ -6,7 +6,7 @@ import { mkInfo } from '../systems/vehicles/specs.js';
 import { buildCar, buildWheel, buildGlow, LG } from '../systems/vehicles/mesh_car.js';
 import { styled, tuneOf } from '../systems/vehicles/tune.js';
 import { buildBoat } from '../systems/vehicles/mesh_boat.js';
-import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, setEnv, sharedEnvIntensity, tuneLook } from '../systems/vehicles/materials.js';
+import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, setEnv, sharedEnvIntensity, tuneLook, bindDoors, moveDoors } from '../systems/vehicles/materials.js';
 
 const _m = new THREE.Matrix4(), _r = new THREE.Matrix4();
 
@@ -58,12 +58,7 @@ export function createCar(type, color, lod, env, custom = null) {
     flame.frustumCulled = false;
     grp.add(flame);
   }
-  if (G.door) {
-    const hz = G.door[0] - info.len / 2;
-    const hx = G.S.section(G.door[0]).pts[9][0];
-    paint.userData.U.uDoor.value.set(hz, hx, 0, 0);
-    glassM.userData.U.uDoor.value.set(hz, hx, 0, 0);
-  }
+  bindDoors(G.hinge, paint, glassM, lightM);
   // סירה: הראשית על קו המים — מרימים לגובה השוקע (draft) כדי שתעמוד על המגרש
   if (boat) grp.position.y = info.b.draft;
 
@@ -82,9 +77,7 @@ export function createCar(type, color, lod, env, custom = null) {
     setColor(c) { paint.color.set(c); },
     setDoor(a) {
       car.door = a;
-      const ang = a * 1.15;
-      paint.userData.U.uDoor.value.z = ang; paint.userData.U.uDoor.value.w = ang;
-      glassM.userData.U.uDoor.value.z = ang; glassM.userData.U.uDoor.value.w = ang;
+      moveDoors(paint, detail, typeof a === 'object' ? a : { left: a, right: a, rearL: a, rearR: a });
     },
     // אורות לפי מצב (כמו frame של vehicles)
     update(t, st) {
