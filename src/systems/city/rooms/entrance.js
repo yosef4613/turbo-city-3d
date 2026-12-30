@@ -48,7 +48,7 @@ export function createLeaves(places, env, add) {
       if (!any) rest = 8; // אין כנף עד 80 מ'
       if (k === key) return; key = k; im.visible = n > 0; if (!n) return; n = 0;
       for (const l of list) { if (Math.abs(l.d.wx - x) > 60 || Math.abs(l.d.wz - z) > 60 || n >= 24) continue; const e = l.am * l.am * (3 - 2 * l.am), w = l.d.halfW, u = l.s * (w / 2 + e * w * 0.94); o.position.set(l.d.wx + Math.cos(l.a) * u + l.d.nx * (0.17 + e * 0.05), l.y + l.h / 2, l.d.wz + Math.sin(l.a) * u + l.d.nz * (0.17 + e * 0.05)); o.rotation.y = -l.a; o.scale.set(w - 0.03, l.h, 1); o.updateMatrix(); im.setMatrixAt(n++, o.matrix); }
-      im.count = n; im.instanceMatrix.needsUpdate = true;
+      im.count = n; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.frustumCulled = true; // r8-fast: כנף מאחורי המצלמה לא מצוירת
     },
   };
 }
