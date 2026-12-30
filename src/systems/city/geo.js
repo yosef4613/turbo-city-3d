@@ -284,6 +284,45 @@ export function col(hex, mul = 1) {
 }
 export function mixCol(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
 
+// (r7-roads) שום עמוד או רגל לא עומדים על כביש. onRoad — על משטח הכביש, או קרוב לשפה פחות מ-min מ'.
+export function onRoad(env, x, z, min = 0.3) {
+  const r = env.roadDist ? env.roadDist(x, z) : null;
+  if (r && r.dist < min) return true;
+  const F = env.net && env.net.FP;
+  return !!F && F.yAt(x, z, null) != null;
+}
+// באמצע משטח כביש (גם 0.3 מ' לכל צד), בגובה y — קטע מעקה כאן חוסם נתיב
+export function inRoad(F, x, z, y, m = 0.3) {
+  return !!F && [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].every(([i, j]) => F.yAt(x + i, z + j, y) != null);
+}
+// קטעי ה-t‏ (0..1) של מעקה a→b שאינם חוצים כביש; קטע שכולו בצד — [[0, 1]] (אותה גאומטריה בדיוק)
+export function railSpans(F, ax, az, ay, bx, bz, by) {
+  if (!F) return [[0, 1]];
+  const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.25)), out = [];
+  let from = -1, cut = false;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, bad = inRoad(F, ax + (bx - ax) * t, az + (bz - az) * t, ay + (by - ay) * t, 0.08);
+    if (bad) cut = true;
+    if (!bad && from < 0) from = t;
+    if ((bad || i === n) && from >= 0) { const to = bad ? (i - 1) / n : 1; if ((to - from) * Math.hypot(bx - ax, bz - az) > 0.4) out.push([from, to]); from = -1; }
+  }
+  return cut ? out : [[0, 1]];
+}
+// הנקודה הקרובה ביותר שאינה על כביש (ו-ok מסכים לה); אין כזאת עד maxR — הנקודה המקורית
+export function offRoad(env, x, z, min = 0.6, maxR = 14, ok = null) {
+  for (let r = 0; r <= maxR; r += 0.5) for (let k = 0; k < (r ? 16 : 1); k++) {
+    const a = (k / 16) * Math.PI * 2, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r;
+    if (!onRoad(env, X, Z, min) && (!ok || ok(X, Z))) return [X, Z];
+  }
+  return [x, z];
+}
+// הקרקע שעומדים עליה: על סיפון של גשר / גשרון (עד 5 מ' מפני השטח — מעבר לזה זה כביש שעובר מעל) הסיפון, אחרת פני השטח.
+// בלי זה פנסים וריהוט שעל הגשר נבנו בגובה הקרקע שמתחתיו — שקועים מטר־שניים בתוך הסיפון
+export function standY(env, x, z) {
+  const h = env.H(x, z), d = env.deckAt ? env.deckAt(x, z) : null;
+  return d != null && Math.abs(d - h) < 5 ? d : h;
+}
+
 // אקראי דטרמיניסטי מקומי (לבנייה — לא לסימולציה)
 export function hash1(n) {
   let x = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b);

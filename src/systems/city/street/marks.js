@@ -4,7 +4,7 @@
 import { hash1, col } from './../geo.js';
 import { K } from './../materials.js';
 
-const SOIL = col('#6B4E35'), YEL = col('#D9A51E'), CON = col('#B9B3A8');
+const SOIL = col('#6B4E35'), YEL = col('#D9A51E'), CON = col('#8F8A80');
 
 export function buildStreetMarks(world, net, env) {
   const st = { pits: 0, tactile: 0, ramps: 0 };

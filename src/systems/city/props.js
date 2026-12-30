@@ -4,7 +4,7 @@
 // קריאת ציור אחת + אחת במעבר הצל (רק הפנסים והרמזורים הקרובים), במקום 13 + 5.
 import { registerOwnerSigns } from '../economy/owner_sign.js';
 import * as THREE from 'three';
-import { col, hash1 } from './geo.js';
+import { col, hash1, standY } from './geo.js';
 import { K, U } from './materials.js';
 import { buildLampField, setLampColors as setLampTint, LAMP_SODIUM, LAMP_LED, LAMP_MAST, LAMP_SLOTS } from './lamps.js';
 import { CURB_H, placeClear } from './roads.js';
@@ -32,6 +32,19 @@ function propAtlas() {
   return t;
 }
 
+// (r7-roads) פנס לא עומד בתוך רמזור, פנס אחר או גזע: זז לאורך המדרכה; אין לאן — לא נבנה (המספור נשאר, בגלל השמירה)
+function unstack(lamps, signalHeads, trees, env) {
+  const near = (x, z, self) => signalHeads.some((h) => Math.hypot(h.x - x, h.z - z) < 0.7)
+    || lamps.some((o, j) => o !== self && o[3] !== 'skip' && Math.hypot(o[0] - x, o[1] - z) < 0.7)
+    || trees.some((t) => Math.hypot(t[0] - x, t[1] - z) < 0.55);
+  for (const l of lamps) {
+    if (!near(l[0], l[1], l)) continue;
+    const tx = Math.cos(l[2] || 0), tz = Math.sin(l[2] || 0); // ניצב לזרוע — לאורך הרחוב
+    const to = [1.4, -1.4, 2.2, -2.2].map((s) => [l[0] + tx * s, l[1] + tz * s]).find(([x, z]) => !near(x, z, l) && (!env.net || !env.net.FP || env.net.FP.yAt(x, z, null) == null));
+    if (to) { l[0] = to[0]; l[1] = to[1]; } else l[3] = 'skip';
+  }
+}
+
 export function buildProps(world, net, signalHeads, env, mats) {
   const group = new THREE.Group();
   group.name = 'city-props';
@@ -52,9 +65,11 @@ export function buildProps(world, net, signalHeads, env, mats) {
   const doorMoves = clearDoors(world, net, env, signalHeads); // פנסים ורמזורים שעמדו מול דלת של חנות — הצידה, לפני שמשהו נבנה
   // ---------- פנסים ----------
   const lamps = (world.props && world.props.lamps) || [];
+  unstack(lamps, signalHeads, (world.props && world.props.trees) || [], env);
   const classicD = new Set(['oldtown', 'island']);
   const L = { modern: [], classic: [] };
   lamps.forEach((l, i) => {
+    if (l[3] === 'skip') return;
     const [x, z, h] = l;
     const d = env.district(x, z);
     const kind = classicD.has(d) ? 'classic' : 'modern';
@@ -107,7 +122,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   for (const kind of ['modern', 'classic']) {
     const list = L[kind];
     list.forEach((l) => {
-      const y = env.H(l.x, l.z) + 0.1 + CURB_H;
+      const y = standY(env, l.x, l.z) + 0.1 + CURB_H;
       // הכיוון: heading → וקטור קדימה (sin h, -cos h); הזרוע (+x מקומי) לכיוון הזה
       const fx = Math.sin(l.h), fz = -Math.cos(l.h);
       const ang = Math.atan2(-fz, fx);
@@ -159,6 +174,8 @@ export function buildProps(world, net, signalHeads, env, mats) {
   const haloSig = [];
   const sigItem = new Int32Array(nH);
   signalHeads.forEach((h, k) => {
+    const deck = env.deckAt ? env.deckAt(h.x, h.z) : null; // (r7-roads) רמזור בקצה גשר — על הסיפון
+    if (deck != null && Math.abs(deck - env.H(h.x, h.z)) < 5 && Math.abs(deck + 0.1 + (h.side || 0) - h.y) > 0.3) h.y = deck + 0.1 + (h.side || 0);
     const ax = -h.rx, az = -h.rz; // הזרוע: מהמדרכה אל הכביש
     const ang = Math.atan2(-az, ax);
     const arm = Math.max(0.5, Math.round(h.arm * 4) / 4);
@@ -198,7 +215,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
       // (r2-roads-clean) לא על משטח של כביש אחר / על השוליים (צמתים צמודים); אין מקום — בלי תמרור
       if (net.clearAt) { const to = placeClear(net.clearAt, x, z, -rx, -rz, it.tx, it.tz); if (!to) continue; [x, z] = to; }
       const ang = Math.atan2(it.tz, it.tx) + Math.PI / 2;
-      stops.push({ x, z, y: env.H(x, z) + 0.1 + (qd.sw > 0 ? CURB_H : 0), ang: -ang, id: j.ni * 10 + it.ei % 10, fx: it.tx, fz: it.tz });
+      stops.push({ x, z, y: standY(env, x, z) + 0.1 + (qd.sw > 0 ? CURB_H : 0), ang: -ang, id: j.ni * 10 + it.ei % 10, fx: it.tx, fz: it.tz });
     }
   }
   // תמרור עצור: העמוד + פני התמרור (מתומן, הטקסטורה מהאטלס של הרשת) וגב אפור — המופע מסובב לכיוון הפנים
@@ -255,7 +272,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
       const W = large ? 12 : 6.4, Hh = large ? 4.7 : 2.5;
       const fx = Math.sin(bb.heading), fz = -Math.cos(bb.heading);
       const [rx, rz] = [fz, -fx]; // ימין כשמסתכלים מהכביש על השלט: ניצב לכיוון
-      const gy = env.H(bb.x, bb.z);
+      const gy = standY(env, bb.x, bb.z);
       const y0 = gy + (large ? 7.2 : 3.2);
       const g = env.geo(bb.x, bb.z, 'walls');
       const steel = col('#4A4F55');

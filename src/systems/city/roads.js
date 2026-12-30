@@ -2,7 +2,7 @@
 // הכבישים השכנים → מרחק החיתוך לכל כביש → פוליגון), כיכרות עם אי מרכזי, מדרכות ואבני שפה, סימוני נתיבים, מעברי חצייה,
 // קווי עצירה ומיקומי הרמזורים. הגבהים: הקרקע (heightAt) או סיפון הגשר (bridges.deckY).
 import { BAY_L, BAY_W, PARK_END, PARK_IN, STOP_GAP, busStops, parkSide } from '../../shared/parking.js';
-import { col, hash1 } from './geo.js';
+import { col, hash1, railSpans } from './geo.js';
 import { K } from './materials.js';
 import earcut from 'earcut';
 import { farFromWater, isWater as terrainWater, onHillBank } from '../../shared/terrain.js';
@@ -649,7 +649,6 @@ export function* buildRoadsSteps(net, env) {
     q._wg = wg;
     ribbon(q, gg, env, ctx);
     markings(q, mg, env);
-    if ((q.shoulder || q.race) && !q.struct) rails(q, wg, env); // (סבב 5) מעקה הגשרים — ב-bridges.js, ברצף עם המעקה של הכביש
     yield;
   }
   for (const j of J) {
@@ -660,6 +659,8 @@ export function* buildRoadsSteps(net, env) {
     else junction(j, E, gg, mg, env, signalHeads, ctx);
     yield;
   }
+  // מעקות הבטיחות — אחרי הצמתים (r7-roads): קטע שחוצה כביש אחר (מחלף, פינת צומת) לא נבנה
+  for (const q of E) if (q._wg && (q.shoulder || q.race) && !q.struct) { rails(q, q._wg, env, ctx.FP); yield; } // (סבב 5) מעקה הגשרים — ב-bridges.js, ברצף עם המעקה של הכביש
   // (סבב 5) מעקה גדה — אחרי הצמתים: טביעת הרגל של כל משטחי הכביש כבר ידועה (המעקה לא חוצה כביש אחר)
   for (const q of E) if (q._wg && !q.struct && !q.e.beach /* סמטאות אי הדקל: חוף ומזחים (r4-island) */ && q.e.cls !== 'dirt') { bankRails(q, q._wg, env, ctx, net.poi || []); yield; }
   for (const q of E) q._wg = null; // לא מחזיקים את בוני האריחים (עשרות מ"ב) אחרי הבנייה
@@ -1429,7 +1430,7 @@ function markings(q, g, env) {
 }
 
 // מעקות בטיחות (כביש מהיר, גשרים, מסלול): קורה על עמודים
-function rails(q, g, env) {
+function rails(q, g, env, FP) {
   const S = q.draw;
   // (סבב 5) בכביש מהיר — על השוליים (1.4 מ' מהשפה), ובגישה לגשר מתקרב בהדרגה לקו המעקה של הגשר (0.55 מ' מהשפה)
   const offAt = (smp) => q.hw + (q.shoulder ? 0.55 + 0.85 * flareF(q, smp.s) : q.sw > 0 ? q.sw - 0.15 : 0.3);
@@ -1439,21 +1440,24 @@ function rails(q, g, env) {
       const a = S[i], b = S[i + 1];
       const [ra, rb] = rot(a.tx, a.tz), [sa, sb] = rot(b.tx, b.tz);
       const oa = offAt(a), ob = offAt(b);
-      const ax = a.x + ra * oa * side, az = a.z + rb * oa * side;
-      const bx = b.x + sa * ob * side, bz = b.z + sb * ob * side;
+      const Ax = a.x + ra * oa * side, Az = a.z + rb * oa * side;
+      const Bx = b.x + sa * ob * side, Bz = b.z + sb * ob * side;
       const fl = (p, x, z) => (p.flat && p.deck == null ? p.flat * (env.H(p.x, p.z) - env.H(x, z)) : 0) + (p.lift || 0);
-      const ya = yAt(env, a.deck, ax, az) + fl(a, ax, az), yb = yAt(env, b.deck, bx, bz) + fl(b, bx, bz);
+      const Ya = yAt(env, a.deck, Ax, Az) + fl(a, Ax, Az), Yb = yAt(env, b.deck, Bx, Bz) + fl(b, Bx, Bz);
+      for (const [t0, t1] of railSpans(FP, Ax, Az, Ya, Bx, Bz, Yb)) { // (r7-roads)
+      const ax = Ax + (Bx - Ax) * t0, az = Az + (Bz - Az) * t0, bx = Ax + (Bx - Ax) * t1, bz = Az + (Bz - Az) * t1, ya = Ya + (Yb - Ya) * t0, yb = Ya + (Yb - Ya) * t1;
       g.beam(ax, ya + 0.75, az, bx, yb + 0.75, bz, 0.3, railC, [K.PLAIN, 0, 3, 0]);
       g.beam(ax, ya - 0.1, az, ax, ya + 0.75, az, 0.12, col('#8E9499'), [K.PLAIN, 0, 3, 0]);
       // r4: מוצק לרכבים (קודם עברו דרכו). רק ברשת של הרכבים (vehOnly): יוסף ברגל עובר מעל מעקה נמוך, והתנועה לא סופרת אותו כמחסום.
       // מסלול המירוצים — בלי: מהמתחם שלידו נכנסים אליו דרך המעקה (data/garage/growth.json)
-      if (!env.addCollider || q.race) continue;
+      if (!env.addCollider || q.race) continue; // (בתוך קטע ה-t)
       const lo = Math.min(ya, yb), hi = Math.max(ya, yb) + 0.8;
       env.addCollider({
         minX: Math.min(ax, bx) - 0.15, maxX: Math.max(ax, bx) + 0.15, minZ: Math.min(az, bz) - 0.15, maxZ: Math.max(az, bz) + 0.15,
-        h: hi - lo, id: `guard:${q.e.id}:${side}:${i}`, y0: lo - 0.3, y1: hi, rail: true, vehOnly: true,
-        seg: [ax, az, bx, bz, 0.15, i > 0 ? 0 : 1, i + 2 < S.length ? 0 : 1],
+        h: hi - lo, id: `guard:${q.e.id}:${side}:${i}${t0 ? ':' + Math.round(t0 * 100) : ''}`, y0: lo - 0.3, y1: hi, rail: true, vehOnly: true,
+        seg: [ax, az, bx, bz, 0.15, i > 0 && t0 === 0 ? 0 : 1, i + 2 < S.length && t1 === 1 ? 0 : 1],
       }, null);
+      }
     }
   }
 }
