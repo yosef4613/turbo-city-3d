@@ -140,6 +140,9 @@ export function computeLayout(cfg, n) {
   const lamps = [];
   for (let x = D.x0 + 4; x < driveEnd - 2; x += 9) lamps.push({ x, z: D.z1 + 0.5 });
 
+  // שני עצי פרי קרובים לדלת: הדר (חורף ואביב) ותאנה (קיץ וסתיו) — תמיד יש מה לקטוף (home/life/yard.js)
+  { const kept = trees.slice(0, want), near = kept.slice().sort((a, b) => Math.hypot(a.x - main.door.x, a.z - main.z1 - 2) - Math.hypot(b.x - main.door.x, b.z - main.z1 - 2)); for (const t of kept) if (t.type === 'citrus') t.type = 'olive'; if (near[0]) near[0].type = 'citrus'; if (near[1]) near[1].type = 'fig'; }
+
   return { n: L.n, L, fh, sites, main, cx0, cx1, stalls, garage, drive, court, aqua, pad, fountain, flags, gate, walk, trees: trees.slice(0, want), plots, benches, extras, loungers, lamps, occ };
 }
 

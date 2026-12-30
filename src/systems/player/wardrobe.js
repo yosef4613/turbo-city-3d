@@ -126,6 +126,8 @@ export function createWardrobe(base, apply) {
     /** ללבוש. מחזיר הבטחה שמתקיימת כשיוסף כבר נראה כך (או null אם אין שינוי) */
     wear(id) { const x = BY_ID.get(id); if (!x || (!SERVICE.has(x.shop) && !owned.has(id))) return null; worn = { ...worn, [x.slot]: id }; if (x.slot === 'hair') delete worn.hat; /* כדי לראות את התספורת; הכובע נשאר בארון */ return refresh(); },
     takeOff(slot) { if (!OPTIONAL[slot] || !worn[slot]) return null; const w = { ...worn }; delete w[slot]; worn = w; return refresh(); },
+    /** בגד לזמן קצר (בריכה): לא נכנס לארון ולא נשמר. null — חוזרים למה שלובשים */
+    temp(look) { if (look) { const w = { ...worn }; delete w.over; delete w.neck; delete w.hat; delete w.glasses; const q = lookOf(base, w); Object.assign(q.outfit, look); shown = ''; return apply(q); } shown = ''; return refresh(); },
     look: () => lookOf(base, worn), busy: () => busy > 0, done: () => last, // ההבטחה של ההחלפה האחרונה
   };
   return {

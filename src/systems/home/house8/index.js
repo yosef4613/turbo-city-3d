@@ -167,6 +167,7 @@ export function createHouse8(env) {
     let r = 0;
     for (const p of blockW) for (const q of p) r = Math.max(r, Math.hypot(q[0], q[1]));
     farR2 = (r + 14) ** 2;
+    life.yard.attach({ layout, built, group, mat, toW, Y0, ground }); // הגינה והבריכה
     ctx.emit('home8:built', { ext: n, near: stats.near, far: stats.far });
   }
 
@@ -369,6 +370,7 @@ export function createHouse8(env) {
   }
   // בבדיקות דטרמיניסטיות (ctx.sync) — נכנסים באותה קריאה (מחזיר true). במשחק — מסך מעבר, קצר כשהפנים כבר מוכן (מחזיר Promise)
   function enter() {
+    life.yard.leave();
     if (!group || inside || peekS || busy) return false;
     if ((call('police', 'wanted') || 0) > 0) { say('לא עכשיו — המשטרה מחפשת אותך', 'badge'); return false; }
     if (call('player', 'mode') === 'drive') call('player', 'exit');
@@ -807,6 +809,7 @@ export function createHouse8(env) {
       const dDoor = Math.hypot(p.x - doorOutW.x, p.z - doorOutW.z);
       if (hold && (holdT -= dt) <= 0) hold = ''; // holdDoor בלי קריאה חוזרת — נפתחת לבד
       pose.x = p.x; pose.z = p.z; pose.foot = mode === 'foot';
+      if (life.yard.step(dt, p, mode === 'foot' && doorIn.amount < 0.05, input)) { if (life.yard.busy()) return; if (hintKey) hintKey = ''; if (leaf) leaf.set(doorIn.amount); doorIn.step(dt, pose); return; } // גינה, עצי פרי, בריכה
       doorIn.step(dt, pose);
       if (busy || inside) return;
       if (leaf) leaf.set(doorIn.amount);
