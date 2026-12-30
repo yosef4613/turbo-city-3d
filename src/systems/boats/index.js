@@ -152,9 +152,11 @@ export default function create() {
     if (r.ok) { moor(u); ctx.emit('boats:work', { id, cat, val }); }
     return r;
   }
+  let jobOn = true;
   function stepJob(dt) {
     const J = S.data.job;
-    if (!J) { dock.setJob(null, 0); return; }
+    if (!J) { if (jobOn) { jobOn = false; dock.setJob(null, 0); } return; }
+    jobOn = true;
     const u = units.get(J.boat);
     if (!u) { S.finish(); return; }
     J.t += dt;
@@ -218,7 +220,13 @@ export default function create() {
   // ---------- שיט בסירה שלך ----------
   const tele = {};
   let lowT = -99, dryT = -99, sail = null; // sail — {id, far}
+  const away = () => {
+    if (trial || pv || sail || S.data.job || hyp(P0.x - 888, P0.z - 1050) < 800) return false;
+    for (const u of units.values()) if (u.vid || u.glide || u.out || (u.rec && u.rec.out)) return false;
+    return true;
+  };
   function stepSail(dt) {
+    if (!sail && tick % 6) return;
     const vid = call('player', 'vehicle'), u = keyOfVid(vid);
     if (!u || !u.rec) { sail = null; return; }
     const r = u.rec, T = call('vehicles', 'telemetryInto', vid, tele) || {}, s = statsOf(u.mdl, r.up);
@@ -447,7 +455,8 @@ export default function create() {
       stepGlides(dt); stepJob(dt); stepTry(dt); stepSail(dt);
       if (pv) { if (!pv.u.vid || pv.t > 600) preview(null); else camPv(dt, false); }
       if (tick % 60 === 0 && S.data.job) ctx.emit('boats:tick', {});
-      if (tick % 12 === 0) { stream(); setPlace(); hud(); }
+      // רחוק מהמרינה, ובלי עבודה, ניסיון או סירה שלו בחוץ: פעם בשנייה וחצי
+      if (tick % 12 === 0 && (tick % 96 === 0 || !away())) { stream(); setPlace(); hud(); }
       else if (!fleetFull && tick % 3 === 0 && hyp(P0.x - 888, P0.z - 1050) < 900) syncFleet(); // הגיעו מהר (F4): הסירות משלימות תוך שנייה, אחת בכל פעם
       if (tick % 10 === 5) dock.people(P0, S.data.job ? units.get(S.data.job.boat) : null);
     },

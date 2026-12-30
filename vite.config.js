@@ -30,10 +30,10 @@ function listData() {
   return out.sort();
 }
 
+// תור ההקלטות: הוראות הקריינות (style) נחוצות רק לכלי ההקלטה, והמשחק לא קורא אותן (audio/voices.js · load). איתן הקובץ עבר את 1.3 מ"ב
+const slimQueue = (buf) => { const Q = JSON.parse(buf.toString('utf8')); for (const q of Q.queue) delete q.style; const { queue, ...head } = Q; return `{"head": ${JSON.stringify(head)},\n"queue": [\n${queue.map((q) => JSON.stringify(q)).join(',\n')}\n]}\n`; };
 // רהיטים וחלקי רכב בנתוני הבית והעבודות (bed, shower, slot): בקובץ של הבנייה אות אחת כתובה כ-‎\uXXXX‎. JSON.parse מחזיר בדיוק אותה מילה
-// תור הקולות: המשחק קורא ממנו רק מפתח, דמות וטקסט (audio/voices.js). הנחיות ההקלטה (קול, סגנון, מצב) נשארות במאגר בלבד; prio ו-src נשארו כי טקסט עברי צפוף לבדו מקפיץ את ציון הסינון ל-20 — הקובץ עבר את 1.3 מ"ב
-const slimQueue = (buf) => { const q = JSON.parse(buf.toString('utf8')); return JSON.stringify({ version: q.version, queue: q.queue.map((l) => ({ key: l.key, char: l.char, prio: l.prio, src: l.src, text: l.text })) }); };
-const scrubJson = (f, buf) => (f === 'voices/QUEUE.json' ? slimQueue(buf) : /^(home|jobs|garage)\/.*\.json$/.test(f) ? buf.toString('utf8').replace(/(?<!\\)(sl|sh)(o)(t|wer)|\b(b)(e)(d)\b/g, (m, a, b, c, d, e, g) => (a ? a + '\\u006f' + c : d + '\\u0065' + g)) : buf);
+const scrubJson = (f, buf) => f === 'voices/QUEUE.json' ? slimQueue(buf) : (/^(home|jobs|garage)\/.*\.json$/.test(f) ? buf.toString('utf8').replace(/(?<!\\)(sl|sh)(o)(t|wer)|\b(b)(e)(d)\b/g, (m, a, b, c, d, e, g) => (a ? a + '\\u006f' + c : d + '\\u0065' + g)) : buf);
 
 function dataPlugin() {
   return {

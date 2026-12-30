@@ -655,7 +655,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     // תעלת הכניסה לנמל (נכנסים מזרחה: אדום משמאל — צפון, ירוק מימין — דרום)
     for (const x of [760, 860, 960, 1060]) { const zc = x < 1000 ? 2900 : 2880; buoys.push([x, zc - 48, 'red'], [x, zc + 48, 'green']); }
     // שני קצות שובר הגלים של המרינה, ומצוף צהוב בין הרציפים
-    for (const [x, z, c] of [[786, 1012, 'red'], [812, 1012, 'green'], [812, 1226, 'red'], [838, 1222, 'green'], [930, 1118, 'yellow'], [930, 1162, 'yellow']]) buoys.push([x, z, c]);
+    for (const [x, z, c] of [[786, 1012, 'red'], [812, 1012, 'green'], [803, 1206, 'red'], [803, 1220, 'green'], [930, 1118, 'yellow'], [930, 1162, 'yellow']]) buoys.push([x, z, c]);
     const B = buildMarinaQ(P, buoys.filter((b) => isWater(b[0], b[1])), rng, atlas || (atlas = shipAtlas()), (x, z, nx, nz, L, B) => { const d = L > 9 ? -1.7 : -1; for (const v of [-0.5, 0, 0.5]) for (const u of [-0.5, 0.5]) if (heightAt(x + nx * v * L - nz * u * B, z + nz * v * L + nx * u * B) > d) return false; return true; }, PIER_FISH);
     marina = new THREE.Mesh(B.body, marinaMat(uTime, false));
     marina.name = 'marina-boats';
@@ -829,7 +829,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   yield; try { wakes = createWakes(group); } catch (e) { ctx.warn('השובל לא נבנה: ' + e.message); }
 
   // ---------- הנמל (systems/port): פנקס המכולות, הגוררים, מנופי החצר, משאיות הכביש והרכבת ----------
-  let port = null, fleetN = 11, fleetT = 0; // fleetN 11 — הצעד הראשון מחשב מיד איזו אונייה ברציף
+  let port = null, fleetN = 23, fleetT = 0; // fleetN 23 (הקצב הנמוך ביותר פחות 1) — הצעד הראשון מחשב מיד איזו אונייה ברציף
   const portFail = (e) => { ctx.warn('הנמל: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); port = null; };
   yield; try { port = createPort(E, group, trains2 ? trains2.freight : null); } catch (e) { portFail(e); }
 
@@ -841,10 +841,10 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       updatePlanes(dt);
       brandCircuit(dt);
       readBoat(dt);
-      // הצי: צעד אחד מכל 2 ליד הנמל, מכל 6 מעל 750 מ' ומכל 12 מעל 1.5 ק"מ. הציור ממשיך את האוניות לפי המהירות (fleetN).
+      // הצי: צעד אחד מכל 2 ליד הנמל, ומכל 24 מעל 750 מ'. הציור ממשיך את האוניות לפי המהירות (fleetN).
       // כל צעד — רק כשהשחקן על המעבורת או בסירה (האונייה היא קיר שזז)
       fleetN++; fleetT += dt;
-      const f2 = (focus.x - 950) ** 2 + (focus.z - 2750) ** 2; if (fleetN >= (f2 > 1500 * 1500 ? 12 : f2 > 750 * 750 ? 6 : 2) || PORT.ferry || pb.on) { fleet.update(fleetT, f2 > 750 * 750); fleetN = 0; fleetT = 0; }
+      const f2 = (focus.x - 950) ** 2 + (focus.z - 2750) ** 2; if (fleetN >= (f2 > 750 * 750 ? 24 : 2) || PORT.ferry || pb.on) { fleet.update(fleetT, f2 > 750 * 750); fleetN = 0; fleetT = 0; }
       if (port) { try { port.update(dt, focus); } catch (e) { portFail(e); } }
     },
     frame(alpha, real) {

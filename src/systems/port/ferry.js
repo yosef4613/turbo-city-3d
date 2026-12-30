@@ -431,9 +431,8 @@ export function createFerry(E) {
       const id = dock ? dock.id : null, sleep = id === 'A' && nightNow();
       return { side: id ? SIDE[id] : null, docked: !!id, leavesIn: id && !sleep ? Math.max(0, Math.round(F.dwell - doneT)) : null, arrivesIn: { city: Math.round(eta('A')), isle: Math.round(eta('B')) }, night: nightNow() };
     },
-    update, extra, cars, st, stats,
+    near: () => !sh || !routes || near || aboard || locked.length > 0 || skip > 0, update, extra, cars, st, stats,
     yardCars(out) { for (const c of cars) if (c.vid) out.push(c); },
-    near: () => near,
     state: () => ({ dock: dock ? dock.id : null, phase, t: Math.round(doneT * 10) / 10, x: st.x, z: st.z, h: st.h, ramp: [...st.ramp], gate: { ...gate }, aboard, locked: locked.map((q) => ({ ...q })), m23, hide: !!(sh && sh.hide), hold: holdWhy, cars: cars.filter((c) => c.st !== 'free').map((c) => ({ st: c.st, side: c.side, s: Math.round(c.s * 10) / 10, v: Math.round(c.v * 10) / 10, slot: c.nook, lz: c.lz, x: c.x, z: c.z, h: c.h, vid: c.vid })), stats: { ...stats }, eta: sh && routes ? { A: Math.round(eta('A')), B: Math.round(eta('B')) } : null }),
     routes: () => routes, deckHeight: (x, z) => deckHeight(st, x, z),
     dispose() { PORT.ferry = null; PORT.onFerry = false; for (const c of cars) if (c.vid) { try { V().despawn(c.vid); } catch { /* */ } } },

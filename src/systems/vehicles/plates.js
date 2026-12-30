@@ -228,6 +228,8 @@ export function personalPlate(text) {
 // (r8-bikes) כלי חונה: הלוחית שמצוירת על התפאורה היא זו שנשארת אחרי שלוקחים אותו. PARK_PLATES התאים הראשונים מועתקים לאטלס של
 // התפאורה (city/props.js), ו-parkPlate(i) — "מספר" (opts.plate) שנותן בדיוק את התא ה-i
 export const PARK_PLATES = 32;
+// הפיקסל העליון של שורות הכיתובים והשלטים (עד שורה 20), והגובה של כל האטלס — לפיהם מעתיקים לאטלס של התפאורה (props.js, parked_kinds.js)
+export const DECAL_Y = Math.floor(PLATE_N / PLATE_COLS) * 64, DECAL_H = 20 * 64 - DECAL_Y, PLATE_PX = PLATE_ROWS * 64;
 const PARK_SEED = [];
 export function parkPlate(i) {
   for (let n = 0; PARK_SEED.length < PARK_PLATES || PARK_SEED.includes(undefined); n++) {
