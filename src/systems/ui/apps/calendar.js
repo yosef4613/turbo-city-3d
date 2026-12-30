@@ -37,10 +37,10 @@ export default function create(K) {
         m ? h('div', { class: 'gr-acts' }, btn(`למשימה: ${m.title || m.name}`, () => { const at = m.at; if (at) U.setGps({ x: at.x, z: at.z }, { user: true, label: m.title || m.name }); K.close(); }, '', 'nav')) : done ? h('small', { text: 'משימת החג הושלמה. תודה!' }) : null));
     }
     out.push(sec('החגים הבאים'));
-    for (const f of list) if (!f.now) out.push(h('div', { class: 'cal-row', data: { nav: '1', id: 'cal_' + f.id } }, h('div', {}, h('b', { text: f.name }), h('small', { text: `${f.text} · ${inDays(f.days)}` })), btn('לעבור לשם', () => jump(f), '', 'clock')));
+    for (const f of list) if (!f.now) out.push(h('div', { class: 'cal-row', data: { nav: '1', id: 'cal_' + f.id } }, h('div', {}, h('b', { text: f.name }), h('small', { text: `${f.text} · ${inDays(f.days)}` })), S.get('calendar') === 'real' ? null : btn('לעבור לשם', () => jump(f), '', 'clock')));
     out.push(sec('איך התאריך מתקדם'));
     const sg = seg([['game', 'עם ימי המשחק'], ['real', 'התאריך של היום']], S.get('calendar') === 'real' ? 'real' : 'game', (v) => { S.set('calendar', v); const F = U.api('city', 'feasts'); if (F && !U.api('player', 'vehicle')) F.refresh(); setTimeout(() => K.refresh(), 0); });
-    out.push(h('div', { class: 'ph-card' }, sg.el, h('small', { class: 'cal-note', text: S.get('calendar') === 'real' ? 'מתחילים בתאריך האמיתי של היום, וממשיכים משם.' : 'כל שבוע במשחק מגיע לחג אחר או להכנות שלו.' })));
+    out.push(h('div', { class: 'ph-card' }, sg.el, h('small', { class: 'cal-note', text: S.get('calendar') === 'real' ? 'מתחילים בתאריך האמיתי של היום, וממשיכים משם.' : 'כל עונה במשחק היא שבוע אחד: כמעט בכל שבוע מגיע חג אחר.' })));
     return out;
   }
   return { views: { calendar: view }, onTick() { if (!onView()) return; const c = C(), f = cal.feast(c.day, c.tod); if (shown !== cal.eve(c.day, c.tod) + (f ? f.key : '') + U.time().dayName) K.refresh(); }, onEvent() {} };

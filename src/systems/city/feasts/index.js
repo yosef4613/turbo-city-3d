@@ -161,6 +161,7 @@ export function withFeasts(lm, { env, ctx }) {
       light(); solids(); tell(w.f);
     }
     if (!cam || (!parts.length && !cells.length)) return;
+    sounds(t, cam);
     let set = null, sd = NEAR_SET;
     for (const o of parts) { const d = Math.hypot(cam.x - o.x, cam.z - o.z) - o.r * 0.5; o.mesh.visible = false; if (o.men) o.men.group.visible = false; if (o.fire) o.fire.visible = false; if (d < sd) { sd = d; set = o; } }
     if (set && set.key === 'square' && hidden()) set = null;
@@ -172,6 +173,16 @@ export function withFeasts(lm, { env, ctx }) {
     for (const c of cells) { c.d = Math.hypot(Math.max(0, c.x0 - cam.x, cam.x - c.x1), Math.max(0, c.z0 - cam.z, cam.z - c.z1)); c.mesh.visible = false; }
     for (let i = 0; i < max; i++) { let b = null; for (const c of cells) if (!c.mesh.visible && c.d < NEAR_CELL && (!b || c.d < b.d)) b = c; if (!b) break; b.mesh.visible = true; }
   };
+  // מה ששומעים ליד: תזמורת ורעשנים בפורים, ובבוקר של ימי ראש השנה — השופר מבית הכנסת
+  let sndT = 4, sndK = 0;
+  const sfx = (id, x, z, v) => { try { ctx.api('audio').play(id, { x, z, y: flatY(x, z) + 1.6, volume: v }); } catch { /* */ } };
+  function sounds(t, cam) {
+    if (t < sndT) return; sndT = t + 2;
+    if (!base.startsWith('purim') || ctx.clock.tod < 8 || ctx.clock.tod > 22 || hidden()) return;
+    const q = SITES.square; if (Math.hypot(cam.x - q.x, cam.z - q.z) > 75) return;
+    if (sndK++ % 2) { sfx('grogger', q.x + 14, q.z - 15, 0.6); sndT = t + 5; } else { sfx('streetTune', q.x + 1, q.z - 18, 0.8); sndT = t + 9; }
+  }
+  try { ctx.on('clock:hour', (e) => { const p = e && (e.hour === 8 || e.hour === 9) && base.startsWith('rosh') && ctx.api('player').position(); if (p && Math.hypot(p.x - SITES.shul.x, p.z - SITES.shul.z) < 260) sfx('shofar', SITES.shul.x - 5, SITES.shul.z - 45, 0.9); }); } catch { /* */ }
   // הודעה לטלפון ולחדשות כשמתחילות ההכנות, וכשהחג מתחיל. לא בטעינה
   let told;
   function tell(f) { const k = f ? f.id + (f.during ? '+' : '') : ''; if (told === undefined) { told = k; return; } if (k === told) return; told = k; if (f) ctx.emit('feast:changed', { id: f.id, name: f.name, during: f.during, n: f.n, left: f.left }); }

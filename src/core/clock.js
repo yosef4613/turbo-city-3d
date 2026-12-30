@@ -86,7 +86,7 @@ export function createClock(bus, { tod = 17, day = 1, scale = 1, today = null, r
       const mm = Math.floor((c.tod - h) * 60);
       return String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
     },
-    save: () => ({ t: c.t, tod: c.tod, day: c.day, scale: c.scale, cal: calendar.save() }),
+    save: () => ({ t: c.t, tod: c.tod, day: c.day, scale: c.scale }),
     load(s) {
       if (!s) return;
       // שמירה פגומה (null / טקסט במקום מספר) — לא מקלקלת את השעון
@@ -94,13 +94,12 @@ export function createClock(bus, { tod = 17, day = 1, scale = 1, today = null, r
       c.t = Math.max(0, num(s.t, c.t));
       c.scale = num(s.scale, 0) > 0 ? s.scale : c.scale;
       const d = Math.max(1, Math.round(num(s.day, c.day)));
-      calendar.load(real && s.cal ? { ...s.cal, real: real() } : s.cal, d, today ? today() : null);
-      if (real && real() && !calendar.real && today) calendar.setReal(true, d, today());
+      calendar.setReal(!!(real && real() && today), d, today ? today() : 0);
       set(num(s.tod, c.tod), d);
     },
     /** הלוח לפי התאריך של היום (true) או לפי קצב המשחק (false) */
-    setRealDate(on) { if (!!on === calendar.real) return; calendar.setReal(on, c.day, today ? today() : calendar.absOf(c.day)); set(c.tod); },
-    /** מעבר להכנות של החג הקרוב מהסוג הזה (הטלפון) */
-    jumpToFeast(id) { if (!calendar.jumpTo(id, c.day, c.tod)) return false; set(c.tod); return true; },
+setRealDate(on) { if (!!on === calendar.real || !today || (on && !today())) return; calendar.setReal(on, c.day, on ? today() : 0); set(c.tod); },
+    /** קדימה בזמן אל ההכנות של החג הבא מהסוג הזה (הטלפון) — כמו שינה ארוכה */
+    jumpToFeast(id) { const d = calendar.dayOf(id, c.day, c.tod); if (!d) return false; set(c.tod, d); return true; },
   };
 }

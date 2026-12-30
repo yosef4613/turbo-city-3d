@@ -37,11 +37,6 @@ export function fromAbs(abs) {
 }
 /** תאריך לועזי (חודש 1–12) → abs */
 export const fromCivil = (y, m, d) => Math.round(Date.UTC(y, m - 1, d) / 864e5) + 719163;
-/** abs → מיקום בשנת השמש 0..1 (‏0 = ‏1 בינואר). לעונות בלבד */
-export function solar(abs) {
-  const y = new Date((abs - 719163) * 864e5).getUTCFullYear(), a = fromCivil(y, 1, 1);
-  return (abs - a) / (fromCivil(y + 1, 1, 1) - a);
-}
 
 const ONES = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'], TENS = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'], HUND = ['', 'ק', 'ר', 'ש', 'ת', 'תק', 'תר', 'תש', 'תת', 'תתק'];
 /** מספר באותיות: 15 → ט״ו, ‏5787 → תשפ״ז */

@@ -1,15 +1,16 @@
 // לוח השנה של המשחק: איזה תאריך עברי יש היום, איזה חג מתקרב, ומתי שבת וחג. מקום אחד לכל המשחק; החישוב עצמו — hebcal.js.
 //
-// יום משחק → תאריך. עוגן אחד (a ↔ abs), וממנו יום אחרי יום. בקצב המשחק: במוצאי שבת עוברים לשבוע הבא שיש בו חג או הכנות
-//   (קפיצה של שבועות שלמים, מאחורי המסך השחור של השבת, ולכן ימי השבוע תמיד נכונים לתאריך). שנה שלמה ≈ 13 שבועות משחק.
-//   בתאריך האמיתי (real, מההגדרות): מתחילים בתאריך של היום וממשיכים יום אחרי יום, בלי קפיצות; בכל טעינה חוזרים לתאריך של היום.
-// משחק חדש: ה׳ באדר ב׳ תשפ״ז, יום ראשון. שמירה ישנה בלי לוח: התאריך האמיתי של היום (היום הקרוב באותו יום בשבוע).
+// יום משחק → תאריך (החלטת המתאם, 30.12): כל עונה במשחק היא 7 ימים, מראשון עד שבת (אביב, קיץ, סתיו, חורף; shared/season.js), וכל עונה
+//   מקבלת שבוע אמיתי אחד מהלוח העברי — שבוע שיש בו חג וההכנות שלו. יום השבוע והתאריך תמיד מתאימים. בין שבוע לשבוע התאריך קופץ קדימה.
+//   המיפוי תלוי רק במספר היום: אין מה לשמור, ומה שמחר יהיה מחר ידוע כבר היום (התחזית נשענת על זה).
+//   אביב: פסח, ל"ג בעומר, שבועות · קיץ: שבוע רגיל · סתיו: סוכות, ראש השנה, סוכות · חורף: חנוכה, פורים, ט"ו בשבט — וחוזר חלילה כל 3 שנים.
+// בתאריך האמיתי (real, מההגדרות): מתחילים בתאריך של היום וממשיכים יום אחרי יום; בכל טעינה חוזרים לתאריך של היום.
 // התאריך העברי מתחלף בשקיעה (18:00), כמו בלוח.
-// המצב נשמר עם השעון (core/clock.js). אין כאן ctx: גם shabbat.js, העונות והבדיקות ב-Node קוראים מכאן.
-import { toAbs, fromAbs, leap, dateText, letters, solar } from './hebcal.js';
+// אין כאן ctx: גם shabbat.js, העיר, הטלפון והבדיקות ב-Node קוראים מכאן.
+import { toAbs, fromAbs, leap, dateText, letters } from './hebcal.js';
 
 export const SUNSET = 18; // שעת השקיעה במשחק
-const START = toAbs(5787, 13, 5);
+const YEAR = 5788; // האביב הראשון של המשחק: השנה שבה לכל חג יש שבוע עם ימי הכנות
 
 // main — היום הראשון של החג; before / after — כמה ימים לפניו ואחריו העיר מקושטת
 const adar = (y) => (leap(y) ? 13 : 12);
@@ -46,32 +47,33 @@ function feastOf(abs) {
   feastCache.set(abs, r);
   return r;
 }
-// שבוע (לפי יום ראשון שלו) שמשחקים בו: לפחות 3 ימי חול של חג או הכנות, או השבוע הראשון של תמוז — כדי שיהיה גם קיץ
-function weekOn(sun) {
-  let n = 0;
-  for (let i = 0; i < 7; i++) { const a = sun + i, q = fromAbs(a); if (q.m === 4 && q.d === 5) return true; if (!restOf(a) && feastOf(a)) n++; }
-  return n >= 3;
+// השבוע (יום ראשון שלו) שמראה חג: ימי חול של הכנות, ימי חול בתוך החג, והחג עצמו בתוך השבוע
+function weekOf(f, main) {
+  let best = 0, top = -1e9;
+  for (const s of [main - (main % 7), main - (main % 7) - 7, main - (main % 7) + 7]) {
+    let p = 0, d = 0;
+    for (let i = 0; i < 7; i++) { const a = s + i; if (restOf(a)) continue; if (a >= main - f.before && a < main) p++; else if (a >= main && a <= main + f.after) d++; }
+    const q = Math.min(p, 3) * 2 + Math.min(d, 2) * 1.5 + (main >= s && main < s + 7 ? 3 : 0) - (p ? 0 : 4) - (p + d < 3 ? 3 : 0);
+    if (q > top) { top = q; best = s; }
+  }
+  return best;
 }
-function nextDate(abs, real) {
-  if (real || abs % 7 !== 6 || restOf(abs + 1)) return abs + 1; // ראשון שהוא חג צמוד לשבת — לא מדלגים עליו
-  for (let s = abs + 1; s < abs + 200; s += 7) if (weekOn(s)) return s;
-  return abs + 1;
+const PLAN = [['pesach', 'omer', 'shavuot'], null, ['sukkot', 'rosh', 'sukkot'], ['hanuka', 'purim', 'shvat']];
+const weeks = [];
+/** שבוע המשחק i (מ-0) → { sun: התאריך של יום ראשון שלו, id: החג או null } */
+function week(i) {
+  if (weeks[i]) return weeks[i];
+  const yr = Math.floor(i / 4), k = i % 4, ids = PLAN[k], y = YEAR + yr + (k > 1 ? 1 : 0);
+  if (!ids) { const a = toAbs(y, 4, 5); return (weeks[i] = { sun: a - (a % 7), id: null }); }
+  const f = FEAST[ids[yr % 3]];
+  return (weeks[i] = { sun: weekOf(f, f.at(y)), id: f.id });
 }
 
 export function createCalendar() {
-  const S = { a: 1, abs: START, off: 0, real: false };
-  let run = [START]; // run[i] — התאריך של יום a+i
-  const int = (d) => Math.max(1, Math.floor(Number.isFinite(d) ? d : 1));
-  const anchor = (day, abs, real) => { S.a = int(day); S.abs = abs; S.real = !!real; S.off = (((abs % 7) - ((S.a - 1) % 7)) + 7) % 7; run = [abs]; };
-  const absOf = (day) => {
-    const i = int(day) - S.a;
-    if (i < 0) return S.abs + i;
-    if (i > 5000) return S.abs + i; // שמירה פגומה: בלי לולאה ארוכה
-    while (run.length <= i) run.push(nextDate(run[run.length - 1], S.real));
-    return run[i];
-  };
-  const eve = (day, tod) => (tod >= SUNSET ? absOf(int(day) + 1) : absOf(day));
-  const near = (day, abs) => { const w = (int(day) - 1 + S.off) % 7, d = (((w - (abs % 7)) % 7) + 10) % 7 - 3; return abs + d; };
+  const S = { a: 1, abs: 0, off: 0, real: false };
+  const int = (d) => Math.min(60000, Math.max(1, Math.floor(Number.isFinite(d) ? d : 1)));
+  const absOf = (day) => { const d = int(day); if (S.real) return S.abs + d - S.a; const w = Math.floor((d - 1) / 7); return week(w).sun + ((d - 1) % 7); };
+  const eve = (day, tod) => absOf(int(day) + (tod >= SUNSET ? 1 : 0));
 
   const api = {
     dow: (day) => (((int(day) - 1 + S.off) % 7) + 7) % 7,
@@ -89,37 +91,31 @@ export function createCalendar() {
     },
     /** שמונת החגים לפי הסדר מהיום: [{ id, name, abs, text, days (בעוד כמה ימי משחק), now }] */
     coming(day, tod) {
-      const e = eve(day, tod), y = fromAbs(e).y, d0 = int(day) + (tod >= SUNSET ? 1 : 0);
-      return FEASTS.map((f) => { let m = f.at(y); if (m + f.after < e) m = f.at(y + 1); let n = 0; while (n < 400 && absOf(d0 + n) < m) n++; return { id: f.id, name: f.name, abs: m, text: dateText(m), days: n, now: e >= m - f.before && e <= m + f.after }; }).sort((a, b) => a.abs - b.abs);
+      const e = eve(day, tod), d0 = int(day) + (tod >= SUNSET ? 1 : 0);
+      if (S.real) { const y = fromAbs(e).y; return FEASTS.map((f) => { let m = f.at(y); if (m + f.after < e) m = f.at(y + 1); return { id: f.id, name: f.name, abs: m, text: dateText(m), days: Math.max(0, m - e), now: e >= m - f.before && e <= m + f.after }; }).sort((a, b) => a.abs - b.abs); }
+      const w0 = Math.floor((d0 - 1) / 7), cur = feastOf(e), out = [];
+      for (let i = w0; i < w0 + 14 && out.length < FEASTS.length; i++) {
+        const w = week(i); if (!w.id || out.some((o) => o.id === w.id)) continue;
+        const f = FEAST[w.id], y = fromAbs(w.sun + 3).y, m = [f.at(y), f.at(y + 1)].sort((a, b) => Math.abs(a - w.sun) - Math.abs(b - w.sun))[0];
+        if (i === w0 && e > m + f.after) continue;
+        out.push({ id: f.id, name: f.name, abs: m, text: dateText(m), days: Math.max(0, i * 7 + 1 + (m - w.sun) - d0), now: !!cur && cur.f.id === f.id && cur.main === m, week: i });
+      }
+      return out;
     },
-    /** מעביר את הלוח אל ההכנות של החג הקרוב מהסוג הזה: עד 4 ימים לפניו, ביום חול (גם יום השבוע מתחלף). false — כבר שם */
-    jumpTo(id, day, tod) {
-      const q = api.coming(day, tod).find((f) => f.id === id), f = FEAST[id];
-      if (!q || q.now) return false;
-      let t = q.abs - Math.min(4, f.before);
-      while (t < q.abs - 1 && (restOf(t) || (tod >= SUNSET && restOf(t + 1)))) t++;
-      anchor(day, t, S.real);
-      return true;
+    /** היום במשחק שבו מתחילות ההכנות של החג הבא מהסוג הזה: עד 4 ימים לפניו, ביום חול. 0 — כבר שם, או בתאריך האמיתי */
+    dayOf(id, day, tod) {
+      const q = S.real ? null : api.coming(day, tod).find((f) => f.id === id);
+      if (!q || q.now) return 0;
+      const d1 = q.week * 7 + 1; let i = Math.min(5, Math.max(0, q.abs - 4 - week(q.week).sun));
+      const bad = (k) => { const a = week(q.week).sun + k; return !feastOf(a) || restOf(a) || (tod >= SUNSET && restOf(a + 1)); };
+      while (i < 6 && bad(i)) i++;
+      if (i >= 6) { i = 5; while (i > 0 && bad(i)) i--; }
+      return d1 + i;
     },
-    /** התאריך האמיתי של היום (abs) או קצב המשחק. בתאריך האמיתי גם יום השבוע הוא של היום */
-    setReal(on, day, today) { if (on) anchor(day, today, true); else anchor(day, absOf(day), false); },
+    /** התאריך האמיתי של היום (abs), או קצב המשחק. בתאריך האמיתי גם יום השבוע הוא של היום */
+    setReal(on, day, today) { S.real = !!on; S.a = int(day); S.abs = on ? today : 0; S.off = on ? (((today % 7) - ((S.a - 1) % 7)) + 7) % 7 : 0; },
     get real() { return S.real; },
-    /** המקום בשנה לעונות: ‏0 = תחילת האביב, 1 קיץ, 2 סתיו, 3 חורף (עד 4) */
-    seasonPos(day, tod) {
-      const s = solar(eve(day, tod)) + ((tod >= SUNSET ? tod / 24 - 1 : tod / 24) / 365);
-      const K = [[-0.075, 3], [0.155, 4], [0.4, 5], [0.7, 6], [0.915, 7], [1.155, 8]]; // סוף פברואר, סוף מאי, אמצע ספטמבר, תחילת דצמבר
-      for (let i = 1; i < K.length; i++) if (s < K[i][0]) return (K[i - 1][1] + (s - K[i - 1][0]) / (K[i][0] - K[i - 1][0])) % 4;
-      return 0;
-    },
-    save: () => ({ a: S.a, abs: S.abs, real: S.real ? 1 : 0 }),
-    /** today — abs של היום האמיתי, או null (בבדיקות). שמירה בלי לוח: ליד התאריך של היום */
-    load(o, day, today = null) {
-      const ok = o && Number.isFinite(o.a) && Number.isFinite(o.abs) && o.abs > 6e5 && o.abs < 9e5;
-      if (ok && o.real && today != null) anchor(day, today, true);
-      else if (ok) anchor(o.a, Math.round(o.abs), o.real);
-      else { api.reset(); if (today != null) anchor(day, near(day, today), false); }
-    },
-    reset() { anchor(1, START, false); },
+    reset() { api.setReal(false, 1, 0); },
   };
   return api;
 }
