@@ -60,10 +60,10 @@ function bakeShore(R, G, N, k, lakes) {
     const nx = -dz / L, nz = dx / L, mx = (ax + bx) / 2, mz = (az + bz) / 2, o = px * 1.6;
     const w1 = wet(mx + nx * o, mz + nz * o), w2 = wet(mx - nx * o, mz - nz * o);
     if (w1 === null || w2 === null || (w1 && w2) || (kind === 2 && !w1 && !w2)) return; // מחוץ למסכה, או קו שעובר בתוך מים (שפך הנהר)
-    let be = 0;
+    let be = 0; // 0 — רציף; חוף: 0.5 — החול מתחיל בגובה הים (אי הדקל), 1 — במדרגה של 1.8 מ' (היבשה). לפי זה המים עולים עליו
     if (kind) {
       const s = w1 ? -6 : 6; // לצד היבשה
-      be = heightAt(mx + nx * s, mz + nz * s) < 2.05 && Math.hypot(mx - 547, mz - 1800) > 45 ? 1 : 0; // המרינה והנמל גבוהים יותר; המזח של האי
+      be = heightAt(mx + nx * s, mz + nz * s) < 2.05 && Math.hypot(mx - 547, mz - 1800) > 45 ? 0.5 + 0.5 * Math.min(1, Math.max(0, heightAt(mx + nx * s / 12, mz + nz * s / 12) / 1.6)) : 0; // המרינה והנמל גבוהים יותר; המזח של האי
     }
     const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - BAND - MASK.x0) * k)), i1 = Math.min(N - 1, Math.ceil((Math.max(ax, bx) + BAND - MASK.x0) * k));
     const j0 = Math.max(0, Math.floor((Math.min(az, bz) - BAND - MASK.z0) * k)), j1 = Math.min(N - 1, Math.ceil((Math.max(az, bz) + BAND - MASK.z0) * k));
@@ -97,7 +97,7 @@ function bakeShore(R, G, N, k, lakes) {
     let w = R[q] > 127;
     if (d < 4 && !lk.length) w = isWater(x, MASK.z0 + (Math.floor(n / N) + 0.5) * px); // ליד הקו — הצד המדויק, לא לפי כיסוי הפיקסל
     const rv = G[q] > 127 || d < 4 && G[q] > 0 ? Math.min(1, Math.max(0, (x - 890) / 150)) : 0, r = rv * rv * (3 - 2 * rv);
-    const sea = Math.min(DEEP, 0.085 * d + 0.0004 * d * d + (1 - beach[n]) * 3), riv = Math.min(3.2, 0.2 + 0.11 * d);
+    const sea = Math.min(DEEP, 0.085 * d + 0.0004 * d * d + (1 - Math.min(1, beach[n] * 2)) * 3), riv = Math.min(3.2, 0.2 + 0.11 * d);
     out[q] = Math.round(Math.min(1, Math.max(0, 0.5 + (w ? d : -d) / (2 * SHORE))) * 255);
     out[q + 1] = Math.round(r * 255);
     out[q + 2] = w ? Math.round(Math.sqrt((sea + (riv - sea) * r) / DEEP) * 255) : 0;
@@ -325,8 +325,8 @@ void main() {
 	float level = mix( uSeaY, uRiverY, river );
 	// חוף חולי: החול מתחיל במדרגה של ~1.8 מ' מעל הים — בעשרת המטרים האחרונים פני המים עולים עם המדרון (הגל מטפס על
 	// החול), ושם קו המים הוא הגלישה שבשיידר הפיקסלים ולא חיתוך ישר עם הקרקע. רק מקרוב, שם הרשת צפופה מספיק
-	float lift = m.a * ( 1.0 - river ) * ( 1.0 - smoothstep( 1.0, 11.0, shore ) ) * ( 1.0 - smoothstep( 80.0, 160.0, dist ) );
-	level += lift * 1.64;
+	float lift = min( 1.0, m.a * 2.0 ) * ( 1.0 - river ) * ( 1.0 - smoothstep( 1.0, 11.0, shore ) ) * ( 1.0 - smoothstep( 80.0, 160.0, dist ) );
+	level += lift * mix( 0.45, 1.64, clamp( m.a * 2.0 - 1.0, 0.0, 1.0 ) ); // חול בלי מדרגה (אי הדקל): עלייה קטנה, אחרת המים מכסים את החוף ואת תחילת המזחים
 	float amp = uWaveGain * mix( 0.4, 1.0, smoothstep( 0.5, 7.0, depth ) ) * ( 1.0 - 0.92 * river ) * ( 1.0 - smoothstep( 140.0, 420.0, dist ) ) * smoothstep( -4.0, 6.0, shore ) * ( 1.0 - 0.85 * lift );
 	vec3 disp = vec3( 0.0 );
 	vec3 nrm = vec3( 0.0, 1.0, 0.0 );
@@ -480,7 +480,7 @@ void main() {
 	vec4 m = inside ? texture2D( uMask, uv ) : vec4( p.x < 60.0 ? 1.0 : 0.0, 0.0, 1.0, 0.0 );
 	float s = ( m.r - 0.5 ) * 64.0; // מרחק חתום מקו המים (מ')
 	if ( s < -4.5 ) discard;
-	float river = m.g, sandy = m.a * ( 1.0 - m.g );
+	float river = m.g, sandy = min( 1.0, m.a * 2.0 ) * ( 1.0 - m.g );
 	float depth = m.b * m.b * 22.0;
 
 	vec3 toCam = cameraPosition - vWorld;
