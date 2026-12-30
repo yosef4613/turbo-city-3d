@@ -72,7 +72,7 @@ function common(s, T) {
       C.sign(384, Math.round((384 * h) / w), (x, a, b) => drawView(x, a, b, 'lobby'), w, h, v, -dep + 0.03, Y, [0.3, 0.55]);
       for (const m of [-1, 1]) { C.box(v + m * (w / 2 - 0.04), -dep / 2, Y, 0.08, dep - 0.04, h, wood); for (const y of [0.25, 1.35]) C.box(v + m * (w / 2 - 0.095), -dep / 2, Y + y, 0.04, dep - 0.24, 0.85, '#5d3720'); }
       k.quad([v - w / 2, Y + 0.012, -dep], [v + w / 2, Y + 0.012, -dep], [v + w / 2, Y + 0.012, 0.1], [v - w / 2, Y + 0.012, 0.1], { col: col('#cdbd9c'), ex: ST.smooth, out: [0, 1, 0] });
-      env.spots && env.spots.push([...XZ(v, 1.2), 7, 0xffdda0, 0.35, LAMP_SODIUM, Y + 3.2]);
+      env.spots && env.spots.push([...XZ(v, 1.2), 7, 0xffdda0, s.key === 'yeshiva' ? 0.2 : 0.35, LAMP_SODIUM, Y + 3.2]);
     },
     lantern(v, q, y) { C.box(v, q, y, 0.22, 0.22, 0.34, '#ffd89a', [K.LAMP, 0, 3, 0]); C.box(v, q, y + 0.34, 0.32, 0.32, 0.07, '#2d2822'); C.box(v, q, y - 0.05, 0.28, 0.28, 0.05, '#2d2822'); },
     post(v, q, h = 3.6) { const p = XZ(v, q), y = gh(p[0], p[1]); g.cyl(p[0], y - 0.2, p[1], 0.09, 0.055, h + 0.2, 8, col('#2d2822'), [K.PLAIN, 0, 3, 0]); C.lantern(v, q, y + h); env.spots && env.spots.push([p[0], p[1], 11, 0xffe2b0, 0.55, LAMP_LED, h]); C.solid([v - 0.12, v + 0.12, q - 0.12, q + 0.12], y - 0.3, y + h, 'shul:post'); },
@@ -208,10 +208,10 @@ const BUILD = {
     const N = s.dorm, rn = [N.x0, N.x1, -N.d1, -N.d0], tn = Y + N.h, sm = (u) => [0, 3.3].map((y) => ({ u, w: 1.15, y0: Y + 1.25 + y, ys: Y + 2.3 + y, d: 0.28, trim: 0.2, trimOut: 0.09, key: false, seg: 6 }));
     shell(k, rn, C.low, tn, { S: [...sm(2), ...sm(5.2)], W: [2.5, 6.4, 10.3, 14.2, 18.1].flatMap(sm).map((q) => ({ ...q, u: q.u + 0.6 })), E: [2.4, 6.4, 10.4].flatMap(sm), N: sm(3.6) }, st); k.skirt(rn, [[0, tn - 0.4, 0.7], [0.25, tn - 0.28, 0.9], [0.25, tn, 1.05], [0, tn, 1.05]], Lt); roof(rn, tn, 2, 0.5); plinth(k, rn, C.low, Y + 0.6, '#AD8F5E');
     // האכסדרה: שורת קשתות לפני ההיכל, עם גג רעפים נמוך
-    const q1 = 2.9, yA = Y + 3.95, n = 5, w1 = (24.8 / n); { const A = [], u0 = 0; for (let i = 0; i < n; i++) A.push({ u: u0 + w1 * (i + 0.5), w: w1 - 0.9, y0: Y - 0.4, ys: Y + 1.85, d: 0.42, fill: 'none', noSill: true, seg: 12, trim: 0.18, trimOut: 0.07, key: false }); k.wall([-12.4, q1], [12.4, q1], Y - 0.4, yA + 0.3, A, st); k.wall([12.4, q1 - 0.42], [-12.4, q1 - 0.42], Y - 0.4, yA + 0.3, A.map((q) => ({ ...q, d: 0, trim: 0 })), st); }
+    const q1 = 2.9, yA = Y + 3.95, n = 5, w1 = (24.8 / n); { const A = [], u0 = 0; for (let i = 0; i < n; i++) A.push({ u: u0 + w1 * (i + 0.5), w: w1 - 0.9, y0: Y - 0.4, ys: Y + 1.42, d: 0.42, fill: 'none', noSill: true, seg: 12, trim: 0.18, trimOut: 0.07, key: false }); k.wall([-12.4, q1], [12.4, q1], Y - 0.4, yA + 0.3, A, st); k.wall([12.4, q1 - 0.42], [-12.4, q1 - 0.42], Y - 0.4, yA + 0.3, A.map((q) => ({ ...q, d: 0, trim: 0 })), st); }
     { const X = (v, q, y) => { const p = C.XZ(v, q); return [p[0], y, p[1]]; }, l = 24.8, h = Math.hypot(3.3, 0.9); g.quadAuto(X(-12.4, q1 + 0.4, yA + 0.25), X(12.4, q1 + 0.4, yA + 0.25), X(12.4, 0, yA + 1.1 - 0.55), X(-12.4, 0, yA + 1.1 - 0.55), tile, [K.TILES, 9, 3, 0], [0, 0], [l, 0], [l, h], [0, h]); k.quad([-12.4, yA + 0.22, q1 + 0.4], [12.4, yA + 0.22, q1 + 0.4], [12.4, yA + 0.4, 0], [-12.4, yA + 0.4, 0], { col: col('#8a6238'), k: K.PLAIN, ex: 0, ao: 0.75, out: [0, -1, 0] }); }
     for (let i = 0; i <= n; i++) { const v = Math.max(-12.2, Math.min(12.2, -12.4 + w1 * i)); C.solid([v - 0.45, v + 0.45, q1 - 0.42, q1], Y - 0.6, yA, 'shul:arcade'); }
-    C.sign(768, 128, nameDraw('היכל הלימוד', '#4d2f1c', '#ffe2a6', '#c79a4a'), 3.6, 0.6, 0, q1 + 0.05, Y + 3.52);
+    C.sign(768, 128, nameDraw('היכל הלימוד', '#4d2f1c', '#ffe2a6', '#c79a4a'), 3.0, 0.5, 0, q1 + 0.05, Y + 3.62);
     for (const v of [-7.4, 7.4]) C.lantern(v, 1.4, Y + 3.2);
     // החצר: ריצוף, עץ עם ספסל עגול, כיור לנטילת ידיים, ספסלים
     C.pave(-12.4, 12.4, 0.1, 19.1, 0.115, '#d6c6a4'); C.pave(-1.6, 1.6, 3.2, 19.4, 0.13, '#b79a68'); C.stoop(-12, 12, 2.95, '#d9c8a4');
