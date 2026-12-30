@@ -6,7 +6,8 @@ import { FARM as F, PENS, farmW } from '../../shared/farm.js';
 import { PED_CROWDS } from '../../shared/ped_crowds.js';
 import * as A1 from '../animals/farm.js';
 import * as A2 from '../animals/farm_more.js';
-import { animalMesh, put4 } from '../animals/material.js';
+import { animalMesh, put4, ATTRS } from '../animals/material.js';
+import { lowGeo } from '../animals/kit.js';
 import { STALLS, pondLevel } from './site_pens.js';
 
 const LOOKS = { ...A1.LOOKS, ...A2.MORE_LOOKS };
@@ -17,11 +18,13 @@ export const KINDS = {
   goat: { make: A1.goat, v: 0.7, st: 0.13, hz: 6, dn: 1.1, rk: -0.2, R: 0.35, far: 120, pen: 'sheep', max: 6, sh: 0.4, rest: 1 },
   horse: { make: A1.horse, v: 0.95, st: 0.3, hz: 3.8, dn: 1.38, rk: 0.6, R: 0.65, far: 230, pen: 'horses', max: 4, sh: 0.7 },
   donkey: { make: A2.donkey, v: 0.75, st: 0.2, hz: 4.4, dn: 1.3, rk: 0.15, R: 0.5, far: 190, pen: 'horses', max: 4, sh: 0.55 },
-  hen: { make: A1.hen, v: 0.4, st: 0.035, hz: 9, dn: 1.25, rk: 1.1, R: 0.16, far: 62, pen: 'hens', max: 14, sh: 0.17, peck: 1 },
-  rooster: { make: A1.rooster, v: 0.35, st: 0.04, hz: 8, dn: 1.1, rk: 1, R: 0.18, far: 55, pen: 'hens', max: 1, sh: 0.2, peck: 1 },
-  duck: { make: A2.duck, v: 0.35, st: 0.04, hz: 8, dn: 0.9, rk: 0.9, R: 0.2, far: 75, pen: 'ducks', max: 8, sh: 0.2, peck: 1 },
+  hen: { make: A1.hen, v: 0.4, st: 0.035, hz: 9, dn: 1.25, rk: 1.1, R: 0.16, far: 48, pen: 'hens', max: 14, sh: 0.17, peck: 1 },
+  rooster: { make: A1.rooster, v: 0.35, st: 0.04, hz: 8, dn: 1.1, rk: 1, R: 0.18, far: 18, pen: 'hens', max: 1, sh: 0.2, peck: 1 },
+  duck: { make: A2.duck, v: 0.35, st: 0.04, hz: 8, dn: 0.9, rk: 0.9, R: 0.2, far: 60, pen: 'ducks', max: 8, sh: 0.2, peck: 1 },
 };
 export const KIND_IDS = Object.keys(KINDS);
+// מכאן (מ', כפול איכות) — הדגם הדליל, ומכאן — הרשת המשותפת של הרחוקים
+const LOWD = 17, FARD = 34, ONE = [1, 1, 1];
 const TAU = Math.PI * 2, STAND = 0, WALK = 1, ASIDE = 2, REST = 3, RACK = 4, HELD = 5, INSIDE = 6, YOKED = 7;
 export const MODE = { STAND, WALK, ASIDE, REST, RACK, HELD, INSIDE, YOKED };
 const wrap = (q) => q - Math.round(q / TAU) * TAU, cl = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -50,8 +53,10 @@ export function createHerdSim({ ground, sound = () => {} }) {
   function buildKind(k) {
     const K = KINDS[k], geo = K.make(), m = animalMesh(geo, A1.sharedMaterial(), K.max, 'farm-' + k), [u0, v0, u1, v1] = AREA[K.pen].box, [x, z] = farmW((u0 + u1) / 2, (v0 + v1) / 2);
     m.frustumCulled = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, 7, z), Math.hypot(u1 - u0, v1 - v0) / 2 + 2); m.visible = false; m.userData.tcShadowSet = true; m.matrixAutoUpdate = false;
-    G[k] = { m, at: geo.attributes, n: 0, home: m.boundingSphere.radius, near: 1e9, on: false, look: true }; group.add(m);
+    const lo = lowGeo(() => K.make()); for (const n of ATTRS) lo.setAttribute(n, geo.attributes[n]); // הדגם הדליל: אותם מופעים
+    G[k] = { m, hi: geo, lo, at: geo.attributes, n: 0, home: m.boundingSphere.radius, near: 1e9, on: false, far: false, size: A2.FAR_SIZE[k] || null, look: true }; group.add(m);
   }
+  const farMesh = animalMesh(A2.farBeast(), A1.sharedMaterial(), 28, 'farm-far'), fat = farMesh.geometry.attributes; farMesh.visible = false; farMesh.userData.tcShadowSet = true; farMesh.matrixAutoUpdate = false; group.add(farMesh); // כל מי שרחוק, מכל המינים: קריאה אחת
   const lookOf = (a) => { const L = LOOKS[a.k], l = L[a.look % L.length]; return a.shorn ? ['#f6f1e8', l[1], l[2], l[3]] : l; };
   function relook(k) { let i = 0; for (const a of list) if (a.k === k) A1.setLook(G[k].at, i++, lookOf(a), a.f); G[k].at.iC.needsUpdate = true; }
   function nightSpots() { // לכל אחת מקום קבוע
@@ -161,19 +166,25 @@ export function createHerdSim({ ground, sound = () => {} }) {
   /** cap — כמה קריאות ציור מותר (אחרי מה שהאתר עצמו משתמש); הקטן ביותר על המסך מוותר */
   function draw(t, cam, far, cap) {
     cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm, cam.coordinateSystem, cam.reversedDepth); const e = cam.matrixWorld.elements, cx = e[12], cz = e[14]; spots.n = 0; calls = 0;
+    // קודם: כמה קרוב כל מין, ומי בתמונה. רק למי שמצויר מחשבים את השאר
     for (let i = 0; i < KIND_IDS.length; i++) { const g = G[KIND_IDS[i]]; g.n = 0; g.near = 1e9; }
+    for (let i = 0; i < list.length; i++) { const a = list[i]; if (a.hide) continue; const g = G[a.k], x = a.wx = F.x + a.u * F.ca + a.v * F.sa, z = a.wz = F.z - a.u * F.sa + a.v * F.ca, d = a.wd = Math.sqrt((x - cx) ** 2 + (z - cz) ** 2); if (d < g.near) g.near = d; g.n++; }
+    let nf = 0, dense = false;
+    for (let i = 0; i < KIND_IDS.length; i++) { const k = KIND_IDS[i], g = G[k]; g.on = g.n > 0 && g.near < KINDS[k].far * far && fr.intersectsSphere(g.m.boundingSphere); g.far = g.on && !!g.size && g.near > FARD * far * (g.far ? 0.94 : 1); if (g.far) dense = true; else if (g.on) calls++; g.n = 0; }
+    if (dense) calls++;
+    while (calls > cap) { let w = null, b = 1e9; for (let i = 0; i < KIND_IDS.length; i++) { const g = G[KIND_IDS[i]], s = KINDS[KIND_IDS[i]].R / g.near; if (g.on && !g.far && s < b) { b = s; w = g; } } if (!w) break; w.on = false; calls--; }
     for (let i = 0; i < list.length; i++) {
-      const a = list[i], g = G[a.k], K = a.K; if (a.hide) continue; const j = g.n;
-      const x = F.x + a.u * F.ca + a.v * F.sa, z = F.z - a.u * F.sa + a.v * F.ca, d = Math.sqrt((x - cx) ** 2 + (z - cz) ** 2); if (d < g.near) g.near = d; g.n = j + 1;
-      const nib = K.peck ? 0.35 + 0.65 * Math.max(0, Math.sin(t * 4.2 + a.f * 30)) : 0.94 + 0.06 * Math.sin(t * 3 + a.f * 30);
-      put4(g.at.iA, j, a.ph, a.amp, a.k === 'horse' ? 0 : a.m, a.f); put4(g.at.iB, j, a.eat * (a.dn || 0) * nib + (1 - a.eat) * a.hx, a.hy * (1 - a.eat * 0.8), K.peck ? 0.03 : 0.05, 0);
-      const w = a.shorn ? 0.83 : 1, bob = a.wet ? Math.sin(t * 1.7 + a.f * 20) * 0.012 : 0;
-      M.compose(V.set(x, a.y + bob, z), Q.setFromAxisAngle(UP, a.h + F.a), SC.set(a.size * w, a.size * (a.shorn ? 0.95 : 1), a.size)); M.toArray(g.m.instanceMatrix.array, j * 16);
+      const a = list[i], g = G[a.k], K = a.K; if (a.hide) continue; const j = g.n++, x = a.wx, z = a.wz, d = a.wd; if (!g.on) continue;
+      const nib = K.peck ? 0.35 + 0.65 * Math.max(0, Math.sin(t * 4.2 + a.f * 30)) : 0.94 + 0.06 * Math.sin(t * 3 + a.f * 30), at = g.far ? fat : g.at, q = g.far ? nf++ : j;
+      if (q >= 28) continue;
+      put4(at.iA, q, a.ph, a.amp, a.k === 'horse' ? 0 : a.m, a.f); put4(at.iB, q, a.eat * (a.dn || 0) * nib + (1 - a.eat) * a.hx, a.hy * (1 - a.eat * 0.8), K.peck ? 0.03 : 0.05, 0);
+      const w = a.shorn ? 0.83 : 1, bob = a.wet ? Math.sin(t * 1.7 + a.f * 20) * 0.012 : 0, S = g.far ? g.size : ONE;
+      M.compose(V.set(x, a.y + bob, z), Q.setFromAxisAngle(UP, a.h + F.a), SC.set(a.size * w * S[0], a.size * (a.shorn ? 0.95 : 1) * S[1], a.size * S[2]));
+      if (g.far) { M.toArray(farMesh.instanceMatrix.array, q * 16); const c = g.at.iC.array; put4(fat.iC, q, c[j * 4], c[j * 4 + 1], c[j * 4 + 2], c[j * 4 + 3]); } else M.toArray(g.m.instanceMatrix.array, j * 16);
       if (d < 38 && spots.n < 20 && !a.wet) { const o = spots.n++ * 4; spots.a[o] = x; spots.a[o + 1] = a.y; spots.a[o + 2] = z; spots.a[o + 3] = K.sh * (a.m > 0.5 ? 1.15 : 1); }
     }
-    for (let i = 0; i < KIND_IDS.length; i++) { const g = G[KIND_IDS[i]]; g.on = g.n > 0 && g.near < KINDS[KIND_IDS[i]].far * far && fr.intersectsSphere(g.m.boundingSphere); if (g.on) calls++; }
-    while (calls > cap) { let w = null, b = 1e9; for (let i = 0; i < KIND_IDS.length; i++) { const g = G[KIND_IDS[i]], s = KINDS[KIND_IDS[i]].R / g.near; if (g.on && s < b) { b = s; w = g; } } if (!w) break; w.on = false; calls--; }
-    for (let i = 0; i < KIND_IDS.length; i++) { const g = G[KIND_IDS[i]]; g.m.visible = g.on; if (!g.on) continue; g.m.count = g.n; g.m.instanceMatrix.needsUpdate = true; g.at.iA.needsUpdate = true; g.at.iB.needsUpdate = true; }
+    for (let i = 0; i < KIND_IDS.length; i++) { const g = G[KIND_IDS[i]]; g.m.visible = g.on && !g.far; if (!g.m.visible) continue; const ld = (KINDS[KIND_IDS[i]].R < 0.25 ? 8 : LOWD) * far, lo = g.near > (g.m.geometry === g.lo ? ld * 0.92 : ld); g.m.geometry = lo ? g.lo : g.hi; g.m.count = g.n; g.m.instanceMatrix.needsUpdate = true; g.at.iA.needsUpdate = true; g.at.iB.needsUpdate = true; }
+    farMesh.visible = nf > 0; farMesh.count = Math.min(28, nf); if (nf) { farMesh.instanceMatrix.needsUpdate = true; fat.iA.needsUpdate = true; fat.iB.needsUpdate = true; fat.iC.needsUpdate = true; }
     group.visible = calls > 0;
   }
   const api = {
@@ -187,10 +198,10 @@ export function createHerdSim({ ground, sound = () => {} }) {
     feast(pen, what, u, v) { if (night) return; for (const a of list) if (a.K.pen === pen && a.st !== HELD && a.st !== YOKED && !a.hide) { a.want = pen === 'ducks' ? [u, v] : what; a.st = STAND; a.t = 0.2 + a.f * 2; } },
     /** חיה רתומה: התחום לסינון כולל גם אותה וגם את המכלאה */
     follow(k, x, z) { api.home(k); const s = G[k].m.boundingSphere, dx = x - s.center.x, dz = z - s.center.z, d = Math.hypot(dx, dz) + 4; if (d > s.radius) { const r = (d + s.radius) / 2, q = (r - s.radius) / (d - 4 || 1); s.center.x += dx * q; s.center.z += dz * q; s.radius = r; } },
-    geo: (k) => G[k].m.geometry,
+    geo: (k) => G[k].hi,
     home(k) { const [u0, v0, u1, v1] = AREA[KINDS[k].pen].box, [x, z] = farmW((u0 + u1) / 2, (v0 + v1) / 2), s = G[k].m.boundingSphere; s.center.set(x, 7, z); s.radius = G[k].home; },
     AREA, inShed, pond,
-    dispose() { PED_CROWDS.delete(group); for (const k of KIND_IDS) if (G[k]) { G[k].m.geometry.dispose(); G[k].m.dispose(); } group.removeFromParent(); },
+    dispose() { PED_CROWDS.delete(group); for (const k of KIND_IDS) if (G[k]) { G[k].hi.dispose(); G[k].lo.dispose(); G[k].m.dispose(); } farMesh.geometry.dispose(); farMesh.dispose(); group.removeFromParent(); },
   };
   PED_CROWDS.add(group);
   return api;

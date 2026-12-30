@@ -31,14 +31,20 @@ export function* buildPenGround(k) {
     const U = lines(u0, u1, cut.flatMap((b) => [b[0], b[2]])), Q = lines(v0, v1, cut.flatMap((b) => [b[1], b[3]])), P = U.map((u, i) => Q.map((v, j) => { const e = i === 0 || j === 0 || i === U.length - 1 || j === Q.length - 1, uu = e && (i === 0 || i === U.length - 1) ? u + (i ? 1 : -1) * 0.9 * noise(v, i, 0.5) : u, vv = e && (j === 0 || j === Q.length - 1) ? v + (j ? 1 : -1) * 0.9 * noise(u, j, 0.5) : v; return [uu, HL(uu, vv) + lift, vv, at(uu, vv)]; }));
     for (let i = 0; i + 1 < U.length; i++) { for (let j = 0; j + 1 < Q.length; j++) { const mu = (U[i] + U[i + 1]) / 2, mv = (Q[j] + Q[j + 1]) / 2; if ((Math.hypot((mu - D.u) / D.ru, (mv - D.v) / D.rv) - 1) * 7.4 < 2.3) continue; const a = P[i][j], b = P[i + 1][j], c = P[i + 1][j + 1], d = P[i][j + 1]; V(...a); V(...d); V(...c); V(...a); V(...c); V(...b); } if (i % 6 === 5) yield; }
   };
-  yield* field(4.4, 148.6, 58, 204.6, 2, [O.shed, S.shed]); yield;
-  yield* field(W.u0, 148.6, -4.4, W.v1, 3.6, [W.shed]); yield;
+  yield* field(4.4, 148.6, 58, 204.6, 2.5, [O.shed, S.shed]); yield;
+  yield* field(W.u0, 148.6, -4.4, W.v1, 5.2, [W.shed]); yield;
   // הבריכה: סוללת עפר, בוץ בשפה, ומים (גוון עמוק באמצע)
   const p = D, L = pondLevel(HL), n = 40, wob = (i) => 1 + 0.07 * Math.sin((i % n) * 0.47) + 0.05 * Math.sin((i % n) * 1.257 + 1), P = (i, r, y) => { const a = (i / n) * 6.28319, q = wob(i), u = p.u + Math.cos(a) * (p.ru * q + r), v = p.v + Math.sin(a) * (p.rv * q + r); return [u, y == null ? HL(u, v) + 0.02 : L + y, v]; };
   const ring = [[-0.5, -0.12, mud], [0.05, 0.05, mud], [0.6, 0.14, mixCol(mud, grass, 0.5)], [1.3, 0.1, lawn2], [4.6, null, lawn]];
   for (let i = 0; i < n; i++) for (let j = 0; j + 1 < ring.length; j++) { const [r0, y0, c0] = ring[j], [r1, y1, c1] = ring[j + 1], t = 0.88 + 0.2 * hash1(i * 3 + j), sh = (c) => [c[0] * t, c[1] * t, c[2] * t], a = P(i, r0, y0), b = P(i + 1, r0, y0), c = P(i + 1, r1, y1), d = P(i, r1, y1); V(...a, sh(c0)); V(...b, sh(c0)); V(...c, sh(c1)); V(...a, sh(c0)); V(...c, sh(c1)); V(...d, sh(c1)); }
   yield;
 }
+
+// גבעול: שני משולשים (משני הצדדים) במקום קורה של שישה צדדים. a — הבסיס, b — הקצה, w — חצי רוחב
+const blade = (k, a, b, w, c) => {
+  const q = col(c), g = k.g, dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, sx = (-dz / l) * w, sz = (dx / l) * w, d = [q[0] * 0.75, q[1] * 0.75, q[2] * 0.75], V = (p, e) => g.v(p[0], p[1], p[2], 0, 1, 0, e[0], e[1], e[2], 0, 0, ...P0);
+  const p0 = [a[0] - sx, a[1], a[2] - sz], p1 = [a[0] + sx, a[1], a[2] + sz]; V(p0, d); V(p1, d); V(b, q); V(p1, d); V(p0, d); V(b, q);
+};
 
 // ---------- חלקים משותפים ----------
 /** סככה פתוחה: שלושה קירות לוחות, עמודים בחזית וגג משופע. face — הצד הפתוח ('n' או 'w'); bays — כמה מרווחים בחזית */
@@ -106,10 +112,10 @@ function* yardLife(k) {
   // מריצה עם חציר (מערב, ליד האורווה)
   { const u = 7.15, v = 190.6, y = HL(u, v); k.loft([[u, y + 0.34, v, 0.26, 0.4], [u, y + 0.68, v, 0.38, 0.62]], 4, '#2f6b38', { up: true }); k.ball(u, v, y + 0.68, 0.46, HAY[0], 9, 0.55); k.cyl(u - 0.04, v - 0.72, y + 0.05, 0.2, 0.2, 0.08, 10, '#2b2b2b'); for (const s of [-1, 1]) { k.beam([u + s * 0.12, y + 0.24, v - 0.8], [u + s * 0.32, y + 0.62, v + 1.15], 0.05, w); k.beam([u + s * 0.26, y + 0.5, v + 0.45], [u + s * 0.28, y - 0.02, v + 0.5], 0.05, '#4a4f55'); } k.solid('barrow', u - 0.45, v - 0.9, u + 0.45, v + 0.8, 0.8); }
   // קש פזור: ליד האבוס, לפני התאים ובשביל
-  for (let i = 0; i < 64; i++) { const g = i % 3, h1 = hash1(i * 7 + 1), h2 = hash1(i * 11 + 5), u = g === 0 ? O.rack[0] - 2.6 + h1 * 5.2 : g === 1 ? O.shed[0] + 0.5 + h1 * 19 : 16.5 + h1 * 3, v = g === 0 ? O.v0 + 1.4 + h2 * 3.2 : g === 1 ? O.shed[1] - 1.7 + h2 * 2.6 : O.v0 + 1 + h2 * 22, y = HL(u, v) + 0.035, a = hash1(i * 13) * 3.14, l = 0.12 + 0.16 * hash1(i * 17); k.beam([u - Math.cos(a) * l, y, v - Math.sin(a) * l], [u + Math.cos(a) * l, y + 0.03 * h2, v + Math.sin(a) * l], 0.022, HAY[i % 3]); }
+  for (let i = 0; i < 64; i++) { const g = i % 3, h1 = hash1(i * 7 + 1), h2 = hash1(i * 11 + 5), u = g === 0 ? O.rack[0] - 2.6 + h1 * 5.2 : g === 1 ? O.shed[0] + 0.5 + h1 * 19 : 16.5 + h1 * 3, v = g === 0 ? O.v0 + 1.4 + h2 * 3.2 : g === 1 ? O.shed[1] - 1.7 + h2 * 2.6 : O.v0 + 1 + h2 * 22, y = HL(u, v) + 0.035, a = hash1(i * 13) * 3.14, l = 0.12 + 0.16 * hash1(i * 17); blade(k, [u - Math.cos(a) * l, y, v - Math.sin(a) * l], [u + Math.cos(a) * l * 1.5, y + 0.03 * h2, v + Math.sin(a) * l * 1.5], 0.025, HAY[i % 3]); }
   yield;
   // עשב לאורך הגדרות
-  for (let i = 0; i < 54; i++) { const t = hash1(i * 5 + 2), s = i % 3, u = s === 0 ? O.u0 + 0.25 + 0.5 * hash1(i) : s === 1 ? O.u1 - 0.25 - 0.5 * hash1(i) : t < 0.42 ? O.u0 + 0.6 + t * 22 : 20.4 + (t - 0.42) * 15.5, v = s < 2 ? O.v0 + 0.4 + t * 23.5 : O.v0 + 0.25 + 0.35 * hash1(i * 3), y = HL(u, v), c = i % 4 ? '#6d8a3c' : '#8aa04c'; for (let j = 0; j < 4; j++) { const a = j * 1.57 + hash1(i + j) * 1.2, h = 0.2 + 0.22 * hash1(i * 3 + j); k.beam([u + Math.cos(a) * 0.05, y - 0.02, v + Math.sin(a) * 0.05], [u + Math.cos(a) * 0.17, y + h, v + Math.sin(a) * 0.17], 0.028, c); } }
+  for (let i = 0; i < 54; i++) { const t = hash1(i * 5 + 2), s = i % 3, u = s === 0 ? O.u0 + 0.25 + 0.5 * hash1(i) : s === 1 ? O.u1 - 0.25 - 0.5 * hash1(i) : t < 0.42 ? O.u0 + 0.6 + t * 22 : 20.4 + (t - 0.42) * 15.5, v = s < 2 ? O.v0 + 0.4 + t * 23.5 : O.v0 + 0.25 + 0.35 * hash1(i * 3), y = HL(u, v), c = i % 4 ? '#6d8a3c' : '#8aa04c'; for (let j = 0; j < 4; j++) { const a = j * 1.57 + hash1(i + j) * 1.2, h = 0.2 + 0.22 * hash1(i * 3 + j); blade(k, [u + Math.cos(a) * 0.05, y - 0.02, v + Math.sin(a) * 0.05], [u + Math.cos(a) * 0.19, y + h * 1.15, v + Math.sin(a) * 0.19], 0.045, c); } }
   yield;
 }
 
@@ -122,7 +128,7 @@ export function* buildPens(k, S) {
     run('e', [Q.u1, Q.v0], [Q.u1, Q.v1]); if (!o.back) run('s', [Q.u1, Q.v1], [Q.u0, Q.v1]); };
   k.use('detail'); pen('hens', PENS.hens); yield; pen('sheep', PENS.sheep); yield; pen('horses', PENS.horses); yield;
   // הלול: רשת דקה (קרשים צפופים למטה), אבוס גרגירים, מתקן מים ומדף קנים
-  { const Q = PENS.hens, y = (u, v) => HL(u, v), rail = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 0.5); for (let i = 0; i <= n; i++) { const u = a[0] + ((b[0] - a[0]) * i) / n, v = a[1] + ((b[1] - a[1]) * i) / n; k.box(u, v, y(u, v) - 0.05, 0.05, 0.05, 1.15, '#b59a74'); } }, [, m, w] = Q.gate;
+  { const Q = PENS.hens, y = (u, v) => HL(u, v), rail = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 0.75); for (let i = 0; i <= n; i++) { const u = a[0] + ((b[0] - a[0]) * i) / n, v = a[1] + ((b[1] - a[1]) * i) / n; k.box(u, v, y(u, v) - 0.05, 0.05, 0.05, 1.15, '#b59a74'); } }, [, m, w] = Q.gate;
     rail([Q.u0, Q.v0], [m - w / 2, Q.v0]); rail([m + w / 2, Q.v0], [Q.u1, Q.v0]); rail([Q.u1, Q.v0], [Q.u1, Q.v1]); rail([Q.u0, Q.v1], [Q.u1, Q.v1]); rail([Q.u0, Q.v0], [Q.u0, Q.v1]); yield;
     coop(k, ...Q.coop); yield;
     const [fu, fv] = Q.feeder, fy = y(fu, fv); k.cyl(fu, fv, fy, 0.42, 0.46, 0.12, 14, '#b5321f', P0, { topCol: col('#e2bd5e') }); k.cyl(fu, fv, fy + 0.12, 0.2, 0.2, 0.42, 12, '#d9dde0'); k.cyl(fu, fv, fy + 0.54, 0.26, 0.04, 0.16, 12, '#b5321f');
@@ -147,7 +153,7 @@ export function* buildPens(k, S) {
   { const p = PENS.ducks, L = pondLevel(HL), n = 28, c0 = col('#2f5f63'), c1 = col('#58838a');
     k.on('walls', () => { const g = k.g, P = (i, r) => { const a = (i / n) * 6.28319; return [p.u + Math.cos(a) * p.ru * r, L, p.v + Math.sin(a) * p.rv * r]; }, V = (q, c) => g.v(q[0], q[1], q[2], 0, 1, 0, c[0], c[1], c[2], q[0], q[2], ...WATER); for (let i = 0; i < n; i++) { const a = P(i, 0.6), b = P(i + 1, 0.6), c = P(i + 1, 1.08), d = P(i, 1.08), o = [p.u, L, p.v]; V(o, c0); V(b, c0); V(a, c0); V(a, c0); V(b, c0); V(c, c1); V(a, c0); V(c, c1); V(d, c1); } });
     k.on('detail', () => { for (let i = 0; i < 26; i++) { const a = i * 0.2417 + hash1(i) * 0.12, r = 0.35 + hash1(i * 3) * 0.5, u = p.u + Math.cos(a) * (p.ru + r), v = p.v + Math.sin(a) * (p.rv + r); if (i % 5 === 3) continue; k.ball(u, v, L + 0.08, 0.17 + 0.2 * hash1(i * 7), col('#9a958a', 0.8 + 0.35 * hash1(i * 11)), 7, 0.62); }
-      for (const [a0, m] of [[0.5, 16], [2.5, 12], [4.3, 14]]) for (let i = 0; i < m; i++) { const a = a0 + (hash1(i * 5 + m) - 0.5) * 0.6, r = 0.86 + 0.14 * hash1(i * 9 + m), u = p.u + Math.cos(a) * p.ru * r, v = p.v + Math.sin(a) * p.rv * r, h = 0.8 + 0.7 * hash1(i * 13), lu = (hash1(i) - 0.5) * 0.3, lv = (hash1(i * 2) - 0.5) * 0.3; k.beam([u, L - 0.1, v], [u + lu, L + h, v + lv], 0.035, col(i % 3 ? '#6d8a3c' : '#88994a')); if (i % 2) k.beam([u + lu * 0.94, L + h * 0.92, v + lv * 0.94], [u + lu * 1.1, L + h * 1.14, v + lv * 1.1], 0.08, '#6b4422'); } }); yield;
+      for (const [a0, m] of [[0.5, 16], [2.5, 12], [4.3, 14]]) for (let i = 0; i < m; i++) { const a = a0 + (hash1(i * 5 + m) - 0.5) * 0.6, r = 0.86 + 0.14 * hash1(i * 9 + m), u = p.u + Math.cos(a) * p.ru * r, v = p.v + Math.sin(a) * p.rv * r, h = 0.8 + 0.7 * hash1(i * 13), lu = (hash1(i) - 0.5) * 0.3, lv = (hash1(i * 2) - 0.5) * 0.3; blade(k, [u, L - 0.1, v], [u + lu + 0.01, L + h * 1.1, v + lv], 0.05, i % 3 ? '#6d8a3c' : '#88994a'); if (i % 2) k.beam([u + lu * 0.94, L + h * 0.92, v + lv * 0.94], [u + lu * 1.1, L + h * 1.14, v + lv * 1.1], 0.08, '#6b4422'); } }); yield;
     const [u, v] = p.hut, y = HL(u, v); k.use('detail'); k.box(u, v, y, 1.7, 1.5, 0.85, '#c0996a', RIB, { bays: 0.2 }); for (const s of [-1, 1]) { k.face([[u - 1.1, y + 0.8, v + s * 0.95], [u + 1.1, y + 0.8, v + s * 0.95], [u + 1.1, y + 1.45, v], [u - 1.1, y + 1.45, v]], [0, 1, 0], '#2f5d34'); k.face([[u + s * 0.85, y + 0.85, v - 0.75], [u + s * 0.85, y + 0.85, v + 0.75], [u + s * 0.85, y + 1.36, v], [u + s * 0.85, y + 1.36, v]], [s, 0, 0], '#c0996a'); } k.box(u - 0.87, v, y, 0.05, 0.6, 0.6, '#1c1410'); k.solid('hut', u - 0.9, v - 0.8, u + 0.9, v + 0.8, 1.4);
     // סביב המים: קיר נמוך להולך הרגל, ומלבנים לרכב
     for (let i = 0; i < 20; i++) { const q = (j) => { const a = (j / 20) * 6.28319; return [p.u + Math.cos(a) * (p.ru + 2), p.v + Math.sin(a) * (p.rv + 2)]; }, a = q(i), b = q(i + 1); k.walk.push(['wall', a[0], a[1], b[0], b[1], L - 1, 2.4, 0.1, L - 1, false]); }
