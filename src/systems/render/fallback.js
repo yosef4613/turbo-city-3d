@@ -74,6 +74,7 @@ export default function createRenderFallback() {
     quality: () => ctx.settings.get('quality'),
     // עקיפת מצלמה (נקודות צילום, בדיקות): {x,y,z, lx,ly,lz, fov} או null. גוברת על המצלמה של השחקן.
     setCameraOverride(pose) { override = pose || null; },
+    season: () => null, forecast: () => [],
     wetness: () => (weather === 'rain' || weather === 'storm' ? 1 : 0),
     envMap: () => null,
     registerMaterial: () => {},

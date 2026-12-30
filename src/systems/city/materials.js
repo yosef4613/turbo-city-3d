@@ -8,6 +8,7 @@ import { STREET_UNIFORMS, STREAK_GLSL, GROUND_FRAG, GROUND_LAMP, GROUND_OUT, STO
 import { groundTex } from './street/ground_tex.js';
 import { buildGoodsTex } from './street/goods_tex.js';
 import { leanFrag } from './facade_lean.js';
+import { SEASON_U, SEASON_DECL, SNOW_GLSL } from '../../shared/season.js'; // r8-seasons
 
 // סוגי המשטחים (aPar.x)
 export const K = {
@@ -53,9 +54,12 @@ export const U = {
   // (r4-gfx-streets) מרקמי הקרקע, הסחורה בחלונות הראווה, ופנסי הרכב של השחקן: uHead = (x, z, y, עוצמה), uHeadDir = (כיוון x, z)
   uGndTex: { value: null }, uGoodsTex: { value: null },
   uHead: { value: new THREE.Vector4(0, 0, 0, 0) }, uHeadDir: { value: new THREE.Vector4(0, -1, 0, 0) },
+  tcSea: SEASON_U.tcSea, tcSnow: SEASON_U.tcSnow, tcVegG: SEASON_U.tcVegG,
 };
 
 const COMMON = /* glsl */`
+${SEASON_DECL} uniform vec3 tcVegG;
+${SNOW_GLSL}
 uniform float uNight; uniform float uLit; uniform vec3 uSkyTop; uniform vec3 uSkyHor; uniform vec3 uSun; uniform vec3 uSunCol;
 uniform float uFakeEnv; uniform float uTime; uniform float uWet; uniform float uIntDist; uniform vec4 uCheap; uniform float uAmb;
 varying vec2 vFac; varying vec4 vPar; varying vec3 vWPos;
@@ -1008,6 +1012,16 @@ emis += base * (1.0 - glass) * uNight * (fKind > 29.5 && vPar.z > 8.0 ? 0.0 : 1.
 ${STORE_END}
 // r4-island: תאורת הצפה — משטח חלק (PLAIN) עם aPar.w > 0 מואר בלילה בצבע שלו (מגדלי הגשר האדום, פנס המפרץ)
 if (fKind == 0.0) emis += base * max(vPar.w, 0.0) * uNight;
+// שלג על גגות, מרפסות וכרכובים (r8-seasons): רק מה שפונה למעלה, ולא בתוך מבנים
+if (tcSnow.z > 0.004 && fKind != 19.0 && fKind != 12.0 && vPar.z < 60.0) {
+  float snK = tcSnowK(vWPos);
+  if (snK > 0.01) {
+    float snY = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz).y;
+    if (fKind > 29.5 && fKind < 32.5 && vPar.z > 8.0) snY = 0.0;
+    float sn = smoothstep(0.16, 0.34, snK * smoothstep(0.35, 0.75, snY) + 0.05 * sin(vWPos.x * 1.7 + sin(vWPos.z * 1.3) * 1.4) * sin(vWPos.z * 2.1));
+    base = mix(base, TC_SNOW, sn * 0.96); glass *= 1.0 - sn; rough = mix(rough, 0.9, sn); metal *= 1.0 - sn;
+  }
+}
 diffuseColor.rgb = base;
 float cGlass = max(glass, sGlass); float cJit = jit; float cF0 = gF0; vec3 cTint = gTint * mix(1.0, wShade, 0.45); float cCam = camD;
 `;
@@ -1024,7 +1038,7 @@ if (uNight > 0.004 && vWPos.y < 40.0 && uCheap.w < 0.5) {
 export const leanFacade = (kinds) => facadeHook(leanFrag(FACADE_FRAG, kinds));
 function patchFacade(mat) {
   mat.onBeforeCompile = facadeHook(FACADE_FRAG);
-  mat.customProgramCacheKey = () => 'tc3d-facade-9';
+  mat.customProgramCacheKey = () => 'tc3d-facade-10';
   return mat;
 }
 function facadeHook(frag) {
@@ -1084,7 +1098,7 @@ function patchGround(mat, key) {
 
 // אותם שני חומרים בלי הטקסטורות — רק כדי להגיש את התוכניות שלהם בתחילת הטעינה (core/slow_shaders.js). אותו קוד ואותו מפתח
 export const facadeProbe = () => patchFacade(new THREE.MeshLambertMaterial({ vertexColors: true }));
-export const groundProbe = () => patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-4');
+export const groundProbe = () => patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-5');
 export function makeMaterials() {
   U.uGndTex.value = groundTex();
   if (!U.uGoodsTex.value) U.uGoodsTex.value = buildGoodsTex();
@@ -1096,7 +1110,7 @@ export function makeMaterials() {
   // לאריח בחומר הזה (היו שלושה חומרים עם polygonOffset שונה). הסדר ביניהם — בגובה הגיאומטריה עצמה: הריצוף 2+ ס"מ מתחת
   // לכביש ולשטחים, הסימונים 1.2–1.6 ס"מ מעל המשטח (בעומק ההפוך/הלוגריתמי polygonOffset ממילא כמעט לא עוזר)
   // (r4-gfx-streets) Lambert ולא Standard (כמו הדשא): הקרקע ממלאת עד חצי מסך, מחוספסת ממילא, והברק בגשם מחושב בשיידר עצמו
-  const ground = patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-4');
+  const ground = patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-5');
   ground.name = 'city-ground';
   // חפצים מאוחדים (מוטות, פנסים, רמזורים) — חומר הבניינים עם צבע למופע
   return { facade, ground };

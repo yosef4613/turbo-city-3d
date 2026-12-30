@@ -357,6 +357,7 @@ export default function create() {
       time += Math.min(0.1, real || 0);
       frames++;
       if (veg) veg.setTime(time);
+      if (material && material.userData.season) material.userData.season(); // r8-seasons: צבעי הקרקע לפי העונה
       if (water) {
         water.setTime(time);
         if (frames % 60 === 1) {

@@ -14,6 +14,7 @@ float ex = vPar.w;
 vec3 base = diffuseColor.rgb;
 float rough = 0.92;
 vec2 wp = vWPos.xz;
+float camLeaf = distance(cameraPosition, vWPos);
 bool isRoad = fKind == 20.0 || fKind == 28.0;
 float roadW = isRoad ? abs(ex) : 0.0;
 float walk = (fKind == 21.0 || fKind == 24.0) && vPar.y > 0.5 ? 1.0 : 0.0;
@@ -171,6 +172,41 @@ else if (fKind == 29.0) {
 float gWet = uWet;
 puddle *= gWet;
 if (gWet > 0.004) { base *= 1.0 - 0.28 * gWet; rough = mix(rough, mix(0.42, 0.08, puddle), gWet); }
+// ---- העונות (r8-seasons) ----
+if (tcSea.z > 0.02 && camLeaf < 70.0 && fKind != 22.0 && fKind != 27.0) {
+  // סתיו: עלים על המדרכה ולאורך אבן השפה. בכביש — רק בשוליים; הרכבים מפזרים את השאר
+  float ed2 = roadW > 0.5 ? min(vFac.y, roadW - vFac.y) : 9.0;
+  float dens = tcSea.z * (roadW > 0.5 ? 0.75 * (1.0 - smoothstep(0.2, 1.7, ed2)) : isRoad ? 0.05 : walk > 0.5 ? 0.17 + 0.35 * (1.0 - smoothstep(0.3, 1.4, vFac.y)) : 0.18) * smoothstep(0.30, 0.62, g1.a + 0.12);
+  if (dens > 0.01) {
+    float fwL = fwidth(wp.x) + fwidth(wp.y), acc = 0.0; vec3 lc = vec3(0.0);
+    for (int k = 0; k < 2; k++) {
+      vec2 lp = wp * (k == 0 ? 3.1 : 4.3) + float(k) * 7.7, id = floor(lp), q = fract(lp) - 0.5;
+      float h = h21(id), an = h * 40.0; q -= (vec2(fract(h * 17.3), fract(h * 31.7)) - 0.5) * 0.4;
+      q = mat2(cos(an), sin(an), -sin(an), cos(an)) * q;
+      float on = step(fract(h * 71.3), dens), m = on * (1.0 - smoothstep(0.75, 1.0 + fwL * 3.0, length(q * vec2(3.4, 6.2) + vec2(0.0, q.x * q.x * 9.0))));
+      vec3 c1 = h < 0.34 ? vec3(0.62, 0.33, 0.04) : h < 0.67 ? vec3(0.50, 0.17, 0.03) : vec3(0.34, 0.13, 0.05);
+      lc = mix(lc, c1 * (0.8 + 0.5 * q.x + 0.25), m); acc = max(acc, m);
+    }
+    base = mix(mix(base, lc, acc * 0.95), mix(base, vec3(0.42, 0.20, 0.05), dens * 0.22), smoothstep(0.12, 0.5, fwL));
+    rough = mix(rough, 0.85, acc); puddle *= 1.0 - acc;
+  }
+}
+if (fKind == 23.0) base *= tcVegG;
+if (tcSnow.z > 0.004) {
+  float sk = tcSnowK(vWPos);
+  if (sk > 0.01) {
+    float n = g1.a * 0.55 + g0.a * 0.45, w = 1.0;
+    if (roadW > 0.5) { float ed3 = min(vFac.y, roadW - vFac.y); w = max(1.0 - smoothstep(0.25, 1.9, ed3 + (g1.r - 0.5) * 1.4), 0.30 * (1.0 - smoothstep(0.1, 0.7, abs(vFac.y - roadW * 0.5)))); } // הכביש מפונה: שלג בשוליים ופס דק באמצע
+    else if (isRoad) w = 0.22;
+    else if (fKind == 29.0) w = ex < 0.5 ? 0.12 : 0.8;
+    else if (fKind == 22.0) w = 0.55;
+    else if (walk > 0.5) w = 0.78;
+    float sn = smoothstep(0.26, 0.52, sk * w + (n - 0.5) * 0.45);
+    base = mix(base, TC_SNOW * (0.86 + 0.22 * g0.g), sn * 0.96);
+    base *= 1.0 - 0.22 * (1.0 - sn) * sk * (isRoad ? 1.0 : 0.4);   // סביב השלג — אספלט רטוב
+    rough = mix(rough, 0.9, sn); gWet *= 1.0 - sn; puddle *= 1.0 - sn;
+  }
+}
 diffuseColor.rgb = base;
 `;
 

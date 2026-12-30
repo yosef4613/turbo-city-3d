@@ -4,6 +4,7 @@
 import { hiCanvas, mix } from './dom.js';
 
 export const ICONS = {
+  sunny: [['c', 9, 9, 3.2], ['p', 'M9 2.5v1.6M2.5 9h1.6M4.4 4.4l1.2 1.2M13.6 4.4l-1.2 1.2M4.4 13.6l1.2-1.2'], ['p', 'M9.5 20h8a3.6 3.6 0 00.4-7.2 5 5 0 00-9.5 1.4A3 3 0 009.5 20z']],
   door: [['p', 'M6 21V3h12v18M3.5 21h17'], ['c', 14.5, 12.5, 1]],
   // מהמחצבה (028 · PI)
   missions: [['p', 'M9 4h6l1 2h3v14H5V6h3z'], ['p', 'M9 13l2 2 4-4']],
@@ -243,6 +244,10 @@ export function drawWeather(g, kind, night, x, y, s) {
     g.strokeStyle = '#62c8f4'; g.lineWidth = 2;
     for (const [a, b] of [[10, 24], [16, 26], [22, 24]]) { g.beginPath(); g.moveTo(a + 1.5, b - 3); g.lineTo(a - 0.5, b + 2); g.stroke(); }
     if (kind === 'storm') { g.fillStyle = '#ffe08a'; g.beginPath(); g.moveTo(17, 18); g.lineTo(12.5, 25); g.lineTo(16, 25); g.lineTo(14, 31); g.lineTo(20.5, 22.5); g.lineTo(17, 22.5); g.lineTo(19, 18); g.closePath(); g.fill(); }
+  } else if (kind === 'snow') {
+    cloud(0, -1, 1.05, '#cdd8e2');
+    g.fillStyle = '#ffffff';
+    for (const [a, b] of [[9, 25], [15.5, 28], [22, 25], [12, 30.5], [19, 31]]) { g.beginPath(); g.arc(a, b, 1.7, 0, Math.PI * 2); g.fill(); }
   } else if (kind === 'fog') {
     g.strokeStyle = '#c9d6df'; g.lineWidth = 2.4;
     for (const [y0, x0, x1] of [[10, 6, 26], [16, 3, 23], [22, 8, 28]]) { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y0); g.stroke(); }
@@ -256,4 +261,4 @@ export function weatherEl(kind, night, size = 30) {
   return c;
 }
 
-export const WEATHER_NAME = { clear: 'בהיר', cloudy: 'מעונן', rain: 'גשם', fog: 'ערפל', storm: 'סערה' };
+export const WEATHER_NAME = { clear: 'בהיר', cloudy: 'מעונן', rain: 'גשם', fog: 'ערפל', storm: 'סערה', snow: 'שלג' };

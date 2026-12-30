@@ -1,8 +1,8 @@
 {
   "version": 1,
   "note": "תור ההקלטות — לפי סדר חשיבות: פרק 1, השדרן, פרקים 2–6, משימות צד. status: todo / done / skip. מפתח = מזהה השורה בנתונים.",
-  "total": 2254,
-  "byChar": {"zeev": 75, "yosef": 258, "mordechai": 306, "yoni": 216, "rivi": 268, "client": 355, "alon": 32, "shuki": 134, "shmuel": 167, "menashe": 28, "shabtai": 128, "gideon": 37, "nahum": 65, "yaakov": 33, "mayor": 12, "chani": 10, "esti": 13, "malki": 8, "elkana": 9, "ss_fish_gabbai": 14, "ss_fish_eliyahu": 13, "ss_fish_saba": 9, "ss_fish_nissim": 20, "sea_uri": 20, "sea_gavriel": 20, "sea_rafael": 4},
+  "total": 2260,
+  "byChar": {"zeev": 75, "yosef": 258, "mordechai": 312, "yoni": 216, "rivi": 268, "client": 355, "alon": 32, "shuki": 134, "shmuel": 167, "menashe": 28, "shabtai": 128, "gideon": 37, "nahum": 65, "yaakov": 33, "mayor": 12, "chani": 10, "esti": 13, "malki": 8, "elkana": 9, "ss_fish_gabbai": 14, "ss_fish_eliyahu": 13, "ss_fish_saba": 9, "ss_fish_nissim": 20, "sea_uri": 20, "sea_gavriel": 20, "sea_rafael": 4},
   "queue": [
   {"key": "m01.01", "char": "zeev", "voice": "Rasalgethi", "style": "an old mechanic in his seventies, warm and gravelly, full of stories, fatherly, unhurried", "text": "יוסף? כאן זאב, מהמוסך. אני מחכה לך מחוץ לטרמינל, ליד הטנדר הכחול. הוא נראה עייף, אבל הלב שלו חזק. כמו שלי.", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
   {"key": "m01.02", "char": "yosef", "voice": "Iapetus", "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated", "text": "אני יוצא עכשיו. איך אזהה אותך?", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
@@ -2257,6 +2257,12 @@
   {"key": "room.station.r_old.0", "char": "client", "voice": "Charon", "style": "an old man in his seventies, slow and warm, a storyteller with a twinkle", "text": "בסוף עליתי. הלוח שכנע אותי.", "status": "todo", "prio": 9, "src": "src/systems/city/rooms/station.js"},
   {"key": "room.station.r_cond.0", "char": "client", "voice": "Orus", "style": "a courteous uniformed officer in his forties, clear and steady, a wink of humour", "text": "כרטיס? תודה. חלון? גם תודה.", "status": "todo", "prio": 9, "src": "src/systems/city/rooms/station.js"},
   {"key": "room.station.r_cond.1", "char": "client", "voice": "Orus", "style": "a courteous uniformed officer in his forties, clear and steady, a wink of humour", "text": "עוד מעט מגיעים. אני אומר את זה גם כשלא.", "status": "todo", "prio": 9, "src": "src/systems/city/rooms/station.js"},
-  {"key": "room.station.driver1.0", "char": "client", "voice": "Algieba", "style": "a courteous uniformed officer in his forties, clear and steady, a wink of humour", "text": "המסילה ישרה, המחשבות פחות. תסתכל קדימה!", "status": "todo", "prio": 9, "src": "src/systems/city/rooms/station.js"}
+  {"key": "room.station.driver1.0", "char": "client", "voice": "Algieba", "style": "a courteous uniformed officer in his forties, clear and steady, a wink of humour", "text": "המסילה ישרה, המחשבות פחות. תסתכל קדימה!", "status": "todo", "prio": 9, "src": "src/systems/city/rooms/station.js"},
+  {"key": "radio.weather_snow.01", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "שלג בטורבו סיטי! דק, קצר, ונמס מהר. מי שרוצה לראות — עכשיו, לא אחר כך.", "status": "todo", "prio": 4, "src": "data/radio/mordechai.json"},
+  {"key": "radio.weather_snow.02", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "יש לבן על הגגות והמדרכות. הכביש חלק, אז לאט. ותכינו משהו חם לשתות.", "status": "todo", "prio": 4, "src": "data/radio/mordechai.json"},
+  {"key": "radio.season_spring.01", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "האביב הגיע! הגבעות ירוקות, השקדיות פורחות, ואפילו השלט החלוד של זאב נראה שמח.", "status": "todo", "prio": 4, "src": "data/radio/mordechai.json"},
+  {"key": "radio.season_summer.01", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "זהו, קיץ. השדות הזהיבו, השמיים כחולים, ובקבוק מים ברכב — חובה.", "status": "todo", "prio": 4, "src": "data/radio/mordechai.json"},
+  {"key": "radio.season_autumn.01", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "הסתיו כאן. עלים על המדרכות, רוח נעימה, והמטאטאים של העירייה כבר בדרך.", "status": "todo", "prio": 4, "src": "data/radio/mordechai.json"},
+  {"key": "radio.season_winter.01", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "חורף בעיר, ושלג בגבעות. מגבים חדשים, צמיגים טובים, ומרק חם. בסדר הזה.", "status": "todo", "prio": 4, "src": "data/radio/mordechai.json"}
 ]
 }
