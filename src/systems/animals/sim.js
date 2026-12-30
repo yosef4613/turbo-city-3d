@@ -400,7 +400,7 @@ export function createAnimals(ctx) {
   }
   const mark = (at, c) => { const r = at._tcR || (at._tcR = { start: 0, count: 0 }); r.count = c; at.updateRanges.length = 0; at.updateRanges.push(r); at.needsUpdate = true; };
   function frame(alpha) {
-    if (!S) return; const t0 = performance.now(), cam = api('render').camera(); let show = on && !inside && !!cam && (cam.layers.mask & 1) === 1;
+    drawnN = 0; if (!S) return; const t0 = performance.now(), cam = api('render').camera(); let show = on && !inside && !!cam && (cam.layers.mask & 1) === 1;
     for (let i = 0; i < KINDS.length; i++) { n[KINDS[i]] = 0; near[KINDS[i]] = 1e9; } spots.n = 0;
     if (show) {
       cam.updateMatrixWorld(); cam.getWorldDirection(_f); const e = cam.matrixWorld.elements; cone.x = e[12]; cone.y = e[13]; cone.z = e[14]; if (viewAt) { cone.x = viewAt.x; cone.y = viewAt.y; cone.z = viewAt.z; } cone.fx = _f.x; cone.fy = _f.y; cone.fz = _f.z;
@@ -426,6 +426,8 @@ export function createAnimals(ctx) {
     stat.frameMs = stat.frameMs * 0.95 + (performance.now() - t0) * 0.05;
   }
   // להקה בשמיים: ענן ציפורים כהות סביב מרכז שנע לאט, גבוה מעל הגגות; בלי חישוב בצעד
+  const drawnNow = []; let drawnN = 0; // מה שמצויר בלי סוכן (להקה, פרפרים, דולפינים) — בשביל מצלמת הטלפון; אותם אובייקטים בכל פריים
+  function rec(kind, x, y, z) { const o = drawnNow[drawnN] || (drawnNow[drawnN] = { kind: '', x: 0, y: 0, z: 0 }); drawnN++; o.kind = kind; o.x = x; o.y = y; o.z = z; }
   function drawFlock() {
     const cell = 420, gx = Math.round(cone.x / cell), gz = Math.round(cone.z / cell), t = simT, N = cfg.flock, q = t * 0.075 + gx + gz * 2;
     const cx = gx * cell + Math.cos(q) * 95 + 30 * Math.sin(t * 0.21), cz = gz * cell + Math.sin(q) * 95 + 24 * Math.cos(t * 0.17), cy = 62 + Math.max(0, api('world').heightAt(cx, cz)) + 7 * Math.sin(t * 0.19), far = 260;
@@ -442,7 +444,7 @@ export function createAnimals(ctx) {
     if (!bed) return; const t = simT, far = FAR.butterfly * cfg.far;
     for (let i = 0; i < cfg.butterfly; i++) {
       const f = hash(i + 7), g = hash(i + 91), r = bed.r * 0.5 + 0.9, X = (s) => bed.x + r * (Math.sin(s * (0.31 + 0.2 * f) + i * 2.1) + 0.4 * Math.sin(s * 1.7 + i)), Z = (s) => bed.z + r * (Math.cos(s * (0.27 + 0.2 * g) + i * 1.3) + 0.4 * Math.cos(s * 1.45 + i * 3)), x = X(t), z = Z(t), y = bed.y + 0.75 + 0.35 * Math.sin(t * 1.1 + i) + 0.07 * Math.sin(t * 9 + i * 4), d = vis(x, y, z, far); if (d < 0) continue;
-      const at = write('butterfly', x, y, z, Math.atan2(X(t + 0.1) - x, Z(t + 0.1) - z), -0.35, 0, 1.25); if (!at) return; const j = n.butterfly - 1; if (d < near.butterfly) near.butterfly = d;
+      const at = write('butterfly', x, y, z, Math.atan2(X(t + 0.1) - x, Z(t + 0.1) - z), -0.35, 0, 1.25); if (!at) return; rec('butterfly', x, y - 0.05, z); const j = n.butterfly - 1; if (d < near.butterfly) near.butterfly = d;
       const L = LOOK.butterfly[i % 4]; put4(at[0], j, (t * (26 + 8 * f) + i) % 628.3185, 0.85, 1, f); put4(at[1], j, 0, 0, 0, 0.45); putCol(at[2], j, L[0], L[1], L[2], L[3]);
     }
   }
@@ -455,7 +457,7 @@ export function createAnimals(ctx) {
         const L = 5.4, bx = P.x + fz * D.ox + fx * (D.oz + k * 13), bz = P.z - fx * D.ox + fz * (D.oz + k * 13);
         if (u < 1.05) {
           const s = L * (u - 0.5), x = bx + fx * s, z = bz + fz * s, y = -0.55 + (D.up + 0.55) * 4 * u * (1 - u), d = vis(x, y, z, FAR.dolphin * cfg.far); if (d < 0) continue;
-          const at = write('dolphin', x, y, z, P.h, -Math.atan(((D.up + 0.55) * 4 * (1 - 2 * u)) / L), 0, D.k); if (!at) return; const j = n.dolphin - 1; near.dolphin = Math.min(near.dolphin, d);
+          if (y > -0.2) rec('dolphin', x, y - 0.45, z); const at = write('dolphin', x, y, z, P.h, -Math.atan(((D.up + 0.55) * 4 * (1 - 2 * u)) / L), 0, D.k); if (!at) return; const j = n.dolphin - 1; near.dolphin = Math.min(near.dolphin, d);
           put4(at[0], j, u * 7, 0.22, 0, D.d); put4(at[1], j, 0, 0, 0, 0); putCol(at[2], j, 1, 1, 1, 0);
         }
         for (let e = 0; e < 2; e++) { // נתז ביציאה ובכניסה
@@ -483,7 +485,7 @@ export function createAnimals(ctx) {
     /** מי על הכביש, מול דלת, במים או בתוך בניין — רק מי שעומד */
     audit() { const o = { total: 0, road: [], door: [], water: [], wall: [] }, W = api('world'); for (const a of agents) { if (a.st === FLY || a.st === LEAP || a.st === LAND || a.st === PERCH) continue; o.total++; if (S.onRoad(a.x, a.z)) o.road.push(pub(a)); if (a.st !== RUN && !a.owner && S.nearDoor(a.x, a.z, 1.8)) o.door.push(pub(a)); if (W.isWater(a.x, a.z) && W.deckAt(a.x, a.z) == null) o.water.push(pub(a)); if (S.inBuilding(a.x, a.z)) o.wall.push(pub(a)); } return o; },
     /** צילום ממצלמה מוחלפת (היא חלה אחרי הפריים שלנו): בלי סינון, והמרחקים — מ-at */
-    setCull(v, at) { noCull = !v; viewAt = !v && at ? at : null; return v; }, dolphins: () => pods.map((p) => ({ x: p.x, z: p.z, t: p.t })),
+    setCull(v, at) { noCull = !v; viewAt = !v && at ? at : null; return v; }, drawn: () => drawnNow.slice(0, drawnN), dolphins: () => pods.map((p) => ({ x: p.x, z: p.z, t: p.t })),
   };
   return { init, update, frame, api: apiObj,
     snapshot: () => { const c = {}; for (const a of agents) c[a.kind] = (c[a.kind] || 0) + 1; return { ready: true, quality: qual, inside, day, wet, counts: c, stats: { ...stat, drawn: { ...stat.drawn }, ms: +stat.ms.toFixed(3), frameMs: +stat.frameMs.toFixed(3) } }; },

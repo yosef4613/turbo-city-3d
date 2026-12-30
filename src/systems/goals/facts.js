@@ -5,7 +5,7 @@ import { belongings } from '../../shared/belongings.js';
 import { golds } from './rules.js';
 
 const JOBS = new Set(['delivery', 'taxi', 'ambulance', 'tow', 'ground', 'racing']);
-export function createFacts(call, state) {
+export function createFacts(call, state, album = () => null) {
   let m = {};
   const once = (k, f) => (k in m ? m[k] : (m[k] = f()));
   const list = () => once('list', () => call('missions', 'list') || []);
@@ -37,7 +37,10 @@ export function createFacts(call, state) {
     cars: () => cars().length, upgrades: () => { const u = ups(); return ['engine', 'brakes', 'grip', 'nitro'].reduce((a, k) => a + (u[k] || 0), 0); },
     cat: () => (state().seen.animals.includes('cat') ? 1 : 0), dolphin: () => (state().seen.animals.includes('dolphin') ? 1 : 0),
   };
+  // אלבומי הצילום: albumPages — כמה עמודים, albumBest — כמה מושלמים, album_<id> — אחוז השלמה (מספר העמודים גדל כשנוספים מינים)
+  const alb = (k) => { const A = album(); if (!A) return 0; if (k === 'albumPages' || k === 'albumBest') { const q = A.stat('all'); return k === 'albumBest' ? q.best : q.have; } const q = A.stat(k.slice(6)); return q.n ? Math.floor((q.have / q.n) * 100) : 0; };
   function have(k) {
+    if (k.startsWith('album')) return once('f:' + k, () => alb(k));
     if (F[k]) return once('f:' + k, () => Number(F[k]()) || 0);
     if (/^ch\d$/.test(k)) return once('f:' + k, () => chapter(Number(k[2])));
     if (k.startsWith('job_')) { const j = jobs().find((q) => q.id === k.slice(4)); return j ? j.count : 0; }

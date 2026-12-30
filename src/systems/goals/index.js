@@ -5,6 +5,7 @@
 // למערכות אחרות: goals.bump('שם', כמה) למונה, goals.mark('places' | 'shops' | …, מזהה) לדבר שנספר פעם אחת.
 import { fresh, restore, unlock, row, nearest, openSpecial, specialDone, isGold, golds, percent, SPECIAL_MUL, MAX_RANK } from './rules.js';
 import { createFacts } from './facts.js';
+import { createAlbum } from './album/index.js';
 import { collect } from '../ui/destinations.js';
 
 const EVERY = 120, SLOW = 1200, STEP = 30; // צעדים של 1/60
@@ -14,7 +15,7 @@ const DIRTY = ['mission:completed', 'job:completed', 'race:finished', 'activity:
 
 export default function create() {
   let ctx = null, cfg = null, defs = [], byId = new Map(), S = fresh(), F = null;
-  let tick = 0, dirty = true, loaded = false, summary = false, ready = false, tellAt = 0, rows = null, spots = [], photo = null, shelf = null, hits = 0, jobOn = null;
+  let tick = 0, dirty = true, loaded = false, summary = false, ready = false, tellAt = 0, rows = null, spots = [], photo = null, shelf = null, hits = 0, jobOn = null, cam = null, album = null;
   const p = {}, last = { x: NaN, z: NaN, vid: null, boat: false };
   const call = (id, fn, ...a) => { try { const A = ctx.api(id), f = A && A[fn]; return typeof f === 'function' ? f(...a) : undefined; } catch { return undefined; } };
   const day = () => ctx.clock.day;
@@ -69,6 +70,8 @@ export default function create() {
 
   // ---------- מה נספר מאירועים ----------
   function wire() {
+    ctx.on('album:hung', () => { if (inHome) showWalls(); });
+    ctx.on('album:photo', () => { dirty = true; }); ctx.on('album:done', () => { dirty = true; }); ctx.on('fishing:landed', () => { if (album) ctx.defer(() => album.prizes().forEach((w) => call('ui', 'toast', `השלמת אלבום: ${w.name}${w.n ? ` · +₪${w.n.toLocaleString('he-IL')}` : ''}`, { kind: 'ok', icon: 'image', ms: 6000 })), { key: 'goals.albumFish' }); });
     for (const t of DIRTY) ctx.on(t, () => { dirty = true; });
     ctx.on('player:district', (e) => { if (e && e.id) mark('districts', e.id); });
     ctx.on('rooms:enter', (e) => e && mark('places', 'room_' + e.building));
@@ -76,7 +79,7 @@ export default function create() {
     for (const [t, g] of [['mall:entered', 'mall'], ['terminal:entered', 'terminal'], ['skytower:entered', 'skytower'], ['farm:visited', 'farm']]) ctx.on(t, () => mark('places', g));
     ctx.on('growth:interior', (e) => { if (e && e.inside) mark('places', 'garage_' + e.place); });
     ctx.on('home:entered', (e) => { if (!e) return; mark('places', e.poi); if (e.house !== 'player') return; inHome = true; if (shelf) showShelf(); else loadShelf(); });
-    ctx.on('home:exited', (e) => { if (e && e.house === 'player') { inHome = false; if (shelf) shelf.hide(); } });
+    ctx.on('home:exited', (e) => { if (e && e.house === 'player') { inHome = false; if (shelf) shelf.hide(); if (walls) walls.hide(); } });
     for (const t of ['inside:bought', 'mall:bought', 'terminal:bought']) ctx.on(t, (e) => e && mark('shops', t[0] + ':' + e.shop));
     ctx.on('photo:saved', () => bump('shots'));
     ctx.on('home:slept', () => bump('sleeps'));
@@ -110,9 +113,10 @@ export default function create() {
     for (const v of F.cars()) if (!v.boat) mark('types', v.type);
   }
   // המדף בבית (shelf.js) — הקוד נטען אחרי שהמשחק עלה, והגביעים נבנים בכניסה לבית
-  let shelfP = null, inHome = false;
-  const loadShelf = () => shelfP || (shelfP = Promise.all([import('./shelf.js'), ctx.data.json('home/goal_shelf.json')]).then(([m, c]) => { if (c && c.levels) shelf = m.createShelf({ ctx, call, cfg: c, cups: () => all().filter((g) => g.cup), dayText: (d) => (d === day() ? 'היום' : `ביום ${d}`) }); if (inHome) showShelf(); return shelf; }).catch((e) => { shelfP = null; ctx.warn('מדף הגביעים: ' + (e && e.message)); }));
-  function showShelf() { check(); try { shelf.show(); } catch (e) { ctx.warn('מדף הגביעים: ' + (e && e.message)); shelf.hide(); } }
+  let shelfP = null, inHome = false, walls = null;
+  const loadShelf = () => shelfP || (shelfP = Promise.all([import('./shelf.js'), ctx.data.json('home/goal_shelf.json'), import('./walls.js'), ctx.data.json('home/photo_frames.json')]).then(([m, c, mw, cw]) => { if (cw && cw.levels) walls = mw.createWalls({ ctx, call, cfg: cw, album: () => album }); if (c && c.levels) shelf = m.createShelf({ ctx, call, cfg: c, cups: () => all().filter((g) => g.cup), dayText: (d) => (d === day() ? 'היום' : `ביום ${d}`) }); if (inHome) showShelf(); return shelf; }).catch((e) => { shelfP = null; ctx.warn('מדף הגביעים: ' + (e && e.message)); }));
+  const showWalls = () => { if (walls) walls.show().catch((e) => ctx.warn('תמונות בבית: ' + (e && e.message))); };
+  function showShelf() { check(); showWalls(); try { shelf.show(); } catch (e) { ctx.warn('מדף הגביעים: ' + (e && e.message)); shelf.hide(); } }
   const nameOf = (id) => { const j = (call('economy', 'jobs') || []).find((q) => q.id === id); return (j && j.name) || 'עבודה'; };
   // תג הזהב על חולצת הצוות (player/human.js): כמה תגים יש — הבגד מתעדכן פעם אחת כשזה משתנה
   const badge = () => call('player', 'setCrewBadge', golds(S).length);
@@ -136,6 +140,7 @@ export default function create() {
     add('stunts', 'קפיצות פעלול', t.stunts || 0, t.stuntsN || 0, 'team', 'gl_ramp');
     add('fish', 'מיני דגים', F.have('species'), j ? j.species.length : 0, 'fish', 'fish');
     add('pages', 'דפי היומן', t.pages || 0, t.pagesN || 0, 'journal', 'gl_book');
+    if (album) { const q = album.stat('all'); add('album', 'עמודי אלבום', q.have, q.n, 'gallery', 'gl_camera'); }
     add('photos', 'צילומים לרדיו', t.photos || 0, t.photosN || 0, 'team', 'gl_camera');
     add('goals', 'הישגים', Object.keys(S.got).filter((id) => byId.has(id)).length, defs.length, 'goals', 'trophy2');
     return out;
@@ -151,6 +156,8 @@ export default function create() {
     arm(job) { const j = api.careers().find((q) => q.id === job); if (!j || !j.special || !j.unlocked) return false; S.arm = { job, rank: j.special }; ctx.emit('goals:arm', { ...S.arm }); return true; },
     disarm() { S.arm = null; return true; }, golds: () => golds(S),
     myStuff: () => { const c = api.count(); return c.have ? [{ cat: 'prizes', id: 'goals', name: 'הישגים', sub: `${c.have} מתוך ${c.n}`, app: 'goals' }] : []; },
+    /** האלבומים של מצלמת הטלפון (album/index.js) */
+    album: () => album, frames: () => (walls ? walls.names() : []),
     photo: () => { const P = call('ui', 'photo'); return !!(P && P.open()); }, photoOpen: () => !!(photo && photo.on), shelf: () => (shelf && shelf.on ? { spot: shelf.spot(), slots: shelf.slots, open: shelf.open } : null), loadShelf,
   };
 
@@ -158,7 +165,8 @@ export default function create() {
     id: 'goals', needs: ['player', 'economy', 'missions', 'ui', 'home', 'fishing', 'animals'],
     async init(c) {
       ctx = c; cfg = await ctx.data.json('goals/goals.json'); if (!cfg || !Array.isArray(cfg.goals)) throw new Error('data/goals/goals.json חסר');
-      defs = cfg.goals; byId = new Map(defs.map((d) => [d.id, d])); F = createFacts(call, () => S); wire();
+      defs = cfg.goals; byId = new Map(defs.map((d) => [d.id, d])); F = createFacts(call, () => S, () => album); wire();
+      try { const A = createAlbum({ ctx, call, state: () => S, changed: () => { dirty = true; } }); await A.init(); album = A; } catch (e) { ctx.warn('האלבום: ' + (e && e.message)); }
     },
     update() {
       tick++; if (!ready && !ctx.test) return;
@@ -168,11 +176,11 @@ export default function create() {
       if ((dirty && tick % EVERY === 0) || tick % SLOW === 0) check();
     },
     // אחרונה בתור: מצלמת הצילום (ui/photo.js) קודמת לכל מצלמה אחרת
-    frame(alpha, real) { const P = photo || (photo = call('ui', 'photo') || null); if (P && P.on) { P.frame(real); return; } if (inHome && shelf) shelf.frame(Math.min(0.1, real || 1 / 60)); },
-    save: () => ({ v: 1, got: { ...S.got }, tell: S.tell.slice(), n: { ...S.n }, seen: Object.fromEntries(Object.entries(S.seen).map(([k, v]) => [k, v.slice()])), sp: JSON.parse(JSON.stringify(S.sp)), arm: S.arm ? { ...S.arm } : null }),
+    frame(alpha, real) { const P = photo || (photo = call('ui', 'photo') || null); if (P && P.on) { P.frame(real); return; } const C = cam || (cam = call('ui', 'camera') || null); if (C && C.on) { C.frame(real); return; } if (inHome && shelf) shelf.frame(Math.min(0.1, real || 1 / 60)); },
+    save: () => ({ v: 1, got: { ...S.got }, tell: S.tell.slice(), n: { ...S.n }, seen: Object.fromEntries(Object.entries(S.seen).map(([k, v]) => [k, v.slice()])), sp: JSON.parse(JSON.stringify(S.sp)), arm: S.arm ? { ...S.arm } : null, album: JSON.parse(JSON.stringify(S.album)) }),
     load(s) { if (!s || !s.v) return; S = restore(s); loaded = true; },
     snapshot: () => ({ ready: defs.length > 0, got: Object.keys(S.got).length, of: defs.length, tell: S.tell.length, n: { ...S.n }, seen: Object.fromEntries(Object.entries(S.seen).map(([k, v]) => [k, v.length])), arm: S.arm, golds: golds(S) }),
-    dispose() { if (shelf) shelf.hide(); },
+    dispose() { if (shelf) shelf.hide(); if (album) album.dispose(); },
     api,
   };
 }

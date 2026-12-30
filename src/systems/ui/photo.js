@@ -26,6 +26,8 @@ export function drawFrame(g, kind, r, cap) {
   g.restore();
 }
 
+/** יוסף בתוך מבנה (בית, קניון, טרמינל, חדרים…) */
+export const indoors = (U) => { const A = (id, fn, ...a) => U.api(id, fn, ...a); if (A('home', 'inside')) return true; const g = A('growth', 'interior'), T = [g, ...['mall', 'terminal', 'inside', 'rooms', 'skytower'].map((k) => A('city', k))]; return T.some((m) => { try { return !!(m && m.inside && m.inside()); } catch { return false; } }); };
 export function createPhoto(U, { hide }) {
   const { ctx } = U, S = { on: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fov: 55, tod: 0, frame: 0, busy: false, t: 0, drag: false, bar: true }, held = new Set(), at = { x: 0, y: 0, z: 0 }, pose = {}, SAVED = 'ui.photoFrame';
   let el = null, cv = null, bar = null, clockEl = null, todFill = null, chips = [], note = null, noteT = 0;
@@ -33,7 +35,6 @@ export function createPhoto(U, { hide }) {
   const label = (t) => { const m = Math.round(t * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
   const cap = () => ({ place: (U.district(at.x, at.z) || {}).name || 'טורבו סיטי', when: `יום ${ctx.clock.day}, ${label(S.tod)}` });
 
-  const indoors = () => { if (A('home', 'inside')) return true; const g = A('growth', 'interior'), T = [g, ...['mall', 'terminal', 'inside', 'rooms', 'skytower'].map((k) => A('city', k))]; return T.some((m) => { try { return !!(m && m.inside && m.inside()); } catch { return false; } }); };
   function can() {
     if (A('core', 'mode') !== 'play' || ctx.engine.covered || S.on) return false;
     return !(ctx.api('ui').cinematic && ctx.api('ui').cinematic()) && !ctx.api('ui').faded();
@@ -44,7 +45,7 @@ export function createPhoto(U, { hide }) {
     const e = c.matrixWorld.elements, fx = -e[8], fy = -e[9], fz = -e[10], p = U.playerPose() || c.position;
     S.x = c.position.x; S.y = c.position.y; S.z = c.position.z; S.yaw = Math.atan2(fx, -fz); S.pitch = Math.asin(clamp(fy, -0.98, 0.98)); S.fov = clamp(c.fov, 25, 75); S.tod = ctx.clock.tod; at.x = p.x; at.y = p.y || S.y; at.z = p.z;
     // בתוך מבנה: המקום של יוסף הוא לפעמים עוד ליד הדלת שבחוץ — אז מודדים מהמצלמה
-    S.inside = indoors(); if (S.inside && Math.hypot(S.x - at.x, S.y - at.y - 1.5, S.z - at.z) > 9) { at.x = S.x; at.y = S.y - 1.6; at.z = S.z; }
+    S.inside = indoors(U); if (S.inside && Math.hypot(S.x - at.x, S.y - at.y - 1.5, S.z - at.z) > 9) { at.x = S.x; at.y = S.y - 1.6; at.z = S.z; }
     S.on = true; S.busy = false; S.bar = true; held.clear(); hide(true); ctx.engine.still = true; A('core', 'pause'); build(); U.emit('photo:mode', { on: true }); return true;
   }
   function close() {

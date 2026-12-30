@@ -619,6 +619,8 @@ export default function createPlayer() {
     setCrewed(v) { crewed = v === 'helm' ? 'helm' : !!v; },
     crewed: () => crewed,
     // לאן המצלמה של העכבר פונה עכשיו (לאובייקט של הקורא) — למצלמה של סיפון הסירה
+    /** איפה יוסף עומד בפריים הזה (מוחלק), לאן הוא מסתכל, ומה הוא עושה: foot | drive | … | puppet (בתוך מבנה או על סיפון) — מצלמת הטלפון */
+    eyeInto(o) { const f = _info.foot; o.x = f.x; o.y = f.y; o.z = f.z; o.heading = foot.heading; o.yaw = cam.yaw; o.pitch = cam.pitch; o.mode = pup ? 'puppet' : state; o.vid = vid; return o; },
     viewInto(o) { o.yaw = cam.yaw; o.pitch = cam.pitch; o.idle = cam.idle; return o; },
     hidden: () => hiddenBy,
     controlEnabled: () => controlEnabled,

@@ -100,7 +100,7 @@ void main(){
 export function createWater(plan, env) {
   const mat = new THREE.ShaderMaterial({ uniforms: { uNight: U.uNight, uTime: U.uTime, uSkyTop: U.uSkyTop, uSkyHor: U.uSkyHor, uSun: U.uSun, uSunCol: U.uSunCol }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
   mat.name = 'park-water';
-  const list = [], group = new THREE.Group();
+  const list = [], swim = [], group = new THREE.Group();
   group.name = 'city-park-water';
   plan.parks.forEach((pk, pi) => {
     const P = [], CO = [], A = [], M = [], B = [], rnd = parkRng(400 + pi);
@@ -132,7 +132,7 @@ export function createWater(plan, env) {
     const minR = Math.min(l.rx, l.rz), KIND = [[1, swan], [0, (e) => duck(e, 'drake')], [0, (e) => duck(e, 'hen')], [2, (e) => duck(e, 'chick')], [1, swan]];
     KIND.forEach(([kd, make], i) => {
       // בפארק העיר הגשר חוצה את האגם — כל ציפור נשארת בצד שלה. בבריכת הדיג — הרחק מהמזחים
-      const sideZ = l.bridge ? (i % 2 ? 1 : -1) * l.rz * 0.52 : 0, rr = l.bridge ? 2.4 + i * 0.75 : l.fish ? 1.3 + i * 1.2 : minR * (0.22 + 0.09 * i), a = [l.x, l.z + sideZ, rr, kd + ((i * 0.37 + pi * 0.13) % 1)];
+      const sideZ = l.bridge ? (i % 2 ? 1 : -1) * l.rz * 0.52 : 0, rr = l.bridge ? 2.4 + i * 0.75 : l.fish ? 1.3 + i * 1.2 : minR * (0.22 + 0.09 * i), a = [l.x, l.z + sideZ, rr, kd + ((i * 0.37 + pi * 0.13) % 1)]; swim.push({ kind: ['duck', 'swan', 'chick'][kd], a, y: wy });
       make((p, n, c, w) => { v(p[0], wy + p[1], p[2], c, a, 2 + 0.4 * w); B.push(P.length / 3 - 1, n[0], n[1], n[2]); });
     });
     // צבים על סלעים ליד השפה (r7-animals) — שניים באגם, רחוק מהגשר ומהמזחים; אותה רשת, בלי קריאת ציור נוספת
@@ -145,7 +145,7 @@ export function createWater(plan, env) {
       if (nt && Math.hypot(x - tx, z - tz) < 7) continue;
       tx = x; tz = z; nt++;
       const a = [x, z, 0, 3 + ((Math.atan2(l.z - z, l.x - x) / TAU + 1 + 0.12 * i) % 1) * 0.999];
-      turtle((p, q, c, w) => { v(p[0], wy + p[1], p[2], c, a, 2 + 0.4 * w); B.push(P.length / 3 - 1, q[0], q[1], q[2]); });
+      swim.push({ kind: 'turtle', a, y: wy }); turtle((p, q, c, w) => { v(p[0], wy + p[1], p[2], c, a, 2 + 0.4 * w); B.push(P.length / 3 - 1, q[0], q[1], q[2]); });
     }
     // המזרקה: סילון מרכזי, שתי טבעות קשתות, ופני המים בקערות ובאגן
     let fx = null;
@@ -183,5 +183,13 @@ export function createWater(plan, env) {
     mesh.userData.tcShadowSet = true; mesh.castShadow = false; mesh.receiveShadow = false;
     group.add(mesh); list.push({ mesh, x: c.x, z: c.z, r: rad, tris: P.length / 9 });
   });
-  return { group, mat, list, frame(cx, cz, range) { for (let i = 0; i < list.length; i++) { const w = list[i]; w.mesh.visible = Math.hypot(w.x - cx, w.z - cz) < range + w.r; } } };
+  /** איפה הברבורים, הברווזים והצבים עכשיו (מצלמת הטלפון) — אותה נוסחה כמו בשיידר: [{ kind, x, y, z }] */
+  function birds(x, z, r = 120) {
+    const out = [], T = U.uTime.value; for (const s of swim) {
+      const [ax, az, ar, aw] = s.a; if (Math.hypot(ax - x, az - z) > r) continue; let cx = 0, cz = 0;
+      if (aw < 2.999) { const fr = aw % 1, w = 0.10 + 0.03 * ((aw * 7.3) % 1), tw = T * w, a = fr * 6.2832 + tw + (0.55 * Math.sin(tw * 2.3 + fr * 19)) / 2.3, rx = ar * (1 + 0.08 * Math.sin(a * 2 + aw * 9)); if (fr >= 0.55) { cx = Math.sin(a) * rx * 1.1; cz = Math.sin(a * 2) * rx * 0.6; } else { cx = Math.cos(a) * rx; cz = Math.sin(a) * rx * 1.25; } }
+      out.push({ kind: s.kind, x: ax + cx, y: s.y + (s.kind === 'turtle' ? 0.12 : 0), z: az + cz });
+    } return out;
+  }
+  return { group, mat, list, birds, frame(cx, cz, range) { for (let i = 0; i < list.length; i++) { const w = list[i]; w.mesh.visible = Math.hypot(w.x - cx, w.z - cz) < range + w.r; } } };
 }
