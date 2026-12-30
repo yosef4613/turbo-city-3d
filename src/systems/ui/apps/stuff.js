@@ -99,7 +99,7 @@ export default function create(K) {
     const shop = R('economy', 'vehicleCatalog') || [];
     for (const v of list) {
       const price = (shop.find((c) => c.id === v.id) || {}).price || 0;
-      if (v.boat) { cat.rows.push({ id: 'v_' + v.id, icon: 'anchor', title: v.name, sub: 'סירה · מחכה במעגן', value: price, go: () => gps(U.poi('marina'), 'המעגן') }); continue; }
+      if (v.boat) { cat.rows.push({ id: 'v_' + v.id, shot: { type: v.type, color: v.color }, icon: 'anchor', title: v.name, sub: 'סירה · מחכה במעגן', value: price, go: () => gps(U.poi('marina'), 'המעגן') }); continue; }
       const T = R('economy', 'takeInfo', v.id) || {};
       const driving = v.vid && v.vid === R('player', 'vehicle');
       const sub = driving ? 'אתה נוהג בו עכשיו' : T.broken ? 'מושבת — גרירה ותיקון ' + fmtMoney(T.fee) : T.garage ? 'מחכה במוסך של טורבו' : v.vid ? 'מחכה לך בחוץ' : 'במוסך — אפשר להוציא';
