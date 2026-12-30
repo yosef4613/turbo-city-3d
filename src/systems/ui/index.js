@@ -45,7 +45,11 @@ export default function create() {
     extPrompt: null, // ui.prompt של מערכת אחרת (דלת הבית, הטרמינל) — גובר על ההנחיה של תפריט המקום (places.js)
   };
   // כשאין מטרה של משימה — "הבא בסיפור" (missions.storyNext) באותו מקום, או כלום
-  const noTime = (t, left) => (t && left != null ? t.replace(/ · \d+:\d\d(?!\d)/, '') : t); // r7: הזמן כבר בתגית שליד המטרה — לא פעמיים
+  // r7: הזמן שנשאר כבר בתגית שליד המטרה — לא פעמיים (והטקסט לא מתחלף כל שנייה)
+  const hudObjective = (t) => {
+    const act = t && / · \d+:\d\d(?!\d)/.test(t) ? safe('missions', 'active') : null, left = act && act.timeLeft != null ? act.timeLeft : null;
+    hud.showObjective(left == null ? t : t.replace(/ · \d+:\d\d(?!\d)/, ''), left);
+  };
   const objFallback = () => { if (!hud) return; if (st.storyNext) hud.showObjective(st.storyNext, null, st.storyHead || 'הבא בסיפור'); else hud.hideObjective(); };
   let subEl = null, subWho = null, subSrc = null, subTxt = null, fadeEl = null, fpsEl = null;
 
@@ -583,8 +587,7 @@ export default function create() {
     on('mission:step', (e) => {
       if (help) help.missionStep();
       st.objective = e.objective || null;
-      const act0 = e.objective && / · \d+:\d\d/.test(e.objective) ? safe('missions', 'active') : null;
-      hud.showObjective(noTime(e.objective, act0 && act0.timeLeft), act0 && act0.timeLeft);
+      hudObjective(e.objective);
       if (e.target && Number.isFinite(e.target.x)) {
         st.missionTarget = { x: e.target.x, z: e.target.z, label: e.objective };
         if (!st.gps || !st.gps.user) setGps(e.target, { mission: true, label: e.objective });
@@ -681,7 +684,7 @@ export default function create() {
   const api = {
     toast(text, opts = {}) { if (hud) hud.toast(text, opts); if (menus) menus.shopSay(text); }, // במסך הקנייה — גם בשורה שלמטה
     subtitle(who, text, ms = 3000) { subtitle(who, text, ms); },
-    showObjective(text) { st.objective = text || null; if (hud) { if (text) hud.showObjective(text); else objFallback(); } },
+    showObjective(text) { st.objective = text || null; if (hud) { if (text) hudObjective(text); else objFallback(); } },
     hideObjective() { st.objective = null; objFallback(); },
     // "הבא בסיפור" — מוצג כשאין מטרה של משימה (missions/engine.js, syncStoryNext)
     // head — הכותרת הקטנה: 'הבא בסיפור' / 'בינתיים' (עבודה קרובה) / 'העיר ממשיכה' (אחרי הסוף)
