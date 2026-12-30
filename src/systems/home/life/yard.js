@@ -16,7 +16,7 @@ export function createYard(A) {
   const { call } = A;
   let L = null, B0 = null, group = null, mat = null, toW = null, Y0 = 0, ground = null, main = null, dirty = true, near = false, seasonNow = '', chk = 0, T = 0, swam = -1e9;
   let S = { n: 0, water: {}, pick: {}, veg: -1e9 }; // שעות משחק: מתי השקו כל ערוגה, מתי קטפו מכל עץ
-  let busy = null, key = '';
+  let busy = null, key = '', act = false; // act — משימה פעילה: F שייך לה, והגינה מחכה
   // העונה: של מזג האוויר (render.season), ובלעדיה — לפי ימי המשחק, ארבעה ימים לכל עונה
   const season = () => { const q = call('render', 'season'); return q && SEASON.includes(q.id) ? q.id : SEASON[Math.floor((Math.max(1, A.clock().day || 1) - 1) / 4) % 4]; };
   const wet = (i) => A.nowH() - (S.water[i] ?? -1e9) < DAY;
@@ -54,11 +54,11 @@ export function createYard(A) {
   const lock = (on) => call('player', 'setControlEnabled', !on);
   function faceTo(x, z) { const w = toW(x, z), p = call('player', 'position'); if (!p) return 0; const h = Math.atan2(w.x - p.x, -(w.z - p.z)); call('player', 'guide', { x: p.x, z: p.z, heading: h }); return h; }
   // מבט מהצד על יוסף ועל מה שהוא עושה: הצד שאין בו עץ או קיר
-  function side(tx, tz, ty = 1.0) {
+  function side(tx, tz, ty = 1.0, up = 1.75) {
     const p = call('player', 'position'), w = toW(tx, tz), w0 = toW(0, 0); if (!p) return; const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz) || 1, mx = (p.x + w.x) / 2, mz = (p.z + w.z) / 2;
     const C0 = [[1, 0.15], [-1, 0.15], [0.9, -0.5], [-0.9, -0.5]].map(([a, b]) => [mx - (dz / d) * a * 3.1 + (dx / d) * b * 3.1, mz + (dx / d) * a * 3.1 + (dz / d) * b * 3.1]);
     const bad = ([x, z]) => { const a = x - w0.x, b = z - w0.z; return L.trees.reduce((q, t) => q + (Math.hypot(t.x - a, t.z - b) < 2 * t.s ? 3 : 0), 0) + (B0.tall || []).reduce((q, t) => q + (a > t[0] - 0.4 && a < t[2] + 0.4 && b > t[1] - 0.4 && b < t[3] + 0.4 ? 5 : 0), 0); };
-    const c = C0.sort((a, b) => bad(a) - bad(b))[0]; call('player', 'cameraCut', { x: c[0], y: p.y + 1.75, z: c[1], lx: mx, ly: p.y + ty, lz: mz, fov: 48, duration: 60, then: 'back' });
+    const c = C0.sort((a, b) => bad(a) - bad(b))[0]; call('player', 'cameraCut', { x: c[0], y: p.y + up, z: c[1], lx: mx, ly: p.y + ty, lz: mz, fov: 48, duration: 60, then: 'back' });
   }
   const unside = () => call('player', 'cameraCut', null);
   const dropMesh = (n, c = 0x8fd0f0) => mesh((B) => { for (let i = 0; i < n; i++) B.box(0.02, 0.05, 0.02, (hash(i) - 0.5) * 0.16, -hash(i + 9) * 0.5, (hash(i + 4) - 0.5) * 0.16, c, K.lacquer); }, 'home-drops');
@@ -73,7 +73,7 @@ export function createYard(A) {
   }
   function basket() { const g = new THREE.Group(); g.add(mesh((B) => { B.cyl(0.13, 0.13, 0, 0.065, 0, 0xb97f3e, K.wood, 12, true, 0.17); B.cyl(0.175, 0.02, 0, 0.13, 0, 0x8a5a2a, K.wood, 12, true, 0.175); }, 'home-basket')); return g; }
   function pick(t) {
-    side(t.x, t.z, 1.35); const h = faceTo(t.x, t.z), q = FRUIT[t.type], g = basket(), all = Array.from({ length: 16 }, (_, k) => fruitAt(t, k)), p = call('player', 'position'), w0 = toW(0, 0), px = p.x - w0.x, pz = p.z - w0.z;
+    side(t.x, t.z, 1.5, 0.95); const h = faceTo(t.x, t.z), q = FRUIT[t.type], g = basket(), all = Array.from({ length: 16 }, (_, k) => fruitAt(t, k)), p = call('player', 'position'), w0 = toW(0, 0), px = p.x - w0.x, pz = p.z - w0.z;
     const order = all.map((a, k) => [Math.hypot(a[0] - px, a[2] - pz), k]).sort((a, b) => a[0] - b[0]).map((a) => a[1]).slice(0, 5); // הקרובים אליו
     const F = order.map((k) => { const m = mesh((B) => { const s = t.type === 'citrus' ? 0.085 : 0.06; B.cyl(s * 0.72, s * 0.7, 0, -s * 0.62, 0, q.c[k % 2], K.lacquer, 8, true, s); B.cyl(s, s * 0.7, 0, s * 0.05, 0, q.c[k % 2], K.lacquer, 8, true, s * 0.72); }, 'home-fruit'); m.position.set(...all[k]); group.add(m); return { m, a: all[k], n: 0 }; });
     call('player', 'setAction', 'carry', { prop: g }); S.pick[t.i] = A.nowH(); dirty = true; let k = 0;
@@ -138,10 +138,10 @@ export function createYard(A) {
       if (!L) return false;
       if (busy) { if (call('player', 'mode') !== 'foot') { api.stop(); return false; } if (busy.step(dt, input)) api.stop(); return true; }
       const w0 = toW(0, 0), x = p.x - w0.x, z = p.z - w0.z, d = Math.hypot(x, z), n = d < SHOW;
-      if ((chk -= dt) <= 0) { chk = 1; const s = season(); if (s !== seasonNow) { seasonNow = s; dirty = true; } if (n) for (const k of ['w', 'f']) { const v = k === 'w' ? L.plots.map((_, i) => (wet(i) ? 1 : 0)).join('') : trees().map((t) => (ripe(t) ? 1 : 0)).join(''); if (api['_' + k] !== v) { api['_' + k] = v; dirty = true; } } }
+      if ((chk -= dt) <= 0) { chk = 1; act = !!call('missions', 'active'); const s = season(); if (s !== seasonNow) { seasonNow = s; dirty = true; } if (n) for (const k of ['w', 'f']) { const v = k === 'w' ? L.plots.map((_, i) => (wet(i) ? 1 : 0)).join('') : trees().map((t) => (ripe(t) ? 1 : 0)).join(''); if (api['_' + k] !== v) { api['_' + k] = v; dirty = true; } } }
       if (n !== near) { near = n; if (main) main.visible = n; }
       if (dirty && n) rebuild();
-      if (!foot || !n || call('player', 'controlEnabled') === false) { if (key) { key = ''; A.hint(null); } return false; }
+      if (!foot || !n || act || call('player', 'controlEnabled') === false) { if (key) { key = ''; A.hint(null); } return false; }
       const t = nearest(x, z), k = t ? t.kind + (t.i ?? '') : ''; if (k !== key) { key = k; A.hint(t ? { keys: [A.F()], text: t.label, sub: t.sub || '' } : null); }
       if (t && input.pressed('action')) { key = ''; A.hint(null); lock(true); busy = t.go(); return true; }
       return !!t;
