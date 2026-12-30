@@ -13,7 +13,7 @@ const CURB = 2.6; // כמה ימינה מאמצע הנתיב עומדים בצד
 /** הסוגים: n — כמה, home — מאיפה יוצאים, len — המכולה, dests — היעדים. turbo — הדגם בצבעי טורבו (כשהמוסך גדל או כשהמסוף שלך) */
 export const CLS = {
   semi: { type: 'semi', turbo: 'semi_turbo', n: 3, home: 'port', len: '40', dests: ['bay_w', 'bay_e'] },
-  cont: { type: 'conttruck', turbo: 'conttruck_turbo', n: 4, home: 'port', len: '20', dests: ['logi_w', 'mall', 'logi_e'] },
+  cont: { type: 'conttruck', turbo: 'conttruck_turbo', n: 4, home: 'port', len: '20', dests: ['logi_w', 'lot', 'logi_e'] },
   box: { type: 'truck', turbo: 'truck_turbo', n: 2, home: 'logi', dests: ['super', 'garage'], drop: 'pallet' },
   tank: { type: 'tanker', n: 1, home: 'fuel', dests: ['gas_w', 'gas_air'], drop: 'hose' },
   cars: { type: 'carrier_empty', n: 1, home: 'cars', dests: ['mega'], drop: 'car' },
@@ -22,11 +22,12 @@ export const CLS = {
     יוצאת מדלת רחבה; curb — עומדים בצד הדרך, במפרץ החניה (h — כיוון הנתיב) */
 export const DESTS = [
   { id: 'logi_w', name: 'המרכז הלוגיסטי מערב', kind: 'door', d1: 1738, d2: 1708, face: 3332, road: 3345 },
-  { id: 'mall', name: 'רחבת הפריקה של הקניון', kind: 'yard', x: 2276, z: 1147, ux: 0.998, uz: -0.058, in: 27, out: 33, road: -14.6 },
+  // המגרש הריק מאחורי תחנת הרדיו, מול רחוב הבורסה (רחבת הקניון היא כיכר עם ערוגות). us — לאורך המשאית: הנתיב, ופינות הכניסה והיציאה
+  { id: 'lot', name: 'רחבת הפריקה שליד תחנת הרדיו', kind: 'yard', x: 1711.3, z: 1296, ux: -0.0582, uz: -0.9983, us: [-34, -30, -19, 11, 21, 26], road: -11.4 },
   { id: 'logi_e', name: 'המרכז הלוגיסטי מזרח', kind: 'door', d1: 2008, d2: 1978, face: 3332, road: 3345 },
   { id: 'bay_w', name: 'המרכז הלוגיסטי מערב', kind: 'bay', x: 1723, z: 3343.2, h: -Math.PI / 2, face: 3332 },
   { id: 'bay_e', name: 'המרכז הלוגיסטי מזרח', kind: 'bay', x: 1993, z: 3343.2, h: -Math.PI / 2, face: 3332 },
-  { id: 'super', name: 'סופר שיבולת', kind: 'curb', x: 2354.5, z: 1204, h: 3.083 },
+  { id: 'super', name: 'סופר שיבולת שבקניון', kind: 'curb', x: 2354.5, z: 1204, h: 3.083 },
   { id: 'garage', name: 'המוסך של טורבו', kind: 'curb', x: 1423, z: 2182, h: 1.479 },
   { id: 'mega', name: 'מגה־מוטורס', kind: 'curb', x: 2421, z: 1732, h: -1.63 },
   { id: 'gas_w', name: 'תחנת הדלק מערב', kind: 'curb', x: 1181, z: 1305, h: 2.798 },
@@ -101,11 +102,11 @@ export function createRoad(E, sim, opts) {
   }
   function yardLeg(D) {
     const h = Math.atan2(D.ux, -D.uz), nx = -D.uz, nz = D.ux; // ימינה מכיוון הנסיעה
-    const L = (u, n) => [D.x + D.ux * u + nx * n, D.z + D.uz * u + nz * n], q0 = L(-D.in - 6, D.road), q1 = L(D.out + 8, D.road), a = laneAt(q0[0], q0[1], h), b = laneAt(q1[0], q1[1], h);
+    const L = (u, n) => [D.x + D.ux * u + nx * n, D.z + D.uz * u + nz * n], [u0, u1, u2, u3, u4, u5] = D.us, q0 = L(u0, D.road), q1 = L(u5, D.road), a = laneAt(q0[0], q0[1], h), b = laneAt(q1[0], q1[1], h);
     if (!a || !b) return null;
     const pa = poseOn(a), pb = poseOn(b);
-    const R = makeRoute([[pa.x, pa.z], [...L(-D.in + 8, D.road + 1.2), 8], [...L(-D.in + 19, 0), 8], L(0, 0), [...L(D.out - 14, 0), 8], [...L(D.out - 3, D.road + 1.2), 8], [pb.x, pb.z]], 8);
-    return { kind: 'dest', key: D.id, D, R, inn: a, out: b, h, sStop: nearS(R, D.x, D.z), hide0: 1e9, hide1: -1, wait: 0, st: { t: -1, box: null, pile: [] }, sMerge: nearS(R, ...L(D.out - 9, D.road * 0.45), R.L * 0.5, R.L) };
+    const R = makeRoute([[pa.x, pa.z], [...L(u1, D.road), 7], [...L(u2, 0), 7], L(0, 0), [...L(u3, 0), 7], [...L(u4, D.road), 7], [pb.x, pb.z]], 7);
+    return { kind: 'dest', key: D.id, D, R, inn: a, out: b, h, sStop: nearS(R, D.x, D.z), hide0: 1e9, hide1: -1, wait: 0, st: { t: -1, box: null, pile: [] }, sMerge: nearS(R, ...L((u3 + u4) / 2 - 2, D.road * 0.35), R.L * 0.5, R.L) };
   }
   function* build() {
     const inn = laneAt(GATE_IN.x + 1.8, GATE_IN.z + 9, 0), out = laneAt(GATE_OUT.x - 1.8, GATE_OUT.z + 14, Math.PI);
@@ -200,10 +201,12 @@ export function createRoad(E, sim, opts) {
         t.w -= dt;
         if (t.w <= 0) {
           t.w = 1;
+          t.none = (t.none || 0) + 1; // כמה שניות אין מה לקחת: אחרי דקה יוצאת ריקה, ולא חוסמת את הנתיב
           const r = sim.requestRoad(len, t.dm.semi ? 2738 : 1e9);
           if (r) { const s = nearS(R, LANE_OUT, r.z - t.dm.cz, L.sLane, L.sOut); if (s > t.s + 3) { t.req = r; t.reqS = s; t.asked = false; } else r.cancel(); }
         }
-        if (!t.req) stop = Math.max(L.sLane + 4, Math.min(L.sOut - 6, t.s + 0.2));
+        if (t.req) t.none = 0;
+        if (!t.req && !(t.none > 60 && t.s > L.sLane)) stop = Math.max(L.sLane + 4, Math.min(L.sOut - 6, t.s + 0.2));
       }
       if (t.req) {
         stop = t.reqS;
@@ -261,7 +264,7 @@ export function createRoad(E, sim, opts) {
   function nextLeg(t) {
     if (t.mode === 'port') set(t, 'go', t.d.go, t.d.go.s0);
     else if (t.mode === 'go') set(t, 'dest', t.d.leg, 0);
-    else if (t.mode === 'dest') { t.trips++; set(t, 'back', t.d.back, t.d.back.s0); } else { const l = all.get(t.cls); t.d = l[(l.indexOf(t.d) + 1) % l.length]; t.full = false; set(t, 'port', homes[t.cls], 0); livery(t); }
+    else if (t.mode === 'dest') { t.trips++; set(t, 'back', t.d.back, t.d.back.s0); } else { const l = all.get(t.cls); t.d = l[(l.indexOf(t.d) + 1) % l.length]; t.full = false; t.none = 0; set(t, 'port', homes[t.cls], 0); livery(t); }
     if (isRoad(t) && t.vid) { // הרכב האמיתי נכנס לתנועה
       V().carry(t.vid, null);
       const hit = t.mode === 'go' ? homes[t.cls].out : t.d.leg.out;

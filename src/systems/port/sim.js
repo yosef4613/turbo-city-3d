@@ -362,7 +362,7 @@ export function createPortSim(opts) {
   function requestRoad(kind = '20', maxZ = 1e9) { // בוחרים מראש את המפרץ שבו המשאית תעצור → { z, load(truck) }
     for (const cr of byLoad()) {
       if (cr.manual && !cr.open) continue;
-      const src = pickOut('road', cr.zone, maxZ, kind === '40');
+      const src = pickOut('road', cr.zone, maxZ, kind === '40') || (kind === '40' ? pickOut('rail', cr.zone, maxZ, true) : null); // אין 40 לכביש — גם אחת שממתינה לרכבת
       if (!src) continue;
       const cell = src.cell;
       cell.lock = true; src.busy = true;
