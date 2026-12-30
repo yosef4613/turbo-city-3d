@@ -55,6 +55,8 @@ export function createSite(ctx) {
       const m = crew.finish(MATS.facade); m.name = 'safari-crew'; m.matrixAutoUpdate = false; group.add(m); info.crew = m.geometry.attributes.position.count / 3;
       const Q = m.geometry.attributes.aPar.array; for (const [a, b] of crew.seg[3].parts) for (let j = a; j < b; j++) { Q[j * 4] = K.FINE; Q[j * 4 + 2] = 9; Q[j * 4 + 3] = 0.72; } } yield; // הווטרינר — אור של פנים
     const fr = { cx: SAFARI.x, cz: SAFARI.z, r: [1, 0], f: [0, 1], p: safW }; for (const [u0, v0, u1, v1, l] of [[CLINIC.u - CLINIC.w / 2, CLINIC.v - CLINIC.d / 2, CLINIC.u + CLINIC.w / 2, CLINIC.v + CLINIC.d / 2, 0.08], [YARD.u0, YARD.v0, YARD.u1, YARD.v1, 0.058], [PARK.u0, PARK.v0, PARK.u1, PARK.v1, 0.052], [-7, 9, 7, 92, 0.062]]) { const p = { fr, u0, v0, u1, v1, nu: Math.round((u1 - u0) / 4), nv: Math.round((v1 - v0) / 4), lift: l }; pads.push(p); PADS.add(p); }
+    // זיכרון: מה שכבר לא משתנה יוצא מהזיכרון של המשחק אחרי שעלה לכרטיס (render/keep.js), והמאגרים של הבנייה משתחררים
+    { const R = A('render'); for (const m of group.children) if (/-(main|ground|inner|water|signs)$/.test(m.name)) { if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); if (R && R.keepGeometry) R.keepGeometry(m.geometry); } } board.items.length = 0; k.walls = k.ground = k.inner = k.g = null;
     statics.push(...k.statics);
     { const v = createVolume('safari', { x: SAFARI.x, z: SAFARI.z, ax: 1, az: 0 }); for (const s of statics) { if (s.line) { const [a, b, w] = s.line; v.wall(a[0], a[1], b[0], b[1], s.base, s.h, w, s.base, false); continue; } const P = s.pts.map((p) => safL(p[0], p[1])), u0 = Math.min(P[0][0], P[1][0]), u1 = Math.max(P[0][0], P[1][0]), v0 = Math.min(P[0][1], P[2][1]), v1 = Math.max(P[0][1], P[2][1]), w = u1 - u0, d = v1 - v0, cam = s.h > 2.6 && !/tree/.test(s.id);
       if (d < 0.6 && w > d) v.wall(u0, (v0 + v1) / 2, u1, (v0 + v1) / 2, s.base, s.h, d / 2, s.base, cam); else if (w < 0.6 && d >= w) v.wall((u0 + u1) / 2, v0, (u0 + u1) / 2, v1, s.base, s.h, w / 2, s.base, cam); else for (const [a, b, c, e] of [[u0, v0, u1, v0], [u1, v0, u1, v1], [u1, v1, u0, v1], [u0, v1, u0, v0]]) v.wall(a, b, c, e, s.base, s.h, 0.05, s.base, cam); }
@@ -75,10 +77,11 @@ export function createSite(ctx) {
   const solidOf = (q) => { const V = A('vehicles'); if (!V || !V.solid) return null; const [w, d] = q.kind === 'arm' ? [ARM, 0.16] : [0.2, LEAF_W], x = q.kind === 'arm' ? q.x + (q.s * w) / 2 : q.x; return V.solid([[x - w / 2, q.z + d / 2], [x + w / 2, q.z + d / 2], [x + w / 2, q.z - d / 2], [x - w / 2, q.z - d / 2]], q.kind === 'arm' ? 0.3 : 3.8, 'safari:' + q.id, q.kind === 'arm' ? q.y - 0.3 : q.y - 0.4); };
 
   function advance(budget) { const t0 = performance.now(); while (job) { const a = performance.now(), q = job.next(), d = performance.now() - a; info.ms += d; info.steps++; if (d > info.stepMs) info.stepMs = d; if (d > 8) (info.slow || (info.slow = [])).push([info.steps, Math.round(d)]); if (q.done) { job = null; ready = api.ready = true; return; } if (performance.now() - t0 > budget) return; } }
-  function warming() { if (warm === 3) { group.visible = true; group.traverse((o) => { if (o.isMesh) { o.userData.fc = o.frustumCulled; o.frustumCulled = false; o.userData.vis = o.visible; o.visible = true; } }); } else if (warm === 1) { group.traverse((o) => { if (o.isMesh) { o.frustumCulled = o.userData.fc; o.visible = o.userData.vis; } }); group.visible = false; vf = false; } warm--; }
+  function warming() { if (warm === 3) { group.visible = true; group.traverse((o) => { if (o.isMesh) { o.userData.fc = o.frustumCulled; o.frustumCulled = false; o.userData.vis = o.visible; o.visible = true; } }); } else if (warm === 1) { group.traverse((o) => { if (o.isMesh) { o.frustumCulled = o.userData.fc; o.visible = o.userData.vis; } }); group.visible = false; vf = false; const R = A('render'); if (board) board.release(R && R.renderer ? R.renderer() : null); /* הקנבס של השלטים כבר בכרטיס */ } warm--; }
+  const fru = new THREE.Frustum(), pm = new THREE.Matrix4(), ball = new THREE.Sphere(), seen = (x, y, z, r, far) => { if (Math.hypot(x - cp.x, z - cp.z) > far) return false; ball.center.set(x, y, z); ball.radius = r; return fru.intersectsSphere(ball); };
   const cp = new THREE.Vector3(), gap = (q, u, v) => Math.hypot(Math.max(q.u0 - u, 0, u - q.u1), Math.max(q.v0 - v, 0, v - q.v1)); let vf = false;
   const api = {
-    group, statics, info, y, ready: false, warmUp() { warm = 3; },
+    group, statics, info, y, ready: false, warmUp() { warm = 3; }, restoreSigns() { if (board && board.tex) board.restore(); },
     // בנייה מלאה במסך הטעינה: פרוסות של עד 12 מ"ש, ובין לבין המסך מתעדכן
     async build() { job = steps(); while (job && !dead) { advance(12); if (job) await new Promise((q) => setTimeout(q)); } },
     frame(dt, cam) {
@@ -87,11 +90,14 @@ export function createSite(ctx) {
       if (f !== vf || group.visible !== f) { vf = f; group.visible = f; } if (!f) return;
       { const q = d < NEAR + (main.near ? 14 : 0); if (q !== main.near) { main.near = q; main.m.geometry.setDrawRange(0, q ? main.n : main.w); } }
       for (const l of lod) { const on = (l.rs ? l.rs.reduce((m, r) => Math.min(m, gap(r, u, v)), 1e9) : Math.min(gap(l.r, u, v), l.r2 ? gap(l.r2, u, v) : 1e9)) < l.d + (l.on ? l.d * 0.06 : 0); if (on !== l.on) { l.on = on; l.m.visible = on; } }
-      if (crew) { const q = gap(YARD, u, v); crew.frame(dt, q < 22 ? q : 999); if (crew.mesh.visible !== q < 22) crew.mesh.visible = q < 22; }
+      // השערים והאנשים מצוירים רק כשאחד מהם באמת בתמונה (התחום של כל רשת גדול, וסינון רגיל לא היה מועיל)
+      cam.updateMatrixWorld(); fru.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+      if (crew) { const q = gap(YARD, u, v), on = q < 22 && crew.seg.some((s) => !s.at || seen(s.at[0], cp.y, s.at[1], 3.2, 44)); crew.frame(dt, on ? q : 999); if (crew.mesh.visible !== on) crew.mesh.visible = on; }
+      if (gates) { const l = gates.lod || (gates.lod = lod.find((q) => q.name === 'gates')), on = l.on && gates.P.some((q) => seen(q.x, q.y + 1.5, q.z, 8, 78)); if (l.m.visible !== on) l.m.visible = on; }
       for (const q of gates.P) if (q.shown !== q.open) { q.shown = q.open; gates.pose(q); }
     },
     /** כמה רשתות נוספות מצוירות עכשיו (אנשים, שערים, מים, פנים) — לפי זה נקבע כמה מיני חיות מצוירים בפירוט מלא */
-    extra() { let n = crew && crew.mesh.visible ? 1 : 0; for (const l of lod) if (l.on) n++; return n; },
+    extra() { let n = crew && crew.mesh.visible ? 1 : 0; for (const l of lod) if (l.m.visible) n++; return n; },
     // שער: open(id, true/false). ההתנגשות נפתחת כשהכנף כבר ברובה פתוחה, ונסגרת מיד
     gate(id) { return gates ? gates.P.find((q) => q.id === id) : null; },
     setGate(id, on) { const q = api.gate(id); if (!q) return; q.to = on ? 1 : 0; },

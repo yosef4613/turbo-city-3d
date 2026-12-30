@@ -20,7 +20,8 @@ function branch() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); BRANCH = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); BRANCH.name = 'safari-branch'; BRANCH.castShadow = false; BRANCH.userData.shadow = false; return BRANCH;
 }
 
-export function createPlay({ ctx, call, herds, site, P, night }) {
+export function createPlay({ ctx, call, herds, site, P, night, photo }) {
+  const pic = (k) => ({ kind: 'animal', k, draw: (cv) => photo(k, cv) }); // הכרטיס מראה צילום של הדגם עצמו (photo.js)
   const S = { photos: {}, pass: false, tours: 0, fed: 0, leaves: 0, prize: false, added: {}, till: 0, vet: {}, seen: false };
   const toast = (t, kind = 'ok', icon = 'paw') => call('ui', 'toast', t, { kind, icon }), sound = (id, o) => { try { call('audio', 'play', id, o || {}); } catch { /* */ } };
   let last = '', shown = false, tick = 0, ticket = false, tour = null, feed = null, jeep = null, menu = null, nMenu = 0, target = null, sub = null, warnT = 0, said = new Set(), act = 0, lionT = 0, payT = 0, simT = 0;
@@ -77,14 +78,15 @@ export function createPlay({ ctx, call, herds, site, P, night }) {
     card({ name: "עלים לג'ירפה", group: K, price: LEAVES, count: S.leaves, verb: 'לקנות', note: 'שלושה ענפים, לרחבת ההאכלה', art: { kind: 'leaves' } }, () => { if (pay(LEAVES, 'leaves')) { S.leaves += 3; toast("ענפי שיטה. הג'ירפה מחכה בסוף שביל התצפית"); } });
     card({ name: 'שתייה קרה', group: K, price: 12, verb: 'לשתות', note: 'לימונדה עם קרח', art: { kind: 'soda', c: '#e8b52a' } }, () => { if (!pay(12, 'drink')) return; call('player', 'setAction', 'eat', { prop: null }); act = 1.8; return 'close'; });
     if (!free()) card({ name: 'מנוי לכל החיים', group: K, price: PASS, verb: 'לקנות מנוי', note: "כניסה, ג'יפ ועלים בלי תשלום", art: { kind: 'book', c: '#2f5a33' } }, () => { if (pay(PASS, 'pass')) { S.pass = true; toast('המנוי שלך. הכניסה פתוחה תמיד'); } });
-    if (b && !b.owned) card({ name: 'לקנות את הספארי', group: O, price: b.price, verb: 'לקנות את הספארי', note: `הכנסה ${fmtMoney(b.income)} לשעה, ואפשר להוסיף חיות`, art: { kind: 'animal', k: 'elephant' } }, () => { if (!b.available) { toast(b.reason || 'עוד לא למכירה', 'warn'); return; } const r = call('economy', 'buy', 'safari'); if (r && r.ok) return 'close'; toast((r && r.reason) || 'אי אפשר לקנות עכשיו', 'warn', 'coin'); });
+    if (b && !b.owned) card({ name: 'לקנות את הספארי', group: O, price: b.price, verb: 'לקנות את הספארי', note: `הכנסה ${fmtMoney(b.income)} לשעה, ואפשר להוסיף חיות`, art: pic('elephant') }, () => { if (!b.available) { toast(b.reason || 'עוד לא למכירה', 'warn'); return; } const r = call('economy', 'buy', 'safari'); if (r && r.ok) return 'close'; toast((r && r.reason) || 'אי אפשר לקנות עכשיו', 'warn', 'coin'); });
     if (b && b.owned) {
-      card({ name: 'הספארי שלך', group: O, state: `בקופה ${fmtMoney(b.till)}`, verb: 'לפרטים', note: 'הקופה, המנהל וההרחבות', art: { kind: 'animal', k: 'elephant' } }, () => { call('ui', 'openPhone', 'bizinfo', { id: 'safari', title: b.name }); return 'close'; });
-      for (const k of Object.keys(ADD)) { const c = S.added[k] || 0; card({ name: `${ONE[k]} לספארי`, group: A2, price: c >= ADD_MAX ? undefined : ADD[k], count: c, state: c >= ADD_MAX ? 'האזור מלא' : undefined, verb: 'להביא לספארי', note: `עוד ${ADD_PAY} ₪ לדקה מהמבקרים`, art: { kind: 'animal', k } }, () => { if (c >= ADD_MAX) { toast('האזור הזה כבר מלא', 'info'); return; } if (!pay(ADD[k], 'animal')) return; S.added[k] = c + 1; place(k, c); toast(`${ONE[k]} בדרך אל ה${k === 'pavo' ? 'כפר' : 'אזור של ה' + NAMES[k]}`); ctx.emit('safari:animal', { kind: k, n: c + 1 }); }); }
+      card({ name: 'הספארי שלך', group: O, state: `בקופה ${fmtMoney(b.till)}`, verb: 'לפרטים', note: 'הקופה, המנהל וההרחבות', art: pic('elephant') }, () => { call('ui', 'openPhone', 'bizinfo', { id: 'safari', title: b.name }); return 'close'; });
+      for (const k of Object.keys(ADD)) { const c = S.added[k] || 0; card({ name: `${ONE[k]} לספארי`, group: A2, price: c >= ADD_MAX ? undefined : ADD[k], count: c, state: c >= ADD_MAX ? 'האזור מלא' : undefined, verb: 'להביא לספארי', note: `עוד ${ADD_PAY} ₪ לדקה מהמבקרים`, art: pic(k) }, () => { if (c >= ADD_MAX) { toast('האזור הזה כבר מלא', 'info'); return; } if (!pay(ADD[k], 'animal')) return; S.added[k] = c + 1; place(k, c); toast(`${ONE[k]} בדרך אל ה${k === 'pavo' ? 'כפר' : 'אזור של ה' + NAMES[k]}`); ctx.emit('safari:animal', { kind: k, n: c + 1 }); }); }
     }
     menu = { id: 'safari-kiosk:' + ++nMenu, cards, again: openKiosk }; call('ui', 'choice', menu.id, 'קיוסק הספארי', cards.map((c, i) => ({ id: i, label: c.item.name, item: c.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: true });
   }
   const place = (k, i) => { const h = HERDS[k][(i * 2 + 1) % HERDS[k].length], a = herds.spare(k, { ...h, u: h.u + 1.5 - i * 3, v: h.v + 2, k: (h.k || 1) * 0.95 }, true); return a; };
+  ctx.on('render:context-lost', () => site.restoreSigns());
   ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const m = menu, c = m.cards[e.choice]; menu = null; if (c && c.run() !== 'close' && m.again && !menu) m.again(); });
 
   const vet = createVet({ ctx, call, herds, site, P, prompt, toast, sound, S });

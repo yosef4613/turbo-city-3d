@@ -31,7 +31,7 @@ const T = {
 const OBST = [...ACACIA.map((t) => [t[0], t[1], 0.9]), ...ROCKS.map((r) => [r[0], r[1], r[2] * 1.05]), ...SCATTER.map((s) => [s[1], s[2], s[0] === 'log' ? 1.6 * s[3] : 0.7 * s[3]]), [APES.u, APES.v, 3.4]];
 
 /** H(x, z) — גובה הקרקע; y — גבהים מהאתר ({ deck, pool, hole }) */
-export function createHerds({ H, quality, sound }) {
+export function createHerds({ H, quality, sound, keep = null }) {
   const group = new THREE.Group(); group.name = 'safari-herds'; group.visible = false;
   const mat = sharedMaterial(), list = [], by = {}, near = {}, spots = { n: 0, a: new Float32Array(SPOTS * 4) }; let far = null, seed = 7, poolY = null, tick = 0, cursor = 0;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -70,6 +70,7 @@ export function createHerds({ H, quality, sound }) {
     far = new THREE.InstancedMesh(g, mat, 1); far.setMatrixAt(0, M.identity()); far.name = 'safari-far'; far.castShadow = false; far.receiveShadow = true; far.userData.shadow = false; far.frustumCulled = false; far.userData.pos = pos; far.userData.nor = aN; group.add(far); yield;
     for (const kind of KINDS) by[kind].forEach((a, i) => { a.i = i; setLook(near[kind].at, i, WILD[kind].looks[a.look % WILD[kind].looks.length], a.f); });
     group.userData.contacts = spots; PED_CROWDS.add(group);
+    if (keep) { for (const kind of KINDS) { const G = near[kind].m.geometry; G.computeBoundingSphere(); keep(G); } keep({ attributes: { aPosB: pb, aCol: aC, aRig: rig, aPiv: piv, iC }, index: g.index }); } // אחרי ההעלאה לכרטיס — לא נחוץ בזיכרון (render/keep.js)
   }
   // כתיבת חיה אחת לרשת הרחוקה (כ-250 קודקודים); off — מקופלת לנקודה
   const range = () => { let e = 0; for (const a of list) if (!a.off && a.iEnd > e) e = a.iEnd; far.geometry.setDrawRange(0, e); };
