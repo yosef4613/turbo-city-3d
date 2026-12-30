@@ -499,7 +499,7 @@ export function createFarCars({ ctx, root, isSiren }) {
     if (!R || !R.isNight) return false;
     if (R.isNight()) return true;
     const w = R.weather ? R.weather() : null;
-    return w === 'fog' || w === 'storm' || w === 'rain';
+    return w === 'fog' || w === 'storm' || w === 'rain' || w === 'snow';
   }
 
   let cam = null, low = false, night = false;

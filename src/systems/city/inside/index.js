@@ -308,7 +308,7 @@ export function createInside({ env, ctx, shops }) {
       extra: ownRow() });
     if (E.wear && (api('player') || {}).wardrobe) return wearMenu(E, name, d);
     const opts = [], stay = !E.service && !E.sit; // אחרי קנייה רגילה המסך נשאר פתוח, לעוד קניות
-    for (const it of /fishing$/.test(d.brand) ? call('fishing', 'shopSort', E.items) || E.items : E.items) opts.push({ label: priced(d.brand, it), item: cardOf(d.brand, it), stay, run: () => { if (!buy(d.brand, it[0], it[1])) return false; if (E.service) { sit('service'); skip(E.service, `${it[0]} — נראה מצוין! (עברו ${E.service} דקות)`); } else if (E.sit) open({ shop: true, title: `${it[0]} — איפה?`, opts: [{ label: 'לשבת כאן (20 דקות)', run: () => { sit(); skip(20, 'בתיאבון!'); } }, { label: 'לקחת לדרך', run: () => toast('ארוז לדרך — בתיאבון', 'shop') }] }); } });
+    for (const it of /fishing$/.test(d.brand) ? call('fishing', 'shopSort', E.items) || E.items : E.items) opts.push({ label: priced(d.brand, it), item: cardOf(d.brand, it), stay, run: () => { if (!buy(d.brand, it[0], it[1])) return false; if (E.service) { sit('service'); skip(E.service, `${it[0]} — נראה מצוין! (עברו ${E.service} דקות)`); } else if (E.sit) open({ shop: true, title: `${it[0]} — איפה?`, opts: [{ label: 'לשבת כאן (20 דקות)', run: () => { sit(); skip(20, 'בתיאבון!'); ctx.emit('inside:ate', { item: it[0], shop: d.brand }); } }, { label: 'לקחת לדרך', run: () => toast('ארוז לדרך — בתיאבון', 'shop') }] }); } });
     const more = { group: 'עוד בחנות' };
     for (const a of E.do || []) opts.push({ item: more, ...ACTS[a]() });
     opts.push(...ownRow());

@@ -8,6 +8,8 @@ import { createHoldings, MALL } from './holdings.js';
 import { createLive } from './live.js';
 import { createPortMark } from './port_mark.js';
 import { createShowroom } from './showroom.js';
+import { createTuning } from './tuning.js';
+import { createInstaller } from './install.js';
 import { createDemo } from './demo.js';
 
 const HIST_MAX = 40;
@@ -51,6 +53,8 @@ export default function create() {
   let garage = { at: false, opened: false };
   let showroom = null;
   let demo = null;
+  let tuning = null; // השדרוגים שרואים על הרכב (tuning.js)
+  let installer = null; // הרכב על מתקן ההרמה (install.js)
 
   // ---------- עזר ----------
   const api_ = (id) => ctx.api(id);
@@ -179,13 +183,13 @@ export default function create() {
     return cfg.vehicles.list.map((v) => {
       const owned = !!v.owned || ownedCars.has(v.id);
       const reason = owned ? null : lockReason('garage', v.chapter, v.price);
-      return { id: v.id, q: v.q, type: resolveType(v), name: v.name, price: v.price, chapter: v.chapter, class: v.class, desc: v.desc, color: colorFor(v.id, v), owned, available: !owned && !reason, reason, vid: [...myCars].find(([, m]) => m === v.id)?.[0] || null };
+      return { id: v.id, q: v.q, type: resolveType(v), name: v.name, price: v.price, chapter: v.chapter, class: v.class, desc: v.desc, color: colorFor(v.id, v), custom: owned && tuning ? tuning.customOf(v.id) : null, owned, available: !owned && !reason, reason, vid: [...myCars].find(([, m]) => m === v.id)?.[0] || null };
     });
   }
   function ownedVehicles() {
     const out = [];
-    for (const v of cfg.vehicles.list) if (v.owned || ownedCars.has(v.id)) out.push({ id: v.id, name: v.name, type: resolveType(v), color: colorFor(v.id, v), story: false, vid: [...myCars].find(([, m]) => m === v.id)?.[0] || null });
-    for (const [k, s] of Object.entries(cfg.vehicles.story)) if (ownedCars.has('story:' + k)) out.push({ id: 'story:' + k, name: s.name, type: resolveType({ id: s.types[0], types: s.types }), color: colorFor('story:' + k, modelOf('story:' + k)), story: true, boat: !!s.boat, vid: [...myCars].find(([, m]) => m === 'story:' + k)?.[0] || null });
+    for (const v of cfg.vehicles.list) if (v.owned || ownedCars.has(v.id)) out.push({ id: v.id, name: v.name, type: resolveType(v), color: colorFor(v.id, v), custom: tuning ? tuning.customOf(v.id) : null, story: false, vid: [...myCars].find(([, m]) => m === v.id)?.[0] || null });
+    for (const [k, s] of Object.entries(cfg.vehicles.story)) if (ownedCars.has('story:' + k)) out.push({ id: 'story:' + k, name: s.name, type: resolveType({ id: s.types[0], types: s.types }), color: colorFor('story:' + k, modelOf('story:' + k)), custom: tuning && !s.boat ? tuning.customOf('story:' + k) : null, story: true, boat: !!s.boat, vid: [...myCars].find(([, m]) => m === 'story:' + k)?.[0] || null });
     return out;
   }
   function modelOf(id) {
@@ -193,6 +197,14 @@ export default function create() {
     return carById(id);
   }
 
+  // הרכב שלך שה-vid הזה הוא: מה שהוצאת מהמוסך; או הטנדר של סבא ורכב שהסיפור נתן — אותו דגם ואותו צבע, כשהם לא בחוץ.
+  // רכב אחר מאותו דגם (מהרחוב, של משימה) אינו שלך, ולא מקבל את החלקים
+  function idOf(vid) {
+    if (!vid) return null; if (myCars.has(vid)) return myCars.get(vid);
+    const v = call('vehicles', 'get', vid); if (!v || (vid !== playerVid() && vid !== call('player', 'lastVehicle'))) return null;
+    const col = String(colorOf(vid) || '').toLowerCase(), hit = ownedVehicles().find((o) => o.type === v.type && !o.boat && (o.story || (carById(o.id) || {}).owned) && String(o.color || '').toLowerCase() === col && !(o.vid && call('vehicles', 'get', o.vid)));
+    return hit ? hit.id : null;
+  }
   const isMine = (id) => ownedCars.has(id) || !!(carById(id) && carById(id).owned);
   // ה-vid של רכב שבבעלותך אם הוא בחוץ (או null)
   function vidOf(id) {
@@ -225,9 +237,9 @@ export default function create() {
     const pose = at || showroom.parkingPose(myCars.size);
     if (!pose) return null;
     const color = colorFor(id, m);
-    const vid = call('vehicles', 'spawn', resolveType(m), pose, { driver: 'none', color });
+    const vid = call('vehicles', 'spawn', resolveType(m), pose, { driver: 'none', color, custom: tuning ? tuning.customOf(id) || undefined : undefined });
     if (!vid) return null;
-    myCars.set(vid, id);
+    myCars.set(vid, id); if (tuning) tuning.born(vid, id);
     if (color) knownColor.set(vid, color);
     return vid;
   }
@@ -290,6 +302,23 @@ export default function create() {
       ctx.emit('garage:painted', { vid, color: c.hex });
       return true;
     },
+    // --- מה שרואים על הרכב (tuning.js) ---
+    tuneView: () => (tuning ? tuning.view() : null),
+    tuneQuote: (order, perf) => (tuning ? tuning.quote(order || {}, perf || []) : null),
+    // הפסים לפני ואחרי: parts — שדרוגי ביצועים, רמה אחת כל אחד
+    tuneStats(parts = []) {
+      const t = tuning && tuning.target(), spec = t && call('vehicles', 'spec', t.type), after = { ...up }; if (!spec) return null;
+      for (const p of parts) if (PARTS.includes(p)) after[p] = Math.min(MAX_LEVEL, after[p] + 1);
+      return { before: statBars(spec, up, cfg), after: statBars(spec, after, cfg) };
+    },
+    // buyTune(הזמנה, {show}) → bool. show — הרכב עולה על המתקן והחלק מופיע תוך כדי העבודה (install.js); בלי — מיד
+    buyTune(order, opts = {}) {
+      if (!tuning) return false;
+      const r = tuning.buy(order || {}, !!opts.show && !!installer, opts.perf || []); if (!r) { tuning.hold = null; return false; }
+      if (opts.show && installer) { const fin = () => { tuning.hold = null; r.apply(); }; if (!installer.start(r.vid, { apply: fin, parts: r.lines.map((l) => l.part), done: opts.done })) fin(); }
+      return true;
+    },
+    tuneInstall: () => (installer ? installer.info() : null),
     // --- רכבים ---
     vehicleCatalog,
     ownedVehicles,
@@ -321,6 +350,9 @@ export default function create() {
       call('player', 'enter', vid);
       return vid;
     },
+    // רכב שלך שנשאר ברחוב (city/street/left.js): ownedId(vid) → המזהה או null · adoptVehicle(id, vid) — אחרי טעינה הוא שוב שלך, עם הצבע והחלקים
+    ownedId: (vid) => idOf(vid),
+    adoptVehicle(id, vid) { const v = isMine(id) && call('vehicles', 'get', vid); if (!v) return false; const at = vidOf(id); if (at && at !== vid) return false; myCars.set(vid, id); return true; },
     // מה יקרה ב"הוצא מהמוסך": {reason — למה אי אפשר עכשיו (או null), fee — גרירה ותיקון לרכב מושבת, broken, far, garage — צריך לבוא למוסך}
     takeInfo: (id) => takeInfo(id),
     // --- תצוגה לפני קנייה ---
@@ -342,7 +374,7 @@ export default function create() {
       vid = vid || playerVid();
       const v = vid ? call('vehicles', 'get', vid) : null;
       if (!v) return null;
-      const r = previewStart('paint', { color: c.hex, id: c.id, price: c.price, type: v.type, vid });
+      const r = previewStart('paint', { color: c.hex, id: c.id, price: c.price, type: v.type, vid, custom: tuning ? tuning.customOf(idOf(vid)) || undefined : undefined });
       return { kind: 'paint', color: c.hex, name: c.name, price: c.price, reason: c.locked ? c.reason : chased() ? 'בזמן מרדף אי אפשר לצבוע' : sameColor(vid, c.hex) ? 'זה כבר הצבע של הרכב' : money < c.price ? 'אין מספיק כסף' : null, vid: r ? r.vid : null };
     },
     previewVehicle(id) {
@@ -379,7 +411,7 @@ export default function create() {
       const spec = v ? call('vehicles', 'spec', v.type) : null;
       return {
         open: garage.at, unlocked: { garage: isUnlocked('garage'), upgrades: isUnlocked('garage_upgrades') }, money, chapter: cur(),
-        vehicle: v ? { vid, type: v.type, name: (spec && spec.name) || v.type, damage: damage01(v.damage), repairCost: api.repairCost(vid), stats: statBars(spec, up, cfg), color: colorOf(vid) } : null,
+        vehicle: v ? { vid, type: v.type, name: (spec && spec.name) || v.type, damage: damage01(v.damage), repairCost: api.repairCost(vid), stats: statBars(spec, up, cfg), color: colorOf(vid), custom: tuning ? tuning.customOf(idOf(vid)) : null } : null,
         upgrades: cfg.upgrades.order.map((part) => {
           const P = cfg.upgrades.parts[part];
           const next = upgradeCatalog().find((c) => c.part === part && c.level === up[part] + 1) || null;
@@ -387,7 +419,7 @@ export default function create() {
         }),
         paints: paintCatalog(),
         // וגם הרכבים שקיבלת בסיפור (הגרר, מכונית המירוץ, "הנשר") — קודם הם לא הופיעו ואי אפשר היה להוציא אותם
-        vehicles: [...ownedVehicles().filter((v) => v.story && !v.boat).map((v) => ({ id: v.id, q: null, type: v.type, name: v.name, price: 0, chapter: 1, class: 'story', desc: 'שלך — מהסיפור', color: v.color, owned: true, available: false, reason: null, vid: v.vid })), ...vehicleCatalog()],
+        vehicles: [...ownedVehicles().filter((v) => v.story && !v.boat).map((v) => ({ id: v.id, q: null, type: v.type, name: v.name, price: 0, chapter: 1, class: 'story', desc: 'שלך — מהסיפור', color: v.color, custom: v.custom, owned: true, available: false, reason: null, vid: v.vid })), ...vehicleCatalog()],
         preview: showroom ? showroom.info() : null,
       };
     },
@@ -406,6 +438,7 @@ export default function create() {
     career() {
       let xp = storyXp(done, storyMap); // הסיפור (model.js) + כל העבודות
       for (const s of Object.values(jobs)) xp += s.xp || 0;
+      xp += call('goals', 'xp') || 0; // כל הישג נותן ניסיון לדרגה הכללית (כמו במשחק הקודם), לא לבונוס של עבודה
       const r = rankInfo(xp, cfg.jobs.ranks);
       return { xp: r.xp, rank: r.rank, name: r.name, lo: cfg.jobs.ranks.xp[r.rank - 1] || 0, next: r.next, progress: Math.round(r.progress * 1000) / 1000, max: cfg.jobs.ranks.xp.length };
     },
@@ -506,6 +539,9 @@ export default function create() {
       cfg = await ctx.data.json('economy/econ.json');
       if (!cfg || !cfg.upgrades || !cfg.businesses || !cfg.jobs || !cfg.vehicles) throw new Error('econ.json חסר או פגום');
       money = cfg.startMoney;
+      const tun = await ctx.data.json('economy/tuning.json');
+      if (tun && tun.parts) tuning = createTuning({ ctx, cfg: tun, call, state: { up: () => up, idOf, colorOf, unlocked: () => isUnlocked('garage'), chapter: cur, atGarage: () => garage.at, chased, money: () => money, pay: (n, why) => change(-n, why, 'tuning'),
+        perfNext: (p) => { const n = upgradeCatalog().find((c) => c.part === p && c.level === up[p] + 1); return n ? { price: n.price, name: n.title, reason: n.reason === 'אין מספיק כסף' ? null : n.reason } : null; }, buyPerf: (p) => api.buyUpgrade(p) } });
       const chs = await ctx.data.json('story/chapters.json');
       if (chs && Array.isArray(chs.chapters)) {
         for (const ch of chs.chapters) {
@@ -516,6 +552,7 @@ export default function create() {
       hold = createHoldings({ ctx, cfg, call, money: () => money, change, lockReason });
       Object.assign(api, hold.api); // הנכסים: businesses, buy, own, till, canBuyHere …
       showroom = createShowroom(ctx, cfg, { call, fn });
+      installer = createInstaller({ ctx, call, showroom });
       portMark = createPortMark(ctx, () => api.own('co_port'));
       live = createLive({ ctx, cfg, call, money: () => money, change, hold });
       Object.assign(api, live.api);
@@ -546,7 +583,7 @@ export default function create() {
         ctx.emit('garage:open', { poi: cfg.vehicles.spot.poi, vid: vid || undefined });
       });
       ctx.on('growth:poi', () => { if (showroom && showroom.reset) showroom.reset(); });
-      ctx.on('vehicle:despawned', (e) => { if (e) { myCars.delete(e.vid); knownColor.delete(e.vid); showroom.despawned(e.vid); } });
+      ctx.on('vehicle:despawned', (e) => { if (e) { myCars.delete(e.vid); knownColor.delete(e.vid); if (tuning) tuning.gone(e.vid); showroom.despawned(e.vid); } });
       ctx.on('core:ready', () => {
         hold.ready(); signsDirty = true;
         lastAbsHour = absHour();
@@ -561,6 +598,7 @@ export default function create() {
       live.update(dt);
       if (demo) demo.update(tick);
       showroom.update(tick);
+      if (installer) installer.update(dt);
       if (portMark) portMark.update(1 / 60);
       if (tick % 15 !== 0) return;
       live.slowStep();
@@ -570,6 +608,7 @@ export default function create() {
       const key = vid ? vid + ':' + PARTS.map((p) => up[p]).join('') : '';
       if (vid && key !== appliedKey) applyUpgrades(vid);
       if (!vid) appliedKey = ''; else curCar = myCars.get(vid) || null;
+      if (tuning) { tuning.sync(vid); if (tick % 60 === 0) tuning.syncAll(myCars); }
       // איסוף אוטומטי של הקופה כשעוברים ליד עסק שלך (פעם בשנייה)
       if (tick % 60 === 0) {
         const p = call('player', 'position');
@@ -583,7 +622,7 @@ export default function create() {
         biz: hold.save(), ms: hold.reached(), live: live.save(),
         jobs: Object.fromEntries(Object.entries(jobs).map(([k, s]) => [k, { xp: Math.round(s.xp), count: s.count, earned: Math.round(s.earned) }])),
         done: [...done], chapter, hist: hist.slice(-20), stats,
-        paint: { ...carPaint }, car: curCar && [...myCars.values()].includes(curCar) ? curCar : null,
+        paint: { ...carPaint }, tune: tuning ? tuning.save() : undefined, car: curCar && [...myCars.values()].includes(curCar) ? curCar : null,
       };
     },
     load(s) {
@@ -604,6 +643,8 @@ export default function create() {
       myCars.clear(); knownColor.clear();
       for (const k of Object.keys(carPaint)) delete carPaint[k];
       if (s.paint && typeof s.paint === 'object') for (const [k, h] of Object.entries(s.paint)) if (/^#[0-9a-f]{6}$/i.test(h)) carPaint[k] = h;
+      if (installer) installer.finish();
+      if (tuning) tuning.load(s.tune);
       curCar = typeof s.car === 'string' ? s.car : null;
       if (curCar) { const vid = playerVid() || call('player', 'lastVehicle'); if (vid) myCars.set(vid, curCar); }
       lastAbsHour = absHour();
@@ -630,6 +671,7 @@ export default function create() {
       };
     },
     dispose() {
+      if (installer) installer.dispose();
       if (showroom) showroom.dispose();
       if (live) live.dispose();
       if (portMark) portMark.dispose();

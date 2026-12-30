@@ -599,14 +599,16 @@ function insideSigning(k, hall, o) {
   k.onDispose(() => { if (typeof off === 'function') off(); if (here()) { R.locked = false; R = null; } });
   return {
     here, event(type, e) { if (type === 'audio:voice-start' && e) voice(e); },
-    tick() { if (o.phase() === 'out' && RM.state && RM.state() === 'out') o.out(); },
+    tick() {
+      if (here()) { const ph = o.phase(), a = /^(run|file)$/.test(ph) && R.anchor('council_table'), g = a ? { x: a.x, z: a.z, storey: a.storey, label: 'שולחן החתימה' } : null; R.goal = ph === 'file' && P.alon ? { x: P.alon.x, z: P.alon.z, storey: P.alon.si, label: 'רס"ר אלון' } : g; }
+      if (o.phase() === 'out' && RM.state && RM.state() === 'out') o.out(); },
     target: () => (here() || (RM.state && RM.state() !== 'out') ? null : { x: hall.door.x, z: hall.door.z, radius: 1.6, label: 'דלת העירייה' }),
     objective() {
       const ph = o.phase(), room = here() ? RM.room() : null;
       if (ph === 'out') return 'האי נשאר של העיר! צא מהעירייה, חזרה לרכב';
       if (!room) return ph === 'run' ? 'רוץ עם התיק אל דלת העירייה, לפני שהעט יורד!' : 'חזור לאולם המועצה';
       if (room !== 'council') return 'עלה במדרגות אל אולם המועצה';
-      return ph === 'run' ? 'רוץ אל שולחן החתימה והנח את השטר' : ph === 'file' ? 'תן לאלון את תיק המכולה' : 'אולם המועצה';
+      return ph === 'run' ? 'רוץ אל שולחן החתימה והנח את השטר (F)' : ph === 'file' ? 'גש אל אלון ותן לו את תיק המכולה (F)' : 'אולם המועצה';
     },
   };
 }
@@ -1021,7 +1023,7 @@ function m27Wheels(k) {
   const R = 0.33, L = dist(A, F), SPD = 4.1; // מ"ש
   const at = (d) => ({ x: F.x + ((A.x - F.x) * d) / L, z: F.z + ((A.z - F.z) * d) / L });
   const catchable = () => rt >= 0 && !hop && Math.abs(L - 0.45 - rt * SPD) < 2.3;
-  const standing = () => !k.pos().vid && dist(k.pos(), A) < 1.7;
+  const standing = () => !k.pos().vid && dist(k.pos(), A) < 2.2;
   const one = () => { const m = wheelGeo(batch(), 0, 0, 0, 0).mesh({ m: 0.3, r: 0.6 }); m.rotation.order = 'YXZ'; return m; };
   function roll() { faceTo(k, F); if (!w) { w = one(); k.add(w); } w.visible = true; rt = 0; fell = 0; k.pose(null); k.sound('whoosh'); }
   return {
@@ -1081,7 +1083,7 @@ function m27Wheels(k) {
     },
     objective() {
       if (st.phase === 'go') return 'סע לסדנה ליד הטרמינל — הגלגלים מוכנים';
-      if (!standing()) return 'עמוד על הסימון הצהוב מול המכונאי';
+      if (!standing()) return 'לך אל הסימון הצהוב שמול המכונאי ועמוד עליו';
       return catchable() ? `F — תפוס את הגלגל! · ${got}/4` : `הגלגל מתגלגל אליך… · ${got}/4`;
     },
   };

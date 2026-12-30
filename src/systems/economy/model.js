@@ -135,10 +135,8 @@ export function branchPrice(cfg, a, s) {
   const c = s && s.w ? candidatesOf(cfg, a).find((x) => x.id === s.w) : null;
   return branchValue(cfg, a, s) + (c ? c.fee : 0);
 }
-/** ההכנסה לשעה מ-n סניפים מתוך total. כל הרשת (שני סניפים ומעלה) — תוספת של chain.bonus */
-export function chainIncome(cfg, a, s, n, total) {
-  return Math.round(incomeOf(cfg, a, s) * n * (total > 1 && n >= total ? 1 + cfg.businesses.chain.bonus : 1));
-}
+/** ההכנסה לשעה מ-n סניפים */
+export const chainIncome = (cfg, a, s, n) => incomeOf(cfg, a, s) * n;
 /** המחיר של n הסניפים שנשארו עד כל הרשת — chain.discount פחות מסכום הסניפים */
 export const chainPrice = (cfg, a, s, n) => Math.round(branchPrice(cfg, a, s) * n * (1 - cfg.businesses.chain.discount));
 

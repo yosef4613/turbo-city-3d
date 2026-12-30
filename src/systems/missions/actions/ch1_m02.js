@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { addFx, removeFx, box, cyl, mat, sceneGroup, groundY } from '../jobs/fx.js';
 import { registerProps, makeProp, canvasTex, plane, text } from './props.js';
 import { npcOf, player, D, clamp, smooth, headingOf, fwdX, fwdZ, standAt } from './ch1_kit.js';
+import { keyDown } from './ch34_kit.js';
 
 registerProps({
   // הקומקום של יוני: אמייל כחול, ידית ואדים קטנים בפייה
@@ -148,8 +149,9 @@ const shutter = {
       if (garageFront(E)) { shutter.exit(M, s, st, E); shutter.enter(M, s, st, E); return null; }
       return 'done';
     }
-    const p = E.pos(), sp = shutter.spot(), near = D(p, sp) < 1.9;
+    const p = E.pos(), sp = shutter.spot(), near = D(p, sp) < 2.4;
     st.t += dt;
+    { const far = !near && /lift|stuck/.test(st.phase); if (far !== !!st.far) { st.far = far; M.dirty = true; } } // הלכו משם באמצע — הסמן והמשפט מחזירים
     if (st.phase === 'walk') { if (near) { st.phase = 'lock'; M.dirty = true; } return null; }
     if (!near && st.phase !== 'open') { if (st.phase === 'lock') { st.phase = 'walk'; M.dirty = true; } if (st.lifting) shutter.drop(st, E); return null; }
     if (st.phase === 'unlock') { if (st.t > 1.1) { G.lock.visible = false; E.play('clank'); player(E).setAction(null, { prop: null }); st.phase = 'lift'; M.dirty = true; } return null; }
@@ -181,8 +183,9 @@ const shutter = {
     if (q.ph === 'open') { G.want = G.k = 1; setShut(1); yoniIn(E); }
     M.dirty = true; return true;
   },
-  target: (M, s, st) => { const p = shutter.spot(); return st.phase === 'walk' && p ? { ...p, radius: 1.4, label: 'התריס של המוסך' } : null; },
+  target: (M, s, st) => { const p = shutter.spot(); return (st.phase === 'walk' || st.far) && p ? { ...p, radius: 1.4, label: 'התריס של המוסך' } : null; },
   objective(M, s, st) {
+    if (st.far) return 'חזור אל התריס של המוסך';
     return { walk: 'לך אל התריס של המוסך', lock: 'F — פתח את המנעול', unlock: 'המנעול הישן…', lift: 'F — החזק: הרם את התריס', stuck: 'F — נתקע! תן לו בעיטה', open: 'הופה!' }[st.phase] || s.objective;
   },
   exit(M, s, st, E) { player(E).setAction(null, { prop: null }); if (st.key) st.key.dispose(); if (G) { G.want = 1; G.lock.visible = false; } },
@@ -328,7 +331,45 @@ function yoniDown(E, now) {
   });
 }
 
-export const HANDLERS = { shutter, refuel };
+// ---------- שתי האותיות האחרונות: יוסף על הסולם, A/D משפשפים את החלודה (r8-drives) ----------
+// יוני ירד עייף; הסמרטוט זז עם המקשים, והחלודה יורדת רק מתחתיו. מי שלא נוגע — אחרי 12 שנ' הסמרטוט זז לבד
+const RUB = { from: 0.62, sec: 3.4, auto: 12 };
+const signwipe = {
+  wantsInteract: () => true,
+  spot: () => doorPoint(-0.9, DEEP + 1.55),
+  enter(M, s, st, E) { garageFront(E); st.req = { foot: true }; st.phase = 'walk'; st.t = 0; if (!G) return; G.want = 1; G.lock.visible = false; ladder(E); setWipe(RUB.from); yoniDown(E, true); },
+  tick(M, s, st, E, dt) {
+    if (!G) return 'done';
+    st.t += dt;
+    if (st.phase === 'walk') { const p = signwipe.spot(), n = D(E.pos(), p) < 1.8; if (n !== st.near) { st.near = n; M.dirty = true; } return null; }
+    const l = keyDown(E, 'left'), r = keyDown(E, 'right'), auto = st.t > RUB.auto, want = l === r ? (auto ? Math.sign(Math.sin(st.t * 5)) : 0) : r ? 1 : -1;
+    if (st.phase === 'rub') {
+      st.v = (st.v || 0) + (want * 2.7 - (st.v || 0)) * Math.min(1, dt * 9);
+      const edge = 1.925 - 3.85 * G.wipe, lo = Math.max(-1.72, edge - 0.95), hi = Math.min(1.72, edge + 0.5), x0 = st.x; st.x = clamp(st.x + st.v * dt, lo, hi); if (st.x === lo || st.x === hi) st.v *= 0.2;
+      const moved = Math.abs(st.x - x0); if (moved > 0) { st.rub = (st.rub || 0) + moved; setWipe(G.wipe + (moved / 2.7) * ((1 - RUB.from) / RUB.sec)); if (Math.floor(st.rub * 1.6) !== st.rk) { st.rk = Math.floor(st.rub * 1.6); E.play('whoosh'); } }
+      if (G.wipe >= 0.995) { setWipe(1); st.phase = 'done'; st.t = 0; E.play('ding'); M.dirty = true; }
+    }
+    const g = st.rag; if (g) { g.position.set(st.x, Math.sin(st.x * 5) * 0.16 - (st.phase === 'done' ? Math.min(1.6, st.t * 2.2) : 0), 0.1); g.rotation.z = -(st.v || 0) * 0.05; }
+    const f = G.f, y = groundY(E, f.x + f.nx * 1.2, f.z + f.nz * 1.2) + H + 0.68, u = st.phase === 'done' ? smooth(clamp(st.t / 1.4, 0, 1)) : 0, out = DEEP + 3.3 + u * 1.5, a = doorPoint(-0.5 + u * 0.5, out), b = doorPoint(-0.35 + u * 0.35, DEEP);
+    player(E).cameraCut({ x: a.x, y: y - 0.35 - u * 0.4, z: a.z, lx: b.x, ly: y - 0.02, lz: b.z, fov: 46, duration: 9, then: 'hold' });
+    return st.phase === 'done' && st.t > 2.1 ? 'done' : null;
+  },
+  interact(M, s, st, E) {
+    if (st.phase !== 'walk' || !st.near || !G) return false;
+    const p = signwipe.spot(), P = player(E); P.teleport(p.x, p.z, G.f.h + Math.PI); P.setControlEnabled(false); E.lockMark(true);
+    st.phase = 'rub'; st.t = 0; st.x = 1.925 - 3.85 * G.wipe; st.v = 0; E.play('pickup');
+    // הסמרטוט, היד והשרוול של יוסף
+    const g = new THREE.Group(), add = (o, x, y, z, rz = 0) => { o.position.set(x, y, z); o.rotation.z = rz; g.add(o); };
+    add(box(0.34, 0.26, 0.05, mat('#d9d4c6', { r: 0.95 })), 0, 0, 0, 0.12); add(box(0.24, 0.2, 0.06, mat('#c4bda9', { r: 0.95 })), 0.05, -0.05, 0.02, -0.3);
+    add(box(0.13, 0.17, 0.08, mat('#e0ad88', { r: 0.7 })), 0.02, -0.06, 0.07, 0.1); add(cyl(0.07, 2.4, mat('#f3f3ef', { r: 0.85 })), 0.4, -1.28, 0.34, 0.3); g.children[3].rotation.x = -0.2; // השרוול — עד מחוץ לתמונה
+    G.sg.add(g); st.rag = g; M.dirty = true; return true;
+  },
+  target: (M, s, st) => { const p = signwipe.spot(); return st.phase === 'walk' && !st.near && p ? { ...p, radius: 1.4, label: 'הסולם' } : null; },
+  objective: (M, s, st) => (st.phase === 'walk' ? (st.near ? 'F — עלה בסולם ונקה את השלט' : 'לך אל הסולם שמתחת לשלט') : st.phase === 'rub' ? 'A/D — שפשף ימינה ושמאלה, עד שהחלודה יורדת' : 'טורבו!'),
+  exit(M, s, st, E) { const P = player(E); if (st.phase !== 'walk') { P.cameraCut(null); P.setControlEnabled(true); E.lockMark(false); } if (st.rag) { const g = st.rag; g.removeFromParent(); g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); } setWipe(1); },
+};
+
+export const HANDLERS = { shutter, refuel, signwipe };
 // אחרי משימה 2 המוסך נשאר פתוח, מואר, עם השלט הנקי: בכל משימה של פרקים 1–2 שעוברת לידו
 function keepOpen(E) { const q = E.api('world').poi('garage_turbo'); if (!q || D(E.pos(), q) > 230) return; if (garageFront(E)) { G.want = 1; G.lock.visible = false; if (G.wipe < 1) setWipe(1); } }
 // הגרר ממשימה 4 נשאר אצל יוסף — אבל לא מול פתח המוסך, שם קורות הסצנות: חונה בהמשך המדרכה
@@ -347,10 +388,10 @@ export const HOOKS = {
   'm02.s3': { enter(M, s, st, E) { garageFront(E); if (G) { G.want = 1; G.lock.visible = false; } yoniIn(E); } },
   'm02.s4': {
     enter(M, s, st, E) { garageFront(E); if (G) { G.want = 1; G.lock.visible = false; } setWipe(0); yoniUp(E, true); st.wt = 0; },
-    tick(M, s, st, E, dt) { st.wt += dt; setWipe(smooth(clamp((st.wt - 1.5) / 16, 0, 1)) * 0.7); if (st.full || st.wt > 18) yoniDown(E); return null; },
+    tick(M, s, st, E, dt) { st.wt += dt; setWipe(smooth(clamp((st.wt - 1.5) / 16, 0, 1)) * RUB.from); if (st.full || st.wt > 18) yoniDown(E); return null; },
   },
   'm02.s5': {
-    enter(M, s, st, E) { garageFront(E); if (G) G.want = 1; st.w0 = G ? Math.max(0.5, G.wipe) : 1; st.wt = 0; ladder(E); yoniDown(E, true); }, // המצלמה על השלט — act.shot שבשורה m02.13
+    enter(M, s, st, E) { garageFront(E); if (G) G.want = 1; st.w0 = 1; st.wt = 0; setWipe(1); ladder(E); yoniDown(E, true); }, // המצלמה על השלט — act.shot שבשורה m02.13
     tick(M, s, st, E, dt) {
       st.wt += dt; setWipe(st.w0 + (1 - st.w0) * clamp(st.wt / 1.6, 0, 1));
       return null;

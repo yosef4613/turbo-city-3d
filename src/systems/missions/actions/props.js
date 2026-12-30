@@ -19,7 +19,11 @@ export function canvasTex(w, h, draw) {
   return t;
 }
 export function text(g, s, x, y, size, color, weight = 800, dir = 'rtl') {
-  g.save(); g.direction = dir; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.font = `${weight} ${size}px ${FONT}`; g.fillText(s, x, y); g.restore();
+  g.save(); g.direction = dir; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.font = `${weight} ${size}px ${FONT}`;
+  // טקסט ארוך מהלוח — קטן יותר, לא חתוך ("שיעורי דיג אצל נסי"). רק בלי הזזה או סיבוב, שם x הוא המקום על הלוח
+  const m = g.getTransform(), W = g.canvas.width;
+  if (m.a === 1 && m.b === 0 && m.e === 0 && x > 0 && x < W) { const room = 2 * Math.min(x, W - x) - W * 0.07, w = g.measureText(s).width; if (room > 0 && w > room) g.font = `${weight} ${Math.max(8, Math.floor(size * room / w))}px ${FONT}`; }
+  g.fillText(s, x, y); g.restore();
 }
 // לוח עם טקסטורה (שני צדדים או אחד)
 export function plane(w, h, tex, o = {}) {
@@ -109,6 +113,8 @@ B.sign = (o) => {
   for (const [x, y, sw, sh] of [[0, 0.015, w + 0.06, 0.03], [0, h + 0.045, w + 0.06, 0.03], [-w / 2 - 0.015, h / 2 + 0.03, 0.03, h + 0.06], [w / 2 + 0.015, h / 2 + 0.03, 0.03, h + 0.06]]) {
     const b = box(sw, sh, 0.05, fr); b.position.set(x, y, 0); lift.add(b);
   }
+  // post: גובה הרגליים (מ') כשהשלט עומד לבד ולא תלוי על קיר
+  if (o.post) for (const s of [-1, 1]) { const p = box(0.07, o.post + h, 0.07, fr); p.position.set(s * (w / 2 - 0.12), (h - o.post) / 2, -0.03); lift.add(p); }
   // light(k) — מחוברים לחשמל (m03): הלוח מאיר, ונורות מסביב למסגרת. הנורות נבנות רק כשנדלקים
   let bulbs = null;
   const light = (k) => {

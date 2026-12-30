@@ -17,8 +17,8 @@ const ok = (name, cond, info = '') => { if (!cond) bad++; console.log(`${cond ? 
 
 // ---------- החישוב, בלי דפדפן ----------
 const A = (id) => ASSETS.find((a) => a.id === id), cafe = A('cafe'), one = { lv: 1, w: null };
-ok('סניף אחד: המחיר וההכנסה של היום', ASSETS.every((a) => branchPrice(cfg, a, one) === priceOf(cfg, a) && chainIncome(cfg, a, one, 1, 43) === a.income));
-ok('כל הרשת: 10% הנחה ו-10% יותר הכנסה; חלק מהרשת — בלי תוספת', chainPrice(cfg, cafe, one, 40) === Math.round(660 * 40 * 0.9) && chainIncome(cfg, cafe, one, 40, 40) === Math.round(440 * 1.1) && chainIncome(cfg, cafe, one, 39, 40) === 429);
+ok('סניף אחד: המחיר וההכנסה של היום', ASSETS.every((a) => branchPrice(cfg, a, one) === priceOf(cfg, a) && chainIncome(cfg, a, one, 1) === a.income));
+ok('כל הרשת: 10% הנחה, בלי תוספת הכנסה (החזר 54, 68 או 81 דקות)', chainPrice(cfg, cafe, one, 40) === Math.round(660 * 40 * 0.9) && chainIncome(cfg, cafe, one, 40) === 440 && ASSETS.every((a) => [54, 68, 81].includes(Math.round(chainPrice(cfg, a, one, 10) / chainIncome(cfg, a, one, 10) + 1e-6))));
 ok('מכירה מיד אחרי קנייה בהנחה — תמיד הפסד', cfg.businesses.sell < 1 - C.discount);
 { // אין דרך עוקפת: קודם לשדרג ולגייס בסניף אחד ואז לקנות עוד — אותו מחיר כמו לקנות קודם ואז לשדרג
   const all = ASSETS.filter((a) => a.group === 'biz').every((a) => { const up = upgradeOf(cfg, a, 2).price + upgradeOf(cfg, a, 3).price, w = candidatesOf(cfg, a)[0]; return branchPrice(cfg, a, { lv: 3, w: w.id }) === priceOf(cfg, a) + up + w.fee && branchValue(cfg, a, { lv: 3, w: w.id }) === priceOf(cfg, a) + up; });
@@ -33,7 +33,7 @@ const { chromium } = await import('playwright');
 const { serve } = await import('../../tools/serve.mjs');
 const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); page.setDefaultTimeout(180000);
+const page = await browser.newPage({ viewport: { width: 1366, height: 768 } }); page.setDefaultTimeout(180000);
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && /העסק|הקניון/.test(m.text()))) errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -88,9 +88,10 @@ try {
   await ev(() => window.H.I().exit()); await until(() => { window.H.T.step(1); return window.H.I().state() === 'out'; });
 
   // --- חלק מהרשת, מהטלפון ומרחוק ---
-  const p0 = await ev(() => { const H = window.H; H.E.add(9000, 'test'); H.go(1900, 300); H.U.openPhone('bizinfo', { id: 'cafe', title: 'קפה טורבו' }); H.T.step(2); return { offers: [...document.querySelectorAll('[data-offer]')].map((q) => q.textContent), share: (document.querySelector('.bz-share') || {}).textContent }; });
+  const p0 = await ev(() => { const H = window.H; H.E.add(9000, 'test'); H.go(1900, 300); H.U.openPhone('bizinfo', { id: 'cafe', title: 'קפה טורבו' }); H.T.step(2); return { offers: [...document.querySelectorAll('[data-offer]')].map((q) => q.textContent), share: (document.querySelector('.bz-share') || {}).textContent, seen: [...document.querySelectorAll('[data-offer]')].every((q) => { const a = q.getBoundingClientRect(), v = document.querySelector('.phone .pbody').getBoundingClientRect(); return a.top >= v.top && a.bottom <= v.bottom && a.left >= v.left && a.right <= v.right; }) }; });
   await shot('phone_business');
   ok('בטלפון: "יש לך 1 מתוך N", הסניף הקרוב וכל מה שנשאר', /1 מתוך/.test(p0.share) && p0.offers.length === 2 && /הסניף הקרוב/.test(p0.offers[0]) && /כל מה שנשאר/.test(p0.offers[1]), p0);
+  ok('ב-1366×768 שתי הבחירות והמחירים נראים בלי גלילה', p0.seen);
   const p1 = await ev(() => { const H = window.H, m = H.E.money(); document.querySelector('[data-offer="one"]').click(); H.T.step(2); const one = [m - H.E.money(), H.b('cafe').have]; document.querySelector('.bz-list').click(); H.T.step(2); const rows = [...document.querySelectorAll('.bz-br')]; const near = rows[0].textContent, n = rows.length; rows[2].querySelector('.btn').click(); H.T.step(2); return { one, near, n, have: H.b('cafe').have, app: H.T.state().ui.phone }; });
   await shot('phone_branches');
   ok('קנייה מרחוק: הסניף הקרוב, ואחר כך סניף מהרשימה', p1.one[0] === 660 && p1.one[1] === 2 && p1.n === r0.cafe - 2 && p1.have === 3 && /במרחק/.test(p1.near), p1);
@@ -140,12 +141,12 @@ try {
   // --- כל הרשת, מהטלפון, עם אישור ---
   const c = await ev(() => {
     const H = window.H, E = H.E, o = {}; if (H.U.closeMap) H.U.closeMap(); H.T.input.tap('cancel'); H.T.step(3); E.add(80000, 'test'); H.U.openPhone('bizinfo', { id: 'cafe', title: 'קפה טורבו' }); H.T.step(2);
-    const D = E.branchDeal('cafe', 'all'), m = E.money(), all = () => document.querySelector('[data-offer="all"]'); all().click(); H.T.step(2); o.once = [m === E.money(), all().className.includes('armed')]; all().click(); H.T.step(2);
-    const b = H.b('cafe'); o.all = [m - E.money(), D.price, b.have, b.total, b.full, b.income, Math.round(b.unit * b.total * 1.1), E.branchDeal('cafe', 'all'), E.buy('cafe', 'all').reason]; return o;
+    const D = E.branchDeal('cafe', 'all'), m = E.money(), all = () => document.querySelector('[data-offer="all"]'); all().click(); H.T.step(2); o.once = [m === E.money(), all().className.includes('armed'), /יישארו/.test(all().textContent)]; all().click(); H.T.step(2);
+    const b = H.b('cafe'); o.all = [m - E.money(), D.price, b.have, b.total, b.full, b.income, b.unit * b.total, E.branchDeal('cafe', 'all'), E.buy('cafe', 'all').reason]; return o;
   });
   await shot('phone_chain');
   ok('רשת שלמה: הלחיצה הראשונה רק מבקשת אישור', c.once.every(Boolean), c.once);
-  ok('השנייה קונה את כל מה שנשאר, וההכנסה גדלה ב-10%', c.all[0] === c.all[1] && c.all[2] === c.all[3] && c.all[4] && c.all[5] === c.all[6] && c.all[7] === null && /כבר שלך/.test(c.all[8]), c.all);
+  ok('השנייה קונה את כל מה שנשאר, וההכנסה היא של כולם', c.all[0] === c.all[1] && c.all[2] === c.all[3] && c.all[4] && c.all[5] === c.all[6] && c.all[7] === null && /כבר שלך/.test(c.all[8]), c.all);
   const news = await ev(() => { const n = window.H.U.news(); return n && n.rows ? n.rows().map((r) => r.h) : []; });
   ok('חדשות טורבו: כל הרשת', news.some((h) => /כל הרשת של קפה טורבו/.test(h)), news.slice(0, 5));
 

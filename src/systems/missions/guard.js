@@ -965,6 +965,10 @@ export function createGuard(host) {
   function indoors() {
     const P0 = P();
     if (P0.puppetOn && P0.puppetOn()) return true;
+    return building();
+  }
+  // בתוך מבנה ממש (לא סרטון שמזיז בובה של יוסף)
+  function building() {
     for (const k of INDOOR) { try { const I = api('city')[k](); if (I && ((I.inside && I.inside()) || (I.state && I.state() !== 'out'))) return true; } catch { /* */ } }
     try { const G = api('growth').interior(); if (G && G.inside && G.inside()) return true; } catch { /* */ }
     try { const H = api('home'); if (H && H.inside && H.inside()) return true; } catch { /* */ }
@@ -1137,7 +1141,7 @@ export function createGuard(host) {
   host.on('vehicle:despawned', (e) => { for (const o of seen.values()) if (e && o.vid === e.vid) gone = e.vid; });
 
   return {
-    before, entered, failed, tick, save, load, restart, indoors,
+    before, entered, failed, tick, save, load, restart, indoors, building,
     waking: () => auto > 0, // אחרי טעינה, רגע לפני שהמשימה ממשיכה לבד: משימה אחרת לא מתחילה במקומה (flow.js)
     // ממשיכים שלב שכבר התחיל — הפתיח של המשימה לא מתנגן שוב
     resuming: (id) => !!(want && want.id === id && (!want.intro || want.outro)),

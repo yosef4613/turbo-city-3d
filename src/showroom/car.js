@@ -4,14 +4,17 @@
 import * as THREE from 'three';
 import { mkInfo } from '../systems/vehicles/specs.js';
 import { buildCar, buildWheel, buildGlow, LG } from '../systems/vehicles/mesh_car.js';
+import { styled, tuneOf } from '../systems/vehicles/tune.js';
 import { buildBoat } from '../systems/vehicles/mesh_boat.js';
-import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, setEnv, sharedEnvIntensity } from '../systems/vehicles/materials.js';
+import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, setEnv, sharedEnvIntensity, tuneLook } from '../systems/vehicles/materials.js';
 
 const _m = new THREE.Matrix4(), _r = new THREE.Matrix4();
 
+// custom של רכב כביש — מה שמותקן מהמוסך (vehicles/tune.js)
 // custom — סירות של חנות הסירות: {stripe, up} (mesh_boats5.js)
 export function createCar(type, color, lod, env, custom = null) {
-  const info = mkInfo(type);
+  const info0 = mkInfo(type), tuned = info0.kind !== 'boat' && custom && !lod ? tuneOf(info0, custom) : null;
+  const info = tuned ? styled(info0, tuned.st) : info0;
   const boat = info.kind === 'boat';
   setEnv(env);
   const G = boat ? buildBoat(info, custom) : buildCar(info, lod);
@@ -28,6 +31,8 @@ export function createCar(type, color, lod, env, custom = null) {
   const glowM = glowMaterial(lightM.userData.U);
   const shell = new THREE.Mesh(G.shell, paint);
   const glassM = glassMaterial(env);
+  if (!boat) tuneLook(tuned && tuned.st, type, { paint, glass: glassM, lights: lightM });
+  if (tuned) paint.userData.type = null;
   const glass = new THREE.Mesh(G.glass, glassM);
   const detail = new THREE.Mesh(G.detail, detailMaterial(env));
   const lights = new THREE.Mesh(G.lights, lightM);

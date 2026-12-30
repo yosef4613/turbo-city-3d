@@ -418,7 +418,7 @@ export function createTutorial(U, opts = {}) {
   function injectRows() {
     obsQueued = false;
     if (!hasDom || S.disposed) return;
-    for (const body of U.rootEl.querySelectorAll('.set-body')) {
+    for (const body of U.rootEl.querySelectorAll('.set-in')) {
       const h3 = body.querySelector('h3');
       if (!h3 || h3.textContent.trim() !== 'שליטה') continue;
       if (body.querySelector(`[${ROW_ATTR}]`)) continue;

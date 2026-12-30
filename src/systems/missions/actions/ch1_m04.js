@@ -120,7 +120,7 @@ const tow_story = {
       return r === 'done' ? 'done' : null;
     }
     if (!V.get(st.tvid)) { tow_story.set(M, st, 'park'); return null; }
-    const sp = tow_story.spot(st, E), n = near(E, sp, st.ph === 'lever' ? 1.7 : 1.9);
+    const sp = tow_story.spot(st, E), n = near(E, sp, st.ph === 'lever' ? 2.3 : 2.1);
     if (n !== st.near) { st.near = n; M.dirty = true; }
     if (st.ph === 'clip') {
       st.ct += dt;
@@ -197,7 +197,7 @@ const tow_story = {
   objective(M, s, st, E) {
     const n = st.near;
     switch (st.ph) {
-      case 'park': return D(E.pos(), E.vehicle(st.car) || E.pos()) < 60 ? 'עצור עם הגרר לפני הניידת' : s.objective;
+      case 'park': return D(E.pos(), E.vehicle(st.car) || E.pos()) < 60 ? 'עצור עם הגרר לפני הניידת' : 'סע עם הגרר אל הניידת של מרדכי';
       case 'hook': return n ? 'F — קח את הוו של הכננת' : 'לך אל הכננת, מאחורי הגרר';
       case 'haul': return n ? 'F — חבר את הוו לניידת' : 'משוך את הכבל אל הניידת';
       case 'clip': return 'מחבר את הוו…';

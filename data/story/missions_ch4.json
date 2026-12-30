@@ -41,7 +41,7 @@
       {"id": "m16.14", "char": "yaakov", "text": "עצור. פנס. תיכנס לפה, ואל תנשום."}
      ]
     },
-    {"id": "m16.s3b", "type": "port_crane", "onFoot": true, "hint": "לך אל עמדת המנוף", "help": "בכל שלב מקש אחד, והוא כתוב במטרה. לאט, והמכולה לא מתנדנדת", "at": {"x": 1322.4, "z": 2732.4}},
+    {"id": "m16.s3b", "helps": {"go": "עמדת המנוף היא תא קטן עם ידיות, ליד רגל המנוף. גש אליה ולחץ F"}, "type": "port_crane", "onFoot": true, "hint": "לך אל עמדת המנוף", "help": "בכל שלב מקש אחד, והוא כתוב במטרה. לאט, והמכולה לא מתנדנדת", "at": {"x": 1322.4, "z": 2732.4}},
     {
      "id": "m16.s4", "type": "port_stamp", "onFoot": true, "hint": "לך אל צד המכולה", "help": "עמוד מול הלוח החלק בצד המכולה והחזק F",
      "at": {"x": 1316.7, "z": 2723}, "kind": "scene",
@@ -293,7 +293,7 @@
    "name": "הסירה",
    "giver": "nahum",
    "summary": "קפטן נחום מוכר ליוסף את \"הדולפין\" — סירת מנוע ישנה וטובה. שיעור שיט: לאט במרינה, בין המצופים, גז מלא אל האי, ועגינה.",
-   "start": {"after": ["m18"], "delay": 20, "time": "noon", "clock": 0.35, "requireMoney": 1000, "bridge": {"kind": "call", "char": "nahum", "after": 20, "remind": 90, "cut": {"at": "police_hq", "time": "noon", "car": true}}},
+   "start": {"after": ["m18"], "delay": 20, "time": "noon", "clock": 0.35, "requireMoney": 1000, "bridge": {"kind": "call", "char": "nahum", "after": 20, "remind": 90, "cut": {"at": {"x": 1344, "z": 2183.4, "heading": 4.63, "label": "העיר העתיקה"}, "time": "noon", "car": true}}},
    "intro": {
     "kind": "call",
     "lines": [

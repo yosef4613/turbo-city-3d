@@ -78,6 +78,8 @@ export function withStage(H) {
       const r = st.stg && st.stg.objective ? guard(st, s.stage, () => st.stg.objective(base)) : undefined;
       return r !== undefined ? r : base;
     },
+    help(M, s, st, E) { const r = st.stg && st.stg.help ? guard(st, s.stage, () => st.stg.help()) : ''; return r || (H.help ? H.help(M, s, st, E) : ''); },
+    guideAt(M, s, st, E) { const r = st.stg && st.stg.guideAt ? guard(st, s.stage, () => st.stg.guideAt()) : null; return r != null ? r : H.guideAt ? H.guideAt(M, s, st, E) : null; },
     extra(M, s, st, E) {
       const b = H.extra ? H.extra(M, s, st, E) || [] : [];
       const r = st.stg && st.stg.extra ? guard(st, s.stage, () => st.stg.extra()) : null;

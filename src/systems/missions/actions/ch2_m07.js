@@ -68,7 +68,9 @@ const wheelchair = {
   tick(M, s, st, E, dt) {
     st.t += dt;
     const N = npcOf(E), g = wheelchair.goal(s, st, E);
-    if (g) { const n = D(E.pos(), g) < (st.ph === 'push' ? 2.1 : 1.7); if (n !== st.near) { st.near = n; M.dirty = true; } }
+    if (g) { // הכיסא מסתובב אל יוסף, אז מגיעים אליו מלפנים: נמדד מהכיסא עצמו. לתא המטען — גם מהצד, כשהרכב חונה צמוד לקיר
+      const p = E.pos(), v = st.ph === 'trunk' && E.vehicle(st.vid);
+      const n = D(p, g) < (st.ph === 'grab' ? 1.7 : 2.3) || (st.ph === 'grab' && D(p, st.pose) < 2.2) || !!(v && st.t > 8 && !p.vid && D(p, v) < (specOf(E, st.vid).len || 4.8) / 2 + 1.6); if (n !== st.near) { st.near = n; M.dirty = true; } }
     // בחוץ: הגענו עם הכיסא לדלת — נכנסים לבד
     if (st.ph === 'push' && s.mode === 'out' && st.near) { wheelchair.set(M, st, 'inside'); player(E).setAction(null); E.play('notify'); }
     if (st.ph === 'inside') { return st.t > 0.6 ? 'done' : null; }
@@ -119,10 +121,10 @@ const wheelchair = {
   target(M, s, st, E) { const g = wheelchair.goal(s, st, E); return g && !st.near ? { x: g.x, z: g.z, radius: 1.5, label: { grab: 'מנשה', trunk: 'הכיסא בתא המטען', push: s.mode === 'out' ? 'המיון' : 'דלת הרכב' }[st.ph] } : null; },
   objective(M, s, st) {
     switch (st.ph) {
-      case 'grab': return st.near ? 'F — אחוז בכיסא הגלגלים' : 'לך אל מנשה';
+      case 'grab': return st.near ? 'F — אחוז בכיסא הגלגלים' : 'גש אל הכיסא של מנשה';
       case 'push': return st.near ? 'F — עזור למנשה להיכנס לרכב' : s.mode === 'out' ? 'מהר! דחוף אותו פנימה, אל המיון' : 'דחוף את הכיסא אל דלת הרכב';
       case 'board': return 'מנשה נכנס… שמואל מקפל את הכיסא';
-      case 'trunk': return st.near ? 'F — הוצא את הכיסא' : 'קח את הכיסא מתא המטען';
+      case 'trunk': return st.near ? 'F — הוצא את הכיסא' : 'גש אל תא המטען והוצא את הכיסא';
       case 'unfold': return 'מושיבים את מנשה…';
       default: return s.objective;
     }
@@ -203,7 +205,7 @@ const rescue = {
     if (!st.hit) { st.hit = true; if (s.onDamage) E.say(M, s.onDamage); }
   },
   target: (M, s, st) => (st.tg ? { ...st.tg, radius: s.radius || 16 } : null),
-  objective: (M, s) => s.objective,
+  objective: (M, s, st, E) => (st.tg && D(E.pos(), st.tg) < 45 ? 'עצור ליד הכניסה של המיון' : s.objective),
   timeLeft: (M, s, st) => Math.max(0, st.left),
   exit(M, s, st, E) { removeFx(st.fx); pulse(null); if (st.esc && st.esc.vid) { const V = E.api('vehicles'); if (V.setSiren) V.setSiren(st.esc.vid, false); V.setControls(st.esc.vid, { brake: 1 }); } },
 };

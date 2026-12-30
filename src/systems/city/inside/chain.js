@@ -31,12 +31,12 @@ export function buyMenu(H, b, bid) {
       if (D.reason) { H.toast(D.reason, 'coin'); return; }
       if (!D.confirm) { pay(H, b, what, D); return; }
       H.open({ shop: true, title: D.n > 1 ? `לקנות ${D.n} סניפים של ${b.name}?` : `לקנות את ${b.name}?`, opts: [
-        { item: { name: 'כן, לקנות', price: D.price, facts, art: { kind: art, c: color(b) } }, label: `כן, לקנות · ${N(D.price)}`, run: () => pay(H, b, what, D) },
+        { item: { name: 'כן, לקנות', price: D.price, facts: [...facts, `יישארו לך ${N((H.call('economy', 'money') || 0) - D.price)}`], art: { kind: art, c: color(b) } }, label: `כן, לקנות · ${N(D.price)}`, run: () => pay(H, b, what, D) },
         { item: { art: { kind: 'back' } }, label: 'לא, לחזור', run: () => H.open(buyMenu(H, b, bid)) }] });
     } });
   const facts = (D) => [`עוד ${N(D.add)} לשעה`, `חוזר תוך ${D.back} דקות`];
   if (one) add(bid, one, b.total > 1 ? 'הסניף הזה' : 'לקנות את העסק', facts(one), 'store', one.reason || 'הכסף נכנס לקופה בכל שעה, גם כשאינך כאן');
-  if (all && all.n > 1) add('all', all, b.have ? `כל מה שנשאר — ${all.n} סניפים` : `כל הרשת — ${all.n} סניפים`, facts(all), 'chain', all.reason || 'הנחה של 10%, ומי שיש לו את כל הרשת מרוויח בה 10% יותר');
+  if (all && all.n > 1) add('all', all, b.have ? `כל מה שנשאר — ${all.n} סניפים` : `כל הרשת — ${all.n} סניפים`, facts(all), 'chain', all.reason || '10% הנחה על הכול ביחד, וקופה אחת לכל הסניפים');
   if (b.total > 1) opts.push({ item: { name: 'סניף אחר', facts: ['לבחור מהרשימה', 'בטלפון'], art: { kind: 'pin' }, say: 'כל הסניפים לפי המרחק ממך' }, label: 'סניף אחר — לבחור בטלפון', run: () => H.call('ui', 'openPhone', 'bizbranches', { id: b.id, title: b.name }) });
   if (b.owned) opts.push({ item: { name: 'לנהל את מה ששלך', facts: [`${b.have} סניפים`, `${N(b.income)} לשעה`], art: { kind: 'coins' }, say: 'קופה, שדרוג ועובד — לכל הסניפים שלך יחד' }, label: 'לנהל את מה ששלך', run: () => H.open(manageMenu(H, b, bid)) });
   return { shop: true, title: `${b.name} — ${b.have ? `יש לך ${b.have} מתוך ${b.total}` : 'למכירה'}`, opts };
@@ -57,5 +57,5 @@ export function manageMenu(H, b, bid) {
   const sell = (what, title, price, all) => ({ label: `${title} · ${N(price)}`, item: { gain: true, quiet: true }, run: () => H.open({ shop: true, title: `${title}?`, opts: [{ label: `כן, למכור ב-${N(price)}`, item: { gain: true }, run: () => { if (call('economy', 'sellBusiness', id, what)) { if (H.sold) H.sold(b, all); H.again(); toast(all ? `${b.name} נמכר` : 'הסניף נמכר', 'coin'); } } }] }) });
   if (many && here) opts.push(sell(bid, 'למכור את הסניף הזה', call('economy', 'sellPrice', id, bid), false));
   opts.push(sell(undefined, many ? `למכור את כל ${b.have} הסניפים` : 'למכור את העסק', b.sell, true));
-  return { shop: true, title: `${b.name} — ${b.full ? 'כל הרשת שלך' : many || b.total > 1 ? `יש לך ${b.have} מתוך ${b.total}` : 'שלך'}`, opts };
+  return { shop: true, title: `${b.name} — ${b.full ? 'בעל הרשת' : many || b.total > 1 ? `יש לך ${b.have} מתוך ${b.total}` : 'שלך'}`, opts };
 }
