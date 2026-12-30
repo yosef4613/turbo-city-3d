@@ -163,6 +163,12 @@ export default function create() {
     return [...base, ...sp];
   }
   const colorOf = (vid) => { const st = call('vehicles', 'saveState', vid); return knownColor.get(vid) || (st && st.color) || null; };
+  // הצבע של רכב שעוד לא נצבע: קבוע לדגם (מהצבעים שלו) — כדי שמה שרואים בסוכנות הוא מה שמקבלים
+  function colorFor(id, m) {
+    if (carPaint[id]) return carPaint[id]; if (m && m.color) return m.color;
+    const spec = m && call('vehicles', 'spec', resolveType(m)), L = (spec && spec.colors) || []; if (!L.length) return undefined;
+    let n = 7; for (const ch of String(id)) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return L[n % L.length];
+  }
   const sameColor = (vid, hex) => String(colorOf(vid) || '').toLowerCase() === String(hex).toLowerCase();
   function paintById(color) {
     if (!color) return null;
@@ -173,7 +179,7 @@ export default function create() {
     return cfg.vehicles.list.map((v) => {
       const owned = !!v.owned || ownedCars.has(v.id);
       const reason = owned ? null : lockReason('garage', v.chapter, v.price);
-      return { id: v.id, q: v.q, type: resolveType(v), name: v.name, price: v.price, chapter: v.chapter, class: v.class, desc: v.desc, owned, available: !owned && !reason, reason, vid: [...myCars].find(([, m]) => m === v.id)?.[0] || null };
+      return { id: v.id, q: v.q, type: resolveType(v), name: v.name, price: v.price, chapter: v.chapter, class: v.class, desc: v.desc, color: colorFor(v.id, v), owned, available: !owned && !reason, reason, vid: [...myCars].find(([, m]) => m === v.id)?.[0] || null };
     });
   }
   function ownedVehicles() {
@@ -218,7 +224,7 @@ export default function create() {
     if (!m || !showroom) return null;
     const pose = at || showroom.parkingPose(myCars.size);
     if (!pose) return null;
-    const color = carPaint[id] || m.color || undefined;
+    const color = colorFor(id, m);
     const vid = call('vehicles', 'spawn', resolveType(m), pose, { driver: 'none', color });
     if (!vid) return null;
     myCars.set(vid, id);
@@ -346,8 +352,15 @@ export default function create() {
       if (!m) return null;
       const spec = call('vehicles', 'spec', resolveType(m));
       const owned = isMine(id);
-      const r = previewStart('vehicle', { id, price: owned ? 0 : m.price, type: resolveType(m), color: owned ? colorOf(vidOf(id)) || m.color : m.color });
+      const r = previewStart('vehicle', { id, price: owned ? 0 : m.price, type: resolveType(m), color: owned ? colorOf(vidOf(id)) || colorFor(id, m) : colorFor(id, m) });
       return { kind: 'vehicle', id, name: m.name, price: m.price, owned, reason: owned ? null : lockReason('garage', m.chapter, m.price), stats: statBars(spec, {}, cfg), vid: r ? r.vid : null };
+    },
+    // הנתונים של דגם אחד, בלי להוציא רכב לבמה (ui/shop/carhall.js): אותם פסים כמו ב-previewVehicle
+    vehicleStats(id) { const m = modelOf(id); return m ? statBars(call('vehicles', 'spec', resolveType(m)), {}, cfg) : null; },
+    // הרכב שמשווים אליו: זה שנוהגים בו, או האחרון שנהגת בו (כשעומדים ברגל בסוכנות)
+    compareVehicle() {
+      const vid = playerVid() || call('player', 'lastVehicle'), v = vid ? call('vehicles', 'get', vid) : null, spec = v ? call('vehicles', 'spec', v.type) : null;
+      return v ? { vid, type: v.type, name: (spec && spec.name) || v.type, color: colorOf(vid), stats: statBars(spec, up, cfg) } : null;
     },
     preview: () => (showroom ? showroom.info() : null),
     endPreview() { if (showroom) showroom.stop(); return true; },

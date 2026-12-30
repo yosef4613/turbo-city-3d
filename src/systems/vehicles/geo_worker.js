@@ -3,6 +3,7 @@
 // "תקיעה" של עשרות מ"ש באמצע נסיעה. כאן נבנים כל הדגמים ברקע מיד בעלייה; החוט הראשי רק עוטף את המערכים ב-BufferGeometry.
 // אותו קוד בדיוק (mesh_car.js) — אותה גאומטריה. הודעה: {type, lod} → {type, lod, ok, G} (המערכים מועברים, לא מועתקים).
 import { packGeo } from './geo_pack.js';
+import { forgetCar } from './mesh_car.js';
 
 self.onmessage = (e) => {
   const { type, lod, style, custom, key } = e.data || {};
@@ -10,6 +11,7 @@ self.onmessage = (e) => {
     const r = packGeo(type, lod, style, custom || null);
     if (!r) { self.postMessage({ type, lod, ok: false }); return; }
     self.postMessage({ type, lod, key, ok: true, G: r.G }, r.tr);
+    if (e.data.again) forgetCar(type, lod);
   } catch (err) {
     self.postMessage({ type, lod, key, ok: false, error: String(err && err.message) });
   }

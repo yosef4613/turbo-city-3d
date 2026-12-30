@@ -918,6 +918,9 @@ export function sharedEnvIntensity(k) {
   lightsAll.forEach(_setK);
 }
 
+// photo.js: צילום ביום גם כשבעיר לילה. מחליף רק את מקדם הלילה של השיידר (האחיד המשותף) ומחזיר את הקודם
+export function swapNightK(k) { const was = SH.uTcK.value; SH.uTcK.value = k; return was; }
+
 // איכות החומרים: 'low' — בלי נצנוץ, בלי בניינים/חלונות/פנסי רחוב בהחזרה (רק שמיים, אופק וקרקע), מרווחים בלי שפה;
 // 'medium' — בלי נצנוץ ובלי רשת החלונות; 'high' (ברירת מחדל) — הכול. מחליף את התוכניות פעם אחת (לא לכל רכב).
 const _upd = (m) => { m.needsUpdate = true; };

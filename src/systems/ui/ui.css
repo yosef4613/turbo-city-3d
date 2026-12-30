@@ -342,7 +342,7 @@
 .tcui .phone-wrap.tab:not([data-mode='preview']) .view { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
 .tcui .phone-wrap.tab .view > * { margin: 0; min-width: 0; }
 .tcui .phone-wrap.tab .view > :first-child, .tcui .phone-wrap.tab .view > .gr-nocar, .tcui .phone-wrap.tab .view > .ph-sec + *:has(+ .ph-sec) { grid-column: 1 / -1; }
-.tcui .phone-wrap.tab[data-app='growth'] .view { grid-template-columns: minmax(0, 1fr) !important; }
+.tcui .phone-wrap.tab[data-app='growth'] .view, .tcui .phone-wrap.tab[data-app='news'] .view { grid-template-columns: minmax(0, 1fr) !important; }
 .tcui .phone-wrap.tab[data-app='flights'] .view { display: block !important; font-size: 17px; }
 .tcui .phone-wrap.tab .view > .ph-sec, .tcui .phone-wrap.tab .view > .bz-sum, .tcui .phone-wrap.tab .view > .bz-tabs, .tcui .phone-wrap.tab .view > .bz-ev, .tcui .phone-wrap.tab .view > .ph-hint, .tcui .phone-wrap.tab .view > .ph-empty,
 .tcui .phone-wrap.tab .view > .gr-strip, .tcui .phone-wrap.tab .view > .gr-hero, .tcui .phone-wrap.tab .view > .gr-tabs, .tcui .phone-wrap.tab .view > .gr-car, .tcui .phone-wrap.tab .view > .gr-body, .tcui .phone-wrap.tab .view > .gr-hint, .tcui .phone-wrap.tab .view > .gr-closed, .tcui .phone-wrap.tab .view > :only-child { grid-column: 1 / -1; }

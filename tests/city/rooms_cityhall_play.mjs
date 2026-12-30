@@ -20,7 +20,7 @@ await page.evaluate(() => {
   H.go = (id) => { const a = RM.actions().find((q) => q.id === id); if (!a) return null; RM.walkTo(a.x, a.z, 0, a.storey); H.s(3); return RM.near(); };
   H.act = (id) => { const n = H.go(id); H.tap('action'); return n; };
   H.pick = (i) => { const b = document.querySelectorAll('.tcui .choice.on button'); if (!b[i]) return false; b[i].click(); H.s(4); return true; };
-  H.shut = () => { const m = RM.menu(); if (m) H.pick(m.options.length); };
+  H.shut = () => { if (RM.menu()) { T.api('ui').closeChoice(); H.s(4); } }; // יציאה — E, כבר לא כפתור בלוח הצד
   // הליכה אמיתית במקשים דרך נקודות
   H.walk = (pts) => { for (const [x, z] of pts) { let n = 0; for (;;) { const p = RM.pos(); if (Math.hypot(p.x - x, p.z - z) < 0.3) break; if (n++ > 700) { T.input.clear(); return [+p.x.toFixed(1), +p.z.toFixed(1), +p.y.toFixed(1), 'נתקע']; } RM.face(Math.atan2(x - p.x, -(z - p.z))); T.input.hold('up'); H.s(1); } } T.input.clear(); H.s(3); return null; };
 });

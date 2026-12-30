@@ -192,6 +192,8 @@ export function buildCar(info, lod = false) {
   CACHE.set(key, out);
   return out;
 }
+/** ב-Worker: המערכים הועברו לחוט הראשי, ולכן הדגם הבא באותו סוג נבנה מחדש (photo.js מבקש אותו רכב יותר מפעם אחת) */
+export const forgetCar = (id, lod) => CACHE.delete(id + ':' + (lod === true ? 2 : lod | 0));
 function buildCarNow(info, level) {
   if (info.form) {
     // דו־גלגלי / טרקטורון (mesh_moto.js)
