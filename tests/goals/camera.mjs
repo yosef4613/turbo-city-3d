@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// מצלמת הטלפון, הגלריה, המסך הגדול והתמונות בבית — במקשים אמיתיים. שבעה חלקים שלא תלויים זה בזה, כל אחד פחות מדקה:
-//   node tests/goals/camera.mjs --part=shoot|gallery|save|home|places|reach|crew [--shots=<תיקייה>] · TC3D_DIST
+// מצלמת הטלפון, הגלריה, המסך הגדול והתמונות בבית — במקשים אמיתיים. שמונה חלקים שלא תלויים זה בזה, כל אחד פחות מדקה:
+//   node tests/goals/camera.mjs --part=shoot|gallery|save|home|places|reach|crew|safari [--shots=<תיקייה>] · TC3D_DIST
 import fs from 'node:fs';
 import { launch, open } from '../ui/lib/menus_kit.mjs';
 const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1], PART = arg('part') || 'all', SHOTS = arg('shots'); if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -81,6 +81,27 @@ try {
     const G = await open(L, { q: '&goals', size: { width: 400, height: 240 } }), A = (f, a) => G.ev(f, a), want = await A(() => (window.__TC3D.api('missions').setFlag('shmuel_joined', true), window.__TC3D.api('goals').album().pages().filter((p) => p.album === 'crew' && !p.bonus).map((p) => p.find.kind))), seen = {};
     for (const b of ['cityhall', 'police', 'marina', 'port', 'radio', 'hospital']) { const r = await A(async (id) => { const T = window.__TC3D, Q = T.api('city').rooms(), nap = (ms) => new Promise((q) => setTimeout(q, ms)); await Q.enter(id, { force: true, keep: true }); for (let i = 0; i < 60 && !Q.inside(); i++) { T.stepOnly(3); await nap(20); } for (let i = 0; i < 12; i++) { T.stepOnly(6); await nap(20); } const p = T.api('player').position(), L2 = T.api('goals').album().near('npc', p.x, p.z), out = {}; T.api('goals').album().pages().filter((g) => g.album === 'crew').forEach((g) => { const q = L2.find((e) => e.kind === g.find.kind); if (!q) return; const v = { x: q.x, y: q.y + 1.5, z: q.z + 2.2, yaw: 0, pitch: -0.25, tan: 0.466, asp: 1.86, inside: true }, k = T.api('goals').album().look(v).find((e) => e.page.id === g.id); out[g.find.kind] = k ? k.g : -1; }); Q.exit(); T.stepOnly(10); for (let i = 0; i < 20 && Q.inside(); i++) { T.stepOnly(3); await nap(20); } return out; }, b); Object.assign(seen, r); }
     for (const w of want) ok(`${w}: נמצא במבנה שלו, ומצלמים אותו`, seen[w] >= 2, String(seen[w])); await errs(G, 'הצוות'); await G.page.close();
+  }
+  if (on('safari')) {
+    // כל מין בספארי, מול החיות עצמן: מהרכב שעומד על המסלול (הטווס — ברגל מהכפר), במצלמה האמיתית, והתמונה נשמרת לעיון ב---shots
+    const KIND = (arg('kinds') || 'giraffe,zebra,ostrich,gazelle,elephant,hippo,rhino,camel,lion,monkey,ibex,pavo').split(','), G = await open(L, { q: '&goals&rq=low', size: { width: 960, height: 540 } }), A = (f, a) => G.ev(f, a);
+    const has = await A(() => { try { return Array.isArray(window.__TC3D.api('safari').photoList(0, 0, 0)); } catch { return false; } }); ok('הספארי במשחק', has); await A(() => { const T = window.__TC3D; T.setTime(10); T.api('traffic').setDensity(0); if (T.api('player').mode() !== 'drive') { const p = T.api('player').position(); T.api('player').enter(T.api('vehicles').nearest(p.x, p.z, 40), { instant: true }); T.stepOnly(60); } });
+    const SAF = await import('../../src/shared/safari.js'), road = SAF.LOOP.map(([u, v]) => SAF.safW(u, v)), yard = []; for (let u = SAF.YARD.u0 + 2; u < SAF.YARD.u1; u += 4) for (let v = SAF.YARD.v0 + 2; v < SAF.YARD.v1; v += 4) yard.push(SAF.safW(u, v));
+    for (const kind of has ? KIND : []) {
+      const r = await A(async ({ k, from }) => {
+        const T = window.__TC3D, S = T.api('safari'), C = T.api('ui').camera(), P = T.api('player'), W = T.api('world'), Al = T.api('goals').album(), herd = S.herds().list.filter((a) => a.kind === k && !a.off && !a.patient); if (!herd.length) return { err: 'אין חיות' };
+        const a0 = herd[0]; P.teleport(a0.x + 25, a0.z + 25, 0); T.stepOnly(20); T.step(2); const id = Al.pages().find((p) => p.find.api === 'safari' && p.find.kind === k); if (!id) return { err: 'אין עמוד' }; const L2 = S.photoList(a0.x, a0.z, 300).filter((q) => q.kind === k);
+        // מאיפה: נקודה על דרך (הטווס: על הקרקע), שממנה המצלמה רואה את החיה הכי טוב
+        let best = null; const walk = k === 'pavo', hi = walk ? 1.62 : 1.45 + 1.0; for (const q of L2.slice(0, 5)) for (const [x, z] of from.filter((q0, i) => i % 2 === 0)) { if (Math.hypot(q.x - x, q.z - z) > 60) continue; const y = (T.api('city').heightOnRoad(x, z) ?? W.heightAt(x, z)) + hi; for (const zoom of [1, 1.8, 3, 5]) { const h = Math.hypot(q.x - x, q.z - z), v = { x, y, z, yaw: Math.atan2(q.x - x, -(q.z - z)), pitch: Math.atan2(q.y + q.h / 2 - y, h), tan: 0.4663 / zoom, asp: 1.9, inside: false }, f = Al.look(v).find((e) => e.page.id === id.id); if (f && f.g && (!best || f.g > best.g || (f.g === best.g && zoom < best.zoom))) best = { g: f.g, zoom, x, z, yaw: v.yaw, pitch: v.pitch, d: h }; } }
+        if (!best) return { err: 'לא רואים אותו מהדרך', n: L2.length, id: id.id }; if (walk && P.mode() === 'drive') { P.exit(); T.stepOnly(90); } P.teleport(best.x, best.z, best.yaw); T.stepOnly(8); T.step(2);
+        const n0 = Al.photos().length, o = C.open(); if (!o) return { err: 'המצלמה לא נפתחה: ' + C.why(), best }; for (let i = 0; i < 20; i++) T.step(1); for (let i = 0; i < 9 && C.state().zoom < best.zoom * 0.95; i++) C.zoom(1);
+        const aim = () => { const s = C.state(), q = S.photoList(s.x, s.z, 90).filter((e) => e.kind === k).sort((e, f) => Math.hypot(e.x - best.x - Math.sin(best.yaw) * best.d, e.z - best.z + Math.cos(best.yaw) * best.d) - Math.hypot(f.x - best.x - Math.sin(best.yaw) * best.d, f.z - best.z + Math.cos(best.yaw) * best.d))[0]; if (q) C.look(Math.atan2(q.x - s.x, -(q.z - s.z)), Math.atan2(q.y + q.h * 0.5 - s.y, Math.hypot(q.x - s.x, q.z - s.z)) - 0.02); }; for (let i = 0; i < 30; i++) { aim(); T.step(1); }
+        const p = C.shoot(); for (let i = 0; i < 3; i++) T.step(1); const out = await p; C.close(false); T.step(1); const ph = Al.photos()[0], b = ph && (await Al.pics.blob(ph.id)), url = b && (await new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(b); })), sil = S.photoShape(k), row = S.list().find((e) => e.kind === k);
+        return { best, page: Al.page(id.id).g, subj: ph && ph.subj, added: Al.photos().length - n0, listed: row && row.stars, sil: !!(sil && sil.attributes.position.count > 20), out: !!out, url };
+      }, { k: kind, from: kind === 'pavo' ? yard : road });
+      if (SHOTS && r.url) fs.writeFileSync(`${SHOTS}/saf_${kind}.jpg`, Buffer.from(r.url.split(',')[1], 'base64')); delete r.url; ok(`${kind}: צולם, נכנס לאלבום ולרשימת הספארי`, !r.err && r.added === 1 && r.page >= 2 && r.listed >= 1 && r.sil, r.err ? JSON.stringify(r) : `נוספו ${r.added}, ברשימת הספארי ${r.listed}, צללית ${r.sil}, ציון ${r.page}, מ-${r.best.d.toFixed(0)} מ', זום ${r.best.zoom}`);
+    }
+    await errs(G, 'ספארי'); await G.page.close();
   }
   if (on('places')) {
     // לא בזמן נהיגה, כן ברכב שעומד, בקרון הרכבל, ובעבודה של מרדכי

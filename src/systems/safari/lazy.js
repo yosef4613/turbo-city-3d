@@ -1,5 +1,5 @@
 // ספארי טורבו — מעטפת בטעינה עצלה (כמו farm/lazy.js): הקוד נטען ב-init בקובץ נפרד. ה-api יציב מרגע היצירה.
-const API = { info: null, animals: [], near: [], site: null, herds: null, names: null, gate: null, loop: null, ready: false, status: null, list: [], play: null, photoList: [], photoShape: null, picture: false };
+const API = { info: null, animals: [], near: [], site: null, herds: null, names: null, gate: null, loop: null, ready: false, status: null, list: [], play: null, photoList: [], photoShape: null, picture: false, shot: false };
 export default function create() {
   let inst = null, pending = null; const api = {};
   for (const [k, v] of Object.entries(API)) api[k] = (...a) => (inst ? inst.api[k](...a) : Array.isArray(v) ? [] : v);

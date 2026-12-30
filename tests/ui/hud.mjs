@@ -131,7 +131,8 @@ try {
     T.input.release && T.input.release('up');
     T.step(30);
     let n = 0;
-    const mo = new MutationObserver((l) => { n += l.length; });
+    // ההודעות הקופצות יושבות באותו אזור ומתחלפות לפי תור — הן לא הארנק
+    const mo = new MutationObserver((l) => { n += l.filter((q) => !(q.target.nodeType === 1 ? q.target : q.target.parentElement)?.closest('.toasts')).length; });
     mo.observe(document.querySelector('.hud-tr'), { subtree: true, childList: true, characterData: true, attributes: true });
     T.step(30);
     return new Promise((r) => setTimeout(() => { mo.disconnect(); r(n); }, 0));
