@@ -305,7 +305,7 @@ export function createGuard(host) {
           if (p.vid && DIST(p, st.start) > 20) { const q = atStart(st); P().teleport(q.x, q.z, q.heading); host.readPos(); }
           return true;
         }
-        if (!s.drift && o.k >= st.cps.length) return false;
+        if (!s.drift && o.k >= st.cps.length) return 'over'; // עברו את הנקודה האחרונה וניצחו ("ניצחת!"): השלב גמור. קודם m30 התחיל את כל המירוץ הגדול מהתחלה
         if (!E.pos().vid || host.gate()) return 'wait';
         HANDLERS.race.setup(M, s, st, E); // אותה ספירה (3-2-1) ואותם יריבים; רק המקום על המסלול אחר
         if (s.drift) {
@@ -611,6 +611,7 @@ export function createGuard(host) {
       if (w.how === 'handler') r = typeof H.restore === 'function' ? H.restore(M, s, st, E, w.data, ctx) : 'start';
       else r = ad.restore(M, s, st, w.data || {}, ctx);
       if (r === 'wait') { wait = w; return; }
+      if (r === 'over') { wait = null; note(M, 'exact', 'השלב כבר הושלם', w.from); host.completeStep(); return; }
       if (r === undefined) r = true;
       if (r !== false) {
         for (const k in w.flags || {}) if (st[k] === undefined) st[k] = true;

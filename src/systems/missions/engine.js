@@ -6,7 +6,7 @@ import { HANDLERS, requirement, riders, fmtTime } from './steps.js';
 import { realEnd, realState, sceneHands, leftSave, leftLoad } from './actions/real.js';
 import { KIT } from './actions/kit.js';
 import { dockPose } from './dock.js';
-import { ambientTick, ambientReset, ambientSave, ambientLoad } from './actions/stage.js'; // התפאורה של פרקים 5–6
+import { ambientTick, ambientReset, ambientSave, ambientLoad, sceneryReset } from './actions/stage.js'; // התפאורה של פרקים 5–6
 import { ROLES, asGroup, normalizeDef, setStageSource } from './story.js';
 import { resolvePlace, toRoad, heb } from './places.js';
 import { buildPath, buildCourse, alongRoads } from './routes.js';
@@ -2026,6 +2026,7 @@ export function createEngine(ctx, story, acts) {
     // CH2-C01: טעינה באמצע שלב (ספירה במירוץ, התקנה במוסך, שיחה) — יציאה מסודרת מהשלב (exit מחזיר את השליטה)
     // abort — כמו הפסקה רגילה: גם המאזינים האחרים יודעים שהמשימה נגמרה (משטרה "רכה", הדרכה, כרטיס ההוראות, המשלוח שביד)
     if (M) abort(true);
+    sceneryReset();
     dropRetry(); // חלון "לנסות שוב?" שנשאר מלפני הטעינה
     comms.reset();
     npcStop();

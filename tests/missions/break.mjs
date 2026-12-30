@@ -224,6 +224,19 @@ const CASES = {
     M.fail('time'); T.step(30); out.push(['בכישלון הכוכבים יורדים', a > 0 && !Po.wanted(), `${a} → ${Po.wanted()}`]);
     T.input.tap('mission'); await B.waitFor(() => Po.wanted() > 0, 40, 5); out.push(['וחוזרים ב"נסה שוב"', !!M.active() && Po.wanted() > 0, String(Po.wanted())]); await B.clean(); return out;
   }),
+  // שמירות ברגעים שקשה לתפוס — עורכים את השמירה עצמה: "ניצחת!" ב-m30, הצידנית שכבר הונחה ב-m23, והפסטיבל אחרי הסיום
+  edited: async (h) => h.ev(async () => {
+    const { M, P, T } = B, out = (B.rows = []), J = JSON.stringify;
+    const load = async (fn) => { JSON.stringify = (v, ...a) => { if (v && v.systems && v.clock) { const c = JSON.parse(J(v)); fn(c.systems.missions, c); return J(c); } return J(v, ...a); }; T.save('edit'); JSON.stringify = J; T.load('edit'); await B.waitFor(() => M.active(), 5); await B.run(1.5, 10); return M.active(); };
+    await B.begin('m30', 0); await B.until({ phase: 'run' });
+    const a = await load((m) => { m.guard.cp.phase = 'run'; m.guard.cp.data = { t: 200, k: 999, gaps: [] }; }); out.push(['m30: "ניצחת!" נשאר ניצחון', !!a && a.stepId === 'm30.s2', a && a.stepId]);
+    await B.begin('m23', 0); await B.until({ phase: 'unload' });
+    const b = await load((m) => { m.guard.cp.phase = 'after'; m.guard.cp.data.items = ['placed']; }); await B.run(8, 10); const c = M.active(); out.push(['m23.s1: אחרי ההנחה ממשיכים', !!b && !!c && T.statuses().missions === 'ok' && c.stepId === 'm23.s2', c && c.stepId]);
+    await B.clean(); M._doneForTest(M.list().map((m) => m.id)); const q = T.api('world').poi('city_square'); if (P.vehicle()) { P.exit(); T.step(60); } P.teleport(q.x + 20, q.z, 0); T.step(30);
+    const fest = () => T.api('render').scene().children.filter((x) => /fest/i.test(x.name)).map((x) => x.name);
+    await load((m) => { m.amb = { end: 1800, open: 0 }; }); await B.waitFor(() => fest().length, 15, 40); const f = fest(); await load((m) => { m.amb = null; }); await B.run(3, 20);
+    out.push(['הפסטיבל אחרי הסיום נשאר בטעינה, ונגמר בזמן', f.length > 0 && !fest().length, J([f, fest()])]); return out;
+  }),
 };
 if (argv.includes('--list')) { console.log(Object.keys(CASES).join('\n')); process.exit(0); }
 const only = opt('only').split(',').filter(Boolean), names = Object.keys(CASES).filter((k) => !only.length || only.includes(k));
