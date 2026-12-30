@@ -9,7 +9,7 @@
    "name": "הארכיון",
    "giver": "rivi",
    "summary": "ריבי מצאה בארכיון העירייה עקבות של \"הנשר\". מגיעים לפני הסגירה, ומחפשים בין המדפים את יומן הספינה.",
-   "start": {"after": ["m10"], "delay": 30, "time": "evening", "clock": 0.35, "bridge": {"kind": "call", "cut": {"at": {"x": 1482.8, "z": 2166.5, "heading": 1.32, "label": "העיר העתיקה"}, "time": "evening", "car": true}}},
+   "start": {"after": ["m10"], "delay": 30, "time": "evening", "clock": 0.35},
    "intro": {
     "kind": "call",
     "lines": [

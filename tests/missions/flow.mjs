@@ -84,7 +84,7 @@ const b = await ev(() => {
   out.missed = f.until(() => f.flow() && f.flow().phase === 'missed', 40);
   T.step(5); out.lineMissed = f.line(); out.active = f.M.active();
   out.again = f.until(() => f.count('story:ring', (p) => p.on && p.id === 'm14') > 1, 200);
-  T.input.tap('mission'); T.step(3);
+  T.input.tap('mission'); T.step(3); f.until(() => !!f.M.active(), 3); // m14 נפתחת עם מעבר (bridge.cut): חצי שנייה של החשכה
   out.answered = (f.M.active() || {}).id;
   return out;
 });
