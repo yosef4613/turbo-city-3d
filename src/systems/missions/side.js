@@ -44,6 +44,8 @@ export function createSide(E, side, acts) {
     jobsDone: {}, // job → count
     rot: 0,
     jhint: null, // רמז שנקנה לדף: {id}
+    jmap: false, // נקנתה המפה של כל הדפים
+    jgo: null, // הדף שה-GPS מוביל אליו עכשיו
     dlv: {}, // עבודת המשלוחים (jobs/delivery.js): משימות מיוחדות לפי דרגה, מונה
     gigs: { done: [], told: [] }, // משימות הצד (jobs/gigs.js): אילו הושלמו, ועל אילו כבר הודיעו
   };
@@ -264,7 +266,7 @@ export function createSide(E, side, acts) {
     races, stunts, pages, photos,
     journal: jh.status,
     photosDone: () => S.photos.slice(), // קיר התמונות בקול טורבו (rooms/radio.js)
-    journalHint: jh.buy,
+    journalHint: jh.buy, journalMap: jh.buyMap,
     offers,
     jobUnlocked,
     makeJob,
@@ -327,7 +329,7 @@ export function createSide(E, side, acts) {
           const reward = (journalSrc.reward && journalSrc.reward.perPage) || 100;
           E.api('economy').add(reward, 'journal:' + pg.id);
           E.notify(`דף ${n} מתוך ${total} — יומן "הנשר" (עמוד ${pg.num})`, { kind: 'ok', urgent: true });
-          if (S.jhint && S.jhint.id === pg.id) { S.jhint = null; jhintSync(); }
+          jh.collected(pg.id);
           if (pg.text) E.api('ui').phoneMessage(journalSrc.author || 'יומן "הנשר"', pg.text, { app: 'journal', page: pg.num });
           if (n === pages.length && journalSrc.reward) {
             if (journalSrc.reward.all) E.api('economy').add(journalSrc.reward.all, 'journal:all');
@@ -351,6 +353,7 @@ export function createSide(E, side, acts) {
       if (!s) return;
       for (const k of Object.keys(S)) if (s[k] != null) S[k] = s[k];
       if (!s.jhint) S.jhint = null;
+      S.jmap = !!s.jmap; S.jgo = s.jgo || null;
       lockedN = null;
       jhintSync();
     },

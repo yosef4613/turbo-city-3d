@@ -1958,6 +1958,7 @@ export function createEngine(ctx, story, acts) {
     journal: () => side.journal(),
     photosDone: () => side.photosDone(),
     journalHint: () => side.journalHint(),
+    journalMap: () => side.journalMap(),
     startJob(id) {
       const def = side.defForJob(id);
       if (!def || M) return false;
