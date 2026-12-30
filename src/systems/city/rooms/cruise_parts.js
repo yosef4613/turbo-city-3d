@@ -31,8 +31,8 @@ export function band(g, x, z, r, y0, y1, mt, out = false, n = 44, a0 = 0, a1 = M
 export function panels(K, side, u0, u1, y0, y1, n, o = {}) {
   const w = (u1 - u0) / n; for (let i = 0; i < n; i++) { const p = K.wall(side, u0 + w * (i + 0.5), 0.01), a = w - 0.24, t = o.t || 0.022, mt = o.mt || C.brass; K.put([p.x, p.z, p.yaw], 0, 0, 0, (g) => { if (o.fill) g.box(0, y0, 0, a, y1 - y0, 0.015, o.fill, { ao: 1, bottom: true }); for (const s of [-1, 1]) g.box(s * a / 2, y0, -0.01, t, y1 - y0, 0.03, mt, { ao: 1 }); for (const y of [y0, y1 - t]) g.box(0, y, -0.01, a, t, 0.03, mt, { ao: 1, bottom: true }); }); }
 }
-/** מנורת קיר: זרוע פליז ושני אהילים */
-export const sconce = (K, p, y = 1.9) => K.put(p, 0, 0, 0, (g) => { g.box(0, y - 0.1, 0, 0.09, 0.34, 0.04, C.brass, { bev: 0.01, bottom: true }); for (const s of [-1, 1]) { g.rod([0, y, -0.03], [s * 0.13, y + 0.02, -0.13], 0.012, C.brass, 5); g.cyl(s * 0.13, y + 0.02, -0.13, 0.03, 0.03, 0.03, C.brass, 8); g.cyl(s * 0.13, y + 0.06, -0.13, 0.085, 0.055, 0.15, C.shade, 12); } });
+/** מנורת קיר: עלה פליז עגול, זרוע קצרה ואהיל אחד */
+export const sconce = (K, p, y = 1.9) => K.put(p, 0, 0, 0, (g) => { g.rod([0, y - 0.03, 0.02], [0, y - 0.03, -0.02], 0.085, C.brass, 16); g.ball(0, y - 0.03, -0.03, 0.05, 0.05, 0.02, C.brassD, 10, 6); g.rod([0, y - 0.03, -0.03], [0, y - 0.06, -0.12], 0.014, C.brass, 6); g.rod([0, y - 0.06, -0.12], [0, y + 0.03, -0.17], 0.014, C.brass, 6); g.cyl(0, y + 0.02, -0.17, 0.05, 0.06, 0.03, C.brass, 12); g.cyl(0, y + 0.05, -0.17, 0.12, 0.08, 0.2, C.shade, 14); });
 /** אשנב עגול: מסגרת פליז עם ברגים סביב חלון מרובע w (ממלאת את הפינות). p — מ-K.wall, y — תחתית החלון */
 export function porthole(K, p, w, y, wall = C.cream) {
   K.put(p, 0, 0, 0, (g) => {
