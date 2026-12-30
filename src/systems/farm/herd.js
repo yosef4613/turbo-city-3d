@@ -1,10 +1,12 @@
-// חיות החווה (r8-herd) — המערכת: מי יש, מה מחכה לטיפול, ומה עושים ב-F: להאכיל, להשקות, לאסוף ביצים, לחלוב, לגזוז ולהבריש.
+// חיות החווה (r8-herd) — המערכת: מי יש, מה מחכה לטיפול, ומה עושים ב-F: להאכיל, להשקות, לאסוף ביצים, לחלוב, לגזוז ולהבריש; לקנות חיות ועגלה (cards), ומה מחכה לטיפול (todo).
 // הכללים — herd_rules.js; ההתנהגות והציור — herd_sim.js; התנועות והכלים — herd_props.js; המכלאות — site_pens.js.
 // מהמשחק הקודם (074zz_animals34.js): ההרכב — 5 תרנגולות ותרנגול, סוס, 3 כבשים ו-2 עזים; כאן קצת יותר, ובתלת־ממד.
 import * as THREE from 'three';
 import { FARM as F, PENS, farmW, inFarm } from '../../shared/farm.js';
 import { createHerdSim, KIND_IDS, KINDS } from './herd_sim.js';
 import { createHerdRules, ANIMALS, GIVES, PEN_OF, PEN_IDS } from './herd_rules.js';
+import { createHerdPhoto } from './herd_photo.js';
+import { createCart, CART_PRICE } from './herd_cart.js';
 import { propGeo, POSES, LIVE, HAND } from './herd_props.js';
 import { NESTS } from './site_pens.js';
 
@@ -35,19 +37,34 @@ export function createHerd({ ctx, call, P, site, quality, fx, propMat, bag, good
   let t = 0, near = false, ready = false, W = null, dirty = true, fxT = 0;
   // הציור — מתוך renderer.render (כמו הצמחים): לפי המצלמה שמצוירת באמת, גם כשסרטון או מצב צילום מזיזים אותה אחרינו
   const base = sim.group.updateMatrixWorld.bind(sim.group);
-  sim.group.updateMatrixWorld = (force) => { const cam = near && ready && call('render', 'camera'); if (cam) { const q = quality(); sim.draw(t, cam, q === 'low' ? 0.8 : 1, (CAP[q] || 7) - (W && W.prop ? 1 : 0)); } base(force); };
+  sim.group.updateMatrixWorld = (force) => { const cam = near && ready && call('render', 'camera'); if (cam) { const q = quality(); sim.draw(t, cam, q === 'low' ? 0.8 : 1, (CAP[q] || 7) - (W && W.prop ? 1 : 0) - (cart.mesh.visible ? 1 : 0)); } base(force); };
   const isNight = () => { const h = ctx.clock.tod; return h < 6.2 || h >= 19.6; };
   const sync = () => { stop(); sim.clear(); for (const a of rules.S.list) sim.add(a.kind, { id: a.id, name: NAMES[a.kind][a.i] || '', look: a.i, seed: (a.i * 0.377 + a.kind.length * 0.131) % 1, shorn: rules.shorn(a) }); dirty = true; };
   const nameOf = (a) => NAMES[a.kind][a.i] || ANIMALS[a.kind].name;
+
+  // ---------- קנייה: חיות ועגלה, עם צילום של הדגם עצמו ----------
+  const ABOUT = { cow: 'רועה באחו ונותנת חלב', sheep: 'צמר לגיזה, והוא גדל שוב', goat: 'חלב עיזים, וקפיצות', horse: 'מושך את העגלה מהר, ואוהב הברשה', donkey: 'שקט וחזק, מושך את העגלה', hen: 'מטילה ביצים בקן', duck: 'שוחה בבריכה ובא לגרגירים' };
+  function cards(buy) {
+    const L = []; for (const k of KIND_IDS) { if (k === 'rooster') continue; const A = ANIMALS[k], n = rules.of(k).length, free = rules.room(k);
+      L.push({ item: { name: A.name, group: 'חיות לחווה', price: A.price, count: n, say: ABOUT[k], note: free ? `יש מקום לעוד ${free}` : '', state: free ? undefined : 'המכלאה מלאה', verb: free ? 'לקנות' : 'אין מקום לעוד', art: { draw: (cv) => photo.draw(k, Math.min(n, A.max - 1), cv) } },
+        run: () => { if (!rules.room(k)) { toast('המכלאה מלאה', 'warn'); return; } if (!buy(A.price, 'farm:animal')) return; const a = rules.add(k); sim.add(k, { id: a.id, name: NAMES[k][a.i] || '', look: a.i, seed: (a.i * 0.377 + k.length * 0.131) % 1 }); dirty = true; toast(`${A.name} בשם ${nameOf(a)} כבר ב${PENS[PEN_OF[k]].name === 'הלול' ? 'לול' : 'מכלאה'}`, 'ok'); ctx.emit('farm:animal', { kind: k, id: a.id }); } }); }
+    L.push({ item: { name: 'עגלה', group: 'חיות לחווה', price: CART_PRICE, say: 'רותמים סוס אחד או חמור אחד, ויוצאים לסיבוב בחווה', note: 'עומדת ליד חצר הסוסים', state: cart.C.owned ? 'כבר שלך' : undefined, verb: cart.C.owned ? 'עומדת ליד האורווה' : 'לקנות', art: { draw: (cv) => photo.draw('cart', 0, cv) } },
+      run: () => { if (cart.C.owned) return; if (!buy(CART_PRICE, 'farm:cart')) return; cart.own(true); rules.S.cart = true; toast('העגלה מחכה ליד חצר הסוסים. F לידה — לרתום', 'ok'); ctx.emit('farm:cart', { what: 'bought' }); } });
+    return L;
+  }
+  const PLACE = { hens: [12, 149.5], sheep: [31.4, 164], cows: [-34, 149], horses: [18, 169.4], ducks: [33.4, 189] }, WHAT = { eggs: 'ביצים לאסוף', milk: 'מחכות לחליבה', shear: 'מחכות לגז', food: 'האבוס כמעט ריק', water: 'המים כמעט נגמרו', brush: 'מחכים להברשה' };
+  /** לאפליקציה: [{ id, title, sub, what, x, z }] */
+  const todo = () => rules.todo().map((q) => { const [x, z] = farmW(...PLACE[q.pen]), ring = q.pen === 'hens' || q.pen === 'ducks'; return { id: q.pen + ':' + q.what, what: q.what, pen: q.pen, title: PEN_NAME[q.pen], sub: q.what === 'food' && ring ? 'מחכים לגרגירים' : (q.what === 'food' || q.what === 'water' ? '' : q.n + ' ') + WHAT[q.what], x, z }; });
 
   // ---------- מה יש ליד השחקן ----------
   function target() {
     if (!P.foot) return null; const u = P.u, v = P.v, S = rules.S.pens;
     const N = PENS.hens.nests, ne = seg(u, v, N[0] + (NESTS - 1) * 0.31, N[1], NESTS * 0.31);
     if (ne < 1.7 && rules.eggs()) return { what: 'eggs', pen: 'hens' };
+    if (cart.nearCart()) return { cart: true };
     let feed = null;
     for (const pen of PEN_IDS) {
-      const Q = PENS[pen]; if (Q.box !== undefined) continue;
+      const Q = PENS[pen];
       if (pen === 'ducks') { const d = (Math.hypot((u - Q.u) / Q.ru, (v - Q.v) / Q.rv) - 1) * 7.4; if (d < 4) feed = { what: 'food', pen }; continue; }
       const ring = pen === 'hens', f = ring ? Math.hypot(u - Q.feeder[0], v - Q.feeder[1]) - 0.4 : seg(u, v, Q.rack[0], Q.rack[1], 1.5) - 0.5, w = ring ? Math.hypot(u - Q.trough[0], v - Q.trough[1]) - 0.3 : seg(u, v, Q.trough[0], Q.trough[1], 1.6) - 0.4;
       if (f < 1.8) feed = { what: 'food', pen }; else if (w < 1.8) feed = { what: 'water', pen };
@@ -62,6 +79,7 @@ export function createHerd({ ctx, call, P, site, quality, fx, propMat, bag, good
   const byId = (id) => rules.S.list.find((a) => a.id === id) || null;
   const pct = (x) => Math.round(x * 100) + '%';
   function describe(q) {
+    if (q.cart) return cart.describe();
     if (q.what === 'eggs') { const n = rules.eggs(); return n ? { keys: ['F'], text: 'לאסוף ביצים', sub: `${n} ביצים בקנים`, act: () => start('eggs', q) } : { keys: [], text: 'הקנים ריקים', sub: 'התרנגולות עוד מטילות' }; }
     if (q.what) { const v = rules.S.pens[q.pen][q.what], food = q.what === 'food'; return v < 0.85 ? { keys: ['F'], text: (food ? 'להאכיל את ' : 'להשקות את ') + PEN_NAME[q.pen], sub: `${food ? 'אוכל' : 'מים'}: ${pct(v)} · מי שאכל ושתה נותן יותר`, act: () => start(food ? (q.pen === 'hens' || q.pen === 'ducks' ? 'grain' : 'food') : 'water', q) } : { keys: [], text: food ? 'יש להם מספיק אוכל' : 'יש להם מספיק מים', sub: `${PEN_NAME[q.pen]} · ${pct(v)}` }; }
     const a = q.animal, g = GIVES[a.kind], who = `${ANIMALS[a.kind].name}: ${nameOf(a)}`;
@@ -112,23 +130,26 @@ export function createHerd({ ctx, call, P, site, quality, fx, propMat, bag, good
   }
 
   // ---------- פריים ----------
-  const gate = (g, S, dt) => { const open = Math.hypot(me.u - g.u, me.v - g.w) < g.r + (me.foot ? 0 : 3) ? 1 : 0, v = S.stock.value(g.id); if (v !== open) S.stock.set(g.id, open > v ? Math.min(1, v + dt * 2.2) : Math.max(0, v - dt * 1.6)); };
+  const gate = (g, S, dt) => { const open = Math.hypot(me.u - g.u, me.v - g.w) < g.r + (me.foot ? 0 : 1) ? 1 : 0, v = S.stock.value(g.id); if (v !== open) S.stock.set(g.id, open > v ? Math.min(1, v + dt * 2.2) : Math.max(0, v - dt * 1.6)); };
   function levels(S) { const st = S.stock, w = W && W.on ? W : null; for (const p of ['cows', 'sheep', 'horses']) { if (!(w && w.kind === 'food' && w.q.pen === p)) st.set('hay:' + p, rules.S.pens[p].food); if (!(w && w.kind === 'water' && w.q.pen === p)) st.set('water:' + p, rules.S.pens[p].water); } if (!(w && w.kind === 'eggs')) { const n = readyHens(); for (let i = 0; i < NESTS; i++) st.set('egg:' + i, i < n ? 1 : 0); } }
   function sense() { me.u = P.u; me.v = P.v; me.foot = P.foot; me.speed = Math.abs(P.speed || 0); me.h = Math.PI - (P.heading + F.a); me.hl = 2.2; } // heading 0 = צפון (‎-v), עם השעון
   let lvT = 1;
   sync();
+  const self = { sim, rules, nameOf }, photo = createHerdPhoto({ call, geoOf: (k) => sim.geo(k), cart: () => ({ geo: cart.geo(), mat: propMat }), warn: (m) => ctx.warn(m) });
+  const cart = createCart({ ctx, call, herd: self, mat: propMat, P, site, prompt, toast, sound, photo });
   return {
-    sim, rules, target, describe, start, step, stop, sync, nameOf, busy: () => !!W, work: () => (W ? { kind: W.kind, u: W.t / W.dur, on: !!W.on } : null),
+    sim, rules, cart, photo, cards, todo, target, describe, start, step, stop, sync, nameOf, busy: () => !!W, work: () => (W ? { kind: W.kind, u: W.t / W.dur, on: !!W.on } : null),
     tick(sec) { rules.tick(sec); },
     frame(dt, cam) {
+      cart.frame(dt, near && ready, quality() === 'low' ? 130 : 200);
       near = inFarm(P.x, P.z, WAKE) || inFarm(cam.position.x, cam.position.z, WAKE); sim.wake(near, isNight()); if (!near) return;
-      t += dt; sense(); sim.step(dt, me); const S = site(); ready = !!(S && S.ready);
+      t += dt; if (cart.riding()) cart.sense(me); else sense(); sim.step(dt, me); const S = site(); ready = !!(S && S.ready);
       if (S && S.stock) { for (const g of S.stock.gates) gate(g, S, dt); if ((lvT += dt) > 0.5 || dirty) { lvT = 0; dirty = false; levels(S); for (const a of rules.S.list) if (a.kind === 'sheep' && !W) sim.setShorn(a.id, rules.shorn(a)); } }
       if (!ready) sim.group.visible = false; // בלי מכלאות אין חיות
     },
-    save: () => rules.save(), load(d) { stop(); rules.load(d); sync(); },
-    snapshot: () => ({ n: Object.fromEntries(KIND_IDS.map((k) => [k, sim.list.filter((a) => a.k === k).length])), night: sim.night, calls: sim.calls, near, work: W ? W.kind : null, pens: Object.fromEntries(PEN_IDS.map((p) => [p, [+rules.S.pens[p].food.toFixed(2), +rules.S.pens[p].water.toFixed(2)]])) }),
-    dispose() { stop(); sim.dispose(); for (const g of props.values()) g.children[0].geometry.dispose(); },
+    save: () => rules.save(), load(d) { stop(); cart.reset(); rules.load(d); cart.own(rules.S.cart); sync(); },
+    snapshot: () => ({ n: Object.fromEntries(KIND_IDS.map((k) => [k, sim.list.filter((a) => a.k === k).length])), night: sim.night, calls: sim.calls, near, work: W ? W.kind : null, cart: cart.state(), pens: Object.fromEntries(PEN_IDS.map((p) => [p, [+rules.S.pens[p].food.toFixed(2), +rules.S.pens[p].water.toFixed(2)]])) }),
+    dispose() { stop(); cart.dispose(); photo.dispose(); sim.dispose(); for (const g of props.values()) g.children[0].geometry.dispose(); },
   };
 }
 export { KINDS };

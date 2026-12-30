@@ -132,7 +132,7 @@ export function buildStock(k) {
   const part = (id, kind, o, fn) => { const a = g.count; fn(); parts.push({ id, kind, a, b: g.count, v: 1, ...o }); };
   for (const id of ['hens', 'sheep', 'horses', 'cows']) { // כנף שער: ציר בקצה אחד, סגורה = לאורך הגדר
     const Q = PENS[id], [side, m, w] = Q.gate, n = side === 'n', u = n ? m - w / 2 : Q.u0, v = n ? Q.v0 : m - w / 2, eu = n ? m + w / 2 - 0.1 : u, ev = n ? v : m + w / 2 - 0.1, y0 = HL(u, v), y1 = HL(eu, ev), c = '#d8ccb0', [x, z] = farmW(u, v);
-    part('gate:' + id, 'gate', { x, z, s: n ? -1.45 : 1.45, u: (u + eu) / 2, w: (v + ev) / 2, v: -1, r: w / 2 + 3 }, () => { for (const h of [0.22, 0.5, 0.78, 1.12]) k.beam([u, y0 + h, v], [eu, y1 + h, ev], 0.09, c); for (const f of [0.03, 0.5, 0.98]) k.box(u + (eu - u) * f, v + (ev - v) * f, y0 + (y1 - y0) * f + 0.12, 0.1, 0.1, 1.1, c); k.beam([u, y0 + 0.22, v], [eu, y1 + 1.12, ev], 0.08, c); });
+    part('gate:' + id, 'gate', { x, z, s: n ? 1.45 : -1.45, u: (u + eu) / 2, w: (v + ev) / 2, v: -1, r: w / 2 + 3 }, () => { for (const h of [0.22, 0.5, 0.78, 1.12]) k.beam([u, y0 + h, v], [eu, y1 + h, ev], 0.09, c); for (const f of [0.03, 0.5, 0.98]) k.box(u + (eu - u) * f, v + (ev - v) * f, y0 + (y1 - y0) * f + 0.12, 0.1, 0.1, 1.1, c); k.beam([u, y0 + 0.22, v], [eu, y1 + 1.12, ev], 0.08, c); });
   }
   for (const id of ['sheep', 'horses', 'cows']) {
     const [u, v] = PENS[id].rack, y = HL(u, v), [tu, tv] = PENS[id].trough, ty = HL(tu, tv);

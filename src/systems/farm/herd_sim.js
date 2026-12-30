@@ -184,7 +184,9 @@ export function createHerdSim({ ground, sound = () => {} }) {
     hold(a, how) { a.st = HELD; a.held = how; a.slot = -1; a.t = 1e9; }, free(a) { if (a.st === HELD) { a.st = STAND; a.t = 1.5 + a.f * 3; } },
     /** מילאו אוכל או מים: כולן באות (לברווזים — אל המקום שליד השחקן) */
     feast(pen, what, u, v) { if (night) return; for (const a of list) if (a.K.pen === pen && a.st !== HELD && a.st !== YOKED && !a.hide) { a.want = pen === 'ducks' ? [u, v] : what; a.st = STAND; a.t = 0.2 + a.f * 2; } },
-    region(k, x, z, r) { const s = G[k].m.boundingSphere; s.center.x = x; s.center.z = z; s.radius = r; },
+    /** חיה רתומה: התחום לסינון כולל גם אותה וגם את המכלאה */
+    follow(k, x, z) { api.home(k); const s = G[k].m.boundingSphere, dx = x - s.center.x, dz = z - s.center.z, d = Math.hypot(dx, dz) + 4; if (d > s.radius) { const r = (d + s.radius) / 2, q = (r - s.radius) / (d - 4 || 1); s.center.x += dx * q; s.center.z += dz * q; s.radius = r; } },
+    geo: (k) => G[k].m.geometry,
     home(k) { const [u0, v0, u1, v1] = AREA[KINDS[k].pen].box, [x, z] = farmW((u0 + u1) / 2, (v0 + v1) / 2), s = G[k].m.boundingSphere; s.center.set(x, 7, z); s.radius = G[k].home; },
     AREA, inShed, pond,
     dispose() { PED_CROWDS.delete(group); for (const k of KIND_IDS) if (G[k]) { G[k].m.geometry.dispose(); G[k].m.dispose(); } group.removeFromParent(); },

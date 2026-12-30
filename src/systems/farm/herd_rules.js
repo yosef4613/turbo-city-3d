@@ -19,10 +19,10 @@ export const KIND_LIST = Object.keys(ANIMALS);
 const num = (v, d = 0) => (Number.isFinite(v) ? v : d), c01 = (v) => Math.max(0, Math.min(1, v));
 
 export function createHerdRules() {
-  const S = { clock: 0, pens: {}, list: [], n: { fed: 0, watered: 0, milk: 0, wool: 0, eggs: 0, brushed: 0, rides: 0, bought: 0 } };
+  const S = { cart: false, clock: 0, pens: {}, list: [], n: { fed: 0, watered: 0, milk: 0, wool: 0, eggs: 0, brushed: 0, rides: 0, bought: 0 } };
   const mk = (kind, i, o = {}) => ({ id: kind + i, kind, i, t: 0, care: 0, brush: -1e9, ...o }); // t — שניות שעברו לתוצרת הבאה, care — כמה מהן היו עם אוכל ומים
   function reset() {
-    S.clock = 0; S.list = []; for (const k of Object.keys(S.n)) S.n[k] = 0;
+    S.clock = 0; S.cart = false; S.list = []; for (const k of Object.keys(S.n)) S.n[k] = 0;
     for (const p of PEN_IDS) S.pens[p] = { food: 0.35, water: 0.35 };
     // בביקור הראשון יש מה לעשות: ביצים בקן, פרה ושתי כבשים מוכנות
     for (const k of KIND_LIST) for (let i = 0; i < ANIMALS[k].start; i++) { const g = GIVES[k], f = k === 'hen' ? 1 : i === 0 || (k === 'sheep' && i === 1) ? 1 : 0.3 + 0.2 * i; S.list.push(mk(k, i, g ? { t: g.sec * Math.min(1, f), care: g.sec * Math.min(1, f) * 0.5 } : {})); }
@@ -57,10 +57,10 @@ export function createHerdRules() {
     const b = many((a) => (a.kind === 'horse' || a.kind === 'donkey') && !brushed(a)); if (b) L.push({ pen: 'horses', what: 'brush', n: b });
     return L;
   }
-  const save = () => ({ v: 1, clock: Math.round(S.clock), pens: Object.fromEntries(PEN_IDS.map((p) => [p, [Math.round(S.pens[p].food * 1000) / 1000, Math.round(S.pens[p].water * 1000) / 1000]])), list: S.list.map((a) => [a.kind, a.i, Math.round(a.t), Math.round(a.care), a.brush > -1e8 ? Math.round(a.brush) : null, a.cut ? 1 : 0]), n: { ...S.n } });
+  const save = () => ({ v: 1, clock: Math.round(S.clock), cart: S.cart ? 1 : 0, pens: Object.fromEntries(PEN_IDS.map((p) => [p, [Math.round(S.pens[p].food * 1000) / 1000, Math.round(S.pens[p].water * 1000) / 1000]])), list: S.list.map((a) => [a.kind, a.i, Math.round(a.t), Math.round(a.care), a.brush > -1e8 ? Math.round(a.brush) : null, a.cut ? 1 : 0]), n: { ...S.n } });
   function load(d) {
     reset(); if (!d || typeof d !== 'object' || !Array.isArray(d.list)) return; // שמירה מלפני החיות — מצב התחלתי
-    S.clock = Math.max(0, num(d.clock)); for (const k of Object.keys(S.n)) S.n[k] = Math.max(0, num(d.n && d.n[k]));
+    S.clock = Math.max(0, num(d.clock)); S.cart = !!d.cart; for (const k of Object.keys(S.n)) S.n[k] = Math.max(0, num(d.n && d.n[k]));
     for (const p of PEN_IDS) { const q = d.pens && d.pens[p]; if (Array.isArray(q)) S.pens[p] = { food: c01(num(q[0])), water: c01(num(q[1])) }; }
     const L = [], seen = new Set();
     for (const q of d.list) { if (!Array.isArray(q) || !ANIMALS[q[0]]) continue; const [k, i, t, care, br, cut] = q, g = GIVES[k], id = k + i; if (!Number.isInteger(i) || i < 0 || i >= ANIMALS[k].max || seen.has(id)) continue; seen.add(id); L.push(mk(k, i, { t: g ? Math.max(0, Math.min(g.sec, num(t))) : 0, care: g ? Math.max(0, Math.min(g.sec, num(care))) : 0, brush: Number.isFinite(br) ? br : -1e9, cut: !!cut })); }

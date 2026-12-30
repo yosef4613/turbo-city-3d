@@ -304,6 +304,7 @@ export default function create() {
     // לבדיקות: קידום הזמן של החווה, והמצב הפנימי
     site: () => (site && !site.dead ? site : null),
     herd: () => herd,
+    herdTodo: () => (herd ? herd.todo() : []), // לאפליקציה: מה מחכה לטיפול
     grow(sec = 600) { R.tick(sec); herd.tick(sec); return R.S.clock; },
     // לצילומים ולבדיקות: כל החלקות בשלב k (1–4), כל חלקה עם הגידול שלה
     debugStage(k) { const g = [0, 0.1, 0.4, 0.8, 1.01][k] || 0; for (const s of R.plots.values()) { const c = R.byId[s.crop || s.p.def]; s.op = null; s.crop = c.id; s.phase = 'growing'; s.planted = R.S.clock - c.grow * g; s.ready = s.planted + c.grow; s.rev++; } R.bump(); return k; },
@@ -334,13 +335,13 @@ export default function create() {
         const m = new THREE.Mesh(g, implMat); m.name = 'farm-implement-warm'; m.visible = false; m.receiveShadow = true; m.castShadow = true; m.userData.shadowMaxDist = 60; draw.group.add(m);
         for (const mt of [glassMat(), poolMat()]) { const gl = new THREE.Mesh(g, mt); gl.name = mt.name + '-warm'; gl.visible = false; gl.castShadow = false; gl.userData.shadow = false; gl.userData.tcShadowSet = true; draw.group.add(gl); }
       }
-      herd = createHerd({ ctx, call, P, site: () => site, quality, fx, propMat: implMat, toast, sound, prompt, good: (id) => R.item(id) || { name: id, unit: id }, bag: (id, n) => R.addBag(id, n) }); call('render', 'add', herd.sim.group);
+      herd = createHerd({ ctx, call, P, site: () => site, quality, fx, propMat: implMat, toast, sound, prompt, good: (id) => R.item(id) || { name: id, unit: id }, bag: (id, n) => R.addBag(id, n) }); call('render', 'add', herd.sim.group); draw.group.add(herd.cart.mesh);
       call('render', 'add', draw.group); // מוסתר עד שמתקרבים — אבל כבר בסצנה, כדי שהשיידרים יתקמפלו במסך הטעינה
       ctx.on('core:system-fallback', (e) => { if (e && e.id === 'render') { call('render', 'add', draw.group); call('render', 'add', herd.sim.group); if (siteOn) call('render', 'add', site.group); } });
       ctx.on('business:bought', () => applySite()); ctx.on('business:sold', () => applySite());
       ctx.on('player:enter-vehicle', () => { if (W) stopHand(); if (herd.busy()) herd.stop(); });
       ctx.on('player:exit-vehicle', () => { tool.down = false; });
-      shop = createFarmShop({ ctx, call, api, toast, markets: MARKETS, tractorAt: () => { const g = T && call('vehicles', 'get', T.vid); if (g) return { x: g.x, z: g.z }; const [x, z] = farmW(TRACTOR.u, TRACTOR.v); return { x, z }; } });
+      shop = createFarmShop({ ctx, call, api, toast, markets: MARKETS, herdCards: () => herd.cards((sum, why) => { if (money() < sum || call('economy', 'spend', sum, why) === false) { toast('אין מספיק כסף', 'warn', 'coin'); return false; } return true; }), tractorAt: () => { const g = T && call('vehicles', 'get', T.vid); if (g) return { x: g.x, z: g.z }; const [x, z] = farmW(TRACTOR.u, TRACTOR.v); return { x, z }; } });
       lastAbs = absMin();
     },
     update(dt) {
@@ -355,9 +356,10 @@ export default function create() {
       if (tick % 30 === 0) keepTractor();
       if (tick % 30 === 0 && site == null && dist < BUILD_R) { try { site = createSite(ctx); site.build(!!(ctx.sync ?? ctx.test)); } catch (e) { ctx.warn('חווה: המבנים — ' + (e && e.message)); site = { ready: false, dead: true }; } }
       if (site && site.ready && !siteOn && !site.dead) mountSite();
-      if (dist > NEAR) { if (promptOn) prompt(null); if (W) stopHand(); if (herd.busy()) herd.stop(); return; }
+      if (dist > NEAR) { if (promptOn) prompt(null); if (W) stopHand(); if (herd.busy()) herd.stop(); if (herd.cart.riding()) herd.cart.off(true); return; }
       if (dist < 3 && !R.S.visited) { R.S.visited = true; toast('חוות טורבו: חורשים, זורעים, משקים וקוצרים. הכול ב-F ליד השדה', 'info'); ctx.emit('farm:visited', {}); }
       doors(dt);
+      herd.cart.step(dt); if (herd.cart.riding()) return;
       const tr = P.vid && T && P.vid === T.vid;
       if (tr) {
         // הכלי נשאר בחווה: רחב מהנתיב (4.4 מ'), ובכביש הטבעת הכנף שלו נתפסה במעקה. מתחבר שוב כשחוזרים
