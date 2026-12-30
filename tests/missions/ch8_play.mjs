@@ -143,7 +143,7 @@ const AROUND = { 1: [[1352, -843], [1386, -842]], 2: [[1353, -846], [1334, -847]
 let wayN = 0, wayI = 0, ramT = 0;
 async function boat(n, ram) {
   if (n !== wayN) { wayN = n; wayI = 0; }
-  wayI = await ev(([n, W, i0, ram]) => { const T = window.__TC3D; let i = i0; for (let q = 0; q < 90; q++) { const d = window.__st7.debug(); if (d.mode !== 'push' || d.n !== n || !d.b) break; const S = d.S, b = d.b; let x = b.x, z = b.z; if (!ram && !d.behind.ok && !d.on) { if (i < W.length) { [x, z] = W[i]; if (Math.hypot(x - S.x, z - S.z) < 4) i++; } else { x = d.behind.x; z = d.behind.z; } } else if (!ram) i = W.length;
+  wayI = await ev(([n, W, i0, ram]) => { const T = window.__TC3D; let i = i0; for (let q = 0; q < 90; q++) { const d = window.__st7.debug(); if (d.mode !== 'push' || d.n !== n || !d.b) break; const S = d.S, b = d.b; let x = b.x, z = b.z; if (!ram && !d.behind.ok && d.on) { window.__k.set({ down: true }); T.stepOnly(50); i = 0; W.forEach((p, k) => { if (Math.hypot(p[0] - S.x, p[1] - S.z) < Math.hypot(W[i][0] - S.x, W[i][1] - S.z)) i = k; }); continue; } if (!ram && !d.behind.ok) { if (i < W.length) { [x, z] = W[i]; if (Math.hypot(x - S.x, z - S.z) < 4) i++; } else { x = d.behind.x; z = d.behind.z; } } else if (!ram) i = W.length;
     const a = Math.atan2(x - S.x, -(z - S.z)) - S.h, e = Math.atan2(Math.sin(a), Math.cos(a)); window.__k.set({ up: Math.abs(e) < 1.1 || Math.abs(S.u) < 1, right: e > 0.08, left: e < -0.08 }); T.stepOnly(2); } window.__k.set({}); return i; }, [n, AROUND[n] || [], wayI, ram]);
 }
 // טיס: מכוונים ב-A ו-D ומטילים ב-F כשהרוח תביא את הארגז לעיגול. n = -1 — מטילים רחוק בכוונה
