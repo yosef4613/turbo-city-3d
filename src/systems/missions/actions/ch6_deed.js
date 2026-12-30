@@ -1338,6 +1338,13 @@ function m27Build(k) {
       if (dist(k.pos(), q.at()) > 1.95) return { frame: 'גש אל השלדה', wheels: `גש אל גלגל ${Math.min(4, wheels + 1)}`, turbo: 'גש אל המנוע מאחור', body: 'גש אל ידית המתלה', fuel: 'גש אל פתח הדלק', start: 'גש אל דלת הנהג' }[q.id] + part;
       return hold ? hold.objective() || '' : `F — ${q.label()}`;
     },
+    // שמירה וטעינה: מה שכבר הורכב נשאר מורכב (6 שלבים; קודם חוזרים לשלדה)
+    save: () => (cur > 0 || wheels ? { cur: Math.min(cur, 5), wheels } : null),
+    restore(q) {
+      clearYard();
+      slide = 1; wheels = q.cur > 1 ? 4 : q.wheels || 0; if (q.cur > 2) turboIn = 1; if (q.cur > 3) body = 0;
+      cur = q.cur - 1; next(); draw();
+    },
     exit() { cargoClear(); if (yard && !yard.dead) { yard.after(0.2, () => { k.N.wave('yoni', true); k.N.wave('shabtai', true); }); yard.after(7, () => { k.N.wave('yoni', false); k.N.wave('shabtai', false); }); } if (vid) { M.vehicles.race_car = vid; M.touched.add(vid); } },
   };
   // הרכב שהביא את החלקים נשאר באמצע הכביש שבו השיעור מתחיל: בזמן צילום ההתנעה הוא עובר לשולי הכביש, מאחור
@@ -1518,6 +1525,17 @@ function m27Lesson(k) {
       if (!go) return 'עצור מאחורי שוקי — השיעור מתחיל';
       if (st.phase !== 'gates') return 'סיום השיעור';
       return gates[gi] ? `${missed ? 'חזור לשער שפספסת' : 'סע אחרי שוקי ועבור בשער'} · ${gi}/${gates.length}` : 'סע אל קו הסיום בכיכר';
+    },
+    // שמירה וטעינה באמצע השיעור: אותו שער, ושוקי לפניך. קודם כל השערים מההתחלה
+    save: () => (!go ? null : { gi, ps: Math.round(ps), s: Math.round(drv.progress()), said: [...said], fin: fin ? 1 : 0 }),
+    restore(q) {
+      go = true; st.phase = 'gates'; gi = Math.min(q.gi || 0, gates.length); ps = q.ps || 0; for (const x of q.said || []) said.add(x);
+      gates.forEach((g, i) => { if (i < gi) g.state = 1; });
+      i1 = 1; while (i1 < lens.length - 1 && lens[i1] < ps) i1++;
+      const s0 = clamp(q.s || 0, ps + 12, LEN - 4), b = pointAlong(path, s0); drv = createDriver(path, { speed: 17, startS: s0 });
+      if (vid) k.V.teleport(vid, { x: b.x, z: b.z, heading: b.heading });
+      if (q.fin) { fin = true; st.phase = 'finish'; k.after(1.5, () => { st.phase = 'end'; }); }
+      k.dirty();
     },
     exit() { if (!vid) return; try { k.V.setControls(vid, { brake: 1, handbrake: 1 }); } catch { /* */ } if (st.phase === 'end' && end && !end.dead) { leaveCar(k, end, vid); k.keep('shuki'); end.npcs.add('shuki'); } },
   };

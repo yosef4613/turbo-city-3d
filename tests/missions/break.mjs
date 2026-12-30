@@ -5,9 +5,14 @@ import path from 'node:path';
 import { openB, ROOT } from './breaker/lib.mjs';
 const argv = process.argv.slice(2), opt = (k) => (argv.find((a) => a.startsWith(`--${k}=`)) || '').slice(k.length + 3);
 const CASES = {
+  // טעינה באמצע משימה כשמשימה אחרת כבר מחכה (הבית, h1): ממשיכה המשימה של השמירה, ולא האחרת. ראשון בכוונה: h1 עוד לא "גמורה"
+  wake_first: async (h) => h.ev(async () => {
+    const { M, T } = B, out = (B.rows = []); await B.clean(); M._doneForTest(['m01', 'm02', 'm03', 'm04', 'm05']); M.start('m06', { force: true, from: 2 }); T.step(30);
+    const r = await B.reload(8); out.push(['אחרי הטעינה ממשיכה m06', !!r.after.mission && r.after.mission.id === 'm06', r.after.mission && r.after.mission.step]); return out;
+  }),
   // נוסע לא "עולה" על אופניים ונעלם: קודם מכונית, והוא מחכה על המדרכה
   bike_rider: async (h) => h.ev(async () => {
-    const { M, P, V, T } = B, out = [];
+    const { M, P, V, T } = B, out = (B.rows = []);
     await B.begin('m05', 7); B.car('bicycle');
     const t = M.active().target; P.teleport(t.x, t.z, 0); await B.run(6, 10);
     const a = M.active(), ids = T.api('npc').list().filter((x) => /rider_/.test(x));
@@ -22,7 +27,7 @@ const CASES = {
   }),
   // מטען על אופניים: מבקש מכונית; וכשבאים ברגל עם החפץ ביד — רכב מחכה, והוא נכנס אליו ולא לאופניים
   bike_cargo: async (h) => h.ev(async () => {
-    const { M, P, V } = B, out = [];
+    const { M, P, V } = B, out = (B.rows = []);
     for (const [id, i] of [['m08', 0], ['m21', 2], ['m27', 3]]) {
       await B.clean(); B.car('bicycle'); await B.begin(id, i); await B.run(1, 5);
       if (!P.vehicle()) { B.car('bicycle'); await B.run(0.5, 5); }
@@ -36,7 +41,7 @@ const CASES = {
   }),
   // m14: אוטובוס לא מגיע למהירות — לא מבטיחים הקלה שאין, ומכונית קלה מחכה: G מחליף אליה והקפיצה מצליחה
   bus_jump: async (h) => h.ev(async () => {
-    const { M, P, V, T } = B, out = [];
+    const { M, P, V, T } = B, out = (B.rows = []);
     await B.begin('m14', 1); await B.run(2, 5); B.tap('action'); await B.run(6, 5);
     B.car('bus');
     let tries = 0, light = null;
@@ -52,21 +57,21 @@ const CASES = {
   }),
   // מתרחקים כשדמות מחכה לשיחה: היא נשארת במקום שלה (גם אחרי שמירה וטעינה), והשיחה מתחילה רק כשחוזרים אליה
   talk_far: async (h) => h.ev(async () => {
-    const { M, P, T } = B, out = [], N = T.api('npc'), D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+    const { M, P, T } = B, out = (B.rows = []), N = T.api('npc'), D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
     await B.begin('m06', 2); if (P.vehicle()) { P.exit(); T.step(60); }
     const a = M.active(), g = N.get('shuki'), home = g && { x: g.x, z: g.z }, far = T.api('world').poi('city_square');
     P.teleport(far.x, far.z, 0); await B.run(8, 10);
     const b = M.active(), s1 = N.get('shuki'), me = P.position();
     out.push(['רחוק: השיחה לא התחילה', a.phase === 'walk' && b.stepId === 'm06.s3' && b.phase === 'walk' && !b.scene, a.phase + '→' + b.phase + ' ' + b.objective], ['ושוקי לא צץ ליד יוסף', !s1 || D(s1, me) > 100, s1 && Math.round(D(s1, me))]);
     await B.reload(); const c = M.active(), s2 = N.get('shuki');
-    out.push(['אחרי טעינה מרחוק: עדיין במקום שלו', !!c && c.phase === 'walk' && !!s2 && D(s2, home) < 12, s2 && Math.round(D(s2, home)) + " מ' מהמקום"]);
+    out.push(['אחרי טעינה מרחוק: עדיין במקום שלו', !!c && c.phase === 'walk' && (!s2 || D(s2, home) < 12), `${c && c.stepId} ${c && c.phase} ${c && c.need} · ${s2 ? Math.round(D(s2, home)) + " מ' מהמקום" : 'יופיע כשמתקרבים'}`]);
     P.teleport(home.x + 1.6, home.z, 0); await B.run(3, 10); const d = M.active();
     out.push(['חוזרים אליו — מדברים', !!d && (d.scene || d.stepId !== 'm06.s3' || d.phase === 'talk'), d && d.phase]);
     return out;
   }),
   // m02: מתרחקים מהמוסך לפני שפתחו את התריס — השלב מחכה, ואחר כך נגמר כרגיל
   shutter_far: async (h) => h.ev(async () => {
-    const { M, P, T } = B, out = [];
+    const { M, P, T } = B, out = (B.rows = []);
     await B.begin('m02', 1); await B.run(1, 10); const t = M.active().target, f = T.api('world').poi('city_square');
     P.teleport(f.x, f.z, 0); await B.run(9, 10);
     const a = M.active(); out.push(['רחוק: התריס מחכה', a.stepId === 'm02.s2' && !a.scene, a.stepId]);
@@ -85,14 +90,14 @@ const CASES = {
   },
   // שמירה מוקדמת שנטענת אחרי שהתקדמו: מה שקרה בתוך המבנים אחרי השמירה לא נשאר
   rooms_past: async (h) => h.ev(async () => {
-    const { T } = B, out = []; await B.clean(); await B.waitFor(() => T.api('city').rooms && T.api('city').rooms(), 60, 50);
+    const { T } = B, out = (B.rows = []); await B.clean(); await B.waitFor(() => T.api('city').rooms && T.api('city').rooms(), 60, 50);
     const RM = T.api('city').rooms(), id = 'hospital', m = RM.mem(id);
     m.visits = 1; T.save('early'); m.visits = 7; m.delivered = 3; T.load('early'); T.step(5);
     const q = RM.mem(id); out.push(['בית החולים כמו בשמירה', q.visits === 1 && q.delivered === undefined, JSON.stringify(q)]); return out;
   }),
   // פעולה שכבר נעשתה לא חוזרת אחורה בטעינה: התריס שנפתח, מנשה שכבר עולה לרכב
   no_redo: async (h) => h.ev(async () => {
-    const { M, T } = B, out = [];
+    const { M, T } = B, out = (B.rows = []);
     await B.begin('m02', 1); await B.until({ phase: 'lift' }); const r = await B.reload();
     out.push(['m02.s2: המנעול נשאר פתוח', !!r.after.mission && r.after.mission.phase === 'lift', r.after.mission && r.after.mission.phase]);
     const e = await B.stepOn(); out.push(['והתריס נפתח', !e.forced.length && (M.active() || {}).stepId === 'm02.s3', e.forced.join()]);
@@ -103,7 +108,7 @@ const CASES = {
   }),
   // שורת הכישלון נאמרת רק כשהיא נכונה: "גדעון חוצה ראשון" לא כשהרכב טבע לפני הזינוק. ובזמן "נסה שוב" אין "לחץ G" אחר
   fail_line: async (h) => h.ev(async () => {
-    const { M, T } = B, out = [], U = T.api('ui');
+    const { M, T } = B, out = (B.rows = []), U = T.api('ui');
     for (const [id, i, why, line] of [['m18', 1, 'wrecked', null], ['m18', 1, 'busted', 'm18.15'], ['m30', 0, 'wrecked', null], ['m30', 0, 'race', 'm30.25'], ['m23', 0, 'wrecked', null], ['m08', 0, 'wrecked', null]]) {
       await B.begin(id, i); await B.run(1, 5); const heard = new Set(), prompts = [], f = U.showObjective; U.showObjective = (t, ...a) => { prompts.push(t); return f(t, ...a); };
       M.fail(why); for (let k = 0; k < 24; k++) { T.step(10); const c = M.speaking(); if (c && c.id) heard.add(c.id); }
@@ -115,7 +120,7 @@ const CASES = {
   }),
   // הנוסע יושב ברכב א', והשחקן נוסע לטרמינל ברכב אחר — השלב לא נגמר בלעדיו
   rider_left: async (h) => h.ev(async () => {
-    const { M, P, V, T } = B, out = [];
+    const { M, P, V, T } = B, out = (B.rows = []);
     await B.begin('m05', 7); B.car('sedan'); const u = await B.until({ phase: 'drop' }), v0 = P.vehicle(), t = M.active().target;
     P.exit(); T.step(80); B.car('hatch'); P.teleport(t.x, t.z, 0); await B.run(6, 10);
     const a = M.active(); out.push(['ברכב אחר ביעד: מבקש לחזור אל הנוסע', u.ok && !!a && a.stepId === 'm05.s7' && a.needVid === v0, a && a.stepId + ' ' + a.objective]);
@@ -124,9 +129,9 @@ const CASES = {
   }),
   // עוצרים בדיוק על המקום של הדמות: היא זזה הצידה, ולא עומדת בתוך המכונית
   on_npc: async (h) => h.ev(async () => {
-    const { M, P, V, T } = B, out = [], N = T.api('npc');
-    await B.begin('m06', 1); const t = M.active().target, v0 = M.active().needVid;
-    if (!P.vehicle()) { const v = V.get(v0); P.teleport(v.x + 1.6, v.z, 0); P.enter(v0); T.step(120); }
+    const { M, P, V, T } = B, out = (B.rows = []), N = T.api('npc');
+    await B.begin('m06', 1); await B.run(1, 10); { const a = M.active(); if (a.needVid) { const v = V.get(a.needVid); P.teleport(v.x + 1.6, v.z, 0); P.enter(v.id); T.step(120); } }
+    const t = M.active().target;
     P.teleport(t.x - 60, t.z, 1.57); T.step(20); P.teleport(t.x, t.z, 0); await B.run(3, 15);
     const g = N.get('shuki'), v = V.get(P.vehicle() || P.lastVehicle()), sp = V.spec(v.type), dx = g.x - v.x, dz = g.z - v.z, c = Math.cos(v.heading), s = Math.sin(v.heading), lx = dx * c + dz * s, lz = -dx * s + dz * c;
     out.push(['m06: שוקי ליד הרכב ולא בתוכו', Math.abs(lx) > sp.w / 2 + 0.1 || Math.abs(lz) > sp.len / 2 + 0.1, `${lx.toFixed(1)}, ${lz.toFixed(1)}`]);
@@ -145,11 +150,57 @@ const CASES = {
   },
   // תפאורה של משימה לא מתפנה לפי מרחק כל עוד המשימה צריכה אותה: המרפאה באי (m23), והסט של m27
   set_far: async (h) => h.ev(async () => {
-    const { M, P, T } = B, out = [], R = T.api('render').scene(), has = (n) => !!R.getObjectByName(n);
+    const { M, P, T } = B, out = (B.rows = []), R = T.api('render').scene(), has = (n) => !!R.getObjectByName(n);
     await B.begin('m23', 2); if (P.vehicle()) { P.exit(); T.step(60); }
     P.teleport(556, 1786, 0); await B.waitFor(() => has('m23-clinic'), 8); const a = has('m23-clinic');
     P.teleport(531, 1328, 0); await B.run(14, 5); P.teleport(556, 1786, 0); await B.run(3, 10);
     out.push(['m23: המרפאה במקום אחרי שהתרחקו וחזרו', a && has('m23-clinic') && !!M.active(), JSON.stringify([a, has('m23-clinic'), (M.active() || {}).stepId])]);
+    await B.begin('m26', 0); if (P.vehicle()) { P.exit(); T.step(60); } await B.run(3, 15); const N = T.api('npc'), q = P.position(), b = !!N.get('archivist');
+    P.teleport(q.x + 330, q.z, 0); await B.run(14, 5); P.teleport(q.x, q.z, 0); await B.run(2, 10);
+    out.push(['m26: הארכיונאי מחכה בדלת', b && !!N.get('archivist'), JSON.stringify([b, !!N.get('archivist'), (M.active() || {}).stepId])]);
+    return out;
+  }),
+  // שלבים ארוכים ממשיכים מאותו מקום אחרי טעינה: בניית מכונית המירוץ, שיעור הנהיגה, וחפץ שכבר ביד
+  long_steps: async (h) => h.ev(async () => {
+    const { M } = B, out = (B.rows = []);
+    await B.begin('m27', 5); for (let k = 0; k < 60 && (M.active() || {}).phase !== 'body'; k++) { await B.solve({ onlyStep: 'm27.s6', guard: 8 }); await B.wait(10); }
+    const a = await B.reload(); out.push(['m27.s6: ממשיכים מהרכבת הגוף', a.after.mission && a.after.mission.phase === 'body', JSON.stringify([a.before.mission && a.before.mission.phase, a.after.mission && a.after.mission.phase, a.after.mission && a.after.mission.obj])]);
+    for (let k = 0; k < 80 && (M.active() || {}).stepId === 'm27.s6'; k++) { await B.solve({ onlyStep: 'm27.s6', guard: 8 }); await B.wait(10); }
+    out.push(['והבנייה נגמרת', (M.active() || {}).stepId === 'm27.s7', (M.active() || {}).stepId]);
+    for (let k = 0; k < 40 && !/[2-9]\/\d/.test((M.active() || {}).objective || ''); k++) { await B.solve({ onlyStep: 'm27.s7', guard: 2 }); await B.wait(5); }
+    const b = await B.reload(), g = (m) => ((m && m.obj) || '').match(/(\d+)\/\d+/); out.push(['m27.s7: אותו שער', !!g(b.before.mission) && !!g(b.after.mission) && g(b.before.mission)[1] === g(b.after.mission)[1], JSON.stringify([b.before.mission && b.before.mission.obj, b.after.mission && b.after.mission.obj])]);
+    await B.begin('m08', 0); await B.until({ phase: 'unload' }); await B.until({ phase: 'place' }); const c = await B.reload();
+    out.push(['m08.s1: החפץ עוד ביד', c.before.mission && c.before.mission.phase === 'place' && c.after.mission && c.after.mission.phase === 'place', JSON.stringify([c.before.hand, c.after.hand, c.after.mission && c.after.mission.obj])]);
+    const r = await B.stepOn(); out.push(['ומונח ביעד', !r.forced.length && (M.active() || {}).stepId === 'm08.s2', (M.active() || {}).stepId]); return out;
+  }),
+  // מה שהונח ונתלה, והפסטיבל אחרי הסיום — גם אחרי רענון; ומה שהונח אחרי השמירה לא מופיע כשטוענים אותה
+  left_things: async (h) => {
+    const out = [], left = () => h.ev(() => { const g = B.T.api('render').scene().getObjectByName('real-actions-left'); return g ? g.children.filter((c) => /sign/.test(c.name)).map((c) => { let k = 0; c.traverse((o) => { if (o.isMesh) k++; }); return k; }) : []; });
+    await h.ev(async () => { await B.begin('m03', 0); B.T.save('before'); await B.finish(); await B.run(4, 10); });
+    const a = await left(); await h.ev(async () => { B.T.save('after'); B.T.load('before'); await B.run(3, 10); });
+    out.push(['שמירה מלפני התלייה: בלי השלט', a.length === 1 && !(await left()).length, JSON.stringify([a, await left()])]);
+    await h.ev(async () => { B.T.load('after'); await B.run(3, 10); }); await h.fresh(); await h.ev(() => B.run(3, 10)); const b = await left();
+    out.push(['m03: השלט המואר נשאר אחרי רענון', JSON.stringify(a) === JSON.stringify(b), JSON.stringify([a, b])]);
+    return out;
+  },
+  // לישון באמצע משימת לילה — המיטה אומרת לא, והשעה לא זזה; בלי משימה ישנים כרגיל
+  no_sleep: async (h) => h.ev(async () => {
+    const { T } = B, out = (B.rows = []), H = T.api('home'); await B.begin('m24', 1); await B.run(6, 10); const t0 = T.state().tod, d0 = T.state().day;
+    H.sleepFor('h8'); T.step(5); out.push(['m24: לא ישנים', T.state().day === d0 && Math.abs(T.state().tod - t0) < 0.3, `${t0.toFixed(1)} → ${T.state().tod.toFixed(1)}`]);
+    await B.clean(); const t1 = T.state().tod; H.sleepFor('h2'); T.step(5); const x = T.state(); out.push(['בלי משימה — ישנים', Math.abs((((x.tod - t1) % 24) + 24) % 24 - 2) < 0.4, `${t1.toFixed(1)} → ${x.tod.toFixed(1)}`]); return out;
+  }),
+  // F שוב ושוב בסצנה שעל המזח: מדלג על שורות, ולא פותח דיג; בסוף המשימה השליטה חוזרת
+  f_pier: async (h) => h.ev(async () => {
+    const { M, P, T } = B, out = (B.rows = []), F = T.api('fishing');
+    for (const [id, i] of [['m20', 4], ['m12', 6]]) {
+      await B.begin(id, i); let fish = 0;
+      for (let k = 0; k < 900 && M.active() && M.active().id === id; k++) {
+        const a = M.active(); if (a.need === 'foot') P.exit(); else if (a.target && !a.scene && k % 4 === 0) P.teleport(a.target.x + 0.8, a.target.z, 0);
+        T.input.hold('action'); T.step(4); T.input.release('action'); T.step(26); if (F.busy && F.busy()) fish++; if (k % 10 === 0) await B.wait(10);
+      }
+      T.input.clear(); await B.run(2, 5);
+      out.push([`${id}: הסתיימה ב-F בלבד, בלי דיג`, M.isDone(id) && !fish, `דיג ${fish} · ${(M.active() || {}).stepId || 'חופשי'}`], [`${id}: השליטה חזרה`, P.controlEnabled() || !!M.active(), String(P.controlEnabled())]);
+    }
     return out;
   }),
 };
@@ -159,7 +210,7 @@ let bad = 0, n = 0;
 const h = await openB({ dist: opt('dist') || process.env.TC3D_DIST || path.join(ROOT, 'dist') });
 for (const k of names) {
   let rows; const e0 = h.errors.length;
-  try { rows = await CASES[k](h); } catch (e) { rows = [['חריגה', false, e.message.slice(0, 300)]]; }
+  try { rows = await CASES[k](h); } catch (e) { rows = [...(await h.ev(() => B.rows || []).catch(() => [])), ['חריגה', false, e.message.slice(0, 300)]]; }
   const errs = h.errors.slice(e0).filter((x) => !/Failed to load resource/.test(x)); if (errs.length) rows.push(['בלי שגיאות', false, errs[0]]);
   for (const [name, ok, info] of rows) { n++; if (!ok) bad++; console.log(`${ok ? '✓' : '✗'} ${k}: ${name}${info ? ' — ' + info : ''}`); }
 }

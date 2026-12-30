@@ -153,12 +153,35 @@ function leftTick(dt) {
   let pp = null;
   try { pp = LEFT.E.pos(); } catch { pp = null; }
   LEFT.list = LEFT.list.filter((p) => {
+    // השלט שתלו והדליקו (m03) — נשאר בקניון לתמיד, ומצויר רק מקרוב
+    if (p.litK > 0 && p.kind === 'sign') { p.group.visible = !pp || Math.hypot(p.group.position.x - pp.x, p.group.position.z - pp.z) < 160; return true; }
     p.leftAt += step;
     const far = pp && Math.hypot(p.group.position.x - pp.x, p.group.position.z - pp.z) > (p.leaveR || 300);
     if (far || p.leftAt > 600) { p.dispose(); return false; }
     return true;
   });
-  if (!LEFT.list.length) { removeFx(LEFT.fx); const R = LEFT.E.api('render'); if (R && R.remove) R.remove(LEFT.root); LEFT.root.removeFromParent(); LEFT.root = null; LEFT.fx = null; }
+  if (!LEFT.list.length) leftClose();
+}
+function leftClose() { if (!LEFT.root) return; removeFx(LEFT.fx); const R = LEFT.E.api('render'); if (R && R.remove) R.remove(LEFT.root); LEFT.root.removeFromParent(); LEFT.root = null; LEFT.fx = null; }
+// שמירה וטעינה של מה שהונח (engine.js): אחרי רענון השלט ושקי החול עדיין שם, ומה שהונח אחרי השמירה — לא
+const LEFT_MAX = 24;
+export function leftSave() {
+  return LEFT.list.slice(-LEFT_MAX).filter((p) => p.made && !(p.leaveR < 100) /* כבלים ושקעים — רק לרגע */).map((p) => { const g = p.group; return { k: p.made.kind, o: p.made.opts, p: [g.position.x, g.position.y, g.position.z].map((v) => Math.round(v * 100) / 100), r: [g.rotation.x, g.rotation.y, g.rotation.z].map((v) => Math.round(v * 1000) / 1000), at: Math.round(p.leftAt || 0), lit: p.litK > 0 ? 1 : 0, open: p.openK || 0, far: p.leaveR }; });
+}
+export function leftLoad(E, list) {
+  for (const p of LEFT.list) p.dispose();
+  LEFT.list = []; leftClose();
+  for (const q of Array.isArray(list) ? list.slice(0, LEFT_MAX) : []) {
+    if (!q || typeof q.k !== 'string' || !Array.isArray(q.p) || !q.p.every(Number.isFinite)) continue;
+    try {
+      const p = makeProp(q.k, q.o || {});
+      p.group.position.set(...q.p); p.group.rotation.set(...(Array.isArray(q.r) ? q.r : [0, 0, 0]));
+      if (q.open && p.open) p.open(q.open);
+      if (q.lit && p.light) p.light(1);
+      if (q.far) p.leaveR = q.far;
+      keepLeft(E, null, [p]); p.leftAt = q.at || 0;
+    } catch (err) { console.warn('[missions] חפץ שהונח לא נבנה שוב:', q.k, err && err.message); }
+  }
 }
 export function realEnd() {
   const c = CUR;
