@@ -452,6 +452,7 @@ export function createHouse8(env) {
       // כיסא ליד שולחן — יושבים במקום, מול השולחן; ספה/כורסה — על המושב, עם הגב למשענת
       const yaw = a.chair ? toItem : FACE_YAW[a.face] ?? toItem + Math.PI;
       seat = a.chair ? { x: a.x, z: a.z, yaw } : { x: a.cx + Math.sin(yaw) * 0.08, z: a.cz - Math.cos(yaw) * 0.08, yaw };
+      if (!a.chair) { seat = life.freeSeat(a, seat); if (!seat) { say('המקום תפוס. האורח יושב כאן', 'home', 2000); return; } }
       walker.st.yaw = yaw;
     } else walker.st.yaw = toItem;
     walker.st.speed = 0;
@@ -511,6 +512,7 @@ export function createHouse8(env) {
 
   function updateInside(dt, input) {
     if (view) view.step(); // C — מאחור ↔ גוף ראשון
+    life.always(dt); if (leaf && doorOut) leaf.set(Math.max(doorOut.amount, life.door()), true); // אורחים: הדלת נפתחת להם
     const fwd = (input.down('up') ? 1 : 0) - (input.down('down') ? 1 : 0);
     const turnKeys = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
     if (doing) {
@@ -527,7 +529,6 @@ export function createHouse8(env) {
     poseIn.x = st.x; poseIn.z = st.z; poseIn.y = st.h;
     doorOut.step(dt, poseIn);
     if (!inside || leaving) return;
-    if (leaf) leaf.set(doorOut.amount, true);
     // המדרגות ופריט עם פעולה — הקרוב
     let best = null, bd = 1e9;
     const sn = walker.stairsNear(1.3);
@@ -537,6 +538,7 @@ export function createHouse8(env) {
       const d = Math.hypot(st.x - a.x, st.z - a.z);
       if (d < 0.75 && d < bd) { const label = life.label(a); if (label) { best = { ...a, label, keys: [AK()] }; bd = d; } }
     }
+    { const q = life.near(); if (q && q.d < bd) { best = { ...q, keys: [AK()] }; bd = q.d; } } // אורח, דפיקה בדלת, טלפון
     const key = best ? best.act + ':' + (best.k || '') + ':' + best.label : '';
     if (key !== actKey) { actKey = key; hint(best ? { keys: best.keys, text: best.label, sub: best.act === 'sleep' ? 'והמשחק נשמר' : '' } : null); }
     actNow = best;

@@ -7,6 +7,7 @@ import { createPantry, RECIPES, recipe, dishName, ING, ING_ART, FARM } from '../
 import { createCam8 } from '../house8/cam8.js';
 import { createRoom, shabbatStage, boardX } from './room.js';
 import { findPath, follow } from './nav.js';
+import { createGuests } from './guests.js';
 import * as D from './dishes.js';
 import * as PS from './poses.js';
 
@@ -30,7 +31,7 @@ export function createHomeLife({ ctx, call, api, say, hint }) {
   let held = null;   // המנה שבידיים: { what, good, d }
   let hot = null;    // הסיר שעל האש: { g, brewA, brewB, puffs, ring, on }
   let eaten = null;  // הצלחת שעל השולחן
-  let hintNow = '', aside = null; // aside — צעד הצידה מהמקרר, שיראו מה יש בו
+  let calling = '', hintNow = '', aside = null; // aside — צעד הצידה מהמקרר, שיראו מה יש בו
   const sfx = (id, v = 0.5) => { const A = api('audio'); try { if (A && A.play) A.play(id, { volume: v }); } catch { /* */ } };
   const tip = (o) => { const k = o ? o.text + (o.sub || '') : ''; if (k !== hintNow) { hintNow = k; hint(o); } };
   const world = (x, y, z) => { const w = env.toW(x, z); return [w.x, env.Y0 + y, w.z]; };
@@ -253,16 +254,29 @@ export function createHomeLife({ ctx, call, api, say, hint }) {
   ctx.on('mall:bought', (e) => e && pantry.bought(e.item, e.shop)); ctx.on('inside:bought', (e) => e && pantry.bought(e.item, e.shop)); ctx.on('terminal:bought', (e) => e && pantry.bought(e.item, e.shop));
   ctx.on('mall:ate', (e) => e && pantry.ate(e.item, e.shop)); ctx.on('inside:ate', (e) => e && pantry.ate(e.item, e.shop));
 
+  // ---------- אורחים, ולוח הבית שבמבואה ----------
+  const guests = createGuests({ ctx, call, api, say, sfx, nowH, clock, pantry, F, tip: (o) => tip(o), world: (...a) => world(...a), shot: (...a) => shot(...a), unshot });
+  function panel() {
+    const L = guests.friends();
+    open('לוח הבית', [
+      { item: { name: 'להזמין חבר', note: L.length ? 'הוא יבוא תוך רגע' : 'עוד אין את מי. הסיפור יכיר לך חברים', verb: 'להזמין', art: { kind: 'chair' }, no: L.length ? '' : 'עוד אין את מי להזמין' }, run: L.length ? () => inviteMenu() : null },
+      { item: { name: 'לשדרג את הבית', note: 'גודל, מוסך ועיצוב', verb: 'לפתוח', art: { kind: 'store' } }, run: () => call('ui', 'openPhone', 'house') },
+    ]);
+  }
+  function inviteMenu() {
+    open('את מי מזמינים?', guests.friends().map((w) => ({ item: { name: guests.name(w), note: guests.hasStory(w) ? 'יש לו מה לספר' : 'סתם לשבת יחד', verb: 'להזמין', art: { kind: null, none: true } }, run: () => { if (guests.invite(w)) say(`${guests.name(w)} בדרך אליך`, 'home', 2400); else say('עכשיו אי אפשר. אולי עוד מעט', 'home', 2400); } })));
+  }
+
   let fuelT = 0;
   const life = {
     pantry, onChoice,
     /** e: { group, toW(x, z), Y0, passTime(minutes) } */
-    enter(i, w, v, e) { I = i; W = w; V = v; env = e; cam = createCam8(I); room = createRoom(I, e.group); const t = clock(); room.setStage(shabbatStage(t.day, t.tod)); stageT = 0; },
+    enter(i, w, v, e) { I = i; W = w; V = v; env = e; cam = createCam8(I); room = createRoom(I, e.group); const t = clock(); room.setStage(shabbatStage(t.day, t.tod)); stageT = 0; guests.enter(I, W, room); },
     leave() {
       if (menu) { const m = menu; menu = null; call('ui', 'closeChoice', m.id); }
       if (busy) { const b = busy; busy = null; b.stop(); }
       if (held) stash(false);
-      clearHot(); clearPlate(); if (room) room.dispose(); room = null; I = W = V = env = cam = null; hintNow = '';
+      guests.leave(); if (calling) { calling = ''; call('ui', 'promptLow', null); } clearHot(); clearPlate(); if (room) room.dispose(); room = null; I = W = V = env = cam = null; hintNow = '';
     },
     busy: () => !!busy, holding: () => (held ? held.what : null),
     /** מה מותר לעשות ליד הרהיט עכשיו, ומה כתוב: null — לא מציעים */
@@ -274,25 +288,45 @@ export function createHomeLife({ ctx, call, api, say, hint }) {
     },
     act(a) {
       if (!room || busy) return false;
+      const x = a.life;
+      if (x) {
+        hint(null);
+        if (x.act === 'open') busy = guests.greet(); else if (x.act === 'talk') busy = guests.talk(x.g); else if (x.act === 'phone') busy = guests.answer();
+        else if (x.act === 'serve') { const h = held; busy = wait(1.2, 0.5, () => { letGo(); guests.serve(x.g, h); }, null); }
+        return true;
+      }
+      if (a.act === 'house') { panel(); return true; }
       if (a.act === 'cook' && room.stove) { W.st.yaw = Math.atan2(a.cx - a.x, -(a.cz - a.z)); cookMenu(); return true; }
       if (a.act === 'fridge') { fridge(a); return true; }
       if (a.act === 'eat' || (held && a.act === 'sit')) { table(a); return true; }
       return false;
     },
+    /** מה עוד אפשר לעשות כאן, חוץ מהרהיטים: { life, label, d } | null */
+    near() { if (!room || busy) return null; const x = guests.near(!!held); return x ? { act: 'life', life: x, label: x.label, k: x.act, d: x.d } : null; },
+    door: () => guests.door(),
+    /** המקום הפנוי בספה או בכורסה: seat מוזז לצד הפנוי, או null כשהכול תפוס */
+    freeSeat(a, seat) {
+      const s = room && room.spots.find((o) => o.k === a.k && o.f === a.f && Math.hypot(o.x - a.cx, o.z - a.cz) < 0.05); if (!s || a.f || !guests.usedSeat(seat.x, seat.z)) return seat;
+      for (const u of s.k === 'arm' ? [] : [-0.25, 0.25]) { const x = seat.x + Math.cos(s.ry) * s.w * u, z = seat.z - Math.sin(s.ry) * s.w * u; if (!guests.usedSeat(x, z)) return { ...seat, x, z }; }
+      return null;
+    },
+    /** בפנים, תמיד — גם כשיוסף יושב או ישן */
+    always(dt) { if (room) { guests.step(dt, !!busy || !!menu); const c = guests.call(); if (c !== calling) { calling = c; call('ui', 'promptLow', c ? { keys: [], text: c, small: true } : null); if (c) say(c, 'home', 4000); } } },
     /** בפנים, בכל צעד. true — יוסף עסוק, וההולך לא מקשיב למקשים */
     step(dt, input) {
       if (!room) return false;
       if ((stageT -= dt) <= 0) { stageT = 1; const t = clock(), s = shabbatStage(t.day, t.tod); if (!busy && room.setStage(s) && s === 'lit') say('הנרות דולקים והשולחן ערוך', 'home', 3200); }
-      if (busy) { if (busy.step(dt, input)) { busy = null; hintNow = ''; hint(null); } return true; }
+      if (busy) { if (busy.step(dt, input)) { if (busy.end) busy.end(); busy = null; hintNow = ''; hint(null); } return true; }
       return !!menu;
     },
     /** בכל מקום */
     tick(dt) { if ((fuelT -= dt) <= 0) { fuelT = 0.5; fuel(); } },
     frame(dt, w, show) { T += dt; if (!room) return; if (busy) busy.frame(dt, w); hotFrame(dt); room.show(show); room.frame(dt, T, call('render', 'camera')); },
-    save: () => pantry.save(), load(s) { pantry.load(s); was = -1; fuel(); },
-    info: () => ({ meshes: D.aliveNow(), pantry: { ing: Object.fromEntries(Object.keys(ING).map((k) => [k, pantry.count(k)])), ready: pantry.ready(), dishes: pantry.dishes(), fed: pantry.fed(), cooked: pantry.cooked() }, busy: busy ? { kind: busy.kind, id: busy.id || busy.what || null } : null, holding: held ? held.what : null, menu: menu ? menu.cards.map((c) => c.item.name) : null, menuId: menu ? menu.id : null, room: room ? room.info() : null, prep: room && room.prep ? 1 : 0 }),
+    save: () => ({ pantry: pantry.save(), guests: guests.save() }), load(s) { const q = s && typeof s === 'object' ? s : {}; pantry.load(q.pantry); guests.load(q.guests); was = -1; fuel(); },
+    info: () => ({ meshes: D.aliveNow(), pantry: { ing: Object.fromEntries(Object.keys(ING).map((k) => [k, pantry.count(k)])), ready: pantry.ready(), dishes: pantry.dishes(), fed: pantry.fed(), cooked: pantry.cooked() }, busy: busy ? { kind: busy.kind, id: busy.id || busy.what || null } : null, holding: held ? held.what : null, menu: menu ? menu.cards.map((c) => c.item.name) : null, menuId: menu ? menu.id : null, room: room ? room.info() : null, guests: guests.info(), prep: room && room.prep ? 1 : 0 }),
     // לבדיקות ולצילומים
     spot: (k) => (room ? room.spots.find((s) => s.k.startsWith(k)) || null : null),
+    guests, panel: () => panel(),
     cook: (id) => (room && !busy ? cook(id) : false),
   };
   return life;

@@ -177,7 +177,7 @@ export default function create() {
       goToAction: (k) => (house8 ? house8.goToAction(k) : null),
       doing: () => (house8 ? house8.doing() : null),
       lifeSpot: (k) => { const s = house8 && house8.life.spot(k); return s ? { ...house8.toWorld(s.x, s.z), y: house8.Y0() + s.y + s.h } : null; },
-      life: () => (house8 ? house8.life.info() : null), pantry: () => (house8 ? house8.life.pantry : null), cook: (id) => (house8 ? house8.life.cook(id) : false), // המטבח (home/life)
+      life: () => (house8 ? house8.life.info() : null), pantry: () => (house8 ? house8.life.pantry : null), guests: () => (house8 ? house8.life.guests : null), cook: (id) => (house8 ? house8.life.cook(id) : false), // המטבח (home/life)
       stairsTest: (f) => (house8 ? house8.stairsTest(f) : false),
       // ההולך בפנים (בית השחקן): מצב בעולם (קומה, מיקום, גובה, כיוון, "מטפס במדרגות") ו-free(X, Z, f) — לחסימה. null בחוץ / בבית השכן
       walker: () => (house8 ? house8.walker() : null),
