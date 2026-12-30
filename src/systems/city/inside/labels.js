@@ -74,11 +74,14 @@ export function createLabels(W = 1024, H = 1024, early = null) {
       const g = cv.getContext('2d'); g.fillStyle = '#23262b'; g.fillRect(0, 0, W, H); yield;
       const paint = (g, c, x, y) => { g.save(); g.beginPath(); g.rect(x, y, c.w, c.h); g.clip(); g.clearRect(x, y, c.w, c.h); g.translate(x, y); try { c.draw(g, c.w, c.h); } catch (e) { console.warn('[inside] שלט ' + c.name + ': ' + e.message); } g.restore(); };
       const late = early && S && !S.sync && S.after && S.patch ? cells.filter((c) => !early.test(c.name)) : [];
-      for (const c of cells) if (!late.includes(c)) { paint(g, c, c.x, c.y); yield; }
+      // (r7-fast) לוגו כבד מצויר ב-Worker: מעבר ראשון שולח אותו, ואחרי שהוא מוכן התא מצויר שוב
+      const two = S && !S.sync && BR && BR.deferLogos;
+      function* put(g, c, x, y) { const w = two ? BR.deferLogos(() => paint(g, c, x, y)) : (paint(g, c, x, y), null); if (w) { yield w; BR.readyLogos(() => paint(g, c, x, y)); } yield; }
+      for (const c of cells) if (!late.includes(c)) yield* put(g, c, c.x, c.y);
       until = late.length ? Math.max(0, ...cells.filter((c) => !late.includes(c)).map((c) => c.y + c.h)) : Infinity; // עד איזו שורה צריך להעלות עכשיו
       if (late.length) S.after(function* () {
         for (let i = 0; i < late.length; i++) {
-          const c = late[i], q = document.createElement('canvas'); q.width = c.w; q.height = c.h; paint(q.getContext('2d'), c, 0, 0); yield;
+          const c = late[i], q = document.createElement('canvas'); q.width = c.w; q.height = c.h; yield* put(q.getContext('2d'), c, 0, 0);
           if (!tex) return; g.drawImage(q, c.x, c.y); S.patch(tex, q, c.x, c.y, i === late.length - 1); yield;
         }
       });

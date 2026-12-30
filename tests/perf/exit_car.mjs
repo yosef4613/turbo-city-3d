@@ -49,8 +49,29 @@ const spot = (n) => page.evaluate((n) => {
   const r = (T.api('city').nearestRoad || (() => null))(d.x, d.z); return { x: d.x, z: d.z, r };
 }, n);
 const SKIP = /^(\(root|tick@|now@|runFrame|frame@game|lm\.|stepOnce|WebGLRenderer|render(er\.|Object|Scene)|osc@|create[A-Z]\w+@:0)/;
+// מה רץ בחוט הראשי בפריים אחד, לפי הפרופיל
+function inFrame(prof, base, t, d) {
+    const nodes = new Map(prof.nodes.map((x) => [x.id, x])), par = new Map(); for (const x of prof.nodes) for (const c of x.children || []) par.set(c, x.id);
+    const nm = (id) => { const c = nodes.get(id).callFrame; return `${c.functionName || '(anon)'}@${(c.url || '').split('/').pop().replace(/-[\w-]{8}\.js.*$/, '')}:${c.lineNumber + 1}`; };
+    let q = prof.startTime; const tot = new Map(), self = new Map(), a = base + t * 1000, z = a + d * 1000;
+    for (let k = 0; k < prof.samples.length; k++) { q += prof.timeDeltas[k]; if (q < a || q > z) continue; const dt = (prof.timeDeltas[k + 1] || 0) / 1000; let id = prof.samples[k]; self.set(nm(id), (self.get(nm(id)) || 0) + dt); const seen = new Set(); while (id) { const w = nm(id); if (!seen.has(w)) { seen.add(w); tot.set(w, (tot.get(w) || 0) + dt); } id = par.get(id); } }
+    const f = (m, c) => [...m].sort((x, y) => y[1] - x[1]).filter(([k, v]) => v > 2 && !SKIP.test(k)).slice(0, c).map(([k, v]) => `${v.toFixed(0)} ${k}`).join(' · ');
+    console.log(`      כולל: ${f(tot, 26)}\n      עצמי: ${f(self, 10)}`);
+}
+// --walk bakery,cafe — הליכה בעיר: עומדים 39 מ' מול הדלת 6 שנ', הולכים אליה (W) ועומדים מולה, ואז 40 מ' לאורך המדרכה
+const WALK = arg('--walk', '').split(',').filter(Boolean);
+for (const br of WALK) {
+  const w = await page.evaluate(async (br) => { const T = window.__TC3D, P = T.api('player'), D = T.api('city').inside().doors(), s = D.find((q) => q.brand === br) || D[Number(br) || 0]; if (P.mode() === 'drive') P.exit(); P.teleport(s.x + s.nx * 39, s.z + s.nz * 39, Math.atan2(-s.nx, s.nz)); return { x: s.x, z: s.z, brand: s.brand }; }, br);
+  await page.waitForTimeout(6000);
+  await page.evaluate(() => { window.__X.fr.length = 0; window.__X.gl.length = 0; window.__tw = performance.now(); window.__TC3D.input.hold('up'); });
+  if (PROF) await cdp.send('Profiler.start');
+  await page.waitForTimeout(15000);
+  const r = await page.evaluate(() => { const T = window.__TC3D, p = T.api('player').position(); T.input.clear(); return { fr: window.__X.fr.filter((f) => f[1] > 80).map((f) => [Math.round(f[0] - window.__tw), Math.round(f[1])]), tw: window.__tw, n: window.__X.fr.length, mx: Math.max(...window.__X.fr.map((f) => f[1])), p: [p.x, p.z], pg: T.api('render').renderer().info.programs.length, first: window.__FD ? window.__FD.take(window.__tw).filter((e) => e.kind !== 'מצב').map((e) => `${Math.round(e.t - window.__tw)}:${e.prog}`) : [] }; });
+  console.log(`הליכה אל ${w.brand}: נשארו ${Math.hypot(r.p[0] - w.x, r.p[1] - w.z).toFixed(0)} מ' · ${r.n} פריימים · מרבי ${r.mx.toFixed(0)} · מעל 80: ${JSON.stringify(r.fr)} · ציורים ראשונים: ${r.first.join(' ') || 'אין'}`);
+  if (PROF) { const pr = (await cdp.send('Profiler.stop')).profile, base = (await cdp.send('Performance.getMetrics')).metrics.find((x) => x.name === 'NavigationStart').value * 1e6; for (const [t, d] of r.fr.sort((a, c) => c[1] - a[1]).slice(0, 5)) { console.log(`   @${t}: ${d} מ"ש`); inFrame(pr, base, t + r.tw, d); } }
+}
 let worst = 0;
-for (const n of AT) for (let i = 0; i < REP; i++) {
+for (const n of WALK.length ? [] : AT) for (let i = 0; i < REP; i++) {
   const s = await spot(n);
   // רכב של השחקן, 60 מ' מהדלת על הכביש: נוסע קצת, עומד 2 שנ' (הנהג ברכב), ואז ליד הבית
   await page.evaluate(([s]) => {
@@ -78,12 +99,7 @@ for (const n of AT) for (let i = 0; i < REP; i++) {
     const g = e.gl.filter((x) => x[0] >= t && x[0] <= t + d), by = {}; for (const [, ms, k, by2] of g) { const q = by[k] || (by[k] = [0, 0, 0]); q[0]++; q[1] += ms; q[2] += by2; }
     console.log(`   @${(t - b.t).toFixed(0)}: ${d.toFixed(0)} מ"ש  GL: ${Object.entries(by).map(([k, v]) => `${k}×${v[0]} ${v[1].toFixed(0)}ms ${(v[2] / 1e6).toFixed(1)}MB`).join(' · ') || '-'}`);
     if (!prof) continue;
-    const nodes = new Map(prof.nodes.map((x) => [x.id, x])), par = new Map(); for (const x of prof.nodes) for (const c of x.children || []) par.set(c, x.id);
-    const nm = (id) => { const c = nodes.get(id).callFrame; return `${c.functionName || '(anon)'}@${(c.url || '').split('/').pop().replace(/-[\w-]{8}\.js.*$/, '')}:${c.lineNumber + 1}`; };
-    let q = prof.startTime; const tot = new Map(), self = new Map(), a = base + t * 1000, z = a + d * 1000;
-    for (let k = 0; k < prof.samples.length; k++) { q += prof.timeDeltas[k]; if (q < a || q > z) continue; const dt = (prof.timeDeltas[k + 1] || 0) / 1000; let id = prof.samples[k]; self.set(nm(id), (self.get(nm(id)) || 0) + dt); const seen = new Set(); while (id) { const w = nm(id); if (!seen.has(w)) { seen.add(w); tot.set(w, (tot.get(w) || 0) + dt); } id = par.get(id); } }
-    const f = (m, c) => [...m].sort((x, y) => y[1] - x[1]).filter(([k, v]) => v > 2 && !SKIP.test(k)).slice(0, c).map(([k, v]) => `${v.toFixed(0)} ${k}`).join(' · ');
-    console.log(`      כולל: ${f(tot, 26)}\n      עצמי: ${f(self, 10)}`);
+    inFrame(prof, base, t, d);
   }
 }
 if (TR) {
