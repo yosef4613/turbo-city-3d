@@ -7,7 +7,7 @@
 // הכול באותה גאומטריה של האריח (env.geo), בלי קריאות ציור. קופסת ההתנגשות נשארה בדיוק כמו שהייתה: כל בליטה מחוץ לקו
 // הבניין היא עד 1.5 מ' מהקיר או מעל 3 מ' מהקרקע, והגגונים מתקצרים לבד לפני הכביש (reach).
 import * as THREE from 'three';
-import { Geo, col, mixCol, hash1, rngOf } from './geo.js';
+import { Geo, col, mixCol, hash1, rngOf, onRoad } from './geo.js';
 import { drain } from '../../shared/slice.js';
 import { SignBoard } from './signs.js';
 import { PullSet, partOf } from './pull.js';
@@ -136,6 +136,12 @@ export function* buildLandmarksSteps(world, env) {
   function reach(F, s0, s1, want) {
     for (let d = want; d > 1.5; d -= 0.5) if ([s0, (s0 + s1) / 2, s1].every((s) => { const p = F.P(s, d), r = env.roadDist(p[0], p[1]); return !r || r.dist > 0.4; })) return d;
     return Math.min(want, 1.4);
+  }
+  // (r7-roads) כמה מטרים מהקיר אפשר להעמיד עמוד (at(d) → [x, z]) בלי להגיע אל הכביש: עד want, ולא פחות מ-lo
+  function clear(at, want, min = 0.6, lo = 0.35) {
+    let d = want;
+    while (d > lo && onRoad(env, ...at(d), min)) d -= 0.25;
+    return Math.max(lo, d);
   }
   // לוח שטוח במקביל לקיר (2 משולשים)
   function pane(F, s0, s1, d, y0, y1, colr, par, bays = 1) { wall(F.g, F.P(s0, d), F.P(s1, d), y0, y1, 0, y1 - y0, bays, col(colr), par); }
@@ -285,8 +291,9 @@ export function* buildLandmarksSteps(world, env) {
     const r = info.ring, i = info.streetWall, a = r[i], c = r[(i + 1) % r.length];
     const L = edgeLen(a, c), ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
     for (let k = 0; k < 5; k++) {
-      const t = 0.1 + k * 0.2;
-      const x = a[0] + (c[0] - a[0]) * t + uz * 7, z = a[1] + (c[1] - a[1]) * t - ux * 7;
+      const t = [0.05, 0.17, 0.29, 0.77, 0.93][k]; // (r7-roads) לא מול הדלת שבאמצע
+      const at = (d) => [a[0] + (c[0] - a[0]) * t + uz * d, a[1] + (c[1] - a[1]) * t - ux * d];
+      const [x, z] = at(clear(at, 7)); // (r7-roads) על המדרכה — קודם 7 מ' מהקיר, באמצע הנתיב
       const y = env.H(x, z);
       info.g.cyl(x, y, z, 0.07, 0.05, 9, 6, col('#D8DCDF'), [K.PLAIN, 0, 3, 0]);
       info.g.box(x + ux * 0.6, y + 7.2, z + uz * 0.6, 1.2, 0.05, 1.8, Math.atan2(uz, ux), col(k % 2 ? '#C8312B' : '#F1F1EE'), [K.PLAIN, 0, 3, 0]);
@@ -445,7 +452,7 @@ export function* buildLandmarksSteps(world, env) {
     const L = edgeLen(a, c), ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
     for (let s = 6; s < L - 4; s += 12) {
       if (Math.abs(s - L / 2) < 4) continue; // מול הדלת הראשית — פנוי (אחרת העמוד מסתיר את השחקן כשהוא נכנס)
-      const x = a[0] + ux * s + uz * 3.6, z = a[1] + uz * s - ux * 3.6;
+      const at = (d) => [a[0] + ux * s + uz * d, a[1] + uz * s - ux * d], [x, z] = at(clear(at, 3.6, 1.1, 0.5));
       info.g.cyl(x, info.y0, z, 0.45, 0.45, yR - info.y0, 10, col('#F1F1EE'), [K.PLAIN, 0, 3, 0]);
     }
     const tex = tt('נמל התעופה טורבו סיטי', { w: 2048, h: 192, bg: '#0a141d', fg: '#F3F7FA', size: 120 });
@@ -673,8 +680,10 @@ export function* buildLandmarksSteps(world, env) {
     if (isHall) {
       // עמודים, כרכוב ומדרגות
       const colH = Math.min(info.top - info.y0 - 2, 12);
+      // (r7-roads) החזית קרובה לרחוב: העמודים נצמדים אליה כמה שצריך כדי לא לעמוד על הכביש
+      const out = Math.min(...hallCols(L).map((s) => clear((d) => [a[0] + ux * s + nx * d, a[1] + uz * s + nz * d], 3, 1, 0.55)));
       for (const s of hallCols(L)) { // סימטרי סביב הדלת, עם מפתח אמצעי רחב
-        const x = a[0] + ux * s + nx * 3, z = a[1] + uz * s + nz * 3;
+        const x = a[0] + ux * s + nx * out, z = a[1] + uz * s + nz * out;
         info.g.cyl(x, info.y0, z, 0.55, 0.5, colH, 9, col('#F4F1EA'), PL, { noTop: true });
         info.g.box(x, info.y0 + colH - 0.55, z, 1.4, 1.4, 0.55, Math.atan2(uz, ux), col('#EFE3C6'), PL, { noTop: true, bottom: true });
       }
@@ -702,7 +711,8 @@ export function* buildLandmarksSteps(world, env) {
       // שעון ודגלים
       board.add(cellOf(clockTexture()), new THREE.CircleGeometry(2.2, 32), (a[0] + c[0]) / 2 + nx * 0.25, info.top - 3.2, (a[1] + c[1]) / 2 + nz * 0.25, Math.atan2(nx, nz), SIGN_EM);
       for (const t of [0.2, 0.8]) {
-        const x = a[0] + (c[0] - a[0]) * t + nx * 9, z = a[1] + (c[1] - a[1]) * t + nz * 9;
+        const at = (d) => [a[0] + (c[0] - a[0]) * t + nx * d, a[1] + (c[1] - a[1]) * t + nz * d];
+        const [x, z] = at(clear(at, 9)); // (r7-roads) לא על הכביש
         const y = env.H(x, z);
         info.g.cyl(x, y, z, 0.08, 0.05, 11, 6, col('#D8DCDF'), [K.PLAIN, 0, 3, 0]);
         info.g.box(x + ux * 0.9, y + 9.2, z + uz * 0.9, 1.8, 0.04, 1.2, Math.atan2(uz, ux), col('#F1F1EE'), [K.PLAIN, 0, 3, 0]);

@@ -892,6 +892,7 @@ export default function create() {
     // r6-moored: solid(pts, h, id, base) → ידית של מצולע כבוי; solidOn(ידית, on) — מדליק ומכבה (סירות חונות ורציפים כשהשחקן שט)
     solid(pts, h, id, base = 0) { const P = statics.add(pts, h, id, 'building', base); statics.toggle(P, false); return P; },
     solidOn(P, on) { statics.toggle(P, !!on); },
+    staticList: () => statics.all(),
     removeStatic: (id) => { const n = statics.remove(id); for (const v of list.values()) v._sxOk = false; return n; },
   };
 
