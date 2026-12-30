@@ -56,3 +56,17 @@
 .tcui .sh-msg { flex: 1; text-align: left; font-size: 20px; font-weight: 700; color: #ffe08a; opacity: 0; }
 .tcui .sh-msg.on { opacity: 1; animation: sh-msg 0.3s var(--tc-ease); }
 @keyframes sh-msg { from { transform: translateY(8px); opacity: 0; } }
+/* לוח צד (הארון בבית, השינה): מימין הכרטיסים, ומשמאל רואים את יוסף ואת החדר */
+.tcui .choice.big.side { justify-content: flex-start; background: linear-gradient(to left, rgba(4, 9, 14, 0.62) 30%, rgba(4, 9, 14, 0) 72%); }
+.tcui .choice.side .sh-panel { width: min(1080px, calc(60vw / var(--ui-k))); height: auto; max-height: min(940px, calc(100vh / var(--ui-k) - 48px)); margin-inline-start: 24px; }
+.tcui .choice.side .sh-grid { grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); }
+.tcui .choice.side .sh-card.own { border-color: #3fae72; }
+.tcui .choice.side .sh-card.own .pic { filter: none; }
+.tcui .choice.side .sh-card.focus { border-color: var(--tc-gold); }
+.tcui .choice.side footer { min-height: 92px; gap: 18px; }
+.tcui .choice.side .sh-now { flex: 1; min-width: 0; }
+.tcui .choice.side .sh-now h3 { margin: 0; font-size: 25px; line-height: 1.2; font-weight: 800; }
+.tcui .choice.side .sh-now p { margin: 2px 0 0; font-size: 18px; color: #a8d8f0; }
+.tcui .choice.side .sh-now p:empty { display: none; }
+.tcui .choice.side .sh-msg { flex: none; max-width: 40%; }
+.tcui .choice.side .sh-buy { min-width: 210px; }

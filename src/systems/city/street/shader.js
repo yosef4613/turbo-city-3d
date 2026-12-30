@@ -19,7 +19,7 @@ float roadW = isRoad ? abs(ex) : 0.0;
 float walk = (fKind == 21.0 || fKind == 24.0) && vPar.y > 0.5 ? 1.0 : 0.0;
 float gLay = 6.0, gM = 3.0;
 vec2 guv = wp;
-if (isRoad || fKind == 29.0) { gLay = 0.0; gM = 3.2; }
+if (isRoad || fKind == 29.0) { gLay = 0.0; gM = 1.6; }
 else if (fKind == 21.0) { gLay = ex > 1.5 ? floor(ex + 0.5) : 2.0; gM = gLay == 3.0 ? 1.6 : gLay == 5.0 ? 3.2 : 2.4; }
 else if (fKind == 24.0) { gLay = ex > 8.5 ? 9.0 : 4.0; gM = gLay == 9.0 ? 4.8 : 3.2; }
 else if (fKind == 23.0) { gLay = 7.0; gM = 4.2; }
@@ -34,7 +34,7 @@ if (isRoad) {
   float fw = fwidth(vFac.y) + 1e-4;
   float mac = g1.r * 2.0;
   base *= g0.rgb * 2.0 * mix(1.0, mac, 0.9);
-  base *= 1.0 - 0.62 * g1.g;                 // סדקים אטומים בזפת ושפות הטלאים
+  base *= 1.0 - 0.52 * g1.g;                 // סדקים אטומים בזפת ושפות הטלאים
   float oil = g1.b;
   puddle = smoothstep(0.55, 0.85, g1.a);
   if (roadW > 0.5) {
@@ -87,7 +87,7 @@ if (isRoad) {
       puddle = max(puddle, (1.0 - smoothstep(0.1, 0.9, ed)) * smoothstep(0.35, 0.6, g1.a + (g0.a - 0.5) * 0.3));
     } else base = mix(base, base * vec3(1.32, 1.27, 1.18), 1.0 - smoothstep(0.3, 1.6, ed)); // שול מהיר: אבק בהיר
   }
-  base = mix(base, base * vec3(0.42, 0.42, 0.45), oil);
+  base = mix(base, base * vec3(0.50, 0.49, 0.50), oil);
   gloss = max(gloss, oil * 0.8);
   rough = 0.92 - 0.30 * gloss;
 }
@@ -107,7 +107,7 @@ else if (fKind == 21.0 || fKind == 24.0) {
     float band = (1.0 - smoothstep(0.52 - fw, 0.52 + fw, v)) * (1.0 - cu);
     if (vPar.z > 2.3) base = mix(base, base * vec3(0.70, 0.70, 0.72), band);
     base *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.018 + fw, abs(v - 0.18)));
-    base *= 1.0 - 0.34 * smoothstep(vPar.z - 0.7, vPar.z, v);
+    base *= 1.0 - 0.15 * smoothstep(vPar.z - 0.45, vPar.z, v);
     base = mix(base, cs, cu);
   }
   if (fKind == 24.0 && ex < -0.5) {

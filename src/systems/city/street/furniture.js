@@ -8,11 +8,11 @@
 // סביב אמצע המדרכה — שם הולכי הרגל), לא בתוך בניין/מבנה, לא מול מקום במפה (POI, ‏5 מ'), ולא חופף לפנס, רמזור, תמרור, עץ,
 // שלט חוצות או פריט אחר. בלי התנגשות: כל פריט נשבר (city:prop-broken), כך שרכב לא נתקע.
 import { palmXZ, PALM_AXIS } from '../../../shared/palm.js';
-import { hash1 } from '../geo.js';
+import { hash1, standY } from '../geo.js';
 import { CURB_H } from '../roads.js';
 import { KINDS, partsOf } from './furniture_kinds.js';
 import { T, typeOfBrand } from './types.js';
-import { inStrip, shopDoors } from './door_clear.js';
+import { inStrip, shopDoors, BIG } from './door_clear.js';
 import { mallFurniture } from '../../../shared/mall_grounds.js';
 
 const CLS_BUS = 5, CLS_SMALL = 6;
@@ -109,7 +109,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
   const plazas = (world.areas || []).filter((a) => a.kind === 'plaza' && a.poly && a.poly.length > 2);
   // גובה הקרקע: על מדרכה — פני המדרכה; ברחבה — פני הרחבה; אחרת — משטח הבלוק (areas.js)
   const groundY = (x, z) => {
-    const h = env.H(x, z);
+    const h = standY(env, x, z);
     for (const s of segs.at(x, z)) {
       if (!(s.q.sw > 0)) continue;
       const t = ((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2;
@@ -122,7 +122,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
   };
   // הפס שמול דלת של חנות (door_clear.js): שום פריט לא עומד בו
   const strips = new Hash(8);
-  for (const d of shopDoors(env)) strips.put(d.x - 4, d.z - 4, d.x + 4, d.z + 4, d);
+  for (const d of shopDoors(env).concat(BIG)) strips.put(d.x - 4, d.z - 4, d.x + 4, d.z + 4, d);
   const atDoor = (x, z, r) => { for (const d of strips.at(x, z)) if (inStrip(d, x, z, r)) return true; return false; };
   let doorHit = false; // הפריט האחרון נדחה רק בגלל דלת — מי שמציב מזיז אותו לאורך המדרכה, ולא מוותר עליו
   // נקודה פנויה לעיגול ברדיוס r. gap — רווח מפריטים אחרים; pass — לא לבדוק את פס ההליכה (רחבות)
@@ -200,7 +200,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
     let s0 = 0, sd = Infinity;
     for (let s = S[0].s; s <= S[S.length - 1].s; s += 1) { const p = sampleAt(S, s), d = Math.hypot(p.x - best.cx, p.z - best.cz); if (d < sd) { sd = d; s0 = s; } }
     const sw = q.sw || 0, off0 = sw ? q.hw : q.hw + (q.shoulder ? 1.6 : 0.6) + 0.35;
-    const y0 = (p) => (sw ? env.H(p[0], p[1]) + 0.1 + CURB_H : groundY(p[0], p[1]));
+    const y0 = (p) => (sw ? standY(env, p[0], p[1]) + 0.1 + CURB_H : groundY(p[0], p[1]));
     let done = false;
     const tryAt = (s, full) => {
       if (s < S[0].s + 3.4 || s > S[S.length - 1].s - 3.4) return false;

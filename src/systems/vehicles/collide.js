@@ -52,7 +52,8 @@ export function createStatic() {
     if (on === (P.minX !== Infinity)) return;
     if (!on) { P._bb = [P.minX, P.maxX, P.minZ, P.maxZ]; P.minX = P.minZ = Infinity; P.maxX = P.maxZ = -Infinity; } else [P.minX, P.maxX, P.minZ, P.maxZ] = P._bb;
   }
-  return { add, remove, toggle, near, count: () => polys.length, clear() { polys.length = 0; grid.clear(); } };
+  const all = () => polys.filter((P) => P.minX !== Infinity); // לבדיקות (tests/city/clear_roads.mjs)
+  return { add, remove, toggle, near, all, count: () => polys.length, clear() { polys.length = 0; grid.clear(); } };
 }
 
 // קטע מעקה (seg מ-city/bridges, city/roads: [x0, z0, x1, z1, חצי עובי, קצה פתוח בהתחלה, קצה פתוח בסוף]) → מלבן לאורך המעקה.
