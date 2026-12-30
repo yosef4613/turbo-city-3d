@@ -68,7 +68,7 @@ window.B = (() => {
       if (b.errs.length > a.errs.length) d.push('שגיאות: ' + b.errs.slice(a.errs.length).join(' | '));
       return d;
     },
-    async clean() { M.trigger('abort'); if (M.active()) M.abort(); safe(() => A('ui').closeChoice('missions:retry')); T.input.clear(); B.leave(); P.setControlEnabled(true); { const v = P.vehicle(), o = v && V.get(v), sp = o && V.spec(o.type); if (sp && sp.kind === 'boat') { P.exit(true); V.despawn(v); } } /* מקרה קודם (m20) נגמר בסירה בים: משם אי אפשר לצאת */ T.step(30); await wait(30); },
+    async clean() { M.trigger('abort'); if (M.active()) M.abort(); safe(() => A('ui').closeChoice('missions:retry')); T.input.clear(); B.leave(); P.setControlEnabled(true); { const v = P.vehicle(), o = v && V.get(v), sp = o && V.spec(o.type); if (sp && sp.kind === 'boat') { P.exit(true); V.despawn(v); P.teleport(1420, 2176, 0); T.step(60); } } /* מקרה קודם (m20) נגמר בסירה בים: משם אי אפשר לצאת */ T.step(30); await wait(30); },
     // מתחילים משימה בשלב from (0 — עם הפתיח). כל המשימות שלפניה מסומנות כגמורות
     async begin(id, from = 0) {
       await B.clean();
