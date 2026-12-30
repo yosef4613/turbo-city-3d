@@ -43,7 +43,7 @@ try {
   }
   if (want('retry')) {
     await fresh();
-    const r = await ev(() => { const o = X.M.available().find((a) => a.id === 'job:delivery'); X.M.start('job:taxi', { force: true }); X.M.startJob('taxi'); X.st(30); const id = (X.M.active() || {}).id; X.P.teleport(o.x, o.z, 0); X.st(10); X.said.length = 0; X.M.fail('damage'); X.st(60); const obj = X.said.filter((x) => x.startsWith('showObjective')).pop(); X.g(); X.st(20); return { id, obj, now: (X.M.active() || {}).id, said: X.said.slice(0, 6) }; });
+    const r = await ev(() => { const o = X.M.available().find((a) => /^(job|gig|race|photo):/.test(a.id) && a.id !== 'job:taxi' && Number.isFinite(a.x)); X.M.startJob('taxi'); X.st(30); const id = (X.M.active() || {}).id; X.P.teleport(o.x, o.z, 0); X.st(10); X.said.length = 0; X.M.fail('damage'); X.st(60); const obj = X.said.filter((x) => x.startsWith('showObjective')).pop(); X.g(); X.st(20); return { id, obj, now: (X.M.active() || {}).id, said: X.said.slice(0, 6) }; });
     ok('אחרי כישלון על סמן אחר: כתוב "נסה שוב", וזה מה ש-G עושה', /נסה שוב/.test(r.obj || '') && r.now === r.id && !!r.id, r);
   }
   if (want('tow')) {
@@ -67,7 +67,7 @@ try {
     const r = await ev(() => {
       X.clean(); if (X.P.vehicle()) X.P.exit(true); X.P.teleport(1340, 2700, 0);
       const T0 = () => (((X.T.state().traffic.transit || {}).trucks || {}).at || []), go = (n) => { for (let k = 0; k < n; k++) { X.st(10); if (k % 12 === 0) X.T.render(); } };
-      let on = -1; for (let k = 0; k < 90 && on < 0; k++) { const a = T0(); go(6); const b = T0(); if (b.some((t) => Math.abs(t.x - 1300) < 4 && t.z > 2715 && t.z < 2760 && a.some((q) => q.z - t.z > 2 && q.z - t.z < 12 && Math.abs(q.x - t.x) < 8))) on = k; }
+      let on = -1; for (let k = 0; k < 260 && on < 0; k++) { const a = T0(); go(6); const b = T0(); if (b.some((t) => Math.abs(t.x - 1300) < 4 && t.z > 2715 && t.z < 2760 && a.some((q) => q.z - t.z > 2 && q.z - t.z < 12 && Math.abs(q.x - t.x) < 8))) on = k; }
       X.P.teleport(1300, 2688, 0); let min = 1e9;
       for (let i = 0; i < 40; i++) { go(3); const p = X.P.position(); for (const t of T0()) { const f = { x: Math.sin(t.h), z: -Math.cos(t.h) }, dx = p.x - t.x, dz = p.z - t.z, a = Math.abs(dx * f.x + dz * f.z), b = Math.abs(dx * f.z - dz * f.x); if (b < 2 && a < min) min = a; } }
       const a = T0().length; X.P.teleport(1340, 2700, 0); go(90); const free = T0().some((t) => Math.abs(t.x - 1300) < 6 && t.z < 2685 && t.z > 2560) || T0().length !== a;

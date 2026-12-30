@@ -1850,7 +1850,7 @@ export function createEngine(ctx, story, acts) {
       const v = vehicle(vid);
       const p = pos;
       if (!inRole(M, req.role) && (!v || Math.hypot(v.x - p.x, v.z - p.z) > RESPAWN_FAR)) {
-        if (v && !M.touched.has(vid)) api('vehicles').despawn(vid);
+        if (v && (!M.touched.has(vid) || (M.def.kind === 'job' && req.role === 'ambulance'))) api('vehicles').despawn(vid); // המשמרת ממשיכה באמבולנס חדש — הישן לא נשאר ברחוב
         delete M.vehicles[req.role];
         ensureRole(M, req.role, null);
         comms.notify(((ROLES[req.role] || {}).name || 'הרכב') + ' מחכה לך כאן', { ms: 2500 });

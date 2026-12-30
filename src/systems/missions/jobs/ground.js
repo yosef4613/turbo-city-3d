@@ -59,7 +59,14 @@ export const ground = {
   enter(M, s, st, E) {
     st.phase = 'go'; st.t0 = M.t; st.T = s.time || 300; st.kind = s.kind;
     const g = G(E);
-    st.claim = g ? g.claim(s.kind, null) : null;
+    // קודם מטוס שכבר חונה וצריך שירות, גם אם זה שירות אחר: מי שקיבל מטוס "בדרך" חיכה 3–5 דקות
+    st.claim = g ? g.claim(s.kind, null, { now: true }) : null;
+    for (const k of GROUND_KINDS) {
+      if (st.claim || !g || k === s.kind) continue;
+      st.claim = g.claim(k, null, { now: true });
+      if (st.claim) { s.kind = st.kind = k; M.def.title = 'שירותי קרקע · ' + NAME[k]; }
+    }
+    if (!st.claim && g) st.claim = g.claim(s.kind, null);
     // אין מטוס שצריך את השירות הזה עכשיו — עוברים לשירות אחר שכן צריך (קודם העבודה נכשלה מיד כשהתחילו אותה)
     for (const k of GROUND_KINDS) {
       if (st.claim || !g || k === s.kind) continue;
@@ -179,7 +186,7 @@ export const ground = {
         P.exit(true); P.teleport(st.gate.x, st.gate.z - 2.4, 0);
         E.api('vehicles').despawn(st.vid);
         U.fade(false, 600);
-      }
+      } else if (st.vid && E.api('vehicles').get(st.vid)) E.api('vehicles').despawn(st.vid); // ירדו ממנו / כישלון: הכלי לא נשאר על הרחבה ליד הבא אחריו
     } catch { /* */ }
   },
   debug: (st) => ({ phase: st.phase, r: st.r ? st.r.phase : null, kind: st.kind, plane: st.claim ? st.claim.plane : null }),

@@ -741,6 +741,7 @@ function startBoard(M, s, st, E) {
   const v = V.get(st.vid);
   if (!v) return;
   st.phase = 'board';
+  { const U = E.api('ui'); if (U.closeBrief) U.closeBrief(); } // הבקשה של הנוסע כתובה על המונה
   st.bt = 0;
   st.stopAt = { x: v.x, z: v.z };
   st.boarded = false; st.kidBoarded = false;
