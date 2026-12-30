@@ -5,18 +5,19 @@
      p.state — 'idle' | 'loading' | 'ready' | 'playing' | 'failed'   ·   p.song — השיר שנבחר   ·   p.time() — שניות מתחילת הקטע (NaN: לא ידוע)
      p.start() — מתחיל להישמע (רק אחרי 'ready')   ·   p.level(0..1, sec) — דעיכה   ·   p.env(paused)   ·   p.stop()
      p.onFail — נקרא אם השיר נעצר באמצע: ההופעה ממשיכה עם המנגינה המקורית.
-   הנגן תמיד גלוי: 384×216 (לא פחות מ-356×200), גם בזמן הבדיקה. אין הורדה ואין הקלטה. בבדיקות (?test בלי yt=1) — 'failed' מיד, בלי רשת. ===== */
+   המסגרת עולה רק כשהנגן עצמו מוכן (onReady): עד אז שום דבר לא מתנגן, ואם הסינון חוסם או מחזיר דף חסימה — לא רואים כלום, ותוך 4 שניות 'failed'.
+   מרגע שהנגן מוכן הוא תמיד גלוי: 200×200 (המינימום של יוטיוב), בפינה, גם בזמן הבדיקה המושתקת. אין הורדה ואין הקלטה. בבדיקות (?test בלי yt=1) — 'failed' מיד, בלי רשת. ===== */
 import { ytBackend } from './choir.js';
 import './show_player.css';
 
-const READY_MS = 8000, PROBE_MS = 8000, START_MS = 5000, STALL_MS = 8000, POLL_MS = 200;
+const READY_MS = 4000, PROBE_MS = 4000, START_MS = 2500, STALL_MS = 4000, POLL_MS = 200; // קצר: אצל הרבה שחקנים יוטיוב חסום, וההופעה לא מחכה לו
 const PLAYING = 1, ENDED = 0;
 const now = () => performance.now();
 
 function createFrame(parent) {
   const el = (cls, text) => { const e = document.createElement('div'); e.className = cls; if (text) e.textContent = text; return e; };
   const root = el('tc-show'), head = el('tc-show-h'), box = el('tc-show-box'), foot = el('tc-show-f'), title = el('tc-show-t'), credit = el('tc-show-c');
-  root.dir = 'rtl';
+  root.dir = 'rtl'; root.style.visibility = 'hidden';
   head.append(el('tc-show-dot'), el('tc-show-live', 'שידור חי מהכיכר'), el('tc-show-ch', 'פרחי שמיים'));
   foot.append(title, credit); root.append(head, box, foot); parent.appendChild(root);
   // לחיצה בתוך הנגן מעבירה אליו את המקלדת — מחזירים אותה למשחק (כמו choir_view.js)
@@ -25,6 +26,7 @@ function createFrame(parent) {
   return {
     mount() { const m = el('tc-show-mount'); box.replaceChildren(m); return m; },
     clear() { box.replaceChildren(); },
+    show() { root.style.visibility = 'visible'; },
     info(t, c) { title.textContent = t || ''; credit.textContent = c || ''; },
     rect() { const r = box.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; },
     destroy() { window.removeEventListener('blur', onBlur); root.remove(); },
@@ -64,7 +66,7 @@ export function createShowPlayer(o) {
         if (!Number.isFinite(t)) { pass(); return; }
         if (!Number.isFinite(S.base)) S.base = t; else if (t - S.base > 0.2) { pass(); return; }
       }
-      if (now() - S.t0 > PROBE_MS) nextSong('לא התחיל');
+      if (now() - S.t0 > PROBE_MS) fail('לא התחיל'); // רשת איטית או חסומה: לא מנסים עוד שיר, ולא רושמים אותו כחסום
       return;
     }
     if (S.state === 'playing') {
@@ -90,7 +92,7 @@ export function createShowPlayer(o) {
       S.view = createFrame(o.parent());
       nextSong();
       const H = {
-        onReady: () => { S.ready = true; S.be.quality(); S.t0 = now(); S.base = NaN; S.be.volume(0); S.be.load(S.song.id, S.song.start || 0); },
+        onReady: () => { S.ready = true; S.view.show(); S.be.quality(); S.base = NaN; S.be.volume(0); S.be.load(S.song.id, S.song.start || 0); },
         onState: (ys) => { S.ys = ys; if (ys === ENDED && S.state === 'playing') fail('נגמר'); },
         onError: (c) => { if (S.state === 'loading') nextSong('error ' + c); else fail('error ' + c); },
         title: () => '', warn,
