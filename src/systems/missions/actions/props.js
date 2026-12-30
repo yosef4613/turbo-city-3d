@@ -117,8 +117,9 @@ B.sign = (o) => {
       for (let i = 0; i <= nx; i++) for (const y of [0.0, h + 0.06]) P.push([-w / 2 - 0.02 + (i * (w + 0.04)) / nx, y]);
       for (let i = 1; i < ny; i++) for (const x of [-w / 2 - 0.02, w / 2 + 0.02]) P.push([x, (i * (h + 0.06)) / ny]);
       bulbs = new THREE.InstancedMesh(geo, m, P.length); const M4 = new THREE.Matrix4();
-      P.forEach(([x, y], i) => bulbs.setMatrixAt(i, M4.makeTranslation(x, y, 0.035))); bulbs.userData.own = [geo, m, bulbs]; lift.add(bulbs);
-      const back = bulbs.clone(); back.position.z = -0.07; lift.add(back);
+      P.forEach(([x, y], i) => bulbs.setMatrixAt(i, M4.makeTranslation(x, y, 0.035))); lift.add(bulbs);
+      // השכפול לפני userData.own: clone מעתיק את userData כ-JSON, והמעגל (own ← bulbs) הפיל אותו — הנורות מאחור אף פעם לא נבנו
+      const back = bulbs.clone(); back.position.z = -0.07; lift.add(back); bulbs.userData.own = [geo, m, bulbs, back];
     }
     face.material.emissiveIntensity = 0.15 + 0.85 * k; bulbs.material.color.setRGB(0.32 + 0.68 * k, 0.28 + 0.54 * k, 0.2 + 0.2 * k);
   };
@@ -509,7 +510,9 @@ export function registerProps(o) { Object.assign(B, o); }
 export function makeProp(kind, opts = {}) {
   const fn = B[kind] || B.parcel;
   const p = fn({ ...opts, kind: opts.kind || kind });
-  p.kind = kind;
+  p.kind = kind; p.made = { kind, opts }; // לשמירה: אותו חפץ נבנה שוב (real.js leftSave)
+  if (p.open) { const o0 = p.open; p.open = (k) => { p.openK = k; return o0(k); }; }
+  if (p.light) { const l0 = p.light; p.light = (k) => { p.litK = k; return l0(k); }; }
   p.group.name = 'real-prop-' + kind;
   p.group.traverse((o) => { if (o.isMesh && !p.noShadow) { o.castShadow = true; o.receiveShadow = true; } });
   // חומר שהגילוי (reveal) משנה — לא משוכפל בהדגשה: קודם ההדגשה החליפה אותו בעותק, והחותמת / החריטה אף פעם לא נגלו
