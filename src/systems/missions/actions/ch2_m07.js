@@ -77,7 +77,7 @@ const wheelchair = {
     if (st.ph === 'board') {
       const r = N && N.riding(st.who);
       // שמואל ניגש אל הכיסא, מקפל אותו, ורק אז הכיסא בתא המטען ושמואל ברכב. קודם הכיסא נעלם אחרי חצי שנייה, כששמואל עוד ליד האמבולנס
-      { const g2 = N && N.get('shmuel'), here = !g2 || D(g2, st.pose) < 1.9; if (!st.fold && ((here && st.t > 1.2) || st.t > 4.2)) { st.ft = (st.ft || 0) + dt; if (g2 && !st.fg) { st.fg = true; try { N.lookAt('shmuel', st.pose.x, 0.6, st.pose.z); N.gesture('shmuel', 'work', 1.4); } catch { /* */ } } st.ch.fold(clamp(st.ft / 0.9, 0, 1)); } }
+      if (!st.fold) { const g2 = N && N.get('shmuel'), here = !g2 || !st.pose || D(g2, st.pose) < 1.9; /* אחרי טעינה הכיסא כבר מקופל ואין לו מקום */ if (((here && st.t > 1.2) || st.t > 4.2)) { st.ft = (st.ft || 0) + dt; if (g2 && !st.fg) { st.fg = true; try { N.lookAt('shmuel', st.pose.x, 0.6, st.pose.z); N.gesture('shmuel', 'work', 1.4); } catch { /* */ } } st.ch.fold(clamp(st.ft / 0.9, 0, 1)); } }
       if (!st.fold && st.ft > 1.1) { st.fold = true; if (N && N.get('shmuel')) N.board('shmuel', { vid: st.vid, seat: ['rearR', 'rearL', 'rearM'], priority: 2, speed: 1.9 }); st.ch.fold(1); st.pose = { ...carPoint(E, st.vid, 0.1, -(specOf(E, st.vid).len || 4.8) / 2 + 0.1) }; st.pose.h = (E.vehicle(st.vid) || { heading: 0 }).heading + Math.PI / 2; }
       if (!N || (r && r.phase === 'in' && st.fold) || st.t > 9) { if (r && r.phase !== 'in') N.board(st.who, { vid: st.vid, seat: ['front', 'rearR'], priority: 2, instant: true }); return 'done'; }
     }

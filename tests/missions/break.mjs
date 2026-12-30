@@ -170,7 +170,7 @@ const CASES = {
     out.push(['והבנייה נגמרת', (M.active() || {}).stepId === 'm27.s7', (M.active() || {}).stepId]);
     for (let k = 0; k < 40 && !/[2-9]\/\d/.test((M.active() || {}).objective || ''); k++) { await B.solve({ onlyStep: 'm27.s7', guard: 2 }); await B.wait(5); }
     const b = await B.reload(), g = (m) => ((m && m.obj) || '').match(/(\d+)\/\d+/); out.push(['m27.s7: אותו שער', !!g(b.before.mission) && !!g(b.after.mission) && g(b.before.mission)[1] === g(b.after.mission)[1], JSON.stringify([b.before.mission && b.before.mission.obj, b.after.mission && b.after.mission.obj])]);
-    await B.begin('m08', 0); await B.until({ phase: 'unload' }); await B.until({ phase: 'place' }); const c = await B.reload();
+    await B.begin('m08', 0); if ((M.active() || {}).stepId !== 'm08.s1') { M.abort(); await B.run(1, 5); M.start('m08', { force: true, from: 0 }); await B.waitFor(() => (M.active() || {}).stepId === 'm08.s1', 4); } /* מקרה קודם עצר אותה באמצע, והיא ממשיכה משם */ await B.until({ phase: 'unload' }); await B.until({ phase: 'place' }); const c = await B.reload();
     out.push(['m08.s1: החפץ עוד ביד', c.before.mission && c.before.mission.phase === 'place' && c.after.mission && c.after.mission.phase === 'place', JSON.stringify([c.before.hand, c.after.hand, c.after.mission && c.after.mission.obj])]);
     const r = await B.stepOn(); out.push(['ומונח ביעד', !r.forced.length && (M.active() || {}).stepId === 'm08.s2', (M.active() || {}).stepId]); return out;
   }),
