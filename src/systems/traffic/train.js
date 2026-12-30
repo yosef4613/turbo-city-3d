@@ -205,6 +205,7 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
     for (let k = 0; k < NSt; k++) if (k !== i && stations[k] !== T.at && stopsAt(T.kind, k)) { const d = T.dir > 0 ? P.wrap(stations[k].s - from) : P.wrap(from - stations[k].s); if (d < far) n++; }
     return t + runTime(T.q, from, S.s, T.dir) + n * (T.K.dwell + T.K.vmax * 1.15) + T.K.vmax * 0.6;
   }
+  let hurryN = 0;
   const etas = []; // ללוח: הרכבות הבאות בתחנה i, לפי הזמן (מאגר קבוע)
   function departures(i, out = etas) {
     out.length = 0;
@@ -218,7 +219,9 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
     if (!best || bt < 48 || best.aboard) return false;
     const s = P.wrap(S.s - dir * 520); if (!farFrom(s, 330) || !farFrom(best.s, SWAP_R)) return false;
     for (const o of trains) if (o !== best && o.dir === dir) { const a = dir > 0 ? P.wrap(S.s - o.s) : P.wrap(o.s - S.s); if (a < 760) return false; } // מישהו כבר בדרך
-    best.s = s; best.v = Math.min(best.K.vmax, 12); best.dwell = 0; best.at = null; best.door = 0; best.next = nextIdx(best.kind, s, dir); best.waitFor = null; showNext(best); pose(best, s); return true;
+    P.at(s, _q); const cam = ctx.api('render').camera(), e = cam && cam.matrixWorld.elements; // לא מול העיניים: מחכים שהמבט יפנה הצידה (עד 12 שנ')
+    if (e && hurryN < 12) { const dx = _q.x - e[12], dz = _q.z - e[14], l = Math.hypot(dx, dz) || 1; if ((-e[8] * dx - e[10] * dz) / l > 0.45) { hurryN++; return false; } }
+    hurryN = 0; best.s = s; best.v = Math.min(best.K.vmax, 12); best.dwell = 0; best.at = null; best.door = 0; best.next = nextIdx(best.kind, s, dir); best.waitFor = null; showNext(best); pose(best, s); return true;
   }
 
   // ---- עדכון ----
@@ -283,7 +286,7 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
 
   // הקרונות ליד נקודה (לשחקן ברגל וברכב — לא עוברים דרכם). קרון שההליכה בתוכו ועל הרציף מנוהלת ב-rail_walk — מדלגים
   function near(x, z, r, out) {
-    for (const T of trains) { if (walk.owns(T)) continue; for (const u of T.units) if ((u.x - x) ** 2 + (u.z - z) ** 2 < r * r) out.push({ x: u.x, y: u.y + 0.3, z: u.z, heading: u.h, len: u.L, w: 2.95, h: 3.8, side: T.v > 0.5, v: T.dwell > 0 ? 0 : T.v }); }
+    for (const T of trains) { if (T.near > 420 * 420 || walk.owns(T)) continue; for (const u of T.units) if ((u.x - x) ** 2 + (u.z - z) ** 2 < r * r) out.push({ x: u.x, y: u.y + 0.3, z: u.z, heading: u.h, len: u.L, w: 2.95, h: 3.8, side: T.v > 0.5, v: T.dwell > 0 ? 0 : T.v }); }
     if (freight) freight.near(x, z, r, out);
   }
   const freight = R.freight && Array.isArray(R.freight.pts) && (R.freight.terminals || []).length >= 2 ? createFreight({ ctx, R, group, farReg, skin: atlas.mat }) : null;

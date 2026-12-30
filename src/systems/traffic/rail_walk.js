@@ -196,6 +196,8 @@ export function createRailWalk(R) {
     state: () => ({ on, kind: kindHere, station: st ? st.id : null, seat: !!seat, aboard: !!car }),
     /** לבדיקות ולצילומים: מעמיד את יוסף על הרציף של תחנה i בצד dir */
     toPlatform(i, dir, ds = 0) { const S = stations[i], q = P.at(S.s + ds, {}), lat = (IN + 2.4) * dir; ctx.api('player').teleport(q.x - q.tz * lat, q.z + q.tx * lat, Math.atan2(q.tx * dir, -q.tz * dir)); st = S; stI = i; readPlayer(); vol.minX = pl.x - 5; vol.maxX = pl.x + 5; vol.minZ = pl.z - 5; vol.maxZ = pl.z + 5; liftY = S.plan.y; ctx.api('player').drift(0, 0, 0, true); liftY = null; },
+    /** נקודה פנויה ברחוב ליד תחנה: לא מתחת לגרם המדרגות ולא בתוך המעלית (city/rooms/trip.js) */
+    clearAt(x, z, y) { const s0 = st; let S = null; for (const q of stations) if ((q.x - x) ** 2 + (q.z - z) ** 2 < q.r2) S = q; if (!S) return true; st = S; let ok = true; for (const E of S.plan.exits) { const dx = x - E.x, dz = z - E.z, a = dx * E.ux + dz * E.uz, b = dx * E.nx + dz * E.nz; if (a > -E.run - STAIR.land - 0.6 && a < 0.6 && Math.abs(b) < STAIR.w + 0.6) ok = false; } ok = ok && fits(x, z, y + 0.05, 1, 0); st = s0; return ok; },
     standable: (x, z, y) => { probe(x, z, y); return { h: pr.h, kind: pr.kind, block: pr.block }; },
     dispose() { if (seat) stand(); for (const S of stations) if (S.gate) S.gate.dispose(); removeVolume('rail'); },
   };
