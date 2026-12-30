@@ -14,8 +14,10 @@ export const headTo = (a, b) => Math.atan2(b[0] - a.x, -(b[1] - a.z));
 // נקודה מקומית → עולם: r ימינה, f קדימה (לפי h), up
 export const loc = (o, r, f) => { const h = o.h ?? o.a ?? 0; return { x: o.x + Math.cos(h) * r + Math.sin(h) * f, z: o.z + Math.sin(h) * r - Math.cos(h) * f }; };
 
+// כרטיס ההוראות לא מסתיר את מה שעושים: נסגר ב-12 השניות הראשונות של הבמה. מי שלוחץ J אחר כך — רואה אותו
+export const noCard = (k, dt) => { if ((k.cardT = (k.cardT || 0) + dt) > 12) return; if ((k.cardN = (k.cardN || 0) - dt) > 0) return; k.cardN = 0.4; try { k.E.api('ui').closeBrief(); } catch { /* */ } };
 // רכבים שחונים בתוך התמונה (של השחקן, או אחרים) זזים הצידה, רגע לפני שהמצלמה עוברת
-export function clearCars(k, at, r, spot) { const V = k.V; let n = 0; try { for (const v of V.list().filter((o) => o.kind !== 'boat' && o.id !== k.E.pos().vid && Math.hypot(o.x - at.x, o.z - at.z) < r)) { V.teleport(v.id, { x: spot.x + Math.sin(spot.h || 0) * -7 * n, z: spot.z + Math.cos(spot.h || 0) * 7 * n, heading: spot.h || 0 }); n++; } } catch { /* */ } }
+export function clearCars(k, at, r, spot, keep) { const V = k.V; let n = 0; try { for (const v of V.list().filter((o) => o.kind !== 'boat' && o.id !== k.E.pos().vid && o.id !== keep && Math.hypot(o.x - at.x, o.z - at.z) < r)) { V.teleport(v.id, { x: spot.x + Math.sin(spot.h || 0) * -7 * n, z: spot.z + Math.cos(spot.h || 0) * 7 * n, heading: spot.h || 0 }); n++; } } catch { /* */ } }
 
 // ---------- אבן עם נשר: סלע, ועליו נשר מפוסל שמסתכל אל הדרך ----------
 function stone(B, E, q, W) {

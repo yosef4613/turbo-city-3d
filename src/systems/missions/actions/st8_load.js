@@ -4,7 +4,7 @@
 // בלי כישלון: מה שלא מתאים — חוזר למעלה, ומי שהביא אותו אומר למה. ↓ מחזיר את האחרון.
 import * as THREE from 'three';
 import { clamp, dist, rel } from './ch56_kit.js';
-import { clearCars } from './st8_world.js';
+import { clearCars, noCard } from './st8_world.js';
 import { persist, solid } from './ch56_lighthouse.js';
 import { batch, board, words } from './ch6_deed.js';
 import { sceneGroup, groundY, addFx, removeFx, LOOKS } from '../jobs/fx.js';
@@ -48,7 +48,9 @@ export function truckAt(k, pose) { // המשאית של המשימה, במקום
 }
 export function loaded(k, vid) { // מה שהועמס, מהדגל (גם אחרי טעינה)
   const C = cargoOn(k.E, vid); if (C.goods.length) return C;
-  const P = k.E.flag('ch8_cargo'), I = itemsFor(giftsOf(k.E)); for (const p of Array.isArray(P) ? P : []) { const it = I[p.i]; if (it) C.add(it.kind || it.id, it.w, p.c, p.r); } return C;
+  const I = itemsFor(giftsOf(k.E)); let P = k.E.flag('ch8_cargo');
+  if (!Array.isArray(P) || P.length !== I.length) { P = []; for (let q; P.length < I.length && (q = advise(I, P));) P.push(q); } // בלי דגל שלם — סידור מוכן: המשאית לא נוסעת ריקה
+  for (const p of P) { const it = I[p.i]; if (it) C.add(it.kind || it.id, it.w, p.c, p.r); } return C;
 }
 
 // ---------- הסט: מנוף שער של הנמל, מסוע גלילים, ופלס ----------
@@ -97,7 +99,7 @@ function base(k, begin) {
   X.arrive = () => {
     if (X.on) return true; const p = E.pos(), d = dist(p, YARD);
     if (d < 90 && !X.S) { noon(E); X.S = persist('m41-load', k, build); X.vid = truckAt(k, { ...rel(YARD, 0, 0), h: YARD.h }); X.C = cargoOn(E, X.vid); X.npc('yaakov', 2.9, 3.3, -2.2); X.npc('shabtai', 2.7, 1.7, -1.9); }
-    st.req = p.vid && d < 26 ? { foot: true } : null; if (!X.S || d > 14 || p.vid || k.busy()) return false; clearCars(k, rel(YARD, 5, -3), 8.5, { ...rel(YARD, 13, 9), h: YARD.h });
+    st.req = p.vid && d < 26 ? { foot: true } : null; if (!X.S || d > 14 || p.vid || k.busy()) return false; clearCars(k, rel(YARD, 5, -3), 8.5, { ...rel(YARD, 13, 9), h: YARD.h }, X.vid);
     X.on = true; st.req = undefined; begin(); k.dirty(); return true;
   };
   X.target = () => (X.on ? null : { x: near.x, z: near.z, radius: E.pos().vid ? 14 : 4, label: 'המשאית לצפון' });
@@ -173,7 +175,7 @@ function loadStage(k) {
   return {
     reopen: true, tick(dt) {
       if (!X.arrive()) return 'hold';
-      const S = X.S, it = items[i]; t += dt; if ((busyT += dt) > 5) { busyT = 0; k.alive(); }
+      const S = X.S, it = items[i]; t += dt; noCard(k, dt); if ((busyT += dt) > 5) { busyT = 0; k.alive(); }
       H.set(balance(items, placed), dt); if (k.crowd().cheer > 0 && (cheerT -= dt) < 0) k.crowd().cheer = 0;
       // המסוע
       for (const [n, f] of belt) { const w = slotF(n - i), q = n === i && mode !== 'bring' && mode !== 'give' ? f : f + clamp(w - f, -2 * dt, 2 * dt); belt.set(n, q); if (n - i < 5) { const g = S.good(items[n]); if (!S.load || S.load.g !== g) { const p = S.L(0, q, ROLL); g.position.copy(p); g.rotation.set(0, 0, 0); } } }

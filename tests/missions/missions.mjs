@@ -144,7 +144,7 @@ if (needBrowser) {
       const st0 = await page.evaluate(() => window.__TC3D.statuses().missions);
       ok('המערכת המלאה עלתה (ok)', st0 === 'ok', st0);
       let ids = await page.evaluate(() => window.__TC3D.api('missions').list().filter((m) => m.kind === 'story').map((m) => m.id));
-      ok('list() — 36 משימות סיפור', ids.length === 36, ids.length + '');
+      ok('list() — 39 משימות סיפור', ids.length === 39, ids.length + '');
       ids = ids.filter((id) => id <= 'm30'); // פרק 7 הוא משחקונים במקשים: tests/missions/ch7_play.mjs
       const IDS = (argv.find((a) => a.startsWith('--ids=')) || '').slice(6).split(',').filter(Boolean);
       if (IDS.length) ids = IDS;

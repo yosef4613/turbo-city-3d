@@ -10,7 +10,7 @@ import { logAction } from './real.js';
 import { tools, lerp, smooth, seen } from './st7_kit.js';
 import { nroad } from '../../../shared/north.js';
 import { VILLAGE, HOUSES, BRIDGE, WATER } from '../../../shared/north8.js';
-import { N8, hold, sim, loc, bridge } from './st8_world.js';
+import { N8, hold, sim, loc, bridge, noCard } from './st8_world.js';
 import { YARD, TRUCK, truckAt, loaded, giftsOf } from './st8_load.js';
 import { itemsFor, balance } from './st8_cargo.js';
 
@@ -91,7 +91,7 @@ function unloadStage(k) {
     reopen: true, tick(dt) {
       t += dt; W = world(k); if (!W) return 'hold'; if (!W.pont) bridge(true); W.wantOpen = 1; sim(dt); if (mode === 'go') begin(); busy = Math.max(0, busy - dt); if ((k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); }
       for (const f of fly.slice()) { f.u += dt / 0.42; const i = Math.floor(f.u), a = f.P[Math.min(i, f.P.length - 1)], b = f.P[Math.min(i + 1, f.P.length - 1)], e = smooth(f.u - i); f.g.position.lerpVectors(a, b, i >= f.P.length - 1 ? 1 : e); if (i < f.P.length - 1) f.g.position.y += Math.sin(e * Math.PI) * 0.22; f.g.rotation.set(0, lerp(f.g.rotation.y, -f.h, dt * 2), 0); if (i < 4 && N && f.last !== i) { f.last = i; N.gesture && N.gesture(MEN[i].id, 'open', 0.8); } if (f.u >= f.P.length - 1) { f.g.rotation.y = -f.h; fly.splice(fly.indexOf(f), 1); k.crowd(46).cheer = 0.7; k.after(1, () => { k.crowd(46).cheer = 0.35; }); } }
-      if (mode === 'pass') { T.hint(n < total ? ['F'] : [], n < total ? 'העבר הלאה' : null, `${n} מתוך ${total}`); if (n >= total && !fly.length && !k.busy()) { mode = 'talk'; T.hint([], null); const sh = loc(TP, -3.6, -8.4), y = groundY(E, sh.x, sh.z), a = loc(TP, -5.4, -4.4); k.npc('shimon', { ...sh, h: headingOf(YP.x - sh.x, YP.z - sh.z) }, { keep: true }); k.dialogue(T.lines('end'), { wide: { x: a.x, y: y + 1.9, z: a.z, lx: (sh.x + YP.x) / 2, ly: y + 1.35, lz: (sh.z + YP.z) / 2, fov: 46 }, then: () => { mode = 'end'; } }); } }
+      if (mode === 'pass') { noCard(k, dt); day(E, 16.4); T.hint(n < total ? ['F'] : [], n < total ? 'העבר הלאה' : null, `${n} מתוך ${total}`); if (n >= total && !fly.length && !k.busy()) { mode = 'talk'; T.hint([], null); const sh = loc(TP, -3.6, -8.4), y = groundY(E, sh.x, sh.z), a = loc(TP, -5.4, -4.4); k.npc('shimon', { ...sh, h: headingOf(YP.x - sh.x, YP.z - sh.z) }, { keep: true }); k.dialogue(T.lines('end'), { wide: { x: a.x, y: y + 1.9, z: a.z, lx: (sh.x + YP.x) / 2, ly: y + 1.35, lz: (sh.z + YP.z) / 2, fov: 46 }, then: () => { mode = 'end'; } }); } }
       if (mode === 'end') { E.setFlag('north_gifts', true); return 'done'; } void end; void WATER; return 'hold';
     },
     interact() { if (mode !== 'pass' || busy > 0 || n >= total || !C.goods.length) return false; busy = 0.55; pass(); return true; },

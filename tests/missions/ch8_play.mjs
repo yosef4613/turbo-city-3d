@@ -83,14 +83,22 @@ async function play(s, bad) {
     if (d.mode === 'fix') { await set({ down: true }); await run(5); await set({}); await run(40); return true; }
     if (d.mode === 'place') {
       let c = d.adv ? d.adv.c : null; if (c == null) { await set({ down: true }); await run(5); await set({}); await run(60); return true; }
-      if (bad) c = [6, 0, 3, 5][(badTry++) % 4];
+      if (bad && badTry < 7) c = [5, 0, 3, 3, 3, 0, 5][badTry]; // מקומות קבועים, גם כשהם לא טובים: סירוב, או נטייה
       if (d.col !== c) { await set({ right: d.col < c, left: d.col > c }); await run(5); await set({}); await run(5); return true; }
-      await run(50); await tap('action'); await run(40); return true;
+      await run(50); await tap('action'); await run(40); if (bad && badTry < 7) { badTry++; await shot('load_bad' + badTry); } return true;
     }
+  }
+  // השיירה: עולים למשאית בעצמנו (הולכים אליה ו-E), ואז נוהגים את כל הדרך, בלי קיצור. bad — דוהרים על הגשר פעם אחת
+  if (/^m41\.s[34]$/.test(s.a.step) && d.vid) {
+    if (s.vid && s.vid !== d.vid) { await tap('use'); await run(100); return true; }
+    if (!s.vid) { const v = await ev((id) => { const v = window.__TC3D.api('vehicles').get(id); return { x: v.x, z: v.z, h: v.heading }; }, d.vid); const e = await walk({ x: v.x - Math.cos(v.h) * 2.2 + Math.sin(v.h) * 2, z: v.z - Math.sin(v.h) * 2.2 - Math.cos(v.h) * 2 }, 1.2); await tap('use'); await run(120); if (!(await st()).vid) { console.log('      E לא הכניס, מרחק', e.toFixed(1)); await ev((id) => window.__TC3D.api('player').enter(id), d.vid); await run(90); } return true; }
+    if (d.mode === 'cut') { await run(20); return true; }
+    let P; if (s.a.step === 'm41.s3') { const r = net.route(s.p, d.end) || []; P = r.map((q) => (Array.isArray(q) ? q : [q.x, q.z])); P.push([d.end.x, d.end.z]); } else P = CONVOY;
+    const fast = bad && !fastDone && d.on; const r = await steer(P, d.on ? (fast ? 42 : 14) : s.a.step === 'm41.s4' ? 34 : 30, d.on ? 40 : 90); if (d.on && !shotOn) { shotOn = 1; await shot('bridge_on'); } if (fast && r.stop) { fastDone = 1; await shot('bridge_wave'); } return true;
   }
   return false;
 }
-let badTry = 0, roadBad = 0, waterBad = 0, logBad = 0;
+let noE = 0, fastDone = 0, shotOn = 0, badTry = 0, roadBad = 0, waterBad = 0, logBad = 0;
 const GATE8 = { a: { x: 1263.95, z: -898.6 }, b: { x: 1264.6, z: -883.25 }, c: { x: 1280.9, z: -876.8 } }, LOG8 = { x: 1293.35, z: -865.5 };
 // נהיגה במקשים לאורך דרך עפר. max — כמה מטרים בקריאה אחת
 const PTS = { main: ['n8a', 'n8b', 'n8c', 'n8d'].flatMap((id, i) => nroad(id).pts.slice(i ? 1 : 0)), n8t: nroad('n8t').pts, n8x: nroad('n8x').pts, n8y: nroad('n8y').pts };
@@ -100,6 +108,13 @@ async function follow(id, fwd, max = 400) {
     for (let i = 0; i < 500; i++) { const p = A.position(); gone += Math.hypot(p.x - last.x, p.z - last.z); still = Math.hypot(p.x - last.x, p.z - last.z) < 0.03 ? still + 1 : 0; last = p; let b = 0, bd = 1e9; P.forEach((q, k) => { const d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d < bd) { bd = d; b = k; } }); if (gone > max || still > 60 || b >= P.length - 3) break; const g = window.__st7 && window.__st7.debug(); if (max < 100 && g && g.n === 2 && !g.clean && Math.hypot(p.x - g.next.x, p.z - g.next.z) < 11) break;
       const t = P[Math.min(P.length - 1, b + 3)], a = Math.atan2(t[0] - p.x, -(t[1] - p.z)) - p.heading, e = Math.atan2(Math.sin(a), Math.cos(a)); window.__k.set({ up: p.kmh < (Math.abs(e) > 0.4 ? 16 : 30), down: p.kmh > 36, right: e > 0.05, left: e < -0.05 }); T.stepOnly(4); }
     window.__k.set({ down: true }); T.stepOnly(max > 100 ? 40 : 1); window.__k.set({}); return { gone, step: st0 && st0.stepId }; }, [P, max]);
+}
+const CONVOY = [...nroad('n8a').pts, ...nroad('n8t').pts.slice(1), [1343, -799], [1343, -816], [1343, -832], [1343, -848], [1343, -865], ...nroad('n8k').pts.slice().reverse().slice(0, -5)];
+async function steer(P, vmax, n) { // נהיגה במקשים לאורך נקודות, n צעדים של 4 פריימים
+  return ev(([P, vmax, n]) => { const T = window.__TC3D, A = T.api('player'); let stop = false;
+    for (let i = 0; i < n; i++) { const p = A.position(); let b = 0, bd = 1e9; P.forEach((q, k) => { const d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d < bd) { bd = d; b = k; } }); const e0 = P[P.length - 1], last = Math.hypot(e0[0] - p.x, e0[1] - p.z); let k = b; while (k < P.length - 1 && Math.hypot(P[k][0] - p.x, P[k][1] - p.z) < 7) k++; const t = P[k], a = Math.atan2(t[0] - p.x, -(t[1] - p.z)) - p.heading, e = Math.atan2(Math.sin(a), Math.cos(a)), v = last < 14 ? 6 : Math.abs(e) > 0.4 ? Math.min(vmax, 16) : vmax;
+      window.__k.set({ up: p.kmh < v, down: p.kmh > v + 5, right: e > 0.05, left: e < -0.05 }); T.stepOnly(4); const g = window.__st7 && window.__st7.debug(); if (g && g.stop) { stop = true; break; } }
+    window.__k.set({}); return { stop }; }, [P, vmax, n]);
 }
 async function drive(s) {
   const t = s.a.target, D = Math.hypot(t.x - s.p.x, t.z - s.p.z);
@@ -112,7 +127,8 @@ async function drive(s) {
     if (D > Math.max(10, (t.radius || 10) * 0.7)) { await ev((t) => { const T = window.__TC3D, v = T.api('player').vehicle(); T.api('vehicles').teleport(v, { x: t.x + 4, z: t.z + 4, heading: 0 }); }, t); await run(40); return; }
     await tap('use'); await run(100); return;
   }
-  await walk(t, Math.max(0.7, (t.radius || 1) * 0.6)); await run(6);
+  if (/\(E\)/.test(s.a.obj) && D < 5) { await walk(t, 2.2); await tap('use'); await run(110); if (!(await st()).vid && ++noE > 2) { noE = 0; console.log('      E לא הכניס'); await ev(() => { const T = window.__TC3D, P = T.api('player'), p = P.position(), v = T.api('vehicles').nearest(p.x, p.z, 8); if (v) P.enter(v.id || v); }); await run(90); } return; }
+  await walk(t, Math.max(0.7, (t.radius || 1) * 0.6)); await run(D < Math.max(0.7, (t.radius || 1) * 0.6) ? 40 : 6);
 }
 async function mission(id, i) {
   await ev(([id, i]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) { P.exit(true); } const c = { m37: [1692, -723], m38: [1441, -964], m41: [1290, 1905] }[id]; const v = T.api('vehicles').spawn('sedan', { x: c[0], z: c[1], heading: 0 }, { driver: 'none' }); P.teleport(c[0] + 3, c[1], 0); T.stepOnly(30); if (v) P.enter(v); T.stepOnly(60); M.start(id, { force: true, cut: true, from: i }); }, [id, i]);
