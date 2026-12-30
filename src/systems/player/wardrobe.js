@@ -110,7 +110,7 @@ export function createWardrobe(base, apply) {
   // המערכת שלובשים עכשיו: אחת מ-SETS, או 'mine' — צירוף משלו (מה שקנה)
   const outfit = () => { const q = !worn.over && !worn.neck && SETS.find((o) => o.shirt === worn.shirt && o.trousers === worn.trousers); return q ? q.id : 'mine'; };
   const api = {
-    outfits() { const L = SETS.map((o) => ({ id: o.id, name: o.name })); if (outfit() === 'mine' || mine) L.push({ id: 'mine', name: 'הבגדים שקניתי' }); return L; },
+    outfits() { const L = SETS.map((o) => ({ ...o })), m = outfit() === 'mine' ? worn : mine; if (m) L.push({ id: 'mine', name: 'הבגדים שקניתי', shirt: m.shirt, trousers: m.trousers, over: m.over }); return L; },
     outfit,
     setOutfit(id) {
       const o = SETS.find((q) => q.id === id), cur = outfit(); if (!o && id !== 'mine') return false;

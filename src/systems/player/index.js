@@ -10,7 +10,7 @@ import { takePrebuilt } from '../../core/prebuild.js';
 import { buildCharacter, characterSteps, prepHumans, YOSEF } from './character.js';
 import { createWardrobe } from './wardrobe.js';
 import { closetMenu } from './wardrobe_menu.js';
-import { createBag, bagMenu } from './bag.js'; // התיק שקנה: ביד, על הגב או בתא המטען
+import { createBag, bagOpts } from './bag.js'; // התיק שקנה: ביד, על הגב או בתא המטען
 import { belongings } from '../../shared/belongings.js';
 import { offload } from '../../core/interior_offload.js';
 import { breathe } from '../../core/interior_loader.js';
@@ -999,16 +999,18 @@ export default function createPlayer() {
   api.bag = () => (bag ? bag.debug() : null);
   // הארון בבית (home/house8): outfits() → [{id, name}] של מה שיש לו · outfit() → id · setOutfit(id) → bool
   api.outfits = wardrobe.api.outfits; api.outfit = wardrobe.api.outfit; api.setOutfit = wardrobe.api.setOutfit;
-  // הארון בבית: player.openWardrobe() — תפריט של מה שיש לו
+  // הארון בבית: player.openWardrobe(after, closed) — לוח עם תמונות של כל מה שיש לו (ui/shop, מצב 'side'). אחרי כל החלפה הוא נשאר פתוח; closed() — כשיצאו
   let closet = null;
-  api.openWardrobe = (after) => {
-    const U = ctx.api('ui'), H = { W: wardrobe.api, buy: () => false, toast: (t) => U.toast(t, { icon: 'info', ms: 2200 }), after: (x, p) => { H.toast(x.name); if (after) after(x, p); }, open(m) { closet = { id: 'closet:' + (++lookSeqMenu), opts: m.opts }; U.choice(closet.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); } };
-    const m = closetMenu(H);
-    if (belongings.list('bags').length) m.opts.push({ label: 'התיקים שלי', run: () => H.open(bagMenu(H)) });
-    H.open(m); return true;
+  api.openWardrobe = (after, closed) => {
+    const U = ctx.api('ui'), H = { W: wardrobe.api, toast: (t) => U.toast(t, { icon: 'info', ms: 2200 }), after: (x, p) => { H.toast(x.name); if (after) after(x, p); } };
+    const open = () => {
+      const m = closetMenu(H, () => bagOpts(H)); closet = { id: 'closet:' + (++lookSeqMenu), opts: m.opts, open, closed };
+      U.choice(closet.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label, item: o.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'side' });
+    };
+    open(); return true;
   };
   let lookSeqMenu = 0;
-  const onCloset = (e) => { if (!closet || !e || e.id !== closet.id) return; const c = closet; closet = null; const o = c.opts[e.choice]; if (o) o.run(); };
+  const onCloset = (e) => { if (!closet || !e || e.id !== closet.id) return; const c = closet, o = c.opts[e.choice]; closet = null; if (o) { o.run(); c.open(); } else if (c.closed) c.closed(); };
 
   // ---------- המערכת ----------
   return {
