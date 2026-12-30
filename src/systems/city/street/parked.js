@@ -11,6 +11,7 @@ import { DRIVE } from '../../../shared/villa_cars.js';
 import { CARS } from './parked_data.js';
 import { LINEUPS } from '../../../shared/dealer.js';
 import { HI, carPart, showPart } from './parked_kinds.js';
+import { PARK_PLATES, parkPlate } from '../../vehicles/plates.js';
 
 export const CLS_CAR = 7;
 const CURB = 0.16;                      // המרחק בין צד הרכב לאבן השפה
@@ -29,6 +30,15 @@ export function fillAt(d, h) {
 // רכב שירות שחונה תמיד באותו מקום: הכבאית ברחבה שליד תחנת הכיבוי
 const SERVICE = [{ x: 1517.6, z: 1567.4, heading: -0.083, type: 'firetruck' }];
 export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] }) {
+  // (r8-bikes) שלוש רמות: עד 13 מ' (רכבי היוקרה 24) — הדגם האמיתי ברמה 1, עם הלוחית והכיתובים; עד 36 — הבינוני; משם — הצללית
+  const kindFor = (t) => {
+    const mid = kindOf('parked:' + t, () => carPart(t, true, P)), hi = HI.has(t);
+    if (set.lod[mid] == null) set.setLod(mid, kindOf('parked-far:' + t, () => carPart(t, false, P)), hi ? 24 : 36, hi);
+    if (hi) return mid;
+    const top = kindOf('parked-hi:' + t, () => carPart(t, 'hi', P));
+    if (set.lod[top] == null) set.setLod(top, mid, 13, true);
+    return top;
+  };
   // ברחוב — המקומות המסומנים על הכביש; בחניונים ובחצרות — המקומות מהנתונים (world.spawns.parked)
   const list = (net.bays || []).map((b) => ({ x: b.x, z: b.z, heading: 0, bay: b })).concat((world.spawns && world.spawns.parked) || [], SERVICE);
   const slots = [], st = { slots: 0, street: 0, lot: 0, skip: {} };
@@ -116,9 +126,9 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
       ci = best;
     }
     const hex = c.col[ci];
-    const k = kindOf('parked:' + t, () => carPart(t, true, P));
-    if (set.lod[k] == null) set.setLod(k, kindOf('parked-far:' + t, () => carPart(t, false, P)), HI.has(t) ? 26 : 42); // המפורטים — קרוב יותר: אותו מספר משולשים בערך
-    const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: p.type ? -1 : hash1(id * 53 + 11), item: set.add(k, M, col(hex), CLS_CAR, true), on: true, vid: null, gone: false, villa: p.villa ?? null, k: p.k || 0 };
+    const k = kindFor(t), pn = Math.floor(hash1(id * 61 + 29) * PARK_PLATES), tint = col(hex);
+    tint[2] += pn * 2; // מספר הלוחית, ארוז בצבע המופע (pull.js)
+    const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: p.type ? -1 : hash1(id * 53 + 11), plate: parkPlate(pn), item: set.add(k, M, tint, CLS_CAR, true), on: true, vid: null, gone: false, villa: p.villa ?? null, k: p.k || 0 };
     slots.push(s); taken.push(s);
     { const k = Math.floor(x / 8) * 100003 + Math.floor(z / 8), l = lotG.get(k); if (l) l.push(s); else lotG.set(k, [s]); }
     if (p.bay) st.street++; else st.lot++;
@@ -129,8 +139,7 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
   const daily = [];
   for (const s of env.showCars || []) {
     if (s.lot) {
-      const c = CARS[s.type], k = kindOf('parked:' + s.type, () => carPart(s.type, true, P)), Y = (u, w) => env.H(s.x + Math.sin(s.h) * u + Math.cos(s.h) * w, s.z - Math.cos(s.h) * u + Math.sin(s.h) * w);
-      if (set.lod[k] == null) set.setLod(k, kindOf('parked-far:' + s.type, () => carPart(s.type, false, P)), HI.has(s.type) ? 26 : 42);
+      const c = CARS[s.type], k = c && kindFor(s.type), Y = (u, w) => env.H(s.x + Math.sin(s.h) * u + Math.cos(s.h) * w, s.z - Math.cos(s.h) * u + Math.sin(s.h) * w);
       if (c) set.add(k, basis(s.x, s.y, s.z, Math.sin(s.h), (Y(1.4, 0) - Y(-1.4, 0)) / 2.8, -Math.cos(s.h), (Y(0, 0.8) - Y(0, -0.8)) / 1.6), col(s.hex), CLS_CAR, true);
       continue;
     }
@@ -152,21 +161,27 @@ function basis(x, y, z, fx, dy, fz, rl) {
 
 const REFILL = 215;     // מעבר לטווח הציור (high ‏200, ‏low ‏130) — רק שם מכונית מופיעה או נעלמת
 const FOOT = 1.15, MAX_LIVE = 6;
+// (r8-bikes) ברגל: שני הכלים הקרובים ביותר מתחלפים בדגם המלא כבר מ-5.5 מ' (פנים, פנסים, ברק) — לא רק כשנוגעים בהם. עד FOOT הם
+// נעולים ל-E, כמו קודם: אחרת E היה נכנס לכלי חונה במקום לרכב של המשימה שעומד לידו
+const LOOK = 5.5, LOOK_N = 2;
 function runtime(slots, set, env, daily = []) {
   const G = 48, grid = new Map(), live = [];
   slots.forEach((s) => { const k = Math.floor(s.x / G) * 4096 + Math.floor(s.z / G), l = grid.get(k); if (l) l.push(s); else grid.set(k, [s]); });
-  let cur = 0, tick = 0, inited = false;
+  let cur = 0, tick = 0, inited = false, hourNow = 12;
   const show = (s, on) => { if (s.on !== on) { s.on = on; set.setOff(s.item, !on); } };
   // המרחק ממלבן הרכב
   const rectD = (s, x, z) => { const dx = x - s.x, dz = z - s.z, S = Math.sin(s.h), Co = Math.cos(s.h); return Math.hypot(Math.max(0, Math.abs(dx * S - dz * Co) - s.L), Math.max(0, Math.abs(dx * Co + dz * S) - s.W)); };
   const around = (x, z, r, fn) => { for (let i = Math.floor((x - r) / G); i <= Math.floor((x + r) / G); i++) for (let j = Math.floor((z - r) / G); j <= Math.floor((z + r) / G); j++) { const l = grid.get(i * 4096 + j); if (l) for (let k = 0; k < l.length; k++) fn(l[k]); } };
-  function activate(V, s) {
-    if (s.vid || !s.on) return;
+  function activate(V, s, look = false) {
+    if (s.vid) { if (!look) { s.look = false; lock(V, s, false); } return; }
+    if (!s.on) return;
     if (live.length >= MAX_LIVE) { const o = live.find((q) => !q.moved && q.idle > 2); if (o) back(V, o); }
-    const vid = V.spawn(s.type, { x: s.x, z: s.z, heading: s.h }, { driver: 'none', color: s.hex });
+    const vid = V.spawn(s.type, { x: s.x, z: s.z, heading: s.h }, { driver: 'none', color: s.hex, plate: s.plate });
     if (!vid) return;
-    s.vid = vid; s.moved = false; s.idle = 0; s.p0 = null; s.still = 0; show(s, false); live.push(s);
+    s.vid = vid; s.look = look; s.locked = false; if (look) lock(V, s, true);
+    s.moved = false; s.idle = 0; s.p0 = null; s.still = 0; show(s, false); live.push(s);
   }
+  function lock(V, s, on) { if (s.locked !== on && V.setLocked) { s.locked = on; V.setLocked(s.vid, on); } }
   const drop = (s) => { const i = live.indexOf(s); if (i >= 0) live.splice(i, 1); s.vid = null; s.glide = null; };
   // לא נגעו בה — חוזרת לתפאורה
   function back(V, s) { V.despawn(s.vid); drop(s); show(s, true); }
@@ -186,16 +201,18 @@ function runtime(slots, set, env, daily = []) {
     V.teleport(s.vid, { x: G.x + (s.x - G.x) * e, z: G.z + (s.z - G.z) * e, heading: G.h + G.dh * e });
     if (k >= 1) { s.glide = null; s.moved = false; s.p0 = null; s.idle = 0; s.still = 0; }
   }
-  let want = null;
+  let left = null;
+  const near = [], nearer = (a, b) => a.fd - (a.vid ? 0.8 : 0) - b.fd + (b.vid ? 0.8 : 0);
   // נקרא כל 2 צעדי סימולציה (city update)
   function step({ V, vlist, pos, foot, hour, day }) {
-    tick++;
+    tick++; hourNow = hour;
     if (day != null) setDay(day);
     if (!slots.length || !pos) return;
     if (!inited) { inited = true; for (const s of slots) show(s, s.r < fillAt(s.d, hour)); }
     // שעות: כמה מקומות בכל צעד, רק רחוק מהשחקן
     for (let n = 0; n < 8; n++) {
       const s = slots[cur = (cur + 1) % slots.length];
+      if (s.tv) { if (V.get(s.tv)) continue; s.tv = null; } // הכלי שנלקח מכאן עוד קיים — המקום נשאר ריק (left.js)
       if (s.vid || (s.x - pos.x) ** 2 + (s.z - pos.z) ** 2 < REFILL * REFILL) continue;
       show(s, s.r < fillAt(s.d, hour)); s.gone = false;
     }
@@ -212,9 +229,15 @@ function runtime(slots, set, env, daily = []) {
       });
     }
     if (foot) {
-      want = null; let bd = FOOT;
-      around(pos.x, pos.z, 5, (s) => { if (s.on && !s.vid) { const d = rectD(s, pos.x, pos.z); if (d < bd) { bd = d; want = s; } } });
-      if (want) activate(V, want);
+      // LOOK_N הקרובים (מי שכבר מוחלף — קודם, עם מרווח, בלי הלוך ושוב). הדגם המלא עוד נבנה ב-Worker — מחכים לו, בלי להראות בינתיים את הרחוק
+      near.length = 0;
+      around(pos.x, pos.z, LOOK + 5, (s) => { if ((s.on && !s.vid) || (s.vid && s.look && !s.moved)) { s.fd = rectD(s, pos.x, pos.z); if (s.fd < (s.vid ? LOOK + 2 : LOOK)) near.push(s); } });
+      near.sort(nearer);
+      for (let i = 0; i < near.length; i++) {
+        const s = near[i];
+        if (s.vid) { if (i >= LOOK_N && !(tick - s.hot < 90) && s.fd > FOOT) back(V, s); else lock(V, s, s.fd >= FOOT); }
+        else if (i < LOOK_N && (!V.ready || V.ready(s.type))) activate(V, s, s.fd >= FOOT);
+      }
     }
     for (let i = live.length - 1; i >= 0; i--) if (live[i].glide) glide(V, live[i]);
     if (tick % 10 === 0) {
@@ -227,11 +250,11 @@ function runtime(slots, set, env, daily = []) {
       for (let i = live.length - 1; i >= 0; i--) {
         const s = live[i], g = V.get(s.vid);
         if (!g) { drop(s); s.gone = true; continue; }
-        if (g.driver !== 'none') { drop(s); s.gone = true; continue; } // נכנסו אליה — מעכשיו רכב רגיל
+        if (g.driver !== 'none') { lock(V, s, false); if (g.driver === 'player') { s.tv = s.vid; if (left) left.add(s.vid, ['car', s.x, s.z]); } drop(s); s.gone = true; continue; } // נכנסו אליה — מעכשיו רכב רגיל
         if (s.glide) continue;
         s.idle++;
         if (!s.p0 && s.idle > 1) s.p0 = [g.x, g.z, g.heading];
-        if (!s.moved && s.p0 && (Math.hypot(g.x - s.p0[0], g.z - s.p0[1]) > 0.2 || Math.hypot(g.x - s.x, g.z - s.z) > 0.6 || Math.abs(Math.sin(g.heading - s.p0[2])) > 0.03 || g.damage > 0.01)) s.moved = true;
+        if (!s.moved && s.p0 && (Math.hypot(g.x - s.p0[0], g.z - s.p0[1]) > 0.2 || Math.hypot(g.x - s.x, g.z - s.z) > 0.6 || Math.abs(Math.sin(g.heading - s.p0[2])) > 0.03 || g.damage > 0.01)) { s.moved = true; lock(V, s, false); }
         const d = Math.hypot(g.x - pos.x, g.z - pos.z);
         if (s.lx != null && Math.hypot(g.x - s.lx, g.z - s.lz) < 0.05) s.still++; else s.still = 0;
         s.lx = g.x; s.lz = g.z;
@@ -246,6 +269,11 @@ function runtime(slots, set, env, daily = []) {
   setDay(1);
   return {
     step,
+    setLeft(l) { left = l; },
+    /** המקום ב-(x, z), ל-left.js: free — חוזר לשגרה, hold(vid) — ריק כל עוד vid קיים */
+    spot(x, z) { let s = null; around(x, z, 2, (q) => { if (Math.abs(q.x - x) < 0.5 && Math.abs(q.z - z) < 0.5) s = q; }); return s && { free() { s.tv = null; s.gone = false; if (!s.vid) show(s, s.r < fillAt(s.d, hourNow)); }, hold(vid) { s.tv = vid; s.gone = true; if (!s.vid) show(s, false); } }; },
+    /** E ממרחק: כלי חונה שכבר מוצג בדגם המלא, עד r מ' מהדופן שלו (player — רק כשאין רכב אחר ואין משימה שמחכה) → vid | null */
+    look(x, z, r = 3.2) { let id = null, b = r; for (const s of live) { const d = rectD(s, x, z); if (s.locked && d < b) { b = d; id = s.vid; } } return id; },
     /** התצוגה באולם של סוכנות הרכב לפי היום במשחק */
     setDay,
     // (r4-gfx-inside1) מול דלת שנכנסים בה בהליכה לא חונים: P — נקודות {x, z} על המעבר, r — המרחק מצד הרכב. מחזיר כמה מקומות בוטלו

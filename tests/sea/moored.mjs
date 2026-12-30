@@ -225,7 +225,10 @@ if (only.includes('refill') && one) {
   ok('המקום פנוי לחכה כל עוד הסירה איננה', free === false);
   await step(120); ok('כשהשחקן קרוב המקום נשאר ריק', (await on()) === false);
   await ev((q) => window.__TC3D.api('vehicles').teleport(q, { x: 200, z: 1400, heading: 0 }), v); await step(90);
-  ok('כשהשחקן רחוק המקום מתמלא, והסירה שלו נשארת אצלו', (await on()) === true && (await st()).vid === v);
+  // (r8-bikes) הבעלים: המקום שממנו נלקחה נשאר ריק כל עוד הסירה קיימת, גם מרחוק
+  ok('כשהשחקן רחוק והסירה אצלו — המקום נשאר ריק', (await on()) === false && (await st()).vid === v);
+  await goto(2000, 2000, 0); await step(120); // goto מוציא אותו מהסירה ומסלק אותה
+  ok('הסירה כבר לא קיימת והשחקן רחוק — המקום מתמלא', (await on()) === true);
 }
 if (only.includes('rental')) {
   await goto(842, 1139, -Math.PI / 2, 1.7); await step(240);
