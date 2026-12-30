@@ -3,7 +3,8 @@
 // node tests/missions/human/walkc.mjs --from=m21 --upto=m30 [--dist=] [--shots=dir] [--every=25 (צילום כל N שנ׳)] [--reload=2 (באיזה שינוי שלב)] [--mess=שם] [--after] [--quiet]
 // קיצור יחיד: המשימות שלפני from מסומנות כגמורות. משם: שמירה, דף חדש, ומשחקים.
 import { openGame } from './human.mjs';
-import { MESS } from './mess.mjs';
+import { MESS, buy, sleep } from './mess.mjs';
+const ERR = { 'm21.s1': buy, 'm26.s1': sleep, 'm29.s1': buy }; // --errands: קנייה ושינה באמצע
 const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').slice(k.length + 3) || d, has = (k) => process.argv.includes('--' + k);
 const from = arg('from', 'm21'), upto = arg('upto', from), every = +arg('every', 0) * 60, reloadAt = arg('reload', '2').split(','), mess = arg('mess', ''), t0 = Date.now();
 const h = await openGame({ dist: arg('dist'), shots: arg('shots', null), quiet: has('quiet'), params: '&flow&persist' });
@@ -26,8 +27,8 @@ const reload = async (why) => { const a = await pose(); await save(); await bad(
   console.log(`   ⟳ דף חדש (${why}): ${a.step} "${a.obj}" → ${b.step || '—'} "${b.obj || ''}" · זז ${Math.round(Math.hypot(a.x - b.x, a.z - b.z))} מ' · ${a.veh} → ${b.veh} · ₪${a.money}→${b.money} · ${a.tod.toFixed(1)}→${b.tod.toFixed(1)}`); await h.shot('reload_' + why); };
 h.reload = reload; h.bad = bad;
 const out = [];
-for (let i = +from.slice(1); i <= +upto.slice(1); i++) {
-  const id = 'm' + String(i).padStart(2, '0'); let guard = 0, last = '', T1 = 0, s = await st();
+for (let i = 0; i < 20 && !out.some((q) => q.id === upto); i++) { // כולל משימות הבית והמוסך שבאמצע (h3), עד סוף upto
+  const id = i ? 'next' : from; let guard = 0, last = '', T1 = 0, s = await st();
   while (!s.id && guard++ < 300) {
     const f = s.f || {}, key = [f.id, f.kind, f.phase, s.line].join('|'); if (key !== last) { last = key; console.log('   ⋯ ' + T1 + " שנ' " + key); await h.shot(`tr_${id}_${f.kind || ''}_${f.phase || ''}`); }
     if (f.phase === 'ring') { await h.tap('mission'); await h.step(30); T1++; }
@@ -35,9 +36,9 @@ for (let i = +from.slice(1); i <= +upto.slice(1); i++) {
     else { const q = await h.status(true); if (q.retry) await h.tap('mission'); await h.step(60); T1++; }
     s = await st();
   }
-  if (s.id !== id) { if (!s.id || i === +from.slice(1)) { console.log('✗ במקום', id, 'הגיע', s.id); await h.shot('STUCK'); if (!s.id) break; } }
+  if (!s.id || (!i && s.id !== from)) { { console.log('✗ במקום', id, 'הגיע', s.id); await h.shot('STUCK'); if (!s.id) break; } }
   let n = 0; const M = mess ? { ...MESS[mess] } : null;
-  const r = await h.play(s.id, { running: true, maxFails: 4, onStep: async (hh, q, k) => { n++; await bad(k); const R = reloadAt.find((q) => q === String(n) || (q.length > 1 && k.includes(q))); if (R && !hh['r' + id + R]) { hh['r' + id + R] = 1; await reload(k); return true; } if (M && M.step) return M.step(hh, q, k, n); return false; } });
+  const r = await h.play(s.id, { running: true, maxFails: 4, onStep: async (hh, q, k) => { n++; await bad(k); const R = reloadAt.find((q) => q === String(n) || (q.length > 1 && k.includes(q))); if (R && !hh['r' + id + R]) { hh['r' + id + R] = 1; await reload(k); return true; } const did = has('errands') && ERR[k.split('|')[0]]; if (did && !hh['e' + k.split('|')[0]]) { hh['e' + k.split('|')[0]] = 1; await did(hh); await bad('סידורים'); return true; } if (M && M.step) return M.step(hh, q, k, n); return false; } });
   await bad('סוף ' + id); out.push(r); if (!r.ok) await h.shot('BAD_' + id);
 }
 if (has('after')) { const { after } = await import('./after.mjs'); await after(h, { reload, bad }); }

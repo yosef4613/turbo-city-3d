@@ -16,3 +16,29 @@ const ACTS = {
 const seq = (list) => ({ step: async (h, s, k, n) => { const f = ACTS[list[n % list.length]]; if (f) await f(h, s); await h.step(20); await h.bad('בלגן ' + list[n % list.length] + ' ' + k); return true; } });
 export const MESS = { a: seq(['spamF', 'back', 'phone', 'out', 'crash', 'map']), c: seq(['lose', 'lose']), d: seq(['bust', 'bust']), b: seq(['phone', 'out', 'spamF', 'crash', 'map', 'back']) };
 void D;
+// ---- סידורים באמצע משימה, במקשים: קונים שדרוג בטלפון, ונוסעים הביתה לישון ----
+const focus = (h) => h.ev(() => { const e = [...document.querySelectorAll('.focus')].find((x) => x.offsetParent); return e ? e.textContent.trim().slice(0, 80) : ''; });
+const press = async (h, k, n = 1) => { for (let i = 0; i < n; i++) { await h.tap(k); await h.real(0.15); } };
+export async function buy(h) {
+  const m0 = (await h.status()).money; await h.tap('phone'); await h.real(0.6); if (!(await h.status()).ui) { await h.tap('phone'); await h.real(0.6); }
+  const find = async (re, keys) => { const seen = []; for (const k of keys) { const f = await focus(h); seen.push(f.slice(0, 20)); if (re.test(f)) return true; await press(h, k); } console.log('   קנייה: לא נמצא ' + re + ' · ' + [...new Set(seen)].join(' / ')); return false; };
+  let got = ''; const grid = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown'];
+  if (await find(/^מוסך/, grid)) { await press(h, 'action'); await h.real(0.5); if (await find(/^(מנוע|בלמים|אחיזה|צמיגים|ניטרו).*₪/, Array(24).fill('ArrowDown'))) { got = await focus(h); await h.shot('buy'); await press(h, 'action'); await h.real(0.6); await h.shot('bought'); } }
+  for (let k = 0; k < 6 && (await h.status()).ui; k++) { await h.tap('phone'); await h.real(0.4); }
+  const m1 = (await h.status()).money; console.log(`   ☻ קנייה באמצע: ${got} · ₪${m0} → ₪${m1}`); return m1 < m0;
+}
+export async function sleep(h, want = 'לנוח') {
+  const D = { x: 3373, z: 808, label: 'הבית' }, t0 = await h.ev(() => window.__TC3D.api('core').time().tod); let s = await h.status();
+  if (!s.vid && Math.hypot(s.p.x - D.x, s.p.z - D.z) > 90) await h.nearestCar(400);
+  if ((await h.status()).vid) { await h.driveTo(D, { stopShort: 22, until: 'none', max: 60 * 420 }); await h.exitCar(); }
+  for (let k = 0; k < 5 && !(await h.status()).in; k++) { await h.walkTo(D, { near: 0.6, max: 2400, slow: true, until: 'none' }); await h.ev(([x, z]) => window.__H.look(x, z), [D.x, D.z - 3]); await h.hold('up', 80); await h.step(60); }
+  s = await h.status(); if (!s.in) { console.log('   ☻ שינה: לא נכנסתי הביתה (' + Math.round(s.p.x) + ',' + Math.round(s.p.z) + ')'); return false; }
+  const bed = await h.ev(() => (window.__TC3D.api('home').interior().actions || []).filter((a) => a.act === 'sleep').sort((a, b) => (a.y || 0) - (b.y || 0))[0]);
+  if (bed) await h.indoor({ x: bed.x, z: bed.z, label: 'המיטה' }, { near: 0.8, until: 'none', max: 3000 });
+  await h.shot('bed'); await h.tap('action'); await h.real(0.6); await h.shot('bed_menu');
+  for (let k = 0; k < 10 && !(await focus(h)).includes(want); k++) await press(h, k < 5 ? 'ArrowDown' : 'ArrowLeft'); const f = await focus(h);
+  await press(h, 'action'); await h.real(3); await h.shot('slept'); const t1 = await h.ev(() => window.__TC3D.api('core').time().tod); if ((await h.status()).ui) await press(h, 'use');
+  console.log(`   ☻ שינה באמצע: "${f}" · ${t0.toFixed(1)} → ${t1.toFixed(1)}`);
+  for (let k = 0; k < 5 && (await h.status()).in; k++) { await h.indoor({ x: D.x, z: D.z + 0.45, label: 'היציאה' }, { near: 0.3, until: 'none', max: 3000 }); await h.ev(() => window.__H.indoorPush(0, 1)); await h.step(60); }
+  s = await h.status(); if (s.in) console.log('   ☻ שינה: לא יצאתי'); return !s.in;
+}
