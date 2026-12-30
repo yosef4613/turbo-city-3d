@@ -58,8 +58,8 @@ function watchSheet(R) {
 }
 function browse(R, o) {
   let i = o.start || 0; const n = o.n;
-  sheet(R, { title: o.title, w: o.w, h: o.h, live: true, foot: n > 1 ? '◄ ► לדפדף · F — לסגור' : 'F — לסגור', draw: (g, w, h) => o.draw(g, w, h, i), keys: (Q, I) => {
-    if (n > 1 && I.pressed('left')) { I.consume('left'); i = (i + 1) % n; } else if (n > 1 && I.pressed('right')) { I.consume('right'); i = (i + n - 1) % n; } else if (I.pressed('action')) { I.consume('action'); closeSheet(Q); }
+  sheet(R, { title: o.title, w: o.w, h: o.h, live: true, foot: n > 1 ? '◄ ► לדפדף · F או E — לסגור' : 'F או E — לסגור', draw: (g, w, h) => o.draw(g, w, h, i), keys: (Q, I) => {
+    if (n > 1 && I.pressed('left')) { I.consume('left'); i = (i + 1) % n; } else if (n > 1 && I.pressed('right')) { I.consume('right'); i = (i + n - 1) % n; } else if (I.pressed('action') || I.pressed('use')) { I.consume('action'); I.consume('use'); closeSheet(Q); }
   } });
 }
 
@@ -86,9 +86,9 @@ function recordMenu(R) {
   if (A.st.rec.phase === 'review') return review(R);
   if (A.st.save.queue.length >= 3) return void R.toast(T.RECORD_TEXT.full, 'talk', 4500);
   const L0 = L.recipients(prog(R));
-  const who = (page) => R.menu(T.RECORD_TEXT.who, [...L0.slice(page * 6, page * 6 + 6).map((p) => ({ label: p.to, run: () => what(p.id, 0) })), ...(L0.length > 6 ? [{ label: 'עוד…', run: () => who((page + 1) * 6 < L0.length ? page + 1 : 0) }] : [])]);
-  const what = (to, page) => R.menu(T.RECORD_TEXT.what, [...T.GREETINGS.slice(page * 5, page * 5 + 5).map((g) => ({ label: g.name, run: () => record(R, to, g.id) })), { label: 'עוד…', run: () => what(to, (page + 1) % 2) }]);
-  who(0);
+  const who = () => R.menu(T.RECORD_TEXT.who, L0.map((p) => ({ label: p.to, item: { art: { kind: 'person' } }, run: () => what(p.id) })));
+  const what = (to) => R.menu(T.RECORD_TEXT.what, T.GREETINGS.map((g) => ({ label: g.name, item: { verb: 'להקליט', art: { kind: 'mic' } }, run: () => record(R, to, g.id) })));
+  who();
 }
 function record(R, to, greet) {
   const A = R.rad; A.st.rec = L.recStart(A.st.rec, to, greet, R.t()); R.redraw('rec');
@@ -120,18 +120,18 @@ function guest(R) {
 // ---------- קונסולה, מיון, ספרייה ----------
 function mixer(R) {
   const A = R.rad; let i = 0; if (A.mix.done) A.mix = L.mixNew();
-  sheet(R, { title: 'הקונסולה', w: 640, h: 440, live: true, foot: '▲▼ להזיז · ◄► ערוץ · F — לקום', draw: (g, w, h) => {
+  sheet(R, { title: 'הקונסולה', w: 640, h: 440, live: true, foot: '▲▼ להזיז · ◄► ערוץ · F או E — לקום', draw: (g, w, h) => {
     g.fillStyle = '#263238'; g.fillRect(0, 0, w, h); g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#FFE08A'; g.font = `800 26px ${Art.FONT}`; g.fillText(A.mix.done ? 'איזון מושלם!' : 'כל מחוון לפס הירוק', w / 2, 30);
     T.MIXER.forEach((c, k) => { const x = w - 90 - k * 150, y0 = 80, H = 270, v = A.mix.v[k]; g.fillStyle = k === i ? '#3d5560' : '#1b2428'; g.fillRect(x - 58, 56, 116, 350); g.fillStyle = '#0b1012'; g.fillRect(x - 5, y0, 10, H); g.fillStyle = '#35a864'; g.fillRect(x - 30, y0 + H * (1 - c.hi), 60, H * (c.hi - c.lo)); g.fillStyle = v >= c.lo && v <= c.hi ? '#7dffb0' : '#f2a33a'; g.fillRect(x - 34, y0 + H * (1 - v) - 9, 68, 18); g.fillStyle = '#fff'; g.font = `700 24px ${Art.FONT}`; g.fillText(c.name, x, 382); });
   }, keys: (Q, I) => {
     const move = (d) => { A.mix = L.mixSet(A.mix, i, A.mix.v[i] + d); if (A.mix.done) { Q.toast(T.MIXER_TEXT.done, 'talk', 4500); Q.sfx('ding', { volume: 0.5 }); emit(Q, 'mixer_done'); closeSheet(Q); } else Q.sfx('uiClick', { volume: 0.3 }); };
-    if (I.pressed('left')) { I.consume('left'); i = Math.min(3, i + 1); } else if (I.pressed('right')) { I.consume('right'); i = Math.max(0, i - 1); } else if (I.pressed('up')) { I.consume('up'); move(0.08); } else if (I.pressed('down')) { I.consume('down'); move(-0.08); } else if (I.pressed('action')) { I.consume('action'); closeSheet(Q); }
+    if (I.pressed('left')) { I.consume('left'); i = Math.min(3, i + 1); } else if (I.pressed('right')) { I.consume('right'); i = Math.max(0, i - 1); } else if (I.pressed('up')) { I.consume('up'); move(0.08); } else if (I.pressed('down')) { I.consume('down'); move(-0.08); } else if (I.pressed('action') || I.pressed('use')) { I.consume('action'); I.consume('use'); closeSheet(Q); }
   } });
   R.toast(T.MIXER_TEXT.ask, 'talk', 4000);
 }
 function sortAsk(R) {
   const A = R.rad, r = T.RECORDS.find((x) => x.id === A.sort.list[A.sort.i]);
-  R.menu(T.SORT_TEXT.ask.replace('{name}', r.name), Object.entries(T.BINS).map(([id, label]) => ({ label, run: () => {
+  R.menu(T.SORT_TEXT.ask.replace('{name}', r.name), Object.entries(T.BINS).map(([id, label]) => ({ label, item: { verb: 'לשים כאן', art: { kind: 'tape2' } }, run: () => {
     const q = L.sortPut(A.sort, id); A.sort = q.S;
     if (A.sort.done) { R.toast(T.SORT_TEXT.done, 'talk', 4500); R.sfx('ding', { volume: 0.5 }); emit(R, 'sort_done', A.sort.miss); return; }
     R.toast(q.ok ? T.SORT_TEXT.right : T.SORT_TEXT.wrong, 'talk', 2200); R.after(0.5, () => sortAsk(R));
@@ -139,17 +139,17 @@ function sortAsk(R) {
 }
 function listen(R) {
   const list = L.tapes(prog(R));
-  const pick = (page) => R.menu('איזו הקלטה?', [...list.slice(page * 6, page * 6 + 6).map((t) => ({ label: t.name, run: () => {
+  const pick = () => R.menu('איזו הקלטה?', list.map((t) => ({ label: t.name, item: { verb: 'להשמיע', art: { kind: 'tape2' } }, run: () => {
     const r = L.listenStart(t, R.call('audio', 'line', t.key), speaking(R.ctx)); if (!r.ok) return void R.toast(T.LISTEN_TEXT[r.why], 'info', 3000);
     const c = item('chair_lib'), p = pt(c.x, c.z, c.ry), o = D.ACTIONS.find((a) => a.id === 'listen').at, q = pt(o.x, o.z); R.sit({ x: p.x, z: p.z, yaw: p.yaw, outX: q.x, outZ: q.z });
     R.rad.spin = R.t() + 12; R.call('audio', 'say', r.say.char, r.say.text, { lineId: r.say.lineId }); R.toast(T.LISTEN_TEXT.playing, 'info', 2500); emit(R, 'listened', t.key);
-  } })), ...(list.length > 6 ? [{ label: 'עוד…', run: () => pick((page + 1) * 6 < list.length ? page + 1 : 0) }] : [])]);
-  pick(0);
+  } })));
+  pick();
 }
 function station(R) {
   const list = R.call('audio', 'stations') || [], opts = [...list, { id: 'off', name: 'לכבות' }];
-  const pick = (page) => R.menu('מה מתנגן ברדיו?', [...opts.slice(page * 6, page * 6 + 6).map((s) => ({ label: s.name, run: () => { const r = L.stationPick(list, s.id, speaking(R.ctx)); if (!r.ok) return void R.toast(T.LISTEN_TEXT.busy, 'info', 3000); R.call('audio', 'setStation', r.id); R.redraw('station'); R.redraw('ticker'); R.toast('הבורר על ״' + s.name + '״. ' + (au(R)?.roomRadio ? 'נשמע כאן וברכב' : 'נשמע ברכב'), 'info', 3500); } })), ...(opts.length > 6 ? [{ label: 'עוד…', run: () => pick((page + 1) * 6 < opts.length ? page + 1 : 0) }] : [])]);
-  pick(0);
+  const pick = () => R.menu('מה מתנגן ברדיו?', opts.map((s, i) => ({ label: s.name, item: { verb: s.id === 'off' ? 'לכבות' : 'להפעיל', art: s.id === 'off' ? { kind: 'no' } : { kind: 'radio2', c: ['#8a4a2a', '#2f6f8f', '#7a2f3f', '#3f7a4a', '#5a4a8a', '#b0762a'][i % 6] } }, run: () => { const r = L.stationPick(list, s.id, speaking(R.ctx)); if (!r.ok) return void R.toast(T.LISTEN_TEXT.busy, 'info', 3000); R.call('audio', 'setStation', r.id); R.redraw('station'); R.redraw('ticker'); R.toast('הבורר על ״' + s.name + '״. ' + (au(R)?.roomRadio ? 'נשמע כאן וברכב' : 'נשמע ברכב'), 'info', 3500); } })));
+  pick();
 }
 
 // ---------- הפעולות ----------

@@ -43,6 +43,8 @@ const POST = [['דרושים נהגים', 'שיודעים גם לעצור', '#e0
   ['דרושים גוררים', 'עם סבלנות וכבל', '#4a90c8', (g, u) => { g.strokeStyle = '#f1e9d8'; g.lineWidth = 6 * u; g.beginPath(); g.moveTo(0, -28 * u); g.lineTo(0, -8 * u); g.stroke(); g.beginPath(); g.arc(0, 5 * u, 13 * u, -1.5, 2.6); g.stroke(); g.fillStyle = '#151916'; g.fillRect(-9 * u, -30 * u, 18 * u, 8 * u); }]];
 const poster = (q) => (g, w, h) => { g.fillStyle = q[2]; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.2)'; for (let i = 0; i < 9; i++) { const a = (i / 9) * 2 * PI; g.beginPath(); g.moveTo(w / 2, h * 0.42); g.lineTo(w / 2 + Math.cos(a) * w * 1.2, h * 0.42 + Math.sin(a) * w * 1.2); g.lineTo(w / 2 + Math.cos(a + 0.34) * w * 1.2, h * 0.42 + Math.sin(a + 0.34) * w * 1.2); g.fill(); } g.save(); g.translate(w / 2, h * 0.43); q[3](g, w / 100); g.restore(); g.fillStyle = INK; g.fillRect(0, h * 0.72, w, h * 0.28); txt(g, q[0], w / 2, h * 0.81, h * 0.12, CREAM, { w: 900, max: w * 0.94 }); txt(g, q[1], w / 2, h * 0.93, h * 0.07, q[2], { max: w * 0.92 }); };
 
+// הציור של כל עבודה בלוח (ui/shop/scenes.js)
+const JOB_ART = { taxi: 'taxicar', delivery: 'truck', cargo: 'container', tow: 'garage', ambulance: 'siren', racing: 'flag', stunt: 'flag', photo: 'newspage', fishing: 'fish', police: 'cop', fire: 'firestation', port: 'port', bus: 'truck' };
 export default (place) => {
   const W = place.world || { buildings: [] }; let L = [], refT = 0, pins = null, spin = 0, num = 40, sel = 0;
   const mem = (R) => R.api('city').rooms().mem('hq') || R.mem, logo = (bg) => (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); if (!(place.logo && place.logo(g, w * 0.04, h * 0.04, w * 0.92, h * 0.92))) txt(g, 'מגדל המטה', w / 2, h / 2, h * 0.24, GOLD); };
@@ -61,8 +63,8 @@ export default (place) => {
     R.menu(`${j.name} · ${J.payText(j)} · ${j.place}`, [{ label: 'להתחיל עכשיו', run: () => go(R, j) }, ...(Number.isFinite(j.x) ? [{ label: 'לסמן על המפה', run: () => { J.mark(R, j); R.sfx('click'); return `${j.place} מסומן על המפה`; } }] : []), { label: 'חזרה ללוח', run: () => { R.after(0.05, () => boardMenu(R)); } }]);
   }
   function boardMenu(R, page = 0) {
-    refresh(R); if (!L.length) return 'הלוח מתעדכן. רגע.'; const S = L.slice().sort((a, b) => b.avail - a.avail), P = 6, n = Math.ceil(S.length / P), rows = S.slice(page * P, page * P + P);
-    R.menu('איזו עבודה?', [...rows.map((j) => ({ label: j.avail ? `${j.name} · ${J.payText(j)} · ${j.place}` : `${j.name} — ${j.reason}`, run: () => { R.after(0.05, () => jobMenu(R, j)); } })), ...(n > 1 ? [{ label: page + 1 < n ? 'עוד עבודות' : 'להתחלה', run: () => { R.after(0.05, () => boardMenu(R, (page + 1) % n)); } }] : [])]); return null;
+    refresh(R); if (!L.length) return 'הלוח מתעדכן. רגע.'; const S = L.slice().sort((a, b) => b.avail - a.avail), rows = S; void page;
+    R.menu('איזו עבודה?', rows.map((j) => ({ label: j.avail ? `${j.name} · ${J.payText(j)} · ${j.place}` : `${j.name} — ${j.reason}`, item: { name: j.name, note: j.avail ? `${J.payText(j)} · ${j.place}` : j.reason, verb: 'לפרטים', art: { kind: JOB_ART[j.id] || 'person' } }, run: () => { R.after(0.05, () => jobMenu(R, j)); } }))); return null;
   }
   function adviser(R) {
     refresh(R); const A = J.advise(R, L); R.say('gutman', A.text, 6);

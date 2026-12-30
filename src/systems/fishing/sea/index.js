@@ -33,7 +33,7 @@ export async function createSea(ctx, core) {
   function sea() { const k = call('render', 'weather') || 'clear', q = PRE[k] || PRE.clear; return model.seaState({ kind: k, wind: q[0], swell: q[1], gust: Math.sin(ctx.clock.t * 0.05) * 1.2 }); }
 
   // ---------- שאלות (חלון הבחירה של המשחק) ----------
-  function ask(q, opts, cancel) { S.asking = { id: 'sea:' + ctx.clock.t.toFixed(2) + ':' + opts.length, opts, cancel }; call('ui', 'choice', S.asking.id, q, opts.map((o, i) => ({ id: i, label: o[0] }))); }
+  function ask(q, opts, cancel) { S.asking = { id: 'sea:' + ctx.clock.t.toFixed(2) + ':' + opts.length, opts, cancel }; call('ui', 'choice', S.asking.id, q, opts.map((o, i) => ({ id: i, label: o[0], item: o[2] }))); }
   ctx.on('ui:choice', (e) => { const a = S.asking; if (!a || !e || e.id !== a.id) return; S.asking = null; const o = a.opts[e.choice]; if (o && e.choice != null) o[1](); else if (a.cancel) a.cancel(); });
   const quiet = () => S.asking || ui.open || call('ui', 'isOpen');
 
@@ -109,9 +109,9 @@ export async function createSea(ctx, core) {
   const dist = (s) => Math.round(Math.hypot(s.x - S.b.pose.x, s.z - S.b.pose.z) / 50) * 50;
   function menu() {
     if (!S.b || S.f) return; const b = S.b, berth = S.at === 'berth', o = [];
-    for (const s of D.spots) if (s !== S.spot) o.push([`${s.name} · ${s.depth} מ׳ עומק · ${dist(s)} מ׳ מכאן`, () => sail(s)]);
-    if (!b.land) o.push([`${D.landing.name} · יורדים ודגים מהאבנים`, () => toLand()]);
-    o.push(['אני אנהג', () => takeHelm()]); o.push(berth ? ['לרדת מהסירה', () => { stepAshore(() => refund()); }] : ['חזרה למרינה', () => home()]);
+    for (const s of D.spots) if (s !== S.spot) o.push([`${s.name} · ${s.depth} מ׳ עומק · ${dist(s)} מ׳ מכאן`, () => sail(s), { name: s.name, note: `עומק ${s.depth} מ׳ · ${dist(s)} מ׳ מכאן`, verb: 'להפליג', art: { kind: 'deep' } }]);
+    if (!b.land) o.push([`${D.landing.name} · יורדים ודגים מהאבנים`, () => toLand(), { name: D.landing.name, note: 'יורדים ודגים מהאבנים', verb: 'להפליג', art: { kind: 'rocks' } }]);
+    o.push(['אני אנהג', () => takeHelm(), { note: 'אתה על ההגה, לאן שתרצה', verb: 'לקחת את ההגה', art: { kind: 'helm' } }]); o.push(berth ? ['לרדת מהסירה', () => { stepAshore(() => refund()); }, { verb: 'לרדת', art: { kind: 'walk' } }] : ['חזרה למרינה', () => home(), { verb: 'לחזור', art: { kind: 'boat' } }]);
     ask(berth ? 'לאן מפליגים?' : 'לאן עכשיו?', o, () => { S.menuT = 0; });
   }
   function out(then) { const b = S.b; if (G.rental) G.rental.out = true; if (b.mode === 'moored') { sfx('ratchet', 0.5); fleet.leaveBerth(b, then); } else if (b.land) { sfx('ratchet', 0.5); deck.seat(true); deck.skipperAt(b, 'helm'); fleet.leaveLand(b, then); } else then(); }

@@ -48,7 +48,7 @@ const plate = (f, c = '#fbfaf6') => { G(80, 58); E(80, 86, 58, 20, c, 0.5); E(80
 const icecup = (cols) => { cols.forEach((c, i) => E(62 + i * 18, 48 - (i % 2) * 10, 16, 15, c)); };
 const spool = (c, t) => { G(80, 36); E(80, 34, 34, 11, '#3a4650'); S('M54 36h52v54H54z', c, 54, 0, 108, 8); rep(9, (i) => L(`M54 ${42 + i * 5.6}q26 8 52 0`, 'rgba(255,255,255,.28)', 1.3)); E(80, 92, 34, 11, '#3a4650'); E(80, 34, 10, 3.4, '#12181d'); R(58, 54, 44, 19, 3, 'rgba(255,255,255,.93)'); T(t, 80, 64, 9.5, '#1d2a36'); L('M106 60c16 4 20 18 12 30', c, 2); };
 
-const A = {
+export const A = {
   // ---- אוכל ----
   loaf() { G(80, 54); S('M24 84c-4-30 20-46 56-46s60 16 56 46c-2 14-14 18-56 18s-54-4-56-18z', '#c4823c', 24, 38, 120, 104); rep(4, (i) => L(`M${46 + i * 20} 48q8 10 2 24`, '#f0cf98', 5)); },
   challah() { G(80, 58); rep(5, (i) => { E(34 + i * 23, 76 - (i === 2 ? 8 : i % 4 ? 5 : 0), 20, 19 + (i === 2 ? 5 : 0), '#c0742c'); L(`M${22 + i * 23} ${70 - (i % 4 ? 5 : 0)}q12-14 24 2`, '#e9b466', 4); }); rep(16, (i) => E(26 + i * 7.2, 66 - Math.sin(i * 0.42) * 10 + (i % 3) * 5, 1.3, 1, '#fbf0cf', 0)); },
@@ -154,3 +154,5 @@ export function productArt(name, art = null) {
 }
 export const kindOf = (name) => { const m = NAMES.find((q) => q[0].test(name)); return m ? m[1] : null; };
 export const KINDS = Object.keys(A);
+// הכלים של הציור, ל-scenes.js (הקומות, המקומות והפעולות שבתפריטים). clip — מציירים בתוך מלבן מעוגל
+export const tools = { S, R, E, L, T, G, at, rep, clip(x, y, w, h, r, f) { g.save(); const p = new Path2D(); p.roundRect(x, y, w, h, r); g.clip(p); f(); g.restore(); } };

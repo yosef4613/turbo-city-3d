@@ -11,10 +11,17 @@ export function createTacklePanel(parent, { engine, gear, data, onPick, onGo }) 
   const root = el('div', 'fh-tackle fh-hide tc-interactive'); parent.appendChild(root);
   const arts = new Map(); // ציור קטן של כל דג, פעם אחת
   let last = '';
+  // תמונה של כל חכה ופיתיון — אותם ציורים כמו בחנות (ui/shop/art.js). כל קנבס נוצר פעם אחת ועובר בין הציורים
+  const pics = new Map(); let draw = null;
+  const pic = (name) => { const e = el('span', 'p'); if (draw && !pics.has(name)) pics.set(name, draw(name)); if (pics.has(name)) e.append(pics.get(name)); else e.dataset.n = name; return e; };
+  import('../ui/shop/art.js').then((m) => { draw = m.productArt; for (const e of root.querySelectorAll('.p[data-n]')) e.append(pics.get(e.dataset.n) || pics.set(e.dataset.n, draw(e.dataset.n)).get(e.dataset.n)); }, () => {});
+  // המסך גדל עם החלון: ב-1366×768 כמעט כל הגובה, ובמסך גדול — באותו יחס
+  const fit = () => { if (last) root.style.zoom = String(Math.max(0.5, Math.min(1.5, (innerHeight - 24) / 735, (innerWidth - 24) / 980))); };
+  window.addEventListener('resize', fit);
   const art = (sp) => { if (!sp) return ''; if (!arts.has(sp.id)) arts.set(sp.id, fishCanvas(sp, 46, 20, {})); return arts.get(sp.id); };
   const head = (key, t, note) => el('div', 'ft-h', key ? el('kbd', '', key) : '', el('b', '', t), el('small', '', note));
   function line(kind, id, cls, name, mid, tag) {
-    const r = el('button', 'ft-r' + cls, el('span', 'n', name), el('span', 'm', mid), el('span', 't', tag));
+    const r = el('button', 'ft-r' + cls, pic(name), el('span', 'n', name), el('span', 'm', mid), el('span', 't', tag));
     r.type = 'button'; r.tabIndex = -1; r.onclick = () => onPick(kind, id); return r;
   }
   function rods(s) {
@@ -60,11 +67,11 @@ export function createTacklePanel(parent, { engine, gear, data, onPick, onGo }) 
       root.classList.remove('fh-hide');
       root.replaceChildren(el('div', 'ft-top', el('h3', '', 'בוחרים חכה ופיתיון'), el('small', '', '↑ ↓ לבחור · → ← לעבור בין חכה לפיתיון · או בעכבר')),
         el('div', 'ft-cols', rods(s), baits(s)), result(s), steps(s),
-        el('div', 'ft-end', go, el('span', 'ft-exit', K('E'), 'לצאת')), el('div', 'ft-foot', 'מה שמופיע עם מחיר קונים בחנות הדיג "קרס וחכה" בקניון. לחם ופיתיון יש גם בדוכן המזח ובביתן הבריכה'));
+        el('div', 'ft-end', go, el('span', 'ft-exit', K('E'), 'לצאת')), el('div', 'ft-foot', 'מה שמופיע עם מחיר קונים בחנות הדיג "קרס וחכה" בקניון. לחם ופיתיון יש גם בדוכן המזח ובביתן הבריכה')); fit();
     },
     hide() { if (!last) return; last = ''; root.classList.add('fh-hide'); },
     open: () => !!last,
     text: () => (last ? root.textContent : ''),
-    dispose() { root.remove(); arts.clear(); },
+    dispose() { window.removeEventListener('resize', fit); root.remove(); arts.clear(); pics.clear(); },
   };
 }
