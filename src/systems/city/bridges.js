@@ -1,6 +1,6 @@
 // גשרים: פרופיל הסיפון, הקורה, קירות התמך והעמודים, המעקה, הגשר התלוי (מגדלים, כבלים ראשיים, כבלי תלייה, אורות בלילה),
 // גשר האי הארוך, והמסילה המוגבהת עם התחנות.
-import { col, mixCol } from './geo.js';
+import { col, mixCol, inRoad, railSpans } from './geo.js';
 import { drain } from '../../shared/slice.js';
 import { K } from './materials.js';
 import { isWater as terrainWater, inRiver, RIVER_LEVEL, SEA_LEVEL } from '../../shared/terrain.js';
@@ -405,6 +405,9 @@ function gores(net, env) {
     const nx = -(b.z - a.z) / d, nz = (b.x - a.x) / d;
     let road = false, wet = 0;
     for (let k = 1; k < 8 && !road; k++) { const x = a.x + (b.x - a.x) * k / 8, z = a.z + (b.z - a.z) * k / 8, r = env.roadDist(x, z); road = k > 1 && k < 7 && !!r && r.dist < 0.25; /* מטר מהקצה — עוד על השוליים */ for (const s of [-6, 6]) if (terrainWater(x + nx * s, z + nz * s)) wet++; }
+    // (r7-roads) גם חציה קצרה של פינת צומת: כל 0.4 מ' (חוץ ממטר בקצוות) — לא על משטח כביש
+    const F = env.net && env.net.FP;
+    for (let s = 1.2; F && !road && s < d - 1.2; s += 0.4) road = inRoad(F, a.x + ((b.x - a.x) * s) / d, a.z + ((b.z - a.z) * s) / d, a.y + ((b.y - a.y) * s) / d);
     if (road || !wet) continue;
     used.add(a); used.add(b);
     // קצה שני באותה נקודה (קשת קצרה בין שני צמתים) — כבר סגור
@@ -520,15 +523,17 @@ function railing(q, g, env, type) {
     for (const sd of [-1, 1]) {
       const el = type === 'quay' ? up(a, sd) || up(b, sd) : elev;
       if (!el && !hwy) continue;
-      const ax = a.x + ra0 * o * sd, az = a.z + ra1 * o * sd, bx = b.x + rb0 * o * sd, bz = b.z + rb1 * o * sd;
-      const ya = base(a), yb = base(b);
+      const Ax = a.x + ra0 * o * sd, Az = a.z + ra1 * o * sd, Bx = b.x + rb0 * o * sd, Bz = b.z + rb1 * o * sd;
+      const Ya = base(a), Yb = base(b);
+      for (const [s0, s1] of railSpans(env.net && env.net.FP, Ax, Az, Ya, Bx, Bz, Yb)) { // (r7-roads) החלק שחוצה כביש אחר לא נבנה
+      const ax = Ax + (Bx - Ax) * s0, az = Az + (Bz - Az) * s0, bx = Ax + (Bx - Ax) * s1, bz = Az + (Bz - Az) * s1, ya = Ya + (Yb - Ya) * s0, yb = Ya + (Yb - Ya) * s1;
       if (hwy) {
         g.beam(ax, ya + 0.75, az, bx, yb + 0.75, bz, 0.3, guardC, PAR);
         g.beam(ax, ya - 0.1, az, ax, ya + 0.75, az, 0.12, postC, PAR);
         if (el) g.beam(ax, ya + RAIL_H + 0.1, az, bx, yb + RAIL_H + 0.1, bz, 0.08, steel, PAR);
       } else {
         g.box(ax, ya, az, 0.12, 0.12, RAIL_H, 0, steel, PAR);
-        if (i + 2 === S.length || !(up(S[i + 1], sd) || up(S[i + 2], sd))) g.box(bx, yb, bz, 0.12, 0.12, RAIL_H, 0, steel, PAR);
+        if (s1 < 1 || i + 2 === S.length || !(up(S[i + 1], sd) || up(S[i + 2], sd))) g.box(bx, yb, bz, 0.12, 0.12, RAIL_H, 0, steel, PAR);
         g.beam(ax, ya + RAIL_H, az, bx, yb + RAIL_H, bz, 0.1, steel, PAR);
         g.beam(ax, ya + RAIL_H * 0.5, az, bx, yb + RAIL_H * 0.5, bz, 0.06, steel, PAR);
       }
@@ -544,10 +549,11 @@ function railing(q, g, env, type) {
         const gm = env.H((x0 + x1) / 2, (z0 + z1) / 2);
         env.addCollider({
           minX: Math.min(x0, x1) - RAIL_T, maxX: Math.max(x0, x1) + RAIL_T, minZ: Math.min(z0, z1) - RAIL_T, maxZ: Math.max(z0, z1) + RAIL_T,
-          h: y1 - gm, id: `rail:${q.e.id}:${sd}:${i}:${k}`, y0: Math.min(d0, d1) - 0.45, y1, rail: true,
+          h: y1 - gm, id: `rail:${q.e.id}:${sd}:${i}:${k}${s0 ? ':' + Math.round(s0 * 100) : ''}`, y0: Math.min(d0, d1) - 0.45, y1, rail: true,
           // קו המעקה עצמו (לרכבים — vehicles/railPoly): קצוות, חצי עובי, והאם הקצה פתוח (1) או ממשיך לקטע הבא (0)
-          seg: [x0, z0, x1, z1, RAIL_T, k > 0 || railAt(i - 1, sd) ? 0 : 1, k + 1 < n || railAt(i + 1, sd) ? 0 : 1],
+          seg: [x0, z0, x1, z1, RAIL_T, k > 0 || (s0 === 0 && railAt(i - 1, sd)) ? 0 : 1, k + 1 < n || (s1 === 1 && railAt(i + 1, sd)) ? 0 : 1],
         }, null);
+      }
       }
     }
   }
