@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { headingOf, pointAlong, runLengths } from '../roadnet.js';
-import { D, clamp, smooth, fwdX, fwdZ, rightX, rightZ, createSeq, createCam, cine, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, REAL } from './ch34_kit.js';
+import { D, clamp, smooth, keyDown, fwdX, fwdZ, rightX, rightZ, createSeq, createCam, cine, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, REAL } from './ch34_kit.js';
 import { cityBlocks } from './ch4_container.js';
 import { bx, cy, part, merged, createRail, smoothPath, paperMesh, litMat, linger, straight } from './ch3_chase.js';
 
@@ -733,6 +733,26 @@ const ledgerTex = () => canvasTex(512, 360, (g, w, h) => {
   ['בלמים — שולם', 'רפידות — שולם', 'צינור — שולם', 'נוזל — שולם', 'חתום: יעקב'].forEach((t, i) => words(g, t, w * 0.75, 100 + i * 50, 28, i === 4 ? '#1f3380' : '#222', 700));
   ['07:10 — אורח', '07:12 — טלפון', '07:20 — משטרה?!', 'קפה: 3'].forEach((t, i) => words(g, t, w * 0.25, 100 + i * 50, 28, '#7a2f2a', 700));
 });
+// ההקלטה ביד של השחקן: A/D מריצים אותה, עד הרגע שבו מישהו עומד שם עם טלפון. מי שלא מוצא — אחרי 14 שנ' היא רצה לשם לבד
+function windBeat(E, st, R, who) {
+  const T = { p: 0.03, tip: '' }, at = R.port && R.port.tape ? R.port.tape.at : 0.62, r = 0.055; let v = 0, on = 0, dt0 = 0;
+  return {
+    name: 'wind', min: 0.6,
+    start: () => { if (!R.port || !R.port.tape) { on = 9; return; } R.port.monitor(true, T); who.talk(false); who.point(true); sfx(E, 'click', 0.5); },
+    cam: (c) => c.go(shot({ x: -4.95, y: 1.68, z: -1.55 }, { x: -7, y: 1.6, z: -1.55 }, 44), shot({ x: -5.4, y: 1.63, z: -1.55 }, { x: -7, y: 1.6, z: -1.55 }, 40), 1.2),
+    tick: (dt, t) => {
+      const l = keyDown(E, 'left'), q = keyDown(E, 'right'), auto = t > 14, key = l === q ? 0 : q ? 1 : -1, off = at - T.p;
+      v += ((auto ? Math.sign(off) * 0.16 : key * 0.2) - v) * Math.min(1, dt * 6);
+      T.p = clamp(T.p + v * dt, 0, 1);
+      T.tip = Math.abs(off) < r ? 'הנה הוא!' : t > 6 ? (off > 0 ? 'D — עוד קדימה' : 'A — חזור אחורה') : 'A / D — הרץ את ההקלטה';
+      if ((dt0 += dt) > 0.07) { dt0 = 0; if (R.port && R.port.redraw) R.port.redraw(); }
+      if (key && Math.floor(t * 5) !== st.tapeK) { st.tapeK = Math.floor(t * 5); sfx(E, 'click', 0.25); }
+      on = Math.abs(off) < r && (!key || auto) ? on + dt : on > 8 ? on : 0;
+    },
+    until: () => on > 0.5,
+    end: () => { if (R.port) R.port.monitor(true); },
+  };
+}
 function portScene(E, M, s, st, RM) {
   const R = RM.R(), who = R.people.get('yaakov');
   R.locked = true;
@@ -754,6 +774,7 @@ function portScene(E, M, s, st, RM) {
       start: () => { who.talk(true); REAL.act(M, s, E, 'inspect', { kind: 'ledger' }); },
       cam: (c) => c.go(two(), shot({ x: -2.95, y: 1.65, z: -2.5 }, { x: -3.6, y: 0.82, z: -3.12 }, 38), 3.5),
     },
+    windBeat(E, st, R, who),
     {
       // המסך: הגבר ממגה־מוטורס מתקשר — תקריב שממלא את התמונה
       name: 'monitor', kind: 'scene', min: 3.5, lines: linesOf(s, 'm18.09'),

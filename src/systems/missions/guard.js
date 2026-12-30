@@ -194,7 +194,7 @@ export function createGuard(host) {
         const clock = () => {
           st.d0 = Math.max(50, o.d0 || 0); if (o.mid) st._mid = o.mid;
           // מטען שכבר נפגע קשה: לא חוזרים אל סף הכישלון
-          st.dmg = Math.min(o.dmg || 0, 0.6 * (s.maxDamage ?? (s.fragile ? 75 : 100)));
+          st.dmg = Math.min(o.dmg || 0, 0.4 * (s.maxDamage ?? (s.fragile ? 75 : 100)));
           st.t0 = M.t - (s.time && o.left != null ? s.time - fairLeft(s.time, o.left, o.frac ?? 1, ctx.cp.tries) : 0);
         };
         if (!s.prop) {
@@ -1119,7 +1119,7 @@ export function createGuard(host) {
   host.on('vehicle:despawned', (e) => { for (const o of seen.values()) if (e && o.vid === e.vid) gone = e.vid; });
 
   return {
-    before, entered, failed, tick, save, load, restart,
+    before, entered, failed, tick, save, load, restart, indoors,
     // ממשיכים שלב שכבר התחיל — הפתיח של המשימה לא מתנגן שוב
     resuming: (id) => !!(want && want.id === id && (!want.intro || want.outro)),
     repairs: () => log.slice(),

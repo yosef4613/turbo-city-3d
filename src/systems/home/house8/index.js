@@ -469,6 +469,12 @@ export function createHouse8(env) {
     const j = (call('economy', 'jobs') || []).find((x) => x.id === 'racing');
     return j && j.count > 0 ? 'ארון הגביעים · ' + (j.count === 1 ? 'מירוץ אחד' : j.count + ' מירוצים') + ' מאחוריך' : 'ארון הגביעים עוד מחכה למירוץ הראשון שלך';
   }
+  // המשימה אומרת "צא החוצה בדלת" (h1, הבוקר הראשון): יוסף עומד ליד המיטה שממנה קם, ו"F — לישון" היה הדבר הבולט על המסך
+  let outT = 0, outNow = false;
+  function missionOut(dt) {
+    if ((outT -= dt) <= 0) { outT = 0.4; const a = call('missions', 'active'); outNow = !!a && /^צא החוצה/.test(a.objective || ''); }
+    return outNow;
+  }
   function openWardrobe() {
     const cur = call('player', 'outfit');
     const list = call('player', 'outfits') || [];
@@ -521,7 +527,7 @@ export function createHouse8(env) {
     const sn = walker.stairsNear(1.3);
     if (sn && sn.d < bd) { best = { act: 'stairs', s: sn, label: sn.dir === 'up' ? 'לעלות לקומה ' + (st.f + 2) : 'לרדת לקומה ' + st.f, keys: [AK()] }; bd = sn.d; }
     for (const a of I.actions) {
-      if (a.f !== st.f || a.act === 'exit') continue;
+      if (a.f !== st.f || a.act === 'exit' || (a.act === 'sleep' && missionOut(dt))) continue;
       const d = Math.hypot(st.x - a.x, st.z - a.z);
       if (d < 0.75 && d < bd) { best = { ...a, keys: [AK()] }; bd = d; }
     }

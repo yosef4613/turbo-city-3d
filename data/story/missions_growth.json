@@ -1312,7 +1312,7 @@
      "site": 3,
      "cars": [
       {
-       "type": "tow",
+       "type": "turbo_flatbed",
        "from": [
         -13.6,
         4

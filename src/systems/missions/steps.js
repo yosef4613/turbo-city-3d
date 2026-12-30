@@ -240,7 +240,7 @@ const deliver = {
     }
     if (st.phase === 'drop') {
       if (s.time) o += ' · ' + fmtTime(s.time - (M.t - st.t0));
-      if (s.maxDamage != null || s.fragile) o += ` · ${st.person ? 'נוחות' : st.tow ? 'הרכב הנגרר' : 'מטען'} ${Math.max(0, Math.round(100 - st.dmg * (s.hurt || 1)))}%`;
+      if (s.maxDamage != null || s.fragile) o += ` · ${st.person ? 'נוחות' : st.tow ? 'הרכב הנגרר' : 'מטען'} ${Math.max(0, Math.round(100 * (1 - st.dmg / (s.maxDamage ?? 75))))}%`; // 0% = הסף לכישלון (קודם נכשלו ב"מטען 30%")
     }
     return o;
   },
@@ -310,12 +310,12 @@ const race = {
     if (st.phase === 'count') {
       st.cd -= dt;
       const n = Math.ceil(st.cd);
-      if (n !== st.lastN && n > 0) { st.lastN = n; E.flash(String(n), 800); }
+      if (n !== st.lastN && n > 0) { st.lastN = n; E.emit('race:count', { n }); }
       for (const r of st.rivals) E.api('vehicles').setControls(r.vid, { brake: 1 });
       if (st.cd <= 0) {
         st.phase = 'run';
         st.t0 = M.t;
-        E.flash('צא!', 900, 'ok');
+        E.emit('race:count', { n: 0 });
         E.api('player').setControlEnabled(true);
         E.emit('race:started', { id: s.raceId || M.id });
         E.stepChanged(M);

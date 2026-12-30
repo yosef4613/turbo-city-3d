@@ -767,11 +767,11 @@ export default function create() {
       v.ph = derive(v.info, v.upg);
       v.ph.comY = old.comY; v.ph.comZ = old.comZ;
     },
-    /** מעלה רכב (עד 6 מ') על המשטח של הגרר. opts.slide — מהקרקע, בהדרגה (towSlide); בלי זה — ישר על המשטח */
+    /** מעלה רכב (עד 6 מ', ועד 6.6 מ' על משטח ארוך) על המשטח של הגרר. opts.slide — מהקרקע, בהדרגה (towSlide); בלי זה — ישר על המשטח */
     attachTow(towId, id, opts) {
       const t = list.get(towId), v = list.get(id);
       if (!t || !v || t === v || !t.info.tow || t.towing || v.towedBy) return false;
-      if (v.info.kind !== 'car' || v.info.len > 6) return false;
+      if (v.info.kind !== 'car' || v.info.len > bedMax(t)) return false;
       const a = originOf(t, new THREE.Vector3()), b = originOf(v, _v);
       if (Math.hypot(a.x - b.x, a.z - b.z) > 18) return false;
       t.towing = id; v.towedBy = towId;
@@ -1023,6 +1023,8 @@ export default function create() {
   // הציר הקדמי עולה ראשון, והרכב נוטה לפי שני הצירים. חיבור בלי slide — ישר על המשטח
   const RAMP = 3.1, _tw = { p: new THREE.Vector3(), c: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion() };
   const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0);
+  // האורך הגדול ביותר שנכנס: רגיל — 6 מ'. גרר עם משטח ארוך (turbo_flatbed, ‏6.3 מ' מהכננת ועד הקצה) נושא גם אמבולנס, עד 6.6 מ'
+  const bedMax = (t) => { const d = t.info.d, room = d.L - (d.hood + d.ws + d.roof + 0.1 + 0.62); return room >= 6.2 ? Math.min(6.6, room + 0.3) : 6; };
   const towEndZ = (t, v) => t.info.len / 2 + RAMP + v.info.wb / 2 + 0.25; // המרכז של הרכב כשהוא עוד כולו על הקרקע, מאחורי הרמפות
   function stepTow(t, v) {
     const d = t.info.d, deckY = d.gc + 1.02, half = d.L / 2;

@@ -20,10 +20,17 @@ export function withRooms(lm, { world, env, ctx }) {
   const toast = (t, icon = 'info', ms = 3400) => call('ui', 'toast', t, { icon, ms });
   const places = [], mem = {}, hooks = []; let state = 'out', T = null, cur = null, lastErr = null, enterMs = 0; const _p = {};
   const help = { building: (poi) => (world.buildings || []).find((b) => b.poi === poi) || null, poi: (id) => (world.poi || []).find((p) => p.id === id) || null, H: env.H, world, env, edgeDoor, ctx };
+  // (r7) camWall: החזית המצוירת בולטת מקיר ההתנגשות של הבניין. בלי זה המצלמה שמאחורי יוסף עומדת ביציאה בין שני הקירות, והמסך אטום.
+  // רק לקרן של המצלמה (city.raycast) — לא קופסת התנגשות
+  const camWall = (p, d) => {
+    if (!env.addColliderTris || !Number.isFinite(d.wx)) return;
+    const o = 0.12, x = d.wx + d.nx * o, z = d.wz + d.nz * o, w = (d.w || 4) / 2 + 2.5, y = env.H(d.x, d.z), a = [x - d.nz * w, z + d.nx * w], b = [x + d.nz * w, z - d.nx * w], y0 = y - 1, y1 = y + 6;
+    env.addColliderTris([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y0, a[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]].flat(), 'cam-' + p.id);
+  };
   for (const f in PLACES) {
     try {
       const def = PLACES[f].default, list = typeof def === 'function' ? def(help) : def;
-      for (const p of [].concat(list || [])) { if (!p || !p.doors || !p.doors.length) continue; p.ctx = ctx; p.file = './' + (p.file || p.id) + '.js'; if (!MODS[p.file]) { ctx.warn('חדרים: אין קובץ ' + p.file); continue; } for (const d of p.doors) { d.halfW = d.halfW || (d.pass || Math.max(1.3, Math.min((d.w || 4.4) * 0.54, 4.4))) / 2; if (d.draw !== false) { try { drawEntrance(env, p, d); } catch (e) { ctx.warn('חדרים — כניסה ' + p.id + ': ' + (e && e.message)); } } } places.push(p); mem[p.id] = mem[p.id] || {}; }
+      for (const p of [].concat(list || [])) { if (!p || !p.doors || !p.doors.length) continue; p.ctx = ctx; p.file = './' + (p.file || p.id) + '.js'; if (!MODS[p.file]) { ctx.warn('חדרים: אין קובץ ' + p.file); continue; } for (const d of p.doors) { d.halfW = d.halfW || (d.pass || Math.max(1.3, Math.min((d.w || 4.4) * 0.54, 4.4))) / 2; if (d.draw !== false) { try { drawEntrance(env, p, d); } catch (e) { ctx.warn('חדרים — כניסה ' + p.id + ': ' + (e && e.message)); } } if (d.camWall) camWall(p, d); } places.push(p); mem[p.id] = mem[p.id] || {}; }
     } catch (e) { ctx.warn('חדרים: ' + f + ' — ' + (e && e.message)); }
   }
 

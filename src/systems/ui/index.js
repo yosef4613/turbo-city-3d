@@ -46,6 +46,11 @@ export default function create() {
     extPrompt: null, // ui.prompt של מערכת אחרת (דלת הבית, הטרמינל) — גובר על ההנחיה של תפריט המקום (places.js)
   };
   // כשאין מטרה של משימה — "הבא בסיפור" (missions.storyNext) באותו מקום, או כלום
+  // r7: הזמן שנשאר כבר בתגית שליד המטרה — לא פעמיים (והטקסט לא מתחלף כל שנייה)
+  const hudObjective = (t) => {
+    const act = t && / · \d+:\d\d(?!\d)/.test(t) ? safe('missions', 'active') : null, left = act && act.timeLeft != null ? act.timeLeft : null;
+    hud.showObjective(left == null ? t : t.replace(/ · \d+:\d\d(?!\d)/, ''), left);
+  };
   const objFallback = () => { if (!hud) return; if (st.storyNext) hud.showObjective(st.storyNext, null, st.storyHead || 'הבא בסיפור'); else hud.hideObjective(); };
   let subEl = null, subWho = null, subSrc = null, subTxt = null, fadeEl = null, fpsEl = null;
 
@@ -583,7 +588,7 @@ export default function create() {
     on('mission:step', (e) => {
       if (help) help.missionStep();
       st.objective = e.objective || null;
-      hud.showObjective(e.objective);
+      hudObjective(e.objective);
       if (e.target && Number.isFinite(e.target.x)) {
         st.missionTarget = { x: e.target.x, z: e.target.z, label: e.objective };
         if (!st.gps || !st.gps.user) setGps(e.target, { mission: true, label: e.objective });
@@ -614,6 +619,7 @@ export default function create() {
     on('activity:collected', (e) => hud.toast(`נאסף ${e.count || 0} מתוך ${e.total || 0}`, { kind: 'ok', icon: 'trophy' }));
     on('activity:stunt', (e) => hud.toast('קפיצה מושלמת! ' + (e.score ? e.score + ' נק\'' : ''), { kind: 'ok', icon: 'bolt' }));
     on('race:started', () => hud.toast('המירוץ התחיל!', { kind: 'warn', icon: 'flag' }));
+    on('race:count', (e) => hud.showBanner({ t: e.n > 0 ? String(e.n) : 'צא!', kind: 'count' + (e.n > 0 ? '' : ' go'), ms: 1000 })); // ספירה גדולה במרכז — קודם הודעות קטנות בפינה
     on('race:finished', (e) => hud.showBanner({ k: 'מירוץ', t: e.place === 1 ? 'ניצחון!' : 'מקום ' + (e.place || '—'), kind: e.place === 1 ? 'gold' : 'fail', ms: 3600 }));
     on('player:district', (e) => { st.district = e.name; hud.showDistrict(e.name); });
     // ליד המוסך — בלי הודעה ובלי פתיחה אוטומטית: ההנחיה הקטנה "F — המוסך של טורבו" (places.js) מספיקה (בקשת הבעלים 13.12)
@@ -679,7 +685,7 @@ export default function create() {
   const api = {
     toast(text, opts = {}) { if (hud) hud.toast(text, opts); if (menus) menus.shopSay(text); }, // במסך הקנייה — גם בשורה שלמטה
     subtitle(who, text, ms = 3000) { subtitle(who, text, ms); },
-    showObjective(text) { st.objective = text || null; if (hud) { if (text) hud.showObjective(text); else objFallback(); } },
+    showObjective(text) { st.objective = text || null; if (hud) { if (text) hudObjective(text); else objFallback(); } },
     hideObjective() { st.objective = null; objFallback(); },
     // "הבא בסיפור" — מוצג כשאין מטרה של משימה (missions/engine.js, syncStoryNext)
     // head — הכותרת הקטנה: 'הבא בסיפור' / 'בינתיים' (עבודה קרובה) / 'העיר ממשיכה' (אחרי הסוף)

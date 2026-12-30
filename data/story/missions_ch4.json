@@ -76,7 +76,7 @@
    "name": "מעקב",
    "giver": "yaakov",
    "summary": "משאית של מגה־מוטורס יוצאת מהנמל. עוקבים אחריה בלי שהנהג ישים לב, ומגלים לאן היא נוסעת.",
-   "start": {"after": ["m16"], "delay": 20, "time": "morning", "clock": 0.35},
+   "start": {"after": ["m16"], "delay": 20, "time": "morning", "clock": 0.35, "bridge": {"kind": "call", "cut": {"at": {"x": 1344, "z": 2183.4, "heading": 4.63, "label": "העיר העתיקה"}, "time": "morning", "car": true}}},
    "intro": {
     "kind": "call",
     "lines": [
@@ -291,12 +291,7 @@
    "name": "הסירה",
    "giver": "nahum",
    "summary": "קפטן נחום מוכר ליוסף את \"הדולפין\" — סירת מנוע ישנה וטובה. שיעור שיט: לאט במרינה, בין המצופים, גז מלא אל האי, ועגינה.",
-   "start": {
-    "after": ["m18"],
-    "delay": 20,
-    "time": "noon", "clock": 0.35, "requireMoney": 1000,
-    "bridge": {"kind": "call", "char": "nahum", "after": 20, "remind": 90}
-   },
+   "start": {"after": ["m18"], "delay": 20, "time": "noon", "clock": 0.35, "requireMoney": 1000, "bridge": {"kind": "call", "char": "nahum", "after": 20, "remind": 90, "cut": {"at": "police_hq", "time": "noon", "car": true}}},
    "intro": {
     "kind": "call",
     "lines": [

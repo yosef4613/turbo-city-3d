@@ -151,7 +151,7 @@ export function createPhone(U) {
         out.push(h('div', { class: 'ph-card mis-active' },
           h('div', { class: 'pill gold', text: m.chapter ? 'פרק ' + m.chapter : 'משימה' }),
           h('div', { class: 'o', text: m.title || act.id }),
-          h('small', { style: { color: 'var(--tc-mut)' }, text: act.objective || '' }),
+          h('small', { style: { color: 'var(--tc-mut)' }, text: act.timeLeft != null ? (act.objective || '').replace(/ · \d+:\d\d(?!\d)/, '') : act.objective || '' }),
           act.timeLeft != null ? h('div', { style: { marginTop: '6px' } }, h('span', { class: 'pill red' }, 'נשאר ', num(fmtTime(act.timeLeft)))) : null,
           h('div', { class: 'phoneActions', style: { display: 'flex', gap: '8px', marginTop: '10px' } },
             act.target ? btn('נווט ליעד', () => U.setGps({ x: act.target.x, z: act.target.z }, { mission: true, label: act.objective }), '', 'nav') : null)));

@@ -170,7 +170,7 @@ function makeWorld(M, E) {
     // כלי רכב של טורבו (צבע ולוגו). לא נמחק עם רכבי המשימה — נעלם כשיוסף מתרחק
     car(type, pose, o = {}) {
       const vid = V(E).spawn(type, { x: pose.x, z: pose.z, heading: pose.heading ?? pose.h ?? 0 }, { driver: o.driver || 'none', color: o.plain ? o.color : type === 'ambulance' ? 0xffffff : TURBO });
-      if (vid) { cars.set(vid, { type, plain: !!o.plain, x: pose.x, z: pose.z }); if (!o.plain) putLogo(E, vid); }
+      if (vid) { cars.set(vid, { type, plain: !!o.plain, x: pose.x, z: pose.z }); if (!o.plain && !type.startsWith('turbo_')) putLogo(E, vid); }
       return vid;
     },
     drop(vid) { const c = cars.get(vid), v = V(E).get(vid); cars.delete(vid); if (c && v && v.type === c.type && v.driver !== 'player' && E.pos().vid !== vid) V(E).despawn(vid); },

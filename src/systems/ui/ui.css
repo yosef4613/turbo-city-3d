@@ -211,6 +211,11 @@
 .tcui .banner .t { font-size: 58px; font-weight: 800; line-height: 1.1; color: var(--tc-ink); text-shadow: 0 4px 28px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.9); margin: 6px 0; }
 .tcui .banner.gold .t { background: linear-gradient(180deg, #fff6d4, var(--tc-gold) 55%, var(--ui-gold-deep)); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85)) drop-shadow(0 4px 14px rgba(0, 0, 0, 0.6)); } /* בלי text-shadow: על טקסט שקוף הצל מצויר מעל הזהב — הכותרת יצאה שחורה */
 .tcui .banner.fail .t { color: var(--tc-red); }
+.tcui .banner.count.on { animation: tcui-count 0.95s ease-out forwards; }
+.tcui .banner.count .rule { display: none; }
+.tcui .banner.count .t { font: 800 132px/1 var(--tc-font-num); color: var(--tc-gold); text-shadow: 0 6px 30px rgba(0, 0, 0, 0.7), 0 0 3px rgba(0, 0, 0, 0.9); }
+.tcui .banner.count.go .t { font: 800 96px/1.1 var(--tc-font); color: var(--tc-ok); }
+@keyframes tcui-count { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.7); } 18% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.92); } }
 .tcui .banner.fail::before, .tcui .banner.gold::before, .tcui .banner.calm::before { content: ''; position: absolute; inset: -34px -90px; z-index: -1; background: radial-gradient(closest-side, rgba(5, 10, 16, 0.72), rgba(5, 10, 16, 0)); } /* אדום / זהב על שמיים בהירים — לא נקרא */
 .tcui .banner .s { font-size: var(--tc-fs-lg); color: var(--tc-ink); text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8); }
 .tcui .banner .s .num { color: var(--tc-ok); font-weight: 700; }
