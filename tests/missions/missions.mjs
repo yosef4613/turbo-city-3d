@@ -27,7 +27,7 @@ const CH_DIR = path.join(ROOT, 'src/systems/missions/actions');
 registerHooks({ load: (url, c, next) => (url.endsWith('.json') ? { format: 'module', shortCircuit: true, source: 'export default ' + fs.readFileSync(new URL(url), 'utf8') } : next(url, c)) });
 const STORY_TYPES = [...BASE_TYPES];
 for (const f of fs.readdirSync(CH_DIR).filter((x) => /^ch\d.*\.js$/.test(x) && x !== 'ch34_kit.js')) STORY_TYPES.push(...Object.keys((await import(path.join(CH_DIR, f))).HANDLERS || {}));
-const FOOT_ACT = new Set(['take', 'put', 'give', 'open', 'search', 'peek']); // פעולות שניגשים אליהן ברגל — גם כניסה לבניין ברחבה (הקניון)
+const FOOT_ACT = new Set(['take', 'put', 'cable', 'give', 'open', 'search', 'peek']); // פעולות שניגשים אליהן ברגל — גם כניסה לבניין ברחבה (הקניון)
 
 const argv = process.argv.slice(2);
 const ONLY = (argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);

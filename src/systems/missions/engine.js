@@ -910,7 +910,9 @@ export function createEngine(ctx, story, acts) {
     retry = null;
     M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false, answered: flow.ringing() };
     clearMissionParking(def);
-    if (def.start.time && !opts.cut && !(from > 0 && opts.pose)) setTimeOfDay(def.start.time, def.start.nextDay && from === 0);
+    // r7: "נסה שוב" מהשלב הראשון — אותו בוקר, לא עוד יממה (m27: כל ניסיון דילג יום שלם והשמיים רצו מול העיניים)
+    if (def.start.time && opts.pose) { if (from === 0 && !isPhase(def.start.time) && TOD[def.start.time]) { lapse = null; api('core').setTime(TOD[def.start.time], ctx.clock.day); } }
+    else if (def.start.time && !opts.cut) setTimeOfDay(def.start.time, def.start.nextDay && from === 0);
     if (def.start.weather) weather(def.start.weather, def.start.weatherSec);
     if (def.kind === 'story' && def.chapter && def.chapter !== chapter) {
       chapter = def.chapter;
