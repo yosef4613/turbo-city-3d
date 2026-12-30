@@ -132,18 +132,16 @@ async function run(vp, tag) {
 
   // פרטי עסק → קנייה
   await click(page, `.bz-card[data-biz="${A}"]`);
-  const inf = await ev(page, () => ({ app: window.__TC3D.state().ui.phoneApp, big: !!document.querySelector('.bz-hero canvas.bz-logo.big:not(.plate)'), buy: !!document.querySelector('.bz-buy'), go: !!document.querySelector('.bz-go'), bank: !!document.querySelector('.bz-bank') }));
-  ok(tag + ': פרטי עסק מרחוק — לוגו גדול, ניווט לעסק ולבנק, בלי "קנה"', inf.app === 'bizinfo' && inf.big && !inf.buy && inf.go && inf.bank, JSON.stringify(inf));
+  const inf = await ev(page, () => ({ app: window.__TC3D.state().ui.phoneApp, big: !!document.querySelector('.bz-hero canvas.bz-logo.big:not(.plate)'), buy: !!document.querySelector('.bz-buy'), nav: !!document.querySelector('.bz-nav') }));
+  ok(tag + ': פרטי עסק מרחוק — לוגו גדול, ניווט לעסק, וגם "קנה"', inf.app === 'bizinfo' && inf.big && inf.buy && inf.nav, JSON.stringify(inf));
   ok(tag + ': פרטי עסק — בלי גלישה', !(await overflow(page)).length, JSON.stringify(await overflow(page)));
   await shot(page, P('02_business_info'));
-  // רחוק מהנכס: אין "קנה" אלא ניווט; ליד הדלת — קונים
-  await ev(page, (id) => { const T = window.__TC3D, d = T.api('economy').asset(id).door; window.__home = T.api('player').position(); T.api('player').teleport(d[0] + d[2] * 3, d[1] + d[3] * 3, 0); T.step(2); T.api('ui').openPhone('bizinfo', { id }); }, A);
-  await page.waitForTimeout(150);
+  // קונים מהטלפון, מכל מקום (בקשת הבעלים, 30.12) — גם רחוק מהנכס
+  ok(tag + ': הקנייה נבדקת באמת מרחוק', !(await ev(page, (id) => window.__TC3D.api('economy').canBuyHere(id), A)));
   const m0 = await money(page);
   const bA = await biz(page, A);
   await click(page, '.bz-buy');
   await page.waitForTimeout(150);
-  await ev(page, () => { const T = window.__TC3D, h = window.__home; T.api('player').teleport(h.x, h.z, 0); T.step(2); });
   const bA1 = await biz(page, A);
   const m1 = await money(page);
   ok(tag + ': קנה → owned, הכסף ירד במחיר (פחות מענק הנכס הראשון, ₪100)', bA1.owned && m0 - m1 === bA.price - 100, `${m0} → ${m1} (מחיר ${bA.price})`);

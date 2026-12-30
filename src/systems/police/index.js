@@ -3,6 +3,7 @@
 // עיגול חיפוש כשלא רואים את השחקן, בריחה (מחוץ לעיגול + זמן — כוכב אחרי כוכב) ו"נתפסת" (קנס, בלי עונש מתסכל).
 // הוגנות: ניידת לא נוצרת במקום שהשחקן רואה, לא מועברת כשהוא רואה, ובכל רמה אפשר לברוח.
 // החוזה: PLAN.md, סעיף 12.10. המספרים: data/police/config.json.
+import { AIR } from '../../shared/air_plan.js';
 import { gateAhead } from '../../shared/bigbridges.js';
 import { clamp, lerp, wrapAngle, headingOf, angleLerp } from '../../core/util.js';
 import { createRoadNet } from './graph.js';
@@ -58,6 +59,9 @@ export default function create() {
   let starNote = null; // למה עלה הכוכב האחרון (לממשק)
   // מקום מכובד (בית הכנסת הגדול, r4-synagogue): השחקן בפנים — הניידות מחכות בכביש שבחוץ, בלי צפירה, בלי מעצר ובלי "בריחה";
   // הכוכבים נשמרים, והמרדף ממשיך כשיוצאים. { wait: [{x, z, heading}…] } או null
+  // בתוך גדר שדה התעופה, על הקרקע: הניידות נעצרות בכביש שבחוץ, והשחקן יודע שזה הכלל
+  const airside = (P) => { const A = AIR.airside; return P.x > A.x0 && P.x < A.x1 && P.z > A.z0 && P.z < A.z1 && (P.y ?? 0) < AIR.G + 6; };
+  let fieldT = 0, fieldTold = false;
   let ward = null;
   const units = new Map(); // vid → unit
   let heli = null;
@@ -510,7 +514,7 @@ export default function create() {
         const lead = clamp(Math.abs(sp) * 3.2, 25, 140);
         return { x: P.x + fx * lead, z: P.z + fz * lead, vF: 1.1, direct: false };
       }
-      if (d < C.drive.direct && u.sees) {
+      if (d < C.drive.direct && u.sees && !airside(P)) {
         // ישירות אל השחקן, עם חיזוי קדימה; ב-PIT — לפינה האחורית
         const T = clamp(d / 30, 0, 1.2);
         let x = P.x + fx * sp * T, z = P.z + fz * sp * T;
@@ -1195,6 +1199,12 @@ export default function create() {
       }
       // במקום מכובד: יודעים שהוא שם ומחכים — לא "ברחת", ולא מסלים
       if (ward && level > 0) informedUntil = Math.max(informedUntil, t + 1);
+      // שדה התעופה: אחרי 4 שנ' בפנים אומרים למה אף ניידת לא מגיעה (פעם אחת בכל מרדף)
+      if (level === 0) { fieldT = 0; fieldTold = false; }
+      else if (!fieldTold && airside(P) && (fieldT += dt) > 4) {
+        fieldTold = true;
+        A('ui').toast(heli && !heli.leaving ? 'הניידות לא נכנסות לשדה התעופה, אבל המסוק רואה אותך' : 'הניידות לא נכנסות לשדה התעופה. רחוק מהגדר הן יאבדו אותך', { ms: 5200, kind: 'info', icon: 'badge' });
+      }
       // רמה: נראה / לא נראה, בריחה
       const told = level > 0 && !seen && t < informedUntil;
       if (level > 0) {
