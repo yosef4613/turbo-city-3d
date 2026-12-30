@@ -423,8 +423,8 @@ function numbersGeo() {
 }
 
 /**
- * כיתובי המכולות. max — מספר המקומות (slot) וגם המופעים. setSlot — פעם אחת לכל מכולה (מצייר לאטלס; ההעלאה לכרטיס אחת, ב-end);
- * brandIdx < 0 — בלי מותג. בפריים: begin, ‏put(המטריצה של המכולה, len, slot) לכל מכולה קרובה, end.
+ * כיתובי המכולות. max — מספר המקומות (stow) וגם המופעים. setSlot — פעם אחת לכל מכולה (מצייר לאטלס; ההעלאה לכרטיס אחת, ב-end);
+ * brandIdx < 0 — בלי מותג. בפריים: begin, ‏put(המטריצה של המכולה, len, stow) לכל מכולה קרובה, end.
  */
 export function createNumbers(max = 96) {
   BRANDS = BRANDS || [{ id: 'turbo', he: 'טורבו מטענים', en: 'TURBO', c: '#1b2a3a' }, ...CARGO_BRANDS];
@@ -489,14 +489,14 @@ export function createNumbers(max = 96) {
   mesh.name = 'port-numbers'; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; mesh.matrixAutoUpdate = false;
 
-  const slots = []; // { text, bi, ink:[r,g,b], u, v }
+  const stows = []; // { text, bi, ink:[r,g,b], u, v }
   let used = 0, dirty = true, logos = 0;
   const _c = new THREE.Color();
   function setSlot(i, text, brandIdx = 0, hex = '#888888') {
     if (!(i >= 0 && i < cap)) return false;
     _c.set(hex);
     const dark = _c.r * 0.2126 + _c.g * 0.7152 + _c.b * 0.0722 > 0.4; // מכולה בהירה — דיו כהה
-    const s = slots[i] || (slots[i] = { text: null, bi: 0, ink: [1, 1, 1], u: 0, v: 0 });
+    const s = stows[i] || (stows[i] = { text: null, bi: 0, ink: [1, 1, 1], u: 0, v: 0 });
     s.bi = brandIdx < 0 ? -1 : brandIdx % BRANDS.length;
     s.ink[0] = dark ? 0.018 : 1; s.ink[1] = dark ? 0.024 : 1; s.ink[2] = dark ? 0.034 : 1;
     if (s.text === text) return true;
@@ -521,8 +521,8 @@ export function createNumbers(max = 96) {
   return {
     mesh, capacity: Math.min(cap, max), setSlot,
     begin() { used = 0; },
-    put(m, len, slot) {
-      const s = slots[slot]; if (!s || used >= max) return false;
+    put(m, len, stow) {
+      const s = stows[stow]; if (!s || used >= max) return false;
       const k = used++;
       mesh.setMatrixAt(k, m); aA.setXYZW(k, s.u, s.v, len, s.bi); aI.setXYZ(k, s.ink[0], s.ink[1], s.ink[2]);
       return true;
