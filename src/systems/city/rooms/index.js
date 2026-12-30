@@ -173,7 +173,7 @@ export function withRooms(lm, { world, env, ctx }) {
     pos: () => (T ? { x: T.R.st.x, z: T.R.st.z, y: T.R.st.y, yaw: T.R.st.yaw, storey: T.R.st.si, room: T.R.room(), seated: T.R.st.seated } : null), walkTo: (x, z, yaw, si, pitch) => { if (!T) return false; T.R.walker.place(x, z, yaw, si); if (Number.isFinite(pitch)) T.R.st.pitch = pitch; T.S.vsi = -1; return true; },
     face: (yaw) => { if (T) T.R.st.yaw = yaw; }, path: (x, z) => (T ? T.R.nav.path(T.R.st.si, T.R.st.x, T.R.st.z, x, z) : null), actions: () => (T ? T.actions() : []), exits: () => (T ? T.exits() : []), run: (id) => (T ? T.run(id) : false), near: () => { const a = T && T.nearest(); return a ? a.id : null; }, menu: () => (T ? T.menu() : null),
     plan: () => (T ? T.plan.storeys.map((s) => ({ id: s.id, i: s.i, y: s.y, rooms: s.rooms.map((r) => ({ id: r.id, name: r.name, x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1 })) })) : null), view: () => (T ? T.view.debug() : null), stats: () => (T ? { ...T.stats(), enterMs } : { inside: false, err: lastErr }), err: () => lastErr, choose: (re) => (T ? T.choose(re) : null),
-    save: () => JSON.parse(JSON.stringify(mem)), load(s) { abandon(); if (s) for (const k in s) { mem[k] = mem[k] || {}; Object.assign(mem[k], s[k]); } },
+    save: () => JSON.parse(JSON.stringify(mem)), load(s) { abandon(); for (const k in mem) for (const q in mem[k]) delete mem[k][q]; /* מה שקרה אחרי השמירה לא נשאר (שמירה מוקדמת) */ if (s) for (const k in s) { mem[k] = mem[k] || {}; Object.assign(mem[k], s[k]); } },
   };
   return lm.rooms;
 }
