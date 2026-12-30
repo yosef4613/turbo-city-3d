@@ -273,8 +273,19 @@ function leafSolid() { // כנף סגורה עוצרת, פתוחה לא
   if (shut) { const n = W.solids.length; W.wall('leaf', [[-3.1, 0.15], [3.1, 0.15], [3.1, -0.15], [-3.1, -0.15]].map(([r, f]) => { const p = loc(GATE, r, f); return [p.x, p.z]; }), 3.4); W.leafSolids = W.solids.splice(n); }
   else { try { V.removeStatic('n8:leaf'); } catch { /* */ } W.statics = W.statics.filter((q) => q !== 'n8:leaf'); for (const s of W.leafSolids || []) C.removeSolid(s); W.leafSolids = []; }
 }
+// פרטים קטנים (לוחות, שלטי הדוברות, גלגלי הסכרים): בלי צל, ורחוק מהמצלמה לא מצוירים. קודם עלו 60 קריאות ציור שאף אחד לא ראה.
+// דרך layers ולא visible: את visible מנהל המצב של הכפר
+let cullT = 0;
+function cull(dt) {
+  if ((cullT += dt) < 0.3) return; cullT = 0; const c = ctx.api('render').camera(); if (!c) return; const e = c.matrixWorld.elements;
+  W.G.traverse((m) => {
+    if (!m.isMesh) return; const u = m.userData; if (u.r8 === undefined) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); u.r8 = g.boundingSphere ? g.boundingSphere.radius : 99; if (u.r8 < 1.6) m.castShadow = false; }
+    if (u.r8 > 3.2) return; const w = m.matrixWorld.elements, b = m.geometry.boundingSphere.center, x = w[0] * b.x + w[4] * b.y + w[8] * b.z + w[12] - e[12], y = w[1] * b.x + w[5] * b.y + w[9] * b.z + w[13] - e[13], z = w[2] * b.x + w[6] * b.y + w[10] * b.z + w[14] - e[14];
+    m.layers.mask = x * x + y * y + z * z < (30 + u.r8 * 45) ** 2 ? 1 : 0;
+  });
+}
 export function frame(dt) {
-  if (!W) return; if (W.capM && (W.capT = (W.capT || 0) + dt) > 0.6) { W.capT = 0; const R = ctx.api('render'); W.capM.visible = !!(R && R.snowAt && R.snowAt(VILLAGE.x, WATER.y + 6, VILLAGE.z) > 0.35); }
+  if (!W) return; cull(dt); if (W.capM && (W.capT = (W.capT || 0) + dt) > 0.6) { W.capT = 0; const R = ctx.api('render'); W.capM.visible = !!(R && R.snowAt && R.snowAt(VILLAGE.x, WATER.y + 6, VILLAGE.z) > 0.35); }
   if (!W.held || W.queue.length) { if (!sim(dt)) return; } if ((slow += dt) > 0.5) { slow = 0; if (!W.held) state(false); }
   for (const g of W.leaves) g.rotation.y = -GATE.h + g.userData.s * W.open * 1.75; W.shut.visible = W.wantOpen < 0.5; W.hatch.rotation.y = -W.hatchK * 2.2;
   const K = WORKS.wheel; W.log.visible = !W.logOut; if (!W.logAt) { W.log.position.set(K.x, W.y + 0.3, K.z - 1.15); W.log.rotation.set(0, 0.32, 0.12); } else { W.log.position.copy(W.logAt); W.log.rotation.set(0, W.logTurn || 0.32, 0.12); W.log.visible = true; }
