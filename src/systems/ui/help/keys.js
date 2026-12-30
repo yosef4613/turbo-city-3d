@@ -120,17 +120,17 @@ export function barFor(s) {
       break;
     default: {
       const m = s.mission;
-      if (s.sub && !(m ? m.interact : s.place)) add('F', 'המשפט הבא'); // F אחד בשורה: מה שהוא באמת עושה (engine.pressE)
+      if (s.sub && !(m ? m.interact || m.f : s.place)) add('F', 'המשפט הבא'); // F אחד בשורה: מה שהוא באמת עושה (engine.pressE)
       const boost = s.bike ? 'לדווש חזק' : 'ניטרו', off = s.bike ? 'לרדת מהאופניים' : 'יציאה מהרכב'; // (r6-bikes)
       if (m) {
         id = s.inCar ? 'mission-car' : 'mission-foot';
         if (m.need === 'vehicle' || m.need === 'role') add('E', 'היכנס לרכב', true);
         else if (m.need === 'foot' && s.inCar) add('E', 'צא מהרכב — ממשיכים ברגל', true);
         else if (m.type === 'stunt') add('Shift', 'ניטרו — צריך ' + (m.minSpeed || 120) + ' קמ"ש', true);
-        else if (m.interact) add('F', m.interact === 'photo' ? 'צלם' : 'פעולה במשימה', true);
+        else if (m.interact || m.f) add('F', m.interact === 'photo' ? 'צלם' : 'פעולה במשימה', true);
         else if (s.place) add('F', s.place, true);
         else if (m.type === 'wait_time' && m.skippable) add('G', 'דלג על ההמתנה', true);
-        else if (m.type === 'chase' && s.inCar) add('Shift', 'ניטרו — לברוח', true);
+        else if (m.type === 'chase' && s.inCar) add('Shift', m.mode === 'pursue' ? 'ניטרו — להדביק אותו' : 'ניטרו — לברוח', true);
         add('J', 'הוראות המשימה');
         if (s.inCar) { if (m.type !== 'stunt' && m.type !== 'chase' && !s.tractor) add('Shift', boost); if (m.need !== 'foot') add('E', off); }
         else if (m.need !== 'vehicle' && m.need !== 'role') { add('Shift', 'ריצה'); add('E', 'כניסה לרכב'); }
@@ -155,6 +155,7 @@ export function briefKeys(b) {
   const out = [];
   const has = (key) => out.some((x) => x[0] === key);
   const add = (key, text) => { if (!has(key) && out.length < 5) out.push([key, text]); };
+  for (const [k, t] of b.keys || []) add(k, t); // brief.keys במשימה עצמה: מקש שהשלבים לא מגלים (m13 — Q)
   const types = new Set((b.steps || []).map((s) => s.type));
   const st = b.steps || [];
   if (b.onFoot && !b.driving && !b.vehicles.length) { add('W A S D', 'הליכה'); add('Shift', 'ריצה'); }

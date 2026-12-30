@@ -451,7 +451,7 @@
      "id": "m25.s3",
      "type": "drive_to",
      "stage": "m25.drive",
-     "hint": "סע עם ריבי לארכיון",
+     "hint": "סע לארכיון. ריבי איתך בטלפון",
      "poi": "archive",
      "radius": 15,
      "passenger": "rivi",

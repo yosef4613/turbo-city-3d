@@ -85,7 +85,7 @@ export function createHelp(U, env) {
     else {
       const act = api('missions', 'active');
       // שיחה ממש (שלב talk / פתיח) — שורת שיחה; בדיבורית או בכתובית בזמן משימה — המקשים של המשימה + "F — המשפט הבא"
-      const talking = (act && (act.type === 'talk' || act.intro)) || (!act && e.call === 'hands');
+      const talking = (act && ((act.type === 'talk' && act.phase !== 'walk') || act.intro)) /* walk — עוד הולכים אל הדמות (m02.s1), F עוד לא עושה כלום */ || (!act && e.call === 'hands');
       s.sub = !!e.subOn || e.call === 'hands';
       // ליד מקום עם תפריט (המוסך, עסק — ui/places.js): "F — המוסך של טורבו" גם בשורה
       s.place = U.placeNear ? U.placeNear() : null;
@@ -94,7 +94,7 @@ export function createHelp(U, env) {
       else if (act) {
         const b = activeBrief(act);
         const st = b && b.steps ? b.steps[act.index] || {} : {};
-        s.mission = { type: act.type, need: act.need, minSpeed: st.minSpeed, interact: st.interact, skippable: st.skippable };
+        s.mission = { type: act.type, need: act.need, minSpeed: st.minSpeed, interact: st.interact, skippable: st.skippable, mode: st.mode, f: /^F — /.test(act.objective || '') };
       }
     }
     return s;

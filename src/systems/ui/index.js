@@ -244,6 +244,12 @@ export default function create() {
   }
 
   // כתובית של שיחה — רק בדיבורית. כשהכרטיס בטלפון מוצג הוא כבר מראה את המשפט (R5-20: לא פעמיים בבת אחת)
+  // הקול התחיל = ענו: הטקסט שחיכה לסוף הצלצול מופיע (בטלפון ובדיבורית)
+  function callLive() {
+    if (st.call && !st.call.hands) phone.answer();
+    const w = st.ringSub; if (!w) return;
+    st.ringSub = null; clearTimeout(w.t); if (st.call) callSub(w.who, w.text, w.ms);
+  }
   function callSub(who, text, ms) {
     if (st.call && !st.call.hands && phone.isOpen) return;
     subtitle(who, text, ms, 'בטלפון');
@@ -355,7 +361,7 @@ export default function create() {
   // הנחיה אחת על המסך: של מערכת אחרת (ui.prompt — דלת הבית, הטרמינל) ואם אין — של תפריט המקום ("F — המוסך של טורבו")
   // soft (r6-moored: "E — לעלות על הסירה") — לא מסתירה את ההנחיה של המקום (F), אלא נוספת אליה
   function applyPrompt() {
-    const x = st.extPrompt, q = (!x || x.soft) && places ? places.prompt() : null;
+    const x = st.extPrompt && st.extPrompt.soft && st.missionFoot ? null : st.extPrompt, q = (!x || x.soft) && places ? places.prompt() : null; // missionFoot: "E — לעלות על הסירה" לא גדול במרכז כשהמשימה ברגל על המזח (m12.s6)
     // r8-clear: "F — …" של המשימה גם כאן, גדול במרכז למטה (missionPrompt). over — המשימה מקבלת את F לפני מי ששם את ההנחיה האחרת
     const m = st.missionPrompt;
     if (m && hud && (m.over || !(x || q))) { hud.setPrompt(m); return; }
@@ -628,7 +634,7 @@ export default function create() {
       if (kind === 'msg') { phoneMessage(e.who, e.text); return; }
       st.subId = e.id;
       if (kind === 'radio') { hud.setTicker(e.text, nameOf(e.who)); subtitle(e.who, e.text, ms + 400, 'ברדיו'); return; }
-      if (kind === 'call') { if (st.call && e.lineId && st.lastCallLine === e.lineId) { st.subId = e.id; return; } st.lastCallLine = e.lineId || null; callLine(e.who, e.text, ms); callSub(e.who, e.text, ms + 400); return; }
+      if (kind === 'call') { if (st.call && e.lineId && st.lastCallLine === e.lineId) { st.subId = e.id; callLive(); return; } st.lastCallLine = e.lineId || null; callLine(e.who, e.text, ms); callLive(); callSub(e.who, e.text, ms + 400); return; }
       subtitle(e.who, e.text, ms + 400);
     });
     on('audio:voice-end', (e) => {
@@ -728,7 +734,13 @@ export default function create() {
     if (opts && opts.app === 'call') {
       // missions שולחת גם audio.say (→ voice-start) וגם phoneMessage לאותה שורה — הכרטיס והכתובית פעם אחת בלבד
       const dup = !!(st.call && opts.lineId && st.lastCallLine === opts.lineId);
-      if (!dup) { callLine(from, text, opts.ms || 3200); callSub(from, text, (opts.ms || 3200) + 400); }
+      if (!dup) {
+        const ring = !st.call; callLine(from, text, opts.ms || 3200);
+        // שיחה חדשה מצלצלת: גם בדיבורית הכתובית מחכה למענה
+        if (st.ringSub) { clearTimeout(st.ringSub.t); st.ringSub = null; }
+        if (ring && st.call.hands && opts.ring !== false) st.ringSub = { who: from, text, ms: (opts.ms || 3200) + 400, t: setTimeout(callLive, 2400) };
+        else { if (opts.ring === false) callLive(); callSub(from, text, (opts.ms || 3200) + 400); }
+      }
       st.lastCallLine = opts.lineId || null;
       return;
     }
@@ -782,6 +794,7 @@ export default function create() {
     promptLow(p) { st.lowPrompt = p || null; applyPrompt(); },
     /** (r8-clear) המקש של המשימה עכשיו: { keys, text, sub?, small?, over? } — over: גובר על הנחיה אחרת · null — אין */
     missionPrompt(p) { const k = p ? [p.keys, p.text, p.sub, p.over].join() : ''; if (k === st.missionKey) return; st.missionKey = k; st.missionPrompt = p || null; applyPrompt(); },
+    missionFoot(on) { if (!!on === !!st.missionFoot) return; st.missionFoot = !!on; applyPrompt(); },
     /** (r8-clear) רמז שנשאר מתחת למטרה; loud — המסגרת פועמת. '' — מוחק */
     objectiveHint(text, loud) { if (hud) hud.setObjHint(text, loud); return !!hud; },
     /** (r8-clear) החץ שעל הדבר הבא (pointer.js): {x, y, z, top?, label, loud} · null */
