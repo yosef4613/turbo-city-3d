@@ -132,10 +132,13 @@ export function createRailWalk(R) {
   function readPlayer() { const Pl = api('player'); if (!Pl || !Pl.positionInto) { foot = false; return; } Pl.positionInto(pl); foot = Pl.mode() === 'foot'; }
 
   // ---- עדכון ----
+  let idleN = 0;
   function update(dt) {
     readPlayer();
     if ((slowT -= dt) <= 0 || (st && !on)) { slowT = 0.25; st = null; stI = -1; if (foot) for (let i = 0; i < stations.length; i++) { const S = stations[i]; if ((S.x - pl.x) ** 2 + (S.z - pl.z) ** 2 < S.r2) { st = S; stI = i; } } }
     if (!foot) { if (seat) stand(true); if (car) leave(); on = 0; vol.minX = 1e9; vol.maxX = -1e9; prompt(null); lift = null; return; }
+    // לא בתחנה, לא בקרון ואף רכבת לא קרובה: בודקים על מה הוא עומד פעם ב-8 צעדים
+    if (!st && !car && !on && (idleN = (idleN + 1) & 7) && !trains.some((T) => T.near < 40000)) return;
     // הקרון שיוסף עומד בו
     probe(pl.x, pl.z, pl.y); kindHere = Math.abs(pr.h - pl.y) < 1 ? pr.kind : 0;
     const u = kindHere === CAR ? pr.u : null, T = u ? pr.T : null;

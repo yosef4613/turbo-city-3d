@@ -120,7 +120,7 @@ export function createSideStories(E, defs, h) {
       t += dt;
       if (!ready) return;
       world.tick(dt);
-      if ((acc += dt) < 0.1) return;
+      if ((acc += dt) < (shown ? 0.1 : 0.4)) return;
       const s = acc; acc = 0;
       hookTick(s);
     },

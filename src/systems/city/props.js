@@ -11,7 +11,7 @@ import { buildLampField, setLampColors as setLampTint, LAMP_SODIUM, LAMP_LED, LA
 import { CURB_H, placeClear } from './roads.js';
 import { PullSet } from './pull.js';
 import { ATLAS, ATLAS_H, CELL as TILE, drawAtlas } from './street/furniture_kinds.js';
-import { plateAtlas } from '../vehicles/plates.js';
+import { DECAL_H, DECAL_Y, plateAtlas } from '../vehicles/plates.js';
 import { buildPart } from './street/kinds_job.js';
 import { buildParked } from './street/parked.js';
 import { lampModern, lampClassic, signalPole, lampModernFar, lampClassicFar, signalFar } from './street/poles.js';
@@ -32,7 +32,7 @@ function propAtlas() {
   drawAtlas(g, drawStop);
   // (r8-bikes) הלוחיות והכיתובים של כלי הרכב האמיתיים, בחצי גודל — כלי חונה נושא אותם גם לפני שלוקחים אותו (parked_kinds.js: PLATE0, decal)
   const P = plateAtlas().image;
-  g.drawImage(P, 0, 0, 1024, 512, 0, 512, 512, 256); g.drawImage(P, 0, 896, 1024, 384, 0, 768, 512, 192);
+  g.drawImage(P, 0, 0, 1024, 512, 0, 512, 512, 256); g.drawImage(P, 0, DECAL_Y, 1024, DECAL_H, 0, 768, 512, DECAL_H / 2);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;

@@ -350,20 +350,23 @@ export function createRoad(E, sim, opts) {
   ctx.on('vehicle:driver', (e) => { if (!e || e.driver !== 'player') return; for (const t of trucks) if (t.vid === e.vid) { if (!t.agent) { try { V().carry(t.vid, null); } catch { /* */ } } else { t.agent.haul = null; } lost(t); return; } });
   let near = true, foc = { x: 0, z: 0 };
   let turn = 0;
-  let idle = false, idleT = 0, idleN = 0;
+  let idle = false, idleT = 0, idleN = 0, idleK = 4;
   function step(dt1, focus, nearPort = true) {
     near = nearPort; foc = focus;
     if (!ready) { if (gen === false) return; gen = gen || build(); if (gen.next().done) gen = false; return; }
-    // אף משאית לא ליד השחקן ואין להן רכב אמיתי: כל המשאיות יחד, צעד אחד מכל 4 באורך של ארבעה
-    if (idle) { idleT += dt1; if (++idleN < 4) return; dt1 = idleT; idleN = 0; idleT = 0; }
-    const was = idle; idle = true;
+    // אף משאית לא ליד השחקן: כל המשאיות יחד, צעד אחד מכל 8 (מעל 450 מ' מכולן — מכל 16), עם הזמן שהצטבר
+    if (idle) { idleT += dt1; if (++idleN < idleK) { rigs.step(); return; } /* הנגררים צמודים לראש התורן בכל צעד */ dt1 = idleT; idleN = 0; idleT = 0; }
+    const was = idle; idle = true; let close = false;
     turn++; if ((turboT -= dt1) <= 0) { turboT = 2; readTurbo(); }
     drops.step(dt1);
     for (const t of trucks) {
-      if (t.agent || t.vid || (t.x - focus.x) ** 2 + (t.z - focus.z) ** 2 <= 230400) idle = false;
-      // רחוק מהשחקן (450 מ' — רכב אמיתי נבנה רק מ-NEAR) ובלי רכב אמיתי: צעד אחד מכל 4, באורך של ארבעה
+      // כל צעד — רק כשיש משאית עד 280 מ' מהשחקן, או משאית אמיתית בחצר (V.carry) עד 450; אחרת הכול יחד ובקצב נמוך (idleK).
+      // בכביש המשאית האמיתית נוסעת בתנועה, וכאן רק עוקבים אחריה. מחושבת בלבד מעל 450 מ' — עוד פי 2
+      const far2 = (t.x - focus.x) ** 2 + (t.z - focus.z) ** 2;
+      if (far2 <= 202500) close = true;
+      if (far2 <= 78400 || (t.vid && !t.agent && far2 <= 202500)) idle = false;
       let dt = dt1 + t.hold; t.hold = 0;
-      if (!was && !t.agent && !t.vid && ((turn + t.i) & 3) && (t.x - focus.x) ** 2 + (t.z - focus.z) ** 2 > 202500) { t.hold = dt; continue; }
+      if (far2 > 78400) { const k = !t.agent && !t.vid && far2 > 202500; if (!was && (turn + t.i) & (k ? 7 : 3)) { t.hold = dt; continue; } }
       if (isRoad(t)) { road(t, dt, focus); if (isRoad(t)) { link(t); if (t.dm.semi && !t.rig) t.hx = 1e9; continue; } }
       yard(t, dt);
       if (isRoad(t)) { link(t); continue; }
@@ -376,11 +379,13 @@ export function createRoad(E, sim, opts) {
       if (t.vid) V().carry(t.vid, { x: t.x, z: t.z, heading: t.h, speed: t.v }, dt);
       link(t);
     }
-    if (rigs.list.length || drops.live.length) idle = false; // ראש תורן של השחקן, או פריקה שרואים
+    if (idle) for (const d of drops.live) if ((d.x - focus.x) ** 2 + (d.z - focus.z) ** 2 < 160000) { idle = false; break; }
+    if (idle) for (const r of rigs.list) if (!r.own || (r.x - focus.x) ** 2 + (r.z - focus.z) ** 2 < 78400) { idle = false; break; } // ראש תורן של השחקן או של התנועה, או פריקה שרואים
+    idleK = close ? 8 : 16;
     rigs.step();
     for (const d of flat) { if (d.leg.bay && d.leg.bay.t >= 0) bay(d.leg.bay, dt1); const q = d.leg.st; if (q && (q.t >= 0 || q.x == null || q.pile.length > 1)) stacker(d.leg, dt1, focus); } // עומדת בלי עבודה — כבר במקומה
     // המכולה על המשאית (לחישובים; הציור לוקח את התנוחה של הרכב עצמו)
-    for (const t of trucks) if (t.cargo) { const u = t.cargo; u.x = boxAt(t, 0); u.z = boxAt(t, 1); u.h = t.dm.semi ? t.th : t.h; u.y = (t.gy || 0) + t.dm.cy; u.truck = t; }
+    for (const t of trucks) if (t.cargo && !t.hold) { const u = t.cargo; u.x = boxAt(t, 0); u.z = boxAt(t, 1); u.h = t.dm.semi ? t.th : t.h; u.y = (t.gy || 0) + t.dm.cy; u.truck = t; }
   }
 
   // ---------- bay: מלגזת המכולות יוצאת מהדלת הרחבה, מרימה מהמשאית שעומדת לאורך הקיר, ונסוגה פנימה ----------
