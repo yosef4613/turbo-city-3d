@@ -84,12 +84,13 @@ for (const sh of ships) {
 for (const mode of ['drive', 'deck']) {
   const h = mode === 'deck' ? await start({ view: [160, 90] }) : g; // 'deck': דף חדש, ברגל — הסירה בלי נהג
   const q = await h.ev(([sh, mode]) => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), F = T.api('traffic').fleet().find((f) => f.name === sh.name); F.ph = sh.i; F.s = sh.path * 0.45;
-    for (let k = 0.45; k > 0.05; k -= 0.05) { F.s = sh.path * k; T.stepOnly(1); T.stepOnly(12); if (F.x > 200 && F.z > 200) break; } // ברגל נשארים בתוך גבולות העולם (x > 0), והמסלול מתחיל מחוץ להם F.yk = 1; F.yT = 0; F.honkT = 0; F.v = F.vs = F.phases[sh.i].v; T.stepOnly(1); // בשיוט — הצי של הנמל מאיץ בהדרגה מעמידה
+    for (let k = 0.45; k > 0.05; k -= 0.05) { F.s = sh.path * k; T.stepOnly(1); T.stepOnly(12); if (F.x > 200 && F.z > 200) break; } // ברגל נשארים בתוך גבולות העולם (x > 0), והמסלול מתחיל מחוץ להם
+    F.yk = 1; F.yT = 0; F.honkT = 0; F.v = F.vs = F.phases[sh.i].v; T.stepOnly(1); // בשיוט — הצי של הנמל מאיץ בהדרגה מעמידה
     if (!window.B && mode === 'deck') { P.exit(true); T.stepOnly(2); window.B = V.spawn('motorboat', { x: F.x + 60, z: F.z, heading: 0 }, { driver: 'none' }); }
     if (!window.B) { P.exit(true); P.teleport(F.x + 60, F.z, 0); window.B = V.spawn('motorboat', { x: F.x + 60, z: F.z, heading: 0 }, { driver: 'none' }); P.enter(window.B, true); T.stepOnly(2); }
     const s = Math.sin(F.h), c = Math.cos(F.h), v0 = F.phases[sh.i].v; V.teleport(window.B, { x: F.x + s * (F.L / 2 + 75), z: F.z - c * (F.L / 2 + 75), heading: F.h + 1.2 }); T.stepOnly(2); if (mode === 'deck') { const b = V.get(window.B); P.teleport(b.x + 1, b.z, 0); }
     let min = 1e9, slow = 1e9, honk = false; for (let i = 0; i < 60 * 22 / 4; i++) { T.stepOnly(4); const b = V.get(window.B), dx = b.x - F.x, dz = b.z - F.z, sd = Math.sin(F.h), cd = Math.cos(F.h), front = dx * sd - dz * cd - F.L / 2; min = Math.min(min, front); slow = Math.min(slow, F.vs); honk = honk || F.honkT > 0; if (mode === 'deck' && i % 15 === 0) P.teleport(b.x + 1, b.z, 0); if (F.vs < 0.4) break; }
-    return { v0, slow: +slow.toFixed(1), front: +min.toFixed(1), honk, in: P.mode() }; }, [ships.find((s) => s.kind === 'ferry'), mode]);
+    return { v0, yT: +(F.yT || 0).toFixed(1), yk: +(F.yk || 0).toFixed(2), slow: +slow.toFixed(1), front: +min.toFixed(1), honk, in: P.mode() }; }, [ships.find((s) => s.kind === 'ferry'), mode]);
   ok('המעבורת צופרת ונעצרת לפני הסירה — ' + (mode === 'drive' ? 'נוהגים' : 'על הסיפון, לא נוהגים'), q.honk && q.slow < 0.8 && q.front > 1 && (mode === 'drive' ? q.in === 'drive' : q.in !== 'drive'), q);
   if (h !== g) await h.end();
 }
