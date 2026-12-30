@@ -1,5 +1,6 @@
 // השלט "בבעלות טורבו" בעולם: ליד הדלת של כל נכס שקנית — שלט בולט מהקיר (רואים אותו לאורך הרחוב) ולוח ליד הדלת.
 // השלטים של כל הנכסים רשומים מראש באטלס וברשת של שלטי העיר (city/signs.js, דרך city/props.js), מוסתרים עד שקונים:
+// הסניפים האחרים של עסק שקנית (מאות דלתות): POOL שלטים רשומים מראש באותה רשת, ועוברים אל הסניפים שלך הקרובים לשחקן (עד SEE מ').
 // אין קריאת ציור נוספת, אין חומר חדש ואין בנייה באמצע משחק. economy מדליקה אותם ב-city.ownerSigns(ids).
 import * as THREE from 'three';
 import { turboMark } from '../../shared/turbo_mark.js';
@@ -10,6 +11,7 @@ const CURB = 0.12;               // המדרכה מעל הקרקע
 const EM = [0.1, 0.85];          // זוהר [יום, תוספת בלילה]
 const BLADE = { w: 1.5, h: 0.75, y: 2.42, out: 0.22, t: 0.08 }; // מתחת לסוכך של החנות
 const PLAQUE = { w: 1.24, h: 0.62, y: 1.78, t: 0.05, side: 2.85 };
+const POOL = 28, SEE = 230;      // 28 × 108 קודקודים; בגודל הזה לא רואים שלט רחוק יותר
 const SIDE = 1.75;               // מ' מאמצע הדלת אל הצד: השלט הבולט בצד אחד, הלוח בצד השני (בצד הראשון תלוי הלוגו של החנות)
 const POST = { w: 2.1, h: 1.05, y: 2.75, side: 3.2 }; // מקום בלי קיר ליד הדלת (קניון, תחנת דלק, שדה התעופה, הנמל): שלט על עמוד
 
@@ -60,6 +62,14 @@ const geometry = (o) => {
   return g;
 };
 
+/** השלט הבולט והלוח של דלת בקיר. (x, z) — הנקודה שלפני הדלת, y — המדרכה, WALL — המרחק לקיר */
+function wallSigns(blade, plaque, x, y, z, nx, nz, WALL) {
+  const tx = -nz, tz = nx, wx = x - nx * WALL + tx * SIDE, wz = z - nz * WALL + tz * SIDE, o = BLADE.out + BLADE.w / 2;
+  box(blade, [wx + nx * o, y + BLADE.y, wz + nz * o], [[nx, nz], [tx, tz]], [BLADE.w / 2, BLADE.h / 2, BLADE.t / 2]);
+  box(blade, [wx + nx * (BLADE.out / 2), y + BLADE.y + BLADE.h / 2 - 0.08, wz + nz * (BLADE.out / 2)], [[nx, nz], [tx, tz]], [BLADE.out / 2, 0.03, 0.03], true);
+  box(plaque, [x - nx * (WALL - 0.03) - tx * PLAQUE.side, y + PLAQUE.y, z - nz * (WALL - 0.03) - tz * PLAQUE.side], [[tx, tz], [nx, nz]], [PLAQUE.w / 2, PLAQUE.h / 2, PLAQUE.t / 2]);
+}
+
 /** רישום כל השלטים באטלס של העיר, לפני board.finish(). H(x, z) — גובה הקרקע. מחזיר set(ids) — אילו נכסים בבעלות → כמה שלטים רואים */
 export function registerOwnerSigns(board, H) {
   const cells = [paintBlade, paintPlaque].map((fn) => { const c = board.cell(CW, CH, fn, CW); board.cells[c].keep = true; return c; });
@@ -73,17 +83,41 @@ export function registerOwnerSigns(board, H) {
       box(blade, [sx, y + POST.y, sz], [[tx, tz], [nx, nz]], [POST.w / 2, POST.h / 2, 0.06]);
       box(blade, [sx, y + h / 2 - 0.1, sz], [[tx, tz], [nx, nz]], [0.06, h / 2 + 0.1, 0.05], true);
     } else {
-      const y = H(x, z) + CURB, wx = x - nx * WALL + tx * SIDE, wz = z - nz * WALL + tz * SIDE, o = BLADE.out + BLADE.w / 2;
-      box(blade, [wx + nx * o, y + BLADE.y, wz + nz * o], [[nx, nz], [tx, tz]], [BLADE.w / 2, BLADE.h / 2, BLADE.t / 2]);
-      box(blade, [wx + nx * (BLADE.out / 2), y + BLADE.y + BLADE.h / 2 - 0.08, wz + nz * (BLADE.out / 2)], [[nx, nz], [tx, tz]], [BLADE.out / 2, 0.03, 0.03], true);
-      box(plaque, [x - nx * (WALL - 0.03) - tx * PLAQUE.side, y + PLAQUE.y, z - nz * (WALL - 0.03) - tz * PLAQUE.side], [[tx, tz], [nx, nz]], [PLAQUE.w / 2, PLAQUE.h / 2, PLAQUE.t / 2]);
+      wallSigns(blade, plaque, x, H(x, z) + CURB, z, nx, nz, WALL);
     }
     const items = [[blade, cells[0]], [plaque, cells[1]]].filter(([o]) => o.P.length).map(([o, c]) => { const it = board.add(c, geometry(o), 0, 0, 0, 0, EM); it.toggle = it.hidden = true; return it; });
     doors.set(key, { ids: [a.id], items });
   }
-  return (ids) => {
+  // השלטים שעוברים: דלת בראשית הצירים שפונה אל ‎+z, ובהצבה מסובבים ומזיזים את הקודקודים שלהם
+  const pool = Array.from({ length: POOL }, () => {
+    const o = [0, 1].map(() => ({ P: [], N: [], UV: [] })); wallSigns(o[0], o[1], 0, 0, 0, 0, 1, 1.1);
+    return { key: null, sh: o, items: o.map((q, i) => { const it = board.add(cells[i], geometry(q), ASSETS[0].door[0], H(ASSETS[0].door[0], ASSETS[0].door[1]), ASSETS[0].door[1], 0, EM); it.toggle = it.hidden = it.roam = true; return it; }) };
+  });
+  function put(s, q) {
+    const y = H(q.x, q.z) + CURB, c = q.nz, d = q.nx; // סיבוב שלוקח את ‎(0, 1)‎ אל ‎(nx, nz)
+    s.items.forEach((it, i) => {
+      const { P, N } = s.sh[i], pos = new Float32Array(P.length), nor = board.mesh.geometry.attributes.normal, a = it.start * 3;
+      for (let k = 0; k < P.length; k += 3) {
+        pos[k] = q.x + P[k] * c + P[k + 2] * d; pos[k + 1] = y + P[k + 1]; pos[k + 2] = q.z - P[k] * d + P[k + 2] * c;
+        nor.setXYZ((a + k) / 3, N[k] * c + N[k + 2] * d, N[k + 1], -N[k] * d + N[k + 2] * c);
+      }
+      nor.addUpdateRange(a / 3 * nor.itemSize, it.count * nor.itemSize); nor.needsUpdate = true;
+      it.pos = pos; board.show(it);
+    });
+    s.key = q.bid;
+  }
+  function near(list, p) {
+    if (!board.mesh || !p) return;
+    const want = list.map((q) => [(q.x - p.x) ** 2 + (q.z - p.z) ** 2, q]).filter((e) => e[0] < SEE * SEE).sort((a, b) => a[0] - b[0]).slice(0, POOL);
+    const keep = new Set(want.map((e) => e[1].bid)), have = new Set(), free = [];
+    for (const s of pool) { if (s.key != null && keep.has(s.key)) have.add(s.key); else free.push(s); }
+    for (const [, q] of want) if (!have.has(q.bid)) put(free.pop(), q);
+    for (const s of free) if (s.key != null) { s.key = null; for (const it of s.items) board.hide(it); }
+  }
+  return (ids, more = [], p = null) => {
     const own = new Set(ids);
-    let n = 0;
+    let n = more.length;
+    near(more, p);
     for (const d of doors.values()) {
       const on = d.ids.some((id) => own.has(id));
       if (on) n++;

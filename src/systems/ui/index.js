@@ -797,7 +797,7 @@ export default function create() {
     openPhone(app, args) {
       if (!phone || menus.isOpen) return false;
       if (fullmap.isOpen) closeMap();
-      if (app === 'bizinfo' && args && args.id) { phone.open('business'); phone.openApp('bizinfo', args); return true; }
+      if ((app === 'bizinfo' || app === 'bizbranches') && args && args.id) { phone.open('business'); phone.openApp('bizinfo', args); if (app !== 'bizinfo') phone.openApp(app, args); return true; }
       return phone.open(app);
     },
     closePhone() { return phone ? phone.close() : false; },

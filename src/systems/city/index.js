@@ -641,7 +641,7 @@ export default function create() {
     leftHas: (vid) => !!left && left.list().some((e) => e.vid === vid),
     parkedClear: (pts, r) => (props && props.parked && props.parked.keepClear ? props.parked.keepClear(pts, r) : 0),
     /** השלטים "בבעלות טורבו": אילו נכסים בבעלות (economy). מחזיר כמה שלטים רואים, או null כשאין עיר */
-    ownerSigns: (ids) => (props && props.ownerSigns ? props.ownerSigns(ids) : null),
+    ownerSigns: (ids, more, p) => (props && props.ownerSigns ? props.ownerSigns(ids, more, p) : null),
     parkedSlots: () => (props && props.parked ? props.parked.slots : []),
     parkedHold: (s, on) => (props && props.parked && props.parked.hold ? props.parked.hold(s, on) : false),
     // (r8-life) ריהוט הרחוב כמו שהוצב: [{ kind, x, z, y, ang, id }], ו"האם הוא עוד עומד" (לא נשבר)

@@ -175,6 +175,7 @@ export class SignBoard {
     this.mesh.castShadow = false; this.mesh.receiveShadow = true;
     this.mesh.userData.tcShadowSet = true; // שלטים דקים — בלי הטלת צל
     Object.defineProperty(this.mesh.userData, 'board', { value: this, enumerable: false }); // לבדיקות (לא נכנס ל-JSON)
+    { const R = this.items.filter((it) => it.roam); if (R.length) this.mesh.userData.roam = [R[0].start, R[R.length - 1].start + R[R.length - 1].count]; } // נרשמו ברצף (owner_sign.js) — ל-static_cull
     for (const it of this.items) { if (it.hidden) this.hide(it); it.geo = null; }
     return this.mesh;
   }

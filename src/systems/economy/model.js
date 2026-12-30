@@ -123,6 +123,25 @@ export function incomeOf(cfg, a, s) {
   return n;
 }
 
+// ---------- רשת סניפים: כל סניף שלך ברמה של העסק ועם אותו עובד, ולכן סניף נוסף עולה לפי מה שהוא מכניס ברמה הזאת ----------
+/** מה ששולם על סניף אחד: המחיר והשדרוגים (בלי העובד) — ממנו מחושבת המכירה */
+export function branchValue(cfg, a, s) {
+  let v = priceOf(cfg, a);
+  for (let l = 2; l <= ((s && s.lv) || 1); l++) v += upgradeOf(cfg, a, l).price;
+  return v;
+}
+/** המחיר של סניף נוסף עכשיו: כולל הרמה והעובד (אחרת קונים סניפים בזול אחרי השדרוג) */
+export function branchPrice(cfg, a, s) {
+  const c = s && s.w ? candidatesOf(cfg, a).find((x) => x.id === s.w) : null;
+  return branchValue(cfg, a, s) + (c ? c.fee : 0);
+}
+/** ההכנסה לשעה מ-n סניפים מתוך total. כל הרשת (שני סניפים ומעלה) — תוספת של chain.bonus */
+export function chainIncome(cfg, a, s, n, total) {
+  return Math.round(incomeOf(cfg, a, s) * n * (total > 1 && n >= total ? 1 + cfg.businesses.chain.bonus : 1));
+}
+/** המחיר של n הסניפים שנשארו עד כל הרשת — chain.discount פחות מסכום הסניפים */
+export const chainPrice = (cfg, a, s, n) => Math.round(branchPrice(cfg, a, s) * n * (1 - cfg.businesses.chain.discount));
+
 /** ההשפעה של רמה על המדדים (באחוזים, לתצוגה): {power, vmax, brake, grip, boost, capacity} */
 export function partEffect(cfg, part, level) {
   const e = cfg.upgrades.parts[part].effect;
