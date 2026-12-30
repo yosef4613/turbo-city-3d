@@ -674,7 +674,7 @@ export function createEngine(ctx, story, acts) {
       const st = M.st || {};
       const at = guide.point();
       const left = st.items ? st.items.filter((x) => !x.got).length : st.rp ? st.rp.placed + ':' + st.rp.list.filter((x) => x.state === 'shop').length : st.k || 0;
-      return { key: `${M.id}|${M.index}|${st.phase || ''}|${st.ph || ''}|${(st.w && (st.w.ph || st.w.stage)) || ''}|${g ? g.need : ''}|${left}`, step: M.step, target: currentTarget(), need: g ? g.need : '', pos: guide.me(), objective: M.obj, own: guide.own(), at, where: guide.where(at) };
+      return { key: `${M.id}|${M.index}|${st.phase || ''}|${typeof st.ph === 'string' ? st.ph : '' /* במרדף ph הוא כיוון הרכב: כל תזוזה איפסה את הרמז */}|${(st.w && (st.w.ph || st.w.stage)) || ''}|${g ? g.need : ''}|${left}`, step: M.step, target: currentTarget(), need: g ? g.need : '', pos: guide.me(), objective: M.obj, own: guide.own(), at, where: guide.where(at) };
     },
     slow: () => comms.busy(), // מדברים תוך כדי משחק — הזמן רץ לאט יותר, אבל רץ (הצוות מפטפט, והשחקן מחפש)
     idle: () => !!(M.st && (M.st.cine || M.st.seq || M.st.holding)) || locked() || !!npcConv || director() || api('ui').isOpen() || (api('core').mode() || 'play') !== 'play' || M.step.type === 'wait_time' || (M.step.type === 'talk' && (M.st || {}).phase !== 'walk' && !guide.point()), // שיחה שיש לה לאן ללכת (יעקב במשרד, m18.s3) — כן סופרים
