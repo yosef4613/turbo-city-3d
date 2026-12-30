@@ -46,10 +46,10 @@ function bakeShore(R, G, N, k, lakes) {
     const nx = -dz / L, nz = dx / L, mx = (ax + bx) / 2, mz = (az + bz) / 2, o = px * 1.6;
     const w1 = wet(mx + nx * o, mz + nz * o), w2 = wet(mx - nx * o, mz - nz * o);
     if (w1 === null || w2 === null || (w1 && w2) || (kind === 2 && !w1 && !w2)) return; // מחוץ למסכה, או קו שעובר בתוך מים (שפך הנהר)
-    let be = 0;
+    let be = 0; // 0 — רציף; חוף: 0.5 — החול מתחיל בגובה הים (אי הדקל), 1 — במדרגה של 1.8 מ' (היבשה). לפי זה המים עולים עליו
     if (kind) {
       const s = w1 ? -6 : 6; // לצד היבשה
-      be = heightAt(mx + nx * s, mz + nz * s) < 2.05 && Math.hypot(mx - 547, mz - 1800) > 45 && !(Math.abs(mx - CRUISE_QUAY.face - 5) < 9 && mz > CRUISE_QUAY.z0 - 3 && mz < CRUISE_QUAY.z1 + 3) ? 1 : 0; // המרינה והנמל גבוהים יותר; המזח של האי; רציף הנוסעים
+      be = heightAt(mx + nx * s, mz + nz * s) < 2.05 && Math.hypot(mx - 547, mz - 1800) > 45 && !(Math.abs(mx - CRUISE_QUAY.face - 5) < 9 && mz > CRUISE_QUAY.z0 - 3 && mz < CRUISE_QUAY.z1 + 3) ? 0.5 + 0.5 * Math.min(1, Math.max(0, heightAt(mx + nx * s / 12, mz + nz * s / 12) / 1.6)) : 0; // המרינה והנמל גבוהים יותר; המזח של האי; רציף הנוסעים
     }
     const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - BAND - MASK.x0) * k)), i1 = Math.min(N - 1, Math.ceil((Math.max(ax, bx) + BAND - MASK.x0) * k));
     const j0 = Math.max(0, Math.floor((Math.min(az, bz) - BAND - MASK.z0) * k)), j1 = Math.min(N - 1, Math.ceil((Math.max(az, bz) + BAND - MASK.z0) * k));
@@ -83,7 +83,7 @@ function bakeShore(R, G, N, k, lakes) {
     let w = R[q] > 127;
     if (d < 4 && !lk.length) w = isWater(x, MASK.z0 + (Math.floor(n / N) + 0.5) * px); // ליד הקו — הצד המדויק, לא לפי כיסוי הפיקסל
     const rv = G[q] > 127 || d < 4 && G[q] > 0 ? Math.min(1, Math.max(0, (x - 890) / 150)) : 0, r = rv * rv * (3 - 2 * rv);
-    const sea = Math.min(DEEP, 0.085 * d + 0.0004 * d * d + (1 - beach[n]) * 3), riv = Math.min(3.2, 0.2 + 0.11 * d);
+    const sea = Math.min(DEEP, 0.085 * d + 0.0004 * d * d + (1 - Math.min(1, beach[n] * 2)) * 3), riv = Math.min(3.2, 0.2 + 0.11 * d);
     out[q] = Math.round(Math.min(1, Math.max(0, 0.5 + (w ? d : -d) / (2 * SHORE))) * 255);
     out[q + 1] = Math.round(r * 255);
     out[q + 2] = w ? Math.round(Math.sqrt((sea + (riv - sea) * r) / DEEP) * 255) : 0;

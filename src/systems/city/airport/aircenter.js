@@ -3,6 +3,7 @@
 // הפנים של האולם: rooms/airhall.js. הכלים עצמם, הגורר, המבחן והטבעות: src/systems/air.
 import * as THREE from 'three';
 import { AIR } from '../../../shared/air_plan.js';
+import { addDry } from '../../../shared/dry.js';
 import { col } from '../geo.js';
 import { K } from '../materials.js';
 import { FONT } from '../brands.js';
@@ -21,6 +22,7 @@ function archRoof(g, b, over, seg, open) {
   const y0 = AIR.G + b.h, x0 = b.x0 - over, x1 = b.x1 + over, z0 = b.z0 - over, z1 = b.z1 + over, W = x1 - x0;
   const Y = (x) => { const t = (x - x0) / W; return y0 + b.rise * 4 * t * (1 - t); };
   const T = 0.45;
+  if (open) addDry('air-' + Math.round(b.x0) + ',' + Math.round(b.z0), [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], AIR.G - 1, y0 + b.rise);
   for (let i = 0; i < seg; i++) {
     const a = x0 + (W * i) / seg, c = x0 + (W * (i + 1)) / seg, ya = Y(a), yc = Y(c), sky = !open && i > 0 && i < seg - 1 && i % 4 === 2;
     g.quadAuto([a, ya + T, z1], [c, yc + T, z1], [c, yc + T, z0], [a, ya + T, z0], sky ? N.glass : N.roof, sky ? [K.CURTAIN, 7811, 3, 1] : [K.METAL, 0, 3, 0], [a, z1], [c, z1], [c, z0], [a, z0]);
