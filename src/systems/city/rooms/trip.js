@@ -7,6 +7,7 @@ export function freeSpot(ctx, x, z, r = 0.55) {
   const C = ctx.api('city'), W = ctx.api('world'), y = W.heightAt(x, z); if (!Number.isFinite(y) || (W.isWater && W.isWater(x, z))) return false;
   for (const b of C.collidersNear(x, z, r + 0.2) || []) { if (b.minX > x + r || b.maxX < x - r || b.minZ > z + r || b.maxZ < z - r) continue; if (b.y0 != null && b.y0 > y + 2.1) continue; if (b.y1 != null && b.y1 < y + 0.25) continue; return false; }
   for (const p of (C.polysNear && C.polysNear(x, z, r + 0.2)) || []) { if ((p.y0 != null && p.y0 > y + 2.1) || (p.y1 != null && p.y1 < y + 0.25)) continue; if (inRing(p.ring, x, z, r)) return false; }
+  try { const q = ctx.api('traffic').rail(); if (q && q.walk && !q.walk.clearAt(x, z, y)) return false; } catch { /* בלי רכבות */ } // r7-trains: לא מתחת למדרגות התחנה
   return !(C.onRoad && C.onRoad(x, z));
 }
 function inRing(R, x, z, r) {

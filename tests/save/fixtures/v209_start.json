@@ -1,0 +1,59 @@
+{
+ "version": "v209",
+ "state": "start",
+ "expect": {
+  "profile": {
+   "money": 500,
+   "up": {
+    "engine": 0,
+    "brakes": 0,
+    "grip": 0,
+    "nitro": 0
+   },
+   "cars": [
+    "oldpickup"
+   ],
+   "biz": [],
+   "jobs": {},
+   "done": [],
+   "chapter": 1,
+   "flags": {
+    "growth_stage": 1
+   },
+   "home": [
+    1,
+    1
+   ],
+   "growth": 1,
+   "day": 1
+  },
+  "where": {
+   "mode": "drive",
+   "type": "minivan",
+   "x": 1860,
+   "z": 3348,
+   "dy": 0,
+   "water": false,
+   "upY": 1,
+   "dmg": 0,
+   "ctl": true,
+   "hidden": false,
+   "inside": [],
+   "core": "play",
+   "wanted": 0,
+   "releasing": false,
+   "act": "m01:1",
+   "retry": null,
+   "call": "phone",
+   "faded": false,
+   "preview": null,
+   "cam": "chase",
+   "tod": 10.144,
+   "choice": false,
+   "units": 0,
+   "veh": 30
+  },
+  "color": "#2F7FD1"
+ },
+ "raw": "{\"v\":1,\"at\":1798068850958,\"clock\":{\"t\":8.666666666666677,\"tod\":10.144444444444005,\"day\":1,\"scale\":1},\"systems\":{\"core\":{},\"render\":{\"kind\":\"clear\",\"wet\":0,\"manualUntil\":-1},\"world\":{},\"city\":{\"broken\":[],\"mall\":{\"bag\":[]}},\"vehicles\":{\"list\":[{\"type\":\"minivan\",\"x\":1860.0000000000002,\"z\":3347.6,\"heading\":1.571,\"damage\":0,\"color\":\"#2F7FD1\",\"upg\":{\"engine\":0,\"brakes\":0,\"grip\":0,\"nitro\":0}}]},\"player\":{\"mode\":\"drive\",\"x\":1860.0000000000002,\"y\":2.999999999999999,\"z\":3347.6,\"heading\":1.571,\"vtype\":\"minivan\",\"cam\":0,\"car\":{\"type\":\"minivan\",\"x\":1860,\"z\":3347.6,\"heading\":1.571,\"damage\":0,\"color\":\"#2F7FD1\",\"livery\":null,\"plate\":null}},\"traffic\":{\"density\":1,\"t\":8.667},\"economy\":{\"v\":1,\"money\":500,\"unlocked\":[],\"up\":{\"engine\":0,\"brakes\":0,\"grip\":0,\"nitro\":0},\"cars\":[],\"biz\":{},\"jobs\":{},\"done\":[],\"chapter\":1,\"hist\":[],\"stats\":{\"earned\":{},\"spent\":{}},\"paint\":{},\"car\":null},\"missions\":{\"v\":1,\"done\":[],\"flags\":{\"growth_stage\":1},\"chapter\":1,\"readyIn\":{},\"resume\":{\"m01\":1},\"announced\":[],\"side\":{\"used\":{},\"racesWon\":{},\"photos\":[],\"stunts\":{},\"pages\":[],\"jobsDone\":{},\"rot\":0,\"jhint\":null,\"dlv\":{},\"gigs\":{\"done\":[],\"told\":[]}},\"crew\":{\"recent\":[],\"used\":{},\"moneyStep\":null,\"last\":null,\"n\":0}},\"police\":{\"enabled\":false},\"audio\":{\"station\":\"kol_turbo\",\"shows\":{\"done\":0,\"newsN\":0,\"newsDue\":false,\"aired\":{},\"sinceNews\":1000000009},\"kt\":null},\"ui\":{\"messages\":[]},\"home\":{\"inside\":false,\"house8\":{\"ext\":1,\"int\":1,\"cars\":[],\"outfit\":\"white\"}},\"growth\":{\"v\":1,\"stage\":1,\"build\":null,\"seen\":[],\"earned\":0,\"bonusPaid\":0},\"npc\":{\"companion\":{\"want\":true,\"mode\":\"garage\"}},\"peds\":{}}}"
+}

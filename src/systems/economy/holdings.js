@@ -12,8 +12,9 @@ const BANK_BRAND = 'bay';
 const fresh = () => ({ owned: false, till: 0, earned: 0, lv: 1, w: null, br: [] });
 export const MALL = 'mall'; // המזהה של הסניף שבקניון
 
-export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
-  const C = cfg.businesses, list = ASSETS;
+export function createHoldings({ ctx, cfg, call, money, change, lockReason, lockOf }) {
+  const has = (id) => !['missing', 'failed', 'fallback'].includes(ctx.status(id));
+  const C = cfg.businesses, list = ASSETS.filter((a) => !a.needs || has(a.needs)); // חנות החווה — רק כשיש חווה
   const by = new Map(list.map((a) => [a.id, a]));
   const biz = {}; // id → {owned, till, earned, lv, w}
   for (const a of list) biz[a.id] = fresh();
@@ -114,13 +115,13 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
     return atBank() ? 'bank' : null;
   }
   /** למה אי אפשר לקנות עכשיו (או null) */
-  function why(id, what) {
+  function why(id, what, story) { // story — קנייה מהסיפור או מבדיקה, בלי התנאי של משימה 2
     const a = by.get(id);
     if (!a) return 'הנכס לא קיים';
-    if (what == null) return biz[id].owned ? 'הנכס כבר שלך' : lockReason(null, a.chapter, price.get(id));
+    if (what == null) return biz[id].owned ? 'הנכס כבר שלך' : lockOf(a, story) || lockReason(null, 0, price.get(id));
     const D = deal(a, what);
     if (!D) return what === 'all' || mine(id, what) ? (what === 'all' ? 'כל הרשת כבר שלך' : 'הסניף הזה כבר שלך') : 'הסניף לא קיים';
-    return lockReason(null, a.chapter, D.price);
+    return lockOf(a, story) || lockReason(null, 0, D.price);
   }
 
   const owned = () => list.reduce((n, a) => n + (biz[a.id].owned ? 1 : 0), 0);
@@ -135,7 +136,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
   }
   function take(id, at = null, what = null) {
     const a = by.get(id);
-    if (!a || why(id, what)) return false;
+    if (!a || why(id, what, true)) return false;
     const s = biz[id], D = deal(a, what == null ? home(a) : what), more = s.owned;
     change(-D.price, 'business:buy:' + id, 'business');
     if (!more) Object.assign(s, fresh(), { owned: true, earned: s.earned });
@@ -166,12 +167,12 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
       for (const a of list) {
         if (group && a.group !== group) continue;
         const s = biz[a.id], inc = income(a), pr = price.get(a.id), T = total(a);
-        const reason = s.owned ? null : lockReason(null, a.chapter, pr);
+        const lock = s.owned ? null : lockOf(a), reason = s.owned ? null : lock || lockReason(null, 0, pr);
         out.push({
           id: a.id, group: a.group, name: a.name, price: pr, income: inc, base: a.income, owned: s.owned, poi: null,
           brand: a.brand, type: a.type, kind: a.kind, colors: a.colors, slogan: a.slogan, note: a.note, chapter: a.chapter,
           till: Math.floor(s.till), cap: inc * C.tillHours, earned: Math.round(s.earned), sell: api.sellPrice(a.id),
-          level: s.lv, worker: s.w, available: !s.owned && !reason, reason, x: a.door[0], z: a.door[1], building: a.bid, walkin: a.walkin || null,
+          level: s.lv, worker: s.w, available: !s.owned && !reason, reason, locked: !!lock, x: a.door[0], z: a.door[1], building: a.bid, walkin: a.walkin || null,
           have: s.br.length, total: T, full: T > 1 && s.br.length >= T, unit: unit(a),
         });
       }
@@ -184,7 +185,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
     /** הסניפים של העסק: [{bid, x, z, nx, nz, main?, mall?, mine}] */
     branches: (id) => (by.has(id) ? branches(by.get(id)).map((q) => ({ ...q, mine: mine(id, q.bid) })) : []),
     /** הצעת מחיר לסניף (bid) או לכל מה שנשאר ('all'): {n, price, sum, add, back, full, confirm, reason} או null כשאין מה לקנות */
-    branchDeal(id, what) { const a = by.get(id), D = a && deal(a, what); return D ? { ...D, reason: lockReason(null, a.chapter, D.price) } : null; },
+    branchDeal(id, what) { const a = by.get(id), D = a && deal(a, what); return D ? { ...D, reason: lockOf(a) || lockReason(null, 0, D.price) } : null; },
     till: (id) => (biz[id] && biz[id].owned ? Math.floor(biz[id].till) : 0),
     /** השחקן ליד הנכס, בתוכו, או בבנק המפרץ? הקנייה עצמה פתוחה מכל מקום (buy) */
     canBuyHere: (id) => !!where(id),

@@ -3,7 +3,7 @@
 // המקור במשחק הקודם: 074v_econ.js ECON_PROPS ו-074v_places.js (src — המזהה הישן; NEW — חדש). הטבלה והסטיות: docs/v2/r5-econ.md.
 // id — קבוע לתמיד (נשמר בשמירות) · group — biz / apt / office / company · brand — הלוגו · chapter — הפרק שפותח את הקנייה
 // income — ₪ לשעת משחק (= דקה אמיתית). המחיר לא כתוב כאן: income × דקות ההחזר לפי kind (econ.json · businesses.payback) — model.js priceOf
-// bid — הבניין ב-world.json · door — [x, z, nx, nz]: הנקודה שלפני הדלת והכיוון החוצה · post — אין קיר ליד הדלת: שלט הבעלות עומד על עמוד בצד (כפולות של 3.2 מ') · r — מרחק הקנייה מהדלת (ברירת מחדל: businesses.buyRadius)
+// bid — הבניין ב-world.json · door — [x, z, nx, nz]: הנקודה שלפני הדלת והכיוון החוצה · post — אין קיר ליד הדלת: שלט הבעלות עומד על עמוד בצד (כפולות של 3.2 מ') · story — הסיפור עצמו מציג את המקום: נפתח רק לפי הפרק, לא לפי דרגת הנהג · r — מרחק הקנייה מהדלת (ברירת מחדל: businesses.buyRadius)
 export const ASSETS = [
   // ---- 34 עסקים (האחרון — חנות התוצרת של החווה: אין לה בניין בעיר, bid: null) ----
   { id: 'corner', src: 'NEW', group: 'biz', brand: 'corner', name: 'מכולת הפינה', kind: 'קטן', type: 'מכולת', chapter: 1, income: 9, bid: 2201, door: [1450.89, 2180.16, -0.15, -0.99], colors: { deep: '#b8322a', accent: '#f6ecd4', light: '#fff8ea' }, slogan: 'הכול במרחק של פינה', note: 'ממש ליד המוסך של טורבו' },
@@ -57,7 +57,7 @@ export const ASSETS = [
   // ---- 4 חברות גדולות (מעבר ל-45) ----
   { id: 'co_taxi', src: 'NEW', group: 'company', brand: 'taxi', name: 'מוניות טורבו', kind: 'חברה', type: 'תחנת מוניות', chapter: 4, income: 110, bid: 1322, door: [2216.5, 1889.96, -1, 0.06], colors: { deep: '#1b1b1d', accent: '#ffc928', light: '#fff6d0' }, slogan: 'תמיד מישהו בדרך אליך', note: 'כל המוניות בעיר נוסעות עם הסמל שלך' },
   { id: 'co_bus', src: 'NEW', group: 'company', brand: 'co_bus', name: 'אוטובוסי טורבו', kind: 'חברה', type: 'חברת אוטובוסים', chapter: 5, income: 130, bid: 298, door: [2002.67, 1139.55, 0.02, 1], colors: { deep: '#17181c', accent: '#f5b700', light: '#ffffff' }, slogan: 'כל העיר בקו אחד', note: 'שלושת הקווים של העיר: האוטובוסים בצהוב של טורבו' },
-  { id: 'co_port', src: 'NEW', group: 'company', brand: 'port', name: 'מסוף הנמל', kind: 'חברה', type: 'מסוף מטענים', chapter: 5, income: 170, bid: 228, door: [1403.87, 2790.4, 0, 1], post: 1, colors: { deep: '#02133b', accent: '#bb713b', light: '#edd1a9' }, slogan: 'מהים אל העיר', note: 'המנופים, המחסנים והמכולות' },
+  { id: 'co_port', src: 'NEW', group: 'company', story: true, brand: 'port', name: 'מסוף הנמל', kind: 'חברה', type: 'מסוף מטענים', chapter: 5, income: 170, bid: 228, door: [1403.87, 2790.4, 0, 1], post: 1, colors: { deep: '#02133b', accent: '#bb713b', light: '#edd1a9' }, slogan: 'מהים אל העיר', note: 'המנופים, המחסנים והמכולות' },
   { id: 'co_air', src: 'NEW', group: 'company', brand: 'co_air', name: 'טורבו אוויר', kind: 'חברה', type: 'חברת תעופה', chapter: 6, income: 240, bid: 10, door: [1900, 3352, 0, -1], post: 2.2, colors: { deep: '#14233f', accent: '#f5b700', light: '#ffffff' }, slogan: 'השמיים בצהוב', note: 'המטוסים בשדה בעטיפה של טורבו', r: 45 },
 ];
 /** הפנים שנכנסים אליהם בהליכה, כשהם לא חנות רגילה של city/inside: 'mall', 'terminal', או מזהה ב-city.rooms().places(). כשהם קיימים — אין F ברחוב */
@@ -67,4 +67,4 @@ for (const a of ASSETS) if (WALKIN[a.id]) a.walkin = WALKIN[a.id];
 export const wallOut = (a) => ([1721, 241, 278, 198, 1225].includes(a.bid) ? 2 : 1.1);
 export const GROUPS = { biz: 'עסקים', apt: 'דירות להשכרה', office: 'משרדים', company: 'חברות גדולות' };
 /** הבניין → העסק: לשלטי העיר (city/shops.js). רק חנויות שיש להן שלט */
-export const SHOP_ASSETS = ASSETS.filter((a) => a.group === 'biz' || a.id === 'co_taxi').map((a) => ({ id: a.id, brand: a.brand, bid: a.bid }));
+export const SHOP_ASSETS = ASSETS.filter((a) => (a.group === 'biz' && a.bid != null) || a.id === 'co_taxi').map((a) => ({ id: a.id, brand: a.brand, bid: a.bid }));

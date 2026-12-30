@@ -134,6 +134,10 @@ try {
       const ev = T.events(30).map((e) => e.type);
       return { out, walked, back, inCar, ev };
     });
+    // הקוד של סיפורי הצד נטען ברקע — מחכים לו, ואז: כל סוג שלב שבנתונים רשום באמת בבנייה (גם בסיפור הראשי)
+    await page.waitForFunction(() => window.__TC3D.api('missions')._stepGaps().ready, null, { timeout: 60000 }).catch(() => {});
+    const gaps = await page.evaluate(() => window.__TC3D.api('missions')._stepGaps());
+    ok('כל סוגי השלבים והסימנים שבנתונים רשומים בבנייה', gaps.ready && gaps.steps > 200 && gaps.side > 0 && gaps.miss.length === 0, `${gaps.stories} סיפורים, ${gaps.steps} שלבים${gaps.ready ? '' : ' — הקוד של סיפורי הצד לא נטען'}${gaps.miss.length ? ' — חסר: ' + gaps.miss.slice(0, 6).join(', ') : ''}`);
     ok('F: יציאה מהרכב', r.out.mode === 'foot');
     ok('ברגל: הליכה', Math.hypot(r.walked.x - r.out.x, r.walked.z - r.out.z) > 2);
     ok('שמירה וטעינה מחזירות מיקום', Math.hypot(r.back.x - r.walked.x, r.back.z - r.walked.z) < 0.5);

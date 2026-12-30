@@ -3,7 +3,7 @@
 // הנכסים לקנייה (holdings.js: 45 נכסים ו-4 חברות, הרשימה ב-assets.js), 5 העבודות (שכר לפי מרחק/זמן/מקום, XP ודרגות), פתיחת יכולות לפי הסיפור.
 // לא נוגעת ב-DOM: המסך של המוסך הוא של ui (אפליקציית המוסך בטלפון) — כאן הנתונים (garageView) והפעולות.
 // התצוגה לפני קנייה: רכב תצוגה על "במה מסתובבת" מול המוסך (vehicles.spawn + teleport) ומצלמה עליו (player.cameraCut).
-import { PARTS, MAX_LEVEL, quoteJob, rankInfo, repairPrice, partEffect, statBars, damage01, storyXp } from './model.js';
+import { PARTS, MAX_LEVEL, quoteJob, rankInfo, repairPrice, assetLock, partEffect, statBars, damage01, storyXp } from './model.js';
 import { createHoldings, MALL } from './holdings.js';
 import { createLive } from './live.js';
 import { createPortMark } from './port_mark.js';
@@ -11,11 +11,14 @@ import { createShowroom } from './showroom.js';
 import { createTuning } from './tuning.js';
 import { createInstaller } from './install.js';
 import { createDemo } from './demo.js';
+import { createStyle } from './style.js'; // חישוקים וגג (r5-careers)
+import { createFuel } from './fuel.js'; // דלק ותדלוק (r5-careers)
+import { createTow } from './towservice.js'; // שירות הגרירה בטלפון (r5-careers)
 
 const HIST_MAX = 40;
 const TAKE_R = 60;    // מ' — רכב שלך שקרוב אליך: נכנסים אליו במקום; רחוק יותר — מביאים אותו למוסך
 const TOW_FEE = 150;  // גרירה ותיקון של רכב שלך שהושבת או טבע (כמו player/rescue.js)
-const FREE_ROAM = ['garage', 'garage_upgrades', 'jobs:taxi', 'jobs:delivery', 'jobs:tow', 'jobs:ambulance', 'jobs:ground', 'jobs:races'];
+const FREE_ROAM = ['garage', 'garage_upgrades', 'jobs:taxi', 'jobs:delivery', 'jobs:tow', 'jobs:ambulance', 'jobs:ground', 'jobs:port', 'jobs:races'];
 // כשאין ב-vehicles את הדגם המבוקש (גרסת הגיבוי) — הסוג הקרוב
 const TYPE_FALLBACK = { hatch: 'hatch', sedan: 'sedan', pickup: 'van', minivan: 'van', jeep: 'van', ev: 'sedan', suv: 'van', sport: 'sport', luxury: 'sedan', wedge: 'sport', comet: 'sport', oldpickup: 'van', tow: 'tow', racecar: 'sport' };
 const UNLOCK_TEXT = { garage: 'נפתח במשימה 2 — המפתחות', garage_upgrades: 'נפתח במשימה 8 — השדרוג של שבתאי', lighthouse_on: 'נפתח אחרי המירוץ הגדול' };
@@ -54,6 +57,7 @@ export default function create() {
   let garage = { at: false, opened: false };
   let showroom = null;
   let demo = null;
+  let style = null, fuel = null, tow = null; // r5-careers
   let tuning = null; // השדרוגים שרואים על הרכב (tuning.js)
   let installer = null; // הרכב על מתקן ההרמה (install.js)
 
@@ -77,6 +81,9 @@ export default function create() {
     ctx.emit('money:changed', { money, delta, reason: reason || '' });
   }
 
+  const jobXp = () => { let xp = 0; for (const s of Object.values(jobs)) xp += s.xp || 0; return xp; };
+  // נעילת נכס (model.js assetLock). story — קנייה מהסיפור או מבדיקה (buyBusiness): בלי התנאי של משימה 2
+  const lockOf = (a, story) => assetLock(cfg, a, { ready: story || isUnlocked(cfg.businesses.firstNeed.unlock), chapter: cur(), xp: jobXp() });
   function lockReason(unlock, ch, price) {
     if (unlock && !isUnlocked(unlock)) return UNLOCK_TEXT[unlock] || 'עוד לא נפתח';
     if (ch && cur() < ch) return `נפתח בפרק ${ch}`;
@@ -242,6 +249,7 @@ export default function create() {
     if (!vid) return null;
     myCars.set(vid, id); if (tuning) tuning.born(vid, id);
     if (color) knownColor.set(vid, color);
+    if (style) style.applyTo(vid, id);
     return vid;
   }
 
@@ -401,6 +409,7 @@ export default function create() {
       let ok = false;
       if (p.kind === 'paint') ok = api.paint(p.data.vid, p.data.id);
       else if (p.kind === 'upgrade') ok = api.buyUpgrade(p.data.part);
+      else if (p.kind === 'rim' || p.kind === 'roof') ok = api.buyStyle(p.kind, p.data.id);
       else if (p.kind === 'vehicle') ok = api.buyVehicle(p.data.id);
       if (ok) showroom.stop();
       return ok;
@@ -437,10 +446,7 @@ export default function create() {
     // r7-hud: הדרגה הכללית לתצוגה (קריאה בלבד) — סכום ה-XP של כל העבודות, על אותה טבלת דרגות.
     // {xp, rank, name, lo (ה-XP בתחילת הדרגה), next (לדרגה הבאה, או null), progress 0..1, max (מספר הדרגות)}
     career() {
-      let xp = storyXp(done, storyMap); // הסיפור (model.js) + כל העבודות
-      for (const s of Object.values(jobs)) xp += s.xp || 0;
-      xp += call('goals', 'xp') || 0; // כל הישג נותן ניסיון לדרגה הכללית (כמו במשחק הקודם), לא לבונוס של עבודה
-      const r = rankInfo(xp, cfg.jobs.ranks);
+      const r = rankInfo(storyXp(done, storyMap) + jobXp() + (call('goals', 'xp') || 0), cfg.jobs.ranks); // הסיפור (model.js) + כל העבודות + ההישגים (לדרגה הכללית בלבד, לא לבונוס של עבודה)
       return { xp: r.xp, rank: r.rank, name: r.name, lo: cfg.jobs.ranks.xp[r.rank - 1] || 0, next: r.next, progress: Math.round(r.progress * 1000) / 1000, max: cfg.jobs.ranks.xp.length };
     },
 
@@ -553,9 +559,14 @@ export default function create() {
           if (ch.missions && ch.missions.length) lastOfChapter.add(ch.missions[ch.missions.length - 1]);
         }
       }
-      hold = createHoldings({ ctx, cfg, call, money: () => money, change, lockReason });
+      hold = createHoldings({ ctx, cfg, call, money: () => money, change, lockReason, lockOf });
       Object.assign(api, hold.api); // הנכסים: businesses, buy, own, till, canBuyHere …
       showroom = createShowroom(ctx, cfg, { call, fn });
+      {
+        const H = { call, fn, change, money: () => money, myCars, playerVid, chased, unlocked: () => isUnlocked('garage'), palette: () => cfg.paint.palette, colorOf, preview: previewStart, tow: () => { const r = tow.api.towReason(); if (r) call('ui', 'toast', r, { kind: 'warn', icon: 'crane' }); else tow.api.orderTow(); }, parking: (vid) => showroom.parkingPose(0, vid), topUp: (vid, p) => { const f = fuel.api.fuel(vid); if (f && f.pct < p) fuel.api.setFuel(vid, p); } };
+        style = createStyle(ctx, H); fuel = createFuel(ctx, H); tow = createTow(ctx, H);
+        Object.assign(api, style.api, fuel.api, tow.api);
+      }
       installer = createInstaller({ ctx, call, showroom });
       portMark = createPortMark(ctx, () => api.own('co_port'));
       live = createLive({ ctx, cfg, call, money: () => money, change, hold });
@@ -587,7 +598,7 @@ export default function create() {
         ctx.emit('garage:open', { poi: cfg.vehicles.spot.poi, vid: vid || undefined });
       });
       ctx.on('growth:poi', () => { if (showroom && showroom.reset) showroom.reset(); });
-      ctx.on('vehicle:despawned', (e) => { if (e) { myCars.delete(e.vid); knownColor.delete(e.vid); if (tuning) tuning.gone(e.vid); showroom.despawned(e.vid); } });
+      ctx.on('vehicle:despawned', (e) => { if (e) { fuel.despawned(e.vid); myCars.delete(e.vid); knownColor.delete(e.vid); if (tuning) tuning.gone(e.vid); showroom.despawned(e.vid); } });
       ctx.on('core:ready', () => {
         hold.ready(); signsDirty = true;
         lastAbsHour = absHour(); fromHour();
@@ -602,6 +613,8 @@ export default function create() {
       live.update(dt);
       if (demo) demo.update(tick);
       showroom.update(tick);
+      fuel.update(1 / 60);
+      tow.update(1 / 60);
       if (installer) installer.update(dt);
       if (portMark) portMark.update(1 / 60);
       if (tick % 15 !== 0) return;
@@ -626,6 +639,7 @@ export default function create() {
         biz: hold.save(), ms: hold.reached(), live: live.save(),
         jobs: Object.fromEntries(Object.entries(jobs).map(([k, s]) => [k, { xp: Math.round(s.xp), count: s.count, earned: Math.round(s.earned) }])),
         done: [...done], chapter, hist: hist.slice(-20), stats,
+        style: style.save(), fuel: fuel.save(),
         paint: { ...carPaint }, tune: tuning ? tuning.save() : undefined, car: curCar && [...myCars.values()].includes(curCar) ? curCar : null,
       };
     },
@@ -647,8 +661,9 @@ export default function create() {
       myCars.clear(); knownColor.clear();
       for (const k of Object.keys(carPaint)) delete carPaint[k];
       if (s.paint && typeof s.paint === 'object') for (const [k, h] of Object.entries(s.paint)) if (/^#[0-9a-f]{6}$/i.test(h)) carPaint[k] = h;
+      tow.reset(); style.load(tuning ? null : s.style); fuel.load(s.fuel);
       if (installer) installer.finish();
-      if (tuning) tuning.load(s.tune);
+      if (tuning) tuning.load(s.tune, s.style);
       curCar = typeof s.car === 'string' ? s.car : null;
       if (curCar) { const vid = playerVid() || call('player', 'lastVehicle'); if (vid) myCars.set(vid, curCar); }
       lastAbsHour = absHour(); fromHour();
@@ -675,6 +690,7 @@ export default function create() {
       };
     },
     dispose() {
+      if (fuel) fuel.dispose();
       if (installer) installer.dispose();
       if (showroom) showroom.dispose();
       if (live) live.dispose();

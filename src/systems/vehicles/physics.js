@@ -103,7 +103,7 @@ export function derive(info, upg = {}) {
   const comp0 = susp * 0.36;
   const H = info.h, L = info.len, W = info.w;
   // דו־גלגלי / טרקטורון (r3-car-types): H כולל את הרוכב — מרכז הכובד נמוך (המנוע והשלדה), כדי שהמודל של 4 הגלגלים לא יתהפך
-  const comY = boat ? info.b.fb * 0.25 : info.form ? info.d.gc + 0.28 : (info.d.gc + H * (big ? 0.34 : 0.26));
+  const comY = boat ? info.b.fb * 0.25 : info.form ? info.d.gc + 0.28 : info.com ? info.com : (info.d.gc + H * (big ? 0.34 : 0.26)); // com — משאית גבוהה עם מרכז כובד נמוך (השלדה והמנוע), כדי שלא תתהפך בפנייה
   const comZ = boat ? info.len * 0.06 : info.zF + info.wb * (1 - wf);
   const kI = (a, b) => (m / 12) * (a * a + b * b);
   const CORNER_K = boat || pedal ? 1 : big ? 1.3 : info.form === 'bike' ? (info.vmax > 35 ? 1.45 : 1.2) : info.form ? 1.2 : sporty ? 1.4 : 1.5, YAW_K = boat || pedal ? 0 : big ? 2 : info.form === 'bike' ? 0 : info.form ? 3 : 5;
@@ -236,6 +236,7 @@ function controlsFor(v, dt) {
   const s = v.ph, c = v.controls;
   let thr = clamp(c.throttle || 0, 0, 1), brk = clamp(c.brake || 0, 0, 1);
   if (v.destroyed || v.waterKill) { thr = 0; }
+  if (v.limp > 0) thr *= clamp((v.limp - Math.abs(v.speed)) * 0.6, 0, 0.6); // מיכל ריק: זוחלים (vehicles.setLimp)
   // רוורס: השחקן במקלדת (driver 'player' + controls.keys) — מחזיק בלם (S) עד כמעט עצירה, ואז רוורס מיד (בלי "השהיה"
   // מבלבלת), וברוורס הדוושות מתחלפות; עם בלם יד (רווח) — אף פעם לא רוורס.
   // כל נהג אחר — גם תסריט שנוהג ברכב של השחקן (בדיקת המשטרה, משימות) — controls.reverse, ובלם הוא תמיד בלם.

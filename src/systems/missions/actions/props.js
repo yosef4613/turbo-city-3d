@@ -523,7 +523,7 @@ export function makeProp(kind, opts = {}) {
   if (p.open) { const o0 = p.open; p.open = (k) => { p.openK = k; return o0(k); }; }
   if (p.light) { const l0 = p.light; p.light = (k) => { p.litK = k; return l0(k); }; }
   p.group.name = 'real-prop-' + kind;
-  p.group.traverse((o) => { if (o.isMesh && !p.noShadow) { o.castShadow = true; o.receiveShadow = true; } });
+  p.group.traverse((o) => { if (o.isMesh && !p.noShadow) { o.castShadow = !o.userData.thin; o.receiveShadow = true; if (o.userData.thin) o.userData.shadow = false; } });
   // חומר שהגילוי (reveal) משנה — לא משוכפל בהדגשה: קודם ההדגשה החליפה אותו בעותק, והחותמת / החריטה אף פעם לא נגלו
   if (p.lit) for (const m of p.lit) m.userData.reveal = true;
   // הדגשה: החפץ "נושם" באור חם כשאפשר לפעול עליו

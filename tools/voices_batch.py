@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # הקלטה בכמות דרך Batch של Gemini — מכסה נפרדת מההקלטה הרגילה (שם 100 בקשות ליום ב-Tier 1), ובחצי מחיר. אותו מודל, אותם קולות וסגנונות.
 #   python3 tools/voices_batch.py send --work W [--first m0,fsea] [--only <תחילית>] [--limit N] [--chunk 60]
+#   python3 tools/voices_batch.py check --work W       ← בודק שוב את מה שכבר הגיע ונפל (אחרי שינוי בבדיקה), בלי להקליט מחדש
 #   python3 tools/voices_batch.py get  --work W        ← בודק מה מוכן, חותך, מנרמל ובודק כל שורה כמו voices_record.py; אפשר להריץ שוב ושוב
 # המצב: W/batches.json (מה נשלח) ו-W/state.json (מה עבר; משותף עם voices_record.py). אריזה: voices_record.py --work W --ready
 import sys, os, re, json, time, base64, argparse
@@ -24,8 +25,8 @@ def load(p, d): return json.loads(vr.rd(p)) if os.path.exists(p) else d
 def err(j): return json.dumps(j.get('error', j) if isinstance(j, dict) else j, ensure_ascii=False)[:400]
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('cmd', choices=['send', 'get']); ap.add_argument('--work', required=True)
-    ap.add_argument('--first', type=lambda t: [x for x in t.split(',') if x], default=[]); ap.add_argument('--only', default=''); ap.add_argument('--limit', type=int, default=0); ap.add_argument('--chunk', type=int, default=60); ap.add_argument('--tries', type=int, default=4)
+    ap = argparse.ArgumentParser(); ap.add_argument('cmd', choices=['send', 'get', 'check']); ap.add_argument('--work', required=True)
+    ap.add_argument('--first', type=lambda t: [x for x in t.split(',') if x], default=[]); ap.add_argument('--only', default=''); ap.add_argument('--limit', type=int, default=0); ap.add_argument('--chunk', type=int, default=60); ap.add_argument('--tries', type=int, default=4); ap.add_argument('--workers', type=int, default=10)
     A = ap.parse_args()
     for d in ('raw', 'wav', 'ogg'): os.makedirs(os.path.join(A.work, d), exist_ok=True)
     bp, sp, rp = (os.path.join(A.work, f) for f in ('batches.json', 'state.json', 'recheck.json'))
@@ -46,9 +47,10 @@ def main():
             B[j['name']] = {'keys': [q['key'] for q in C], 'at': time.strftime('%H:%M:%S', time.gmtime()), 'done': False}; vr.wr(bp, json.dumps(B, ensure_ascii=False, indent=1))
             print('נשלח', j['name'], len(C), 'שורות', flush=True)
         return
-    new = load(rp, []); again = []                                                                       # recheck: הגיעו, והבדיקה נעצרה במכסה
+    new = [k for k in load(rp, []) if k in by]; again = []
+    if A.cmd == 'check': new = sorted({k for b in B.values() if b['done'] for k in b['keys'] if k in by and not good(by[k]) and os.path.exists(os.path.join(A.work, 'raw', k + '.wav'))})   # לבדוק שוב את מה שנפל, בלי להקליט                                                                       # recheck: הגיעו, והבדיקה נעצרה במכסה
     for name, b in B.items():
-        if b['done']: continue
+        if b['done'] or A.cmd == 'check': continue
         c, j = g.req('GET', '/' + name, timeout=300)
         if c != 200: print(name, c, err(j)); continue
         st = (j.get('metadata') or {}).get('state', '?')
@@ -59,6 +61,8 @@ def main():
             if k not in by or not P: bad.append((k, err(r)[:160])); continue
             open(os.path.join(A.work, 'raw', k + '.wav'), 'wb').write(base64.b64decode(P[0]['inlineData']['data'])); new.append(k); n += 1
         b.update(done=True, got=n, state=st); print(name, st, 'הגיעו', n, 'מתוך', len(b['keys']), err(j) if j.get('error') else '', bad[:3])
+    new = [k for k in dict.fromkeys(new) if not good(by[k])]                                             # מה שכבר עבר לא נבדק שוב
+    vr.wr(bp, json.dumps(B, ensure_ascii=False, indent=1)); vr.wr(rp, json.dumps(new))                 # נעצר באמצע? get הבא ממשיך מכאן, בלי להוריד שוב
     if new:
         tg = vr.targets(Q, sorted({by[k]['char'] for k in new}), A.work)
         def one(k):
@@ -66,7 +70,7 @@ def main():
             try: vr.process(raw, wav, tg[q['char']]); vr.encode(wav, ogg); return k, vc.check_file(wav, q['text'], True, raw)
             except vc.Quota as e: print('מכסת הבדיקה:', str(e)[:200], flush=True); return k, None
             except Exception as e: return k, {'ok': False, 'reasons': ['שגיאה: %s' % str(e)[:300]]}
-        with ThreadPoolExecutor(max_workers=2) as ex:
+        with ThreadPoolExecutor(max_workers=A.workers) as ex:
             for k, r in ex.map(one, new):
                 if r is None: again.append(k); continue
                 if not r['ok'] and r.get('heard') and len(r['reasons']) == 1 and r['reasons'][0].startswith('פער') and cer(by[k]['text'], r['heard']) <= .09: r.update(ok=True, cer=round(cer(by[k]['text'], r['heard']), 3))
