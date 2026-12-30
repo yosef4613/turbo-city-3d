@@ -39,7 +39,7 @@ try {
     const errors = [];
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-    await page.goto(server.url + '?test&nosave&nomenu&rstill&quality=low&rq=low&tod=' + (arg('tod') || (s.start.hours ? s.start.hours[0] + 2 : 11)));
+    await page.goto(server.url + '?test&nosave&nomenu&rstill&quality=low&rq=low' + (s.start.feast ? '&feast=' + s.start.feast : '') + '&tod=' + (arg('tod') || (s.start.hours ? s.start.hours[0] + 2 : 11)));
     await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
     await page.addStyleTag({ content: '.mbrief{display:none!important}' });
     if (LISTEN) await page.evaluate(() => { const T = window.__TC3D, U = T.api('ui'), f = U.subtitle; window.__heard = []; U.subtitle = (who, text, ms, ...r) => { if (text) window.__heard.push({ t: T.state().tick / 60, who: String(who || ''), text, ms, seen: null }); const q = f.call(U, who, text, ms, ...r); if (text) { const e = document.querySelector('.tcui .subs'); window.__heard.at(-1).seen = !!e && e.textContent.includes(text); } return q; }; });
@@ -118,7 +118,7 @@ try {
         if (/עלה לאוטובוס/.test(a.objective)) { const q = a.target; if (P.vehicle()) { P.exit(true); G.step(60); } P.teleport(q.x - 4, q.z, 0); G.step(4); M.trigger('interact'); G.step(300); return { a }; }
         if (a.type === 'drive_to' && /^קח את הרכב/.test(a.objective) && !P.vehicle()) { const v = V.nearest(a.target.x, a.target.z, 8); if (v) { P.teleport(v.x + 2, v.z, 0); G.step(2); P.enter(v.id || v, true); G.step(60); return { a }; } }
         if (/^ss_(bus|escort)$/.test(a.type)) G.step(90); // נסיעה של האוטובוס עצמו
-        if (a.target) { const p = P.position(); if (Math.hypot(p.x - a.target.x, p.z - a.target.z) > 1) P.teleport(a.target.x, a.target.z, p.heading); G.step(6); }
+        if (a.target && Math.abs(a.target.x) + Math.abs(a.target.z) > 20) { const p = P.position(); if (Math.hypot(p.x - a.target.x, p.z - a.target.z) > 1) P.teleport(a.target.x, a.target.z, p.heading); G.step(6); }
         if (a.type === 'ss_fly') { M.trigger('ss-go'); G.step(60); return { a }; }
         if (/^ss_(room|hold|paint)$/.test(a.type)) M.trigger('ss-go'); // שלבים של act_side_b.js
         if (a.type === 'ss_page' && /^החזק F/.test(a.objective)) { G.input.hold('action'); G.step(260); G.input.clear(); return { a }; } // מחזיקים F עד הסוף, כמו שחקן (הצידנית ב"התרופה מהאוויר")

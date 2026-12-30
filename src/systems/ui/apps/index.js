@@ -15,8 +15,9 @@ import mycar from './mycar.js'; // דלק, מצב וגרירה (r5-careers)
 import licenses from './licenses.js'; // הרישיונות ומרכז הרישוי
 import stuff from './stuff.js';
 import news from './news.js';
+import calendar from './calendar.js';
 import goals from './goals.js';
 import weather from './weather.js';
 import fish from '../../fishing/life/app.js';
 
-export const APP_MODULES = { garage, business, team, radio, journal, flights, growth, house, farm, fish, stuff, news, air, boats, mycar, licenses, goals, weather };
+export const APP_MODULES = { garage, business, team, radio, journal, flights, growth, house, farm, fish, stuff, news, calendar, air, boats, mycar, licenses, goals, weather };

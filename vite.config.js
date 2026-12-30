@@ -260,6 +260,7 @@ export default defineConfig({
             { name: 'shuls-out', test: /rooms[\\/]shuls_exterior\.js$/, priority: 9 }, // בתי הכנסת בשכונות והישיבה (r8-shuls), כמו dealer-out
             { name: 'places', test: /src[\\/]shared[\\/]shuls\.js$/, priority: 9 },
             { name: 'season', test: /src[\\/]shared[\\/](season|season_city|forecast)\.js$/, priority: 9 }, // r8-seasons: בלי תלויות; נקרא מ-render, world, city, ui ו-audio
+            { name: 'luach', test: /src[\\/]shared[\\/](hebcal|calendar|shabbat)\.js$/, priority: 9 }, // r8-chagim: הלוח העברי, שבת וחג — בלי תלויות; נקרא מהשעון, מהעיר, מהמשימות ומ-ui, וגם מ-tools/bake_world.mjs (דרך synagogue/layout.js)
             { name: 'dealer-out', test: /rooms[\\/]dealer_exterior\.js$/, priority: 9 }, // נטען עם העיר, בקובץ משלו
             { name: 'places', test: /src[\\/](?:shared[\\/]dealer|systems[\\/]city[\\/]rooms[\\/]dealer_shop)\.js$/, priority: 9 }, // סוכנות הרכב: בלי תלות באף מערכת
             // הקניון מבפנים (city/mall), ערכת הפנים המשותפת והחדרים של העסקים (city/inside) — קובץ אחד, נטען בייבוא דינמי אחרי העיר.
@@ -288,6 +289,7 @@ export default defineConfig({
             // הטרמינל מבפנים (גרסה 2): הגאומטריה, השלטים, הדמויות וצד הנחיתה — נטענים רק בכניסה לטרמינל (import דינמי ב-terminal/index.js)
             { name: 'terminal-in', test: /src[\\/]systems[\\/]city[\\/]airport[\\/]terminal[\\/](?:(?:build|material|labels|people|outside)\.js$|arrivals[\\/](?:build|belts|labels|ops)\.js$)/, priority: 6 },
             // r4-bridges: הפירוט הקרוב של גשר המיתרים — קובץ משלו, נטען רק ב-600 מ' מהגשר (import() מ-bigbridges/cable/index.js)
+            { name: 'feasts', test: /src[\\/]systems[\\/]city[\\/]feasts[\\/]/, priority: 6 }, // r8-chagim: תפאורת החגים — נטענת בייבוא דינמי אחרי העיר
             { name: 'cable-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/]cable[\\/]detail\.js$/, priority: 6 },
             // הסחורה שבחלונות (ציור בלבד, בלי ייבוא חזרה אל city — ולכן בלי מעגל): בלי זה המקור של city חצה גם את 2,400,000, התפצל, והמשחק לא עלה
             { name: 'street-goods', test: /src[\\/]systems[\\/]city[\\/]street[\\/](?:goods|goods_tex|types|door_clear)\.js$/, priority: 7 },
