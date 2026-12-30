@@ -225,7 +225,7 @@ export default defineConfig({
             // (r4-bridges) הפירוט של הגשרים הגדולים — נטען רק כשמתקרבים (import() מ-bigbridges)
             { name: 'bridges-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/](tower|cable)[\\/]near[^\\/]*\.js$/, priority: 6 },
             // r4-fortress: הקרקע והפריסות המשותפות (בלי תלות באף מערכת) — בקובץ משלהן: city קורא אותן כבר בטעינת המודול, ומ-game זה מעגל
-            { name: 'places', test: /src[\\/]shared[\\/](terrain|palm|volumes|fortress|clocktower)\.js$/, priority: 7 },
+            { name: 'places', test: /src[\\/]shared[\\/](terrain|palm|north|volumes|fortress|clocktower)\.js$/, priority: 7 },
             { name: 'places-made', test: /rooms[\\/](?:entrance_make|entrance_sign|(?:metal|customs|distribution|fire|hospital|hotel|marina|mega|police|port|bakery|printhouse|library|busstation|icefactory|choco|carpentry|pitstop|squaretower|aircargo|power|community)\.place)\.js$/, priority: 9 }, // r8-rooms: הכניסות של 12 המקומות ועוד עשר שאין להן תלות — נטענות עם העיר, בקובץ משלהן (city קרוב ל-1.3 מ"ב)
             { name: 'shuls-out', test: /rooms[\\/]shuls_exterior\.js$/, priority: 9 }, // בתי הכנסת בשכונות והישיבה (r8-shuls), כמו dealer-out
             { name: 'places', test: /src[\\/]shared[\\/]shuls\.js$/, priority: 9 },
@@ -245,6 +245,9 @@ export default defineConfig({
             { name: 'skytower-in', test: /src[\\/]systems[\\/]city[\\/]skytower[\\/]interior(?:_props|_link|_signs)?\.js$/, priority: 6 },
             // r4-fortress: מגדל השעון מבפנים והמבצר מקרוב — קבצים משלהם, נטענים רק כשמתקרבים
             { name: 'clocktower-in', test: /src[\\/]systems[\\/]city[\\/]clocktower[\\/]inside\.js$/, priority: 6 },
+            // הפארקים — קובץ משלהם (r8-north): city הגיע ל-1.3 מ"ב. נטענים ב-import() מ-city/index.js; ‏prims.js נשאר ב-city (הקניון ושדה התעופה מייבאים אותו)
+            { name: 'city-parks', test: /src[\\/]systems[\\/]city[\\/]parks[\\/](?!prims)[a-z_]+\.js$/, priority: 6 },
+            { name: 'north-land', test: /src[\\/]systems[\\/]city[\\/]north[\\/](?:build|water)\.js$/, priority: 6 }, // r8-north: האגם, המצפה והראלי — קובץ משלהם (הגודל של city)
             { name: 'fortress-near', test: /src[\\/]systems[\\/]city[\\/]fortress[\\/](?!index)[a-z_]+\.js$/, priority: 6 },
             // r4-inside-kit: ערכת החדרים (kit*) בקובץ אחד, וכל מבנה בקובץ משלו — נטענים רק בכניסה הראשונה (import() ב-rooms/index.js)
             { name: 'rooms-kit', test: /src[\\/]systems[\\/]city[\\/]rooms[\\/]kit[^\\/]*\.js$/, priority: 8 },

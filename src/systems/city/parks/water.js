@@ -97,9 +97,16 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
+let shared = null;
+/** החומר של מי האגמים — אחד לפארקים ולאגם הצפון (r8-north) */
+export function lakeMaterial() {
+  if (shared) return shared;
+  shared = new THREE.ShaderMaterial({ uniforms: { uNight: U.uNight, uTime: U.uTime, uSkyTop: U.uSkyTop, uSkyHor: U.uSkyHor, uSun: U.uSun, uSunCol: U.uSunCol }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
+  shared.name = 'park-water';
+  return shared;
+}
 export function createWater(plan, env) {
-  const mat = new THREE.ShaderMaterial({ uniforms: { uNight: U.uNight, uTime: U.uTime, uSkyTop: U.uSkyTop, uSkyHor: U.uSkyHor, uSun: U.uSun, uSunCol: U.uSunCol }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
-  mat.name = 'park-water';
+  const mat = lakeMaterial();
   const list = [], group = new THREE.Group();
   group.name = 'city-park-water';
   plan.parks.forEach((pk, pi) => {

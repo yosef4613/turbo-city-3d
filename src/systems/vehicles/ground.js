@@ -1,7 +1,11 @@
 // כלי רכב — הקרקע לפיזיקה: גובה (world.heightAt), נורמל, משטח ואחיזה, גשרים (city.heightOnRoad), מים (world.isWater).
 // במגרש הניסוי (?test=vehicles) — הקרקע של המגרש גוברת.
+import { northKind } from '../../shared/north.js';
+
 const MU = { ground: 1, road: 1, asphalt: 1, grass: 0.78, sand: 0.62, rock: 0.88, water: 0.5, dirt: 0.82 };
 
+// גלי עפר: קפיצות קטנות (עד ±3.5 ס"מ) שמרגישים במתלים ולא רואים בכביש; חוזרות תמיד באותו מקום
+const rough = (x, z) => 0.018 * Math.sin(x * 1.9 + z * 0.7) + 0.017 * Math.sin(z * 2.3 - x * 0.9 + 1.3);
 export function createGround(ctx, tg) {
   const W = () => ctx.api('world');
   const Cy = () => ctx.api('city');
@@ -36,6 +40,7 @@ export function createGround(ctx, tg) {
     begin() { hF = fnOf(W(), 'heightFn'); rF = fnOf(Cy(), 'roadHeightFn'); },
     hole: null, // רק ב-?test (tests/player/unstuck.mjs): {x, z, r} — "בור" בקרקע, מדמה רכב שנפל מתחת לכביש
     height(x, z) {
+      if (z < 0 && northKind(x, z) === 2) return rawH(x, z) + rough(x, z); // דרכי העפר של הצפון (r8-north)
       if (api.hole && (x - api.hole.x) ** 2 + (z - api.hole.z) ** 2 < api.hole.r * api.hole.r) return -80;
       if (tg && tg.inside(x, z)) return tg.height(x, z);
       const h = rawH(x, z);
@@ -66,7 +71,7 @@ export function createGround(ctx, tg) {
         o.surf = sf;
         let water = null;
         if (sf === 'water' || w.isWater(x, z)) {
-          const wl = Number(w.waterLevel()) || 0;
+          const wl = Number(w.waterLevel(x, z)) || 0;
           const h = rawH(x, z);
           water = h < wl + 0.6 ? wl : wl + 0.3;
           o.fakeFloor = h >= water - 0.02;

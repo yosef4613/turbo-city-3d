@@ -10,7 +10,7 @@ import { applySite } from '../city/synagogue/layout.js';
 import { applyDealer } from '../../shared/dealer.js';
 import { applyShuls } from '../../shared/shuls.js'; // בתי הכנסת בשכונות והישיבה (r8-shuls)
 import * as THREE from 'three';
-import { heightAt, isWater, inSea, WORLD_SIZE } from '../../shared/terrain.js';
+import { heightAt, isWater, inSea, WORLD_SIZE, waterLevelAt } from '../../shared/terrain.js';
 import { DEFAULT_POIS, DEFAULT_SPAWN } from './pois.js';
 import { buildMasksSteps } from './masks.js';
 import { loadMasks, MASKS_FILE } from './baked.js';
@@ -34,6 +34,7 @@ import { clearSignViews } from '../../shared/signview.js';
 import { addPalm, palmDist, PALM, PALM_POLYS } from '../../shared/palm.js';
 import { addMallTrees } from '../../shared/mall_grounds.js';
 import { planParks } from '../../shared/parks.js';
+import { addNorth, inNorth, northKind } from '../../shared/north.js'; // r8-north
 
 const SIZE = WORLD_SIZE;
 // מרחקי רמות הפירוט של השטח לפי האיכות (סבב 3 — GPU משולב: פחות משולשים בכל מעבר)
@@ -182,6 +183,7 @@ export default function create() {
     if (waterAt(x, z)) return 'water';
     { const pd = palmDist(x, z); if (pd > 0) return pd < PALM.BEACH ? 'sand' : 'grass'; } // אי הדקל
     const n = normalAt(x, z);
+    if (z < 0 && inNorth(x, z)) { const k = northKind(x, z); if (k === 1 || k === 4) return 'ground'; if (k === 2 || k === 3) return 'dirt'; } // כביש סלול, ודרך עפר
     if (Math.sqrt(n.x * n.x + n.z * n.z) / n.y > 0.55) return 'rock';
     if (masks && x >= 0 && z >= 0 && x < SIZE && z < SIZE) {
       if (masks.at(masks.sand, x, z) > 0.5) return 'sand';
@@ -207,7 +209,7 @@ export default function create() {
     heightFn: () => hAt, // הפונקציה עצמה, לקריאות בתוך לולאות (vehicles/ground.js: ‎~130 בצעד) — בלי העטיפה של ctx.api
     normalAt,
     isWater: waterAt,
-    waterLevel: () => 0,
+    waterLevel: (x, z) => (z < 0 ? waterLevelAt(x, z) : 0), // בלי נקודה — הים; עם נקודה — גם אגם הצפון
     surfaceAt,
     district,
     pois: () => pois,
@@ -279,6 +281,7 @@ export default function create() {
       try { addMallTrees(world); } catch (e) { ctx.warn('world: העצים סביב הקניון — ' + (e && e.message)); }
       // גשר המגדלים (r4-bridges): הכביש החדש סביב אגן הנמל — לפני המסכות, אינדקס הכבישים וכל המערכות שקוראות data()
       try { extendWorld(world); } catch (e) { ctx.warn('world: כביש גשר המגדלים לא נוסף — ' + (e && e.message)); }
+      try { addNorth(world); } catch (e) { ctx.warn('world: הצפון לא נוסף — ' + (e && e.message)); } // r8-north
       // הרכבל מההר לעיר (r3-cablecar): שני מקומות (F4, מפה, GPS), קו למפה, ושטחים בלי עצים — מתכנן אחד משותף (shared/cablecar.js)
       let cableKeep = [];
       try {

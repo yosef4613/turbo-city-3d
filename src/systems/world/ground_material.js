@@ -7,6 +7,8 @@ import { NA, NB, NC, RURAL } from './masks.js';
 import { NT, groundPixels } from './ground_pixels.js';
 import { SEASON_U, SEASON_DECL, SNOW_GLSL, GROUND_SEASON, LOOK } from '../../shared/season.js'; // r8-seasons
 
+const HIDE_N = 74; // 64 אריחי העיר + 8 של הצפון + הטבעת החיצונית + low (terrain_tiles.js: NTILES + 2)
+
 const C = (hex) => new THREE.Color(hex);
 
 export const GROUND_COLORS = {
@@ -137,14 +139,14 @@ function groundVariant(uniforms, merged, lite, sharedHide = null) {
   mat.name = merged ? (lite ? 'world-ground-far-lite' : 'world-ground-far') : lite ? 'world-ground-mid' : 'world-ground';
   if (lite) mat.defines = { TC_LITE: '' };
   else if (merged) mat.defines = { TC_FADE: '' };
-  const hide = merged ? (sharedHide || { value: new Array(66).fill(0) }) : null;
+  const hide = merged ? (sharedHide || { value: new Array(HIDE_N).fill(0) }) : null;
   if (merged) mat.userData.hide = hide;
   mat.customProgramCacheKey = () => (merged ? (lite ? 'tc-ground-far-lite-5' : 'tc-ground-far-7') : lite ? 'tc-ground-mid-5' : 'tc-ground-5');
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     if (merged) shader.uniforms.uHide = hide;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTcWorld;\nvarying vec3 vTcNormal;\nvarying vec3 vTcMac;\nuniform sampler2D tNoise;' + (merged ? '\nattribute float aTile;\nuniform float uHide[66];' : ''))
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTcWorld;\nvarying vec3 vTcNormal;\nvarying vec3 vTcMac;\nuniform sampler2D tNoise;' + (merged ? '\nattribute float aTile;\nuniform float uHide[' + HIDE_N + '];' : ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>' + (merged ? '\nif (uHide[int(aTile + 0.5)] > 0.5) transformed = vec3(0.0, -20000.0, 0.0);' : ''))
       // vTcMac — הגוון של כל האזור (כתמים של כ-300 מטר): דגימה לקודקוד ולא לפיקסל
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvTcWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTcNormal = normalize(mat3(modelMatrix) * objectNormal);\nvTcMac = textureLod(tNoise, vTcWorld.xz * (1.0 / 2400.0), 3.0).rgb;');
@@ -189,7 +191,13 @@ vec2 tcDuv;
   // ערוץ החול: בתוך מלבן החול — חול; מחוצה לו — צל רך מתחת לעצים
   float isSand = step(uSandBox.x, wp.x) * step(wp.x, uSandBox.z) * step(uSandBox.y, wp.z) * step(wp.z, uSandBox.w);
   float treeS = mA.r * (1.0 - isSand); mA.r *= isSand;
-  vec4 mB = mix(vec4(uRural, 0.0), texture2D(tMaskB, muv), fadeIn);
+  // הצפון (r8-north · shared/north.js: northField, northDry): שדות ליד הדרך, ורכס יבש וסלעי
+  vec3 rur = uRural;
+  if (wp.z < 60.0 && wp.z > -1500.0 && wp.x > 1000.0 && wp.x < 3400.0) {
+    rur.g = smoothstep(1060.0, 1110.0, wp.x) * (1.0 - smoothstep(2890.0, 2940.0, wp.x)) * smoothstep(-226.0, -206.0, wp.z);
+    rur.r = 0.4 + 0.42 * (1.0 - smoothstep(-800.0, -640.0, wp.z)) * smoothstep(1780.0, 2000.0, wp.x);
+  }
+  vec4 mB = mix(vec4(rur, 0.0), texture2D(tMaskB, muv), fadeIn);
   vec4 mC = uHasMask > 0.5 ? texture2D(tMaskC, clamp(muv, 0.0, 1.0)) : vec4(0.0);
   float h = wp.y;
   float grad = sqrt(max(0.0, 1.0 / max(wn.y * wn.y, 1e-4) - 1.0)); // שיפוע במטר למטר

@@ -1590,8 +1590,8 @@ function junction(j, E, g, mg, env, signalHeads, ctx) {
   }
   // מילוי הצומת — אספלט. מניפה מהמרכז (צמודה לקרקע), ואם המצולע לא "כוכבי" מהמרכז — earcut (בלי גלישה החוצה)
   const q0 = E[L[0].ei];
-  const surf = L.every((it) => E[it.ei].surf === K.STONE) ? K.STONE : K.ASPHALT;
-  const jc = surf === K.STONE ? C.stone : q0.e.cls === 'highway' ? C.asphaltHw : C.asphalt;
+  const surf = L.every((it) => E[it.ei].surf === K.STONE) ? K.STONE : L.every((it) => E[it.ei].surf === K.DIRT) ? K.DIRT : K.ASPHALT; // צומת של דרכי עפר — עפר (r8-north)
+  const jc = surf === K.STONE ? C.stone : surf === K.DIRT ? C.dirt : q0.e.cls === 'highway' ? C.asphaltHw : C.asphalt;
   const anyDeck = L.some((it) => it.deck != null);
   const yc = anyDeck ? PY.reduce((s, y) => s + y, 0) / Math.max(1, PY.length) : Y(cx, cz);
   let sgn = 0, star = true;

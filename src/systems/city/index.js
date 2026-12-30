@@ -444,6 +444,8 @@ export default function create() {
     bigbridges: () => (lm && lm.bigbridges) || null,
     // אי הדקל והגשר האדום (r4-island): info() / dist(x, z) / plan / light() — או null
     island: () => (lm && lm.island) || null,
+    // הצפון (north/): info(), look(i) — משקפת, end() (r8-north)
+    north: () => (lm && lm.north) || null,
     // הפארקים (parks/): info() — רחבות, אגמים, גני שעשועים וכמה ילדים בתמונה (r4-gfx-nature)
     parks: () => (lm && lm.parks) || null,
     // הקניון מבפנים (city/mall) — ה-api שלו, או null
@@ -1494,6 +1496,8 @@ export default function create() {
       await sliced(buildBlocksSteps(world, env));
       await breathe();
       lm = (await import('./parks/index.js')).withParks(lm, { world, env, ctx }); // הפארקים: שבילים, אגמים, גני שעשועים, טיילת הנהר (r4-gfx-nature)
+      await breathe();
+      try { lm = await (await import('./north/index.js')).withNorth(lm, { world, env, ctx }); } catch (e) { ctx.warn('הצפון לא נבנה: ' + (e && e.message)); } // האגם, המצפה, הכפר והראלי (r8-north)
       await breathe();
       lm = await (await import('../fishing/places/index.js')).withFishingPlaces(lm, { world, env, ctx }); // בריכת הדיג, מזח הדיג, עמדות ומתלי רשתות (r5-fish-look)
       mark();

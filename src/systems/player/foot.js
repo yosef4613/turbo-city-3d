@@ -1,5 +1,6 @@
 // תנועה ברגל — סימולציה דטרמיניסטית (רק ב-update, dt קבוע): הליכה/ריצה יחסית למצלמה, סיבוב חלק, קפיצה ונחיתה,
 // הליכה על פני השטח, התנגשות בבניינים (קופסאות city.collidersNear) ובכלי רכב, בלי כניסה לים.
+import { NORTH } from '../../shared/north.js';
 import { clamp, damp, wrapAngle, headingOf } from '../../core/util.js';
 import { GAIT } from './animator.js';
 
@@ -149,7 +150,7 @@ export function stepFoot(f, dt, ctl, env, camYaw) {
   }
   if (env.move) { const q = env.move(f.x, f.z, nx, nz, f.y, r); nx = q.x; nz = q.z; } // מקום עם מפלסים (shared/volumes.js)
   f.x = clamp(nx, 1, 3999);
-  f.z = clamp(nz, 1, 3999);
+  f.z = clamp(nz, nx > NORTH.x0 + 2 && nx < NORTH.x1 - 2 ? NORTH.z0 + 2 : Math.min(1, f.z), 3999); // הצפון (r8-north): שם העולם ממשיך מעבר ל-0
 
   // קרקע, קפיצה, נפילה
   let g = env.ground(f.x, f.z, f.y);
