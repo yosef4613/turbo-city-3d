@@ -677,6 +677,12 @@ export default function create() {
       wake(v);
       if (v.vis) applyFrame(v, 1);
     },
+    // r8-ch8: nudge(vid, dx, dz, dh) — מזיזים רכב נוסע מעט הצידה ומסובבים אותו מעט, בלי לעצור אותו (הכוונה עדינה על הגשר הצף)
+    nudge(id, dx, dz, dh = 0) {
+      const v = list.get(id); if (!v || v.kin || v.sleep) return false; v.p.x += dx; v.p.z += dz;
+      if (dh) { const h = Math.sin(-dh / 2), w = Math.cos(-dh / 2), q = v.q, x = q.x, y = q.y, z = q.z, u = q.w; q.set(w * x + h * z, w * y + h * u, w * z - h * x, w * u - h * y); const c = Math.cos(dh), s = Math.sin(dh), a = v.vel.x, b = v.vel.z; v.vel.x = a * c - b * s; v.vel.z = a * s + b * c; v.heading += dh; }
+      return true;
+    },
     // r5-port: carry(vid, {x, z, heading, speed}, dt) — הרכב "על מסילה": המיקום נקבע מבחוץ בכל צעד (משאית מכולות בתוך הנמל,
     // בכניסה למחסן), בלי פיזיקה ובלי התנגשות בבניינים, והגלגלים מסתובבים. carry(vid, null) — חוזר לפיזיקה, במהירות שנשארה
     carry(id, pose, dt = 1 / 60) {

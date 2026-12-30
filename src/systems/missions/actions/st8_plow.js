@@ -16,7 +16,9 @@ import { RL, S_BR, at } from './st8_convoy.js';
 
 const world = (k) => { let W = N8.get(); if (W && !W.held) W = hold(k); if (W && !N8.ready()) sim(0); return N8.ready() ? W : null; };
 const ROLE = 'north_plow', S0 = 14, BLADE = 6.0, MOUNDS = [{ s: 74, r: 0.2 }, { s: 150, r: -0.4, car: true }, { s: S_BR[1] + 19, r: 0.1 }];
-export function winter(k, id = 'm42') { NIGHT(k.E); if (!k.snowOn) { k.snowOn = true; snow(k, 1, 1); k.onDispose(() => { const a = k.E.api('missions').active(); if (!a || a.id !== id) { snow(k, null); if (k.E.api('render').holdSnow) try { k.E.api('render').setWeather('clear'); } catch { /* */ } } }); } }
+// לילה מיד, בלי לחכות שהשעון יתגלגל
+export const night8 = (E) => { const h = E.tod(); if (h < 20.6 && h > 3.4) { try { E.api('core').setTime(21.6); } catch { NIGHT(E); } } };
+export function winter(k, id = 'm42') { night8(k.E); if (!k.snowOn) { k.snowOn = true; snow(k, 1, 1); k.onDispose(() => { const a = k.E.api('missions').active(); if (!a || a.id !== id) { snow(k, null); if (k.E.api('render').holdSnow) try { k.E.api('render').setWeather('clear'); } catch { /* */ } } }); } }
 const side = (q, r) => ({ x: q.x + Math.cos(q.heading) * r, z: q.z + Math.sin(q.heading) * r });
 
 // ---------- השלג על הדרך: רצועה של שורות (מטר לאורך), בכל שורה תשע נקודות גובה ----------

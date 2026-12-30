@@ -169,8 +169,14 @@ function bridgeOn(W) {
 function bridgeOff(W) { if (!W.pont) return; if (W.oldBridge) W.oldBridge.visible = true; for (const q of W.sign1 || []) q.visible = true; const C = ctx.api('city'); for (const p of W.pont) { C.removeDeck(p.d); p.g.userData.dispose(); } for (const r of W.ramp) { C.removeDeck(r.d); r.m.removeFromParent(); } W.pont = null; }
 const BXG = new THREE.BoxGeometry(1, 1, 1), RAMP = new THREE.MeshStandardMaterial({ color: 0x8a6540, roughness: 0.9 });
 // wave 0..1 — כמה הגשר מתנדנד (הבמה של השיירה קובעת). הדוברה שמתחת לרכב שוקעת
+// הכוונה עדינה: מי שעולה לגשר בזווית נמשך אל האמצע ומתיישר, כדי שמשאית לא תיתפס במעקה
+function guide(dt) {
+  const vid = ctx.api('player').vehicle(); if (!vid) return; const V = ctx.api('vehicles'), v = V.get(vid); if (!v || !V.nudge || v.kind === 'boat') return; const dx = BRIDGE.x - v.x; if (Math.abs(dx) > 4.6 || v.z > BRIDGE.z0 + 7 || v.z < BRIDGE.z1 - 7) return;
+  const t = v.controls ? Math.abs(v.controls.throttle || 0) + Math.abs(v.controls.brake || 0) : 0, k = Math.min(1, Math.abs(v.speed || 0) / 2.5 + (t || Math.abs(v.speed || 0) < 0.4 ? 0.35 : 0)), e = Math.atan2(Math.sin(v.heading), Math.cos(v.heading)), want = Math.abs(e) < Math.PI / 2 ? -e : -Math.atan2(Math.sin(e - Math.PI), Math.cos(e - Math.PI)); if (Math.abs(want) > 1) return;
+  V.nudge(vid, clamp(dx * 0.7, -0.9, 0.9) * k * dt, 0, clamp(want * 1.5, -0.55, 0.55) * k * dt);
+}
 function bridgeTick(W, dt) {
-  if (!W.pont) return; const y0 = WATER.y + 0.78, L = (BRIDGE.z0 - BRIDGE.z1) / PN, near = W.load || []; W.waveK = lerp(W.waveK || 0, W.wave || 0, Math.min(1, dt * 2.5));
+  if (!W.pont) return; const y0 = WATER.y + 0.78, L = (BRIDGE.z0 - BRIDGE.z1) / PN, near = W.load || []; W.waveK = lerp(W.waveK || 0, W.wave || 0, Math.min(1, dt * 2.5)); guide(dt);
   for (const p of W.pont) { let m = 0; for (const q of near) if (Math.abs(q.x - BRIDGE.x) < 4) m += q.m * clamp(1 - Math.abs(q.z - p.z) / (L * 0.85), 0, 1); p.dip = lerp(p.dip, Math.min(0.3, m), Math.min(1, dt * 3.2)); const a = 0.018 + W.waveK * 0.16, y = y0 - p.dip + Math.sin(W.t * 1.25 + p.ph) * a, r = Math.sin(W.t * 1.05 + p.ph * 1.7) * (0.004 + W.waveK * 0.035); p.g.position.y = y; p.g.rotation.set(-r, 0, Math.sin(W.t * 0.9 + p.ph) * (0.005 + W.waveK * 0.03)); p.d.ya = y + 0.2 - r * L / 2; p.d.yb = y + 0.2 + r * L / 2; }
 }
 

@@ -8,7 +8,7 @@ import { NORTH_HUB } from '../../../shared/north.js';
 export const SPOTS = [
   { id: 'stall', x: 1355.5, z: 1840.8, h: 0.06, r: 110 },                                    // המקום השביעי בשורת הדוכנים
   { id: 'sign', x: NORTH_HUB[0] + 14, z: NORTH_HUB[1] - 14.2, h: -Math.PI / 2 - 0.1, r: 190 }, // ליד השלט של הצפון
-  { id: 'bell', x: 3389, z: 598, h: 0, r: 240, flag: 'north_bell' },                             // הפעמון של "הנשר", אחרי m42, ליד האור השני
+  { id: 'bell', x: 3386, z: 611, h: 0, r: 240, flag: 'north_bell' },                             // הפעמון של "הנשר", אחרי m42, ליד האור השני
 ];
 const loc = (o, r, f) => [o.x + Math.cos(o.h) * r + Math.sin(o.h) * f, o.z + Math.sin(o.h) * r - Math.cos(o.h) * f];
 const wood = (g, w, h, n = 3) => { g.fillStyle = '#8f6236'; g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? '#9a6b3d' : '#875b31'; g.fillRect(0, (h * i) / n, w, h / n - 3); g.strokeStyle = 'rgba(50,28,10,.35)'; g.lineWidth = 2; for (let k = 0; k < 3; k++) { const y = (h * (i + 0.25 + k * 0.25)) / n; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + 5, w * 0.6, y - 5, w, y + 2); g.stroke(); } } };
