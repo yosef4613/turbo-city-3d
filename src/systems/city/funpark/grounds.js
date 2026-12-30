@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { col } from '../geo.js';
 import { K } from '../materials.js';
 import { F, PARK, STALLS, STALL_Z, CARTS, PHOTO_SPOTS, flumeTrack } from './plan.js';
-import { C, PL, LIT, LAMP, GLOW, BULB, HUES, slab } from './parts.js';
+import { C, PL, LIT, LAMP, GLOW, BULB, HUES, slab, drop } from './parts.js';
 import { SHIP_Y } from './rides2.js';
 
 export function buildGrounds({ B, H, crowd }) {
@@ -44,7 +44,7 @@ export function buildGrounds({ B, H, crowd }) {
     g.quadAuto([px0, F + 0.72, pz1], [px1, F + 0.72, pz1], [px1, F + 0.72, pz0], [px0, F + 0.72, pz0], C.water, [K.PLAIN, 0, 3, 0.15]);
     let last = -9; const low = (x, z, own) => { for (let j = 0; j < T.N; j += 2) { let q = Math.abs(j - own); q = Math.min(q, T.N - q); if (q > 10 && T.y[j] < T.y[own] - 1 && Math.hypot(T.x[j] - x, T.z[j] - z) < 1.5) return true; } return false; };
     for (let i = 0; i < T.N; i++) { const s = i * T.ds, h = T.y[i] - F; if (h < 1.6 || s - last < 3.6) continue; for (const o of [0, 1.7, -1.7]) { const x = T.x[i] + T.r[i * 3] * o, z = T.z[i] + T.r[i * 3 + 2] * o; if (low(x, z, i)) continue; g.cyl(x, F, z, 0.2, 0.17, h - 0.25 - Math.abs(o) * 0.3, 8, C.cream, LIT, { noTop: true }); if (o) g.beam(x, F + h - 0.3 - Math.abs(o) * 0.3, z, T.x[i], F + h - 0.2, T.z[i], 0.2, C.cream, LIT); last = s; break; } }
-    for (let i = 0; i < T.N; i += 5) if (T.y[i] - F > 1) for (const a of [-1, 1]) { const p = at(T, i, a * 1.06, 0.5); box(p[0], p[1], p[2], 0.14, 0.14, 0.14, BULB[2], LAMP, { bottom: true }); }
+    for (let i = 0; i < T.N; i += 5) if (T.y[i] - F > 1) for (const a of [-1, 1]) { const p = at(T, i, a * 1.06, 0.5); drop(g, p[0], p[1], p[2], 0.18, 0.2, BULB[2]); }
     // הרציף (דרום): עולים במזרח, יורדים במערב
     box(818.7, F, 1458.75, 19, 3.1, 0.35, C.navy, PL, { topCol: C.woodL }); deck(809.2, 828.2, 1457.2, 1460.3, F + 0.35); for (const [a, b] of [[809.4, 813.6], [815.4, 818.2]]) fence(a, 1457.3, b, 1457.3, 'flume', F + 0.35, C.blue);
     solid(798.4, 832.2, 1434.6, 1457.1, F - 0.3, F + 2.2, 'flume'); fence(798.2, 1434.4, 832.4, 1434.4, 'flume', F, C.blue); fence(832.4, 1434.4, 832.4, 1457, 'flume', F, C.blue); fence(798.2, 1434.4, 798.2, 1457, 'flume', F, C.blue);

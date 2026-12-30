@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Geo } from '../geo.js';
 import { leanFacade } from '../materials.js';
+import { quadIndex } from './lean.js';
 
 export const MAX_BONES = 160;
 export function moverMaterial(tex) {
@@ -31,7 +32,7 @@ export function createMovers() {
   const data = new Float32Array(MAX_BONES * 16), names = new Map();
   const tex = new THREE.DataTexture(data, MAX_BONES * 4, 1, THREE.RGBAFormat, THREE.FloatType);
   tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.NoColorSpace; tex.needsUpdate = true;
-  let mesh = null, dirty = false;
+  let mesh = null, dirty = false, full = 0, lean = 0;
   const E = new THREE.Matrix4(), S = new THREE.Vector3();
   const M = {
     tex, names,
@@ -58,16 +59,20 @@ export function createMovers() {
     hidden: (k) => data[k * 16] === 0 && data[k * 16 + 5] === 0 && data[k * 16 + 10] === 0,
     get: (k, m4) => m4.fromArray(data, k * 16),
     count: () => bones.length, tris: () => g.count / 3,
-    finish(center, radius) {
+    /** last — השם של החלקים שיושבים בסוף האינדקס, ו-trim(true) לא שולח אותם לכרטיס */
+    finish(center, radius, last) {
       const geo = g.build(true, false), at = new Float32Array(g.count);
       bones.forEach(([a, b], k) => at.fill(k, a, b));
       geo.setAttribute('aBone', new THREE.BufferAttribute(at, 1));
+      const I = quadIndex(geo), [f, n] = names.get(last) || [0, 0], a = n ? bones[f][0] : 0, b = n ? bones[f + n - 1][1] : 0, J = new Uint32Array(I.length);
+      J.set(I.subarray(0, a), 0); J.set(I.subarray(b), a); J.set(I.subarray(a, b), I.length - (b - a)); geo.setIndex(new THREE.BufferAttribute(J, 1)); full = I.length; lean = full - (b - a);
       geo.boundingSphere = new THREE.Sphere(center, radius); geo.boundingBox = new THREE.Box3().setFromCenterAndSize(center, new THREE.Vector3(radius * 2, radius * 2, radius * 2));
       mesh = new THREE.Mesh(geo, moverMaterial(tex)); mesh.name = 'funpark-movers'; mesh.matrixAutoUpdate = false;
       mesh.castShadow = false; mesh.receiveShadow = false; mesh.userData.tcShadowSet = true; mesh.userData.shadow = false;
       for (let k = bones.length; k < MAX_BONES; k++) M.hide(k);
       return mesh;
     },
+    trim(on) { mesh.geometry.setDrawRange(0, on ? lean : full); },
     flush() { if (dirty) { tex.needsUpdate = true; dirty = false; } },
     mesh: () => mesh,
   };

@@ -5,7 +5,7 @@ import { makePedMeshes, pedBody, putPed, PED_ATTRS, F as FL, STYLE } from '../..
 import { PED_CROWDS } from '../../../shared/ped_crowds.js';
 import { F, PARK } from './plan.js';
 
-const RANGE = 170, NEAR = 24, MAXN = 40, MAXF = 190;
+const RANGE = 120, RIDE = 100, NEAR = 24, MAXN = 40, MAXF = 190;
 const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const rnd = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const SKIN = ['#e6c0a0', '#e0b494', '#d8a988', '#cf9f80', '#c99673', '#b98462'].map(lin), PANT = ['#1b1d22', '#24272e', '#28324a', '#4a4336', '#3a4654'].map(lin), MEN = ['#f1f0eb', '#dfe8f2', '#c3d3e6', '#e8dcc6', '#aebfa8', '#8fa7c4'].map(lin);
@@ -42,12 +42,18 @@ export function createCrowd({ group, onNight }) {
     walkers.push(w);
   }
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), base = new THREE.Matrix4(), loc = new THREE.Matrix4(), dir = new THREE.Vector3();
-  let i = 0, j = 0, cx = 0, cy = 0, cz = 0, cap = 1;
+  const moving = []; let odd = false; // מי שזז: בכל פריים שני מתעדכן רק המקום שלו, בלי התנוחה ובלי להעלות את שאר הנתונים
+  let i = 0, j = 0, cx = 0, cy = 0, cz = 0, cap = 1, wide = -1;
   const slot = (d) => { if (d < NEAR && i < MAXN) return [M.near, i++]; if (j < Math.min(MAXF, cap)) return [M.far, j++]; return null; };
-  const seen = (x, z, d) => d < 6 || (x - cx) * dir.x + (z - cz) * dir.z > -4;
+  const seen = (x, z, d) => d < 6 || (x - cx) * dir.x + (z - cz) * dir.z > (d < 20 ? -4 : d * wide); // wide — חצי זווית של 60 מעלות, כשלא מביטים חזק למעלה או למטה
   const put = (x, y, z, yaw, L, ph, amp, pose, head) => {
     const d = Math.hypot(x - cx, z - cz); if (d > RANGE || !seen(x, z, d)) return; const o = slot(d); if (!o) return;
-    const k = L.h / 1.75; m.compose(p.set(x, y, z), q.setFromAxisAngle(up, yaw), s.set(k, k, k)); m.toArray(o[0].instanceMatrix.array, o[1] * 16); putPed(o[0].geometry.attributes, o[1], L, ph, amp, pose, head);
+    const k = L.h / 1.75; m.compose(p.set(x, y, z), q.setFromAxisAngle(up, yaw), s.set(k, k, k)); m.toArray(o[0].instanceMatrix.array, o[1] * 16); putPed(o[0].geometry.attributes, o[1], L, ph, amp, pose, head); return o;
+  };
+  let lastShare = -1;
+  const place = (o, me, at, fresh) => { // נוסע בכלי: המקום במושב קבוע, ולכן מחושב פעם אחת
+    if (!fresh) o.getM(base); if (!o.seat) { const k = o.L.h / 1.75; o.seat = new THREE.Matrix4().compose(p.set(o.st[0], o.st[1] - o.L.hip * k, o.st[2]), q.setFromAxisAngle(up, o.st[3] ? 0 : Math.PI), s.set(k, k, k)); }
+    loc.multiplyMatrices(base, o.seat).toArray(me.instanceMatrix.array, at * 16);
   };
   const C = {
     walkers, stand, riders, rnd: r,
@@ -69,18 +75,21 @@ export function createCrowd({ group, onNight }) {
       }
     },
     frame(night, t, cam, fwd, share = 1) {
-      cx = cam.x; cy = cam.y; cz = cam.z; dir.copy(fwd); dir.y = 0; if (dir.lengthSq() < 0.01) dir.set(0, 0, 0); else dir.normalize(); void cy;
+      odd = !odd && share === lastShare && moving.length > 0; lastShare = share;
+      if (odd) { for (const o of moving) if (o.st) place(o, o.me, o.at); else { const w = o.w, a = o.a, c = Math.cos(w.yaw), sn = Math.sin(w.yaw), k = a.L.h / 1.75; m.compose(p.set(w.x + a.dx * c + a.dz * sn, F, w.z - a.dx * sn + a.dz * c), q.setFromAxisAngle(up, w.yaw), s.set(k, k, k)); m.toArray(o.me.instanceMatrix.array, o.at * 16); } for (const me of [M.near, M.far]) if (me.count) me.instanceMatrix.needsUpdate = true; return; }
+      moving.length = 0;
+      cx = cam.x; cy = cam.y; cz = cam.z; dir.copy(fwd); wide = Math.abs(fwd.y) < 0.4 && fwd.x * fwd.x + fwd.z * fwd.z > 0.01 ? 0.5 : -1; dir.y = 0; if (dir.lengthSq() < 0.01) dir.set(0, 0, 0); else dir.normalize(); void cy;
       i = 0; j = 0; cap = Math.round(MAXF * share); M.material.userData.time.value = t; M.material.userData.glow.value = night > 0.5 ? 0.16 : 0;
-      if (Math.hypot(cx - 840, cz - 1452) < RANGE + 95) {
+      if (Math.hypot(cx - 840, cz - 1452) < RANGE + 110) {
         // קודם מי שעומד ונוסע, ואז המטיילים; ב-low פחות מטיילים
         if (share > 0.2) for (const o of stand) if (!o.on || o.on()) put(o.x, o.y - (o.pose === 1 ? 0 : 0), o.z, o.yaw, o.L, o.ph, 0, o.pose, Math.sin(t * 0.35 + o.ph) * 0.45);
         if (share > 0.2) for (const o of riders) { // סגור — אין תורים ואין נוסעים
-          if (!o.on(o.n)) continue; o.getM(base); const e = base.elements, d = Math.hypot(e[12] - cx, e[13] - cy, e[14] - cz); if (d > RANGE || !seen(e[12], e[14], d)) continue; const sl = slot(d); if (!sl) continue;
-          const k = o.L.h / 1.75; m.compose(p.set(o.st[0], o.st[1] - o.L.hip * k, o.st[2]), q.setFromAxisAngle(up, o.st[3] ? 0 : Math.PI), s.set(k, k, k)); loc.multiplyMatrices(base, m); loc.toArray(sl[0].instanceMatrix.array, sl[1] * 16);
+          if (!o.on(o.n)) continue; o.getM(base); const e = base.elements, d = Math.hypot(e[12] - cx, e[13] - cy, e[14] - cz); if (d > RIDE || !seen(e[12], e[14], d)) continue; const sl = slot(d); if (!sl) continue;
+          place(o, sl[0], sl[1], true); o.me = sl[0]; o.at = sl[1]; moving.push(o);
           putPed(sl[0].geometry.attributes, sl[1], o.L, o.ph, 0, 1, Math.sin(t * 0.8 + o.ph) * 0.5);
         }
         const n = Math.ceil(walkers.length * share);
-        for (let k = 0; k < n; k++) { const w = walkers[k], c = Math.cos(w.yaw), sn = Math.sin(w.yaw); for (const a of w.m) put(w.x + a.dx * c + a.dz * sn, F, w.z - a.dx * sn + a.dz * c, w.yaw, a.L, a.ph, w.go ? 0.85 : 0, 0, w.go ? 0 : Math.sin(t * 0.4 + a.ph) * 0.6); }
+        for (let k = 0; k < n; k++) { const w = walkers[k], c = Math.cos(w.yaw), sn = Math.sin(w.yaw); for (const a of w.m) { const o = put(w.x + a.dx * c + a.dz * sn, F, w.z - a.dx * sn + a.dz * c, w.yaw, a.L, a.ph, w.go ? 0.85 : 0, 0, w.go ? 0 : Math.sin(t * 0.4 + a.ph) * 0.6); if (o && w.go && Math.hypot(w.x - cx, w.z - cz) < 45) { const v = (a.rec ||= { w, a, me: null, at: 0 }); v.me = o[0]; v.at = o[1]; moving.push(v); } } }
       }
       for (const [me, c] of [[M.near, i], [M.far, j]]) { me.count = c; me.visible = c > 0; if (!c) continue; me.instanceMatrix.needsUpdate = true; for (const k of PED_ATTRS) me.geometry.attributes[k].needsUpdate = true; }
     },

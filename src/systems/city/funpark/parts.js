@@ -12,6 +12,11 @@ export const HUES = [C.red, C.yellow, C.teal, C.blue, C.orange, C.purple, C.gree
 export const BULB = ['#FFD37A', '#FF6A5A', '#6AE0FF', '#8BFF9A', '#E08BFF'].map((h) => col(h));
 
 // לוח בין ארבע נקודות, משני הצדדים (דפנות דקות)
+/** נורה קטנה: טיפה של ארבעה משולשים (במקום קופסה של 12). x, y, z — התחתית; s — רוחב */
+export const drop = (g, x, y, z, s, h, c, par = LAMP) => {
+  const T = [0, 1, 2].map((k) => { const a = (k / 3) * Math.PI * 2 + 0.4; return [x + Math.cos(a) * s * 0.72, y + h, z + Math.sin(a) * s * 0.72]; }), b = [x, y, z];
+  for (let k = 0; k < 3; k++) g.triAuto(b, T[k], T[(k + 1) % 3], c, par); g.triAuto(T[0], T[2], T[1], c, par);
+};
 export const slab = (g, a, b, c, d, cl, par = PL) => { g.quadAuto(a, b, c, d, cl, par); g.quadAuto(a, d, c, b, cl, par); };
 // גוף מתיחה לאורך Z: צורות [z, חצי רוחב, y תחתון, y עליון]; פתוח למעלה אם open
 export function hull(g, S, cl, o = {}) {

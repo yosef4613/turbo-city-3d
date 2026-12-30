@@ -86,7 +86,7 @@ export function wheelRide({ M, wheel, crowd, world, ctx, call }) {
       else if (S.phase === 'land') { S.west = Math.min(1, S.west + dt * 1.3); S.t -= dt; }
     },
     draw(night, t, near) {
-      const cap = near < 260; wheel.near = cap; wheel.lights = true;
+      const cap = near < 130; wheel.near = cap; wheel.lights = true;
       for (let k = 0; k < NC; k++) { if (!cap) { M.hide(kC + k); continue; } cabin(k, pos); M.stand(kC + k, pos.x, pos.y, pos.z, W.ang); const own = k === S.cab || (S.cab < 0 && k === S.want && S.phase !== 'free'); M.door(kC + k, own ? S.door : 0, own ? S.west : 0); }
       if (S.cab >= 0 && cap) { cabin(S.cab, pos); M.stand(kB, pos.x, pos.y, pos.z, W.ang); } else M.hide(kB);
       // התאורה: ביום רק החישוק; בלילה ארבע תבניות, 9 שניות כל אחת — מרדף, גל מהמרכז, נשימה, והכול יחד
