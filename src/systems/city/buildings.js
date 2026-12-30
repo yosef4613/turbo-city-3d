@@ -1171,7 +1171,8 @@ function details(g, info, env) {
       const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
       const ang = Math.atan2(uz, ux);
       const bays = Math.max(1, Math.round(L / st.bay));
-      for (let f = 0; f < floors; f++) for (let k = 0; k < bays; k++) {
+      // (r7-roads) בלי מזגנים בקומת הקרקע: בגובה הברך, בולטים 65 ס"מ אל המדרכה ואל פתחי חנויות
+      for (let f = gH ? 0 : 1; f < floors; f++) for (let k = 0; k < bays; k++) {
         if (hash1(b.id * 977 + i * 131 + f * 17 + k) > 0.16) continue;
         const t = (k + 0.86) / bays;
         const px = a[0] + (c[0] - a[0]) * t + uz * 0.35, pz = a[1] + (c[1] - a[1]) * t - ux * 0.35;
