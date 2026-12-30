@@ -427,7 +427,7 @@ export default function create() {
   const overlayOpen = () => { for (const p of [document.body, ctx.el.hud, root]) for (let e = p && p.firstElementChild; e; e = e.nextElementSibling) if (e.matches(OVERLAY) && e.style.opacity !== '0') return true; return false; };
   // ===== המפה הצבעונית (r8-map) =====
   // המשבצות (map/tiles.js) נבנות ב-Worker רק כשעומדים, בתפריט או כשהמפה פתוחה; בנסיעה — רק מציגים מה שמוכן
-  let tiles = null, darkPal = null, mapStill = 0, mapNightAge = 9, mapKey = -1;
+  let tiles = null, darkPal = null, mapStill = 0, mapNightAge = 9, mapKey = -1, mapWarm = false;
   function applyMapStyle() {
     const color = ctx.settings.get('mapStyle') !== 'dark', nt = color && !!(tiles && tiles.night), k = color ? (nt ? 2 : 1) : 0; // נקרא בכל פריים — מספר, בלי הקצאה
     if (k === mapKey || !darkPal) return;
@@ -458,6 +458,7 @@ export default function create() {
     if (mapNightAge > 1 || open) { mapNightAge = 0; const n = !!time().night; if (n !== tiles.night) { tiles.setNight(n); applyMapStyle(); if (open) fullmap.redraw(); } }
     applyMapStyle();
     tiles.pump(idle, open);
+    if (idle && !open && !mapWarm && tiles.state === 'on') mapWarm = fullmap.warm(performance.now() + 2);
   }
   const isOpen = () => (menus && menus.isOpen ? 'menu' : (hall && hall.isOpen) || (tune && tune.isOpen) ? 'hall' : fullmap && fullmap.isOpen ? 'map' : phone && phone.isOpen ? 'phone' : null);
 

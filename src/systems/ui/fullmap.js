@@ -260,7 +260,6 @@ export function createFullMap(U) {
     g.lineWidth = 1;
     if (!U.colorMap) g.strokeRect(ax, ay, bx - ax, by - ay);
     if (!M) return;
-    if (U.colorMap && !list.only) streetNames(g, c, M);
     // ===== שמות וסמלים: כל שם במקום פנוי (גם במפה הכהה) =====
     // קודם תופסים מקום הפאנלים, השחקן, היעדים, הדמויות והסמלים; אחר כך השמות, מהחשוב: רובעים, דמויות, מקומות, תחנות.
     const taken = panels(), all = !list.only, figs = U.colorMap && U.tiles, vis = (x, y) => x > -40 && y > -40 && x < V.w + 40 && y < V.h + 40;
@@ -298,6 +297,7 @@ export function createFullMap(U) {
     for (const [p, x, y, R] of shown) if (V.s > 0.42 ? p.icon || V.s > 0.8 : figs && p.big) poiName(g, x, y, p, R, taken);
     if (V.s > 0.9) for (const [q, x, y] of st) nameBeside(g, q.name, x, y, 9, 12, taken);
     drawDoors(g, c, taken);
+    if (U.colorMap && !list.only) streetNames(g, c, M, taken);
     // סמנים
     for (const m of V.marks) {
       const [x, y] = toScreen(c, m.x, m.z);
@@ -339,7 +339,7 @@ export function createFullMap(U) {
   const free = (taken, a) => { if (hits(taken, a)) return false; taken.push(a); return true; };
   // הפאנלים שמכסים את המפה — שם לא כותבים שמות (נמדד פעם אחת בפתיחה ובשינוי גודל)
   function panels() {
-    if (!V.pan) { const b = root.getBoundingClientRect(), k = b.width ? V.w / b.width : 1; V.pan = [list.el, legend, infoEl, ...ui.querySelectorAll('.title, .keys, .zoom'), ...document.querySelectorAll('.tcui .helpl .kbar')].map((e) => e.getBoundingClientRect()).filter((q) => q.width).map((q) => [(q.left - b.left) * k - 4, (q.top - b.top) * k - 4, (q.right - b.left) * k + 4, (q.bottom - b.top) * k + 4]); const O = 1e5; V.pan.push([-O, -O, 4, O], [V.w - 4, -O, O, O], [-O, -O, O, 4], [-O, V.h - 4, O, O]); } // וגם שפת המסך: שם לא נחתך
+    if (!V.pan) { const b = root.getBoundingClientRect(), k = b.width ? V.w / b.width : 1; V.pan = [list.el, legend, infoEl, ...ui.querySelectorAll('.title, .keys, .zoom'), ...document.querySelectorAll('.tcui .helpl .kb-row.f1')].map((e) => e.getBoundingClientRect()).filter((q) => q.width).map((q) => [(q.left - b.left) * k - 4, (q.top - b.top) * k - 4, (q.right - b.left) * k + 4, (q.bottom - b.top) * k + 4]); const O = 1e5; V.pan.push([-O, -O, 4, O], [V.w - 4, -O, O, O], [-O, -O, O, 4], [-O, V.h - 4, O, O]); } // וגם שפת המסך: שם לא נחתך
     return V.pan.slice();
   }
   function label(g, s, x, y, px, col = '#ffffff', w = 700) {
@@ -385,20 +385,28 @@ export function createFullMap(U) {
   }
   const poiName = (g, x, y, p, R, taken) => { if (!isPick(p)) nameBeside(g, p.name, x, y, p.icon ? R + 6 : 0, Math.round(clamp(11 + V.s * 2, 12, 15)), taken); };
   // שמות הרחובות לאורך הכביש — רק מקרוב, כל שם פעם אחת באזור
-  function streetNames(g, c, M) {
+  function streetNames(g, c, M, taken) {
     if (V.s < NEAR_S) return;
-    const used = [], pan = panels(), px = clamp(9 + V.s * 2.2, 12, 15);
+    const used = [], px = clamp(9 + V.s * 2.2, 12, 15);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const e of M.edges) {
       if (!e.name || !e.pts || e.cls === 'dirt') continue;
-      const i = (e.pts.length - 1) >> 1, a = e.pts[i], b = e.pts[i + 1], [x, y] = toScreen(c, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
-      if (x < 0 || y < 0 || x > V.w || y > V.h || used.some((q) => q[0] === e.name ? Math.hypot(q[1] - x, q[2] - y) < 420 : Math.hypot(q[1] - x, q[2] - y) < 70)) continue;
+      const p0 = e.pts[0], p1 = e.pts[e.pts.length - 1], n = e.pts.length - 1;
       g.font = `700 ${px}px ${tok['tc-font']}`;
-      const p0 = e.pts[0], p1 = e.pts[e.pts.length - 1];
-      if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) * V.s < g.measureText(e.name).width * 0.9) continue; // הרחוב קצר מהשם
-      { const w = (g.measureText(e.name).width / 2) * 0.9; if (hits(pan, [x - w, y - 12, x + w, y + 12])) continue; }
+      const w = g.measureText(e.name).width;
+      if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) * V.s < w * 0.9) continue; // הרחוב קצר מהשם
+      // האמצע, ואם תפוס — שליש או שני שלישים; נבדקות חמש נקודות לאורך השם
+      let x = 0, y = 0, t = 0, ok = false;
+      for (const f of [0.5, 0.33, 0.67]) {
+        const i = Math.min(n - 1, Math.floor(n * f)), a = e.pts[i], b = e.pts[i + 1]; [x, y] = toScreen(c, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+        if (x < 0 || y < 0 || x > V.w || y > V.h || used.some((q) => Math.hypot(q[1] - x, q[2] - y) < (q[0] === e.name ? 420 : 70))) continue;
+        t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (t > Math.PI / 2) t -= Math.PI; if (t < -Math.PI / 2) t += Math.PI;
+        const R = [-0.46, -0.23, 0, 0.23, 0.46].map((k) => { const X = x + Math.cos(t) * w * k, Y = y + Math.sin(t) * w * k; return [X - 8, Y - 8, X + 8, Y + 8]; });
+        if (R.some((q) => hits(taken, q))) continue;
+        ok = true; taken.push(...R); break;
+      }
+      if (!ok) continue;
       used.push([e.name, x, y]);
-      let t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (t > Math.PI / 2) t -= Math.PI; if (t < -Math.PI / 2) t += Math.PI;
       g.save(); g.translate(x, y); g.rotate(t); label(g, e.name, 0, 0, px, '#ffffff', 700); g.restore();
     }
   }
@@ -408,7 +416,7 @@ export function createFullMap(U) {
   // בזום מלא (DOOR_FULL) — כל חנות עם סמל דלת. מעבר עכבר — השמות. הקיבוץ לפי רשת בעולם, כך שהוא לא קופץ בגרירה.
   let groups = { key: '', list: [] };
   function doorGroups() {
-    const full = V.s >= DOOR_FULL, cell = full ? 0 : 2 ** Math.ceil(Math.log2(74 / V.s)), key = cell + ':' + doors.length + ':' + (doors[0] ? doors[0].id : '');
+    const full = V.s >= DOOR_FULL, cell = full ? 0 : 2 ** Math.ceil(Math.log2(100 / V.s)), key = cell + ':' + doors.length + ':' + (doors[0] ? doors[0].id : '');
     if (groups.key === key) return groups.list;
     const by = new Map(), out = [];
     for (const p of doors) {
@@ -528,6 +536,8 @@ export function createFullMap(U) {
       const a = document.activeElement;
       if (a && a !== document.body && root.contains(a) && typeof a.blur === 'function') a.blur();
     },
+    /** הכנה מראש ברקע (כשעומדים): true — הכול מוכן */
+    warm(deadline) { if (!legend.firstChild) { V.styleRev = U.mapStyleRev; buildLegend(); return false; } return list.warm(deadline); },
     get isOpen() { return V.open; },
     get miss() { return V.miss; },
     get drawMs() { return V.drawMs || 0; }, // כמה משבצות חסרו בציור האחרון

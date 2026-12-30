@@ -36,6 +36,19 @@ export function createPlaceList(U, o) {
     if (e.code === 'ArrowDown' || e.code === 'ArrowUp' || e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); key(e.code); }
   });
 
+  // (r8-map) הכנה מראש, כשעומדים: מרחקים, רובעים וסמלים של כל המקומות — הפתיחה הראשונה של המפה קצרה כמו הבאות.
+  // עד deadline בכל קריאה; מחזיר true כשנגמר
+  let warmL = null, warmI = 0;
+  function warm(deadline) {
+    if (warmI < 0) return true;
+    if (!warmL) { warmL = collect(U); return false; }
+    while (warmI < warmL.length) {
+      const r = warmL[warmI++]; walkOf(U, r); districtOf(U, r); icon(r.icon, 17, tok['ui-tone-' + r.tone] || tok['tc-mut']);
+      if (performance.now() > deadline) return false;
+    }
+    icon('door', 12, tok['tc-ok']); warmL = null; warmI = -1;
+    return true;
+  }
   function reload() {
     const P = U.playerPose() || { x: 2000, z: 2000 };
     items = collect(U);
@@ -147,7 +160,7 @@ export function createPlaceList(U, o) {
   }
 
   return {
-    el, input, reload, render, mark, key, esc, reveal,
+    el, input, reload, render, warm, mark, key, esc, reveal,
     reset() { input.value = ''; input.blur(); sel = null; cat = 'all'; open = new Set(); list.scrollTop = 0; },
     focus() { input.focus({ preventScroll: true }); },
     get typing() { return document.activeElement === input; },

@@ -49,7 +49,7 @@ export function createTiles({ onTile, log = () => {} }) {
     if (m.t === 'error') { log('המפה הצבעונית: ' + m.msg); S.errors++; if (m.key) { bad.add(m.key); want.delete(m.key); } if (m.id) { sprites.set('d' + m.id, null); sprites.set('n' + m.id, null); } busy = null; if (!m.key && !m.id) { state = 'dead'; onTile(); } return; }
     busy = null; want.delete(m.key);
     S.made++; S.ms += m.ms; S.max = Math.max(S.max, m.ms);
-    if (m.blob) { blobB += m.blob.size - (blob.has(m.key) ? blob.get(m.key).size : 0); blob.set(m.key, m.blob); }
+    if (m.blob) { blobB += m.blob.size - (blob.has(m.key) ? blob.get(m.key).size : 0); blob.set(m.key, m.blob); S.peak = Math.max(S.peak, bmp.size * BYTES + blobB); }
     if (m.b) { put(m.key, m.b); onTile(); }
   }
   function put(k, b) {
