@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// פרק 7 (m31–m33): שחקן שמשחק את שלוש המשימות במקשים בלבד. הנסיעות מקוצרות (קפיצה ל-60 מ' מהיעד); כל הפעולות — אמיתיות.
+// פרק 7 (m31–m36): שחקן שמשחק את שש המשימות במקשים בלבד. הנסיעות מקוצרות (קפיצה ל-60 מ' מהיעד); כל הפעולות — אמיתיות.
 //   node tests/missions/ch7_play.mjs --no-build [--only=m31] [--resume] [--idle] [--bad] [--shots] [--quality=low] [--drive]
 //   --resume — שומרים וטוענים באמצע כל שלב פנימי · --idle — שחקן שלא נוגע במקשים: השלב לא נתקע בשגיאה · --bad — טעויות בכוונה לפני הצלחה
 //   --drive — בלי קיצור: נוסעים את כל הדרך
@@ -14,7 +14,7 @@ const argv = process.argv.slice(2), has = (k) => argv.includes('--' + k);
 const opt = (k, d) => { const a = argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const DIST = path.resolve(process.env.TC3D_DIST || opt('dist', path.join(ROOT, 'dist')));
 const OUT = path.resolve(opt('out', '/tmp/tc3d_shots/ch7')); fs.mkdirSync(OUT, { recursive: true });
-const ONLY = opt('only', 'm31,m32,m33').split(','), STEP0 = +opt('step', 0);
+const ONLY = opt('only', 'm31,m32,m33,m34,m35,m36').split(','), STEP0 = +opt('step', 0);
 const res = []; const ok = (n, c, i = '') => { res.push(!!c); console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
 const net = createRoadNet(loadWorld().roads);
 const server = await serve(DIST, 0);
@@ -29,7 +29,7 @@ await page.waitForFunction(() => ['ready', 'error'].includes(document.body.datas
 const ev = (f, a) => page.evaluate(f, a);
 await ev(() => {
   const T = window.__TC3D, I = T.input, held = {};
-  window.__k = { set(o) { for (const a of ['left', 'right', 'up', 'down', 'action', 'boost']) { const v = !!o[a]; if (!!held[a] !== v) { held[a] = v; v ? I.hold(a) : I.release(a); } } }, run(n) { for (let i = 0; i < n; i += 5) T.stepOnly(5); }, tap(a) { I.tap(a); T.stepOnly(2); } };
+  window.__k = { set(o) { for (const a of ['left', 'right', 'up', 'down', 'action', 'boost', 'handbrake']) { const v = !!o[a]; if (!!held[a] !== v) { held[a] = v; v ? I.hold(a) : I.release(a); } } }, run(n) { for (let i = 0; i < n; i += 5) T.stepOnly(5); }, tap(a) { I.tap(a); T.stepOnly(2); } };
 });
 const st = () => ev(() => { const T = window.__TC3D, M = T.api('missions'), a = M.active(), p = T.api('player').position(), g = window.__st7; return { a: a && { id: a.id, step: a.stepId, phase: a.phase || '', obj: a.objective, target: a.target, intro: !!a.intro }, p: { x: p.x, z: p.z }, vid: T.api('player').vehicle(), d: g && a && !a.intro && g.debug ? g.debug() : null, say: !!(M.speaking && M.speaking()) }; });
 const run = (n) => ev((n) => window.__k.run(n), n);
@@ -78,6 +78,27 @@ async function play(s, bad) {
     else if (s.a.step === 'm33.s6') h = bad ? T(0.6, 0.1) : Math.abs(b.r) > 0.1 && b.f < -0.2 ? T(-0.05, b.f + 0.45) : T(0, 1.6);
     const e = wrap(h - b.h); await set({ ...o, right: e > 0.06, left: e < -0.06 }); await run(3); return true;
   }
+  // --- m34: סירה וכננת ---
+  if (s.a.step === 'm34.s2' && d && d.mode === 'sail' && s.vid) {
+    const w = d.way, D = Math.hypot(w.x - s.p.x, w.z - s.p.z);
+    if (D > 150 && !has('drive')) { await ev((w) => { const T = window.__TC3D, v = T.api('player').vehicle(), p = T.api('player').position(), a = Math.atan2(w.x - p.x, -(w.z - p.z)); T.api('vehicles').teleport(v, { x: w.x - Math.sin(a) * 120, z: w.z + Math.cos(a) * 120, heading: a }); }, w); await run(30); return true; }
+    const v = await ev(() => { const T = window.__TC3D, v = T.api('vehicles').get(T.api('player').vehicle()); return v && { h: v.heading, s: v.speed }; }); if (!v) return false;
+    const e = wrap(Math.atan2(w.x - s.p.x, -(w.z - s.p.z)) - v.h); await set({ up: v.s < (D < 60 ? 6 : 16), down: d.n === 2 && D < 30 && v.s > 3, right: e > 0.08, left: e < -0.08 }); await run(6); return true;
+  }
+  if (s.a.step === 'm34.s3' && d && d.mode === 'lift') { const w = d.wave; await set({ action: bad ? true : !(w.on || w.soon) }); await run(6); return true; }
+  // --- m35: מסוק עם מטען ---
+  if (s.a.step === 'm35.s2' && d && d.s && /hook|fly|place/.test(d.mode)) {
+    const q = d.s, L = d.L, to = d.mode === 'hook' ? d.cradle : d.site, dx = to.x - (d.mode === 'place' ? q.x : q.x), dz = to.z - q.z, D = Math.hypot(dx, dz), o = {};
+    if (d.mode === 'fly' && D > 600 && !has('drive')) { await ev(([t, y]) => { const T = window.__TC3D, v = T.api('player').vehicle(), p = T.api('player').position(), a = Math.atan2(t.x - p.x, -(t.z - p.z)); T.api('vehicles').teleport(v, { x: t.x - Math.sin(a) * 520, z: t.z + Math.cos(a) * 520, heading: a, y }); }, [to, d.top + 45]); await run(20); return true; }
+    const wantY = d.mode === 'hook' ? d.cradle.y + d.LH + 7 : d.mode === 'fly' ? (D > 700 ? 60 : d.top + d.LH + d.ROPE + 12) : d.top + d.LH + d.ROPE + (D < 2.5 && L.a < 0.12 ? 0.4 : 5);
+    const h = Math.atan2(dx, -dz), e = D > 5 ? wrap(h - q.heading) : 0, v = q.kmh / 3.6, f = Math.sin(q.heading) * dx - Math.cos(q.heading) * dz, want = Math.max(-3, Math.min(bad ? 30 : 16, f * 0.22));
+    o.right = e > 0.06; o.left = e < -0.06; const vf = await ev((id) => { const v = window.__TC3D.api('vehicles').get(id); return v ? v.speed : 0; }, q.vid);
+    if (Math.abs(e) < 0.7 || D < 5) { o.up = vf < want - 0.3; o.down = vf > want + 0.5; } o.boost = q.y < wantY - 0.6 && q.vs < 3.5; o.handbrake = q.y > wantY + 0.7 && q.vs > -(q.y - wantY > 8 ? 4 : 1.2); void v;
+    await set(o); await run(4); return true;
+  }
+  // --- m36: פנסים, ואור מעל אור ---
+  if (s.a.step === 'm36.s2' && d && d.mode === 'aim') { if (bad) { await set({}); await tap('action'); await run(20); return true; } if (d.on && Math.abs(d.yaw) < 0.03 && Math.abs(d.pit) < 0.03) { await set({}); await tap('action'); await run(6); return true; } await set({ right: d.yaw < -0.02, left: d.yaw > 0.02, up: d.pit < -0.02, down: d.pit > 0.02 }); await run(3); return true; }
+  if (s.a.step === 'm36.s3' && d && d.mode === 'steer') { const x = d.u + d.v * 0.8; await set(bad ? { right: true } : { right: x < -2, left: x > 2 }); await run(5); return true; }
   return false;
 }
 async function drive(s) {
@@ -86,6 +107,7 @@ async function drive(s) {
     const path = net.route(s.p, t) || [], P = path.map((q) => (Array.isArray(q) ? { x: q[0], z: q[1] } : q)); let q = P[P.length - 1] || t; for (let i = P.length - 1; i > 0; i--) if (Math.hypot(P[i].x - t.x, P[i].z - t.z) > 55) { q = P[i]; break; }
     await ev(([q, t]) => { const T = window.__TC3D; T.api('vehicles').teleport(T.api('player').vehicle(), { x: q.x, z: q.z, heading: Math.atan2(t.x - q.x, -(t.z - q.z)) }); }, [q, t]); await run(60); return;
   }
+  if (s.a.step === 'm35.s2') { if (!s.vid) { if (D > 5) { await ev((t) => window.__TC3D.api('player').teleport(t.x + 4, t.z + 1, 0), t); await run(30); } await tap('action'); await run(60); return; } }
   if (s.vid) {
     // הקטע האחרון: מציבים את הרכב ביעד ועוצרים
     if (D > Math.max(10, (t.radius || 10) * 0.7)) { await ev((t) => { const T = window.__TC3D, v = T.api('player').vehicle(); T.api('vehicles').teleport(v, { x: t.x + 4, z: t.z + 4, heading: 0 }); }, t); await run(40); return; }
@@ -94,20 +116,21 @@ async function drive(s) {
   await walk(t, Math.max(0.7, (t.radius || 1) * 0.6)); await run(6);
 }
 async function mission(id, i) {
-  await ev(([id, i]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) { P.exit(true); } const c = { m31: [1040, 2268], m32: [3290, 1150], m33: [1700, 2010] }[id]; const v = T.api('vehicles').spawn('sedan', { x: c[0], z: c[1], heading: 0 }, { driver: 'none' }); P.teleport(c[0] + 3, c[1], 0); T.stepOnly(30); if (v) P.enter(v); T.stepOnly(60); M.start(id, { force: true, cut: true, from: i }); }, [id, i]);
+  await ev(([id, i]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) { P.exit(true); } const c = { m31: [1040, 2268], m32: [3290, 1150], m33: [1700, 2010], m34: [1066, 1366], m35: [1066, 1366], m36: [3290, 1150] }[id]; const v = T.api('vehicles').spawn('sedan', { x: c[0], z: c[1], heading: 0 }, { driver: 'none' }); P.teleport(c[0] + 3, c[1], 0); T.stepOnly(30); if (v) P.enter(v); T.stepOnly(60); M.start(id, { force: true, cut: true, from: i }); }, [id, i]);
   if (id !== 'm30') await ev(() => window.__TC3D.api('missions').setFlag && window.__TC3D.api('missions').setFlag('lighthouse_lit', true));
+  await ev((id) => { const M = window.__TC3D.api('missions'); if (id > 'm33') M.setFlag('light2_site', true); if (id > 'm34') M.setFlag('light2_walls', true); if (id > 'm35') M.setFlag('light2_tower', true); }, id);
   await run(10); let last = '', guard = 0, same = 0, badN = 0; const badBy = {}, idleBy = {}, steps = new Set(), loads = [], loaded = new Set(); let ticks = 0;
   while (guard++ < 6000) {
     const s = await st(); if (!s.a) break;
     const key = [s.a.step, s.a.phase, s.d && s.d.mode].join('|');
-    if (key !== last) { console.log('   ', key, '"' + s.a.obj + '"', s.d ? JSON.stringify(s.d).slice(0, 150) : ''); last = key; same = 0; badN = (badBy[s.a.step] = (badBy[s.a.step] || 0) + (/back|bad/.test((s.d && s.d.mode) || '') ? 1 : 0)); await run(12); await shot(`${s.a.step}_${(s.d && s.d.mode) || s.a.phase || 'x'}`); if (!s.a.intro) steps.add(s.a.step); continue; }
+    if (key !== last) { console.log('   ', key, '"' + s.a.obj + '"', s.d ? JSON.stringify(s.d).slice(0, 150) : ''); last = key; same = 0; badN = (badBy[s.a.step] = (badBy[s.a.step] || 0) + (/back|bad|slip/.test((s.d && s.d.mode) || '') || s.a.phase === 'slip' ? 1 : 0)); await run(12); await shot(`${s.a.step}_${(s.d && s.d.mode) || s.a.phase || 'x'}`); if (!s.a.intro) steps.add(s.a.step); continue; }
     if (++same > 900) { await shot(`${s.a.step}_STUCK`); console.log('   תקוע', JSON.stringify(s).slice(0, 600)); break; }
     if (same % 60 === 20) await shot(`${s.a.step}_${(s.d && s.d.mode) || 'x'}_t`);
     if (has('resume') && !s.a.intro && same === 6 && !loaded.has(key) && !/done|end/.test(key)) {
       loaded.add(key); const r = await saveLoad(); loads.push([key, r.b, r.bp]); if (r.b !== s.a.step) console.log('   ⚠ טעינה:', JSON.stringify(r)); last = ''; continue;
     }
     const bad = has('bad') && badN < 3 && same < 260;
-    if (has('idle') && s.d && /aim|look|mine|sail/.test(s.d.mode) && (idleBy[s.a.step] = (idleBy[s.a.step] || 0) + 1) < 75) { await set({}); await run(60); continue; }
+    if (has('idle') && s.d && /aim|look|mine|sail|lift|steer/.test(s.d.mode) && (idleBy[s.a.step] = (idleBy[s.a.step] || 0) + 1) < 75) { await set({}); await run(60); continue; }
     if (await play(s, bad)) continue;
     await set({});
     if (/^F — החזק/.test(s.a.obj)) { await set({ action: true }); await run(30); continue; }
@@ -128,6 +151,7 @@ async function mission(id, i) {
 try {
   for (const id of ONLY) await mission(id, id === ONLY[0] ? STEP0 : 0);
   if (ONLY.includes('m33')) { const f = await ev(() => { const M = window.__TC3D.api('missions'); const P = window.__TC3D.api('player'); if (P.vehicle()) P.exit(true); P.teleport(3420, 590, 0.5); window.__k.run(200); let g = null; window.__TC3D.api('render').scene().traverse((o) => { if (o.name === 'light2-site') g = { x: Math.round(o.position.x), y: Math.round(o.position.y), z: Math.round(o.position.z) }; }); return { flag: M.flag('light2_site'), g }; }); await run(60); await shot('site'); ok('אחרי m33: היסוד של האור השני עומד על הגבעה', f.flag && f.g, JSON.stringify(f)); }
+  if (ONLY.includes('m36')) { const f = await ev(() => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) P.exit(true); P.teleport(3420, 590, 0.5); window.__k.run(260); let lv = 0, beam = false; T.api('render').scene().traverse((o) => { if (o.name === 'light2-site') lv = o.userData.level; if (o.name === 'light2-beam') beam = o.visible; }); return { lit: M.flag('light2_lit'), north: M.flag('north_call'), lv, beam }; }); await shot('site_lit'); ok('אחרי m36: המגדל השני עומד ומאיר בלילה', f.lit && f.north && f.lv === 3 && f.beam, JSON.stringify(f)); }
   const f = await ev(() => { const M = window.__TC3D.api('missions'); return { m30: M.isDone('m30'), sc: M.flag('story_complete') }; });
   void f;
 } catch (e) { ok('ריצה בלי קריסה', false, e.stack.slice(0, 400)); }

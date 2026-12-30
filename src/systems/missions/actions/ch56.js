@@ -8,7 +8,10 @@ import { STAGES as fest } from './ch6_festival.js'; // m28 המגדלור, m29 �
 import { STAGES as final } from './ch6_final.js'; // m30 המירוץ הגדול והסיום
 import { STAGES as ship7 } from './st7_ship.js'; // m31 לילה טוב, אונייה
 import { STAGES as scope7 } from './st7_scope.js'; // m32 מישהו במגדלור
+import { STAGES as lift7 } from './st7_lift.js'; // m34 מה ששמר הים
+import { STAGES as sling7 } from './st7_sling.js'; // m35 לאט, למעלה
+import { STAGES as lights7 } from './st7_lights.js'; // m36 כל האורות
 import { STAGES as pool7 } from './st7_pool.js'; // m33 הקומקום והים
 export { ambient, ambientReset } from './ch56_ambient.js';
 export { createKit };
-export const STAGES = { ...storm, ...island, ...secret, ...race, ...fest, ...final, ...ship7, ...scope7, ...pool7 };
+export const STAGES = { ...storm, ...island, ...secret, ...race, ...fest, ...final, ...ship7, ...scope7, ...pool7, ...lift7, ...sling7, ...lights7 };
