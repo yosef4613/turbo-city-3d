@@ -54,6 +54,8 @@ export const JOBS = {
     const layout = computeLayout(cfg, n), b = buildHouse8(layout, cfg, ground);
     return { b, f: far ? buildHouse8Far(layout, cfg, ground, b.bases) : null };
   },
+  // הדגמים של "טורבו אוויר" (vehicles/air/models_shop.js): מערכים בלבד
+  'air.shop': async ({ id }) => (await import('../systems/vehicles/air/models_shop.js')).shopData(id),
   // רמת הביניים של דגם רכב (vehicles/mesh_car.js); הגלגל משותף לכמה דגמים ב-Worker — נשלח עותק
   'vehicle.l1': async ({ type }) => { const s = (await import('../systems/vehicles/mesh_car.js')).buildL1(type); if (s && s.wheel) { const u = { ...s.wheel.userData }; delete u.tcAlt; s.wheel = s.wheel.clone(); s.wheel.userData = u; } return s; }, // tcAlt — מצביע לגלגל הקרוב, שמצביע חזרה: האריזה נכנסה ללולאה ובנתה בחוט הראשי
   // העוצמה של הקלטה שפוענחה (audio/voices.js)

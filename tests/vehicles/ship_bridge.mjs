@@ -6,9 +6,11 @@ for (const mode of ['לא זז', 'חוסם דקה']) {
   const g = await start({ view: [160, 90] });
   try {
     const r = await g.ev((mode) => {
-      const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), Tr = T.api('traffic'), B = T.api('city').bigbridges().tower, F = Tr.fleet().find((s) => s.kind === 'container');
-      const i = F.phases.findIndex((p) => p.kind === 'move' && p.gateS > 0 && p.berth), ph = F.phases[i], st = () => B.info();
-      F.ph = i; F.s = ph.gateS - F.L / 2 - 120; F.t = 0; F.yk = 1; F.yT = 0; T.stepOnly(1);
+      const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), Tr = T.api('traffic'), B = T.api('city').bigbridges().tower, gateOf = (ph) => (ph.path ? ph.path.gateS || 0 : 0), st = () => B.info();
+      // הצי של הנמל (systems/port/fleet.js): מחכים לשיירה אמיתית — אונייה גדולה נכנסת, ולפניה 60 מ' עד הפתח
+      let F = null, w = 0; for (; w < 700 && !F; w += 0.5) { T.stepOnly(30); F = Tr.fleet().find((s) => { const p = s.phases[s.ph]; return s.role === 'crane' && p.kind === 'move' && p.berth && gateOf(p) > 0 && gateOf(p) - s.s - s.L / 2 < 90 && gateOf(p) - s.s - s.L / 2 > 0; }) || null; }
+      if (!F) throw new Error('שום אונייה לא נכנסה לנמל תוך 700 שנ׳');
+      const i = F.ph, ph = { gateS: gateOf(F.phases[i]) };
       P.exit(true); P.teleport(F.x + 60, F.z, 0); const b = V.spawn('motorboat', { x: F.x + 60, z: F.z, heading: 0 }, { driver: 'none' }); P.enter(b, true); T.stepOnly(2);
       const bow = () => ph.gateS - F.s - F.L / 2, front = (d) => { const s = Math.sin(F.h), c = Math.cos(F.h); V.teleport(b, { x: F.x + s * (F.L / 2 + d), z: F.z - c * (F.L / 2 + d), heading: F.h + 1.3 }); };
       let t = 0; while (F.ph === i && bow() > -12 && t < 240) { T.stepOnly(4); t += 4 / 60; } // נכנסת לבד, עד שהחרטום עבר את הציר

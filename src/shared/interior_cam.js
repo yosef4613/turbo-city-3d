@@ -316,7 +316,7 @@ export function createInteriorView(ctx, o) {
       if (mode === 'behind' && !v.blend && cutK <= 0) {
         OCC_UNIFORMS.uOccA.value.copy(v.pos);
         OCC_UNIFORMS.uOccB.value.set(st.x, (st.y || 0) + (st.seated ? 0.85 : 1.2), st.z);
-        OCC_UNIFORMS.uOccR.value = cutR;
+        OCC_UNIFORMS.uOccR.value = o.occ ?? cutR; // occ — רדיוס אחר: באונייה מעבר לקיר רואים את העולם, ולכן החור קטן ולא חותך קיר שליד המצלמה
         OCC_W_UNIFORMS.uOccWA.value.copy(wA);
         toW(st.x, (st.y || 0) + (st.seated ? 0.85 : 1.2), st.z, OCC_W_UNIFORMS.uOccWB.value);
         OCC_W_UNIFORMS.uOccWR.value = cutR;

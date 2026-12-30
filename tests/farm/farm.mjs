@@ -72,7 +72,8 @@ const before = await E(() => JSON.stringify(__F.A('farm').plots().map((p) => [p.
 ok('שמירה וטעינה', await E(() => JSON.stringify(__F.A('farm').plots().map((p) => [p.id, p.phase, p.crop]))) === before && await E(() => __F.A('farm').info().bag.apple) === 3);
 
 // 9) החנות כעסק: קונים, והתוצרת נמכרת ב-10% יותר
-await E(() => { __F.A('economy').add(5000, 'test'); __F.go(22, 25.5); }); await step(page, 20); await key(page, 'KeyF'); await clickShop(page, step, 'לקנות את החנות'); await step(page, 5);
+await E(() => { __F.A('economy').add(5000, 'test'); __F.A('economy').unlock('garage'); __F.go(22, 25.5); }); // נכסים קונים רק אחרי משימה 2 (r5-econ)
+await step(page, 20); await key(page, 'KeyF'); await clickShop(page, step, 'לקנות את החנות'); await step(page, 5);
 ok('קנינו את חנות החווה', await E(() => __F.A('economy').businesses().find((b) => b.id === 'farmshop').owned));
 ok('הבעלים מוכר ב-10% יותר', await E(() => __F.A('farm').price('onion')) === 24 && await E(() => __F.A('farm').price('apple')) === 42);
 // הטלפון בנקודת מכירה מוביל אל אותו מסך

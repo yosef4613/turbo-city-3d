@@ -5,6 +5,7 @@
 
 import { luxTypes } from './specs_lux.js';
 
+import { AIR, AIR_ALIAS } from './air/types.js';
 export const PALETTE = {
   red: '#C8312B', blue: '#2F7FD1', pearl: '#F1F1EE', black: '#15181C', silver: '#AEB4BA', yellow: '#F5B700',
   seagreen: '#1F8A70', orange: '#E06A1A', bordeaux: '#6E1F2B', teal: '#2AA6B8', graphite: '#4A4F55', cream: '#E9DFC8',
@@ -12,6 +13,10 @@ export const PALETTE = {
 const P = PALETTE;
 const CITY = [P.pearl, P.silver, P.black, P.graphite, P.red, P.blue, P.pearl, P.silver, P.teal, P.bordeaux, P.cream, P.seagreen];
 
+// הגג של הקבינות הכבדות (trim_trucks.js heavyCab): חתכים [d מהחרטום, תחתית, גובה, חצי רוחב]
+const CAB_DEFL = [[0.56, 2.69, 2.8, 0.86], [0.7, 2.69, 2.93, 0.95], [0.95, 2.69, 3.1, 1.02], [1.3, 2.69, 3.24, 1.06], [1.65, 2.69, 3.31, 1.08], [1.94, 2.69, 3.33, 1.09]]; // מסיט רוח לפני תיבה
+const CAB_HIGH = [[0.36, 2.69, 2.9, 1.06], [0.4, 2.69, 3.06, 1.1], [0.5, 2.69, 3.34, 1.135], [0.68, 2.69, 3.55, 1.16], [0.95, 2.69, 3.68, 1.17], [1.4, 2.69, 3.74, 1.175], [2.2, 2.69, 3.75, 1.175]]; // גג גבוה מעל תא השינה
+const CAB_LOW = [[0.44, 2.63, 2.74, 1.0], [0.6, 2.63, 2.85, 1.06], [1.0, 2.63, 2.93, 1.1], [1.8, 2.63, 2.95, 1.11]]; // גג מוגבה מעט
 // kind: car | bus | truck | boat · drive: rwd | fwd | awd · power: קו"ט · vmax: מ"ש · mu: אחיזה · gears: מספר הילוכים (1 — חשמלית)
 const T = {
   hatch: {
@@ -108,8 +113,8 @@ const T = {
   },
   truck: {
     q: 'VS-DL-02', name: 'משאית', kind: 'truck', seats: 2, mass: 7500, power: 180, vmax: 30.5, drive: 'rwd', mu: 0.95, gears: 6, colors: [P.pearl, P.blue, P.red, P.orange], livery: 'box',
-    d: { L: 8, W: 2.5, H: 3.4, wb: 4.533, of: 1.156, hood: 0.178, ws: 0.284, roof: 1.422, rw: 0.018, trunk: 6.098, nose: 1.381, belt: 1.541, tail: 1.381, gc: 0.26, wd: 0.95, box: 3.4 },
-    ds: { zf: 0.05, pf: 6.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'rect', gr: 'slit', tl: 'vert', doors: 2, tumble: 0.03, rim: 'truck', feat: ['cargoBox'] },
+    d: { L: 8, W: 2.5, H: 3.4, wb: 4.533, of: 1.156, hood: 0.178, ws: 0.284, roof: 1.422, rw: 0.018, trunk: 6.098, nose: 1.381, belt: 1.541, tail: 1.381, gc: 0.26, wd: 0.95, box: 3.4, cabH: 2.72, cabWin: 1.5 },
+    ds: { zf: 0.05, pf: 6.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'rect', gr: 'slit', tl: 'vert', doors: 2, tumble: 0.03, rim: 'truck', feat: ['cargoBox', 'tailLift'], cab: { visor: true, roof: CAB_DEFL } },
   },
   tow: {
     q: 'VS-TW-01', name: 'גרר', kind: 'truck', seats: 2, mass: 5000, power: 170, vmax: 36, drive: 'rwd', mu: 1.0, gears: 6, colors: [P.orange, P.yellow, P.pearl], tow: true,
@@ -345,6 +350,31 @@ const X = {
     d: { L: 7.4, W: 2.45, H: 2.75, wb: 4.2, of: 1.2, hood: 0.18, ws: 0.32, roof: 1.6, rw: 0.02, trunk: 5.28, nose: 1.3, belt: 1.47, tail: 1.3, gc: 0.25, wd: 0.92 },
     ds: { zf: 0.05, pf: 6.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'rect', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.03, rim: 'truck', feat: ['dropside'] },
   },
+  // משאית מכולות (r5-port): קשיחה, 3 סרנים (tandem — המרחק בין שני הסרנים האחוריים; הפיזיקה: סרן אחד באמצע), שלדה חשופה
+  // עם נועלי פינה. מכולת 20 רגל יושבת עליה לפי CONT_DECK (systems/port/mesh.js). לא בתמהיל התנועה — רק הנמל מציב אותה, והשחקן נוהג
+  conttruck: {
+    q: 'VH-TR-02', name: 'משאית מכולות', cat: 'heavy', kind: 'truck', seats: 2, mass: 9000, power: 250, vmax: 30, drive: 'rwd', mu: 0.96, gears: 8, colors: [P.blue, P.pearl, P.red, P.orange, P.seagreen], tandem: 1.32,
+    d: { L: 8.4, W: 2.5, H: 2.95, wb: 5.1, of: 1.2, hood: 0.18, ws: 0.3, roof: 1.42, rw: 0.02, trunk: 6.48, nose: 1.36, belt: 1.52, tail: 1.36, gc: 0.26, wd: 0.95, cabH: 2.66, cabWin: 1.5 },
+    ds: { zf: 0.05, pf: 6.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'rect', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.03, rim: 'truck', feat: ['skeletal'], cab: { visor: true, roof: CAB_LOW } },
+  },
+  // ---- משאיות כבדות (trim_trucks.js): לא בתמהיל התנועה — הנמל מציב אותן, והשחקן נוהג. com — גובה מרכז הכובד (physics.js derive) ----
+  // hitch — החוזה עם הנגרר (systems/port): פין הגרירה, מטרים ביחס למרכז הרכב, חזית ‎-Z. גב הקבינה ב-z ‎-0.9 (2.45 מ' לפני הפין),
+  // וכל מה שמאחוריו נמוך מ-hitch.y (הארובה והכבלים — צמודים לגב הקבינה, עד z ‎-0.5)
+  semi: {
+    q: 'VH-TR-03', name: 'ראש תורן', cat: 'heavy', kind: 'truck', seats: 2, mass: 8500, power: 340, vmax: 31, drive: 'rwd', mu: 0.98, gears: 8, colors: [P.blue, P.red, P.pearl, P.seagreen, P.graphite], tandem: 1.35, hitch: { y: 1.2, z: 1.55 }, com: 1.05,
+    d: { L: 6.3, W: 2.5, H: 3.75, wb: 3.575, of: 1.35, hood: 0.16, ws: 0.32, roof: 1.67, rw: 0.02, trunk: 4.13, nose: 1.42, belt: 1.58, tail: 1.4, gc: 0.3, wd: 1, cabH: 2.76, cabWin: 1.4 },
+    ds: { zf: 0.07, pf: 4.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'rect', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.03, rim: 'truck', feat: ['tractor'], lamp: { gy1: 1.25, gw: 0.66 }, cab: { visor: true, roof: CAB_HIGH, sleeper: ['#23272c', '#c9ced3'] } },
+  },
+  tanker: {
+    q: 'VH-TR-04', name: 'מכלית דלק', cat: 'heavy', kind: 'truck', seats: 2, mass: 13000, power: 300, vmax: 28, drive: 'rwd', mu: 0.96, gears: 8, colors: [P.pearl, P.blue, P.orange], tandem: 1.32, com: 1.2,
+    d: { L: 9.2, W: 2.5, H: 3.3, wb: 5.9, of: 1.25, hood: 0.17, ws: 0.31, roof: 1.37, rw: 0.02, trunk: 7.33, nose: 1.37, belt: 1.53, tail: 1.37, gc: 0.27, wd: 0.95, cabH: 2.68, cabWin: 1.47 },
+    ds: { zf: 0.07, pf: 4.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'rect', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.03, rim: 'truck', feat: ['tanker'], cab: { visor: true, roof: CAB_LOW } },
+  },
+  carrier: {
+    q: 'VH-TR-05', name: 'מוביל רכבים', cat: 'heavy', kind: 'truck', seats: 2, mass: 14000, power: 300, vmax: 27.5, drive: 'rwd', mu: 0.96, gears: 8, colors: [P.red, P.blue, P.pearl, P.yellow], tandem: 1.1, com: 1.2,
+    d: { L: 10.2, W: 2.5, H: 4.0, wb: 6.3, of: 1.2, hood: 0.17, ws: 0.31, roof: 1.27, rw: 0.02, trunk: 8.43, nose: 1.32, belt: 1.47, tail: 1.32, gc: 0.24, wd: 0.84, cabH: 2.42, cabWin: 1.4 },
+    ds: { zf: 0.07, pf: 4.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'rect', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.03, rim: 'truck', feat: ['carrier', 'cars'], cab: {} },
+  },
   // ---- שירות ----
   taximpv: {
     q: 'VS-TX-02', name: 'מונית מיניוואן', cat: 'service', kind: 'car', seats: 7, mass: 1750, power: 140, vmax: 50, drive: 'fwd', mu: 1.06, gears: 6, colors: [P.yellow], livery: 'taxi',
@@ -474,6 +504,12 @@ const X3 = {
     d: { L: 4.77, W: 1.92, H: 1.35, wb: 2.873, of: 0.922, hood: 1.548, ws: 0.7, roof: 1.145, rw: 0.445, trunk: 0.933, nose: 0.765, belt: 1.035, tail: 1.069, gc: 0.13, wd: 0.73 },
     ds: { zf: 0.17, pf: 2.6, zr: 0.1, pr: 3.2, fl: 1.2, hl: 'slim', gr: 'big', tl: 'line', doors: 2, tumble: 0.2, rim: 'multi', feat: ['openTop', 'quad', 'chromeLine'] }, tyre: 0.27,
   },
+  // מונית 1 (סיפור הצד "הרכב באסם"): מונית משנות השמונים — פנסים עגולים, פגושי כרום, גג לבן; איטית. השלט והמונה — sidestories/act_barn.js
+  oldtaxi: {
+    q: 'VS-TX-02', name: 'מונית 1', cat: 'service', kind: 'car', seats: 5, mass: 1400, power: 74, vmax: 21, drive: 'rwd', mu: 1.02, gears: 4, colors: ['#E9A91C'], livery: 'taxi',
+    d: { L: 4.62, W: 1.76, H: 1.47, wb: 2.74, of: 0.86, hood: 1.36, ws: 0.5, roof: 1.42, rw: 0.4, trunk: 0.94, nose: 0.82, belt: 0.98, tail: 0.98, gc: 0.17, wd: 0.66 },
+    ds: { zf: 0.06, pf: 4.5, zr: 0.05, pr: 5, fl: 0.6, hl: 'round', gr: 'ribs', tl: 'vert', doors: 4, tumble: 0.12, rim: 'steel', feat: ['chromeBumpers', 'whiteRoof'], lamp: { hc: [0.62], hr: 0.1, hy: 0.7 } },
+  },
   jogger: {
     q: 'VH-MV-04', name: 'סטיישן 7 מקומות', cat: 'mpv', kind: 'car', seats: 7, mass: 1250, power: 81, vmax: 50, drive: 'fwd', mu: 1.06, gears: 6, colors: [P.orange, P.graphite, P.pearl, P.silver, P.blue],
     d: { L: 4.55, W: 1.78, H: 1.63, wb: 2.901, of: 0.739, hood: 0.948, ws: 0.853, roof: 2.18, rw: 0.209, trunk: 0.36, nose: 0.895, belt: 1.073, tail: 1.054, gc: 0.2, wd: 0.66 },
@@ -487,6 +523,7 @@ Object.assign(T, X, W2, X3, luxTypes(P)); // luxTypes — דגמי היוקרה 
 {
   const Y = '#F5B700', noF = (d, ...x) => ({ ...d, feat: (d.feat || []).filter((f) => !x.includes(f)) });
   // base — דגם המקור (לבדיקות "איזה סוג זה" בתא הנהג, במושב ובפיזיקה)
+  T.carrier_empty = { ...T.carrier, base: 'carrier', q: 'VH-TR-06', name: 'מוביל רכבים ריק', mass: 9500, d: { ...T.carrier.d, H: 2.95 }, ds: { ...T.carrier.ds, feat: ['carrier'] } }; // בלי המכוניות: אותה גאומטריה חוץ מהן
   const mk = (base, q, name, cat, x = {}) => ({ ...T[base], base, q, name, cat, colors: [Y], livery: 'turbo', ...x });
   Object.assign(T, {
     turbo_truck: mk('truck', 'TB-TR-01', 'משאית טורבו', 'heavy'),
@@ -504,6 +541,10 @@ Object.assign(T, X, W2, X3, luxTypes(P)); // luxTypes — דגמי היוקרה 
     turbo_citybus: mk('bus', 'TB-BS-01', 'אוטובוס עירוני טורבו', 'work', { ds: { ...T.bus.ds, feat: [...T.bus.ds.feat, 'blackPillars'] } }),
     turbo_ambulance: mk('ambulance', 'TB-AM-01', 'אמבולנס טורבו', 'service'),
     turbo_taxi: mk('taxi', 'TB-TX-01', 'מונית טורבו', 'service'),
+    semi_turbo: mk('semi', 'TB-TR-03', 'ראש תורן טורבו', 'heavy'),
+    conttruck_turbo: mk('conttruck', 'TB-TR-02', 'משאית מכולות טורבו', 'heavy'),
+    tanker_turbo: mk('tanker', 'TB-TR-04', 'מכלית דלק טורבו', 'heavy'),
+    carrier_turbo: mk('carrier', 'TB-TR-05', 'מוביל רכבים טורבו', 'heavy'),
   });
 }
 export const FLEET = Object.keys(T).filter((k) => T[k].livery === 'turbo');
@@ -556,7 +597,7 @@ export const LAMP = {
   N('boat_y60', 'Y-60', 'SH-YT-03', 'אדמירל 60', 'yacht', 18, 4.9, 1.95, 1.2, 26000, 1350, 24, 12, '#f6f8fa', '#24497a', '#c9a77a', null, [0.55, -0.75, 3.84], { mast: [-3.6, 0, 7.41], side: [4.0, 2.25, 2.68], stern: [-8.92, 1.4, 2.27] });
 }
 
-export const ALIAS = { van: 'minivan', hatchback: 'hatch', sports: 'sport', fire: 'firetruck', boat: 'motorboat', fishing: 'fishboat', oldtruck: 'oldpickup',
+export const ALIAS = { van: 'minivan', hatchback: 'hatch', sports: 'sport', fire: 'firetruck', boat: 'motorboat', fishing: 'fishboat', oldtruck: 'oldpickup', truck_turbo: 'turbo_truck', tractor: 'semi',
   // תפקידי הסיפור (missions): הטנדר של זאב, הגרר, מכונית המרוץ, סירת המנוע, הקופה של שוקי
   pickup_old: 'oldpickup', tow_truck: 'tow', race_car: 'wedge', boat_motor: 'motorboat', shuki_coupe: 'sport' };
 for (const k of Object.keys(LAMP)) if (T[k] && T[k].ds) T[k].ds.lamp = LAMP[k];
@@ -585,7 +626,8 @@ export const FISHING_BOATS = ['seagull', 'albatross', 'schoolboat']; // להשכ
 export const BOATS = Object.keys(T).filter((k) => T[k].kind === 'boat' && !FISHING_BOATS.includes(k)); // 3 של הסיפור ו-12 של חנות הסירות (r5-boats)
 
 export function resolveType(type) {
-  if (T[type]) return type;
+  if (T[type] || AIR[type]) return type;
+  if (AIR_ALIAS[type]) return AIR_ALIAS[type];
   if (ALIAS[type]) return ALIAS[type];
   if (typeof type === 'string' && SIZED.test(type) && T[baseOf(type)] && T[baseOf(type)].kind === 'boat') return type;
   return null;
@@ -629,7 +671,7 @@ export function mkInfo(type) {
   const id = resolveType(type);
   if (!id) return null;
   if (cache.has(id)) return cache.get(id);
-  const t = T[id] || sized(id);
+  const t = T[id] || AIR[id] || sized(id); // sized — סירה חונה במידה משלה; AIR — כלי טיס (r5-fly, air/types.js): דגם לכל דבר, אבל לא ב-TYPES
   shapeKeys();
   const info = {};
   for (const key of KEYS) info[key] = key === 'id' ? id : t[key];
@@ -638,7 +680,10 @@ export function mkInfo(type) {
   info.zF = undefined; info.zR = undefined; info.track = undefined;
   info.taxiSign = !!(t.ds && Array.isArray(t.ds.feat) && t.ds.feat.includes('taxiSign'));
   info.sc = t.sc || null; // [רוחב, גובה, אורך] — המתיחה של הגאומטריה (sizedBoat)
-  if (t.kind === 'boat') {
+  if (t.kind === 'air') {
+    info.len = t.a.L; info.w = t.a.W; info.h = t.a.H; info.wb = t.a.L * 0.3; info.r = 0.2; info.tw = 0.15;
+    info.a = t.a; info.air = t.air; info.climb = t.climb; info.sink = t.sink; info.ds = { feat: [] }; info.d = { L: t.a.L, W: t.a.W, H: t.a.H, gc: 0.5, hood: 1, ws: 0.5, nose: 1, belt: 1, tail: 1 };
+  } else if (t.kind === 'boat') {
     info.len = t.b.L; info.w = t.b.B; info.h = (t.b.fb + 1.2); info.wb = t.b.L * 0.6;
   } else {
     const d = t.d;

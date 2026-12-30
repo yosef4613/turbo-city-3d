@@ -114,7 +114,7 @@ export async function buildStorey(B, S, signs, pause) {
   for (const D of S.doors) { G.room('#' + D.rooms.join('|')); /* המשקוף נראה משני הצדדים */ doorFrame(D, S, G, K); }
   // מאחורי דלת החוצה: רצפת כניסה והעיר (השיידר של החלון), כדי שלא רואים "כלום" כשהיא נפתחת
   for (const D of S.doors) if (D.rooms.length === 1 && D.kind !== 'window') {
-    const R = S.byId.get(D.rooms[0]), mid = D.axis === 'x' ? R.z0 + R.z1 < 2 * D.z : R.x0 + R.x1 < 2 * D.x, s = mid ? 1 : -1, ox = D.axis === 'x' ? 0 : s, oz = D.axis === 'x' ? s : 0; D.out = [ox, oz];
+    const R = S.byId.get(D.rooms[0]), mid = D.axis === 'x' ? R.z0 + R.z1 < 2 * D.z : R.x0 + R.x1 < 2 * D.x, s = mid ? 1 : -1, ox = D.axis === 'x' ? 0 : s, oz = D.axis === 'x' ? s : 0; D.out = [ox, oz]; if (D.porch === false) continue; // מעבר לדלת רואים את העולם עצמו (אונייה)
     G.room(R.id); G.at(D.x, D.z, Math.atan2(-ox, oz), 0); // ‎+z המקומי = החוצה
     G.flat(-D.w / 2 - 0.4, 0, D.w / 2 + 0.4, 2.2, -0.01, m('concrete', '#a9aba6'), true); G.plane(0, -0.6, 2.2, D.w + 9, D.h + 3, WIN); for (const q of [-1, 1]) { const x = q * (D.w / 2 + 0.4); G.quad(q < 0 ? [x, -0.02, 2.2] : [x, -0.02, 0], q < 0 ? [x, -0.02, 0] : [x, -0.02, 2.2], q < 0 ? [x, D.h + 0.4, 0] : [x, D.h + 0.4, 2.2], q < 0 ? [x, D.h + 0.4, 2.2] : [x, D.h + 0.4, 0], [-q, 0, 0], m('concrete', '#c9c4b8'), [[0, 0], [2.2, 0], [2.2, D.h], [0, D.h]], 0.9); }
     G.quad([-D.w / 2 - 0.4, D.h + 0.35, 0], [D.w / 2 + 0.4, D.h + 0.35, 0], [D.w / 2 + 0.4, D.h + 0.35, 2.2], [-D.w / 2 - 0.4, D.h + 0.35, 2.2], [0, -1, 0], m('flat', '#e9e6de'), [[0, 0], [D.w, 0], [D.w, 2], [0, 2]], 0.9); G.at(0, 0, 0, 0);
@@ -139,7 +139,7 @@ function shell(R, S, G, glass, col) {
   const h = R.h, x0 = R.x0, x1 = R.x1, z0 = R.z0, z1 = R.z1;
   // רצפה ותקרה (עם חורים למדרגות)
   const holes = R.floorHole ? [R.floorHole] : [], ch = R.ceilHole ? [R.ceilHole] : [];
-  for (const [a, b, c, d] of cutRect([x0, z0, x1, z1], holes)) G.flat(a, b, c, d, 0, R.floor, true);
+  for (const [a, b, c, d] of cutRect([x0, z0, x1, z1], holes)) if (R.floor) G.flat(a, b, c, d, 0, R.floor, true);
   if (R.ceil) for (const [a, b, c, d] of cutRect([x0, z0, x1, z1], ch)) G.flat(a, b, c, d, h, R.ceil, false, 0.96);
   if (R.rugAt) for (const q of [].concat(R.rugAt)) G.flat(q.r[0], q.r[1], q.r[2], q.r[3], 0.012, q.m || m('rug', '#ffffff'), true);
   // המנורות
@@ -177,7 +177,7 @@ function shell(R, S, G, glass, col) {
       if (c.a > u) { solid(u, c.a, 0, h); addSeg(col, ox, oz, sd, u, c.a, S); }
       if (c.y1 < h) solid(c.a, c.b, c.y1, h);
       if (c.y0 > 0) { solid(c.a, c.b, 0, c.y0); addSeg(col, ox, oz, sd, c.a, c.b, S); }
-      if (c.win) { windowPane(G, R, sd, ox, oz, c, h); (S.wins || (S.wins = [])).push({ x: ox + sd.u[0] * (c.a + c.b) / 2 + sd.nrm[0] * -0.03, z: oz + sd.u[1] * (c.a + c.b) / 2 + sd.nrm[1] * -0.03, y: c.y0, w: c.b - c.a, h: c.y1 - c.y0, out: [-sd.nrm[0], -sd.nrm[1]] }); }
+      if (c.win) { windowPane(G, R, sd, ox, oz, c, h); (S.wins || (S.wins = [])).push({ x: ox + sd.u[0] * (c.a + c.b) / 2 + sd.nrm[0] * -0.03, z: oz + sd.u[1] * (c.a + c.b) / 2 + sd.nrm[1] * -0.03, y: c.y0, w: c.b - c.a, h: c.y1 - c.y0, out: [-sd.nrm[0], -sd.nrm[1]], room: R.id }); }
       if (c.glass && !c.other) glassPane(G, glass, R, sd, ox, oz, c, col, S);
       u = Math.max(u, c.b);
     }
@@ -231,7 +231,37 @@ function doorFrame(D, S, G, K) {
   if (D.sign) { for (const s of [1, -1]) { const nx = D.axis === 'x' ? 0 : s, nz = D.axis === 'x' ? s : 0; K.signs.add({ text: D.sign, storey: S.i, x: D.x + nx * 0.13, z: D.z + nz * 0.13, y: h + 0.1, w: Math.min(1.9, 0.3 + String(D.sign).length * 0.12), h: 0.24, yaw: Math.atan2(nx, -nz), bg: D.signBg || '#1f3f6b', fg: '#ffffff', room: D.rooms[0] }); } }
 }
 // גרם מדרגות ישר: q = {r: [x0,z0,x1,z1], dir: 'n'|'s'|'w'|'e' (לאן עולים), y1 — גובה העלייה, room}
+// גרם מעוגל: arc = {x, z, r0, r1, a0, a1} — מרכז, רדיוסים, וזוויות מהתחתית לראש (כמו yaw: 0 = ‎-z, ‏PI/2 = ‎+x); land — כמה רדיאנים של משטח ישר בראש
+function arcStairs(q, S, G, col) {
+  G.room(q.room || S.rooms[0].id); G.at(0, 0, 0, 0);
+  const A = q.arc, H = q.rise, n = Math.round(H / 0.172), da = (A.a1 - A.a0) / n, dir = Math.sign(da), P = (a, r) => [A.x + Math.sin(a) * r, A.z - Math.cos(a) * r];
+  const M = { step: m('marble', '#f1ebdf'), rise: m('marble', '#d9cdb6'), run: m('carpet', '#1d3f6e'), side: m('veneer', '#7a4a2a', { gloss: 0.5 }), rail: m('metal', '#d9b25a', { gloss: 0.9 }), ...q.m }, face = (a, b, c, d, nn, mt, uv, ao = 1) => (dir > 0 ? G.quad(a, b, c, d, nn, mt, uv, ao) : G.quad(b, a, d, c, nn, mt, [uv[1], uv[0], uv[3], uv[2]], ao));
+  const at3 = (a, r, y) => { const p = P(a, r); return [p[0], y, p[1]]; }, sub = 2;
+  for (let i = 0; i < n; i++) {
+    const a = A.a0 + da * i, b = a + da, y0 = (H * i) / n, y1 = (H * (i + 1)) / n, w = A.r1 - A.r0, t = [-Math.cos(a) * dir, 0, -Math.sin(a) * dir];
+    face(at3(a, A.r1, y0), at3(a, A.r0, y0), at3(a, A.r0, y1), at3(a, A.r1, y1), t, M.rise, [[0, 0], [w, 0], [w, 0.17], [0, 0.17]]);
+    const rows = [[A.r0, A.r0 + w * 0.18, M.step, 0], [A.r0 + w * 0.18, A.r1 - w * 0.18, M.run, 0.008], [A.r1 - w * 0.18, A.r1, M.step, 0]];
+    face(at3(a, A.r1 - w * 0.18, y0 + 0.004), at3(a, A.r0 + w * 0.18, y0 + 0.004), at3(a, A.r0 + w * 0.18, y1 + 0.008), at3(a, A.r1 - w * 0.18, y1 + 0.008), t, M.run, [[0, 0], [w, 0], [w, 0.17], [0, 0.17]]);
+    for (const [r0, r1, mt, e] of rows) face(at3(a - da * 0.05, r1, y1 + e), at3(a - da * 0.05, r0, y1 + e), at3(b, r0, y1 + e), at3(b, r1, y1 + e), [0, 1, 0], mt, [[r1, 0], [r0, 0], [r0, 0.4], [r1, 0.4]]);
+    // הצדדים והבטן: לוח עץ שמטפס עם המדרגות
+    for (let k = 0; k < sub; k++) {
+      const u = a + (da * k) / sub, v = a + (da * (k + 1)) / sub, yu = y0 + (H / n) * (k / sub), yv = y0 + (H / n) * ((k + 1) / sub), lo = 0.34;
+      for (const [r, s] of [[A.r1 + 0.03, 1], [A.r0 - 0.03, -1]]) { const nn = [Math.sin(u) * s, 0, -Math.cos(u) * s], q4 = [at3(u, r, Math.max(0, yu - lo)), at3(v, r, Math.max(0, yv - lo)), at3(v, r, yv + 0.24), at3(u, r, yu + 0.24)], L = Math.abs(da / sub) * r, uv = [[0, 0], [L, 0], [L, 0.55], [0, 0.55]]; if (s * dir > 0) G.quad(q4[1], q4[0], q4[3], q4[2], nn, M.side, uv, 0.95); else G.quad(q4[0], q4[1], q4[2], q4[3], nn, M.side, uv, 0.95); }
+      if (yu > lo) { const y = yu - lo, z = yv - lo; face(at3(u, A.r0, y), at3(u, A.r1, y), at3(v, A.r1, z), at3(v, A.r0, z), [0, -1, 0], m('plaster', '#f6efe0'), [[0, 0], [w, 0], [w, 0.4], [0, 0.4]], 0.85); }
+    }
+  }
+  const e = A.a1 + dir * (A.land || 0), Y = (a) => Math.min(H, (H * (a - A.a0)) / (A.a1 - A.a0)); // המשטח שבראש
+  if (A.land) for (let k = 0; k < 2; k++) { const a = A.a1 + (dir * A.land * k) / 2, b = A.a1 + (dir * A.land * (k + 1)) / 2; face(at3(a, A.r1, H), at3(a, A.r0, H), at3(b, A.r0, H), at3(b, A.r1, H), [0, 1, 0], M.step, [[0, 0], [2, 0], [2, 0.4], [0, 0.4]]); face(at3(a, A.r0, H - 0.34), at3(a, A.r1, H - 0.34), at3(b, A.r1, H - 0.34), at3(b, A.r0, H - 0.34), [0, -1, 0], m('plaster', '#f6efe0'), [[0, 0], [2, 0], [2, 0.4], [0, 0.4]], 0.85); }
+  const N = Math.max(10, Math.ceil(Math.abs(e - A.a0) / 0.13));
+  for (const r of [A.r0 + 0.03, A.r1 - 0.03]) for (let i = 0; i < N; i++) {
+    const a = A.a0 + ((e - A.a0) * i) / N, b = A.a0 + ((e - A.a0) * (i + 1)) / N, p = P(a, r), v = P(b, r), ya = Y(a), yb = Y(b), up = i === 0 ? 0 : 0.1;
+    G.rod([p[0], ya + 1.0 + up, p[1]], [v[0], yb + 1.1, v[1]], 0.036, m('veneer', '#6b3f22', { gloss: 0.6 }), 7); G.rod([p[0], ya + 0.3, p[1]], [v[0], yb + 0.3, v[1]], 0.014, M.rail, 5); G.rod([p[0], ya + 0.92, p[1]], [v[0], yb + 0.98, v[1]], 0.01, M.rail, 4);
+    G.rod([p[0], ya, p[1]], [p[0], ya + 1.05, p[1]], i ? 0.013 : 0.05, M.rail, i ? 5 : 10); const c = [(p[0] + v[0]) / 2, (p[1] + v[1]) / 2], yc = (ya + yb) / 2; G.rod([c[0], yc + 0.3, c[1]], [c[0], yc + 0.95, c[1]], 0.009, M.rail, 4); if (!i) G.ball(p[0], 1.16, p[1], 0.085, 0.085, 0.085, M.rail, 12, 8);
+    col.segs.push([p[0], p[1], v[0], v[1], 0.03, q]); // מעקה: חוסם רק כשעומדים בגובה המדרגות (kit_walk.js)
+  }
+}
 function stairs(q, S, G, col) {
+  if (q.arc) { arcStairs(q, S, G, col); return; }
   G.room(q.room || S.rooms[0].id); G.at(0, 0, 0, 0);
   const [x0, z0, x1, z1] = q.r, H = q.rise, along = q.dir === 'n' || q.dir === 's' ? z1 - z0 : x1 - x0, n = Math.round(H / 0.175), run = along / n, st = m('concrete', '#c9c6be'), ed = m('flat', '#39424c'), rl = m('metal', '#c4ccd2', { gloss: 0.6 });
   for (let i = 0; i < n; i++) {
@@ -257,6 +287,8 @@ function createKit(B, S, G, glass, col, signs) {
     wall(side, u, out = 0) { const sd = SIDE[side], [ox, oz] = sd.o(K.R), q = T2 + out, L = sd.len(K.R); if (u < 0) u += L; return { x: ox + sd.u[0] * u + sd.nrm[0] * q, z: oz + sd.u[1] * u + sd.nrm[1] * q, yaw: Math.atan2(sd.nrm[0], -sd.nrm[1]), len: L }; },
     /** התנגשות + צל מגע לרהיט: מידות w×d סביב (x,z) בכיוון yaw; h — גובה (גבוה מ-1.5 מ' חוסם גם את המצלמה) */
     solid(x, z, w, d, yaw = 0, h = 1, o = {}) { if (!o.noCol) col.boxes.push({ x, z, hw: w / 2, hd: d / 2, c: Math.cos(yaw), s: Math.sin(yaw), top: h }); if (!o.noShadow) S.shadows.push({ x, z, w, d, yaw, a: o.a }); },
+    /** קו שעוצר (מעקה, שפה של חלל): t — חצי עובי; דק מ-0.05 לא עוצר את המצלמה */
+    seg(x0, z0, x1, z1, t = 0.03) { col.segs.push([x0, z0, x1, z1, t]); },
     shadow(x, z, w, d, yaw = 0, a = 0.5) { S.shadows.push({ x, z, w, d, yaw, a }); },
     /** שלט / פוסטר: מרכז (x,z), תחתית y, גודל, כיוון הפנים yaw. text או draw(g, w, h) */
     sign(o) { signs.add({ storey: S.i, room: K.room, ...o }); },

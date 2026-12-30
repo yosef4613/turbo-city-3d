@@ -4,6 +4,7 @@
 // low (סבב 4): כל הצמחייה הקרובה (עצים מכל הסוגים, שיחים, קנים) — InstancedMesh אחד ב"שליפת קודקודים" (ראו pull),
 // כך שבראשי: קריאה אחת לקרובים + אחת ל-billboard; בצל: קריאה אחת. רשת ריקה (count = 0) — מוסתרת (בלי קריאה ריקה).
 import { NORTH, inNorth, northRoad } from '../../shared/north.js';
+import { flightView as FV } from '../../shared/flight_view.js';
 import * as THREE from 'three';
 import { SEASON_U, SEASON_DECL, SNOW_GLSL, LOOK } from '../../shared/season.js'; // r8-seasons
 import { heightAt, isWater } from '../../shared/terrain.js';
@@ -860,8 +861,9 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     const pending = stats.pendingShrub + stats.pendingGrass > 0;
     aimNext[3] = -2;
     const turned = aim(view);
+    // r5-fly: בטיסה מהירה 6 מ' הם עשירית שנייה — ממיינים את 11 אלף העצים מחדש כל 6–26 מ' לפי הגובה (ברחוב: 6)
     const sea = paintTrees(); if (sea) paintKinds();
-    if (moved < 6 && qk === lastQ && !pending && !turned && !sea) return false;
+    if (moved < 6 + 20 * FV.k && qk === lastQ && !pending && !turned && !sea) return false;
     if (turned) { yaw = aimNext[0]; vx = aimNext[1]; vz = aimNext[2]; cosH = aimNext[3]; }
     lastQ = qk;
     last.set(cx, cy, cz);
@@ -889,15 +891,16 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     // שיחים ותפאורה טבעית — בלוקים של 128 מ'
     const ground = heightAt(cx, cz);
     const above = cy - Math.max(0, ground);
-    const hi = Math.min(200, Math.max(0, above) * 0.6);
+    // r5-fly: מכלי טיס הטווח לא גדל עם הגובה (הוא נועד לתצפית עומדת), ומעל הטווח עצמו לא בונים בלוקי שיחים בכלל
+    const hi = Math.min(200, Math.max(0, above) * 0.6) * (1 - FV.k), under = FV.k >= 1 && above > Math.max(Q.shrubR, Q.decorR);
     const sR = Q.shrubR + hi, dR = Q.decorR + hi, bR = Math.max(sR, dR);
     uniforms.uFade.value.y = Math.min(sR, dR);
     bushL.length = 0; decorL.length = 0;
     const tEnd = boosting && !sync ? performance.now() + BOOST_MS : 0;
-    let budget = sync || boosting ? 1e9 : 2;
+    let budget = sync || boosting ? 1e9 : FV.fast ? 1 : 2;
     let pendS = 0;
     const b0 = Math.floor((cx - bR) / SB), b1 = Math.floor((cx + bR) / SB), c0 = Math.floor((cz - bR) / SB), c1 = Math.floor((cz + bR) / SB);
-    for (let bz = c0; bz <= c1; bz++) for (let bx = b0; bx <= b1; bx++) {
+    if (!under) for (let bz = c0; bz <= c1; bz++) for (let bx = b0; bx <= b1; bx++) {
       if (bx < 0 || bx * SB >= MAP || bz * SB >= MAP || (bz < 0 && !northBlock(bx * SB, bz * SB, SB))) continue;
       const key = bx * 1000 + bz;
       let a = shrubBlocks.get(key), d = decorBlocks.get(key);

@@ -37,7 +37,7 @@ export function createComms(env) {
   let nextGroup = 1;
 
   const charName = (id) => {
-    const c = env.chars.get(id);
+    const c = env.chars.get(id) || env.chars.get(String(id || '').split('_')[0]); // alon_home — אלון בלי המדים
     return c ? c.short || c.name || id : id || '';
   };
 
@@ -147,6 +147,9 @@ export function createComms(env) {
     const name = line.name || charName(who), shown = line.name || who;
     if (line.name && line.id) { const U = env.api('ui'); if (U && typeof U.lineName === 'function') U.lineName(line.id, line.name); }
     const from = (g.travel && g.travel.from && g.travel.from.line === line && g.travel.from.at) || 0; // המשך של שורה שנקטעה
+    // שיחה שיוסף פותח: כרטיס השיחה מראה עם מי הוא מדבר, ולא "לקוח"
+    if (kind === 'call' && !g.started) { const o = who !== 'yosef' ? line : g.rest.find((l) => l.char && l.char !== 'yosef'), U = env.api('ui'); if (o && U && typeof U.callWith === 'function') U.callWith(o.char, o.name || charName(o.char), who === 'yosef'); }
+    if (kind === 'call') { const U = env.api('ui'); if (U && typeof U.callSource === 'function') U.callSource(/בקשר/.test(line.note || '') ? 'בקשר' : ''); }
     const silentLine = mute(line, g);
     const sec = Math.max(0.3, lineTime(line, kind) - from);
     const cont = g.started; // לא השורה הראשונה של הקבוצה
@@ -163,7 +166,7 @@ export function createComms(env) {
       // שורת סיפור שעוד לא הוקלטה: כתובית לזמן קריאה. בשיחת טלפון — גם כרטיס השיחה
       const ms = Math.round(left * 1000);
       env.api('ui').subtitle(shown, line.text, ms);
-      if (kind === 'call') env.api('ui').phoneMessage(shown, line.text, { app: 'call', lineId: line.id, ms, name });
+      if (kind === 'call') env.api('ui').phoneMessage(shown, line.text, { app: 'call', lineId: line.id, ms, name, ring: false });
       if (kind === 'radio') env.api('audio').ticker(name + ': ' + line.text);
     } else {
       const opts = { lineId: line.id, kind, note: line.note || null, hold: env.fast ? 0 : holdAfter(g, line, sec) };

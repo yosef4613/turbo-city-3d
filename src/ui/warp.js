@@ -29,6 +29,8 @@ const PIN = [
   ['funpark', 'פארק הטיילת — רכבת ההרים והגלגל'],
   ['beach_wheel', 'גלגל הטיילת'],
   ['sail_hotel', 'מלון המפרש'],
+  ['boat_shop', 'חנות הסירות'], // r5-boats
+  ['cruise_terminal', 'מסוף הנוסעים'], // r6-cruise
   ['garage_turbo', 'מוסך טורבו'],
   ['car_dealer', 'סוכנות הרכב'],
   ['turbo_branch', 'טורבו — תחנת החילוץ'],

@@ -450,7 +450,7 @@ const posts = {
       } else if (st.path && !st.pointed && st.phase !== 'end') { st.pointed = st.t; N.wave('nahum', false); N.lookAt('nahum', 907, PIER.deck + 0.8, PIER.postZ); N.point('nahum', true); }
       if (st.pointed && st.t - st.pointed > 4 && !st.unpoint) { st.unpoint = true; N.point('nahum', false); N.lookAt('nahum', p.x, PIER.deck + 1.5, p.z); }
     }
-    if (st.phase === 'walk') { if (p.x < 931 && Math.abs(p.z - 1185) < 4) { st.phase = 'mini_posts'; M.dirty = true; } return null; }
+    if (st.phase === 'walk') { if (p.x < 931 && Math.abs(p.z - 1185) < 4 && p.y > PIER.deck - 0.9) { st.phase = 'mini_posts'; M.dirty = true; } return null; }
     if (st.phase === 'mini_posts') {
       const near = posts.near(st, E) * 100 + posts.near(st, E, true);
       if (near !== st.nearI) { st.nearI = near; M.dirty = true; }
@@ -482,6 +482,7 @@ const posts = {
     if (st.phase === 'end') return st.seq.tick(dt) ? 'done' : null;
     return null;
   },
+  wet(st, E) { const p = E.pos(); return (st.phase === 'walk' || st.phase === 'mini_posts') && p.x < 938 && Math.abs(p.z - 1185) < 10 && p.y < PIER.deck - 0.9; },
   showIron(st, E, on) { const c = REAL.rt(E); if (on) REAL.setMark(c, postX(PIER.ironIndex), PIER.postZ, 1.2, true, PIER.deck); else REAL.setMark(c, null); },
   // עמוד שכבר נבדק לא מבקש "F" שוב (all — כולל כאלה)
   near(st, E, all) { const p = E.pos(); let b = -1, bd = 2.2; PIER.posts.forEach((x, i) => { const d = Math.hypot(p.x - x, p.z - PIER.postZ); if (d < bd && (all || !st.tried[i])) { bd = d; b = i; } }); return b; },
@@ -532,6 +533,8 @@ const posts = {
   // הסמן מתקדם לנקודה הבאה כבר כשנכנסים לעיגול שלו — לא עומדים על סמן שלא זז
   target(M, s, st, E) {
     const p = E.pos();
+    // במים, מתחת לשפת המזח: המזח הוא היעד, וההוראה אומרת לעלות אליו
+    if (posts.wet(st, E)) return { x: 927, z: 1185, radius: 2, label: 'לעלות למזח' };
     // אחרי הרמז (שני עמודים או 40 שניות) — סמן גם במפה, על עמוד הברזל
     if (st.phase === 'mini_posts' && st.lvl && p.x <= 940 && Math.abs(p.z - 1185) <= 8) return posts.near(st, E) === PIER.ironIndex ? null : { x: postX(PIER.ironIndex), z: PIER.postZ + 1, radius: 1, label: 'עמוד הברזל' };
     if (!(st.phase === 'walk' || (st.phase === 'mini_posts' && (p.x > 940 || Math.abs(p.z - 1185) > 8)))) return null;
@@ -541,6 +544,7 @@ const posts = {
     return { x: way[i][0], z: way[i][1], radius: 3.5, label: 'המזח הישן' };
   },
   objective(M, s, st, E) {
+    if (posts.wet(st, E)) return 'אתה במים — לך ישר אל המזח, ויוסף יעלה עליו';
     if (st.phase === 'walk') return 'לך אחרי נחום אל המזח הישן';
     if (st.phase === 'mini_posts') return posts.near(st, E) >= 0 ? F() + 'בדוק את העמוד' : posts.near(st, E, true) >= 0 ? 'זה עץ — נסה עמוד אחר' : st.lvl ? 'גש לעמוד שנחום מצביע עליו' : 'גש לכל עמוד במזח ובדוק אותו (F)';
     return st.phase === 'mini_scrub' ? F() + 'החזק ושפשף את החלודה' : 'שבע, שלוש, אחת־עשרה';

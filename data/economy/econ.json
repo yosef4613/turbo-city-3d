@@ -982,7 +982,19 @@
     "title": "טורבו סיטי שלך",
     "bonus": 15000
    }
-  ]
+  ],
+  "firstNeed": {
+   "unlock": "garage",
+   "text": "קודם תכיר את העיר — קונים אחרי משימה 2"
+  },
+  "openXp": {
+   "note": "נכס נפתח לפי הפרק בסיפור או לפי ה-XP הכולל של העבודות, מה שבא קודם. 5000 = קצת מעבר לדרגה 5 (4000), כך שמי שרק עובד מגיע לנכס העשירי אחרי כ-4.5 שעות (pace.mjs). נכסים עם story ב-assets.js — רק לפי הסיפור.",
+   "2": 5000,
+   "3": 6000,
+   "4": 7500,
+   "5": 9500,
+   "6": 12000
+  }
  },
  "jobs": {
   "note": "השכר = rate (₪ לדקה, ECON_PRO) × 0.7 × הזמן המרבי (בדקות; time.base + time.perMeter × מרחק — מ-data/story/side.json) × מקום × סביבה × דרגה, ועוד בונוס. מעוגל ל-10. XP = השכר × 0.1.",
@@ -1085,6 +1097,135 @@
      "label": "בלי שריטה ליד המטוס"
     },
     "storm": 0.25
+   },
+   "air": {
+    "name": "עבודות אוויר",
+    "rate": 260,
+    "unlock": "jobs:air",
+    "time": {
+     "base": 90,
+     "perMeter": 0.03
+    },
+    "bonus": {
+     "kind": "gentle",
+     "max": 0.25,
+     "label": "טיסה חלקה"
+    }
+   },
+   "port": {
+    "name": "נמל",
+    "rate": 240,
+    "unlock": "jobs:port",
+    "vehicle": "conttruck",
+    "time": {
+     "base": 330,
+     "perMeter": 0
+    },
+    "bonus": {
+     "kind": "gentle",
+     "max": 0.2,
+     "label": "בלי טעויות ובלי מכות"
+    },
+    "storm": 0.25
+   },
+   "courier": {
+    "name": "שליחויות",
+    "rate": 110,
+    "unlock": "jobs:courier",
+    "time": {
+     "base": 60,
+     "perMeter": 0.12
+    },
+    "bonus": {
+     "kind": "time",
+     "max": 0.4,
+     "label": "בונוס זמן"
+    }
+   },
+   "tours": {
+    "name": "סיורים ורב-תחנות",
+    "rate": 115,
+    "unlock": "jobs:tours",
+    "time": {
+     "base": 90,
+     "perMeter": 0.12
+    },
+    "bonus": {
+     "kind": "smooth",
+     "max": 0.4,
+     "label": "טיפ על נסיעה נעימה"
+    }
+   },
+   "cityworks": {
+    "name": "שירותי העירייה",
+    "rate": 120,
+    "unlock": "jobs:cityworks",
+    "time": {
+     "base": 120,
+     "perMeter": 0.12
+    },
+    "bonus": {
+     "kind": "gentle",
+     "max": 0.3,
+     "label": "עבודה נקייה"
+    },
+    "storm": 0.25
+   },
+   "warehouse": {
+    "name": "מחסן ומלגזה",
+    "rate": 210,
+    "unlock": "jobs:warehouse",
+    "time": {
+     "base": 120,
+     "perMeter": 0.1
+    },
+    "bonus": {
+     "kind": "gentle",
+     "max": 0.3,
+     "label": "משמרת בלי טעות"
+    }
+   },
+   "logistics": {
+    "name": "לוגיסטיקה",
+    "rate": 230,
+    "unlock": "jobs:logistics",
+    "time": {
+     "base": 90,
+     "perMeter": 0.1
+    },
+    "bonus": {
+     "kind": "gentle",
+     "max": 0.3,
+     "label": "מטען שלם"
+    }
+   },
+   "bus": {
+    "name": "נהג אוטובוס",
+    "rate": 235,
+    "unlock": "jobs:bus",
+    "time": {
+     "base": 60,
+     "perMeter": 0.1
+    },
+    "bonus": {
+     "kind": "smooth",
+     "max": 0.3,
+     "label": "נוסעים מרוצים"
+    }
+   },
+   "tower": {
+    "name": "מגדל הפיקוח",
+    "rate": 280,
+    "unlock": "jobs:tower",
+    "time": {
+     "base": 120,
+     "perMeter": 0.1
+    },
+    "bonus": {
+     "kind": "gentle",
+     "max": 0.3,
+     "label": "בלי תקלה"
+    }
    }
   },
   "alias": {
@@ -1374,7 +1515,7 @@
    {
     "key": "biz:apt_w12a",
     "kind": "business",
-    "name": "דירת 3 חדרים — שדרת המערב 12",
+    "name": "דירת 3 חדרים — טיילת הדקלים 12",
     "price": 480,
     "min": 29,
     "chapter": 2,
@@ -1383,7 +1524,7 @@
    {
     "key": "biz:apt_n6a",
     "kind": "business",
-    "name": "דירת 3 חדרים — רחוב השכונה 6",
+    "name": "דירת 3 חדרים — שדרות העצמאות 6",
     "price": 480,
     "min": 29,
     "chapter": 2,
@@ -1446,7 +1587,7 @@
    {
     "key": "biz:apt_s4a",
     "kind": "business",
-    "name": "דירת 4 חדרים — רחוב בית הספר 4",
+    "name": "דירת 4 חדרים — רחוב הגדה 4",
     "price": 600,
     "min": 34,
     "chapter": 2,
@@ -1637,7 +1778,7 @@
    {
     "key": "biz:apt_s4b",
     "kind": "business",
-    "name": "דירת גן — רחוב בית הספר 4",
+    "name": "דירת גן — רחוב הגדה 4",
     "price": 720,
     "min": 68,
     "chapter": 3,
@@ -1646,7 +1787,7 @@
    {
     "key": "biz:apt_n10a",
     "kind": "business",
-    "name": "דירה באגף הקצר — רחוב השכונה 10",
+    "name": "דירה באגף הקצר — שדרות הנביאים 10",
     "price": 540,
     "min": 68,
     "chapter": 3,
@@ -2033,7 +2174,7 @@
    {
     "key": "biz:apt_n10b",
     "kind": "business",
-    "name": "דירה באגף הארוך — רחוב השכונה 10",
+    "name": "דירה באגף הארוך — שדרות הנביאים 10",
     "price": 660,
     "min": 116,
     "chapter": 4,
@@ -2042,7 +2183,7 @@
    {
     "key": "biz:apt_n6b",
     "kind": "business",
-    "name": "דירת 5 חדרים — רחוב השכונה 6",
+    "name": "דירת 5 חדרים — שדרות העצמאות 6",
     "price": 840,
     "min": 117,
     "chapter": 4,
@@ -2069,7 +2210,7 @@
    {
     "key": "biz:apt_w12b",
     "kind": "business",
-    "name": "דירת גג — שדרת המערב 12",
+    "name": "דירת גג — טיילת הדקלים 12",
     "price": 780,
     "min": 130,
     "chapter": 4,
@@ -2123,7 +2264,7 @@
    {
     "key": "biz:off_hq5",
     "kind": "business",
-    "name": "קומת משרדים 5 — מגדל המטה",
+    "name": "קומת משרדים 12 — מגדל המטה",
     "price": 2700,
     "min": 174,
     "chapter": 5,
@@ -2159,7 +2300,7 @@
    {
     "key": "biz:off_hq8",
     "kind": "business",
-    "name": "קומת משרדים 8 — מגדל המטה",
+    "name": "קומת משרדים 18 — מגדל המטה",
     "price": 3060,
     "min": 203,
     "chapter": 5,
