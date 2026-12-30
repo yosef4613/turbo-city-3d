@@ -18,6 +18,7 @@ export const APPS = [
   // מוסך טורבו גדל (apps/growth.js): השלבים, ההשקעה, ומדד טורבו מול מגה — אחרי שהמוסך נפתח (m02)
   { id: 'growth', name: 'טורבו גדל', icon: 'trophy', c: '#f5b700', when: (U) => !!(U.api('economy', 'unlocked', 'garage')) },
   { id: 'radio', name: 'רדיו', icon: 'radio', c: '#ff5a5f' },
+  { id: 'news', name: 'חדשות', icon: 'mic', c: '#d8402f' }, // apps/news.js: מה שקרה בעיר, תוצאות ושיאים
   { id: 'business', name: 'נכסים', icon: 'shop', c: '#c24f86' },
   { id: 'stuff', name: 'הדברים שלי', icon: 'briefcase', c: '#c9862e' }, // apps/stuff.js: כל מה שקנית ויש לך
   { id: 'flights', name: 'טיסות', icon: 'plane', c: '#3f7fd8' },     // לוח הטיסות של השדה (apps/flights.js)
@@ -67,7 +68,7 @@ export function createPhone(U) {
     U.emit('ui:phone-app', { app: view.app });
   }
   // מסך רחב (טאבלט) לאפליקציות עם הרבה כרטיסים: המוסך, הנכסים, הבית, הדברים שלי. בנסיעה נשאר טלפון צר, שרואים את הכביש
-  const WIDE = new Set(['garage', 'growth', 'business', 'bizinfo', 'house', 'stuff', 'stuffcat', 'fish', 'team', 'flights']);
+  const WIDE = new Set(['garage', 'growth', 'business', 'bizinfo', 'house', 'stuff', 'stuffcat', 'fish', 'team', 'flights', 'news']);
   const isWide = () => root.classList.contains('tab');
   function shape(app) { root.dataset.app = app; const p = U.playerPose && U.playerPose(); root.classList.toggle('tab', WIDE.has(app) && !(p && Math.abs(p.kmh || 0) > 8 && !isWide())); }
   // תמונה מצוירת (ui/shop/art.js, scenes.js) — נטענת פעם אחת, ונכנסת כשהיא מוכנה
@@ -83,7 +84,7 @@ export function createPhone(U) {
     const isHome = v.app === 'home';
     head.classList.toggle('home', isHome); shape(v.app);
     const app = APPS.find((a) => a.id === v.app);
-    ttl.textContent = v.title || (app ? app.name : '');
+    ttl.textContent = v.app === 'news' ? 'חדשות טורבו' : v.title || (app ? app.name : '');
     const same = P.lastApp === v.app;
     const prevScroll = same ? body.scrollTop : 0;
     // רענון של אותו מסך (כסף, רדיו, שעה…) — המיקוד של המקלדת נשאר על אותו פריט, לא קופץ לראשון
@@ -132,6 +133,7 @@ export function createPhone(U) {
       const grid = h('div', { class: 'ph-grid' }, ...APPS.filter((a) => !a.when || a.when(U)).map((a) => {
         const b = h('button', { class: 'ph-app tc-interactive', data: { nav: '1', id: a.id }, on: { click: () => openApp(a.id) } }, tileEl(a, 54), h('span', { text: a.name }));
         if (a.id === 'msg' && unread) b.append(h('i', { class: 'badge', text: String(unread) }));
+        if (a.id === 'news' && U.news && U.news.unread) b.append(h('i', { class: 'badge', text: String(U.news.unread) }));
         if (a.id === 'team' && U.api('missions', 'active')) b.append(h('i', { class: 'badge', text: '!' }));
         return b;
       }));

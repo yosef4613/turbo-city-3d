@@ -4,7 +4,7 @@
 //   'side' — לא חנות: לוח בצד ימין של המסך, בלי כסף ובלי עמודת פרטים, והעולם נראה לידו (הארון בבית: יוסף במראה; השינה).
 //   item (לא חובה; בלעדיו קוראים מהשורה עצמה "שם · ₪מחיר — הסבר"): { name, price, note, state, count, group, art, gain, verb }
 //     group — כותרת מעל הכרטיסים · state — "כבר שלך" וכו' במקום מחיר · gain — מקבלים כסף · art — { kind, c } ל-art.js · verb — הכתוב על הכפתור
-// מקשים: חצים / WASD — לבחור · F / Enter — לקנות · 1–9 — ישר · E / Esc — לצאת · עכבר: לחיצה בוחרת, לחיצה שנייה (או הכפתור) קונה.
+// מקשים: חצים / WASD — לבחור · F / Enter — לקנות · 1–9 — ישר · E / Esc — לצאת · עכבר: בחנות לחיצה בוחרת, ולחיצה שנייה (או הכפתור) קונה; בלוח הצד, כשאין מחיר, לחיצה אחת מבצעת.
 import './shop.css';
 import { h, num, fmtMoney } from '../dom.js';
 
@@ -48,7 +48,7 @@ export function createShopScreen(el, U) {
       if (!box || (q.group || '') !== name) { name = q.group || ''; if (name) E.list.append(h('h4', { text: name })); box = h('div', { class: 'sh-grid' }); E.list.append(box); }
       const own = q.state != null, tag = own ? h('span', { class: 'st', text: q.state }) : q.price != null ? h('span', { class: 'pr' + (q.gain ? ' gain' : '') }, num(fmtMoney(q.price))) : h('span', { class: 'go', text: side ? q.verb || 'לבחור' : isAct(q) ? 'לפתוח' : 'לבחור' });
       q.pic = h('span', { class: 'pic' });
-      q.el = h('button', { class: 'sh-card tc-interactive' + (own ? ' own' : '') + (q.gain ? ' gain' : '') + (!few && !side && q.group && isAct(q) && L.filter((x) => x.group === q.group).length === 1 ? ' wide' : ''), type: 'button', data: { nav: '1', opt: String(q.i) }, on: { click: () => { if (cur === q) U.answer(q.i); else { U.nav.focus(q.el); pick(q); } } } },
+      q.el = h('button', { class: 'sh-card tc-interactive' + (own ? ' own' : '') + (q.gain ? ' gain' : '') + (!few && !side && q.group && isAct(q) && L.filter((x) => x.group === q.group).length === 1 ? ' wide' : ''), type: 'button', data: { nav: '1', opt: String(q.i) }, on: { click: () => { if (cur === q || (side && q.price == null)) U.answer(q.i); else { U.nav.focus(q.el); pick(q); } } } },
         q.art && q.art.none ? null : q.pic, q.i < 9 ? h('span', { class: 'n', text: String(q.i + 1) }) : null, q.count ? h('span', { class: 'cnt', text: `יש לך ${q.count}` }) : null, h('span', { class: 'nm' }, h('span', { text: q.name }), side && q.note && (rows || q.note.length < 34) ? h('small', { text: q.note }) : null), rows && !own && q.price == null ? null : tag);
       box.append(q.el);
     }

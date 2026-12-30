@@ -190,3 +190,19 @@
 .tcui .st-pic { width: 84px; }
 .tcui .st-pic.sm { width: 64px; }
 .tcui .st-cat.none .st-pic { filter: saturate(0.25) brightness(0.8); }
+
+/* חדשות טורבו */
+.tcui .nw-tabs { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 8px; }
+.tcui .nw-tab { padding: 7px 15px; border-radius: 999px; border: 2px solid transparent; background: var(--ui-hi-2); color: inherit; font: 600 var(--tc-fs-sm) var(--tc-font); cursor: pointer; outline: none; }
+.tcui .nw-tab.on { background: var(--tc-gold); color: #1b1503; }
+.tcui .nw-tab.focus { border-color: #fff; }
+.tcui .nw-row { display: flex; align-items: center; gap: 16px; padding: 9px 11px; margin-bottom: 8px; border-radius: 15px; background: var(--ui-hi); border-right: 4px solid transparent; }
+.tcui .nw-row.new { border-right-color: var(--tc-red); }
+.tcui .nw-pic { width: 96px; }
+.tcui .nw-tx { flex: 1; min-width: 0; }
+.tcui .nw-m { display: flex; align-items: center; gap: 10px; font-size: var(--tc-fs-xs); color: var(--tc-gold); }
+.tcui .nw-m i { font-style: normal; font-weight: 700; padding: 0 8px; border-radius: 6px; background: var(--tc-red); color: #fff; }
+.tcui .nw-tx b { display: block; font-size: 20px; line-height: 1.25; }
+.tcui .nw-tx p { margin: 2px 0 0; font-size: var(--tc-fs-sm); color: #cdd9e2; line-height: 1.35; }
+.tcui button.rd-row { width: 100%; border: 1px solid transparent; font: inherit; color: inherit; text-align: right; cursor: pointer; outline: none; }
+.tcui button.rd-row.focus { border-color: var(--tc-gold); }

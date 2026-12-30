@@ -1007,7 +1007,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       v *= yieldK(sh, v, dt);
       sh.vs = v;
       sh.s += v * dt;
-      if (sh.s >= ph.path.L) { sh.ph = (sh.ph + 1) % sh.phases.length; sh.s = 0; sh.t = 0; sh.vs = 0; }
+      if (sh.s >= ph.path.L) { sh.ph = (sh.ph + 1) % sh.phases.length; sh.s = 0; sh.t = 0; sh.vs = 0; if (sh.phases[sh.ph].kind === 'dock' && (sh.kind === 'container' || sh.kind === 'tanker')) ctx.emit('port:ship', { name: sh.name, kind: sh.kind }); }
     }
     PORT.docked = docked; PORT.dockT = dockT;
   }
