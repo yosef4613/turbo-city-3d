@@ -102,8 +102,8 @@ export function createPort(E, group, freight) {
     near = d < 850 || shift.drawing() > 0;
     road.step(dt, f, near);
     acc += dt;
-    // רחוק: צעד אחד מכל 48, באורך 8 צעדים — החצר עובדת לאט (אף אחד לא רואה), והמשאיות מקבלות מכולה מהערימה מיד (road.js)
-    if (!near) { if (++skip < 48) return; skip = 0; acc = dt * 8; }
+    // רחוק: צעד אחד מכל 32, באורך 8 צעדים (רבע מהירות) — החצר עובדת לאט (אף אחד לא רואה), והמשאיות מקבלות מכולה מהערימה מיד (road.js)
+    if (!near) { if (++skip < 32) return; skip = 0; acc = dt * 8; }
     // 700–850 מ': אותו קצב עבודה, אבל צעד אחד מכל ארבעה. מרחוק לא רואים, וזה חוסך זמן וזבל זיכרון
     else if (d > 700 && !shift.drawing() && ++skip % 4) return;
     const h = acc; acc = 0;
