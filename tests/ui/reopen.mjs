@@ -308,6 +308,7 @@ try {
   ok('F (מקש אמיתי) — אפליקציית המוסך נפתחת', s.app === 'garage' && s.dmode === 'garage', brief(s));
   await key('KeyE', 2);
   ok('E — נסגר, כמו כל תפריט', (await S()).open === null);
+  await step(12); // הנחיית המקום מחושבת כל כמה צעדים (places.js · EVERY): שחקן לא לוחץ F שני צעדים אחרי E
   await key('KeyF', 2);
   s = await S();
   ok('F — נפתח שוב', s.app === 'garage', brief(s));
