@@ -4,7 +4,14 @@
  "music": "classic",
  "startTod": 6.7,
  "gameTod": 7.0,
- "intro": { "note": "אחרי הסרט / הדילוג: שוט קצר מאחורי יוסף אל זאב והטנדר (film.introShot), ומשם המצלמה הרגילה. gameTod — השעה בתחילת המשחק, קרובה לשעה של שוט הטרמינל (המשכיות האור).", "shot": { "dur": 2.6, "height": 2.1, "fov": 48 } },
+ "intro": {
+  "note": "אחרי הסרט / הדילוג: שוט קצר מאחורי יוסף אל זאב והטנדר (film.introShot), ומשם המצלמה הרגילה. gameTod — השעה בתחילת המשחק, קרובה לשעה של שוט הטרמינל (המשכיות האור).",
+  "shot": {
+   "dur": 2.6,
+   "height": 2.1,
+   "fov": 48
+  }
+ },
  "shots": [
   {
    "id": "bay_dawn",
@@ -66,51 +73,35 @@
    "dur": 8,
    "tod": 6.8,
    "fov": [
-    24,
-    34
+    13,
+    62
    ],
    "ease": "linear",
    "actors": [
     {
      "kind": "plane",
-     "path": [
-      [
-       330,
-       78,
-       3600
-      ],
-      [
-       900,
-       24,
-       3600
-      ]
-     ],
-     "heading": 1.5708,
-     "pitch": 0.06,
-     "gear": 1
+     "touch": 10.2
     }
    ],
    "cam": [
     {
-     "abs": true,
      "poi": "airport_runway",
-     "dx": -830,
-     "dy": 12,
-     "dz": 55
+     "dx": -933,
+     "dy": 5.2,
+     "dz": 26
     },
     {
-     "abs": true,
      "poi": "airport_runway",
-     "dx": -822,
-     "dy": 10.5,
-     "dz": 50
+     "dx": -925,
+     "dy": 4.2,
+     "dz": 22
     }
    ],
    "look": [
     {
      "actor": "plane",
-     "fz": 10,
-     "fy": 1
+     "fz": 2,
+     "fy": 4
     }
    ],
    "lines": [
@@ -127,58 +118,35 @@
    "dur": 6,
    "tod": 6.75,
    "fov": [
-    30,
-    44
+    20,
+    48,
+    34
    ],
    "ease": "linear",
    "actors": [
     {
      "kind": "plane",
-     "path": [
-      [
-       1000,
-       8,
-       3600
-      ],
-      [
-       1190,
-       1.3,
-       3600
-      ],
-      [
-       1400,
-       0.4,
-       3600
-      ]
-     ],
-     "heading": 1.5708,
-     "pitch": [
-      0.08,
-      0.0
-     ],
-     "gear": 1
+     "touch": 2.2
     }
    ],
    "cam": [
     {
-     "abs": true,
      "poi": "airport_runway",
-     "dx": -500,
-     "dy": 1.9,
-     "dz": 20
+     "dx": -489,
+     "dy": 1.6,
+     "dz": 34
     },
     {
-     "abs": true,
      "poi": "airport_runway",
-     "dx": -497,
-     "dy": 2.1,
-     "dz": 21
+     "dx": -484,
+     "dy": 2.0,
+     "dz": 33
     }
    ],
    "look": [
     {
      "actor": "plane",
-     "fy": 3
+     "fy": 3.2
     }
    ]
   },
