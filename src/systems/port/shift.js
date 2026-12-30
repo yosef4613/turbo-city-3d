@@ -94,7 +94,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
   // ---------- הובלה: המשאית של השחקן ----------
   // heavy — ראש תורן עם נגרר ומכולת 40: עוצרים כך שהנגרר (ולא הקבינה) מתחת למנוף, ופורקים לאורך המרכז הלוגיסטי מול הדלת הרחבה
   function haul(heavy = false) {
-    const cls = heavy ? 'semi' : 'cont', list = () => (road.ready() && road.legs.get(cls)) || [], cz = () => (heavy ? (list()[0] ? list()[0].leg.cz : 7) : DECK.z), cy = heavy ? TR.y : DECK.y;
+    const cls = heavy ? 'semi' : 'cont', list = () => (!road.ready() ? null : road.legs ? road.legs.get(cls) : road.dests) || [], cz = () => (heavy ? (list()[0] ? list()[0].leg.cz : 7) : DECK.z), cy = heavy ? TR.y : DECK.y;
     const rig = () => (t.vid ? road.rigs.get(t.vid) : null);
     const bx = (k) => { const r = heavy && rig(); return r && r.hx < 1e8 ? (k ? r.hz + Math.cos(r.th) * TR.z : r.hx - Math.sin(r.th) * TR.z) : k ? t.z + Math.cos(t.h) * cz() : t.x - Math.sin(t.h) * cz(); };
     const t = { id: 'player', vid: null, x: 0, z: 0, h: 0, v: 0, cargo: null };
