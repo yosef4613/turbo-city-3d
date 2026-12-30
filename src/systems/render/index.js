@@ -582,6 +582,8 @@ export default function createRender() {
   const skyCached = () => ctx.params.get('skycache') !== '0' && !probeSkyFull;
   let probePipe = null; // ‏?gpuprobe
   let probeComposer = false, probeSkyFull = false;
+  const offQ = []; let worldOff = false;
+  function offOne() { const f = offQ.shift(); try { f(renderer); } catch (e) { ctx.warn('ציור קטן: ' + (e && e.message)); } }
   const bakeQ = []; let shotJob = null; const _bq = new THREE.Vector3(), _bqt = new THREE.Quaternion();
   const photoBack = (j) => { if (camera && j.fov) { camera.fov = j.fov; camera.near = j.near; camera.updateProjectionMatrix(); } };
   function bakeOne(dt) {
@@ -985,6 +987,11 @@ export default function createRender() {
     setInterior(layer) { interior = layer | 0; if (camera) camera.layers.set(interior || 0); return interior; },
     // צילום אחד של הפנים מבחוץ (shared/see_through.js): מצויר לקנבס בתוך הפריים, לפני הציור הרגיל (שמוחק אותו) — אותן תוכניות
     // שיידר כמו בכניסה עצמה. j: {objs, layer, pose, before, after, grab}. מחזיר הבטחה: true — צולם
+    // ציור קטן לתוך הקנבס לפני הציור של הפריים (vehicles/photo.js — תמונות הרכבים בתפריט): עבודה אחת בכל פריים; fn(renderer) מעתיק
+    // את התוצאה ומחזיר את המצב. worldOff — מסך אטום מכסה את כל המשחק: העולם לא מצויר, רק העבודות האלה
+    offscreen(fn) { offQ.push(fn); },
+    hideWorld(on) { worldOff = !!on; return worldOff; },
+    toneMapping: () => toneConst(ctx.params.get('tone')),
     bake(j) { return new Promise((res) => { j.res = res; bakeQ.push(j); }); },
     // צילום העולם ממצלמה אחרת, כמה פריימים מאחורי מסך מעבר (הרחוב שרואים מבפנים): grab() אחרי הפריים השלישי. null — מבטל
     photo(pose, grab) { if (shotJob) { shotJob.res(false); photoBack(shotJob); shotJob = null; } if (!pose) return null; return new Promise((res) => { shotJob = { pose, grab, res, n: 0, fov: camera ? camera.fov : 0, near: camera ? camera.near : 0 }; }); },
@@ -1219,6 +1226,7 @@ export default function createRender() {
       if (!renderer || lost) return;
       // r4-stall-doors: מסך מעבר אטום מכסה הכול — לא מציירים את העולם מאחוריו (וגם האיכות האוטומטית לא לומדת מהרגע הזה)
       if (ctx.engine && ctx.engine.covered && !ctx.sync) { lastWall = 0; return; }
+      if (worldOff && !ctx.sync) { lastWall = 0; if (offQ.length) offOne(); return; }
       onAutoFrame(real);
       // ?test&rstill — מציירים רק בצעדים של __TC3D (step/render), לא בכל פריים של הדפדפן: צילומים מהירים ב-SwiftShader
       if (still && real !== ctx.STEP) return;
@@ -1292,6 +1300,7 @@ export default function createRender() {
         shadows.update(shadowDir(), lightC, curLight.int);
       }
 
+      if (offQ.length && !probe) offOne();
       if (bakeQ.length && interior === 0 && !shotJob && !probe) bakeOne(dt);
       renderer.info.reset();
       const hk = ctx.engine && ctx.engine.hook, hk0 = hk ? hk.city + hk.world : 0;

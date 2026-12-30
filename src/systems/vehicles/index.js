@@ -30,6 +30,8 @@ import { offload } from '../../core/interior_offload.js';
 import { takePrebuilt } from '../../core/prebuild.js';
 import { buildBoat } from './mesh_boat.js';
 import { lookOf, LOOK } from './geo.js';
+import { deser } from './geo_unpack.js';
+import { carPhoto } from './photo.js';
 import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS, setVehicleQuality } from './materials.js';
 import { derive, initDyn, place, stepFull, stepSimple, headingOfQ, waves } from './physics.js';
 import { createStatic, collideStatic, collidePair, railPoly } from './collide.js';
@@ -191,15 +193,6 @@ export default function create() {
   // r4-stall-drive: גם הרכב של השחקן מחכה ל-Worker (עד אז — הרמה הרחוקה, כמה עשיריות שנייה): בנייה מיידית בחוט הראשי
   // היא 40–100 מ"ש, פי 4 במחשב חלש — קיפאון בכל פעם שעבודה או משימה נותנת רכב חדש. בבדיקה רגילה — מיד, כמו קודם
   const nearNow = (v) => (v.driver === 'player' && (ctx.sync ?? ctx.test)) || nearReady(v.type);
-  function deser(d) {
-    if (!d) return null;
-    const g = new THREE.BufferGeometry();
-    for (const k of Object.keys(d.attrs)) { const [arr, size, norm] = d.attrs[k]; g.setAttribute(k, new THREE.BufferAttribute(arr, size, norm)); }
-    if (d.idx) g.setIndex(new THREE.BufferAttribute(d.idx, 1));
-    for (const x of d.groups) g.addGroup(x.start, x.count, x.materialIndex);
-    if (d.bs) g.boundingSphere = new THREE.Sphere(new THREE.Vector3(d.bs[0], d.bs[1], d.bs[2]), d.bs[3]);
-    return g;
-  }
   function adoptGeo(type, lod, D) {
     const key = type + (lod ? ':far' : '');
     if (D.look && !LOOK.has(type)) LOOK.set(type, D.look);
@@ -561,8 +554,9 @@ export default function create() {
     spec(type) {
       const info = mkInfo(type);
       if (!info) return null;
-      return { draft: info.b ? info.b.draft : undefined, len: info.len, w: info.w, h: info.h, wb: info.wb, mass: info.mass, vmax: info.vmax, seats: info.seats, kind: info.kind, name: info.name, power: info.power, drive: info.drive, bed: info.tow ? { gc: info.d.gc, w: info.d.W, head: info.d.hood + info.d.ws + info.d.roof + 0.1 - info.d.L / 2 } : undefined, group: PRIVATE.includes(info.id) ? 'private' : SERVICE.includes(info.id) ? 'service' : BOATS.includes(baseOf(info.id)) ? 'boat' : 'other', form: info.form || null, cat: catOf(info.id), base: info.base || null };
+      return { colors: info.colors, draft: info.b ? info.b.draft : undefined, len: info.len, w: info.w, h: info.h, wb: info.wb, mass: info.mass, vmax: info.vmax, seats: info.seats, kind: info.kind, name: info.name, power: info.power, drive: info.drive, bed: info.tow ? { gc: info.d.gc, w: info.d.W, head: info.d.hood + info.d.ws + info.d.roof + 0.1 - info.d.L / 2 } : undefined, group: PRIVATE.includes(info.id) ? 'private' : SERVICE.includes(info.id) ? 'service' : BOATS.includes(baseOf(info.id)) ? 'boat' : 'other', form: info.form || null, cat: catOf(info.id), base: info.base || null };
     },
+    photo: () => carPhoto(ctx), // צילום של הרכבים עצמם לתפריטים (photo.js). חלק מהמערכת ולא קובץ נפרד — אותם בונים וחומרים בדיוק
     spawn,
     despawn,
     get: (id) => (list.has(id) ? pub(list.get(id)) : null),
