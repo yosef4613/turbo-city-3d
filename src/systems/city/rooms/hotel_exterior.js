@@ -10,6 +10,7 @@ import { K, U } from '../materials.js';
 import { offsetRing } from '../buildings.js';
 import { FONT } from '../brands.js';
 import { HOTEL, LOBBY, FLOORS, floorY, outline, front, isFront, bridgeAt, section } from './hotel_plan.js';
+import { addDry } from '../../../shared/dry.js';
 
 const PL = [K.PLAIN, 0, 3, 0], LAMP = [K.LAMP, 0, 3, 0], IN = [K.INDOOR, 0, 3, 0], DOORG = [K.GLASS, 7510, 3.4, 1];
 const FAR = 420, DOOR_FAR = 150;
@@ -169,6 +170,10 @@ export function buildSailHotel({ env: env0, ctx }) {
   const door = buildDoor(env);
   M.door = door.mesh;
   addSigns(env);
+
+  // הגשם נשאר בחוץ: הלובי (הקודקוד במערב והחזית המתעגלת) והגגון שלפני הדלת
+  addDry('sail-lobby', [[HOTEL.A[0], Z], ...[0, 0.2, 0.4, 0.6, 0.8, 1].map((s) => front(0, s))], Y - 1, Y + G);
+  addDry('sail-canopy', [[D.x - 1, Z - 7.4], [D.x + 4, Z - 6.6], [D.x + 8.4, Z - 3.7], [D.x + 8.4, Z + 3.7], [D.x + 4, Z + 6.6], [D.x - 1, Z + 7.4]], Y - 1, Y + 5.3);
 
   const st = { near: false, open: 0, want: 0, last: 0, inside: false, crossings: 0 };
   let lastT = null;

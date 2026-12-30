@@ -6,6 +6,7 @@ import { K } from '../../materials.js';
 import { stripe } from '../util.js';
 import { C, PL, MET, GLOW, LAMPK, GLS, PAV, ASP, MARK, CRB, GRS, slab, disc, annulus, block, bench, bollard, tube, man } from './prims.js';
 import { flower } from '../../parks/prims.js';
+import { addDry } from '../../../../shared/dry.js';
 
 export function buildFront(Z) {
   const { S, env, B } = Z;
@@ -87,6 +88,7 @@ export function buildFront(Z) {
   // ---------- הגגון של הכניסה ----------
   const PO = S.porch, py = PO.y;
   const gP = gw(cx, PO.z0 + 6);
+  addDry('air-porch', [[PO.x0, PO.z0], [PO.x1, PO.z0], [PO.x1, PO.z1 + 0.9], [PO.x0, PO.z1 + 0.9]], G - 1, py + 0.2);
   const roofC = col('#E9ECEE'), steelC = C.steel, deep = col('#0d2f37');
   // לוח הגג (מעט משופע החוצה: עבה בקצה האחורי)
   block(gP, PO.x0, PO.z0, PO.x1, PO.z1 + 0.9, py, 0.5, roofC, [K.METAL, 2, 3, 0], { topCol: roofC, topPar: [K.METAL, 1, 3, 0], bottom: true });

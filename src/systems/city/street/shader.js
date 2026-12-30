@@ -183,6 +183,8 @@ vec3 wetGlow = vec3(0.0);
 if (uNight > 0.004) {
   vec3 lNw = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
   vec3 lamp = lampLight(vWPos, lNw) * uNight * (fKind == 22.0 && ex > 2.5 ? 0.4 : 1.0); // גב המדרכה: אבן בהירה ביום, ובלילה לא זוהרת
+  // (r8-beauty) כיכרות (אבן PLAZA): אור עיר חם ורך על הריצוף, וזוהר סביב מזרקת כיכר העיר — חישוב בלבד, בלי פנס נוסף
+  if (gLay == 9.0) { vec2 pf = vWPos.xz - vec2(1961.0, 1721.0); lamp += vec3(1.0, 0.66, 0.36) * uNight * (0.06 + 0.08 * g1.a + 0.62 / (1.0 + dot(pf, pf) / 150.0)); }
   // albedo דחוס (שורש): מדרכה בהירה לא "נשרפת" ללבן, והאספלט הכהה עדיין מקבל שלולית ברורה
   vec3 lAlb = sqrt(max(diffuseColor.rgb, vec3(0.0))) * 0.21;
   totalEmissiveRadiance += lamp * (lAlb * (1.0 + 0.5 * uWet) + 0.012 * uWet);

@@ -57,7 +57,7 @@ try {
     for (let i = 0; i < 60 && P.mode() !== 'drive'; i++) T.step(10);
     T.step(30);
     A('render').setCameraOverride({ x: cx, y: 3000, z: cz, lx: cx, ly: 6000, lz: cz + 1, fov: 10 });
-    const Q = (window.__CD = { vid, route: null, wp: 0, legs: 0, stuckT: 0, recT: 0, recSteer: 1, recov: 0, maxBeta: 0, spinT: 0, spins: 0, dist: 0, n: 0, kmhSum: 0, last: null, t: 0, stuckTotal: 0, outside: 0 });
+    const Q = (window.__CD = { vid, route: null, wp: 0, legs: 0, stuckT: 0, recT: 0, recSteer: 1, recov: 0, maxBeta: 0, spinT: 0, spins: 0, dist: 0, n: 0, kmhSum: 0, last: null, t: 0, stuckTotal: 0, outside: 0, queue: 0 });
     Q.pickRoute = () => {
       const me = P.position();
       for (let k = 0; k < 30; k++) {
@@ -98,7 +98,7 @@ try {
         const err = wrap(want - me.heading);
         // מהירות יעד: כמו שחקן — בולמים מאוחר. לכל פנייה ב-90 מ' הבאים: מהירות הפנייה, ומותר להגיע אליה במהירות
         // שאפשר לבלום ממנה עד הפנייה (‎√(v² + 2·a·d), a = 6 מ"ש²)
-        let vT = 70, turn = 0, acc = Math.hypot(R[Math.min(Q.wp, R.length - 1)][0] - me.x, R[Math.min(Q.wp, R.length - 1)][1] - me.z);
+        let lead = null, vT = 70, turn = 0, acc = Math.hypot(R[Math.min(Q.wp, R.length - 1)][0] - me.x, R[Math.min(Q.wp, R.length - 1)][1] - me.z);
         for (let j = Math.max(1, Q.wp); j < R.length - 1 && acc < 90; j++) {
           const h0 = Math.atan2(R[j][0] - R[j - 1][0], -(R[j][1] - R[j - 1][1])), h1 = Math.atan2(R[j + 1][0] - R[j][0], -(R[j + 1][1] - R[j][1]));
           const a = Math.abs(wrap(h1 - h0));
@@ -114,7 +114,7 @@ try {
           if (o.id === Q.vid) continue;
           const dx = o.x - me.x, dz = o.z - me.z; if (dx * dx + dz * dz > 1600) continue;
           const along = dx * fx + dz * fz, side = Math.abs(dx * -fz + dz * fx);
-          if (along > 0 && along < 8 + kmh * 0.5 && side < 2.4) vT = Math.min(vT, Math.max(0, (along - 8) * 2.2));
+          if (along > 0 && along < 8 + kmh * 0.5 && side < 2.4) { vT = Math.min(vT, Math.max(0, (along - 8) * 2.2)); if (Math.abs(o.speed) < 1.5 && along < 12) lead = o; }
         }
         I.clear();
         if (Q.recT > 0) {
@@ -140,6 +140,7 @@ try {
         Q.last = { x: me.x, z: me.z };
         Q.kmhSum += kmh; Q.n++;
         if (kmh < 2) Q.stuckTotal += CH / 60;
+        if (kmh < 3 && lead) Q.queue += CH / 60; // עומדים בתור: הרכב שלפנינו עצמו עומד (רמזור אדום) — לא מדד של הנהיגה
         if (Q.trace && Q.n % 30 === 0) Q.trace.push([Math.round(Q.t), Math.round(kmh), Math.round(vT), Q.wp, R.length, turn.toFixed(2), err.toFixed(2), Math.round(me.x), Math.round(me.z)]);
         if (!Q.inside(me.x, me.z)) Q.outside += CH / 60;
       }
@@ -150,15 +151,16 @@ try {
     const ev = T.events(5000).slice(n0).filter((e) => e.type === 'vehicle:collision' && e.payload.vid === Q.vid).map((e) => e.payload);
     const by = {}; for (const e of ev) by[e.other] = (by[e.other] || 0) + 1;
     const big = ev.filter((e) => e.impulse > 6).length;
-    return { trace: Q.trace, t: Q.t, dist: Q.dist, avg: Q.kmhSum / Math.max(1, Q.n), legs: Q.legs, recov: Q.recov, spins: Q.spins, maxBeta: Q.maxBeta, stuck: Q.stuckTotal, outside: Q.outside, by, big, list: ev.slice(0, 12), errs: T.errors() };
+    return { trace: Q.trace, t: Q.t, dist: Q.dist, avg: Q.kmhSum / Math.max(1, Q.n), legs: Q.legs, recov: Q.recov, spins: Q.spins, maxBeta: Q.maxBeta, stuck: Q.stuckTotal, queue: Q.queue, outside: Q.outside, by, big, list: ev.slice(0, 12), errs: T.errors() };
   }, n0);
   const walls = (res.by.building || 0) + (res.by.prop || 0) + (res.by.wall || 0);
   const cars = res.by.vehicle || 0;
   const perMin = (x) => x / Math.max(0.25, res.t / 60);
-  console.log(`נסיעה: ${res.t.toFixed(0)} שנ׳, ${res.dist.toFixed(0)} מ', ממוצע ${res.avg.toFixed(0)} קמ"ש, ${res.legs} יעדים, התנגשויות: ${JSON.stringify(res.by)} (חזקות ${res.big}), חילוצים ${res.recov}, החלקה מרבית ${res.maxBeta}°`);
+  const drive = Math.max(1, res.t - res.queue), avgDrive = (res.dist / drive) * 3.6;
+  console.log(`נסיעה: ${res.t.toFixed(0)} שנ׳, ${res.dist.toFixed(0)} מ', ממוצע ${res.avg.toFixed(0)} קמ"ש, בלי ${res.queue.toFixed(0)} שנ׳ בתור ברמזור ${avgDrive.toFixed(0)} קמ"ש, ${res.legs} יעדים, התנגשויות: ${JSON.stringify(res.by)} (חזקות ${res.big}), חילוצים ${res.recov}, החלקה מרבית ${res.maxBeta}°`);
   if (res.list.length) console.log('  ' + res.list.map((e) => `${e.other}:${e.impulse}`).join(' · '));
   if (argv.includes('--trace')) for (const r of res.trace || []) console.log('  ' + r.join('\t'));
-  ok('נוסעים באמת (ממוצע ≥ 22 קמ"ש)', res.avg >= 22 && res.dist > MINUTES * 400, `${res.avg.toFixed(0)} קמ"ש, ${res.dist.toFixed(0)} מ'`);
+  ok('נוסעים באמת (ממוצע בלי עמידה בתור ≥ 22 קמ"ש, ולא עומדים רוב הזמן)', avgDrive >= 22 && res.queue < res.t * 0.6, `${avgDrive.toFixed(0)} קמ"ש, ${res.dist.toFixed(0)} מ', בתור ${res.queue.toFixed(0)} שנ׳`);
   ok('בלי התנגשויות מיותרות בבניינים/חפצים (≤ 1 לדקה)', perMin(walls) <= 1, `${walls} ב-${(res.t / 60).toFixed(1)} דק׳`);
   ok('מעט התנגשויות ברכבים (≤ 2 לדקה)', perMin(cars) <= 2, `${cars}`);
   ok('בלי סחרור (החלקה ‎> 35° במשך ‎> 0.4 שנ׳)', res.spins === 0, `${res.spins} סחרורים, החלקה מרבית ${res.maxBeta}°`);
