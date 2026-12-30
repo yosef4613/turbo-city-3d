@@ -623,7 +623,7 @@ export function mkInfo(type) {
   const id = resolveType(type);
   if (!id) return null;
   if (cache.has(id)) return cache.get(id);
-  const t = T[id] || sized(id) || AIR[id]; // sized — סירה חונה במידה משלה; AIR — כלי טיס (r5-fly, air/types.js): דגם לכל דבר, אבל לא ב-TYPES
+  const t = T[id] || AIR[id] || sized(id); // sized — סירה חונה במידה משלה; AIR — כלי טיס (r5-fly, air/types.js): דגם לכל דבר, אבל לא ב-TYPES
   shapeKeys();
   const info = {};
   for (const key of KEYS) info[key] = key === 'id' ? id : t[key];
