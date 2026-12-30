@@ -133,11 +133,22 @@
    "type": "install",
    "hint": "סדר את הערוגה שמימין",
    "at": {
-    "x": 1791.5,
-    "z": 1123.5,
+    "x": 1793,
+    "z": 1121.8,
     "h": 3.1
    },
    "curb": false,
+   "prop": {
+    "kind": "parcel",
+    "shape": "flowers",
+    "label": "הפרחים",
+    "size": [
+     0.44,
+     0.5,
+     0.44
+    ]
+   },
+   "camDist": 4,
    "seconds": 2.6,
    "pose": "work",
    "label": "שותלים",
@@ -155,11 +166,22 @@
    "type": "install",
    "hint": "סדר את הערוגה שמשמאל",
    "at": {
-    "x": 1774,
-    "z": 1124.6,
+    "x": 1773,
+    "z": 1123,
     "h": 3.1
    },
    "curb": false,
+   "prop": {
+    "kind": "parcel",
+    "shape": "flowers",
+    "label": "הפרחים",
+    "size": [
+     0.44,
+     0.5,
+     0.44
+    ]
+   },
+   "camDist": 4,
    "seconds": 2.6,
    "pose": "work",
    "label": "שותלים",
@@ -208,10 +230,21 @@
    "hint": "בנה את שער הפרחים",
    "at": {
     "x": 1784.4,
-    "z": 1147.4,
+    "z": 1145.3,
     "h": 3.1
    },
    "curb": false,
+   "prop": {
+    "kind": "parcel",
+    "shape": "flowers",
+    "label": "הפרחים",
+    "size": [
+     0.44,
+     0.5,
+     0.44
+    ]
+   },
+   "camDist": 7,
    "seconds": 3.4,
    "pose": "work",
    "label": "בונים את השער",

@@ -244,6 +244,7 @@ export default defineConfig({
             // הטרמינל מבפנים (גרסה 2): הגאומטריה, השלטים, הדמויות וצד הנחיתה — נטענים רק בכניסה לטרמינל (import דינמי ב-terminal/index.js)
             { name: 'terminal-in', test: /src[\\/]systems[\\/]city[\\/]airport[\\/]terminal[\\/](?:(?:build|material|labels|people|outside)\.js$|arrivals[\\/](?:build|belts|labels|ops)\.js$)/, priority: 6 },
             // r4-bridges: הפירוט הקרוב של גשר המיתרים — קובץ משלו, נטען רק ב-600 מ' מהגשר (import() מ-bigbridges/cable/index.js)
+            { name: 'feasts', test: /src[\\/]systems[\\/]city[\\/]feasts[\\/]/, priority: 6 }, // r8-chagim: תפאורת החגים — נטענת בייבוא דינמי אחרי העיר
             { name: 'cable-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/]cable[\\/]detail\.js$/, priority: 6 },
             // הסחורה שבחלונות (ציור בלבד, בלי ייבוא חזרה אל city — ולכן בלי מעגל): בלי זה המקור של city חצה גם את 2,400,000, התפצל, והמשחק לא עלה
             { name: 'street-goods', test: /src[\\/]systems[\\/]city[\\/]street[\\/](?:goods|goods_tex|types|door_clear)\.js$/, priority: 7 },

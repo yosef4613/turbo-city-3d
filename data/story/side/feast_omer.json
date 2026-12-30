@@ -2,7 +2,7 @@
  "id": "feast_omer",
  "name": "מאה קרשים",
  "giver": "ss_feast_itzik",
- "summary": "חבורת ילדים אספה קרשים חודש שלם. העגלה שלהם נשברה בדרך לחוף.",
+ "summary": "חבורת ילדים אספה קרשים חודש שלם. העגלה שלהם נשברה באמצע הדרך.",
  "cast": {
   "ss_feast_itzik": {
    "name": "איציק",
@@ -72,10 +72,10 @@
   "ss_feast_nahum": {
    "name": "שמעון",
    "short": "שמעון",
-   "role": "שומר החוף",
+   "role": "השומר של הטיילת",
    "color": "#2f8fd6",
    "voice": "Orus",
-   "style": "a calm lifeguard in his forties, slow and reliable",
+   "style": "a calm promenade watchman in his forties, slow and reliable",
    "gameVoice": {
     "pitch": 118,
     "range": 7,
@@ -161,12 +161,12 @@
   {
    "id": "s1",
    "type": "deliver",
-   "hint": "הבא שני צרורות קרשים מהמרינה לחוף",
+   "hint": "הבא שני צרורות קרשים מהמרינה למדורה",
    "pickup": "marina",
    "dropoff": {
     "x": 903,
     "z": 1597,
-    "label": "המדורה בחוף"
+    "label": "המדורה מול הטיילת"
    },
    "cargo": "צרורות קרשים",
    "prop": {
@@ -191,7 +191,7 @@
    "dropoff": {
     "x": 903,
     "z": 1597,
-    "label": "המדורה בחוף"
+    "label": "המדורה מול הטיילת"
    },
    "cargo": "צרור קרשים",
    "prop": {
@@ -216,7 +216,7 @@
      }
     ]
    },
-   "help": "הצרור האחרון ליד תחנת הדלק, צפונית לחוף."
+   "help": "הצרור האחרון ליד תחנת הדלק, צפונית לטיילת."
   },
   {
    "id": "s3",
@@ -254,11 +254,16 @@
    "type": "install",
    "hint": "סדר את הקרשים למדורה",
    "at": {
-    "x": 887.4,
-    "z": 1595.6,
+    "x": 886.4,
+    "z": 1596,
     "h": 1.5
    },
    "curb": false,
+   "prop": {
+    "kind": "planks",
+    "label": "הקרשים"
+   },
+   "camDist": 6,
    "seconds": 4,
    "pose": "work",
    "label": "מסדרים את הקרשים",
