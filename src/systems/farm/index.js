@@ -10,6 +10,7 @@ import { createSite, glassMat, poolMat } from './site.js';
 import { createFx } from './fx.js';
 import { createImplement, createImplementFar, IMPL } from './implements.js';
 import { createFarmShop } from './shop.js';
+import { createHerd } from './herd.js';
 import * as THREE from 'three';
 
 const BUILD_R = 520, TRACTOR_R = 320, TRACTOR_OFF = 650, NEAR = 260;
@@ -21,7 +22,7 @@ const POSE = { plow: 'work', sow: 'give', water: 'fuel', harvest: 'rummage', app
 
 export default function create() {
   let ctx = null, R = null, cfg = null, draw = null, site = null, siteOn = false, statics = [];
-  let fx = null, fxT = 0, fxHold = 0, shop = null;
+  let fx = null, fxT = 0, fxHold = 0, shop = null, herd = null;
   let pend = 0; // זמן שעבר מאז רענון הצמחים האחרון
   let tick = 0, dist = 1e9, lastAbs = null;
   const cp = { x: 0, z: 0, dx: 0, dz: 0 };
@@ -118,9 +119,10 @@ export default function create() {
     const p = plotAt(P.u, P.v, 2.4);
     if (p) return { plot: p };
     if (P.u > ORCHARD.u0 - 2 && P.u < ORCHARD.u1 + 2 && P.v > ORCHARD.v0 - 2 && P.v < ORCHARD.v1 + 2) return { apples: true };
-    return null;
+    const h = herd && herd.target(); return h ? { herd: h } : null;
   }
   function describe(t) {
+    if (t.herd) return herd.describe(t.herd);
     if (t.market) return { keys: ['F'], text: t.market.name, sub: 'זרעים, מכירת תוצרת' + (t.market.b === 'shop' ? (owned() ? ' · החנות שלך' : ' · החנות למכירה') : ''), act: () => shop.open(t.market.id) };
     if (t.apples) return R.applesRipe() ? { keys: ['F'], text: 'לקטוף תפוחים', sub: `${cfg.apple.yield} × ${cfg.apple.unit}`, act: () => startHand(ORCHARD.id) } : { keys: [], text: 'התפוחים עוד גדלים', sub: `עוד ${Math.ceil(R.S.apples.ripeAt - R.S.clock)} שנ׳` };
     const s = R.get(t.plot.id), need = R.need(s), n = s.p.name, c = s.crop && R.byId[s.crop];
@@ -273,12 +275,12 @@ export default function create() {
   const api = {
     // חנות החווה במסך הקנייה הגדול — רק כשעומדים בנקודת מכירה
     openShop() { const t = R && findTarget(); if (!P.foot || !t || !t.market) return false; call('ui', 'closePhone'); return shop.open(t.market.id); },
-    info: () => ({ crops: cfg ? cfg.crops : [], apple: cfg && cfg.apple, clock: R ? R.S.clock : 0, seeds: R ? { ...R.S.seeds } : {}, bag: R ? { ...R.S.bag } : {}, n: R ? { ...R.S.n } : {}, pref: R && R.S.pref, visited: !!(R && R.S.visited), bonus: cfg ? bonus() : 0, applesIn: R ? Math.max(0, Math.ceil(R.S.apples.ripeAt - R.S.clock)) : 0, fee: cfg ? cfg.machine.fee : 0 }),
+    info: () => ({ crops: cfg ? cfg.crops : [], apple: cfg && cfg.apple, goods: cfg ? cfg.goods : [], clock: R ? R.S.clock : 0, seeds: R ? { ...R.S.seeds } : {}, bag: R ? { ...R.S.bag } : {}, n: R ? { ...R.S.n } : {}, pref: R && R.S.pref, visited: !!(R && R.S.visited), bonus: cfg ? bonus() : 0, applesIn: R ? Math.max(0, Math.ceil(R.S.apples.ripeAt - R.S.clock)) : 0, fee: cfg ? cfg.machine.fee : 0 }),
     plots: () => (R ? [...R.plots.values()].map((s) => withPos(plotInfo(s), s.p)) : []),
     plot: (id) => { const s = R && R.get(id); return s ? { ...withPos(plotInfo(s), s.p), choices: R.cropsFor(s).map((c) => c.id) } : null; },
     markets: () => MARKETS.map((m) => { const [x, z] = farmW(m.st[0], m.st[1]); return { id: m.id, name: m.name, x, z }; }),
     // מה ליד השחקן: { market } / { plot } / { tractor } / { apples } / null
-    near: () => { if (!R || dist > 40) return null; if (!P.foot) return P.vid && T && P.vid === T.vid ? { tractor: true } : null; const t = findTarget(); return t ? { market: t.market ? t.market.id : null, plot: t.plot ? t.plot.id : null, apples: !!t.apples } : null; },
+    near: () => { if (!R || dist > 40) return null; if (!P.foot) return P.vid && T && P.vid === T.vid ? { tractor: true } : null; const t = findTarget(); return t ? { market: t.market ? t.market.id : null, plot: t.plot ? t.plot.id : null, apples: !!t.apples, herd: t.herd ? t.herd.what || (t.herd.animal && t.herd.animal.id) : null } : null; },
     sow(id, crop) { const t = findTarget(); if (!P.foot || !t || !t.plot || t.plot.id !== id) { toast('צריך לעמוד ברגל ליד החלקה', 'warn'); return false; } return startHand(id, 'sow', crop); },
     work: (id, kind) => startHand(id, kind),
     // כמו במשחק הקודם: קונים ומוכרים רק בנקודת מכירה
@@ -301,7 +303,8 @@ export default function create() {
     tractor: () => (T ? { vid: T.vid, down: tool.down, kind: tool.kind } : null),
     // לבדיקות: קידום הזמן של החווה, והמצב הפנימי
     site: () => (site && !site.dead ? site : null),
-    grow(sec = 600) { R.tick(sec); return R.S.clock; },
+    herd: () => herd,
+    grow(sec = 600) { R.tick(sec); herd.tick(sec); return R.S.clock; },
     // לצילומים ולבדיקות: כל החלקות בשלב k (1–4), כל חלקה עם הגידול שלה
     debugStage(k) { const g = [0, 0.1, 0.4, 0.8, 1.01][k] || 0; for (const s of R.plots.values()) { const c = R.byId[s.crop || s.p.def]; s.op = null; s.crop = c.id; s.phase = 'growing'; s.planted = R.S.clock - c.grow * g; s.ready = s.planted + c.grow; s.rev++; } R.bump(); return k; },
     debugSeeds(crop, n = 1) { if (R.byId[crop]) R.addSeeds(crop, n); return { ...R.S.seeds }; },
@@ -331,10 +334,11 @@ export default function create() {
         const m = new THREE.Mesh(g, implMat); m.name = 'farm-implement-warm'; m.visible = false; m.receiveShadow = true; m.castShadow = true; m.userData.shadowMaxDist = 60; draw.group.add(m);
         for (const mt of [glassMat(), poolMat()]) { const gl = new THREE.Mesh(g, mt); gl.name = mt.name + '-warm'; gl.visible = false; gl.castShadow = false; gl.userData.shadow = false; gl.userData.tcShadowSet = true; draw.group.add(gl); }
       }
+      herd = createHerd({ ctx, call, P, site: () => site, quality, fx, propMat: implMat, toast, sound, prompt, good: (id) => R.item(id) || { name: id, unit: id }, bag: (id, n) => R.addBag(id, n) }); call('render', 'add', herd.sim.group);
       call('render', 'add', draw.group); // מוסתר עד שמתקרבים — אבל כבר בסצנה, כדי שהשיידרים יתקמפלו במסך הטעינה
-      ctx.on('core:system-fallback', (e) => { if (e && e.id === 'render') { call('render', 'add', draw.group); if (siteOn) call('render', 'add', site.group); } });
+      ctx.on('core:system-fallback', (e) => { if (e && e.id === 'render') { call('render', 'add', draw.group); call('render', 'add', herd.sim.group); if (siteOn) call('render', 'add', site.group); } });
       ctx.on('business:bought', () => applySite()); ctx.on('business:sold', () => applySite());
-      ctx.on('player:enter-vehicle', () => { if (W) stopHand(); });
+      ctx.on('player:enter-vehicle', () => { if (W) stopHand(); if (herd.busy()) herd.stop(); });
       ctx.on('player:exit-vehicle', () => { tool.down = false; });
       shop = createFarmShop({ ctx, call, api, toast, markets: MARKETS, tractorAt: () => { const g = T && call('vehicles', 'get', T.vid); if (g) return { x: g.x, z: g.z }; const [x, z] = farmW(TRACTOR.u, TRACTOR.v); return { x, z }; } });
       lastAbs = absMin();
@@ -345,13 +349,13 @@ export default function create() {
       // הזמן: שניות משחק; שינה וקפיצת שעון — דקה בשעון = שנייה של גידול (שעת משחק = 60), עד יממה
       const abs = absMin(), jump = abs - (lastAbs == null ? abs : lastAbs); lastAbs = abs;
       const run = dt * (ctx.clock.scale || 1);
-      R.tick(jump > run + 3 ? Math.min(1440, jump) : dt);
+      { const sec = jump > run + 3 ? Math.min(1440, jump) : dt; R.tick(sec); herd.tick(sec); }
       if (tick % 60 === 0) { tellReady(); applySite(); }
       if (!readPose()) return;
       if (tick % 30 === 0) keepTractor();
       if (tick % 30 === 0 && site == null && dist < BUILD_R) { try { site = createSite(ctx); site.build(!!(ctx.sync ?? ctx.test)); } catch (e) { ctx.warn('חווה: המבנים — ' + (e && e.message)); site = { ready: false, dead: true }; } }
       if (site && site.ready && !siteOn && !site.dead) mountSite();
-      if (dist > NEAR) { if (promptOn) prompt(null); if (W) stopHand(); return; }
+      if (dist > NEAR) { if (promptOn) prompt(null); if (W) stopHand(); if (herd.busy()) herd.stop(); return; }
       if (dist < 3 && !R.S.visited) { R.S.visited = true; toast('חוות טורבו: חורשים, זורעים, משקים וקוצרים. הכול ב-F ליד השדה', 'info'); ctx.emit('farm:visited', {}); }
       doors(dt);
       const tr = P.vid && T && P.vid === T.vid;
@@ -362,6 +366,7 @@ export default function create() {
       }
       if (tool.vid && !tool.down) { /* הכלי נשאר על הטרקטור */ }
       if (W) { stepHand(dt); return; }
+      if (herd.busy()) { herd.step(dt); return; }
       if (!P.foot || dist > 6) { if (promptOn) prompt(null); return; }
       if (tick % 6 === 0 || ctx.input.pressed('action')) {
         const b = busyUi(); target = b ? null : findTarget();
@@ -376,12 +381,13 @@ export default function create() {
       if (dist < 700) draw.warm();
       frameTool(dt);
       fx.frame(dt);
+      herd.frame(dt, cam);
       if (site && site.frame) site.frame(dt, cam);
     },
-    save: () => (R ? R.save() : {}),
-    load(s) { stopHand(); tool.down = false; R.load(s); lastAbs = absMin(); prompt(null); },
-    snapshot: () => (R ? { clock: Math.round(R.S.clock), visited: R.S.visited, seeds: R.S.seeds, bag: R.S.bag, working: W ? W.id + ':' + W.kind : null, target: target ? (target.market ? target.market.id : target.plot ? target.plot.id : 'apples') : null, tractor: api.tractor(), draw: api.draw() } : {}),
-    dispose() { stopHand(); prompt(null); dropTool(); if (site && !site.dead) { unmountSite(); site.dispose(); } if (draw) { call('render', 'remove', draw.group); draw.dispose(); } },
+    save: () => (R ? { ...R.save(), herd: herd.save() } : {}),
+    load(s) { stopHand(); tool.down = false; R.load(s); herd.load(s && s.herd); lastAbs = absMin(); prompt(null); },
+    snapshot: () => (R ? { clock: Math.round(R.S.clock), visited: R.S.visited, seeds: R.S.seeds, bag: R.S.bag, working: W ? W.id + ':' + W.kind : null, target: target ? (target.market ? target.market.id : target.plot ? target.plot.id : target.herd ? 'herd' : 'apples') : null, tractor: api.tractor(), draw: api.draw(), herd: herd && herd.snapshot() } : {}),
+    dispose() { stopHand(); prompt(null); dropTool(); if (herd) { call('render', 'remove', herd.sim.group); herd.dispose(); } if (site && !site.dead) { unmountSite(); site.dispose(); } if (draw) { call('render', 'remove', draw.group); draw.dispose(); } },
     api,
   };
 }

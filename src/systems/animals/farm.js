@@ -1,5 +1,5 @@
 // בעלי החיים של החווה — דגמים מוכנים לשימוש (מכונה 108). פונקציה אחת לכל חיה, מחזירה BufferGeometry:
-//   hen() · rooster() · sheep() · goat() · horse() · farmDog()
+//   hen() · rooster() · sheep() · goat() · horse() · farmDog()   ובקובץ farm_more.js: cow() · donkey() · duck()
 // והדרך הקצרה — להקה או עדר בקריאת ציור אחת, עם התנהגות פשוטה (אוכלים, מסתכלים, הולכים לאט, מתרחקים מהשחקן):
 //   const H = farmHerd('sheep', [{ x, y, z, yaw?, r? (רדיוס השיטוט, מ'), rest? (רובצת) }, …], { seed, ground?: (x, z) => y });
 //   scene.add(H.mesh);  H.frame(t, dt, { x, z } | null, night);  H.dispose();
@@ -10,14 +10,14 @@ import { Body, RIG, FIX, TINT, COAT, ss, mix, hash, hex, faceZ } from './kit.js'
 import { quad, ear, dog } from './beasts.js';
 import { ATTRS, animalMesh, animalMaterial, put4, pack } from './material.js';
 
-const low = (T, dy, dz = 0) => T.map((s) => [s[0] + dz, s[1] - dy, s[2], s[3], s[4] || 0]);
+export const low = (T, dy, dz = 0) => T.map((s) => [s[0] + dz, s[1] - dy, s[2], s[3], s[4] || 0]);
 // צפיפות חתכים: Catmull-Rom בין החתכים (לצמר)
-function dense(T, k) {
+export function dense(T, k) {
   const out = [], n = T.length, at = (i, j) => T[Math.max(0, Math.min(n - 1, i))][j] || 0;
   for (let i = 0; i + 1 < n; i++) for (let q = 0; q < k; q++) { const t = q / k; out.push([0, 1, 2, 3, 4].map((j) => { const a = at(i - 1, j), b = at(i, j), c = at(i + 1, j), d = at(i + 2, j); const v = b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))); return j === 2 || j === 3 ? Math.max(0.004, v) : v; })); }
   out.push(T[n - 1]); return out;
 }
-const soft = (d) => 0.78 + 0.22 * ss(-0.95, 0.2, d[1]);
+export const soft = (d) => 0.78 + 0.22 * ss(-0.95, 0.2, d[1]);
 // רגליים מקופלות מתחת לגוף רובץ
 const foldF = (z, x, r) => [[z - 0.02, 0.2, r * 2, r * 1.2, x], [z, 0.15, r * 1.6, r * 1.1, x], [z + 0.07, 0.085, r * 1.2, r, x], [z + 0.12, 0.045, r, r, x], [z + 0.07, 0.035, r * 0.9, r * 0.9, x], [z, 0.035, r * 0.95, r * 0.95, x], [z - 0.05, 0.035, r * 0.5, r * 0.5, x]];
 

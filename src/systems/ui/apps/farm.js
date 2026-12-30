@@ -40,7 +40,7 @@ export default function create(K) {
     const m = (F('markets') || [])[0]; if (m) out.push(btn('נווט לחווה', () => nav(m.x, m.z, 'חוות טורבו'), 'primary', 'nav'));
     // עד הזריעה הראשונה — איך עובדים כאן, בחמישה צעדים
     if (!I.n.sown) { out.push(sec('איך עובדים בחווה')); out.push(css(h('div', { class: 'ph-card' }, ...['1 · קונים זרעים: F בחנות החווה, ליד השער', '2 · חורשים: F ליד שדה שלא נחרש', '3 · זורעים: F ליד שדה חרוש, ובוחרים מה', '4 · משקים: F ליד השדה הזרוע', '5 · כשהשלט אומר מוכן — קוצרים ב-F ומוכרים בחנות'].map((t) => h('div', { text: t }))), { display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' })); }
-    const bag = Object.entries(I.bag), seeds = Object.entries(I.seeds), all = I.crops.concat([I.apple]), nm = (k) => (all.find((c) => c.id === k) || {}).name;
+    const bag = Object.entries(I.bag), seeds = Object.entries(I.seeds), all = I.crops.concat([I.apple], I.goods || []), nm = (k) => (all.find((c) => c.id === k) || {}).name;
     out.push(sec('בתיק')); out.push(h('div', { class: 'ph-card', text: (bag.length ? bag.map(([k, v]) => `${nm(k)} ${v}`).join(' · ') : 'אין תוצרת') + ' | זרעים: ' + (seeds.length ? seeds.map(([k, v]) => `${nm(k)} ${v}`).join(' · ') : 'אין') }));
     const fs = seeds.filter(([k]) => by[k] && by[k].kind === 'field' );
     if (fs.length) { out.push(sec('מה הטרקטור יזרע')); out.push(css(h('div', { class: 'ph-card' }, ...fs.map(([k]) => act('pref_' + k, nm(k), () => { F('setPref', I.pref === k ? null : k); K.refresh(); }, false, I.pref === k ? 'primary' : ''))), { display: 'flex', flexWrap: 'wrap', gap: '6px' })); }

@@ -4,7 +4,7 @@
 import { fmtMoney } from '../ui/dom.js';
 
 // שם היחידה ברבים — כך הוא כתוב על הכרטיס (ולפיו ההסבר ב-say.js)
-const MANY = { wheat: 'שקי חיטה', corn: 'ארגזי תירס', sunflower: 'שקי גרעיני חמניות', veg: 'ארגזי ירקות', tomato: 'ארגזי עגבניות', cucumber: 'ארגזי מלפפונים', strawberry: 'סלסלות תותים', pepper: 'ארגזי פלפלים', melon: 'ארגזי מלונים', potato: 'שקי תפוחי אדמה', onion: 'שקי בצל', apple: 'ארגזי תפוחים' };
+const MANY = { wheat: 'שקי חיטה', corn: 'ארגזי תירס', sunflower: 'שקי גרעיני חמניות', veg: 'ארגזי ירקות', tomato: 'ארגזי עגבניות', cucumber: 'ארגזי מלפפונים', strawberry: 'סלסלות תותים', pepper: 'ארגזי פלפלים', melon: 'ארגזי מלונים', potato: 'שקי תפוחי אדמה', onion: 'שקי בצל', apple: 'ארגזי תפוחים', egg: 'ביצים טריות', milk: 'כדי חלב', goatmilk: 'כדי חלב עיזים', wool: 'שקי צמר' };
 const TOOLS = [['tractor', 'הטרקטור'], ['plow', 'המחרשה'], ['seeder', 'המזרעה'], ['sprayer', 'המרסס'], ['harvester', 'הקוצר']];
 const SELL = 'מכירת תוצרת', SEEDS = 'זרעים — מנה אחת לחלקה', BIZ = 'החנות עצמה', KIT = 'הטרקטור והכלים — בחצר, בלי תשלום';
 
