@@ -32,7 +32,7 @@ export function requirement(s, st) {
   if (s.type === 'wait_time') return s.vehicle ? { role: s.vehicle } : null;
   if (s.type === 'drive_to' && s.enterVehicle) return null;
   if (s.onFoot) return { foot: true };
-  if (s.needVehicle) return { vehicle: true }; // jobs/delivery.js
+  if (s.needVehicle) return { vehicle: true, cargo: (st && st.cargo) || null }; // jobs/delivery.js
   if (s.type === 'boat_to') return { role: s.boat || 'boat_motor', boat: true };
   if (s.type === 'race' && s.boat) return { role: s.boat, boat: true };
   if (s.type === 'collect' && s.winch) return { boat: true, role: 'boat_motor' };
