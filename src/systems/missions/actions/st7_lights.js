@@ -167,7 +167,7 @@ function lineStage(k) {
 }
 
 // ================= על הגבעה, והאור השלישי =================
-export const NORTH = { x: 3560, y: 92, z: -1150 }; // מאחורי הרכס
+export const NORTH = { x: 2283, y: 92, z: -379 }; // מאחורי הרכס, בכיוון כפר הנשר (1330, -912) — לשם נוסעים בפרק 8
 const LONELY = [0, 0, 1]; // קצר, קצר, ארוך: "לבד", אותה מילה מ-m32
 function endStage(k) {
   const { E, s, st } = k, T = tools(k);
@@ -188,7 +188,7 @@ function endStage(k) {
       mode = 'scope'; t = 0; b = k.add(glow(0xffe2a0, 26, 0)); bb = k.add(glow(0xffd080, 90, 0)); b.position.set(NORTH.x, NORTH.y, NORTH.z); bb.position.copy(b.position);
       // צללית הרכס: האור מציץ בדיוק מעליו
       const sh = new THREE.Shape(); sh.moveTo(-600, -900); for (let i = 0; i <= 48; i++) { const x = -600 + i * 25, d = Math.abs(x) / 600; sh.lineTo(x, -7 + 46 * Math.min(1, d * 1.7) + 7 * Math.sin(i * 1.7) * Math.min(1, d * 6) + 4 * Math.sin(i * 4.1) * Math.min(1, d * 6)); } sh.lineTo(600, -900);
-      const rd = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0x060b1c, fog: false, side: THREE.DoubleSide })); rd.position.set(lerp(3600, NORTH.x, 0.7), lerp(192, NORTH.y, 0.7), lerp(360, NORTH.z, 0.7)); rd.userData.free = true; k.add(rd);
+      const rd = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0x060b1c, fog: false, side: THREE.DoubleSide })); rd.position.set(lerp(3600, NORTH.x, 0.7), lerp(192, NORTH.y, 0.7), lerp(360, NORTH.z, 0.7)); rd.rotation.y = Math.atan2(3600 - NORTH.x, 360 - NORTH.z); rd.userData.free = true; k.add(rd);
       k.after(7.4, () => k.dialogue(T.lines('third'), { cam: false, then() { T.fade(true, 600); k.after(0.8, () => { done = true; }); } }));
     }); } });
   }
