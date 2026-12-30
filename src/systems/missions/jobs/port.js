@@ -1,5 +1,6 @@
 // עבודה: משמרות בנמל (job:port) — ארבע משמרות אצל יעקב, מנהל המשמרת, ליד שער הנמל. הכול על הנמל החי (systems/port, PORT.shift):
 //   haul  — הובלה: משאית מכולות, נתיב היציאה של הערימה, מנוף החצר מעמיס מכולה אמיתית מהפנקס, נסיעה ליעד, פריקה וחזרה;
+//   heavy — הובלה כבדה (דרגה 4): אותו דבר עם ראש תורן, נגרר ומכולת 40;
 //   count — ספירה: ברגל, 4–6 מספרים שמצוירים על המכולות, F לידה. טעות — קנס, שלוש טעויות — סוף המשמרת;
 //   fork  — מלגזה (דרגה 2): מעבירים משטחים ממקום למקום; F מעלה ומוריד את השיניים;
 //   crane — מנוף (דרגה 3): עולים בסולם לתא ומפעילים את מנוף החצר או את עגורן הרציף, עם אותן עבודות שהתור שלו היה עושה.
@@ -13,16 +14,17 @@ import { listPanel, cranePanel, hidePanel } from './port_hud.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const LTR = (s) => '\u2066' + String(s).replace(/ /g, '\u00a0') + '\u2069'; // מספר מכולה: משמאל לימין, בלי לישבר בין שורות
-export const PORT_KINDS = ['haul', 'count', 'fork', 'crane'];
-const NAME = { haul: 'הובלה', count: 'ספירת מכולות', fork: 'מלגזה', crane: 'מנוף' };
-const OPT = { haul: 'הובלה — משאית מכולות אל העיר', count: 'ספירה — למצוא מכולות לפי המספר', fork: 'מלגזה — להעביר משטחים', crane: 'מנוף — להפעיל מהתא' };
+export const PORT_KINDS = ['haul', 'count', 'fork', 'crane', 'heavy'];
+const NAME = { heavy: 'הובלה כבדה', haul: 'הובלה', count: 'ספירת מכולות', fork: 'מלגזה', crane: 'מנוף' };
+const OPT = { heavy: 'הובלה כבדה — ראש תורן ומכולת 40 רגל', haul: 'הובלה — משאית מכולות אל העיר', count: 'ספירה — למצוא מכולות לפי המספר', fork: 'מלגזה — להעביר משטחים', crane: 'מנוף — להפעיל מהתא' };
 const WHAT = {
+  heavy: 'נוהגים בראש תורן עם נגרר ארוך: פונים רחב, כי הנגרר חותך את הפינה. עוצרים ישר בנתיב ההעמסה, מקבלים מכולת 40 רגל, ופורקים לאורך המרכז הלוגיסטי, מול הדלת הרחבה.',
   haul: 'עולים על משאית המכולות, עוצרים בנתיב ההעמסה, ומנוף החצר מעמיס את המכולה שבהזמנה. מביאים אותה ליעד, פורקים, ומחזירים את המשאית לשער.',
   count: 'מקבלים רשימת מספרים ומחפשים כל מכולה בערימה לפי המספר שמצויר עליה. F מול המכולה — לספור. טעות — קנס, שלוש טעויות — סוף המשמרת.',
   fork: 'נוהגים במלגזה: השיניים נכנסות לפתחים של המשטח, F מרים, ו-F מניח על הסימון הצהוב. כל המשטחים — והמשמרת הסתיימה.',
   crane: 'עולים בסולם לתא של המנוף: חיצים מזיזים, Shift מעלה, רווח מוריד, ו-F נועל או משחרר כשהתופסן יושב על המכולה. שלוש הרמות.',
 };
-const RANK = { haul: 1, count: 1, fork: 2, crane: 3 };
+const RANK = { heavy: 4, haul: 1, count: 1, fork: 2, crane: 3 };
 const COLOR_HE = ['אדומה', 'כחולה', 'ירוקה', 'כתומה', 'צהובה', 'בורדו', 'טורקיז', 'אפורה', 'שמנת', 'כחול כהה', 'לבנה'];
 const FINE = 30, STRIKES = 3, LIFTS = 3;
 const TIME = { count: 330, fork: 330, crane: 480 };
@@ -73,17 +75,17 @@ function leaveLater(E, vid) {
 // ---------- הובלה ----------
 const haul = {
   start(M, s, st, E) {
-    const H = st.H = PORT.shift.haul();
+    const heavy = st.heavy = st.kind === 'heavy', H = st.H = PORT.shift.haul(heavy);
     const ds = H.dests(), n = (M.def.shiftN || 0) % Math.max(1, ds.length);
     st.dest = s.dest && ds.find((d) => d.id === s.dest) ? s.dest : ds[n] && ds[n].id;
     const d = ds.find((q) => q.id === st.dest) || { go: 1500, back: 1500, name: '' };
     st.dName = d.name;
-    st.T = Math.round((210 + (d.go + d.back) / 11) / 10) * 10;
+    st.T = Math.round((heavy ? 280 + (d.go + d.back) / 9.5 : 210 + (d.go + d.back) / 11) / 10) * 10;
     st.dist = Math.round(d.go + d.back + 700);
     st.park = E.shoulder(E.place('port_gate', 'road'), -0.1);
     st.park = { x: st.park.x + Math.sin(st.park.heading) * 16, z: st.park.z - Math.cos(st.park.heading) * 16, h: st.park.heading };
-    st.vid = E.spawnNpc(M, 'port_truck', { x: st.park.x, z: st.park.z, heading: st.park.h }, { driver: 'none' });
-    if (st.vid) M.vehicles.port_truck = st.vid;
+    st.vid = E.spawnNpc(M, heavy ? 'port_semi' : 'port_truck', { x: st.park.x, z: st.park.z, heading: st.park.h }, { driver: 'none' });
+    if (st.vid) M.vehicles[heavy ? 'port_semi' : 'port_truck'] = st.vid;
     H.bind(st.vid);
     st.sub = 'truck';
   },
@@ -128,7 +130,7 @@ const haul = {
   },
   target(M, s, st, E) {
     const H = st.H, p = E.pos();
-    if (st.sub === 'truck' || !st.inside) { const v = E.vehicle(st.vid); return v ? { x: v.x, z: v.z, radius: 4, label: 'משאית המכולות' } : null; }
+    if (st.sub === 'truck' || !st.inside) { const v = E.vehicle(st.vid); return v ? { x: v.x, z: v.z, radius: 4, label: st.heavy ? 'ראש התורן' : 'משאית המכולות' } : null; }
     if (st.sub === 'lane') {
       if (!inYard(p)) return { x: GATE_IN.x - 3, z: GATE_IN.z, radius: 8, label: 'כניסת המשאיות לנמל' };
       return H.req ? { ...H.stopAt(), radius: 3, label: 'מקום ההעמסה' } : null;
@@ -139,9 +141,9 @@ const haul = {
   },
   objective(M, s, st) {
     const H = st.H, num = H.box ? LTR(H.box.num) : '';
-    if (st.sub === 'truck') return 'עלה על משאית המכולות (E)';
-    if (!st.inside) return 'חזור למשאית המכולות (E)';
-    const fix = { turn: 'ישר את המשאית לכיוון החץ', side: 'המשאית עומדת הצידה מהסימון — ישר אותה', back: 'עברת את הסימון — קצת אחורה', fwd: 'עוד קצת קדימה, עד הסימון' }[st.hint];
+    if (st.sub === 'truck') return st.heavy ? 'עלה על ראש התורן (E)' : 'עלה על משאית המכולות (E)';
+    if (!st.inside) return st.heavy ? 'חזור לראש התורן (E)' : 'חזור למשאית המכולות (E)';
+    const fix = { turn: st.heavy ? 'ישר את המשאית והנגרר: קצת אחורה, ואז ישר קדימה' : 'ישר את המשאית לכיוון החץ', side: 'המשאית עומדת הצידה מהסימון — ישר אותה', back: 'עברת את הסימון — קצת אחורה', fwd: 'עוד קצת קדימה, עד הסימון' }[st.hint];
     if (st.sub === 'lane') return !H.req ? 'ממתינים להזמנה מהמחשב של הנמל…' : fix || (st.hint === 'hold' ? `עמוד במקום — המנוף מוריד את ${num}` : st.hint === 'stop' ? 'עצור כאן' : `הזמנה ${num} · היכנס לנתיב ההעמסה ועצור על הסימון הצהוב`);
     if (st.sub === 'up') return 'המנוף מתרחק — רגע';
     if (st.sub === 'go') return fix || (st.hint === 'busy' ? 'המלגזה עסוקה במשאית אחרת — חכה על הסימון' : st.hint === 'stop' ? 'עצור על הסימון' : `הבא את ${num} אל ${st.dName}`);
@@ -402,7 +404,7 @@ const crane = {
   },
   debug: (st) => ({ ...st.C.snapshot(), kind: 'crane', craneKind: st.C.kind, sub: st.sub, n: st.n, goal: st.goal, view: st.view, ladder: st.C.ladder(), state: st.C.state() }),
 };
-const KIND = { haul, count, fork, crane };
+const KIND = { haul, heavy: haul, count, fork, crane };
 
 // ---------- השלב: יעקב בשער, בחירת המשמרת, והמשמרת ----------
 let last = null; // ?test — המצב לבדיקות (tests/port/shifts.mjs)
@@ -436,7 +438,7 @@ export const port = {
     M.def.summary = WHAT[kind];
     M.def.quote = { distance: 0, timeLimit: st.T };
     M.def.reward = { ...(M.def.reward || {}), money: expectedPay(E, 'port', { timeLimit: st.T }, Math.round((240 * 0.7 * st.T) / 60)) };
-    say(E, M, text(s, kind));
+    say(E, M, text(s, kind === 'heavy' ? 'haul' : kind));
     E.stepChanged(M);
   },
   event(M, s, st, E, type, e) {

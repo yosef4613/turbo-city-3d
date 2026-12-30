@@ -46,7 +46,7 @@ export function createPortSim(opts) {
     const u = { boxes: [], x: 0, y: 0, z: 0, h: 0, held: null, stage: '', dest: kind === '40' ? 'rail' : 'road', busy: false, t: S.t };
     if (kind === '40') u.boxes.push(makeBox(LEN40));
     else { for (const sd of [-1, 1]) { const b = makeBox(LEN20); b.oz = sd * (LEN20 / 2 + 0.035); u.boxes.push(b); } }
-    if (kind === '40' && (Math.imul(u.boxes[0].id, 40503) >>> 4) % 100 < 45) u.dest = 'road'; // כמעט חצי מה-40 יוצאות על ראש תורן, והשאר ברכבת
+    if (kind === '40' && (Math.imul(u.boxes[0].id, 40503) >>> 4) % 100 < 28) u.dest = 'road'; // כרבע מה-40 יוצאות על ראש תורן, והשאר ברכבת
     for (const b of u.boxes) b.u = u;
     S.units.add(u);
     return u;

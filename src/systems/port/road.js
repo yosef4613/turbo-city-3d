@@ -97,7 +97,7 @@ export function createRoad(E, sim, opts) {
     const pts = [], q = { lane: ln, s: 0 };
     for (let s = a0; s <= b1 + 0.01; s += 1.5) { q.s = s; const p = poseOn(q); q.s = s + 0.5; const n = poseOn(q), h = Math.atan2(n.x - p.x, -(n.z - p.z)), o = off * smooth((s - a0) / tp) * (1 - smooth((s - s1 - 4) / tp)); pts.push([p.x + Math.cos(h) * o, p.z + Math.sin(h) * o]); }
     const R = makeRoute(pts, 0.4), mid = pts[Math.round((s1 - a0) / 1.5)], st = nearS(R, mid[0], mid[1]);
-    return { kind: 'dest', key: D.id, D, R, inn: { lane: ln, s: a0 }, out: { lane: ln, s: b1 }, sStop: st, hide0: 1e9, hide1: -1, wait: 0, sMerge: st + 3.5, side: true, off, tp, a0, s1, clear: bay ? null : pts.filter((p, i) => i > 6 && i * 1.5 < s1 - a0 + 14).map((p) => ({ x: p[0], z: p[1] })), bay: bay ? { t: -1, box: null, truck: null, D, x: D.x, z: 0, h: Math.PI, gy: 0, top: 0, bx: D.x, bz: 0 } : null };
+    return { kind: 'dest', key: D.id, D, R, inn: { lane: ln, s: a0 }, out: { lane: ln, s: b1 }, sStop: st, hide0: 1e9, hide1: -1, wait: 0, sMerge: st + 3.5, side: true, cz: dm.cz, off, tp, a0, s1, clear: bay ? null : pts.filter((p, i) => i > 6 && i * 1.5 < s1 - a0 + 14).map((p) => ({ x: p[0], z: p[1] })), bay: bay ? { t: -1, box: null, truck: null, D, x: D.x, z: 0, h: Math.PI, gy: 0, top: 0, bx: D.x, bz: 0 } : null };
   }
   function yardLeg(D) {
     const h = Math.atan2(D.ux, -D.uz), nx = -D.uz, nz = D.ux; // ימינה מכיוון הנסיעה

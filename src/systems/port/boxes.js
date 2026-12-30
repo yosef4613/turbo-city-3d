@@ -103,6 +103,7 @@ function tankBody(b, f, L, seg, rich) {
   for (const s of [-1, 1]) { b.box(s * (W - 0.06) - 0.06, s * (W - 0.06) + 0.06, 0.02, 0.15, -L + 0.15, L - 0.15, post, { skip: 'fk' }); b.box(s * (W - 0.05) - 0.05, s * (W - 0.05) + 0.05, H - 0.12, H - 0.01, -L + 0.15, L - 0.15, post, { skip: 'fk' }); }
   // לוח המספר (הכיתוב יושב עליו — mesh.js numbersGeo)
   for (const s of [1, -1]) { const m = s * -1 * (L - 1.6); b.box(s > 0 ? W - 0.03 : -W, s > 0 ? W : -W + 0.03, 1.94, 2.38, m - 1.42, m + 1.42, g1(0.95), { ao: 1 }); }
+  for (const w of ['f', 'k']) face(b, L, w, -1.06, 1.18, 1.94, 2.44, w === 'k' ? 0.012 : 0.002, g1(0.95)); b.quad([-1.15, H, L - 0.26], [1.15, H, L - 0.26], [1.15, H, L - 0.66], [-1.15, H, L - 0.66], g1(0.95));
   const was = f.flat; f.flat = true;
   const lit = (k) => 0.55 + 0.5 * Math.max(0, Math.sin(((k + 0.5) / seg) * Math.PI * 2)), p = (k, q, z) => { const a = (k / seg) * Math.PI * 2; return [Math.cos(a) * q, cy + Math.sin(a) * q, z]; }, nr = (k) => { const a = (k / seg) * Math.PI * 2; return [Math.cos(a), Math.sin(a), 0]; };
   for (let k = 0; k < seg; k++) {

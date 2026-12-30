@@ -5,6 +5,7 @@
 //   PORT.shift = { haul(), crane(kind, k), marks(shape, list), scan(n), bestSts(n) }
 import * as THREE from 'three';
 import * as M from './mesh.js';
+import { TR } from './trailer.js';
 import { ROWS, BAYS, BAY_Z, BAY_D, TIERS, RTG, RTG_ZONE, LANE_OUT, BOX_H, bayZ } from './plan.js';
 import { TRAILER_Y } from './sim.js';
 
@@ -91,29 +92,34 @@ export function createShift({ ctx, sim, road, groundAt }) {
   const DOOR_Z = 6.4; // מרכז המשאית מקיר המחסן
 
   // ---------- הובלה: המשאית של השחקן ----------
-  function haul() {
+  // heavy — ראש תורן עם נגרר ומכולת 40: עוצרים כך שהנגרר (ולא הקבינה) מתחת למנוף, ופורקים לאורך המרכז הלוגיסטי מול הדלת הרחבה
+  function haul(heavy = false) {
+    const cls = heavy ? 'semi' : 'cont', list = () => (road.ready() && road.legs.get(cls)) || [], cz = () => (heavy ? (list()[0] ? list()[0].leg.cz : 7) : DECK.z), cy = heavy ? TR.y : DECK.y;
+    const rig = () => (t.vid ? road.rigs.get(t.vid) : null);
+    const bx = (k) => { const r = heavy && rig(); return r && r.hx < 1e8 ? (k ? r.hz + Math.cos(r.th) * TR.z : r.hx - Math.sin(r.th) * TR.z) : k ? t.z + Math.cos(t.h) * cz() : t.x - Math.sin(t.h) * cz(); };
     const t = { id: 'player', vid: null, x: 0, z: 0, h: 0, v: 0, cargo: null };
     let req = null, dest = null, box = null, L = null, pad = null, leg = null, held = null;
     const _v = {};
     const okAt = (q, lat = 0.95, lon = 1.1, ang = 0.17) => {
       const dx = t.x - q.x, dz = t.z - q.z, fx = Math.sin(q.h), fz = -Math.cos(q.h);
       const al = dx * fx + dz * fz, la = -dx * fz + dz * fx, da = wrap(t.h - q.h);
-      return { al, la, da, d: Math.hypot(dx, dz), ok: Math.abs(la) < lat && Math.abs(al) < lon && Math.abs(da) < ang, v: Math.abs(t.v) };
+      const r = heavy && rig(), fold = r ? wrap(r.th - t.h) : 0; // הנגרר עוד לא התיישר
+      return { al, la, da: Math.abs(fold) > 0.2 && Math.abs(da) < ang ? 1 : da, fold, d: Math.hypot(dx, dz), ok: Math.abs(fold) < 0.2 && Math.abs(la) < lat && Math.abs(al) < lon && Math.abs(da) < ang, v: Math.abs(t.v) };
     };
-    const stopAt = () => ({ x: LANE_OUT, z: req.z - DECK.z, h: 0 });
+    const stopAt = () => ({ x: LANE_OUT, z: req.z - cz(), h: 0 });
     const destStop = () => {
       const D = dest.D;
-      return D.kind === 'yard' ? { x: D.x, z: D.z, h: Math.atan2(D.ux, -D.uz) } : { x: D.d1 - DECK.z, z: D.face + DOOR_Z, h: -Math.PI / 2 };
+      return D.kind === 'bay' ? { x: D.x - cz(), z: D.face + DOOR_Z, h: -Math.PI / 2 } : D.kind === 'yard' ? { x: D.x, z: D.z, h: Math.atan2(D.ux, -D.uz) } : { x: D.d1 - DECK.z, z: D.face + DOOR_Z, h: -Math.PI / 2 };
     };
     const api = {
       t, get box() { return box; }, get dest() { return dest ? dest.D : null; }, get req() { return !!req; }, get loading() { return !!L; },
-      dests: () => (road.ready() ? road.dests.map((d) => ({ id: d.D.id, name: d.D.name, go: d.go.s1 - d.go.s0, back: d.back.s1 - d.back.s0 })) : []),
+      dests: () => (road.ready() ? list().map((d) => ({ id: d.D.id, name: d.D.name, go: d.go.s1 - d.go.s0, back: d.back.s1 - d.back.s0 })) : []),
       /** הזמנה: מכולה אמיתית מהערימה (ננעלת עד שנטענת או מבוטלת) → { num, ci } | null */
       order(id) {
         if (req) return box;
-        dest = road.dests.find((d) => d.D.id === id) || road.dests[0];
+        dest = list().find((d) => d.D.id === id) || list()[0];
         if (!dest) return null;
-        req = sim.requestRoad();
+        req = heavy ? sim.requestRoad('40', 2738) : sim.requestRoad();
         const f = req && sim.find(req.num);
         box = f ? f.b : null;
         return box;
@@ -126,10 +132,10 @@ export function createShift({ ctx, sim, road, groundAt }) {
         if (L || !req) return;
         const q = stopAt();
         L = { cell: null };
-        const me = L, y0 = groundAt(LANE_OUT, q.z) + DECK.y;
+        const me = L, y0 = groundAt(LANE_OUT, q.z) + cy;
         req.load({
-          get x() { return me.cell ? me.cell.x : t.x - Math.sin(t.h) * DECK.z; },
-          get z() { return me.cell ? me.cell.z : t.z + Math.cos(t.h) * DECK.z; },
+          get x() { return me.cell ? me.cell.x : bx(0); },
+          get z() { return me.cell ? me.cell.z : bx(1); },
           get y() { return me.cell ? sim.cellY(me.cell, me.cell.us.length) : y0; },
           ready: () => !!me.cell || (okAt(q).ok && Math.abs(t.v) < 0.12),
           got(u) {
@@ -142,7 +148,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
       unload() {
         if (leg) return true;
         const D = dest.D;
-        if (D.kind === 'yard') { const st = dest.leg.st; if (!st || st.t >= 0) return false; st.t = 0; st.truck = t; leg = { st }; } else { if (un) return false; leg = { un: unloadStart(D, t) }; }
+        if (D.kind === 'yard' || D.kind === 'bay') { const st = dest.leg.st || dest.leg.bay; if (!st || st.t >= 0) return false; st.t = 0; st.truck = t; leg = { st }; } else { if (un) return false; leg = { un: unloadStart(D, t) }; }
         held = { t: 0, x: t.x, z: t.z, h: t.h, q: destStop() };
         return true;
       },
@@ -151,7 +157,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
         if (!leg) return null;
         if (t.cargo) return 'work';
         const T = leg.st ? leg.st.t : leg.un.t;
-        if (T < 12.4 && T >= 0) return 'work'; // עד שהמלגזה התרחקה עם המכולה
+        if (T < (heavy ? 14 : 12.4) && T >= 0) return 'work'; // עד שהמלגזה התרחקה עם המכולה
         if (held) { held = null; V().carry(t.vid, null); }
         return 'done';
       },
@@ -164,7 +170,8 @@ export function createShift({ ctx, sim, road, groundAt }) {
           V().carry(t.vid, { x: held.x + (q.x - held.x) * e, z: held.z + (q.z - held.z) * e, heading: held.h + wrap(q.h - held.h) * e, speed: 0 }, dt);
         }
         const u = t.cargo;
-        if (u) { u.x = t.x - Math.sin(t.h) * DECK.z; u.z = t.z + Math.cos(t.h) * DECK.z; u.h = t.h; u.y = groundAt(t.x, t.z) + DECK.y; }
+        if (u) { const r = heavy && rig(); u.x = bx(0); u.z = bx(1); u.h = r ? r.th : t.h; u.y = groundAt(t.x, t.z) + cy; if (r) { r.cargo = u; r.own = t; } }
+        else if (heavy) { const r = rig(); if (r && r.own === t) { r.cargo = null; r.own = null; } } // הנגרר והמכולה מצוירים ב-view.js, לפי rigs
       },
       /** סוף / ביטול בכל מצב: הכול חוזר לפנקס */
       end() {
@@ -179,6 +186,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
         }
         if (leg && leg.st && leg.st.truck === t) leg.st.truck = null;
         if (leg && leg.un && leg.un.truck === t) leg.un.truck = null;
+        if (heavy) { const r = rig(); if (r && r.own === t) { r.cargo = null; r.own = null; } }
         if (t.cargo) { t.cargo.truck = null; sim.kill(t.cargo); t.cargo = null; }
         req = null; L = null; leg = null;
       },
@@ -187,7 +195,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
     const _o = new THREE.Matrix4(), _u = new THREE.Matrix4(), _s = new THREE.Vector3(1, 1, 1);
     function draw(K) {
       if (pad) K.put(shape(K, 'padTruck'), pad.x, groundAt(pad.x, pad.z) + 0.1, pad.z, pad.h, pad.ok ? PAD_COL.ok : PAD_COL.go);
-      if (!t.vid || !t.cargo) return;
+      if (!t.vid || !t.cargo || heavy) return;
       const o = V().object3d(t.vid);
       if (!o) return;
       _o.compose(o.position, o.quaternion, _s); _u.makeTranslation(0, DECK.y, DECK.z).premultiply(_o);

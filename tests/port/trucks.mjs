@@ -37,10 +37,10 @@ if (!part || part === 'drive') {
     const vid = t.vid, num = t.cargo.boxes[0].num; if (Pl.mode() === 'drive') Pl.exit(true);
     Pl.enter(vid); T.step(20);
     const R = () => P.road.rigs.get(vid); out.driver = V.get(vid).driver; out.cargo = !!(R() && R().cargo && R().cargo.boxes[0].num === num); out.free = t.vid !== vid;
-    // מגרש פתוח: ישר, פנייה, ורוורס
-    Pl.teleport(1285, 2700, 0); T.step(10); const f = () => { const g = V.get(vid), r = R(); return Math.atan2(Math.sin(r.th - g.heading), Math.cos(r.th - g.heading)); };
+    // מסלול פתוח (שדה התעופה): ישר, פנייה, ורוורס
+    Pl.teleport(1700, 3600, Math.PI / 2); T.step(10); const f = () => { const g = V.get(vid), r = R(); return Math.atan2(Math.sin(r.th - g.heading), Math.cos(r.th - g.heading)); };
     const run = (c, n) => { for (let i = 0; i < n; i++) { V.setControls(vid, c); T.simOnly(1); } };
-    run({ throttle: 1, steer: 0 }, 240); out.v = V.get(vid).speed; out.straight = f(); run({ throttle: 0.5, steer: 0.8 }, 150); out.turn = f(); run({ throttle: 0.5, steer: 0 }, 260); out.back = f();
+    run({ throttle: 1, steer: 0 }, 240); out.v = V.get(vid).speed; out.straight = f(); run({ throttle: 0.5, steer: 0.8 }, 150); out.turn = f(); run({ throttle: 0.3, steer: 0 }, 300); out.back = f();
     run({ brake: 1 }, 200); out.stillCargo = !!(R() && R().cargo);
     const q = []; const r2 = R(); P.near(r2.hx, r2.hz, 10, q); out.own = q.some((o) => Math.abs(o.x - (r2.hx - Math.sin(r2.th) * 5.35)) < 0.1); // הנגרר שלי לא קיר בשבילי
     Pl.exit(true); T.step(5); q.length = 0; P.near(r2.hx, r2.hz, 10, q); out.wall = q.some((o) => Math.abs(o.x - (r2.hx - Math.sin(r2.th) * 5.35)) < 0.2);
