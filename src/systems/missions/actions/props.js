@@ -100,10 +100,11 @@ B.sign = (o) => {
     text(q, o.text || 'פלאפל השוק', W / 2, H * 0.44, Math.round(H * 0.36), o.fg || '#ffd23f', 900);
     if (o.sub) text(q, o.sub, W / 2, H * 0.78, Math.round(H * 0.15), '#ffffff', 700);
   });
-  const face = plane(w, h, tex, { ds: true, e: 0.15 });
-  face.position.set(0, h / 2 + 0.03, 0);
+  // שתי פנים (קדימה ואחורה): לוח דו־צדדי אחד הראה מאחור כתב ראי, וכך השלט של m03 נראה מהרחוב
+  const face = plane(w, h, tex, { e: 0.15 }), rear = new THREE.Mesh(face.geometry, face.material);
+  face.position.set(0, h / 2 + 0.03, 0.002); rear.position.set(0, h / 2 + 0.03, -0.002); rear.rotation.y = Math.PI;
   const lift = new THREE.Group(); g.add(lift);
-  lift.add(face);
+  lift.add(face, rear);
   const fr = mat('#5a4632', { r: 0.8 });
   for (const [x, y, sw, sh] of [[0, 0.015, w + 0.06, 0.03], [0, h + 0.045, w + 0.06, 0.03], [-w / 2 - 0.015, h / 2 + 0.03, 0.03, h + 0.06], [w / 2 + 0.015, h / 2 + 0.03, 0.03, h + 0.06]]) {
     const b = box(sw, sh, 0.05, fr); b.position.set(x, y, 0); lift.add(b);
