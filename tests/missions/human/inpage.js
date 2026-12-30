@@ -2,7 +2,7 @@
 // מכוון את המצלמה בגרירת עכבר, נוהג עם עקיפת מכשולים, הולך ברגל ומשיט סירה. בלי טלפורט ובלי trigger.
 // כל פונקציה רצה עד ~maxTicks צעדים ומחזירה למה עצרה; ה-Node (human.mjs) מחליט מה הלאה.
 window.__mkH = (net) => {
-  const T0 = window.__TC3D; let ticks0 = 0;
+  const T0 = window.__TC3D; let ticks0 = window.__tick0 || 0; // דף חדש (reopen) ממשיך את אותו שעון
   // צעדים בלי ציור (input.tap של testapi: צעד אחד בלי פריים) ופריים אחד כל 12 צעדים — פי כמה מהר יותר ב-SwiftShader
   let sinceFrame = 0;
   // יומן אירועים שלא מאבד כלום: bus.history שומר רק 300 אירועים, וקטע נהיגה של 20 שנ׳ מוחק שורות (→ "רגעים מתים" שלא היו). דוגמים כל 20 צעדים, עם הזמן המדויק
@@ -44,9 +44,9 @@ window.__mkH = (net) => {
     for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     const total = lens[lens.length - 1], k0 = key(), t0 = tkey(), boat = !!o.boat;
     const at = (d) => { d = Math.max(0, Math.min(total, d)); let j = 1; while (j < pts.length - 1 && lens[j] < d) j++; const L = lens[j] - lens[j - 1] || 1e-6, t = (d - lens[j - 1]) / L; return [pts[j - 1][0] + (pts[j][0] - pts[j - 1][0]) * t, pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * t]; };
-    let s = 0, i = 1, ticks = 0, stuck = 0, rev = 0, revSide = 0, revs = 0, maxK = 0, lat = 0, dodges = 0, prevSpd = 0, hits = 0, lastS = 0, noProg = 0, waitT = 0;
+    let s = 0, i = 1, ticks = 0, stuck = 0, rev = 0, revSide = 0, revs = 0, maxK = 0, lat = 0, dodges = 0, prevSpd = 0, hits = 0, lastS = 0, noProg = 0, waitT = 0, rescues = 0, swerve = 0;
     const N = 4, trail = [], dmg0 = (V.get(vid) || {}).damage || 0;
-    const ret = (why) => { off(); const v = V.get(vid) || {}; return { why, ticks, s: Math.round(s), total: Math.round(total), maxK, revs, dodges, hits, dmg0, dmg: v.damage || 0, x: Math.round(v.x), z: Math.round(v.z), trail: trail.slice(-8) }; };
+    const ret = (why) => { off(); const v = V.get(vid) || {}; return { why, ticks, s: Math.round(s), total: Math.round(total), maxK, revs, rescues, dodges, hits, dmg0, dmg: v.damage || 0, x: Math.round(v.x), z: Math.round(v.z), trail: trail.slice(-8) }; };
     while (ticks < (o.max || 1800)) {
       const v = V.get(vid);
       if (!v || P.vehicle() !== vid) return ret('novehicle');
@@ -75,8 +75,8 @@ window.__mkH = (net) => {
         if (f < 1 || f > reach) continue;
         const along = (q.speed || 0) * Math.cos(q.heading - v.heading);
         if (Math.abs(l) < width && (!block || f < block.f)) block = { f, l, along };
-        else if (l >= width && l < 5.6 && f < reach) blockR = true;
-        else if (l <= -width && l > -5.6 && f < reach) blockL = true;
+        else if (l >= width && l < 4.4 && f < reach) blockR = true;
+        else if (l <= -width && l > -4.4 && f < reach) blockL = true;
       }
       if (block) {
         dodges++;
@@ -103,9 +103,12 @@ window.__mkH = (net) => {
       if (ticks % 300 < N) trail.push([Math.round(v.x), Math.round(v.z), Math.round(spd * 3.6), Math.round((v.damage || 0) * 100)]);
       if (s - lastS > 3) { lastS = s; noProg = 0; } else noProg += N;
       if (spd < 0.7 && vmax <= 0 && !atEnd) waitT += N; else if (spd > 2) waitT = 0;
-      if (waitT > 420) { waitT = 0; stuck = 200; }
+      if (waitT > 200) { waitT = 0; stuck = 200; }
       if (spd < 0.7 && vmax > 0 && ticks > 60) stuck += N; else stuck = Math.max(0, stuck - N);
       if ((stuck > 130 || (noProg > 900 && vmax > 0)) && !rev) { rev = 100 + revs * 25; revSide = revs % 2 ? -1 : 1; stuck = 0; noProg = 0; revs++; if (revs > 6) return ret('stuck'); }
+      // "הרכב תקוע · R — להחזיר את הרכב לכביש": עושים מה שכתוב, ואז עוקפים מהצד השני
+      if (ticks % 60 < N) { const e = document.querySelector('.tcr-hint.on'); if (e) { off(); T.stepOnly(10); tap('radio'); T.stepOnly(60); ticks += 78; rescues++; rev = 0; stuck = 0; swerve = 240; continue; } }
+      if (swerve > 0) { swerve -= N; lat = rescues % 2 ? -3.5 : 3.5; }
       if (rev > 0) {
         rev -= N; hold('down'); release('up'); release('boost');
         const e2 = err > 0 ? 1 : -1; set('left', e2 * (revs > 2 ? revSide : 1) > 0); set('right', e2 * (revs > 2 ? revSide : 1) < 0);
@@ -173,6 +176,38 @@ window.__mkH = (net) => {
     off();
   }
 
+  // בתוך חדר של העיר (rooms): פונים ב-A/D והולכים ב-W לפי הדרך של החדר; נתקעו — צעד הצידה
+  const RMS = () => { const C = T.api('city'); return C.rooms ? C.rooms() : null; };
+  const inRoom = () => { const R = RMS(); return !!(R && R.building && R.building() && R.where()); };
+  function room(tx, tz, o = {}) {
+    const k0 = key(), t0 = o.sub || ''; let ticks = 0, still = 0, last = null, side = 1, d = 1e9, side_t = 0, way = null, plan = 0, stair = null;
+    const ret = (why) => { off(); return { why, ticks, d: Math.round(d * 10) / 10 }; };
+    const obj0 = (M.active() || {}).objective; void t0;
+    while (ticks < (o.max || 2400)) {
+      const w = inRoom() && RMS().where(); if (!w) return ret('out');
+      const q = RMS().pos(), ox = w.x - q.x, oz = w.z - q.z, oy = w.y - q.y, R = RMS().R(), P = R.plan || (R.B && R.B.plan), up = Number.isFinite(o.y) ? o.y - w.y : 0;
+      d = Math.hypot(tx - w.x, tz - w.z); if (Math.abs(up) < 1.4 && d < (o.near || 0.6)) return ret('there'); void oy;
+      if (plan <= 0) {
+        plan = 40; way = null;
+        let g = [tx - ox, tz - oz];
+        if (Math.abs(up) > 1.4 && P && P.storeys) {
+          const Sx = P.storeys[up > 0 ? q.storey : q.storey - 1] || P.storeys[q.storey], L = (Sx.stairs || []).map((s) => { const [x0, z0, x1, z1] = s.r, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, lo = s.dir === 'n' ? [cx, z1 + 0.5] : s.dir === 's' ? [cx, z0 - 0.5] : s.dir === 'e' ? [x0 - 0.5, cz] : [x1 + 0.5, cz], hi = s.dir === 'n' ? [cx, z0 - 0.5] : s.dir === 's' ? [cx, z1 + 0.5] : s.dir === 'e' ? [x1 + 0.5, cz] : [x0 - 0.5, cz]; return up > 0 ? { a: lo, b: hi } : { a: hi, b: lo }; }).sort((a, b) => Math.hypot(a.a[0] - q.x, a.a[1] - q.z) - Math.hypot(b.a[0] - q.x, b.a[1] - q.z));
+          if (!R.st.onStair) stair = L[0] || null;
+          if (stair) g = R.st.onStair || Math.hypot(stair.a[0] - q.x, stair.a[1] - q.z) < 0.6 ? stair.b : stair.a;
+        } else if (!R.st.onStair) stair = null; else if (stair) g = stair.b;
+        way = (g === (stair && stair.b) ? null : RMS().path(g[0], g[1])) || [g]; way = way.map((a) => [a[0] + ox, a[1] + oz]);
+      }
+      while (way.length > 1 && Math.hypot(way[0][0] - w.x, way[0][1] - w.z) < 0.35) way.shift();
+      const e = wrap(hd(way[0][0] - w.x, way[0][1] - w.z) + (side_t > 0 ? side * 1.1 : 0) - w.heading); side_t -= 2; plan -= 2;
+      set('right', e > 0.1); set('left', e < -0.1); set('up', Math.abs(e) < 0.5);
+      T.step(2); ticks += 2;
+      if (last && Math.hypot(w.x - last[0], w.z - last[1]) < 0.015 && Math.abs(e) < 0.5) still += 2; else still = 0; last = [w.x, w.z];
+      if (still > 24) { still = 0; side = -side; side_t = 50; }
+      if (key() !== k0 || (ticks % 40 < 2 && (M.active() || {}).objective !== obj0 && !/\d/.test(obj0 || ''))) return ret('step');
+    }
+    return ret('blocked');
+  }
+
   // מסלול ברגל: A* ברשת 1 מ' סביב השחקן, לפי הקופסאות של הבניינים, הרכבים והמים (מה שעין אנושית רואה)
   function footPath(tx, tz) {
     const p = P.position(), C = T.api('city'), R0 = 70;
@@ -235,7 +270,7 @@ window.__mkH = (net) => {
     const out = [];
     for (let i = 0; i < pts.length; i++) {
       const p = pts[Math.max(0, i - 1)], q = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-      const c = net.nearest(pts[i][0], pts[i][1], { maxDist: 30 }), w = c ? (net.classes[c.cls] || {}).width || 8 : 0, off = Math.min(4.5, w * 0.22);
+      const c = net.nearest(pts[i][0], pts[i][1], { maxDist: 30 }), w = c ? (net.classes[c.cls] || {}).width || 8 : 0, off = Math.min(4.5, w * (c && /highway|avenue/.test(c.cls) ? 0.22 : 0.14)); // ברחוב חונים לאורך המדרכה: נוהגים קרוב לקו האמצע
       out.push([pts[i][0] - ((q[1] - p[1]) / L) * off, pts[i][1] + ((q[0] - p[0]) / L) * off]);
     }
     const e = out[out.length - 1];
@@ -289,5 +324,5 @@ window.__mkH = (net) => {
     if (!a || full) { const S = T.state(); Object.assign(o, { avail: M.available(), retry: S.missions.retry, done: S.missions.done, next: S.ui.storyNext, prompt: S.ui.prompt, objective: S.ui.objective, open: S.ui.open }); }
     return o;
   }
-  return { setBlocks, indoor, indoorPush, takeEvents, road, footPath, draw, ticks: () => ticks0, step: (n) => simStep(n), key, tkey, hold, release, tap, off, mouse, drive, tail, walk, look, mouseHold, waterPath, status, camYaw, wanted, wrap };
+  return { inRoom, room, setBlocks, indoor, indoorPush, takeEvents, road, footPath, draw, ticks: () => ticks0, step: (n) => simStep(n), key, tkey, hold, release, tap, off, mouse, drive, tail, walk, look, mouseHold, waterPath, status, camYaw, wanted, wrap };
 };

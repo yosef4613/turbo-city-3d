@@ -230,12 +230,14 @@ function build(k) {
       for (const o of [beam, prints]) if (o) o.removeFromParent(); for (const o of own) o.dispose();
     },
   };
+  let wantT = 0;
   function step(dt) {
     const inn = inside();
     if (wasIn && !inn) { R = beam = prints = null; ext = false; back = 0; locked = false; if (L.owner) L.owner.dirty(); }
     wasIn = inn;
-    // עומדים על הסף והדלת לא נפתחה (10 שנ') — מכניסים, ולא נתקעים
-    const p = pos0(), q = L.wantIn;
+    // עומדים על הסף והדלת לא נפתחה (10 שנ') — מכניסים, ולא נתקעים. way() נקראת רק כל כמה צעדים: הבקשה תקפה חצי שנייה (אחרת המונה התאפס בכל צעד)
+    if (L.wantIn) wantT = 0.6; else wantT -= dt;
+    const p = pos0(), q = wantT > 0;
     if (!inn && q && !p.vid && RM.state() === 'out' && Math.hypot(p.x - A.outside.x, p.z - A.outside.z) < 2.2) { if ((doorT += dt) > 10) { doorT = 0; RM.enter(ROOM_ID, { force: true }); } } else doorT = 0;
     L.wantIn = false;
   }

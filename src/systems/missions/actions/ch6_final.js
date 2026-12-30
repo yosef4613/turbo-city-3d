@@ -419,7 +419,7 @@ function cliffStage(k) {
     },
     objective: () => 'על צוק המגדלור',
     target: () => null,
-    exit() { U.fade(false, 300); },
+    exit() { P.teleport(CLIFF.x, CLIFF.z, -Math.PI / 2); U.fade(false, 300); }, // הפנים אל דלת המגדלור: "היכנס למגדלור" — ורואים אותו
   };
 }
 

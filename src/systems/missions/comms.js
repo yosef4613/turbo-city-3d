@@ -37,7 +37,7 @@ export function createComms(env) {
 
   const charName = (id) => {
     const c = env.chars.get(id);
-    return c ? c.short || c.name || id : id || '';
+    return c ? c.short || c.name || id : /^[a-z][a-z0-9_.]*$/i.test(id || '') ? 'האיש' : id || ''; // דמות של במה בלי שם (m21_t1): לא מראים מזהה פנימי
   };
 
   // מי על הקו. קבוצת שורות חדשה, או מישהו אחר מהצוות (crew.*) באותה קבוצה, זו שיחה חדשה — לא בתוך הכרטיס של הקודם

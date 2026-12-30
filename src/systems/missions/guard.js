@@ -77,6 +77,7 @@ export function createGuard(host) {
   const V = () => api('vehicles');
   const P = () => api('player');
   const npc = () => { try { const N = api('npc'); return N && typeof N.get === 'function' ? N : null; } catch { return null; } };
+  const colorOf = (vid, v) => { const V0 = V(), s = V0.saveState ? V0.saveState(vid) : null; return (s && s.color) ?? v.color ?? null; }; // get() לא מחזיר צבע: אחרי טעינה כל רכב של משימה קיבל צבע אקראי (מכונית המירוץ, m27)
   const isBoat = (type) => { const V0 = V(), sp = V0.spec ? V0.spec(type) : null; return !!(sp && sp.kind === 'boat'); };
   const vget = (vid) => { if (!vid) return null; const V0 = V(); return V0.getInto ? V0.getInto(vid, _v) : V0.get(vid); };
 
@@ -461,7 +462,7 @@ export function createGuard(host) {
   function vehRec(key, vid) {
     const v = vid && V().get(vid);
     if (!v) return null;
-    return { key, vid, type: v.type, color: v.color ?? null, x: r1(v.x), z: r1(v.z), h: r3(v.heading || 0), dmg: r3(Math.min(1, Number(v.damage) || 0)), in: E.pos().vid === vid ? 1 : 0 };
+    return { key, vid, type: v.type, color: colorOf(vid, v), x: r1(v.x), z: r1(v.z), h: r3(v.heading || 0), dmg: r3(Math.min(1, Number(v.damage) || 0)), in: E.pos().vid === vid ? 1 : 0 };
   }
   function capture() {
     const M = host.M;
@@ -787,7 +788,7 @@ export function createGuard(host) {
     if (!v) return;
     let o = seen.get(key);
     if (!o) seen.set(key, (o = {}));
-    o.vid = vid; o.type = v.type; o.color = v.color; o.x = v.x; o.z = v.z; o.h = v.heading; o.boat = isBoat(v.type);
+    o.vid = vid; o.type = v.type; o.color = colorOf(vid, v); o.x = v.x; o.z = v.z; o.h = v.heading; o.boat = isBoat(v.type);
   }
   // רכב חדש במקום זה שנעלם: איפה שהיה, ואם יוסף עומד שם או שהמקום רחוק / רטוב — על הכביש לידו
   function remake(key) {

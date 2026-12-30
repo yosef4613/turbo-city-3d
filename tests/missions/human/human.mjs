@@ -41,14 +41,19 @@ export async function openGame(o = {}) {
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  // boot נקרא שוב ב-h.reopen(): דף חדש באמת (עם &persist השמירה האוטומטית נטענת מהדפדפן)
+  let tick0 = 0;
+  const boot = async () => {
   await page.goto(server.url + '?test&rstill&keys' + (o.params || ''));
   await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 90000 });
   await page.evaluate((q) => window.__TC3D.settings.set('quality', q), o.quality || 'low'); // כמו המחשב של הבעלים; חד בצילום
-  await page.addScriptTag({ content: INPAGE });
+  await page.evaluate((t) => { window.__tick0 = t; }, tick0); await page.addScriptTag({ content: INPAGE });
   await page.addScriptTag({ content: '(() => {' + fs.readFileSync(path.join(ROOT, 'src/systems/missions/roadnet.js'), 'utf8').replace(/^export /gm, '') + '\nwindow.__roadnet = createRoadNet; })();' });
   await page.evaluate((roads) => { window.__H = window.__mkH(window.__roadnet(roads)); }, world.roads);
   // שורה בלי הקלטה מוצגת ככתובית בלבד — נרשמת גם היא (אחרת נראה כאילו שקט)
   await page.evaluate(() => { const T = window.__TC3D, U = T.api('ui'), f = U.subtitle; window.__subt = []; if (f) U.subtitle = (who, text, ...r) => { if (text) window.__subt.push({ t: T.state().tick, who: String(who || ''), text: String(text) }); return f.call(U, who, text, ...r); }; });
+  };
+  await boot();
   const ev = (fn, a) => page.evaluate(fn, a);
   const h = { page, ev, net, world, errors, notes: [], timeline: [], quiet: !!o.quiet, shotsDir: o.shots || null, shotN: 0 };
   const log = (...a) => { if (!h.quiet) console.log(...a); };
@@ -118,7 +123,7 @@ export async function openGame(o = {}) {
       const q = (await h.status()).p;
       rest = boat ? await ev(([a, b]) => window.__H.waterPath(a.x, a.z, b.x, b.z), [q, t]) : op.pts || (await h.road(q, t));
     }
-    log(`      ${boat ? 'שיט' : 'נהיגה'} → ${Math.round(t.x)},${Math.round(t.z)}: ${r.why}, ${Math.round(tot / 60)} שנ׳, שיא ${r.maxK} קמ"ש, מכות ${r.hits}, נזק ${Math.round(r.dmg * 100)}%${r.revs ? ', רוורס ×' + r.revs : ''}`);
+    log(`      ${boat ? 'שיט' : 'נהיגה'} → ${Math.round(t.x)},${Math.round(t.z)}: ${r.why}, ${Math.round(tot / 60)} שנ׳, שיא ${r.maxK} קמ"ש, מכות ${r.hits}, נזק ${Math.round(r.dmg * 100)}%${r.revs ? ', רוורס ×' + r.revs : ''}${r.rescues ? ', R לחילוץ ×' + r.rescues : ''}`);
     if (r.why === 'stuck') h.note(`נתקע בנהיגה ב-(${r.x},${r.z}) בדרך ל-(${Math.round(t.x)},${Math.round(t.z)})`);
     return { ...r, ticks: tot };
   };
@@ -155,6 +160,7 @@ export async function openGame(o = {}) {
     while (n < max) { await h.step(30); n += 30; if ((await ev(() => window.__H.key())) !== k0) return n; }
     return n;
   };
+  h.reopen = async () => { await h.pull(); tick0 = await ev(() => window.__H.ticks()); await boot(); await h.step(60); };
   h.save = () => ev(() => window.__TC3D.save('test'));
   h.load = async () => { const r = await ev(() => window.__TC3D.load('test')); await h.step(5); return r; };
   // קיצור — רק כדי להגיע לנקודת ההתחלה של הפרק שבודקים (לא חלק מהמשחק עצמו)
@@ -278,6 +284,17 @@ export async function openGame(o = {}) {
       if (a.target && Math.hypot(a.target.x - s.p.x, a.target.z - s.p.z) > 60 && s.vid) await h.driveTo(a.target, { stopShort: 12 });
       await h.enterCar(vid); return;
     }
+    // בתוך חדר (מגדלור, ארכיון, עירייה): אל החץ הזהוב (או הסמן), במקשים; מדרגות — עולים בהליכה
+    if (!s.vid && (await ev(() => window.__H.inRoom()))) {
+      if (/^F — |\(F\)/.test(a.objective || '') && same % 2) { await h.hold('action', /החזק|משוך/.test(a.objective) ? 60 * 7 : 8); await h.step(40); return; }
+      const g = (await ev(() => { const g = window.__TC3D.api('missions').guide(); return g && g.point; })) || a.target;
+      if (g) {
+        const r = await ev(([x, z, y, d]) => window.__H.room(x, z, { y, near: d ? 0.25 : 0.6 }), [g.x, g.z, g.y, /יציאה|החוצה/.test(g.label || '')]); await h.pull(); log(`      בחדר → ${g.label || ''}: ${r.why}, נשאר ${r.d} מ'`);
+        if (/יציאה|החוצה/.test(g.label || '')) { await h.hold('up', 40); await h.step(30); return; } // ממשיכים דרך הדלת
+        if (r.why === 'there') { await h.step(20); if (/^F — |\(F\)|החזק/.test((await h.status()).a?.objective || '')) await h.hold('action', 60 * 7); }
+        return;
+      }
+    }
     if (/^home_/.test(a.type) && a.target) {
       const t = a.target, was = !!s.in;
       if (t.label === 'הדלת') {
@@ -335,6 +352,8 @@ export async function openGame(o = {}) {
         if (d > 160) { if (await h.nearestCar()) return; }
         await h.walkTo(tg, { near: Math.min(1.5, (tg.radius || 3) * 0.6), max: 60 * 60 });
         await h.step(20);
+        // הסמן עומד מול דלת של מבנה: הולכים ישר פנימה, כמו מי שרואה אותה
+        if (same >= 1 && d < 2 && (await ev(() => { const R = window.__TC3D.api('city').rooms, r = R && R(), p = window.__TC3D.api('player').position(); if (!r || !r.places) return false; let b = null, bd = 3; for (const q of r.places()) for (const o of q.doors) { if (o.hidden) continue; const e = Math.hypot(o.x - p.x, o.z - p.z); if (e < bd) { bd = e; b = o; } } if (!b) return false; window.__H.look(p.x - b.out[0] * 6, p.z - b.out[1] * 6); return true; }))) { await h.hold('up', 80); await h.step(30); return; }
         // עומדים בדיוק על הסמן ושום דבר לא קרה: כמו אדם מול דלת — ממשיכים ללכת קדימה, לכל כיוון בתורו
         if (same >= 2 && d < 1.6) { const g = (same - 2) * Math.PI / 4; await ev(([x, z]) => window.__H.look(x, z), [tg.x + Math.sin(g) * 6, tg.z - Math.cos(g) * 6]); await h.hold('up', 60); }
       }

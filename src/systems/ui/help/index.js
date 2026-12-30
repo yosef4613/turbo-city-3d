@@ -178,6 +178,7 @@ export function createHelp(U, env) {
       const act = api('missions', 'active');
       S.pending.t += dt;
       if (!act || act.id !== S.pending.id) { if (S.pending.t > 2) S.pending = null; }
+      else if (act.type === 'race' && act.phase === 'run') S.pending = null; // המירוץ כבר רץ: הכרטיס היה מכסה את המפה בפנייה הראשונה
       else if (act.card === false) S.pending = null; // המשימה ביקשה בלי כרטיס
       // משחק חדש: ההדרכה בצעדים (opening/steps.js) כבר אומרת מה עושים במשימה 1 — כרטיס שני עם אותו דבר רק מכסה. J עדיין מראה אותו
       else if (S.pending.id === 'm01' && U.opening && U.opening.steps && U.opening.steps.on) S.pending = null;
@@ -185,6 +186,7 @@ export function createHelp(U, env) {
     }
     const c = S.card;
     if (!c) return;
+    if (!c.manual) { const a = api('missions', 'active'); if (a && a.id === c.id && a.type === 'race' && a.phase === 'run') return void closeCard('race'); }
     const allow = cardAllowed(e);
     if (allow !== c.visible) {
       c.visible = allow;

@@ -951,6 +951,7 @@ export function createEngine(ctx, story, acts) {
     // עבודה חדשה — תמיד מההתחלה, לא מאמצע המשמרת הקודמת
     const want = opts.from ?? (defs.has(def.id) ? resume[def.id] ?? 0 : 0);
     const from = stepFrom(def, def.steps[want] ? want : 0) % def.steps.length;
+    const resumed = !opts.pose && (opts.from != null || resume[def.id] != null); // המשך אחרי טעינה (guard.js) או משימה שהופסקה
     delete resume[def.id];
     retry = null;
     M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false, answered: flow.ringing() };
@@ -964,7 +965,7 @@ export function createEngine(ctx, story, acts) {
       const ch = story.chapters.find((c) => c.num === chapter);
       ctx.emit('story:chapter', { chapter, title: ch ? ch.name : '' });
     }
-    ctx.emit('mission:started', { id: def.id, title: def.title, chapter: def.chapter || 0, kind: def.kind, retry: !!opts.pose });
+    ctx.emit('mission:started', { id: def.id, title: def.title, chapter: def.chapter || 0, kind: def.kind, retry: !!opts.pose, resumed });
     prefetchCast(def);
     if (def.kind === 'job' || def.kind === 'race' || def.kind === 'photo') ctx.emit('job:started', { job: def.job || def.kind, id: def.id });
     // "נסה שוב" (r2-unstuck): קודם מזיזים את השחקן לתחילת השלב, ורק אז נכנסים לשלב — נקודת הביקורת החדשה נרשמת שם

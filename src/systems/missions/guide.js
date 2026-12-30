@@ -63,7 +63,7 @@ export function createGuide(h) {
     }
     const c = h.cur(), k = c && c.mark;
     if (k && (!tg || Math.hypot(tg.x - k.x, tg.z - k.z) < 25) && Math.hypot(k.x - p.x, k.z - p.z) < 60) return { x: k.x, y: k.y, z: k.z, top: k.top || 0.6, label: (tg && tg.label) || '' };
-    if (!tg) return null;
+    if (!tg) return R && /(^|[!·.] ?)צא מ/.test(h.objective() || '') ? exitOf(R) : null; // "צא מהעירייה" בלי מטרה (m26): החץ מראה את היציאה
     return { x: tg.x, y: Number.isFinite(tg.y) ? tg.y : floorY(tg.x, tg.z), z: tg.z, label: tg.label || '', far: true };
   }
 
