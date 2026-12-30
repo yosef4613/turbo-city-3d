@@ -6,7 +6,7 @@
 import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { bakeWorld } from './tools/bake_world.mjs';
 
 // fileURLToPath — נכון בכל מערכת הפעלה (ב-Windows ‏URL.pathname נותן "/C:/..." והנתונים לא נמצאו)
@@ -59,6 +59,21 @@ function dataPlugin() {
       // מחושב מנתוני העולם בכל בנייה (tools/bake_world.mjs), כדי שהמשחק לא יחשב בכל עלייה
       for (const { file, source } of bakeWorld(DATA)) { this.emitFile({ type: 'asset', fileName: 'data/' + file, source }); files.push(file); }
       this.emitFile({ type: 'asset', fileName: 'data/manifest.json', source: JSON.stringify({ files }) });
+    },
+  };
+}
+
+// r8-light: בקובצי המותגים הגדולים (quarry/brands/data/hq_*) יש גם לוגו וגם שלט רחב, ומי שצריך רק אחד מהם הוריד את שניהם (~0.3 מ"ב כל אחד).
+// import('…/hq_x.js?logo') או ‎?sign — קובץ עם החלק הזה בלבד
+function brandPartPlugin() {
+  return {
+    name: 'tc3d-brand-part',
+    enforce: 'pre',
+    async load(id) {
+      const m = /^(.*[\\/]hq_[\w-]+\.js)\?(logo|sign)$/.exec(id);
+      if (!m) return null;
+      const d = (await import(pathToFileURL(m[1]).href)).default, o = m[2] === 'logo' ? { logo: d.logo } : { sign: d.sign || d.logo };
+      return { code: `export default ${JSON.stringify(o)};`, map: null };
     },
   };
 }
@@ -186,7 +201,7 @@ const STORY_BASE = (function storyBase(roots) {
 export default defineConfig({
   base: './',
   publicDir: false,
-  plugins: [dataPlugin(), scrubPlugin(), threeAllocPlugin(), hlsScrubPlugin()],
+  plugins: [dataPlugin(), brandPartPlugin(), scrubPlugin(), threeAllocPlugin(), hlsScrubPlugin()],
   // ה-Worker של הפנים (core/interior_worker.js) טוען כל מקום בנפרד (import דינמי) — רק מודול ES מתפצל לקבצים
   worker: { format: 'es', plugins: () => [hlsScrubPlugin()] },
   server: { port: 5173, strictPort: false },
