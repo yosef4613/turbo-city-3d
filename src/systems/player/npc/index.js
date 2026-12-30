@@ -436,7 +436,7 @@ export function createNpc(ctx) {
       const n = npcs.get(id);
       if (!n) return false;
       n.staged = true; n.leave = null; n.lookPlayer = 0;
-      if (!(n.ride && n.ride.vid)) { if (n.rider) riders.drop(n); n.follow = null; n.drive = null; n.walk = null; n.fstate = null; if (n.state !== 'sit') n.anim.set('stand'); }
+      if (!(n.ride && n.ride.vid)) { if (n.rider) { const q = riders.settle(n); riders.drop(n); if (q) place(n, q); } n.follow = null; n.drive = null; n.walk = null; n.fstate = null; if (n.state !== 'sit') n.anim.set('stand'); }
       return true;
     };
     for (const id of me.ids) adopt(id);

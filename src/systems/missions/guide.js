@@ -59,7 +59,8 @@ export function createGuide(h) {
       const r = R.ringMe;
       if (r && r.visible) return inRoom(R, { x: r.position.x, z: r.position.z, storey: R.ringSi || 0 }, tg && tg.label);
       const b = quiet(() => h.api('city').rooms().where());
-      if (tg && b && Math.hypot(tg.x - b.x, tg.z - b.z) > 45) return exitOf(R); // היעד בחוץ
+      // היעד בחוץ, גם כשהוא קרוב (הרכב שליד בית החולים): קודם מראים את היציאה, ולא קיר
+      if (tg && b) { const x = tg.x - (b.x - R.st.x), z = tg.z - (b.z - R.st.z), in_ = R.plan.storeys.some((S) => S.rooms.some((q) => x > q.x0 - 0.8 && x < q.x1 + 0.8 && z > q.z0 - 0.8 && z < q.z1 + 0.8)); if (!in_ || /^(vehicle|role)$/.test(quiet(() => h.need()) || '')) return exitOf(R); }
     }
     const c = h.cur(), k = c && c.mark;
     if (k && (!tg || Math.hypot(tg.x - k.x, tg.z - k.z) < 25) && Math.hypot(k.x - p.x, k.z - p.z) < 60) return { x: k.x, y: k.y, z: k.z, top: k.top || 0.6, label: (tg && tg.label) || '' };

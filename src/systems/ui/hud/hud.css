@@ -222,6 +222,12 @@
 .tcui > .missionptr.loud path { animation: tcui-ptr 0.9s ease-in-out infinite; transform-origin: 50% 100%; }
 .tcui > .missionptr.loud .pt-t { bottom: calc(80px * var(--ui-k)); font-size: max(15px, calc(19px * var(--ui-k))); padding: 8px 14px; box-shadow: 0 0 0 2px var(--tc-gold); }
 @keyframes tcui-ptr { 50% { transform: translateY(-7px) scale(1.12); fill: #fff3b0; } }
+.tcui > .missionptr.under .pt-t { bottom: auto; top: 6px; }
+.tcui > .missionptr.under.edge .pt-t { top: calc(20px * var(--ui-k)); }
+.tcui > .missionptr.under.loud.edge .pt-t { top: calc(42px * var(--ui-k)); }
+/* הודעה מהטלפון לא נכתבת על ההודעות שמעליה: במסך נמוך האחרונות מחכות עד שהיא יורדת */
+@media (max-height: 760px) { .tcui .hud:has(.notif.on) .toasts > :nth-child(n + 3) { visibility: hidden; } }
+@media (max-height: 600px) { .tcui .hud:has(.notif.on) .toasts > :nth-child(n + 2) { visibility: hidden; } }
 .tcui[data-hud='cine'] > .missionptr, .tcui[data-hud='off'] > .missionptr { opacity: 0; }
 .tcui.choosing > .missionptr { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .tcui .hud .objective.stuck, .tcui > .missionptr.loud path { animation: none; } }

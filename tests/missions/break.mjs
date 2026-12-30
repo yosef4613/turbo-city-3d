@@ -173,6 +173,36 @@ const CASES = {
     out.push(['m08.s1: החפץ עוד ביד', c.before.mission && c.before.mission.phase === 'place' && c.after.mission && c.after.mission.phase === 'place', JSON.stringify([c.before.hand, c.after.hand, c.after.mission && c.after.mission.obj])]);
     const r = await B.stepOn(); out.push(['ומונח ביעד', !r.forced.length && (M.active() || {}).stepId === 'm08.s2', (M.active() || {}).stepId]); return out;
   }),
+  // m04: טעינה כשהניידת כבר על הגרר — ממשיכים לגרור, ולא חוזרים 2 ק"מ להעמיס (גם בדף חדש)
+  tow_bed: async (h) => {
+    const see = () => h.ev(() => { const a = B.M.active(), V = B.V, t = V.list().find((v) => /^tow/.test(v.type)), c = V.list().find((v) => /van/.test(v.type) && t && Math.hypot(v.x - t.x, v.z - t.z) < 9); return { step: a && a.stepId, ph: a && a.phase, obj: a && a.objective, on: !!c, who: (B.T.api('npc').riding('mordechai') || {}).phase || null }; });
+    await h.ev(async () => { await B.begin('m04', 2); await B.until({ phase: 'tow' }); await B.run(2, 10); });
+    const a = await see(); await h.ev(() => B.reload()); const b = await see(); await h.fresh(); await h.ev(() => B.run(4, 15)); const c = await see(), good = (q) => q.step === 'm04.s3' && q.ph === 'tow' && q.on && q.who === 'in';
+    const f = await h.ev(async () => { const r = await B.finish(); return [B.M.isDone('m04'), r && r.forced]; });
+    return [['הניידת על הגרר', a.ph === 'tow' && a.on, JSON.stringify(a)], ['אחרי טעינה', good(b), JSON.stringify(b)], ['ובדף חדש', good(c), JSON.stringify(c)], ['והמשימה נגמרת', f[0], JSON.stringify(f)]];
+  },
+  // h1: מתחילים במוסך, והטנדר ליד — ההוראה לא שולחת 2.4 ק"מ אל הבית וחזרה
+  h1_near: async (h) => h.ev(async () => {
+    const { M, T, P } = B, out = (B.rows = []); await B.begin('h1', 0); const g = T.api('world').poi('garage_turbo'), q = T.api('city').nearestRoad(g.x, g.z, 60); P.teleport(q.x + 16, q.z, 0); await B.run(2, 10);
+    const a = M.active(), t = a && a.target, d = t ? Math.round(Math.hypot(t.x - g.x, t.z - g.z)) : null; out.push(['היעד ליד המוסך', a && a.stepId === 'h1.s1' && (a.phase !== 'go' || (d != null && d < 80)) && !/הגבעה/.test(a.objective), JSON.stringify([a && a.phase, d, a && a.objective])]); return out;
+  }),
+  // בית החולים, והרכב בחוץ במרחק 15 מ': החץ מראה את היציאה, ולא קיר
+  guide_out: async (h) => h.ev(async () => {
+    const { M, T, V, P } = B, out = (B.rows = []), RM = T.api('city').rooms(), d = RM.door('hospital', 'main'); await B.begin('m08', 0); if (P.vehicle()) P.exit(true);
+    const v = V.spawn('sedan', { x: d.x + d.nx * 14, z: d.z + d.nz * 14, heading: 0 }, {}); T.step(3); P.teleport(d.x + d.nx * 12, d.z + d.nz * 12, 0); P.enter(v, true); await B.run(1, 5); P.exit(true); await B.run(1, 5); P.teleport(d.x + d.nx * 3, d.z + d.nz * 3, 0); T.step(3);
+    RM.enter('hospital', { door: d.id }); await B.waitFor(() => RM.state() === 'in', 40, 60); await B.run(1, 10); RM.walkTo(-1, -26, 0, 0); await B.run(2, 10);
+    const p = M.guide().point; out.push(['החץ — היציאה', !!p && /היציאה|מדרגות|מעלית/.test(p.label), JSON.stringify([RM.state(), p, M.active().objective, M.active().target])]); return out;
+  }),
+  // m01 → m02: הסצנה מתחילה כשזאב יוצא מהטנדר. הוא עומד בחוץ, והמצלמה לא בתוך התא
+  ride_scene: async (h) => h.ev(async () => {
+    const { M, T, V, P } = B, N = T.api('npc'), out = (B.rows = []); await B.begin('m02', 0); M.abort(); await B.run(1, 5);
+    const g0 = T.api('world').poi('garage_turbo'), q = T.api('city').nearestRoad(g0.x, g0.z, 60), v = V.spawn('pickup', { x: q.x, z: q.z, heading: q.heading }, {}); T.step(5); P.teleport(q.x + 2, q.z, 0); T.step(2); P.enter(v, true); T.step(10);
+    N.despawn('zeev'); N.spawn('zeev', { x: q.x + 2, z: q.z + 1, heading: 0 }); N.board('zeev', { vid: v, seat: ['front'], instant: true }); await B.run(1, 5); const in0 = (N.riding('zeev') || {}).phase;
+    N.alight('zeev', { stay: true, despawn: false }); T.step(3); M.start('m02', { force: true }); // כמו במעבר: השלב מוציא אותו, והסצנה מתחילה באותו רגע
+    out.push(['זאב ישב בטנדר', in0 === 'in', in0]);
+    let bad = 0, n = 0, sat = 0; for (let k = 0; k < 60; k++) { await B.run(0.17, 5); const a = M.active(), g = T.api('npc').get('zeev'), c = T.api('render').camera().position; if (!a || a.stepId !== 'm02.s1' || a.intro || a.phase !== 'talk') continue; n++; if (g && g.state === 'sit') sat++; if (k > 12 && V.list().some((v) => { const s = Math.sin(v.heading), q = Math.cos(v.heading), dx = c.x - v.x, dz = c.z - v.z; return Math.abs(dx * s - dz * q) < 2.4 && Math.abs(dx * q + dz * s) < 0.95 && c.y - (v.y || 0) < 1.9; })) bad++; }
+    out.push(['זאב עומד מחוץ לטנדר', n > 10 && sat < 3, sat + '/' + n]); out.push(['המצלמה לא בתוך רכב', n > 10 && !bad, bad + '/' + n]); return out;
+  }),
   // מה שהונח ונתלה, והפסטיבל אחרי הסיום — גם אחרי רענון; ומה שהונח אחרי השמירה לא מופיע כשטוענים אותה
   left_things: async (h) => {
     const out = [], left = () => h.ev(() => { const g = B.T.api('render').scene().getObjectByName('real-actions-left'); return g ? g.children.filter((c) => /sign/.test(c.name)).map((c) => { let k = 0; c.traverse((o) => { if (o.isMesh) k++; }); return k; }) : []; });

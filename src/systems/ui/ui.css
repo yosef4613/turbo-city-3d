@@ -211,6 +211,7 @@
 
 /* מרכז המסך — כרזות (משימה הושלמה, פרק חדש, החלפת תחנה) */
 .tcui .banner { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; opacity: 0; }
+.tcui[data-phone='on'] .banner { left: 36%; } /* הטלפון מכסה את הימין: שם המשימה לא נחתך מתחתיו */
 .tcui .banner.on { animation: tcui-banner var(--bd, 3.6s) var(--tc-ease) forwards; }
 .tcui .banner .k { font-size: var(--tc-fs-sm); letter-spacing: 4px; color: var(--tc-gold); font-weight: 700; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7); }
 .tcui .banner .t { font-size: 58px; font-weight: 800; line-height: 1.1; color: var(--tc-ink); text-shadow: 0 4px 28px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.9); margin: 6px 0; }
