@@ -15,7 +15,7 @@ async function counting() {
   ok('המערכת עלתה, והחוזה מלא', await G.ev(() => window.__TC3D.statuses().goals === 'ok' && !Object.keys(window.__TC3D.contract()).length));
   let a = await got(); ok('לא מקבלים הישגים שלא הרווחנו', a.every((x) => x === 'money-100k'), a.join()); // 400,000 של הבדיקה
   // דברים שבאמת קורים
-  await G.ev(() => { const T = window.__TC3D, E = T.api('economy'), q = E.businesses().find((x) => !x.owned && x.available); E.buyBusiness(q.id); T.api('fishing').land({ id: 'FS-SE-03', name: 'דניס', size: 3, len: 61, kg: 3.4, value: 500, keep: true }, { water: 'shore' }); T.stepOnly(4); });
+  await G.ev(() => { const T = window.__TC3D, E = T.api('economy'), q = E.businesses().find((x) => !x.owned && x.group === 'biz' && x.chapter === 1); E.buyBusiness(q.id); /* available — רק אחרי משימה 2; buyBusiness היא הקנייה של הסיפור, בלי התנאי */ T.api('fishing').land({ id: 'FS-SE-03', name: 'דניס', size: 3, len: 61, kg: 3.4, value: 500, keep: true }, { water: 'shore' }); T.stepOnly(4); });
   a = await got(); ok('עסק ודג שיא', ['biz-1', 'fish-first', 'fish-trophy', 'fish-valuable'].every((x) => a.includes(x)), a.join());
   const drove = await G.ev(() => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'); const v = V.list().find((q) => q.driver === 'player') || V.list()[0]; P.enter(P.lastVehicle() || v.id, true); T.stepOnly(200); const id = P.vehicle(), n0 = T.state().goals.n.driveM || 0; let x = V.get(id).x; const z = V.get(id).z; for (let i = 0; i < 45; i++) { x += i % 2 ? 40 : -40; V.teleport(id, { x, z, heading: 0 }); T.stepOnly(30); } return (T.state().goals.n.driveM || 0) - n0; });
   a = await got(); ok('נסיעה נמדדת בקירוב הנכון', drove > 1300 && drove < 2100 && a.includes('road-1k'), Math.round(drove) + " מ'");
