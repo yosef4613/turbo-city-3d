@@ -399,7 +399,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
   function shipLeft(c) {
     const sh = S.ship && S.ship.docked && S.ship.sh, load = sh && S.loads.get(sh);
     let n = c.cargo ? 1 : 0;
-    if (load) for (const u of load) if (u && u !== c.cargo) { const p = sim.shipPoint(u.slot); if (Math.abs(p.z - c.z0) < 4) n++; }
+    if (load) for (const u of load) if (u && u !== c.cargo) { const p = sim.shipPoint(u.stow); if (Math.abs(p.z - c.z0) < 4) n++; }
     return n;
   }
   function bestSts(need) {
