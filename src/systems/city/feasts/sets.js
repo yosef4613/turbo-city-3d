@@ -58,8 +58,8 @@ const hanuka = {
     garland(p, O, O.flag('hanuka_lit') || O.flag('light') ? 'bulbs' : 'dark', O.flag('hanuka_white') ? ['#FFFFFF', '#F4F8FF'] : WARM);
     // החנוכייה הגדולה: צפונית למזרקה, פונה דרומה אל הכיכר, על במת אבן
     const x = q.x + 1, z = q.z - 19;
-    p.at(x, O.y(x, z), z, S).box(0, 0, 0, 11, 0.45, 5, '#D9C7A3', { top: '#EBDDBE' }).box(0, 0.45, 0, 7.4, 0.5, 3.6, '#CDB88F', { top: '#E4D3AC' }).box(0, 0.95, 0, 4.4, 0.6, 2.4, '#D9C7A3', { top: '#EBDDBE' });
-    p.menorah(0, 1.55, 0, 12.5, '#D9A62E', O.flames, { t: 0.27, seg: 10, arc: 8 }); O.solid(x, z, 11, 5, 8);
+    p.at(x, O.y(x, z), z, S).box(0, 0, 0, 7, 0.35, 3.6, '#D9C7A3', { top: '#EBDDBE' }).box(0, 0.35, 0, 4.2, 0.35, 2.2, '#CDB88F', { top: '#E4D3AC' });
+    p.menorah(0, 0.7, 0, 6, '#D9A62E', O.flames, { t: 0.16, seg: 10, arc: 8 }); O.solid(x, z, 7, 3.6, 5); // עם הבמה והלהבות: 5.9 מ'
     // דוכן הסופגניות
     const b = stall(p, O, q.x + 24, q.z - 12, W, 4.4, '#2F6FB4', (r, i) => { p.box(r, 0.92, 0, 0.6, 0.03, 0.62, '#E9E6DF'); for (let k = 0; k < 6; k++) donut(p, r - 0.18 + (k % 3) * 0.18, 0.95, -0.15 + (k > 2 ? 0.3 : 0), 0.8, i + k); }, 6);
     seller(O, b.x, b.z, W, '#F4F1E8'); p.at(q.x + 24, O.y(q.x + 24, q.z - 12) + 2.95, q.z - 12, W).ring(0, 0.1, 0.2, 0.62, 0.34, '#C98A45', 14).ring(0, 0.3, 0.2, 0.58, 0.18, '#F3E6D2', 14); // סופגנייה ענקית על הגג
@@ -118,26 +118,43 @@ const pesach = {
     for (let i = 0; i < 8; i++) { const a = -6.3 + i * 1.575, b = a + 1.575, c = i % 2 ? '#FFFFFF' : '#3E8E6A'; p.sheet([a, 3.1, -2.9], [b, 3.1, -2.9], [b, 4, 0], [a, 4, 0], c, shade(c, -0.25)).sheet([a, 3.1, 2.9], [b, 3.1, 2.9], [b, 4, 0], [a, 4, 0], c, shade(c, -0.25)).sheet([a, 3.1, 2.9], [b, 3.1, 2.9], [b, 2.8, 2.92], [a, 2.8, 2.92], c); }
     for (const a of [-4, 0, 4]) { p.table(a, 1.5, 3, 0.9); for (let i = 0; i < 5; i++) bigBox(p, a - 1.15 + i * 0.57, 0.86, 1.5, 0.46, 0.34, 0.5, i % 2 ? '#C89A62' : '#B9854E'); const w = p.world(a, 1.5); O.solid(w.x, w.z, 3, 0.9, 1); }
     for (let i = 0; i < 12; i++) bigBox(p, -5 + (i % 6) * 0.95 + (i > 5 ? 0.3 : 0), i > 5 ? 0.62 : 0, -1.4, 0.85, 0.6, 0.7, ['#C89A62', '#B9854E', '#D3A871'][i % 3]);
-    for (let i = 0; i < 6; i++) p.box(1.6 + (i % 3) * 0.75, i > 2 ? 0.3 : 0, -1.4, 0.68, 0.3, 0.5, '#EFE7D2', { top: '#FFFFFF' }); // שקי קמח ותפוחי אדמה
+    if (!O.flag('chol')) for (let i = 0; i < 6; i++) p.box(1.6 + (i % 3) * 0.75, i > 2 ? 0.3 : 0, -1.4, 0.68, 0.3, 0.5, '#EFE7D2', { top: '#FFFFFF' }); // שקי קמח — רק לפני החג
     for (const [a, c] of [[4.1, '#C77B3A'], [4.9, '#D8A05A']]) p.crate(a, 0, -1.3, 0.7, 0.55, c).crate(a, 0.34, -1.3, 0.7, 0.55, ['#E07B2A', '#D8622A']);
     const b = stall(p, O, q.x + 26, q.z - 6, W, 4, '#C9973F', (r, i) => matzaStack(p, r, 0.92, 0, 6 + (i % 3) * 2), 7); seller(O, b.x, b.z, W, '#F6F3EA');
     seller(O, x + 4, z - 0.2, S); seller(O, x, z + 0.1, S, '#2F6E55'); man(O, x - 0.6, z + 3.1, N, 0); man(O, x + 3.4, z + 3.3, N, 2); kid(O, x - 1.6, z + 3.2, N, '#3F8FD0');
   },
   market(p, O) { // מאפיית המצות: תנור לבנים בוער, שולחן ארוך וערמות מצות
     const q = SITES.market, X = q.x + 4, Z = q.z + 1, Y = O.y(X, Z);
-    p.at(X, Y, Z, N).box(-3.4, 0, -0.6, 3.2, 1.0, 2.6, '#A9603E', { top: '#8D4E32' }); for (let i = 0; i < 6; i++) { const a = (i / 6) * PI, b = ((i + 1) / 6) * PI, P = (k, f) => [-3.4 - Math.cos(k) * 1.45, 1.0 + Math.sin(k) * 1.15, f]; p.face(P(a, 0.6), P(b, 0.6), P(b, -1.8), P(a, -1.8), [-Math.cos((a + b) / 2), Math.sin((a + b) / 2), 0], i % 2 ? '#B96C48' : '#A9603E').tri(P(a, 0.6), P(b, 0.6), [-3.4, 1.0, 0.6], '#9A5638'); }
-    p.mat('glow').box(-3.4, 1.05, 0.62, 1.1, 0.5, 0.03, '#FF8A2A').box(-3.4, 1.08, 0.64, 0.7, 0.28, 0.03, '#FFD36A').mat().box(-3.4, 1.0, 0.64, 1.4, 0.07, 0.3, '#6F4433').cyl(-3.4, 1.9, -1.2, 0.3, 0.24, 2.4, '#8D4E32', 8); O.solid(X - 3.4, Z + 0.6, 3.2, 2.6, 2.2);
+    const bake = !O.flag('chol'); p.at(X, Y, Z, N);
+    if (bake) { p.box(-3.4, 0, -0.6, 3.2, 1.0, 2.6, '#A9603E', { top: '#8D4E32' }); for (let i = 0; i < 6; i++) { const a = (i / 6) * PI, b = ((i + 1) / 6) * PI, P = (k, f) => [-3.4 - Math.cos(k) * 1.45, 1.0 + Math.sin(k) * 1.15, f]; p.face(P(a, 0.6), P(b, 0.6), P(b, -1.8), P(a, -1.8), [-Math.cos((a + b) / 2), Math.sin((a + b) / 2), 0], i % 2 ? '#B96C48' : '#A9603E').tri(P(a, 0.6), P(b, 0.6), [-3.4, 1.0, 0.6], '#9A5638'); }
+      p.mat('glow').box(-3.4, 1.05, 0.62, 1.1, 0.5, 0.03, '#FF8A2A').box(-3.4, 1.08, 0.64, 0.7, 0.28, 0.03, '#FFD36A').mat().box(-3.4, 1.0, 0.64, 1.4, 0.07, 0.3, '#6F4433').cyl(-3.4, 1.9, -1.2, 0.3, 0.24, 2.4, '#8D4E32', 8); O.solid(X - 3.4, Z + 0.6, 3.2, 2.6, 2.2); p.at(X, Y, Z, N); }
     p.table(1.4, 0.2, 5, 1.1, '#F8F5EC'); for (let i = 0; i < 5; i++) p.cyl(-0.4 + i * 0.75, 0.87, 0.15 + (i % 2) * 0.15, 0.24, 0.24, 0.012, '#EBD7A6', 10); matzaStack(p, 3.3, 0.86, 0, 12); matzaStack(p, 3.5, 0.86, 0.4, 7); O.solid(X + 1.4, Z - 0.2, 5, 1.1, 1);
-    p.beam([-2.2, 1.0, 1.2], [-0.9, 1.35, 1.9], 0.05, '#B98A52'); for (let i = 0; i < 6; i++) bigBox(p, 4.9 + (i % 2) * 0.62, Math.floor(i / 2) * 0.42, -0.4, 0.56, 0.4, 0.56, '#D9B779');
-    seller(O, X + 0.2, Z + 0.9, N, '#F6F3EA'); seller(O, X + 2, Z + 0.9, N, '#F6F3EA'); O.person(X - 1.6, Z - 1.4, W + 0.6, { h: 1.76, shirt: '#f4f2ec', pants: '#2a2d33', coat: '#F6F3EA', acc: '#fdfdfb', f: 'KIPPAH|VEST|BEARD' }); man(O, X + 1.6, Z - 2.2, S, 0); man(O, X + 3.4, Z - 2.3, S, 1); kid(O, X + 2.4, Z - 2.2, S, '#5FA84B');
+    if (bake) p.beam([-2.2, 1.0, 1.2], [-0.9, 1.35, 1.9], 0.05, '#B98A52'); for (let i = 0; i < 6; i++) bigBox(p, 4.9 + (i % 2) * 0.62, Math.floor(i / 2) * 0.42, -0.4, 0.56, 0.4, 0.56, '#D9B779');
+    seller(O, X + 0.2, Z + 0.9, N, '#F6F3EA'); seller(O, X + 2, Z + 0.9, N, '#F6F3EA'); if (bake) O.person(X - 1.6, Z - 1.4, W + 0.6, { h: 1.76, shirt: '#f4f2ec', pants: '#2a2d33', coat: '#F6F3EA', acc: '#fdfdfb', f: 'KIPPAH|VEST|BEARD' }); man(O, X + 1.6, Z - 2.2, S, 0); man(O, X + 3.4, Z - 2.3, S, 1); kid(O, X + 2.4, Z - 2.2, S, '#5FA84B');
   },
-  // ניקיונות: שטיח מתאוורר בחלון, ודלי עם מגב ליד הדלת
+  // ניקיונות: אדם מנגב את החלון, או דלי ומטלית על האדן; ודלי עם מגב ליד הדלת. בחול המועד — עציץ ליד הדלת
   house(p, F, O, R) {
-    const RUG = [['#A83A32', '#E8C98A'], ['#2F5E8E', '#E9DFC8'], ['#4E7A46', '#EBD9A8'], ['#7A3F6E', '#EBC9C0'], ['#C17A3A', '#F2E6CC']];
-    for (const w of F.windows(2, 1)) { const c = RUG[Math.floor(R() * 5)], h = 1.0 + R() * 0.4; p.at(w.x, w.y, w.z, F.h).box(0, -h, 0.1, 1.1, h + 0.06, 0.05, c[0], { top: c[0] }).box(0, -h + 0.12, 0.105, 0.84, h - 0.3, 0.05, c[1]).box(0, -h + 0.28, 0.11, 0.55, h - 0.62, 0.05, c[0]); }
-    const d = F.door; if (d && R() < 0.7) p.at(d.x, F.y, d.z, F.h).cyl(d.side, 0, 0.5, 0.13, 0.17, 0.28, ['#2F8FD6', '#E2504A', '#F2C14E'][Math.floor(R() * 3)], 8, { top: '#CFE6EE' }).beam([d.side + 0.35, 0.05, 0.6], [d.side + 0.22, 1.35, 0.08], 0.035, '#B98A52').box(d.side + 0.35, 0, 0.6, 0.34, 0.08, 0.12, '#E9E6DF');
+    const PAIL = ['#2F8FD6', '#E2504A', '#F2C14E'], d = F.door;
+    if (O.flag('chol')) { if (d) p.at(d.x, F.y, d.z, F.h).pot(d.side, 0, 0.45, 1.3).flowers(d.side, 0.38, 0.45, 1.4, BLOOM, F.id % 7); return; }
+    F.windows(4).filter((w) => !F.store || w.f > 0).slice(0, 2).forEach((w, i) => { p.at(w.x, w.y, w.z, F.h).box(0, -0.09, 0.17, 1.36, 0.09, 0.36, '#EFE8DA'); if (i === 0 && R() < 0.75) cleaner(p, Math.floor(R() * 4), R() < 0.5 ? -1 : 1); else { pail(p, -0.4, 0, 0.18, PAIL[Math.floor(R() * 3)]); rag(p, 0.22, 0.02, 0.35, ['#F2D34A', '#F4A7B4', '#8FD0E8'][Math.floor(R() * 3)]); } });
+    if (d && R() < 0.7) { p.at(d.x, F.y, d.z, F.h); pail(p, d.side, 0, 0.5, PAIL[Math.floor(R() * 3)]); p.beam([d.side + 0.35, 0.05, 0.6], [d.side + 0.22, 1.35, 0.08], 0.035, '#B98A52').box(d.side + 0.35, 0, 0.6, 0.34, 0.08, 0.12, '#E9E6DF'); }
   },
 };
+const FOAM = [[-0.06, 0.03, 0.09], [0.07, -0.02, 0.08]];
+// דלי עם ידית וקצף
+function pail(p, r, y, f, c) { p.cyl(r, y, f, 0.13, 0.18, 0.31, c, 7, { top: '#CFE6EE' }); for (const [a, b, k] of FOAM) p.ball(r + a, y + 0.32, f + b, k, '#FFFFFF', 5, 2); let q = null; for (let i = 0; i <= 3; i++) { const a = PI * (i / 3), e = [r - Math.cos(a) * 0.18, y + 0.29 + Math.sin(a) * 0.23, f + 0.02]; if (q) p.sheet(q, e, [e[0], e[1] - 0.025, e[2]], [q[0], q[1] - 0.025, q[2]], '#6E757A'); q = e; } }
+// מטלית שתלויה מהאדן, עם קפלים ופסים
+function rag(p, r, y, f, c) { const n = 5, w = 0.62, z = (i) => f + 0.03 + (i % 2) * 0.05; for (let i = 0; i < n; i++) { const a = r - w / 2 + (w * i) / n, b = a + w / n; p.sheet([a, y, f - 0.22], [b, y, f - 0.22], [b, y, z(i + 1)], [a, y, z(i)], c); for (const [t, u, q] of [[0, -0.36, c], [-0.36, -0.44, '#FFFFFF'], [-0.44, -0.56 - (i % 2) * 0.03, c]]) p.sheet([a, y + t, z(i)], [b, y + t, z(i + 1)], [b, y + u, z(i + 1)], [a, y + u, z(i)], shade(q, i % 2 ? -0.12 : 0.05)); } }
+// גבר בחלון, מהמותניים ומעלה, מנגב את הזגוגית ביד מורמת; הקצף — על הזגוגית
+function cleaner(p, i, s) {
+  const skin = ['#d9a583', '#c99673', '#e0b594', '#b98562'][i], vest = ['#27303c', '#2F6E55', '#3b332c', '#2b3a55'][i], hair = ['#2a1d14', '#4a3322', '#8b8680', '#1c1612'][i], x = -0.2 * s, W0 = '#F4F2EC';
+  p.lathe(x, 0, 0.14, [[0.2, 0, vest], [0.22, 0.3, vest], [0.23, 0.46, vest], [0.15, 0.56, W0], [0.065, 0.6, skin], [0.06, 0.66, skin]], 8);
+  p.ball(x, 0.77, 0.15, 0.125, skin, 7, 5, 1.12).ball(x, 0.8, 0.125, 0.13, hair, 6, 4, 1.05).cyl(x, 0.9, 0.12, 0.1, 0.055, 0.045, '#14161a', 7).ball(x, 0.7, 0.19, 0.095, hair, 5, 3, 1.1);
+  p.beam([x + 0.2 * s, 0.48, 0.14], [x + 0.42 * s, 0.66, 0.26], 0.105, W0).beam([x + 0.42 * s, 0.66, 0.26], [x + 0.5 * s, 0.93, 0.17], 0.09, W0).ball(x + 0.51 * s, 0.98, 0.15, 0.06, skin, 6, 4).box(x + 0.52 * s, 0.94, 0.08, 0.26, 0.18, 0.05, '#F2D34A');
+  p.beam([x - 0.2 * s, 0.48, 0.14], [x - 0.3 * s, 0.2, 0.3], 0.105, W0).beam([x - 0.3 * s, 0.2, 0.3], [x - 0.2 * s, 0.04, 0.32], 0.09, skin);
+  for (let k = 0; k < 4; k++) p.ball(x + (0.3 + (k % 4) * 0.12) * s, 1.12 + Math.sin(k * 2.1) * 0.1, 0.05, 0.05 + (k % 3) * 0.02, '#FFFFFF', 4, 2);
+  pail(p, 0.5 * s, 0, 0.2, '#2F8FD6');
+}
 
 // ---------- ל"ג בעומר ----------
 const PLANK = ['#A9774A', '#BE8C58', '#8C6238', '#C79A66'];
@@ -219,16 +236,22 @@ const sukkot = {
 
 // ---------- ט"ו בשבט ----------
 const FRUIT = [['#8A4A2A', '#6E3A20'], ['#6A2F55', '#7A3F6E'], ['#E07B2A', '#F0A03A'], ['#C8413A', '#D8622A'], ['#7A9A3A', '#94B04A']];
+// שנת שמיטה: שולחנות ארוכים עם פירות, ילדים סביבם — בלי שתילים, בורות או כלי גינון
+function fruitTable(p, O, q) {
+  for (const s of [-1, 1]) { const x = q.x + s * 3.2; p.at(x, O.y(x, q.z), q.z, S).table(0, 0, 5.4, 1.2, s > 0 ? '#F8F5EC' : '#E4EFD8'); for (let i = 0; i < 8; i++) p.crate(-2.1 + (i % 4) * 1.4, 0.86, i > 3 ? 0.3 : -0.3, 0.6, 0.5, FRUIT[(i + (s > 0 ? 2 : 0)) % 5], i); O.solid(x, q.z, 5.4, 1.2, 1); }
+  for (let i = 0; i < 5; i++) kid(O, q.x - 5 + i * 2.4, q.z + 1.7, N, PARTY[i], '#2b3140', 1.05 + (i % 3) * 0.12); man(O, q.x + 6.6, q.z + 1.2, W, 1); man(O, q.x - 6.6, q.z + 0.6, E, 3);
+}
 const shvat = {
   park(p, O) { // חורשה חדשה: בורות, שתילים, עגלה ומשפכים. השתילים שהשחקן נטע נשארים
+    if (O.flag('shmita')) { fruitTable(p, O, SITES.park); return; }
     const q = SITES.park, on = (i) => i < 12 || O.flag('shvat_' + (i - 11));
     for (let i = 0; i < 15; i++) { const x = q.x - 8 + (i % 5) * 4, z = q.z - 5 + Math.floor(i / 5) * 4.4; p.at(x, O.y(x, z), z, i).cyl(0, -0.05, 0, 0.75, 0.55, 0.14, '#5E4430', 9, { top: '#4A3424' }); if (on(i)) { p.tree(0, 0.05, 0, 1 + (i % 3) * 0.14, ['#5E9A3E', '#7FAE4A', '#4E8B3A'][i % 3]).beam([0.22, 0, 0], [0.16, 1.15, 0], 0.04, '#B98A52'); O.solid(x, z, 0.3, 0.3, 1.6); } }
     const X = q.x + 13, Z = q.z; p.at(X, O.y(X, Z), Z, W).box(0, 0.35, 0, 2.6, 0.5, 1.3, '#3E8E6A', { top: '#4A3424' }); for (const a of [-0.8, 0.8]) for (const b of [-0.7, 0.7]) p.cyl(a, 0, b, 0.26, 0.26, 0.5, '#23272B', 8); for (let i = 0; i < 8; i++) p.pot(-0.95 + (i % 4) * 0.62, 0.85, i > 3 ? 0.3 : -0.3, 0.8).tree(-0.95 + (i % 4) * 0.62, 1.05, i > 3 ? 0.3 : -0.3, 0.5); O.solid(X, Z, 1.4, 2.7, 1.4);
     [[-6.6, -3.2, 0], [-2.4, 1.2, 1], [5.6, 1.4, 2], [9.6, -2.4, 3]].forEach(([dx, dz, i]) => { const x = q.x + dx, z = q.z + dz; if (i % 2) man(O, x, z, dx > 0 ? W : E, i); else kid(O, x, z, dx > 0 ? W : E, PARTY[i]); p.at(x, O.y(x, z), z, 0).cyl(0.6, 0, 0.2, 0.14, 0.16, 0.26, '#3F8FD0', 7, { top: '#9CCBE0' }).beam([-0.55, 0, 0.1], [-0.45, 1.25, 0.1], 0.04, '#B98A52').box(-0.55, 0, 0.1, 0.2, 0.28, 0.04, '#6E757A'); });
   },
-  market(p, O) { const q = SITES.market, Z = q.z + 0.5; [[-7, '#C8622E', 0], [2, '#5FA84B', 2]].forEach(([dx, c, o], i) => { const X = q.x + dx, b = stall(p, O, X, Z, N, 5.4, c, (r, k) => p.crate(r, 0.92, 0, 0.62, 0.7, FRUIT[(k + o) % 5], k), 7); seller(O, b.x, b.z, N, i ? '#2F6E55' : '#EFE9DA'); man(O, X + 0.8, Z - 2, S, i); kid(O, X - 0.5, Z - 2.1, S, PARTY[i + 2]); }); for (let i = 0; i < 8; i++) { const x = q.x + 8 + (i % 4) * 0.9, z = Z - 0.6 + Math.floor(i / 4); p.at(x, O.y(x, z), z, i).pot(0, 0, 0, 1.3).tree(0, 0.35, 0, 0.9); } },
-  square(p, O) { const q = SITES.square; const b = stall(p, O, q.x + 24, q.z - 12, W, 5, '#C8622E', (r, k) => p.crate(r, 0.92, 0, 0.62, 0.7, FRUIT[k % 5], k), 6); seller(O, b.x, b.z, W); man(O, q.x + 21.4, q.z - 12, E, 1); for (let i = 0; i < 10; i++) { const x = q.x - 8 + i * 2, z = q.z - 18; p.at(x, O.y(x, z), z, i).box(0, 0, 0, 0.9, 0.5, 0.9, '#8C6238', { top: '#4A3424' }).tree(0, 0.45, 0, 1.3, ['#5E9A3E', '#7FAE4A'][i % 2]).ball(0.25, 1.9, 0.3, 0.09, '#F0A03A', 5, 3).ball(-0.2, 2.2, 0.35, 0.09, '#F0A03A', 5, 3); O.solid(x, z, 0.9, 0.9, 1); } kid(O, q.x - 1, q.z - 15.6, N, '#3F8FD0'); kid(O, q.x + 0.4, q.z - 15.8, N, '#E2504A', '#2b3140', 1.08); },
-  house(p, F, O, R) { const d = F.door; if (!d) return; p.at(d.x, F.y, d.z, F.h).pot(d.side, 0, 0.45, 1.3).tree(d.side, 0.34, 0.45, 0.85, R() < 0.5 ? '#5E9A3E' : '#7FAE4A'); if (R() < 0.6) p.crate(d.side + 0.65, 0, 0.45, 0.5, 0.45, FRUIT[Math.floor(R() * 5)], F.id % 5); },
+  market(p, O) { const q = SITES.market, Z = q.z + 0.5; [[-7, '#C8622E', 0], [2, '#5FA84B', 2]].forEach(([dx, c, o], i) => { const X = q.x + dx, b = stall(p, O, X, Z, N, 5.4, c, (r, k) => p.crate(r, 0.92, 0, 0.62, 0.7, FRUIT[(k + o) % 5], k), 7); seller(O, b.x, b.z, N, i ? '#2F6E55' : '#EFE9DA'); man(O, X + 0.8, Z - 2, S, i); kid(O, X - 0.5, Z - 2.1, S, PARTY[i + 2]); }); if (!O.flag('shmita')) for (let i = 0; i < 8; i++) { const x = q.x + 8 + (i % 4) * 0.9, z = Z - 0.6 + Math.floor(i / 4); p.at(x, O.y(x, z), z, i).pot(0, 0, 0, 1.3).tree(0, 0.35, 0, 0.9); } },
+  square(p, O) { const q = SITES.square; const b = stall(p, O, q.x + 24, q.z - 12, W, 5, '#C8622E', (r, k) => p.crate(r, 0.92, 0, 0.62, 0.7, FRUIT[k % 5], k), 6); seller(O, b.x, b.z, W); man(O, q.x + 21.4, q.z - 12, E, 1); if (O.flag('shmita')) fruitTable(p, O, { x: q.x + 1, z: q.z - 18 }); else for (let i = 0; i < 10; i++) { const x = q.x - 8 + i * 2, z = q.z - 18; p.at(x, O.y(x, z), z, i).box(0, 0, 0, 0.9, 0.5, 0.9, '#8C6238', { top: '#4A3424' }).tree(0, 0.45, 0, 1.3, ['#5E9A3E', '#7FAE4A'][i % 2]).ball(0.25, 1.9, 0.3, 0.09, '#F0A03A', 5, 3).ball(-0.2, 2.2, 0.35, 0.09, '#F0A03A', 5, 3); O.solid(x, z, 0.9, 0.9, 1); } kid(O, q.x - 1, q.z - 15.6, N, '#3F8FD0'); kid(O, q.x + 0.4, q.z - 15.8, N, '#E2504A', '#2b3140', 1.08); },
+  house(p, F, O, R) { const d = F.door; if (!d) return; p.at(d.x, F.y, d.z, F.h); const rest = O.flag('shmita'); if (!rest) p.pot(d.side, 0, 0.45, 1.3).tree(d.side, 0.34, 0.45, 0.85, R() < 0.5 ? '#5E9A3E' : '#7FAE4A'); if (rest || R() < 0.6) p.crate(d.side + 0.65, 0, 0.45, 0.5, 0.45, FRUIT[Math.floor(R() * 5)], F.id % 5); },
 };
 
 // ---------- ראש השנה ----------
@@ -238,7 +261,7 @@ const rosh = {
     const q = SITES.square; garland(p, O, 'bulbs', ['#FFFFFF', '#FFE9B8', '#FFF6DE']);
     const x = q.x + 1, z = q.z - 17; p.at(x, O.y(x, z), z, S).box(0, 0, 0, 7, 0.35, 3.4, '#D9C7A3', { top: '#EBDDBE' }); O.solid(x, z, 7, 3.4, 3);
     // תפוח ענק וכד דבש
-    p.ball(-1.5, 1.55, 0, 1.3, '#C8312B', 14, 9, 0.92).cyl(-1.5, 2.6, 0, 0.07, 0.05, 0.55, '#6B4A2C', 6).sheet([-1.45, 2.95, 0], [-1.1, 3.25, 0.2], [-0.65, 3.2, 0.1], [-1.05, 2.95, -0.1], '#5E9A3E').cyl(1.7, 0.35, 0, 0.85, 1.05, 1.5, '#E09A1C', 14, { top: '#F2BE4A' }).ring(1.7, 1.85, 0, 1.0, 0.16, '#F6EBD0', 14).cyl(1.7, 0.75, 0, 0.98, 1.03, 0.55, '#F8F2DE', 14, { noTop: true }).beam([1.9, 1.7, 0], [2.7, 3.3, 0.3], 0.1, '#A9774A').ball(2.75, 3.4, 0.32, 0.24, '#C08A50', 8, 5);
+    p.apple(-1.5, 1.5, 0, 1.3).cyl(1.7, 0.35, 0, 0.85, 1.05, 1.5, '#E09A1C', 24, { top: '#F2BE4A' }).ring(1.7, 1.85, 0, 1.0, 0.16, '#F6EBD0', 24).cyl(1.7, 0.75, 0, 0.98, 1.03, 0.55, '#F8F2DE', 24, { noTop: true }).beam([1.9, 1.7, 0], [2.7, 3.3, 0.3], 0.1, '#A9774A').ball(2.75, 3.4, 0.32, 0.24, '#C08A50', 14, 8);
     const b = stall(p, O, q.x + 24, q.z - 12, W, 5, '#E2A32B', (r, i) => { if (i % 2) p.crate(r, 0.92, 0, 0.62, 0.7, APPLE, i); else for (let k = 0; k < 6; k++) jar(p, r - 0.2 + (k % 3) * 0.2, 0.93, k > 2 ? 0.18 : -0.12, 1.1); }, 6); seller(O, b.x, b.z, W); man(O, q.x + 21.4, q.z - 12.6, E, 0); kid(O, q.x + 21.2, q.z - 11.4, E, '#3F8FD0'); man(O, x - 2.4, z + 4, N, 3); kid(O, x - 1.2, z + 4.2, N, '#5FA84B');
   },
   market(p, O) { const q = SITES.market, Z = q.z + 0.5; [[-7, '#E2A32B', 0], [2, '#C8312B', 1]].forEach(([dx, c, k0], i) => { const X = q.x + dx, b = stall(p, O, X, Z, N, 5.2, c, (r, k) => { if ((k + k0) % 2) p.crate(r, 0.92, 0, 0.62, 0.7, k % 3 ? APPLE : ['#A32640', '#B8324A'], k); else for (let j = 0; j < 6; j++) jar(p, r - 0.2 + (j % 3) * 0.2, 0.93, j > 2 ? 0.18 : -0.12, 1.1); }, 6); seller(O, b.x, b.z, N); man(O, X + 0.7, Z - 2, S, i + 1); kid(O, X - 0.5, Z - 2.1, S, PARTY[i + 1]); }); },

@@ -4,8 +4,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { toAbs, fromAbs, fromCivil, dateText, letters } from '../../src/shared/hebcal.js';
 import { calendar as cal, FEASTS, restOf } from '../../src/shared/calendar.js';
-import { isShabbat, outOfShabbat, restCard, dayLabel } from '../../src/shared/shabbat.js';
+import { isShabbat, outOfShabbat, restCard, dayLabel, hoursToRest, afterRest } from '../../src/shared/shabbat.js';
 import { createClock } from '../../src/core/clock.js';
+import { condOk } from '../../src/systems/missions/sidestories/cond.js';
+import { bakeWorld } from '../../tools/bake_world.mjs';
+import fs from 'node:fs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const argv = process.argv.slice(2), arg = (k) => (argv.find((a) => a.startsWith('--' + k + '=')) || '').slice(k.length + 3);
@@ -64,6 +67,22 @@ const ok = (n, c, i = '') => { if (c) pass++; else bad++; console.log(`${c ? '�
   real = false; r.setRealDate(false); const was = cal.text(30, 12); cal.reset(); ok('חזרה לקצב המשחק: בדיוק הלוח הרגיל', cal.text(30, 12) === was);
   r.load({ t: 5, tod: 12, day: 37, scale: 1 }); ok('שמירה ישנה: אותו יום בשבוע כמו קודם', cal.dow(37) === (37 - 1) % 7 && cal.dow(r.day) === (r.day - 1) % 7);
 }
+// ---------- מתי משימת חג נפתחת ----------
+{
+  cal.reset(); const story = (id) => JSON.parse(fs.readFileSync(path.join(ROOT, `data/story/side/feast_${id}.json`), 'utf8')).start.if, c = { rosh: story('rosh'), shvat: story('shvat'), shavuot: story('shavuot') };
+  const open = (id, day, tod) => condOk(c[id], { feast: () => cal.feast(day, tod), shmita: () => cal.shmita(day, tod) }), bad = [], eve = [], sh = []; let early = 0;
+  const N = 28 * 48; for (let day = 1; day <= N; day++) for (const tod of [1, 9, 12, 17.9, 19.7, 23]) { if (isShabbat(day, tod)) continue;
+    const f = cal.feast(day, tod), q = cal.date(day, tod);
+    if (open('rosh', day, tod)) { early++; if (q.m !== 6 || q.d >= 29) eve.push([day, tod, q.text]); } else if (f && f.id === 'rosh' && f.left > 1) eve.push(['סגור', day, tod]);
+    for (const id of ['shvat', 'shavuot']) if (f && f.id === id && open(id, day, tod) === (q.y % 7 === 0)) sh.push([id, day, q.full]);
+    const h = hoursToRest(day, tod); if (tod < 18 && !!cal.rest(day + 1) !== Number.isFinite(h)) bad.push([day, tod, h]); }
+  const roshYears = new Set(); for (let day = 1; day <= N; day++) if (!cal.rest(day) && open('rosh', day, 12)) roshYears.add(cal.feast(day, 12).key);
+  ok('השופר: נפתח לפני ערב ראש השנה, ולא בערב החג', early > 0 && !eve.length, JSON.stringify(eve.slice(0, 3))); ok('השופר נפתח בכל פעם שהחג חוזר', roshYears.size === 16, `${roshYears.size}`);
+  ok('שנת שמיטה: אין משימת נטיעה או זריעה, ובשאר השנים יש', !sh.length, JSON.stringify(sh.slice(0, 3)));
+  ok('כמה נשאר עד שבת וחג', !bad.length && hoursToRest(6, 16.5) === 1.5 && hoursToRest(5, 16.5) === (cal.rest(6) ? 1.5 : Infinity) && afterRest(6) === 'במוצאי שבת', JSON.stringify(bad.slice(0, 3)));
+}
+// ---------- הבנייה המוקדמת מכירה את הלוח (synagogue/layout.js ← shabbat ← calendar) ----------
+{ const [q] = bakeWorld(path.join(ROOT, 'data')), dist = arg('dist') || process.env.TC3D_DIST, f = dist && path.join(dist, 'data', q.file); ok('bake_world רץ', q.source.length > 1000); if (f && fs.existsSync(f)) ok('והטביעה בבנייה זהה', JSON.parse(fs.readFileSync(f, 'utf8')).key === JSON.parse(q.source).key); else if (dist) ok('הטביעה נמצאת בבנייה', false, f); }
 cal.reset();
 
 // ---------- בדפדפן ----------
@@ -90,6 +109,18 @@ if (argv.includes('--no-build') || arg('dist') || process.env.TC3D_DIST) {
     ok(`${id}: התפאורה יורדת אחרי החג`, !r.after.startsWith(id), r.after || 'אין חג');
     ok(`${id}: בלי תוכנית שיידר חדשה`, r.prog <= base.prog + 2, `${base.prog} ← ${r.prog}`); base.prog = Math.max(base.prog, r.prog);
   }
+  // שעתיים לפני שבת וחג: אין משימה חדשה; משימה שכבר רצה לא נכנסת פנימה, והשעון מחכה לה; אחריהם הכול נפתח
+  const w = await h.ev(() => {
+    const T = window.__TC3D, M = T.api('missions'), C = T.api('core'), o = {}, ids = () => M.available().map((a) => a.id); const Q = (d, t) => { C.setTime(t, d); T.step(90); };
+    T.setTime(12, 6); T.api('player').teleport({ x: 1700, z: 1500, heading: 0 }); Q(6, 14); o.open = ids().length; Q(6, 16.2); o.late = ids(); o.sides = M._sides().open; const n = M.storyNext(); o.text = n && n.text; o.job = M.startJob((M.jobs().find((j) => j.available) || {}).id);
+    Q(6, 15.5); const s = M._sides().open[0] || ids()[0]; o.id = s; o.ok = M.start(s, { force: true }); T.setTime(17.9, 6); T.step(60 * 40); o.tod = C.time().tod; o.day = T.state().day; o.active = !!M.active();
+    M.abort(); for (let i = 0; i < 40 && T.state().day === 6; i++) T.step(60); o.after = [T.state().day, Math.round(T.state().tod * 10) / 10]; T.step(300); o.again = ids().length; return o;
+  });
+  ok('פחות משעתיים לשבת: שום משימה לא נפתחת, ויש הסבר', w.open > 0 && !w.late.length && !w.sides.length && /במוצאי/.test(w.text || '') && !w.job, JSON.stringify(w));
+  ok('משימה פעילה לא נמשכת לתוך השבת', w.ok && w.active && w.day === 6 && w.tod < 18, `${w.day} ${w.tod}`); ok('ואחרי שבת הכול נפתח', w.after[0] >= 7 && w.after[1] >= 19.5 && w.again > 0, JSON.stringify([w.after, w.again]));
+  // שמיטה: פירות בלבד
+  const m = await h.ev(() => { const T = window.__TC3D, F = T.api('city').feasts(), M = T.api('missions'), g = (d) => { T.setTime(11, d); F.refresh(); T.step(60); return { key: F.info().key, open: M._sides().open.filter((x) => x.startsWith('ss_feast_')), tris: F.info().sets.map((s) => s.tris) }; }; return [g(28 * 2 + 23), g(28 * 14 + 25)]; });
+  ok('ט״ו בשבט בשמיטה: פירות בלבד, בלי משימה', m[0].open[0] === 'ss_feast_shvat' && !m[1].open.length && /^shvat.*shmita/.test(m[1].key), JSON.stringify(m));
   ok('בלי שגיאות בקונסול', !h.errors.length, h.errors.slice(0, 3).join(' | ')); await h.close();
   // לא נבנה כלום תוך כדי נסיעה
   const g = await open(dist, '&quality=low&nohud&tod=11&feast=purim', { width: 320, height: 180 });

@@ -33,7 +33,7 @@ export default function create(K) {
     const out = [h('div', { class: 'cal-now', data: { f: now ? now.id : '' } }, h('b', { text: D.text }), h('span', { text: `${t.dayName} · ${D.year}` }))];
     if (now) {
       const m = mission(now.id), done = U.api('missions', 'isDone', 'ss_feast_' + now.id);
-      out.push(h('div', { class: 'ph-card cal-feast' }, h('b', { text: now.during ? (now.id === 'hanuka' ? `חנוכה · יום ${now.n}` : now.name) : `${now.name} ${inDays(now.left)}` }), h('p', { text: ABOUT[now.id] }),
+      out.push(h('div', { class: 'ph-card cal-feast' }, h('b', { text: now.during ? (now.id === 'hanuka' ? `חנוכה · יום ${now.n}` : now.name) : `${now.name} ${inDays(now.left)}` }), h('p', { text: now.id === 'shvat' && cal.shmita(c.day, c.tod) ? 'שולחנות פירות בפארק ובכיכר, ודוכני פירות בשוק.' : now.id === 'pesach' && now.during ? 'חול המועד: מצות בשוק, חלוקת ארגזים בכיכר ופרחים ליד הדלתות.' : ABOUT[now.id] }),
         m ? h('div', { class: 'gr-acts' }, btn(`למשימה: ${m.title || m.name}`, () => { const at = m.at; if (at) U.setGps({ x: at.x, z: at.z }, { user: true, label: m.title || m.name }); K.close(); }, '', 'nav')) : done ? h('small', { text: 'משימת החג הושלמה. תודה!' }) : null));
     }
     out.push(sec('החגים הבאים'));

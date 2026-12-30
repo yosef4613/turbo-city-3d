@@ -42,6 +42,26 @@ export function createPen(g) {
       }
       return pen;
     },
+    /** גוף סיבוב חלק: profile — [[רדיוס, גובה, צבע], …] מלמטה למעלה; נורמל לכל קודקוד, בלי פאות. bump(a) — עיוות עדין של הרדיוס */
+    lathe(r, y, f, profile, seg = 24, bump = null, tint = null) {
+      const n = profile.length, pt = (i, j) => { const a = (i / seg) * 6.2832, [R, yy, q] = profile[j], k = R * (bump ? bump(a, j / (n - 1)) : 1); return [Math.cos(a) * k, yy, Math.sin(a) * k, C(q)]; };
+      const nr = profile.map((p, j) => { const A = profile[Math.max(0, j - 1)], B = profile[Math.min(n - 1, j + 1)], dr = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dr, dy) || 1; return [dy / L, -dr / L]; });
+      const put = (i, j) => { const p = pt(i, j), a = (i / seg) * 6.2832, w = W(r + p[0], y + p[1], f + p[2]), m = N(Math.cos(a) * nr[j][0], nr[j][1], Math.sin(a) * nr[j][0]), q = tint ? mixCol(p[3], tint[0], tint[1](a, j / (n - 1))) : p[3]; g.v(w[0], w[1], w[2], m[0], m[1], m[2], q[0], q[1], q[2], 0, 0, par[0], par[1], par[2], par[3]); };
+      for (let j = 0; j + 1 < n; j++) for (let i = 0; i < seg; i++) { put(i, j); put(i, j + 1); put(i + 1, j + 1); put(i, j); put(i + 1, j + 1); put(i + 1, j); }
+      return pen;
+    },
+    /** תפוח: כדור חלק עם שקע למעלה ולמטה, גבעול ועלה */
+    apple(r, y, f, R, red = '#C4261F', blush = '#E3A83C') {
+      const P = [], n = 22;
+      for (let j = 0; j <= n; j++) { const t = Math.PI * (1 - j / n), k = Math.sin(t), R0 = R * k * (1 + 0.09 * Math.cos(t)), dip = Math.exp(-Math.pow(R0 / (0.34 * R), 2)), Y = R * 0.93 * Math.cos(t) + (t < 1.57 ? -0.34 : 0.15) * R * dip; P.push([j === 0 || j === n ? 0 : R0, Y, mixCol(C(red), C(t < 1.57 ? blush : '#8E1B17'), t < 1.57 ? Math.min(0.75, dip * 0.95) : 0.35 * (1 - k))]); }
+      pen.lathe(r, y, f, P, 30, (a, v) => 1 + 0.022 * Math.cos(a * 5) * (1 - v), [C(blush), (a, v) => 0.22 * Math.max(0, Math.sin(a * 7) * Math.sin(a * 3 + 1)) * v + 0.16 * Math.max(0, Math.cos(a - 0.9)) * Math.sin(Math.PI * v)]);
+      const top = y + R * 0.6; let p = [r, top, f]; // גבעול מתעקל
+      for (let i = 1; i <= 5; i++) { const t = i / 5, q = [r + 0.16 * R * t * t, top + 0.72 * R * t, f]; pen.beam(p, q, R * (0.075 + (i === 5 ? 0.03 : 0)), '#5E4026'); p = q; }
+      // עלה מקומר עם קפל באמצע
+      const G = ['#6FAE45', '#4F8E36'], b = [r + 0.05 * R, top + 0.4 * R, f], at = (t, s) => { const w = Math.sin(Math.PI * Math.pow(t, 0.8)) * 0.36 * R; return [b[0] + t * 0.98 * R, b[1] + Math.sin(t * 2.5) * 0.3 * R + Math.abs(s) * 0.07 * R, b[2] + s * w + 0.1 * R * t]; };
+      for (let i = 0; i < 8; i++) for (const s of [-1, 1]) { const c0 = shade(G[s > 0 ? 0 : 1], -0.12 * (1 - i / 8)); pen.sheet(at(i / 8, 0), at((i + 1) / 8, 0), at((i + 1) / 8, s), at(i / 8, s), c0, shade(c0, -0.2)); }
+      return pen;
+    },
     /** טבעת שוכבת (סופגנייה, כתר): R רדיוס, t עובי */
     ring(r, y, f, R, t, color, seg = 10) {
       for (let i = 0; i < seg; i++) {

@@ -23,7 +23,7 @@ export function createSideStories(E, defs, h) {
   const spots = new Map(); // id → המקום של ההתחלה
 
   const hoursOk = (d) => { const q = d.start.hours; if (!q) return true; const x = h.tod(); return q[0] <= q[1] ? x >= q[0] && x < q[1] : x >= q[0] || x < q[1]; };
-  const open = (d) => !h.isDone(d.id) && (d.start.after || []).every((a) => h.isDone(a)) && condOk(d.start.if) && (h.resumeAt(d.id) != null || hoursOk(d));
+  const open = (d) => !h.isDone(d.id) && (d.start.after || []).every((a) => h.isDone(a)) && condOk(d.start.if) && (h.resumeAt(d.id) != null || (hoursOk(d) && !(h.eve && h.eve()))); // ערב שבת או חג: אחריהם
   const startSpot = (d) => { if (!spots.has(d.id)) spots.set(d.id, fixedSpot(E, d.start.at)); return spots.get(d.id); };
   // המקום של שלב: שם ממשיכים סיפור שהושהה
   // שלב בלי מקום (שיחה, החלטה) קורה איפה שהגיעו אליו — המקום של השלב האחרון שהיה לו, ולא של השלב שאחריו

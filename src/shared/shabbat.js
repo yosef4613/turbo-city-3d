@@ -18,6 +18,14 @@ export function outOfShabbat(day, tod) {
   while (cal.rest(last + 1)) last++;
   return tod < SUNSET ? { day: last + 1, tod } : { day: last, tod: Math.max(AFTER, tod) };
 }
+/** כמה שעות נשארו עד כניסת השבת או החג; 0 — כבר בפנים, Infinity — לא היום */
+export function hoursToRest(day, tod) {
+  if (isShabbat(day, tod)) return 0;
+  return tod < SUNSET && cal.rest(int(day) + 1) ? SUNSET - tod : Infinity;
+}
+export const LEAD = 2; // משימה חדשה לא נפתחת כשנשארו פחות שעות מזה: היא נפתחת אחרי השבת או החג
+/** מתי ממשיכים אחרי המנוחה הקרובה: "במוצאי שבת" / "במוצאי החג" */
+export function afterRest(day) { let last = int(day) + 1; while (cal.rest(last + 1)) last++; return cal.feastRest(last) ? 'במוצאי החג' : 'במוצאי שבת'; }
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 /** היום כמו שכותבים אותו על המסך (הפינה, הטלפון, שם השמירה): "יום שלישי"; ביום שבת אחרי צאתה — "מוצאי שבת" */
 export const dayLabel = (day, tod) => (cal.dow(day) === 6 && tod >= OUT ? 'מוצאי שבת' : 'יום ' + DAYS[cal.dow(day)]);

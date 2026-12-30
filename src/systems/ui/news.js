@@ -60,7 +60,7 @@ export function createNews({ api, on, clock, names, changed }) {
   on('port:ship', (e) => { if (e) add('port', `${SHIP[e.kind] || 'האונייה'} "${e.name}" עגנה בנמל`, e.kind === 'container' ? 'העגורנים מתחילים לפרוק' : 'הפריקה התחילה', { x: 'ship:' + e.name }); });
   on('weather:changed', (e) => { const k = e && e.kind, w = WEATHER[k]; if (!w || (k === 'clear' && !/rain|storm/.test(e.prev || ''))) return; add('weather', w[0], w[1], { x: 'weather', big: k === 'storm' || k === 'snow' }); });
   on('season:changed', (e) => { const q = e && SEASON[e.id]; if (q) add('weather', q[0], q[1], { x: 'season', big: true }); });
-  on('feast:changed', (e) => { const f = e && FEAST[e.id]; if (f) add('feast', e.during ? f[2] : f[0], e.during ? '' : f[1], { x: 'feast', big: !e.during }); });
+  on('feast:changed', (e) => { const f = e && (e.shmita ? ['ט״ו בשבט מתקרב', 'שולחנות פירות בפארק העיר ובכיכר, ודוכני פירות בשוק', 'ט״ו בשבט בעיר: פירות בכל פינה'] : FEAST[e.id]); if (f) add('feast', e.during ? f[2] : f[0], e.during ? '' : f[1], { x: 'feast', big: !e.during }); });
   on('police:escaped', (e) => { if (!e || (e.prev || 0) >= 2) add('police', 'המרדף נגמר בלי מעצר', 'המשטרה איבדה את הרכב. הכבישים פתוחים'); });
   on('police:busted', (e) => { add('police', 'נהג נעצר אחרי מרדף', e && e.fine ? `הקנס: ${nis(e.fine)}` : ''); });
   on('ui:newgame', () => { S.rows = []; S.best = {}; S.unread = 0; S.big = null; changed(); });

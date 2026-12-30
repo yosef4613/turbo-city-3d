@@ -141,7 +141,10 @@
   "after": [
    "m02"
   ],
-  "if": "@feast:shvat",
+  "if": [
+   "@feast:shvat",
+   "!@shmita"
+  ],
   "at": {
    "x": 2743,
    "z": 1675,
@@ -335,7 +338,8 @@
    },
    "if": [
     "done",
-    "@feast:shvat"
+    "@feast:shvat",
+    "!@shmita"
    ],
    "say": [
     {
@@ -354,7 +358,8 @@
    },
    "if": [
     "done",
-    "@feast:shvat"
+    "@feast:shvat",
+    "!@shmita"
    ],
    "say": [
     {

@@ -84,6 +84,8 @@ export function createCalendar() {
     feastRest: (day) => { const r = REST[((q) => q.m + '-' + q.d)(fromAbs(absOf(day)))]; return r || null; },
     text: (day, tod, year = false) => dateText(eve(day, tod), year),
     date: (day, tod) => { const q = fromAbs(eve(day, tod)); return { ...q, text: dateText(q.abs), full: dateText(q.abs, true), year: letters(q.y) }; },
+    /** שנת שמיטה: לא נוטעים ולא זורעים במשימות ובתפאורה של החגים */
+    shmita: (day, tod) => fromAbs(eve(day, tod)).y % 7 === 0,
     /** מה מקושט עכשיו: null, או { id, name, during, n (היום בחג, מ-1), left (ימים עד החג), key (חג ושנה) } */
     feast(day, tod) {
       const e = eve(day, tod), r = feastOf(e);

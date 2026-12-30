@@ -17,10 +17,10 @@ def cast(name, role, color, voice, style, pitch, lk):
     return {'name': name, 'short': name, 'role': role, 'color': color, 'voice': voice, 'style': style, 'gameVoice': {'pitch': pitch, 'range': 7, 'rate': 5.0, 'wave': 'triangle', 'vibrato': 0.1, 'timbre': 'חם', 'pattern': 'plain'}, 'look': lk}
 
 class Story:
-    def __init__(self, feast, name, giver, summary, after=('m02',), money=300):
+    def __init__(self, feast, name, giver, summary, after=('m02',), money=300, when='', plant=False):
         self.id, self.n, self.feast = 'feast_' + feast, 0, feast
-        self.d = {'id': self.id, 'name': name, 'giver': 'ss_feast_' + giver, 'summary': summary, 'cast': {}, 'start': {'feast': feast, 'after': list(after), 'if': '@feast:' + feast}, 'steps': [], 'reward': {'money': money}, 'world': []}
-        self.g = 'ss_feast_' + giver
+        self.d = {'id': self.id, 'name': name, 'giver': 'ss_feast_' + giver, 'summary': summary, 'cast': {}, 'start': {'feast': feast, 'after': list(after), 'if': ['@feast:' + feast + when, '!@shmita'] if plant else '@feast:' + feast + when}, 'steps': [], 'reward': {'money': money}, 'world': []}
+        self.g = 'ss_feast_' + giver; self.extra = ['!@shmita'] if plant else [] # בשנת שמיטה לא נוטעים ולא זורעים
     def c(self, id, *a): self.d['cast']['ss_feast_' + id] = cast(*a)
     def L(self, *pairs):
         out = []
@@ -32,7 +32,7 @@ class Story:
     def step(self, type, hint, **k):
         s = {'id': 's%d' % (len(self.d['steps']) + 1), 'type': type, 'hint': hint, **k}; self.d['steps'].append(s); return s
     def flag(self, s, f): s['onDone'] = [{'do': 'set_flag', 'flag': '@g:' + f}]
-    def after(self, id, x, z, h, *lines, **k): self.d['world'].append({'npc': 'ss_feast_' + id, 'at': {'x': x, 'z': z, 'h': h}, 'if': ['done', '@feast:' + self.feast] + k.get('cond', []), 'say': self.L(*[(id, t) for t in lines])})
+    def after(self, id, x, z, h, *lines, **k): self.d['world'].append({'npc': 'ss_feast_' + id, 'at': {'x': x, 'z': z, 'h': h}, 'if': ['done', '@feast:' + self.feast] + self.extra + k.get('cond', []), 'say': self.L(*[(id, t) for t in lines])})
     def save(self):
         with open(os.path.join(OUT, self.id + '.json'), 'w', encoding='utf-8') as f: json.dump(self.d, f, ensure_ascii=False, indent=1); f.write('\n')
 
@@ -103,14 +103,14 @@ s.save()
 
 # ---------- שבועות: פרחים לרחבה ----------
 FL = {'kind': 'parcel', 'shape': 'flowers', 'label': 'הפרחים', 'size': [0.44, 0.5, 0.44]}
-s = Story('shavuot', 'הרחבה הירוקה', 'gavriel', 'הגבאי רוצה לקשט את רחבת בית הכנסת. הפרחים מחכים בשוק, והגב שלו לא.')
+s = Story('shavuot', 'הרחבה הירוקה', 'gavriel', 'הגבאי רוצה לקשט את רחבת בית הכנסת. הפרחים מחכים בשוק, והגב שלו לא.', plant=True)
 s.c('gavriel', 'גבריאל', 'גבאי בית הכנסת הגדול', '#5fa84b', 'Achird', 'a cheerful synagogue caretaker in his sixties, precise about flowers', 122, look(63, '#2b3140', top='suit', glasses='round', hat=True))
 s.start(1782, 1140, 3.1, 'בחור! כמה עציצים נכנסים לך ברכב?', ('gavriel', 'הזמנתי שלושה סידורים גדולים. המוכר שאל אם יש לי משאית. אמרתי לו: יש לי אמון.'), ('yosef', 'ואיך זה הסתדר?'), ('gavriel', 'עכשיו באת אתה. רואה? הסתדר.'))
 s.step('deliver', 'הבא שלושה סידורי פרחים מהשוק לבית הכנסת', pickup='old_town_market', dropoff={'x': 1785, 'z': 1152, 'label': 'בית הכנסת הגדול'}, cargo='סידורי פרחים', fragile=True, prop={'kind': 'parcel', 'shape': 'flowers', 'label': 'סידור הפרחים', 'size': [0.44, 0.5, 0.44], 'count': 3, 'fragile': 0.5, 'dropLabel': 'ליד השדרה', 'at': {'x': 1784, 'z': 1143, 'h': 3.1}}, help='הפרחים ליד הדוכנים בשוק. סע בעדינות.')
 s.flag(s.step('install', 'סדר את הערוגה שמימין', at={'x': 1793, 'z': 1121.8, 'h': 3.1}, curb=False, prop=FL, camDist=4, seconds=2.6, pose='work', label='שותלים', where='הערוגה', help='לך אל המקום המסומן והחזק F.'), 'shavuot_2')
 s.flag(s.step('install', 'סדר את הערוגה שמשמאל', at={'x': 1773, 'z': 1123, 'h': 3.1}, curb=False, prop=FL, camDist=4, seconds=2.6, pose='work', label='שותלים', where='הערוגה'), 'shavuot_1')
 s.d['steps'].append({'id': 's4', 'type': 'choice', 'flag': 'arch', 'q': 'נשאר סידור אחד. מה עושים איתו?', 'objective': 'החלט מה עושים עם הפרחים', 'options': [
-    {'id': 'arch', 'label': 'שער פרחים בכניסה לרחבה', 'lines': s.L(('gavriel', 'שער! ארבעים שנה אני חולם על שער, ותמיד נגמר הסרט.'))}, {'id': 'kids', 'label': 'שער, עם פרח לכל ילד', 'lines': s.L(('gavriel', 'ופרח לכל ילד שעובר. אז השער יהיה קצת דליל. הילדים לא.'))}]})
+    {'id': 'arch', 'label': 'שער פרחים בכניסה לרחבה', 'lines': s.L(('gavriel', 'שער! ארבעים שנה אני חולם על שער, ותמיד נגמר לי החוט.'))}, {'id': 'kids', 'label': 'שער, עם פרח לכל ילד', 'lines': s.L(('gavriel', 'ופרח לכל ילד שעובר. אז השער יהיה קצת דליל. הילדים לא.'))}]})
 s.flag(s.step('install', 'בנה את שער הפרחים', at={'x': 1784.4, 'z': 1145.3, 'h': 3.1}, curb=False, prop=FL, camDist=7, seconds=3.4, pose='work', label='בונים את השער', where='הכניסה לרחבה', consume='placed', done='השער עומד'), 'shavuot_3')
 s.step('talk', 'דבר עם גבריאל', lines=s.L(('gavriel', 'תראה אותו. ירוק מלמטה, ורוד מלמעלה, וישר. ישר זה הכי קשה.'), ('yosef', 'הוא נוטה קצת שמאלה.'), ('gavriel', 'זה הוא מקבל את פני הבאים.')))
 s.after('gavriel', 1786.4, 1143, 3.1, 'שלוש פעמים היום שאלו אותי מי הגנן. אמרתי: נהג.', 'השקיתי. פעמיים. אולי שלוש.')
@@ -134,7 +134,7 @@ s.after('moshe', 2589.5, 2447, 2.9, 'חמישים ואחת סוכות. זאת ה
 s.save()
 
 # ---------- ט"ו בשבט: שלושה בורות ----------
-s = Story('shvat', 'שלושה בורות', 'avner', 'הגנן של פארק העיר חפר חמישה־עשר בורות והזמין שנים־עשר שתילים.')
+s = Story('shvat', 'שלושה בורות', 'avner', 'הגנן של פארק העיר חפר חמישה־עשר בורות והזמין שנים־עשר שתילים.', plant=True)
 s.c('avner', 'אבנר', 'הגנן של פארק העיר', '#4e8b3a', 'Orus', 'an earthy gardener in his fifties, slow, wry, speaks to plants', 116, look(56, '#3e6a34', w=1.06, belly=0.4))
 s.c('yudi', 'יודי', 'ילד עם משפך', '#e2504a', 'Leda', 'a curious seven year old boy who asks endless questions', 240, look(7, '#e2504a', top='sport_jacket'))
 s.start(2743, 1675, 2.9, 'אתה טוב בחשבון? אני, מסתבר, פחות.', ('avner', 'חפרתי חמישה־עשר בורות. הגיעו שנים־עשר שתילים. נשארו לי שלושה בורות מאוכזבים.'), ('yudi', 'אפשר למלא אותם במים?'), ('avner', 'יודי, זה נקרא שלולית. יוסף, בשוק שמרו לי שלושה.'))
@@ -148,7 +148,7 @@ s.after('avner', 2743, 1675, 2.9, 'שלושתם נקלטו. דיברתי אית�
 s.save()
 
 # ---------- ראש השנה: השופר של ר' ברוך ----------
-s = Story('rosh', 'השופר מהשוק', 'boaz', 'השופר של בית הכנסת חזר מהתיקון. עכשיו צריך להביא אותו לצד השני של העיר, בשלום.')
+s = Story('rosh', 'השופר מהשוק', 'boaz', 'השופר של בית הכנסת חזר מהתיקון. עכשיו צריך להביא אותו לצד השני של העיר, בשלום.', when=':before')
 s.c('boaz', 'בועז', 'בעל מלאכה בשוק', '#b98a52', 'Orus', 'a proud craftsman in his fifties, gravelly and exact', 114, look(55, '#6b4b2a', w=1.05, belly=0.35))
 s.c('elimelech', 'ר׳ אלימלך', 'בעל תוקע', '#e2a32b', 'Algieba', 'a serene old man with a surprisingly strong voice', 104, look(72, '#1f2229', top='suit', hat=True))
 s.start(1345, 1829, 0.2, 'יוסף! יש לך ידיים יציבות?', ('boaz', 'השופר של בית הכנסת הגדול. חודש ישב אצלי. היה בו סדק דק כמו שערה.'), ('yosef', 'ועכשיו?'), ('boaz', 'עכשיו הוא שר. אבל אם תיכנס איתו לבור בכביש, נתחיל מהתחלה. ויש גם ארגז דבש לקידוש.'))

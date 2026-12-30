@@ -10,6 +10,7 @@ import { calendar } from '../../../shared/calendar.js';
 import { createStanders } from '../../peds/standers.js';
 import { F as FLAG } from '../../peds/mesh.js';
 import { createPen } from './pen.js';
+import { createBonfires } from './fire.js';
 import { DECOR, SITES } from './sets.js';
 
 const HOME_TRIS = 90000; // כל הבתים יחד: בית אחד מכמה, לפי ה-hash שלו
@@ -46,13 +47,6 @@ function facade(q) {
 }
 
 const inside = (R, x, z) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) if (R[i][1] > z !== R[j][1] > z && x < ((R[j][0] - R[i][0]) * (z - R[i][1])) / (R[j][1] - R[i][1]) + R[i][0]) c = !c; return c; };
-// אור האש על החול: עיגול שדועך החוצה (בצבעי הקודקודים, בלי אור חי)
-function glow(p, R) {
-  const ring = [[0.1, '#7A3A12'], [0.5, '#3E2010'], [1, '#141219']], n = 14; p.mat('glow');
-  for (let j = 0; j < 2; j++) for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, b = ((i + 1) / n) * 6.2832, [r0, c0] = ring[j], [r1] = ring[j + 1], P = (k, r) => [Math.cos(k) * r * R, 0.05 + (1 - j) * 0.015, Math.sin(k) * r * R]; p.face(P(a, r0), P(b, r0), P(b, r1), P(a, r1), [0, 1, 0], c0); }
-  p.mat();
-}
-
 export function withFeasts(lm, { env, ctx }) {
   if (!lm) return lm;
   const mat = env.mats.facade, root = new THREE.Group(); root.name = 'feasts';
@@ -65,9 +59,11 @@ export function withFeasts(lm, { env, ctx }) {
   function readFlags(f) { const M = ctx.api('missions'), out = {}; for (const k of (f && FLAGS[f.id]) || []) { let v = forced[k]; if (v === undefined) try { v = M.flag(k); } catch { v = 0; } if (v && v !== 'false') out[k] = 1; }
     if (f && f.id === 'hanuka' && M && M.flag && M.flag('ss_feast_hanuka.light') === 'white') out.hanuka_white = 1; // הצבע שנבחר במשימה
     if (f && f.during && f.id === 'hanuka') out.light = 1;
+    if (f && f.id === 'shvat' && (forced.shmita ?? calendar.shmita(ctx.clock.day, ctx.clock.tod))) out.shmita = 1; // שנת שמיטה: פירות בלבד, בלי נטיעה
+    if (f && f.during && f.id === 'pesach') out.chol = 1; // חול המועד: בלי ניקיונות ובלי אפייה
     flags = out;
   }
-  const keyOf = (f) => { readFlags(f); return f && DECOR[f.id] ? f.key + '|' + Object.keys(flags).join() : ''; };
+  const keyOf = (f) => { readFlags(f); return f && DECOR[f.id] ? f.key + (flags.shmita || flags.chol ? '+' : '') + '|' + Object.keys(flags).join() : ''; };
 
   const meshOf = (g, name) => { const m = new THREE.Mesh(g.build(), mat); m.name = name; m.castShadow = false; m.receiveShadow = false; m.userData.shadow = false; m.userData.tcShadowSet = true; m.matrixAutoUpdate = false; m.visible = false; return m; };
   // הלהבות: הקודקודים של כל להבה נשמרים, ולהבה כבויה מתכווצת לנקודה
@@ -95,7 +91,7 @@ export function withFeasts(lm, { env, ctx }) {
       P.push({ key, ...SITES[key], mesh, men: men.length ? createStanders(men, 'feast-' + key) : null, flames: flamesOf(mesh, flames), solids, tris: g.count / 3 });
       yield;
     }
-    if (fires.length) { const g = new Geo(2048), p = createPen(g), y = flatY(fires[0].x, fires[0].z); for (const f of fires) { p.at(f.x, flatY(f.x, f.z) - y, f.z, 0); glow(p, f.k * 1.45); for (let i = 0; i < 9; i++) { const a = i * 0.7, r = (i % 3) * 0.32 * f.k; p.flame(Math.cos(a) * r, 0.25, Math.sin(a) * r, (2.6 - (i % 3) * 0.55) * f.k, ['#D8400E', '#F07812', '#FFB02A'][(i + 1) % 3]); } } const m = meshOf(g, 'feast-fire'); m.matrixAutoUpdate = true; m.position.y = y; (P.find((o) => o.key === 'beach') || P[0]).fire = m; }
+    if (fires.length) { const m = createBonfires(fires.map((f) => ({ ...f, y: flatY(f.x, f.z) }))); (P.find((o) => o.key === 'beach') || P[0]).fire = m; yield; }
     let n = 0, sum = 0;
     if (D.house && !setsOnly) for (const q of homes) {
       if (sum > HOME_TRIS) break;
@@ -114,7 +110,7 @@ export function withFeasts(lm, { env, ctx }) {
   }
   function clear(keep) {
     const C = ctx.api('city');
-    for (const o of keep ? parts : [...parts, ...cells]) { root.remove(o.mesh); o.mesh.geometry.dispose(); if (o.men) { root.remove(o.men.group); o.men.dispose(); } if (o.fire) { root.remove(o.fire); o.fire.geometry.dispose(); } for (const b of o.on || []) C.removeSolid(b); }
+    for (const o of keep ? parts : [...parts, ...cells]) { root.remove(o.mesh); o.mesh.geometry.dispose(); if (o.men) { root.remove(o.men.group); o.men.dispose(); } if (o.fire) { root.remove(o.fire); o.fire.userData.free(); } for (const b of o.on || []) C.removeSolid(b); }
     parts = []; if (!keep) cells = []; fire = null; litKey = -1; solidWait = solidWait.filter((o) => cells.includes(o));
   }
   function use(r, key) {
@@ -168,13 +164,13 @@ export function withFeasts(lm, { env, ctx }) {
     if (set && set.key === 'square' && hidden()) set = null;
     if (set) {
       set.mesh.visible = true; if (set.men && sd < 150) { set.men.group.visible = true; set.men.frame(night, t, cam); }
-      if (set.fire) { const eve = calendar.feast(ctx.clock.day, ctx.clock.tod), on = eve && eve.during && (ctx.clock.tod >= 18 || ctx.clock.tod < 5); set.fire.visible = !!on; if (on) set.fire.scale.y = 1 + 0.1 * Math.sin(t * 9) + 0.07 * Math.sin(t * 14.3 + 1); }
+      if (set.fire) { const eve = calendar.feast(ctx.clock.day, ctx.clock.tod), on = eve && eve.during && (ctx.clock.tod >= 18 || ctx.clock.tod < 5); set.fire.visible = !!on; if (on) set.fire.userData.step(t, cam); }
     }
-    const max = low() ? (set && sd < 120 ? 1 : 2) : 3;
+    const max = low() ? (set && sd < 120 ? (set.fire && set.fire.visible ? 0 : 1) : 2) : 3;
     for (const c of cells) { c.d = Math.hypot(Math.max(0, c.x0 - cam.x, cam.x - c.x1), Math.max(0, c.z0 - cam.z, cam.z - c.z1)); c.mesh.visible = false; }
     for (let i = 0; i < max; i++) { let b = null; for (const c of cells) if (!c.mesh.visible && c.d < NEAR_CELL && (!b || c.d < b.d)) b = c; if (!b) break; b.mesh.visible = true; }
   };
-  // מה ששומעים ליד: תזמורת ורעשנים בפורים, ובבוקר של ימי ראש השנה — השופר מבית הכנסת
+  // מה ששומעים ליד: תזמורת ורעשנים בפורים, ובבקרים שלפני ערב ראש השנה — השופר מבית הכנסת
   let sndT = 4, sndK = 0;
   const sfx = (id, x, z, v) => { try { ctx.api('audio').play(id, { x, z, y: flatY(x, z) + 1.6, volume: v }); } catch { /* */ } };
   function sounds(t, cam) {
@@ -183,10 +179,10 @@ export function withFeasts(lm, { env, ctx }) {
     const q = SITES.square; if (Math.hypot(cam.x - q.x, cam.z - q.z) > 75) return;
     if (sndK++ % 2) { sfx('grogger', q.x + 14, q.z - 15, 0.6); sndT = t + 5; } else { sfx('streetTune', q.x + 1, q.z - 18, 0.8); sndT = t + 9; }
   }
-  try { ctx.on('clock:hour', (e) => { const p = e && (e.hour === 8 || e.hour === 9) && base.startsWith('rosh') && ctx.api('player').position(); if (p && Math.hypot(p.x - SITES.shul.x, p.z - SITES.shul.z) < 260) sfx('shofar', SITES.shul.x - 5, SITES.shul.z - 45, 0.9); }); } catch { /* */ }
+  try { ctx.on('clock:hour', (e) => { const p = e && (e.hour === 8 || e.hour === 9) && base.startsWith('rosh') && (now() || {}).left > 1 && ctx.api('player').position(); if (p && Math.hypot(p.x - SITES.shul.x, p.z - SITES.shul.z) < 260) sfx('shofar', SITES.shul.x - 5, SITES.shul.z - 45, 0.9); }); } catch { /* */ }
   // הודעה לטלפון ולחדשות כשמתחילות ההכנות, וכשהחג מתחיל. לא בטעינה
   let told, toldT = 0;
-  function tell(f) { const k = f ? f.id + (f.during ? '+' : '') : ''; const jump = Math.abs(ctx.clock.t - toldT) > 8; toldT = ctx.clock.t; if (told === undefined || jump) { told = k; return; } if (k === told) return; told = k; if (f) ctx.emit('feast:changed', { id: f.id, name: f.name, during: f.during, n: f.n, left: f.left }); }
+  function tell(f) { const k = f ? f.id + (f.during ? '+' : '') : ''; const jump = Math.abs(ctx.clock.t - toldT) > 8; toldT = ctx.clock.t; if (told === undefined || jump) { told = k; return; } if (k === told) return; told = k; if (f) ctx.emit('feast:changed', { id: f.id, name: f.name, during: f.during, n: f.n, left: f.left, shmita: !!flags.shmita }); }
   let hidT = 0, hid = false;
   function hidden() { if (--hidT <= 0) { hidT = 30; try { const a = ctx.api('missions').active(); hid = !!a && FESTIVAL.test(a.id || ''); } catch { hid = false; } } return hid; }
 

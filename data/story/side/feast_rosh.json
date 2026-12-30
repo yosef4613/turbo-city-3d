@@ -142,7 +142,7 @@
   "after": [
    "m02"
   ],
-  "if": "@feast:rosh",
+  "if": "@feast:rosh:before",
   "at": {
    "x": 1345,
    "z": 1829,

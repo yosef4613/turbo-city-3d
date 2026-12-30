@@ -5,8 +5,10 @@
 //   ["a", "!b"]      — הכול ביחד · { "any": ["a", "b"] } — אחד מהם
 //   "@done:m10"      — משימה הושלמה · "@now:evening" — שעה ביום · "@g:storm" — דגל כללי של המשחק (לא של הסיפור)
 // בתוך קובץ סיפור השמות מקומיים: load.js מוסיף להם את הקידומת של הסיפור, כך ששני סיפורים לא מתנגשים.
-//   "@feast:purim"   — עכשיו ההכנות או ימי החג (shared/calendar.js); "@feast:purim:day" — רק החג עצמו
-let src = { flag: () => undefined, done: () => false, phase: () => false, feast: () => null };
+//   "@feast:purim"   — עכשיו ההכנות או ימי החג (shared/calendar.js); "@feast:purim:day" — רק החג עצמו;
+//     "@feast:rosh:before" — רק הימים שלפני ערב החג
+//   "@shmita"        — שנת שמיטה בלוח של המשחק
+let src = { flag: () => undefined, done: () => false, phase: () => false, feast: () => null, shmita: () => false };
 export function setCondSource(s) { src = { ...src, ...s }; }
 
 export function condOk(c, s = src) {
@@ -17,7 +19,8 @@ export function condOk(c, s = src) {
   if (k[0] === '!') return !condOk(k.slice(1), s);
   if (k.startsWith('@done:')) return !!s.done(k.slice(6));
   if (k.startsWith('@now:')) return !!s.phase(k.slice(5));
-  if (k.startsWith('@feast:')) { const [, id, day] = k.split(':'), f = s.feast ? s.feast() : null; return !!f && f.id === id && (!day || f.during); }
+  if (k.startsWith('@feast:')) { const [, id, day] = k.split(':'), f = s.feast ? s.feast() : null; return !!f && f.id === id && (!day || (day === 'before' ? !f.during && f.left > 1 : f.during)); }
+  if (k === '@shmita') return !!(s.shmita && s.shmita());
   if (k.startsWith('@g:')) k = k.slice(3);
   const m = /^([^=!]+)(!?=)(.*)$/.exec(k);
   if (!m) return !!s.flag(k);

@@ -79,7 +79,10 @@
   "after": [
    "m02"
   ],
-  "if": "@feast:shavuot",
+  "if": [
+   "@feast:shavuot",
+   "!@shmita"
+  ],
   "at": {
    "x": 1782,
    "z": 1140,
@@ -207,7 +210,7 @@
       {
        "id": "ss_feast_shavuot.05",
        "char": "ss_feast_gavriel",
-       "text": "שער! ארבעים שנה אני חולם על שער, ותמיד נגמר הסרט."
+       "text": "שער! ארבעים שנה אני חולם על שער, ותמיד נגמר לי החוט."
       }
      ]
     },
@@ -294,7 +297,8 @@
    },
    "if": [
     "done",
-    "@feast:shavuot"
+    "@feast:shavuot",
+    "!@shmita"
    ],
    "say": [
     {
