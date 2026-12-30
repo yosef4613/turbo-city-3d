@@ -130,7 +130,7 @@ async function mission(id, i) {
       loaded.add(key); const r = await saveLoad(); loads.push([key, r.b, r.bp]); if (r.b !== s.a.step) console.log('   ⚠ טעינה:', JSON.stringify(r)); last = ''; continue;
     }
     if (s.d && s.d.mode === 'scope' && !s.d.lit && has('shots') && nScope < 1) { await run(2); continue; } else if (s.d && s.d.mode === 'scope' && nScope < 1) { nScope++; await run(6); await shot('scope_lit'); }
-    const bad = has('bad') && badN < 3 && same < 260;
+    const bad = has('bad') && badN < 3 && same < (s.a.step === 'm36.s2' ? 6 : 260);
     if (has('idle') && s.d && /aim|look|mine|sail|lift|steer/.test(s.d.mode) && (idleBy[s.a.step] = (idleBy[s.a.step] || 0) + 1) < 75) { await set({}); await run(60); continue; }
     if (await play(s, bad)) continue;
     await set({});

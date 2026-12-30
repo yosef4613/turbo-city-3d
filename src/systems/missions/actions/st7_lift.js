@@ -261,7 +261,7 @@ function openStage(k) {
       const q = onBoat(E, vid, STERN.x, STERN.y, STERN.z + 0.1), me = onBoat(E, vid, 0.98, STERN.y, 0.9);
       k.P.puppet({ x: me.x, y: me.y, z: me.z, heading: HEAD + Math.PI * 1.18, speed: 0, visible: true });
       if (li >= 1) op = Math.min(1, op + dt / 1.1); if (li >= 1 && op > 0.7) up = Math.min(1, up + dt / 2.2);
-      crate.g.position.set(q.x, q.y, q.z); crate.g.rotation.y = -HEAD + Math.PI; crate.open(smooth(op)); const u = smooth(up); crate.lens.position.y = 0.0 + u * 0.34; crate.lens.rotation.y = t * 0.25; crate.inn.position.y = -u * 0.12; crate.lens.userData.glow(0.12 * u);
+      crate.g.position.set(q.x, q.y, q.z); crate.g.rotation.y = -HEAD - Math.PI / 2; crate.open(smooth(op)); const u = smooth(up); crate.lens.position.y = 0.0 + u * 0.46; crate.lens.rotation.y = t * 0.25; crate.inn.position.y = -u * 0.12; crate.lens.userData.glow(0.12 * u);
       gl.position.set(q.x, q.y + 1.1, q.z); gl.material.opacity = 0.28 * u;
       const z = last === 'm34.22' ? 0.9 : last === 'm34.23' || last === 'm34.24' || last === 'm34.25' ? 0 : smooth(clamp((t - 1.5) / 4)) * 0.75, a = onBoat(E, vid, lerp(-2.6, -1.35, z), lerp(3.0, 2.75, z), lerp(5.6, 4.0, z)), l = onBoat(E, vid, 0.1, lerp(1.85, 1.95, z), lerp(1.0, 1.5, z));
       T.hold({ ...a, lx: l.x, ly: l.y, lz: l.z, fov: lerp(50, 42, z) });

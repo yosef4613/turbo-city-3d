@@ -96,10 +96,11 @@ function slingStage(k) {
       } lost = Math.max(0, lost);
       const inn = p.vid === vid;
       if (pin) { // נכנסים למסוק באוויר: הוא עומד במקום עד שיוסף ליד ההגה
-        pin.t += dt; const q = pin.at, inside = inn && k.P.mode && k.P.mode() === 'drive';
-        if (q) { q.alt = clamp(q.alt + clamp(q.y - s.y, -20, 20) * 0.5, 4, 400); k.V.teleport(vid, { x: q.x, z: q.z, heading: q.h, alt: q.alt }); L.x = q.x; L.z = q.z; L.vx = L.vz = 0; L.px = undefined; }
-        if (!inn && pin.t > 1.2) { k.P.teleport(s.x + 2.6, s.z, 0); air.enter(vid); pin.t = 0.2; }
-        if (inside && pin.t > 0.5) { pin = null; T.fade(false, 500); if (mode !== 'hook') draw(hookAt()); }
+        pin.t += dt; const q = pin.at, inside = inn && (k.vehicle(vid) || {}).driver === 'player';
+        // עולים על הקרקע (מתחת למסך שחור), ורק אז המסוק קופץ לגובה: מי שנכנס באוויר נחשב "נפל"
+        if (q) { if (inside) { pin.up = (pin.up || 0) + 1; q.alt = clamp(q.alt + (pin.up > 1 ? clamp(q.y - s.y, -20, 20) * 0.5 : 0), 4, 400); } k.V.teleport(vid, { x: q.x, z: q.z, heading: q.h, alt: inside ? q.alt : 0 }); L.x = q.x; L.z = q.z; L.vx = L.vz = 0; L.px = undefined; }
+        if (!inn && pin.t > 1.5) { k.P.teleport(s.x + 2.6, s.z, 0); air.enter(vid); pin.t = 0.2; }
+        if (inside && (!q || pin.up > 20)) { pin = null; T.fade(false, 500); if (mode !== 'hook') draw(hookAt()); }
         return 'hold';
       }
       if (mode === 'go') {
