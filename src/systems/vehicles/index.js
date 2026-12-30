@@ -928,10 +928,22 @@ export default function create() {
     removeStatic: (id) => { const n = statics.remove(id); for (const v of list.values()) v._sxOk = false; return n; },
   };
 
-  // נקודה במים עמוקים ופנויים הכי קרובה, עם החרטום הרחק מהיבשה (respawnNear של סירה). אין ב-400 מ' — null
+  // נקודה במים עמוקים ופנויים הכי קרובה, עם החרטום אל המים הפתוחים (respawnNear של סירה). אין ב-400 מ' — null
+  // רציפים, סירות חונות ואוניות נחשבים קרקע: קודם החרטום נקבע רק לפי העומק, והסירה "חזרה" כשהיא צמודה לרציף של וילה ולא זזה
+  const SAIL_OUT = 60, SAIL_MIN = 30; // כמה בודקים קדימה, וכמה חייב להיות פנוי
   function waterSpot(v, x, z) {
-    const W = ctx.api('world'), R = v.info.len * 0.6 + 2;
-    const deep = (px, pz) => W.isWater(px, pz) && W.heightAt(px, pz) < -1.2 && !(W.deckAt && W.deckAt(px, pz) != null);
+    const W = ctx.api('world'), R = v.info.len * 0.6 + 2, hw = v.info.w * 0.5 + 0.8;
+    const deep = (px, pz) => W.isWater(px, pz) && W.heightAt(px, pz) < -1.2 && !(W.deckAt && W.deckAt(px, pz) != null) && !(W.raycastGround && W.raycastGround(px, pz) > 0.05);
+    const solid = (px, pz, h, hl) => boxHits(statics.near(px - hl - 2, px + hl + 2, pz - hl - 2, pz + hl + 2, _pn), px, pz, h, hw, hl, 0.3);
+    const sail = (px, pz, a) => { // מ' פנויים בכיוון a
+      const s = Math.sin(a), c = Math.cos(a);
+      for (let d = 4; d <= SAIL_OUT; d += 4) {
+        const qx = px + s * d, qz = pz - c * d;
+        if (!deep(qx + c * hw, qz + s * hw) || !deep(qx - c * hw, qz - s * hw) || solid(qx, qz, a, 2.2) || shipAt(qx, qz, 5)) return d - 4;
+      }
+      return SAIL_OUT;
+    };
+    let best = null;
     for (let d = 0; d <= 400; d += d < 60 ? 5 : 15) for (let k = 0; k < (d ? 16 : 1); k++) {
       const a = (k / 16) * Math.PI * 2, px = x + Math.sin(a) * d, pz = z - Math.cos(a) * d;
       if (!deep(px, pz) || shipAt(px, pz, v.info.len * 0.6 + 3)) continue;
@@ -939,9 +951,17 @@ export default function create() {
       for (let i = 0; i < 8 && ok; i++) { const b = (i / 8) * Math.PI * 2; ok = deep(px + Math.sin(b) * R, pz - Math.cos(b) * R); if (deep(px + Math.sin(b) * 40, pz - Math.cos(b) * 40)) { ax += Math.sin(b); az -= Math.cos(b); } }
       if (!ok) continue;
       for (const u of list.values()) if (u !== v && (u.p.x - px) ** 2 + (u.p.z - pz) ** 2 < ((u.info.len + v.info.len) * 0.5 + 2) ** 2) { ok = false; break; }
-      if (ok) return { x: px, z: pz, heading: Math.hypot(ax, az) > 0.5 ? Math.atan2(ax, -az) : v.heading };
+      if (!ok) continue;
+      // הכיוון: הכי הרבה מים פנויים קדימה; בשוויון — הרחק מהיבשה
+      const away = Math.hypot(ax, az) > 0.5 ? Math.atan2(ax, -az) : v.heading;
+      let h = away, free = -1;
+      for (let i = 0; i < 16; i++) { const b = away + (i & 1 ? -1 : 1) * ((i + 1) >> 1) * (Math.PI / 8), m = sail(px, pz, b); if (m > free) { free = m; h = b; if (m >= SAIL_OUT) break; } }
+      h = Math.atan2(Math.sin(h), Math.cos(h));
+      if (solid(px, pz, h, v.info.len * 0.5 + 0.8)) continue;
+      if (!best || free > best.free) best = { x: px, z: pz, heading: h, free };
+      if (free >= SAIL_MIN) return { x: px, z: pz, heading: h };
     }
-    return null;
+    return best && { x: best.x, z: best.z, heading: best.heading };
   }
 
   function telInto(v, o) {
