@@ -910,9 +910,12 @@ export function createEngine(ctx, story, acts) {
     if (d.start.time) out.time = d.start.time;
     return out;
   }
+  const CALLS_F = new Set(['rivi', 'chani', 'esti', 'malki']);
   function storyNextText(n) {
     if (!n) return '';
-    const q = `"${n.title}"`;
+    // המשימה הבאה פותחת פרק: אומרים איזה פרק מחכה ומי יתקשר, ולא רק "קרוב אליך: עבודה"
+    const ch = story.chapters.find((c) => (c.missions || [])[0] === n.id && !resume[n.id]), q = ch ? `פרק ${ch.num} · ${ch.name}` : `"${n.title}"`;
+    const soon = () => { const b = bridgeOf(defs.get(n.id)) || {}, id = b.char || n.giver; return ch && b.kind === 'call' && id ? `${q} — ${comms.charName(id)} ${CALLS_F.has(id) ? 'תתקשר' : 'יתקשר'} עוד מעט` : ''; };
     if (n.state === 'rest') return `${q} — ${n.when}`;
     if (flowOn) {
       const fs = flow.state();
@@ -920,9 +923,9 @@ export function createEngine(ctx, story, acts) {
         const who = fs.char ? comms.charName(fs.char) : n.giverName; // מי שבאמת מתקשר (m20: יעקב, לא נחום)
         if (fs.phase === 'ring') return `${who} על הקו · G לענות`;
         if (fs.phase === 'missed') return `${q} — שיחה שלא נענתה מ${who} · G לחזור`;
-        if (fs.kind === 'call') return freeText();
+        if (fs.kind === 'call') return soon() || freeText();
       }
-      if (n.state === 'soon') return freeText();
+      if (n.state === 'soon') return soon() || freeText();
       if (n.state === 'ready' && !n.call) return `${q} — ${heb('ל', n.place || 'הסמן במפה')} (מסומן במפה)`;
     }
     if (n.state === 'ready') return n.call ? `${q} — ${n.giverName} על הקו · לחץ G לענות` : `${q} — סע ${heb('ל', n.place || 'הסמן במפה')} (מסומן במפה) · G כשתגיע`;
@@ -1534,6 +1537,12 @@ export function createEngine(ctx, story, acts) {
   }
 
   // הסיפור ממשיך ישר למשימה הבאה (bridge.chain) — בלי שלט "הושלמה" באמצע
+  // המשימה האחרונה בפרק: {num, name, next: {num, name} | null}. אחרת null (r8-ch8: הבעלים סיים פרק ולא ראה שיש אחריו עוד אחד)
+  function chapterEnd(def) {
+    if (def.kind !== 'story') return null;
+    const i = story.chapters.findIndex((c) => (c.missions || []).at(-1) === def.id), c = story.chapters[i], n = i >= 0 ? story.chapters[i + 1] : null;
+    return c && c.missions.every((id) => done.has(id)) ? { num: c.num, name: c.name, next: n && n.missions && n.missions.length ? { num: n.num, name: n.name } : null } : null;
+  }
   function chained(def) {
     if (!flowOn) return false;
     const i = order.indexOf(def.id), nx = i >= 0 ? defs.get(order[i + 1]) : null;
@@ -1570,7 +1579,7 @@ export function createEngine(ctx, story, acts) {
       clearMissionUi();
       side.completed(def, m.lastResult);
       if (policeOff && def.id === 'm03') { api('police').setEnabled(true); policeOff = false; }
-      ctx.emit('mission:completed', { id: def.id, reward, quiet: chained(def) || !!def.quiet }); // def.quiet — מבחן רישוי: כרטיס תוצאה משלו (licenses/center_exam.js)
+      ctx.emit('mission:completed', { id: def.id, reward, quiet: chained(def) || !!def.quiet, chapterEnd: chapterEnd(def) }); // def.quiet — מבחן רישוי: כרטיס תוצאה משלו (licenses/center_exam.js)
       if (def.kind !== 'story' && def.kind !== 'custom' && def.kind !== 'license' && def.kind !== 'side') ctx.emit('job:completed', { job: def.job || def.kind, pay, id: def.id });
       // בעבודה: כל מה שנכנס, עם תוספת הדרגה והמוסך
       const got = def.kind === 'job' || def.kind === 'race' || def.kind === 'photo' ? Math.max(pay, api('economy').money() - before) : pay;

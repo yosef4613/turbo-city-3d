@@ -659,7 +659,9 @@ export default function create() {
       menus.closeChoice('mission'); // "לנסות שוב?" של משימה קודמת — כבר לא רלוונטי (R5-03)
       if (e && e.retry) hud.hideBanner(); // "המשימה נכשלה" נשאר באמצע הכביש אחרי שכבר התחילו שוב
       if (st.pendingChoice) { const id = st.pendingChoice[0]; st.pendingChoice = null; ctx.emit('ui:choice', { id, choice: null, index: -1, label: null, expired: true, reason: 'mission' }); }
-      if (!again) hud.showBanner({ k: e.chapter ? 'פרק ' + e.chapter : e.kind === 'side' ? 'סיפור בעיר' : 'משימה חדשה', t: e.title || '', kind: 'gold', ms: 3400 });
+      const ch = st.newChapter; st.newChapter = null; // המשימה הראשונה בפרק: שם הפרק על הכרזה. קודם שם המשימה כיסה אותו באותו רגע, ואף שחקן לא ראה שהתחיל פרק (r8-ch8)
+      if (!again && ch && ch.chapter === e.chapter) hud.showBanner({ k: 'פרק ' + ch.chapter + ' מתחיל', t: ch.title || '', s: e.title ? 'המשימה הראשונה: ' + e.title : null, kind: 'gold', ms: 5600 });
+      else if (!again) hud.showBanner({ k: e.chapter ? 'פרק ' + e.chapter : e.kind === 'side' ? 'סיפור בעיר' : 'משימה חדשה', t: e.title || '', kind: 'gold', ms: 3400 });
       phone.refresh();
     });
     on('mission:step', (e) => {
@@ -677,6 +679,8 @@ export default function create() {
       endMission();
       if (e && e.quiet) return; // הסיפור ממשיך ישר למשימה הבאה — בלי שלט באמצע (missions/flow.js, chain)
       const money = e && e.reward && (e.reward.money || (typeof e.reward === 'number' ? e.reward : 0));
+      const end = e && e.chapterEnd, pay = money ? '+₪' + new Intl.NumberFormat('he-IL').format(money) : ''; // סוף פרק: אומרים שהוא נגמר, ומה הפרק הבא (r8-ch8)
+      if (end) { hud.showBanner({ k: `סוף פרק ${end.num}`, t: end.name, s: h('span', {}, pay ? h('span', {}, 'פרס: ', h('bdi', { class: 'num', dir: 'ltr', text: pay }), end.next ? ' · ' : '') : null, end.next ? `הבא: פרק ${end.next.num} — ${end.next.name}` : null), kind: 'gold', ms: 6800 }); return; }
       hud.showBanner({ k: 'צוות טורבו', t: 'המשימה הושלמה', s: money ? h('span', {}, 'פרס: ', h('bdi', { class: 'num', dir: 'ltr', text: '+₪' + new Intl.NumberFormat('he-IL').format(money) })) : null, kind: 'gold', ms: 4200 });
     });
     on('mission:failed', (e) => {
@@ -690,7 +694,7 @@ export default function create() {
     });
     on('economy:unlocked', (e) => { const k = /^vehicle:(.+)$/.exec((e && e.feature) || ''); if (k) st.gift = { k: k[1], at: performance.now() + 4700 }; });
     on('mission:available', () => phone.refresh());
-    on('story:chapter', (e) => hud.showBanner({ k: 'פרק ' + (e.chapter || ''), t: e.title || '', kind: 'gold', ms: 5200 }));
+    on('story:chapter', (e) => { st.newChapter = e || null; hud.showBanner({ k: 'פרק ' + (e.chapter || ''), t: e.title || '', kind: 'gold', ms: 5200 }); });
     // האירוע מביא מזהה ('taxi', 'races') — לשחקן מראים את השם בעברית
     const jobName = (id) => { const j = (safe('missions', 'jobs') || []).find((x) => x && x.id === id); return (j && j.name) || ''; };
     on('job:started', (e) => { const n = jobName(e.job); hud.toast(n ? 'עבודה חדשה: ' + n : 'עבודה חדשה', { kind: 'info', icon: 'missions' }); });
