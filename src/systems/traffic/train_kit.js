@@ -13,16 +13,30 @@ export const REGION = { urban: [0, 0, 1024, 1024], freight: [1024, 0, 512, 512],
 export const R = (x, y, w, h) => [x / AW, 1 - (y + h) / AH, (x + w) / AW, 1 - y / AH];
 export const inset = (x, y, w, h, p = 2) => R(x + p, y + p, w - 2 * p, h - 2 * p);
 // תאים אחידים (מצוירים ב-train_mesh.js): לבן (הצבע מהקודקודים), פנס קדמי, פנס אחורי, אור חם — שלושת האחרונים זוהרים
+// הזכוכית: שקופה כמעט כולה (alphaTest) עם כמה פסי השתקפות דקים — רואים דרכה את הפנים, בלי מעבר ציור של שקיפות.
+export const GLASS = inset(1280, 512, 128, 128);
 export const CELL = { white: R(748, 428, 8, 8), head: R(812, 428, 8, 8), tail: R(876, 428, 8, 8), warm: R(940, 428, 8, 8) };
 
 // ---------- בונה: קודקודים עם נורמל, צבע ו-uv ----------
 const _col = new THREE.Color(), linC = new Map();
+const WHITE = [1, 1, 1];
 export const lin = (h) => { let v = linC.get(h); if (!v) { _col.set(h); linC.set(h, v = [_col.r, _col.g, _col.b]); } return v; };
+// פלטת הפנים: משטחים שמוארים בלילה (B.lit). לכל צבע תא של 16 פיקסלים במפה, ובמפת הזוהר — אותו צבע מוחלש: הצבע נשמר גם באור.
+const PAL = { x: 1024, y: 512, n: 16, q: 16, m: new Map() };
+const palUV = (h) => { let i = PAL.m.get(h); if (i == null) PAL.m.set(h, i = Math.min(127, PAL.m.size)); return CELL_AT(i); };
+const CELL_AT = (i) => R(PAL.x + (i % PAL.n) * PAL.q + 5, PAL.y + Math.floor(i / PAL.n) * PAL.q + 5, 6, 6);
+/** אחרי שכל הקרונות נבנו: צובע את התאים שהשתמשו בהם. g, e — הקנבסים של האטלס */
+export function paintPalette(g, e) {
+  for (const [h, i] of PAL.m) { const x = PAL.x + (i % PAL.n) * PAL.q, y = PAL.y + Math.floor(i / PAL.n) * PAL.q; g.fillStyle = h; g.fillRect(x, y, PAL.q, PAL.q); e.fillStyle = '#000'; e.fillRect(x, y, PAL.q, PAL.q); e.globalAlpha = 0.5; e.fillStyle = h; e.fillRect(x, y, PAL.q, PAL.q); e.globalAlpha = 1; }
+}
 export function builder() {
   const P = [], Nn = [], C = [], U = [];
+  let lit = false;
   const cu = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
   const api = {
     n: () => P.length / 3,
+    /** lit(true) — מכאן והלאה (עד lit(false)) משטחים בצבע אחיד מוארים בלילה: פנים הקרון */
+    lit(v) { lit = !!v; return api; },
     // a,b,c,d סביב; hint — הכיוון החוצה; col — צבע; ao — מספר או 4; uv — מלבן האטלס (a=פינה שמאלית־תחתונה, b — ימין); nn — 4 נורמלים
     quad(a, b, c, d, hint, col = '#ffffff', ao = 1, uv = null, nn = null) {
       const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], wx = d[0] - b[0], wy = d[1] - b[1], wz = d[2] - b[2];
@@ -31,7 +45,7 @@ export function builder() {
       nx /= l; ny /= l; nz /= l;
       const flip = nx * hint[0] + ny * hint[1] + nz * hint[2] < 0;
       if (flip) { nx = -nx; ny = -ny; nz = -nz; }
-      const V = [a, b, c, d], k = lin(col), w = uv ? null : cu(CELL.white);
+      const V = [a, b, c, d], k = lit && !uv ? WHITE : lin(col), w = uv ? null : cu(lit ? palUV(col) : CELL.white);
       const T = uv ? [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]] : [w, w, w, w];
       for (const i of flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) {
         const p = V[i], q = nn ? nn[i] : null, s = typeof ao === 'number' ? ao : ao[i];
@@ -131,7 +145,7 @@ function lbox(B, T, a, h, b, sa, sh, sb, col, ao = 0.75) {
 /** מושב: מרכז, רצפה, כיוון. w — רוחב (0.48 ליחיד, 0.98 לזוגי) */
 export function seat(B, x, y, z, f, col, w = 0.48, o = {}) {
   const T = turn(x, y, z, f), back = o.back ?? 0.72;
-  lbox(B, T, 0, 0.2, 0.0, w * 0.5, 0.4, 0.3, o.leg || '#3a4249', 0.5); lbox(B, T, 0, 0.44, 0.02, w, 0.1, 0.46, col); lbox(B, T, 0, 0.48 + back / 2, -0.22, w, back, 0.09, col); if (o.trim) lbox(B, T, 0, 0.5 + back, -0.22, w, 0.05, 0.1, o.trim);
+  lbox(B, T, 0, 0.2, 0.0, w * 0.5, 0.4, 0.3, o.leg || '#3a4249', 0.5); lbox(B, T, 0, 0.44, 0.02, w, 0.1, 0.46, col); lbox(B, T, 0, 0.48 + back / 2, -0.22, w, back, 0.09, col); if (o.trim) lbox(B, T, 0, 0.49 + back, -0.22, w * 0.98, 0.03, 0.075, o.trim);
 }
 const COATS = ['#23262c', '#2b3444', '#3d3730', '#26282e', '#4a4f55', '#1d2230'], SHIRTS = ['#eef0ee', '#a9c0d8', '#d8c9a4', '#b9cfae', '#c9d5e4'], SKINS = ['#d9a982', '#c8956f', '#e2b391', '#c48a64'];
 /** נוסע יושב (גברים, בחורים וילדים בלבד): k — מספר שקובע מראה; boy — ילד. ~110 משולשים */
