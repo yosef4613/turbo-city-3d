@@ -15,7 +15,7 @@ import { containerBox } from './containers.js';
 import { SignBoard } from './signs.js';
 import { isWater } from '../../shared/terrain.js';
 import { RAIL, railKind, railPath } from '../../shared/rail.js';
-import { stationPlan, STAIR, CROSS, BOARD, IN } from '../../shared/railstation.js'; // r7-trains: מדרגות, גשרון ורציף שהולכים עליהם
+import { stationPlan, mouth, STAIR, CROSS, BOARD, IN } from '../../shared/railstation.js'; // r7-trains: מדרגות, גשרון ורציף שהולכים עליהם
 import { planCableBridge } from '../../shared/cablebridge.js'; // (r4-bridges) בין s0 ל-s1 — גשר המיתרים (bigbridges/cable) במקום הסיפון, העמודים והמסבך שכאן
 
 const STEP = 4;                 // אורך מקטע הציור (מ')
@@ -388,9 +388,9 @@ export function buildRailV2(world, env) {
     const yp = st.y + PLAT_UP; // גובה הרציף
     const s0 = st.s - half, s1 = st.s + half;
     const q = {}, q2 = {};
-    const plan = stationPlan(P, st, H);
+    const plan = stationPlan(P, st, H, world);
     // המעקה החיצוני נפתח מול הגשרון של המדרגות ומול המעבר המקורה
-    const open = (sg, a, b) => { for (const e of plan.exits) if (e.sg === sg && b > e.s - 1.6 && a < e.s + STAIR.top + 0.1) return true; if (st.link && st.link.a) { const n = P.nearest(st.link.a[0], st.link.a[1]); P.at(n.s, tmp); const l = (st.link.a[0] - tmp.x) * -tmp.tz + (st.link.a[1] - tmp.z) * tmp.tx; if (Math.sign(l) === sg && b > n.s - 2.1 && a < n.s + 2.1) return true; } return false; };
+    const open = (sg, a, b) => { for (const e of plan.exits) { const m = mouth(e); if (e.sg === sg && b > m[0] + 0.05 && a < m[1] - 0.05) return true; } if (st.link && st.link.a) { const n = P.nearest(st.link.a[0], st.link.a[1]); P.at(n.s, tmp); const l = (st.link.a[0] - tmp.x) * -tmp.tz + (st.link.a[1] - tmp.z) * tmp.tx; if (Math.sign(l) === sg && b > n.s - 2.1 && a < n.s + 2.1) return true; } return false; };
     for (const sg of [-1, 1]) {
       const oi = IN * sg, oo = (hw + RAIL.platformW) * sg;
       for (let s = s0; s < s1 - 0.01; s += STEP) {
@@ -433,8 +433,9 @@ export function buildRailV2(world, env) {
         }
       }
       // גגון: עמודים, גג משופע, תאורה
-      for (let s = s0 + 4; s <= s1 - 4; s += 9) {
-        P.at(s, q);
+      for (const bk of plan.blocks) {
+        if (!bk.post) continue;
+        P.at(st.s + bk.s, q);
         const o = (hw + RAIL.platformW - 0.7) * sg;
         const x = q.x - q.tz * o, z = q.z + q.tx * o;
         env.geo(x, z, 'walls').cyl(x, yp, z, 0.14, 0.14, 3.7, 8, C.mast, parM, { noTop: true });
@@ -455,8 +456,9 @@ export function buildRailV2(world, env) {
         g.box(q.x - q.tz * lo, yp + 3.42, q.z + q.tx * lo, Math.hypot(q2.x - q.x, q2.z - q.z) * 0.7, 0.3, 0.1, Math.atan2(q.tz, q.tx), C.lamp, parL);
       }
       // ספסלים
-      for (let s = s0 + 8.5; s <= s1 - 8; s += 13.5) {
-        P.at(s, q);
+      for (const bk of plan.blocks) {
+        if (!bk.bench) continue;
+        P.at(st.s + bk.s, q);
         const o = (hw + RAIL.platformW - 1.15) * sg, x = q.x - q.tz * o, z = q.z + q.tx * o, ang = Math.atan2(q.tz, q.tx);
         const g = env.geo(x, z, 'walls');
         g.box(x, yp + 0.42, z, 1.9, 0.48, 0.08, ang, C.bench, par);
@@ -472,7 +474,7 @@ export function buildRailV2(world, env) {
         env.geo(x, z, 'walls').box(x, yp + 3.12, z, 0.05, 0.05, 0.45, 0, C.mast, parM);
       }
       {
-        P.at(st.s + 10, q);
+        P.at(st.s + plan.blocks.find((o) => o.board).s, q);
         const o = (hw + RAIL.platformW - 0.9) * sg, x = q.x - q.tz * o, z = q.z + q.tx * o;
         const rot = Math.atan2(-q.tz * -sg, q.tx * -sg);
         const g = env.geo(x, z, 'walls'), ab = Math.atan2(q.tz, q.tx), frame = mixCol(C.steel, [0, 0, 0], 0.4);

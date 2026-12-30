@@ -10,7 +10,7 @@ const p2 = (n) => String(n).padStart(2, '0');
 
 export function createRailBoard(R) {
   const { ctx, stations, path: P, KINDS, group } = R;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H * 2; const g = cv.getContext('2d'); g.fillStyle = '#0b0e12'; g.fillRect(0, 0, W, H * 2);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H * 2; const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#0b0e12'; g.fillRect(0, 0, W, H * 2);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.55, alphaTest: 0.45, vertexColors: true, roughness: 0.5, metalness: 0 });
   // שני לוחות (רציף 1 ו-2), כל אחד משני הצדדים: 4 מרובעים

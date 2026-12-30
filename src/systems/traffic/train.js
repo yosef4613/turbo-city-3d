@@ -34,7 +34,7 @@ const LOOKS = [
 export function createTrains({ ctx, cfg, world, group, farReg }) {
   const R = world.rail, P = railPath(R), H = (x, z) => ctx.api('world').heightAt(x, z);
   const short = (n) => n.replace(/^תחנת /, '').replace(' — ', ' · ');
-  const stations = (R.stations || []).map((st) => ({ id: st.id, name: st.name, short: short(st.name).replace(' · שדה התעופה', ''), s: st.s, x: st.x, z: st.z, y: st.y, exit: st.exit || null, plan: stationPlan(P, st, H) })).sort((a, b) => a.s - b.s);
+  const stations = (R.stations || []).map((st) => ({ id: st.id, name: st.name, short: short(st.name).replace(' · שדה התעופה', ''), s: st.s, x: st.x, z: st.z, y: st.y, exit: st.exit || null, plan: stationPlan(P, st, H, world) })).sort((a, b) => a.s - b.s);
   if (!stations.length) return null;
   const NSt = stations.length;
 
@@ -153,7 +153,7 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
     if ((st.x - focusRef.x) ** 2 + (st.z - focusRef.z) ** 2 > NEAR * NEAR) return;
     const doorS = []; for (const u of T.units) if (u.plan) for (const d of u.plan.doors) doorS.push(st.s + T.dir * (T.len / 2 - u.off - d.z)); // מקומי −Z = קדימה
     if (!doorS.length) return;
-    const sg = Math.sign(T.off), ex = st.plan.exits.find((e) => e.sg === sg), exitS = ex ? ex.s + 0.4 : st.s + 33;
+    const sg = Math.sign(T.off), ex = st.plan.exits.find((e) => e.sg === sg), exitS = ex ? ex.s + 0.6 * ex.m : st.s + 33;
     const n = 3 + ((T.stops * 7 + st.id.length) % 3);
     for (let i = 0; i < n; i++) {
       const it = person(); if (!it) break;
