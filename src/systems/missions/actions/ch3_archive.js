@@ -150,14 +150,16 @@ const SENT = ['"איפה שהלחם מריח והשעון מצלצל."', '"אי�
 const ANSWER = ['old', 'hills', 'marina'];
 function drawMatch(g, E, W, H, m) {
   g.fillStyle = '#d9c38c'; g.fillRect(0, 0, W, H);
-  const P = drawCity(g, E, { x0: 300, z0: 100, x1: 3900, z1: 4000 }, { x: 16, y: 148, w: W - 32, h: H - 164 });
-  g.strokeStyle = '#6b4a22'; g.lineWidth = 6; g.strokeRect(16, 148, W - 32, H - 164);
+  const mapH = H - 164 - (m.k < 3 ? 78 : 0); // מתחת למפה: מה לוחצים (הבעלים, 30.12: "לא הבנתי איך לבחור את המיקומים")
+  const P = drawCity(g, E, { x0: 300, z0: 100, x1: 3900, z1: 4000 }, { x: 16, y: 148, w: W - 32, h: mapH });
+  g.strokeStyle = '#6b4a22'; g.lineWidth = 6; g.strokeRect(16, 148, W - 32, mapH);
   g.fillStyle = '#fff6de'; g.fillRect(16, 12, W - 32, 122);
   const k = Math.min(2, m.k);
-  text(g, m.k >= 3 ? 'שלושה רמזים, שלושה מקומות' : `משפט ${k + 1} מתוך 3 — איפה זה?`, W / 2, 46, 34, '#7a5320');
+  text(g, m.k >= 3 ? 'שלושה רמזים, שלושה מקומות' : `ביומן, משפט ${k + 1} מתוך 3 — איזה מקום במפה זה?`, W / 2, 46, 34, '#7a5320');
   text(g, m.k >= 3 ? 'העיר העתיקה · הגבעות · המרינה' : SENT[k], W / 2, 98, 50, '#1d1408', { weight: 800, max: W - 70 });
+  const hit = m.hit = [];
   PLACES.forEach((p, i) => {
-    const [x, y] = P(p.x, p.z);
+    const [x, y] = P(p.x, p.z); hit[i] = { x, y };
     const n = ANSWER.indexOf(p.id), done = n >= 0 && n < m.k, sel = m.k < 3 && i === m.sel;
     if (m.k < 3 && m.h && m.h.help && m.h.blink && n === m.k) { g.fillStyle = 'rgba(255,205,40,.85)'; g.beginPath(); g.arc(x, y, 66, 0, Math.PI * 2); g.fill(); }
     if (sel) { g.strokeStyle = '#d0352a'; g.lineWidth = 9; g.beginPath(); g.arc(x, y, 34, 0, Math.PI * 2); g.stroke(); }
@@ -165,11 +167,15 @@ function drawMatch(g, E, W, H, m) {
     g.beginPath(); g.arc(x, y, done ? 25 : 16, 0, Math.PI * 2); g.fill();
     if (done) text(g, String(n + 1), x, y + 2, 32, '#fff', { weight: 800 });
     g.font = `800 ${sel ? 36 : 29}px ${FONT}`;
-    const w = g.measureText(p.name).width + 22, h = sel ? 48 : 40, ly = y + 30 + h > H - 26 ? y - 30 - h : y + 30;
+    const nm = done || m.k >= 3 ? p.name : `${i + 1}. ${p.name}`, w = g.measureText(nm).width + 22, h = sel ? 48 : 40, ly = y + 30 + h > 148 + mapH - 10 ? y - 30 - h : y + 30;
     g.fillStyle = sel ? '#d0352a' : done ? '#1f7a43' : 'rgba(255,248,228,.93)';
     g.beginPath(); g.roundRect(x - w / 2, ly, w, h, 8); g.fill();
-    text(g, p.name, x, ly + h / 2 + 2, sel ? 36 : 29, sel || done ? '#fff' : '#2a1c08', { weight: 800 });
+    text(g, nm, x, ly + h / 2 + 2, sel ? 36 : 29, sel || done ? '#fff' : '#2a1c08', { weight: 800 });
   });
+  if (m.k < 3) {
+    g.fillStyle = '#2a1c08'; g.beginPath(); g.roundRect(16, H - 80, W - 32, 64, 10); g.fill();
+    text(g, 'A / D — עוברים בין המקומות  ·  F — זה המקום!  ·  או לחיצה עם העכבר', W / 2, H - 47, 33, '#ffe9bd', { weight: 800, max: W - 60 });
+  }
 }
 
 // ---------- ארונות, שולחן ושלטים ----------
@@ -550,6 +556,7 @@ function cleanCine(st, E) {
   st.introT = null;
 }
 function closeOverlay(st, E) {
+  if (st.offKeys) { st.offKeys(); st.offKeys = null; }
   if (st.overlay) { st.overlay.canvas.remove(); st.overlay.tex.dispose(); st.overlay = null; roomLock(E, false); }
   if (st.cined) { st.cined = false; cine(false); }
 }
@@ -684,10 +691,18 @@ function matchStart(M, s, st, E, k = 0) {
     cine(true); st.cined = true;
     const cv = paintCanvas(1024, 724, null);
     if (cv) {
-      cv.canvas.style.cssText = 'position:fixed;left:50%;top:52.5%;transform:translate(-50%,-50%);height:min(76vh,60vw);width:auto;z-index:30;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.55);pointer-events:none';
+      cv.canvas.style.cssText = 'position:fixed;left:50%;top:52.5%;transform:translate(-50%,-50%);height:min(76vh,60vw);width:auto;z-index:30;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.55);cursor:pointer';
       cv.canvas.className = 'tc-m11-map';
       document.body.appendChild(cv.canvas);
       st.overlay = cv;
+      // בחירה ישירה: לחיצה על מקום במפה, או המספר שלו. הבחירה עצמה בצעד המשחק (tickMatch)
+      const q = st.m.queue = [];
+      const near = (e) => { const r = cv.canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 1024, y = (e.clientY - r.top) / r.height * 724; let b = -1, bd = 95; (st.m.hit || []).forEach((h, i) => { const d = Math.hypot(h.x - x, h.y + 24 - y); if (d < bd) { bd = d; b = i; } }); return b; };
+      const onKey = (e) => { const k = /^(?:Digit|Numpad)([1-6])$/.exec(e.code); if (k && !e.repeat) q.push(+k[1] - 1); };
+      cv.canvas.addEventListener('pointerdown', (e) => { const i = near(e); if (i >= 0) q.push(i); });
+      window.addEventListener('keydown', onKey);
+      st.offKeys = () => window.removeEventListener('keydown', onKey);
+      try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ }
     }
   } else {
     lock(st, E);
@@ -725,6 +740,7 @@ function tickMatch(M, s, st, E, dt) {
     if (on && !m.held[k] && m.k < 3) { m.sel = (m.sel + d + PLACES.length) % PLACES.length; matchPaint(st, E); sfx(E, 'click', 0.25); }
     m.held[k] = on;
   }
+  while (m.queue && m.queue.length) { const i = m.queue.shift(); if (m.k < 3) { m.sel = i; matchPaint(st, E); matchPick(M, s, st, E); } }
   if (m.k < 3) {
     const h = tickHelp(m.h, dt);
     if (h === 'pick') { m.sel = PLACES.findIndex((p) => p.id === ANSWER[m.k]); matchPick(M, s, st, E); }
@@ -815,6 +831,7 @@ function roomEnter(st, R) {
     if (!f) return;
     if (g.ships_empty) f.ships = true;
     if (g.maps_card) f.maps = true;
+    if (g.told) f.told = true;
     if (g.logbook_read) Object.assign(f, { found: true, carrying: false, placed: true, read: true, page: 4, visitors: !!g.visitors_book });
     else if (g.logbook_found) Object.assign(f, { found: true, carrying: true });
   } catch (e) { console.warn('m11: החדר לא קיבל את הפקודה', e && e.message); }
@@ -853,6 +870,7 @@ function roomSay(M, s, st, E, id) {
   } else L(s, M, E, ROOM_LINES[id], () => { st.pending--; if (id === 'visitors_book') { st.finished = true; L(s, M, E, ['m11.22']); } });
 }
 function roomEvent(M, s, st, E, id) {
+  if (id === 'told') { st.got.told = true; M.dirty = true; return; } // הארכיונאי או הכורך אמרו איפה
   if (!ROOM_LINES[id]) return;
   if (id === 'visitors_book' && !st.matched) { st.visEarly = true; return; }
   // מי שהלך ישר למתכונים: בלי השורות של "ספינות" ו"מפות" גם אם האירועים יגיעו אחר כך
@@ -861,7 +879,11 @@ function roomEvent(M, s, st, E, id) {
   roomSay(M, s, st, E, id);
   M.dirty = true;
 }
-const roomObj = (st) => (!st.got.enter ? 'היכנס לארכיון' : !st.got.logbook_found && !st.got.logbook_read ? 'מצא במדפים את יומן "הנשר"' : !st.got.logbook_read ? 'קרא את היומן בשולחן עם המנורה' : !st.got.visitors_book ? 'בדוק מי חתם בספר המבקרים' : 'יומן "הנשר"');
+// בחיפוש ההוראה היא תמיד התחנה הבאה, לפי הכרטיס האחרון שנקרא. אחרי שמישהו אמר, או 40 שניות בלי התקדמות — שם המדף עצמו
+const searchObj = (g, hinted) => (g.told || (g.maps_card && hinted) ? 'קח את היומן: חדר המדפים, מדף "מתכונים" (שורה 2)'
+  : g.maps_card ? 'היומן נכרך עם ספר של טבח — חפש במדף שמתאים לטבח'
+    : g.ships_empty ? 'היומן הועבר — בדוק בחדר המפות, בשולחן האור' : 'חפש את יומן "הנשר" במדף "ספינות" (שורה 4)');
+const roomObj = (st) => (!st.got.enter ? 'היכנס לארכיון' : !st.got.logbook_found && !st.got.logbook_read ? searchObj(st.got, st.hinted) : !st.got.logbook_read ? 'קרא את היומן בשולחן עם המנורה' : !st.got.visitors_book ? 'בדוק מי חתם בספר המבקרים' : 'יומן "הנשר"');
 
 // יעד ההליכה בחוץ
 function outTarget(st, E) {
@@ -949,7 +971,7 @@ export const HANDLERS = {
         }
         if (st.wantMatch) { st.wantMatch = false; matchStart(M, s, st, E); return null; }
         // בפנים החדר מסמן בעצמו; אנחנו רק את הרמז של ריבי
-        if (st.got.enter && !st.got.logbook_found && !st.got.logbook_read && !st.hinted) { st.idle += dt; if (st.idle > 40) { st.hinted = true; L(s, M, E, ['m11.21']); } }
+        if (st.got.enter && !st.got.logbook_found && !st.got.logbook_read && !st.hinted) { st.idle += dt; if (st.idle > 40) { st.hinted = true; M.dirty = true; L(s, M, E, ['m11.21']); } }
         // יש חדר — יש רק חדר. הארונות בחוץ מופיעים רק אם הוא באמת לא נפתח: עומדים על הסף 20 שנ' ואין כניסה
         if (!st.got.enter) { st.wait = doorStuck(E) ? st.wait + dt : 0; if (st.wait > 20) goOutside(M, s, st, E); }
         { const out = strayed(E); if (out !== st.out) { st.out = out; M.dirty = true; } }
@@ -1000,7 +1022,7 @@ export const HANDLERS = {
       // שתי צורות: {place, id} (מכונה 63) ו-{building, room, action} (ערכת החדרים של 62)
       if (!e || (e.building || e.place) !== 'archive') return;
       const id = type === 'rooms:enter' ? 'enter' : ROOM_LINES[e.action] ? e.action : e.id;
-      if (!ROOM_LINES[id]) return;
+      if (!ROOM_LINES[id] && id !== 'told') return;
       if (!st.inside) goInside(M, s, st, E);
       roomEvent(M, s, st, E, id);
     },
@@ -1049,7 +1071,7 @@ export const HANDLERS = {
       return st.introT != null ? null : outTarget(st, E);
     },
     objective(M, s, st, E) {
-      if (st.phase === 'mini_match') return st.m.k < 3 ? 'A/D — בחר מקום במפה · F — זה המקום' : 'שלושה מקומות!';
+      if (st.phase === 'mini_match') return st.m.k < 3 ? 'איזה מקום מתאים למשפט? A/D — בחירה · F — זה המקום' : 'שלושה מקומות!';
       if (st.inside) return st.got.enter && !st.finished && strayed(E) ? 'חזור לארכיון' : roomObj(st);
       if (st.phase === 'mini_search') {
         const c = st.introT == null ? nearCab(st, E) : null;

@@ -510,11 +510,11 @@ async function playSpecial(a, obj, s) {
   // מטה המשטרה: דלת, מעלית לקומה 2, והנחת התיק אצל אלון
   if (/היכנס למטה/.test(obj)) { await enterDoor('police'); return true; }
   if (R.in && R.b === 'police') { if (/במעלית|הנח את התיק/.test(obj)) { await roomAct('evidence'); await step(300); return true; } if (a.type === 'alon_desk') { await step(60); if ((await st()).tick - lastShotTick > 150) await shot('hq'); return true; } }
-  if (R.in && R.b === 'archive' && !/^A\/D/.test(obj)) {
-    if (/מצא במדפים/.test(obj)) { const list = ['shelf_ships', 'map_table', 'shelf_recipes']; mini.shelf = (mini.shelf || 0) + 1; await roomAct(list[Math.min(2, mini.shelf - 1)]); await step(240); return true; }
+  if (R.in && R.b === 'archive' && !/A\/D —/.test(obj)) {
+    if (/במדף|מדף "|חדר המפות/.test(obj)) { const list = ['shelf_ships', 'map_table', 'shelf_recipes']; mini.shelf = (mini.shelf || 0) + 1; await roomAct(list[Math.min(2, mini.shelf - 1)]); await step(240); return true; }
     if (/קרא את היומן/.test(obj)) { await roomAct('read'); await step(300); return true; }
     if (/ספר המבקרים/.test(obj)) { await roomAct('guest_book'); await step(300); return true; }
-    if (!/^A\/D/.test(obj)) { await step(120); return true; }
+    if (!/A\/D —/.test(obj)) { await step(120); return true; }
   }
   if (R.in && a.type !== 'archive_search' && !(R.b === 'port' && a.type === 'talk')) {
     // השלב כבר בחוץ: מחכים שהשיחה בפנים תיגמר, ואז יוצאים בדלת
@@ -533,7 +533,7 @@ async function playSpecial(a, obj, s) {
     return true;
   }
   // ---- חידות ----
-  if (/^A\/D — בחר מקום/.test(obj)) {
+  if (/איזה מקום מתאים/.test(obj)) {
     mini.match = mini.match || { sel: 1, k: 0 };
     const m = mini.match, want = [0, 2, 4][m.k];
     await step(360); await shot('read-sentence');

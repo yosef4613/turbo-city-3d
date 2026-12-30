@@ -50,7 +50,8 @@ export function attachOpening(U) {
     return true;
   }
   function newGame(slot) {
-    slot = SLOTS.includes(slot) ? slot : slots.firstEmpty() || 'slot1';
+    slot = SLOTS.includes(slot) ? slot : slots.firstEmpty();
+    if (!slot) { title.openPanel('new'); return; } // שלוש המשבצות מלאות — השחקן בוחר איזו לפנות
     const fresh = !loadedAtBoot && !S.live && !U.api('missions', 'active') && !((U.api('missions', 'progress') || {}).done || []).length;
     if (fresh || ctx.test) { startNewGame(slot); return; }
     // משחק כבר נטען בזיכרון — מתחילים נקי: טעינה מחדש של הדף, בלי השמירה האוטומטית, ומשם ישר לסרט
@@ -199,7 +200,7 @@ export function attachOpening(U) {
 
   // בדיקות / שליטה מבחוץ
   on('opening:title', (e) => { if (e.on === false) title.stop(); else { S.mode = 'menu'; U.api('core', 'setMode', 'menu'); title.start(); } });
-  on('opening:film', (e) => startNewGame((e && e.slot) || slots.firstEmpty() || 'slot1'));
+  on('opening:film', (e) => { const s = (e && e.slot) || slots.firstEmpty(); if (s) startNewGame(s); else title.openPanel('new'); });
   on('opening:skip', () => film.skip());
   on('opening:seek', (e) => film.seek(e.i | 0));
   on('opening:pose', (e) => { const p = film.pose(e.i | 0, +e.t || 0); ctx.emit('opening:posed', { i: e.i | 0, t: +e.t || 0, plane: p }); });
