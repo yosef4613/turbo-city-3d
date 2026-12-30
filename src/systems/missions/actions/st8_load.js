@@ -82,7 +82,7 @@ function build(k) {
       sling.visible = !!S.load; if (S.load) { const w = S.load.w, hx = (w * CELL) / 2 - 0.14, b = S.hy - 0.18; for (const s of sling.children) { const [a, c] = s.userData.ab, A = _a.set(p.x, y + b, p.z), Q = _b.set(p.x + a * hx, y + S.hy - 0.95, p.z + c * (DEEP / 2 - 0.1)); const l = A.distanceTo(Q); s.position.copy(A).add(Q).multiplyScalar(0.5); s.scale.set(0.03, l, 0.03); s.quaternion.setFromUnitVectors(UP, Q.sub(A).normalize()); } S.load.g.position.set(p.x, y + S.hy - 0.95 - TALL + 0.04, p.z + Math.sin(S.t * 1.7) * 0.015); }
     },
     t: 0, tick(dt) { S.t += dt; S.rig(); },
-    destroy() { off(); for (const g of S.goods.values()) g.userData.dispose(); for (const m of [cable.material, gm, am]) m.dispose(); const N = E.api('npc'); if (N) for (const id of CAST) { const g = N.get(id); if (g && dist(g, S.at) < 40) N.despawn(id); } G.userData.dispose(); },
+    destroy() { off(); for (const g of S.goods.values()) if (![...CARGO.values()].some((C) => C.goods.includes(g))) g.userData.dispose(); /* מה שכבר על המשאית נוסע איתה צפונה: קודם הוא נמחק כאן, והמשאית הגיעה לכפר ריקה */ for (const m of [cable.material, gm, am]) m.dispose(); const N = E.api('npc'); if (N) for (const id of CAST) { const g = N.get(id); if (g && dist(g, S.at) < 40) N.despawn(id); } G.userData.dispose(); },
   };
   return S;
 }

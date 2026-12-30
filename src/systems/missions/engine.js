@@ -1011,7 +1011,7 @@ export function createEngine(ctx, story, acts) {
     if (def.kind === 'story' && def.chapter && def.chapter !== chapter) {
       chapter = def.chapter;
       const ch = story.chapters.find((c) => c.num === chapter);
-      ctx.emit('story:chapter', { chapter, title: ch ? ch.name : '' });
+      ctx.emit('story:chapter', { chapter, title: ch ? ch.name : '', first: !ch || (ch.missions || [])[0] === def.id });
     }
     ctx.emit('mission:started', { id: def.id, title: def.title, chapter: def.chapter || 0, kind: def.kind, retry: !!opts.pose });
     prefetchCast(def);

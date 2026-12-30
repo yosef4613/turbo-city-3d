@@ -117,6 +117,7 @@ async function play(s, bad) {
   }
   return false;
 }
+const cargoOk = {};
 let noE = 0, fastDone = 0, shotOn = 0, badTry = 0, roadBad = 0, waterBad = 0, logBad = 0;
 const GATE8 = { a: { x: 1263.95, z: -898.6 }, b: { x: 1264.6, z: -883.25 }, c: { x: 1280.9, z: -876.8 } }, LOG8 = { x: 1293.35, z: -865.5 };
 // נהיגה במקשים לאורך דרך עפר. max — כמה מטרים בקריאה אחת
@@ -172,6 +173,7 @@ async function mission(id, i) {
     const s = await st(); if (!s.a) break;
     if (s.d && s.d.mode) staged.add(s.a.step);
     const key = [s.a.step, s.a.phase, s.d && s.d.mode].join('|');
+    if (key !== last && /^m41\.s[45]/.test(s.a.step) && !cargoOk[s.a.step]) { cargoOk[s.a.step] = 1; const n = await ev(() => { let n = 0; window.__TC3D.api('render').scene().traverse((o) => { if (o.name === 'st8-cargo') n += o.children.length; }); return n; }); ok(`${s.a.step}: כל המטען על המשאית`, n === 7, n + ' מתוך 7'); }
     if (key !== last) { if (s.a.step + s.a.phase !== lastP) console.log('   ', key, '"' + s.a.obj + '"', s.d ? JSON.stringify(s.d).slice(0, 150) : ''); last = key; lastP = s.a.step + s.a.phase; same = 0; badN = (badBy[s.a.step] = (badBy[s.a.step] || 0) + (/back|bad/.test((s.d && s.d.mode) || '') ? 1 : 0)); await run(12); await shot(`${s.a.step}_${(s.d && s.d.mode) || s.a.phase || 'x'}`); if (!s.a.intro) steps.add(s.a.step); continue; }
     if (same % 40 === 39) console.log('      …', JSON.stringify({ o: s.a.obj, t: s.a.target && [s.a.target.x | 0, s.a.target.z | 0], p: [s.p.x | 0, s.p.z | 0], v: !!s.vid, say: s.say }), JSON.stringify(s.d).slice(0, 160));
     if (++same > 900) { await shot(`${s.a.step}_STUCK`); console.log('   תקוע', JSON.stringify(s).slice(0, 600)); break; }
