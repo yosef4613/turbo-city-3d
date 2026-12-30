@@ -26,7 +26,7 @@
      "radius": 15,
      "timeLimit": 300,
      "timePer": {
-      "mps": 7,
+      "mps": 6,
       "spare": 45,
       "min": 120,
       "max": 570

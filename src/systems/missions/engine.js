@@ -188,6 +188,12 @@ export function createEngine(ctx, story, acts) {
     // לא על השחקן: קצת קדימה לאורך הכביש
     const s = shoulder(q, 0.5);
     if (near && near.poi) return s;
+    // 9 מ' ישר מקצה הכביש יכולים לצאת ממנו (קצה הגשר: הרכב הופיע על החול, מתחת לכביש) — המקום הראשון שהוא באמת על כביש
+    const C = api('city');
+    for (const d of [9, -9, 16, -16, 24, -24, 34, -34]) {
+      const a = { x: s.x + Math.sin(s.heading) * d, z: s.z - Math.cos(s.heading) * d, heading: s.heading };
+      if (!C.onRoad || (C.onRoad(a.x, a.z) && !env().isWater(a.x, a.z))) return a;
+    }
     return { x: s.x + Math.sin(s.heading) * 9, z: s.z - Math.cos(s.heading) * 9, heading: s.heading };
   }
 
@@ -1296,7 +1302,8 @@ export function createEngine(ctx, story, acts) {
   let lastCar = null;
   const usableCar = (v) => v && (Number(v.damage) || 0) < 0.95 && !isBoatType(v.type);
   function carForGate(p) {
-    const v = vehicle(lastCar);
+    // אחרי טעינה lastCar ריק — הרכב שהשחקן החנה חזר עם השמירה (קודם הופיע לידו רכב שני, והסמן הוביל אליו)
+    const P = api('player'), v = vehicle(lastCar) || vehicle(P.lastVehicle ? P.lastVehicle() : null);
     if (usableCar(v) && Math.hypot(v.x - p.x, v.z - p.z) < 400) return v;
     let w = vehicle(M.vehicles._wait);
     if (!usableCar(w)) {
