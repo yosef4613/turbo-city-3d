@@ -7,7 +7,7 @@ import { MESS, buy, sleep } from './mess.mjs';
 const ERR = { 'm21.s1': buy, 'm26.s1': sleep, 'm29.s1': buy }; // --errands: קנייה ושינה באמצע
 const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').slice(k.length + 3) || d, has = (k) => process.argv.includes('--' + k);
 const from = arg('from', 'm21'), upto = arg('upto', from), every = +arg('every', 0) * 60, reloadAt = arg('reload', '2').split(','), mess = arg('mess', ''), t0 = Date.now();
-const h = await openGame({ dist: arg('dist'), shots: arg('shots', null), quiet: has('quiet'), params: '&flow&persist' });
+const h = await openGame({ dist: arg('dist'), shots: arg('shots', null), quiet: has('quiet'), params: '&flow&persist' }); h.push = process.argv.includes('--push');
 const errs = [], bad = async (where) => { const e = await h.ev(() => Object.entries(window.__TC3D.errors()).flatMap(([k, v]) => (v || []).map((x) => k + ': ' + x.phase + ' ' + x.error))); for (const x of e) if (!errs.some((q) => q.x === x)) { errs.push({ where, x }); console.log('  ✗✗ שגיאת מערכת', where, x.slice(0, 400)); } };
 const st = () => h.ev(() => { const T = window.__TC3D, m = T.state().missions; return { f: m.flow, line: T.state().ui.storyNext || '', id: m.active ? m.active.id : null, comms: !!m.comms }; });
 const save = () => h.ev(() => window.__TC3D.save('auto'));

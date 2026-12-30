@@ -110,7 +110,8 @@ export async function openGame(o = {}) {
   };
   h.step = async (n) => { await ev((n) => { window.__H.step(n); }, n); await h.pull(); };
   h.tap = async (k, ticks) => { await ev(([k, t]) => window.__H.tap(k, t), [k, ticks || 6]); await h.pull(); };
-  h.hold = async (k, n) => { await ev(([k, n]) => { window.__H.hold(k); for (let i = 0; i < n; i += 5) window.__H.step(5); window.__H.release(k); }, [k, n]); await h.pull(); };
+  // push: ממשיך ללחוץ W גם בזמן שמחזיקים F (m21: הדלת של המיון משכה פנימה)
+  h.hold = async (k, n) => { await ev(([k, n, push]) => { window.__H.hold(k); if (push) window.__H.hold('up'); for (let i = 0; i < n; i += 5) window.__H.step(5); window.__H.release(k); if (push) window.__H.release('up'); }, [k, n, !!h.push && k === 'action']); await h.pull(); };
   // קצב אמיתי: הסימולציה רצה בערך פי 25 מהזמן, אבל הטיימרים של הממשק (החשכה, כרטיס שיחה, טוסט) הם בזמן אמת.
   // לפני שמחליטים שמשהו בממשק "נתקע" או "חופף" — לשחק את הקטע ב-real(שניות) ולצלם שוב.
   h.real = async (sec) => { for (let k = 0; k < sec * 10; k++) { const t = Date.now(); await ev(() => window.__H.step(6)); await new Promise((r) => setTimeout(r, Math.max(0, 100 - (Date.now() - t)))); } await h.pull(); };
