@@ -15,7 +15,7 @@ await page.evaluate(() => {
 });
 const ev = (f, a) => page.evaluate(f, a);
 if (part !== '2') {
-  const a = await ev(async () => { H.boat(664, 2030); await H.ready(); H.q(90); const pl = H.T.state().ui.place; H.tap('action'); const on = await H.until(() => H.d.phase() === 'swim'); H.q(5); H.T.step(1); return { pl, on, layer: H.R.camera().layers.mask, calls: H.R.stats().calls, mode: document.body.classList.contains('diving'), st: H.st() }; });
+  const a = await ev(async () => { H.boat(664, 2030); await H.ready(); H.q(90); const pl = H.T.state().ui.place; H.tap('action'); const on = await H.until(() => H.d.phase() === 'swim'); H.q(5); H.T.step(1); return { pl, on, layer: H.R.camera().layers.mask, calls: H.R.stats().calls, mode: document.documentElement.classList.contains('diving'), st: H.st() }; });
   ok('F מהסירה מתחיל צלילה', a.pl === 'dive' && a.on && a.mode, JSON.stringify({ pl: a.pl, on: a.on })); ok('שונית, אונייה, ודברים לאסוף', a.st.wreck && a.st.rocks > 20 && a.st.items.filter((i) => i.kind === 'part').length === 6 && a.st.items.filter((i) => i.kind !== 'part').length >= 6, `${a.st.rocks} סלעים, ${a.st.items.length} פריטים`); ok('עד 60 קריאות ציור במים', a.calls <= 60, `${a.calls}`);
   const m = await ev(() => { const s0 = H.st(); H.hold('up', 120); const s1 = H.st(); H.hold('right', 60); const s2 = H.st(); H.hold('down', 90); const s3 = H.st(); H.hold('handbrake', 90); const s4 = H.st(); return { fw: Math.hypot(s1.x - s0.x, s1.z - s0.z), turn: Math.abs(s2.yaw - s1.yaw), dn: s3.y - s2.y, up: s4.y - s3.y, dry: H.d.ground(s4.x, s4.z) < s4.y }; });
   ok('W, A/D, S ו-Space', m.fw > 2.5 && m.turn > 0.8 && m.dn < -0.4 && m.up > 0.8 && m.dry, JSON.stringify(m));
@@ -27,7 +27,7 @@ if (part !== '2') {
   ok('הדגים לא עוברים דרך הצולל', f.max <= 3, `הכי הרבה בתוך מטר: ${f.max}`);
   const o = await ev(() => { H.d.put(676, -7, 2040); let low = 99, n = 0; const f0 = H.T.api('missions').active(); while (n < 60 * 150) { H.q(60); n += 60; low = Math.min(low, H.st().air); if (low <= 0 && H.st().air > 60) break; } return { low, air: H.st().air, y: H.st().y, still: H.S.diving() }; });
   ok('נגמר האוויר: עולים לבד, נושמים וממשיכים', o.low <= 0 && o.air > 50 && o.still, JSON.stringify(o));
-  const u = await ev(async () => { H.d.put(676, -0.5, 2040); H.q(10); H.tap('action'); const off = await H.until(() => !H.S.diving()); H.q(30); H.T.step(1); const p = H.P.position(); return { off, veh: H.P.vehicle() === H.id, ctl: H.P.controlEnabled(), pup: H.P.puppetOn(), layer: H.R.camera().layers.mask, cls: document.body.classList.contains('diving'), d: Math.hypot(p.x - 664, p.z - 2030) }; });
+  const u = await ev(async () => { H.d.put(676, -0.5, 2040); H.q(10); H.tap('action'); const off = await H.until(() => !H.S.diving()); H.q(30); H.T.step(1); const p = H.P.position(); return { off, veh: H.P.vehicle() === H.id, ctl: H.P.controlEnabled(), pup: H.P.puppetOn(), layer: H.R.camera().layers.mask, cls: document.documentElement.classList.contains('diving'), d: Math.hypot(p.x - 664, p.z - 2030) }; });
   ok('F למעלה — חזרה לסירה, השליטה חזרה', u.off && u.veh && u.ctl && !u.pup && u.layer === 1 && !u.cls && u.d < 30, JSON.stringify(u));
 }
 if (part !== '1') {

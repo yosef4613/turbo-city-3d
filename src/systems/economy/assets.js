@@ -1,4 +1,4 @@
-// הנכסים לקנייה — המקור היחיד לרשימה: 34 עסקים, 8 דירות, 4 קומות משרדים (46), ועוד 4 חברות גדולות.
+// הנכסים לקנייה — המקור היחיד לרשימה: 34 עסקים, 8 דירות, 4 קומות משרדים (46), ועוד 5 חברות גדולות.
 // מי קורא מכאן: economy/index.js (הקנייה והקופה), city/shops.js (איזה בניין שייך לאיזה עסק), tests/economy/balance.mjs.
 // המקור במשחק הקודם: 074v_econ.js ECON_PROPS ו-074v_places.js (src — המזהה הישן; NEW — חדש). הטבלה והסטיות: docs/v2/r5-econ.md.
 // id — קבוע לתמיד (נשמר בשמירות) · group — biz / apt / office / company · brand — הלוגו · chapter — הפרק שפותח את הקנייה
@@ -54,14 +54,15 @@ export const ASSETS = [
   { id: 'off_hq8', src: 'D2-OFFICE-1-B', group: 'office', brand: 'hq', name: 'קומת משרדים 18 — מגדל המטה', kind: 'משרד', type: 'קומת משרדים', chapter: 5, income: 34, bid: 1225, door: [1720.3, 1450.17, -1, 0.06], colors: { deep: '#151916', accent: '#262e35', light: '#dcdcd9' }, slogan: '', note: 'חברות שוכרות את הקומה ומשלמות כל שעה' },
   { id: 'off_sq6', src: 'A5-OFFICE-A', group: 'office', brand: 'squaretower', name: 'קומת משרדים 6 — מגדל הכיכר', kind: 'משרד', type: 'קומת משרדים', chapter: 4, income: 30, bid: 362, door: [1950.09, 1772.6, -0.06, -1], colors: { deep: '#042b27', accent: '#c19f77', light: '#e1c19d' }, slogan: '', note: 'חברות שוכרות את הקומה ומשלמות כל שעה' },
   { id: 'off_sq10', src: 'A5-OFFICE-B', group: 'office', brand: 'squaretower', name: 'קומת משרדים 10 — מגדל הכיכר', kind: 'משרד', type: 'קומת משרדים', chapter: 5, income: 36, bid: 362, door: [1950.09, 1772.6, -0.06, -1], colors: { deep: '#042b27', accent: '#c19f77', light: '#e1c19d' }, slogan: '', note: 'חברות שוכרות את הקומה ומשלמות כל שעה' },
-  // ---- 4 חברות גדולות (מעבר ל-45) ----
+  // ---- 5 חברות גדולות (מעבר ל-46) ----
   { id: 'co_taxi', src: 'NEW', group: 'company', brand: 'taxi', name: 'מוניות טורבו', kind: 'חברה', type: 'תחנת מוניות', chapter: 4, income: 110, bid: 1322, door: [2216.5, 1889.96, -1, 0.06], colors: { deep: '#1b1b1d', accent: '#ffc928', light: '#fff6d0' }, slogan: 'תמיד מישהו בדרך אליך', note: 'כל המוניות בעיר נוסעות עם הסמל שלך' },
   { id: 'co_bus', src: 'NEW', group: 'company', brand: 'co_bus', name: 'אוטובוסי טורבו', kind: 'חברה', type: 'חברת אוטובוסים', chapter: 5, income: 130, bid: 298, door: [2002.67, 1139.55, 0.02, 1], colors: { deep: '#17181c', accent: '#f5b700', light: '#ffffff' }, slogan: 'כל העיר בקו אחד', note: 'שלושת הקווים של העיר: האוטובוסים בצהוב של טורבו' },
   { id: 'co_port', src: 'NEW', group: 'company', brand: 'port', name: 'מסוף הנמל', kind: 'חברה', type: 'מסוף מטענים', chapter: 5, income: 170, bid: 228, door: [1403.87, 2790.4, 0, 1], post: 1, colors: { deep: '#02133b', accent: '#bb713b', light: '#edd1a9' }, slogan: 'מהים אל העיר', note: 'המנופים, המחסנים והמכולות' },
+  { id: 'co_aqua', src: 'NEW', group: 'company', brand: 'coral', name: 'האקווריום הגדול', kind: 'חברה', type: 'אקווריום', chapter: 3, income: 95, bid: 605, door: [929.66, 1530.62, -0.994, 0.11], post: 2.2, colors: { deep: '#063a52', accent: '#ffb347', light: '#e6fbff' }, slogan: 'כל הים, בלי להירטב', note: 'קונים בקופה שבלובי' }, // r8-reef
   { id: 'co_air', src: 'NEW', group: 'company', brand: 'co_air', name: 'טורבו אוויר', kind: 'חברה', type: 'חברת תעופה', chapter: 6, income: 240, bid: 10, door: [1900, 3352, 0, -1], post: 2.2, colors: { deep: '#14233f', accent: '#f5b700', light: '#ffffff' }, slogan: 'השמיים בצהוב', note: 'המטוסים בשדה בעטיפה של טורבו', r: 45 },
 ];
 /** הפנים שנכנסים אליהם בהליכה, כשהם לא חנות רגילה של city/inside: 'mall', 'terminal', או מזהה ב-city.rooms().places(). כשהם קיימים — אין F ברחוב */
-const WALKIN = { fuel: 'fuel_1', mall: 'mall', apt_w12a: 'apt_n0', apt_w12b: 'apt_n0', apt_s4a: 'apt_n1', apt_s4b: 'apt_n1', apt_n6a: 'apt_n2', apt_n6b: 'apt_n2', apt_n10a: 'apt_n3', apt_n10b: 'apt_n3', off_hq5: 'off_hq', off_hq8: 'off_hq', off_sq6: 'off_sq', off_sq10: 'off_sq', co_bus: 'busco', co_port: 'port', co_air: 'terminal' };
+const WALKIN = { fuel: 'fuel_1', mall: 'mall', apt_w12a: 'apt_n0', apt_w12b: 'apt_n0', apt_s4a: 'apt_n1', apt_s4b: 'apt_n1', apt_n6a: 'apt_n2', apt_n6b: 'apt_n2', apt_n10a: 'apt_n3', apt_n10b: 'apt_n3', off_hq5: 'off_hq', off_hq8: 'off_hq', off_sq6: 'off_sq', off_sq10: 'off_sq', co_bus: 'busco', co_port: 'port', co_air: 'terminal', co_aqua: 'aquarium' };
 for (const a of ASSETS) if (WALKIN[a.id]) a.walkin = WALKIN[a.id];
 /** כמה מ' הנקודה door רחוקה מהקיר: 1.1 ברוב הנכסים; בבנייני הדירות והמשרדים של city/rooms/biz — 2 */
 export const wallOut = (a) => ([1721, 241, 278, 198, 1225].includes(a.bid) ? 2 : 1.1);

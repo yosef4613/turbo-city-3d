@@ -11,6 +11,7 @@ import * as F3 from '../../fishing/models/index.js';
 import './dive.css';
 
 const cl = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), lerp = (a, b, k) => a + (b - a) * k, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), fx = (h) => Math.sin(h), fz = (h) => -Math.cos(h);
+const ROOT = document.documentElement;
 export const AIR = 100, PAY = { shell: 25, coin: 60, part: 150, set: 1500, meet: 60, all: 500 };
 const el = (c, t = 'div') => { const e = document.createElement(t); if (c) e.className = c; return e; };
 
@@ -49,8 +50,8 @@ export function createDive(ctx, store) {
   }
 
   // ---------- המסך ----------
-  const hud = el('divehud'), air = el('dv-air'), airT = el('', 'b'), bar = el('dv-bar'), fill = el('', 'i'), act = el('dv-act dv-hide'), bag = el('dv-bag'), keys = el('dv-keys'), note = el('dv-note'), nb = el('', 'b'), ns = el('', 'span'), last = {};
-  airT.textContent = 'אוויר'; bar.append(fill); air.append(airT, bar); note.append(nb, ns); hud.append(air, act, bag, keys, note); ctx.el.hud.appendChild(hud);
+  const hud = el('divehud'), air = el('dv-air'), airT = el('', 'b'), tube = el('dv-tube'), fill = el('', 'i'), act = el('dv-act dv-hide'), bag = el('dv-bag'), keys = el('dv-keys'), note = el('dv-note'), nb = el('', 'b'), ns = el('', 'span'), last = {};
+  airT.textContent = 'אוויר'; tube.append(fill); air.append(airT, tube); note.append(nb, ns); hud.append(air, act, bag, keys, note); ctx.el.hud.appendChild(hud);
   keys.innerHTML = 'W — לשחות קדימה<br>A / D או העכבר — לפנות<br>Space — למעלה · S — למטה<br>Shift — מהר';
   const set = (k, v, f) => { if (last[k] !== v) { last[k] = v; f(v); } };
   let noteT = 0; const say = (b, s = '', sec = 3.4) => { nb.textContent = b; ns.textContent = s; note.classList.add('on'); noteT = sec; };
@@ -66,11 +67,11 @@ export function createDive(ctx, store) {
   function layerOn(on) {
     const R = ctx.api('render'), c = cam(), sc = R.scene();
     if (on) {
-      W.root.visible = true; R.setInterior(LAYER); S.near = c.near; c.near = 0.12; c.updateProjectionMatrix(); document.body.classList.add('diving'); hud.classList.add('on');
+      W.root.visible = true; R.setInterior(LAYER); S.near = c.near; c.near = 0.12; c.updateProjectionMatrix(); ROOT.classList.add('diving'); hud.classList.add('on');
       // render קובע את הערפל בכל פריים; כאן הוא מוחלף רגע לפני הציור במים (לדגים, לחיות וליוסף — לשאר יש חומר משלו)
       const prev = sc.onBeforeRender; S.sc = sc; S.prev = prev; S.live = true; S.hook = function hook(...a) { prev.apply(this, a); if (S && S.live && this.fog) { this.fog.color.set('#1c86a6').multiplyScalar(0.2 + 0.8 * S.day); this.fog.density = 0.03; } }; sc.onBeforeRender = S.hook;
     } else {
-      S.live = false; W.root.visible = false; R.setInterior(0); c.near = S.near; c.updateProjectionMatrix(); document.body.classList.remove('diving'); hud.classList.remove('on'); note.classList.remove('on'); if (S.sc.onBeforeRender === S.hook) S.sc.onBeforeRender = S.prev;
+      S.live = false; W.root.visible = false; R.setInterior(0); c.near = S.near; c.updateProjectionMatrix(); ROOT.classList.remove('diving'); hud.classList.remove('on'); note.classList.remove('on'); if (S.sc.onBeforeRender === S.hook) S.sc.onBeforeRender = S.prev;
     }
   }
   const newDay = () => { if (store.day !== ctx.clock.day) { store.day = ctx.clock.day; store.taken = []; } };
