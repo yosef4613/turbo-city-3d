@@ -462,6 +462,9 @@
 .tcui .fullmap > canvas.drag { cursor: grabbing; }
 .tcui .fullmap .vign { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%); }
 .tcui .fullmap .ui { position: absolute; inset: 0; pointer-events: none; zoom: var(--ui-k); }
+/* r8-map: המפה הצבעונית — בלי החשכת השוליים, ורקע בצבע הים עד שהמשבצות מגיעות */
+.tcui.mapcolor .fullmap { background: #174586; }
+.tcui.mapcolor .fullmap .vign { background: radial-gradient(ellipse at center, transparent 72%, rgba(4, 16, 40, 0.34) 100%); }
 /* רק כשהמפה פתוחה: מוסתרת — המקרא (בצד ימין) תפס לחיצות מעל הטלפון, למשל הלשונית "שדרוגים" במוסך */
 .tcui .fullmap.on .ui > * { pointer-events: auto; }
 .tcui .fullmap .title { position: absolute; top: 26px; left: 30px; padding: 12px 20px; display: flex; align-items: center; gap: 14px; }

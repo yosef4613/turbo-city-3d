@@ -5,7 +5,8 @@
 // עזרה (help/): שורת מקשים קבועה לפי המצב · F1 — כל המקשים וההוראות (עוצר את המשחק) · כרטיס הוראות בתחילת משימה · J — הכרטיס שוב.
 import './ui.css';
 import { h, readTokens, clamp } from './dom.js';
-import { buildMap, POI_STYLE } from './mapdata.js';
+import { buildMap, POI_STYLE, COLOR_PAL, COLOR_NIGHT } from './mapdata.js';
+import { createTiles } from './map/tiles.js';
 import { dayLabel } from '../../shared/shabbat.js';
 import { createGps } from './gps.js';
 import { createHud } from './hud.js';
@@ -401,6 +402,41 @@ export default function create() {
   // לוח של מקום שפתוח על המסך (מסמך, כספת, מוצג במוזיאון, משקפת): יוצאים ממנו ב-E, וגם Esc יוצא — כמו מכל תפריט
   const OVERLAY = '[data-civic-sheet],.mzp.on,[data-summit-scope]';
   const overlayOpen = () => { for (const e of document.querySelectorAll(OVERLAY)) if (e.style.opacity !== '0') return true; return false; };
+  // ===== המפה הצבעונית (r8-map) =====
+  // המשבצות (map/tiles.js) נבנות ב-Worker רק כשעומדים, בתפריט או כשהמפה פתוחה; בנסיעה — רק מציגים מה שמוכן
+  let tiles = null, darkPal = null, mapStill = 0, mapNightAge = 9, mapKey = '';
+  const mode0 = () => st.lastMode;
+  function applyMapStyle() {
+    const color = ctx.settings.get('mapStyle') !== 'dark', nt = color && !!(tiles && tiles.night), k = color + ':' + nt;
+    if (k === mapKey || !darkPal) return;
+    mapKey = k;
+    Object.assign(U.pal, darkPal, color ? COLOR_PAL : null, nt ? COLOR_NIGHT : null);
+    U.mapStyleRev = (U.mapStyleRev || 0) + 1; U.colorMap = color;
+    root.classList.toggle('mapcolor', color);
+    if (fullmap) { fullmap.restyle(); fullmap.markDirty(); }
+  }
+  function mapTick(dt, kmh, mode) {
+    const color = ctx.settings.get('mapStyle') !== 'dark', open = fullmap.isOpen;
+    U.tiles = color ? tiles : null;
+    if (!color) { applyMapStyle(); return; }
+    mapStill = mode === 'play' && kmh >= 2 && !open ? 0 : mapStill + dt;
+    const idle = mode !== 'cutscene' && mode !== 'loading' && mapStill > (tiles && tiles.state === 'on' ? 0.4 : 1.5);
+    if (!tiles) {
+      if (!(idle || open) || !st.built) return;
+      const w = safe('world', 'data');
+      if (!w) return;
+      tiles = createTiles({ onTile: () => { if (fullmap.isOpen) fullmap.redraw(); }, log: (m) => ctx.warn(m) });
+      const p = U.playerPose(); if (p) tiles.near(p.x, p.z);
+      tiles.setNight(!!time().night);
+      tiles.start(w, safe('city', 'roofLooks'), U.map.bounds);
+      U.tiles = tiles; applyMapStyle();
+      return;
+    }
+    mapNightAge += dt;
+    if (mapNightAge > 1 || open) { mapNightAge = 0; const n = !!time().night; if (n !== tiles.night) { tiles.setNight(n); applyMapStyle(); if (open) fullmap.redraw(); } }
+    applyMapStyle();
+    tiles.pump(idle, open);
+  }
   const isOpen = () => (menus && menus.isOpen ? 'menu' : hall && hall.isOpen ? 'hall' : fullmap && fullmap.isOpen ? 'map' : phone && phone.isOpen ? 'phone' : null);
 
   // ===== מקלדת (הממשק בלבד; חיצים/Enter/Esc בתוך חלון פתוח לא מגיעים למשחק) =====
@@ -740,6 +776,9 @@ export default function create() {
     openMap() { return fullmap ? openMap(false) : false; },
     news: () => U && U.news, // "חדשות טורבו" (news.js): rows(), best(), save(), load()
     closeMap() { return fullmap ? closeMap() : false; },
+    // (r8-map) מצב המשבצות של המפה הצבעונית, והזזת המפה הפתוחה — לבדיקות ולמדידה
+    mapTiles() { return tiles ? { ...tiles.stats(), usable: tiles.usable, miss: fullmap.miss, drawMs: +fullmap.drawMs.toFixed(1), color: !!U.colorMap } : null; },
+    mapView(x, z, s) { fullmap.setView(x, z, s); return fullmap.view(); },
     /** המקומות שברשימה "לאן נוסעים?" (לבדיקות ולמערכות אחרות) — כמו שנבנו בפתיחת המפה האחרונה */
     places() { return fullmap ? fullmap.places().map((r) => ({ id: r.id, group: r.group, src: r.src, ref: r.ref, name: r.name, cat: r.cat.slice(), mine: r.mine, shut: r.shut, x: r.x, z: r.z })) : []; },
     isOpen,
@@ -809,6 +848,7 @@ export default function create() {
       const pal = {};
       const pt = readTokens(root, Object.values(PAL).map((v) => 'ui-map-' + v));
       for (const [k, v] of Object.entries(PAL)) pal[k] = pt['ui-map-' + v];
+      darkPal = { ...pal, halo: 'rgba(0,0,0,.55)' };
       U = {
         ctx, tok, pal, rootEl: root, objective: () => st.objective, storyNext: () => st.storyNext, storyHead: () => st.storyHead || 'הבא בסיפור', map: null, gpsEngine: null, test: !!ctx.test, params: ctx.params, nitroOn: false,
         busy: () => busy(), calm: () => calm(), cine: () => st.hudMode === 'cine', api: safe, emit: (t, p) => ctx.emit(t, p), settings: (k) => ctx.settings.get(k),
@@ -986,6 +1026,7 @@ export default function create() {
         if (fpsEl.style.display !== 'none') { const ft = st.fps.v + ' FPS'; if (fpsEl.textContent !== ft) fpsEl.textContent = ft; }
         if (MK) { const t = performance.now(); MK.add('ui.tick', t - tk); tk = t; }
       }
+      mapTick(real || 0, hs.kmh, mode0());
       fullmap.frame(); hall.tick();
       help.frame(dt);
       if (MK) MK.add('ui.rest', performance.now() - tk);

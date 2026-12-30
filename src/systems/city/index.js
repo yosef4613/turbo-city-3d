@@ -19,7 +19,7 @@ import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
 import { districtBoxes, districtIn, piersOf, pointInPoly, tileKeyOf } from '../../shared/roads_args.js';
 import { prepareRoadsSteps, buildRoadsSteps, relinkNet, ROAD_LIFT, CURB_H, BANK, BANK_W } from './roads.js';
 import { makeDeckFn, buildBridgesSteps, buildRail } from './bridges.js';
-import { buildBuildingsSteps } from './buildings.js';
+import { buildBuildingsSteps, takeLooks } from './buildings.js';
 import { buildLandmarksSteps } from './landmarks.js';
 import { buildAreasSteps, buildBlocksSteps, surfaceLift } from './areas.js';
 import { buildStreetMarks } from './street/marks.js';
@@ -624,6 +624,7 @@ export default function create() {
       const s = ctx && ctx.api('traffic').signal(nodeId);
       return s === 'red' || s === 'yellow' || s === 'green' ? s : 'green';
     },
+    roofLooks: () => (fb ? null : takeLooks()), // הגגות והקירות כפי שנבנו, פעם אחת — למפה הצבעונית (ui/map)
     buildingCount: () => (fb ? fb.api.buildingCount() : buildingIds.size),
     // גרסה 2 — החנויות של העיר (shops.js): המותג הקבוע של כל בניין, לשלט, לתפריט/לשם ולמפה.
     // shops() → [{ bid, brand, name, kind, place, district, x, z, biz, sign }] · shopAt(x, z, r=40) → החנות הקרובה או null
