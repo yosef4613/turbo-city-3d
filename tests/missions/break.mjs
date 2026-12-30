@@ -250,6 +250,7 @@ const CASES = {
       U.showObjective = () => { n++; throw new Error('בדיקה: ui'); }; U.setMarker = () => { n++; throw new Error('בדיקה: סמן'); };
       T.step(60); M.fail('time'); T.step(60); T.input.tap('mission'); T.step(90); U.showObjective = f; U.setMarker = g; await B.run(2, 5);
       out.push(['שגיאות ב-ui לא מפילות את המשימות', n > 0 && T.statuses().missions === 'ok' && !!M.active(), `${n} שגיאות · ${T.statuses().missions} · ${(M.active() || {}).stepId}`]);
+      { const er = T.errors().missions || []; out.push(['והשגיאה רשומה ב-errors()', er.some((e) => /בדיקה: /.test(e.error)), JSON.stringify(er.slice(-2))]); }
       const r = await B.stepOn(); out.push(['והשלב נגמר', !!r && !r.forced.length && (M.active() || {}).stepId === 'm08.s2', (M.active() || {}).stepId]); return out;
     });
     h.errors.splice(n0); return r;
@@ -257,7 +258,7 @@ const CASES = {
   // נסעו משם באמצע פעולה ברגל — "חזור", והסמן במקום שעצרו בו
   // m23.s3: הגיעו לנמל האי בסירה, אבל המזח עוד לא בהישג יד — ההנחיה אומרת להתקרב אליו, ויש סמן; ליד המזח אפשר לרדת
   boat_land: async (h) => h.ev(async () => {
-    const { M, P, T, V } = B, out = (B.rows = []), J = JSON.stringify, W = T.api('world'); await B.clean(); if (P.vehicle()) { P.exit(); T.step(60); }
+    const { M, P, T, V } = B, out = (B.rows = []), J = JSON.stringify, W = T.api('world'); await B.clean(); if (P.vehicle()) { const w = P.vehicle(); P.exit(); T.step(60); if (P.vehicle()) { V.despawn(w); T.step(10); } } // מקרה קודם יכול להשאיר אותו בסירה בלב ים, ושם לא יורדים
     const v = V.spawn('motorboat', { x: 580, z: 1761, heading: 0 }, { driver: 'none' }); P.teleport(580, 1761, 0); P.enter(v); T.step(30);
     M.start('m23', { force: true, from: 2 }); T.step(20); await B.waitFor(() => M.active() && M.active().stepId === 'm23.s3', 5);
     V.teleport(v, { x: 580, z: 1761, heading: 0 }); if (P.vehicle() !== v) P.enter(v); T.step(60); await B.run(1, 5);

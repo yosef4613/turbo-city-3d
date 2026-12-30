@@ -1852,12 +1852,13 @@ export function createEngine(ctx, story, acts) {
   // שגיאה בקוד של שלב אחד לא מפילה את כל המשימות (קודם: גיבוי, וכל הסיפור נעלם עד טעינה מחדש).
   // שלוש שגיאות באותו שלב — מתחילים אותו מחדש; ואם גם אז — הוא נחשב שהושלם. הכול נרשם ומודפס.
   const softErrs = new Map(); // חלק → כמה שגיאות
-  function part(name, fn) { try { return fn(); } catch (err) { const n = (softErrs.get(name) || 0) + 1; softErrs.set(name, n); if (n === 1) console.error(`[missions] שגיאה ב"${name}" — שאר המשימות ממשיכות:`, err); return undefined; } }
+  function part(name, fn) { try { return fn(); } catch (err) { const n = (softErrs.get(name) || 0) + 1; softErrs.set(name, n); if (n === 1 && ctx.noteError) ctx.noteError(name, err); if (n === 1) console.error(`[missions] שגיאה ב"${name}" — שאר המשימות ממשיכות:`, err); return undefined; } }
   const crashes = { m: null, i: -1, n: 0, again: false };
   let testBreak = 0; // לבדיקה בלבד (missions._break): כמה צעדים ייפלו
   function stepCrash(err) {
     const at = M ? M.index : -1;
     if (crashes.m !== M || crashes.i !== at) { crashes.m = M; crashes.i = at; crashes.n = 0; crashes.again = false; }
+    if (crashes.n === 0 && ctx.noteError) ctx.noteError('step ' + (M && M.step ? M.step.id : '—'), err);
     if (crashes.n++ === 0) console.error('[missions] שגיאה בשלב ' + (M && M.step ? M.step.id : '—') + ':', err);
     if (!M || crashes.n < 3) return;
     crashes.n = 0;
