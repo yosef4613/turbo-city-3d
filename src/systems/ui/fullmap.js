@@ -84,6 +84,7 @@ export function createFullMap(U) {
       h('h4', { text: 'מקרא' }),
       li(disc('home', 'green'), 'הבית שלי'),
       li(disc('wrench', 'gold'), 'המוסך של טורבו'),
+      li(h('span', { class: 'sw2', style: { background: tok['tc-gold'], borderRadius: '50%' } }), 'הסניפים והנכסים שלי'),
       li(disc('fuel', 'gold'), 'תחנת דלק'),
       li(disc('cross', 'red'), 'בית חולים'),
       li(disc('badge', 'blue'), 'משטרה'),
@@ -321,7 +322,21 @@ export function createFullMap(U) {
       g.strokeStyle = tok['tc-blue']; g.lineWidth = 2; g.stroke();
       g.restore();
     }
+    drawMine(g, c);
     drawPick(g, c);
+  }
+
+  // הנכסים והסניפים שלך: עיגול זהב בכל זום, מעל שאר הסימנים
+  function drawMine(g, c) {
+    const r = V.s < 0.6 ? 6 : 10;
+    for (const p of doors) {
+      if (!p.mine || p.cat.includes('homes') && p.icon === 'home' && p.src === 'special') continue; // לבית יש סמל משלו
+      const [x, y] = toScreen(c, p.x, p.z);
+      if (x < -20 || y < -20 || x > V.w + 20 || y > V.h + 20) continue;
+      g.fillStyle = tok['tc-gold']; g.strokeStyle = rgba(tok['tc-bg'], 0.95); g.lineWidth = 2;
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
+      if (r > 6) drawIcon(g, 'shop', x - 6, y - 6, 12, tok['tc-bg'], 2.4);
+    }
   }
 
   // סמל דלת קטן לכל מקום שנכנסים אליו (בזום קרוב, או במתג "רק מקומות שנכנסים אליהם")

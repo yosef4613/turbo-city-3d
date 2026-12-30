@@ -133,7 +133,8 @@ try {
   ok('תקלה בסניף אחד מתוך שניים עוצרת רבע מההכנסה', Math.abs(w.slow[0] - w.slow[1] * 0.75) <= 1, w.slow);
   ok('שלט "בבעלות טורבו" על כל סניף שלך', w.signs === w.n && w.verts >= 100 && w.drawn, [w.signs, w.n, w.verts, w.drawn]);
   await ev(() => { const H = window.H, q = H.q, tx = -q.nz, tz = q.nx, y = H.T.api('world').heightAt(q.x, q.z); H.P.cameraCut({ x: q.x + q.nx * 4.4 + tx * 6.2, y: y + 2.3, z: q.z + q.nz * 4.4 + tz * 6.2, lx: q.x - q.nx + tx * 1.2, ly: y + 2.2, lz: q.z - q.nz + tz * 1.2, fov: 48, duration: 9, then: 'back', blend: 0.1 }); H.T.step(20); }); await shot('street_sign'); await ev(() => window.H.T.step(600));
-  const mp = await ev(() => { const H = window.H; H.U.openMap(); H.T.step(3); const L = H.U.places().filter((p) => p.src === 'shop' && p.mine), own = H.E.branches('cafe').filter((q) => q.mine && !q.mall); return { mine: L.map((p) => p.ref).sort(), own: own.map((q) => q.bid).sort() }; });
+  const mp = await ev(() => { const H = window.H; H.U.openMap(); H.T.step(3); const L = H.U.places().filter((p) => p.src === 'shop' && p.mine), own = H.E.branches('cafe').filter((q) => q.mine && !q.mall); H.T.step(2); return { mine: L.map((p) => p.ref).sort(), own: own.map((q) => q.bid).sort() }; });
+  await shot('map');
   ok('במפה מסומנים הסניפים שלך, ורק הם', mp.mine.join() === mp.own.join(), mp);
 
   // --- כל הרשת, מהטלפון, עם אישור ---

@@ -280,7 +280,7 @@ export default function create(K) {
     if (many(b)) { if (b.owned) out.push(share(b)); out.push(...choices(b)); }
     if (b.owned) out.push(h('div', { class: 'ph-card bz-till-card' }, till(b, true)));
     const acts = h('div', { class: 'bz-acts' });
-    if (many(b)) acts.append(btn(b.owned ? 'הסניפים שלי, ועוד סניפים לקנייה' : 'לבחור סניף מרשימה', () => openBranches(b), 'bz-list', 'list'));
+    if (many(b)) acts.append(btn(b.full ? 'הסניפים שלי' : b.owned ? 'הסניפים שלי, ועוד סניפים לקנייה' : 'לבחור סניף מרשימה', () => openBranches(b), 'bz-list', 'list'));
     if (!b.owned && !many(b)) {
       const can = b.available;
       const bb = abtn(can ? ['קנה ב-', mny(b.price)] : ['קנה'], () => buy(b), 'primary bz-buy' + (can ? '' : ' dis'), can ? 'shop' : 'lock');
