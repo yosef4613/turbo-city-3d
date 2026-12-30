@@ -13,10 +13,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2);
 const arg = (k) => (argv.find((a) => a.startsWith('--' + k + '=')) || '').slice(k.length + 3);
 const only = arg('only').split(',').filter(Boolean), PATH = arg('path').split(',').filter(Boolean);
-const DIST = path.resolve(arg('dist') || path.join(ROOT, 'dist'));
+const DIST = path.resolve(arg('dist') || process.env.TC3D_DIST || path.join(ROOT, 'dist'));
 const SHOTS = path.resolve(process.env.TC3D_SHOTS || '/tmp/side-shots'), shots = argv.includes('--shots');
 if (shots) fs.mkdirSync(SHOTS, { recursive: true });
-if (!argv.includes('--no-build') && !arg('dist')) { const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'error'], { cwd: ROOT, stdio: 'inherit' }); if (b.status) process.exit(1); }
+if (!argv.includes('--no-build') && !arg('dist') && !process.env.TC3D_DIST) { const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'error'], { cwd: ROOT, stdio: 'inherit' }); if (b.status) process.exit(1); }
 let pass = 0, fail = 0;
 const ok = (n, c, i = '') => { if (c) pass++; else fail++; console.log(`${c ? '✓' : '✗'} ${n}${c || !i ? '' : ' — ' + i}`); return c; };
 

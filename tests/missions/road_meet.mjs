@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { open } from './probe_lib.mjs';
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || `--${k}=${d}`).slice(k.length + 3);
-const DIST = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'dist', OUT = arg('shots', ''), only = arg('only', '').split(',').filter(Boolean);
+const DIST = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : process.env.TC3D_DIST || 'dist', OUT = arg('shots', ''), only = arg('only', '').split(',').filter(Boolean);
 const CITY = ['garage_turbo', 'mega_motors'], RING = ['airport_terminal', { x: 1300, z: 2528 }];
 const CASES = [
   { id: 'towboat', way: CITY, act: 'stop', want: 'yes', cam: [[-5, -10, 2.4], [-1, -2, 0.8]] },

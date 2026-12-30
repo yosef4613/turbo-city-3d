@@ -3,7 +3,7 @@
 // שימוש: node tests/missions/m02_wipe.mjs <dist> [--shots=תיקייה]
 import path from 'node:path';
 import { open } from './probe_lib.mjs';
-const OUT = (process.argv.find((a) => a.startsWith('--shots=')) || '').slice(8), h = await open(process.argv[2] || 'dist', '&q=low', { width: OUT ? 960 : 192, height: OUT ? 540 : 108 });
+const OUT = (process.argv.find((a) => a.startsWith('--shots=')) || '').slice(8), h = await open(process.argv[2] || process.env.TC3D_DIST || 'dist', '&q=low', { width: OUT ? 960 : 192, height: OUT ? 540 : 108 });
 let bad = 0; const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n} ${i}`); };
 const st = () => h.ev(() => { const a = window.__TC3D.api('missions').active(); return a ? { s: a.stepId, ph: a.phase, o: a.objective, t: a.target } : null; });
 const shot = async (n) => { if (OUT) { await h.ev(() => { window.__TC3D.stepOnly(1); window.__TC3D.render(); }); await h.page.screenshot({ path: path.join(OUT, n + '.jpg'), type: 'jpeg', quality: 82 }); } };

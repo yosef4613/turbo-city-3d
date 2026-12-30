@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2);
 const arg = (k) => (argv.find((a) => a.startsWith('--' + k + '=')) || '').slice(k.length + 3);
 const only = arg('only').split(',').filter(Boolean);
-const DIST = path.resolve(arg('dist') || path.join(ROOT, 'dist'));
+const DIST = path.resolve(arg('dist') || process.env.TC3D_DIST || path.join(ROOT, 'dist'));
 const SHOTS = path.resolve(process.env.TC3D_SHOTS || '/tmp/w68/shots-kit');
 const noShots = argv.includes('--no-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -93,7 +93,7 @@ const CASES = [
     shots: [['k.hide', 0, 'hide_0'], ['k.hide', 2.4, 'hide_1_cut'], ['k.hide', 4.9, 'hide_2_pass'], ['k.hide2', 3.2, 'hide_3_car'], ['k.hide2', 6, 'hide_4_car']] },
 ];
 
-if (!argv.includes('--no-build') && !arg('dist')) {
+if (!argv.includes('--no-build') && !arg('dist') && !process.env.TC3D_DIST) {
   console.log('בונה…');
   const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'warn'], { cwd: ROOT, stdio: 'inherit' });
   if (b.status !== 0) { console.error('הבנייה נכשלה'); process.exit(1); }
