@@ -1513,7 +1513,7 @@ export default function create() {
       await breathe();
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
       await breathe();
-      try { lm = (await import('./funpark/index.js')).withFunpark(lm, { world, env, ctx }); if (parkSave && lm.funpark) lm.funpark.load(parkSave); } catch (e) { ctx.warn('הפארק לא נבנה: ' + (e && e.message)); } // פארק הטיילת (r8-park)
+      try { lm = (await import('./funpark/index.js')).withFunpark(lm, { world, env, ctx }); if (lm.funpark) await lm.funpark.build(); if (parkSave && lm.funpark) lm.funpark.load(parkSave); } catch (e) { ctx.warn('הפארק לא נבנה: ' + (e && e.message)); } // פארק הטיילת (r8-park)
       await breathe();
       try { (await import('../boats/pier_build.js')).buildPier({ env, ctx }); } catch (e) { ctx.warn('המזח של חנות הסירות: ' + (e && e.message)); } // r5-boats
       try { (await import('./ferrypier.js')).buildFerryPiers({ env }); } catch (e) { ctx.warn('מסופי המעבורת: ' + (e && e.message)); } // r5-port

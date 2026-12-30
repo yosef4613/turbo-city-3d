@@ -1,5 +1,6 @@
 // פארק הטיילת (r8-park, מכונה 142): פארק שעשועים על מזח מעל הים, ליד גלגל הטיילת. המחבר — שורה אחת ב-city/index.js (withFunpark).
-// הכול נבנה במסך הטעינה: ריצוף + מבנים (2 קריאות ציור), כל מה שזז (1) והאנשים (עד 2). רחוק מהפארק — רק המבנים, ושום דבר לא מתקדם.
+// ריצוף + מבנים (2 קריאות ציור) נבנים במסך הטעינה ונראים מרחוק; כל מה שזז (1) נבנה כשמתקרבים (core/far_region.js), והאנשים (עד 2).
+// רחוק מהפארק — רק המבנים, ושום דבר לא מתקדם.
 // נסיעה: עומדים בתור ליד המתקן → F כרטיס → כשהמתקן פנוי עולים → המצלמה בתוך המתקן (עכבר / A D — להסתכל, C — מבט מבחוץ, F — לסיים) → יורדים בצד השני.
 import * as THREE from 'three';
 import { F, PARK, PHOTO_SPOTS } from './plan.js';
@@ -15,6 +16,8 @@ import { createFx } from './fx.js';
 import { leanWalls } from './lean.js';
 import { makeSong } from '../../audio/lib/songs.js';
 import { belongings } from '../../../shared/belongings.js';
+import { createRegion } from '../../../core/far_region.js';
+import { warmSteps } from '../../../core/interior_loader.js';
 import { isShabbat } from '../../../shared/shabbat.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -45,7 +48,11 @@ export function withFunpark(lm, { world, env, ctx }) {
   const mk = (g, mat, name, shadow) => { const m = new THREE.Mesh(g.build(false, true), mat); m.name = name; m.matrixAutoUpdate = false; m.castShadow = shadow; m.receiveShadow = true; m.userData.tcShadowSet = true; far.add(m); return m; };
   const ground = mk(B.d, env.mats.ground, 'funpark-deck', false), walls = mk(B.g, env.mats.facade, 'funpark-walls', true);
   leanWalls(walls); env.extra.push(far);
-  near.add(M.finish(center, 190, 'capsule'));
+  { const R = api('render'); for (const m of [ground, walls]) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); if (R && R.keepGeometry) R.keepGeometry(g); } B.g = B.d = B.tools = null; } // אחרי ההעלאה לכרטיס — לא נחוץ בזיכרון
+  const region = createRegion(ctx, {
+    id: 'funpark', gap: (x, z) => Math.max(0, Math.hypot(x - center.x, z - center.z) - 75), near: 960, show: 520, awake: [530, 560],
+    *build() { yield* M.build(center, 190, 'capsule'); const m = M.mesh(), R = api('render'); if (R && R.keepGeometry) R.keepGeometry(m.geometry); yield; if (!ctx.sync) yield* warmSteps(ctx, m); }, done: () => { near.add(M.mesh()); if (S.added) call('render', 'add', near); },
+  });
   env.lampLights = (env.lampLights || []).concat(B.lights);
   done.add('funpark');
 
@@ -104,6 +111,7 @@ export function withFunpark(lm, { world, env, ctx }) {
   }
 
   function step(dt) {
+    if (!region.awake && S.solid && S.mode === 'idle') { S.dist = Math.max(521, region.gap); if (S.live) { S.live = false; if (S0.ptxt) prompt(null); if (wheel) wheel.own = false; mus.acc = 1; music(0); } return; } S.live = true;
     const p = call('player', 'position'); if (!p || !Number.isFinite(p.x)) return;
     S.dist = Math.max(0, Math.hypot(p.x - 838, p.z - 1440) - 70);
     if (!S.solid && B.solids) { const V = api('vehicles'); if (V && V.addStatic) { for (const q of B.solids) V.addStatic(q[0], q[1], q[2], q[3]); S.solid = true; } }
@@ -175,13 +183,14 @@ export function withFunpark(lm, { world, env, ctx }) {
     if (tick++ % 20 === 0) q = call('render', 'quality') || q;
     const d = Math.max(0, Math.hypot(cam.x - center.x, cam.z - center.z) - 75), vis = d < (VIS[q] || VIS.low), mv = d < 520 && call('player', 'mode') !== undefined;
     if (vis !== shown) { shown = vis; far.visible = vis; }
+    if (!region.awake && S.mode === 'idle') { if (!S.away) { S.away = true; if (M.mesh()) M.mesh().visible = false; if (wheel) { wheel.near = false; wheel.lights = false; } crowd.frame(night, 0, { x: 1e5, y: 0, z: 1e5 }, fwd); } return; } S.away = false;
     // מחוץ לתמונה (כדור סביב כל הפארק והגלגל): החלקים הנעים והאנשים לא מחושבים ולא נשלחים לכרטיס
     const inView = S.mode !== 'idle' || d < 25 || sees(call('render', 'camera'));
-    const mesh = M.mesh(); mesh.visible = mv && d < 520 && inView; if (wheel && !(mesh.visible && d < 500)) { wheel.near = false; wheel.lights = false; }
+    const mesh = M.mesh(), on = !!mesh && mv && d < 520 && inView; if (mesh) mesh.visible = on; if (wheel && !(on && d < 500)) { wheel.near = false; wheel.lights = false; }
     if (S.mode === 'riding' || S.mode === 'boarding') { // מצלמת הטלפון פתוחה — היא מזיזה את המבט
       const m = ctx.input.mouse ? ctx.input.mouse() : null; if (m && (m.locked || m.buttons) && !(ctx.engine && ctx.engine.phoneCam)) { S.yaw = turnTo(S.ride || {}, S.yaw + m.dx * 0.0022); S.pitch = clamp(S.pitch - m.dy * 0.0018, -0.9, 0.9); }
     }
-    if (mesh.visible && (d < 150 || (tick & 1))) { for (const R of rides) if (d < R.near) R.draw(night, S.clock, d); if (d < 200) games.draw(); fx.draw(); M.trim(!(wheel && wheel.near)); M.flush(); }
+    if (on && (d < 150 || (tick & 1))) { for (const R of rides) if (d < R.near) R.draw(night, S.clock, d); if (d < 200) games.draw(); fx.draw(); M.trim(!(wheel && wheel.near)); M.flush(); }
     if (S.mode === 'boarding' && !S.ride.boardEye) camOver(pose(S.ride, 0.0001 + S.t / 1.2)); else if (S.mode === 'riding') camOver(pose(S.ride, 1)); else if (S.mode === 'game') { games.eye(eye); camOver({ x: eye.x, y: eye.y, z: eye.z, lx: eye.x + eye.fx * 10, ly: eye.y + eye.fy * 10, lz: eye.z + eye.fz * 10, fov: eye.fov }); }
     if (d < 200 && inView) { const c = call('render', 'camera'); if (c) { c.getWorldDirection(fwd); crowd.frame(night, S.clock, S.mode === 'idle' ? cam : { x: eye.x, y: eye.y, z: eye.z }, S.mode === 'idle' ? fwd : { x: 0, y: 0, z: 0 }, open() !== true ? 0.12 : q === 'low' ? 0.62 : 1); } } else crowd.frame(night, 0, { x: 1e5, y: 0, z: 1e5 }, fwd);
   };
@@ -214,6 +223,6 @@ export function withFunpark(lm, { world, env, ctx }) {
   // ההישג: בפעם הראשונה בראש הגלגל
   try { ctx.on('funpark:peak', () => { if (save.peak) return; save.peak = true; toast('הגעת לשיא הגובה של גלגל הטיילת · ₪100', 'ferris', 5000); call('economy', 'add', 100, 'achievement'); ctx.emit('funpark:achievement', { id: 'peak', name: 'על ראש העיר' }); }); } catch { /* */ }
   try { ctx.on('funpark:food', () => { S.eat = 2.6; call('player', 'setAction', 'eat', {}); }); ctx.on('core:loaded', () => A.abort('loaded')); } catch { /* */ }
-  lm.funpark = A;
+  lm.funpark = A; A.build = region.init;
   return lm;
 }
