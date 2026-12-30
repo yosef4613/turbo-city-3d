@@ -26,13 +26,14 @@ export function createInstaller({ ctx, call, showroom }) {
     showroom.stop();
     if (call('vehicles', 'nearest', st.x, st.z, 3.6, (q) => q.id !== vid)) { const p = showroom.parkingPose(0, vid); if (p) st = { ...p, y: call('world', 'heightAt', p.x, p.z) || st.y }; } // רכב אחר עומד במקום — החניה הפנויה לידו
     const h = st.heading + Math.PI, form = spec.form, H = form ? 0.62 : spec.kind === 'truck' ? 0.75 : 1.25, drove = call('player', 'vehicle') === vid;
-    const L = call('vehicles', 'liftShow', { x: st.x, y: st.y, z: st.z, heading: h, len: spec.len, w: spec.w, form, h: H }); if (!L) return false;
-    call('render', 'add', L.group);
-    const jobs = [...new Set(parts.map((p) => AT[p] || 'side'))].slice(0, 2);
-    S = { vid, apply, done, L, jobs, where: jobs[0] || 'side', x: st.x, z: st.z, y: st.y, h, H, len: spec.len, k: 0, t: 0, ph: 'up', pt: 0, tw: 0, drove, applied: false, clank: 0 };
-    call('player', 'setControlEnabled', false); call('ui', 'cine', true);
     if (drove) call('player', 'exit');
     call('vehicles', 'teleport', vid, { x: st.x, z: st.z, heading: h });
+    { const q = call('vehicles', 'get', vid); if (q && Number.isFinite(q.y)) st = { ...st, y: q.y }; } // המתקן על הקרקע שהרכב עומד עליה (כביש או מדרכה)
+    const L = call('vehicles', 'liftShow', { type: v.type, x: st.x, y: st.y, z: st.z, heading: h, len: spec.len, w: spec.w, form, h: H }); if (!L) return false;
+    call('render', 'add', L.group);
+    const jobs = [...new Set(parts.map((p) => AT[p] || 'side'))].slice(0, 2);
+    S = { vid, apply, done, L, jobs, where: jobs[0] || 'side', x: st.x, z: st.z, y: st.y, h, H, len: spec.len, k: 0, up: 0, table: !!form, t: 0, ph: 'up', pt: 0, tw: 0, drove, applied: false, clank: 0 };
+    call('player', 'setControlEnabled', false); call('ui', 'cine', true);
     cam(true); L.set(0);
     if (typeof window !== 'undefined') window.addEventListener('keydown', onKey, true);
     ctx.emit('garage:install', { vid, parts, on: true });
@@ -62,7 +63,8 @@ export function createInstaller({ ctx, call, showroom }) {
       if (there && s.tw > WORK * 0.6 && !s.applied && s.jobs.length <= 1) { s.applied = true; s.apply(); }
       if (s.tw > WORK * (s.jobs.length > 1 ? 0.7 : 1)) { if (s.jobs.length > 1) { s.jobs.shift(); next(); } else { s.ph = 'down'; s.pt = 0; } } else if (s.pt > 14) { s.ph = 'down'; s.pt = 0; }
     } else { if (!s.applied) { s.applied = true; s.apply(); } s.k = 1 - sm((s.pt - 0.5) / DOWN); s.L.work(dt, s.t, null, 0); if (s.pt > DOWN + 1.1) { finish(); return; } }
-    s.L.set(s.k); call('vehicles', 'hoist', s.vid, s.k * s.H + (s.k > 0.001 && s.H < 0.7 ? 0.07 : 0));
+    const up = s.k * s.H + (s.table ? 0.07 : 0), o3 = call('vehicles', 'object3d', s.vid);
+    s.L.set(s.k); if (o3) s.L.group.position.y = o3.position.y - s.up; s.up = up; call('vehicles', 'hoist', s.vid, up); // המתקן על הכביש המצויר, כמו הרכב
     cam(false, dt);
   }
   return { start, update, finish, info: () => (S ? { vid: S.vid, phase: S.ph, k: Math.round(S.k * 100) / 100, t: Math.round(S.t * 10) / 10, where: S.where, applied: S.applied } : null), dispose() { if (S) finish(); } };

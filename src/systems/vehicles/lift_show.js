@@ -32,14 +32,14 @@ export function createLiftShow(o) {
   root.name = 'tune-lift'; root.position.set(o.x, o.y, o.z); root.rotation.y = -o.heading; root.add(arms);
   const f = new GeoBuilder(4000), a = new GeoBuilder(3000), H = o.h, L = o.len;
   if (bike) { // שולחן הרמה: משטח, מסילת גלגל ומספריים
-    f.cbox(0, 0.05, 0, 0.62, 0.1, L * 0.8, 0.02, DRK); a.cbox(0, 0.03, 0, 0.7, 0.06, L + 0.25, 0.015, YEL); a.cbox(0, 0.064, 0, 0.2, 0.012, L + 0.1, 0.004, DRK); a.cbox(0, 0.13, -L / 2 - 0.02, 0.24, 0.16, 0.06, 0.02, RED);
+    f.cbox(0, 0.025, 0, 0.62, 0.05, L * 0.8, 0.012, DRK); a.cbox(0, 0.03, 0, 0.7, 0.06, L + 0.25, 0.015, YEL); a.cbox(0, 0.064, 0, 0.2, 0.012, L + 0.1, 0.004, DRK); a.cbox(0, 0.13, -L / 2 - 0.02, 0.24, 0.16, 0.06, 0.02, RED);
   } else {
     for (const s of SX) {
       f.cbox(s * x0, 0.03, 0, 0.6, 0.06, 0.9, 0.015, DRK); f.cbox(s * x0, 1.55, 0, 0.26, 3.1, 0.42, 0.03, YEL); f.cbox(s * (x0 - 0.135), 1.5, 0, 0.012, 2.8, 0.1, 0.004, RUB);
       f.cbox(s * (x0 + 0.02), 1.3, -0.3, 0.26, 0.62, 0.18, 0.02, RED); f.cbox(s * (x0 + 0.02), 1.42, -0.395, 0.07, 0.07, 0.02, 0.006, GRN);
       a.cbox(s * (x0 - 0.05), 0.16, 0, 0.2, 0.3, 0.52, 0.02, DRK);
       const zz = Math.min(1.35, L * 0.27), xp = W * 0.34;
-      for (const q of SX) { a.sweep([[s * (x0 - 0.12), 0.09, q * 0.16], [s * xp, 0.09, q * zz]], [[0.055, 0.035, 4], [0.05, 0.03, 4]], YEL, { seg: 8, cap0: 'flat', cap1: 'flat', ref: [0, 0, 1] }); a.cyl(s * xp, 0.13, q * zz, 0.085, 0.075, 0.09, 'y', RUB, 12); }
+      for (const q of SX) { a.sweep([[s * (x0 - 0.12), 0.09, q * 0.16], [s * xp, 0.09, q * zz]], [[0.055, 0.035, 4], [0.05, 0.03, 4]], YEL, { seg: 8, cap0: 'flat', cap1: 'flat', ref: [0, 0, 1] }); const pt = Math.max(0.15, (o.gc || 0.2) + 0.012); a.cyl(s * xp, (0.1 + pt) / 2, q * zz, 0.085, 0.075, pt - 0.1, 'y', RUB, 12); } // הכריות מגיעות עד תחתית הרכב
     }
     f.cbox(0, 3.16, 0, x0 * 2 + 0.3, 0.12, 0.26, 0.03, DRK);
   }
@@ -48,6 +48,9 @@ export function createLiftShow(o) {
   for (const [dx, dz, l] of [[0.05, -0.2, 0.3], [0.12, 0.05, 0.24], [-0.1, 0.15, 0.2]]) f.cbox(tx + dx, 0.91, tz + dz, 0.03, 0.02, l, 0.005, STL); for (const s of SX) for (const q of SX) f.cyl(tx + s * 0.18, 0.08, tz + q * 0.28, 0.07, 0.07, 0.04, 'x', RUB, 10);
   const box = m('#b98d58', 0, 0.85); f.cbox(tx - 0.1, 0.17, tz + 1.05, 0.62, 0.34, 0.46, 0.01, box); f.cbox(tx - 0.1, 0.342, tz + 1.05, 0.62, 0.006, 0.07, 0.002, m('#d9c08a'));
   add(f, root); add(a, arms);
+  // רגלי המספריים של השולחן: נפתחות עם הגובה
+  const legs = [], LEG = Math.min(1.5, L * 0.66);
+  if (bike) for (const s of SX) for (const q of SX) { const g = new GeoBuilder(300), e = new THREE.Group(); g.cbox(0, 0, 0, 0.035, 0.06, LEG, 0.01, q > 0 ? DRK : RED); add(g, e); e.position.x = s * (q > 0 ? 0.25 : 0.21); e.userData.q = q; root.add(e); legs.push(e); }
   // המכונאי
   const M = man(), body = new THREE.Group(), P = {}; root.add(body); add(M.body, body);
   for (const [k, x, y] of [['leg0', -0.095, 0.88], ['leg1', 0.095, 0.88], ['arm0', -0.225, 1.37], ['arm1', 0.225, 1.37]]) { const g = new THREE.Group(); g.position.set(x, y, 0); add(M[k], g); body.add(g); P[k] = g; }
@@ -70,7 +73,7 @@ export function createLiftShow(o) {
   // המסלול אל מקום העבודה: דרך הצד, לא דרך הרכב
   let path = null, key = '';
   return {
-    group: root, set(k) { arms.position.y = k * H; },
+    group: root, set(k) { arms.position.y = k * H; for (const e of legs) { const y = k * H; e.position.y = 0.03 + y / 2; e.rotation.x = e.userData.q * Math.asin(Math.min(0.95, y / LEG)); } },
     /** dt, t, at — מקום העבודה ('front'…) או null (חוזר לעגלה). מחזיר true כשהוא עומד שם */
     work(dt, t, where, lift) {
       const q = where ? at[where] || at.side : [home[0], home[1], tx, tz, 0.95];

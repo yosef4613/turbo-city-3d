@@ -584,7 +584,7 @@ export default function create() {
       if (!info) return null;
       return { colors: info.colors, draft: info.b ? info.b.draft : undefined, len: info.len, w: info.w, h: info.h, wb: info.wb, mass: info.mass, vmax: info.vmax, seats: info.seats, kind: info.kind, name: info.name, power: info.power, drive: info.drive, bed: info.tow ? { gc: info.d.gc, w: info.d.W, head: info.d.hood + info.d.ws + info.d.roof + 0.1 - info.d.L / 2 } : undefined, group: PRIVATE.includes(info.id) ? 'private' : SERVICE.includes(info.id) ? 'service' : BOATS.includes(baseOf(info.id)) ? 'boat' : 'other', form: info.form || null, cat: catOf(info.id), base: info.base || null };
     },
-    liftShow: (o) => createLiftShow(o), // מתקן ההרמה והמכונאי של ההתקנה (lift_show.js)
+    liftShow: (o) => createLiftShow({ ...o, gc: (mkInfo(resolveType(o.type) || o.type) || { d: {} }).d.gc }), // מתקן ההרמה והמכונאי של ההתקנה (lift_show.js)
     // r8-tuning: customFits(type) — מה המוסך יכול להתקין על הדגם (tune.js · fitsOf), או null
     customFits: (type) => fitsOf(mkInfo(resolveType(type) || type)),
     customState: (id) => { const v = list.get(id); return v ? { st: v.custom ? v.custom.st || null : null, ready: !v.custom || plain(v) || customCache.has(geoKey(v)), wheels: !!(v.vis && v.vis.wheels) } : null; },
