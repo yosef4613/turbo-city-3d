@@ -87,6 +87,8 @@
 - `tests/perf/warm_scan.mjs` (מ-r4-stall-gc), ‏`tests/perf/steady.mjs` (מ-r7-v3).
 
 ## בדיקות
-עברו: check_build, smoke 24, missions 146, render 38, world 23, vehicles 64, player 25, npc 39, inside 727, rooms_doors 12, far_sheet 5, see_through 15, provoking 6, local_lights, autoq.
+**אחרי המיזוג עם int-24 ‏a1b999d2** עברו שוב: check_build, smoke 24, render 38, provoking 6, roads/clean 10, vehicles 64, far_sheet 5. ‏city ‏21/22, אותו כשל. הכבישים שנבנים ב-Worker זהים לבנייה בלעדיו גם עם השינויים של r7-roads. ‏missions והמדידות רצו לפני המיזוג הזה.
+
+לפני המיזוג עברו: check_build, smoke 24, missions 146, render 38, world 23, vehicles 64, player 25, npc 39, inside 727, rooms_doors 12, far_sheet 5, see_through 15, provoking 6, local_lights, autoq.
 - **city ‏21/22:** "גרף הכבישים" (986 צמתים, 1371 קשתות). אותו כשל ואותם מספרים בבסיס bcb6cfa8; הציפייה בבדיקה לא עודכנה.
 - **gate:** ‏2 חריגות מהתקרה (`total.programs` ‏110 > 88, ‏`city.updateMs`). שתיהן קיימות גם ב-int-24, ושם יש עוד.
