@@ -99,6 +99,9 @@ export function sideShot(f, from, o = {}) {
   return { x: f.x + (dx / L) * d * 0.6 - (dz / L) * d * s, y: f.y + (o.up ?? 0.6), z: f.z + (dz / L) * d * 0.6 + (dx / L) * d * s, lx: f.x, ly: f.y, lz: f.z, fov: o.fov || 44 };
 }
 
+// הוראת "היכנס ל…" כשעוד יושבים ברכב ליד הדלת: ברכב לא נכנסים, אז קודם אומרים לצאת
+export const walkIn = (E, text) => (E.pos().vid ? 'צא מהרכב (E) · ' : '') + text;
+
 // ---------- רצף רגעים ----------
 // beats: [{ start(), cam(cam), lines:[…], kind, min: שניות לפחות, tick(dt, t), until: () => bool, max, end() }]
 // רגע נגמר כשהשורות שלו נגמרו, עבר min, ו-until (אם יש) מתקיים (או max). F מדלג על שורה (המנוע).
