@@ -14,9 +14,14 @@ await ev(() => { const T = window.__TC3D, I = T.input, held = {}; window.__k = {
 const K = { ev, run: (n) => ev((n) => window.__k.run(n), n), set: (o) => ev((o) => window.__k.set(o), o), tap: (a) => ev((a) => window.__k.tap(a), a), shot: async (n) => { if (h.shotsDir) await h.shot('z_' + n); }, has: () => false, net: createRoadNet(loadWorld().roads), nroad, ...N8,
   st: () => ev(() => { const T = window.__TC3D, M = T.api('missions'), a = M.active(), p = T.api('player').position(), g = window.__st7; return { a: a && { id: a.id, step: a.stepId, phase: a.phase || '', obj: a.objective, target: a.target, intro: !!a.intro }, p: { x: p.x, z: p.z }, vid: T.api('player').vehicle(), d: g && a && !a.intro && g.debug ? g.debug() : null, say: !!(M.speaking && M.speaking()) }; }) };
 const cut = (f) => { const s = fs.readFileSync(path.join(ROOT, 'tests/missions', f), 'utf8'), a = s.indexOf('const wrap ='), b = s.indexOf('async function drive(s)'); return new Function(...Object.keys(K), s.slice(a, b) + '\nreturn play;')(...Object.values(K)); };
-const SOLVE = { 7: cut('ch7_play.mjs'), 8: cut('ch8_play.mjs') }, act0 = h.act, staged = new Set(), seen = new Set();
+const SOLVE = { 7: cut('ch7_play.mjs'), 8: cut('ch8_play.mjs') }, act0 = h.act, staged = new Set(), sailed = new Set(), seen = new Set();
 h.act = async (s, a, same) => {
   const q = await K.st(); if (q.a && !q.a.intro) (q.d ? staged : seen).add(q.a.step); const ch = +a.id.slice(1) < 37 ? 7 : 8;
+  // m34: שיט אמיתי, ישר לפי החץ, ושמירה וטעינה פעם אחת בכל קטע (הסירה חוזרת אל הסימון הקודם וחייבת להיות במים)
+  if (q.a && q.a.step === 'm34.s2' && q.d && q.d.mode === 'sail' && q.vid && q.a.target) {
+    await K.set({}); const n = q.d.n; if (n && !sailed.has(n)) { sailed.add(n); await ev(async () => { const T = window.__TC3D; await T.save('ch78'); await T.load('ch78'); window.__H.step(90); const M = T.api('missions'); if (!M.active()) { M.start('m34', { force: true }); window.__H.step(120); } }); await h.pull(); return; }
+    const last = n === 3, r = await h.driveTo(q.a.target, { pts: [[q.p.x, q.p.z], [q.a.target.x, q.a.target.z]], stopShort: last ? 9 : 40, speed: last ? 9 : undefined, max: 60 * 90 }); if (r.hits) h.note(`m34 קטע ${n}: ${r.hits} מכות בשיט`); if (last) await h.hold('down', 60); return;
+  }
   if (q.a && q.d && !q.a.intro && (await SOLVE[ch](q, false))) { await h.pull(); return; }
   if (/^צא מהרכב \(E\), ולך/.test(a.objective || '')) { await h.exitCar(); return; }
   if (/^עלה ל.*\(E\)$/.test(a.objective || '') && a.target && !s.vid) { const d = Math.hypot(a.target.x - s.p.x, a.target.z - s.p.z); if (d > 4) await h.walkTo(a.target, { near: 3.4 }); await h.tap('use'); await h.step(100); return; }

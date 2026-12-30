@@ -212,6 +212,8 @@ function gateStage(k) {
     path.a = lot(-58, 0.2); path.b = lot(-19, 0.4);
     car = k.car('mm_black_suv', { x: path.a.x, z: path.a.z, heading: Math.PI / 2 }); if (car) k.V.setLights(car, true);
     him = { x: me.x - 1.75, z: me.z + 0.1, h: Math.PI / 2 };
+    // מי שחנה ליד הטלסקופ: הרכב עובר לרחוב. קודם יוסף עמד בתוך מכסה המנוע לאורך כל השיחה
+    try { for (const v of k.V.list().filter((o) => o.id !== car && o.id !== E.pos().vid && Math.hypot(o.x - me.x, o.z - me.z) < 9)) k.V.respawnNear(v.id, path.a); } catch { /* */ }
     book = makeProp('barak_book', {}); k.onDispose(() => { k.pose(null, { prop: null }); book.dispose(); });
     const g = k.ground(me.x, me.z); wide = { x: me.x + 2.5, y: g + 1.85, z: me.z - 0.75, lx: me.x - 1.6, ly: g + 1.2, lz: me.z + 0.05, fov: 48 }; // מתוך החצר: גדעון מולנו, והג׳יפ מאחוריו
     k.after(0.7, () => { mode = 'drive'; x0 = k.t; T.fade(false, 700); });

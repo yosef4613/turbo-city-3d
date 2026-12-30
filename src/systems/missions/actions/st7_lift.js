@@ -13,7 +13,7 @@ import { makeLens } from './ch7_light2.js';
 import { tools, glow, lerp, smooth, seen } from './st7_kit.js';
 
 const AT = { x: WRECK.x + START.x - 1.8, z: WRECK.z + START.z - 2.5 }, HEAD = 2.4; // איפה הסירה עוגנת
-const WAY = [{ x: 770, z: 1700, label: 'מזרחית לגשר' }, { x: 748, z: 2230, label: 'מזרחית לאי' }, { x: AT.x, z: AT.z, label: 'מעל "הנשר"' }];
+const WAY = [{ x: 740, z: 1330, label: 'מול הטיילת' }, { x: 690, z: 1720, label: 'מערבית למלון שבמים' }, { /* קודם הנקודה הראשונה הייתה בתוך האי של המלון, וטעינה שם קברה את הסירה בחול */ x: 748, z: 2230, label: 'מזרחית לאי' }, { x: AT.x, z: AT.z, label: 'מעל "הנשר"' }];
 const STERN = { x: 0, y: 1.02, z: 1.75 }; // הסיפון האחורי
 
 const boatOf = (k) => { const v = k.M.vehicles.boat_motor; return v && k.vehicle(v) ? v : null; };
@@ -70,16 +70,16 @@ function sailStage(k) {
         if (p.vid !== vid && k.t - t0 > 2.5) { if (!boatOf(k)) vid = getBoat(k, n ? WAY[n - 1] : dock); if (!p.vid) board(null); }
         const q = WAY[n], last = n === WAY.length - 1;
         if (dist(p, WRECK) < 1000) { const D = diveOf(k); bt += dt; if (!D.ready && bt > 0.25) { bt = 0; D.buildStep(); } else if (D.ready && !D.hot) { D.hot = true; heat(E, D); } }
-        if (n === 1 && dist(p, q) < 420) T.say('mid');
+        if (n === 2 && dist(p, q) < 420) T.say('mid');
         if (p.vid === vid && dist(p, q) < (last ? 24 : 60)) { if (last) { if (p.kmh < 30 || dist(p, q) < 12) return 'done'; } else { n++; st.phase = 'sail' + n; k.sound('ding'); k.dirty(); } }
       }
       return 'hold';
     },
     interact() { if (mode !== 'pier' || E.pos().vid || !dock || dist(E.pos(), dock) > 6) return false; mode = 'wait'; board(dock); return true; },
-    target() { if (!dock) return undefined; if (mode === 'pier') { const p = E.pos(), g = p.vid ? k.place('marina', 'road') : null, w = g ? { x: g.x, z: g.z, radius: 14, label: 'המרינה' } : pierWay(E, p); if (w) return w; } if (mode === 'pier') return { x: dock.x + dock.sx * (dock.edge + 0.8), z: dock.z + dock.sz * (dock.edge + 0.8), radius: 2.5, label: '"הדולפין"' }; if (mode === 'sail') return { x: WAY[n].x, z: WAY[n].z, radius: n === 2 ? 18 : 50, label: WAY[n].label }; return null; },
-    objective: () => (mode === 'pier' ? (dock && !E.pos().vid && dist(E.pos(), dock) <= 6 ? 'F — עלה ל"דולפין"' : (E.pos().vid ? 'עצור במרינה ורד מהרכב' : 'לך על המזח אל "הדולפין"')) : n === 2 ? 'הפלג אל התורן של "הנשר" ועצור לידו' : 'הפלג עם "הדולפין" דרומה, לאורך האי'),
+    target() { if (!dock) return undefined; if (mode === 'pier') { const p = E.pos(), g = p.vid ? k.place('marina', 'road') : null, w = g ? { x: g.x, z: g.z, radius: 14, label: 'המרינה' } : pierWay(E, p); if (w) return w; } if (mode === 'pier') return { x: dock.x + dock.sx * (dock.edge + 0.8), z: dock.z + dock.sz * (dock.edge + 0.8), radius: 2.5, label: '"הדולפין"' }; if (mode === 'sail') return { x: WAY[n].x, z: WAY[n].z, radius: n === WAY.length - 1 ? 18 : 50, label: WAY[n].label }; return null; },
+    objective: () => (mode === 'pier' ? (dock && !E.pos().vid && dist(E.pos(), dock) <= 6 ? 'F — עלה ל"דולפין"' : (E.pos().vid ? 'עצור במרינה ורד מהרכב' : 'לך על המזח אל "הדולפין"')) : n === WAY.length - 1 ? 'הפלג אל התורן של "הנשר" ועצור לידו' : 'הפלג עם "הדולפין" דרומה, לאורך האי'),
     save: () => (mode === 'sail' ? { n } : null),
-    load(d) { if (!booted) return; n = clamp(d.n | 0, 0, 2); T.mark('aboard'); if (mode !== 'sail') board(n ? WAY[n - 1] : dock); },
+    load(d) { if (!booted) return; n = clamp(d.n | 0, 0, WAY.length - 1); T.mark('aboard'); if (mode !== 'sail') board(n ? WAY[n - 1] : dock); },
     exit() { st.req = undefined; if (k.N) for (const id of ['nahum', 'gideon']) k.N.follow(id, null); },
     debug: () => ({ mode, n, vid, way: WAY[n], dock }),
   };

@@ -3,14 +3,18 @@
 // שלב המוסך נפתח בזמן, ושום דבר לא נחסם. ואז שמירה ישנה: מי שעבר את הנקודה ממשיך בסיפור, והשלב מוצע בצד.
 // המשימות עצמן מושלמות בקיצור (complete) — את המשחק בתוכן בודקים missions.mjs ו-playthrough.
 // שימוש: node tests/missions/sequence.mjs [--no-build]   (TC3D_DIST)
+import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
 import { ROOT } from './world_node.mjs';
+import { storyXp } from '../../src/systems/economy/model.js';
 if (!process.argv.includes('--no-build')) { const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'warn'], { cwd: ROOT, stdio: 'inherit' }); if (b.status) process.exit(1); }
 const res = [];
 const ok = (n, c, i = '') => { res.push(!!c); console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
+// הדרגה אף פעם לא יורדת לאורך הסיפור (פרק בלי ערך ב-STORY_XP הוריד מ"אגדה" ל"מתחיל")
+{ const C = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story/chapters.json'), 'utf8')).chapters, map = new Map(C.flatMap((c) => c.missions.map((m) => [m, c.num]))), done = new Set(), xp = []; for (const id of map.keys()) { done.add(id); xp.push(storyXp(done, map)); } ok('הניסיון מהסיפור רק עולה, גם בפרקים 7 ו-8', xp.every((v, i) => !i || v > xp[i - 1]), `${xp[0]} … ${xp.at(-1)}`); }
 const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 192, height: 108 } });
