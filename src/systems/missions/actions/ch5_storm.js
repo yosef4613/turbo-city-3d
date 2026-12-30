@@ -1368,7 +1368,7 @@ export function enterER(k, er, ids, o = {}) {
         const q = rel2(D, 0, 0.4), d = dist(G, q);
         if (d > 0.15) { const h = headingOf(q.x - G.x, q.z - G.z), m = Math.min(d, 1.45 * dt); G.h += wrap(h - G.h) * Math.min(1, dt * 4); G.x += fx(h) * m; G.z += fz(h) * m; place(); }
         if (d <= 0.15 || t > 9) this.inside();
-      } else if (ph === 'hat' && t > 4.2 && (!k.busy() || t > 9)) this.end();
+      } else if (ph === 'hat' && t > 4.2 && (!k.busy() || t > 26)) this.end();
       else if (ph === 'wave' && t > 2.4 && (!k.busy() || t > 8)) { N.wave(waver, false); k.gone(waver); er.open(false); this.end(); }
     },
     // צילום 2: האלונקה, הרופא והדלת המוארת

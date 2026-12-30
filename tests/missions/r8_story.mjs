@@ -24,6 +24,7 @@ if (want('node')) {
   const road = json('data/story/road.json'), beat = JSON.stringify(road).match(/\{[^{}]*"lines":\[\{"id":"m18\.r13".*?\],"if":\{"flag":"m18_mall"\}/);
   ok('m18: "נו? החניון?" — רק למי שעבר בחניון', !!beat);
   ok('m28: "נדליק?" מקבל תשובה בשורת שיחה', t('m28.12').length > 5);
+  { const m = json('data/story/missions_ch5.json').missions.find((q) => q.id === 'm22'); ok('m22: שמואל נפרד פנים אל פנים, לא בשיחת טלפון מהפתח', !JSON.stringify(m.done || []).includes('"call"') && m.steps[m.steps.length - 1].lines.some((l) => l.id === 'm22.15')); }
   // קוד שנבלע בתוך הערה באותה שורה (civic_build.js: כל דף בכל בניין נשאר שקוף)
   const eaten = []; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (p.endsWith('.js')) fs.readFileSync(p, 'utf8').split('\n').forEach((s, i) => { const m = s.match(/;.*\s\/\/ [^`'"]*[֐-׿)] (?:void [^;]+|[a-zA-Z_$][\w$]*(?:\.[\w$]+)+(?: = [^;]+|\([^)]*\)));/); if (m) eaten.push(path.relative(ROOT, p) + ':' + (i + 1)); }); } };
   walk(path.join(ROOT, 'src'));
