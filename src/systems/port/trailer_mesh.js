@@ -74,6 +74,7 @@ export function hose() {
 /** דלת הזזה רחבה (13.2 מ') במחסן: נכנסת בה מכולת 40 לרוחב. מסגרת, פסי אזהרה, חלל כהה עם פס אור */
 export function wideDoor() {
   const b = mk(); b.flat = true; const w = 6.6, h = 5.6;
+  b.plate('y+', 0.075, -w - 0.7, w + 0.7, 0.05, 7.4, '#8f8b83'); for (const s of SIDES) b.plate('y+', 0.085, s * (w + 0.45) - 0.08, s * (w + 0.45) + 0.08, 0.1, 7.4, '#efb310'); // רחבת בטון עד המדרכה
   b.plate('z+', 0.05, -w, w, 0, h, '#101316', [1.6, 1.6, 0.7, 0.7]); b.plate('z+', 0.07, -w + 0.6, w - 0.6, h - 0.7, h - 0.58, '#c9d6de');
   for (const s of SIDES) for (let k = 0; k < 8; k++) b.plate('z+', 0.12, s * (w + 0.16) - 0.2, s * (w + 0.16) + 0.2, k * 0.7, k * 0.7 + 0.7, k % 2 ? C.black : C.yellow);
   b.box(-w - 0.5, w + 0.5, h, h + 0.45, 0, 0.3, '#c2c9ce'); for (let k = 0; k < 9; k++) b.plate('z+', 0.31, -w + k * 1.5, -w + k * 1.5 + 0.05, h, h + 0.45, C.steel);

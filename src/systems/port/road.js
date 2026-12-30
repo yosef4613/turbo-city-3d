@@ -91,9 +91,9 @@ export function createRoad(E, sim, opts) {
   // עמידה לצד הדרך: מהנתיב ימינה (curb — למפרץ החניה, bay — עד קיר המחסן), ובחזרה. cz — bay: מרכז המכולה בדיוק מול הדלת
   function sideLeg(D, dm) {
     const hit = laneAt(D.x, D.z, D.h); if (!hit) return null;
-    const ln = hit.lane, bay = D.kind === 'bay', off = bay ? Math.abs(poseOn(hit).z - (D.face + FACE_Z)) : CURB, tp = bay ? 24 : 15;
-    const s1 = Math.min(ln.L - 14, hit.s + (bay ? dm.cz : 0)), a0 = s1 - tp - 5, b1 = s1 + tp + 5;
-    if (a0 < 6 || b1 > ln.L - 6) { ctx.warn('נמל: אין מקום לעמוד ליד ' + D.name + ' ' + [Math.round(a0), Math.round(b1), Math.round(ln.L)]); return null; }
+    const ln = hit.lane, bay = D.kind === 'bay', off = bay ? Math.abs(poseOn(hit).z - (D.face + FACE_Z)) : CURB, tp = bay ? 24 : 12;
+    const s1 = Math.min(ln.L - 11 - tp, hit.s + (bay ? dm.cz : 0)), a0 = s1 - tp - 5, b1 = s1 + tp + 5;
+    if (a0 < 5) { ctx.warn('נמל: אין מקום לעמוד ליד ' + D.name + ' ' + [Math.round(a0), Math.round(b1), Math.round(ln.L)]); return null; }
     const pts = [], q = { lane: ln, s: 0 };
     for (let s = a0; s <= b1 + 0.01; s += 1.5) { q.s = s; const p = poseOn(q); q.s = s + 0.5; const n = poseOn(q), h = Math.atan2(n.x - p.x, -(n.z - p.z)), o = off * smooth((s - a0) / tp) * (1 - smooth((s - s1 - 4) / tp)); pts.push([p.x + Math.cos(h) * o, p.z + Math.sin(h) * o]); }
     const R = makeRoute(pts, 0.4), mid = pts[Math.round((s1 - a0) / 1.5)], st = nearS(R, mid[0], mid[1]);

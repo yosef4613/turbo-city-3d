@@ -51,6 +51,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     q(-2.4, 2.4, 0, 4.6, 0.06, [0.012, 0.014, 0.017]);
     for (let k = 0; k < 7; k++) for (const s of [-1, 1]) q(s * 2.55 - 0.2, s * 2.55 + 0.2, k * 0.7, k * 0.7 + 0.7, 0.12, k % 2 ? [0.02, 0.02, 0.02] : [0.85, 0.55, 0.03]);
     q(-2.75, 2.75, 4.6, 5.1, 0.12, [0.75, 0.78, 0.8]);
+    for (const [x, z] of [[-2.7, 0.05], [2.7, 0.05], [2.7, 7.4], [-2.7, 0.05], [2.7, 7.4], [-2.7, 7.4]]) { P.push(x, 0.075, z); N.push(0, 1, 0); C.push(0.27, 0.25, 0.22); } // רחבת בטון עד המדרכה
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
     return g;
   }
