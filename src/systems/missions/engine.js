@@ -2058,6 +2058,7 @@ export function createEngine(ctx, story, acts) {
       return out;
     },
     start: (id, opts = {}) => start(id, opts),
+    roadEnv: () => env(), // רשת הכבישים והמים — להפתעות הדרך (life/road.js), בלי לבנות אותה פעמיים
     // תקציר המשימה לכרטיס ההוראות (ui/help): בלי id — המשימה הפעילה. קריאה בלבד
     brief(id) {
       let def = null;
