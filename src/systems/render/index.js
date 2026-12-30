@@ -6,6 +6,7 @@
 // איכות אוטומטית (ההגדרה quality='auto', ברירת המחדל): מתחילה בבינונית, עולה/יורדת לפי הקצב, עם רזולוציה דינמית (autoq.js).
 // יציבות (סבב 3): pixelRatio מוגבל (1.25 / 1 / 1), קומפילציה מראש של כל השיידרים בטעינה (prewarm), ואובדן הקשר:
 // preventDefault, שכבת הודעה, שחזור מלא (שיידרים, מאגרים, צללים, postfx, מפת סביבה) — ואם השחזור לא מגיע — כפתור טעינה מחדש.
+import { flightView as FV } from '../../shared/flight_view.js';
 import { installMatrices } from '../../shared/matrices.js';
 import { createKeep } from './keep.js';
 import * as THREE from 'three';
@@ -61,7 +62,7 @@ const CAM_FAR = 12000; // העומק המלא (medium/high): העיר עד הא�
 // למה 1000 מ' ברחוב: בלי occlusion culling, מגובה הרחוב רוב האריחים שבין 1 ל-3 ק"מ מוסתרים בבניינים הקרובים אבל
 // מצוירים (ליד הטרמינל, מבט אל העיר מעבר לשדה: 254 → 110 קריאות; בצילומים מהרחוב — אין הבדל נראה). לגובה —
 // הנוף נפתח (תצפית בגבעות ~3 ק"מ: כל העיר נראית).
-export const VIEW = { near: 1000, far: 3200, h0: 25, h1: 250, start: 0.7, tauUp: 0.8, tauDown: 2.5, hyst: 120, jump: 60 };
+export const VIEW = { near: 1000, far: 3200, fly: 2200, h0: 25, h1: 250, start: 0.7, tauUp: 0.8, tauDown: 2.5, hyst: 120, jump: 60 };
 
 // סדר הציור של האטומים (r6-gpu, ‏HD 620 — fill-rate): three ממיין לפי renderOrder ואז לפי מזהה החומר, כך שהשמיים
 // (renderOrder ‎-1000) והמים (‎-10) צוירו ראשונים על כל המסך, והקרקע (חומר ותיק — מזהה נמוך) לפני הבניינים: כל פיקסל
@@ -141,6 +142,7 @@ export default function createRender() {
   const bakeLate = () => { if (envLate && renderer && !lost) { envLate = false; updateEnv(true); } };
   let skyStale = false; // היינו בפנים: קוביית השמיים לא התעדכנה
   let interior = 0; // טרמינל (city/airport/terminal): שכבת הפנים — המצלמה רואה רק אותה, ובלי מעבר הצל של העיר
+  let under = null, inT = 0; // פנים מעל עולם חי: {world()} — ‏drawLive
   let lost = false;
   let autoWeather = false;
   let still = false;
@@ -301,8 +303,8 @@ export default function createRender() {
 
     // החשיפה וה-bloom
     // בפנים (שכבת פנים — קניון, טרמינל, מגדל, מוסך, בית): תאורה אפויה שלא תלויה בשעה — חשיפה קבועה
-    renderer.toneMappingExposure = interior ? INTERIOR_EXPOSURE : L.exposure;
-    if (post) post.setBloom(L.bloom * (0.9 + oc * 0.2) * (interior > 0 ? 0.22 : 1)); // בפנים (r4-inside-kit): כמעט בלי הילה — רצפה וקירות בהירים נשטפים בה
+    renderer.toneMappingExposure = interior && !under ? INTERIOR_EXPOSURE : L.exposure; // under: העיר עצמה בחלונות — החשיפה של החוץ, והפנים מפצה (liveGain)
+    if (post) post.setBloom(L.bloom * (0.9 + oc * 0.2) * (interior > 0 ? (under ? 0.4 : 0.22) : 1)); // בפנים (r4-inside-kit): כמעט בלי הילה — רצפה וקירות בהירים נשטפים בה
 
     // המים
     const WU = water.uniforms;
@@ -349,7 +351,9 @@ export default function createRender() {
     const h = p.y - (g < SEA_LEVEL ? g : SEA_LEVEL);
     const k = clamp01((h - VIEW.h0) / (VIEW.h1 - VIEW.h0));
     // ease-out: מתון ליד h0 (כביש מוגבה לא "נושם"), נפתח מהר למעלה (תצפית בגבעות ~194 מ' → ~3 ק"מ)
-    return Math.min(viewMax, viewNear + Math.max(0, VIEW.far - viewNear) * (1 - (1 - k) * (1 - k)));
+    // r5-fly: מכלי טיס — עד VIEW.fly (העיר שמעבר נמזגת לאובך; כל ק"מ נוסף הוא עוד ~20 אריחים)
+    const F = FV.on ? VIEW.far + (VIEW.fly - VIEW.far) * FV.k : VIEW.far;
+    return Math.min(FV.on ? Infinity : viewMax, viewNear + Math.max(0, F - viewNear) * (1 - (1 - k) * (1 - k)));
   }
   function updateView(dt) {
     const V = ATMO.view.value;
@@ -395,7 +399,8 @@ export default function createRender() {
     let dt = Math.abs(tod - envTod); dt = Math.min(dt, 24 - dt);
     const oc = wx.S.cur.overcast;
     // קפיצת שעה / מזג אוויר (שינה, משימה, טעינה) — מיד: אחרת השמיים, ההשתקפויות והאור נשארים שנייה בשעה הקודמת
-    const jump = dt > 0.5 || Math.abs(oc - envOvercast) > 0.3 || !envTarget;
+    // בתוך מבנה — גם קפיצה נפרסת על פני פריימים: השמיים לא על המסך, ו-48 קריאות ציור בפריים אחד הן תקיעה בלי סיבה
+    const jump = !envTarget || (interior === 0 && (dt > 0.5 || Math.abs(oc - envOvercast) > 0.3));
     if (envBake.busy && !force && !jump) { envBake.step(); return; }
     // ב-low (סבב 4, m01): כל עדכון = קוביית שמיים + PMREM ‏(~48 קריאות ציור ומעברי טשטוש) — כל ~12 שנ' ולא כל ~5
     const lowQ = quality === 'low';
@@ -442,7 +447,7 @@ export default function createRender() {
     RU.uRes.value.set(renderer.domElement.width, renderer.domElement.height);
     RU.uColor.value.copy(fogC).multiplyScalar(1.25).add(tmpC2.copy(hemi.color).multiplyScalar(hemi.intensity * lerp(0.12, 0.3, L.night)));
     wApi = ctx.api('world');
-    const cp = camera.position, on = interior === 0 && wApi && wApi.heightAt;
+    const cp = camera.position, on = (interior === 0 || under) && wApi && wApi.heightAt;
     rain.update(dt, camera, Math.min(1.35, W.rain), W.wind, on ? splashY : null, on ? wApi.heightAt(cp.x, cp.z) : 0);
   }
 
@@ -691,7 +696,23 @@ export default function createRender() {
     ctx.emit('render:pipe', { name: pipeName(), reason: pipeOff });
   }
   const pipeName = () => (!post ? 'direct' : post.pipe ? 'new' : 'old');
+  // ---------- פנים מעל עולם חי (rooms/cruise.js): קודם העיר, מהמצלמה הזאת בדיוק; מנקים את העומק; ומעליה הפנים, שהחלונות שלו חורים ----------
+  // הפנים מצויר כסצנה משלו (אותם אובייקטים, בלי להעביר הורה): אם שני הציורים היו באותה סצנה, רשימת האורות הייתה מתחלפת פעמיים
+  // בפריים, ו-three היה בודק מחדש את התוכנית של כל חומר מואר בעיר
+  const inScene = new THREE.Scene(), inKids = []; inScene.name = 'tc-inside'; inScene.matrixWorldAutoUpdate = false;
+  const hasLayer = (o, bit) => { if (o.layers.mask & bit) return true; for (const c of o.children) if (hasLayer(c, bit)) return true; return false; };
+  function drawLive() {
+    const ac = renderer.autoClear, near = camera.near, L0 = camera.layers.mask, bit = 1 << interior, sm = renderer.shadowMap, sa = sm.autoUpdate, sn = sm.needsUpdate;
+    renderer.autoClear = false;
+    if (under.world()) { camera.near = 0.5; camera.updateProjectionMatrix(); camera.layers.set(0); try { renderer.render(scene, camera); } finally { camera.near = near; camera.updateProjectionMatrix(); camera.layers.mask = L0; } renderer.clearDepth(); }
+    else { scene.updateMatrixWorld(); camera.updateMatrixWorld(); }
+    if (--inT <= 0) { inT = 30; inKids.length = 0; for (const o of scene.children) if (hasLayer(o, bit)) inKids.push(o); }
+    inScene.children = inKids; inScene.environment = scene.environment; inScene.environmentIntensity = scene.environmentIntensity; inScene.environmentRotation.copy(scene.environmentRotation); inScene.fog = scene.fog;
+    sm.autoUpdate = false; sm.needsUpdate = false;
+    try { renderer.render(inScene, camera); } finally { sm.autoUpdate = sa; sm.needsUpdate = sn; renderer.autoClear = ac; inScene.children = []; }
+  }
   function drawPost(dt) {
+    if (post.pipe) post.setDraw(under && interior > 0 ? drawLive : null); else if (under) { under = null; applyLighting(); } // הצינור הישן: בלי עולם חי (החלונות מציירים ים ושמיים)
     if (!post.pipe) { post.render(dt); return; }
     let why = null;
     try { why = post.render(dt); } catch (err) { why = 'חריגה: ' + (err && err.message); }
@@ -913,6 +934,13 @@ export default function createRender() {
     sceneTarget: () => (post && post.composer && post.composer.inputBuffer) || null,
     hasWebGL: () => !!renderer,
     // גאומטריה / טקסטורת נתונים שלא משתנות: אחרי ההעלאה לכרטיס המערכים יוצאים מהזיכרון (keep.js). אחרי זה לא קוראים את attribute.array
+    // מקמפל את התוכניות של עצם שנכנס לסצנה באמצע המשחק, לפני שהוא מוצג (מוסתר בינתיים). Promise → true
+    async warmObject(root) {
+      if (!renderer || lost || !root || (ctx.sync ?? ctx.test)) return true;
+      const under = (o) => { for (; o; o = o.parent) if (o === root) return true; return false; };
+      try { await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 8000, noPost: true, sliceMs: 4, pick: under }); } catch (err) { ctx.warn('קומפילציה של עצם חדש נכשלה', err && err.message); }
+      return true;
+    },
     keepGeometry: (g) => (keep ? keep.geometry(g) : g),
     keepTexture: (t) => (keep ? keep.texture(t) : t),
     keepStats: () => (keep ? keep.stats() : null),
@@ -984,7 +1012,11 @@ export default function createRender() {
     // מצב פנים (הטרמינל): layer — שכבת three שרק אותה המצלמה מציירת; 0 — חזרה לעולם. בפנים לא מציירים את מפת הצל
     /** בתוך בית שעומד בתוך העיר (הסצנה הרגילה): חוסכים במפת הצל של מה שבחוץ */
     setIndoor(on) { indoor = !!on; shAge = 9; return indoor; },
-    setInterior(layer) { interior = layer | 0; if (camera) camera.layers.set(interior || 0); return interior; },
+    /** o.world — () → האם רואים עכשיו חלון: הפנים מצויר מעל העיר החיה (אוניית הנוסעים, rooms/cruise.js), במקום צילום בחלונות */
+    setInterior(layer, o = null) { interior = layer | 0; under = interior && o && o.world ? o : null; inKids.length = 0; inT = 0; if (camera) camera.layers.set(interior || 0); return interior; },
+    /** פי כמה להבהיר את הפנים (שמכויל לחשיפה קבועה) כשהחשיפה היא של החוץ */
+    liveGain: () => (L ? INTERIOR_EXPOSURE / L.exposure : 1),
+    interiorLive: () => !!under,
     // צילום אחד של הפנים מבחוץ (shared/see_through.js): מצויר לקנבס בתוך הפריים, לפני הציור הרגיל (שמוחק אותו) — אותן תוכניות
     // שיידר כמו בכניסה עצמה. j: {objs, layer, pose, before, after, grab}. מחזיר הבטחה: true — צולם
     // ציור קטן לתוך הקנבס לפני הציור של הפריים (vehicles/photo.js — תמונות הרכבים בתפריט): עבודה אחת בכל פריים; fn(renderer) מעתיק
@@ -1275,7 +1307,7 @@ export default function createRender() {
       if (probe) probe.open();
       updateEnv(false);
       // בתוך מבנה (שכבת הפנים) השמיים האלה לא מצוירים — לא אופים; ביציאה, מאחורי מסך המעבר — כל הפאות מיד
-      if (interior > 0) skyStale = true;
+      if (interior > 0 && !under) skyStale = true;
       else if (skyStale) { skyStale = false; if (sky.bakeAll) sky.bakeAll(renderer); } else if (sky.updateCache) {
         // במעבר מזג אוויר קצר — פאה בכל פריים (אחרת רואים מדרגת בהירות בין פאות הקובייה)
         for (let i = wx.S.t < 1 && wx.S.dur <= 30 ? 3 : 1; i > 0; i--) sky.updateCache(renderer);
@@ -1289,7 +1321,7 @@ export default function createRender() {
       const sm = renderer.shadowMap;
       if (sm.autoUpdate !== shAuto) shOwn = false; // מישהו מבחוץ (כלי מדידה) שולט — לא מתערבים
       if (probeNoShPass) { sm.autoUpdate = false; sm.needsUpdate = false; shAuto = false; }
-      const skipSh = interior > 0 || probeNoShPass || indoorStill(dt) || (shOwn && quality === 'low' && !shSkipped && camera.position.distanceToSquared(shCam) < 16);
+      const skipSh = interior > 0 || probeNoShPass || indoorStill(dt) || (shOwn && quality === 'low' && FV.on && Math.min(FV.agl, FV.alt) > 100 && !override) || (shOwn && quality === 'low' && !shSkipped && camera.position.distanceToSquared(shCam) < 16);
       if (skipSh) { shSkipped = true; if (shOwn) { sm.autoUpdate = false; shAuto = false; } }
       else {
         shSkipped = false;
@@ -1306,7 +1338,7 @@ export default function createRender() {
       const hk = ctx.engine && ctx.engine.hook, hk0 = hk ? hk.city + hk.world : 0;
       const tDraw = hk ? performance.now() : 0;
       if (post && !dbg.has('nopost') && !probeNoPost) drawPost(dt);
-      else renderer.render(scene, camera);
+      else if (under && interior > 0) { renderer.setRenderTarget(null); renderer.clear(); drawLive(); } else renderer.render(scene, camera);
       // ?test&budget: זמן הציור (ב-SwiftShader — המתנה ל-GPU בתוכנה), בלי עבודת city/world שרצה בתוכו
       if (hk) ctx.engine.drawMs = performance.now() - tDraw - (hk.city + hk.world - hk0);
       if (probe) probe.end();

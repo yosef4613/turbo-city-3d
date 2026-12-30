@@ -30,6 +30,7 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
     },
     // בלי state() (תמונת מצב של כל המערכות — מקצה ולוקח זמן): למדידות זמן והקצאות (tests/perf/cpu_drive.mjs)
     stepOnly(n = 1) { loop.step(n); },
+    simOnly(n = 1) { loop.step(n, false); }, // בלי ציור — לבדיקות ארוכות שדוגמות את הסימולציה
     render() { loop.step(0); },
     state,
     statuses: () => systems.statuses(),
@@ -37,6 +38,7 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
     api: (id) => systems.api(id),
     events: (n = 50) => bus.history(n),
     emit: (type, payload) => bus.emit(type, payload),
+    on: (type, fn) => bus.on(type, fn),
     input: {
       hold: (a) => input.setVirtual(a, true),
       release: (a) => input.setVirtual(a, false),

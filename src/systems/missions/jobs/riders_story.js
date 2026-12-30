@@ -44,7 +44,7 @@ export const storyRiders = {
     const ids = [];
     const cast = castOf(s);
     cast.forEach((ch, i) => {
-      const id = 'rider_' + ch;
+      const id = s.keepRiders ? ch : 'rider_' + ch; // keepRiders: הדמות עצמה עולה, ונשארת ברכב בסוף (השלב הבא מוציא אותה)
       const kind = GENERIC[ch] || (i === 0 ? 'bochur' : 'father');
       const lk = look(kind, r) || look('bochur', r);
       const off = (i - (cast.length - 1) / 2) * 0.95;
@@ -52,7 +52,10 @@ export const storyRiders = {
       // דמות הסיפור (שמואל) — המראה שלה מ-npc_looks; הזהות נפרדת ('rider_shmuel') כדי לא להתנגש בשיחות הסיפור
       // דמות הסיפור כבר כאן (שמואל אחרי השיחה בשוק) — היא עצמה נכנסת לרכב, בלי כפיל
       const live = N.get(ch);
-      if (live) { ids.push({ id: ch, ch, hurt: s.cargo === 'patient' && ch !== 'shmuel', live: true }); return; }
+      // הלך לדרכו אחרי הסצנה? חוזר לחכות ליד הרכב (קרוב — הולך; רחוק — מופיע שם)
+      if (live) {
+        if (Math.hypot(live.x - x, live.z - z) > 9) { N.despawn(ch); N.spawn(ch, { x, z, heading: spot.heading }); } else if (N.walkTo) N.walkTo(ch, x, z);
+        ids.push({ id: ch, ch, hurt: s.cargo === 'patient' && ch !== 'shmuel', live: true }); return; }
       const own = N.lookOf ? N.lookOf(ch) : null;
       if (N.spawn(id, { x, z, heading: spot.heading, look: own || lk })) ids.push({ id, ch, hurt: s.cargo === 'patient' && ch !== 'shmuel' });
     });
@@ -108,6 +111,7 @@ export const storyRiders = {
   dropoff(M, s, st, E, dt) {
     const R = st.rd;
     if (!R || R.phase === 'done') return true;
+    if (s.keepRiders && R.phase === 'ride') { R.phase = 'done'; R.kept = true; return true; }
     if (R.phase === 'ride') {
       R.phase = 'alight'; R.t = 0;
       const v = R.vid && E.api('vehicles').get(R.vid);
@@ -122,6 +126,7 @@ export const storyRiders = {
   exit(M, s, st, E) {
     const R = st.rd;
     if (!R) return;
+    if (R.kept) { st.rd = null; return; }
     for (const q of R.ids) {
       const r = R.N.riding(q.id);
       if (r && r.phase !== 'in' && r.phase !== 'walk' && r.phase !== 'enter') continue; // כבר יורד / הולך — riders.js ממשיך ומעלים אותו

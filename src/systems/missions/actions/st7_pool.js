@@ -73,7 +73,7 @@ function build(k) {
   // רכב שעומד בחצר חוזר אל הכביש
   try { const V = k.V; for (const v of (V.list ? V.list() : []).filter((o) => dist(o, at(0, PF)) < 7)) V.respawnNear(v.id, rel(Y, 0, 14)); } catch { /* */ }
   const S = {
-    at: { x: Y.x, z: Y.z }, far: 170, Y, y, G, wet, L: at, inP, rel: (r, f) => rel(Y, r, f), boat, kettle: kettle.group, hat, mugs, book, bar: { l1, l2 }, lit: [0, 0], want: [0, 0], veil: 0, deep: MUGS.map(() => 1), show: MUGS.map(() => 1), hatK: 0, hatOn: false, steam: 0, where: 'none', t: 0,
+    at: { x: Y.x, z: Y.z }, far: 170, Y, y, G, wet, L: at, inP, rel: (r, f) => rel(Y, r, f), boat, kettle: kettle.group, hat, mugs, book, lit: [0, 0], want: [0, 0], veil: 0, deep: MUGS.map(() => 1), show: MUGS.map(() => 1), hatK: 0, hatOn: false, steam: 0, where: 'none', t: 0,
     // איפה הדברים: table — על השולחן · sea — במקום
     set(w) { S.where = w; const T1 = TABLE; if (w === 'table') { kettle.group.position.copy(at(T1.r + 0.62, T1.f, 0.985)); mugs.forEach((m, i) => m.position.copy(at(T1.r + 0.02 + i * 0.2 - 0.1, T1.f - 0.16 + (i % 2) * 0.22, 0.885))); } else { S.kettleSea(); mugs.forEach((m, i) => S.mugSea(i)); } },
     kettleSea() { kettle.group.position.copy(inP(ISLE.r, ISLE.f, WY + 0.25)); }, kettleTable() { kettle.group.position.copy(at(TABLE.r + 0.62, TABLE.f, 0.985)); },

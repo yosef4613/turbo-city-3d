@@ -73,6 +73,7 @@ export default function create() {
     if (api.placeBusy && api.placeBusy(p.x, p.z)) return null; // לוח התחרות: F פותח אותו, לא מטיל (life/rewards.js)
     const c = closest(p.x, p.z);
     if (c && c.dist < SPOT_R && c.spot.water !== 'sea') return c.spot;
+    if (call('boats', 'placeNear')) return null; // על המזח של חנות הסירות, ליד סירה או הדלפק: F שלהם. דגים שם בעמדה המסומנת, או בין הסירות
     return freeSpot(p.x, p.z, p.heading);
   }
   function setNear(s) {

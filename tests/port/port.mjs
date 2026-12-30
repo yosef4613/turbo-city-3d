@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// בדיקת הנמל החי (סבב 2 של גרסה 2): האוניות נוצרות (כל הצי — שמות וסוגים), אוניית המכולות עוגנת והעגורנים פורקים ממנה
-// מכולות, היא יוצאת עם הגוררות ונכנסת שוב, המכלית נכנסת לרציף שלה, הסירות במרינה, ואין שגיאות.
+// בדיקת הנמל החי: האוניות נוצרות (כל הצי — שמות וסוגים), שתי אוניות המכולות מתחלפות ברציף והעגורנים פורקים משתיהן מכולות
+// (הפנקס — snapshot().harbor), הגוררות מלוות, המכלית נכנסת לרציף הדרומי בתורה, הסירות במרינה, ואין שגיאות.
+// לוח התנועה המלא (שעתיים, בלי דפדפן: אף אונייה לא נוגעת באחרת, ביבשה או בגשר) — tests/port/fleet.mjs.
 // צריך dist בנוי (או TC3D_DIST). צילומים: --shots <dir> (מחוץ למאגר כברירת מחדל: <tmp>/tc3d_shots/port).
 // שימוש: node tests/port/port.mjs [--shots <dir>] [--no-shots]
 import fs from 'node:fs';
@@ -32,7 +33,8 @@ const tr = async (page) => { const r = await page.evaluate(() => { const s = win
 // n שניות סימולציה (בצעדים של 10 שנ' — פריים אחד לכל צעד גדול)
 const sim = (page, sec) => page.evaluate((sec) => { const T = window.__TC3D; for (let k = 0; k < Math.ceil(sec / 10); k++) T.step(600); }, sec);
 // (השחקן עובר ליד המצלמה: traffic מחליט "קרוב/רחוק" לפי מצלמת השחקן, לפני שהעקיפה של הבדיקה חלה)
-const cam = (page, c, tp = [1210, 2640]) => page.evaluate(([c, tp]) => { const T = window.__TC3D; try { T.api('player').teleport(tp[0], tp[1], 0); } catch { /* */ } T.api('render').setCameraOverride(c); T.step(2); }, [c, tp]);
+// (על שפת הרציף, לא על נתיב הגוררים x=1208: הם עוצרים לפני השחקן)
+const cam = (page, c, tp = [1198.5, 2640]) => page.evaluate(([c, tp]) => { const T = window.__TC3D; try { T.api('player').teleport(tp[0], tp[1], 0); } catch { /* */ } T.api('render').setCameraOverride(c); T.step(2); }, [c, tp]);
 async function shot(page, name) { if (!SHOTS) return; await page.waitForTimeout(600); await page.screenshot({ path: path.join(SHOTS, name + '.jpg'), type: 'jpeg', quality: 82 }); }
 
 // ---------- יום: הצי, העגורנים, יציאה וכניסה ----------
@@ -42,12 +44,29 @@ async function shot(page, name) { if (!SHOTS) return; await page.waitForTimeout(
   let t = await tr(page);
   const fleet = t.fleet || [];
   console.log('הצי: ' + fleet.map((f) => `${f.name} (${f.kind})`).join(' · '));
-  for (const k of ['container', 'tanker', 'cruise', 'roro', 'trawl', 'fish', 'ferry', 'tug', 'pilot']) ok(fleet.some((f) => f.kind === k), 'יש ' + k);
+  for (const k of ['container', 'feeder', 'bulk', 'tanker', 'roro', 'cruise', 'police', 'fire', 'sloop', 'yacht', 'cruiser', 'mega', 'trawl', 'fish', 'ferry', 'tug', 'pilot']) ok(fleet.some((f) => f.kind === k), 'יש ' + k);
   ok(fleet.filter((f) => f.kind === 'tug').length === 3, '3 גוררות (עוז, איתן, גבור)');
-  ok(fleet.every((f) => f.name), 'לכל אונייה יש שם');
-  const cargo = () => t.fleet.find((f) => f.kind === 'container');
+  ok(fleet.every((f) => f.name || /sloop|cruiser/.test(f.kind)), 'לכל אונייה (חוץ מסירות פרטיות) יש שם');
+  const cargo = () => t.fleet.find((f) => f.kind === 'container'), small = () => t.fleet.find((f) => f.kind === 'feeder');
   ok(cargo().ph === 'dock' && t.port.docked, 'בתחילת המשחק "נשר הים" ברציף');
   ok(Math.abs(cargo().x - 1182) < 6, 'האונייה צמודה לרציף (x≈1182): ' + cargo().x);
+  ok(t.port.ship && t.port.ship.kind === 'container' && t.port.ship.dwell >= 240 && t.port.ship.slots === 12, 'PORT.ship: הגדולה ברציף, 12 מקומות חיים — ' + JSON.stringify(t.port.ship));
+  // המקומות החיים: בקומה העליונה, מול העגורנים (z 2648/2674/2700/2726 ובקטנה 2674/2726), ואין בהם שום מכולה אפויה ברשת
+  const slots = await page.evaluate(() => {
+    const sc = window.__TC3D.api('render').scene(), out = {};
+    for (const [kind, name] of [['container', 'ship:נשר הים'], ['feeder', 'ship:כנף השחר']]) {
+      const o = sc.getObjectByName(name), S = o && o.userData.liveSlots, P = o && o.children[0].geometry.attributes.position;
+      if (!S) { out[kind] = null; continue; }
+      const F = o.userData.farBody.attributes.position, hit = (A) => S.filter((q) => { for (let i = 0; i < A.count; i += 3) { const x = (A.getX(i) + A.getX(i + 1) + A.getX(i + 2)) / 3 - q.x, y = (A.getY(i) + A.getY(i + 1) + A.getY(i + 2)) / 3 - q.y, z = (A.getZ(i) + A.getZ(i + 1) + A.getZ(i + 2)) / 3 - q.z; if (Math.abs(x) < 1.15 && y > 0.15 && y < 2.75 && Math.abs(z) < 5.9) return true; } return false; }).length;
+      const below = S.filter((q) => { for (let i = 0; i < P.count; i += 3) { const y = (P.getY(i) + P.getY(i + 1) + P.getY(i + 2)) / 3 - q.y; if (y < 0.05 && y > -0.12 && Math.abs(P.getX(i) - q.x) < 1.4 && Math.abs(P.getZ(i) - q.z) < 6.3 && P.getY(i) === P.getY(i + 1)) return true; } return false; }).length;
+      out[kind] = { n: S.length, z: [...new Set(S.map((q) => 2700 + q.z))], baked: hit(P), bakedFar: hit(F), below, y: S[0].y };
+    }
+    return out;
+  });
+  ok(slots.container && slots.container.n === 12 && slots.container.z.join() === '2648,2674,2700,2726' && !slots.container.baked && !slots.container.bakedFar && slots.container.below === 12, 'הגדולה: 12 מקומות מול ארבעת העגורנים, ריקים ברשת, ומתחתם מכולה — ' + JSON.stringify(slots.container));
+  ok(slots.feeder && slots.feeder.n === 8 && slots.feeder.z.join() === '2674,2726' && !slots.feeder.baked && !slots.feeder.bakedFar && slots.feeder.below === 8, 'הקטנה: 8 מקומות — ' + JSON.stringify(slots.feeder));
+  const south = t.fleet.filter((f) => /tanker|bulk|roro/.test(f.kind));
+  ok(south.filter((f) => f.ph === 'dock').length === 1 && south.some((f) => f.ph === 'anchor' && f.x < 900), 'ברציף הדרומי אונייה אחת, ואחרת עוגנת בחוץ לפני הגשר: ' + south.map((f) => `${f.name} ${f.ph}`).join(', '));
   // המרינה
   ok(t.marina && t.marina.boats >= 30, 'סירות במרינה: ' + t.marina.boats);
   await cam(page, { x: 805, y: 22, z: 1010, lx: 880, ly: 0, lz: 1110, fov: 55 }, [965, 1110]);
@@ -64,9 +83,11 @@ async function shot(page, name) { if (!SHOTS) return; await page.waitForTimeout(
   await sim(page, 40);
   t = await tr(page);
   ok(t.port.lifts > 0, 'מכולות הורדו מהאונייה לרציף: ' + t.port.lifts);
-  ok(t.trucks && t.trucks.stops >= 1, 'משאיות בנמל, עוצרות מתחת לעגורנים: ' + JSON.stringify(t.trucks));
-  for (let k = 0; k < 8 && !(t.trucks && t.trucks.picked > 0); k++) { await sim(page, 20); t = await tr(page); }
-  ok(t.trucks && t.trucks.picked > 0, 'משאית קיבלה מכולה מהעגורן ויצאה איתה: ' + JSON.stringify(t.trucks));
+  // הפנקס החי של הנמל (systems/port — snapshot().harbor): המכולה שהעגורן הוריד ממשיכה אל הערימה, ומשאיות הכביש פעילות
+  ok(t.harbor && t.harbor.stats.sts > 0, 'הפנקס סופר את המכולות שהורדו: ' + JSON.stringify(t.harbor && t.harbor.stats));
+  for (let k = 0; k < 9 && !(t.harbor.stats.stackIn > 0); k++) { await sim(page, 20); t = await tr(page); }
+  ok(t.harbor.stats.stackIn > 0, 'מכולה מהאונייה הגיעה לערימה: ' + JSON.stringify(t.harbor.stats));
+  ok(t.harbor.tractors.length >= 2 && t.harbor.road && t.harbor.road.length >= 3, `גוררי רציף ומשאיות כביש פעילים: ${t.harbor.tractors.length}, ${t.harbor.road && t.harbor.road.length}`);
   await cam(page, { x: 1235, y: 22, z: 2610, lx: 1205, ly: 4, lz: 2690, fov: 55 });
   await sim(page, 4);
   await shot(page, 'port_trucks');
@@ -86,12 +107,23 @@ async function shot(page, name) { if (!SHOTS) return; await page.waitForTimeout(
   await shot(page, 'port_depart');
   ok(!t.port.docked, 'העגורנים עוצרים כשאין אונייה');
   ok(t.wakes > 0, 'שובל מאחורי אוניות בתנועה: ' + t.wakes);
-  // לחכות שתחזור (ים, 120 שנ' בחוץ, כניסה)
-  let back = false;
-  for (let k = 0; k < 40 && !back; k++) { await sim(page, 60); t = await tr(page); if (cargo().ph === 'dock') back = true; }
-  ok(back, 'האונייה חזרה ועגנה שוב');
-  const tk = t.fleet.find((f) => f.kind === 'tanker');
-  ok(['move', 'dock', 'away'].includes(tk.ph), 'המכלית בתנועה: ' + tk.ph);
+  // הקטנה, שעגנה בחוץ, נכנסת מיד אחריה; ואחר כך הגדולה חוזרת. הרציף ריק לכל היותר ~3 דקות
+  ok(small().ph === 'anchor' || small().ph === 'move', 'הקטנה מחכה במעגן או כבר בדרך פנימה: ' + small().ph);
+  let k2 = 0; for (; k2 < 40 && small().ph !== 'dock'; k2++) { await sim(page, 10); t = await tr(page); }
+  ok(small().ph === 'dock' && Math.abs(small().x - 1182) < 1 && small().z === 2700, `הקטנה ברציף העגורנים: ${small().x}, ${small().z}`);
+  await sim(page, 10); t = await tr(page);
+  ok(t.port.docked && t.port.ship.kind === 'feeder' && t.port.ship.slots === 8, 'PORT.ship מתחלף לקטנה: ' + JSON.stringify(t.port.ship));
+  ok(t.port.emptyMax > 60 && t.port.emptyMax <= 190, 'הרציף היה ריק ' + t.port.emptyMax + ' שנ\'');
+  { const n0 = t.harbor.stats.sts; for (let k = 0; k < 12 && !(t.harbor.stats.sts > n0); k++) { await sim(page, 10); t = await tr(page); } ok(t.harbor.stats.sts > n0, `העגורנים פורקים גם את הקטנה: ${n0} ← ${t.harbor.stats.sts}`); }
+  await cam(page, { x: 1090, y: 34, z: 2620, lx: 1186, ly: 8, lz: 2705, fov: 50 }, [1198.5, 2640]);
+  await shot(page, 'port_feeder');
+  let back = false, tankerIn = false;
+  for (let k = 0; k < 60 && !(back && tankerIn); k++) { await sim(page, 30); t = await tr(page); if (cargo().ph === 'dock') back = true; if (t.fleet.find((f) => f.kind === 'tanker').ph === 'dock') tankerIn = true; }
+  ok(back, 'האונייה הגדולה חזרה ועגנה שוב');
+  ok(tankerIn, 'המכלית נכנסה לרציף הדרומי אחרי שספינת הרכבים פינתה אותו');
+  ok(t.port.emptyMax <= 190, 'רציף העגורנים ריק לכל היותר ~3 דקות: ' + t.port.emptyMax);
+  const pol = t.fleet.find((f) => f.kind === 'police'); await sim(page, 20); t = await tr(page); const pol2 = t.fleet.find((f) => f.kind === 'police');
+  ok(Math.hypot(pol.x - pol2.x, pol.z - pol2.z) > 20, 'ספינת המשטרה מסיירת');
   await page.close();
 }
 // ---------- לילה: אורות ----------

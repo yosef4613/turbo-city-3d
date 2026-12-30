@@ -2,6 +2,7 @@
 // ועובד שמסדר סחורה · 2 — יוקרה: עוד הגדלה, רצפת אבן מבריקה עם פס פליז ושטיח כניסה, תקרה מונמכת עם אור נסתר, נברשות, ויטרינת "הבלעדיים", פינת המתנה ועוד עובד.
 // חל על כל חדר ב-rooms/ בלי לגעת בו: levelDef משנה את המעטפת (והחדר, שבנוי לפי K.W / K.D, מוסיף לבד מדפים), ו-extras מוסיף רהיטים רק במקום פנוי.
 // חדר שרוצה משהו משלו: ‎upgrade(K, o, level)‎ בהגדרת החדר; ‎upgradeDef: {1: {…}, 2: {…}}‎ — צבעים ומידות; ‎extras: false‎ — בלי הכללי; ‎chandelier: false‎ — בלי נברשות (מסתירות שלט).
+import { showcase } from './rooms/shapes_show.js';
 import { S } from './material.js';
 import { shade, mixc } from './geom.js';
 
@@ -90,16 +91,17 @@ export function extras(K, o, level, def) {
   // ---- עמדה חדשה: רמה 1 — שולחן מבצעים; רמה 2 — ויטרינת הבלעדיים, מוארת, עם לוח המוצרים
   const items = (o.items || []).slice().sort((a, b) => b[1] - a[1]).slice(0, 4), ac = level > 1 ? '#14181d' : '#f7efdc', fg = level > 1 ? '#f3d9a0' : '#3a2a1a';
   K.label('up_items', 512, 320, (g, W, Hh) => { g.fillStyle = ac; g.fillRect(0, 0, W, Hh); g.strokeStyle = BR; g.lineWidth = 8; g.strokeRect(9, 9, W - 18, Hh - 18); g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = fg; g.font = '800 46px Rubik,Arial'; g.fillText(level > 1 ? 'רק אצלנו' : 'חדש במדף', W / 2, 48); g.font = '600 34px Rubik,Arial'; items.forEach((it, i) => { g.textAlign = 'right'; g.fillText(it[0], W - 34, 112 + i * 52, 330); g.textAlign = 'left'; g.fillText('₪' + it[1], 34, 112 + i * 52); }); });
+  const show = GEMS.has(def.id) ? null : showcase(def.id, items); // המוצרים שבלוח, בצורות אמיתיות (rooms/shapes_show.js)
   const p = place(K, 1.7, 0.62, def, { near: 3.2 });
   if (p) put(K, p, () => {
     const back = p.side === 'm' ? 0.31 : 0;
     if (level > 1) {
       geo.box(-0.85, 0, back - 0.55, 0.85, 0.86, back, INK, S.gloss); geo.box(-0.87, 0.86, back - 0.57, 0.87, 0.9, back, BR, S.gloss); K.led(-0.8, 0.05, back - 0.56, 0.8, '#ffdfa6', 1);
-      for (let i = 0; i < 4; i++) { const x = -0.6 + i * 0.4; geo.cyl(x, 0.9, back - 0.28, 0.13, 0.05 + (i % 2) * 0.1, '#f2ece0', S.marble, { seg: 12 }); gem(K, x, 0.95 + (i % 2) * 0.1, back - 0.28, i, def); }
+      const n = show ? show.length : 4; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 0.4; geo.cyl(x, 0.9, back - 0.28, 0.13, 0.05 + (i % 2) * 0.1, '#f2ece0', S.marble, { seg: 12 }); const y = 0.95 + (i % 2) * 0.1; if (show) show[i](K, x, y, back - 0.28); else gem(K, x, y, back - 0.28, i, def); }
       K.glass.box(-0.85, 0.9, back - 0.555, 0.85, 1.42, back - 0.545, '#ffffff'); for (const s of [-1, 1]) geo.box(s * 0.85 - 0.012, 0.9, back - 0.56, s * 0.85 + 0.012, 1.44, back - 0.535, BR, S.gloss); geo.box(-0.86, 1.42, back - 0.56, 0.86, 1.45, back, BR, S.gloss); K.led(-0.8, 1.4, back - 0.5, 0.8, '#fff1d0', 1);
-    } else { geo.box(-0.8, 0.72, back - 0.58, 0.8, 0.78, back, '#c99a63', S.wood); geo.box(-0.74, 0, back - 0.52, 0.74, 0.72, back - 0.04, '#e9dcc0', S.wood); K.row(def.goods || KINDS[def.id] || 'parcels', -0.74, 0.74, 0.78, back - 0.46, { sc: 0.85 }); }
+    } else { geo.box(-0.8, 0.72, back - 0.58, 0.8, 0.78, back, '#c99a63', S.wood); geo.box(-0.74, 0, back - 0.52, 0.74, 0.72, back - 0.04, '#e9dcc0', S.wood); if (show) show.forEach((f, i) => f(K, (i - (show.length - 1) / 2) * 0.38, 0.78, back - 0.3)); else K.row(def.goods || KINDS[def.id] || 'parcels', -0.74, 0.74, 0.78, back - 0.46, { sc: 0.85 }); }
     K.sign('up_items', 0, level > 1 ? 1.52 : 1.3, back - (p.side === 'm' ? 0.1 : 0.03), 1.15, 0.72, level > 1 ? 0.95 : 0.7); if (p.side === 'm') { geo.box(-0.6, level > 1 ? 1.45 : 0.78, back - 0.09, 0.6, level > 1 ? 2.26 : 2.04, back - 0.06, INK, S.gloss); K.at(0, back - 0.05, Math.PI, () => K.sign('up_items', 0, level > 1 ? 1.52 : 1.3, 0, 1.15, 0.72, 0.8)); }
-    K.solid(-0.87, back - 0.6, 0.87, back, 1.45); K.light(0, back - 0.8, 1.2, 0.6, warm);
+    K.solid(-0.87, back - 0.6, 0.87, back, 1.45); K.light(0, back - 0.8, 1.2, 0.6, warm); { const a = geo.pt(0, back - 0.3), f = geo.pt(-0.45, back - 1.75); K.show = { x: f[0], z: f[1], ax: a[0], az: a[1], yaw: Math.atan2(a[0] - f[0], f[1] - a[1]), pitch: -0.12, n: show ? show.length : 4 }; } // לצילומים ולבדיקות
   });
   // ---- יוקרה: נברשות ופינת המתנה
   if (level > 1) {
@@ -110,12 +112,13 @@ export function extras(K, o, level, def) {
   spot('stock', D - 3.4, -Math.PI / 2); if (level > 1) spot('chat', 3.6, 0.5);
 }
 const KINDS = { bakery: 'bread', grocery: 'cereal', fish: 'cans', cafe: 'pastry', restaurant: 'jars', icecream: 'candy', cellar: 'wine0', books: 'books1', clothes: 'parcels', tools: 'cans', pharmacy: 'jars', toys: 'candy' };
+const GEMS = new Set(['cellar', 'pharmacy', 'grocery', 'restaurant', 'books', 'phones', 'bakery', 'cafe', 'icecream', 'shoes', 'optics', 'clothes', 'tools', 'fish', 'fishing']); // הצורות שלהם — gem
 /** חפץ תצוגה קטן על כן, לפי סוג החנות */
 function gem(K, x, y, z, i, def) {
   const { geo } = K, c = ['#c79a45', '#b03a3a', '#2f5d8a', '#3f7a45'][i % 4];
   switch (def.id) {
     case 'cellar': case 'pharmacy': case 'grocery': case 'restaurant': geo.cyl(x, y, z, 0.045, 0.2, c, S.gloss, { seg: 9 }); geo.cyl(x, y + 0.2, z, 0.045, 0.06, c, S.gloss, { seg: 9, r2: 0.016 }); geo.cyl(x, y + 0.26, z, 0.018, 0.08, BR, S.gloss, { seg: 7 }); break;
-    case 'books': case 'judaica': geo.box(x - 0.08, y, z - 0.03, x + 0.08, y + 0.24, z + 0.03, c, S.gloss); geo.box(x - 0.055, y + 0.05, z - 0.034, x + 0.055, y + 0.19, z - 0.03, BR, S.gloss); break;
+    case 'books': geo.box(x - 0.08, y, z - 0.03, x + 0.08, y + 0.24, z + 0.03, c, S.gloss); geo.box(x - 0.055, y + 0.05, z - 0.034, x + 0.055, y + 0.19, z - 0.03, BR, S.gloss); break;
     case 'phones': geo.box(x - 0.055, y, z - 0.008, x + 0.055, y + 0.21, z + 0.008, '#0e1116', S.gloss); geo.box(x - 0.048, y + 0.012, z - 0.012, x + 0.048, y + 0.198, z - 0.008, ['#3aa0ff', '#7ad0a0', '#ffb13a', '#c9b3ff'][i], S.glow, { e: 170 }); break;
     case 'bakery': case 'cafe': case 'icecream': geo.cyl(x, y, z, 0.11, 0.07, ['#7a4322', '#f0c0cf', '#f4e2b8', '#8c5a3a'][i], S.gloss, { seg: 12 }); geo.cyl(x, y + 0.07, z, 0.085, 0.06, '#fff4e2', S.gloss, { seg: 12 }); geo.ball(x, y + 0.15, z, 0.03, '#c0302b', S.gloss, { seg: 6 }); break;
     case 'shoes': geo.box(x - 0.045, y, z - 0.13, x + 0.045, y + 0.03, z + 0.13, '#17181b', S.gloss); geo.box(x - 0.043, y + 0.03, z - 0.02, x + 0.043, y + 0.13, z + 0.125, ['#5b3420', '#1b1c20', '#8a5a33', '#2b3a55'][i], S.gloss); geo.box(x - 0.042, y + 0.03, z - 0.125, x + 0.042, y + 0.075, z - 0.02, ['#5b3420', '#1b1c20', '#8a5a33', '#2b3a55'][i], S.gloss); break;

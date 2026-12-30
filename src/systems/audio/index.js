@@ -301,7 +301,7 @@ export default function create() {
     on('mission:completed', () => ui('missionPass', { v: 0.9 }, 5));
     on('mission:failed', () => ui('missionFail', { v: 0.9 }, 5));
     on('story:chapter', (e) => { const c = +e.chapter || 0; if (c > 1 && c < 7) { /* סוף פרק 6 כבר סופר ב-story_complete */ const fresh = shows.chapterDone(c - 1); news('chapter_' + (c - 1), true, fresh ? c - 1 : 0); } ui('level', { v: 0.8 }, 5); });
-    on('story:flag', (e) => { if ((e.name === 'ending' || e.name === 'game_complete' || e.name === 'story_complete') && e.value) { const fresh = shows.chapterDone(6); news('chapter_6', true, fresh ? 6 : 0); } });
+    on('story:flag', (e) => { if (e.name === 'north_call' && e.value) news('chapter_7', true, 0); /* סוף פרק 7 */ if ((e.name === 'ending' || e.name === 'game_complete' || e.name === 'story_complete') && e.value) { const fresh = shows.chapterDone(6); news('chapter_6', true, fresh ? 6 : 0); } });
     // צמיחת המוסך (מכונה 28 — growth:*): מבזק על כל שלב, על תחילת הבנייה, ועל העקיפה של מגה־מוטורס (data/radio/mordechai.json — growth_*)
     on('growth:building', () => news('growth_building', false));
     on('growth:stage', (e) => { const n = +(e && e.stage) || 0; if (n >= 2) news('growth_' + n, true); });
@@ -325,7 +325,7 @@ export default function create() {
     on('ui:choice', () => ui('click', { v: 0.7 }, 4));
     on('traffic:hit', (e) => { if (Number.isFinite(e.x)) sfxAt('crashLight', { v: 0.7 }, e.x, e.z); });
     on('city:prop-broken', (e) => { if (Number.isFinite(e.x)) sfxAt('clank', { v: 0.8 }, e.x, e.z); });
-    on('transit:arrived', (e) => { if (Number.isFinite(e.x)) sfxAt(e.kind === 'train' ? 'trainHorn' : 'airBrake', { v: 0.7 }, e.x, e.z, { ref: 20, max: 250, prio: 2 }); });
+    on('transit:arrived', (e) => { if (Number.isFinite(e.x)) sfxAt(e.type === 'steam' ? 'steamWhistle' : e.kind === 'freight' ? 'dieselHorn' : e.kind === 'train' ? 'trainHorn' : 'airBrake', { v: e.kind === 'train' ? 0.45 : 0.7 }, e.x, e.z, { ref: 20, max: 250, prio: 2 }); });
     on('core:mode', (e) => { mode = e.mode || 'play'; applyMode(); if (radio) radio.setActive(radioLive()); syncSources(); ktNow(); });
     on('core:ready', () => setTimeout(() => { booted = true; syncSources(); }, 0));
     on('audio:voice-start', (e) => {
@@ -597,11 +597,15 @@ export default function create() {
     play(soundId, o = {}) {
       if (!A || A.ac.state !== 'running' || (!ONE[soundId] && !LOOP[soundId])) return null;
       const pos = Number.isFinite(o.x) && Number.isFinite(o.z) ? { x: o.x, y: Number.isFinite(o.y) ? o.y : 1, z: o.z } : null;
-      const v = o.volume != null ? +o.volume : 1, h = 's' + nextHandle++;
-      if (o.loop || !ONE[soundId]) { loops.set(h, { name: soundId, p: { v, on: 1, rate: o.rate }, o: pos ? { pos, ref: 10, max: 140, prio: 3 } : { sub: 'ui', prio: 4 } }); return h; }
-      return A.S.play(soundId, { v, rate: o.rate }, pos ? { pos, ref: 10, max: 140, prio: 3 } : { sub: 'ui', prio: 4 }) ? h : null;
+      const v = o.volume != null ? +o.volume : 1, h = 's' + nextHandle++, at = pos ? { pos, ref: o.ref || 10, max: o.max || 140, prio: o.prio || 3 } : { sub: 'ui', prio: 4 };
+      if (o.loop || !ONE[soundId]) { loops.set(h, { name: soundId, p: { v, on: 1, rate: o.rate, ms: o.ms, d: o.d, mo: o.mo }, o: at }); return h; }
+      return A.S.play(soundId, { v, rate: o.rate, d: o.d }, at) ? h : null;
     },
+    /** לולאה במקום שזז או משתנה (מנופי הנמל): המיקום ו-mo (0..1, כמה המנוע עובד) מתעדכנים במקום, בלי הקצאה */
+    tune(handle, x, y, z, mo) { const L = loops.get(handle); if (!L) return false; if (L.o.pos) { L.o.pos.x = x; L.o.pos.y = y; L.o.pos.z = z; } L.p.mo = mo; return true; },
     stop(handle) { loops.delete(handle); },
+    /** צליל מתמשך שזז (רכבת): מקום, עוצמה ומהירות ms לידית שכבר מתנגנת. false — הידית לא קיימת (צריך play מחדש) */
+    move(handle, o) { const L = loops.get(handle); if (!L) return false; if (L.o.pos && Number.isFinite(o.x)) { L.o.pos.x = o.x; L.o.pos.y = o.y; L.o.pos.z = o.z; } if (o.volume != null) L.p.v = o.volume; if (o.ms != null) L.p.ms = o.ms; return true; },
     /** מקום שקט: רעשי העיר (רכבים, רוח, ציפורים) יורדים ל-k (0..1) ברכות; 1 — חזרה. לא נוגע בשיחות, בממשק וברדיו */
     quiet(k) { quietK = Math.max(0, Math.min(1, Number.isFinite(+k) ? +k : 1)); if (A && mode === 'play') subLevels(); return quietK; },
     /** מוזיקה כלית של מקום בעולם (מופע המזרקות של מגדל הרקיע, r3-skytower): spec של makeSong (המלחין התזמורתי — בלי שירה),

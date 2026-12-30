@@ -82,7 +82,7 @@ function scopeStage(k) {
     W.show(n < 2 ? 0.95 : 0.45, false); W.place(n < 2 ? 0.95 : 0.45); logAction(k.M, k.s, E, 'peek', null); k.dirty();
   }
   function found() {
-    const g = GOAL[n]; n++; foc = 0; idle = 0; k.sound('ding'); mode = 'say'; st.phase = 'look' + n; T.bar(null); k.dirty();
+    const g = GOAL[n]; n++; foc = 0; idle = 0; k.sound('ding'); mode = 'say'; st.phase = 'look' + n; T.topLine(null); k.dirty();
     if (g.id === 'man') { wipe = 1; k.after(4.2, () => { wipe = 0; W.show(0.45, true); }); }
     T.say(g.id, () => {
       if (n < 3) { if (n === 2) { W.place(0.45); W.show(0.45, false); } mode = 'look'; k.dirty(); } else { mode = 'end'; T.fade(true, 400); k.after(0.55, () => { mode = 'done'; }); }
@@ -103,7 +103,7 @@ function scopeStage(k) {
         if (d < 5 && !ax && !ay) { u = lerp(u, q.u, dt * 1.2); v = lerp(v, q.v, dt * 1.2); } // קרוב: העדשה נרגעת עליו לבד
         foc = clamp(foc + (in1 ? dt / 1.5 : -dt), 0, 1);
         if (foc >= 1) found();
-        else T.bar(foc > 0.05 ? 'תחזיק עליו רגע…' : `חצים: הזז את הטלסקופ · ${idle > 9 ? g.tip : `מצאת ${n} מתוך 3`}`);
+        else T.topLine(foc > 0.05 ? 'תחזיק עליו רגע…' : `חצים: הזז את הטלסקופ · ${idle > 9 ? g.tip : `מצאת ${n} מתוך 3`}`);
         if (idle > 40) { u = lerp(u, q.u, dt * 0.35); v = lerp(v, q.v, dt * 0.35); } // תקועים: העדשה נמשכת לשם לאט
       }
       if (mode !== 'end') {

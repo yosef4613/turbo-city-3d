@@ -82,7 +82,7 @@ export function createMenus(U) {
 
   // ===== ההגדרות =====
   const setNav = h('div', { class: 'set-nav' });
-  const setBody = h('div', { class: 'set-body' });
+  const setBody = h('div', { class: 'set-main' });
   const scrSettings = h('div', { class: 'scr' }, h('div', { class: 'set-wrap glass' }, setNav, setBody));
   let setTab = 'sound';
   function buildSettings() {

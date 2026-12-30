@@ -53,7 +53,7 @@ export function tools(k) {
       try { E.api('ui').prompt(text ? { keys, text, sub: sub || '', small: true } : null); } catch { /* */ }
     },
     // פס הוראות למצב קולנוע (שם ההנחיות הרגילות מוסתרות): שורה למעלה, מתחת לפס השחור. null — מוחק
-    bar(text) {
+    topLine(text) {
       if (!text) { if (T._b) { T._b.remove(); T._b = null; } return; }
       if (!T._b) { const e = (T._b = document.createElement('div')); e.style.cssText = 'position:fixed;left:50%;top:13.5%;transform:translateX(-50%);z-index:32;padding:9px 18px;border-radius:12px;background:rgba(10,14,20,.82);border:1px solid rgba(255,220,150,.3);color:#f6f1e2;font:700 17px Rubik,Assistant,Heebo,Arial,sans-serif;direction:rtl;white-space:nowrap'; document.body.appendChild(e); }
       if (T._b.textContent !== text) T._b.textContent = text;
@@ -78,7 +78,7 @@ export function tools(k) {
     // החשכה קצרה, ובאמצע שלה f
     blink(f, ms = 350) { T.fade(true, ms); k.after(ms / 1000 + 0.12, () => { f(); k.after(0.15, () => T.fade(false, ms + 100)); }); },
   };
-  k.onDispose(() => { T.hint([], null); T.bar(null); T.fade(false, 200); });
+  k.onDispose(() => { T.hint([], null); T.topLine(null); T.fade(false, 200); });
   return T;
 }
 // בבדיקות (?test) הבמה הפעילה חשופה ב-window.__st7
