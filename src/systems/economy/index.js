@@ -406,6 +406,7 @@ export default function create() {
     career() {
       let xp = storyXp(done, storyMap); // הסיפור (model.js) + כל העבודות
       for (const s of Object.values(jobs)) xp += s.xp || 0;
+      xp += call('goals', 'xp') || 0; // כל הישג נותן ניסיון לדרגה הכללית (כמו במשחק הקודם), לא לבונוס של עבודה
       const r = rankInfo(xp, cfg.jobs.ranks);
       return { xp: r.xp, rank: r.rank, name: r.name, lo: cfg.jobs.ranks.xp[r.rank - 1] || 0, next: r.next, progress: Math.round(r.progress * 1000) / 1000, max: cfg.jobs.ranks.xp.length };
     },

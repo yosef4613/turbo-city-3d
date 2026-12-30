@@ -1950,6 +1950,7 @@ export function createEngine(ctx, story, acts) {
     // יומן רב־החובל (journal_hint.js): המצב לטלפון, ורמז בקנייה לדף הבא
     journal: () => side.journal(),
     photosDone: () => side.photosDone(),
+    tally: () => side.tally(),
     journalHint: () => side.journalHint(),
     startJob(id) {
       const def = side.defForJob(id);
