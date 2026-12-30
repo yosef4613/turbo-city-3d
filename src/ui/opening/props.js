@@ -4,6 +4,7 @@
 // ביצועים (Intel HD 620): הגאומטריות מוזגו לפי חומר, צבע לקודקוד, אין אורות three — רק Basic/emissive והילות אדיטיביות.
 // אין Math.random: כל "אקראיות" מזרע קבוע.
 import * as THREE from 'three';
+import { AIR, paintHull, paintFin } from '../../shared/turbo_air.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // =====================================================================================
@@ -315,18 +316,9 @@ export const AIRLINER_DIM = {
   length: 38.7, span: 34.8, height: 11.6, fuselageY: 3.6, radius: 1.98, noseZ: -19.2, tailZ: 19.5,
 };
 
-const LIVERY_DEFAULT = {
-  name: 'טורבו אוויר',
-  body: '#F1F1EE', // לבן פנינה
-  belly: '#B4BAC0', // אפור־כסף
-  blue: '#62C8F4',
-  deep: '#2F5873',
-  gold: '#FFE08A',
-  window: '#0F161D',
-};
-
-export function createAirliner({ livery = {} } = {}) {
-  const L = { ...LIVERY_DEFAULT, ...(typeof livery === 'object' && livery ? livery : {}) };
+export function createAirliner() {
+  // הצבעים והציור עצמו: shared/turbo_air.js — אותה עטיפה כמו המטוסים של טורבו אוויר בשדה
+  const L = { body: AIR.body, belly: AIR.belly, deep: AIR.dark, gold: AIR.red, window: '#0F161D' };
   const YC = AIRLINER_DIM.fuselageY, R = AIRLINER_DIM.radius;
   const ZN = AIRLINER_DIM.noseZ, ZNE = -13.0, ZT0 = 7.5, ZTE = 19.0, ZTIP = AIRLINER_DIM.tailZ;
   const fusR = (z) => {
@@ -348,7 +340,7 @@ export function createAirliner({ livery = {} } = {}) {
   // ---------- טקסטורת הצביעה (Canvas 2048×1024): גוף למעלה (שורות 0–640), זנב למטה ----------
   const TW = 2048, TH = 1024, FH = 624, FM = 8, ZA = -19.6, ZB = 19.6;
   const SX = TW / (ZB - ZA), SA = FH / (Math.PI * 2);
-  const FIN = { z0: 11.0, y1: 11.6, S: 52, top: 660 };
+  const FIN = { z0: 8.4, y1: 11.6, S: 52, top: 660, W: 640, R: 700 }; // R — תחילת האזור של צד ימין
   const cv = document.createElement('canvas');
   cv.width = TW; cv.height = TH;
   const g2 = cv.getContext('2d');
@@ -357,37 +349,16 @@ export function createAirliner({ livery = {} } = {}) {
   const fz = (z) => (z - ZA) * SX; // פיקסל x לפי z
   const fa = (a) => FM + a * SA; // פיקסל y לפי זווית (0=למעלה, π/2=ימין, π=בטן, 3π/2=שמאל)
   const aAt = (h, side) => (side > 0 ? Math.acos(Math.max(-1, Math.min(1, h / R))) : Math.PI * 2 - Math.acos(Math.max(-1, Math.min(1, h / R))));
-  // גוף לבן פנינה
-  g2.fillStyle = L.body;
-  g2.fillRect(0, 0, TW, FH + 2 * FM);
-  // בטן אפורה־כסף + קו הפרדה כחול עמוק דק
-  const bellyA = 1.02;
-  g2.fillStyle = L.belly;
-  g2.fillRect(0, fa(Math.PI - bellyA), TW, fa(2 * bellyA));
-  g2.fillStyle = L.deep;
-  g2.fillRect(0, fa(Math.PI - bellyA) - 3, TW, 4);
-  g2.fillRect(0, fa(Math.PI + bellyA) - 1, TW, 4);
-  // "הסוויש" האחורי — כחול עמוק עם כחול בהיר ופס זהב, עולה אל הזנב
-  const swoosh = (zs, w0, w1, color) => {
-    g2.fillStyle = color;
-    for (const side of [1, -1]) {
-      g2.beginPath();
-      const N = 60;
-      for (let i = 0; i <= N; i++) {
-        const z = lerp(zs, ZB, i / N);
-        const w = lerp(w0, w1, smooth(zs, 17.5, z));
-        const a = side > 0 ? w : Math.PI * 2 - w;
-        if (i === 0) g2.moveTo(fz(z), fa(side > 0 ? 0 : Math.PI * 2)); g2.lineTo(fz(z), fa(a));
-      }
-      g2.lineTo(fz(ZB), fa(side > 0 ? 0 : Math.PI * 2));
-      g2.closePath();
-      g2.fill();
-    }
-  };
-  swoosh(4.5, 0.0, 1.95, L.gold);
-  swoosh(5.6, 0.0, 1.85, L.deep);
-  swoosh(8.5, 0.0, 1.35, L.blue);
-  swoosh(11.5, 0.0, 0.8, L.deep);
+  const UN = ZTIP - ZN;
+  paintHull(g2, {
+    X: (u) => fz(ZN + u * UN), Y: (v) => fa((1 - v) * Math.PI * 2),
+    side(k, u, v, draw) { // מבחוץ: בצד ימין האף מימין — הציר הפוך בטקסטורה, ובצד שמאל הגובה הפוך
+      g2.save();
+      g2.translate(fz(ZN + u * UN), fa((1 - v) * Math.PI * 2));
+      if (k) g2.scale(-SX, SA / R); else g2.scale(SX, -SA / R);
+      draw(); g2.restore();
+    },
+  });
   // חלונות הנוסעים, דלתות ויציאות חירום
   const winH = 0.27; // גובה מרכז החלונות מעל ציר הגוף
   const doorZ = [-14.15, 12.7], exitZ = [-1.55, -0.75];
@@ -455,52 +426,16 @@ export function createAirliner({ livery = {} } = {}) {
       g2.fill();
     }
   }
-  // הכתובת "טורבו אוויר" — RTL, קריאה נכונה בשני הצדדים
-  const drawName = (side) => {
-    const z0 = -8.2, h0 = 1.08, a0 = aAt(h0, side);
-    g2.save();
-    if (side > 0) g2.setTransform(-SX, 0, 0, SA / R, fz(z0), fa(a0));
-    else g2.setTransform(SX, 0, 0, -SA / R, fz(z0), fa(a0));
-    g2.direction = 'rtl';
-    g2.textAlign = 'center';
-    g2.textBaseline = 'middle';
-    g2.font = '700 1px Rubik, Heebo, Assistant, "Noto Sans Hebrew", Arial, sans-serif';
-    // הקנבס מצייר בגופן של פיקסל אחד ומוגדל — מקטינים את קנה המידה פי 100 לחדות
-    g2.scale(0.01, 0.01);
-    g2.font = '700 100px Rubik, Heebo, Assistant, "Noto Sans Hebrew", Arial, sans-serif';
-    g2.fillStyle = L.deep;
-    g2.fillText(L.name, 0, 0);
-    // קו זהב מתחת
-    const w = g2.measureText(L.name).width;
-    g2.fillStyle = L.blue;
-    g2.beginPath();
-    g2.moveTo(-w / 2 - 20, 50); g2.quadraticCurveTo(0, 38, w / 2 + 60, 42); g2.lineTo(w / 2 + 60, 52); g2.quadraticCurveTo(0, 50, -w / 2 - 20, 62);
-    g2.closePath();
-    g2.fill();
-    g2.fillStyle = L.gold;
-    g2.beginPath();
-    g2.moveTo(-w / 2 + 10, 66); g2.quadraticCurveTo(0, 54, w / 2 + 60, 56); g2.lineTo(w / 2 + 60, 61); g2.quadraticCurveTo(0, 62, -w / 2 + 10, 72);
-    g2.closePath();
-    g2.fill();
+  // הזנב: שני אזורים, אחד לכל צד (הסמל לא במראה). s, h — לפי הסנפיר עצמו (finSec)
+  const FSW = Math.tan(40 * deg), finY = (h) => lerp(4.7, 11.4, h), finLE = (y) => 11.2 + (y - 4.7) * FSW, finC = (y) => lerp(6.4, 1.95, (y - 4.7) / 6.7);
+  const fpx = (side, z) => (side > 0 ? FIN.R : 0) + (side > 0 ? FIN.W - (z - FIN.z0) * FIN.S : (z - FIN.z0) * FIN.S), fpy = (y) => FIN.top + (FIN.y1 - y) * FIN.S;
+  for (const side of [-1, 1]) {
+    const T = (q, h) => { const y = finY(h); return [fpx(side, finLE(y) + q * finC(y)), fpy(y)]; };
+    const box = [side > 0 ? FIN.R : 0, FIN.top, FIN.W, TH - FIN.top];
+    g2.save(); g2.beginPath(); g2.rect(...box); g2.clip();
+    paintFin(g2, { T, box, at(q, h, draw) { g2.save(); g2.translate(...T(q, h)); g2.scale(FIN.S, FIN.S); draw(); g2.restore(); } });
     g2.restore();
-  };
-  drawName(1); drawName(-1);
-  // אמנות הזנב (מיפוי מישורי z,y → אזור FIN)
-  g2.save();
-  g2.setTransform(FIN.S, 0, 0, -FIN.S, -FIN.z0 * FIN.S, FIN.top + FIN.y1 * FIN.S);
-  g2.fillStyle = L.deep;
-  g2.fillRect(FIN.z0, 4.0, 9, 8);
-  g2.fillStyle = L.blue;
-  g2.beginPath(); g2.moveTo(11.0, 12.0); g2.lineTo(13.6, 12.0); g2.quadraticCurveTo(16.2, 8.0, 20.0, 6.6); g2.lineTo(20.0, 12.0); g2.closePath(); g2.fill();
-  g2.fillStyle = L.gold;
-  g2.beginPath(); g2.moveTo(12.6, 12.0); g2.lineTo(13.6, 12.0); g2.quadraticCurveTo(16.2, 8.0, 20.0, 6.6); g2.lineTo(20.0, 6.1); g2.quadraticCurveTo(15.8, 7.6, 12.6, 12.0); g2.closePath(); g2.fill();
-  g2.beginPath(); g2.moveTo(11.0, 7.4); g2.quadraticCurveTo(15.0, 6.6, 20.0, 4.4); g2.lineTo(20.0, 4.0); g2.quadraticCurveTo(15.0, 6.2, 11.0, 6.95); g2.closePath(); g2.fill();
-  // סמל: עיגול זהב עם "T" לבן מהיר
-  g2.beginPath(); g2.arc(16.1, 8.6, 1.05, 0, Math.PI * 2); g2.fillStyle = L.gold; g2.fill();
-  g2.beginPath(); g2.arc(16.1, 8.6, 0.88, 0, Math.PI * 2); g2.fillStyle = L.deep; g2.fill();
-  g2.fillStyle = '#ffffff';
-  g2.beginPath(); g2.moveTo(15.4, 9.15); g2.lineTo(16.95, 9.15); g2.lineTo(16.8, 8.85); g2.lineTo(16.35, 8.85); g2.lineTo(16.2, 7.95); g2.lineTo(15.9, 7.95); g2.lineTo(16.05, 8.85); g2.lineTo(15.55, 8.85); g2.closePath(); g2.fill();
-  g2.restore();
+  }
   // פינה לבנה טהורה לחלקים בצבע קודקוד
   g2.fillStyle = '#ffffff';
   g2.fillRect(TW - 96, TH - 96, 96, 96);
@@ -509,7 +444,16 @@ export function createAirliner({ livery = {} } = {}) {
   paintTex.anisotropy = 8;
   const UVW = [(TW - 48) / TW, 48 / TH];
   const fusUV = (u, v, p) => [fz(p.z) / TW, 1 - fa(u * Math.PI * 2) / TH];
-  const finUV = (x, y, z) => [((z - FIN.z0) * FIN.S) / TW, 1 - (FIN.top + (FIN.y1 - y) * FIN.S) / TH];
+  // ה-UV של הסנפיר — לכל משולש לפי הצד שלו (הנורמל), כדי שבקו האמצע הטקסטורה לא תימתח בין שני האזורים
+  const finGeo = (piece) => {
+    const g = piece.index ? piece.toNonIndexed() : piece, p = g.attributes.position, uv = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i += 3) {
+      const side = p.getX(i) + p.getX(i + 1) + p.getX(i + 2) >= 0 ? 1 : -1;
+      for (let k = i; k < i + 3; k++) { uv[k * 2] = fpx(side, p.getZ(k)) / TW; uv[k * 2 + 1] = 1 - fpy(p.getY(k)) / TH; }
+    }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    return g;
+  };
 
   // ---------- חומרים ----------
   const paint = new THREE.MeshPhysicalMaterial({
@@ -522,7 +466,7 @@ export function createAirliner({ livery = {} } = {}) {
   const strobeMat = glowMaterial();
 
   const P = new Parts();
-  const white = C(L.body), belly = C(L.belly), deepC = C(L.deep), blueC = C(L.blue), goldC = C(L.gold);
+  const white = C('#E9EBEE'), bodyC = C(L.body), belly = C(L.belly), deepC = C(L.deep), goldC = C(L.gold); // white — הכנפיים
 
   // ---------- גוף ----------
   const zs = [];
@@ -584,7 +528,7 @@ export function createAirliner({ livery = {} } = {}) {
     };
     const pieces = loft(sec, linspace(0, 1, 10), 18, { caps: 'end' });
     for (const piece of pieces) {
-      const g = prep(piece, (x, y, z, o) => o.copy(y > wY(XTIP) + 1.05 ? deepC : white).lerp(goldC, gauss(y - (wY(XTIP) + 0.95), 0.1) * 0.95), { uv: UVW });
+      const g = prep(piece, (x, y, z, o) => o.copy(y > wY(XTIP) + 1.05 ? bodyC : white).lerp(goldC, gauss(y - (wY(XTIP) + 0.95), 0.1) * 0.95), { uv: UVW });
       P.push('paint', g); P.push('paint', mirrorX(g));
     }
   }
@@ -634,18 +578,17 @@ export function createAirliner({ livery = {} } = {}) {
       return { le: new THREE.Vector3(x, 4.2 + x * Math.tan(SD), 13.9 + x * TSW), chord, T: 0.1, cd: CD, nd: ndS, lower: 1 };
     };
     for (const piece of loft(sec, linspace(0, 6.3, 7), 18, { caps: 'end' })) {
-      const g = prep(piece, (x, y, z, o) => o.copy(white).lerp(deepC, smooth(5.95, 6.05, x)), { uv: UVW });
+      const g = prep(piece, (x, y, z, o) => o.copy(bodyC).lerp(deepC, smooth(5.95, 6.05, x)), { uv: UVW });
       P.push('paint', g); P.push('paint', mirrorX(g));
     }
     // זנב אנכי — ממופה לאמנות הזנב
-    const FSW = Math.tan(40 * deg);
     const finSec = (y) => {
       const t = (y - 4.7) / (11.4 - 4.7);
       const le = new THREE.Vector3(0, y, 11.2 + (y - 4.7) * FSW);
       return { le, chord: lerp(6.4, 1.95, t), T: 0.105, cd: CD, nd: new THREE.Vector3(1, 0, 0), lower: 1 };
     };
-    for (const piece of loft(finSec, linspace(4.7, 11.4, 9), 20, { caps: 'end', uvFn: (u, v, p) => finUV(p.x, p.y, p.z) })) {
-      P.add('paint', piece, 0xffffff, {});
+    for (const piece of loft(finSec, linspace(4.7, 11.4, 9), 20, { caps: 'end' })) {
+      P.add('paint', finGeo(piece), 0xffffff, {});
     }
     // סנפיר גב קטן (dorsal) בבסיס הזנב
     const dSec = (s) => {
@@ -653,8 +596,8 @@ export function createAirliner({ livery = {} } = {}) {
       const le = new THREE.Vector3(0, y, lerp(8.6, 12.2, s));
       return { le, chord: lerp(4.4, 1.2, s), T: 0.12, cd: CD, nd: new THREE.Vector3(1, 0, 0), lower: 1 };
     };
-    for (const piece of loft(dSec, linspace(0, 1, 3), 14, { caps: 'end', uvFn: (u, v, p) => finUV(p.x, p.y, p.z) })) {
-      P.add('paint', piece, 0xffffff, {});
+    for (const piece of loft(dSec, linspace(0, 1, 3), 14, { caps: 'end' })) {
+      P.add('paint', finGeo(piece), 0xffffff, {});
     }
   }
 
@@ -848,245 +791,6 @@ export function createAirliner({ livery = {} } = {}) {
     stats,
     dispose() { disposeTree(group); },
   };
-}
-
-// =====================================================================================
-// 2. זאב — המכונאי המבוגר והחביב (~1.72 מ')
-// =====================================================================================
-export function createOldMan() {
-  const COL = {
-    suit: C('#26344C'), suitDark: C('#1B2436'), suitFade: C('#3B4B66'), grease: C('#231F1C'),
-    zip: C('#8E979F'), patch: C('#E7E2D6'), patchRed: C('#B9382F'),
-    skin: C('#C99A78'), skinShade: C('#B5866A'), lip: C('#A9705E'),
-    beard: C('#B0ACA5'), beardDark: C('#8A867F'), brow: C('#9C988F'),
-    cap: C('#8E3B2E'), capDark: C('#6E2B21'), capLogo: C('#FFE08A'),
-    boot: C('#3A2A1F'), sole: C('#17120E'), lace: C('#5B4636'),
-    frame: C('#2B2420'), eye: C('#2A211C'), sclera: C('#D9D3C8'),
-  };
-  const rnd = makeRng(4242);
-  // כתמים בסרבל — כתמי שמן כהים ואזורים דהויים (קבוע)
-  const stains = [];
-  for (let i = 0; i < 26; i++) {
-    stains.push({
-      x: (rnd() - 0.5) * 0.44, y: 0.15 + rnd() * 1.25, z: rnd() < 0.6 ? -0.12 : 0.12,
-      r: 0.025 + rnd() * 0.06, k: 0.35 + rnd() * 0.45, type: rnd() < 0.72 ? 0 : 1,
-    });
-  }
-  const suitColor = (x, y, z, o) => {
-    o.copy(COL.suit);
-    for (const s of stains) {
-      if (Math.sign(z) !== Math.sign(s.z) && Math.abs(z) > 0.03) continue;
-      const d = Math.hypot(x - s.x, y - s.y);
-      const w = gauss(d, s.r) * s.k;
-      if (w > 0.01) o.lerp(s.type ? COL.suitFade : COL.grease, Math.min(0.85, w));
-    }
-    // ברכיים ומרפקים שחוקים
-    o.lerp(COL.suitFade, 0.4 * gauss(y - 0.5, 0.06) * (z < 0 ? 1 : 0.2));
-  };
-
-  const P = new Parts();
-  // ---------- פלג גוף תחתון (מש סטטי) ----------
-  for (const sx of [-1, 1]) {
-    const x = sx * 0.098;
-    // מכנס הסרבל (רחב), שוק וירך
-    P.add('lower', new THREE.CylinderGeometry(0.084, 0.074, 0.42, 14, 7, true), suitColor, { p: [x, 0.33, 0.008], r: [0.03, 0, 0] });
-    P.add('lower', new THREE.CylinderGeometry(0.108, 0.086, 0.46, 14, 7, true), suitColor, { p: [x * 1.02, 0.73, 0.0], r: [-0.02, 0, sx * 0.02] });
-    P.add('lower', new THREE.SphereGeometry(0.085, 12, 6), suitColor, { p: [x, 0.52, 0.0] }); // ברך
-    P.add('lower', new THREE.TorusGeometry(0.076, 0.012, 5, 14), COL.suitDark, { p: [x, 0.13, 0.008], r: [Math.PI / 2, 0, 0] });
-    // מגפי עבודה: גוף, חרטום, סוליה ועקב
-    P.add('lower', new THREE.CylinderGeometry(0.066, 0.07, 0.12, 12), COL.boot, { p: [x, 0.1, 0.012] });
-    P.add('lower', new THREE.CapsuleGeometry(0.056, 0.13, 4, 12), COL.boot, { p: [x, 0.068, -0.04], r: [Math.PI / 2, 0, 0], s: [1.0, 1, 0.8] });
-    P.add('lower', new THREE.BoxGeometry(0.12, 0.022, 0.27), COL.sole, { p: [x, 0.011, -0.035] });
-    P.add('lower', new THREE.BoxGeometry(0.05, 0.008, 0.07), COL.lace, { p: [x, 0.112, -0.085], r: [-0.55, 0, 0] });
-  }
-
-  // ---------- פלג גוף עליון (נושם) ----------
-  // פרופיל (y, רדיוס): מהמפשעה, דרך הכרס, החזה, ועד הכתפיים השמוטות והצוואר
-  const torsoPts = [[0.74, 0.03], [0.77, 0.12], [0.82, 0.172], [0.9, 0.184], [0.98, 0.19], [1.06, 0.196], [1.14, 0.19], [1.22, 0.182], [1.3, 0.186],
-    [1.36, 0.183], [1.41, 0.162], [1.445, 0.118], [1.47, 0.07]].map(([y, r]) => new THREE.Vector2(r, y));
-  const torso = new THREE.LatheGeometry(new THREE.SplineCurve(torsoPts).getPoints(22), 24);
-  {
-    const p = torso.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      let x = p.getX(i), y = p.getY(i), z = p.getZ(i) * 0.64;
-      if (z < 0) z -= 0.04 * gauss(y - 1.04, 0.11) * clamp01(1 - Math.abs(x) / 0.2); // כרס קטנה
-      if (z > 0) z += 0.018 * gauss(y - 1.32, 0.08) + 0.012 * gauss(y - 0.86, 0.06); // גב מעוגל, ישבן
-      x *= 0.92 * (1 + 0.2 * gauss(y - 1.37, 0.05)); // רוחב כתפיים
-      const sh = smooth(0.08, 0.2, Math.abs(x));
-      y -= 0.022 * sh * smooth(1.33, 1.43, y); // כתפיים שמוטות
-      if (y < 0.9) { x *= 1 + 0.1 * smooth(0.88, 0.78, y); z *= 1 - 0.22 * smooth(0.92, 0.78, y); } // ירכיים, מפשעה מאחורי הירכיים
-      p.setXYZ(i, x, y, z);
-    }
-    torso.computeVertexNormals();
-  }
-  const UP = 0.92; // ציר הנשימה
-  const suitU = (x, y, z, o) => suitColor(x, y + UP, z, o);
-  const suitArm = (x, y, z, o) => suitColor(x * 0.5 + 0.21, y + 1.25, z, o);
-  P.add('upper', torso, suitU, { p: [0, -UP, 0] });
-  // חגורת הסרבל, רוכסן, כיס, תג שם, צווארון
-  P.add('upper', new THREE.CylinderGeometry(0.193, 0.191, 0.045, 24, 1, true), COL.suitDark, { p: [0, 0.975 - UP, 0.002], s: [0.93, 1, 0.68] });
-  P.add('upper', new THREE.BoxGeometry(0.01, 0.52, 0.006), COL.zip, { p: [0, 1.18 - UP, -0.139], r: [0.06, 0, 0] });
-  P.add('upper', new THREE.BoxGeometry(0.085, 0.095, 0.008), COL.suitDark, { p: [-0.083, 1.27 - UP, -0.124], r: [0.0, 0.25, 0] });
-  P.add('upper', new THREE.BoxGeometry(0.09, 0.028, 0.012), COL.suitDark, { p: [-0.083, 1.315 - UP, -0.125], r: [0.05, 0.25, 0] });
-  P.add('upper', new THREE.BoxGeometry(0.072, 0.03, 0.006), COL.patch, { p: [0.083, 1.29 - UP, -0.125], r: [0.0, -0.25, 0] });
-  P.add('upper', new THREE.BoxGeometry(0.055, 0.006, 0.007), COL.patchRed, { p: [0.083, 1.292 - UP, -0.129], r: [0.0, -0.25, 0] });
-  // צווארון מקופל
-  for (const sx of [-1, 1]) {
-    P.add('upper', new THREE.BoxGeometry(0.07, 0.01, 0.06), COL.suitFade, { p: [sx * 0.042, 1.455 - UP, -0.052], r: [0.45, sx * -0.55, sx * 0.3] });
-  }
-  P.add('upper', new THREE.TorusGeometry(0.062, 0.013, 5, 16, Math.PI * 1.35), COL.suit, { p: [0, 1.46 - UP, 0.004], r: [Math.PI / 2, 0, Math.PI * 1.825] });
-  // צוואר
-  P.add('upper', new THREE.CylinderGeometry(0.05, 0.057, 0.12, 12), COL.skin, { p: [0, 1.5 - UP, -0.008], r: [0.2, 0, 0] });
-  // ראש (מעט קדימה — יציבה של גיל)
-  const HX = 0, HY = 1.6, HZ = -0.03;
-  const head = new THREE.SphereGeometry(1, 22, 16);
-  {
-    const p = head.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      const jaw = smooth(0.1, -0.8, y);
-      x *= 0.087 * (1 - 0.16 * jaw);
-      z *= 0.1 * (1 - 0.06 * jaw);
-      if (z < 0) z *= 1 - 0.1 * smooth(0.3, 0.9, y); // מצח
-      y *= 0.114;
-      p.setXYZ(i, x, y, z);
-    }
-    head.computeVertexNormals();
-  }
-  P.add('upper', head, (x, y, z, o) => o.copy(COL.skin).lerp(COL.skinShade, 0.3 * smooth(0.02, 0.09, z - HZ)), { p: [HX, HY - UP, HZ] });
-  const hp = (x, y, z) => [HX + x, HY - UP + y, HZ + z];
-  // אף, אוזניים, עיניים, גבות, שפתיים
-  P.add('upper', new THREE.SphereGeometry(1, 8, 6), COL.skin, { p: hp(0, -0.008, -0.097), r: [0.3, 0, 0], s: [0.014, 0.027, 0.019] });
-  P.add('upper', new THREE.SphereGeometry(1, 8, 6), COL.skinShade, { p: hp(0, -0.03, -0.103), s: [0.016, 0.01, 0.012] });
-  for (const sx of [-1, 1]) {
-    P.add('upper', new THREE.SphereGeometry(1, 8, 6), COL.skinShade, { p: hp(sx * 0.086, 0.0, 0.006), s: [0.013, 0.03, 0.02] });
-    P.add('upper', new THREE.SphereGeometry(1, 8, 5), COL.sclera, { p: hp(sx * 0.033, 0.022, -0.087), s: [0.011, 0.006, 0.006] });
-    P.add('upper', new THREE.SphereGeometry(0.0062, 6, 4), COL.eye, { p: hp(sx * 0.033, 0.022, -0.091) });
-    P.add('upper', new THREE.CapsuleGeometry(0.0065, 0.028, 2, 5), COL.brow, { p: hp(sx * 0.035, 0.042, -0.091), r: [0, 0, Math.PI / 2 + sx * 0.15] });
-  }
-  P.add('upper', new THREE.CapsuleGeometry(0.005, 0.024, 2, 5), COL.lip, { p: hp(0, -0.06, -0.096), r: [0, 0, Math.PI / 2] });
-  // זקן קצר ושפם (קליפות כדוריות חלקיות, צמודות לפנים)
-  const shell = (r, phiS, phiL, thS, thL, color, s, off, seg = [18, 8]) => {
-    P.add('upper', new THREE.SphereGeometry(r, seg[0], seg[1], phiS, phiL, thS, thL), color, { p: hp(...off), s });
-  };
-  const beardCol = (x, y, z, o) => o.copy(COL.beardDark).lerp(COL.beard, 0.55 * smooth(0.0, -0.06, z - HZ) + 0.2 * smooth(-0.07, -0.11, y - (HY - UP)));
-  shell(1, Math.PI * 0.97, Math.PI * 1.06, Math.PI * 0.6, Math.PI * 0.3, beardCol, [0.091, 0.117, 0.103], [0, -0.002, 0.0]);
-  P.add('upper', new THREE.TorusGeometry(0.03, 0.0075, 4, 12, Math.PI * 0.8), COL.beardDark, { p: hp(0, -0.071, -0.092), r: [0.12, 0, Math.PI * 0.1], s: [1.05, 1, 0.6] });
-  // שיער אפור קצר בצדדים ומאחור (מתחת לכובע)
-  shell(1, -Math.PI * 0.1, Math.PI * 1.2, Math.PI * 0.3, Math.PI * 0.3, COL.beardDark, [0.091, 0.117, 0.104], [0, 0.0, 0.003], [18, 6]);
-  // משקפיים
-  for (const sx of [-1, 1]) {
-    P.add('upper', new THREE.TorusGeometry(0.019, 0.0026, 4, 14), COL.frame, { p: hp(sx * 0.034, 0.021, -0.101), s: [1.15, 0.85, 1] });
-    P.add('upper', new THREE.BoxGeometry(0.004, 0.004, 0.09), COL.frame, { p: hp(sx * 0.081, 0.024, -0.055), r: [0, sx * -0.08, 0] });
-  }
-  P.add('upper', new THREE.BoxGeometry(0.022, 0.004, 0.004), COL.frame, { p: hp(0, 0.028, -0.103) });
-  // כובע מצחייה: כיפה, כפתור עליון, מצחייה מעוקלת, סמל טורבו
-  const capM = mat(hp(0, 0.071, 0.006), [-0.08, 0, 0]);
-  P.add('upper', new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), (x, y, z, o) => o.copy(COL.cap).lerp(COL.capDark, 0.35 * smooth(0.0, 0.1, z - HZ)),
-    { m: capM.clone().multiply(mat([0, -0.012, 0], [0, 0, 0], [0.092, 0.085, 0.104])) });
-  P.add('upper', new THREE.SphereGeometry(0.008, 6, 4), COL.capDark, { m: capM.clone().multiply(mat([0, 0.073, 0])) });
-  // מצחייה: גזרת גליל שטוחה וסגורה (החלק הפנימי נבלע בראש), נוטה מעט מטה
-  P.add('upper', new THREE.CylinderGeometry(1, 1, 1, 16, 1, false, Math.PI - 1.15, 2.3),
-    (x, y, z, o) => o.copy(COL.cap).lerp(COL.capDark, 0.4),
-    { m: capM.clone().multiply(mat([0, -0.006, -0.008], [-0.08, 0, 0], [0.098, 0.008, 0.16])) });
-  P.add('upper', new THREE.CircleGeometry(0.017, 12), COL.capLogo, { m: capM.clone().multiply(mat([0, 0.022, -0.097], [-0.5, Math.PI, 0])) });
-
-  // ---------- זרועות ----------
-  const SH = { x: 0.178, y: 1.372 };
-  const UA = 0.285, FA = 0.255;
-  const sleeveU = (key, color) => {
-    P.add(key, new THREE.SphereGeometry(0.06, 12, 8), color, { p: [0, -0.005, 0], s: [1, 1.1, 1] });
-    P.add(key, new THREE.CylinderGeometry(0.058, 0.05, UA, 12, 5, true), color, { p: [0, -UA / 2, 0] });
-    P.add(key, new THREE.SphereGeometry(0.05, 10, 6), color, { p: [0, -UA, 0] });
-  };
-  const forearm = (key, color, open) => {
-    P.add(key, new THREE.CylinderGeometry(0.049, 0.043, FA, 12, 5, true), color, { p: [0, -FA / 2, 0] });
-    P.add(key, new THREE.TorusGeometry(0.042, 0.009, 4, 12), COL.suitDark, { p: [0, -FA + 0.015, 0], r: [Math.PI / 2, 0, 0] });
-    P.add(key, new THREE.CylinderGeometry(0.029, 0.032, 0.04, 10), COL.skin, { p: [0, -FA - 0.01, 0] });
-    if (open) {
-      // כף יד פתוחה (לנפנוף) — שטוחה ב-X (כף פונה פנימה כשהיד תלויה)
-      P.add(key, new THREE.SphereGeometry(1, 10, 8), COL.skin, { p: [0, -FA - 0.068, 0], s: [0.021, 0.055, 0.043] });
-      for (let f = 0; f < 4; f++) {
-        P.add(key, new THREE.CapsuleGeometry(0.0085, 0.048, 2, 5), COL.skin, { p: [0, -FA - 0.13, -0.027 + f * 0.018], r: [(f - 1.5) * 0.05, 0, 0] });
-      }
-      P.add(key, new THREE.CapsuleGeometry(0.0095, 0.038, 2, 5), COL.skin, { p: [0.004, -FA - 0.07, -0.047], r: [0.65, 0, 0] });
-    } else {
-      // אגרוף סגור סביב ידית המפתח
-      P.add(key, new THREE.SphereGeometry(1, 10, 8), COL.skin, { p: [0, -FA - 0.062, -0.004], s: [0.038, 0.05, 0.045] });
-      P.add(key, new THREE.CapsuleGeometry(0.011, 0.028, 2, 5), COL.skin, { p: [-0.024, -FA - 0.058, -0.033], r: [0.4, 0, 0.3] });
-    }
-  };
-  sleeveU('armLU', suitArm);
-  forearm('armLF', suitArm, true);
-  // יד ימין: מש אחד, האמה מכופפת מעט קדימה; המפתח השוודי — מש מתכת נפרד
-  sleeveU('armR', suitArm);
-  const elbowM = mat([0, -UA, 0], [0.28, 0, 0]);
-  {
-    forearm('x', suitArm, false);
-    const lst = P.lists.get('x'); P.lists.delete('x');
-    for (const g of lst) { g.applyMatrix4(elbowM); P.push('armR', g); }
-  }
-  // המפתח השוודי (ביד ימין, יורד מהאגרוף)
-  {
-    const W = new Parts();
-    const steel = C('#9EA5AC'), steelDark = C('#5A6168');
-    W.add('w', new THREE.BoxGeometry(0.03, 0.22, 0.011), steel, { p: [0, -0.1, 0] });
-    W.add('w', new THREE.BoxGeometry(0.02, 0.15, 0.013), steelDark, { p: [0, -0.11, 0] });
-    W.add('w', new THREE.CylinderGeometry(0.008, 0.008, 0.016, 8), steelDark, { p: [0, -0.215, 0], r: [Math.PI / 2, 0, 0] });
-    W.add('w', new THREE.CylinderGeometry(0.036, 0.036, 0.016, 14), steel, { p: [0, -0.245, 0], r: [Math.PI / 2, 0, 0] });
-    W.add('w', new THREE.BoxGeometry(0.02, 0.055, 0.016), steel, { p: [-0.025, -0.282, 0] });
-    W.add('w', new THREE.BoxGeometry(0.018, 0.042, 0.014), steel, { p: [0.023, -0.276, 0] });
-    W.add('w', new THREE.CylinderGeometry(0.008, 0.008, 0.02, 8), steelDark, { p: [0, -0.262, 0], r: [0, 0, Math.PI / 2] });
-    const g = W.merge('w');
-    g.applyMatrix4(mat([0, -FA - 0.035, -0.01], [-0.22, 0.6, 0]));
-    g.applyMatrix4(elbowM);
-    P.push('wrench', g);
-  }
-
-  // ---------- הרכבה ----------
-  const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
-  const steelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.9 });
-  const group = new THREE.Group();
-  group.name = 'oldman-zeev';
-  const lower = finishMesh(P.merge('lower'), cloth, { name: 'lower' });
-  const upperG = new THREE.Group();
-  upperG.position.y = UP;
-  const upper = finishMesh(P.merge('upper'), cloth, { name: 'upper' });
-  upperG.add(upper);
-  const shL = new THREE.Group(), shR = new THREE.Group(), elL = new THREE.Group();
-  shL.position.set(-SH.x, SH.y - UP, -0.008);
-  shR.position.set(SH.x, SH.y - UP, -0.008);
-  shL.rotation.order = 'ZXY';
-  elL.position.set(0, -UA, 0);
-  elL.rotation.order = 'ZYX';
-  shL.add(finishMesh(P.merge('armLU'), cloth, { name: 'armL-upper' }), elL);
-  elL.add(finishMesh(P.merge('armLF'), cloth, { name: 'armL-fore' }));
-  shR.add(finishMesh(P.merge('armR'), cloth, { name: 'armR' }), finishMesh(P.merge('wrench'), steelMat, { name: 'wrench' }));
-  upperG.add(shL, shR);
-  group.add(lower, upperG);
-  const stats = countStats(group);
-
-  function update(t = 0, { wave = 0 } = {}) {
-    const w = smooth(0, 1, clamp01(wave));
-    const br = Math.sin(t * 1.55); // נשימה ~15 בדקה
-    upperG.scale.set(1 + 0.006 * br, 1 + 0.004 * br, 1 + 0.009 * br);
-    upperG.rotation.z = 0.012 * Math.sin(t * 0.43);
-    upperG.rotation.x = -0.045 + 0.006 * Math.sin(t * 0.31); // מעט שפוף קדימה
-    shR.position.y = shL.position.y = SH.y - UP + 0.003 * br;
-    // יד ימין תלויה, מעט קדימה, נדנוד קטן
-    shR.rotation.set(0.08 + 0.015 * Math.sin(t * 0.9), 0, 0.1);
-    // יד שמאל: מנוחה → מורמת לצד, אמה למעלה, כף קדימה ומנופפת
-    const rest = { z: -0.1, x: 0.05 };
-    shL.rotation.z = lerp(rest.z, -2.05, w);
-    shL.rotation.x = lerp(rest.x, 0.3, w) + 0.01 * Math.sin(t * 0.8);
-    const sw = Math.sin(t * 8.5);
-    elL.rotation.z = lerp(0, -1.0 + 0.38 * sw, w);
-    elL.rotation.y = lerp(0, -Math.PI / 2, w);
-    elL.rotation.x = lerp(0.18, 0, w);
-  }
-  update(0, {});
-
-  return { group, update, setEnvMap: envSetter([cloth, steelMat]), stats, dispose() { disposeTree(group); } };
 }
 
 // =====================================================================================
@@ -1332,32 +1036,6 @@ export function createRadioBooth() {
   }
   drawSigns(0);
 
-  // ---------- הנוף מבעד לחלון (Canvas) ----------
-  const vcv = document.createElement('canvas');
-  vcv.width = 512; vcv.height = 256;
-  {
-    const vg = vcv.getContext('2d');
-    const gr = vg.createLinearGradient(0, 0, 0, 256);
-    gr.addColorStop(0, '#6E8FC0'); gr.addColorStop(0.45, '#F2B07A'); gr.addColorStop(0.62, '#FFD9A0'); gr.addColorStop(0.63, '#1E8FA6'); gr.addColorStop(1, '#0E5470');
-    vg.fillStyle = gr; vg.fillRect(0, 0, 512, 256);
-    vg.fillStyle = 'rgba(255,244,214,0.9)'; vg.beginPath(); vg.arc(150, 150, 22, 0, Math.PI * 2); vg.fill();
-    const vr = makeRng(99);
-    let x = 0;
-    while (x < 512) {
-      const w = 14 + vr() * 34, h = 20 + vr() * 90 * (x > 260 ? 1.4 : 0.7);
-      vg.fillStyle = vr() < 0.5 ? '#3E4E66' : '#4B5A70';
-      vg.fillRect(x, 162 - h, w, h);
-      vg.fillStyle = 'rgba(255,217,160,0.75)';
-      for (let wy = 162 - h + 6; wy < 156; wy += 9) for (let wx = x + 3; wx < x + w - 4; wx += 7) if (vr() < 0.35) vg.fillRect(wx, wy, 3, 4);
-      x += w + 2;
-    }
-    vg.fillStyle = 'rgba(255,224,160,0.5)';
-    for (let i = 0; i < 40; i++) vg.fillRect(130 + vr() * 50 - (i % 5) * 4, 168 + i * 2, 20 + vr() * 20, 1);
-  }
-  const viewTex = new THREE.CanvasTexture(vcv);
-  viewTex.colorSpace = THREE.SRGBColorSpace;
-  P.add('view', new THREE.PlaneGeometry(5.2, 2.6), 0xffffff, { p: [-0.55, 1.55, WALL_Z + 1.6], r: [0, Math.PI, 0], uv: undefined });
-  // (uv של PlaneGeometry נשמר — prep מחליף רק אם חסר)
   // זכוכית
   P.add('glass', new THREE.PlaneGeometry(1.5, 1.25), C('#9FC3D6'), { p: [-0.55, 1.575, WALL_Z + 0.07], r: [0, Math.PI, 0] });
   // הילה סביב השלט
@@ -1370,7 +1048,6 @@ export function createRadioBooth() {
   const plasticMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 });
   const ledMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const screenMat = new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false });
-  const viewMat = new THREE.MeshBasicMaterial({ map: viewTex, fog: false });
   const glassMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0, depthWrite: false });
   const glowMat = glowMaterial();
 
@@ -1383,7 +1060,6 @@ export function createRadioBooth() {
     plastic: finishMesh(P.merge('plastic'), plasticMat, { name: 'plastic' }),
     led: finishMesh(P.merge('led'), ledMat, { cast: false, receive: false, name: 'leds' }),
     screen: finishMesh(P.merge('screen'), screenMat, { cast: false, receive: false, name: 'screens' }),
-    view: finishMesh(P.merge('view'), viewMat, { cast: false, receive: false, name: 'view' }),
     glass: finishMesh(P.merge('glass'), glassMat, { cast: false, receive: false, name: 'glass' }),
     glow: finishMesh(P.merge('glow'), glowMat, { cast: false, receive: false, name: 'glow' }),
   };
@@ -1421,7 +1097,7 @@ export function createRadioBooth() {
     update,
     setEnvMap: envSetter([shellMat, woodMat, metalMat, plasticMat, glassMat]),
     stats,
-    anchors: { seat: SEAT.clone(), mouth: MIC.clone().add(new THREE.Vector3(0, 0.06, 0.3)), mic: MIC.clone(), camera: new THREE.Vector3(0.0, 1.25, -1.9) },
+    anchors: { seat: SEAT.clone(), sitY: 0, mouth: MIC.clone().add(new THREE.Vector3(0, 0.06, 0.3)), mic: MIC.clone(), camera: new THREE.Vector3(0.0, 1.25, -1.9) },
     dispose() { disposeTree(group); },
   };
 }

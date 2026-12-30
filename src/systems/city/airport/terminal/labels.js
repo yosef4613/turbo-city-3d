@@ -6,6 +6,7 @@ import { createPatcher } from '../tex_patch.js';
 import { FONT, drawBrand } from '../../brands.js';
 import { logoOf } from '../signs.js';
 import { BRANDS } from '../../../../../quarry/brands/meta.js';
+import { AIR, AIR_NAME, AIRCO, isOurs, airLogoBox } from '../../../../shared/turbo_air.js';
 import { AIRLINES, SHOPS, FOOD, CAFE, HOTEL, STATUS, boardRows, hhmm, statusOf } from './plan.js';
 import { textureSteps } from '../../../../core/interior_loader.js';
 
@@ -30,6 +31,7 @@ const bname = (id) => (BRANDS[id] && BRANDS[id].name) || id;
 const bcol = (id) => (BRANDS[id] && BRANDS[id].colors) || {};
 export function logoBox(g, id, x, y, w, h, pad = 6, bg = '#ffffff') {
   g.save(); rr(g, x, y, w, h, Math.min(12, h * 0.12)); g.fillStyle = bg; g.fill(); g.clip();
+  if (isOurs(id)) { airLogoBox(g, x, y, w, h); g.restore(); return true; }
   const c = logoOf(id);
   let ok = false;
   if (c) {
@@ -98,7 +100,7 @@ function cellList() {
   add('ad-w', 690, 256, (g, x, y, w, h) => adPanel(g, x, y, w, h, 'aurelia', 'טסים רחוק — מרגישים בבית'));
   add('ad-e', 690, 256, (g, x, y, w, h) => adPanel(g, x, y, w, h, 'apt-dutyfree', 'הקניות הכי טובות מחכות אחרי הבידוק'));
   for (const id of Object.keys(AIRLINES)) add('ck-' + id, 820, 130, (g, x, y, w, h) => {
-    const a = AIRLINES[id], c = bcol(id);
+    const ours = isOurs(id), a = ours ? { name: AIR_NAME, code: AIRCO.code, color: AIR.dark } : AIRLINES[id], c = ours ? { deep: AIR.dark, accent: AIR.body } : bcol(id);
     g.fillStyle = c.deep || a.color; g.fillRect(x, y, w, h);
     g.fillStyle = c.accent || '#ffffff'; g.fillRect(x, y + h - 10, w, 6);
     logoBox(g, id, x + w - 14 - 250, y + 12, 250, h - 30, 6);
@@ -163,7 +165,7 @@ export function* labelSteps(P) {
   const g = cv.getContext('2d', { willReadFrequently: true }); // בזיכרון הרגיל: ההעלאה ברצועות לא מחכה לכרטיס
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  function countLogos() { let n = 0; for (const id of Object.keys(AIRLINES).concat(SHOPS.map((s) => s.id), [HOTEL.id, 'airport-taxi'])) if (logoOf(id)) n++; return n; }
+  function countLogos() { let n = 0; for (const id of Object.keys(AIRLINES).concat(SHOPS.map((s) => s.id), [HOTEL.id, 'airport-taxi'])) if (logoOf(id)) n++; return n + (AIRCO.own ? 1000 : 0); }
   const drawOne = (c) => { g.save(); g.beginPath(); g.rect(...c.rect); g.clip(); c.draw(g, ...c.rect); g.restore(); };
   let seen = countLogos(); // לפני הציור: לוגו שנטען באמצע — ייצבע ב-refreshSteps
   g.fillStyle = '#1b1e21'; g.fillRect(0, 0, W, H);

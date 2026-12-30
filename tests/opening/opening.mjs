@@ -77,7 +77,7 @@ try {
     await page.evaluate(() => window.__TC3D.emit('opening:film', { slot: 'slot1' }));
     ok('הסרט: מתחיל במצב קטע מצולם', await waitStatus(page, 's.film.playing && s.mode === "cutscene"'));
     const st = await status(page);
-    ok('הסרט: 8–10 שוטים, 60–80 שנ׳', st.film.shots >= 8 && st.film.shots <= 10 && st.film.total >= 60 && st.film.total <= 80, `${st.film.shots} שוטים, ${st.film.total} שנ׳`);
+    ok('הסרט: 10–15 שוטים, 60–80 שנ׳', st.film.shots >= 10 && st.film.shots <= 15 && st.film.total >= 60 && st.film.total <= 80, `${st.film.shots} שוטים, ${st.film.total} שנ׳`);
     const vo = await page.waitForFunction(() => window.__TC3D.events(300).some((e) => e.type === 'audio:voice-start' && /^radio\./.test(e.payload.lineId || '')), null, { timeout: 90000, polling: 500 }).then(() => true, () => false);
     const vl = await page.evaluate(() => (window.__TC3D.events(300).find((e) => e.type === 'audio:voice-start') || {}).payload);
     ok('הסרט: מרדכי ברדיו (שורה מוקלטת, lineId)', vo, vl ? `${vl.lineId} · ${vl.text}` : '');
@@ -87,7 +87,7 @@ try {
       await page.waitForTimeout(i === st.film.shots - 1 ? 300 : 1200);
       const s = await status(page);
       seen.push(s.film.shot);
-      if (i === 3 || i === 7) await shot(page, 'film_' + s.film.shot);
+      if (i === 3 || i === 10) await shot(page, 'film_' + s.film.shot);
     }
     ok('הסרט: עובר על כל השוטים', new Set(seen).size === st.film.shots, seen.join(','));
     const ended = await page.waitForFunction(() => window.__TC3D.events(300).some((x) => x.type === 'opening:status' && x.payload.reason === 'film-end'), null, { timeout: 180000, polling: 500 }).then(() => true, () => false);

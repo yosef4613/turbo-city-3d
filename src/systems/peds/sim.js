@@ -6,6 +6,7 @@
 //  · חסימה של יותר מ-1.1 שנ' — עוקפים. בגשם 3 מכל 4 עם מטרייה, והשאר ממהרים (×1.45 במקור; כאן ×1.3).
 //  · בתחנת אוטובוס: ספסל של 4, השאר עומדים מול הכביש.
 // חדש ב-3D: מתחמקים מרכב (קפיצה הצידה), מסתכלים כשצופרים, ואם בכל זאת נפגעים — נופלים וקמים (בלי פגיעה גרפית).
+import { VIEW } from '../../shared/view_focus.js';
 import * as THREE from 'three';
 import { buildPedGraph, sampleLane, hyp, COMMERCIAL } from './graph.js';
 import { makePedMeshes, F, STYLE } from './mesh.js';
@@ -245,6 +246,7 @@ export function createPedSim(ctx) {
     return false;
   }
   function playerPos() {
+    if (VIEW.on) { _pp.x = VIEW.x; _pp.z = VIEW.z; _pp.y = 0; _pp.heading = VIEW.h; _pp.speed = 0; return _pp; } // סרט הפתיחה
     const P = api('player');
     if (P && P.positionInto && P.positionInto(_pp)) return _pp;
     const p = P && P.position ? P.position() : null;
@@ -571,7 +573,7 @@ export function createPedSim(ctx) {
     }
     // השחקן
     const P = api('player');
-    if (!P || !P.mode || P.mode() !== 'foot') { plX = null; return; }
+    if (VIEW.on || !P || !P.mode || P.mode() !== 'foot') { plX = null; return; }
     const pp = playerPos();
     if (!zgrid.size) for (const X of graph.crossings) { const k = Math.floor(X.x / 40) * 100003 + Math.floor(X.z / 40); let l = zgrid.get(k); if (!l) zgrid.set(k, (l = [])); l.push(X); }
     let best = null, bu = 0;
@@ -952,7 +954,7 @@ export function createPedSim(ctx) {
     return true;
   }
   function avoidStanding() {
-    const P = api('player'), foot = P && P.mode && P.mode() === 'foot' ? playerPos() : null;
+    const P = api('player'), foot = P && !VIEW.on && P.mode && P.mode() === 'foot' ? playerPos() : null;
     for (let i = 0; i < agents.length; i++) {
       const a = agents[i];
       if (a.st !== ST.WALK || !a.lane) { a.offT = NaN; continue; }

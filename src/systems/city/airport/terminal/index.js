@@ -11,6 +11,7 @@
 // מצייר רק את המפלס של השחקן (ואת שניהם ליד הבארות). המזוודות מעגלות המטען של שירותי הקרקע: האירוע 'airport:bags' {gate, n}.
 import { farSleep } from '../../../../shared/far_sleep.js';
 import * as THREE from 'three';
+import { AIR_NAME, AIRCO, isOurs } from '../../../../shared/turbo_air.js';
 import { makePlan, schedule, liveFlights, hhmm, SHOPS, FOOD, CAFE, HOTEL, LOUNGE, AIRLINES, ZSEC, statusOf, STATUS, SLEEP, sleepPrice, EAT_SIT, TAXI_BASE } from './plan.js';
 import { createWalker, LOWER_Y } from './walker.js';
 import { showOverlay } from '../../../../core/interior_overlay.js';
@@ -382,6 +383,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     if (free) { T.walker.place(free.x, free.z, free.yaw); T.walker.sit(true); }
   };
 
+  const airlineOf = (id) => (isOurs(id) ? { ...AIRLINES[id], name: AIR_NAME, code: AIRCO.code } : AIRLINES[id]);
   function makeActions() {
     const AC = [];
     const add = (id, x, z, r, text, menuFn, keys = ['F'], lv = 0) => AC.push({ id, x, z, r, text, menu: menuFn, keys, lv });
@@ -399,7 +401,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
       return null;
     });
     for (const ck of P.checkin) {
-      const a = AIRLINES[ck.airline];
+      const a = airlineOf(ck.airline);
       add('ck-' + ck.airline, ck.x, 17.6, 5.5, `צ'ק-אין ${a.name}`, () => ({
         title: `${a.name} (${a.code}) · צ'ק-אין`, opts: [
           { label: 'לבדוק את הטיסה הבאה', run: () => toast(`${a.name}: ` + flightLine(nextOf((f) => f.airline === ck.airline)), 'plane', 5200) },
@@ -438,7 +440,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     for (const g of P.gates) {
       const rx = g.rot ? g.rot.x : g.x - 12, dx = rx + 3.6;
       add('gate-' + g.gate, dx, 48.4, 2.8, `שער ${g.gate} — דלפק`, () => ({
-        title: `שער ${g.gate} · ${AIRLINES[g.airline] ? AIRLINES[g.airline].name : ''}`, opts: [
+        title: `שער ${g.gate} · ${(airlineOf(g.airline) || { name: '' }).name}`, opts: [
           { label: `לבדוק את הטיסה משער ${g.gate}`, run: () => toast(`שער ${g.gate}: ` + flightLine(T.board.nextFor(g.gate, nowMin()) && T.board.nextFor(g.gate, nowMin()).f), 'plane', 5200) },
           { label: 'לשבת ולחכות לטיסה (חצי שעה)', run: () => { sitAtGate(g.gate); skip(30, 'חצי שעה ליד החלון — המטוסים בחוץ'); } },
         ],

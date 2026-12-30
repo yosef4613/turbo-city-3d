@@ -117,7 +117,7 @@ async function boot() {
   // marks — תמיד במשחק (הקופסה השחורה), וב-?test&budget: מקטעי זמן בתוך מערכות (שם → מ"ש מצטבר; כלי הנסיעה מאפס בכל פריים) — כדי לדעת מה בתוך
   // המערכת גרם לקפיצה. מערכות: `const M = ctx.engine.marks; if (M) M.add('city.x', ms)` (מחוץ למצב המדידה — null).
   // הערכים במערך קבוע (בלי הקצאות — אחרת המדידה עצמה מנפחת את איסוף הזבל)
-  const engine = { paused: false, save: null, ready: false, idle, drawMs: 0, busyMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: !SYNC || REALIDLE ? createMarks() : null, blackbox: null };
+  const engine = { paused: false, film: false, save: null, ready: false, idle, drawMs: 0, busyMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: !SYNC || REALIDLE ? createMarks() : null, blackbox: null };
 
   const makeCtx = (entry, { api, status }) => {
     // הביטול — גם מהרשימה של המערכת, אחרת מאזין זמני (כל שלב של משימה, כל כניסה למבנה) נשאר שם לנצח עם כל מה שהוא מחזיק
@@ -221,8 +221,8 @@ async function boot() {
       // והעולם עומד מאחוריו (כמו בהשהיה): רק מערכות שתמיד רצות — שמע, ממשק
       const cov = engine.covered && !ctxSync;
       if (cov && clock.catchUp) return;
-      if (!engine.paused && !cov) clock.advance(dt);
-      systems.update(dt, engine.paused, cov);
+      if ((!engine.paused || engine.film) && !cov) clock.advance(dt);
+      systems.update(dt, engine.paused, cov, engine.film);
       input.endStep();
     },
     frame(alpha, real) {

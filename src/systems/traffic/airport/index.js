@@ -4,6 +4,7 @@
 // ומחזירה transit עם אותו api — counts().planes הוא עכשיו מערך [{id,x,y,z,vx,vy,vz,phase}] (ל-audio), ו-snapshot().airport.
 import * as THREE from 'three';
 import { airportLayout } from './layout.js';
+import { AIRCO } from '../../../shared/turbo_air.js';
 import { createFleet } from './fleet.js';
 import { createOps } from './ops.js';
 import { loadRows } from './fleet_rows.js';
@@ -57,7 +58,7 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
   const camPos = () => { const c = ctx.api('render').camera(); return c ? c.position : null; };
   // r5-econ: אחרי הקנייה של "טורבו אוויר" (co_air) — המטוסים של קונפטי (שער 5 והחניות המרוחקות) הם המטוסים של טורבו.
   // מחליפים את הציור רק כשאף אחד מהם לא נראה במצלמה (או מיד אחרי טעינה)
-  const HOME = 'confetti:0';
+  const HOME = AIRCO.id + ':0';
   let branded = false, brandT = 0;
   function brandCheck(dt) {
     if (!co || co.has.co_air === branded || (brandT += dt) < 0.5) return;
@@ -67,6 +68,8 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
     if (!co.fresh() && fleet.seen(HOME, cam)) return;
     if (fleet.brand(HOME, co.has.co_air)) ops.setHome(HOME.split(':')[0], co.has.co_air);
     branded = co.has.co_air;
+    AIRCO.own = branded;
+    ctx.emit('airport:brand', { airline: AIRCO.id, on: branded }); // השלט של השער והדלפק (city/airport)
   }
   let simT = 0, fgRef = null;
   const F = layout.field;

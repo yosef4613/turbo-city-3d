@@ -27,12 +27,13 @@ for (const q of arg('q', 'low').split(',')) {
   await page.waitForTimeout(2500);
   for (const i of shots) {
     const S = film.shots[i], at = arg('at', '') ? arg('at').split(',').map(Number) : [0.15, S.dur / 2, S.dur - 0.3];
+    const cum = film.shots.slice(0, i).reduce((a, s) => a + s.dur, 0); // הזמן של השוט בסרט: --sync — מריצים את העולם עד אליו (רכבות, אוניות)
     for (const t of at) {
-      const p = await page.evaluate(([i, t, warm]) => {
+      const p = await page.evaluate(([i, t, warm, cum]) => {
         const T = window.__TC3D, go = () => T.emit('opening:pose', { i, t });
-        go(); T.step(warm); go(); for (let k = 0; k < 3; k++) T.step(1); go(); T.step(0);
+        go(); T.step(Math.max(warm, Math.round((cum - T.state().t) * 60))); go(); for (let k = 0; k < 3; k++) T.step(1); go(); T.step(0);
         return T.events(20).reverse().find((e) => e.type === 'opening:posed').payload.plane;
-      }, [i, t, t === at[0] ? 90 : 10]);
+      }, [i, t, t === at[0] ? 90 : 10, process.argv.includes('--sync') ? cum + t : 0]);
       await page.waitForTimeout(500);
       await page.evaluate(() => window.__TC3D.render());
       const f = `${OUT}/${q}_${i}_${S.id}_${String(t.toFixed(1)).replace('.', '_')}.jpg`;

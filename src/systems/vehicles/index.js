@@ -604,6 +604,17 @@ export default function create() {
       if (v.sleep && (c.throttle > 0 || Math.abs(c.steer || 0) > 0 || c.boost || c.reverse)) wake(v);
     },
     setDriver,
+    // סרט הפתיחה: הרכב זז על מסלול של הסרט — בלי פיזיקה (ישן), הגוף צמוד לכביש והגלגלים מסתובבים. pose: {x, z, heading, speed}, dt
+    ride(id, pose, dt = 0) {
+      const v = list.get(id);
+      if (!v || !Number.isFinite(pose.x + pose.z + pose.heading)) return false;
+      groundFor(pose.x, pose.z);
+      place(v, pose, ground);
+      v.heading = pose.heading; v.speed = pose.speed || 0; v.air = false; v.still = 0; v.sleep = true;
+      for (const w of v.wheels) w.spin += (v.speed / Math.max(0.2, w.r || v.info.wr || 0.35)) * dt;
+      if (v.vis) applyFrame(v, 1);
+      return true;
+    },
     teleport(id, pose) {
       const v = list.get(id);
       if (!v || !pose) return;
