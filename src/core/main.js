@@ -250,6 +250,7 @@ async function boot() {
   loading.set(P3, 'כמעט מוכן…');
   const tSettle = performance.now();
   const settle = TEST && !REALIDLE ? { frames: 0 } : await settleFrames(loop, idle, systems, (p) => loading.set(P3 + p * (1 - P3)));
+  if (!ctxSync) { const re = systems.entries.get('render'); if (re && re.impl && re.impl.warmRest) re.impl.warmRest(); }
   const settleMs = performance.now() - tSettle;
   // loadMs — מתחילת טעינת הדף עד שאפשר לנהוג
   const timings = { loadMs: performance.now(), prewarm: prewarm.render || null, dataMs, prewarmMs, settleMs, settleFrames: settle.frames };

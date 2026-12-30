@@ -633,6 +633,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     driving: false,
     build, scan, scanLive, update, updateFrustums, dispose,
     setPcf4,
+    depthTarget() { if (!depthOnly) return null; const rt = depthMap(renderer, 4, 'tc-shadow-warm'); writeColor(renderer, rt, false); return rt; }, // מאגר קטן כמו מפת הצל (precompile.js · warmDepth)
     setColor(on) { if (csm && depthOnly) for (const l of csm.lights) if (l.shadow.map) writeColor(renderer, l.shadow.map, on); }, // ‏?gpuprobe
     setEnabled(on) { enabled = !!on; if (csm) for (const l of csm.lights) l.castShadow = enabled; },
     get csm() { return csm; },

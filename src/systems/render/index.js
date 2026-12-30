@@ -113,6 +113,14 @@ export function estimateGpu({ px, msaa = 0, sorted = true, postPasses = 1, bloom
   return { px, od, postPx: Math.round(postPx), shadowPx, fillMs: r1(fill), postMs: r1(post), shadowMs: r1(shadow), geoMs: r1(geo), estMs: r1(fill + post + shadow + geo) };
 }
 
+// (r7-fast) משתנה flat מקבל את הערך של הקודקוד האחרון במשולש, ול-D3D11 אין את זה: הדפדפן מריץ שם שיידר גאומטריה על כל משולש של החומר
+// (הולכי רגל, חנויות, הבית), ומהדר אותו בציור הראשון. עם הקודקוד הראשון אין בו צורך. אצלנו הערך זהה בכל קודקודי המשולש. ‏?prov=0 — כמו קודם
+function provoke(gl) {
+  if (/[?&]prov=0\b/.test(location.search)) return;
+  const e = gl.getExtension('WEBGL_provoking_vertex');
+  if (e) e.provokingVertexWEBGL(e.FIRST_VERTEX_CONVENTION_WEBGL);
+}
+
 export default function createRender() {
   let ctx = null;
   let renderer = null, scene = null, camera = null;
@@ -849,6 +857,7 @@ export default function createRender() {
   async function onRestored() {
     if (keep && keep.pending && !(await keep.restore())) { ctx.warn('הגאומטריה לא חזרה — טוענים מחדש'); try { ctx.api('core').save('auto'); } catch { /* */ } location.reload(); return; }
     lost = false;
+    provoke(renderer.getContext());
     restoredCount++;
     clearTimeout(lostTimer);
     hideOverlay();
@@ -1053,6 +1062,7 @@ export default function createRender() {
         // three שואל את הכרטיס על אלה בהעלאה הראשונה — באמצע ההידור, והחוט הראשי מחכה לו. כאן: ערכי ברירת המחדל נכנסים לזיכרון של three מראש
         for (const k of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_IMAGE_HEIGHT, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS, gl.UNPACK_SKIP_IMAGES]) renderer.state.pixelStorei(k, 0);
         renderer.capabilities.getMaxAnisotropy();
+        provoke(gl);
         const info = gl.getExtension('WEBGL_debug_renderer_info');
         const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
         // ?rsoft=0 — לבדיקות: GPU בתוכנה כאילו הוא כרטיס אמיתי (המסלול של המשחק האמיתי — האוטומטית, גודל הקנבס)
@@ -1340,6 +1350,8 @@ export default function createRender() {
       return res;
       } finally { warming = false; }
     },
+    // אחרי הפריימים הראשונים שמאחורי מסך הטעינה: תוכניות שנוצרו רק בהם ועוד לא צוירו (core/main.js)
+    warmRest() { if (!renderer || lost || (ctx.sync ?? ctx.test)) return 0; try { return warmDraw({ renderer, scene, camera, post }); } catch (e) { ctx.warn('ציור ראשון (השאר) — ' + (e && e.message)); return 0; } },
     save: () => wx.save(),
     load(s) { if (s) { const prev = wx.S.kind; wx.load(s); if (wx.S.kind !== prev) ctx.emit('weather:changed', { kind: wx.S.kind, prev }); } },
     snapshot: () => ({
