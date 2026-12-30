@@ -666,6 +666,9 @@ const alley_chase = {
   target(M, s, st, E) {
     return st.phase === 'mini_spy' && !st.at ? { x: MARKET.x, z: MARKET.z, radius: 40, label: 'השוק' } : null;
   },
+  // מי שעומד או איבד אותו: איפה האפור עכשיו (אין עמוד אור, והוא מחכה מעבר לפינה)
+  guideAt(M, s, st) { return st.phase === 'mini_flee' && st.rail && !st.spin ? { x: st.rail.st.x, z: st.rail.st.z, label: 'הרכב האפור', far: true } : null; },
+  help(M, s, st) { return st.phase === 'mini_flee' ? 'סע אחרי הרכב האפור. מעליו חץ צהוב' : ''; },
   objective(M, s, st) {
     if (st.phase === 'mini_spy') return st.hint && !st.peek ? `תציץ אחורה — החזק ${KEY('lookBack')}` : 'סע לשוק בעיר העתיקה';
     if (st.phase === 'mini_flee') return 'רדוף אחרי הרכב האפור';

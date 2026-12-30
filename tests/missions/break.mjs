@@ -275,6 +275,12 @@ const CASES = {
     P.teleport(927, 1185, 0); await B.run(0.5, 5); out.push(['על המזח: מחפשים את העמוד', M.active().phase === 'mini_posts' && !/במים/.test(M.active().objective), M.active().objective]);
     return out;
   }),
+  // (r8-walk-b) m13, המרדף: מי שעומד 9 דקות ראה רק "רדוף אחרי הרכב האפור", בלי לאן. עכשיו רמז עם כיוון וחץ
+  chase_hint: async (h) => h.ev(async () => {
+    const { M, T } = B, out = (B.rows = []); await B.clean(); await B.begin('m13', 0); await B.until({ step: 'm13.s1', phase: 'mini_flee' }); out.push(['במרדף', (M.active() || {}).phase === 'mini_flee', (M.active() || {}).phase]);
+    let txt = ''; const ok = await B.waitFor(() => { const g = M.guide(); txt = (g.hint || g.where || '') + ' ' + document.querySelector('.tcui').textContent.match(/סע אחרי הרכב האפור[^F]{0,60}|$/)[0]; return /סע אחרי הרכב האפור/.test(txt); }, 150, 60);
+    const q = M.guide().point; out.push(['עומדים: רמז על המסך', ok, txt.slice(0, 90)], ['והכיוון אל האפור', !!q && q.label === 'הרכב האפור']); return out;
+  }),
 };
 if (argv.includes('--list')) { console.log(Object.keys(CASES).join('\n')); process.exit(0); }
 const only = opt('only').split(',').filter(Boolean), names = Object.keys(CASES).filter((k) => !only.length || only.includes(k));
