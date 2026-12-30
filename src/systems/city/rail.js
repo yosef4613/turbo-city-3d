@@ -594,6 +594,10 @@ export function buildRailV2(world, env) {
         const ox = -uz * 2.0 * sg, oz = ux * 2.0 * sg;
         g.box(cx + ox, yf, cz + oz, L, 0.1, 2.75, ang, C.glass, parG);
       }
+      { // הדלת שבקצה: משקוף מואר, ושתי כנפיים כהות פתוחות לצדדים
+        const x = bx - ux * 0.35, z = bz - uz * 0.35, W2 = (o, y, w, d, h, c, pp) => g.box(x - uz * o, yf + y, z + ux * o, w, d, h, ang + Math.PI / 2, c, pp, { bottom: true });
+        W2(0, 2.35, 3.9, 0.3, 0.4, C.warm, parM); W2(0, 2.27, 3.2, 0.2, 0.08, C.lamp, parL); W2(0, 0, 3.0, 0.06, 2.3, mixCol(C.glass, [0, 0, 0], 0.6), parG); for (const e of [-1, 1]) W2(e * 1.75, 0, 0.5, 0.3, 2.4, C.tower, par);
+      }
       for (const [px, pz] of st.link.piers || []) {
         const gy = gAt(px, pz);
         g.cyl(px, gy, pz, 0.45, 0.45, yf - 0.55 - gy, 8, C.concrete, par, { noTop: true });

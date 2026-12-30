@@ -11,6 +11,8 @@ export const CROSS = { s0: 33.4, s1: 35.8, ramp: 1.5, y: 0.06 };  // מעבר ב
 
 /** הקטע (s) שבו הגשרון של יציאה פוגש את הרציף */
 export const mouth = (e) => (e.m > 0 ? [e.s - 1.5, e.s + STAIR.top] : [e.s - STAIR.top, e.s + 1.5]);
+/** המעבר המקורה מהרציף אל הטרמינל / הקניון: ציר, אורך, וחצי רוחב ההליכה */
+function linkOf(st, y) { const l = st.link; if (!l || !l.a || !l.b) return null; const dx = l.b[0] - l.a[0], dz = l.b[1] - l.a[1], L = Math.hypot(dx, dz) || 1; return { to: l.to, x: l.a[0], z: l.a[1], ux: dx / L, uz: dz / L, L, y, w: 1.85 }; }
 const inside = (R, x, z, r) => { let c = false, near = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [ax, az] = R[i], [bx, bz] = R[j]; if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) c = !c; const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if ((x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2 < r * r) near = true; } return c || near; };
 /** H(x, z) — גובה הקרקע · world — לבדיקה שהמדרגות לא נכנסות לבניין (אז הן פונות לצד השני: m = ‎−1). מחזיר { id, s, y, exits:[…], cross, blocks:[{ s, lat, hs, hl }] }
  *  יציאה: ראשית (x, z) בתחתית המדרגות, u — לאורך המסילה, n — החוצה מהמסילה. a לאורך u, b לאורך n:
@@ -35,5 +37,5 @@ export function stationPlan(P, st, H, world) {
   const bs = clear(10, 1) ? 10 : clear(-12, 1) ? -12 : 16;
   blocks.push({ s: bs, lat: OUT - 0.9, hs: 0.95, hl: 0.1, board: true });
   const sides = new Set(exits.map((e) => e.sg));
-  return { id: st.id, s: st.s, y, rail: st.y, exits, cross: exits.length > 0 && sides.size < 2, blocks, link: st.link || null };
+  return { id: st.id, s: st.s, y, rail: st.y, exits, cross: exits.length > 0 && sides.size < 2, blocks, link: linkOf(st, y) };
 }

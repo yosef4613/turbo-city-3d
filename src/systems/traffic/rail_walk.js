@@ -4,20 +4,25 @@
 // ומהתוכנית של הקרון (plan ב-train_car.js); והקרון שזז לוקח איתו את יוסף ואת המצלמה (player.drift), כמו המעבורת.
 // הכול בלי הקצאות: נקודות, תוצאות ושדות קבועים.
 import { addVolume, removeVolume } from '../../shared/volumes.js';
+import { walkDoor } from '../../core/walkdoor.js';
 import { IN, OUT, HALF, STAIR, CROSS } from '../../shared/railstation.js';
 
 const UPS = 0.62, BODY = 1.8, RB = 0.2;          // צעד מותר, גובה הגוף, חצי רוחב הגוף (מהמרכז לכל צד)
 const CAR = 1, DOOR = 2, PLAT = 3, STEPS = 4, XING = 5;
 const FARE = 12;
+const slab = (p, v, lo, hi) => (v > 1e-6 ? (hi - p) / v : v < -1e-6 ? (lo - p) / v : 1e9);
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function createRailWalk(R) {
   const { ctx, trains, stations, path: P, KINDS } = R;
   const api = (id) => { try { return ctx.api(id); } catch { return null; } };
   const pl = { x: 0, y: 0, z: 0, heading: 0 }, view = { yaw: 0, pitch: 0, idle: 0 };
-  let foot = false, st = null, stI = -1, car = null, seat = null, on = 0, lift = null, liftY = null, kindHere = 0, hint = '', slowT = 0, ride = null, known = '';
+  let foot = false, st = null, stI = -1, car = null, seat = null, on = 0, lift = null, liftY = null, kindHere = 0, hint = null, slowT = 0, ride = null, known = '';
   // הקטע של המסילה סביב כל תחנה, להטלה מהירה (בלי לחפש בכל הלולאה)
-  for (const S of stations) { const seg = []; for (let s = S.s - 46; s <= S.s + 46; s += 4) { const q = P.at(s, {}); seg.push([q.x, q.z, s]); } S.seg = seg; let r = 60; for (const e of S.plan.exits) r = Math.max(r, Math.hypot(e.x - S.x, e.z - S.z) + e.run + 8); S.r2 = r * r; }
+  for (const S of stations) { const seg = []; for (let s = S.s - 46; s <= S.s + 46; s += 4) { const q = P.at(s, {}); seg.push([q.x, q.z, s]); } S.seg = seg; let r = 60; for (const e of S.plan.exits) r = Math.max(r, Math.hypot(e.x - S.x, e.z - S.z) + e.run + 8); const l = S.plan.link; if (l) r = Math.max(r, Math.hypot(l.x + l.ux * l.L - S.x, l.z + l.uz * l.L - S.z) + 8); S.r2 = r * r; }
+  // בקצה המעבר המקורה: דלת שנכנסים בה בהליכה אל הטרמינל או הקניון
+  const placeOf = (to) => { const C = ctx.api('city'); return to === 'mall' ? C.mall && C.mall() : C.terminal && C.terminal(); };
+  for (const S of stations) { const l = S.plan.link; S.gate = l ? walkDoor(ctx, { id: 'rail-' + l.to, name: l.to === 'mall' ? 'קניון טורבו' : 'נמל התעופה טורבו סיטי', at: [l.x + l.ux * (l.L - 0.9), l.z + l.uz * (l.L - 0.9)], out: [-l.ux, -l.uz], halfW: 1.5, y: l.y, side: 'enter', open: () => true, go: () => { const p = placeOf(l.to); if (p && p.enter) p.enter(); } }) : null; }
   const loc = { ds: 0, lat: 0, tx: 1, tz: 0 };
   function toLine(S, x, z) {
     let bd = 1e9; const G = S.seg;
@@ -56,6 +61,7 @@ export function createRailWalk(R) {
         if (Math.abs(loc.ds) <= HALF && a >= IN && a <= OUT) { const B = pn.blocks; for (let i = 0; i < B.length; i++) { const b = B[i]; if (Math.abs(loc.ds - b.s) <= b.hs && Math.abs(a - b.lat) <= b.hl) pr.block = true; } put(pn.y, y, PLAT, 1.2); }
         if (pn.cross && loc.ds >= CROSS.s0 && loc.ds <= CROSS.s1 && a < IN) { const i = IN - CROSS.ramp, r = pn.rail + CROSS.y; put(a <= i ? r : r + ((pn.y - r) * (a - i)) / CROSS.ramp, y, XING, 0.5); }
       }
+      if (pn.link) { const l = pn.link, dx = x - l.x, dz = z - l.z, t = dx * l.ux + dz * l.uz; if (t > -3 && t < l.L && Math.abs(dz * l.ux - dx * l.uz) <= l.w) put(l.y, y, PLAT, 0.55); }
       for (let k = 0; k < pn.exits.length; k++) {
         const E = pn.exits[k], dx = x - E.x, dz = z - E.z, a = dx * E.ux + dz * E.uz, b = dx * E.nx + dz * E.nz, W = STAIR.w, run = E.run;
         if (a < -run - STAIR.land || a > STAIR.top + STAIR.lift + 0.1 || b < -E.D - 0.4 || b > W + 0.1) continue;
@@ -90,9 +96,7 @@ export function createRailWalk(R) {
         out.x = x0; out.z = z0;
       },
       ray(o, d, far) { // המצלמה: בתוך הקרון — עד הדופן והתקרה
-        const c = car; if (!c) return Infinity; const u = c.u, pn = u.plan; toCar(u, o.x, o.z); const c0 = Math.cos(u.h), s0 = Math.sin(u.h), lx = c2.lx, lz = c2.lz, dx = d.x * c0 + d.z * s0, dz = -d.x * s0 + d.z * c0, fl = floorAt(u, lz); let t = far;
-        const lim = (p, v, lo, hi) => { if (v > 1e-6) t = Math.min(t, (hi - p) / v); else if (v < -1e-6) t = Math.min(t, (lo - p) / v); };
-        lim(lx, dx, -pn.hw + 0.05, pn.hw - 0.05); lim(o.y, d.y, fl + 0.15, fl + pn.ceil - pn.floor - 0.1); lim(lz, dz, pn.z0 - (pn.gang[0] ? 12 : 0), pn.z1 + (pn.gang[1] ? 12 : 0));
+        const c = car; if (!c) return Infinity; const u = c.u, pn = u.plan; toCar(u, o.x, o.z); const c0 = Math.cos(u.h), s0 = Math.sin(u.h), lx = c2.lx, lz = c2.lz, dx = d.x * c0 + d.z * s0, dz = -d.x * s0 + d.z * c0, fl = floorAt(u, lz); const t = Math.min(far, slab(lx, dx, -pn.hw + 0.05, pn.hw - 0.05), slab(o.y, d.y, fl + 0.15, fl + pn.ceil - pn.floor - 0.1), slab(lz, dz, pn.z0 - (pn.gang[0] ? 12 : 0), pn.z1 + (pn.gang[1] ? 12 : 0)));
         return t < far ? Math.max(0.02, t) : Infinity;
       },
       dry: (x, z, y) => { probe(x, z, y); return pr.h > y - 2; },
@@ -105,7 +109,8 @@ export function createRailWalk(R) {
 
   // ---- הודעות ----
   const say = (t, ms = 4200) => { const U = api('ui'); if (U && U.subtitle) U.subtitle('הכריזה ברכבת', t, ms); };
-  const prompt = (h) => { const k = h ? h.keys.join() + h.text + (h.sub || '') : ''; if (k === hint) return; hint = k; const U = api('ui'); if (U && U.prompt) U.prompt(h || null); };
+  const HINT = { sit: { keys: ['F'], text: 'לשבת' }, win: { keys: ['F'], text: 'לשבת ליד החלון' }, up: { keys: ['F'], text: 'מעלית לרציף' }, down: { keys: ['F'], text: 'מעלית לרחוב' }, stand: { keys: ['F'], text: 'לקום', sub: '' } };
+  const prompt = (h) => { if (h === hint && !(h && h.fresh)) return; hint = h; if (h) h.fresh = false; const U = api('ui'); if (U && U.prompt) U.prompt(h || null); };
   const nextName = (T) => (T.next >= 0 ? stations[T.next].short : '');
   const chime = () => { const A = api('audio'); if (A && A.play) A.play('ding', { volume: 0.5 }); };
   function approaching(T, S) { if (T.aboard) { chime(); say(`התחנה הבאה: ${S.short}. היציאה בצד ימין`); } else if (st === S && on === 2 && Math.sign(loc.lat || 1) === T.dir) say(`${KINDS[T.kind].full} נכנסת לרציף ${T.dir > 0 ? 1 : 2}. נא להתרחק מהקו הצהוב`); }
@@ -137,7 +142,7 @@ export function createRailWalk(R) {
     if (u) { if (!car || car.T !== T) { if (car) leave(); board(T, u); } else car.u = u; } else if (car && kindHere !== CAR) { if (seat) stand(true); leave(); }
     on = car ? 3 : kindHere === PLAT || kindHere === XING || kindHere === DOOR ? 2 : st ? 1 : 0;
     if (on) { const m = 5; vol.minX = pl.x - m; vol.maxX = pl.x + m; vol.minZ = pl.z - m; vol.maxZ = pl.z + m; } else { vol.minX = 1e9; vol.maxX = -1e9; }
-    if (on === 2 && st) { toLine(st, pl.x, pl.z); platform(dt); }
+    if (on === 2 && st) { toLine(st, pl.x, pl.z); platform(dt); if (st.gate && ctx.api('player').controlEnabled()) st.gate.step(dt, pl); }
     act();
   }
   let hurryT = 0;
@@ -154,20 +159,21 @@ export function createRailWalk(R) {
   const moveKey = (I) => I.down('up') || I.down('down') || I.down('left') || I.down('right');
   function act() {
     const I = ctx.input, F = I.pressed('action'), Pl = ctx.api('player');
-    if (seat) { prompt({ keys: ['F'], text: 'לקום', sub: car ? `התחנה הבאה: ${nextName(car.T)}` : '' }); seat.t += 1 / 60; if (F || (seat.t > 0.6 && moveKey(I))) { if (F) I.consume('action'); stand(); } return; }
+    if (seat) { const nx = car ? car.T.next : -1; if (nx !== seat.nx) { seat.nx = nx; HINT.stand.sub = nx >= 0 ? 'התחנה הבאה: ' + stations[nx].short : ''; HINT.stand.fresh = true; } prompt(HINT.stand); seat.t += 1 / 60; if (F || (seat.t > 0.6 && moveKey(I))) { if (F) I.consume('action'); stand(); } return; }
     if (!Pl.controlEnabled() || (Pl.puppetOn && Pl.puppetOn())) { prompt(null); return; }
-    if (car) { const s = freeSeat(); prompt(s ? { keys: ['F'], text: s.win === false ? 'לשבת' : 'לשבת ליד החלון' } : null); if (s && F) { I.consume('action'); sit(s); } return; }
+    if (car) { const s = freeSeat(); prompt(s ? (s.win === false ? HINT.sit : HINT.win) : null); if (s && F) { I.consume('action'); sit(s); } return; }
     lift = null;
-    if (st) for (const E of st.plan.exits) { const dx = pl.x - E.x, dz = pl.z - E.z, a = dx * E.ux + dz * E.uz, b = dx * E.nx + dz * E.nz; if (a > 0.6 && a < STAIR.top + 0.1 && Math.abs(b) < 1.1) lift = { E, up: pl.y < E.gy + E.half }; }
-    prompt(lift ? { keys: ['F'], text: lift.up ? 'מעלית לרציף' : 'מעלית לרחוב' } : null);
+    if (st) for (const E of st.plan.exits) { const dx = pl.x - E.x, dz = pl.z - E.z, a = dx * E.ux + dz * E.uz, b = dx * E.nx + dz * E.nz; if (a > 0.6 && a < STAIR.top + 0.1 && Math.abs(b) < 1.1) { LIFT.E = E; LIFT.up = pl.y < E.gy + E.half; lift = LIFT; } }
+    prompt(lift ? (lift.up ? HINT.up : HINT.down) : null);
     if (lift && F) { I.consume('action'); chime(); liftY = lift.up ? lift.E.y : lift.E.gy; const U = api('ui'); if (U && U.fade && !ctx.test) { U.fade(true, 120); setTimeout(() => U.fade(false, 260), 200); } Pl.drift(0, 0, 0, true); liftY = null; }
   }
+  const LIFT = { E: null, up: true };
   const pup = { x: 0, y: 0, z: 0, heading: 0, speed: 0, seat: 1, seatH: 0.47, visible: true, sync: null };
   const PO = {};
   function seatPose(alpha) { const { T, u, s } = seat, v = T.dwell > 0 ? 0 : T.v; R.unitPose(T, u, P.wrap(T.s + T.dir * v * (alpha - 1) / 60), PO); const c = Math.cos(PO.h), k = Math.sin(PO.h); const zz = s.z + (s.f === 1 ? 0.13 : s.f === -1 ? -0.13 : 0), xx = s.x + (s.f === 'r' ? -0.13 : s.f === 'l' ? 0.13 : 0); PO.wx = PO.x + xx * c - zz * k; PO.wz = PO.z + xx * k + zz * c; PO.wy = PO.y + u.plan.floor - s.z * Math.sin(PO.p); return PO; }
   pup.sync = (q, alpha) => { if (!seat) return; const p = seatPose(alpha); q.x = p.wx; q.y = p.wy; q.z = p.wz; q.heading = p.h + seat.face; };
   function sit(s) {
-    seat = { T: car.T, u: car.u, s, t: 0, face: s.f === 1 ? Math.PI : s.f === -1 ? 0 : s.f === 'r' ? -Math.PI / 2 : Math.PI / 2, side: s.x > 0 ? 1 : -1 };
+    seat = { T: car.T, u: car.u, s, t: 0, nx: -9, face: s.f === 1 ? Math.PI : s.f === -1 ? 0 : s.f === 'r' ? -Math.PI / 2 : Math.PI / 2, side: s.x > 0 ? 1 : -1 };
     const Pl = ctx.api('player'), p = seatPose(1); Pl.setControlEnabled(false); pup.x = p.wx; pup.y = p.wy; pup.z = p.wz; pup.heading = p.h + seat.face; Pl.puppet(pup);
     if (Pl.view) Pl.view(p.h + seat.face + wrapA(seat.side * Math.PI / 2 - seat.face) * 0.62, -0.06); // המבט: אל החלון, באלכסון קדימה
     ctx.emit('rail:sit', { train: car.T.id });
@@ -191,6 +197,6 @@ export function createRailWalk(R) {
     /** לבדיקות ולצילומים: מעמיד את יוסף על הרציף של תחנה i בצד dir */
     toPlatform(i, dir, ds = 0) { const S = stations[i], q = P.at(S.s + ds, {}), lat = (IN + 2.4) * dir; ctx.api('player').teleport(q.x - q.tz * lat, q.z + q.tx * lat, Math.atan2(q.tx * dir, -q.tz * dir)); st = S; stI = i; readPlayer(); vol.minX = pl.x - 5; vol.maxX = pl.x + 5; vol.minZ = pl.z - 5; vol.maxZ = pl.z + 5; liftY = S.plan.y; ctx.api('player').drift(0, 0, 0, true); liftY = null; },
     standable: (x, z, y) => { probe(x, z, y); return { h: pr.h, kind: pr.kind, block: pr.block }; },
-    dispose() { if (seat) stand(); removeVolume('rail'); },
+    dispose() { if (seat) stand(); for (const S of stations) if (S.gate) S.gate.dispose(); removeVolume('rail'); },
   };
 }

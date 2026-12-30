@@ -35,7 +35,12 @@ if (want('stairs')) jobs.push(async () => {
     ok(`${id} · כניסה ${k + 1}: מהרחוב לרציף ובחזרה`, r.up && Math.abs(r.top - r.y) < 0.1 && r.on === 2 && r.dn && Math.abs(r.low - r.gy) < 1, JSON.stringify(r));
   }
   const x = await page.evaluate(() => { H.toP('st_center', 1, 34.6); T.simOnly(4); const S = H.R().stations.find((s) => s.id === 'st_center'), P = H.R().path, q = P.at(S.s + 34.6, {}); const a = H.walk(() => [q.x + q.tz * 6, q.z - q.tx * 6], 0.4, 500); return { a, y: H.pos().y - S.plan.y, s: H.W().state() }; });
-  ok('תחנת המרכז: עוברים בין הרציפים בלוחות העץ', x.a && Math.abs(x.y) < 0.1, JSON.stringify(x)); ok('בלי שגיאות (מדרגות)', !page.errs.length, page.errs.slice(0, 3).join(' | ')); await page.close();
+  ok('תחנת המרכז: עוברים בין הרציפים בלוחות העץ', x.a && Math.abs(x.y) < 0.1, JSON.stringify(x)); 
+  for (const [id, name] of [['st_airport', 'terminal'], ['st_mall', 'mall']]) {
+    const l = await page.evaluate(([id, name]) => { const S = H.R().stations.find((s) => s.id === id), K = S.plan.link, P = H.R().path, q = P.nearest(K.x, K.z); H.toP(id, -1, q.s - S.s); T.simOnly(4); const C = T.api('city'), pl = name === 'mall' ? C.mall() : C.terminal(); let went = 0; const f = pl.enter; pl.enter = () => { went++; return true; }; const a = H.walk(() => [K.x + K.ux * 0.8, K.z + K.uz * 0.8], 0.4, 500); H.walk(() => [K.x + K.ux * (K.L + 1), K.z + K.uz * (K.L + 1)], 0.5, 900, true); pl.enter = f; const p = H.pos(); return { a, went, y: +(p.y - K.y).toFixed(2), t: +((p.x - K.x) * K.ux + (p.z - K.z) * K.uz).toFixed(1), L: +K.L.toFixed(1) }; }, [id, name]);
+    ok(`${id}: הולכים במעבר המקורה ונכנסים בדלת שבקצה (${name})`, l.a && l.went === 1 && Math.abs(l.y) < 0.1, JSON.stringify(l));
+  }
+  ok('בלי שגיאות (מדרגות)', !page.errs.length, page.errs.slice(0, 3).join(' | ')); await page.close();
 });
 if (want('ride')) jobs.push(async () => {
   const page = await open(); const money = await page.evaluate(() => { H.foot(); T.api('economy').add(100, 'test'); H.toP('st_port', 1); T.simOnly(5); return T.api('economy').money(); });
