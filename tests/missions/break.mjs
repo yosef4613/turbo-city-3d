@@ -266,14 +266,17 @@ const CASES = {
     if (a.target) { V.teleport(v, { x: a.target.x, z: a.target.z, heading: 0 }); T.step(60); const b = M.active(); out.push(['ליד המזח: אפשר לרדת', P.canLand() && /^רד מהסירה/.test(b.objective), J([b.objective])]); P.exit(); T.step(90); out.push(['ויורדים', P.mode() === 'foot', P.mode()]); }
     return out;
   }),
-  // מי שכבר מחזיק F כשההוראה "החזק F" מופיעה — הפעולה מתחילה. קודם לא זז כלום עד ששחררו ולחצו שוב (m08.s4: המנוף, m01.s5: הרכבה)
+  // מי שכבר מחזיק F כשההוראה "F — החזק" מופיעה — הפעולה מתחילה (engine.js lateHold). קודם לא זז כלום עד ששחררו ולחצו שוב.
+  // העבודות מחוץ לסיפור: tests/jobs/cityworks.mjs
   hold_early: async (h) => h.ev(async () => {
-    const { M, P, T } = B, out = (B.rows = []);
-    for (const [id, i, name, ph, end] of [['m08', 3, 'm08.s4: המנוע יורד', 'work', /שחרר על/], ['m21', 2, 'm21.s3: הגנרטור מחובר', 'install', /האור/]]) {
-      await B.begin(id, i); const sid = M.active().stepId; for (let k = 0; k < 400 && (M.active() || {}).phase !== ph; k++) { await B.solve({ onlyStep: sid, guard: 1 }); if (k % 5 === 0) await B.wait(3); }
-      T.input.clear(); const p = { ...P.position() }; if (id === 'm21') { P.teleport(p.x + 9, p.z, 0); T.step(20); } T.input.hold('action'); T.step(20); if (id === 'm21') P.teleport(p.x, p.z, p.heading); const seen = []; let done = false;
-      for (let k = 0; k < 160 && !done; k++) { T.step(5); const a = M.active() || {}; if (/%/.test(a.objective || '')) seen.push(a.objective); done = end.test(a.objective || ''); }
-      T.input.release('action'); T.step(10); const a = M.active() || {}; out.push([name, done, JSON.stringify([a.stepId, a.phase, a.objective, seen.slice(-1)[0] || ''])]);
+    const { M, P, T } = B, out = (B.rows = []), HOLD = /^\S+ — החזק/, obj = () => (M.active() || {}).objective || '';
+    for (const [id, i, name] of [['m02', 1, 'התריס'], ['m02', 3, 'הדלק'], ['m03', 0, 'הרצועה'], ['m04', 2, 'ידית הגרר'], ['m08', 3, 'המנוע'], ['m21', 2, 'הגנרטור']]) {
+      await B.begin(id, i); const a0 = M.active(), sid = a0 && a0.stepId;
+      for (let k = 0; k < 900 && !HOLD.test(obj()) && (M.active() || {}).stepId === sid; k++) { if (id === 'm08' && (M.active() || {}).phase === 'work') break; await B.solve({ onlyStep: sid, guard: 1 }); if (k % 5 === 0) await B.wait(3); }
+      const at = obj(), p = { ...P.position() }; T.input.clear();
+      if (id === 'm08') T.input.hold('action'); else { P.teleport(p.x + 14, p.z, 0); T.step(20); T.input.hold('action'); T.step(20); P.teleport(p.x, p.z, p.heading); } // לוחץ עוד לפני שהגיע
+      let ok = false; for (let k = 0; k < 40 && !ok; k++) { T.step(5); ok = !HOLD.test(obj()) && /%|נתקע/.test(obj()); }
+      out.push([`${sid}: ${name}`, (HOLD.test(at) || id === 'm08') && ok, JSON.stringify([at, obj()])]); T.input.release('action'); T.step(5);
     }
     return out;
   }),

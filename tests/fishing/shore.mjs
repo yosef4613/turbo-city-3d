@@ -36,6 +36,9 @@ async function part1() {
   await g.press('KeyE'); await g.step(0.5); f = await g.full(); s = await g.snap();
   ok('E מסיים: השליטה חוזרת, המסך נקי', s.phase === 'idle' && !s.busy && f.control && !s.hud);
   const x0 = f.pos.x; await g.down('KeyS'); await g.step(1.2); await g.up('KeyS'); f = await g.full(); ok('ואפשר ללכת', Math.abs(f.pos.x - x0) > 0.8, (f.pos.x - x0).toFixed(1));
+  // F לא נעזב מרגע שהתחילו: אחרי חצי שנייה המד עולה, ולא מחכים שיעזוב וילחץ שוב
+  await g.at(853, 1050); await g.step(1.2); await g.down('KeyW'); await g.step(5); await g.up('KeyW'); await g.step(1.2); await g.press('KeyF'); await g.step(1); await g.down('KeyF'); await g.step(1.6);
+  s = await g.snap(); ok('ממשיכים להחזיק את ה-F שהתחיל: ההטלה נטענת', s.phase === 'aim' && /עכשיו לעזוב/.test(s.hud || ''), `${s.phase} · ${s.hud}`); await g.up('KeyF'); s = await g.until('wait', 5); ok('ועוזבים — הקרס במים', s.phase === 'wait');
   ok('אין שגיאות', !g.errors.length, g.errors.slice(0, 3).join(' | '));
 }
 async function part2() {

@@ -1819,6 +1819,7 @@ export function createEngine(ctx, story, acts) {
         if (askErr) { const err = askErr; askErr = null; throw err; }
         if (testBreak > 0) { testBreak--; throw new Error('בדיקה: שלב שבור'); }
         tickMission(dt);
+        lateHold(dt);
       }
     } catch (err) { stepCrash(err); }
     // כל חלק לבד (part): שגיאה באחד לא עוצרת את השאר, ובוודאי לא מעבירה את כל המשימות לגיבוי (core/systems.js: שגיאה אחת ב-update = גיבוי לתמיד)
@@ -1986,6 +1987,19 @@ export function createEngine(ctx, story, acts) {
   }
   function roleOf(m, vid) { for (const [r, v] of Object.entries(m.vehicles || {})) if (v === vid) return r; return null; }
 
+  // "F — החזק: …" כשהמקש כבר לחוץ (לחצו בזמן הדיבור, בזמן שמרכיבים את המנוף, או בדרך למקום): הלחיצה כבר עברה, ולכן שום דבר
+  // לא זז עד ששחררו ולחצו שוב. כאן, במקום אחד לכל הפעולות והעבודות: רבע שנייה של החזקה מול ההוראה = לחיצה.
+  // פעם אחת לכל הוראה עד שמשחררים; פעולה שדורשת לשחרר בזמן ("שחרר על 40") מחכה ללחיצה חדשה
+  const HOLD = /^\S{1,8} — החזק(?!.*שחרר)/, late = { t: 0, key: '' };
+  function lateHold(dt) {
+    if (!M || !M.step || !E.actionDown()) { late.t = 0; late.key = ''; return; }
+    if (!HOLD.test(M.obj || '')) { late.t = 0; return; }
+    const k = M.index + M.obj.replace(/[\d.%/()]+/g, '');
+    if (k === late.key || (late.t += dt) < 0.25) return;
+    late.key = k; late.t = 0;
+    const s = M.step, H = HANDLERS[s.type] || {};
+    if ((s.interact || (H.wantsInteract && H.wantsInteract(M, s, M.st, E))) && H.interact) H.interact(M, s, M.st, E);
+  }
   function tickMission(dt) {
     if (M.introWait) return;
     if (wreckCheck(dt)) return finish(false, 'wrecked');
