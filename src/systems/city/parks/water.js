@@ -98,7 +98,7 @@ void main(){
 }`;
 
 let shared = null;
-/** החומר של מי האגמים — אחד לפארקים ולאגם הצפון (r8-north) */
+/** החומר של מי האגמים — אחד לפארקים לאגם הצפון (r8-north) ולבריכות הספארי (r8-safari) */
 export function lakeMaterial() {
   if (shared) return shared;
   shared = new THREE.ShaderMaterial({ uniforms: { uNight: U.uNight, uTime: U.uTime, uSkyTop: U.uSkyTop, uSkyHor: U.uSkyHor, uSun: U.uSun, uSunCol: U.uSunCol }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });

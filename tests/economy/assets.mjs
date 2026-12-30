@@ -15,7 +15,7 @@ const ok = (name, cond, info = '') => { if (!cond) bad++; console.log(`${cond ? 
 
 // ---------- בלי דפדפן ----------
 const n = (g) => ASSETS.filter((a) => a.group === g).length;
-ok('34 עסקים, 8 דירות, 4 משרדים, 4 חברות', [n('biz'), n('apt'), n('office'), n('company')].join() === '34,8,4,4');
+ok('35 עסקים, 8 דירות, 4 משרדים, 4 חברות', [n('biz'), n('apt'), n('office'), n('company')].join() === '35,8,4,4');
 ok('מזהים ייחודיים', new Set(ASSETS.map((a) => a.id)).size === ASSETS.length);
 ok('10 המזהים הוותיקים קיימים', ['icecream', 'cafe', 'antenna', 'fishing', 'table', 'market', 'books', 'fuel', 'hotel', 'mall'].every((id) => ASSETS.some((a) => a.id === id)));
 const pb = ASSETS.map((a) => priceOf(cfg, a) / a.income);
@@ -50,7 +50,7 @@ try {
     o.foot = P.mode();
     // הדלתות: הנתונים מול הדלתות שבנויות בעיר (חנות החווה — בשער החווה, אין לה בניין בעיר)
     const D = new Map(C.inside().doors().map((d) => [d.bid, d]));
-    o.doors = E.businesses('biz').filter((b) => !['mall', 'fuel', 'farmshop'].includes(b.id)).filter((b) => { const d = D.get(b.building); return !d || Math.hypot(d.x - b.x, d.z - b.z) > 0.3 || d.biz !== b.id; }).map((b) => b.id);
+    o.doors = E.businesses('biz').filter((b) => !['mall', 'fuel', 'farmshop', 'safari'].includes(b.id)).filter((b) => { const d = D.get(b.building); return !d || Math.hypot(d.x - b.x, d.z - b.z) > 0.3 || d.biz !== b.id; }).map((b) => b.id);
     // מקום ובנק
     E.add(3000, 'test');
     door('cafe'); o.far = [E.canBuyHere('corner'), E.whyNot('corner'), E.buy('antenna').ok, E.own('antenna')]; E.sellBusiness('antenna'); E.add(3000, 'test');

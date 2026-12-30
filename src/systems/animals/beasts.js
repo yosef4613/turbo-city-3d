@@ -8,7 +8,8 @@ import { Body, RIG, FIX, COAT, ss, hash, hex, faceZ } from './kit.js';
  */
 export function quad(S, name) {
   const m = new Body(), coat = (part) => (u, d, p) => [...S.coat(u, d, p, part), COAT];
-  m.loft(S.body, { n: S.nBody || 14, B: S.bodyB, col: coat('body'), bump: S.bump });
+  const cap = (T) => { const a = T[0], b = T[T.length - 1], e = (s, d) => [s[0] + d, s[1], 0.001, 0.001, s[4] || 0], o = T.slice(); if (Math.max(a[2], a[3]) > 0.03) o.unshift(e(a, -0.004)); if (Math.max(b[2], b[3]) > 0.03) o.push(e(b, 0.004)); return o; }, A0 = cap(S.body), same = A0.length === S.body.length; // (r8-safari) בלי חור בקצה הגוף
+  m.loft(A0, { n: S.nBody || 14, B: same ? S.bodyB : S.bodyB && cap(S.bodyB), col: coat('body'), bump: S.bump });
   m.loft(S.neck, { n: S.nNeck || 12, B: S.neckB, col: coat('neck'), piv: S.piv, rig: (u) => [RIG.head, ss(-0.1, 0.9, u), 0, 0], bump: S.neckBump });
   const d = S.dHead, hd = { piv: S.piv, rig: () => [RIG.head, 1, 0, 0], dB: d }, sh = (T) => T.map((s) => [s[0] + d[2], s[1] + d[1], s[2], s[3], (s[4] || 0) + d[0]]);
   hd.sh = sh;

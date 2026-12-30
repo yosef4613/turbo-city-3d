@@ -52,6 +52,7 @@ export const POI_STYLE = {
   fortress: { icon: 'fortress', tone: 'sand', big: true, short: 'מבצר' }, // r4-fortress
   turbo_farm: { icon: 'flower', tone: 'green', big: true, short: 'חווה' }, // r5-farm
   north_lake: { icon: 'fish', tone: 'blue', big: true, short: 'אגם' }, north_village: { icon: 'home', tone: 'orange', big: true, short: 'כפר' }, north_lookout: { icon: 'eye', tone: 'green', big: true, short: 'מצפה' }, north_rally: { icon: 'flag', tone: 'red', big: true, short: 'ראלי' }, // r8-north
+  turbo_safari: { icon: 'paw', tone: 'orange', big: true, short: 'ספארי' }, // r8-safari
   fortress_top: { icon: 'fortress', tone: 'sand' },
   clock_tower: { icon: 'clocktower', tone: 'sand', big: true, short: 'שעון' }, // r4-fortress
   cablecar_bottom: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' },

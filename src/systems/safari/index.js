@@ -1,0 +1,68 @@
+// ספארי טורבו (r8-safari) — פארק חיות שנוסעים בו: כניסה, מסלול, אזור האריות עם שער כפול, תצפית, קיוסק ומרפאה.
+// הפריסה — shared/safari.js · המבנים — site.js, site_build.js · החיות — herds.js, והדגמים — systems/animals/wild*.js.
+// רחוק מהפארק: שום ציור ושום חישוב, מלבד בדיקת מרחק.
+import { BOUNDS, CLINIC, GATE, LION_GATES, NAMES, SAFARI, inLions, inSafari, loopAt, safL, safW } from '../../shared/safari.js';
+import { createSite } from './site.js';
+import { createHerds, KINDS } from './herds.js';
+import { createPlay } from './play.js';
+
+const VOICE = { elephant: 'elephant', lion: 'roar', rhino: 'grunt', hippo: 'grunt', camel: 'grunt', monkey: 'chatter', zebra: 'bray', pavo: 'pavo' }; let voiceAt = 0;
+const LIVE_R = 330; // כולל דרך הכרמים, עד המקום של הזברה שברחה
+
+export default function create() {
+  let ctx = null, site = null, herds = null, play = null, pending = null, on = false, tick = 0, dist = 1e9, simT = 0;
+  const P = { x: 0, y: 0, z: 0, heading: 0, u: 0, v: 0, foot: true, vid: null, kmh: 0, speed: 0 };
+  const A = (id) => { try { return ctx.api(id); } catch { return null; } };
+  const call = (id, fn, ...a) => { const s = A(id); return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; };
+  const heightAt = (x, z) => { const h = call('world', 'heightAt', x, z); return Number.isFinite(h) ? h : 0; };
+  const night = () => ctx.clock.tod < 5.6 || ctx.clock.tod > 20.2;
+  function readPose() {
+    const pl = A('player'), p = pl && (pl.positionInto ? pl.positionInto(P) : pl.position()); if (!p) return false; if (p !== P) Object.assign(P, p);
+    P.foot = pl.mode() === 'foot'; P.vid = P.foot ? null : pl.vehicle(); const q = safL(P.x, P.z); P.u = q[0]; P.v = q[1]; P.kmh = Math.abs(P.speed || 0) * 3.6;
+    dist = Math.hypot(Math.max(BOUNDS.u0 - P.u, 0, P.u - BOUNDS.u1), Math.max(BOUNDS.v0 - P.v, 0, P.v - BOUNDS.v1)); return true;
+  }
+  function mount() {
+    const V = A('vehicles'); if (V && V.addStatic) for (const s of site.statics) V.addStatic(s.pts, s.h, s.id, s.base || 0);
+    call('render', 'add', site.group); herds.setWater(site.y, heightAt(...safW(...CLINIC.bed)) + 0.86); on = true;
+  }
+  // אזור האריות: שער כפול. הכנף הראשונה נפתחת כשמתקרבים, השנייה רק אחרי שהראשונה נסגרה
+  const lock = { in: 0, out: 0 }; let away = true;
+  function stepGates() {
+    for (const G of LION_GATES) {
+      const a = `lion-${G.id}-0`, b = `lion-${G.id}-1`, qa = site.gate(a), qb = site.gate(b), s = -Math.sign(G.u[0] - G.u[1]), t = (P.u - G.u[0]) * s, w = !P.foot && Math.abs(P.v - G.v[0]) < 12, L = Math.abs(G.u[1] - G.u[0]); // t: 0 — הכנף הראשונה, L — השנייה
+      let st = lock[G.id]; if (!w || t < -26 || t > L + 14) st = 0; else if (st === 0 && t > -20 && t < 3) st = 1; else if (st === 1 && t > 6.5 && t < L - 2) st = 2; else if (st === 2 && qa.open <= 0.01) st = 3; else if (st === 3 && t > L + 5) st = 4; else if (st === 4 && t < L + 1 && t > 0) st = 3;
+      lock[G.id] = st; site.setGate(a, st === 1); site.setGate(b, st === 3);
+      void qb;
+    }
+  }
+  const api = {
+    info: () => ({ ready: !!(site && site.ready), on, dist: Math.round(dist), inside: dist === 0, lions: inLions(P.u, P.v), night: ctx ? night() : false, herds: herds ? herds.info() : null, site: site ? site.info : null }),
+    animals: () => (herds ? herds.snapshot() : []),
+    near: (x, z, r) => (herds ? herds.list.filter((a) => !a.off && Math.hypot(a.x - x, a.z - z) < r).map(herds.pub) : []),
+    site: () => site, herds: () => herds, names: () => NAMES, gate: () => { const [x, z] = safW(GATE.u, GATE.v); return { x, z }; },
+    loop: () => loopAt(P.u, P.v), ready: () => on,
+    status: () => (play ? { ...play.save(), n: play.count(), total: KINDS.length, owned: play.owned(), feeding: play.feeding() ? play.feeding().st : null, tour: play.tour() ? [...play.tour().seen] : null, jeep: play.jeep(), ticket: play.ticket(), vet: play.vet.state() } : null),
+    list: () => (play ? play.list() : []), play: () => play,
+  };
+  return {
+    id: 'safari', needs: ['world', 'economy'],
+    async init(c) {
+      ctx = c; if (ctx.params && ctx.params.get('safari') === '0') return;
+      herds = createHerds({ H: heightAt, quality: () => call('render', 'quality') || 'low', sound: (kind, a, d) => { const id = VOICE[kind]; if (!id || performance.now() - voiceAt < 2600) return; voiceAt = performance.now(); try { call('audio', 'play', id, { x: a.x, z: a.z, volume: kind === 'lion' || kind === 'elephant' ? 0.75 : 0.45 }); } catch { /* */ } void d; } });
+      const it = herds.build(); let r = it.next(), t0 = performance.now(); while (!r.done) { if (performance.now() - t0 > 12) { await new Promise((q) => setTimeout(q)); t0 = performance.now(); } r = it.next(); }
+      call('render', 'add', herds.group);
+      try { site = createSite(ctx); await site.build(); mount(); site.warmUp(); herds.warmUp(); play = createPlay({ ctx, call, herds, site, P, night }); if (pending) { play.load(pending); pending = null; } } catch (e) { ctx.warn('ספארי: האתר — ' + (e && e.message)); site = null; }
+    },
+    update(dt) {
+      if (!herds) return; tick++; if (!readPose()) return;
+      if (!on) return; if (tick % 30 === 0) play.vet.register(); if (dist > LIVE_R) { if (away) return; away = true; play.leave(); return; } away = false;
+      if (tick % 2 === 0) herds.step(dt * 2, P, night());
+      if (dist < 30) { stepGates(); } site.stepGates(dt); play.step(dt, dist);
+    },
+    frame(alpha, real) { if (!herds) return; const cam = call('render', 'camera'), dt = Math.min(0.1, real || 0.016); if (!cam) return; if (site && site.frame) site.frame(dt, cam); if (on && play) play.frame(dt); if (on) herds.frame((simT += dt), dt, cam, site.extra()); },
+    save: () => (play ? play.save() : pending || {}), load(s) { if (play) play.load(s); else pending = s; }, snapshot: () => api.info(),
+    dispose() { if (site && site.dispose) { const V = A('vehicles'); if (on && V && V.removeStatic) for (const s of site.statics) V.removeStatic(s.id); site.dispose(); } if (herds) herds.dispose(); },
+    api,
+  };
+}
+export { KINDS, SAFARI, inSafari };
