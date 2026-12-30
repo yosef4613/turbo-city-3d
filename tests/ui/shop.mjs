@@ -58,6 +58,7 @@ try {
     m = await money(); await key('Enter'); ok('Enter בלי כסף: לא קונים, והמסך נשאר', (await money()) === m && !!(await shop()), (await shop() || {}).msg);
   }
   if (want(2)) {
+    await ev(() => window.__TC3D.api('economy').add(20000, 'test')); // חלק 1 נגמר עם ₪5 בארנק
     ok('נכנסים לקניון', await ev(async () => { const T = window.__TC3D, M = T.api('city').mall(); await M.enter(); for (let i = 0; i < 500 && !M.inside(); i++) { T.step(2); await new Promise((r) => setTimeout(r, 20)); } T.step(10); return M.inside(); }));
     const at = async (re) => { await ev((q) => { const T = window.__TC3D, M = T.api('city').mall(), a = M.actions().find((x) => new RegExp(q).test(x.id)); T.api('ui').closeChoice(); M.walkTo(a.x, a.z, 0, a.lv || 0); T.step(4); }, re); await key('KeyF'); return pics(); };
     const ids = await ev(() => window.__TC3D.api('city').mall().actions().filter((a) => /^(shop|food|dept)-|^super/.test(a.id) && !a.lv).map((a) => a.id)); let miss = [], n = 0, off = [];

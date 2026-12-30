@@ -108,7 +108,7 @@ export function derive(info, upg = {}) {
   const comY = boat ? info.b.fb * 0.25 : info.form ? info.d.gc + 0.28 : (info.d.gc + H * (big ? 0.34 : 0.26));
   const comZ = boat ? info.len * 0.06 : info.zF + info.wb * (1 - wf);
   const kI = (a, b) => (m / 12) * (a * a + b * b);
-  const CORNER_K = boat || pedal ? 1 : big ? 1.3 : info.form === 'bike' ? (info.vmax > 35 ? 1.08 : 1.02) : info.form ? 1.2 : sporty ? 1.4 : 1.5, YAW_K = boat || pedal ? 0 : big ? 2 : info.form === 'bike' ? 0 : info.form ? 3 : 5;
+  const CORNER_K = boat || pedal ? 1 : big ? 1.3 : info.form === 'bike' ? (info.vmax > 35 ? 1.45 : 1.2) : info.form ? 1.2 : sporty ? 1.4 : 1.5, YAW_K = boat || pedal ? 0 : big ? 2 : info.form === 'bike' ? 0 : info.form ? 3 : 5;
   const I = boat ? [kI(H, L) * 1.4, kI(W, L) * 1.1, kI(W, H) * 2.2] : [kI(H, L) * 1.35, kI(W, L), kI(W, H) * 1.7];
   return {
     m, P, vmax, Crr, CdA, eta, Tpeak, tc, tk: TK[ckind], redline, idle, ratios, N, r, wf, susp, comp0,
@@ -676,6 +676,11 @@ function subStep(v, E, ctl, bp) {
     }
     // דו־גלגלי: הגוף נשאר בכיוון התנועה (אופנוע לא מחליק הצידה) — כמו בלם היד בלי הגה, תמיד
     if (s.bike && avf > 3) { const g = -s.I[1] * (2 * yawW * Math.min(1, ab * 4) + 9 * beta); Tx += ux * g; Ty += uy * g; Tz += uz * g; }
+    // ...ועומד זקוף: הנטייה בפנייה היא של הציור (index.js · _lean). הגוף הפיזי צר, ובלי זה הוא מתהפך החוצה באחיזה חזקה
+    if (s.bike && !s.pedal) {
+      const e = (uy * nz - uz * ny) * fx + (uz * nx - ux * nz) * fy + (ux * ny - uy * nx) * fz, r = Wx * fx + Wy * fy + Wz * fz;
+      const g = (e * 90 - r * 12) * s.I[2]; Tx += fx * g; Ty += fy * g; Tz += fz * g;
+    }
     if (hb && avf > 2) {
       // בלם יד בלי הגה: עוצרים ישר (מרסנים סיבוב ומיישרים את הרכב עם כיוון התנועה)
       if (Math.abs(ctl.steer) < 0.1) { const g = -s.I[1] * (3 * yawW + 4 * beta); Tx += ux * g; Ty += uy * g; Tz += uz * g; }
@@ -824,6 +829,8 @@ function postStep(v, dt, E) {
     } else { v.inWater = false; v.waterKill = false; }
   }
   // סיבוב הגלגלים (לציור) והחלקה — מעודכן כאן, נקרא ב-frame
+  // דו־גלגלי בפנייה עם גז: הגלגל האחורי "מתחלק" מעט כל הזמן — בלי עשן וחריקה של דריפט (בעמידה, בבלם ובבלם יד — כרגיל)
+  const kL = s.bike && v.controls.throttle > 0 && !v.controls.handbrake && Math.abs(v.speed) > 3 ? 0 : 0.8;
   for (let _wi = 0, _WH = v.wheels; _wi < _WH.length; _wi++) { // r6-cpu: בלי איטרטור (Maglev מקצה אותו)
     const w = _WH[_wi];
     const target = (w.contact ? (w.vL === w.vL ? w.vL : v.speed) : w.spinV * s.r) / s.r; // vL: NaN עד המגע הראשון
@@ -831,7 +838,7 @@ function postStep(v, dt, E) {
     w.spinV = w.contact ? target + extra : w.spinV * (1 - dt * 0.5);
     if (v.controls.handbrake && !w.front) w.spinV = 0;
     w.spin = (w.spin + w.spinV * dt) % (Math.PI * 2);
-    w.skid = w.contact ? clamp((w.slip - 2.5) / 6, 0, 1) + w.slipL * 0.8 : 0;
+    w.skid = w.contact ? clamp((w.slip - 2.5) / 6, 0, 1) + w.slipL * kL : 0;
   }
 }
 
