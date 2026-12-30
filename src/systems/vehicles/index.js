@@ -1546,7 +1546,7 @@ export default function create() {
         vis.flame.visible = fOn;
       }
       if (on && v.driver === 'player' && d < spotD) { spotD = d; spotV = v; }
-      if (v.driver === 'player' && cam && d < 9 && !far && v.info.kind !== 'boat' && v.info.id !== 'bicycle' && camInCab(v)) inCab = v;
+      if (v.driver === 'player' && cam && (d < 9 || v.info.kind === 'boat') && !far && v.info.id !== 'bicycle' && camInCab(v)) inCab = v;
       // אפקטים (r6-cpu: רק כשיש מה לפלוט — אחרת בלי updateMatrixWorld נוסף לכל רכב)
       if (d < 140) {
         if (needsFx(v)) emitFx(v, dtR);
@@ -1557,13 +1557,15 @@ export default function create() {
     if (inCab) {
       _cabSt.steer = inCab.steer; _cabSt.speed = inCab.speed; _cabSt.vmax = inCab.info.vmax; _cabSt.rpm = inCab.rpm; _cabSt.redline = inCab.ph.redline;
       { const o = originOf(inCab, _cabP); _cabSt.x = o.x; _cabSt.z = o.z; _cabSt.heading = inCab.heading; _cabSt.dt = dtR; } // לניווט שעל המסך
-      _cabHit.wide = !!inCab.info.ev; _cabHit.bike = inCab.info.form ? inCab.type : null; _cabHit.eye = inCab._cabEye; // אופנוע (לא אופניים) — רק הניווט, על הכידון
+      _cabHit.wide = !!inCab.info.ev; _cabHit.sea = inCab.info.kind === 'boat'; _cabHit.mid = !!inCab.info.jet || inCab.type === 'boat_r380';
+      _cabHit.bike = inCab.info.form || _cabHit.sea ? inCab.type : null; _cabHit.eye = inCab._cabEye; // אופנוע (לא אופניים) וסירה — רק הניווט
       _cabHit.grp = inCab.vis.grp; _cabHit.detail = inCab.vis.detail; _cabHit.glass = inCab.vis.glass; _cabHit.lightM = inCab.vis.lightM;
       cockpit.frame(_cabHit, _cabSt);
     } else if (cockpit.on()) cockpit.off();
     // near קטן בתוך התא (כמו בקניון ובטרמינל) — אחרת התקרה, העמודים והדלת נחתכים; חוזר ביציאה מהמבט
-    if (cam && !!inCab !== (cabNear != null)) {
-      if (inCab) { cabNear = cam.near; cam.near = Math.min(cam.near, CAB_NEAR); } else { if (cam.near === CAB_NEAR) cam.near = cabNear; cabNear = null; }
+    const closeCab = !!inCab && inCab.info.kind !== 'boat'; // בסירה אין תקרה ועמודים קרובים, ובים הפתוח חשוב הדיוק הרחוק
+    if (cam && closeCab !== (cabNear != null)) {
+      if (closeCab) { cabNear = cam.near; cam.near = Math.min(cam.near, CAB_NEAR); } else { if (cam.near === CAB_NEAR) cam.near = cabNear; cabNear = null; }
       cam.updateProjectionMatrix();
     }
     updateSpot(spotV);
@@ -1574,7 +1576,7 @@ export default function create() {
   const navSrc = () => { const u = ctx.api('ui'); return u && u.carNav ? u.carNav() : null; };
   const CAB_NEAR = 0.12;
   let cabNear = null;
-  const cockpit = createCockpit(), _cabSt = { steer: 0, speed: 0, vmax: 50, rpm: 0, redline: 6500, x: 0, z: 0, heading: 0, dt: 0 }, _cabHit = { grp: null, detail: null, glass: null, lightM: null, wide: false, bike: null, eye: null }, _cabP = new THREE.Vector3();
+  const cockpit = createCockpit(), _cabSt = { steer: 0, speed: 0, vmax: 50, rpm: 0, redline: 6500, x: 0, z: 0, heading: 0, dt: 0 }, _cabHit = { grp: null, detail: null, glass: null, lightM: null, wide: false, bike: null, eye: null, sea: false, mid: false }, _cabP = new THREE.Vector3();
   const cabAt = { id: null, x: 0, z: 0 };
   function camInCab(v) {
     const e = api.cabinEye(v.id);
