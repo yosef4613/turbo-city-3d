@@ -118,6 +118,11 @@ const CASES = {
     }
     return out;
   }),
+  // h1: מתחילים במוסך, והטנדר ליד — ההוראה לא שולחת 2.4 ק"מ אל הבית וחזרה
+  h1_near: async (h) => h.ev(async () => {
+    const { M, T, P } = B, out = (B.rows = []); await B.begin('h1', 0); const g = T.api('world').poi('garage_turbo'), q = T.api('city').nearestRoad(g.x, g.z, 60); P.teleport(q.x + 16, q.z, 0); await B.run(2, 10);
+    const a = M.active(), t = a && a.target, d = t ? Math.round(Math.hypot(t.x - g.x, t.z - g.z)) : null; out.push(['היעד ליד המוסך', a && a.stepId === 'h1.s1' && (a.phase !== 'go' || (d != null && d < 80)) && !/הגבעה/.test(a.objective), JSON.stringify([a && a.phase, d, a && a.objective])]); return out;
+  }),
   // הנוסע יושב ברכב א', והשחקן נוסע לטרמינל ברכב אחר — השלב לא נגמר בלעדיו
   rider_left: async (h) => h.ev(async () => {
     const { M, P, V, T } = B, out = (B.rows = []);
