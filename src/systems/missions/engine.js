@@ -78,7 +78,7 @@ export function createEngine(ctx, story, acts) {
   let markerIds = new Set();
 
   // hold — שיחה פנים אל פנים פעילה: השורה הבאה בתור מחכה לסוף השיחה, ולא נכנסת בין השורות שלה (r3-voice)
-  const comms = createComms({ api, chars: story.chars, fast, hold: () => !!npcConv || scenes.active(), dur: (id) => (acts.voiceDur || {})[id], vid: () => (pos || readPos()).vid,
+  const comms = createComms({ api, chars: story.chars, fast, hold: () => !!npcConv || scenes.active(), dur: (id) => (acts.voiceDur || {})[id], vid: () => (pos || readPos()).vid, beside, mouth: (c, on) => { try { const N = npcApi(), p = readPos(); if (N && N.get(c)) { N.talk(c, on); if (on) N.lookAt(c, p.x, null, p.z); } } catch { /* */ } },
     recorded: acts.voiceIndex ? (id) => !!acts.voiceIndex[id] : null }); // שורת סיפור בלי הקלטה — כתובית, בלי קול ממוחשב
 
   // ---------- סביבה: מקומות, רשת כבישים ----------
@@ -217,11 +217,23 @@ export function createEngine(ctx, story, acts) {
     }
     if (!opts.driver || opts.driver === 'none') pose = besideCars(pose, type);
     if (!vid) vid = api('vehicles').spawn(type, pose, { driver: opts.driver || 'none', color: opts.color ?? R.color, livery: R.livery }) || null;
+    if (vid) roleLast.set(role, vid);
     return vid;
   }
 
   function vehicle(vid) { return vid ? api('vehicles').get(vid) : null; }
 
+  // r8: הרכב האחרון של כל תפקיד, גם ממשימה קודמת. אם הוא עדיין עומד כאן — ממשיכים איתו, ולא מופיע תאום לידו
+  // (m01→m02: שני טנדרים כחולים; m04→m05: הניידת שתוקנה, עם השלט, ולידה ניידת כתומה בלי שלט שנשלחים אליה)
+  const roleLast = new Map();
+  function sameCar(role, near) {
+    const vid = roleLast.get(role), v = vid && vehicle(vid);
+    if (!v || v.driver === 'ai' || (Number(v.damage) || 0) >= 0.9 || Math.abs(v.speed || 0) > 1.5 || !sameType(v.type, pickType(role))) return null;
+    const p = readPos(), d = (q) => (q && Number.isFinite(q.x) ? Math.hypot(v.x - q.x, v.z - q.z) : 1e9);
+    if (Math.min(d(p), d(near)) > 70) return null;
+    const tm = api('vehicles').telemetry ? api('vehicles').telemetry(vid) : null;
+    return tm && tm.inWater && tm.kind !== 'boat' ? null : vid;
+  }
   function ensureRole(m, role, near) {
     const cur = m.vehicles[role];
     if (cur && vehicle(cur)) {
@@ -235,6 +247,8 @@ export function createEngine(ctx, story, acts) {
       const v = vehicle(p.vid);
       if (v && (Number(v.damage) || 0) < 0.999 && sameType(v.type, pickType(role)) && (!ROLES[role] || !ROLES[role].boat || isBoatType(v.type) || !hasBoats())) { m.vehicles[role] = p.vid; return p.vid; }
     }
+    const had = sameCar(role, near);
+    if (had) { parked.delete(had); m.vehicles[role] = had; return had; }
     const pose = spawnPose(role, near);
     const vid = spawnVehicle(role, pose, { driver: 'none' });
     if (vid) m.vehicles[role] = vid;
@@ -350,6 +364,17 @@ export function createEngine(ctx, story, acts) {
   let npcConv = null; // {handle, onDone, m}
   function npcApi() {
     try { const n = ctx.status('npc') ? ctx.api('npc') : null; return n && typeof n.converse === 'function' ? n : null; } catch { return null; }
+  }
+  // הדמות נראית כאן עכשיו: עד 40 מ' מהשחקן (בנסיעה — 15), או יושבת איתו ברכב. אז היא לא מתקשרת אליו (comms.faceToFace)
+  function beside(ch) {
+    const N = NO_NPC.has(ch) ? null : npcApi();
+    try {
+      const n = N && N.get(ch), p = readPos();
+      if (!n || n.visible === false) return false;
+      const r = N.riding && N.riding(ch);
+      if (r && r.phase === 'in') return !!p.vid && r.vid === p.vid;
+      return Math.hypot(n.x - p.x, n.z - p.z) <= (Math.abs(p.kmh || 0) < 12 ? 40 : 15) && Math.abs((n.y || 0) - (p.y || 0)) < 4;
+    } catch { return false; }
   }
   function npcSpeaker(lines) {
     // הדמות הראשונה שיש לה מראה (מנשה — אין; שמואל לידו — יש)
@@ -683,7 +708,7 @@ export function createEngine(ctx, story, acts) {
       const st = M.st || {};
       const at = guide.point();
       const left = st.items ? st.items.filter((x) => !x.got).length : st.rp ? st.rp.placed + ':' + st.rp.list.filter((x) => x.state === 'shop').length : st.k || 0;
-      return { key: `${M.id}|${M.index}|${st.phase || ''}|${st.ph || ''}|${(st.w && (st.w.ph || st.w.stage)) || ''}|${g ? g.need : ''}|${left}`, step: M.step, target: currentTarget(), need: g ? g.need : '', pos: guide.me(), objective: M.obj, own: guide.own(), at, where: guide.where(at) };
+      return { key: `${M.id}|${M.index}|${st.phase || ''}|${typeof st.ph === 'string' ? st.ph : '' /* במרדף ph הוא כיוון הרכב: כל תזוזה איפסה את הרמז */}|${(st.w && (st.w.ph || st.w.stage)) || ''}|${g ? g.need : ''}|${left}`, step: M.step, target: currentTarget(), need: g ? g.need : '', pos: guide.me(), objective: M.obj, own: guide.own(), at, where: guide.where(at) };
     },
     slow: () => comms.busy(), // מדברים תוך כדי משחק — הזמן רץ לאט יותר, אבל רץ (הצוות מפטפט, והשחקן מחפש)
     idle: () => !!(M.st && (M.st.cine || M.st.seq || M.st.holding)) || locked() || !!npcConv || director() || api('ui').isOpen() || (api('core').mode() || 'play') !== 'play' || M.step.type === 'wait_time' || (M.step.type === 'talk' && (M.st || {}).phase !== 'walk' && !guide.point()), // שיחה שיש לה לאן ללכת (יעקב במשרד, m18.s3) — כן סופרים

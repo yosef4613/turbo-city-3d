@@ -58,6 +58,7 @@ export function createShow({ ctx, WY }) {
   // ---------- התזמון ----------
   const st = { next: 30, t0: -1e9, tau: -1, seg: '', seed: 1, spec: null, beat: 0.7, music: null, toast: false, shows: 0, glow: { x: 0, y: lx, z: lz, w: 40, col: new THREE.Color(0x66ccff) } };
   let audio = null;
+  const storm = () => { try { const R = ctx.api('render'); return !!R.weather && R.weather() === 'storm'; } catch (e) { return false; } };
   const A = () => { if (!audio) { try { audio = ctx.api('audio'); } catch (e) { audio = null; } } return audio; };
   function begin(t) {
     st.t0 = t; st.shows++; st.seed = (st.seed * 1103515245 + 12345 + st.shows) >>> 0;
@@ -122,7 +123,9 @@ export function createShow({ ctx, WY }) {
       // השחקן הגיע לאגם (עד 110 מ' מנקודת התצפית / מהאגם) — המופע מתחיל בעוד ~6 שניות
       const tau = t - st.t0;
       const running = tau >= 0 && tau < SHOW_LEN;
-      if (!running && d < 110 && st.next - t > 14 && t - (st.t0 + SHOW_LEN) > 40) {
+      // בסערה אין מופע (m21, m22, m23): מרדכי מבקש להישאר בבית, וההודעה "עמדו בטיילת וצפו" סותרת אותו
+      if (!running && storm()) { if (st.next - t < 20) st.next = t + 20; }
+      else if (!running && d < 110 && st.next - t > 14 && t - (st.t0 + SHOW_LEN) > 40) {
         st.next = t + 6;
         if (!st.toast) { st.toast = true; try { const ui = ctx.api('ui'); if (ui && ui.toast) ui.toast('מופע המזרקות של מגדל הרקיע מתחיל — עמדו בטיילת וצפו'); } catch (e) { /* */ } }
       }

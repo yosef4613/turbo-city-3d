@@ -164,6 +164,13 @@ for (const m of [200, 800, 3000]) for (const kmh of [30, 60, 110]) {
   ok('ג: חזר לרכב — השורה חוזרת תוך כשנייה, והשיחה נגמרת', near(W.log[1].a - back, 0.8, 0.3) && W.ids().startsWith('a1 a1 a2') && W.log.length === 7, W.ids());
   const X = world({ recs: REC }); X.travel({ lines: TALK }); X.run(1.5); X.vid = null; X.run(5); X.C.arrive('m'); X.run(10);
   ok('ג: הגיעו ברגל אחרי יציאה — רק keep, ולא נתקעים', X.ids() === 'a1 a6' && !X.C.busy('m'), X.ids());
+  // (הבעלים, 30.12) מישהו בטלפון, ויוצאים מהרכב באמצע המשפט: הוא ממשיך, והשיחה נשמעת עד הסוף גם ברגל
+  const Z = world({ recs: REC }); Z.rem = 3000; Z.v = 14; Z.travel({ kind: 'call', lines: TALK });
+  Z.run(1.5); Z.vid = null; Z.v = 1.5; Z.run(60);
+  ok('ג: טלפון, ויצאנו מהרכב — אף משפט לא נקטע והשיחה נגמרת ברגל', Z.stops.length === 0 && Z.ids() === 'a1 a2 a3 a4 a5 a6' && Z.log.every((l) => !l.cut), Z.ids());
+  const Z2 = world({ recs: REC }); Z2.rem = 3000; Z2.v = 14; Z2.travel({ kind: 'call', lines: TALK }); Z2.run(6.2);
+  Z2.vid = null; Z2.v = 0; Z2.run(3); Z2.vid = 'car'; Z2.v = 14; Z2.run(60);
+  ok('ג: טלפון, יצאנו וחזרנו — כל שורה פעם אחת', Z2.stops.length === 0 && Z2.ids() === 'a1 a2 a3 a4 a5 a6', Z2.ids());
   const Y = world({ recs: REC }); Y.vid = null; Y.v = 3; Y.travel({ lines: TALK }, { foot: true }); Y.run(30);
   ok('ג: שלב ברגל — מדברים בלי רכב', Y.log.length > 3, Y.ids());
 }

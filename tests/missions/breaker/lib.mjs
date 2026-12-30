@@ -96,6 +96,7 @@ window.B = (() => {
   return B;
 })();`;
 
+// o.fast: false — משפטים באורך האמיתי שלהם (לא במצב המהיר של test=missions)
 export async function openB(o = {}) {
   // TC3D_PRIO=1 — הבא בתור: מי שבלי קדימות מחכה עד שהוא מקבל דפדפן (אותו מספר דפדפנים בסך הכול)
   const want = '/tmp/tc3d_browser_slots/prio';
@@ -115,7 +116,7 @@ export async function openB(o = {}) {
     if (!o.draw) await page.addInitScript(() => { window.__nodraw = true; const G = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'clear', 'blitFramebuffer', 'generateMipmap']) { const f = G && G[k]; if (f) G[k] = function (...a) { if (!window.__nodraw) return f.apply(this, a); }; } });
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-    await page.goto(server.url + '?test=missions' + (o.params ?? '&flow'));
+    await page.goto(server.url + (o.fast === false ? '?test' : '?test=missions') + (o.params ?? '&flow'));
     await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
     await page.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), 'utf8') });
     await page.addScriptTag({ content: INPAGE });
