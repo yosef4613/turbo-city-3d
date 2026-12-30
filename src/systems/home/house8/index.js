@@ -491,7 +491,7 @@ export function createHouse8(env) {
     if (a.act === 'car') { call('ui', 'openPhone', 'garage'); return; }
     // הארון, קיר הנעליים והשידה: כל מה שיש לו (player/wardrobe.js), כולל מה שנקנה בחנויות; אחרי ההחלפה רואים את יוסף מלפנים
     // כל זמן שהלוח פתוח יוסף עומד מולנו, משמאל ללוח; כשיוצאים — עוד רגע מלפנים, וחוזרים מאחוריו
-    if (a.act === 'wear') { if (call('player', 'openWardrobe', null, () => { if (view) view.mirror(1.6); })) { if (view) view.mirror(1e6, false, 0.5); } else openWardrobe(); return; }
+    if (a.act === 'wear') { if (call('player', 'openWardrobe', null, () => { if (view) view.mirror(1.6); })) { if (view) { walker.st.yaw = view.openSide(wst); view.mirror(1e6, false, 0.5); } } else openWardrobe(); return; }
     if (a.k === 'fire') { startDoing(a, { t: 3, pose: 'give', say: 'חם ונעים ליד האח' }); return; }
     const D = DOING[a.act];
     if (D) startDoing(a, D, a.act === 'trophy' ? () => say(trophyText(), 'home', 2800) : null);
