@@ -213,21 +213,23 @@ export function addAccessories(K) {
 
   // ===== ציצית: ארבע קבוצות חוטים שיוצאות מתחת לחולצה, תלויות חופשי ומתנועעות עם הירך =====
   if (acc.has('tzitzit')) {
-    const col = [0.84, 0.83, 0.78];
+    // (r7-look) חוט בעובי של ממש: חוטים של 3 מ"מ היו דקים מפיקסל מרחק המשחק, ונראו כקווים לבנים שבורים ליד הכיסים.
+    // עכשיו גדיל כרוך אחד, ומתחתיו שני ענפים עבים שיורדים צמודים ונפרדים רק בקצה — רצוף גם מ-6 מ', ובפחות משולשים
+    const col = [0.72, 0.70, 0.64], M = q.hand === 2 ? 4 : S(3, 2);
     for (const sx of [-1, 1]) for (const [a0, len] of [[0.74, 0.17], [2.5, 0.19]]) {
-      const NT = q.hand === 2 ? 3 : S(2, 1), th = sx < 0 ? B.thighL : B.thighR;
-      for (let t = 0; t < NT; t++) {
-        const path = [], M = q.hand === 2 ? 5 : S(3, 2), dl = [1, 0.86, 0.94][t], da = [0, -0.05, 0.055][t];
+      const th = sx < 0 ? B.thighL : B.thighR, W = (x, y) => { const w = 0.75 * smooth(1.0, 0.86, y); return [[B.hips, 1 - w], [th, w]]; };
+      const at = (y, da, out) => { const p = ringAt(bodyAt(Math.max(0.93, y)), sx * (a0 + da), out); return [p[0], y, p[1]]; };
+      for (let t = 0; t < (hi ? 2 : 1); t++) {
+        const path = [], sg = t ? 1 : -1;
         for (let k = 0; k <= M; k++) {
-          const f = k / M, y = 1.016 - len * dl * f, r = bodyAt(Math.max(0.93, y)), spread = smooth(0.3, 1, f);
-          const p = ringAt(r, sx * (a0 + da * (0.25 + spread)), 0.006 + 0.016 * f + 0.005 * Math.sin(f * 2.2 + t * 0.8));
-          path.push({ c: [p[0], y, p[1] + 0.004 * Math.sin(f * 6 + t * 2) * f], rs: 0.0016, ru: 0.0016 });
+          const f = k / M, y = 0.972 - (len - 0.045) * (t ? 0.9 : 1) * f, R = 0.0044 * (1 - 0.30 * f);
+          path.push({ c: at(y, sg * (0.018 + 0.034 * f * f) * (hi ? 1 : 0), 0.011 + 0.013 * f + 0.003 * Math.sin(f * 5 + t * 2)), rs: R, ru: R });
         }
-        bld.add({ ...tube(path, 3, [1, 0, 0]), mat: MAT_CLOTH, rough: 0.9, color: col, w: (x, y) => { const w = 0.75 * smooth(1.0, 0.86, y); return [[B.hips, 1 - w], [th, w]]; } });
+        bld.add({ ...tube(path, 4, [1, 0, 0]), mat: MAT_CLOTH, rough: 0.95, color: (x, y) => mulc(col, 0.86 + 0.14 * Math.sin(y * 260 + t * 2)), w: W });
       }
-      // הגדיל הכרוך בראש החוטים
-      const kn = []; for (let k = 0; k <= 2; k++) { const y = 1.018 - 0.055 * k / 2, p = ringAt(bodyAt(y), sx * a0, 0.008 + 0.002 * k); kn.push({ c: [p[0], y, p[1]], rs: 0.0034, ru: 0.0034 }); }
-      if (q.hand === 2) bld.add({ ...tube(kn, 4, [1, 0, 0]), mat: MAT_CLOTH, rough: 0.9, color: mulc(col, 0.92), w: [[B.hips, 1]] });
+      // הגדיל הכרוך: עבה יותר, עם כריכות
+      const kn = []; for (let k = 0; k <= 4; k++) { const y = 1.018 - 0.05 * k / 4, R = k === 4 ? 0.0066 : 0.0054; kn.push({ c: at(y, 0, 0.009 + 0.0008 * k), rs: R, ru: R }); }
+      if (hi) bld.add({ ...tube(kn, 5, [1, 0, 0]), mat: MAT_CLOTH, rough: 0.95, color: (x, y) => mulc(col, 0.80 + 0.26 * ((Math.round((1.018 - y) / 0.0125) & 1) ? 1 : 0)), w: W });
     }
   }
 

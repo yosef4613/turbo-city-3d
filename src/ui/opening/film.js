@@ -5,8 +5,11 @@
 // (audio.unlock). שורה שלא מוכנה (לא מפוענחת / הקשר מושהה) — כתובית בינתיים, והקול ברגע שמוכנה אם עוד באותו שוט; שורה לא מתחילה
 // על הקודמת (מחכה שתיגמר). הקשר מושהה (הגענו לסרט בלי מחווה) — "לחץ להפעלת קול". המוזיקה — הרדיו (התחנה של הסרט) נשמע בקטע מצולם.
 // דילוג: Enter / רווח / Esc (Esc של core מחזיר ל-play — גם זה מסיים את הסרט).
+import * as THREE from 'three';
 import { createResolver, shotCamera, makePath, clamp, lerp } from './cine.js';
 import { createAirliner, createOldMan, createRadioBooth } from './props.js';
+import { runwayOf, planePose } from './landing.js';
+import { createPlaneFx } from './plane_fx.js';
 import { h } from './dom.js';
 import { iconEl } from '../../systems/ui/icons.js';
 import { runSteps, warmSteps, breathe } from '../../core/interior_loader.js';
@@ -60,12 +63,20 @@ export function createFilm(U, hooks = {}) {
     if (made[name] !== undefined) return made[name];
     let p = null;
     try {
-      if (name === 'plane') p = createAirliner({});
+      if (name === 'plane') p = createPlane();
       else if (name === 'zeev') p = createOldMan();
       else if (name === 'booth') p = createRadioBooth();
     } catch (e) { U.ctx.warn('opening: prop', name, e && e.message); p = null; }
     return (made[name] = p);
   }
+  // המטוס, ולידו (באותה קבוצה, במערכת העולם) צל המגע והעשן מהצמיגים
+  function createPlane() {
+    const body = createAirliner({}), fx = createPlaneFx(), group = new THREE.Group();
+    group.name = 'film-plane';
+    group.add(body.group, fx.group);
+    return { ...body, group, body: body.group, fx, dispose() { body.dispose(); fx.dispose(); } };
+  }
+  const runway = () => (S.rw === undefined ? (S.rw = runwayOf(U.api('world', 'data'), R.ground)) : S.rw);
   function prop(name) {
     if (S.props[name]) return S.props[name];
     const p = make(name);
@@ -171,23 +182,17 @@ export function createFilm(U, hooks = {}) {
   function animateActors(shot, t) {
     const dur = shot.dur || 6;
     for (const a of shot.actors || []) {
-      if (a.kind === 'plane' && a.path) {
-        const p = S.props.plane;
-        const pts = a.path.map((q) => ({ x: q[0], y: q[1], z: q[2] }));
-        const u = clamp(t / dur, 0, 1);
-        // מהירות יורדת קצת בנחיתה (שלוש נקודות → ההאטה בחלק השני)
-        const f = pts.length > 2 ? u * (pts.length - 1) : u;
-        const i = Math.min(pts.length - 2, Math.floor(f));
-        const k = pts.length > 2 ? f - i : u;
-        const A = pts[i], B = pts[i + 1];
-        const x = lerp(A.x, B.x, k), y = lerp(A.y, B.y, k), z = lerp(A.z, B.z, k);
-        const pitch = Array.isArray(a.pitch) ? lerp(a.pitch[0], a.pitch[1], u) : a.pitch || 0;
+      if (a.kind === 'plane' && Number.isFinite(a.touch)) {
+        // הנחיתה: touch — באיזו שנייה של השוט הגלגלים נוגעים (שלילי: כבר נגעו; אחרי סוף השוט: עוד באוויר). הגובה — מהמסלול
+        const p = S.props.plane, rw = runway();
+        if (!rw) continue;
+        const tt = t - a.touch, q = planePose(rw, tt);
         if (p) {
-          p.group.position.set(x, y, z);
-          p.group.rotation.set(pitch, -(a.heading || 0), 0, 'YXZ');
-          try { p.update && p.update(S.elapsed, { gear: a.gear ?? 1, flaps: 1 }); } catch { /* */ }
+          p.body.position.set(q.x, q.y, q.z);
+          p.body.rotation.set(q.pitch, -q.heading, 0, 'YXZ');
+          try { p.update(S.elapsed, { gear: 1, flaps: 1 }); p.fx.update(rw, tt, q); } catch { /* */ }
         }
-        S.actors.set('plane', { x, y, z, heading: a.heading || 0 });
+        S.actors.set('plane', { x: q.x, y: q.y, z: q.z, heading: q.heading });
       } else if (a.kind === 'zeev') {
         const p = S.props.zeev;
         const w = a.wave && t >= a.wave[0] && t <= a.wave[1] ? Math.min(1, (t - a.wave[0]) * 2, (a.wave[1] - t) * 2) : 0;
@@ -213,6 +218,13 @@ export function createFilm(U, hooks = {}) {
     }
   }
 
+  // המטוס כמו שהוא מצויר עכשיו (לבדיקות): גובה תחתית הצמיגים והאף מעל האספלט, מהמטריצות של המודל עצמו
+  function plane() {
+    const p = S.props.plane, rw = runway();
+    if (!p || !rw || !p.group.visible || !S.actors.has('plane')) return null;
+    return { ...p.wheelGaps(rw.y), x: p.body.position.x, z: p.body.position.z, pitch: p.body.rotation.x, runway: rw };
+  }
+
   // r4-stall-warp: איפה המצלמה של השוט הבא — פרטי העיר סביבו נבנים ברקע עוד בזמן השוט הנוכחי (city.focus)
   function focusNext() {
     const shot = S.data.shots[S.i + 1];
@@ -220,7 +232,7 @@ export function createFilm(U, hooks = {}) {
     const A = new Map();
     try {
       for (const a of shot.actors || []) {
-        const p = a.at ? R.point(a.at) : a.path ? R.point(a.path[0]) : a.route ? routeFor(a, shot.id).at(a.start || 0) : null;
+        const p = a.at ? R.point(a.at) : Number.isFinite(a.touch) && runway() ? planePose(runway(), -a.touch) : a.route ? routeFor(a, shot.id).at(a.start || 0) : null;
         if (p) A.set(a.kind, { x: p.x, y: a.at && a.at.roof ? roofAt(p.x, p.z) : p.y || 0, z: p.z, heading: a.heading ?? p.heading ?? 0 });
       }
       const c = shotCamera(R, shot, 0, A);
@@ -286,7 +298,7 @@ export function createFilm(U, hooks = {}) {
     const d = await load();
     if (!d || !Array.isArray(d.shots) || !d.shots.length) { finish(true); return false; }
     const run = ++S.run;
-    S.on = true; S.ended = false; S.i = -1; S.t = 0; S.elapsed = 0; S.said.clear(); S.subbed.clear(); S.voices = []; S.talkUntil = 0; S.muteT = 0; S.onEnd = opts.onEnd || null;
+    S.on = true; S.still = false; S.ended = false; S.i = -1; S.t = 0; S.elapsed = 0; S.said.clear(); S.subbed.clear(); S.voices = []; S.talkUntil = 0; S.muteT = 0; S.onEnd = opts.onEnd || null;
     S.started = performance.now();
     // יוסף ברגל (בלי רכב) — לפני שהסימולציה נעצרת
     if (U.api('player', 'vehicle')) U.api('player', 'exit');
@@ -295,6 +307,7 @@ export function createFilm(U, hooks = {}) {
     U.api('audio', 'unlock');
     if (d.music) U.api('audio', 'setStation', d.music); // המוזיקה של הסרט — לפני המעבר לקטע מצולם (שם הרדיו נשמע), בלי רחש כוונון
     U.api('core', 'setMode', 'cutscene');
+    U.api('traffic', 'runwayHold', true); // המסלול פנוי למטוס של הסרט
     el.classList.add('on');
     U.api('ui', 'fade', true, 0);
     // בשוט הראשון אין אביזרים: ממתינים רק לשורות שלו, והשאר (שורות, אביזרים, מסלולים) מוכן תוך כדי. קודם חיכו לכולם על מסך
@@ -322,7 +335,7 @@ export function createFilm(U, hooks = {}) {
     stepSoundHint(Math.min(dt, 0.25));
     const shot = S.data.shots[S.i];
     if (!shot) return; // עוד ממתינים לשורות (לפני השוט הראשון)
-    dt = Math.min(dt, 0.1);
+    dt = S.still ? 0 : Math.min(dt, 0.1);
     S.t += dt; S.elapsed += dt;
     animateActors(shot, S.t);
     const c = shotCamera(R, shot, S.t, S.actors);
@@ -330,7 +343,7 @@ export function createFilm(U, hooks = {}) {
     stepLines(shot);
     for (const [k, c2] of (shot.captions || []).entries()) {
       const key = 'c:' + shot.id + ':' + k;
-      if (S.t >= c2.at && !S.said.has(key)) { S.said.add(key); showCaption(c2, key); }
+      if (!S.still && S.t >= c2.at && !S.said.has(key)) { S.said.add(key); showCaption(c2, key); }
     }
     for (const n of S.caps) {
       if (!n._out && S.elapsed >= n._end) { n._out = true; n.classList.remove('on'); n._t = setTimeout(() => { n.remove(); S.caps.delete(n); }, 900); }
@@ -338,7 +351,7 @@ export function createFilm(U, hooks = {}) {
     prog.style.transform = `scaleX(${clamp(S.elapsed / (S.total || 1), 0, 1)})`;
     const last = S.i === S.data.shots.length - 1;
     if (last && !S.fadingOut && S.t >= (shot.dur || 6) - 1.1) { S.fadingOut = true; U.api('ui', 'fade', true, 1000); }
-    if (S.t >= (shot.dur || 6) && (S.t >= (shot.dur || 6) + ACTOR_WAIT / 1000 || actorsReady(S.data.shots[S.i + 1]))) next();
+    if (!S.still && S.t >= (shot.dur || 6) && (S.t >= (shot.dur || 6) + ACTOR_WAIT / 1000 || actorsReady(S.data.shots[S.i + 1]))) next();
   }
   // מי שלחץ מיד ובמחשב איטי: השוט נמתח מעט, ולא עוברים לשוט של המטוס בלי מטוס
   const actorsReady = (shot) => !!U.ctx.sync || !shot || (shot.actors || []).every((a) => !['plane', 'zeev', 'booth'].includes(a.kind) || prepped.has(a.kind) || S.props[a.kind] === null);
@@ -353,6 +366,7 @@ export function createFilm(U, hooks = {}) {
     S.on = false;
     S.fadingOut = false;
     U.api('city', 'focus');
+    U.api('traffic', 'runwayHold', false);
     for (const v of S.voices) U.api('audio', 'stopVoice', v);
     S.voices = [];
     S.talkUntil = 0;
@@ -434,7 +448,12 @@ export function createFilm(U, hooks = {}) {
     get playing() { return S.on; },
     get skipping() { return !!S.skipping; },
     state: () => ({ playing: S.on, shot: S.data && S.data.shots[S.i] ? S.data.shots[S.i].id : null, index: S.i, t: Math.round(S.t * 10) / 10, elapsed: Math.round(S.elapsed * 10) / 10, total: S.total, shots: S.data ? S.data.shots.length : 0, audio: audioState() || null, said: S.voices.length, soundHint: soundEl.classList.contains('on') }),
+    // בדיקות וצילומים: שוט i ברגע t, עומד (seek משחרר)
+    pose(i, t = 0) { if (!S.on || S.i < 0) return null; if (S.i !== i) { S.i = i - 1; next(); } S.t = t; S.still = true; animateActors(S.data.shots[i], t);
+      clearCaps(); for (const c of S.data.shots[i].captions || []) if (t >= c.at && t < c.at + (c.dur || 4)) showCaption(c);
+      return plane(); },
+    plane,
     // קפיצה לשוט (בדיקות): הקול של השוט הקודם נקטע
-    seek(i) { if (!S.on || S.i < 0) return; for (const v of S.voices) U.api('audio', 'stopVoice', v); S.talkUntil = 0; S.i = i - 1; next(); },
+    seek(i) { if (!S.on || S.i < 0) return; for (const v of S.voices) U.api('audio', 'stopVoice', v); S.talkUntil = 0; S.still = false; S.i = i - 1; next(); },
   };
 }
