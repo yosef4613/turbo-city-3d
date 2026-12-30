@@ -1082,8 +1082,8 @@ export function createRadioBooth() {
       for (let v = 0; v < vPerLed; v++) ledCol.setXYZ(i * vPerLed + v, c.r, c.g, c.b);
     }
     ledCol.needsUpdate = true;
-    // השלט והמסך — ~15 פעמים בשנייה
-    if (Math.abs(t - lastDraw) > 1 / 15) {
+    // השלט והמסך — ~7 פעמים בשנייה (כל ציור עולה לכרטיס)
+    if (Math.abs(t - lastDraw) > 1 / 7) {
       lastDraw = t;
       drawSigns(t);
       signTex.needsUpdate = true;
