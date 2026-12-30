@@ -254,6 +254,7 @@
 
 /* ===== בחירה ===== */
 .tcui .choice { position: absolute; left: 50%; bottom: 150px; transform: translate(-50%, 16px); width: 560px; padding: 18px 20px 14px; opacity: 0; pointer-events: none; transition: opacity var(--ui-dur) var(--tc-ease), transform var(--ui-dur) var(--tc-ease); zoom: var(--ui-k); }
+.tcui.choosing .actprompt { visibility: hidden; }
 .tcui .choice.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .tcui .choice .q { font-size: var(--tc-fs-lg); font-weight: 700; margin-bottom: 12px; text-align: center; }
 .tcui .choice .opts { display: flex; flex-direction: column; gap: 8px; }
@@ -329,8 +330,8 @@
 .tcui .phone .head .ib { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--ui-hi-2); display: grid; place-items: center; cursor: pointer; }
 .tcui .phone .pbody { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 16px 16px; scrollbar-width: none; position: relative; }
 .tcui .phone .pbody::-webkit-scrollbar { display: none; }
-.tcui .phone .homebar { height: 22px; flex: none; display: grid; place-items: center; cursor: pointer; }
-.tcui .phone .homebar i { width: 120px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.55); }
+.tcui .phone .homeln { height: 22px; flex: none; display: grid; place-items: center; cursor: pointer; }
+.tcui .phone .homeln i { width: 120px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.55); }
 .tcui .phone .view { animation: tcui-view 220ms var(--tc-ease) both; }
 @keyframes tcui-view { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
 /* מסך הבית */

@@ -579,7 +579,7 @@
     },
     {
      "id": "side.tow.03",
-     "place": {"poi": "old_town_market"}, "car": "truck", "color": "#cfe8f5", "fx": "ice",
+     "place": {"poi": "old_town_market"}, "car": "cargovan", "color": "#cfe8f5", "fx": "ice",
      "ride": [
       {"id": "side.tow.03.ride.1", "char": "rivi", "text": "יוסף, ריבי. אם אתה רואה טיפות מאחוריך — זה לא גשם. זה הקרח. סע יפה, אבל סע."}
      ],

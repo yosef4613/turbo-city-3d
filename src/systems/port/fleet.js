@@ -286,7 +286,9 @@ export function createFleet(E) {
   }
 
   // ---------- צעד ----------
-  function update(dt) {
+  let lookT = 0.4; // כל כמה זמן אונייה בודקת מי לפניה: רחוק מהשחקן — חצי מהפעמים (התחזית היא ל-26–36 שניות)
+  function update(dt, coarse = false) {
+    lookT = coarse ? 0.8 : 0.4;
     HARBOR.req = null; HARBOR.passing = false;
     if (port.crane.length) updateConvoy(dt);
     for (let i = 0; i < ships.length; i++) {
@@ -336,7 +338,7 @@ export function createFleet(E) {
   const nextV = (sh) => { const p = sh.phases[sh.ph]; return p.v || 0; };
   function freeSpot(sh) { const n = R.SPOTS[sh.role].length; for (let k = 0; k < n; k++) if (!port[sh.role].some((o) => o !== sh && o.spot === k && (o.ph === SEA || o.ph === WAIT || (o.ph === IN && o.s < 200)))) return k; return -1; }
   function step(sh, v, dt, acc) {
-    if ((sh.look -= dt) <= 0) { sh.look = 0.4; look(sh); }
+    if ((sh.look -= dt) <= 0) { sh.look = lookT; look(sh); }
     v = Math.min(v, sh.cap);
     sh.v += Math.max(-1.1 * dt, Math.min(acc * dt, v - sh.v));
     if (sh.v < 0.02) sh.v = v > 0.02 ? 0.02 : 0;
@@ -384,12 +386,12 @@ export function createFleet(E) {
     const v0 = Math.min(sh.kind === 'pilot' ? 11 : 9, (l && far < 40 ? l.vs : 0) + Math.max(dist, far * 0.3) * 0.6), v = v0 > 0.05 ? v0 * yieldK(sh, v0, dt) : v0;
     const want = far > 6 ? Math.atan2(dx, -dz) : th;
     { const h0 = sh.h; sh.h += Math.max(-0.5 * dt, Math.min(0.5 * dt, wrap(want - sh.h))); if (touches(sh, sh.x, sh.z, sh.h, h0, 1)) sh.h = h0; }
-    const st = Math.min(dist, v * dt);
+    const st = Math.min(dist, v * dt), ox = sh.x, oz = sh.z;
     if (dist > 0.01) { // לא עולים על היבשה ולא על אונייה אחרת: מחליקים הצידה, ואם גם זה לא — עוצרים
       const ux = (dx / dist) * st, uz = (dz / dist) * st;
       if (!free(sh, ux, uz) && !free(sh, uz, -ux) && !free(sh, -uz, ux) && !free(sh, ux, 0)) free(sh, 0, uz);
     }
-    sh.vs = st / Math.max(1e-4, dt);
+    { const mx = sh.x - ox, mz = sh.z - oz, m = Math.hypot(mx, mz); sh.vs = m / Math.max(1e-4, dt); sh.dx = m ? mx / m : 0; sh.dz = m ? mz / m : 0; }
   }
   // אונייה גדולה באה לכיוון: מתרחקים ממנה הצידה (לפני הכול)
   function keepOff(sh) {
@@ -475,7 +477,9 @@ export function createFleet(E) {
         o.position.set(q.x, sh.bobY || 0, q.z); o.rotation.set(0, -q.h, 0, 'YXZ');
         continue;
       }
-      const q = moving(sh) ? pose(sh, sh.s + sh.vs * alpha * STEP_S, P1) : sh;
+      let q = sh;
+      if (moving(sh)) q = pose(sh, sh.s + sh.vs * alpha * STEP_S, P1);
+      else if (ph.kind === 'follow' && sh.vs > 0.05) { const go = sh.vs * alpha * STEP_S; P1.x = sh.x + sh.dx * go; P1.z = sh.z + sh.dz * go; P1.h = sh.h; q = P1; } // גוררת: ממשיכה בכיוון התנועה בין צעד לצעד
       const big = Math.min(1, 30 / Math.max(6, sh.L)); // אוניות גדולות מתנדנדות פחות
       o.position.set(q.x, Math.sin(t * 0.7 + i) * 0.25 * big + 0.05, q.z);
       o.rotation.set(Math.sin(t * 0.5 + i * 2) * 0.02 * big, -q.h, Math.sin(t * 0.6 + i) * 0.05 * big + sh.heel, 'YXZ');

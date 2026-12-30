@@ -151,7 +151,7 @@ export default function createGarage(K) {
         h('div', { class: 'say' }, h('b', { text: (zeev && zeev.short) || 'זאב' }), h('span', { text: zeevLine(gv) })),
         h('div', { class: 'wallet' }, iconEl('coin', 18, tok['tc-gold'], 'ico', 2), h('span', { text: 'בחשבון' }), money(gv.money)));
     }
-    return h('div', { class: 'gr-strip' }, avatarEl(zeev, 34), h('span', { class: 'z', text: zeevLine(gv) }), money(gv.money));
+    return h('div', { class: 'gr-zeev' }, avatarEl(zeev, 34), h('span', { class: 'z', text: zeevLine(gv) }), money(gv.money));
   }
   function carCard(gv, wide) {
     const v = gv.vehicle;

@@ -524,7 +524,7 @@ export default function create() {
       // וקופסה לכל מספר — ~30 ק"ב לצעד) — מראש, באותו סדר, ועם ערך מספרי לשדות המספריים
       moor: null, custom: null, // r5-boats: סירה קשורה (moor) · צבע פס ושדרוגים של סירה (setCustom)
       ph: null, vis: null, rig: null, gnd: null, _gi: null, _bp: null, _outline: null, _seen: null, _sx: null, _sxRes: null, hold: null, locked: false, work: false, cap: 0.5,
-      towing: null, towedBy: null, doors: null, damageMul: null, lastJump: null,
+      towing: null, towedBy: null, towK: 1, towZ0: 0, towX0: 0, towBack: 0, towFlip: false, towP0: null, towQ0: null, doors: null, damageMul: null, lastJump: null,
       waterKill: false, _rest: false, _coast: false, _sxOk: false,
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
       _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5, _lh: 0.5, _lean: 0.5, _lt: 0.5,
@@ -594,10 +594,10 @@ export default function create() {
     if (!v) return;
     v.towedBy = null;
     const o = originOf(t, _v);
-    const back = t.info.len / 2 + v.info.len / 2 + 1.2;
+    const back = t.towBack || t.info.len / 2 + v.info.len / 2 + 1.2, h = t.towFlip ? t.heading + Math.PI : t.heading;
     groundFor(o.x - Math.sin(t.heading) * back, o.z + Math.cos(t.heading) * back);
-    place(v, { x: o.x - Math.sin(t.heading) * back, z: o.z + Math.cos(t.heading) * back, heading: t.heading }, ground);
-    v.heading = t.heading;
+    place(v, { x: o.x - Math.sin(t.heading) * back, z: o.z + Math.cos(t.heading) * back, heading: h }, ground);
+    v.heading = h; t.towK = 1; t.towQ0 = null; t.towFlip = false; t.towBack = 0;
     wake(v);
     ctx.emit('vehicle:towed', { vid: v.id, by: null });
   }
@@ -609,7 +609,7 @@ export default function create() {
     spec(type) {
       const info = mkInfo(type);
       if (!info) return null;
-      return { hitch: info.hitch || null, tandem: info.tandem || 0, draft: info.b ? info.b.draft : undefined, len: info.len, w: info.w, h: info.h, wb: info.wb, mass: info.mass, vmax: info.vmax, seats: info.seats, kind: info.kind, name: info.name, power: info.power, drive: info.drive, group: PRIVATE.includes(info.id) ? 'private' : SERVICE.includes(info.id) ? 'service' : BOATS.includes(baseOf(info.id)) ? 'boat' : 'other', form: info.form || null, cat: catOf(info.id), base: info.base || null };
+      return { hitch: info.hitch || null, tandem: info.tandem || 0, draft: info.b ? info.b.draft : undefined, len: info.len, w: info.w, h: info.h, wb: info.wb, mass: info.mass, vmax: info.vmax, seats: info.seats, kind: info.kind, name: info.name, power: info.power, drive: info.drive, bed: info.tow ? { gc: info.d.gc, w: info.d.W, head: info.d.hood + info.d.ws + info.d.roof + 0.1 - info.d.L / 2 } : undefined, group: PRIVATE.includes(info.id) ? 'private' : SERVICE.includes(info.id) ? 'service' : BOATS.includes(baseOf(info.id)) ? 'boat' : 'other', form: info.form || null, cat: catOf(info.id), base: info.base || null };
     },
     spawn,
     despawn,
@@ -861,18 +861,32 @@ export default function create() {
       v.ph = derive(v.info, v.upg);
       v.ph.comY = old.comY; v.ph.comZ = old.comZ;
     },
-    attachTow(towId, id) {
+    /** מעלה רכב (עד 6 מ') על המשטח של הגרר. opts.slide — מהקרקע, בהדרגה (towSlide); בלי זה — ישר על המשטח */
+    attachTow(towId, id, opts) {
       const t = list.get(towId), v = list.get(id);
       if (!t || !v || t === v || !t.info.tow || t.towing || v.towedBy) return false;
       if (v.info.kind !== 'car' || v.info.len > 6) return false;
       const a = originOf(t, new THREE.Vector3()), b = originOf(v, _v);
       if (Math.hypot(a.x - b.x, a.z - b.z) > 18) return false;
       t.towing = id; v.towedBy = towId;
+      t.towK = 1; t.towQ0 = null; t.towFlip = !!(opts && opts.slide) && Math.cos(v.heading - t.heading) < 0; t.towBack = 0;
+      if (opts && opts.slide) { // העלאה: towSlide(towId, 0…1) מקדם אותה
+        const c = new THREE.Vector3().copy(b).sub(a).applyQuaternion(t.q.clone().invert());
+        t.towK = 0; t.towX0 = c.x; t.towZ0 = Math.max(c.z, towEndZ(t, v)); t.towP0 = b.clone(); t.towQ0 = v.q.clone();
+      }
       wake(t);
       ctx.emit('vehicle:towed', { vid: id, by: towId });
       return true;
     },
     detachTow,
+    /** כמה הרכב כבר על המשטח: 0 — על הקרקע מאחור, 1 — למעלה וקשור. down — מורידים: יורד ישר לאחור, ו-detachTow משאיר אותו שם */
+    towSlide(towId, k, down) {
+      const t = list.get(towId), v = t && t.towing ? list.get(t.towing) : null;
+      if (!v) return false;
+      if (down && !t.towBack) { t.towBack = towEndZ(t, v); t.towZ0 = t.towBack; t.towX0 = 0; t.towQ0 = null; }
+      t.towK = Math.max(0, Math.min(1, k)); wake(t);
+      return true;
+    },
     object3d: (id) => (list.has(id) && list.get(id).vis ? list.get(id).vis.grp : null),
     telemetry(id) {
       const v = list.get(id);
@@ -1105,19 +1119,34 @@ export default function create() {
     v.tier = t;
   }
 
+  // הרכב על המשטח של הגרר (2.3.3): towK — כמה הוא כבר עלה. 1 — יושב על המשטח וקשור; פחות — בדרך: מהקרקע שמאחור, ברמפות, אל המשטח.
+  // הציר הקדמי עולה ראשון, והרכב נוטה לפי שני הצירים. חיבור בלי slide — ישר על המשטח
+  const RAMP = 3.1, _tw = { p: new THREE.Vector3(), c: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion() };
+  const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0);
+  const towEndZ = (t, v) => t.info.len / 2 + RAMP + v.info.wb / 2 + 0.25; // המרכז של הרכב כשהוא עוד כולו על הקרקע, מאחורי הרמפות
   function stepTow(t, v) {
-    // הרכב הנגרר יושב על המשטח של הגרר
-    const info = t.info;
-    const deckY = info.d.gc + 1.02;
-    const cabL = info.d.hood + info.d.ws + info.d.roof + 0.1;
-    const zc = (cabL + info.d.L) / 2 - info.d.L / 2 + 0.3;
-    const o = originOf(t, new THREE.Vector3());
-    const pos = new THREE.Vector3(0, deckY, zc).applyQuaternion(t.q).add(o);
-    v.q.copy(t.q);
-    const com = new THREE.Vector3(0, v.ph.comY, v.ph.comZ).applyQuaternion(v.q);
-    v.p.copy(pos).add(com);
+    const d = t.info.d, deckY = d.gc + 1.02, half = d.L / 2;
+    const zs = d.hood + d.ws + d.roof + 0.1 - half + 0.62 + v.info.len / 2; // החזית — מאחורי מגן הראש והכננת
+    const k = t.towK == null ? 1 : t.towK, wb = v.info.wb;
+    let x = 0, y = deckY, z = zs, pitch = 0;
+    if (k < 1) {
+      z = t.towZ0 + (zs - t.towZ0) * k; x = t.towX0 * Math.max(0, 1 - k * 4);
+      const h = (q) => deckY * Math.max(0, Math.min(1, (half + RAMP - q) / RAMP));
+      const zf = z + (t.towFlip ? -v.info.zR : v.info.zF), yf = h(zf), yr = h(zf + wb); // הציר שקרוב לגרר, והשני
+      y = yf + ((yr - yf) * (z - zf)) / wb; pitch = Math.atan2(yf - yr, wb);
+    }
+    const o = originOf(t, _tw.c), q = _tw.q.copy(t.q);
+    if (pitch) q.multiply(_tw.q2.setFromAxisAngle(AX, pitch));
+    if (t.towFlip) q.multiply(_tw.q2.setFromAxisAngle(AY, Math.PI));
+    _tw.p.set(x, y, z).applyQuaternion(t.q).add(o);
+    if (k < 0.2 && t.towQ0) { // מהמקום שבו הרכב עמד — מתיישרים בהדרגה
+      const w = k / 0.2, u = w * w * (3 - 2 * w);
+      _tw.p.lerpVectors(t.towP0, _tw.p, u); q.slerpQuaternions(t.towQ0, q, u);
+    }
+    v.q.copy(q);
+    v.p.set(0, v.ph.comY, v.ph.comZ).applyQuaternion(v.q).add(_tw.p);
     v.vel.copy(t.vel); v.w.copy(t.w);
-    v.speed = t.speed; v.heading = t.heading;
+    v.speed = t.speed; v.heading = t.towFlip ? t.heading + Math.PI : t.heading;
     for (const w of v.wheels) { w.contact = false; w.sLen = v.ph.susp; w.spinV = 0; }
   }
 
