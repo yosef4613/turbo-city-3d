@@ -102,13 +102,13 @@ export default (place) => {
     ],
     actions: (R) => [
       ...L.map((s) => ({ id: 'car:' + s.id, room: 'hall', ...near(s), text: `${s.name} · ${nis(s.price)}`, sub: () => { const c = shop.car(s.type); return c && c.owned ? 'כבר שלך' : 'מחיר, נתונים, קנייה ונסיעת מבחן'; }, run: () => shop.card(s.type, { color: s.color, done: after(R), leave: leave(R) }) })),
-      { id: 'seller', room: 'hall', at: { x: S.desk.fronts[0].x, z: S.desk.fronts[0].z }, r: 1.9, first: true, text: 'לדבר עם זלמן', sub: 'כל הרכבים שבקטלוג', run: () => { R.say('zalman', 'ברוך הבא! הנה כל הקטלוג, תגיד לי מה מתאים לך.', 3.4); shop.openCatalog({ done: after(R), leave: leave(R) }); } },
+      { id: 'seller', room: 'hall', at: { x: S.desk.fronts[0].x, z: S.desk.fronts[0].z }, r: 1.9, first: true, text: 'לדבר עם זלמן', sub: 'כל הרכבים שבקטלוג', run: () => { R.say('zalman', 'ברוך הבא! הנה כל הקטלוג, תגיד לי מה מתאים לך.', 3.4); shop.openCatalog({ done: after(R) }); } },
       { id: 'coffee', room: 'hall', at: [-13.4, -19.9], r: 1.5, text: 'קפה ועוגייה', sub: 'על חשבון הבית', run: () => { R.work(1.6, 'מוזג קפה', () => { R.sfx('ding'); R.toast('קפה חם ועוגיית שוקולד. עכשיו אפשר לבחור רכב בנחת', 'info'); }, { sfx: 'click' }); } },
       { id: 'sofa', room: 'hall', at: [S.sofa.seats[0].x + 0.9, S.sofa.seats[0].z], r: 1.1, text: 'לשבת רגע', when: () => !R.st.seated, run: () => R.sit(S.sofa.seats[0]) },
       { id: 'board', room: 'hall', at: [X0 + 1, -15.2], r: 1.1, text: 'מה בתצוגה היום', sub: 'מתחלף כל יום', run: () => 'היום באולם: ' + L.map((s) => s.name).join(', ') },
     ],
     anchors: { seller: { room: 'hall', x: -3.4, z: -17.6, yaw: 0 }, stage: { room: 'hall', x: 0, z: -7.2, yaw: 0 }, delivery: { room: 'hall', x: X0 + 1.9, z: -BAY_D, yaw: -PI / 2 } },
-    start(R) { R.dealer = { shop, lineup: L, models: S }; },
+    start(R) { R.call('ui', 'carHallWarm'); R.dealer = { shop, lineup: L, models: S }; },
     step(R, dt) { if (S.group) { S.turn += dt * 0.16; S.group.rotation.y = -hero.at[2] - S.turn; } },
     stop() { if (shop.wants()) setTimeout(() => shop.startTest(), 80); },
   };

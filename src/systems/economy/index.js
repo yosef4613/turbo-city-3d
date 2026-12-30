@@ -292,8 +292,6 @@ export default function create() {
     },
     // --- רכבים ---
     vehicleCatalog,
-    /** הנתונים של דגם מהקטלוג, בלי לפתוח תצוגה: {speed, accel, brake, grip, nitro (0–100), kmh} */
-    vehicleStats(id) { const m = carById(id), spec = m && call('vehicles', 'spec', resolveType(m)); return spec ? statBars(spec, {}, cfg) : null; },
     ownedVehicles,
     // opts (סוכנות הרכב): {pose — איפה הרכב מחכה, color — הצבע שעמד בתצוגה}
     buyVehicle(id, opts = {}) {

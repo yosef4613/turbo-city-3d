@@ -47,10 +47,10 @@ try {
   const b1 = await ev((id) => { const c = H.E.vehicleCatalog().find((v) => v.id === id), v = c.vid && H.V.get(c.vid); return { owned: c.owned, price: c.price, money: H.E.money(), v: v && { x: v.x, z: v.z, color: H.V.saveState(c.vid).color } }; }, w1.type);
   ok('קונים ליד הרכב: המחיר ירד והרכב שלך', b1.owned && m1 - b1.money === b1.price, b1); ok('הרכב מחכה בסככת המסירה, בצבע שהיה בתצוגה', !!b1.v && Math.hypot(b1.v.x - toWorld(-21, 6.2)[0], b1.v.z - toWorld(-21, 6.2)[1]) < 1.5 && String(b1.v.color).toLowerCase() === w1.color.toLowerCase(), b1);
   // ---------- אצל המוכר: המסך הגדול ----------
-  ok('ליד זלמן: F פותח את כל הקטלוג', (await at(-3.4, -17.5, Math.PI)) === 'seller'); await ev(() => H.T.input.tap('action')); await wait(900);
-  const n = await ev(() => document.querySelectorAll('.tcui .choice .sh-card').length); ok(`המסך הגדול: ${n} רכבים`, n >= 55, n); await snap('4_catalog');
-  await press('KeyF'); const two = await ev(() => document.querySelectorAll('.tcui .choice .sh-card').length); await press('KeyF');
-  const b2 = await ev(() => H.st()); ok('קונים גם מהמסך', b2.cars.includes('bicycle') || b2.cars.length === 3, { two, b2 }); await press('Escape');
+  ok('ליד זלמן: F פותח את כל הקטלוג', (await at(-3.4, -17.5, Math.PI)) === 'seller'); await ev(() => H.T.input.tap('action')); await wait(1200); await ev(() => H.T.step(6));
+  const hall = await ev(() => H.T.state().ui.hall); ok(`מסך הרכבים: ${hall && hall.n} רכבים`, !!hall && hall.n >= 55, hall); await wait(2500); await ev(() => H.T.step(20)); await snap('4_catalog');
+  const pickd = await ev(() => { const h = H.T.state().ui.hall; return h.cur && h.cur.id; }), have = await ev(() => H.E.ownedVehicles().length); await press('KeyF'); await wait(300);
+  const b2 = await ev(() => ({ n: H.E.ownedVehicles().length, hall: H.T.state().ui.hall })); ok('קונים גם מהמסך, והוא נסגר', b2.n === have + 1 && !b2.hall, { pickd, b2 });
   // ---------- יוצאים אל הרכב ----------
   await at(-16, -10.8, -Math.PI / 2); await go(() => H.R.state() === 'out', 20); await wait(500); await ev(() => H.T.step(30)); await snap('5_delivery');
   const o = await ev((id) => { const c = H.E.vehicleCatalog().find((v) => v.id === id), v = H.V.get(c.vid), p = H.P.position(); return { state: H.R.state(), d: Math.hypot(v.x - p.x, v.z - p.z) }; }, w1.type);

@@ -161,26 +161,17 @@ try {
   // --- זרימה: קניית רכב ---
   await click(page, 'tab_cars');
   const mv = (await st(page)).money;
-  await click(page, 'v_hatch');
-  s = await st(page);
-  ok('לחיצה על רכב → previewVehicle (preview() לא null)', s.preview && s.preview.kind === 'vehicle' && s.preview.id === 'hatch' && s.mode === 'preview', JSON.stringify({ pv: s.preview, mode: s.mode }));
-  await shot(page, '1080_preview_vehicle', 40);
-  await page.keyboard.press('ArrowLeft');
-  await step(page, 2);
-  const nx = await st(page);
-  ok('← — הרכב הבא בלי לצאת מהתצוגה', nx.preview && nx.preview.kind === 'vehicle' && nx.preview.id !== 'hatch' && nx.mode === 'preview' /* r3-car-types: הקטלוג גדל — הבא אחרי העירונית לפי המחיר */, JSON.stringify(nx.preview));
-  await shot(page, '1080_preview_vehicle_next', 30);
-  await page.keyboard.press('ArrowRight');
-  await step(page, 2);
-  ok('→ — חזרה לקודם', (await st(page)).preview?.id === 'hatch');
-  // (r7-dealer) רכבים קונים בסוכנות: בתצוגה אין "קנה", אלא ניווט לסוכנות, בלי חיוב
-  ok('תצוגת רכב במוסך — בלי "קנה", עם "לסוכנות הרכב"', !(await page.$('.phone-wrap [data-id="pv_buy"]')) && !!(await page.$('.phone-wrap [data-id="pv_dealer"]')));
-  await click(page, 'pv_dealer');
+  ok('השורה "לקנות רכב: סוכנות הרכב" בראש הלשונית', /סוכנות הרכב/.test(await page.textContent('.phone-wrap [data-id="g_dealer"]')));
+  // (r7-dealer) רכבים קונים בסוכנות: במוסך רק הקטלוג, במסך הרכבים, והכפתור מסמן את הסוכנות בלי חיוב
+  await click(page, 'g_catalog'); await step(page, 3); await page.waitForTimeout(500);
+  const hall = await ev(page, () => window.__TC3D.state().ui.hall);
+  ok('הקטלוג נפתח במסך הרכבים', hall && hall.n > 50, JSON.stringify(hall && { n: hall.n, place: hall.place }));
+  await page.keyboard.press('KeyF'); await step(page, 3);
   s = await st(page);
   const gps = await ev(page, () => { const T = window.__TC3D, g = T.api('ui').gps(), p = T.api('world').poi('car_dealer'); return !!g && Math.hypot(g.x - p.x, g.z - p.z) < 5; });
-  ok('"לסוכנות הרכב" — מסומנת במפה, הכסף לא ירד, התצוגה נסגרה', gps && s.money === mv && s.preview === null && s.mode === 'garage', JSON.stringify({ gps, money: s.money, mv, mode: s.mode }));
-  ok('השורה "לקנות רכב: סוכנות הרכב" בראש הלשונית', /סוכנות הרכב/.test(await page.textContent('.phone-wrap [data-id="g_dealer"]')));
-  await ev(page, () => { window.__TC3D.api('economy').buyVehicle('hatch'); window.__TC3D.step(3); }); // הקנייה עצמה — tests/city/dealer.mjs
+  ok('"לסמן את הסוכנות" — מסומנת במפה, הכסף לא ירד, המסך נסגר', gps && s.money === mv && !(await ev(page, () => window.__TC3D.state().ui.hall)), JSON.stringify({ gps, money: s.money, mv }));
+  await ev(page, () => { window.__TC3D.api('economy').buyVehicle('hatch'); window.__TC3D.api('ui').openPhone('garage'); window.__TC3D.step(3); }); // הקנייה עצמה — tests/city/dealer.mjs
+  await click(page, 'tab_cars');
   await shot(page, '1080_garage_cars_owned', 4);
   // רכב שבבעלותך — "הוצא מהמוסך"; Backspace — ביטול (חזרה לרשימה)
   await click(page, 'v_hatch');
@@ -266,13 +257,9 @@ try {
   await tabsPass(p2, '720_garage', 'מסך המוסך 720');
   await click(p2, 'tab_cars');
   const m2 = (await st(p2)).money;
-  await click(p2, 'v_sedan');
+  await click(p2, 'g_dealer');
   s = await st(p2);
-  ok('720: תצוגת רכב — כרטיס בתוך המסך', s.preview && s.mode === 'preview' && fits(s) && s.spill === 0, JSON.stringify({ pv: s.preview, rect: s.rect, spill: s.spill }));
-  await shot(p2, '720_preview_vehicle', 40);
-  await click(p2, 'pv_dealer');
-  s = await st(p2);
-  ok('720: ניווט לסוכנות — בלי חיוב', s.money === m2 && s.preview === null, JSON.stringify({ money: s.money, m2 }));
+  ok('720: סימון הסוכנות — בלי חיוב', s.money === m2, JSON.stringify({ money: s.money, m2 }));
   await click(p2, 'tab_upgrades');
   await click(p2, 'u_grip');
   await shot(p2, '720_preview_upgrade', 30);

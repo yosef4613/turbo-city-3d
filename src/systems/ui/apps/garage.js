@@ -88,6 +88,11 @@ export default function createGarage(K) {
     U.setGps({ x: p.x, z: p.z }, { user: true, label: 'סוכנות הרכב' });
     U.toast('סוכנות הרכב מסומנת במפה, בשדרות הנהר', { kind: 'info', icon: 'nav' });
   }
+  // הקטלוג בלבד: מסך הרכבים עם הצילומים, והכפתור מסמן את הסוכנות
+  function openCatalog() {
+    if (S.pv) endPreview();
+    U.api('ui', 'carHall', { place: 'הקטלוג של סוכנות הרכב', title: 'כל הרכבים', buyWord: 'לסמן את הסוכנות במפה', buy: () => { U.api('ui', 'closeCarHall'); toDealer(); return false; } });
+  }
   function takeOut(id) {
     const T = eco('takeInfo', id) || {};
     if (T.reason) {
@@ -225,7 +230,7 @@ export default function createGarage(K) {
       h('div', { class: 'gr-sec' }, h('span', { text: 'הרכבים שלי' }), h('small', {}, num(mine.length), ' רכבים')),
       h('div', { class: 'gr-list' }, ...mine.map(row)),
       h('div', { class: 'gr-sec' }, h('span', { text: 'הקטלוג של הסוכנות' }), h('small', {}, num(rest.length), ' דגמים · הקנייה בסוכנות')),
-      h('div', { class: 'gr-list' }, ...rest.map(row)),
+      tbtn('לראות את כל הרכבים בתמונות', openCatalog, '', 'car', 'g_catalog'),
     ];
   }
 
