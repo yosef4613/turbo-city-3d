@@ -27,6 +27,8 @@ export const APPS = [
   { id: 'house', name: 'הבית', icon: 'home', c: '#3f9a6a' }, // r3-home8: בית השחקן — רמות, קנייה, הצצה (apps/house.js)
   { id: 'farm', name: 'החווה', icon: 'flower', c: '#5c9a3c', when: (U) => !!U.api('farm', 'info') }, // r7-farm: מההתחלה, כדי שאפשר יהיה למצוא את החווה (apps/farm.js)
   { id: 'safari', name: 'ספארי', icon: 'paw', c: '#d8681f', when: (U) => !!U.api('safari', 'status') }, // r8-safari: הרשימה "צילמתי את כולן" (apps/safari.js)
+  { id: 'camera', name: 'מצלמה', icon: 'camera', c: '#e0556a' }, // r8-goals: מצלמים דרך הטלפון (ui/camera.js)
+  { id: 'gallery', name: 'גלריה', icon: 'image', c: '#3aa6a0' }, // התמונות, האלבומים והמסך הגדול (apps/gallery.js)
   { id: 'save', name: 'שמירה', icon: 'save', c: '#4aa86a' },
   { id: 'settings', name: 'הגדרות', icon: 'gear', c: '#7d8c99' },
   { id: 'fish', name: 'יומן דגים', icon: 'fish', c: '#1b8fb8', when: (U) => !!U.api('fishing', 'journal') }, // הדיג הגדול (fishing/life/app.js)
@@ -54,14 +56,16 @@ export function createPhone(U) {
   const status = h('div', { class: 'status' }, timeEl, h('div', { class: 'r' }, sig.c, bat.c));
   const backBtn = h('button', { class: 'ib tc-interactive', title: 'חזרה', on: { click: () => back() } }, iconEl('back', 18, tok['tc-ink'], 'ico', 2.4));
   const ttl = h('div', { class: 'ttl' });
-  const head = h('div', { class: 'head home' }, backBtn, ttl);
+  // מסך גדול (B, או הכפתור): אותה אפליקציה על כל המסך — מעטפת לכל הטלפון. E או Esc מחזירים לטלפון
+  const bigBtn = h('button', { class: 'ib big-b tc-interactive', title: 'מסך גדול (B)', on: { click: () => setBig(!P.big) } }, iconEl('expand', 18, tok['tc-ink'], 'ico', 2.4));
+  const head = h('div', { class: 'head home' }, backBtn, ttl, bigBtn);
   const body = h('div', { class: 'pcont' });
   const callLayer = h('div', { class: 'call-layer' });
   const screen = h('div', { class: 'screen' }, h('div', { class: 'island' }), status, head, body, h('div', { class: 'homeln tc-interactive', title: 'מסך הבית', on: { click: () => home() } }, h('i')), callLayer);
   const phone = h('div', { class: 'phone' }, screen);
   const root = h('div', { class: 'phone-wrap', data: { mode: '' } }, phone);
 
-  const P = { open: false, app: 'home', stack: [], call: null, refreshT: null };
+  const P = { big: false, open: false, app: 'home', stack: [], call: null, refreshT: null };
 
   // ===== ניתוב =====
   function show(view, { push = true } = {}) {
@@ -72,9 +76,13 @@ export function createPhone(U) {
     U.emit('ui:phone-app', { app: view.app });
   }
   // מסך רחב (טאבלט) לאפליקציות עם הרבה כרטיסים: המוסך, הנכסים, הבית, הדברים שלי. בנסיעה נשאר טלפון צר, שרואים את הכביש
-  const WIDE = new Set(['garage', 'growth', 'business', 'bizinfo', 'house', 'stuff', 'stuffcat', 'fish', 'team', 'flights', 'news', 'goals']);
+  const WIDE = new Set(['garage', 'growth', 'business', 'bizinfo', 'house', 'stuff', 'stuffcat', 'fish', 'team', 'flights', 'news', 'goals', 'gallery', 'galbum', 'gphoto', 'ghang']);
   const isWide = () => root.classList.contains('tab');
-  function shape(app) { root.dataset.app = app; const p = U.playerPose && U.playerPose(); root.classList.toggle('tab', WIDE.has(app) && !(p && Math.abs(p.kmh || 0) > 8 && !isWide())); }
+  function shape(app) { root.dataset.app = app; const p = U.playerPose && U.playerPose(); root.classList.toggle('tab', P.big || WIDE.has(app) && !(p && Math.abs(p.kmh || 0) > 8 && !isWide())); }
+  function setBig(on, quiet) {
+    on = !!on; if (on === P.big) return false; const p = U.playerPose && U.playerPose(); if (on && (!P.open || P.call || root.dataset.mode || (p && Math.abs(p.kmh || 0) > 8))) return false;
+    P.big = on; root.classList.toggle('big', on); if (U.rootEl) U.rootEl.classList.toggle('phone-big', on); if (P.open && !P.call && !quiet) render(); U.emit('ui:phone-big', { on }); return true;
+  }
   // תמונה מצוירת (ui/shop/art.js, scenes.js) — נטענת פעם אחת, ונכנסת כשהיא מוכנה
   let art = null, artP = null;
   const loadArt = () => (art ? Promise.resolve(art) : (artP || (artP = Promise.all([import('./shop/art.js'), import('./shop/scenes.js'), import('./shop/goals_art.js')]).then(([a]) => (art = a.productArt)))).catch((e) => { artP = null; throw e; }));
@@ -254,7 +262,7 @@ export function createPhone(U) {
 
     map() {
       const box = h('div', { class: 'phmap' });
-      const W = 326, H = 330;
+      const W = P.big ? Math.round(Math.min(1500, innerWidth / (parseFloat(getComputedStyle(root).zoom) || 1) - 60)) : 326, H = P.big ? Math.round(W * 0.42) : 330;
       const cvx = hiCanvas(W, H);
       box.append(cvx.c);
       const pose = U.playerPose() || { x: 2000, z: 2000, heading: 0 };
@@ -436,6 +444,7 @@ export function createPhone(U) {
     refresh: () => refresh(), rerender: (focus) => { if (focus) P.focusId = focus; if (P.open && !P.call) render(); }, close: () => close(), openApp: (id, args) => openApp(id, args),
     back: () => back(), view: () => P.viewArgs, body, phoneRoot: root, isOpen: () => P.open, inCall: () => !!P.call,
     setMode: (m) => { root.dataset.mode = m || ''; },
+    big: () => P.big, setBig: (on) => setBig(on), focus: (id) => { const e = byId(id); if (e) nav.focus(e); },
     pic, app: (id) => appApis[id], hasView: (name) => !!VIEWS[name],
   };
   const appApis = {};
@@ -453,6 +462,7 @@ export function createPhone(U) {
   // ===== שיחה =====
   // incoming: מסך "שיחה נכנסת" עם טבעות; אחרי רגע (או Enter) — "בשיחה" עם שעון וכתוביות
   function startCall(ch, name) {
+    setBig(false, true);
     P.call = { ch, name, t0: performance.now(), live: false, lines: [] };
     const cap = h('div', { class: 'cap', text: '' });
     const tm = h('div', { class: 'tm', dir: 'ltr' });
@@ -533,7 +543,7 @@ export function createPhone(U) {
   function close() {
     if (!P.open) return false;
     if (P.call && P.call.live) { P.closeAfterCall = true; }
-    P.open = false;
+    setBig(false, true); P.open = false;
     root.classList.remove('on');
     hookAll('onClose');
     clearTimeout(P.refreshT);
@@ -553,6 +563,7 @@ export function createPhone(U) {
       return code.startsWith('Arrow');
     }
     if (code === 'Backspace') { back(); return true; }
+    for (const m of Object.values(appApis)) if (m.key && m.key(code)) return true; // אפליקציה עם מקשים משלה (תמונה בגלריה: חצים)
     return nav.key(code);
   }
 
@@ -577,8 +588,9 @@ export function createPhone(U) {
     get app() { return P.call ? 'call' : P.app; },
     get inCall() { return !!P.call; },
     openApp: (id, args) => { if (!P.open) open('home'); openApp(id, args); },
-    get wide() { return P.open && !P.call && isWide(); }, get age() { return performance.now() - P.t0; },
-    cancel: () => Object.values(appApis).some((m) => typeof m.cancel === 'function' && m.cancel()), // תצוגה פתוחה בתוך אפליקציה (המוסך): E סוגר רק אותה
+    get wide() { return P.open && !P.call && (isWide() || P.big); }, get big() { return P.big; }, setBig: (on) => setBig(on), focus: (id) => { const e = byId(id); if (e) nav.focus(e); }, get age() { return performance.now() - P.t0; },
+    shrink: () => !!(appApis.gallery && appApis.gallery.cancel()) || setBig(false), // Esc: מהמצגת ומהמסך הגדול חוזרים לטלפון; מכל מקום אחר בטלפון — למשחק
+    cancel: () => Object.values(appApis).some((m) => typeof m.cancel === 'function' && m.cancel()) || setBig(false), // תצוגה פתוחה בתוך אפליקציה (המוסך): E סוגר רק אותה
     apps: appApis, hook: hookAll,
     back, home,
   };

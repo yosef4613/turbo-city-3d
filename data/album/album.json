@@ -1,0 +1,282 @@
+{
+ "version": 1,
+ "note": "כל עמודי האלבומים של מצלמת הטלפון: שורה לכל מין, מקום, רכב, דמות ורגע. מי שמוסיף: docs/v2/r8-goals.md, \"אלבום: להוסיף מין\". הדגים נכנסים לבד מ-data/fishing/life.json",
+ "albums": [
+  {
+   "id": "animals",
+   "name": "חיות",
+   "icon": "gl_birds",
+   "prize": 3000,
+   "areas": [
+    {
+     "id": "city",
+     "name": "חיות העיר",
+     "prize": 400
+    },
+    {
+     "id": "parks",
+     "name": "חיות הפארקים",
+     "prize": 700
+    },
+    {
+     "id": "farm",
+     "name": "חיות החווה",
+     "prize": 600
+    },
+    {
+     "id": "sea",
+     "name": "חיות הים והחוף",
+     "prize": 700
+    },
+    {
+     "id": "north",
+     "name": "חיות הצפון",
+     "prize": 900
+    },
+    {
+     "id": "safari",
+     "name": "חיות הספארי",
+     "prize": 1500
+    }
+   ]
+  },
+  {
+   "id": "fish",
+   "name": "דגים",
+   "icon": "fish",
+   "prize": 3000,
+   "areas": [
+    {
+     "id": "pond",
+     "name": "דגי האגם",
+     "prize": 700
+    },
+    {
+     "id": "shore",
+     "name": "דגי החוף",
+     "prize": 1200
+    },
+    {
+     "id": "deep",
+     "name": "דגי הים הפתוח",
+     "prize": 900
+    }
+   ]
+  },
+  {
+   "id": "places",
+   "name": "מקומות",
+   "icon": "skyline",
+   "prize": 4000,
+   "areas": [
+    {
+     "id": "center",
+     "name": "מרכז העיר",
+     "prize": 900
+    },
+    {
+     "id": "sea",
+     "name": "הים והנמל",
+     "prize": 900
+    },
+    {
+     "id": "out",
+     "name": "מחוץ למרכז",
+     "prize": 700
+    },
+    {
+     "id": "home",
+     "name": "הבית והשכונה",
+     "prize": 400
+    }
+   ]
+  },
+  {
+   "id": "cars",
+   "name": "רכבים",
+   "icon": "car",
+   "prize": 2000,
+   "areas": [
+    {
+     "id": "street",
+     "name": "בכביש",
+     "prize": 500
+    },
+    {
+     "id": "fine",
+     "name": "מיוחדים",
+     "prize": 400
+    },
+    {
+     "id": "service",
+     "name": "רכבי שירות",
+     "prize": 700
+    }
+   ]
+  },
+  {
+   "id": "craft",
+   "name": "מטוסים, אוניות ורכבות",
+   "icon": "plane",
+   "prize": 2500,
+   "areas": [
+    {
+     "id": "air",
+     "name": "בשדה התעופה",
+     "prize": 600
+    },
+    {
+     "id": "sea",
+     "name": "בים",
+     "prize": 800
+    },
+    {
+     "id": "land",
+     "name": "על המסילה",
+     "prize": 200
+    }
+   ]
+  },
+  {
+   "id": "crew",
+   "name": "הצוות והעיר",
+   "icon": "gl_team",
+   "prize": 1500,
+   "areas": [
+    {
+     "id": "crew",
+     "name": "מי שפוגשים",
+     "prize": 0
+    }
+   ]
+  },
+  {
+   "id": "moments",
+   "name": "רגעים",
+   "icon": "sunrise",
+   "prize": 2000,
+   "areas": [
+    {
+     "id": "sky",
+     "name": "בשמיים",
+     "prize": 600
+    },
+    {
+     "id": "night",
+     "name": "בלילה",
+     "prize": 500
+    }
+   ]
+  }
+ ],
+ "pages": [
+  {"id":"pigeon","album":"animals","area":"city","name":"יונה","hint":"ביום, בכיכר העיר, בשוק וברחבת מגדל הרקיע. לא לרוץ אליהן: הן עפות","find":{"api":"animals","kind":"pigeon","h":0.3,"w":0.35,"far":45},"shape":{"geo":"pigeon"}},
+  {"id":"cat","album":"animals","area":"city","name":"חתול","hint":"ליד קירות של בתים ועל אדניות נמוכות. גם בלילה","find":{"api":"animals","kind":"cat","h":0.38,"w":0.5,"far":60,"night":1},"shape":{"geo":"cat"}},
+  {"id":"songbird","album":"animals","area":"city","name":"דרור","hint":"ביום, על זרועות של פנסי רחוב ועל הדשא. צריך זום","find":{"api":"animals","kind":"songbird","h":0.16,"w":0.18,"far":32},"shape":{"geo":"songbird"}},
+  {"id":"dog","album":"animals","area":"parks","name":"כלב","hint":"ביום, בשבילי הפארקים עם הבעלים, ובחצרות בפרברים","find":{"api":"animals","kind":"dog","h":0.72,"w":0.95,"far":90},"shape":{"geo":"dog"}},
+  {"id":"butterfly","album":"animals","area":"parks","name":"פרפר","hint":"ביום יפה, מעל ערוגות הפרחים בפארקים. ממש קרוב, עם זום","find":{"api":"animals","kind":"butterfly","h":0.1,"w":0.12,"far":16},"shape":{"geo":"butterfly"}},
+  {"id":"swan","album":"animals","area":"parks","name":"ברבור","hint":"על האגם בכל פארק","find":{"api":"parks","kind":"swan","h":0.85,"w":1.1,"far":90},"shape":{"path":"M22 92c0-18 20-26 42-26 14 0 24 4 34 2 10-2 14-10 12-20-2-9-10-13-10-22 0-8 7-14 16-14 7 0 12 4 14 9l12 5-13 3c-3 3-9 4-11 8-1 7 9 15 8 32-1 18-16 30-40 32H44C30 101 22 98 22 92z"}},
+  {"id":"duck","album":"animals","area":"parks","name":"ברווז","hint":"על האגם בפארק, ליד הברבורים","find":{"api":"parks","kind":"duck","h":0.34,"w":0.5,"far":55},"shape":{"path":"M20 86c6-4 8-12 16-16 14-7 34-2 48-4 8-1 12-6 12-14 0-12 9-20 20-20 9 0 16 5 18 12l12 6-14 3c-4 5-8 8-8 15 0 18-18 32-44 32H50C34 100 26 94 20 86z"}},
+  {"id":"chick","album":"animals","area":"parks","name":"אפרוח ברווז","hint":"באגם, שוחה אחרי ההורים. קטן, צריך זום","find":{"api":"parks","kind":"chick","h":0.2,"w":0.26,"far":34},"shape":{"path":"M40 88c4-3 5-9 11-12 10-5 20-1 30-3 5-1 7-5 7-10-3-16 6-27 19-27 11 0 19 8 20 17l11 5-12 4c-3 4-6 6-6 11 0 15-14 27-34 27H62C50 100 44 95 40 88z"}},
+  {"id":"turtle","album":"animals","area":"parks","name":"צב","hint":"על סלע שטוח ליד השפה של כל אגם. הוא מושך את הראש כשמביטים בו","find":{"api":"parks","kind":"turtle","h":0.3,"w":0.5,"far":34},"shape":{"path":"M22 92c4-30 24-46 50-46s44 16 48 38c6-8 12-14 20-14 8 0 13 5 13 11s-6 11-14 12c-6 6-14 7-22 7H34c-6 0-12-3-12-8zM36 100h16v8H38zM92 100h16l-2 8H94z"}},
+  {"id":"gull","album":"animals","area":"sea","name":"שחף","hint":"על החוף, המזחים, הנמל והאי. כשהוא חג, להרים את הטלפון","find":{"api":"animals","kind":"gull","h":0.42,"w":0.9,"far":130},"shape":{"geo":"gull"}},
+  {"id":"dolphin","album":"animals","area":"sea","name":"דולפין","hint":"ביום, במפרץ. קופצים שלוש פעמים וצוללים, כל חצי דקה בערך","find":{"api":"animals","kind":"dolphin","h":0.9,"w":2.5,"far":420},"shape":{"geo":"dolphin"}},
+  {"id":"ibex","album":"animals","area":"north","name":"יעל","hint":"על המדרון הסלעי שמתחת למצפה הרכס, ביום","find":{"api":"animals","kind":"ibex","h":0.95,"w":1.1,"far":180},"shape":{"api":"animals","kind":"ibex"}},
+  {"id":"gazelle","album":"animals","area":"north","name":"צבי","hint":"באחו שממערב לדרך הצפון, לפני היער, ביום","find":{"api":"animals","kind":"gazelle","h":1.2,"w":1.2,"far":180},"shape":{"api":"animals","kind":"gazelle"}},
+  {"id":"eagle","album":"animals","area":"north","name":"עיט","hint":"בשמיים ליד מצפה הרכס, באמצע היום","find":{"api":"animals","kind":"eagle","h":0.8,"w":3.5,"far":220},"shape":{"api":"animals","kind":"eagle"}},
+  {"id":"hoopoe","album":"animals","area":"north","name":"דוכיפת","hint":"בקרחת היער שליד הזינוק של הראלי, ביום. להתקרב לאט","find":{"api":"animals","kind":"hoopoe","h":0.25,"w":0.35,"far":40},"shape":{"api":"animals","kind":"hoopoe"}},
+  {"id":"stork","album":"animals","area":"north","name":"חסידה","hint":"על החוף המערבי של אגם הצפון, ביום, באביב ובסתיו","find":{"api":"animals","kind":"stork","h":1.1,"w":0.9,"far":150},"shape":{"api":"animals","kind":"stork"}},
+  {"id":"owl","album":"animals","area":"north","name":"ינשוף","hint":"על סככת העץ של מצפה הרכס, בלילה","find":{"api":"animals","kind":"owl","h":0.5,"w":0.3,"far":60,"night":1},"shape":{"api":"animals","kind":"owl"}},
+  {"id":"fox","album":"animals","area":"north","name":"שועל","hint":"חוצה לרגע בין העצים בצפון, בלילה","find":{"api":"animals","kind":"fox","h":0.45,"w":0.8,"far":100,"night":1},"shape":{"api":"animals","kind":"fox"}},
+  {"id":"hedgehog","album":"animals","area":"north","name":"קיפוד","hint":"לאורך הגדרות של כפר האגם, בלילה","find":{"api":"animals","kind":"hedgehog","h":0.16,"w":0.28,"far":25,"night":1},"shape":{"api":"animals","kind":"hedgehog"}},
+  {"id":"giraffe","album":"animals","area":"safari","name":"ג'ירפה","hint":"בפארק הספארי, מיד בתחילת המסלול. אפשר גם משביל התצפית","find":{"api":"safari","kind":"giraffe","h":5.1,"w":3.1,"far":260},"shape":{"api":"safari","kind":"giraffe"}},
+  {"id":"zebra","album":"animals","area":"safari","name":"זברה","hint":"בפארק הספארי, בצד של הזריחה, אחרי הג'ירפות","find":{"api":"safari","kind":"zebra","h":1.9,"w":2.2,"far":190},"shape":{"api":"safari","kind":"zebra"}},
+  {"id":"ostrich","album":"animals","area":"safari","name":"יען","hint":"בפארק הספארי, אחרי הזברות","find":{"api":"safari","kind":"ostrich","h":2.4,"w":1.7,"far":180},"shape":{"api":"safari","kind":"ostrich"}},
+  {"id":"safari_gazelle","album":"animals","area":"safari","name":"צבי הספארי","hint":"בפארק הספארי, בתוך הלולאה, ליד הדרך","find":{"api":"safari","kind":"gazelle","h":1.3,"w":1.1,"far":120},"shape":{"api":"safari","kind":"gazelle"}},
+  {"id":"elephant","album":"animals","area":"safari","name":"פיל","hint":"בפארק הספארי, ליד בור המים הקטן","find":{"api":"safari","kind":"elephant","h":3.1,"w":4.8,"far":320},"shape":{"api":"safari","kind":"elephant"}},
+  {"id":"hippo","album":"animals","area":"safari","name":"היפופוטם","hint":"בפארק הספארי, בבריכה הגדולה. רוב הזמן רואים רק את הגב","find":{"api":"safari","kind":"hippo","h":1.6,"w":3.8,"far":200},"shape":{"api":"safari","kind":"hippo"}},
+  {"id":"rhino","album":"animals","area":"safari","name":"קרנף","hint":"בפארק הספארי, אחרי בריכת ההיפופוטמים","find":{"api":"safari","kind":"rhino","h":1.8,"w":3.9,"far":220},"shape":{"api":"safari","kind":"rhino"}},
+  {"id":"camel","album":"animals","area":"safari","name":"גמל","hint":"בפארק הספארי, לפני השער של האריות","find":{"api":"safari","kind":"camel","h":2.4,"w":3.3,"far":220},"shape":{"api":"safari","kind":"camel"}},
+  {"id":"lion","album":"animals","area":"safari","name":"אריה","hint":"בפארק הספארי, מאחורי השער הכפול. מצלמים מהרכב כשהוא עומד","find":{"api":"safari","kind":"lion","h":1.5,"w":2.5,"far":190},"shape":{"api":"safari","kind":"lion"}},
+  {"id":"monkey","album":"animals","area":"safari","name":"קוף","hint":"בפארק הספארי, על הסלעים ומתקן הטיפוס. צריך זום","find":{"api":"safari","kind":"monkey","h":0.7,"w":0.8,"far":75},"shape":{"api":"safari","kind":"monkey"}},
+  {"id":"safari_ibex","album":"animals","area":"safari","name":"יעל הספארי","hint":"בפארק הספארי, על הר הסלעים","find":{"api":"safari","kind":"ibex","h":1.3,"w":1.1,"far":120},"shape":{"api":"safari","kind":"ibex"}},
+  {"id":"pavo","album":"animals","area":"safari","name":"טווס","hint":"בכפר המבקרים של הספארי. כשמתקרבים הוא פורש זנב","find":{"api":"safari","kind":"pavo","h":1,"w":1.6,"far":110},"shape":{"api":"safari","kind":"pavo"}},
+  {"id":"farm_cow","album":"animals","area":"farm","name":"פרה","hint":"באחו הגדול, מערבית לשביל המכלאות","find":{"api":"farm","kind":"cow","h":1.5,"w":2.4,"far":120},"shape":{"api":"farm","kind":"cow"}},
+  {"id":"farm_sheep","album":"animals","area":"farm","name":"כבשה","hint":"במכלאת הכבשים והעיזים, ביום","find":{"api":"farm","kind":"sheep","h":0.9,"w":1.1,"far":90},"shape":{"geo":"sheep"}},
+  {"id":"farm_goat","album":"animals","area":"farm","name":"עז","hint":"במכלאת הכבשים והעיזים, ביום","find":{"api":"farm","kind":"goat","h":0.85,"w":1,"far":90},"shape":{"geo":"goat"}},
+  {"id":"farm_horse","album":"animals","area":"farm","name":"סוס","hint":"בחצר האורווה","find":{"api":"farm","kind":"horse","h":1.9,"w":2.2,"far":120},"shape":{"geo":"horse"}},
+  {"id":"farm_donkey","album":"animals","area":"farm","name":"חמור","hint":"בחצר האורווה, ליד הסוסים","find":{"api":"farm","kind":"donkey","h":1.5,"w":1.7,"far":110},"shape":{"api":"farm","kind":"donkey"}},
+  {"id":"farm_hen","album":"animals","area":"farm","name":"תרנגולת","hint":"בלול, ביום. בלילה הן בפנים","find":{"api":"farm","kind":"hen","h":0.42,"w":0.4,"far":36},"shape":{"geo":"hen"}},
+  {"id":"farm_rooster","album":"animals","area":"farm","name":"תרנגול","hint":"בלול, יש רק אחד. צריך להתקרב","find":{"api":"farm","kind":"rooster","h":0.55,"w":0.5,"far":14},"shape":{"geo":"rooster"}},
+  {"id":"farm_duck","album":"animals","area":"farm","name":"ברווז החווה","hint":"בבריכה שליד האורווה","find":{"api":"farm","kind":"duck","h":0.4,"w":0.45,"far":45},"shape":{"api":"farm","kind":"duck"}},
+  {"id":"car_city","album":"cars","area":"street","name":"מכונית עירונית","hint":"ברחובות העיר, קטנה וקצרה","find":{"api":"cars","far":90,"night":1,"cat":"city"},"shape":{"path":"M30 90V70c2-6 6-10 14-11l14-19c3-4 7-6 12-6h26c6 0 10 2 14 7l12 19c6 2 10 6 10 12v18zM40 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM98 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0z"}},
+  {"id":"car_family","album":"cars","area":"street","name":"מכונית משפחתית","hint":"בכל כביש. עוצרים בצד ומרימים את הטלפון","find":{"api":"cars","far":90,"night":1,"cat":"family"},"shape":{"path":"M12 90V74c2-6 8-9 20-11l18-17c4-4 9-6 15-6h26c7 0 12 2 17 7l16 16c14 2 24 5 25 13v14zM30 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM106 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0z"}},
+  {"id":"car_suv","album":"cars","area":"street","name":"ג׳יפ","hint":"ברחובות, ובעיקר בשכונות ובדרכים שמחוץ לעיר","find":{"api":"cars","far":90,"night":1,"cat":"suv"},"shape":{"path":"M14 88V62c1-3 4-5 8-5l10-22c1-3 4-5 8-5h62c5 0 8 2 11 6l13 21 18 5c4 1 6 4 6 8v18zM30 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM106 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0z"}},
+  {"id":"car_pickup","album":"cars","area":"street","name":"טנדר","hint":"באזור הנמל, התעשייה והחווה","find":{"api":"cars","far":90,"night":1,"cat":"pickup"},"shape":{"path":"M10 88V62h56l10-22c2-4 5-6 10-6h20c5 0 9 2 12 6l12 21 16 4c4 1 6 4 6 8v15zM26 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM110 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0z"}},
+  {"id":"car_van","album":"cars","area":"street","name":"מסחרית","hint":"ליד חנויות והמרכז הלוגיסטי","find":{"api":"cars","far":90,"night":1,"cat":["work","mpv"]},"shape":{"path":"M10 90V34c0-5 3-8 8-8h84c6 0 10 2 13 7l15 27 16 6c4 1 6 4 6 8v16zM26 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM110 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0z"}},
+  {"id":"moto","album":"cars","area":"street","name":"אופנוע","hint":"בין הרכבים בכביש. גם קטנוע ואופניים נחשבים","find":{"api":"cars","far":90,"night":1,"cat":"moto","h":1.2,"w":1.8},"shape":{"path":"M30 92a18 18 0 1 0 .1 0zM126 92a18 18 0 1 0 .1 0zM34 74l20-22h34l12-16h14v7h-10l10 22-8 5-10-20-14 22H58l-20 8z"}},
+  {"id":"car_sport","album":"cars","area":"fine","name":"מכונית ספורט","hint":"בטיילת, במרכז העיר וליד מסלול המירוצים","find":{"api":"cars","far":90,"night":1,"cat":"sport"},"shape":{"path":"M8 88V76c4-6 16-9 30-11l20-13c6-4 12-5 20-5 14 0 24 4 34 13 20 1 38 5 40 13v15zM24 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM110 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0z"}},
+  {"id":"car_lux","album":"cars","area":"fine","name":"רכב יוקרה","hint":"ליד מגדלי התאומים, המלון והמרינה","find":{"api":"cars","far":90,"night":1,"cat":"lux"},"shape":{"path":"M6 88V72c2-5 10-8 24-10l18-15c4-3 9-5 15-5h30c8 0 14 2 20 7l15 13c16 1 26 5 26 12v14zM22 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM110 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0z"}},
+  {"id":"taxi","album":"cars","area":"service","name":"מונית","hint":"ברחובות העיר. לפי הצבע הצהוב והשלט שעל הגג","find":{"api":"cars","far":90,"night":1,"kind":["taxi","taximpv","turbo_taxi"]},"shape":{"path":"M12 90V74c2-6 8-9 20-11l18-17c4-4 9-6 15-6h4v-8h18v8h4c7 0 12 2 17 7l16 16c14 2 24 5 25 13v14zM30 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM106 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0z"}},
+  {"id":"bus","album":"cars","area":"service","name":"אוטובוס","hint":"בתחנות האוטובוס. הוא עוצר לכמה שניות","find":{"api":"cars","far":130,"night":1,"kind":["bus","turbo_bus","turbo_citybus"]},"shape":{"path":"M6 92V28c0-5 3-8 8-8h132c5 0 8 3 8 8v64zM16 32h22v24H16zM44 32h22v24H44zM72 32h22v24H72zM100 32h22v24h-22zM128 32h18v34h-18zM26 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM108 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0z"}},
+  {"id":"police","album":"cars","area":"service","name":"ניידת משטרה","hint":"ליד מטה המשטרה, ובסיורים בעיר","find":{"api":"cars","far":90,"night":1,"kind":["police","policesuv","policebike"]},"shape":{"path":"M12 90V74c2-6 8-9 20-11l18-17c4-4 9-6 15-6h2v-7h26v7c6 0 11 2 16 7l16 16c14 2 24 5 25 13v14zM30 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM106 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0z"}},
+  {"id":"ambulance","album":"cars","area":"service","name":"אמבולנס","hint":"ליד בית החולים","find":{"api":"cars","far":90,"night":1,"kind":["ambulance","boxamb","turbo_ambulance"]},"shape":{"path":"M8 90V30c0-5 3-8 8-8h20v-7h16v7h46c5 0 8 3 8 8v14h12c5 0 8 2 11 6l13 18 8 4c3 1 5 4 5 8v10zM26 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM110 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0z"}},
+  {"id":"firetruck","album":"cars","area":"service","name":"כבאית","hint":"בתחנת הכיבוי","find":{"api":"cars","far":90,"night":1,"kind":["firetruck","pumper"]},"shape":{"path":"M4 92V46h92V34h34c6 0 10 3 12 8l10 24v26zM8 40l84-16 2 6-84 16zM18 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM52 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM114 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0z"}},
+  {"id":"tow","album":"cars","area":"service","name":"גרר","hint":"ליד המוסכים, ובדרך אל רכב תקוע","find":{"api":"cars","far":90,"night":1,"kind":["tow","heavytow","turbo_tow","turbo_heavytow","turbo_flatbed"]},"shape":{"path":"M6 90V68h44L22 34l6-5 38 39h22V44c0-4 3-7 7-7h20c5 0 8 2 11 6l12 20 12 4c4 1 6 4 6 8v15zM26 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM110 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0z"}},
+  {"id":"truck","album":"cars","area":"service","name":"משאית","hint":"באזור הנמל והמכולות, ובכביש הטבעת","find":{"api":"cars","far":130,"night":1,"kind":["truck","lighttruck","turbo_truck","turbo_light","delivan"]},"shape":{"path":"M4 92V22h98v14h22c6 0 10 2 12 8l12 26c5 1 8 4 8 9v13zM16 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM44 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM116 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0z"}},
+  {"id":"plane_park","album":"craft","area":"air","name":"מטוס בחניה","hint":"בשדה התעופה, ליד השרוולים","find":{"api":"planes","kind":["parked","taxi"],"far":900},"shape":{"path":"M8 66c0-5 6-8 16-8h72l20-30h14l-8 30h14l8-12h10l-4 18c0 4-8 6-18 6h-28l-30 32H60l14-32H28C14 74 8 71 8 66zM46 74h6v14h-6zM106 74h6v14h-6z"}},
+  {"id":"plane_up","album":"craft","area":"air","name":"מטוס ממריא","hint":"ליד המסלול. מקשיבים למנועים, ומחכים שיעלה מהקרקע","find":{"api":"planes","kind":["takeoff","climb"],"far":900},"shape":{"path":"M10 96l22-20 58-26 10-34 13-5 4 32 14-6 4-13 9-4 2 18c1 4-4 9-13 12l-26 11-14 42-12 5 0-38-50 20c-12 4-18 9-21 6z"}},
+  {"id":"plane_air","album":"craft","area":"air","name":"מטוס באוויר","hint":"כשמטוס חג מעל העיר או בא לנחיתה. להרים את הטלפון ולעשות זום","find":{"api":"planes","kind":["circuit","approach","climb"],"far":900},"shape":{"path":"M10 96l22-20 58-26 10-34 13-5 4 32 14-6 4-13 9-4 2 18c1 4-4 9-13 12l-26 11-14 42-12 5 0-38-50 20c-12 4-18 9-21 6z"}},
+  {"id":"plane_land","album":"craft","area":"air","name":"מטוס נוחת","hint":"בקצה המסלול, כשהוא בא מהים או מהצפון","find":{"api":"planes","kind":["landing","approach"],"far":900},"shape":{"path":"M10 40l28-2 62 20 28-20 14 3-16 28 14 6 12-8 9 3-10 15c-2 4-9 4-18 1l-27-9-38 20-12-3 23-27-48-16C18 47 9 45 10 40z"}},
+  {"id":"ship_cargo","album":"craft","area":"sea","name":"אוניית מכולות","hint":"בנמל, ובדרך אליו דרך גשר המגדלים","find":{"api":"ships","kind":["container","roro"],"far":800,"night":1},"shape":{"path":"M6 80h148l-12 26H20zM18 52h20v26H18zM40 52h20v26H40zM62 52h20v26H62zM84 52h20v26H84zM40 28h20v22H40zM62 28h20v22H62zM112 22h22v56h-22z"}},
+  {"id":"ship_tanker","album":"craft","area":"sea","name":"מכלית","hint":"ברציף הדלק של הנמל, ולידה גוררות","find":{"api":"ships","kind":["tanker"],"far":800,"night":1},"shape":{"path":"M6 82h148l-14 24H18zM20 72h86v8H20zM60 58h6v14h-6zM30 64h22v8H30zM74 64h22v8H74zM112 34h26v46h-26zM118 24h8v10h-8z"}},
+  {"id":"ship_ferry","album":"craft","area":"sea","name":"מעבורת","hint":"בין הנמל לאי הדייגים, ובמפרץ","find":{"api":"ships","kind":["ferry"],"far":800,"night":1},"shape":{"path":"M8 82h144l-16 24H22zM22 62h112v18H22zM36 44h80v16H36zM70 26h18v16H70z"}},
+  {"id":"ship_cruise","album":"craft","area":"sea","name":"אוניית תענוגות","hint":"מגיעה לרציף הנוסעים של הנמל. גדולה ולבנה","find":{"api":"ships","kind":["cruise","yachtL"],"far":900,"night":1},"shape":{"path":"M4 76l150 0 4-6-10 32H18zM20 62h118v12H20zM30 48h96v12H30zM42 34h70v12H42zM84 16h16v16H84zM52 24h4v10h-4z"}},
+  {"id":"ship_tug","album":"craft","area":"sea","name":"גוררת או סירת נתב","hint":"בצפון אגן הנמל, ליד אונייה שנכנסת","find":{"api":"ships","kind":["tug","pilot"],"far":800,"night":1},"shape":{"path":"M22 76l96 0 20-10-10 40H32zM52 46h40v28H52zM66 26h10v18H66zM60 32h22v5H60z"}},
+  {"id":"ship_fish","album":"craft","area":"sea","name":"ספינת דיג","hint":"יוצאת מנמל הדייגים שבאי וחוזרת אליו","find":{"api":"ships","kind":["trawl","fish"],"far":800,"night":1},"shape":{"path":"M10 74c30 10 80 10 126-8l-14 40H26zM40 50h30v26H40zM92 14h4v56h-4zM94 16l38 46-3 2-37-44zM60 26h3v24h-3z"}},
+  {"id":"boat_small","album":"craft","area":"sea","name":"סירה","hint":"במרינה וליד המזחים","find":{"api":"cars","far":140,"night":1,"cat":"boat"},"shape":{"path":"M12 72h70l12-20h8l-4 20h48c-4 16-14 28-26 32H34C22 98 14 86 12 72z"}},
+  {"id":"train","album":"craft","area":"land","name":"רכבת","hint":"בתחנות הרכבת ועל המסילה. גם מהגשר","find":{"api":"trains","far":220,"night":1},"shape":{"path":"M4 34c0-5 3-8 8-8h106c18 0 32 16 36 42v14H4zM14 38h20v18H14zM42 38h20v18H42zM70 38h20v18H70zM98 38h14c12 0 20 8 24 18H98zM4 86h150v5H4zM18 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM48 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM92 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0zM118 92a12 12 0 1 0 24 0a12 12 0 1 0-24 0z"}},
+  {"id":"city_hall","album":"places","area":"center","name":"העירייה","hint":"מהרחבה שלפניה, עם הדגלים","find":{"place":{"poi":"city_hall","x":1863,"z":1712,"h":24,"w":57},"night":1,"spot":"photo_hall"},"shape":{"path":"M10 104V60h36V44l34-20 34 20v16h36v44zM78 6h3v18h-3zM81 7l18 6-18 6z"}},
+  {"id":"sky_tower","album":"places","area":"center","name":"מגדל הרקיע","hint":"גבוה מאוד: מצלמים מרחוק, מהטיילת או מכיכר העיר","find":{"place":{"poi":"sky_tower","x":2157,"z":1803,"h":320,"w":60},"night":1},"shape":{"path":"M66 108V44l6-14V18l6-12h3l6 12v12l6 14v64zM52 108V84h12v24zM95 108V84h12v24z"}},
+  {"id":"twin_towers","album":"places","area":"center","name":"מגדלי התאומים","hint":"מהרחוב שמולם. לשים את הגשר שביניהם במרכז","find":{"place":{"poi":"twin_towers","x":1650,"z":1316,"h":228,"w":68},"night":1},"shape":{"path":"M34 108V24l14-14 14 14v84zM98 108V24l14-14 14 14v84zM62 50h36v9H62z"}},
+  {"id":"market","album":"places","area":"center","name":"השוק","hint":"בבוקר, כשהדוכנים נפתחים","find":{"place":{"poi":"old_town_market","x":1335,"z":1832,"h":9,"w":60},"night":1,"spot":"photo_market","hours":[6,11]},"shape":{"path":"M10 60l12-24h136l-8 24zM14 64h6v42h-6zM140 64h6v42h-6zM30 80h40v26H30zM84 80h44v26H84zM74 64h6v42h-6z"}},
+  {"id":"clocktower","album":"places","area":"center","name":"מגדל השעון","hint":"בעיר העתיקה. מתרחקים קצת, שייכנס כולו","find":{"place":{"poi":"clocktower","x":1936,"z":1741,"h":46,"w":12},"night":1},"shape":{"path":"M60 108V34h40v74zM56 34L80 8l24 26zM80 42a11 11 0 1 0 .1 0z"}},
+  {"id":"synagogue","album":"places","area":"center","name":"בית הכנסת הגדול","hint":"מהרחבה שלפני הכניסה","find":{"place":{"poi":"great_synagogue","x":1780,"z":1050,"h":40,"w":78},"night":1},"shape":{"path":"M18 108V62h28V50c0-20 14-34 34-34s34 14 34 34v12h28v46zM74 108V84c0-8 12-8 12 0v24z"}},
+  {"id":"bridge","album":"places","area":"center","name":"הגשר התלוי","hint":"בלילה, כשכל הכבלים מוארים","find":{"place":{"poi":"river_bridge_suspension","x":2035,"z":2115,"h":34,"w":110},"night":1,"spot":"photo_bridge","hours":[19,5.5]},"shape":{"path":"M4 84h152v7H4zM40 20h7v88h-7zM113 20h7v88h-7zM43 24L6 82h5L45 32zM45 24c12 34 58 34 70 0l2 8c-14 36-60 36-74 0zM117 24l38 58h-5l-35-50z"}},
+  {"id":"museum","album":"places","area":"center","name":"מוזיאון המדע","hint":"מהכביש שלפניו","find":{"place":{"poi":"science_museum","x":2694,"z":1478,"h":20,"w":46},"night":1},"shape":{"path":"M12 106V74h136v32zM36 72c0-28 20-46 44-46s44 18 44 46z"}},
+  {"id":"radio","album":"places","area":"center","name":"האנטנה של \"קול טורבו\"","hint":"מלמטה, עם השמיים","find":{"place":{"poi":"radio_station","x":1745,"z":1319,"h":42,"w":27},"night":1,"spot":"photo_radio"},"shape":{"path":"M78 6h4l22 102h-8l-6-26H70l-6 26h-8zM72 74h16l-3-14H75zM76 50h8l-3-14h-2z"}},
+  {"id":"lighthouse","album":"places","area":"sea","name":"המגדלור","hint":"מהאי, בשעת השקיעה","find":{"place":{"poi":"lighthouse","x":196,"z":2050,"h":36,"w":12},"night":1,"spot":"photo_lighthouse","hours":[16.5,19.8]},"shape":{"path":"M64 104l8-66h20l8 66zM70 34V22h24v12zM68 20l14-12 14 12zM40 104h84v6H40zM100 26l48-12v18zM64 26L16 14v18z"}},
+  {"id":"marina","album":"places","area":"sea","name":"המרינה","hint":"בשקיעה, מהמזח","find":{"place":{"poi":"marina","x":885,"z":1118,"h":16,"w":90},"night":1,"spot":"photo_marina","hours":[16.5,19.8]},"shape":{"path":"M10 88h44l-8 14H20zM30 26h3v58h-3zM35 30l18 50H35zM64 90h40l-7 12H72zM82 16h3v70h-3zM87 20l20 62H87zM112 90h40l-7 12h-26zM130 34h3v52h-3z"}},
+  {"id":"harbor","album":"places","area":"sea","name":"נמל הדייגים","hint":"באי, עם הסירות הצבעוניות","find":{"place":{"poi":"island_harbor","x":548,"z":1800,"h":10,"w":70},"night":1,"spot":"photo_island"},"shape":{"path":"M8 104V88h144v16zM20 86V58l16-14 16 14v28zM62 86V64l14-12 14 12v22zM100 78h46l-8 12h-30zM120 44h3v32h-3z"}},
+  {"id":"wheel","album":"places","area":"sea","name":"גלגל הטיילת","hint":"מהטיילת. בלילה הוא מואר","find":{"place":{"x":880,"z":1452,"h":66,"w":66},"night":1},"shape":{"path":"M80 8a44 44 0 1 0 .1 0zM80 16a36 36 0 1 1-.1 0zM78 14h4v76h-4zM42 50h76v4H42zM78 52l26 56h-7L80 66l-17 42h-7z"}},
+  {"id":"hotel","album":"places","area":"sea","name":"מלון המפרש","hint":"מהחוף, מהצד שבו רואים את המפרש","find":{"place":{"poi":"sail_hotel","x":781,"z":1700,"h":190,"w":72},"night":1},"shape":{"path":"M56 108V14c34 10 54 44 56 94zM46 108V20h5v88z"}},
+  {"id":"cranes","album":"places","area":"sea","name":"העגורנים בנמל","hint":"מול השמיים, כמו ג׳ירפות מברזל","find":{"place":{"poi":"port_containers","x":1250,"z":2800,"h":36,"w":110},"night":1,"spot":"photo_port"},"shape":{"path":"M16 108l12-70h6l12 70h-6l-9-56-9 56zM8 32h70v7H8zM28 12h6v22h-6zM84 108l12-70h6l12 70h-6l-9-56-9 56zM76 32h76v7H76zM96 12h6v22h-6z"}},
+  {"id":"island_bridge","album":"places","area":"sea","name":"גשר האי","hint":"מהטיילת או מהאי","find":{"place":{"poi":"island_bridge","x":620,"z":2040,"h":30,"w":160},"night":1},"shape":{"path":"M4 76h152v8H4zM4 76c20-40 56-40 76 0h-6c-16-30-48-30-64 0zM80 76c20-40 56-40 76 0h-6c-16-30-48-30-64 0zM18 84h6v24h-6zM77 84h6v24h-6zM136 84h6v24h-6z"}},
+  {"id":"expo","album":"places","area":"out","name":"היכל התערוכות","hint":"בדרום. גדול, אז מצלמים מרחוק","find":{"place":{"poi":"stadium","x":3090,"z":3385,"h":34,"w":240},"night":1,"spot":"photo_stadium"},"shape":{"path":"M6 104V72c20-30 48-42 74-42s54 12 74 42v32zM70 104V84h20v20z"}},
+  {"id":"racetrack","album":"places","area":"out","name":"מסלול המירוצים","hint":"מהפנייה הראשונה","find":{"place":{"poi":"racetrack","x":3629,"z":3491,"h":16,"w":300},"night":1,"spot":"photo_racetrack"},"shape":{"path":"M10 100c0-40 30-60 70-60s70 20 70 60h-30c0-22-16-34-40-34S40 78 40 100zM100 12h3v34h-3zM103 12h32v20h-32z"}},
+  {"id":"terminal","album":"places","area":"out","name":"הטרמינל","hint":"מהכביש שלפני נמל התעופה","find":{"place":{"poi":"airport_terminal","x":1900,"z":3402,"h":18,"w":300},"night":1},"shape":{"path":"M6 104V64c30-24 118-24 148 0v40zM118 58V20h10v38zM112 12h22v12h-22z"}},
+  {"id":"fortress","album":"places","area":"out","name":"מבצר הצוק","hint":"מהשביל שעולה אליו, או מהים","find":{"place":{"poi":"fortress","x":3530,"z":387,"h":64,"w":150},"night":1},"shape":{"path":"M20 108V44h10v10h10V44h10v10h16V22h8v8h8v-8h8v8h8v-8h8v32h16V44h10v10h10V44h8v64zM74 108V86c0-8 12-8 12 0v22z"}},
+  {"id":"lookout","album":"places","area":"out","name":"התצפית","hint":"מהדרך המפותלת שבגבעות","find":{"place":{"poi":"hills_lookout","x":3462,"z":532,"h":12,"w":40},"night":1},"shape":{"path":"M4 108l46-60 20 24 26-42 60 78zM92 26h8v-14h-8z"}},
+  {"id":"garage","album":"places","area":"home","name":"המוסך של טורבו","hint":"מהמדרכה שמולו","find":{"place":{"poi":"garage_turbo","x":1416,"z":2195,"h":9,"w":21},"night":1},"shape":{"path":"M10 106V46h140v60zM22 106V66h32v40zM64 106V66h32v40zM106 106V66h32v40zM10 40l10-14h120l10 14z"}},
+  {"id":"house","album":"places","area":"home","name":"הבית של יוסף","hint":"מהרחוב, עם החזית כולה","find":{"place":{"poi":"player_home","x":3372,"z":801,"h":11,"w":17},"night":1},"shape":{"path":"M16 58L80 14l64 44v50H16zM66 108V76h28v32zM30 66h22v20H30zM108 66h22v20h-22z"}},
+  {"id":"mall","album":"places","area":"home","name":"קניון טורבו","hint":"מהכניסה הראשית","find":{"place":{"poi":"mall","x":2265,"z":1203,"h":20,"w":150},"night":1},"shape":{"path":"M8 106V44h144v62zM58 106V66h44v40zM30 24h100v16H30z"}},
+  {"id":"fire","album":"places","area":"home","name":"תחנת הכיבוי","hint":"עם הכבאית שבפנים","find":{"place":{"poi":"fire_station","x":1538,"z":1569,"h":11,"w":31},"night":1,"spot":"photo_fire"},"shape":{"path":"M10 106V44h140v62zM22 106V64h34v42zM64 106V64h34v42zM112 40V12h24v28z"}},
+  {"id":"npc_zeev","album":"crew","area":"crew","name":"זאב","hint":"במשימות הסיפור, ליד המוסך","find":{"api":"npc","kind":"zeev","far":40,"night":1},"shape":{"who":"zeev"},"bonus":1},
+  {"id":"npc_mordechai","album":"crew","area":"crew","name":"מרדכי","hint":"באולפן של \"קול טורבו\"","find":{"api":"npc","kind":"mordechai","far":40,"night":1},"shape":{"who":"mordechai"}},
+  {"id":"npc_shuki","album":"crew","area":"crew","name":"שוקי","hint":"במשימות הסיפור ובמירוצים","find":{"api":"npc","kind":"shuki","far":40,"night":1},"shape":{"who":"shuki"},"bonus":1},
+  {"id":"npc_shmuel","album":"crew","area":"crew","name":"שמואל","hint":"בבית החולים, במחלקת הילדים, אחרי שהוא מצטרף לצוות בסיפור","find":{"api":"npc","kind":"shmuel","far":40,"night":1},"shape":{"who":"shmuel"}},
+  {"id":"npc_shabtai","album":"crew","area":"crew","name":"שבתאי","hint":"במשימות הסיפור","find":{"api":"npc","kind":"shabtai","far":40,"night":1},"shape":{"who":"shabtai"},"bonus":1},
+  {"id":"npc_nahum","album":"crew","area":"crew","name":"קפטן נחום","hint":"במועדון של המרינה","find":{"api":"npc","kind":"nahum","far":40,"night":1},"shape":{"who":"nahum"}},
+  {"id":"npc_alon","album":"crew","area":"crew","name":"רס\"ר אלון","hint":"במטה המשטרה, בחדר שלו","find":{"api":"npc","kind":"alon","far":40,"night":1},"shape":{"who":"alon"}},
+  {"id":"npc_mayor","album":"crew","area":"crew","name":"ראש העיר","hint":"בלשכה שבעירייה. לפעמים הוא לא שם","find":{"api":"npc","kind":"mayor","far":40,"night":1},"shape":{"who":"mayor"}},
+  {"id":"npc_yoni","album":"crew","area":"crew","name":"יוני","hint":"במשימות הסיפור, כשהוא מצטרף לנסיעה","find":{"api":"npc","kind":"yoni","far":40,"night":1},"shape":{"who":"yoni"},"bonus":1},
+  {"id":"npc_yaakov","album":"crew","area":"crew","name":"יעקב","hint":"במשרד הנמל","find":{"api":"npc","kind":"yaakov","far":40,"night":1},"shape":{"who":"yaakov"}},
+  {"id":"sunset","album":"moments","area":"sky","name":"שקיעה","hint":"לפנות ערב, מהטיילת, מול הים. השמש צריכה להיות בתמונה","find":{"sky":{"sun":1,"hours":[16,20]}},"shape":{"path":"M4 76h152v6H4zM40 74a40 40 0 0 1 80 0zM77 8h6v18h-6zM22 30l5-4 12 13-5 4zM138 30l-5-4-12 13 5 4zM20 92h120v5H20zM44 104h72v5H44z"}},
+  {"id":"sunrise","album":"moments","area":"sky","name":"זריחה","hint":"מוקדם בבוקר, מהגבעות. השמש צריכה להיות בתמונה","find":{"sky":{"sun":1,"hours":[5,8]}},"shape":{"path":"M4 104l40-40 22 18 34-44 56 66zM50 52a26 26 0 0 1 44-18L66 70zM60 6h5v16h-5zM30 22l4-3 10 11-4 3z"}},
+  {"id":"rain","album":"moments","area":"sky","name":"גשם","hint":"כשיורד גשם, ובתמונה יש גם מקום יפה או חיה","find":{"sky":{"weather":["rain","storm"]}},"shape":{"path":"M44 62a22 22 0 0 1 0-44c6-14 40-18 48 2 20-4 34 10 30 26-2 10-10 16-20 16zM44 74h5l-6 18h-5zM68 74h5l-8 26h-5zM92 74h5l-6 18h-5zM114 74h5l-8 26h-5z"}},
+  {"id":"storm","album":"moments","area":"sky","name":"סערה","hint":"כשהשמיים כהים והרוח חזקה","find":{"sky":{"weather":["storm"]}},"shape":{"path":"M44 58a22 22 0 0 1 0-44c6-14 40-18 48 2 20-4 34 10 30 26-2 10-10 16-20 16zM82 62L58 90h16l-8 24 32-34H82l10-18z"}},
+  {"id":"fog","album":"moments","area":"sky","name":"ערפל","hint":"בבוקר ערפילי. מגדלים שיוצאים מהערפל נראים הכי טוב","find":{"sky":{"weather":["fog"]}},"shape":{"path":"M20 70h120v7H20zM8 84h110v7H8zM44 98h108v7H44zM56 64V20h14v44zM84 64V34h18v30z"}},
+  {"id":"night_city","album":"moments","area":"night","name":"העיר בלילה","hint":"אחרי תשע בערב, בשמיים נקיים, עם מגדל או גשר מואר בתמונה","find":{"sky":{"hours":[20.5,4.5],"clear":1}},"shape":{"path":"M10 108V60h20v48zM36 108V36h22v72zM64 108V52h18v56zM88 108V20h20v88zM114 108V56h14v52zM134 108V70h16v38zM136 12a12 12 0 1 0 12 16 14 14 0 0 1-12-16z"}},
+  {"id":"fireworks","album":"moments","area":"night","name":"זיקוקים","hint":"במשימת הפסטיבל. להרים את הטלפון ולחכות לפיצוץ","find":{"sky":{"burst":1}},"shape":{"path":"M78 8h4v24h-4zM78 72h4v24h-4zM34 50h24v4H34zM102 50h24v4h-24zM46 18l3-3 18 18-3 3zM114 18l-3-3-18 18 3 3zM46 86l3 3 18-18-3-3zM114 86l-3 3-18-18 3-3zM80 44a8 8 0 1 0 .1 0z"},"bonus":1}
+ ]
+}

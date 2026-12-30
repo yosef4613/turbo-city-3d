@@ -1060,6 +1060,7 @@ export default function createRender() {
     pipe: () => ({ name: pipeName(), fault: pipeOff }), // new / old / direct (blackbox: הדוח ב-F1)
     // גובה המאגר שהסצנה מצוירת אליו (r4-fast2x) — לגודל של נקודות אור (gl_PointSize); לא גובה הקנבס
     sceneHeight: () => (post && post.pipe ? post.size()[1] : renderer ? renderer.domElement.height : 720),
+    cameraPose: () => override, // המצלמה שמערכת אחרת קבעה עכשיו (בית, רכבל, קטע מצולם) או null
     setCameraOverride(pose) { override = pose && [pose.x, pose.y, pose.z, pose.lx, pose.ly, pose.lz].every(Number.isFinite) ? pose : null; }, // ערך לא תקין — המצלמה הרגילה, ולא NaN
     // תקרה לטווח הראייה ב-low (מ'), או null — בלי: בתוך בית שרואים ממנו את העיר רק דרך חלונות (home/n7)
     setViewMax(m) { viewMax = Number.isFinite(m) && m > 0 ? m : Infinity; viewR = 0; },
@@ -1072,7 +1073,7 @@ export default function createRender() {
     // ציור קטן לתוך הקנבס לפני הציור של הפריים (vehicles/photo.js — תמונות הרכבים בתפריט): עבודה אחת בכל פריים; fn(renderer) מעתיק
     // את התוצאה ומחזיר את המצב. worldOff — מסך אטום מכסה את כל המשחק: העולם לא מצויר, רק העבודות האלה
     offscreen(fn) { offQ.push(fn); },
-    /** תמונה נקייה של מה שהמצלמה רואה, ברוחב w פיקסלים (בלי הממשק) → Promise<canvas | null> */
+    /** תמונה נקייה של מה שהמצלמה רואה, ברוחב w פיקסלים (בלי הממשק) → Promise<canvas | null>. w = 0 — העתק של הפריים הבא כמו שהוא, בלי ציור נוסף (מצלמת הטלפון) */
     capture: (w = 1920) => new Promise((res) => { if (!renderer || lost) res(null); else snap = { w, res }; }),
     hideWorld(on) { worldOff = !!on; return worldOff; },
     toneMapping: () => toneConst(ctx.params.get('tone')),
@@ -1401,12 +1402,13 @@ export default function createRender() {
       renderer.info.reset();
       const hk = ctx.engine && ctx.engine.hook, hk0 = hk ? hk.city + hk.world : 0;
       const tDraw = hk ? performance.now() : 0;
-      if (snap) { const j = snap; snap = null; j.res(snapNow(j.w, dt)); }
+      if (snap && snap.w) { const j = snap; snap = null; j.res(snapNow(j.w, dt)); }
       if (post && !dbg.has('nopost') && !probeNoPost) drawPost(dt);
       else renderer.render(scene, camera);
       // ?test&budget: זמן הציור (ב-SwiftShader — המתנה ל-GPU בתוכנה), בלי עבודת city/world שרצה בתוכו
       if (hk) ctx.engine.drawMs = performance.now() - tDraw - (hk.city + hk.world - hk0);
       if (probe) probe.end();
+      if (snap) { const j = snap; snap = null; let c = null; try { const d = renderer.domElement; c = document.createElement('canvas'); c.width = d.width; c.height = d.height; c.getContext('2d').drawImage(d, 0, 0); } catch (e) { ctx.warn('צילום: ' + (e && e.message)); } j.res(c); }
       if (shotJob && ++shotJob.n >= 3) { const j = shotJob; shotJob = null; let ok = false; try { ok = !!j.grab(); } catch (e) { ctx.warn('צילום הרחוב: ' + (e && e.message)); } photoBack(j); j.res(ok); }
       variants.flushAsync(camera); // חומרים שנולדו באמצע המשחק — הקומפילציה שלהם ברקע (variants.js)
       statsCache = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, gpu: gpuCost(skipSh) };

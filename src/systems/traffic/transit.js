@@ -1193,7 +1193,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
         const sh = ships[i]; if (sh.shut || sh.phases[sh.ph].kind === 'away') continue;
         const R = r + sh.L / 2; if (Math.abs(sh.x - x) > R || Math.abs(sh.z - z) > R) continue;
         const e = sh.near || (sh.near = { x: 0, z: 0, heading: 0, len: sh.L, w: sh.obj.userData.info.B, v: 0 });
-        e.x = sh.x; e.z = sh.z; e.heading = sh.h; e.v = sh.vs || 0; out.push(e);
+        e.kind = sh.kind; e.x = sh.x; e.z = sh.z; e.heading = sh.h; e.v = sh.vs || 0; out.push(e);
       }
       return out;
     },

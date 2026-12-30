@@ -26,7 +26,7 @@ export function createStatus(U) {
   const rkLvl = h('span', { class: 'rk-lvl', text: '' });
   const rkXp = h('span', { class: 'rk-xp num', dir: 'ltr', text: '' });
   const rkFill = h('i');
-  const rkBar = h('div', { class: 'rk-bar' }, rkFill);
+  const rkBar = h('div', { class: 'rk-ln' }, rkFill);
   const rankRow = h('div', { class: 'w-rank' }, rkRing, h('div', { class: 'rk-body' }, h('div', { class: 'rk-top' }, rkName, rkLvl, rkXp), rkBar));
 
   // ---- הנכסים (לחיצה — הרחבה; כשהטלפון פתוח — מורחב מעצמו)
