@@ -328,8 +328,9 @@ export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
 
   const minW = { dirt: 1.1, lane: 1.1, street: 1.4, avenue: 2, highway: 2.8 };
   const widthOf = (cls) => Math.max(((M.classes[cls] && M.classes[cls].width) || 8) * (opts.roadScale || 0.85), (minW[cls] || 1.2) * px);
+  const ROADS = opts.roads === false ? [] : ROAD_ORDER; // ‎roads: false — מפת הים (carnav.js)
   if (opts.casing !== false) {
-    for (const cls of ROAD_ORDER) {
+    for (const cls of ROADS) {
       if (s < 0.12 && (cls === 'lane' || cls === 'dirt')) continue;
       g.strokeStyle = pal.casing;
       g.lineWidth = widthOf(cls) + 2.2 * px;
@@ -338,7 +339,7 @@ export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
       yield;
     }
   }
-  for (const cls of ROAD_ORDER) {
+  for (const cls of ROADS) {
     if (s < 0.12 && (cls === 'lane' || cls === 'dirt')) continue;
     g.strokeStyle = pal['r_' + cls] || pal.r_street;
     g.lineWidth = widthOf(cls);

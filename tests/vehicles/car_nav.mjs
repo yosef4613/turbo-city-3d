@@ -2,7 +2,7 @@
 // הניווט על המסך שבתוך הרכב (r7-carnav): ui/carnav.js מצייר, vehicles/cockpit.js מציג. במשחק עצמו (?test&budget, low):
 //   במבט מבחוץ — אפס עלות · נכנסים פנימה: קריאת ציור אחת, בלי תוכנית שיידר חדשה · בלי יעד: מפה ושם הרחוב · יעד: מסלול, שם, מרחק
 //   הפנייה מול המסלול (חישוב עצמאי מנקודות ה-GPS, 12 יעדים) · נוסעים: המסך משתנה, המרחק יורד, ואחרי הפנייה — הבאה בתור
-//   החלפת יעד, ביטול, סטייה מהמסלול · לילה · החלפת רכב (חשמלית — מסך רחב, מונית, טנדר ישן, אוטובוס, אופנוע) · 12 כניסות ויציאות בלי דליפה
+//   החלפת יעד, ביטול, סטייה מהמסלול · לילה · החלפת רכב (חשמלית — מסך רחב, מונית, טנדר ישן, אוטובוס, אופנוע, סירה) · 12 כניסות ויציאות בלי דליפה
 //   קצב הציור (4–6 בשנייה), הזמן לפעימה, ורכבים של אחרים (הציור הקבוע)
 // שימוש: node tests/vehicles/car_nav.mjs [--no-build] [--part 1|2|3] (1 — היעד, הפניות והנסיעה · 2 — לילה ורכבים אחרים · 3 — כניסות ויציאות) · TC3D_DIST — בנייה אחרת
 import path from 'node:path';
@@ -144,6 +144,21 @@ for (const [type, wide] of [['ev', true], ['taxi', false], ['oldpickup', false],
   ok(`${type}: המסך חי${wide ? ', רחב' : ''}`, r.on && r.vis && r.n === 1 && r.wide === wide && (wide ? r.u === 1 : r.u < 0.9), JSON.stringify(r));
 }
 
+// 8ב) סירה: ישר אל היעד, בלי כבישים — החץ, המרחק והרוח מול חישוב עצמאי
+const sea = await run(async () => {
+  const old = H.P.vehicle(); const id = H.V.spawn('boat_f600', { x: 700, z: 1300, heading: 1.1 }, { driver: 'none' });
+  H.V.despawn(old); for (let i = 0; i < 20 && H.P.vehicle(); i++) H.T.step(3);
+  H.P.enter(id); H.run(10); const on = await H.inside(), r = [];
+  H.U.setGps(null); H.run(10); const free = H.st();
+  for (const [x, z, w] of [[1240, 900, 'צפון־מזרח'], [700, 2300, 'דרום'], [200, 1300, 'מערב']]) {
+    H.U.setGps({ x, z, label: 'המרינה', kind: 'user' }); H.run(10); const s = H.st(), p = H.P.position();
+    r.push({ s: [s.mode, s.arrow, s.to], w, off: Math.abs(s.left - Math.hypot(x - p.x, z - p.z)) });
+  }
+  const m = H.navs(); H.U.setGps(null);
+  return { on, sea: free.sea, free: free.mode, street: free.street, r, n: m.length, vis: m[0].visible, progs: H.R.info.programs.length };
+});
+ok('סירה: המסך חי, מפת ים', sea.on && sea.sea && sea.n === 1 && sea.vis && sea.free === 'free' && !!sea.street, sea.street);
+ok('סירה: כיוון ומרחק ישר אל היעד', sea.r.every((q) => q.s[0] === 'sea' && q.s[1] === 'point' && q.s[2] === q.w && q.off < 8), JSON.stringify(sea.r));
 }
 
 if (PART.includes('3')) {
