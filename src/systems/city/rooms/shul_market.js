@@ -37,12 +37,12 @@ export default (pl) => {
         S.runner(K, 0, -1.45, 1.7, 2.3, '#7a1f2b', '#c9a24a'); K.put([-2.45, -0.5, PI / 2], 0, 0, 0, (g) => { g.box(0, 1.7, 0, 0.6, 0.08, 0.05, m('veneer', T.wood2), { bottom: true }); for (const s of [-0.2, 0.05]) { g.rod([s, 1.7, -0.03], [s, 1.66, -0.12], 0.012, S.GOLD, 5); g.box(s, 1.0, -0.1, 0.2, 0.66, 0.09, m('fabric', s < 0 ? '#23252c' : '#3a4150'), { bev: 0.03 }); } });
       },
       nook(K) {
-        P.T1 = S.studyTable(K, -5.7, -1.2, 0, T, { w: 2.6, n: 2, d: 0.8 }); S.bookcase(K, K.wall('w', 1.45, 0.2), 2.4, 2.4, T); C.piles = [{ at: [-4.1, -1.5], room: 'nook' }]; K.prop('pile0', [-4.75, -1.2, 0.2], S.pile(4), { y: 0.76 });
+        P.T1 = S.studyTable(K, -5.7, -0.92, PI / 2, T, { w: 1.5, n: 2, d: 0.8 }); S.bookcase(K, K.wall('w', 1.45, 0.2), 2.4, 2.4, T); C.piles = [{ at: [-5.7, -2.15], room: 'nook' }]; K.prop('pile0', [-5.7, -1.52, 0.2], S.pile(4), { y: 0.76 });
         C.seats = [{ ...P.T1.seats[1], room: 'nook', learn: true }, { ...P.T1.seats[3], room: 'nook', learn: true }];
       },
       tea(K) {
         K.kitchen(K.wall('n', 3.6, 0.32), { w: 3, color: '#a8794a', top: '#d9c69e', up: false }); S.washing(K, K.wall('e', 1.5, 0.28), T, 1.1); C.wash = { at: [7.9, -1.5], room: 'tea' }; C.tea = { at: [6.4, -1.7], room: 'tea' };
-        K.table([4.4, -0.95, 0], { w: 1, round: true, chairs: 3, color: T.wood, legs: T.wood2 }); K.put([4.4, -0.95, 0], 0, 0, 0, (g) => { for (const a of [0.5, 2.6, 4.4]) { g.cyl(Math.cos(a) * 0.28, 0.75, Math.sin(a) * 0.28, 0.035, 0.04, 0.08, m('flat', '#f7f3ea', { gloss: 0.4 }), 10); } g.cyl(0, 0.75, 0, 0.12, 0.14, 0.05, m('flat', '#c9853e'), 12); }); K.put([6.6, -2.55, PI], 0, 0, 0, (g) => { g.cyl(0, 0.92, 0, 0.13, 0.13, 0.34, m('metal', '#c98a4a', { gloss: 0.8 }), 14); g.ball(0, 1.28, 0, 0.12, 0.05, 0.12, m('metal', '#c98a4a'), 12, 6); g.rod([0, 1.0, -0.13], [0, 0.98, -0.2], 0.012, S.GOLD, 5); });
+        K.table([4.6, -0.6, 0], { w: 0.85, round: true, chairs: 0, color: T.wood, legs: T.wood2 }); K.put([4.6, -0.6, 0], 0, 0, 0, (g) => { for (const a of [0.5, 2.6, 4.4]) { g.cyl(Math.cos(a) * 0.28, 0.75, Math.sin(a) * 0.28, 0.035, 0.04, 0.08, m('flat', '#f7f3ea', { gloss: 0.4 }), 10); } g.cyl(0, 0.75, 0, 0.12, 0.14, 0.05, m('flat', '#c9853e'), 12); }); K.put([6.6, -2.55, PI], 0, 0, 0, (g) => { g.cyl(0, 0.92, 0, 0.13, 0.13, 0.34, m('metal', '#c98a4a', { gloss: 0.8 }), 14); g.ball(0, 1.28, 0, 0.12, 0.05, 0.12, m('metal', '#c98a4a'), 12, 6); g.rod([0, 1.0, -0.13], [0, 0.98, -0.2], 0.012, S.GOLD, 5); });
       },
       hall(K) {
         S.ark(K, 0, -12.6, T, { w: 3, h: 4.7 }); P.amud = S.amud(K, 2.35, -11.35, T); S.bimah(K, 0, -7.6, T, { w: 2.4, d: 2.3 }); S.runner(K, 0, -9.7, 2.0, 1.3, '#7a1f2b', '#c9a24a');
