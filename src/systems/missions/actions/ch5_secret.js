@@ -508,7 +508,7 @@ const chaseStage = (k) => {
     const c = rel(O.B, 4.4, -0.6);
     // המצלמה מלווה את המכונית במבט בכל רגע, מהרגע שהיא נכנסת לתמונה ועד שהיא עומדת לרוחב (skidTick). קודם המבט זז בקצב משלו והמכונית יצאה מהתמונה
     const eye = { x: c.x, y: O.y + 1.5, z: c.z };
-    sk.eye = eye; k.cam({ ...camAt(eye, { x: v.x, y: O.y + 0.8, z: v.z }, 44), hold: true });
+    sk.eye = eye; k.P.cameraCut({ ...camAt(eye, { x: v.x, y: O.y + 0.8, z: v.z }, 44), duration: 9, then: 'hold', hard: true }); // חיתוך ישר: במעבר רך של שנייה ראו רק את החוף, וההחלקה כבר נגמרה
   }
   // עשן צמיגים
   function puff(x, z) {
@@ -531,7 +531,7 @@ const chaseStage = (k) => {
     const S = O.stop; sk.u = Math.min(1, sk.u + dt / 1.9);
     const e = 1 - (1 - sk.u) ** 2.2, x = sk.a.x + (S.x - sk.a.x) * e, z = sk.a.z + (S.z - sk.a.z) * e, h = sk.a.h + sk.dh * ease(clamp((sk.u - 0.12) / 0.8, 0, 1));
     k.V.teleport(st.vid, { x, z, heading: h }); k.V.setControls(st.vid, { brake: 1, handbrake: 1 });
-    k.cam({ ...camAt(sk.eye, { x, y: O.y + 0.78, z }, 44 + 12 * e), hold: true });
+    if (!k.P.cameraMove || !k.P.cameraMove(sk.eye.x, sk.eye.y, sk.eye.z, x, O.y + 0.78, z, 44 + 12 * e)) k.cam({ ...camAt(sk.eye, { x, y: O.y + 0.78, z }, 44 + 12 * e), hold: true });
     const n = Math.floor(sk.u * 26);
     if (sk.u < 0.85 && n !== sk.n) { sk.n = n; const w = rel({ x, z, h }, n % 2 ? 0.8 : -0.8, -1.4); puff(w.x, w.z); }
     if (sk.u >= 1) { O.park(st.vid); k.after(1.1, () => { k.cam(null); k.cinema(false); k.lock(false); phase(k, 'arrive'); }); }
