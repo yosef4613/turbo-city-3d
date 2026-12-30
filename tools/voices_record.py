@@ -68,7 +68,10 @@ def process(raw, out, target):
     a = vc.load(raw); _, voiced = vc.levels(a); v = np.where(voiced)[0]
     if len(v):
         a = a[max(0, v[0] * vc.FR - int(.08 * vc.SR)): min(len(a), (v[-1] + 1) * vc.FR + int(.2 * vc.SR))]
-    n = int(.005 * vc.SR); a[:n] *= np.linspace(0, 1, n); a[-n:] *= np.linspace(1, 0, n)
+    n = int(.005 * vc.SR); a[:n] *= np.linspace(0, 1, n)
+    if len(v) and vc.tight(a):                          # המודל לא השאיר שקט בסוף: דעיכה קצרה ו-120 מ"ש של שקט, שלא יהיה נקישה
+        m = int(.03 * vc.SR); a[-m:] *= np.linspace(1, 0, m); a = np.concatenate([a, np.zeros(int(.12 * vc.SR), a.dtype)])
+    else: a[-n:] *= np.linspace(1, 0, n)
     wavfile.write(out, vc.SR, a.astype(np.float32))
     gain = target - lufs(out)
     room = PEAK - 20 * np.log10(np.abs(a).max() + 1e-9)
