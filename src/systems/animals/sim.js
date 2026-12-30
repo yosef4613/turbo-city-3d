@@ -35,7 +35,7 @@ const LOOK = {
   pigeon: [[0.5, 0.5, 0.52, 0], [0.5, 0.5, 0.52, 0], [0.5, 0.5, 0.52, 0], [0.28, 0.3, 0.34, 0.6], [0.95, 0.95, 0.95, 0.93], [0.42, 0.24, 0.15, 0.7]],
   gull: [[1, 1, 1, 0]], songbird: [[1, 1, 1, 0], [0.3, 0.33, 0.38, 0.6], [0.65, 0.42, 0.2, 0.5]],
   // [פרווה, פסים, צבע שני, כמה לבן]
-  cat: [['#c07a35', 0.5, '#f4efe6', 0.5], ['#7d766a', 0.72, '#f1eee8', 0.42], ['#1d1c1e', 0, '#f5f3ef', 0.6], ['#8e8b86', 0.12, '#f5f3ef', 0.92], ['#d9c3a0', 0.4, '#fbf7ef', 0.75], ['#242225', 0, '#242225', 0.2], ['#ece7dd', 0, '#b36a2c', 0.62]].map((l) => [[...lin(l[0]), l[1]], [...lin(l[2]), l[3]]]),
+  cat: [['#c07a35', 0.5, '#f4efe6', 0.5], ['#7d766a', 0.72, '#f1eee8', 0.42], ['#1d1c1e', 0, '#f5f3ef', 0.6], ['#8e8b86', 0.12, '#f5f3ef', 0.92], ['#d9c3a0', 0.4, '#fbf7ef', 0.75], ['#242225', 0, '#242225', 0.2], ['#e4ded2', 0, '#efeae0', 0.6]].map((l) => [[...lin(l[0]), l[1]], [...lin(l[2]), l[3]]]),
   dog: [['#c39a5c', 0, '#ecdcb9', 0.55], ['#2a2422', 0, '#6b4526', 0.5], ['#6a3d20', 0, '#f3eee4', 0.62], ['#e5d9c3', 0, '#ffffff', 0.5]].map((l) => [[...lin(l[0]), l[1]], [...lin(l[2]), l[3]]]),
   butterfly: [[0.9, 0.45, 0.05, 0.4], [0.95, 0.95, 0.9, 0.95], [0.25, 0.45, 0.95, 0.9], [0.98, 0.85, 0.2, 0.9]],
 };
@@ -217,7 +217,7 @@ export function createAnimals(ctx) {
       if (d < 0.35 && a.y - a.ty < 0.35) { a.st = a.perch ? PERCH : GROUND; a.y = a.ty; a.vx = a.vy = a.vz = 0; a.t = 0.5 + rnd(); a.act = 2; return; }
       if ((tick + a.id) % 10 === 0 && !a.perch && threat(a.tx, a.ty, a.tz, B.foot * 2.4)) { a.st = FLY; a.t = 5 + rnd() * 6; }
     } else {
-      const w = (B.v / B.orbit) * a.dir * 0.8, q = Math.atan2(a.z - g.z, a.x - g.x) + 0.55 * a.dir, r = B.orbit * (0.7 + 0.6 * hash(a.id)); void w;
+      const q = Math.atan2(a.z - g.z, a.x - g.x) + 0.55 * a.dir, r = B.orbit * (0.7 + 0.6 * hash(a.id));
       tx = g.x + Math.cos(q) * r; tz = g.z + Math.sin(q) * r; ty = alt + 1.4 * Math.sin(simT * 0.5 + a.f * 20);
       if (a.t <= 0) {
         if (!g.fixed && a.kind !== 'songbird' && hyp(g.x - me.x, g.z - me.z) > 60) { a.gone = true; return; }
@@ -316,7 +316,8 @@ export function createAnimals(ctx) {
   // ---------- מטייל עם כלב (פארקים) ----------
   function newWalker(p) {
     const s = [0]; for (let i = 1; i < p.pts.length; i++) s.push(s[i - 1] + hyp(p.pts[i][0] - p.pts[i - 1][0], p.pts[i][1] - p.pts[i - 1][1]));
-    let sd = 40 + S.walks.indexOf(p) * 13, look = makeLook(sd, false, 'man'); look.flags &= ~64;
+    let sd = 40 + S.walks.indexOf(p) * 13, look = makeLook(sd, false, 'man'); look.flags &= ~(64 | 16); // בלי עגלה ובלי תיק — היד מחזיקה ברצועה
+   
     return { p, s, L: s[s.length - 1], at: hash(p.pts.length) * s[s.length - 1], dir: 1, t: 8, rest: 0, dog: null, man: { on: false, x: 0, y: 0, z: 0, yaw: 0, look, ph: 0, amp: 0, headYaw: 0, pose: 0, hop: 0, pitch: 0 } };
   }
   const _w = { x: 0, z: 0, dx: 0, dz: 1 };
@@ -329,7 +330,7 @@ export function createAnimals(ctx) {
     k.t -= dt; if (k.t <= 0) { k.rest = k.rest ? 0 : 1; k.t = k.rest ? 5 + rnd() * 8 : 14 + rnd() * 22; k.sit = rnd() < 0.6; }
     // רכב מתקרב — שניהם זזים מהר הצידה מהמסלול שלו; אחר כך חוזרים לשביל
     const dan = (tick & 1) === 0 ? threat(m.x, m.y, m.z, 0) && T.car : k.dan; if (dan && !k.dan) { stat.fled++; k.side = (m.x - T.x) * w.dz - (m.z - T.z) * w.dx >= 0 ? 1 : -1; } k.dan = dan;
-    const o0 = k.off; k.off += dan ? k.side * 5.5 * dt : -Math.sign(k.off) * Math.min(Math.abs(k.off), 1.2 * dt); k.off = cl(k.off, -7, 7);
+    k.off += dan ? k.side * 5.5 * dt : -Math.sign(k.off) * Math.min(Math.abs(k.off), 1.2 * dt); k.off = cl(k.off, -7, 7);
     const block = me.foot && hyp(me.x - m.x, me.z - m.z) < 1.9 && (me.x - m.x) * Math.sin(m.yaw) + (me.z - m.z) * Math.cos(m.yaw) > 0, go = !k.rest && !block && !dan;
     if (go) { k.at += 1.1 * k.dir * dt; if (k.at > k.L || k.at < 0) { k.dir = -k.dir; k.at = cl(k.at, 0, k.L); } }
     const q = along(k, k.at), nx = q.x + q.dz * k.off, nz = q.z - q.dx * k.off, mv = hyp(nx - m.x, nz - m.z) / dt; m.x = nx; m.z = nz;
@@ -338,8 +339,7 @@ export function createAnimals(ctx) {
     const v = Math.min(5, mv); m.ph += dt * v * 4.2; m.amp += (Math.min(1, v / 1.4) - m.amp) * 0.15; m.headYaw = 0.35 * Math.sin(simT * 0.4);
     if (a.st === LEAP) { stepLeap(a, dt); a.next = 0; if (a.st !== LEAP) a.st = WALK; return; }
     a.x = m.x - Math.cos(m.yaw) * 0.66; a.z = m.z + Math.sin(m.yaw) * 0.66; if ((tick + a.id) % 5 === 1) a.ty = S.ground(a.x, a.z); a.y += (a.ty - a.y) * 0.25; a.yaw = m.yaw; a.pitch = 0;
-    a.ph += dt * v * 8; a.amp += (Math.min(0.2, v * 0.1) - a.amp) * 0.2; const sit = v < 0.2 && k.sit; a.mix += ((sit ? 0.0 : 0) - a.mix) * 0.1; a.hp += ((v < 0.2 && !k.sit ? 0.75 + 0.1 * Math.sin(simT * 5) : 0) - a.hp) * 0.07; a.hy = 0.35 * Math.sin(simT * 0.7 + a.f * 8); a.tail = me.foot && hyp(me.x - a.x, me.z - a.z) < 6 ? 0.2 : 0.09;
-    void o0;
+    a.ph += dt * v * 8; a.amp += (Math.min(0.2, v * 0.1) - a.amp) * 0.2; a.mix *= 0.9; a.hp += ((v < 0.2 && !k.sit ? 0.75 + 0.1 * Math.sin(simT * 5) : 0) - a.hp) * 0.07; a.hy = 0.35 * Math.sin(simT * 0.7 + a.f * 8); a.tail = me.foot && hyp(me.x - a.x, me.z - a.z) < 6 ? 0.2 : 0.09;
   }
 
   // ---------- דולפינים ----------
@@ -398,7 +398,7 @@ export function createAnimals(ctx) {
     if (show) {
       cam.updateMatrixWorld(); cam.getWorldDirection(_f); const e = cam.matrixWorld.elements; cone.x = e[12]; cone.y = e[13]; cone.z = e[14]; if (viewAt) { cone.x = viewAt.x; cone.y = viewAt.y; cone.z = viewAt.z; } cone.fx = _f.x; cone.fy = _f.y; cone.fz = _f.z;
       const th = Math.tan(((cam.fov || 60) * Math.PI) / 360); cone.lim = Math.cos(Math.atan(th * Math.sqrt(1 + (cam.aspect || 1.6) ** 2)) + 0.06);
-      const night = day ? 0 : 1; mat.userData.time.value = simT % 1000; mat.userData.glow.value = night ? 0.14 : 0.06;
+      const night = day ? 0 : 1; mat.userData.time.value = simT % 1000; mat.userData.glow.value = night ? 0.06 : 0.05;
       for (let i = 0; i < agents.length; i++) {
         const a = agents[i], k = a.kind, x = a.px + (a.x - a.px) * alpha, y = a.py + (a.y - a.py) * alpha + (a.hop || 0), z = a.pz + (a.z - a.pz) * alpha, d = vis(x, y, z, FAR[k] * cfg.far); a.vis = d >= 0; if (d < 0) continue;
         if (d < 38 && spots.n < 24 && a.st !== FLY && a.st !== LEAP && a.st !== PERCH && a.st !== LAND) { const o = spots.n++ * 4; spots.a[o] = x; spots.a[o + 1] = y - (a.hop || 0); spots.a[o + 2] = z; spots.a[o + 3] = SPOT[k]; }
@@ -415,7 +415,7 @@ export function createAnimals(ctx) {
     let c = 0; for (let i = 0; i < KINDS.length; i++) if (n[KINDS[i]]) c++;
     while (c > MAX_DRAWS) { let w = null; for (const k of KINDS) if (n[k] && (!w || near[k] > near[w])) w = k; n[w] = 0; c--; }
     stat.draws = c; stat.tris = 0;
-    for (let i = 0; i < KINDS.length; i++) { const k = KINDS[i], M = mesh[k], q = n[k]; stat.drawn[k] = q; stat.tris += q * tris[k]; M.count = q; M.visible = q > 0 || !show; if (!q) continue; mark(M.instanceMatrix, q * 16); const at = M.userData.at; for (let j = 0; j < at.length; j++) mark(at[j], q * 4); }
+    for (let i = 0; i < KINDS.length; i++) { const k = KINDS[i], M = mesh[k], q = n[k]; stat.drawn[k] = q; stat.tris += q * tris[k]; M.count = q; M.visible = q > 0 || k === 'bird'; /* אחת תמיד בסצנה: התוכנית המשותפת מתקמפלת במסך הטעינה */ if (!q) continue; mark(M.instanceMatrix, q * 16); const at = M.userData.at; for (let j = 0; j < at.length; j++) mark(at[j], q * 4); }
     stat.frameMs = stat.frameMs * 0.95 + (performance.now() - t0) * 0.05;
   }
   // להקה בשמיים: ענן ציפורים כהות סביב מרכז שנע לאט, גבוה מעל הגגות; בלי חישוב בצעד

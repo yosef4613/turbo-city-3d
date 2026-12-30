@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { U } from '../materials.js';
 import { parkRng } from '../../../shared/parks.js';
-import { swan, duck } from './birds.js';
+import { swan, duck, turtle } from './birds.js';
 
 const TAU = Math.PI * 2;
 const VERT = /* glsl */`
@@ -17,19 +17,23 @@ void main(){
   vN = vec4(0.0); vec3 p = position; vC = aCol; vM = aM; vS = aA.y;
   if (aM > 1.5 && aM < 2.5) {
     // ברווז: מסלול אליפטי איטי סביב (aA.x, aA.y), הפנים לכיוון השיוט
-    float w = 0.10 + 0.03 * fract(aA.w * 7.3), a = aA.w * 6.2832 + uTime * w;
-    float rx = aA.z * (1.0 + 0.08 * sin(a * 2.0 + aA.w * 9.0));
-    vec2 c = vec2(cos(a) * rx, sin(a) * rx * 1.25), d = normalize(vec2(-sin(a), 1.25 * cos(a)));
+    // (r7-animals) המסלול: אליפסה, או שמינייה (שבר גבוה של aA.w), והמהירות משתנה — שטים, עוצרים כמעט, וממשיכים. סוג 3: צב על סלע, במקום
+    float fr = fract(aA.w), w = 0.10 + 0.03 * fract(aA.w * 7.3), tw = uTime * w, a = fr * 6.2832 + tw + 0.55 * sin(tw * 2.3 + fr * 19.0) / 2.3;
+    float rx = aA.z * (1.0 + 0.08 * sin(a * 2.0 + aA.w * 9.0)), e8 = step(0.55, fr);
+    vec2 c = mix(vec2(cos(a) * rx, sin(a) * rx * 1.25), vec2(sin(a) * rx * 1.1, sin(a * 2.0) * rx * 0.6), e8);
+    vec2 d = normalize(mix(vec2(-sin(a), 1.25 * cos(a)), vec2(cos(a) * 1.1, cos(a * 2.0) * 1.2), e8));
+    if (aA.w > 2.999) { c = vec2(0.0); d = vec2(cos(fr * 6.2832), sin(fr * 6.2832)); }
     // הצוואר: מבט לצדדים, ומדי פעם הראש יורד אל המים. aM = 2 + 0.4·(כמה הנקודה זזה עם הראש); ‏floor(aA.w): ‏0 ברווז, 1 ברבור, 2 אפרוח
     vec3 q = p, n = aN; float hw = (aM - 2.0) * 2.5, kd = floor(aA.w + 0.001);
     if (hw > 0.0) {
-      vec2 pv = kd > 1.5 ? vec2(0.09, 0.07) : kd > 0.5 ? vec2(0.44, 0.24) : vec2(0.21, 0.15);
-      float dip = smoothstep(0.90, 0.985, sin(uTime * 0.31 + aA.w * 41.0)), an = -hw * (dip * (kd > 0.5 && kd < 1.5 ? 1.75 : 1.45) + 0.07 * sin(uTime * 0.8 + aA.w * 17.0)), yw = hw * hw * (1.0 - dip) * 0.55 * sin(uTime * 0.37 + aA.w * 23.0);
+      if (kd > 2.5) q.x -= hw * 0.055 * smoothstep(0.45, 0.8, sin(uTime * 0.23 + aA.w * 29.0)); // הצב מושך את הראש אל השריון
+      vec2 pv = kd > 2.5 ? vec2(0.14, 0.21) : kd > 1.5 ? vec2(0.09, 0.07) : kd > 0.5 ? vec2(0.44, 0.24) : vec2(0.21, 0.15);
+      float dip = smoothstep(0.90, 0.985, sin(uTime * 0.31 + aA.w * 41.0)), an = kd > 2.5 ? hw * 0.35 * sin(uTime * 0.31 + aA.w * 13.0) : -hw * (dip * (kd > 0.5 && kd < 1.5 ? 1.75 : 1.45) + 0.07 * sin(uTime * 0.8 + aA.w * 17.0)), yw = hw * hw * (1.0 - dip) * 0.55 * sin(uTime * 0.37 + aA.w * 23.0);
       float cn = cos(an), sn = sin(an); vec2 e = q.xy - pv; q.xy = pv + vec2(e.x * cn - e.y * sn, e.x * sn + e.y * cn); n.xy = vec2(n.x * cn - n.y * sn, n.x * sn + n.y * cn);
       float cy = cos(yw), sy = sin(yw), ex = q.x - pv.x; q.x = pv.x + ex * cy - q.z * sy; q.z = ex * sy + q.z * cy; n.xz = vec2(n.x * cy - n.z * sy, n.x * sy + n.z * cy);
     }
-    float rl = 0.03 * sin(uTime * 1.7 + aA.w * 11.0); q.y += q.z * rl; vN = vec4(d.x * n.x - d.y * n.z, n.y, d.y * n.x + d.x * n.z, 1.0 + max(q.y, 0.0)); p.y = q.y; // הרשת יושבת בגובה המים: y=0 הוא קו המים
-    p.x = aA.x + c.x + d.x * q.x - d.y * q.z; p.z = aA.y + c.y + d.y * q.x + d.x * q.z; p.y += 0.015 * sin(uTime * 2.1 + aA.w * 20.0);
+    float rl = kd > 2.5 ? 0.0 : 0.03 * sin(uTime * 1.7 + aA.w * 11.0); q.y += q.z * rl; vN = vec4(d.x * n.x - d.y * n.z, n.y, d.y * n.x + d.x * n.z, 1.0 + max(q.y, 0.0)); p.y = q.y; // הרשת יושבת בגובה המים: y=0 הוא קו המים
+    p.x = aA.x + c.x + d.x * q.x - d.y * q.z; p.z = aA.y + c.y + d.y * q.x + d.x * q.z; if (kd < 2.5) p.y += 0.015 * sin(uTime * 2.1 + aA.w * 20.0);
     vS = 0.0;
   } else if (aM > 0.5 && aM < 1.5) {
     p.y += sin(uTime * 9.0 + aA.x * 6.0 - aA.y * 5.0) * 0.035 * aA.y;
@@ -113,21 +117,36 @@ export function createWater(plan, env) {
       }
     }
     // עלי נופר: עיגולים עם חריץ, וחלקם עם פרח ורוד
+    const lily = [];
     for (let i = 0; i < 16; i++) {
       const k = 0.62 + rnd() * 0.24, [x, z] = pt((((i >> 2) * 9 + Math.floor(rnd() * 4)) + pi * 3) % n, k);
       if (l.bridge && Math.abs(z - l.bridge.az) < 2.2) continue;
       if (l.fish && l.fish.piers.some((p) => Math.abs((x - l.x) * -p.dz + (z - l.z) * p.dx) < 2.6)) continue; // לא מתחת למזחי הדיג
+      lily.push([x, z]);
       const r = 0.28 + rnd() * 0.24, a0 = rnd() * TAU, gr = rnd() < 0.5 ? [0.10, 0.30, 0.06] : [0.17, 0.38, 0.09], y = wy + 0.03;
       for (let q = 0; q < 7; q++) { const t0 = a0 + (q / 7.6) * TAU, t1 = a0 + ((q + 1) / 7.6) * TAU; v(x, y, z, gr, O4, 3); v(x + Math.cos(t1) * r, y, z + Math.sin(t1) * r, gr, O4, 3); v(x + Math.cos(t0) * r, y, z + Math.sin(t0) * r, gr, O4, 3); }
       if (i % 3 === 0) for (let q = 0; q < 6; q++) { const t0 = (q / 6) * TAU, c = q % 2 ? [0.9, 0.35, 0.55] : [0.95, 0.75, 0.85]; v(x, y + 0.02, z, c, O4, 3); v(x + Math.cos(t0 - 0.35) * 0.1, y + 0.1, z + Math.sin(t0 - 0.35) * 0.1, c, O4, 3); v(x + Math.cos(t0) * 0.17, y + 0.16, z + Math.sin(t0) * 0.17, c, O4, 3); }
     }
     // ברבורים וברווזים (birds.js): זוג ברבורים, ברווז, ברווזה ואפרוח — כל אחד במסלול משלו
+    let tx = 0, tz = 0;
     const minR = Math.min(l.rx, l.rz), KIND = [[1, swan], [0, (e) => duck(e, 'drake')], [0, (e) => duck(e, 'hen')], [2, (e) => duck(e, 'chick')], [1, swan]];
     KIND.forEach(([kd, make], i) => {
       // בפארק העיר הגשר חוצה את האגם — כל ציפור נשארת בצד שלה. בבריכת הדיג — הרחק מהמזחים
       const sideZ = l.bridge ? (i % 2 ? 1 : -1) * l.rz * 0.52 : 0, rr = l.bridge ? 2.4 + i * 0.75 : l.fish ? 1.3 + i * 1.2 : minR * (0.22 + 0.09 * i), a = [l.x, l.z + sideZ, rr, kd + ((i * 0.37 + pi * 0.13) % 1)];
       make((p, n, c, w) => { v(p[0], wy + p[1], p[2], c, a, 2 + 0.4 * w); B.push(P.length / 3 - 1, n[0], n[1], n[2]); });
     });
+    // צבים על סלעים ליד השפה (r7-animals) — שניים באגם, רחוק מהגשר ומהמזחים; אותה רשת, בלי קריאת ציור נוספת
+    let nt = 0;
+    for (let i = 0; i < 24 && nt < 2; i++) {
+      const j = (Math.floor(n * 0.13) + i * 5 + pi * 4) % n, [x, z] = pt(j, 0.8);
+      if (l.bridge && Math.abs(z - l.bridge.az) < 4) continue;
+      if (l.fish && l.fish.piers.some((p) => Math.abs((x - l.x) * -p.dz + (z - l.z) * p.dx) < 3.6)) continue;
+      if (lily.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.1)) continue;
+      if (nt && Math.hypot(x - tx, z - tz) < 7) continue;
+      tx = x; tz = z; nt++;
+      const a = [x, z, 0, 3 + ((Math.atan2(l.z - z, l.x - x) / TAU + 1 + 0.12 * i) % 1) * 0.999];
+      turtle((p, q, c, w) => { v(p[0], wy + p[1], p[2], c, a, 2 + 0.4 * w); B.push(P.length / 3 - 1, q[0], q[1], q[2]); });
+    }
     // המזרקה: סילון מרכזי, שתי טבעות קשתות, ופני המים בקערות ובאגן
     let fx = null;
     if (pk.plaza.fountain) {
