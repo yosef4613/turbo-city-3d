@@ -348,7 +348,8 @@ H.climb = () => { for (let k = 0; k < 4 && H.s().sub !== 'cab'; k++) { const L =
     if (kind === 'rtg') { await ev(() => window.__S.st(60)); await shot('crane_0_ladder'); }
     await ev(() => { const H = window.__S; H.until(() => H.s().sub === 'cab', 6, 3); H.until(() => H.s().state.job, 20); H.st(20); });
     await shot(`crane_${kind}_1_cab`);
-    const n0 = await ev(() => { const H = window.__S; if (H.s().cargo) H.lift(200); return H.s().n; }); // המנוף כבר החזיק מכולה כשהשחקן עלה: קודם מניחים אותה
+    // המנוף נתפס באמצע הרמה (עם מכולה על התופסן) — קודם מניחים אותה, ואז בודקים נעילה מההתחלה
+    const n0 = await ev(() => { const H = window.__S; if (H.s().cargo) { H.lift(200); H.until(() => H.s().state.job, 20); } return H.s().n; });
     const l = await ev(() => window.__S.lift(200, true));
     ok(l.log.includes('lock'), 'F נועל רק כשהתופסן יושב — והמכולה מהפנקס על התופסן', JSON.stringify({ cargo: l.s.cargo, n: l.n }));
     await ev(() => { const H = window.__S; H.keys({ boost: 1 }); H.st(110); H.keys({}); H.st(5); });
