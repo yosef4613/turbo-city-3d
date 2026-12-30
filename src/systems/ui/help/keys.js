@@ -89,10 +89,10 @@ export function barFor(s) {
   const add = (key, text, hot) => k.push([key, text, !!hot]);
   switch (s.ctx) {
     case 'menu':
-      add('↑ ↓', 'בחירה'); add('Enter', 'אישור'); add('Esc', s.menuSub ? 'חזרה' : 'חזרה למשחק');
+      add('↑ ↓', 'בחירה'); add('F', 'אישור', true); add('E', s.menuSub ? 'חזרה' : 'חזרה למשחק');
       break;
     case 'title':
-      add('↑ ↓', 'בחירה'); add('Enter', 'אישור'); if (s.menuSub) add('Esc', 'חזרה');
+      add('↑ ↓', 'בחירה'); add('F', 'אישור', true); if (s.menuSub) add('E', 'חזרה');
       break;
     case 'map':
       add('חצים', 'הזזת המפה'); add('+ −', 'זום'); add('Enter', 'יעד ל-GPS'); add('Backspace', 'ביטול היעד'); add('Esc', 'סגירה');

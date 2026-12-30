@@ -8,6 +8,7 @@ import { createShopScreen, pricesIn, isExit } from './shop/index.js';
 import { createNav } from './nav.js';
 import { buildId } from '../../ui/version.js';
 
+const WASD = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' };
 export function createMenus(U) {
   const { tok } = U;
   const nav = createNav();
@@ -157,7 +158,7 @@ export function createMenus(U) {
     CH.opts = (options || []).map((o, i) => (typeof o === 'object' && o ? { id: o.id ?? i, label: o.label ?? o.text ?? String(o.id ?? i), item: o.item } : { id: i, label: String(o) }));
     const look = lookOf(question || '', o), big = !!look;
     if (CH.big && !big) shop.hide();
-    CH.big = big; choosing(true);
+    CH.big = big; CH.side = look === 'side'; choosing(true);
     try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ }
     if (big) { choiceEl.classList.add('on'); shop.show(question || '', CH.opts, look); return; }
     const key = (...k) => k.map((t) => h('span', { class: 'keycap', text: t }));
@@ -180,12 +181,11 @@ export function createMenus(U) {
     if (CH.big && CH.id == null) hideChoice(); // החנות נשארה פתוחה (נפתחה שוב מיד אחרי הקנייה) — בלי הבהוב
   }
   // כל זמן שמחליטים — ההנחיה "F …" שבתחתית המסך מוסתרת (ui.css), כדי שלא תציץ מאחורי החלון
-  function choosing(on) { const r = choiceEl.closest('.tcui'); if (r) r.classList.toggle('choosing', on); }
+  function choosing(on) { const r = choiceEl.closest('.tcui'); if (r) { r.classList.toggle('choosing', on); r.classList.toggle('siding', on && CH.big && CH.side); } }
   function hideChoice() { choosing(false); choiceEl.classList.remove('on'); CH.nav.setScope(null); if (CH.big) { CH.big = false; shop.hide(); } }
   const exitIndex = () => CH.opts.findIndex((o) => isExit(o));
   // החלון הקטן. מספר ו-E — תמיד; חצים, F ו-Enter — כשעומדים (בנסיעה הם של הנהיגה, R5-03); WASD — רק ברגל, כדי שרכב עומד יוכל לצאת לדרך.
   // חלון שקפץ מעצמו (החלטה בסיפור, "לנסות שוב?"): מי שלוחץ F ברצף כדי לדלג על דיבור לא בוחר בטעות — צריך חצי שנייה בלי F
-  const WASD = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' };
   function choiceKey(code, e) {
     if (CH.id == null) return false;
     if (CH.big) return shop.key(code, e);
@@ -264,8 +264,11 @@ export function createMenus(U) {
     get sub() { return !!M.confirm || M.stack.length > 0; },
     key(code) {
       if (!M.kind) return false;
+      // אותם מקשים כמו בכל תפריט: F — לבחור, E — חזרה (ומההפסקה — למשחק), WASD — כמו החצים
       if (code === 'Backspace') return back();
-      return nav.key(code);
+      if (code === 'KeyE') { if (!back() && M.kind === 'pause') U.menuResume(); return true; }
+      if (code === 'KeyF') return nav.key('Enter');
+      return nav.key(WASD[code] || code);
     },
     refresh() { if (M.screen === 'pause') buildPause(); },
     // מיקוד במקלדת על אלמנט בתוך המסך הפתוח (למשל הכפתור הראשון בחלון המשבצות) — בלי אירועי מקלדת מלאכותיים

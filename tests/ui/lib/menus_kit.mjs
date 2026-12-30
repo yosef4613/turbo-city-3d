@@ -10,10 +10,10 @@ export const SIZES = { s: { width: 1366, height: 768 }, l: { width: 1920, height
 function install() {
   const PANELS = ['.tcui .objective', '.tcui .actprompt', '.tcui .toasts .toast', '.tcui .notif', '.tcui .handsfree', '.tcui .subs > *', '.tcui .choice', '.tcui .kbar', '.tcui .minimap', '.tcui .speedo',
     '.tcui .banner', '.tcui .stationcard', '.tcui .phone', '.tcui .mbrief', '.tcui .hud-tl > *', '.tcui .hud-tr > *', '.tcui .footbox', '.fh-tackle', '.fh-opts', '.fh-tip', '#sea-ui > *', '.mzc', '[data-room-sheet]'];
-  const shown = (e) => { if (!e.isConnected) return 0; const r = e.getBoundingClientRect(); if (r.width < 3 || r.height < 3) return 0; let o = 1; for (let q = e; q && q.nodeType === 1; q = q.parentElement) { const c = getComputedStyle(q); if (c.display === 'none' || (q === e && c.visibility === 'hidden')) return 0; o *= +c.opacity; } return o > 0.15; };
+  const shown = (e) => { if (!e.isConnected) return 0; const r = e.getBoundingClientRect(); if (r.width < 3 || r.height < 3 || r.right < 2 || r.bottom < 2 || r.left > innerWidth - 2 || r.top > innerHeight - 2) return 0; let o = 1; for (let q = e; q && q.nodeType === 1; q = q.parentElement) { const c = getComputedStyle(q); if (c.display === 'none' || (q === e && c.visibility === 'hidden')) return 0; o *= +c.opacity; } return o > 0.15; };
   const box = (e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; };
   const cls = (e) => (e.id ? '#' + e.id : '.' + String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className).split(' ').slice(0, 2).join('.'));
-  const list = () => { const L = []; for (const s of PANELS) for (const e of document.querySelectorAll(s)) if (shown(e) && !L.some((q) => q.e === e)) L.push({ n: s.split(' ').pop() === '*' ? cls(e) : s.replace('.tcui ', '').replace('.toasts ', ''), e }); return L; };
+  const list = () => { const L = []; for (const s of PANELS) for (const e of document.querySelectorAll(s)) if (shown(e) && !L.some((q) => q.e === e)) L.push({ side: e.classList.contains('side'), big: e.classList.contains('big'), n: s.split(' ').pop() === '*' ? cls(e) : s.replace('.tcui ', '').replace('.toasts ', ''), e: (e.classList.contains('big') && e.querySelector('.sh-panel')) || e }); return L; };
   function text(root, out) {
     const vw = innerWidth, vh = innerHeight, w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = w.nextNode(); n; n = w.nextNode()) {
@@ -35,7 +35,7 @@ function install() {
   window.__MK = {
     scan(only) {
       const L = list(), out = { panels: L.map((q) => ({ n: q.n, ...box(q.e) })), over: [], cut: [], small: [], cover: 0 };
-      const big = L.find((q) => q.n === '.choice' && q.e.classList.contains('big') && !q.e.classList.contains('side'));
+      const big = L.find((q) => q.n === '.choice' && q.big && !q.side);
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
         const a = L[i], b = L[j]; if (a.e.contains(b.e) || b.e.contains(a.e) || (big && (a === big || b === big || 1))) continue;
         const A = a.e.getBoundingClientRect(), B = b.e.getBoundingClientRect(), w = Math.min(A.right, B.right) - Math.max(A.left, B.left), h = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top);
@@ -46,7 +46,7 @@ function install() {
       return out;
     },
     choice() { const e = document.querySelector('.tcui .choice.on'); if (!e) return null; const s = e.classList, q = e.querySelector('.q, h2'); return { mode: s.contains('side') ? 'side' : s.contains('big') ? 'big' : 'small', title: q ? q.textContent : '', n: e.querySelectorAll('[data-nav]').length, opts: [...e.querySelectorAll('[data-nav]')].map((b) => b.textContent.slice(0, 60)), box: box(e.querySelector('.sh-panel') || e) }; },
-    prompt() { const e = document.querySelector('.tcui .actprompt.on'); return e && shown(e) ? e.textContent : null; },
+    prompt() { const e = document.querySelector('.tcui .actprompt.on'); return e ? e.textContent : null; },
     // שכבות זמניות של מקומות ומשימות (גיליון, חידה, משקפת): ילדים של body שאינם הממשק
     extra() { return [...document.body.children].filter((e) => !['SCRIPT', 'STYLE', 'LINK', 'CANVAS'].includes(e.tagName) && !e.matches('#game,#hud,.tcui,#app,noscript,[data-tc-version],.tc-version,#tc-ver') && shown(e) && e.textContent.trim().length + e.querySelectorAll('canvas').length > 0).map((e) => cls(e) + JSON.stringify(e.dataset || {})); },
   };

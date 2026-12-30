@@ -291,7 +291,7 @@ try {
   });
   ok('B14: אין "null" בכרזה ("נתפסת" בלי קנס, "משימה חדשה") ובכרטיס התחנה', !/null/.test(b14.a + b14.b + b14.c), JSON.stringify(b14));
 
-  // ===== המוסך: כשעוצרים לידו שום דבר לא נפתח לבד (13.12) — F פותח, F שוב סוגר; P — תמיד הטלפון; Backspace → הבית =====
+  // ===== המוסך: כשעוצרים לידו שום דבר לא נפתח לבד (13.12) — F פותח, E סוגר; P — תמיד הטלפון; Backspace → הבית =====
   const g = await ev(() => {
     const T = window.__TC3D;
     const gp = T.api('world').poi('garage_turbo');
@@ -306,8 +306,8 @@ try {
   await key('KeyF', 2);
   s = await S();
   ok('F (מקש אמיתי) — אפליקציית המוסך נפתחת', s.app === 'garage' && s.dmode === 'garage', brief(s));
-  await key('KeyF', 2);
-  ok('F שוב — נסגר', (await S()).open === null);
+  await key('KeyE', 2);
+  ok('E — נסגר, כמו כל תפריט', (await S()).open === null);
   await key('KeyF', 2);
   s = await S();
   ok('F — נפתח שוב', s.app === 'garage', brief(s));

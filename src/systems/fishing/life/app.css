@@ -49,3 +49,7 @@
 .tcui .fj-album.on { border-color: #e0b23c; }
 .tcui .fj-goal { border-color: rgba(98,200,244,.55); display: flex; flex-direction: column; gap: 6px; }
 .tcui .fj-goal p { margin: 0; font-size: var(--tc-fs-sm); }
+/* במסך הרחב של הטלפון (ui.css ‎.phone-wrap.tab‎): הדגים בחמישה טורים, השורות והכפתורים לכל הרוחב */
+.tcui .phone-wrap.tab .fj-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tcui .phone-wrap.tab .view > .fj-grid, .tcui .phone-wrap.tab .view > .fj-chips, .tcui .phone-wrap.tab .view > .fj-page, .tcui .phone-wrap.tab .view > .fj-prog, .tcui .phone-wrap.tab .view > .fj-count { grid-column: 1 / -1; }
+.tcui .phone-wrap.tab .view > .fj-chips { align-self: center; }

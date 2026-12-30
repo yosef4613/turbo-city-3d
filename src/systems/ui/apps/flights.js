@@ -14,7 +14,7 @@ export default function create(K) {
       h('span', { dir: 'ltr', style: { fontVariantNumeric: 'tabular-nums', fontWeight: '700' }, text: r.time }),
       h('span', { dir: 'ltr', style: { fontWeight: '600', color: tok['tc-gold'] || '#f5b700' }, text: r.flight }),
       h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
-        h('b', { text: r.city }), h('span', { style: { opacity: '0.65', fontSize: '11px', marginInlineStart: '5px' }, text: r.name + (r.cargo ? ' · מטען' : '') })),
+        h('b', { text: r.city }), h('span', { style: { opacity: '0.65', fontSize: '14px', marginInlineStart: '5px' }, text: r.name + (r.cargo ? ' · מטען' : '') })),
       h('span', { style: { textAlign: 'center', fontWeight: '700' }, text: r.gate || '—' }),
       h('span', { style: { color: r.c, fontWeight: '700', textAlign: 'end' }, text: r.he }),
     );
@@ -32,7 +32,7 @@ export default function create(K) {
     if (!D) { out.push(empty('plane', 'הלוח מתעדכן מהשדה… (טיסות מופיעות כשהשדה פעיל)')); return out; }
     const list = (D[S.tab] || []).filter((r) => S.cargo || !r.cargo);
     out.push(sec((S.tab === 'dep' ? 'המראות' : 'נחיתות') + ' · שדה התעופה טורבו סיטי'));
-    out.push(h('div', { style: { display: 'grid', gridTemplateColumns: '3.1em 4.6em 1fr 2.4em 6.4em', gap: '6px', padding: '2px 4px 6px', fontSize: '11px', opacity: '0.6' } },
+    out.push(h('div', { style: { display: 'grid', gridTemplateColumns: '3.1em 4.6em 1fr 2.4em 6.4em', gap: '6px', padding: '2px 4px 6px', fontSize: '14px', opacity: '0.6' } },
       h('span', { text: 'שעה' }), h('span', { text: 'טיסה' }), h('span', { text: S.tab === 'dep' ? 'יעד' : 'מוצא' }), h('span', { text: 'שער' }), h('span', { style: { textAlign: 'end' }, text: 'מצב' })));
     if (!list.length) out.push(empty('plane', S.tab === 'dep' ? 'אין המראות כרגע' : 'אין נחיתות כרגע'));
     for (const r of list.slice(0, 14)) out.push(row(r, S.tab));

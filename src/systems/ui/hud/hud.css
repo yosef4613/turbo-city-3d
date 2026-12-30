@@ -203,7 +203,7 @@
 
 /* ===== r9-home: הנחיית פעולה (ליד דלת הבית) — גדולה, במרכז למטה, מעל הכתוביות ===== */
 .tcui .hud .actprompt {
-  position: absolute; left: 50%; bottom: 140px; transform: translate(-50%, 10px); opacity: 0; pointer-events: none;
+  position: absolute; left: 50%; bottom: max(140px, calc(var(--tc-sub-top, 0px) / var(--ui-k) + 12px)); transform: translate(-50%, 10px); opacity: 0; pointer-events: none; max-width: calc(100vw / var(--ui-k) - 40px);
   display: flex; align-items: center; gap: 16px; padding: 14px 26px 14px 20px; white-space: nowrap;
   border-color: rgba(255, 224, 138, 0.45); transition: opacity 220ms var(--tc-ease), transform 220ms var(--tc-ease);
 }
@@ -221,7 +221,7 @@
 .tcui .hud .actprompt .ap-s:empty { display: none; }
 .tcui[data-hud='cine'] .hud .actprompt { opacity: 0; }
 /* תפריט המקום (places.js): אותה הנחיה, קטנה ונמוכה יותר — לא מסתירה את הכביש */
-.tcui .hud .actprompt.sm { bottom: 118px; gap: 11px; padding: 8px 16px 8px 12px; border-color: rgba(255, 224, 138, 0.3); }
+.tcui .hud .actprompt.sm { bottom: max(118px, calc(var(--tc-sub-top, 0px) / var(--ui-k) + 12px)); gap: 11px; padding: 8px 16px 8px 12px; border-color: rgba(255, 224, 138, 0.3); }
 .tcui .hud .actprompt.sm kbd { min-width: 32px; height: 32px; padding: 0 7px; border-radius: 8px; font-size: 18px; }
 .tcui .hud .actprompt.sm .ap-t { font-size: 17px; }
 .tcui .hud .actprompt.sm .ap-s { font-size: max(12px, var(--tc-min)); }

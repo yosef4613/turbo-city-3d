@@ -2,7 +2,8 @@
 .tcui .choice.big { inset: 0; left: 0; bottom: 0; width: auto; padding: 0; transform: none; zoom: 1; display: flex; align-items: center; justify-content: center; background: rgba(4, 9, 14, 0.74); visibility: hidden; }
 .tcui .choice.big.on { visibility: visible; transform: none; }
 .tcui .sh-panel { zoom: var(--ui-k); width: min(1560px, calc(100vw / var(--ui-k) - 48px)); height: min(900px, calc(100vh / var(--ui-k) - 48px)); display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; background: #111d29; border: 1px solid var(--ui-edge-hi); box-shadow: var(--ui-shadow-lg); color: var(--tc-ink); }
-.tcui .choice.few .sh-panel { width: min(1180px, calc(100vw / var(--ui-k) - 48px)); height: min(620px, calc(100vh / var(--ui-k) - 48px)); }
+.tcui .choice.few .sh-panel { width: min(1180px, calc(100vw / var(--ui-k) - 48px)); height: min(700px, calc(100vh / var(--ui-k) - 48px)); }
+.tcui .choice.few aside .big { aspect-ratio: 16 / 10; } /* כפתור הקנייה תמיד גלוי, בלי גלילה */
 .tcui .sh-panel header { display: flex; align-items: center; gap: 18px; padding: 18px 26px; background: #0b1520; border-bottom: 1px solid var(--ui-edge); }
 .tcui .sh-panel h2 { flex: 1; margin: 0; font-size: 32px; font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tcui .sh-cash { font-size: 21px; color: var(--tc-mut); }
@@ -57,8 +58,8 @@
 .tcui .sh-msg.on { opacity: 1; animation: sh-msg 0.3s var(--tc-ease); }
 @keyframes sh-msg { from { transform: translateY(8px); opacity: 0; } }
 /* לוח צד (הארון בבית, השינה): מימין הכרטיסים, ומשמאל רואים את יוסף ואת החדר */
-.tcui .choice.big.side { justify-content: flex-start; background: linear-gradient(to left, rgba(4, 9, 14, 0.62) 30%, rgba(4, 9, 14, 0) 72%); }
-.tcui .choice.side .sh-panel { width: min(1080px, calc(60vw / var(--ui-k))); height: auto; max-height: min(940px, calc(100vh / var(--ui-k) - 48px)); margin-inline-start: 24px; }
+.tcui .choice.big.side { justify-content: flex-start; box-sizing: border-box; padding-top: calc(82px * var(--ui-k)); background: linear-gradient(to left, rgba(4, 9, 14, 0.62) 30%, rgba(4, 9, 14, 0) 72%); }
+.tcui .choice.side .sh-panel { width: min(1080px, calc(60vw / var(--ui-k))); height: auto; max-height: min(940px, calc(100vh / var(--ui-k) - 116px)); margin-inline-start: 24px; }
 .tcui .choice.side .sh-grid { grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); }
 .tcui .choice.side .sh-card.own { border-color: #3fae72; }
 .tcui .choice.side .sh-card.own .pic { filter: none; }
@@ -88,3 +89,7 @@
 .tcui .choice.side header { gap: 14px; }
 .tcui .choice.side h2 { white-space: normal; font-size: 29px; line-height: 1.2; }
 .tcui .choice.side.rows .sh-now h3 { display: none; }
+/* חנות עם 4 עד 8 מוצרים: כרטיסים גדולים שממלאים את המסך */
+.tcui .choice.mid .sh-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tcui .choice.mid.mid4 .sh-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tcui .choice.mid .sh-panel { height: min(780px, calc(100vh / var(--ui-k) - 48px)); }

@@ -39,7 +39,7 @@ export function createShopScreen(el, U) {
     L = options.map((o, i) => { const q = { ...parse(o.label), ...(o.item || {}), i, label: o.label }; q.key = (q.group || '') + '|' + q.name.replace(/\s*\(\d+\)$/, ''); if (!q.art && /לאן נוסעים|כרטיס אל/.test(question)) q.art = { kind: 'ticket', t: 'רכבת' }; return q; }).filter((q) => !shut(options[q.i]));
     { const G = [...new Set(L.map((q) => q.group || ''))]; L.sort((a, b) => G.indexOf(a.group || '') - G.indexOf(b.group || '') || a.i - b.i); } // כל סוג יחד
     // לוח הצד: כרטיסים עם ציור, או — כשלחלק מהאפשרויות אין מה לצייר, או שהטקסט ארוך — שורות רחבות עם ציור קטן
-    if (side && lib) for (const q of L) if (!q.art) q.art = lib.sceneFor(q) || { kind: null, none: true };
+    if (side && lib) { const A = L.map((q) => q.art || lib.sceneFor(q)), all = A.every(Boolean); L.forEach((q, i) => { if (!q.art) q.art = (all && A[i]) || { kind: null, none: true }; }); } // לכולם ציור, או לאף אחד
     rows = side && (L.some((q) => !q.art || q.art.none) || L.some((q) => q.name.length > 26));
     const exit = options.findIndex(shut), few = !side && L.length <= 3;
     E.exit = exit; E.list = h('div', { class: 'sh-list' }); let box = null, name = null;
@@ -54,7 +54,7 @@ export function createShopScreen(el, U) {
     E.big = h('div', { class: 'big' }); E.nm = h('h3'); E.say = h('p', { class: 'say' }); E.note = h('p', { class: 'nt' }); E.have = h('p', { class: 'hv' }); E.price = h('div', { class: 'cost' });
     E.buy = h('div', { class: 'sh-buy tc-interactive', role: 'button', on: { click: () => cur && U.answer(cur.i) } });
     E.cash = h('div', { class: 'sh-cash' }); E.msg = h('div', { class: 'sh-msg' }); cash = null;
-    el.classList.add('big'); el.classList.remove('glass'); el.classList.toggle('few', few); el.classList.toggle('side', side); el.classList.toggle('rows', rows); el.classList.toggle('slim', side && L.length < 10); el.classList.toggle('duo', side && (L.length === 2 || L.length === 4));
+    el.classList.add('big'); el.classList.remove('glass'); el.classList.toggle('few', few); el.classList.toggle('mid', !side && !few && L.length < 9 && !L.some((q) => q.group)); el.classList.toggle('mid4', L.length > 6 || L.length === 4); el.classList.toggle('side', side); el.classList.toggle('rows', rows); el.classList.toggle('slim', side && L.length < 10); el.classList.toggle('duo', side && (L.length === 2 || L.length === 4));
     if (side) el.replaceChildren(h('div', { class: 'sh-panel', on: { wheel: (e) => e.stopPropagation() } },
       h('header', null, h('h2', { text: question || '' }), h('div', { class: 'sh-exit tc-interactive', role: 'button', on: { click: () => leave() } }, h('span', { class: 'keycap', text: 'E' }), 'לצאת')),
       h('div', { class: 'sh-body' }, E.list),
@@ -93,7 +93,7 @@ export function createShopScreen(el, U) {
   const WASD = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' };
   return {
     show, load, money,
-    hide() { cancelAnimationFrame(raf); el.classList.remove('big', 'few', 'side', 'rows', 'slim', 'duo'); el.classList.add('glass'); el.replaceChildren(); L = []; cur = null; title = ''; pics = new Map(); for (const k of Object.keys(E)) delete E[k]; },
+    hide() { cancelAnimationFrame(raf); el.classList.remove('big', 'few', 'side', 'rows', 'slim', 'duo', 'mid', 'mid4'); el.classList.add('glass'); el.replaceChildren(); L = []; cur = null; title = ''; pics = new Map(); for (const k of Object.keys(E)) delete E[k]; },
     say(text) { last = { text, t: performance.now() }; told(); }, // גם באמצע קנייה: המסך נבנה שוב מיד אחריה, וההודעה נשארת
     // true — המקש שלנו ולא מגיע למשחק. הטלפון (P) ומקשי F1–F12 ממשיכים
     key(code, e) {

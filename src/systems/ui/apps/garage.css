@@ -93,7 +93,7 @@
 .tcui .phone .gr-upg .l .n { width: 18px; height: 18px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--ui-hi-2); font: 700 max(11px, var(--tc-min)) var(--tc-font-num); }
 .tcui .phone .gr-upg .l .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tcui .phone .gr-upg .l .s { flex: none; display: inline-flex; align-items: center; gap: 4px; max-width: 52%; }
-.tcui .phone .gr-upg .l .s.lock span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: max(11px, var(--tc-min)); }
+.tcui .phone .gr-upg .l .s.lock span { white-space: normal; font-size: max(11px, var(--tc-min)); }
 .tcui .phone .gr-upg .l .s.ok { color: var(--tc-ok); font-weight: 700; }
 .tcui .phone .gr-upg .l .s.pr .gr-money { font-size: var(--tc-fs-xs); }
 .tcui .phone .gr-upg .l.own { color: var(--tc-ink); }
