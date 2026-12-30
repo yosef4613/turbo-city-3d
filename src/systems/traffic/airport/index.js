@@ -41,7 +41,7 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
   const nearPlayer = () => {
     try {
       if (ctx.status && ctx.status('player') !== 'ok') return false;   // לא קוראים ל-api של מערכת שעוד לא עלתה
-      const p = ctx.api('player').position();
+      const p = (ctx.engine && ctx.engine.startAt) || ctx.api('player').position(); // startAt — המקום שבשמירה, לפני שהיא נטענת
       return !!(p && Number.isFinite(p.x) && fleet.near(p.x, p.z));
     } catch { return false; }
   };

@@ -144,7 +144,7 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
     const nearPlayer = () => {
       try {
         if (ctx.status && ctx.status('player') !== 'ok') return null;
-        const p = ctx.api('player').position();
+        const p = (ctx.engine && ctx.engine.startAt) || ctx.api('player').position(); // startAt — המקום שבשמירה, לפני שהיא נטענת
         return p && Number.isFinite(p.x) ? nearTerminal(p.x, p.z) : null;
       } catch { return null; }
     };
