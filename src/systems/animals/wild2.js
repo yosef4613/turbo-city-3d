@@ -113,7 +113,7 @@ export function ostrich() {
 }
 
 // ---------- טווס: זנב ארוך מאחור (A), מניפה (B) ----------
-export function peacock() {
+export function pavo() {
   const m = new Body(), P = [0.5, 0.12, 0.5, 0.12], hd = { piv: P, rig: () => [RIG.head, 1, 0, 0] }, blue = hex('#1437a8'), teal = hex('#0b6f8f'), grn = hex('#1f7a4a'), gold = hex('#b89a3a'), br = hex('#7a5a38');
   const v = (c, p, a = 0.3) => { const k = 1 - a / 2 + a * hash(Math.round(p[2] * 70) * 3 + Math.round(p[1] * 70) * 7 + Math.round(p[0] * 70)); return [c[0] * k, c[1] * k, c[2] * k, FIX]; };
   m.loft([[-0.3, 0.44, 0.03, 0.03], [-0.25, 0.43, 0.085, 0.08], [-0.13, 0.405, 0.125, 0.112], [0, 0.395, 0.14, 0.12], [0.1, 0.42, 0.125, 0.105], [0.165, 0.465, 0.085, 0.075], [0.19, 0.5, 0.03, 0.03]], { n: 14, col: (u, d, p) => v(mix(mix(grn, teal, ss(0.2, 0.6, u)), blue, ss(0.55, 0.85, u)), p) });
@@ -144,5 +144,5 @@ export function peacock() {
   const lc = [...br, FIX], x = 0.05, lo = { mirror: true, offM: Math.PI, n: 6 }, T = [[0, 0.33, 0.05, 0.04, x], [0.01, 0.25, 0.026, 0.022, x], [-0.02, 0.17, 0.011, 0.011, x], [0, 0.015, 0.009, 0.009, x]];
   m.loft(T, { ...lo, rig: (u) => [RIG.leg, 0.2 + 0.8 * u, 0, 0.8], col: (u) => (u < 0.3 ? [...hex('#5a4a34'), FIX] : lc) });
   for (const [g, l] of [[0.5, 0.9], [0, 1], [-0.5, 0.9], [3.14, 0.5]]) { const Q = 0.075 * l, dx = Math.sin(g), dz = Math.cos(g); m.loft([[0, 0.012, 0.008, 0.008, x], [dz * Q * 0.6, 0.009, 0.007, 0.007, x + dx * Q * 0.6], [dz * Q, 0.004, 0.001, 0.001, x + dx * Q]], { ...lo, fine: true, n: 4, rig: () => [RIG.leg, 1, 0, 0.8], col: () => lc }); }
-  return m.build('peacock');
+  return m.build('pavo');
 }

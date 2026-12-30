@@ -12,7 +12,7 @@ export default function create(K) {
   }
   function view() {
     const s = F('status'), L = F('list') || []; if (!s) return [empty('paw', 'הספארי לא זמין כרגע')]; const st = (l, v) => h('div', { class: 'bz-stat' }, h('small', { text: l }), h('b', {}, num(String(v))));
-    const out = [h('div', { class: 'bz-sum' }, h('div', { class: 'bz-stats' }, st('צולמו', `${s.n} מתוך ${s.total}`), st('סיבובים', s.tours), st('ענפים שנתתי', s.fed)))], g = F('gate');
+    const out = [h('div', { class: 'bz-sum' }, h('div', { class: 'bz-stats' }, st('צולמו', `${s.n}/${s.total}`), st('סיבובים', s.tours), st('ענפים שנתתי', s.fed)))], g = F('gate');
     if (g) out.push(btn('נווט לספארי', () => { U.setGps({ x: g.x, z: g.z }, { user: true, label: 'ספארי טורבו' }); U.toast('ה-GPS מכוון אל ספארי טורבו', { kind: 'info', icon: 'nav' }); }, 'primary', 'nav'));
     out.push(sec('צילמתי את כולן')); out.push(h('div', { class: 'ph-card', text: s.prize ? 'צילמת את כולן! הכניסה לספארי חופשית לתמיד.' : 'עוצרים ליד חיה, מפנים אליה את המבט, ולוחצים F. מי שמצלם את כל המינים מקבל 3,000 ₪ וכניסה חופשית.' })); out.push(grid(L));
     if (!s.tours) { out.push(sec('איך מבקרים')); out.push(css(h('div', { class: 'ph-card' }, ...["1 · ברכב: עוצרים ליד הקופה, F לכרטיס", '2 · נוסעים לאט על השביל, ונחשון מסביר ברדיו', '3 · אצל האריות נשארים ברכב', "4 · ברגל: קיוסק, מרפאה, ושביל התצפית אל הג'ירפות"].map((t) => css(h('div', { text: t }), { padding: '2px 0' }))), { display: 'block' })); }

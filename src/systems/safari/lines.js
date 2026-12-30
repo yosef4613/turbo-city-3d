@@ -24,7 +24,7 @@ export const LINES = {
   zebra: [V('zebra.1', 'זברה אחת מצאה פרצה בגדר, והיא מטיילת עכשיו על דרך הכרמים! היא לא מסוכנת, היא פשוט סקרנית.'), V('zebra.2', 'סע אליה, תעמוד מאחוריה, ותתקדם לאט. היא תלך לפניך הביתה. בלי צופר ובלי מהירות.')],
   zebraFound: [V('zebra.3', 'הנה היא. עכשיו לאט, מאחוריה. אם אתה קרוב מדי היא נבהלת, ואם אתה רחוק היא עוצרת לאכול.')],
   zebraDone: [V('zebra.4', 'היא בפנים! כבר סגרתי את הפרצה. נסעת כמו רועה ותיק.')],
-  elephant: [V('elephant.1', 'קוראים לו פיצי, והוא התגלגל בבוץ כל הבוקר. בחום הזה הוא צריך מקלחת טובה, והוא מחכה לך ליד הברז, בקצה הכפר.')],
+  elephant: [V('elephant.1', 'קוראים לו פיצי, והוא התגלגל בבוץ כל הבוקר. בחום הזה הוא צריך שטיפה טובה, והוא מחכה לך ליד הברז, בקצה הכפר.')],
   elephantDone: [V('elephant.2', 'נקי ומבריק! נראה לי שהוא רצה להחזיר לך טובה. סליחה על החולצה.')],
   cub: [V('cub.1', 'גור האריות שלנו יצא מהמרפאה כשהדלת הייתה פתוחה. הוא קטן, והוא מפחד. הוא איפשהו בכפר המבקרים או בחניון.'), V('cub.2', 'לך לאט ותקשיב. כשתתקרב, תשמע אותו.')],
   cubFound: [V('cub.3', 'איזה מזל! הוא יבוא אחריך לבד. תביא אותו אליי, אל המיטה עם הקש.')],
@@ -33,7 +33,7 @@ export const LINES = {
 const say = (k) => ({ kind: 'scene', lines: LINES[k] });
 export const VET = {
   side_safari_zebra: { menu: 'הזברה שברחה לכביש', pay: 700, def: { id: 'side_safari_zebra', title: 'הזברה שברחה לכביש', giver: 'safari_vet', intro: say('zebra'), steps: [{ id: 'side_safari_zebra.s1', type: 'event', event: 'safari:zebra-found', say: say('zebraFound'), objective: 'סעו בדרך הכרמים ומצאו את הזברה' }, { id: 'side_safari_zebra.s2', type: 'event', event: 'safari:zebra-home', objective: 'נוסעים לאט מאחורי הזברה, עד השער' }], reward: { money: 700 }, done: [{ do: 'call', lines: LINES.zebraDone }] } },
-  side_safari_elephant: { menu: 'מקלחת לפיל', pay: 500, def: { id: 'side_safari_elephant', title: 'מקלחת לפיל', giver: 'safari_vet', intro: say('elephant'), steps: [{ id: 'side_safari_elephant.s1', type: 'event', event: 'safari:hose', objective: 'קחו את הצינור, ליד הגדר בקצה הכפר' }, { id: 'side_safari_elephant.s2', type: 'event', event: 'safari:washed', objective: 'שוטפים את פיצי: להחזיק F' }], reward: { money: 500 }, done: [{ do: 'call', lines: LINES.elephantDone }] } },
+  side_safari_elephant: { menu: 'שטיפה לפיל', pay: 500, def: { id: 'side_safari_elephant', title: 'שטיפה לפיל', giver: 'safari_vet', intro: say('elephant'), steps: [{ id: 'side_safari_elephant.s1', type: 'event', event: 'safari:hose', objective: 'קחו את הצינור, ליד הגדר בקצה הכפר' }, { id: 'side_safari_elephant.s2', type: 'event', event: 'safari:washed', objective: 'שוטפים את פיצי: להחזיק F' }], reward: { money: 500 }, done: [{ do: 'call', lines: LINES.elephantDone }] } },
   side_safari_cub: { menu: 'הגור שאיבד את דרכו', pay: 500, def: { id: 'side_safari_cub', title: 'הגור שאיבד את דרכו', giver: 'safari_vet', intro: say('cub'), steps: [{ id: 'side_safari_cub.s1', type: 'event', event: 'safari:cub-found', say: say('cubFound'), objective: 'מצאו את הגור: הולכים לאט ומקשיבים' }, { id: 'side_safari_cub.s2', type: 'event', event: 'safari:cub-home', objective: 'הביאו את הגור למרפאה. הוא הולך אחריכם' }], reward: { money: 500 }, done: [{ do: 'call', lines: LINES.cubDone }] } },
 };
 for (const q of Object.values(VET)) { q.def.kind = 'custom'; q.def.start = { after: ['safari:by-vet'], at: { x: 3953, z: 2630.5 } }; } // רק דרך הווטרינר — לא נדחפות לרשימת ההצעות של העיר

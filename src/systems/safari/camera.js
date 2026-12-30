@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { hideAll, screen } from '../missions/jobs/photo.js';
 
-const SNAP = 1.0, SHOW = 3.3, HEAD = { giraffe: 0.82, elephant: 0.6, ostrich: 0.75, hippo: 0.55 }, TALL = { giraffe: 4.7, elephant: 3, rhino: 1.8, hippo: 1.5, camel: 2.3, zebra: 1.8, lion: 1.3, ostrich: 2.3, gazelle: 1.1, ibex: 1.1, monkey: 0.6, peacock: 1 };
+const SNAP = 1.0, SHOW = 3.3, HEAD = { giraffe: 0.82, elephant: 0.6, ostrich: 0.75, hippo: 0.55 }, TALL = { giraffe: 4.7, elephant: 3, rhino: 1.8, hippo: 1.5, camel: 2.3, zebra: 1.8, lion: 1.3, ostrich: 2.3, gazelle: 1.1, ibex: 1.1, monkey: 0.6, pavo: 1 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), _v = new THREE.Vector3();
 export function createCamera({ call, herds, names, sound, onShot }) {
   let S = null;

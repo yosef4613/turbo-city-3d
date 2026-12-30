@@ -5,10 +5,20 @@ import { createCamera } from './camera.js';
 import { GUIDE, LINES, VET } from './lines.js';
 import { createVet } from './vet.js';
 import { fmtMoney } from '../ui/dom.js';
+import * as THREE from 'three';
 
 export const TICKET = 40, JEEP = 90, LEAVES = 10, PASS = 400, PRIZE = 3000, SHOT_PAY = 50;
-export const KINDS = Object.keys(HERDS), ONE = { giraffe: "ג'ירפה", zebra: 'זברה', ostrich: 'יען', gazelle: 'צבי', elephant: 'פיל', hippo: 'היפופוטם', rhino: 'קרנף', camel: 'גמל', lion: 'אריה', monkey: 'קוף', ibex: 'יעל', peacock: 'טווס' };
-export const ADD = { gazelle: 600, peacock: 500, monkey: 700, ibex: 700, ostrich: 900, zebra: 1200, camel: 1100, lion: 2200, giraffe: 2600, hippo: 2400, rhino: 2800, elephant: 3400 }, ADD_MAX = 2, ADD_PAY = 4; // ₪ לדקה לכל חיה שנוספה
+export const KINDS = Object.keys(HERDS), ONE = { giraffe: "ג'ירפה", zebra: 'זברה', ostrich: 'יען', gazelle: 'צבי', elephant: 'פיל', hippo: 'היפופוטם', rhino: 'קרנף', camel: 'גמל', lion: 'אריה', monkey: 'קוף', ibex: 'יעל', pavo: 'טווס' };
+export const ADD = { gazelle: 600, pavo: 500, monkey: 700, ibex: 700, ostrich: 900, zebra: 1200, camel: 1100, lion: 2200, giraffe: 2600, hippo: 2400, rhino: 2800, elephant: 3400 }, ADD_MAX = 2, ADD_PAY = 4; // ₪ לדקה לכל חיה שנוספה
+
+// ענף עלי שיטה ביד של יוסף (חומר של כלי החווה — אותה תוכנית שיידר)
+let BRANCH = null;
+function branch() {
+  if (BRANCH) return BRANCH; const P = [], C = [], N = [], tri = (a, b, c, k) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) { C.push(...k); N.push(0, 1, 0); } }, st = [0.3, 0.2, 0.1];
+  for (const w of [[0.007, 0, 0], [0, 0.007, 0]]) { const q = (s, z) => [w[0] * s, w[1] * s + 0.1 * (z + 0.1) * (z + 0.1), z]; tri(q(-1, 0.12), q(1, 0.12), q(1, -0.5), st); tri(q(-1, 0.12), q(1, -0.5), q(-1, -0.5), st); }
+  for (let i = 0; i < 22; i++) { const z = -0.02 - i * 0.0225, s = i % 2 ? 1 : -1, y = 0.1 * (z + 0.1) ** 2, a = 0.5 + 0.5 * Math.sin(i * 2.1), k = [0.1 + 0.07 * a, 0.24 + 0.12 * a, 0.05], L = 0.075 + 0.02 * a, u = 0.03 * Math.sin(i * 1.7); tri([0, y, z], [s * L * 0.55, y + u + 0.02, z - 0.028], [s * L, y + u, z - 0.012], k); tri([0, y, z], [s * L, y + u, z - 0.012], [s * L * 0.55, y + u - 0.004, z + 0.018], k); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); BRANCH = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); BRANCH.name = 'safari-branch'; BRANCH.castShadow = false; BRANCH.userData.shadow = false; return BRANCH;
+}
 
 export function createPlay({ ctx, call, herds, site, P, night }) {
   const S = { photos: {}, pass: false, tours: 0, fed: 0, leaves: 0, prize: false, added: {}, till: 0, vet: {}, seen: false };
@@ -52,13 +62,14 @@ export function createPlay({ ctx, call, herds, site, P, night }) {
   ctx.on('player:exit-try', (e) => { if (inLions(P.u, P.v, 1) || (P.u > LIONS.u1 - 1 && P.u < LIONS.u1 + 15 && (Math.abs(P.v - 323) < 6 || Math.abs(P.v - 248) < 6))) e.blocked = 'אזור האריות: נשארים ברכב עד אחרי השער השני'; });
 
   // ---------- האכלת הג'ירפה ----------
-  function stopFeed() { if (!feed) return; const a = feed.a; if (a) { a.goal = null; a.cool = 8; a.st = 0; a.t = 4; } if (feed.act) call('player', 'setAction', null); feed = null; }
-  function startFeed() { const a = herds.by.giraffe.filter((q) => !q.off && !q.goal).sort((p, q) => Math.hypot(p.x - P.x, p.z - P.z) - Math.hypot(q.x - P.x, q.z - P.z))[0]; if (!a) return; const [x, z] = safW(FEED.u, DECK.pad.v1 + 2.1 * a.k); feed = { a, st: 'come', t: 0, n: 0, act: false }; a.goal = { x, z, v: 1.9, r: 0.5, yaw: Math.PI, done: () => { if (feed) feed.st = 'wait'; } }; }
+  function stopFeed() { if (!feed) return; const a = feed.a; if (a) { a.goal = null; a.cool = 8; a.st = 0; a.t = 4; } if (feed.act) { call('player', 'setAction', null); call('player', 'cameraCut', null); } feed = null; }
+  function startFeed() { const a = herds.by.giraffe.filter((q) => !q.off && !q.goal).sort((p, q) => Math.hypot(p.x - P.x, p.z - P.z) - Math.hypot(q.x - P.x, q.z - P.z))[0]; if (!a) return; const [x, z] = safW(FEED.u + 0.8, DECK.pad.v1 + 1.4 * a.k); feed = { a, st: 'come', t: 0, n: 0, act: false }; a.goal = { x, z, v: 1.9, r: 0.5, yaw: Math.PI + 0.22, done: () => { if (feed) feed.st = 'wait'; } }; }
   function stepFeed(dt) {
     if (!feed) return; const a = feed.a, here = P.foot && Math.hypot(P.u - FEED.u, P.v - FEED.v) < 7 && P.y > site.y.deck - 1; feed.t += dt; if (!here) { stopFeed(); return; }
     if (feed.st === 'bite') { a.feedT = Math.min(1, (a.feedT || 0) + dt * 1.6); if (feed.t > 2.4) { feed.st = 'wait'; feed.n++; S.fed++; if (feed.act) { call('player', 'setAction', null); feed.act = false; } sound('eat', { volume: 0.5 }); ctx.emit('safari:fed', { n: S.fed }); if (feed.n === 3) toast("הג'ירפה חברה שלך. עכשיו זה הזמן לתמונה", 'ok'); } } else a.feedT = Math.max(0, (a.feedT || 0) - dt * 1.2);
   }
-  function bite() { if (S.leaves <= 0 && !free()) { if (!pay(LEAVES, 'leaves')) return; S.leaves += 3; } if (S.leaves > 0) S.leaves--; feed.st = 'bite'; feed.t = 0; call('player', 'guide', { heading: Math.PI }); call('player', 'setAction', 'give', { prop: null }); feed.act = true; }
+  function bite() { if (S.leaves <= 0 && !free()) { if (!pay(LEAVES, 'leaves')) return; S.leaves += 3; } if (S.leaves > 0) S.leaves--; feed.st = 'bite'; feed.t = 0; call('player', 'guide', { heading: Math.PI }); call('player', 'setAction', 'give', { prop: branch() }); feed.act = true;
+    { const [x, z] = safW(FEED.u - 2.7, DECK.pad.v1 - 2.5), [lx, lz] = safW(FEED.u + 0.7, DECK.pad.v1 + 0.2); call('player', 'cameraCut', { x, y: site.y.deck + 1.9, z, lx, ly: site.y.deck + 1.45, lz, fov: 52, duration: 2.5, then: 'back' }); } } // מהצד: רואים את היד ואת הראש שמתכופף אליה
 
   // ---------- הקיוסק והבעלות: מסך הקנייה הגדול ----------
   function openKiosk() {
@@ -69,7 +80,7 @@ export function createPlay({ ctx, call, herds, site, P, night }) {
     if (b && !b.owned) card({ name: 'לקנות את הספארי', group: O, price: b.price, verb: 'לקנות את הספארי', note: `הכנסה ${fmtMoney(b.income)} לשעה, ואפשר להוסיף חיות`, art: { kind: 'animal', k: 'elephant' } }, () => { if (!b.available) { toast(b.reason || 'עוד לא למכירה', 'warn'); return; } const r = call('economy', 'buy', 'safari'); if (r && r.ok) return 'close'; toast((r && r.reason) || 'אי אפשר לקנות עכשיו', 'warn', 'coin'); });
     if (b && b.owned) {
       card({ name: 'הספארי שלך', group: O, state: `בקופה ${fmtMoney(b.till)}`, verb: 'לפרטים', note: 'הקופה, המנהל וההרחבות', art: { kind: 'animal', k: 'elephant' } }, () => { call('ui', 'openPhone', 'bizinfo', { id: 'safari', title: b.name }); return 'close'; });
-      for (const k of Object.keys(ADD)) { const c = S.added[k] || 0; card({ name: `${ONE[k]} לספארי`, group: A2, price: c >= ADD_MAX ? undefined : ADD[k], count: c, state: c >= ADD_MAX ? 'האזור מלא' : undefined, verb: 'להביא לספארי', note: `עוד ${ADD_PAY} ₪ לדקה מהמבקרים`, art: { kind: 'animal', k } }, () => { if (c >= ADD_MAX) { toast('האזור הזה כבר מלא', 'info'); return; } if (!pay(ADD[k], 'animal')) return; S.added[k] = c + 1; place(k, c); toast(`${ONE[k]} בדרך אל ה${k === 'peacock' ? 'כפר' : 'אזור של ה' + NAMES[k]}`); ctx.emit('safari:animal', { kind: k, n: c + 1 }); }); }
+      for (const k of Object.keys(ADD)) { const c = S.added[k] || 0; card({ name: `${ONE[k]} לספארי`, group: A2, price: c >= ADD_MAX ? undefined : ADD[k], count: c, state: c >= ADD_MAX ? 'האזור מלא' : undefined, verb: 'להביא לספארי', note: `עוד ${ADD_PAY} ₪ לדקה מהמבקרים`, art: { kind: 'animal', k } }, () => { if (c >= ADD_MAX) { toast('האזור הזה כבר מלא', 'info'); return; } if (!pay(ADD[k], 'animal')) return; S.added[k] = c + 1; place(k, c); toast(`${ONE[k]} בדרך אל ה${k === 'pavo' ? 'כפר' : 'אזור של ה' + NAMES[k]}`); ctx.emit('safari:animal', { kind: k, n: c + 1 }); }); }
     }
     menu = { id: 'safari-kiosk:' + ++nMenu, cards, again: openKiosk }; call('ui', 'choice', menu.id, 'קיוסק הספארי', cards.map((c, i) => ({ id: i, label: c.item.name, item: c.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: true });
   }
@@ -88,7 +99,7 @@ export function createPlay({ ctx, call, herds, site, P, night }) {
       if (S.till >= 1 && owned() && near(BOOTH.u, BOOTH.v, 5.5)) return { keys: ['F'], text: 'לאסוף מהקופה', sub: fmtMoney(Math.floor(S.till)), act: () => { const q = Math.floor(S.till); S.till -= q; call('economy', 'add', q, 'safari:visitors'); sound('coin'); } };
       if (jeep && !jeep.paid) { const g = call('vehicles', 'get', jeep.vid); if (g && Math.hypot(g.x - P.x, g.z - P.z) < 5.5) return { keys: ['E'], text: "לשכור ג'יפ ספארי", sub: free() ? 'בלי תשלום' : `${fmtMoney(JEEP)} · כולל כניסה ומדריך`, act: null }; }
     } else if (!ticket && P.u < 0.5 && P.u > -9 && P.v > BOOTH.v - 13 && P.v < BOOTH.v + 4) return P.kmh < 9 ? { keys: ['F'], text: free() ? 'להיכנס לספארי' : 'כרטיס לסיבוב', sub: free() ? 'בלי תשלום, עם מדריך ברדיו' : `${fmtMoney(TICKET)} · עם מדריך ברדיו`, act: () => { if (pay(free() ? 0 : TICKET, 'ticket')) { toast('נסיעה נעימה! המחסום עולה'); startTour(); } } } : { keys: [], text: 'לעצור ליד הקופה' };
-    if (sub) { const nw = isNew(sub.a.kind); if (!P.foot && P.kmh > 14) return nw ? { keys: [], text: `${ONE[sub.a.kind]} · להאט כדי לצלם` } : null; if (nw || P.kmh < 3) return { keys: ['F'], text: `לצלם: ${ONE[sub.a.kind]}`, sub: nw ? `חדש ברשימה · ${count()} מתוך ${KINDS.length}` : '★'.repeat(S.photos[sub.a.kind]), act: () => camera.shoot(P, sub) }; }
+    if (sub) { const nw = isNew(sub.a.kind); if (!P.foot && P.kmh > 14) return nw ? { keys: [], text: `${ONE[sub.a.kind]} · להאט כדי לצלם` } : null; if (nw || (P.kmh < 3 && sub.d < 15 && S.photos[sub.a.kind] < 3)) return { keys: ['F'], text: `לצלם: ${ONE[sub.a.kind]}`, sub: nw ? `חדש ברשימה · ${count()} מתוך ${KINDS.length}` : '★'.repeat(S.photos[sub.a.kind]), act: () => camera.shoot(P, sub) }; }
     return null;
   }
   const say = (l) => call('audio', 'say', l.char, l.text, { lineId: l.id, kind: 'scene' });

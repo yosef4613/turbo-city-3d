@@ -6,7 +6,7 @@ import { createSite } from './site.js';
 import { createHerds, KINDS } from './herds.js';
 import { createPlay } from './play.js';
 
-const VOICE = { elephant: 'elephant', lion: 'roar', rhino: 'grunt', hippo: 'grunt', camel: 'grunt', monkey: 'chatter', zebra: 'bray', peacock: 'peacock' }; let voiceAt = 0;
+const VOICE = { elephant: 'elephant', lion: 'roar', rhino: 'grunt', hippo: 'grunt', camel: 'grunt', monkey: 'chatter', zebra: 'bray', pavo: 'pavo' }; let voiceAt = 0;
 const LIVE_R = 330; // כולל דרך הכרמים, עד המקום של הזברה שברחה
 
 export default function create() {
@@ -55,7 +55,7 @@ export default function create() {
     },
     update(dt) {
       if (!herds) return; tick++; if (!readPose()) return;
-      if (!on) return; if (dist > LIVE_R) { if (away) return; away = true; play.leave(); return; } away = false;
+      if (!on) return; if (tick % 30 === 0) play.vet.register(); if (dist > LIVE_R) { if (away) return; away = true; play.leave(); return; } away = false;
       if (tick % 2 === 0) herds.step(dt * 2, P, night());
       if (dist < 30) { stepGates(); } site.stepGates(dt); play.step(dt, dist);
     },

@@ -25,7 +25,7 @@ const T = {
   lion: { v: 0.7, run: 2.2, eat: 0.2, turn: 0.75, B: 'rest', shy: 0, see: 40, spot: 0.95, bite: 1 },
   monkey: { v: 0.6, run: 2.6, eat: 0.5, turn: 0.9, B: 'rest', shy: 5, see: 20, spot: 0.28, bite: 6 },
   ibex: { v: 0.5, run: 2.6, eat: 1.1, turn: 0.8, B: 'rest', shy: 8, see: 26, spot: 0.55, bite: 4 },
-  peacock: { v: 0.35, run: 1.5, eat: 1.5, turn: 0.8, B: 'show', shy: 2.6, see: 14, spot: 0.35, bite: 5 },
+  pavo: { v: 0.35, run: 1.5, eat: 1.5, turn: 0.8, B: 'show', shy: 2.6, see: 14, spot: 0.35, bite: 5 },
 };
 const OBST = [...ACACIA.map((t) => [t[0], t[1], 0.9]), ...ROCKS.map((r) => [r[0], r[1], r[2] * 1.05]), [APES.u, APES.v, 3.4]];
 
@@ -137,9 +137,9 @@ export function createHerds({ H, quality, sound }) {
       for (const a of by[kind]) {
         const inN = on2 && !a.off && a.dist < (a.patient ? 13 : NEAR_R) + (a.near ? 6 : 0);
         if (inN !== a.near) { a.near = inN; bake(a, inN || a.off); } else if (a.off && !a.gone) { a.gone = true; bake(a, true); }
-        if (!inN) continue; const i = N.n++, hop = a.hop > 0 ? Math.abs(Math.sin(a.hop * Math.PI)) * 0.38 : 0, nib = 0.93 + 0.07 * Math.sin(t * a.T.bite + a.f * 30), bird = a.kind === 'ostrich' || a.kind === 'peacock';
+        if (!inN) continue; const i = N.n++, hop = a.hop > 0 ? Math.abs(Math.sin(a.hop * Math.PI)) * 0.38 : 0, nib = 0.93 + 0.07 * Math.sin(t * a.T.bite + a.f * 30), bird = a.kind === 'ostrich' || a.kind === 'pavo';
         setLook(N.at, i, lookOf(a), a.f); put4(N.at.iA, i, a.ph % 628.318, a.amp, a.B, a.f);
-        put4(N.at.iB, i, (a.feedT ? a.feedT * 0.34 : a.eat * a.T.eat) * (bird ? 0.6 + 0.4 * Math.sin(t * a.T.bite + a.f * 30) : nib) + 0.03 * Math.sin(t * 0.7 + a.f * 9), a.head + 0.12 * a.T.turn * Math.sin(t * 0.37 + a.f * 20), a.kind === 'peacock' ? 0.004 * a.B : 0.05, kind === 'elephant' ? a.B * 0.5 + 0.15 : a.mane);
+        put4(N.at.iB, i, (a.feedT ? a.feedT * 0.34 : a.eat * a.T.eat) * (bird ? 0.6 + 0.4 * Math.sin(t * a.T.bite + a.f * 30) : nib) + 0.03 * Math.sin(t * 0.7 + a.f * 9), a.head + 0.12 * a.T.turn * Math.sin(t * 0.37 + a.f * 20), a.kind === 'pavo' ? 0.004 * a.B : 0.05, kind === 'elephant' ? a.B * 0.5 + 0.15 : a.mane);
         M.compose(P.set(a.x, a.y + hop, a.z), Q.setFromAxisAngle(U, a.yaw), S.set(a.k, a.k, a.k)); M.toArray(N.m.instanceMatrix.array, i * 16);
         if (a.dist < 62 && spots.n < 24 && !a.wet && !a.up) { const o = spots.n++ * 4; spots.a[o] = a.x; spots.a[o + 1] = a.y; spots.a[o + 2] = a.z; spots.a[o + 3] = a.T.spot * a.k; }
       }
