@@ -44,7 +44,7 @@ export function createNews({ api, on, clock, names, changed }) {
   on('business:bought', (e) => { const b = e && biz(e.id); if (b) add('biz', `${b.name} עבר לידי צוות טורבו`, `המחיר: ${nis(e.price || b.price)} · הכנסה ${nis(b.income)} לשעה`); });
   on('business:sold', (e) => { const b = e && biz(e.id); if (b) add('biz', `${b.name} נמכר`, `צוות טורבו קיבל ${nis(e.price)}`); });
   on('business:upgraded', (e) => { const b = e && biz(e.id); if (b) add('biz', `${b.name} שודרג לרמה ${e.level}`, `ההשקעה: ${nis(e.price)}`); });
-  on('business:milestone', (e) => { if (e) add('biz', `צוות טורבו: ${e.title}`, `${e.n} נכסים בעיר${e.bonus ? ` · בונוס ${nis(e.bonus)}` : ''}`, { big: true }); });
+  on('business:milestone', (e) => { if (e) add('biz', `צוות טורבו: ${e.title}`, `${e.n === 1 ? 'הנכס הראשון' : e.n + ' נכסים'} בעיר${e.bonus ? ` · בונוס ${nis(e.bonus)}` : ''}`, { big: true }); });
   on('garage:vehicle', (e) => { const g = api('economy', 'garageView'), v = e && g && (g.vehicles || []).find((q) => q.id === e.id); if (v && e.price > 0) add('biz', `כלי חדש לצוות טורבו: ${v.name}`, `המחיר: ${nis(e.price)}`); });
   on('growth:stage', (e) => { if (e && e.stage > 1 && !e.forced) add('biz', `המוסך של טורבו גדל: שלב ${e.stage}`, 'הבנייה הסתיימה', { big: true }); });
   on('growth:overtake', () => add('biz', 'טורבו עקפו את מגה־מוטורס', 'לראשונה, המוסך של זאב מוביל בעיר', { big: true }));

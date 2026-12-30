@@ -15,7 +15,7 @@ export default function create(K) {
     const today = U.ctx.clock.day; let day = null;
     for (const r of S.tab === 'all' ? all : all.filter((q) => q.k === S.tab)) {
       if (r.d !== day) { day = r.d; out.push(h('div', { class: 'ph-sec', text: day === today ? 'היום' : day === today - 1 ? 'אתמול' : `לפני ${today - day} ימים` })); }
-      out.push(h('div', { class: 'nw-row' + (all.indexOf(r) < S.fresh ? ' new' : '') }, pic(PIC[r.k] || 'newspage', { n: 4 }, 'nw-pic'), h('div', { class: 'nw-tx' }, h('div', { class: 'nw-m' }, num(r.t), h('span', { text: KINDS[r.k] ? KINDS[r.k][0] : '' }), all.indexOf(r) < S.fresh ? h('i', { text: 'חדש' }) : null), h('b', { text: r.h }), r.s ? h('p', { text: r.s }) : null)));
+      out.push(h('div', { class: 'nw-row' + (all.indexOf(r) < S.fresh ? ' new' : ''), data: { nav: '1', id: 'nwr_' + r.d + r.t + r.h } /* בחצים גוללים */ }, pic(PIC[r.k] || 'newspage', { n: 4 }, 'nw-pic'), h('div', { class: 'nw-tx' }, h('div', { class: 'nw-m' }, num(r.t), h('span', { text: KINDS[r.k] ? KINDS[r.k][0] : '' }), all.indexOf(r) < S.fresh ? h('i', { text: 'חדש' }) : null), h('b', { text: r.h }), r.s ? h('p', { text: r.s }) : null)));
     }
     return out;
   }

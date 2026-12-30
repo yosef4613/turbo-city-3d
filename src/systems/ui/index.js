@@ -830,7 +830,7 @@ export default function create() {
       fullmap = createFullMap(U);
       phone = createPhone(U);
       menus = createMenus(U);
-      U.news = createNews({ api: safe, on: (t, fn) => { ctx.on(t, fn); listeners.push([t, fn]); }, clock: () => ({ day: ctx.clock.day, label: ctx.clock.label() }), names: () => ctx.data.json('story/side.json'), changed: () => { if (phone) phone.hook('onEvent', 'ui:news', {}); } });
+      U.news = createNews({ api: safe, on: (t, fn) => { ctx.on(t, fn); listeners.push([t, fn]); }, clock: () => ({ day: ctx.clock.day, label: ctx.clock.label() }), names: () => ctx.data.json('story/side.json'), changed: () => { if (phone) { phone.hook('onEvent', 'ui:news', {}); if (phone.app === 'home') phone.refresh(); } } });
       help = createHelp(U, () => ({
         mode: st.lastMode, menuKind: menus.isOpen ? menus.kind : null, menuSub: menus.isOpen && menus.sub, open: isOpen(), choice: menus.choiceOpen,
         placeOpen: places ? places.openId() : null, nChoices: menus.choiceCount, shop: !!menus.shop, overlay: overlayOpen(), wide: !!(phone && phone.wide),

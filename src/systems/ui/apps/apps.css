@@ -197,6 +197,7 @@
 .tcui .nw-tab.on { background: var(--tc-gold); color: #1b1503; }
 .tcui .nw-tab.focus { border-color: #fff; }
 .tcui .nw-row { display: flex; align-items: center; gap: 16px; padding: 9px 11px; margin-bottom: 8px; border-radius: 15px; background: var(--ui-hi); border-right: 4px solid transparent; }
+.tcui .nw-row.focus { background: var(--ui-hi-2); box-shadow: inset 0 0 0 1px rgba(255, 224, 138, 0.55); }
 .tcui .nw-row.new { border-right-color: var(--tc-red); }
 .tcui .nw-pic { width: 96px; }
 .tcui .nw-tx { flex: 1; min-width: 0; }
