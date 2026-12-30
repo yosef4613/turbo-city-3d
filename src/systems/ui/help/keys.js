@@ -109,6 +109,9 @@ export function barFor(s) {
       add('F', 'המשפט הבא', true);
       if (s.inCar) add('W A S D', 'הנהיגה ממשיכה');
       break;
+    case 'cart': // נוסעים בעגלה בחווה
+      add('W A S D', 'לנהוג בעגלה'); add('E', 'לרדת מהעגלה', true); add('עכבר', 'להסתכל מסביב');
+      break;
     case 'home':
       add('W A S D', 'הליכה — גם פנימה והחוצה, דרך הדלת'); add('F', 'פעולה: לישון, מדרגות, מקרר…', true);
       break;
@@ -121,7 +124,7 @@ export function barFor(s) {
     default: {
       const m = s.mission;
       if (s.sub && !(m ? m.interact : s.place)) add('F', 'המשפט הבא'); // F אחד בשורה: מה שהוא באמת עושה (engine.pressE)
-      const boost = s.bike ? 'לדווש חזק' : 'ניטרו', off = s.bike ? 'לרדת מהאופניים' : 'יציאה מהרכב'; // (r6-bikes)
+      const boost = s.horse ? 'לדהור' : s.bike ? 'לדווש חזק' : 'ניטרו', off = s.horse ? 'לרדת מהסוס' : s.bike ? 'לרדת מהאופניים' : 'יציאה מהרכב'; // (r6-bikes)
       if (m) {
         id = s.inCar ? 'mission-car' : 'mission-foot';
         if (m.need === 'vehicle' || m.need === 'role') add('E', 'היכנס לרכב', true);
@@ -138,7 +141,7 @@ export function barFor(s) {
       } else if (s.inCar) {
         id = 'car';
         if (s.place) add('F', s.place, true);
-        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (!s.tractor) add('Shift', boost); add('E', off); if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
+        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (!s.tractor) add('Shift', boost); add('E', off); if (s.horse) add('רווח', 'קפיצה'); else if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
       } else {
         id = 'foot';
         if (s.place) add('F', s.place, true);

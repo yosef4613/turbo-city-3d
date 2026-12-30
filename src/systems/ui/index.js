@@ -1052,6 +1052,7 @@ export default function create() {
         const vk = spec.vmax ? spec.vmax * 3.6 : 200;
         vmax = clamp(Math.ceil((vk * 1.1) / 40) * 40, 160, 320);
         if (v.type === 'bicycle') { gear = ''; nitro = 0; vmax = 60; } // (r6-bikes) בלי הילוכים וניטרו
+        if (v.type === 'horse') { gear = ''; nitro = 0; vmax = 60; } // (r8-herd)
         if (v.type === 'tractor') nitro = 0; // (r7-farm) לטרקטור אין ניטרו
       }
       const hs = fr.hs;
