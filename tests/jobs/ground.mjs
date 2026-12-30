@@ -97,6 +97,19 @@ try {
   ok('מזוודות: פרקנו לעגלות והבאנו לדלת הכבודה — שולם', B && B.phases.includes('work') && B.phases.includes('deliver') && B.paid > 0, B ? `${B.phases.join('→')} · ₪${B.paid}` : 'לא נבחר');
   ok('דחיפה: הגורר מחובר והמטוס נדחף איתו — שולם', Pu && Pu.phases.includes('hooked') && Pu.hookedPush > 0 && Pu.paid > 0, Pu ? `${Pu.phases.join('→')} · דחיפה ${Pu.hookedPush} דגימות · ₪${Pu.paid}` : 'לא נבחר');
   ok('מחובר לגורר: האישור מהמגדל מגיע תוך 2.5 דקות לכל היותר', waits.length > 0 && Math.max(...waits) <= 150, JSON.stringify(waits));
+  // המטוס עוד בדרך: השחקן מחכה בדיוק על הסימון — המטוס חייב להיכנס לעמדה (פעם הוא עצר לפניו לנצח), והסימון עובר אל המטוס
+  for (const kind of ['bags', 'fuel']) {
+    const w = await page.evaluate((kind) => {
+      const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), G = T.api('traffic').transit().ground; if (T.api('missions').active()) T.api('missions').abort();
+      let c = null; for (let i = 0; i < 400 && !(c && c.arriving); i++) { if (c) G.release(); T.step(120); c = G.claim(kind, null, { now: true }); }
+      if (!c || !c.arriving) return { none: true };
+      const t0 = c.target, v = P.vehicle() || V.spawn('van', { x: t0.x, z: t0.z, heading: t0.h }, { driver: 'none' }); if (!P.vehicle()) P.enter(v, true);
+      let dock = -1, tg = t0, ph = '';
+      for (let s = 0; s < 420 && ph !== 'work'; s++) { V.teleport(v, { x: tg.x, z: tg.z, heading: tg.h }); T.step(60); const q = V.get(v), r = G.step({ x: q.x, z: q.z, h: q.heading, v: 0 }); if (!r) break; ph = r.phase; tg = r.target; if (dock < 0 && !r.wait) dock = s; }
+      const moved = Math.hypot(tg.x - t0.x, tg.z - t0.z); G.release(); return { dock, moved: Math.round(moved), ph };
+    }, kind);
+    ok(`${kind === 'bags' ? 'מזוודות' : 'תדלוק'}: מחכים על הסימון למטוס שבדרך — הוא נכנס לעמדה תוך 4 דקות, והעבודה מתחילה`, w.dock >= 0 && w.dock <= 240 && w.moved > 3 && w.ph === 'work', JSON.stringify(w));
+  }
   const snap = await page.evaluate(() => { const g0 = window.__TC3D.api('render').scene().getObjectByName('airport-ground'); return g0.userData.ground.sim.snapshot().stats; });
   ok('השדה ספר את השירותים שהשחקן עשה', snap.playerJobs >= Object.keys(done).length && snap.playerJobs > 0, JSON.stringify({ playerJobs: snap.playerJobs }));
   ok('אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 3).join(' | '));
