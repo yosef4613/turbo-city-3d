@@ -74,7 +74,7 @@ window.B = (() => {
       await B.clean();
       const list = M.list().filter((m) => m.kind === 'story' || m.kind === 'growth' || m.kind === 'home').map((m) => m.id), i = list.indexOf(id);
       if (i > 0 && M._doneForTest) M._doneForTest([...list.slice(0, i), ...(/^m/.test(id) ? list.filter((x) => /^[gh]\\d/.test(x)) : [])]); // המוסך והבית באים בין משימות הסיפור — שלא יתחילו באמצע הבדיקה
-      const ok = M.start(id, { force: true, ...(from ? { from } : {}) });
+      const ok = M.start(id, { force: true, from });
       T.step(20); await wait(30); if (ok) await B.waitFor(() => M.active(), 4); return ok; // מעבר עם החשכה (bridge.cut) — המשימה מתחילה אחרי חצי שנייה
     },
     solve: (o) => { const a = M.active(); return a ? window.__solveMission(a.id, { noStart: true, ...(o || {}) }) : Promise.resolve({ ok: false, why: 'אין משימה' }); },
