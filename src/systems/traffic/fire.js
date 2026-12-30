@@ -327,7 +327,9 @@ export function createFire({ ctx, root, rng, T, now }) {
     let r = c && c.vid ? follow(c) : 'lost';
     if (r === 'there') { c.at = ev.t; stat.arriveT = ev.t; deploy(); return; }
     // אבדה, או עומדת מול העיניים בלי דרך כבר הרבה זמן: כבאית אחרת יוצאת מכיוון אחר (והזאת חוזרת לתנועה)
-    if ((r === 'lost' || (c && c.stuck > 26)) && tick % 30 === 0) {
+    if ((r === 'lost' || (c && c.stuck > 18)) && tick % 30 === 0) {
+      // בדרך אחרת: הנתיב שבו היא עומדת, ומה שלפניה, יקרים עכשיו מאוד
+      const s0 = r !== 'lost' && T.agent(c.vid); if (s0) { ev.avoid = ev.avoid || new Set(); ev.avoid.add(s0.lane.id); if (s0.lane.group !== ev.F.lane.group) { ev.D = spots.distances(ev.F.lane.group, ev.avoid); ev.halt.D = ev.haltP.D = ev.D; } }
       const from = findStart(ev.F, ev.D); if (!from) return;
       if (r !== 'lost') { const a = T.agent(c.vid); if (a) { a.halt = null; a.route = null; a.owner = 'traffic'; a.ignoreSig = false; a.p.vf = 1; a.wantFor = -1; T.rebuild(a); T.V().setSiren(c.vid, false); } }
       ev.truck = null; stat.redo++; dispatch(from);

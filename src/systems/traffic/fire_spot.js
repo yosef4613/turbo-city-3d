@@ -41,8 +41,8 @@ export function createSpots({ net, world, deckLift = () => 0, homes = () => [] }
       }
     }
   }
-  /** D[מזהה נתיב] — המרחק מתחילת הנתיב ועד תחילת רחוב היעד (goal — קבוצת נתיבים), עד max מ'; אחרת Infinity */
-  function distances(goal, max = 2200) {
+  /** D[מזהה נתיב] — המרחק מתחילת הנתיב ועד תחילת רחוב היעד (goal — קבוצת נתיבים), עד max מ'; אחרת Infinity. avoid — נתיבים שכבאית כבר נתקעה בהם */
+  function distances(goal, avoid = null, max = 2200) {
     if (!rev) build();
     const D = new Float64Array(net.lanes.length).fill(Infinity), heap = [];
     const push = (it) => { heap.push(it); let i = heap.length - 1; while (i > 0) { const q = (i - 1) >> 1; if (heap[q][0] <= heap[i][0]) break; const t = heap[q]; heap[q] = heap[i]; heap[i] = t; i = q; } };
@@ -50,7 +50,7 @@ export function createSpots({ net, world, deckLift = () => 0, homes = () => [] }
     for (const id of net.groups.get(goal) || []) { D[id] = 0; push([0, id]); }
     while (heap.length) {
       const [d, id] = pop(); if (d > D[id]) continue;
-      const l = rev[id]; if (l) for (let i = 0; i < l.length; i += 2) { const nd = d + l[i + 1]; if (nd < max && nd < D[l[i]]) { D[l[i]] = nd; push([nd, l[i]]); } }
+      const l = rev[id]; if (l) for (let i = 0; i < l.length; i += 2) { const nd = d + l[i + 1] + (avoid && avoid.has(l[i]) ? 900 : 0); if (nd < max && nd < D[l[i]]) { D[l[i]] = nd; push([nd, l[i]]); } }
     }
     return D;
   }
