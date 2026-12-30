@@ -146,7 +146,8 @@ export function createHerd({ ctx, call, P, site, quality, fx, propMat, bag, good
   }
 
   // ---------- פריים ----------
-  const gate = (g, S, dt) => { const open = Math.hypot(me.u - g.u, me.v - g.w) < g.r + (me.foot ? 0 : 1) ? 1 : 0, v = S.stock.value(g.id); if (v !== open) S.stock.set(g.id, open > v ? Math.min(1, v + dt * 2.2) : Math.max(0, v - dt * 1.6)); };
+  // השער נפתח אל הצד השני של מי שבא (‎+1 פנימה, ‎-1 החוצה), עד שהוא נשען על הגדר — כך לא עוברים דרכו; לעגלה ולסוס — מרחוק יותר
+  const gate = (g, S, dt) => { const near = Math.hypot(me.u - g.u, me.v - g.w) < g.r + (me.foot ? 0 : 1 + (me.hl || 0) + Math.min(3, me.speed * 0.6)), v = S.stock.value(g.id), k = Math.abs(v) < 0.02 ? 0 : Math.sign(v), to = near ? k || ((g.n ? me.v - g.w : me.u - g.u) < 0 ? 1 : -1) : 0; if (v !== to) S.stock.set(g.id, v < to ? Math.min(to, v + dt * (near ? 2.4 : 1.4)) : Math.max(to, v - dt * (near ? 2.4 : 1.4))); };
   function levels(S) { const st = S.stock, w = W && W.on ? W : null; for (const p of ['cows', 'sheep', 'horses']) { if (!(w && w.kind === 'food' && w.q.pen === p)) st.set('hay:' + p, rules.S.pens[p].food); if (!(w && w.kind === 'water' && w.q.pen === p)) st.set('water:' + p, rules.S.pens[p].water); } if (!(w && w.kind === 'eggs')) { const n = readyHens(); for (let i = 0; i < NESTS; i++) st.set('egg:' + i, i < n ? 1 : 0); } }
   function sense() { me.u = P.u; me.v = P.v; me.foot = P.foot; me.speed = Math.abs(P.speed || 0); me.h = Math.PI - (P.heading + F.a); me.hl = 2.2; } // heading 0 = צפון (‎-v), עם השעון
   let lvT = 1;
