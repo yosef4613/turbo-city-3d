@@ -31,11 +31,12 @@ export function curbNear(E, spec, side = 1, along = 0) {
   return s ? { x: s.x, z: s.z, heading: s.heading, road: r2 } : null;
 }
 
+const missionId = (E) => { try { return (E.api('missions').active() || {}).id || ''; } catch { return ''; } };
 export function addPerson(E, p, at) {
   const N = npcOf(E);
   if (!N || !at) return false;
   if (!N.get(p.id)) { if (!N.spawn(p.id, { x: at.x, z: at.z, heading: at.heading || 0, look: lookOf(E, p.look, p.id) })) return false; }
-  LIVE.set(p.id, { char: p.char || null, x: at.x, z: at.z, wave: !!p.wave, near: false, talk: false, E });
+  LIVE.set(p.id, { char: p.char || null, x: at.x, z: at.z, wave: !!p.wave, near: false, talk: false, E, mission: missionId(E), look: lookOf(E, p.look, p.id), h: at.heading || 0, gone: false });
   if (!fx) {
     let t = 0;
     fx = addFx({
@@ -43,10 +44,12 @@ export function addPerson(E, p, at) {
         if ((t += dt) < 0.15) return;
         t = 0;
         for (const [id, o] of [...LIVE]) {
-          const M = npcOf(o.E), g = M && M.get(id);
-          if (!g) { LIVE.delete(id); continue; }
-          const pos = o.E.pos(), d = D(pos, g);
-          if (d > 220) { M.despawn(id); LIVE.delete(id); continue; }
+          const M = npcOf(o.E), g = M && M.get(id), pos = o.E.pos();
+          if (g) o.gone = false;
+          else if (o.gone && missionId(o.E) === o.mission) { if (D(pos, o) < 200) M.spawn(id, { x: o.x, z: o.z, heading: o.h, look: o.look }); continue; } // חזרו באותה משימה — הוא שם (זאב ליד הגרר ב-m04)
+          else { LIVE.delete(id); continue; }
+          const d = D(pos, g);
+          if (d > 220) { o.x = g.x; o.z = g.z; o.h = g.heading || 0; o.gone = !!o.mission; o.near = o.talk = false; M.despawn(id); if (!o.gone) LIVE.delete(id); continue; }
           if (g.rider) continue;
           if (d < 45) M.lookAt(id, pos.x, null, pos.z);
           const near = o.wave && d < 45 && d > 6;

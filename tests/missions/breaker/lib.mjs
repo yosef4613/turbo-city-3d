@@ -74,7 +74,7 @@ window.B = (() => {
       await B.clean();
       const list = M.list().filter((m) => m.kind === 'story' || m.kind === 'growth' || m.kind === 'home').map((m) => m.id), i = list.indexOf(id);
       if (i > 0 && M._doneForTest) M._doneForTest([...list.slice(0, i), ...(/^m/.test(id) ? list.filter((x) => /^[gh]\\d/.test(x)) : [])]); // המוסך והבית באים בין משימות הסיפור — שלא יתחילו באמצע הבדיקה
-      const ok = M.start(id, { force: true, ...(from ? { from } : {}) });
+      const ok = M.start(id, { force: true, from });
       T.step(20); await wait(30); if (ok) await B.waitFor(() => M.active(), 4); return ok; // מעבר עם החשכה (bridge.cut) — המשימה מתחילה אחרי חצי שנייה
     },
     solve: (o) => { const a = M.active(); return a ? window.__solveMission(a.id, { noStart: true, ...(o || {}) }) : Promise.resolve({ ok: false, why: 'אין משימה' }); },
@@ -96,6 +96,7 @@ window.B = (() => {
   return B;
 })();`;
 
+// o.fast: false — משפטים באורך האמיתי שלהם (לא במצב המהיר של test=missions)
 export async function openB(o = {}) {
   // TC3D_PRIO=1 — הבא בתור: מי שבלי קדימות מחכה עד שהוא מקבל דפדפן (אותו מספר דפדפנים בסך הכול)
   const want = '/tmp/tc3d_browser_slots/prio';
@@ -113,9 +114,9 @@ export async function openB(o = {}) {
     await page.addInitScript(() => { window.AudioContext = undefined; window.webkitAudioContext = undefined; });
     // בלי ציור (פי כמה מהיר במעבד בלי כרטיס מסך): קריאות הציור מדולגות, וכל שאר הקוד רץ כרגיל. shot() מחזיר את הציור לצילום. openB({draw:true}) — תמיד מצייר
     if (!o.draw) await page.addInitScript(() => { window.__nodraw = true; const G = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'clear', 'blitFramebuffer', 'generateMipmap']) { const f = G && G[k]; if (f) G[k] = function (...a) { if (!window.__nodraw) return f.apply(this, a); }; } });
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 900)); });
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-    await page.goto(server.url + '?test=missions' + (o.params ?? '&flow'));
+    await page.goto(server.url + (o.fast === false ? '?test' : '?test=missions') + (o.params ?? '&flow'));
     await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
     await page.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), 'utf8') });
     await page.addScriptTag({ content: INPAGE });
