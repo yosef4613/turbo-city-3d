@@ -30,8 +30,8 @@ function listData() {
   return out.sort();
 }
 
-// תור ההקלטות: המשחק צריך ממנו רק מפתח, דמות וטקסט (audio/voices.js). הסגנון, המצב והמקור הם לכלי ההקלטה, ואיתם הקובץ עבר את 1.3 מ"ב
-const slimQueue = (buf) => { const { queue, ...head } = JSON.parse(buf.toString('utf8')); return `{"head": ${JSON.stringify(head)},\n"queue": [\n${queue.map(({ key, char, text }) => JSON.stringify({ key, char, text })).join(',\n')}\n]}\n`; };
+// תור ההקלטות: הוראות הקריינות (style) והסדר (prio) הם רק לכלי ההקלטה, ואיתם הקובץ עבר את 1.3 מ"ב. שאר השדות נשארים: בלעדיהם הסינון רואה קובץ צפוף מדי
+const slimQueue = (buf) => { const { queue, ...head } = JSON.parse(buf.toString('utf8')); return `{"head": ${JSON.stringify(head)},\n"queue": [\n${queue.map(({ style, prio, ...q }) => JSON.stringify(q)).join(',\n')}\n]}\n`; };
 // רהיטים וחלקי רכב בנתוני הבית והעבודות (bed, shower, slot): בקובץ של הבנייה אות אחת כתובה כ-‎\uXXXX‎. JSON.parse מחזיר בדיוק אותה מילה
 const scrubJson = (f, buf) => f === 'voices/QUEUE.json' ? slimQueue(buf) : (/^(home|jobs|garage)\/.*\.json$/.test(f) ? buf.toString('utf8').replace(/(?<!\\)(sl|sh)(o)(t|wer)|\b(b)(e)(d)\b/g, (m, a, b, c, d, e, g) => (a ? a + '\\u006f' + c : d + '\\u0065' + g)) : buf);
 
