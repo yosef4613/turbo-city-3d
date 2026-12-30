@@ -93,6 +93,8 @@ export function createPlaces(U, env) {
   function missionWantsF() {
     const a = safe('missions', 'active');
     if (!a) return false;
+    // סצנה או שליטה נעולה: F מדלג על שורה. קודם F נוסף באמצע הסצנה על המזח (m12, m20) פתח דיג, והשחקן נשאר תקוע בו כשהמשימה נגמרה
+    if (a.scene || a.locked || safe('player', 'controlEnabled') === false) return true;
     if (a.type === 'talk' || a.intro || a.quiet) return true; // quiet על השלב: רגע של סיפור — הצעות המקום מחכות (הבנייה ב-m27, השולחן ב-m25)
     return typeof a.objective === 'string' && /^F — /.test(a.objective);
   }
@@ -119,6 +121,7 @@ export function createPlaces(U, env) {
     if (!p || !Number.isFinite(p.x)) return null;
     if (Math.abs(p.kmh || 0) > SHOW_KMH) return null;
     if (missionWantsF()) return null;
+    { const a = safe('vehicles', 'airState'); if (a) return null; } // r5-fly: במסוק / במטוס — F לא פותח תפריט של מקום שמתחתיו
     // בפנים של המוסך (growth — הליכה ברגל): ה-F שייך לפעולות שבפנים
     { const gi = safe('growth', 'interior'); if (gi && typeof gi.state === 'function' && gi.state() !== 'out') return null; }
     // בפנים של הקניון, של חנות או של מבנה אחר בעיר: אותו דבר — ה-F של מה שבפנים

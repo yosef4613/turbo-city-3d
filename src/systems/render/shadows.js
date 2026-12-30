@@ -201,7 +201,7 @@ const _vfs = [new THREE.Frustum(), new THREE.Frustum(), new THREE.Frustum()]; //
 const STEP_DEG = 0.1, STEP_MIN = 0.02, SIZE_Q = 16, REF = 25;
 const _p = new THREE.Vector3(), _f = new THREE.Vector3();
 const _c = new THREE.Vector3();
-const LIT = (m) => m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial);
+const LIT = (m) => m && !m.userData.tcInside /* חומר של פנים בלבד: בלי צללי שמש, ובלי הידור שני כשהסריקה מוצאת אותו */ && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial);
 
 // dbg (‏?shtight=…, לבדיקות): '0' — בלי הקופסה ההדוקה בכלל · 'nocull' — בלי בדיקת המטילים · 'nofar' — בלי קיצור העומק
 export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, stagger = true, depthOnly = true, skipLocal = true }) {

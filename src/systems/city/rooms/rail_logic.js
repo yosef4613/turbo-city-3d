@@ -22,9 +22,9 @@ export function trip(world, from, to) {
 export function nextTrain(world, id, dir, trains, tod = 12) {
   const { L, st, idx } = lineOf(world), S = st[idx.get(id)]; let best = null;
   for (const T of trains || []) {
-    if (T.dir !== dir) continue; if (T.at && T.at.id === id) return 0;
+    if (T.dir !== dir || (T.stops && !T.stops.includes(id))) continue; if (T.at && T.at.id === id) return 0;
     const d = (((dir > 0 ? S.s - T.s : T.s - S.s) % L) + L) % L; let stops = T.at ? 0.5 : 0;
-    for (const q of st) { if (q.id === id || (T.at && T.at.id === q.id)) continue; const e = (((dir > 0 ? q.s - T.s : T.s - q.s) % L) + L) % L; if (e < d) stops++; }
+    for (const q of st) { if (q.id === id || (T.at && T.at.id === q.id) || (T.stops && !T.stops.includes(q.id))) continue; const e = (((dir > 0 ? q.s - T.s : T.s - q.s) % L) + L) % L; if (e < d) stops++; }
     const m = Math.max(1, Math.round(d / SPEED + stops * DWELL)); if (best == null || m < best) best = m;
   }
   if (best != null) return best;

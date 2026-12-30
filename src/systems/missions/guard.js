@@ -248,7 +248,17 @@ export function createGuard(host) {
         if (ph === 'drop') { H.go(M, st, E, 'drop'); if (s.blockers && H.blockers) H.blockers(M, s, st, E); return true; }
         if (s.prop.handTo) receiver(M, s, st);
         if (ph === 'install') st.prog = o.prog || 0;
-        H.go(M, st, E, list.some((q) => q.state === 'car') ? 'unload' : 'install');
+        // נשא אותו מהרכב אל היעד — הוא עוד ביד, ולא חוזר לתא המטען
+        const held = ph === 'place' && !E.pos().vid ? list.findIndex((q, i) => was[i] === 'carry' && q.state === 'car') : -1;
+        if (held >= 0) {
+          const q = list[held], c = REAL.cur();
+          q.state = 'carry';
+          if (c) { c.cargo = c.cargo.filter((x) => x !== q); c.hand = q; }
+          P().setAction(REAL.carryPose(q.P || s.prop, q), { prop: q.group });
+          H.go(M, st, E, 'place');
+          return true;
+        }
+        H.go(M, st, E, list.some((q) => q.state === 'car') ? 'unload' : s.prop.install ? 'install' : 'place'); // הכול הונח ואין מה להתקין (m21.s2, הפרצה בקיר): השלב ממשיך משם. קודם 'install' בלי נתונים הפיל את כל המשימות
         return true;
       },
     },
@@ -367,8 +377,13 @@ export function createGuard(host) {
       },
     },
     talk: {
-      save: (M, s, st) => ({ begun: s.interact && !st.waitInteract ? 1 : 0 }),
-      restore(M, s, st, o) { if (o.begun && st.waitInteract && HANDLERS.talk.interact) HANDLERS.talk.interact(M, s, st, E); return o.begun ? true : 'start'; },
+      // home — איפה הדמות מחכה: אחרי טעינה היא שם, ולא ליד יוסף שנסע רחוק
+      save: (M, s, st) => ({ begun: s.interact && !st.waitInteract ? 1 : 0, home: st.phase === 'walk' && st.home ? { x: r1(st.home.x), z: r1(st.home.z), heading: r3(st.home.heading || 0) } : undefined }),
+      restore(M, s, st, o) {
+        if (o.home && st.phase === 'walk' && DIST(E.npc(st.who) || E.pos(), o.home) > 4) { E.stage(M, s, o.home); st.home = o.home; }
+        if (o.begun && st.waitInteract && HANDLERS.talk.interact) HANDLERS.talk.interact(M, s, st, E);
+        return o.begun || o.home ? true : 'start';
+      },
     },
     wait_time: {
       save: (M, s, st) => ({ w: r1(Math.min(st.w || 0, 1e6)) }),
@@ -618,7 +633,7 @@ export function createGuard(host) {
   // המשימה נכשלה או הופסקה: "נסה שוב" ימשיך מנקודת הביניים (המנוע לוקח ממנה את המקום)
   function failed(m, reason) {
     wait = null; after = null;
-    if (!cp || cp.id !== m.id || cp.index !== m.index || cp.intro || (reason === 'abort' && JOBS.has(m.def.kind))) { want = null; return; }
+    if (!cp || cp.id !== m.id || cp.index !== m.index || cp.intro || m.def.kind === 'license' || (reason === 'abort' && JOBS.has(m.def.kind))) { want = null; return; } // license: מבחן רישוי מתחיל תמיד נקי (r5c-d)
     if (reason !== 'abort') cp.tries = (cp.tries || 0) + 1;
     // מירוץ: אף פעם לא חזרה למקום שבו התקבלה המשימה (m08.s4: המוסך, 2.3 ק"מ מהזינוק) — לכל הפחות קו הזינוק
     if (cp.type === 'race' && reason !== 'abort' && m.st && m.st.start && m.st.phase !== 'gather') { if (!(cp.data && cp.data.k > 0)) cp.pose = atStart(m.st); if (m.ckpt) m.ckpt.pose = atStart(m.st); }
@@ -1123,6 +1138,7 @@ export function createGuard(host) {
 
   return {
     before, entered, failed, tick, save, load, restart, indoors,
+    waking: () => auto > 0, // אחרי טעינה, רגע לפני שהמשימה ממשיכה לבד: משימה אחרת לא מתחילה במקומה (flow.js)
     // ממשיכים שלב שכבר התחיל — הפתיח של המשימה לא מתנגן שוב
     resuming: (id) => !!(want && want.id === id && (!want.intro || want.outro)),
     repairs: () => log.slice(),

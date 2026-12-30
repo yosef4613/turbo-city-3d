@@ -223,7 +223,7 @@ export function createPipe({ renderer, scene, camera, level = 'high', tone = 'tc
     return st === gl.FRAMEBUFFER_COMPLETE || gl.isContextLost() ? null : 'מאגר הסצנה לא שלם (' + st + ')';
   }
 
-  let outW = 1, outH = 1, inner = innerScale;
+  let outW = 1, outH = 1, inner = innerScale, drawFn = null;
   const v2 = new THREE.Vector2();
   function layout() {
     renderer.getDrawingBufferSize(v2);
@@ -248,7 +248,7 @@ export function createPipe({ renderer, scene, camera, level = 'high', tone = 'tc
     try {
     renderer.setRenderTarget(sceneRT);
     renderer.clear(true, true, false);
-    renderer.render(scene, camera);
+    if (drawFn) drawFn(); else renderer.render(scene, camera);
     renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
     let src = sceneRT;
     for (let i = 0; i < downs.length; i++) {
@@ -286,6 +286,8 @@ export function createPipe({ renderer, scene, camera, level = 'high', tone = 'tc
     setInner(s) { if (s === inner) return; inner = s; layout(); },
     setSize() { layout(); },
     setBloom(v) { uFin.uBloom.value = v; },
+    /** מי שמצייר את הסצנה למאגר (פנים מעל עולם חי — index.js · drawLive); null — הציור הרגיל */
+    setDraw(f) { drawFn = f; },
     setSharpen() { /* ההגדלה עצמה חדה */ },
     // הקומפילציה מראש: שני המעברים האחרונים (הרזולוציה הדינמית יכולה להגיע ל-100%)
     warm() { for (const m of [mTone, mScale]) { mesh.material = m; renderer.compile(fsScene, fsCam); } },

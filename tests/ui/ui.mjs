@@ -198,7 +198,7 @@ try {
   }
   await page.click('.set-nav [data-tab="sound"]');
   const vol0 = await ev(page, () => window.__TC3D.settings.get('volumeMusic'));
-  const sl = await page.$$('.set-body .slider');
+  const sl = await page.$$('.set-main .slider');
   const bb = await sl[1].boundingBox();
   await page.mouse.click(bb.x + bb.width * 0.25, bb.y + bb.height / 2);
   const vol1 = await ev(page, () => window.__TC3D.settings.get('volumeMusic'));

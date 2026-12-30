@@ -13,10 +13,10 @@ await key('Escape'); await g.step(2); await key('ArrowDown', 2); await key('Ente
 for (const tab of ['sound', 'gfx', 'ctl']) {
   for (let i = 0; i < 6 && !(await ev((t) => document.querySelector(`.set-nav [data-tab="${t}"]`).classList.contains('focus'), tab)); i++) await key(tab === 'sound' ? 'ArrowUp' : 'ArrowDown');
   await key('Enter'); await key('ArrowLeft');
-  const inBody = await ev(() => !!document.querySelector('.set-body .row.focus')); ok(tab + ': חץ שמאלה עובר לשורות ההגדרה', inBody);
-  for (let i = 0; i < 8 && !(await ev(() => document.querySelector('.set-body .row').classList.contains('focus'))); i++) await key('ArrowUp');
-  const n = await ev(() => document.querySelectorAll('.set-body .row[data-nav]').length);
-  for (let i = 0; i < n; i++) { const lab = await ev(() => { const r = document.querySelector('.set-body .row.focus'); return r && [r.querySelector('.lab').firstChild.textContent, !!r._adj]; }); if (lab) await key(lab[1] ? 'ArrowLeft' : 'Enter'); if (lab && lab[0] === 'איכות') await key('ArrowLeft', 2); await key('ArrowDown'); }
+  const inBody = await ev(() => !!document.querySelector('.set-main .row.focus')); ok(tab + ': חץ שמאלה עובר לשורות ההגדרה', inBody);
+  for (let i = 0; i < 8 && !(await ev(() => document.querySelector('.set-main .row').classList.contains('focus'))); i++) await key('ArrowUp');
+  const n = await ev(() => document.querySelectorAll('.set-main .row[data-nav]').length);
+  for (let i = 0; i < n; i++) { const lab = await ev(() => { const r = document.querySelector('.set-main .row.focus'); return r && [r.querySelector('.lab').firstChild.textContent, !!r._adj]; }); if (lab) await key(lab[1] ? 'ArrowLeft' : 'Enter'); if (lab && lab[0] === 'איכות') await key('ArrowLeft', 2); await key('ArrowDown'); }
   // חזרה ללשוניות: דרך Backspace? אין — חץ ימינה על שורה משנה ערך; Tab-nav: סוגרים ופותחים
   await key('Backspace'); await key('ArrowDown', 2); await key('Enter');
 }

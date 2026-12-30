@@ -3,9 +3,10 @@
 //   "!key"           — הדגל לא קיים
 //   "who=baruch"     — הדגל שווה לערך · "who!=baruch"
 //   ["a", "!b"]      — הכול ביחד · { "any": ["a", "b"] } — אחד מהם
+//   "later"          — הסיפור הושלם, ומאז עבר לילה (מה שקורה "אחרי יום": מכתב שהגיע, תשובה)
 //   "@done:m10"      — משימה הושלמה · "@now:evening" — שעה ביום · "@g:storm" — דגל כללי של המשחק (לא של הסיפור)
 // בתוך קובץ סיפור השמות מקומיים: load.js מוסיף להם את הקידומת של הסיפור, כך ששני סיפורים לא מתנגשים.
-let src = { flag: () => undefined, done: () => false, phase: () => false };
+let src = { flag: () => undefined, done: () => false, later: () => false, phase: () => false };
 export function setCondSource(s) { src = { ...src, ...s }; }
 
 export function condOk(c, s = src) {
@@ -15,6 +16,7 @@ export function condOk(c, s = src) {
   let k = String(c).trim();
   if (k[0] === '!') return !condOk(k.slice(1), s);
   if (k.startsWith('@done:')) return !!s.done(k.slice(6));
+  if (k.startsWith('@later:')) return !!s.later(k.slice(7));
   if (k.startsWith('@now:')) return !!s.phase(k.slice(5));
   if (k.startsWith('@g:')) k = k.slice(3);
   const m = /^([^=!]+)(!?=)(.*)$/.exec(k);
@@ -31,6 +33,7 @@ export function scopeCond(c, pre, id) {
   const k = String(c).trim();
   if (k[0] === '!') return '!' + scopeCond(k.slice(1), pre, id);
   if (k === 'done') return '@done:' + id;
+  if (k === 'later') return '@later:' + id;
   return k[0] === '@' || k.startsWith(pre) ? k : pre + k;
 }
 // כל שמות הדגלים בתנאי (לבדיקת המבנה)

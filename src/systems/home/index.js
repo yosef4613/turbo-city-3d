@@ -31,6 +31,7 @@ export default function create() {
 
   function sleep(hour = 7) {
     if (!ready) return false;
+    { const why = call('missions', 'noSleep'); if (why) { say(why, 'bed', 3600); return false; } }
     const t = call('core', 'time') || ctx.clock;
     // ישנים עד הבוקר: אם השעה כבר עברה — זה מחר
     const day = t && Number.isFinite(t.day) ? t.day : null;
@@ -171,6 +172,7 @@ export default function create() {
       syncCars: () => (house8 ? house8.syncCars() : false),
       // לבדיקות ולצילומים: קביעת הרמות בלי תשלום
       camHit,
+      padInfo: () => (house8 ? house8.padInfo() : null), // r5-fly: המנחת של הבית (רמות 7–8), או null
       padClear: (on) => (house8 ? house8.padClear(on) : null), // המנחת: לפנות את המסוק החונה (משימות)
       setLevels: (e, i) => (house8 ? (house8.setLevels(e, i), true) : false),
       interior: () => (house8 ? house8.interior() : null),

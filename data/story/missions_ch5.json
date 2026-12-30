@@ -107,6 +107,7 @@
     {"do": "set_flag", "flag": "storm", "value": true}
    ],
    "fail": {
+    "on": ["time"],
     "kind": "call",
     "lines": [
      {"id": "m21.f2", "char": "rivi", "text": "לא הספקנו. המים עלו, אבל עוד אפשר להציל. שוב."}
@@ -296,6 +297,7 @@
     {"do": "set_flag", "flag": "island_medicine", "value": true}
    ],
    "fail": {
+    "steps": ["m23.s2"],
     "kind": "radio",
     "lines": [
      {"id": "m23.13", "char": "nahum", "text": "חזרנו למרינה. הגלים ניצחו בסיבוב הזה, לא במשחק. שוב — וזכור לספור עד שבע."}

@@ -3,6 +3,7 @@
 // ובמקומו נשאר מערך ריק מאותו סוג. ההקשר אבד — restore() מחזיר הכול לפני הפריים הבא (render/index.js).
 //   keep.geometry(g)  — כל המאפיינים והאינדקס של גאומטריה סטטית. אחרי זה אסור לקרוא את attribute.array שלה
 //                        (count, הגבולות והכדור החוסם — נשארים; מי שצריך אותם מחשב לפני)
+//                        attribute.tcLive = true — מי שממשיך לקרוא את המערך בזמן המשחק (city/far_sheet.js): נשאר כאן
 //   keep.texture(t)   — DataTexture / DataArrayTexture שהתוכן שלה לא משתנה
 // בלי Worker או בלי CompressionStream — לא עושה כלום.
 const can = typeof Worker !== 'undefined' && typeof CompressionStream !== 'undefined';
@@ -36,10 +37,10 @@ export function createKeep({ off = false } = {}) {
   const whole = (a) => a && ArrayBuffer.isView(a) && a.byteLength > 4096 && a.byteOffset === 0 && a.byteLength === a.buffer.byteLength;
 
   function attribute(a) {
-    if (!a || marked.has(a) || a.isInterleavedBufferAttribute || a.isInstancedBufferAttribute || !whole(a.array)) return;
+    if (!a || a.tcLive || marked.has(a) || a.isInterleavedBufferAttribute || a.isInstancedBufferAttribute || !whole(a.array)) return;
     marked.add(a);
     a.onUpload(() => {
-      if (!whole(a.array)) return;
+      if (a.tcLive || !whole(a.array)) return;
       const arr = a.array;
       a.array = new arr.constructor(0);
       send(arr, (x) => { a.array = x; });
