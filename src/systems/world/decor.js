@@ -687,7 +687,7 @@ export function createDecor({ world, masks, hash, groundY }) {
   // ---------- רצועת החוף של הטיילת: שלוש שורות שמשיות, מגבות, סירות, סוכות מציל ----------
   // המידה לרוחב — המרחק מקו המים (coastSigned); לאורך — z. פנוי: פס ליד המים, פס ליד הטיילת ומקומות המשימה
   function beach(X0, Z0, X1, Z1, inB, put) {
-    const clear = (x, z, m) => { for (const [a, c, r] of BEACH_FREE) if ((a - x) ** 2 + (c - z) ** 2 < (r + m) ** 2) return false; return farPoi(x, z, 12 + m); };
+    const clear = (x, z, m) => { if (x < 904 + m && z > 1395 - m && z < 1508 + m) return false; /* פארק הטיילת (city/funpark) */ for (const [a, c, r] of BEACH_FREE) if ((a - x) ** 2 + (c - z) ** 2 < (r + m) ** 2) return false; return farPoi(x, z, 12 + m); };
     const okS = (x, z, m = 1.5) => inB(x, z) && masks.at(masks.sand, x, z) > 0.5 && clear(x, z, m) && !masks.occupied(x, z, 2);
     // x של קו המים בשורה z: חיפוש חצייה
     const shoreX = (z) => { let a = 780, c = 960; for (let k = 0; k < 9; k++) { const m = (a + c) / 2; if (coastSigned(m, z) > 0) c = m; else a = m; } return (a + c) / 2; };

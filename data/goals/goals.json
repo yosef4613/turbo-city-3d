@@ -62,6 +62,7 @@
     {"id": "explore-40", "name": "בכל דלת", "desc": "נכנסת ל-40 מקומות שונים", "todo": "להיכנס ל-40 מקומות שונים", "area": "place", "stat": "places", "n": 40, "tier": 3, "art": {"kind": "sign"}, "cup": 1, "top": "star"},
     {"id": "districts", "name": "מקצה לקצה", "desc": "ביקרת בכל 9 האזורים של העיר", "todo": "לבקר בכל 9 האזורים של העיר", "area": "place", "stat": "districts", "n": 9, "tier": 2, "art": {"kind": "gl_compass"}},
     {"id": "shops-5", "name": "לקוח קבוע בעיר", "desc": "קנית משהו ב-5 חנויות שונות", "todo": "לקנות משהו ב-5 חנויות שונות", "area": "place", "stat": "shops", "n": 5, "tier": 1, "art": {"kind": "basketW"}},
+    {"id": "wheel-top", "name": "על ראש העיר", "desc": "הגעת לראש הגלגל בפארק הטיילת", "todo": "לעלות בגלגל של פארק הטיילת עד למעלה", "area": "place", "stat": "wheelTop", "n": 1, "tier": 2, "art": {"kind": "gl_wheel"}},
     {"id": "cable", "name": "מעל העיר", "desc": "נסעת ברכבל", "todo": "לנסוע ברכבל", "area": "place", "stat": "cable", "n": 1, "tier": 1, "art": {"kind": "cablecar"}},
     {"id": "rail", "name": "הבא בתור", "desc": "נסעת ברכבת", "todo": "לנסוע ברכבת", "area": "place", "stat": "rail", "n": 1, "tier": 1, "art": {"kind": "metro"}},
     {"id": "album-1", "name": "התמונה הראשונה", "desc": "צילמת בטלפון, ועמוד ראשון באלבום התמלא", "todo": "לפתוח \"מצלמה\" בטלפון, ולצלם חיה או מקום", "area": "photo", "stat": "albumPages", "n": 1, "tier": 1, "art": {"kind": "gl_camera"}},

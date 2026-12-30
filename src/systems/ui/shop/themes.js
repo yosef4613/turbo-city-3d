@@ -28,6 +28,7 @@ const PLACES = {
   busstation: T('board', { set: 'steel', sub: 'התחנה המרכזית', c: ['#123c6b', '#f5b700', '#eaf0f7'] }), icefactory: T('menu', { set: 'ice', sub: 'גלידת הכפר', c: ['#7a2440', '#ff9fb8', '#fff1f5'] }),
   choco: T('vitrine', { set: 'velvet', sub: 'ישר מהמפעל', c: ['#33170b', '#e0a553', '#f6ead6'] }), carpentry: T('bench', { set: 'planks', sub: 'נגריית האלון', c: ['#3b2412', '#e0a553', '#f6ecdc'] }),
   printhouse: T('bench', { set: 'white', sub: 'דפוס אות וצבע', c: ['#17181c', '#19a7d8', '#f3f4f6'], tex: 'news' }), community: T('civic', { set: 'linen', sub: 'המתנ״ס השכונתי', c: ['#5d0c14', '#e66529', '#fdf0e2'] }),
+  funpark: T('kids', { set: 'blue', sub: 'פארק הטיילת', c: ['#1e3a70', '#f5b51e', '#f7eedb'] }),
   safari: T('market', { set: 'grass', sub: 'ספארי טורבו', c: ['#4a2e12', '#f4b52c', '#f6e9c8'], tex: 'crate' }),
 };
 const AIRLINES = { sunbeak: ['#7a3a08', '#f7a51c'], aurelia: ['#3a2a5a', '#d8b24a'], skyline: ['#123a6a', '#4fb0f0'], coral: ['#0f5a5a', '#ff7f5c'], tidewind: ['#0f3a5a', '#3fc0d0'], zebrano: ['#17181b', '#f4f4f0'], mirage: ['#5a2a4a', '#e8b0c8'], confetti: ['#4a1f6a', '#ff5fa0'] };
@@ -42,7 +43,7 @@ export function whereIs(api, id, o) {
   if (p[0] === 'rooms') { const b = p[1], R = q(() => C.rooms().R()); const k = /^fuel/.test(b) ? 'fuel' : /^off_/.test(b) ? 'office' : ROOM_ALIAS[b] || b; return { key: k, room: R ? R.room() : null, building: b }; }
   if (p[0] === 'skytower') return { key: 'sky', act: p[1] }; if (p[0] === 'deck') return { key: 'sky' }; if (p[0] === 'hotel-lobby') return { key: 'sailhotel' }; if (p[0] === 'dealer') return { key: 'dealer' };
   if (p[0] === 'inside') { const st = q(() => C.inside().stats()); return st && st.brand ? { key: st.brand, brand: st.brand } : { key: null }; }
-  if (/^sea/.test(p[0])) return { key: 'marinaclub', act: 'sea' }; if (/^farm/.test(s)) return { key: 'farm' }; if (/^safari/.test(s)) return { key: 'safari' }; if (/fish|stand/.test(p[0])) return { key: 'fishing', brand: 'fishing' }; if (/^expo/.test(s)) return { key: 'expo' };
+  if (/^sea/.test(p[0])) return { key: 'marinaclub', act: 'sea' }; if (/^farm/.test(s)) return { key: 'farm' }; if (/^safari/.test(s)) return { key: 'safari' }; if (/^(fun)?park/.test(s)) return { key: 'funpark' }; if (/fish|stand/.test(p[0])) return { key: 'fishing', brand: 'fishing' }; if (/^expo/.test(s)) return { key: 'expo' };
   for (const [f, k] of [[() => C.rooms().inside(), null], [() => C.mall().inside(), 'brand'], [() => C.terminal().inside(), 'air'], [() => C.skytower().inside(), 'sky']]) if (q(f)) return k ? { key: k } : { key: ROOM_ALIAS[q(() => C.rooms().R().B.id)] || q(() => C.rooms().R().B.id) };
   return { key: null };
 }

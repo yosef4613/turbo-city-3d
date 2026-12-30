@@ -993,6 +993,7 @@ export function createGuard(host) {
     try { const H = api('home'); if (H && H.inside && H.inside()) return true; } catch { /* */ }
     if (indoors()) return true;
     try { const C = api('city').cablecar && api('city').cablecar(); if (C && C.riding && C.riding()) return true; } catch { /* */ }
+    try { const K = api('city').funpark && api('city').funpark(); if (K && K.riding()) return true; } catch { /* */ }
     try { const Po = api('police'); if (Po.busted && Po.busted()) return true; } catch { /* */ }
     const P0 = P();
     if (P0.puppetOn && P0.puppetOn()) return true;

@@ -11,7 +11,7 @@ import { collect } from '../ui/destinations.js';
 const EVERY = 120, SLOW = 1200, STEP = 30; // צעדים של 1/60
 const JOB_ID = { race: 'racing', races: 'racing', towing: 'tow' };
 const DIRTY = ['mission:completed', 'job:completed', 'race:finished', 'activity:collected', 'activity:stunt', 'photo:taken', 'business:bought', 'business:sold', 'garage:upgraded', 'garage:vehicle', 'economy:unlocked',
-  'home:upgraded', 'growth:stage', 'fishing:landed', 'farm:sold', 'farm:work', 'money:changed'];
+  'home:upgraded', 'growth:stage', 'fishing:landed', 'funpark:achievement', 'farm:sold', 'farm:work', 'money:changed'];
 
 export default function create() {
   let ctx = null, cfg = null, defs = [], byId = new Map(), S = fresh(), F = null;

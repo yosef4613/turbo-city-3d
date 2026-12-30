@@ -31,6 +31,8 @@ export function createFacts(call, state, album = () => null) {
     fish: () => fishStat('fish-first') && ((fish().counts || {}).total || 0), fishTrophy: () => fishStat('fish-trophy'), fishValue: () => fishStat('fish-valuable'), pondSpecies: () => fishStat('fish-master'), species: () => (fish() ? fish().caught : 0),
     // חווה
     harvested: () => farm().harvested || 0, machine: () => farm().machine || 0, farmSum: () => farm().earned || 0,
+    // הגלגל בפארק הטיילת (r8-park): נשמר אצל הפארק
+    wheelTop: () => { const K = call('city', 'funpark'), q = K && K.save && K.save(); return q && q.peak ? 1 : 0; },
     // עסקים, בית, רכבים
     biz: () => biz().filter((b) => b.owned).length, money: () => call('economy', 'money') || 0, growth: () => call('growth', 'stage') || 1,
     homeExt: () => home().ext || 1, homeInt: () => home().int || 1, homeBoth: () => Math.min(home().ext || 1, home().int || 1), homeThings: () => belongings.list('home').length,
