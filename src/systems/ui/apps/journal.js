@@ -17,6 +17,14 @@ export default function create(K) {
     } else U.toast((r && r.reason) || 'הרמז לא זמין כרגע', { kind: 'warn', icon: 'lock' });
   }
 
+  function map() {
+    const r = U.api('missions', 'journalMap');
+    if (r && r.ok) {
+      U.toast((r.paid ? 'כל הדפים מסומנים במפה! ' : '') + 'GPS לדף הקרוב: ליד ' + r.place, { kind: 'ok', icon: 'book' });
+      K.refresh();
+    } else U.toast((r && r.reason) || 'המפה לא זמינה כרגע', { kind: 'warn', icon: 'lock' });
+  }
+
   function view() {
     const J = U.api('missions', 'journal');
     if (!J || !J.on) return [empty('book', 'היומן של "הנשר" ייפתח בהמשך הסיפור — אחרי המשימה "הארכיון".')];
@@ -29,9 +37,15 @@ export default function create(K) {
       h('small', { style: { color: 'var(--tc-mut)' } }, num(fmtMoney(J.perPage)), ' לכל דף', J.all ? [' · ', num(fmtMoney(J.all)), ' ו"הנשר" על כל ה-', num(String(J.total))] : null),
       h('div', { style: { marginTop: '6px', fontSize: '12px', color: 'var(--tc-mut)' }, text: 'הדפים הם צד — הסיפור ממשיך גם בלעדיהם.' })));
     if (J.found < J.total) {
+      const m = btn(J.map ? 'לדף הקרוב — הפעל GPS' : 'המפה של כל הדפים — ' + fmtMoney(J.mapPrice), map, 'primary', J.map ? 'nav' : 'map');
+      m.dataset.id = 'j_map';
+      out.push(h('div', { class: 'ph-card' }, m,
+        h('div', { style: { marginTop: '6px', fontSize: '12px', color: 'var(--tc-mut)' }, text: J.map ? 'כל הדפים שנשארו מסומנים במפה (M), ספר זהוב. אחרי כל דף ה-GPS עובר לבא.' : 'משלמים פעם אחת: כל הדפים שנשארו מסומנים במפה, וה-GPS לוקח אותך מדף לדף.' })));
+    }
+    if (J.found < J.total && !J.map) {
       const hinted = J.hint ? J.pages.find((p) => p.id === J.hint.id) : null;
       const label = hinted ? 'נווט לדף המסומן · ' + hinted.place : 'קנה רמז לדף הבא — ' + fmtMoney(J.price);
-      const b = btn(label, buy, 'primary', hinted ? 'nav' : 'pin');
+      const b = btn(label, buy, 'ghost', hinted ? 'nav' : 'pin');
       b.dataset.id = 'j_buy';
       out.push(h('div', { class: 'ph-card' }, b,
         h('div', { style: { marginTop: '6px', fontSize: '12px', color: 'var(--tc-mut)' }, text: hinted ? 'הדף מסומן במפה ובמיני־מפה (סמן זהוב).' : 'הדף הקרוב שעוד לא נמצא — מסומן במפה ובמיני־מפה, עם יעד GPS.' })));
