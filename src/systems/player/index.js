@@ -322,6 +322,7 @@ export default function createPlayer() {
     return null;
   }
   let noExitT = -99;
+  const mine = []; // הרכבים שנהגו בהם (עד 4, האחרון בסוף): מי מהם שחונה קרוב נשמר גם הוא — קודם רק האחרון, ומי שעבר לגרר של המשימה מצא אחרי הטעינה שהרכב שלו נעלם
   let lastVid = null; // הרכב האחרון שנהגו בו — נשמר גם כשיוסף ברגל לידו
 
   // ---------- r4 (ביקורת הנהיגה): איפה עומדים כשיוצאים ----------
@@ -395,6 +396,7 @@ export default function createPlayer() {
     const d = Math.hypot(v.x - foot.x, v.z - foot.z);
     vid = id;
     lastVid = id;
+    { const i = mine.indexOf(id); if (i >= 0) mine.splice(i, 1); mine.push(id); if (mine.length > 4) mine.shift(); }
     geo = seatGeometry(V(), id);
     V().setDriver(id, 'player');
     V().setControls(id, park(v));
@@ -1294,7 +1296,9 @@ export default function createPlayer() {
       // car — הרכב שנוהגים בו, או (ברגל) האחרון שנהגו בו אם הוא קרוב: עם הצבע, הנזק והמקום שלו
       const near = v || (lastVid && V().get(lastVid));
       const st = near && (v || Math.hypot(near.x - p.x, near.z - p.z) < 300) && V().saveState ? V().saveState(near.id) : null;
-      return { mode: api.mode(), x: p.x, y: p.y, z: p.z, heading: p.heading, vtype: v ? v.type : null, cam: camIdx, car: st || null, wear: wardrobe.save(), own: bag ? bag.save(st ? near.id : null) : null };
+      const kept = (id) => { const C = ctx.api('city'); return !!(C && C.leftHas && C.leftHas(id)); }; // כלי שנלקח ברחוב — city/street/left.js
+      const cars = V().saveState ? mine.filter((id) => id !== (near && near.id) && !kept(id)).map((id) => V().get(id)).filter((q) => q && q.driver === 'none' && !q.towedBy && Math.hypot(q.x - p.x, q.z - p.z) < 300).map((q) => V().saveState(q.id)).filter(Boolean) : [];
+      return { mode: api.mode(), x: p.x, y: p.y, z: p.z, heading: p.heading, vtype: v ? v.type : null, cam: camIdx, car: st || null, ...(cars.length ? { cars } : null), wear: wardrobe.save(), own: bag ? bag.save(st ? near.id : null) : null };
     },
     load(s) {
       if (!s) return;
@@ -1309,6 +1313,14 @@ export default function createPlayer() {
       // קודם הוא נשאר אצל השחקן: אחרי רענון כל רכב — גם ספורט, גם סירה בים — הפך למיניוואן
       if (state !== 'foot' || vid) dropVehicle(true);
       else if (lastVid && V().get(lastVid) && V().get(lastVid).driver === 'none') V().despawn(lastVid);
+      lastVid = null;
+      for (const id of mine.splice(0)) { const q = V().get(id), C = ctx.api('city'); if (q && q.driver === 'none' && !(C && C.leftHas && C.leftHas(id))) V().despawn(id); } // שאר הרכבים שלו מלפני הטעינה: מה שבשמירה חוזר למטה
+      for (const c of Array.isArray(s.cars) ? s.cars.slice(0, 3) : []) {
+        if (!c || typeof c.type !== 'string' || !Number.isFinite(c.x) || !Number.isFinite(c.z)) continue;
+        const boat = isBoat(c), ok = boat ? rescue.deep(c.x, c.z) : !rescue.badSpot(c.x, c.z);
+        const id = ok ? spawnSaved(c, { x: c.x, z: c.z, heading: Number(c.heading) || 0 }) : null;
+        if (id) mine.push(id);
+      }
       lastVid = null;
       const car = s.car && typeof s.car === 'object' && typeof s.car.type === 'string' ? s.car : null;
       if (s.mode === 'drive') {

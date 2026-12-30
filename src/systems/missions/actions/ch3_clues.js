@@ -259,9 +259,11 @@ const rockfall = {
     const B = BOULDER, g = gy(E, B.x, B.z), p = E.pos(), h = p.heading;
     // הרכב (או יוסף) בחזית, והסלע יורד לתוך התמונה
     const c2 = { x: p.x - fwdX(h) * 5.6 + rightX(h) * 3.0, y: gy(E, p.x, p.z) + 2.6, z: p.z - fwdZ(h) * 5.6 + rightZ(h) * 3.0, lx: B.x + 4, ly: g + 1.2, lz: 666, fov: 42 };
+    // "סלעים נפלו על הכביש": גבוה מעל הרכב, כדי שיראו את הסלעים שמאחורי הרמפה (מגובה הרכב היא הסתירה אותם)
+    const up = { x: p.x + fwdX(h) * 3 + rightX(h) * 5, y: g + 12, z: p.z + fwdZ(h) * 3 + rightZ(h) * 5, lx: B.x - 1, ly: g - 0.5, lz: 665, fov: 40 };
     st.seq = createSeq(E, M, [
       { min: 2.35, start: () => sfx(E, 'boom', 0.8), cam: (c) => c.track(() => { const q = st.m.position, k = smooth(st.t / 2.2), x = lerp(3433, 3429.5, k), z = lerp(661.5, 665, k); return { x, y: gy(E, x, z) + 0.75, z, lx: q.x, ly: q.y + 0.35, lz: q.z, fov: lerp(34, 60, k) }; }) },
-      { lines: lineAt(s, 'm12.04'), kind: 'scene', min: 1.6, cam: (c) => c.go(c2, { ...c2, x: c2.x + fwdX(h) * 1.6, z: c2.z + fwdZ(h) * 1.6, fov: 38 }, 5) },
+      { lines: lineAt(s, 'm12.04'), kind: 'scene', min: 1.6, cam: (c) => c.go(c2, up, 2.4) },
       { // ממעל: הדרך נגמרת בסלעים, והרמפה של אתר הבנייה לידם
         lines: lineAt(s, 'm12.05'), kind: 'call', min: 3, cam: (c) => c.go({ x: 3441, y: g + 9, z: 683, lx: 3411, ly: g, lz: 667, fov: 48 }, { x: 3434, y: g + 15, z: 687, lx: 3409, ly: g, lz: 667, fov: 48 }, 9),
       },
@@ -287,7 +289,7 @@ const rockfall = {
   target(M, s, st) { return st.phase === 'drive' && st.tg ? { ...st.tg, radius: s.radius || 14 } : null; },
   // הנסיעה ארוכה (2.4 ק"מ): אחרי 12 שנ' אפשר לדלג אל תחתית הדרך המפותלת — את העלייה עצמה נוהגים
   travel(M, s, st, E) { return st.phase === 'drive' && (st.dt || 0) > 12 && hop(E, s.hop, st.tg) && !!(st.hopped = 3); },
-  objective(M, s, st, E) { return st.phase !== 'drive' ? 'הדרך חסומה' : s.objective + ((st.dt || 0) > 12 && s.hop && D(E.pos(), st.tg) > 900 ? ' · G — דלג לשם' : ''); },
+  objective(M, s, st, E) { return st.phase !== 'drive' ? 'הדרך חסומה' : s.objective + ((st.dt || 0) > 12 && s.hop && E.pos().vid && D(E.pos(), st.tg) > 900 ? ' · G — דלג לשם' : ''); },
   exit(M, s, st, E) {
     if (st.seq) st.seq.stop();
     if (st.phase === 'fall') {
@@ -502,7 +504,7 @@ const posts = {
     put(E, x + 0.12, PIER.postZ + 0.86, -0.12);
     lockPlayer(E, true); pose(E, 'work');
     st.cam = createCam(E, { hud: true });
-    st.cam.go({ x: x + 1.5, y: PIER.deck + 1.75, z: PIER.postZ + 1.55, lx: x, ly: PIER.deck + 0.8, lz: PIER.postZ + 0.3, fov: 50 }, { x: x + 0.62, y: PIER.deck + 1.12, z: PIER.postZ + 1.12, lx: x + 0.02, ly: PIER.deck + 0.6, lz: PIER.postZ + 0.18, fov: 42 }, 1.6);
+    st.cam.go({ x: x + 1.5, y: PIER.deck + 1.75, z: PIER.postZ + 1.55, lx: x, ly: PIER.deck + 0.8, lz: PIER.postZ + 0.3, fov: 50 }, { x: x + 1.0, y: PIER.deck + 1.3, z: PIER.postZ + 0.95, lx: x + 0.02, ly: PIER.deck + 0.68, lz: PIER.postZ + 0.2, fov: 46 }, 1.6);
     M.dirty = true;
     return true;
   },

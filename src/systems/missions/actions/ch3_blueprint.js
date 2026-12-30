@@ -1,7 +1,7 @@
 // משימה 15 "שבתאי מפענח" — שרטוט שרואים (docs/v2/ch34_script.md + ביקורת 69). סוג שלב: blueprint.
 // שולחן לפני המוסך: יוסף מניח שלושה רמזים (F לכל אחד) → שבתאי פורס נייר שרטוט, והקווים נמשכים לפי הדיבור →
 // יוני מצביע על הנשר → מפת הנמל: מזח, שורה ומכולה לפי הפתק (A/D, F) → קו מהשעון אל עמוד הברזל, ומשם לנמל.
-import { stage, npcPath, createCam, createSeq, linesOf, lockPlayer, keyDown, sfx, D, smooth, clamp, headingOf, REAL } from './ch34_kit.js';
+import { stage, npcPath, createCam, prompt, createSeq, linesOf, lockPlayer, keyDown, sfx, D, smooth, clamp, headingOf, REAL } from './ch34_kit.js';
 import { addFx, removeFx } from '../jobs/fx.js';
 import { readTime } from '../comms.js';
 import { boxSet, quadSet, paintCanvas, text, drawCity, isTest, FONT, companionAway, companionBack, newHelp, tickHelp } from './ch3_archive.js';
@@ -109,7 +109,7 @@ const PICK = [
 function drawPort(g, W, H, m) {
   g.fillStyle = '#d9c38c'; g.fillRect(0, 0, W, H);
   g.fillStyle = '#fff6de'; g.fillRect(16, 12, W - 32, 112);
-  text(g, m.k < 3 ? `מפת הנמל הישן — ${PICK[m.k].q}` : 'נמצא!', W * 0.63, 68, 48, '#1d1408', { weight: 800 });
+  text(g, m.msg || (m.k < 3 ? `מפת הנמל הישן — ${PICK[m.k].q}` : 'נמצא!'), W * 0.63, 68, 48, m.msg ? '#b3241a' : '#1d1408', { weight: 800, max: W * 0.68 });
   // הפתק מונח על המפה
   g.fillStyle = '#f7dc6a'; g.fillRect(36, 26, 240, 86);
   text(g, NOTE, 156, 72, 56, '#1d1a10', { weight: 800 });
@@ -400,10 +400,10 @@ function mapPick(M, s, st, E) {
   if (m.sel !== PICK[m.k].want) {
     m.shake = 0.5; sfx(E, 'click', 0.9);
     m.h.miss++;
-    E.notify(`לא. בפתק: ${NOTE} — מזח, שורה, מכולה.`, { ms: 3200, urgent: true });
+    m.msg = `לא. בפתק: ${NOTE} — מזח, שורה, מכולה`; m.msgT = 3.4; paint((g, W, H) => drawPort(g, W, H, m)); // על המפה: הודעות מוסתרות בסצנה
     return true;
   }
-  m.k++; m.sel = 1; m.h = newHelp(); sfx(E, 'click', 0.6);
+  m.k++; m.msg = null; m.msgT = 0; m.sel = 1; m.h = newHelp(); sfx(E, 'click', 0.6);
   act(M, s, E, 'mark', 'map');
   paint((g, W, H) => drawPort(g, W, H, m));
   M.dirty = true;
@@ -411,7 +411,8 @@ function mapPick(M, s, st, E) {
 }
 function tickMap(M, s, st, E, dt) {
   const m = st.m;
-  st.cam.tick(dt);
+  st.cam.tick(dt); prompt(m.k < 3);
+  if (m.msgT > 0 && (m.msgT -= dt) <= 0) { m.msg = null; paint((g, W, H) => drawPort(g, W, H, m)); }
   for (const [k, d] of [['left', 1], ['right', -1]]) {
     const on = keyDown(E, k);
     if (on && !m.held[k] && m.k < 3) { const n = PICK[m.k].n; m.sel = ((m.sel - 1 + d + n) % n) + 1; paint((g, W, H) => drawPort(g, W, H, m)); sfx(E, 'click', 0.25); }
@@ -487,6 +488,7 @@ export const HANDLERS = {
       if (!SET) { cleanup(st, E); Object.assign(st, { n: 0, phase: 'put' }); buildSet(E); }
       const N = ensureCrew(E);
       if (st.phase === 'put') {
+        prompt(!st.put && st.locked); // "F — הנח: …" חייב להיראות גם כשהמצלמה על השולחן
         if (!st.put) {
           // בין רמז לרמז יוסף ליד השולחן והמצלמה מולו. 12 שניות בלי F — מניח לבד
           if (st.n > 0 && !st.locked && near(E)) { lock(st, E); st.cam = st.cam || createCam(E); st.cam.go(tableShot(), tableShot(), 0.1); }

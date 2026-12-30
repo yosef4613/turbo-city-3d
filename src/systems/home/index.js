@@ -31,6 +31,7 @@ export default function create() {
 
   function sleep(hour = 7) {
     if (!ready) return false;
+    { const why = call('missions', 'noSleep'); if (why) { say(why, 'bed', 3600); return false; } }
     const t = call('core', 'time') || ctx.clock;
     // ישנים עד הבוקר: אם השעה כבר עברה — זה מחר
     const day = t && Number.isFinite(t.day) ? t.day : null;

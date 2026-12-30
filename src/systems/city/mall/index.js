@@ -280,7 +280,25 @@ export function withMall(lm, { world, env, ctx }) {
     const opts = [];
     for (const it of id === 'fishing' ? call('fishing', 'shopSort', items) || items : items) opts.push({ label: priced(id, it), item: cardOf(id, it), stay: !(after && MEALS.has(it[0])), run: () => { const ok = buy(id, it[0], it[1], brandColor[id]); if (ok && after) after(it); return ok ? undefined : false; } });
     for (const e of extra) opts.push({ item: { group: 'עוד כאן' }, ...e });
+    opts.push(...chainRow(id));
     return { title, opts, shop: true, again: () => shopMenu(id, title, items, extra, after) };
+  }
+  // העסק עצמו (הרשת כולה): קונים ומנהלים גם מהסניף שבקניון — הכסף והמחיר רק מהכלכלה
+  const nis = (n) => '₪' + Math.round(n || 0).toLocaleString('en-US');
+  const chainOf = (id) => (call('economy', 'businesses', 'biz') || []).find((b) => b.brand === id) || null;
+  function chainRow(id) {
+    const b = chainOf(id); if (!b) return [];
+    return [{ item: { group: 'עוד בחנות' }, label: b.owned ? 'העסק שלך — לנהל' : `לקנות את העסק · ${nis(b.price)}`, run: () => openMenu(id, () => chainMenu(id)) }];
+  }
+  function chainMenu(id) {
+    const b = chainOf(id), again = () => openMenu(id, () => chainMenu(id)); if (!b) return null;
+    if (!b.owned) {
+      if (!b.available) return { shop: true, title: `${b.name} · ${nis(b.price)}`, opts: [{ label: b.reason || 'עוד לא למכירה', run: () => toast(b.reason || 'עוד לא למכירה', 'coin') }] };
+      return { shop: true, title: `${b.name} · ${nis(b.price)} · מכניס ${nis(b.income)} לשעה`, opts: [{ label: `לקנות את העסק · ${nis(b.price)}`, run: () => { const r = call('economy', 'buy', b.id) || {}; toast(r.ok ? `מזל טוב! ${b.name} — שלך` : r.reason || 'אין מספיק כסף', r.ok ? 'shop' : 'coin'); if (r.ok) again(); } }] };
+    }
+    return { shop: true, title: `${b.name} — שלך`, opts: [
+      { label: b.till > 0 ? `לקחת את הקופה · ${nis(b.till)}` : 'הקופה ריקה כרגע', run: () => { const n = call('economy', 'collect', b.id) || 0; toast(n ? `לקחת ${nis(n)} מהקופה` : 'עוד אין מה לקחת', 'coin'); } },
+      { label: 'שדרוג, עובד וכל העסקים שלי', run: () => call('ui', 'openPhone', 'business') }] };
   }
   function sitNear(tag, maxD = 30) {
     const st = T.walker.st;
@@ -321,7 +339,7 @@ export function withMall(lm, { world, env, ctx }) {
     for (const u of P.upper) {
       const c = u.room && svc('shop-' + u.id); if (!c) continue;
       const E = CATALOG[u.cat];
-      add('shop-' + u.id, c.x, c.z, 2.8, `לקנות ב${u.name}`, () => (E.keep ? keepMenu({ toast, buy: (n, p) => buy(u.id, n, p), after: () => { if (T && T.view) T.view.mirror(3.6, false); } }, E, u.name) : E.wear ? wearMenu(u.id, u.name, u.cat) : shopMenu(u.id, u.name, E.items)), [KF], 1);
+      add('shop-' + u.id, c.x, c.z, 2.8, `לקנות ב${u.name}`, () => (E.keep ? keepMenu({ toast, buy: (n, p) => buy(u.id, n, p), after: () => { if (T && T.view) T.view.mirror(3.6, false); } }, E, u.name, { extra: chainRow(u.id) }) : E.wear ? wearMenu(u.id, u.name, u.cat) : shopMenu(u.id, u.name, E.items)), [KF], 1);
     }
     const eat = (it) => {
       if (!MEALS.has(it[0])) return;

@@ -151,6 +151,9 @@ function festivalAmbient(E, dt, info) {
   const crowd = id === 'm29' || (!a && FS.openAt != null && t < FS.openAt);
   festStep(E, dt, on, crowd, addFx, removeFx, !!a && id !== 'm29');
 }
+// שמירה: כמה שניות עוד נשארו לפסטיבל ולקהל (אחרי m30 הכיכר התרוקנה והחשיכה ברגע הטעינה)
+export function ambientSave() { const t = FS.E ? FS.E.clock() : 0, left = (x) => (x != null && x > t ? Math.round(x - t) : 0), o = { end: left(FS.endAt), open: left(FS.openAt) }; return o.end || o.open ? o : null; }
+export function ambientLoad(E, o) { const t = E.clock(); FS.E = E; if (o && o.end > 0) FS.endAt = t + Math.min(3600, o.end); if (o && o.open > 0) FS.openAt = t + Math.min(240, o.open); }
 function festivalReset() { if (FS.E) festDrop(FS.E, removeFx); FS.endAt = FS.openAt = null; }
 
 export function ambient(E, dt, info) { stormAmbient(E, dt, info); festivalAmbient(E, dt, info); tickLingers(dt); }
