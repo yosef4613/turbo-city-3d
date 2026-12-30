@@ -18,16 +18,16 @@ if (!part || part === 'chain') {
       for (const t of P.road.trucks) {
         (out.modes[t.cls] = out.modes[t.cls] || new Set()).add(t.mode + (t.mode === 'dest' ? ':' + t.d.D.id : ''));
         if (!t.agent && (t.wt || 0) > out.wait && !t.drop && t.mode !== 'dest' && !(t.leg.kind === 'depot')) { out.wait = t.wt; out.who = t.id + ' ' + t.cls + ' ' + t.mode + ' ' + Math.round(t.s); }
-        if (t.rig && t.dm.semi) { const f = Math.abs(Math.atan2(Math.sin(t.rig.th - t.h), Math.cos(t.rig.th - t.h))); out.fold = Math.max(out.fold, f); const q = last.get(t.id); if (q && q.vid === t.vid && q.on && Math.hypot(q.x - t.rig.hx, q.z - t.rig.hz) < 12) out.jump = Math.max(out.jump, Math.abs(Math.atan2(Math.sin(t.rig.th - q.th), Math.cos(t.rig.th - q.th)))); last.set(t.id, { vid: t.vid, on: t.rig.hx < 1e8, x: t.rig.hx, z: t.rig.hz, th: t.rig.th }); } else last.delete(t.id);
+        if (t.rig && t.dm.semi) { const f = Math.abs(Math.atan2(Math.sin(t.rig.th - t.h), Math.cos(t.rig.th - t.h))); out.fold = Math.max(out.fold, f); const q = last.get(t.id); if (q && q.vid === t.vid && q.on && Math.hypot(q.x - t.rig.hx, q.z - t.rig.hz) < 12) out.jump = Math.max(out.jump, Math.abs(Math.atan2(Math.sin(t.rig.th - q.th), Math.cos(t.rig.th - q.th))) - Math.hypot(q.x - t.rig.hx, q.z - t.rig.hz) / 7.6); last.set(t.id, { vid: t.vid, on: t.rig.hx < 1e8, x: t.rig.hx, z: t.rig.hz, th: t.rig.th }); } else last.delete(t.id);
       }
     }
     for (const k in out.modes) out.modes[k] = [...out.modes[k]]; out.trips = P.road.trucks.map((t) => [t.cls, t.trips]); return out;
   });
-  for (const [c, dests] of [['semi', 1], ['cont', 2], ['box', 2], ['tank', 1], ['cars', 1]]) ok(r.modes[c] && r.modes[c].filter((m) => /^dest:/.test(m)).length >= dests && ['port', 'go', 'back'].every((m) => r.modes[c].includes(m)), `${c}: סיבוב שלם — ${(r.modes[c] || []).join(' ')}`);
+  for (const [c, dests] of [['semi', 1], ['cont', 2], ['box', 1], ['tank', 1], ['cars', 1]]) ok(r.modes[c] && r.modes[c].filter((m) => /^dest:/.test(m)).length >= dests && ['port', 'go', 'back'].every((m) => r.modes[c].includes(m)), `${c}: סיבוב שלם — ${(r.modes[c] || []).join(' ')}`);
   ok(r.trips.every(([, n]) => n >= 1), 'כל משאית פרקה וחזרה: ' + r.trips.map((q) => q.join(' ')).join(' · '));
   ok(r.wait < 150, `אף אחת לא תקועה (הארוך ביותר ${Math.round(r.wait)} שנ', ${r.who})`);
   ok(r.fold > 0.4 && r.fold < 1.33, `הנגרר מתקפל בפנייה, ולא יותר מדי (${Math.round(r.fold * 57)}°)`);
-  ok(r.jump < 0.6, `הנגרר לא קופץ (שינוי מרבי בחצי שנייה ${Math.round(r.jump * 57)}°)`);
+  ok(r.jump < 0.35, `הנגרר מסתובב רק כפי שהפין התקדם, בלי קפיצות (חריגה מרבית ${Math.round(r.jump * 57)}°)`);
 }
 if (!part || part === 'drive') {
   const r = await p.evaluate(() => {

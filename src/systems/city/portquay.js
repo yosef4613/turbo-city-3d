@@ -8,6 +8,7 @@ import { col, mixCol } from './geo.js';
 import { K } from './materials.js';
 import { FONT } from './brands.js';
 import { ROAD_LIFT, CURB_H } from './roads.js';
+import { buildPortYard } from './portyard.js';
 
 export const QUAY = { x0: 1193.6, x1: 1212, z0: 2566, z1: 3040, wallZ0: 2575, wallZ1: 3000 };
 /** הערימה החיה: גושי המכולות הקבועים שמרכזם כאן לא מצוירים (landmarks.js), והסימון הישן של החצר מדלג על האזור (areas.js) */
@@ -192,6 +193,7 @@ export function buildPortQuay(world, env, board, cranes) {
     for (const e of [-2.3, 2.3]) for (let x = 1244.5; x < 1287; x += 22) rect(env.geo(x + 10, z, 'marks'), x, Math.min(1287.8, x + 22), z + e - 0.07, z + e + 0.07, y0 + M, white);
     for (const x of [1248, 1272]) arrow(x, z, d, 'x');
   }
+  buildPortYard({ env, board, y0, M, drive, rect, arrow }); // השערים, הלולאה הדרומית, עמדת הדלק, מגרש הרכבים, המחסן והתאורה
   // מעבר הגוררים: פסי אזהרה על הכביש, עצירה לכל כיוון, ותמרור לכל צד
   const cz0 = 3028.5, cz1 = 3038, cm = (cz0 + cz1) / 2;
   drive(1288, 1300, cz0, cz1); drive(1312, 1300, cz0, cz1);
