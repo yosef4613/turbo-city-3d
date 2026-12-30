@@ -6,7 +6,7 @@ import { ALL_BONES, B } from '../rig.js';
 
 export const NPC_BONES = ALL_BONES;
 export { B };
-export const buildNpc = (look = {}, opts = {}) => buildHuman(look, { lods: opts.lods || [0, 1], geos: opts.geos || null, facePx: opts.facePx || null });
+export const buildNpc = (look = {}, opts = {}) => buildHuman(look, { lods: opts.lods || [0, 1], geos: opts.geos || null, facePx: opts.facePx || null, late: !!opts.late });
 // רק הרשתות (רץ גם ב-Worker: core/interior_jobs.js) — התוצאה חוזרת ל-buildNpc דרך opts.geos
 export const buildNpcGeometry = (look = {}, lods = [0, 1]) => buildHumanGeometry(look, lods);
 // הכול: הרשתות ופיקסלי הפנים (Worker) → buildNpcSteps(look, {geos, facePx})

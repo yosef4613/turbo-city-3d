@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { createStanders } from '../../peds/standers.js';
 import { F, STYLE } from '../../peds/mesh.js';
-import { box, mat, cooler, signBoard, disposeTree, mergeStatic } from './show.js';
+import { box, mat, cooler, signBoard, disposeTree, mergeSteps } from './show.js';
 
 const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 export function clerkLook(o = {}) {
@@ -18,29 +18,35 @@ export const facing = (S) => -S.h;
 
 export const TRAY_Y = 0.9;
 
-export function buildStand(S, def, o = {}) {
+// הבנייה בצעדים: כל yield — אפשר לעצור עד הפריים הבא (בנסיעה: index.js · syncStands). buildStand — הכול מיד (תחילת משמרת, בדיקות)
+export function buildStand(S, def, o = {}) { const it = standSteps(S, def, o); let r; while (!(r = it.next()).done); return r.value; }
+export function* standSteps(S, def, o = {}) {
   const g = new THREE.Group(); g.name = 'fish-stand-' + def.id;
   g.position.set(S.x, S.y, S.z); g.rotation.y = S.h;
   const wood = '#8a5f38', top = '#c79a62', dark = '#4a3522';
-  if (def.kind === 'nets') return buildRack(g, S, def);
+  if (def.kind === 'nets') return yield* buildRack(g, S, def);
   if (!o.noTable) {
     box(g, 1.9, 0.07, 0.86, top, 0, 0.82, 0);
     box(g, 1.8, 0.14, 0.06, wood, 0, 0.73, 0.4); box(g, 1.8, 0.14, 0.06, wood, 0, 0.73, -0.4);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.09, 0.82, 0.09, dark, sx * 0.86, 0.41, sz * 0.36);
-    // מגש קרח
+    yield; // מגש קרח
     box(g, 1.1, 0.04, 0.6, '#cfe8f4', 0.2, 0.875, 0);
     for (let i = 0; i < 30; i++) { const a = i * 2.4, r = ((i * 37) % 17) / 17; box(g, 0.08, 0.045, 0.08, i % 3 ? '#e8f6fc' : '#bfe2f2', 0.2 + Math.cos(a) * r * 0.5, 0.9, Math.sin(a) * r * 0.25, a); }
     // משקל
     box(g, 0.3, 0.1, 0.28, '#b9c0c6', -0.66, 0.91, -0.05); box(g, 0.34, 0.02, 0.3, '#e7ebee', -0.66, 0.975, -0.05); box(g, 0.14, 0.1, 0.02, '#1b2a33', -0.66, 0.92, 0.1);
-    // סוכך
+    yield; // סוכך
     for (const sx of [-1, 1]) box(g, 0.07, 2.35, 0.07, dark, sx * 1.05, 1.17, -0.85);
     for (let i = 0; i < 8; i++) { const s = box(g, 0.28, 0.035, 1.15, i % 2 ? '#f1ece0' : '#2f6fa0', -0.98 + i * 0.28, 2.34, -0.45); s.rotation.x = 0.13; }
   }
   // ארגזים מאחורי המוכר ושלט — רק בדוכן שלנו; בביתן בנוי (noTable) יש כבר
   if (!o.noTable) for (const [x, z, y] of [[1.3, -0.75, 0.16], [1.3, -0.75, 0.48], [0.85, -1.05, 0.16]]) { box(g, 0.5, 0.3, 0.36, '#a57a4c', x, y, z, x * 0.2); box(g, 0.52, 0.04, 0.38, dark, x, y + 0.08, z, x * 0.2); }
+  yield;
   if (!o.noTable) { const sign = signBoard([def.name, def.sub || ''], 1.9, 0.5); sign.position.set(0, 2.03, -0.82); g.add(sign); }
+  yield;
   const drop = S.drop || 0, cz = drop ? 0.75 : 0.25, cool = cooler(); cool.position.set(-1.45, -drop, cz); cool.rotation.y = 0.25; g.add(cool);
-  mergeStatic(g);
+  yield;
+  yield* mergeSteps(g);
+  yield;
   const c = toWorld(S, 0.05, -0.68);
   // במטבח אין מוכר: ר' ברוך עצמו עומד שם (world בקובץ הסיפור)
   const men = def.noClerk ? null : createStanders([{ x: c.x, y: S.y, z: c.z, yaw: S.h, L: clerkLook(def.look) }], 'fish-clerk');
@@ -73,7 +79,7 @@ function netLines(x0, x1, y0, y1, keep) {
 }
 const lineGeo = (pts) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); return g; };
 
-function buildRack(g, S, def) {
+function* buildRack(g, S, def) {
   const dark = '#5a4128';
   for (const sx of [-1, 1]) { box(g, 0.1, 2.2, 0.1, dark, sx * (NET.w / 2 + 0.08), 1.1, 0); box(g, 0.1, 0.08, 0.8, dark, sx * (NET.w / 2 + 0.08), 0.04, 0); }
   box(g, NET.w + 0.3, 0.08, 0.08, dark, 0, NET.y1 + 0.06, 0); box(g, NET.w + 0.3, 0.06, 0.06, dark, 0, NET.y0 - 0.06, 0);
@@ -81,11 +87,14 @@ function buildRack(g, S, def) {
   const whole = (x, y) => HOLES.every(([hx, hy]) => Math.hypot(x - hx, y - hy) > HOLE_R);
   const net = new THREE.LineSegments(lineGeo(netLines(-NET.w / 2, NET.w / 2, NET.y0, NET.y1, whole)), lm);
   net.userData.ownMat = true; g.add(net);
+  yield;
   // מצופים ומשקולות
   for (let i = 0; i < 9; i++) { const x = -NET.w / 2 + 0.15 + i * (NET.w - 0.3) / 8; const f = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), mat(i % 2 ? '#e8722a' : '#f4f1e8')); f.position.set(x, NET.y1 + 0.01, 0.05); g.add(f); box(g, 0.035, 0.06, 0.035, '#5b6168', x, NET.y0 - 0.1, 0.04); }
   box(g, 0.5, 0.4, 0.4, '#a57a4c', NET.w / 2 + 0.55, 0.2, 0.15, 0.3);
   for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.16 - i * 0.02, 0.028, 6, 14), mat('#d8bd86')); r.rotation.x = Math.PI / 2; r.position.set(NET.w / 2 + 0.55, 0.43 + i * 0.05, 0.15); g.add(r); }
+  yield;
   const sign = signBoard([def.name, def.sub || ''], 1.5, 0.4); sign.position.set(0, 2.38, 0); g.add(sign);
+  yield;
   // טבעות אדומות סביב הקרעים (מוצגות בזמן משמרת)
   const rings = HOLES.map(([x, y]) => { const m = new THREE.Mesh(new THREE.TorusGeometry(HOLE_R, 0.014, 6, 24), new THREE.MeshBasicMaterial({ color: '#e2372b' })); m.userData.ownMat = true; m.position.set(x, y, 0.01); m.visible = false; g.add(m); return m; });
   // הטלאים: חוט בהיר שנתפר על הקרע (setDrawRange לפי ההתקדמות)
@@ -95,6 +104,8 @@ function buildRack(g, S, def) {
     m.userData.ownMat = true; m.geometry.setDrawRange(0, 0); m.position.z = 0.012; g.add(m);
     return { line: m, n: pts.length / 3 };
   });
-  const needle = new THREE.Group(); box(needle, 0.16, 0.018, 0.018, '#e7ebee', 0, 0, 0); box(needle, 0.05, 0.026, 0.026, '#c9a25a', -0.09, 0, 0); needle.visible = false; g.add(needle); mergeStatic(g);
+  const needle = new THREE.Group(); box(needle, 0.16, 0.018, 0.018, '#e7ebee', 0, 0, 0); box(needle, 0.05, 0.026, 0.026, '#c9a25a', -0.09, 0, 0); needle.visible = false; g.add(needle);
+  yield;
+  yield* mergeSteps(g);
   return { group: g, parent: g, rings, patches, needle, frame() {}, dispose() { disposeTree(g); } };
 }

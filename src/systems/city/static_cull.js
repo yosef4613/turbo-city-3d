@@ -1,4 +1,4 @@
-// העיר — חיסכון ברשתות סטטיות גדולות שאינן אריחים (r4-low, רק ב-low): ציוני דרך, שלטים, גדרות, חניות — כל אחת רשת אחת גדולה
+// העיר — חיסכון ברשתות סטטיות גדולות שאינן אריחים (r4-low; מ-r8-light בכל הרמות): ציוני דרך, שלטים, גדרות, חניות — כל אחת רשת אחת גדולה
 // שנשלחת לכרטיס במלואה כשהכדור שלה נוגע בחרוט הראייה.
 //  · רשתות (static): מוסתרות כשכל התאים שלהן מאחורי הבניינים (occlusion.js) — אותה בדיקה מדויקת כמו לאריחים, בכל פריים.
 //    ההסתרה בביט 0 של layers (לא visible — את זה מנהלים הבעלים של הרשת; ומעבר הצל — ביטים משלו).
@@ -9,6 +9,7 @@ import { flightView as FV } from '../../shared/flight_view.js';
 import * as THREE from 'three';
 import { cellsOf, cellSet } from './occlusion.js';
 import { createViewSlack } from '../../shared/view_wedge.js';
+import { REFL_LAYER } from '../../shared/layers.js';
 
 const MIN_TRI = 40, SCAN = 90; // רק רשתות ששוות את הבדיקה; כל כמה פריימים מחפשים חדשות (שנבנו מאוחר)
 const SKIP = /^city-(walls|ground|prez|detail|shadow)/;
@@ -20,8 +21,10 @@ const FAR_D = [[SMALL, SMALL_D], [/^(slide-doors|rooms-entrance|home-door|home-n
 const farD = (n) => { for (const [re, d] of FAR_D) if (re.test(n)) return d; return 0; };
 const PAD = 1.5; // מ' סביב הרשת
 const MOVERS = /^(traffic|transit|airport)/, MOVER_TRI = 700, MAX_INST = 24;
-// r8-fast: עומדים במקום, אבל בקבוצות של מערכות אחרות: המוסך הישן, דוכני הדיג, מקומות של הסיפור, המזחים, והסירות הרחוקות של המרינה
-const STILL = /^(growth|fish-stand-|spot-|world)/, STILL_MESH = /^(growth-(walls|signs)-|piers-breakwater$|marina-far$)/;
+// r8-fast: עומדים במקום, אבל בקבוצות של מערכות אחרות: המוסך הישן, דוכני הדיג, מקומות של הסיפור, המזחים, והסירות של המרינה
+const STILL = /^(growth|fish-stand-|spot-|world)/, STILL_MESH = /^(growth-(walls|signs)-|piers-breakwater$|marina-(far|boats)$)/;
+
+const hide = (o) => { o.layers.disable(0); o.layers.enable(REFL_LAYER); }; // מצלמת ההשתקפות במים רואה אחרת
 
 export function createStaticCull({ root, occ, defer = null }) {
   const list = [], spread = [], movers = [], tiny = [], seen = new WeakSet(), queue = [];
@@ -158,8 +161,8 @@ export function createStaticCull({ root, occ, defer = null }) {
   return {
     // מאחורי מסך הטעינה (city.prewarm): מה שכבר בנוי — מיד, ולא בפריימים הראשונים של המשחק. מה שנטען אחר כך — ב-update
     prime() { scan(); while (build()); },
-    // enabled — רמת low; active — האופק חושב לפריים הזה (occ.begin)
-    update(camera, enabled, active) {
+    // enabled — ההסתרה פועלת; active — האופק חושב לפריים הזה (occ.begin)
+    update(camera, enabled, active, low = true) {
       if (!enabled) {
         if (!on) return;
         on = false;
@@ -182,22 +185,22 @@ export function createStaticCull({ root, occ, defer = null }) {
         // הוסרה, זזה או שהגאומטריה שלה השתנתה — כבר לא סטטית: יוצאת מהרשימה, גלויה
         if (!o.parent || o.geometry !== e.g || e.g.attributes.position.version !== e.ver || ((i + tick) % 8 === 0 && moved(e))) { o.layers.enable(0); list.splice(i, 1); continue; }
         if (!o.visible) continue;
-        const off = (active && occ.hidden(e.cells)) || (e.small && FV.k > 0.5 && farOff(e, camera));
-        if (off !== e.off) { e.off = off; if (off) o.layers.disable(0); else o.layers.enable(0); }
+        const off = (active && occ.hidden(e.cells)) || (low && e.small && FV.k > 0.5 && farOff(e, camera));
+        if (off !== e.off) { e.off = off; if (off) hide(o); else o.layers.enable(0); }
       }
-      const cm = camera.matrixWorld.elements, air = FV.k > 0.5;
+      const cm = camera.matrixWorld.elements, air = low && FV.k > 0.5; // קטן מדי ממרחק הטיסה — רק ב-low
       for (let i = tiny.length - 1; i >= 0; i--) {
         const e = tiny[i];
         if (!e.o.parent) { tiny.splice(i, 1); continue; }
         const D = e.d + e.r, off = air && (e.x - cm[12]) ** 2 + (e.y - cm[13]) ** 2 + (e.z - cm[14]) ** 2 > D * D;
-        if (off !== e.off) { e.off = off; if (off) e.o.layers.disable(0); else e.o.layers.enable(0); }
+        if (off !== e.off) { e.off = off; if (off) hide(e.o); else e.o.layers.enable(0); }
       }
       for (let i = movers.length - 1; i >= 0; i--) {
         const e = movers[i], o = e.o;
         if (!o.parent) { movers.splice(i, 1); continue; }
         if (!o.visible || (!e.off && active && (i + tick) % 4 !== 0)) continue; // נראה — בודקים אם הוסתר פעם ב-4 פריימים; מוסתר — בכל פריים
         const off = active && moverHidden(o);
-        if (off !== e.off) { e.off = off; if (off) o.layers.disable(0); else o.layers.enable(0); }
+        if (off !== e.off) { e.off = off; if (off) hide(o); else o.layers.enable(0); }
       }
     },
     stats: () => ({ static: list.length, spread: spread.length, movers: movers.length, moversOff: movers.filter((e) => e.off).length, off: list.filter((e) => e.off).length }),

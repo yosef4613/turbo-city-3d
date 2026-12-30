@@ -48,6 +48,8 @@ await page.addInitScript(({ DRAW }) => {
   wrap(['compileShader', 'linkProgram', 'getProgramParameter', 'getShaderParameter', 'getProgramInfoLog', 'getShaderInfoLog', 'getActiveUniform', 'getActiveAttrib', 'getUniformLocation', 'getAttribLocation'], 'comp');
   wrap(['bufferData', 'bufferSubData', 'texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D', 'texStorage2D', 'texStorage3D', 'generateMipmap', 'copyTexSubImage2D'], 'up');
   wrap(['readPixels', 'getBufferSubData', 'finish', 'clientWaitSync', 'getError', 'checkFramebufferStatus'], 'read');
+  // גם multiDraw (BatchedMesh): בלי זה SwiftShader הידר וצייר באמת, והעצירה שלו (170–200 מ"ש) נראתה כמו "קוד של הדפדפן"
+  if (!DRAW) { const ge = P.getExtension; P.getExtension = function (n) { const x = ge.call(this, n); if (x && n === 'WEBGL_multi_draw') { const X = Object.getPrototypeOf(x); for (const k of Object.getOwnPropertyNames(X)) if (/^multiDraw/.test(k)) X[k] = function () {}; } return x; }; }
   if (!DRAW) for (const n of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'clear', 'clearBufferfv', 'clearBufferiv', 'clearBufferuiv', 'clearBufferfi', 'blitFramebuffer']) P[n] = function () {};
 }, { DRAW });
 
@@ -86,7 +88,7 @@ async function profStop() {
     for (const [s, d] of longs.filter(([a, b]) => a + b > profT0).sort((a, b) => b[1] - a[1]).slice(0, 6)) {
       const m = new Map();
       for (let i = 0; i < ts.length; i++) if (ts[i] >= s && ts[i] <= s + d) { const seen = new Set(); let id = profile.samples[i]; while (id != null) { const q = by.get(id); const k = `${q.callFrame.functionName || '(anon)'} @${srcOf(q.callFrame.url, q.callFrame.lineNumber)}`; if (!seen.has(k) && q.callFrame.functionName !== '(root)') { seen.add(k); m.set(k, (m.get(k) || 0) + (profile.timeDeltas[i] || 0) / 1000); } id = par.get(id); } }
-      inLong.push(`${Math.round(d)} מ"ש: ` + [...m].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${Math.round(v)} ${k}`).join(' · '));
+      inLong.push(`${Math.round(d)} מ"ש: ` + [...m].sort((a, b) => b[1] - a[1]).slice(0, Number(arg('--lines', 14))).map(([k, v]) => `${Math.round(v)} ${k}`).join(' · '));
     } }
   const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${Math.round(v)} ${k}`);
   return { self: top(self, 18), file: top(file, 14), incl: top(incl, 40), inLong };
@@ -159,11 +161,14 @@ async function visit(name, label) {
   row(`${name} ${label}`, t2 - t0, s, `${ok ? '' : 'לא נכנס! '}בפנים אחרי ${Math.round(t1 - t0)}`);
   if (argv.includes('--log')) { const I = await page.evaluate(() => (window.__TC3D.interiors ? window.__TC3D.interiors() : null)); if (I) { const q = I.places[name] || I.places[name + ':' + (GPLACE || 'old')] || {}; console.log(`    [טעינה] צעדים ${q.steps}, חוט ראשי ${Math.round(q.ms)}, הצעד הארוך ${q.worst} (${q.worstAt}), קדמת המסך ${q.fgMs}; Worker ${JSON.stringify(I.offload)}`); for (const l of q.log || []) console.log('      ' + l); } }
   showProf(p);
+  await profStart();
   const e0 = await page.evaluate(() => performance.now());
   await page.evaluate(D.exit);
   await page.waitForTimeout(2500);
   const e1 = await page.evaluate(() => performance.now());
+  const pe = await profStop();
   row(`${name} יציאה ${label}`, 0, await windowStats(e0 - 5, e1));
+  showProf(pe);
 }
 for (const name of SEGS) {
   if (!DOORS[name]) continue;
@@ -204,6 +209,9 @@ if (SEGS.includes('houseup')) {
     await page.evaluate(() => window.__TC3D.api('home').endPeek()); await page.waitForTimeout(1500);
   }
 }
+// --trace קובץ — מה הדפדפן עצמו עשה (פריסה, ציור, פענוח) מכאן ועד הסוף: כל אירוע מעל 40 מ"ש בחוט הראשי
+const TRACE = arg('--trace', null);
+if (TRACE) await browser.startTracing(page, { path: TRACE, categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-v8.gc', 'blink', 'blink_gc', 'cc', 'gpu', 'v8', 'toplevel', 'media', 'audio'] });
 // ================= קפיצות, משימות, עבודות, סרט (r4-stall-warp) =================
 // קפיצה דרך התפריט של F4 עצמו (כמו השחקן): פותחים, ולוחצים על השורה לפי תחילת השם
 const f4 = (name) => page.evaluate((name) => {
@@ -344,5 +352,11 @@ if (SEGS.includes('quality')) {
 if (errs.length) console.log('שגיאות עמוד:', errs.slice(0, 5));
 if (argv.includes('--warns')) console.log('אזהרות:', warns.slice(0, 20));
 if (OUT) fs.writeFileSync(OUT, JSON.stringify({ q: Q, cpu: CPU, approach: APPROACH, draw: DRAW, results }, null, 1));
+if (TRACE) {
+  await browser.stopTracing();
+  const ev = JSON.parse(fs.readFileSync(TRACE, 'utf8')).traceEvents, mt = ev.find((e) => e.name === 'thread_name' && e.args.name === 'CrRendererMain');
+  const t0 = ev.reduce((a, e) => (e.ts > 0 && e.ts < a ? e.ts : a), Infinity);
+  for (const e of ev.filter((e) => e.ph === 'X' && e.pid === mt.pid && e.tid === mt.tid && e.dur > 40000).sort((a, b) => a.ts - b.ts || b.dur - a.dur)) console.log(`${((e.ts - t0) / 1e6).toFixed(2)}s ${(e.dur / 1000).toFixed(0)} ${e.name} ${JSON.stringify(e.args).slice(0, 160)}`);
+}
 await browser.close(); await server.close();
 process.exit(errs.length ? 1 : 0);
