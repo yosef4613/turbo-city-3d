@@ -380,7 +380,6 @@ export function createRoad(E, sim, opts) {
       link(t);
     }
     if (idle) for (const d of drops.live) if ((d.x - focus.x) ** 2 + (d.z - focus.z) ** 2 < 160000) { idle = false; break; }
-    if (idle) for (const r of rigs.list) if (!r.own || (r.x - focus.x) ** 2 + (r.z - focus.z) ** 2 < 78400) { idle = false; break; } // ראש תורן של השחקן או של התנועה, או פריקה שרואים
     idleK = close ? 8 : 16;
     rigs.step();
     for (const d of flat) { if (d.leg.bay && d.leg.bay.t >= 0) bay(d.leg.bay, dt1); const q = d.leg.st; if (q && (q.t >= 0 || q.x == null || q.pile.length > 1)) stacker(d.leg, dt1, focus); } // עומדת בלי עבודה — כבר במקומה
