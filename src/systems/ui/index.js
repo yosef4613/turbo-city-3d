@@ -45,6 +45,7 @@ export default function create() {
     extPrompt: null, // ui.prompt של מערכת אחרת (דלת הבית, הטרמינל) — גובר על ההנחיה של תפריט המקום (places.js)
   };
   // כשאין מטרה של משימה — "הבא בסיפור" (missions.storyNext) באותו מקום, או כלום
+  const noTime = (t, left) => (t && left != null ? t.replace(/ · \d+:\d\d(?!\d)/, '') : t); // r7: הזמן כבר בתגית שליד המטרה — לא פעמיים
   const objFallback = () => { if (!hud) return; if (st.storyNext) hud.showObjective(st.storyNext, null, st.storyHead || 'הבא בסיפור'); else hud.hideObjective(); };
   let subEl = null, subWho = null, subSrc = null, subTxt = null, fadeEl = null, fpsEl = null;
 
@@ -582,7 +583,8 @@ export default function create() {
     on('mission:step', (e) => {
       if (help) help.missionStep();
       st.objective = e.objective || null;
-      hud.showObjective(e.objective);
+      const act0 = e.objective && / · \d+:\d\d/.test(e.objective) ? safe('missions', 'active') : null;
+      hud.showObjective(noTime(e.objective, act0 && act0.timeLeft), act0 && act0.timeLeft);
       if (e.target && Number.isFinite(e.target.x)) {
         st.missionTarget = { x: e.target.x, z: e.target.z, label: e.objective };
         if (!st.gps || !st.gps.user) setGps(e.target, { mission: true, label: e.objective });
