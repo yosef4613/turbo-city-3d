@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { createKit } from './models/kit.js';
 import { MODELS } from './models/index.js';
 
-const FOV = 24, KEEP = 220, SPIN = 0.45, T2 = Math.tan((FOV * Math.PI) / 360);
+const FOV = 24, KEEP = 56, SPIN = 0.45, T2 = Math.tan((FOV * Math.PI) / 360);
 export const SETS = {
   wood: ['#8a5a34', '#5d3a20', '#f3dfc0'], marble: ['#ece9e4', '#cfcac2', '#f7f3ec'], slate: ['#3a3f45', '#25292e', '#8d98a3'], linen: ['#e9dfcc', '#d9ccb4', '#f6efe2'], white: ['#f4f6f7', '#dfe6ea', '#ffffff'], steel: ['#9aa4ac', '#6e7880', '#d5dde3'],
   velvet: ['#4a1626', '#2c0c17', '#8a3a4c'], planks: ['#7d8d96', '#55656e', '#b9d6e4'], ice: ['#dcecf3', '#b5d3e0', '#eef8fc'], grass: ['#6f9a4d', '#4d7434', '#cfe6f2'], dark: ['#1c2026', '#101318', '#3b4654'], sand: ['#e2c99a', '#c9ab76', '#cfe8f2'], blue: ['#2c5f8a', '#1c4164', '#a9cbe4'],

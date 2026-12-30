@@ -7,7 +7,7 @@ import { offload } from '../../../core/interior_offload.js';
 
 // y — הגובה שבמרכז, d — המרחק, up — כמה המצלמה גבוהה ממנו, yaw — הפנייה הצידה
 const FRAME = {
-  head: { y: 1.63, d: 1.42, up: 0.03, yaw: 0.45 }, hat: { y: 1.67, d: 1.5, up: 0.05, yaw: 0.5 }, top: { y: 1.78, d: 1.2, up: 0.42, yaw: 0.6 }, body: { y: 1.24, d: 2.55, up: 0.06, yaw: 0.38 }, legs: { y: 0.56, d: 3, up: 0.28, yaw: 0.45 }, feet: { y: 0.1, d: 1.35, up: 0.42, yaw: 0.85 }, all: { y: 0.92, d: 5, up: 0.12, yaw: 0.35, asp: 0.62 },
+  head: { y: 1.62, d: 1.42, up: 0.03, yaw: 0.45, asp: 0.8 }, hat: { y: 1.67, d: 1.5, up: 0.05, yaw: 0.5, asp: 0.8 }, top: { y: 1.76, d: 1.2, up: 0.42, yaw: 0.6, asp: 0.8 }, body: { y: 1.31, d: 2.6, up: 0.06, yaw: 0.38, asp: 0.7 }, legs: { y: 0.56, d: 3, up: 0.28, yaw: 0.45 }, feet: { y: 0.1, d: 1.35, up: 0.42, yaw: 0.85, asp: 0.8 }, all: { y: 0.92, d: 5, up: 0.12, yaw: 0.35, asp: 0.52 },
 };
 const nap = () => new Promise((r) => setTimeout(r, 0));
 

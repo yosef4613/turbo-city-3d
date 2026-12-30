@@ -109,8 +109,8 @@ export async function createSea(ctx, core) {
   const dist = (s) => Math.round(Math.hypot(s.x - S.b.pose.x, s.z - S.b.pose.z) / 50) * 50;
   function menu() {
     if (!S.b || S.f) return; const b = S.b, berth = S.at === 'berth', o = [];
-    for (const s of D.spots) if (s !== S.spot) o.push([`${s.name} · ${s.depth} מ׳ עומק · ${dist(s)} מ׳ מכאן`, () => sail(s), { name: s.name, note: `עומק ${s.depth} מ׳ · ${dist(s)} מ׳ מכאן`, verb: 'להפליג', art: { kind: 'deep' } }]);
-    if (!b.land) o.push([`${D.landing.name} · יורדים ודגים מהאבנים`, () => toLand(), { name: D.landing.name, note: 'יורדים ודגים מהאבנים', verb: 'להפליג', art: { kind: 'rocks' } }]);
+    for (const s of D.spots) if (s !== S.spot) o.push([`${s.name} · ${s.depth} מ׳ עומק · ${dist(s)} מ׳ מכאן`, () => sail(s), { name: s.name, note: `עומק ${s.depth} מ׳ · ${dist(s)} מ׳ מכאן`, verb: 'להפליג', art: { city: { x: s.x, y: 7, z: s.z, lx: D.landing.x, ly: 8, lz: D.landing.z, fov: 56 } } }]);
+    if (!b.land) o.push([`${D.landing.name} · יורדים ודגים מהאבנים`, () => toLand(), { name: D.landing.name, note: 'יורדים ודגים מהאבנים', verb: 'להפליג', art: { city: { at: [D.landing.x, D.landing.z], d: 46, h: 18, ly: 1 } } }]);
     o.push(['אני אנהג', () => takeHelm(), { note: 'אתה על ההגה, לאן שתרצה', verb: 'לקחת את ההגה', art: { kind: 'helm' } }]); o.push(berth ? ['לרדת מהסירה', () => { stepAshore(() => refund()); }, { verb: 'לרדת', art: { kind: 'walk' } }] : ['חזרה למרינה', () => home(), { verb: 'לחזור', art: { kind: 'boat' } }]);
     ask(berth ? 'לאן מפליגים?' : 'לאן עכשיו?', o, () => { S.menuT = 0; });
   }

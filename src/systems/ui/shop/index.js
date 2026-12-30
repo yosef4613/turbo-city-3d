@@ -66,7 +66,7 @@ export function createShopScreen(el, U) {
   // ---------- המסך המלא ----------
   function showFull(question, same) {
     const w = lib.whereIs(api, info.id, info.o); th = lib.themeOf(w, question); const n = L.length;
-    const subj = L.map((q) => lib.subjectOf(q, api)), all = n > 0 && subj.filter(Boolean).length >= n - (n > 5 ? 1 : 0); L.forEach((q, i) => { q.subj = all || subj[i] && subj[i].type !== 'model' ? subj[i] : null; }); const pic = L.some((q) => q.subj);
+    const subj = L.map((q) => lib.subjectOf(q, api, th.key)), all = n > 0 && subj.filter(Boolean).length >= n - (n > 5 ? 1 : 0); L.forEach((q, i) => { q.subj = all || subj[i] && subj[i].type !== 'model' ? subj[i] : null; }); const pic = L.some((q) => q.subj);
     if (!pic && th.layout !== 'board' && th.layout !== 'tower') th = { ...th, from: th.layout, layout: 'talk' }; rows = !pic || th.layout === 'board'; const sz = SIZE[th.layout] || [320, 240];
     groups((q) => {
       const own = q.state != null; q.pic = q.subj ? h('canvas', { class: 'pic', width: sz[0], height: sz[1] }) : null; if (q.pic) q.pic._q = q; const nm = q.name.replace(/^(.+?) · (רמה \d)$/, '$1 · $2');
@@ -76,7 +76,7 @@ export function createShopScreen(el, U) {
     });
     parts(); E.hero = h('canvas', { class: 'hero', width: th.layout === 'catalog' ? 640 : 960, height: th.layout === 'catalog' ? 860 : 660 }); E.heroBox = h('div', { class: 'ps-hero' }, E.hero, h('div', { class: 'shade' })); E.bg = h('canvas', { class: 'ps-bg', width: 480, height: 270 }); E.logo = h('div', { class: 'ps-logo' }); heroK = '';
     const name = question || '', key = (t) => h('span', { class: 'keycap', text: t }), P = h('div', { class: `sh-panel ps L-${th.layout}` + (th.tex ? ' tx-' + th.tex : '') + (th.light ? ' lite' : '') + (th.serif ? ' serif' : '') + (pic ? '' : ' nopic') + (th.from ? ' from-' + th.from : '') + ` n${n < 3 ? 2 : n < 5 ? 4 : n < 7 ? 6 : n < 9 ? 8 : 12}`, on: { wheel: (e) => e.stopPropagation() } });
-    P.style.setProperty('--d', th.c[0]); P.style.setProperty('--a', th.c[1]); P.style.setProperty('--l', th.c[2]); P.style.setProperty('--on', ink(th.c[1])); P.style.setProperty('--ah', readable(th.c[1], th.c[0]));
+    P.style.setProperty('--d', th.c[0]); P.style.setProperty('--a', th.c[1]); P.style.setProperty('--l', th.c[2]); P.style.setProperty('--on', ink(th.c[1])); P.style.setProperty('--ah', th.layout === 'kids' ? '#22304a' : th.light || /^(catalog|clinic)$/.test(th.layout) ? th.c[0] : readable(th.c[1], th.c[0])); // כתב מודגש: כהה על מסך בהיר, בהיר על מסך כהה
     P.append(E.bg, h('div', { class: 'ps-tex' }), h('header', null, E.logo, h('div', { class: 'tt' }, th.sub ? h('small', { text: th.sub }) : null, h('h2', { text: name })), E.cash, exitBtn()),
       h('div', { class: 'sh-body' }, E.list, E.heroBox, h('aside', null, h('div', { class: 'what' }, E.nm, E.say, E.note, E.have), h('div', { class: 'deal' }, h('div', { class: 'sum' }, E.price, E.left), E.buy))),
       h('footer', null, h('span', null, key('▲▼◀▶'), ' לבחור'), h('span', null, key('F'), ' לאשר'), h('span', null, key('E'), ' לצאת'), n > 1 ? h('span', { class: 'dim', text: `או מספר, 1–${Math.min(9, n)}` }) : null, E.msg));

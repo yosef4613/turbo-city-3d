@@ -595,6 +595,7 @@ export default function createRender() {
       for (const o of j.objs) if (o && !o.parent) { api.add(o); added.push(o); }
       camera.position.set(j.pose.x, j.pose.y, j.pose.z); camera.lookAt(j.pose.lx, j.pose.ly, j.pose.lz); camera.fov = j.pose.fov; camera.near = j.pose.near; camera.layers.set(j.layer); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
       renderer.toneMappingExposure = j.layer || !L ? INTERIOR_EXPOSURE : L.exposure; sm.autoUpdate = false; interior = j.layer;
+      if (j.world && sky && sky.mesh) { sky.mesh.position.copy(camera.position); sky.mesh.updateMatrixWorld(true); } // השמיים הולכים עם המצלמה; בפריים הבא הם חוזרים לבד
       if (post) drawPost(dt); else renderer.render(scene, camera);
       ok = !!j.grab();
     } catch (e) { ctx.warn('צילום הפנים: ' + (e && e.message)); } finally {
