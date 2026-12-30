@@ -296,6 +296,13 @@ export default function create() {
     on('player:enter-vehicle', (e) => { if (e && e.type === 'bicycle') return; ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.8 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.55 }); setDriving(true); });
     on('player:exit-vehicle', (e) => { const v = e && V().get(e.vid); if (v && v.type === 'bicycle') { setDriving(false); return; } ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.7 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.5 }); setDriving(false); });
     on('money:changed', (e) => { if (e.reason === 'load' || !e.delta) return; ui(e.delta > 0 ? 'coin' : 'spend', { v: 0.8 }, 4); });
+    // שריפה בעיר (traffic/fire.js): מרדכי אומר משפט ברדיו. מוקלט — במבזק; עוד לא הוקלט — אותו משפט בטקסט הרץ של הרדיו
+    on('scene:event', (e) => {
+      if (!e || e.kind !== 'fire' || (e.state !== 'start' && e.state !== 'out') || !host) return;
+      const cat = 'fire_' + e.state;
+      if (host.pick(cat, (k) => !!(voices && voices.isRecorded(k)))) { news(cat, true); return; }
+      const l = host.pick(cat, null); if (l) ctx.emit('radio:ticker', { text: 'מרדכי: ' + l.text, station, kind: 'news', lineId: l.key });
+    });
     on('mission:started', (e) => { ui('missionStart', { v: 0.8 }, 5); if (voices && e.id) voices.prefetch(String(e.id) + '.'); });
     on('mission:step', (e) => { if (e.index > 0) ui('ding', { v: 0.5 }, 4); });
     on('mission:completed', () => ui('missionPass', { v: 0.9 }, 5));
@@ -598,10 +605,12 @@ export default function create() {
       if (!A || A.ac.state !== 'running' || (!ONE[soundId] && !LOOP[soundId])) return null;
       const pos = Number.isFinite(o.x) && Number.isFinite(o.z) ? { x: o.x, y: Number.isFinite(o.y) ? o.y : 1, z: o.z } : null;
       const v = o.volume != null ? +o.volume : 1, h = 's' + nextHandle++;
-      if (o.loop || !ONE[soundId]) { loops.set(h, { name: soundId, p: { v, on: 1, rate: o.rate }, o: pos ? { pos, ref: 10, max: 140, prio: 3 } : { sub: 'ui', prio: 4 } }); return h; }
+      if (o.loop || !ONE[soundId]) { loops.set(h, { name: soundId, p: { v, on: 1, rate: o.rate }, o: pos ? { pos, ref: o.ref || 10, max: o.max || 140, prio: 3 } : { sub: 'ui', prio: 4 } }); return h; }
       return A.S.play(soundId, { v, rate: o.rate }, pos ? { pos, ref: 10, max: 140, prio: 3 } : { sub: 'ui', prio: 4 }) ? h : null;
     },
     stop(handle) { loops.delete(handle); },
+    /** צליל רציף שזז (הצפירה של הכבאית): הידית מ-play, והמקום החדש */
+    move(handle, x, y, z) { const L = loops.get(handle); if (L && L.o.pos) { L.o.pos.x = x; L.o.pos.y = y; L.o.pos.z = z; } },
     /** מקום שקט: רעשי העיר (רכבים, רוח, ציפורים) יורדים ל-k (0..1) ברכות; 1 — חזרה. לא נוגע בשיחות, בממשק וברדיו */
     quiet(k) { quietK = Math.max(0, Math.min(1, Number.isFinite(+k) ? +k : 1)); if (A && mode === 'play') subLevels(); return quietK; },
     /** מוזיקה כלית של מקום בעולם (מופע המזרקות של מגדל הרקיע, r3-skytower): spec של makeSong (המלחין התזמורתי — בלי שירה),

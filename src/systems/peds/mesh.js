@@ -140,6 +140,7 @@ const HAT_PROF = [
   [[0.074, 1.722], [0.0745, 1.722], [0.075, 1.723], [0.075, 1.724], [0.075, 1.722], [0.064, 1.757], [0.037, 1.777], [0, 1.784]],
   [[0.060, 1.748], [0.0605, 1.748], [0.061, 1.749], [0.061, 1.749], [0.061, 1.747], [0.050, 1.768], [0.029, 1.778], [0, 1.782]],
   [[0.08, 1.70], [0.08, 1.70], [0.0828, 1.70], [0.0828, 1.70], [0.0828, 1.70], [0.075, 1.735], [0.060, 1.752], [0, 1.774]], // בלי כובע (רמה רחוקה)
+  [[0.080, 1.690], [0.128, 1.684], [0.129, 1.690], [0.098, 1.706], [0.098, 1.706], [0.096, 1.775], [0.066, 1.822], [0, 1.838]], // קסדת כבאי (HAT ו-CAP יחד)
 ];
 // ברמה הרחוקה אין שערות מתחת לכיפה — הכיפה עצמה יושבת על ראש הדמות
 function hatGLSL() {
@@ -153,7 +154,7 @@ function hatGLSL() {
       out.push(`vec4(${f(pr[k][0])},${f(pr[k][1])},${f(nn[0])},${f(nn[1])})`);
     }
   }
-  return `const vec4 HATP[56] = vec4[56](${out.join(',')});`;
+  return `const vec4 HATP[64] = vec4[64](${out.join(',')});`;
 }
 const HATF = F.HAT | F.CAP | F.KIPPAH | F.BEANIE | F.FLATCAP;
 // הכובע בגאומטריה: מעגל יחידה (x, z) ו-y = מספר הטבעת; הפרופיל בשיידר
@@ -373,9 +374,9 @@ const VERT_RIG = /* glsl */ `
   } else if (part == ${P.HEAD} || part == ${P.HAT}) {
     if (part == ${P.HAT}) {
       int k = int(position.y + 0.5);
-      int ty = (fl & ${F.HAT}) != 0 ? 0 : (fl & ${F.CAP}) != 0 ? 1 : (fl & ${F.BEANIE}) != 0 ? 2 : (fl & ${F.FLATCAP}) != 0 ? 3 : (fl & ${F.KIPPAH}) == 0 ? 6 : (fl & ${F.LONG}) != 0 || hs > 1.1 ? 4 : 5;
+      int ty = (fl & ${F.HAT | F.CAP}) == ${F.HAT | F.CAP} ? 7 : (fl & ${F.HAT}) != 0 ? 0 : (fl & ${F.CAP}) != 0 ? 1 : (fl & ${F.BEANIE}) != 0 ? 2 : (fl & ${F.FLATCAP}) != 0 ? 3 : (fl & ${F.KIPPAH}) == 0 ? 6 : (fl & ${F.LONG}) != 0 || hs > 1.1 ? 4 : 5;
       bool farHat = need == 0; // ברמה הרחוקה הכיפה מצוירת על כיפת הראש
-      if (farHat && ty > 3) ty = 6;
+      if (farHat && ty > 3 && ty < 7) ty = 6;
       vec4 h = HATP[ty * 8 + k];
       vec2 d = position.xz;
       pp = vec3(d.x * h.x * (hs > 1.12 ? 1.06 : 1.0), h.y, d.y * h.x * 1.2);
@@ -383,6 +384,7 @@ const VERT_RIG = /* glsl */ `
       bool rim = k == 1 || k == 2;
       if (ty == 0) { if (rim) { pp.y += 0.016 * d.x * d.x - 0.006 * d.y * d.y; pp.z -= d.y * 0.016; } if (k == 6) pp.x *= 1.0 - 0.22 * max(0.0, d.y); if (farHat) { if (k == 3) pp.y += 0.016; if (rim) pp.y -= 0.004; } }
       if (rim && (ty == 1 || ty == 3)) { float v = smoothstep(0.55, 0.85, d.y); pp.z += v * (ty == 1 ? 0.078 : 0.05); pp.y -= v * 0.016; pp.x *= 1.0 - 0.12 * v; }
+      if (rim && ty == 7) { float v = smoothstep(0.1, 0.95, -d.y); pp.z -= v * 0.045; pp.y -= v * 0.022; pp.x *= 1.0 - 0.10 * v; }
       if (ty == 3 && k > 3) { pp.z += 0.008; pp.y -= 0.010 * d.y; }
       if (ty == 4 || ty == 5) { pp.y += (position.z > 0.0 ? -0.004 : 0.016) * d.y; pp.z -= 0.014; }
       rest = pp;
@@ -530,7 +532,7 @@ const VERT_RIG = /* glsl */ `
   else if (tile == ${S.SHOE}) A = vec3(fract(seed * 1.7) * 0.35);
   bool farK = false;
   if (tile == ${S.HAT}) {
-    if ((fl & ${F.HAT}) != 0) A = vec3(0.028, 0.028, 0.032);
+    if ((fl & ${F.HAT}) != 0 && (fl & ${F.CAP}) == 0) A = vec3(0.028, 0.028, 0.032);
     else if (need == 0 && (fl & ${HATF}) == 0) { A = (int(iCoat.w + 0.5) & 4) != 0 ? iSkin.rgb : hairC; tile = ${S.HAIR}; B = A; }
     else if (need == 0 && (fl & ${F.KIPPAH}) != 0) { B = hairC; farK = true; }
   }
@@ -716,7 +718,7 @@ vec3 pedPaint() {
   } else if (tile == ${S.SKIN} || tile == ${S.NECK}) {
     pedRough = 0.7;
   } else if (tile == ${S.HAT}) {
-    if ((fl & ${F.HAT}) != 0) {
+    if ((fl & ${F.HAT}) != 0 && (fl & ${F.CAP}) == 0) {
       pedRough = 0.72;
       float rb = IN(p.y - 1.702) * IN(1.726 - p.y) * step(length(p.xz * vec2(1.0, 0.833)), 0.0895);
       c = mix(c, vec3(0.006), rb);

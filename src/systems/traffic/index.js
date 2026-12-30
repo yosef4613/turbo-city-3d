@@ -176,7 +176,7 @@ export default function create() {
     a.ovWait = 0; a.ovCreep = false; a.revT = 0; a.pushT = 0; a.revSteer = 0;
     a.bus = opts.bus || null; a.yieldT = 0; a.shakenT = 0; a.hornT = 0; a.lostT = 0; a.overtake = null; a.pseudo = false;
     a.holdT = 0; a.age = 0; a.counted20 = false; a.counted30 = false; a.dead = false; a.prevDist = 0;
-    a.udt = 0; a.tick = false; a.tierK = 1; a.ovRef = 'ov' + a.id; a.far = false;
+    a.udt = 0; a.tick = false; a.tierK = 1; a.ovRef = 'ov' + a.id; a.far = false; a.halt = null; // halt — {group, s}: איפה לעצור ולהישאר (כבאית, traffic/fire.js)
     // כל השדות כבר כאן ובאותו סדר (גם אלה שנכתבים רק לפעמים) — צורה אחת לכל הסוכנים: גישה מונומורפית ובלי קופסאות למספרים
     a.fleet = false; // r4-gfx-inside2: הצי של טורבו (הסוכנים ממוחזרים)
     a.co = null; // r5-econ: מונית של חברת המוניות — הדגם המקורי
@@ -203,7 +203,7 @@ export default function create() {
     byVid.delete(a.vid);
     if (a.bus && transit) transit.onDrop(a);
     if (despawn) { V().despawn(a.vid); stats.despawned++; }
-    a.path.length = 0; a.holds.length = 0; a.bus = null; a.route = null; a.goal = null;
+    a.path.length = 0; a.holds.length = 0; a.bus = null; a.route = null; a.goal = null; a.halt = null;
     pool.push(a);
   }
 
@@ -491,7 +491,7 @@ export default function create() {
     let n = 0;
     for (let li = 0; li < list.length; li++) {
       const g = list[li];
-      if (byVid.has(g.id) || g.id === focus.vid) continue;
+      if (byVid.has(g.id) || g.id === focus.vid || (fire && fire.zone.on && fire.zone.vids.includes(g.id))) continue;
       const d2 = (g.x - focus.x) ** 2 + (g.z - focus.z) ** 2;
       if (d2 > 220 * 220) continue;
       const sp = specOf(g.type) || FALLBACK_DIMS;
@@ -544,6 +544,7 @@ export default function create() {
       }
     }
     addZebras();
+    if (fire && fire.zone.on) { const Z = fire.zone; pushPseudo('fire', Z.lane, Z.s, Z.lat, Z.len, Z.w, 0, 0); }
     // vehicles.list מקצה רשומה לכל רכב — פעם אחת בכל 6 צעדים לשתי הבחירות (היו שתי קריאות)
     if (stepNo % 6 === 1) {
       const Vl = V();
@@ -1092,6 +1093,7 @@ export default function create() {
     density: () => density,
     /** הקלה זמנית בפקק (ch1_road.js): פחות תנועה סביב השחקן. לא נשמר בשמירה. 1 = רגיל */
     ease(k = 1) { easeK = Math.max(0.2, Math.min(1, k)); },
+    fire: () => fire, // השריפה בעיר (fire.js): state(), start(x, z, r0, r1), stat() — לבדיקות
     setDensity(d) { if (Number.isFinite(d)) density = Math.max(0, Math.min(2, d)); },
     signal(nodeId, heading) {
       if (!net) return 'green';
@@ -1234,25 +1236,15 @@ export default function create() {
       await breathe();
       fire = createFire({
         ctx, root, rng: ctx.rng('fire'), now: () => simT,
-        api: {
-          spawnFireTruck(x, z, goal) {
-            const hit = nearestLane(x, z, null, 120, ['road']);
-            if (!hit || !hit.lane.spawnable) return null;
-            const a = spawnAt(hit.lane, Math.max(5, Math.min(hit.lane.L - 8, hit.s)), { type: 'firetruck', owner: 'fire', behavior: 'follow', color: 0xc41e1e });
-            if (!a) return null;
-            a.goal = { x: goal.x, z: goal.z };
-            a.ignoreSig = true;
-            a.p.vf = 1.25;
-            drv.rebuildPath(a);
-            V().setSiren(a.vid, true);
-            return a.vid;
-          },
-          endFireTruck(vid) {
-            const a = byVid.get(vid);
-            V().setSiren(vid, false);
-            if (!a) return;
-            a.owner = 'traffic'; a.behavior = 'cruise'; a.goal = null; a.ignoreSig = false; a.p.vf = 1;
-          },
+        T: {
+          net, world, V, focus, nearestLane, spawnAt, visible, deckLift, dropAgent, agents,
+          rebuild: (a) => drv.rebuildPath(a), agent: (vid) => byVid.get(vid) || null,
+          clearAt: (ln, s, len) => clearAt(ln, s, len),
+          clearNear: (x, z, r) => { for (let i = agents.length - 1; i >= 0; i--) { const a = agents[i]; if (a.owner === 'traffic' && (a.x - x) ** 2 + (a.z - z) ** 2 < r * r) dropAgent(a, true); } },
+          // רכב שעמד במקום (הכבאית בזמן הכיבוי) חוזר לנסוע בתנועה
+          adopt(vid, lane, s) { const g = V().get(vid); if (!g || g.driver !== 'ai') return null; const a = newAgent(vid, g.type, specOf(g.type) || FALLBACK_DIMS, lane, s, { aggressive: false }); a.x = g.x; a.z = g.z; a.h = g.heading; return a; },
+          // הרחוב שבו עומדת הכבאית: נהגים מעדיפים לא לפנות אליו, ורכבים חדשים לא מופיעים בו
+          blockGroup(g, on) { for (const id of net.groups.get(g) || []) { const ln = net.lanes[id]; if (on) { if (ln.blocked) continue; ln.blocked = true; ln.fireHeld = true; } else if (ln.fireHeld) { ln.blocked = false; ln.fireHeld = false; } } },
         },
       });
       // כלי בדיקה בלבד (?test=traffic): לא חלק מה-api — לבדיקות ההתנהגות (tests/traffic/behave.mjs)
@@ -1331,9 +1323,10 @@ export default function create() {
       if (transit) transit.frame(alpha, real, focus);
       if (farCars) farCars.end();
     },
-    save: () => ({ density, t: r3(simT) }),
+    save: () => ({ density, t: r3(simT), fire: fire ? fire.save() : null }),
     load(s) {
       easeK = 1;
+      if (fire) fire.load(s && s.fire);
       if (!s) return;
       if (Number.isFinite(s.density)) density = Math.max(0, Math.min(2, s.density));
       if (Number.isFinite(s.t)) simT = s.t;

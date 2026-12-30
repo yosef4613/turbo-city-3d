@@ -168,6 +168,7 @@ export function createPedSim(ctx) {
   let graph = null, pn = null;
   let meshes = null;
   let walkers0 = NONE; // setWalkers: מי שהולך עם כלב (systems/animals) — אותם אובייקטים, מתעדכנים שם
+  const crowds = new Map(); // setCrowd: קבוצות של מערכות אחרות (הכבאים והצופים של traffic/fire.js) — אותם אובייקטים, מתעדכנים שם
   let guests = []; // setGuests: [{x, y, z, yaw, look (makeLook), ph, amp}]
   let group = null;
   const agents = [];
@@ -1065,6 +1066,11 @@ export function createPedSim(ctx) {
         if (!a.on || d > q.farD || (!noCull && d >= 4 && !((dx * ci.dx + dz * ci.dz) / (d * ci.h) > ci.lim))) continue;
         a._d = d; vis.push(a);
       }
+      for (const L of crowds.values()) for (let i = 0; i < L.length; i++) {
+        const a = L[i], dx = a.x - ci.x, dz = a.z - ci.z, d = hyp(dx, dz);
+        if (!a.on || d > q.farD || (!noCull && d >= 4 && !((dx * ci.dx + dz * ci.dz) / (d * ci.h) > ci.lim))) continue;
+        a._d = d; vis.push(a);
+      }
       vis.sort(byD);
       for (let i = 0; i < vis.length; i++) {
         const a = vis[i];
@@ -1129,6 +1135,8 @@ export function createPedSim(ctx) {
     setGuests(l) { guests = (l || []).map((a, i) => ({ ...a, st: ST.WALK, ph: i * 1.7, amp: 0, headYaw: 0, _d: 0 })); return true; },
     /** מטיילים שמישהו אחר מזיז (הבעלים של הכלבים): [{ on, x, y, z, yaw, look, ph, amp, headYaw }] — נשמר אותו מערך */
     setWalkers(l) { walkers0 = l || NONE; for (const a of walkers0) { a.st = ST.WALK; a._d = 0; } return true; },
+    /** קבוצת אנשים של מערכת אחרת: [{ on, x, y, z, yaw, look, ph, amp, pose, headYaw }] — נשמר אותו מערך; null — מסירים */
+    setCrowd(id, l) { if (l) crowds.set(id, l); else crowds.delete(id); return true; },
     setEnabled(v) { enabled = !!v; if (!enabled) { while (agents.length) removeAgent(agents.length - 1); if (meshes) { meshes.near.count = 0; meshes.far.count = 0; } } return enabled; },
     // בדיקות: האם הולך הרגל על משטח כביש (לא על מדרכה)
     audit() {

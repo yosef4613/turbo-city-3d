@@ -3,7 +3,7 @@
 //   שורה: { d: יום, t: 'HH:MM', k: סוג, h: כותרת, s: שורה אחת, x?: מפתח — שורה חדשה באותו מפתח מחליפה את הישנה (מזג אוויר, אותה אונייה) }
 //   news.due(can) — המבזק הגדול שמחכה, כשמותר להציג (ui/index.js שואל 10 פעמים בשנייה, ורק כשיש מבזק מחכה)
 const MAX = 30, WAIT = 150000; // מבזק שלא הייתה לו הזדמנות 2.5 דקות — נשאר ברשימה בלבד
-export const KINDS = { story: ['הסיפור', 'missions'], race: ['מירוצים', 'flag'], fish: ['דיג', 'fish'], biz: ['עסקים', 'shop'], port: ['הנמל', 'anchor'], weather: ['מזג האוויר', 'eye'], police: ['משטרה', 'badge'], home: ['הבית', 'home'] };
+export const KINDS = { story: ['הסיפור', 'missions'], race: ['מירוצים', 'flag'], fish: ['דיג', 'fish'], biz: ['עסקים', 'shop'], port: ['הנמל', 'anchor'], weather: ['מזג האוויר', 'eye'], police: ['משטרה', 'badge'], fire: ['כבאות', 'fire'], home: ['הבית', 'home'] };
 const nis = (n) => '₪' + new Intl.NumberFormat('he-IL').format(Math.round(n || 0));
 /** 83.4 → "1:23.4" */
 export const lap = (s) => { const n = Math.round(s * 10) / 10, m = Math.floor(n / 60); return `\u200e${m}:${(n - m * 60).toFixed(1).padStart(4, '0')}`; };
@@ -53,6 +53,14 @@ export function createNews({ api, on, clock, names, changed }) {
   on('weather:changed', (e) => { const k = e && e.kind, w = WEATHER[k]; if (!w || (k === 'clear' && !/rain|storm/.test(e.prev || ''))) return; add('weather', w[0], w[1], { x: 'weather', big: k === 'storm' }); });
   on('police:escaped', (e) => { if (!e || (e.prev || 0) >= 2) add('police', 'המרדף נגמר בלי מעצר', 'המשטרה איבדה את הרכב. הכבישים פתוחים'); });
   on('police:busted', (e) => { add('police', 'נהג נעצר אחרי מרדף', e && e.fine ? `הקנס: ${nis(e.fine)}` : ''); });
+  // שריפה (traffic/fire.js): שלוש ידיעות — פרצה, הכבאים בפעולה, כובתה ומה הייתה הסיבה
+  on('scene:event', (e) => {
+    if (!e || e.kind !== 'fire') return;
+    const at = e.street ? (/^(רחוב|סמטת|סמטה|שדרת|שדרות|דרך|כביש|כיכר|טיילת)/.test(e.street) ? 'ב' + e.street : `ב"${e.street}"`) : 'בעיר', area = e.area ? ` · ${e.area}` : '';
+    if (e.state === 'start') add('fire', `פרצה שריפה ${at}`, `הכבאית כבר בדרך. נא לפנות לה את הנתיב${area}`, { big: true });
+    else if (e.state === 'fighting') add('fire', `הכבאים בפעולה ${at}`, `צוות הכיבוי מתח צינור ומכבה. אין נפגעים${area}`);
+    else if (e.state === 'out') add('fire', `השריפה ${at} כובתה`, `הסיבה: ${e.cause}${e.helped ? '. יוסף מצוות טורבו עזר לכבאים לחבר את הברז' : '. אין נפגעים'}`, { big: true });
+  });
   on('ui:newgame', () => { S.rows = []; S.best = {}; S.unread = 0; S.big = null; changed(); });
 
   return {

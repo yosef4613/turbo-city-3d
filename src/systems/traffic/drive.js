@@ -387,6 +387,7 @@ export function createDriver(env) {
   }
   // בכיכר: לאן יוצאים (קבוצת היציאה)
   function chooseRingExit(a, R, fromGroup) {
+    if (a.halt && a.halt.D) { let g = null, bd = Infinity; for (const p of R.ports) if (p.type === 'X' && p.conn != null) { const T = L[L[p.conn].to], d = a.halt.D[T.id]; if (d < bd) { bd = d; g = T.group; } } if (g != null) return g; }
     optN = 0;
     for (let pi = 0; pi < R.ports.length; pi++) {
       const p = R.ports[pi];
@@ -406,6 +407,17 @@ export function createDriver(env) {
     }
     return pickWeighted();
   }
+  function haltTurn(a, ln) {
+    const D = a.halt.D; let best = null, bd = Infinity, exit = null;
+    for (let i = 0; i < ln.next.length; i++) {
+      const c = L[ln.next[i]]; if (c.kind !== 'conn' || c.busOnly) continue;
+      if (c.entryRing >= 0) { const P = net.rings[c.entryRing].ports; for (let k = 0; k < P.length; k++) { const q = P[k]; if (q.type !== 'X' || q.conn == null) continue; const T = L[L[q.conn].to], d = 60 + D[T.id]; if (d < bd && T.group !== (ln.group ^ 1)) { bd = d; best = c; exit = T.group; } } } else {
+        const d = c.L + D[c.to] + (c.minR != null && c.minR < a.wb / 0.55 + 1 ? 140 : 0) + (c.blocked ? 900 : 0); if (d < bd) { bd = d; best = c; exit = null; }
+      }
+    }
+    if (exit != null) { a.ringFor = best.entryRing; a.ringLaps = 0; a.ringExitG = exit; }
+    return best;
+  }
   function successor(a, ln, depth) {
     if (ln.kind === 'conn') return L[ln.to];
     if (ln.kind === 'ring') {
@@ -416,6 +428,8 @@ export function createDriver(env) {
       if (P.type === 'X' && P.conn != null && a.ringExitG != null && L[L[P.conn].to].group === a.ringExitG) return L[P.conn];
       return cont;
     }
+    // הכבאית (halt.D — המרחק מכל נתיב עד השריפה, fire_spot.js): הפנייה שמהנתיב הזה מגיעה הכי מהר
+    if (a.halt && a.halt.D) { const c = haltTurn(a, ln); if (c) return c; }
     // כביש
     let want;
     if (ln.group === a.lane.group) {
@@ -879,6 +893,13 @@ export function createDriver(env) {
     if (a.reason !== 'junction' && a.reason !== 'signal' && a.reason !== 'space' && a.reason !== 'yield') a.waitT = 0;
     // אוטובוס: עוצר בתחנה
     if (a.bus) { const ba = env.hooks.busAcc(a, v, v0, p); if (ba < acc) { acc = ba; a.reason = 'dwell'; a.blockAgent = null; } }
+    // עוצר במקום קבוע ונשאר שם (halt: הכבאית והניידת ליד השריפה)
+    if (a.halt) {
+      let d = 1e9;
+      if (ln.group === a.halt.group && ln.kind === 'road') d = a.halt.s - a.s;
+      else { let b = ln.L - a.s; for (let i = 0; i < a.path.length; i++) { const q = a.path[i]; if (q.group === a.halt.group && q.kind === 'road') { d = b + a.halt.s; break; } b += q.L; } }
+      if (d < horizon + 12) { const ha = d < 0.3 ? -4 : idm(v, v0, d + p.s0 - 0.2, v, p); if (ha < acc) { acc = ha; a.reason = 'dwell'; a.blockAgent = null; } }
+    }
     if (a.behavior === 'follow' && a.goal) { const gdx = a.goal.x - a.x, gdz = a.goal.z - a.z, dg = Math.sqrt(gdx * gdx + gdz * gdz); if (dg < 40) { const ff = idm(v, v0, Math.max(0.1, dg - 14), v, p); if (ff < acc) acc = ff; } }
     if (a.shakenT > 0) acc = Math.min(acc, -4);
     a.acc = acc;
@@ -975,6 +996,7 @@ export function createDriver(env) {
     nbScan(ln.ghosts, s, a);
   }
   function preferred(ln, a) {
+    if (a.halt && a.halt.D) { const D = a.halt.D, me = D[ln.id]; return !(ln.left >= 0 && D[ln.left] < me - 12) && !(ln.right >= 0 && D[ln.right] < me - 12); }
     if (a.want == null) return true;
     for (let i = 0; i < ln.next.length; i++) {
       const c = L[ln.next[i]];
