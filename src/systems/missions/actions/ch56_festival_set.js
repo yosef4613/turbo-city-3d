@@ -297,7 +297,7 @@ function make(E) {
     // דמות אחת בכל כמה צעדים (בניית דמות — כ-20 מ"ש)
     castUp() {
       if (f.cast || (f.castT = (f.castT || 0) + 1) % 8) return;
-      const Q = [['mordechai', SPOTS.host], ['zeev', { ...SPOTS.zeev, y: Y }], ['shmuel', { ...SPOTS.shmuel, y: Y }], ['yoni', { ...SPOTS.yoni, y: Y }], ['mayor', SQ.p(4.6, 1.8, SQ.H)], ['menashe', { ...SPOTS.bench, y: Y }, 'sit']].find((q) => !f.npcs.has(q[0]));
+      const Q = [['mordechai', SPOTS.host], ['zeev', { ...SPOTS.zeev, y: Y }], ['shmuel', { ...SPOTS.shmuel, y: Y }], ['yoni', { ...SPOTS.yoni, y: Y }], ['mayor', SQ.p(4.6, 1.8, SQ.H)], ['menashe', { ...SPOTS.bench, y: Y }, 'sit']].find((q) => !f.npcs.has(q[0]) && (!f.weekly || q[0] === 'mordechai')); // בהופעה השבועית — רק המנצח: שאר הצוות עסוק בעיר
       if (Q) f.npc(...Q); else f.cast = true;
     },
     castDown() { f.cast = false; const N = E.api('npc'); for (const id of f.npcs) { try { N.despawn(id); } catch { /* */ } } f.npcs.clear(); },

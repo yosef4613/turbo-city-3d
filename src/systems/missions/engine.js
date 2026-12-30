@@ -626,7 +626,7 @@ export function createEngine(ctx, story, acts) {
     actionDown: () => !!(ctx.input && ctx.input.down && ctx.input.down('action')), // החזקת מקש הפעולה (התקנה)
     axis: (a) => (ctx.input && ctx.input.axis ? ctx.input.axis(a) : 0), // ההגה של השחקן (במות: רכב שמאט במים)
     nf: (n) => nfmt.format(n),
-    tod: () => ctx.clock.tod, clock: () => ctx.clock.t, quality: () => ctx.settings.get('quality'),
+    tod: () => ctx.clock.tod, day: () => ctx.clock.day, clock: () => ctx.clock.t, quality: () => ctx.settings.get('quality'),
     setFlag: (name, v) => setFlag(name, v), flag: (name) => flags[name],
     kit: KIT, // עזרי הפעולות לקובצי הפרקים (actions/ch*.js)
   };

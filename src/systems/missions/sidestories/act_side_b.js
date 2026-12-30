@@ -85,6 +85,7 @@ const ss_room = {
 
 // ---------- האוטובוס ----------
 const BUS = 'bus5';
+let SIGN = null; // [יעד, מספר] על שלטי האוטובוס — סיפור אחר עם אותו אוטובוס (rehearsal)
 const BOX = new THREE.BoxGeometry(1, 1, 1), DARK = new THREE.MeshStandardMaterial({ color: 0x14181d, roughness: 0.9 }), GLASS = new THREE.MeshStandardMaterial({ color: 0x35506b, roughness: 0.25, metalness: 0.3 });
 // הדלתות של האוטובוס (לרכב עצמו אין כנפיים נפרדות): פתח חשוך ושתי כנפיים שמחליקות החוצה, על דופן ימין
 const DOORS = new Map(); // vid → { g, wings, k, want }
@@ -98,7 +99,7 @@ function doorsOf(E, vid, want) {
       for (const sd of [-1, 1]) { const w = new THREE.Mesh(BOX, GLASS); w.scale.set(0.03, 1.95, 0.6); w.position.set(1.31, 1.42, z + sd * 0.31); w.userData = { z, sd }; q.wings.push(w); q.g.add(w); }
     }
     o.add(q.g); DOORS.set(vid, q);
-    for (const [w, h, x, y, z, ry, big] of [[1.9, 0.46, 0, 2.72, -6.03, Math.PI, 1], [2.6, 0.5, 1.3, 2.62, -2.2, Math.PI / 2, 0], [2.6, 0.5, -1.3, 2.62, -2.2, -Math.PI / 2, 0], [1.1, 0.5, 0, 2.6, 6.03, 0, 1]]) { const t = plane(w, h, canvasTex(512, Math.round((512 * h) / w), (g, W, H) => { g.fillStyle = '#14181d'; g.fillRect(0, 0, W, H); text(g, '5', W * 0.86, H * 0.54, H * 0.82, '#ffc928', 900, 'ltr'); text(g, 'מול הים', W * 0.4, H * 0.54, H * (big ? 0.5 : 0.56), '#ffc928', 800); }), { ds: true, e: 0.5 }); t.position.set(x, y, z); t.rotation.y = ry; o.add(t); }
+    for (const [w, h, x, y, z, ry, big] of [[1.9, 0.46, 0, 2.72, -6.03, Math.PI, 1], [2.6, 0.5, 1.3, 2.62, -2.2, Math.PI / 2, 0], [2.6, 0.5, -1.3, 2.62, -2.2, -Math.PI / 2, 0], [1.1, 0.5, 0, 2.6, 6.03, 0, 1]]) { const t = plane(w, h, canvasTex(512, Math.round((512 * h) / w), (g, W, H) => { g.fillStyle = '#14181d'; g.fillRect(0, 0, W, H); text(g, (SIGN || [])[1] || '5', W * 0.86, H * 0.54, H * 0.82, '#ffc928', 900, 'ltr'); text(g, (SIGN || [])[0] || 'מול הים', W * 0.4, H * 0.54, H * (big ? 0.5 : 0.56), '#ffc928', 800); }), { ds: true, e: 0.5 }); t.position.set(x, y, z); t.rotation.y = ry; o.add(t); }
     q.fx = { frame(dt) { if (!q.g.parent || !E.vehicle(vid)) { removeFx(q.fx); DOORS.delete(vid); return; } q.k += clamp(q.want - q.k, -dt * 1.3, dt * 1.3); q.g.visible = q.k > 0.01; for (const w of q.wings) { w.position.z = w.userData.z + w.userData.sd * (0.31 + 0.56 * q.k); w.position.x = 1.31 + 0.07 * Math.min(1, q.k * 4); } } };
     addFx(q.fx);
   }
@@ -228,9 +229,9 @@ const ss_people = {
 // ---------- יוסף נוהג בקו 5 ----------
 const ss_busride = {
   enter(M, s, st, E) {
-    Object.defineProperty(st, 'req', { configurable: true, enumerable: false, get() { const b = st.in ? null : E.vehicle(st.vid), p = E.pos(); return b && p.vid !== st.vid ? { foot: true, target: { x: b.x, z: b.z, radius: 7, label: 'קו 5' } } : null; } });
+    Object.defineProperty(st, 'req', { configurable: true, enumerable: false, get() { const b = st.in ? null : E.vehicle(st.vid), p = E.pos(); return b && p.vid !== st.vid ? { foot: true, target: { x: b.x, z: b.z, radius: 7, label: s.label || 'קו 5' } } : null; } });
     st.said = {}; st.to = E.place(s.at, 'road');
-    const p = E.pos(), b = E.roleVehicle(M, BUS);
+    const p = E.pos(), b = E.roleVehicle(M, BUS); SIGN = s.sign || null;
     if (!b) busAt(M, E, E.shoulder(E.place(s.from || s.at, 'road'), 0));
     st.vid = M.vehicles[BUS];
     const v = E.vehicle(st.vid) || p; st.d0 = Math.max(60, D(v, st.to));
@@ -257,7 +258,7 @@ const ss_busride = {
   interact(M, s, st, E) { const p = E.pos(), b = E.vehicle(st.vid); if (p.vid || !b || D(p, b) > 8.5) return false; api(E, 'player').enter(st.vid); doorsOf(E, st.vid, 0); E.stepChanged(M); return true; },
   event(M, s, st, E, type, e) { if (type === 'vehicle:collision' && e.vid === st.vid && (e.impulse || 4) > 3 && !st.hit) { st.hit = true; if (s.onDamage) E.say(M, talkOf(E, s.onDamage)); } },
   exit(M, s, st, E) { standUp(E, s.riders || []); },
-  target(M, s, st, E) { const v = E.vehicle(st.vid); return st.in ? { ...st.to, radius: s.radius || 16 } : v ? { x: v.x, z: v.z, radius: 7, label: 'קו 5' } : null; },
+  target(M, s, st, E) { const v = E.vehicle(st.vid); return st.in ? { ...st.to, radius: s.radius || 16 } : v ? { x: v.x, z: v.z, radius: 7, label: s.label || 'קו 5' } : null; },
   objective: (M, s, st) => (st.in ? s.objective : 'F — עלה לאוטובוס'),
 };
 

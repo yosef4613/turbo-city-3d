@@ -118,7 +118,7 @@ export function ambientTick(E, dt, info) {
 // מה שנשמר מהתפאורה (הפסטיבל אחרי m30): הקוד נטען בעצלות, ולכן הנתונים מחכים לו
 let ambPend = null;
 export const ambientSave = () => { try { return ambPend || (MOD && MOD.ambientSave ? MOD.ambientSave() : null); } catch { return null; } };
-export const ambientLoad = (q) => { ambPend = q && typeof q === 'object' ? q : null; };
+export const ambientLoad = (q) => { ambPend = q && typeof q === 'object' ? q : {}; }; // שמירה בלי תפאורה — מאפסים (בלי זה נשאר מצב ההופעה השבועית של משחק אחר)
 export const festInfo = () => { try { return MOD && MOD.festInfo ? MOD.festInfo() : null; } catch { return null; } };
 export function sceneryReset() { try { if (MOD && MOD.sceneryReset) MOD.sceneryReset(); } catch { /* */ } }
 export function ambientReset() { try { if (MOD && MOD.ambientReset) MOD.ambientReset(); } catch { /* */ } }
