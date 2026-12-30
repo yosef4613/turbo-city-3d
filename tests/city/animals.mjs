@@ -88,4 +88,8 @@ const car = await ev(() => {
 ok('שום חיה לא נפגעת מהרכב', car.hits === 0 && car.fled + car.leaps >= 4, JSON.stringify(car));
 }
 ok('בלי שגיאות', errors.length === 0 && (await ev(() => Object.keys(H.T.errors()).length)) === 0, errors.slice(0, 3).join(' | '));
+if (part !== '1') { // העיר בגרסת הגיבוי: המשחק ממשיך בלי חיות, ובלי שהמערכת קורסת
+  const p2 = await browser.newPage({ viewport: { width: 400, height: 260 } }); await p2.goto(server.url + '?test&rq=low&fallback=city'); await p2.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 200000 });
+  const f = await p2.evaluate(() => { const T = window.__TC3D; T.engine.loop.step(200, false); return { st: T.statuses().animals, err: T.errors().animals || null, n: T.api('animals').count() }; }); ok('העיר בגיבוי: בלי חיות ובלי קריסה', f.st === 'ok' && !f.err && f.n === 0, JSON.stringify(f));
+}
 await browser.close(); console.log(bad ? `נכשלו ${bad}` : 'הכול עבר'); process.exit(bad ? 1 : 0);

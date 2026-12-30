@@ -12,7 +12,7 @@ import { hash } from './kit.js';
 import { makeLook } from '../peds/sim.js';
 import { PED_CROWDS } from '../../shared/ped_crowds.js';
 
-const TAU = Math.PI * 2, hyp = Math.hypot, cl = (v, a, b) => (v < a ? a : v > b ? b : v);
+const TAU = Math.PI * 2, hyp = (a, b) => Math.sqrt(a * a + b * b), cl = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const MAX_DRAWS = 6;
 // כמה מכל מין בעולם, ועד איזה מרחק מציירים
 const Q = {
@@ -54,9 +54,11 @@ export function createAnimals(ctx) {
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _f = new THREE.Vector3();
   const cone = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, lim: 0 };
 
+  // עיר, עולם או ציור בגרסת הגיבוי: אין להם את מה שהחיות צריכות (גובה מדרכה, דלתות) — בלי חיות, ובלי שגיאה
+  const alive = () => ctx.status('city') === 'ok' && ctx.status('world') === 'ok' && ctx.status('render') === 'ok';
   const spots = { n: 0, a: new Float32Array(24 * 4) }, SPOT = { pigeon: 0.19, gull: 0.24, songbird: 0.1, cat: 0.34, dog: 0.55 };
   function init() {
-    const w = api('world').data(); if (!w || !w.areas) return false;
+    if (!alive()) return false; const w = api('world').data(); if (!w || !w.areas) return false;
     S = createSites(ctx); mat = sharedMaterial(); group = new THREE.Group(); group.name = 'animals';
     const make = { pigeon, gull, songbird, cat, dog, dolphin, butterfly, bird: farBird };
     for (const k of KINDS) { const g = make[k](); tris[k] = g.userData.tris; mesh[k] = animalMesh(g, mat, MAXN[k], 'animals-' + k); mesh[k].userData.at = ATTRS.map((a) => g.attributes[a]); group.add(mesh[k]); }
@@ -100,7 +102,11 @@ export function createAnimals(ctx) {
   // ---------- יצירה והסרה ----------
   const count = (k) => { let n = 0; for (let i = 0; i < agents.length; i++) if (agents[i].kind === k) n++; return n; };
   function add(kind, x, y, z, g, st) {
-    const f = rnd(), a = { id: nextId++, kind, x, y, z, px: x, py: y, pz: z, yaw: rnd() * TAU, pyaw: 0, vx: 0, vy: 0, vz: 0, pitch: 0, roll: 0, st, t: rnd() * 3, ph: f * 60, amp: 0, mix: 0, hp: 0, hy: 0, ex: 0, tail: 0, f, g, tx: x, tz: z, ty: y, look: 0, act: 0, gone: false, ledge: false, perch: false, wing: 0, dir: rnd() < 0.5 ? 1 : -1, size: 0.94 + 0.14 * f, owner: null, vis: false };
+    // השדות העשרוניים מתחילים ב-0.5 ומתאפסים מיד: כך הדפדפן שומר אותם כמספרים עשרוניים במקום, בלי הקצאה בכל כתיבה
+    const f = rnd(), h = 0.5, a = { id: nextId++, kind, st, g, look: 0, act: 0, run: 0, next: 0, dir: rnd() < 0.5 ? 1 : -1, gone: false, ledge: false, perch: false, vis: false, said: false, home: false, owner: null, goal: null,
+      f: h, x: h, y: h, z: h, px: h, py: h, pz: h, yaw: h, pyaw: h, vx: h, vy: h, vz: h, pitch: h, roll: h, t: h, ph: h, amp: h, mix: h, hp: h, hy: h, ex: h, tail: h, tx: h, ty: h, tz: h, wing: h, size: h, hop: h, look2: h, lt: h, sx: h, sy: h, sz: h, up: h, hx: h, hz: h };
+    for (const k in a) if (a[k] === h) a[k] = 0;
+    a.f = f; a.x = a.px = a.tx = x; a.y = a.py = a.ty = y; a.z = a.pz = a.tz = z; a.yaw = rnd() * TAU; a.t = rnd() * 3; a.ph = f * 60; a.size = 0.94 + 0.14 * f;
     const L = LOOK[kind]; if (L) a.look = Math.floor(rnd() * L.length); a.pyaw = a.yaw;
     agents.push(a); stat.spawned++; return a;
   }
@@ -254,7 +260,7 @@ export function createAnimals(ctx) {
   // הגנה אחרונה: רכב כבר כאן — קפיצה גבוהה הצידה, מעל המסלול שלו
   function guard(a) {
     for (let i = 0; i < cars.length; i++) {
-      const c = cars[i], dx = a.x - c.x, dz = a.z - c.z, v = hyp(c.vx, c.vz), d = hyp(dx, dz); if (v < 0.8 || d > 4 + v * 0.42 || Math.abs(c.y - a.y) > 3) continue;
+      const c = cars[i], dx = a.x - c.x, dz = a.z - c.z; if (dx > 26 || dx < -26 || dz > 26 || dz < -26) continue; const v = hyp(c.vx, c.vz), d = hyp(dx, dz); if (v < 0.8 || d > 4 + v * 0.42 || Math.abs(c.y - a.y) > 3) continue;
       const along = (dx * c.vx + dz * c.vz) / v, side = (dx * -c.vz + dz * c.vx) / v; if (along < -2.5 || Math.abs(side) > 1.9) continue;
       const s = side < 0 ? -1 : 1, nx = (-c.vz / v) * s, nz = (c.vx / v) * s, o = 4.6 - Math.abs(side); let x = a.x + nx * o, z = a.z + nz * o; if (S.inBuilding(x, z, 0.3)) { x = a.x + nx * 0.6 - (c.vx / v) * 3; z = a.z + nz * 0.6 - (c.vz / v) * 3; }
       T.x = c.x; T.z = c.z; T.car = true; leap(a, x, S.ground(x, z), z, 3.6, 1.15); a.next = RUN; stat.leaps++; return true;
@@ -303,10 +309,10 @@ export function createAnimals(ctx) {
     if (a.owner) return;
     a.t -= dt; if (guard(a)) return;
     const d = hyp(me.x - a.x, me.z - a.z), near = me.foot && d < 7;
-    if ((tick + a.id) % 2 === 0 && a.st !== RUN && threat(a.x, a.y, a.z, 0) && T.car) { const e = escape(a, 7) || escape(a, 4); stat.fled++; if (e) { a.hx ??= a.x; a.hz ??= a.z; a.st = RUN; a.tx = e[0]; a.tz = e[1]; a.t = 4; } }
+    if ((tick + a.id) % 2 === 0 && a.st !== RUN && threat(a.x, a.y, a.z, 0) && T.car) { const e = escape(a, 7) || escape(a, 4); stat.fled++; if (e) { if (!a.home) { a.home = true; a.hx = a.x; a.hz = a.z; } a.st = RUN; a.tx = e[0]; a.tz = e[1]; a.t = 4; } }
     if (a.st === RUN || a.st === WALK) {
       const run = a.st === RUN, dx = a.tx - a.x, dz = a.tz - a.z, q = hyp(dx, dz), sp = run ? 6.5 : 1.2; a.mix *= 0.85;
-      if (q < 0.2 || a.t <= 0) { if (run && a.hx !== undefined) { a.st = WALK; a.tx = a.hx; a.tz = a.hz; a.t = 14; if (threat(a.hx, a.y, a.hz, 0)) { a.tx = a.x; a.tz = a.z; a.t = 2; a.st = RUN; } } else { a.st = SIT; a.t = 5; } return; }
+      if (q < 0.2 || a.t <= 0) { if (run && a.home) { a.st = WALK; a.tx = a.hx; a.tz = a.hz; a.t = 14; if (threat(a.hx, a.y, a.hz, 0)) { a.tx = a.x; a.tz = a.z; a.t = 2; a.st = RUN; } } else { a.st = SIT; a.t = 5; } return; }
       turn(a, Math.atan2(dx, dz), dt * 9); a.x += (dx / q) * sp * dt; a.z += (dz / q) * sp * dt; if (tick % 4 === 0) a.ty = S.ground(a.x, a.z); a.y += (a.ty - a.y) * 0.3; a.ph += dt * (run ? 17 : 9); a.amp += ((run ? 0.24 : 0.11) - a.amp) * 0.2; a.tail = 0.05; a.hy *= 0.9; return;
     }
     a.amp *= 0.8; a.mix += ((near ? 0 : 1) - a.mix) * Math.min(1, dt * 3.5); a.tail = near ? 0.2 : 0.05; // שמח כשמתקרבים אליו: קם ומכשכש
@@ -366,6 +372,7 @@ export function createAnimals(ctx) {
   const _pp = { x: 0, y: 0, z: 0 };
   function update(dt) {
     if (!on || !S) return; const t0 = performance.now(); tick++; simT += dt;
+    if (!alive()) { apiObj.setEnabled(false); return; }
     if (tick % 30 === 1) { const H = api('home'), C = api('city'), t = C.terminal && C.terminal(); inside = !!((H.inside && H.inside()) || (t && t.inside && t.inside())); }
     if (inside) return;
     const P = api('player'), p = P.positionInto(_pp) || P.position(); if (!p) return;
