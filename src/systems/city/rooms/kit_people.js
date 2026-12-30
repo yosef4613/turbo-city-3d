@@ -47,11 +47,11 @@ function lookOf(role, v) {
     outfit: d.outfit, accessories: [...d.accessories, ...(d.accessories.includes('police_cap') ? [] : ['kippah'])], anim: { posture: age > 60 ? 0.35 : 0.05, energy: kid ? 0.9 : 0.3 + r() * 0.4, gesture: kid ? 'lively' : pick(r, ['calm', 'calm', 'storyteller']) },
   };
 }
-async function lib() { if (!LIB) { const [b, a] = await Promise.all([import('../../player/npc/build.js'), import('../../player/npc/anim.js')]); LIB = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim, faceRig: b.faceRig, makeHumanMaterial: b.makeHumanMaterial }; MAT = new THREE.MeshLambertMaterial({ vertexColors: true }); MAT.fog = false; MAT.name = 'rooms-people'; occludable(MAT); } return LIB; }
+async function lib() { if (!LIB) { const [b, a] = await Promise.all([import('../../player/npc/build.js'), import('../../player/npc/anim.js')]); LIB = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim, faceRig: b.faceRig, makeHumanMaterial: b.makeHumanMaterial }; MAT = new THREE.MeshLambertMaterial({ vertexColors: true }); MAT.fog = false; MAT.name = 'rooms-people'; MAT.userData.tcInside = true; occludable(MAT); } return LIB; }
 const keyOf = (d) => (d.look ? 'look:' + (d.look.id || d.id) : d.char ? 'look:' + d.char : (d.role || 'visitor') + ':' + (d.v ?? 0));
 // חומר הדמויות (player/human_mat.js) לכל מראה: מפת הפנים שלו, אור מילוי קבוע של פנים, וההסתרה מול המצלמה
 const FILL_IN = { value: 0.1 };
-function humanMat(L, face) { const m = L.makeHumanMaterial('rooms-human', FILL_IN); if (face) m.map = face; m.fog = false; return occludable(m, true); }
+function humanMat(L, face) { const m = L.makeHumanMaterial('rooms-human', FILL_IN); if (face) m.map = face; m.fog = false; m.userData.tcInside = true; return occludable(m, true); }
 // הדמות המקורית של מראה (נבנית פעם אחת)
 async function source(ctx, d) {
   if (d.char && !d.look) { if (!LOOKS) { try { LOOKS = await ctx.data.json('story/npc_looks.json'); } catch { LOOKS = {}; } } const q = (LOOKS.characters || {})[d.char]; if (q) d.look = { id: d.char, ...q }; }

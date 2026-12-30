@@ -13,6 +13,7 @@ import { CRUISE_QUAY as Q } from '../port/routes.js';
 import { PORT } from '../../shared/portstate.js';
 import { createStanders } from '../peds/standers.js';
 import { makeLook } from '../peds/sim.js';
+import { setQuay, quayStep } from './rooms/cruise_sail_plan.js';
 
 const LIFT = 0.07, Y = Q.y + LIFT, M = 0.014;
 const PM = [K.PLAIN, 0, 3, 0], LAMP = [K.LAMP, 0, 3, 0], CONC = [K.CONCRETE, 0, 3, 0], PAVE = [K.PAVERS, 0, 3, 0], ASPH = [K.ASPHALT, 0, 3, 0], IN = [K.INDOOR, 0, 3, 0], GLS = [K.GLASS, 7610, 3.4, 1], GRASS = [K.GRASS, 0, 3, 0];
@@ -304,8 +305,9 @@ export function withCruiseQuay(lm, { world, env, ctx }) {
       }
     },
   };
-  const prevFrame = lm.frame, prevStep = lm.step;
-  lm.step = function (dt) { if (prevStep) prevStep.call(lm, dt); step(dt); };
+  const prevFrame = lm.frame, prevStep = lm.step; let signT = 0;
+  setQuay(() => S); // הפנים של האונייה (r7-cruise): הדלת פתוחה כשהגשרון למטה
+  lm.step = function (dt) { if (prevStep) prevStep.call(lm, dt); step(dt); if (S.near && (signT -= dt) <= 0) { signT = 0.25; quayStep(ctx, call); } };
   lm.frame = function (night, t, cam, ...rest) {
     if (prevFrame) prevFrame.call(lm, night, t, cam, ...rest);
     if (!S.hooked) { const P = call('traffic', 'port'); if (P && P.view) { P.view.extra.push(extra); S.hooked = true; } }

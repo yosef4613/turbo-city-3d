@@ -90,9 +90,11 @@ export function createFleet(E) {
       for (const s of [big, small, ro, tk, bk]) pose(s, s.s, s);
     }
     if (get('cruise_pass')) {
-      const i = path(R.cruiseIn()), o = path(R.cruiseOut());
+      const i = path(R.cruiseIn()), o = path(R.cruiseOut()), tr = path(R.cruiseTour());
       // הרציף שלה: city/cruisequay.js. quay — הכיוון ברציף (חרטום צפונה): מתיישרת לפניו; leave — נמשכת הצידה s0 מ', ואז מסתובבת עד end
-      const c = mk('cruise', 'כוכב הים', [{ kind: 'move', path: i, v: sp.cruise, slow: 1, quay: 0, wait: i.L - 520 }, { kind: 'dock', t: CRUISE_DWELL, quay: 0, hold: 260 }, { kind: 'move', path: o, v: sp.cruise, leave: { h: 0, s0: 40, end: 250 } }, { kind: 'away', t: 180 }], 0, { prio: 8 });
+      const c = mk('cruise', 'כוכב הים', [{ kind: 'move', path: i, v: sp.cruise, slow: 1, quay: 0, wait: i.L - 520 }, { kind: 'dock', t: CRUISE_DWELL, dwell: CRUISE_DWELL, quay: 0, hold: 260 }, { kind: 'move', path: o, v: sp.cruise, leave: { h: 0, s0: 40, end: 250 } }, { kind: 'away', t: 180, nx: 0 },
+        // r7-cruise: השחקן נשאר על האונייה (sh.tour) — במקום לצאת לים: סיבוב מול העיר וחזרה לרציף. wheel — הקטע שבו ההגה בידיים שלו (מ', מ')
+        { kind: 'move', path: tr, v: sp.cruise * 1.25, slow: 1, quay: 0, nx: 1, tour: 1, leave: { h: 0, s0: 40, end: 250 }, wheel: [430, tr.L - 640], wait: tr.L - 520 }], 0, { prio: 8, tour: false, off: 0, psi: 0, rud: 0 });
       c.ph = 1; c.t = 20; yield; // בתחילת המשחק היא כבר ברציף, ונוסעים עולים
     }
     if (get('fishing')) {
@@ -167,6 +169,7 @@ export function createFleet(E) {
       if (ph.astern) out.h = wrap(out.h + Math.PI);
       if (ph.berth && ph.path.L - s < 74) out.h += wrap((sh.role === 'crane' ? 0 : Math.PI) - out.h) * R.berthTurn(ph.path.L - s);
       if (ph.quay != null && ph.path.L - s < 170) out.h += wrap(ph.quay - out.h) * R.berthTurn((ph.path.L - s) * 0.435); // ארוכה: מקבילה לקיר עוד לפני שהחרטום מגיע אליו
+      if (ph.wheel && sh.off) { const k = smooth((s - ph.wheel[0]) / 60) * smooth((ph.wheel[1] - s) / 60); out.x += Math.cos(out.h) * sh.off * k; out.z += Math.sin(out.h) * sh.off * k; out.h += (sh.psi || 0) * k; } // השחקן אוחז בהגה (הפלגה קצרה)
       if (ph.leave && s < ph.leave.end) out.h = ph.leave.h + wrap(out.h - ph.leave.h) * R.unberthTurn(s, ph.leave.end, ph.leave.s0);
       // יציאה מהרציף: נמשכת הצידה עם הפנים לכיוון העגינה, ומסתובבת בהדרגה
       if (ph.unberth || ph.turn) {
@@ -304,7 +307,7 @@ export function createFleet(E) {
         if (ph.swing) pose(sh, 0, sh);
         if (sh.hide) continue;
         const go = ph.ferry && sh.go !== null ? sh.go : sh.t >= ph.t && !(ph.hold && sh.t < ph.t + ph.hold && busyWater(sh, R.CRUISE_TURN, 100));
-        if (go) { enter(sh, (sh.ph + 1) % sh.phases.length); if (ph.kind === 'away') sh.v = nextV(sh); pose(sh, 0, sh); }
+        if (go) { enter(sh, sh.tour && ph.dwell ? 4 : ph.nx ?? (sh.ph + 1) % sh.phases.length); if (ph.dwell) { ph.t = ph.dwell; ph.hold = 260; } if (ph.kind === 'away') sh.v = nextV(sh); pose(sh, 0, sh); }
         continue;
       }
       const rem = ph.path.L - sh.s, g = ph.path.gateS || 0;
@@ -317,9 +320,10 @@ export function createFleet(E) {
       } else if (ph.soft) v = Math.min(v, 0.3 + Math.sqrt(0.4 * rem)); else if (ph.slow) v = Math.min(v, 0.5 + rem * 0.05, 0.35 + Math.sqrt(0.5 * rem));
       if (ph.wait && sh.s < ph.wait && sh.s > ph.wait - 260 && busyWater(sh, R.CRUISE_LANE, 125)) v = Math.min(v, Math.max(0, (ph.wait - 8 - sh.s) * 0.05)); // מחכה בים שהסיור יעבור
       if (ph.leave) v = Math.min(v, 0.7 + sh.s * 0.03); // מדחפי הצד
+      if (ph.wheel) helm(sh, ph, dt);
       if ((ph.turn || ph.soft) && sh.s < 40) v = Math.min(v, 1.2 + sh.s * 0.07);
       step(sh, v, dt, ph.unberth && sh.s < 60 ? 0.13 : 0.3);
-      if (sh.s >= ph.path.L - 0.02) { sh.s = ph.path.L; const k = (sh.ph + 1) % sh.phases.length; pose(sh, sh.s, sh); enter(sh, k); if (sh.phases[k].kind === 'dock' && sh.role === 'crane') sh.phases[DOCK].t = CRANE_DWELL; if (sh.phases[k].kind === 'dock' && E.docked) E.docked(sh); sh.v = sh.vs = 0; } else pose(sh, sh.s, sh);
+      if (sh.s >= ph.path.L - 0.02) { sh.s = ph.path.L; const k = ph.nx ?? (sh.ph + 1) % sh.phases.length; if (ph.tour) sh.tour = false; sh.off = sh.psi = sh.rud = 0; pose(sh, sh.s, sh); enter(sh, k); if (sh.phases[k].kind === 'dock' && sh.role === 'crane') sh.phases[DOCK].t = CRANE_DWELL; if (sh.phases[k].kind === 'dock' && E.docked) E.docked(sh); sh.v = sh.vs = 0; } else pose(sh, sh.s, sh);
     }
     portState(dt);
   }
@@ -334,6 +338,12 @@ export function createFleet(E) {
       for (let t = 0; t <= T; t += 5) { pose(o, o.s + v * t, P1); if ((P1.x - Z[0]) ** 2 + (P1.z - Z[1]) ** 2 < Z[2] ** 2) { sh.busyW = true; break; } }
     }
     return sh.busyW;
+  }
+  // ההגה בהפלגה הקצרה: rud (‎-1..1) מסובב את האונייה עד 17°, והיא סוטה מהקו עד 30 מ' לכל צד; עוזבים — חוזרת לקו לבד
+  function helm(sh, ph, dt) {
+    const on = sh.s > ph.wheel[0] && sh.s < ph.wheel[1], lim = 30, back = -Math.atan(sh.off / 60) * 0.45; let want = on && sh.rud ? sh.rud * 0.3 : back;
+    if (Math.abs(sh.off) > lim - 8 && Math.sign(want) === Math.sign(sh.off)) want *= Math.max(0, (lim - Math.abs(sh.off)) / 8);
+    sh.psi += Math.max(-0.05 * dt, Math.min(0.05 * dt, want - sh.psi)); sh.off = Math.max(-lim, Math.min(lim, sh.off + Math.sin(sh.psi) * sh.v * dt));
   }
   const nextV = (sh) => { const p = sh.phases[sh.ph]; return p.v || 0; };
   function freeSpot(sh) { const n = R.SPOTS[sh.role].length; for (let k = 0; k < n; k++) if (!port[sh.role].some((o) => o !== sh && o.spot === k && (o.ph === SEA || o.ph === WAIT || (o.ph === IN && o.s < 200)))) return k; return -1; }
@@ -482,7 +492,7 @@ export function createFleet(E) {
       else if (ph.kind === 'follow' && sh.vs > 0.05) { const go = sh.vs * alpha * STEP_S; P1.x = sh.x + sh.dx * go; P1.z = sh.z + sh.dz * go; P1.h = sh.h; q = P1; } // גוררת: ממשיכה בכיוון התנועה בין צעד לצעד
       const big = Math.min(1, 30 / Math.max(6, sh.L)); // אוניות גדולות מתנדנדות פחות
       o.position.set(q.x, Math.sin(t * 0.7 + i) * 0.25 * big + 0.05, q.z);
-      o.rotation.set(Math.sin(t * 0.5 + i * 2) * 0.02 * big, -q.h, Math.sin(t * 0.6 + i) * 0.05 * big + sh.heel, 'YXZ');
+      o.rotation.set(Math.sin(t * 0.5 + i * 2) * 0.02 * big, -q.h, Math.sin(t * 0.6 + i) * 0.05 * big + sh.heel, 'YXZ'); if (sh.ghost) o.visible = false; // השחקן בתוכה (rooms/cruise.js): הפנים מצויר במקומה
     }
   }
   return {

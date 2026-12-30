@@ -1,6 +1,12 @@
 // ערכת החדרים — הליכה: התנגשויות לפי קומה, מדרגות, חסימת המצלמה, ניווט לדמויות (A* על רשת 0.3 מ') וראות בין חדרים (דרך דלתות וזכוכית).
 const R = 0.24, CS = 4, STEP = 0.5;
 
+// גרם מעוגל (kit.js · arcStairs): 0 למטה, 1 למעלה, ‎-2 — לא עליו
+export function arcT(A, x, z) {
+  const dx = x - A.x, dz = z - A.z, r = Math.hypot(dx, dz); if (r < A.r0 + 0.2 || r > A.r1 - 0.2) return -2;
+  const s = Math.sign(A.a1 - A.a0), L = Math.abs(A.a1 - A.a0); let a = (Math.atan2(dx, -dz) - A.a0) * s; while (a < -0.6) a += Math.PI * 2; while (a > Math.PI * 2 - 0.6) a -= Math.PI * 2;
+  return a < 0 ? (a > -0.05 ? 0 : -2) : a <= L ? a / L : a <= L + (A.land || 0) ? 1 : -2;
+}
 export function createWalker(plan, cols) {
   const st = { x: 0, z: 0, y: 0, si: 0, yaw: 0, pitch: -0.05, eyeY: 1.62, speed: 0, seated: false, seatH: 0.46, onStair: null };
   const grids = cols.map((col) => {
@@ -14,20 +20,22 @@ export function createWalker(plan, cols) {
   const boxD2 = (b, x, z) => { const dx = x - b.x, dz = z - b.z, lx = dx * b.c + dz * b.s, lz = -dx * b.s + dz * b.c, qx = Math.max(Math.abs(lx) - b.hw, 0), qz = Math.max(Math.abs(lz) - b.hd, 0); return qx * qx + qz * qz; };
   function blocked(x, z, si = st.si, r = R) {
     const l = grids[si] && grids[si].near(x, z); if (!l) return false;
-    for (const it of l) { if (it.s) { const q = r + it.s[4]; if (segD2(it.s, x, z) < q * q) return true; } else if (!it.b.off && boxD2(it.b, x, z) < r * r * 0.8) return true; }
+    for (const it of l) { if (it.s) { const q = r + it.s[4]; if (segD2(it.s, x, z) < q * q && !(it.s[5] && passUnder(it.s, x, z))) return true; } else if (!it.b.off && boxD2(it.b, x, z) < r * r * 0.8) return true; }
     return false;
   }
+  // מתחת לגרם מעוגל גבוה עוברים: המעקה שלו חוסם רק מי שעליו, או מי שהראש שלו נתקע בו
+  const passUnder = (s, x, z) => { const q = s[5], A = q.arc, dx = (s[0] + s[2]) / 2 - A.x, dz = (s[1] + s[3]) / 2 - A.z; let a = (Math.atan2(dx, -dz) - A.a0) * Math.sign(A.a1 - A.a0); while (a < -0.6) a += Math.PI * 2; void x; void z; const y = Math.min(1, a / Math.abs(A.a1 - A.a0)) * q.rise; return !st.onStair && st.y < 1 && y > 2.45; };
   const added = [], onBox = [];
   function roomAt(x, z, si = st.si) { const S = plan.storeys[si]; if (!S) return null; let best = null; for (const q of S.rooms) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1) { if (!best || (q.x1 - q.x0) * (q.z1 - q.z0) < (best.x1 - best.x0) * (best.z1 - best.z0)) best = q; } return best; }
   // מעבר לסף של דלת החוצה: 1.4 מ' של רצפה (הסף עצמו מוציא — kit_run.js)
-  const outer = (S, x, z) => S.doors.some((D) => D.rooms.length === 1 && D.kind !== 'window' && (D.axis === 'x' ? Math.abs(x - D.x) < D.w / 2 - 0.1 && Math.abs(z - D.z) < 1.4 : Math.abs(z - D.z) < D.w / 2 - 0.1 && Math.abs(x - D.x) < 1.4));
+  const outer = (S, x, z) => S.doors.some((D) => D.rooms.length === 1 && D.kind !== 'window' && !D.lock && (D.axis === 'x' ? Math.abs(x - D.x) < D.w / 2 - 0.1 && Math.abs(z - D.z) < 1.4 : Math.abs(z - D.z) < D.w / 2 - 0.1 && Math.abs(x - D.x) < 1.4));
   function ground(x, z, y) {
     for (const S of plan.storeys) for (const q of S.stairs) {
       const [x0, z0, x1, z1] = q.r; if (x < x0 || x > x1 || z < z0 || z > z1) continue;
-      const t = q.dir === 'n' ? (z1 - z) / (z1 - z0) : q.dir === 's' ? (z - z0) / (z1 - z0) : q.dir === 'e' ? (x - x0) / (x1 - x0) : (x1 - x) / (x1 - x0), h = S.y + t * q.rise;
+      const t = q.arc ? arcT(q.arc, x, z) : q.dir === 'n' ? (z1 - z) / (z1 - z0) : q.dir === 's' ? (z - z0) / (z1 - z0) : q.dir === 'e' ? (x - x0) / (x1 - x0) : (x1 - x) / (x1 - x0), h = S.y + t * q.rise; if (t < 0) continue;
       if (Math.abs(h - y) <= STEP) return { y: h, si: t > 0.55 ? S.i + 1 : S.i, stair: q };
     }
-    for (const S of plan.storeys) { if (Math.abs(S.y - y) > STEP) continue; const q = roomAt(x, z, S.i); if (!q && outer(S, x, z)) return { y: S.y, si: S.i, stair: null }; if (!q) continue; const h = q.floorHole; if (h && x > h[0] && x < h[2] && z > h[1] && z < h[3]) continue; return { y: S.y, si: S.i, stair: null }; }
+    for (const S of plan.storeys) { if (Math.abs(S.y - y) > STEP) continue; const q = roomAt(x, z, S.i); if (!q && outer(S, x, z)) return { y: S.y, si: S.i, stair: null }; if (!q) continue; const h = q.floorHole; if (h && x > h[0] && x < h[2] && z > h[1] && z < h[3] && (!q.holeAt || q.holeAt(x, z))) continue; return { y: S.y, si: S.i, stair: null }; }
     return null;
   }
   const move = (x, z) => {
@@ -64,7 +72,7 @@ export function createWalker(plan, cols) {
 export function createNav(plan, W) {
   const C = 0.3, maps = [];
   const blank = (si) => { const S = plan.storeys[si], nx = Math.ceil((S.x1 - S.x0) / C), nz = Math.ceil((S.z1 - S.z0) / C); return { S, si, nx, nz, f: new Uint8Array(nx * nz), f0: null, g: new Float32Array(nx * nz), from: new Int32Array(nx * nz), mark: new Uint32Array(nx * nz), run: 0 }; };
-  const fill = (M, j0, j1, i0 = 0, i1 = M.nx) => { const { S, si, nx, f } = M; for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const x = S.x0 + (i + 0.5) * C, z = S.z0 + (j + 0.5) * C, r = W.roomAt(x, z, si); f[j * nx + i] = r && !W.blocked(x, z, si, 0.31) && !inStair(S, x, z) && !(r.floorHole && x > r.floorHole[0] && x < r.floorHole[2] && z > r.floorHole[1] && z < r.floorHole[3]) ? 1 : 0; } };
+  const fill = (M, j0, j1, i0 = 0, i1 = M.nx) => { const { S, si, nx, f } = M; for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const x = S.x0 + (i + 0.5) * C, z = S.z0 + (j + 0.5) * C, r = W.roomAt(x, z, si); f[j * nx + i] = r && !W.blocked(x, z, si, 0.31) && !inStair(S, x, z) && !(r.floorHole && x > r.floorHole[0] && x < r.floorHole[2] && z > r.floorHole[1] && z < r.floorHole[3] && (!r.holeAt || r.holeAt(x, z))) ? 1 : 0; } };
   function map(si) {
     if (maps[si]) return maps[si];
     const M = blank(si); fill(M, 0, M.nz); M.f0 = M.f.slice();
@@ -72,7 +80,7 @@ export function createNav(plan, W) {
   }
   // מכשול שנוסף אחרי הבנייה (כבאית, ניידת): מעדכנים רק את התאים שסביבו
   W.onBox((si, b) => { const M = maps[si]; if (!M) return; const e = Math.hypot(b.hw, b.hd) + 0.6, k = (v, o, n) => Math.max(0, Math.min(n, Math.floor((v - o) / C))); fill(M, k(b.z - e, M.S.z0, M.nz), k(b.z + e, M.S.z0, M.nz) + 1 > M.nz ? M.nz : k(b.z + e, M.S.z0, M.nz) + 1, k(b.x - e, M.S.x0, M.nx), Math.min(M.nx, k(b.x + e, M.S.x0, M.nx) + 1)); });
-  const inStair = (S, x, z) => S.stairs.some((q) => x > q.r[0] && x < q.r[2] && z > q.r[1] && z < q.r[3]);
+  const inStair = (S, x, z) => S.stairs.some((q) => (q.arc ? arcT(q.arc, x, z) > -1 : true) && x > q.r[0] && x < q.r[2] && z > q.r[1] && z < q.r[3]);
   const cell = (M, x, z) => { let i = Math.floor((x - M.S.x0) / C), j = Math.floor((z - M.S.z0) / C); if (i >= 0 && j >= 0 && i < M.nx && j < M.nz && M.f[j * M.nx + i]) return j * M.nx + i; for (let r = 1; r < 5; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < M.nx && jj < M.nz && M.f[jj * M.nx + ii]) return jj * M.nx + ii; } return -1; };
   const clear = (M, a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d / 0.2); for (let k = 1; k < n; k++) { const x = a[0] + ((b[0] - a[0]) * k) / n, z = a[1] + ((b[1] - a[1]) * k) / n, i = Math.floor((x - M.S.x0) / C), j = Math.floor((z - M.S.z0) / C); if (!M.f[j * M.nx + i]) return false; } return true; };
   return {
