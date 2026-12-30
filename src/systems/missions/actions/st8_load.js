@@ -115,7 +115,7 @@ function marketStage(k) {
   });
   const ID = 'm41:gift';
   return {
-    tick(dt) {
+    reopen: true, tick(dt) {
       if (!X.arrive()) return 'hold';
       if (mode === 'ask') {
         if (picked.length >= offers.length) { E.setFlag('ch8_gifts', picked); X.T.say('chosen'); mode = 'out'; wait = 0; k.dirty(); }
@@ -171,7 +171,7 @@ function loadStage(k) {
   function hang(it, g) { X.S.load = { g, w: it.w }; X.S.G.attach(g); g.rotation.set(0, 0, 0); }
   function nextOne() { i = placed.length; mode = 'bring'; t = 0; bad = 0; idle = 0; tip = null; tipAt = -1; st.phase = 'n' + i; givers(); k.dirty(); }
   return {
-    tick(dt) {
+    reopen: true, tick(dt) {
       if (!X.arrive()) return 'hold';
       const S = X.S, it = items[i]; t += dt; if ((busyT += dt) > 5) { busyT = 0; k.alive(); }
       H.set(balance(items, placed), dt); if (k.crowd().cheer > 0 && (cheerT -= dt) < 0) k.crowd().cheer = 0;

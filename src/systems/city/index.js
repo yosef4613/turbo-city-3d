@@ -558,6 +558,9 @@ export default function create() {
       gridCells(box.minX, box.maxX, box.minZ, box.maxZ, (k) => { gPut(boxGrid, k, box); gPut(railGrid, k, box); });
       return box;
     },
+    // סיפון זמני (הגשר הצף של כפר הנשר, r8-ch8): אותו מבנה של env.addDeck. ya/yb משתנים במקום
+    addDeck(g) { if (fb || !g) return null; const w = g.w + 2; gridCells(Math.min(g.ax, g.bx) - w, Math.max(g.ax, g.bx) + w, Math.min(g.az, g.bz) - w, Math.max(g.az, g.bz) + w, (k) => gPut(bridgeGrid, k, g)); return g; },
+    removeDeck(g) { if (fb || !g) return; const w = g.w + 2; gridCells(Math.min(g.ax, g.bx) - w, Math.max(g.ax, g.bx) + w, Math.min(g.az, g.bz) - w, Math.max(g.az, g.bz) + w, (k) => gDrop(bridgeGrid, k, g)); },
     removeSolid(box) {
       if (fb || !box) return;
       gridCells(box.minX, box.maxX, box.minZ, box.maxZ, (k) => { gDrop(boxGrid, k, box); gDrop(railGrid, k, box); });

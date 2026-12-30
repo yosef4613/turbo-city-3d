@@ -72,7 +72,7 @@ function edgeStage(k) {
   const { E, s, st } = k, T = tools(k), Q = STONES[0], hY = headingOf(Q.x - EDGE.x, Q.z - EDGE.z), Y = { x: Q.x + 3.4, z: Q.z + 1.2, h: 1.0 }, B = { x: Q.x + 1.6, z: Q.z + 2.6 }; let mode = 'go', t = 0, bd = null; void hY;
   function table() { if (bd) return; bd = makeProp('yoni_board', {}); const y = groundY(E, Y.x - 0.5, Y.z + 0.55); bd.group.position.set(Y.x - 0.42, y + 1.02, Y.z + 0.42); bd.group.rotation.set(0.5, -2.2, 0, 'YXZ'); k.add(bd.group); k.onDispose(() => bd.dispose()); }
   return {
-    tick(dt) {
+    reopen: true, tick(dt) {
       t += dt; const W = world(k), p = E.pos(), d = dist(p, B); if (W) sim(dt);
       if (mode === 'go') { if (dist(p, EDGE) < 220 && !k.fog) { k.fog = true; morning(E); fogOn(k); } if (d < 90 && !k.get('yoni')) { k.npc('yoni', Y, { keep: true }); table(); } st.req = p.vid && d < 13 ? { foot: true } : null; st.autoExit = true; if (!W || p.vid || d > 4.2 || k.busy()) return 'hold'; clearCars(k, { x: Q.x + 2.5, z: Q.z + 1 }, 7, { x: 1577, z: -712.6, h: -1.6 }); if (!k.get('yoni')) { k.npc('yoni', Y, { keep: true }); table(); } mode = 'talk'; st.req = undefined; T.stand({ ...B, h: headingOf(Y.x - B.x, Y.z - B.z) });
         const o = (r, f, u, fov, lk) => { const a = loc({ x: Q.x, z: Q.z, h: headTo(Q, Q.to) }, r, f), y = W.stones.edge.y; return { x: a.x, y: y + u, z: a.z, lx: lk ? lk[0] : Q.x + 1.6, ly: lk ? lk[1] : y + 1.45, lz: lk ? lk[2] : Q.z + 1.3, fov }; }, h = W.stones.edge.head;
@@ -107,7 +107,7 @@ function stonesStage(k) {
   }
   function go(sp, hop) { dk.m = 1; dk.u = 0; dk.hop = hop; dk.dur = Math.hypot(DEER.out[0] - DEER.x, DEER.out[1] - DEER.z) / (sp * (hop ? 2.4 : 1.2)); st.phase = 's' + n + 'd'; T.say(hop ? 'deer_fast' : 'deer_slow'); }
   return {
-    tick(dt) {
+    reopen: true, tick(dt) {
       const W = world(k); if (!W) return 'hold'; sim(dt); if (!S) begin(); t += dt; const p = E.pos(); if (p.vid) { if (k.yoniIn !== p.vid) { k.yoniIn = null; ride(k, t < 1.5 || !!D.n); } } S.at(p.x, p.z); deerTick(dt, p);
       const q = next(), M = onLine('nesher', p.x, p.z); let off = M.d; st.req = p.vid || (q && q.moss && !clean && dist(p, q) < 26) ? null : { vehicle: true };
       if (q && n <= 4) {
@@ -140,7 +140,7 @@ function gateStage(k) {
     k.dialogue(T.lines('read'), { wide: cam(3.2, 6.6, 1.8, 0.1, 3.2, 1.35, 42), onLine(id) { if (id !== 'm37.45' && rm) { rm(); rm = null; } if (id === 'm37.47') { S.big(true); k.sound('ding'); E.setFlag('north_road', true); } if (id === 'm37.50') S.big(false); }, then: () => { E.setFlag('north_road', true); E.notify('הדרך לכפר הנשר נוספה למפה', { kind: 'ok' }); mode = 'end'; t = 0; } });
   }
   return {
-    tick(dt) {
+    reopen: true, tick(dt) {
       t += dt; W = world(k); if (!W) return 'hold'; sim(dt); if (!S) { S = sheet(); k.onDispose(() => S.off()); for (const q of STONES) S.mark('stone', q.x, q.z); for (let q = 0; q < 725; q += 6) { const o = pointOn('nesher', q); if (dist(o, G) > 10) S.at(o.x, o.z); } S.mark('deer', DEER.x, DEER.z); fogOn(k); }
       const p = E.pos();
       if (mode === 'go') { if (p.vid) ride(k, true); st.req = p.vid && dist(p, G) < 22 && p.kmh < 30 ? { foot: true } : null; if (p.vid || dist(p, A) > 5.5 || k.busy()) return 'hold'; st.req = undefined; clearCars(k, loc(G, 0.5, 5), 8.5, { ...loc(G, 1.4, 17), h: G.h + Math.PI }); yoniOut(); T.stand({ ...A, h: G.h + Math.PI }); mode = 'talk'; const sh = loc(G, HX, -0.62); k.npc('shimon', { ...sh, h: G.h }, { force: true });

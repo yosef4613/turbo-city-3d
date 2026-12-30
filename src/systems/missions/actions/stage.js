@@ -105,8 +105,13 @@ export const scene = { enter() {}, tick: () => 'done', target: () => null };
 export const show = {
   ...scene,
   events: (s) => s.events || [], // אירועים שהבמה מחכה להם (ui:choice)
-  save: (st) => { const g = st.stg; if (!g || !g.save) return null; try { return g.save() ?? null; } catch { return null; } },
-  restore(M, s, st, E, data) { if (!data) return 'start'; st.stgData = data; if (st.stg && st.stg.load) st.stg.load(data); return true; },
+  save: (st) => { const g = st.stg; if (!g || !g.save) return null; try { return g.save() ?? st.stgData ?? null; } catch { return st.stgData ?? null; } }, // במה שעוד לא התחילה (אחרי טעינה) — הנתונים שקיבלה, שלא יאבדו בטעינה שנייה
+  restore(M, s, st, E, data) {
+    if (!data) return 'start'; st.stgData = data; const g = st.stg; if (g && g.load) g.load(data);
+    // במה שקוראת את הנתונים כשהיא נבנית (פרק 8, st8_*.js): בונים אותה מחדש, הפעם עם הנתונים
+    if (g && g.reopen) { guard(st, s.stage, () => { if (g.exit) g.exit(); }); try { g.k.dispose(); } catch { /* */ } st.stg = null; open(M, s, st, E); }
+    return true;
+  },
 };
 
 // תפאורה של פרקים 5–6 בין השלבים והמשימות (העיר מתכוננת לסערה, קישוטי הפסטיבל) — נקרא מ-engine.update פעם בצעד

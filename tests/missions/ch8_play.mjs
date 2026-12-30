@@ -28,7 +28,7 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); els
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 await page.goto(server.url + `?test&rstill&nosave&flow&q=${opt('quality', 'low')}`);
 await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 240000 });
-const ev = (f, a) => page.evaluate(f, a);
+const ev = async (f, a) => { const t = Date.now(), r = await page.evaluate(f, a); if (has('slow') && Date.now() - t > 2500) console.log('      איטי', Date.now() - t, String(f).slice(0, 90), JSON.stringify(a || null).slice(0, 120)); return r; };
 await ev(() => {
   const T = window.__TC3D, I = T.input, held = {};
   window.__k = { set(o) { for (const a of ['left', 'right', 'up', 'down', 'action', 'boost']) { const v = !!o[a]; if (!!held[a] !== v) { held[a] = v; v ? I.hold(a) : I.release(a); } } }, run(n) { for (let i = 0; i < n; i += 5) T.stepOnly(5); }, tap(a) { I.tap(a); T.stepOnly(2); } };
@@ -115,12 +115,13 @@ async function drive(s) {
   await walk(t, Math.max(0.7, (t.radius || 1) * 0.6)); await run(6);
 }
 async function mission(id, i) {
-  await ev(([id, i]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) { P.exit(true); } const c = { m37: [1692, -723], m38: [1512, -951], m41: [1290, 1905] }[id]; const v = T.api('vehicles').spawn('sedan', { x: c[0], z: c[1], heading: 0 }, { driver: 'none' }); P.teleport(c[0] + 3, c[1], 0); T.stepOnly(30); if (v) P.enter(v); T.stepOnly(60); M.start(id, { force: true, cut: true, from: i }); }, [id, i]);
+  await ev(([id, i]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) { P.exit(true); } const c = { m37: [1692, -723], m38: [1441, -964], m41: [1290, 1905] }[id]; const v = T.api('vehicles').spawn('sedan', { x: c[0], z: c[1], heading: 0 }, { driver: 'none' }); P.teleport(c[0] + 3, c[1], 0); T.stepOnly(30); if (v) P.enter(v); T.stepOnly(60); M.start(id, { force: true, cut: true, from: i }); }, [id, i]);
   await run(10); let last = '', lastP = '', guard = 0, same = 0, badN = 0; const badBy = {}, idleBy = {}, steps = new Set(), loads = [], loaded = new Set(); let ticks = 0;
   while (guard++ < 6000) {
     const s = await st(); if (!s.a) break;
     const key = [s.a.step, s.a.phase, s.d && s.d.mode].join('|');
     if (key !== last) { if (s.a.step + s.a.phase !== lastP) console.log('   ', key, '"' + s.a.obj + '"', s.d ? JSON.stringify(s.d).slice(0, 150) : ''); last = key; lastP = s.a.step + s.a.phase; same = 0; badN = (badBy[s.a.step] = (badBy[s.a.step] || 0) + (/back|bad/.test((s.d && s.d.mode) || '') ? 1 : 0)); await run(12); await shot(`${s.a.step}_${(s.d && s.d.mode) || s.a.phase || 'x'}`); if (!s.a.intro) steps.add(s.a.step); continue; }
+    if (same % 40 === 39) console.log('      …', JSON.stringify({ o: s.a.obj, t: s.a.target && [s.a.target.x | 0, s.a.target.z | 0], p: [s.p.x | 0, s.p.z | 0], v: !!s.vid, say: s.say }), JSON.stringify(s.d).slice(0, 160));
     if (++same > 900) { await shot(`${s.a.step}_STUCK`); console.log('   תקוע', JSON.stringify(s).slice(0, 600)); break; }
     if (same % 60 === 20) await shot(`${s.a.step}_${(s.d && s.d.mode) || 'x'}_t`);
     if (has('resume') && !s.a.intro && same === 6 && !loaded.has(s.a.step + s.a.phase) && !/done|end/.test(key)) {

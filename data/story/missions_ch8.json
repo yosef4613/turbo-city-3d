@@ -407,10 +407,93 @@
        ]
       }
      }
+    },
+    {
+     "id": "m41.s3",
+     "type": "show",
+     "stage": "m41_city",
+     "hint": "הובל את השיירה צפונה",
+     "at": {"x": 1333, "z": 1849, "label": "המשאית לצפון"},
+     "quiet": true,
+     "talk": {
+      "go": {
+       "kind": "radio",
+       "lines": [
+        {"id": "m41.28", "char": "shuki", "text": "אני אחרון! בפעם הראשונה בחיים אני אחרון בכוונה!", "note": "בקשר"},
+        {"id": "m41.29", "char": "yoni", "text": "יש לנו עוגה מאחור. אני רק אומר."}
+       ]
+      }
+     }
+    },
+    {
+     "id": "m41.s4",
+     "type": "show",
+     "stage": "m41_bridge",
+     "hint": "סע אל הגשר הצף",
+     "at": {"x": 1343, "z": -799, "label": "הגשר הצף"},
+     "quiet": true,
+     "help": "הגשר צף, ושוקע מתחת למשאית. עד 17 קמ\"ש הוא רגוע. מהר יותר — הגלים עולים.",
+     "talk": {
+      "radio": {
+       "kind": "radio",
+       "lines": [{"id": "m41.30", "char": "mordechai", "text": "עסקים של טורבו סיטי, ביקשו מכם אחד. מישהו פה לא יודע לספור, ואני אוהב אותו.", "note": "ברדיו"}]
+      },
+      "see": {
+       "kind": "scene",
+       "lines": [{"id": "m41.31", "char": "yoni", "text": "הנה הגשר! על הדוברות כתוב \"רצפה\"."}, {"id": "m41.32", "char": "yosef", "text": "ככה יעקב רשם אותן."}]
+      },
+      "on": {"kind": "scene", "lines": [{"id": "m41.33", "char": "shabtai", "text": "לאט, יוסף. הגשר מרגיש כל מה שאתה מרגיש. ועוד קצת.", "note": "בקשר"}]},
+      "cake": {"kind": "scene", "lines": [{"id": "m41.34", "char": "yoni", "text": "העוגה! העוגה!"}, {"id": "m41.35", "char": "yosef", "text": "עצרתי."}]},
+      "cake2": {"kind": "scene", "lines": [{"id": "m41.36", "char": "yoni", "text": "היא נעה! אני נשבע שהיא נעה! לאט!"}]},
+      "off": {"kind": "scene", "lines": [{"id": "m41.37", "char": "yoni", "text": "עברנו! ספרתי שמונה־עשרה פרוסות. כולן שלמות."}]}
+     }
+    },
+    {
+     "id": "m41.s5",
+     "type": "show",
+     "stage": "m41_unload",
+     "hint": "העבר הלאה, מיד ליד",
+     "at": {"x": 1330, "z": -905, "label": "הרחבה"},
+     "quiet": true,
+     "help": "כל הכפר עומד בשורה. F — מוריד מהמשאית ומעביר לבא בתור.",
+     "talk": {
+      "start": {"kind": "scene", "lines": [{"id": "m41.38", "char": "baruch", "text": "שורה! מיד ליד! מי שמפיל, מנקה!"}]},
+      "cake": {
+       "kind": "scene",
+       "lines": [
+        {"id": "m41.39", "char": "elyakim", "text": "מה זה?"},
+        {"id": "m41.40", "char": "yoni", "text": "עוגה."},
+        {"id": "m41.41", "char": "elyakim", "text": "בשביל מי?"},
+        {"id": "m41.42", "char": "yoni", "text": "בשביל כולם."}
+       ]
+      },
+      "glass": {
+       "kind": "scene",
+       "lines": [{"id": "m41.43", "char": "shimon", "text": "מי שלח את הזכוכיות?", "note": "מרחוק"}, {"id": "m41.44", "char": "yosef", "text": "ברק."}]
+      },
+      "gift": {
+       "kind": "scene",
+       "lines": [{"id": "m41.45", "char": "baruch", "text": "וזה? זה לתמיד?"}, {"id": "m41.46", "char": "yosef", "text": "זה מאיתנו. לתמיד."}]
+      },
+      "end": {
+       "kind": "scene",
+       "lines": [
+        {"id": "m41.47", "char": "shimon", "text": "ברק. מאה שנה לא אמרתי את השם הזה בלי לכעוס."},
+        {"id": "m41.48", "char": "yosef", "text": "הוא ביקש שנשים את הזכוכית למעלה."},
+        {"id": "m41.49", "char": "shimon", "text": "שישלח עוד אחת. אחת סדוקה."},
+        {"id": "m41.50", "char": "yosef", "text": "היא לא סדוקה."},
+        {"id": "m41.51", "char": "shimon", "text": "אז שיבוא לתקן. הוא יבין."}
+       ]
+      }
+     }
     }
    ],
    "reward": {"money": 3600},
-   "done": [{"do": "msg", "after": 40, "lines": [{"id": "m41.28", "char": "malki", "text": "שאלו אותי מי אכל את החתיכה השמונה־עשרה. לא עונים על שאלות כאלה."}]}]
+   "done": [
+    {"do": "set_flag", "flag": "north_gifts", "value": true},
+    {"do": "set_flag", "flag": "north_stall", "value": true},
+    {"do": "msg", "after": 40, "lines": [{"id": "m41.52", "char": "malki", "text": "שאלו אותי מי אכל את החתיכה השמונה־עשרה. לא עונים על שאלות כאלה."}]}
+   ]
   }
  ]
 }

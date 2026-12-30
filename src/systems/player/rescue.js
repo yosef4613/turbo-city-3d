@@ -464,7 +464,7 @@ export function createRescue({ exitNow }) {
       boat = tm.kind === 'boat';
       // r2-unstuck (דיווח הבעלים "נכנסתי עם הרכב למים — המשחק נתקע"): בלי תנאי מהירות (רכב שצף עם גז זז מעל 5 קמ"ש),
       // ולפי המקום: מים עמוקים (‎>0.9 מ') מתחת לרכב ולא על גשר (y נמוך) — או שהרכב שקע (inWater, y<-0.3)
-      wet = !boat && ((W.isWater(v.x, v.z) && W.heightAt(v.x, v.z) < lvl(W, v.x, v.z) - 0.9 && v.y < lvl(W, v.x, v.z) + 1.2) || (!!tm.inWater && v.y < lvl(W, v.x, v.z) - 0.3));
+      wet = !boat && ((W.isWater(v.x, v.z) && W.heightAt(v.x, v.z) < lvl(W, v.x, v.z) - 0.9 && v.y < lvl(W, v.x, v.z) + 1.2 && !(W.raycastGround(v.x, v.z) > lvl(W, v.x, v.z) + 0.3) /* סיפון נמוך מעל המים: הגשר הצף (r8-ch8) */) || (!!tm.inWater && v.y < lvl(W, v.x, v.z) - 0.3));
       // תקוע: גז/רוורס בלי תזוזה, נטוי מאוד, או מושבת — 5 שנ' ברצף
       // מתחת לקרקע/לכביש (שומר כללי) — גם סירה שנפלה מתחת לקרקעית
       if (underCheck(v.x, v.y, v.z, step, true)) { autoCar(vid, 'car-underground'); return; }

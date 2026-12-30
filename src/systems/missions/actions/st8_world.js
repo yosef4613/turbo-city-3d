@@ -6,6 +6,7 @@ import { batch, board, words } from './ch6_deed.js';
 import { drawEagleStamp } from './props.js';
 import { groundY, sceneGroup, clamp } from '../jobs/fx.js';
 import { glow, lerp } from './st7_kit.js';
+import { makeGood } from './st8_goods.js';
 import { STONES, GATE, HOUSES, FOUNDER, MILL, SPRING, FENCE, VILLAGE, PIER, WATER, BRIDGE } from '../../../shared/north8.js';
 
 const rgb = (g, c) => { g.fillStyle = c; }, SANS = 'Rubik,Assistant,Heebo,Arial,sans-serif';
@@ -32,7 +33,7 @@ function sign(E, q, W) { // שלט עץ בכתב יד, בסוף מבוי סתו�
   const y = groundY(E, q.at[0], q.at[1]), from = STONE_DEAD[q.id], h = Math.atan2(from[0] - q.at[0], -(from[1] - q.at[1])), B = W.B, o = { ...loc({ x: q.at[0], z: q.at[1], h }, -2.3, 0), h }; // בצד הדרך, כדי שהרכב לא יסתיר
   for (const s of [-0.62, 0.62]) { const p = loc(o, s, -0.05); B.box('#6b4a2b', 0.11, 2.6, 0.1, p.x, y + 1.2, p.z, -h, 0, s * 0.04); }
   const b = board(1.7, 0.95, (g, w, hh) => { rgb(g, '#b48a58'); g.fillRect(0, 0, w, hh); g.strokeStyle = 'rgba(70,40,15,.45)'; g.lineWidth = 3; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, (hh * i) / 4 + 2); g.lineTo(w, (hh * i) / 4 - 3); g.stroke(); } const n = q.sign.length; q.sign.forEach((t, i) => { g.save(); g.translate(w / 2, (hh * (i + 0.5 + (n === 1 ? 0 : 0))) / n + 4); g.rotate(-0.03 + i * 0.04); words(g, t, 0, 0, n === 1 ? hh * 0.62 : hh * 0.4, '#2a1a0c', 900); g.restore(); }); }, 384);
-  b.position.set(o.x, y + 2.05, o.z); b.rotation.y = Math.PI - h; const bk = b.clone(); void bk; W.G.add(b); W.own.push(...b.userData.own); B.box('#8f6a3e', 1.74, 0.99, 0.05, o.x - Math.sin(h) * 0.035, y + 2.05, o.z + Math.cos(h) * 0.035, -h);
+  b.position.set(o.x, y + 2.05, o.z); b.rotation.y = Math.PI - h; W.sg = b; W.G.add(b); W.own.push(...b.userData.own); B.box('#8f6a3e', 1.74, 0.99, 0.05, o.x - Math.sin(h) * 0.035, y + 2.05, o.z + Math.cos(h) * 0.035, -h);
 }
 const STONE_DEAD = { s1: [1395, -762], s2: [1652, -925], s3: [1484, -925] };
 
@@ -147,6 +148,30 @@ function waterTick(W, dt) {
   for (const id in W.gates) { const q = W.gates[id], k = G[id]; q.plate.position.y = 0.04 + k * 0.72; q.hand.rotation.z = -k * 7; }
 }
 
+// ---------- הגשר הצף (אחרי m40): ארבע דוברות, כל אחת שוקעת לפי מי שעליה ----------
+const PN = 4, HALF = 2.9;
+export function pontoon(i) { // דוברה אחת, במרכז שלה. אותו ציור גם כשדוחפים אותה בסירה (m40)
+  const L = (BRIDGE.z0 - BRIDGE.z1) / PN, B = batch(), g = new THREE.Group(); for (const s of [-1, 1]) for (const z of [-L * 0.32, 0, L * 0.32]) { B.cyl(i % 2 ? '#d8632a' : '#e0762a', 1.0, L * 0.29, 1.0, s * 1.9, -0.42, z, 0, Math.PI / 2); B.cyl('#b34e1c', 1.02, 0.1, 1.02, s * 1.9, -0.42, z, 0, Math.PI / 2); }
+  for (const s of [-1, 0, 1]) B.box('#5b6067', 0.2, 0.2, L - 0.1, s * 2.0, 0.02, 0); const n = Math.floor(L / 0.42); for (let k = 0; k < n; k++) B.box(['#a97d4c', '#b98a55', '#9a7043'][k % 3], HALF * 2, 0.09, 0.38, 0, 0.16, -L / 2 + 0.24 + k * (L / n), ((k * 7) % 5 - 2) * 0.003);
+  for (const s of [-1, 1]) { B.box('#e0a81e', 0.16, 0.2, L - 0.2, s * (HALF - 0.08), 0.29, 0); for (const z of [-L * 0.42, -L * 0.14, L * 0.14, L * 0.42]) { B.box('#f3f1ea', 0.1, 0.95, 0.1, s * (HALF - 0.08), 0.75, z); B.box('#c8402e', 0.11, 0.14, 0.11, s * (HALF - 0.08), 1.15, z); } for (const u of [0.7, 1.08]) B.bar('#e8dfc8', [s * (HALF - 0.08), u, -L / 2 + 0.1], [s * (HALF - 0.08), u, L / 2 - 0.1], 0.025); }
+  const m = B.mesh({ r: 0.8 }); g.add(m); const own = [...m.userData.own]; for (const s of [-1, 1]) { const b = board(1.5, 0.42, (x, w, h) => { x.fillStyle = '#14344f'; x.fillRect(0, 0, w, h); words(x, 'רצפה ' + (i + 1), w / 2, h * 0.54, h * 0.62, '#ffd56a'); }, 256); b.position.set(s * (HALF + 0.02), 0.02, 0); b.rotation.y = s * Math.PI / 2; g.add(b); own.push(...b.userData.own); }
+  g.userData.dispose = () => { for (const o of own) o.dispose(); g.removeFromParent(); }; return g;
+}
+function bridgeOn(W) {
+  if (W.pont) return; const C = ctx.api('city'), V = ctx.api('vehicles'), L = (BRIDGE.z0 - BRIDGE.z1) / PN, y0 = WATER.y + 0.78; W.pont = [];
+  for (let i = 0; i < PN; i++) { const z = BRIDGE.z0 - (i + 0.5) * L, g = pontoon(i); g.position.set(BRIDGE.x, y0, z); W.G.add(g); const d = { ei: -1, ax: BRIDGE.x, az: z + L / 2 + 0.02, bx: BRIDGE.x, bz: z - L / 2 - 0.02, ya: y0 + 0.2, yb: y0 + 0.2, w: HALF - 0.15, ext: false }; C.addDeck(d); W.pont.push({ g, d, z, dip: 0, v: 0, ph: i * 1.3 }); }
+  W.ramp = []; for (const [a, b] of [[BRIDGE.z0 + 4.2, BRIDGE.z0 - 0.1], [BRIDGE.z1 - 4.2, BRIDGE.z1 + 0.1]]) { const ya = groundY(W.E, BRIDGE.x, a) + 0.03, m = new THREE.Mesh(BXG, RAMP), len = Math.hypot(b - a, y0 + 0.2 - ya); m.scale.set(HALF * 2 - 0.3, 0.12, len); m.position.set(BRIDGE.x, (ya + y0 + 0.2) / 2 - 0.05, (a + b) / 2); m.rotation.x = Math.atan2(ya - y0 - 0.2, (b - a)) * 1; m.receiveShadow = true; W.G.add(m); const d = { ei: -1, ax: BRIDGE.x, az: a, bx: BRIDGE.x, bz: b, ya, yb: y0 + 0.2, w: HALF - 0.15, ext: false }; C.addDeck(d); W.ramp.push({ d, m }); }
+  for (const s of [-1, 1]) { const x = BRIDGE.x + s * HALF, id = 'n8:rail' + s; if (V.addStatic([[x - 0.1, BRIDGE.z0 + 1], [x + 0.1, BRIDGE.z0 + 1], [x + 0.1, BRIDGE.z1 - 1], [x - 0.1, BRIDGE.z1 - 1]], 1.3, id, y0 - 0.5)) W.statics.push(id); const n = 16; for (let k = 0; k < n; k++) { const z = BRIDGE.z1 + ((k + 0.5) * (BRIDGE.z0 - BRIDGE.z1)) / n, q = C.addSolid({ minX: x - 0.1, maxX: x + 0.1, minZ: z - 1.9, maxZ: z + 1.9, y0: y0 - 1, y1: y0 + 1.2, h: 1.3 }); if (q) W.solids.push(q); } }
+  if (W.oldBridge) W.oldBridge.visible = false; for (const q of W.sign1 || []) q.visible = false; W.wave = 0;
+}
+function bridgeOff(W) { if (!W.pont) return; if (W.oldBridge) W.oldBridge.visible = true; for (const q of W.sign1 || []) q.visible = true; const C = ctx.api('city'); for (const p of W.pont) { C.removeDeck(p.d); p.g.userData.dispose(); } for (const r of W.ramp) { C.removeDeck(r.d); r.m.removeFromParent(); } W.pont = null; }
+const BXG = new THREE.BoxGeometry(1, 1, 1), RAMP = new THREE.MeshStandardMaterial({ color: 0x8a6540, roughness: 0.9 });
+// wave 0..1 — כמה הגשר מתנדנד (הבמה של השיירה קובעת). הדוברה שמתחת לרכב שוקעת
+function bridgeTick(W, dt) {
+  if (!W.pont) return; const y0 = WATER.y + 0.78, L = (BRIDGE.z0 - BRIDGE.z1) / PN, near = W.load || []; W.waveK = lerp(W.waveK || 0, W.wave || 0, Math.min(1, dt * 2.5));
+  for (const p of W.pont) { let m = 0; for (const q of near) if (Math.abs(q.x - BRIDGE.x) < 4) m += q.m * clamp(1 - Math.abs(q.z - p.z) / (L * 0.85), 0, 1); p.dip = lerp(p.dip, Math.min(0.3, m), Math.min(1, dt * 3.2)); const a = 0.018 + W.waveK * 0.16, y = y0 - p.dip + Math.sin(W.t * 1.25 + p.ph) * a, r = Math.sin(W.t * 1.05 + p.ph * 1.7) * (0.004 + W.waveK * 0.035); p.g.position.y = y; p.g.rotation.set(-r, 0, Math.sin(W.t * 0.9 + p.ph) * (0.005 + W.waveK * 0.03)); p.d.ya = y + 0.2 - r * L / 2; p.d.yb = y + 0.2 + r * L / 2; }
+}
+
 // ---------- הסט ----------
 let W = null, ctx = null;
 export const N8 = { get: () => W, ready: () => !!W && !W.queue.length, flush() { while (W && W.queue.length) W.queue.shift()(); } };
@@ -156,9 +181,9 @@ export function build(c) {
   W = { E, G: sceneGroup(E, 'north8'), own: [], panes: [], chimneys: [], solids: [], statics: [], flow: {}, gate: { a: 0, b: 1, c: 1 }, want: { a: 0, b: 1, c: 1 }, open: 0, wantOpen: 0, hatchK: 0, hatchWant: 0, lit: new Array(9).fill(0), angle: 0, spin: 0, stuck: 0, logOut: false, t: 0, y: groundY(E, VILLAGE.x, VILLAGE.z), lake: WATER.y, held: null, queue: [] };
   W.wall = (id, pts, h, low) => { const sid = 'n8:' + id, xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]), y = groundY(E, xs[0], zs[0]); if (V.addStatic && V.addStatic(pts, h, sid, y - 0.5)) W.statics.push(sid); if (C.addSolid && !low) W.boxes(pts, y, h); };
   // להולך הרגל: קופסאות ישרות לאורך המצולע (הקירות מסובבים, והקופסאות של העיר לא)
-  W.boxes = (pts, y, h) => { for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 0.9)); for (let k = 0; k < n; k++) { const x0 = a[0] + ((b[0] - a[0]) * k) / n, x1 = a[0] + ((b[0] - a[0]) * (k + 1)) / n, z0 = a[1] + ((b[1] - a[1]) * k) / n, z1 = a[1] + ((b[1] - a[1]) * (k + 1)) / n; const s = C.addSolid({ id: 'n8', minX: Math.min(x0, x1) - 0.12, maxX: Math.max(x0, x1) + 0.12, minZ: Math.min(z0, z1) - 0.12, maxZ: Math.max(z0, z1) + 0.12, y0: y - 1, y1: y + h, h }); if (s) W.solids.push(s); } } };
+  W.boxes = (pts, y, h) => { for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 0.9)); for (let k = 0; k < n; k++) { const x0 = a[0] + ((b[0] - a[0]) * k) / n, x1 = a[0] + ((b[0] - a[0]) * (k + 1)) / n, z0 = a[1] + ((b[1] - a[1]) * k) / n, z1 = a[1] + ((b[1] - a[1]) * (k + 1)) / n; const s = C.addSolid({ minX: Math.min(x0, x1) - 0.12, maxX: Math.max(x0, x1) + 0.12, minZ: Math.min(z0, z1) - 0.12, maxZ: Math.max(z0, z1) + 0.12, y0: y - 1, y1: y + h, h }); if (s) W.solids.push(s); } } };
   const part = (f) => W.queue.push(() => { W.B = batch(); f(); const m = W.B.mesh({ r: 0.88, m: 0.02 }); W.G.add(m); W.own.push(...m.userData.own); W.B = null; });
-  part(() => { W.stones = {}; for (const q of STONES) { W.stones[q.id] = stone(W.B, E, q, W); if (q.sign) sign(E, q, W); } });
+  part(() => { W.stones = {}; for (const q of STONES) { W.stones[q.id] = stone(W.B, E, q, W); if (q.sign) { const keep = W.B; if (q.id === 's1') W.B = batch(); W.sg = null; sign(E, q, W); if (q.id === 's1') { const m = W.B.mesh({ r: 0.88 }); W.G.add(m); W.own.push(...m.userData.own); W.sign1 = [m, W.sg]; W.B = keep; } } } }); // השלט שלפני המים נעלם כשהגשר עומד
   part(() => gate(E, W)); HOUSES.forEach((h, i) => { if (i % 2 === 0) part(() => { cottage(E, h, i, W); if (HOUSES[i + 1]) cottage(E, HOUSES[i + 1], i + 1, W); }); }); part(() => cottage(E, FOUNDER, 9, W)); part(() => works(E, W)); part(() => square(E, W));
   W.queue.push(() => panes(W), () => state(true));
   return W;
@@ -183,8 +208,8 @@ function square(E, w) {
   const wy = w.lake ?? groundY(E, PIER.x, PIER.z) - 0.35; for (let i = 0; i < PIER.len / 0.42; i++) B.box(i % 2 ? '#9a744a' : '#8a6540', 2.3, 0.07, 0.38, PIER.x, wy + 0.72, PIER.z + i * 0.42, ((i * 7) % 5) * 0.004); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) B.cyl('#5a4028', 0.24, 3.2, 0.24, PIER.x + s * 1.05, wy - 0.3, PIER.z + 0.4 + i * 3);
   // עמודים וחוט נורות: מהטחנה סביב הרחבה
   const L = [[MILL.x + 1, MILL.z - 5.5], ...HOUSES.map((h) => { const p = loc(h, h.w * 0.5 + 1.1, h.d / 2 + 1.6); return [p.x, p.z]; })]; w.bulbs = []; let pv = null; for (const [i, p] of L.entries()) { const yy = groundY(E, p[0], p[1]); B.cyl('#6b4a2b', 0.2, 4.4, 0.2, p[0], yy + 2.1, p[1]); B.box('#6b4a2b', 0.7, 0.1, 0.1, p[0], yy + 4.1, p[1]); const top = [p[0], yy + 4.2, p[1]]; if (pv) { const n = Math.max(4, Math.round(Math.hypot(top[0] - pv[0], top[2] - pv[2]) / 2)); let a = pv; for (let k = 1; k <= n; k++) { const t = k / n, q = [lerp(pv[0], top[0], t), lerp(pv[1], top[1], t) - Math.sin(t * Math.PI) * 0.75, lerp(pv[2], top[2], t)]; B.bar('#1d1f22', a, q, 0.014); if (k < n) w.bulbs.push({ i: i - 1, p: [q[0], q[1] - 0.12, q[2]] }); a = q; } } pv = top; }
-  // עמודי הגשר שנפל: על שתי הגדות
-  for (const z of [BRIDGE.z0 + 2.2, BRIDGE.z1 - 2.2]) { const yy = groundY(E, BRIDGE.x, z), s = z > WATER.z ? 1 : -1; for (const q of [-1, 1]) { B.box('#8f8775', 0.9, 2.6, 0.9, BRIDGE.x + q * 3.2, yy + 0.9, z); B.box('#6b4a2b', 0.3, 0.3, 3.4, BRIDGE.x + q * 1.8, yy + 0.35 - 0.5, z - s * 2.4, 0, s * 0.42); } for (let k = 0; k < 4; k++) B.box(k % 2 ? '#7c5733' : '#8a6540', 4.6 - k * 0.8, 0.1, 0.42, BRIDGE.x + (k - 1.5) * 0.35, yy + 0.38 - k * 0.2, z - s * (0.8 + k * 0.62), k * 0.09, s * 0.3, k * 0.05); }
+  // עמודי הגשר שנפל: על שתי הגדות (רשת נפרדת, נעלמת כשהגשר הצף עומד)
+  { const O = batch(); for (const z of [BRIDGE.z0 + 2.2, BRIDGE.z1 - 2.2]) { const yy = groundY(E, BRIDGE.x, z), s = z > WATER.z ? 1 : -1; for (const q of [-1, 1]) { O.box('#8f8775', 0.9, 2.6, 0.9, BRIDGE.x + q * 3.2, yy + 0.9, z); O.box('#6b4a2b', 0.3, 0.3, 3.4, BRIDGE.x + q * 1.8, yy + 0.35 - 0.5, z - s * 2.4, 0, s * 0.42); } for (let k = 0; k < 4; k++) O.box(k % 2 ? '#7c5733' : '#8a6540', 4.6 - k * 0.8, 0.1, 0.42, BRIDGE.x + (k - 1.5) * 0.35, yy + 0.38 - k * 0.2, z - s * (0.8 + k * 0.62), k * 0.09, s * 0.3, k * 0.05); } const m = O.mesh({ r: 0.9 }); w.oldBridge = m; w.G.add(m); w.own.push(...m.userData.own); }
 }
 const DARK = new THREE.Color('#1b2430'), WARM = new THREE.Color('#ffc468'), DAYW = new THREE.Color('#e9d9b0'), _c = new THREE.Color(), _o = new THREE.Object3D();
 function panes(w) {
@@ -203,9 +228,14 @@ function paint(w, dt) {
 }
 // המצב לפי הסיפור, כשאין במה שמחזיקה את הסט (held)
 function state(now) {
-  if (!W || W.held) return; const lit = flag('village_lit'), open = flag('north_open') || lit; W.wantOpen = open ? 1 : 0; W.hatchWant = 0; W.litWant = new Array(9).fill(lit ? 1 : 0); W.want = lit ? { a: 1, b: 0, c: 1 } : { a: 0, b: 1, c: 1 }; W.logOut = lit;
+  if (!W || W.held) return; W.wave = 0; if (flag('north_bridge')) bridgeOn(W); if (flag('north_gifts')) giftsIn(W); const lit = flag('village_lit'), open = flag('north_open') || lit; W.wantOpen = open ? 1 : 0; W.hatchWant = 0; W.litWant = new Array(9).fill(lit ? 1 : 0); W.want = lit ? { a: 1, b: 0, c: 1 } : { a: 0, b: 1, c: 1 }; W.logOut = lit;
   if (now) { W.open = W.wantOpen; Object.assign(W.gate, W.want); W.lit = W.litWant.slice(); if (lit) { for (const id of ['s1', 's3', 's4']) { W.flow[id].f = 1; W.flow[id].v = 1; } W.spin = 1.26; } W.nightK = null; }
 }
+// מה שהעסקים של השחקן נתנו (m41) עומד ברחבה לתמיד
+function giftsIn(W) {
+  if (W.gifts) return; const L = ctx.api('missions').flag('ch8_gifts'); W.gifts = []; (Array.isArray(L) ? L : []).slice(0, 3).forEach((q, i) => { const a = 2.35 + i * 0.62, x = VILLAGE.x + Math.sin(a) * 8.6, z = VILLAGE.z - Math.cos(a) * 8.6, g = makeGood(q.kind, 2); g.position.set(x, groundY(W.E, x, z), z); g.rotation.y = Math.PI - a; W.G.add(g); W.gifts.push(g); W.own.push({ dispose: () => g.userData.dispose() }); W.boxes([[x - 0.8, z - 0.8], [x + 0.8, z - 0.8], [x + 0.8, z + 0.8], [x - 0.8, z + 0.8]], groundY(W.E, x, z), 0.8); });
+}
+export const bridge = (on) => { if (W) { if (on) bridgeOn(W); else bridgeOff(W); } };
 export function hold(k) { if (!W) return null; W.held = k; k.onDispose(() => { if (W && W.held === k) { W.held = null; state(false); } }); return W; }
 let slow = 0;
 // הצעד: סכרים, מים, גלגל ושער. במה שמחזיקה את הסט קוראת לו מ-tick (זמן משחק); אחרת — מהפריים
@@ -213,7 +243,7 @@ export function sim(dt) {
   if (!W) return false; if (W.queue.length) { const t0 = performance.now(); while (W.queue.length && performance.now() - t0 < 5) W.queue.shift()(); return false; }
   W.t += dt; W.open = lerp(W.open, W.wantOpen, Math.min(1, dt * 1.4)); W.hatchK = lerp(W.hatchK, W.hatchWant, Math.min(1, dt * 7));
   for (const id of ['a', 'b', 'c']) W.gate[id] = lerp(W.gate[id], W.want[id], Math.min(1, dt * 5));
-  waterTick(W, dt); leafSolid(); return true;
+  waterTick(W, dt); leafSolid(); { const p = ctx.api('player').position(), v = p && ctx.api('player').vehicle(); if (!W.loadBy) W.load = v ? [{ x: p.x, z: p.z, m: 0.13 }] : p ? [{ x: p.x, z: p.z, m: 0.02 }] : []; } bridgeTick(W, dt); return true;
 }
 function leafSolid() { // כנף סגורה עוצרת, פתוחה לא
   const shut = W.open < 0.6; if (shut === W.isShut) return; W.isShut = shut; const V = ctx.api('vehicles'), C = ctx.api('city');
@@ -227,5 +257,5 @@ export function frame(dt) {
   paint(W, dt);
 }
 export function drop() {
-  if (!W) return; const V = ctx.api('vehicles'), C = ctx.api('city'); for (const s of W.statics) { try { V.removeStatic(s); } catch { /* */ } } for (const s of [...W.solids, ...(W.leafSolids || [])]) C.removeSolid(s); W.G.userData.dispose(); for (const o of W.own) if (o.dispose) o.dispose(); W = null;
+  if (!W) return; bridgeOff(W); const V = ctx.api('vehicles'), C = ctx.api('city'); for (const s of W.statics) { try { V.removeStatic(s); } catch { /* */ } } for (const s of [...W.solids, ...(W.leafSolids || [])]) C.removeSolid(s); W.G.userData.dispose(); for (const o of W.own) if (o.dispose) o.dispose(); W = null;
 }
