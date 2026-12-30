@@ -389,7 +389,7 @@ function palm(lod) {
   if (!lod) b.tube([V(lean, H - 1.1, 0), V(lean, H - 0.35, 0), V(lean, H + 0.25, 0)], [0.22, 0.42, 0.14], 7, (p) => col('#7A6038').multiplyScalar(0.7 + 0.4 * clamp01((p.y - H + 1.1) / 1.3)), () => 0.15, true);
   const fronds = lod ? 9 : 19, segs = lod ? 2 : 4;
   const rnd = mulberry(91);
-  const young = col('#A9C25C'), old = col('#5F8B3C'), dead = col('#A98B52');
+  const young = col('#8BA65A'), old = col('#557C42'), dead = col('#A98B52');
 
   for (let f = 0; f < fronds; f++) {
     const az = f * 2.399963 + rnd() * 0.25;

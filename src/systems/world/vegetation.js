@@ -368,10 +368,10 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     const c = geos[T].lod0.attributes.color.array; let r = 0, g = 0, b = 0, n = 0;
     for (let k = 0; k < c.length; k += 3) if (c[k + 1] >= Math.max(c[k] * 1.03, c[k + 2] * 1.05)) { r += c[k]; g += c[k + 1]; b += c[k + 2]; n++; }
     const l = n ? (0.3 * r + 0.6 * g + 0.1 * b) : 1;
-    return n ? [r / l, g / l, b / l, l / n] : [1, 1, 1, 0.2];
+    return n ? [r / l * 1.1, g / l * 0.88, b / l * 1.15, l / n] : [1, 1, 1, 0.2]; // r8-beauty: ירוק רגוע, כמו tcVegG לירוקי־העד
   });
   const linC = (h, k = 1) => { const c = new THREE.Color(h); return [c.r * k, c.g * k, c.b * k]; };
-  const FALL = ['#CF9A34', '#C27A34', '#A8542E', '#B98A3A', '#944032', '#C4A648'].map((h) => linC(h, 0.92)), BLOSSOM = ['#F6C9D8', '#FBE6EA', '#F2B4CB'].map((h) => linC(h, 1.05)), TWIG = linC('#8A7458'), YOUNG = linC('#8FBF45');
+  const FALL = ['#CF9A34', '#C27A34', '#A8542E', '#B98A3A', '#944032', '#C4A648'].map((h) => linC(h, 0.92)), BLOSSOM = ['#F6C9D8', '#FBE6EA', '#F2B4CB'].map((h) => linC(h, 1.05)), TWIG = linC('#8A7458'), YOUNG = linC('#8FAE55');
   let treeRev = -1;
   function paintTrees() {
     if (treeRev === LOOK.rev) return false;
