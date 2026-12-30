@@ -257,4 +257,4 @@ export const SEARCH_LINES = {
   },
 };
 export const CLERK_SILENT = { look: 'הארכיונאי מסתכל בשעון', point: 'הארכיונאי מצביע על המדפים' };
-export const HANDS_FULL = 'היומן אצלך ביד. שולחן העיון נמצא באולם, ליד המנורות הירוקות.';
+export const HANDS_FULL = 'היומן אצלך ביד. שולחן הקריאה עם המנורה הירוקה נמצא באולם הכניסה.';
