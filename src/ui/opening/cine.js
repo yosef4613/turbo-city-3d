@@ -65,7 +65,8 @@ export function shotCamera(R, shot, t, actors) {
   const gy = R.ground(c.x, c.z) + 1.2;
   if (c.y < gy) c.y = gy;
   const fovs = Array.isArray(shot.fov) ? shot.fov : [shot.fov || 50, shot.fov || 50];
-  const fov = lerp(fovs[0], fovs[fovs.length - 1], u);
+  if (fovs.length < 2) fovs.push(fovs[0]);
+  const fi = Math.min(fovs.length - 2, Math.floor(u * (fovs.length - 1))), fov = lerp(fovs[fi], fovs[fi + 1], fovs.length > 2 ? smooth(u * (fovs.length - 1) - fi) : u); // יותר משני ערכים — עדשה שנפתחת ונסגרת
   // רעד מצלמה ביד (עדין, דטרמיניסטי)
   const sh = shot.shake || 0;
   if (sh) {
