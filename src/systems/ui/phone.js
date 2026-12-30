@@ -97,7 +97,7 @@ export function createPhone(U) {
     body.scrollTop = prevScroll;
     P.lastApp = v.app;
     const first = P.focusId ? byId(P.focusId) : keepId ? byId(keepId) || nav.items()[keepIdx] : keepIdx >= 0 ? nav.items()[keepIdx] : null;
-    nav.setScope(body, first || true);
+    nav.setScope(body, first || body.querySelector('[data-first]') || true);
     P.focusId = null;
   }
   // בכל סגירה — חזרה למסך הבית (הציור עצמו — בפתיחה הבאה, לא באמצע אנימציית הסגירה)

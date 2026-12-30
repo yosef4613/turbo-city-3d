@@ -15,14 +15,16 @@ try {
   await g.shot('m1_a_garage'); log('ליד המוסך', await st());
   await g.tap('KeyF', 30); await g.shot('m1_b_open');
   await click('tab_cars'); await g.shot('m1_c_cars');
-  await click('v_bicycle'); await g.step(60); await g.shot('m1_d_preview');
-  log('תצוגה', await E('preview')); log('info', await g.ev(() => document.querySelector('[data-id=pv_buy]')?.innerText));
-  await click('pv_cancel'); log('ביטול', [await E('preview'), await st()]);
+  // הקנייה במסך הרכבים (ui.carHall): "לקנות רכב" במוסך — או הסוכנות עצמה
+  const hall = (k) => g.ev((k) => { window.__TC3D.api('ui').carHall({}); const c = document.querySelector(`.ch-card[data-car="${k}"]`); c.click(); return document.querySelector('.ch-buy').innerText; }, k), press = async () => { await g.ev(() => document.querySelector('.ch-buy').click()); await g.step(20); }, shut = () => g.ev(() => window.__TC3D.api('ui').closeCarHall());
+  log('תצוגה', await hall('bicycle')); await g.step(60); await g.shot('m1_d_preview'); await shut(); log('ביטול', await st());
+
+
   // בלי כסף
-  await click('v_polo'); await g.step(20); await click('pv_buy'); log('polo בלי כסף', [await st(), await toasts()]); await click('pv_cancel');
-  await click('v_bicycle'); await g.step(20); await click('pv_buy'); log('קנה אופניים', [await st(), await toasts()]); await g.shot('m1_e_bought');
+  await hall('polo'); await press(); log('polo בלי כסף', [await st(), await g.ev(() => document.querySelector('.ch-msg').innerText)]); await shut();
+  await hall('bicycle'); await press(); log('קנה אופניים', [await st(), await toasts()]); await g.shot('m1_e_bought'); await shut();
   log('קנייה כפולה', [await E('buyVehicle', 'bicycle'), await st()]);
-  await click('v_bicycle'); await g.step(20); await click('pv_take'); await g.step(120); log('הוצאה בזמן שיושבים ברכב', [await st(), await toasts()]); await g.shot('m1_f_take');
+  await A('ui', 'openPhone', 'garage'); await g.step(10); await click('tab_cars'); await click('v_bicycle'); await g.step(120); log('הוצאה בזמן שיושבים ברכב', [await st(), await toasts()]); await g.shot('m1_f_take');
   // עכשיו ברגל
   await E('add', 50000, 'בדיקה'); 
   await g.ev(() => window.__TC3D.api('player').exit()); await g.step(120);
@@ -43,8 +45,8 @@ try {
   await g.ev(() => window.__TC3D.api('player').exit(true)); await g.step(60);
   // מהטלפון, רחוק מהמוסך: תצוגה, "נווט למוסך" במקום קפיצה
   await A('player', 'teleport', poi.x + 900, poi.z + 200, 0); await g.step(90); const b4 = await st();
-  await g.tap('KeyP', 20); await A('ui', 'openPhone', 'garage'); await g.step(10); await click('tab_cars'); await click('v_wedge'); await g.step(90); await g.shot('m1_h_far_preview'); await click('pv_cancel');
-  await click('v_bicycle'); await g.step(20); await g.shot('m1_i_far_take'); await click('pv_take'); await g.step(60); log('מהטלפון מרחוק', [b4, await st(), await toasts(), await g.ev(() => JSON.stringify(window.__TC3D.state().ui.gps || null))]);
+  await g.tap('KeyP', 20); await A('ui', 'openPhone', 'garage'); await g.step(10); await click('tab_cars'); await g.shot('m1_h_far_cars');
+  await click('v_bicycle'); await g.step(60); log('מהטלפון מרחוק', [b4, await st(), await toasts(), await g.ev(() => JSON.stringify(window.__TC3D.state().ui.gps || null))]);
   log('שגיאות', g.errors.slice(0, 5));
 } catch (e) { console.log('נפל', e.stack); }
 await g.end();

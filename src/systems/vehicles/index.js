@@ -31,6 +31,7 @@ import { takePrebuilt } from '../../core/prebuild.js';
 import { buildBoat } from './mesh_boat.js';
 import { lookOf, LOOK } from './geo.js';
 import { deser } from './geo_unpack.js';
+import { carPhoto } from './photo.js';
 import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS, setVehicleQuality } from './materials.js';
 import { derive, initDyn, place, stepFull, stepSimple, headingOfQ, waves } from './physics.js';
 import { createStatic, collideStatic, collidePair, railPoly } from './collide.js';
@@ -555,6 +556,7 @@ export default function create() {
       if (!info) return null;
       return { colors: info.colors, draft: info.b ? info.b.draft : undefined, len: info.len, w: info.w, h: info.h, wb: info.wb, mass: info.mass, vmax: info.vmax, seats: info.seats, kind: info.kind, name: info.name, power: info.power, drive: info.drive, bed: info.tow ? { gc: info.d.gc, w: info.d.W, head: info.d.hood + info.d.ws + info.d.roof + 0.1 - info.d.L / 2 } : undefined, group: PRIVATE.includes(info.id) ? 'private' : SERVICE.includes(info.id) ? 'service' : BOATS.includes(baseOf(info.id)) ? 'boat' : 'other', form: info.form || null, cat: catOf(info.id), base: info.base || null };
     },
+    photo: () => carPhoto(ctx), // צילום של הרכבים עצמם לתפריטים (photo.js). חלק מהמערכת ולא קובץ נפרד — אותם בונים וחומרים בדיוק
     spawn,
     despawn,
     get: (id) => (list.has(id) ? pub(list.get(id)) : null),

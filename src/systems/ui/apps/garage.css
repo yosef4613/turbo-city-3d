@@ -230,3 +230,23 @@
 .tcui:has(.phone-wrap.on[data-mode='garage']) .objective { opacity: 0; }
 .tcui .phone .gr-row.car .tx b, .tcui .phone .gr-row.car .tx small, .tcui .phone .gr-row.car .tx small span { white-space: normal; overflow: visible; text-overflow: clip; }
 .tcui .phone .gr-row.car .tx b { line-height: 1.2; }
+
+/* ===== צילום של הרכב האמיתי (vehicles/photo.js) ===== */
+.tcui .phone .gr-shot { display: block; aspect-ratio: 352 / 212; border-radius: 10px; background: linear-gradient(180deg, #a9c3d6 0%, #cfdbe0 58%, #74777b 59%, #63666a 100%); }
+.tcui .phone .gr-shot.sw { width: 100%; }
+.tcui .phone .gr-shot.st { width: 84px; flex: none; }
+.tcui .phone .gr-shot.row { width: 96px; flex: none; }
+.tcui .phone .gr-swatches { grid-template-columns: repeat(3, 1fr); }
+.tcui .phone .gr-swatches.wide { grid-template-columns: repeat(4, 1fr); }
+.tcui .phone .gr-swb.cur .gr-shot { box-shadow: 0 0 0 2px var(--tc-gold); }
+.tcui .phone .gr-cars { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tcui .phone .gr-mine { display: flex; flex-direction: column; min-width: 0; padding: 0 0 10px; border: 2px solid transparent; border-radius: 14px; background: var(--ui-hi); color: var(--tc-ink); font-family: var(--tc-font); text-align: right; cursor: pointer; overflow: hidden; outline: none; }
+.tcui .phone .gr-mine:hover { background: var(--ui-hi-2); }
+.tcui .phone .gr-mine.focus { border-color: var(--tc-gold); background: var(--ui-hi-2); }
+.tcui .phone .gr-mine .gr-shot { width: 100%; border-radius: 0; }
+.tcui .phone .gr-mine b { padding: 8px 11px 0; font-size: var(--tc-fs-sm); line-height: 1.25; }
+.tcui .phone .gr-mine small { padding: 1px 11px 0; font-size: var(--tc-fs-xs); line-height: 1.3; color: var(--tc-ok); }
+.tcui .phone .gr-mine small.warn { color: var(--tc-warn); }
+.tcui .phone .gr-row.dealer { margin-bottom: 4px; border-color: color-mix(in srgb, var(--tc-gold) 45%, transparent); --gr-tone: var(--tc-gold); }
+/* שום שם או הסבר לא נחתך: הכול נשבר לשורה שנייה */
+.tcui .phone .gr-row .tx b, .tcui .phone .gr-row .tx small > span, .tcui .phone .gr-row .tx small:not(:has(span)), .tcui .phone .gr-swb span, .tcui .phone .gr-upg .l .t, .tcui .phone .gr-car .nm b, .tcui .phone .gr-car .nm small { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }

@@ -3,7 +3,7 @@
 // איך: הגאומטריה נבנית ב-Worker (geo_worker.js — בלי תקיעות); render.offscreen מצייר רכב אחד בפריים אל פינת הקנבס, לפני הציור
 // הרגיל, ומשם הוא מועתק לקנבס של הכרטיס ונשמר. הגאומטריה והחומרים משתחררים מיד אחרי הצילום; נשאר רק מה שמסתובב עכשיו.
 //
-// const P = await carPhoto(ctx);
+// const P = ctx.api('vehicles').photo();
 //   P.warm()                                              — מקמפל את החומרים ברקע (לקרוא כשמתקרבים; גם פתיחת המסך קוראת)
 //   P.shot({ type, color, custom? }, canvas) → Promise    — תמונה לכרטיס; מהמטמון — מיד
 //   P.turn({ type, color, custom? }, canvas)              — מסתובב לאט, עד turn(null). color משתנה → אותו רכב נצבע
@@ -16,7 +16,7 @@ import { packGeo } from './geo_pack.js';
 import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, fallbackEnv, swapNightK, LG } from './materials.js';
 import { lightingAt } from '../render/sun.js';
 
-const TOD = 15.2, FOV = 20, KEEP = 160, YAW = Math.PI + 0.62, SPIN = 0.42; // שעת הצילום · שדה הראייה · תמונות במטמון · הזווית של הכרטיס · רדיאנים בשנייה
+const TOD = 15.2, FOV = 20, KEEP = 90, YAW = Math.PI + 0.62, SPIN = 0.42; // שעת הצילום · שדה הראייה · תמונות במטמון · הזווית של הכרטיס · רדיאנים בשנייה
 const _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _v = new THREE.Vector3(), _vp = new THREE.Vector4(), _sc = new THREE.Vector4();
 
 let one = null;

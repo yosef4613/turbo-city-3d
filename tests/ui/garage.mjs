@@ -158,31 +158,25 @@ try {
   ok('מסך המוסך — data-mode=garage, פאנל רחב לכל הגובה', s.mode === 'garage' && fits(s) && s.rect.right - s.rect.left >= 420 && s.rect.bottom - s.rect.top > 900, JSON.stringify({ mode: s.mode, rect: s.rect }));
   await tabsPass(page, '1080_garage', 'מסך המוסך 1080');
 
-  // --- זרימה: קניית רכב ---
+  // --- הרכבים שלי: צילום של כל רכב. הקנייה עצמה — במסך הרכבים (ui/carhall.mjs) ---
+  await ev(page, () => window.__TC3D.api('economy').buyVehicle('hatch'));
   await click(page, 'tab_cars');
-  const mv = (await st(page)).money;
-  await click(page, 'v_hatch');
-  s = await st(page);
-  ok('לחיצה על רכב → previewVehicle (preview() לא null)', s.preview && s.preview.kind === 'vehicle' && s.preview.id === 'hatch' && s.mode === 'preview', JSON.stringify({ pv: s.preview, mode: s.mode }));
-  await shot(page, '1080_preview_vehicle', 40);
+  const mine = await ev(page, () => ({ ids: [...document.querySelectorAll('.phone-wrap .gr-mine')].map((e) => e.dataset.id), shots: document.querySelectorAll('.phone-wrap .gr-mine canvas.gr-shot').length, own: window.__TC3D.api('economy').ownedVehicles().filter((v) => !v.boat).length }));
+  ok('הרכבים שלי: רק מה ששלי, וכל אחד עם צילום', mine.ids.includes('v_hatch') && mine.ids.length === mine.own && mine.shots === mine.own, JSON.stringify(mine));
+  await shot(page, '1080_garage_cars', 20);
+  await click(page, 'g_dealer');
+  await step(page, 2);
+  const deal = await ev(page, () => ({ all: window.__TC3D.state().ui.hall?.all || 0, poi: !!window.__TC3D.api('world').poi('car_dealer'), gps: !!window.__TC3D.api('ui').gps() }));
+  ok('"לקנות רכב": הסוכנות מסומנת במפה, או (כשעוד אין סוכנות) מסך הרכבים נפתח', deal.poi ? deal.gps && !deal.all : deal.all > 50, JSON.stringify(deal));
+  if (deal.all) { await page.keyboard.press('KeyE'); await step(page, 2); await ev(page, () => { window.__TC3D.api('ui').openPhone('garage'); window.__TC3D.step(2); }); }
+  // התצוגה לפני קנייה: חצים לפריט הבא, Backspace חוזר לרשימה
+  await click(page, 'tab_paint');
+  await click(page, 'p_blue');
+  const p0 = (await st(page)).preview;
   await page.keyboard.press('ArrowLeft');
   await step(page, 2);
-  const nx = await st(page);
-  ok('← — הרכב הבא בלי לצאת מהתצוגה', nx.preview && nx.preview.kind === 'vehicle' && nx.preview.id !== 'hatch' && nx.mode === 'preview' /* r3-car-types: הקטלוג גדל — הבא אחרי העירונית לפי המחיר */, JSON.stringify(nx.preview));
-  await shot(page, '1080_preview_vehicle_next', 30);
-  await page.keyboard.press('ArrowRight');
-  await step(page, 2);
-  ok('→ — חזרה לקודם', (await st(page)).preview?.id === 'hatch');
-  await click(page, 'pv_buy');
-  s = await st(page);
-  const cat = await ev(page, () => window.__TC3D.api('economy').vehicleCatalog().find((v) => v.id === 'hatch'));
-  ok('"קנה" — הכסף ירד במחיר הרכב, הרכב שלך, התצוגה נסגרה', s.money === mv - cat.price && cat.owned && s.preview === null && s.mode === 'garage', JSON.stringify({ money: s.money, mv, price: cat.price, owned: cat.owned, mode: s.mode }));
-  await shot(page, '1080_garage_cars_owned', 4);
-  // רכב שבבעלותך — "הוצא מהמוסך"; Backspace — ביטול (חזרה לרשימה)
-  await click(page, 'v_hatch');
-  const hasTake = await page.$('.phone-wrap [data-id="pv_take"]');
-  ok('רכב שלך — כפתור "הוצא מהמוסך"', !!hasTake);
-  await shot(page, '1080_preview_owned', 30);
+  const p1 = (await st(page)).preview;
+  ok('← — הצבע הבא בלי לצאת מהתצוגה', p0 && p1 && p1.kind === 'paint' && p1.color !== p0.color, JSON.stringify([p0, p1]));
   await page.keyboard.press('Backspace');
   await step(page, 2);
   s = await st(page);
