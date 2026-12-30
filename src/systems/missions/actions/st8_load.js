@@ -165,7 +165,7 @@ function loadStage(k) {
   const flagIt = () => { E.setFlag('ch8_cargo', placed.map((p) => ({ i: p.i, c: p.c, r: p.r }))); };
   function refuse(why, on) { bad++; const key = why === 'fragile' ? 'no_' + items[on].id : why === 'heavy' ? 'no_heavy' : why === 'high' ? 'no_high' : 'no_gap'; if (!T.say(key, null, 7)) k.note({ fragile: 'שביר למעלה! אין להניח עליו כלום', heavy: 'זה כבד יותר ממה שמתחתיו', high: 'גבוה מדי', gap: 'זה לא עומד ישר' }[why], { kind: 'warn' }); k.sound('clank'); }
   const axisX = () => T.axis('x'), axisY = () => T.axis('y');
-  function moveHook(dt, f, y, v = 3.4) { const S = X.S, a = f - S.tf, b = y - S.hy; S.tf += clamp(a, -v * dt, v * dt); if (Math.abs(a) < 0.25 || mode === 'place') S.hy += clamp(b, -2.7 * dt, 2.7 * dt); return Math.abs(f - S.tf) < 0.03 && Math.abs(y - S.hy) < 0.03; }
+  function moveHook(dt, f, y, v = 4.6) { const S = X.S, a = f - S.tf, b = y - S.hy; S.tf += clamp(a, -v * dt, v * dt); if (Math.abs(a) < 0.25 || mode === 'place') S.hy += clamp(b, -3.8 * dt, 3.8 * dt); return Math.abs(f - S.tf) < 0.03 && Math.abs(y - S.hy) < 0.03; }
   const hookFor = (y) => y + TALL + 0.91; // גובה הוו כשהתחתית של הדבר ב-y
   function hang(it, g) { X.S.load = { g, w: it.w }; X.S.G.attach(g); g.rotation.set(0, 0, 0); }
   function nextOne() { i = placed.length; mode = 'bring'; t = 0; bad = 0; idle = 0; tip = null; tipAt = -1; st.phase = 'n' + i; givers(); k.dirty(); }
@@ -175,7 +175,7 @@ function loadStage(k) {
       const S = X.S, it = items[i]; t += dt; if ((busyT += dt) > 5) { busyT = 0; k.alive(); }
       H.set(balance(items, placed), dt); if (k.crowd().cheer > 0 && (cheerT -= dt) < 0) k.crowd().cheer = 0;
       // המסוע
-      for (const [n, f] of belt) { const w = slotF(n - i), q = n === i && mode !== 'bring' && mode !== 'give' ? f : f + clamp(w - f, -1.5 * dt, 1.5 * dt); belt.set(n, q); if (n - i < 5) { const g = S.good(items[n]); if (!S.load || S.load.g !== g) { const p = S.L(0, q, ROLL); g.position.copy(p); g.rotation.set(0, 0, 0); } } }
+      for (const [n, f] of belt) { const w = slotF(n - i), q = n === i && mode !== 'bring' && mode !== 'give' ? f : f + clamp(w - f, -2 * dt, 2 * dt); belt.set(n, q); if (n - i < 5) { const g = S.good(items[n]); if (!S.load || S.load.g !== g) { const p = S.L(0, q, ROLL); g.position.copy(p); g.rotation.set(0, 0, 0); } } }
       if (mode === 'bring') {
         if (i >= items.length) { finish(); return 'hold'; }
         if (it.line && t > 0.3) T.say(it.line); moveHook(dt, slotF(0), FLY + 0.9);
@@ -186,7 +186,7 @@ function loadStage(k) {
         const x = axisX(), d = axisY() < -0.5 ? 1 : 0; idle += dt;
         if (x && (!prevX || (rep -= dt) <= 0)) { rep = prevX ? 0.17 : 0.34; const c = clamp(col + Math.sign(x), 0, COLS - it.w); if (c !== col) { col = c; k.sound('tick'); } idle = 0; } prevX = x;
         if (d && !prevD && placed.length) { mode = 'giveback'; T.hint([], null); prevD = d; return 'hold'; } prevD = d;
-        moveHook(dt, cellF(col, it.w), hookFor(FLY - 0.9), 4.2); res = tryAt(items, placed, i, col);
+        moveHook(dt, cellF(col, it.w), hookFor(FLY - 0.9), 5.5); res = tryAt(items, placed, i, col);
         if ((bad >= 2 || idle > 9) && tipAt !== i) { tip = advise(items, placed.map(({ i: a, c, r }) => ({ i: a, c, r }))); tipAt = i; }
         const stuck = tipAt === i && !tip;
         T.hint(stuck ? ['↓'] : ['←', '→', 'F'], stuck ? 'אין לזה מקום טוב. החזר את האחרון' : `הנח: ${it.name}${it.fragile ? ' · שביר' : it.m >= 5 ? ' · כבד' : ''}`, stuck ? '' : placed.length ? '↓ מחזיר את האחרון' : '');
@@ -197,9 +197,9 @@ function loadStage(k) {
       } else if (mode === 'nope') { if (t > 0.35 && moveHook(dt, S.tf, hookFor(FLY - 0.9))) { mode = 'place'; k.dirty(); } }
       else if (mode === 'away') { if (moveHook(dt, S.tf, FLY + 0.9)) { if (Math.abs(balance(items, placed)) > LIMIT * 2.2) T.say('tilt', null, 25); nextOne(); } }
       else if (mode === 'giveback') { // הדבר שתלוי חוזר למסוע, ואז לוקחים את האחרון מהמשאית
-        if (!S.load) { mode = 'fetch'; return 'hold'; } if (Math.abs(S.tf - slotF(0)) > 0.03) moveHook(dt, slotF(0), hookFor(FLY - 0.9), 5); else if (moveHook(dt, slotF(0), hookFor(ROLL) + 0.02)) { S.load = null; belt.set(i, slotF(0)); mode = 'fetch'; }
+        if (!S.load) { mode = 'fetch'; return 'hold'; } if (Math.abs(S.tf - slotF(0)) > 0.03) moveHook(dt, slotF(0), hookFor(FLY - 0.9), 6); else if (moveHook(dt, slotF(0), hookFor(ROLL) + 0.02)) { S.load = null; belt.set(i, slotF(0)); mode = 'fetch'; }
       } else if (mode === 'fetch') {
-        const p = placed[placed.length - 1], q = items[p.i]; if (Math.abs(S.tf - cellF(p.c, q.w)) > 0.03) moveHook(dt, cellF(p.c, q.w), FLY + 0.9, 5); else if (moveHook(dt, cellF(p.c, q.w), hookFor(cellY(p.c, q.w, p.r)))) { placed.pop(); X.C.goods.splice(X.C.goods.indexOf(p.g), 1); hang(q, p.g); i = p.i; col = p.c; bad = 0; tipAt = -1; tiltNow(); flagIt(); st.phase = 'n' + i; mode = 'lift'; k.sound('click'); }
+        const p = placed[placed.length - 1], q = items[p.i]; if (Math.abs(S.tf - cellF(p.c, q.w)) > 0.03) moveHook(dt, cellF(p.c, q.w), FLY + 0.9, 6); else if (moveHook(dt, cellF(p.c, q.w), hookFor(cellY(p.c, q.w, p.r)))) { placed.pop(); X.C.goods.splice(X.C.goods.indexOf(p.g), 1); hang(q, p.g); i = p.i; col = p.c; bad = 0; tipAt = -1; tiltNow(); flagIt(); st.phase = 'n' + i; mode = 'lift'; k.sound('click'); }
       } else if (mode === 'fix') { const d = axisY() < -0.5; idle += dt; T.hint(['↓'], 'הבועה לא באמצע. החזר את האחרון', 'ונסה מקום אחר'); if (d && !prevD) { T.hint([], null); mode = 'fetch'; } prevD = d ? 1 : 0; moveHook(dt, S.tf, FLY + 0.9); }
       else if (mode === 'end') { moveHook(dt, slotF(0), FLY + 0.9); if (t > 0.5 && !k.busy()) return 'done'; }
       // הצל והחץ

@@ -9,7 +9,9 @@ import { STAGES as final } from './ch6_final.js'; // m30 המירוץ הגדול
 import { STAGES as ship7 } from './st7_ship.js'; // m31 לילה טוב, אונייה
 import { STAGES as scope7 } from './st7_scope.js'; // m32 מישהו במגדלור
 import { STAGES as pool7 } from './st7_pool.js'; // m33 הקומקום והים
+import { STAGES as road8 } from './st8_road.js'; // m37 איפה שהמפה נגמרת
+import { STAGES as mill8 } from './st8_mill.js'; // m38 הילד עם הפנס
 import { STAGES as load8 } from './st8_load.js'; // m41 כל עסק נותן אחד: השוק וההעמסה
 export { ambient, ambientReset } from './ch56_ambient.js';
 export { createKit };
-export const STAGES = { ...storm, ...island, ...secret, ...race, ...fest, ...final, ...ship7, ...scope7, ...pool7, ...load8 };
+export const STAGES = { ...storm, ...island, ...secret, ...race, ...fest, ...final, ...ship7, ...scope7, ...pool7, ...road8, ...mill8, ...load8 };

@@ -416,8 +416,134 @@
    "geminiVoice": "Schedar",
    "style": "an ordinary friendly city resident, natural and lively, everyday tone"
   },
-    {"id": "sea_uri", "name": "אורי", "short": "אורי", "role": "סקיפר הסירה \"שחף\"", "personality": "איש ים שקט ומעשי, מדבר קצר וברור, אוהב כשהדג עולה.", "color": "#1d4f91", "symbol": "⚓", "icon": "anchor", "gameVoice": {"pitch": 112, "range": 6, "rate": 4.8, "wave": "triangle", "vibrato": 0.12, "timbre": "חם, ישיר", "pattern": "plain"}, "geminiVoice": "Orus", "style": "a calm friendly boat skipper in his forties, short practical sentences, warm and encouraging"},
-    {"id": "sea_gavriel", "name": "גבריאל", "short": "גבריאל", "role": "סקיפר הסירה \"אלבטרוס\"", "personality": "ותיק ונינוח, מכיר כל שונית, לא ממהר לשום מקום.", "color": "#7a2e2a", "symbol": "⚓", "icon": "anchor", "gameVoice": {"pitch": 96, "range": 6, "rate": 4.0, "wave": "triangle", "vibrato": 0.2, "timbre": "עמוק, נינוח", "pattern": "rolling"}, "geminiVoice": "Zubenelgenubi", "style": "an experienced boat skipper in his late fifties, unhurried, deep and kindly, dry humour"},
-    {"id": "sea_rafael", "name": "רפאל המדריך", "short": "רפאל", "role": "מדריך בבית הספר לשייט", "personality": "מדריך סבלני ומדויק, מסביר פעם אחת ונותן לנסות.", "color": "#c43b2f", "symbol": "⚓", "icon": "anchor", "gameVoice": {"pitch": 124, "range": 6, "rate": 5.0, "wave": "triangle", "vibrato": 0.1, "timbre": "ברור, רגוע", "pattern": "plain"}, "geminiVoice": "Sadaltager", "style": "a patient boating instructor in his thirties, clear and measured, encouraging"}
-  ]
+  {
+   "id": "sea_uri",
+   "name": "אורי",
+   "short": "אורי",
+   "role": "סקיפר הסירה \"שחף\"",
+   "personality": "איש ים שקט ומעשי, מדבר קצר וברור, אוהב כשהדג עולה.",
+   "color": "#1d4f91",
+   "symbol": "⚓",
+   "icon": "anchor",
+   "gameVoice": {
+    "pitch": 112,
+    "range": 6,
+    "rate": 4.8,
+    "wave": "triangle",
+    "vibrato": 0.12,
+    "timbre": "חם, ישיר",
+    "pattern": "plain"
+   },
+   "geminiVoice": "Orus",
+   "style": "a calm friendly boat skipper in his forties, short practical sentences, warm and encouraging"
+  },
+  {
+   "id": "sea_gavriel",
+   "name": "גבריאל",
+   "short": "גבריאל",
+   "role": "סקיפר הסירה \"אלבטרוס\"",
+   "personality": "ותיק ונינוח, מכיר כל שונית, לא ממהר לשום מקום.",
+   "color": "#7a2e2a",
+   "symbol": "⚓",
+   "icon": "anchor",
+   "gameVoice": {
+    "pitch": 96,
+    "range": 6,
+    "rate": 4.0,
+    "wave": "triangle",
+    "vibrato": 0.2,
+    "timbre": "עמוק, נינוח",
+    "pattern": "rolling"
+   },
+   "geminiVoice": "Zubenelgenubi",
+   "style": "an experienced boat skipper in his late fifties, unhurried, deep and kindly, dry humour"
+  },
+  {
+   "id": "sea_rafael",
+   "name": "רפאל המדריך",
+   "short": "רפאל",
+   "role": "מדריך בבית הספר לשייט",
+   "personality": "מדריך סבלני ומדויק, מסביר פעם אחת ונותן לנסות.",
+   "color": "#c43b2f",
+   "symbol": "⚓",
+   "icon": "anchor",
+   "gameVoice": {
+    "pitch": 124,
+    "range": 6,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "ברור, רגוע",
+    "pattern": "plain"
+   },
+   "geminiVoice": "Sadaltager",
+   "style": "a patient boating instructor in his thirties, clear and measured, encouraging"
+  },
+  {
+   "id": "shimon",
+   "name": "ר׳ שמעון",
+   "short": "ר׳ שמעון",
+   "role": "זקן כפר הנשר, נין של רב־החובל; לא מדבר עם העיר כבר מאה שנה",
+   "card": "זקן כפר הנשר",
+   "personality": "עקשן כמו סלע, יבש, קצר. מוסיף כיסאות כשהוא חושב שלא רואים.",
+   "color": "#5d6b7a",
+   "symbol": "🪨",
+   "icon": "compass",
+   "gameVoice": {
+    "pitch": 94,
+    "range": 4,
+    "rate": 3.8,
+    "wave": "sawtooth",
+    "vibrato": 0.2,
+    "timbre": "יבש, נמוך, חד",
+    "pattern": "firm"
+   },
+   "geminiVoice": "Algenib",
+   "style": "a stubborn dry-humoured village elder of seventy five, low gravelly voice, short sentences, warmth hidden deep"
+  },
+  {
+   "id": "elyakim",
+   "name": "אליקים",
+   "short": "אליקים",
+   "role": "בן תשע מכפר הנשר; מצא פנס של אונייה וספר אותות, והבהב לעיר בכל לילה",
+   "card": "הילד עם הפנס",
+   "personality": "סקרן, מהיר, מחשב בראש לפני ששבתאי מסיים את המשפט.",
+   "color": "#ffb545",
+   "symbol": "🔦",
+   "icon": "bolt",
+   "gameVoice": {
+    "pitch": 245,
+    "range": 8,
+    "rate": 6.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "דק, צלול, נרגש",
+    "pattern": "question"
+   },
+   "geminiVoice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement"
+  },
+  {
+   "id": "baruch",
+   "name": "ברוך",
+   "short": "ברוך",
+   "role": "הנגר של כפר הנשר",
+   "card": "הנגר של כפר הנשר",
+   "personality": "מעשי, טוב לב, אומר דברים גדולים כאילו הם קטנים.",
+   "color": "#8a6540",
+   "symbol": "🪚",
+   "icon": "toolbox",
+   "gameVoice": {
+    "pitch": 124,
+    "range": 5,
+    "rate": 4.8,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "חם, פשוט",
+    "pattern": "plain"
+   },
+   "geminiVoice": "Achird",
+   "style": "a practical kind-hearted village carpenter in his forties, plain warm speech"
+  }
+ ]
 }
