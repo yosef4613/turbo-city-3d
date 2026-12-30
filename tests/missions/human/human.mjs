@@ -33,7 +33,7 @@ export async function openGame(o = {}) {
   const free = await slot();
   const world = loadWorld(), net = createRoadNet(world.roads);
   const server = await serve(path.resolve(o.dist || process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
-  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', ...(o.audio ? ['--autoplay-policy=no-user-gesture-required'] : [])] });
   const page = await browser.newPage({ viewport: { width: 192, height: 108 }, deviceScaleFactor: 1 });
   // בלי הקשר שמע: קולות מוקלטים מתנגנים לפי שעון אמיתי, והסימולציה רצה פי ~25 — רשת הביטחון של comms/converse הייתה "מדלגת" על שורות
   // (וב-20 שנ׳ משחק נשמעה שורה אחת מתוך שלוש). בלי שמע כל שורה נגמרת לפי זמן הקריאה שלה, בזמן משחק. עם שמע: openGame({audio:true})
