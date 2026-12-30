@@ -165,7 +165,8 @@ export function createEngine(ctx, story, acts) {
   const NAMED = new Set(['radio_van', 'old_coupe', 'pickup_old', 'race_car', 'island_jeep']);
   const hex = (c) => (typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : String(c || '').toLowerCase()); // vehicles מחזיר מחרוזת
   const fits = (role, v) => sameType(v.type, pickType(role)) && (!NAMED.has(role) || (ROLES[role] || {}).color == null || hex(v.color) === hex(ROLES[role].color));
-  const isBoatType = (type) => { const sp = api('vehicles').spec(type); return !!(sp && sp.kind === 'boat'); };
+  const boatTypes = new Map(); // סוג → סירה או לא (קבוע; נשאל בכל צעד)
+  const isBoatType = (type) => { let b = boatTypes.get(type); if (b === undefined) { const sp = api('vehicles').spec(type); b = !!(sp && sp.kind === 'boat'); if (sp) boatTypes.set(type, b); } return b; };
   const hasBoats = () => { if (!typesCache) typesCache = api('vehicles').types() || []; return typesCache.some(isBoatType); };
 
   function shoulder(p, extra = 0) {

@@ -499,7 +499,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     for (let n = 0; n < vlist.length; n++) {
       const v = vlist[n];
       if (!v || !(Math.abs(v.speed) > 3.5)) continue;
-      const S = sizeOf(v.type), R = S.l + 1, c = Math.cos(v.heading || 0), s = Math.sin(v.heading || 0);
+      const S = v._szT === v.type ? v._sz : (v._szT = v.type, v._sz = sizeOf(v.type)), R = S.l + 1, /* v — רשומה קבועה ברשימה של העיר: הגודל נשמר עליה */ c = Math.cos(v.heading || 0), s = Math.sin(v.heading || 0);
       const ahead = Math.abs(v.speed) / 30; // הדרך עד הבדיקה הבאה
       const vx = v.x, vz = v.z;
       const x0 = Math.floor((v.x - R) / CELL), x1 = Math.floor((v.x + R) / CELL), z0 = Math.floor((v.z - R) / CELL), z1 = Math.floor((v.z + R) / CELL);
