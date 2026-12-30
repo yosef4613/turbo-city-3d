@@ -26,13 +26,15 @@ export function createSpots({ net, world, deckLift = () => 0, homes = () => [] }
   // הנתיבים לאחור: rev[id] = [נתיב, אורך, …] — מאיזה נתיב מגיעים אליו (פנייה, כיכר, או מעבר לנתיב השכן). ברמת הנתיב ולא הרחוב: ברחובות
   // קצרים אין זמן לעבור נתיב, והדרך צריכה להיות אפשרית מהנתיב שבו נוסעים. נבנה פעם אחת, בשריפה הראשונה (כמה אלפיות שנייה)
   let rev = null;
-  const turnCost = (c, T) => c.L + (c.blocked || T.blocked ? 900 : 0) + (c.minR != null && c.minR < WB / 0.55 + 1 ? 140 : 0) + (c.turn === 'U' ? 400 : 0);
+  // פנייה שהכבאית לא יכולה לקחת בלי לעלות על המדרכה (רדיוס ההיגוי שלה ~7 מ') — כאילו אין דרך; צרה סתם — רק כשאין ברירה
+  const tight = (c) => (c.minR == null || c.minR >= WB / 0.55 + 1 ? 0 : c.minR < 6.6 ? 900 : 90);
+  const turnCost = (c, T) => c.L + (c.blocked || T.blocked ? 900 : 0) + tight(c) + (c.turn === 'U' ? 400 : 0);
   function build() {
     rev = net.lanes.map(() => null);
     const put = (to, from, w) => { (rev[to] || (rev[to] = [])).push(from, w); };
     for (const ln of net.lanes) {
       if (ln.kind !== 'road' || !ln.main) continue;
-      for (const side of [ln.left, ln.right]) if (side >= 0 && ln.L > 55) put(side, ln.id, 30);
+      for (const side of [ln.left, ln.right]) if (side >= 0 && ln.L > 55) put(side, ln.id, 300); // (רכב כבד לא תמיד מספיק לעבור נתיב לפני הצומת — עדיף לצאת מהנתיב הנכון)
       for (const cid of ln.next) {
         const c = net.lanes[cid]; if (c.kind !== 'conn' || c.busOnly) continue;
         if (c.entryRing >= 0) { for (const q of net.rings[c.entryRing].ports) if (q.type === 'X' && q.conn != null) { const x = net.lanes[q.conn], T = net.lanes[x.to]; if (T.group !== (ln.group ^ 1)) put(T.id, ln.id, ln.L + 60 + x.L); } } else if (net.lanes[c.to].main) put(c.to, ln.id, ln.L + turnCost(c, net.lanes[c.to]));

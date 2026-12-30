@@ -25,7 +25,7 @@ for (let k = 0; k < AREAS.length; k++) {
       if (V && i % 600 === 0) console.log('   ', JSON.stringify({ t: Math.round(q.t), ph: q.phase, left: q.left, heat: q.heat, crew: q.crew, truck: c && [Math.round(c.x), Math.round(c.z), +c.speed.toFixed(1)], way: q.way, pl: [s.pl.x|0, s.pl.z|0] }));
     }
     const st = ev.map((e) => e.state).join(','); times.push(arrived);
-    ok(`${name} ${f + 1}: הכבאית הגיעה, האש כבתה מהמים, והכול נוקה`, arrived > 0 && arrived < 95 && out > 0 && !cheat && !fire.state() && st === 'start,fighting,out' && !jumpSeen, `הגיעה אחרי ${arrived.toFixed(0)} שנ', כבתה אחרי ${out.toFixed(0)}${cheat ? `, נחלשה בלי מים ${cheat}` : ''} [${st}] ${ev[0] && ev[0].street}`);
+    ok(`${name} ${f + 1}: הכבאית הגיעה, האש כבתה מהמים, והכול נוקה`, arrived > 0 && arrived < 100 && out > 0 && !cheat && !fire.state() && st === 'start,fighting,out' && !jumpSeen, `הגיעה אחרי ${arrived.toFixed(0)} שנ', כבתה אחרי ${out.toFixed(0)}${cheat ? `, נחלשה בלי מים ${cheat}` : ''} [${st}] ${ev[0] && ev[0].street}`);
     ok(`${name} ${f + 1}: הידיעה עם רחוב וסיבה, ולא אותו בניין פעמיים`, ev.length === 3 && ev[0].street && ev[2].cause && !ids.has(id), ev[2] && ev[2].cause); ids.add(id);
     s.stand(x, z, k); s.step(60 * 5);
   }

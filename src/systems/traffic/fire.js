@@ -13,7 +13,7 @@ import { createPeople } from './fire_crew.js';
 
 const EVERY = [1200, 1800], FIRST = [420, 780]; // שניות משחק בין שריפה לשריפה; הראשונה אחרי פתיחת המשחק
 const SEE = [120, 300];                         // מ' מהשחקן
-const WAY = [230, 350], WAY_WIDE = [180, 640];  // אורך הדרך של הכבאית
+const WAY = [210, 340], WAY_WIDE = [180, 640];  // אורך הדרך של הכבאית
 const SOOT_T = 240, TRUCK_L = 9.5;
 const HEAT_S = { base: 0.105, helped: 0.2 };    // כמה חום המים מורידים בשנייה ממוקד אחד
 const PAY = 300;
@@ -106,7 +106,7 @@ export function createFire({ ctx, root, rng, T, now }) {
     T.V().setSiren(a.vid, true);
     return { vid: a.vid, halt, parked: false, t0: ev.t };
   }
-  const findStart = (F, D) => { const clear = (ln, s) => s > 18 && T.clearAt(ln, s, 14); return spots.start(F, D, WAY[0], WAY[1], hiddenAt, clear) || spots.start(F, D, WAY_WIDE[0], WAY_WIDE[1], hiddenAt, clear); };
+  const findStart = (F, D) => { const clear = (ln, s) => s > 18 && T.clearAt(ln, s, 14); return spots.start(F, D, WAY[0], WAY[1], hiddenAt, clear) || spots.start(F, D, 180, 440, hiddenAt, clear) || spots.start(F, D, WAY_WIDE[0], WAY_WIDE[1], hiddenAt, clear); };
   function dispatch(from) {
     ev.truck = launch(from, 'firetruck', ev.halt); if (!ev.truck) return false;
     const s2 = from.s - 15;
@@ -152,7 +152,9 @@ export function createFire({ ctx, root, rng, T, now }) {
       c.left = left;
       // פקק שלא רואים: מי שחוסם יורד מהדרך. רואים: שאר הנהגים מפנים כרגיל
       if (c.stuck > 3) { const fx = Math.sin(a.h), fz = -Math.cos(a.h); for (let i = T.agents.length - 1; i >= 0; i--) { const b = T.agents[i], dx = b.x - a.x, dz = b.z - a.z; if (b.owner === 'traffic' && dx * dx + dz * dz < 32 * 32 && dx * fx + dz * fz > -2 && hiddenAt(b.x, b.z, 150)) T.dropAgent(b, true); } }
-      const slow = ev.t - c.t0 > 62 && left > 150;
+      // ירדה מהנתיב ונתקעה בקיר או בעמוד: חוזרת אל הנתיב (עדיף כשלא רואים)
+      if (a.lostT > 3 && c.stuck > 1.5 && (hiddenAt(a.x, a.z, 200) || a.lostT > 9)) { const q = pointAt(a.lane, clamp(a.s, 6, Math.max(6, a.lane.L - 2)), { x: 0, z: 0, tx: 0, tz: 0, i: 0 }); if (T.deckLift(q.x, q.z) < 0.8) { T.V().teleport(a.vid, { x: q.x, z: q.z, heading: Math.atan2(q.tx, -q.tz) }); a.lostT = 0; a.vT = 0; a.lat = 0; c.stuck = 0; stat.moved++; } }
+      const slow = ev.t - c.t0 > 32 && left > 125;
       if ((c.stuck > 7 || slow) && hiddenAt(a.x, a.z) && jump(c, a, left)) return 'moved';
     }
     return 'way';
@@ -162,7 +164,7 @@ export function createFire({ ctx, root, rng, T, now }) {
     const want = slowTarget(left), clear = (ln, s) => s > 8 && T.clearAt(ln, s, 14, c.vid), q = spots.start(ev.F, ev.D, want * 0.55, Math.max(want * 1.25, 160), (x, z) => hiddenAt(x, z, 260), clear) || (c.stuck > 14 && spots.start(ev.F, ev.D, 90, left * 1.6 + 200, hiddenAt, clear));
     if (!q) return false;
     const type = a.type; T.dropAgent(a, true); const n = launch(q, type, c.halt); if (!n) { c.vid = null; return true; }
-    c.vid = n.vid; c.stuck = 0; c.t0 = ev.t - 30; stat.moved++; return true;
+    c.vid = n.vid; c.stuck = 0; c.t0 = ev.t - 14; stat.moved++; return true;
   }
   const slowTarget = (left) => clamp(left * 0.6, 140, 320);
 
@@ -295,7 +297,7 @@ export function createFire({ ctx, root, rng, T, now }) {
         ev.jet = Math.min(1, (ev.jet || 0) + dt * 0.9);
         const off = Math.hypot(A.x - p.x, A.y - p.y, A.z - p.z);
         // המים הגיעו למוקד — רק עכשיו הוא נחלש
-        if (ev.jet >= 1 && off < 0.9) { p.heat = Math.max(0, p.heat - dt * (ev.helped ? HEAT_S.helped : HEAT_S.base)); p.wet = 1; ev.water = (ev.water || 0) + dt; if (p.heat <= 0.02) { p.heat = 0; p.dead = true; } ev.white = Math.min(1, ev.white + dt * 0.3); }
+        if (ev.jet >= 1 && off < 0.9) { p.heat = Math.max(0, p.heat - dt * (ev.helped ? HEAT_S.helped : HEAT_S.base)); p.wet = 1; ev.water = (ev.water || 0) + dt; if (p.heat <= 0.02) { p.heat = 0; p.dead = true; } ev.white = Math.min(1, ev.white + dt * 0.035); }
         const n = ev.crew[1]; if (n) n.face = yawOf(A.x - n.x, A.z - n.z); const m = ev.crew[2]; if (m) m.face = yawOf(A.x - m.x, A.z - m.z);
       }
     } else if (ev.jet > 0) ev.jet = Math.max(0, ev.jet - dt * 1.5);
@@ -426,7 +428,7 @@ export function createFire({ ctx, root, rng, T, now }) {
   }
   // הצינור, המזנק, הברז והקונוסים
   const HOSE = [0.42, 0.30, 0.12], HOSE2 = [0.10, 0.16, 0.30], BRASS = [0.50, 0.34, 0.10], REDC = [0.55, 0.02, 0.012], WHITEC = [0.75, 0.75, 0.72], ORANGE = [0.80, 0.16, 0.012], DARK = [0.03, 0.03, 0.035];
-  function curve(P, n, r, col) { const out = [], m = P.length - 1; for (let i = 0; i <= n; i++) { const q = (i / n) * m, a = Math.min(m - 1, Math.floor(q)), f = q - a, p0 = P[Math.max(0, a - 1)], p1 = P[a], p2 = P[a + 1], p3 = P[Math.min(m, a + 2)], v = []; for (let k = 0; k < 3; k++) v.push(0.5 * (2 * p1[k] + (p2[k] - p0[k]) * f + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * f * f + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * f * f * f)); out.push([v[0], v[1], v[2], r, col]); } return out; }
+  function curve(P, n, r, col) { const out = [], m = P.length - 1; for (let i = 0; i <= n; i++) { const q = (i / n) * m, a = Math.min(m - 1, Math.floor(q)), f = q - a, p0 = P[Math.max(0, a - 1)], p1 = P[a], p2 = P[a + 1], p3 = P[Math.min(m, a + 2)], v = []; for (let k = 0; k < 3; k++) v.push(0.5 * (2 * p1[k] + (p2[k] - p0[k]) * f + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * f * f + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * f * f * f)); out.push([v[0], Math.max(v[1], ground(v[0], v[2]) + r + 0.015), v[2], r, col]); } return out; }
   function build() {
     const B = fx.B, F = ev.F; B.begin(F.px, ev.y0, F.pz);
     if (ev.cones) for (const [a, s] of [[-19, -0.9], [-19.4, 0.6], [-17.2, -1.7], [7.6, -1.6], [8.6, -0.2]]) { const q = byT(a, s), y = ground(q[0], q[1]); B.tube([[q[0], y, q[1], 0.19, ORANGE], [q[0], y + 0.035, q[1], 0.19, ORANGE], [q[0], y + 0.04, q[1], 0.13, ORANGE], [q[0], y + 0.24, q[1], 0.09, WHITEC], [q[0], y + 0.40, q[1], 0.062, ORANGE], [q[0], y + 0.58, q[1], 0.026, ORANGE], [q[0], y + 0.60, q[1], 0.001, ORANGE]], 8); }

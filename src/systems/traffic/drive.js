@@ -412,7 +412,7 @@ export function createDriver(env) {
     for (let i = 0; i < ln.next.length; i++) {
       const c = L[ln.next[i]]; if (c.kind !== 'conn' || c.busOnly) continue;
       if (c.entryRing >= 0) { const P = net.rings[c.entryRing].ports; for (let k = 0; k < P.length; k++) { const q = P[k]; if (q.type !== 'X' || q.conn == null) continue; const T = L[L[q.conn].to], d = 60 + D[T.id]; if (d < bd && T.group !== (ln.group ^ 1)) { bd = d; best = c; exit = T.group; } } } else {
-        const d = c.L + D[c.to] + (c.minR != null && c.minR < a.wb / 0.55 + 1 ? 140 : 0) + (c.blocked ? 900 : 0); if (d < bd) { bd = d; best = c; exit = null; }
+        const d = c.L + D[c.to] + (c.minR == null || c.minR >= a.wb / 0.55 + 1 ? 0 : c.minR < 6.6 ? 900 : 90) + (c.blocked ? 900 : 0); if (d < bd) { bd = d; best = c; exit = null; }
       }
     }
     if (exit != null) { a.ringFor = best.entryRing; a.ringLaps = 0; a.ringExitG = exit; }
