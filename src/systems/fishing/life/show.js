@@ -39,17 +39,21 @@ export function box(parent, w, h, d, color, x, y, z, ry = 0) {
   return m;
 }
 // כל התיבות הקבועות של g → רשת אחת עם צבע בקודקודים (דוכן היה 57 קריאות ציור, ועוד 34 בצידנית). מה שזז או מוסתר עכשיו — לא נוגעים
-export function mergeStatic(g) {
+export function mergeStatic(g) { const it = mergeSteps(g); while (!it.next().done); return g; }
+export function* mergeSteps(g) {
   const parts = [], shared = new Set(MATS.values()), fm = fishMaterial(), c = new THREE.Color(), inv = new THREE.Matrix4(), m4 = new THREE.Matrix4();
   g.updateMatrixWorld(true); inv.copy(g.matrixWorld).invert();
   (function walk(o) { if (!o.visible) return; if (o.isMesh && (shared.has(o.material) || o.material === fm) && !o.userData.ownMat) parts.push(o); for (const ch of o.children) walk(ch); })(g);
   if (parts.length < 2) return g;
-  const geos = parts.map((o) => {
+  const geos = [];
+  for (const o of parts) {
+    if (geos.length % 24 === 23) yield;
     const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), n = q.attributes.position.count; q.applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld));
     if (!q.attributes.color) { c.copy(o.material.color); const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } q.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
     for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'color'].includes(k)) q.deleteAttribute(k);
-    return q;
-  });
+    geos.push(q);
+  }
+  yield;
   const one = new THREE.Mesh(mergeGeometries(geos, false), fm); one.userData.shadow = false; one.name = 'static';
   for (const o of parts) { o.geometry.dispose(); o.removeFromParent(); } for (const q of geos) q.dispose();
   g.add(one); return g;
