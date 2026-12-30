@@ -493,6 +493,8 @@ const VERT_RIG = /* glsl */ `
     float ar = 0.34 * amp * sw - 0.03, el = 0.20 + amp * (0.22 + 0.22 * sw), inw = 0.35, abd = 0.035 + (wid - 1.0) * 0.25;
     ar += still * 0.03 * sin(uPedTime * 0.8 + seed + sd);
     bool umb = (fl & ${F.UMB}) != 0;
+    // עומדים בלי חפצים: שליש שלובי ידיים מלפנים, והשאר במרפק רפוי — לא כולם באותה עמידה זקופה
+    if (pose == 0 && (fl & ${F.UMB | F.BAG | F.SHOPBAG | F.PHONE | F.CANE | F.BOOK | F.CART}) == 0) { float hc = still * step(4.2, seed); ar = mix(ar + 0.05 * still, 0.02 + 1.6 * belly, hc); el = mix(el + 0.10 * still, 0.98, hc); inw = mix(inw, 0.92, hc); abd = mix(abd, 0.13, hc); }
     if ((fl & ${F.BAG | F.SHOPBAG}) != 0 && right != (umb || pose == 4) && pose != 2) { ar *= 0.45; el = 0.08; }
     if (sit) { ar = 0.15 + 0.03 * sd; el = 0.99; inw = 0.42; abd = 0.10; }
     if (!right && (fl & ${F.PHONE}) != 0) { ar = 0.34 + 0.04 * sPh * amp; el = 1.62; inw = 0.62; }

@@ -29,6 +29,7 @@ const SHEETS = {
 // r8-life: התנוחות של אנשי הרחוב (POSE ב-peds/mesh.js), מלפנים ומהצד; והדמות הרחוקה מול הקרובה
 { const PO = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 4]; const row = (yaw, turn, lod = 0) => ({ who: 'peds', view: [0.9, 6.2, 1.5, 0.0, 26], n: 11, seed: 60, gap: 1.05, poses: PO, turn, lod, time: 3.1 });
   SHEETS.peds_poses = { cols: 1, w: 1700, h: 420, cells: [row(0, 0.3), row(0, 1.45), row(0, 0.8, 1)] };
+  SHEETS.peds_stand = { cols: 1, w: 1700, h: 480, cells: [{ who: 'peds', view: [0.95, 5.2, 1.45, 0.2, 30], n: 13, seed: 230, gap: 0.8, stand: true }] };
   SHEETS.peds_far = { cols: 1, w: 1500, h: 520, cells: [{ who: 'peds', view: [1.0, 4.2, 1.45, 0.2, 34], n: 9, seed: 11, gap: 0.8, lod: 1 }, { who: 'peds', view: [1.0, 4.2, 1.45, 0.2, 34], n: 9, seed: 11, gap: 0.8 }] }; }
 // תנועה: רצף של 8 שלבים מהצד ומהגב (walk/run); 'sim' — מכונת המצבים האמיתית (body.js + foot.js) לפי תסריט, צילום בזמן t
 const PH = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => i / 8);

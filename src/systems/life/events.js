@@ -178,7 +178,7 @@ export function createEvents({ ctx, call, cast, roads, scenes, lines, stat }) {
         const d = hyp(c.K.center.x - p.x, c.K.center.z - p.z), b = busy();
         // משימה התחילה, משטרה, נכנסו לבניין, או שנסעו הלאה: האירוע מתפזר בשקט (מיד כשלא רואים אותו)
         if (d > 260 || (b && (b !== 'scene' || !c.K.joined) && (d > 60 || b === 'inside' || (c.quiet += dt) > 1.5))) { end('left'); return; }
-        if (!c.told && d < (P.speed > 6 ? 75 : 48) && !b) { c.told = true; if (c.sc.hail) c.K.toast(c.sc.hail, c.sc.icon || 'person', 'info', 5200); c.K.mark(c.sc.name); }
+        if (!c.told && d < (P.speed > 6 ? 75 : 48) && !b) { c.told = true; if (c.sc.hail) c.K.toast(foot() ? c.sc.hail : c.sc.hail + '. אפשר לעצור, לצאת (E) ולעזור', c.sc.icon || 'person', 'info', 5200); c.K.mark(c.sc.name); }
         if (b === 'mission' || b === 'police') { place(null); return; }
         const r = c.wait ? c.wait(dt) : 'ok'; if (!cur) return;
         if (r) next(r);

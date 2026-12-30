@@ -14,7 +14,8 @@ const FOOD = new Set([T.CAFE, T.RESTAURANT, T.ICECREAM, T.BAKERY]), NO_KEEPER = 
 
 export function createStreet({ ctx, call, cast, solid }) {
   const rnd = ctx.rng('life-street').next, sites = [], grid = new Map(), C = 60, on = new Map();
-  let tick = 0, rain = false, simT = 0; const st = { shown: 0, opened: 0, closed: 0, rides: 0 };
+  let tick = 0, rain = false, simT = 0, fresh = true, lx = 1e9, lz = 0; // fresh — הגענו לכאן בקפיצה (טעינה, מפה, יציאה מבניין): מאכלסים מיד גם מה שמול העיניים
+  const st = { shown: 0, opened: 0, closed: 0, rides: 0 };
   const cap = () => CAP[call('render', 'quality')] || CAP.low, tod = () => ctx.clock.tod;
   const add = (s) => { s.id = sites.length; s.r = h1(s.id * 7 + Math.round(s.x) * 131 + Math.round(s.z)); s.q = h1(Math.round(s.x * 3) * 17 + Math.round(s.z * 3)); sites.push(s); const k = Math.floor(s.x / C) * 4096 + Math.floor(s.z / C), l = grid.get(k); if (l) l.push(s); else grid.set(k, [s]); };
 
@@ -39,7 +40,7 @@ export function createStreet({ ctx, call, cast, solid }) {
   // ---------- מצלמה: לא נוצרים ולא נעלמים מול העיניים ----------
   const cam = { x: 0, z: 0, dx: 0, dz: 1 };
   function readCam() { const c = ctx.api('render').camera(); if (!c) return; const e = c.matrixWorld.elements, l = hyp(e[8], e[10]) || 1; cam.x = e[12]; cam.z = e[14]; cam.dx = -e[8] / l; cam.dz = -e[10] / l; }
-  const seen = (x, z, r = 62) => { const dx = x - cam.x, dz = z - cam.z, d = hyp(dx, dz); return d < 6 || (d < r && (dx * cam.dx + dz * cam.dz) / d > 0.5); };
+  const seen = (x, z, r = 62) => { if (fresh) return false; const dx = x - cam.x, dz = z - cam.z, d = hyp(dx, dz); return d < 6 || (d < r && (dx * cam.dx + dz * cam.dz) / d > 0.5); };
 
   // ---------- מה קורה במקום הזה עכשיו: כמה אנשים (0 = ריק) ----------
   const openH = (s) => 7.4 + s.q * 1.1, closeH = (s) => (FOOD.has(s.ty) ? 21.3 : 19.2) + s.q * 0.9;
@@ -155,7 +156,7 @@ export function createStreet({ ctx, call, cast, solid }) {
   }
   // ---------- כל שנייה: מי נכנס ומי יוצא ----------
   function refresh(p, idle) {
-    readCam(); readStory(); rain = !!call('peds', 'raining'); const h = tod(), max = cap(); let n = 0; for (const g of on.values()) n += g.A.length; for (const m of movers) n += m.A.length;
+    fresh = hyp(p.x - lx, p.z - lz) > 60; lx = p.x; lz = p.z; readCam(); readStory(); rain = !!call('peds', 'raining'); const h = tod(), max = cap(); let n = 0; for (const g of on.values()) n += g.A.length; for (const m of movers) n += m.A.length;
     for (const g of [...on.values()]) { const s = g.s, d = hyp(s.x - p.x, s.z - p.z); if (g.over || inStory(s.x, s.z) || d > FAR || (s.kind !== 'shop' && !wants(s, h) && !seen(s.x, s.z)) || (s.f && !call('city', 'propStands', s.f.id))) { n -= g.A.length; hide(g); } }
     if (!idle) return; const L = []; // מהקרוב לרחוק
     for (let i = Math.floor((p.x - NEAR) / C); i <= Math.floor((p.x + NEAR) / C); i++) for (let j = Math.floor((p.z - NEAR) / C); j <= Math.floor((p.z + NEAR) / C); j++) for (const s of grid.get(i * 4096 + j) || []) {
@@ -163,7 +164,7 @@ export function createStreet({ ctx, call, cast, solid }) {
       if (s.kind === 'shop' && s.goods.length) { const night = h < openH(s) || h > closeH(s); if (!!s.tucked !== night && !seen(s.x, s.z)) goodsOut(s, !night); }
       if (wants(s, h) && !seen(s.x, s.z, 50) && !(s.f && !call('city', 'propStands', s.f.id))) L.push([d * (s.kind === 'shop' ? 1.35 : s.kind === 'talk' ? 1.2 : 1), s]);
     }
-    L.sort((a, b) => a[0] - b[0]); let made = 0; for (const [, s] of L) { if (n + s.n > max - 3 || made > 3) break; if (show(s)) { n += on.get(s).A.length; made++; } }
+    L.sort((a, b) => a[0] - b[0]); let made = 0; for (const [, s] of L) { if (n + s.n > max - 3 || (made > 3 && !fresh)) break; if (show(s)) { n += on.get(s).A.length; made++; } }
     for (let i = movers.length - 1; i >= 0; i--) { const m = movers[i], a = m.A[0], d = hyp(a.x - p.x, a.z - p.z); if (m.dead || inStory(a.x, a.z) || d > 125 || ((rain || h < 7.2 || h > 21.8) && !seen(a.x, a.z))) { for (const q of m.A) cast.remove(q); movers.splice(i, 1); } }
     if (!rain && h > 7.4 && h < 21.5) { const has = (k) => movers.some((m) => m.kind === k); if (!has('bike') && n < max) spawnMover('bike', p); else if (!has('family') && h < 20.5 && n + 1 < max) spawnMover('family', p); }
   }
@@ -171,11 +172,11 @@ export function createStreet({ ctx, call, cast, solid }) {
     init, st,
     /** quiet — בתוך מבנה / סרט: בלי אף אחד */
     update(dt, quiet) {
-      simT += dt; if (quiet) { if (on.size || movers.length) this.clear(); return; }
+      simT += dt; if (quiet) { if (on.size || movers.length) this.clear(); lx = 1e9; return; }
       if (++tick % 40 === 1) { const p = call('player', 'position'); if (p) refresh(p, true); }
       for (const g of on.values()) if (g.step) g.step(dt); for (let i = 0; i < movers.length; i++) if (!movers[i].A[0].pushed) moveOne(movers[i], dt);
     },
-    clear() { for (const g of [...on.values()]) hide(g); for (const m of movers) for (const q of m.A) cast.remove(q); movers.length = 0; },
+    clear() { lx = 1e9; for (const g of [...on.values()]) hide(g); for (const m of movers) for (const q of m.A) cast.remove(q); movers.length = 0; },
     groups: () => [...on.values()].map((g) => ({ kind: g.s.kind, x: g.s.x, z: g.s.z, n: g.A.length, phase: g.phase, name: g.s.name })).concat(movers.map((m) => ({ kind: m.kind, x: m.A[0].x, z: m.A[0].z, n: m.A.length, phase: '' }))),
     sites: () => { const o = {}; for (const s of sites) o[s.kind] = (o[s.kind] || 0) + 1; return o; },
     find: (kind, i = 0) => { const L = sites.filter((s) => s.kind === kind); return L[i % L.length] || null; },
