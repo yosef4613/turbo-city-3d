@@ -25,6 +25,12 @@ export class Geo {
     this.f = new Float32Array(cap * 2); this.q = new Float32Array(cap * 4);
     this.count = 0;
   }
+  /** מהמערכים של Geo אחר (roads_job.js, אחרי המעבר מה-Worker) */
+  static of({ cap, count, p, n, c, f, q }) {
+    if (!count) return new Geo();
+    const g = Object.create(Geo.prototype); g.cap = cap; g.p = p; g.n = n; g.c = c; g.f = f; g.q = q; g.count = count;
+    return g;
+  }
   grow() {
     const cap = this.cap * (this.cap < 16384 ? 4 : 2); // (r4-load) פחות העתקות בדרך — build() ממילא חותך לגודל המדויק
     const g = (a, k) => { const b = new Float32Array(cap * k); b.set(a); free(a); return b; };
