@@ -181,7 +181,8 @@ const CASES = {
   }),
   // m04: טעינה כשהניידת כבר על הגרר — ממשיכים לגרור, ולא חוזרים 2 ק"מ להעמיס (גם בדף חדש)
   tow_bed: async (h) => {
-    const see = () => h.ev(() => { const a = B.M.active(), V = B.V, t = V.list().find((v) => /^tow/.test(v.type)), c = V.list().find((v) => /van/.test(v.type) && t && Math.hypot(v.x - t.x, v.z - t.z) < 9); return { step: a && a.stepId, ph: a && a.phase, obj: a && a.objective, on: !!c, who: (B.T.api('npc').riding('mordechai') || {}).phase || null }; });
+    const see = () => h.ev(() => { const a = B.M.active(), V = B.V, L = V.list(), c = L.some((t) => /^tow/.test(t.type) && L.some((v) => /van/.test(v.type) && Math.hypot(v.x - t.x, v.z - t.z) < 9)); /* כל זוג: גרר ממקרה קודם עוד בעולם */
+      return { step: a && a.stepId, ph: a && a.phase, obj: a && a.objective, on: !!c, who: (B.T.api('npc').riding('mordechai') || {}).phase || null }; });
     await h.ev(async () => { await B.begin('m04', 2); await B.until({ phase: 'tow' }); await B.run(2, 10); });
     const a = await see(); await h.ev(() => B.reload()); const b = await see(); await h.fresh(); await h.ev(() => B.run(4, 15)); const c = await see(), good = (q) => q.step === 'm04.s3' && q.ph === 'tow' && q.on && q.who === 'in';
     const f = await h.ev(async () => { const r = await B.finish(); return [B.M.isDone('m04'), r && r.forced]; });
