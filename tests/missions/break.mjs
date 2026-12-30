@@ -76,7 +76,7 @@ const CASES = {
     P.teleport(f.x, f.z, 0); await B.run(9, 10);
     const a = M.active(); out.push(['רחוק: התריס מחכה', a.stepId === 'm02.s2' && !a.scene, a.stepId]);
     const r = await B.reload(); out.push(['גם אחרי טעינה', r.after.mission && r.after.mission.step === 'm02.s2' && !!M.active().target, r.after.mission && r.after.mission.step]);
-    P.teleport(t.x, t.z, 0); await B.run(1, 10); const b = M.active(); out.push(['חוזרים — F פותח את המנעול', /^F — /.test(b.objective), b.objective]);
+    P.teleport(t.x, t.z, 0); if (P.vehicle()) { P.exit(); T.step(80); P.teleport(t.x, t.z, 0); } await B.run(1, 10); const b = M.active(); out.push(['חוזרים — F פותח את המנעול', /^F — /.test(b.objective), b.objective]);
     return out;
   }),
   // בא ברכב שלו, עבר לגרר של המשימה, שמר וטען (באותו דף ובדף חדש): שני הרכבים שם, פעם אחת כל אחד
