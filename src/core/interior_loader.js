@@ -199,6 +199,7 @@ export function createInteriorLoader(ctx, spec) {
   function bgRun() {
     bgOn = false;
     if (bgIdle()) return;
+    if (ctx.engine && ctx.engine.film) { bgOn = true; setTimeout(bgRun, 400); return; } // סרט הפתיחה: אף אחד לא נכנס לשום מקום — אחריו
     const deadline = now() + BG_SLICE;
     do {
       const r = step();
@@ -420,7 +421,8 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
     pair[1] = p.material;
     yield GAP;
   }
-  yield Promise.race([Promise.all(waits).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
+  // תוכנית שעוד לא מוכנה חוסמת את החוט הראשי בציור שבא מיד. במחשב חלש הידור אחד לוקח עד ~20 שנ', ולכן מחכים לו כאן ולא שם
+  yield Promise.race([Promise.all(waits).catch(() => {}), new Promise((r) => setTimeout(r, 20000))]);
   // 4) השימוש הראשון בכל תוכנית (‏three קורא אז את המשתנים שלה, ובדפדפן בלי קומפילציה מקבילה — מחכה לה): כל אחת בצעד משלה,
   //    עם חיתוך ריק — שום פיקסל לא נצבע. שכבה 0 — מול האורות של העיר, בלי שאר הסצנה
   if (!layer) {

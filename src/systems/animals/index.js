@@ -1,0 +1,33 @@
+// בעלי החיים של העיר (r7-animals): יונים, ציפורים קטנות ולהקה בשמיים, חתולי רחוב, כלבים עם הבעלים, שחפים, דולפינים ופרפרים.
+// כל מין — InstancedMesh אחד, וכולם באותו חומר (material.js); לכל היותר MAX_DRAWS מינים בתמונה. אף חיה לא נפגעת: היא בורחת בזמן.
+// הקוד הכבד (sim.js והדגמים) נטען בטעינה עצלה ב-init, והחומר מתקמפל במסך הטעינה יחד עם שאר הסצנה.
+// api: count(kind?) · list(kind?) · near(x, z, r) · setEnabled(on) · place(kind, x, z) · sites() · audit() · snapshot() · setCull(on)
+export const ANIMALS_API = ['count', 'list', 'near', 'setEnabled', 'place', 'sites', 'audit', 'setCull', 'dolphins'];
+const EMPTY = { count: 0, list: [], near: [], setEnabled: false, place: null, sites: null, audit: null, setCull: false, dolphins: null };
+
+const empty = (k) => (Array.isArray(EMPTY[k]) ? [] : EMPTY[k]);
+export default function create() {
+  let inst = null; const api = {};
+  for (const k of ANIMALS_API) api[k] = (...a) => (inst ? inst.api[k](...a) : empty(k));
+  api.snapshot = () => (inst ? inst.snapshot() : { ready: false });
+  return {
+    id: 'animals', needs: ['city', 'player', 'peds'],
+    async init(ctx) {
+      if (ctx.params && ctx.params.get('animals') === '0') return; // להשוואת מהירות
+      const { createAnimals } = await import('./sim.js');
+      const s = createAnimals(ctx); if (s.init()) inst = s;
+    },
+    update(dt) { if (inst) inst.update(dt); },
+    frame(alpha) { if (inst) inst.frame(alpha); },
+    save() { return {}; }, load() {},
+    snapshot() { return api.snapshot(); },
+    dispose() { if (inst) { inst.dispose(); inst = null; } },
+    api,
+  };
+}
+/** הגיבוי: בלי בעלי חיים (העיר עובדת כרגיל) */
+export function fallback() {
+  const api = {}; for (const k of ANIMALS_API) api[k] = () => empty(k);
+  api.snapshot = () => ({ ready: false, fallback: true });
+  return { id: 'animals', needs: ['city', 'player', 'peds'], init() {}, update() {}, save: () => ({}), load() {}, snapshot: api.snapshot, api };
+}

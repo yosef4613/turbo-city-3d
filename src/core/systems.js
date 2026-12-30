@@ -195,13 +195,15 @@ export function createSystems({ registry, bus, makeCtx, params }) {
   }
 
   // covered — מסך מעבר אטום: כמו השהיה, אבל השמע ממשיך להתעדכן (הרדיו לא נקטע בכניסה לקניון)
-  function update(dt, paused, covered = false) {
+  // film — סרט הפתיחה (engine.film): המשחק עצמו עצור (משימות, כסף, משטרה, בית), אבל העולם חי — רכבים, רכבות, אוניות ואנשים
+  const FILM = new Set(['world', 'city', 'vehicles', 'player', 'traffic', 'npc', 'peds', 'audio']);
+  function update(dt, paused, covered = false, film = false) {
     updates++;
     let t0 = timing || probe ? now() : 0; // קריאת שעון אחת בין מערכת למערכת (הסוף של זו = ההתחלה של הבאה)
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (!e.impl || e.switching || !e.impl.update) continue;
-      if ((paused || (covered && e.id !== 'audio')) && !e.impl.alwaysUpdate) continue;
+      if (((paused && !(film && FILM.has(e.id))) || (covered && e.id !== 'audio')) && !e.impl.alwaysUpdate) continue;
       try {
         if (failRun.has(e.id) && updates === 30 && e.status !== 'fallback') throw new Error('כשל מכוון בריצה (?failrun)');
         e.impl.update(dt);

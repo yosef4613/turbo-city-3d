@@ -48,18 +48,19 @@
 /* ===== סרט הפתיחה ===== */
 .tcui .tco-film { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 400ms; }
 .tcui .tco-film.on { opacity: 1; }
+.tcui .tco-dip { position: absolute; inset: 0; background: #000; opacity: 0; }
 .tcui .tco-caps { position: absolute; inset: 0; }
 .tcui .tco-cap { position: absolute; display: flex; flex-direction: column; gap: 4px; opacity: 0; transition: opacity 900ms var(--tc-ease), transform 900ms var(--tc-ease); text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8); }
 .tcui .tco-cap.on { opacity: 1; transform: none; }
 .tcui .tco-cap b { color: var(--tc-ink); font-weight: 800; }
 .tcui .tco-cap small { color: var(--tc-gold); font-weight: 500; }
 /* מקום — למטה מימין, מעל הפס השחור */
-.tcui .tco-cap.place { right: 6vw; bottom: calc(10vh + 6vh); transform: translateX(-14px); }
+.tcui .tco-cap.place { right: 6vw; bottom: calc(10vh + 13vh); transform: translateX(-14px); }
 .tcui .tco-cap.place b { font-size: 46px; letter-spacing: 1px; }
 .tcui .tco-cap.place b::after { content: ''; display: block; width: 64px; height: 3px; margin-top: 10px; background: linear-gradient(90deg, transparent, var(--tc-gold)); }
 .tcui .tco-cap.place small { font-size: var(--tc-fs-lg); color: var(--tc-ink); opacity: 0.85; }
 /* שם דמות — בצד שמאל, כמו כרטיס היכרות */
-.tcui .tco-cap.name { left: 7vw; top: calc(10vh + 9vh); transform: translateX(14px); padding-left: 18px; border-left: 3px solid var(--tc-gold); }
+.tcui .tco-cap.name { left: 7vw; top: calc(10vh + 9vh); transform: translateX(14px); padding: 10px 44px 12px 18px; border-left: 3px solid var(--tc-gold); background: linear-gradient(90deg, rgba(8, 12, 20, 0.66) 40%, transparent); }
 .tcui .tco-cap.name b { font-size: 40px; }
 .tcui .tco-cap.name small { font-size: var(--tc-fs-md); color: var(--tc-ink); opacity: 0.82; }
 /* הלוגו בסיום */

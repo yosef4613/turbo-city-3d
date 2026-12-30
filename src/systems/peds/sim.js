@@ -6,6 +6,7 @@
 //  · חסימה של יותר מ-1.1 שנ' — עוקפים. בגשם 3 מכל 4 עם מטרייה, והשאר ממהרים (×1.45 במקור; כאן ×1.3).
 //  · בתחנת אוטובוס: ספסל של 4, השאר עומדים מול הכביש.
 // חדש ב-3D: מתחמקים מרכב (קפיצה הצידה), מסתכלים כשצופרים, ואם בכל זאת נפגעים — נופלים וקמים (בלי פגיעה גרפית).
+import { VIEW } from '../../shared/view_focus.js';
 import * as THREE from 'three';
 import { buildPedGraph, sampleLane, hyp, COMMERCIAL } from './graph.js';
 import { makePedMeshes, F, STYLE } from './mesh.js';
@@ -166,6 +167,7 @@ export function createPedSim(ctx) {
   const rnd = ctx.rng('peds').next;
   let graph = null, pn = null;
   let meshes = null;
+  let walkers0 = NONE; // setWalkers: מי שהולך עם כלב (systems/animals) — אותם אובייקטים, מתעדכנים שם
   let guests = []; // setGuests: [{x, y, z, yaw, look (makeLook), ph, amp}]
   let group = null;
   const agents = [];
@@ -245,6 +247,7 @@ export function createPedSim(ctx) {
     return false;
   }
   function playerPos() {
+    if (VIEW.on) { _pp.x = VIEW.x; _pp.z = VIEW.z; _pp.y = 0; _pp.heading = VIEW.h; _pp.speed = 0; return _pp; } // סרט הפתיחה
     const P = api('player');
     if (P && P.positionInto && P.positionInto(_pp)) return _pp;
     const p = P && P.position ? P.position() : null;
@@ -571,7 +574,7 @@ export function createPedSim(ctx) {
     }
     // השחקן
     const P = api('player');
-    if (!P || !P.mode || P.mode() !== 'foot') { plX = null; return; }
+    if (VIEW.on || !P || !P.mode || P.mode() !== 'foot') { plX = null; return; }
     const pp = playerPos();
     if (!zgrid.size) for (const X of graph.crossings) { const k = Math.floor(X.x / 40) * 100003 + Math.floor(X.z / 40); let l = zgrid.get(k); if (!l) zgrid.set(k, (l = [])); l.push(X); }
     let best = null, bu = 0;
@@ -952,7 +955,7 @@ export function createPedSim(ctx) {
     return true;
   }
   function avoidStanding() {
-    const P = api('player'), foot = P && P.mode && P.mode() === 'foot' ? playerPos() : null;
+    const P = api('player'), foot = P && !VIEW.on && P.mode && P.mode() === 'foot' ? playerPos() : null;
     for (let i = 0; i < agents.length; i++) {
       const a = agents[i];
       if (a.st !== ST.WALK || !a.lane) { a.offT = NaN; continue; }
@@ -1057,6 +1060,11 @@ export function createPedSim(ctx) {
         if (d > q.farD || (!noCull && d >= 4 && !((dx * ci.dx + dz * ci.dz) / (d * ci.h) > ci.lim))) continue;
         a._d = d; a.headYaw = Math.sin(simT * 0.35 + i * 2.1) * 0.4; vis.push(a);
       }
+      for (let i = 0; i < walkers0.length; i++) {
+        const a = walkers0[i], dx = a.x - ci.x, dz = a.z - ci.z, d = hyp(dx, dz);
+        if (!a.on || d > q.farD || (!noCull && d >= 4 && !((dx * ci.dx + dz * ci.dz) / (d * ci.h) > ci.lim))) continue;
+        a._d = d; vis.push(a);
+      }
       vis.sort(byD);
       for (let i = 0; i < vis.length; i++) {
         const a = vis[i];
@@ -1073,9 +1081,7 @@ export function createPedSim(ctx) {
   function markInst(M) {
     if (!M.count) return;
     markRange(M.instanceMatrix, M.count * 16);
-    const A = M.geometry.attributes;
-    markRange(A.iShirt, M.count * 4); markRange(A.iPants, M.count * 4); markRange(A.iSkin, M.count * 4); markRange(A.iAcc, M.count * 4); markRange(A.iAnim, M.count * 4);
-    markRange(A.iCoat, M.count * 4); markRange(A.iBody, M.count * 4);
+    M.geometry.attributes.iAnim.needsUpdate = true; // כל תכונות המופע במאגר אחד (shared/planar.js)
   }
   // כמו clearUpdateRanges + addUpdateRange(0, count), עם אותו אובייקט טווח בכל פריים
   function markRange(at, count) {
@@ -1121,6 +1127,8 @@ export function createPedSim(ctx) {
     density: () => density,
     /** אנשים שעומדים במקום קבוע, מצוירים עם הולכי הרגל בלי קריאת ציור נוספת: [{x, y, z, yaw, look — makeLook}] */
     setGuests(l) { guests = (l || []).map((a, i) => ({ ...a, st: ST.WALK, ph: i * 1.7, amp: 0, headYaw: 0, _d: 0 })); return true; },
+    /** מטיילים שמישהו אחר מזיז (הבעלים של הכלבים): [{ on, x, y, z, yaw, look, ph, amp, headYaw }] — נשמר אותו מערך */
+    setWalkers(l) { walkers0 = l || NONE; for (const a of walkers0) { a.st = ST.WALK; a._d = 0; } return true; },
     setEnabled(v) { enabled = !!v; if (!enabled) { while (agents.length) removeAgent(agents.length - 1); if (meshes) { meshes.near.count = 0; meshes.far.count = 0; } } return enabled; },
     // בדיקות: האם הולך הרגל על משטח כביש (לא על מדרכה)
     audit() {

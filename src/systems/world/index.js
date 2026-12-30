@@ -7,6 +7,7 @@
 // במקומה הסופי לפריים (גם עקיפת המצלמה של render), ולפני הסינון והציור. כך גם הפריים הראשון אחרי קפיצה מדויק.
 import { walkMatrices } from '../../shared/matrices.js';
 import { applySite } from '../city/synagogue/layout.js';
+import { applyDealer } from '../../shared/dealer.js';
 import * as THREE from 'three';
 import { heightAt, isWater, inSea, WORLD_SIZE } from '../../shared/terrain.js';
 import { DEFAULT_POIS, DEFAULT_SPAWN } from './pois.js';
@@ -15,7 +16,8 @@ import { loadMasks, MASKS_FILE } from './baked.js';
 import { sliced, breathe } from '../../shared/slice.js';
 import { polyIndex, roadIndex, pointGrid } from './query.js';
 import { createGroundMaterial } from './ground_material.js';
-import { takePrebuilt } from '../../core/prebuild.js';
+import { startPrebuild, takePrebuilt } from '../../core/prebuild.js';
+import { roadsArgs } from '../../shared/roads_args.js';
 import { createTerrainTiles } from './terrain_tiles.js';
 import { createVegetation } from './vegetation.js';
 import { createBasicWater } from './water_basic.js';
@@ -26,6 +28,7 @@ import { planCablecar } from '../../shared/cablecar.js';
 import { extendWorld } from '../../shared/bigbridges.js';
 import { towerPoi } from '../../shared/clocktower.js'; // r4-fortress
 import { fortPois, fortKeepOut } from '../../shared/fortress.js';
+import { farmPoi, farmKeepOut } from '../../shared/farm.js';
 import { clearSignViews } from '../../shared/signview.js';
 import { addPalm, palmDist, PALM, PALM_POLYS } from '../../shared/palm.js';
 import { addMallTrees } from '../../shared/mall_grounds.js';
@@ -268,7 +271,7 @@ export default function create() {
       ctx = c;
       const t0 = performance.now();
       ctx.data.json(MASKS_FILE); // יורד במקביל
-      world = applySite(await ctx.data.parts('world/world')); // + המגרש של בית הכנסת הגדול (r4-synagogue)
+      world = applyDealer(applySite(await ctx.data.parts('world/world'))); // סוכנות הרכב (r7-dealer) + + המגרש של בית הכנסת הגדול (r4-synagogue)
       validateWorld(world);
       clearSignViews(world); // עצים שהסתירו שלט ודלת של מקום שנכנסים אליו — זזים הצידה (shared/signview.js)
       try { addPalm(world); } catch (e) { ctx.warn('world: אי הדקל לא נוסף — ' + (e && e.message)); } // r4-island
@@ -286,9 +289,10 @@ export default function create() {
         }
       } catch (e) { ctx.warn('world: הרכבל לא נטען — ' + (e && e.message)); }
       // r4-fortress: מגדל השעון בכיכר ומבצר הצוק — מקומות במפה, ב-F4 וב-GPS
-      if (world && world.roads && Array.isArray(world.poi)) for (const q of [towerPoi(), ...fortPois()]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
+      if (world && world.roads && Array.isArray(world.poi)) for (const q of [towerPoi(), ...fortPois(), farmPoi()]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
       if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
       basePois = pois;
+      if (world && world.roads) startPrebuild({ 'city.roads': roadsArgs(world) }); // העיר תצטרך אותם מיד אחרינו; נתוני העולם כבר סופיים
       if (world) {
         masks = await sliced(buildMasksSteps(world, await loadMasks(ctx, world))); // הרסטר מוכן מהבנייה (baked.js); בלעדיו — מחושב כאן, בחתיכות (r4-load)
         // בלי צמחייה (סבב 4): שדה התעופה של city ומגרש הבית — לפני בניית הצמחייה (שיחים, דשא, והסרת עצים)
@@ -301,6 +305,7 @@ export default function create() {
         { const cb = planCableBridge(world); if (cb) for (const poly of cb.keep) masks.addKeepOut(poly); } // (r4-bridges) גשר המיתרים: המעבר והרחבה שלרגלי העמוד
         for (const poly of fuelKeepOut(world)) masks.addKeepOut(poly); // (r4-inside-towers) רחבות תחנות הדלק
         for (const poly of shopKeepOut()) masks.addKeepOut(poly); // (r4-gfx-inside1) הריצוף ליד חנות הצעצועים
+        for (const poly of farmKeepOut()) masks.addKeepOut(poly); // חוות טורבו (r5-farm)
         for (const poly of fortKeepOut()) masks.addKeepOut(poly); // מבצר הצוק (r4-fortress)
         if (world.palm) masks.addBuilt(PALM_POLYS); // אי הדקל: בלי שיחים ודשא של השטח (הקרקע שלו — רשת משלה); העצים מהרשימה נשארים
         try { for (const poly of planParks(world).keepOut) masks.addKeepOut(poly); } catch (e) { ctx.warn('world: הפארקים לא תוכננו — ' + (e && e.message)); } // (r4-gfx-nature) שבילים, אגמים ומתקנים בפארקים

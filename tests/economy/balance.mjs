@@ -81,7 +81,7 @@ if (FULL) PATH.splice(0, PATH.length,
   'engine1', 'car:scooter', 'brakes1', 'biz:icecream', 'biz:cafe', 'grip1', 'biz:antenna', 'engine2', 'nitro1', 'biz:fishing', 'growth:2', 'grip2', 'brakes2',
   'home:ext2', 'car:sport', 'biz:table', 'biz:market', 'biz:books', 'growth:3', 'engine3', 'biz:fuel', 'home:int2', 'nitro2', 'biz:hotel', 'growth:4',
   'grip3', 'brakes3', 'car:wedge', 'biz:mall', 'nitro3', 'home:ext3', 'growth:5', 'home:int3', 'car:comet', 'home:ext4', 'home:int4', 'home:ext5', 'home:int5', 'home:ext6', 'home:int6', 'home:ext7', 'home:int7', 'home:ext8', 'home:int8');
-if (FULL) PATH.push(...ASSETS.map((a) => 'biz:' + a.id).filter((k) => !PATH.includes(k))); // וכל 49 הנכסים
+if (FULL) PATH.push(...ASSETS.map((a) => 'biz:' + a.id).filter((k) => !PATH.includes(k))); // וכל 50 הנכסים
 
 // --- הסימולציה ---
 const S = { t: 0, money: cfg.startMoney, chapter: 1, unlocked: new Set(), up: { engine: 0, brakes: 0, grip: 0, nitro: 0 }, owned: new Set(), income: 0, xp: 0, stage: 1, jobsDone: 0, earned: { missions: 0, jobs: 0, side: 0, business: 0, garage: 0 }, spent: 0 };

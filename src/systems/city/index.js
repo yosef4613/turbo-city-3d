@@ -16,7 +16,8 @@ import { createSurface } from './surface.js';
 import { unify, createFarSheet } from './far_sheet.js';
 import { REFL_LAYER } from '../../shared/layers.js';
 import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
-import { prepareRoadsSteps, buildRoadsSteps, ROAD_LIFT, CURB_H, BANK, BANK_W } from './roads.js';
+import { districtBoxes, districtIn, piersOf, pointInPoly, tileKeyOf } from '../../shared/roads_args.js';
+import { prepareRoadsSteps, buildRoadsSteps, relinkNet, ROAD_LIFT, CURB_H, BANK, BANK_W } from './roads.js';
 import { makeDeckFn, buildBridgesSteps, buildRail } from './bridges.js';
 import { buildBuildingsSteps } from './buildings.js';
 import { buildLandmarksSteps } from './landmarks.js';
@@ -27,6 +28,7 @@ import { buildProps } from './props.js';
 import { seeThrough } from '../../shared/see_through.js';
 import { takePrebuilt } from '../../core/prebuild.js';
 import { RAW as CAR_RAW } from './street/parked_kinds.js';
+import { createLeft } from './street/left.js';
 import * as brands from './brands.js';
 import createFallback from './fallback.js';
 import { createRockslide } from './rockslide.js';
@@ -63,15 +65,6 @@ const SH_CELL = 50, SH_REACH = 180, SH_MOVE = 20, SH_MAXLEN = 250, SH_CAP0 = 240
 // ‏?gpuprobe (UHD, ‏low): בגבעות בלילה החזיתות 7.7 מ"ש (29%) — וילות עם זכוכית מהרצפה לתקרה קרוב לתצפית → low 60→35
 const INT_DIST = { high: 420, medium: 280, low: 35 };
 const PREWARM_MS = 12000; // city.prewarm — לא יותר מזה (מסך הטעינה)
-
-function pointInPoly(x, z, poly) {
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const xi = poly[i][0], zi = poly[i][1], xj = poly[j][0], zj = poly[j][1];
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi || 1e-9) + xi) inside = !inside;
-  }
-  return inside;
-}
 // המרחק מנקודה לקטע. בלי אובייקט לכל קריאה (heightOnRoad נקרא לכל גלגל בכל צעד): מחזיר את המרחק, והנקודה הקרובה
 // והפרמטר — במערך SD של המודול: [x, z, t] (תקפים עד הקריאה הבאה)
 // r3-perf-cpu: במערך קבוע ולא במשתני מודול — מספר עשרוני שנכתב למשתנה מודול מוקצה מחדש (HeapNumber) בכל כתיבה
@@ -195,16 +188,9 @@ export default function create() {
     const h = hFn ? hFn(x, z) : ctx.api('world').heightAt(x, z);
     return Number.isFinite(h) ? h : 0;
   };
-  const districtAt = (x, z) => {
-    for (const d of districts) {
-      if (x < d.minX || x > d.maxX || z < d.minZ || z > d.maxZ) continue;
-      if (pointInPoly(x, z, d.poly)) return d.id;
-    }
-    return 'rural';
-  };
+  const districtAt = (x, z) => districtIn(districts, x, z);
   const tileKey = (x, z) => {
-    const i = Math.max(-2, Math.min(9, Math.floor(x / TILE))), j = Math.max(-2, Math.min(9, Math.floor(z / TILE)));
-    return i * 100 + j;
+    return tileKeyOf(x, z, TILE);
   };
   const tileOf = (x, z) => {
     const k = tileKey(x, z);
@@ -649,6 +635,7 @@ export default function create() {
     parkedCars: () => (props && props.parked ? { ...props.parked.count(), ...props.parked.st } : null),
     // מה עומד ברחוב (לבדיקות — tests/city/door_strips.mjs): עמודים, מדחנים, ספסלים, פחים, תמרורים… ועצים
     streetItems: () => ({ moved: props ? props.doorMoves : [], items: props ? props.breakables.map((b) => ({ id: b.id, kind: b.kind, x: b.x, z: b.z, r: b.r, y: b.y, ang: b.ang, poles: b.poles })) : [], trees: ((world && world.props && world.props.trees) || []).map((t) => [t[0], t[1], t[2]]), billboards: ((world && world.props && world.props.billboards) || []).map((t) => [t.x, t.z]) }),
+    parkedLook: (x, z, r) => (props && props.parked && props.parked.look ? props.parked.look(x, z, r) : null),
     parkedClear: (pts, r) => (props && props.parked && props.parked.keepClear ? props.parked.keepClear(pts, r) : 0),
     /** השלטים "בבעלות טורבו": אילו נכסים בבעלות (economy). מחזיר כמה שלטים רואים, או null כשאין עיר */
     ownerSigns: (ids) => (props && props.ownerSigns ? props.ownerSigns(ids) : null),
@@ -1333,11 +1320,19 @@ export default function create() {
     if (props && props.setLampQuality) props.setLampQuality(lq[0], lq[1]);
   }
 
+  let left = null, leftSave = null;
   // (r6-bikes) אופניים שנלקחו מהמתקן: מתמלא שוב כשהשחקן רחוק
   function stepRacks(V) {
     const P = ctx.api('player');
     const q = P && ((P.positionInto && P.positionInto(pkPos)) || (P.position && P.position()));
-    if (q) props.bikeRacks.step(V, q, P.lastVehicle ? P.lastVehicle() : null);
+    if (!q) return;
+    if (!left) { // (r8-bikes) מה שלקחו ועזבו נשאר בעולם, והמקום שלו ריק (street/left.js)
+      left = createLeft(ctx, (kind, x, z) => (kind === 'bike' ? props.bikeRacks.spot(x, z) : props.parked ? props.parked.spot(x, z) : null));
+      props.bikeRacks.setLeft(left); if (props.parked) props.parked.setLeft(left);
+      if (leftSave) { left.load(leftSave); leftSave = null; }
+    }
+    left.step(q);
+    props.bikeRacks.step(V, q, P.lastVehicle ? P.lastVehicle() : null);
   }
 
   // (r4-gfx-streets) מכוניות חונות (street/parked.js): מתחלפות ברכב אמיתי לפני פגיעה או כשעומדים לידן, ומתמלאות לפי השעה
@@ -1346,7 +1341,7 @@ export default function create() {
     if (!props || !props.parked) return;
     const P = ctx.api('player');
     if (!P || !P.position) return;
-    pkArg.V = V; pkArg.vlist = list; pkArg.hour = ctx.clock.tod;
+    pkArg.V = V; pkArg.vlist = list; pkArg.hour = ctx.clock.tod; pkArg.day = ctx.clock.day;
     pkArg.pos = (P.positionInto && P.positionInto(pkPos)) || P.position();
     pkArg.foot = P.mode ? P.mode() === 'foot' : false;
     props.parked.step(pkArg);
@@ -1387,23 +1382,20 @@ export default function create() {
       { const f = ctx.params && ctx.params.get ? ctx.params.get('citylod') : null; if (f === '0' || f === '1' || f === '2' || f === '3') forceLod = Number(f); }
       { const f = ctx.params && ctx.params.get ? ctx.params.get('cityprez') : null; if (f === '0') { prezMode = 'off'; prezOn = false; } else if (f === '1') prezMode = 'on'; }
       { const f = ctx.params && ctx.params.get ? ctx.params.get('citycheap') : null; if (f) { const l = f.split(','); api.setCheap({ noise: l.includes('noise'), env: l.includes('env'), interior: l.includes('interior'), lamps: l.includes('lamps') }); } }
-      districts = (world.districts || []).map((d) => {
-        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-        for (const p of d.poly || []) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
-        return { id: d.id, poly: d.poly || [], minX, maxX, minZ, maxZ };
-      });
+      districts = districtBoxes(world.districts);
       hFn = (ctx.status('world') === 'ok' && ctx.api('world').heightFn && ctx.api('world').heightFn()) || null;
       mats = makeMaterials();
       for (const u of [U.uGoodsTex, U.uGndTex]) if (u.value && ctx.api('render').keepTexture) ctx.api('render').keepTexture(u.value); // 8 ו-10 מ"ב — אחרי ההעלאה לא נחוצים בזיכרון
-      const deckY = makeDeckFn(world, H);
       startPacker();
       const T = [performance.now()];
       const mark = () => T.push(performance.now());
       await breathe();
-      net = await sliced(prepareRoadsSteps(world, { H, district: districtAt, deckY }));
+      const ready = await takePrebuilt('city.roads'); // הכבישים נבנו ב-Worker (roads_job.js), או null — נבנים כאן, באותו קוד
+      net = ready ? relinkNet(ready.net, world) : await sliced(prepareRoadsSteps(world, { H, district: districtAt, deckY: makeDeckFn(world, H) }));
       mark();
       indexRoads();
       const roadDist = (x, z) => { const b = nearestSeg(x, z, 60); return b ? { dist: Math.max(0, b.d - b.seg.hw), x: b.x, z: b.z } : null; };
+      const dealer = await import('./rooms/dealer_exterior.js').catch((e) => { ctx.warn('סוכנות הרכב לא נטענה: ' + (e && e.message)); return null; }); // קובץ משלו (הגודל של city)
       const env = {
         H, geo, district: districtAt, roadDist,
         detail: addDetail,
@@ -1424,7 +1416,7 @@ export default function create() {
         brands,
         vehicleSize: (type) => { const V = ctx.api('vehicles'); return V.spec ? V.spec(type) : null; },
         vehiclePos: (vid) => { const v = ctx.api('vehicles').get(vid); return v ? { x: v.x, z: v.z } : null; },
-        mats, net,
+        mats, net, dealer,
         poi: (id) => (world.poi || []).find((p) => p.id === id) || null,
         extra: [],
         primes: [], // אטלסים שעולים לכרטיס ברצועות בסוף הבנייה (airport)
@@ -1440,9 +1432,15 @@ export default function create() {
       if (ctx.engine && ctx.engine.fresh) import('./airport/signs.js').then((m) => m.earlyAirportLogos()).catch(() => {});
       env.trees = (world.props && world.props.trees) || [];
       // מזחים: מעקה הגדה לא חוסם את הכניסה אליהם (roads.js)
-      env.piers = (world.areas || []).filter((a) => a.kind === 'pier' && a.poly).map((a) => ({ x0: Math.min(...a.poly.map((q) => q[0])), x1: Math.max(...a.poly.map((q) => q[0])), z0: Math.min(...a.poly.map((q) => q[1])), z1: Math.max(...a.poly.map((q) => q[1])) }));
+      env.piers = piersOf(world);
       env.world = world; // מקומות החניה: תחנות האוטובוס (roads.js: parkBays)
-      const { signalHeads } = await sliced(buildRoadsSteps(net, env));
+      const { signalHeads } = ready || await sliced(buildRoadsSteps(net, env));
+      if (ready) {
+        for (const g of ready.geos) tileOf(g.x, g.z)[g.layer] = Geo.of(g);
+        for (const b of ready.boxes) addCollider(b, null);
+        for (const d of ready.decks) addDeckSeg(d);
+        ready.geos = ready.boxes = ready.decks = null;
+      }
       stats.street = buildStreetMarks(world, net, env); // (r4-gfx-streets) גומות עצים והנמכות במעברי חצייה
       mark();
       await breathe();
@@ -1535,6 +1533,8 @@ export default function create() {
       // הרמה בפועל — של render (ההגדרה יכולה להיות 'auto'); render:quality מגיע בכל שינוי
       const rq = () => { const q = ctx.api('render').quality(); return DETAIL[q] ? q : ctx.settings.get('quality'); };
       ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(rq()); });
+      // רכב שנלקח מהתנועה — גם הוא נשאר איפה שעזבו אותו (לא באמצע משימה, ולא ניידת)
+      ctx.on('vehicle:driver', (e) => { if (!left || !e || e.driver !== 'player' || e.prev !== 'ai') return; const M = ctx.api('missions'), g = ctx.api('vehicles').get(e.vid); if (g && !/^police/.test(g.type) && !(M && M.active && M.active())) left.add(e.vid); });
       ctx.on('render:quality', (e) => { if (e && e.level) setQuality(e.level); });
       // r4-stall-gc: הדגימות לאורך הכבישים משמשות רק בבנייה (city, ובסוף הטעינה גם גרף הולכי הרגל) — ~320 אלף צמתים בערימה
       ctx.on('core:ready', () => { hFn = null; if (net && net.E) for (const q of net.E) { q.samples = null; q.draw = null; } });
@@ -1652,8 +1652,8 @@ export default function create() {
         if (M) M.add('city.landmarks', performance.now() - tm);
       }
     },
-    save: () => ({ ...(props ? { broken: props.save() } : {}), ...(lm?.airport?.terminal?.save ? { terminal: lm.airport.terminal.save() } : terminalSave ? { terminal: terminalSave } : {}), ...(lm && lm.mall ? { mall: lm.mall.save() } : {}), ...(lm && lm.rooms ? { rooms: lm.rooms.save() } : roomsSave ? { rooms: roomsSave } : {}), ...(lm && lm.inside ? { inside: lm.inside.save() } : insideSave ? { inside: insideSave } : {}) }),
-    load(slice) { if (props && slice && slice.broken) props.restore(slice.broken); if (lm?.airport?.terminal?.load) lm.airport.terminal.load(slice && slice.terminal); else terminalSave = (slice && slice.terminal) || null; if (lm && lm.mall) lm.mall.load((slice && slice.mall) || { bag: [] }); else mallSave = (slice && slice.mall) || null; /* שמירה בלי תיק — בלי הקניות של המשחק הקודם */ if (slice && slice.rooms) { if (lm && lm.rooms) lm.rooms.load(slice.rooms); else roomsSave = slice.rooms; } if (lm && lm.inside) lm.inside.load((slice && slice.inside) || { bag: [] }); else insideSave = (slice && slice.inside) || null; },
+    save: () => ({ ...(left ? { left: left.save() } : leftSave ? { left: leftSave } : {}), ...(props ? { broken: props.save() } : {}), ...(lm?.airport?.terminal?.save ? { terminal: lm.airport.terminal.save() } : terminalSave ? { terminal: terminalSave } : {}), ...(lm && lm.mall ? { mall: lm.mall.save() } : {}), ...(lm && lm.rooms ? { rooms: lm.rooms.save() } : roomsSave ? { rooms: roomsSave } : {}), ...(lm && lm.inside ? { inside: lm.inside.save() } : insideSave ? { inside: insideSave } : {}) }),
+    load(slice) { { const l = (slice && slice.left) || []; if (left) left.load(l); else leftSave = l; } if (props && slice && slice.broken) props.restore(slice.broken); if (lm?.airport?.terminal?.load) lm.airport.terminal.load(slice && slice.terminal); else terminalSave = (slice && slice.terminal) || null; if (lm && lm.mall) lm.mall.load((slice && slice.mall) || { bag: [] }); else mallSave = (slice && slice.mall) || null; /* שמירה בלי תיק — בלי הקניות של המשחק הקודם */ if (slice && slice.rooms) { if (lm && lm.rooms) lm.rooms.load(slice.rooms); else roomsSave = slice.rooms; } if (lm && lm.inside) lm.inside.load((slice && slice.inside) || { bag: [] }); else insideSave = (slice && slice.inside) || null; },
     snapshot() {
       if (fb) return { ...fb.snapshot(), mode: 'fallback-grid' };
       const c = props.count();

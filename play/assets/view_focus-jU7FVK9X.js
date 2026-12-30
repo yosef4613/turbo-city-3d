@@ -1,0 +1,1 @@
+var e={on:!1,x:0,z:0,h:0,next:null,cars:1};function t(t,n=null,r=1){e.cars=r,t?(e.on=!0,e.x=t.x,e.z=t.z,e.h=t.h||0,e.next=n):(e.on=!1,e.next=null)}export{t as n,e as t};

@@ -4,6 +4,7 @@
 // רק סביב השחקן: נוצרים ב-150–400 מ' מחוץ לשדה הראייה, נעלמים מעבר ל-460 מ'. שחרור קיפאון: רכב שתקוע מעל 8 שנ׳ —
 // מוותר על הפנייה / נעלם כשלא רואים אותו; מעל 17 שנ׳ — נעלם בכל מקרה (המטרה: אף פעם לא פקק תקוע).
 // תחבורה ותפאורה (אוטובוסים, רכבת, מטוסים, אוניות, מעבורת) — transit.js. ראשי הרמזורים — heads.js (רק כש-city לא מציירת אותם).
+import { VIEW } from '../../shared/view_focus.js';
 import * as THREE from 'three';
 import { HARBOR, TB } from '../../shared/bigbridges.js';
 import { buildNetSteps, pointAt, project } from './lanes.js';
@@ -129,7 +130,7 @@ export default function create() {
     // איכות נמוכה (סבב 3, מהירות): 70% מהרכבים — פחות פיזיקה, פחות נהגים וירטואליים ופחות קריאות ציור
     const R = ctx.api('render');
     const qm = R && R.quality && R.quality() === 'low' ? 0.7 : 1;
-    return Math.max(0, Math.min(cfg.count.max, Math.round(cfg.count.base * density * easeK * hourMul() * dm * qm)));
+    return Math.max(0, Math.min(cfg.count.max, Math.round(cfg.count.base * density * easeK * (VIEW.on ? VIEW.cars : 1) * hourMul() * dm * qm)));
   }
   // שדה הראייה: המצלמה מאחורי השחקן ומביטה לכיוון שלו (דטרמיניסטי, לא תלוי בציור)
   function visible(x, z) {
@@ -318,6 +319,21 @@ export default function create() {
     const a = spawnAt(lane, slot.s, f || undefined);
     if (a && f) a.fleet = true;
     return !!a;
+  }
+
+  // סרט הפתיחה: ממלאים את המקום של השוט הבא (רחוק מהמצלמה של עכשיו), רכב או שניים בכל פעם — בחיתוך הכביש כבר חי
+  const NEXT_R = 260;
+  function spawnAhead(need) {
+    const N = VIEW.next, r = rngSpawn, C = net.cell;
+    if ((N.x - focus.x) ** 2 + (N.z - focus.z) ** 2 < 450 * 450) return; // קרוב לשוט הנוכחי — שם כבר יש תנועה
+    for (let k = 0, made = 0; k < 24 && made < 2 && made < need; k++) {
+      const th = r.next() * Math.PI * 2, rad = Math.sqrt(r.next()) * (NEXT_R - 20);
+      const arr = net.grid.get(Math.floor((N.x + Math.cos(th) * rad) / C) * 1000 + Math.floor((N.z + Math.sin(th) * rad) / C));
+      if (!arr || !arr.length) continue;
+      const slot = net.slots[arr[Math.floor(r.next() * arr.length)]], lane = net.lanes[slot.lane];
+      if (lane.blocked || excluded(slot.x, slot.z) || !clearAt(lane, slot.s, 12)) continue;
+      if (spawnAt(lane, slot.s)) made++;
+    }
   }
 
   // ---------- מכשולים חיצוניים (השחקן ורכבים שאינם של התנועה) ----------
@@ -515,7 +531,7 @@ export default function create() {
   }
   function buildObstacles() {
     clearPseudos();
-    if (!focus.ok) return;
+    if (!focus.ok || focus.mode === 'view') return;
     if (focus.mode === 'drive' && focus.vid) {
       const sp = focus.spec || FALLBACK_DIMS;
       addObstacle('player', focus.x, focus.z, focus.h, focus.v, sp.len, sp.w, null);
@@ -800,6 +816,7 @@ export default function create() {
       focus.x = pp.x; focus.z = pp.z; focus.h = pp.heading || 0; focus.v = pp.speed || 0; focus.ok = true;
       focus.mode = P.mode ? P.mode() : 'drive';
       const pv = P.vehicle ? P.vehicle() : null;
+      if (VIEW.on) { focus.x = VIEW.x; focus.z = VIEW.z; focus.h = VIEW.h; focus.v = 0; focus.mode = 'view'; }
       if (pv !== focus.vid) { focus.vid = pv; focus.spec = null; if (pv) { const g = Vv.get(pv); if (g) focus.spec = specOf(g.type); } }
     }
     if (stepNo % 60 === 1) { const d = ctx.api('world').district(focus.x, focus.z); focus.district = d ? d.id : null; }
@@ -967,16 +984,22 @@ export default function create() {
     // 6) הופעה והיעלמות
     if (stepNo % 4 === 0) {
       const R = cfg.spawn.despawn;
-      let mine = 0;
+      let mine = 0, ahead = 0;
       for (let i = agents.length - 1; i >= 0; i--) {
         const a = agents[i];
         if (a.owner !== 'traffic') continue;
         const ddx = a.x - focus.x, ddz = a.z - focus.z;
-        if (ddx * ddx + ddz * ddz > R * R) { dropAgent(a, true); continue; }
+        if (ddx * ddx + ddz * ddz > R * R) {
+          // סרט הפתיחה: רכבים שכבר נוסעים במקום של השוט הבא נשארים
+          const N = VIEW.on ? VIEW.next : null;
+          if (!N || (a.x - N.x) ** 2 + (a.z - N.z) ** 2 > NEXT_R * NEXT_R) dropAgent(a, true); else ahead++;
+          continue;
+        }
         mine++;
       }
       const T = target();
       const initial = stepNo < 100;
+      if (VIEW.on && VIEW.next && ahead < T * 0.6) spawnAhead(T * 0.6 - ahead);
       if (mine < T) {
         const tries = initial ? 80 : 6, cap = initial ? 4 : 2;
         let made = 0;
@@ -1154,6 +1177,8 @@ export default function create() {
     transit: () => (transit ? transit.counts() : { buses: 0, trains: 0, planes: 0, ships: 0 }),
     // סרט הפתיחה: המסלול פנוי למטוס של הסרט (airport/ops.js)
     runwayHold(on) { const A = transit && transit.airport; if (A && A.ops) A.ops.runwayHold(!!on); },
+    // סרט הפתיחה: מקדמים את הרכבות עד שהשעון שלהן הוא sec, כדי שרכבת תעבור על גשר המיתרים בשוט שלו
+    railSkip(sec) { if (transit && transit.railSkip && sec > simT) transit.railSkip(sec - simT, focus); },
     // הקרונות של הרכבות במרחק ≤ r — נוספים ל-out: {x,y,z,heading,len,w,h,side} (לשחקן ברגל: הרכבת היא קיר, לא רוח)
     trainsNear(x, z, r, out) { const R = transit && transit.rail ? transit.rail() : null; if (R && R.near) R.near(x, z, r, out); return out; },
     // האוניות והמעבורת ליד הסירה של השחקן: {x,z,heading,len,w,v}

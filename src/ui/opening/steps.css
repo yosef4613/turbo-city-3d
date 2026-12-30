@@ -14,9 +14,9 @@
 .tcui .tco-steps.on { opacity: 1; transform: none; }
 .tcui .tco-steps.ok { border-color: var(--tc-ok); box-shadow: 0 0 0 2px rgba(80, 220, 140, 0.35), 0 10px 28px rgba(0, 0, 0, 0.45); }
 .tcui .tco-steps .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.tcui .tco-steps .no { flex: none; min-width: 26px; height: 26px; border-radius: 13px; background: #ffd36a; color: #2a1500; font-weight: 900; display: grid; place-items: center; font-size: 13px; }
-.tcui .tco-steps .tt { flex: 1; font-weight: 800; color: #ffd36a; font-size: 15px; }
-.tcui .tco-steps .cnt { font-size: 11px; color: var(--tc-mut); font-variant-numeric: tabular-nums; }
+.tcui .tco-steps .no { flex: none; min-width: 26px; height: 26px; border-radius: 13px; background: #ffd36a; color: #2a1500; font-weight: 900; display: grid; place-items: center; font-size: max(13px, var(--tc-min, 12px)); }
+.tcui .tco-steps .tt { flex: 1; font-weight: 800; color: #ffd36a; font-size: max(15px, var(--tc-min, 12px)); }
+.tcui .tco-steps .cnt { font-size: max(11px, var(--tc-min, 12px)); color: var(--tc-mut); font-variant-numeric: tabular-nums; }
 .tcui .tco-steps .txt { font-size: var(--tc-fs-sm, 14px); line-height: 1.5; min-height: 2.9em; }
 .tcui .tco-steps .keys { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; margin: 6px 0 4px; }
 .tcui .tco-steps .ft { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
@@ -25,7 +25,7 @@
 .tcui .tco-steps .dots i.done { background: var(--tc-ok); }
 .tcui .tco-steps .dots i.on { width: 18px; background: #ffd36a; }
 .tcui .tco-steps .skip {
-  pointer-events: auto; cursor: pointer; border: 0; font: 700 12px/1 var(--tc-font, inherit); color: var(--tc-ink);
+  pointer-events: auto; cursor: pointer; border: 0; font: 700 max(12px, var(--tc-min, 12px))/1 var(--tc-font, inherit); color: var(--tc-ink);
   background: rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 6px 10px;
 }
 .tcui .tco-steps .skip:hover { background: rgba(255, 255, 255, 0.2); }
@@ -36,7 +36,7 @@
 .tcui .tco-ptr svg { position: absolute; left: -20px; top: -60px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.55)); animation: tcoPtrBob 900ms ease-in-out infinite alternate; transform-origin: 20px 60px; }
 .tcui .tco-ptr .lab {
   position: absolute; left: 50%; top: -92px; transform: translateX(-50%); white-space: nowrap; direction: rtl;
-  font: 800 13px/1 var(--tc-font, inherit); color: #2a1500; background: #ffd36a; border-radius: 9px; padding: 5px 9px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  font: 800 max(13px, var(--tc-min, 12px))/1 var(--tc-font, inherit); color: #2a1500; background: #ffd36a; border-radius: 9px; padding: 5px 9px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
 }
 .tcui .tco-ptr .ring { position: absolute; left: -22px; top: -8px; width: 44px; height: 16px; border-radius: 50%; border: 3px solid #ffd36a; animation: tcoPtrRing 1.2s ease-out infinite; }
 .tcui .tco-ptr.edge svg { top: -26px; left: -20px; transform-origin: 20px 26px; transform: rotate(var(--rot, 0deg)); animation: none; }

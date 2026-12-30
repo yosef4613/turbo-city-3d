@@ -99,14 +99,14 @@ export function derive(info, upg = {}) {
   const ratios = [];
   for (let i = 0; i < N; i++) ratios.push(N === 1 ? Rtop : R1 * Math.pow(Rtop / R1, i / (N - 1)));
   const wf = info.drive === 'fwd' ? 0.6 : sporty && info.drive !== 'fwd' ? 0.46 : big ? 0.42 : 0.53; // חלק המשקל על הסרן הקדמי
-  const susp = boat ? 0 : big ? 0.34 : sporty ? 0.2 : info.id === 'jeep' || info.id === 'pickup' || info.id === 'oldpickup' ? 0.32 : 0.26;
+  const susp = boat ? 0 : info.form === 'tractor' ? 0.2 : big ? 0.34 : sporty ? 0.2 : info.id === 'jeep' || info.id === 'pickup' || info.id === 'oldpickup' ? 0.32 : 0.26;
   const comp0 = susp * 0.36;
   const H = info.h, L = info.len, W = info.w;
   // דו־גלגלי / טרקטורון (r3-car-types): H כולל את הרוכב — מרכז הכובד נמוך (המנוע והשלדה), כדי שהמודל של 4 הגלגלים לא יתהפך
   const comY = boat ? info.b.fb * 0.25 : info.form ? info.d.gc + 0.28 : (info.d.gc + H * (big ? 0.34 : 0.26));
   const comZ = boat ? info.len * 0.06 : info.zF + info.wb * (1 - wf);
   const kI = (a, b) => (m / 12) * (a * a + b * b);
-  const CORNER_K = boat || pedal ? 1 : big ? 1.3 : info.form === 'bike' ? (info.vmax > 35 ? 1.08 : 1.02) : info.form ? 1.2 : sporty ? 1.4 : 1.5, YAW_K = boat || pedal ? 0 : big ? 2 : info.form === 'bike' ? 0 : info.form ? 3 : 5;
+  const CORNER_K = boat || pedal ? 1 : big ? 1.3 : info.form === 'bike' ? (info.vmax > 35 ? 1.45 : 1.2) : info.form ? 1.2 : sporty ? 1.4 : 1.5, YAW_K = boat || pedal ? 0 : big ? 2 : info.form === 'bike' ? 0 : info.form ? 3 : 5;
   const I = boat ? [kI(H, L) * 1.4, kI(W, L) * 1.1, kI(W, H) * 2.2] : [kI(H, L) * 1.35, kI(W, L), kI(W, H) * 1.7];
   return {
     m, P, vmax, Crr, CdA, eta, Tpeak, tc, tk: TK[ckind], redline, idle, ratios, N, r, wf, susp, comp0,
@@ -114,7 +114,7 @@ export function derive(info, upg = {}) {
     comY, comZ, I, invI: I.map((x) => 1 / x),
     mu: info.mu * (1 + 0.055 * grp),
     brake: m * G * 1.2 * (1 + 0.07 * brk),
-    nitroP: P * (0.55 + 0.12 * nit), nitroCap: 1 + 0.33 * nit,
+    nitroP: info.form === 'tractor' ? 0 : P * (0.55 + 0.12 * nit), nitroCap: 1 + 0.33 * nit,
     // סבב 4 — תחושת הנהיגה (ראו tests/vehicles/handling.mjs):
     // engBrake — האטה בלי גז (בלימת מנוע, מ"ש²; חשמלית — השבה) · brkAssist/hbAssist — בלימת ארקייד מעבר לצמיגים (חלק מ-g)
     // hbFront — בלם היד בולם גם מלפנים (ABS, חלק מהאחיזה), hbMu — חיכוך ההחלקה של גלגל נעול
@@ -398,7 +398,7 @@ export function stepFull(v, dt, E) {
     stepCrank(v, ctl, fwdV, dt);
   }
   // ניטרו
-  const nitroOn = !s.pedal && ctl.boost && v.nitro > 0.01 && v.dir > 0 && !v.destroyed && !v.waterKill && (ctl.thr > 0.2 || true);
+  const nitroOn = !s.pedal && ctl.boost && s.nitroP > 0 && v.nitro > 0.01 && v.dir > 0 && !v.destroyed && !v.waterKill && (ctl.thr > 0.2 || true);
   // ניטרו: דחיפה ישירה בגוף (לא דרך הצמיגים — בלי סחרור וענן עשן)
   let Fnitro = 0;
   if (s.pedal && fwdV > 11) Fnitro = -60 * (fwdV - 11); // ירידה תלולה: לא מעבר ל-~45 קמ"ש
@@ -674,6 +674,11 @@ function subStep(v, E, ctl, bp) {
     }
     // דו־גלגלי: הגוף נשאר בכיוון התנועה (אופנוע לא מחליק הצידה) — כמו בלם היד בלי הגה, תמיד
     if (s.bike && avf > 3) { const g = -s.I[1] * (2 * yawW * Math.min(1, ab * 4) + 9 * beta); Tx += ux * g; Ty += uy * g; Tz += uz * g; }
+    // ...ועומד זקוף: הנטייה בפנייה היא של הציור (index.js · _lean). הגוף הפיזי צר, ובלי זה הוא מתהפך החוצה באחיזה חזקה
+    if (s.bike && !s.pedal) {
+      const e = (uy * nz - uz * ny) * fx + (uz * nx - ux * nz) * fy + (ux * ny - uy * nx) * fz, r = Wx * fx + Wy * fy + Wz * fz;
+      const g = (e * 90 - r * 12) * s.I[2]; Tx += fx * g; Ty += fy * g; Tz += fz * g;
+    }
     if (hb && avf > 2) {
       // בלם יד בלי הגה: עוצרים ישר (מרסנים סיבוב ומיישרים את הרכב עם כיוון התנועה)
       if (Math.abs(ctl.steer) < 0.1) { const g = -s.I[1] * (3 * yawW + 4 * beta); Tx += ux * g; Ty += uy * g; Tz += uz * g; }
@@ -822,6 +827,8 @@ function postStep(v, dt, E) {
     } else { v.inWater = false; v.waterKill = false; }
   }
   // סיבוב הגלגלים (לציור) והחלקה — מעודכן כאן, נקרא ב-frame
+  // דו־גלגלי בפנייה עם גז: הגלגל האחורי "מתחלק" מעט כל הזמן — בלי עשן וחריקה של דריפט (בעמידה, בבלם ובבלם יד — כרגיל)
+  const kL = s.bike && v.controls.throttle > 0 && !v.controls.handbrake && Math.abs(v.speed) > 3 ? 0 : 0.8;
   for (let _wi = 0, _WH = v.wheels; _wi < _WH.length; _wi++) { // r6-cpu: בלי איטרטור (Maglev מקצה אותו)
     const w = _WH[_wi];
     const target = (w.contact ? (w.vL === w.vL ? w.vL : v.speed) : w.spinV * s.r) / s.r; // vL: NaN עד המגע הראשון
@@ -829,7 +836,7 @@ function postStep(v, dt, E) {
     w.spinV = w.contact ? target + extra : w.spinV * (1 - dt * 0.5);
     if (v.controls.handbrake && !w.front) w.spinV = 0;
     w.spin = (w.spin + w.spinV * dt) % (Math.PI * 2);
-    w.skid = w.contact ? clamp((w.slip - 2.5) / 6, 0, 1) + w.slipL * 0.8 : 0;
+    w.skid = w.contact ? clamp((w.slip - 2.5) / 6, 0, 1) + w.slipL * kL : 0;
   }
 }
 

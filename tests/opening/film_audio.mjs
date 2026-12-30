@@ -22,7 +22,7 @@ if (!argv.includes('--no-build')) {
   const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'warn', '--outDir', DIST, '--emptyOutDir'], { cwd: ROOT, stdio: 'inherit' });
   if (b.status !== 0) { console.error('הבנייה נכשלה'); process.exit(1); }
 }
-const LINES = ['radio.morning.01', 'radio.morning.05', 'radio.show_open.07', 'radio.show_open.02', 'radio.weather_sun.02'];
+const LINES = ['radio.morning.01', 'radio.show_open.07', 'radio.show_open.02', 'radio.morning.05', 'radio.weather_sun.02'];
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
 const server = await serve(DIST, 0);

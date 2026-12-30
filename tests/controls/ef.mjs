@@ -3,7 +3,7 @@
 // "כשאני רק קרוב למוסך עם הרכב נפתח לי התפריט של המוסך וזה משבש את הכפתורים של הנהיגה" — כאן בודקים, עם מקלדת אמיתית (?test&keys):
 //  1) ברכב: F לא מוציא מהרכב; E מוציא; E ליד הרכב — נכנסים.
 //  2) המוסך: עוצרים לידו 6 שנ' — לא נפתח כלום, רק הנחיה קטנה "F — המוסך של טורבו" (וגם בשורת המקשים); W נוסע;
-//     F פותח את מסך המוסך; W ממשיך לנסוע כשהוא פתוח; מתרחקים — נסגר לבד; F שוב / Esc — סוגרים; E ליד המוסך — יוצאים
+//     F פותח את מסך המוסך; W ממשיך לנסוע כשהוא פתוח; מתרחקים — נסגר לבד; E / Esc — סוגרים; E ליד המוסך — יוצאים
 //     מהרכב (לא תפריט); ברגל F פותח; E ליד הרכב — נכנסים.
 //  3) הבית: E ליד הדלת בלי רכב — לא נכנסים; F — נכנסים; E ליד דלת היציאה — יוצאים; רכב צמוד — E לרכב; ברכב שעצר — F הביתה.
 //  4) במשימה: ליד המוסך עם מטרה "F — צלם" — F עושה את הפעולה במשימה (לא המוסך); E יוצא מהרכב — המטרה
@@ -116,9 +116,9 @@ try {
   await step(20);
   await press('KeyF', 6);
   const g6a = await ev(() => window.__H.s());
-  await press('KeyF', 6);
+  await press('KeyE', 6);
   const g6 = await ev(() => window.__H.s());
-  ok('F שוב — סוגר את מסך המוסך', g6a.app === 'garage' && g6.open === null, JSON.stringify({ before: g6a.app, after: g6.open }));
+  ok('E — סוגר את מסך המוסך, ונשארים ברכב', g6a.app === 'garage' && g6.open === null && g6.mode === 'drive', JSON.stringify({ before: g6a.app, after: g6.open }));
   await press('KeyF', 6);
   await press('Escape', 6);
   const g7 = await ev(() => window.__H.s());
@@ -132,7 +132,7 @@ try {
   await press('KeyF', 6);
   const g10 = await ev(() => window.__H.s());
   ok('ברגל: F פותח את מסך המוסך', g10.app === 'garage', String(g10.app));
-  await press('KeyF', 6);
+  await press('Escape', 6); // הסימון נפתח על הלשונית ולא על ה-X, ולכן F כבר לא סוגר
   await ev((vid) => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), v = V.get(vid); P.teleport(v.x + Math.cos(v.heading) * 2.4, v.z + Math.sin(v.heading) * 2.4, 0); T.step(3); }, s10.vid);
   await press('KeyE', 200);
   const g11 = await ev(() => window.__H.s());

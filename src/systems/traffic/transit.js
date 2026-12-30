@@ -918,7 +918,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   }
   const _cc = new THREE.Color();
   // ---------- השובל ----------
-  let wakes = null, lastNow = 0;
+  let wakes = null, lastNow = 0; const wakeDir = new THREE.Vector3();
   function feedWakes() {
     if (!wakes) return;
     for (let i = 0; i < ships.length; i++) {
@@ -1007,7 +1007,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       v *= yieldK(sh, v, dt);
       sh.vs = v;
       sh.s += v * dt;
-      if (sh.s >= ph.path.L) { sh.ph = (sh.ph + 1) % sh.phases.length; sh.s = 0; sh.t = 0; sh.vs = 0; }
+      if (sh.s >= ph.path.L) { sh.ph = (sh.ph + 1) % sh.phases.length; sh.s = 0; sh.t = 0; sh.vs = 0; if (sh.phases[sh.ph].kind === 'dock' && (sh.kind === 'container' || sh.kind === 'tanker')) ctx.emit('port:ship', { name: sh.name, kind: sh.kind }); }
     }
     PORT.docked = docked; PORT.dockT = dockT;
   }
@@ -1123,6 +1123,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   yield; try { wakes = createWakes(group); } catch (e) { ctx.warn('השובל לא נבנה: ' + e.message); }
 
   return {
+    railSkip(sec, focus) { if (trains2) for (let t = Math.min(sec, 240); t > 0; t -= 0.25) trains2.update(0.25, focus); },
     update(dt, focus) {
       updateBuses(dt, focus);
       updateTrain(dt, focus);
@@ -1140,7 +1141,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       placeShips(a);
       uTime.value = E.now();
       try { let cp0 = null; try { const c = ctx.api('render').camera(); cp0 = c ? c.position : null; } catch { /* */ } placeTrucks(cp0); } catch (e) { ctx.warn('משאיות הנמל: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); trk = null; }
-      if (wakes) { const nw = E.now(); const dtw = Math.min(0.2, Math.max(0, nw - lastNow)); lastNow = nw; if (frameN % 2 === 0) { try { feedWakes(); } catch (e) { ctx.warn('שובל feed: ' + e.message); } } let cp = null; try { const c = ctx.api('render').camera(); cp = c ? c.position : null; } catch { /* */ } marinaLod(cp); try { wakes.frame(dtw, cp); } catch (e) { ctx.warn('שובל: ' + e.message); wakes.mesh.visible = false; } }
+      if (wakes) { const nw = E.now(); const dtw = Math.min(0.2, Math.max(0, nw - lastNow)); lastNow = nw; if (frameN % 2 === 0) { try { feedWakes(); } catch (e) { ctx.warn('שובל feed: ' + e.message); } } let cp = null; try { const c = ctx.api('render').camera(); if (c) { cp = c.position; c.getWorldDirection(wakeDir); } } catch { /* */ } marinaLod(cp); try { wakes.frame(dtw, cp, cp ? wakeDir : null); } catch (e) { ctx.warn('שובל: ' + e.message); wakes.mesh.visible = false; } }
       if (frameN % 60 === 7 && !logosState) { try { const c = ctx.api('render').camera(); if (c && Math.abs(c.position.x - 1200) + Math.abs(c.position.z - 2760) < 1600) loadLogos(); } catch { /* מתעלמים */ } }
       placeFar();
       if (atlas) atlas.pump(); // לוגואי המטען — רצועה בפריים

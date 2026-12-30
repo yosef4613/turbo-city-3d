@@ -93,8 +93,26 @@ function threeAllocPlugin() {
     // להוסיף כלום לתמונה. צבע שחור → מיקום קבוע, והמטמון של האחידים לא שולח אותו שוב
     [/(const uniforms = state\.(spot|point)\[ \w+ \];)(\s*uniforms\.position\.setFromMatrixPosition\( light\.matrixWorld \);\s*uniforms\.position\.applyMatrix4\( viewMatrix \);)/g, 2,
       '$1\n\n\t\t\t\tif ( tcDark( uniforms ) ) { $2Length ++; continue; }\n$3'],
+    // r7-fast: מאפיין של שלמים לא מנורמלים (skinIndex, סוג חומר) עולה לכרטיס כ-float. ב-Windows ‏(ANGLE/D3D11) אין המרה כזאת בחומרה, ולכן
+    // בציור הראשון של כל תוכנית כזאת הדפדפן הידר לה שיידר קודקודים שני — סינכרוני, מאות מ"ש באמצע המשחק (יציאה מהרכב ליד בית)
+    [/(function createBuffer\( attribute, bufferType \) \{\s*)const array = attribute\.array;(\s*const usage = attribute\.usage;\s*)const size = array\.byteLength;/g, 1, '$1const array = tcAttr( attribute, bufferType );$2const size = attribute.array.byteLength;'],
+    [/(attribute\.onUploadCallback\(\);\s*let type;\s*)if \( array instanceof Float32Array \) \{/g, 1, '$1if ( array.tcHalf === true ) {\n\n\t\t\ttype = gl.HALF_FLOAT;\n\n\t\t} else if ( array instanceof Float32Array ) {'],
+    [/(function updateBuffer\( buffer, attribute, bufferType \) \{\s*)const array = attribute\.array;/g, 1, '$1const array = tcAttr( attribute, bufferType );'],
+    // r8-fast: מאגר שלא השתנה (רוב הגאומטריה) — חזרה מיד, בלי שני חיפושים ב-WeakMap לכל תכונה של כל רשת בכל פריים. buffers שונה אחרי אובדן הקשר
+    [/(function update\( attribute, bufferType \) \{\s*if \( attribute\.isInterleavedBufferAttribute \) attribute = attribute\.data;\s*)(if \( attribute\.isGLBufferAttribute \))/g, 1, '$1if ( attribute.tcV === attribute.version && attribute.tcW === buffers ) return;\n\n\t\t$2'],
+    [/(const data = buffers\.get\( attribute \);\s*)(if \( data === undefined \) \{\s*buffers\.set\( attribute, createBuffer\( attribute, bufferType \) \);)/g, 1, '$1attribute.tcV = attribute.version;\n\t\tattribute.tcW = buffers;\n\n\t\t$2'],
+    [/(gl\.deleteBuffer\( data\.buffer \);\s*)(buffers\.delete\( attribute \);)/g, 1, '$1attribute.tcW = undefined;\n\n\t\t\t$2'],
   ];
   const HEAD = `
+const tcHalfs = new Uint16Array( 384 ); // -128..255
+for ( let v = - 128; v < 256; v ++ ) { if ( v === 0 ) continue; const a = Math.abs( v ), e = 31 - Math.clz32( a ); tcHalfs[ v + 128 ] = ( v < 0 ? 0x8000 : 0 ) | ( ( e + 15 ) << 10 ) | ( ( a / ( 1 << e ) - 1 ) * 1024 ); }
+function tcAttr( attribute, target ) {
+	const a = attribute.array;
+	if ( target !== 0x8892 || attribute.normalized !== false || attribute.isFloat16BufferAttribute || attribute.gpuType === IntType ) return a;
+	if ( a instanceof Uint8Array || a instanceof Int8Array || a instanceof Uint8ClampedArray ) { const h = new Uint16Array( a.length ); for ( let i = 0, n = a.length; i < n; i ++ ) h[ i ] = tcHalfs[ a[ i ] + 128 ]; h.tcHalf = true; return h; }
+	if ( a instanceof Uint16Array || a instanceof Int16Array ) return new Float32Array( a );
+	return a;
+}
 const tcDark = ( u ) => { const c = u.color; if ( c.r !== 0 || c.g !== 0 || c.b !== 0 ) return false; u.position.set( 0, 0, 1 ); if ( u.direction ) u.direction.set( 0, 0, 1 ); return true; };
 const tcD = new Float64Array( 4 ), tcU2 = new Float32Array( 2 ), tcU3 = new Float32Array( 3 ), tcU4 = new Float32Array( 4 ), tcM3 = new Float32Array( 9 ), tcM4 = new Float32Array( 16 );
 const tcFloatLen = { 0x1406: 1, 0x8b50: 2, 0x8b51: 3, 0x8b52: 4, 0x8b5a: 4, 0x8b5b: 9, 0x8b5c: 16 };
@@ -208,13 +226,15 @@ export default defineConfig({
             { name: 'bridges-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/](tower|cable)[\\/]near[^\\/]*\.js$/, priority: 6 },
             // r4-fortress: הקרקע והפריסות המשותפות (בלי תלות באף מערכת) — בקובץ משלהן: city קורא אותן כבר בטעינת המודול, ומ-game זה מעגל
             { name: 'places', test: /src[\\/]shared[\\/](terrain|palm|volumes|fortress|clocktower)\.js$/, priority: 7 },
+            { name: 'dealer-out', test: /rooms[\\/]dealer_exterior\.js$/, priority: 9 }, // נטען עם העיר, בקובץ משלו
+            { name: 'places', test: /src[\\/](?:shared[\\/]dealer|systems[\\/]city[\\/]rooms[\\/]dealer_shop)\.js$/, priority: 9 }, // סוכנות הרכב: בלי תלות באף מערכת
             { name: 'places', test: /src[\\/]systems[\\/]city[\\/]synagogue[\\/]layout\.js$/, priority: 7 }, // נקרא גם מ-world (applySite)
             // הקניון מבפנים (city/mall), ערכת הפנים המשותפת והחדרים של העסקים (city/inside) — קובץ אחד, נטען בייבוא דינמי אחרי העיר.
             // יחד בכוונה: הם מייבאים זה מזה (הקניון ← החדרים, הקטלוג ← plan.js של הקניון), ושני קבצים = מעגל ייבוא (undefined באתחול)
             // maxSize משלו, כמו city: המקור חצה 1,000,000 (r5-shops), הקובץ התפצל לשניים במעגל, והקניון וכל החנויות לא נבנו. אחרי כיווץ ~0.65 מ"ב
             { name: 'inside', test: /src[\\/]systems[\\/]city[\\/](inside|mall)[\\/]/, priority: 6, maxSize: 2_400_000 },
             // r4-island: אי הדקל מקרוב (וילות, מזחים, מלון, פנס המפרץ) — קובץ משלו, נטען רק כשמתקרבים; הקרקע, הגשר והטבלאות (villaspec, decks, light, resort) משותפים לצללית הרחוקה (city)
-            { name: 'island-near', test: /src[\\/]systems[\\/]city[\\/]island[\\/](?!index|far|ground|bridge|villaspec|decks|light|resort|door|ramp|west)/, priority: 6 },
+            { name: 'island-near', test: /src[\\/](systems[\\/]city[\\/]island[\\/](?!index|far|ground|bridge|villaspec|decks|light|resort|door|ramp|west|boatspec)|systems[\\/]vehicles[\\/]boat_drawn\.js$|shared[\\/]villa_boats\.js$)/, priority: 6 }, // r7-villas: גם ציור הסירות והטבלה שלהן — בלי זה נוצר מעגל בין שני קבצים והמשחק לא עולה
             { name: 'synagogue-in', test: /src[\\/]systems[\\/]city[\\/]synagogue[\\/]interior[\\/](?!plan|kinds|place)/, priority: 6 }, // הפנים — רק כשמתקרבים לדלת
             { name: 'synagogue-near', test: /src[\\/]systems[\\/]city[\\/]synagogue[\\/](?:exterior|crowd)\.js$/, priority: 6 }, // החזית המפורטת והמתפללים בחוץ
             // r3-skytower-in: מגדל הרקיע מבפנים (הלובי, המעלית, התצפית) — קובץ משלו, נטען רק בכניסה הראשונה

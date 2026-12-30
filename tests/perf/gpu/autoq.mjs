@@ -98,9 +98,9 @@ const minGap = (ch) => { let g = Infinity; for (let i = 1; i < ch.length; i++) i
   ok('פריים חריג בודד של 1.5 שנ\' — לא מוריד רזולוציה', !r.changes.some((c) => c.scale < 1), JSON.stringify(r.changes));
 }
 // 10) r4-fast2x: ‏high נעול (lock) על מסך 60Hz — הפריימים מגיעים רק בכפולות של 16.7 מ"ש. הרמה לא זזה, הרזולוציה מתייצבת
-//     (לא קופצת למעלה-למטה), והקצב ~40 fps
+//     (לא קופצת למעלה-למטה), והקצב ~45 fps
 {
-  const aq = createAutoQuality({ start: 'high', scale: 0.62, lock: true, minScale: 0.5, maxScale: 0.8, targetMs: 25 });
+  const aq = createAutoQuality({ start: 'high', scale: 0.62, lock: true, minScale: 0.5, maxScale: 0.8, targetMs: 22 });
   const V = 1000 / 60;
   let done = 0, shown = 0;
   const r = sim(aq, (s) => { done = Math.max(done, shown - V) + 8 + 45 * s * s; const p = Math.ceil(done / V) * V; const d = Math.max(V, p - shown); shown += d; return d; }, 60);
@@ -109,7 +109,7 @@ const minGap = (ch) => { let g = Infinity; for (let i = 1; i < ch.length; i++) i
 }
 // 11) ‏high נעול וכבד מאוד: יורד לרצפה ונשאר ב-high (בלי חירום)
 {
-  const aq = createAutoQuality({ start: 'high', scale: 0.62, lock: true, minScale: 0.5, maxScale: 0.8, targetMs: 25 });
+  const aq = createAutoQuality({ start: 'high', scale: 0.62, lock: true, minScale: 0.5, maxScale: 0.8, targetMs: 22 });
   const r = sim(aq, (s) => 20 + 120 * s * s, 30);
   ok('high נעול וכבד: רצפה 50%, עדיין high', aq.level === 'high' && aq.scale === 0.5, `scale ${aq.scale} · ${JSON.stringify(r.changes)}`);
 }

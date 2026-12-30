@@ -6,6 +6,7 @@
 // buildTerminalAll(P, L, A) → { main, parts [{i, geo}], glass, signs, colliders {segs, boxes}, spots, bake (נתוני המפה), arr (צד הנחיתה), tris }.
 import { SURF as S, createSurfBuilder, fixtures, BAGS, CHUNK } from './material.js';
 import { createBake } from '../../../../shared/interior_surf.js';
+import { AIR, isOurs } from '../../../../shared/turbo_air.js';
 import { HALL, ZSEC, LAND_X, ZSHOP, ZWIN, AIRLINES } from './plan.js';
 import { LOWER_Y } from './walker.js';
 import { rectMinus, buildArrivals } from './arrivals/build.js';
@@ -103,14 +104,14 @@ function buildTerminal(P, L, holes = []) {
     for (let z = 3; z < ZWIN - 3; z += 4) B.beam([x, 13.2, z], [x, 14.4, z + 2], 0.09, C.steel, S.metal);
   }
   // פסי אור תלויים לאורך האולם
-  const LAND = [-LAND_X, 0, LAND_X, ZSEC], AIR = [HALL.x0, ZSHOP, HALL.x1, ZWIN];
+  const LAND = [-LAND_X, 0, LAND_X, ZSEC], AIRSIDE = [HALL.x0, ZSHOP, HALL.x1, ZWIN];
   for (let x = -198; x <= 198; x += 12) for (const z of [5, 13, 20, 29, 37, 46]) {
     if (z < ZSEC && Math.abs(x) > LAND_X - 4) continue;
     if (z === 29 && !(x > 104 && x < 172)) continue;
     box(x - 6, 11.5, z - 0.14, x + 6, 11.66, z + 0.14, C.dark, S.metal, { skip: 'bew' });
     box(x - 6, 11.46, z - 0.1, x + 6, 11.5, z + 0.1, '#fff0d4', S.glow, { bot: true, skip: 't' });
     for (const e of [-3.6, 3.6]) B.beam([x + e, 11.66, z], [x + e, 13.5, z], 0.02, C.dark, S.metal);
-    lamp(x, z, z > 42 ? 0.34 : 0.44, 8.5, { w: 11.8, d: 0.2, h: 4.2, room: z < ZSEC ? LAND : z === 29 ? null : AIR });
+    lamp(x, z, z > 42 ? 0.34 : 0.44, 8.5, { w: 11.8, d: 0.2, h: 4.2, room: z < ZSEC ? LAND : z === 29 ? null : AIRSIDE });
   }
 
   // ================= הקיר הצפוני (חזית הנוסעים): זכוכית עם הדלתות =================
@@ -223,7 +224,7 @@ function buildTerminal(P, L, holes = []) {
   }
   // ---- דלפקי הצ'ק-אין: 3 עמדות, מאזניים, ומאחור מסוע עם מזוודות שנכנס לקיר ----
   P.checkin.forEach((ck, ci) => {
-    const { x, w } = ck, x0 = x - w / 2, x1 = x + w / 2, col = AIRLINES[ck.airline] ? AIRLINES[ck.airline].color : '#335';
+    const { x, w } = ck, x0 = x - w / 2, x1 = x + w / 2, col = isOurs(ck.airline) ? AIR.body : AIRLINES[ck.airline] ? AIRLINES[ck.airline].color : '#335';
     // הקיר: בסיס, גומחת המסוע (0.4–1.5), חיפוי עץ מעל, גגון עם אור
     box(x0, 0, 21.4, x1, 0.4, 22.1, C.dark, S.metal, { ao: 0.9 }); box(x0, 1.55, 21.4, x1, 4.6, 22.1, C.wood, S.rib, { g: 1, bot: true });
     box(x0, 0.4, 21.95, x1, 1.55, 22.1, '#1b1d20', S.paint, { skip: 'tew' }); box(x0, 0.4, 21.92, x1, 1.55, 21.95, '#202327', S.paint, { skip: 'stew' });
@@ -697,7 +698,7 @@ function buildTerminal(P, L, holes = []) {
 
   // ================= השערים =================
   for (const g of P.gates) {
-    const rx = g.rot ? g.rot.x : g.x - 12, col = AIRLINES[g.airline] ? AIRLINES[g.airline].color : '#335', dx = rx + 3.6, dz = 49.6;
+    const rx = g.rot ? g.rot.x : g.x - 12, col = isOurs(g.airline) ? AIR.body : AIRLINES[g.airline] ? AIRLINES[g.airline].color : '#335', dx = rx + 3.6, dz = 49.6;
     // דלפק השער ליד דלת השרוול
     F.desk(dx, dz, 2.8, 0.8, Math.PI, { panel: C.wood, body: '#cfc6b6' }); box(dx - 1.4, 0.4, dz - 0.415, dx + 1.4, 0.84, dz - 0.4, col, S.carpaint, { ao: 0 });
     F.monitor(dx - 0.4, 1.05, dz + 0.05, 0); bx(dx + 0.5, 1.05, dz + 0.05, 0.26, 0.15, 0.3, '#3a3e43', S.paint);

@@ -149,7 +149,6 @@ export function attachOpening(U) {
     S.last = now;
     if (title.on) title.frame(dt);
     if (film.playing) film.frame(dt);
-    else film.idle(dt);
     if (S.mode === 'play' && !document.hidden) slots.tick(dt);
     perfStep(dt);
   }

@@ -190,7 +190,7 @@ const show = {
   card: (R, e) => sheet(R, { title: 'כרטיס השאלה', w: 640, h: 400, draw: (g, w, h) => Art.card(g, w, h, { card: e.card }) }),
   book: (R, e) => { const c = R.arch.reader.carry; sheet(R, { title: 'מדף ' + TOPICS[e.topic].name, w: 480, h: 640, draw: (g, w, h) => Art.bookCover(g, w, h, { topic: e.topic, title: e.title }), done: () => { if (c && !R.arch.find.active) R.toast('לקחת תיק מהמדף. שולחן העיון באולם, ליד המנורות הירוקות', 'info', 4200); } }); },
   volume: (R) => { R.arch.vol = R.t(); sheet(R, { title: 'ספרו של טבח האונייה', w: 480, h: 640, live: true, draw: (g, w, h, t) => (t < 1.5 ? Art.bookCover(g, w, h, { cook: true }) : Art.logbookPage(g, w, h, { page: 0 })), done: () => R.toast('היומן של ״הנשר״ היה כרוך בפנים! קח אותו לשולחן העיון', 'info', 5200) }); },
-  logbook: (R, e) => { const S = { page: e.page }, last = 4; if (e.browse) { sheet(R, { title: 'יומן ״הנשר״', w: 750, h: 1000, live: true, draw: (g, w, h) => Art.logbookPage(g, w, h, { page: S.page, line: -1 }), foot: '◄ ► לדפדף · F — לסגור', keys: (Q, I) => pageKeys(Q, I, S, last) }); return; } if (R._logSheet && R._sheet === R._logSheet) return; R._logSheet = sheet(R, { title: 'יומן ״הנשר״', w: 750, h: 1000, live: true, draw: (g, w, h) => Art.logbookPage(g, w, h, { page: R.arch.find.page, line: R.arch.find.line }) }); },
+  logbook: (R, e) => { const S = { page: e.page }, last = 4; if (e.browse) { sheet(R, { title: 'יומן ״הנשר״', w: 750, h: 1000, live: true, draw: (g, w, h) => Art.logbookPage(g, w, h, { page: S.page, line: -1 }), foot: '◄ ► לדפדף · F או E — לסגור', keys: (Q, I) => pageKeys(Q, I, S, last) }); return; } if (R._logSheet && R._sheet === R._logSheet) return; R._logSheet = sheet(R, { title: 'יומן ״הנשר״', w: 750, h: 1000, live: true, draw: (g, w, h) => Art.logbookPage(g, w, h, { page: R.arch.find.page, line: R.arch.find.line }) }); },
   visitors: (R, e) => sheet(R, { title: 'ספר המבקרים', w: 1100, h: 800, draw: (g, w, h) => Art.visitorsBook(g, w, h, { barak: e.barak, focus: !!e.close }) }),
   doc: (R, e) => sheet(R, { title: TOPICS[e.topic].name, w: 750, h: 1000, draw: (g, w, h) => Art.docPage(g, w, h, { topic: e.topic }), done: () => { const r = L.readerAct(R.arch.reader, { type: 'close' }); R.arch.reader = r.s; } }),
   newspaper: (R) => sheet(R, { title: 'עיתון', w: 800, h: 1060, draw: (g, w, h) => Art.newspaper(g, w, h) }),
@@ -204,7 +204,7 @@ const show = {
 };
 // הערכה מנקה את ההנחיה בצעד שאחרי הפעולה, לכן מציגים רגע אחר כך
 function hintKeys(R, text) { const n = (R._hk = (R._hk || 0) + 1); if (!text) { R.call('ui', 'prompt', null); return; } R.after(0.1, () => { if (R._hk === n) R.call('ui', 'prompt', { keys: [], text, sub: '' }); }); }
-function pageKeys(R, I, S, last) { if (I.pressed('left')) { S.page = Math.min(last, S.page + 1); I.consume('left'); } else if (I.pressed('right')) { S.page = Math.max(0, S.page - 1); I.consume('right'); } else if (I.pressed('action')) { I.consume('action'); hintKeys(R, null); R.locked = false; R._sheet.close(); } }
+function pageKeys(R, I, S, last) { if (I.pressed('left')) { S.page = Math.min(last, S.page + 1); I.consume('left'); } else if (I.pressed('right')) { S.page = Math.max(0, S.page - 1); I.consume('right'); } else if (I.pressed('action') || I.pressed('use')) { I.consume('action'); I.consume('use'); hintKeys(R, null); R.locked = false; R._sheet.close(); } }
 const run = (R, r, key) => { if (key) R.arch[key] = r.s; effects(R, 'archive', r.out, show); };
 
 // ---------- פעולות ----------
@@ -220,10 +220,10 @@ function safeUI(R) {
   }, foot: '▲▼ לסובב · ◄► חלון אחר · F — לקבוע · E — לעזוב' });
 }
 function slidesUI(R) {
-  const S = sheet(R, { title: 'שולחן האור', w: 960, h: 640, live: true, draw: (g, w, h) => Art.lightTable(g, w, h, { world: R.world, k: slideKs(R) }), options: [...Object.entries(SLIDES).map(([id, q]) => ({ label: (R.arch.slides.on[id] ? 'להוריד: ' : 'להניח: ') + q.name, run: () => { run(R, L.slideToggle(R.arch.slides, id, R.t()), 'slides'); R.redraw('lightTable'); slidesUI(R); } }))] }); void S;
+  const S = sheet(R, { title: 'שולחן האור', w: 960, h: 640, live: true, draw: (g, w, h) => Art.lightTable(g, w, h, { world: R.world, k: slideKs(R) }), options: [...Object.entries(SLIDES).map(([id, q]) => ({ label: (R.arch.slides.on[id] ? 'להוריד: ' : 'להניח: ') + q.name, item: { name: q.name, state: R.arch.slides.on[id] ? 'על השולחן' : undefined, verb: R.arch.slides.on[id] ? 'להוריד' : 'להניח', art: { kind: 'map' } }, run: () => { run(R, L.slideToggle(R.arch.slides, id, R.t()), 'slides'); R.redraw('lightTable'); slidesUI(R); } }))] }); void S;
 }
 function catalogUI(R, page = 0) {
-  const ids = TOPIC_IDS.slice(page * 6, page * 6 + 6); R.menu('הקטלוג · בוחרים מגירה', [...ids.map((t) => ({ label: TOPICS[t].name, run: () => { run(R, L.catalogPick(R.arch.catalog, t, R.t()), 'catalog'); sheet(R, { title: 'קטלוג', w: 640, h: 420, draw: (g, w, h) => Art.catalogCard(g, w, h, { topic: t }), done: () => R.toast('השלט של ״' + TOPICS[t].name + '״ נדלק במדפים', 'info', 3600) }); } })), { label: 'עוד מגירות…', run: () => catalogUI(R, (page + 1) * 6 < TOPIC_IDS.length ? page + 1 : 0) }]);
+  void page; R.menu('הקטלוג · בוחרים מגירה', TOPIC_IDS.map((t) => ({ label: TOPICS[t].name, item: { verb: 'לפתוח', art: { kind: 'drawer', t: TOPICS[t].name } }, run: () => { run(R, L.catalogPick(R.arch.catalog, t, R.t()), 'catalog'); sheet(R, { title: 'קטלוג', w: 640, h: 420, draw: (g, w, h) => Art.catalogCard(g, w, h, { topic: t }), done: () => R.toast('השלט של ״' + TOPICS[t].name + '״ נדלק במדפים', 'info', 3600) }); } })));
 }
 const ACTIONS = [
   act('visitors_book', null, (R) => run(R, L.findAct(R.arch.find, { type: 'visitors_book', flag: flag(R, 'logbook_found') }, R.t()), 'find'), { r: 0.95, id: 'guest_book' }), // לא 'visitors_book': זה שם האירוע של משימה 11

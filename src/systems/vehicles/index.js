@@ -24,12 +24,15 @@
 // setColor(vid, '#rrggbb'|number) — צבע המרכב (המוסך, קניית רכב). setSiren/setLights כמו בחוזה.
 // חזותי: להבת ניטרו (2 חרוטים אדיטיביים לכל פליטה, צבע HDR ל-bloom) מוצגת כש-nitroOn — קריאת ציור אחת, רק בזמן הניטרו.
 import * as THREE from 'three';
+import { tractorWheel, EXHAUST } from './mesh_tractor.js';
 import { TYPES, mkInfo, cabSeatD, resolveType, baseOf, PRIVATE, SERVICE, BOATS, FISHING_BOATS, BIKES, catOf } from './specs.js';
 import { buildCar, buildWheel, buildGlow, LG, setL1Job } from './mesh_car.js';
 import { offload } from '../../core/interior_offload.js';
 import { takePrebuilt } from '../../core/prebuild.js';
 import { buildBoat } from './mesh_boat.js';
 import { lookOf, LOOK } from './geo.js';
+import { deser } from './geo_unpack.js';
+import { carPhoto } from './photo.js';
 import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS, setVehicleQuality } from './materials.js';
 import { derive, initDyn, place, stepFull, stepSimple, headingOfQ, waves } from './physics.js';
 import { createStatic, collideStatic, collidePair, railPoly, boxHits } from './collide.js';
@@ -191,15 +194,6 @@ export default function create() {
   // r4-stall-drive: גם הרכב של השחקן מחכה ל-Worker (עד אז — הרמה הרחוקה, כמה עשיריות שנייה): בנייה מיידית בחוט הראשי
   // היא 40–100 מ"ש, פי 4 במחשב חלש — קיפאון בכל פעם שעבודה או משימה נותנת רכב חדש. בבדיקה רגילה — מיד, כמו קודם
   const nearNow = (v) => (v.driver === 'player' && (ctx.sync ?? ctx.test)) || nearReady(v.type);
-  function deser(d) {
-    if (!d) return null;
-    const g = new THREE.BufferGeometry();
-    for (const k of Object.keys(d.attrs)) { const [arr, size, norm] = d.attrs[k]; g.setAttribute(k, new THREE.BufferAttribute(arr, size, norm)); }
-    if (d.idx) g.setIndex(new THREE.BufferAttribute(d.idx, 1));
-    for (const x of d.groups) g.addGroup(x.start, x.count, x.materialIndex);
-    if (d.bs) g.boundingSphere = new THREE.Sphere(new THREE.Vector3(d.bs[0], d.bs[1], d.bs[2]), d.bs[3]);
-    return g;
-  }
   function adoptGeo(type, lod, D) {
     const key = type + (lod ? ':far' : '');
     if (D.look && !LOOK.has(type)) LOOK.set(type, D.look);
@@ -561,10 +555,13 @@ export default function create() {
     spec(type) {
       const info = mkInfo(type);
       if (!info) return null;
-      return { draft: info.b ? info.b.draft : undefined, len: info.len, w: info.w, h: info.h, wb: info.wb, mass: info.mass, vmax: info.vmax, seats: info.seats, kind: info.kind, name: info.name, power: info.power, drive: info.drive, bed: info.tow ? { gc: info.d.gc, w: info.d.W, head: info.d.hood + info.d.ws + info.d.roof + 0.1 - info.d.L / 2 } : undefined, group: PRIVATE.includes(info.id) ? 'private' : SERVICE.includes(info.id) ? 'service' : BOATS.includes(baseOf(info.id)) ? 'boat' : 'other', form: info.form || null, cat: catOf(info.id), base: info.base || null };
+      return { colors: info.colors, draft: info.b ? info.b.draft : undefined, len: info.len, w: info.w, h: info.h, wb: info.wb, mass: info.mass, vmax: info.vmax, seats: info.seats, kind: info.kind, name: info.name, power: info.power, drive: info.drive, bed: info.tow ? { gc: info.d.gc, w: info.d.W, head: info.d.hood + info.d.ws + info.d.roof + 0.1 - info.d.L / 2 } : undefined, group: PRIVATE.includes(info.id) ? 'private' : SERVICE.includes(info.id) ? 'service' : BOATS.includes(baseOf(info.id)) ? 'boat' : 'other', form: info.form || null, cat: catOf(info.id), base: info.base || null };
     },
+    photo: () => carPhoto(ctx), // צילום של הרכבים עצמם לתפריטים (photo.js). חלק מהמערכת ולא קובץ נפרד — אותם בונים וחומרים בדיוק
     spawn,
     despawn,
+    // ready(type) → הדגם המלא כבר בנוי? אם לא — נכנס לתור ב-Worker (כלי חונה מתחלף באמיתי רק כשהוא מוכן: city/street/parked.js)
+    ready: (type) => { const id = resolveType(type); return !id || !!ctx.sync || nearReady(id); },
     get: (id) => (list.has(id) ? pub(list.get(id)) : null),
     // ---- r6-cpu: גרסאות בלי הקצאה (מעבר לחוזה; גם בגיבוי). הקורא מחזיק אובייקט out ומשתמש בו שוב ושוב ----
     // getInto(vid, out) → out|null — אותם שדות כמו get · telemetryInto(vid, out) → out|null — אותם שדות כמו telemetry
@@ -604,6 +601,17 @@ export default function create() {
       if (v.sleep && (c.throttle > 0 || Math.abs(c.steer || 0) > 0 || c.boost || c.reverse)) wake(v);
     },
     setDriver,
+    // סרט הפתיחה: הרכב זז על מסלול של הסרט — בלי פיזיקה (ישן), הגוף צמוד לכביש והגלגלים מסתובבים. pose: {x, z, heading, speed}, dt
+    ride(id, pose, dt = 0) {
+      const v = list.get(id);
+      if (!v || !Number.isFinite(pose.x + pose.z + pose.heading)) return false;
+      groundFor(pose.x, pose.z);
+      place(v, pose, ground);
+      v.heading = pose.heading; v.speed = pose.speed || 0; v.air = false; v.still = 0; v.sleep = true;
+      for (const w of v.wheels) w.spin += (v.speed / Math.max(0.2, w.r || v.info.wr || 0.35)) * dt;
+      if (v.vis) applyFrame(v, 1);
+      return true;
+    },
     teleport(id, pose) {
       const v = list.get(id);
       if (!v || !pose) return;
@@ -713,7 +721,7 @@ export default function create() {
       const v = list.get(id);
       if (!v) return null;
       const o = pub(v);
-      return { type: v.type, x: Math.round(o.x * 100) / 100, z: Math.round(o.z * 100) / 100, heading: Math.round(v.heading * 1000) / 1000, damage: o.damage, color: v.color, livery: typeof v.livery === 'string' ? v.livery : null, plate: typeof v.plate === 'string' ? v.plate : null, ...(v.custom ? { custom: { stripe: v.custom.stripe, up: v.custom.up } } : null) };
+      return { type: v.type, x: Math.round(o.x * 100) / 100, z: Math.round(o.z * 100) / 100, heading: Math.round(v.heading * 1000) / 1000, damage: o.damage, color: v.color, livery: typeof v.livery === 'string' ? v.livery : null, plate: typeof v.plate === 'string' ? v.plate : v.id, ...(v.custom ? { custom: { stripe: v.custom.stripe, up: v.custom.up } } : null) };
     },
     // setDamage(vid, d) → bool: נזק 0–1 (טעינת שמירה), בלי אירועי פגיעה
     setDamage(id, d) {
@@ -907,6 +915,12 @@ export default function create() {
     testGround: () => (tg ? { spots: tg.spots, ramp: tg.ramp } : null),
     // growth (מוסך טורבו גדל): קירות של בניינים שנבנים בזמן המשחק — מצולע [[x,z]…], גובה, id (מחרוזת), גובה הבסיס
     addStatic(pts, h, id, base = 0) { if (!Array.isArray(pts) || pts.length < 3) return false; statics.add(pts, h, id, 'building', base); boxCache.clear(); return true; },
+    // כלי שמחובר מאחורי הרכב (r5-farm): חצי רוחב, ומ-z0 עד z1 מאחורי המרכז (מ'). null — בלי כלי. הוא נתקע בקירות, בגדרות וברכבים כמו הרכב עצמו
+    setTool(id, t) {
+      const v = list.get(id); if (!v) return false;
+      v._tool = t && t.hw > 0 && t.z1 > t.z0 ? { hw: t.hw, z0: t.z0, z1: t.z1, r: Math.hypot(t.hw, t.z1) } : null;
+      v._outline = null; v._sxOk = false; return true;
+    },
     // r6-moored: solid(pts, h, id, base) → ידית של מצולע כבוי; solidOn(ידית, on) — מדליק ומכבה (סירות חונות ורציפים כשהשחקן שט)
     solid(pts, h, id, base = 0) { const P = statics.add(pts, h, id, 'building', base); statics.toggle(P, false); return P; },
     solidOn(P, on) { statics.toggle(P, !!on); },
@@ -1254,7 +1268,7 @@ export default function create() {
           if (o === v) continue;
           if (seen.length && seen.includes(o)) continue;
           o._seen.push(v);
-          const rr = (v.info.len + o.info.len) * 0.5 + 0.5;
+          const rr = (v.info.len + o.info.len) * 0.5 + 0.5 + (v._tool ? v._tool.r : 0) + (o._tool ? o._tool.r : 0);
           if ((v.p.x - o.p.x) ** 2 + (v.p.z - o.p.z) ** 2 > rr * rr) continue;
           const dv = collidePair(v, o, E);
           if (dv > 0 && o.sleep) wake(o);
@@ -1374,8 +1388,8 @@ export default function create() {
     if (v.driver === 'player') {
       const Wd = ctx.api('world');
       _trunks.length = 0;
-      if (Wd.trunksNear) Wd.trunksNear(v.p.x, v.p.z, v.info.len * 0.5 + 1 + SX_MOVE, _trunks);
-      if (C && C.solidsNear) C.solidsNear(v.p.x, v.p.z, v.info.len * 0.5 + 1 + SX_MOVE, _trunks); // עמודי רמזור ושלטי חוצות
+      if (Wd.trunksNear) Wd.trunksNear(v.p.x, v.p.z, (v._tool ? v._tool.r : v.info.len * 0.5) + 1 + SX_MOVE, _trunks);
+      if (C && C.solidsNear) C.solidsNear(v.p.x, v.p.z, (v._tool ? v._tool.r : v.info.len * 0.5) + 1 + SX_MOVE, _trunks); // עמודי רמזור ושלטי חוצות
       for (const t of _trunks) {
         let P = boxCache.get(t.id);
         if (!P) {
@@ -1520,7 +1534,7 @@ export default function create() {
           let dh = v.heading - v._lh;
           dh = Math.atan2(Math.sin(dh), Math.cos(dh));
           v._lh = v.heading; v._lt = simT;
-          const tgt = v.destroyed ? 0 : Math.max(-0.65, Math.min(0.65, Math.atan((v.speed * dh) / dts / 9.81)));
+          const tgt = v.destroyed ? 0 : Math.max(-0.82, Math.min(0.82, Math.atan((v.speed * dh) / dts / 9.81)));
           v._lean += (tgt - v._lean) * Math.min(1, dts * 8);
         }
         _qL.setFromAxisAngle(Z_AX, LEAN_SIGN * v._lean);
@@ -1554,6 +1568,7 @@ export default function create() {
           const w = v.wheels[i];
           if (form === 'bike' && w.left) continue;
           const y = v.info.r + v.ph.susp - v.ph.comp0 - w.sLen;
+          if (form === 'tractor') { vis.wheels.setMatrixAt(j++, tractorWheel(_m, w, y, v)); continue; } // קדמי קטן, אחורי גדול
           const steer = w.front ? -v.steer : 0;
           _e.set(0, steer + (w.left ? Math.PI : 0), 0);
           _m.makeRotationFromEuler(_e);
@@ -1660,6 +1675,7 @@ export default function create() {
     if (v.info.kind === 'boat') return Math.abs(v.speed) > 2;
     if (v.nitroOn) return true;
     if (v.sleep || v.tier !== 'full') return false;
+    if (v.info.form === 'tractor' && v.driver !== 'none') return true; // עשן קל מהארובה
     const W = v.wheels;
     if (W) for (let i = 0; i < W.length; i++) { const w = W[i]; if (w.skid > 0.22 && w.contact) return true; }
     return false;
@@ -1690,6 +1706,12 @@ export default function create() {
           } else if (!last) w.skidLast = [_p.x, _p.y, _p.z, Math.min(1, sk)];
         } else w.skidLast = null;
       } else w.skidLast = null;
+    }
+    // טרקטור: עשן דק מארובת הפליטה, סמיך יותר בגז
+    if (info.form === 'tractor' && v.driver !== 'none' && !v.destroyed) {
+      const load = v.load || 0, n = poissonish((3 + 13 * load) * dt, v.vis.shell);
+      if (n) _p.set(EXHAUST[0], EXHAUST[1], EXHAUST[2]).applyMatrix4(M);
+      for (let k = 0; k < n; k++) { const c = 0.5 - 0.28 * load; fx.smoke.spawn({ x: _p.x, y: _p.y, z: _p.z, vx: v.vel.x * 0.35 + (Math.random() - 0.5) * 0.25, vy: 0.9 + load + Math.random() * 0.5, vz: v.vel.z * 0.35 + (Math.random() - 0.5) * 0.25, life: 0, max: 0.8 + Math.random() * 0.7, s0: 0.09, s1: 0.5 + 0.35 * load, a0: 0.16 + 0.2 * load, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 1.2, r: c, g: c, b: c * 1.03, seed: Math.random(), drag: 0.9, lift: 0.4 }); }
     }
     // עשן נזק ואש: עשן בהיר מ-0.6, עשן כהה מ-0.85, אש — רק כשהרכב הושבת
     if (v.damage > 0.6 || v.destroyed || v.steam > 0) {

@@ -1,6 +1,6 @@
 {
  "version": 1,
- "note": "סרט הפתיחה (כ-78 שנ׳). כל שוט: id, dur (שניות), tod (שעה), cam/look — נקודות מפתח ({poi,dx,dy,dz} מעל הקרקע, או {actor,fx,fy,fz} יחסית לשחקן בסרט: fx ימינה, fz קדימה), fov [התחלה, סוף], ease, actors (מה זז בשוט), lines (שורות מוקלטות: at, char, lineId, channel), captions (כרטיסי כותרת: at, dur, kind place|name|logo, title, sub). השורות — של מרדכי ברדיו; זאב מתקשר מיד אחרי הסרט (פתיח משימה 1).",
+ "note": "סרט הפתיחה (עד 80 שנ׳). הסיפור: בוקר בעיר, זאב יוצא מהמוסך הישן בטנדר הכחול לאסוף את יוסף, מרדכי משדר, העיר מתעוררת, המטוס נוחת, יוסף יוצא מהטרמינל וזאב מחכה. כל שוט: id, dur (שניות), tod (שעה), cam/look — נקודות מפתח ({poi,dx,dy,dz} מעל הקרקע, abs — גובה מוחלט, או {actor,fx,fy,fz} יחסית לשחקן בסרט: fx ימינה, fz קדימה), fov (שניים או יותר), ease, dip — כניסה דרך שחור, focus — סביב מה העולם חי, actors (מה זז: plane — touch, השנייה שבה הגלגלים נוגעים; pickup — at או route; yosef/zeev — at, walk; booth — host), lines (שורות מוקלטות), captions (place|name|logo). הבדיקות: tests/opening.",
  "music": "classic",
  "startTod": 6.7,
  "gameTod": 7.0,
@@ -15,7 +15,7 @@
  "shots": [
   {
    "id": "bay_dawn",
-   "dur": 9,
+   "dur": 7.8,
    "tod": 6.7,
    "fov": [
     44,
@@ -31,9 +31,9 @@
     },
     {
      "poi": "promenade",
-     "dx": -470,
-     "dy": 58,
-     "dz": 20
+     "dx": -505,
+     "dy": 56,
+     "dz": 70
     }
    ],
    "look": [
@@ -52,7 +52,7 @@
    ],
    "lines": [
     {
-     "at": 1.4,
+     "at": 1.2,
      "char": "mordechai",
      "lineId": "radio.morning.01",
      "channel": "radio"
@@ -66,12 +66,386 @@
      "title": "טורבו סיטי",
      "sub": "יום ראשון · 6:40 בבוקר"
     }
+   ],
+   "focus": {
+    "poi": "promenade",
+    "dx": 30,
+    "dy": 0,
+    "dz": 0
+   },
+   "cars": 0.35
+  },
+  {
+   "id": "skytower",
+   "dur": 4.5,
+   "tod": 6.8,
+   "fov": [
+    56,
+    50
+   ],
+   "ease": "linear",
+   "focus": {
+    "poi": "sky_tower",
+    "dx": -40,
+    "dy": 0,
+    "dz": 60
+   },
+   "cam": [
+    {
+     "poi": "sky_tower",
+     "dx": -360,
+     "dy": 60,
+     "dz": 340
+    },
+    {
+     "poi": "sky_tower",
+     "dx": -330,
+     "dy": 120,
+     "dz": 340
+    }
+   ],
+   "look": [
+    {
+     "poi": "sky_tower",
+     "dx": 0,
+     "dy": 110,
+     "dz": -120
+    },
+    {
+     "poi": "sky_tower",
+     "dx": 0,
+     "dy": 300,
+     "dz": -120
+    }
+   ],
+   "cars": 0.35,
+   "dip": true
+  },
+  {
+   "id": "booth",
+   "dur": 6.6,
+   "tod": 6.85,
+   "dip": true,
+   "fov": [
+    40,
+    34
+   ],
+   "ease": "smooth",
+   "cam": [
+    {
+     "actor": "booth",
+     "fx": -0.95,
+     "fy": 1.42,
+     "fz": 1.2
+    },
+    {
+     "actor": "booth",
+     "fx": -0.62,
+     "fy": 1.36,
+     "fz": 0.85
+    }
+   ],
+   "look": [
+    {
+     "actor": "booth",
+     "fx": 0.1,
+     "fy": 1.2,
+     "fz": -0.8
+    }
+   ],
+   "actors": [
+    {
+     "kind": "booth",
+     "host": "mordechai",
+     "at": {
+      "poi": "radio_station",
+      "dx": -4,
+      "dy": 0,
+      "dz": -12,
+      "roof": true
+     },
+     "heading": 1.25
+    }
+   ],
+   "lines": [
+    {
+     "at": 0.3,
+     "char": "mordechai",
+     "lineId": "radio.show_open.07",
+     "channel": "radio"
+    }
+   ],
+   "captions": [
+    {
+     "at": 0.8,
+     "dur": 4.8,
+     "kind": "name",
+     "title": "מרדכי",
+     "sub": "קול טורבו · 101.7"
+    }
+   ],
+   "cars": 0.35
+  },
+  {
+   "id": "garage",
+   "dur": 5.4,
+   "tod": 6.9,
+   "dip": true,
+   "fov": [
+    40,
+    50
+   ],
+   "ease": "in",
+   "cam": [
+    {
+     "poi": "garage_turbo",
+     "dx": -1.2,
+     "dy": 1.55,
+     "dz": -10.4
+    },
+    {
+     "poi": "garage_turbo",
+     "dx": 0.6,
+     "dy": 1.6,
+     "dz": -11.6
+    }
+   ],
+   "look": [
+    {
+     "actor": "zeev",
+     "fy": 1.2
+    },
+    {
+     "actor": "pickup",
+     "fy": 1.0
+    }
+   ],
+   "actors": [
+    {
+     "kind": "pickup",
+     "at": {
+      "poi": "garage_turbo",
+      "dx": -6,
+      "dy": 0,
+      "dz": -4
+     },
+     "heading": 0.0
+    },
+    {
+     "kind": "zeev",
+     "at": {
+      "poi": "garage_turbo",
+      "dx": 5,
+      "dy": 0,
+      "dz": -2
+     },
+     "walk": {
+      "to": {
+       "poi": "garage_turbo",
+       "dx": -3.0,
+       "dy": 0,
+       "dz": -3.2
+      },
+      "speed": 1.2
+     }
+    }
+   ],
+   "captions": [
+    {
+     "at": 0.9,
+     "dur": 4.0,
+     "kind": "name",
+     "title": "זאב",
+     "sub": "המכונאי הוותיק · מחפש נהג למוסך הישן"
+    }
+   ],
+   "clear": {
+    "poi": "garage_turbo",
+    "dx": 0,
+    "dy": 0,
+    "dz": -8,
+    "r": 45
+   }
+  },
+  {
+   "id": "towers",
+   "dur": 5.2,
+   "tod": 6.95,
+   "fov": [
+    58,
+    52
+   ],
+   "ease": "linear",
+   "cam": [
+    {
+     "actor": "pickup",
+     "fx": 0.5,
+     "fy": 3.4,
+     "fz": -13
+    },
+    {
+     "actor": "pickup",
+     "fx": -3.5,
+     "fy": 6,
+     "fz": -17
+    }
+   ],
+   "look": [
+    {
+     "actor": "pickup",
+     "fz": 16,
+     "fy": 4
+    }
+   ],
+   "actors": [
+    {
+     "kind": "pickup",
+     "route": {
+      "line": true,
+      "from": {
+       "poi": "port_gate",
+       "dx": -437.7,
+       "dz": -240
+      },
+      "to": {
+       "poi": "port_gate",
+       "dx": -437.7,
+       "dz": 215
+      }
+     },
+     "start": 215,
+     "speed": 18
+    }
+   ],
+   "lines": [
+    {
+     "at": 0.3,
+     "char": "mordechai",
+     "lineId": "radio.show_open.02",
+     "channel": "radio"
+    }
+   ],
+   "dip": true
+  },
+  {
+   "id": "railbridge",
+   "dur": 4.4,
+   "tod": 6.95,
+   "fov": [
+    60,
+    56
+   ],
+   "ease": "linear",
+   "focus": {
+    "poi": "garage_turbo",
+    "dx": -160,
+    "dy": 0,
+    "dz": 150
+   },
+   "cam": [
+    {
+     "poi": "garage_turbo",
+     "dx": -262,
+     "dy": 16,
+     "dz": 120
+    },
+    {
+     "poi": "garage_turbo",
+     "dx": -250,
+     "dy": 20,
+     "dz": 95
+    }
+   ],
+   "look": [
+    {
+     "poi": "garage_turbo",
+     "dx": -150,
+     "dy": 26,
+     "dz": 120
+    },
+    {
+     "poi": "garage_turbo",
+     "dx": -150,
+     "dy": 30,
+     "dz": 115
+    }
+   ],
+   "cars": 0.35
+  },
+  {
+   "id": "market",
+   "dur": 4.0,
+   "tod": 7.0,
+   "fov": [
+    52,
+    46
+   ],
+   "ease": "linear",
+   "cam": [
+    {
+     "poi": "old_town_market",
+     "dx": -10,
+     "dy": 2.0,
+     "dz": 5
+    },
+    {
+     "poi": "old_town_market",
+     "dx": -3,
+     "dy": 2.3,
+     "dz": -1
+    }
+   ],
+   "look": [
+    {
+     "poi": "old_town_market",
+     "dx": 12,
+     "dy": 2.2,
+     "dz": -12
+    }
+   ]
+  },
+  {
+   "id": "mall",
+   "dur": 3.6,
+   "tod": 7.0,
+   "fov": [
+    54,
+    50
+   ],
+   "ease": "linear",
+   "cam": [
+    {
+     "poi": "mall",
+     "dx": -66,
+     "dy": 13,
+     "dz": -10
+    },
+    {
+     "poi": "mall",
+     "dx": -46,
+     "dy": 20,
+     "dz": -16
+    }
+   ],
+   "look": [
+    {
+     "poi": "mall",
+     "dx": 6,
+     "dy": 6,
+     "dz": 24
+    },
+    {
+     "poi": "mall",
+     "dx": 10,
+     "dy": 4,
+     "dz": 26
+    }
    ]
   },
   {
    "id": "approach",
-   "dur": 8,
-   "tod": 6.8,
+   "dur": 6.8,
+   "tod": 6.9,
    "fov": [
     13,
     62
@@ -80,7 +454,7 @@
    "actors": [
     {
      "kind": "plane",
-     "touch": 10.2
+     "touch": 9.0
     }
    ],
    "cam": [
@@ -106,17 +480,19 @@
    ],
    "lines": [
     {
-     "at": 0.6,
+     "at": 0.2,
      "char": "mordechai",
      "lineId": "radio.morning.05",
      "channel": "radio"
     }
-   ]
+   ],
+   "dip": true,
+   "cars": 0.35
   },
   {
    "id": "touchdown",
-   "dur": 6,
-   "tod": 6.75,
+   "dur": 6.2,
+   "tod": 6.9,
    "fov": [
     20,
     48,
@@ -148,17 +524,117 @@
      "actor": "plane",
      "fy": 3.2
     }
+   ],
+   "cars": 0.35
+  },
+  {
+   "id": "arrival",
+   "dur": 5.8,
+   "tod": 7.0,
+   "dip": true,
+   "fov": [
+    36,
+    34
+   ],
+   "ease": "linear",
+   "cam": [
+    {
+     "poi": "airport_terminal",
+     "dx": 1.7,
+     "dy": 1.45,
+     "dz": 9.8
+    },
+    {
+     "poi": "airport_terminal",
+     "dx": 1.4,
+     "dy": 1.55,
+     "dz": 7.8
+    }
+   ],
+   "look": [
+    {
+     "actor": "yosef",
+     "fy": 1.25
+    }
+   ],
+   "actors": [
+    {
+     "kind": "yosef",
+     "at": {
+      "poi": "airport_terminal",
+      "dx": 0,
+      "dy": 0,
+      "dz": 21.5
+     },
+     "walk": {
+      "to": {
+       "poi": "airport_terminal",
+       "dx": -0.2,
+       "dy": 0,
+       "dz": 13
+      },
+      "speed": 1.45,
+      "pace": 0.68
+     }
+    },
+    {
+     "kind": "pickup",
+     "at": {
+      "poi": "airport_terminal",
+      "dx": -5,
+      "dz": -3.2
+     },
+     "heading": 1.5708
+    },
+    {
+     "kind": "zeev",
+     "at": {
+      "poi": "airport_terminal",
+      "dx": -10.5,
+      "dz": 0.4
+     },
+     "heading": -2.85
+    }
+   ],
+   "captions": [
+    {
+     "at": 1.0,
+     "dur": 4.2,
+     "kind": "name",
+     "title": "יוסף יהודה",
+     "sub": "נהג · הגיע הבוקר לעיר"
+    }
    ]
   },
   {
    "id": "terminal",
-   "dur": 9,
-   "tod": 6.85,
+   "dur": 5.0,
+   "tod": 7.0,
    "fov": [
-    40,
+    42,
     34
    ],
    "ease": "smooth",
+   "cam": [
+    {
+     "poi": "airport_terminal",
+     "dx": -13.2,
+     "dy": 1.55,
+     "dz": 6.5
+    },
+    {
+     "poi": "airport_terminal",
+     "dx": -12.2,
+     "dy": 1.5,
+     "dz": 4.6
+    }
+   ],
+   "look": [
+    {
+     "actor": "zeev",
+     "fy": 1.32
+    }
+   ],
    "actors": [
     {
      "kind": "pickup",
@@ -176,10 +652,10 @@
       "dx": -10.5,
       "dz": 0.4
      },
-     "heading": 1.95,
+     "heading": -2.85,
      "wave": [
-      1.4,
-      4.4
+      1.0,
+      3.8
      ]
     },
     {
@@ -191,284 +667,11 @@
      },
      "heading": 0.25
     }
-   ],
-   "cam": [
-    {
-     "poi": "airport_terminal",
-     "dx": -2,
-     "dy": 1.75,
-     "dz": 3.2
-    },
-    {
-     "poi": "airport_terminal",
-     "dx": -5,
-     "dy": 1.62,
-     "dz": 2.0
-    }
-   ],
-   "look": [
-    {
-     "actor": "zeev",
-     "fy": 1.4
-    }
-   ],
-   "captions": [
-    {
-     "at": 1.6,
-     "dur": 3.6,
-     "kind": "name",
-     "title": "זאב",
-     "sub": "המכונאי הוותיק של טורבו סיטי"
-    },
-    {
-     "at": 5.4,
-     "dur": 3.2,
-     "kind": "name",
-     "title": "יוסף יהודה",
-     "sub": "הגיע הבוקר לעיר"
-    }
-   ]
-  },
-  {
-   "id": "booth",
-   "dur": 7,
-   "tod": 6.9,
-   "fov": [
-    36,
-    30
-   ],
-   "ease": "smooth",
-   "actors": [
-    {
-     "kind": "booth",
-     "at": {
-      "poi": "radio_station",
-      "dx": -8,
-      "dz": -20,
-      "roof": true
-     },
-     "heading": 3.1416
-    }
-   ],
-   "cam": [
-    {
-     "actor": "booth",
-     "fx": -1.1,
-     "fy": 1.45,
-     "fz": 1.6
-    },
-    {
-     "actor": "booth",
-     "fx": 0.5,
-     "fy": 1.3,
-     "fz": 1.25
-    }
-   ],
-   "look": [
-    {
-     "actor": "booth",
-     "fx": 0.1,
-     "fy": 1.15,
-     "fz": -0.4
-    }
-   ],
-   "lines": [
-    {
-     "at": 0.4,
-     "char": "mordechai",
-     "lineId": "radio.show_open.07",
-     "channel": "radio"
-    }
-   ],
-   "captions": [
-    {
-     "at": 1.0,
-     "dur": 4.6,
-     "kind": "name",
-     "title": "מרדכי",
-     "sub": "קול טורבו · 101.7"
-    }
-   ]
-  },
-  {
-   "id": "highway",
-   "dur": 8,
-   "tod": 7.0,
-   "fov": [
-    52,
-    56
-   ],
-   "ease": "linear",
-   "actors": [
-    {
-     "kind": "pickup",
-     "route": {
-      "from": {
-       "poi": "airport_terminal",
-       "dz": -40
-      },
-      "to": {
-       "poi": "garage_turbo"
-      }
-     },
-     "start": 260,
-     "speed": 21
-    }
-   ],
-   "cam": [
-    {
-     "actor": "pickup",
-     "fx": -9,
-     "fy": 11,
-     "fz": -20
-    },
-    {
-     "actor": "pickup",
-     "fx": 6,
-     "fy": 16,
-     "fz": -26
-    }
-   ],
-   "look": [
-    {
-     "actor": "pickup",
-     "fz": 14,
-     "fy": 1
-    }
-   ],
-   "lines": [
-    {
-     "at": 0.5,
-     "char": "mordechai",
-     "lineId": "radio.show_open.02",
-     "channel": "radio"
-    }
-   ]
-  },
-  {
-   "id": "bridge",
-   "dur": 7,
-   "tod": 7.05,
-   "fov": [
-    44,
-    40
-   ],
-   "ease": "linear",
-   "actors": [
-    {
-     "kind": "pickup",
-     "route": {
-      "line": true,
-      "from": {
-       "poi": "river_bridge_suspension",
-       "dx": -14,
-       "dz": -150
-      },
-      "to": {
-       "poi": "river_bridge_suspension",
-       "dx": 14,
-       "dz": 150
-      }
-     },
-     "start": 30,
-     "speed": 20
-    }
-   ],
-   "cam": [
-    {
-     "poi": "river_bridge_suspension",
-     "dx": -140,
-     "dy": 7,
-     "dz": -4
-    },
-    {
-     "poi": "river_bridge_suspension",
-     "dx": -112,
-     "dy": 10,
-     "dz": -18
-    }
-   ],
-   "look": [
-    {
-     "poi": "river_bridge_suspension",
-     "dx": -10,
-     "dy": 14,
-     "dz": 10
-    },
-    {
-     "poi": "river_bridge_suspension",
-     "dx": 0,
-     "dy": 16,
-     "dz": -10
-    }
-   ]
-  },
-  {
-   "id": "garage",
-   "dur": 8,
-   "tod": 7.1,
-   "fov": [
-    46,
-    40
-   ],
-   "ease": "smooth",
-   "actors": [
-    {
-     "kind": "pickup",
-     "route": {
-      "from": {
-       "poi": "garage_turbo",
-       "dx": -130,
-       "dz": 14
-      },
-      "to": {
-       "poi": "garage_turbo"
-      }
-     },
-     "end": 6,
-     "speed": 13,
-     "brake": true
-    }
-   ],
-   "cam": [
-    {
-     "poi": "garage_turbo",
-     "dx": 19,
-     "dy": 2.4,
-     "dz": -27
-    },
-    {
-     "poi": "garage_turbo",
-     "dx": 11,
-     "dy": 7,
-     "dz": -22
-    }
-   ],
-   "look": [
-    {
-     "actor": "pickup",
-     "fy": 1.2
-    },
-    {
-     "poi": "garage_turbo",
-     "dx": 0,
-     "dy": 4,
-     "dz": 8
-    }
-   ],
-   "captions": [
-    {
-     "at": 2.0,
-     "dur": 4.8,
-     "kind": "place",
-     "title": "המוסך של טורבו",
-     "sub": "העיר העתיקה, ליד הנהר"
-    }
    ]
   },
   {
    "id": "lighthouse",
-   "dur": 9,
+   "dur": 7.6,
    "tod": 7.2,
    "fov": [
     38,
@@ -499,7 +702,7 @@
    ],
    "lines": [
     {
-     "at": 0.5,
+     "at": 0.3,
      "char": "mordechai",
      "lineId": "radio.weather_sun.02",
      "channel": "radio"
@@ -507,54 +710,92 @@
    ],
    "captions": [
     {
-     "at": 4.4,
+     "at": 3.0,
      "dur": 4.2,
      "kind": "place",
      "title": "המגדלור",
      "sub": "כבוי כבר מאה שנה"
     }
-   ]
+   ],
+   "dip": true,
+   "cars": 0.35
   },
   {
    "id": "finale",
-   "dur": 8,
+   "dur": 7.0,
    "tod": 7.25,
    "fov": [
-    50,
-    54
+    48,
+    52
    ],
    "ease": "io",
+   "focus": {
+    "poi": "hills_lookout",
+    "dx": 0,
+    "dy": 0,
+    "dz": 0
+   },
    "cam": [
     {
-     "poi": "old_town_market",
-     "dx": -160,
-     "dy": 28,
-     "dz": 170
+     "poi": "hills_lookout",
+     "dx": 238,
+     "dy": 75,
+     "dz": -330
     },
     {
-     "poi": "old_town_market",
-     "dx": -260,
-     "dy": 190,
-     "dz": 380
+     "poi": "hills_lookout",
+     "dx": 200,
+     "dy": 82,
+     "dz": -300
     }
    ],
    "look": [
     {
-     "poi": "city_square",
-     "dx": 0,
-     "dy": 30,
-     "dz": 0
+     "poi": "hills_lookout",
+     "dx": -150,
+     "dy": 75,
+     "dz": 10
     }
    ],
    "captions": [
     {
-     "at": 1.6,
-     "dur": 5.6,
+     "at": 1.4,
+     "dur": 5.0,
      "kind": "logo",
      "title": "טורבו סיטי",
      "sub": "צוות טורבו וסוד המגדלור"
     }
-   ]
+   ],
+   "cars": 0.35,
+   "dip": true
   }
- ]
+ ],
+ "stage": {
+  "note": "איפה הכול עומד כשהמשחק מתחיל (וגם במשימה 1: ch1_m01.js)",
+  "yosef": {
+   "at": {
+    "poi": "airport_terminal",
+    "dx": -15,
+    "dz": 16
+   },
+   "heading": 0.25
+  },
+  "zeev": {
+   "at": {
+    "poi": "airport_terminal",
+    "dx": -10.5,
+    "dz": 0.4
+   },
+   "heading": -2.85
+  },
+  "pickup": {
+   "at": {
+    "poi": "airport_terminal",
+    "dx": -5,
+    "dz": -3.2
+   },
+   "heading": 1.5708
+  }
+ },
+ "railSkip": 93
 }

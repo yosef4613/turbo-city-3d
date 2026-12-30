@@ -40,7 +40,8 @@ const PIXEL_RATIO = { high: 1.25, medium: 1, low: 1 };
 // r4-fast2x: הסצנה ב-high מצוירת בחלק מהקנבס, וההגדלה החדה (pipe.js) משלימה
 // כמה מהקנבס מצויר באמת. כרטיס משולב (הבעלים: קנבס 1920×1080): מתחיל ב-62% (‏1190×670, במקום 1536×864 שהדפדפן מתח) — בצילומים
 // חד לפחות כמו קודם; יעד ~40 fps. כרטיס חזק: מתחיל ב-85% ועולה ל-100% אם הוא עומד ב-60 fps.
-const INNER = { weak: { start: 0.62, min: 0.5, max: 0.8, targetMs: 25 }, strong: { start: 0.85, min: 0.6, max: 1, targetMs: 17.5 } };
+// (r7-fast) היעד של כרטיס חלש 22 מ"ש ולא 25: בלי זה מה שנחסך בציור חוזר לרזולוציה ולא לתמונות בשנייה
+const INNER = { weak: { start: 0.62, min: 0.5, max: 0.8, targetMs: 22 }, strong: { start: 0.85, min: 0.6, max: 1, targetMs: 17.5 } };
 const HIGH_LOD_K = (ctx, weak) => { const v = Number(ctx && ctx.params.get('lodk')); return v > 0 ? v : weak ? 0.68 : 0.85; };
 const LOST_WAIT_MS = 7000; // אחרי זה — מציעים טעינה מחדש
 // כרטיס מסך משולב חלש (Intel HD/UHD 6xx וכדומה — אצל הבעלים HD 620: ‏6–11 fps ב-high): האוטומטית מתחילה ב-low
@@ -112,6 +113,14 @@ export function estimateGpu({ px, msaa = 0, sorted = true, postPasses = 1, bloom
   const geo = (tris / 1e6) * C.TRI_MS + calls * C.CALL_MS;
   const r1 = (v) => Math.round(v * 10) / 10;
   return { px, od, postPx: Math.round(postPx), shadowPx, fillMs: r1(fill), postMs: r1(post), shadowMs: r1(shadow), geoMs: r1(geo), estMs: r1(fill + post + shadow + geo) };
+}
+
+// (r7-fast) משתנה flat מקבל את הערך של הקודקוד האחרון במשולש, ול-D3D11 אין את זה: הדפדפן מריץ שם שיידר גאומטריה על כל משולש של החומר
+// (הולכי רגל, חנויות, הבית), ומהדר אותו בציור הראשון. עם הקודקוד הראשון אין בו צורך. אצלנו הערך זהה בכל קודקודי המשולש. ‏?prov=0 — כמו קודם
+function provoke(gl) {
+  if (/[?&]prov=0\b/.test(location.search)) return;
+  const e = gl.getExtension('WEBGL_provoking_vertex');
+  if (e) e.provokingVertexWEBGL(e.FIRST_VERTEX_CONVENTION_WEBGL);
 }
 
 export default function createRender() {
@@ -573,6 +582,8 @@ export default function createRender() {
   const skyCached = () => ctx.params.get('skycache') !== '0' && !probeSkyFull;
   let probePipe = null; // ‏?gpuprobe
   let probeComposer = false, probeSkyFull = false;
+  const offQ = []; let worldOff = false;
+  function offOne() { const f = offQ.shift(); try { f(renderer); } catch (e) { ctx.warn('ציור קטן: ' + (e && e.message)); } }
   const bakeQ = []; let shotJob = null; const _bq = new THREE.Vector3(), _bqt = new THREE.Quaternion();
   const photoBack = (j) => { if (camera && j.fov) { camera.fov = j.fov; camera.near = j.near; camera.updateProjectionMatrix(); } };
   function bakeOne(dt) {
@@ -606,7 +617,7 @@ export default function createRender() {
     try {
       if (pipeLevel(level) && !(probePipe && probePipe.old)) {
         const ms = ctx.params.get('msaa'), ed = Number(ctx.params.get('fsedge'));
-        post = createPipe({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'tc', innerScale: probePipe && probePipe.inner ? probePipe.inner : innerFor(level), msaa: probePipe && probePipe.msaa != null ? probePipe.msaa : ms == null ? null : Number(ms), edge: ed > 0 ? ed : 0.025, sabotage: ctx.params.get('pipefail') || '' });
+        post = createPipe({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'tc', innerScale: probePipe && probePipe.inner ? probePipe.inner : innerFor(level), msaa: probePipe && probePipe.msaa != null ? probePipe.msaa : ms == null ? null : Number(ms), edge: ed > 0 ? ed : weak ? 0.05 : 0.025, sabotage: ctx.params.get('pipefail') || '' });
         post.setSize();
         if (guard) guard.reset();
         renderer.toneMapping = THREE.NoToneMapping;
@@ -852,6 +863,7 @@ export default function createRender() {
   async function onRestored() {
     if (keep && keep.pending && !(await keep.restore())) { ctx.warn('הגאומטריה לא חזרה — טוענים מחדש'); try { ctx.api('core').save('auto'); } catch { /* */ } location.reload(); return; }
     lost = false;
+    provoke(renderer.getContext());
     restoredCount++;
     clearTimeout(lostTimer);
     hideOverlay();
@@ -975,6 +987,11 @@ export default function createRender() {
     setInterior(layer) { interior = layer | 0; if (camera) camera.layers.set(interior || 0); return interior; },
     // צילום אחד של הפנים מבחוץ (shared/see_through.js): מצויר לקנבס בתוך הפריים, לפני הציור הרגיל (שמוחק אותו) — אותן תוכניות
     // שיידר כמו בכניסה עצמה. j: {objs, layer, pose, before, after, grab}. מחזיר הבטחה: true — צולם
+    // ציור קטן לתוך הקנבס לפני הציור של הפריים (vehicles/photo.js — תמונות הרכבים בתפריט): עבודה אחת בכל פריים; fn(renderer) מעתיק
+    // את התוצאה ומחזיר את המצב. worldOff — מסך אטום מכסה את כל המשחק: העולם לא מצויר, רק העבודות האלה
+    offscreen(fn) { offQ.push(fn); },
+    hideWorld(on) { worldOff = !!on; return worldOff; },
+    toneMapping: () => toneConst(ctx.params.get('tone')),
     bake(j) { return new Promise((res) => { j.res = res; bakeQ.push(j); }); },
     // צילום העולם ממצלמה אחרת, כמה פריימים מאחורי מסך מעבר (הרחוב שרואים מבפנים): grab() אחרי הפריים השלישי. null — מבטל
     photo(pose, grab) { if (shotJob) { shotJob.res(false); photoBack(shotJob); shotJob = null; } if (!pose) return null; return new Promise((res) => { shotJob = { pose, grab, res, n: 0, fov: camera ? camera.fov : 0, near: camera ? camera.near : 0 }; }); },
@@ -1058,6 +1075,7 @@ export default function createRender() {
         // three שואל את הכרטיס על אלה בהעלאה הראשונה — באמצע ההידור, והחוט הראשי מחכה לו. כאן: ערכי ברירת המחדל נכנסים לזיכרון של three מראש
         for (const k of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_IMAGE_HEIGHT, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS, gl.UNPACK_SKIP_IMAGES]) renderer.state.pixelStorei(k, 0);
         renderer.capabilities.getMaxAnisotropy();
+        provoke(gl);
         const info = gl.getExtension('WEBGL_debug_renderer_info');
         const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
         // ?rsoft=0 — לבדיקות: GPU בתוכנה כאילו הוא כרטיס אמיתי (המסלול של המשחק האמיתי — האוטומטית, גודל הקנבס)
@@ -1096,7 +1114,7 @@ export default function createRender() {
       normalP = takePrebuilt('water.normal').then(primeNormal);
       water = createWater({ quality, weak, refl: wrefl, lakes: 'later', sectors: ctx.params.get('wsec') !== '0' }); // המסכה האמיתית — ב-world:loaded (או ב-prewarm)
       scene.add(water.mesh);
-      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0', depthOnly: ctx.params.get('shcolor') !== '1' });
+      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0', depthOnly: ctx.params.get('shcolor') !== '1', skipLocal: ctx.params.get('lskip') !== '0' });
       variants = createVariants({ shadows, renderer, scene });
       // השתקפות המים — מעבר נפרד לפני הציור הראשי (water.js renderReflection): אחרי הווים של הצללים ושל העיר (city מוסיף את
       // שלו מאוחר יותר ורץ ראשון), ורק למצלמה הראשית
@@ -1208,6 +1226,7 @@ export default function createRender() {
       if (!renderer || lost) return;
       // r4-stall-doors: מסך מעבר אטום מכסה הכול — לא מציירים את העולם מאחוריו (וגם האיכות האוטומטית לא לומדת מהרגע הזה)
       if (ctx.engine && ctx.engine.covered && !ctx.sync) { lastWall = 0; return; }
+      if (worldOff && !ctx.sync) { lastWall = 0; if (offQ.length) offOne(); return; }
       onAutoFrame(real);
       // ?test&rstill — מציירים רק בצעדים של __TC3D (step/render), לא בכל פריים של הדפדפן: צילומים מהירים ב-SwiftShader
       if (still && real !== ctx.STEP) return;
@@ -1281,6 +1300,7 @@ export default function createRender() {
         shadows.update(shadowDir(), lightC, curLight.int);
       }
 
+      if (offQ.length && !probe) offOne();
       if (bakeQ.length && interior === 0 && !shotJob && !probe) bakeOne(dt);
       renderer.info.reset();
       const hk = ctx.engine && ctx.engine.hook, hk0 = hk ? hk.city + hk.world : 0;
@@ -1345,6 +1365,8 @@ export default function createRender() {
       return res;
       } finally { warming = false; }
     },
+    // אחרי הפריימים הראשונים שמאחורי מסך הטעינה: תוכניות שנוצרו רק בהם ועוד לא צוירו (core/main.js)
+    warmRest() { if (!renderer || lost || (ctx.sync ?? ctx.test)) return 0; try { return warmDraw({ renderer, scene, camera, post }); } catch (e) { ctx.warn('ציור ראשון (השאר) — ' + (e && e.message)); return 0; } },
     save: () => wx.save(),
     load(s) { if (s) { const prev = wx.S.kind; wx.load(s); if (wx.S.kind !== prev) ctx.emit('weather:changed', { kind: wx.S.kind, prev }); } },
     snapshot: () => ({

@@ -35,12 +35,12 @@ export default function create(K) {
       h('div', { class: 'o' }, 'נמצאו ', num(String(J.found)), ' מתוך ', num(String(J.total)), ' דפים'),
       h('div', { class: 'meter', style: { margin: '8px 0' } }, h('i', { style: { width: Math.round(f * 100) + '%' } })),
       h('small', { style: { color: 'var(--tc-mut)' } }, num(fmtMoney(J.perPage)), ' לכל דף', J.all ? [' · ', num(fmtMoney(J.all)), ' ו"הנשר" על כל ה-', num(String(J.total))] : null),
-      h('div', { style: { marginTop: '6px', fontSize: '12px', color: 'var(--tc-mut)' }, text: 'הדפים הם צד — הסיפור ממשיך גם בלעדיהם.' })));
+      h('div', { style: { marginTop: '6px', fontSize: 'max(12px, var(--tc-min))', color: 'var(--tc-mut)' }, text: 'הדפים הם צד — הסיפור ממשיך גם בלעדיהם.' })));
     if (J.found < J.total) {
       const m = btn(J.map ? 'לדף הקרוב — הפעל GPS' : 'המפה של כל הדפים — ' + fmtMoney(J.mapPrice), map, 'primary', J.map ? 'nav' : 'map');
       m.dataset.id = 'j_map';
       out.push(h('div', { class: 'ph-card' }, m,
-        h('div', { style: { marginTop: '6px', fontSize: '12px', color: 'var(--tc-mut)' }, text: J.map ? 'כל הדפים שנשארו מסומנים במפה (M), ספר זהוב. אחרי כל דף ה-GPS עובר לבא.' : 'משלמים פעם אחת: כל הדפים שנשארו מסומנים במפה, וה-GPS לוקח אותך מדף לדף.' })));
+        h('div', { style: { marginTop: '6px', fontSize: 'max(12px, var(--tc-min))', color: 'var(--tc-mut)' }, text: J.map ? 'כל הדפים שנשארו מסומנים במפה (M), ספר זהוב. אחרי כל דף ה-GPS עובר לבא.' : 'משלמים פעם אחת: כל הדפים שנשארו מסומנים במפה, וה-GPS לוקח אותך מדף לדף.' })));
     }
     if (J.found < J.total && !J.map) {
       const hinted = J.hint ? J.pages.find((p) => p.id === J.hint.id) : null;
@@ -48,7 +48,7 @@ export default function create(K) {
       const b = btn(label, buy, 'ghost', hinted ? 'nav' : 'pin');
       b.dataset.id = 'j_buy';
       out.push(h('div', { class: 'ph-card' }, b,
-        h('div', { style: { marginTop: '6px', fontSize: '12px', color: 'var(--tc-mut)' }, text: hinted ? 'הדף מסומן במפה ובמיני־מפה (סמן זהוב).' : 'הדף הקרוב שעוד לא נמצא — מסומן במפה ובמיני־מפה, עם יעד GPS.' })));
+        h('div', { style: { marginTop: '6px', fontSize: 'max(12px, var(--tc-min))', color: 'var(--tc-mut)' }, text: hinted ? 'הדף מסומן במפה ובמיני־מפה (סמן זהוב).' : 'הדף הקרוב שעוד לא נמצא — מסומן במפה ובמיני־מפה, עם יעד GPS.' })));
     }
     const left = J.pages.filter((p) => !p.found).sort((a, b) => a.dist - b.dist);
     if (left.length) {
@@ -64,7 +64,7 @@ export default function create(K) {
     const got = J.pages.filter((p) => p.found).sort((a, b) => a.num - b.num);
     if (got.length) {
       out.push(sec('נמצאו (' + got.length + ')'));
-      for (const p of got) out.push(h('div', { class: 'ph-card', data: { id: 'jf_' + p.id } }, h('b', { text: 'דף ' + p.num + ' · ' + p.place }), h('div', { style: { fontSize: '13px', lineHeight: 1.5, marginTop: '4px' }, text: p.text || '' })));
+      for (const p of got) out.push(h('div', { class: 'ph-card', data: { id: 'jf_' + p.id } }, h('b', { text: 'דף ' + p.num + ' · ' + p.place }), h('div', { style: { fontSize: 'max(13px, var(--tc-min))', lineHeight: 1.5, marginTop: '4px' }, text: p.text || '' })));
     }
     return out;
   }

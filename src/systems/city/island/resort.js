@@ -7,12 +7,13 @@ import { K } from '../materials.js';
 import { T as SHOP } from '../street/types.js';
 import { PALM, PALM_DISCS } from '../../../shared/palm.js';
 import { addMooring, addPier } from '../../../shared/moorings.js'; // r6-moored
+import { boatSpec } from './boatspec.js'; // r7-villas
 import { frame, face, face3, fbox, fbeam, lathe, flat, rect, lit, LAMPP, UP, DOWN, colAt, colLine, bench, signCell } from './light.js';
 
 const Y = PALM.Y;
 const ROSE = col('#FAC7A4'), ROSE2 = col('#E0A07C'), CREAM = col('#FCE6C8'), TURQ = col('#1FA39B'), TURQ_D = col('#137A78'), GOLD = col('#D9A441'), WARM = col('#FFD9A0'), GLASSC = col('#BFE4E2');
 const POOL = col('#27BFD0'), POOL2 = col('#7BE3E6'), WHITE = col('#F7F8F6'), NAVY = col('#1D3E66'), WOOD = col('#B98A58'), WOOD2 = col('#8F6538'), IRON = col('#2C4650'), BRONZE = col('#5E4322');
-const PV = [K.PAVERS, 0, 3, 0], GLOWW = lit(5), DARKG = col('#2F2A24');
+const PV = [K.PAVERS, 0, 3, 0], GLOWW = lit(5);
 const RAD = Math.PI / 180;
 
 // =====================================================================  המלון
@@ -276,93 +277,18 @@ export const WALKS = {
   pool: [HF.P(-22, 18.4), HF.P(-26.2, 17), HF.P(-40.2, 16.8)], pool2: [HF.P(-26, 17), HF.P(-26, 34)],
 };
 
-// גוף סירה: חתכים לאורך, דופן מעוגלת שמצטמצמת לחרטום. B — מסגרת הסירה (u קדימה)
-function hull(g, B, L, bm, fb, c, { stripe = null, deck = WOOD, keel = NAVY, stern = 0.86, off = 0 } = {}) {
-  const T = [-1, -0.6, -0.1, 0.35, 0.68, 0.88, 1], W = (t) => (t < 0 ? 1 - (1 - stern) * t * t : 1 - Math.pow(t, 2.3)) * (bm / 2);
-  const S = T.map((t) => { const w = Math.max(0.03, W(t)), y = WL + fb * (1 + 0.4 * Math.max(0, t) ** 2), k = t > 0 ? 1 - 0.1 * t : 1, u = (t * L) / 2; return { a: [u, w, y], s: [u * (1 - 0.02 * Math.max(0, t)), w * 0.99, y - fb * 0.24], b: [u * k, w * 0.84, WL + 0.12], c: [u * (k - 0.06 * Math.max(0, t)), w * 0.45, WL - 0.4] }; });
-  const P = (q, e) => { const p = B.P(q[0], q[1] * e + off); return [p[0], q[2], p[1]]; };
-  for (let i = 0; i + 1 < S.length; i++) {
-    const A = S[i], D = S[i + 1];
-    for (const e of [-1, 1]) {
-      const h = dirOf(B, i > 2 ? 0.25 : 0, e); h[1] = -0.2;
-      if (stripe) { face(g, P(A.b, e), P(D.b, e), P(D.s, e), P(A.s, e), h, c, lit(0.16)); face(g, P(A.s, e), P(D.s, e), P(D.a, e), P(A.a, e), h, stripe, lit(0.2)); } else face(g, P(A.b, e), P(D.b, e), P(D.a, e), P(A.a, e), h, c, lit(0.16));
-      face(g, P(A.c, e), P(D.c, e), P(D.b, e), P(A.b, e), h, keel, lit(0.05));
-    }
-    face(g, P(A.a, -1), P(D.a, -1), P(D.a, 1), P(A.a, 1), UP, deck, lit(0.12));
-  }
-  const A = S[0]; face(g, P(A.b, -1), P(A.b, 1), P(A.a, 1), P(A.a, -1), dirOf(B, -1, 0), stripe || c, lit(0.16));
-}
-// מבנה סיפון משופע: בסיס [u0,u1]×±w בגובה y, מתכנס כלפי מעלה
-function house(g, B, u0, u1, w, y, h, c, par, { fr = 0.5, bk = 0.1, si = 0.86 } = {}) {
-  prism(g, B, [[u0, -w], [u1, -w * 0.86], [u1, w * 0.86], [u0, w]], y, y + h, c, par, { P1: [[u0 + bk * h, -w * si], [u1 - fr * h, -w * si * 0.86], [u1 - fr * h, w * si * 0.86], [u0 + bk * h, w * si]] });
-}
-const BOATS = {
-  sail(g, B, r) {
-    const L = 9.5 + r() * 3.2, c = [WHITE, NAVY, col('#8E2F2B'), WHITE][Math.floor(r() * 4)], fb = 0.95, y = WL + fb;
-    hull(g, B, L, L * 0.29, fb, c, { stripe: c === WHITE ? NAVY : WHITE, stern: 0.7 });
-    house(g, B, -L * 0.2, L * 0.2, L * 0.085, y, 0.5, WHITE, lit(0.2), { fr: 0.8 });
-    house(g, B, -L * 0.17, L * 0.13, L * 0.088, y + 0.14, 0.2, BRONZE, GLOWW, { fr: 0.3, bk: 0, si: 0.98 });
-    const m = L * 0.07, mh = L * 1.22, s = [NAVY, col('#1F93A6'), col('#C8452F')][Math.floor(r() * 3)];
-    fbeam(g, B, [m, 0, y], [m, 0, y + mh], 0.13, WHITE, lit(0.25)); fbeam(g, B, [m, 0, y + 1.35], [-L * 0.36, 0, y + 1.45], 0.1, WHITE, lit(0.2)); fbeam(g, B, [m - 0.2, 0, y + 1.6], [-L * 0.34, 0, y + 1.62], 0.34, s, lit(0.2));
-    fbeam(g, B, [L * 0.48, 0, y + 0.3], [m, 0, y + mh * 0.95], 0.13, s, lit(0.2)); fbeam(g, B, [-L * 0.49, 0, y], [m, 0, y + mh], 0.04, IRON, lit(0)); for (const e of [-1, 1]) fbeam(g, B, [m, e * L * 0.13, y], [m, 0, y + mh * 0.86], 0.04, IRON, lit(0));
-    fbox(g, B, m, 0, 0.18, 0.18, y + mh, 0.22, WARM, LAMPP);
-  },
-  yacht(g, B, r) {
-    const L = 12.5 + r() * 2.2, w = L * 0.31, fb = 1.35, y = WL + fb, s = [TURQ, NAVY, GOLD][Math.floor(r() * 3)];
-    hull(g, B, L, w, fb, WHITE, { stripe: s, stern: 0.95 });
-    house(g, B, -L * 0.3, L * 0.22, w * 0.4, y, 1.5, WHITE, lit(0.25), { fr: 0.95 }); house(g, B, -L * 0.27, L * 0.185, w * 0.405, y + 0.55, 0.62, BRONZE, GLOWW, { fr: 0.95, bk: 0.05, si: 0.945 });
-    house(g, B, -L * 0.34, L * 0.02, w * 0.38, y + 1.5, 0.14, WHITE, lit(0.3), { fr: 0, bk: 0, si: 1 }); house(g, B, -L * 0.2, 0, w * 0.32, y + 1.64, 0.62, WHITE, lit(0.25), { fr: 0.7 }); house(g, B, -L * 0.03, L * 0.012, w * 0.3, y + 2.2, 0.35, DARKG, lit(1), { fr: 0.6, bk: 0.6 });
-    for (const e of [-1, 1]) fbeam(g, B, [-L * 0.24, e * w * 0.3, y + 1.6], [-L * 0.29, e * w * 0.27, y + 3.3], 0.16, WHITE, lit(0.25)); fbox(g, B, -L * 0.29, 0, 0.6, w * 0.58, y + 3.25, 0.12, WHITE, lit(0.3), { bottom: true }); fbox(g, B, -L * 0.29, 0, 0.24, 0.24, y + 3.37, 0.24, WARM, LAMPP);
-    for (const e of [-1, 1]) fbeam(g, B, [L * 0.18, e * w * 0.4, y + 0.75], [L * 0.49, 0, y + 1.0], 0.05, col('#C9D0D4'), lit(0.1));
-  },
-  speed(g, B, r) {
-    const L = 7 + r() * 1.2, w = L * 0.33, fb = 0.75, y = WL + fb, c = [col('#C8362C'), col('#F2B23A'), TURQ, NAVY][Math.floor(r() * 4)];
-    hull(g, B, L, w, fb, WHITE, { stripe: c, deck: c, stern: 0.94 });
-    house(g, B, -L * 0.42, L * 0.08, w * 0.36, y + 0.01, 0.06, WOOD, lit(0.15), { fr: 0, bk: 0, si: 1 }); house(g, B, L * 0.05, L * 0.17, w * 0.38, y, 0.6, GLASSC, lit(0.25), { fr: 1.1, bk: -0.6 });
-    for (const u of [-0.05, -0.3]) for (const e of [-1, 1]) { fbox(g, B, L * u, e * w * 0.18, 0.55, 0.6, y, 0.36, CREAM, lit(0.15)); fbox(g, B, L * u - 0.32, e * w * 0.18, 0.12, 0.6, y, 0.75, CREAM, lit(0.15)); }
-    for (const e of [-0.4, 0.4]) fbox(g, B, -L * 0.5 - 0.22, e, 0.42, 0.36, WL - 0.2, 1.25, IRON, lit(0.05));
-  },
-  fisher(g, B, r) {
-    const L = 8.8 + r() * 1.4, w = L * 0.34, fb = 1.05, y = WL + fb, c = r() < 0.5 ? col('#2F78A8') : col('#2E7D62');
-    hull(g, B, L, w, fb, c, { stripe: WHITE, stern: 0.88, keel: col('#7A2B22') });
-    house(g, B, -L * 0.04, L * 0.2, w * 0.3, y, 1.9, WHITE, lit(0.25), { fr: 0.12, bk: 0, si: 0.94 }); house(g, B, -L * 0.03, L * 0.19, w * 0.305, y + 1.0, 0.6, BRONZE, GLOWW, { fr: 0.12, bk: 0, si: 0.98 }); fbox(g, B, L * 0.075, 0, L * 0.28, w * 0.72, y + 1.9, 0.14, c, lit(0.25), { bottom: true });
-    fbeam(g, B, [L * 0.02, 0, y + 2], [L * 0.02, 0, y + 4.4], 0.1, WOOD2, lit(0.2)); fbeam(g, B, [L * 0.02, 0, y + 3.6], [-L * 0.36, 0, y + 2.6], 0.09, WOOD2, lit(0.2)); fbox(g, B, L * 0.02, 0, 0.18, 0.18, y + 4.4, 0.22, WARM, LAMPP);
-    fbox(g, B, -L * 0.28, 0, 1.2, w * 0.5, y, 0.5, WOOD, lit(0.1)); for (const e of [-1, 1]) for (const u of [-0.3, 0.05]) fbox(g, B, L * u, e * (w * 0.5), 0.55, 0.26, WL + 0.3, 0.55, col('#F08A2C'), lit(0.15));
-  },
-  cat(g, B, r) {
-    const L = 10.6 + r(), fb = 1.15, y = WL + fb;
-    for (const e of [-1, 1]) hull(g, B, L, 1.5, fb, WHITE, { stripe: TURQ, deck: WHITE, off: e * 2.05, stern: 0.8 });
-    fbox(g, B, -L * 0.1, 0, L * 0.6, 4.1, y - 0.35, 0.36, WHITE, lit(0.2), { bottom: true, topCol: WOOD });
-    house(g, B, -L * 0.2, L * 0.17, 1.9, y, 1.15, WHITE, lit(0.25), { fr: 0.9 }); house(g, B, -L * 0.17, L * 0.15, 1.93, y + 0.45, 0.45, BRONZE, GLOWW, { fr: 0.9, bk: 0, si: 0.95 });
-    const m = L * 0.05, mh = L * 1.15; fbeam(g, B, [m, 0, y + 1.1], [m, 0, y + mh], 0.14, WHITE, lit(0.25)); fbeam(g, B, [m, 0, y + 2.2], [-L * 0.38, 0, y + 2.3], 0.34, TURQ, lit(0.25)); fbeam(g, B, [L * 0.44, 0, y + 0.2], [m, 0, y + mh * 0.95], 0.1, WHITE, lit(0.1)); fbeam(g, B, [L * 0.44, -2, y], [L * 0.44, 2, y], 0.12, IRON, lit(0.1)); fbox(g, B, m, 0, 0.18, 0.18, y + mh, 0.22, WARM, LAMPP);
-  },
-};
-function flagship(g, B) { // יאכטה גדולה בקצה הרציף האמצעי
-  const L = 25, w = 6.2, fb = 2.1, y = WL + fb;
-  hull(g, B, L, w, fb, NAVY, { stripe: WHITE, stern: 0.94 });
-  let yy = y;
-  for (const [a, b, s, h] of [[-0.4, 0.24, 0.42, 2.0], [-0.32, 0.12, 0.36, 1.9], [-0.2, 0.02, 0.27, 1.5]]) { house(g, B, L * a, L * b, w * s, yy, h, WHITE, lit(0.35), { fr: 0.8, bk: 0.25, si: 0.92 }); house(g, B, L * a + 0.7, L * b - 0.4, w * s * 1.01, yy + 0.6, h * 0.42, BRONZE, GLOWW, { fr: 0.8, bk: 0.1, si: 0.965 }); house(g, B, L * a - 1.6, L * b - 0.6, w * s * 0.98, yy + h, 0.16, WHITE, lit(0.5), { fr: 0, bk: 0, si: 1 }); for (const e of [-1, 1]) for (let i = 1; i < 6; i++) { const t = i / 6, uu = L * a + 0.7 + (L * (b - a) - 2.4) * t, vv = e * w * s * (1.012 - 0.145 * t); fbeam(g, B, [uu, vv, yy + 0.55], [uu, vv - e * h * 0.42 * 0.04 * 4, yy + 0.65 + h * 0.42], 0.16, WHITE, lit(0.35)); } yy += h + 0.16; }
-  // קשת מכ"ם עם כיפות לבנות, וסיפון שמשייה פתוח
-  for (const e of [-1, 1]) fbeam(g, B, [-L * 0.07, e * 1.5, yy], [-L * 0.12, e * 1.2, yy + 1.7], 0.3, WHITE, lit(0.4)); fbox(g, B, -L * 0.12, 0, 1.1, 2.9, yy + 1.65, 0.2, WHITE, lit(0.5), { bottom: true });
-  for (const e of [-0.85, 0.85]) lathe(g, B, -L * 0.12, e, [{ r: 0.42, y: yy + 1.85, c: WHITE, p: lit(0.5) }, { r: 0.46, y: yy + 2.2 }, { r: 0.28, y: yy + 2.55 }, { r: 0, y: yy + 2.65 }], { n: 7 }); fbox(g, B, -L * 0.12, 0, 0.3, 0.3, yy + 1.85, 0.4, WARM, LAMPP);
-  for (const e of [-1, 1]) for (let i = 0; i < 5; i++) fbox(g, B, L * (-0.36 + i * 0.09), e * w * 0.478, 0.5, 0.12, WL + 0.95, 0.4, BRONZE, GLOWW, { bottom: true });
-}
 // r6-moored: כל סירה צמודה לזרוע שלה (0.55 מ' — עולים עליה ממנה); חצי הרוחב לפי האורך שיוצא בהגרלה של הציור (BOATS)
 function halfBeam(t, i) { const r = rngOf(900 + i * 13)(); return ({ sail: (9.5 + r * 3.2) * 0.29, yacht: (12.5 + r * 2.2) * 0.31, speed: (7 + r * 1.2) * 0.33, fisher: (8.8 + r * 1.4) * 0.34 })[t] / 2; }
 // מי עוגן איפה: בין הזרועות, משני צדי כל רציף — החרטום החוצה
 const BERTHS = (() => { const k = ['yacht', 'sail', 'speed', 'sail', 'fisher', 'sail', 'sail', 'speed', 'speed', 'fisher', 'sail', 'sail', 'sail', 'speed', 'sail', 'yacht', 'fisher', 'yacht'] /* r6-moored: היאכטות בצדדים החיצוניים — ביניהן אי אפשר היה לצאת */, o = []; let i = 0; for (let p = 0; p < 3; p++) for (let r = 0; r < 3; r++) for (const sd of [-1, 1]) o.push({ u: PIERS[p] + sd * 8.9, v: 50 + r * 12 - 1.2 - halfBeam(k[i], i), sd, t: k[i], i: i++ }); return o.filter((b) => b.i !== 13); })(); // 13: כיס סגור בין הזרוע, הרציף היבש והחוף — סירה שם לא יכלה לצאת
 const FLAG = { u: 4, v: PEND + 6.2 };
 
-// r6-moored: אילו קודקודים שייכים לאיזו סירה — { list: [[id, מ, עד]…] }; near.js ו-far.js רושמים אותם אחרי שהרשת נבנתה
+// r6-moored: אילו קודקודים שייכים לאיזו סירה — { list: [[id, מ, עד, מפתח]…] }; near.js ו-far.js רושמים אותם אחרי שהרשת נבנתה
 export const NEAR_PARTS = [], FAR_PARTS = [];
-function* buildBoats(g) {
-  NEAR_PARTS.length = 0;
-  let n = g.count;
-  for (const b of BERTHS) { BOATS[b.t](g, MF.turn(b.u, b.v, b.sd > 0 ? 0 : Math.PI), rngOf(900 + b.i * 13)); NEAR_PARTS.push(['palm' + b.i, n, g.count]); n = g.count; yield; }
-  flagship(g, MF.turn(FLAG.u, FLAG.v, Math.PI)); NEAR_PARTS.push(['palmF', n, g.count]); yield;
-}
-// הסירות עצמן: המידות והצבעים — אותה הגרלה כמו בציור (BOATS); והרציפים הצפים כמכשולים לשיט
-function registerBoats() {
+// r7-villas: הסירות עצמן — המידות והצבעים (אותה הגרלה כמו קודם); מצוירות מהדגמים האמיתיים (boatdraw.js)
+let SPECS = null;
+function boatSpecs() {
+  if (SPECS) return SPECS;
   const pick = (r, l) => l[Math.floor(r() * l.length)];
   const SPEC = {
     sail(r) { const L = 9.5 + r() * 3.2, c = pick(r, ['#F7F8F6', '#1D3E66', '#8E2F2B', '#F7F8F6']); return { type: 'boat_s720', L, B: L * 0.29, color: c, stripe: c === '#F7F8F6' ? '#1D3E66' : '#F7F8F6' }; },
@@ -370,9 +296,28 @@ function registerBoats() {
     speed(r) { const L = 7 + r() * 1.2; return { type: 'boat_m650', L, B: L * 0.33, color: pick(r, ['#C8362C', '#F2B23A', '#1FA39B', '#1D3E66']), stripe: '#F7F8F6' }; },
     fisher(r) { const L = 8.8 + r() * 1.4; return { type: 'boat_f1100', L, B: L * 0.34, color: r() < 0.5 ? '#2F78A8' : '#2E7D62', stripe: '#F7F8F6' }; },
   };
-  const reg = (id, u, v, rot, o) => { const T = MF.turn(u, v, rot), p = T.P(0, 0); addMooring({ id, x: p[0], z: p[1], h: T.heading(1, 0), ...o }); };
-  for (const b of BERTHS) reg('palm' + b.i, b.u, b.v, b.sd > 0 ? 0 : Math.PI, SPEC[b.t](rngOf(900 + b.i * 13)));
-  reg('palmF', FLAG.u, FLAG.v, Math.PI, { type: 'boat_y60', L: 25, B: 6.2, color: '#1D3E66', stripe: '#F7F8F6' });
+  const one = (id, u, v, rot, o) => { const T = MF.turn(u, v, rot), p = T.P(0, 0); return { ...boatSpec(o), id, x: p[0], z: p[1], h: T.heading(1, 0) }; };
+  SPECS = BERTHS.map((b) => one('palm' + b.i, b.u, b.v, b.sd > 0 ? 0 : Math.PI, { ...SPEC[b.t](rngOf(900 + b.i * 13)), design: [0, 2, 1][b.i % 3] }));
+  SPECS.push(one('palmF', FLAG.u, FLAG.v, Math.PI, { type: 'boat_y60', L: 25, B: 6.2, color: '#1D3E66', stripe: '#F7F8F6', design: 0 }));
+  return SPECS;
+}
+// [הצלליות הרחוקות][הפרטים מקרוב] — near.js מצייר אחד מהם לפי המרחק
+function boatsJob(draw) {
+  const list = boatSpecs(), lod = { far: 0, near: 0, at: list.map((b) => [b.x, b.z]) };
+  return {
+    lod, ready: () => list.every((s) => draw.ready(s)),
+    fn: function* (g) {
+      NEAR_PARTS.length = 0;
+      for (const s of list) NEAR_PARTS.push([s.id, ...draw.emit(g, s, s.x, s.z, s.h, 'far'), 'near0']);
+      lod.far = lod.near = g.count;
+      yield;
+      for (const s of list) { NEAR_PARTS.push([s.id, ...draw.emit(g, s, s.x, s.z, s.h, 'near'), 'near']); yield; }
+    },
+  };
+}
+// הסירות ברישום; והרציפים הצפים כמכשולים לשיט
+function registerBoats() {
+  for (const s of boatSpecs()) addMooring(s);
   const pier = (id, ...r) => addPier('palm-' + id, rect(MF, ...r), 1.05);
   PIERS.forEach((u, i) => {
     pier('p' + i, u - 1.5, 31, u + 1.5, PEND); pier('e' + i, u - 6, PEND, u + 6, PEND + 2.6);
@@ -527,12 +472,13 @@ export function marinaFar(g) {
 }
 
 /** העבודות של הגרסה הקרובה */
-export function resortJobs(mats) {
+export function resortJobs(mats, draw) {
   const h = HF.P(6, 0), m = MF.P(0, 24), b = MF.P(0, 62);
+  draw.request(boatSpecs());
   return [
     { name: 'marina', x: m[0], z: m[1], r: 50, mat: mats.facade, shadow: true, vis: 480, fn: buildQuay },
     { name: 'marina-docks', x: b[0], z: b[1], r: 50, mat: mats.facade, vis: 480, fn: buildDocks },
-    { name: 'marina-boats', x: b[0], z: b[1], r: 50, mat: mats.facade, shadow: true, vis: 480, fn: buildBoats, parts: NEAR_PARTS },
+    { name: 'marina-boats', x: b[0], z: b[1], r: 50, mat: mats.facade, shadow: true, vis: 480, parts: NEAR_PARTS, ...boatsJob(draw) },
     { name: 'marina-pave', x: m[0], z: m[1], r: 50, mat: mats.ground, vis: 420, fn: buildQuayGround },
     { name: 'hotel', x: h[0], z: h[1], r: 40, mat: mats.facade, shadow: true, vis: 620, fn: buildHotel },
     { name: 'hotel-yard', x: h[0], z: h[1], r: 48, mat: mats.facade, shadow: true, vis: 420, fn: buildHotelYard },

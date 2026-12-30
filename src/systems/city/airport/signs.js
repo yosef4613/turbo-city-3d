@@ -11,6 +11,7 @@ import { BRANDS } from '../../../../quarry/brands/meta.js';
 import { decodeLogo, queue } from './logo_decode.js';
 import { drawBrand, hasPart, brandBitmap, drawBrandBitmap, FONT } from '../brands.js';
 import { CARGO_AIRLINES } from './layout.js';
+import { isOurs, airLogoBox } from '../../../shared/turbo_air.js';
 import { createPatcher } from './tex_patch.js';
 import { setFast } from './logo_decode.js';
 
@@ -92,6 +93,7 @@ const LATE = { on: false }; // במשחק (לא בבדיקה) — לוגו הש�
 // לוגו מקורי על לוח לבן (רקע הלוגואים לבן); בלי לוגו (עוד לא נטען) — השם בטקסט
 function logoBox(g, id, x, y, w, h, pad = 8, bg = '#ffffff') {
   g.save(); rr(g, x, y, w, h, Math.min(14, h * 0.12)); g.fillStyle = bg; g.fill(); g.clip();
+  if (isOurs(id)) { airLogoBox(g, x, y, w, h); g.restore(); return; }
   const c = LOGO.get(id);
   if (c) {
     const s = Math.min((w - 2 * pad) / c.width, (h - 2 * pad) / c.height);
@@ -389,6 +391,8 @@ export function* buildSignsSteps(L, env, ctx, world) { // מחולל: yield אח
   if (env && env.primes) env.primes.push(tex); else patcher.prime();
   // לוח היציאות בחזית — מהטיסות האמיתיות (traffic/airport/flights.js); מציירים מחדש רק כשמשהו בלוח השתנה
   try {
+    // טורבו אוויר נקנתה (או נמכרה): הלוגו בשלט של השער ובלוח
+    ctx.on('airport:brand', (e) => { for (const [k, c] of cells) if (c.ids.includes(e.airline)) dirty.add(k); pending = true; });
     ctx.on('airport:flights', (e) => {
       const rows = ((e && e.dep) || []).filter((r) => !r.cargo).slice(0, 8);
       const key = rows.map((r) => r.time + r.flight + r.st + r.gate).join('|');

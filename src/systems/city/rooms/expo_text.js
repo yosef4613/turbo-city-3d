@@ -183,7 +183,7 @@ export const UI = {
   stagePick: 'מי עולה לבמה?', leaflet: 'קח עלון', host: 'שמע את המציג', factory: 'נתוני המפעל, לפני שדרוגים',
 };
 export const SPEC = {
-  power: 'הספק', vmax: 'מהירות מרבית', mass: 'משקל', seats: 'מקומות', drive: 'הנעה', gears: 'תיבת הילוכים', size: 'אורך ורוחב', height: 'גובה', wb: 'בין הסרנים', price: 'מחיר במוסך',
+  power: 'הספק', vmax: 'מהירות מרבית', mass: 'משקל', seats: 'מקומות', drive: 'הנעה', gears: 'תיבת הילוכים', size: 'אורך ורוחב', height: 'גובה', wb: 'בין הסרנים', price: 'מחיר בסוכנות',
   drives: { fwd: 'קדמית', rwd: 'אחורית', awd: 'כפולה' }, ev: 'חשמלי, הילוך אחד', pedal: 'דיווש', notSold: 'לא למכירה',
   hp: 'כ״ס', kmh: 'קמ״ש', kg: 'ק״ג', m: 'מ׳',
 };

@@ -58,7 +58,9 @@ export const KEY_GROUPS = [
     ['הפסקה: שמירה, הגדרות, מפה', ['Esc']],
     ['המסך הזה — כל המקשים וההוראות', ['F1']],
     ['"עכשיו נתקע לי" — מסמן את הרגע בדוח התקיעות', ['F8']],
-    ['בחירה בחלון שאלה', ['1', '2', '3']],
+    ['בכל תפריט וחלון: לבחור', ['↑', '↓'], ['1', '2', '3']],
+    ['בכל תפריט וחלון: לאשר', ['F'], ['Enter']],
+    ['בכל תפריט, מסמך או לוח: לצאת', ['E'], ['Esc']],
   ]],
 ];
 
@@ -87,21 +89,20 @@ export function barFor(s) {
   const add = (key, text, hot) => k.push([key, text, !!hot]);
   switch (s.ctx) {
     case 'menu':
-      add('↑ ↓', 'בחירה'); add('Enter', 'אישור'); add('Esc', s.menuSub ? 'חזרה' : 'חזרה למשחק');
+      add('↑ ↓', 'בחירה'); add('F', 'אישור', true); add('E', s.menuSub ? 'חזרה' : 'חזרה למשחק');
       break;
     case 'title':
-      add('↑ ↓', 'בחירה'); add('Enter', 'אישור'); if (s.menuSub) add('Esc', 'חזרה');
+      add('↑ ↓', 'בחירה'); add('F', 'אישור', true); if (s.menuSub) add('E', 'חזרה');
       break;
     case 'map':
       add('חצים', 'הזזת המפה'); add('+ −', 'זום'); add('Enter', 'יעד ל-GPS'); add('Backspace', 'ביטול היעד'); add('Esc', 'סגירה');
       break;
     case 'phone':
       if (s.phoneCall) { add('Esc', 'סגירה — השיחה ממשיכה בדיבורית'); add('W A S D', 'אפשר לנסוע'); }
-      else { add('↑ ↓', 'בחירה'); add('Enter', 'פתיחה'); add('Backspace', 'חזרה'); if (s.place) { add('F', 'סגירה'); add('P', 'הטלפון'); } else add('P', 'סגירה'); }
+      else { add('↑ ↓', 'בחירה'); if (s.inCar && !s.place) { add('Enter', 'פתיחה'); add('Backspace', 'חזרה'); add('P', 'סגירה'); } else { add('F', 'פתיחה', true); add('Backspace', 'חזרה'); add('E', 'סגירה', true); } }
       break;
     case 'choice':
-      add('1–' + Math.max(2, s.nChoices || 2), 'בחירה', true);
-      if (!s.kmh || s.kmh < 3) add('↑ ↓ Enter', 'בחירה ואישור');
+      // המקשים כתובים בחלון עצמו
       break;
     case 'talk':
       add('F', 'המשפט הבא', true);
@@ -111,7 +112,7 @@ export function barFor(s) {
       add('W A S D', 'הליכה — גם פנימה והחוצה, דרך הדלת'); add('F', 'פעולה: לישון, מדרגות, מקרר…', true);
       break;
     case 'room':
-      add('W A S D', 'הליכה'); add('Shift', 'ריצה'); add('F', 'פעולה ליד מה שמסומן', true); add('הדלת', 'יוצאים בהליכה');
+      add('W A S D', 'הליכה'); add('Shift', 'ריצה'); if (s.place) add('F', s.place, true); add('הדלת', 'יוצאים בהליכה');
       break;
     case 'card':
       add('Enter', 'הבנתי — סגירת הכרטיס', true); add('W A S D', 'אפשר כבר לנסוע');
@@ -130,13 +131,13 @@ export function barFor(s) {
         else if (m.type === 'wait_time' && m.skippable) add('G', 'דלג על ההמתנה', true);
         else if (m.type === 'chase' && s.inCar) add('Shift', 'ניטרו — לברוח', true);
         add('J', 'הוראות המשימה');
-        if (s.inCar) { if (m.type !== 'stunt' && m.type !== 'chase') add('Shift', boost); if (m.need !== 'foot') add('E', off); }
+        if (s.inCar) { if (m.type !== 'stunt' && m.type !== 'chase' && !s.tractor) add('Shift', boost); if (m.need !== 'foot') add('E', off); }
         else if (m.need !== 'vehicle' && m.need !== 'role') { add('Shift', 'ריצה'); add('E', 'כניסה לרכב'); }
         add('M', 'מפה');
       } else if (s.inCar) {
         id = 'car';
         if (s.place) add('F', s.place, true);
-        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); add('Shift', boost); add('E', off); if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
+        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (!s.tractor) add('Shift', boost); add('E', off); if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
       } else {
         id = 'foot';
         if (s.place) add('F', s.place, true);

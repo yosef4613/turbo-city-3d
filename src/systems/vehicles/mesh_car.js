@@ -14,6 +14,7 @@ import { TYPES, mkInfo } from './specs.js';
 import { buildCabin } from './mesh_cabin.js';
 import { truckSigns, liveryBands, carTrim, truckBack, truckBackLod, lodTrim, doorLayout, glassZones, frontDoor } from './trim.js';
 import { buildMoto } from './mesh_moto.js';
+import { buildTractor } from './mesh_tractor.js';
 
 export { buildWheel, LG, LIGHT_COLORS, surf, roundRectShape, frontDoor };
 
@@ -192,10 +193,13 @@ export function buildCar(info, lod = false) {
   CACHE.set(key, out);
   return out;
 }
+/** ב-Worker: המערכים הועברו לחוט הראשי, ולכן הדגם הבא באותו סוג נבנה מחדש (photo.js מבקש אותו רכב יותר מפעם אחת) */
+export const forgetCar = (id, lod) => CACHE.delete(id + ':' + (lod === true ? 2 : lod | 0));
+const buildForm = (info, level) => (info.form === 'tractor' ? buildTractor : buildMoto)(info, level);
 function buildCarNow(info, level) {
   if (info.form) {
     // דו־גלגלי / טרקטורון (mesh_moto.js)
-    const out = buildMoto(info, level);
+    const out = buildForm(info, level);
     if (!LOOK.has(info.id)) LOOK.set(info.id, motoLook(info, out.seat));
     return out;
   }
@@ -209,7 +213,7 @@ function buildCarNow(info, level) {
 setLookProvider((type) => {
   const info = mkInfo(type);
   if (!info || info.kind === 'boat') return null;
-  if (info.form) return motoLook(info, buildMoto(info, 2).seat);
+  if (info.form) return motoLook(info, buildForm(info, 2).seat);
   if (info.kind === 'truck') {
     const S = makeShape(info.d, info.ds, info.kind);
     return lookData(S, info, null);
@@ -371,14 +375,14 @@ export function buildGlow(glows, info) {
     }
   }
   if (info && info.kind !== 'boat') {
-    const L = info.len, W = info.w;
+    const L = info.len, W = info.w, bike = info.form === 'bike'; // bike — הצל והאלומה לא נוטים איתו (materials.js · onRoad)
     // צל מגע (ראשון — מתחת לאלומות): הרכב "יושב" על הכביש גם ב-low ובצל
-    for (const [cx, cy] of quad) { P.push(0, 0.03, 0); CR.push(cx, cy); G.push(0); SZ.push(1); CL.push(0, 0, 0); FL.push(3); DR.push(W * (info.form === 'bike' ? 0.42 : 0.62), L * 0.545, 0); }
+    for (const [cx, cy] of quad) { P.push(0, 0.03, 0); CR.push(cx, cy); G.push(0); SZ.push(1); CL.push(0, 0, 0); FL.push(bike ? 4 : 3); DR.push(W * (info.form === 'bike' ? 0.42 : 0.62), L * 0.545, 0); }
     col.set('#fff0d8');
     const len = info.kind === 'car' ? 16 : 18;
     for (const sx of [-0.28, 0.28]) {
       for (const [cx, cy] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) {
-        P.push(sx * W, 0.03, -L / 2 - 0.3); CR.push(cx, cy); G.push(LG.head); SZ.push(W * 0.55); CL.push(col.r, col.g, col.b); FL.push(1); DR.push(sx * 1.5, 0, -len);
+        P.push(sx * W, 0.03, -L / 2 - 0.3); CR.push(cx, cy); G.push(LG.head); SZ.push(W * 0.55); CL.push(col.r, col.g, col.b); FL.push(bike ? 1.25 : 1); DR.push(sx * 1.5, 0, -len);
       }
     }
   }

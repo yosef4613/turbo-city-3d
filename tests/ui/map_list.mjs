@@ -71,6 +71,7 @@ const registry = () => ev(() => {
   const has = {
     home: (id) => (T.api('home').pois() || []).some((p) => p.id === id),
     special: (id) => ({
+      farm: () => T.api('farm').markets().length > 0,
       player_home: () => has.home(id), neighbor_home: () => has.home(id), mall: () => C.mall().gates().length > 0, terminal: () => C.terminal().sills().length > 0,
       synagogue: () => !!C.synagogue().enter, skytower: () => !!C.skytower().enter, hotel: () => R.has('hotel'), baylight: () => !!C.island().light().climb,
       clocktower: () => !!C.clocktower().info(), fortress: () => !!C.fortress().spot('cistern'), cable_top: () => !!C.cablecar().stations().top, cable_bottom: () => !!C.cablecar().stations().bottom,

@@ -11,11 +11,14 @@ import { createGps } from './gps.js';
 import { createHud } from './hud.js';
 import { createCarNav } from './carnav.js';
 import { createFullMap } from './fullmap.js';
+import { createCarHall } from './shop/carhall.js';
 import { createPhone } from './phone.js';
+import { carShot } from './apps/car_shot.js';
 import { createMenus } from './menus.js';
 import { createHelp } from './help/index.js';
 import { createPlaces } from './places.js';
 import { starText, missionBanner, bustedText } from './police_msg.js';
+import { createNews } from './news.js';
 
 const TOKENS = ['tc-bg', 'tc-ink', 'tc-mut', 'tc-gold', 'tc-blue', 'tc-ok', 'tc-warn', 'tc-red', 'tc-font', 'tc-font-num', 'ui-police-blue', 'ui-map-gps', 'ui-turq',
   'ui-tone-gold', 'ui-tone-blue', 'ui-tone-red', 'ui-tone-green', 'ui-tone-teal', 'ui-tone-orange', 'ui-tone-pink', 'ui-tone-sand', 'ui-tone-steel'];
@@ -35,7 +38,7 @@ export default function create() {
   let ctx = null;
   let root = null;
   let U = null;
-  let carNav = null, hud = null, fullmap = null, phone = null, menus = null, help = null, places = null;
+  let carNav = null, hud = null, fullmap = null, phone = null, menus = null, help = null, places = null, hall = null;
   const markers = new Map();
   const listeners = [];
   const st = {
@@ -301,7 +304,7 @@ export default function create() {
   function onMode(e) {
     // מעבר בין תפריט / סרט / משחק: מקש שנלחץ בתפריט (או שה-keyup שלו הלך לאיבוד) לא נשאר "לחוץ" במשחק (R5-01)
     if (st.lastMode && st.lastMode !== e.mode) { try { ctx.input.clearKeys?.(); } catch { /* */ } }
-    st.lastMode = e.mode;
+    st.lastMode = e.mode; if (hall && hall.isOpen && e.mode !== 'play' && e.mode !== 'pause' && e.mode !== 'paused') hall.close();
     if (e.mode === 'menu') {
       closeMap(true); phone.close();
       menus.open('title');
@@ -377,7 +380,17 @@ export default function create() {
     if (t < st.calmTo && t - st.calmSaid < 9000) return true;
     st.calmTo = 0; hud.pumpToasts(); hud.pumpRank(); return false;
   }
+  // רכב שהסיפור נתן (הגרר, הסירה, מכונית המירוץ, "הנשר"): שלט עם צילום שלו, אחרי השלט של סוף המשימה וכשפנוי
+  function giftTick() {
+    const g = st.gift; if (!g || performance.now() < g.at || st.lastMode !== 'play' || st.cine || st.call || isOpen() || menus.choiceOpen || calm() || safe('audio', 'speaking')) return;
+    if (!g.pic) { const v = (safe('economy', 'ownedVehicles') || []).find((q) => q.id === 'story:' + g.k); if (!v) { st.gift = null; return; } g.v = v; g.pic = carShot(U, v, 'gift'); g.till = performance.now() + 9000; return; }
+    if (!g.pic.classList.contains('ready') && performance.now() < g.till) return; // מחכים לצילום, לא יותר מ-9 שנ'
+    st.gift = null; hud.showBanner({ k: 'שלך מעכשיו', t: g.v.name, s: h('span', { class: 'gift' }, g.pic.classList.contains('ready') ? g.pic : null, g.v.boat ? 'מחכה במעגן' : 'מחכה במוסך של טורבו'), kind: 'gold', ms: 5600 });
+  }
   function notifTick() {
+    if (st.gift) giftTick();
+    // מבזק: רק דבר גדול, ורק כשפנוי — לא במשימה, בשיחה, בזמן דיבור, בתפריט או בסרט
+    if (U.news.waiting) { const r = U.news.due(() => st.lastMode === 'play' && !st.cine && !st.call && !isOpen() && !menus.choiceOpen && !calm() && !safe('missions', 'active') && !safe('audio', 'speaking') && !(subEl && subEl.classList.contains('on'))); if (r) hud.showNotif({ color: '#d8402f', icon: 'mic' }, r.h, r.s, 'חדשות טורבו'); }
     if (calm() || !st.notifHold.length || busy()) return;
     const list = st.notifHold;
     st.notifHold = [];
@@ -385,7 +398,11 @@ export default function create() {
     if (list.length === 1) hud.showNotif(last.c || { color: U.tok['tc-blue'], icon: 'msg' }, last.name || 'הודעה', last.text, last.label);
     else hud.showNotif(last.c || { color: U.tok['tc-blue'], icon: 'msg' }, list.length + ' הודעות חדשות', last.name + ': ' + last.text, 'בטלפון (P)');
   }
-  const isOpen = () => (menus && menus.isOpen ? 'menu' : fullmap && fullmap.isOpen ? 'map' : phone && phone.isOpen ? 'phone' : null);
+  // לוח של מקום שפתוח על המסך (מסמך, כספת, מוצג במוזיאון, משקפת): יוצאים ממנו ב-E, וגם Esc יוצא — כמו מכל תפריט
+  const OVERLAY = '[data-civic-sheet],.mzp.on,[data-summit-scope]';
+  // r8-fast: רק הילדים הישירים של הדף ושל ה-HUD (שם הלוחות נבנים), ורק כששואלים — חיפוש בכל ה-DOM רץ בכל פריים ועלה 0.12 מ"ש. לוח חדש בונים באחד משניהם
+  const overlayOpen = () => { for (const p of [document.body, ctx.el.hud]) for (let e = p && p.firstElementChild; e; e = e.nextElementSibling) if (e.matches(OVERLAY) && e.style.opacity !== '0') return true; return false; };
+  const isOpen = () => (menus && menus.isOpen ? 'menu' : hall && hall.isOpen ? 'hall' : fullmap && fullmap.isOpen ? 'map' : phone && phone.isOpen ? 'phone' : null);
 
   // ===== מקלדת (הממשק בלבד; חיצים/Enter/Esc בתוך חלון פתוח לא מגיעים למשחק) =====
   const SWALLOW = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter', 'Backspace']);
@@ -398,12 +415,13 @@ export default function create() {
     // במפה, הקלדה היא חיפוש — לפני העזרה ולפני מקשי המשחק
     if (fullmap.isOpen && !menus.isOpen && fullmap.typeKey(e)) { e.stopImmediatePropagation(); return; }
     let used = false;
+    if (hall && hall.isOpen && !menus.isOpen) { if (hall.key(code, e)) { e.preventDefault(); e.stopImmediatePropagation(); } return; } // מסך הרכבים מכסה הכול
     if (help && help.key(e)) used = true;
     // חלון בחירה פתוח מתחת להפסקה / למפה / לטלפון: Enter והחצים שייכים לחלון שלמעלה, לא לתשובה שלא רואים (המספרים — גם כשהטלפון פתוח)
     else if (menus.choiceOpen && !menus.isOpen && !fullmap.isOpen && (!phone.isOpen || (!menus.shop && !SWALLOW.has(code))) && menus.choiceKey(code, e)) used = true;
     else if (menus.isOpen) {
       // חלון המשבצות של מסך הפתיחה (src/ui/opening — "משחק חדש" / "טען משחק"): Esc / Backspace סוגרים אותו
-      if ((code === 'Escape' || code === 'Backspace') && menus.kind === 'title' && !menus.sub && titlePanel()) { closeTitlePanel(); used = true; }
+      if ((code === 'Escape' || code === 'Backspace' || code === 'KeyE') && menus.kind === 'title' && !menus.sub && titlePanel()) { closeTitlePanel(); used = true; }
       else if (code === 'Escape') {
         // Esc: בתוך תת־מסך — חזרה; במסך הפתיחה — כלום; בהפסקה — ממשיך ל-core (חזרה למשחק)
         if (menus.sub) { menus.back(); used = true; } else if (menus.kind === 'title') used = true;
@@ -414,18 +432,31 @@ export default function create() {
       // בקשת הבעלים (03.12): "צריך שיהיה אפשר לנסוע גם כשהטלפון פתוח — גם בשיחה עם דובר המשימה". WASD / רווח / Shift תמיד מגיעים למשחק;
       // החיצים — למשחק כשיש שיחה (בשיחה הם לא עושים כלום בטלפון), וברכב: כשהוא נוסע או כשמחזיקים את החץ (לחיצה קצרה ברכב עומד — ניווט בטלפון)
       if (code === 'Escape') { phone.close(); used = true; }
-      else if (code === 'KeyF' && !e.repeat && places && places.keyClose()) used = true; // F שוב — סוגר את תפריט המקום
+      else if (phoneKeys(code, e)) used = true;
       else if (code.startsWith('Arrow') && arrowsDrive(e)) { if (safe('player', 'vehicle')) phoneDriveHint(); } // נוהגים — לא בולעים
       else if (SWALLOW.has(code)) { phone.key(code); used = true; }
       else if (DRIVE_KEYS.has(code) && !e.repeat && safe('player', 'vehicle')) phoneDriveHint();
-    } else if (code === 'ArrowUp' && !e.repeat) st.upTap = performance.now();
+    } else if (code === 'Escape' && st.lastMode === 'play' && overlayOpen()) { if (!e.repeat) { ctx.input.setVirtual('use', true); st.escUse = 2; } used = true; }
+    else if (code === 'ArrowUp' && !e.repeat) st.upTap = performance.now();
     if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }
+  // אותם מקשים כמו בכל תפריט: F — לבחור, E — לצאת. ברכב E ו-F שייכים לנהיגה, חוץ ממסך של מקום (המוסך, עסק) וממסך רחב.
+  // בזמן שיחה או כתובית F עובר למשפט הבא. במסך הרחב, ברגל, גם WASD בוחרים (העולם מוסתר)
+  const PHONE_WASD = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' };
+  function phoneKeys(code, e) {
+    if (phone.inCall) return false;
+    const p = pose(), still = !p || Math.abs(p.kmh || 0) < 3, foot = !safe('player', 'vehicle'), mine = foot || (still && (phone.wide || !!(places && places.openId())));
+    if (!mine) return false;
+    if (code === 'KeyE') { if (!e.repeat && !phone.cancel()) phone.close(); return true; }
+    if (code === 'KeyF') { if (subEl && subEl.classList.contains('on') && !phone.wide) return false; if (!e.repeat && phone.age > 300) phone.key('Enter'); return true; }
+    if (foot && phone.wide && PHONE_WASD[code]) { if (!e.repeat) phone.key(PHONE_WASD[code]); return true; }
+    return false;
   }
   function arrowsDrive(e) {
     if (phone.inCall) return true;
     if (!safe('player', 'vehicle')) return false;
     const p = pose();
-    return e.repeat || (!!p && Math.abs(p.kmh || 0) > 2);
+    return (e.repeat && !phone.wide) || (!!p && Math.abs(p.kmh || 0) > 2);
   }
   // רמז פעם בדקה, ורק ברכב: שאפשר להמשיך לנסוע ואיך סוגרים
   function phoneDriveHint() {
@@ -448,6 +479,7 @@ export default function create() {
     // הרצפה 0.72 (היה 0.62): חלון דפדפן במסך 1366×768, או 1920×1080 בהגדלה 150% (1280×585), נתן כתב של 7–8 פיקסלים שלא קוראים
     const k = clamp(Math.min(innerWidth / 1920, innerHeight / 1080), 0.72, 1.4);
     if (Math.abs(k - st.k) > 0.005) { st.k = k; root.style.setProperty('--ui-k', String(Math.round(k * 1000) / 1000)); }
+    root.style.setProperty('--ph-k', String(Math.round(Math.min(k * 1.36, innerHeight / 710, 1.7) * 1000) / 1000)); // הטלפון ממלא כמעט את גובה המסך
     if (subEl) subSpace();
   }
 
@@ -610,6 +642,7 @@ export default function create() {
       const why = e && /[א-ת]/.test(e.reason || '') ? e.reason : 'אפשר לנסות שוב'; // סיבה בלי תרגום (מזהה באנגלית) לא מוצגת
       hud.showBanner({ k: 'צוות טורבו', t: job ? 'העבודה נכשלה' : 'המשימה נכשלה', s: why, kind: 'fail', ms: 3800 });
     });
+    on('economy:unlocked', (e) => { const k = /^vehicle:(.+)$/.exec((e && e.feature) || ''); if (k) st.gift = { k: k[1], at: performance.now() + 4700 }; });
     on('mission:available', () => phone.refresh());
     on('story:chapter', (e) => hud.showBanner({ k: 'פרק ' + (e.chapter || ''), t: e.title || '', kind: 'gold', ms: 5200 }));
     // האירוע מביא מזהה ('taxi', 'races') — לשחקן מראים את השם בעברית
@@ -649,7 +682,7 @@ export default function create() {
     on('render:quality', (e) => setBlur(e && e.level));
     // האירועים שהאפליקציות בקבצים נפרדים (apps/*.js) מאזינות להם — דרך phone.hook('onEvent')
     for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:preview-end', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:upgraded', 'business:hired', 'business:event', 'business:event-done', 'business:income', 'business:full',
-      'money:changed', 'radio:station', 'radio:listening', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'airport:flights', 'growth:stage', 'growth:building', 'growth:overtake', 'home:upgraded', 'home:peek-end', 'mall:bought', 'inside:bought', 'terminal:bought', 'fishing:gear', 'fishing:licence']) {
+      'money:changed', 'radio:station', 'radio:listening', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'airport:flights', 'growth:stage', 'growth:building', 'growth:overtake', 'home:upgraded', 'home:peek-end', 'mall:bought', 'inside:bought', 'terminal:bought', 'fishing:gear', 'fishing:licence', 'farm:harvested', 'farm:sold', 'farm:seeds', 'farm:pref', 'farm:done', 'farm:ready']) {
       on(t, (e) => phone.hook('onEvent', t, e || {}));
     }
   }
@@ -706,6 +739,7 @@ export default function create() {
     },
     closePhone() { return phone ? phone.close() : false; },
     openMap() { return fullmap ? openMap(false) : false; },
+    news: () => U && U.news, // "חדשות טורבו" (news.js): rows(), best(), save(), load()
     closeMap() { return fullmap ? closeMap() : false; },
     /** המקומות שברשימה "לאן נוסעים?" (לבדיקות ולמערכות אחרות) — כמו שנבנו בפתיחת המפה האחרונה */
     places() { return fullmap ? fullmap.places().map((r) => ({ id: r.id, group: r.group, src: r.src, ref: r.ref, name: r.name, cat: r.cat.slice(), mine: r.mine, shut: r.shut, x: r.x, z: r.z })) : []; },
@@ -737,6 +771,11 @@ export default function create() {
       if (menus.choiceOpen && (id == null || menus.choiceId === id)) did = menus.closeChoice('api') || did;
       return did;
     },
+    /** מסך הרכבים, מכל מקום: carHall({ place, title, filter, onBuy, … }) — כל האפשרויות בראש ui/shop/carhall.js. true — נפתח */
+    carHall(o) { if (!hall || st.lastMode !== 'play') return false; if (phone.isOpen) phone.close(); if (fullmap.isOpen) closeMap(); if (menus.choiceOpen) menus.closeChoice('hall'); return hall.open(o || {}); },
+    closeCarHall() { return hall ? hall.close() : false; },
+    /** מתקרבים אל המקום שמוכר רכבים — הצילום מתחמם ברקע */
+    carHallWarm() { return hall ? hall.warm() : Promise.resolve(false); },
     /** נכנסים לחנות — ציורי המוצרים נטענים כבר עכשיו, ומסך הקנייה נפתח מלא ב-F הראשון */
     preloadShop() { return menus ? menus.preloadShop() : undefined; },
     /** כמה מילים על המסך השחור של fade (null — מוחק) */
@@ -820,9 +859,11 @@ export default function create() {
       fullmap = createFullMap(U);
       phone = createPhone(U);
       menus = createMenus(U);
+      U.news = createNews({ api: safe, on: (t, fn) => { ctx.on(t, fn); listeners.push([t, fn]); }, clock: () => ({ day: ctx.clock.day, label: ctx.clock.label() }), names: () => ctx.data.json('story/side.json'), changed: () => { if (phone) { phone.hook('onEvent', 'ui:news', {}); if (phone.app === 'home') phone.refresh(); } } });
+      hall = createCarHall(U, ctx); U.hall = hall;
       help = createHelp(U, () => ({
         mode: st.lastMode, menuKind: menus.isOpen ? menus.kind : null, menuSub: menus.isOpen && menus.sub, open: isOpen(), choice: menus.choiceOpen,
-        placeOpen: places ? places.openId() : null, nChoices: menus.choiceCount, shop: !!menus.shop,
+        placeOpen: places ? places.openId() : null, nChoices: menus.choiceCount, shop: !!menus.shop, get overlay() { return overlayOpen(); }, wide: !!(phone && phone.wide),
         call: st.call ? (st.call.hands ? 'hands' : 'phone') : null, subOn: !!(subEl && subEl.classList.contains('on')),
         storyNext: st.storyNext, storyHead: st.storyHead, hud: st.hudMode,
       }));
@@ -840,7 +881,7 @@ export default function create() {
       subEl = h('div', { class: 'sub' }, subSrc, subWho, subTxt);
       fadeEl = h('div', { class: 'fade' });
       fpsEl = h('div', { class: 'fpsm', style: { display: ctx.settings.get('showFps') ? '' : 'none' } });
-      root.append(hud.root, h('div', { class: 'subs' }, subEl), menus.choiceEl, phone.root, fullmap.root, menus.root, help.root, h('div', { class: 'lbox t' }), h('div', { class: 'lbox b' }), fadeEl, fpsEl);
+      root.append(hud.root, h('div', { class: 'subs' }, subEl), menus.choiceEl, phone.root, fullmap.root, hall.root, menus.root, help.root, h('div', { class: 'lbox t' }), h('div', { class: 'lbox b' }), fadeEl, fpsEl);
       if (ctx.params.has('nohud')) root.style.display = 'none';
       wire();
       setBlur(safe('render', 'quality'));
@@ -881,6 +922,8 @@ export default function create() {
       if (!hud) return;
       const inp = ctx.input;
       const mode = st.lastMode;
+      if (st.escUse && !--st.escUse) inp.setVirtual('use', false); // Esc שיצא מלוח של מקום
+      if (hall && hall.isOpen) return;
       if (inp.pressed('phone') && !menus.isOpen && !fullmap.isOpen && mode !== 'cutscene') { if (!phone.isOpen) phone.open(); else if (!(places && places.keyPhone())) phone.close(); }
       if (inp.pressed('map') && !menus.isOpen && mode !== 'cutscene' && mode !== 'menu') { if (fullmap.isOpen) closeMap(); else openMap(false); }
       // F — תפריט המקום שלידו (אחרי missions: פעולה במשימה כבר קיבלה את F אם הייתה לה)
@@ -918,6 +961,7 @@ export default function create() {
         const vk = spec.vmax ? spec.vmax * 3.6 : 200;
         vmax = clamp(Math.ceil((vk * 1.1) / 40) * 40, 160, 320);
         if (v.type === 'bicycle') { gear = ''; nitro = 0; vmax = 60; } // (r6-bikes) בלי הילוכים וניטרו
+        if (v.type === 'tractor') nitro = 0; // (r7-farm) לטרקטור אין ניטרו
       }
       const hs = fr.hs;
       hs.x = p.x; hs.z = p.z; hs.heading = p.heading || 0; hs.kmh = Math.abs(p.kmh || 0); hs.rpm = rpm; hs.gear = gear; hs.nitro = nitro; hs.nitroOn = U.nitroOn; hs.vmax = vmax; hs.inCar = !!vid;
@@ -943,7 +987,7 @@ export default function create() {
         if (fpsEl.style.display !== 'none') { const ft = st.fps.v + ' FPS'; if (fpsEl.textContent !== ft) fpsEl.textContent = ft; }
         if (MK) { const t = performance.now(); MK.add('ui.tick', t - tk); tk = t; }
       }
-      fullmap.frame();
+      fullmap.frame(); hall.tick();
       help.frame(dt);
       if (MK) MK.add('ui.rest', performance.now() - tk);
       st.fps.n++; st.fps.t += real || 0;
@@ -953,11 +997,12 @@ export default function create() {
       st.perf.max = Math.max(st.perf.max * 0.995, tf);
     },
 
-    save: () => ({ messages: st.messages.slice(-80) }),
+    save: () => ({ messages: st.messages.slice(-80), news: U.news ? U.news.save() : null }),
     load(slice) {
+      if (U && U.news) U.news.load(slice && slice.news);
       if (slice && Array.isArray(slice.messages)) st.messages = slice.messages.filter((m) => m && typeof m.text === 'string').slice(-240);
       // מה שהיה על המסך לפני הטעינה: שיחה פתוחה, מסך שחור, ההנחיה של הדלת
-      st.pendingChoice = null;
+      st.pendingChoice = null; st.gift = null;
       if (st.call) endCall();
       st.extPrompt = null; if (hud) applyPrompt();
       if (fadeEl) fadeEl.classList.remove('on');
@@ -967,6 +1012,7 @@ export default function create() {
       open: isOpen(),
       phoneApp: phone && phone.isOpen ? phone.app : null,
       shop: menus && menus.shop ? menus.shop.state() : null, // מסך הקנייה הפתוח
+      hall: hall ? hall.state() : null, // מסך הרכבים
       place: places ? places.nearId() : null,
       placeOpen: places ? places.openId() : null,
       menu: menus && menus.isOpen ? menus.screen : null,

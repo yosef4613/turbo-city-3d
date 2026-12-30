@@ -17,7 +17,7 @@ const KIND = { fishing: 'סירת הדיג', motor: 'סירת המנוע', sail:
 export const nameOf = (type) => { const m = BY_VTYPE[baseOf(type)]; return !m ? 'הסירה' : m.type === 'jet' ? `אופנוע הים "${m.name}"` : m.id === 'R-380' ? `סירת הגומי "${m.name}"` : `${KIND[m.type]} "${m.name}"`; };
 
 export default function create() {
-  let ctx = null, tick = 0, want = null, pend = null, shown = '', adopt = 0, seen = -1, sail = null;
+  let ctx = null, tick = 0, want = null, pend = null, shown = '', adopt = 0, seen = -1, sail = null, back = null;
   const away = new Set();   // מקומות ריקים (id) — גם כאלה שעוד לא נרשמו (הווילות נרשמות כשמתקרבים)
   const mine = [];          // [{ vid, slot }] — סירות שעלו עליהן, מהישנה לחדשה
   const solids = new Map(); // id → { P, slot }
@@ -55,7 +55,7 @@ export default function create() {
     }
     return best;
   }
-  const custom = (s) => ({ stripe: s.stripe, up: { fishing: (BY_VTYPE[s.type] || {}).fish0 || 0 } });
+  const custom = (s) => ({ stripe: s.stripe, up: s.up || { fishing: (BY_VTYPE[s.type] || {}).fish0 || 0 } }); // r7-villas: אותו ציוד כמו בציור
   // ---------- עלייה ----------
   function swap(s) {
     const vid = V().spawn(sizedBoat(s.type, s.L, s.B), { x: s.x, z: s.z, heading: s.h }, { driver: 'none', color: s.color, custom: custom(s) });
@@ -64,6 +64,11 @@ export default function create() {
     show(s, false);
     mine.push({ vid, slot: s.id });
     ctx.emit('boats:taken', { slot: s.id, vid, type: s.type });
+    // קשורה עם החרטום אל הרציף (כל המרינה): W לא מזיז אותה, אז אומרים מה ללחוץ
+    for (let d = 0.8; d < 6; d += 0.8) {
+      const k = s.L / 2 + d, deck = call('world', 'deckAt', s.x + Math.sin(s.h) * k, s.z - Math.cos(s.h) * k);
+      if (deck != null) { call('ui', 'toast', 'החרטום אל הרציף — S כדי לצאת לאחור', { kind: 'info', icon: 'anchor', ms: 5200 }); break; }
+    }
     return vid;
   }
   function take(x, z, y) {
@@ -71,7 +76,7 @@ export default function create() {
     if (r && (!s || r.d < moorDist(s, x, z))) return r.v.id;
     const m = s && theirs(x, z); if (m) return m.id;
     if (!s) { rental(x, z); return null; }
-    if (!V().boatGeo(s.type, null)) { pend = { s, t: 0 }; return null; } // הדגם עוד נבנה ב-Worker (עשיריות שנייה) — עולים כשהוא מוכן
+    if (!V().boatGeo(s.type, custom(s))) { pend = { s, t: 0 }; return null; } // הדגם עוד נבנה ב-Worker (עשיריות שנייה) — עולים כשהוא מוכן
     return swap(s);
   }
   // סירות מועדון השייט (fishing/sea) נעולות: E אומר מה צריך
@@ -114,6 +119,7 @@ export default function create() {
     hint(car || m || call('player', 'controlEnabled') === false ? '' : want ? 'לעלות על ' + nameOf(want.type) : real ? 'לעלות על ' + nameOf(real.type) : '');
     // הדגם מראש: הסירה הקרובה עם הצבע שלה, ואחריה הסוגים שבסביבה
     if (want) V().boatGeo(want.type, custom(want));
+    // רק הדגם המשותף: הגאומטריה עם הצבעים של כל סירה נשמרת במטמון קטן (12), ולכן מבקשים אותה רק לזו שעומדים לידה
     if (tick % 30 === 0) for (let i = 0; i < L.length; i++) { const s = L[i]; if (s.on && Math.abs(s.x - p.x) < PRELOAD && Math.abs(s.z - p.z) < PRELOAD && !V().boatGeo(s.type, null)) break; }
   }
   // ---------- הרציפים והסירות השכנות עוצרים סירה ----------
@@ -148,11 +154,12 @@ export default function create() {
       for (let i = 0; i < L.length; i++) { const s = L[i]; if (s.on && Math.abs(s.x - v.x) < 25 && Math.abs(s.z - v.z) < 25 && overlap(s, v, sp)) show(s, false); }
     }
     // מתמלא כשהשחקן רחוק: הסירה שחזרה בדיוק למקום שלה (או קרוב אליו) נעלמת והציור חוזר
-    if (away.size) for (const id of [...away]) {
+    if (away.size && !adopt) for (const id of [...away]) { // (אחרי טעינה — רק כשהסירות שנשמרו כבר הוחזרו)
       const s = MOOR.get(id);
       if (!s) continue;
       if (s.on) show(s, false);
       if (!far(s, p, REFILL)) continue;
+      if (mine.some((m) => { const v = m.slot === id && V().get(m.vid); return v && !overlap(s, v, V().spec(v.type), 1); })) continue; // (r8-bikes) הסירה שלו עוד קיימת, במקום אחר
       const on = boats.filter((v) => overlap(s, v, V().spec(v.type), 1));
       if (on.some((v) => v.driver !== 'none' || !mine.some((m) => m.vid === v.id))) continue;
       for (const v of on) V().despawn(v.id);
@@ -178,7 +185,7 @@ export default function create() {
   const api = {
     take,
     boat: (x, z, y = 0) => { const s = near(x, z, y); return s ? { id: s.id, type: s.type, name: nameOf(s.type) } : null; },
-    list: () => MOOR.list().map((s) => ({ id: s.id, type: s.type, x: s.x, z: s.z, heading: s.h, L: s.L, B: s.B, on: s.on, name: nameOf(s.type) })),
+    list: () => MOOR.list().map((s) => ({ id: s.id, type: s.type, x: s.x, z: s.z, heading: s.h, L: s.L, B: s.B, on: s.on, color: s.color, stripe: s.stripe, name: nameOf(s.type) })),
     taken: () => [...away],
   };
   return {
@@ -190,18 +197,39 @@ export default function create() {
         pend.t += dt;
         const s = pend.s, p = P().position();
         if (P().mode() !== 'foot' || !s.on || moorDist(s, p.x, p.z) > REACH + 0.6) pend = null;
-        else if (V().boatGeo(s.type, null) || pend.t > 4) { pend = null; const vid = swap(s); if (vid) P().enter(vid); }
+        else if (V().boatGeo(s.type, custom(s)) || pend.t > 4) { pend = null; const vid = swap(s); if (vid) P().enter(vid); }
       }
       if (tick % 6) return;
       const foot = P().mode() === 'foot', p = P().position();
       if (foot) onFoot(p); else { want = null; hint(''); }
       setSail(foot ? null : sailing());
+      if (adopt === 1 && back) { // אחרי שכל המערכות נטענו
+        for (const q of back) {
+          if (q.me) { const l = call('player', 'lastVehicle'), g = l && V().get(l); if (g && /^boat_/.test(g.type)) mine.push({ vid: l, slot: q.slot }); continue; }
+          const b = q.v, vid = V().spawn(b.type, { x: b.x, z: b.z, heading: b.heading }, { driver: 'none', color: b.color || undefined, plate: b.plate || undefined, custom: b.custom || undefined });
+          if (!vid) continue;
+          if (b.damage > 0) V().setDamage(vid, Math.min(0.85, b.damage));
+          V().moor(vid, { x: b.x, z: b.z, heading: b.heading }); mine.push({ vid, slot: q.slot || null });
+        }
+        back = null;
+      }
       if (adopt && --adopt === 0) for (const v of V().list()) if (/^boat_/.test(v.type) && !call('boats', 'boatOf', v.id) && !mine.some((m) => m.vid === v.id)) mine.push({ vid: v.id, slot: null }); // הסירה מהשמירה
       if (tick % 30 === 0) upkeep(p);
     },
     frame() {},
-    save() { return { away: [...away] }; },
+    // (r8-bikes) גם הסירות שעזבו רחוק נשמרות (עד KEEP): איפה, באיזה צבע ומאיזה מקום. זו שהשחקן בה או לידה — אצל player
+    save() {
+      const me = call('player', 'savedVehicle');
+      return { away: [...away], boats: back || mine.map((m) => {
+        if (m.vid === me) return { me: 1, slot: m.slot };
+        const v = V().saveState(m.vid), q = V().moored(m.vid);
+        return { v: v && q ? { ...v, x: q.x, z: q.z, heading: q.heading } : v, slot: m.slot };
+      }).filter((q) => q.v || (q.me && q.slot)) };
+    },
     load(s) {
+      const last = call('player', 'lastVehicle');
+      for (const m of mine) if (m.vid !== last && V().get(m.vid)) V().despawn(m.vid);
+      back = s && Array.isArray(s.boats) ? s.boats.filter((q) => q && (q.me || (q.v && /^boat_/.test(q.v.type) && Number.isFinite(q.v.x) && Number.isFinite(q.v.z)))).slice(0, KEEP + 1) : null;
       mine.length = 0; pend = null;
       const a = new Set((s && Array.isArray(s.away) ? s.away : []).filter((id) => typeof id === 'string'));
       for (const id of [...away]) if (!a.has(id)) { const q = MOOR.get(id); if (q) show(q, true); else away.delete(id); }

@@ -86,10 +86,10 @@ function createMarks() {
 // קוד שמערכות טוענות ב-import() בתוך ה-init שלהן: ההורדה והפענוח מתחילים כבר עכשיו, במקביל לעולם ולעיר
 const BOOT_CODE = [
   (fresh) => import('../systems/traffic/airport/index.js').then((m) => (fresh ? m.earlyLogos() : null)), () => import('../systems/player/npc/index.js'),
-  () => import('../systems/growth/index.js'), () => import('../systems/peds/sim.js'),
+  () => import('../systems/growth/index.js'), () => import('../systems/farm/index.js'), () => import('../systems/peds/sim.js'), () => import('../systems/animals/sim.js'),
 ];
 const BOOT_FILES = [
-  'baked/world_masks.json', 'world/world.json', 'world/world_1.json', 'world/world_2.json', 'garage/growth.json', 'home/home.json', 'home/house8.json',
+  'baked/world_masks.json', 'world/world.json', 'world/world_1.json', 'world/world_2.json', 'garage/growth.json', 'home/home.json', 'home/house8.json', 'farm/farm.json',
   'traffic/config.json', 'economy/econ.json', 'economy/events.json', 'police/config.json', 'radio/stations.json', 'radio/mordechai.json', 'radio/shows.json',
   'story/chapters.json', 'story/characters.json', 'story/side.json', 'story/missions_growth.json', 'story/crew_chatter.json', 'story/npc_looks.json',
   ...[1, 2, 3, 4, 5, 6].map((i) => `story/missions_ch${i}.json`), 'voices/index.json',
@@ -98,7 +98,7 @@ const BOOT_FILES = [
 
 async function boot() {
   // חישובים כבדים של העלייה — ב-Worker, במקביל לטעינה (גם במצב בדיקה: אותו קוד, אותה תוצאה)
-  startPrebuild({ 'world.ground': null, 'city.kinds': null, 'npc.all': { look: YOSEF, lods: ['y'] }, 'vehicle.near': { type: 'van' }, 'airport.fleet': null, 'water.normal': { n: 256 }, 'npc.all#warm': { look: {}, lods: [0] } });
+  startPrebuild({ 'city.roads.load': null, 'world.ground': null, 'city.kinds': null, 'npc.all': { look: YOSEF, lods: ['y'] }, 'vehicle.near': { type: 'van' }, 'airport.fleet': null, 'water.normal': { n: 256 }, 'npc.all#warm': { look: {}, lods: [0] } });
   // הסדר — לפי מי שמחכה ראשון. 'van' — הרכב שהשחקן מתחיל בו (player/index.js · init)
   let systems = null;
   const bus = createBus({ onListenerError: (owner, type, err) => systems && systems.reportError(owner, 'event:' + type, err) });
@@ -117,7 +117,7 @@ async function boot() {
   // marks — תמיד במשחק (הקופסה השחורה), וב-?test&budget: מקטעי זמן בתוך מערכות (שם → מ"ש מצטבר; כלי הנסיעה מאפס בכל פריים) — כדי לדעת מה בתוך
   // המערכת גרם לקפיצה. מערכות: `const M = ctx.engine.marks; if (M) M.add('city.x', ms)` (מחוץ למצב המדידה — null).
   // הערכים במערך קבוע (בלי הקצאות — אחרת המדידה עצמה מנפחת את איסוף הזבל)
-  const engine = { paused: false, save: null, ready: false, idle, drawMs: 0, busyMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: !SYNC || REALIDLE ? createMarks() : null, blackbox: null };
+  const engine = { paused: false, film: false, save: null, ready: false, idle, drawMs: 0, busyMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: !SYNC || REALIDLE ? createMarks() : null, blackbox: null };
 
   const makeCtx = (entry, { api, status }) => {
     // הביטול — גם מהרשימה של המערכת, אחרת מאזין זמני (כל שלב של משימה, כל כניסה למבנה) נשאר שם לנצח עם כל מה שהוא מחזיק
@@ -212,6 +212,7 @@ async function boot() {
   const prewarmMs = performance.now() - tPre;
 
   const ctxSync = SYNC && !REALIDLE; // כמו ctx.sync: ב-‎?realidle (כלי המדידה) מסך המעבר מקפיא את העולם בדיוק כמו במשחק
+  let filmDt = 0;
   const loop = createLoop({
     manual: TEST && !params.has('run'),
     budgeted: TEST && !SYNC,
@@ -221,8 +222,10 @@ async function boot() {
       // והעולם עומד מאחוריו (כמו בהשהיה): רק מערכות שתמיד רצות — שמע, ממשק
       const cov = engine.covered && !ctxSync;
       if (cov && clock.catchUp) return;
-      if (!engine.paused && !cov) clock.advance(dt);
-      systems.update(dt, engine.paused, cov);
+      // סרט הפתיחה במחשב איטי (כמה צעדים לפריים): שני צעדים כאחד — העולם הוא רק רקע, והמעבד פנוי לתמונה
+      if (engine.film) { filmDt += dt; if (clock.catchUp && filmDt < 0.03) return; dt = filmDt; filmDt = 0; }
+      if ((!engine.paused || engine.film) && !cov) clock.advance(dt);
+      systems.update(dt, engine.paused, cov, engine.film);
       input.endStep();
     },
     frame(alpha, real) {
@@ -250,6 +253,7 @@ async function boot() {
   loading.set(P3, 'כמעט מוכן…');
   const tSettle = performance.now();
   const settle = TEST && !REALIDLE ? { frames: 0 } : await settleFrames(loop, idle, systems, (p) => loading.set(P3 + p * (1 - P3)));
+  if (!ctxSync) { const re = systems.entries.get('render'); if (re && re.impl && re.impl.warmRest) re.impl.warmRest(); }
   const settleMs = performance.now() - tSettle;
   // loadMs — מתחילת טעינת הדף עד שאפשר לנהוג
   const timings = { loadMs: performance.now(), prewarm: prewarm.render || null, dataMs, prewarmMs, settleMs, settleFrames: settle.frames };

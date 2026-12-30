@@ -19,7 +19,7 @@ function slotOpts(H, shop, slot) {
 
 // הציור של הפריט במסך הקנייה (ui/shop/art.js), בצבע האמיתי שלו
 const HAIR = { short: 'hairShort', slick: 'hairCrop', side: 'hairSide', curly: 'hairCurly' };
-function artOf(x) {
+export function artOf(x) {
   const L = (BY_ID.get(x.id) || {}).look || {}, o = L.outfit || {};
   if (x.slot === 'shirt') return { kind: 'shirt', c: o.shirt };
   if (x.slot === 'over') return { kind: { suit: 'jacket', vest: 'vest', shirt_sweater: 'sweater' }[o.top] || 'coat', c: o.main };

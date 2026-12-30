@@ -236,7 +236,7 @@ export default (place) => ({
     hide('stamped', true); hide('seam', !R.mem.seam); hide('mySpark', true); hide('hitSpark', true);
     M.pressIt = () => {
       if (R.mem.plate) { M.press.wait = 0; M.press.mine = 'fun'; return; }
-      R.menu('מה לכתוב על הלוחית?', PLATES.map((s) => ({ label: s, run: () => { M.press.mine = s; M.press.wait = 0; M.press.ph = 'idle'; M.press.y = PRESS.up; hide('stamped', true); hide('blank', false); R.shot({ x: PRESS.x + 2.6, y: 2.9, z: PRESS.z + 5.4, fov: 46 }, { x: PRESS.x, y: 2.0, z: PRESS.z }, 4.6); } })));
+      R.menu('מה לכתוב על הלוחית?', PLATES.map((s) => ({ label: s, item: { verb: 'להטביע', art: { kind: 'plate2', t: s } }, run: () => { M.press.mine = s; M.press.wait = 0; M.press.ph = 'idle'; M.press.y = PRESS.up; hide('stamped', true); hide('blank', false); R.shot({ x: PRESS.x + 2.6, y: 2.9, z: PRESS.z + 5.4, fov: 46 }, { x: PRESS.x, y: 2.0, z: PRESS.z }, 4.6); } })));
     };
     M.cutIt = () => { M.cut.fast = 4; R.sfx('whoosh', { volume: 0.4 }); R.shot({ x: CUT.x + 2.6, y: 2.5, z: CUT.z + 3.2, fov: 46 }, { x: CUT.x + 1.1, y: 0.95, z: CUT.z }, 4); R.say('cutter', 'לאט, לאט… יופי! אפשר לאכול ארוחת בוקר על התפר הזה.'); };
     M.weldIt = () => { hide('mySpark', false); R.work(3, 'מרתך… יד יציבה', () => { hide('mySpark', true); hide('seam', false); R.mem.seam = (R.mem.seam || 0) + 1; R.sfx('ding'); R.say('welder', R.mem.seam === 1 ? 'תפר ראשון! עקום כמו רחוב בעיר העתיקה, אבל מחזיק.' : `תפר מספר ${R.mem.seam}. עוד מעט אתה מחליף אותי.`); }, { sfx: 'whoosh' }); };

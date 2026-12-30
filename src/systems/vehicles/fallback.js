@@ -92,6 +92,7 @@ export default function createVehiclesFallback() {
 
   const api = {
     types: () => Object.keys(FALLBACK_TYPES),
+    photo: () => null,
     spawn(type, pose = {}, opts = {}) {
       const spec = FALLBACK_TYPES[type] || FALLBACK_TYPES.sedan;
       const id = 'v' + nextId++;

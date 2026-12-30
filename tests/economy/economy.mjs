@@ -130,7 +130,7 @@ try {
     ok('סוף פרק 1 → פרק 2', r.chapter === 2, r.chapter);
     ok('m08: שבתאי מתקין מנוע ובלמים', r.gift.engine === 1 && r.gift.brakes === 1, JSON.stringify(r.gift));
     ok('vehicle:tow_truck — הגרר במוסך', r.towOwned);
-    ok('45 נכסים ו-4 חברות, כל אחד עם בניין ומיקום', r.biz.length === 49 && r.biz.every((b) => b[2] != null && b[3]), r.biz.length);
+    ok('46 נכסים ו-4 חברות, כל אחד עם בניין ומיקום (לחנות החווה — רק מיקום)', r.biz.length === 50 && r.biz.every((b) => b[3] && (b[2] != null || b[0] === 'farmshop')), r.biz.length);
     ok('גרר: תשלום מינימלי לפי המרחק', r.quote.pay >= 150 + 200, JSON.stringify(r.quote));
     ok('מירוץ: מקום שני — חצי פרס', r.racing.pay === 400, r.racing.pay);
     ok('שמירה וטעינה של הליבה', r.saved && r.loaded && r.afterLoad === r.afterJob, `${r.afterLoad}`);

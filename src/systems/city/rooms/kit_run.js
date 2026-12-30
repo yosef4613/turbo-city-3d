@@ -53,9 +53,11 @@ export async function prepareBuilding({ ctx, B, quality, pause }) {
     // חפצים ניידים
     for (const p of Q.S.props || []) { const g = new RoomGeo(2000); g.room('*'); g.at(0, 0, 0, 0); await pause(); p.draw(g); const b = g.build(), me = new THREE.Mesh(b.geo, Q.mat); me.position.set(p.x, p.y, p.z); me.rotation.y = -p.yaw; me.name = 'rooms-prop-' + p.id; me.userData.room = p.room; Q.inner.add(me); Q.props.push({ id: p.id, me, p }); }
   }
+  // רשתות משל המבנה עצמו (סוכנות הרכב: הרכבים בחומרים האמיתיים): B.models({ctx, quality, pause}) → [{obj, storey?, dispose?}]. נבנות ברקע עם המבנה, וכך גם בצילום של הפנים מבחוץ
+  const models = []; if (B.models) { await pause(); for (const q of (await B.models({ ctx, quality, pause })) || []) { ST[q.storey || 0].inner.add(q.obj); models.push(q); } mark('models'); }
   // התנגשויות, ניווט וראות — גם הם מראש
   await pause(); const walker = createWalker(plan, ST.map((q) => q.b.col)), nav = createNav(plan, walker), sight = createSight(plan); await pause(); await nav.prepare(pause); mark('nav');
-  return { B, plan, U, signs, signMeshes, root, ST, glassMat, leafGeo, walker, nav, sight, ms, quality, dispose() { signs.dispose(); for (const Q of ST) { Q.b.light.tex.dispose(); Q.b.main.geo.dispose(); Q.mat.dispose(); if (Q.glass) { Q.glass.geometry.dispose(); Q.glass.dispose(); } for (const L of Q.leaves) { if (L.im.geometry !== leafGeo) L.im.geometry.dispose(); L.im.dispose(); } for (const p of Q.props) p.me.geometry.dispose(); } for (const [, me] of signMeshes) me.geometry.dispose(); leafGeo.dispose(); glassMat.dispose(); } };
+  return { B, plan, U, signs, signMeshes, root, ST, glassMat, leafGeo, walker, nav, sight, ms, quality, models, dispose() { for (const q of models) if (q.dispose) q.dispose(); signs.dispose(); for (const Q of ST) { Q.b.light.tex.dispose(); Q.b.main.geo.dispose(); Q.mat.dispose(); if (Q.glass) { Q.glass.geometry.dispose(); Q.glass.dispose(); } for (const L of Q.leaves) { if (L.im.geometry !== leafGeo) L.im.geometry.dispose(); L.im.dispose(); } for (const p of Q.props) p.me.geometry.dispose(); } for (const [, me] of signMeshes) me.geometry.dispose(); leafGeo.dispose(); glassMat.dispose(); } };
 }
 
 // ---------- רואים פנימה והחוצה (shared/see_through.js) ----------
@@ -111,10 +113,10 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     /** תשלום: true אם שולם; אחרת הודעה שאין מספיק */
     pay(price, why) { const ok = call('economy', 'spend', price, 'rooms:' + B.id + ':' + (why || '')); if (ok === false) { toast(`אין מספיק כסף — ₪${price}`, 'coin'); return false; } return true; },
     earn(sum, why) { call('economy', 'add', sum, 'rooms:' + B.id + ':' + (why || '')); },
-    /** תפריט: options = [{label, run}] */
+    /** תפריט: options = [{label, run, item?}]; item — שם, הסבר וציור (ui/shop). look: 'side' — תמיד בלוח הצד */
     /** סוגר דף פתוח (civic_build.js · sheet) ומחזיר את השליטה; false — לא היה דף */
     closeSheet() { if (!R._sheet) return false; R._sheet.close(); return true; },
-    menu(title, options) { S.menu = { id: 'rooms:' + B.id + ':' + ++menuN, title, options }; call('ui', 'choice', S.menu.id, title, options.map((o, i) => ({ id: i, label: o.label, item: o.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'auto' }); },
+    menu(title, options, look = 'auto') { S.menu = { id: 'rooms:' + B.id + ':' + ++menuN, title, options }; call('ui', 'choice', S.menu.id, title, options.map((o, i) => ({ id: i, label: o.label, item: o.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: look }); },
     /** משפט של דמות (כתובית קצרה) + תנועת דיבור */
     say(P, text, sec = 3.6) { if (typeof P === 'string') P = people.get(P); if (P) { P.anim.talk(true); P.talkT = sec; P.faceT = { x: st.x, z: st.z }; } toast((P && P.d.name ? P.d.name + ': ' : '') + text, 'talk', sec * 1000); },
     /** פעולה שלוקחת זמן: יוסף עומד במקום, פס התקדמות, ואז done() */
@@ -125,7 +127,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     move(p, storey) { walker.place(p.x, p.z, p.yaw, storey ?? st.si); S.vsi = -1; },
     /** מעבר קומה עם החשכה קצרה ("המעלית") */
     travel(p, storey, text = 'מעלית…') { fade(text, () => { R.move(p, storey); R.sfx('ding', { volume: 0.6 }); }); },
-    lift(stops) { R.menu('המעלית', stops.filter((q) => q.storey !== st.si).map((q) => ({ label: q.label, run: () => R.travel(q.at, q.storey, q.label) }))); },
+    lift(stops) { const me = stops.find((q) => q.storey === st.si); R.menu(me ? `המעלית · עכשיו ב${me.label.split(/ [—·] /)[0].replace(/^ה(?=גג|לובי)/, '')}` : 'המעלית', stops.filter((q) => q.storey !== st.si).map((q) => ({ label: q.label, run: () => R.travel(q.at, q.storey, q.label) }))); },
     alarm(on) { S.alarm = on ? 1 : 0; }, isAlarm: () => S.alarm > 0,
     /** הפסקת חשמל: false — חושך כחלחל, רק מסכים וחלונות; true — חוזר */
     power(on, room) {

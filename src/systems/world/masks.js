@@ -136,7 +136,7 @@ export function* rasterSteps(world) {
     if (!Array.isArray(a.poly) || a.poly.length < 3) continue;
     switch (a.kind) {
       case 'park': case 'infield': rasterPolygon(lawn, NA, a.poly, 255); break;
-      case 'plaza': case 'site': rasterPolygon(paved, NA, a.poly, 255); break;
+      case 'plaza': case 'site': case 'dealer': rasterPolygon(paved, NA, a.poly, 255); break;
       case 'yard': rasterPolygon(paved, NA, a.poly, 255); rasterPolygon(asphalt, NA, a.poly, 105); break;
       case 'apron': rasterPolygon(paved, NA, a.poly, 255); rasterPolygon(asphalt, NA, a.poly, 150); break;
       case 'sand': rasterPolygon(sand, NA, a.poly, 255); break;

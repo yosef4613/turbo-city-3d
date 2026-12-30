@@ -9,11 +9,13 @@ import { villaJobs } from './villas.js';
 import { lightJobs } from './light.js'; // פנס המפרץ
 import { resortJobs } from './resort.js'; // המלון, המרינה והשער
 import { build as buildRamp } from './ramp.js';
-import { MOOR, moorPart } from '../../../shared/moorings.js'; // r6-moored
+import { MOOR } from '../../../shared/moorings.js'; // r6-moored
+import { createBoatDraw, moorBoats } from './boatdraw.js'; // r7-villas
 import { westGround, westProps } from './west.js'; // הרחבה המערבית: מסלול הנחיתה ומרפסת התצפית
 
 const VIS = { high: 800, medium: 620, low: 420 }; // פרטים קטנים (villas וכו') — מרחק התצוגה של גוש
 const SHADOW_D = 220; // מ' — מעבר לזה גוש לא מטיל צל
+const BOAT_NEAR = 65; // מ' — קרוב מזה לסירה של הגוש: הסירות שלו בפרטים מלאים (r7-villas)
 
 export function createNear({ root, world, env, ctx, D, plan }) {
   const mats = env.mats;
@@ -31,9 +33,10 @@ export function createNear({ root, world, env, ctx, D, plan }) {
     const c = D.at((D.L * (range[0] + range[1])) / 2);
     add({ name: 'bridge' + range[0], x: c.x, z: c.z, r: (D.L * (range[1] - range[0])) / 2, mat: mats.facade, shadow: true, vis: 620, fn: (g) => bridgeSteps(g, D, { range, water: (x, z) => ctx.api('world').isWater(x, z), H: env.H }) });
   }
-  for (const j of villaJobs({ env, plan, mats, ctx })) add(j);
+  const draw = createBoatDraw(ctx);
+  for (const j of villaJobs({ env, plan, mats, ctx, draw })) add(j);
 
-  for (const j of [...resortJobs(mats), ...lightJobs(mats)]) add(j); // פנס המפרץ, המלון, המרינה
+  for (const j of [...resortJobs(mats, draw), ...lightJobs(mats)]) add(j); // פנס המפרץ, המלון, המרינה
 
   function* build(j) {
     const g = new Geo(4096);
@@ -45,18 +48,35 @@ export function createNear({ root, world, env, ctx, D, plan }) {
     yield;
     const m = new THREE.Mesh(geo, j.mat);
     m.name = 'city-island-' + j.name + (j.mat === mats.ground ? '-ground' : '');
-    if (j.parts) for (const [id, a, b] of j.parts) moorPart(id, 'near', geo, a, b);
+    if (j.parts) moorBoats(geo, j.parts);
     m.matrixAutoUpdate = false;
     m.receiveShadow = true; m.castShadow = !!j.shadow;
     m.userData.tcShadowSet = true;
     root.add(m);
-    chunks.push({ mesh: m, x: j.x, z: j.z, r: j.r, vis: j.vis || 0, shadow: !!j.shadow, parts: j.parts });
+    const c = { mesh: m, x: j.x, z: j.z, r: j.r, vis: j.vis || 0, shadow: !!j.shadow, parts: j.parts, lod: j.lod || null, close: null };
+    if (c.lod) { // r7-villas: הצל של הסירות — מהצלליות הקלות, גם כשמקרוב מצוירות בפרטים מלאים
+      pickRange(c, false);
+      m.onBeforeShadow = () => geo.setDrawRange(0, c.lod.near);
+      m.onAfterShadow = () => pickRange(c, c.close);
+    }
+    chunks.push(c);
   }
+  // r7-villas: טווח הציור של גוש עם סירות — מרחוק [צלליות + גוש], מקרוב [גוש + פרטים]
+  function pickRange(c, close) {
+    c.close = close;
+    if (close) c.mesh.geometry.setDrawRange(c.lod.far, Infinity); else c.mesh.geometry.setDrawRange(0, c.lod.near);
+  }
+  const isClose = (c, cp) => { const R = c.close ? BOAT_NEAR + 15 : BOAT_NEAR; for (const [x, z] of c.lod.at) if (Math.abs(cp.x - x) < R && Math.abs(cp.z - z) < R) return true; return false; };
   let cur = null;
   const work = (deadline) => {
     if (dead) return false;
     while (true) {
-      if (!cur) { const j = jobs.shift(); if (!j) return false; cur = build(j); }
+      if (!cur) {
+        if (!jobs.length) return false;
+        const k = jobs.findIndex((j) => !j.ready || j.ready()); // גוש שהסירות שלו עוד נבנות ב-Worker מחכה, והאחרים נבנים בינתיים
+        if (k < 0) return true;
+        cur = build(jobs.splice(k, 1)[0]);
+      }
       let r;
       try { r = cur.next(); } catch (e) { ctx.warn('אי הדקל: ' + (e && e.message)); r = { done: true }; }
       if (r.done) { cur = null; left--; }
@@ -75,12 +95,14 @@ export function createNear({ root, world, env, ctx, D, plan }) {
         if (c.r > 1e8) { c.mesh.visible = true; continue; }
         const d = Math.hypot(cp.x - c.x, cp.z - c.z) - c.r;
         c.mesh.visible = d < Math.max(v, c.vis);
+        if (c.lod && c.mesh.visible) { const close = isClose(c, cp); if (close !== c.close) pickRange(c, close); }
         if (c.shadow) c.mesh.castShadow = d < SHADOW_D; // גוש רחוק לא נכנס למעברי הצל (ב-high — עוד קריאה לכל שכבת צל)
       }
     },
     dispose() {
       dead = true;
-      for (const c of chunks) { root.remove(c.mesh); c.mesh.geometry.dispose(); if (c.parts) for (const p of c.parts) { const s = MOOR.get(p[0]); if (s) s.parts.delete('near'); } }
+      draw.dispose();
+      for (const c of chunks) { root.remove(c.mesh); c.mesh.geometry.dispose(); if (c.parts) for (const p of c.parts) { const s = MOOR.get(p[0]); if (s) s.parts.delete(p[3]); } }
       chunks.length = 0;
     },
   };

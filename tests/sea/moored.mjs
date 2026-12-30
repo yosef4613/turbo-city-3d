@@ -2,7 +2,7 @@
 // כל סירה חונה בעולם (r6-moored), במקשים אמיתיים (page.keyboard): עומדים על הרציף לידה, E, והסירה הציורית מתחלפת באותו צעד בסירה
 // אמיתית — אותו מקום, כיוון, מידות וצבע; ואז W/S/A/D החוצה עד 30 מ' מהמקום, כשהרציפים והסירות השכנות עוצרים אותה.
 // ואחר כך: חזרה וירידה לרציף, שמירה וטעינה באמצע שיט, המקום מתמלא רק מרחוק, סירת השכרה, ומשימה.
-// node tests/sea/moored.mjs [--only boats,back,save,refill,rental,mission] [--area mar|palm|villa] [--id mar12,palmF] [--part 0/3] [--shots <dir>] [--q low] · TC3D_DIST
+// node tests/sea/moored.mjs [--only table,boats,back,save,refill,rental,mission] [--area mar|palm|villa] [--id mar12,palmF] [--part 0/3] [--shots <dir>] [--q low] · TC3D_DIST
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -11,9 +11,24 @@ import { serve } from '../../tools/serve.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
-const only = arg('only', 'boats,back,save,refill,rental,mission').split(','), shots = arg('shots', ''), area = arg('area', ''), ids = arg('id', '') ? arg('id', '').split(',') : null;
+const only = arg('only', 'table,boats,back,save,refill,rental,mission').split(','), shots = arg('shots', ''), area = arg('area', ''), ids = arg('id', '') ? arg('id', '').split(',') : null;
 let bad = 0, n = 0;
 const ok = (t, c, i = '') => { n++; if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${t}${i !== '' ? ' — ' + (typeof i === 'string' ? i : JSON.stringify(i)) : ''}`); return !!c; };
+
+// r7-villas: טבלת הסירות של הווילות (בלי דפדפן) — לפי ערך הבית, ושום שתי סירות לא אותו דגם באותו צבע
+if (only.includes('table')) {
+  const { VILLA_BOATS } = await import('../../src/shared/villa_boats.js'), { villaValue } = await import('../../src/shared/villa_value.js');
+  const { BY_VTYPE } = await import('../../src/systems/boats/catalog.js'), { palmPlan } = await import('../../src/shared/palm.js');
+  const main = VILLA_BOATS.filter((r) => !r[0].endsWith('b')), docks = palmPlan().docks.length;
+  ok(`סירה בכל מזח של וילה: ${main.length}/${docks}`, main.length === docks);
+  const combos = new Set(VILLA_BOATS.map((r) => r[2] + r[3] + r[4]));
+  ok(`אין שתי סירות מאותו דגם ובאותו צבע: ${combos.size}/${VILLA_BOATS.length}`, combos.size === VILLA_BOATS.length, `${new Set(VILLA_BOATS.map((r) => r[2])).size} דגמים`);
+  const avg = [2, 3, 4, 5].map((t) => { const L = main.filter((r) => villaValue(r[1]).tier === t); return Math.round(L.reduce((n, r) => n + BY_VTYPE[r[2]].price, 0) / L.length); });
+  ok('בית יקר יותר — סירה יקרה יותר (מחיר ממוצע לדרגה 2–5)', avg.every((v, i) => !i || v > avg[i - 1]), avg);
+  const palaces = main.filter((r) => villaValue(r[1]).tier === 5);
+  ok('ליד כל ארמון יאכטה ואופנוע ים', palaces.every((r) => BY_VTYPE[r[2]].type === 'yacht' && VILLA_BOATS.some((q) => q[0] === r[0] + 'b' && BY_VTYPE[q[2]].type === 'jet')), `${palaces.length} ארמונות`);
+}
+if (only.length === 1 && only[0] === 'table') { console.log(`${n - bad}/${n} עברו`); process.exit(bad ? 1 : 0); }
 
 const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
@@ -210,7 +225,10 @@ if (only.includes('refill') && one) {
   ok('המקום פנוי לחכה כל עוד הסירה איננה', free === false);
   await step(120); ok('כשהשחקן קרוב המקום נשאר ריק', (await on()) === false);
   await ev((q) => window.__TC3D.api('vehicles').teleport(q, { x: 200, z: 1400, heading: 0 }), v); await step(90);
-  ok('כשהשחקן רחוק המקום מתמלא, והסירה שלו נשארת אצלו', (await on()) === true && (await st()).vid === v);
+  // (r8-bikes) הבעלים: המקום שממנו נלקחה נשאר ריק כל עוד הסירה קיימת, גם מרחוק
+  ok('כשהשחקן רחוק והסירה אצלו — המקום נשאר ריק', (await on()) === false && (await st()).vid === v);
+  await goto(2000, 2000, 0); await step(120); // goto מוציא אותו מהסירה ומסלק אותה
+  ok('הסירה כבר לא קיימת והשחקן רחוק — המקום מתמלא', (await on()) === true);
 }
 if (only.includes('rental')) {
   await goto(842, 1139, -Math.PI / 2, 1.7); await step(240);
