@@ -9,9 +9,9 @@ import { col, hash1 } from '../geo.js';
 import { K } from '../materials.js';
 
 // ---------- האטלס: 4×4 תאים של 128 פיקסלים (512×512) ----------
-export const ATLAS = 512;
+export const ATLAS = 512, ATLAS_H = 1024; // החצי התחתון: לוחיות וכיתובים של כלי הרכב החונים (parked_kinds.js, props.js)
 const CS = 128;
-const cellUV = (cx, cy, w = 1, h = 1) => { const p = 2; return [(cx * CS + p) / ATLAS, 1 - ((cy + h) * CS - p) / ATLAS, ((cx + w) * CS - p) / ATLAS, 1 - (cy * CS + p) / ATLAS]; }; // [u0, v0 (למטה), u1, v1]
+const cellUV = (cx, cy, w = 1, h = 1) => { const p = 2; return [(cx * CS + p) / ATLAS, 1 - ((cy + h) * CS - p) / ATLAS_H, ((cx + w) * CS - p) / ATLAS, 1 - (cy * CS + p) / ATLAS_H]; }; // [u0, v0 (למטה), u1, v1]
 export const CELL = {
   white: cellUV(0, 0), stop: cellUV(1, 0), bus: cellUV(2, 0), times: cellUV(3, 0),
   notice: cellUV(0, 1, 2, 1), map: cellUV(2, 1), menu: cellUV(3, 1),
@@ -25,7 +25,7 @@ const rnd = (n) => hash1(n * 7919 + 17);
 // ציור כל התאים (drawStop — פני תמרור עצור, מ-props.js, ב-128×128)
 export function drawAtlas(g, drawStop) {
   const at = (cx, cy, fn, w = CS) => { g.save(); g.translate(cx * CS, cy * CS); g.beginPath(); g.rect(0, 0, w, CS); g.clip(); fn(g); g.restore(); };
-  g.fillStyle = '#ffffff'; g.fillRect(0, 0, ATLAS, ATLAS);
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, ATLAS, ATLAS_H);
   at(1, 0, drawStop);
   // תחנת אוטובוס: צהוב, אוטובוס מלפנים, והמילה "תחנה"
   at(2, 0, () => {
@@ -277,14 +277,14 @@ function shrub(b, x, y, z, r, h, seg, seed, k = C.leaf, sx = 1) {
 function blossoms(b, x, y, z, r, h, seg, seed, sx = 1, sz = 1) {
   b.lathe(x, z, [[r, y, [0.62, 0.62, 0.62]], [r * 0.86, y + h * 0.7, [1, 1, 1]], [0, y + h, [1, 1, 1]]], seg, [1, 1, 1], { cell: CELL.flower, jit: 0.12, seed, sx, sz, rep: 4 });
 }
-function bike(b, x, z, k) {
-  // אופניים לאורך x: שני גלגלים, שלדה, מזלג, אוכף וכידון
-  const R = 0.33, w = 0.5, y = R + 0.01;
-  b.ring(x - w, y, z, R, R - 0.05, 8, C.dark); b.ring(x + w, y, z, R, R - 0.05, 8, C.dark);
-  const bb = [x - 0.06, 0.29, z], st = [x - 0.2, 0.78, z], hd = [x + 0.36, 0.8, z];
-  b.rod(bb, st, 0.022, k); b.rod(bb, [hd[0] + 0.02, hd[1] - 0.1, z], 0.025, k); b.rod([st[0] + 0.02, st[1] - 0.06, z], hd, 0.022, k); b.rod([x - w, y, z], bb, 0.016, k); b.rod([x - w, y, z], [st[0] + 0.03, st[1] - 0.1, z], 0.014, k);
-  b.rod([x + w, y, z], [hd[0] - 0.03, 0.95, z], 0.02, k); b.rod([hd[0] - 0.02, 0.95, z - 0.23], [hd[0] - 0.02, 0.95, z + 0.23], 0.018, C.dark);
-  b.box(st[0] - 0.02, 0.83, z, 0.25, 0.05, 0.12, C.dark, 'tlrfb');
+function bike(b, x, z, k, par) {
+  // אופניים לאורך x מרחוק (מקרוב — הדגם שרוכבים עליו, parked_kinds.js bikePart): צמיג, חישוק בהיר, שלדה, כנפיים, אוכף וכידון — אותן נקודות כמו mesh_moto.js
+  const R = 0.34, w = 0.535, y = R, T = (p, q, r, c, m) => { const o = b.g.count; b.rod(p, q, r, c); if (m) for (let i = o; i < b.g.count; i++) b.g.q[i * 4] = m; };
+  for (const s of [-1, 1]) { b.ring(x + s * w, y, z, R, R - 0.035, 10, C.dark); b.ring(x + s * w, y, z, R - 0.03, R - 0.065, 10, C.steel); }
+  const bb = [x - 0.1, 0.29, z], sc = [x - 0.27, 0.84, z], ht = [x + 0.355, 0.94, z], hb = [x + 0.305, 0.77, z], p = par[0];
+  T(sc, ht, 0.019, k, p); T(hb, bb, 0.027, k, p); T(bb, sc, 0.02, k, p); T(hb, ht, 0.026, k, p); T([x - w, y, z], bb, 0.016, k, p); T([x - w, y, z], sc, 0.014, k, p); T([x + w, y, z], hb, 0.02, k, p);
+  T(ht, [ht[0] + 0.02, 1.06, z], 0.014, C.dark); T([ht[0] + 0.03, 1.06, z - 0.28], [ht[0] + 0.03, 1.06, z + 0.28], 0.017, C.dark); T(sc, [sc[0] - 0.04, 0.97, z], 0.014, C.steel);
+  b.box(sc[0] - 0.05, 0.97, z, 0.27, 0.05, 0.13, C.dark, 'tlrfb'); T([x - w - 0.2, 0.74, z], [x - w + 0.2, 0.74, z], 0.03, C.dark);
 }
 
 // ---------- הדגמים: מפתח → { hl, hd (חצי אורך/עומק לבדיקת חפיפה), cls (מחלקת מרחק), H (גובה ההצללה), fn } ----------
@@ -405,11 +405,10 @@ export const KINDS = {
     b._w(); b.g.tri([0.42, 0.66, -0.217], [0.2, 0.66, -0.217], [0.31, 0.85, -0.217], [0, 0, -1], C.yellow, [0, 0], [0, 0], [0, 0], PL); b.g.tri([0.33, 0.69, -0.219], [0.29, 0.69, -0.219], [0.31, 0.8, -0.219], [0, 0, -1], C.dark, [0, 0], [0, 0], [0, 0], PL); b._w();
   } },
   bikes: { hl: 1.35, hd: 0.36, r: 0.6, H: 0.35, fn(b) {
-    // מתקן אופניים: שלוש קשתות נירוסטה וזוג אופניים אחד קבוע; השני (האדום) — פריט נפרד (bikeSpare) שאפשר לקחת (bikeracks.js)
+    // מתקן אופניים: שלוש קשתות נירוסטה. שני הזוגות — פריטים נפרדים (bikeFar / bikeMid / bikeHi), כל אחד בצבע שלו, ואת שניהם אפשר לקחת (bikeracks.js)
     for (const x of [-0.95, 0.0, 0.95]) { b.rod([x - 0.27, 0, 0], [x - 0.27, 0.73, 0], 0.026, C.steel); b.rod([x + 0.27, 0, 0], [x + 0.27, 0.73, 0], 0.026, C.steel); b.rod([x - 0.29, 0.74, 0], [x + 0.29, 0.74, 0], 0.028, C.steel); }
-    bike(b, 0.55, 0.15, C.teal);
   } },
-  bikeSpare: { hl: 0.85, hd: 0.25, r: 0.4, H: 0.35, fn(b) { bike(b, 0, 0, C.red); } },
+  bikeFar: { hl: 0.85, hd: 0.25, r: 0.4, H: 0.35, fn(b) { bike(b, 0, 0, [1, 1, 1], [K.CARPAINT, 0, 3, 0]); } },
   planter: { hl: 0.5, hd: 0.5, r: 0.5, H: 0.5, fn(b) {
     // עציץ בטון מרובע: גוף מתחדד, שפה, שיח ופרחים מסביב
     b.box(0, 0, 0, 0.8, 0.44, 0.8, C.concrete, 'fblr', { taper: -0.06 }); b.box(0, 0.44, 0, 1.0, 0.1, 1.0, mul(C.concrete, 1.1), 'fblrtu', { top: C.soil });

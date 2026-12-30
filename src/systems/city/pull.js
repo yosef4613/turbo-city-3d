@@ -24,6 +24,10 @@ const FETCH = /* glsl */`
   vec4 t2 = texelFetch(uPullTex, ivec2(pI + 2, pR), 0), t3 = texelFetch(uPullTex, ivec2(pI + 3, pR), 0);
   pPos = t0.xyz; pNrm = t1.xyz; pCol = t2.rgb; aFac = vec2(t0.w, t1.w); aPar = vec4(t2.w, t3.xyz);
   pUv = vec2(floor(t3.w / 4096.0), mod(t3.w, 4096.0)) / 4095.0;
+  #ifdef USE_INSTANCING_COLOR
+  // (r8-bikes) aFac.x = 77 — לוחית של כלי חונה: מספר הלוחית ארוז בצבע המופע (b + 2·n), והתאים באטלס 4 בשורה
+  if (abs(aFac.x - 77.0) < 0.5) { float pN = floor(instanceColor.z * 0.5); pUv += vec2(mod(pN, 4.0) * 0.25, -floor(pN / 4.0) * 0.03125); aFac = vec2(0.0); }
+  #endif
 }
 `;
 const UV_PACK = (u, v) => Math.round(Math.max(0, Math.min(1, u)) * 4095) * 4096 + Math.round(Math.max(0, Math.min(1, v)) * 4095);
@@ -86,7 +90,7 @@ export function pullMaterial(base, texU, map, key, kinds = null) {
       .replace('#include <uv_vertex>', FETCH + '\n#ifdef USE_MAP\nvMapUv = pUv;\n#endif')
       .replace('#include <color_vertex>', `vTint = vec3(1.0);
 #ifdef USE_INSTANCING_COLOR
-vTint = instanceColor.xyz;
+vTint = vec3(instanceColor.xy, aPar.x > 32.5 && aPar.x < 33.5 ? mod(instanceColor.z, 2.0) : instanceColor.z);
 #endif
 vColor = vec4(pCol * (abs(aPar.x - 9.0) < 0.5 || abs(aPar.x - ${K_PAINT}.0) < 0.5 ? vTint : vec3(1.0)), 1.0);`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = pNrm;')
@@ -174,7 +178,7 @@ export class PullSet {
     this.n = 0; this.kind = []; this.M = []; this.tint = []; this.cls = []; this.sh = []; this.x = []; this.z = []; this.slot = [];
     this.mesh = null; this.row = null; this.lay = null; this.cap = 0; this.PC = 0;
     this.cx = 1e9; this.cz = 1e9; this.dirty = true; this.count = 0; this.shadowCount = 0;
-    this.radii = [500, 300, 1500, 1500, 1500, 260, 90, 200]; this.grid = null; this.gridN = -1; this.free = []; this.cand = []; this.placed = []; this.lod = []; this.act = []; this.lodR = []; this.off = []; this.shadowR = 120;
+    this.radii = [500, 300, 1500, 1500, 1500, 260, 90, 200]; this.grid = null; this.gridN = -1; this.free = []; this.cand = []; this.placed = []; this.lod = []; this.act = []; this.lodR = []; this.off = []; this.shadowR = 120; this.fine = []; this.watch = []; this.tick = 0;
   }
   // סוג לפי מפתח: mk() → [part, ...] (partOf) — נבנה פעם אחת
   kindOf(key, mk) {
@@ -199,7 +203,7 @@ export class PullSet {
     if (this.mesh) return this.mesh;
     const use = new Float64Array(this.kinds.length);
     // המשקל — כמה מהפריטים נראים (השטח של הטווח): פנס נראה עד 520 מ', ספסל עד 90
-    for (let i = 0; i < this.n; i++) { const r = (RCAP[this.cls[i]] || 520) / 520, k = this.kind[i], f = this.lod[k]; use[k] += f != null ? 0.05 : r * r; if (f != null) use[f] += r * r; }
+    for (let i = 0; i < this.n; i++) { const r = (RCAP[this.cls[i]] || 520) / 520; let k = this.kind[i]; for (; this.lod[k] != null; k = this.lod[k]) use[k] += this.fine[k] ? 0.01 : 0.05; use[k] += r * r; }
     let PC = 96, best = Infinity;
     for (const pc of [36, 48, 60, 72, 96, 120, 144]) {
       let cost = 0;
@@ -235,18 +239,21 @@ export class PullSet {
   }
   // חסם עליון למספר החתיכות שיכולות להיות בטווח בבת אחת (סכומים מצטברים על רשת של GC מ', ריבוע במקום עיגול)
   _capacity() {
-    let total = 0, fixed = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    // (r8-bikes) הדגם המלא (fine) מוצג רק עד ~20 מ': נספר לפי הרמה שאחריו, ועוד מקום לכמה עשרות צמודים
+    const rows = (i) => { let k = this.kind[i]; while (this.fine[k]) k = this.lod[k]; return this.lay[k].n; };
+    let total = 0, extra = 0, fixed = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (let i = 0; i < this.n; i++) {
-      const c = this.lay[this.kind[i]].n; total += c;
+      const c = rows(i); total += c; extra += this.lay[this.kind[i]].n - c;
       if (!RCAP[this.cls[i]]) { fixed += c; continue; }
       x0 = Math.min(x0, this.x[i]); x1 = Math.max(x1, this.x[i]); z0 = Math.min(z0, this.z[i]); z1 = Math.max(z1, this.z[i]);
     }
     if (total === fixed) return total;
+    extra = Math.min(extra, 4500);
     const nx = Math.floor((x1 - x0) / GC) + 1, nz = Math.floor((z1 - z0) / GC) + 1, W = nx + 1, best = new Float64Array(nx * nz);
     for (let c = 0; c < RCAP.length; c++) {
       if (!RCAP[c]) continue;
       const S = new Float64Array(W * (nz + 1));
-      for (let i = 0; i < this.n; i++) if (this.cls[i] === c) S[(Math.floor((this.z[i] - z0) / GC) + 1) * W + Math.floor((this.x[i] - x0) / GC) + 1] += this.lay[this.kind[i]].n;
+      for (let i = 0; i < this.n; i++) if (this.cls[i] === c) S[(Math.floor((this.z[i] - z0) / GC) + 1) * W + Math.floor((this.x[i] - x0) / GC) + 1] += rows(i);
       for (let j = 1; j <= nz; j++) for (let i = 1; i <= nx; i++) S[j * W + i] += S[(j - 1) * W + i] + S[j * W + i - 1] - S[(j - 1) * W + i - 1];
       const r = Math.ceil(RCAP[c] / GC);
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -255,7 +262,7 @@ export class PullSet {
       }
     }
     let m = 0; for (const v of best) if (v > m) m = v;
-    return Math.min(total, fixed + m);
+    return Math.min(total, fixed + m) + extra;
   }
   _index() {
     this.grid = new Map(); this.free = []; this.gridN = this.n;
@@ -266,7 +273,18 @@ export class PullSet {
     }
   }
   // (r4-gfx-streets) גרסה פשוטה לסוג, מ-lodR מ' והלאה (פנסים ורמזורים: מ-90 מ' הטבעות והכובעים קטנים מפיקסל)
-  setLod(kind, far, r = 90) { this.lod[kind] = far; this.lodR[kind] = r * r; }
+  // fine — הדגם המלא של כלי חונה: המעבר לפי המקום המדויק של המצלמה (tiers), ולא לפי מרכז הרשימה (שמפגר עד 30 מ')
+  setLod(kind, far, r = 90, fine = false) { this.lod[kind] = far; this.lodR[kind] = r * r; if (fine) this.fine[kind] = true; }
+  _tier(i, d2) { let k = this.kind[i]; while (this.lod[k] != null && d2 > this.lodR[k]) k = this.lod[k]; return k; }
+  // (r8-bikes) פעם ב-8 פריימים: כלי חונה קרוב שהרמה שלו כבר לא מתאימה למרחק (עם מרווח של ~6%) — הרשימה נבנית שוב (0.2–0.4 מ"ש)
+  tiers(cx, cz) {
+    if (this.dirty || ++this.tick % 8) return;
+    const W = this.watch;
+    for (let q = 0; q < W.length; q++) {
+      const i = W[q], dx = this.x[i] - cx, dz = this.z[i] - cz, d2 = dx * dx + dz * dz, a = this.act[i];
+      if (a !== this._tier(i, d2 * 0.88) && a !== this._tier(i, d2 * 1.13)) { this.dirty = true; return; }
+    }
+  }
   // הסתרת פריט (מכונית חונה שנסעה) — הרשימה נבנית מחדש בפריים הבא, ורק אם הפריט בטווח
   setOff(i, off) { if (this.deepItem[i] != null) this.deep.setOff(this.deepItem[i], off); if (!!this.off[i] !== off) { this.off[i] = off; const r = RCAP[this.cls[i]] + 40; if (Math.abs(this.x[i] - this.cx) < r && Math.abs(this.z[i] - this.cz) < r) this.dirty = true; } }
   setMatrix(i, e) {
@@ -292,7 +310,8 @@ export class PullSet {
     mark(a, s * 3, (s + n) * 3);
   }
   _put(i, k, d2 = 0) {
-    const kd = this.kind[i], a = this.lod[kd] != null && d2 > this.lodR[kd] ? this.lod[kd] : kd, lay = this.lay[a];
+    const a = this._tier(i, d2), lay = this.lay[a];
+    if (this.fine[this.kind[i]] && d2 < 6400) this.watch.push(i);
     this.act[i] = a;
     if (k + lay.n > this.cap) return k;
     const A = this.mesh.instanceMatrix.array, C = this.mesh.instanceColor.array, R = this.row.array, M = this.M[i], t = this.tint[i];
@@ -315,7 +334,7 @@ export class PullSet {
     if (this.gridN !== this.n) this._index();
     const S2 = this.shadowR * this.shadowR, P = this.placed, L = this.cand;
     for (let q = 0; q < P.length; q++) this.slot[P[q]] = -1;
-    P.length = 0; L.length = 0;
+    P.length = 0; L.length = 0; this.watch.length = 0;
     // המועמדים: התאים שבטווח של המחלקה הרחוקה ביותר, והפריטים הנעים
     let Rm = this.shadowR;
     for (let c = 0; c < RCAP.length; c++) if (RCAP[c] && this.radii[c] > Rm) Rm = this.radii[c];
