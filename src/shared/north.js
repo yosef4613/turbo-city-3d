@@ -405,6 +405,7 @@ const hard = (x, z) => { const k = northKind(x, z); return k > 0 && k < 5; };
 export const northOccupied = (x, z, padW = 1) => {
   if (hard(x, z) || hard(x + padW, z) || hard(x - padW, z) || hard(x, z + padW) || hard(x, z - padW)) return true;
   if (inLake(x, z)) return true;
+  if (z > LOOK.z - 4 && (x - LOOK.x) ** 2 + (z - LOOK.z) ** 2 < 44 * 44) return true; // המדרון שמתחת למצפה: בלי מדפי סלע שבולטים ממנו
   for (const h of HOUSES) { const dx = x - h.x, dz = z - h.z, c = Math.cos(h.a), s = Math.sin(h.a); if (Math.abs(dx * c + dz * s) < h.w / 2 + 1.6 + padW && Math.abs(dx * s - dz * c) < h.d / 2 + 3 + padW) return true; }
   return false;
 };

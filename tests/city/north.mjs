@@ -91,6 +91,17 @@ if (has('shop')) {
   const H = HOUSES.filter((h) => h.shop).map((h) => ({ shop: h.shop, name: h.name, ...shopFront(h) }));
   const list = await page.evaluate(() => { const I = window.__TC3D.api('city').inside(); const L = I.doors ? I.doors() : []; return L.filter((d) => (d.at ? d.at[1] : d.z) < 0).map((d) => ({ id: d.id, bid: d.bid, name: d.name, brand: d.brand, at: d.at || [d.x, d.z], out: d.out || [d.nx, d.nz] })); });
   ok('שלוש חנויות עם דלת בצפון', list.length === 3, JSON.stringify(list).slice(0, 500));
+  const h0 = H[0], go = await page.evaluate(async ({ a, b }) => { // נכנסים בהליכה, קונים, ויוצאים בהליכה
+    const T = window.__TC3D, P = T.api('player'), I = T.api('city').inside(), E = T.api('economy'), w = (n) => new Promise((r) => setTimeout(r, n)); if (P.vehicle()) P.exit(true); if (E.money() < 200) E.add(200, 'test');
+    const k = 0.45, x = b[0] + (a[0] - b[0]) * k, z = b[1] + (a[1] - b[1]) * k; P.teleport(x, z, Math.atan2(b[0] - x, -(b[1] - z))); T.stepOnly(20); T.input.hold('up'); let n = 0; for (; n < 60 && !I.inside(); n++) { T.step(10); await w(60); } T.input.clear();
+    for (let i = 0; i < 20; i++) { T.step(6); await w(40); } const inn = I.inside(), acts = I.actions ? I.actions().map((q) => q.id || q.text) : []; return { n, inn, acts: acts.slice(0, 8) };
+  }, { a: h0.road, b: h0.door }); ok('נכנסים למכולת בהליכה', !!go.inn, JSON.stringify(go));
+  if (go.inn) {
+    const at = await page.evaluate(async () => { const T = window.__TC3D, I = T.api('city').inside(), a = I.actions().find((q) => q.id === 'shop'), w = () => new Promise((r) => setTimeout(r, 40)); for (let i = 0; i < 26 && !document.querySelector('.tcui .sh-buy'); i++) { const t = i * 2.4, d = (a.r || 1.5) * 0.9 * Math.sqrt(i / 26); try { if (I.walkTo(a.x + Math.cos(t) * d, a.z + Math.sin(t) * d, 0) === false) continue; } catch { continue; } T.step(4); T.input.tap('action'); T.step(8); await w(); } return { m: T.api('economy').money(), open: !!document.querySelector('.tcui .sh-buy') }; });
+    if (at.open) await page.locator('.tcui .sh-buy').first().click({ timeout: 8000 }).catch(() => {});
+    const m2 = await page.evaluate(() => { const T = window.__TC3D; T.step(10); return T.api('economy').money(); }); ok('קונים במכולת והכסף יורד', at.open && m2 < at.m, JSON.stringify({ ...at, m2 }));
+    const out = await page.evaluate(async () => { const T = window.__TC3D, I = T.api('city').inside(); T.api('ui').closeChoice && T.api('ui').closeChoice(); T.step(5); await I.exit(); for (let i = 0; i < 25 && I.inside(); i++) { T.step(6); await new Promise((r) => setTimeout(r, 40)); } const p = T.api('player').position(); return { inn: I.inside(), at: [Math.round(p.x), Math.round(p.z), Math.round(p.y * 10) / 10] }; }); ok('יוצאים אל הכפר', !out.inn && out.at[1] < -700, JSON.stringify(out));
+  }
   for (const h of H) { const d = list.find((q) => Math.hypot(q.at[0] - h.door[0], q.at[1] - h.door[1]) < 6); ok(`${h.name}: הדלת בקצה השביל`, !!d, d ? JSON.stringify(d.at) : JSON.stringify(h.door)); }
 }
 if (has('scope')) {
