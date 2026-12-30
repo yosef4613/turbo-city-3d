@@ -452,6 +452,7 @@ export default function create() {
     const code = e.code;
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (code === 'F1' && document.documentElement.classList.contains('diving') && !isOpen()) return; // r8-reef: בצלילה F1 מראה את מקשי הצלילה (sealife/dive)
     if (U.warp && U.warp.isOpen()) return; // F4 (src/ui/warp.js) מטפל במקשים לבד כל עוד הרשימה פתוחה
     // מצב צילום: כל המקשים שלו (ui/photo.js). O פותח אותו מהמשחק
     if (U.photo && U.photo.on) { if (U.photo.key(code, e)) e.preventDefault(); e.stopImmediatePropagation(); return; }

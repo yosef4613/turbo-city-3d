@@ -60,7 +60,7 @@ try {
     // (r7-dealer) ‏−1 במגרש סוכנות הרכב · (r8-shuls) ‏+11: עצי החצרות של בתי הכנסת בשכונות והישיבה, פחות מה שעמד שם (shared/shuls.js)
     // היער של הצפון (r8-north) נוסף בטעינה
     const nw = addNorth({ roads: { nodes: [{ id: 0, x: 2100, z: 80, kind: 'end' }], edges: [] }, props: { trees: [] } }), north = nw.props.trees.length;
-    ok('world.json נטען (11,060 עצים + דקלי האי − 2 של שדרת המגדלים + 38 של בית הכנסת הגדול + 11 סביב הקניון − 1 + 11 + היער של הצפון)', st.w.hasData && st.w.trees === 11096 + 11 - 1 + 11 + palmPlan().trees.length + north, `עצים ${st.w.trees}, מקומות ${st.w.pois}`);
+    ok('world.json נטען (11,060 עצים + דקלי האי − 2 של שדרת המגדלים + 38 של בית הכנסת הגדול + 11 סביב הקניון − 1 + 11 − 1 מול האקווריום + היער של הצפון)', st.w.hasData && st.w.trees === 11096 + 11 - 1 + 11 - 1 + palmPlan().trees.length + north, `עצים ${st.w.trees}, מקומות ${st.w.pois}`);
 
     // heightAt זהה למחולל — 1000 נקודות (כולל מחוץ למפה)
     let seed = 12345;

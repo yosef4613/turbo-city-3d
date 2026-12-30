@@ -1,8 +1,8 @@
 // הים החי (מכונה 139, הענף r8-reef): דגים וצבי ים שרואים מלמעלה (surface.js), וצלילה חופשית מכל סירה ומחוף האי (dive/*).
 // הדגים מלמעלה נבנים ומתקמפלים במסך הטעינה; הצלילה נטענת רק כשעומדים עם סירה במים או הולכים על חוף האי. ‏?sealife=0 — כבוי.
 // api: fish · turtles · sites · speciesAt · jump · stats · setEnabled · dive() (התחלה, אם אפשר מכאן) · diving() · diveState() · log() — מה נאסף
-export const SEALIFE_API = ['fish', 'turtles', 'sites', 'speciesAt', 'jump', 'stats', 'setEnabled'];
-const EMPTY = { fish: [], turtles: [], sites: [], speciesAt: [], jump: false, stats: null, setEnabled: false };
+export const SEALIFE_API = ['fish', 'turtles', 'sites', 'speciesAt', 'jump', 'stats', 'setEnabled', 'photoList'];
+const EMPTY = { fish: [], turtles: [], sites: [], speciesAt: [], jump: false, stats: null, setEnabled: false, photoList: [] };
 const empty = (k) => (Array.isArray(EMPTY[k]) ? [] : EMPTY[k]);
 const fresh = () => ({ day: 0, taken: [], parts: [], met: [], shells: 0, coins: 0, dives: 0, told: false });
 const NAMES = new Set(['wheel', 'bell', 'compass', 'lantern', 'anchor', 'plate']), MET = new Set(['turtle', 'ray', 'octopus', 'jelly', 'moray', 'shark']), int = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);

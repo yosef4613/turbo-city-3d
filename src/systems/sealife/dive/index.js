@@ -7,6 +7,7 @@ import { createDiveWorld, DIVE_LAYER2 as LAYER, REEF, reefK, RANGE } from './wor
 import { createActors, FACTS } from './actors.js';
 import { PARTS } from './reef_geo.js';
 import { diverParts, SUIT } from './gear.js';
+import { divePose } from './pose.js';
 import * as F3 from '../../fishing/models/index.js';
 import './dive.css';
 
@@ -53,13 +54,15 @@ export function createDive(ctx, store) {
   const hud = el('divehud'), air = el('dv-air'), airT = el('', 'b'), tube = el('dv-tube'), fill = el('', 'i'), act = el('dv-act dv-hide'), bag = el('dv-bag'), keys = el('dv-keys'), note = el('dv-note'), nb = el('', 'b'), ns = el('', 'span'), last = {};
   airT.textContent = 'אוויר'; tube.append(fill); air.append(airT, tube); note.append(nb, ns); hud.append(air, act, bag, keys, note); ctx.el.hud.appendChild(hud);
   keys.innerHTML = 'W — לשחות קדימה<br>A / D או העכבר — לפנות<br>Space — למעלה · S — למטה<br>Shift — מהר';
+  const M = { sw: 0, ph: 0, amp: 1 }, pose = { pose: divePose(M) }, E3 = new THREE.Euler(0, 0, 0, 'YXZ'), H3 = new THREE.Vector3(), HIP = 0.95;
+  const f1 = (e) => { if (e.code === 'F1' && S && S.phase === 'swim') { e.preventDefault(); if (!e.repeat) S.keysT = S.keysT > 0 ? 0 : 8; } }; window.addEventListener('keydown', f1); // בצלילה F1 מראה את המקשים שלה (ui/index.js מוותר עליו)
   const set = (k, v, f) => { if (last[k] !== v) { last[k] = v; f(v); } };
   let noteT = 0; const say = (b, s = '', sec = 3.4) => { nb.textContent = b; ns.textContent = s; note.classList.add('on'); noteT = sec; };
   function paint() {
     set('air', Math.round(cl(S.air / AIR) * 200) / 200, (v) => { fill.style.transform = `scaleX(${v})`; hud.classList.toggle('low', v < 0.25); airT.textContent = v < 0.25 ? 'האוויר נגמר. Space — לעלות לנשום' : 'אוויר'; });
     const b = S.got; set('bag', `${b.shell}|${b.coin}|${store.parts.length}|${store.met.length}|${W.wreck}`, () => { bag.innerHTML = `צדפים <b>${b.shell}</b> · מטבעות <b>${b.coin}</b>${W.wreck || store.parts.length ? `<br>חלקים של "כוכב הצפון" <b>${store.parts.length}</b> מתוך ${PARTS.length}` : ''}<br>חיות שפגשתי <b>${store.met.length}</b> מתוך ${Object.keys(FACTS).length}`; });
     set('act', S.p.y > -1 ? (S.spot.from === 'boat' ? 'לעלות לסירה' : 'לחזור לחוף') : '', (v) => { act.classList.toggle('dv-hide', !v); act.innerHTML = v ? `<kbd>F</kbd>${v}` : ''; });
-    set('keys', S.t < 16 || S.idle > 6, (v) => keys.classList.toggle('dv-hide', !v));
+    set('keys', S.keysT > 0, (v) => keys.classList.toggle('dv-hide', !v));
   }
 
   // ---------- פנימה והחוצה ----------
@@ -84,8 +87,8 @@ export function createDive(ctx, store) {
       await F3.setup(ctx); if (!(ctx.sync ?? ctx.test)) await new Promise((r) => setTimeout(r, 300)); if (S !== mine) return;
       newDay(); W.low = call('render', 'quality') !== 'high'; W.place(at.x, at.z, { day: ctx.clock.day, taken: new Set(store.taken), parts: new Set(store.parts) }); A.place(); W.layer(W.root);
       const dress = P().costume(SUIT); if (!(ctx.sync ?? ctx.test)) await Promise.race([dress, new Promise((r) => setTimeout(r, 1600))]); if (S !== mine) return; Promise.resolve(dress).then(() => { if (S === mine) P().wearParts(gear.parts); });
-      Object.assign(S, { phase: 'swim', p: { x: at.x, y: Math.max(-1.3, W.ground(at.x, at.z) + 0.8), z: at.z }, yaw: at.heading, pitch: -0.25, vf: 0.6, vy: -0.4, air: AIR, idle: 0, day: 1, view: P().viewInto({}).yaw, vp: -0.2, cp: null, gasp: 0, bt: 0, roll: 0, held: true });
-      const c = Math.hypot(REEF.x - at.x, REEF.z - at.z); if (c < 90 && c > 10) S.yaw = Math.atan2(REEF.x - at.x, -(REEF.z - at.z)); layerOn(true); P().setAction('swim'); store.dives++; step(1 / 60); call('ui', 'fade', false, 600); ctx.emit('dive:start', { x: at.x, z: at.z, from: at.from });
+      Object.assign(S, { phase: 'swim', p: { x: at.x, y: Math.max(-1.3, W.ground(at.x, at.z) + 0.8), z: at.z }, yaw: at.heading, pitch: -0.25, vf: 0.6, vy: -0.4, air: AIR, idle: 0, day: 1, view: P().viewInto({}).yaw, vp: -0.2, cp: null, gasp: 0, bt: 0, roll: 0, held: true, keysT: 8 }); Object.assign(M, { sw: 0, ph: 0, amp: 1 });
+      const c = Math.hypot(REEF.x - at.x, REEF.z - at.z); if (c < 90 && c > 10) S.yaw = Math.atan2(REEF.x - at.x, -(REEF.z - at.z)); layerOn(true); P().setAction('custom', pose); store.dives++; step(1 / 60); call('ui', 'fade', false, 600); ctx.emit('dive:start', { x: at.x, z: at.z, from: at.from });
       say(reefK(at.x, at.z) > 0.3 ? 'השונית של האי' : 'מתחת לסירה', W.wreck && !store.parts.length ? 'איפשהו כאן שקעה "כוכב הצפון". החלקים שלה מנצנצים' : 'מה שמנצנץ אפשר לאסוף: פשוט שוחים אליו', 5);
     })().catch((e) => { ctx.warn('צלילה: ' + (e && (e.stack || e.message))); stop(true); });
     return true;
@@ -105,10 +108,10 @@ export function createDive(ctx, store) {
     if (it.kind === 'part') { store.parts.push(it.id); pay(PAY.part, 'חלק מאונייה'); if (store.parts.length === PARTS.length) { pay(PAY.set, 'כוכב הצפון'); say('מצאת את כל החלקים של "כוכב הצפון"!', `₪${PAY.set} מהמוזיאון הימי`, 6); } else say(it.name, `מהאונייה "כוכב הצפון" · ${store.parts.length} מתוך ${PARTS.length}`); ctx.emit('dive:part', { id: it.id, n: store.parts.length }); return; }
     store.taken.push(it.id); store[it.kind === 'coin' ? 'coins' : 'shells']++; pay(PAY[it.kind], it.kind === 'coin' ? 'מטבע ישן' : 'צדף'); if (S.got.shell + S.got.coin === 1) say(it.kind === 'coin' ? 'מטבע ישן' : 'צדף', `₪${PAY[it.kind]}`, 2.4);
   }
-  function met(k) { if (store.met.includes(k)) return; store.met.push(k); pay(PAY.meet, 'מפגש'); const f = FACTS[k]; say(f.name, f.text, 4.6); ctx.emit('dive:met', { id: k }); if (store.met.length === Object.keys(FACTS).length) { pay(PAY.all, 'כל החיות'); call('ui', 'toast', `פגשת את כל חיות השונית · ₪${PAY.all}`, { kind: 'ok', ms: 5000 }); } }
-  const V0 = {}; const v = new THREE.Vector3();
+  function met(k) { if (store.met.includes(k)) return; store.met.push(k); pay(PAY.meet, 'מפגש'); const f = FACTS[k]; const last1 = store.met.length === Object.keys(FACTS).length; say(f.name, last1 ? `פגשת את כל חיות השונית · ₪${PAY.all}` : f.text, last1 ? 6 : 4.6); ctx.emit('dive:met', { id: k }); if (last1) pay(PAY.all, 'כל החיות'); }
+  const V0 = {};
   function step(dt) {
-    t += dt; S.t += dt; const p = S.p, D = (a) => inp.down(a), fast = D('boost'), v0 = P().viewInto(V0), sd = call('render', 'sunDirection'); S.day += (cl(((sd ? sd.y : 0.7) + 0.06) * 3.2) - S.day) * Math.min(1, dt * 2);
+    t += dt; S.t += dt; if (S.keysT > 0) S.keysT -= dt; const p = S.p, yaw0 = S.yaw, D = (a) => inp.down(a), fast = D('boost'), v0 = P().viewInto(V0), sd = call('render', 'sunDirection'); S.day += (cl(((sd ? sd.y : 0.7) + 0.06) * 3.2) - S.day) * Math.min(1, dt * 2);
     // העכבר מסובב את הצולל; מקשים — A/D
     const dy = wrap(v0.yaw - S.view), dp = v0.pitch - S.vp; S.view = v0.yaw; S.vp = v0.pitch; if (Math.abs(dy) + Math.abs(dp) > 1e-4) S.mouse = 2.5; else S.mouse = Math.max(0, (S.mouse || 0) - dt); P().view(v0.yaw, S.mouse > 0 ? cl(v0.pitch, -0.8, 0.45) : -0.2); S.vp = S.mouse > 0 ? cl(v0.pitch, -0.8, 0.45) : -0.2;
     const turn = (D('right') ? 1 : 0) - (D('left') ? 1 : 0); S.tr = lerp(S.tr || 0, turn, 1 - Math.exp(-6 * dt)); S.yaw = wrap(S.yaw + S.tr * 1.85 * dt + dy); S.aim = S.mouse > 0 ? cl((S.vp + 0.2) * 1.5, -1, 1) : lerp(S.aim || 0, 0, Math.min(1, dt * 1.5));
@@ -119,16 +122,19 @@ export function createDive(ctx, store) {
     const top = p.y > -0.75; S.air = top ? Math.min(AIR, S.air + 60 * dt) : Math.max(0, S.air - dt * (fast && fw ? 1.35 : 1)); if (noAir && !S.gasp) { S.gasp = 1; say('עולים לנשום', 'האוויר מתמלא למעלה, ואפשר לרדת שוב', 3); } if (top) { if (S.under) { sfx('splashSmall', 0.5); S.under = false; } if (S.air > AIR * 0.6) S.gasp = 0; } else if (p.y < -1.4) S.under = true;
     if ((S.bt -= dt) <= 0 && !top) { S.bn = (S.bn || 0) + 1; S.bt = S.bn % 5 ? 0.13 : 2.4; const m = 0.55; W.bubble(p.x + fx(S.yaw) * m, p.y + 0.24, p.z + fz(S.yaw) * m, 0.05 + 0.05 * ((S.bn * 7) % 5) / 5); if (S.bn % 5 === 1) sfx('plop', 0.12); }
     // הגוף
-    const vy = (p.y - y0) / Math.max(dt, 1e-3); S.pitch = lerp(S.pitch, cl(Math.atan2(vy, Math.max(0.9, S.vf)) * 0.85, -0.95, 0.95), 1 - Math.exp(-4 * dt)); const k = 0.95; P().setAction('swim'); P().puppet({ x: p.x + fx(S.yaw) * k * Math.sin(S.pitch), y: p.y - k * Math.cos(S.pitch), z: p.z + fz(S.yaw) * k * Math.sin(S.pitch), heading: S.yaw, pitch: S.pitch, speed: 0, layer: LAYER, visible: true });
+    const vy = (p.y - y0) / Math.max(dt, 1e-3), hv = Math.hypot(S.vf, vy), ease = (k) => 1 - Math.exp(-k * dt);
+    M.sw = lerp(M.sw, cl((S.vf - 0.25) / 1.1), ease(S.vf > 0.6 ? 3.2 : 1.8)); M.amp = lerp(M.amp, fw || up ? (fast ? 1.25 : 1) : 0.55, ease(3)); M.ph = (M.ph + dt * (2.2 + 2.1 * Math.min(4.2, hv))) % (Math.PI * 2000);
+    S.pitch = lerp(S.pitch, cl(Math.atan2(vy, Math.max(0.9, S.vf)) * 0.85, -0.95, 0.95) * M.sw, ease(4)); S.roll = lerp(S.roll, cl(-wrap(S.yaw - yaw0) / Math.max(dt, 1e-3) * 0.3, -0.62, 0.62) * (0.15 + 0.85 * M.sw), ease(3.5));
+    H3.set(0, HIP, 0).applyEuler(E3.set(S.pitch, -S.yaw, S.roll, 'YXZ')); P().setAction('custom', pose); P().puppet({ x: p.x - H3.x, y: p.y - H3.y, z: p.z - H3.z, heading: S.yaw, pitch: S.pitch, roll: S.roll, swim: true, speed: 0, layer: LAYER, visible: true });
     for (let i = W.items.length - 1; i >= 0; i--) { const it = W.items[i], dx = it.x - p.x, dz = it.z - p.z; if (dx * dx + dz * dz < 2.1 && Math.abs(it.y - p.y) < 1.55) collect(it); }
     W.tick(dt, t, p, S.day); A.tick(dt, t, p, met, W.bubble); W.sprites(dt, t, p); view(dt); paint(); if (noteT > 0 && (noteT -= dt) <= 0) note.classList.remove('on');
     if (inp.pressed('action')) { inp.consume('action'); if (p.y > -1) surface(); else say('עולים קודם למעלה', 'Space', 1.8); }
   }
   // מאחורי הצולל ומעט מעליו; לא בתוך הקרקעית ולא בתוך סלע
   function view(dt) {
-    const p = S.p, h = S.yaw, a = cl(S.pitch, -0.8, 0.55), d = 3.7, c = { x: p.x - fx(h) * d * Math.cos(a * 0.7), y: p.y + 0.95 - Math.sin(a) * d * 0.62, z: p.z - fz(h) * d * Math.cos(a * 0.7) };
+    const p = S.p, h = S.yaw, a = cl(S.pitch, -0.8, 0.55), d = 3.3, o = 1.55, rx = fx(h + Math.PI / 2), rz = fz(h + Math.PI / 2), c = { x: p.x - fx(h) * d * Math.cos(a * 0.7) + rx * o, y: p.y + 0.72 - Math.sin(a) * d * 0.62, z: p.z - fz(h) * d * Math.cos(a * 0.7) + rz * o }; // מהצד ומאחור: רואים שהגוף אופקי
     const g = W.ground(c.x, c.z) + 0.45; if (c.y < g) c.y = g; if (c.y > -0.22) c.y = -0.22; for (const q of W.rocks) { const ax = c.x - q.x, ay = c.y - q.y, az = c.z - q.z, m = q.r + 0.35, e = ax * ax + ay * ay + az * az; if (e < m * m && e > 1e-6) { const k = m / Math.sqrt(e); c.y = q.y + Math.max(ay * k, Math.abs(ay)); c.x = q.x + ax * k; c.z = q.z + az * k; } }
-    if (!S.cp) S.cp = { ...c, lx: p.x, ly: p.y, lz: p.z }; const q = 1 - Math.exp(-4.6 * dt), e = 1 - Math.exp(-8 * dt), l = S.cp; l.x = lerp(l.x, c.x, q); l.y = lerp(l.y, c.y, q); l.z = lerp(l.z, c.z, q); l.lx = lerp(l.lx, p.x + fx(h) * 1.5, e); l.ly = lerp(l.ly, p.y + 0.15 + Math.sin(a) * 1.1, e); l.lz = lerp(l.lz, p.z + fz(h) * 1.5, e);
+    if (!S.cp) S.cp = { ...c, lx: p.x, ly: p.y, lz: p.z }; const q = 1 - Math.exp(-4.6 * dt), e = 1 - Math.exp(-8 * dt), l = S.cp; l.x = lerp(l.x, c.x, q); l.y = lerp(l.y, c.y, q); l.z = lerp(l.z, c.z, q); l.lx = lerp(l.lx, p.x + fx(h) * 1.7 + rx * 0.45, e); l.ly = lerp(l.ly, p.y + 0.15 + Math.sin(a) * 1.1, e); l.lz = lerp(l.lz, p.z + fz(h) * 1.7 + rz * 0.45, e);
     P().cameraCut({ x: l.x, y: l.y, z: l.z, lx: l.lx, ly: l.ly, lz: l.lz, fov: 66, duration: 1e6, then: 'hold', blend: 0.001 });
   }
   return {
@@ -138,9 +144,9 @@ export function createDive(ctx, store) {
       if (S.phase === 'out') { S.outT += dt; P().cameraCut({ x: S.cp.x, y: S.cp.y, z: S.cp.z, lx: S.cp.lx, ly: S.cp.ly, lz: S.cp.lz, fov: 66, duration: 1e6, then: 'hold', blend: 0.001 }); if (S.outT > 0.3) { stop(); call('ui', 'fade', false, 500); } return; }
       if (call('ui', 'isOpen')) return; step(dt);
     },
-    state: () => (S ? { phase: S.phase, ...S.p, yaw: S.yaw, air: S.air, got: S.got, earned: S.earned, t: S.t, wreck: W.wreck, items: W.items.map((i) => ({ kind: i.kind, id: i.id, x: i.x, y: i.y, z: i.z })), rocks: W.rocks.length } : null),
+    state: () => (S ? { phase: S.phase, ...S.p, yaw: S.yaw, air: S.air, got: S.got, earned: S.earned, pose: { sw: M.sw, pitch: S.pitch, roll: S.roll }, t: S.t, wreck: W.wreck, items: W.items.map((i) => ({ kind: i.kind, id: i.id, x: i.x, y: i.y, z: i.z })), rocks: W.rocks.length } : null),
     // לבדיקות ולצילומים
     put(x, y, z, yaw) { if (!S || S.phase !== 'swim') return false; Object.assign(S.p, { x, y, z }); if (Number.isFinite(yaw)) S.yaw = yaw; S.vf = S.vy = 0; S.cp = null; W.collide(S.p, 0.42); return true; }, actors: () => A.list(), ground: (x, z) => W.ground(x, z),
-    dispose() { stop(true); A.dispose(); W.dispose(); if (gear) gear.dispose(); hud.remove(); },
+    dispose() { stop(true); window.removeEventListener('keydown', f1); A.dispose(); W.dispose(); if (gear) gear.dispose(); hud.remove(); },
   };
 }

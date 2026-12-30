@@ -13,7 +13,8 @@ const VERT = /* glsl */`
 #include <common>
 #include <logdepthbuf_pars_vertex>
 #include <fog_pars_vertex>
-attribute vec4 aQ; // משבצת, סוג (0 דג, 1 צב, 2 מרובע), משקל הנפנוף, צד הסנפיר
+uniform vec3 uSunDir;
+attribute vec4 aQ; // משבצת, סוג (0 דג, 1 צב, 2 מרובע, 3 צל של דג), משקל הנפנוף, צד הסנפיר
 uniform highp sampler2D uData;
 varying vec4 vQ; varying vec3 vP; varying vec3 vN; varying vec4 vBack; varying vec4 vSide; varying float vDeep; varying float vFace;
 vec2 rt( vec2 p, float a ) { float c = cos( a ), s = sin( a ); return vec2( p.x * c - p.y * s, p.x * s + p.y * c ); }
@@ -23,12 +24,13 @@ void main() {
   // A = x, y, z, כיוון · B = אורך, פאזה, כיפוף, עלרוד · C = גב rgb, רוחב · D = צד rgb, גובה · E = מזלג, דוגמה, גובה פני המים, שקיפות
   vec3 p = position, n = normal; vP = position; vQ = aQ; vBack = C; vSide = D; vDeep = 0.0; vFace = 1.0;
   vec3 w;
-  if ( aQ.y < 1.5 ) {
-    if ( aQ.y < 0.5 ) {
+  if ( aQ.y < 1.5 || aQ.y > 2.5 ) {
+    if ( aQ.y > 2.5 ) { p.x *= C.w * 2.6; p.z *= 1.25; p.x += B.z * ( 0.15 - p.z ) * ( 0.15 - p.z ) * 0.5; }
+    else if ( aQ.y < 0.5 ) {
       float s = 0.5 - p.z; // 0 חרטום … 1 זנב
 if ( aQ.z > 1.5 ) { p.y *= 0.55 + 0.9 * max( D.w, 0.12 ); if ( abs( position.y ) < 0.02 && position.z < -0.4 ) p.z += E.x * 0.13; }
       else { p.x *= C.w; p.y *= D.w; n = normalize( vec3( n.x / C.w, n.y / D.w, n.z ) ); }
-      float a = 0.018 + 0.075 * s * s; p.x += a * sin( B.y - s * 5.0 ) + B.z * ( s - 0.35 ) * ( s - 0.35 ) * 0.55;
+      float a = 0.02 + 0.135 * s * s; p.x += a * sin( B.y - s * 4.4 ) + B.z * ( s - 0.35 ) * ( s - 0.35 ) * 0.55;
     } else if ( aQ.z > 0.0 ) { // סנפירי הצב: חתירה
       float f = sin( B.y - aQ.z * 0.9 ); p.y += aQ.z * 0.30 * f; p.z += aQ.z * 0.12 * cos( B.y );
     }
@@ -36,7 +38,8 @@ if ( aQ.z > 1.5 ) { p.y *= 0.55 + 0.9 * max( D.w, 0.12 ); if ( abs( position.y )
     float c = cos( A.w ), s2 = sin( A.w );
     w = A.xyz + vec3( p.x * c + p.z * s2, p.y, p.x * s2 - p.z * c );
     vN = vec3( n.x * c + n.z * s2, n.y, n.x * s2 - n.z * c );
-    vec3 V = w - cameraPosition; float top = E.z;
+    float top = E.z; if ( aQ.y > 2.5 ) { w.y = min( w.y, top ) - 0.42; w.xz -= uSunDir.xz / max( uSunDir.y, 0.45 ) * 0.42; } // הצל: נמוך יותר, בצד שמול השמש
+    vec3 V = w - cameraPosition;
     vDeep = max( 0.0, top - w.y );
     if ( w.y < top && cameraPosition.y > top + 0.05 ) {
       w.y = top - vDeep * 0.76; V = w - cameraPosition; // שבירת האור: נראה רדוד יותר
@@ -66,7 +69,8 @@ float vn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.
 void main() {
   #include <logdepthbuf_fragment>
   vec3 c; float a = vQ.w;
-  if ( vQ.y < 1.5 ) {
+  if ( vQ.y > 2.5 ) { float d = length( vP.xz * 2.0 ); c = vec3( 0.0, 0.035, 0.06 ) * uLight; a *= 0.42 * exp( - 2.6 * d * d ) * smoothstep( 1.0, 0.75, d ) * exp( - vDeep * 0.28 ) * clamp( vFace * 1.4, 0.0, 1.0 ); }
+  else if ( vQ.y < 1.5 ) {
     vec3 n = normalize( vN );
     if ( vQ.y < 0.5 ) {
       float up = smoothstep( -0.45, 0.4, vP.y * 2.0 ), z = 0.5 - vP.z, k = vBack.w; vec3 back = vBack.rgb, side = vSide.rgb;
@@ -76,11 +80,11 @@ void main() {
         else if ( k > 1.5 && k < 2.5 ) { float s = smoothstep( 0.55, 0.72, vn( vec2( z * 17.0, vP.x * 9.0 + vP.y * 6.0 ) ) ); back *= 1.0 - 0.55 * s; side *= 1.0 - 0.35 * s; }
         else if ( k > 2.5 && k < 3.5 ) { vec2 q = vec2( z * 26.0, vP.x * 9.0 ); q.x += 0.5 * mod( floor( q.y ), 2.0 ); back *= 0.72 + 0.5 * smoothstep( 0.1, 0.6, fract( q.x ) ); }
         else if ( k > 3.5 ) back = mix( back, vec3( 0.55, 0.52, 0.42 ), smoothstep( 0.16, 0.05, abs( vP.x ) ) * step( 0.35, fract( z * 14.0 ) ) );
-        c = mix( side * 1.15, mix( back, side, 0.08 ) * 1.3, up );
+        c = mix( side * 0.75, mix( back, side, 0.06 ), up );
         float e = length( vec2( z - 0.13, ( abs( vP.x ) - 0.62 ) * 0.09 ) ); c *= smoothstep( 0.012, 0.022, e ); // עין
       }
-      float fl = pow( max( dot( n, normalize( uSunDir + vec3( 0.0, 0.6, 0.0 ) ) ), 0.0 ), 10.0 ); // הבזק של צד כסוף כשהדג נוטה
-      c *= uLight * ( 0.55 + 0.6 * max( n.y, 0.0 ) ); c += side * fl * uLight * 0.9;
+      float fl = pow( max( dot( n, normalize( uSunDir + vec3( 0.0, 0.6, 0.0 ) ) ), 0.0 ), 26.0 ) * smoothstep( 0.35, 0.95, sin( vSide.w * 0.31 + vBack.x * 40.0 ) ); // הבזק של צד כסוף כשהדג נוטה
+      c *= uLight * ( 0.55 + 0.6 * max( n.y, 0.0 ) ); c += side * fl * uLight * 0.55 * exp( - vDeep * 1.1 );
     } else {
       // צב: שריון עם לוחיות, ראש וסנפירים עם כתמים בהירים
       if ( vQ.z < -0.5 ) {
@@ -94,6 +98,8 @@ void main() {
       c *= 0.82 + 1.1 * smoothstep( 0.16, 0.0, cau ) * exp( - vDeep * 0.8 );
       c *= mix( vec3( 1.0 ), vec3( 0.55, 0.95, 0.97 ), 1.0 - exp( - vDeep * 0.6 ) );
       float gr = 1.0 - clamp( vFace, 0.0, 1.0 );
+      if ( vQ.y < 0.5 ) { // ככל שעמוק יותר: כהה, כחול, ומטושטש בשוליים
+        c *= exp( - vDeep * vec3( 1.15, 0.36, 0.2 ) ); float bl = clamp( vDeep * 0.8, 0.12, 0.95 ); a *= mix( 1.0, smoothstep( 0.02, 0.85, abs( n.y ) ), bl ) * mix( 0.94, 0.5, smoothstep( 0.2, 2.0, vDeep ) ); }
       a *= exp( - vDeep * 0.24 ) * ( 1.0 - 0.92 * gr * gr * gr * gr );
     }
   } else {
@@ -121,6 +127,7 @@ function build() {
     for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j < n; j++) { const a = rows[i][j], b = rows[i + 1][j], c = rows[i + 1][(j + 1) % n], d = rows[i][(j + 1) % n]; if (face > 0) I.push(a, b, d, b, c, d); else I.push(a, d, b, b, d, c); }
   };
   const both = (a, b, c) => I.push(a, b, c, a, c, b);
+  for (let s = 0; s < FISH; s++) { const q = [s, 3, 0, 0], a = v(-0.5, 0, -0.5, [0, 1, 0], q), b = v(0.5, 0, -0.5, [0, 1, 0], q), c = v(0.5, 0, 0.5, [0, 1, 0], q), d = v(-0.5, 0, 0.5, [0, 1, 0], q); I.push(a, b, c, a, c, d); } // הצללים קודם: מתחת לכל הדגים
   for (let s = 0; s < FISH; s++) {
     // הזנב (צייר קודם — הגוף מכסה את השורש שלו), מוטה מעט לצד כדי שיראו אותו גם ממש מלמעלה
     const q = [s, 0, 2, 0], t0 = v(0, 0, -0.33, [0.3, 0.9, 0], q), a = v(0.05, 0.17, -0.52, [0.3, 0.9, 0], q), b = v(-0.05, -0.17, -0.52, [0.3, 0.9, 0], q), m = v(0, 0, -0.5, [0.3, 0.9, 0], q); both(t0, a, m); both(t0, m, b);

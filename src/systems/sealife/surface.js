@@ -37,12 +37,12 @@ export function createSurface(ctx) {
     if (!s.clear) return false;
     const row = speciesAt(s)[k]; if (!row) return false;
     const L0 = topOf(row.id), seed = hash01(`${s.id}:${k}`), slow = s.spot ? cl(call('fishing', 'slow', { id: s.spot, water: s.water }) || 1, 1, 3) : 1;
-    const cap = CAP[call('render', 'quality')] || 9, big = 0.42 + row.base * 0.0088;
+    const cap = CAP[call('render', 'quality')] || 9, big = 0.34 + row.base * 0.0072;
     Object.assign(g, { s, k, row, n: Math.max(1, Math.round(Math.min(cap, L0[6]) / slow)), a: seed * TAU, v: 0.32 + 0.25 * seed, dir: seed > 0.5 ? 1 : -1, fade: 0, scare: 0, dep: 0 }); // מקום שדגו בו הרבה — פחות דגים (fishing.slow)
-    centre(g, 0); g.dep = cl(depthAt(g.cx, g.cz), 0.8, 9); g.y = surf(g);
+    centre(g, 0); g.dep = cl(depthAt(g.cx, g.cz), 0.8, 9); g.y = surf(g); g.up = s.water === 'pond' ? 0 : 0.55 * cl((4.2 - g.dep) / 1.8, 0, 1); // ליד החוף הגל והשטיפה מרימים את המים המצוירים מעל surfaceAt
     for (let i = 0; i < PER; i++) {
       const f = F[g.g * PER + i], q = g.g * PER + i, r = hash01(`${s.id}:${k}:${i}`), r2 = hash01(`${i}:${s.id}:${k}`), sp = big * (0.6 + 0.12 * Math.min(L0[6], 9)) * 1.25;
-      f.r = r; f.ox = Math.sin(i * 2.4) * Math.sqrt((i + 0.4) / g.n) * sp; f.oz = Math.cos(i * 2.4) * Math.sqrt((i + 0.4) / g.n) * sp; f.len = big * (0.82 + 0.36 * r2); f.dy = 0.1 + r * Math.min(0.5, (s.water === 'pond' ? 0.9 : g.dep) * 0.3);
+      f.r = r; f.ox = Math.sin(i * 2.4) * Math.sqrt((i + 0.4) / g.n) * sp; f.oz = Math.cos(i * 2.4) * Math.sqrt((i + 0.4) / g.n) * sp; f.len = big * (0.82 + 0.36 * r2); f.dy = 0.22 + r * Math.min(1.35, (s.water === 'pond' ? 1.3 : g.dep) * 0.42);
       f.x = g.cx + f.ox; f.z = g.cz + f.oz; f.h = r * TAU; f.v = 0.3; f.ph = r2 * 6; f.bend = 0; f.jt = -1;
       M.paint(q, L0[0], L0[1], L0[2], L0[3]); M.kind(q, L0[4], L0[5]); if (i >= g.n) M.top(q, 0, 0);
     }
@@ -67,7 +67,7 @@ export function createSurface(ctx) {
         g.far = bd; if (!wake(g, best, bk)) { best.clear = best.clear || null; if (best.clear) break; }
       }
     }
-    active = 0; for (const g of G) if (g.s) active++;
+    active = 0; for (const g of G) if (g.s) active++; 
     for (let i = 0; i < TURTLES; i++) {
       const s = turtles[i], w = W[i], d = s ? Math.hypot(s.x - c.x, s.z - c.z) : 1e9, was = w.on; w.on = !!max && d < 90;
       if (w.on && !was) { if (s.clear === undefined) s.clear = clearance(s, { isWater, depthAt }); if (!s.clear) { w.on = false; continue; } w.s = s; w.a = s.r; w.x = s.x; w.z = s.z; w.ph = i * 2; } else if (!w.on && was) M.top(T0 + i, 0, 0);
@@ -105,7 +105,7 @@ export function createSurface(ctx) {
         // לא יוצאים אל הגדה
         const rx = f.x - g.s.x, rz = f.z - g.s.z, rr = Math.hypot(rx, rz), lim = reach(g.s.clear, Math.atan2(rx, rz)) + 0.9; if (rr > lim) { f.x = g.s.x + (rx / rr) * lim; f.z = g.s.z + (rz / rr) * lim; }
         const deep = f.dy + 0.07 * Math.sin(w * 3) + (g.scare > 0 ? 0.35 * Math.min(1, g.scare) : 0);
-        M.pos(q, f.x, g.y - deep, f.z, f.h); M.move(q, f.len, f.ph, f.bend, 0); M.top(q, g.y, g.fade);
+        f.y = g.y - deep; M.pos(q, f.x, f.y, f.z, f.h); M.move(q, f.len, f.ph, f.bend, 0); M.top(q, g.y + g.up, g.fade);
       }
     }
     // מדי פעם דג קופץ
@@ -124,13 +124,13 @@ export function createSurface(ctx) {
 
   const v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
   // האם משהו מכל אלה בתוך התמונה (כדור לכל להקה מול כיוון המבט)
-  function seen(c) {
-    c.getWorldDirection(v3); const cosF = Math.cos(Math.min(1.4, Math.atan(Math.tan((c.fov * Math.PI) / 360) * Math.hypot(1, c.aspect || 1.7))));
-    const hit = (x, y, z, r) => { v4.set(x - c.position.x, y - c.position.y, z - c.position.z); const d = v4.length(); return d < r || v4.dot(v3) / d > cosF * Math.sqrt(Math.max(0, 1 - (r / d) ** 2)) - (r / d); };
+  function seen(c, o) {
+    const E = o || c.position; if (o) v3.set(o.lx - o.x, o.ly - o.y, o.lz - o.z).normalize(); else c.getWorldDirection(v3); const cosF = Math.cos(Math.min(1.4, Math.atan(Math.tan((c.fov * Math.PI) / 360) * Math.hypot(1, c.aspect || 1.7))));
+    const hit = (x, y, z, r) => { v4.set(x - E.x, y - E.y, z - E.z); const d = v4.length(); return d < r || v4.dot(v3) / d > cosF * Math.sqrt(Math.max(0, 1 - (r / d) ** 2)) - (r / d); };
     for (const g of G) if (g.s && hit(g.cx, g.y, g.cz, 5)) return true; for (const w of W) if (w.on && hit(w.x, 0, w.z, 1.5)) return true; return false;
   }
   function frame(dt) {
-    const c = call('render', 'camera'), show = !gone && active > 0 && on && !hold && !!c && c.layers.isEnabled(0) && seen(c); M.mesh.visible = st.drawn = show; if (!show) return;
+    const c = call('render', 'camera'), show = !gone && active > 0 && on && !hold && !!c && c.layers.isEnabled(0) && seen(c, call('render', 'cameraPose')); M.mesh.visible = st.drawn = show; if (!show) return;
     M.uniforms.uT.value = t % 1000; M.push();
     if ((lightT -= dt) <= 0) {
       lightT = 0.25; const R = ctx.api('render'); if (R.skyTint && R.skyTint(cT, cH, cS)) { // אותו חשבון אור כמו של דגמי הדיג
@@ -142,6 +142,13 @@ export function createSurface(ctx) {
     hold(k) { hold = !!k; scan(); }, setEnabled(k) { on = !!k; scan(); return on; },
     fish: () => G.filter((g) => g.s).flatMap((g) => F.slice(g.g * PER, g.g * PER + g.n).map((f) => ({ id: g.row.id, site: g.s.id, x: f.x, z: f.z, air: f.jt >= 0 }))),
     turtles: () => W.filter((w) => w.on).map((w) => ({ x: w.x, z: w.z, y: w.y, h: w.h })),
+    // לאלבום של מצלמת הטלפון (r8-goals): מי שמצויר עכשיו, במטרים. kind — המזהה מ-data/fishing/life.json, או 'sea_turtle'
+    photoList(x, z, r) {
+      const o = []; if (!st.drawn) return o; const near = (q) => Math.hypot(q.x - x, q.z - z) <= r;
+      for (const g of G) if (g.s && g.fade > 0.5) for (let i = 0; i < g.n; i++) { const f = F[g.g * PER + i]; if (f.jt < 0 && near(f)) o.push({ kind: g.row.id, x: f.x, y: f.y - 0.05, z: f.z, h: Math.max(0.08, f.len * 0.3), w: f.len }); }
+      for (const w of W) if (w.on && near(w)) o.push({ kind: 'sea_turtle', x: w.x, y: w.s.y + w.y - 0.1, z: w.z, h: 0.4, w: 1.4 });
+      return o;
+    },
     jump(id) { const g = G.find((q) => q.s && (!id || q.s.id === id)); return g ? jump(g) : false; },
     stats: () => ({ active, drawn: st.drawn, jumps: st.jumps, tris: M.tris, groups: G.filter((g) => g.s).map((g) => `${g.s.id}:${g.row.id}×${g.n}`) }),
     dispose() { gone = true; call('render', 'remove', M.mesh); M.dispose(); },
