@@ -560,6 +560,8 @@ export default function create() {
     photo: () => carPhoto(ctx), // צילום של הרכבים עצמם לתפריטים (photo.js). חלק מהמערכת ולא קובץ נפרד — אותם בונים וחומרים בדיוק
     spawn,
     despawn,
+    // ready(type) → הדגם המלא כבר בנוי? אם לא — נכנס לתור ב-Worker (כלי חונה מתחלף באמיתי רק כשהוא מוכן: city/street/parked.js)
+    ready: (type) => { const id = resolveType(type); return !id || !!ctx.sync || nearReady(id); },
     get: (id) => (list.has(id) ? pub(list.get(id)) : null),
     // ---- r6-cpu: גרסאות בלי הקצאה (מעבר לחוזה; גם בגיבוי). הקורא מחזיק אובייקט out ומשתמש בו שוב ושוב ----
     // getInto(vid, out) → out|null — אותם שדות כמו get · telemetryInto(vid, out) → out|null — אותם שדות כמו telemetry
@@ -719,7 +721,7 @@ export default function create() {
       const v = list.get(id);
       if (!v) return null;
       const o = pub(v);
-      return { type: v.type, x: Math.round(o.x * 100) / 100, z: Math.round(o.z * 100) / 100, heading: Math.round(v.heading * 1000) / 1000, damage: o.damage, color: v.color, livery: typeof v.livery === 'string' ? v.livery : null, plate: typeof v.plate === 'string' ? v.plate : null, ...(v.custom ? { custom: { stripe: v.custom.stripe, up: v.custom.up } } : null) };
+      return { type: v.type, x: Math.round(o.x * 100) / 100, z: Math.round(o.z * 100) / 100, heading: Math.round(v.heading * 1000) / 1000, damage: o.damage, color: v.color, livery: typeof v.livery === 'string' ? v.livery : null, plate: typeof v.plate === 'string' ? v.plate : v.id, ...(v.custom ? { custom: { stripe: v.custom.stripe, up: v.custom.up } } : null) };
     },
     // setDamage(vid, d) → bool: נזק 0–1 (טעינת שמירה), בלי אירועי פגיעה
     setDamage(id, d) {
