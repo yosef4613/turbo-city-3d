@@ -62,23 +62,28 @@ export class Crew {
     for (const s of this.seg) for (const [x, z] of (s.pts || [s.o.at])) b.expandByPoint(new THREE.Vector3(x, this.H(x, z), z));
     b.expandByScalar(2.5); g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new THREE.Sphere());
     this.mesh = new THREE.Mesh(g, mat); this.mesh.name = 'growth-crew'; this.mesh.castShadow = false; this.mesh.receiveShadow = false; this.mesh.userData.shadow = false; this.mesh.userData.tcShadowSet = true;
+    this.mesh.onBeforeRender = () => { this.seen = true; }; // r8-fast: מחוץ לתמונה לא מחשבים תנועה ולא מעלים קודקודים
     this.center = b.getCenter(new THREE.Vector3());
     return this.mesh;
   }
   // d — מרחק המצלמה ממרכז הצוות. מעבר ל-170 מ' עומדים במקום, מעבר ל-300 לא מציירים
-  frame(dt, d) {
-    if (!this.mesh) return;
+  frame(dt, d, cam = null) {
+    if (!this.mesh) return; this.cam = cam;
     const vis = d < 300; if (this.mesh.visible !== vis) this.mesh.visible = vis;
     if (!vis || d > 170) return;
-    this.acc += dt; if (this.acc < 0.032) return;
+    this.acc += dt; if (this.acc < 0.032 || !this.seen) return; this.seen = false;
     this.pose(Math.min(0.1, this.acc)); this.acc = 0;
     this.P.needsUpdate = true; this.N.needsUpdate = true;
   }
-  pose(dt) {
-    this.T = (this.T || 0) + dt;
+  pose(step) {
+    this.T = (this.T || 0) + step; let dt = 0;
     const P = this.P.array, N = this.N.array, p0 = this.p0, n0 = this.n0;
-    for (const s of this.seg) {
-      const o = s.o; let x, z, yaw, legs = 0, aL = 0, aR = 0, bob = 0;
+    const C = this.cam; this.k = (this.k || 0) + 1;
+    for (let q = 0; q < this.seg.length; q++) {
+      const s = this.seg[q], o = s.o; dt = s.dt = (s.dt || 0) + step;
+      // r8-fast: מעל 24 מ' מהמצלמה כל איש זז בתורו, 15 פעמים בשנייה; מעל 60 מ' — 8
+      if (C && s.at) { const d2 = (s.at[0] - C.x) ** 2 + (s.at[1] - C.z) ** 2; if (d2 > 576 && (this.k + q) % (d2 > 3600 ? 4 : 2)) continue; }
+      s.dt = 0; let x, z, yaw, legs = 0, aL = 0, aR = 0, bob = 0;
       if (s.pts) {
         s.s = (s.s + (o.speed || 1.25) * dt) % s.len;
         let i = 1; while (i < s.acc.length - 1 && s.acc[i] < s.s) i++;
@@ -91,6 +96,7 @@ export class Crew {
         [x, z] = o.at; yaw = o.yaw || 0; const w = this.T * s.rate + s.phase;
         if (o.role === 'work') { aR = 1.15 + Math.sin(w) * 0.35; aL = 0.9 + Math.sin(w * 0.5 + 1) * 0.2; } else { yaw += Math.sin(w * 0.11) * 0.5; aR = 0.25 + Math.max(0, Math.sin(w * 0.3)) * 0.8; aL = 0.05; }
       }
+      const L = s.at || (s.at = [0, 0]); L[0] = x; L[1] = z;
       const y = (o.y != null ? o.y : this.H(x, z)) + bob, c = Math.cos(yaw), sn = Math.sin(yaw);
       for (let k = 0; k < 5; k++) {
         const r = k === 1 ? legs : k === 2 ? -legs : k === 3 ? aL : k === 4 ? aR : 0, py = y + (k === 0 ? 0 : k < 3 ? HIP : SHO), cr = Math.cos(r), sr = Math.sin(r);
