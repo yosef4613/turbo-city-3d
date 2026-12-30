@@ -284,26 +284,42 @@ export function lampPost(B, x, y, z, h = 3.2, grand = false) {
 
 // מסוק חונה (רוטור עומד — D-373: "המסוק חונה על המנחת"), צבע מנהלים
 export function helicopter(B, G, x, y, z, ry) {
+  // (r4-crit-look) היה בנוי מעשר קופסאות. עכשיו גוף מעוגל אחד לאורך תחנות [z, חצי רוחב, למעלה, למטה], ובו חלונות ופס לפי המקום
   B.at(x, y, z, ry);
-  const body = 0x1d2a44, stripe = 0xc9a24a;
-  // מגלשים
-  for (const s of [-0.85, 0.85]) {
-    B.box(0.07, 0.07, 3.4, s, 0.05, 0, C.metal, K.metal);
-    for (const zz of [-0.9, 0.9]) B.box(0.05, 0.45, 0.05, s * 0.85, 0.3, zz, C.metal, K.metal);
+  const body = 0x1d2a44, stripe = 0xc9a24a, dark = 0x23272c, NS = 18;
+  const loft = (st, nz, pick) => {
+    const at = (t) => { let i = 0; while (i < st.length - 2 && t > st[i + 1][0]) i++; const a = st[i], b = st[i + 1], k = (t - a[0]) / (b[0] - a[0]), e = k * k * (3 - 2 * k); return [t, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, a[3] + (b[3] - a[3]) * e]; };
+    const rings = [];
+    for (let i = 0; i <= nz; i++) { const z0 = st[0][0], z1 = st[st.length - 1][0], q = at(z0 + (z1 - z0) * (i / nz)); rings.push(Array.from({ length: NS }, (_, j) => { const a = ((j + 0.5) / NS) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a), p = (v) => Math.sign(v) * Math.pow(Math.abs(v), 0.86); return [q[1] * p(c), (q[2] + q[3]) / 2 + ((q[2] - q[3]) / 2) * p(n), q[0]]; })); }
+    for (let i = 0; i < nz; i++) for (let j = 0; j < NS; j++) {
+      const a = rings[i][j], b = rings[i][(j + 1) % NS], c = rings[i + 1][(j + 1) % NS], d = rings[i + 1][j], m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2], r = pick(m);
+      const u = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], v = [d[0] - b[0], d[1] - b[1], d[2] - b[2]]; let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...n) || 1, s = n[0] * m[0] + n[1] * (m[1] - 1.3) >= 0 ? 1 : -1; n = n.map((k) => (k * s) / l);
+      if (s > 0) B.quad(a, b, c, d, n, r[0], r[1]); else B.quad(a, d, c, b, n, r[0], r[1]);
+    }
+  };
+  loft([[-2.5, 0.05, 1.2, 1.02], [-2.2, 0.46, 1.5, 0.74], [-1.55, 0.74, 1.86, 0.58], [-0.6, 0.82, 2.04, 0.54], [0.6, 0.8, 2.02, 0.56], [1.4, 0.58, 1.94, 0.84], [2.2, 0.28, 1.84, 1.26], [5.5, 0.13, 1.74, 1.5]], 34, ([X, Y, Z]) => {
+    if (Z < -1.0 && Y > 1.12 && Math.abs(X) > 0.05) return [C.glass, K.glass];
+    if (Z > -0.82 && Z < 0.86 && Y > 1.18 && Y < 1.74 && !(Z > 0.0 && Z < 0.16)) return [C.glass, K.glass];
+    if (Y > 0.86 && Y < 1.08 && Z > -1.9) return [stripe, K.lacquer];
+    if (Z > 4.4 && Z < 4.75) return [stripe, K.lacquer];
+    return [body, K.lacquer];
+  });
+  loft([[-0.9, 0.12, 2.06, 1.96], [-0.45, 0.4, 2.3, 1.9], [0.8, 0.42, 2.34, 1.9], [1.7, 0.16, 2.06, 1.86]], 9, ([X, Y, Z]) => (Math.abs(X) > 0.24 && Z > -0.1 && Z < 0.5 && Y > 2.02 && Y < 2.24 ? [dark, K.metal] : [body, K.lacquer]));
+  for (const s of [-0.24, 0.24]) B.rod([s, 2.1, 1.05], [s, 2.16, 1.75], 0.085, dark, K.metal, 8, true);
+  // מגלשים עם קצה מורם
+  for (const s of [-1, 1]) {
+    const p = [[s * 1.0, 0.26, -1.95], [s * 1.0, 0.1, -1.6], [s * 1.0, 0.05, -1.2], [s * 1.0, 0.05, 1.55]]; for (let i = 0; i < 3; i++) B.rod(p[i], p[i + 1], 0.045, C.metal, K.metal, 6, true);
+    for (const q of [-0.85, 0.85]) B.rod([s * 0.5, 0.68, q], [s * 1.0, 0.06, q], 0.035, C.metal, K.metal, 6);
   }
-  // גוף
-  B.box(1.5, 1.35, 3.0, 0, 1.15, 0.1, body, K.lacquer);
-  B.box(1.3, 1.1, 0.8, 0, 1.05, -1.75, body, K.lacquer);
-  G.box(1.32, 0.7, 0.5, 0, 1.4, -1.95, C.glass, K.glass);
-  G.box(1.52, 0.5, 1.6, 0, 1.45, -0.3, C.glass, K.glass);
-  B.box(1.52, 0.12, 3.02, 0, 0.75, 0.1, stripe, K.lacquer);
-  // זנב
-  B.box(0.32, 0.38, 4.0, 0, 1.5, 3.4, body, K.lacquer);
-  B.box(0.06, 1.2, 0.7, 0, 2.0, 5.3, body, K.lacquer);
-  B.box(1.2, 0.05, 0.4, 0, 1.55, 5.0, body, K.lacquer);
-  // רוטור עומד
-  B.cyl(0.18, 0.4, 0, 2.05, 0.1, C.metal, K.metal, 8);
-  for (const a of [0.4, 0.4 + Math.PI / 2, 0.4 + Math.PI, 0.4 + Math.PI * 1.5]) { B.at(0, 2.27, 0.1, a); B.box(0.28, 0.04, 5.2, 0, 0, 2.6, 0x2a2e33, K.metal); B.pop(); }
+  // סנפיר, מייצב ורוטור זנב
+  for (const s of [-1, 1]) { const f = [[s * 0.045, 1.6, 4.95], [s * 0.045, 1.6, 5.6], [s * 0.03, 2.75, 6.05], [s * 0.03, 2.75, 5.7]]; if (s > 0) B.quad(f[3], f[2], f[1], f[0], [1, 0, 0], body, K.lacquer); else B.quad(f[0], f[1], f[2], f[3], [-1, 0, 0], body, K.lacquer); }
+  B.quad([-0.045, 1.6, 4.95], [-0.03, 2.75, 5.7], [0.03, 2.75, 5.7], [0.045, 1.6, 4.95], [0, 0.54, -0.84], stripe, K.lacquer); B.quad([0.045, 1.6, 5.6], [0.03, 2.75, 6.05], [-0.03, 2.75, 6.05], [-0.045, 1.6, 5.6], [0, -0.36, 0.93], body, K.lacquer);
+  B.box(1.7, 0.045, 0.42, 0, 1.68, 4.55, body, K.lacquer); for (const s of [-0.85, 0.85]) B.box(0.04, 0.34, 0.5, s, 1.7, 4.55, stripe, K.lacquer);
+  B.rod([0.04, 2.0, 5.62], [0.2, 2.0, 5.62], 0.05, C.metal, K.metal, 6, true); B.box(0.02, 1.5, 0.12, 0.2, 2.0, 5.62, dark, K.metal);
+  // רוטור עומד: ציר, ראש, ארבעה להבים דקים שנוטים מעט מטה
+  B.cyl(0.1, 0.42, 0, 2.5, 0.1, C.metal, K.metal, 8); B.cyl(0.24, 0.12, 0, 2.7, 0.1, dark, K.metal, 10);
+  for (let i = 0; i < 4; i++) { const a = 0.4 + (i * Math.PI) / 2, c = Math.cos(a), n = Math.sin(a), P = (r, w, h) => [c * r - n * w, 2.72 - r * r * 0.006 + h, 0.1 + n * r + c * w];
+    for (const [r0, r1, k] of [[0.2, 0.9, 0.06], [0.9, 2.9, 0.13], [2.9, 4.7, 0.13], [4.7, 5.05, 0.13]]) { const col = r0 > 4 ? stripe : dark; B.quad(P(r0, k, 0.02), P(r1, k, 0.02), P(r1, -k, 0.02), P(r0, -k, 0.02), [0, 1, 0], col, K.metal); B.quad(P(r0, -k, -0.01), P(r1, -k, -0.01), P(r1, k, -0.01), P(r0, k, -0.01), [0, -1, 0], col, K.metal); } }
   B.pop();
 }
 

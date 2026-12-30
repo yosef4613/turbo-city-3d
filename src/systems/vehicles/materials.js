@@ -251,6 +251,7 @@ uniform vec4 uGap[${GAP_S + GAP_T}];
 uniform vec2 uGapN;
 uniform vec4 uArch[4];
 uniform vec4 uLook;
+uniform vec4 uRoof;
 uniform vec4 uLivB[3];
 uniform vec4 uLivC[3];
 uniform float uFlake;
@@ -300,7 +301,7 @@ float tcArch( vec4 ar, vec3 p ) {
 `;
 // תחילת main: צבע הבסיס, לכלוך, מכות ושריטות, שרוף, ומרווחי הפאנלים (כיסוי + שיפוע השפה)
 const PAINT_BASE = /* glsl */`
-	vec4 diffuseColor = vec4( mix( vPaint.rgb, diffuse, vPaint.a ), opacity );
+	vec4 diffuseColor = vec4( mix( vPaint.rgb, uRoof.w > 0.0 ? mix( diffuse, uRoof.rgb, smoothstep( uRoof.w - 0.006, uRoof.w + 0.006, vOP.y ) ) : diffuse, vPaint.a ), opacity );
 	float tcPx = max( length( fwidth( vOP ) ), 1e-5 );
 	// פסי צבע של רכבי שירות (trim.js liveryBands): מוחלקים לפי גודל הפיקסל
 	if ( uLivC[ 0 ].w >= 0.0 && vPaint.a > 0.5 ) {
@@ -536,6 +537,7 @@ export function paintMaterial(color, env, type) {
     uLook: { value: new THREE.Vector4(lk ? lk.gc || 0.18 : 0.2, lk ? lk.belt || 0.9 : 0.9, lk ? lk.H || 1.4 : 1.4, lk ? 1 : 0) },
     uLivB: { value: [0, 1, 2].map((k) => { const b = lk && lk.bands && lk.bands[k]; return b ? new THREE.Vector4(b.y0, b.y1, b.z0, b.z1) : new THREE.Vector4(); }) },
     uLivC: { value: [0, 1, 2].map((k) => { const b = lk && lk.bands && lk.bands[k]; if (!b) return new THREE.Vector4(0, 0, 0, -1); const c = new THREE.Color(b.c); return new THREE.Vector4(c.r, c.g, c.b, b.mode); }) },
+    uRoof: { value: new THREE.Vector4(0, 0, 0, 0) }, // r5-careers: גג בצבע אחר (vehicles.setStyle)
     uFlake: { value: P.f }, uFlop: { value: Math.min(0.9, P.m * 1.45) },
   };
   m.userData.U = U;
@@ -943,6 +945,12 @@ uniform float uL[8]; uniform float uBeam;
 varying vec2 vUv; varying vec3 vCol; varying float vI; varying float vFlat;
 #include <common>
 #include <logdepthbuf_pars_vertex>
+// דו־גלגלי נוטה בפנייה — הצל והאלומה נשארים על הכביש (בלי זה הם נחתכים בו ונראים כמו לוח שחור עומד)
+vec3 onRoad(vec3 p, bool bike) {
+  if (!bike) return (modelViewMatrix * vec4(p, 1.0)).xyz;
+  vec3 z = modelMatrix[2].xyz, x = normalize(vec3(z.z, 0.0, - z.x));
+  return (viewMatrix * vec4(modelMatrix[3].xyz + x * p.x + vec3(0.0, p.y, 0.0) + z * p.z, 1.0)).xyz;
+}
 void main() {
   int gi = int(aGrp + 0.5);
   float I = uL[gi];
@@ -950,7 +958,9 @@ void main() {
   if (aFlat > 2.5) {
     // צל מגע: מלבן רך מתחת לרכב (aDir.xy — חצי רוחב וחצי אורך)
     vI = 1.0;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position + vec3(aCorner.x * aDir.x, 0.0, - aCorner.y * aDir.y), 1.0);
+    vec4 mp = vec4(onRoad(position + vec3(aCorner.x * aDir.x, 0.0, - aCorner.y * aDir.y), aFlat > 3.5), 1.0);
+    if (aFlat > 3.5) mp.xyz += (viewMatrix * vec4(modelMatrix[1].x * 0.5, 0.0, modelMatrix[1].z * 0.5, 0.0)).xyz; // מתחת לגוף הנוטה, לא מתחת לגלגלים
+    gl_Position = projectionMatrix * mp;
     #include <logdepthbuf_vertex>
     return;
   }
@@ -958,7 +968,7 @@ void main() {
     vI = I * uBeam;
     vec3 side = normalize(vec3(-aDir.z, 0.0, aDir.x));
     vec3 p = position + aDir * aCorner.y + side * aCorner.x * aSize * (0.25 + 1.1 * aCorner.y);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    gl_Position = projectionMatrix * vec4(onRoad(p, aFlat > 1.1), 1.0);
     if (vI < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     #include <logdepthbuf_vertex>
     return;
@@ -986,6 +996,7 @@ void main() {
   if (vFlat > 2.5) {
     vec2 q = abs(vUv);
     float ex = 1.0 - smoothstep(0.62, 1.0, q.x), ez = 1.0 - smoothstep(0.8, 1.0, q.y);
+    if (vFlat > 3.5) ex = 1.0 - smoothstep(0.2, 1.0, q.x); // דו־גלגלי: צר, שוליים רכים
     gl_FragColor = vec4(0.0, 0.0, 0.0, 0.72 * ex * ez);
     return;
   }

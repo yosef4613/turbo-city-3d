@@ -140,7 +140,7 @@ export function createOcclusion({ H }) {
   let near = null, nNear = 0, NW = null; // NW — הקירות הקרובים ברצף: [ax, az, bx, bz, nx, nz, top] (r5-cpu: קודם גישה מפוזרת לזיכרון קר)
   const E = new Float32Array(K * NL), V = makeWedge();
   const C = new Float64Array(8); // px, py, pz, fx, fz, U, scale, פעיל
-  const at = { x: 1e9, z: 0 }, cam0 = new Float64Array(10).fill(NaN);
+  const at = { x: 1e9, z: 0 }, cam0 = new Float64Array(11).fill(NaN);
   const st = { walls: 0, near: 0, front: 0 };
   let mK = 0, mY = 0; // שוליים לבדיקה (margin): כשהתוצאה משמשת גם את הפריים הבא — עמודות לכל צד, ומטרים לגובה
 
@@ -232,20 +232,21 @@ export function createOcclusion({ H }) {
   const front = (i, px, pz) => (px - W[i * 7]) * W[i * 7 + 4] + (pz - W[i * 7 + 1]) * W[i * 7 + 5] > 0.05;
 
   // בונה את האופק לפריים; false — לא פעיל (מבט תלול / מצלמה גבוהה מכול) — הכול נראה
-  function begin(camera) {
+  // wedgeOnly (r5-fly) — מעל הגגות אף קיר לא מסתיר: רק מה שמחוץ לתמונה, בלי לעבור על הקירות
+  function begin(camera, wedgeOnly = false) {
     // המצלמה לא זזה ולא הסתובבה מאז הפריים הקודם — האופק אותו אופק
     const me = camera.matrixWorld.elements, pe = camera.projectionMatrix.elements;
-    if (cam0[0] === me[12] && cam0[1] === me[13] && cam0[2] === me[14] && cam0[3] === me[8] && cam0[4] === me[9] && cam0[5] === me[10] && cam0[6] === me[0] && cam0[7] === me[5] && cam0[8] === pe[0] && cam0[9] === pe[5]) return C[7] === 1;
-    cam0[0] = me[12]; cam0[1] = me[13]; cam0[2] = me[14]; cam0[3] = me[8]; cam0[4] = me[9]; cam0[5] = me[10]; cam0[6] = me[0]; cam0[7] = me[5]; cam0[8] = pe[0]; cam0[9] = pe[5];
+    if (cam0[0] === me[12] && cam0[1] === me[13] && cam0[2] === me[14] && cam0[3] === me[8] && cam0[4] === me[9] && cam0[5] === me[10] && cam0[6] === me[0] && cam0[7] === me[5] && cam0[8] === pe[0] && cam0[9] === pe[5] && cam0[10] === +wedgeOnly) return C[7] === 1;
+    cam0[0] = me[12]; cam0[1] = me[13]; cam0[2] = me[14]; cam0[3] = me[8]; cam0[4] = me[9]; cam0[5] = me[10]; cam0[6] = me[0]; cam0[7] = me[5]; cam0[8] = pe[0]; cam0[9] = pe[5]; cam0[10] = +wedgeOnly;
     C[7] = 0;
     if (!nW || !viewWedge(camera, V) || V.half > 1.25) return false;
     const m = camera.matrixWorld.elements, px = m[12], py = m[13], pz = m[14];
-    if ((px - at.x) * (px - at.x) + (pz - at.z) * (pz - at.z) > MOVE * MOVE) gather(px, py, pz);
+    if (!wedgeOnly && (px - at.x) * (px - at.x) + (pz - at.z) * (pz - at.z) > MOVE * MOVE) gather(px, py, pz);
     const fx = V.fx, fz = V.fz, U = Math.tan(V.half + 0.02), sc = K / (2 * U);
     C[0] = px; C[1] = py; C[2] = pz; C[3] = fx; C[4] = fz; C[5] = U; C[6] = sc;
     E.fill(-1e9);
     let nf = 0;
-    for (let q = 0; q < nNear; q++) {
+    if (!wedgeOnly) for (let q = 0; q < nNear; q++) {
       const o = q * 7;
       const dax = NW[o] - px, daz = NW[o + 1] - pz;
       if (-dax * NW[o + 4] - daz * NW[o + 5] <= 0.05) continue; // הגב — לא מצויר

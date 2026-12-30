@@ -8,6 +8,7 @@ import { createJumpWatch } from './jump.js';
 import { tow } from './jobs/tow.js'; // עבודת הגרר (jobs/tow.js)
 import { ambulance } from './jobs/ambulance.js'; // משמרת האמבולנס (jobs/ambulance.js)
 import { ground } from './jobs/ground.js'; // שירותי קרקע בשדה התעופה (jobs/ground.js)
+import { port } from './jobs/port.js'; // משמרות בנמל (jobs/port.js)
 import { DELIVERY_HANDLERS } from './jobs/delivery.js';
 import { withTaxi } from './jobs/taxi.js';
 import { storyRiders } from './jobs/riders_story.js'; // נוסעים ומטופלים שרואים (r3-companion-riders)
@@ -27,6 +28,7 @@ export { fmtTime };
 // st.req (רשות) — דרישה שמשתנה לפי השלב הפנימי (הפעולות האמיתיות: ברגל להרים, ברכב לנסוע); null — בלי דרישה
 export function requirement(s, st) {
   if (st && st.req !== undefined) return st.req;
+  if (HANDLERS[s.type] && HANDLERS[s.type].career) return s.vehicle ? { role: s.vehicle } : null; // הקריירות החדשות — רק מה ש-st.req אומר
   if (s.type === 'talk' && s.foot !== false && (s.interact || s.foot)) return { foot: true }; // פעולה ביד (הידית של המגדלור) — לא מתוך הרכב
   if (s.type === 'talk' || s.type === 'manual' || s.type === 'event' || s.type === 'money' || s.type === 'voice' || s.type === 'timer') return null;
   if (s.type === 'wait_time') return s.vehicle ? { role: s.vehicle } : null;
@@ -38,8 +40,19 @@ export function requirement(s, st) {
   if (s.type === 'collect' && s.winch) return { boat: true, role: 'boat_motor' };
   if (s.type === 'chase' && s.vehicleKind === 'boat') return { boat: true, role: 'boat_motor' };
   if (s.vehicle) return { role: s.vehicle };
+  if (s.type === 'deliver' && st && st.phase === 'drop' && st.rd && st.rd.vid) return { vehicle: true, vid: st.rd.vid, rider: true }; // הנוסע יושב ברכב הזה — לא מגיעים בלעדיו ברכב אחר
   if (s.type === 'deliver' || s.type === 'tow' || s.type === 'ambulance' || s.type === 'race' || s.type === 'chase' || s.type === 'follow' || s.type === 'stunt' || s.type === 'speed' || s.type === 'landed') return { vehicle: true };
   return null;
+}
+
+// כמה נוסעים צריכים מקום ברכב בשלב הזה (הנהג לא נספר): ride, נוסע / מטופל במשלוח, מנשה בכיסא הגלגלים (m07).
+// המנוע (engine.js gate) שולח להחליף רכב כשאין אף מושב — קודם האיש "עלה" על האופניים ונעלם
+export function riders(s, st) {
+  if (Array.isArray(s.ride) && s.ride.length) return s.ride.length;
+  if (s.type === 'wheelchair') return s.mode === 'out' ? 0 : 2;
+  if (s.cargoCar || (s.type === 'deliver' && s.prop && s.prop.from !== 'hand' && !s.prop.small)) return 'cargo'; // מטען: כל רכב עם תא מטען — לא אופניים
+  if (s.type === 'deliver' && !s.prop && (s.cargo === 'passenger' || s.cargo === 'patient')) return st && st.rd && st.rd.ids ? Math.max(1, st.rd.ids.length) : 1;
+  return 0;
 }
 
 // ---------- הגעה ----------
@@ -87,15 +100,21 @@ const TALK_R = 6.5; // talkR על השלב — מרחק אחר (יוני קור�
 const talk = {
   enter(M, s, st, E) {
     st.waitInteract = !!s.interact;
-    st.who = st.waitInteract ? null : E.stage(M, s);
+    // scene.at עם foot: הסצנה עצמה מעמידה את הדמויות במקום שנכתב — לא הולכים אל מי שחיכה במקום הקודם
+    st.who = st.waitInteract || (s.foot === true && s.scene && s.scene.at) ? null : E.stage(M, s);
     if (st.who) { st.phase = 'walk'; st.req = { foot: true }; st.autoExit = true; st.wt = 0; return; }
+    // סצנה ברגל: קודם יוסף יוצא מהרכב (לבד, כשעצר), ורק אז מתחילים
+    if (s.foot === true && E.pos().vid) { st.autoExit = st.pending = true; return; }
     if (!st.waitInteract) talk.begin(M, s, st, E);
   },
   walkTick(M, s, st, E, dt) {
     const p = E.pos(), g = E.npc(st.who);
     st.wt += dt;
+    if (g) st.home = { x: g.x, z: g.z, heading: g.heading || 0 };
+    // איננה (פונתה כשהתרחקנו, או מצב אחר): חוזרת למקום שלה כשמתקרבים, ועד אז הסמן שם. קודם השיחה התחילה באמצע הדרך, והדמות צצה מול יוסף
+    else if (st.home && D(p, st.home) > 6 && st.wt < 600) { if (D(p, st.home) < 90 && (st.back = (st.back || 0) + 1) % 30 === 1) E.stage(M, s, st.home); return; }
     const d = g ? D(p, g) : 0;
-    // הדמות נעלמה, או שהדרך אליה חסומה (עומדים קרוב הרבה זמן) — מדברים מכאן
+    // הדמות לא חזרה, או שהדרך אליה חסומה (עומדים קרוב הרבה זמן) — מדברים מכאן
     if (g && d > (s.talkR || TALK_R) && !(d < 16 && st.wt > 40)) return;
     st.phase = 'talk'; st.req = undefined;
     talk.begin(M, s, st, E);
@@ -123,7 +142,12 @@ const talk = {
   tick(M, s, st, E, dt) {
     if (st.phase === 'walk') { talk.walkTick(M, s, st, E, dt || 1 / 60); return null; }
     if (st.cineT > 0) { st.cineT -= dt || 1 / 60; if (st.cineT <= 0) { st.cineDone = true; talk.begin(M, s, st, E); } return null; }
-    if (st.pending && !E.busy(M)) talk.begin(M, s, st, E);
+    if (st.pending && !E.busy(M)) {
+      // השיחה חיכתה לסוף השורות הקודמות, והשחקן בינתיים הלך — חוזרים ל"דבר עם…" במקום לדבר מרחוק
+      const g = st.who && (E.npc(st.who) || st.home);
+      if (g && D(E.pos(), g) > 16) { st.pending = false; st.phase = 'walk'; st.req = { foot: true }; st.wt = 0; E.stepChanged(M); return null; }
+      talk.begin(M, s, st, E);
+    }
     return st.finished ? 'done' : null;
   },
   objective(M, s, st, E) {
@@ -132,7 +156,7 @@ const talk = {
   },
   target(M, s, st, E) {
     if (st.phase !== 'walk') return null;
-    const g = E.npc(st.who);
+    const g = E.npc(st.who) || st.home;
     return g ? { x: g.x, z: g.z, radius: 2, label: E.charName(st.who) } : null;
   },
 };
@@ -148,8 +172,13 @@ const deliver = {
     st.person = s.cargo === 'passenger' || s.cargo === 'patient';
     if (s.weather) E.weather(s.weather);
     if (st.tow && st.pick) {
-      const role = M.id === 'm04' ? 'radio_van' : 'broken_car';
+      const role = s.car || (M.id === 'm04' ? 'radio_van' : 'broken_car');
       st.towVid = E.spawnNpc(M, role, E.shoulder(st.pick, 2), { driver: 'none' });
+      if (s.car && st.towVid) M.vehicles[s.car] = st.towVid; // סיפור צד: הרכב הנגרר ממשיך לשלבים הבאים
+      // carAt / truckAt: מקום מדויק — הגרר לפני הרכב, והפנים אל היציאה (לא סיבוב עם רכב נגרר בסמטה)
+      const V = E.api('vehicles'), set = (vid, q) => { if (vid && q && E.pos().vid !== vid) V.teleport(vid, { x: q.x, z: q.z, heading: q.h || 0 }); };
+      set(st.towVid, s.carAt);
+      if (s.truckAt && s.vehicle && !M.vehicles[s.vehicle]) set(E.ensureRole(M, s.vehicle, st.pick), s.truckAt);
     }
     // נוסע / מטופל אמיתי: מחכה על המדרכה, נכנס לרכב, יושב בו ויוצא ביעד (jobs/riders_story.js)
     if (st.person) storyRiders.enter(M, s, st, E);
@@ -753,9 +782,18 @@ const stunt = {
     st.ramp = { ...ramp, both: !ramp.oneWay, pad: run.heading }; // pad — כיוון החצים על הכביש (markers3d)
   },
   // המהירות הנדרשת בשלב: לפי הרכב (jumpNeed), פחות הקלה של 5 קמ"ש אחרי כל ניסיון איטי (עד 20) — אף אחד לא נתקע כאן
-  need(E, s, st) { return Math.max(40, jumpNeed(E, s.minSpeed) - (st.relax || 0)); },
+  need(E, s, st) { return Math.max(st.lowNeed || 40, jumpNeed(E, s.minSpeed) - (st.relax || 0)); },
   travel(M, s, st, E) {
-    if (!st.run || D(E.pos(), st.run) < 25) return false;
+    if (!st.run) return false;
+    // מכונית קלה מחכה בנקודת התנופה (ch3_jump.js, אחרי שני ניסיונות): G מחליף אליה, והרכב הכבד חונה בצד במקומה
+    const p = E.pos(), L = st.light && p.vid !== st.light ? E.vehicle(st.light) : null;
+    if (L && p.vid) {
+      const V = E.api('vehicles'), P = E.api('player'), old = p.vid, side = { x: L.x, z: L.z, heading: L.heading };
+      P.exit(); V.teleport(old, side); V.teleport(L.id, { x: st.run.x, z: st.run.z, heading: st.run.heading }); P.enter(L.id);
+      E.notify(`מכונית קלה. גז מלא, ניטרו ב-Shift, ישר לאמצע הרמפה — צריך ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true, ms: 5000 });
+      return true;
+    }
+    if (D(p, st.run) < 25) return false;
     E.travelTo({ x: st.run.x, z: st.run.z, heading: st.run.heading });
     E.notify(`מול הרמפה. גז מלא, ניטרו ב-Shift, ישר לאמצע הרמפה — צריך ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true, ms: 5000 });
     return true;
@@ -766,7 +804,8 @@ const stunt = {
     if (r.wrong) { E.notify('עוברים על הרמפה לאורך הכביש, ישר דרך האמצע — לא מהצד. G — לנקודת התנופה מולה', { kind: 'warn', urgent: true, ms: 5000 }); return; }
     if (r.slow) {
       E.notify(`מהר יותר! צריך ${need} קמ"ש (היית ב-${Math.round(r.kmh)}) — G לנקודת התנופה, ונסה שוב`, { kind: 'warn', urgent: true });
-      if ((st.relax || 0) < 20 && r.kmh > need * 0.6) { st.relax = (st.relax || 0) + 5; E.notify(`שבתאי חישב שוב: מספיק ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true }); }
+      st.slowN = (st.slowN || 0) + 1;
+      if ((st.relax || 0) < 20 && r.kmh > need * 0.6 && need > (st.lowNeed || 40)) { st.relax = (st.relax || 0) + 5; E.notify(`שבתאי חישב שוב: מספיק ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true }); }
       return;
     }
     const fast = r.kmh >= need;
@@ -934,6 +973,6 @@ const enter = {
   target: () => null,
 };
 
-const BASE = withChapters({ drive_to: withCompanion(drive_to), talk: withHandoff(talk), deliver: withTaxi(withRealDeliver(deliver)), inspect, install, race, chase, follow, collect: withRealCollect(collect), stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance, ground, ...KIT_HANDLERS, scene });
+const BASE = withChapters({ drive_to: withCompanion(drive_to), talk: withHandoff(talk), deliver: withTaxi(withRealDeliver(deliver)), inspect, install, race, chase, follow, collect: withRealCollect(collect), stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance, ground, port, ...KIT_HANDLERS, scene });
 export const HANDLERS = Object.fromEntries(Object.entries(BASE).map(([k, h]) => [k, withStage(h)])); // הבמות של פרקים 5–6 — מבחוץ
 export const STORY_TYPES = ['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time', 'inspect', 'install', 'scene', ...KIT_TYPES, ...Object.keys(CHAPTER_HANDLERS)];

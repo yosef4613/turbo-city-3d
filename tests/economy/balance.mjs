@@ -61,13 +61,15 @@ const extraPerSideMin = (extraSide * 0.7) / totalSideMin;
 const U = cfg.upgrades.parts;
 const upgradeItems = [];
 for (const part of cfg.upgrades.order) for (const L of U[part].levels) upgradeItems.push({ key: `${part}${L.level}`, kind: 'upgrade', part, level: L.level, price: L.price, unlock: L.unlock, chapter: L.chapter || 1, name: `${U[part].name} ${L.level} — ${L.name}` });
-const bizItems = ASSETS.map((b) => ({ key: 'biz:' + b.id, kind: 'business', id: b.id, price: priceOf(cfg, b), chapter: b.chapter, unlock: 'garage', income: b.income, name: b.name }));
+const bizItems = ASSETS.filter((a) => !a.needs).map((b) => ({ key: 'biz:' + b.id, kind: 'business', id: b.id, price: priceOf(cfg, b), chapter: b.chapter, unlock: 'garage', income: b.income, name: b.name }));
 const carItems = cfg.vehicles.list.filter((v) => v.price > 0).map((v) => ({ key: 'car:' + v.id, kind: 'vehicle', id: v.id, price: v.price, chapter: v.chapter, unlock: 'garage', name: v.name }));
 const FULL = process.argv.includes('--full');
 const growth = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/garage/growth.json'), 'utf8')).stages;
 const growthItems = !FULL ? [] : growth.filter((g) => g.id > 1).map((g) => ({ key: 'growth:' + g.id, kind: 'growth', g, price: g.price, chapter: 1, unlock: 'garage', name: `מוסך שלב ${g.id} — ${g.name}` }));
 const homeItems = !FULL ? [] : ['ext', 'int'].flatMap((k) => HOME.map((price, i) => ({ key: `home:${k}${i + 1}`, kind: 'home', price, chapter: 1, unlock: 'garage', name: `בית ${k === 'ext' ? 'חוץ' : 'פנים'} ${i + 1}` })).slice(1));
-const byKey = new Map([...upgradeItems, ...bizItems, ...carItems, ...growthItems, ...homeItems].map((x) => [x.key, x]));
+// כלי הטיס של "טורבו אוויר" (data/air/air.json) — רק ב---full
+const airItems = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/air/air.json'), 'utf8')).models.map((m) => ({ key: 'air:' + m.id, kind: 'vehicle', id: m.id, price: m.price, chapter: m.chapter, unlock: 'garage', name: m.title }));
+const byKey = new Map([...airItems, ...upgradeItems, ...bizItems, ...carItems, ...growthItems, ...homeItems].map((x) => [x.key, x]));
 
 // המסלול הטיפוסי — סדר הקניות של שחקן שמשקיע (שדרוגים ראשונים, עסקים קטנים, מכונית־על, השאר)
 const PATH = [
@@ -82,6 +84,7 @@ if (FULL) PATH.splice(0, PATH.length,
   'home:ext2', 'car:sport', 'biz:table', 'biz:market', 'biz:books', 'growth:3', 'engine3', 'biz:fuel', 'home:int2', 'nitro2', 'biz:hotel', 'growth:4',
   'grip3', 'brakes3', 'car:wedge', 'biz:mall', 'nitro3', 'home:ext3', 'growth:5', 'home:int3', 'car:comet', 'home:ext4', 'home:int4', 'home:ext5', 'home:int5', 'home:ext6', 'home:int6', 'home:ext7', 'home:int7', 'home:ext8', 'home:int8');
 if (FULL) PATH.push(...ASSETS.map((a) => 'biz:' + a.id).filter((k) => !PATH.includes(k))); // וכל 50 הנכסים
+if (FULL) for (const [k, before] of [['shachaf', 'home:ext4'], ['ruach', 'home:ext5'], ['dror', 'home:ext6'], ['ayit', 'home:ext7'], ['keter', 'home:ext8'], ['barak', null]]) { const i = before ? PATH.indexOf(before) : PATH.length; PATH.splice(i, 0, 'air:' + k); }
 
 // --- הסימולציה ---
 const S = { t: 0, money: cfg.startMoney, chapter: 1, unlocked: new Set(), up: { engine: 0, brakes: 0, grip: 0, nitro: 0 }, owned: new Set(), income: 0, xp: 0, stage: 1, jobsDone: 0, earned: { missions: 0, jobs: 0, side: 0, business: 0, garage: 0 }, spent: 0 };
@@ -205,7 +208,7 @@ if (FULL) {
   const M = (k) => (bought[k] != null ? bought[k] : '—');
   console.log(`\nכל המשחק (${storyEnd} דק׳ סיפור): רכב שני ${M('car:scooter')} · עסק ראשון ${M('biz:icecream')} · מוסך 2/3/4/5: ${[2, 3, 4, 5].map((n) => M('growth:' + n)).join('/')} · בית חוץ 2–8: ${[2, 3, 4, 5, 6, 7, 8].map((n) => M('home:ext' + n)).join('/')} · פנים 8: ${M('home:int8')} · הכנסה בסוף לדקה: ${Math.round(S.income * COLLECT_EFF)} עסקים + ${growth[S.stage - 1].income} מוסך`);
   const T = Object.entries(bought).sort((a, b) => a[1] - b[1]); let gap = [0, '', '']; for (let i = 1; i < T.length; i++) if (T[i][1] - T[i - 1][1] > gap[0]) gap = [T[i][1] - T[i - 1][1], byKey.get(T[i - 1][0]).name, byKey.get(T[i][0]).name];
-  console.log(`כל הנכסים נקנו: ${ASSETS.every((a) => bought['biz:' + a.id] != null) ? Math.max(...ASSETS.map((a) => bought['biz:' + a.id])) + ' דק׳' : 'לא'}`);
+  console.log(`כל הנכסים נקנו: ${ASSETS.every((a) => a.needs || bought['biz:' + a.id] != null) ? Math.max(...ASSETS.filter((a) => !a.needs).map((a) => bought['biz:' + a.id])) + ' דק׳' : 'לא'}`);
   console.log(`ההמתנה הארוכה ביותר בין קניות: ${gap[0]} דק׳ (${gap[1]} ← ${gap[2]})`);
   process.exit(0);
 }

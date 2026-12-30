@@ -15,6 +15,7 @@ import { buildCabin } from './mesh_cabin.js';
 import { truckSigns, liveryBands, carTrim, truckBack, truckBackLod, lodTrim, doorLayout, glassZones, frontDoor } from './trim.js';
 import { buildMoto } from './mesh_moto.js';
 import { buildTractor } from './mesh_tractor.js';
+import { heavyCab, cabGaps } from './trim_trucks.js';
 
 export { buildWheel, LG, LIGHT_COLORS, surf, roundRectShape, frontDoor };
 
@@ -263,7 +264,8 @@ function buildLevel(info, level) {
   if (info.kind === 'truck') {
     // קבינה בלבד בלופט; התיבה/המשטח בנפרד (trim.js)
     const cabL = dm.hood + dm.ws + dm.roof + 0.1;
-    const cd = { ...dm, L: cabL, trunk: 0.05, rw: 0.02, tail: dm.H - 0.1, wb: 50 };
+    const cH = dm.cabH || dm.H; // קבינה נמוכה מהרכב: מעליה גג גבוה / מסיט רוח (trim_trucks.js)
+    const cd = { ...dm, H: cH, L: cabL, trunk: 0.05, rw: 0.02, tail: cH - 0.1, wb: 50 };
     const cds = { ...ds, zr: Math.min(0.08, 0.15 / cabL), pr: 6 };
     const full = makeShape(dm, ds, info.kind);
     const Sc = makeShape(cd, cds, info.kind);
@@ -271,7 +273,8 @@ function buildLevel(info, level) {
     const offZ = (cabL - dm.L) / 2;
     const sub = builders(Math.max(1, level));
     const g0 = glows.length;
-    skin(Sc, cab, sub, level);
+    skin(Sc, cab, sub, level, dm.cabWin ? [dm.cabWin] : undefined);
+    if (ds.cab) heavyCab(Sc, cab, sub, glows, surf(Sc), level);
     if (level === 0) { carTrim(Sc, cab, sub, glows, surf(Sc), 0); buildCabin(Sc, cab, sub); } else lodTrim(Sc, cab, sub, glows, level);
     for (const k of Object.keys(sub)) sub[k].translate(0, 0, offZ);
     for (let i = g0; i < glows.length; i++) glows[i].p[2] += offZ;
@@ -292,7 +295,8 @@ function buildLevel(info, level) {
   const r = dm.wd / 2;
   const wx = dm.W / 2 - info.tw / 2 - 0.02 + (ds.pt || 0.3) * 0.02;
   const wheels = [];
-  for (const [z, front] of [[info.zF, true], [info.zR, false]]) for (const sx of [-1, 1]) wheels.push({ x: sx * wx, y: r, z, r, front, left: sx < 0 });
+  const hb = (info.tandem || 0) / 2; // סרן אחורי כפול (משאית מכולות)
+  for (const [z, front] of hb ? [[info.zF, true], [info.zR - hb, false], [info.zR + hb, false]] : [[info.zF, true], [info.zR, false]]) for (const sx of [-1, 1]) wheels.push({ x: sx * wx, y: r, z, r, front, left: sx < 0 });
   if (level === 0 && info.kind === 'car') calipers(B.detail, { ...info, xw: wx }, ds.rim || 'alloy');
   S.field = null; // רק לבנייה: הפונקציות שלו מחזיקות את כל מאגרי הבנייה (~1.3 מ"ב לדגם), ו-S נשאר במטמון
   const out = {
@@ -316,7 +320,7 @@ function lookData(S, info, door) {
   const d = door ? (door[0] + door[1]) / 2 + 0.1 : info.kind === 'car' ? dm.hood + dm.ws * 0.6 + 0.5 : 1.0;
   const big = info.kind !== 'car' || info.h > 2.2;
   const seat = [-info.w * 0.22, big ? Math.max(0.6, dm.gc + 0.75) : dm.gc + 0.1, d - L / 2];
-  const lay = info.kind === 'truck' ? { gapsSide: [], gapsTop: [] } : doorLayout(S, info);
+  const lay = info.kind === 'truck' ? { gapsSide: info.ds.cab ? cabGaps(info) : [], gapsTop: [] } : doorLayout(S, info);
   return { seat, gapsSide: lay.gapsSide, gapsTop: lay.gapsTop, arches: [[S.dA - L / 2, S.ra], [S.dB - L / 2, S.ra]], L, W: info.w, H: info.h, belt: dm.belt, gc: dm.gc, bands: liveryBands(S, info) };
 }
 
@@ -375,14 +379,14 @@ export function buildGlow(glows, info) {
     }
   }
   if (info && info.kind !== 'boat') {
-    const L = info.len, W = info.w;
+    const L = info.len, W = info.w, bike = info.form === 'bike'; // bike — הצל והאלומה לא נוטים איתו (materials.js · onRoad)
     // צל מגע (ראשון — מתחת לאלומות): הרכב "יושב" על הכביש גם ב-low ובצל
-    for (const [cx, cy] of quad) { P.push(0, 0.03, 0); CR.push(cx, cy); G.push(0); SZ.push(1); CL.push(0, 0, 0); FL.push(3); DR.push(W * (info.form === 'bike' ? 0.42 : 0.62), L * 0.545, 0); }
+    for (const [cx, cy] of quad) { P.push(0, 0.03, 0); CR.push(cx, cy); G.push(0); SZ.push(1); CL.push(0, 0, 0); FL.push(bike ? 4 : 3); DR.push(W * (info.form === 'bike' ? 0.42 : 0.62), L * 0.545, 0); }
     col.set('#fff0d8');
     const len = info.kind === 'car' ? 16 : 18;
     for (const sx of [-0.28, 0.28]) {
       for (const [cx, cy] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) {
-        P.push(sx * W, 0.03, -L / 2 - 0.3); CR.push(cx, cy); G.push(LG.head); SZ.push(W * 0.55); CL.push(col.r, col.g, col.b); FL.push(1); DR.push(sx * 1.5, 0, -len);
+        P.push(sx * W, 0.03, -L / 2 - 0.3); CR.push(cx, cy); G.push(LG.head); SZ.push(W * 0.55); CL.push(col.r, col.g, col.b); FL.push(bike ? 1.25 : 1); DR.push(sx * 1.5, 0, -len);
       }
     }
   }
