@@ -74,7 +74,7 @@ export default function create(K) {
       K.refresh();
     };
     if (D.reason) { U.toast(D.reason + (D.reason === 'אין מספיק כסף' ? ' — חסרים ' + fmtMoney(D.price - money()) : ''), { kind: 'warn', icon: 'lock' }); return; }
-    if (D.confirm) twice('buy:' + b.id + ':' + what, 'לחץ שוב כדי לאשר: ' + (D.n > 1 ? D.n + ' סניפים' : 'סניף אחד') + ' ב-' + fmtMoney(D.price), go); else go();
+    if (D.confirm) twice('buy:' + b.id + ':' + what, 'לחץ שוב כדי לאשר: ' + (D.n > 1 ? D.n + ' סניפים' : 'סניף אחד') + ' ב-' + fmtMoney(D.price) + '. יישארו לך ' + fmtMoney(money() - D.price), go); else go();
   }
   const openBranches = (b) => { disarm(); K.openApp('bizbranches', { id: b.id, title: 'הסניפים של ' + b.name }); };
   /** שתי הבחירות: הסניף הקרוב, וכל הרשת (או מה שנשאר ממנה) */
@@ -83,16 +83,16 @@ export default function create(K) {
     if (!near) return [];
     const offer = (what, icon, title, sub, D) => {
       const on = armed === 'buy:' + b.id + ':' + what;
-      return h('button', { class: 'bz-offer tc-interactive' + (D.reason ? ' off' : '') + (on ? ' armed' : ''), data: { nav: '1', id: 'buy_' + (what === 'all' ? 'all' : 'one'), offer: what === 'all' ? 'all' : 'one' }, on: { click: () => buyBranch(b, what, D) } },
+      return h('button', { class: 'bz-offer tc-interactive' + (what === 'all' ? '' : ' bz-buy') + (D.reason ? ' off' : '') + (on ? ' armed' : ''), data: { nav: '1', id: 'buy_' + (what === 'all' ? 'all' : 'one'), offer: what === 'all' ? 'all' : 'one' }, on: { click: () => buyBranch(b, what, D) } },
         iconEl(icon, 30, D.reason ? tok['tc-mut'] : tok['tc-gold']),
         h('span', { class: 'bz-tx' }, h('b', { text: title }), h('small', { text: sub }), h('small', { class: 'bz-gain' }, 'עוד ', mny(D.add), ' לשעה · חוזר תוך ', num(D.back), ' דק׳')),
-        h('span', { class: 'bz-offer-p' }, D.price < D.sum ? h('s', {}, mny(D.sum)) : null, h('b', {}, mny(D.price)), h('small', { text: on ? 'בטוח? שוב' : D.reason && D.reason.startsWith('נפתח') ? D.reason : D.reason ? 'חסר כסף' : 'לקנות' })));
+        h('span', { class: 'bz-offer-p' }, D.price < D.sum ? h('s', {}, mny(D.sum)) : null, h('b', {}, mny(D.price)), h('small', { text: on ? 'בטוח? יישארו ' + fmtMoney(money() - D.price) : D.reason && D.reason.startsWith('נפתח') ? D.reason : D.reason ? 'חסר כסף' : 'לקנות' })));
     };
     const one = U.api('economy', 'branchDeal', b.id, near.bid), all = U.api('economy', 'branchDeal', b.id, 'all');
     return [h('div', { class: 'bz-offers' }, offer(near.bid, 'pin', 'הסניף הקרוב', placeOf(near).street + ' · ' + far(near.d), one),
-      all.n > 1 ? offer('all', 'shop', b.have ? 'כל מה שנשאר — ' + all.n + ' סניפים' : 'כל הרשת — ' + all.n + ' סניפים', '10% הנחה, ועם כל הרשת עוד 10% הכנסה', all) : null)];
+      all.n > 1 ? offer('all', 'shop', b.have ? 'כל מה שנשאר — ' + all.n + ' סניפים' : 'כל הרשת — ' + all.n + ' סניפים', '10% הנחה על הכול ביחד', all) : null)];
   }
-  const share = (b) => h('div', { class: 'ph-card bz-share' }, h('div', { class: 'bz-box-h' }, h('b', {}, b.full ? 'כל הרשת שלך' : ['יש לך ', num(b.have), ' מתוך ', num(b.total), ' סניפים']), b.full ? h('small', { text: 'עוד 10% הכנסה' }) : null),
+  const share = (b) => h('div', { class: 'ph-card bz-share' }, h('div', { class: 'bz-box-h' }, h('b', {}, b.full ? 'בעל הרשת — כל ' + b.total + ' הסניפים שלך' : ['יש לך ', num(b.have), ' מתוך ', num(b.total), ' סניפים']), b.full ? h('small', { text: 'קופה אחת לכולם' }) : null),
     h('div', { class: 'meter' }, h('i', { style: { width: Math.round((b.have / b.total) * 100) + '%' } })));
   let show = 'sale'; // הלשונית ברשימת הסניפים: 'sale' / 'own'
   function branchView(v) {

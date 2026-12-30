@@ -1,7 +1,7 @@
 // הנכסים שקונים: 33 עסקים, 8 דירות, 4 קומות משרדים ו-4 חברות (assets.js) — קנייה ומכירה, קופה, רמות ועובד.
 // קונים מכל מקום: בעסק עצמו, בכל סניף שלו, בבנק המפרץ או ישר מהטלפון (בקשת הבעלים, 30.12). מהמשחק הקודם (074v_econ.js): econTill / econCollect — קופה עם תקרה; econSell — 75%.
-// כל עסק הוא רשת: הסניפים הם הדלתות של אותו מותג בעיר (city.inside) והחנות שבקניון. קונים סניף אחד או את כל מה שנשאר (10% הנחה), ומי שיש לו הכול מקבל
-// עוד 10% הכנסה. קופה, רמה ועובד — אחד לכל העסק, והמחיר והתוספת לפי מספר הסניפים. s.br — הבניינים שלך; 'mall' — הסניף שבקניון (בקשת הבעלים, 30.12).
+// כל עסק הוא רשת: הסניפים הם הדלתות של אותו מותג בעיר (city.inside) והחנות שבקניון. קונים סניף אחד או את כל מה שנשאר (10% הנחה).
+// קופה, רמה ועובד — אחד לכל העסק, והמחיר והתוספת לפי מספר הסניפים. s.br — הבניינים שלך; 'mall' — הסניף שבקניון (בקשת הבעלים, 30.12).
 // הכול לפי שעות משחק (שעה = דקה אמיתית). כל קנייה — הנכס, שדרוג או עובד — מחזירה את עצמה ב-60, 75 או 90 דקות (econ.json · businesses.payback).
 import { ASSETS } from './assets.js';
 import { priceOf, incomeOf, upgradeOf, candidatesOf, tillAfter, branchValue, branchPrice, chainIncome, chainPrice } from './model.js';
@@ -72,13 +72,13 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
   }
 
   const unit = (a) => incomeOf(cfg, a, biz[a.id]);                         // סניף אחד
-  const income = (a) => chainIncome(cfg, a, biz[a.id], Math.max(1, have(a)), total(a)); // כל מה ששלך (ולפני הקנייה — סניף אחד)
+  const income = (a) => chainIncome(cfg, a, biz[a.id], Math.max(1, have(a))); // כל מה ששלך (ולפני הקנייה — סניף אחד)
   /** מה קונים ובכמה. what: מזהה של סניף, או 'all' — כל מה שנשאר. {ids, n, price, add (₪ לשעה), back (דקות), full, confirm} */
   function deal(a, what) {
     const s = biz[a.id], left = missing(a), all = what === 'all', L = all ? left : left.filter((q) => q.bid === what);
     if (!L.length) return null;
     const T = total(a), n = L.length, sum = branchPrice(cfg, a, s) * n, price = all && T > 1 ? chainPrice(cfg, a, s, n) : sum;
-    const add = chainIncome(cfg, a, s, have(a) + n, T) - (have(a) ? chainIncome(cfg, a, s, have(a), T) : 0);
+    const add = chainIncome(cfg, a, s, have(a) + n) - (have(a) ? chainIncome(cfg, a, s, have(a)) : 0);
     return { ids: L.map((q) => q.bid), n, price, sum, add, back: Math.round(price / Math.max(1, add)), full: T > 1 && have(a) + n >= T, confirm: n > 1 || price >= C.chain.confirm };
   }
   const capOf = (a) => income(a) * C.tillHours;
@@ -245,7 +245,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
       const a = by.get(id), s = biz[id];
       if (!a || !s.owned || s.lv >= C.levels) return null;
       const u = upgradeOf(cfg, a, s.lv + 1), n = have(a);
-      u.price *= n; u.add = chainIncome(cfg, a, { ...s, lv: s.lv + 1 }, n, total(a)) - income(a);
+      u.price *= n; u.add = chainIncome(cfg, a, { ...s, lv: s.lv + 1 }, n) - income(a);
       return { ...u, reason: money() < u.price ? 'אין מספיק כסף' : null };
     },
     upgradeBusiness(id) {
@@ -258,7 +258,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
     },
     // --- עובד: אחד לכל עסק, מתוך שלושה מועמדים קבועים; הגיוס והתוספת — לפי מספר הסניפים ---
     /** [{id, name, trait, desc, add (₪ לשעה אחרי השכר), fee}] */
-    candidates: (id) => (by.has(id) && by.get(id).group === 'biz' ? candidatesOf(cfg, by.get(id)).map((c) => { const a = by.get(id), n = Math.max(1, have(a)); return { ...c, fee: c.fee * n, add: chainIncome(cfg, a, { ...biz[id], w: c.id }, n, total(a)) - chainIncome(cfg, a, { ...biz[id], w: null }, n, total(a)) }; }) : []),
+    candidates: (id) => (by.has(id) && by.get(id).group === 'biz' ? candidatesOf(cfg, by.get(id)).map((c) => { const a = by.get(id), n = Math.max(1, have(a)); return { ...c, fee: c.fee * n, add: chainIncome(cfg, a, { ...biz[id], w: c.id }, n) - chainIncome(cfg, a, { ...biz[id], w: null }, n) }; }) : []),
     worker: (id) => (biz[id] && biz[id].w ? api.candidates(id).find((c) => c.id === biz[id].w) || null : null),
     hire(id, wid) {
       const c = api.candidates(id).find((x) => x.id === wid);
