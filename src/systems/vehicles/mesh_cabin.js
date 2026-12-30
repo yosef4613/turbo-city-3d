@@ -760,7 +760,7 @@ function lining(K, opt) {
       const xh = inX(a + 0.1, y + 0.08) - 0.008;
       quad(B, [s * xh, y + 0.07, z(a + 0.03)], [s * xh, y + 0.07, z(a + 0.16)], [s * xh, y + 0.095, z(a + 0.16)], [s * xh, y + 0.095, z(a + 0.03)], M(pal.spoke, 0.5, 0.35), [-s, 0, 0]);
     });
-    if (doors) doorCards(K, s, arm, ds);
+    if (doors && !info.ds.cab) doorCards(K, s, arm, ds); // תורן: הדלת גבוהה מהעין, ומספיקה משענת היד
     K.cut.push([n0, B.n]);
   }
   // רצפה, רצפת הרגליים המשופעת ומחיצת המנוע — רצועה אחת

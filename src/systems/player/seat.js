@@ -34,7 +34,7 @@ export function seatGeometry(V, vid) {
   }
   // הדלת האמיתית של הדגם (vehicles.doorAt): הציר, הקצה והידית. עומדים מאחורי הקצה — שם היא לא עוברת כשהיא נפתחת
   const D = typeof V.doorAt === 'function' ? V.doorAt(vid, 'left') : null;
-  if (D) return { spec, big, seat, eye, real: true, door: { x: -(halfW + 0.42), z: D.z1 + 0.16 }, hinge: { x: -D.x, z: D.z }, handle: { x: -D.hx, y: D.hy, z: D.hz }, doorLen: D.z1 - D.z, doorMax: D.max, halfW, len: spec.len, h: spec.h, w: spec.w };
+  if (D) return { spec, big, seat, eye, real: true, door: { x: -(halfW + 0.48), z: D.z1 + 0.16 }, hinge: { x: -D.x, z: D.z }, handle: { x: -D.hx, y: D.hy, z: D.hz }, doorLen: D.z1 - D.z, doorMax: D.max, halfW, len: spec.len, h: spec.h, w: spec.w };
   return {
     spec, big,
     seat, eye,
@@ -84,7 +84,7 @@ export function handleAt(g, a) {
 // כוריאוגרפיה. heading מקומי: 0 = קדימה (כמו הרכב), π/2 = פונה אל הרכב (‎+X), ‎-π/2 = החוצה.
 export const ENTER = { reach: 0.3, open: 0.86, sit: 1.55, close: 2.12, unlock: 1.55 };
 export const HURRY = 1.9; // פי כמה מהר כשיש כוכבים או שעון
-export const EXIT = { open: 0.38, out: 0.98, done: 1.55, unlock: 0.13 };
+export const EXIT = { open: 0.38, out: 0.94, done: 1.42, unlock: 0.13 };
 export const exitDoor = (t, away = false) => smooth(0.02, EXIT.open, t) * (1 - (away ? smooth(0.5, 0.86, t) : smooth(EXIT.out + 0.12, EXIT.done - 0.04, t))); // away — יוסף כבר הלך: נטרקת מאחוריו
 
 // כניסה: t מאז שהדמות הגיעה לדלת
