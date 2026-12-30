@@ -8,6 +8,8 @@ const BAY_D = D.bayDoor; // הדלת הצדדית, אל סככת המסירה
 export default ({ building, H, env, ctx }) => {
   if (!building(D.id)) return null;
   const y = floorY(H), d = doorAt(), a = toWorld(D.hall.x0, BAY_D), b = toWorld(D.hall.x0 - 1, BAY_D), nx = b[0] - a[0], nz = b[1] - a[1], shop = createShop(ctx);
+  // הגדר, העמודים והרכבים שלמכירה עוצרים רכב נוסע
+  ctx.on('core:ready', () => { try { const V = ctx.api('vehicles'); for (const q of (env.dealer && env.dealer.STATICS) || []) V.addStatic(q.pts, q.h, q.id, q.base); } catch (e) { ctx.warn('סוכנות הרכב — התנגשות: ' + (e && e.message)); } });
   return {
     id: 'dealer', name: D.name, logo: brandLogo(env, D.brand), x: d.wx, z: d.wz, y, sub: 'נכנסים…', row: ['אולם תצוגה', 'נסיעת מבחן', 'מסירה'], icon: '◆', bg: 'radial-gradient(ellipse at 50% 40%,#1c5d92 0%,#07355f 50%,#0a1a29 100%)',
     hello: 'ברוכים הבאים לסוכנות הרכב! ליד כל רכב F, ואצל זלמן כל הקטלוג. הקפה עלינו.', shop, tick: shop.step, variant: () => String(ctx.clock ? ctx.clock.day % 4 : 1),

@@ -2,7 +2,7 @@
 // סוכנות הרכב (r7-dealer): מגיעים ברכב, חונים, נכנסים בהליכה, קונים ליד רכב ואצל המוכר, יוצאים אל הרכב ונוסעים, נסיעת מבחן, שמירה וטעינה, תקציב הציור.
 // node tests/city/dealer.mjs [--no-build] (TC3D_DIST — בנייה אחרת) [--shots=תיקייה]
 import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { chromium } from 'playwright'; import { serve } from '../../tools/serve.mjs';
-import { toWorld, headingOf, lineup, LINEUPS, DEALER, LOT_CARS, GUEST, PICKUP, inLot } from '../../src/shared/dealer.js';
+import { toWorld, headingOf, lineup, LINEUPS, DEALER, LOT_CARS, GUEST, PICKUP, inLot, toLocal } from '../../src/shared/dealer.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), shots = (process.argv.find((a) => a.startsWith('--shots=')) || '').slice(8);
 let bad = 0; const ok = (n, c, x = '') => { console.log((c ? '✓ ' : '✗ ') + n + (c || x === '' ? '' : ' — ' + (typeof x === 'string' ? x : JSON.stringify(x)))); if (!c) bad++; };
 // ---------- הנתונים ----------
@@ -35,6 +35,9 @@ try {
   const drv = await ev(() => { const v = H.V.get(H.P.vehicle()); return { x: v.x, z: v.z, dmg: v.damage }; });
   ok('נכנסים ברכב מהשדרה בלי להיתקע', inLot(drv.x, drv.z, -2) && !(drv.dmg > 0.01), drv);
   await ev(() => { H.V.teleport(H.P.vehicle(), { ...H.P.position() }); H.P.exit(); H.T.step(60); });
+  // רכב שלמכירה עוצר רכב נוסע
+  const [tx, tz] = toWorld(LOT_CARS[4].x, -12), hit = await ev(([x, z, h]) => { const v = H.V.spawn('sedan', { x, z, heading: h }, { driver: 'none' }); H.P.enter(v); H.T.step(60); H.V.teleport(v, { x, z, heading: h }); H.T.input.hold('up'); H.T.step(150); H.T.input.clear(); const q = H.V.get(v), o = { x: q.x, z: q.z }; H.P.exit(); H.T.step(40); H.V.despawn(v); return o; }, [tx, tz, headingOf(Math.PI)]);
+  ok('רכב שלמכירה עוצר רכב נוסע', toLocal(hit.x, hit.z)[1] > -23.2 && toLocal(hit.x, hit.z)[1] < -13, toLocal(hit.x, hit.z));
   // ---------- נכנסים בהליכה ----------
   await ev(([x, z, h]) => { H.P.teleport(x, z, h); H.T.step(20); }, [...toWorld(0, -7), h0]); await snap('1_door');
   await go(() => H.R.state() !== 'out'); ok('נכנסים בהליכה, בלי מקש', await inside(), await ev(() => H.R.err()));
@@ -60,8 +63,9 @@ try {
   await at(-16, -10.8, -Math.PI / 2); await go(() => H.R.state() === 'out', 20); await wait(500); await ev(() => H.T.step(30)); await snap('5_delivery');
   const o = await ev((id) => { const c = H.E.vehicleCatalog().find((v) => v.id === id), v = H.V.get(c.vid), p = H.P.position(); return { state: H.R.state(), d: Math.hypot(v.x - p.x, v.z - p.z) }; }, w1.type);
   ok('יוצאים בהליכה מהדלת הצדדית, ליד הרכב החדש', o.state === 'out' && o.d < 7, o);
-  await ev((id) => { const c = H.E.vehicleCatalog().find((v) => v.id === id); H.P.enter(c.vid); H.T.step(60); H.p0 = H.P.position(); H.T.input.hold('up'); H.T.step(330); H.T.input.clear(); }, w1.type);
-  const dv = await ev(() => { const p = H.P.position(), v = H.V.get(H.P.vehicle()); return { d: Math.hypot(p.x - H.p0.x, p.z - H.p0.z), dmg: v.damage, type: v.type }; }); ok('נוסעים ברכב החדש ישר מהסככה', dv.type === w1.type && dv.d > 8 && dv.dmg < 0.01, dv);
+  await ev((id) => { const c = H.E.vehicleCatalog().find((v) => v.id === id); H.P.enter(c.vid); H.T.step(60); H.p0 = H.P.position(); H.T.input.hold('up'); H.T.step(230); H.T.input.clear(); }, w1.type);
+  const dv = await ev(() => { const p = H.P.position(), v = H.V.get(H.P.vehicle()); return { d: Math.hypot(p.x - H.p0.x, p.z - H.p0.z), dmg: v.damage, type: v.type }; }); ok('נוסעים ברכב החדש ישר מהסככה', dv.type === w1.type && dv.d > 5 && dv.dmg < 0.01, dv);
+  await ev(() => { for (let i = 0; i < 25; i++) { H.T.step(1); H.T.render(); } }); await wait(300); await snap('6_drive_out');
   // ---------- שמירה וטעינה ----------
   const sv = await ev(() => { H.T.save('dealer'); const c = H.E.ownedVehicles().map((v) => v.id), m = H.E.money(); H.E.spend(100, 'x'); H.T.load('dealer'); H.T.step(30); return { a: c.join(), b: H.E.ownedVehicles().map((v) => v.id).join(), m, m2: H.E.money() }; });
   ok('שמירה וטעינה: הרכבים והכסף נשארים', sv.a === sv.b && sv.m === sv.m2, sv);

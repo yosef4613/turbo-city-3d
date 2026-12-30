@@ -34,11 +34,10 @@ const PI = Math.PI;
 // במגרש: [x, d, yaw, דגם בקטלוג, צבע]. עומדים בשורות, החזית אל השדרה. הדגמים — אלה שכבר נבנים לרחובות (street/parked_data.js), בלי דגם נוסף בזיכרון
 const ROW1 = -26, ROW2 = -18.6, STEP = 3.15;
 const row = (d, x0, list) => list.map(([type, color], i) => ({ x: x0 + i * STEP, d, yaw: PI, type, color }));
-/** השורות: משני צידי הכניסה */
+/** השורות: משני צידי הכניסה. מול סככת המסירה רק השורה שליד השדרה — שיהיה איפה לצאת עם הרכב החדש */
 export const LOT_ROWS = [
   row(ROW1, -26.2, [['suv', '#F1F1EE'], ['minivan', '#2F7FD1'], ['crossover', '#C8312B']]),
   row(ROW1, -5.2, [['sedan', '#AEB4BA'], ['hatch', '#F5B700'], ['polo', '#2F7FD1'], ['micro', '#C8312B'], ['polo', '#F1F1EE'], ['ev', '#2F7FD1'], ['crossover', '#AEB4BA'], ['jeep', '#1F8A70'], ['sport', '#C8312B'], ['pickup', '#6E1F2B']]),
-  row(ROW2, -26.2, [['luxury', '#4A4F55'], ['sedan', '#C8312B'], ['hatch', '#2AA6B8']]),
   row(ROW2, 11.6, [['workpickup', '#F1F1EE'], ['crossover', '#1F8A70'], ['ev', '#F1F1EE'], ['minivan', '#AEB4BA'], ['suv', '#15181C']]),
 ];
 export const LOT_CARS = LOT_ROWS.flat();

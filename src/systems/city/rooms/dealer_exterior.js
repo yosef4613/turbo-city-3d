@@ -25,8 +25,11 @@ const pylonDraw = (logo) => (g, w, h) => {
   g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff7e6'; g.font = `800 ${h * 0.12}px ${FONT}`; g.fillText('רכבים חדשים', w / 2, h * 0.74); g.font = `600 ${h * 0.085}px ${FONT}`; g.fillStyle = '#ffd89a'; g.fillText('נסיעת מבחן · קפה עלינו', w / 2, h * 0.89);
 };
 
+/** מה שעוצר רכב (vehicles.addStatic): מצולעים מדויקים. הבניינים עצמם כבר ברשימה של vehicles. נרשם ב-dealer.place.js */
+export const STATICS = [];
 export function buildDealer(world, T) {
-  const { env, board, wall, bump, mass, pane, upQ, at3, group } = T, gh = env.H, [cx, cz] = toWorld(0, 0), Y = floorY(gh);
+  STATICS.length = 0;
+  const { env: env0, board, wall, bump, mass, pane, upQ, at3, group } = T, env = { ...env0, addCollider(b, ring) { env0.addCollider(b, ring); if (typeof b.id !== 'number') STATICS.push({ id: b.id + ':' + STATICS.length, h: b.h, base: b.y0, pts: ring || [[b.minX, b.minZ], [b.maxX, b.minZ], [b.maxX, b.maxZ], [b.minX, b.maxZ]] }); } }, gh = env.H, [cx, cz] = toWorld(0, 0), Y = floorY(gh);
   const F = { g: env.geo(cx, cz, 'walls'), y0: Y, L: D.hall.x1 - D.hall.x0, P: (s, o) => toWorld(-s, -o) }; { const a = F.P(0, 0), b = F.P(1, 0); F.ang = Math.atan2(b[1] - a[1], b[0] - a[0]); }
   const g = F.g, gr = env.geo(cx, cz, 'ground'), mk = env.geo(cx, cz, 'marks'), L = F.L / 2, top = Y + D.hall.h, logo = brandLogo(env, D.brand);
   const p3 = (s, o, y) => at3(F.P(s, o), y), on = (s, o, k) => { const p = F.P(s, o); return [p[0], gh(p[0], p[1]) + k, p[1]]; };
@@ -111,7 +114,7 @@ export function buildDealer(world, T) {
   { const o = 22.3, A = [mast(-26.2, o), mast(-9.4, o), mast(ds - dh - 1.4, o)], B2 = [mast(ds + dh + 0.6, o), mast(26.8, o)]; str(A[0], A[1]); str(A[1], A[2]); str(B2[0], B2[1]); str(A[0], mast(-26.2, 12.8)); str(B2[1], mast(26.8, 12.8)); }
 
   // ---------- הרכבים ----------
-  const cars = env.showCars = env.showCars || [], put = (x, d, yaw, type, hex, y, o) => { const p = toWorld(x, d); cars.push({ type, hex, x: p[0], z: p[1], y: y ?? gh(p[0], p[1]) + 0.1, h: headingOf(yaw), ...o }); };
+  const cars = env0.showCars = env0.showCars || [], put = (x, d, yaw, type, hex, y, o) => { const p = toWorld(x, d); cars.push({ type, hex, x: p[0], z: p[1], y: y ?? gh(p[0], p[1]) + 0.1, h: headingOf(yaw), ...o }); };
   for (const q of LOT_CARS) { const p = toWorld(q.x, q.d); put(q.x, q.d, q.yaw, q.type, q.color, undefined, { lot: true });
     const R = [[-0.95, -2.35], [0.95, -2.35], [0.95, 2.35], [-0.95, 2.35]].map(([a, b]) => toWorld(q.x + a, q.d + b)), y = gh(p[0], p[1]); env.addCollider({ ...bounds(R), h: 1.5, id: 'dealer:car', y0: y - 0.3, y1: y + 1.45, exact: true }, R); }
   for (let n0 = 0; n0 < LINEUPS; n0++) for (const s of lineup(n0)) if (s.zone === 'window' || s.zone === 'hero') put(s.at[0], -s.at[1], s.at[2], s.type, s.color, Y + (s.zone === 'hero' ? 0.27 : 0.02), { day: n0 });
