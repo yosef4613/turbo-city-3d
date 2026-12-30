@@ -10,7 +10,8 @@ const N = 8, NEAR = 330, FAR = 390, V_ROAD = 12.5;
 /** היעדים. door — נכנסים בדלת אחת של המחסן ויוצאים מהשנייה; yard — רחבה עם מלגזת מכולות */
 export const DESTS = [
   { id: 'logi_w', name: 'המרכז הלוגיסטי מערב', kind: 'door', d1: 1738, d2: 1708, face: 3332, road: 3345 },
-  { id: 'mall', name: 'רחבת הפריקה של הקניון', kind: 'yard', x: 2276, z: 1147, ux: 0.998, uz: -0.058, in: 27, out: 33, road: -14.6 },
+  // קודם מול הקניון — שם נבנתה רחבת הכניסה (שער, עמודים וערוגות). כאן מגרש מרוצף ופנוי ליד רחוב המדע; הנתיב עובר בין העץ לפנסים
+  { id: 'mada', name: 'מגרש הפריקה ברחוב המדע', kind: 'yard', x: 1779.1, z: 1293, ux: 0.059, uz: 0.998, in: 25, out: 20, road: -12.2 },
   { id: 'logi_e', name: 'המרכז הלוגיסטי מזרח', kind: 'door', d1: 2008, d2: 1978, face: 3332, road: 3345 },
 ];
 const INSIDE = 13; // כמה נכנסים לתוך המחסן
@@ -73,6 +74,9 @@ export function createRoad(E, sim, opts) {
           const pa = poseOn(a), pb = poseOn(b);
           const Rd = makeRoute([[pa.x, pa.z], [...L(-D.in + 8, D.road + 1.2), 8], [...L(-D.in + 19, 0), 8], L(0, 0), [...L(D.out - 14, 0), 8], [...L(D.out - 3, D.road + 1.2), 8], [pb.x, pb.z]], 8);
           leg = { kind: 'dest', D, R: Rd, inn: a, out: b, h, sStop: nearS(Rd, D.x, D.z), hide0: 1e9, hide1: -1, wait: 0, st: { t: -1, box: null, pile: [] }, sMerge: nearS(Rd, ...L(D.out - 9, D.road * 0.45), Rd.L * 0.5, Rd.L) };
+          // בלי מכוניות חונות ליד השפה במקום שבו נכנסים ויוצאים
+          const C = ctx.api('city'), pts = []; for (const [u0, u1] of [[-D.in + 3, -D.in + 19], [D.out - 16, D.out + 2]]) for (let u = u0; u <= u1; u += 3) { const [x, z] = L(u, D.road + 3.4); pts.push({ x, z }); }
+          try { if (C.parkedClear) C.parkedClear(pts, 2.2); } catch { /* */ }
         }
       }
       yield;
