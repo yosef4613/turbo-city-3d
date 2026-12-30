@@ -829,7 +829,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   yield; try { wakes = createWakes(group); } catch (e) { ctx.warn('השובל לא נבנה: ' + e.message); }
 
   // ---------- הנמל (systems/port): פנקס המכולות, הגוררים, מנופי החצר, משאיות הכביש והרכבת ----------
-  let port = null, fleetN = 11, fleetT = 0; // fleetN 11 — הצעד הראשון מחשב מיד איזו אונייה ברציף
+  let port = null, fleetN = 23, fleetT = 0; // fleetN 23 (הקצב הנמוך ביותר פחות 1) — הצעד הראשון מחשב מיד איזו אונייה ברציף
   const portFail = (e) => { ctx.warn('הנמל: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); port = null; };
   yield; try { port = createPort(E, group, trains2 ? trains2.freight : null); } catch (e) { portFail(e); }
 
