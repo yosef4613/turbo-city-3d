@@ -78,6 +78,8 @@ export function createCam(E, o = {}) {
     track(f, sec = 0) { fn = f; a = b = null; t = 0; T = sec; const s = cur(); if (s) put(s); },
     tick(dt) { if (!on) return; t += dt; if ((beat += dt) > 5) { beat = 0; mark(E); } if (fn || b) { const s = cur(); if (s) put(s); } },
     on: () => on,
+    // רגע שבו השחקן בוחר או לוחץ: ההוראה, המקשים וההודעות חוזרים למסך, והמצלמה נשארת (hud(false) — חזרה לסצנה)
+    hud(v) { v = !!v; if (!!o.hud === v) return; o.hud = v; if (on) { cine(!v); if (v) hideBrief(E); } },
     end() { if (!on) return; on = false; if (!o.hud) cine(false); mark(E, held); a = b = fn = null; try { player(E).cameraCut(null); } catch { /* */ } },
   };
 }
@@ -86,6 +88,9 @@ export function sideShot(f, from, o = {}) {
   const dx = from.x - f.x, dz = from.z - f.z, L = Math.hypot(dx, dz) || 1, d = o.dist || 1.9, s = o.side || 1;
   return { x: f.x + (dx / L) * d * 0.6 - (dz / L) * d * s, y: f.y + (o.up ?? 0.6), z: f.z + (dz / L) * d * 0.6 + (dx / L) * d * s, lx: f.x, ly: f.y, lz: f.z, fov: o.fov || 44 };
 }
+
+// הוראת "היכנס ל…" כשעוד יושבים ברכב ליד הדלת: ברכב לא נכנסים, אז קודם אומרים לצאת
+export const walkIn = (E, text) => (E.pos().vid ? 'צא מהרכב (E) · ' : '') + text;
 
 // ---------- רצף רגעים ----------
 // beats: [{ start(), cam(cam), lines:[…], kind, min: שניות לפחות, tick(dt, t), until: () => bool, max, end() }]
@@ -169,6 +174,9 @@ export function showMeter(name, info) {
     METERS.set(name, el);
   }
   const k = Math.round(clamp(info.k) * 100), key = info.label + '|' + k + '|' + (info.hint || '') + '|' + (info.color || '');
+  // רמז בן שתי שורות מתחת למטרה — הפס יורד מתחתיו ולא מכסה אותו (נבדק פעם בחצי שנייה)
+  const now = performance.now();
+  if (!(now - el.at < 500)) { el.at = now; const o = document.querySelector('.tcui .objective'), r = o && o.getBoundingClientRect(), top = Math.round(Math.max(96, r && r.height ? r.bottom + 8 : 0)); if (top !== el.top) { el.top = top; el.root.style.top = top + 'px'; } }
   if (key === el.key) return; // בלי נגיעה ב-DOM כשלא השתנה כלום
   el.key = key;
   el.b.textContent = info.label;

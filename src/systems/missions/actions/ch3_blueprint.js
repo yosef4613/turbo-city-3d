@@ -326,6 +326,7 @@ function putItem(M, s, st, E) {
   st.put = { i: st.n, t: 0, from: { x: STAND.x + 0.15, y: SET.gy + 1.08, z: STAND.z - 0.5 } };
   act(M, s, E, 'place', ITEMS[st.n].id);
   st.cam = st.cam || createCam(E);
+  st.cam.hud(true); // F על כל רמז: ההוראה חייבת להיות על המסך
   st.cam.go(st.n ? null : tableShot(), tableShot(), 0.6);
   const N = REAL.npcOf(E);
   if (N) N.lookAt(SHAB, TB.x + ITEMS[st.n].x, SET.top, TB.z + ITEMS[st.n].z);
@@ -341,6 +342,7 @@ function decodeSeq(M, s, st, E) {
   const N = () => REAL.npcOf(E);
   lock(st, E);
   st.cam = st.cam || createCam(E);
+  st.cam.hud(false);
   st.seq = createSeq(E, M, [
     {
       name: 'clues', min: 3, lines: linesOf(s, 'm15.02'),
@@ -390,6 +392,7 @@ function mapStart(M, s, st, E, k = 0) {
   unroll(1);
   paint((g, W, H) => drawPort(g, W, H, st.m));
   st.cam = st.cam || createCam(E);
+  st.cam.hud(true); // A/D ו-F: ההוראה והתשובה "לא" על המסך, לא מוסתרות מאחורי הפסים השחורים
   st.cam.go(null, overShot(0.82), 1.0);
   M.dirty = true;
 }
@@ -434,6 +437,7 @@ function lineSeq(M, s, st, E) {
   unroll(1);
   SET.paper.mesh.position.x = 0;
   st.cam = st.cam || createCam(E);
+  st.cam.hud(false);
   st.seq = createSeq(E, M, [{
     name: 'line', min: 7.5, lines: linesOf(s, 'm15.06'),
     start: () => { talkers(E, SHAB); draw(0); },
@@ -489,7 +493,7 @@ export const HANDLERS = {
       if (st.phase === 'put') {
         if (!st.put) {
           // בין רמז לרמז יוסף ליד השולחן והמצלמה מולו. 12 שניות בלי F — מניח לבד
-          if (st.n > 0 && !st.locked && near(E)) { lock(st, E); st.cam = st.cam || createCam(E); st.cam.go(tableShot(), tableShot(), 0.1); }
+          if (st.n > 0 && !st.locked && near(E)) { lock(st, E); st.cam = st.cam || createCam(E); st.cam.hud(true); st.cam.go(tableShot(), tableShot(), 0.1); }
           if (st.n > 0 && st.locked) { st.cam.tick(dt); if ((st.wait = (st.wait || 0) + dt) > 12) putItem(M, s, st, E); }
           return null;
         }

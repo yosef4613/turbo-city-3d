@@ -6,7 +6,7 @@
 //     לשלושה מקומות במפת העיר, ובסוף ספר המבקרים.
 // כאן גם עזרי הציור (boxSet / quadSet / paintCanvas / drawCity) — ch3_blueprint.js משתמש בהם.
 import * as THREE from 'three';
-import { stage, npcPath, createCam, createSeq, linesOf, lockPlayer, keyDown, sfx, cine, D, smooth, headingOf, REAL } from './ch34_kit.js';
+import { stage, npcPath, createCam, createSeq, linesOf, lockPlayer, keyDown, sfx, cine, D, smooth, headingOf, walkIn, REAL } from './ch34_kit.js';
 import { LOOKS, addFx, removeFx } from '../jobs/fx.js';
 import { readTime } from '../comms.js';
 import { drawEagleStamp } from './props.js';
@@ -174,7 +174,8 @@ function drawMatch(g, E, W, H, m) {
   });
   if (m.k < 3) {
     g.fillStyle = '#2a1c08'; g.beginPath(); g.roundRect(16, H - 80, W - 32, 64, 10); g.fill();
-    text(g, 'A / D — עוברים בין המקומות  ·  F — זה המקום!  ·  או לחיצה עם העכבר', W / 2, H - 47, 33, '#ffe9bd', { weight: 800, max: W - 60 });
+    if (m.wrong) { g.fillStyle = '#a3261c'; g.beginPath(); g.roundRect(16, H - 80, W - 32, 64, 10); g.fill(); }
+    text(g, m.wrong || 'A / D — עוברים בין המקומות  ·  F — זה המקום!  ·  או לחיצה עם העכבר', W / 2, H - 47, 33, '#ffe9bd', { weight: 800, max: W - 60 });
   }
 }
 
@@ -719,12 +720,15 @@ function matchPick(M, s, st, E) {
   if (m.k >= 3) return false;
   if (E.lockMark) E.lockMark(); // חידה ארוכה: השומר של השחקן לא ישחרר באמצע
   if (p.id !== ANSWER[m.k]) {
-    E.notify(p.wrong || 'קרוב, אבל לא זה. תקרא שוב את המשפט.', { ms: 3200, urgent: true });
+    // הודעה רגילה מוסתרת בזמן שהמפה פתוחה, ומופיעה רק אחרי שהחידה נגמרה — כותבים על המפה
+    m.wrong = p.wrong || 'קרוב, אבל לא זה. תקרא שוב את המשפט.'; m.wrongT = 4.5;
+    if (!st.inside) E.notify(m.wrong, { ms: 3200, urgent: true });
     if (m.h) m.h.miss++;
     m.shake = 0.5; sfx(E, 'click', 0.9);
+    matchPaint(st, E);
     return true;
   }
-  m.k++; sfx(E, 'click', 0.6);
+  m.k++; m.wrong = ''; sfx(E, 'click', 0.6);
   act(M, s, E, 'mark', 'map');
   if (m.k >= 3) m.done = 0;
   m.h = newHelp();
@@ -735,6 +739,7 @@ function matchPick(M, s, st, E) {
 function tickMatch(M, s, st, E, dt) {
   const m = st.m;
   if (st.cam && !st.inside) st.cam.tick(dt);
+  if (m.wrong && (m.wrongT -= dt) <= 0) { m.wrong = ''; matchPaint(st, E); }
   for (const [k, d] of [['left', 1], ['right', -1]]) {
     const on = keyDown(E, k);
     if (on && !m.held[k] && m.k < 3) { m.sel = (m.sel + d + PLACES.length) % PLACES.length; matchPaint(st, E); sfx(E, 'click', 0.25); }
@@ -883,7 +888,7 @@ function roomEvent(M, s, st, E, id) {
 const searchObj = (g, hinted) => (g.told || (g.maps_card && hinted) ? 'קח את היומן: חדר המדפים, מדף "מתכונים" (שורה 2)'
   : g.maps_card ? 'היומן נכרך עם ספר של טבח — חפש במדף שמתאים לטבח'
     : g.ships_empty ? 'היומן הועבר — בדוק בחדר המפות, בשולחן האור' : 'חפש את יומן "הנשר" במדף "ספינות" (שורה 4)');
-const roomObj = (st) => (!st.got.enter ? 'היכנס לארכיון, בדלת הראשית' : !st.got.logbook_found && !st.got.logbook_read ? searchObj(st.got, st.hinted) : !st.got.logbook_read ? 'קרא את היומן בשולחן עם המנורה' : !st.got.visitors_book ? 'בדוק מי חתם בספר המבקרים' : 'יומן "הנשר"');
+const roomObj = (st) => (!st.got.enter ? 'היכנס לארכיון, בדלת הראשית' : !st.got.logbook_found && !st.got.logbook_read ? searchObj(st.got, st.hinted) : !st.got.logbook_read ? 'קרא את היומן בשולחן עם המנורה' : !st.matched ? 'הקשב למה שכתוב ביומן' : !st.got.visitors_book ? 'בדוק מי חתם בספר המבקרים' : 'יומן "הנשר"');
 
 // (r8-clear) התחנה הבאה בתוך המבנה, לחץ של המנוע (guide.js · R.goal). "מתכונים" הוא הפתרון: מסומן רק אחרי שמישהו אמר, או אחרי הרמז
 const NEXT_AT = [['shelf_ships', 'מדף "ספינות"'], ['map_table', 'שולחן האור'], ['shelf_recipes', 'מדף "מתכונים"'], ['read', 'שולחן הקריאה'], ['guest_book', 'ספר המבקרים']];
@@ -1091,7 +1096,7 @@ export const HANDLERS = {
       if (!st.inside || st.phase === 'mini_match') return '';
       if (!insideRoom(E)) return 'הדלת הראשית מתחת לשלט "ארכיון העירייה". הולכים אליה ברגל ונכנסים, בלי מקש';
       const g = st.got;
-      if (g.logbook_read) return st.matched ? 'ספר המבקרים פתוח על הדלפק באולם. עמוד מולו ולחץ F' : '';
+      if (g.logbook_read) return st.matched ? 'ספר המבקרים פתוח על הדלפק באולם. עמוד מולו ולחץ F' : 'מיד נפתחת מפה: לכל משפט ביומן מתאים מקום אחד בעיר';
       if (g.logbook_found) return 'סחוב את היומן אל השולחן עם המנורה הירוקה, ולחץ F';
       if (g.told || (g.maps_card && st.hinted)) return 'היומן במדף "מתכונים", בחדר המדפים. עמוד מולו ולחץ F';
       if (g.maps_card) return 'לפי הכרטיס היומן נכרך עם ספר של טבח. לא יודע? שאל את הארכיונאי (F)';
@@ -1099,7 +1104,7 @@ export const HANDLERS = {
     },
     objective(M, s, st, E) {
       if (st.phase === 'mini_match') return st.m.k < 3 ? 'איזה מקום מתאים למשפט? A/D — בחירה · F — זה המקום' : 'שלושה מקומות!';
-      if (st.inside) return st.got.enter && !st.finished && strayed(E) ? 'חזור לארכיון' : roomObj(st);
+      if (st.inside) return st.got.enter && !st.finished && strayed(E) ? walkIn(E, 'חזור לארכיון') : !st.got.enter ? walkIn(E, roomObj(st)) : roomObj(st);
       if (st.phase === 'mini_search') {
         const c = st.introT == null ? nearCab(st, E) : null;
         if (c) return `F — פתח את המגירה: ${c.label}`;

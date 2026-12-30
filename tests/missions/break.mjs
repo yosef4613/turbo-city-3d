@@ -5,6 +5,57 @@ import path from 'node:path';
 import { openB, ROOT } from './breaker/lib.mjs';
 const argv = process.argv.slice(2), opt = (k) => (argv.find((a) => a.startsWith(`--${k}=`)) || '').slice(k.length + 3);
 const CASES = {
+  // (r8-walk-b) m18: נוסעים עד הדלת של מחסן 228 ויורדים. ההוראה אומרת לצאת, הרכב מתגלגל מהפתח, ונכנסים בהליכה
+  door_car: async (h) => h.ev(async () => {
+    const { M, P, V, T } = B, out = (B.rows = []), RM = T.api('city').rooms();
+    await B.clean(); const vid = B.car('minivan'); await B.begin('m18', 1); const v = P.vehicle() || vid, d = RM.door('port');
+    V.teleport(v, { x: d.wx + d.nx * 2.3, z: d.wz + d.nz * 2.3, heading: Math.atan2(-d.nx, d.nz) }); if (!P.vehicle()) P.enter(v, true); await B.run(1.5, 10);
+    out.push(['ברכב מול הדלת: ההוראה אומרת לצאת', /צא מהרכב/.test(M.active().objective), M.active().objective]);
+    const q0 = V.get(v); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } P.teleport(d.wx + d.nx * 6 + d.nz * 2.5, d.wz + d.nz * 6 - d.nx * 2.5, 0); await B.run(4, 10);
+    const q = V.get(v); out.push(['הרכב התגלגל מהפתח', Math.hypot(q.x - d.wx, q.z - d.wz) > 4, `${Math.hypot(q0.x - d.wx, q0.z - d.wz).toFixed(1)} → ${Math.hypot(q.x - d.wx, q.z - d.wz).toFixed(1)} מ'`]);
+    const w = V.spawn('minivan', { x: d.wx + d.nx * 9 + d.nz * 9, z: d.wz + d.nz * 9 - d.nx * 9, heading: 0 }, { driver: 'none' }), a = V.get(w); await B.run(3, 10);
+    out.push(['רכב שחונה בצד לא זז', Math.hypot(V.get(w).x - a.x, V.get(w).z - a.z) < 0.3]);
+    return out;
+  }),
+  // (r8-walk-b) סרטון הבנייה של הסניף אחרי ערב: השעון ממשיך למחר, ולא חוזר אחורה באותו יום — גם כשמדלגים
+  film_day: async (h) => h.ev(async () => {
+    const { M, T } = B, out = (B.rows = []), C = T.api('core');
+    for (const [id, skip] of [['g3', false], ['g4', true]]) {
+      await B.clean(); C.setTime(18.6); const a = C.time(); await B.begin(id, 0); await B.run(3, 15); if (skip) B.tap('action');
+      await B.waitFor(() => (M.active() || {}).stepId === id + '.s2', 40); const b = C.time();
+      out.push([id + (skip ? ' בדילוג' : ' עד הסוף') + ': אחרי הסרטון זה מחר', b.day === a.day + 1, `יום ${a.day} ${a.label} → יום ${b.day} ${b.label}`]);
+    }
+    return out;
+  }),
+  // (r8-walk-b) m15: כשהשחקן צריך ללחוץ (F על כל רמז, A/D במפה) ההוראה על המסך, ולא מוסתרת בפסים שחורים
+  table_hud: async (h) => h.ev(async () => {
+    const { M, P, T } = B, out = (B.rows = []), film = () => document.querySelector('.tcui').dataset.hud === 'cine', seen = () => { T.render(); const e = document.querySelector('.objective'), c = e && getComputedStyle(e), r = e && e.getBoundingClientRect(); return !film() && !!r && r.width > 0 && c.visibility !== 'hidden' && +c.opacity > 0.3; };
+    await B.clean(); await B.begin('m15', 1); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } const t = M.active().target; P.teleport(t.x, t.z, 0); await B.run(1, 5);
+    B.tap('action'); await B.run(2, 12); out.push(['אחרי הרמז הראשון ההוראה לשני על המסך', /^F/.test(M.active().objective) && seen(), M.active().objective]);
+    B.tap('action'); await B.run(2, 12); B.tap('action'); await B.run(2, 12); out.push(['ההסבר של שבתאי — סצנה', M.active().phase === 'seq' && film(), M.active().phase]);
+    await B.waitFor(() => M.active().phase === 'mini_map', 40); await B.run(1, 20); out.push(['במפת הנמל ההוראה A/D ו-F על המסך', seen(), M.active().objective]);
+    return out;
+  }),
+  // (r8-walk-b) m14: G לנקודת התנופה עם רכב מושבת — הוא מגיע לשם מתוקן, ולא עומד ומעשן מול "גז מלא"
+  wreck_run: async (h) => h.ev(async () => {
+    const { M, P, V, T } = B, out = (B.rows = []);
+    await B.clean(); B.car('minivan'); await B.begin('m14', 1); await B.run(4, 5);
+    let v = P.vehicle(); if (!v) v = B.car('minivan');
+    const t = M.active().target; V.teleport(v, { x: t.x + 230, z: t.z + 40, heading: 0 }); await B.run(1, 5); V._testPose(v, { damage: 1 }); T.step(20);
+    out.push(['הרכב מושבת', (V.get(v).damage || 0) >= 0.99, V.get(v).damage]);
+    B.tap('mission'); await B.run(1, 5); const q = V.get(P.vehicle());
+    out.push(['אחרי G הרכב תקין', !!q && (q.damage || 0) < 0.3, q && q.damage], ['והוא בנקודת התנופה', !!q && Math.hypot(q.x - t.x, q.z - t.z) < 160, q && Math.round(q.x)]);
+    return out;
+  }),
+  // (r8-walk-b) m12: מגיעים אל המזח מהחוף דרך המים — השלב לא "מגיע" מתחת למזח, וההוראה אומרת לעלות
+  pier_wet: async (h) => h.ev(async () => {
+    const { M, P, T } = B, out = (B.rows = []);
+    await B.clean(); await B.begin('m12', 6); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } await B.run(0.5, 5); P.teleport(929.4, 1188.6, 0); await B.run(0.5, 5);
+    const p = P.position(), a = M.active();
+    out.push(['יוסף במים, מתחת לשפת המזח', p.y < 0.8, p.y], ['ההוראה: לעלות למזח', /במים/.test(a.objective), a.objective], ['והמזח מסומן', !!a.target && Math.abs(a.target.z - 1185) < 3, a.target && a.target.label]);
+    P.teleport(927, 1185, 0); await B.run(0.5, 5); out.push(['על המזח: מחפשים את העמוד', M.active().phase === 'mini_posts' && !/במים/.test(M.active().objective), M.active().objective]);
+    return out;
+  }),
   // טעינה באמצע משימה כשמשימה אחרת כבר מחכה (הבית, h1): ממשיכה המשימה של השמירה, ולא האחרת. ראשון בכוונה: h1 עוד לא "גמורה"
   wake_first: async (h) => h.ev(async () => {
     const { M, T } = B, out = (B.rows = []); await B.clean(); M._doneForTest(['m01', 'm02', 'm03', 'm04', 'm05']); M.start('m06', { force: true, from: 2 }); T.step(30);

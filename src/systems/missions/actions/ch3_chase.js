@@ -783,7 +783,7 @@ const car_clue = {
     return true;
   },
   target(M, s, st) { return st.phase === 'walk' && st.door && !st.near ? { x: st.door.x, z: st.door.z, radius: 1.6, label: 'הרכב האפור' } : null; },
-  objective(M, s, st) { return st.phase !== 'walk' ? 'כרטיס ופתק' : st.near ? 'F — בדוק את המושב' : 'צא מהרכב וגש לדלת הפתוחה'; },
+  objective(M, s, st) { return st.phase !== 'walk' ? 'כרטיס ופתק' : st.near ? 'F — בדוק את המושב' : 'גש אל הדלת הפתוחה של הרכב האפור'; },
   exit(M, s, st, E) {
     if (st.seq) st.seq.stop();
     if (st.phase === 'look') lockPlayer(E, false);
