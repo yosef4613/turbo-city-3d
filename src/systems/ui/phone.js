@@ -75,9 +75,6 @@ export function createPhone(U) {
   const tiles = new Map();
   function tile(a) { const k = a.id + '@' + (window.devicePixelRatio || 1); let e = tiles.get(k); if (!e) tiles.set(k, (e = tileEl(a, 47))); return e; }
 
-  // אריחי מסך הבית מצוירים פעם אחת (צל, מעבר ואייקון בקנבס לכל אחד), והאלמנט עובר מציור לציור של המסך
-  const tiles = new Map();
-  function tile(a) { const k = a.id + '@' + (window.devicePixelRatio || 1); let e = tiles.get(k); if (!e) tiles.set(k, (e = tileEl(a, 54))); return e; }
 
   // ===== ניתוב =====
   function show(view, { push = true } = {}) {
