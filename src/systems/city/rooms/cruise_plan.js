@@ -1,0 +1,24 @@
+// אוניית הנוסעים "כוכב הים" מבפנים (r7-cruise) — המידות המשותפות: הקומות, הלובי, ומקום הדלת בדופן. בלי three.
+// הצירים הם של האונייה עצמה: ‎-z = החרטום, ‎+x = ימין (ברציף: אל הרציף), ראשית במרכז האונייה, ו-y=0 ברצפת הלובי.
+export const Y0 = 4.47;                                         // רצפת הלובי מעל המים (ראש הכבש, city/cruisequay.js)
+export const FL = { lobby: 0, prom: 4.2, cabins: 8.8, bridge: 17.9, sun: 21.1 }; // הרצפה של כל קומה
+export const HX = 11.4;                                         // חצי הרוחב מבפנים
+export const DOOR = { x: HX, z: 23.9 };                         // הדלת בדופן הימנית
+export const AT = { x: 0, z: 23.9, r: 6.4 };                    // החלל הגבוה של הלובי
+export const ARC = { x: AT.x, z: AT.z, r0: 4.1, r1: 6.1, land: 0.18 };
+const D = Math.PI / 180;
+export const STAIRS = [{ ...ARC, a0: 52 * D, a1: -62 * D }, { ...ARC, a0: 128 * D, a1: 242 * D }]; // מתחילות מול הדלת, מקיפות, ונפגשות מעל דלפק הקבלה
+export const LAND = 2.3;                                        // חצי הרוחב של המשטח שבו שני הגרמים נפגשים
+/** האם הנקודה באוויר מעל הלובי (קומת הטיילת) */
+export const holeAt = (x, z) => { const dx = x - AT.x, dz = z - AT.z; return dx * dx + dz * dz < AT.r * AT.r && !(dx < -3.4 && Math.abs(dz) < LAND); };
+
+// ---------- מלבני החדרים [x0, z0, x1, z1] ----------
+export const ROOM = {
+  shop: [1.4, 3.4, HX, 12.9], kids: [-HX, 3.4, -1.4, 12.9],                                  // קומת הלובי
+  dining: [-HX, 34.9, HX, 50], library: [-HX, -2, HX, 12.9], shul: [-HX, -14, -1, -2], stairhall: [-1, -14, HX, -2], // הטיילת
+  cabhall: [-1, -14, HX, -2], corridor: [3.4, -2, 5.2, 22], cabin: [5.2, 1, HX, 5], cabin2: [5.2, 9, HX, 13], suite: [-HX, 3, -1.4, 11.5], suiteent: [-1.4, 3, 3.4, 7], suitebath: [-1.4, 7, 3.4, 11.5], balcony: [-13.4, 3, -HX, 11.5], // התאים
+  bridge: [-13, -33, 13, -27], bhall: [-4.5, -27, 4.5, -19], bow: [-11, -76, 11, -33],       // גשר הפיקוד, והחרטום שרואים מחלונותיו
+  house: [-4.5, -26.5, 4.5, -17], sun: [-HX, -17, HX, 31],                                   // הסיפון העליון
+};
+export const STAIR2 = { r: [6.5, -11, 8.5, -3], dir: 'n', rise: FL.cabins - FL.prom }; // מהטיילת לתאים
+export const STAIR3 = { r: [2.5, -26, 4.1, -20.2], dir: 's', rise: FL.sun - FL.bridge }; // מהגשר לסיפון העליון

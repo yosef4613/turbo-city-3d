@@ -3,7 +3,8 @@
 // גשר המגדלים, וכל חצי שנייה בודקת: אף אונייה לא נוגעת באחרת, ביבשה, ברציפים, בשובר הגלים או במגדלי הגשר; הגדולות עוברות
 // בפתח רק כשהכנפיים למעלה; רציף העגורנים ריק עד ~3 דקות; שתי אוניות המכולות מתחלפות; שלוש הדרומיות עוגנות בתור; אוניית הנוסעים נצמדת לרציף שלה
 // (city/cruisequay.js), עוגנת ~5 דקות ויוצאת, ולא נוגעת בפגושים; אף אחת לא נתקעת.
-// שימוש: node tests/port/fleet.mjs [--hours 2] [--v]
+// ‎--tour — השחקן על אוניית הנוסעים בכל יציאה: היא עושה סיבוב מול העיר וחוזרת (r7-cruise), וההגה מוסט ימינה ושמאלה כל הדרך.
+// שימוש: node tests/port/fleet.mjs [--hours 2] [--tour] [--v]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +17,7 @@ import { CRUISE_QUAY as CQ } from '../../src/systems/port/routes.js';
 import { shipSize } from '../../src/systems/port/sizes.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const argv = process.argv, hours = argv.includes('--hours') ? +argv[argv.indexOf('--hours') + 1] : 2, V = argv.includes('--v');
+const argv = process.argv, hours = argv.includes('--hours') ? +argv[argv.indexOf('--hours') + 1] : 2, V = argv.includes('--v'), TOUR = argv.includes('--tour');
 const world = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/world/world.json')));
 extendWorld(world); addPalm(world);
 let fails = 0;
@@ -49,8 +50,10 @@ const st = new Map(F.ships.map((s) => [s, { docks: 0, still: 0, maxStill: 0, ph:
 const arrivals = [];
 let emptyT = 0, emptyMax = 0, southT = 0, anchored = 0, was = null, low = 9, n = 0, minBig = 1e9;
 let act = {}, unsafe = 0;
+const cz = F.ships.find((s) => s.kind === 'cruise'), TR = { t: 0, list: [], off: 0 };
 while (T < hours * 3600) {
   T += DT; F.update(DT); bridge(DT); n++;
+  if (TOUR) { const k = cz.phases[cz.ph]; if (k.kind === 'dock') { cz.tour = true; if (TR.t) { TR.list.push(Math.round(TR.t)); TR.t = 0; } } else if (k.tour) { TR.t += DT; cz.rud = Math.sin(T / 23) > 0 ? 1 : -1; TR.off = Math.max(TR.off, Math.abs(cz.off)); } }
   if (n % 10) continue;
   const vis = F.ships.filter((s) => s.phases[s.ph].kind !== 'away');
   for (const s of vis) {
@@ -89,7 +92,8 @@ ok(cr.length >= hours * 6 && cr.every((x, i) => !i || x !== cr[i - 1]), 'שתי 
 ok(F.ships.filter((s) => s.role === 'south').every((s) => st.get(s).docks >= (hours >= 2 ? 1 : 0)), 'המכלית, הצובר וספינת הרכבים עוגנות ברציף הדרומי בתור', nm.filter((x) => !/נשר|כנף/.test(x)).join(', ') + ` · תפוס ${((southT / N) * 100).toFixed(0)}%`);
 ok(anchored / N > 0.6, 'רואים אונייה עוגנת בחוץ רוב הזמן', ((anchored / N) * 100).toFixed(0) + '%');
 ok(B.longest < 240, 'פתיחה של הגשר — פחות מ-4 דקות', B.longest.toFixed(0) + ' שנ\'');
-ok(CR.in >= Math.floor(hours * 2) && CR.out >= CR.in && CR.far > 1500, 'אוניית הנוסעים מגיעה לרציף שלה ויוצאת לים', `${CR.in} הגעות, ${CR.out} יציאות, עד ${CR.far.toFixed(0)} מ'`);
+if (TOUR) ok(TR.list.length >= hours * 4 && Math.max(...TR.list) < 420 && CR.far < 900 && TR.off > 25, 'ההפלגה הקצרה: יוצאת, מסתובבת וחוזרת לרציף, בכל פעם', `${TR.list.length} פעמים, ${Math.min(...TR.list)}–${Math.max(...TR.list)} שנ', עד ${CR.far.toFixed(0)} מ', סטייה בהגה ${TR.off.toFixed(0)} מ'`);
+else ok(CR.in >= Math.floor(hours * 2) && CR.out >= CR.in && CR.far > 1500, 'אוניית הנוסעים מגיעה לרציף שלה ויוצאת לים', `${CR.in} הגעות, ${CR.out} יציאות, עד ${CR.far.toFixed(0)} מ'`);
 ok(CR.gap[0] > CQ.fend && CR.gap[1] < CQ.fend + 0.8 && CR.head < 0.01 && CR.off < 0, 'ברציף היא צמודה לפגושים ומקבילה לקיר, לכל אורכו', `מרווח מהקיר ${CR.gap.map((v) => v.toFixed(2)).join('–')} מ'`);
 ok(CR.stay[0] >= 298 && CR.stay[1] <= 570, 'עוגנת כ-5 דקות (ולכל היותר ממתינה שהסיור יפנה את המים)', CR.stay.join('–') + ' שנ\'');
 const stuck = F.ships.filter((s) => st.get(s).maxStill > 260);
