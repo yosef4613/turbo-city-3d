@@ -9,6 +9,7 @@ import { createCropsDraw } from './crops_draw.js';
 import { createSite, glassMat, poolMat } from './site.js';
 import { createFx } from './fx.js';
 import { createImplement, createImplementFar, IMPL } from './implements.js';
+import { createFarmShop } from './shop.js';
 import * as THREE from 'three';
 
 const BUILD_R = 520, TRACTOR_R = 320, TRACTOR_OFF = 650, NEAR = 260;
@@ -20,7 +21,7 @@ const POSE = { plow: 'work', sow: 'give', water: 'fuel', harvest: 'rummage', app
 
 export default function create() {
   let ctx = null, R = null, cfg = null, draw = null, site = null, siteOn = false, statics = [];
-  let fx = null, fxT = 0, fxHold = 0;
+  let fx = null, fxT = 0, fxHold = 0, shop = null;
   let pend = 0; // זמן שעבר מאז רענון הצמחים האחרון
   let tick = 0, dist = 1e9, lastAbs = null;
   const cp = { x: 0, z: 0, dx: 0, dz: 0 };
@@ -120,7 +121,7 @@ export default function create() {
     return null;
   }
   function describe(t) {
-    if (t.market) return { keys: ['F'], text: t.market.name, sub: 'זרעים, מכירת תוצרת' + (t.market.b === 'shop' ? (owned() ? ' · החנות שלך' : ' · החנות למכירה') : ''), act: () => call('ui', 'openPhone', 'farm') };
+    if (t.market) return { keys: ['F'], text: t.market.name, sub: 'זרעים, מכירת תוצרת' + (t.market.b === 'shop' ? (owned() ? ' · החנות שלך' : ' · החנות למכירה') : ''), act: () => shop.open(t.market.id) };
     if (t.apples) return R.applesRipe() ? { keys: ['F'], text: 'לקטוף תפוחים', sub: `${cfg.apple.yield} × ${cfg.apple.unit}`, act: () => startHand(ORCHARD.id) } : { keys: [], text: 'התפוחים עוד גדלים', sub: `עוד ${Math.ceil(R.S.apples.ripeAt - R.S.clock)} שנ׳` };
     const s = R.get(t.plot.id), need = R.need(s), n = s.p.name, c = s.crop && R.byId[s.crop];
     if (s.op) return { keys: ['F'], text: `להמשיך: ${OP_NAME[s.op.kind]}`, sub: `${n} · ${Math.round(R.done01(s) * 100)}%`, act: () => startHand(s.p.id, s.op.kind) };
@@ -270,6 +271,8 @@ export default function create() {
   const withPos = (o, p) => { const [x, z] = farmW(p.st[0], p.st[1]); o.x = Math.round(x * 10) / 10; o.z = Math.round(z * 10) / 10; return o; };
 
   const api = {
+    // חנות החווה במסך הקנייה הגדול — רק כשעומדים בנקודת מכירה
+    openShop() { const t = R && findTarget(); if (!P.foot || !t || !t.market) return false; call('ui', 'closePhone'); return shop.open(t.market.id); },
     info: () => ({ crops: cfg ? cfg.crops : [], apple: cfg && cfg.apple, clock: R ? R.S.clock : 0, seeds: R ? { ...R.S.seeds } : {}, bag: R ? { ...R.S.bag } : {}, n: R ? { ...R.S.n } : {}, pref: R && R.S.pref, visited: !!(R && R.S.visited), bonus: cfg ? bonus() : 0, applesIn: R ? Math.max(0, Math.ceil(R.S.apples.ripeAt - R.S.clock)) : 0, fee: cfg ? cfg.machine.fee : 0 }),
     plots: () => (R ? [...R.plots.values()].map((s) => withPos(plotInfo(s), s.p)) : []),
     plot: (id) => { const s = R && R.get(id); return s ? { ...withPos(plotInfo(s), s.p), choices: R.cropsFor(s).map((c) => c.id) } : null; },
@@ -333,6 +336,7 @@ export default function create() {
       ctx.on('business:bought', () => applySite()); ctx.on('business:sold', () => applySite());
       ctx.on('player:enter-vehicle', () => { if (W) stopHand(); });
       ctx.on('player:exit-vehicle', () => { tool.down = false; });
+      shop = createFarmShop({ ctx, call, api, toast, markets: MARKETS, tractorAt: () => { const g = T && call('vehicles', 'get', T.vid); if (g) return { x: g.x, z: g.z }; const [x, z] = farmW(TRACTOR.u, TRACTOR.v); return { x, z }; } });
       lastAbs = absMin();
     },
     update(dt) {

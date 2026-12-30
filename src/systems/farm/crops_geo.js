@@ -195,9 +195,11 @@ const BUILD = {
     const H = [0, 0, 0.45, 0.8, 0.9][st], body = [0, 0, C.wheatG, C.wheatG2, C.wheatY][st], tip = [0, 0, C.wheatG2, mix(C.wheatG2, C.ear, 0.3), C.ear][st];
     canopy(g, 4, 2, H * 0.66, H * 0.07, 1.0, mul(body, 0.14), mul(body, [0, 0, 0.62, 0.56, 0.58][st]), 0.9);
     // הגבעולים בשולי השורה עומדים מהקרקע — כך הדופן של השדה נראית קנים ולא קיר
-    each(st === 2 ? 24 : 30, (i, x) => { const s = i % 2 ? 1 : -1, z = s * (0.485 + g.r() * 0.04), f = 0.62 + g.r() * 0.5; g.blade([x + jit(g, 0.06), 0, z], 0, 0.095, [x + jit(g, 0.09), H * (0.68 + g.r() * 0.26), z + s * 0.03], mul(body, 0.45 * f), mul(mix(body, tip, 0.35), f)); });
-    if (st === 2) { each(100, (i, x) => { const z = (((i * 0.618) % 1) - 0.5) * 0.96, f = 0.84 + g.r() * 0.34, b = g.r() * TAU; g.blade([x, H * 0.4, z], b + 1.57, 0.075, [x + Math.cos(b) * 0.13, H * (0.8 + g.r() * 0.2), z + Math.sin(b) * 0.13], mul(body, 0.6 * f), mul(tip, 1.1 * f)); }); return; }
-    each(48, (i, x) => { // שיבולת: מעוין מוארך שיוצא מהמשטח; כל רביעית בשוליים כדי למלא את הדופן
+    each(st === 2 ? 24 : 28, (i, x) => { const s = i % 2 ? 1 : -1, z = s * (0.485 + g.r() * 0.04), f = 0.62 + g.r() * 0.5; g.blade([x + jit(g, 0.06), 0, z], 0, 0.095, [x + jit(g, 0.09), H * (0.68 + g.r() * 0.26), z + s * 0.03], mul(body, 0.45 * f), mul(mix(body, tip, 0.35), f)); });
+    // (r7-farm) וגם בקצות השורה: בלעדיהם קצה השדה, מול מי שעומד בראש השורות, נראה כמו שורה של ארגזים
+    for (const e of [-1, 1]) for (let k = 0; k < 5; k++) { const z = (k - 2) * 0.2 + jit(g, 0.04), x = e * (L2 - 0.005 - g.r() * 0.03), f = 0.7 + g.r() * 0.45; g.blade([x, 0, z], Math.PI / 2, 0.11, [x + e * g.r() * 0.05, H * (0.7 + g.r() * 0.3), z + jit(g, 0.08)], mul(body, 0.5 * f), mul(mix(body, tip, 0.45), f)); }
+    if (st === 2) { each(90, (i, x) => { const z = (((i * 0.618) % 1) - 0.5) * 0.96, f = 0.84 + g.r() * 0.34, b = g.r() * TAU; g.blade([x, H * 0.4, z], b + 1.57, 0.075, [x + Math.cos(b) * 0.13, H * (0.8 + g.r() * 0.2), z + Math.sin(b) * 0.13], mul(body, 0.6 * f), mul(tip, 1.1 * f)); }); return; }
+    each(44, (i, x) => { // שיבולת: מעוין מוארך שיוצא מהמשטח; כל רביעית בשוליים כדי למלא את הדופן
       const z = i % 5 === 0 ? (i % 2 ? 0.47 : -0.47) : (((i * 0.618) % 1) - 0.5) * 0.94, f = 0.84 + g.r() * 0.32, lx = 0.05 + jit(g, 0.08), lz = jit(g, 0.09), h = H * (0.86 + g.r() * 0.14), b = jit(g, 0.8), w = st === 4 ? 0.042 : 0.03, cx = Math.cos(b) * w, cz = Math.sin(b) * w;
       const q = [x, H * 0.58, z], m = [x + lx * 0.8, h * 0.84, z + lz * 0.8], t = [x + lx * 1.35, h, z + lz * 1.35], n = norm([lx * 2, 1, lz * 2 + 0.2]), l = [m[0] - cx, m[1], m[2] - cz], r = [m[0] + cx, m[1], m[2] + cz];
       g.tri(q, l, r, n, n, n, mul(body, 0.6 * f), mul(tip, f), mul(tip, 0.82 * f)); g.tri(l, r, t, n, n, n, mul(tip, f), mul(tip, 0.82 * f), mul(st === 4 ? C.awn : tip, 1.12 * f));

@@ -8,6 +8,23 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const arg = (n, d = null) => { const a = process.argv.find((q) => q.startsWith('--' + n + '=')); return a ? a.slice(n.length + 3) : process.argv.includes('--' + n) ? true : d; };
 export const results = [];
 export const ok = (name, cond, info = '') => { results.push(!!cond); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); return !!cond; };
+// מסך הקנייה הגדול: מצב המסך, בחירה בעכבר (לחיצה = בחירה, ואז כפתור הקנייה), ובחירה במקלדת בלבד (חצים בשורות, לסירוגין ימינה ושמאלה)
+export const shop = (page) => page.evaluate(() => __TC3D.state().ui.shop);
+export async function clickShop(page, step, name) {
+  await page.waitForTimeout(150);
+  const card = page.locator('.sh-card').filter({ has: page.locator(`.nm:text-is("${name}")`) });
+  await card.scrollIntoViewIfNeeded(); if (((await shop(page)) || {}).cur !== name) await card.click();
+  await page.locator('.sh-buy').click(); await step(page, 3); await page.waitForTimeout(120);
+}
+export async function keyShop(page, key, name) {
+  const cur = async () => ((await shop(page)) || {}).cur;
+  for (let i = 0; i < 12; i++) await key(page, 'ArrowUp');
+  for (let row = 0; row < 14; row++) for (let i = 0; i < 6; i++) {
+    if ((await cur()) === name) { await key(page, 'Enter'); await page.waitForTimeout(120); return true; }
+    await key(page, i === 5 ? 'ArrowDown' : row & 1 ? 'ArrowLeft' : 'ArrowRight');
+  }
+  return false;
+}
 export async function start({ query = '', viewport = { width: 960, height: 540 } } = {}) {
   if (!process.argv.includes('--no-build')) { const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'error'], { cwd: ROOT, stdio: 'inherit' }); if (b.status !== 0) process.exit(1); }
   const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);

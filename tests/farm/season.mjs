@@ -3,7 +3,7 @@
 // ובסוף החשבון: כמה הרווחנו בעונה, מול עסק באותו זמן. המעבר בין מקומות רחוקים — בקפיצה. --no-build · --shots=<תיקייה> (ארבע תמונות)
 import path from 'node:path';
 import fs from 'node:fs';
-import { start, ok, arg } from './lib.mjs';
+import { start, ok, arg, shop, keyShop } from './lib.mjs';
 const OUT = arg('shots', null); if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const S = await start({ query: `quality=${arg('q', 'low')}&tod=9`, viewport: OUT ? { width: 1280, height: 720 } : { width: 960, height: 540 } }), { page, step, key } = S, E = (f, a) => page.evaluate(f, a);
 const ID = 'D1-F4', prompt = () => E(() => { const e = document.querySelector('.actprompt'); return e && e.classList.contains('on') ? e.textContent : ''; });
@@ -13,7 +13,7 @@ const pick = async (id) => { for (let i = 0; i < 40; i++) { await page.waitForTi
 const work = async (n) => { await key(page, 'KeyF'); await step(page, n); };
 const at = (u, v, h = 0) => E(([a, b, c]) => { __F.go(a, b, c); __F.st(30); }, [u, v, h]);
 const m0 = await money(), t0 = await abs();
-await at(22, 25.5); await key(page, 'KeyF'); await page.waitForTimeout(400); ok('זרעי בצל, במקלדת בלבד', await pick('seed_onion') && await money() === m0 - 40, `${m0} → ${await money()}`); await key(page, 'KeyP'); await page.waitForTimeout(200);
+await at(22, 25.5); await key(page, 'KeyF'); await page.waitForTimeout(400); ok('זרעי בצל, במקלדת בלבד', await keyShop(page, key, 'זרעי בצל') && await money() === m0 - 40, `${m0} → ${await money()}`); await key(page, 'KeyE'); await page.waitForTimeout(200);
 await at(110, 97); await work(620); ok('חרשנו', (await plot()).phase === 'plowed'); await step(page, 10);
 await key(page, 'KeyF'); await page.waitForTimeout(400); ok('בחרנו בצל במקלדת', await pick('sow_onion')); await step(page, 480); ok('זרענו', (await plot()).phase === 'sown'); await step(page, 10);
 await work(420); ok('השקינו', (await plot()).phase === 'growing', 'עוד ' + (await plot()).left + ' שנ׳');
@@ -29,7 +29,7 @@ await key(page, 'Digit' + (i4 + 1)); await step(page, 5); await page.waitForTime
 const p4 = await plot(); ok('ישנו 4 שעות במיטה, והשדה מוכן', p4.phase === 'ready', JSON.stringify({ bed, i4, left: p4.left, phase: p4.phase })); 
 await E(() => { __F.A('home').exit(); __F.st(30); });
 await at(110, 97); ok('הנחיה לקצור', /לקצור/.test(await prompt()), await prompt()); await work(400); ok('10 שקים', await E(() => __F.A('farm').info().bag.onion) === 10);
-await at(-128, 10.5); await key(page, 'KeyF'); await page.waitForTimeout(400); const m1 = await money(); await pick('sell_onion'); const m2 = await money(), t1 = await abs();
+await at(-128, 10.5); await key(page, 'KeyF'); await page.waitForTimeout(400); const m1 = await money(); await keyShop(page, key, 'שקי בצל'); await key(page, 'KeyE'); const m2 = await money(), t1 = await abs();
 ok('מכרנו במחיר מלא', m2 - m1 === 220, `${m2 - m1} ₪`);
 const net = m2 - m0, game = t1 - t0, grow = 210, biz = await E(() => __F.A('economy').businesses().filter((b) => b.id !== 'farmshop').map((b) => b.income));
 const per = net / (game / 60), top = Math.max(...biz);
