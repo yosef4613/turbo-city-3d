@@ -33,10 +33,11 @@ function slingStage(k) {
     const d = st.stgData; if (d && d.m) resume(d.m); else { spawn(); st.phase = 'go'; }
   }
   function spawn(at) { // at — באוויר, במקום הזה
+    { const q = E.pos().vid; if (q && q !== vid && (k.vehicle(q) || {}).type === TYPE) { k.P.exit(true); k.V.despawn(q); } } // טעינה: המסוק מהשמירה — מתחילים אחד חדש
     if (vid && k.vehicle(vid)) { if (E.pos().vid === vid) k.P.exit(true); k.V.despawn(vid); }
     const occ = air.occupant('ch7_beach'); if (!at && occ) k.V.despawn(occ);
     vid = air.spawn(TYPE, at ? { x: at.x, z: at.z, heading: at.h, alt: at.alt, y: at.y } : { x: PAD.x, z: PAD.z, heading: PAD.h }, { color: '#e06a1a' });
-    k.M.vehicles.ch7_heli = vid; if (vid) k.onDispose(() => { if (k.vehicle(vid) && E.pos().vid !== vid) k.V.despawn(vid); });
+    if (vid) k.onDispose(() => { if (k.vehicle(vid) && E.pos().vid !== vid) k.V.despawn(vid); });
   }
   const PH = { hook: 'hook', fly: 'fly', place: 'place' };
   function resume(m) { // טעינה או אחרי התרסקות: באוויר, במקום הנכון, עם המטען
@@ -132,7 +133,7 @@ function slingStage(k) {
     objective: () => (mode === 'go' ? 'עלה למסוק (E)' : mode === 'hook' ? 'רחף מעל העדשה עד שהחבל מתחבר' : mode === 'fly' ? 'הטס את העדשה אל הגבעה, לאט' : mode === 'place' ? 'הנח את העדשה על הטבעת שבראש המגדל' : 'העדשה במקום'),
     save: () => (PH[mode] ? { m: mode } : mode === 'set' ? { m: 'place' } : null),
     load(d) { if (booted && d.m) resume(d.m); },
-    exit() { showMeter('load', null); st.req = undefined; T.hint([], null); if (vid && E.pos().vid === vid) { k.P.exit(true); k.P.teleport(SITE.x + 9.5, SITE.z + 7, headingOf(-9.5, -7)); } },
+    exit() { showMeter('load', null); st.req = undefined; T.hint([], null); if (vid && E.pos().vid === vid) { k.P.exit(true); k.P.teleport(SITE.x + 9.5, SITE.z + 7, headingOf(-9.5, -7)); if (mode === 'done') k.V.despawn(vid); } },
     debug: () => ({ mode, L: { x: L.x, y: L.y, z: L.z, a: L.a }, s: S(), top, site: SITE, cradle: { ...CRADLE, y: yB }, ROPE, LH, hint: dgl }),
   };
 }

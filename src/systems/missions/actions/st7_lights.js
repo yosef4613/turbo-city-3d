@@ -51,14 +51,14 @@ function carsStage(k) {
   function boot() {
     booted = true; NIGHT(E); mute(true); yB = siteY(); F = fleet(k); crowd(k); k.lock(true); k.cinema(true); T.fade(true, 1);
     const me = { x: SITE.x + Math.cos(OUT + 1.65) * 9, z: SITE.z + Math.sin(OUT + 1.65) * 9 }; T.stand({ ...me, h: headingOf(SITE.x - me.x, SITE.z - me.z) });
-    core = k.add(glow(0xfff0c8, 5, 0)); core.position.set(SITE.x, yB + LENS_Y, SITE.z); out = k.add(shaft(0xffe9b8, 0));
+    core = k.add(glow(0xfff0c8, 5, 0)); core.position.set(SITE.x, yB + LENS_Y, SITE.z); core.material.depthTest = false; out = k.add(shaft(0xffe9b8, 0));
     out.userData.set(lens(), { x: SITE.x + DX * 700, y: yB + LENS_Y - 34, z: SITE.z + DZ * 700 }, 34);
     const d = st.stgData; n = d ? clamp(d.n | 0, 0, CARS.length - 1) : 0; for (let i = 0; i < n; i++) { F.put(i); beam(i); lock(i); } power = n / CARS.length;
     st.phase = 'car' + n; k.after(0.5, () => T.fade(false, 500));
     if (d) { T.mark('take'); arrive(); } else { mode = 'intro'; T.say('take', () => arrive()); }
   }
   function beam(i) { const s1 = k.add(shaft(0xfff2d4, 0)), g = k.add(glow(0xfff6e0, 1.6, 0)); g.position.set(0, -50, 0); rays[i] = { s: s1, g, yaw: 0, pit: 0, end: null }; }
-  function lock(i) { const r = rays[i]; r.yaw = r.pit = 0; r.ok = true; place(i, 0, 0, 0.16); }
+  function lock(i) { const r = rays[i]; r.yaw = r.pit = 0; r.ok = true; place(i, 0, 0, 0.3); }
   // האלומה יוצאת מהחזית של הרכב ופוגעת בעדשה (או עוברת לידה)
   function place(i, y, p, op) {
     const q = slot(CARS[i]), r = rays[i], g = k.ground(q.x, q.z), a = { x: q.x + fx(q.h) * 2.4, y: g + 0.85, z: q.z + fz(q.h) * 2.4 }, L = lens(), D = Math.hypot(L.x - a.x, L.z - a.z), el = Math.atan2(L.y - a.y, D) + p, h = q.h + y, far = Math.abs(y) < 0.05 && Math.abs(p) < 0.05 ? 1 : 1.9;
@@ -81,11 +81,11 @@ function carsStage(k) {
       if (!booted) boot();
       t += dt; if ((k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); }
       power = lerp(power, clamp(n / CARS.length + (pocket ? 0.12 : 0), 0, 1.1), dt * 2.5); hot = Math.max(0, hot - dt);
-      core.material.opacity = clamp(power * 1.1 + hot * 0.4); core.scale.setScalar(2.5 + power * 7 + hot * 3); out.material.opacity = power * 0.42;
+      core.material.opacity = clamp(power * 1.3 + hot * 0.5); core.scale.setScalar(2.5 + power * 7 + hot * 3); out.material.opacity = power * 0.42;
       const L = lens(), wide = () => { const a = OUT + 0.75, r = 37; return { x: SITE.x + Math.cos(a) * r, y: yB + 7.5, z: SITE.z + Math.sin(a) * r, lx: SITE.x, ly: yB + 6.6, lz: SITE.z, fov: 54 }; };
       if (mode === 'intro' || mode === 'all' || mode === 'done1') { T.hold(mode === 'intro' ? { ...wide(), fov: 50 } : wide()); if (mode === 'done1' && (t > 2.2)) return 'done'; return 'hold'; }
       const i = Math.min(n, CARS.length - 1), j = mode === 'ok' ? n - 1 : i, c = CARS[j], q = slot(c), g = k.ground(q.x, q.z);
-      const side = 2.6, B = { x: q.x - fx(q.h) * 8.5 + Math.cos(q.h) * side, y: g + 4.1, z: q.z - fz(q.h) * 8.5 + Math.sin(q.h) * side }; T.hold({ ...B, lx: lerp(q.x, L.x, 0.75), ly: lerp(g + 1, L.y, 0.66), lz: lerp(q.z, L.z, 0.75), fov: 58 });
+      const side = 2.6, B = { x: q.x - fx(q.h) * 11.5 + Math.cos(q.h) * side, y: g + 4.4, z: q.z - fz(q.h) * 11.5 + Math.sin(q.h) * side }; T.hold({ ...B, lx: lerp(q.x, L.x, 0.75), ly: lerp(g + 1, L.y, 0.52), lz: lerp(q.z, L.z, 0.75), fov: 58 });
       if (mode === 'in') {
         arr = Math.min(1, arr + dt / 1.5); const e = smooth(arr), p = slot(c, 12 * (1 - e)); if (F.vids[n]) k.V.teleport(F.vids[n], { x: p.x, z: p.z, heading: p.h + yaw * e }); if (arr >= 1) { mode = 'aim'; if (F.vids[n]) k.V.setControls(F.vids[n], { brake: 1, handbrake: 1 }); k.dirty(); }
       } else if (mode === 'aim') {
@@ -94,7 +94,7 @@ function carsStage(k) {
         if (idle > 25) { yaw = lerp(yaw, 0, dt * 0.35); pit = lerp(pit, 0, dt * 0.35); }
         const y = yaw + c.w * Math.sin(k.t * 7), p = pit + c.w * 0.7 * Math.sin(k.t * 5.3), ok = hit(y, p); place(n, y, p, ok ? 0.42 : 0.26); rays[n].on = ok;
         if (Math.abs(yaw - last) > 0.012 && F.vids[n]) { last = yaw; const v = k.vehicle(F.vids[n]); if (v) { k.V.teleport(F.vids[n], { x: q.x, z: q.z, heading: q.h + yaw }); k.V.setControls(F.vids[n], { brake: 1, handbrake: 1 }); } }
-        core.material.opacity = Math.max(core.material.opacity, ok ? 0.5 + 0.3 * Math.sin(k.t * 9) : 0); if (ok) core.scale.setScalar(Math.max(core.scale.x, 4.5));
+        core.material.opacity = Math.max(core.material.opacity, ok ? 0.75 + 0.25 * Math.sin(k.t * 9) : 0.3 + 0.12 * Math.sin(k.t * 4)); if (ok) core.scale.setScalar(Math.max(core.scale.x, 4.5));
         T.topLine(ok ? 'האור בתוך העדשה · F נועל' : `חצים: כוון את הפנסים אל העדשה · רכב ${n + 1} מתוך ${CARS.length}`);
         if (idle > 45 && ok) shut();
       }
@@ -126,7 +126,7 @@ function lineStage(k) {
     k.every(60, away); k.add(G);
     const it = rocksSteps(RK); k.onTick(() => { if (it.done) return; const t0 = performance.now(); let q = it.next(); while (!q.done && performance.now() - t0 < 4) q = it.next(); if (!q.done) return; it.done = true; const m = new THREE.Mesh(q.value.rocks, seaMaterial()), f = new THREE.Mesh(q.value.foam, foamMaterial()); f.renderOrder = 2; m.userData.own = [q.value.rocks]; f.userData.own = [q.value.foam]; k.add(m); k.add(f); });
     // האור העליון (הגבעה) והתחתון (האי). הגבעה רחוקה יותר ממה שהמצלמה מציירת, אז האור שלה מצויר קרוב, באותו כיוון
-    hi = k.add(glow(0xffcf70, 60, 1)); hb = k.add(glow(0xffe2a0, 200, 0.4)); lo = k.add(glow(0xf4fbff, 14, 1)); lo.position.set(LOW.x, 31, LOW.z);
+    hi = k.add(glow(0xffb040, 60, 1)); hb = k.add(glow(0xff9c30, 200, 0.45)); lo = k.add(glow(0xf4fbff, 14, 1)); lo.position.set(LOW.x, 31, LOW.z);
     const d = st.stgData; if (d) { s = clamp(+d.s || S0, S1 + 40, S0); tries = d.t | 0; T.mark('see'); mode = 'steer'; u = 0; }
     st.phase = 'line'; k.after(0.5, () => T.fade(false, 700)); if (!d) T.say('see', () => { if (mode === 'see') { mode = 'steer'; k.dirty(); } });
   }
@@ -152,7 +152,7 @@ function lineStage(k) {
       const p = at(s, u), h = HB + clamp(v * 0.012, -0.12, 0.12) + 0.0, y = 0.4 * Math.sin(k.t * 0.8); G.position.set(p.x, y, p.z); G.rotation.set(0.006 * Math.sin(k.t * 0.8), -h, -bank, 'YXZ');
       // המצלמה: על הגשר, מעל החרטום, מסתכלת תמיד אל האורות
       const c = { x: p.x - fx(h) * 24, y: 27.5 + y, z: p.z - fz(h) * 24 }, dl = Math.hypot(LOW.x - c.x, LOW.z - c.z), dh = dl + D0, a0 = headingOf(LOW.x - c.x, LOW.z - c.z);
-      const hd = a0 + u * (1 / dl - 1 / dh) * 1.7, Q = 900, el = Math.atan2(31 - c.y, dl) + 0.062; hi.position.set(c.x + fx(hd) * Q, c.y + Math.tan(el) * Q, c.z + fz(hd) * Q); hb.position.copy(hi.position);
+      const hd = a0 + u * (1 / dl - 1 / dh) * 1.7, Q = 900, el = Math.atan2(31 - c.y, dl) + 0.046; hi.position.set(c.x + fx(hd) * Q, c.y + Math.tan(el) * Q, c.z + fz(hd) * Q); hb.position.copy(hi.position);
       T.hold({ x: c.x, y: c.y, z: c.z, lx: c.x + fx(HB) * 100, ly: c.y - 7.4, lz: c.z + fz(HB) * 100, fov: 36 });
       const pulse = 0.85 + 0.15 * Math.sin(k.t * 2.2); hi.material.opacity = pulse; lo.scale.setScalar(dl * 0.034); hi.scale.setScalar(Q * 0.034); hb.scale.setScalar(Q * 0.11);
       return 'hold';
@@ -186,6 +186,9 @@ function endStage(k) {
   function north() {
     mode = 'turn'; k.dirty(); st.phase = 'north'; k.dialogue(T.lines('call'), { holdCam: true, wide: view, then() { T.blink(() => {
       mode = 'scope'; t = 0; b = k.add(glow(0xffe2a0, 26, 0)); bb = k.add(glow(0xffd080, 90, 0)); b.position.set(NORTH.x, NORTH.y, NORTH.z); bb.position.copy(b.position);
+      // צללית הרכס: האור מציץ בדיוק מעליו
+      const sh = new THREE.Shape(); sh.moveTo(-600, -900); for (let i = 0; i <= 48; i++) { const x = -600 + i * 25, d = Math.abs(x) / 600; sh.lineTo(x, -7 + 46 * Math.min(1, d * 1.7) + 7 * Math.sin(i * 1.7) * Math.min(1, d * 6) + 4 * Math.sin(i * 4.1) * Math.min(1, d * 6)); } sh.lineTo(600, -900);
+      const rd = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0x060b1c, fog: false, side: THREE.DoubleSide })); rd.position.set(lerp(3600, NORTH.x, 0.7), lerp(192, NORTH.y, 0.7), lerp(360, NORTH.z, 0.7)); rd.userData.free = true; k.add(rd);
       k.after(7.4, () => k.dialogue(T.lines('third'), { cam: false, then() { T.fade(true, 600); k.after(0.8, () => { done = true; }); } }));
     }); } });
   }

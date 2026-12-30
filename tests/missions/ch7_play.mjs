@@ -57,7 +57,7 @@ async function saveLoad() {
   return r;
 }
 // הצעד הבא במשחקון, לפי המצב שהבמה חושפת
-let sig = null;
+let nScope = 0;
 async function play(s, bad) {
   const d = s.d;
   if (s.a.step === 'm31.s2' && d && d.mode === 'aim') {
@@ -118,7 +118,7 @@ async function drive(s) {
 async function mission(id, i) {
   await ev(([id, i]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) { P.exit(true); } const c = { m31: [1040, 2268], m32: [3290, 1150], m33: [1700, 2010], m34: [1066, 1366], m35: [1066, 1366], m36: [3290, 1150] }[id]; const v = T.api('vehicles').spawn('sedan', { x: c[0], z: c[1], heading: 0 }, { driver: 'none' }); P.teleport(c[0] + 3, c[1], 0); T.stepOnly(30); if (v) P.enter(v); T.stepOnly(60); M.start(id, { force: true, cut: true, from: i }); }, [id, i]);
   if (id !== 'm30') await ev(() => window.__TC3D.api('missions').setFlag && window.__TC3D.api('missions').setFlag('lighthouse_lit', true));
-  await ev((id) => { const M = window.__TC3D.api('missions'); if (id > 'm33') M.setFlag('light2_site', true); if (id > 'm34') M.setFlag('light2_walls', true); if (id > 'm35') M.setFlag('light2_tower', true); }, id);
+  await ev(([id, i]) => { const M = window.__TC3D.api('missions'); if (id === 'm36' && i > 2) M.setFlag('light2_lit', true); if (id > 'm33') M.setFlag('light2_site', true); if (id > 'm34') M.setFlag('light2_walls', true); if (id > 'm35') M.setFlag('light2_tower', true); }, [id, i]);
   await run(10); let last = '', guard = 0, same = 0, badN = 0; const badBy = {}, idleBy = {}, steps = new Set(), loads = [], loaded = new Set(); let ticks = 0;
   while (guard++ < 6000) {
     const s = await st(); if (!s.a) break;
@@ -129,6 +129,7 @@ async function mission(id, i) {
     if (has('resume') && !s.a.intro && same === 6 && !loaded.has(key) && !/done|end/.test(key)) {
       loaded.add(key); const r = await saveLoad(); loads.push([key, r.b, r.bp]); if (r.b !== s.a.step) console.log('   ⚠ טעינה:', JSON.stringify(r)); last = ''; continue;
     }
+    if (s.d && s.d.mode === 'scope' && !s.d.lit && has('shots') && nScope < 1) { await run(2); continue; } else if (s.d && s.d.mode === 'scope' && nScope < 1) { nScope++; await run(6); await shot('scope_lit'); }
     const bad = has('bad') && badN < 3 && same < 260;
     if (has('idle') && s.d && /aim|look|mine|sail|lift|steer/.test(s.d.mode) && (idleBy[s.a.step] = (idleBy[s.a.step] || 0) + 1) < 75) { await set({}); await run(60); continue; }
     if (await play(s, bad)) continue;
@@ -151,7 +152,7 @@ async function mission(id, i) {
 try {
   for (const id of ONLY) await mission(id, id === ONLY[0] ? STEP0 : 0);
   if (ONLY.includes('m33')) { const f = await ev(() => { const M = window.__TC3D.api('missions'); const P = window.__TC3D.api('player'); if (P.vehicle()) P.exit(true); P.teleport(3420, 590, 0.5); window.__k.run(200); let g = null; window.__TC3D.api('render').scene().traverse((o) => { if (o.name === 'light2-site') g = { x: Math.round(o.position.x), y: Math.round(o.position.y), z: Math.round(o.position.z) }; }); return { flag: M.flag('light2_site'), g }; }); await run(60); await shot('site'); ok('אחרי m33: היסוד של האור השני עומד על הגבעה', f.flag && f.g, JSON.stringify(f)); }
-  if (ONLY.includes('m36')) { const f = await ev(() => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) P.exit(true); P.teleport(3420, 590, 0.5); window.__k.run(260); let lv = 0, beam = false; T.api('render').scene().traverse((o) => { if (o.name === 'light2-site') lv = o.userData.level; if (o.name === 'light2-beam') beam = o.visible; }); return { lit: M.flag('light2_lit'), north: M.flag('north_call'), lv, beam }; }); await shot('site_lit'); ok('אחרי m36: המגדל השני עומד ומאיר בלילה', f.lit && f.north && f.lv === 3 && f.beam, JSON.stringify(f)); }
+  if (ONLY.includes('m36')) { const f = await ev(() => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) P.exit(true); P.teleport(3420, 590, 0.5); window.__k.run(260); let lv = 0, beam = false; T.api('render').scene().traverse((o) => { if (o.name === 'light2-site') lv = o.userData.level; if (o.name === 'light2-beam') beam = o.visible; }); return { lit: M.flag('light2_lit'), north: M.flag('north_call'), lv, beam }; }); if (has('shots')) await ev(() => { const T = window.__TC3D; T.api('player').cameraCut({ x: 3372, y: 176, z: 650, lx: 3398, ly: 168, lz: 624, fov: 56, duration: 60, then: 'hold' }); window.__k.run(20); }); await shot('site_lit'); ok('אחרי m36: המגדל השני עומד ומאיר בלילה', f.lit && f.north && f.lv === 3 && f.beam, JSON.stringify(f)); }
   const f = await ev(() => { const M = window.__TC3D.api('missions'); return { m30: M.isDone('m30'), sc: M.flag('story_complete') }; });
   void f;
 } catch (e) { ok('ריצה בלי קריסה', false, e.stack.slice(0, 400)); }
