@@ -218,6 +218,12 @@ const CASES = {
     M.fail('damage'); T.step(20); T.input.tap('mission'); await B.run(2, 10); const q = P.position(), b = M.active();
     out.push(['חוזרים קרוב לאי, בסירה', !!b && b.stepId === 'm23.s2' && Math.hypot(q.x - p.x, q.z - p.z) < 330 && !!P.vehicle(), `${ph} · ${Math.round(Math.hypot(q.x - p.x, q.z - p.z))} מ' · ${b && b.objective}`]); return out;
   }),
+  // m18: הכוכבים שהמשימה הזעיקה יורדים כשהיא נכשלת, וחוזרים ב"נסה שוב"
+  stars: async (h) => h.ev(async () => {
+    const { M, T } = B, out = (B.rows = []), Po = T.api('police'); await B.begin('m18', 0); await B.waitFor(() => Po.wanted() > 0, 40, 5); const a = Po.wanted();
+    M.fail('time'); T.step(30); out.push(['בכישלון הכוכבים יורדים', a > 0 && !Po.wanted(), `${a} → ${Po.wanted()}`]);
+    T.input.tap('mission'); await B.waitFor(() => Po.wanted() > 0, 40, 5); out.push(['וחוזרים ב"נסה שוב"', !!M.active() && Po.wanted() > 0, String(Po.wanted())]); await B.clean(); return out;
+  }),
 };
 if (argv.includes('--list')) { console.log(Object.keys(CASES).join('\n')); process.exit(0); }
 const only = opt('only').split(',').filter(Boolean), names = Object.keys(CASES).filter((k) => !only.length || only.includes(k));

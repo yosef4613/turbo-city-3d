@@ -1417,6 +1417,8 @@ export function createEngine(ctx, story, acts) {
     const m = M;
     const def = m.def;
     policeBack(def);
+    // כוכבים שהמשימה הזעיקה (m18, הבריחה מהקניון) נגמרים איתה: קודם, אחרי "לא עכשיו", השחקן נעצר ושילם קנס על משימה שכבר נגמרה
+    { const Po = api('police'); if (!ok && reason !== 'busted' && Po.missionWanted && Po.missionWanted()) Po.clear('mission'); }
     if (ok) {
       exitStep(false);
       M = null;
