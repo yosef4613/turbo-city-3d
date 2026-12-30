@@ -5,12 +5,12 @@
 import { K } from '../geom.js';
 import { S, mul, mix } from '../inside.js';
 import * as Pr from '../props.js';
-import { HOME, GADGETS } from '../../../shared/belongings.js';
+import { HOME, GADGETS, PRIZES } from '../../../shared/belongings.js';
 
 // הצבעים לפי סוג — מחושב בשימוש הראשון ולא בטעינת המודול (הנתונים יושבים בקובץ בנייה אחר, שנטען אולי אחרי זה)
 let TAB = null;
-const col = (kind) => { if (!TAB) { const h = (s) => parseInt(s.slice(1), 16); TAB = Object.fromEntries(HOME.concat(GADGETS).map((x) => [x.kind, { c: h(x.color), t: h(x.trim) }])); } return TAB[kind]; };
-const kindOf = (id) => { const x = HOME.concat(GADGETS).find((q) => q.id === id); return x ? x.kind : null; };
+const col = (kind) => { if (!TAB) { const h = (s) => parseInt(s.slice(1), 16); TAB = Object.fromEntries(HOME.concat(GADGETS, PRIZES).map((x) => [x.kind, { c: h(x.color), t: h(x.trim) }])); } return TAB[kind]; };
+const kindOf = (id) => { const x = HOME.concat(GADGETS, PRIZES).find((q) => q.id === id); return x ? x.kind : null; };
 const SB = { bottom: true };
 const b0 = (B, w, h, d, x, y0, z, c, k, skip = null, ry = 0) => B.box(w, h, d, x, y0 + h / 2, z, c, k, ry, skip);
 
@@ -35,6 +35,9 @@ export function planKeep(gens, own, gone) {
     if (!it) { if (kind === 'bread') { P.bread = true; const fr = all.find((q) => q.k === 'fridge'); if (fr) { P.fridge = fr; on.set(fr, { top: true }); } } continue; }
     if (!on.has(it)) on.set(it, {}); on.get(it)[kind] = true;
   }
+  // הפרסים מהפארק: כולם על מדף אחד — מעל המזנון, ובלעדיו על ארון נמוך
+  const won = PRIZES.filter((x) => kinds.has(x.kind)).map((x) => x.kind);
+  if (won.length) { const it = [(q) => q.k === 'cabinet', (q) => q.k === 'toys', (q) => q.k === 'shoes', (q) => q.k === 'books', (q) => q.k === 'seforim', (q) => q.k === 'night'].reduce((r, w) => r || all.find(w), null); if (it) { if (!on.has(it)) on.set(it, {}); on.get(it).prizes = won; P.prizes = it; } }
   return P;
 }
 
@@ -106,4 +109,21 @@ export function deskbot(B, x, y, z) { // רובוט קטן: גוף מעוגל, �
 export function horizon(B, x, y, z) { // טבעת אור עומדת, ובתוכה חצי שמש — הסמל של אופק
   const { c, t } = col('horizon'), n = 22, r = 0.1, yc = y + 0.13; B.lathe(x, y, z, [[0.06, 0], [0.06, 0.012], [0.02, 0.024]], 14, t, K.metal);
   for (let i = 0; i < n; i++) { const a = (i / n) * 6.28319, b = ((i + 1) / n) * 6.28319; B.rod([x + Math.cos(a) * r, yc + Math.sin(a) * r, z], [x + Math.cos(b) * r, yc + Math.sin(b) * r, z], 0.009, c, K.lamp, 6); } for (let i = 0; i < 8; i++) { const a = (i / 8) * 3.14159, b = ((i + 1) / 8) * 3.14159; for (const s of [1, -1]) { const A = [x, yc, z + s * 0.004], P = [x + Math.cos(a) * 0.055, yc + Math.sin(a) * 0.055, z + s * 0.004], Q = [x + Math.cos(b) * 0.055, yc + Math.sin(b) * 0.055, z + s * 0.004]; B.tri(...(s > 0 ? [A, P, Q] : [A, Q, P]), [0, 0, s], 0xf07a24, K.lamp); } } B.rod([x - 0.095, yc, z], [x + 0.095, yc, z], 0.004, t, K.metal, 5);
+}
+// ---- הפרסים מפארק הטיילת ----
+const PZ = {
+  bear(B, x, y, z, c, t) { B.ball(0.062, x, y + 0.06, z, c, K.fabric, 10, 7); B.ball(0.047, x, y + 0.148, z, c, K.fabric, 10, 7); B.ball(0.022, x, y + 0.138, z + 0.036, t, K.fabric, 7, 5); B.ball(0.036, x, y + 0.06, z + 0.034, t, K.fabric, 8, 5); for (const s of [-1, 1]) { B.ball(0.018, x + s * 0.036, y + 0.187, z, c, K.fabric, 7, 5); B.ball(0.024, x + s * 0.042, y + 0.022, z + 0.045, c, K.fabric, 7, 5); B.ball(0.021, x + s * 0.062, y + 0.085, z + 0.02, c, K.fabric, 7, 5); B.ball(0.006, x + s * 0.017, y + 0.16, z + 0.043, 0x1b1c20, S.rubber, 5, 4); } B.ball(0.007, x, y + 0.146, z + 0.056, 0x1b1c20, S.rubber, 5, 4); },
+  lion(B, x, y, z, c, t) { PZ.bear(B, x, y, z, c, 0xf6e6c6); for (let i = 0; i < 11; i++) { const a = (i / 11) * 6.283; B.ball(0.022, x + Math.cos(a) * 0.053, y + 0.15 + Math.sin(a) * 0.053, z - 0.012, t, K.fabric, 6, 4); } },
+  goldball(B, x, y, z, c, t) { B.lathe(x, y, z, [[0.06, 0], [0.06, 0.03], [0.045, 0.04]], 14, t, K.wood); B.lathe(x, y + 0.04, z, [[0.016, 0], [0.012, 0.04], [0.03, 0.055]], 10, c, K.metal); B.ball(0.062, x, y + 0.148, z, c, K.metal, 14, 9); },
+  pinwheel(B, x, y, z, c, t) { B.lathe(x, y, z, [[0.045, 0], [0.04, 0.03]], 12, 0x2c7fd0, S.carpaint); B.rod([x, y + 0.02, z], [x, y + 0.21, z], 0.005, 0xf4f1e6, K.wood, 6); for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + 0.26, q = a + 0.62, o = [x, y + 0.21, z + 0.012], p = [x + Math.cos(a) * 0.09, y + 0.21 + Math.sin(a) * 0.09, z + 0.012], r = [x + Math.cos(q) * 0.062, y + 0.21 + Math.sin(q) * 0.062, z + 0.03]; B.tri(o, p, r, [0, 0, 1], i % 2 ? t : c, S.carpaint); B.tri(o, r, p, [0, 0, -1], i % 2 ? t : c, S.carpaint); } B.ball(0.01, x, y + 0.21, z + 0.03, 0xf4f1e6, S.carpaint, 6, 4); },
+  duck(B, x, y, z, c, t) { B.lathe(x, y, z, [[0.045, 0], [0.066, 0.025], [0.058, 0.055], [0.03, 0.075], [0, 0.08]], 14, c, S.carpaint); B.ball(0.036, x, y + 0.1, z + 0.026, c, S.carpaint, 10, 7); b0(B, 0.032, 0.01, 0.034, x, y + 0.092, z + 0.072, t, S.carpaint, SB); for (const s of [-1, 1]) B.ball(0.006, x + s * 0.016, y + 0.112, z + 0.056, 0x1b1c20, S.rubber, 5, 4); },
+  sailboat(B, x, y, z, c, t) { b0(B, 0.17, 0.02, 0.07, x, y, z, 0x7a4e29, K.wood, SB); B.lathe(x, y + 0.02, z, [[0.03, 0], [0.062, 0.035]], 12, c, S.carpaint); b0(B, 0.15, 0.03, 0.05, x, y + 0.032, z, c, S.carpaint, SB); B.rod([x, y + 0.05, z], [x, y + 0.235, z], 0.0045, 0x7a4e29, K.wood, 6); for (const [s, h, w] of [[1, 0.165, 0.07], [-1, 0.13, 0.055]]) for (const q of [1, -1]) { const a = [x + s * 0.007, y + 0.066, z], b = [x + s * w, y + 0.066, z + 0.01], d = [x + s * 0.007, y + 0.066 + h, z]; B.tri(...(q * s > 0 ? [a, b, d] : [a, d, b]), [0, 0, q], s > 0 ? t : 0xd9342b, K.fabric); } },
+  bell(B, x, y, z, c, t) { B.lathe(x, y, z, [[0.055, 0], [0.055, 0.02], [0.04, 0.026]], 14, t, K.wood); B.lathe(x, y + 0.045, z, [[0.066, 0], [0.056, 0.014], [0.046, 0.06], [0.03, 0.09], [0.008, 0.1]], 16, c, K.metal); B.rod([x, y + 0.026, z], [x, y + 0.05, z], 0.006, c, K.metal, 6); B.lathe(x, y + 0.143, z, [[0.008, 0], [0.013, 0.02], [0.01, 0.07], [0.015, 0.082], [0, 0.09]], 10, t, K.wood); },
+  cup(B, x, y, z, c, t) { B.lathe(x, y, z, [[0.052, 0], [0.052, 0.035], [0.03, 0.04]], 14, t, S.carpaint); B.lathe(x, y + 0.04, z, [[0.026, 0], [0.01, 0.02], [0.01, 0.05], [0.04, 0.08], [0.058, 0.13], [0.062, 0.17], [0.054, 0.17], [0.045, 0.12]], 16, c, K.metal); for (const s of [-1, 1]) { const P = [[0.054, 0.155], [0.088, 0.15], [0.088, 0.11], [0.05, 0.095]]; for (let i = 0; i + 1 < P.length; i++) B.rod([x + s * P[i][0], y + 0.04 + P[i][1], z], [x + s * P[i + 1][0], y + 0.04 + P[i + 1][1], z], 0.006, c, K.metal, 6); } },
+};
+/** המדף: קרש על שני זוויתנים מעל המזנון (wall), או ישר על פני הרהיט */
+export function prizes(B, list, w, h, d, wall) {
+  let y = h, z = 0; const W = Math.min(w * 0.94, Math.max(0.9, list.length * 0.2 + 0.1));
+  if (wall) { y = h + 0.66; z = -d / 2 + 0.105; b0(B, W, 0.026, 0.2, 0, y - 0.026, z, 0x8a5a30, K.wood, SB); for (const s of [-1, 1]) { B.rod([s * (W / 2 - 0.12), y - 0.15, z - 0.095], [s * (W / 2 - 0.12), y - 0.026, z + 0.07], 0.007, Pr.GOLD, K.metal, 6); } }
+  list.forEach((k, i) => { const { c, t } = col(k), x = list.length > 1 ? -W / 2 + 0.1 + (i * (W - 0.2)) / (list.length - 1) : 0; PZ[k](B, x, y, z, c, t); });
 }

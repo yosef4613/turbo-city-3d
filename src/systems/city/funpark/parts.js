@@ -2,7 +2,7 @@
 import { col, mixCol } from '../geo.js';
 import { K } from '../materials.js';
 
-export const PL = [K.PLAIN, 0, 3, 0], LIT = [K.PLAIN, 0, 3, 0.35], LAMP = [K.LAMP, 0, 3, 0], GLOW = [K.GLOW, 0, 3, 0];
+export const PL = [K.PLAIN, 0, 3, 0], LIT = [K.PLAIN, 0, 3, 0.35], LAMP = [K.GLOW, 0, 3, 0], GLOW = [K.GLOW, 0, 3, 0];
 export const C = {
   red: col('#D9342B'), redD: col('#9E1F1B'), cream: col('#F7EEDB'), white: col('#F4F4F0'), teal: col('#129A94'), tealD: col('#0B6460'), yellow: col('#F5B51E'), orange: col('#EF7A1C'),
   navy: col('#1E3A70'), blue: col('#2C7FD0'), sky: col('#8CCBEA'), green: col('#3FA34D'), purple: col('#7A4BB5'), pink: col('#E8779A'), dark: col('#23272E'), steel: col('#AEB7BF'), steelD: col('#6C757E'),
@@ -152,8 +152,8 @@ export function chair(g, i) { for (const x of [-0.26, 0.26]) { g.beam(x * 0.4, 0
 export const TOWER_H = 42;
 export function towerMast(g) {
   g.box(0, 0, 0, 7.4, 7.4, 0.35, 0, C.navy, PL, { topCol: C.cream });
-  for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 + 0.5; g.beam(Math.cos(a) * 0.95, 0.3, Math.sin(a) * 0.95, Math.cos(a) * 0.95, TOWER_H, Math.sin(a) * 0.95, 0.34, C.white, LIT); }
-  for (let j = 0; j < 20; j++) for (let k = 0; k < 3; k++) { const a = ((k + (j % 2)) / 3) * Math.PI * 2 + 0.5, b = ((k + 1 - (j % 2)) / 3) * Math.PI * 2 + 0.5, y = 0.6 + j * 2.05; g.beam(Math.cos(a) * 0.95, y, Math.sin(a) * 0.95, Math.cos(b) * 0.95, y + 2.05, Math.sin(b) * 0.95, 0.12, C.red, LIT); }
+  // התורן: עמוד עגול בפסים אלכסוניים (סליל) — בלי סורג של קורות מצטלבות
+  const n = 12, T = Math.PI * 2, R = 0.98; for (let j = 0; j < 21; j++) for (let k = 0; k < n; k++) { const a = (k / n) * T, b = ((k + 1) / n) * T, y = 0.3 + j * 1.986, h = 1.986, P = (q, yy) => [Math.cos(q) * R, yy, Math.sin(q) * R]; g.quadAuto(P(b, y), P(a, y), P(a, y + h), P(b, y + h), Math.floor((k + j) / 3) % 2 ? C.red : C.white, LIT); }
   for (let j = 0; j < 26; j++) for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 + 0.5; g.box(Math.cos(a) * 1.2, 1.4 + j * 1.55, Math.sin(a) * 1.2, 0.16, 0.16, 0.3, -a, BULB[(j + k) % 5], LAMP); }
   g.cyl(0, TOWER_H, 0, 1.9, 1.5, 0.9, 12, C.red, LIT); g.cyl(0, TOWER_H + 0.9, 0, 1.5, 0.1, 2.4, 12, C.yellow, LIT); g.cyl(0, TOWER_H + 3.3, 0, 0.22, 0.22, 0.4, 8, BULB[1], LAMP);
 }
@@ -171,6 +171,6 @@ export function splashFan(g, i) { // מניפת מים: משולשים צרים 
   const n = 26; for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + i, h = 0.55 + ((k * 7 + i * 3) % 10) / 14, r = 0.35 + ((k * 3 + i) % 7) / 9, w = 0.075; const x = Math.cos(a), z = Math.sin(a); const p = [x * 0.15 - z * w, 0, z * 0.15 + x * w], q = [x * 0.15 + z * w, 0, z * 0.15 - x * w], t = [x * r, h, z * r]; g.triAuto(p, q, t, C.foam, [K.PLAIN, 0, 3, 0.25]); g.triAuto(q, p, t, C.foam, [K.PLAIN, 0, 3, 0.25]); g.box(x * r * 1.12, h * 0.96, z * r * 1.12, 0.05, 0.05, 0.05, 0, C.foam, [K.PLAIN, 0, 3, 0.25], { bottom: true }); }
 }
 export function firework(g, i) { // כדור ניצוצות ברדיוס 1: פסים שיוצאים מהמרכז
-  const n = 70, c = [BULB[0], BULB[1], BULB[2], BULB[3], BULB[4], col('#FFFFFF')][i % 6], c2 = mixCol(c, [1, 1, 1], 0.6);
+  const n = 70, c = ['#8a4a08', '#8a0f0a', '#0a4a8a', '#0f7a1c', '#5a118a', '#7a6a4a'].map((h) => col(h))[i % 6], c2 = mixCol(c, [1, 1, 1], 0.22);
   for (let k = 0; k < n; k++) { const y = 1 - (2 * (k + 0.5)) / n, r = Math.sqrt(1 - y * y), a = k * 2.39996, d = [Math.cos(a) * r, y, Math.sin(a) * r], w = 0.012, u = [-Math.sin(a) * w, 0, Math.cos(a) * w]; const A = [d[0] * 0.72, d[1] * 0.72, d[2] * 0.72], B = d; slab(g, [A[0] - u[0], A[1], A[2] - u[2]], [A[0] + u[0], A[1], A[2] + u[2]], [B[0] + u[0] * 2, B[1] + w, B[2] + u[2] * 2], [B[0] - u[0] * 2, B[1] - w, B[2] - u[2] * 2], k % 3 ? c : c2, GLOW); }
 }

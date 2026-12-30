@@ -7,6 +7,13 @@ import { buildPark } from './build.js';
 import { createMovers } from './movers.js';
 import { createCrowd } from './crowd.js';
 import { coasterRide, wheelRide } from './rides.js';
+import { carouselRide, shipRide, bumperRide, flumeRide, trainRide, chairsRide, towerRide } from './rides2.js';
+import { buildGrounds } from './grounds.js';
+import { createGames, GAMES, TURN } from './games.js';
+import { createManage } from './manage.js';
+import { createFx } from './fx.js';
+import { makeSong } from '../../audio/lib/songs.js';
+import { belongings } from '../../../shared/belongings.js';
 import { isShabbat } from '../../../shared/shabbat.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -23,10 +30,16 @@ export function withFunpark(lm, { world, env, ctx }) {
   const center = new THREE.Vector3(838, 12, 1440), far = new THREE.Group(), near = new THREE.Group(); far.name = 'funpark'; near.name = 'funpark-live';
   let B = null;
   try { B = buildPark({ env, ctx, world, H: env.H }); } catch (e) { done.add('!funpark'); warn('הבנייה — ' + (e && e.stack)); return lm; }
-  const M = createMovers(), crowd = createCrowd({ group: near }), rides = [];
-  const kit = { M, crowd, env, ctx, call, api, B, wheel };
+  const M = createMovers(), crowd = createCrowd({ group: near }), rides = [], own = { park: false, chairs: false, tower: false, show: false }; // own — מה השחקן קנה
+  const kit = { M, crowd, env, ctx, call, api, B, wheel, owned: (k) => own[k] };
   const add = (f) => { try { const r = f(kit); if (r) rides.push(r); } catch (e) { warn('מתקן — ' + (e && e.stack)); } };
-  add(coasterRide); if (wheel) add(wheelRide);
+  for (const R of [coasterRide, wheel && wheelRide, carouselRide, shipRide, bumperRide, flumeRide, trainRide, chairsRide, towerRide]) if (R) add(R);
+  try { buildGrounds({ B, H: env.H, crowd }); } catch (e) { warn('הדק — ' + (e && e.stack)); }
+
+  const save = { rides: {}, free: 0, kept: 0 }, S0 = { ptxt: '' };
+  const toast = (t, icon = 'pin', ms = 3200) => call('ui', 'toast', t, { kind: 'info', icon, ms });
+  const prompt = (h) => { const key = h ? (h.keys || []).join('|') + h.text + (h.sub || '') : ''; if (key === S0.ptxt) return; S0.ptxt = key; call('ui', 'prompt', h || null); };
+  const games = createGames({ M, call, prompt, toast, ctx }), manage = createManage({ ctx, call, toast, own, save, rides }), fx = createFx({ M, call });
 
   const mk = (g, mat, name, shadow) => { const m = new THREE.Mesh(g.build(false, true), mat); m.name = name; m.matrixAutoUpdate = false; m.castShadow = shadow; m.receiveShadow = true; m.userData.tcShadowSet = true; far.add(m); return m; };
   const ground = mk(B.d, env.mats.ground, 'funpark-deck', false), walls = mk(B.g, env.mats.facade, 'funpark-walls', true);
@@ -36,23 +49,21 @@ export function withFunpark(lm, { world, env, ctx }) {
   done.add('funpark');
 
   // ---------------- מצב ----------------
-  const S = { mode: 'idle', ride: null, ticket: null, t: 0, tq: 0, yaw: 0, pitch: 0, out: false, tele: 0, ptxt: '', rides: 0, spent: 0, last: null, cam0: null, clock: 0, solid: false, dist: 1e9, added: false };
-  const save = { rides: {} };
+  const S = { mode: 'idle', ride: null, ticket: null, t: 0, tq: 0, yaw: 0, pitch: 0, out: false, tele: 0, rides: 0, spent: 0, last: null, cam0: null, clock: 0, solid: false, eat: 0, game: null, dist: 1e9, added: false };
   const eye = {}, _p = {}, f = new THREE.Vector3(), u = new THREE.Vector3(), r = new THREE.Vector3(), fwd = new THREE.Vector3();
-  const toast = (t, icon = 'pin', ms = 3200) => call('ui', 'toast', t, { kind: 'info', icon, ms });
-  const prompt = (h) => { const key = h ? (h.keys || []).join('|') + h.text + (h.sub || '') : ''; if (key === S.ptxt) return; S.ptxt = key; call('ui', 'prompt', h || null); };
   const tod = () => (ctx.clock ? ctx.clock.tod : 12), day = () => (ctx.clock && ctx.clock.day) || 1;
   const open = () => { const t = tod(); if (isShabbat(day(), t)) return 'הפארק סגור בשבת · שבת שלום'; return t >= OPEN[0] && t < OPEN[1] ? true : 'הפארק סגור עכשיו · פתוח 09:00–24:00'; };
   const camOver = (p) => call('render', 'setCameraOverride', p);
   // כמו ברכבל: F עכשיו של המשימה — לא קונים כרטיס באותה לחיצה
   const missionF = (p) => { const a = call('missions', 'active'); if (!a) return false; if (a.type === 'talk' || a.intro || a.quiet) return true; if (typeof a.objective !== 'string' || !/^F[  —-]/.test(a.objective)) return false; return !a.target || !Number.isFinite(a.target.x) || Math.hypot(a.target.x - p.x, a.target.z - p.z) < 25; };
 
+  const priceOf = (R) => (manage.band() || save.free > 0 ? 0 : R.price);
   function buy(R) {
     const o = open(); if (o !== true) { toast(o, 'clock'); return false; }
     if ((call('police', 'wanted') || 0) > 0) { toast('לא עכשיו — המשטרה מחפשת אותך', 'badge'); return false; }
-    const cost = R.free && R.free() ? 0 : R.price;
+    const cost = priceOf(R), coupon = !cost && !manage.band();
     if (cost && (call('economy', 'can', cost) === false || call('economy', 'spend', cost, 'funpark') === false)) { toast(`אין מספיק כסף — כרטיס עולה ₪${cost}`, 'coin'); return false; }
-    S.ticket = { id: R.id, t: S.clock }; S.spent += cost; ctx.emit('funpark:ticket', { ride: R.id, price: cost }); return true;
+    if (coupon) save.free--; S.ticket = { id: R.id, t: S.clock }; S.spent += cost; ctx.emit('funpark:ticket', { ride: R.id, price: cost }); return true;
   }
   function board(R) {
     S.mode = 'boarding'; S.ride = R; S.t = 0; S.ticket = null; S.yaw = S.pitch = 0; S.out = false; S.tele = 0;
@@ -60,10 +71,15 @@ export function withFunpark(lm, { world, env, ctx }) {
     const c = call('render', 'camera'); if (c) { c.getWorldDirection(fwd); S.cam0 = { x: c.position.x, y: c.position.y, z: c.position.z, fx: fwd.x, fy: fwd.y, fz: fwd.z, fov: c.fov }; }
     R.begin(); ctx.emit('funpark:board', { ride: R.id });
   }
+  function play(id) {
+    if (!manage.pay(TURN, 'funpark')) return false; S.mode = 'game'; S.t = 0; S.game = id; S.cam0 = null; games.start(id); call('player', 'setControlEnabled', false); call('player', 'setHidden', true); return true;
+  }
+  function endGame() { const o = games.out(S.game); games.abort(); S.mode = 'idle'; S.game = null; call('player', 'teleport', o.x, o.z, o.h, F); call('player', 'setHidden', false); call('player', 'setControlEnabled', true); camOver(null); prompt(null); }
   function leave(why = 'done') {
+    if (S.mode === 'game') { endGame(); return; }
     const R = S.ride; if (!R) return; const e = R.out; R.end(); S.mode = 'idle'; S.ride = null;
     call('player', 'teleport', e.x, e.z, e.h, e.y); call('player', 'setHidden', false); call('player', 'setControlEnabled', true); camOver(null); prompt(null);
-    if (why === 'done') { S.rides++; save.rides[R.id] = (save.rides[R.id] || 0) + 1; }
+    if (why === 'done') { if (R.doneText) toast(R.doneText(), 'pin', 2600); S.rides++; save.rides[R.id] = (save.rides[R.id] || 0) + 1; }
     S.last = R.id; ctx.emit('funpark:done', { ride: R.id, why });
   }
 
@@ -77,30 +93,54 @@ export function withFunpark(lm, { world, env, ctx }) {
     return c;
   };
 
+  // המוזיקה של הפארק: המלחין של המשחק (סגנון "שמחה", כלי נגינה בלבד), שיר אחרי שיר, רק כשבתוך הפארק ברגל; דועכת כשמתרחקים
+  const mus = { h: null, t: 0, seed: 77, acc: 0 }, LEN = 84;
+  function music(dt) {
+    if ((mus.acc += dt) < 0.4) return; const q = mus.acc; mus.acc = 0; mus.t -= q; const on = open() === true && S.dist < 70;
+    if (mus.h && (!on || mus.t <= 0)) { call('audio', 'stopMusic', mus.h); mus.h = null; }
+    if (!mus.h && on && S.dist < 12 && (S.mode !== 'idle' || call('player', 'mode') === 'foot') && call('audio', 'ctxState') === 'running') { mus.seed = (mus.seed * 1103515245 + 12345) >>> 0; mus.h = call('audio', 'placeMusic', 'funpark', { spec: makeSong('simcha', mus.seed, LEN), volume: 0 }) || null; mus.t = LEN; }
+    if (mus.h) call('audio', 'musicVolume', mus.h, 0.42 * (1 - smooth(S.dist / 70)));
+  }
+
   function step(dt) {
     const p = call('player', 'position'); if (!p || !Number.isFinite(p.x)) return;
     S.dist = Math.max(0, Math.hypot(p.x - 838, p.z - 1440) - 70);
     if (!S.solid && B.solids) { const V = api('vehicles'); if (V && V.addStatic) { for (const q of B.solids) V.addStatic(q[0], q[1], q[2], q[3]); S.solid = true; } }
     if (wheel) wheel.own = S.dist < 480 && open() === true;
-    if (S.dist > 520 && S.mode === 'idle') { if (S.ptxt) prompt(null); return; }
+    music(dt);
+    if (S.dist > 520 && S.mode === 'idle') { if (S0.ptxt) prompt(null); return; }
     S.clock += dt; const foot = call('player', 'mode') === 'foot', isOpen = open() === true;
     let zone = null;
     if (S.mode === 'idle' && foot && p.x < PARK.x1 + 8 && S.dist < 80) for (const R of rides) { if (R.on && !R.on()) continue; const z = R.zone; if (p.x > z.x0 && p.x < z.x1 && p.z > z.z0 && p.z < z.z1) { zone = R; break; } }
-    for (const R of rides) if (S.dist < R.near && (isOpen || R === S.ride)) R.step(dt, zone === R);
-    crowd.step(dt, { x: p.x, z: p.z, on: foot && S.mode === 'idle' });
-    if (S.mode === 'idle') idle(zone, p);
+    const who = { x: p.x, z: p.z, on: foot && S.mode === 'idle' };
+    for (const R of rides) if (S.dist < R.near && (isOpen || R === S.ride)) { const h = zone === R || !!(S.ticket && S.ticket.id === R.id); R.step(h && R !== S.ride && !R.ready() ? dt * (R.rush || 5) : dt, h, who); } // עומדים בתור — הסיבוב הנוכחי נגמר מהר יותר
+    crowd.step(dt, who);
+    if (S.mode !== 'game') games.step(dt, ctx.input, save);
+    fx.step(dt); if (own.show && isOpen && tod() >= 21 && tod() < 21.4 && S.shown !== day() && S.dist < 250) { S.shown = day(); fx.show(40); toast('מופע הזיקוקים של פארק הטיילת — להביט אל הים', 'pin', 4000); } // נשאר אחרי ערב הפתיחה
+    if (S.eat > 0 && (S.eat -= dt) <= 0) call('player', 'setAction', null);
+    if (S.mode === 'game') { S.t += dt; if (games.step(dt, ctx.input, save)) endGame(); else if (S.t > 1 && ctx.input.pressed('use')) endGame(); }
+    else if (S.mode === 'idle') idle(zone, p);
     else if (S.mode === 'boarding') { S.t += dt; if (S.t >= 1.2) { S.mode = 'riding'; S.t = 0; call('player', 'setHidden', true); if (S.ride.go) S.ride.go(); ctx.emit('funpark:riding', { ride: S.ride.id }); } }
     else if (S.mode === 'riding') riding(dt);
   }
   function idle(R, p) {
     if (S.ticket && (S.clock - S.ticket.t > 180)) S.ticket = null;
-    if (!R || missionF(p)) { if (S.ptxt) prompt(null); return; }
+    if (!(R && S.ticket && S.ticket.id === R.id) && missionF(p)) { if (S0.ptxt) prompt(null); return; }
+    if (!R) { // הקופה, דוכני האוכל ודוכני המשחק
+      const m = !manage.isOpen() && S.dist < 60 && call('player', 'mode') === 'foot' ? manage.near(p) : null, g = !m && S.dist < 60 && call('player', 'mode') === 'foot' ? games.near(p) : null;
+      if (!m && !g) { if (S0.ptxt) prompt(null); return; }
+      const o2 = open(); if (o2 !== true) { prompt({ keys: [], text: o2 }); return; }
+      if (m) { prompt({ keys: ['F'], text: m.text, sub: m.sub }); if (ctx.input.pressed('action')) { prompt(null); m.open(); } return; }
+      prompt({ keys: ['F'], text: `${g.name} · תור ₪${TURN}`, sub: games.offer(g.id) }); if (ctx.input.pressed('action')) play(g.id); return;
+    }
     const o = open(); if (o !== true) { prompt({ keys: [], text: o }); return; }
     if (S.ticket && S.ticket.id === R.id) {
       if (R.ready()) { board(R); return; }
-      const w = Math.max(1, Math.round(R.wait())); prompt({ keys: [], text: w > 3 ? `בתור · עולים בעוד ${w} שנ'` : 'בתור · עולים עכשיו', sub: R.what }); return;
+      if (R.stuck && R.stuck()) { prompt({ keys: [], text: 'הרכבת נתקעה בעלייה', sub: 'מחכים שיתקנו אותה' }); return; }
+      const w = Math.max(1, Math.round(R.wait() / (R.rush || 5))); prompt({ keys: [], text: w > 3 ? `בתור · עולים בעוד ${w} שנ'` : 'בתור · עולים עכשיו', sub: R.what }); return;
     }
-    const cost = R.free && R.free() ? 0 : R.price;
+    if (R.stuck && R.stuck()) { prompt({ keys: [], text: 'הרכבת נתקעה בעלייה', sub: 'מנשה מהפארק מחפש מי שיעזור' }); return; }
+    const cost = priceOf(R);
     prompt({ keys: ['F'], text: cost ? `${R.name} · כרטיס ₪${cost}` : `${R.name} · לעלות`, sub: R.hint });
     if (ctx.input.pressed('action')) buy(R);
   }
@@ -128,19 +168,25 @@ export function withFunpark(lm, { world, env, ctx }) {
     if (S.mode === 'riding' || S.mode === 'boarding') {
       const m = ctx.input.mouse ? ctx.input.mouse() : null; if (m && (m.locked || m.buttons)) { S.yaw = clamp(S.yaw + m.dx * 0.0022, -2.8, 2.8); S.pitch = clamp(S.pitch - m.dy * 0.0018, -0.9, 0.9); }
     }
-    if (mesh.visible) { for (const R of rides) if (d < R.near) R.draw(night, S.clock); M.flush(); }
-    if (S.mode === 'boarding' && !S.ride.boardEye) camOver(pose(S.ride, 0.0001 + S.t / 1.2)); else if (S.mode === 'riding') camOver(pose(S.ride, 1));
+    if (mesh.visible) { for (const R of rides) if (d < R.near) R.draw(night, S.clock); if (d < 200) games.draw(); fx.draw(); M.flush(); }
+    if (S.mode === 'boarding' && !S.ride.boardEye) camOver(pose(S.ride, 0.0001 + S.t / 1.2)); else if (S.mode === 'riding') camOver(pose(S.ride, 1)); else if (S.mode === 'game') { games.eye(eye); camOver({ x: eye.x, y: eye.y, z: eye.z, lx: eye.x + eye.fx * 10, ly: eye.y + eye.fy * 10, lz: eye.z + eye.fz * 10, fov: eye.fov }); }
     if (d < 200) { const c = call('render', 'camera'); if (c) { c.getWorldDirection(fwd); crowd.frame(night, S.clock, S.mode === 'idle' ? cam : { x: eye.x, y: eye.y, z: eye.z }, S.mode === 'idle' ? fwd : { x: 0, y: 0, z: 0 }, open() !== true ? 0.12 : q === 'low' ? 0.75 : 1); } } else crowd.frame(night, 0, { x: 1e5, y: 0, z: 1e5 }, fwd);
   };
 
   const A = {
     riding: () => S.mode !== 'idle', abort: (why = 'abort') => { if (S.mode !== 'idle') leave(why); S.ticket = null; prompt(null); },
-    state: () => ({ mode: S.mode, ride: S.ride && S.ride.id, ticket: S.ticket && S.ticket.id, rides: S.rides, spent: S.spent, done: { ...save.rides }, last: S.last, open: open(), dist: S.dist, stat: B.stat, people: crowd.stats(), tris: { walls: walls.geometry.attributes.position.count / 3, deck: ground.geometry.attributes.position.count / 3, movers: M.tris() }, bones: M.count() }),
+    state: () => ({ mode: S.mode, ride: S.ride && S.ride.id, ticket: S.ticket && S.ticket.id, rides: S.rides, spent: S.spent, done: { ...save.rides }, own: { ...own }, free: save.free, till: manage.till(), game: S.game || null, last: S.last, open: open(), dist: S.dist, stat: B.stat, people: crowd.stats(), tris: { walls: walls.geometry.attributes.position.count / 3, deck: ground.geometry.attributes.position.count / 3, movers: M.tris() }, bones: M.count() }),
     rides: () => rides.map((R) => ({ id: R.id, name: R.name, price: R.price, at: R.at, out: R.out, ready: R.ready(), info: R.info ? R.info() : null })),
     ride: (id) => rides.find((R) => R.id === id) || null, buy: (id) => buy(rides.find((R) => R.id === id)), look: (y, p) => { S.yaw = y; S.pitch = p || 0; }, outside: (on) => { S.out = !!on; },
+    fx, /** למשימות: 'stall' / 'release' — רכבת ההרים נתקעת בעלייה וממשיכה · 'nightly' — מופע קבוע ב-21:00 · 'coupons' — כרטיסי חינם */
+    story(what, n) { const R = rides.find((q) => q.id === 'coaster'); if (what === 'stall') R.stall(true); else if (what === 'release') R.stall(false); else if (what === 'nightly') own.show = true; else if (what === 'coupons') save.free += n || 1; },
+    /** אורח של הפארק (סיפור): כרטיס בלי תשלום */ guest: (id) => { S.ticket = { id, t: S.clock }; },
+    prize: (id) => belongings.own(id), games, manage, play, movers: M, GAMES, own: (k) => own[k], prompt: () => S0.ptxt,
+    save: () => ({ rides: { ...save.rides }, free: save.free, own: { ...own }, since: save.since, kept: save.kept, band: save.band, eaten: save.eaten }),
+    load(s) { if (S.mode !== 'idle') leave('load'); const q = s && typeof s === 'object' ? s : {}; for (const k of Object.keys(own)) own[k] = !!(q.own && q.own[k]); Object.assign(save, { rides: { ...(q.rides || {}) }, free: q.free || 0, since: q.since, kept: q.kept || 0, band: q.band, eaten: q.eaten || 0 }); S.ticket = null; },
     meshes: () => ({ walls, ground, movers: M.mesh(), near, far }), park: PARK, F,
   };
-  try { ctx.on('core:loaded', () => A.abort('loaded')); } catch { /* */ }
+  try { ctx.on('funpark:food', () => { S.eat = 2.6; call('player', 'setAction', 'eat', {}); }); ctx.on('core:loaded', () => A.abort('loaded')); } catch { /* */ }
   lm.funpark = A;
   return lm;
 }

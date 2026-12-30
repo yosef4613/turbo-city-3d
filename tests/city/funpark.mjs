@@ -68,6 +68,26 @@ if (want('base')) {
 }
 if (want('coaster')) rideOk('רכבת ההרים', await ev(() => K.ride('coaster')), { min: 40, max: 80, rise: 30, price: 25 });
 if (want('wheel')) rideOk('הגלגל הענק', await ev(() => K.ride('wheel')), { min: 60, max: 120, rise: 55, price: 20 });
+if (want('carousel')) rideOk('הקרוסלה', await ev(() => K.ride('carousel')), { min: 50, max: 80, rise: 0.4, price: 10, side: 12 });
+if (want('ship')) rideOk('ספינת הנדנדה', await ev(() => K.ride('ship')), { min: 45, max: 75, rise: 7, price: 15, side: 6 });
+if (want('bumper')) { const r = await ev(() => { const h = { n: 0 }; const o = K.ride('bumper', { input: (R, n) => { const s = Math.floor(n / 90) % 3; K.T.input.hold('up'); for (const a of ['left', 'right']) K.T.input.release(a); if (s) K.T.input.hold(s === 1 ? 'left' : 'right'); h.n = R.info().hits; } }); for (const a of ['up', 'left', 'right']) K.T.input.release(a); const c = K.C.ride('bumper').info().cars; return { ...o, hits: h.n, inside: c.every((q) => Math.abs(q[0] - 814) < 11.5 && Math.abs(q[1] - 1476) < 7) }; }); rideOk('מכוניות מתנגשות', r, { min: 60, max: 90, price: 15, side: 8 }); ok('מכוניות מתנגשות: נוהגים, מתנגשים, ואף מכונית לא יוצאת מהרחבה', r.hits > 0 && r.moved > 60 && r.inside, `${r.hits} התנגשויות`); }
+if (want('flume')) { const r = await ev(() => { let wet = 0; const o = K.ride('flume', { input: (R) => { if (R.wetNow()) wet++; } }); return { ...o, wet }; }); rideOk('מגלשת המים', r, { min: 35, max: 110, rise: 8, price: 20, side: 8 }); ok('מגלשת המים: נתז בנחיתה בבריכה', r.wet > 0, r.wet); }
+if (want('train')) rideOk('הרכבת הקטנה', await ev(() => K.ride('train')), { min: 60, max: 110, price: 10 });
+if (want('extra')) { // המתקנים שקונים: רואים אותם רק אחרי הקנייה
+  const b = await ev(() => { const { C, T } = K, m = C.manage, vis = () => ['towermast', 'chairsbase'].map((n) => { const M = C.meshes().movers; return !C.movers.hidden(C.movers.names.get(n)[0]); }); K.near(); T.api('economy').add(30000, 'test'); const v0 = vis(), no = m.buyAddon('tower'), p = m.buyPark(), a = m.buyAddon('tower'), c = m.buyAddon('chairs'); T.step(10); const v1 = vis(); T.api('core').setTime((T.clock ? T.clock.tod : 12) + 2); T.step(5); const till = m.till(), m0 = T.api('economy').money(); m.collect(); return { v0, no, p, a, c, v1, till, got: T.api('economy').money() - m0, save: C.save() }; });
+  ok('קונים את הפארק, ורק אז בונים מתקנים — ורואים אותם', !b.no && b.p && b.a && b.c && b.v0.every((q) => !q) && b.v1.every(Boolean), JSON.stringify([b.v0, b.v1]));
+  ok('הקופה של הפארק מתמלאת, ואוספים אותה', b.till > 200 && b.got === b.till, `₪${b.till}`);
+  const s = await ev(() => { const s1 = K.C.save(); K.C.load({}); const e = K.C.save(); K.C.load(s1); return { e: e.own.park, back: K.C.save().own }; }); ok('הקנייה נשמרת ונטענת', !s.e && s.back.park && s.back.tower && s.back.chairs);
+  rideOk('מגדל הנפילה', await ev(() => K.ride('tower')), { min: 35, max: 60, rise: 34, price: 0, side: 4 });
+  rideOk('כיסאות מעופפים', await ev(() => K.ride('chairs')), { min: 45, max: 70, rise: 2, price: 0, side: 8 });
+}
+if (want('games')) for (const id of ['hoops', 'rings', 'ducks', 'hammer']) {
+  const r = await ev((id) => { const { C, T, P } = K, A = C.games, e0 = T.api('economy').money(); T.api('economy').add(100, 'test'); const o = A.out(id); P.teleport(o.x, o.z, Math.PI); T.step(20); const txt = C.prompt(), out = [];
+    for (const good of [true, false]) { const m0 = T.api('economy').money(); T.input.tap('action'); let n = 0, k = 0; while (C.state().game && n < 60 * 90) { T.step(1); n++; if (n > 40 && !A.busy() && A.G.n < A.games[id].shots && (good ? A.error() < (id === 'hammer' ? 0.03 : 0.12) : A.error() > (id === 'ducks' || id === 'rings' ? 0.3 : 0.75))) { A.press(); k++; T.step(1); } } T.step(10); out.push({ ...A.G.last, k, paid: m0 - T.api('economy').money(), sec: Math.round(n / 60) }); }
+    return { txt, out, won: A.G.won, control: P.controlEnabled(), e0 }; }, id);
+  ok(`דוכן ${id}: המחיר והפרסים כתובים לפני שמשלמים`, /₪10/.test(r.txt) && /—/.test(r.txt), r.txt.slice(0, 120));
+  ok(`דוכן ${id}: משחק טוב — הפרס הגדול; משחק גרוע — בלי פרס; ₪10 לתור`, !!r.out[0].prize && !r.out[1].prize && r.out.every((q) => q.paid === 10) && r.control, JSON.stringify(r.out));
+}
 ok('בלי שגיאות בקונסול', errs.length === 0, errs.slice(0, 3).join(' | '));
 await browser.close(); server.close && server.close();
 console.log(fails ? `✘ ${fails} נכשלו` : 'הכול עבר'); process.exit(fails ? 1 : 0);

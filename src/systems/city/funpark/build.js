@@ -38,7 +38,7 @@ export function buildPark({ env, ctx, world, H }) {
     let s = h * (sub ? 0.46 : 0.6); x2.font = `900 ${s}px ${FONT}`; while (x2.measureText(t).width > w * 0.88 && s > 8) { s *= 0.92; x2.font = `900 ${s}px ${FONT}`; }
     x2.fillText(t, w / 2, sub ? h * 0.38 : h * 0.53); if (sub) { let q = h * 0.24; x2.font = `700 ${q}px ${FONT}`; while (x2.measureText(sub).width > w * 0.86 && q > 6) { q *= 0.92; x2.font = `700 ${q}px ${FONT}`; } x2.fillStyle = edge; x2.fillText(sub, w / 2, h * 0.74); }
   };
-  const bulbs = (x0, y0, z0, x1, y1, z1, n, sag = 0, size = 0.13) => { for (let k = 0; k <= n; k++) { const t = k / n; box(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - sag * 4 * t * (1 - t), z0 + (z1 - z0) * t, size, size, size * 1.2, BULB[k % 5], LAMP, { bottom: true }); } };
+  const bulbs = (x0, y0, z0, x1, y1, z1, n, sag = 0, size = 0.13) => { const Y = (t) => y0 + (y1 - y0) * t - sag * 4 * t * (1 - t) + size * 1.1; if (sag) for (let k = 0; k < 6; k++) { const a = k / 6, b = (k + 1) / 6; g.beam(x0 + (x1 - x0) * a, Y(a), z0 + (z1 - z0) * a, x0 + (x1 - x0) * b, Y(b), z0 + (z1 - z0) * b, 0.035, C.dark, PL); } for (let k = 0; k <= n; k++) { const t = k / n; box(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - sag * 4 * t * (1 - t), z0 + (z1 - z0) * t, size, size, size * 1.2, BULB[k % 5], LAMP, { bottom: true }); } };
   const { x0: X0, x1: X1, z0: Z0, z1: Z1 } = PARK;
 
   // ---------- הדק: קרשים, רחוב מרוצף באמצע, שוליים ועמודים בים ----------
@@ -169,7 +169,7 @@ export function buildPark({ env, ctx, world, H }) {
 
   // ---------- פנסים עם דגלונים לאורך הרחוב ----------
   {
-    const post = (x, z, k) => { g.cyl(x, F, z, 0.16, 0.09, 4.6, 8, C.navy, PL, { noTop: true, smooth: true }); g.cyl(x, F + 4.6, z, 0.24, 0.34, 0.5, 8, BULB[0], LAMP); g.cyl(x, F + 5.1, z, 0.42, 0.05, 0.35, 8, C.red, LIT); for (const s of [-1, 1]) g.triAuto([x + s * 0.1, F + 4.2, z], [x + s * 0.95, F + 3.9, z], [x + s * 0.1, F + 3.3, z], HUES[k % 8], LIT), g.triAuto([x + s * 0.95, F + 3.9, z], [x + s * 0.1, F + 4.2, z], [x + s * 0.1, F + 3.3, z], HUES[k % 8], LIT); lights.push({ x, z, y: F + 4.8, h: 4.8, sel: 1, r: 14 }); disc(x, z, 0.16, F - 0.3, F + 4, 'lamp', 6); };
+    const post = (x, z, k) => { g.cyl(x, F, z, 0.16, 0.09, 4.6, 8, C.navy, PL, { noTop: true, smooth: true }); g.cyl(x, F + 4.6, z, 0.24, 0.34, 0.5, 8, BULB[0], LAMP); g.cyl(x, F + 5.1, z, 0.42, 0.05, 0.35, 8, C.red, LIT); for (const s of [-1, 1]) g.triAuto([x + s * 0.1, F + 4.2, z], [x + s * 0.72, F + 3.95, z], [x + s * 0.1, F + 3.5, z], HUES[k % 8], LIT), g.triAuto([x + s * 0.72, F + 3.95, z], [x + s * 0.1, F + 4.2, z], [x + s * 0.1, F + 3.5, z], HUES[k % 8], LIT); lights.push({ x, z, y: F + 4.8, h: 4.8, sel: 1, r: 14 }); disc(x, z, 0.16, F - 0.3, F + 4, 'lamp', 6); };
     const Z = [st.z - 7, st.z + 3.2]; let k = 0;
     for (let x = 799; x < 880; x += 13) { for (const z of Z) if (!(x > 861 && x < 867)) post(x, z, k++); }
     for (const [x, z] of [[834, 1463], [834, 1433], [834, 1415], [797.5, 1463], [797.5, 1433], [860, 1463], [860, 1433], [868, 1410], [881, 1410], [868, 1488]]) post(x, z, k++);

@@ -190,6 +190,7 @@ export function placeItem(B, it, P, y, toL, t, X = {}) {
   const cab = (opt = {}, ww = w) => FL(KS.frontK, 'cabinet', { color: KS.front, top: KS.top, topK: KS.topK, handle: KS.handle, ...opt }, ww);
   const woodCab = (opt = {}) => FL(SURF.wood, 'cabinet', { color: wood, top: mul(wood, 0.9), handle: metal, ...opt, topK: opt.top > 0xd00000 ? K.marble : K.wood });
   const sofaMix = mix(fab, 0xf1e6d0, 0.25);
+  if (kp.prizes) Kp.prizes(B, kp.prizes, w, it.k === 'cabinet' ? h : h + 0.005, d, it.k === 'cabinet'); // הפרסים מפארק הטיילת
   switch (it.k) {
     case 'cot1': case 'cot2': case 'cot3':
       if (X.kids && w > 1.3) for (const s of [-1, 1]) { B.at(s * (w / 2 - 0.37), 0, 0); F('bed', { accent: s < 0 ? 0x3f7fb8 : 0xe0963a, wood: 0xc79a62, head: s < 0 ? 0x7fb0d4 : 0xf0c070, duvet: s < 0 ? 0xeaf3f8 : 0xfbf1dc }, 0.74, d, 0.95); B.pop(); } // שתי מיטות צרות זו ליד זו

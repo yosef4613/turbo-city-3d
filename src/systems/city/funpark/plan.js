@@ -73,3 +73,12 @@ export function trainTrack() {
   rail.gap = P.gap;
   return rail;
 }
+
+// ---------- הדוכנים: שורה אחת לאורך הרחוב, הפנים צפונה (אל הרחוב) ----------
+export const STALL_Z = 1498.8;
+export const STALLS = [
+  { id: 'falafel', x: 802.5, kind: 'food', name: 'פלאפל הטיילת', hue: 'green' }, { id: 'popcorn', x: 808.5, kind: 'food', name: 'פופקורן', hue: 'red' },
+  { id: 'hoops', x: 815.5, kind: 'game', name: 'קליעה לסל', hue: 'orange' }, { id: 'rings', x: 821.5, kind: 'game', name: 'זריקת טבעות', hue: 'purple' },
+  { id: 'ducks', x: 828.5, kind: 'game', name: 'דיג ברווזונים', hue: 'blue' }, { id: 'hammer', x: 834.5, kind: 'game', name: 'פטיש הכוח', hue: 'red' },
+  { id: 'icecream', x: 841.5, kind: 'food', name: 'גלידה וקרח', hue: 'teal' }, { id: 'drinks', x: 847.5, kind: 'food', name: 'מיץ טבעי', hue: 'yellow' },
+];

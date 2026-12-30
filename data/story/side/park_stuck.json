@@ -1,0 +1,347 @@
+{
+ "id": "park_stuck",
+ "name": "תקועים למעלה",
+ "giver": "ss_park_menashe",
+ "summary": "רכבת ההרים של פארק הטיילת נעצרה באמצע העלייה, עם נוסעים. מנשה צריך ידיים של מוסכניק.",
+ "cast": {
+  "ss_park_menashe": {
+   "name": "מנשה",
+   "short": "מנשה",
+   "role": "מנהל פארק הטיילת",
+   "color": "#d9342b",
+   "voice": "Orus",
+   "style": "a cheerful amusement park manager in his fifties, a bit out of breath, warm and quick",
+   "gameVoice": {
+    "pitch": 128,
+    "range": 7,
+    "rate": 4.6,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "חם, מהיר",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.74,
+    "age": 52,
+    "build": {
+     "width": 1.08,
+     "belly": 0.5,
+     "shoulders": 1.02
+    },
+    "skin": "#d3a17e",
+    "hair": {
+     "style": "short",
+     "color": "#5a4a3c"
+    },
+    "brows": {
+     "thick": 0.7,
+     "color": "#4a3c30"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#6b5a4a",
+     "length": 0.8
+    },
+    "glasses": null,
+    "face": {
+     "jaw": 1.0,
+     "nose": "round",
+     "cheeks": 0.6,
+     "wrinkles": 0.4
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#f4efe2",
+     "main": "#b3261e",
+     "trousers": "#23272e",
+     "trim": "#f5b51e",
+     "shoes": "#1a1a1c",
+     "kippah": "#1f2a44"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.7,
+     "energy": 0.7,
+     "gesture": "storyteller"
+    }
+   }
+  }
+ },
+ "start": {
+  "at": {
+   "x": 877,
+   "z": 1490.6,
+   "h": 1.57
+  },
+  "hours": [
+   9,
+   23
+  ],
+  "hook": {
+   "char": "ss_park_menashe",
+   "shout": {
+    "id": "ss_park_stuck.00",
+    "char": "ss_park_menashe",
+    "text": "סליחה! אתה ממוסך טורבו? הרכבת שלי נתקעה באוויר!"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_park_stuck.01",
+    "char": "ss_park_menashe",
+    "text": "תסתכל למעלה. רואה? עשרים איש יושבים שם ומסתכלים על הים."
+   },
+   {
+    "id": "ss_park_stuck.02",
+    "char": "yosef",
+    "text": "הם נראים רגועים."
+   },
+   {
+    "id": "ss_park_stuck.03",
+    "char": "ss_park_menashe",
+    "text": "הם חושבים שזה חלק מהנסיעה. יש לי בערך חמש דקות עד שמישהו ישאל."
+   },
+   {
+    "id": "ss_park_stuck.04",
+    "char": "yosef",
+    "text": "חשמל או מכניקה?"
+   },
+   {
+    "id": "ss_park_stuck.05",
+    "char": "ss_park_menashe",
+    "text": "לך ללוח ליד הפסים ותגיד לי אתה. אני יודע למכור כרטיסים."
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "s1",
+   "type": "park_work",
+   "objective": "תקן את רכבת ההרים",
+   "hint": "בדוק את לוח הבקרה ברציף של רכבת ההרים",
+   "start": "stall",
+   "coupons": 2,
+   "spots": [
+    {
+     "at": {
+      "x": 801,
+      "z": 1404.6
+     },
+     "r": 2.4,
+     "text": "לבדוק את לוח הבקרה",
+     "doing": "קורא את הנורות",
+     "sec": 2.4,
+     "pose": "inspect",
+     "sfx": "click",
+     "lines": [
+      {
+       "id": "ss_park_stuck.06",
+       "char": "yosef",
+       "text": "המנוע תקין. השרשרת קפצה מהגלגל. זה בבית המנוע, בקצה."
+      }
+     ]
+    },
+    {
+     "at": {
+      "x": 793.2,
+      "z": 1405.4
+     },
+     "r": 2,
+     "text": "לפתוח את מכסה המנוע",
+     "doing": "המכסה נפתח",
+     "sec": 2,
+     "pose": "turn",
+     "sfx": "clank"
+    },
+    {
+     "at": {
+      "x": 793.2,
+      "z": 1405.4
+     },
+     "r": 2,
+     "text": "להחזיר את השרשרת לגלגל",
+     "doing": "מושך את השרשרת למקום",
+     "sec": 3.4,
+     "pose": "work",
+     "sfx": "tuning",
+     "lines": [
+      {
+       "id": "ss_park_stuck.07",
+       "char": "yosef",
+       "text": "שן אחר שן. כמו שרשרת של אופניים, רק ששוקלת כמו משאית."
+      }
+     ]
+    },
+    {
+     "at": {
+      "x": 793.2,
+      "z": 1405.4
+     },
+     "r": 2,
+     "text": "להדק את הבורג",
+     "doing": "מהדק",
+     "sec": 2.4,
+     "pose": "turn",
+     "sfx": "tuning"
+    },
+    {
+     "at": {
+      "x": 801,
+      "z": 1404.6
+     },
+     "r": 2.4,
+     "text": "להפעיל את המנוע",
+     "doing": "המנוע מתחיל לעבוד",
+     "sec": 1.6,
+     "pose": "reach",
+     "sfx": "motor",
+     "story": "release",
+     "lines": [
+      {
+       "id": "ss_park_stuck.08",
+       "char": "yosef",
+       "text": "זזה. עכשיו להתרחק מהפסים."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "type": "drive_to",
+   "hint": "חזור למנשה ליד השער",
+   "at": {
+    "x": 877,
+    "z": 1490.6
+   },
+   "onFoot": true,
+   "radius": 5
+  },
+  {
+   "id": "s3",
+   "type": "talk",
+   "hint": "דבר עם מנשה",
+   "lines": [
+    {
+     "id": "ss_park_stuck.09",
+     "char": "ss_park_menashe",
+     "text": "הם ירדו, ואתה יודע מה הם אמרו? שוב!"
+    },
+    {
+     "id": "ss_park_stuck.10",
+     "char": "yosef",
+     "text": "תשמן את השרשרת כל שבוע. לא כל שנה."
+    },
+    {
+     "id": "ss_park_stuck.11",
+     "char": "ss_park_menashe",
+     "text": "כל שבוע. כתבתי על היד. עכשיו תגיד לי, כמה אני חייב לך?"
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "type": "choice",
+   "flag": "pay",
+   "q": "מנשה רוצה לשלם על התיקון. מה תגיד לו?",
+   "objective": "החלט",
+   "options": [
+    {
+     "id": "money",
+     "label": "350 שקל, כמו כל תיקון",
+     "lines": [
+      {
+       "id": "ss_park_stuck.18",
+       "char": "ss_park_menashe",
+       "text": "הוגן. קח, וגם שני כרטיסים. תעלה, הפעם היא תגיע עד הסוף."
+      }
+     ]
+    },
+    {
+     "id": "rides",
+     "label": "סיבוב חינם לכל מי שנתקע",
+     "lines": [
+      {
+       "id": "ss_park_stuck.19",
+       "char": "yosef",
+       "text": "תן סיבוב חינם לכל מי שישב שם למעלה."
+      },
+      {
+       "id": "ss_park_stuck.20",
+       "char": "ss_park_menashe",
+       "text": "לכל העשרים?! ...אתה יודע מה? הם יספרו על זה לכל העיר. וגם לך שני כרטיסים."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 100
+ },
+ "world": [
+  {
+   "npc": "ss_park_menashe",
+   "at": {
+    "x": 877,
+    "z": 1490.6,
+    "h": 1.57
+   },
+   "if": [
+    "done",
+    "pay=money",
+    "!@done:ss_park_night"
+   ],
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_park_stuck.12",
+     "char": "ss_park_menashe",
+     "text": "כל שבוע! שימנתי הבוקר!"
+    },
+    {
+     "id": "ss_park_stuck.13",
+     "char": "ss_park_menashe",
+     "text": "אם משהו חורק, אני כבר יודע למי להתקשר."
+    }
+   ]
+  },
+  {
+   "npc": "ss_park_menashe",
+   "at": {
+    "x": 877,
+    "z": 1490.6,
+    "h": 1.57
+   },
+   "if": [
+    "done",
+    "pay=rides",
+    "!@done:ss_park_night"
+   ],
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_park_stuck.21",
+     "char": "ss_park_menashe",
+     "text": "כל העשרים חזרו. ועם בני דודים!"
+    },
+    {
+     "id": "ss_park_stuck.22",
+     "char": "ss_park_menashe",
+     "text": "השרשרת משומנת. גם אני, קצת."
+    }
+   ]
+  }
+ ],
+ "rewards": [
+  {
+   "if": "pay=money",
+   "money": 250
+  }
+ ]
+}

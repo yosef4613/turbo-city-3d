@@ -10,21 +10,25 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const N = 2 * Math.PI;
 
 // ---------- רכבת ההרים ----------
-export function coasterRide({ M, crowd }) {
+export function coasterRide({ M, crowd, call }) {
   const T = coasterTrack(), CARS = 5, GAP = 2.72, STOP = 21.5, k0 = M.add('coaster', CARS, coasterCar), p = {}, q = {}, S = { s: STOP, v: 0, dwell: 14, hold: false, gone: 0 };
   const run = () => S.s < STOP - 0.01 || S.gone > 0;
-  let mine = false, fin = false;
+  let mine = false, fin = false, stuck = false, snd = 0;
   const R = {
-    id: 'coaster', name: 'סופת הים', what: 'רכבת ההרים', price: 25, near: 450, track: T, cars: CARS,
+    id: 'coaster', name: 'סופת הים', what: 'רכבת ההרים', price: 25, near: 450, rush: 2.5, track: T, cars: CARS,
     at: { x: PARK.station.x1 - 6.6, z: PARK.station.z + 2.6, y: F + 1.05, r: 3.2 }, zone: { x0: PARK.station.x0, x1: PARK.station.x1, z0: PARK.station.z + 0.9, z1: PARK.station.z + 8.6 },
     out: { x: PARK.station.x1 - 9, z: PARK.station.z - 2.4, h: Math.PI / 2, y: F + 1.05 }, hint: '37 מטר, לולאה וסליל מעל הים',
     draw() { for (let i = 0; i < CARS; i++) { trackAt(T, S.s - i * GAP, p); M.frame(k0 + i, p, 0.02); } },
+    /** תקלה בסיפור: הרכבת עומדת באמצע העלייה עד שמתקנים */
+    stall(on) { stuck = on; if (on) { S.s = 92; S.gone = 92 - STOP; S.v = 0; } }, stuck: () => stuck,
     step(dt, hold) {
+      if (stuck) return;
       if (!run()) { S.v = 0; if (S.dwell > 0) S.dwell -= dt; if (S.dwell <= 0 && !hold && !mine) R.leave(); return; }
       trackAt(T, S.s - GAP * 2, p); let v = p.v; const left = STOP - S.s;
       if (S.gone > 0 && S.gone < 6) v = Math.min(v, 0.5 + S.gone * 0.8);
       if (S.gone > 40 && left > 0 && left < 9) v = Math.min(v, Math.max(0.25, Math.sqrt(2 * 0.75 * left)));
       S.v += clamp(v - S.v, -14 * dt, 12 * dt); if (Math.abs(v - S.v) > 3) S.v = v; const ds = S.v * dt; S.gone += ds; S.s += ds;
+      if (mine && (snd -= dt) <= 0) { const up = p.tag === 'lift'; if (up || S.v > 15) call('audio', 'play', up ? 'clockTick' : 'whoosh', { volume: up ? 0.5 : clamp(S.v / 40, 0.2, 0.6) }); snd = up ? 0.42 : 1.5; } // נקישות השרשרת, ואחר כך הרוח
       if (S.s >= T.L) S.s -= T.L;
       if (S.gone > T.L - 12 && S.s >= STOP - 0.03 && S.s < STOP + 6) { S.s = STOP; S.gone = 0; S.v = 0; S.dwell = 22; if (mine) fin = true; }
     },
@@ -61,7 +65,7 @@ export function wheelRide({ M, wheel }) {
   const lowest = () => { let b = 0, e = 9; for (let k = 0; k < NC; k++) { const d = Math.abs(off(k)); if (d < e) { e = d; b = k; } } return [b, e]; };
   const SLOW = N / 300;
   const R = {
-    id: 'wheel', name: 'גלגל הטיילת', what: 'הגלגל הענק', price: 20, near: 500, hint: '70 מטר מעל החוף · סיבוב של דקה וחצי',
+    id: 'wheel', name: 'גלגל הטיילת', what: 'הגלגל הענק', price: 20, near: 500, rush: 1, hint: '70 מטר מעל החוף · סיבוב של דקה וחצי',
     at: { x: W.x + 3, z: W.z, y: F + 2.75, r: 2.6 }, zone: { x0: W.x + 1.5, x1: W.x + 4.6, z0: W.z - 2.8, z1: W.z + 8 }, out: { x: W.x - 3, z: W.z - 1, h: 0, y: F + 2.75 },
     step(dt) { let rate = SLOW; if (S.cab >= 0) { const d = Math.abs(off(S.cab)); rate = (N / 82) * clamp(0.16 + d * 1.6, 0.16, 1); } wheel.th = (wheel.th + rate * dt) % (N * 1000); if (S.cab >= 0) S.th += rate * dt; },
     draw() { if (S.cab < 0) { M.hide(k0); return; } cabin(S.cab, pos); M.stand(k0, pos.x, pos.y, pos.z, W.ang); },
