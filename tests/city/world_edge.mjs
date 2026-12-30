@@ -19,7 +19,7 @@ const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0),
 const page = await browser.newPage({ viewport: { width: 480, height: 270 } }), errs = []; page.on('pageerror', (e) => errs.push(e.message));
 await page.goto(`${server.url}?test&nosave&nomenu&tod=11&q=low&rq=low`); await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 240000 });
 // [שם, x, z, כיוון]
-const RUNS = [['מזרח', 3880, 2900, 1.57], ['מזרח באלכסון', 3880, 1150, 1.0], ['דרום', 2400, 3890, 3.14], ['דרום באלכסון', 1300, 3890, 2.5], ['צפון־מערב', 700, 110, 0], ['צפון־מזרח', 3500, 110, 0.4], ['הצפון', 1760, -940, 0], ['הצפון, מערב', 1052, -150, -1.57], ['הצפון, מזרח', 2948, -120, 1.57]];
+const RUNS = [['מזרח', 3880, 3300, 1.57], ['מזרח באלכסון', 3880, 1150, 1.0], ['דרום', 2400, 3890, 3.14], ['דרום באלכסון', 1300, 3890, 2.5], ['צפון־מערב', 700, 110, 0], ['צפון־מזרח', 3500, 110, 0.4], ['הצפון', 1760, -940, 0], ['הצפון, מערב', 1052, -150, -1.57], ['הצפון, מזרח', 2948, -120, 1.57]];
 for (const type of ['jeep', 'sport']) for (const [n, x, z, h] of RUNS) {
   if (type === 'sport' && !['מזרח', 'דרום באלכסון', 'הצפון'].includes(n)) continue;
   const r = await page.evaluate(({ type, x, z, h, n }) => {
