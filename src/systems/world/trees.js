@@ -84,12 +84,13 @@ export function createLeafAtlas() {
   });
   // כף דקל — ציר מרכזי ועלעלים משני הצדדים (למטה = הבסיס)
   cell(CELL.PALM, () => {
-    for (let y = 252; y > 8; y -= 4.6) {
+    // (r8-beauty) עלעלים מחודדים ונפרדים, עם רווחים שרואים דרכם שמיים וקצה משונן — לפני כן הם התאחדו ללוח אחד
+    for (let y = 250; y > 10; y -= 13) {
       const t = (256 - y) / 256;
-      const L = 116 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.96 + 0.05)), 0.6);
+      const L = 118 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.94 + 0.06)), 0.6);
       for (const s of [-1, 1]) {
-        g.strokeStyle = fill(140 + rnd() * 105); g.lineWidth = 3.4;
-        g.beginPath(); g.moveTo(128, y); g.quadraticCurveTo(128 + s * L * 0.5, y - 14, 128 + s * L, y - 40 - rnd() * 10); g.stroke();
+        const l = L * (0.84 + rnd() * 0.16), ty = y - 40 - rnd() * 14, x = 128 + s * l, mx = 128 + s * l * 0.62, w = 8;
+        g.fillStyle = fill(150 + rnd() * 95); g.beginPath(); g.moveTo(128, y - w); g.quadraticCurveTo(mx, y - 15 - w, x, ty); g.quadraticCurveTo(mx, y - 15 + w * 1.3, 128, y + w); g.fill();
       }
     }
     g.strokeStyle = fill(215); g.lineWidth = 6; g.beginPath(); g.moveTo(128, 256); g.lineTo(128, 6); g.stroke();
