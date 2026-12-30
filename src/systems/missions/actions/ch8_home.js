@@ -26,7 +26,7 @@ function nav(st, E, tg, r = 1.5) {
   if (m.in && D(E.pos(), spot(E, 'door')) > 9) { homeApi(E).exit(); st.near = false; return false; }
   if (m.in && (hop(E, g.here ? tg : { ...g, f: m.f }))) { st.near = false; return false; }
   // רחוק מהבית (יצאו משם, או נטענה שמירה): קודם חוזרים, ורק אז "לך אל ארון החשמל"
-  if (!m.in) { const q = spot(E, 'park') || spot(E, 'door'); if (q && D(m, q) > 90) { st.nav = { x: q.x, z: q.z, y: q.y, here: false, label: 'הבית', text: m.vid ? 'סע אל הבית שעל הגבעה' : 'חזור אל הבית שעל הגבעה' }; st.d = D(m, q); st.near = false; st.req = null; REAL.setMark(c, null); return false; } }
+  if (!m.in) { const q = spot(E, 'park') || spot(E, 'door'); if (q && D(m, q) > 90 && D(tg, q) < 90) { /* יעד שלא בבית (h1.s1: הטנדר ליד המוסך) — ישר אליו */ st.nav = { x: q.x, z: q.z, y: q.y, here: false, label: 'הבית', text: m.vid ? 'סע אל הבית שעל הגבעה' : 'חזור אל הבית שעל הגבעה' }; st.d = D(m, q); st.near = false; st.req = null; REAL.setMark(c, null); return false; } }
   st.nav = g; st.d = D(m, g); st.near = !!g.here && st.d <= r && !m.vid && !m.climbing;
   if (m.vid && st.d < 30) { st.req = { foot: true }; } else st.req = null;
   if (st.near) REAL.setMark(c, null); else REAL.setMark(c, g.mx ?? g.x, g.mz ?? g.z, g.here ? 1.0 : 1.7, true, g.y);
