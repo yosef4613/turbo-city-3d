@@ -100,6 +100,7 @@ if (PART !== '1') {
 const h = await ev(() => {
   const T = window.__TC3D, f = window.__f, out = {};
   f.M.start('m04', { force: true });
+  f.until(() => T.state().missions.comms > 0, 10); // שיחת הפתיחה התחילה; המונה מתחיל כשהיא נגמרת
   f.until(() => f.M.active() && !f.M.active().intro && !T.state().missions.comms, 90);
   out.hint = f.until(() => f.count('mission:hint') > 0, 120);
   out.text = (f.seen.find((e) => e.type === 'mission:hint') || { p: {} }).p.text;

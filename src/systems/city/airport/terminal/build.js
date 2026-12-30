@@ -104,14 +104,14 @@ function buildTerminal(P, L, holes = []) {
     for (let z = 3; z < ZWIN - 3; z += 4) B.beam([x, 13.2, z], [x, 14.4, z + 2], 0.09, C.steel, S.metal);
   }
   // פסי אור תלויים לאורך האולם
-  const LAND = [-LAND_X, 0, LAND_X, ZSEC], AIR = [HALL.x0, ZSHOP, HALL.x1, ZWIN];
+  const LAND = [-LAND_X, 0, LAND_X, ZSEC], AIRSIDE = [HALL.x0, ZSHOP, HALL.x1, ZWIN];
   for (let x = -198; x <= 198; x += 12) for (const z of [5, 13, 20, 29, 37, 46]) {
     if (z < ZSEC && Math.abs(x) > LAND_X - 4) continue;
     if (z === 29 && !(x > 104 && x < 172)) continue;
     box(x - 6, 11.5, z - 0.14, x + 6, 11.66, z + 0.14, C.dark, S.metal, { skip: 'bew' });
     box(x - 6, 11.46, z - 0.1, x + 6, 11.5, z + 0.1, '#fff0d4', S.glow, { bot: true, skip: 't' });
     for (const e of [-3.6, 3.6]) B.beam([x + e, 11.66, z], [x + e, 13.5, z], 0.02, C.dark, S.metal);
-    lamp(x, z, z > 42 ? 0.34 : 0.44, 8.5, { w: 11.8, d: 0.2, h: 4.2, room: z < ZSEC ? LAND : z === 29 ? null : AIR });
+    lamp(x, z, z > 42 ? 0.34 : 0.44, 8.5, { w: 11.8, d: 0.2, h: 4.2, room: z < ZSEC ? LAND : z === 29 ? null : AIRSIDE });
   }
 
   // ================= הקיר הצפוני (חזית הנוסעים): זכוכית עם הדלתות =================
