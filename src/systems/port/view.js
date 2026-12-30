@@ -62,13 +62,13 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
   const slotBox = [], slotT = [];
   let painted = 0;
   function slotFor(b, t) {
-    if (b.slot != null && slotBox[b.slot] === b) { slotT[b.slot] = t; return b.slot; }
+    if (b.stow != null && slotBox[b.stow] === b) { slotT[b.stow] = t; return b.stow; }
     if (painted >= 6) return -1; // עד 6 מספרים חדשים בפריים
     let k = -1;
     for (let i = 0; i < nums.capacity; i++) if (!slotBox[i]) { k = i; break; }
     if (k < 0) { let old = t - 1; for (let i = 0; i < nums.capacity; i++) if (slotT[i] < old) { old = slotT[i]; k = i; } }
     if (k < 0) return -1;
-    slotBox[k] = b; slotT[k] = t; b.slot = k; painted++;
+    slotBox[k] = b; slotT[k] = t; b.stow = k; painted++;
     nums.setSlot(k, b.num, b.ty === 'tank' ? -1 : b.own, COLORS[b.ci]);
     return k;
   }
@@ -95,7 +95,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
   function letGo(b) { const c = b.at; still.hide(c.k); freeK.push(c.k); c.k = -1; held.delete(b); }
   function drawUnit(u) {
     if (u.sh) { // על הסיפון: עם הנדנוד של האונייה
-      const sl = u.slot; if (!sl || !u.sh.obj) return;
+      const sl = u.stow; if (!sl || !u.sh.obj) return;
       // מרחוק (מעל 600 מ') ואונייה קשורה: הנדנוד קטן מפיקסל — המכולות עומדות ברשת הקבועה, והמקום מתעדכן פעם בשנייה
       if (still && !(u.sh.vs > 0.01) && d2xz(u.sh.x, u.sh.z) > 360000) {
         const n = u.boxes.length;
