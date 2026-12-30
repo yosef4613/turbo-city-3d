@@ -4,7 +4,7 @@ import { FL, ROOM } from './cruise_plan.js';
 
 const P = Math.PI, P2 = P * 2, E = P / 2, H = 4.2, [X0, Z0, X1, Z1] = ROOM.dining;
 const T = {
-  cloth: m('fabric', '#fffdf6'), wine: m('fabric', '#7b3440'), seat: m('fabric', '#ecd9ae'), mah: m('veneer', '#69402f', { gloss: 0.45 }), mahD: m('veneer', '#3f241a', { gloss: 0.4 }), gold: m('metal', '#d9b878', { gloss: 0.9 }), goldF: m('fabric', '#d6b478'),
+  cloth: m('fabric', '#fffdf6'), burg: m('fabric', '#7b3440'), seat: m('fabric', '#ecd9ae'), mah: m('veneer', '#69402f', { gloss: 0.45 }), mahD: m('veneer', '#3f241a', { gloss: 0.4 }), gold: m('metal', '#d9b878', { gloss: 0.9 }), goldF: m('fabric', '#d6b478'),
   china: m('flat', '#ffffff', { gloss: 0.5 }), glass: m('flat', '#cfe6ea', { gloss: 1 }), silver: m('metal', '#b4bdc5', { gloss: 0.9 }), stone: m('marble', '#f6eee0', { gloss: 0.8 }), straw: m('slats', '#c99a55', { scale: 0.18 }), crust: m('flat', '#c47f38'), crustL: m('flat', '#dfa860'), leaf: m('flat', '#4f8a3a'), rose: m('flat', '#c8324a'), blush: m('flat', '#f7d9cf'), cream: m('flat', '#fff4dc'),
 };
 // ---------- המידות של החדר ----------
@@ -38,11 +38,11 @@ const posy = (g, y, s = 1) => { g.cyl(0, y, 0, 0.07 * s, 0.1 * s, 0.08 * s, T.go
 function table(K, t) {
   const [x, z, n, a0] = TABLES[t];
   K.put([x, z, 0], TR * 1.9, TR * 1.9, 0.76, (g) => {
-    cloth(g, TR, 0.76, 0.27, T.cloth); g.cyl(0, 0, 0, 0.34, 0.3, 0.3, T.mahD, 10, { noTop: true }); disc(g, 0, 0.763, 0, TR - 0.055, TR - 0.03, T.goldF, true, 24); fan(g, 0, 0.763, 0, 0.26, T.wine, 16, true); disc(g, 0, 0.765, 0, 0.235, 0.255, T.goldF, true, 16);
+    cloth(g, TR, 0.76, 0.27, T.cloth); g.cyl(0, 0, 0, 0.34, 0.3, 0.3, T.mahD, 10, { noTop: true }); disc(g, 0, 0.763, 0, TR - 0.055, TR - 0.03, T.goldF, true, 24); fan(g, 0, 0.763, 0, 0.26, T.burg, 16, true); disc(g, 0, 0.765, 0, 0.235, 0.255, T.goldF, true, 16);
     posy(g, 0.765);
     for (let i = 0; i < n; i++) {
       const a = a0 + (i / n) * P2, c = Math.cos(a), s = Math.sin(a), q = (r, u) => [s * r + c * u, -c * r + s * u], p = q(0.6, 0), v = q(0.42, 0.17), w = q(0.4, -0.02);
-      fan(g, p[0], 0.768, p[1], 0.155, T.gold, 12); g.cyl(p[0], 0.77, p[1], 0.085, 0.13, 0.014, T.china, 10); g.cyl(p[0], 0.784, p[1], 0.06, 0.004, 0.15, i % 2 ? T.wine : T.goldF, 4); // מפית מקופלת
+      fan(g, p[0], 0.768, p[1], 0.155, T.gold, 12); g.cyl(p[0], 0.77, p[1], 0.085, 0.13, 0.014, T.china, 10); g.cyl(p[0], 0.784, p[1], 0.06, 0.004, 0.15, i % 2 ? T.burg : T.goldF, 4); // מפית מקופלת
       g.cyl(v[0], 0.766, v[1], 0.028, 0.036, 0.12, T.glass, 6); fan(g, w[0] - c * 0.16, 0.772, w[1] - s * 0.16, 0.07, T.china, 8);
       for (const [u, L] of [[-0.19, 0.17], [0.19, 0.19]]) { const A = q(0.6 - L / 2, u), B = q(0.6 + L / 2, u), e = 0.008; g.quad([A[0] - c * e, 0.768, A[1] - s * e], [A[0] + c * e, 0.768, A[1] + s * e], [B[0] + c * e, 0.768, B[1] + s * e], [B[0] - c * e, 0.768, B[1] - s * e], [0, 1, 0], T.silver, [[0, 0], [0.01, 0], [0.01, 0.1], [0, 0.1]]); }
     }
@@ -64,13 +64,13 @@ function chandelier(K, x, z, y, R, n, big) {
 /** וילון קטיפה אסוף בחבק זהב, על העמוד שבין שני חלונות */
 function drape(K, side, u, w) {
   const p = K.wall(side, u, 0.05), g = K.G, rows = [[0.03, 0.86], [0.7, 0.66], [1.26, 0.44], [2.2, 0.8], [3.45, 1]], n = 8; g.at(p.x, p.z, p.yaw, 0);
-  for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < n; i++) { const [y0, k0] = rows[j], [y1, k1] = rows[j + 1], X = (t, k) => (0.5 - t / n) * w * k, z = (t) => (t % 2 ? -0.1 : -0.02), s = i % 2 ? 1 : -1; g.quad([X(i, k0), y0, z(i)], [X(i + 1, k0), y0, z(i + 1)], [X(i + 1, k1), y1, z(i + 1)], [X(i, k1), y1, z(i)], [s * 0.4, 0, -0.9], T.wine, [[i * 0.09, y0], [i * 0.09 + 0.09, y0], [i * 0.09 + 0.09, y1], [i * 0.09, y1]], 1, i % 2 ? 1.04 : 0.8); }
+  for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < n; i++) { const [y0, k0] = rows[j], [y1, k1] = rows[j + 1], X = (t, k) => (0.5 - t / n) * w * k, z = (t) => (t % 2 ? -0.1 : -0.02), s = i % 2 ? 1 : -1; g.quad([X(i, k0), y0, z(i)], [X(i + 1, k0), y0, z(i + 1)], [X(i + 1, k1), y1, z(i + 1)], [X(i, k1), y1, z(i)], [s * 0.4, 0, -0.9], T.burg, [[i * 0.09, y0], [i * 0.09 + 0.09, y0], [i * 0.09 + 0.09, y1], [i * 0.09, y1]], 1, i % 2 ? 1.04 : 0.8); }
   g.box(0, 1.22, -0.06, w * 0.5, 0.09, 0.13, T.goldF, { bev: 0.02, bottom: true }); bl(g, 0, 1.13, -0.13, 0.035, 0.07, 0.03, T.goldF, 5, 3); g.at(0, 0, 0, 0);
 }
 function buffet(K) {
   const L = BUF.L, y = 0.93; S.buf = K.put([BUF.x, BUF.z, E], L, 0.92, 0.95, (g) => {
     g.box(0, 0, 0.03, L - 0.1, 0.12, 0.7, T.mahD); g.box(0, 0.12, 0.02, L, 0.76, 0.8, T.mah); g.box(0, 0.88, 0, L + 0.08, 0.05, 0.94, m('marble', '#5a4642', { gloss: 0.9 }), { bev: 0.012, bottom: true }); g.box(0, 0.845, -0.39, L, 0.025, 0.02, C.warm, { ao: 1 });
-    for (let i = 0; i < 9; i++) { const x = -L / 2 + 0.5 + i; g.box(x, 0.2, -0.385, 0.84, 0.58, 0.012, T.wine, { ao: 1 }); for (const s of [-1, 1]) g.box(x + s * 0.42, 0.2, -0.39, 0.02, 0.6, 0.02, T.gold, { ao: 1 }); for (const v of [0.2, 0.78]) g.box(x, v, -0.39, 0.86, 0.02, 0.02, T.gold, { ao: 1 }); }
+    for (let i = 0; i < 9; i++) { const x = -L / 2 + 0.5 + i; g.box(x, 0.2, -0.385, 0.84, 0.58, 0.012, T.burg, { ao: 1 }); for (const s of [-1, 1]) g.box(x + s * 0.42, 0.2, -0.39, 0.02, 0.6, 0.02, T.gold, { ao: 1 }); for (const v of [0.2, 0.78]) g.box(x, v, -0.39, 0.86, 0.02, 0.02, T.gold, { ao: 1 }); }
     for (const z of [-0.56, -0.64, -0.72]) g.rod([-L / 2 + 0.1, 0.84, z], [L / 2 - 0.1, 0.84, z], 0.012, T.gold, 5); for (let i = 0; i < 6; i++) { const x = -L / 2 + 0.3 + i * (L - 0.6) / 5; g.rod([x, 0.83, -0.4], [x, 0.83, -0.74], 0.014, T.gold, 5); }
     // צלחות
     for (const [x, z, n] of [[-4.2, -0.18, 9], [-4.2, 0.2, 6]]) for (let i = 0; i < n; i += 1) if (i % 2 === 0 || i === n - 1) g.cyl(x, y + i * 0.018, z, 0.09, 0.15, 0.022, T.china, 10);
@@ -100,7 +100,7 @@ const rubyG = () => m('flat', '#4f7a34');
 /** שולחן הקינוחים במרכז: שתי קומות, כדורי קצף, כוסיות, ועוגת האונייה (הפעמון שמעליה — חפץ נייד) */
 function desserts(K) {
   K.put([CAKE.x, CAKE.z, 0], 2.1, 2.1, 0.95, (g) => {
-    cloth(g, 1.12, 0.78, 0.02, T.wine, 14, 0.04); disc(g, 0, 0.783, 0, 1.03, 1.08, T.goldF, true, 32); g.cyl(0, 0.78, 0, 0.56, 0.56, 0.16, T.stone, 24); g.cyl(0, 0.78, 0, 0.575, 0.575, 0.03, T.gold, 24, { noTop: true }); g.cyl(0, 0.925, 0, 0.575, 0.575, 0.02, T.gold, 24, { noTop: true });
+    cloth(g, 1.12, 0.78, 0.02, T.burg, 14, 0.04); disc(g, 0, 0.783, 0, 1.03, 1.08, T.goldF, true, 32); g.cyl(0, 0.78, 0, 0.56, 0.56, 0.16, T.stone, 24); g.cyl(0, 0.78, 0, 0.575, 0.575, 0.03, T.gold, 24, { noTop: true }); g.cyl(0, 0.925, 0, 0.575, 0.575, 0.02, T.gold, 24, { noTop: true });
     const ch = m('flat', '#4a2416', { gloss: 0.3 }), ber = m('flat', '#d2304a'), org = m('flat', '#f2a03a'), grn = m('flat', '#a9cc6a');
     for (let k = 0; k < 8; k++) { const a = (k / 8) * P2 + 0.2, x = Math.sin(a) * 0.82, z = -Math.cos(a) * 0.82; g.cyl(x, 0.784, z, 0.1, 0.18, 0.03, k % 2 ? T.china : T.gold, 12);
       if (k % 4 === 0) { g.cyl(x, 0.814, z, 0.13, 0.13, 0.09, ch, 14, { top: T.cream }); for (let i = 0; i < 6; i++) bl(g, x + Math.sin(i * 1.05) * 0.09, 0.915, z + Math.cos(i * 1.05) * 0.09, 0.022, 0.022, 0.022, ber, 5, 3); }
@@ -127,13 +127,13 @@ function dining(K) {
   chandelier(K, CAKE.x, CAKE.z, 2.95, 1.05, 16, true); for (const [x, z] of [[-4.9, 38.2], [4.7, 38.2], [-4.9, 46.7], [4.7, 46.7]]) chandelier(K, x, z, 2.95, 0.55, 8, false);
   // וילונות ומסגרת עליונה בשלושת הקירות עם החלונות
   const LW = Z1 - Z0, LS = X1 - X0; for (const s of ['w', 'e']) { for (let i = 1; i < 4; i++) drape(K, s, (LW * i) / 4, 0.72); drape(K, s, 0.42, 0.5); drape(K, s, LW - 0.42, 0.5); } for (let i = 1; i < 5; i++) drape(K, 's', (LS * i) / 5, 0.95); drape(K, 's', 0.5, 0.6); drape(K, 's', LS - 0.5, 0.6);
-  for (const [s, L] of [['w', LW], ['e', LW], ['s', LS]]) K.put(K.wall(s, L / 2, 0.1), 0, 0, 0, (q) => { q.box(0, 3.42, 0, L - 0.2, 0.36, 0.2, T.wine, { bottom: true, ao: 1 }); q.box(0, 3.76, -0.01, L - 0.2, 0.06, 0.24, T.mah, { bottom: true, ao: 1 }); q.box(0, 3.41, -0.01, L - 0.2, 0.04, 0.21, T.goldF, { bottom: true, ao: 1 }); });
+  for (const [s, L] of [['w', LW], ['e', LW], ['s', LS]]) K.put(K.wall(s, L / 2, 0.1), 0, 0, 0, (q) => { q.box(0, 3.42, 0, L - 0.2, 0.36, 0.2, T.burg, { bottom: true, ao: 1 }); q.box(0, 3.76, -0.01, L - 0.2, 0.06, 0.24, T.mah, { bottom: true, ao: 1 }); q.box(0, 3.41, -0.01, L - 0.2, 0.04, 0.21, T.goldF, { bottom: true, ao: 1 }); });
   // קיר הכניסה: מזנון קר, כיור ליטול ידיים, תמונות ופאנלים
   for (const u of [4.0, 18.8]) { panels(K, 'n', u - 2.4, u + 2.4, 1.5, 3.7, 1); painting(K, K.wall('n', u, 0.02), 2.3, 1.4, 1.95, u < 9 ? 'dusk' : 'isle'); } for (const u of [8.4, 14.4]) sconce(K, K.wall('n', u, 0.03), 2.2);
   K.sign({ x: X0 + 7.3, z: Z0 + 0.13, y: 2.1, w: 1.5, h: 1.05, yaw: P, px: 380, draw: (c, w, h) => { c.fillStyle = '#6d1a29'; c.fillRect(0, 0, w, h); c.strokeStyle = '#e7bd63'; c.lineWidth = 5; c.strokeRect(8, 8, w - 16, h - 16); c.direction = 'rtl'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffe2a6'; c.font = `800 ${h * 0.3}px Rubik, Assistant, Arial, sans-serif`; c.fillText('המזנון', w / 2, h * 0.36); c.fillStyle = '#fff6e2'; c.font = `600 ${h * 0.125}px Rubik, Assistant, Arial, sans-serif`; c.fillText('בשרי · כשר למהדרין', w / 2, h * 0.68); } });
-  S.wash = K.put(K.wall('n', 7.3, 0.27), 1.1, 0.5, 0.95, (q) => { q.box(0, 0, 0.02, 1.0, 0.8, 0.44, T.mah, { bev: 0.01 }); for (const s of [-1, 1]) q.box(s * 0.25, 0.1, -0.205, 0.42, 0.6, 0.012, T.wine, { ao: 1 }); q.box(0, 0.8, 0, 1.12, 0.06, 0.52, T.stone, { bev: 0.012, bottom: true }); q.cyl(0, 0.862, -0.02, 0.15, 0.22, 0.09, T.gold, 18, { noTop: true }); fan(q, 0, 0.9, -0.02, 0.2, m('flat', '#a9dbe6', { gloss: 1 }), 16, true); for (const s of [-1, 1]) { q.rod([s * 0.1, 0.86, 0.2], [s * 0.1, 1.16, 0.2], 0.018, T.gold, 7); q.rod([s * 0.1, 1.16, 0.2], [s * 0.1, 1.12, 0.03], 0.015, T.gold, 6); } q.cyl(0.4, 0.86, -0.05, 0.06, 0.055, 0.12, T.silver, 12); for (const s of [-1, 1]) q.rod([0.4 + s * 0.06, 0.89, -0.05], [0.4 + s * 0.11, 0.95, -0.05], 0.01, T.silver, 5); q.box(-0.42, 0.86, 0, 0.17, 0.1, 0.24, T.cloth, { bev: 0.02 }); });
+  S.wash = K.put(K.wall('n', 7.3, 0.27), 1.1, 0.5, 0.95, (q) => { q.box(0, 0, 0.02, 1.0, 0.8, 0.44, T.mah, { bev: 0.01 }); for (const s of [-1, 1]) q.box(s * 0.25, 0.1, -0.205, 0.42, 0.6, 0.012, T.burg, { ao: 1 }); q.box(0, 0.8, 0, 1.12, 0.06, 0.52, T.stone, { bev: 0.012, bottom: true }); q.cyl(0, 0.862, -0.02, 0.15, 0.22, 0.09, T.gold, 18, { noTop: true }); fan(q, 0, 0.9, -0.02, 0.2, m('flat', '#a9dbe6', { gloss: 1 }), 16, true); for (const s of [-1, 1]) { q.rod([s * 0.1, 0.86, 0.2], [s * 0.1, 1.16, 0.2], 0.018, T.gold, 7); q.rod([s * 0.1, 1.16, 0.2], [s * 0.1, 1.12, 0.03], 0.015, T.gold, 6); } q.cyl(0.4, 0.86, -0.05, 0.06, 0.055, 0.12, T.silver, 12); for (const s of [-1, 1]) q.rod([0.4 + s * 0.06, 0.89, -0.05], [0.4 + s * 0.11, 0.95, -0.05], 0.01, T.silver, 5); q.box(-0.42, 0.86, 0, 0.17, 0.1, 0.24, T.cloth, { bev: 0.02 }); });
   K.put(K.wall('n', 18.8, 0.3), 3.6, 0.56, 0.95, (q) => { // שידת השתייה
-    q.box(0, 0, 0.02, 3.5, 0.86, 0.5, T.mah, { bev: 0.01 }); q.box(0, 0.86, 0, 3.62, 0.05, 0.58, T.stone, { bev: 0.012, bottom: true }); for (let i = 0; i < 4; i++) { const x = -1.29 + i * 0.86; q.box(x, 0.12, -0.235, 0.76, 0.64, 0.014, T.wine, { ao: 1 }); bl(q, x + (i % 2 ? -0.3 : 0.3), 0.46, -0.255, 0.022, 0.022, 0.022, T.gold, 5, 3); } q.box(0, 0.79, -0.24, 3.4, 0.02, 0.015, T.gold);
+    q.box(0, 0, 0.02, 3.5, 0.86, 0.5, T.mah, { bev: 0.01 }); q.box(0, 0.86, 0, 3.62, 0.05, 0.58, T.stone, { bev: 0.012, bottom: true }); for (let i = 0; i < 4; i++) { const x = -1.29 + i * 0.86; q.box(x, 0.12, -0.235, 0.76, 0.64, 0.014, T.burg, { ao: 1 }); bl(q, x + (i % 2 ? -0.3 : 0.3), 0.46, -0.255, 0.022, 0.022, 0.022, T.gold, 5, 3); } q.box(0, 0.79, -0.24, 3.4, 0.02, 0.015, T.gold);
     [['#f2952e', -1.25], ['#f4dd6a', -0.7], ['#c22c48', -0.15]].forEach(([c, x]) => { q.cyl(x, 0.91, 0.02, 0.15, 0.13, 0.05, T.gold, 14); q.cyl(x, 0.96, 0.02, 0.15, 0.15, 0.34, m('flat', c, { gloss: 1, glow: 0.12 }), 16); q.cyl(x, 1.3, 0.02, 0.152, 0.152, 0.09, T.glass, 16); q.cyl(x, 1.39, 0.02, 0.165, 0.09, 0.05, T.gold, 14); bl(q, x, 1.46, 0.02, 0.025, 0.025, 0.025, T.gold, 5, 3); q.rod([x, 1.0, -0.12], [x, 1.0, -0.2], 0.014, T.gold, 5); });
     for (let i = 0; i < 12; i++) q.cyl(0.35 + (i % 4) * 0.1, 0.91, -0.1 + Math.floor(i / 4) * 0.11, 0.03, 0.038, 0.12, T.glass, 7); q.cyl(1.25, 0.91, 0, 0.13, 0.1, 0.3, T.silver, 14); q.cyl(1.25, 1.21, 0, 0.1, 0.02, 0.08, T.silver, 14); q.rod([1.25, 1.02, -0.11], [1.25, 1.18, -0.26], 0.018, T.silver, 6); });
   for (const [x, z] of [[-2.5, 35.5], [2.5, 35.5], [10.75, 49.2], [-10.75, 49.2]]) K.plant([x, z, x + z], { s: Math.abs(x) < 3 ? 1.35 : 1.6, pot: '#d8b05e', n: 13 });

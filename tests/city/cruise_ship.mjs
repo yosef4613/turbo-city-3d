@@ -74,6 +74,11 @@ try {
     await page.close();
   }
   if (on('safe')) {
+    { // מתי הפנים נבנה ברקע (בלי דפדפן): רק ברגל, על הרציף, וכשהאונייה קשורה או ממש חוזרת
+      const { PORT } = await import('../../src/shared/portstate.js'), place = (await import('../../src/systems/city/rooms/cruise.place.js')).default(), dock = { kind: 'dock', t: 300 }, sea = { kind: 'away', t: 180 }, sh = { kind: 'cruise', ph: 1, t: 40, s: 0, phases: [{ kind: 'move', path: { L: 3000 }, v: 7.5 }, dock, { kind: 'move', path: { L: 3000 }, v: 7.5 }, sea] }; PORT.fleet = [sh];
+      const q = (x, z, foot = true) => place.near({ x, z, foot }), a = [q(903, 2210), q(905, 2100), q(903, 2210, false), q(960, 2205), q(903, 2300)]; sh.ph = 3; sh.t = 10; a.push(q(903, 2210)); PORT.fleet = null;
+      ok('הפנים נבנה מראש רק ברגל, על הרציף, וכשהאונייה שם (לא בנהיגה, לא מהכביש, לא כשהיא בים)', JSON.stringify(a) === '[true,true,false,false,false,false]', a);
+    }
     const page = await open();
     await page.evaluate(() => { window.__TC3D.api('ui').openMap(); window.__TC3D.stepOnly(4); });
     const list = await page.evaluate(() => window.__TC3D.api('ui').places().filter((p) => p.ref === 'cruise').map((p) => ({ name: p.name, x: p.x, z: p.z, cat: p.cat }))); ok('האונייה ברשימת המקומות של המפה, בתחתית הכבש', list.length === 1 && Math.abs(list[0].x - 903) < 0.1 && list[0].z > 2216, list);

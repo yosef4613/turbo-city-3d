@@ -16,7 +16,7 @@ export const holeAt = (x, z) => { const dx = x - AT.x, dz = z - AT.z; return dx 
 export const ROOM = {
   shop: [1.4, 3.4, HX, 12.9], kids: [-HX, 3.4, -1.4, 12.9],                                  // קומת הלובי
   dining: [-HX, 34.9, HX, 50], library: [-HX, -2, HX, 12.9], shul: [-HX, -14, -1, -2], stairhall: [-1, -14, HX, -2], // הטיילת
-  cabhall: [-1, -14, HX, -2], corridor: [3.4, -2, 5.2, 22], cabin: [5.2, 1, HX, 5], cabin2: [5.2, 9, HX, 13], suite: [-HX, 3, -1.4, 11.5], suiteent: [-1.4, 3, 3.4, 7], suitebath: [-1.4, 7, 3.4, 11.5], balcony: [-13.4, 3, -HX, 11.5], // התאים
+  cabhall: [-1, -14, HX, -2], corridor: [3.4, -2, 5.2, 22], cabin: [5.2, 1, HX, 5], cabin2: [5.2, 9, HX, 13], suite: [-HX, 3, -1.4, 11.5], suiteent: [-1.4, 3, 3.4, 7], suitewash: [-1.4, 7, 3.4, 11.5], balcony: [-13.4, 3, -HX, 11.5], // התאים
   bridge: [-13, -33, 13, -25.4], bhall: [-4.5, -25.4, 4.5, -17.5], bow: [-11, -76, 11, -33],       // גשר הפיקוד, והחרטום שרואים מחלונותיו
   house: [-4.5, -25, 4.5, -15.5], sun: [-HX, -15.5, HX, 31], sides: [-16, -40, 16, 36],                                   // הסיפון העליון
 };
