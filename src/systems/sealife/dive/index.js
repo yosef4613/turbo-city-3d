@@ -30,7 +30,7 @@ export function createDive(ctx, store) {
     warm = (async () => {
       if (ctx.sync ?? ctx.test) build(); else await new Promise((ok) => { const go = (dl) => { const more = build(dl); if (!more) ok(); return more; }; if (ctx.defer) ctx.defer(go, { key: 'reef-build', maxWaitMs: 200 }); else { build(); ok(); } });
       await F3.setup(ctx); W.low = call('render', 'quality') !== 'high'; W.place(REEF.x, REEF.z, {}); A.place(); W.layer(W.root); gear = gear || diverParts(); gear.layer(LAYER);
-      const y = P().puppetMesh && P().puppetMesh(), g = new THREE.Group(); for (const o of Object.values(gear.parts)) g.add(o); W.root.add(g); W.layer(g); try { await call('render', 'prepare', W.root, { layer: LAYER }); if (y) await call('render', 'prepare', y, { layer: LAYER }); } catch (e) { ctx.warn('צלילה: חימום — ' + (e && e.message)); } g.removeFromParent(); A.clear(); return true;
+      const y = P().puppetMesh && P().puppetMesh(), g = new THREE.Group(); for (const o of Object.values(gear.parts)) g.add(o); W.root.add(g); W.layer(g); W.root.visible = true; /* האורות של הצלילה נספרים רק כשהם גלויים — אחרת מתקמפלות תוכניות אחרות */ try { await call('render', 'prepare', W.root, { layer: LAYER }); if (y) await call('render', 'prepare', y, { layer: LAYER }); } catch (e) { ctx.warn('צלילה: חימום — ' + (e && e.message)); } W.root.visible = false; g.removeFromParent(); A.clear(); return true;
     })().catch((e) => { ctx.warn('הצלילה לא נבנתה: ' + (e && (e.stack || e.message))); warm = null; return false; });
     return warm;
   }

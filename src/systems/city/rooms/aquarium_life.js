@@ -25,7 +25,7 @@ function weld(L) {
 export async function createLife(R, places, bases) {
   const own = [], tanks = [], swims = [], L = { ready: false, feed: 0, pfeed: 0, puff: 0 }, keep = (g) => { own.push(g); return g; };
   await F3.setup(R.ctx); if (R.dead) return null;
-  const add = (o, room) => { o.frustumCulled = false; R.add(o, { x: 0, y: 0, z: 0, ...(room ? { room } : {}) }); return o; };
+  const pend = [], add = (o, room) => { o.frustumCulled = false; o.visible = false; pend.push(o); R.add(o, { x: 0, y: 0, z: 0, ...(room ? { room } : {}) }); return o; };
   const donated = () => R.mem.donated || (R.mem.donated = {});
   // ---------- המכלים ----------
   for (const f of FISH) {
@@ -107,6 +107,8 @@ export async function createLife(R, places, bases) {
     if (L.pfeed <= 0) for (const p of Q) p.fed = false; pen.instanceMatrix.needsUpdate = pat[0].needsUpdate = pat[1].needsUpdate = true;
   }
 
+  // השיידרים מתקמפלים לפני שמשהו מצויר: בלי עצירה כשהלובי כבר על המסך
+  { const RM = R.api('city').rooms(), rd = R.api('render'); for (const o of pend) { try { if (rd.prepare) await rd.prepare(o, { layer: RM.layer }); } catch { /* יתקמפל בציור הראשון */ } if (R.dead) break; o.visible = true; } }
   const dens = U.uDens.value, torch = U.uTorch.value; let time = 0; plaques(); L.ready = true;
   L.step = (dt) => {
     time += dt; const S = new Set(R.see()), on = S.has('lobby') || S.has('tunnel') || S.has('bend'); U.uT.value = time; U.uDay.value = 1; U.uTorch.value = 0; U.uDens.value = 0.026; mat.userData.time.value = time % 1000; mat.userData.glow.value = 0.05;

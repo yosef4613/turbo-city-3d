@@ -10,7 +10,7 @@ await page.goto(server.url + '?test&rq=low&tod=11'); await page.waitForFunction(
 await page.evaluate(() => {
   const T = window.__TC3D; window.H = { T, S: T.api('sealife'), P: T.api('player'), V: T.api('vehicles'), R: T.api('render'), q: (n) => T.engine.loop.step(n, false), money: () => T.api('economy').money(),
     hold(a, n) { T.input.hold(a); H.q(n); T.input.release(a); }, tap(a) { T.input.hold(a); H.q(2); T.input.release(a); H.q(2); },
-    boat(x, z) { if (H.P.vehicle()) H.P.exit(true); H.id = H.V.spawn('motorboat', { x, z, heading: 0 }, { driver: 'none' }); H.P.enter(H.id, true); H.q(40); return H.id; },
+    boat(x, z) { if (H.P.vehicle()) { H.P.exit(true); H.q(90); } H.P.teleport(x, z, 0); H.q(2); H.id = H.V.spawn('motorboat', { x, z, heading: 0 }, { driver: 'none' }); H.P.enter(H.id, true); for (let i = 0; i < 40 && H.P.vehicle() !== H.id; i++) H.q(5); H.q(40); return H.P.vehicle() === H.id; },
     async ready() { H.d = await H.S.loadDive(); return !!H.d; }, async until(f, n = 80) { for (let i = 0; i < n && !f(); i++) { await new Promise((r) => setTimeout(r, 40)); H.q(3); } return !!f(); }, st: () => H.S.diveState() };
 });
 const ev = (f, a) => page.evaluate(f, a);
@@ -35,8 +35,8 @@ if (part !== '1') {
   ok('צוללים מחוף האי וחוזרים אליו', s.spot === 'shore' && s.pl === 'dive' && s.on && s.back < 1 && s.ctl, JSON.stringify(s));
   const l = await ev(async () => { H.boat(720, 2330); H.q(60); const on0 = H.d.start(); await H.until(() => H.d.phase() === 'swim'); const st = H.st(); const it = st.items[0]; if (it) { H.d.put(it.x, it.y + 0.5, it.z); H.q(4); } H.tap('action'); const under = H.S.diving(); const E = H.T.engine.save, data = E && E.snapshot ? null : null; H.d.stop(true); return { on0, wreck: st.wreck, rocks: st.rocks, items: st.items.length, under, ctl: H.P.controlEnabled(), got: H.S.log() }; });
   ok('צוללים מסירה גם רחוק מהשונית', l.on0 && !l.wreck && l.rocks > 0 && l.items > 0 && l.ctl, JSON.stringify({ ...l, got: 0 })); ok('F בעומק לא זורק מהצלילה', l.under);
-  const n = await ev(() => { const out = {}; H.boat(845, 1072); H.q(30); out.basin = !!H.d.spot(); if (H.P.vehicle()) H.P.exit(true); const c = H.T.api('world').poi('city_square'); H.P.teleport(c.x, c.z, 0); H.q(60); out.city = !!H.d.spot(); out.place = H.T.state().ui.place; H.boat(700, 2030); for (let i = 0; i < 20; i++) { H.V.push(H.id, 0, -0.8); H.q(3); } out.fast = Math.abs(H.P.position().kmh) > 10 ? !!H.d.spot() : null; return out; });
-  ok('בעיר, במרינה ובסירה מהירה לא מציעים', !n.basin && !n.city && n.place !== 'dive' && !n.fast, JSON.stringify(n));
+  const n = await ev(() => { const out = {}; H.boat(828, 1116); H.q(30); const bv = H.P.vehicle(); out.in = !!bv && H.V.telemetry(bv).kind === 'boat' && Math.hypot(H.P.position().x - 828, H.P.position().z - 1116) < 12; out.basin = !!H.d.spot(); if (H.P.vehicle()) H.P.exit(true); const c = H.T.api('world').poi('city_square'); H.P.teleport(c.x, c.z, 0); H.q(60); out.city = !!H.d.spot(); out.place = H.T.state().ui.place; H.boat(700, 2030); for (let i = 0; i < 20; i++) { H.V.push(H.id, 0, -0.8); H.q(3); } out.fast = Math.abs(H.P.position().kmh) > 10 ? !!H.d.spot() : null; return out; });
+  ok('בעיר, במרינה ובסירה מהירה לא מציעים', n.in && !n.basin && !n.city && n.place !== 'dive' && !n.fast, JSON.stringify(n));
 }
 ok('בלי שגיאות', !errors.length, errors.slice(0, 3).join(' | '));
 await browser.close(); server.close(); console.log(bad ? `נכשלו ${bad}` : 'הכול עבר'); process.exit(bad ? 1 : 0);
