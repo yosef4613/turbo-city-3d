@@ -8,6 +8,9 @@ import { TAU } from './kit.js';
 const SAFARI = Object.values(import.meta.glob('../../../shared/safari.js', { eager: true }))[0];
 const FUN = Object.values(import.meta.glob('../../city/funpark/plan.js', { eager: true }))[0];
 
+const PORT = Object.values(import.meta.glob('../../port/routes.js', { eager: true }))[0];
+const LIC = Object.values(import.meta.glob('../../missions/licenses/center_plan.js', { eager: true }))[0];
+
 const box4 = (a) => [Math.min(a[0], a[2]), Math.min(a[1], a[3]), Math.max(a[0], a[2]), Math.max(a[1], a[3])];
 
 // ספארי טורבו: סוואנה, מסלול הנסיעה, בריכות, סלעים, גדר, כפר המבקרים, והחיות עצמן
@@ -82,6 +85,15 @@ export function extras(world, poi, path) {
   const out = [], safe = (fn) => { try { const x = fn(); if (x) out.push(x); } catch (e) { /* פריסה שהשתנתה — בלי הציור הנוסף, המפה ממשיכה */ } };
   if (SAFARI && poi.has('turbo_safari')) safe(() => safari(path));
   if (FUN && poi.has('funpark')) safe(() => funpark(path));
+  const rect = (x0, z0, x1, z1, c) => ({ t: 'poly', p: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], c });
+  // רציף הנוסעים (3.1): הרציף והרחבה שלפניו
+  if (PORT && PORT.CRUISE_QUAY && poi.has('cruise_terminal')) safe(() => { const Q = PORT.CRUISE_QUAY, P = Q.plaza; return art([rect(Q.face, Q.z0, Q.x1, Q.z1, '#c9c5b9'), rect(P.x0, P.z0, P.x1, P.z1, '#ded6c2'), { t: 'line', p: [[Q.face + 1, Q.z0], [Q.face + 1, Q.z1]], w: 1, c: '#f2b92c' }], path); });
+  // מרכז הרישוי (3.1): המגרש, רצועת הסלאלום והקונוסים
+  if (LIC && LIC.LOT) safe(() => {
+    const L = LIC.LOT, X = LIC.X, Z = LIC.Z, T = LIC.STRIP, L2 = [rect(L.x, L.z, L.x + L.w, L.z + L.d, '#8d929a')], ln = (a, w = 0.5, c = '#f6f6f0', closed) => L2.push({ t: 'line', p: a.map((q) => [X(q[0]), Z(q[1])]), w, c, closed });
+    ln([[0.6, 0.6], [L.w - 0.6, 0.6], [L.w - 0.6, L.d - 0.6], [0.6, L.d - 0.6]], 0.6, '#d8dbe0', true); if (T) { ln([[4, T.v0], [L.w - 4, T.v0]]); ln([[4, T.v1], [L.w - 4, T.v1]]); for (let u = 12; u < L.w - 6; u += 9) L2.push({ t: 'dot', x: X(u), z: Z(T.v), r: 0.8, c: '#f0702a' }); }
+    for (const u of LIC.STALLS || []) ln([[u - 2, 2.5], [u - 2, 9]], 0.35); return { ...art(L2, path), clear: [L.x, L.z, L.x + L.w, L.z + L.d] };
+  });
   if (Array.isArray(world.mapArt) && world.mapArt.length) safe(() => art(world.mapArt, path));
   return out;
 }
