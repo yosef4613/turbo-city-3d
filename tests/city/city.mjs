@@ -116,7 +116,8 @@ try {
     // 223 רמזורים: +n228 (שדרה שמתחברת לכביש הטבעת), −n16 ו-−n25 (בלי הקשת הכפולה נשארו המשך ישר של הכביש, בלי צומת)
     // (r4-island) ‏+22 צמתים ו-+22 קשתות: הגשר האדום ואי הדקל (shared/palm.js → addPalm)
     // (r4-bridges) ‏+3 צמתים ו-+4 קשתות: שדרת המגדלים והגשר הנפתח בנמל (shared/bigbridges.js → extendWorld)
-    ok('גרף הכבישים', r.graph.nodes === 960 + 22 + 3 && r.graph.edges === 1344 + 22 + 4, JSON.stringify(r.graph));
+    // (r5, 4379a736) ‏+1 צומת ו-+1 קשת: דרך הגבעה המתונה (n960, ‏e1344, ‏serpentine) בקובץ העולם עצמו
+    ok('גרף הכבישים', r.graph.nodes === 961 + 22 + 3 && r.graph.edges === 1345 + 22 + 4, JSON.stringify(r.graph));
     ok('223 רמזורים', r.signals === 223, String(r.signals));
     // traffic האמיתי עובד — מצב חוקי מהמחזור שלו; בגיבוי של traffic — תמיד green (הבדיקה הישנה הניחה גיבוי)
     ok('signalState: מצב חוקי (בגיבוי של traffic — green)', r.trafficStatus === 'ok' ? ['red', 'yellow', 'green'].includes(r.sigState) : r.sigState === 'green', `${r.sigState} (traffic: ${r.trafficStatus})`);
