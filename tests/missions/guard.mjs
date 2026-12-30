@@ -449,7 +449,7 @@ try {
         const g = G.reload(); T.step(300); const b = M.active();
         if (k === 'fuel') { // ובאמצע המזיגה
           const s = G.solve(id, { untilStep: S[id][i], untilPhase: 'carry', onlyStep: S[id][i] });
-          for (let n = 0; n < 40 && !/%/.test((M.active() || {}).objective || ''); n++) { const a = M.active(); if (a.target) P.teleport(a.target.x, a.target.z, 0); T.step(5); if (/^F — /.test(M.active().objective)) M.trigger('interact'); T.step(60); }
+          for (let n = 0; n < 40 && !/%/.test((M.active() || {}).objective || ''); n++) { const a = M.active(); if (a.need === 'foot') { P.exit(); T.step(60); continue; } if (a.target) P.teleport(a.target.x, a.target.z, 0); T.step(5); if (/^F — /.test(M.active().objective)) M.trigger('interact'); T.step(60); }
           const o0 = (M.active() || {}).objective, g2 = G.reload(); out.pour = { ok: s.ok, before: o0, phase: g2.b && g2.b.phase, how: g2.last && g2.last.how };
         }
         out[k] = { a: g.a && g.a.stepId, b: b && b.stepId, phase: b && b.phase, obj: b && b.objective, how: g.last };

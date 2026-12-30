@@ -1250,6 +1250,7 @@ export function createEngine(ctx, story, acts) {
       const v = carForGate(p, n);
       return { need: 'vehicle', vid: v ? v.id : null, objective: `${n === 'cargo' ? 'המטען לא נכנס כאן' : n > 1 ? 'אין כאן מקום לנוסעים' : 'אין כאן מקום לנוסע'} — היכנס למכונית (E)`, target: v ? { x: v.x, z: v.z, radius: 4, label: 'מכונית' } : null };
     }
+    if (!req || !req.foot) M.st._footAt = null; // בדרך לתחנה הבאה: המקום שבו ירדו בתחנה הקודמת כבר לא רלוונטי (איסוף של כמה חלקים)
     if (!req) return null;
     if (req.foot) {
       if (p.mode === 'foot') { const f = M.st._footAt || (M.st._footAt = { x: 0, z: 0 }); f.x = p.x; f.z = p.z; return null; }

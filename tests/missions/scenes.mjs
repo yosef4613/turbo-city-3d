@@ -34,7 +34,7 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '-
 const solver = fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), 'utf8');
 const mission = (id) => { for (let c = 1; c <= 6; c++) { const m = JSON.parse(fs.readFileSync(path.join(ROOT, `data/story/missions_ch${c}.json`), 'utf8')).missions.find((x) => x.id === id); if (m) return m; } return null; };
 // השיחה הראשונה פנים אל פנים במשימה, לפי הנתונים (בלי מזהה קשיח): קודם עם scene, אחרת כל talk מסוג scene
-const firstTalk = (id) => { const t = mission(id).steps.filter((s) => s.type === 'talk' && (s.kind || 'scene') === 'scene' && (s.npc !== false || s.scene)); return (t.find((s) => s.scene) || t[0]).id; };
+const firstTalk = (id) => { const t = mission(id).steps.filter((s) => s.type === 'talk' && (s.kind || 'scene') === 'scene' && (s.npc !== false || s.scene)); return (t.find((s) => s.scene) || t[0] || {}).id; };
 // השורות של שבתאי ויוני יחד ב-m08 (באיזה שלב שלא יהיו)
 const pairLines = () => { const has = (l) => Array.isArray(l) && l.some((x) => x.char === 'shabtai') && l.some((x) => x.char === 'yoni'); for (const s of mission('m08').steps) for (const l of [s.lines, s.say && s.say.lines]) if (has(l)) return l; return []; };
 
@@ -225,6 +225,7 @@ try {
   for (const id of ['m01', 'm06', 'm08', 'm16']) {
     if (!want(id)) continue;
     const step = firstTalk(id);
+    if (!step) { console.log(`— ${id}: אין בה שלב שיחה רגיל (היא מביימת לבד) — לא נבדק כאן`); continue; }
     console.log('— ' + step);
     const page = await open();
     const r = await toStep(page, id, step);
