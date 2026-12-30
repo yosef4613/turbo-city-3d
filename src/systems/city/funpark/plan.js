@@ -53,7 +53,7 @@ export function flumeTrack() {
     { r: 5.5, a: 90, y: WY + 2.2, tag: 'lift' }, { L: 17, y: WY + 8.6, ease: 'lin', tag: 'lift' }, { L: 2, y: WY + 9, tag: 'lift' },
     // למעלה — פנייה, ואז הירידה חזרה לאורך הבריכה
     { r: 3.6, a: -180, y: WY + 8.8 },
-    { L: 3, y: WY + 8.6 }, { L: 12, y: WY - 0.15 }, { L: 6, y: WY, tag: 'pool' }, { r: 2.6, a: -90, tag: 'pool' }, { L: 6.6, tag: 'pool' }, { r: 2.6, a: -90, tag: 'pool' }, { L: 24, tag: 'pool' }, { r: 2.6, a: 90, tag: 'pool' }, { r: 2.6, a: 90, tag: 'pool' }, { L: 1 },
+    { L: 3, y: WY + 8.6 }, { L: 12, y: WY - 0.15 }, { L: 6, y: WY, tag: 'basin' }, { r: 2.6, a: -90, tag: 'basin' }, { L: 6.6, tag: 'basin' }, { r: 2.6, a: -90, tag: 'basin' }, { L: 24, tag: 'basin' }, { r: 2.6, a: 90, tag: 'basin' }, { r: 2.6, a: 90, tag: 'basin' }, { L: 1 },
   ], 1.5);
   flume = smoothPath(P, 0.4, { lift: 2.2, station: 0.7, brake: 2, maxBank: 8, min: 1.6, roll: 0.02 });
   flume.gap = P.gap;

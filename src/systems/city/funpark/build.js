@@ -164,7 +164,7 @@ export function buildPark({ env, ctx, world, H }) {
       for (const x of [(xa + xb) / 2 - 1.15, (xa + xb) / 2 + 1.15]) { slab(g, [x, y - 0.1, zS], [x, F - 0.1, zS + dir * run], [x, F + 0.95, zS + dir * run], [x, y + 0.95, zS], C.teal, LIT); solid(x - 0.08, x + 0.08, Math.min(zS, zS + dir * run), Math.max(zS, zS + dir * run), F - 0.2, y + 0.95, 'wheel'); }
       const xo = s > 0 ? xb : xa; fence(xo, zz0, xo, zz1, 'wheel', y, C.red); const zf = dir > 0 ? zz0 : zz1; fence(xa, zf, xb, zf, 'wheel', y, C.red);
     }
-    sign(text('גלגל הטיילת', 'עולים כאן · הנוף הכי גבוה בחוף', '#1E3A70'), 4.6, 1.1, W.x + 3, F + 1.9, W.z + 2.68 + 0.02, 0, 512);
+    sign(text('גלגל הטיילת', 'עולים כאן · הנוף הכי גבוה בטיילת', '#1E3A70'), 4.6, 1.1, W.x + 3, F + 1.9, W.z + 2.68 + 0.02, 0, 512);
     lights.push({ x: W.x + 3, z: W.z + 6, y: F + 5, h: 5, sel: 2, r: 13 }, { x: W.x - 3, z: W.z - 6, y: F + 5, h: 5, sel: 2, r: 13 });
   }
 

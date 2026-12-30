@@ -81,7 +81,7 @@ function speeds(T, o) {
   let v = st;
   for (let turn = 0; turn < 2; turn++) for (let i = 0; i < N; i++) {
     const tag = T.tag[i], dy = T.y[(i + 1) % N] - T.y[i];
-    if (tag === 'pool') v = lerp(v, o.pool || 1.5, 1 - Math.exp(-0.3 * ds)); // המים עוצרים את הסירה
+    if (tag === 'basin') v = lerp(v, o.basin || 1.5, 1 - Math.exp(-0.3 * ds)); // המים עוצרים את הסירה
     else if (tag === 'station') v = lerp(v, st, 0.06 * ds * 2);
     else if (tag === 'lift') v = v > lift ? Math.max(lift, v - 0.6 * ds) : Math.min(lift, v + 0.5 * ds);
     else { v = Math.sqrt(Math.max(min * min, v * v - 2 * G * dy - 2 * (roll * G + drag * v * v) * ds)); if (tag === 'brake') v = Math.max(Math.min(v, br), Math.sqrt(Math.max(0, v * v - 2 * 5.5 * ds))); v = Math.min(v, cap); }

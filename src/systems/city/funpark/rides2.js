@@ -83,7 +83,7 @@ export function bumperRide({ M, crowd, ctx, call }) {
 // ---------- מגלשת המים ----------
 export function flumeRide({ M, crowd, call }) {
   const T = flumeTrack(), N = 4, STOP = 8, k = M.add('flume', N, P.flumeBoat), kS = M.add('splash', 4, P.splashFan), p = {}, q = {}, boats = [], wet = { t: 9, x: 0, z: 0 }; let mine = false, fin = false, lap = 0, hold = false;
-  let splashS = 0; for (let i = 1; i < T.N; i++) if (T.tag[i] === 'pool' && T.tag[i - 1] !== 'pool') splashS = i * T.ds;
+  let splashS = 0; for (let i = 1; i < T.N; i++) if (T.tag[i] === 'basin' && T.tag[i - 1] !== 'basin') splashS = i * T.ds;
   // 4 סירות במרחק זמן שווה; הסירה שבתחנה (0 — של השחקן) עוצרת ב-STOP
   for (let i = 0; i < N; i++) { const t = T.T[Math.floor(STOP / T.ds)] + (i * T.T[T.N]) / N; let j = 0; while (j < T.N && T.T[j] < t % T.T[T.N]) j++; boats.push({ s: j * T.ds, wait: i ? 0 : 5, v: 0 }); }
   let me = -1; const at = (b) => Math.abs(b.s - STOP) < 0.35 && b.wait > 0, gap = (a, b) => ((b.s - a.s) % T.L + T.L) % T.L;

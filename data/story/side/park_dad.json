@@ -62,9 +62,9 @@
     }
    }
   },
-  "ss_park_baruch": {
-   "name": "ברוך",
-   "short": "ברוך",
+  "ss_park_moti": {
+   "name": "מוטי",
+   "short": "מוטי",
    "role": "מוכר הפופקורן",
    "color": "#c23a2c",
    "voice": "Umbriel",
@@ -190,6 +190,9 @@
   }
  },
  "start": {
+  "after": [
+   "m03"
+  ],
   "at": {
    "x": 861.6,
    "z": 1471,
@@ -242,7 +245,7 @@
   {
    "id": "s1",
    "type": "drive_to",
-   "hint": "שאל את ברוך בדוכן הפופקורן",
+   "hint": "שאל את מוטי בדוכן הפופקורן",
    "at": {
     "x": 808.5,
     "z": 1496.6
@@ -253,11 +256,11 @@
   {
    "id": "s2",
    "type": "talk",
-   "hint": "דבר עם ברוך",
+   "hint": "דבר עם מוטי",
    "lines": [
     {
      "id": "ss_park_dad.06",
-     "char": "ss_park_baruch",
+     "char": "ss_park_moti",
      "text": "אפודה ירוקה? קנה שקית גדולה, הסתובב, וצעק שימי."
     },
     {
@@ -267,7 +270,7 @@
     },
     {
      "id": "ss_park_dad.08",
-     "char": "ss_park_baruch",
+     "char": "ss_park_moti",
      "text": "לכל הכיוונים. תעלה על הגלגל. משם רואים גם מה שאנשים מחביאים."
     }
    ]
@@ -400,7 +403,7 @@
  ],
  "world": [
   {
-   "npc": "ss_park_baruch",
+   "npc": "ss_park_moti",
    "at": {
     "x": 809.8,
     "z": 1497.3,
