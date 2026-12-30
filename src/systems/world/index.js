@@ -118,6 +118,7 @@ export default function create() {
     lastCam.set(1e9, 0, 1e9);
   }
 
+  const plP = {};
   // רענון לפי המצלמה (נקרא מתוך renderer.render, ומ-frame)
   function refresh() {
     const r = ctx.api('render');
@@ -134,7 +135,11 @@ export default function create() {
     const t0 = M ? performance.now() : 0;
     if (terrain) terrain.update(camPos, sync, (LOD_K[q] || 1) * hk, q === 'low', cam);
     const t1 = M ? performance.now() : 0;
-    if (veg) veg.refresh(camPos, sync, q, cam, jump);
+    if (veg) {
+      const pl = ctx.api('player'), pp = pl && pl.positionInto ? pl.positionInto(plP) : null; // plP — בלי הקצאה בפריים
+      veg.setNear(pp ? Math.hypot(pp.x - camPos.x, pp.y + 1 - camPos.y, pp.z - camPos.z) : 1e9);
+      veg.refresh(camPos, sync, q, cam, jump);
+    }
     if (M) { M.add('world.terrain', t1 - t0); M.add('world.veg', performance.now() - t1); }
     lastCam.copy(camPos);
   }
