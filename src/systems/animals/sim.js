@@ -381,8 +381,8 @@ export function createAnimals(ctx) {
     if (tick % 2 === 0 || jump) readCars();
     if (jump) { cone.x = me.x; cone.z = me.z; }
     if (tick % 45 === 7 || jump) manage(jump);
-    for (let i = 0; i < agents.length; i++) { const a = agents[i]; a.px = a.x; a.py = a.y; a.pz = a.z; a.pyaw = a.yaw; if (BIRD[a.kind]) { if (a.st !== GROUND && a.st !== PERCH) stepBird(a, dt); else if ((tick + a.id) % 2 === 0) stepBird(a, dt * 2); /* ציפור שעומדת או מנקרת: כל צעד שני, בדיוק הצעדים שבהם היא בודקת סכנה */ } else if (a.kind === 'cat') stepCat(a, dt); else stepDog(a, dt); }
-    for (let i = 0; i < walkers.length; i++) stepWalker(walkers[i], dt);
+    for (let i = 0; i < agents.length; i++) { const a = agents[i]; a.px = a.x; a.py = a.y; a.pz = a.z; a.pyaw = a.yaw; if (BIRD[a.kind]) { if (a.st !== GROUND && a.st !== PERCH) stepBird(a, dt); else if ((tick + a.id) % 2 === 0) stepBird(a, dt * 2); /* ציפור שעומדת או מנקרת: כל צעד שני, בדיוק הצעדים שבהם היא בודקת סכנה */ } else if (a.kind === 'cat') { if (a.st !== SIT) stepCat(a, dt); else if ((tick + a.id) % 2 === 0) stepCat(a, dt * 2); } else stepDog(a, dt); }
+    for (let i = 0; i < walkers.length; i++) if (walkers[i].man.on || jump || (tick + i * 4) % 15 === 0) stepWalker(walkers[i], dt); // מי שלא בסביבה נבדק 4 פעמים בשנייה
     stepPods(dt);
     if ((cooT -= dt) < 0) { cooT = 3 + rnd() * 5; const a = agents.length ? agents[Math.floor(rnd() * agents.length)] : null; if (a && a.kind === 'pigeon' && a.st === GROUND && hyp(a.x - me.x, a.z - me.z) < 18) sound('coo', a, 0.35); }
     if (tick % 45 === 0) for (const a of agents) if (!BIRD[a.kind] || a.st === GROUND) for (const c of cars) { const q = hyp(c.x - a.x, c.z - a.z); if (q < stat.minCar && Math.abs(c.y - a.y) < 2) stat.minCar = q; }
