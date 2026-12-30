@@ -6,6 +6,7 @@ import { col, mixCol } from './geo.js';
 import { K } from './materials.js';
 import { FONT } from './brands.js';
 import { LAMP_LED } from './lamps.js';
+import { addDry } from '../../shared/dry.js';
 import { parkedCar } from './growth/yard.js';
 import { GATES, SOUTH } from '../port/plan.js';
 import { BOOTHS, ARM, RUNS, PALLET_X, LIGHT } from '../port/life_sim.js';
@@ -150,6 +151,7 @@ export function buildPortYard({ env, board, y0, M, drive, rect, arrow }) {
   for (const r of RUNS) for (let z = r.a[2][0] + 5; z < r.b[0][0] - 5; z += 6) vline(1271.5, z, z + 3, 0.12, C.yellow);
   {
     const xa = 1281.0, xb = 1287.3, z0 = 2862.2, z1 = 2897.8, h = 5.6, bays = 6, g = env.geo(xb, (z0 + z1) / 2, 'walls');
+    addDry('port-shed', [[xa - 1.5, z0 - 0.4], [xb + 0.2, z0 - 0.4], [xb + 0.2, z1 + 0.4], [xa - 1.5, z1 + 0.4]], Y - 1, Y + h);
     for (let i = 0; i <= bays; i++) {
       const z = z0 + ((z1 - z0) * i) / bays;
       g.box(xa, Y, z, 0.26, 0.26, h, 0, C.navy, PM, { noTop: true }); g.beam(xa - 1.4, Y + h + 0.42, z, xb, Y + h - 0.35, z, 0.24, C.navy, PM); solid(xa - 0.15, xa + 0.15, z - 0.15, z + 0.15, h, 'shed' + i);

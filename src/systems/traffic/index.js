@@ -16,6 +16,7 @@ import { createHeads } from './heads.js';
 import { createFire } from './fire.js';
 import { createFarCars } from './farcars.js';
 import { takePrebuilt } from '../../core/prebuild.js';
+import { takeEarly } from '../../core/early.js';
 import { sliced, breathe } from '../../shared/slice.js';
 
 const DEF_CFG = {
@@ -175,10 +176,10 @@ export default function create() {
     a.owner = opts.owner || 'traffic'; a.behavior = opts.behavior || 'cruise'; a.goal = null; a.route = opts.route || null; a.routeK = 0; a.offRoute = false;
     a.ignoreSig = a.behavior === 'flee' || a.behavior === 'race';
     a.routePts = null; a.routeI = 0; a.rMarks = null; a.goalPlayer = false;
-    a.ovWait = 0; a.ovCreep = false; a.tight = false; a.revT = 0; a.pushT = 0; a.revSteer = 0;
+    a.ovWait = 0; a.ovCreep = false; a.tight = false; a.offT = 0; a.revT = 0; a.pushT = 0; a.revSteer = 0;
     a.bus = opts.bus || null; a.haul = opts.haul || null; a.yieldT = 0; a.shakenT = 0; a.hornT = 0; a.lostT = 0; a.overtake = null; a.pseudo = false;
     a.holdT = 0; a.age = 0; a.counted20 = false; a.counted30 = false; a.dead = false; a.prevDist = 0;
-    a.udt = 0; a.tick = false; a.tierK = 1; a.ovRef = 'ov' + a.id; a.far = false;
+    a.udt = 0; a.tick = false; a.tierK = 1; a.ovRef = 'ov' + a.id; a.offRef = 'off' + a.id; a.far = false;
     // כל השדות כבר כאן ובאותו סדר (גם אלה שנכתבים רק לפעמים) — צורה אחת לכל הסוכנים: גישה מונומורפית ובלי קופסאות למספרים
     a.fleet = false; // r4-gfx-inside2: הצי של טורבו (הסוכנים ממוחזרים)
     a.co = null; // r5-econ: מונית של חברת המוניות — הדגם המקורי
@@ -561,6 +562,9 @@ export default function create() {
     for (let i = 0; i < agents.length; i++) {
       const a = agents[i];
       const ov = a.overtake;
+      // רכב תנועה שהוסט בתאונה ועומד מחוץ לנתיב שלו: מכשול בכל נתיב שהוא באמת חוסם (r8-play). קודם היה רשום רק בנתיב המקורי,
+      // ומי שבא ממול נכנס בו ודחף אותו לאחור, יחד עם מי שעמד לידו (המונית ש"גררה את יוסף ברוורס")
+      if (a.offT > 0.5) { obsAt(a.offRef, a.x, a.z, a.h, a.v, a.len, a.wid, null, 0, 2); continue; }
       if (!ov || a.lat > -0.8) continue;
       project(ov.opp, a.x, a.z, null, po);
       if (po.s < -a.len || po.s > ov.opp.L + a.len) continue;
@@ -884,6 +888,7 @@ export default function create() {
       // נדחף מהנתיב (התנגשות) — מסמנים
       const off = Math.abs(a.d - a.lat);
       a.lostT = off > 4.5 ? a.lostT + dt : 0;
+      a.offT = off > 2.5 && Math.abs(a.v) < 1.5 && !a.overtake ? a.offT + dt : 0; // עומד ממש בנתיב אחר (עד ~2 מ' — עקיפה שבוטלה, הוא עוד חוסם את שלו)
     }
     // 3) מכשולים חיצוניים
     buildObstacles();
@@ -1231,7 +1236,8 @@ export default function create() {
       const world = W.data();
       // הגרף: הכבישים מ-world (או הרשת של city כשאין world)
       const roads = world && world.roads && world.roads.edges && world.roads.edges.length ? world : { roads: ctx.api('city').roadGraph() };
-      net = await sliced(buildNetSteps(roads, { district: (x, z) => { const d = W.district(x, z); return d ? d.id : null; } }));
+      net = roads === world ? await takeEarly('traffic.net') : null; // התחיל כבר בזמן שהעולם והעיר חיכו ל-Worker (core/early.js)
+      if (!net) net = await sliced(buildNetSteps(roads, { district: (x, z) => { const d = W.district(x, z); return d ? d.id : null; } }));
       await breathe(); // בין השלבים הכבדים — הדפדפן מצייר את מסך הטעינה
       markBlocked(net, ctx.api('city'));
       markHarborGate(net, roads.roads);

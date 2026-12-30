@@ -1,5 +1,5 @@
 // רכב תנועה שהוסט (תאונה) אל הנתיב הנגדי ועומד שם: מי שבא מולו צריך לעצור, ולא לדחוף אותו (ואת יוסף שעומד לידו) לאחור.
-// Node, חצי דקה. (r8-walk-b) נכשלת עד שהתנועה תתוקן — מכונה 132.  node tests/traffic/displaced.mjs
+// Node, חצי דקה. (r8-walk-b) תוקן ב-r8-play (offT).  node tests/traffic/displaced.mjs
 const { createSim } = await import('../qa/world/traffic_node.mjs');
 let n=0,hit=0,ctl=0,hitC=0;
 for(const seed of [3,4,5]) for(const [px,pz] of [[1860,3346],[2260,1133],[1895,1470],[1440,2168]]) for(const own of ['traffic','none']){
