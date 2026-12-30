@@ -45,6 +45,7 @@ const boot = async (q) => {
     const T = window.__TC3D, X = T.api, H = window.H = { T, E: X('economy'), P: X('player'), C: X('city'), U: X('ui'), I: () => X('city').inside(), M: () => X('city').mall() };
     try { X('traffic').setDensity(0); X('police').setEnabled(false); } catch { /* */ }
     T.step(5); T.settings.set('quality', 'low'); if (H.P.mode() === 'drive') { H.P.exit(); T.step(60); }
+    H.E.unlock('garage'); // כמו אחרי משימה 2: לפניה לא קונים עסקים (econ.json: businesses.firstNeed)
     H.b = (id) => H.E.businesses().find((b) => b.id === id);
     H.go = (x, z) => { H.P.teleport(x, z, 0); T.step(70); };
     H.hour = () => { const s = T.state(); T.setTime(Math.min(20, s.tod + 1)); T.emit('clock:hour', {}); };
