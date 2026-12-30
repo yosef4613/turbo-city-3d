@@ -186,8 +186,8 @@ try {
   const pz = await ev(page, () => { const T = window.__TC3D; T.api('core').pause(); T.step(1); return T.state().ui; });
   ok('הפסקה — תפריט', pz.menu === 'pause', JSON.stringify(pz.menu));
   await shot(page, '22_pause', 450);
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
+  // יורדים עד "הגדרות" לפי השם ולא לפי מספר — נוספים כפתורים (r8-goals: מצב צילום)
+  for (let i = 0; i < 8 && !/הגדרות/.test(await ev(page, () => document.activeElement.textContent)); i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   const st1 = await ev(page, () => window.__TC3D.state().ui.menu);
   ok('הגדרות מתוך ההפסקה (מקלדת)', st1 === 'settings', st1);
