@@ -822,6 +822,7 @@ function stagePower(k) {
       port1.talk = k.dialogue(s.meet.lines, { wide: { x: w.x, y: y + 1.9, z: w.z, lx: port1.c.x + 0.4 * Math.cos(port1.c.h), ly: y + 0.95, lz: port1.c.z + 0.4 * Math.sin(port1.c.h), fov: 48 }, shots: { [s.meet.lines[0].id]: 'wide' } });
     }
   }
+  const indoors = () => { const R = st.phase === 'place' && rooms(E); try { return !!R && R.building && R.building() === 'hospital'; } catch { return false; } }; // נכנס עם הגנרטור למיון: גם שם מחברים
   // מבפנים (מכונה 62, אם קיים): חשוך; נכנסים בהליכה בדלת המיון, ומחברים את הגנרטור במפרץ. בחוץ — אפשר תמיד, ליד הדלת
   function inside(R) {
     if (R.power) R.power(!!ph);
@@ -901,7 +902,7 @@ function stagePower(k) {
       if (ph === 'bye' && t > 3.2) { k.cam(null); k.cinema(false); k.lock(false); k.note('שמואל קורא לך אליו'); k.after(2, () => N.wave('shmuel', false)); return true; }
       return false;
     },
-    objective: (b) => (ph === 'bye' ? 'האור חזר' : ph === 'lights' ? 'האור חוזר, קומה אחרי קומה' : b),
+    objective: (b) => (ph === 'bye' ? 'האור חזר' : ph === 'lights' ? 'האור חוזר, קומה אחרי קומה' : indoors() ? 'חבר את הגנרטור כאן, במיון — F ליד הסימון' : b),
     // בנסיעה לנמל הסמן על הכביש, לא על הגנרטור שליד הקיר
     target: () => (ph ? null : st.phase === 'go' && st.pick ? { x: st.pick.x, z: st.pick.z, radius: 11, label: 'יעקב והגנרטור' } : undefined),
     timeLeft: () => (ph ? null : undefined),

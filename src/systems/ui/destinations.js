@@ -58,7 +58,7 @@ const SHOP_DEFAULT = [['shops'], 'shop', 'pink'];
 const at = (d) => d && Number.isFinite(d.x) && Number.isFinite(d.z);
 const SPECIAL = [
   // חוות טורבו (r7-farm): פתח חנות התוצרת, שפונה אל החצר
-  (A) => { if (!(A('farm', 'markets') || []).length) return null; const b = BUILD.shop, [x, z] = farmW(b.u, b.v + b.d / 2), [ox, oz] = farmW(b.u, b.v + b.d / 2 + 1); return { id: 'farm', name: 'החווה — חוות טורבו', note: 'חיות, רכיבה על סוסים, שדות וחנות התוצרת', tags: 'סוס פרה כבשה עז תרנגולת ברווז חמור טרקטור פינת חי', cat: ['fun', 'shops'], icon: 'flower', tone: 'green', x, z, nx: ox - x, nz: oz - z }; },
+  (A) => { if (!(A('farm', 'markets') || []).length) return null; const b = BUILD.shop, [x, z] = farmW(b.u, b.v + b.d / 2), [ox, oz] = farmW(b.u, b.v + b.d / 2 + 1); return { id: 'farm', name: 'החווה — חוות טורבו', note: 'חיות, רכיבה על סוסים, שדות וחנות התוצרת', tags: 'סוס פרה כבשה עז תרנגולת ברווז חמור עגלה טרקטור פינת חי', cat: ['fun', 'shops'], icon: 'flower', tone: 'green', x, z, nx: ox - x, nz: oz - z }; },
   // הבתים: קו הסף שלהם; אם עוד אין — נקודת הדלת שב-POI
   (A, U) => { const sill = A('home', 'sill'); const n = U.ctx.api('home')?.neighbor?.sill(0); return (A('home', 'pois') || []).map((q) => {
     const mine = q.id === 'player_home', s = mine ? sill : n, p = s || q.door;

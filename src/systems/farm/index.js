@@ -387,7 +387,7 @@ export default function create() {
       if (site && site.ready && !siteOn && !site.dead) mountSite();
       if (dist > 6 && steedPrompt()) return;
       if (dist > NEAR) { if (promptOn) prompt(null); if (W) stopHand(); if (herd.busy()) herd.stop(); if (herd.cart.riding()) herd.cart.off(true); return; }
-      if (dist < 3 && !R.S.visited) { R.S.visited = true; toast('חוות טורבו: חורשים, זורעים, משקים וקוצרים. הכול ב-F ליד השדה', 'info'); ctx.emit('farm:visited', {}); }
+      if (dist < 3 && !R.S.visited) { R.S.visited = true; toast('חוות טורבו: שדות, חיות וסוסים לרכיבה. הסוסים בהמשך השביל, מאחורי החצר', 'info'); ctx.emit('farm:visited', {}); }
       doors(dt);
       herd.cart.step(dt); if (herd.cart.riding()) return;
       const tr = P.vid && T && P.vid === T.vid;

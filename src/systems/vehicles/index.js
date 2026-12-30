@@ -1143,6 +1143,7 @@ export default function create() {
     return autoLights;
   }
   function lightsOn(v) {
+    if (v.ph.horse) return false; // לסוס אין פנסים
     if (v.lightsMode != null) return v.lightsMode;
     return autoLightsNow();
   }
