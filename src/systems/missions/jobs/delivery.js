@@ -1403,7 +1403,7 @@ export function createDelivery(E, cfg, jobDef, state) {
     enter(M, s, st) {
       const run = runOf(M);
       if (M.dlvCk) M.ckpt = M.dlvCk;
-      if (run) { ensureDoor(run, s.stop); if (run.t0 == null) run.t0 = run.t; }
+      if (run) { st.cargo = run.vid; ensureDoor(run, s.stop); if (run.t0 == null) run.t0 = run.t; }
     },
     tick(M, s, st) {
       const run = runOf(M);
@@ -1418,7 +1418,7 @@ export function createDelivery(E, cfg, jobDef, state) {
       const stop = run.R.stops[s.stop];
       // הרכב עם החבילות נעלם (הושבת/סולק) — החבילות עוברות לרכב הנוכחי
       if (run.vid && !E.api('vehicles').get(run.vid) && p.vid) { const V = run.vid; run.vid = p.vid; for (const q of run.parcels) if (q.state === 'car' && q.vid === V) { q.state = 'shop'; attachToCar(run, q, p.vid); } }
-      st.wrongCar = !!(p.vid && run.vid && p.vid !== run.vid);
+      st.cargo = run.vid; st.wrongCar = !!(p.vid && run.vid && p.vid !== run.vid);
       const d = D(p, stop);
       st.phase = st.wrongCar ? 'car' : d < 70 ? 'park' : 'drive';
       const left = deadlineOf(run, s.stop) - run.t;

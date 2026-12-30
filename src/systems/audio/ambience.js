@@ -13,7 +13,7 @@ const CRICKETS = { suburbs: 0.5, rural: 0.7, hills: 0.65, island: 0.5, oldtown: 
 const BIRDS = { hills: 1, rural: 1, suburbs: 0.7, island: 0.8, oldtown: 0.35, marina: 0.3, sports: 0.4, downtown: 0.15, port_airport: 0.2 };
 
 export function createAmbience(S) {
-  const st = { district: 'suburbs', water: 0, nearWater: 0, waterT: -99, distT: -99, next: { chirp: 0, gull: 0, thunder: 0, ship: 0, jet: 0 }, levels: {} };
+  const st = { district: 'suburbs', water: 0, nearWater: 0, waterT: -99, distT: -99, next: { chirp: 0, gull: 0, thunder: 0, far: 0, ship: 0, jet: 0 }, levels: {} };
 
   /** env: { now, lis {x,y,z}, tod, weather, inCar, W (world api), duck (0..1) } */
   function tick(env) {
@@ -54,6 +54,8 @@ export function createAmbience(S) {
     const birds = BIRDS[d] || 0.2;
     if (day && !dusk && rain < 0.5 && now > N.chirp) { N.chirp = now + rr(2.5, 8) / Math.max(0.2, birds); if (R() < birds) S.play('chirp', { v: 0.55 * cabin }, { pos: around(10, 40, 6), ref: 12, max: 70, sub: 'env', prio: 1 }); }
     if (day && st.water > 0.12 && now > N.gull) { N.gull = now + rr(5, 14); S.play('gull', { v: 0.6 * cabin }, { pos: around(20, 60, 18), ref: 18, max: 120, sub: 'env', prio: 1 }); }
+    // גשם רגיל: רעם רחוק ועמום (הברק הרחוק — render/weather.js far)
+    if (w === 'rain' && now > N.far) { if (N.far > 0) S.play('thunder', { v: 0.28 * cabin }, { sub: 'env', prio: 2, echo: 0.6 }); N.far = now + rr(22, 55); }
     if (storm && now > N.thunder) { if (N.thunder > 0) S.play('thunder', { v: 0.9 }, { sub: 'env', prio: 3, echo: 0.4 }); N.thunder = now + rr(14, 40); }
     if ((d === 'port_airport' || d === 'marina') && st.water > 0.2 && now > N.ship) { if (N.ship > 0) S.play(d === 'marina' ? 'boatHorn' : 'shipHorn', { v: 0.8 }, { pos: around(250, 420, 10), ref: 150, max: 900, sub: 'env', prio: 2, echo: 0.45 }); N.ship = now + rr(70, 160); }
     if (d === 'port_airport' && now > N.jet) { if (N.jet > 0) S.play('takeoff', { v: 0.7, d: 9 }, { pos: around(400, 700, 120), ref: 300, max: 1400, sub: 'env', prio: 2 }); N.jet = now + rr(100, 220); }

@@ -210,7 +210,8 @@ const PARTS = {
     enter(M, s, st) { st.k = 0; },
     tick(M, s, st, E, dt, p) { const b = peekScope(M, 'buoys'); if (b) b.tick(E.time(), dt); escort(M, st, E, dt, p); return near(p, ISLAND, 30); },
     target: () => ({ ...ISLAND, radius: 26, label: 'נמל הדייגים' }),
-    objective: () => 'הקף את המזח של האי וחזור',
+    objective: () => 'הפלג אל נמל הדייגים באי',
+    help: () => 'הנמל של האי מסומן במפה (M). W ו-Shift — גז מלא',
   },
   home: {
     enter(M, s, st, E) { say(E, M, linesOf(s, 'm19.08')); },
@@ -227,6 +228,7 @@ const PARTS = {
     },
     target: (M, s, st, E) => { const d = marinaDock(E), p = E.pos(), q = p.z > 1262 ? EXIT[2] : EXIT[1]; return dist(p, d) < 100 ? { x: d.x, z: d.z, radius: 6 } : { ...q, radius: 14, label: 'המרינה' }; },
     objective: () => 'הפלג חזרה למרינה',
+    help: () => 'המרינה מסומנת במפה (M). מפליגים אל הפתח, ורק שם מאטים',
   },
   // --- עגינה: לעצור בתוך הסימון, לאט ---
   dock: {

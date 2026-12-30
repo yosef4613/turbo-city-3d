@@ -40,10 +40,10 @@ try {
   const key = async (k) => { await page.keyboard.press(k); await ev(() => { const T = window.__TC3D; T.input.tap('_'); T.step(7); }); await sleep(120); };
   const click = async (sel) => { await page.locator(sel).first().click(); await tick(); };
   const app = () => ev(() => { const u = window.__TC3D.state().ui; return u.open === 'phone' ? u.phoneApp : null; });
-  const body = () => ev(() => (document.querySelector('.tcui .phone .pbody') || {}).textContent || '');
-  const focused = () => ev(() => { const e = document.querySelector('.tcui .phone .pbody .focus'); return e ? e.dataset.id || e.textContent : null; });
-  const rows = () => ev(() => [...document.querySelectorAll('.tcui .phone .pbody .st-item')].map((e) => ({ id: e.dataset.id, text: e.textContent })));
-  const counts = () => ev(() => Object.fromEntries([...document.querySelectorAll('.tcui .phone .pbody .st-cat')].map((e) => [e.dataset.id.slice(3), e.querySelector('.st-n').textContent])));
+  const body = () => ev(() => (document.querySelector('.tcui .phone .pcont') || {}).textContent || '');
+  const focused = () => ev(() => { const e = document.querySelector('.tcui .phone .pcont .focus'); return e ? e.dataset.id || e.textContent : null; });
+  const rows = () => ev(() => [...document.querySelectorAll('.tcui .phone .pcont .st-item')].map((e) => ({ id: e.dataset.id, text: e.textContent })));
+  const counts = () => ev(() => Object.fromEntries([...document.querySelectorAll('.tcui .phone .pcont .st-cat')].map((e) => [e.dataset.id.slice(3), e.querySelector('.st-n').textContent])));
   const shot = async (name) => {
     for (const [w, h] of [[1366, 768], [1920, 1080]]) {
       await page.setViewportSize({ width: w, height: h }); await tick(); await sleep(350);
@@ -105,7 +105,7 @@ try {
   // כל שמונה הקטגוריות נראות בלי גלילה, בשני הגדלים
   for (const [w, h] of [[1366, 768], [1920, 1080]]) {
     await page.setViewportSize({ width: w, height: h }); await openStuff(); await sleep(400);
-    const hid = await ev(() => { const b = document.querySelector('.tcui .phone .pbody').getBoundingClientRect(); return [...document.querySelectorAll('.tcui .st-cat')].filter((e) => e.getBoundingClientRect().bottom > b.bottom + 1).length; });
+    const hid = await ev(() => { const b = document.querySelector('.tcui .phone .pcont').getBoundingClientRect(); return [...document.querySelectorAll('.tcui .st-cat')].filter((e) => e.getBoundingClientRect().bottom > b.bottom + 1).length; });
     ok(`${w}×${h}: כל הקטגוריות נראות בלי גלילה`, hid === 0, 'חתוכות: ' + hid);
   }
   await page.setViewportSize({ width: 1366, height: 768 }); await tick();
@@ -193,7 +193,7 @@ try {
     if (k !== 'prizes') ok(`${k}: יש שורות`, r.length > 0, r.slice(0, 3).map((x) => x.text).join(' | ').slice(0, 160));
     await shot('4_' + k);
   }
-  const fit = await ev(() => [...document.querySelectorAll('.tcui .phone .pbody .st-item, .tcui .phone .pbody .st-side')].filter((e) => e.scrollWidth > e.clientWidth + 1).length);
+  const fit = await ev(() => [...document.querySelectorAll('.tcui .phone .pcont .st-item, .tcui .phone .pcont .st-side')].filter((e) => e.scrollWidth > e.clientWidth + 1).length);
   ok('שום שורה לא גולשת לרוחב', fit === 0, String(fit));
   // פעולות מהשורות
   await openCat('biz');

@@ -61,7 +61,7 @@ export function computeLayout(cfg, n) {
     if (L.n === 5) aqua = { x0: main.x1 + 3, z0: -5.2, w: P.w, d: P.d };
     else if (L.n === 6) aqua = { x0: cx1 - 10.5, z0: 3.6, w: P.w, d: P.d };
     else if (L.n === 7) aqua = { x0: cx1 - 8, z0: 4.6, w: P.w, d: P.d };
-    else aqua = { x0: main.x0 + (main.W - P.w) / 2, z0: main.z1 + 2.6, w: P.w, d: P.d };
+    else aqua = { x0: Math.min(main.x0 + (main.W - P.w) / 2, main.x0 + main.doorX - 4 - P.w), /* לא מתחת למדרגות הכניסה הרחבות */ z0: main.z1 + 2.6, w: P.w, d: P.d };
     aqua.x1 = aqua.x0 + aqua.w; aqua.z1 = aqua.z0 + aqua.d;
   }
   const pad = L.pad ? { x: cfg.pad.x, z: cfg.pad.z, r: cfg.pad.r } : null;
@@ -139,6 +139,9 @@ export function computeLayout(cfg, n) {
   // ---- פנסים לאורך השביל ----
   const lamps = [];
   for (let x = D.x0 + 4; x < driveEnd - 2; x += 9) lamps.push({ x, z: D.z1 + 0.5 });
+
+  // שני עצי פרי קרובים לדלת: הדר (חורף ואביב) ותאנה (קיץ וסתיו) — תמיד יש מה לקטוף (home/life/yard.js)
+  { const kept = trees.slice(0, want), near = kept.slice().sort((a, b) => Math.hypot(a.x - main.door.x, a.z - main.z1 - 2) - Math.hypot(b.x - main.door.x, b.z - main.z1 - 2)); for (const t of kept) if (t.type === 'citrus') t.type = 'olive'; if (near[0]) near[0].type = 'citrus'; if (near[1]) near[1].type = 'fig'; }
 
   return { n: L.n, L, fh, sites, main, cx0, cx1, stalls, garage, drive, court, aqua, pad, fountain, flags, gate, walk, trees: trees.slice(0, want), plots, benches, extras, loungers, lamps, occ };
 }

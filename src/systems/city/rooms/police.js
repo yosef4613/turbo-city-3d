@@ -29,7 +29,7 @@ export default (pl) => {
     S.units = L.map((v, i) => { const o = old.get(v.id), far = !o || Math.hypot(o.wx - v.x, o.wz - v.z) > 25; return { vid: v.id, x: v.x, z: v.z, kmh: Math.round(Math.abs(v.speed || 0) * 3.6), name: 'ניידת ' + (201 + i), wx: far ? v.x : o.wx, wz: far ? v.z : o.wz, where: far ? where(v.x, v.z) : o.where, sel: v.id === S.sel }; });
     if (S.sel && !S.units.some((u) => u.vid === S.sel)) S.sel = null; return S.units;
   }
-  const weather = (R) => ({ clear: 'בהיר', cloudy: 'מעונן', overcast: 'מעונן', rain: 'גשם', storm: 'סערה', fog: 'ערפל' }[R.call('render', 'weather')] || 'נעים');
+  const weather = (R) => ({ clear: 'בהיר', cloudy: 'מעונן', overcast: 'מעונן', rain: 'גשם', storm: 'סערה', fog: 'ערפל', snow: 'שלג' }[R.call('render', 'weather')] || 'נעים');
   const target = (R) => { const a = R.call('missions', 'active'); return a && a.target && Number.isFinite(a.target.x) ? a.target : null; };
   const joeCar = (R) => (pl.car.vid != null ? R.call('vehicles', 'get', pl.car.vid) : null);
   // המפה הגדולה: שלושה מבטים של cityMap (כל הרקע מצויר פעם אחת לכל מבט)

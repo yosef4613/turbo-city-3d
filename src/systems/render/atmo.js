@@ -20,6 +20,8 @@ export const ATMO = {
   view: { value: { x: 0, y: 0 } },
   // לילה (0..1): אורות (חלונות, פנסים, שלטים) "חודרים" את הערפל — קו רקיע מואר מרחוק ולא צללית כהה
   night: { value: 0 },
+  // r8-seasons: ערפל בוקר נמוך מעל הנחל ולאורך הים. x — צפיפות למטר (0 — כבוי), y — הגובה שבו הוא נחלש פי e (מ')
+  mist: { value: { x: 0, y: 9 } },
 };
 
 const PARS_VERTEX = /* glsl */`
@@ -44,8 +46,14 @@ const PARS_FRAGMENT = /* glsl */`
 	uniform vec4 atmoParams;
 	uniform vec2 atmoView;
 	uniform float atmoNight;
+	uniform vec2 atmoMist;
 	#ifdef FOG_EXP2
 		uniform float fogDensity;
+		// כמה קרוב לנחל או לים: הנחל — קו שמותאם ל-RIVER_LINE (shared/terrain.js; סטייה עד 50 מ'), הים — ממערב ל-x≈1,000
+		float tcMistAt( vec2 p ) {
+			float rz = 2474.8 - 0.16807 * p.x + 13.65 * sin( 0.0056 * p.x ) + 59.41 * cos( 0.0056 * p.x );
+			return max( ( 1.0 - smoothstep( 70.0, 260.0, abs( p.y - rz ) ) ) * smoothstep( 600.0, 900.0, p.x ), 1.0 - smoothstep( 900.0, 1130.0, p.x ) );
+		}
 	#else
 		uniform float fogNear;
 		uniform float fogFar;
@@ -85,6 +93,14 @@ const FRAGMENT = /* glsl */`
 			float tcP = atmoNight * smoothstep( 0.06, 0.32, tcL );
 			tcFogA *= 1.0 - 0.85 * tcP;
 			tcView = mix( tcView, tcView * tcView * tcView, tcP );
+		}
+		if ( atmoMist.x > 0.00005 ) {
+			// כמות הערפל לאורך הקרן בשכבה שנחלשת עם הגובה (אינטגרל סגור), כפול הקרבה למים בסוף הקרן ובאמצעה
+			float h0 = max( cameraPosition.y, 0.0 ) / atmoMist.y, h1 = max( cameraPosition.y + vFogWorldDir.y, 0.0 ) / atmoMist.y, dh = h1 - h0;
+			float od = abs( dh ) < 0.02 ? exp( - h0 ) : ( exp( - h0 ) - exp( - h1 ) ) / dh;
+			vec2 pe = cameraPosition.xz + vFogWorldDir.xz;
+			od *= 0.6 * tcMistAt( pe ) + 0.4 * tcMistAt( pe - 0.5 * vFogWorldDir.xz );
+			tcFogA = 1.0 - ( 1.0 - tcFogA ) * exp( - atmoMist.x * tcFogD * od );
 		}
 		float fogFactor = max( tcFogA, tcView );
 	#else
@@ -136,6 +152,7 @@ export function installAtmosphere() {
     u.atmoParams = ATMO.params;
     u.atmoView = ATMO.view;
     u.atmoNight = ATMO.night;
+    u.atmoMist = ATMO.mist;
   };
   add(THREE.UniformsLib.fog);
   for (const k of Object.keys(THREE.ShaderLib)) add(THREE.ShaderLib[k].uniforms);
@@ -154,5 +171,5 @@ export function uninstallAtmosphere() {
 
 // המדים לחומר משלנו (ShaderMaterial עם fog:true)
 export function atmoUniforms() {
-  return { atmoSunDir: ATMO.sunDir, atmoSunColor: ATMO.sunColor, atmoParams: ATMO.params, atmoView: ATMO.view, atmoNight: ATMO.night };
+  return { atmoSunDir: ATMO.sunDir, atmoSunColor: ATMO.sunColor, atmoParams: ATMO.params, atmoView: ATMO.view, atmoNight: ATMO.night, atmoMist: ATMO.mist };
 }

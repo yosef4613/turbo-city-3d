@@ -331,10 +331,11 @@ const wreck_dive = {
     return null;
   },
   target(M, s, st) { return st.phase === 'go' ? { ...ANCHOR, radius: 14, label: 'התורן של "הנשר"' } : null; },
+  help: (M, s, st) => ({ go: 'התורן בולט מהמים ומסומן במפה (M). מתקרבים עד 20 מטר ועוצרים עם S', mini_dive: 'הפתח באמצע הסיפון. W/A/S/D — לשחות, והתיבה מתחת לקורה', mini_up: 'שוחים אל הפתח המואר, ו-Space למעלה', winch: 'החזק F, והכננת מרימה את התיבה' }[st.phase] || ''),
   objective(M, s, st, E) {
     const k = KEY();
     switch (st.phase) {
-      case 'go': { const d = dist(E.pos(), ANCHOR); return d > 500 ? 'G — הפלג אל התורן של "הנשר"' : d < 40 ? 'עצור ליד התורן' : 'הפלג אל התורן של "הנשר"'; }
+      case 'go': { const d = dist(E.pos(), ANCHOR); return d > 500 ? 'G — הפלג אל התורן של "הנשר"' : d < 40 ? 'התקרב לתורן ועצור (S)' : 'הפלג אל התורן של "הנשר"'; }
       case 'ready': return `${k} — קפוץ למים עם הוו`;
       case 'jump': return 'קח אוויר…';
       case 'mini_dive': return st.nearChest ? `${k} — החזק: חבר את הוו לתיבה` : st.pst && st.pst.inside ? 'שחה אל התיבה שמתחת לקורה' : 'צלול אל האונייה, דרך הפתח שבסיפון';

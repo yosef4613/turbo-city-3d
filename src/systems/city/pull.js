@@ -1,11 +1,13 @@
 // "שליפת קודקודים" לחפצים קטנים של העיר (סבב 4 · מהירות 45): הרבה סוגי חפצים (גאומטריות שונות) בקריאת ציור אחת.
-// כל הגאומטריות של הסוגים נשמרות בטקסטורת נתונים אחת (RGBA32F), מחולקות ל"חתיכות" של PC קודקודים — שורה לחתיכה.
+// כל הגאומטריות של הסוגים נשמרות בטקסטורת נתונים אחת (RGBA32UI, ארוז), מחולקות ל"חתיכות" של PC קודקודים — שורה לחתיכה.
 // מופע = חתיכה: המטריצה והצבע של החפץ + מספר השורה (aRow). קודקודי ריפוד — אפס (משולש מנוון). כמו הצמחייה (world).
 // החומר: חומר הבניינים של העיר (mats.facade — אותו מראה בדיוק: סוגי המשטחים, לילה, שלוליות האור) + השליפה, ועוד:
 //   · map — אטלס קטן (לבן + טקסטורות של חפצים, למשל פני תמרור עצור); ה-uv נשמר בקודקוד (ברירת מחדל: הלבן)
 //   · צבע המופע צובע רק קודקודים מסוג LAMP (ראש הפנס: נתרן/LED/כבוי) — השאר בצבע הקודקוד
 //   · סוג 41 — עדשת רמזור: aPar.y = מקום (0 אדום, 1 צהוב, 2 ירוק), דולקת לפי צבע המופע (r/g/b = אדום/צהוב/ירוק דולק)
-// פריסת הקודקוד (4 טקסלים): T0 = מיקום, aFac.x · T1 = נורמל, aFac.y · T2 = צבע, aPar.x · T3 = aPar.y, aPar.z, aPar.w, uv (ארוז).
+// פריסת הקודקוד במערכים (partOf, ‏16 מספרים): מיקום, aFac.x · נורמל, aFac.y · צבע, aPar.x · aPar.y, aPar.z, aPar.w, uv (ארוז).
+// ובטקסטורה (r8-bikes — חצי מהזיכרון, 2 טקסלים; packVert): T0 = מיקום (32 ביט מלאים), נורמל (אוקטהדרון 16+16) ·
+// T1 = aFac (half×2) · צבע r,g (half×2) · צבע b (half), aPar.x ו-aPar.y (8+8) · uv (24), aPar.z×20 (8). aPar.w — תמיד 0 בחפצים.
 import * as THREE from 'three';
 import { leanFacade } from './materials.js';
 import { DEEP } from './facade_lean.js';
@@ -14,16 +16,20 @@ export const K_LENS = 41;
 const K_PAINT = 33; // K.CARPAINT — צבע הגוף של מכונית חונה (צבע המופע)
 const DECL = /* glsl */`
 attribute float aRow;
-uniform highp sampler2D uPullTex;
+uniform highp usampler2D uPullTex;
 vec3 pPos; vec3 pNrm; vec3 pCol; vec2 pUv; vec2 aFac; vec4 aPar;
 `;
 const FETCH = /* glsl */`
 {
-  int pI = gl_VertexID * 4; int pR = int(aRow + 0.5);
-  vec4 t0 = texelFetch(uPullTex, ivec2(pI, pR), 0), t1 = texelFetch(uPullTex, ivec2(pI + 1, pR), 0);
-  vec4 t2 = texelFetch(uPullTex, ivec2(pI + 2, pR), 0), t3 = texelFetch(uPullTex, ivec2(pI + 3, pR), 0);
-  pPos = t0.xyz; pNrm = t1.xyz; pCol = t2.rgb; aFac = vec2(t0.w, t1.w); aPar = vec4(t2.w, t3.xyz);
-  pUv = vec2(floor(t3.w / 4096.0), mod(t3.w, 4096.0)) / 4095.0;
+  int pI = gl_VertexID * 2; int pR = int(aRow + 0.5);
+  uvec4 t0 = texelFetch(uPullTex, ivec2(pI, pR), 0), t1 = texelFetch(uPullTex, ivec2(pI + 1, pR), 0);
+  pPos = uintBitsToFloat(t0.xyz);
+  vec2 pO = unpackSnorm2x16(t0.w); pNrm = vec3(pO, 1.0 - abs(pO.x) - abs(pO.y));
+  if (pNrm.z < 0.0) pNrm.xy = (1.0 - abs(pO.yx)) * vec2(pO.x < 0.0 ? -1.0 : 1.0, pO.y < 0.0 ? -1.0 : 1.0);
+  pNrm = normalize(pNrm);
+  aFac = unpackHalf2x16(t1.x); pCol = vec3(unpackHalf2x16(t1.y), unpackHalf2x16(t1.z & 65535u).x);
+  aPar = vec4(float((t1.z >> 16u) & 255u), float(t1.z >> 24u), float(t1.w >> 24u) * 0.05, 0.0);
+  pUv = vec2(float((t1.w >> 12u) & 4095u), float(t1.w & 4095u)) / 4095.0;
   #ifdef USE_INSTANCING_COLOR
   // (r8-bikes) aFac.x = 77 — לוחית של כלי חונה: מספר הלוחית ארוז בצבע המופע (b + 2·n), והתאים באטלס 4 בשורה
   if (abs(aFac.x - 77.0) < 0.5) { float pN = floor(instanceColor.z * 0.5); pUv += vec2(mod(pN, 4.0) * 0.25, -floor(pN / 4.0) * 0.03125); aFac = vec2(0.0); }
@@ -49,6 +55,23 @@ export function partOf(geometry, uvFn = null, white = [0.25, 0.5]) {
   return out;
 }
 
+// קודקוד אחד מ-partOf (16 מספרים ב-a[o]) → 8 מילים ב-U[i] (F — אותו זיכרון כ-float)
+const half = THREE.DataUtils.toHalfFloat, sn16 = (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767) & 0xffff;
+let badPar = false;
+function packVert(a, o, U, F, i) {
+  F[i] = a[o]; F[i + 1] = a[o + 1]; F[i + 2] = a[o + 2];
+  let x = a[o + 4], y = a[o + 5]; const z = a[o + 6], l = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1;
+  x /= l; y /= l;
+  if (z < 0) { const q = x; x = (1 - Math.abs(y)) * (q < 0 ? -1 : 1); y = (1 - Math.abs(q)) * (y < 0 ? -1 : 1); }
+  U[i + 3] = (sn16(x) | (sn16(y) << 16)) >>> 0;
+  U[i + 4] = (half(a[o + 3]) | (half(a[o + 7]) << 16)) >>> 0;
+  U[i + 5] = (half(a[o + 8]) | (half(a[o + 9]) << 16)) >>> 0;
+  const px = Math.round(a[o + 11]), py = Math.round(a[o + 12]), pz = Math.round(a[o + 13] * 20);
+  if (!badPar && (px < 0 || px > 255 || Math.abs(py - a[o + 12]) > 1e-3 || py < 0 || py > 255 || pz < 0 || pz > 255 || Math.abs(pz / 20 - a[o + 13]) > 1e-3 || a[o + 14] !== 0)) { badPar = true; console.error('[city] pull.js: aPar שלא נכנס לאריזה: ' + a.slice(o + 11, o + 15).join(', ')); }
+  U[i + 6] = (half(a[o + 10]) | (px << 16) | (py << 24)) >>> 0;
+  U[i + 7] = ((a[o + 15] & 0xffffff) | (pz << 24)) >>> 0;
+}
+
 // kinds: [[part, part, ...], ...] (כל part — מ-partOf); מחזיר את טקסטורת הנתונים ו-[שורה ראשונה, מספר חתיכות] לכל סוג
 export function packKinds(kinds, PC) {
   const lay = [];
@@ -59,12 +82,13 @@ export function packKinds(kinds, PC) {
     lay.push({ row: rows, n, verts: nv });
     rows += n;
   }
-  const W = PC * 4, data = new Float32Array(W * rows * 4);
+  const W = PC * 2, data = new Uint32Array(W * rows * 4), F = new Float32Array(data.buffer);
   kinds.forEach((parts, k) => {
     let o = lay[k].row * W * 4;
-    for (const p of parts) { data.set(p, o); o += p.length; }
+    for (const p of parts) for (let v = 0; v < p.length; v += 16, o += 8) packVert(p, v, data, F, o);
   });
-  const tex = new THREE.DataTexture(data, W, rows, THREE.RGBAFormat, THREE.FloatType);
+  const tex = new THREE.DataTexture(data, W, rows, THREE.RGBAIntegerFormat, THREE.UnsignedIntType);
+  tex.internalFormat = 'RGBA32UI';
   tex.minFilter = tex.magFilter = THREE.NearestFilter;
   tex.generateMipmaps = false;
   tex.colorSpace = THREE.NoColorSpace;

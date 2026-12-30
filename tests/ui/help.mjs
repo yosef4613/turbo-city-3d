@@ -67,7 +67,7 @@ try {
   const f1Always = (h) => (h.barKeys || []).some((t) => t === 'F1 — כל המקשים וההוראות');
   ok('ברכב: השורה במצב "car" — G, ניטרו, יציאה מהרכב', b1.bar === 'car' && b1.barKeys.some((t) => /^G — /.test(t)) && b1.barKeys.some((t) => /Shift — ניטרו/.test(t)), JSON.stringify(b1.barKeys));
   ok('ברכב: "F1 — כל המקשים וההוראות" בשורה', f1Always(b1));
-  const vis = await ev(() => { const e = document.querySelector('.tcui .krow'); const r = e.getBoundingClientRect(); return { on: e.classList.contains('on'), w: r.width, h: r.height, x: r.left, y: r.top }; });
+  const vis = await ev(() => { const e = document.querySelector('.tcui .kline'); const r = e.getBoundingClientRect(); return { on: e.classList.contains('on'), w: r.width, h: r.height, x: r.left, y: r.top }; });
   ok('השורה על המסך (בפינה השמאלית)', vis.on && vis.w > 100 && vis.x < 200, JSON.stringify(vis));
   await shot('help_bar_car');
 

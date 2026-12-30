@@ -354,7 +354,17 @@ export const tow = {
       st.car = spawnStuck(M, s, st, E);
       if (!st.car) return null;
       if (st.vis) st.vis.attachedTo = null;
-      st.phase = 'drive';
+      st.phase = 'drive'; st.realTow = st.bed = false; st.lift = 0; st.hookT = 0;
+    }
+    // הגרר שנושא את הרכב נעלם, או שהשחקן כבר בגרר אחר ("הגרר מחכה לך כאן" אחרי 700 מ'): הרכב יורד לכביש במקומו, ומעמיסים שוב.
+    // קודם השלב חיכה לגרר הישן לנצח
+    if (st.realTow && (!V.get(st.truck) || (p.vid && p.vid !== st.truck && M.vehicles.tow_truck === p.vid))) {
+      if (V.get(st.truck)) { V.detachTow(st.truck); V.despawn(st.truck); }
+      const q = V.get(st.car); if (q) V.teleport(st.car, { x: q.x, z: q.z, heading: q.heading });
+      st.phase = 'drive'; st.realTow = st.bed = false; st.lift = 0; st.hookT = 0; st.hc = null; st.truck = p.vid || null;
+      st.t0 = Math.max(st.t0, M.t - st.T + Math.min(st.T, 60 + (q ? D(p, q) * 0.12 : 0) + 90)); // זמן לחזור אליו
+      E.notify('הרכב ירד מהגרר הקודם — חזור אליו והעמס אותו שוב', { kind: 'warn', ms: 4500 });
+      E.stepChanged(M);
     }
     const c = V.get(st.car);
     if (!st.realTow) st.truck = p.vid || null; // הרכב כבר על הגרר: הגרר הוא זה שנושא אותו, גם כשיוצאים ממנו לרגע

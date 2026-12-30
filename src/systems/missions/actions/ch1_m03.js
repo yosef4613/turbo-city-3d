@@ -65,7 +65,7 @@ export const HOOKS = {
       const at = rear(E, st.vid);
       if (!at) { st.strapped = true; return null; }
       if (p.vid && p.kmh > 6) { st.phase0 = null; st.req = null; return 'wait'; } // נסע שוב בלי להדק
-      st.tieNear = !p.vid && D(p, at) < 1.9;
+      st.tieNear = !p.vid && D(p, at) < 2.3;
       if (st.tying && st.tieNear && (st.tieAuto || E.actionDown())) {
         st.tie = (st.tie || 0) + dt;
         const k = clamp(st.tie / (s.strap.seconds || 2.2), 0, 1);

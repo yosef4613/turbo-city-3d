@@ -344,14 +344,14 @@
 .tcui .phone-wrap.tab .island { display: none; }
 .tcui .phone-wrap.tab .status { height: 30px; padding-top: 2px; }
 .tcui .phone-wrap.tab .head .ttl { font-size: 26px; }
-.tcui .phone-wrap.tab .pbody { padding: 6px 22px 20px; }
+.tcui .phone-wrap.tab .pcont { padding: 6px 22px 20px; }
 .tcui .phone-wrap.tab:not([data-mode='preview']) .view { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
 .tcui .phone-wrap.tab .view > * { margin: 0; min-width: 0; }
 .tcui .phone-wrap.tab .view > :first-child, .tcui .phone-wrap.tab .view > .gr-nocar, .tcui .phone-wrap.tab .view > .ph-sec + *:has(+ .ph-sec) { grid-column: 1 / -1; }
 .tcui .phone-wrap.tab[data-app='growth'] .view, .tcui .phone-wrap.tab[data-app='news'] .view { grid-template-columns: minmax(0, 1fr) !important; }
 .tcui .phone-wrap.tab[data-app='flights'] .view { display: block !important; font-size: 17px; }
 .tcui .phone-wrap.tab .view > .ph-sec, .tcui .phone-wrap.tab .view > .bz-sum, .tcui .phone-wrap.tab .view > .bz-tabs, .tcui .phone-wrap.tab .view > .bz-ev, .tcui .phone-wrap.tab .view > .ph-hint, .tcui .phone-wrap.tab .view > .ph-empty,
-.tcui .phone-wrap.tab .view > .gr-strip, .tcui .phone-wrap.tab .view > .gr-hero, .tcui .phone-wrap.tab .view > .gr-tabs, .tcui .phone-wrap.tab .view > .gr-car, .tcui .phone-wrap.tab .view > .gr-body, .tcui .phone-wrap.tab .view > .gr-hint, .tcui .phone-wrap.tab .view > .gr-closed, .tcui .phone-wrap.tab .view > :only-child { grid-column: 1 / -1; }
+.tcui .phone-wrap.tab .view > .gr-strip, .tcui .phone-wrap.tab .view > .gr-hero, .tcui .phone-wrap.tab .view > .gr-tabs, .tcui .phone-wrap.tab .view > .gr-car, .tcui .phone-wrap.tab .view > .gr-in, .tcui .phone-wrap.tab .view > .gr-hint, .tcui .phone-wrap.tab .view > .gr-closed, .tcui .phone-wrap.tab .view > :only-child { grid-column: 1 / -1; }
 .tcui .ph-pic { display: block; flex: none; border-radius: 10px; overflow: hidden; aspect-ratio: 4 / 3; background: radial-gradient(circle at 50% 42%, #f3f7f8 0%, #cfdae0 62%, #a9bac5 100%); }
 .tcui .ph-pic canvas { display: block; width: 100%; height: 100%; }
 .tcui .phone::before { content: ''; position: absolute; left: -3px; top: 120px; width: 3px; height: 64px; border-radius: 3px 0 0 3px; background: var(--ui-bezel-key); box-shadow: 0 90px 0 var(--ui-bezel-key); }
@@ -364,10 +364,10 @@
 .tcui .phone .head.home { display: none; }
 .tcui .phone .head .ttl { flex: 1; font-size: var(--tc-fs-lg); font-weight: 800; }
 .tcui .phone .head .ib { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--ui-hi-2); display: grid; place-items: center; cursor: pointer; }
-.tcui .phone .pbody { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 16px 16px; scrollbar-width: none; position: relative; }
-.tcui .phone .pbody::-webkit-scrollbar { display: none; }
-.tcui .phone .homeline { height: 22px; flex: none; display: grid; place-items: center; cursor: pointer; }
-.tcui .phone .homeline i { width: 120px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.55); }
+.tcui .phone .pcont { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 16px 16px; scrollbar-width: none; position: relative; }
+.tcui .phone .pcont::-webkit-scrollbar { display: none; }
+.tcui .phone .homeln { height: 22px; flex: none; display: grid; place-items: center; cursor: pointer; }
+.tcui .phone .homeln i { width: 120px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.55); }
 .tcui .phone .view { animation: tcui-view 220ms var(--tc-ease) both; }
 @keyframes tcui-view { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
 /* מסך הבית */
@@ -484,8 +484,8 @@
 .tcui .fullmap .zoom { position: absolute; bottom: 26px; left: 30px; display: flex; flex-direction: column; gap: 6px; }
 .tcui .fullmap .zoom button { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--tc-line); background: var(--tc-glass); backdrop-filter: blur(10px); font-size: 22px; cursor: pointer; display: grid; place-items: center; }
 /* במפה המקשים כבר כתובים למטה: שורת העזרה משאירה רק את F1, מעל כפתורי הזום */
-.tcui .fullmap.on ~ .helpl .krow { bottom: 140px; left: 30px; }
-.tcui .fullmap.on ~ .helpl .krow .kb-row:not(.f1) { display: none; }
+.tcui .fullmap.on ~ .helpl .kline { bottom: 140px; left: 30px; }
+.tcui .fullmap.on ~ .helpl .kline .kb-row:not(.f1) { display: none; }
 /* "לאן נוסעים?" — הרשימה מימין (placelist.js). זום משלה: קריאה גם ב-1366×768, ששם שאר הממשק קטן יותר */
 .tcui .fullmap .places { position: absolute; top: 14px; bottom: 14px; right: 14px; width: 372px; zoom: max(var(--ui-k), 0.92); display: flex; flex-direction: column; gap: 8px; padding: 14px 12px 8px; background: rgba(10, 19, 30, 0.965); direction: rtl; pointer-events: none; }
 .tcui:not([data-blur="on"]) .fullmap .places.glass { background: rgba(10, 19, 30, 0.965); } /* אטום: שמות מהמפה לא נקראים דרך הרשימה */
@@ -583,15 +583,15 @@
 .tcui .set-nav .btn { font-size: var(--tc-fs-md); padding: 11px 14px; }
 .tcui .set-nav .btn.on { background: linear-gradient(180deg, rgba(255, 224, 138, 0.22), rgba(255, 224, 138, 0.06)); border-color: rgba(255, 224, 138, 0.45); }
 .tcui .set-nav .sp { flex: 1; }
-.tcui .set-main { padding: 26px 34px; overflow-y: auto; scrollbar-width: thin; }
-.tcui .set-main h3 { margin: 0 0 6px; font-size: var(--tc-fs-lg); }
-.tcui .set-main h3 + p { margin: 0 0 14px; color: var(--tc-mut); font-size: var(--tc-fs-sm); }
+.tcui .set-in { padding: 26px 34px; overflow-y: auto; scrollbar-width: thin; }
+.tcui .set-in h3 { margin: 0 0 6px; font-size: var(--tc-fs-lg); }
+.tcui .set-in h3 + p { margin: 0 0 14px; color: var(--tc-mut); font-size: var(--tc-fs-sm); }
 .tcui .keys-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; }
 .tcui .keys-h { margin: 14px 0 2px; font-size: var(--tc-fs-sm); color: var(--tc-gold); }
 .tcui .keys-grid .row { font-size: var(--tc-fs-sm); }
 .tcui .keys-grid .row .kc { display: flex; gap: 5px; direction: ltr; } /* W A S D — לא D S A W */
 .tcui .keys-grid .row.focus { background: none; box-shadow: none; }
-.tcui .phone .set-main { padding: 0; overflow: visible; }
+.tcui .phone .set-in { padding: 0; overflow: visible; }
 .tcui .phone .row { font-size: var(--tc-fs-sm); padding: 9px 2px; }
 .tcui .phone .slider { width: 120px; }
 .tcui .phone .seg button { padding: 5px 9px; font-size: var(--tc-fs-xs); }
@@ -611,9 +611,9 @@
 .tcui .fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition-property: opacity; transition-timing-function: ease-in-out; }
 .tcui .fade.on { opacity: 1; }
 .tcui .fpsm { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); font: 600 max(11px, var(--tc-min)) var(--tc-font-num); color: var(--tc-ok); text-shadow: 0 1px 3px #000; direction: ltr; }
-.tcui .phone .ph-card.set-main { padding: 12px 14px 6px; overflow: visible; }
-.tcui .phone .set-main h3 { font-size: var(--tc-fs-md); margin-bottom: 2px; }
-.tcui .phone .set-main h3 + p { font-size: var(--tc-fs-xs); margin-bottom: 6px; }
+.tcui .phone .ph-card.set-in { padding: 12px 14px 6px; overflow: visible; }
+.tcui .phone .set-in h3 { font-size: var(--tc-fs-md); margin-bottom: 2px; }
+.tcui .phone .set-in h3 + p { font-size: var(--tc-fs-xs); margin-bottom: 6px; }
 .tcui .phone .row .lab small { display: none; }
 .tcui .contact-hero { display: flex; flex-direction: column; align-items: center; }
 .tcui .contact-hero canvas.avatar { margin-bottom: -6px !important; }
