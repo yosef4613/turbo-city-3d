@@ -148,8 +148,8 @@ export function createMenus(U) {
     // o.shop — מסך הקנייה הגדול, עם תמונות (shop/). 'auto' — רק כשיש כמה מחירים
     const big = !!(o && o.shop && !CH.keep && (o.shop !== 'auto' || pricesIn(CH.opts) > 1));
     if (CH.big && !big) shop.hide();
-    CH.big = big;
-    if (big) { choiceEl.classList.add('on'); shop.show(question || '', CH.opts); try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ } return; }
+    CH.big = big; choosing(true);
+    if (big) { choiceEl.classList.add('on'); shop.show(question || '', CH.opts, o.shop); try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ } return; }
     choiceEl.replaceChildren(
       h('div', { class: 'q', text: question || '' }),
       h('div', { class: 'opts' }, ...CH.opts.map((o, i) => h('button', { class: 'btn tc-interactive', data: { nav: '1' }, on: { click: () => answer(i) } }, h('span', { class: 'keycap', text: String(i + 1) }), h('span', { text: o.label })))),
@@ -168,7 +168,9 @@ export function createMenus(U) {
     U.emit('ui:choice', { id, choice: o.id, index: i, label: o.label });
     if (CH.big && CH.id == null) hideChoice(); // החנות נשארה פתוחה (נפתחה שוב מיד אחרי הקנייה) — בלי הבהוב
   }
-  function hideChoice() { choiceEl.classList.remove('on'); CH.nav.setScope(null); if (CH.big) { CH.big = false; shop.hide(); } }
+  // כל זמן שמחליטים — ההנחיה "F …" שבתחתית המסך מוסתרת (ui.css), כדי שלא תציץ מאחורי החלון
+  function choosing(on) { const r = choiceEl.closest('.tcui'); if (r) r.classList.toggle('choosing', on); }
+  function hideChoice() { choosing(false); choiceEl.classList.remove('on'); CH.nav.setScope(null); if (CH.big) { CH.big = false; shop.hide(); } }
   // מקשים: מספר — תמיד; חצים / Enter — רק כשעומדים (בנסיעה הם של הנהיגה, R5-03)
   function choiceKey(code, e) {
     if (CH.id == null) return false;
