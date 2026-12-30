@@ -228,7 +228,7 @@ export function createFullMap(U) {
     const td = performance.now();
     const g = cv.getContext('2d');
     const c = cam();
-    V.dirtyN = (V.dirtyN || 0) + 1;
+    V.dirtyN = (V.dirtyN || 0) + 1; V.marks = U.allMarkers();
     const M = U.map;
     if (M) { drawBase(g, M, c, U.pal, { dpr: V.dpr, roadScale: 0.9, tiles: U.tiles });
       V.miss = c.miss; }
@@ -314,7 +314,7 @@ export function createFullMap(U) {
     }
     drawDoors(g, c);
     // סמנים
-    for (const m of U.allMarkers()) {
+    for (const m of V.marks) {
       const [x, y] = toScreen(c, m.x, m.z);
       U.hud.markerDot(g, x, y, m, 11);
       if (U.colorMap && m.label && !(pick && Math.hypot(m.x - pick.x, m.z - pick.z) < 8)) { g.textAlign = 'center'; label(g, m.label, x, y - 22, 14, '#fff4cf', 800); } else if (m.label && !(pick && Math.hypot(m.x - pick.x, m.z - pick.z) < 8)) {
@@ -356,7 +356,7 @@ export function createFullMap(U) {
     g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y);
   }
   // השם כבר כתוב ליד היעד או ליד המקום שנבחר
-  const isPick = (p) => (pick && Math.hypot(p.x - pick.x, p.z - pick.z) < 45) || U.allMarkers().some((m) => m.label && Math.hypot(p.x - m.x, p.z - m.z) < 45);
+  const isPick = (p) => (pick && Math.hypot(p.x - pick.x, p.z - pick.z) < 45) || V.marks.some((m) => m.label && Math.hypot(p.x - m.x, p.z - m.z) < 45);
   // המקומות המפורסמים: דמות תלת־ממדית קטנה (map/minis.js) עומדת על המקום, עם השם מתחתיה. בזום שבו המבנה עצמו גדול — הדמות נעלמת
   const figOf = (p) => { const s = U.tiles.sprite(p.id); return s && s.real * V.s < 62 ? s : null; };
   function drawFigures(g, c, M, taken) {
