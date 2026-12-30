@@ -65,13 +65,13 @@ export default (place) => ({
     { id: 'guard', role: 'guard', v: 4, room: 'hall', at: [6.4, -1.3, -PI / 4], name: 'יחזקאל מהקבלה', lines: ['שלום, לאן? …לא משנה, המעלית יודעת.', 'שאלו אותי איפה הכיכר של מגדל הכיכר. שאלה טובה.', 'בדגם יש גם אותי. אני הנקודה.'] },
     { id: 'mail', role: 'clerk', v: 8, room: 'hall', at: [-6.2, -6.6, -PI / 2], name: 'מיילך מהדואר', lines: ['קומה שלוש קיבלה חבילה שמצייצת. זה שעון. אני מקווה.'], extra: true },
     { id: 'boss', role: 'firegear', v: 4, room: 'sky', at: [2.4, -5.6, 0.4], name: 'גדליה, ראש מנקי החלונות', title: 'לא מפחד מגבהים, רק מיונים', lines: ['קודם קצף, אחר כך מגב. מי שמתחיל במגב — מורח.', 'היונים ואני? יש לנו הסכם. רק הן לא חתמו.', 'מפה רואים את כל העיר. בתנאי שמנגבים.'] },
-    { id: 'pal', role: 'worker', v: 8, room: 'sky', at: [-5.2, -7.3, 0], name: 'לייזר', lines: ['אל תסתכל למטה. תסתכל לצדדים. גם זה למטה, בעצם.'] },
+    { id: 'pal', role: 'worker', v: 8, room: 'sky', at: [5.6, -4.2, -0.4], name: 'לייזר', lines: ['אל תסתכל למטה. תסתכל לצדדים. גם זה למטה, בעצם.'] },
   ],
   actions: [
     { id: 'lift', room: 'hall', at: [0, -10.7], r: 1.4, text: 'מעלית', run: (R) => R.lift(stops) }, { id: 'lift2', room: 'sky', at: [-4.1, -1.4], r: 1.3, text: 'מעלית', run: (R) => R.lift(stops) },
     { id: 'model', room: 'hall', at: [0, -3.2], r: 1.7, text: 'להדליק רובע בדגם העיר', sub: (R) => (R.sq.sel >= 0 ? DIST[R.sq.sel][1] : ''), run: (R) => { R.sq.sel = (R.sq.sel + 1) % DIST.length; R.sq.show(); R.sfx('click'); const [d, n] = DIST[R.sq.sel], q = (R.world.buildings || []).filter((b) => b.district === d).length; return `${n}: ${q} בניינים. הסיכה האדומה — אתה כאן`; } },
     ...Array.from({ length: N }, (_, i) => ({ id: 'pane' + i, room: 'sky', at: [PX(i), PZ + 1.25], r: 1.2, first: true, when: (R) => R.sq && !R.sq.job && !R.sq.clean.includes(i), text: 'לנקות את השמשה', sub: `₪${PAY}`, run: (R) => R.sq.wash(i) })),
-    { id: 'look', room: 'sky', at: [0, PZ + 1.6], r: 7.4, when: (R) => R.sq && !R.sq.job && R.sq.clean.length === N, text: 'להסתכל על העיר', run: (R) => { const p = R.pos(); R.shot({ x: p.x, y: UP + 1.75, z: PZ + 0.9, fov: 62 }, { x: p.x, y: UP + 1.6, z: PZ - 5 }, 4); R.say('boss', 'יפה, אה? עד מחר בבוקר. אז היונים חוזרות.'); } },
+    { id: 'look', room: 'sky', at: [0, PZ + 1.6], r: 7.4, when: (R) => R.sq && !R.sq.job && R.sq.clean.length === N, text: 'להסתכל על העיר', run: (R) => { const x = PX(clamp(Math.round((R.pos().x + 6.25) / PW), 0, N - 1)); R.shot({ x, y: UP + 1.75, z: PZ + 1.1, fov: 58 }, { x, y: UP + 1.6, z: PZ - 5 }, 4); R.say('boss', 'יפה, אה? עד מחר בבוקר. אז היונים חוזרות.'); } },
   ],
   start(R) {
     const hide = hider(R), P = R.props, day = (R.ctx.clock && R.ctx.clock.day) || 1; if (R.mem.day !== day) { R.mem.day = day; R.mem.clean = []; }

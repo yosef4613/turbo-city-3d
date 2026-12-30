@@ -47,8 +47,8 @@ const PLAY = {
   choco: async () => {
     const r = await ev(() => { const H = window.__H, n = H.go('cast'); H.buy(0); H.s(8); H.buy(2); H.s(8); H.buy(0); H.s(80); return { n, job: !!H.R().ch.job }; }); await shot('choco_pour'); await ev(() => window.__H.s(110)); await shot('choco_fill'); ok('יוצקים', r.n === 'cast' && r.job, r);
     const q = await ev(() => { const H = window.__H; H.s(260); return H.mem('choco').bar; }); ok('החפיסה נשמרת', q && q.s === 0 && q.f === 2 && q.w === 0, q);
-    const z = await ev(() => { const H = window.__H, T = H.T, m = H.money(), n = H.go('game'); let shot = 0; for (let i = 0; i < 4000 && H.R().ch.game; i++) { const G = H.R().ch.game; if (G.live && !G.done && Math.abs(G.x) < 0.15) { T.input.tap('action'); shot++; } T.stepOnly(1); if (G.hit === 3 && !H.mid) { H.mid = 1; } } return { n, shot, d: H.money() - m, best: H.mem('choco').best }; }); ok('ביקורת: שש מתוך שש, ₪60', z.best === 6 && z.d === 60, z);
-    await ev(() => { const H = window.__H; H.go('game'); for (let i = 0; i < 400; i++) { H.T.stepOnly(1); const G = H.R().ch.game; if (G && G.live && G.x > -0.4) break; } }); await shot('choco_qc');
+    const z = await ev(() => { const H = window.__H, T = H.T, m = H.money(), n = H.go('game'); let shot = 0; for (let i = 0; i < 4000 && H.R().ch.game; i++) { const G = H.R().ch.game; if (G.live && !G.done && Math.abs(G.x) < 0.15) { T.input.tap('action'); shot++; } T.stepOnly(G.live && Math.abs(G.x) < 0.5 ? 1 : 6); } return { n, shot, d: H.money() - m, best: H.mem('choco').best }; }); ok('ביקורת: שש מתוך שש, ₪60', z.best === 6 && z.d === 60, z);
+    await ev(() => { const H = window.__H; H.go('game'); for (let i = 0; i < 130; i++) { H.T.stepOnly(3); const G = H.R().ch.game; if (G && G.live && G.x > -0.4) break; } }); await shot('choco_qc');
   },
   carpentry: async () => {
     const r = await ev(() => { const H = window.__H, m = H.money(), n = H.go('build'); H.buy(0); H.s(6); const d = H.money() - m, a = H.go('saw'); H.s(110); return { n, a, d, st: H.R().cp.st }; }); await shot('carpentry_saw'); ok('בוחרים ארגז לחם ומנסרים', r.n === 'build' && r.a === 'saw' && r.d === -40, r);
