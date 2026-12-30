@@ -82,6 +82,8 @@ export default function createGarage(K) {
     }
   }
   function takeOut(id) { return takeCar(U, id, { before: () => endPreview(false), done: () => K.close(), stay: () => K.rerender() }); }
+  // הקטלוג, גם מהטלפון (r7-dealer): אותו מסך רכבים, אבל הכפתור רק מסמן את הסוכנות במפה — קונים שם
+  function openCatalog() { U.api('ui', 'carHall', { place: 'הקטלוג של סוכנות הרכב', title: 'כל הרכבים', buyWord: 'לסמן את הסוכנות במפה', buy: () => { U.api('ui', 'closeCarHall'); toDealer(); return false; } }); }
   // לקנות רכב — בסוכנות הרכב: מסמנים אותה במפה. עד שיש סוכנות בעיר (נקודה 'car_dealer') — המסך נפתח מכאן
   function toDealer() {
     const p = U.poi && U.poi('car_dealer');
@@ -204,6 +206,7 @@ export default function createGarage(K) {
   function carsTab(gv) {
     const mine = (gv.vehicles || []).filter((v) => v.owned);
     const out = [h('button', { class: 'gr-row dealer tc-interactive', data: { nav: '1', id: 'g_dealer' }, on: { click: toDealer } }, h('span', { class: 'cic' }, iconEl('car', 24, tok['tc-gold'], 'ico', 2)), h('div', { class: 'tx' }, h('b', { text: 'לקנות רכב: סוכנות הרכב' }), h('small', { text: U.poi && U.poi('car_dealer') ? 'לסמן אותה במפה' : 'כל הרכבים, עם תמונות ומחירים' })), iconEl('back', 18, tok['tc-gold'], 'ico', 2.4)),
+      U.poi && U.poi('car_dealer') ? h('button', { class: 'gr-row dealer tc-interactive', data: { nav: '1', id: 'g_catalog' }, on: { click: openCatalog } }, h('span', { class: 'cic' }, iconEl('eye', 24, tok['tc-gold'], 'ico', 2)), h('div', { class: 'tx' }, h('b', { text: 'הקטלוג של הסוכנות' }), h('small', { text: 'כל הרכבים בתמונות, לראות בלבד. הקנייה בסוכנות' }))) : null,
       h('div', { class: 'gr-sec' }, h('span', { text: 'הרכבים שלך' }), h('small', {}, num(String(mine.length))))];
     out.push(h('div', { class: 'gr-cars' }, ...mine.map((v) => {
       const T = eco('takeInfo', v.id) || {}, note = T.garage ? 'מחכה במוסך — לנווט לשם' : T.reason || (T.fee > 0 ? 'מושבת · גרירה ותיקון ' + fmtMoney(T.fee) : T.far ? 'להביא אותו לכאן' : 'להוציא');

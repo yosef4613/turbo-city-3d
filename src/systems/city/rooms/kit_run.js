@@ -53,9 +53,11 @@ export async function prepareBuilding({ ctx, B, quality, pause }) {
     // חפצים ניידים
     for (const p of Q.S.props || []) { const g = new RoomGeo(2000); g.room('*'); g.at(0, 0, 0, 0); await pause(); p.draw(g); const b = g.build(), me = new THREE.Mesh(b.geo, Q.mat); me.position.set(p.x, p.y, p.z); me.rotation.y = -p.yaw; me.name = 'rooms-prop-' + p.id; me.userData.room = p.room; Q.inner.add(me); Q.props.push({ id: p.id, me, p }); }
   }
+  // רשתות משל המבנה עצמו (סוכנות הרכב: הרכבים בחומרים האמיתיים): B.models({ctx, quality, pause}) → [{obj, storey?, dispose?}]. נבנות ברקע עם המבנה, וכך גם בצילום של הפנים מבחוץ
+  const models = []; if (B.models) { await pause(); for (const q of (await B.models({ ctx, quality, pause })) || []) { ST[q.storey || 0].inner.add(q.obj); models.push(q); } mark('models'); }
   // התנגשויות, ניווט וראות — גם הם מראש
   await pause(); const walker = createWalker(plan, ST.map((q) => q.b.col)), nav = createNav(plan, walker), sight = createSight(plan); await pause(); await nav.prepare(pause); mark('nav');
-  return { B, plan, U, signs, signMeshes, root, ST, glassMat, leafGeo, walker, nav, sight, ms, quality, dispose() { signs.dispose(); for (const Q of ST) { Q.b.light.tex.dispose(); Q.b.main.geo.dispose(); Q.mat.dispose(); if (Q.glass) { Q.glass.geometry.dispose(); Q.glass.dispose(); } for (const L of Q.leaves) { if (L.im.geometry !== leafGeo) L.im.geometry.dispose(); L.im.dispose(); } for (const p of Q.props) p.me.geometry.dispose(); } for (const [, me] of signMeshes) me.geometry.dispose(); leafGeo.dispose(); glassMat.dispose(); } };
+  return { B, plan, U, signs, signMeshes, root, ST, glassMat, leafGeo, walker, nav, sight, ms, quality, models, dispose() { for (const q of models) if (q.dispose) q.dispose(); signs.dispose(); for (const Q of ST) { Q.b.light.tex.dispose(); Q.b.main.geo.dispose(); Q.mat.dispose(); if (Q.glass) { Q.glass.geometry.dispose(); Q.glass.dispose(); } for (const L of Q.leaves) { if (L.im.geometry !== leafGeo) L.im.geometry.dispose(); L.im.dispose(); } for (const p of Q.props) p.me.geometry.dispose(); } for (const [, me] of signMeshes) me.geometry.dispose(); leafGeo.dispose(); glassMat.dispose(); } };
 }
 
 // ---------- רואים פנימה והחוצה (shared/see_through.js) ----------

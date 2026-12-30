@@ -7,7 +7,7 @@ import { drawView } from './entrance_view.js';
 
 const P = [K.PLAIN, 0, 3, 0], GL = [K.GLOW, 0, 3, 0], LAMP = [K.LAMP, 0, 3, 0];
 export function drawEntrance(env, pl, d) {
-  if (!Number.isFinite(d.wx)) return;
+  if (!Number.isFinite(d.wx) || d.bare) return; // bare — החזית כבר נבנתה (הדלת והפנים שמאחוריה מצוירים בעולם); כאן רק הכנפיים הנעות
   const g = env.geo(d.wx, d.wz, 'walls'), ang = Math.atan2(-d.nx, d.nz) , ux = Math.cos(ang), uz = Math.sin(ang), y0 = d.y ?? env.H(d.wx + d.nx * 1.2, d.wz + d.nz * 1.2); // d.y — כשהדלת על מרפסת
   const at = (u, o) => [d.wx + ux * u + d.nx * o, d.wz + uz * u + d.nz * o];
   const box = (u, o, y, w, dp, h, c, par = P, opt) => { const [x, z] = at(u, o); g.box(x, y0 + y, z, w, dp, h, ang, col(c), par, opt); };

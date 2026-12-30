@@ -223,7 +223,7 @@ export function* buildLandmarksSteps(world, env) {
   }
   const tt = env.textTexture;
   const done = new Set();
-  const safe = (name, fn) => { try { fn(); } catch (e) { done.add('!' + name); } };
+  const safe = (name, fn) => { try { fn(); } catch (e) { done.add('!' + name); console.warn('[city] landmarks ' + name + ': ' + (e && e.stack)); } };
 
   // ---------- המוסך של טורבו ----------
   yield;
@@ -309,6 +309,10 @@ export function* buildLandmarksSteps(world, env) {
     vitrine(F, -L / 2 + 0.7, -5, 5.3, info.top); vitrine(F, 5, L / 2 - 0.7, 5.3, info.top);
     done.add('mega');
   });
+
+  // ---------- סוכנות הרכב (r7-dealer) ----------
+  yield;
+  safe('dealer', () => { if (env.dealer && byPoi.get('car_dealer')) { env.dealer.buildDealer(world, { env, board, group, wall, bump, mass, pane, upQ, at3 }); done.add('dealer'); } });
 
   // ---------- "קול טורבו" — תחנת הרדיו והאנטנה ----------
   yield;

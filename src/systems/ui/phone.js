@@ -288,6 +288,7 @@ export function createPhone(U) {
         sec('יעדים מהירים'),
         dest('player_home', 'הבית שלי', 'home'),
         dest('garage_turbo', 'המוסך של טורבו', 'wrench'),
+        dest('car_dealer', 'סוכנות הרכב', 'car'),
         dest('hospital', 'בית החולים', 'cross'),
         dest('radio_station', 'קול טורבו', 'mic'),
         dest('lighthouse', 'המגדלור', 'lighthouse'),

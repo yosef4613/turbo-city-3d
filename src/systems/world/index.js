@@ -7,6 +7,7 @@
 // במקומה הסופי לפריים (גם עקיפת המצלמה של render), ולפני הסינון והציור. כך גם הפריים הראשון אחרי קפיצה מדויק.
 import { walkMatrices } from '../../shared/matrices.js';
 import { applySite } from '../city/synagogue/layout.js';
+import { applyDealer } from '../../shared/dealer.js';
 import * as THREE from 'three';
 import { heightAt, isWater, inSea, WORLD_SIZE } from '../../shared/terrain.js';
 import { DEFAULT_POIS, DEFAULT_SPAWN } from './pois.js';
@@ -270,7 +271,7 @@ export default function create() {
       ctx = c;
       const t0 = performance.now();
       ctx.data.json(MASKS_FILE); // יורד במקביל
-      world = applySite(await ctx.data.parts('world/world')); // + המגרש של בית הכנסת הגדול (r4-synagogue)
+      world = applyDealer(applySite(await ctx.data.parts('world/world'))); // סוכנות הרכב (r7-dealer) + + המגרש של בית הכנסת הגדול (r4-synagogue)
       validateWorld(world);
       clearSignViews(world); // עצים שהסתירו שלט ודלת של מקום שנכנסים אליו — זזים הצידה (shared/signview.js)
       try { addPalm(world); } catch (e) { ctx.warn('world: אי הדקל לא נוסף — ' + (e && e.message)); } // r4-island

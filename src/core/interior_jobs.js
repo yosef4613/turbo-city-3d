@@ -3,6 +3,8 @@
 // שימו לב: מה שהבנייה כותבת לתוך הפרמטרים שלה (התוכנית) נשאר ב-Worker — להחזיר אותו בתוצאה.
 // עבודה חדשה = שורה כאן. אותו קובץ משמש גם את החוט הראשי כשאין Worker (interior_worker_client.js).
 export const JOBS = {
+  // סוכנות הרכב: 12 הרכבים שבאולם, ברמה המלאה, מאוחדים (city/rooms/dealer_carsgeo.js)
+  'dealer.cars': async ({ list }) => (await import('../systems/city/rooms/dealer_carsgeo.js')).carsGeo(list),
   // בית הכנסת הגדול: כל הגאומטריה, האור האפוי ושכבות העיטור (OffscreenCanvas; אין — אותה עבודה בחוט הראשי)
   'synagogue.geo': async ({ hi }) => {
     const { buildAll } = await import('../systems/city/synagogue/interior/build.js');

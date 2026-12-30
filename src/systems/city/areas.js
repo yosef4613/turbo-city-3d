@@ -16,6 +16,7 @@ const SURF = {
   plaza: { k: K.STONE, c: '#DCCBA8', lift: 0.13, s: 9 }, // s — דוגמת הריצוף (street/ground_paint.js)
   site: { k: K.PAVERS, c: '#C9C2B4', lift: 0.08, s: 2 },
   parking: { k: K.ASPHALT, c: '#3a3d40', lift: 0.08 },
+  dealer: { k: K.ASPHALT, c: '#46494c', lift: 0.08 }, // המגרש של סוכנות הרכב (shared/dealer.js); הסימונים — rooms/dealer_exterior.js
   runway: { k: K.ASPHALT, c: '#2f3236', lift: 0.08 },
   taxiway: { k: K.ASPHALT, c: '#383b3f', lift: 0.075 },
   apron: { k: K.CONCRETE, c: '#B9B5AD', lift: 0.07 },

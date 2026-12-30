@@ -184,6 +184,7 @@ A.phonecase = phoneCase;
 const cache = new Map();
 /** קנבס 320×240 של המוצר */
 export function productArt(name, art = null) {
+  if (art && typeof art.draw === 'function') { const d = document.createElement('canvas'); d.width = 320; d.height = 240; art.draw(d); return d; } // המקום מצייר בעצמו (סוכנות הרכב: צילום הרכב עצמו)
   let kind = art && A[art.kind] ? art.kind : null, o = art || {};
   if (!kind) { const m = NAMES.find((q) => q[0].test(name)); kind = m ? m[1] : 'bag'; o = (m && m[2]) || {}; }
   const key = kind + JSON.stringify(o); let c = cache.get(key);

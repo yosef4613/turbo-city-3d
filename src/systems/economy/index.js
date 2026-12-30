@@ -218,10 +218,11 @@ export default function create() {
     return out;
   }
 
-  function spawnOwned(id) {
+  // at — מקום המסירה של סוכנות הרכב (city/rooms/dealer_shop.js); בלעדיו — החניה מול המוסך
+  function spawnOwned(id, at = null) {
     const m = modelOf(id);
     if (!m || !showroom) return null;
-    const pose = showroom.parkingPose(myCars.size);
+    const pose = at || showroom.parkingPose(myCars.size);
     if (!pose) return null;
     const color = colorFor(id, m);
     const vid = call('vehicles', 'spawn', resolveType(m), pose, { driver: 'none', color });
@@ -292,13 +293,15 @@ export default function create() {
     // --- רכבים ---
     vehicleCatalog,
     ownedVehicles,
-    buyVehicle(id) {
+    // opts (סוכנות הרכב): {pose — איפה הרכב מחכה, color — הצבע שעמד בתצוגה}
+    buyVehicle(id, opts = {}) {
       const m = carById(id);
       if (!m || m.owned || ownedCars.has(id)) return false;
       if (lockReason('garage', m.chapter, m.price)) return false;
       change(-m.price, 'vehicle:' + id, 'vehicle');
       ownedCars.add(id);
-      const vid = spawnOwned(id);
+      if (/^#[0-9a-f]{6}$/i.test(opts.color || '')) carPaint[id] = opts.color;
+      const vid = spawnOwned(id, opts.pose);
       ctx.emit('garage:vehicle', { id, type: resolveType(m), price: m.price, vid: vid || undefined });
       return true;
     },
