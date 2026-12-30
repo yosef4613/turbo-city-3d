@@ -179,7 +179,7 @@ if (run('b')) {
     const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'warn'], { cwd: ROOT, stdio: 'inherit' });
     if (b.status !== 0) { console.error('הבנייה נכשלה'); process.exit(1); }
   }
-  const server = await serve(path.join(ROOT, 'dist'), 0);
+  const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
   const browser = await chromium.launch({ headless: !argv.includes('--headed'), args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
   async function open(query) {
     const page = await browser.newPage({ viewport: { width: 192, height: 108 }, deviceScaleFactor: 1 });

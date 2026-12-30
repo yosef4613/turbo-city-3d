@@ -24,6 +24,8 @@
 | `show` | אירוע מ-`SHOWS`; `ahead` — כמה מטרים לפני הרכב הוא מופיע; `see` — מאיזה מרחק נאמרות `lines` |
 | `on` | `hit` מכה חזקה · `fast` מעל 105 קמ"ש · `jump` |
 | `fork` | שתי דרכים. מי שעובר ליד a או b בחר. `bonus` — שניות נוספות במשלוח |
+| `flag` + `picks` | אירוע או פיצול שזוכרים מה השחקן בחר; `if.flag` במשימה אחרת (פירוט: `r8-drives.md`) |
+| `now` | על `fork`: שואלים מיד ביציאה, גם כשהרכב עומד |
 
 כללי כתיבה: כל שיחה קשורה למה שקורה עכשיו במשימה, יש לה חידוד בסוף, ואין חזרה על שורה בשני מקומות. יוני לא ברכב ב-m02, ‏m07, ‏m15, ‏m16, ‏m21, ‏m27, ‏m29. מזהים חדשים: `m08.r1`. לא משנים טקסט של שורה מוקלטת.
 
@@ -136,5 +138,6 @@
 | `siren` | `type`: fire / ambulance / police · `front: true` — בא ממול (אחרת מאחור, ועוקף) |
 | `workers` | `what`: lights (ברירת מחדל) / road |
 | `balloons` | `kids: true` — ילדים עם בלונים; בערב (מ-17:30) לבד |
+| `towboat`, `pulled`, `tickets`, `buttons`, `eagle`, `lookout` | r8-drives: הסירה, שוקי ואלון, הדוחות, הכפתורים, משאית הנשר, הג'יפ השחור |
 
 בדיקה: `TC3D_SLOTS=3 node tests/missions/human/with_slot.mjs tests/missions/road_shows.mjs <dist> [--only=…] [--shots=…] [--q=low]`. צילומים: `docs/v2/r5-story-drives/`.

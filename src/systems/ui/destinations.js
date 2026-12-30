@@ -15,6 +15,7 @@ const CAT_NAME = Object.fromEntries(CATS);
 
 // המבנים הגדולים: מזהה (או תחילתו) → קטגוריות, סמל, צבע. מקום שלא כאן — "שירותי העיר" עם סמל דלת
 const ROOM_LOOK = [
+  [/_shul$|^yeshiva$/, ['city'], 'shul', 'gold'], // r8-shuls
   [/^fuel_/, ['fuel'], 'fuel', 'gold'],
   [/^apt_/, ['homes'], 'home', 'green'],
   [/^off_/, ['city'], 'briefcase', 'steel'],

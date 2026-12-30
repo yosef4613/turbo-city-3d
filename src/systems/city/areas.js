@@ -17,6 +17,7 @@ const SURF = {
   site: { k: K.PAVERS, c: '#C9C2B4', lift: 0.08, s: 2 },
   parking: { k: K.ASPHALT, c: '#3a3d40', lift: 0.08 },
   dealer: { k: K.ASPHALT, c: '#46494c', lift: 0.08 }, // המגרש של סוכנות הרכב (shared/dealer.js); הסימונים — rooms/dealer_exterior.js
+  shul: { k: K.STONE, c: '#D3C3A0', lift: 0.1, s: 9 }, // החצרות של בתי הכנסת בשכונות והישיבה (shared/shuls.js)
   runway: { k: K.ASPHALT, c: '#2f3236', lift: 0.08 },
   taxiway: { k: K.ASPHALT, c: '#383b3f', lift: 0.075 },
   apron: { k: K.CONCRETE, c: '#B9B5AD', lift: 0.07 },
@@ -325,7 +326,14 @@ function raceTrack(env) {
   if (!poi) return;
   // (r7-roads) השער והיציע לא עומדים על רחוב אחר: הנקודה הקרובה ל"racetrack" שבה שניהם פנויים (קודם היציע כיסה את הרחוב שממערב)
   const other = E.filter((q) => !q.race);
-  const clear = (x, z) => other.every((q) => {
+  // r8-fast: רק כבישים שהמלבן שלהם (עם הרוחב) מכסה את הנקודה. תאים של 64 מ' (קודם כל נקודה מול כל קטע כביש בעיר: 0.8 שנ' בטעינה)
+  const GR = new Map(), ck = (i, j) => i * 4096 + j, cl = (v) => Math.floor(v / 64);
+  for (const q of other) {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; const r = q.hw + (q.sw || 0) + 0.5;
+    for (const p of q.pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+    for (let i = cl(x0 - r); i <= cl(x1 + r); i++) for (let j = cl(z0 - r); j <= cl(z1 + r); j++) { const k = ck(i, j), l = GR.get(k); if (l) l.push(q); else GR.set(k, [q]); }
+  }
+  const clear = (x, z) => (GR.get(ck(cl(x), cl(z))) || []).every((q) => {
     const P = q.pts;
     for (let i = 0; i + 1 < P.length; i++) {
       const dx = P[i + 1][0] - P[i][0], dz = P[i + 1][1] - P[i][1], t = Math.max(0, Math.min(1, ((x - P[i][0]) * dx + (z - P[i][1]) * dz) / (dx * dx + dz * dz || 1)));

@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
 import { applySite } from '../../src/systems/city/synagogue/layout.js';
+import { applyShuls } from '../../src/shared/shuls.js';
 import { mergeWorldPart } from '../../src/shared/worldload.js';
 import { TARIFF, TIP, TYPES, RIDES, PENALTY, fareFor, tipFor, tipBreakdown } from '../../src/systems/missions/jobs/taxi.js';
 
@@ -28,7 +29,7 @@ const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); co
 function loadWorld() {
   const dir = path.join(ROOT, 'data/world'), rd = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), W = rd('world.json');
   for (const p of W.parts || []) mergeWorldPart(W, rd(p));
-  return applySite(W);
+  return applyShuls(applySite(W));
 }
 
 // ---------- א) Node ----------

@@ -39,14 +39,26 @@ function propAtlas() {
 
 // (r7-roads) פנס לא עומד בתוך רמזור, פנס אחר או גזע: זז לאורך המדרכה; אין לאן — לא נבנה (המספור נשאר, בגלל השמירה)
 function unstack(lamps, signalHeads, trees, env) {
-  const near = (x, z, self) => signalHeads.some((h) => Math.hypot(h.x - x, h.z - z) < 0.7)
-    || lamps.some((o, j) => o !== self && o[3] !== 'skip' && Math.hypot(o[0] - x, o[1] - z) < 0.7)
-    || trees.some((t) => Math.hypot(t[0] - x, t[1] - z) < 0.55);
+  // r8-fast: תאים של 2 מ' — אותה בדיקה רק מול מי שבסביבה (קודם כל פנס מול כל העצים, הפנסים והרמזורים: 1.8 שנ' בטעינה)
+  const cell = (v) => Math.floor(v / 2), key = (i, j) => i * 100003 + j;
+  const put = (m, i, j, o) => { const k = key(i, j), l = m.get(k); if (l) l.push(o); else m.set(k, [o]); };
+  const H = new Map(), T = new Map(), L = new Map();
+  for (const h of signalHeads) put(H, cell(h.x), cell(h.z), h);
+  for (const t of trees) put(T, cell(t[0]), cell(t[1]), t);
+  for (const l of lamps) put(L, cell(l[0]), cell(l[1]), l);
+  const around = (m, x, z, hit) => {
+    const i0 = cell(x), j0 = cell(z);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const l = m.get(key(i, j)); if (l && l.some(hit)) return true; }
+    return false;
+  };
+  const near = (x, z, self) => around(H, x, z, (h) => Math.hypot(h.x - x, h.z - z) < 0.7)
+    || around(L, x, z, (o) => o !== self && o[3] !== 'skip' && Math.hypot(o[0] - x, o[1] - z) < 0.7)
+    || around(T, x, z, (t) => Math.hypot(t[0] - x, t[1] - z) < 0.55);
   for (const l of lamps) {
     if (!near(l[0], l[1], l)) continue;
     const tx = Math.cos(l[2] || 0), tz = Math.sin(l[2] || 0); // ניצב לזרוע — לאורך הרחוב
     const to = [1.4, -1.4, 2.2, -2.2].map((s) => [l[0] + tx * s, l[1] + tz * s]).find(([x, z]) => !near(x, z, l) && (!env.net || !env.net.FP || env.net.FP.yAt(x, z, null) == null));
-    if (to) { l[0] = to[0]; l[1] = to[1]; } else l[3] = 'skip';
+    if (to) { const q = L.get(key(cell(l[0]), cell(l[1]))); q.splice(q.indexOf(l), 1); l[0] = to[0]; l[1] = to[1]; put(L, cell(l[0]), cell(l[1]), l); } else l[3] = 'skip';
   }
 }
 
@@ -395,7 +407,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   }
   function breakProp(id, by) {
     const b = breakablesById.get(id);
-    if (!b || b.broken || b.solid) return false;
+    if (!b || b.broken || b.solid || b.tucked) return false;
     b.broken = true;
     b.by = by || null;
     // כיוון הנפילה: הרחק מהרכב (אם ידוע), אחרת אקראי דטרמיניסטי
@@ -412,6 +424,13 @@ export function buildProps(world, net, signalHeads, env, mats) {
     if (b.light) { lightBy = by || null; lightT = simT; }
     env.emit('city:prop-broken', { id, kind: b.kind, x: Math.round(b.x * 10) / 10, z: Math.round(b.z * 10) / 10, by: by || null });
     if (b.kind === 'lamp') setLampOff(b, true); // לכבות את הפנס
+    return true;
+  }
+  // (r8-life) בעל החנות מכניס את הסחורה בסגירה ומוציא בפתיחה: הפריט לא מצויר ולא נפגע, ולא נחשב שבור. מחזיר true אם השתנה
+  function tuckProp(id, on) {
+    const b = breakablesById.get(id);
+    if (!b || b.broken || b.item < 0 || !!b.tucked === !!on) return false;
+    b.tucked = !!on; set.setOff(b.item, !!on);
     return true;
   }
   const near = (x, z, r) => {
@@ -493,7 +512,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
           const ex = F[k * 2] - vx, ez = F[k * 2 + 1] - vz;
           if (ex * ex + ez * ez > r2) continue;
           const b = l[k];
-          if (b.broken || b.solid) continue;
+          if (b.broken || b.solid || b.tucked) continue;
           if (b.kind === 'bikes' && v.type === 'bicycle') continue; // (r6-bikes) יוצאים מהמתקן — לא מפילים אותו
           const dx = b.x - v.x, dz = b.z - v.z;
           if (Math.abs(dx * c + dz * s) < S.w + b.r * 0.5 && Math.abs(-dx * s + dz * c) < S.l + b.r * 0.5 + ahead) breakProp(b.id, v.id);
@@ -556,7 +575,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
     group, breakProp, step, hits, solidsNear, frame, near, view, parked, bikeRacks,
     breakables, signalHeads, bbAtlas, signAtlas, signBoard: board, material: propMat, paintSigns, signTex: () => board.tex,
-    furniture, doorMoves,
+    furniture, doorMoves, tuckProp, propStands: (id) => { const b = breakablesById.get(id); return !b || !b.broken; },
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),
     pull: () => ({ PC: set.PC, kinds: set.kinds.length, rows: set.rows, items: set.n, cap: set.cap, count: set.count, shadow: set.shadowCount }),
     lensState: (k) => sigState[k],

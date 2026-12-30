@@ -4,6 +4,7 @@
 import { hiCanvas, mix } from './dom.js';
 
 export const ICONS = {
+  sunny: [['c', 9, 9, 3.2], ['p', 'M9 2.5v1.6M2.5 9h1.6M4.4 4.4l1.2 1.2M13.6 4.4l-1.2 1.2M4.4 13.6l1.2-1.2'], ['p', 'M9.5 20h8a3.6 3.6 0 00.4-7.2 5 5 0 00-9.5 1.4A3 3 0 009.5 20z']],
   door: [['p', 'M6 21V3h12v18M3.5 21h17'], ['c', 14.5, 12.5, 1]],
   // מהמחצבה (028 · PI)
   missions: [['p', 'M9 4h6l1 2h3v14H5V6h3z'], ['p', 'M9 13l2 2 4-4']],
@@ -12,6 +13,7 @@ export const ICONS = {
   garage: [['p', 'M3 13l2-5a2 2 0 012-1h10a2 2 0 012 1l2 5v5h-3v-2H6v2H3zM3 13h18'], ['c', 7.5, 14.5, 1], ['c', 16.5, 14.5, 1]],
   upgrades: [['p', 'M12 20V6M6 12l6-6 6 6M5 20h14']],
   shop: [['p', 'M5 8h14l-1 12H6zM9 8a3 3 0 016 0']],
+  medal: [['c', 12, 15.2, 5.8], ['p', 'M9.2 10.2L5.5 3h4.2L12 7.4 14.3 3h4.2l-3.7 7.2M12 12.4l.9 1.8 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z']],
   trophy: [['p', 'M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 1 4 4 5M16 6h4c0 3-1 4-4 5M12 13v4M8 20h8M10 17h4']],
   stats: [['p', 'M4 20V10M10 20V4M16 20v-7M22 20H2']],
   save: [['p', 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6']],
@@ -243,6 +245,10 @@ export function drawWeather(g, kind, night, x, y, s) {
     g.strokeStyle = '#62c8f4'; g.lineWidth = 2;
     for (const [a, b] of [[10, 24], [16, 26], [22, 24]]) { g.beginPath(); g.moveTo(a + 1.5, b - 3); g.lineTo(a - 0.5, b + 2); g.stroke(); }
     if (kind === 'storm') { g.fillStyle = '#ffe08a'; g.beginPath(); g.moveTo(17, 18); g.lineTo(12.5, 25); g.lineTo(16, 25); g.lineTo(14, 31); g.lineTo(20.5, 22.5); g.lineTo(17, 22.5); g.lineTo(19, 18); g.closePath(); g.fill(); }
+  } else if (kind === 'snow') {
+    cloud(0, -1, 1.05, '#cdd8e2');
+    g.fillStyle = '#ffffff';
+    for (const [a, b] of [[9, 25], [15.5, 28], [22, 25], [12, 30.5], [19, 31]]) { g.beginPath(); g.arc(a, b, 1.7, 0, Math.PI * 2); g.fill(); }
   } else if (kind === 'fog') {
     g.strokeStyle = '#c9d6df'; g.lineWidth = 2.4;
     for (const [y0, x0, x1] of [[10, 6, 26], [16, 3, 23], [22, 8, 28]]) { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y0); g.stroke(); }
@@ -256,4 +262,4 @@ export function weatherEl(kind, night, size = 30) {
   return c;
 }
 
-export const WEATHER_NAME = { clear: 'בהיר', cloudy: 'מעונן', rain: 'גשם', fog: 'ערפל', storm: 'סערה' };
+export const WEATHER_NAME = { clear: 'בהיר', cloudy: 'מעונן', rain: 'גשם', fog: 'ערפל', storm: 'סערה', snow: 'שלג' };

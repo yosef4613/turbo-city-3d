@@ -91,22 +91,25 @@ const SERVICE = new Set(['haircut', 'steam']); // נעשה במקום: לא נכ
 export const BY_ID = new Map(ITEMS.map((x) => [x.id, x]));
 export const BASE = { shirt: 'shirt-white', trousers: 'tr-dark', kippah: 'kippah-black', shoes: 'shoes-black', hair: 'hair-short', beard: 'beard-short' };
 
+const CREW = 'home-turbo-s';
 /** base — YOSEF (character.js). מחזיר מראה מלא לפי מה שלובשים */
-export function lookOf(base, worn) {
+export function lookOf(base, worn, badge = 0) {
   const o = { ...base, outfit: { ...base.outfit }, hair: { ...base.hair }, beard: { ...base.beard }, accessories: base.accessories.slice(), glasses: base.glasses || null };
   for (const slot of Object.keys(SLOTS)) {
     const x = BY_ID.get(worn[slot]); if (!x) continue; const L = x.look;
     if (L.outfit) Object.assign(o.outfit, L.outfit); if (L.hair) Object.assign(o.hair, L.hair); if (L.beard) Object.assign(o.beard, L.beard);
     if (L.glasses) o.glasses = L.glasses; if (L.acc) o.accessories.push(L.acc);
   }
+  if (badge > 0 && worn.shirt === CREW && !worn.over) o.outfit.crewBadge = badge; // תג הזהב — רק על חולצת צוות טורבו
   return o;
 }
 
 /** base — המראה הרגיל. apply(look) — בונה את יוסף מחדש ומחליף (index.js); נקרא פעם אחת גם אחרי כמה שינויים ברצף */
 export function createWardrobe(base, apply) {
   const START = [...Object.values(BASE), ...ITEMS.filter((x) => x.home).map((x) => x.id)]; // מה שיש לו מההתחלה
-  let owned = new Set(START), mine = null, worn = { ...BASE }, shown = JSON.stringify(worn), busy = 0, last = null;
-  function refresh() { const k = JSON.stringify(worn); if (k === shown) return null; shown = k; busy++; return (last = Promise.resolve(apply(lookOf(base, worn))).finally(() => { busy--; })); }
+  let owned = new Set(START), mine = null, worn = { ...BASE }, badge = 0, shown = JSON.stringify(worn) + 0, busy = 0, last = null;
+  const tag = () => (worn.shirt === CREW && !worn.over ? badge : 0);
+  function refresh() { const k = JSON.stringify(worn) + tag(); if (k === shown) return null; shown = k; busy++; return (last = Promise.resolve(apply(lookOf(base, worn, badge))).finally(() => { busy--; })); }
   // המערכת שלובשים עכשיו: אחת מ-SETS, או 'mine' — צירוף משלו (מה שקנה)
   const outfit = () => { const q = !worn.over && !worn.neck && SETS.find((o) => o.shirt === worn.shirt && o.trousers === worn.trousers); return q ? q.id : 'mine'; };
   const api = {
@@ -126,7 +129,11 @@ export function createWardrobe(base, apply) {
     /** ללבוש. מחזיר הבטחה שמתקיימת כשיוסף כבר נראה כך (או null אם אין שינוי) */
     wear(id) { const x = BY_ID.get(id); if (!x || (!SERVICE.has(x.shop) && !owned.has(id))) return null; worn = { ...worn, [x.slot]: id }; if (x.slot === 'hair') delete worn.hat; /* כדי לראות את התספורת; הכובע נשאר בארון */ return refresh(); },
     takeOff(slot) { if (!OPTIONAL[slot] || !worn[slot]) return null; const w = { ...worn }; delete w[slot]; worn = w; return refresh(); },
-    look: () => lookOf(base, worn), busy: () => busy > 0, done: () => last, // ההבטחה של ההחלפה האחרונה
+    /** תגי הזהב מהמקצועות (goals): על חולצת הצוות. מתעדכן רק כשהיא עליו */
+    setBadge(n) { const v = Math.max(0, Math.min(6, n | 0)); if (v === badge) return null; badge = v; return refresh(); }, badge: () => badge,
+    /** בגד לזמן קצר (בריכה): לא נכנס לארון ולא נשמר. null — חוזרים למה שלובשים */
+    temp(look) { if (look) { const w = { ...worn }; delete w.over; delete w.neck; delete w.hat; delete w.glasses; const q = lookOf(base, w); Object.assign(q.outfit, look); shown = ''; return apply(q); } shown = ''; return refresh(); },
+    look: () => lookOf(base, worn, badge), busy: () => busy > 0, done: () => last, // ההבטחה של ההחלפה האחרונה
   };
   return {
     api,

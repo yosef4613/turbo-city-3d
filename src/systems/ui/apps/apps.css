@@ -150,7 +150,7 @@
 
 /* טורבו גדל (apps/growth.js) */
 .tcui .gr-vs { margin-bottom: 4px; }
-.tcui .gr-bar { margin: 6px 0; }
+.tcui .gr-ln { margin: 6px 0; }
 .tcui .gr-row { display: flex; justify-content: space-between; gap: 8px; font-size: max(13px, var(--tc-min)); padding: 3px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
 .tcui .gr-row.ok b { color: var(--tc-ok, #6fd08c); }
 .tcui .gr-row.bad b { color: var(--tc-warn, #f2a33a); }
@@ -208,3 +208,21 @@
 .tcui .nw-tx p { margin: 2px 0 0; font-size: var(--tc-fs-sm); color: #cdd9e2; line-height: 1.35; }
 .tcui button.rd-row { width: 100%; border: 1px solid transparent; font: inherit; color: inherit; text-align: right; cursor: pointer; outline: none; }
 .tcui button.rd-row.focus { border-color: var(--tc-gold); }
+/* מזג האוויר (apps/weather.js) */
+.tcui .wt-now { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 10px 0 14px; }
+.tcui .wt-deg { font-size: 44px; line-height: 1; }
+.tcui .wt-tx div { margin-top: 5px; color: var(--tc-mut); }
+.tcui .wt-sea { border-right: 5px solid var(--tc-gold); }
+.tcui .wt-sea[data-s="spring"] { border-right-color: #e58ab0; }
+.tcui .wt-sea[data-s="autumn"] { border-right-color: #d2762e; }
+.tcui .wt-sea[data-s="winter"] { border-right-color: #9cc8ea; }
+.tcui .wt-sea p { margin: 4px 0; line-height: 1.4; }
+.tcui .wt-sea small, .tcui .wt-part small { color: var(--tc-mut); }
+.tcui .wt-h { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; margin-bottom: 10px; line-height: 1.35; }
+.tcui .wt-h span { white-space: nowrap; }
+.tcui .wt-parts { display: flex; justify-content: space-around; gap: 4px; }
+.tcui .wt-part { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 62px; }
+.tcui .wt-row { display: flex; align-items: center; gap: 10px; padding: 9px 11px; margin-bottom: 7px; border-radius: 13px; background: var(--ui-hi); }
+.tcui .wt-row b { min-width: 70px; } .tcui .wt-row .wt-w { flex: 1; font-size: var(--tc-fs-sm); line-height: 1.3; } .tcui .wt-row .wt-t { white-space: nowrap; }
+.tcui .wt-row.focus, .tcui .wt-day.focus { box-shadow: inset 0 0 0 1px rgba(255, 224, 138, 0.55); }
+.tcui .ph-hero .wx { cursor: pointer; }

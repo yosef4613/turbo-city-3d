@@ -3,11 +3,11 @@
 // "סט" (stay) — תפאורה שנשארת בעולם אחרי סוף המשימה (הקהל, הבמה, קו הסיום) עד שמתרחקים; כל השאר נמחק עם השלב.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { createCrowd, rel, dist, wrap, clamp, ease, groundY, headingOf, rand, LOOKS } from './ch56_kit.js';
+import { createCrowd, rel, dist, wrap, clamp, ease, groundY, headingOf, missionNow, rand, LOOKS } from './ch56_kit.js';
 import { addFx, removeFx, sceneGroup, mat, box, cyl } from '../jobs/fx.js';
 import { carSlotFor, trunkPointOf } from '../jobs/delivery.js';
 import { makeProp } from './props.js';
-import { logAction } from './real.js';
+import { logAction, noTrunk } from './real.js';
 import { createDriver } from '../driver.js';
 import { runLengths, progressOn, pointAlong } from '../roadnet.js';
 
@@ -88,7 +88,7 @@ function stay(E, name, center, R = 230) {
   let S = SETS.get(name);
   if (S) return S;
   const N = E.api('npc'), V = E.api('vehicles');
-  S = { name, center, group: sceneGroup(E, name), crowd: null, npcs: new Set(), statics: [], vids: [], queue: [], ticks: [], props: [], t: 0, dead: false, isNew: true };
+  S = { name, center, group: sceneGroup(E, name), crowd: null, npcs: new Set(), statics: [], vids: [], queue: [], ticks: [], props: [], t: 0, dead: false, isNew: true, mission: missionNow(E) };
   S.add = (o) => { S.group.add(o); return o; };
   S.people = (max) => S.crowd || (S.crowd = createCrowd(E, max));
   S.npc = (id, at, o = {}) => { const look = typeof o.look === 'string' ? LOOKS[o.look] : o.look; N.spawn(id, { x: at.x, z: at.z, y: at.y, heading: at.h || 0, look }); S.npcs.add(id); return N.get(id); };
@@ -117,7 +117,7 @@ function stay(E, name, center, R = 230) {
     if (S.queue.length) S.queue.shift()();
     if (S.ticks.length) { const L = S.ticks; S.ticks = []; S.ticks.push(...L.filter((f) => f(dt) !== false)); }
     if (S.crowd) { S.crowd.tick(dt); S.crowd.frame(); }
-    if ((chk += dt) > 1) { chk = 0; if (dist(E.pos(), center) > R) S.dispose(); }
+    if ((chk += dt) > 1) { chk = 0; if (dist(E.pos(), center) > R && !(S.mission && missionNow(E) === S.mission)) S.dispose(); }
   } });
   SETS.set(name, S);
   return S;
@@ -599,14 +599,16 @@ function insideSigning(k, hall, o) {
   k.onDispose(() => { if (typeof off === 'function') off(); if (here()) { R.locked = false; R = null; } });
   return {
     here, event(type, e) { if (type === 'audio:voice-start' && e) voice(e); },
-    tick() { if (o.phase() === 'out' && RM.state && RM.state() === 'out') o.out(); },
+    tick() {
+      if (here()) { const ph = o.phase(), a = /^(run|file)$/.test(ph) && R.anchor('council_table'), g = a ? { x: a.x, z: a.z, storey: a.storey, label: 'שולחן החתימה' } : null; R.goal = ph === 'file' && P.alon ? { x: P.alon.x, z: P.alon.z, storey: P.alon.si, label: 'רס"ר אלון' } : g; }
+      if (o.phase() === 'out' && RM.state && RM.state() === 'out') o.out(); },
     target: () => (here() || (RM.state && RM.state() !== 'out') ? null : { x: hall.door.x, z: hall.door.z, radius: 1.6, label: 'דלת העירייה' }),
     objective() {
       const ph = o.phase(), room = here() ? RM.room() : null;
       if (ph === 'out') return 'האי נשאר של העיר! צא מהעירייה, חזרה לרכב';
       if (!room) return ph === 'run' ? 'רוץ עם התיק אל דלת העירייה, לפני שהעט יורד!' : 'חזור לאולם המועצה';
       if (room !== 'council') return 'עלה במדרגות אל אולם המועצה';
-      return ph === 'run' ? 'רוץ אל שולחן החתימה והנח את השטר' : ph === 'file' ? 'תן לאלון את תיק המכולה' : 'אולם המועצה';
+      return ph === 'run' ? 'רוץ אל שולחן החתימה והנח את השטר (F)' : ph === 'file' ? 'גש אל אלון ותן לו את תיק המכולה (F)' : 'אולם המועצה';
     },
   };
 }
@@ -846,8 +848,8 @@ function cargoSync(E, force) {
 function myCar(k) {
   const p = k.pos();
   if (p.vid) { k.st._mine = p.vid; return p.vid; }
-  if (k.st._mine && k.vehicle(k.st._mine)) return k.st._mine;
-  return (k.st._mine = k.V.nearest(p.x, p.z, 45, (o) => o.driver !== 'ai') || null);
+  if (k.st._mine && k.vehicle(k.st._mine) && !noTrunk(k.E, k.st._mine)) return k.st._mine;
+  return (k.st._mine = k.V.nearest(p.x, p.z, 45, (o) => o.driver !== 'ai' && !noTrunk(k.E, o.id)) || null);
 }
 // חפץ ביד → תא המטען (או פשוט נכנסים לרכב איתו)
 function toTrunk(k, group, name, pose, done) {
@@ -1021,7 +1023,7 @@ function m27Wheels(k) {
   const R = 0.33, L = dist(A, F), SPD = 4.1; // מ"ש
   const at = (d) => ({ x: F.x + ((A.x - F.x) * d) / L, z: F.z + ((A.z - F.z) * d) / L });
   const catchable = () => rt >= 0 && !hop && Math.abs(L - 0.45 - rt * SPD) < 2.3;
-  const standing = () => !k.pos().vid && dist(k.pos(), A) < 1.7;
+  const standing = () => !k.pos().vid && dist(k.pos(), A) < 2.2;
   const one = () => { const m = wheelGeo(batch(), 0, 0, 0, 0).mesh({ m: 0.3, r: 0.6 }); m.rotation.order = 'YXZ'; return m; };
   function roll() { faceTo(k, F); if (!w) { w = one(); k.add(w); } w.visible = true; rt = 0; fell = 0; k.pose(null); k.sound('whoosh'); }
   return {
@@ -1081,7 +1083,7 @@ function m27Wheels(k) {
     },
     objective() {
       if (st.phase === 'go') return 'סע לסדנה ליד הטרמינל — הגלגלים מוכנים';
-      if (!standing()) return 'עמוד על הסימון הצהוב מול המכונאי';
+      if (!standing()) return 'לך אל הסימון הצהוב שמול המכונאי ועמוד עליו';
       return catchable() ? `F — תפוס את הגלגל! · ${got}/4` : `הגלגל מתגלגל אליך… · ${got}/4`;
     },
   };
@@ -1338,6 +1340,13 @@ function m27Build(k) {
       if (dist(k.pos(), q.at()) > 1.95) return { frame: 'גש אל השלדה', wheels: `גש אל גלגל ${Math.min(4, wheels + 1)}`, turbo: 'גש אל המנוע מאחור', body: 'גש אל ידית המתלה', fuel: 'גש אל פתח הדלק', start: 'גש אל דלת הנהג' }[q.id] + part;
       return hold ? hold.objective() || '' : `F — ${q.label()}`;
     },
+    // שמירה וטעינה: מה שכבר הורכב נשאר מורכב (6 שלבים; קודם חוזרים לשלדה)
+    save: () => (cur > 0 || wheels ? { cur: Math.min(cur, 5), wheels } : null),
+    restore(q) {
+      clearYard();
+      slide = 1; wheels = q.cur > 1 ? 4 : q.wheels || 0; if (q.cur > 2) turboIn = 1; if (q.cur > 3) body = 0;
+      cur = q.cur - 1; next(); draw();
+    },
     exit() { cargoClear(); if (yard && !yard.dead) { yard.after(0.2, () => { k.N.wave('yoni', true); k.N.wave('shabtai', true); }); yard.after(7, () => { k.N.wave('yoni', false); k.N.wave('shabtai', false); }); } if (vid) { M.vehicles.race_car = vid; M.touched.add(vid); } },
   };
   // הרכב שהביא את החלקים נשאר באמצע הכביש שבו השיעור מתחיל: בזמן צילום ההתנעה הוא עובר לשולי הכביש, מאחור
@@ -1518,6 +1527,17 @@ function m27Lesson(k) {
       if (!go) return 'עצור מאחורי שוקי — השיעור מתחיל';
       if (st.phase !== 'gates') return 'סיום השיעור';
       return gates[gi] ? `${missed ? 'חזור לשער שפספסת' : 'סע אחרי שוקי ועבור בשער'} · ${gi}/${gates.length}` : 'סע אל קו הסיום בכיכר';
+    },
+    // שמירה וטעינה באמצע השיעור: אותו שער, ושוקי לפניך. קודם כל השערים מההתחלה
+    save: () => (!go ? null : { gi, ps: Math.round(ps), s: Math.round(drv.progress()), said: [...said], fin: fin ? 1 : 0 }),
+    restore(q) {
+      go = true; st.phase = 'gates'; gi = Math.min(q.gi || 0, gates.length); ps = q.ps || 0; for (const x of q.said || []) said.add(x);
+      gates.forEach((g, i) => { if (i < gi) g.state = 1; });
+      i1 = 1; while (i1 < lens.length - 1 && lens[i1] < ps) i1++;
+      const s0 = clamp(q.s || 0, ps + 12, LEN - 4), b = pointAlong(path, s0); drv = createDriver(path, { speed: 17, startS: s0 });
+      if (vid) k.V.teleport(vid, { x: b.x, z: b.z, heading: b.heading });
+      if (q.fin) { fin = true; st.phase = 'finish'; k.after(1.5, () => { st.phase = 'end'; }); }
+      k.dirty();
     },
     exit() { if (!vid) return; try { k.V.setControls(vid, { brake: 1, handbrake: 1 }); } catch { /* */ } if (st.phase === 'end' && end && !end.dead) { leaveCar(k, end, vid); k.keep('shuki'); end.npcs.add('shuki'); } },
   };

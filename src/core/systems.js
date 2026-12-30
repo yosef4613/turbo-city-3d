@@ -221,11 +221,13 @@ export function createSystems({ registry, bus, makeCtx, params }) {
 
   // קודם כל המערכות הרגילות, ואחריהן ה"מאוחרות" (late — render), בשני מעברים על אותו מערך
   // onlyAlways — מסך מעבר אטום (engine.covered): רק מערכות שתמיד רצות (שמע, ממשק)
-  function frame(alpha, real, onlyAlways = false) {
+  // still — מצב צילום: האנימציות של כל המערכות עומדות (זמן אפסי); רק הציור, הממשק והמצלמה חיים
+  const LIVE = new Set(['render', 'ui', 'goals', 'audio', 'core']);
+  function frame(alpha, real, onlyAlways = false, still = false) {
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (!e.impl || e.switching || !e.impl.frame || e.impl.late || (onlyAlways && !e.impl.alwaysUpdate && e.id !== 'audio')) continue;
-      runFrame(e, i, alpha, real);
+      runFrame(e, i, alpha, still && !LIVE.has(e.id) ? 1e-6 : real);
     }
     for (let i = 0; i < list.length; i++) {
       const e = list[i];

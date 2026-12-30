@@ -93,6 +93,8 @@ export function createPlaces(U, env) {
   function missionWantsF() {
     const a = safe('missions', 'active');
     if (!a) return false;
+    // סצנה או שליטה נעולה: F מדלג על שורה. קודם F נוסף באמצע הסצנה על המזח (m12, m20) פתח דיג, והשחקן נשאר תקוע בו כשהמשימה נגמרה
+    if (a.scene || a.locked || safe('player', 'controlEnabled') === false) return true;
     if (a.type === 'talk' || a.intro || a.quiet) return true; // quiet על השלב: רגע של סיפור — הצעות המקום מחכות (הבנייה ב-m27, השולחן ב-m25)
     return typeof a.objective === 'string' && /^F — /.test(a.objective);
   }
@@ -102,6 +104,7 @@ export function createPlaces(U, env) {
   function missionHere() {
     const a = safe('missions', 'active');
     if (!a) return false;
+    if (a.type === 'fish_catch') return false; // r8-clear: השלב מבקש לדוג או לשכור סירה — "F — לדוג כאן" היא ההנחיה שהוא צריך (קודם היא הוסתרה דווקא בעמדה)
     if (a.need || env.state().sub) return true; // בזמן דיבור F עובר למשפט הבא — לא שני F על המסך
     const t = a.target, p = U.playerPose ? U.playerPose() : null;
     if (!t || !Number.isFinite(t.x) || !Number.isFinite(t.z) || !p) return true;

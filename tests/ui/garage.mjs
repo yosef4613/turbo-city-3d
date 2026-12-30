@@ -53,7 +53,7 @@ const st = (page) => ev(page, () => {
   const T = window.__TC3D, E = T.api('economy');
   const wrap = document.querySelector('.phone-wrap');
   const ph = document.querySelector('.phone-wrap .phone');
-  const body = document.querySelector('.phone-wrap .pbody');
+  const body = document.querySelector('.phone-wrap .pcont');
   const r = ph.getBoundingClientRect();
   // גלישת טקסט: אלמנט טקסט שרוחבו גדול מההורה שלו בלי ellipsis
   let spill = 0;

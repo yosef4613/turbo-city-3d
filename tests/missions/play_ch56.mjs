@@ -16,7 +16,7 @@ const opt = (k, d) => { const a = argv.find((x) => x.startsWith('--' + k + '='))
 const has = (k) => argv.includes('--' + k);
 const FROM = opt('from', 'm21'), UPTO = opt('upto', 'm30'), STEP0 = opt('step', null) === null ? null : +opt('step', 0); // --step=0: להתחיל את המשימה ישר, בלי הרצף שלפניה
 const EVERY = +opt('every', 25), SHOTS_ON = has('shots');
-const DIST = path.resolve(opt('dist', path.join(ROOT, 'dist')));
+const DIST = path.resolve(opt('dist', process.env.TC3D_DIST || path.join(ROOT, 'dist')));
 const OUT = path.resolve(opt('out', '/tmp/tc3d_shots/play56'));
 fs.mkdirSync(OUT, { recursive: true });
 const world = loadWorld();

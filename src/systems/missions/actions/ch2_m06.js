@@ -58,7 +58,8 @@ const uncover = {
   tick(M, s, st, E, dt) {
     const sp = uncover.spot(st, E);
     if (!sp) return 'done';
-    const n = D(E.pos(), sp) < 2.3;
+    // מכל צד של הרכב, ולא רק מנקודה אחת משמאלו (r8-clear)
+    const v0 = E.vehicle(st.vid), n = D(E.pos(), sp) < 2.3 || (!E.pos().vid && !!v0 && D(E.pos(), v0) < (specOf(E, st.vid).len || 4.5) / 2 + 1.5);
     if (n !== st.near) { st.near = n; M.dirty = true; }
     if (!st.pull) return null;
     st.k = Math.min(1, st.k + dt / 1.5);
