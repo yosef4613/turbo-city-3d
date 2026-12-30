@@ -38,7 +38,8 @@ export default function create() {
   const jobs = {}; // id → {xp, count, earned}
   const done = new Set(); // משימות שהסתיימו (למתנות ולפרק)
   let chapter = 1;
-  let lastAbsHour = null;
+  let lastAbsHour = null, paidT = 0; // paidT — זמן המשחק (clock.t) של התשלום האחרון
+  const fromHour = () => { paidT = ctx.clock.t - ((ctx.clock.tod % 1) * 60) / (ctx.clock.scale || 1); }; // התחילו באמצע שעה — החלק שעבר נחשב
   const hist = [];
   const stats = { earned: {}, spent: {} };
 
@@ -519,13 +520,16 @@ export default function create() {
     const r = rankInfo(s.xp, cfg.jobs.ranks);
     if (r.rank > before) ctx.emit('job:rank', { job: id, rank: r.rank, name: r.name });
   }
-  function onHour() {
+  function onHour(e) {
     const a = absHour();
     if (lastAbsHour == null) { lastAbsHour = a; return; }
     // שעה אחת לכל היותר: העסקים מכניסים על זמן שמשחקים (כמו במשחק הקודם — "דקה של משחק פעיל"), לא על קפיצת שעון.
     // קודם שינה עד הבוקר מילאה את כל הקופות בבת אחת — ושינה חוזרת נתנה כסף בלי סוף
-    const h = Math.max(0, Math.min(1, a - lastAbsHour));
-    lastAbsHour = a;
+    // ורק על מה ששוחק באמת: מי שמקפיץ את השעון (קפה 20 דקות, בישול, תספורת) מקבל לפי הדקות שעברו במשחק, ולא שעה שלמה.
+    // אירוע בלי שעה (בדיקות) — שעה מלאה
+    const played = e && Number.isFinite(e.hour) ? ((ctx.clock.t - paidT) * (ctx.clock.scale || 1)) / 60 + 0.02 : 1;
+    const h = Math.max(0, Math.min(1, a - lastAbsHour, played));
+    lastAbsHour = a; paidT = ctx.clock.t;
     hold.accrue(h);
     live.hour();
   }
@@ -586,7 +590,7 @@ export default function create() {
       ctx.on('vehicle:despawned', (e) => { if (e) { myCars.delete(e.vid); knownColor.delete(e.vid); if (tuning) tuning.gone(e.vid); showroom.despawned(e.vid); } });
       ctx.on('core:ready', () => {
         hold.ready(); signsDirty = true;
-        lastAbsHour = absHour();
+        lastAbsHour = absHour(); fromHour();
         const ms = ctx.status('missions');
         freeRoam = !ctx.test && ms !== 'ok';
       });
@@ -647,7 +651,7 @@ export default function create() {
       if (tuning) tuning.load(s.tune);
       curCar = typeof s.car === 'string' ? s.car : null;
       if (curCar) { const vid = playerVid() || call('player', 'lastVehicle'); if (vid) myCars.set(vid, curCar); }
-      lastAbsHour = absHour();
+      lastAbsHour = absHour(); fromHour();
       appliedKey = '';
       if (Number.isFinite(s.money)) {
         money = Math.max(0, Math.round(s.money));
