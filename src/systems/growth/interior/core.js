@@ -125,11 +125,13 @@ export function createInteriors(ctx, places) {
 
   // ---------- הבנייה בצעדים: טוען לכל מקום (old / branch / compound / showroom / fast) ----------
   const LOADS = new Map(); // id → { pl, load }
+  // במשימה g2, עד שיוסף מרכיב את המתקן של האולם החדש, הוא חסר גם בפנים (growth.holdLift)
+  const noLift = (pl) => { if (pl.id !== 'old' || pl.stage !== 2) return false; try { return !!ctx.api('growth').liftHeld(); } catch (e) { return false; } };
   function loadOf(pl) {
     let q = LOADS.get(pl.id);
     if (!q) {
       q = { pl, load: null };
-      q.load = createInteriorLoader(ctx, { id: 'garage:' + pl.id, build: (S) => build(S, q.pl), drop: (V) => { if (V.marks) V.marks.dispose(); try { V.K.dispose(); } catch (e) { /* */ } }, variant: () => q.pl.stage + (q.pl.museum ? ':m' : '') });
+      q.load = createInteriorLoader(ctx, { id: 'garage:' + pl.id, build: (S) => build(S, q.pl), drop: (V) => { if (V.marks) V.marks.dispose(); try { V.K.dispose(); } catch (e) { /* */ } }, variant: () => q.pl.stage + (q.pl.museum ? ':m' : '') + (noLift(q.pl) ? ':n' : '') });
       LOADS.set(pl.id, q);
     }
     q.pl = pl;
@@ -145,7 +147,7 @@ export function createInteriors(ctx, places) {
     const K = createKit({ layer: GARAGE_LAYER, stage: pl.stage, place: pl.id, ctx });
     let whole = false;
     try {
-      const r = mod.build(K, { stage: pl.stage, place: pl.id, museum: !!pl.museum });
+      const r = mod.build(K, { stage: pl.stage, place: pl.id, museum: !!pl.museum, noLift: noLift(pl) });
       const B = (r && typeof r.next === 'function' ? yield* r : yield r) || {};
       yield 0.4;
       S.label('רשתות ושלטים');
@@ -342,7 +344,7 @@ export function createInteriors(ctx, places) {
   }
   // המוסך הישן: מבעד לשני השערים הפתוחים רואים את האולם עצמו (במקום הציור — world3d.js · buildDoors; הפתח שם 4.8×4, ‏17 ס"מ מהקיר).
   // בשאר המקומות האולם ממילא בנוי ופתוח גם בחוץ
-  const seeKey = (pl, i) => 'garage:' + pl.id + ':' + pl.stage + (pl.museum ? 'm' : '') + ':' + i;
+  const seeKey = (pl, i) => 'garage:' + pl.id + ':' + pl.stage + (pl.museum ? 'm' : '') + (noLift(pl) ? 'n' : '') + ':' + i;
   function lookIn(pl) {
     const L = loadOf(pl); if (SEE.off || !L.ready()) return; const V = L.value(); if (!V) return;
     pl.gates.forEach((g, i) => { const key = seeKey(pl, i); if (SEE.has(key)) return;
