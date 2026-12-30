@@ -283,6 +283,7 @@ function windowTex(kind) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
+export function clinicReset() { if (CLN) CLN.dispose(); }
 function clinic(E) {
   if (CLN) return CLN;
   const at = CLINIC, y0 = Math.max(groundY(E, rel(at, -2.6, 3).x, rel(at, -2.6, 3).z), groundY(E, at.x, at.z)) + 0.06;

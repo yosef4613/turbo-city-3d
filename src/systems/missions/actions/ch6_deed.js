@@ -84,6 +84,7 @@ function twoSided(mk, ry) { const g = new THREE.Group(), a = mk(), b = mk(); b.r
 
 // ---------- סט שנשאר בעולם (עד שמתרחקים) ----------
 const SETS = new Map();
+export function setsReset() { for (const S of [...SETS.values()]) S.dispose(); }
 function stay(E, name, center, R = 230) {
   let S = SETS.get(name);
   if (S) return S;

@@ -1052,6 +1052,8 @@ export default function create() {
       const h = base >= 5 ? th[5] : th[base] + frac * (th[base + 1] - th[base]);
       if (h > heat) addHeatRaw(h - heat, reason);
     },
+    /** הכוכבים שיש עכשיו באו מהמשימה (missions מוריד אותם כשהיא נגמרת או נכשלת) */
+    missionWanted: () => missionWanted && level > 0,
     clear(reason = 'clear') {
       heat = 0;
       peak = 0;

@@ -249,8 +249,8 @@ function chairToYosef(E, dt) {
 }
 export const HANDLERS = { wheelchair, rescue };
 export const HOOKS = {
-  'm07.s1': { enter(M, s, st, E) { stage(M, E); sitMenashe(E); }, tick(M, s, st, E, dt) { chairToYosef(E, dt); return null; } },
-  'm07.s2': { enter(M, s, st, E) { stage(M, E); sitMenashe(E); }, tick(M, s, st, E, dt) { chairToYosef(E, dt); return null; } },
+  'm07.s1': { exit: unprop, enter(M, s, st, E) { stage(M, E); sitMenashe(E); }, tick(M, s, st, E, dt) { chairToYosef(E, dt); return null; } },
+  'm07.s2': { exit: unprop, enter(M, s, st, E) { stage(M, E); sitMenashe(E); }, tick(M, s, st, E, dt) { chairToYosef(E, dt); return null; } },
   'm07.s3': { enter(M, s, st, E) { const a = AMB; if (!a) stage(M, E); unprop(); } },
   'm07.s4': { enter(M, s, st, E) { unprop(); if (M.ambHood && !E.api('vehicles').get(M.ambVid)) M.ambHood.dispose(); } },
 };
