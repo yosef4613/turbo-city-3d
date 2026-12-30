@@ -347,6 +347,7 @@ H.climb = () => { for (let k = 0; k < 4 && H.s().sub !== 'cab'; k++) { const L =
     if (kind === 'rtg') { await ev(() => window.__S.st(60)); await shot('crane_0_ladder'); }
     await ev(() => { const H = window.__S; H.until(() => H.s().sub === 'cab', 6, 3); H.until(() => H.s().state.job, 20); H.st(20); });
     await shot(`crane_${kind}_1_cab`);
+    const n0 = await ev(() => { const H = window.__S; if (H.s().cargo) H.lift(200); return H.s().n; }); // המנוף כבר החזיק מכולה כשהשחקן עלה: קודם מניחים אותה
     const l = await ev(() => window.__S.lift(200, true));
     ok(l.log.includes('lock'), 'F נועל רק כשהתופסן יושב — והמכולה מהפנקס על התופסן', JSON.stringify({ cargo: l.s.cargo, n: l.n }));
     await ev(() => { const H = window.__S; H.keys({ boost: 1 }); H.st(110); H.keys({}); H.st(5); });
@@ -361,14 +362,14 @@ H.climb = () => { for (let k = 0; k < 4 && H.s().sub !== 'cab'; k++) { const L =
     ok(e.foot && e.sub === 'walk' && e.done, 'E באמצע הרמה: יורדים, וכשמתרחקים המנוף מסיים את ההרמה לבד', JSON.stringify(e));
     const c2 = await ev(() => { return window.__S.climb(); });
     ok(c2, 'חוזרים לתא עם E ליד הסולם');
-    for (let i = 0; i < 3; i++) { const r = await ev(() => window.__S.lift(260)); if (!r.r || r.n !== i + 1) { if (await ev(() => window.__S.act())) ok(false, `הרמה ${i + 1}`, JSON.stringify(r)); break; } console.log('  הרמה ' + r.n, r.s && r.s.state && r.s.state.job ? JSON.stringify(r.s.state.job) : ''); if (i === 0) await shot(`crane_${kind}_5_next`); }
+    for (let i = 0; i < 3; i++) { const r = await ev(() => window.__S.lift(260)); if (!r.r || r.n !== n0 + i + 1) { if (await ev(() => window.__S.act())) ok(false, `הרמה ${i + 1}`, JSON.stringify(r)); break; } console.log('  הרמה ' + r.n, r.s && r.s.state && r.s.state.job ? JSON.stringify(r.s.state.job) : ''); if (i === 0) await shot(`crane_${kind}_5_next`); }
     await ev(() => { const H = window.__S; H.until(() => !H.act(), 8); H.st(120); });
     await paid(m0, `מנוף ${kind}`);
     await health('מנוף ' + kind);
   }
   const a = await ev(() => {
     const H = window.__S, sim = window.__TC3D_PORT(), out = {}; window.__TC3D_SHIFT.force = 'rtg'; H.begin('crane'); H.ck = 'rtg';
-    out.up = H.climb(); H.lift(200, true); H.keys({ boost: 1 }); H.st(40); H.keys({});
+    out.up = H.climb(); if (!H.s().cargo) H.lift(200, true); H.keys({ boost: 1 }); H.st(40); H.keys({});
     const s = H.s(), c = sim.rtg[s.k]; out.num = s.cargo;
     H.A('missions').abort(); H.st(10); out.man = c.manual; out.done = H.until(() => !c.cargo, 90); out.stage = sim.find(out.num) && sim.find(out.num).u.stage; H.st(1200); out.moves = c.moves; return out;
   });
