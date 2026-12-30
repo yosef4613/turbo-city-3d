@@ -83,7 +83,7 @@ export function buildLocal({ world, env, atlas }) {
   const hotels = blds.filter((b) => b.use === 'hotel' && b.poly).sort((a, b) => { const [ax, az] = cen(a.poly), [bx, bz] = cen(b.poly); return Math.hypot(ax - term.x, az - term.z) - Math.hypot(bx - term.x, bz - term.z); });
   for (const b of hotels.slice(0, 2)) rooftop(b, 'apt-hotel', 16);
   // סדנת הכפר ואסם הכפר — חוות ברובע הכפרי (הגדולות, מתחלפות)
-  const farms = blds.filter((b) => b.district === 'rural' && b.poly && (b.style === 'farm' || b.use === 'mixed')).sort((a, b) => area(b.poly) - area(a.poly));
+  const farms = blds.filter((b) => b.district === 'rural' && !b.north && b.poly && (b.style === 'farm' || b.use === 'mixed')).sort((a, b) => area(b.poly) - area(a.poly));
   farms.slice(0, 6).forEach((b, i) => { const [x, z] = cen(b.poly); if (near([x, z]) > 120) rooftop(b, i % 2 ? 'village-workshop' : 'village-barn', 9); });
   // המרינה הקטנה באי — ליד נמל האי
   const ih = (world.poi || []).find((p) => p.id === 'island_harbor');

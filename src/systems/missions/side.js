@@ -14,6 +14,7 @@ import { photoStep } from './jobs/photo.js';
 import { createGigs } from './jobs/gigs.js';
 import { closedNow } from '../city/synagogue/rides.js';
 import { palmStunt, palmRace } from './island.js';
+import { northRally, rallyPrize, rallyDone } from './rally.js'; // r8-north
 const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow', 'ground'];
 const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', ground: 'm07', photo: 'm05', races: 'm06' };
 
@@ -28,7 +29,7 @@ export function createSide(E, side, acts) {
     return { ...src, ...s, at: s.ramp };
   });
   // אי הדקל (r4-island): קפיצה ומסלול "סיבוב האי" — מוגדרים בקוד (island.js), בסוף הרשימות
-  races.push(palmRace());
+  races.push(palmRace(), northRally());
   { const st = palmStunt(); stunts.push({ ...st, ramp: { ...st.ramp, real: true }, at: st.ramp }); }
   const journalSrc = (side && side.journal) || { pages: [] };
   const pages = ((acts.journal && acts.journal.pages) || []).map((p) => ({ ...(journalSrc.pages.find((x) => x.id === p.id) || {}), ...p }));
@@ -151,6 +152,7 @@ export function createSide(E, side, acts) {
   function raceDef(r, idx) {
     const drift = r.kind === 'drift';
     const n = Math.max(0, r.rivals || 0);
+    const best = S.racesWon[r.id];
     const rivals = [];
     for (let i = 0; i < n; i++) rivals.push({ car: 'rival', skill: Math.min(0.92, 0.42 + idx * 0.05 + i * 0.03), label: 'יריב ' + (i + 1) });
     return {
@@ -158,9 +160,9 @@ export function createSide(E, side, acts) {
       start: { at: { x: r.start.x, z: r.start.z }, time: r.time || null },
       intro: { kind: 'scene', lines: r.intro || [] },
       steps: [{ id: `race.${r.id}.s1`, type: 'race', raceId: r.id, objective: r.name, laps: r.laps || 1,
-        course: drift ? null : { start: r.start, checkpoints: r.checkpoints, loop: r.loop }, rivals, mustWin: !drift && n > 0,
+        course: drift ? null : { start: r.start, checkpoints: r.checkpoints, loop: r.loop }, rivals, mustWin: !drift && n > 0, clock: r.clock ? { best: best ?? null, medals: r.medals } : null,
         drift: drift ? { zone: r.zone, scoreTarget: r.scoreTarget || 20000, timeLimit: r.timeLimit || 90 } : null }],
-      reward: { money: r.reward || 500 }, done: [{ do: 'say', kind: 'scene', lines: r.win || [] }], fail: { kind: 'scene', lines: r.lose || [] },
+      reward: { money: r.clock ? rallyPrize(best) : r.reward || 500 }, done: [{ do: 'say', kind: 'scene', lines: r.clock && best != null ? [] : r.win || [] }], fail: { kind: 'scene', lines: r.lose || [] },
     };
   }
 
@@ -171,6 +173,9 @@ export function createSide(E, side, acts) {
     // ליד הזינוק של "סיבוב האי" (הכניסה לגשר) — הוא ההצעה, גם אם יש מירוצים קודמים שלא נוצחו
     const palm = races.findIndex((r) => r.id === 'race_palm');
     if (palm >= 0 && jobUnlocked('races') && S.racesWon.race_palm == null) { const p = E.pos(); if (p && dist(p, races[palm].start) < 350) nextRace = palm; }
+    // ראלי היער (r8-north): ליד שער הזינוק הוא תמיד ההצעה — מההתחלה, וגם אחרי שניצחו (שוברים את השיא)
+    const rally = races.findIndex((r) => r.id === 'race_north');
+    if (rally >= 0) { const p = E.pos(); if (p && dist(p, races[rally].start) < 260) nextRace = rally; else if (nextRace === rally) nextRace = -1; }
     if (nextRace >= 0) {
       const r = races[nextRace];
       cand.push({ id: 'race:' + r.id, kind: 'race', def: () => raceDef(r, nextRace) });
@@ -284,7 +289,7 @@ export function createSide(E, side, acts) {
     },
     completed(def, result) {
       if (def.kind === 'job') { S.jobsDone[def.job] = (S.jobsDone[def.job] || 0) + 1; inst.delete(def.job); S.rot++; if (def.gig && gigs) gigs.completed(def); }
-      if (def.kind === 'race') { const id = def.id.slice(5); S.racesWon[id] = Math.min(S.racesWon[id] ?? Infinity, Math.round((result && result.time) || 0)); S.rot++; }
+      if (def.kind === 'race') { const id = def.id.slice(5); if (id === 'race_north') rallyDone(E, S.racesWon[id], result); S.racesWon[id] = Math.min(S.racesWon[id] ?? Infinity, Math.round((result && result.time) || 0)); S.rot++; }
       if (def.kind === 'photo') { const id = def.id.slice(6); if (!S.photos.includes(id)) S.photos.push(id); S.rot++; }
     },
     failed(def) { if (def.kind === 'job') inst.delete(def.job); if (def.gig && gigs) gigs.failed(def); },

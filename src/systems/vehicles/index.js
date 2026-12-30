@@ -1631,6 +1631,7 @@ export default function create() {
     if (v.nitroOn) return true;
     if (v.sleep || v.tier !== 'full') return false;
     if (v.info.form === 'tractor' && v.driver !== 'none') return true; // עשן קל מהארובה
+    if (v.gnd && v.gnd.surf === 'dirt' && Math.abs(v.speed) > 5) return true; // אבק על דרך עפר (r8-north)
     const W = v.wheels;
     if (W) for (let i = 0; i < W.length; i++) { const w = W[i]; if (w.skid > 0.22 && w.contact) return true; }
     return false;
@@ -1640,6 +1641,15 @@ export default function create() {
     g.updateMatrixWorld();
     const M = g.matrixWorld;
     const info = v.info;
+    // אבק על דרכי העפר (r8-north): מהגלגלים האחוריים, לפי המהירות; אחרי גשם — כמעט בלי
+    if (v.gnd && v.gnd.surf === 'dirt' && !v.sleep && v.tier === 'full' && Math.abs(v.speed) > 5) {
+      const sp = Math.min(26, Math.abs(v.speed)), dry = 1 - 0.9 * Math.min(1, Number(ctx.api('render').wetness()) || 0);
+      for (let i = 0; i < v.wheels.length; i++) {
+        const w = v.wheels[i]; if (!w.contact || w.lz < 0) continue;
+        _p.set(w.lx, 0.12, w.lz + v.ph.comZ + 0.3).applyMatrix4(M);
+        for (let n = poissonish(sp * 0.62 * dry * dt, w), k = 0; k < n; k++) fx.smoke.spawn({ x: _p.x + (Math.random() - 0.5) * 0.5, y: _p.y, z: _p.z + (Math.random() - 0.5) * 0.5, vx: v.vel.x * 0.22 + (Math.random() - 0.5) * 1.6, vy: 0.5 + Math.random() * 0.9, vz: v.vel.z * 0.22 + (Math.random() - 0.5) * 1.6, life: 0, max: 1.5 + Math.random() * 1.3, s0: 0.45, s1: 1.7 + sp * 0.06, a0: 0.13 + sp * 0.005, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.8, r: 0.74, g: 0.61, b: 0.44, seed: Math.random(), drag: 1.3, lift: 0.12 });
+      }
+    }
     // עשן צמיגים + סימני בלימה
     for (let i = 0; i < v.wheels.length; i++) {
       const w = v.wheels[i];

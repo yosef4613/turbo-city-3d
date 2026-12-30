@@ -39,6 +39,7 @@ export function missionBrief(def, opt = {}) {
       addPlace(st.place);
       st.laps = s.laps || 1;
       st.mustWin = !!s.mustWin;
+      st.clock = !!s.clock; // לבד, נגד השעון (r8-north)
     } else if (s.type === 'collect') {
       const it = (s.items || [])[0];
       st.place = it ? nm(it.poi || it.near || it) : '';

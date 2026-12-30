@@ -221,7 +221,7 @@ export default defineConfig({
             // (r4-bridges) הפירוט של הגשרים הגדולים — נטען רק כשמתקרבים (import() מ-bigbridges)
             { name: 'bridges-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/](tower|cable)[\\/]near[^\\/]*\.js$/, priority: 6 },
             // r4-fortress: הקרקע והפריסות המשותפות (בלי תלות באף מערכת) — בקובץ משלהן: city קורא אותן כבר בטעינת המודול, ומ-game זה מעגל
-            { name: 'places', test: /src[\\/]shared[\\/](terrain|palm|volumes|fortress|clocktower)\.js$/, priority: 7 },
+            { name: 'places', test: /src[\\/]shared[\\/](terrain|palm|north|volumes|fortress|clocktower)\.js$/, priority: 7 },
             { name: 'dealer-out', test: /rooms[\\/]dealer_exterior\.js$/, priority: 9 }, // נטען עם העיר, בקובץ משלו
             { name: 'places', test: /src[\\/](?:shared[\\/]dealer|systems[\\/]city[\\/]rooms[\\/]dealer_shop)\.js$/, priority: 9 }, // סוכנות הרכב: בלי תלות באף מערכת
             { name: 'places', test: /src[\\/]systems[\\/]city[\\/]synagogue[\\/]layout\.js$/, priority: 7 }, // נקרא גם מ-world (applySite)
@@ -237,6 +237,7 @@ export default defineConfig({
             { name: 'skytower-in', test: /src[\\/]systems[\\/]city[\\/]skytower[\\/]interior(?:_props|_link|_signs)?\.js$/, priority: 6 },
             // r4-fortress: מגדל השעון מבפנים והמבצר מקרוב — קבצים משלהם, נטענים רק כשמתקרבים
             { name: 'clocktower-in', test: /src[\\/]systems[\\/]city[\\/]clocktower[\\/]inside\.js$/, priority: 6 },
+            { name: 'north-site', test: /src[\\/]systems[\\/]city[\\/]north[\\/](?:build|water)\.js$/, priority: 6 }, // r8-north: האגם, המצפה והראלי — קובץ משלהם (הגודל של city)
             { name: 'fortress-near', test: /src[\\/]systems[\\/]city[\\/]fortress[\\/](?!index)[a-z_]+\.js$/, priority: 6 },
             // r4-inside-kit: ערכת החדרים (kit*) בקובץ אחד, וכל מבנה בקובץ משלו — נטענים רק בכניסה הראשונה (import() ב-rooms/index.js)
             { name: 'rooms-kit', test: /src[\\/]systems[\\/]city[\\/]rooms[\\/]kit[^\\/]*\.js$/, priority: 8 },

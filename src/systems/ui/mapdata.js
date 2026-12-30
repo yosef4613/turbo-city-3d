@@ -50,6 +50,7 @@ export const POI_STYLE = {
   cablecar_top: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' }, // הרכבל מההר לעיר (r3-cablecar)
   fortress: { icon: 'fortress', tone: 'sand', big: true, short: 'מבצר' }, // r4-fortress
   turbo_farm: { icon: 'flower', tone: 'green', big: true, short: 'חווה' }, // r5-farm
+  north_lake: { icon: 'fish', tone: 'blue', big: true, short: 'אגם' }, north_village: { icon: 'home', tone: 'orange', big: true, short: 'כפר' }, north_lookout: { icon: 'eye', tone: 'green', big: true, short: 'מצפה' }, north_rally: { icon: 'flag', tone: 'red', big: true, short: 'ראלי' }, // r8-north
   fortress_top: { icon: 'fortress', tone: 'sand' },
   clock_tower: { icon: 'clocktower', tone: 'sand', big: true, short: 'שעון' }, // r4-fortress
   cablecar_bottom: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' },
@@ -113,6 +114,7 @@ export function buildMap(world) {
   const w = world.water || {};
   polyPath(M.sea, w.sea);
   polyPath(M.river, w.river);
+  polyPath(M.river, w.north); // אגם הצפון (r8-north)
   polyPath(M.island, w.island);
   if (Array.isArray(w.palm)) { M.palm = new Path2D(); for (const p of w.palm) ringPath(M.palm, p); } // אי הדקל (r4-island) — איחוד, nonzero
 

@@ -455,6 +455,7 @@ const race = {
     let o = s.objective + ` · נקודה ${Math.min(st.k + 1, st.cps.length)}/${st.cps.length}`;
     if (st.rivals.length) o += ` · מקום ${st.place}/${n}`;
     if (s.timeTarget) o += ` · ${fmtTime(s.timeTarget - (st.tNow || 0))}`;
+    if (s.clock) o += ` · ${fmtTime(Math.floor(st.tNow || 0))}` + (s.clock.best != null ? ` · שיא ${fmtTime(s.clock.best)}` : ` · זהב עד ${fmtTime(s.clock.medals[0])}`); // נגד השעון (ראלי היער, r8-north)
     return o;
   },
   exit(M, s, st, E) { E.api('player').setControlEnabled(true); },

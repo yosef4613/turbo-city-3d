@@ -4,6 +4,8 @@
 // תקציב הציור של השטח+מים+צמחייה (≤ 120 קריאות, ≤ 700 אלף משולשים; ב-low ‏≤ 20 / ≤ 130 אלף) · ‏player_home ובלי צמחייה
 // במגרש הבית וברחבת שדה התעופה · גיבוי בכוח וכשל בריצה · בלי שגיאות קונסול.
 // שימוש: node tests/world/world.mjs [--shots <dir>]
+import { addNorth } from '../../src/shared/north.js';
+import '../../src/shared/terrain.js';
 import { palmPlan } from '../../src/shared/palm.js';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -55,7 +57,9 @@ try {
     // (r3-rail) ‏100 עצים פונו מהמסילה — 97 מרצועת הלולאה (על הקרקע, מתחת לסיפון ובתחנות) ו-3 מרצועת רכבת המשא (tools/worldgen/rail.mjs)
     // (r4-island) + הדקלים של אי הדקל, שנוספים בקוד (shared/palm.js → addPalm); (r4-bridges) ‏−2 שעמדו על שדרת המגדלים (shared/bigbridges.js)
     // (r4-synagogue) ‏+38: עצי הגן של בית הכנסת הגדול, פחות עצים שעמדו במגרש ומול הרחבה (city/synagogue/layout.js → applySite)
-    ok('world.json נטען (11,060 עצים + דקלי האי − 2 של שדרת המגדלים + 38 של בית הכנסת הגדול + 11 סביב הקניון)', st.w.hasData && st.w.trees === 11096 + 11 + palmPlan().trees.length, `עצים ${st.w.trees}, מקומות ${st.w.pois}`);
+    // היער של הצפון (r8-north) נוסף בטעינה
+    const nw = addNorth({ roads: { nodes: [{ id: 0, x: 2100, z: 80, kind: 'end' }], edges: [] }, props: { trees: [] } }), north = nw.props.trees.length;
+    ok('world.json נטען (11,060 עצים + דקלי האי − 2 של שדרת המגדלים + 38 של בית הכנסת הגדול + 11 סביב הקניון + היער של הצפון)', st.w.hasData && st.w.trees === 11096 + 11 + palmPlan().trees.length + north, `עצים ${st.w.trees}, מקומות ${st.w.pois}`);
 
     // heightAt זהה למחולל — 1000 נקודות (כולל מחוץ למפה)
     let seed = 12345;
@@ -156,7 +160,7 @@ try {
     const others = ['core', 'render', 'city', 'vehicles', 'player', 'traffic', 'economy', 'missions', 'police', 'audio', 'ui'];
     const { page, errors } = await open('?test&fallback=' + others.join(','));
     const s = await page.evaluate(() => { window.__TC3D.step(30); return { st: window.__TC3D.statuses(), w: window.__TC3D.state().world }; });
-    ok('world עובד כשכל השאר בגיבוי', s.st.world === 'ok' && s.w.tiles.reduce((a, b) => a + b, 0) === 64, JSON.stringify(s.w.tiles));
+    ok('world עובד כשכל השאר בגיבוי', s.st.world === 'ok' && s.w.tiles.reduce((a, b) => a + b, 0) === 72 /* 64 אריחי העיר ו-8 של הצפון */, JSON.stringify(s.w.tiles));
     ok('אין שגיאות בקונסול (כל השאר בגיבוי)', errors.length === 0, errors[0] || '');
     await page.close();
   }
