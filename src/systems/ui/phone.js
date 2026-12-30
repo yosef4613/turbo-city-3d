@@ -455,6 +455,7 @@ export function createPhone(U) {
 
   // ===== שיחה =====
   // incoming: מסך "שיחה נכנסת" עם טבעות; אחרי רגע (או Enter) — "בשיחה" עם שעון וכתוביות
+  const RING = 2400; // הצלצול (audio/index.js: pre 2.3)
   // out: יוסף הוא שמתקשר — "מתקשר…", ובלי כפתור מענה
   function startCall(ch, name, out = false) {
     P.call = { ch, name, t0: performance.now(), live: false, lines: [] };
@@ -468,7 +469,7 @@ export function createPhone(U) {
     P.call.el = el; P.call.cap = cap; P.call.tm = tm; P.call.lbl = lbl;
     if (out) okb.style.display = 'none';
     callLayer.replaceChildren(el);
-    P.call.answerT = setTimeout(answer, 1300);
+    P.call.answerT = setTimeout(answer, RING); // או כשהקול מתחיל (ui/index.js: voice-start)
   }
   function callName(ch, name) { if (!P.call) return; P.call.ch = ch; P.call.name = name; const q = (c) => P.call.el.querySelector(c); q('.nm').textContent = name; q('.rl').textContent = ch && ch.id !== 'client' ? ch.role : ''; }
   function answer() {
@@ -478,6 +479,7 @@ export function createPhone(U) {
     P.call.t0 = performance.now();
     P.call.el.classList.add('live');
     P.call.lbl.textContent = 'בשיחה';
+    if (P.call.wait) { const [w, t] = P.call.wait; P.call.wait = null; callLine(w, t); }
   }
   // מי שמדבר עכשיו התחלף באמצע השיחה: השם, התפקיד, התמונה והצבע
   function callWho(ch, name) {
@@ -490,6 +492,7 @@ export function createPhone(U) {
   }
   function callLine(who, text) {
     if (!P.call) return;
+    if (!P.call.live) { P.call.wait = [who, text]; return; } // עוד מצלצל: לא קוראים מה שנאמר לפני שענו (r8-clear)
     P.call.cap.replaceChildren(h('b', { text: who + ': ' }), text);
   }
   function endCall(byUser, closeAfter) {

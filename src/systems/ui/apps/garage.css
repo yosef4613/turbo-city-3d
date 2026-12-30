@@ -251,8 +251,10 @@
 /* שום שם או הסבר לא נחתך: הכול נשבר לשורה שנייה */
 .tcui .phone .gr-row .tx b, .tcui .phone .gr-row .tx small > span, .tcui .phone .gr-row .tx small:not(:has(span)), .tcui .phone .gr-swb span, .tcui .phone .gr-upg .l .t, .tcui .phone .gr-car .nm b, .tcui .phone .gr-car .nm small { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
 /* רכב מתנה מהסיפור — צילום בתוך השלט (ui/index.js, giftTick) */
+/* שלט עם תמונה גבוה: ממוקם מתחת לשורת המשימה, ולא עליה (m04→m05) */
+.tcui .banner:has(.gift) { top: max(44%, 300px); }
 .tcui .banner .gift { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.tcui .banner .gift .gr-shot { width: 400px; aspect-ratio: 352 / 212; border-radius: 16px; border: 2px solid var(--tc-gold); box-shadow: 0 14px 44px rgba(0, 0, 0, 0.55); }
+.tcui .banner .gift .gr-shot { width: 320px; aspect-ratio: 352 / 212; border-radius: 16px; border: 2px solid var(--tc-gold); box-shadow: 0 14px 44px rgba(0, 0, 0, 0.55); }
 
 /* r5-careers: לשונית חישוקים וגג */
 .tcui .phone .gr-swatches.rims.wide { grid-template-columns: repeat(4, 1fr); }

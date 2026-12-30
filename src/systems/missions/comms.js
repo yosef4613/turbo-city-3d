@@ -166,7 +166,7 @@ export function createComms(env) {
       // שורת סיפור שעוד לא הוקלטה: כתובית לזמן קריאה. בשיחת טלפון — גם כרטיס השיחה
       const ms = Math.round(left * 1000);
       env.api('ui').subtitle(shown, line.text, ms);
-      if (kind === 'call') env.api('ui').phoneMessage(shown, line.text, { app: 'call', lineId: line.id, ms, name });
+      if (kind === 'call') env.api('ui').phoneMessage(shown, line.text, { app: 'call', lineId: line.id, ms, name, ring: false });
       if (kind === 'radio') env.api('audio').ticker(name + ': ' + line.text);
     } else {
       const opts = { lineId: line.id, kind, note: line.note || null, hold: env.fast ? 0 : holdAfter(g, line, sec) };

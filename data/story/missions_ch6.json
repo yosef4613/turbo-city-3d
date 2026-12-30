@@ -141,6 +141,7 @@
    "name": "מכונית המירוץ",
    "giver": "shabtai",
    "summary": "גדעון הזמין אותך למירוץ הגדול. אוספים ארבעה חלקים, בונים מכונית במוסך, ולומדים את המסלול עם שוקי.",
+   "brief": {"where": "תחנת הדלק ליד שדה התעופה", "vehicles": ["כל רכב"]},
    "start": {"after": ["m26"], "delay": 30, "time": "morning", "clock": 0.4, "nextDay": true, "bridge": {"kind": "call", "char": "shabtai", "after": 6, "cut": {"at": {"x": 2703, "z": 2669, "heading": 3.27, "label": "שדרות האלונים"}, "time": "morning", "car": true}}},
    "intro": {
     "kind": "call",
