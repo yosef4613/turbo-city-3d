@@ -101,12 +101,15 @@ try {
       }, { k: kind, from: kind === 'pavo' ? yard : road });
       if (SHOTS && r.url) fs.writeFileSync(`${SHOTS}/saf_${kind}.jpg`, Buffer.from(r.url.split(',')[1], 'base64')); delete r.url; ok(`${kind}: צולם, נכנס לאלבום ולרשימת הספארי`, !r.err && r.added === 1 && r.page >= 2 && r.listed >= 1 && r.sil, r.err ? JSON.stringify(r) : `נוספו ${r.added}, ברשימת הספארי ${r.listed}, צללית ${r.sil}, ציון ${r.page}, מ-${r.best.d.toFixed(0)} מ', זום ${r.best.zoom}`);
     }
+    if (has) { // וגם להפך: הצילום של הספארי עצמו (F) נכנס לגלריה ולאלבום
+      const f = await A(async () => { const T = window.__TC3D, S = T.api('safari'), P = T.api('player'), Al = T.api('goals').album(), C = S.play().camera, h = S.herds().list.find((a) => a.kind === 'rhino' && !a.off), nap = () => new Promise((r) => setTimeout(r, 30)); if (P.mode() !== 'drive') { const p = P.position(); P.enter(T.api('vehicles').nearest(p.x, p.z, 400), { instant: true }); T.stepOnly(60); } P.teleport(h.x + 14, h.z, -Math.PI / 2); T.stepOnly(10); T.step(3); const n0 = Al.photos().length, e = P.position(), o = C.shoot({ x: e.x, y: e.y, z: e.z, foot: false, kmh: 0 }, { a: h, d: 14, x: 0.1 }); for (let i = 0; i < 130; i++) { T.step(2); if (i % 10 === 0) await nap(); } const ph = Al.photos()[0]; return { o, n: Al.photos().length - n0, subj: ph && ph.subj.map((q) => q.id), page: Al.page('rhino').g }; });
+      ok('צילום ב-F בספארי נכנס לגלריה ולאלבום, פעם אחת', f.o && f.n === 1 && f.subj.includes('rhino') && f.page >= 1, JSON.stringify(f)); }
     await errs(G, 'ספארי'); await G.page.close();
   }
   if (on('park')) {
     // בפארק הטיילת: בתוך תא של מתקן המצלמה לוקחת את העין של התא, והאלבום של הפארק מופיע
     const G = await open(L, { q: '&goals&rq=low', size: { width: 960, height: 540 } }), A = (f, a) => G.ev(f, a), has = await A(() => !!(window.__TC3D.api('city').funpark && window.__TC3D.api('city').funpark()));
-    ok('אלבום הפארק מופיע רק כשהפארק במשחק', (await A(() => window.__TC3D.api('goals').album().pages().filter((p) => p.album === 'park').length)) === (has ? 10 : 0), has ? 'הפארק כאן' : 'אין פארק בענף הזה');
+    ok('אלבום הפארק מופיע רק כשהפארק במשחק', (await A(() => window.__TC3D.api('goals').album().pages().filter((p) => p.album === 'park').length)) === (has ? (await A(() => { try { return Array.isArray(window.__TC3D.api('city').photoList(0, 0, 0)); } catch { return false; } })) ? 10 : 3 : 0), has ? 'הפארק כאן' : 'אין פארק בענף הזה');
     if (has) for (const id of ['wheel', 'coaster', 'carousel']) {
       const r = await A(async (rid) => {
         const T = window.__TC3D, F = T.api('city').funpark(), P = T.api('player'), C = T.api('ui').camera(), Al = T.api('goals').album(); T.setTime(14); if (P.mode() === 'drive') { P.exit(); T.stepOnly(90); } F.guest(rid); const R = F.ride(rid), at = R.at; P.teleport(at.x, at.z, at.h || 0, F.F); T.stepOnly(10); let i = 0; for (; i < 700 && F.state().mode !== 'riding'; i++) { if (i % 20 === 5) { T.input.tap('action'); } T.stepOnly(5); } if (F.state().mode !== 'riding') return { err: 'לא עלינו', st: F.state() };
