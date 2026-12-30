@@ -230,10 +230,18 @@ function paint(w, dt) {
 }
 // המצב לפי הסיפור, כשאין במה שמחזיקה את הסט (held)
 function state(now) {
-  if (!W || W.held) return; W.wave = 0; if (flag('north_bridge')) bridgeOn(W); if (flag('north_gifts')) giftsIn(W); const lit = flag('village_lit'), open = flag('north_open') || lit; W.wantOpen = open ? 1 : 0; W.hatchWant = 0; W.litWant = new Array(9).fill(lit ? 1 : 0); W.want = lit ? { a: 1, b: 0, c: 1 } : { a: 0, b: 1, c: 1 }; W.logOut = lit;
+  if (!W || W.held) return; W.wave = 0; if (flag('north_bridge')) bridgeOn(W); if (flag('north_gifts')) giftsIn(W); if (flag('north_stoves')) stovesIn(W); const lit = flag('village_lit'), open = flag('north_open') || lit; W.wantOpen = open ? 1 : 0; W.hatchWant = 0; W.litWant = new Array(9).fill(lit ? 1 : 0); W.want = lit ? { a: 1, b: 0, c: 1 } : { a: 0, b: 1, c: 1 }; W.logOut = lit;
   if (now) { W.open = W.wantOpen; Object.assign(W.gate, W.want); W.lit = W.litWant.slice(); if (lit) { for (const id of ['s1', 's3', 's4']) { W.flow[id].f = 1; W.flow[id].v = 1; } W.spin = 1.26; } W.nightK = null; }
 }
 // מה שהעסקים של השחקן נתנו (m41) עומד ברחבה לתמיד
+// האוהל של שמואל ליד הטחנה (אחרי m39): סככת בד בכחול ולבן, שלושה תנורים עם ארובות, עצים וספסל
+function stovesIn(W) {
+  if (W.tent) return; const E = W.E, o = { x: 1308, z: -871, h: 0.5 }, y = groundY(E, o.x, o.z), B = batch(), bx = (c, w, h, d, r, f, u, e = 0, rx = 0, rz = 0) => { const p = loc(o, r, f); B.box(c, w, h, d, p.x, y + u, p.z, -o.h + e, rx, rz); }, cy = (c, d, h, r, f, u) => { const p = loc(o, r, f); B.cyl(c, d, h, d, p.x, y + u, p.z); };
+  for (const r of [-2.7, 2.7]) for (const f of [-1.8, 1.8]) bx('#6b4a2b', 0.12, 2.6, 0.12, r, f, 1.3); for (let i = 0; i < 8; i++) for (const s of [-1, 1]) bx(i % 2 ? '#f2efe6' : '#2f6fa8', 0.74, 0.04, 2.25, -2.59 + i * 0.74, s * 1.05, 2.82, 0, s * 0.27);
+  for (let i = 0; i < 3; i++) { const r = -1.7 + i * 1.7; bx('#2c2f33', 0.8, 0.72, 0.66, r, -0.7, 0.52); bx('#43484e', 0.88, 0.07, 0.74, r, -0.7, 0.92); bx('#ff9a3c', 0.42, 0.24, 0.03, r, -0.36, 0.5); for (const q of [-0.3, 0.3]) bx('#1c1f22', 0.07, 0.18, 0.07, r + q, -0.7, 0.09); cy('#3a3f45', 0.17, 2.9, r, -0.9, 2.3); cy('#23272b', 0.26, 0.07, r, -0.9, 3.76); }
+  for (let i = 0; i < 9; i++) { const p = loc(o, -2.2 + (i % 3) * 0.24, 1.25); B.cyl(i % 2 ? '#8f6537' : '#a87a49', 0.22, 0.8, 0.22, p.x, y + 0.14 + Math.floor(i / 3) * 0.2, p.z, -o.h, Math.PI / 2); } bx('#a87a49', 2.2, 0.07, 0.42, 0.9, 1.1, 0.48); for (const r of [0, 1.8]) bx('#6b4a2b', 0.08, 0.46, 0.38, r, 1.1, 0.23);
+  const m = B.mesh({ r: 0.85, shadow: false }); W.G.add(m); W.own.push(...m.userData.own); W.tent = m; const c = (r, f) => { const p = loc(o, r, f); return [p.x, p.z]; }; W.boxes([c(-2.3, -1.2), c(2.3, -1.2), c(2.3, -0.3), c(-2.3, -0.3)], y, 1.1);
+}
 function giftsIn(W) {
   if (W.gifts) return; const L = ctx.api('missions').flag('ch8_gifts'); W.gifts = []; (Array.isArray(L) ? L : []).slice(0, 3).forEach((q, i) => { const a = 2.35 + i * 0.62, x = VILLAGE.x + Math.sin(a) * 8.6, z = VILLAGE.z - Math.cos(a) * 8.6, g = makeGood(q.kind, 2); g.position.set(x, groundY(W.E, x, z), z); g.rotation.y = Math.PI - a; W.G.add(g); W.gifts.push(g); W.own.push({ dispose: () => g.userData.dispose() }); W.boxes([[x - 0.8, z - 0.8], [x + 0.8, z - 0.8], [x + 0.8, z + 0.8], [x - 0.8, z + 0.8]], groundY(W.E, x, z), 0.8); });
 }

@@ -16,7 +16,7 @@ const argv = process.argv.slice(2), has = (k) => argv.includes('--' + k);
 const opt = (k, d) => { const a = argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const DIST = path.resolve(process.env.TC3D_DIST || opt('dist', path.join(ROOT, 'dist')));
 const OUT = path.resolve(opt('out', '/tmp/tc3d_shots/ch8')); fs.mkdirSync(OUT, { recursive: true });
-const ONLY = opt('only', 'm37,m38,m41').split(','), STEP0 = +opt('step', 0);
+const ONLY = opt('only', 'm37,m38,m39,m40,m41,m42').split(','), STEP0 = +opt('step', 0);
 const res = []; const ok = (n, c, i = '') => { res.push(!!c); console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
 const net = createRoadNet(loadWorld().roads);
 const server = await serve(DIST, 0);
@@ -76,7 +76,7 @@ async function play(s, bad) {
     if (d.mode === 'hold') { await set({ action: true }); await run(20); return true; } await set({});
     if (bad && waterBad < 6) { const L = { 0: 'c', 1: 'b', 2: 'a', 3: 'a', 4: 'c', 5: 'b' }[waterBad]; const P = GATE8[L]; await walk(P, 1); await set({ action: true }); await run(130); await set({}); await run(60); waterBad++; await shot('water_bad' + waterBad); return true; }
     if (bad && d.jam && !logBad) { logBad = 1; await walk(LOG8, 1.2); await tap('action'); await run(60); await shot('log_wet'); return true; }
-    if (!d.at) { await run(40); return true; } if (d.near !== d.want) { await walk(d.at, 0.8); await run(4); return true; } await set({ action: true }); await run(120); await set({}); await run(10); return true;
+    if (!d.at) { await run(40); return true; } if (d.near !== d.want) { await walk(d.at, 0.8); await run(4); return true; } await set({ action: true }); await run(d.want === 'log' ? 260 : 120); await set({}); await run(10); return true;
   }
   if (s.a.step === 'm41.s1' && d.open) { await ev(() => { const b = [...document.querySelectorAll('.opts .btn')]; if (b[0]) b[0].click(); }); await run(30); return true; }
   if (s.a.step === 'm41.s2') {
@@ -88,6 +88,12 @@ async function play(s, bad) {
       await run(50); await tap('action'); await run(40); if (bad && badTry < 7) { badTry++; await shot('load_bad' + badTry); } return true;
     }
   }
+  if (s.a.step === 'm39.s1') {
+    if (d.mode === 'take') { await walk(d.near, 2.2); await tap('action'); await run(30); return true; }
+    if (d.mode === 'board') { if (s.vid) { await run(20); return true; } await walk({ x: d.pad.x - 2.4, z: d.pad.z + 0.6 }, 1.2); await tap('use'); await run(90); if (!(await st()).vid) { console.log('      E לא הכניס למטוס'); await ev((id) => window.__TC3D.api('player').enter(id), d.vid); await run(60); } return true; }
+  }
+  if (s.a.step === 'm39.s2' && d.s) { const f = d.s; await set({ up: f.ground, boost: f.kmh > 97 && f.agl < 30 }); await run(16); return true; }
+  if (s.a.step === 'm39.s3' && d.mode === 'fly' && d.s) { await pilot(bad && d.passN < 3 ? -1 : 3); return true; }
   // השיירה: עולים למשאית בעצמנו (הולכים אליה ו-E), ואז נוהגים את כל הדרך, בלי קיצור. bad — דוהרים על הגשר פעם אחת
   if (/^m41\.s[34]$/.test(s.a.step) && d.vid) {
     if (s.vid && s.vid !== d.vid) { await tap('use'); await run(100); return true; }
@@ -116,6 +122,11 @@ async function steer(P, vmax, n) { // נהיגה במקשים לאורך נקו�
       window.__k.set({ up: p.kmh < v, down: p.kmh > v + 5, right: e > 0.05, left: e < -0.05 }); T.stepOnly(4); const g = window.__st7 && window.__st7.debug(); if (g && g.stop) { stop = true; break; } }
     window.__k.set({}); return { stop }; }, [P, vmax, n]);
 }
+// טיס: מכוונים ב-A ו-D ומטילים ב-F כשהרוח תביא את הארגז לעיגול. n = -1 — מטילים רחוק בכוונה
+async function pilot(n) {
+  return ev((n) => { const T = window.__TC3D; let k = 0; for (let i = 0; i < 700; i++) { const d = window.__st7.debug(); if (d.mode !== 'fly' || !d.s) break; const s = d.s; if (d.aim) { const dx = d.aim.x - s.x, dz = d.aim.z - s.z, f = dx * Math.sin(s.heading) - dz * Math.cos(s.heading); if (f > 25) { const a = Math.atan2(dx, -dz) - s.heading, e = Math.atan2(Math.sin(a), Math.cos(a)); window.__k.set({ right: e > 0.04, left: e < -0.04 }); } else window.__k.set({}); }
+    T.stepOnly(2); const far = (s.x - 1340) * Math.sin(s.heading); if (n < 0 ? (k === 0 && far > -122) || (k === 1 && far > 60) : d.hit != null && d.hit < 6 && k < n) { const l = d.left; window.__k.tap('action'); if (window.__st7.debug().left < l) k++; } } window.__k.set({}); return k; }, n);
+}
 async function drive(s) {
   const t = s.a.target, D = Math.hypot(t.x - s.p.x, t.z - s.p.z);
   if (s.vid && D > 75 && !has('drive')) { // קיצור: 60 מ' לפני היעד, על הכביש
@@ -131,7 +142,7 @@ async function drive(s) {
   await walk(t, Math.max(0.7, (t.radius || 1) * 0.6)); await run(D < Math.max(0.7, (t.radius || 1) * 0.6) ? 40 : 6);
 }
 async function mission(id, i) {
-  await ev(([id, i]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) { P.exit(true); } const c = { m37: [1692, -723], m38: [1441, -964], m41: [1290, 1905] }[id]; const v = T.api('vehicles').spawn('sedan', { x: c[0], z: c[1], heading: 0 }, { driver: 'none' }); P.teleport(c[0] + 3, c[1], 0); T.stepOnly(30); if (v) P.enter(v); T.stepOnly(60); M.start(id, { force: true, cut: true, from: i }); }, [id, i]);
+  await ev(([id, i]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) { P.exit(true); } const c = { m37: [1692, -723], m38: [1441, -964], m39: [2570, 3500], m40: [1512, -951], m41: [1290, 1905], m42: [1512, -951] }[id]; const v = T.api('vehicles').spawn('sedan', { x: c[0], z: c[1], heading: 0 }, { driver: 'none' }); P.teleport(c[0] + 3, c[1], 0); T.stepOnly(30); if (v) P.enter(v); T.stepOnly(60); M.start(id, { force: true, cut: true, from: i }); }, [id, i]);
   await run(10); let last = '', lastP = '', guard = 0, same = 0, badN = 0; const badBy = {}, idleBy = {}, steps = new Set(), loads = [], loaded = new Set(); let ticks = 0;
   while (guard++ < 6000) {
     const s = await st(); if (!s.a) break;
@@ -144,7 +155,7 @@ async function mission(id, i) {
       loaded.add(s.a.step + s.a.phase); const r = await saveLoad(); loads.push([key, r.b, r.bp]); if (r.b !== s.a.step) console.log('   ⚠ טעינה:', JSON.stringify(r)); last = ''; continue;
     }
     const bad = has('bad') && badN < 3 && same < 260;
-    if (has('idle') && s.d && /aim|look|mine|sail/.test(s.d.mode) && (idleBy[s.a.step] = (idleBy[s.a.step] || 0) + 1) < 75) { await set({}); await run(60); continue; }
+    if (has('idle') && s.d && /aim|look|mine|sail|fly|push|plow/.test(s.d.mode) && (idleBy[s.a.step] = (idleBy[s.a.step] || 0) + 1) < 75) { await set({}); await run(60); continue; }
     if (await play(s, bad)) continue;
     await set({});
     if (/^F — החזק/.test(s.a.obj)) { await set({ action: true }); await run(30); continue; }
