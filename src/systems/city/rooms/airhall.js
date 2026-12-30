@@ -123,6 +123,7 @@ export default (pl) => {
     actions: (R) => [
       ...SLOTS.map((s, i) => ({ id: 'see_' + s.id, room: 'hall', at: s.post ? [s.post.x, s.post.z] : [s.x, s.z], r: 2.3, text: () => { const c = air(R).model(s.id); return c ? `לראות מקרוב: ${c.title}` : 'לראות מקרוב'; }, sub: () => { const c = air(R).model(s.id); return c ? `${ils(c.price)} · צבעים, טיסת ניסיון וקנייה` : ''; }, run: (q) => { inspect(q, i); } })),
       ...SLOTS.map((s, i) => ({ id: 'near_' + s.id, room: 'hall', at: [s.x, s.z], r: s.r + 0.2, text: () => { const c = air(R).model(s.id); return c ? `לראות מקרוב: ${c.title}` : 'לראות מקרוב'; }, sub: () => 'צבעים, טיסת ניסיון וקנייה', run: (q) => { inspect(q, i); } })),
+      { id: 'catalog', room: 'hall', at: [5.4, -2.9], r: 2.2, first: true, text: 'לראות את כל המסוקים והמטוסים', sub: 'נתן המוכר · תמונות, צבעים, טיסת ניסיון וקנייה', run: (q) => { air(q).openCatalog(); } },
       { id: 'uri', room: 'school', at: [27.6, -13.6], r: 2.2, first: true, text: 'לדבר עם אורי, המדריך', sub: 'שיעור חינם ומבחן מעשי', run: (q) => { school(q); } },
       { id: 'quiz', room: 'school', at: [31, -14.6], r: 1.3, first: true, text: 'המבחן העיוני', sub: 'ארבע שאלות. צריך שלוש נכונות', run: (q) => quiz(q) },
       { id: 'sim', room: 'school', at: [29.4, -4], r: 1.6, text: 'הסימולטור', sub: 'לשבת ולהרגיש', run: (q) => { q.work(3.2, 'ממריאים… פונים… נוחתים', () => q.toast('נחיתה רכה. בסימולטור זה תמיד נראה קל', 'info')); } },

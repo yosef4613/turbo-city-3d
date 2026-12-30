@@ -15,6 +15,7 @@ export default function create(K) {
   function view() {
     const cfg = A('config'), P = A('plan'); if (!cfg || !P) return [h('div', { class: 'ph-card', text: 'לא זמין כרגע.' })]; const own = A('owned') || [], L = A('licenses') || {}, out = [];
     out.push(sec('הכלים שלי')); if (!own.length) out.push(h('div', { class: 'ph-card' }, h('div', { text: 'עוד אין לך כלי טיס. האולם של טורבו אוויר נמצא בשדה התעופה.' }))); for (const o of own) out.push(craft(o, P, cfg)); out.push(btn('לנווט לטורבו אוויר', shop, 'primary', 'nav'));
+    out.push(btn('כל המסוקים והמטוסים', () => A('openCatalog', { phone: shop }), own.length ? '' : 'primary', 'plane'));
     if (L['LIC-14'] || L['LIC-16']) { // עבודות אוויר: אותו לוח שבהאנגר
       const now = A('jobInfo'); out.push(sec('עבודות אוויר'));
       for (const j of now ? [] : A('jobs') || []) out.push(h('div', { class: 'ph-card' }, h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '8px' } }, h('b', { style: { fontSize: '15px' }, text: j.title }), h('b', { text: fmtMoney(j.pay) })), h('div', { style: { fontSize: '13px', color: 'var(--tc-mut)', margin: '3px 0 8px' }, text: j.sum }),

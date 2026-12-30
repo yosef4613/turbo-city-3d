@@ -8,6 +8,7 @@ import { createCraft } from './craft.js';
 import { createRun, step as runStep, hint, current } from './exam.js';
 import { buildCourse } from './course.js';
 import { createRings } from './rings.js';
+import { openCatalog } from './catalog.js';
 import { openPanel, showCertificate, createBar } from './panel.js';
 import { createJobs } from './jobs.js';
 
@@ -209,6 +210,8 @@ export default function create() {
       onRun() { const r = look(o.id, v); if (!r.ok) { toast(r.reason, 'coin'); return; } P.close(); toast('נצבע. יצא יפה מאוד', 'trophy'); call('audio', 'play', 'airBrake', { volume: 0.5 }); },
       onClose() { board = null; if (vid && C.get(vid)) C.look(vid, o); call('player', 'setControlEnabled', true); } }); board = P;
   }
+  /** כל הכלים במסך הגדול. o.phone — מהטלפון: מסמן את האולם במפה במקום לקנות */
+  const catalog = (o) => !!cfg && openCatalog({ cfg, call, toast, list: api.catalog, buy, stats: statsOf, ready: (id) => C.ready(M.craft(id)), trial: (id, l) => start('trial', id, l), have: (id) => M.list().filter((q) => q.m === id).length }, o);
   const nearCraft = (p) => { if (home && Math.hypot(p.x - home.x, p.z - home.z) < 30) return true; for (const o of M.list()) { const a = placeOf(o); if (Math.hypot(a.x - p.x, a.z - p.z) < 40) return true; } return false; };
   function outside(p) {
     if (menu || board || ses || call('player', 'mode') !== 'foot' || call('city', 'rooms') && call('city', 'rooms').inside() || call('ui', 'isOpen')) { prompt(null); return; }
@@ -229,7 +232,7 @@ export default function create() {
     prepare: () => (C ? C.prepare(cfg.models) : Promise.resolve()), canFly(q) { if (!M || !q) return true; const a = C.air(), s = a && a.state(q); return gateOf({ vid: q, type: s ? s.type : q }); },
     jobs: () => (jobs ? jobs.list() : []), startJob: (id) => (jobs ? jobs.start(id) : { ok: false, reason: 'לא זמין' }), cancelJob: () => !!jobs && jobs.cancel(), jobInfo: () => (jobs ? jobs.info() : null),
     session: () => (ses ? { mode: ses.mode, kind: ses.kind, model: ses.model, phase: ses.phase, vid: ses.vid, i: ses.run ? ses.run.i : 0, steps: ses.course ? ses.course.steps.map((s) => ({ ...s })) : [], t: ses.run ? ses.run.t : ses.pt } : null),
-    start, stop: (why = 'הטיסה הופסקה') => { stop(why); return true; }, modelPanel, openPanel: (o) => openPanel(o), toast,
+    start, stop: (why = 'הטיסה הופסקה') => { stop(why); return true; }, modelPanel, openCatalog: catalog, openPanel: (o) => openPanel(o), toast,
     info: () => ({ app: !!M && (M.count() > 0 || M.has('LIC-14') || M.has('LIC-16') || !!(call('city', 'rooms') && (call('city', 'rooms').mem('airhall') || {}).visits)), owned: M ? M.count() : 0, live: live.size, moving: moving.length, menu: menu ? menu.opts.map((o) => o.label) : null, panel: board ? board.state() : null, prompt: hintKey, home, level: homeLevel(), rings: rings ? rings.count() : 0 }),
     grant: (l) => { const r = M.grant(l, { stars: 3 }); if (r) granted(l); return r; },
   };

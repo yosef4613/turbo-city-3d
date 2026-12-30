@@ -1,54 +1,42 @@
-// חנות הסירות במסך הקנייה הגדול (docs/v2/shop_screen.md): קודם כל הדגמים בתמונות, ואז הצבע של הדגם שבחרו — ולידו לנסות בים או לראות
-// את הסירה עצמה במזח (אפליקציית "המעגן שלי", עם המצלמה סביבה). הכללים, המחירים והכסף — index.js / state.js.
-//   open(modelId?) — המסך הראשון, או ישר הצבעים של דגם
+// חנות הסירות במסך הגדול של הרכבים (ui/shop/carhall.js — אותו מסך של סוכנות הרכב): כל הדגמים בצילום של הסירה עצמה, סינון לפי
+// סוג, הצבעים של כל דגם, ולידם לנסות בים או לראות את הסירה במזח (אפליקציית "המעגן שלי", עם המצלמה סביבה).
+// הכללים, המחירים והכסף — index.js / state.js.
+//   open(modelId?) — כל הדגמים, או כולם כשהדגם הזה מסומן · warm() — כשעולים על המזח: מכין את הצילום ברקע
 import { MODELS, MOD, TYPES, STRIPES, HULLS, EXTRA_NAMES, statsOf, colorName } from './catalog.js';
 
 const names = { ...EXTRA_NAMES, ...Object.fromEntries([...STRIPES, ...HULLS]) };
 const colorsOf = (lv) => `${names[lv[0]] || colorName(lv[0])} עם פס ${names[lv[1]] || colorName(lv[1])}`;
-const art = (m, lv) => ({ kind: 'boat', t: m.type === 'motor' && m.id === 'R-380' ? 'rubber' : m.type, c: lv[0], c2: lv[1], L: m.len });
+const ONE = { fishing: 'סירת דיג', jet: 'אופנוע ים', motor: 'סירת מנוע', sail: 'מפרשית', yacht: 'יאכטה' };
+const CATS = TYPES.map(([id, name]) => [id, name, ONE[id]]);
+const FAST = Math.max(...MODELS.map((m) => statsOf(m).kmh)), LONG = Math.max(...MODELS.map((m) => m.len)), MANY = Math.max(...MODELS.map((m) => m.seats));
 
-/** H: { call, toast, fmt, can(id), buy(id, liv), tryBoat(id, lv), owned() → [{model}], look(id), mine() } */
+/** H: { call, toast, can(id), buy(id, liv), tryBoat(id, lv), owned() → [{model}], look(id), mine() } */
 export function createBoatShop(ctx, H) {
-  let menu = null, n = 0;
-  function ask(title, opts) {
-    menu = { id: 'boats:shop:' + ++n, opts };
-    H.call('ui', 'choice', menu.id, title, opts.map((o, i) => ({ id: i, label: o.item.name, item: o.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: true });
-    return true;
-  }
-  ctx.on('ui:choice', (e) => {
-    if (!menu || !e || e.id !== menu.id) return;
-    const o = menu.opts[e.choice]; menu = null;
-    if (o) o.run();
-  });
-  const specs = (m) => { const s = statsOf(m, { fishing: m.fish0 }); return `${s.kmh} קמ״ש · ${m.len} מ׳ · ${m.seats} מקומות`; };
   // אין מקום פנוי במעגן — אומרים את זה כבר על הכרטיס (שחסר כסף — המסך אומר לבד)
-  const full = (m) => { const r = H.can(m.id); return r && !r.ok && (H.call('economy', 'money') || 0) >= m.price ? r.reason : ''; };
-
-  function all() {
-    const mine = H.owned(), opts = [];
-    for (const [t, group] of TYPES) for (const m of MODELS) if (m.type === t) {
-      const k = mine.filter((b) => b.model === m.id).length;
-      opts.push({ item: { name: m.name, price: m.price, group, count: k, say: m.he + '. ' + m.engine, note: full(m) || specs(m), art: art(m, m.liv[0]), verb: 'לבחור צבע' }, run: () => one(m.id) });
-    }
-    if (mine.length) opts.push({ item: { name: 'לסירות שלי', group: 'המעגן שלך', say: 'דלק, שדרוגים, צבע ומכירה', art: art(MOD[mine[0].model], mine[0].lv) }, run: H.mine });
-    return ask('חנות הסירות', opts);
+  const full = (m) => { const r = H.can(m.id); return r && !r.ok && (H.call('economy', 'money') || 0) >= m.price ? r.reason : null; };
+  function items() {
+    const mine = H.owned();
+    return MODELS.map((m) => {
+      const s = statsOf(m, { fishing: m.fish0 });
+      return {
+        id: m.id, type: m.vtype, name: m.name, desc: m.he + '. ' + m.engine, price: m.price, cat: m.type, reason: full(m), lockWord: 'אין מקום במעגן', have: mine.filter((b) => b.model === m.id).length,
+        looks: m.liv.map((lv) => ({ name: colorsOf(lv), color: lv[0], c2: lv[1], lv, custom: { stripe: lv[1], up: { fishing: m.fish0 || 0 } } })), color: m.liv[0][0], custom: { stripe: m.liv[0][1], up: { fishing: m.fish0 || 0 } },
+        rows: [{ name: 'מהירות', v: (s.kmh / FAST) * 100, text: s.kmh + ' קמ״ש' }, { name: 'אורך', v: (m.len / LONG) * 100, text: m.len + ' מ׳' }, { name: 'מקומות', v: (m.seats / MANY) * 100, text: String(m.seats) }],
+      };
+    });
   }
-  function one(id) {
-    const m = MOD[id];
-    if (!m) return all();
-    const no = full(m), opts = m.liv.map((lv, i) => ({
-      item: { name: colorsOf(lv), price: m.price, group: 'באיזה צבע?', say: m.he + '. ' + m.engine, note: no || specs(m), art: art(m, lv) },
-      run: () => {
-        const r = H.buy(id, i);
-        if (r.ok) { H.toast(`קנית את "${m.name}". היא מגיעה עכשיו מהים למקום ${r.berth}`, 'ok', 4500); return; }
-        one(id); H.toast(r.reason || 'אי אפשר עכשיו', 'warn'); // מוצג גם בשורה שבתחתית המסך
-      },
-    }));
-    const act = (name, say, run, lv = m.liv[0]) => opts.push({ item: { name, group: 'לפני שקונים', say, art: art(m, lv) }, run });
-    act('לנסות אותה בים', 'שתי דקות וחצי בים, בחינם', () => { const r = H.tryBoat(id, m.liv[0]); if (!r.ok) H.toast(r.reason, 'warn'); });
-    act('לראות אותה במזח', 'הסירה עצמה, מכל הצדדים ובכל צבע', () => H.look(id), m.liv[1] || m.liv[0]);
-    opts.push({ item: { name: 'לחזור לכל הסירות', group: 'לפני שקונים', say: `${MODELS.length} דגמים`, art: art(MOD['S-720'], MOD['S-720'].liv[0]) }, run: all });
-    return ask(m.name, opts);
+  function open(id) {
+    const first = MOD[id];
+    return H.call('ui', 'carHall', {
+      place: 'המרינה', title: 'חנות הסירות', noun: 'סירה', nounF: true, wait: 'מביאים את הסירה…', cats: CATS, items, pick: first ? id : null,
+      buy: (v, l) => { const r = H.buy(v.id, l ? MOD[v.id].liv.indexOf(l.lv) : 0); if (r.ok) H.toast(`קנית את "${v.name}". היא מגיעה עכשיו מהים למקום ${r.berth}`, 'ok', 4500); return r; },
+      onBuy: () => true,
+      more: [
+        { key: 'KeyT', cap: 'T', label: 'לנסות בים, חינם', run: (v, l) => { const r = H.tryBoat(v.id, l ? l.lv : null); return r.ok ? true : r; } },
+        { key: 'KeyV', cap: 'V', label: 'לראות במזח', after: (v) => H.look(v.id), run: () => true },
+        { key: 'KeyM', cap: 'M', label: 'הסירות שלי', on: () => H.owned().length > 0, after: () => H.mine(), run: () => true },
+      ],
+    }) === true;
   }
-  return { open: (id) => (id ? one(id) : all()), isOpen: () => !!menu };
+  return { open, warm: () => H.call('ui', 'carHallWarm') };
 }

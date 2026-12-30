@@ -18,7 +18,7 @@ export const API_CONTRACT = {
   boats: ['models', 'model', 'berths', 'show', 'owned', 'boat', 'boatOf', 'vehicleOf', 'buy', 'sell', 'rename', 'refuel', 'fuel', 'order', 'job', 'tryBoat', 'endTry', 'trying', 'gear', 'spawn', 'guest', 'release', 'calm', 'dock', 'info', 'openShop', 'openBerth', 'pier', 'preview', 'takeView', 'atPier', 'catalog', 'can', 'canOrder', 'statsOf', 'upMax', 'upPrice'],
   moored: ['take', 'boat', 'list', 'taken'],
   home: ['poi', 'pois', 'info', 'inside', 'enter', 'exit', 'sleep', 'saveHere', 'nearDoor', 'stats', 'walkTo'],
-  air: ['catalog', 'model', 'owned', 'buy', 'sell', 'look', 'bring', 'licenses', 'canFly', 'session', 'start', 'stop', 'info'],
+  air: ['catalog', 'model', 'owned', 'buy', 'sell', 'look', 'bring', 'licenses', 'canFly', 'session', 'start', 'stop', 'openCatalog', 'info'],
   fishing: ['spots', 'nearest', 'addSpot', 'start', 'stop', 'state', 'creel', 'sell', 'log', 'licence', 'grantLicence', 'land', 'lost', 'engine', 'load', 'hold', 'keys'],
   ui: ['toast', 'subtitle', 'showObjective', 'hideObjective', 'setMarker', 'removeMarker', 'markers', 'setGps', 'phoneMessage', 'openPhone', 'closePhone', 'openMap', 'closeMap', 'isOpen', 'choice', 'closeChoice', 'fade'],
 };

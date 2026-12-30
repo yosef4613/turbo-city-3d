@@ -315,7 +315,7 @@ export default function create() {
   let nextView = null; // מה האפליקציה תציג כשתיפתח
   const phone = (view, id) => { nextView = { view, arg: id || null }; call('ui', 'openPhone', 'boats'); return true; };
   // על המזח קונים במסך הקנייה הגדול (shop.js); הסירות שלך, הסתכלות על סירה אמיתית ומרחוק — באפליקציה
-  const open = (view, id) => ((view === 'shop' || view === 'model') && shopUi && atPier() && mode() === 'foot' ? shopUi.open(view === 'model' ? id : null) : phone(view, id));
+  const open = (view, id) => ((view === 'shop' || view === 'model') && shopUi && atPier() && mode() === 'foot' ? shopUi.open(view === 'model' ? id : null) || phone(view, id) : phone(view, id));
   const atPier = () => P0.x > B.PIER.x0 - 12 && P0.x < B.PIER.x1 + 14 && Math.abs(P0.z - 1050) < 22;
 
   // ---------- תצוגה לפני קנייה: המצלמה סביב הסירה האמיתית במזח, והצבע שבוחרים מופיע עליה מיד ----------
