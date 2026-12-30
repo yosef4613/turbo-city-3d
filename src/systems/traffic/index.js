@@ -16,6 +16,7 @@ import { createHeads } from './heads.js';
 import { createFire } from './fire.js';
 import { createFarCars } from './farcars.js';
 import { takePrebuilt } from '../../core/prebuild.js';
+import { takeEarly } from '../../core/early.js';
 import { sliced, breathe } from '../../shared/slice.js';
 
 const DEF_CFG = {
@@ -1235,7 +1236,8 @@ export default function create() {
       const world = W.data();
       // הגרף: הכבישים מ-world (או הרשת של city כשאין world)
       const roads = world && world.roads && world.roads.edges && world.roads.edges.length ? world : { roads: ctx.api('city').roadGraph() };
-      net = await sliced(buildNetSteps(roads, { district: (x, z) => { const d = W.district(x, z); return d ? d.id : null; } }));
+      net = roads === world ? await takeEarly('traffic.net') : null; // התחיל כבר בזמן שהעולם והעיר חיכו ל-Worker (core/early.js)
+      if (!net) net = await sliced(buildNetSteps(roads, { district: (x, z) => { const d = W.district(x, z); return d ? d.id : null; } }));
       await breathe(); // בין השלבים הכבדים — הדפדפן מצייר את מסך הטעינה
       markBlocked(net, ctx.api('city'));
       markHarborGate(net, roads.roads);

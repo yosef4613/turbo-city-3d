@@ -108,6 +108,7 @@ const damp = (a, b, lambda, dt) => a + (b - a) * (1 - Math.exp(-lambda * dt));
 const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export function interiorCamMode(ctx) {
+  if (ctx && ctx.engine && ctx.engine.phoneCam) return 'first'; // מצלמת הטלפון (ui/camera.js): רואים דרך המסך שביד
   const v = ctx && ctx.settings ? ctx.settings.get('interiorCam') : null;
   return v === 'first' ? 'first' : 'behind';
 }

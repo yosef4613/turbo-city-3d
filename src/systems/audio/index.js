@@ -50,6 +50,7 @@ const HOST_NAME = { mordechai: 'מרדכי', shmuel: 'שמואל' };
 const LIVE_BY = 'בשידור חי מקול חי מיוזיק';
 const FB_COMPOSERS = [{ id: 'kol_turbo', name: 'קול טורבו' }, { id: 'classic', name: 'קלאסי' }, { id: 'simcha', name: 'שמחה' }];
 
+const SOFT = /^(bicycle|horse)$/; // בלי דלתות, מנוע ורדיו
 export default function create() {
   let ctx = null, A = null, radio = null, voices = null, host = null, cars = null, amb = null, demo = null, shows = null, planes = null, flash = null;
   let health = null, renderer = null;                               // בריאות השמע (health.js) והרינדור מראש (lib/render.js)
@@ -294,8 +295,8 @@ export default function create() {
     on('vehicle:landed', (e) => { const v = V().get(e.vid); const p = { v: Math.min(1.4, 0.35 + (+e.airtime || 0) * 0.6) }; if (envBox.env && e.vid === envBox.env.playerVid) ui('land', p, 4); else if (v) sfxAt('land', p, v.x, v.z); });
     on('vehicle:destroyed', (e) => { const v = V().get(e.vid); if (v) sfxAt('boom', { v: 1 }, v.x, v.z, { ref: 30, max: 500, prio: 5, echo: 0.3 }); });
     on('vehicle:in-water', (e) => { const v = V().get(e.vid); if (v) sfxAt('splashBig', { v: 1 }, v.x, v.z, { prio: 4 }); });
-    on('player:enter-vehicle', (e) => { if (e && e.type === 'bicycle') return; ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.8 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.55 }); setDriving(true); });
-    on('player:exit-vehicle', (e) => { const v = e && V().get(e.vid); if (v && v.type === 'bicycle') { setDriving(false); return; } ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.7 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.5 }); setDriving(false); });
+    on('player:enter-vehicle', (e) => { if (e && SOFT.test(e.type)) return; ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.8 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.55 }); setDriving(true); });
+    on('player:exit-vehicle', (e) => { const v = e && V().get(e.vid); if (v && SOFT.test(v.type)) { setDriving(false); return; } ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.7 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.5 }); setDriving(false); });
     on('money:changed', (e) => { if (e.reason === 'load' || !e.delta) return; ui(e.delta > 0 ? 'coin' : 'spend', { v: 0.8 }, 4); });
     on('mission:started', (e) => { ui('missionStart', { v: 0.8 }, 5); if (voices && e.id) voices.prefetch(String(e.id) + '.'); });
     on('mission:step', (e) => { if (e.index > 0) ui('ding', { v: 0.5 }, 4); });
@@ -384,7 +385,7 @@ export default function create() {
   const listening = () => head || inCar();
   // (r6-bikes) על אופניים: בלי רדיו ובלי דלתות
   function onBike() {
-    try { const vid = P().vehicle ? P().vehicle() : null, v = vid ? V().get(vid) : null; return !!v && v.type === 'bicycle'; } catch (e) { return false; }
+    try { const vid = P().vehicle ? P().vehicle() : null, v = vid ? V().get(vid) : null; return !!v && SOFT.test(v.type); } catch (e) { return false; }
   }
   /* תחנת יוטיוב: נשמעת ברכב במצב משחק (כמו כל תחנה). נבדק גם בלי הקשר שמע — יוטיוב לא צריך אותו. השידור החי — אותו דבר (וגם בקטע מצולם, כמו המלחין) */
   function choirEnv() {

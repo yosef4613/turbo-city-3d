@@ -44,7 +44,7 @@ export function createShelf({ ctx, call, cfg, cups, dayText }) {
     const L = won(); if (!L.length) { call('ui', 'toast', 'המדף מחכה. הגביע הראשון — בטלפון, ב"הישגים"', { kind: 'info', icon: 'medal', ms: 4200 }); return; }
     // יוסף צעד אחורה, כדי שהמצלמה תעמוד בינו לבין המדף
     const w = call('home', 'walker'), q = at(Math.max(-0.5, Math.min(0.5, u)), 0, 1.15); if (w && w.free(q.x, q.z, spot.f)) call('home', 'walkTo', q.x, q.z, Math.atan2(-spot.nx, spot.nz), spot.f);
-    prompt(null); call('audio', 'play', 'pickup', { volume: 0.5 });
+    prompt(null); call('audio', 'play', 'place', { volume: 0.5 });
     pick(L.slice().sort((a, b) => Math.abs(a.x - u) + Math.abs(a.r - 2) * 0.12 - Math.abs(b.x - u) - Math.abs(b.r - 2) * 0.12)[0]);
   }
   return {

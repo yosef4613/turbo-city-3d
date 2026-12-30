@@ -5,6 +5,7 @@
 
 import { palmDist, palmProfile, PALM_FAR } from './palm.js'; // אי הדקל (r4-island)
 import { siteHeight } from './homesite.js'; // המגרש של בית השכן
+import { northHeight, setNorthBase, inNorthLand, inLake, lakeEdge, LAKE } from './north.js'; // הצפון (r8-north): רכס, אגם ודרכים מעבר לקצה הצפוני
 import { HILL_ROAD, HILL_SIDE, HILL_STEP } from './hillroad.js'; // דרך הגבעה (r5): הציר והגובה המתוכנן, ושני רחובות שיוצאים ממנה
 
 export const WORLD_SEED = 7310;
@@ -379,9 +380,11 @@ export function inRiver(x, z) {
   return riverInto(x, z, _ri).edge < 0;
 }
 // מים: ים או נהר
-export function isWater(x, z) { return inSea(x, z) || inRiver(x, z); }
+export function isWater(x, z) { return inNorthLand(x, z) ? inLake(x, z) : inSea(x, z) || inRiver(x, z); }
+/** גובה פני המים בנקודה: אגם הצפון, ובכל מקום אחר — הים */
+export function waterLevelAt(x, z) { return z < 0 && inLake(x, z) ? LAKE.y : SEA_LEVEL; }
 // בטוח שאין מים (isWater) ברדיוס r (עד 250 מ') סביב הנקודה: לא בים, וקו החוף והנהר רחוקים יותר. false — אולי יש
-export function farFromWater(x, z, r) { return !seaPoly(x, z) && coastDist(x, z) > r && riverInto(x, z, _ri).d > r + RIVER_HW; }
+export function farFromWater(x, z, r) { return inNorthLand(x, z) ? lakeEdge(x, z) > r :  !seaPoly(x, z) && coastDist(x, z) > r && riverInto(x, z, _ri).d > r + RIVER_HW; }
 // מרחק חתום מקו החוף: חיובי ביבשה, שלילי בים (בלי הנהר)
 export function coastSigned(x, z) { const d = coastDist(x, z); return inSea(x, z) ? -d : d; }
 
@@ -534,6 +537,14 @@ export function heightAt(x, z) {
 }
 // הגובה בלי אי הדקל — לאריחי השטח בלבד (world/terrain_gen.js): הקרקע של האי מצוירת ברשת מדויקת משלה (city/island/ground.js),
 // והאריחים (עד 50 מ' לתא במרחק) ממשיכים לצייר מתחתיה את קרקעית הים. בלי מטמון (נקרא בבניית אריחים, כל נקודה פעם אחת)
+// השטח הטבעי ביבשה רחוק מהחוף, מהנהר ומהאזורים השטוחים (fbm וגבעות) — אותו חישוב כמו ב-heightCalc, ולכן בלי תפר ב-z = 0
+function landAt(x, z) {
+  let land = 7 + 4 * fbm(x / 900, z / 900, 3);
+  const nb = noiseB(x / 220, z / 220);
+  for (let i = 0; i < NH; i++) { const o = i * 4, dx = x - HT[o], dz = z - HT[o + 1], r = HT[o + 3], d2 = (dx * dx + dz * dz) / (r * r); if (d2 < 9) land += HT[o + 2] * Math.exp(-d2) * (1 + 0.12 * nb); }
+  return land;
+}
+setNorthBase(landAt, noise2);
 const _gv = HC; // תא נפרד בסוף טבלת הערכים
 // רציף המכולות (r5-port): הקיר אנכי (city/portquay.js), והרשת של השטח דלילה (4–25 מ' לתא) — בלי זה מדרון חול יוצא מהקיר אל המים.
 // לכן מתחת לבטון ובקרקעית שלידו השטח המצויר יורד עמוק; הפיזיקה (heightAt) לא משתנה: עומדים על הבטון ב-2.6
@@ -544,6 +555,7 @@ export function seabedAt(x, z) {
 // הגובה — נכתב ישר לתא k במטמון (סבב 6, הקצאות: heightCalc גדולה מדי ל-inline, ומספר שמוחזר ממנה "נארז")
 function heightCalc(k) {
   const x = _q[0], z = _q[1];
+  if (z < -2 && inNorthLand(x, z)) { _hv[k] = northHeight(x, z, landAt(x, z)); return; } // הצפון (north.js)
   // דרך הגבעה: קודם היעד והמשקל של כל רצועה. על הדרך עצמה (משקל 1) אין צורך לחשב את הגבעה שמתחתיה
   let on = -1, hr = false;
   if (hrN > 0 && x > HR_X0 && x < HR_X1 && z > HR_Z0 && z < HR_Z1) for (let i = 0; i < hrN; i++) {

@@ -68,6 +68,8 @@ function torqueInto(tk) {
   else _K.tq = x < 0.12 ? 0.6 : x < 0.62 ? 0.6 + 0.4 * Math.sin(((x - 0.12) / 0.5) * Math.PI / 2) : x < 0.8 ? 1 : 1 - 0.2 * Math.pow((x - 0.8) / 0.2, 1.5);
 }
 
+// משטח רך, ומי נוסע עליו טוב: חישוקי שטח (ג'יפ, טנדר, טרקטורון…) ורכבי 4×4
+const LOOSE = { dirt: 1, grass: 1, sand: 1, rock: 1 }, OFFROAD = { suv: 1, offroader: 1, midsuv: 1, luxsuv: 1, policesuv: 1 };
 export function derive(info, upg = {}) {
   const m = info.mass;
   const boat = info.kind === 'boat';
@@ -80,7 +82,7 @@ export function derive(info, upg = {}) {
   const Crr = boat ? 0 : 0.012;
   const eta = 0.9;
   // (r6-bikes) אופניים: הכוח מהדוושות (stepFull) — התנגדות אוויר אמיתית, כדי שבירידה יתגלגלו מהר יותר
-  const pedal = !boat && info.id === 'bicycle';
+  const horse = info.id === 'horse', pedal = !boat && (info.id === 'bicycle' || horse); // סוס (r8-herd): כמו אופניים, חזק יותר, וקופץ
   const CdA = pedal ? 0.6 : Math.max(0.2, (P * eta - Crr * m * G * vmax) / (0.5 * RHO * vmax ** 3));
   const ev = !!info.ev;
   const ckind = ev ? 'ev' : big || info.id === 'pickup' || info.id === 'jeep' ? 'diesel' : 'petrol';
@@ -112,15 +114,15 @@ export function derive(info, upg = {}) {
     m, P, vmax, Crr, CdA, eta, Tpeak, tc, tk: TK[ckind], redline, idle, ratios, N, r, wf, susp, comp0,
     kW: [((m * G * wf) / 2) / Math.max(0.01, comp0), ((m * G * (1 - wf)) / 2) / Math.max(0.01, comp0)],
     comY, comZ, I, invI: I.map((x) => 1 / x),
-    mu: info.mu * (1 + 0.055 * grp),
+    mu: info.mu * (1 + 0.055 * grp), offroad: !!OFFROAD[info.id] || (info.ds && info.ds.rim === 'offroad'),
     brake: m * G * 1.2 * (1 + 0.07 * brk),
     nitroP: info.form === 'tractor' ? 0 : P * (0.55 + 0.12 * nit), nitroCap: 1 + 0.33 * nit,
     // סבב 4 — תחושת הנהיגה (ראו tests/vehicles/handling.mjs):
     // engBrake — האטה בלי גז (בלימת מנוע, מ"ש²; חשמלית — השבה) · brkAssist/hbAssist — בלימת ארקייד מעבר לצמיגים (חלק מ-g)
     // hbFront — בלם היד בולם גם מלפנים (ABS, חלק מהאחיזה), hbMu — חיכוך ההחלקה של גלגל נעול
     // steer* — ההיגוי של השחקן: הגה מלא = הפנייה החדה ביותר שהאחיזה מחזיקה (wbG/v² + slack), זמן עד הגה מלא (איטי → מהיר)
-    engBrake: boat ? 0 : pedal ? 0.25 : big ? 1.25 : ev ? 2.3 : sporty ? 1.9 : 1.75,
-    pedal,
+    engBrake: boat ? 0 : horse ? 4.6 : pedal ? 0.25 : big ? 1.25 : ev ? 2.3 : sporty ? 1.9 : 1.75,
+    pedal, horse,
     brkAssist: big ? 0.02 : sporty ? 0.15 : 0.12, hbAssist: 0,
     hbFront: big ? 0.75 : 0.8, hbMu: 0.9,
     // cornerK (r7, הבעלים: "נשאר מידי ישר ולא פונה") — אחיזה צידית מוגברת לשחקן במקלדת, מחוץ לדריפט: צומת בעיר ב-40–50 קמ"ש
@@ -160,6 +162,7 @@ function stepCrank(v, ctl, fwdV, dt) {
   v.footDown = clamp(v.footDown + (down ? 3.5 : -5) * dt, 0, 1);
 }
 
+export const HORSE_JUMP = 5.8; // מ"ש למעלה: ~1.6 מ' בשיא
 const TURN_V0 = 9.5; // מ"ש — עד המהירות הזאת מאיצים גם בתוך פנייה (יציאה מחניה, פרסה)
 // ---------- הקמה ----------
 export function initDyn(v, pose, ground) {
@@ -371,7 +374,7 @@ export function stepFull(v, dt, E) {
   const g0 = E.ground.info(v.p.x, v.p.z, v.p.y - s.comY, v._gi || (v._gi = {}));
   v.gnd = g0;
   _K.nx = g0.nx; _K.ny = g0.ny; _K.nz = g0.nz;
-  _K.mu0 = s.mu * g0.mu;
+  _K.mu0 = s.mu * (s.offroad && g0.bridge == null && LOOSE[g0.surf] ? g0.mu * 1.2 : g0.mu); // רכב שטח: אחיזה כמעט מלאה על עפר, דשא וחול (r8-north)
   // מנוע: כוח ההנעה הכולל לגלגלים המונעים
   const fwdV = v.speed;
   gearbox(v, dt);
@@ -391,7 +394,12 @@ export function stepFull(v, dt, E) {
     if (v.gear < 0) Fdrive = -Math.min(Fdrive, s.m * 3.2) * clamp((s.revMax - Math.max(0, -fwdV)) / 2, 0, 1);
   }
   // (r6-bikes) דוושות: 22 קמ"ש, ועם Shift (עומדים על הדוושות) 31 קמ"ש — בלי ניטרו
-  if (s.pedal) {
+  if (s.horse) { // טרוט 17 קמ"ש, דהירה (Shift) עד 41; רווח — קפיצה מעל גדר נמוכה (HORSE_JUMP)
+    const vt = ctl.boost ? 11.4 : 4.7; v.jumpT = Math.max(0, (v.jumpT || 0) - dt);
+    Fdrive = v.driver === 'player' && v.dir > 0 && !v.waterKill ? ctl.thr * s.m * (ctl.boost ? 3.4 : 2.4) * clamp((vt - fwdV) / 0.8, 0, 1) : 0;
+    if (ctl.hb && v.driver === 'player' && v.onGround && fwdV > 2 && v.jumpT <= 0) { v.jumpT = 1.1; v.vel.y = Math.max(v.vel.y, 0) + HORSE_JUMP; E.emit('horse:jump', { vid: v.id }); }
+    ctl.hb = 0; v.crank += dt * (Math.abs(fwdV) < 0.15 ? 0 : 2.4 + Math.abs(fwdV) * 1.25) * sgn(fwdV); v.footDown = 0; v.pedaling = ctl.thr > 0.1;
+  } else if (s.pedal) {
     if (v.driver === 'player' && v.dir > 0 && !v.waterKill && !v.destroyed) {
       const vt = ctl.boost ? 8.9 : 6.4, Pw = ctl.boost ? 700 : 370;
       Fdrive = ctl.thr * Math.min(240, Pw / Math.max(1, fwdV)) * clamp((vt - fwdV) / 0.6, 0, 1);
@@ -402,7 +410,7 @@ export function stepFull(v, dt, E) {
   const nitroOn = !s.pedal && ctl.boost && s.nitroP > 0 && v.nitro > 0.01 && v.dir > 0 && !v.destroyed && !v.waterKill && (ctl.thr > 0.2 || true);
   // ניטרו: דחיפה ישירה בגוף (לא דרך הצמיגים — בלי סחרור וענן עשן)
   let Fnitro = 0;
-  if (s.pedal && fwdV > 11) Fnitro = -60 * (fwdV - 11); // ירידה תלולה: לא מעבר ל-~45 קמ"ש
+  if (s.pedal && !s.horse && fwdV > 11) Fnitro = -60 * (fwdV - 11); // ירידה תלולה: לא מעבר ל-~45 קמ"ש
   if (nitroOn) { Fnitro = s.nitroP / Math.max(8, Math.abs(fwdV)); v.nitro = Math.max(0, v.nitro - dt * 0.26); }
   else v.nitro = Math.min(s.nitroCap, v.nitro + dt * (0.035 + (Math.abs(v.beta) > 0.2 && Math.abs(fwdV) > 10 ? 0.12 : 0)));
   if (nitroOn !== v.nitroOn) { v.nitroOn = nitroOn; E.emit('vehicle:nitro', { vid: v.id, on: nitroOn }); }
@@ -676,7 +684,7 @@ function subStep(v, E, ctl, bp) {
     // דו־גלגלי: הגוף נשאר בכיוון התנועה (אופנוע לא מחליק הצידה) — כמו בלם היד בלי הגה, תמיד
     if (s.bike && avf > 3) { const g = -s.I[1] * (2 * yawW * Math.min(1, ab * 4) + 9 * beta); Tx += ux * g; Ty += uy * g; Tz += uz * g; }
     // ...ועומד זקוף: הנטייה בפנייה היא של הציור (index.js · _lean). הגוף הפיזי צר, ובלי זה הוא מתהפך החוצה באחיזה חזקה
-    if (s.bike && !s.pedal) {
+    if (s.bike && (!s.pedal || s.horse)) {
       const e = (uy * nz - uz * ny) * fx + (uz * nx - ux * nz) * fy + (ux * ny - uy * nx) * fz, r = Wx * fx + Wy * fy + Wz * fz;
       const g = (e * 90 - r * 12) * s.I[2]; Tx += fx * g; Ty += fy * g; Tz += fz * g;
     }

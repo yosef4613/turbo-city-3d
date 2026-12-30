@@ -38,10 +38,10 @@ export function whatText(b) {
   let lead = '';
   if (b.kind === 'race') {
     const r = (b.steps || []).find((s) => s.type === 'race');
-    lead = r && r.drift ? `דריפט — לצבור ${r.drift.toLocaleString('he-IL')} נקודות בהחלקות בתוך האזור.` : r && r.solo ? 'סיבוב לבד — לעבור בכל הנקודות עד הסוף.' : r && r.laps > 1 ? `מירוץ של ${r.laps} הקפות — להגיע ראשון לקו הסיום.` : 'מירוץ — להגיע ראשון לקו הסיום.';
+    lead = r && r.clock ? 'הקפה אחת לבד, נגד השעון. עוברים בכל השערים וחוזרים לקו הזינוק.' : r && r.drift ? `דריפט — לצבור ${r.drift.toLocaleString('he-IL')} נקודות בהחלקות בתוך האזור.` : r && r.solo ? 'סיבוב לבד — לעבור בכל הנקודות עד הסוף.' : r && r.laps > 1 ? `מירוץ של ${r.laps} הקפות — להגיע ראשון לקו הסיום.` : 'מירוץ — להגיע ראשון לקו הסיום.';
   } else if (b.kind === 'photo') lead = 'מרדכי צריך תמונה: נוסעים למקום ומצלמים (F).';
   else if (b.kind === 'job') lead = JOB_WHAT[b.job] || '';
-  if (lead && obj && !lead.includes(obj)) return lead + ' ' + obj;
+  if (lead && obj && !(first && first.clock) && !lead.includes(obj)) return lead + ' ' + obj;
   return lead || obj || 'עקוב אחרי המטרה שלמעלה וה-GPS.';
 }
 
@@ -56,7 +56,7 @@ export function timeText(b) {
   const st = b.steps || [];
   if (b.timeSec > 0) return mmss(b.timeSec) + ' דקות — הזמן רץ';
   const race = st.find((s) => s.type === 'race');
-  if (race) return race.mustWin ? 'מירוץ — צריך לנצח' : 'מירוץ — כמה שיותר מהר';
+  if (race) return race.clock ? 'זהב — עד 1:45 · כסף — עד 2:10' : race.mustWin ? 'מירוץ — צריך לנצח' : 'מירוץ — כמה שיותר מהר';
   if (st.slice(0, 2).some((s) => s.type === 'chase')) // מרדף שמגיע באמצע הוא הפתעה (m24) — הכרטיס לא מגלה אותו
     return 'בלי שעון — עד שמסיימים את המרדף';
   return 'בלי הגבלת זמן';

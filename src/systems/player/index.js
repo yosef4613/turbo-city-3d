@@ -136,14 +136,14 @@ export default function createPlayer() {
       if (!w.isWater(x, z)) return false;
       { const q = volumeAt(x, z); if (q && q.field && q.field.dry && q.field.dry(x, z, y)) return false; } // r7-trains: רציף, קרון שנוסע מעל הנהר
       // (r4-bridges) על סיפון של גשר (הרגליים בגובה שלו) — הולכים גם מעל מים עמוקים; מתחתיו — לא
-      if (y !== undefined) { const b = ctx.api('city').heightOnRoad(x, z); if (b != null && b > (w.waterLevel() || 0) + 0.6 && y > b - 1.2) return false; }
+      if (y !== undefined) { const b = ctx.api('city').heightOnRoad(x, z); if (b != null && b > (w.waterLevel(x, z) || 0) + 0.6 && y > b - 1.2) return false; }
       if (w.deckAt && w.deckAt(x, z) != null) return false; // על רציף — הולכים
       // מים עמוקים שאין מעליהם משהו לעמוד עליו. y — הגובה הנוכחי: סיפון שגבוה ממנו ביותר מ-1.2 מ' הוא "תקרה" (כמו ב-ground)
       const h = w.heightAt(x, z);
-      if (Number.isFinite(h) && h >= -0.45) return false;
+      if (Number.isFinite(h) && h >= (w.waterLevel(x, z) || 0) - 0.45) return false;
       // גשר, אי בנוי, מזח, שובר גלים — raycastGround כולל אותם (city.heightOnRoad ו-deckAt)
       const d = w.raycastGround(x, z);
-      return !(d > 0.2 && (y == null || d <= y + 1.2));
+      return !(d > (w.waterLevel(x, z) || 0) + 0.2 && (y == null || d <= y + 1.2));
     },
     boxes: (x, z, r, y, seg) => { // seg — רק קופסאות שנוגעות במלבן הזה (קרן המצלמה) · y — גובה הרגליים (מתחת לגשר "כאן" הוא הקרקע ולא הסיפון)
       if (platform) return platform.boxes || NO_BOXES;
@@ -299,7 +299,7 @@ export default function createPlayer() {
     return best;
   }
   // יבשה (חוף/מזח) — הקרקע (כולל סיפון/מזח) לא מתחת למים
-  const dry = (x, z, y) => ground(x, z, y) > (W().waterLevel() || 0) + 0.05; // (r4-bridges) y — גובה הסירה: סיפון שמעליה הוא לא חוף
+  const dry = (x, z, y) => ground(x, z, y) > (W().waterLevel(x, z) || 0) + 0.05; // (r4-bridges) y — גובה הסירה: סיפון שמעליה הוא לא חוף
   // נקודת יבשה ליד הסירה (עד 9 מ' מהדופן) — לשם יורדים. אין — null
   // עולים מהסירה אל רציף גבוה (הדק במרינה 1.5 מ׳ מעל המים): המדרגה מותרת עד PIER_UP + 1.2. גשר גבוה יותר — עדיין לא חוף
   const PIER_UP = 1.4;
@@ -362,16 +362,17 @@ export default function createPlayer() {
   // (r6-bikes) מה E יעשה ליד אופניים: {rack: i} — לקחת מהמתקן · {vid} — אופניים שעומדים כאן · null — לא אופניים.
   // רכב אחר שקרוב יותר (או משימה שמחכה כאן) קודם
   const enterable = (v) => (v.driver === 'none' || v.driver === 'ai') && Math.abs(v.y - foot.y) < 3.5 && !(V().isLocked && V().isLocked(v.id));
+  const soft = (t) => t === 'bicycle' || t === 'horse'; // בלי דלתות: עולים ויורדים ישר (סוס — r8-herd)
   let bikeAt = 0, bikeShown = false;
   function bikeOffer() {
     const C = ctx.api('city');
     const id = V().nearest(foot.x, foot.z, ENTER_RADIUS, enterable);
     const v = id ? V().get(id) : null;
     let dv = 1e9;
-    if (v) { const sp = specOf(v.type); dv = Math.hypot(v.x - foot.x, v.z - foot.z) - (v.type === 'bicycle' || !sp ? 0 : (sp.w || 1.85) / 2); }
+    if (v) { const sp = specOf(v.type); dv = Math.hypot(v.x - foot.x, v.z - foot.z) - (soft(v.type) || !sp ? 0 : (sp.w || 1.85) / 2); }
     const r = C.bikeRackNear ? C.bikeRackNear(foot.x, foot.z, 2.2) : null;
     if (r && Math.abs(r.y - foot.y) < 1.2 && Math.hypot(r.x - foot.x, r.z - foot.z) < dv && !missionHere()) return { rack: r.i };
-    return v && v.type === 'bicycle' ? { vid: id } : null;
+    return v && soft(v.type) ? { vid: id, horse: v.type === 'horse' } : null;
   }
   function missionHere() {
     const M = ctx.api('missions'), a = M && M.active ? M.active() : null;
@@ -382,9 +383,9 @@ export default function createPlayer() {
   }
   function bikeHint(on) {
     if (on === bikeShown) return;
-    bikeShown = on;
+    bikeShown = on; const hs = on === 'horse';
     const U = ctx.api('ui');
-    if (U.promptLow) U.promptLow(on ? { keys: ['E'], text: 'לרכוב על האופניים' } : null);
+    if (U.promptLow) U.promptLow(on ? { keys: ['E'], text: hs ? 'לעלות על הסוס' : 'לרכוב על האופניים' } : null);
   }
 
   // כניסה. instant — בלי אנימציה (משימות, טעינה, התחלה)
@@ -408,7 +409,7 @@ export default function createPlayer() {
     // סירה — עולים ישר (אין דלת, והדרך "מסביב" עוברת במים)
     // דלת חסומה (צמוד לקיר/לרכב) — נכנסים ישר, מהצד השני
     // (r6-bikes) אופניים: אין דלת — עולים ישר
-    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo || air || isBoat(v) || v.type === 'bicycle' || !doorFree(v, geo)) {
+    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo || air || isBoat(v) || soft(v.type) || !doorFree(v, geo)) {
       state = 'drive';
       approach = null;
       setDoor(V(), id, 0);
@@ -459,6 +460,10 @@ export default function createPlayer() {
 
   function exit(instant = false) {
     if (!vid || (state !== 'drive' && state !== 'enter')) return false;
+    if (!instant) { // (r8-safari) מקום שבו לא יוצאים מהרכב: מי שמאזין ל-player:exit-try רושם ev.blocked — ההסבר לשחקן
+      const ev = { vid, blocked: null }; ctx.emit('player:exit-try', ev);
+      if (ev.blocked) { pendingExit = false; if (simT - noExitT > 2) { noExitT = simT; ctx.api('ui').toast(ev.blocked, { kind: 'warn', ms: 2600 }); } return false; }
+    }
     const v = V().get(vid);
     const old = vid;
     if (v && isAir(v)) return exitAir(v);
@@ -488,7 +493,7 @@ export default function createPlayer() {
       foot.x = land.x; foot.z = land.z; foot.heading = headingOf(land.x - v.x, land.z - v.z);
       foot.y = ground(foot.x, foot.z, v.y + PIER_UP);
       setDoor(V(), old, 0);
-    } else if (v && geo && !instant && v.type !== 'bicycle' && Math.abs(v.speed) < 2.5) {
+    } else if (v && geo && !instant && !soft(v.type) && Math.abs(v.speed) < 2.5) {
       state = 'exit';
       seqT = prevSeqT = 0;
       const sp = exitPose(v, 0);
@@ -664,6 +669,8 @@ export default function createPlayer() {
     setCrewed(v) { crewed = v === 'helm' ? 'helm' : !!v; },
     crewed: () => crewed,
     // לאן המצלמה של העכבר פונה עכשיו (לאובייקט של הקורא) — למצלמה של סיפון הסירה
+    /** איפה יוסף עומד בפריים הזה (מוחלק), לאן הוא מסתכל, ומה הוא עושה: foot | drive | … | puppet (בתוך מבנה או על סיפון) — מצלמת הטלפון */
+    eyeInto(o) { const f = _info.foot; o.x = f.x; o.y = f.y; o.z = f.z; o.heading = foot.heading; o.yaw = cam.yaw; o.pitch = cam.pitch; o.mode = pup ? 'puppet' : state; o.vid = vid; return o; },
     viewInto(o) { o.yaw = cam.yaw; o.pitch = cam.pitch; o.idle = cam.idle; return o; },
     hidden: () => hiddenBy,
     controlEnabled: () => controlEnabled,
@@ -689,7 +696,7 @@ export default function createPlayer() {
       if (L !== pup.layer && char) { if (pup.layer) char.mesh.layers.disable(pup.layer); if (L) char.mesh.layers.enable(L); pup.layer = L; }
       pup.x = p.x; pup.y = p.y; pup.z = p.z; pup.heading = Number.isFinite(p.heading) ? p.heading : pup.heading;
       pup.speed = Math.max(0, p.speed || 0); pup.run = p.run || 0; pup.seat = p.seat ? 1 : 0; pup.seatH = p.seatH || 0.46;
-      pup.climb = p.climb || 0; pup.pitch = p.pitch || 0; pup.noShade = !!p.noShade; if (pup.noShade) contact.k = 0; // למקום יש כתם צל משלו
+      pup.climb = p.climb || 0; pup.pitch = p.pitch || 0; pup.roll = p.roll || 0; pup.swim = !!p.swim; pup.noShade = !!p.noShade; if (pup.noShade) contact.k = 0; // למקום יש כתם צל משלו
       pup.visible = p.visible !== false;
       // על סיפון של סירה (systems/fishing/sea): vid + נקודה מקומית (lx ימינה, ly למעלה, lz אחורה, lh כיוון ביחס לסירה) — המקום נקבע
       // בזמן הציור לפי הסירה המצוירת, ויוסף נוטה איתה (x, y, z — הערכה, למי ששואל איפה הוא)
@@ -970,7 +977,7 @@ export default function createPlayer() {
   function bagStep(dt, key, seat) {
     if (!bag) return;
     const b = bagIn; b.S = body.S; b.boarding = state === 'enter' && !!approach; b.foot = !!pup || key === 'foot'; b.inside = !!pup; b.speed = pup ? pup.speed : foot.speed; b.seat = seat;
-    b.act = act.k > 0.1 && act.kind !== 'talk'; b.prop = !!act.prop && (!!act.want || act.k > 0.1); b.swim = (act.want && act.kind === 'swim') || !!(pup && pup.pitch);
+    b.act = act.k > 0.1 && act.kind !== 'talk'; b.prop = !!act.prop && (!!act.want || act.k > 0.1); b.swim = (act.want && act.kind === 'swim') || !!(pup && (pup.pitch || pup.swim));
     bag.pose(b, dt);
   }
   const bagAt = { free: false, x: 0, y: 0, z: 0, vid: null, last: null };
@@ -995,7 +1002,7 @@ export default function createPlayer() {
     S.grounded = true; S.vy = 0; S.airT = 0; S.landK = 0; S.climb = q.climb; S.climbK = q.climbK; S.seatK = q.seatK; S.seatH = q.seatH;
     fillLook(S, q.x, q.y, q.z, q.heading);
     charGroup.position.set(q.x, q.y + q.seatK * (q.seatH - SEAT.hipH - 0.02), q.z);
-    charGroup.rotation.set(q.pitch || 0, -q.heading, 0, 'YXZ'); // r4-ch34: pitch — הטיית הגוף (שחייה למעלה/למטה)
+    charGroup.rotation.set(q.pitch || 0, -q.heading, q.roll || 0, 'YXZ'); // r4-ch34: pitch — הטיית הגוף (שחייה למעלה/למטה) · r8-reef: roll — גלגול בפנייה
     const deck = q.vid ? V().object3d(q.vid) : null;
     if (deck) {
       deck.updateMatrixWorld(); deck.getWorldQuaternion(_q);
@@ -1044,6 +1051,10 @@ export default function createPlayer() {
   }
   const wardrobe = createWardrobe(YOSEF, (look) => setLook(look).catch((e) => { ctx.warn('בגדים: ' + (e && e.message)); return false; }));
   api.wardrobe = wardrobe.api;
+  // תחפושת עבודה זמנית (חליפת צלילה — sealife/dive): מה שמשתנה במראה מעל הבגדים שהוא לובש. null — חזרה לבגדים שלו. הארון לא משתנה
+  api.costume = (c) => { const L = wardrobe.api.look(); return setLook(c ? { ...L, ...c, outfit: { ...L.outfit, ...(c.outfit || {}) } } : L).catch((e) => { ctx.warn('תחפושת: ' + (e && e.message)); return false; }); };
+  // עצם שמחובר לגוף (מסכה לראש, בלון אוויר לחזה, סנפירים לרגליים): { headbone: Object3D }. null — מוריד. הקורא משחרר את הגאומטריה
+  api.wearParts = (parts) => { for (const o of api._parts || []) o.removeFromParent(); api._parts = null; if (!parts || !char) return false; api._parts = []; for (const [b, o] of Object.entries(parts)) if (char.bones[b]) { char.bones[b].add(o); api._parts.push(o); } return api._parts.length; };
   api.belongings = belongings; // תיקים וכלי בית שקנה (shared/belongings.js)
   api.bag = () => (bag ? bag.debug() : null);
   // הארון בבית (home/house8): outfits() → [{id, name}] של מה שיש לו · outfit() → id · setOutfit(id) → bool
@@ -1273,7 +1284,7 @@ export default function createPlayer() {
         }
       }
       // (r6-bikes) "E — לרכוב על האופניים"
-      if (simT >= bikeAt || state !== 'foot') { bikeAt = simT + 0.12; bikeHint(state === 'foot' && controlEnabled && !guided && !pup && !cut && !fly && !!bikeOffer()); }
+      if (simT >= bikeAt || state !== 'foot') { bikeAt = simT + 0.12; bikeHint(state === 'foot' && controlEnabled && !guided && !pup && !cut && !fly && ((o) => (o ? (o.horse ? 'horse' : true) : false))(bikeOffer())); }
       // קטע מצולם
       if (cut) {
         cut.t += dt;
@@ -1311,7 +1322,7 @@ export default function createPlayer() {
       if (v) {
         const c = _car;
         c.obj = vehObj(); c.speed = v.speed; c.vmax = spec ? spec.vmax : 45; c.len = spec ? spec.len : 4.6; c.h = spec ? spec.h : 1.45;
-        c.bike = v.type === 'bicycle';
+        c.bike = soft(v.type); c.horse = v.type === 'horse';
         c.eyeLocal = geo ? geo.eye : EYE0; c.nitro = tel ? !!tel.nitroOn : false; c.steer = steerS; c.airborne = tel ? tel.onGround === false : false;
         c.air = spec && spec.kind === 'air' ? Va.air.state(vid) : null; // r5-fly: מצלמת הטיסה
         info.car = c;

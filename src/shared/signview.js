@@ -4,6 +4,8 @@
 export const SIGN_VIEWS = [
   { id: 'metal', x: 1288.34, z: 2467.49, nx: 0.341, nz: 0.94 },
   { id: 'customs', x: 1434.06, z: 2817.57, nx: -0.017, nz: -1 },
+  { id: 'choco', x: 2667.3, z: 3189.55, nx: -0.996, nz: -0.084 }, { id: 'icefactory', x: 1884, z: 3255.95, nx: 1, nz: 0 }, { id: 'aircargo', x: 1834.35, z: 3331.5, nx: 0, nz: 1 },
+  { id: 'community', x: 1416.7, z: 2420.4, nx: 0.349, nz: 0.937 }, { id: 'printhouse', x: 1893.15, z: 1868.3, nx: -0.058, nz: -0.998 },
   { id: 'port', x: 1403.86, z: 2786, nx: 0.009, nz: 1 },
 ];
 const OUT = 26, HALF = 13.5, GAP = 5.5;

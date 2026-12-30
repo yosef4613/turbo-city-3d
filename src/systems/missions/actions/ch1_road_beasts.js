@@ -172,8 +172,8 @@ export function melons(ctx, b) {
   for (let i = 0; i < N; i++) { fl.hide(i); fl.hide(N + i); }
   // מיקום בארגז (מקומי לרכב: x ימינה, z אחורה) ← עולם
   const w3 = (lx, ly, lz) => { const v = c.v, h = v.heading, f = -lz; return { x: v.x + Math.cos(h) * lx + Math.sin(h) * f, z: v.z + Math.sin(h) * lx - Math.cos(h) * f, y: groundY(E, v.x, v.z) + ly }; };
-  const bed = { y: 0.86, z: sp.len / 2 - 1.28 }, load = Array.from({ length: LOAD }, (_, i) => (BT ? { x: ((i % 4) - 1.5) * 0.39, y: bed.y + 0.24 + (i > 7 ? 0.36 : 0) + (i > 15 ? 0.3 : 0), z: bed.z + (Math.floor(i / 4) % 3 - 1) * 0.62 + (i > 7 ? 0.25 : 0), r: 0.23 + r() * 0.03, a: r() * 6, on: true } :
-    { x: ((i % 5) - 2) * 0.32 + (r() - 0.5) * 0.03 + (i > 24 ? 0.1 : 0), y: bed.y + 0.19 + (i > 24 ? 0.25 : 0), z: bed.z + (i > 24 ? (r() - 0.5) * 1.4 : (Math.floor(i / 5) - 2) * 0.42), r: 0.14 + r() * 0.03, a: r() * 6, on: true }));
+  const bed = { y: 0.86, z: sp.len / 2 - 1.28 }, load = Array.from({ length: LOAD }, (_, i) => (BT ? { x: ((i % 4) - 1.5) * 0.39, y: bed.y + 0.24 + (i > 7 ? 0.36 : 0) + (i > 15 ? 0.3 : 0), z: bed.z + (Math.floor(i / 4) % 3 - 1) * 0.62 + (i > 7 ? 0.25 : 0), r: 0.23 + r() * 0.03, a: r() * 6, on: true }
+      : { x: ((i % 5) - 2) * 0.32 + (r() - 0.5) * 0.03 + (i > 24 ? 0.1 : 0), y: bed.y + 0.19 + (i > 24 ? 0.25 : 0), z: bed.z + (i > 24 ? (r() - 0.5) * 1.4 : (Math.floor(i / 5) - 2) * 0.42), r: 0.14 + r() * 0.03, a: r() * 6, on: true }));
   return makeShow(E, {
     at: () => center || c.v,
     gone: () => !c.get() && !center,

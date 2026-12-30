@@ -458,12 +458,12 @@ export function createFleet(E) {
   }
 
   // ---------- מה שהעגורנים והפנקס צריכים (shared/portstate.js) ----------
-  const live = { sh: null, kind: '', slots: null, docked: false, dockT: 0, dwell: 0 };
+  const live = { sh: null, kind: '', stows: null, docked: false, dockT: 0, dwell: 0 };
   let empty = 0, emptyMax = 0, calls = 0;
   function portState(dt) {
     const D = at('crane', DOCK);
     if (D) {
-      if (live.sh !== D) { live.sh = D; live.kind = D.kind; live.slots = D.obj.userData.liveSlots || null; calls++; }
+      if (live.sh !== D) { live.sh = D; live.kind = D.kind; live.stows = D.obj.userData.liveSlots || null; calls++; }
       live.dockT = D.t; live.dwell = D.phases[DOCK].t; live.docked = D.t < live.dwell - CRANE_IDLE;
       emptyMax = Math.max(emptyMax, empty); empty = 0;
       PORT.ship = live; PORT.docked = live.docked; PORT.dockT = live.docked ? D.t : 0;

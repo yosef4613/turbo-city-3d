@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#20262c;color:#fff;font:14px Arial;direction:rtl}#s{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:6px}#s div{text-align:center}#s canvas{width:100%;display:block;border-radius:6px}#gl{position:fixed;left:-4000px}</style><canvas id="gl" width="1300" height="1000"></canvas><div id="s"></div>
+<script type="module">
+// דף ניסוי לסטודיו (npx vite → ‎/tests/ui/studio/?set=marble&m=loaf,milk): כל המודלים על דף אחד, בלי המשחק.
+import * as THREE from 'three';
+import { createStudio } from '/src/systems/ui/shop/studio.js';
+import { MODELS } from '/src/systems/ui/shop/models/index.js';
+import { installTone, toneConst } from '/src/systems/render/tone.js';
+installTone(); const q = new URLSearchParams(location.search), cv = document.getElementById('gl'), r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(1);
+const Q = [], R = { renderer: () => r, hasWebGL: () => true, offscreen: (f) => Q.push(f), toneMapping: () => toneConst(q.get('tone')) };
+const loop = () => { const f = Q.shift(); if (f) f(r); requestAnimationFrame(loop); }; loop();
+const err = []; window.ERR = err; const S = createStudio(() => R, { warn: (m) => err.push(m), on() {}, sync: false });
+const L = q.get('m') ? q.get('m').split(',') : Object.keys(MODELS).filter((k) => k !== 'warm').slice(Number(q.get('from') || 0), Number(q.get('to') || 999)), W = Number(q.get('w') || 400), out = document.getElementById('s'); if (q.get('cols')) out.style.gridTemplateColumns = `repeat(${q.get('cols')},1fr)`;
+const t0 = performance.now(); let slow = [];
+await Promise.all(L.map(async (n) => { const [k, o] = n.split(':'), c = document.createElement('canvas'); c.width = W; c.height = W * 0.75; const d = document.createElement('div'); d.append(c, k); out.append(d); const ok = await S.shot({ model: k, o: o ? JSON.parse(decodeURIComponent(o)) : {} }, c, { set: q.get('set') || 'marble' }); const st = S.stats(); if (st.build > 25) slow.push(k + ' ' + st.build); if (!ok) d.append(' ✗'); }));
+window.DONE = { ms: Math.round(performance.now() - t0), n: L.length, slow, err }; 
+</script>

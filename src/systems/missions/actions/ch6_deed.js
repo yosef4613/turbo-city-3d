@@ -38,14 +38,14 @@ function batch() {
   const B = {
     box: at(G_BOX), cyl: at(G_CYL), sph: at(G_SPH), tri: at(G_TRI),
     // צינור בין שתי נקודות
-    bar(color, a, b, r) { _a.set(...a); _b.set(...b); const len = _a.distanceTo(_b); _o.position.copy(_a).add(_b).multiplyScalar(0.5); _o.quaternion.setFromUnitVectors(_up, _b.sub(_a).normalize()); _o.scale.set(r * 2, len, r * 2); _o.updateMatrix(); push(G_CYL, color, _o.matrix); return B; },
+    pipe(color, a, b, r) { _a.set(...a); _b.set(...b); const len = _a.distanceTo(_b); _o.position.copy(_a).add(_b).multiplyScalar(0.5); _o.quaternion.setFromUnitVectors(_up, _b.sub(_a).normalize()); _o.scale.set(r * 2, len, r * 2); _o.updateMatrix(); push(G_CYL, color, _o.matrix); return B; },
     // שרשרת דגלונים בין שתי נקודות, עם שקיעה באמצע
     bunting(a, b, sag = 0.7, step = 0.6) {
       const len = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(3, Math.round(len / step)), ry = -Math.atan2(b[2] - a[2], b[0] - a[0]);
       let p = a;
       for (let i = 1; i <= n; i++) {
         const t = i / n, q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * sag, a[2] + (b[2] - a[2]) * t];
-        B.bar('#e8e4d8', p, q, 0.012);
+        B.pipe('#e8e4d8', p, q, 0.012);
         B.tri(FLAGS[i % FLAGS.length], 0.34, 0.42, 1, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, ry);
         p = q;
       }
@@ -236,21 +236,21 @@ function ceremony(E) {
     // מסמך המכירה, ומעמד העט המוזהב
     put(B, '#fbf8ef', 0.42, 0.012, 0.3, 0.55, 1.72, DECK + 0.776, Math.PI);
     put(B, '#2b2018', 0.3, 0.05, 0.12, 0.92, 1.6, DECK + 0.795);
-    B.bar('#f2c02e', W(0.92, 1.6, DECK + 0.82), W(1.0, 1.5, DECK + 1.1), 0.014); B.bar('#fff0b0', W(0.988, 1.515, DECK + 1.055), W(1.0, 1.5, DECK + 1.1), 0.018);
+    B.pipe('#f2c02e', W(0.92, 1.6, DECK + 0.82), W(1.0, 1.5, DECK + 1.1), 0.014); B.pipe('#fff0b0', W(0.988, 1.515, DECK + 1.055), W(1.0, 1.5, DECK + 1.1), 0.018);
     // מיקרופון לראש העיר, רמקולים משני הצדדים
-    B.bar('#22252a', W(0.42, 1.95, DECK + 0.77), W(0.3, 1.45, DECK + 1.2), 0.012); { const p = W(0.29, 1.42, DECK + 1.23); B.sph('#1a1c20', 0.07, 0.07, 0.07, p[0], p[1], p[2]); }
+    B.pipe('#22252a', W(0.42, 1.95, DECK + 0.77), W(0.3, 1.45, DECK + 1.2), 0.012); { const p = W(0.29, 1.42, DECK + 1.23); B.sph('#1a1c20', 0.07, 0.07, 0.07, p[0], p[1], p[2]); }
     for (const r of [-4.6, 4.6]) { put(B, '#1d2025', 0.6, 1.1, 0.5, r, 1.7, DECK + 0.55); const p = W(r, 1.97, DECK + 0.6); B.cyl('#3a3f47', 0.42, 0.04, 0.42, p[0], p[1], p[2], ry, Math.PI / 2); }
     // רקע: מסגרת ועמודים
     for (const r of [-4.3, 4.3]) put(B, '#e9e4d6', 0.16, 3.6, 0.16, r, -2.75, DECK + 1.8);
     put(B, '#e9e4d6', 8.9, 0.14, 0.2, 0, -2.75, DECK + 3.62); put(B, '#c9c3b2', 8.5, 3.3, 0.06, 0, -2.77, DECK + 1.95);
     // דגלים ליד הרקע
-    for (const [r, c] of [[-5.4, '#2f7fd1'], [5.4, '#2f7fd1'], [-6.5, '#f5b700'], [6.5, '#f5b700']]) { B.bar('#d8d8d8', W(r, -2, 0), W(r, -2, 4.4), 0.035); put(B, c, 0.9, 1.5, 0.03, r + 0.48, -2, 3.55); }
+    for (const [r, c] of [[-5.4, '#2f7fd1'], [5.4, '#2f7fd1'], [-6.5, '#f5b700'], [6.5, '#f5b700']]) { B.pipe('#d8d8d8', W(r, -2, 0), W(r, -2, 4.4), 0.035); put(B, c, 0.9, 1.5, 0.03, r + 0.48, -2, 3.55); }
     // עמודים ודגלונים מעל הקהל
-    const P = []; for (const f of [4.4, 11, 17.6]) for (const r of [-9.4, 9.4]) { B.bar('#8a8f96', W(r, f, 0), W(r, f, 4.8), 0.05); P.push(W(r, f, 4.7)); }
+    const P = []; for (const f of [4.4, 11, 17.6]) for (const r of [-9.4, 9.4]) { B.pipe('#8a8f96', W(r, f, 0), W(r, f, 4.8), 0.05); P.push(W(r, f, 4.7)); }
     for (const [a, b, sag] of [[0, 1, 0.8], [2, 3, 0.9], [4, 5, 0.9], [0, 2, 0.3], [2, 4, 0.3], [1, 3, 0.3], [3, 5, 0.3]]) B.bunting(P[a], P[b], sag);
     B.bunting(W(-4.3, -2.7, DECK + 3.6), P[0], 0.4); B.bunting(W(4.3, -2.7, DECK + 3.6), P[1], 0.4);
     // גדר נמוכה מסביב (עוצרת רכבים) עם פתח למעבר
-    const rail = (r0, f0, r1, f1) => { const n = Math.max(1, Math.round(Math.hypot(r1 - r0, f1 - f0) / 2)); for (let i = 0; i <= n; i++) { const t = i / n, a = W(r0 + (r1 - r0) * t, f0 + (f1 - f0) * t, 0); B.cyl('#c9a24a', 0.07, 0.95, 0.07, a[0], a[1] + 0.47, a[2]); } B.bar('#b3262f', W(r0, f0, 0.86), W(r1, f1, 0.86), 0.028); };
+    const rail = (r0, f0, r1, f1) => { const n = Math.max(1, Math.round(Math.hypot(r1 - r0, f1 - f0) / 2)); for (let i = 0; i <= n; i++) { const t = i / n, a = W(r0 + (r1 - r0) * t, f0 + (f1 - f0) * t, 0); B.cyl('#c9a24a', 0.07, 0.95, 0.07, a[0], a[1] + 0.47, a[2]); } B.pipe('#b3262f', W(r0, f0, 0.86), W(r1, f1, 0.86), 0.028); };
     rail(-9.6, 18, -1.3, 18); rail(1.3, 18, 9.6, 18); rail(-9.6, 4.2, -9.6, 18); rail(9.6, 4.2, 9.6, 18);
     S.add(B.mesh());
   });
@@ -344,14 +344,14 @@ function closedStreet(k, c, n = 4) {
   const B = batch(), h = c.h, y = k.ground(c.x, c.z);
   const W = (r, f, up) => { const p = rel(c, r, f); return [p.x, y + up, p.z]; };
   for (const r of [-4.2, -1.4, 1.4, 4.2]) {
-    for (const s of [-0.95, 0.95]) { B.bar('#e8e8e8', W(r + s, 0.35, 0), W(r + s, 0, 1.05), 0.03); B.bar('#e8e8e8', W(r + s, -0.35, 0), W(r + s, 0, 1.05), 0.03); }
+    for (const s of [-0.95, 0.95]) { B.pipe('#e8e8e8', W(r + s, 0.35, 0), W(r + s, 0, 1.05), 0.03); B.pipe('#e8e8e8', W(r + s, -0.35, 0), W(r + s, 0, 1.05), 0.03); }
     for (let i = 0; i < 6; i++) { const p = W(r - 1.05 + 0.175 + i * 0.35, 0.02, 0.92); B.box(i % 2 ? '#ffffff' : '#d8322f', 0.35, 0.2, 0.05, p[0], p[1], p[2], -h); }
     const p = W(r, 1.0, 0.24); B.cyl('#f06a1a', 0.3, 0.48, 0.3, p[0], p[1], p[2]);
   }
   // חלקי הבמה שפורקים: ערמת קרשים ומסגרות
   for (let i = 0; i < 4; i++) { const p = W(-3.4, -3.2, 0.1 + i * 0.12); B.box(i % 2 ? '#a87a4a' : '#b98a55', 3.2, 0.1, 1.2, p[0], p[1], p[2], -h + i * 0.03); }
-  for (let i = 0; i < 3; i++) B.bar('#aeb4ba', W(1.5 + i * 0.5, -2.6, 0), W(1.7 + i * 0.5, -3.6, 2.6), 0.04);
-  for (const r of [-2.2, 2.2]) B.bar('#c9ccd1', W(r, 0.12, 0), W(r, 0.12, 2.5), 0.04);
+  for (let i = 0; i < 3; i++) B.pipe('#aeb4ba', W(1.5 + i * 0.5, -2.6, 0), W(1.7 + i * 0.5, -3.6, 2.6), 0.04);
+  for (const r of [-2.2, 2.2]) B.pipe('#c9ccd1', W(r, 0.12, 0), W(r, 0.12, 2.5), 0.04);
   k.add(B.mesh());
   const sg = twoSided(() => board(4.6, 1.35, (g, w, hh) => { g.fillStyle = '#f5b700'; g.fillRect(0, 0, w, hh); g.strokeStyle = '#1b1b1b'; g.lineWidth = 12; g.strokeRect(10, 10, w - 20, hh - 20); words(g, 'הרחוב סגור', w / 2, hh * 0.36, hh * 0.36, '#1b1b1b', 900); words(g, 'מקימים את הפסטיבל', w / 2, hh * 0.72, hh * 0.24, '#7a1f1f', 800); }), -h);
   sg.position.set(...W(0, 0.12, 1.9)); k.add(sg);
@@ -819,15 +819,15 @@ function wheelGeo(B, x, y, z, ry = 0, flat = false) {
 function partMesh(kind) {
   if (kind === 'chassis') {
     // שלדת צינורות בגודל אמיתי (3.7 × 1.3 מ'), עם כלוב בטיחות
-    const B = batch(), r = '#c0392b', X = 0.62, bar = (a, b, w = 0.035) => B.bar(r, a, b, w);
+    const B = batch(), r = '#c0392b', X = 0.62, pipe = (a, b, w = 0.035) => B.pipe(r, a, b, w);
     for (const s of [-1, 1]) {
-      bar([X * s, 0.06, -1.85], [X * s, 0.06, 1.85], 0.04); bar([X * s, 0.38, -1.0], [X * s, 0.38, 1.2]); bar([X * s, 0.06, -1.0], [X * s, 0.38, -1.0]); bar([X * s, 0.06, 1.2], [X * s, 0.38, 1.2]);
-      bar([X * s, 0.06, -1.0], [X * s, 0.38, 0.1], 0.025); bar([X * s, 0.38, 0.1], [X * s, 0.06, 1.2], 0.025); bar([X * s, 0.38, 0.35], [X * 0.8 * s, 0.95, 0.35]); bar([X * s, 0.38, -0.55], [X * 0.8 * s, 0.95, 0.1]); bar([X * 0.8 * s, 0.95, 0.1], [X * 0.8 * s, 0.95, 0.35]);
-      for (const z of [-1.3, 1.3]) bar([X * s, 0.12, z], [(X + 0.17) * s, 0.16, z], 0.045);
+      pipe([X * s, 0.06, -1.85], [X * s, 0.06, 1.85], 0.04); pipe([X * s, 0.38, -1.0], [X * s, 0.38, 1.2]); pipe([X * s, 0.06, -1.0], [X * s, 0.38, -1.0]); pipe([X * s, 0.06, 1.2], [X * s, 0.38, 1.2]);
+      pipe([X * s, 0.06, -1.0], [X * s, 0.38, 0.1], 0.025); pipe([X * s, 0.38, 0.1], [X * s, 0.06, 1.2], 0.025); pipe([X * s, 0.38, 0.35], [X * 0.8 * s, 0.95, 0.35]); pipe([X * s, 0.38, -0.55], [X * 0.8 * s, 0.95, 0.1]); pipe([X * 0.8 * s, 0.95, 0.1], [X * 0.8 * s, 0.95, 0.35]);
+      for (const z of [-1.3, 1.3]) pipe([X * s, 0.12, z], [(X + 0.17) * s, 0.16, z], 0.045);
     }
-    for (const z of [-1.85, -1.0, 0.1, 1.2, 1.85]) bar([-X, 0.06, z], [X, 0.06, z]);
-    for (const z of [0.1, 0.35]) bar([-X * 0.8, 0.95, z], [X * 0.8, 0.95, z]);
-    bar([-X, 0.38, -1.0], [X, 0.38, -1.0]);
+    for (const z of [-1.85, -1.0, 0.1, 1.2, 1.85]) pipe([-X, 0.06, z], [X, 0.06, z]);
+    for (const z of [0.1, 0.35]) pipe([-X * 0.8, 0.95, z], [X * 0.8, 0.95, z]);
+    pipe([-X, 0.38, -1.0], [X, 0.38, -1.0]);
     return B.mesh({ m: 0.35, r: 0.45 });
   }
   if (kind === 'wheels') { const B = batch(); for (let i = 0; i < 4; i++) wheelGeo(B, (i % 2 ? 0.33 : -0.33), 0.14 + Math.floor(i / 2) * 0.28, 0, 0, true); return B.mesh({ m: 0.3, r: 0.6 }); }
@@ -880,7 +880,7 @@ function counter(k, P, title, id) {
   const put = (c, w, h, d, r, f, up) => { const p = W(r, f, up); B.box(c, w, h, d, p[0], p[1], p[2], ry); };
   if (fresh) {
   put('#c8352e', 1.9, 0.88, 0.55, 0, -0.5, 0.44); put('#f3efe4', 2.0, 0.05, 0.66, 0, -0.5, 0.905); put('#f5b700', 1.92, 0.12, 0.56, 0, -0.5, 0.7);
-  for (const r of [-0.98, 0.98]) B.bar('#d8dbe0', W(r, -0.75, 0), W(r, -0.75, 2.35), 0.03);
+  for (const r of [-0.98, 0.98]) B.pipe('#d8dbe0', W(r, -0.75, 0), W(r, -0.75, 2.35), 0.03);
   for (let i = 0; i < 8; i++) { const p = W(-0.98 + 0.14 + i * 0.28, -0.45, 2.38); B.box(i % 2 ? '#ffffff' : '#c8352e', 0.28, 0.04, 1.0, p[0], p[1], p[2], ry, 0.12); }
   for (let i = 0; i < 3; i++) { const p = W(-0.75 + i * 0.16, -0.62, 1.02); B.cyl(['#2f7fd1', '#2fa866', '#e07b1a'][i], 0.11, 0.2, 0.11, p[0], p[1], p[2]); }
   S.add(B.mesh());
@@ -1056,7 +1056,7 @@ function m27Wheels(k) {
       if (!rack && dist(p, A) < 170) {
         const S = stay(E, 'm27-wheels', A, 160), fresh = S.isNew; S.isNew = false;
         const B = batch(), y = k.ground(F.x, F.z), g = rel(F, 0, -1.6);
-        B.box('#2f5d8a', 2.2, 0.1, 0.7, g.x, y + 0.45, g.z, -F.h); B.box('#2f5d8a', 2.2, 1.3, 0.06, g.x + 0.34, y + 0.7, g.z, -F.h + 0); for (const r of [-1, 1]) { const q = rel({ ...g, h: F.h }, r, 0.3); B.cyl('#222', 0.18, 0.1, 0.18, q.x, y + 0.1, q.z, 0, Math.PI / 2); B.bar('#2f5d8a', [q.x, y + 0.1, q.z], [q.x, y + 0.45, q.z], 0.03); }
+        B.box('#2f5d8a', 2.2, 0.1, 0.7, g.x, y + 0.45, g.z, -F.h); B.box('#2f5d8a', 2.2, 1.3, 0.06, g.x + 0.34, y + 0.7, g.z, -F.h + 0); for (const r of [-1, 1]) { const q = rel({ ...g, h: F.h }, r, 0.3); B.cyl('#222', 0.18, 0.1, 0.18, q.x, y + 0.1, q.z, 0, Math.PI / 2); B.pipe('#2f5d8a', [q.x, y + 0.1, q.z], [q.x, y + 0.45, q.z], 0.03); }
         B.box('#f5b700', 1.5, 0.02, 1.5, A.x, k.ground(A.x, A.z) + 0.015, A.z); B.box('#30343a', 1.3, 0.022, 1.3, A.x, k.ground(A.x, A.z) + 0.017, A.z);
         if (fresh) S.add(B.mesh());
         rack = [0, 1, 2, 3].map((i) => { const m = one(), q = rel({ ...g, h: F.h }, -0.84 + i * 0.56, 0); m.position.set(q.x, y + 0.84, q.z); k.add(m); return m; });
@@ -1121,12 +1121,12 @@ function m27Chassis(k) {
         const B = batch(), Y = '#f2b01e', a = (dx, up, dz) => [MAST.x + dx, y0 + up, MAST.z + dz];
         // מנוף צריח קטן: עמוד סבכה, זרוע, משקולת ותא מפעיל
         B.box('#7d8288', 2.6, 0.6, 2.6, MAST.x, y0 + 0.3, MAST.z);
-        for (const x of [-0.6, 0.6]) for (const z of [-0.6, 0.6]) B.bar(Y, a(x, 0.5, z), a(x, TOP, z), 0.07);
-        for (let i = 0; i < 8; i++) { const y1 = 0.6 + i * 1.5, y2 = y1 + 1.5, f = i % 2 ? 1 : -1; B.bar(Y, a(-0.6 * f, y1, 0.6), a(0.6 * f, y2, 0.6), 0.035); B.bar(Y, a(-0.6 * f, y1, -0.6), a(0.6 * f, y2, -0.6), 0.035); B.bar(Y, a(0.6, y1, -0.6 * f), a(0.6, y2, 0.6 * f), 0.035); B.bar(Y, a(-0.6, y1, -0.6 * f), a(-0.6, y2, 0.6 * f), 0.035); }
+        for (const x of [-0.6, 0.6]) for (const z of [-0.6, 0.6]) B.pipe(Y, a(x, 0.5, z), a(x, TOP, z), 0.07);
+        for (let i = 0; i < 8; i++) { const y1 = 0.6 + i * 1.5, y2 = y1 + 1.5, f = i % 2 ? 1 : -1; B.pipe(Y, a(-0.6 * f, y1, 0.6), a(0.6 * f, y2, 0.6), 0.035); B.pipe(Y, a(-0.6 * f, y1, -0.6), a(0.6 * f, y2, -0.6), 0.035); B.pipe(Y, a(0.6, y1, -0.6 * f), a(0.6, y2, 0.6 * f), 0.035); B.pipe(Y, a(-0.6, y1, -0.6 * f), a(-0.6, y2, 0.6 * f), 0.035); }
         const dx = PAD.x - MAST.x, dz = PAD.z - MAST.z, n = Math.hypot(dx, dz), ux = dx / n, uz = dz / n, J = (d, up, w = 0) => [MAST.x + ux * d - uz * w, y0 + TOP + up, MAST.z + uz * d + ux * w];
-        for (const w of [-0.4, 0.4]) B.bar(Y, J(-3.6, 0.1, w), J(n + 2.2, 0.1, w), 0.06);
-        B.bar(Y, J(-3.4, 0.9), J(n + 1.8, 0.7), 0.06);
-        for (let i = 0; i < 9; i++) { const d = -3 + i * ((n + 4.6) / 9); B.bar(Y, J(d, 0.1, -0.4), J(d + 0.6, 0.82), 0.03); B.bar(Y, J(d, 0.1, 0.4), J(d + 0.6, 0.82), 0.03); }
+        for (const w of [-0.4, 0.4]) B.pipe(Y, J(-3.6, 0.1, w), J(n + 2.2, 0.1, w), 0.06);
+        B.pipe(Y, J(-3.4, 0.9), J(n + 1.8, 0.7), 0.06);
+        for (let i = 0; i < 9; i++) { const d = -3 + i * ((n + 4.6) / 9); B.pipe(Y, J(d, 0.1, -0.4), J(d + 0.6, 0.82), 0.03); B.pipe(Y, J(d, 0.1, 0.4), J(d + 0.6, 0.82), 0.03); }
         { const q = J(-3.2, -0.5); B.box('#8b9096', 1.5, 1.3, 1.3, q[0], q[1], q[2], -Math.atan2(uz, ux)); const c = J(0.9, -0.8, 0.95); B.box('#e8ecef', 1.1, 1.3, 1.0, c[0], c[1], c[2], -Math.atan2(uz, ux)); B.box('#26435e', 1.14, 0.6, 1.04, c[0], c[1] + 0.15, c[2], -Math.atan2(uz, ux)); const h = J(n, -0.15); B.box('#33383e', 0.5, 0.3, 0.5, h[0], h[1], h[2]); }
         // המשטח המסומן לרכב
         for (const [w, d, x, z] of [[4.2, 0.16, 0, -3.4], [4.2, 0.16, 0, 3.4], [0.16, 6.9, -2.05, 0], [0.16, 6.9, 2.05, 0]]) B.box('#f5b700', w, 0.02, d, PAD.x + x, y0 + 0.02, PAD.z + z);
@@ -1296,15 +1296,15 @@ function m27Build(k) {
       put('#5b6067', 9, 0.05, 9.6, 0, -0.4, 0.03);
       for (const r of [-1.5, 1.5]) put('#f5b700', 0.1, 0.055, 6.2, r, 0, 0.032);
       for (const f of [-3.1, 3.1]) put('#f5b700', 3.1, 0.055, 0.1, 0, f, 0.032);
-      for (const r of [-2.95, 2.95]) { for (const f of [-1.1, 1.1]) B.bar('#c8352e', L(r + Math.sign(r) * 0.35, f, 0), L(r, 0, 4.15), 0.07); B.bar('#c8352e', L(r + Math.sign(r) * 0.18, -0.6, 1.9), L(r + Math.sign(r) * 0.18, 0.6, 1.9), 0.04); }
-      B.bar('#c8352e', L(-3.1, 0, 4.15), L(3.1, 0, 4.15), 0.1); put('#2b2f35', 0.5, 0.35, 0.45, 0, 0, 3.95);
+      for (const r of [-2.95, 2.95]) { for (const f of [-1.1, 1.1]) B.pipe('#c8352e', L(r + Math.sign(r) * 0.35, f, 0), L(r, 0, 4.15), 0.07); B.pipe('#c8352e', L(r + Math.sign(r) * 0.18, -0.6, 1.9), L(r + Math.sign(r) * 0.18, 0.6, 1.9), 0.04); }
+      B.pipe('#c8352e', L(-3.1, 0, 4.15), L(3.1, 0, 4.15), 0.1); put('#2b2f35', 0.5, 0.35, 0.45, 0, 0, 3.95);
       for (const r of [-0.55, 0.55]) for (const f of [-1.3, 1.3]) put('#30343a', 0.24, 0.26, 0.24, r, f, 0.17);
       put('#8a5f38', 2.6, 0.08, 0.8, -3.0, -4.3, 0.9); for (const r of [-4.1, -1.9]) put('#4a4f56', 0.1, 0.88, 0.7, r, -4.3, 0.45); put('#3d4a5c', 2.6, 1.1, 0.06, -3.0, -4.72, 1.6);
-      for (let i = 0; i < 7; i++) { const a = L(-4.0 + i * 0.33, -4.68, 1.35 + (i % 2) * 0.1), b = L(-4.0 + i * 0.33, -4.68, 1.8); B.bar(i % 2 ? '#d5d9dd' : '#e07b1a', a, b, 0.022); }
+      for (let i = 0; i < 7; i++) { const a = L(-4.0 + i * 0.33, -4.68, 1.35 + (i % 2) * 0.1), b = L(-4.0 + i * 0.33, -4.68, 1.8); B.pipe(i % 2 ? '#d5d9dd' : '#e07b1a', a, b, 0.022); }
       put('#c8202a', 0.9, 1.15, 0.55, 0.3, -4.4, 0.6); for (let i = 0; i < 4; i++) put('#d9dde1', 0.7, 0.03, 0.02, 0.3, -4.11, 0.25 + i * 0.26);
       for (let i = 0; i < 3; i++) { const p = L(2.2, -4.3, 0.15 + i * 0.27); wheelGeo(B, p[0], p[1], p[2], 0, true); }
       { const p = L(3.4, -4.2, 0.45); B.cyl('#2f5d8a', 0.6, 0.9, 0.6, p[0], p[1], p[2]); }
-      B.bar('#3a3f45', L(4.1, 3.2, 0), L(4.1, 3.2, 3.2), 0.05);
+      B.pipe('#3a3f45', L(4.1, 3.2, 0), L(4.1, 3.2, 3.2), 0.05);
       S.add(B.mesh());
       const lamp = box(0.8, 0.12, 0.3, mat('#fff4d0', { e: 0xffe6a8, ei: 1.4 })); lamp.position.set(...L(3.9, 3.1, 3.2)); lamp.rotation.y = ry; S.add(lamp);
       const sg = twoSided(() => board(3.4, 0.5, (g, w, h) => { g.fillStyle = '#14233f'; g.fillRect(0, 0, w, h); words(g, 'צוות טורבו · בונים מכונית מירוץ', w / 2, h * 0.54, h * 0.5, '#ffd23f', 900); }), Math.PI - Y.h); sg.position.set(...L(0, 0.14, 3.6)); S.add(sg);
@@ -1316,9 +1316,9 @@ function m27Build(k) {
       k.V.setControls(vid, { brake: 1, handbrake: 1 });
       // השלדה, המנוע והמגדש
       frame = partMesh('chassis'); k.add(frame); k.onDispose(() => freeMesh(frame));
-      { const e = batch(); e.box('#3b4047', 0.62, 0.42, 0.7, 0, 0.36, 0.86); e.box('#9aa1a8', 0.5, 0.12, 0.6, 0, 0.62, 0.86); for (const x of [-0.36, 0.36]) for (let i = 0; i < 4; i++) e.bar('#c9ced3', [x, 0.42, 0.6 + i * 0.17], [x * 1.45, 0.24, 0.68 + i * 0.17], 0.025); e.box('#c8202a', 0.42, 0.05, 0.5, 0, 0.7, 0.86); eng = e.mesh({ m: 0.5, r: 0.4 }); frame.add(eng);
+      { const e = batch(); e.box('#3b4047', 0.62, 0.42, 0.7, 0, 0.36, 0.86); e.box('#9aa1a8', 0.5, 0.12, 0.6, 0, 0.62, 0.86); for (const x of [-0.36, 0.36]) for (let i = 0; i < 4; i++) e.pipe('#c9ced3', [x, 0.42, 0.6 + i * 0.17], [x * 1.45, 0.24, 0.68 + i * 0.17], 0.025); e.box('#c8202a', 0.42, 0.05, 0.5, 0, 0.7, 0.86); eng = e.mesh({ m: 0.5, r: 0.4 }); frame.add(eng);
         // המנוע מחכה על מעמד ליד שולחן העבודה, ונכנס לשלדה אחרי שהיא יורדת. ערימת הגלגלים ליד השלדה מתרוקנת גלגל אחרי גלגל
-        const sB = batch(), q = L(...ENG); for (const r of [-0.36, 0.36]) for (const f of [-0.36, 0.36]) sB.bar('#3a3f45', L(ENG[0] + r, ENG[1] + f, 0), L(ENG[0] + r * 0.8, ENG[1] + f * 0.8, 0.5), 0.05); sB.box('#3a3f45', 0.8, 0.06, 0.85, q[0], q[1] + 0.52, q[2], -Y.h); k.add(sB.mesh());
+        const sB = batch(), q = L(...ENG); for (const r of [-0.36, 0.36]) for (const f of [-0.36, 0.36]) sB.pipe('#3a3f45', L(ENG[0] + r, ENG[1] + f, 0), L(ENG[0] + r * 0.8, ENG[1] + f * 0.8, 0.5), 0.05); sB.box('#3a3f45', 0.8, 0.06, 0.85, q[0], q[1] + 0.52, q[2], -Y.h); k.add(sB.mesh());
         const wB = wheelGeo(batch(), 0, 0, 0, 0, true).mesh({ m: 0.3, r: 0.6 }); pile = new THREE.InstancedMesh(wB.geometry, wB.material, 4); pile.userData.own = wB.userData.own; pile.frustumCulled = false; pile.name = 'm27-wheels'; const pm = new THREE.Matrix4(); for (let i = 0; i < 4; i++) { const w = L(-2.5, -2.3 + (i % 2) * 0.75, 0.15 + Math.floor(i / 2) * 0.28); pile.setMatrixAt(i, pm.makeTranslation(...w)); } k.add(pile);
         // הגוף על המתלה מכוסה בברזנט עד שמורידים אותו: עוד לא רואים מכונית גמורה
         tarp = bodyCover(); k.add(tarp); }
@@ -1462,7 +1462,7 @@ function m27Lesson(k) {
   }
   function gateMesh(g) {
     const B = batch(), y = k.ground(g.x, g.z), W = (r, up) => { const p = rel(g, r, 0); return [p.x, y + up, p.z]; };
-    for (const sgn of [-1, 1]) { const p = W(sgn * g.W, 0.15); B.cyl('#30343a', 0.7, 0.3, 0.7, p[0], p[1], p[2]); B.bar('#f5b700', W(sgn * g.W, 0.2), W(sgn * g.W, 4.6), 0.09); for (let i = 0; i < 4; i++) { const q = W(sgn * g.W, 0.8 + i * 1.0); B.cyl('#1b1b1b', 0.2, 0.32, 0.2, q[0], q[1], q[2]); } }
+    for (const sgn of [-1, 1]) { const p = W(sgn * g.W, 0.15); B.cyl('#30343a', 0.7, 0.3, 0.7, p[0], p[1], p[2]); B.pipe('#f5b700', W(sgn * g.W, 0.2), W(sgn * g.W, 4.6), 0.09); for (let i = 0; i < 4; i++) { const q = W(sgn * g.W, 0.8 + i * 1.0); B.cyl('#1b1b1b', 0.2, 0.32, 0.2, q[0], q[1], q[2]); } }
     const n = Math.round((g.W * 2) / 0.6); for (let i = 0; i < n; i++) for (const row of [0, 1]) { const p = W(-g.W + 0.3 + i * 0.6 * ((g.W * 2 - 0.6) / ((n - 1) * 0.6)), 4.25 + row * 0.36); B.box((i + row) % 2 ? '#f7f4ea' : '#1b1b1b', 0.6, 0.36, 0.06, p[0], p[1], p[2], -g.h); }
     g.mesh = B.mesh({ e: 0x332600, ei: 1 }); k.add(g.mesh);
   }
@@ -1474,10 +1474,10 @@ function m27Lesson(k) {
     const c = { ...FINISH, h: pointAlong(path, LEN - 3).heading }, y = groundY(E, c.x, c.z), W = (r, f, up) => { const p = rel(c, r, f); return [p.x, y + up, p.z]; };
     S.queue.push(() => {
       const B = batch();
-      for (const sgn of [-1, 1]) { B.bar('#c8352e', W(sgn * 6.8, 0, 0), W(sgn * 6.8, 0, 5.4), 0.13); for (const f of [-1.2, 1.2]) B.bar('#c8352e', W(sgn * 6.8, f, 0), W(sgn * 6.8, 0, 2.2), 0.05); }
-      B.bar('#c8352e', W(-6.8, 0, 5.35), W(6.8, 0, 5.35), 0.1);
+      for (const sgn of [-1, 1]) { B.pipe('#c8352e', W(sgn * 6.8, 0, 0), W(sgn * 6.8, 0, 5.4), 0.13); for (const f of [-1.2, 1.2]) B.pipe('#c8352e', W(sgn * 6.8, f, 0), W(sgn * 6.8, 0, 2.2), 0.05); }
+      B.pipe('#c8352e', W(-6.8, 0, 5.35), W(6.8, 0, 5.35), 0.1);
       for (let i = 0; i < 20; i++) for (const row of [0, 1]) { const p = W(-5.2 + i * 0.55, -0.27 + row * 0.55, 0.02); B.box((i + row) % 2 ? '#f7f4ea' : '#1b1b1b', 0.55, 0.02, 0.55, p[0], p[1], p[2], -c.h); }
-      for (const [a, b] of [[-6.8, 8], [-6.8, -8]]) { B.bar('#8a8f96', W(7.4, b, 0), W(7.4, b, 4), 0.05); B.bunting(W(6.8, 0, 5.2), W(7.4, b, 3.9), 0.3); void a; }
+      for (const [a, b] of [[-6.8, 8], [-6.8, -8]]) { B.pipe('#8a8f96', W(7.4, b, 0), W(7.4, b, 4), 0.05); B.bunting(W(6.8, 0, 5.2), W(7.4, b, 3.9), 0.3); void a; }
       S.add(B.mesh());
       const sg = twoSided(() => board(9, 1.0, (g, w, h) => { g.fillStyle = '#14233f'; g.fillRect(0, 0, w, h); words(g, 'סוף השיעור · בהצלחה במירוץ!', w / 2, h * 0.54, h * 0.62, '#ffd23f', 900); }, 1024), Math.PI - c.h); sg.position.set(...W(0, 0, 4.7)); S.add(sg);
     });

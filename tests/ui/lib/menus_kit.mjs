@@ -60,7 +60,7 @@ export async function launch() {
 export async function open(L, { size = SIZES.s, q = '' } = {}) {
   const page = await L.browser.newPage({ viewport: size }), errors = []; page.setDefaultTimeout(120000);
   page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (/תפריט: |שגיאה בפעולה/.test(m.text())) errors.push(m.text().slice(0, 200)); });
-  await page.goto(L.server.url + '?test&keys&nosave&nomenu&quality=low&blur=0&tod=12&seed=5' + q);
+  await page.goto(L.server.url + '?test&keys&nosave&nomenu&quality=' + ((q.match(/quality=(\w+)/) || [])[1] || 'low') + '&blur=0&tod=12&seed=5' + q.replace(/&quality=\w+/, ''));
   await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 240000 });
   await page.evaluate(install);
   const ev = (f, a) => page.evaluate(f, a), wait = (ms) => page.waitForTimeout(ms);

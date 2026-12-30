@@ -90,7 +90,8 @@ export function createInput(target = window) {
     return false;
   };
 
-  return {
+  const out = {
+    mouseK: 1, // כמה מתנועת העכבר מגיעה למשחק: מצלמת הטלפון (ui/camera.js) מאטה בזום, או לוקחת את העכבר (0)
     down: isDown,
     pressed: (a) => pressedSet.has(a),
     released: (a) => releasedSet.has(a),
@@ -101,7 +102,7 @@ export function createInput(target = window) {
     },
     // אותו אובייקט בכל קריאה (בלי הקצאה בכל פריים) — קוראים ממנו מיד, לא שומרים אותו
     mouse() {
-      mOut.dx = mouse.dx; mOut.dy = mouse.dy; mOut.wheel = mouse.wheel; mOut.buttons = mouse.buttons; mOut.locked = mouse.locked;
+      mOut.dx = mouse.dx * out.mouseK; mOut.dy = mouse.dy * out.mouseK; mOut.wheel = mouse.wheel; mOut.buttons = mouse.buttons; mOut.locked = mouse.locked;
       mouse.dx = 0;
       mouse.dy = 0;
       mouse.wheel = 0;
@@ -138,4 +139,5 @@ export function createInput(target = window) {
       document.removeEventListener('pointerlockchange', plc);
     },
   };
+  return out;
 }

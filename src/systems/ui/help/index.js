@@ -75,13 +75,14 @@ export function createHelp(U, env) {
     const vid = api('player', 'vehicle'), inCar = !!vid;
     const veh = vid ? api('vehicles', 'get', vid) : null; // (r6-bikes) על אופניים השורה שונה: בלי ניטרו ובלי רדיו
     const air = inCar && U.airNow ? U.airNow() : null; // r5-fly
-    const s = { ctx: 'free', inCar, air, bike: !!veh && veh.type === 'bicycle', tractor: !!veh && veh.type === 'tractor', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop || e.overlay, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
+    const s = { ctx: 'free', inCar, air, bike: !!veh && veh.type === 'bicycle', tractor: !!veh && veh.type === 'tractor', horse: !!veh && veh.type === 'horse', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop || e.overlay, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
     if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
     else if (e.mode === 'menu') s.ctx = 'title';
     else if (e.open === 'map') s.ctx = 'map';
     else if (e.open === 'phone') { s.ctx = 'phone'; s.place = !!e.placeOpen || e.wide; }
     else if (e.choice) s.ctx = 'choice';
     else if (api('home', 'inside')) s.ctx = 'home';
+    else if (api('farm', 'riding')) s.ctx = 'cart'; // העגלה של החווה (r8-herd)
     else if (inRoom()) { s.ctx = 'room'; s.place = U.placeNear ? U.placeNear() : null; } // r4-inside-civic: בתוך מבנה אין רכב להיכנס אליו
     else {
       const act = api('missions', 'active');
@@ -143,7 +144,8 @@ export function createHelp(U, env) {
     S.cardsShown++;
     return true;
   }
-  function closeCard(why = 'api') {
+  function closeCard(why = 'api', pending = false) {
+    if (pending) S.pending = null;
     if (!S.card) return false;
     S.lastClosed.set(S.card.id, performance.now());
     S.card = null;
@@ -313,7 +315,7 @@ export function createHelp(U, env) {
     },
     missionStarted, missionEnded, missionStep() { S.briefCache = null; S.rowT = BAR_EVERY; },
     openScreen, closeScreen, toggleScreen: () => (S.screen ? closeScreen() : openScreen()),
-    showCard: (id, o) => showCard(id || (api('missions', 'active') || {}).id, o), closeCard,
+    showCard: (id, o) => showCard(id || (api('missions', 'active') || {}).id, o), closeCard, cardOpen: () => !!(S.card || S.pending),
     get pausing() { return S.pauseOwned; },
     get screenOpen() { return S.screen; },
     get cardVisible() { return !!(S.card && S.card.visible); },

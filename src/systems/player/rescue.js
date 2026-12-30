@@ -34,6 +34,8 @@
 import { PORT } from '../../shared/portstate.js';
 import './rescue.css';
 import { headingOf } from '../../core/util.js';
+// פני המים בנקודה: הים, או אגם הצפון (r8-north)
+const lvl = (W, x, z) => (W.waterLevel ? W.waterLevel(x, z) : 0) || 0;
 
 const CHECK = 0.25; // שניות בין בדיקות
 const WET_FREE = 3, WET_MISSION_CAR = 3.5, DRY_RESET = 1.2;
@@ -229,7 +231,7 @@ export function createRescue({ exitNow }) {
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
         const q = W.nearestRoad(x + Math.sin(a) * d, z - Math.cos(a) * d, 60);
-        if (!q || q.bridge || (W.isWater(q.x, q.z) && W.raycastGround(q.x, q.z) <= 0.05)) continue;
+        if (!q || q.bridge || (W.isWater(q.x, q.z) && W.raycastGround(q.x, q.z) <= lvl(W, q.x, q.z) + 0.05)) continue;
         const dd = (q.x - x) ** 2 + (q.z - z) ** 2;
         if (dd < bd) { bd = dd; best = q; }
       }
@@ -247,7 +249,7 @@ export function createRescue({ exitNow }) {
       const offs = onFoot ? [half + 1.2, -(half + 1.2), half - 0.6, 0] : [2.5, -2.5, 0];
       for (const o of offs) {
         const px = r.x + rx * o, pz = r.z + rz * o;
-        if (W.isWater(px, pz) && W.raycastGround(px, pz) <= 0.05) continue;
+        if (W.isWater(px, pz) && W.raycastGround(px, pz) <= lvl(W, px, pz) + 0.05) continue;
         if (inBuilding(px, null, pz, -0.4)) continue;
         return { x: px, z: pz, heading: o < 0 ? (h + Math.PI) % (Math.PI * 2) : h };
       }
@@ -275,7 +277,7 @@ export function createRescue({ exitNow }) {
   // נחסמו (כמעט לא זזים) — גם קיר שבצד נחשב: הולכים אל היעד לאורך הרציף, והעומק עוצר
   const CLIMB_SIDES = [0, 0.7, -0.7, 1.35, -1.35];
   function climbQuay(p) {
-    const W = A('world'), lv = W.waterLevel() || 0;
+    const W = A('world'), lv = lvl(W, p.x, p.z);
     for (const a of CLIMB_SIDES) {
       if (a && Math.abs(p.speed || 0) > 0.4) break;
       const sx = Math.sin(p.heading + a), cz = -Math.cos(p.heading + a);
@@ -380,6 +382,7 @@ export function createRescue({ exitNow }) {
     } catch { /* */ }
     try { if (A('fishing').shiftActive && A('fishing').shiftActive()) return 'mission'; } catch { /* */ } // משמרת מיון / תיקון רשת (fishing/life)
     try { const C = A('city').cablecar && A('city').cablecar(); if (C && C.riding && C.riding()) return 'cablecar'; } catch { /* */ } // נוסעים ברכבל (r3-cablecar): נסיעה של ~3 דקות, השליטה נעולה בכוונה
+    try { const K = A('city').funpark && A('city').funpark(); if (K && K.riding()) return 'cablecar'; } catch { /* */ } // על מתקן בפארק (r8-park)
     try { const R = A('city').rooms && A('city').rooms(); if (R && R.state && R.state() !== 'out') return 'rooms'; } catch { /* */ } // בתוך מבנה (ערכת החדרים): יוסף שבחוץ נעול בכוונה, אחרת הוא הולך שם במקביל
     return null;
   }
@@ -468,7 +471,7 @@ export function createRescue({ exitNow }) {
       boat = tm.kind === 'boat';
       // r2-unstuck (דיווח הבעלים "נכנסתי עם הרכב למים — המשחק נתקע"): בלי תנאי מהירות (רכב שצף עם גז זז מעל 5 קמ"ש),
       // ולפי המקום: מים עמוקים (‎>0.9 מ') מתחת לרכב ולא על גשר (y נמוך) — או שהרכב שקע (inWater, y<-0.3)
-      wet = !boat && ((W.isWater(v.x, v.z) && W.heightAt(v.x, v.z) < -0.9 && v.y < 1.2) || (!!tm.inWater && v.y < -0.3));
+      wet = !boat && ((W.isWater(v.x, v.z) && W.heightAt(v.x, v.z) < lvl(W, v.x, v.z) - 0.9 && v.y < lvl(W, v.x, v.z) + 1.2) || (!!tm.inWater && v.y < lvl(W, v.x, v.z) - 0.3));
       // תקוע: גז/רוורס בלי תזוזה, נטוי מאוד, או מושבת — 5 שנ' ברצף
       // מתחת לקרקע/לכביש (שומר כללי) — גם סירה שנפלה מתחת לקרקעית
       if (underCheck(v.x, v.y, v.z, step, true)) { autoCar(vid, 'car-underground'); return; }
@@ -498,13 +501,13 @@ export function createRescue({ exitNow }) {
       setHint(null); stuckT = 0;
       const p = P.positionInto ? P.positionInto(_p) : P.position();
       if (underCheck(p.x, p.y, p.z, step, false)) { toRoad('underground'); return; }
-      wet = W.isWater(p.x, p.z) && W.heightAt(p.x, p.z) < -0.45 && p.y < 0.2;
+      wet = W.isWater(p.x, p.z) && W.heightAt(p.x, p.z) < lvl(W, p.x, p.z) - 0.45 && p.y < lvl(W, p.x, p.z) + 0.2;
       // ברגל בתוך בניין: הולכים ולא זזים, בעומק הקופסה — 3 שנ'
       const inp = ctx.input;
       const walking = inp.down('up') || inp.down('down') || inp.down('left') || inp.down('right');
       buildT = !wet && P.controlEnabled() && walking && Math.abs(p.speed || 0) < 0.2 && inBuilding(p.x, p.y, p.z, 1.5) ? buildT + step : 0;
       if (buildT >= BUILD_AUTO) { toRoad('foot-building'); return; }
-      const up = walking && p.y < 0.2 && P.controlEnabled() && W.isWater(p.x, p.z) ? climbQuay(p) : null;
+      const up = walking && P.controlEnabled() && W.isWater(p.x, p.z) && p.y < lvl(W, p.x, p.z) + 0.2 ? climbQuay(p) : null;
       climbT = up ? climbT + step : 0;
       if (climbT >= CLIMB_T) {
         climbT = 0; wetT = 0;
@@ -535,7 +538,7 @@ export function createRescue({ exitNow }) {
     let r = null;
     for (const R of [250, 600]) {
       const q = W.nearestRoad ? W.nearestRoad(v.x, v.z, R) : null;
-      if (q && !(W.isWater(q.x, q.z) && W.raycastGround(q.x, q.z) < 0.05)) { r = q; break; }
+      if (q && !(W.isWater(q.x, q.z) && W.raycastGround(q.x, q.z) < lvl(W, q.x, q.z) + 0.05)) { r = q; break; }
     }
     // (r4-bridges) הכביש הקרוב ביותר הוא הפתח של גשר המגדלים כשהכנפיים למעלה (אין שם כביש) — מחפשים סביב, קודם הקרוב
     for (let d = 60; !r && d <= 480; d += 60) for (let k = 0; !r && k < 12; k++) {
@@ -553,7 +556,7 @@ export function createRescue({ exitNow }) {
     const P = A('player'), V = A('vehicles'), W = A('world');
     P.setControlEnabled(true);
     let res = V.get(p.vid) && V.respawnNear ? V.respawnNear(p.vid, p.at) : null;
-    if (res && W.isWater(res.x, res.z) && W.heightAt(res.x, res.z) < -0.45 && W.raycastGround(res.x, res.z) < 0.05) res = null;
+    if (res && W.isWater(res.x, res.z) && W.heightAt(res.x, res.z) < lvl(W, res.x, res.z) - 0.45 && W.raycastGround(res.x, res.z) < lvl(W, res.x, res.z) + 0.05) res = null;
     if (!res) {
       // לא הצלחנו — יוסף ברגל לשולי הכביש (והרכב נשאר)
       if (P.vehicle()) exitNow();
