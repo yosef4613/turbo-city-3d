@@ -573,7 +573,7 @@ export function createEngine(ctx, story, acts) {
     emit: (type, e) => ctx.emit(type, e),
     scene: (spec, lines, o = {}) => scenes.play(M, spec, lines, o),
     camPath: (points, o) => scenes.camPath(points, o),
-    busy: (m) => comms.busy(m.id),
+    busy: (m) => comms.busy(m.id), inScene: () => !!npcConv || scenes.active(),
     // שורות דרך של ch1_road.js: מתפזרות כמו say של השלב, נקטעות במכה, ונזרקות בהגעה
     roadSay: (m, g) => { const group = asGroup(g); if (group && M === m) comms.playTravel(group, { ...travelOf(m), owner: m.id, noRing: g.noRing }); },
     voiceDur: (id) => (acts.voiceDur || {})[id],

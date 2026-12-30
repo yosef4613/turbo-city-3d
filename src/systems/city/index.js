@@ -137,6 +137,7 @@ export default function create() {
   let roomsSave = null; // פנים המבנים (rooms): השמירה, אם נטענה לפני שנבנו
   let SEE = null;
   let terminalSave = null; // הטרמינל: מה שנקנה בחנויות שלו (אם נטען לפני שנבנה)
+  let parkSave = null; // פארק הטיילת: מה שנקנה ונאסף, אם נטען לפני שנבנה
   let mallSave = null; // הקניון: התיק מהשמירה, אם נטען לפני שהקניון נבנה
   let rockslide = null, rsForce = null; // מפולת הסלעים בגבעות (פרק 3): לפי המשימות; ‎?rockslide=1|0 — בכוח
   let ng = null, finder = null, edgeByPair = null;
@@ -217,7 +218,8 @@ export default function create() {
     if (!c) { map.set(k, (c = { key: k, size, cx: (i + 0.5) * size, cz: (j + 0.5) * size, jobs: [], detail: null, pg: null, pj: 0 })); dlists[size].push(c); }
     return c;
   };
-  const addDetail = (x, z, fn) => { for (const sz of [250, 500]) dcellOf(dsets[sz], sz, x, z).jobs.push(fn); };
+  // open — פרט שעומד בשטח פתוח, בלי קיר שמתחתיו (טרסות הקצה, r8-north): התא לא מוסתר לפי הקירות
+  const addDetail = (x, z, fn, open = false) => { for (const sz of [250, 500]) { const c = dcellOf(dsets[sz], sz, x, z); c.jobs.push(fn); if (open) c.open = true; } };
   // החלפת החלוקה (שינוי איכות): הרשתות של החלוקה הקודמת יוצאות מהזיכרון
   function setDetailSize(sz) {
     if (sz === dsize) return;
@@ -415,7 +417,9 @@ export default function create() {
         const l = segGrid.get(a * 1000 + b);
         if (!l) continue;
         for (let k = 0; k < l.length; k++) {
-          const s = l[k], d = segDist(x, z, s.ax, s.az, s.bx, s.bz);
+          const s = l[k];
+        if (s.rect) { const q = s.rect; if (x >= q[0] && x <= q[1] && z >= q[2] && z <= q[3] && -1 - s.pr < bestD) { bestD = -1 - s.pr; y = s.ya + (s.yb - s.ya) * (s.alongX ? (x - q[0]) / (q[1] - q[0]) : (z - q[2]) / (q[3] - q[2])); ext = false; } continue; } // מלבן ישר (funpark/) — בלי קצוות עגולים
+        const d = segDist(x, z, s.ax, s.az, s.bx, s.bz);
           if (d <= maxDist && d < bestD) { bestD = d; bestS = s; bx = SD[0]; bz = SD[1]; bt = SD[2]; }
         }
       }
@@ -441,6 +445,8 @@ export default function create() {
     terminal: () => (lm && lm.airport && lm.airport.terminal) || null,
     // הרכבל מההר לעיר (cablecar/): תכנון, קרונות, נסיעה — או null
     cablecar: () => (lm && lm.cablecar) || null,
+    funpark: () => (lm && lm.funpark) || null, // פארק הטיילת (funpark/)
+    photoList: (x, z, r) => (lm && lm.funpark ? lm.funpark.photoList(x, z, r) : []), // למצלמת הטלפון
     clocktower: () => (lm && lm.clocktower) || null, // מגדל השעון בכיכר (r4-fortress)
     fortress: () => (lm && lm.fortress) || null, // מבצר הצוק (r4-fortress)
     cruise: () => (lm && lm.cruise) || null, // מסוף הנוסעים (r6-cruise): info(), quay, flap
@@ -1216,7 +1222,7 @@ export default function create() {
   function detCells(t) {
     if (t.dc) return t.dc;
     const B = t.detail.geometry.boundingBox, out = [];
-    if (!B) return null;
+    if (!B || t.open) return null;
     for (const w of tileList) {
       if (!w.wc) continue;
       const c = w.wc.c;
@@ -1427,6 +1433,7 @@ export default function create() {
       const roadDist = (x, z) => { const b = nearestSeg(x, z, 60); return b ? { dist: Math.max(0, b.d - b.seg.hw), x: b.x, z: b.z } : null; };
       const dealer = await import('./rooms/dealer_exterior.js').catch((e) => { ctx.warn('סוכנות הרכב לא נטענה: ' + (e && e.message)); return null; }); // קובץ משלו (הגודל של city)
       const shuls = await import('./rooms/shuls_exterior.js').catch((e) => { ctx.warn('בתי הכנסת בשכונות לא נטענו: ' + (e && e.message)); return null; }); // r8-shuls — קובץ משלו
+      const aquarium = await import('./rooms/aquarium_exterior.js').catch((e) => { ctx.warn('האקווריום לא נטען: ' + (e && e.message)); return null; }); // r8-reef
       const env = {
         H, geo, district: districtAt, roadDist,
         detail: addDetail,
@@ -1447,7 +1454,7 @@ export default function create() {
         brands,
         vehicleSize: (type) => { const V = ctx.api('vehicles'); return V.spec ? V.spec(type) : null; },
         vehiclePos: (vid) => { const v = ctx.api('vehicles').get(vid); return v ? { x: v.x, z: v.z } : null; },
-        mats, net, dealer, shuls,
+        mats, net, dealer, shuls, aquarium,
         poi: (id) => (world.poi || []).find((p) => p.id === id) || null,
         extra: [],
         primes: [], // אטלסים שעולים לכרטיס ברצועות בסוף הבנייה (airport)
@@ -1502,6 +1509,8 @@ export default function create() {
       try { (await import('./rooms/highdeck.js')).withHighDecks(lm, { world, env, ctx }); } catch (e) { ctx.warn('המרפסות הגבוהות לא נבנו: ' + (e && e.message)); } // גג המלון, מרפסת המגדלור, גשר התאומים
       await breathe();
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
+      await breathe();
+      try { lm = (await import('./funpark/index.js')).withFunpark(lm, { world, env, ctx }); if (parkSave && lm.funpark) lm.funpark.load(parkSave); } catch (e) { ctx.warn('הפארק לא נבנה: ' + (e && e.message)); } // פארק הטיילת (r8-park)
       await breathe();
       try { (await import('../boats/pier_build.js')).buildPier({ env, ctx }); } catch (e) { ctx.warn('המזח של חנות הסירות: ' + (e && e.message)); } // r5-boats
       try { (await import('./ferrypier.js')).buildFerryPiers({ env }); } catch (e) { ctx.warn('מסופי המעבורת: ' + (e && e.message)); } // r5-port
@@ -1693,8 +1702,8 @@ export default function create() {
         if (M) M.add('city.landmarks', performance.now() - tm);
       }
     },
-    save: () => ({ ...(left ? { left: left.save() } : leftSave ? { left: leftSave } : {}), ...(props ? { broken: props.save() } : {}), ...(lm?.airport?.terminal?.save ? { terminal: lm.airport.terminal.save() } : terminalSave ? { terminal: terminalSave } : {}), ...(lm && lm.mall ? { mall: lm.mall.save() } : {}), ...(lm && lm.rooms ? { rooms: lm.rooms.save() } : roomsSave ? { rooms: roomsSave } : {}), ...(lm && lm.inside ? { inside: lm.inside.save() } : insideSave ? { inside: insideSave } : {}) }),
-    load(slice) { { const l = (slice && slice.left) || []; if (left) left.load(l); else leftSave = l; } if (props && slice && slice.broken) props.restore(slice.broken); if (lm?.airport?.terminal?.load) lm.airport.terminal.load(slice && slice.terminal); else terminalSave = (slice && slice.terminal) || null; if (lm && lm.mall) lm.mall.load((slice && slice.mall) || { bag: [] }); else mallSave = (slice && slice.mall) || null; /* שמירה בלי תיק — בלי הקניות של המשחק הקודם */ if (lm && lm.rooms) lm.rooms.load((slice && slice.rooms) || {}); else roomsSave = (slice && slice.rooms) || null; if (lm && lm.inside) lm.inside.load((slice && slice.inside) || { bag: [] }); else insideSave = (slice && slice.inside) || null; },
+    save: () => ({ ...(left ? { left: left.save() } : leftSave ? { left: leftSave } : {}), ...(props ? { broken: props.save() } : {}), ...(lm?.airport?.terminal?.save ? { terminal: lm.airport.terminal.save() } : terminalSave ? { terminal: terminalSave } : {}), ...(lm && lm.mall ? { mall: lm.mall.save() } : {}), ...(lm && lm.funpark ? { funpark: lm.funpark.save() } : parkSave ? { funpark: parkSave } : {}), ...(lm && lm.rooms ? { rooms: lm.rooms.save() } : roomsSave ? { rooms: roomsSave } : {}), ...(lm && lm.inside ? { inside: lm.inside.save() } : insideSave ? { inside: insideSave } : {}) }),
+    load(slice) { if (lm && lm.funpark) lm.funpark.load(slice && slice.funpark); else parkSave = (slice && slice.funpark) || null; { const l = (slice && slice.left) || []; if (left) left.load(l); else leftSave = l; } if (props && slice && slice.broken) props.restore(slice.broken); if (lm?.airport?.terminal?.load) lm.airport.terminal.load(slice && slice.terminal); else terminalSave = (slice && slice.terminal) || null; if (lm && lm.mall) lm.mall.load((slice && slice.mall) || { bag: [] }); else mallSave = (slice && slice.mall) || null; /* שמירה בלי תיק — בלי הקניות של המשחק הקודם */ if (lm && lm.rooms) lm.rooms.load((slice && slice.rooms) || {}); else roomsSave = (slice && slice.rooms) || null; if (lm && lm.inside) lm.inside.load((slice && slice.inside) || { bag: [] }); else insideSave = (slice && slice.inside) || null; },
     snapshot() {
       if (fb) return { ...fb.snapshot(), mode: 'fallback-grid' };
       const c = props.count();

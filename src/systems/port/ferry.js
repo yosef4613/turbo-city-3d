@@ -48,7 +48,7 @@ export function createFerry(E) {
       const outR = makeRoute(ho ? [...deckOut, ...Q.mid, [po.x, po.z]] : [...deckOut, L(-1.45 * sd, sd * (base + 4))], 8);
       const sAt = (R, x, z) => { const q = L(x, z); return nearS(R, q[0], q[1]); };
       r[id] = { D, sd, inR, outR, hi, ho, base, sQ: sAt(inR, 1.45 * sd, sd * 40), sRamp: sAt(inR, 0, sd * 35.5), sOff: sAt(outR, -1.45 * sd, sd * 38.5), sMerge: nearS(outR, Q.hold[0], Q.hold[1]), cross: id === 'A' && hi ? hi.s + 13 : null, // רק במרינה חוצים את הנתיב הנגדי
-        slot: (R, lz) => sAt(R, F.laneAI, lz) };
+        nook: (R, lz) => sAt(R, F.laneAI, lz) };
     }
     return r;
   }
@@ -80,13 +80,13 @@ export function createFerry(E) {
   // ---------- המכוניות ----------
   const free = () => cars.find((c) => c.st === 'free');
   const count = (f) => { let n = 0; for (const c of cars) if (f(c)) n++; return n; };
-  const queued = (id) => count((c) => c.st === 'in' && c.side === id && c.slot == null);
+  const queued = (id) => count((c) => c.st === 'in' && c.side === id && c.nook == null);
   const onDeck = () => count((c) => c.st === 'deck');
-  function drop(c, keep) { if (c.vid && V()) { if (keep) V().carry(c.vid, null); else V().despawn(c.vid); } c.vid = null; c.st = 'free'; c.slot = null; }
+  function drop(c, keep) { if (c.vid && V()) { if (keep) V().carry(c.vid, null); else V().despawn(c.vid); } c.vid = null; c.st = 'free'; c.nook = null; }
   function enqueue(id, vid, type, color, s, v) {
     const c = free(); if (!c) return null;
     const R = routes[id];
-    c.st = 'in'; c.side = id; c.slot = null; c.vid = vid || null; c.type = type || TYPES[Math.floor(rng.next() * TYPES.length)]; c.color = color ?? COLORS[Math.floor(rng.next() * COLORS.length)];
+    c.st = 'in'; c.side = id; c.nook = null; c.vid = vid || null; c.type = type || TYPES[Math.floor(rng.next() * TYPES.length)]; c.color = color ?? COLORS[Math.floor(rng.next() * COLORS.length)];
     c.s = s ?? R.sQ - queued(id) * GAP + GAP; c.v = v || 0; c.w = 0;
     place(c); return c;
   }
@@ -108,7 +108,7 @@ export function createFerry(E) {
   function gapAhead(c) {
     const fx = Math.sin(c.h), fz = -Math.cos(c.h); let g = 1e9;
     const see = (x, z, half, wide) => { const dx = x - c.x, dz = z - c.z, al = dx * fx + dz * fz, la = Math.abs(-dx * fz + dz * fx); if (al > 0.2 && al < 26 && la < wide) g = Math.min(g, al - 2.3 - half); };
-    for (const o of cars) if (o !== c && o.st !== 'free' && !(o.st !== c.st && o.st !== 'deck' && c.st !== 'deck' && o.side === c.side && (o.st === 'in') !== (c.st === 'in') && o.slot == null && c.slot == null)) see(o.x, o.z, 2.3, 1.7);
+    for (const o of cars) if (o !== c && o.st !== 'free' && !(o.st !== c.st && o.st !== 'deck' && c.st !== 'deck' && o.side === c.side && (o.st === 'in') !== (c.st === 'in') && o.nook == null && c.nook == null)) see(o.x, o.z, 2.3, 1.7);
     const v = V();
     for (const id of others) { const o = v.getInto ? v.getInto(id, pp) : v.get(id); if (o) see(o.x, o.z, 2.4, 2.1); }
     if (pl.foot && pl.ok) see(pl.x, pl.z, 0.4, 1.5);
@@ -137,7 +137,7 @@ export function createFerry(E) {
       for (const a of cs) {
         if (a.owner !== 'traffic' || a.fleet || a.bus || a.haul || a.kind !== 'car' || a.len > 5.2 || a.ferryNo || a.ghost || a.s < R.hi.s - 5 || a.s > R.hi.s + 2) continue;
         a.ferryNo = true; if (!rng.chance(0.6)) continue;
-        let tail = 1e9; for (const c of cars) if (c.st === 'in' && c.side === id && c.slot == null) tail = Math.min(tail, c.s);
+        let tail = 1e9; for (const c of cars) if (c.st === 'in' && c.side === id && c.nook == null) tail = Math.min(tail, c.s);
         if (tail < 12) continue;
         const { vid, type, color, v, x, z } = a;
         E.dropAgent(a, false);
@@ -182,20 +182,20 @@ export function createFerry(E) {
     }
     // פריקה: מי שעלה בצד השני יורד — הקרוב ליציאה ראשון
     let last = 1e9, moving = false;
-    for (const c of cars) { if (c.st === 'out' && c.side === id) { last = Math.min(last, c.s - R.slot(R.outR, c.lz)); if (c.s < R.sOff) moving = true; } if (c.st === 'in' && c.side === id && c.slot != null) moving = true; }
+    for (const c of cars) { if (c.st === 'out' && c.side === id) { last = Math.min(last, c.s - R.nook(R.outR, c.lz)); if (c.s < R.sOff) moving = true; } if (c.st === 'in' && c.side === id && c.nook != null) moving = true; }
     let next = null, left = 0;
     // המזח חסום (רכב שהשאירו עליו): אחרי דקה וחצי מי שתקוע על הרמפה חוזר למקומו על הסיפון, וממשיכים בלי לפרוק
     const jam = doneT > 90 && cars.some((c) => c.side === id && ((c.st === 'out' && c.s < R.sOff && c.w > 8) || c.st === 'back'));
     if (jam) { for (const c of cars) if (c.st === 'out' && c.side === id && c.s < R.sOff) c.st = 'back'; jammed = doneT; }
     const stop = jammed > 0;
     for (const c of cars) if (c.st === 'back') moving = true; else if (c.st === 'deck' && c.from !== id && !stop) { left++; if (!next || c.lz * sd > next.lz * sd) next = c; }
-    if (next && last > 5.5) { next.st = 'out'; next.side = id; next.s = R.slot(R.outR, next.lz); next.v = 0; next.w = 0; next.force = false; moving = true; stats.landed++; }
+    if (next && last > 5.5) { next.st = 'out'; next.side = id; next.s = R.nook(R.outR, next.lz); next.v = 0; next.w = 0; next.force = false; moving = true; stats.landed++; }
     // עלייה: כשכל היורדים מחוץ לרמפה, והנתיב של מכוניות העיר פנוי
-    const n = count((c) => (c.st === 'deck' && c.from === id) || (c.st === 'in' && c.side === id && c.slot != null));
+    const n = count((c) => (c.st === 'deck' && c.from === id) || (c.st === 'in' && c.side === id && c.nook != null));
     let canLoad = !stop && !left && !moving && n < DECK_N && doneT < F.dwell + 20 && !laneBlocked();
     if (canLoad) {
-      let q = null; for (const c of cars) if (c.st === 'in' && c.side === id && c.slot == null && (!q || c.s > q.s)) q = c;
-      if (q && q.s > R.sQ - 9) { q.slot = -sd * 15 + sd * n * GAP; q.tgt = R.slot(R.inR, q.slot); q.w = 0; moving = true; } else canLoad = !!q;
+      let q = null; for (const c of cars) if (c.st === 'in' && c.side === id && c.nook == null && (!q || c.s > q.s)) q = c;
+      if (q && q.s > R.sQ - 9) { q.nook = -sd * 15 + sd * n * GAP; q.tgt = R.nook(R.inR, q.nook); q.w = 0; moving = true; } else canLoad = !!q;
     }
     // יציאה
     holdWhy = '';
@@ -316,7 +316,7 @@ export function createFerry(E) {
     if (skip === 2 && skipT > 0.45) { const L = sh.phases[sh.ph].path.L; sh.s = Math.max(sh.s, L - 26); sh.v = sh.vs = 2.2; skip = 3; stats.skipped++; } else if (skip === 3 && skipT > 0.9) { try { u.fade(false, 500); } catch { /* */ } skip = 0; }
   }
   function update(dt, f) {
-    if (!sh) { sh = (PORT.fleet || []).find((s) => s.kind === 'carferry') || null; if (!sh) return; for (let i = 0; i < POOL; i++) cars.push({ i, st: 'free', side: 'A', slot: null, vid: null, type: 'sedan', color: 0, s: 0, v: 0, x: 0, z: 0, h: 0, lz: 0, w: 0, from: 'A', flip: false, kind: 'car', len: 4.6, wid: 1.9, hgt: 1.5, wb: 2.7, far: false, partMask: 0, _q: 0, force: false, tgt: 0 }); st.x = sh.x; st.z = sh.z; st.h = sh.h; }
+    if (!sh) { sh = (PORT.fleet || []).find((s) => s.kind === 'carferry') || null; if (!sh) return; for (let i = 0; i < POOL; i++) cars.push({ i, st: 'free', side: 'A', nook: null, vid: null, type: 'sedan', color: 0, s: 0, v: 0, x: 0, z: 0, h: 0, lz: 0, w: 0, from: 'A', flip: false, kind: 'car', len: 4.6, wid: 1.9, hgt: 1.5, wb: 2.7, far: false, partMask: 0, _q: 0, force: false, tgt: 0 }); st.x = sh.x; st.z = sh.z; st.h = sh.h; }
     if (!routes) { if ((routesT -= dt) > 0) return; routesT = 1; routes = buildRoutes(); setKerbs(); for (const id of ['A', 'B']) for (let i = 0; i < 2; i++) enqueue(id); }
     const x0 = st.x, z0 = st.z, h0 = st.h;
     const ph = sh.phases[sh.ph], d = Math.min(Math.hypot(f.x - sh.x, f.z - sh.z), Math.hypot(f.x - DOCKS.A.x, f.z - DOCKS.A.z), Math.hypot(f.x - DOCKS.B.x, f.z - DOCKS.B.z));
@@ -343,12 +343,12 @@ export function createFerry(E) {
     for (const id of ['A', 'B']) if (!dock || dock.id !== id) setGate(id, false, dt);
     if (real) divert(dt);
     // המכוניות
-    for (const id of ['A', 'B']) { let k = 0; const R = routes[id]; for (;;) { let q = null; for (const c of cars) if (c.st === 'in' && c.side === id && c.slot == null && c._q !== tick && (!q || c.s > q.s)) q = c; if (!q) break; q._q = tick; move(q, dt, R.sQ - k++ * GAP, R.inR); } }
+    for (const id of ['A', 'B']) { let k = 0; const R = routes[id]; for (;;) { let q = null; for (const c of cars) if (c.st === 'in' && c.side === id && c.nook == null && c._q !== tick && (!q || c.s > q.s)) q = c; if (!q) break; q._q = tick; move(q, dt, R.sQ - k++ * GAP, R.inR); } }
     tick++;
     for (const c of cars) {
-      if (c.st === 'in' && c.slot != null) {
+      if (c.st === 'in' && c.nook != null) {
         const R = routes[c.side]; move(c, dt, c.tgt, R.inR);
-        if (c.s > c.tgt - 0.06 && c.v < 0.12) { c.st = 'deck'; c.from = c.side; c.lz = c.slot; c.flip = R.sd < 0; c.slot = null; c.v = 0; stats.boarded++; place(c); }
+        if (c.s > c.tgt - 0.06 && c.v < 0.12) { c.st = 'deck'; c.from = c.side; c.lz = c.nook; c.flip = R.sd < 0; c.nook = null; c.v = 0; stats.boarded++; place(c); }
       } else if (c.st === 'out') {
         const R = routes[c.side]; let stop = R.outR.L;
         if (c.w > 14) c.force = true; // לא מחכים לנצח לכביש עמוס
@@ -356,7 +356,7 @@ export function createFerry(E) {
         move(c, dt, stop, R.outR);
         if (c.s >= R.outR.L - 0.08) { toRoad(c, R); continue; }
       } else if (c.st === 'back') { // ברוורס אל המקום
-        const R = routes[c.side], s = R.slot(R.outR, c.lz); c.s = Math.max(s, c.s - 1.8 * dt); c.v = 0; place(c);
+        const R = routes[c.side], s = R.nook(R.outR, c.lz); c.s = Math.max(s, c.s - 1.8 * dt); c.v = 0; place(c);
         if (c.s <= s) { c.st = 'deck'; place(c); }
       } else if (c.st === 'deck') place(c);
       if (c.st !== 'free') body(c, f, dt);
@@ -388,13 +388,13 @@ export function createFerry(E) {
     if (ptxt) prompt(null);
     if (skip) { try { api('ui').fade(false, 200); } catch { /* */ } skip = 0; }
     for (const id of ['A', 'B']) { gate[id] = 0; if (gateWall[id]) { gateWall[id] = false; wall('gate' + id, null, false); } }
-    for (const c of cars) { if (c.vid) { V().despawn(c.vid); c.vid = null; } if (c.st === 'out' || c.st === 'back') c.st = 'free'; else if (c.st === 'in' && c.slot != null) { c.st = 'deck'; c.from = c.side; c.lz = c.slot; c.flip = routes[c.side].sd < 0; c.slot = null; } }
+    for (const c of cars) { if (c.vid) { V().despawn(c.vid); c.vid = null; } if (c.st === 'out' || c.st === 'back') c.st = 'free'; else if (c.st === 'in' && c.nook != null) { c.st = 'deck'; c.from = c.side; c.lz = c.nook; c.flip = routes[c.side].sd < 0; c.nook = null; } }
     st.ramp[0] = st.ramp[1] = 0;
     if (!dock) return;
     doneT += dt; farN = (farN + 1) & 31; if (farN) return;
     const id = dock.id, sd = dock.side;
     if (doneT > 14) for (const c of cars) if (c.st === 'deck' && c.from !== id) { c.st = 'free'; stats.landed++; }
-    if (doneT > 30) { let n = count((c) => c.st === 'deck' && c.from === id); for (const c of cars) if (n < DECK_N && c.st === 'in' && c.side === id) { c.st = 'deck'; c.from = id; c.lz = -sd * 15 + sd * n++ * GAP; c.flip = sd < 0; c.slot = null; stats.boarded++; } }
+    if (doneT > 30) { let n = count((c) => c.st === 'deck' && c.from === id); for (const c of cars) if (n < DECK_N && c.st === 'in' && c.side === id) { c.st = 'deck'; c.from = id; c.lz = -sd * 15 + sd * n++ * GAP; c.flip = sd < 0; c.nook = null; stats.boarded++; } }
     phase = 'load';
     if (doneT > F.dwell && !(closed(id) && id === 'A')) { sh.go = true; stats.trips++; }
   }
@@ -433,7 +433,7 @@ export function createFerry(E) {
     },
     near: () => !sh || !routes || near || aboard || locked.length > 0 || skip > 0, update, extra, cars, st, stats,
     yardCars(out) { for (const c of cars) if (c.vid) out.push(c); },
-    state: () => ({ dock: dock ? dock.id : null, phase, t: Math.round(doneT * 10) / 10, x: st.x, z: st.z, h: st.h, ramp: [...st.ramp], gate: { ...gate }, aboard, locked: locked.map((q) => ({ ...q })), m23, hide: !!(sh && sh.hide), hold: holdWhy, cars: cars.filter((c) => c.st !== 'free').map((c) => ({ st: c.st, side: c.side, s: Math.round(c.s * 10) / 10, v: Math.round(c.v * 10) / 10, slot: c.slot, lz: c.lz, x: c.x, z: c.z, h: c.h, vid: c.vid })), stats: { ...stats }, eta: sh && routes ? { A: Math.round(eta('A')), B: Math.round(eta('B')) } : null }),
+    state: () => ({ dock: dock ? dock.id : null, phase, t: Math.round(doneT * 10) / 10, x: st.x, z: st.z, h: st.h, ramp: [...st.ramp], gate: { ...gate }, aboard, locked: locked.map((q) => ({ ...q })), m23, hide: !!(sh && sh.hide), hold: holdWhy, cars: cars.filter((c) => c.st !== 'free').map((c) => ({ st: c.st, side: c.side, s: Math.round(c.s * 10) / 10, v: Math.round(c.v * 10) / 10, slot: c.nook, lz: c.lz, x: c.x, z: c.z, h: c.h, vid: c.vid })), stats: { ...stats }, eta: sh && routes ? { A: Math.round(eta('A')), B: Math.round(eta('B')) } : null }),
     routes: () => routes, deckHeight: (x, z) => deckHeight(st, x, z),
     dispose() { PORT.ferry = null; PORT.onFerry = false; for (const c of cars) if (c.vid) { try { V().despawn(c.vid); } catch { /* */ } } },
   };

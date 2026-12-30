@@ -909,7 +909,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
         const R = r + sh.L / 2; if (Math.abs(sh.x - x) > R || Math.abs(sh.z - z) > R) continue;
         const e = sh.near || (sh.near = { x: 0, z: 0, heading: 0, len: sh.L, w: sh.obj.userData.info.B, v: 0 });
         const v = (ph.astern ? -1 : 1) * (sh.vs || 0), go = v * fleetT; // הצי מתקדם פעם בכמה צעדים כשהוא רחוק
-        e.x = sh.x + Math.sin(sh.h) * go; e.z = sh.z - Math.cos(sh.h) * go; e.heading = sh.h; e.v = v; out.push(e);
+        e.kind = sh.kind; e.x = sh.x + Math.sin(sh.h) * go; e.z = sh.z - Math.cos(sh.h) * go; e.heading = sh.h; e.v = v; out.push(e);
       }
       return out;
     },

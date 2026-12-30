@@ -43,6 +43,18 @@ const ROOM_LOOK = [
   [/^customs$/, ['city'], 'crane', 'blue'],
   [/^distribution$/, ['city'], 'crane', 'orange'],
   [/^hq$/, ['city'], 'briefcase', 'gold'],
+  [/^bakery$/, ['food', 'fun'], 'shop', 'orange'],
+  [/^icefactory$/, ['food', 'fun'], 'shop', 'pink'],
+  [/^choco$/, ['food', 'fun'], 'shop', 'sand'],
+  [/^printhouse$/, ['city', 'fun'], 'book', 'blue'],
+  [/^library$/, ['city', 'fun'], 'book', 'gold'],
+  [/^busstation$/, ['transport'], 'car', 'blue'],
+  [/^pitstop$/, ['fuel', 'fun'], 'wrench', 'red'],
+  [/^carpentry$/, ['city', 'fun'], 'toolbox', 'sand'],
+  [/^squaretower$/, ['city', 'fun'], 'skytower', 'teal'],
+  [/^aircargo$/, ['transport', 'fun'], 'plane', 'blue'],
+  [/^power$/, ['city', 'fun'], 'gear', 'gold'],
+  [/^community$/, ['fun', 'city'], 'home', 'orange'],
 ];
 // חנויות הרחוב: לפי סוג החדר (city/inside/rooms)
 const SHOP_LOOK = {
@@ -61,6 +73,8 @@ const SPECIAL = [
   (A) => { if (!(A('farm', 'markets') || []).length) return null; const b = BUILD.shop, [x, z] = farmW(b.u, b.v + b.d / 2), [ox, oz] = farmW(b.u, b.v + b.d / 2 + 1); return { id: 'farm', name: 'החווה — חוות טורבו', note: 'שדות, מטע וחנות התוצרת', cat: ['fun', 'shops'], icon: 'flower', tone: 'green', x, z, nx: ox - x, nz: oz - z }; },
   // הצפון (r8-north): החנויות של הכפר ושל האגם נכנסות לרשימה לבד (הדלתות שלהן); כאן המקומות בלי דלת
   (A) => [['north_lake', 'אגם הצפון', 'fish', 'blue', 'רציף דיג ושביל הליכה'], ['north_lookout', 'מצפה הרכס', 'eye', 'green', 'משקפות ונוף'], ['north_rally', 'ראלי היער', 'flag', 'red', 'מסלול עפר נגד השעון']].map(([id, name, icon, tone, outdoor]) => { const p = A('world', 'poi', id); return p && { id, name, cat: ['fun'], icon, tone, outdoor, x: p.x, z: p.z }; }).filter(Boolean),
+  // ספארי טורבו (r8-safari): השער הגדול, בסוף דרך הכרמים
+  (A) => { const g = A('safari', 'gate'); return at(g) && { id: 'safari', name: 'ספארי טורבו', note: "אריות, פילים וג'ירפות", cat: ['fun'], icon: 'paw', tone: 'orange', outdoor: 'נוסעים בין החיות', x: g.x, z: g.z, nx: 0, nz: -1 }; },
   // הבתים: קו הסף שלהם; אם עוד אין — נקודת הדלת שב-POI
   (A, U) => { const sill = A('home', 'sill'); const n = U.ctx.api('home')?.neighbor?.sill(0); return (A('home', 'pois') || []).map((q) => {
     const mine = q.id === 'player_home', s = mine ? sill : n, p = s || q.door;
@@ -75,6 +89,7 @@ const SPECIAL = [
   (A) => A('city', 'rooms')?.has('hotel') && { id: 'hotel', name: 'מלון המפרש', cat: ['hotels'], icon: 'bed', tone: 'teal', x: HOTEL.door.x, z: HOTEL.door.z, nx: 1, nz: 0 },
   (A) => { const d = A('city', 'island')?.light()?.door?.(); return at(d) && { id: 'baylight', name: d.name, cat: ['fun'], icon: 'lighthouse', tone: 'orange', x: d.x, z: d.z, nx: d.nx, nz: d.nz }; },
   (A) => { const d = A('city', 'clocktower')?.info().door; return at(d) && { id: 'clocktower', name: 'מגדל השעון', cat: ['fun'], icon: 'clocktower', tone: 'sand', x: d.x, z: d.z }; },
+  (A) => { const K = A('city', 'funpark'); return K && { id: 'funpark', name: K.park.name, note: 'רכבת הרים, גלגל ענק ודוכנים', cat: ['fun', 'food'], icon: 'ferris', tone: 'red', x: K.park.gate.x, z: K.park.gate.z, nx: 1, nz: 0 }; }, // r8-park
   // המבצר: ברכב מגיעים לתחתית שביל הנחש; הפנים (בור המים והארמון) — ברגל משם
   (A) => { const F = A('city', 'fortress'); const d = F && F.spot('foot'); return at(d) && { id: 'fortress', name: 'מבצר הצוק', note: 'עולים ברגל', cat: ['fun'], icon: 'fortress', tone: 'sand', x: d.x, z: d.z }; },
   // הרכבל: פתח אולם התחנה (31.3 מ' לאורך הציר), ולא הנקודה שלפניו — שם עובר בתחנה העליונה מעקה של מרפסת התצפית

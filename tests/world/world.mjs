@@ -5,6 +5,8 @@
 // במגרש הבית וברחבת שדה התעופה · גיבוי בכוח וכשל בריצה · בלי שגיאות קונסול.
 // שימוש: node tests/world/world.mjs [--shots <dir>]
 import { addNorth } from '../../src/shared/north.js';
+import { addEdge } from '../../src/shared/world_edge.js';
+import { worldAt } from '../../tools/bake_world.mjs';
 import '../../src/shared/terrain.js';
 import { palmPlan } from '../../src/shared/palm.js';
 import path from 'node:path';
@@ -57,10 +59,11 @@ try {
     // (r3-rail) ‏100 עצים פונו מהמסילה — 97 מרצועת הלולאה (על הקרקע, מתחת לסיפון ובתחנות) ו-3 מרצועת רכבת המשא (tools/worldgen/rail.mjs)
     // (r4-island) + הדקלים של אי הדקל, שנוספים בקוד (shared/palm.js → addPalm); (r4-bridges) ‏−2 שעמדו על שדרת המגדלים (shared/bigbridges.js)
     // (r4-synagogue) ‏+38: עצי הגן של בית הכנסת הגדול, פחות עצים שעמדו במגרש ומול הרחבה (city/synagogue/layout.js → applySite)
+    // (r7-dealer) ‏−1 במגרש סוכנות הרכב · (r8-shuls) ‏+11: עצי החצרות של בתי הכנסת בשכונות והישיבה, פחות מה שעמד שם (shared/shuls.js)
     // היער של הצפון (r8-north) נוסף בטעינה
     const nw = addNorth({ roads: { nodes: [{ id: 0, x: 2100, z: 80, kind: 'end' }], edges: [] }, props: { trees: [] } }), north = nw.props.trees.length;
-    // (r7-dealer) ‏−1 במגרש סוכנות הרכב · (r8-shuls) ‏+11: עצי החצרות של בתי הכנסת בשכונות והישיבה, פחות מה שעמד שם (shared/shuls.js)
-    ok('world.json נטען (11,060 עצים + דקלי האי − 2 של שדרת המגדלים + 38 של בית הכנסת הגדול + 11 סביב הקניון − 1 + 11 + היער של הצפון)', st.w.hasData && st.w.trees === 11096 + 11 - 1 + 11 + palmPlan().trees.length + north, `עצים ${st.w.trees}, מקומות ${st.w.pois}`);
+    const fw = worldAt(path.join(ROOT, 'data')), full = fw.props.trees.length, edged = addEdge(fw, isWater).props.trees.length; // (r8-north) הקצוות: יער במקום העצים הבודדים שהיו שם
+    ok('world.json נטען (11,060 עצים + דקלי האי − 2 של שדרת המגדלים + 38 של בית הכנסת הגדול + 11 סביב הקניון − 1 + 11 − 1 מול האקווריום + היער של הצפון)', st.w.hasData && full === 11096 + 11 - 1 + 11 - 1 + palmPlan().trees.length + north && st.w.trees === edged && edged > full + 3000, `עצים ${full}, ועם חגורת היער בקצות העולם ${st.w.trees}/${edged}, מקומות ${st.w.pois}`);
 
     // heightAt זהה למחולל — 1000 נקודות (כולל מחוץ למפה)
     let seed = 12345;

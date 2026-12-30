@@ -218,6 +218,7 @@ vec2 tcDuv;
   float cav = 0.4 + 0.9 * nC.r + 0.3 * nB.r;                    // הצללה זולה מגובה הפרט (ממוצע 1)
   vec3 grass = mix(c_grassDeep, mix(c_grassCool, c_grass, smoothstep(0.35, 0.65, nA.g * 0.5 + nS.r * 0.5)), smoothstep(0.2, 0.7, tuft));
   float dry = clamp(mB.r + (h - 35.0) * 0.00235 + (nA.r - 0.5) * 0.35 + (nS.r - 0.5) * 0.5, 0.0, 1.0);
+  float sav = smoothstep(0.92, 0.97, mB.r); // סוואנה (r8-safari): יובש 1 במסכה, גבוה מכל רובע. שם הכתמים רכים
   // עשב יבש: זהוב, עם ירקרק בכתמים
   vec3 dryg = mix(c_dryDeep, c_dry, smoothstep(0.2, 0.75, tuft));
   dryg = mix(dryg, c_olive, smoothstep(0.5, 0.72, nS.g * 0.55 + nB.g * 0.45) * 0.75);
@@ -226,11 +227,12 @@ vec2 tcDuv;
   vec3 soil = mix(c_dirt, c_dirtRed, smoothstep(0.4, 0.65, nA.b * 0.5 + nS.g * 0.5)) * (0.45 + 0.8 * nC.g + 0.3 * nB.r);
   soil = mix(soil, c_gravel * (0.5 + nC.b), smoothstep(0.62, 0.78, nC.b));
   float bare = smoothstep(0.56, 0.74, nS.a * 0.5 + nB.g * 0.5) * (0.25 + 0.6 * dry);
-  col = mix(col, soil, tcHB(bare, 1.0 - nC.r));
+  col = mix(col, soil, mix(tcHB(bare, 1.0 - nC.r), smoothstep(0.36, 0.86, nS.a * 0.45 + nB.g * 0.35 + nA.r * 0.2) * 0.62, sav));
   // --- חורש נמוך: כתמים עגולים כהים באזורים היבשים ---
   if (dry > 0.42 && mB.g < 1.0) {
     float scrub = smoothstep(0.55, 0.61, nB.b * 0.62 + nS.b * 0.38) * smoothstep(0.42, 0.75, dry) * (1.0 - mB.g);
-    col = mix(col, mix(c_maquis, c_olive, nB.r * 0.5) * (0.4 + 0.7 * nC.a + 0.5 * nB.g), scrub * 0.85);
+    col = mix(col, mix(c_maquis, c_olive, nB.r * 0.5) * (0.4 + 0.7 * nC.a + 0.5 * nB.g), scrub * 0.85 * (1.0 - sav));
+    col = mix(col, mix(c_olive, c_grass, 0.45) * cav, smoothstep(0.34, 0.78, nS.b * 0.5 + nA.b * 0.3 + nB.b * 0.2) * 0.5 * sav);
   }
 
   // --- שדות: לכל חלקה זהות. החלוקה — כמו fieldAt() למעלה; לא לשנות בלי לשנות שם ---

@@ -16,6 +16,7 @@ import { createGigs } from './jobs/gigs.js';
 import { closedNow } from '../city/synagogue/rides.js';
 import { palmStunt, palmRace } from './island.js';
 import { northRally, rallyPrize, rallyDone } from './rally.js'; // r8-north
+import { realStunt, flight, fromEdge, RAMPS } from '../../shared/ramps.js';
 const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow', 'ground', 'port'];
 const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', ground: 'm07', port: 'm16', photo: 'm05', races: 'm06' };
 
@@ -27,7 +28,8 @@ export function createSide(E, side, acts) {
   });
   const stunts = ((acts.stunts && acts.stunts.stunts) || []).map((s) => {
     const src = ((side && side.stunts) || []).find((x) => x.id === s.id) || {};
-    return { ...src, ...s, at: s.ramp };
+    const st = realStunt({ ...src, ...s }); // המקום, המידות והמהירות — shared/ramps.js
+    return { ...st, at: st.ramp };
   });
   // אי הדקל (r4-island): קפיצה ומסלול "סיבוב האי" — מוגדרים בקוד (island.js), בסוף הרשימות
   races.push(palmRace(), northRally());
@@ -251,11 +253,15 @@ export function createSide(E, side, acts) {
     if (r.wrong) return;
     if (r.slow) { E.notify(`מהר יותר! צריך ${need} קמ"ש (היית ב-${Math.round(r.kmh)}) — נסה שוב`, { kind: 'warn' }); return; }
     // קפיצה מדומה: המרחק נגזר מהמהירות, ולכן מי שהגיע למהירות שנכתבה — הצליח (היה: "צריך 95", ב-105 "קצרה מדי")
-    const good = r.kmh >= need && (r.virtual || (r.distance || 0) >= st.minDist);
+    // ברכב איטי (need נמוך מהכתוב) — גם המרחק הנדרש קצר יותר: 75% ממה שהמהירות הזאת נותנת מהרמפה הזאת
+    const air = RAMPS[st.id] ? fromEdge(RAMPS[st.id], r) : { dist: r.distance || 0, air: r.airtime || 0 };
+    const minDist = RAMPS[st.id] ? Math.min(st.minDist, Math.round(flight(RAMPS[st.id], need).dist * 0.75)) : st.minDist;
+    const good = r.kmh >= need && (r.virtual || air.dist >= minDist);
+    if (st.real && air.dist > 4) E.flash(`${Math.round(air.dist)} מ' · ${air.air.toFixed(1)} שנ' באוויר`, 2600, good ? 'ok' : 'warn');
     if (!good && r.soft && !st.real) return; // קפיצונת מקרית — לא נחשבת ניסיון (רמפה אמיתית — כן)
     stuntCand = null;
-    if (good) { stuntCool = 6; stuntSuccess(st, Math.round((r.distance || 0) * 10 + (r.airtime || 0) * 100 + r.kmh)); }
-    else E.notify(r.kmh < need ? `מהר יותר: צריך ${need} קמ"ש` : `קפיצה קצרה מדי — צריך ${st.minDist} מ'`);
+    if (good) { stuntCool = 6; stuntSuccess(st, Math.round(air.dist * 10 + air.air * 100 + r.kmh)); }
+    else E.notify(r.kmh < need ? `מהר יותר: צריך ${need} קמ"ש` : `קפיצה קצרה מדי — צריך ${minDist} מ'`);
   }
   function nearRamp(p) {
     for (const st of stunts) {

@@ -8,6 +8,7 @@ import { mergeParts } from '../src/core/data.js';
 import { applySite } from '../src/systems/city/synagogue/layout.js';
 import { applyDealer } from '../src/shared/dealer.js';
 import { applyShuls } from '../src/shared/shuls.js';
+import { applyAquarium } from '../src/shared/aquarium.js';
 import { addPalm } from '../src/shared/palm.js';
 import { addMallTrees } from '../src/shared/mall_grounds.js';
 import { extendWorld } from '../src/shared/bigbridges.js';
@@ -26,8 +27,8 @@ export function worldAt(dir) {
   const head = read('world.json'), out = mergeParts({}, head);
   delete out.parts;
   for (const n of head.parts || []) { const p = read(path.basename(n)); mergeParts(out, p.data && typeof p.data === 'object' && 'part' in p ? p.data : p); }
-  const w = applyShuls(applyDealer(applySite(out)));
-  addPalm(w); addMallTrees(w); extendWorld(w); addNorth(w);
+  const w = applyAquarium(applyShuls(applyDealer(applySite(out))));
+  addPalm(w); addMallTrees(w); extendWorld(w); addNorth(w); // (addEdge מוסיף רק עצים — לא נכנס לטביעה)
   return w;
 }
 

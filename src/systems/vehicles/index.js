@@ -40,6 +40,7 @@ import { createLiftShow } from './lift_show.js';
 import { derive, initDyn, place, stepFull, stepSimple, headingOfQ, waves } from './physics.js';
 import { createStatic, collideStatic, collidePair, railPoly, boxHits } from './collide.js';
 import { createGround } from './ground.js';
+import { edgeAt, EDGE } from '../../shared/world_edge.js';
 import { createTestGround } from './testground.js';
 import { createFx } from './fx.js';
 import { createCockpit, cabinEye } from './cockpit.js';
@@ -63,7 +64,7 @@ const KMH = 3.6;
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _s = new THREE.Vector3(1, 1, 1), _cam = new THREE.Vector3();
-const _qL = new THREE.Quaternion(), Z_AX = new THREE.Vector3(0, 0, 1);
+const _qL = new THREE.Quaternion(), Z_AX = new THREE.Vector3(0, 0, 1), X_AX = new THREE.Vector3(1, 0, 0);
 const LEAN_SIGN = -1;
 const _pm = new THREE.Matrix4(), _frus = new THREE.Frustum(), _sph = new THREE.Sphere();
 // הרכב בתוך חרוט הראייה? (כדור סביבו, עם שוליים — הצל של הגלגלים נופל גם קצת מחוץ לתמונה)
@@ -374,7 +375,7 @@ export default function create() {
     let sail = null; // מפרש ומנור על ציר התורן — מסתובבים לפי הרוח (r5-boats)
     if (G.sail) { sail = new THREE.Mesh(G.sail.geo, detailMaterial(e)); sail.position.set(...G.sail.pivot); sail.castShadow = sail.receiveShadow = true; grp.add(sail); }
     let wheels = null;
-    if (G.wheelGeo) {
+    if (G.wheelGeo && info.id !== 'horse') {
       wheels = new THREE.InstancedMesh(wheelsOf(v, G, !near0), detailMaterial(e), info.tandem ? 6 : 4); // סרן אחורי כפול: 6 גלגלים, הפיזיקה — 4
       wheels.castShadow = true;
       wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -469,7 +470,7 @@ export default function create() {
   });
 
   function damage(v, amt) {
-    if (amt <= 0 || v.destroyed) return;
+    if (amt <= 0 || v.destroyed || v.ph.horse) return; // אף חיה לא נפגעת
     amt *= v.damageMul != null ? v.damageMul : 1; // setDamageMul (משימות: 0.3 בהדרכה)
     if (amt <= 0) return;
     const before = v.damage;
@@ -1017,6 +1018,7 @@ export default function create() {
     // (r6-bikes) הדוושות של האופניים — לרגלי הרוכב (player): זווית, ציר הארכובה (מקומי), רגל על הקרקע 0..1
     pedals(id, out = {}) {
       const v = list.get(id);
+      if (v && v.info.id === 'horse') { out.horse = true; out.a = v.crank; out.y = 0; out.z = 0; out.foot = 0; out.on = v.pedaling; out.kmh = Math.abs(v.speed) * 3.6; out.air = !v.onGround; out.vy = v.vel ? v.vel.y : 0; return out; }
       if (!v || v.info.id !== 'bicycle') return null;
       out.a = v.crank; out.y = v.info.r - 0.05; out.z = v.info.zR - 0.43; out.foot = v.footDown; out.on = v.pedaling; out.kmh = Math.abs(v.speed) * 3.6;
       return out;
@@ -1331,6 +1333,17 @@ export default function create() {
   let waveR = null, waveT = 0, waveX = null;
   const swellFn = (x, z) => (waveR ? Number(waveR.waveAt(x, z, waveT)) || 0 : 0) + (waveX ? Number(waveX(x, z, waveT)) || 0 : 0);
   let lowQ = false, stepNo = 0, testMode = false, frameNo = 0;
+  // קצה העולם (r8-north, shared/world_edge.js): לפני חגורת היער מאטים את מה שנוסע החוצה, ומסובבים את הרכב בעדינות חזרה. בלי הקצאות
+  const _edge = { d: 0, nx: 0, nz: 0 }, _eq = new THREE.Quaternion(), _eu = new THREE.Vector3(0, 1, 0), _ef = new THREE.Vector3(); let edgeT = -99;
+  function holdEdge(v, dt) {
+    const E1 = _edge, k = Math.min(1, (EDGE.soft - E1.d) / (EDGE.soft - EDGE.stop)), out = -(v.vel.x * E1.nx + v.vel.z * E1.nz), max = 16 * (1 - k), sp = Math.sqrt(v.vel.x * v.vel.x + v.vel.z * v.vel.z);
+    if (out > max) { const c = (out - max) * Math.min(1, dt * 9); v.vel.x += E1.nx * c; v.vel.z += E1.nz * c; }
+    if (E1.d < EDGE.stop) { const c = dt * Math.min(9, 2 + (EDGE.stop - E1.d) * 1.5); v.vel.x += E1.nx * c; v.vel.z += E1.nz * c; }
+    // הכיוון של החרטום מול הכיוון פנימה: מסתובבים לצד הקרוב, לפי המהירות (רכב עומד לא מסתובב במקום)
+    _ef.set(0, 0, -1).applyQuaternion(v.q); const face = _ef.x * E1.nx + _ef.z * E1.nz;
+    if (out > 0.4 && face < 0.35 && sp > 0.8) { const side = _ef.x * E1.nz - _ef.z * E1.nx > 0 ? -1 : 1, a = side * 1.5 * k * Math.min(1, sp / 5) * dt; _eq.setFromAxisAngle(_eu, a); v.q.premultiply(_eq); const c = Math.cos(a), s = Math.sin(a), vx = v.vel.x; v.vel.x = vx * c + v.vel.z * s; v.vel.z = -vx * s + v.vel.z * c; }
+    if (out > 1 && k > 0.25 && simT - edgeT > 12) { edgeT = simT; ctx.emit('world:edge', { x: v.p.x, z: v.p.z }); }
+  }
   function update(dt) {
     const t0 = performance.now();
     simT += dt;
@@ -1372,6 +1385,7 @@ export default function create() {
       else if (v.tier === 'full') stepFull(v, dt, E);
       else { const sdt = dt + v._skipDt; stepSimple(v, sdt, E); }
       v._skipDt = 0;
+      if (v.driver === 'player' && !v.ph.boat && edgeAt(v.p.x, v.p.z, _edge) && _edge.d < EDGE.soft) holdEdge(v, dt); // קצה העולם (r8-north)
       if (!(v.p.x - v.p.x === 0 && v.p.y - v.p.y === 0 && v.q._w - v.q._w === 0)) { // לא סופי (Number.isFinite מקצה)
         // הגנה: מצב לא תקין → חוזרים לנקודה האחרונה
         v.p.copy(v.prevP); v.q.copy(v.prevQ); v.vel.set(0, 0, 0); v.w.set(0, 0, 0);
@@ -1697,6 +1711,13 @@ export default function create() {
         }
         _qL.setFromAxisAngle(Z_AX, LEAN_SIGN * v._lean);
         vis.grp.quaternion.multiply(_qL);
+        if (v.ph.horse) { // (r8-herd) הסוס, האוכף והרוכב יחד: נדנוד הדהירה, החזה למעלה בזינוק ולמטה בנחיתה. lift — הצל נשאר על הקרקע
+          const kv = Math.abs(v.speed), ga = Math.max(0, Math.min(1, (kv - 6) / 3)), air = !v.onGround, sn = Math.sin(v.crank), tgt = air ? Math.max(-0.22, Math.min(0.24, v.vel.y * 0.05)) : 0;
+          v._rear = (v._rear || 0) + (tgt - (v._rear || 0)) * Math.min(1, dtR * 9); if (!air) v._gy = vis.grp.position.y;
+          const up = air ? 0 : 0.02 * Math.min(1, kv / 3) * Math.abs(sn) + 0.05 * ga * Math.max(0, sn);
+          vis.grp.userData.lift = up + (air && v._gy !== undefined ? Math.max(0, Math.min(3, vis.grp.position.y - v._gy)) : 0); vis.grp.position.y += up;
+          const ti = vis.grp.userData.tilt = v._rear - (air ? 0 : ga * 0.055 * Math.sin(v.crank + 0.6)); vis.grp.quaternion.multiply(_qL.setFromAxisAngle(X_AX, ti));
+        }
       }
       if (vis.crank) vis.crank.value.x = v.crank;
       // רמת פירוט
@@ -1851,15 +1872,6 @@ export default function create() {
     g.updateMatrixWorld();
     const M = g.matrixWorld;
     const info = v.info;
-    // אבק על דרכי העפר (r8-north): מהגלגלים האחוריים, לפי המהירות; אחרי גשם — כמעט בלי
-    if (v.gnd && v.gnd.surf === 'dirt' && !v.sleep && v.tier === 'full' && Math.abs(v.speed) > 5) {
-      const sp = Math.min(26, Math.abs(v.speed)), dry = 1 - 0.9 * Math.min(1, Number(ctx.api('render').wetness()) || 0);
-      for (let i = 0; i < v.wheels.length; i++) {
-        const w = v.wheels[i]; if (!w.contact || w.lz < 0) continue;
-        _p.set(w.lx, 0.12, w.lz + v.ph.comZ + 0.3).applyMatrix4(M);
-        for (let n = poissonish(sp * 0.62 * dry * dt, w), k = 0; k < n; k++) fx.smoke.spawn({ x: _p.x + (Math.random() - 0.5) * 0.5, y: _p.y, z: _p.z + (Math.random() - 0.5) * 0.5, vx: v.vel.x * 0.22 + (Math.random() - 0.5) * 1.6, vy: 0.5 + Math.random() * 0.9, vz: v.vel.z * 0.22 + (Math.random() - 0.5) * 1.6, life: 0, max: 1.5 + Math.random() * 1.3, s0: 0.45, s1: 1.7 + sp * 0.06, a0: 0.13 + sp * 0.005, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.8, r: 0.74, g: 0.61, b: 0.44, seed: Math.random(), drag: 1.3, lift: 0.12 });
-      }
-    }
     // רסס מכביש רטוב (r8-seasons): שובל דק מאחורי הגלגלים האחוריים, חזק יותר עם המהירות
     const spd = Math.abs(v.speed);
     if (roadWet > 0.25 && spd > 6 && !v.sleep && v.tier === 'full' && info.kind === 'car') {
@@ -1869,6 +1881,15 @@ export default function create() {
         _p.set(sd * (info.w * 0.5 - 0.16 + Math.random() * 0.14), 0.08 + Math.random() * 0.12, info.len * 0.5 - 0.55 + Math.random() * 0.5).applyMatrix4(M);
         fx.smoke.spawn({ x: _p.x, y: _p.y, z: _p.z, vx: v.vel.x * (0.42 + Math.random() * 0.2) + (Math.random() - 0.5) * 1.1, vy: 0.5 + 1.5 * k * Math.random(), vz: v.vel.z * (0.42 + Math.random() * 0.2) + (Math.random() - 0.5) * 1.1,
           life: 0, max: 0.38 + 0.35 * Math.random(), s0: 0.14, s1: 0.5 + 0.75 * k, a0: 0.1 + 0.2 * k, rot: Math.random() * 6, vr: 0, seed: Math.random(), drag: 1.6, lift: -2.2, r: dim * 0.94, g: dim * 0.98, b: dim });
+      }
+    }
+    // אבק על דרכי העפר (r8-north): מהגלגלים האחוריים, לפי המהירות; אחרי גשם — כמעט בלי
+    if (v.gnd && v.gnd.surf === 'dirt' && !v.sleep && v.tier === 'full' && Math.abs(v.speed) > 5) {
+      const sp = Math.min(26, Math.abs(v.speed)), dry = 1 - 0.9 * Math.min(1, Number(ctx.api('render').wetness()) || 0);
+      for (let i = 0; i < v.wheels.length; i++) {
+        const w = v.wheels[i]; if (!w.contact || w.lz < 0) continue;
+        _p.set(w.lx, 0.12, w.lz + v.ph.comZ + 0.3).applyMatrix4(M);
+        for (let n = poissonish(sp * 0.62 * dry * dt, w), k = 0; k < n; k++) fx.smoke.spawn({ x: _p.x + (Math.random() - 0.5) * 0.5, y: _p.y, z: _p.z + (Math.random() - 0.5) * 0.5, vx: v.vel.x * 0.22 + (Math.random() - 0.5) * 1.6, vy: 0.5 + Math.random() * 0.9, vz: v.vel.z * 0.22 + (Math.random() - 0.5) * 1.6, life: 0, max: 1.5 + Math.random() * 1.3, s0: 0.45, s1: 1.7 + sp * 0.06, a0: 0.13 + sp * 0.005, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.8, r: 0.74, g: 0.61, b: 0.44, seed: Math.random(), drag: 1.3, lift: 0.12 });
       }
     }
     // עשן צמיגים + סימני בלימה

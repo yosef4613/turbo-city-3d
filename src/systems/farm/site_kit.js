@@ -22,8 +22,10 @@ export const C = {
 };
 const c3 = (c) => (typeof c === 'string' ? col(c) : c);
 
-export function createKit(H) {
-  const HL = (u, v) => { const p = farmW(u, v); return H(p[0], p[1]); };
+// fr — מסגרת אחרת ({ W(u, v) → [x, z], a, x, z, ca, sa }); ברירת המחדל — החווה (הספארי: shared/safari.js)
+const FARM_FR = { W: farmW, a: F.a, x: F.x, z: F.z, ca: F.ca, sa: F.sa };
+export function createKit(H, fr = FARM_FR) {
+  const HL = (u, v) => { const p = fr.W(u, v); return H(p[0], p[1]); };
   const k = {
     HL, statics: [], g: null,
     walk: [], // להולך הרגל ולמצלמה (shared/volumes.js): ['floor' | 'ramp' | 'wall' | 'ceil', ...] במסגרת המקומית
@@ -93,7 +95,12 @@ export function createKit(H) {
     solid(id, u0, v0, u1, v1, h, base) {
       let lo = Infinity, hi = -Infinity;
       for (const [u, v] of [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]) { const y = HL(u, v); lo = Math.min(lo, y); hi = Math.max(hi, y); }
-      k.statics.push({ id: 'farm:' + id, pts: [farmW(u0, v1), farmW(u1, v1), farmW(u1, v0), farmW(u0, v0)], h: base == null ? h + hi - lo : h, base: base == null ? lo : base });
+      k.statics.push({ id: (fr.id || 'farm') + ':' + id, pts: [fr.W(u0, v1), fr.W(u1, v1), fr.W(u1, v0), fr.W(u0, v0)], h: base == null ? h + hi - lo : h, base: base == null ? lo : base });
+    },
+    // (r8-safari) התנגשות לאורך קו בכל כיוון: a, b — [u, v], w — חצי עובי
+    line(id, a, b, w, h) {
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = (-(b[1] - a[1]) / L) * w, z = ((b[0] - a[0]) / L) * w, y0 = HL(a[0], a[1]), y1 = HL(b[0], b[1]);
+      k.statics.push({ id: (fr.id || 'farm') + ':' + id, pts: [fr.W(a[0] + x, a[1] + z), fr.W(b[0] + x, b[1] + z), fr.W(b[0] - x, b[1] - z), fr.W(a[0] - x, a[1] - z)], h: h + Math.abs(y1 - y0), base: Math.min(y0, y1), line: [a, b, w] });
     },
     // תקרה למצלמה: מלבן שהגובה שלו משתנה לאורך v (מ-y0 ב-v0 אל y1 ב-v1)
     roof(u0, v0, u1, v1, y0, y1) { const s = (y1 - y0) / (v1 - v0); k.walk.push(['ceil', [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], [y0 - s * v0, 0, s]]); },
@@ -158,7 +165,7 @@ export function roomLight({ amb = 0.4, lamps = [], days = [], floor = () => 0, r
 }
 
 // העברה מהמסגרת המקומית לעולם
-export function toWorld(g) {
+export function toWorld(g, F = FARM_FR) {
   const p = g.p, n = g.n;
   for (let i = 0, e = g.count * 3; i < e; i += 3) {
     const u = p[i], v = p[i + 2], a = n[i], b = n[i + 2];
@@ -170,7 +177,7 @@ export function toWorld(g) {
 
 // ---------- שלטים: הלוח של העיר במסגרת המקומית. face: 's' (אל ‎+v), 'n', 'e', 'w' או זווית ----------
 const FACE = { s: 0, e: Math.PI / 2, n: Math.PI, w: -Math.PI / 2 };
-export function signKit(board) {
+export function signKit(board, F = FARM_FR) {
   return {
     board,
     live: [], // תאים שתלויים בנתונים שנטענים (לוגו, מחירים) — מצוירים שוב אם הגיעו אחרי הבנייה
@@ -178,7 +185,7 @@ export function signKit(board) {
     liveCell(w, h, draw, max) { const c = this.cell(w, h, draw, max); this.live.push(c); return c; },
     // y — תחתית השלט
     put(cell, u, v, y, w, h, face, em = [0.12, 0.9], tilt = 0) {
-      const [x, z] = farmW(u, v), a = typeof face === 'number' ? face : FACE[face], g = new THREE.PlaneGeometry(w, h);
+      const [x, z] = F.W(u, v), a = typeof face === 'number' ? face : FACE[face], g = new THREE.PlaneGeometry(w, h);
       if (tilt) g.rotateX(tilt);
       return board.add(cell, g, x, y + h / 2, z, a + F.a, em);
     },

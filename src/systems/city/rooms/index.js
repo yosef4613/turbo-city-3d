@@ -62,7 +62,10 @@ export function withRooms(lm, { world, env, ctx }) {
   }
   const preload = (pl) => { if (state === 'out') prepare(pl); };
   // כוכבי משטרה נועלים כל מבנה, חוץ מתחנת המשטרה (wantedOk) ומהמבנה שהמשימה הפעילה שולחת אליו: בלי זה השחקן עומד מול דלת נעולה וההוראה אומרת "היכנס"
-  const goal = (pl) => { let t = null; try { const a = A('missions') && A('missions').active(); t = a && a.target; } catch { /* */ } return !!t && Number.isFinite(t.x) && pl.doors.some((d) => Math.hypot((d.ox ?? d.x) - t.x, (d.oz ?? d.z) - t.z) < 6); };
+  // המשימה עצמה שואלת לפעמים "הדלת סגורה?" (places → shutWhy) כדי לקבוע את היעד. בלי busy השאלות קוראות זו לזו בלי סוף, והמשחק קופא. המטמון: פעם אחת לכל המבנים
+  let tgt = null, tgtAt = -1e9, busy = false;
+  const target = () => { if (busy || performance.now() - tgtAt < 50) return tgt; busy = true; try { const a = A('missions') && A('missions').active(); tgt = (a && a.target) || null; } catch { tgt = null; } finally { busy = false; tgtAt = performance.now(); } return tgt; };
+  const goal = (pl) => { const t = target(); return !!t && Number.isFinite(t.x) && pl.doors.some((d) => Math.hypot((d.ox ?? d.x) - t.x, (d.oz ?? d.z) - t.z) < 6); };
   const hunted = (pl) => (call('police', 'wanted') || 0) > 0 && !pl.wantedOk && !goal(pl);
   // מתקרבים לאזור של מבנה עם פנים (120 מ') — האטלס המשותף נבנה בשקט, פעם אחת
   let warmed = false; const warmAtlas = () => { warmed = true; loadKit().then((r) => { let t = performance.now(); return r.warm(async () => { if (performance.now() - t > 4) { await breathe(); t = performance.now(); } }); }).catch(() => {}); };

@@ -70,7 +70,7 @@ export function createCarHall(U, ctx) {
   // ---------- המסך ----------
   function open(o = {}) {
     if (S.on) close(true);
-    S.on = true; S.o = o; S.cat = o.mine ? 'mine' : o.tab || 'all'; S.rich = false; S.desc = false; S.cur = null; S.t = performance.now(); S.cash = null; S.bought = 0; looks.clear();
+    S.on = true; S.o = o; S.cat = o.mine ? 'mine' : o.tab || 'all'; S.rich = false; S.desc = false; S.cur = null; S.t = performance.now(); S.cash = null; S.bought = 0; S.wait = 0; looks.clear();
     read();
     try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ }
     E.chips = h('div', { class: 'ch-chips' }); E.grid = h('div', { class: 'ch-grid' }); E.list = h('div', { class: 'ch-list', on: { wheel: (e) => e.stopPropagation() } }, E.grid);
@@ -175,13 +175,13 @@ export function createCarHall(U, ctx) {
   function extra(q) { const v = S.cur, o = S.o; if (!v || (q.on && !q.on(v))) return; const r = q.run(v, lookOf(v)); if (r === true) { if (S.o === o) close(); if (q.after) q.after(v); } else if (r && r.reason) say(r.reason, true); }
   const say = (t, bad) => { if (!E.msg) return; E.msg.textContent = t; E.msg.className = 'ch-msg'; void E.msg.offsetWidth; E.msg.className = 'ch-msg on' + (bad ? ' bad' : ''); };
   function act() {
-    const v = S.cur; if (!v || performance.now() - S.bought < 700) return; // לחיצה כפולה על F לא מוציאה מיד את מה שנקנה עכשיו
+    const v = S.cur; if (!v || S.wait > 0 || performance.now() - S.bought < 700) return; // לחיצה כפולה על F לא מוציאה מיד את מה שנקנה עכשיו
     if (v.owned) { const o = S.o; if (o.take) { if (o.take(v)) close(); return; } if (takeCar(U, v.id, { done: () => close() }) === false && ((eco('takeInfo', v.id) || {}).garage)) close(); return; }
     if (v.reason && v.reason !== 'אין מספיק כסף') { say(v.reason, true); return; }
     if (v.price > U.money()) { say('חסרים לך ' + fmtMoney(v.price - U.money()), true); return; }
     const got = S.o.buy ? S.o.buy(v, lookOf(v)) : eco('buyVehicle', v.id), ok = got && got.ok !== false;
     if (!ok) { say((got && got.reason) || 'הקנייה לא הצליחה — נסו שוב', true); return; }
-    S.bought = performance.now(); read(); const n = S.all.find((q) => q.id === v.id) || v; S.cur = n;
+    S.bought = performance.now(); S.wait = 10; const tick = () => { if (--S.wait > 0) requestAnimationFrame(tick); }; requestAnimationFrame(tick); /* וגם 10 ציורים של המסך: במחשב איטי הזמן לבדו עובר לפני שרואים שנקנה */ read(); const n = S.all.find((q) => q.id === v.id) || v; S.cur = n;
     if (S.rich) S.rich = false;
     refresh(); say('בשעה טובה! ' + v.name + ' שלך'); U.emit('ui:hall-buy', { id: v.id, vid: n.vid || null });
     if (S.o.onBuy && S.o.onBuy(n, n.vid || null) === true) close();

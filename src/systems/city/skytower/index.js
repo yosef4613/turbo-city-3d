@@ -538,6 +538,7 @@ export function withSkytower(lm, { world, env, ctx }) {
   };
   // לבדיקות ולממשק
   lm.skytower = {
+    wheel: () => (extras && extras.wheel ? extras.wheel() : null), // הגלגל הענק: הפארק מסובב אותו כשעולים (funpark/)
     // הפנים: enter('lobby'|'deck'), exit(), inside(), in() — הבקר (לבדיקות), door() — הדלת בחוץ, sill() — קו הסף
     enter: (start) => enterInterior(start),
     exit: (o) => (IN.ctl ? IN.ctl.exit(o) : false),

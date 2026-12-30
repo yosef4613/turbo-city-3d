@@ -9,7 +9,8 @@ export const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) 
 export const hash = (x) => { const s = Math.sin(x * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 export const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
 // תנועות: מצב לכל קודקוד
-export const RIG = { none: 0, head: 1, leg: 2, wing: 3, tail: 4, wave: 5, leash: 6, paw: 7 };
+// (r8-safari) mane — כמו ראש, ונעלמת כש-iB.w = 0 (לביאה, גור); ear — אוזן גדולה סביב ציר אנכי: piv [x, z, y, z של הראש]; trunk — כמו ראש, ומתנדנד לצד לפי z שב-rig
+export const RIG = { none: 0, head: 1, leg: 2, wing: 3, tail: 4, wave: 5, leash: 6, paw: 7, mane: 8, ear: 9, trunk: 10 };
 // סוג הצבע (האלפא): פרווה (r פסים, g לבן, b הצללה) · צבע קבוע · צבע שאפשר לגוון לכל מופע · יונה: צוואר מתחלף ופסי הכנף
 // (הסדר חשוב: האלפא נמתחת בין קודקודים, ולכן רק סוגים שכנים נוגעים זה בזה)
 export const COAT = 0, FIX = 0.5, TINT = 0.8, IRID = 1;
@@ -17,6 +18,11 @@ export const COAT = 0, FIX = 0.5, TINT = 0.8, IRID = 1;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+// (r8-safari) גרסה רחוקה מאותן טבלאות בדיוק: פחות צלעות ופחות חתכים, בלי עיניים. farShape(() => lion()) → גאומטריה קטנה
+let THIN = false;
+export function farShape(fn) { THIN = true; try { return fn(); } finally { THIN = false; } }
+const thin = (K) => { const o = []; for (let i = 0; i < K; i++) if (i === 0 || i === K - 1 || (K <= 4 ? false : i % 2 === 0)) o.push(i); if (o.length < 3 && K > 2) o.splice(1, 0, K >> 1); return o; };
 
 export class Body {
   constructor() { this.a = []; this.b = []; this.c = []; this.r = []; this.p = []; this.i = []; }
@@ -26,7 +32,8 @@ export class Body {
    * col(u, d, p) → [r, g, b, a] (d — הכיוון מהמרכז, p — המקום), rig(u) → [מצב, משקל, z, w], piv [4], mirror — גם בצד השני
    */
   loft(A, o = {}) {
-    const n = o.n || 8, K = A.length, B = o.B || A;
+    if (THIN && o.fine) return this;
+    const n = THIN ? Math.max(3, Math.min(6, Math.ceil((o.n || 8) * 0.45))) : o.n || 8, K = A.length, B = o.B || A, R = THIN ? thin(K) : null, KR = R ? R.length : K;
     const ring = (S, hint, i) => {
       const s = S[i], q = S[Math.max(0, i - 1)], e = S[Math.min(K - 1, i + 1)], X = (t) => t[4] || 0;
       const T = norm([X(e) - X(q), e[1] - q[1], e[0] - q[0]]);
@@ -41,7 +48,8 @@ export class Body {
     const hA = o.hint || [1, 0, 0], hB = o.hintB || o.hint || [1, 0, 0];
     for (const m of o.mirror ? [1, -1] : [1]) {
       const base = this.a.length / 3;
-      for (let i = 0; i < K; i++) {
+      for (let q = 0; q < KR; q++) {
+        const i = R ? R[q] : q;
         const ra = ring(A, hA, i), rb = B === A ? ra : ring(B, hB, i), u = i / (K - 1), rg = o.rig ? o.rig(u, i) : null, pv = o.piv || [0, 0, 0, 0];
         for (let j = 0; j < n; j++) {
           const pa = ra[j], pb = rb[j], g = (j / n) * TAU, s = A[i];
@@ -54,7 +62,7 @@ export class Body {
           this.p.push(o.pivMir ? pv[0] * m : pv[0], pv[1], pv[2], pv[3]);
         }
       }
-      for (let i = 0; i + 1 < K; i++) for (let j = 0; j < n; j++) {
+      for (let i = 0; i + 1 < KR; i++) for (let j = 0; j < n; j++) {
         const a = base + i * n + j, b = base + (i + 1) * n + j, c = base + i * n + ((j + 1) % n), d = base + (i + 1) * n + ((j + 1) % n);
         if (m > 0) this.i.push(a, b, c, c, b, d); else this.i.push(a, c, b, c, d, b);
       }
@@ -71,6 +79,7 @@ export class Body {
 
   /** עין: כדור קטן — קשתית, אישון (slit — אישון של חתול) ונקודת אור */
   eye(c, r, iris, o = {}) {
+    if (THIN) return this;
     const slit = o.slit || 0;
     return this.blob(c, [r * 0.72, r, r], { n: 8, k: 6, mirror: true, ...o, col: (u, d, p) => {
       const fx = o.fwd ?? 0.55, v = norm([p[0] - c[0], p[1] - c[1], p[2] - c[2]]), f = v[0] * (1 - fx) + v[2] * fx, wide = slit ? Math.abs(v[0] * fx - v[2] * (1 - fx)) : 0;
@@ -82,7 +91,7 @@ export class Body {
   }
 
   /** מוריד את כל מה שנבנה עד עכשיו (לפני הרגליים) */
-  drop(dy) { for (const l of [this.a, this.b]) for (let i = 1; i < l.length; i += 3) l[i] -= dy; for (let i = 0; i < this.r.length; i += 4) { if (this.r[i] === RIG.head) { this.p[i] -= dy; this.p[i + 2] -= dy; } else if (this.r[i] === RIG.wing) this.p[i + 1] -= dy; } return this; }
+  drop(dy) { for (const l of [this.a, this.b]) for (let i = 1; i < l.length; i += 3) l[i] -= dy; for (let i = 0; i < this.r.length; i += 4) { if (this.r[i] === RIG.head || this.r[i] === RIG.mane || this.r[i] === RIG.trunk) { this.p[i] -= dy; this.p[i + 2] -= dy; } else if (this.r[i] === RIG.wing) this.p[i + 1] -= dy; } return this; }
 
   scale(k) { for (const l of [this.a, this.b]) for (let i = 0; i < l.length; i++) l[i] *= k; for (let i = 0; i < this.p.length; i++) this.p[i] *= k; return this; }
 

@@ -544,6 +544,48 @@
    },
    "geminiVoice": "Achird",
    "style": "a practical kind-hearted village carpenter in his forties, plain warm speech"
+  },
+  {
+   "id": "safari_guide",
+   "name": "נחשון, מדריך הספארי",
+   "short": "נחשון",
+   "role": "המדריך ברדיו של ספארי טורבו",
+   "personality": "עליז, מכיר כל חיה בשמה, מספר עובדות קצרות ומצחיק בעדינות.",
+   "color": "#d8681f",
+   "symbol": "🦒",
+   "icon": "paw",
+   "gameVoice": {
+    "pitch": 132,
+    "range": 8,
+    "rate": 5,
+    "wave": "triangle",
+    "vibrato": 0.14,
+    "timbre": "חם, עליז",
+    "pattern": "storyteller"
+   },
+   "geminiVoice": "Sadachbia",
+   "style": "a cheerful safari ranger in his thirties on a car radio, warm, playful and clear"
+  },
+  {
+   "id": "safari_vet",
+   "name": "ד\"ר ברק, וטרינר הספארי",
+   "short": "ד\"ר ברק",
+   "role": "הווטרינר של ספארי טורבו",
+   "personality": "רגוע, טוב לב, מדבר אל החיות כמו אל ילדים.",
+   "color": "#2c8a5a",
+   "symbol": "🩺",
+   "icon": "paw",
+   "gameVoice": {
+    "pitch": 108,
+    "range": 6,
+    "rate": 4.6,
+    "wave": "triangle",
+    "vibrato": 0.12,
+    "timbre": "רך, רגוע",
+    "pattern": "plain"
+   },
+   "geminiVoice": "Achird",
+   "style": "a calm kind veterinarian in his forties, gentle, a little tired and smiling"
   }
  ]
 }

@@ -51,6 +51,9 @@ export const KEY_GROUPS = [
     ['כל מה שקנית ויש לך: "הדברים שלי" בטלפון', ['P']],
     ['בתוך חלון: בחירה ואישור', ['↑', '↓'], ['Enter']],
     ['חזרה אחורה', ['Backspace']],
+    ['מסך גדול לכל אפליקציה', ['B']],
+    ['מצלמה בטלפון: לצלם, זום, גלריה', ['רווח'], ['גלגלת'], ['G']],
+    ['תמונה בגלריה: הקודמת והבאה', ['←', '→']],
     ['במפה: זום', ['+', '−'], ['גלגלת']],
     ['במפה: חיפוש מקום שנכנסים אליו', ['הקלדה']],
     ['במפה: ברשימה', ['↑', '↓'], ['Enter']],
@@ -83,7 +86,7 @@ export const F1_HINT = ['F1', 'כל המקשים וההוראות'];
 export const HOWTO = [
   ['נוסעים', 'car', ['W A S D או החצים — נוסעים, או הולכים ברגל.', 'E — נכנסים לרכב ויוצאים. למבנה הולכים פנימה דרך הדלת. F — פעולה: לקנות, לדבר, לישון. רווח — בלם יד. Shift — ניטרו (ברגל: ריצה).']],
   ['משימות — G', 'missions', ['עמוד אור צהוב עם "G" — שם מתחילה משימה. עומדים בתוכו ולוחצים G.', 'G גם עונה לשיחה ואומר מה הבא בסיפור. J — ההוראות של המשימה שוב.']],
-  ['הטלפון — P', 'phone', ['המשימות של הצוות, הודעות, הרדיו, המוסך והשמירה.', 'P או Esc — סגירה. אפשר להמשיך לנסוע כשהטלפון פתוח.']],
+  ['הטלפון — P', 'phone', ['המשימות של הצוות, הודעות, הרדיו, המוסך, המצלמה, הגלריה והשמירה.', 'P או Esc — סגירה. אפשר להמשיך לנסוע כשהטלפון פתוח.']],
   ['המפה — M', 'map', ['כל העיר, השכונות והמקומות. לחיצה על המפה — יעד ל-GPS.', 'המפה הקטנה תמיד בפינה. המשחק נשמר לבד, ו-Esc ← "שמירה" שומר מתי שרוצים.']],
 ];
 
@@ -109,7 +112,7 @@ export function barFor(s) {
       break;
     case 'phone':
       if (s.phoneCall) { add('Esc', 'סגירה — השיחה ממשיכה בדיבורית'); add('W A S D', 'אפשר לנסוע'); }
-      else { add('↑ ↓', 'בחירה'); if (s.inCar && !s.place) { add('Enter', 'פתיחה'); add('Backspace', 'חזרה'); add('P', 'סגירה'); } else { add('F', 'פתיחה', true); add('Backspace', 'חזרה'); add('E', 'סגירה', true); } }
+      else { add('↑ ↓', 'בחירה'); if (s.inCar && !s.place) { add('Enter', 'פתיחה'); add('Backspace', 'חזרה'); add('P', 'סגירה'); } else { add('F', 'פתיחה', true); add('Backspace', 'חזרה'); add('E', 'סגירה', true); if (!s.inCar) add('B', 'מסך גדול'); } }
       break;
     case 'choice':
       // המקשים כתובים בחלון עצמו
@@ -117,6 +120,9 @@ export function barFor(s) {
     case 'talk':
       add('F', 'המשפט הבא', true);
       if (s.inCar) add('W A S D', 'הנהיגה ממשיכה');
+      break;
+    case 'cart': // נוסעים בעגלה בחווה
+      add('W A S D', 'לנהוג בעגלה'); add('E', 'לרדת מהעגלה', true); add('עכבר', 'להסתכל מסביב');
       break;
     case 'home':
       add('W A S D', 'הליכה — גם פנימה והחוצה, דרך הדלת'); add('F', 'פעולה: לישון, מדרגות, מקרר…', true);
@@ -139,7 +145,7 @@ export function barFor(s) {
         break;
       }
       if (s.sub && !(m ? m.interact || m.f : s.place)) add('F', 'המשפט הבא'); // F אחד בשורה: מה שהוא באמת עושה (engine.pressE)
-      const boost = s.bike ? 'לדווש חזק' : 'ניטרו', off = s.bike ? 'לרדת מהאופניים' : 'יציאה מהרכב'; // (r6-bikes)
+      const boost = s.horse ? 'לדהור' : s.bike ? 'לדווש חזק' : 'ניטרו', off = s.horse ? 'לרדת מהסוס' : s.bike ? 'לרדת מהאופניים' : 'יציאה מהרכב'; // (r6-bikes)
       if (m) {
         id = s.inCar ? 'mission-car' : 'mission-foot';
         if (m.keys) { for (const q of m.keys) add(q[0], q[1], q[2]); add('J', 'הוראות המשימה'); break; } // השלב מציג את המקשים שלו (מנוף, מלגזה)
@@ -157,7 +163,7 @@ export function barFor(s) {
       } else if (s.inCar) {
         id = 'car';
         if (s.place) add('F', s.place, true);
-        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (!s.tractor) add('Shift', boost); add('E', off); if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
+        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (!s.tractor) add('Shift', boost); add('E', off); if (s.horse) add('רווח', 'קפיצה'); else if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
       } else {
         id = 'foot';
         if (s.place) add('F', s.place, true);

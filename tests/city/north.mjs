@@ -24,7 +24,7 @@ const drive = (o) => page.evaluate(async (o) => {
   if (P.vehicle()) P.exit(true);
   const a = o.pts[0], b = o.pts[1], vid = V.spawn(o.type || 'sedan', { x: a[0], z: a[1], heading: Math.atan2(b[0] - a[0], -(b[1] - a[1])) }, { driver: 'none' }); P.teleport(a[0] + 2.4, a[1], 0);
   P.enter(vid, true); T.stepOnly(30);
-  if (o.before) { T.stepOnly(90); I.tap('mission'); T.stepOnly(260); }
+  if (o.before) { T.stepOnly(90); I.tap('mission'); T.step(4); for (let k = 0; k < 60; k++) { const a = T.api('missions').active(); o.card = !!(a && !a.scene && !a.intro && /הבנתי, יוצאים לדרך/.test(document.body.innerText)); if (o.card) break; T.stepOnly(30); T.step(3); } T.api('ui').closeBrief({ pending: true }); T.stepOnly(260); o.after = T.api('ui').briefOpen(); }
   const T0 = performance.now(); let i = 0, t = 0, off = 0, still = 0, top = 0, surf = {}, maxOff = 0; const held = { up: 0, down: 0, left: 0, right: 0 }, set = (k, on) => { if (on && !held[k]) { I.hold(k); held[k] = 1; } else if (!on && held[k]) { I.release(k); held[k] = 0; } };
   while (i < o.pts.length - 2 && t < o.max) {
     const p = P.position(), v = V.get(vid), sp = v.speed;
@@ -35,8 +35,8 @@ const drive = (o) => page.evaluate(async (o) => {
     T.stepOnly(6); t += 6 / 60; still = sp < 0.6 && t > 4 ? still + 1 : 0; if (still > 40) break; if (performance.now() - T0 > 80000) break; top = Math.max(top, sp); const s = W.surfaceAt(v.x, v.z); surf[s] = (surf[s] || 0) + 1;
    
   }
-  for (const k in held) set(k, false); const v = V.get(vid), r = { wall: Math.round((performance.now() - T0) / 1000), done: Math.round((100 * i) / (o.pts.length - 2)), t: Math.round(t), off, maxOff: Math.round(maxOff * 10) / 10, top: Math.round(top * 3.6), dmg: Math.round((v.damage || 0) * 100), at: [Math.round(v.x), Math.round(v.z)], y: Math.round(v.y * 10) / 10, surf };
-  P.exit(true); V.remove && V.remove(vid); return r;
+  for (const k in held) set(k, false); const v = V.get(vid), r = { wall: Math.round((performance.now() - T0) / 1000), done: Math.round((100 * i) / (o.pts.length - 2)), t: Math.round(t), off, maxOff: Math.round(maxOff * 10) / 10, top: Math.round(top * 3.6), dmg: Math.round((v.damage || 0) * 100), at: [Math.round(v.x), Math.round(v.z)], y: Math.round(v.y * 10) / 10, surf, card: o.card, after: o.after };
+  P.exit(true); V.despawn(vid); return r;
 }, o);
 const lane = (id, rev) => { const P = nroad(id).pts, o = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, s = rev ? -1 : 1; return [p[0] - ((b[1] - a[1]) / l) * 1.6 * s, p[1] + ((b[0] - a[0]) / l) * 1.6 * s]; }); return rev ? o.reverse() : o; };
 console.log(`עלה אחרי ${Math.round(performance.now() / 1000)} שנ׳`);
@@ -52,6 +52,7 @@ if (has('race')) { // המירוץ עצמו: G ליד השער, הקפה, תשל
   const g = rallyGates(), all = [...nroad('rallyA').pts, ...nroad('rallyB').pts.slice(1), ...nroad('rallyC').pts.slice(1), ...nroad('rallyA').pts.slice(1, 14)], i0 = all.findIndex((q) => Math.hypot(q[0] - g[0].x, q[1] - g[0].z) < 3);
   const m0 = await page.evaluate(() => window.__TC3D.api('economy').money()), r = await drive({ pts: all.slice(i0), max: 230, v: 19, type: 'jeep', before: true });
   const e = await page.evaluate(() => { const T = window.__TC3D; T.stepOnly(400); const M = T.api('missions'); return { active: (M.active() || {}).id || null, money: T.api('economy').money(), snap: (T.state().missions.side || {}).races, txt: (document.body.innerText.match(/(מדליית|סיימת את הראלי)[^\n]*/) || [])[0] }; });
+  ok('כרטיס ההסבר לפני הזינוק, ונסגר לפני שיוצאים', r.card === true && r.after === false, JSON.stringify([r.card, r.after]));
   ok('ראלי היער: מתחילים, מסיימים, מקבלים פרס', r.done >= 95 && e.money >= m0 + 650, JSON.stringify({ m0, r, e }));
 }
 if (has('rally')) {
@@ -111,6 +112,26 @@ if (has('scope')) {
 if (has('gps')) {
   const g = await page.evaluate(async () => { const T = window.__TC3D, U = T.api('ui'), W = T.api('world'); T.api('player').teleport(1990, 1500, 0); T.step(10); const o = {}; for (const id of ['north_lake', 'north_village', 'north_lookout', 'north_rally']) { const p = W.poi(id); U.setGps({ x: p.x, z: p.z }, { user: true }); T.step(10); const r = T.state().ui.gps; o[id] = r && [r.len, r.onRoads]; } U.setGps(null, { user: true }); return o; });
   ok('GPS מהעיר מגיע לכל ארבעת המקומות', Object.values(g).every((q) => q && q[0] > 1900 && q[1]), JSON.stringify(g));
+}
+if (has('folk')) {
+  const f = await page.evaluate(async ({ x, z }) => { const T = window.__TC3D, P = T.api('player'), N = T.api('city').north; if (P.vehicle()) P.exit(true); P.teleport(x + 12, z + 20, 0); T.setTime(11); T.step(8); T.step(80); T.step(2); const day = N().info().people; T.setTime(23); T.step(80); T.step(2); const night = N().info().people; T.setTime(11); T.step(10); return { day, night, info: N().info() }; }, { x: 1745, z: -716 });
+  ok('אנשים בכפר ביום, ובלילה הולכים הביתה', f.day >= 8 && f.night === 0, JSON.stringify(f));
+  ok('שערים, פניות עם סרט וצופים בראלי', f.info.gates === 12 && f.info.bends >= 5 && f.info.fans >= 12, JSON.stringify([f.info.gates, f.info.bends, f.info.fans]));
+}
+if (has('wild')) {
+  const herd = async (i) => page.evaluate(async (i) => { // נוסעים בג'יפ ישר אל תוך העדר, שלוש פעמים מכיוונים שונים
+    const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), A = T.api('animals').wild(), I = T.input; T.setTime(11); const h = A.info().herds[i], runs = []; if (P.vehicle()) P.exit(true);
+    for (const a of [0.4, 2.6, 4.6]) {
+      const x = h.x + Math.cos(a) * 42, z = h.z + Math.sin(a) * 42, vid = V.spawn('jeep', { x, z, heading: Math.atan2(h.x - x, -(h.z - z)) }, { driver: 'none' }); P.enter(vid, true); T.stepOnly(20); A.reset(); I.hold('up'); let min = 99, moved = 0; const s0 = A.info().herds[i].list.map((q) => [q.x, q.z]);
+      for (let k = 0; k < 40; k++) { T.stepOnly(8); const v = V.get(vid), l = A.info().herds[i].list; for (const q of l) min = Math.min(min, Math.hypot(q.x - v.x, q.z - v.z)); }
+      I.clear(); A.info().herds[i].list.forEach((q, j) => { if (Math.hypot(q.x - s0[j][0], q.z - s0[j][1]) > 8) moved++; }); runs.push({ min: Math.round(min * 10) / 10, moved }); P.exit(true); V.despawn(vid); T.stepOnly(30); }
+    return { kind: h.kind, on: A.info().herds[i].on, runs };
+  }, i);
+  for (const i of [0, 1]) { const r = await herd(i); ok(`רכב נכנס לעדר (${r.kind}): בורחים, אף אחד לא נפגע`, r.on && r.runs.every((q) => q.min > 1.9) && r.runs.filter((q) => q.moved >= 2).length >= 2, JSON.stringify(r)); }
+  const m = await page.evaluate(() => { const T = window.__TC3D, P = T.api('player'), A = T.api('animals').wild(); if (P.vehicle()) P.exit(true); const at = (x, z, tod, n = 40) => { P.teleport(x, z, 0); T.setTime(tod); T.step(n); return A.info(); };
+    const o = {}, g = at(2012, -200, 11); o.day = [g.draws, g.counts.gazelle]; o.photo = T.api('animals').photoList(2012, -240, 200).filter((q) => q.kind === 'gazelle').length; for (let i = 0; i < 6; i++) T.stepOnly(600); T.setTime(23); for (let i = 0; i < 6; i++) T.stepOnly(400); T.setTime(23); T.step(30); o.night = A.info().herds[0].list.filter((q) => q.mix > 0.9).length;
+    const l = at(1812, -414, 23); o.lake = [l.draws, l.counts.firefly]; const c = at(1961, 1760, 11); o.city = c.draws; A.migrate(); T.step(400); const f = A.info(); o.flock = [f.season, f.flock, f.draws]; o.shape = ['ibex', 'gazelle', 'eagle', 'stork', 'hoopoe', 'owl', 'fox', 'hedgehog'].every((k) => !!T.api('animals').photoShape(k)); return o; });
+  ok('עד 3 קריאות ציור בצפון, אפס בעיר; בלילה שוכבים', m.day[0] <= 3 && m.day[1] === 5 && m.lake[0] <= 3 && m.lake[1] > 5 && m.city === 0 && m.night >= 3 && m.photo === 5 && m.shape, JSON.stringify(m));
 }
 const er = await page.evaluate(() => JSON.stringify(window.__TC3D.errors())); ok('בלי שגיאות', !errs.length && er === '{}', errs.join(' | ') + ' ' + er.slice(0, 400));
 void rallyGates; void NROADS;
