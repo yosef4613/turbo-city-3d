@@ -260,6 +260,7 @@ function palmPlaces(trees, lamps, parked) {
   for (const u of [-44, -21, -7, 13.5, 29.5, 46]) trees.push([-237 + u, 26.2]);
   for (const u of [-41, -16, 5, 20, 41]) lamps.push([-237 + u, 24.8, 0, 1]);
 }
+export const DOCK_CUT = { 21: 6, 62: 7, 89: 4, 97: 2, 107: 2, 117: 6, 118: 6, 135: 4, 144: 2, 145: 6 };
 let PLAN = null;
 /** הכול במקומי [s, l]; dir — וקטור יחידה מקומי. מגרש: { id, fr, s, l, dir (מהכביש לים), w, d, type, tip } */
 export function palmPlan() {
@@ -314,6 +315,8 @@ export function palmPlan() {
     const c = Math.cos(a * DEG), q = Math.sin(a * DEG);
     if (k % 3 === 2) { const sd = (k / 3) % 2 < 1 ? 1 : -1, r = PALM.R + 6.9 * sd; lamps.push([r * c, r * q, -c * sd, -q * sd]); } else for (const o of [k % 2 ? 11 : 9.6, k % 2 ? -11 : -9.6]) trees.push([(PALM.R + o) * c, (PALM.R + o) * q]);
   }
+  // r7-villas: מזחים ששתי הגדות שלהם כמעט נפגשו סגרו "כיס" שאי אפשר לשוט ממנו — מקוצרים (מטרים). נמצא ב-tools/bake_villa_boats.mjs --search
+  for (const d of docks) { const c = DOCK_CUT[d.lot]; if (c) d.b = [d.b[0] - d.dir[0] * c, d.b[1] - d.dir[1] * c]; }
   palmPlaces(trees, lamps, parked);
   // ליד הצומת של המלון ובקצות הטבעת — בלי קטעים חשוכים
   for (const a of [5.5, PALM.RA - 7]) for (const sg of [1, -1]) { const c = Math.cos(a * DEG), q = Math.sin(a * DEG) * sg, r = PALM.R - 6.9; if (!lamps.some((t) => Math.hypot(t[0] - r * c, t[1] - r * q) < 16)) lamps.push([r * c, r * q, c, q]); }

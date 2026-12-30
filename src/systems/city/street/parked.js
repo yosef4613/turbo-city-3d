@@ -13,6 +13,7 @@ import { HI, carPart, showPart } from './parked_kinds.js';
 
 export const CLS_CAR = 7;
 const CURB = 0.16;                      // המרחק בין צד הרכב לאבן השפה
+const VARY = 70;                         // מ' — באי הדקל אותו דגם לא חוזר באותו צבע עד לכאן
 const MIX = [['sedan', 10], ['hatch', 10], ['polo', 9], ['crossover', 9], ['suv', 8], ['minivan', 8], ['pickup', 5], ['ev', 7], ['luxury', 5], ['jeep', 6], ['micro', 6], ['workpickup', 4], ['oldpickup', 3], ['sport', 3], ['turbo_taxi', 3], ['turbo_van', 2], ['turbo_pickup', 2]];
 // כמה מהמקומות תפוסים: [בוקר-צהריים, ערב, לילה]
 const FILL = { downtown: [0.85, 0.65, 0.45], marina: [0.7, 0.85, 0.5], suburbs: [0.6, 0.8, 0.9], sports: [0.5, 0.3, 0.06], default: [0.65, 0.75, 0.65] };
@@ -103,7 +104,16 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
     if (!fixed && near2(poiG, x, z, p.bay ? 9 : 11)) return no('מקום במפה');
     if (!p.bay && !fixed && crowded(x, z, h)) return no('צפוף');
     let ci = Math.floor(hash1(id * 17 + 3) * c.col.length);
-    if (fixed) for (let n = 0; n < c.col.length && by.some((o) => o.hex === c.col[ci]); n++) ci = (ci + 1) % c.col.length; // שכנים באי — לא באותו צבע
+    if (fixed) { // באי: שכנים לא באותו צבע, ואותו דגם לא חוזר באותו צבע ברדיוס VARY (r7-villas; קודם נבדקו רק 3 האחרונות)
+      const same = slots.filter((o) => o.type === t && Math.abs(o.x - x) < VARY && Math.abs(o.z - z) < VARY);
+      let best = ci, bs = Infinity;
+      for (let n = 0; n < c.col.length && bs > 0; n++) {
+        const k = (ci + n) % c.col.length, hx = c.col[k];
+        const bad = same.reduce((q, o) => (o.hex === hx ? Math.max(q, VARY - Math.hypot(o.x - x, o.z - z)) : q), 0) + (by.some((o) => o.hex === hx) ? 0.5 : 0);
+        if (bad < bs) { bs = bad; best = k; }
+      }
+      ci = best;
+    }
     const hex = c.col[ci];
     const k = kindOf('parked:' + t, () => carPart(t, true, P));
     if (set.lod[k] == null) set.setLod(k, kindOf('parked-far:' + t, () => carPart(t, false, P)), HI.has(t) ? 26 : 42); // המפורטים — קרוב יותר: אותו מספר משולשים בערך

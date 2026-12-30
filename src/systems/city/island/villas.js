@@ -2,11 +2,13 @@
 // job אחד לכל ענף; הבנייה במחולל (yield אחרי כל וילה), החומר — mats.facade בלבד. המידות המשותפות — villaspec.js.
 // הכול במסגרת המגרש [u, y, v]: u לאורך הכביש (האגף הנמוך והחניה בצד +u), v מהכביש אל הים, y מעל הרמה.
 // ב-low אין רעש ואין מרקמים עדינים: היופי בא מהצללית, מהצבע ומהצללה בקודקודים (קיר כהה למטה, מרפסת כהה ליד הבית).
-import { col, mixCol, hash1 } from '../geo.js';
+import { col, mixCol } from '../geo.js';
 import { K } from '../materials.js';
 import { addMooring, addPier } from '../../../shared/moorings.js'; // r6-moored
-import { PALM, palmDist } from '../../../shared/palm.js';
+import { PALM } from '../../../shared/palm.js';
 import { villaLooks } from './villaspec.js';
+import { VILLA_BOATS } from '../../../shared/villa_boats.js'; // r7-villas
+import { boatSpec } from './boatspec.js';
 import { DRIVE } from '../../../shared/villa_cars.js';
 import { TERR, TERR_TIP, DOCK, LIP, lotFrame, frameXZ, dockLine } from './decks.js';
 
@@ -461,122 +463,41 @@ function dock(p, D, tip) {
   for (const q of [-r, r]) p.poly([[a, D.y0 - 0.16, D.vf + q], [b, y - 0.24, D.vr + q], [b, y - 0.01, D.vr + q], [a, D.y0, D.vf + q]], [0, 0, q], C.woodD);
 }
 
-// ---------- הסירות: s לאורך (חרטום ב-+), r ימינה; גוף מעוגל עם נורמלים חלקים ----------
-// st: [[מיקום 0..1, חצי רוחב סיפון, חצי רוחב בקו המים, גובה סיפון]]
-function hull(p, L, st, cTop, cLow, cDeck, r0 = 0, draft = 0.35) {
-  const S = st.map(([t, b, bw, y]) => ({ v: -L / 2 + t * L, b, bw, y }));
-  const nrm = (i, q) => { const a = S[Math.max(0, i - 1)], b = S[Math.min(S.length - 1, i + 1)], sl = (b.b - a.b) / (b.v - a.v || 1), l = Math.hypot(1, sl); return [q / l, -0.18, -sl / l]; };
-  for (const q of [-1, 1]) for (let i = 0; i + 1 < S.length; i++) {
-    const a = S[i], b = S[i + 1], na = nrm(i, q), nb = nrm(i + 1, q), pt = (s, k) => (k === 0 ? [r0 + q * s.bw * 0.7, SEA - draft, s.v] : k === 1 ? [r0 + q * s.bw, SEA + 0.22, s.v] : [r0 + q * s.b, SEA + s.y, s.v]);
-    this_poly(p, [pt(a, 1), pt(b, 1), pt(b, 2), pt(a, 2)], na, nb, [mul(cTop, 0.86), mul(cTop, 0.86), cTop, cTop]);
-    this_poly(p, [pt(a, 0), pt(b, 0), pt(b, 1), pt(a, 1)], na, nb, cLow);
-    if (q > 0) p.poly([[r0 - a.b, SEA + a.y, a.v], [r0 + a.b, SEA + a.y, a.v], [r0 + b.b, SEA + b.y, b.v], [r0 - b.b, SEA + b.y, b.v]], [0, 1, 0], cDeck);
-  }
-  const a = S[0];
-  p.poly([[r0 - a.bw, SEA - draft, a.v], [r0 + a.bw, SEA - draft, a.v], [r0 + a.b, SEA + a.y, a.v], [r0 - a.b, SEA + a.y, a.v]], [0, 0, -1], mul(cTop, 0.92));
+// ---------- הסירות (r7-villas): לפי ערך הבית (shared/villa_boats.js), מצוירות מהדגמים האמיתיים (boatdraw.js) ----------
+const BOATS_AT = new Map(); // מגרש → [{ id, x, z, h, type, … }]
+for (const [id, lot, type, color, stripe, design, engine, elec, u, v] of VILLA_BOATS) { if (!BOATS_AT.has(lot)) BOATS_AT.set(lot, []); BOATS_AT.get(lot).push({ id, u, v, type, color, stripe, design, engine, elec }); }
+function lotBoats(v) {
+  const F = lotFrame(v, 1), h = Math.atan2(F.dx, -F.dz); // החרטום אל הים
+  return (BOATS_AT.get(v.id) || []).map((b) => { const [x, z] = frameXZ(F, b.u, b.v); return { ...boatSpec(b), id: b.id, x, z, h }; });
 }
-const this_poly = (p, q, na, nb, c) => p.poly(q, na, c, P0, null, null, [na, nb, nb, na]);
-// תא משופע: בסיס וגג בגדלים שונים (שמשות נטויות); fw — הצרה אל החרטום
-function cabin(p, a, b, y0, y1, c, o = {}) {
-  const f = o.fw ?? 1, A = [[a[0], y0, a[2]], [a[1], y0, a[2]], [a[1] * f, y0, a[3]], [a[0] * f, y0, a[3]]], B = [[b[0], y1, b[2]], [b[1], y1, b[2]], [b[1] * f, y1, b[3]], [b[0] * f, y1, b[3]]], N = [[0, 0.1, -1], [1, 0.1, 0], [0, 0.1, 1], [-1, 0.1, 0]];
-  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; p.poly([A[i], A[j], B[j], B[i]], N[i], [mul(c, 0.88), mul(c, 0.88), c, c], P0);
-    if (o.win) { const m = (s, t, k) => { const lo = [A[i][k] + (A[j][k] - A[i][k]) * s, B[i][k] + (B[j][k] - B[i][k]) * s]; return lo[0] + (lo[1] - lo[0]) * t; }, pt = (s, t) => [m(s, t, 0) + N[i][0] * 0.04, m(s, t, 1), m(s, t, 2) + N[i][2] * 0.04]; p.poly([pt(0.07, 0.36), pt(0.93, 0.36), pt(0.9, 0.86), pt(0.1, 0.86)], N[i], o.win, lit(o.em ?? 0)); } }
-  p.poly(B, [0, 1, 0], o.top || mul(c, 1.05));
-}
-const WIN = col('#22313B'), WINL = col('#4A3A26');
-const BOATS = [null,
-  // סירת מנוע ספורטיבית
-  function motor(p, r) {
-    const top = [C.white, C.coral, C.navy, C.teal][Math.floor(r * 4)], L = 7.4;
-    hull(p, L, [[0, 1.05, 0.85, 0.85], [0.3, 1.18, 0.95, 0.9], [0.6, 1.1, 0.78, 1.0], [0.82, 0.72, 0.42, 1.12], [1, 0.05, 0.02, 1.25]], top, C.white, C.white);
-    const y = SEA + 0.95;
-    p.flat(-0.78, 0.78, -3.1, 0.6, y + 0.02, C.deck, RIB, 4);
-    cabin(p, [-0.95, 0.95, -0.1, 1.9], [-0.72, 0.72, 0.1, 0.75], y, y + 0.72, C.glass, { top: C.glass });
-    p.box(-0.8, 0.8, -2.9, -2.35, y, y + 0.5, C.cream, { f: 'rslet' }); p.box(-0.35, 0.35, -0.95, -0.5, y, y + 0.75, C.cream, { f: 'rslet' });
-    p.box(-0.3, 0.3, -4.25, -3.65, SEA - 0.2, SEA + 1.25, C.iron, { f: 'rslet' });
-  },
-  // מפרשית (r6-moored: במקום הקטמרן — הסירה שמשיטים היא מפרשית חד־גופית, והחילוף ביניהן לא נראה)
-  function sail(p, r) {
-    const L = 9.4, c = r < 0.5 ? C.white : C.cream, sc = r < 0.5 ? C.navy : C.teal, y = SEA + 1;
-    hull(p, L, [[0, 1.05, 0.8, 0.98], [0.3, 1.4, 1.1, 0.98], [0.55, 1.36, 1, 1.02], [0.8, 0.8, 0.45, 1.12], [1, 0.05, 0.02, 1.25]], c, C.navy, C.deck, 0, 0.45);
-    cabin(p, [-0.85, 0.85, -1.6, 1.9], [-0.66, 0.66, -1.45, 1.35], y - 0.03, y + 0.5, C.white, { win: WIN, fw: 0.75 });
-    p.prism(0, 0.9, 0.08, 0.05, y + 0.4, y + 11.2, 4, C.white);
-    p.box(-0.16, 0.16, -3.3, 0.8, y + 1.35, y + 1.75, sc, { f: 'rsletb' });
-    const a = [0, y + 0.25, 4.5], b = [0, y + 10.6, 1]; for (const s of [-1, 1]) p.poly([a, b, [s * 0.09, b[1], b[2]], [s * 0.09, a[1], a[2]]].map((q, i) => (i > 1 ? [q[0], q[1], q[2] - 0.05] : q)), [s, 0.3, 0.6], C.cloth);
-  },
-  // יאכטה: שלוש קומות, חלונות כהים, תורן מכ"ם
-  function yacht(p, r, k = 1) {
-    const L = 13 * k, B = 1.95 * k, h = k, top = r < 0.3 ? C.navy : C.white, y = SEA + 1.35 * h;
-    hull(p, L, [[0, B * 0.9, B * 0.78, 1.3 * h], [0.25, B, B * 0.86, 1.35 * h], [0.55, B * 0.95, B * 0.76, 1.5 * h], [0.8, B * 0.62, B * 0.4, 1.72 * h], [0.93, B * 0.26, B * 0.13, 1.88 * h], [1, 0.05, 0.02, 1.95 * h]], top, C.navy, C.white, 0, 0.5);
-    p.flat(-B * 0.8, B * 0.8, -L * 0.48, -L * 0.27, y + 0.04, C.deck, RIB, 4);
-    cabin(p, [-B * 0.8, B * 0.8, -L * 0.27, L * 0.24], [-B * 0.68, B * 0.68, -L * 0.25, L * 0.1], y - 0.05, y + 1.45 * h, C.white, { win: WINL, em: 2.4, fw: 0.66 });
-    p.box(-B * 0.8, B * 0.8, -L * 0.4, L * 0.02, y + 1.45 * h, y + 1.6 * h, C.white, { f: 'rsletb' });
-    cabin(p, [-B * 0.58, B * 0.58, -L * 0.2, L * 0.02], [-B * 0.5, B * 0.5, -L * 0.18, -L * 0.05], y + 1.6 * h, y + 2.45 * h, C.white, { win: WIN, fw: 0.85 });
-    p.box(-B * 0.62, B * 0.62, -L * 0.22, -L * 0.17, y + 2.45 * h, y + 2.62 * h, C.white, { f: 'rsletb' });
-    p.prism(0, -L * 0.17, 0.12, 0.05, y + 2.6 * h, y + 4 * h, 3, C.white);
-    p.prism(0, -L * 0.17, 0.1, 0, y + 4 * h, y + 4.2 * h, 4, col('#FFF3D8'), { par: LAMP, lo: 1 });
-  },
-];
-const BOAT_B = [0, 1.18, 1.4, 1.95], BOAT_L = [0, 7.4, 9.4, 13];
-// r6-moored: הסירה של וילה — הסוג, המידות והצבעים כמו בציור (BOATS), והמזח כמכשול לשיט
-function registerDock(v, d, B) {
+// המזח כמכשול לשיט, והסירות שלו ברישום
+function registerDock(v, d, boats) {
   const F = lotFrame(v, 1), D = dockLine(v, d), end = D.v1 + (v.tip ? 3 : 0);
   addPier('villa' + v.id, [[-DOCK.w, D.v0], [DOCK.w, D.v0], [DOCK.w, end], [-DOCK.w, end]].map(([a, b]) => frameXZ(F, a, b)), 1.5);
   if (v.tip) addPier('villaT' + v.id, [[-3, D.v1], [3, D.v1], [3, end], [-3, end]].map(([a, b]) => frameXZ(F, a, b)), 1.5);
-  if (!B) return;
-  const r = hash1(v.id * 9 + 4), big = B.k > 1;
-  const o = B.kind === 1 ? { type: 'boat_m800', color: ['#FCFAF4', '#E8694A', '#22415F', '#2E9AA0'][Math.floor(r * 4)], stripe: '#F4F4F4' }
-    : B.kind === 2 ? { type: 'boat_s720', color: r < 0.5 ? '#FCFAF4' : '#EFE6D4', stripe: r < 0.5 ? '#22415F' : '#2E9AA0' }
-      : { type: big ? 'boat_y60' : 'boat_y46', color: r < 0.3 ? '#22415F' : '#FCFAF4', stripe: r < 0.3 ? '#FCFAF4' : '#22415F' };
-  addMooring({ id: 'villa' + v.id, x: B.c[0], z: B.c[1], h: Math.atan2(F.dx, -F.dz), L: BOAT_L[B.kind] * B.k, B: BOAT_B[B.kind] * 2 * B.k, ...o });
-}
-
-// איפה קשורה כל סירה: ליד המזח, במים עמוקים מספיק, בלי לגעת במזח או בסירה של השכן (גם מהענף שממול); אין מקום — סירה קטנה יותר
-// r6-moored: מזחים ששתי הגדות שלהם נפגשות סוגרים "כיס" — סירה שם לא יכולה לצאת לים. 0 — מזח בלי סירה; [סוג, צד, דחיפה] — מקום שיוצאים ממנו.
-// חושב פעם אחת במילוי הצפה על האי (רוחב הסירה ועוד 0.75 מ' לכל צד); המפה קבועה, ולכן כאן יש רק התוצאה
-const BOAT_FIX = { 53: 0, 79: 0, 91: [1, -1, 5], 98: 0, 107: [3, -1, 0], 108: 0, 118: 0, 135: 0, 136: 0, 145: [2, 1, 1.5] };
-export function boatPlan(plan) {
-  const rects = [], out = new Map(), lines = plan.docks.map((d) => { const v = plan.lots[d.lot], F = lotFrame(v, 1), D = dockLine(v, d); return { d, v, F, D }; });
-  const rect = (F, c, hu, hv) => ({ c, F, hu, hv });
-  const hit = (A, B) => {
-    const dx = B.c[0] - A.c[0], dz = B.c[1] - A.c[1];
-    for (const [x, z] of [[A.F.ux, A.F.uz], [A.F.dx, A.F.dz], [B.F.ux, B.F.uz], [B.F.dx, B.F.dz]]) {
-      const r = (R) => R.hu * Math.abs(R.F.ux * x + R.F.uz * z) + R.hv * Math.abs(R.F.dx * x + R.F.dz * z);
-      if (Math.abs(dx * x + dz * z) > r(A) + r(B) + 0.5) return false;
-    }
-    return true;
-  };
-  for (const { v, F, D } of lines) rects.push(rect(F, frameXZ(F, 0, (D.v0 + D.v1 + (v.tip ? 3 : 0)) / 2), v.tip ? 3 : DOCK.w, (D.v1 + (v.tip ? 3 : 0) - D.v0) / 2));
-  lines.forEach(({ d, v, F, D }, i) => {
-    const fix = BOAT_FIX[v.id];
-    if (!d.boat || fix === 0) return;
-    const pref = hash1(v.id * 5) < 0.5 ? 1 : -1;
-    for (const kind of fix ? [fix[0]] : [d.boat, 1]) for (const s of fix ? [pref * fix[1]] : [pref, -pref]) for (const push of fix ? [fix[2]] : [0, 1.5, 3]) {
-      const k = v.tip && kind === 3 ? 1.3 : 1, L = BOAT_L[kind] * k, hw = BOAT_B[kind] * k, off = (v.tip ? 3 : DOCK.w) + hw + 0.45;
-      const vc = Math.max(D.v1 - L / 2 + (v.tip ? 2.5 : 1), 13.3 + L / 2 + (v.tip ? 5 : 0)) + push, c = frameXZ(F, s * off, vc), R = rect(F, c, hw, L / 2);
-      if (Math.min(...[-0.5, 0, 0.5].map((t) => -palmDist(...frameXZ(F, s * (off + hw), vc + t * L)))) < 1) continue;
-      if (rects.some((q, j) => j !== i && hit(R, q))) continue;
-      rects.push(R); out.set(v.id, { kind, k, c });
-      return;
-    }
-  });
-  return out;
+  for (const b of boats) addMooring(b);
 }
 
 /** ה-jobs של הווילות: אחד לכל ענף (וילות, חצרות, מזחים וסירות) */
-export function villaJobs({ env, plan, mats, ctx }) {
-  const looks = villaLooks(), docks = new Map(plan.docks.map((d) => [d.lot, d])), by = new Map(), boats = boatPlan(plan);
+export function villaJobs({ env, plan, mats, ctx, draw }) {
+  const looks = villaLooks(), docks = new Map(plan.docks.map((d) => [d.lot, d])), by = new Map(), boats = new Map();
   for (const v of plan.lots) { if (!by.has(v.fr)) by.set(v.fr, []); by.get(v.fr).push(v); }
   const jobs = [];
-  for (const v of plan.lots) if (docks.has(v.id)) registerDock(v, docks.get(v.id), boats.get(v.id));
+  for (const v of plan.lots) if (docks.has(v.id)) { boats.set(v.id, lotBoats(v)); registerDock(v, docks.get(v.id), boats.get(v.id)); }
+  draw.request([...boats.values()].flat());
   for (const [f, lots] of by) {
-    const parts = [];
+    const parts = [], mine = lots.flatMap((v) => boats.get(v.id) || []), lod = { far: 0, near: 0, at: mine.map((b) => [b.x, b.z]) };
     let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
     for (const v of lots) { const F = lotFrame(v); a = Math.min(a, F.ox); c = Math.max(c, F.ox); b = Math.min(b, F.oz); d = Math.max(d, F.oz); }
     jobs.push({
-      name: 'villas' + f, x: (a + c) / 2, z: (b + d) / 2, r: Math.hypot(c - a, d - b) / 2 + 12, mat: mats.facade, shadow: true, parts,
+      name: 'villas' + f, x: (a + c) / 2, z: (b + d) / 2, r: Math.hypot(c - a, d - b) / 2 + 12, mat: mats.facade, shadow: true, parts, lod: mine.length ? lod : null,
+      ready: () => mine.every((s) => draw.ready(s)),
       fn: function* (g) {
         const p = new Pen(g); parts.length = 0;
+        // הצלליות הרחוקות ראשונות, הפרטים מקרוב אחרונים — near.js מצייר טווח אחד לפי המרחק
+        for (const s of mine) parts.push([s.id, ...draw.emit(g, s, s.x, s.z, s.h, 'far'), 'near0']);
+        lod.far = g.count;
+        yield;
         for (const v of lots) {
           const L = looks[v.id], dk = docks.get(v.id);
           p.id = v.id; p.k = 0;
@@ -584,14 +505,11 @@ export function villaJobs({ env, plan, mats, ctx }) {
           MODELS[L.type](p, L);
           yield;
           yard(p, v, L, !!dk, v.tip);
-          if (dk) {
-            const D = dockLine(v, dk), end = D.v1;
-            p.at(lotFrame(v, 1)); dock(p, D, v.tip);
-            const B = boats.get(v.id);
-            if (B) { p.at({ ...lotFrame(v, 1), ox: B.c[0], oz: B.c[1] }); const n = g.count; BOATS[B.kind](p, hash1(v.id * 9 + 4), B.k); parts.push(['villa' + v.id, n, g.count]); }
-          }
+          if (dk) { p.at(lotFrame(v, 1)); dock(p, dockLine(v, dk), v.tip); }
           yield;
         }
+        lod.near = g.count;
+        for (const s of mine) { parts.push([s.id, ...draw.emit(g, s, s.x, s.z, s.h, 'near'), 'near']); yield; }
       },
     });
   }
