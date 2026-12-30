@@ -40,10 +40,11 @@ const r = await page.evaluate(() => {
   return out;
 });
 const ids = r.seq.map((x) => x[0]);
-ok('כל הרצף הושלם בלי הזרקת כסף', !r.stuck && ids.filter((i) => /^m\d\d$/.test(i)).length === 36, r.stuck ? JSON.stringify(r.stuck) : ids.join(' '));
+ok('כל הרצף הושלם בלי הזרקת כסף', !r.stuck && ids.filter((i) => /^m\d\d$/.test(i)).length === 42, r.stuck ? JSON.stringify(r.stuck) : ids.join(' '));
 const after = (a, b) => ids.indexOf(b) > ids.indexOf(a) && ids.indexOf(a) >= 0;
 ok('g2 בין m10 ל-m11 · g3 בין m15 ל-m16 · g4 בין m20 ל-m21 · g5 אחרי m30', after('m10', 'g2') && after('g2', 'm11') && after('m15', 'g3') && after('g3', 'm16') && after('m20', 'g4') && after('g4', 'm21') && after('m30', 'g5'));
 ok('פרק 7 אחרי פתיחת המטה: m31–m36', after('g5', 'm31') && after('m31', 'm32') && after('m32', 'm33') && after('m33', 'm34') && after('m34', 'm35') && after('m35', 'm36'));
+ok('פרק 8 אחרי פרק 7: m37–m42', ['m36', 'm37', 'm38', 'm39', 'm40', 'm41'].every((a, i) => after(a, 'm' + (37 + i))));
 ok('שלב המוסך כבר פתוח כשהמשימה שלו מתחילה', r.seq.filter(([i]) => /^g\d/.test(i)).every(([i, g]) => g >= +i[1]), JSON.stringify(r.seq.filter(([i]) => /^g/.test(i))));
 ok('אחרי המעבר למתחם המשימות מובילות למוסך החדש', (r.garage || []).length === 2 && r.garage.every((x) => x[3] < 60) && r.garage[1][2] > 2800, JSON.stringify(r.garage));
 ok('הדגל "סוף הסיפור" ב-m30, לא רק אחרי המטה', r.flag === true);
