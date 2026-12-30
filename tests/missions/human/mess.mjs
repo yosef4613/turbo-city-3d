@@ -23,7 +23,7 @@ export async function buy(h) {
   const m0 = (await h.status()).money; await h.tap('phone'); await h.real(0.6); if (!(await h.status()).ui) { await h.tap('phone'); await h.real(0.6); }
   const find = async (re, keys) => { const seen = []; for (const k of keys) { const f = await focus(h); seen.push(f.slice(0, 20)); if (re.test(f)) return true; await press(h, k); } console.log('   קנייה: לא נמצא ' + re + ' · ' + [...new Set(seen)].join(' / ')); return false; };
   let got = ''; const grid = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown'];
-  if (await find(/^מוסך/, grid)) { await press(h, 'action'); await h.real(0.5); if (await find(/^(מנוע|בלמים|אחיזה|צמיגים|ניטרו).*₪/, Array(24).fill('ArrowDown'))) { got = await focus(h); await h.shot('buy'); await press(h, 'action'); await h.real(0.6); await h.shot('bought'); } }
+  if (await find(/^מוסך/, grid)) { await h.shot('garage_tile'); await press(h, 'enter'); await h.real(0.6); await h.shot('garage_open'); if (await find(/^(מנוע|בלמים|אחיזה|צמיגים|ניטרו).*₪/, Array(24).fill('ArrowDown'))) { got = await focus(h); await h.shot('buy'); await press(h, 'enter'); await h.real(0.6); await h.shot('bought'); } }
   for (let k = 0; k < 6 && (await h.status()).ui; k++) { await h.tap('phone'); await h.real(0.4); }
   const m1 = (await h.status()).money; console.log(`   ☻ קנייה באמצע: ${got} · ₪${m0} → ₪${m1}`); return m1 < m0;
 }
@@ -32,7 +32,7 @@ export async function sleep(h, want = 'לנוח') {
   if (!s.vid && Math.hypot(s.p.x - D.x, s.p.z - D.z) > 90) await h.nearestCar(400);
   if ((await h.status()).vid) { await h.driveTo(D, { stopShort: 22, until: 'none', max: 60 * 420 }); await h.exitCar(); }
   for (let k = 0; k < 5 && !(await h.status()).in; k++) { await h.walkTo(D, { near: 0.6, max: 2400, slow: true, until: 'none' }); await h.ev(([x, z]) => window.__H.look(x, z), [D.x, D.z - 3]); await h.hold('up', 80); await h.step(60); }
-  s = await h.status(); if (!s.in) { console.log('   ☻ שינה: לא נכנסתי הביתה (' + Math.round(s.p.x) + ',' + Math.round(s.p.z) + ')'); return false; }
+  s = await h.status(); if (!s.in) { await h.shot('door'); console.log('   ☻ שינה: לא נכנסתי הביתה (' + Math.round(s.p.x) + ',' + Math.round(s.p.z) + ')'); return false; }
   const bed = await h.ev(() => (window.__TC3D.api('home').interior().actions || []).filter((a) => a.act === 'sleep').sort((a, b) => (a.y || 0) - (b.y || 0))[0]);
   if (bed) await h.indoor({ x: bed.x, z: bed.z, label: 'המיטה' }, { near: 0.8, until: 'none', max: 3000 });
   await h.shot('bed'); await h.tap('action'); await h.real(0.6); await h.shot('bed_menu');
