@@ -112,8 +112,9 @@ export function sheet(R, o) {
   cv.width = Math.round(o.w * k); cv.height = Math.round(o.h * k);
   cv.style.cssText = `max-width:${many ? 50 : o.options ? 58 : 82}vw;max-height:${many ? 86 : o.options ? 62 : 78}vh;border-radius:6px;box-shadow:0 18px 60px rgba(0,0,0,.55);${o.options && !many ? 'margin-bottom:22vh' : ''}`;
   // איך סוגרים — על הדף עצמו (הודעת toast נשארת מאחוריו)
-  if (!o.options) { const f = document.createElement('div'); f.textContent = o.foot || 'F או E — לסגור'; f.style.cssText = 'position:absolute;bottom:5vh;left:50%;transform:translateX(-50%);direction:rtl;font:700 18px Rubik,Assistant,"Arial Hebrew",Arial,sans-serif;color:#ffe2a6;background:rgba(10,18,26,.82);padding:9px 20px;border-radius:12px'; box.appendChild(f); }
-  box.appendChild(cv); { const H = many && R.ctx.el && R.ctx.el.hud; if (H) H.prepend(box); else document.body.appendChild(box); } // עם תפריט בצד — הדף מתחת ללוח void box.offsetWidth; box.style.opacity = '1';
+  if (!o.options) { const f = document.createElement('div'); f.textContent = o.foot || 'F או E — לסגור'; f.style.cssText = 'position:absolute;top:3vh;left:50%;transform:translateX(-50%);direction:rtl;font:700 18px Rubik,Assistant,"Arial Hebrew",Arial,sans-serif;color:#ffe2a6;background:rgba(10,18,26,.82);padding:9px 20px;border-radius:12px'; box.appendChild(f); }
+  box.appendChild(cv); { const H = (many || !o.options) && R.ctx.el && R.ctx.el.hud; if (H) H.prepend(box); else document.body.appendChild(box); } // הדף מתחת ללוח הצד ולכתוביות
+  void box.offsetWidth; box.style.opacity = '1'; // בשורה משלה! פעם אחת זה נבלע בתוך ההערה שלמעלה, וכל דף בכל בניין נשאר שקוף (tests/missions/r8_story.mjs)
   const S = { t0: R.t(), menu: !!o.options, x: R.st.x, z: R.st.z,
     redraw() { const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.scale(cv.width / o.w, cv.height / o.h); try { o.draw(g, o.w, o.h, R.t() - S.t0); } catch (e) { R.ctx.warn('דף — ' + (e && e.message)); } },
     close(quiet) { if (R._sheet !== S) return; R._sheet = null; if (!S.menu) R.locked = false; box.style.opacity = '0'; setTimeout(() => box.remove(), 180); if (!quiet && o.done) o.done(R); } };

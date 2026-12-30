@@ -506,9 +506,9 @@ const chaseStage = (k) => {
     sk = { u: 0, n: -1, a: { x: v.x, z: v.z, h: v.heading }, dh: wrap(O.stop.h - v.heading) };
     phase(k, 'skid'); k.lock(true); k.cinema(true); k.sound('skid'); if (!O.glow) O.glow = lamp; O.light(st.vid);
     const c = rel(O.B, 4.4, -0.6);
-    // המצלמה מלווה את המכונית במבט, מהרגע שהיא נכנסת לתמונה ועד שהיא עומדת לרוחב
+    // המצלמה מלווה את המכונית במבט בכל רגע, מהרגע שהיא נכנסת לתמונה ועד שהיא עומדת לרוחב (skidTick). קודם המבט זז בקצב משלו והמכונית יצאה מהתמונה
     const eye = { x: c.x, y: O.y + 1.5, z: c.z };
-    k.dolly(camAt(eye, { x: v.x, y: O.y + 0.8, z: v.z }, 44), camAt(eye, { x: O.stop.x, y: O.y + 0.75, z: O.stop.z }, 56), 1.7);
+    sk.eye = eye; k.cam({ ...camAt(eye, { x: v.x, y: O.y + 0.8, z: v.z }, 44), hold: true });
   }
   // עשן צמיגים
   function puff(x, z) {
@@ -531,6 +531,7 @@ const chaseStage = (k) => {
     const S = O.stop; sk.u = Math.min(1, sk.u + dt / 1.9);
     const e = 1 - (1 - sk.u) ** 2.2, x = sk.a.x + (S.x - sk.a.x) * e, z = sk.a.z + (S.z - sk.a.z) * e, h = sk.a.h + sk.dh * ease(clamp((sk.u - 0.12) / 0.8, 0, 1));
     k.V.teleport(st.vid, { x, z, heading: h }); k.V.setControls(st.vid, { brake: 1, handbrake: 1 });
+    k.cam({ ...camAt(sk.eye, { x, y: O.y + 0.78, z }, 44 + 12 * e), hold: true });
     const n = Math.floor(sk.u * 26);
     if (sk.u < 0.85 && n !== sk.n) { sk.n = n; const w = rel({ x, z, h }, n % 2 ? 0.8 : -0.8, -1.4); puff(w.x, w.z); }
     if (sk.u >= 1) { O.park(st.vid); k.after(1.1, () => { k.cam(null); k.cinema(false); k.lock(false); phase(k, 'arrive'); }); }
@@ -774,7 +775,8 @@ const joinStage = (k) => {
   const FIT = { from: 0.95, max: 1.25, speed: 0.75, hit: 0.1, tip: 5, auto: 12 };
   let fit = null;
   function turn() {
-    phase(k, 'fit'); k.lock(true); k.lightYosef(); face(k, S.yosefAt); k.pose('work'); k.cam({ ...C.sheet, ...HOLD });
+    try { const u = k.E.api('ui'); if (u.closeBrief) u.closeBrief(); } catch { /* */ } // כרטיס המשימה (נסגר רק בנסיעה) כיסה את החצי הראשון
+    phase(k, 'fit'); k.lock(true); k.lightYosef(); face(k, S.yosefAt); k.pose('work'); k.cam({ ...C.fit, ...HOLD });
     S.sheet.right.visible = true; inR = 2; fit = { a: FIT.from, v: 0, t: 0, on: 0, side: 0 };
   }
   function fitTick(dt) {
@@ -801,7 +803,7 @@ const joinStage = (k) => {
   function read() {
     phase(k, 'read');
     k.dialogue(by('m25.02', 'm25.03', 'm25.04', 'm25.05', 'm25.06'), {
-      wide: C.wide, holdCam: true, shots: { 'm25.02': C.side, 'm25.03': C.phone, 'm25.04': C.sheet },
+      wide: C.wide, holdCam: true, shots: { 'm25.02': C.side, 'm25.03': C.phone, 'm25.04': C.read },
       onLine: (id) => {
         S.speak(id === 'm25.03');
         if (id === 'm25.04') revT = 0; else if (revT >= 0) { revT = -1; S.sheet.reveal(6); }
@@ -838,7 +840,10 @@ const joinStage = (k) => {
       night(k); clearFront(k); S = garageSet(k);
       const P = S.P;
       C = {
-        sheet: camAt(P(0, 0.2, S.top + 0.98), P(0, 0.055, S.top), 44), phone: camAt(P(0.38, 0.62, 1.22), P(0.76, -0.1, 0.96), 40),
+        sheet: camAt(P(0, 0.2, S.top + 0.98), P(0, 0.055, S.top), 44),
+        // fit — מסובבים את החצי: כל השטר בין לוחות המסך · read — כל השטר מעל הכתובית, גם החתימה והחותמת
+        fit: camAt(P(0.08, 0.17, S.top + 1.2), P(0.08, 0.025, S.top), 44), read: camAt(P(0, 0.42, S.top + 1.2), P(0, 0.2, S.top), 44),
+        phone: camAt(P(0.38, 0.62, 1.22), P(0.76, -0.1, 0.96), 40),
         wide: camAt(P(-1.45, 3.1, 1.95), P(0.15, -0.1, 1.12), 50), side: camAt(P(1.55, 1.5, 1.72), P(-0.7, -0.25, 1.22), 46), shuki: camAt(P(-0.45, 0.75, 1.62), P(1.62, 0.15, 1.6), 52),
       };
       ready(k, S, () => { S.cast(k); S.sheet.left.visible = S.sheet.right.visible = false; S.sheet.reveal(0); S.sheet.join(0); k.warmFaces(); });

@@ -11,6 +11,7 @@ import { npcOf, player, specOf, clamp, smooth, D, fwdX, fwdZ, headingOf, shellOf
 import { garageFront, setWipe } from './ch1_m02.js';
 import { install, KEY } from './real.js';
 
+const RIG = 5.4; // שניות: המנוף נפתח ליד הארגז, מוציא ממנו את המנוע ומתגלגל אל הרכב
 const LOWER = 4.5, BRAKE = 2, GO = 3.4; // שניות
 const BOLTS = [{ n: 3, v: 14 }, { n: 2, v: 17 }, { n: 1, v: 20.5 }]; // מהירות המחוג (נ״מ לשנייה)
 const GOAL = 40, MAX = 60;
@@ -256,6 +257,16 @@ function clearSpot(E, vid, pose) {
     else { const q = W2(a, -1.2, 9 + k * 6); V.teleport(id, { x: q.x, z: q.z, heading: pose.heading }); }
   }
 }
+// גם לפני החרטום: שם עומדים הארגז והמנוף, ומשם מצלמים (רכב חונה כיסה את הארגז וחצי מהתמונה)
+function clearNose(E, vid, pose, L) {
+  const V = E.api('vehicles'), a = { x: pose.x, z: pose.z, h: pose.heading };
+  for (const f of [2.4, 5.6]) for (let k = 0; k < 3; k++) {
+    const c = W2(a, -0.6, -(L / 2 + f)), id = V.nearest(c.x, c.z, 3.6, (v) => v.id !== vid), v = id && V.get(id);
+    if (!v) break;
+    if (v.driver === 'ai' || E.isTrafficAi(id)) V.despawn(id);
+    else { const q = W2(a, -1.2, 10 + k * 6); V.teleport(id, { x: q.x, z: q.z, heading: pose.heading }); }
+  }
+}
 // הרכב נעלם (או שבאו באופנוע / משאית) — רכב של המוסך
 function pickCar(M, s, st, E, at) {
   const V = E.api('vehicles');
@@ -278,6 +289,7 @@ function stage(M, s, st, E) {
   const obj = V.object3d(vid), shell = shellOf(obj), hl = hoodLine(shell, -L / 2);
   const o = { E, vid, x: pose.x, z: pose.z, h: pose.heading, L, W, front: -L / 2, t: 0 };
   o.zE = hl.z0 + clamp(hl.len * 0.52, 0.42, 0.7); // אמצע תא המנוע, והגובה של המשטח שם
+  clearNose(E, vid, pose, L);
   o.nose = lerp(hl.y0, hl.y1, (o.zE - hl.z0) / hl.len) + 0.02;
   o.r = 0.33; o.wx = -(W / 2 - 0.13); o.wz = -(sp.wb || L * 0.58) / 2;
   wheelFind(o, obj); // המידות האמיתיות של הגלגל
@@ -300,9 +312,9 @@ function stage(M, s, st, E) {
   o.yLow = o.nose - 0.29; o.yHigh = o.nose + 0.72;
   o.bolts = BOLT_X.map((x) => { const b = boltMesh(); b.position.set(x, BOLT_Y, BOLT_Z); o.eng.add(b); return b; });
   o.wrench = wrenchMesh(); o.eng.add(o.wrench);
-  o.crate = add(crateMesh(), 1.1, 0, o.front - 1.9, 0.4);
+  o.cx = 0.4; o.cz = o.front - 1.9; o.crate = add(crateMesh(), o.cx, 0, o.cz, 0);
   // הגלגל הקדמי השמאלי כבר למטה: על הקרקע, הרכב על מגבה, הדיסק והקליפר על סמרטוט
-  const rag = (o.rag = box(0.62, 0.012, 0.5, C.rag())); rag.castShadow = false; add(rag, o.wx - 0.75, 0.008, o.wz - 0.95, 0.2);
+  const rag = (o.rag = box(0.62, 0.012, 0.5, C.rag())); rag.castShadow = false; add(rag, o.wx - 0.52, 0.008, o.wz - 1.24, 0.2);
   o.jack = add(jackMesh(o.r * 0.6), -(W / 2 - 0.16), 0, o.wz + o.r + 0.24);
   const hub = new THREE.Group(); put(hub, rod(0.075, 0.12, C.iron(), 12), 0.05, 0, 0, 0, 0, HALF); put(hub, rod(0.035, 0.18, C.steel(), 10), 0, 0, 0, 0, 0, HALF); put(hub, rod(o.r * 0.7, 0.03, C.dark(), 18), 0.13, 0, 0, 0, 0, HALF);
   o.hub = add(bake(hub), o.wx, o.r, o.wz);
@@ -311,6 +323,8 @@ function stage(M, s, st, E) {
   for (const q of [o.hook, o.wrench, o.jack, o.hub, o.disc, o.cal, ...o.bolts]) q.traverse((m) => { m.castShadow = false; }); // חלקים קטנים — בלי מעבר צל
   o.k = 0; o.kWant = 1; o.low = st.low || 0; o.roll = st.sub === 'engine' || st.sub === 'bolts' ? 0 : 1; o.rollWant = o.roll;
   o.free = st.low >= 1 ? 1 : 0; o.brk = st.brk || 0; o.wheel = st.wheel || 0; o.bolt = st.bolt || 0; o.tq = 0;
+  o.rg = o.low > 0 || st.sub !== 'engine' || st.rigged ? 1 : 0; // הרכבת המתקן: רק בפעם הראשונה
+  o.offWant = st.sub === 'brakes' || st.sub === 'start' ? 1 : 0; o.off = o.offWant; // הגלגל יורד רק כשמגיעים לבלמים
   S = o;
   o.fx = addFx({ frame: (dt) => frame(o, dt) });
   crewUp(o, st);
@@ -321,8 +335,10 @@ const _m = new THREE.Matrix4(), _r = new THREE.Matrix4();
 function frame(o, dt) {
   if (o !== S) return;
   o.t += dt;
-  o.k += clamp(o.kWant - o.k, -dt * 1.3, dt * 1.1); if (o.hood) o.hood.set(o.k);
-  o.eng.visible = o.k > 0.02;
+  if (o.rg < 1) o.rg = Math.min(1, o.rg + dt / RIG);
+  o.off += clamp(o.offWant - o.off, -dt, dt / 0.9);
+  o.k += clamp((o.rg < 0.55 ? 0 : o.kWant) - o.k, -dt * 1.3, dt * 1.1); if (o.hood) o.hood.set(o.k);
+  o.eng.visible = o.k > 0.02 || o.rg < 1;
   if (o.linger) lingerTick(o, dt);
   if (o !== S) return;
   const y = lerp(o.yHigh, o.yLow, smooth(o.low)) - (o.low >= 1 ? (1 - o.k) * 0.32 : 0); // המכסה נסגר — המנוע נעלם מתחתיו
@@ -334,17 +350,25 @@ function frame(o, dt) {
   o.sling.visible = o.free <= 0;
   o.hook.position.set(o.free > 0 ? 0 : o.eng.position.x, lerp(y + 0.97, o.H - 0.42, smooth(o.free)), 0);
   o.hoist.position.z = o.zE + smooth(o.roll) * (o.L * 0.62);
+  // לפני הכול — המתקן מורכב מול העיניים: נפתח מעל הארגז, השרשרת מרימה את המנוע, והמנוף מתגלגל איתו אל הרכב
+  if (o.rg < 1) {
+    const a = smooth(clamp(o.rg / 0.27, 0, 1)), b = smooth(clamp((o.rg - 0.32) / 0.3, 0, 1)), c = smooth(clamp((o.rg - 0.64) / 0.34, 0, 1));
+    o.eng.position.set(lerp(o.cx, 0, c), lerp(0.36, o.yHigh, b), lerp(o.cz, o.zE, c)); o.eng.rotation.set(0, 0, 0);
+    o.hoist.position.z = lerp(o.cz, o.zE, c); o.hoist.scale.y = lerp(0.16, 1, a);
+    o.chain.visible = o.hook.visible = a >= 1; o.sling.visible = b > 0;
+    o.hook.position.set(o.eng.position.x, lerp(o.H - 0.42, o.eng.position.y + 0.97, clamp((o.rg - 0.27) / 0.05, 0, 1)), 0); o.chain.position.x = o.hook.position.x;
+  } else if (o.rgd !== 1) { o.rgd = 1; o.hoist.scale.y = 1; o.chain.position.x = 0; o.chain.visible = o.hook.visible = true; }
   o.chain.count = clamp(Math.floor((o.H - 0.27 - o.hook.position.y - 0.08) / 0.06) + 1, 1, 34);
   // המפתח על הבורג הנוכחי
   o.wrench.visible = o.low >= 1 && o.bolt < 3 && o.kWant > 0;
   if (o.wrench.visible) { o.wrench.position.set(BOLT_X[o.bolt], BOLT_Y + 0.025, BOLT_Z); o.wrench.rotation.y = 0.72 - (o.tq / MAX) * 0.85; }
   for (let i = 0; i < 3; i++) o.bolts[i].position.y = BOLT_Y + (i < o.bolt ? 0 : i === o.bolt ? 0.016 * (1 - o.tq / MAX) : 0.018);
   // הבלמים: מהסמרטוט אל הציר, ואז הקליפר
-  fly(o.disc, clamp(o.brk / 0.55, 0, 1), o.wx - 0.72, 0.035, o.wz - 0.98, o.wx - 0.015, o.r, o.wz);
-  fly(o.cal, clamp((o.brk - 0.45) / 0.55, 0, 1), o.wx - 0.98, 0.065, o.wz - 1.0, o.wx - 0.015, o.r, o.wz);
+  fly(o.disc, clamp(o.brk / 0.55, 0, 1), o.wx - 0.42, 0.035, o.wz - 1.22, o.wx - 0.015, o.r, o.wz);
+  fly(o.cal, clamp((o.brk - 0.45) / 0.55, 0, 1), o.wx - 0.64, 0.065, o.wz - 1.28, o.wx - 0.015, o.r, o.wz);
   wheelOff(o);
-  const on = o.wheel < 1;
-  o.jack.visible = on; o.hub.visible = on; o.disc.visible = on; o.cal.visible = on;
+  const on = wheelK(o) < 1 && o.wheel < 1;
+  o.rag.visible = o.offWant > 0; o.jack.visible = on; o.hub.visible = on; o.disc.visible = on; o.cal.visible = on;
 }
 function fly(m, k, x0, y0, z0, x1, y1, z1) {
   const a = smooth(clamp(k / 0.7, 0, 1)), b = smooth(clamp((k - 0.6) / 0.4, 0, 1)), px = x1 - 0.3; // קודם מול הציר, ואז פנימה
@@ -364,11 +388,13 @@ function wheelFind(o, obj) {
   }
   return o.idx >= 0;
 }
+// כמה הגלגל במקומו: עד הבלמים הוא על הרכב, אז יורד, ובסוף חוזר
+const wheelK = (o) => (o.wheel > 0 ? o.wheel : 1 - o.off);
 function wheelOff(o) {
-  if (o.wheel >= 1 || !wheelFind(o, quiet(() => o.E.api('vehicles').object3d(o.vid)))) return;
+  if (wheelK(o) >= 1 || !wheelFind(o, quiet(() => o.E.api('vehicles').object3d(o.vid)))) return;
   const I = o.inst;
   // שוכב על הצד ליד הרכב → מתגלגל חזרה למקום
-  const k = smooth(clamp(o.wheel / 0.7, 0, 1)), n = smooth(clamp((o.wheel - 0.55) / 0.45, 0, 1)), e = o.base.elements;
+  const w = wheelK(o), k = smooth(clamp(w / 0.7, 0, 1)), n = smooth(clamp((w - 0.55) / 0.45, 0, 1)), e = o.base.elements;
   _m.copy(o.base); _m.setPosition(0, 0, 0);
   _r.makeRotationZ(-HALF * (1 - k)); _r.multiply(_m);
   _r.setPosition(lerp(lerp(e[12] - 0.62, e[12] - 0.34, k), e[12], n), lerp(0.14, e[13], k), lerp(e[14] + 1.12, e[14], k));
@@ -446,6 +472,7 @@ const HINT = { engine: ['הנמך את המנוע', 'החזק'], bolts: ['הדק
 const POSE = { engine: 'pull', bolts: 'work', brakes: 'inspect', start: 'give' };
 function shotOf(o, sub) {
   const f = o.front;
+  if (sub === 'rig') return [-4.3, 2.2, f - 4.7, 0.15, 1.2, f - 0.7, 52];
   if (sub === 'open') return [-3.5, 2.15, f - 2.5, 0.05, 1.15, o.zE, 48];
   if (sub === 'engine') return [-2.55, 2.0, f - 1.75, 0.05, o.nose + 0.45, o.zE, 50];
   if (sub === 'bolts') return [-1.3, o.nose + 0.85, f - 0.72, 0.16, o.nose + 0.17, o.zE - 0.2, 47];
@@ -487,7 +514,7 @@ const RUN = {
       st.low = Math.min(1, st.low + dt / LOWER);
       if ((st.ck = (st.ck || 0) - dt) <= 0) { st.ck = 0.26; snd(E, 'click', 0.55, 0.75 + (Math.floor(st.low * 40) % 3) * 0.06); }
       const pc = Math.round(st.low * 20); if (pc !== st.pc) { st.pc = pc; M.dirty = true; }
-      if (st.low > 0.72 && !st.said) { st.said = 1; speak(M, s, E, 0, 1); }
+      if (st.low > 0.72 && !st.said) { st.said = 1; speak(M, s, E, 0, 2); }
       if (st.low >= 1) { snd(E, 'clank', 0.9); E.emit('mission:action', { id: M.id, step: s.id, action: 'engine', prop: 'engine' }); st.sub = 'bolts'; st.hold = false; st.bt = null; S.free = 0.01; engage(M, st, E); }
     } else if (st.hold) { st.hold = false; snd(E, 'clank', 0.35); M.dirty = true; }
     S.low = st.low;
@@ -500,7 +527,7 @@ const RUN = {
       if (b.wait <= 0) {
         st.bolt++; S.bolt = st.bolt; S.tq = 0;
         st.bt = null;
-        if (st.bolt >= 3) { dialHide(); S.rollWant = 1; S.roll = 0.4; crewMove(S); snd(E, 'whoosh', 0.35); st.sub = 'brakes'; }
+        if (st.bolt >= 3) { dialHide(); S.rollWant = 1; S.roll = 0.4; crewMove(S); S.offWant = 1; snd(E, 'whoosh', 0.35); st.sub = 'brakes'; }
         engage(M, st, E);
         return;
       }
@@ -518,7 +545,7 @@ const RUN = {
         b.msg = Math.abs(v - GOAL) < 0.75 ? 'ארבעים בדיוק!' : 'מהודק!'; b.cls = 'ok'; b.wait = 0.75;
         snd(E, 'clank', 0.8, 1.2); snd(E, 'ding', 0.8);
         E.emit('mission:action', { id: M.id, step: s.id, action: 'bolt', prop: 'wrench', n: st.bolt + 1 });
-        if (st.bolt === 0) speak(M, s, E, 1, 3); else if (st.bolt === 1) speak(M, s, E, 3, 5);
+        if (st.bolt === 0) speak(M, s, E, 2, 4); else if (st.bolt === 1) speak(M, s, E, 4, 6);
       } else if (v < 6) { b.msg = `החזק ${KEY()} ושחרר על 40`; b.cls = ''; } // רק נגיעה — לא נחשב
       else { b.miss++; b.msg = v > GOAL ? `${Math.round(v)} — יותר מדי, שוב` : `${Math.round(v)} — עוד קצת, שוב`; b.cls = 'bad'; snd(E, 'gearShift', 0.7); snd(E, 'pop', 0.3, 0.7); }
     }
@@ -615,8 +642,8 @@ const garage_build = {
       const ok = stage(M, s, st, E);
       st.dark = false; E.api('ui').fade(false, 420);
       if (!ok) { garage_build.come(M, st, E); return null; }
-      st.mode = 'run'; st.t = 0; st.intro = st.seen ? 0.01 : 1.5; st.seen = true;
-      engage(M, st, E); player(E).setAction(null, { prop: null }); dialHide(); cut(S, 'open'); lock(st, E, true); hint(st, E, 'פותחים את המכסה', ''); snd(E, 'doorOpen', 0.6);
+      st.mode = 'run'; st.t = 0; st.intro = S.rg < 1 ? RIG + 0.5 : st.seen ? 0.01 : 1.5; st.seen = true;
+      engage(M, st, E); player(E).setAction(null, { prop: null }); dialHide(); cut(S, S.rg < 1 ? 'rig' : 'open'); lock(st, E, true); hint(st, E, S.rg < 1 ? 'מרכיבים את המנוף' : 'פותחים את המכסה', ''); snd(E, S.rg < 1 ? 'ratchet' : 'doorOpen', 0.6);
       return null;
     }
     // ---- עובדים ----
@@ -629,7 +656,12 @@ const garage_build = {
       return null;
     }
     crewTick(S, st, dt);
-    if (st.intro > 0) { st.intro -= dt; if (st.intro <= 0) { engage(M, st, E); } return null; }
+    if (st.intro > 0) {
+      st.intro -= dt;
+      if (S.rg < 1 || !st.rigged) { const q = S.rg < 0.3 ? 1 : S.rg < 0.63 ? 2 : S.rg < 1 ? 3 : 4; if (q !== st.rq) { st.rq = q; if (q === 2) { snd(E, 'clank', 0.7); hint(st, E, 'מוציאים את המנוע מהארגז', ''); } else if (q === 3) { snd(E, 'reel', 0.5); hint(st, E, 'והוא מתגלגל אל הרכב', ''); } else if (q === 4) { st.rigged = true; hint(st, E, 'פותחים את המכסה', ''); snd(E, 'doorOpen', 0.5); } M.dirty = true; } }
+      if (st.intro <= 0) { st.rigged = true; S.rg = 1; engage(M, st, E); }
+      return null;
+    }
     if (st.sub === 'go') { lock(st, E, true); hint(st, E, 'הוא מתניע!', ''); return RUN.go(M, s, st, E, dt); }
     const d = distTo(st, E);
     if (!st.on) {
@@ -650,7 +682,8 @@ const garage_build = {
   },
   interact(M, s, st, E) {
     if (st.mode !== 'run') return st.mode === 'fade' || st.mode === 'out';
-    if (st.intro > 0 || st.sub === 'go') return true;
+    if (st.intro > 0 && st.sub !== 'go') { if (S && st.t !== null) st.intro = Math.min(st.intro, 0.01); return true; } // F — מדלגים על ההרכבה
+    if (st.sub === 'go') return true;
     if (!S || E.pos().vid) return false;
     if (!st.on) { if (distTo(st, E) > 2.2) return false; engage(M, st, E); }
     if (st.sub === 'start') { st.sub = 'go'; st.t = 0; snd(E, 'gearShift', 0.8); M.dirty = true; return true; }
@@ -668,7 +701,7 @@ const garage_build = {
   },
   objective(M, s, st) {
     if (st.mode === 'come') return 'סע אל המוסך ועצור מול התריס';
-    if (st.mode !== 'run' || st.intro > 0) return 'שבתאי ויוני פותחים את מכסה המנוע…';
+    if (st.mode !== 'run' || st.intro > 0) return S && S.rg < 1 ? 'שבתאי ויוני מרכיבים את המנוף ומוציאים את המנוע מהארגז' : 'שבתאי ויוני פותחים את מכסה המנוע…';
     if (!st.on && !st.near) return { engine: 'חזור אל המנוע', bolts: 'חזור אל המנוע — נשארו ברגים', brakes: 'לך אל הגלגל הקדמי השמאלי', start: 'לך אל דלת הנהג' }[st.sub] || s.objective;
     const K = KEY();
     if (st.sub === 'engine') return st.hold ? `מנמיך את המנוע… ${Math.round(st.low * 20) * 5}%` : `${K} — החזק: הנמך את המנוע`;

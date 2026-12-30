@@ -81,6 +81,12 @@ export async function openGame(o = {}) {
       h.timeline.push({ t: e.t, type: e.type, info, p: e.type.startsWith('mission') ? e.p : undefined });
       if (/voice-start|mission:|police|busted|destroyed|job:|toast/.test(e.type) && !/mission:step/.test(e.type)) log(`      ${mmss(e.t)} ${e.type.replace('audio:voice-start', '🗣')} ${info}`);
     }
+    // more: צילום גם באמצע — בכל שורת דיבור ובכל more שניות משחק, עם השורה ביומן (מה רואים מול מה ששומעים)
+    if (o.more && !h._in) {
+      const now = await ev(() => window.__TC3D.state().tick), talk = h.timeline.slice(h._tlN || 0).filter((e) => /voice-start|subtitle/.test(e.type)).at(-1); h._tlN = h.timeline.length;
+      if (h._mT === undefined || now < h._mT) h._mT = now;
+      if (now - h._mT > 60 * (talk ? 4 : o.more)) { h._mT = now; h._in = true; try { const a = await ev(() => { const m = window.__TC3D.api('missions').active(); return m ? m.stepId + ' · ' + m.objective : ''; }); const f = await h.shot('t' + Math.round(now / 60) + (talk ? '_line' : '')); log(`      📷 ${path.basename(f || '')} · ${a}${talk ? ' · ' + talk.info.slice(0, 90) : ''}`); } finally { h._in = false; } }
+    }
     return evs;
   };
   h.step = async (n) => { await ev((n) => { window.__H.step(n); }, n); await h.pull(); };
@@ -112,7 +118,7 @@ export async function openGame(o = {}) {
     // בנתחים של 20 שנ׳ — כדי למשוך אירועים בזמן
     let rest = pts;
     for (;;) {
-      r = await ev(([p, op]) => window.__H.drive(p, op), [rest, { boat, ...op, max: Math.min(1200, total - tot) }]);
+      r = await ev(([p, op]) => window.__H.drive(p, op), [rest, { boat, ...op, max: Math.min(o.more ? 60 * Math.min(20, o.more) : 1200, total - tot) }]);
       tot += r.ticks; rs = rs || r; await h.pull();
       if (r.why !== 'timeout' || tot >= total) break;
       const q = (await h.status()).p;
@@ -295,6 +301,7 @@ export async function openGame(o = {}) {
     }
     const obj = a.objective || '', tg = a.target, d = tg ? Math.hypot(tg.x - s.p.x, tg.z - s.p.z) : 0;
     if (/^F — |\(F\)/.test(obj)) { if (/החזק|להחזיק/.test(obj) || a.type === 'install') await h.hold('action', 60 * 8); else await h.tap('action'); if (/מדרגות/.test(obj)) await h.step(110); await h.step(60); return; }
+    if (/^R — /.test(obj)) { await h.tap('radio'); await h.step(60); return; }
     if (/^G — /.test(obj)) { await h.tap('mission'); await h.step(60); return; }
     if (a.type === 'install') { if (tg && d > 2.5 && !s.vid) await h.walkTo(tg, { near: 1.6 }); else if (tg && s.vid && d > (tg.radius || 6)) await h.driveTo(tg, { stopShort: 5 }); else if (s.vid) await h.exitCar(); await h.hold('action', 60 * 6); return; }
     if (a.type === 'wait_time' && !tg) { await h.step(120); if (/G — /.test(obj)) await h.tap('mission'); await h.waitChange(60 * 20); return; }

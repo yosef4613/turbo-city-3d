@@ -193,7 +193,7 @@ function holdKettle(E, on) {
 // ---------- הג'ריקן ----------
 // r5: הג'ריקן עמד 0.75 מ' מסף הכניסה למוסך (core/walkdoor.js) — מי שהלך ישר אליו נבלע פנימה. עכשיו 3 מ' ויותר משני הפתחים,
 // ליד הקיר, ולא מתחת לרכב שחונה שם. [ימינה מהפתח, החוצה מהקיר]
-const CAN_AT = [[-5.4, 2], [-6.6, 1.8], [4.8, 3.3]];
+const CAN_AT = [[-5.4, 3.3], [-6.8, 3.2], [4.8, 3.3]]; // רחוק מהעמודים של הפתח: בצמוד לקיר המצלמה נכנסה אל העמוד ותמונה שלמה הייתה אפורה
 function canSpot(E) {
   const cars = E.api('vehicles').list() || [];
   const free = CAN_AT.map(([r, o]) => doorPoint(r, o)).filter(Boolean);
@@ -320,6 +320,8 @@ export const HOOKS = {
   'm05.s9': { enter(M, s, st, E) { if (garageFront(E)) { G.want = G.k = 1; setShut(1); G.lock.visible = false; setWipe(1); } } },
   // הפתח הישן מוכן כבר כשנוסעים אל המוסך (לא צץ מול העיניים)
   'm01.s8': { enter(M, s, st, E) { garageFront(E); } },
+  // הטנדר נתקע 345 מ' מהמוסך, ו-frame() מפנה את החזית מעל 260: מגיעים — והפתח פתוח, ובתחילת m02 התריס צץ. כאן היא נבנית שוב כשמתקרבים
+  'm01.s9': { tick(M, s, st, E, dt) { if ((st.gfT = (st.gfT || 0) + dt) > 0.7) { st.gfT = 0; const q = E.api('world').poi('garage_turbo'); if (q && D(E.pos(), q) < 235) garageFront(E); } return null; } },
   'm02.s1': { enter(M, s, st, E) { garageFront(E); if (G) { G.want = 0; } } },
   'm02.s3': { enter(M, s, st, E) { garageFront(E); if (G) { G.want = 1; G.lock.visible = false; } yoniIn(E); } },
   'm02.s4': {

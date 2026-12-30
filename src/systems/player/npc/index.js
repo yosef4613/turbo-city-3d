@@ -436,6 +436,19 @@ export function createNpc(ctx) {
       const n = npcs.get(id);
       if (!n) return false;
       n.staged = true; n.leave = null; n.lookPlayer = 0;
+      // r8: ישב ברכב, ויוסף כבר בחוץ — הדמות יורדת אל ליד הדלת לפני הסצנה. קודם היא נשארה "עומדת" בתוך הרכב: זאב מסר את המפתחות
+      // ונפרד מיוסף מתוך הטנדר, וראו רק דלת (m01 → m02)
+      const r = n.rider, rv = r && r.phase !== 'walk' && r.phase !== 'out' && r.phase !== 'stood' ? r.vid : null;
+      if (rv && (P().vehicle ? P().vehicle() : null) !== rv) {
+        const v = V().get(rv), sp = v && V().spec(v.type), y = P().position();
+        riders.drop(n); if (n.ride) n.ride.vid = null; n.follow = null; n.fstate = null; n.state = 'stand';
+        if (v) {
+          const s = Math.sin(v.heading), c = Math.cos(v.heading), w = ((sp && sp.w) || 1.9) / 2 + 0.75, l = ((sp && sp.len) || 4.6) / 2 + 0.8, L = [];
+          for (const [a, b] of [[w, 0.4], [-w, 0.4], [w, -1.2], [-w, -1.2], [0, l], [0, -l]]) { const x = v.x + c * a + s * b, z = v.z + s * a - c * b; L.push({ x, z, d: Math.hypot(x - y.x, z - y.z), ok: spotFree(env, x, z, 0, FREE_PTS, 0.12) }); }
+          L.sort((p, q) => (q.ok - p.ok) || p.d - q.d);
+          place(n, { x: L[0].x, z: L[0].z, heading: Math.atan2(y.x - L[0].x, -(y.z - L[0].z)), state: 'stand' });
+        }
+      }
       if (!(n.ride && n.ride.vid)) { if (n.rider) riders.drop(n); n.follow = null; n.drive = null; n.walk = null; n.fstate = null; if (n.state !== 'sit') n.anim.set('stand'); }
       return true;
     };

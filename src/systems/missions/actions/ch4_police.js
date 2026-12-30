@@ -156,7 +156,7 @@ const mall_escape = {
     st.req = { vehicle: true };
     st.easy = TRIES++;
     E.api('police').setWanted(st.easy >= 1 ? 1 : 2, 'mission:' + M.id);
-    say(E, M, s, 'm18.04', 'call');
+    E.say(M, { kind: 'call', lines: [...linesOf(s, 'm18.19'), ...linesOf(s, 'm18.04')] });
     say(E, M, s, 'm18.05', 'call');
     st.from = 0; // הקצה שממנו נכנסו: -1 מערב, 1 מזרח
     st.hidden = 0;
@@ -171,6 +171,7 @@ const mall_escape = {
     st.phase = 'mini_lost';
     st.req = null;
     TRIES = 0;
+    E.setFlag('m18_mall', how === 'mall'); // שוקי שואל על החניון (road.json m18.r13) רק את מי שבאמת עבר בו
     bridgeEnd(E, st);
     if (how === 'mall' || how === 'bridge') { E.api('police').clear('mission'); E.flash('ניתקת קשר עין', 1600, 'ok'); sfx(E, 'checkpoint', 0.7); }
     showMeter('m18', null);

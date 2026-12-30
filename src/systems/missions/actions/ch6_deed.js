@@ -585,9 +585,18 @@ function insideSigning(k, hall, o) {
     }, () => o.go('file'));
     wide();
   }
+  // אלון פונה אל גדעון (לא אל יוסף) ומצביע עליו: שניהם בתמונה, יוסף זז הצידה
+  function accuse() {
+    const a = P.alon, g = P.gideon;
+    if (!a || !g) { face('alon', 46); return; }
+    const y = A('alon'), d = Math.sign(a.x - g.x) || -1, mx = (a.x + g.x) / 2, mz = (a.z + g.z) / 2;
+    R.walker.place(y.x + d * 1.25, y.z + 0.5, y.yaw, y.storey);
+    a.faceT = { x: g.x, z: g.z }; g.faceT = { x: a.x, z: a.z }; a.anim.point(true);
+    shot(mx + d * 0.5, mz + 4.1, 1.85, mx + d * 0.15, mz, 1.3, 46);
+  }
   function second() {
     o.go('talk2'); acted(k, 'give', 'folder'); k.sound('click');
-    dialogue((o.say.cancel || {}).lines || [], { 'm26.15': () => { face('alon', 46); if (P.alon) P.alon.anim.point(true); } }, (id) => {
+    dialogue((o.say.cancel || {}).lines || [], { 'm26.15': accuse }, (id) => {
       if (id !== 'm26.16') return;
       if (P.alon) P.alon.anim.point(false);
       R.after(1.6, () => { if (here()) { R.command('signing', 'cancelled'); k.sound('click'); } });
@@ -1203,11 +1212,23 @@ function findYard(E) {
 
 // ארבע תחנות סביב המכונית האמיתית: שלדה, גלגלים, מנוע ומגדש, גוף — ואז דלק והתנעה ראשונה. הרכב הוא הרכב של התפקיד:
 // החלקים שלו מוסתרים, ומתגלים אחד אחד
+const ENG = [-0.95, -4.15, 0]; // המעמד של המנוע: בין השולחן לארון הכלים
+// ברזנט על הגוף שתלוי: קו מתאר של מכונית מכוסה, עם קפלים בשוליים
+function bodyCover() {
+  const P = [], C = [], I = [], prof = [[-2.42, 0.62], [-2.3, 0.86], [-1.35, 0.98], [-0.55, 1.36], [0.55, 1.42], [1.35, 1.12], [2.2, 1.02], [2.42, 0.7]], hem = 0.06, N = 9, col = new THREE.Color();
+  const ring = [[-1.06, 0], [-1.04, 0.5], [-0.98, 0.8], [-0.62, 0.985], [0, 1], [0.62, 0.985], [0.98, 0.8], [1.04, 0.5], [1.06, 0]];
+  prof.forEach(([z, h], i) => ring.forEach(([x, u], j) => { const e = i === 0 || i === prof.length - 1, w = (j === 0 || j === N - 1) ? ((i % 2) ? 0.05 : -0.04) : 0; P.push(x * (e ? 0.9 : 1) + Math.sign(x) * w, hem + (h - hem) * u + (u === 0 ? (i % 2) * 0.05 : 0), z); col.set(i % 2 ? '#3f5f86' : '#4a6d98').multiplyScalar(0.7 + u * 0.35); C.push(col.r, col.g, col.b); }));
+  for (let i = 0; i < prof.length - 1; i++) for (let j = 0; j < N - 1; j++) { const a = i * N + j, b = a + 1, c = a + N, d = c + 1; I.push(a, c, b, b, c, d); }
+  for (const i of [0, prof.length - 1]) for (let j = 1; j < N - 1; j++) I.push(i * N, i * N + j, i * N + j + 1);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals();
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide }), o = new THREE.Mesh(g, m); o.name = 'm27-tarp'; o.userData.own = [g, m]; o.userData.free = true; o.castShadow = true;
+  return o;
+}
 const LIFT = 2.15; // הגוף תלוי על המתלה בגובה הזה עד שמורידים אותו
 function m27Build(k) {
   const { E, s, st, M } = k, say = s.talk || {}, Y = findYard(E), y = Y.y;
   const L = (r, f, up = 0) => { const p = rel(Y, r, f); return [p.x, y + up, p.z]; }, spot = (r, f) => rel(Y, r, f);
-  let vid = null, frame = null, eng = null, tb = null, cur = -1, hold = null, body = 1, wheels = 0, pop = 0, wp = [], needle = 0, chain = null, puff = null, start = 0, slide = 0, busy = 0, smoke = [], turboIn = 0, yard = null;
+  let vid = null, frame = null, eng = null, tb = null, cur = -1, hold = null, body = 1, wheels = 0, pop = 0, wp = [], needle = 0, chain = null, puff = null, start = 0, slide = 0, busy = 0, smoke = [], turboIn = 0, engIn = 0, pile = null, tarp = null, drop = 0, yard = null;
   const obj = () => (vid ? k.V.object3d(vid) : null);
   const go = (p) => { st.phase = p; k.dirty(); };
   const say2 = (id) => { if (say[id]) k.dialogue(say[id].lines, { cam: false, lock: false, kind: 'scene' }); };
@@ -1292,7 +1313,12 @@ function m27Build(k) {
       k.V.setControls(vid, { brake: 1, handbrake: 1 });
       // השלדה, המנוע והמגדש
       frame = partMesh('chassis'); k.add(frame); k.onDispose(() => freeMesh(frame));
-      { const e = batch(); e.box('#3b4047', 0.62, 0.42, 0.7, 0, 0.36, 0.86); e.box('#9aa1a8', 0.5, 0.12, 0.6, 0, 0.62, 0.86); for (const x of [-0.36, 0.36]) for (let i = 0; i < 4; i++) e.bar('#c9ced3', [x, 0.42, 0.6 + i * 0.17], [x * 1.45, 0.24, 0.68 + i * 0.17], 0.025); e.box('#c8202a', 0.42, 0.05, 0.5, 0, 0.7, 0.86); eng = e.mesh({ m: 0.5, r: 0.4 }); frame.add(eng); }
+      { const e = batch(); e.box('#3b4047', 0.62, 0.42, 0.7, 0, 0.36, 0.86); e.box('#9aa1a8', 0.5, 0.12, 0.6, 0, 0.62, 0.86); for (const x of [-0.36, 0.36]) for (let i = 0; i < 4; i++) e.bar('#c9ced3', [x, 0.42, 0.6 + i * 0.17], [x * 1.45, 0.24, 0.68 + i * 0.17], 0.025); e.box('#c8202a', 0.42, 0.05, 0.5, 0, 0.7, 0.86); eng = e.mesh({ m: 0.5, r: 0.4 }); frame.add(eng);
+        // המנוע מחכה על מעמד ליד שולחן העבודה, ונכנס לשלדה אחרי שהיא יורדת. ערימת הגלגלים ליד השלדה מתרוקנת גלגל אחרי גלגל
+        const sB = batch(), q = L(...ENG); for (const r of [-0.36, 0.36]) for (const f of [-0.36, 0.36]) sB.bar('#3a3f45', L(ENG[0] + r, ENG[1] + f, 0), L(ENG[0] + r * 0.8, ENG[1] + f * 0.8, 0.5), 0.05); sB.box('#3a3f45', 0.8, 0.06, 0.85, q[0], q[1] + 0.52, q[2], -Y.h); k.add(sB.mesh());
+        const wB = wheelGeo(batch(), 0, 0, 0, 0, true).mesh({ m: 0.3, r: 0.6 }); pile = new THREE.InstancedMesh(wB.geometry, wB.material, 4); pile.userData.own = wB.userData.own; pile.frustumCulled = false; pile.name = 'm27-wheels'; const pm = new THREE.Matrix4(); for (let i = 0; i < 4; i++) { const w = L(-2.5, -2.3 + (i % 2) * 0.75, 0.15 + Math.floor(i / 2) * 0.28); pile.setMatrixAt(i, pm.makeTranslation(...w)); } k.add(pile);
+        // הגוף על המתלה מכוסה בברזנט עד שמורידים אותו: עוד לא רואים מכונית גמורה
+        tarp = bodyCover(); k.add(tarp); }
       tb = makeProp('turbo'); k.add(tb.group); k.onDispose(() => tb.dispose());
       chain = new THREE.Mesh(wheelRope(), mat('#8b9096', { m: 0.7, r: 0.35 })); k.add(chain);
       const sm = new THREE.MeshBasicMaterial({ color: 0xdfe3e6, transparent: true, opacity: 0.35, depthWrite: false }); puff = new THREE.InstancedMesh(G_SPH, sm, 7); puff.userData.own = [sm]; puff.visible = false; puff.frustumCulled = false; k.add(puff);
@@ -1301,6 +1327,8 @@ function m27Build(k) {
       k.onDispose(() => { body = 0; wheels = 4; reveal(); });
       st.req = null;
     },
+    // לבדיקות: מה רואים בכל שלב
+    look: () => ({ cur, body, tarp: !!tarp && tarp.visible, eng: engIn, pile: pile ? (pile.visible ? pile.count : 0) : 0, onCar: [...CARGO.have].filter(([, m]) => m.visible).map(([n]) => n) }),
     interact() {
       const q = STEPS[cur];
       if (k.pos().vid || !q || start || dist(k.pos(), q.at()) > 1.95) return false;
@@ -1311,6 +1339,8 @@ function m27Build(k) {
       const p = k.pos();
       needle += dt; pop = Math.max(0, pop - dt * 4);
       if (turboIn) turboIn = Math.min(1, turboIn + dt * 2);
+      if (cur >= 1 && engIn < 1) { if (!engIn) k.note('שבתאי: "המנוע שלי ראשון. חיכיתי עם זה חצי שנה."', { ms: 3600 }); engIn = Math.min(1, engIn + dt / 1.6); if (engIn >= 1) k.sound('clank'); }
+      if (cur >= 3 && drop < 1) { if (!drop) k.sound('pickup'); drop = Math.min(1, drop + dt / 1.1); }
       if (st.phase === 'end') return 'done';
       if (cur < 0) { st.req = p.vid && p.kmh < 8 && dist(p, Y) < 40 ? { foot: true } : dist(p, Y) > 70 ? { vehicle: true } : null; if (!p.vid && dist(p, Y) < 9) { cur = 0; clearYard(); STEPS[0].begin(); go('frame'); } k.look('shabtai', { x: p.x, z: p.z }); k.look('yoni', { x: p.x, z: p.z }); return 'hold'; }
       st.req = start ? null : { foot: true };
@@ -1372,10 +1402,15 @@ function m27Build(k) {
     if (c && slide > 0) c.visible = false;
     frame.visible = cur > 0 || slide > 0 || !c;
     frame.position.set(...L(-5.2 * (1 - e), 0, 0.24 + Math.sin(e * Math.PI) * 0.9)); frame.rotation.set(0, -Y.h, 0);
-    eng.visible = cur >= 1;
+    // המנוע: מהמעמד אל השלדה (מקומי לשלדה — שני הסיבובים אותו כיוון)
+    { const u = ease(engIn), q = L(...ENG), f0 = frame.position, dx = q[0] - f0.x, dz = q[2] - f0.z, r = dx * Math.cos(Y.h) + dz * Math.sin(Y.h), f = dx * Math.sin(Y.h) - dz * Math.cos(Y.h); eng.position.set(r * (1 - u), (q[1] + 0.4 - f0.y) * (1 - u) + Math.sin(u * Math.PI) * 0.5, (-f - 0.86) * (1 - u)); eng.visible = frame.visible; }
+    // חלק שכבר ירד מהרכב לא נשאר גם עליו
+    for (const [n, m] of CARGO.have) if (n !== 'chassis') m.visible = n === 'fuel' ? cur < 4 : cur < 0;
+    pile.visible = cur >= 0 && wheels < 4; pile.count = 4 - wheels;
+    tarp.visible = drop < 1 && body > 0.02; if (tarp.visible) { const d = drop * drop; tarp.position.set(...L(0, 0, LIFT * (1 - d))); tarp.rotation.set(0, -Y.h, 0); tarp.scale.set(1 + d * 0.12, Math.max(0.04, 1 - d * 0.96), 1 + d * 0.06); }
     // המגדש מחכה על שולחן העבודה, ונכנס למקום ליד המנוע
     const a = L(-2.6, -4.2, 0.95), b = L(0.34, -1.55, 0.42), t = ease(turboIn);
-    tb.group.position.set(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + Math.sin(t * Math.PI) * 0.4, a[2] + (b[2] - a[2]) * t); tb.group.rotation.y = -Y.h; tb.group.visible = body > 0.02;
+    tb.group.position.set(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + Math.sin(t * Math.PI) * 0.4, a[2] + (b[2] - a[2]) * t); tb.group.rotation.y = -Y.h; tb.group.visible = cur >= 0 && body > 0.02;
     const top = 3.9, low = 1.25 + up; chain.visible = body > 0.001; chain.position.set(...L(0, 0, (top + low) / 2)); chain.scale.set(1, top - low, 1);
     puff.visible = start > 0 && start < 5;
     if (puff.visible) { smoke.forEach((q, i) => { const u = clamp(q.t / 1.6, 0, 1), p = L((i % 2 ? 0.4 : -0.4) + Math.sin(i * 3) * 0.3 * u, -2.3 - u * 1.6, 0.35 + u * 0.7); _o.position.set(...p); _o.rotation.set(0, 0, 0); _o.scale.setScalar(q.t < 0 || u >= 1 ? 0.0001 : 0.25 + u * 0.9); _o.updateMatrix(); puff.setMatrixAt(i, _o.matrix); }); puff.instanceMatrix.needsUpdate = true; }

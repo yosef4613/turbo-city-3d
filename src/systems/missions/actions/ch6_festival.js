@@ -405,7 +405,7 @@ function m28Gear(k) {
       if (ws && inShop && !made) { spin += dt * speed; if (g.spin) g.spin(spin); }
       if (ws && inShop && ph === 'pick' && !made && dist(p, rel(WS, 0, 2.6)) < 6 && !p.vid) {
         // השן האחרונה: הניצוצות נגמרים, הגלגל נעצר ויורד אל העגלה
-        made = { t: 0 }; k.note('החרט: "רגע. עוד שן אחת…"');
+        made = { t: 0 }; k.note('החרט: "בדיוק בזמן. רגע, מורידים אותו מהמחרטה…"');
       }
       if (made && !made.done) {
         made.t += dt;
@@ -438,7 +438,7 @@ function m28Gear(k) {
       return undefined;
     },
     objective() {
-      if (st.phase === 'pick' && ws && !(made && made.done)) return made ? 'החרט מסיים את השן האחרונה' : 'גש אל החרט';
+      if (st.phase === 'pick' && ws && !(made && made.done)) return made ? 'החרט מוריד את הגלגל מהמחרטה' : 'גש אל החרט';
       return undefined;
     },
   };
@@ -510,12 +510,9 @@ function m28Fit(k) {
     const near = (o, side) => { const X = (r, f) => [y.x + sx * r + fx(h) * f, y.z + sz * r + fz(h) * f]; const [cx, cz] = X(side * 1.5, -0.55), [lx, lz] = X(o, 0); return { x: cx, y: L.F + 1.72, z: cz, lx, ly: L.F + 1.52, lz, fov: 40 }; };
     const face = (id) => { if (!N) return; if (id === 'm28.09') N.lookAt('shabtai', y.x - sx * 0.45, L.F + 1.6, y.z - sz * 0.45); else N.lookAt('shabtai', a.x, L.F + 1.6, a.z); };
     const end = () => { k.cam(null); k.cinema(false); k.lock(false); k.after(0.4, () => { phase = 'out'; }); };
-    // "נדליק?" — והתשובה בלי הקלטה: שבתאי פונה אליו, וטקסט על המסך
+    // "נדליק?" — והתשובה: שבתאי פונה אליו (קודם זו הייתה הודעה קטנה בצד, והשאלה נשארה בלי תשובה)
     k.dialogue(lines(s, 'm28.07'), { holdCam: true, lock: false, shots: { 'm28.07': w }, onLine: face, then: () => {
-      if (N) { face('m28.09'); N.talk('shabtai', true); }
-      k.cam({ ...near(0.6, -1), sec: 4, hold: true });
-      k.note('שבתאי: "לא עכשיו. אחרי המירוץ."', { ms: 3600 });
-      k.after(3.2, () => { if (N) N.talk('shabtai', false); k.dialogue(lines(s, 'm28.09', 'm28.10'), { holdCam: true, lock: false, shots: { 'm28.09': 'hold', 'm28.10': near(-0.45, 1) }, onLine: face, then: end }); });
+      k.dialogue(lines(s, 'm28.12'), { holdCam: true, lock: false, shots: { 'm28.12': near(0.6, -1) }, onLine: () => face('m28.09'), then: () => k.dialogue(lines(s, 'm28.09', 'm28.10'), { holdCam: true, lock: false, shots: { 'm28.09': 'hold', 'm28.10': near(-0.45, 1) }, onLine: face, then: end }) });
     } });
   }
   k.onDispose(() => { if (bar) bar.remove(); });

@@ -523,6 +523,7 @@ const HEAD_UP = 0.128;
 // הקסדה ביד של יעקב לפני המסירה
 function helmetFrame(S) {
   const N = REAL.npcOf(S.E), g = N && N.get('yaakov'); if (!g) return;
+  if (S.helmetHeld) return; // ביד עצמה (npc.hold)
   const h = g.heading, o = S.helmet, k = S.helmetK || 0;
   o.position.set(g.x + fwdX(h) * lerp(0.34, 0.6, k) + Math.cos(h) * 0.1 - S.root.position.x, (g.y || S.y) + lerp(1.02, 1.2, k) - S.root.position.y, g.z + fwdZ(h) * lerp(0.34, 0.6, k) + Math.sin(h) * 0.1 - S.root.position.z);
   o.rotation.y = -h;
@@ -616,10 +617,12 @@ const port_meet = {
     const h = headingOf(g.x - p.x, g.z - p.z), y = REAL.groundY(E, g.x, g.z), P = { x: g.x - fwdX(h) * 1.25, z: g.z - fwdZ(h) * 1.25 };
     E.api('player').teleport(P.x, P.z, h); turnTo(E, 'yaakov', P.x, P.z);
     const mx = (P.x + g.x) / 2, mz = (P.z + g.z) / 2, rx = Math.cos(h), rz = Math.sin(h);
-    S.helmet = helmetMesh(); S.root.add(S.helmet); S.helmetK = 0;
+    S.helmet = helmetMesh(); S.root.add(S.helmet); S.helmetK = 0; S.helmetHeld = false;
+    // הקסדה תלויה בכף היד של יעקב. קודם היא זזה לפי הגוף, וריחפה מתחת ליד המושטת
+    if (N && N.hold && N.get('yaakov')) { S.helmet.position.set(0.02, -0.13, 0); S.helmet.rotation.set(0, 0, 0); S.helmetHeld = N.hold('yaakov', S.helmet) !== false; if (!S.helmetHeld) S.root.add(S.helmet); }
     const two = (side, d, up, fov, lift = 1.35) => ({ x: mx + rx * side * d, y: y + up, z: mz + rz * side * d, lx: mx, ly: y + lift, lz: mz, fov });
     const face = (who, o, dist, sd) => { const dx = o.x - who.x, dz = o.z - who.z, l = Math.hypot(dx, dz) || 1; return { x: who.x + (dx / l) * dist - (dz / l) * sd, y: y + 1.62, z: who.z + (dz / l) * dist + (dx / l) * sd, lx: who.x, ly: y + 1.52, lz: who.z, fov: 36 }; };
-    const hat = () => { if (S.helmet) { S.helmet.removeFromParent(); S.helmet.geometry.dispose(); S.helmet.material.dispose(); S.helmet = null; } };
+    const hat = () => { if (S.helmet) { if (S.helmetHeld && N) { try { N.hold('yaakov', null); } catch { /* */ } } S.helmetHeld = false; S.helmet.removeFromParent(); S.helmet.geometry.dispose(); S.helmet.material.dispose(); S.helmet = null; } };
     const ln = (id) => linesOf(s, id);
     st.clean = () => { hat(); quiet(E, false); N && (N.talk('yaakov', false), N.follow('yaakov', null)); REAL.setPose(E, null); };
     st.seq = createSeq(E, M, [
