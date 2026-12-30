@@ -118,7 +118,7 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
     const hex = c.col[ci];
     const k = kindOf('parked:' + t, () => carPart(t, true, P));
     if (set.lod[k] == null) set.setLod(k, kindOf('parked-far:' + t, () => carPart(t, false, P)), HI.has(t) ? 26 : 42); // המפורטים — קרוב יותר: אותו מספר משולשים בערך
-    const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: p.type ? -1 : hash1(id * 53 + 11), item: set.add(k, M, col(hex), CLS_CAR, true), on: true, vid: null, gone: false, villa: p.villa ?? null, k: p.k || 0 };
+    const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: p.type ? -1 : hash1(id * 53 + 11), item: set.add(k, M, col(hex), CLS_CAR, true), on: true, vid: null, gone: false, held: false, bay: p.bay ? p.bay.q.e.id : null, villa: p.villa ?? null, k: p.k || 0 };
     slots.push(s); taken.push(s);
     { const k = Math.floor(x / 8) * 100003 + Math.floor(z / 8), l = lotG.get(k); if (l) l.push(s); else lotG.set(k, [s]); }
     if (p.bay) st.street++; else st.lot++;
@@ -196,7 +196,7 @@ function runtime(slots, set, env, daily = []) {
     // שעות: כמה מקומות בכל צעד, רק רחוק מהשחקן
     for (let n = 0; n < 8; n++) {
       const s = slots[cur = (cur + 1) % slots.length];
-      if (s.vid || (s.x - pos.x) ** 2 + (s.z - pos.z) ** 2 < REFILL * REFILL) continue;
+      if (s.vid || s.held || (s.x - pos.x) ** 2 + (s.z - pos.z) ** 2 < REFILL * REFILL) continue;
       show(s, s.r < fillAt(s.d, hour)); s.gone = false;
     }
     for (let n = 0; n < vlist.length; n++) {
@@ -253,6 +253,12 @@ function runtime(slots, set, env, daily = []) {
       let n = 0;
       for (const p of P) around(p.x, p.z, r + 4, (s) => { if (s.r < 2 && !s.vid && rectD(s, p.x, p.z) < r) { s.r = 2; show(s, false); n++; } });
       return n;
+    },
+    // (r8-life) אירוע ברחוב: המקום מתפנה עד שמחזירים אותו (hold false). מקום שכבר יש בו רכב אמיתי — false
+    hold(s, on) {
+      if (!on) { if (s.held) { s.held = false; s.gone = true; } return true; }
+      if (s.vid || s.r >= 2) return false;
+      s.held = true; show(s, false); return true;
     },
     count: () => { let on = 0; for (const s of slots) if (s.on) on++; return { slots: slots.length, on, live: live.length }; },
   };

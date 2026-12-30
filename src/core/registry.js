@@ -36,6 +36,7 @@ import farmFallback from '../systems/farm/fallback.js';
 import pedsPrimary from '../systems/peds/index.js';
 import pedsFallback from '../systems/peds/fallback.js';
 import animalsPrimary, { fallback as animalsFallback } from '../systems/animals/index.js';
+import lifePrimary, { fallback as lifeFallback } from '../systems/life/index.js';
 import mooredPrimary, { fallback as mooredFallback } from '../systems/boats/moored.js';
 import fishingPrimary from '../systems/fishing/index.js';
 import fishingFallback from '../systems/fishing/fallback.js';
@@ -59,6 +60,7 @@ export const REGISTRY = [
   { id: 'npc', name: 'דמויות הסיפור', needs: ['player', 'audio', 'ui'], primary: npcPrimary, fallback: npcFallback },
   { id: 'peds', name: 'הולכי רגל', needs: ['city', 'player'], primary: pedsPrimary, fallback: pedsFallback }, // r3-pedestrians
   { id: 'animals', name: 'בעלי חיים', needs: ['city', 'player', 'peds'], primary: animalsPrimary, fallback: animalsFallback }, // r7-animals
+  { id: 'life', name: 'החיים ברחוב', needs: ['city', 'player', 'peds', 'ui'], primary: lifePrimary, fallback: lifeFallback }, // r8-life
   { id: 'fishing', name: 'הדיג', needs: ['world', 'player', 'economy', 'ui'], primary: fishingPrimary, fallback: fishingFallback }, // r5-fish-core
   { id: 'moored', name: 'הסירות החונות', needs: ['vehicles', 'player', 'traffic'], primary: mooredPrimary, fallback: mooredFallback }, // r6-moored
 ];
