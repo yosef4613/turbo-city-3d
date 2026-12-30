@@ -616,15 +616,16 @@ export function createScenes(host) {
     }
     // מי שהשוט עליו עוד בדרך: גם כשהוא הולך לא עוברים בינו לבין המצלמה
     const mw = visibleActor(main);
-    if (mw && mw.exists && !mw.arrived && !mw.pending && kind !== 'follow') for (let i = 0; i <= S.cast.length; i++) {
+    const live = mw && mw.exists && !mw.pending, wx = mw && (live ? mw.x : mw.ex), wz = mw && (live ? mw.z : mw.ez);
+    if (mw && !mw.arrived && kind !== 'follow') for (let i = 0; i <= S.cast.length; i++) {
       const id = i ? S.cast[i - 1].id : 'yosef', u = id !== main && subject(id, sC);
       if (!u) continue;
       let hid = 0;
       for (let k = 0; k < 4; k++) {
-        const mx = mw.x + ((mw.mx - mw.x) * k) / 4 - c.x, mz = mw.z + ((mw.mz - mw.z) * k) / 4 - c.z, ML = Math.hypot(mx, mz) || 1, dx = u.x - c.x, dz = u.z - c.z, along = (dx * mx + dz * mz) / ML;
+        const mx = wx + ((mw.mx - wx) * k) / 4 - c.x, mz = wz + ((mw.mz - wz) * k) / 4 - c.z, ML = Math.hypot(mx, mz) || 1, dx = u.x - c.x, dz = u.z - c.z, along = (dx * mx + dz * mz) / ML;
         if (along > 0.2 && along < ML - 0.4 && Math.abs(dx * mz - dz * mx) / ML < 0.3) hid++;
       }
-      s -= hid * 1.2;
+      s -= hid * 1.8;
     }
     const count = S.cast.length + 1;
     if (kind === 'wide' || kind === 'two' || kind === 'pan') s -= overlap(c, kind);
