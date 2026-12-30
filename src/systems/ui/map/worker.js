@@ -2,13 +2,13 @@
 // הכול מחוץ לחוט הראשי: המשחק לא מחכה לציור. בקשה אחת בכל פעם; tiles.js מחליט מה דחוף.
 import { createPainter } from './painter.js';
 
-let world = null, painter = null, making = null, looks = null, region = null;
+let world = null, painter = null, making = null, looks = null, region = null, area = null;
 const mk = (w, h) => new OffscreenCanvas(w, h);
 const cvs = {};
 const pause = () => new Promise((r) => setTimeout(r, 0));
 
 async function prepare() {
-  const t0 = performance.now(), it = createPainter(world, looks, mk, region);
+  const t0 = performance.now(), it = createPainter(world, looks, mk, region, area || undefined);
   let r = it.next(), t = t0;
   while (!r.done) { if (performance.now() - t > 40) { await pause(); t = performance.now(); } r = it.next(); }
   painter = r.value;
@@ -20,7 +20,7 @@ onmessage = async (e) => {
   try {
     if (m.t === 'part') { world = world || {}; for (const k of Object.keys(m.data)) world[k] = Array.isArray(world[k]) ? world[k].concat(m.data[k]) : m.data[k]; return; }
     if (m.t === 'looks') { looks = looks || new Map(); for (const [k, v] of m.data) looks.set(k, v); return; }
-    if (m.t === 'go') { region = m.region; making = prepare(); await making; return; }
+    if (m.t === 'go') { region = m.region; area = m.area; making = prepare(); await making; return; }
     if (making) await making;
     if (!painter) return;
     if (m.t === 'sprite') {

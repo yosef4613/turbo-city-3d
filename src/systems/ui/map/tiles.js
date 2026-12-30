@@ -36,7 +36,7 @@ export function createTiles({ onTile, log = () => {} }) {
       () => ({ t: 'part', data: { roads: w.roads } }),
       ...cut(w.buildings || [], 1200).map((a) => () => ({ t: 'part', data: { buildings: a.map(slim) } })),
       ...cut(looks ? [...looks] : [], 1200).map((a) => () => ({ t: 'looks', data: a })),
-      () => ({ t: 'go', region: reg }),
+      () => ({ t: 'go', region: reg, area }),
     ];
     state = 'send';
     return true;

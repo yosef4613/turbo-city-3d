@@ -118,7 +118,7 @@ export function createFullMap(U) {
     }
   }
   const bounds = () => (U.map && U.map.bounds) || [0, 0, 4000, 4000];
-  const fitScale = () => { const b = bounds(); return Math.min(V.w, V.h) / (Math.max(b[2] - b[0], b[3] - b[1]) + 300); };
+  const fitScale = () => { const b = bounds(); return Math.min(V.w / (b[2] - b[0] + 300), V.h / (b[3] - b[1] + 300)); };
   const clampView = () => {
     V.s = clamp(V.s, fitScale() * 0.85, 3.2);
     // המרכז — כך שהתצוגה לא בורחת הרבה מעבר לעיר
@@ -248,7 +248,7 @@ export function createFullMap(U) {
       g.restore();
     }
     // גבול העיר — מסגרת עדינה
-    const [ax, ay] = toScreen(c, 0, 0), [bx, by] = toScreen(c, 4000, 4000);
+    const Bw = bounds(), [ax, ay] = toScreen(c, Bw[0], Bw[1]), [bx, by] = toScreen(c, Bw[2], Bw[3]);
     g.strokeStyle = 'rgba(255,255,255,.08)';
     g.lineWidth = 1;
     if (!U.colorMap) g.strokeRect(ax, ay, bx - ax, by - ay);
@@ -288,7 +288,7 @@ export function createFullMap(U) {
       }
     }
     figureNames(g, F, taken);
-    if (V.s > 0.42) for (const [p, x, y, R] of shown) if (p.icon || V.s > 0.8) poiName(g, x, y, p, R, taken);
+    for (const [p, x, y, R] of shown) if (V.s > 0.42 ? p.icon || V.s > 0.8 : figs && p.big) poiName(g, x, y, p, R, taken);
     if (V.s > 0.9) for (const [q, x, y] of st) nameBeside(g, q.name, x, y, 9, 12, taken);
     drawDoors(g, c);
     // סמנים

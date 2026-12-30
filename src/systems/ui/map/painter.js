@@ -41,8 +41,8 @@ const area = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = 
 const path = (g, p, close = true) => { g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]); if (close) g.closePath(); };
 const offset = (p, d) => p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - ((b[1] - a[1]) / l) * d, q[1] + ((b[0] - a[0]) / l) * d]; });
 
-export function* createPainter(world, looks, makeCanvas, region = [-1024, -1024, 5120, 5120]) {
-  const ground = yield* createGround(world, makeCanvas, region);
+export function* createPainter(world, looks, makeCanvas, region = [-1024, -1024, 5120, 5120], area = [0, 0, 4000, 4000]) {
+  const ground = yield* createGround(world, makeCanvas, region, area);
   const parks = (() => { try { return planParks(world); } catch (e) { return { parks: [], prom: [] }; } })();
   yield;
   // ---- הכנה: תיבות, מיון ומצב ----

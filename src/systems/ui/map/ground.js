@@ -65,7 +65,7 @@ function hash32(px, py) {
 }
 
 /** ההכנה (פעם אחת): מחולל — yield בין שורות, כדי שה-Worker ימשיך לענות. מחזיר { fill, water } */
-export function* createGround(world, makeCanvas, region) {
+export function* createGround(world, makeCanvas, region, area) {
   // השטח שהמפה מכסה: [x0, z0, x1, z1] — מגבולות העולם (mapdata.js · bounds) ועוד שוליים
   const [OX, OZ, EX, EZ] = region, NX = (EX - OX) / CG + 1, NZ = (EZ - OZ) / CG + 1, NHX = (EX - OX) / HG + 1, NHZ = (EZ - OZ) / HG + 1;
   const hasPalm = !!(world.water && world.water.palm);
@@ -227,8 +227,8 @@ export function* createGround(world, makeCanvas, region) {
           o[0] *= f; o[1] *= f * 0.995; o[2] *= f * (f < 1 ? 1.03 : 0.97);
         }
         // מחוץ למפה: דועך לצבע המסגרת
-        const e = Math.min(x - OX, z - OZ, EX - x, EZ - z);
-        if (e < 620) mix(o, C.out, 1 - smooth(60, 620, e));
+        const e = Math.max(area[0] - x, area[1] - z, x - area[2], z - area[3]);
+        if (e > 20) mix(o, C.out, smooth(20, 430, e));
         data[p] = o[0]; data[p + 1] = o[1]; data[p + 2] = o[2]; data[p + 3] = 255;
       }
     }
