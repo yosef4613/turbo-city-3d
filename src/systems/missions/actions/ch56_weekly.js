@@ -8,7 +8,7 @@ import { FIRE_AT } from './ch56_show.js';
 import { groundY, fx, fz, dist } from './ch56_kit.js';
 
 // הלוח של r8-chagim: אם הקובץ קיים בבנייה — שואלים אותו; אם לא — רק יום השבוע
-const CAL = Object.values(import.meta.glob('../../../shared/calendar.js', { eager: true }))[0];
+let CAL = null; try { CAL = Object.values(import.meta.glob('../../../shared/calendar.js', { eager: true }))[0]; } catch { /* בדיקות Node, בלי Vite */ }
 /** ימי אבל: מאחרי פסח ועד שבועות (גם אחרי ל"ג בעומר — אין הופעה), ומי"ז בתמוז עד תשעה באב. גם לא מראש השנה עד יום הכיפורים */
 export function quietDate(q) {
   if (!q) return false;
