@@ -6,7 +6,7 @@ import { STAGES as secret } from './ch5_secret.js'; // m24 החצי השני, m2
 import { STAGES as race } from './ch6_deed.js'; // m26 נגד השעון, m27 מכונית המירוץ
 import { STAGES as fest } from './ch6_festival.js'; // m28 המגדלור, m29 ערב הפתיחה
 import { STAGES as final } from './ch6_final.js'; // m30 המירוץ הגדול והסיום
-export { ambient, ambientReset, ambientSave, ambientLoad } from './ch56_ambient.js';
+export { ambient, ambientReset, ambientSave, ambientLoad, festInfo } from './ch56_ambient.js';
 import { setsReset } from './ch6_deed.js';
 import { clinicReset } from './ch5_island.js';
 import { keptReset } from './ch56_lighthouse.js';

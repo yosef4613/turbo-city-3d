@@ -44,7 +44,14 @@ export const POSE = {
   POINT: 12,    // מצביע קדימה
   SITTALK: 13,  // יושב ומדבר / שותה
   HOLDHAND: 14, // ילד שנותן יד לאבא (יד שמאל למעלה)
+  // הופעה (r8-pirchei). המידה 0..1 בתוך המספר עצמו — poseK(תנוחה, מידה); הקצב מגיע משלב ההליכה (iAnim.x), כשעומדים
+  OFFER: 15,    // שתי ידיים נפתחות קדימה ולצדדים, כפות למעלה
+  HEART: 16,    // יד ימין על הלב
+  SWAY: 17,     // שתי ידיים למעלה, נעות יחד מצד לצד
+  CLAP: 18,     // מחיאת כף על כל פעימה
+  RAISE: 19,    // יד ימין עולה גבוה
 };
+export const poseK = (pose, k) => pose + (Math.max(0, Math.min(1, k)) - 0.5) * 0.98;
 
 // המפרקים (גובה 1.75)
 const HY = 0.9, KY = 0.48, AY = 0.085, SY = 1.385, SX = 0.170, EY = 1.115, NY = 1.5;
@@ -517,6 +524,14 @@ const VERT_RIG = /* glsl */ `
       else if (pose == 11 && right) { ar = 0.86; el = 2.30; inw = 0.30; abd = 0.24; }
       else if (pose == 12 && right) { ar = 1.46 + 0.04 * sin(tk * 2.0); el = 0.06; inw = 0.0; abd = 0.12; }
       else if (pose == 14 && !right) { ar = 0.10; el = 0.10; inw = 0.0; abd = 1.02; }
+      else if (pose > 14) {
+        float gk = smoothstep(0.02, 0.98, iAnim.z - float(pose) + 0.5), bt = iAnim.x;
+        if (pose == 15) { ar = mix(ar, 0.72, gk); el = mix(el, 0.95, gk); inw = mix(inw, -0.55, gk); abd = mix(abd, 0.42, gk); }
+        else if (pose == 16 && right) { ar = mix(ar, 0.42, gk); el = mix(el, 1.95, gk); inw = mix(inw, 1.05, gk); abd = mix(abd, 0.16, gk); }
+        else if (pose == 17) { ar = mix(ar, 2.72, gk); el = mix(el, 0.28, gk); inw = 0.0; abd = mix(abd, 0.16 + 0.34 * sd * sin(bt), gk); }
+        else if (pose == 18) { float c_ = pow(abs(cos(bt)), 1.5); ar = mix(ar, 0.78, gk); el = mix(el, 1.12, gk); inw = mix(inw, 0.62 - 0.55 * c_, gk); abd = mix(abd, 0.12 + 0.10 * c_, gk); }
+        else if (pose == 19 && right) { ar = mix(ar, 2.70, gk); el = mix(el, 0.22, gk); inw = 0.0; abd = mix(abd, 0.24, gk); }
+      }
     }
     if ((pose == 3 || (fl & ${F.CART}) != 0) && !sit) { ar = 0.52; el = 0.72; inw = 0.34; }
     if (pose == 4 && right) { ar = 2.35; el = 0.55; abd = 0.35 + 0.28 * sin(uPedTime * 9.0); inw = 0.0; }
@@ -696,6 +711,7 @@ vec3 pedPaint() {
         float v = (p.y - (vs ? 1.22 : 1.31)) * 0.40 - ax;
         if (front) { c = mix(c, A * 0.72, IN(v + 0.013)); c = mix(c, B, IN(v)); if (vs) { float by = mod(p.y, 0.075) - 0.0375; c *= 1.0 - 0.3 * LINE(p.x, 0.0015) * step(v, 0.0); } }
         else c = mix(c, B, IN(p.y - 1.468));
+        if (front && pat == 5) c = mix(c, vec3(0.62, 0.36, 0.05), IN(0.013 + 0.012 * smoothstep(1.44, 1.24, p.y) - ax) * IN(v)); // עניבה (המקהלה)
         c *= 1.0 - 0.10 * near * smoothstep(0.2, 0.9, sin(p.x * 420.0)) * (front ? step(v, 0.0) : 1.0);
         if (tile == ${S.SKIRT}) c *= 1.0 - 0.18 * IN(0.895 - p.y);
       }

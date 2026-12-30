@@ -5,9 +5,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { groundY, clamp } from '../jobs/fx.js';
-import { createCrowd, rand, dist, headingOf } from './ch56_kit.js';
+import { createCrowd, rand, dist, headingOf, isLow } from './ch56_kit.js';
 import { createFireworks } from './ch56_fireworks.js';
-import { prepareChoir, dropChoir, beatAt } from './ch56_choir_sound.js';
+import { prepareChoir, dropChoir } from './ch56_choir_sound.js';
+import { createShow } from './ch56_show.js';
 
 export const SQ = {
   x: 1926.5, z: 1719, h: Math.PI / 2, y: 6.13, W: 16, D: 9, H: 1.1, // הבמה: מרכז, כיוון (אל הקהל), רוחב, עומק, גובה
@@ -104,7 +105,7 @@ function make(E) {
   SQ.y = groundY(E, SQ.x + 12, SQ.z);
   for (const [k, s] of Object.entries(SPOTS)) if (Number.isFinite(s.y)) s.y = SQ.y + (k === 'mic' || k === 'host' || k === 'conduct' ? SQ.H : 0);
   const own = [], rnd = rand(2912);
-  const f = { E, root, ready: false, crowd: null, choir: [], homes: [], riders: [], sounds: [], fw: null, t: 0, cheerTo: 0, cheerT: 0, singing: false, people: false, cast: false, job: null, balloons: null, npcs: new Set() };
+  const f = { E, root, ready: false, crowd: null, choir: [], homes: [], riders: [], sounds: [], fw: null, t: 0, cheerTo: 0, cheerT: 0, people: false, cast: false, job: null, balloons: null, show: null, npcs: new Set() };
   const Y = SQ.y;
   let solidM = null, litM = null, poolM = null, signM = null;
 
@@ -122,7 +123,7 @@ function make(E) {
     bx(0, SQ.D / 2 + 0.05, SQ.H - 0.08, SQ.W, 0.1, 0.05, GOLD);
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) bx(s * (SQ.W / 2 + 0.2 + i * 0.34), 2.6, (SQ.H - 0.22 * (i + 1)) / 2 + 0.05, 0.34, SQ.H - 0.22 * (i + 1) + 0.05, 1.7, '#6d747f');
     // שלוש מדרגות של המקהלה
-    for (let i = 0; i < 3; i++) bx(0, -3.65 + i * 0.95, SQ.H + 0.45 * (3 - i) * 0.5, 8.6, 0.45 * (3 - i), 0.95, i % 2 ? '#5e1f2a' : '#6b2631');
+    for (let i = 0; i < 3; i++) bx(0, -3.65 + i * 0.95, SQ.H + 0.45 * (3 - i) * 0.5, 11.2, 0.45 * (3 - i), 0.95, i % 2 ? '#5e1f2a' : '#6b2631');
     // המסגרת: ארבעה עמודי מסבך וקורות
     const TOP = 6.3;
     for (const r of [-7.7, 7.7]) for (const fw of [-4.2, 4.2]) {
@@ -230,7 +231,7 @@ function make(E) {
 
   // ---- הקהל, המקהלה והבלונים (m29) ----
   function* fill() {
-    const C = (f.crowd = createCrowd(E, 280));
+    const C = (f.crowd = createCrowd(E, 290));
     C.autoGlow = false;
     const face = SQ.p(0, 2, 1.6);
     C.face = null;
@@ -245,9 +246,9 @@ function make(E) {
       return true;
     };
     let n = 0, tries = 0;
-    while (n < 226 && tries++ < 7000) {
-      const u = rnd(), fw = 7.2 + (n < 165 ? u * 19 : 17 + u * 32), w = Math.min(25, 8.5 + fw * 0.6), r = (rnd() * 2 - 1) * w, p = SQ.p(r, fw);
-      if (!ok(p.x, p.z, n < 165 ? 0.86 : 1.1)) continue;
+    while (n < (isLow(E) ? 212 : 226) && tries++ < 7000) {
+      const u = rnd(), fw = 7 + (n < 175 ? u * 15 : 14 + u * 34), w = Math.min(25, n < 175 ? 7 + fw * 0.5 : 8.5 + fw * 0.6), r = (rnd() * 2 - 1) * w, p = SQ.p(r, fw);
+      if (!ok(p.x, p.z, n < 175 ? 0.8 : 1.1)) continue;
       const front = fw < 10.2, a = C.add({ x: p.x, z: p.z, y: Y, h: headingOf(face.x - p.x, face.z - p.z) + (rnd() - 0.5) * 0.35, kind: front && rnd() < 0.8 ? 'kid' : undefined });
       if (!a) break;
       n++;
@@ -266,13 +267,17 @@ function make(E) {
     S.dispose();
     f.balloons = B.mesh(litM, 'fest-balloons'); root.add(f.balloons);
     yield;
-    // המקהלה: 24 בנים בשלוש שורות
-    for (let row = 0; row < 3; row++) for (let i = 0; i < 8; i++) {
-      const p = SQ.p((i - 3.5) * 0.98 + (row % 2 ? 0.25 : -0.1), -3.65 + row * 0.95, SQ.H + 0.45 * (3 - row));
+    // המקהלה: 31 בנים בשלוש שורות, עומדים בקשת קלה אל המנצח
+    for (let row = 0; row < 3; row++) for (let i = 0; i < (row === 2 ? 10 : row ? 11 : 10); i++) {
+      const n = row === 1 ? 11 : 10, r = (i - (n - 1) / 2) * 1.0, p = SQ.p(r, -3.65 + row * 0.95 + Math.abs(r) * 0.03, SQ.H + 0.45 * (3 - row));
       const a = C.add({ x: p.x, z: p.z, y: p.y, h: SQ.h, kind: 'choir' });
-      if (a) f.choir.push({ a, x: p.x, z: p.z, ph: i * 0.32 + row * 0.7 });
+      if (a) f.choir.push({ a, x: p.x, y: p.y, z: p.z, r, row });
     }
-    f.fw = createFireworks(E, { max: E.quality() === 'low' ? 5200 : 8000 });
+    yield;
+    { const B2 = baker([{ x: SQ.x + 2, y: Y + 6.2, z: SQ.z, k: 2.4 }]); f.show = createShow(E, f, SQ, B2); const m = B2.mesh(solidM, 'fest-rig'); f.show.root.add(m); root.add(f.show.root); f.show.rig = m; }
+    try { const r = R.renderer(); if (r && r.compileAsync) r.compileAsync(f.show.root, R.camera(), R.scene()).catch(() => {}); } catch { /* */ }
+    yield;
+    f.fw = createFireworks(E, { max: isLow(E) ? 5200 : 8000 });
     f.fw.warm();
     f.people = true;
     try { if (E.api('audio').placeBuffer) prepareChoir(); } catch { /* */ } // הקולות מתרנדרים ברקע, דקות לפני השיר
@@ -287,7 +292,6 @@ function make(E) {
     startPeople() { if (!f.job && f.ready && !f.crowd) { f.job = fill(); f.walkers(false); } },
     // בלי פרוסות — כששלב מתחיל ישר כאן (טעינה, "נסה שוב") וצריך את הכיכר עכשיו
     cheer(v, sec = 3) { f.cheerTo = v; f.cheerT = sec; },
-    sing(on) { if (on && !f.singing) f.songT = f.t; f.singing = !!on; },
     // דמויות הסיפור בכיכר
     npc(id, at, state) { const N = E.api('npc'); if (!N || !N.spawn) return; N.spawn(id, { x: at.x, z: at.z, y: at.y, heading: at.h || 0, state }); f.npcs.add(id); },
     // דמות אחת בכל כמה צעדים (בניית דמות — כ-20 מ"ש)
@@ -297,7 +301,7 @@ function make(E) {
       if (Q) f.npc(...Q); else f.cast = true;
     },
     castDown() { f.cast = false; const N = E.api('npc'); for (const id of f.npcs) { try { N.despawn(id); } catch { /* */ } } f.npcs.clear(); },
-    peopleDown() { f.castDown(); f.walkers(true); try { for (const h of f.sounds.splice(0)) E.api('audio').stop(h); } catch { /* */ } if (f.crowd) { f.crowd.dispose(); f.crowd = null; } if (f.fw) { f.fw.dispose(); f.fw = null; } if (f.balloons) { root.remove(f.balloons); f.balloons.geometry.dispose(); f.balloons = null; } f.choir.length = f.homes.length = f.riders.length = 0; f.people = false; f.singing = false; dropChoir(); },
+    peopleDown() { f.castDown(); f.walkers(true); try { for (const h of f.sounds.splice(0)) E.api('audio').stop(h); } catch { /* */ } if (f.crowd) { f.crowd.dispose(); f.crowd = null; } if (f.fw) { f.fw.dispose(); f.fw = null; } if (f.show) { f.show.dispose(); f.show.rig.geometry.dispose(); f.show = null; } if (f.balloons) { root.remove(f.balloons); f.balloons.geometry.dispose(); f.balloons = null; } f.choir.length = f.homes.length = f.riders.length = 0; f.people = false; dropChoir(); },
     step(dt, pos) {
       f.t += dt;
       if (f.job) { const t0 = performance.now(), r = f.job.next(), ms = performance.now() - t0; f.steps = (f.steps || 0) + 1; if (ms > (f.worst || [0])[0]) f.worst = [Math.round(ms * 10) / 10, f.steps, f.ready]; if (r.done) f.job = null; }
@@ -308,10 +312,7 @@ function make(E) {
         C.tick(dt);
         dodge(dt, pos);
         for (const q of f.riders) { const h = q.d.h; q.c.x = q.d.x + Math.sin(h) * -0.06; q.c.z = q.d.z + Math.cos(h) * 0.06; q.c.h = h; q.d.pose = q.d.pose === 2 ? 0 : q.d.pose; }
-        const k = f.singing ? 1 : 0.18;
-        for (const c of f.choir) { const b = f.singing ? beatAt(f.t - f.songT) : f.t * 0.7, s = Math.sin(b * Math.PI * 0.5 + c.ph * 0.18); // מצד לצד — ארבע פעימות
-          c.a.z = c.z + s * 0.055 * k; c.a.yaw = s * 0.16 * k; c.a.pose = 0;
-          c.a.hop = f.singing ? 0.014 * Math.max(0, Math.cos(b * Math.PI * 2)) : 0; } // נשימה קטנה על כל פעימה
+        if (f.show) f.show.step(dt);
       }
       if (f.fw) f.fw.tick(dt);
     },
@@ -322,9 +323,10 @@ function make(E) {
       if (signM) signM.color.setScalar(1 - dark * 0.12);
       if (f.pools) { f.pools.visible = dark > 0.08; poolM.color.setScalar(dark * 0.42); }
       const fl = f.fw ? f.fw.flash : 0;
-      if (f.crowd) { f.crowd.glow(dark * 0.36 + fl * 0.3); f.crowd.frame(); }
+      if (f.crowd) { f.crowd.glow(dark * (0.36 + (f.show && f.show.on ? 0.1 : 0)) + fl * 0.3); f.crowd.frame(); }
+      if (f.show) f.show.frame(dark);
     },
-    dispose() { f.peopleDown(); f.job = null; for (const o of root.children) o.geometry.dispose(); for (const m of [solidM, litM, poolM, signM]) if (m) m.dispose(); for (const x of own) x.dispose(); if (R && R.remove) R.remove(root); root.removeFromParent(); },
+    dispose() { f.peopleDown(); f.job = null; for (const o of root.children) if (o.geometry) o.geometry.dispose(); for (const m of [solidM, litM, poolM, signM]) if (m) m.dispose(); for (const x of own) x.dispose(); if (R && R.remove) R.remove(root); root.removeFromParent(); },
   });
 
   // הקהל זז מהדרך: לא נדרס אף פעם. רכב — רחב ולפי המהירות, הולך רגל — צעד הצידה. כשהוא עבר — חוזרים למקום

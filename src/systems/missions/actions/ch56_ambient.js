@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { createCrowd, groundY, dist, wrap, fx, fz, rand, tickLingers, clearLingers } from './ch56_kit.js';
 import { mat, sceneGroup, addFx, removeFx } from '../jobs/fx.js';
-import { festStep, festDrop } from './ch56_festival_set.js';
+import { festStep, festDrop, fest } from './ch56_festival_set.js';
 import { createFlood, createSplash, waterDrag, fallenTree, fillTick, CREW } from './ch5_storm.js';
 
 // ---------- סערה ----------
@@ -158,3 +158,6 @@ function festivalReset() { if (FS.E) festDrop(FS.E, removeFx); FS.endAt = FS.ope
 
 export function ambient(E, dt, info) { stormAmbient(E, dt, info); festivalAmbient(E, dt, info); tickLingers(dt); }
 export function ambientReset() { clearLingers(); stormClose(); festivalReset(); }
+
+// מצב ההופעה — לבדיקות ולאבחון: { stage, clock, on, src, part, … } או null
+export function festInfo() { const f = fest(), S = f && f.show; return f ? { stage: f.stage || null, ready: !!(f.people && f.cast), crowd: f.crowd ? f.crowd.list.length : 0, booms: f.fw ? f.fw.booms : 0, ...(S ? { ...S.info(), clock: S.on ? S.t : -1 } : {}) } : null; }

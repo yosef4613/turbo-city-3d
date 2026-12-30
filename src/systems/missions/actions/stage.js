@@ -119,5 +119,6 @@ export function ambientTick(E, dt, info) {
 let ambPend = null;
 export const ambientSave = () => { try { return ambPend || (MOD && MOD.ambientSave ? MOD.ambientSave() : null); } catch { return null; } };
 export const ambientLoad = (q) => { ambPend = q && typeof q === 'object' ? q : null; };
+export const festInfo = () => { try { return MOD && MOD.festInfo ? MOD.festInfo() : null; } catch { return null; } };
 export function sceneryReset() { try { if (MOD && MOD.sceneryReset) MOD.sceneryReset(); } catch { /* */ } }
 export function ambientReset() { try { if (MOD && MOD.ambientReset) MOD.ambientReset(); } catch { /* */ } }
