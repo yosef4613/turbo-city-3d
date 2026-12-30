@@ -50,7 +50,7 @@ export function createHud(U) {
   const SPD = createSpeedo(U);
   const speedo = SPD.el;
   const speedEl = SPD.speedEl;
-  const footbox = h('div', { class: 'footbox glass tc-card off hide-cine' }, iconEl('person', 18, tok['tc-gold']), h('span', { text: 'ברגל' }));
+  const footbox = h('div', { class: 'footbox glass tc-card off hide-cine' }, iconEl('person', 18, tok['tc-gold']), h('span', { text: 'ברגל' })), footTxt = footbox.lastChild;
   root.append(speedo, footbox);
 
   // ---- מיני־מפה
@@ -501,6 +501,7 @@ export function createHud(U) {
     S.headS += dh * Math.min(1, dt * 10);
     S.kmh = st.kmh; S.rpm = st.rpm; S.nitro = st.nitro; S.nitroOn = st.nitroOn; S.gear = st.gear; S.vmax = st.vmax;
     S.kmhS = lerp(S.kmhS, S.kmh, Math.min(1, dt * 8));
+    if (S.cart !== st.cart) { S.cart = st.cart; footTxt.textContent = st.cart ? 'בעגלה' : 'ברגל'; }
     if (S.inCar !== st.inCar) {
       S.inCar = st.inCar;
       speedo.classList.toggle('off', !st.inCar);

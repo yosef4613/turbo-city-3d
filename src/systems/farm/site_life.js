@@ -1,7 +1,7 @@
-// החווה — מה שחי: פרות באחו (ראש זז, רועות), ומטע התפוחים (גזע וליבה ברשת הקירות, כרטיסי עלים באטלס השלטים, תפוחים ברשת משלהם).
+// החווה — מטע התפוחים והעצים: גזע וליבה ברשת הקירות, כרטיסי עלים באטלס השלטים, תפוחים ברשת משלהם. (החיות — herd.js)
 import * as THREE from 'three';
-import { ORCHARD, PADDOCK, FARM as F, farmW } from '../../shared/farm.js';
-import { Geo, P0, col, hash1, createKit, toWorld } from './site_kit.js';
+import { ORCHARD, FARM as F, farmW } from '../../shared/farm.js';
+import { Geo, P0, col, hash1 } from './site_kit.js';
 
 // מקומות העצים (מקומי): אינדקס = שורה·cols + עמודה. site.trees נותן אותם למערכת
 export function orchardTrees() {
@@ -62,49 +62,3 @@ export function* buildOrchard(k, cards) {
   }
   return { geo: g, stride, list };
 }
-
-// ---------- הפרות ----------
-export const COWS = [
-  { u: -112, v: 168, h: 0.6, bw: 1, graze: 1 }, { u: -84, v: 160, h: -1.9, bw: 1, graze: 0 }, { u: -52, v: 172, h: 2.5, bw: 0, graze: 1 },
-];
-// גוף בגודל אמיתי, החזית ל-‎-z. מחזיר { body: Geo, head: Geo } סביב הראשית; ציר הצוואר ב-[0, 1.28, -0.78]
-function cow(H, n, bw) {
-  const k = createKit(H), W = col('#f1ece2'), B = col(bw ? '#1d1a18' : '#8a5030'), pink = col('#dca497'), hoof = col('#2b241e');
-  const spot = (x, y, z) => { if (!bw) return Math.sin(x * 5 + z * 3 + n) > 0.93 ? W : B; const q = Math.sin(z * 4.1 + n * 2.3 + Math.sin(x * 3 + n) * 1.2) * Math.cos(y * 3.4 + x * 1.7 + n * 1.3); return q > 0.12 ? B : W; };
-  const body = new Geo(1600), head = new Geo(900); k.g = body;
-  const R = [[0, 1.12, 0.98, 0.1, 0.16], [0, 1.1, 0.9, 0.3, 0.33], [0, 1.05, 0.62, 0.36, 0.38], [0, 1.0, 0.2, 0.41, 0.43], [0, 1.0, -0.2, 0.4, 0.42], [0, 1.05, -0.55, 0.34, 0.4], [0, 1.15, -0.82, 0.22, 0.3], [0, 1.22, -0.95, 0.12, 0.2]];
-  k.loft(R, 11, W, { capA: true, capB: true, color: (i, j) => { const a = ((j + 0.5) / 11) * 6.283, r = R[i]; return spot(Math.cos(a) * r[3], r[1] + Math.sin(a) * r[4], r[2]); } });
-  for (const [x, z, f] of [[-0.23, 0.66, 1], [0.23, 0.66, 1], [-0.21, -0.58, 0], [0.21, -0.58, 0]]) { const c = bw ? W : col('#754225'); k.loft([[x, -0.02, z, 0.075, 0.085, hoof], [x, 0.1, z, 0.06, 0.07, c], [x, 0.45, z + (f ? 0.04 : 0), 0.062, 0.075, c], [x, 0.9, z, 0.13, 0.17, c]], 6, c, { up: true }); }
-  k.loft([[0, 0.56, 0.4, 0.1, 0.13], [0, 0.72, 0.4, 0.17, 0.2]], 7, pink, { up: true, capA: true }); // עטין
-  k.beam([0, 1.3, 1.0], [0.03, 0.72, 1.1], 0.05, B); k.box(0.03, 1.1, 0.55, 0.08, 0.08, 0.2, hoof);
-  // הראש והצוואר (סביב ציר הצוואר): צוואר, גולגולת, חוטם ורוד, אוזניים, קרניים, עיניים, פעמון
-  k.g = head; const nk = bw ? (n % 2 ? B : W) : B;
-  k.loft([[0, -0.06, 0.12, 0.17, 0.26], [0, 0.06, -0.2, 0.14, 0.2], [0, 0.2, -0.44, 0.12, 0.16]], 8, nk, { capA: true });
-  k.loft([[0, 0.24, -0.4, 0.1, 0.13, B], [0, 0.24, -0.52, 0.13, 0.15, bw ? W : B], [0, 0.17, -0.72, 0.1, 0.12, bw ? W : B], [0, 0.1, -0.88, 0.085, 0.09, pink], [0, 0.07, -0.96, 0.07, 0.07, pink]], 8, B, { capA: true, capB: true });
-  for (const s of [-1, 1]) { k.box(s * 0.21, -0.46, 0.25, 0.18, 0.07, 0.09, B, P0, { bottom: true }); k.beam([s * 0.08, 0.36, -0.44], [s * 0.17, 0.5, -0.46], 0.045, '#e6dcc0'); k.box(s * 0.125, -0.6, 0.24, 0.03, 0.05, 0.05, '#120e0b'); k.box(s * 0.035, -0.965, 0.07, 0.025, 0.02, 0.025, '#6b3a34'); }
-  k.box(0, -0.2, -0.2, 0.1, 0.08, 0.12, '#e0ae2a', P0, { bottom: true }); k.loft([[0, 0.05, -0.17, 0.155, 0.215], [0, 0.07, -0.215, 0.15, 0.205]], 8, '#b5321f');
-  return { body, head };
-}
-export function* buildCows(k, H) {
-  const all = new Geo(8192), parts = [];
-  for (const [n, c] of COWS.entries()) { const q = cow(H, n, c.bw), [x, z] = farmW(c.u, c.v), a = all.count; all.append(q.body); const b = all.count; all.append(q.head); parts.push({ c, x, z, y: H(x, z), yaw: c.h, body: [a, b], head: [b, all.count] }); k.solid('cow' + n, c.u - 0.75, c.v - 0.75, c.u + 0.75, c.v + 0.75, 1.5); yield; }
-  const p0 = all.p.slice(0, all.count * 3), n0 = all.n.slice(0, all.count * 3);
-  let P = null, N = null, t = 0, acc = 1;
-  // ראש: הטיה (רעייה) וסיבוב; גוף: קבוע
-  const pose = (first) => {
-    parts.forEach((q, i) => {
-      const cy = Math.cos(q.yaw), sy = Math.sin(q.yaw), T = t * 0.6 + i * 9.7, g = q.c.graze ? 0.5 + 0.5 * Math.min(1, Math.max(-1, Math.sin(T * 0.22) * 4 + 1.5)) : Math.max(0, Math.sin(T * 0.17) * 3 - 2);
-      const pitch = 1.32 * g + Math.sin(T * 2.6) * 0.05 * g + Math.sin(T * 0.9) * 0.05, yw = Math.sin(T * 0.5) * (0.45 - 0.3 * g), cp = Math.cos(pitch), sp = Math.sin(pitch), ch = Math.cos(yw), sh = Math.sin(yw);
-      const put = (s, e, head) => { for (let j = s * 3; j < e * 3; j += 3) {
-        let x = p0[j], y = p0[j + 1], z = p0[j + 2], a = n0[j], b = n0[j + 1], c = n0[j + 2];
-        if (head) { let yy = y * cp + z * sp, zz = -y * sp + z * cp, xx = x * ch + zz * sh; zz = -x * sh + zz * ch; x = xx; y = yy + 1.26 - 0.24 * g; z = zz - 0.86; yy = b * cp + c * sp; zz = -b * sp + c * cp; xx = a * ch + zz * sh; zz = -a * sh + zz * ch; a = xx; b = yy; c = zz; }
-        P[j] = q.x + x * cy + z * sy; P[j + 1] = q.y + y; P[j + 2] = q.z - x * sy + z * cy; N[j] = (a * cy + c * sy) * 127; N[j + 1] = b * 127; N[j + 2] = (-a * sy + c * cy) * 127;
-      } };
-      if (first) put(q.body[0], q.body[1], false); put(q.head[0], q.head[1], true);
-    });
-  };
-  const geo = all.build(true); P = geo.attributes.position.array; N = geo.attributes.normal.array; geo.attributes.position.setUsage(THREE.DynamicDrawUsage); geo.attributes.normal.setUsage(THREE.DynamicDrawUsage); pose(true); geo.computeBoundingSphere(); geo.boundingSphere.radius += 1.5;
-  let seen = true;
-  return { geo, center: geo.boundingSphere.center, drawn() { seen = true; }, frame(dt, d) { if (d > 130) return; t += dt; acc += dt; if (acc < 0.033 || !seen) return; acc = 0; seen = false; pose(false); geo.attributes.position.needsUpdate = true; geo.attributes.normal.needsUpdate = true; } };
-}
-export { PADDOCK, toWorld };

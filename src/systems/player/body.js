@@ -1,7 +1,7 @@
 // הגוף של יוסף: מכונת המצבים של התנוחה (עמידה, הליכה, אוויר, רכב, "בובה" בתוך מבנה) ומעליה כל השכבות — מעברים חלקים,
 // כפות רגליים נעולות, הטיה בהאצה/בלימה/פנייה, מבט, דיבור, טלפון, פעולות. לא תלוי ב-ctx: index.js ממלא את S וקורא ל-pose().
 // (כך גם גלריית הבדיקה מריצה בדיוק את אותו קוד.) בלי הקצאות בכל פריים.
-import { newPose, blendInto, copyPose, idlePose, gaitPose, airPose, applyLanding, sitPose, pedalPose, createSolver, CONTACT, KL, KR, putHand } from './animator.js';
+import { newPose, blendInto, copyPose, idlePose, gaitPose, airPose, applyLanding, sitPose, pedalPose, horsePose, createSolver, CONTACT, KL, KR, putHand } from './animator.js';
 import { createInertia, createFeet, createGaze, createFidget, fitHips } from './motion.js';
 import { createSpeech } from './speech.js';
 import { createTalker } from './talker.js';
@@ -155,7 +155,7 @@ export function createBody(char) {
       if (S.seatK > 0.005) { chair(pose); sit = S.seatK > 0.5; }
       if (key === 'foot' && S.seatK < 0.3) feet.apply(pose, S.x, S.z, S.h, dt, w, CONTACT.L, CONTACT.R, CONTACT.fzL, CONTACT.fzR, S.speed);
       else feet.reset();
-    } else if (key === 'sit') { sitPose(pose, S.steer, S.t, S.rig, S.wheel, S.acc, S.lat); if (S.ped) pedalPose(pose, S.ped, S.rig); sit = true; }
+    } else if (key === 'sit') { sitPose(pose, S.steer, S.t, S.rig, S.wheel, S.acc, S.lat); if (S.ped) (S.ped.horse ? horsePose : pedalPose)(pose, S.ped, S.rig); sit = true; }
     else { seq(pose); }
     layers(pose, dt, sit);
     if (S.bagK > 0.001 && (key === 'foot' || key === 'air')) bagPose(pose, S);

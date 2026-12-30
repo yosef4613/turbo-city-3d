@@ -74,13 +74,14 @@ export function createHelp(U, env) {
     const kmh = p ? Math.abs(p.kmh || 0) : 0;
     const vid = api('player', 'vehicle'), inCar = !!vid;
     const veh = vid ? api('vehicles', 'get', vid) : null; // (r6-bikes) על אופניים השורה שונה: בלי ניטרו ובלי רדיו
-    const s = { ctx: 'free', inCar, bike: !!veh && veh.type === 'bicycle', tractor: !!veh && veh.type === 'tractor', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop || e.overlay, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
+    const s = { ctx: 'free', inCar, bike: !!veh && veh.type === 'bicycle', tractor: !!veh && veh.type === 'tractor', horse: !!veh && veh.type === 'horse', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop || e.overlay, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
     if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
     else if (e.mode === 'menu') s.ctx = 'title';
     else if (e.open === 'map') s.ctx = 'map';
     else if (e.open === 'phone') { s.ctx = 'phone'; s.place = !!e.placeOpen || e.wide; }
     else if (e.choice) s.ctx = 'choice';
     else if (api('home', 'inside')) s.ctx = 'home';
+    else if (api('farm', 'riding')) s.ctx = 'cart'; // העגלה של החווה (r8-herd)
     else if (inRoom()) { s.ctx = 'room'; s.place = U.placeNear ? U.placeNear() : null; } // r4-inside-civic: בתוך מבנה אין רכב להיכנס אליו
     else {
       const act = api('missions', 'active');

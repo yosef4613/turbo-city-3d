@@ -783,7 +783,7 @@ export default function create() {
     // אחת בכל פעם: של המערכת שקראה לכאן גוברת על ההנחיה של תפריט המקום
     prompt(p) { st.extPrompt = p || null; applyPrompt(); },
     /** (r6-bikes) הנחיה בעדיפות אחרונה (אופניים): כל הנחיה אחרת גוברת עליה */
-    promptLow(p) { st.lowPrompt = p || null; applyPrompt(); },
+    promptLow(p) { st.lowPrompt = p || null; applyPrompt(); return !!p && !st.extPrompt && !st.missionPrompt && !(places && places.prompt()); }, // true — זו ההנחיה שרואים
     /** (r8-clear) המקש של המשימה עכשיו: { keys, text, sub?, small?, over? } — over: גובר על הנחיה אחרת · null — אין */
     missionPrompt(p) { const k = p ? [p.keys, p.text, p.sub, p.over].join() : ''; if (k === st.missionKey) return; st.missionKey = k; st.missionPrompt = p || null; applyPrompt(); },
     /** (r8-clear) רמז שנשאר מתחת למטרה; loud — המסגרת פועמת. '' — מוחק */
@@ -1022,10 +1022,11 @@ export default function create() {
         const vk = spec.vmax ? spec.vmax * 3.6 : 200;
         vmax = clamp(Math.ceil((vk * 1.1) / 40) * 40, 160, 320);
         if (v.type === 'bicycle') { gear = ''; nitro = 0; vmax = 60; } // (r6-bikes) בלי הילוכים וניטרו
+        if (v.type === 'horse') { gear = ''; nitro = 0; vmax = 60; } // (r8-herd)
         if (v.type === 'tractor') nitro = 0; // (r7-farm) לטרקטור אין ניטרו
       }
       const hs = fr.hs;
-      hs.x = p.x; hs.z = p.z; hs.heading = p.heading || 0; hs.kmh = Math.abs(p.kmh || 0); hs.rpm = rpm; hs.gear = gear; hs.nitro = nitro; hs.nitroOn = U.nitroOn; hs.vmax = vmax; hs.inCar = !!vid;
+      hs.x = p.x; hs.z = p.z; hs.heading = p.heading || 0; hs.kmh = Math.abs(p.kmh || 0); hs.rpm = rpm; hs.gear = gear; hs.nitro = nitro; hs.nitroOn = U.nitroOn; hs.vmax = vmax; hs.inCar = !!vid; hs.cart = !vid && !!safe('farm', 'riding');
       const MK = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (core/main.js)
       let tk = MK ? performance.now() : 0;
       const upd = hud.frame(real, hs);

@@ -5,7 +5,7 @@ import { Body, RIG, FIX, TINT, IRID, ss, mix, hash, hex } from './kit.js';
 const flap = (off = 0.9) => (u) => [RIG.wing, ss(0, 0.55, u) * (0.75 + 0.35 * u), u * u * off, 0];
 const headRig = (a, b, bob = 1) => (u) => [RIG.head, ss(a, b, u), bob, 0];
 // רגל של ציפור: שוק דקה ושלוש אצבעות קדימה ואחת אחורה; בתעופה נאספת אל הבטן
-function legs(m, { x, top, z, r, foot, col, back, claw = [0.1, 0.09, 0.09], web = false }) {
+export function legs(m, { x, top, z, r, foot, col, back, claw = [0.1, 0.09, 0.09], web = false }) {
   const rig = (u) => [RIG.leg, 0.15 + 0.85 * u, 0, 0.9], o = { mirror: true, offM: Math.PI, n: 5 }, C = [...col, FIX];
   m.loft([[z, top, r * 1.5, r * 1.5, x], [z - foot * 0.12, top * 0.55, r, r, x], [z, r * 1.2, r * 0.9, r, x]], { ...o, rig, col: () => C,
     B: [[back, top * 1.12, r * 1.4, r * 1.4, x], [back - top * 0.45, top * 1.1, r, r, x], [back - top * 0.95, top * 1.08, r * 0.9, r, x]] });
@@ -48,7 +48,7 @@ export function pigeon() { // אורך 0.33 מ', מוטת כנפיים 0.66 מ'
   return m.build('pigeon');
 }
 // הכנף: hint לתנוחה המקופלת — החוצה (x), לפרושה — למעלה (y). סדר הצדדים זהה: קצה הזרימה למעלה כשהיא מקופלת, מאחור כשפרושה
-function wing(m, A, B, o) { m.loft(A, { mirror: true, hint: [1, 0, 0], hintB: [0, 1, 0], B, rig: flap(o.lag), pivMir: true, piv: [B[0][4], B[0][1], 0, 0], ...o }); }
+export function wing(m, A, B, o) { m.loft(A, { mirror: true, hint: [1, 0, 0], hintB: [0, 1, 0], B, rig: flap(o.lag), pivMir: true, piv: [B[0][4], B[0][1], 0, 0], ...o }); }
 
 export function gull() { // אורך 0.45 מ', מוטת כנפיים 1.3 מ'
   const m = new Body(), W = hex('#f7f8f8'), S = hex('#dfe5ea'), G = hex('#9aa7b3'), B0 = hex('#1b1d21'), Y = hex('#f2b51f');

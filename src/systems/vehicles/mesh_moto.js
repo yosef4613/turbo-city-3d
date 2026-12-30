@@ -222,7 +222,7 @@ export function buildMoto(info, level = 0) {
     const wx = W / 2 - info.tw / 2;
     for (const [z, front] of [[zF, true], [zR, false]]) for (const sx of SX) wheels.push({ x: sx * wx, y: r, z, r, front, left: sx < 0 });
   } else for (const [z, front] of [[zF, true], [zR, false]]) wheels.push({ x: 0, y: r, z, r, front, left: false });
-  const seat = bk === 'scooter' ? scooter(X) : bk === 'bicycle' ? bicycle(X) : bk === 'atv' ? atv(X) : motorcycle(X); // [y, z] — הישבן של הרוכב
+  const seat = bk === 'scooter' ? scooter(X) : bk === 'bicycle' ? bicycle(X) : bk === 'atv' ? atv(X) : bk === 'horse' ? horse(X) : motorcycle(X); // [y, z] — הישבן של הרוכב
   if (info.tune && !lod) tuneMoto(X, seat, { sheet, tube });
   return {
     shell: B.shell.build('paint'), glass: B.glass.build('plain'), detail: B.detail.build('detail'), lights: lightsOf(B.lights),
@@ -518,6 +518,30 @@ function scooter(X) {
     rider(P, { hip: seat, hand: [bar[0] - 0.045, bar[1] + 0.012, bar[2] + 0.02], foot: [0.115, r + 0.118, zF + 0.63], knee: 0.16, lean: 0.1, col }, lod);
   }
   return seat;
+}
+
+// ---------- סוס (r8-herd): רק מה ששמים עליו — שמיכה בצבע, אוכף, חגורה, ארכופים, רתמת ראש ומושכות. הסוס: animals/farm.js · horse(), קדימה ‎-Z ----------
+export const SADDLE = { y: 1.6, z: 0.02 };
+function horse(X) {
+  const { B, lod } = X, P = B.shell, D = lod === 2 ? P : B.detail, n = lod === 2 ? 6 : 14, LEA = fx('#5a3520', [0, 0.5]), LEAD = fx('#3a2114', [0, 0.55]), WHITE = fx('#f1ead8', [0, 0.8]);
+  // חתך הגוף בנקודה z (כמו הטבלה של הסוס): מרכז, חצי גובה וחצי רוחב
+  const T = [[-0.42, 1.165, 0.3, 0.235], [-0.2, 1.145, 0.31, 0.275], [0.1, 1.15, 0.302, 0.287], [0.43, 1.19, 0.3, 0.275]], at = (z) => { let i = 0; while (i < T.length - 2 && z > T[i + 1][0]) i++; const a = T[i], b = T[i + 1], t = Math.max(0, Math.min(1, (z - a[0]) / (b[0] - a[0]))); return [1, 2, 3].map((k) => a[k] + (b[k] - a[k]) * t); };
+  const on = (z, a, r) => { const [y, h, w] = at(z); return [Math.sin(a) * (w + r), y + Math.cos(a) * (h + r), z]; };
+  const wrap = (G, z0, z1, a1, r, m, k = 4) => { const N = k; for (let i = 0; i < N; i++) for (let j = 0; j < n; j++) { const u = z0 + ((z1 - z0) * i) / N, v = z0 + ((z1 - z0) * (i + 1)) / N, a = -a1 + (2 * a1 * j) / n, b = -a1 + (2 * a1 * (j + 1)) / n; G.quad(on(u, a, r), on(v, a, r), on(v, b, r), on(u, b, r), m); } };
+  wrap(P, -0.36, 0.42, 1.5, 0.018, paint); wrap(P, -0.4, -0.36, 1.5, 0.019, WHITE, 1); wrap(P, 0.42, 0.46, 1.5, 0.019, WHITE, 1); // השמיכה והשוליים
+  // האוכף: כנפות, מושב עם קרבוס וגב
+  wrap(D, -0.24, 0.2, 1.25, 0.034, LEA, 3);
+  D.sweep([[0, 1.62, -0.26], [0, 1.545, -0.16], [0, 1.51, 0.0], [0, 1.545, 0.16], [0, 1.62, 0.25]], [[0.05, 0.03], [0.11, 0.04], [0.15, 0.045], [0.17, 0.045], [0.15, 0.03]], LEAD, { seg: lod ? 6 : 12, cap0: true, cap1: true, ref: [1, 0, 0] });
+  if (lod === 2) return [SADDLE.y, SADDLE.z];
+  { const L = []; for (let j = 0; j <= 12; j++) L.push(on(-0.22, 1.2 + (3.883 * j) / 12, 0.012)); D.sweep(L, L.map(() => [0.012, 0.045]), LEAD, { seg: 5, ref: [0, 0, 1] }); }
+  for (const s of SX) { // ארכופים
+    tube(D, [s * 0.325, 1.42, -0.08], [s * 0.37, 1.0, -0.14], 0.011, LEAD, 5); D.sweep([[s * 0.32, 0.86, -0.14], [s * 0.32, 0.96, -0.14], [s * 0.37, 1.005, -0.14], [s * 0.42, 0.96, -0.14], [s * 0.42, 0.86, -0.14]], [0.008, 0.008, 0.008, 0.008, 0.008], M.steel, { seg: 5, ref: [0, 0, 1] }); D.cbox(s * 0.37, 0.86, -0.14, 0.1, 0.014, 0.06, 0.004, M.steel);
+    // רצועות החזה והלחי, והמושכות אל הידיים
+    D.sweep([[s * 0.26, 1.3, -0.3], [s * 0.2, 1.22, -0.55], [0, 1.16, -0.68]], [0.012, 0.012, 0.012], LEAD, { seg: 5 });
+    D.sweep([[0, 2.03, -0.87], [s * 0.098, 1.96, -0.92], [s * 0.1, 1.72, -1.12], [s * 0.072, 1.56, -1.26]], [0.01, 0.01, 0.01, 0.01], LEAD, { seg: 5 }); tube(D, [s * 0.072, 1.56, -1.26], [0, 1.625, -1.31], 0.01, LEAD, 5); tube(D, [s * 0.1, 1.86, -1.01], [0, 1.93, -1.06], 0.01, LEAD, 5);
+    D.sweep([[s * 0.078, 1.53, -1.25], [s * 0.15, 1.66, -0.9], [s * 0.1, 1.86, -0.42]], [0.007, 0.007, 0.007], LEAD, { seg: 4 }); D.cyl(s * 0.082, 1.54, -1.25, 0.022, 0.022, 0.008, 'x', M.steel, 8);
+  }
+  return [SADDLE.y, SADDLE.z];
 }
 
 // ---------- אופניים ----------
