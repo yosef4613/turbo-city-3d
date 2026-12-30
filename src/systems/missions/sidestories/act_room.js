@@ -18,7 +18,7 @@
 import { condOk } from './cond.js';
 import { REAL as K, KEY } from '../actions/real.js';
 import { giveHand, dropHand, here } from '../actions/kit.js';
-import { roomsOf, gate, ring, hold, letGo, cut, wanted } from '../actions/ch1_rooms.js';
+import { roomsOf, gate, ring, hold, letGo, cut } from '../actions/ch1_rooms.js';
 import { makeProp } from '../actions/props.js';
 
 const LIVE = { R: null, people: new Map(), props: new Map(), spot: new Map() }; // מה שהסיפור שם בחדר בביקור הזה
@@ -262,7 +262,7 @@ export const HANDLERS = {
       run(M, s, st, E, k); return true;
     },
     objective(M, s, st, E) {
-      if (!st.R) { if (st.trip) return `סע אל ${place(s)}`; if (wanted(E)) return 'קודם תיפטר מהמשטרה — הדלת סגורה'; return s.hint && !st.over ? s.hint : `היכנס אל ${place(s)}`; }
+      if (!st.R) { if (st.trip) return `סע אל ${place(s)}`; return s.hint && !st.over ? s.hint : `היכנס אל ${place(s)}`; }
       if (st.over) return 'צא החוצה';
       const a = s.acts[st.busy ?? st.win[0]];
       return (a && (a.hint || (a.auto ? s.inside : a.text))) || s.inside || s.hint;

@@ -5,8 +5,13 @@
 //   out     — הכיוון החוצה מהבניין (גם בדלת היציאה), במערכת הצירים של pose
 //   halfW   — חצי רוחב הדלת (מ') · y — גובה הסף (רשות; בבניין עם קומות: הדלת עובדת רק בקומה שלה, ±1.5 מ')
 //   depth   — עד כמה מ' מעבר לסף עוד עומדים מולו בחוץ (עומק השקע עד הקיר). ברירת מחדל: DOOR.DEPTH
-//   open    — () => true, או טקסט קצר שאומר למה סגור ("סגור עד 08:00") · preload — נקרא פעם אחת כשמתקרבים ל-25 מ'
-//   clearCar — true: הרכב שהשחקן השאיר בתוך הפתח מתגלגל ממנו (clearer למטה)
+//   open    — (sent) => true, או טקסט קצר שאומר למה סגור ("סגור עד 08:00") · preload — נקרא פעם אחת כשמתקרבים ל-25 מ'
+//             sent — המשטרה מחפשת, וזו הדלת שהמשימה שולחת אליה: לא נועלים אותה בגלל הכוכב
+//   vis     — רוחב הפתח שרואים (מ', הרוחב המלא). הדלת מגיבה בכל הרוחב הזה, גם אם halfW צר ממנו (r8-doors)
+//   clearCar — הרכב שהשחקן השאיר בתוך הפתח מתגלגל ממנו (clearer למטה). ברירת מחדל: כן. false — שערי מוסך, שם הרכב הוא העבודה
+//   police  — false: פתוח גם כשהמשטרה מחפשת (תחנת המשטרה). אחרת כוכב נועל, חוץ מהדלת שהמשימה הפעילה שולחת אליה (doorGoal);
+//             מי שנכנס ביעד של המשימה באמצע מרדף — הניידות מאבדות אותו. לא בודקים wanted במקום עצמו: policeShut כאן
+//   spots   — כל הדלתות של אותו מבנה, [{x, z}] או פונקציה: משימה ששולחת לאחת מהן פותחת את כולן (רשות)
 //   cue     — true (בחוץ): עד 6 מ' מולה כתוב "ללכת ישר פנימה, בלי כפתור"; מי שעומד שם 8 שנ' ולא נכנס — F מכניס אותו (fOk: () => bool — F לא תפוס בידי משימה)
 //   go      — חצו את הסף: להיכנס / לצאת. נקרא פעם אחת לכל חצייה
 // D.step(dt, pose) — בכל צעד. pose: { x, z, y?, foot? } — foot: false = ברכב (הדלת לא מגיבה). null = השחקן לא כאן
@@ -21,7 +26,7 @@
 // יוסף זז ופונה פנימה (DOOR.FACE), 0.15 שנ'. מי שעובר לאורך החזית לא פונה פנימה, ולא נכנס.
 // arrive(at, out, side) — איפה לעמוד אחרי המעבר: 1.2 מ' מעבר לסף, בכיוון ההליכה: { x, z, dir: [dx, dz] }.
 
-export const DOOR = { OPEN_R: 3.5, PRELOAD_R: 25, REARM_R: 1.5, ARRIVE: 1.2, REARM_SEC: 1, PUSH_SEC: 0.15, JUMP: 1.6, OPEN_SEC: 0.3, SIGN_R: 2.4, DEPTH: 1, FACE: 0.35 };
+export const DOOR = { OPEN_R: 3.5, PRELOAD_R: 25, REARM_R: 1.5, ARRIVE: 1.2, REARM_SEC: 1, PUSH_SEC: 0.15, JUMP: 1.6, OPEN_SEC: 0.3, SIGN_R: 3.5, DEPTH: 1, FACE: 0.35, GOAL_R: 6, EDGE: 0.15, STUCK_SEC: 1.2, STUCK_R: 3, STUCK_GOAL_R: 7 };
 let left = null; // הרכב האחרון שהשחקן נהג בו ליד דלת — רק הוא מתגלגל ממנה
 let lastGo = -1e9; // מתי עברו לאחרונה בדלת כלשהי (מ"ש)
 const WALK = ['up', 'down'];
@@ -33,6 +38,27 @@ export function arrive(at, out, side = 'enter', dist = DOOR.ARRIVE) {
   const L = Math.hypot(out[0], out[1]) || 1, s = side === 'enter' ? -1 : 1, dx = s * out[0] / L, dz = s * out[1] / L;
   return { x: at[0] + dx * dist, z: at[1] + dz * dist, dir: [dx, dz] };
 }
+
+// ---------- המשטרה והמשימה: כלל אחד לכל הדלתות (r8-doors; הבעלים נתקע במחסן 228, 30.12) ----------
+export const POLICE_SHUT = 'סגור — המשטרה מחפשת אותך';
+const ask = (ctx, id, fn, ...a) => { try { const s = ctx.api(id); return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
+let asking = false, goalT = null, goalTick = NaN, goalMs = -1e9;
+/** המשימה הפעילה שולחת עכשיו אל אחת הנקודות האלה ([{x, z}]) */
+export function doorGoal(ctx, spots) {
+  // המשימה עצמה שואלת לפעמים "הדלת נעולה?" (rooms.places → shut) כדי לקבוע את היעד. בלי asking השאלות קוראות זו לזו בלי סוף, והמשחק קופא.
+  // המטמון: חישוב אחד לכל הדלתות באותו צעד (ולכל היותר 50 מ"ש, כשהשעון עומד)
+  if (asking) return false;
+  const now = nowMs(), tick = ctx.clock ? ctx.clock.t : now;
+  if (tick !== goalTick || now - goalMs > 50 || now < goalMs) { goalT = null; asking = true; try { const a = ask(ctx, 'missions', 'active'); goalT = (a && a.target) || null; } finally { asking = false; goalTick = tick; goalMs = now; } }
+  const t = goalT;
+  return !!t && Number.isFinite(t.x) && spots.some((d) => Math.hypot(d.x - t.x, d.z - t.z) < DOOR.GOAL_R);
+}
+/** '' — פתוח; אחרת למה סגור: המשטרה מחפשת, וזה לא היעד של המשימה */
+export const policeShut = (ctx, spots) => ((ask(ctx, 'police', 'wanted') || 0) > 0 && !doorGoal(ctx, spots) ? POLICE_SHUT : '');
+
+// כל הדלתות שקיימות עכשיו, בחוץ ובפנים — לבדיקה tests/city/all_doors.mjs (דרך testapi)
+const ALL = new Set();
+export const doorsAll = () => [...ALL];
 
 // הדלתות שבחוץ (side: 'enter'), כדי שמשימה לא תשים חפץ או נקודת עבודה על סף: doorGap(x, z) — המרחק מהפתח הקרוב ביותר (מ')
 const OUTSIDE = new Set();
@@ -96,10 +122,15 @@ function clearer(ctx, spot) {
 export function walkDoor(ctx, o) {
   const L = Math.hypot(o.out[0], o.out[1]) || 1, nx = o.out[0] / L, nz = o.out[1] / L;
   const from = o.side === 'exit' ? -1 : 1; // באיזה צד של הסף עומד מי שעומד לחצות: בחוץ (+) או בפנים (−)
-  const halfW = o.halfW || 1, depth = o.depth || DOOR.DEPTH;
+  const halfW = Math.max(o.halfW || (o.vis ? 0 : 1), o.vis ? o.vis / 2 + DOOR.EDGE : 0), depth = o.depth || DOOR.DEPTH;
   const spot = o.side === 'exit' ? null : { x: o.at[0], z: o.at[1], nx, nz, w: halfW, y: o.y };
   if (spot) OUTSIDE.add(spot);
-  const clear = spot && o.clearCar ? clearer(ctx, spot) : null; // רק מבנים שנכנסים אליהם ברגל. שערי מוסך — לא: שם הרכב הוא העבודה
+  const clear = spot && o.clearCar !== false ? clearer(ctx, spot) : null; // רק מבנים שנכנסים אליהם ברגל. שערי מוסך — לא: שם הרכב הוא העבודה
+  const info = { id: o.id, name: o.name || '', side: o.side, x: o.at[0], z: o.at[1], nx, nz, y: o.y, w: halfW, vis: o.vis || 0, went: 0, steps: 0, p: null, get amount() { return amount; }, get locked() { return locked; }, get armed() { return armed; } };
+  if (ctx.test) ALL.add(info);
+  const police = spot && o.police !== false;
+  const goal = () => doorGoal(ctx, [spot]) || (!!o.spots && doorGoal(ctx, typeof o.spots === 'function' ? o.spots() : o.spots));
+  const chased = () => (ask(ctx, 'police', 'wanted') || 0) > 0;
   let px = NaN, pz = NaN, pd = 0;   // המיקום בצעד הקודם, והמרחק מהסף בצד של מי שעומד לחצות (חיובי = עוד לא חצה)
   let since = 0, pushT = 0;         // כמה זמן עבר מאז שהדלת הפסיקה להיות דרוכה · כמה זמן דוחפים אותה
   // לוחצים עכשיו על מקש הליכה, בלחיצה שהתחילה אחרי המעבר
@@ -125,8 +156,32 @@ export function walkDoor(ctx, o) {
   let wait = 0; // כמה זמן עומדים מול הדלת בלי להיכנס
   function idle(dt) { px = NaN; wait = 0; amount = Math.max(0, amount - dt / DOOR.OPEN_SEC); if (signOn) sign(''); }
 
+  // רשת ביטחון: השחקן הולך אל הפתח (W, פונה אליו) ומשהו עוצר אותו יותר משנייה — רכב, מלווה, מעקה, קיר ליד הפתח — נכנסים.
+  // מול הדלת שהמשימה שולחת אליה: מ-7 מ'. בשאר: מ-3 מ', ורק מי שפונה אל הפתח
+  const jam = { x: NaN, z: 0, t: 0 };
+  function stuck(dt, p, d, side, gap) {
+    const q = gap < DOOR.STUCK_GOAL_R && down('up') ? ask(ctx, 'player', 'positionInto', _me) : null;
+    if (!q || d < -depth) { jam.x = NaN; return false; }
+    if (gap > 0.6) { // פונה אל הנקודה הקרובה בפתח
+      const s = Math.max(-halfW, Math.min(halfW, side)), tx = o.at[0] - nz * s - p.x, tz = o.at[1] + nx * s - p.z, L = Math.hypot(tx, tz) || 1;
+      if ((tx * Math.sin(q.heading) - tz * Math.cos(q.heading)) / L < 0.55) { jam.x = NaN; return false; }
+    } else if (-(Math.sin(q.heading) * nx - Math.cos(q.heading) * nz) < DOOR.FACE) { jam.x = NaN; return false; }
+    if (!(Math.hypot(p.x - jam.x, p.z - jam.z) <= 0.35)) { jam.x = p.x; jam.z = p.z; jam.t = 0; return false; }
+    if ((jam.t += dt) < DOOR.STUCK_SEC) return false;
+    jam.t = 0; return gap < DOOR.STUCK_R || goal();
+  }
+
+  // אותו דבר מבפנים: עומד צמוד לסף, לוחץ W אל הדלת ולא זז (פתח צר, המשקוף תופס את הכתף) — יוצאים
+  function caught(dt, p, d, inW) {
+    const yaw = Number.isFinite(p.yaw) ? p.yaw : p.heading;
+    if (!(d > 0 && d < 0.6 && inW && down('up')) || (Number.isFinite(yaw) && Math.sin(yaw) * nx - Math.cos(yaw) * nz < 0.7)) { jam.x = NaN; return false; }
+    if (!(Math.hypot(p.x - jam.x, p.z - jam.z) <= 0.1)) { jam.x = p.x; jam.z = p.z; jam.t = 0; return false; }
+    return (jam.t += dt) > 0.5;
+  }
+
   function step(dt, p) {
     if (off) return;
+    info.steps++; info.p = p;
     if (clear && p && p.foot === false && Math.hypot(p.x - o.at[0], p.z - o.at[1]) < 25) { try { left = ctx.api('player').vehicle() || left; } catch { /* */ } }
     if (!p || p.foot === false || (o.y != null && p.y != null && Math.abs(p.y - o.y) > 1.5)) { idle(dt); return; }
     const x = p.x - o.at[0], z = p.z - o.at[1];
@@ -141,13 +196,13 @@ export function walkDoor(ctx, o) {
     px = p.x; pz = p.z;
     if (!armed && gap >= DOOR.REARM_R) armed = true;
 
-    const ok = o.open ? o.open() : true;
+    const wanted = !!spot && chased(), sent = wanted && goal(), ok = wanted && police && !sent ? POLICE_SHUT : o.open ? o.open(sent) : true;
     locked = ok === true ? '' : String(ok || 'סגור');
     const near = gap < DOOR.OPEN_R && !locked;
     amount = near ? Math.min(1, amount + dt / DOOR.OPEN_SEC) : Math.max(0, amount - dt / DOOR.OPEN_SEC);
     const front = !!(o.cue && spot && !locked && gap < CUE.R && d > -depth); wait = front ? wait + dt : 0; const byF = front && wait > CUE.WAIT && gap < DOOR.OPEN_R && (!o.fOk || o.fOk());
     sign(locked && gap < DOOR.SIGN_R && d > -0.5 ? locked : front ? (byF ? CUE.F : CUE.TEXT) : '', byF);
-    if (byF && ctx.input && ctx.input.pressed && ctx.input.pressed('action')) { if (ctx.input.consume) ctx.input.consume('action'); wait = 0; pass(); return; } // רשת ביטחון: לא הצליח להיכנס בהליכה
+    if (byF && ctx.input && ctx.input.pressed && ctx.input.pressed('action')) { if (ctx.input.consume) ctx.input.consume('action'); wait = 0; pass(sent); return; } // רשת ביטחון: לא הצליח להיכנס בהליכה
 
     const inW = Math.abs(side) <= halfW, crossed = pd > 0 && d <= 0 && inW, away = d > pd + 1e-4;
     pd = d;
@@ -157,10 +212,13 @@ export function walkDoor(ctx, o) {
     // וגם מי שהדלת דרוכה לו, והגיע אל מולה מהצד: כבר מעבר לסף, ופונה פנימה
     pushT = d <= 0 && inW && (armed ? spot && d >= -depth : fresh) && (spot ? inward() : !away) ? pushT + dt : 0;
     const again = pushT >= DOOR.PUSH_SEC && (armed || since >= DOOR.REARM_SEC);
-    if (locked || !(again || (crossed && armed))) return;
-    pass();
+    const jammed = !locked && (spot ? armed && stuck(dt, p, d, side, gap) : (armed || (fresh && since >= DOOR.REARM_SEC)) && caught(dt, p, d, inW));
+    if (locked || !(again || jammed || (crossed && armed))) return;
+    pass(sent);
   }
-  function pass() {
+  function pass(sent) {
+    if (sent) ask(ctx, 'police', 'clear', 'hidden'); // נכנסו ליעד של המשימה באמצע מרדף: הניידות איבדו אותו
+    info.went++;
     armed = false; px = NaN; pushT = 0; lastGo = nowMs();
     for (const k of WALK) held[k] = down(k);
     // S שהיה לחוץ במעבר מושתק עד שעוזבים אותו: המצלמה התהפכה, ובלי זה הוא מוליך חזרה אל הדלת ודרכה
@@ -172,6 +230,6 @@ export function walkDoor(ctx, o) {
     get amount() { return amount; },
     get locked() { return locked; },
     get armed() { return armed; },
-    dispose() { off = true; cues.delete(o.id); if (spot) OUTSIDE.delete(spot); if (signOn) sign(''); },
+    dispose() { off = true; ALL.delete(info); cues.delete(o.id); if (spot) OUTSIDE.delete(spot); if (signOn) sign(''); },
   };
 }

@@ -2,7 +2,7 @@
 // כל השאר (הערכה, והקובץ של כל מבנה) נטען רק בכניסה הראשונה. להוספת מבנה: docs/v2/rooms_kit.md — קובץ ‎<שם>.place.js וקובץ ‎<שם>.js.
 import { showOverlay } from '../../../core/interior_overlay.js';
 import { drawEntrance, createLeaves } from './entrance.js';
-import { walkDoor } from '../../../core/walkdoor.js';
+import { walkDoor, policeShut, doorGoal } from '../../../core/walkdoor.js';
 import { seeThrough } from '../../../shared/see_through.js';
 import { driving, arrive, enterSay } from '../../../core/interior_loader.js';
 import { createViews } from './kit_view.js';
@@ -62,11 +62,8 @@ export function withRooms(lm, { world, env, ctx }) {
   }
   const preload = (pl) => { if (state === 'out') prepare(pl); };
   // כוכבי משטרה נועלים כל מבנה, חוץ מתחנת המשטרה (wantedOk) ומהמבנה שהמשימה הפעילה שולחת אליו: בלי זה השחקן עומד מול דלת נעולה וההוראה אומרת "היכנס"
-  // המשימה עצמה שואלת לפעמים "הדלת סגורה?" (places → shutWhy) כדי לקבוע את היעד. בלי busy השאלות קוראות זו לזו בלי סוף, והמשחק קופא. המטמון: פעם אחת לכל המבנים
-  let tgt = null, tgtAt = -1e9, busy = false;
-  const target = () => { if (busy || performance.now() - tgtAt < 50) return tgt; busy = true; try { const a = A('missions') && A('missions').active(); tgt = (a && a.target) || null; } catch { tgt = null; } finally { busy = false; tgtAt = performance.now(); } return tgt; };
-  const goal = (pl) => { const t = target(); return !!t && Number.isFinite(t.x) && pl.doors.some((d) => Math.hypot((d.ox ?? d.x) - t.x, (d.oz ?? d.z) - t.z) < 6); };
-  const hunted = (pl) => (call('police', 'wanted') || 0) > 0 && !pl.wantedOk && !goal(pl);
+  // (הכלל המשותף: core/walkdoor.js · policeShut)
+  const spots = (pl) => (pl.spots ||= pl.doors.map((d) => ({ x: d.ox ?? d.x, z: d.oz ?? d.z }))), hunted = (pl) => !pl.wantedOk && !!policeShut(ctx, spots(pl));
   // מתקרבים לאזור של מבנה עם פנים (120 מ') — האטלס המשותף נבנה בשקט, פעם אחת
   let warmed = false; const warmAtlas = () => { warmed = true; loadKit().then((r) => { let t = performance.now(); return r.warm(async () => { if (performance.now() - t > 4) { await breathe(); t = performance.now(); } }); }).catch(() => {}); };
   // המעבר: החשכה קצרה (0.15 שנ'); רק אם הבנייה נמשכת — שם המקום ופס התקדמות
@@ -123,28 +120,18 @@ export function withRooms(lm, { world, env, ctx }) {
     const th = d.sill ?? 0.8; d.lx = d.wx + d.nx * th; d.lz = d.wz + d.nz * th; d.ox = d.land ? d.land[0] : d.lx + d.nx * 1.3; d.oz = d.land ? d.land[1] : d.lz + d.nz * 1.3; // land — איפה עומדים בחוץ (כבש של אונייה: על המשטח הקבוע, לא על הגשרון)
     { const v = seeOf(d); if (v) SEE.door('rooms:' + pl.id + ':' + d.id, { x: d.wx + d.nx * v.o, y: v.y ?? d.y ?? env.H(d.wx + d.nx * 1.2, d.wz + d.nz * 1.2), z: d.wz + d.nz * v.o, nx: d.nx, nz: d.nz, w: v.w, h: v.h }); }
     if (d.hidden) continue;
-    d.wd = walkDoor(ctx, { id: 'rooms:' + pl.id + ':' + d.id, name: pl.name, at: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.kind === 'bay' ? Math.max(d.halfW, d.w / 2 + 0.15) : d.halfW /* פתח רחב נכנסים בו בכל הרוחב שרואים */, depth: th + (d.recess || 0) + 0.5, side: 'enter', clearCar: true, cue: true, fOk: () => goal(pl) || !busyF(), open: () => (state !== 'out' ? 'רגע' : hunted(pl) ? 'סגור — המשטרה מחפשת אותך' : pl.open ? pl.open(ctx) : true), preload: () => preload(pl), go: () => enter(pl.id, { door: d.id }) });
+    d.wd = walkDoor(ctx, { id: 'rooms:' + pl.id + ':' + d.id, name: pl.name, at: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, vis: d.w || (d.draw === false || d.bare ? 0 : 4.4) /* נכנסים בכל הרוחב שרואים, גם מול הזכוכית הקבועה שבצדי הכנפיים */, police: pl.wantedOk ? false : undefined, spots: () => spots(pl), depth: th + (d.recess || 0) + 0.5, side: 'enter', cue: true, fOk: () => doorGoal(ctx, spots(pl)) || !busyF(), open: (sent) => (state !== 'out' ? 'רגע' : pl.open ? pl.open(ctx, sent) : true), preload: () => preload(pl), go: () => enter(pl.id, { door: d.id }) });
   }
   let leaves = null; try { leaves = createLeaves(places, env, (o) => { const R = A('render'); if (R && R.add) R.add(o); }); } catch (e) { ctx.warn('חדרים — כנפי הדלתות: ' + (e && e.message)); }
   const ticks = places.filter((p) => p.tick); // מקום עם משהו שרץ גם בחוץ (סוכנות הרכב: נסיעת מבחן)
   const held = []; // דלתות שמוחזקות פתוחות (אלונקה, משלוח)
   const pose = { x: 0, z: 0, y: 0, mode: 'foot', foot: true, heading: 0 };
-  // רשת ביטחון ליד הדלת שהמשימה שולחת אליה: השחקן הולך אל הדלת (W, פונה אליה) ומשהו עוצר אותו — רכב, מלווה, קיר ליד הפתח — יותר משנייה: נכנסים
-  const shove = { d: null, x: 0, z: 0, t: 0 };
-  function shoved(pl, d, p, dt) {
-    const dx = d.lx - p.x, dz = d.lz - p.z, L = Math.hypot(dx, dz); if (L > 7) { if (shove.d === d) shove.d = null; return; }
-    let up = false; try { up = !!(ctx.input && ctx.input.down('up')); } catch { /* */ }
-    const h = p.heading || 0; if (!up || !pose.foot || (L > 0.6 && (dx * Math.sin(h) - dz * Math.cos(h)) / L < 0.55)) { if (shove.d === d) shove.d = null; return; }
-    if (shove.d !== d || Math.hypot(p.x - shove.x, p.z - shove.z) > 0.35) { shove.d = d; shove.x = p.x; shove.z = p.z; shove.t = 0; return; }
-    if ((shove.t += dt) < 1.2) return; shove.t = 0;
-    if (goal(pl) && (pl.open ? pl.open(ctx) : true) === true) enter(pl.id, { door: d.id });
-  }
   let nearT = 0, lastX = 1e9, lastZ = 0;
   let farN = 0;
   function stepOut(dt) {
     const P = A('player'), p = P && (P.positionInto ? P.positionInto(_p) : P.position && P.position()); if (!p) return; pose.x = p.x; pose.z = p.z; pose.y = Number.isFinite(p.y) ? p.y : undefined; pose.heading = p.heading || 0; pose.mode = call('player', 'mode'); pose.foot = pose.mode === 'foot';
     if (farN > 0) farN--; else { let any = false; // אין מבנה עד 190 מ' — הלולאה חוזרת אחרי 8 צעדים (עד 8 מ' נסיעה)
-    for (const pl of places) { if (!any && Math.abs(pl.x - p.x) < 190 && Math.abs(pl.z - p.z) < 190) any = true; if (Math.abs(pl.x - p.x) > 170 || Math.abs(pl.z - p.z) > 170) continue; if (!warmed && !SYNC && Math.abs(pl.x - p.x) < 150 && Math.abs(pl.z - p.z) < 150) warmAtlas(); for (const d of pl.doors) if (d.wd) { d.wd.step(dt, pose); if (state !== 'out') return; shoved(pl, d, p, dt); if (state !== 'out') return; } }
+    for (const pl of places) { if (!any && Math.abs(pl.x - p.x) < 190 && Math.abs(pl.z - p.z) < 190) any = true; if (Math.abs(pl.x - p.x) > 170 || Math.abs(pl.z - p.z) > 170) continue; if (!warmed && !SYNC && Math.abs(pl.x - p.x) < 150 && Math.abs(pl.z - p.z) < 150) warmAtlas(); for (const d of pl.doors) if (d.wd) { d.wd.step(dt, pose); if (state !== 'out') return; } }
     if (!any) farN = 8; }
     if (!SYNC && (nearT -= dt) <= 0) { // ברגל או ברכב עומד, 95 מ' מדלת: המבנה הקרוב נבנה ברקע (מבנה אחר מחליף רק כשהקודם רחוק)
       const sp = Math.hypot(p.x - lastX, p.z - lastZ) / 0.5; nearT = 0.5; lastX = p.x; lastZ = p.z; if (sp < 11 && !driving(ctx)) { let b = null, bd = 95, mine = 1e9; for (const pl of places) for (const d of pl.doors) { const q = pl.near && !pl.near(pose) ? 1e8 : Math.hypot(d.lx - p.x, d.lz - p.z); /* near(pose) — מקום שנבנה רק במצב מסוים (אונייה: ברגל, על הרציף, וכשהיא שם) */ if (made && made.id === pl.id) mine = Math.min(mine, q); if (q < bd) { bd = q; b = pl; } } if (b && (!made || (made.id !== b.id && mine > 130))) prepare(b); }
