@@ -118,8 +118,8 @@ export function finishDoors(S, info, B, nTrim, K) {
   const paint = { c: [1, 1, 1], m: 1 };
   const V = (x, y, d) => [s * x, y, d - h];
   const top = (d) => row(d, 10)[1]; // הכתף: עד כאן הפח של הדלת
-  // פס בין הפח לדיפון לאורך קו (נקודות [d, y]); n — לאן הוא פונה
-  const band = (pts, at, n, inset = 0) => { for (let i = 1; i < pts.length; i++) { const [d0, y0] = pts[i - 1], [d1, y1] = pts[i]; q4(V(sf.sideX(d0, y0) - inset, y0, d0), V(sf.sideX(d1, y1) - inset, y1, d1), V(card(d1, y1), y1, d1), V(card(d0, y0), y0, d0), at, n); } };
+  // פס בין הפח לדיפון לאורך קו (נקודות [d, y]); n — לאן הוא פונה. inset — מעט פנימה מהפח: בלי נקודות בהירות לאורך הקו כשהדלת סגורה
+  const band = (pts, at, n, inset = 0.004) => { for (let i = 1; i < pts.length; i++) { const [d0, y0] = pts[i - 1], [d1, y1] = pts[i]; q4(V(sf.sideX(d0, y0) - inset, y0, d0), V(sf.sideX(d1, y1) - inset, y1, d1), V(card(d1, y1), y1, d1), V(card(d0, y0), y0, d0), at, n); } };
   const line = (d, a, b, k = 2) => Array.from({ length: k + 1 }, (_, i) => [d, a + (b - a) * (k === 2 && i === 1 ? 0.6 : i / k)]);
   const T = 0.024; // עובי מסגרת החלון
   for (s of [-1, 1]) for (const q of list) {
@@ -146,9 +146,10 @@ export function finishDoors(S, info, B, nTrim, K) {
         q4(R(u, 15, 0), R(v, 15, 0), R(v, 15, T), R(u, 15, T), INK, [0, -1, 0]);
         q4(R(u, 16, 0), R(v, 16, 0), R(v, 16, T), R(u, 16, T), INK, [0, 1, 0]);
       }
+      // העמודים דקים מהמסילה שבגוף (16 מ"מ): כשהדלת סגורה רואים מבפנים את הציפוי ולא אותם
       for (const [u, v] of [[a, g0], [g1, b]]) if (v - u > 0.012) {
-        q4(R(u, 11, T), R(v, 11, T), R(v, 15, T), R(u, 15, T), INK, [-s, 0, 0]);
-        for (const [d, n] of [[u, -1], [v, 1]]) q4(R(d, 11, 0), R(d, 11, T), R(d, d === a || d === b ? 16 : 15, T), R(d, d === a || d === b ? 16 : 15, 0), INK, [0, 0, n]);
+        q4(R(u, 11, 0.014), R(v, 11, 0.014), R(v, 15, 0.014), R(u, 15, 0.014), INK, [-s, 0, 0]);
+        for (const [d, n] of [[u, -1], [v, 1]]) q4(R(d, 11, 0), R(d, 11, 0.014), R(d, d === a || d === b ? 16 : 15, 0.014), R(d, d === a || d === b ? 16 : 15, 0), INK, [0, 0, n]);
       }
     }
     // ---- הגוף: משקוף ----
