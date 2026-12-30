@@ -21,13 +21,13 @@ function play(minutes, maxPlots) {
   }
   sell(); return money / (t / MIN);
 }
-const biz = econ.businesses.list.filter((b) => b.id !== 'farmshop'), top = Math.max(...biz.map((b) => b.income)), allBiz = biz.reduce((a, b) => a + b.income, 0);
+const biz = (await import('../../src/systems/economy/assets.js')).ASSETS.filter((b) => b.id !== 'farmshop'), top = Math.max(...biz.map((b) => b.income)), allBiz = biz.reduce((a, b) => a + b.income, 0);
 const E = econ.jobs.list, D = 1500, jobMin = (j) => { const T = j.time.base + j.time.perMeter * D; return (j.rate * 0.7 * T) / 60 / ((T * 0.72 + 55) / 60); };
 const jobs = Object.fromEntries(Object.entries(E).filter(([, j]) => j.rate && j.time && j.time.perMeter).map(([k, j]) => [k, Math.round(jobMin(j))]));
 const one = play(60, 1), four = play(60, 4), full = play(60, 20), short = play(15, 20);
 console.log(`עבודות (₪ לדקת עבודה, 1,500 מ׳): ${JSON.stringify(jobs)} · עסקים: הגדול ${top}, כולם יחד ${allBiz} לדקה`);
 console.log(`חווה, ₪ לדקה נטו: חלקה אחת ${one.toFixed(0)} · ארבע ${four.toFixed(0)} · כל ה-20 ברצף שעה ${full.toFixed(0)} · רבע שעה ${short.toFixed(0)}`);
-const low = Math.min(...Object.values(jobs));
+const low = Math.min(...['taxi', 'delivery', 'ambulance', 'tow', 'ground'].map((k) => jobs[k])); // עבודות של נסיעות ארוכות; הקריירות של גרסה 3 (שליח, מדריך, עירייה) בנויות מעצירות קצרות, והחישוב ל-1,500 מ׳ לא מתאים להן
 ok('חלקה אחת משתלמת, ופחות מהעסק הגדול', one > 15 && one < top, one.toFixed(0) + ' מול ' + top);
-ok('חווה שלמה בעבודה רצופה לא עוקפת את העבודה הכי פחות משתלמת', full < low, `${full.toFixed(0)} מול ${low}`);
+ok('חווה שלמה בעבודה רצופה לא עוקפת את עבודת הנהיגה הכי פחות משתלמת', full < low, `${full.toFixed(0)} מול ${low}`);
 process.exit(bad ? 1 : 0);

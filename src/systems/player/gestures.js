@@ -5,7 +5,7 @@ import { fidgetPose } from './motion.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-export const GESTURES = ['brace', 'watch', 'thanks', 'nod', 'shake', 'shrug', 'think', 'count', 'open', 'beckon', 'give', 'take', 'hold', 'lift', 'work', 'connect'];
+export const GESTURES = ['brace', 'watch', 'thanks', 'nod', 'shake', 'shrug', 'think', 'count', 'open', 'beckon', 'give', 'clasp', 'take', 'hold', 'spy', 'lift', 'work', 'connect'];
 export const isGesture = (k) => GESTURES.indexOf(k) >= 0;
 // מחוות שזזות עם כל הגוף — הראש והידיים תפוסים (המבט חלש יותר)
 export const LOOKS_DOWN = { watch: 1, lift: 1, work: 1, connect: 1, count: 1 };
@@ -73,12 +73,20 @@ export function gesturePose(p, kind, e, u, belly = 0) {
       putHand(p, KR, e, 0.13, hy + 0.13, -0.49, 0.05); aimHand(p, KR, e, -0.1, 0.06, -1, -0.1, 0.99, 0.06); fingers(p, KR, e, 0.34, 0.4, 0);
       p.sp += 0.07 * e; p.hp += 0.04 * e * st; p.cy += 0.14 * e; p.hdy -= 0.1 * e; p.hdp += 0.03 * e;
       break;
+    case 'clasp': // מניח שתי ידיים על הידיים של מי שיושב מולו ("תחזיק לו את היד")
+      for (let i = 0; i < 2; i++) { const K = i ? KR : KL, s = K.sx; putHand(p, K, e, s * 0.12, hy + 0.02, -0.52, s * 0.1); aimHand(p, K, e, -s * 0.12, -0.12, -1, 0, -0.99, 0.12); fingers(p, K, e, 0.42, 0.4, 0); }
+      p.sp += 0.12 * e; p.hp += 0.06 * e * st; p.hdp += 0.1 * e;
+      break;
     case 'take': { // מקבל: שתי הידיים קדימה עם כפות למעלה, ואז מביאות אל הגוף
       const g = smooth(0.7, 1.4, u);
       for (let i = 0; i < 2; i++) { const K = i ? KR : KL, s = K.sx; putHand(p, K, e, s * (0.11 + 0.03 * g), hy + 0.12 + 0.03 * g, -0.45 + 0.15 * g + bz * g, s * 0.1); aimHand(p, K, e, -s * 0.12, 0.05, -1, -s * 0.3, 0.95, 0); fingers(p, K, e, 0.18 + 0.34 * g, 0.1 + 0.4 * g, 0); }
       p.sp += 0.1 * (1 - g) * e; p.hdp += 0.1 * e; p.gzp -= 0.08 * e;
       break;
     }
+    case 'spy': // שתי הידיים מחזיקות משקפת מול העיניים
+      for (let i = 0; i < 2; i++) { const K = i ? KR : KL, s = K.sx; putHand(p, K, e, s * 0.085, hy + 0.6, -0.235 - lean * 0.45, s * 0.42); aimHand(p, K, e, -s * 0.55, 0.62, -0.5, -s * 0.8, -0.2, 0.3); fingers(p, K, e, 0.7, 0.6, 0); }
+      p.hdp -= 0.02 * e; p.brw -= 0.25 * e;
+      break;
     case 'hold': // מחזיק ארגז מול הבטן, כפות למעלה (missions/actions/real.js שם אותו שם)
       for (let i = 0; i < 2; i++) { const K = i ? KR : KL, s = K.sx; putHand(p, K, e, s * 0.13, hy + 0.0, -0.34 + bz, s * 0.12); aimHand(p, K, e, -s * 0.12, 0.05, -1, -s * 0.1, 0.99, 0.05); fingers(p, K, e, 0.3, 0.35, 0); }
       break;

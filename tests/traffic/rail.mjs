@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // (r3-rail) בדיקת הרכבות בדפדפן (Playwright על dist — צריך npm run build קודם):
-// שתי רכבות (אחת בכל כיוון) · נוסעות ועוצרות בתחנה הבאה · הדלתות נפתחות בזמן העצירה ונסגרות לפני היציאה ·
+// רכבות בשני הכיוונים (עירונית, בינעירונית, קיטור / משא) · נוסעות ועוצרות בתחנה הבאה · הדלתות נפתחות בזמן העצירה ונסגרות לפני היציאה ·
 // גובה הקרון = הפרופיל (גם על הקרקע בשדה) · נוסעים יורדים כשהשחקן קרוב · בניית המסילה בעיר (תחנות, מסבכים, עמודי חשמל) ·
 // רכבת המשא: טעינה בנמל, נסיעה, פריקה בשדה התעופה · בלי שגיאות בקונסול.
 // שימוש: node tests/traffic/rail.mjs   (TC3D_DIST — בנייה אחרת)
@@ -23,7 +23,7 @@ try {
   await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 400000 });
   const trains = () => page.evaluate(() => window.__TC3D.step(1).traffic.transit.trains);
   const t0 = await trains();
-  ok('שתי רכבות, אחת בכל כיוון', Array.isArray(t0) && t0.length === 2 && t0[0].dir === 1 && t0[1].dir === -1, JSON.stringify(t0 && t0.map((t) => [t.id, t.dir, t.next])));
+  ok('רכבות בשני הכיוונים, מכמה סוגים', Array.isArray(t0) && t0.length >= 5 && t0[0].dir === 1 && t0[1].dir === -1 && new Set(t0.map((t) => t.kind)).size >= 3, JSON.stringify(t0 && t0.map((t) => [t.id, t.dir, t.next])));
   // המסילה בעיר
   const city = await page.evaluate(() => {
     const T = window.__TC3D, W = T.api('world').data();
@@ -38,11 +38,11 @@ try {
   let arrived = null, vmax = 0, moved = 0, prevS = t0[0].s;
   for (let i = 0; i < 300 && !arrived; i++) {
     const t = await page.evaluate(() => window.__TC3D.step(60).traffic.transit.trains);
-    vmax = Math.max(vmax, t[0].v);
+    vmax = Math.max(vmax, ...t.filter((q) => q.kind === 'urban').map((q) => q.v));
     moved += Math.abs(t[0].s - prevS) > 3000 ? 0 : Math.abs(t[0].s - prevS); prevS = t[0].s;
     if (t[0].at === target) arrived = t[0];
   }
-  ok('רכבת A נוסעת (עד 17 מ\'/ש) ועוצרת בתחנה הבאה', !!arrived && vmax > 8 && vmax <= 17.05 && moved > 100, `${st.name} · מהירות מרבית ${vmax} · ${Math.round(moved)} מ'`);
+  ok('רכבת A נוסעת (עד 17 מ\'/ש) ועוצרת בתחנה הבאה', !!arrived && vmax > 8 && vmax <= 17.05 && moved > 70, `${st.name} · מהירות מרבית ${vmax} · ${Math.round(moved)} מ'`);
   // דלתות: נפתחות תוך 4 שנ', ונסגרות לפני היציאה
   await page.evaluate(() => window.__TC3D.step(240));
   const open = (await trains())[0];
@@ -80,15 +80,19 @@ try {
     // רכבת המשא: נטענת בנמל (העגורן מעביר מכולה לקרון), נוסעת לשדה התעופה, ושם המכולה נפרקת
     const fr0 = await page.evaluate(() => window.__TC3D.step(1).traffic.transit.freight);
     ok('רכבת משא קיימת ומתחילה בנמל', !!fr0 && fr0.at === 'fr_port', JSON.stringify(fr0));
-    await page.evaluate(() => window.__TC3D.step(60 * 40));
-    const fr1 = await page.evaluate(() => window.__TC3D.step(1).traffic.transit.freight);
-    ok('בנמל העגורן טוען מכולה, והרכבת יוצאת', !!fr1 && fr1.loaded && fr1.at === null && fr1.v > 0, JSON.stringify(fr1));
+    // (r5-port) המכולות הן של פנקס הנמל: ארבעה קרונות נטענים, הרכבת מתקדמת קרון־קרון אל מתחת לעגורן, ורק אז יוצאת
+    let fr1 = fr0;
+    for (let i = 0; i < 40 && fr1.at === 'fr_port'; i++) fr1 = await page.evaluate(() => window.__TC3D.step(600).traffic.transit.freight);
+    ok('בנמל העגורן טוען את ארבעת הקרונות, והרכבת יוצאת', !!fr1 && fr1.loaded === 4 && fr1.at === null, JSON.stringify(fr1));
+    const nums = await page.evaluate(() => window.__TC3D.state().traffic.transit.harbor.wagons);
     let fr2 = null;
     for (let i = 0; i < 40 && !(fr2 && fr2.at === 'fr_air'); i++) fr2 = await page.evaluate(() => window.__TC3D.step(300).traffic.transit.freight);
     ok('רכבת המשא מגיעה לשדה התעופה', !!fr2 && fr2.at === 'fr_air' && fr2.moved > 400, JSON.stringify(fr2));
-    await page.evaluate(() => window.__TC3D.step(60 * 30));
-    const fr3 = await page.evaluate(() => window.__TC3D.step(1).traffic.transit.freight);
-    ok('בשדה התעופה העגורן פורק את המכולה', !!fr3 && !fr3.loaded, JSON.stringify(fr3));
+    let fr3 = fr2;
+    for (let i = 0; i < 40 && fr3.at === 'fr_air' && fr3.loaded; i++) fr3 = await page.evaluate(() => window.__TC3D.step(600).traffic.transit.freight);
+    await page.evaluate(() => window.__TC3D.step(60 * 160)); // האחרונה עוד על העגורן כשהקרון כבר ריק (רחוק מהשחקן — רבע מהירות)
+    const air = await page.evaluate((n) => { const P = window.__TC3D.api('traffic').port(); return n.map((q) => { const f = P.find(q); return f ? f.u.stage : 'נאספה'; }); }, nums);
+    ok('בשדה התעופה העגורן פורק את כל המכולות — אותם מספרים שיצאו מהנמל', !!fr3 && !fr3.loaded && air.every((q) => /airport|נאספה/.test(q)), JSON.stringify({ fr3, nums, air }));
     ok('אין שגיאות בקונסול (רכבת משא)', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();
   }

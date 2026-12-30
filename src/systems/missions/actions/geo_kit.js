@@ -85,7 +85,8 @@ export function geo(atlas) {
       return g;
     },
     // מוט בין שתי נקודות (מרובע בחתך)
-    bar(a, b, r, o = {}) {
+    bar: (a, b, r, o) => g.strut(a, b, r, o),
+    strut(a, b, r, o = {}) {
       const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz) || 1, D = [dx / L, dy / L, dz / L];
       const up = Math.abs(D[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
       let s = [D[1] * up[2] - D[2] * up[1], D[2] * up[0] - D[0] * up[2], D[0] * up[1] - D[1] * up[0]];

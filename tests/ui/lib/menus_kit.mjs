@@ -8,7 +8,7 @@ export const SIZES = { s: { width: 1366, height: 768 }, l: { width: 1920, height
 
 /** רץ בדפדפן: כל הלוחות שרואים, חפיפות ביניהם, טקסט חתוך או קטן מדי */
 function install() {
-  const PANELS = ['.tcui .objective', '.tcui .actprompt', '.tcui .toasts .toast', '.tcui .notif', '.tcui .handsfree', '.tcui .subs > *', '.tcui .choice', '.tcui .kbar', '.tcui .minimap', '.tcui .speedo',
+  const PANELS = ['.tcui .objective', '.tcui .actprompt', '.tcui .toasts .toast', '.tcui .notif', '.tcui .handsfree', '.tcui .subs > *', '.tcui .choice', '.tcui .krow', '.tcui .minimap', '.tcui .speedo',
     '.tcui .banner', '.tcui .stationcard', '.tcui .phone', '.tcui .mbrief', '.tcui .hud-tl > *', '.tcui .hud-tr > *', '.tcui .footbox', '.fh-tackle', '.fh-opts', '.fh-tip', '#sea-ui > *', '.mzc', '[data-room-sheet]'];
   const shown = (e) => { if (!e.isConnected) return 0; const r = e.getBoundingClientRect(); if (r.width < 3 || r.height < 3 || r.right < 2 || r.bottom < 2 || r.left > innerWidth - 2 || r.top > innerHeight - 2) return 0; let o = 1; for (let q = e; q && q.nodeType === 1; q = q.parentElement) { const c = getComputedStyle(q); if (c.display === 'none' || (q === e && c.visibility === 'hidden')) return 0; o *= +c.opacity; } return o > 0.15; };
   const box = (e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; };

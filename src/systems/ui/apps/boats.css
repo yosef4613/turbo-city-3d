@@ -1,0 +1,38 @@
+/* אפליקציית "המעגן שלי" (r5-boats). הפסים, הדוגמיות והפאנל הרחב — מ-garage.css */
+.tcui .bt-card { padding: 12px 13px; }
+.tcui .bt-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tcui .bt-h b { font-size: var(--tc-fs-lg); font-weight: 800; }
+.tcui .bt-sub { margin: 2px 0 11px; font-size: var(--tc-fs-sm); color: var(--tc-mut); }
+.tcui .bt-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: var(--tc-fs-sm); border-top: 1px solid var(--ui-edge); }
+.tcui .bt-row:first-of-type { margin-top: 11px; }
+.tcui .bt-row span { color: var(--tc-mut); flex: none; }
+.tcui .bt-row b { font-weight: 600; text-align: left; }
+.tcui .bt-note { margin: 9px 2px 6px; font-size: var(--tc-fs-sm); color: var(--tc-mut); line-height: 1.45; }
+.tcui .bt-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 11px 0 4px; }
+.tcui .bt-acts.col { flex-direction: column; }
+.tcui .bt-acts .btn { flex: 1; justify-content: center; min-height: 40px; }
+.tcui .bt-back { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 6px 10px; border: 0; border-radius: 10px; background: var(--ui-hi); color: var(--tc-ink); font: 600 var(--tc-fs-sm) var(--tc-font); cursor: pointer; }
+.tcui .bt-back:hover, .tcui .bt-back.focus { background: var(--ui-hi-2); }
+.tcui .bt-tabs, .tcui .bt-designs { display: flex; gap: 6px; margin-bottom: 10px; }
+.tcui .bt-designs { flex-direction: column; }
+.tcui .bt-tab { flex: 1; padding: 9px 8px; border: 1px solid var(--ui-edge); border-radius: 12px; background: var(--ui-hi); color: var(--tc-ink); font: 600 var(--tc-fs-sm) var(--tc-font); cursor: pointer; }
+.tcui .bt-tab.on { border-color: var(--tc-gold); color: var(--tc-gold); }
+.tcui .bt-tab.focus { box-shadow: 0 0 0 2px var(--tc-gold); }
+.tcui .bt-ic { flex: none; display: block; height: 22px; border-radius: 3px 3px 14px 22px; box-shadow: 0 0 0 1px var(--ui-edge-hi); }
+.tcui .bt-name { flex: 1; min-width: 0; padding: 4px 8px; border: 1px solid var(--ui-edge); border-radius: 9px; background: var(--ui-hi); color: var(--tc-ink); font: 800 var(--tc-fs-lg) var(--tc-font); outline: none; }
+.tcui .bt-name:focus { border-color: var(--tc-gold); }
+.tcui .bt-fuel { display: flex; align-items: center; gap: 9px; margin-top: 11px; font-size: var(--tc-fs-sm); }
+.tcui .bt-fuel .meter { flex: 1; }
+.tcui .bt-fuel span { color: var(--tc-mut); }
+.tcui .bt-up { padding: 0; margin-bottom: 7px; }
+.tcui .bt-up.open { padding-bottom: 9px; }
+.tcui .bt-up > div { padding: 0 13px; }
+.tcui .bt-uph { display: flex; align-items: center; gap: 11px; width: 100%; padding: 11px 13px; border: 0; border-radius: 14px; background: transparent; color: inherit; font: inherit; text-align: right; cursor: pointer; }
+.tcui .bt-uph:hover { background: var(--ui-hi); }
+.tcui .bt-uph.focus { box-shadow: 0 0 0 2px var(--tc-gold); }
+.tcui .bt-uph .tx { flex: 1; min-width: 0; }
+.tcui .bt-uph b { display: block; font-weight: 700; }
+.tcui .bt-uph small { display: block; margin-top: 1px; font-size: var(--tc-fs-xs); color: var(--tc-mut); line-height: 1.35; }
+.tcui .bt-dots { display: flex; gap: 4px; }
+.tcui .bt-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--ui-hi-2); box-shadow: inset 0 0 0 1px var(--ui-edge-hi); }
+.tcui .bt-dots i.on { background: var(--tc-gold); }
