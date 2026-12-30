@@ -1186,6 +1186,9 @@ export default function create() {
     railSkip(sec) { if (transit && transit.railSkip && sec > simT) transit.railSkip(sec - simT, focus); },
     // הקרונות של הרכבות במרחק ≤ r — נוספים ל-out: {x,y,z,heading,len,w,h,side} (לשחקן ברגל: הרכבת היא קיר, לא רוח)
     trainsNear(x, z, r, out) { const R = transit && transit.rail ? transit.rail() : null; if (R && R.near) R.near(x, z, r, out); if (transit && transit.port) transit.port.near(x, z, r, out); return out; },
+    makeShip: (kind, name, liv) => (transit && transit.makeShip ? transit.makeShip(kind, name, liv) : null),
+    trainLeaves(station, sec) { const R = transit && transit.rail ? transit.rail() : null; return (R && R.leave && R.leave(station, sec)) || null; },
+    callTrain(station, dist) { const R = transit && transit.rail ? transit.rail() : null; return R && R.call ? R.call(station, dist) : 0; },
     rail: () => (transit && transit.rail ? transit.rail() : null), // הרכבות (train.js): לוח הזמנים, ההליכה ברציף ובקרון, ולבדיקות
     ferry: () => (transit && transit.port ? transit.port.ferry.status() : null), // לוח המעבורת לאי
     port: () => (transit ? transit.port || null : null), // הנמל (systems/port) — למשמרות ולבדיקות

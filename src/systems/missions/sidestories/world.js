@@ -1,7 +1,7 @@
 // הסימנים שסיפור צד משאיר בעולם, ומי ומה שעומד במקום בזמן הסיפור (השדה world בקובץ הסיפור).
 // רשומה אחת = דבר אחד שרואים: { npc } · { prop } · { car } · { code }  +  at  +  if (דגל / "done") ו/או steps (טווח שלבים).
 // נבנית כשמתקרבים ונמחקת כשמתרחקים, גם אחרי טעינה: הכול נגזר מהדגלים, ואין מצב נפרד לשמור.
-//   npc:  { npc: 'ss_x', at, gesture?, say?: [שורות] — אומר שורה כשעוברים לידו ברגל, sayR?, face?: 'yosef' }
+//   npc:  { npc: 'ss_x', at, hold?: {kind}, wear?: {kind} (על הראש), gesture?, say?: [שורות] — אומר שורה כשעוברים לידו ברגל, sayR?, face?: 'yosef' }
 //   prop: { prop: { kind, label, … }, at, glow? } — props.js + sidestories/props.js. solid: [w, d] — אי אפשר לעבור דרכו
 //   car:  { car: 'classic', color, at }
 //   code: { code: 'שם' } — registerMark(שם, { on(E, w), off(E, w), tick(E, w, dt, me) }) בקובץ act_*.js
@@ -12,9 +12,11 @@ import { here } from '../actions/kit.js';
 import { REAL as K } from '../actions/real.js';
 import { groundY } from '../jobs/fx.js';
 import { roomLook } from './act_room.js';
+import { bakeStatic } from './static_prop.js';
 
 const CODE = new Map();
 export const registerMark = (name, d) => CODE.set(name, d);
+export const hasMark = (name) => CODE.has(name);
 const R = { npc: [75, 95], prop: [130, 160], car: [170, 210], code: [260, 320] };
 const kindOf = (w) => (w.npc ? 'npc' : w.prop ? 'prop' : w.car ? 'car' : 'code');
 
@@ -73,10 +75,13 @@ export function createSideWorld(E, defs, info) {
       if (!N) return null;
       const g = N.get(w.npc);
       if (g && ((N.conversing && N.conversing()) || info.talking())) return null;
-      if (g && Math.hypot(g.x - pt.x, g.z - pt.z) < 3) return { npc: w.npc, mine: false }; // כבר כאן (מהשלב)
-      if (g) { if (info.active() || Math.hypot(g.x - here(E).x, g.z - here(E).z) < 25) return null; N.despawn(w.npc); } // נשאר במקום אחר מהסיפור — עובר לכאן כשלא רואים
+      const near = g && Math.hypot(g.x - pt.x, g.z - pt.z) < 3;
+      if (near) { it.walk = 0; if (!(w.pose || w.hold) || g.ride) return { npc: w.npc, mine: !info.active() }; } // כבר כאן (מהשלב); אחרי הסיפור — של הסימן. סימן עם ישיבה או חפץ ביד — מציבים מחדש למטה (לא באמצע שיחה: נבדק למעלה)
+      const off = g ? Math.hypot(g.x - here(E).x, g.z - here(E).z) : 0; // באמצע סיפור: מי שנשאר הרחק מאחור (עובדיה בצד הדרך) בא לסימן; מי שליד השחקן — של השלב
+      if (g && !near) { if (off < 25 || (info.active() && (off < 60 || (N.riding && N.riding(w.npc))))) { if (!info.active() && N.walkTo && !(N.riding && N.riding(w.npc)) && !((it.walk = (it.walk || 0) - 0.25) > 0)) { it.walk = 6; N.walkTo(w.npc, pt.x, pt.z, 1.5); } return null; } N.despawn(w.npc); } // נשאר במקום אחר מהסיפור — עובר לכאן כשלא רואים
       const look = N.lookOf(w.npc);
       if (!look || !N.spawn(w.npc, { x: pt.x, y: pt.room ? pt.y : undefined, z: pt.z, heading: pt.h, look, state: w.pose || 'stand' })) return null;
+      if (w.wear) { const p = makeProp(w.wear.kind, w.wear), k = w.wear.fit || 1; p.group.scale.setScalar(k); p.group.position.set(0, w.wear.lift ?? 0.09, 0.01); p.group.rotation.set(0, Math.PI, 0); if (N.wear) N.wear(w.npc, p.group); return { npc: w.npc, mine: true, worn: p }; }
       if (w.hold) { const p = makeProp(w.hold.kind || w.hold, w.hold); N.hold(w.npc, p.group); return { npc: w.npc, mine: true, held: p }; }
       return { npc: w.npc, mine: true };
     }
@@ -89,7 +94,8 @@ export function createSideWorld(E, defs, info) {
       if (p.reveal && w.reveal != null) p.reveal(w.reveal);
       let col = null;
       if (w.solid && !pt.room) { const C = E.api('city'), a = w.solid[0] / 2 + 0.05, b = w.solid[1] / 2 + 0.05, c = Math.abs(Math.cos(pt.h)), s = Math.abs(Math.sin(pt.h)), hx = a * c + b * s, hz = a * s + b * c; if (C && C.addSolid) col = C.addSolid({ minX: pt.x - hx, maxX: pt.x + hx, minZ: pt.z - hz, maxZ: pt.z + hz, y0: pt.y, y1: pt.y + (p.height || 1) }); }
-      return { prop: p, col, layer: 0 };
+      let undo = null; try { undo = bakeStatic(p.group); } catch (e) { E.warn('סימן בלי מיזוג: ' + w.key + ' ' + (e && e.message)); } // אחרי open/reveal — מכאן הוא לא זז
+      return { prop: p, col, undo };
     }
     if (it.kind === 'car') {
       const vid = E.api('vehicles').spawn(w.car, { x: pt.x, z: pt.z, heading: pt.h }, { driver: 'none', color: w.color });
@@ -103,15 +109,14 @@ export function createSideWorld(E, defs, info) {
     const o = it.on;
     it.on = null;
     if (!o) return;
-    if (o.npc && o.mine) { const N = npcApi(); if (N) { if (o.held) { try { N.hold(o.npc, null); } catch { /* */ } o.held.dispose(); } if (!(N.conversing && N.conversing() === o.npc) && !(N.riding && N.riding(o.npc))) N.despawn(o.npc); } } // נוסע ברכב — לא נעלם
-    if (o.prop) { const C = E.api('city'); if (o.col && C && C.removeSolid) C.removeSolid(o.col); const Rr = E.api('render'); if (Rr && Rr.remove) Rr.remove(o.prop.group); o.prop.dispose(); }
+    if (o.npc && o.mine) { const N = npcApi(); if (N) { if (o.held) { try { N.hold(o.npc, null); } catch { /* */ } o.held.dispose(); } if (o.worn) { try { N.wear(o.npc, null); } catch { /* */ } o.worn.dispose(); } if (!(N.conversing && N.conversing() === o.npc) && !(N.riding && N.riding(o.npc))) N.despawn(o.npc); } } // נוסע ברכב — לא נעלם
+    if (o.prop) { const C = E.api('city'); if (o.col && C && C.removeSolid) C.removeSolid(o.col); const Rr = E.api('render'); if (Rr && Rr.remove) Rr.remove(o.prop.group); if (o.undo) o.undo(); o.prop.dispose(); }
     if (o.vid) { const V = E.api('vehicles'); if (E.api('player').vehicle() !== o.vid) V.despawn(o.vid); }
     if (o.code && o.code.off) o.code.off(E, it.w, o.h);
   }
   function live(it, me, dt) {
     const o = it.on, w = it.w;
     if (o.code && o.code.tick) { o.code.tick(E, w, o.h, dt, me); return; }
-    if (o.prop && me.layer && o.layer !== me.layer) { o.layer = me.layer; o.prop.group.traverse((x) => x.layers.enable(me.layer)); }
     if (o.vid && !E.vehicle(o.vid)) { it.on = null; return; }
     if (!o.npc) return;
     const N = npcApi(), g = N && N.get(o.npc);

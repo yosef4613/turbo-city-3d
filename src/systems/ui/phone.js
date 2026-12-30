@@ -58,7 +58,7 @@ export function createPhone(U) {
   const head = h('div', { class: 'head home' }, backBtn, ttl);
   const body = h('div', { class: 'pbody' });
   const callLayer = h('div', { class: 'call-layer' });
-  const screen = h('div', { class: 'screen' }, h('div', { class: 'island' }), status, head, body, h('div', { class: 'homeln tc-interactive', title: 'מסך הבית', on: { click: () => home() } }, h('i')), callLayer);
+  const screen = h('div', { class: 'screen' }, h('div', { class: 'island' }), status, head, body, h('div', { class: 'homeline tc-interactive', title: 'מסך הבית', on: { click: () => home() } }, h('i')), callLayer);
   const phone = h('div', { class: 'phone' }, screen);
   const root = h('div', { class: 'phone-wrap', data: { mode: '' } }, phone);
 
@@ -426,7 +426,7 @@ export function createPhone(U) {
       const out = [];
       for (const s of settingsSections(U)) {
         if (s.id === 'keys') continue;
-        out.push(h('div', { class: 'ph-card set-body' }, ...s.build()));
+        out.push(h('div', { class: 'ph-card set-main' }, ...s.build()));
       }
       return out;
     },
@@ -454,19 +454,22 @@ export function createPhone(U) {
 
   // ===== שיחה =====
   // incoming: מסך "שיחה נכנסת" עם טבעות; אחרי רגע (או Enter) — "בשיחה" עם שעון וכתוביות
-  function startCall(ch, name) {
+  // out: יוסף הוא שמתקשר — "מתקשר…", ובלי כפתור מענה
+  function startCall(ch, name, out = false) {
     P.call = { ch, name, t0: performance.now(), live: false, lines: [] };
     const cap = h('div', { class: 'cap', text: '' });
     const tm = h('div', { class: 'tm', dir: 'ltr' });
-    const lbl = h('div', { class: 'lbl', text: 'שיחה נכנסת…' });
+    const lbl = h('div', { class: 'lbl', text: out ? 'מתקשר…' : 'שיחה נכנסת…' });
     const okb = h('button', { class: 'cb ok tc-interactive', title: 'מענה', on: { click: () => answer() } }, iconEl('call', 28, tok['tc-bg'], 'ico', 2.4));
     const nob = h('button', { class: 'cb no tc-interactive', title: 'ניתוק', on: { click: () => endCall(true) } }, iconEl('call', 28, tok['tc-ink'], 'ico', 2.4));
-    const el = h('div', { class: 'call' }, lbl, h('div', { class: 'nm', text: name }), h('div', { class: 'rl', text: ch ? ch.role : '' }), h('div', { class: 'av' }, avatarEl(ch, 120, { glow: true })), tm, cap, h('div', { class: 'acts' }, nob, okb));
+    const el = h('div', { class: 'call' }, lbl, h('div', { class: 'nm', text: name }), h('div', { class: 'rl', text: ch && ch.id !== 'client' ? ch.role : '' }), h('div', { class: 'av' }, avatarEl(ch, 120, { glow: true })), tm, cap, h('div', { class: 'acts' }, nob, okb));
     el.style.setProperty('--cc', (ch && ch.color) || tok['tc-blue']);
     P.call.el = el; P.call.cap = cap; P.call.tm = tm; P.call.lbl = lbl;
+    if (out) okb.style.display = 'none';
     callLayer.replaceChildren(el);
     P.call.answerT = setTimeout(answer, 1300);
   }
+  function callName(ch, name) { if (!P.call) return; P.call.ch = ch; P.call.name = name; const q = (c) => P.call.el.querySelector(c); q('.nm').textContent = name; q('.rl').textContent = ch && ch.id !== 'client' ? ch.role : ''; }
   function answer() {
     if (!P.call || P.call.live) return;
     clearTimeout(P.call.answerT);
@@ -574,7 +577,7 @@ export function createPhone(U) {
   }
 
   return {
-    root, open, close, key, tick, refresh, startCall, callLine, callWho, endCall, dropCall, answer,
+    root, open, close, key, tick, refresh, startCall, callName, callLine, callWho, endCall, dropCall, answer,
     get isOpen() { return P.open; },
     get app() { return P.call ? 'call' : P.app; },
     get inCall() { return !!P.call; },

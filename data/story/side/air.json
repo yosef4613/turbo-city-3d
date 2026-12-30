@@ -1,0 +1,1130 @@
+{
+ "id": "air",
+ "name": "התרופה מהאוויר",
+ "giver": "shmuel",
+ "summary": "הסלעים חסמו שוב את הדרך להר, ובראש הגבעה מחכים לצידנית אחת. נשארה רק דרך אחת, והיא למעלה.",
+ "cast": {
+  "ss_rafael": {
+   "name": "רפאל",
+   "role": "אח של בית החולים",
+   "voice": "Achird",
+   "style": "אח בן שלושים, אופטימי, מתנשף",
+   "gameVoice": {
+    "pitch": 134,
+    "range": 6,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "flat"
+   },
+   "look": {
+    "height": 1.8,
+    "age": 30,
+    "build": {
+     "width": 1.02,
+     "belly": 0.2
+    },
+    "skin": "#cf9f80",
+    "hair": {
+     "style": "short",
+     "color": "#2e241d"
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#ffffff",
+     "main": "#d9531e",
+     "trousers": "#2a2f3a"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.8,
+     "gesture": "lively"
+    },
+    "beard": {
+     "style": "short",
+     "color": "#2e241d"
+    }
+   }
+  },
+  "ss_binyamin": {
+   "name": "בנימין",
+   "role": "יערן, גר בראש הגבעה",
+   "voice": "Algenib",
+   "style": "יערן בן שישים ושמונה, עקשן, קול של עץ",
+   "gameVoice": {
+    "pitch": 100,
+    "range": 5,
+    "rate": 4.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "down"
+   },
+   "look": {
+    "height": 1.77,
+    "age": 68,
+    "build": {
+     "width": 1.08,
+     "belly": 0.2
+    },
+    "skin": "#b9845e",
+    "hair": {
+     "style": "short",
+     "color": "#bdb7ab"
+    },
+    "outfit": {
+     "top": "overalls",
+     "shirt": "#7a8a5a",
+     "main": "#4a5a34",
+     "trousers": "#4a5a34"
+    },
+    "accessories": [
+     "cap"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#c9c3b7"
+    },
+    "face": {
+     "wrinkles": 0.8
+    }
+   }
+  },
+  "ss_chezki": {
+   "name": "חזקי",
+   "role": "השכן מעבר לגדר",
+   "voice": "Charon",
+   "style": "שכן בן שבעים, קצר, מתחמק ממחמאות",
+   "gameVoice": {
+    "pitch": 114,
+    "range": 5,
+    "rate": 4.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "down"
+   },
+   "look": {
+    "height": 1.7,
+    "age": 70,
+    "build": {
+     "width": 1.02,
+     "belly": 0.4
+    },
+    "skin": "#c99673",
+    "hair": {
+     "style": "receding",
+     "color": "#d4d1cb"
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#e9e4d4",
+     "main": "#5a4a3a",
+     "trousers": "#3a342c"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "short",
+     "color": "#d4d1cb"
+    },
+    "face": {
+     "wrinkles": 0.8
+    }
+   }
+  }
+ },
+ "police": false,
+ "start": {
+  "after": [
+   "m14"
+  ],
+  "if": "@g:air_ready",
+  "at": {
+   "x": 2600,
+   "z": 1374,
+   "h": 0.6,
+   "label": "הדשא של בית החולים"
+  },
+  "hours": [
+   9,
+   16
+  ],
+  "clock": 0.3,
+  "hook": {
+   "char": "shmuel",
+   "shout": {
+    "id": "ss_air.01",
+    "char": "shmuel",
+    "text": "יוסף! איך אתה עם גבהים?"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_air.02",
+    "char": "shmuel",
+    "text": "בראש הגבעה גר בנימין היערן. הוא צריך את הצידנית הזאת היום, והסלעים ירדו שוב על הדרך."
+   },
+   {
+    "id": "ss_air.03",
+    "char": "shmuel",
+    "text": "רפאל, האח שלנו, יצא לשם ברכב לפני שלוש שעות. הוא לא עונה."
+   },
+   {
+    "id": "ss_air.04",
+    "char": "yosef",
+    "text": "ומה זה המסוק הזה?"
+   },
+   {
+    "id": "ss_air.05",
+    "char": "shmuel",
+    "text": "זה מה שנשאר. יש לו מצב קל: Shift עולה, רווח יורד. גם אני המראתי בו פעם. לא נחתתי, אבל המראתי."
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "box",
+   "type": "take",
+   "hint": "קח את הצידנית",
+   "at": {
+    "x": 2603,
+    "z": 1377,
+    "h": 0.6,
+    "label": "הצידנית"
+   },
+   "prop": {
+    "kind": "cooler",
+    "label": "הצידנית",
+    "size": [
+     0.44,
+     0.37,
+     0.3
+    ]
+   },
+   "keep": false,
+   "onDone": [
+    {
+     "do": "set_flag",
+     "flag": "rocks"
+    }
+   ],
+   "lines": [
+    {
+     "id": "ss_air.06",
+     "char": "shmuel",
+     "text": "יש בה עשר דקות של קור. אחר כך היא סתם קופסה כחולה."
+    }
+   ]
+  },
+  {
+   "id": "up",
+   "type": "ss_fly",
+   "hint": "טוס אל ראש הגבעה",
+   "from": {
+    "x": 2592,
+    "z": 1386,
+    "h": 0.4
+   },
+   "to": {
+    "x": 3458,
+    "z": 654,
+    "r": 330,
+    "label": "רפאל, ליד הסלעים"
+   },
+   "land": false,
+   "sayAt": [
+    {
+     "at": 0.12,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_air.07",
+       "char": "shmuel",
+       "text": "אתה באוויר! אני רואה אותך! אל תנפנף, תחזיק את ההגה!",
+       "note": "בקשר"
+      }
+     ]
+    },
+    {
+     "at": 0.5,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_air.08",
+       "char": "yosef",
+       "text": "מלמעלה הכול נראה קרוב.",
+       "note": "בקשר"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "radio",
+   "type": "talk",
+   "hint": "מישהו קורא בקשר",
+   "kind": "call",
+   "npc": false,
+   "lines": [
+    {
+     "id": "ss_air.09",
+     "char": "ss_rafael",
+     "text": "…שומע? פה רפאל! אני ליד הסלעים, אני רואה אותך! אני הכתום שמנופף!",
+     "note": "בקשר"
+    },
+    {
+     "id": "ss_air.10",
+     "char": "yosef",
+     "text": "אתה בסדר?",
+     "note": "בקשר"
+    },
+    {
+     "id": "ss_air.11",
+     "char": "ss_rafael",
+     "text": "אני כן. הרכב פחות. ותקשיב, אני היחיד שיודע מה עושים עם מה שבצידנית.",
+     "note": "בקשר"
+    },
+    {
+     "id": "ss_air.12",
+     "char": "shmuel",
+     "text": "יוסף, נחיתה אחת עולה לך חצי מהקור. ואני יכול להסביר בקשר. בערך. מה עושים?",
+     "note": "בקשר"
+    }
+   ]
+  },
+  {
+   "id": "choice",
+   "type": "choice",
+   "hint": "החלט: לנחות אצל רפאל או להמשיך",
+   "q": "לנחות לקחת את רפאל?",
+   "flag": "choice",
+   "options": [
+    {
+     "id": "land",
+     "label": "נוחתים לקחת אותו",
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_air.13",
+       "char": "yosef",
+       "text": "רפאל, תתרחק מהעשב. אני יורד.",
+       "note": "בקשר"
+      }
+     ]
+    },
+    {
+     "id": "go",
+     "label": "ממשיכים ישר למעלה",
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_air.14",
+       "char": "yosef",
+       "text": "הצידנית קודם. שמואל, תתחיל להסביר.",
+       "note": "בקשר"
+      },
+      {
+       "id": "ss_air.15",
+       "char": "ss_rafael",
+       "text": "הבנתי. אז אני הולך ברגל. זה רק… למעלה.",
+       "note": "בקשר"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pick",
+   "if": "choice=land",
+   "type": "ss_fly",
+   "hint": "נחת ליד רפאל",
+   "hintLand": "נחת ליד רפאל",
+   "to": {
+    "x": 3458,
+    "z": 654,
+    "r": 22,
+    "label": "רפאל, ליד הסלעים"
+   },
+   "time": 300,
+   "meter": "הקור בצידנית"
+  },
+  {
+   "id": "raf",
+   "if": "choice=land",
+   "type": "talk",
+   "hint": "רפאל עולה",
+   "kind": "scene",
+   "talkR": 30,
+   "foot": false,
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_rafael",
+      "from": [
+       7,
+       4
+      ],
+      "to": [
+       2.0,
+       1.4
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 1.6
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_air.16",
+     "char": "ss_rafael",
+     "text": "שלוש שעות אני מנופף. שתי עזים ענו לי."
+    },
+    {
+     "id": "ss_air.17",
+     "char": "ss_rafael",
+     "text": "למעלה! לפני שהיא תהיה סתם קופסה כחולה!"
+    }
+   ]
+  },
+  {
+   "id": "hillA",
+   "if": "choice=land",
+   "type": "ss_fly",
+   "hint": "טוס אל ראש הגבעה",
+   "hintLand": "נחת על ה-H",
+   "to": {
+    "x": 3464,
+    "z": 506,
+    "r": 15,
+    "label": "ראש הגבעה"
+   },
+   "time": 220,
+   "used": 110,
+   "meter": "הקור בצידנית",
+   "riders": [
+    "ss_rafael"
+   ],
+   "sayAt": [
+    {
+     "at": 0.15,
+     "lines": [
+      {
+       "id": "ss_air.18",
+       "char": "ss_rafael",
+       "text": "איפה נוחתים שם? אין שם כלום. רק בנימין, וחזקי, והגדר."
+      }
+     ]
+    },
+    {
+     "at": 0.5,
+     "lines": [
+      {
+       "id": "ss_air.19",
+       "char": "yosef",
+       "text": "יש שם H. מסדינים."
+      },
+      {
+       "id": "ss_air.20",
+       "char": "ss_rafael",
+       "text": "חצי מהם בפסים!"
+      }
+     ]
+    }
+   ],
+   "failSay": {
+    "kind": "call",
+    "lines": [
+     {
+      "id": "ss_air.21",
+      "char": "shmuel",
+      "text": "הצידנית התחממה. יש לי עוד אחת. ננסה שוב, ובלי סיבוב נוף.",
+      "note": "בקשר"
+     }
+    ]
+   }
+  },
+  {
+   "id": "hillB",
+   "if": "choice=go",
+   "type": "ss_fly",
+   "hint": "טוס אל ראש הגבעה",
+   "hintLand": "נחת על ה-H",
+   "to": {
+    "x": 3464,
+    "z": 506,
+    "r": 15,
+    "label": "ראש הגבעה"
+   },
+   "time": 150,
+   "meter": "הקור בצידנית",
+   "sayAt": [
+    {
+     "at": 0.15,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_air.22",
+       "char": "shmuel",
+       "text": "אין שם מנחת. יש בנימין, ויש חזקי, ויש גדר. תמצא משהו שטוח.",
+       "note": "בקשר"
+      }
+     ]
+    },
+    {
+     "at": 0.5,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_air.23",
+       "char": "yosef",
+       "text": "יש פה H. מסדינים. חצי לבנים, חצי בפסים.",
+       "note": "בקשר"
+      },
+      {
+       "id": "ss_air.24",
+       "char": "shmuel",
+       "text": "בנימין כתב לי שאין לו סדינים בפסים.",
+       "note": "בקשר"
+      }
+     ]
+    }
+   ],
+   "failSay": {
+    "kind": "call",
+    "lines": [
+     {
+      "id": "ss_air.25",
+      "char": "shmuel",
+      "text": "הצידנית התחממה. יש לי עוד אחת. ננסה שוב, ובלי סיבוב נוף.",
+      "note": "בקשר"
+     }
+    ]
+   }
+  },
+  {
+   "id": "top",
+   "type": "talk",
+   "hint": "צא מהמסוק ודבר עם בנימין",
+   "foot": true,
+   "kind": "scene",
+   "talkR": 22,
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_binyamin",
+      "from": [
+       6,
+       5
+      ],
+      "to": [
+       0.9,
+       1.7
+      ],
+      "look": "yosef"
+     },
+     {
+      "char": "ss_chezki",
+      "from": [
+       -8,
+       6
+      ],
+      "to": [
+       -2.6,
+       2.4
+      ],
+      "look": "ss_binyamin"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.4
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_air.26",
+     "char": "ss_binyamin",
+     "text": "ראית את הסימן? שמתי את כל הסדינים שלי."
+    },
+    {
+     "id": "ss_air.27",
+     "char": "yosef",
+     "text": "חצי מהם בפסים."
+    },
+    {
+     "id": "ss_air.28",
+     "char": "ss_binyamin",
+     "text": "בפסים? אין לי סדינים בפסים."
+    },
+    {
+     "id": "ss_air.29",
+     "char": "ss_binyamin",
+     "text": "…לחזקי יש."
+    },
+    {
+     "id": "ss_air.30",
+     "char": "ss_chezki",
+     "text": "הלבנים לא הספיקו. היה לך רק חצי H."
+    },
+    {
+     "id": "ss_air.31",
+     "char": "ss_binyamin",
+     "text": "שש שנים לא דיברנו. על גדר."
+    },
+    {
+     "id": "ss_air.32",
+     "char": "ss_chezki",
+     "text": "על חצי מטר גדר."
+    },
+    {
+     "id": "ss_air.33",
+     "char": "yosef",
+     "text": "מלמעלה לא רואים גדר."
+    }
+   ]
+  },
+  {
+   "id": "use",
+   "type": "ss_page",
+   "hint": "פתח את הצידנית",
+   "at": {
+    "x": 3469,
+    "z": 513,
+    "h": 0.6,
+    "label": "הצידנית"
+   },
+   "where": "הצידנית",
+   "prop": {
+    "kind": "cooler_table"
+   },
+   "hold": 3,
+   "label": "פותחים את הצידנית",
+   "min": 1.2,
+   "cam": {
+    "dist": 0.95,
+    "up": 0.8,
+    "fov": 44
+   },
+   "who": [
+    {
+     "char": "ss_binyamin",
+     "x": 3471.2,
+     "z": 514.6,
+     "h": 0.885,
+     "sit": true
+    },
+    {
+     "char": "ss_chezki",
+     "x": 3471.97,
+     "z": 513.97,
+     "h": 4.03
+    }
+   ],
+   "lines": []
+  },
+  {
+   "id": "healA",
+   "if": "choice=land",
+   "type": "talk",
+   "foot": true,
+   "hint": "עזור לרפאל",
+   "kind": "scene",
+   "scene": {
+    "at": {
+     "x": 3469.5,
+     "z": 512.2,
+     "h": 2.525
+    },
+    "cast": [
+     {
+      "char": "ss_rafael",
+      "from": [
+       5,
+       1
+      ],
+      "to": [
+       1.17,
+       2.85
+      ],
+      "look": "ss_binyamin"
+     },
+     {
+      "char": "ss_binyamin",
+      "look": "ss_chezki"
+     },
+     {
+      "char": "ss_chezki",
+      "look": "ss_binyamin"
+     }
+    ],
+    "close": {
+     "shot": {
+      "at": {
+       "x": 3470.5,
+       "y": 160.25,
+       "z": 512.5
+      },
+      "look": {
+       "x": 3471.62,
+       "y": 159.88000000000002,
+       "z": 514.25
+      },
+      "fov": 48
+     },
+     "sec": 2.6
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_air.34",
+     "char": "ss_rafael",
+     "text": "בנימין, שב. חזקי, תחזיק לו את היד. כן, אתה."
+    },
+    {
+     "id": "ss_air.35",
+     "char": "ss_chezki",
+     "text": "כמה זמן?",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 3470.5,
+        "y": 160.25,
+        "z": 512.5
+       },
+       "look": {
+        "x": 3471.62,
+        "y": 159.88000000000002,
+        "z": 514.25
+       },
+       "fov": 48
+      },
+      "gesture": "give"
+     }
+    },
+    {
+     "id": "ss_air.36",
+     "char": "ss_rafael",
+     "text": "דקה. אבל אתה יכול יותר.",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 3470.5,
+        "y": 160.25,
+        "z": 512.5
+       },
+       "look": {
+        "x": 3471.62,
+        "y": 159.88000000000002,
+        "z": 514.25
+       },
+       "fov": 48
+      }
+     }
+    },
+    {
+     "id": "ss_air.37",
+     "char": "ss_binyamin",
+     "text": "היד שלך קרה.",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 3470.5,
+        "y": 160.25,
+        "z": 512.5
+       },
+       "look": {
+        "x": 3471.62,
+        "y": 159.88000000000002,
+        "z": 514.25
+       },
+       "fov": 48
+      },
+      "gesture": "take"
+     }
+    },
+    {
+     "id": "ss_air.38",
+     "char": "ss_chezki",
+     "text": "תליתי סדינים כל הבוקר.",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 3470.5,
+        "y": 160.25,
+        "z": 512.5
+       },
+       "look": {
+        "x": 3471.62,
+        "y": 159.88000000000002,
+        "z": 514.25
+       },
+       "fov": 48
+      },
+      "gesture": "give"
+     }
+    }
+   ]
+  },
+  {
+   "id": "healB",
+   "if": "choice=go",
+   "type": "talk",
+   "foot": true,
+   "hint": "עזור לחזקי",
+   "kind": "scene",
+   "scene": {
+    "at": {
+     "x": 3469.5,
+     "z": 512.2,
+     "h": 2.525
+    },
+    "cast": [
+     {
+      "char": "ss_binyamin",
+      "look": "ss_chezki"
+     },
+     {
+      "char": "ss_chezki",
+      "look": "ss_binyamin"
+     },
+     {
+      "char": "ss_rafael",
+      "from": [
+       9,
+       2
+      ],
+      "to": [
+       1.17,
+       2.85
+      ],
+      "look": "yosef"
+     }
+    ],
+    "close": {
+     "shot": "wide",
+     "sec": 2.2
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_air.39",
+     "char": "shmuel",
+     "text": "יוסף, תן לחזקי להחזיק לו את היד. שתי ידיים. זה חצי מהטיפול.",
+     "note": "בקשר",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 3470.5,
+        "y": 160.25,
+        "z": 512.5
+       },
+       "look": {
+        "x": 3471.62,
+        "y": 159.88000000000002,
+        "z": 514.25
+       },
+       "fov": 48
+      }
+     }
+    },
+    {
+     "id": "ss_air.40",
+     "char": "ss_chezki",
+     "text": "אני מחזיק. אל תזוז, עקשן.",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 3470.5,
+        "y": 160.25,
+        "z": 512.5
+       },
+       "look": {
+        "x": 3471.62,
+        "y": 159.88000000000002,
+        "z": 514.25
+       },
+       "fov": 48
+      },
+      "gesture": "give"
+     }
+    },
+    {
+     "id": "ss_air.41",
+     "char": "ss_binyamin",
+     "text": "אתה עקשן.",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 3470.5,
+        "y": 160.25,
+        "z": 512.5
+       },
+       "look": {
+        "x": 3471.62,
+        "y": 159.88000000000002,
+        "z": 514.25
+       },
+       "fov": 48
+      },
+      "gesture": "take"
+     }
+    },
+    {
+     "id": "ss_air.42",
+     "char": "ss_rafael",
+     "text": "הגעתי! הגעתי… ברגל… מה פספסתי?"
+    },
+    {
+     "id": "ss_air.43",
+     "char": "ss_binyamin",
+     "text": "את הגדר.",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 3470.5,
+        "y": 160.25,
+        "z": 512.5
+       },
+       "look": {
+        "x": 3471.62,
+        "y": 159.88000000000002,
+        "z": 514.25
+       },
+       "fov": 48
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 1000
+ },
+ "done": [
+  {
+   "do": "set_flag",
+   "flag": "rocks",
+   "value": false
+  },
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
+    {
+     "id": "ss_air.44",
+     "char": "mordechai",
+     "text": "בראש הגבעה פירקו היום גדר של חצי מטר. במקומה יש מנחת, חצי לבן וחצי בפסים. מי שטס מעל, שיגיד שלום לשניהם.",
+     "note": "בשידור"
+    }
+   ]
+  }
+ ],
+ "world": [
+  {
+   "id": "fence",
+   "prop": {
+    "kind": "half_fence"
+   },
+   "at": {
+    "x": 3475.6,
+    "z": 509,
+    "h": 5.2
+   },
+   "steps": [
+    "box",
+    "healB"
+   ]
+  },
+  {
+   "id": "stool",
+   "prop": {
+    "kind": "stool"
+   },
+   "at": {
+    "x": 3471.2,
+    "z": 514.6,
+    "h": 0.885
+   },
+   "steps": [
+    "use",
+    "healB"
+   ]
+  },
+  {
+   "id": "raf",
+   "npc": "ss_rafael",
+   "at": {
+    "x": 3441,
+    "z": 657,
+    "h": 1.4
+   },
+   "steps": [
+    "up",
+    "pick"
+   ],
+   "gesture": "wave"
+  },
+  {
+   "id": "sheets",
+   "prop": {
+    "kind": "sheet_h"
+   },
+   "at": {
+    "x": 3464,
+    "z": 506,
+    "h": 0.3
+   },
+   "steps": [
+    "box",
+    "healB"
+   ]
+  },
+  {
+   "id": "bin",
+   "npc": "ss_binyamin",
+   "at": {
+    "x": 3472,
+    "z": 512,
+    "h": 5.2
+   },
+   "steps": [
+    "up",
+    "hillB"
+   ],
+   "gesture": "wave"
+  },
+  {
+   "id": "pad",
+   "code": "hill_pad",
+   "at": {
+    "x": 3464,
+    "z": 506,
+    "h": 0.3
+   },
+   "if": "done"
+  },
+  {
+   "id": "line",
+   "prop": {
+    "kind": "clothesline"
+   },
+   "at": {
+    "x": 3474,
+    "z": 513,
+    "h": 5.2
+   },
+   "if": "done"
+  },
+  {
+   "id": "signA",
+   "prop": {
+    "kind": "sign_post",
+    "text": "מנחת רפאל",
+    "sub": "האח נוחת כאן בימי שלישי",
+    "bg": "#2f5f93",
+    "fg": "#ffffff"
+   },
+   "at": {
+    "x": 3471.5,
+    "z": 506,
+    "h": 4.7
+   },
+   "if": [
+    "done",
+    "choice=land"
+   ]
+  },
+  {
+   "id": "signB",
+   "prop": {
+    "kind": "sign_post",
+    "text": "מנחת הסדינים",
+    "sub": "אפשר גם ברגל. שלוש שעות. — רפאל",
+    "bg": "#2f5f93",
+    "fg": "#ffffff"
+   },
+   "at": {
+    "x": 3471.5,
+    "z": 506,
+    "h": 4.7
+   },
+   "if": [
+    "done",
+    "choice=go"
+   ]
+  },
+  {
+   "id": "bench",
+   "prop": {
+    "kind": "fence_bench"
+   },
+   "at": {
+    "x": 3471.4,
+    "z": 514.85,
+    "h": 0.885
+   },
+   "if": "done"
+  },
+  {
+   "id": "binE",
+   "npc": "ss_binyamin",
+   "at": {
+    "x": 3471.2,
+    "z": 514.6,
+    "h": 0.885
+   },
+   "pose": "sit",
+   "if": "done",
+   "say": [
+    {
+     "id": "ss_air.45",
+     "char": "ss_binyamin",
+     "text": "הוא שוב תלה אצלי את הפסים שלו. אמרתי לו: יש לך חבל."
+    },
+    {
+     "id": "ss_air.46",
+     "char": "ss_binyamin",
+     "text": "הגדר? עשינו ממנה ספסל."
+    }
+   ]
+  },
+  {
+   "id": "chezE",
+   "npc": "ss_chezki",
+   "at": {
+    "x": 3471.62,
+    "z": 515.12,
+    "h": 0.885
+   },
+   "pose": "sit",
+   "if": "done",
+   "say": [
+    {
+     "id": "ss_air.47",
+     "char": "ss_chezki",
+     "text": "אל תספר לו, אבל התה שלו טוב יותר."
+    }
+   ]
+  }
+ ],
+ "card": false
+}

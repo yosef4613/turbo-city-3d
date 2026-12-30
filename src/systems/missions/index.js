@@ -10,6 +10,7 @@ import { setTaxiInput } from './jobs/taxi.js';
 import { createMarkers3d } from './markers3d.js';
 import { frameJobs } from './jobs/fx.js'; // הציור של הגרר והאמבולנס (אחרי vehicles, לפני הציור)
 import { createBuyHint } from './buy_hint.js';
+import { loadSideCode } from './sidestories/lazy.js';
 import { loadStages } from './actions/stage.js';
 import { createFishLines } from './fish_lines.js'; // הדיג בסיפור: שיחות לילה של נחום, והדגים לאי (m23)
 import { createShabbat } from './shabbat.js'; // השעון לא נכנס לשבת: כרטיס וממשיכים במוצאי שבת
@@ -74,6 +75,8 @@ export default function create() {
       { const CM = await import('./jobs/careers/index.js'), list = await CM.loadCareers(ctx); acts.careers = { list, make: CM.careerJob, tools: CM.TOOLS, owned: lic.owned }; }
       if (ctx.test) await loadStages(); // בבדיקות הצעדים סינכרוניים — הבמות של פרקים 5–6 טעונות מראש; במשחק — בעצלות (stage.js)
       eng = createEngine(ctx, story, acts);
+      // הקוד של סיפורי הצד — ברקע, אחרי שהמשחק עלה (בבדיקות — מיד)
+      { const e0 = eng, go = () => loadSideCode(ctx).then(() => e0.sidesReady()).catch((e) => ctx.warn('סיפורי הצד:', e && e.message)); if (ctx.test) await go(); else ctx.on('core:ready', () => setTimeout(go, 1500)); }
       setTaxiInput(ctx.input); // הצופר — לנוסעים שמבקשים שקט (jobs/taxi.js)
       lic.center = (await import('./licenses/center.js')).createCenter(ctx, () => eng, lic); // מרכז הרישוי (r5c-d)
       desk = createDesk(ctx, () => eng, lic, acts.careers.list);

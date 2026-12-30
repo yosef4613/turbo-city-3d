@@ -131,7 +131,7 @@ try {
     T.input.release && T.input.release('up');
     T.step(30);
     let n = 0;
-    const mo = new MutationObserver((l) => { n += l.length; });
+    const mo = new MutationObserver((l) => { for (const m of l) if (!(m.target.closest ? m.target : m.target.parentElement).closest('.toasts')) n++; }); // הודעה קופצת שנעלמת בדיוק עכשיו (מהצעד הקודם) היא לא הארנק
     mo.observe(document.querySelector('.hud-tr'), { subtree: true, childList: true, characterData: true, attributes: true });
     T.step(30);
     return new Promise((r) => setTimeout(() => { mo.disconnect(); r(n); }, 0));

@@ -25,7 +25,7 @@ export function plaque(o) {
 
 registerProps({
   plaque,
-  // מעטפה עם כיתוב
+  // מעטפה עם כיתוב (stand: עומדת ונשענת)
   envelope: (o) => {
     const g = new THREE.Group(), w = 0.26, h = 0.17;
     const tex = canvasTex(384, 252, (q, W, H) => {
@@ -33,7 +33,7 @@ registerProps({
       q.beginPath(); q.moveTo(6, 6); q.lineTo(W / 2, H * 0.44); q.lineTo(W - 6, 6); q.stroke();
       (o.lines || [o.label || '']).forEach((t, i) => text(q, t, W / 2, H * (0.62 + i * 0.2), 34, '#3b2a18', 700));
     });
-    const p = plane(w, h, tex, { ds: true, r: 0.9 }); p.rotation.x = -Math.PI / 2; g.add(at(p, 0, 0.008, 0));
+    const p = plane(w, h, tex, { ds: true, r: 0.9, e: o.stand ? 0.15 : 0 }); if (o.stand) { p.rotation.x = -0.18; g.add(at(p, 0, h / 2, 0)); } else { p.rotation.x = -Math.PI / 2; g.add(at(p, 0, 0.008, 0)); } // stand — נשענת על משהו
     return { group: g, size: [w, 0.02, h], height: 0.02, flat: true, dispose: own(g) };
   },
   // קסדת כבאי ישנה

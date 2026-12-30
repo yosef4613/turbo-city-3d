@@ -399,7 +399,8 @@ export default function createRender() {
     let dt = Math.abs(tod - envTod); dt = Math.min(dt, 24 - dt);
     const oc = wx.S.cur.overcast;
     // קפיצת שעה / מזג אוויר (שינה, משימה, טעינה) — מיד: אחרת השמיים, ההשתקפויות והאור נשארים שנייה בשעה הקודמת
-    const jump = dt > 0.5 || Math.abs(oc - envOvercast) > 0.3 || !envTarget;
+    // בתוך מבנה — גם קפיצה נפרסת על פני פריימים: השמיים לא על המסך, ו-48 קריאות ציור בפריים אחד הן תקיעה בלי סיבה
+    const jump = !envTarget || (interior === 0 && (dt > 0.5 || Math.abs(oc - envOvercast) > 0.3));
     if (envBake.busy && !force && !jump) { envBake.step(); return; }
     // ב-low (סבב 4, m01): כל עדכון = קוביית שמיים + PMREM ‏(~48 קריאות ציור ומעברי טשטוש) — כל ~12 שנ' ולא כל ~5
     const lowQ = quality === 'low';

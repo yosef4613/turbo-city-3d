@@ -865,6 +865,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     get port() { return port; },
     onDrop(a) { if (a.haul && port) port.onDrop(a); const b = a.bus; if (b && b.agent === a) { b.agent = null; b.cool = 3; } },
     // planes: מיקומים (לקול: רעש סילון ודופלר) — [{id, x, y, z, vx, vy, vz, phase}], phase: taxi|takeoff|climb|approach|landing|parked
+    makeShip: (kind, name, liv) => shipMesh(kind, name, liv), // אונייה לסצנה של סיפור: מי שביקש מזיז ומסיר אותה
     // סירה קשורה (תפאורת המרינה) בנקודה הזאת, עם שוליים
     mooredAt(x, z, pad = 0.4) { for (const b of moored) { if (!b[6]) continue; const dx = x - b[0], dz = z - b[1]; if (Math.abs(dx * b[2] + dz * b[3]) < b[4] + pad && Math.abs(dx * b[3] - dz * b[2]) < b[5] + pad) return true; } return false; },
     counts() { cOut.buses = vbus.length; cOut.trains = trains2 ? trains2.count() : train ? 1 : 0; cOut.planes = planeStates(); cOut.ships = ships.length; return cOut; },

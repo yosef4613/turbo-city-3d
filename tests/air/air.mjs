@@ -61,7 +61,7 @@ if (on('heli')) {
   let s = await g.tap('use'); ok('E — נכנסים למסוק', !!s.vid, s.type);
   await g.step(170); ok('על המסך כתוב איך ממריאים', /Shift/.test(await g.coach()), await g.coach());
   ok('לוח הטיסה מוצג במקום מד המהירות', await g.ev(() => !!document.querySelector('.airhud.on') && getComputedStyle(document.querySelector('.speedo')).display === 'none'));
-  const bar = await g.ev(() => { T.step(20); return document.querySelector('.kbar').textContent; }); ok('שורת המקשים של הטיסה', /לעלות/.test(bar) && /לרדת/.test(bar), bar);
+  const bar = await g.ev(() => { T.step(20); return document.querySelector('.krow').textContent; }); ok('שורת המקשים של הטיסה', /לעלות/.test(bar) && /לרדת/.test(bar), bar);
   s = await g.hold(['climb'], 6); ok('Shift — ממריאים', s.agl > 25 && !s.ground, `גובה ${s.agl}`);
   s = await g.hold([], 3); ok('עוזבים הכול — מרחפים', Math.abs(s.vs) < 0.3 && s.kmh < 4, `${s.vs} מ/ש`);
   const p = await g.ev(() => A.pad('hospital'));

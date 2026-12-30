@@ -294,7 +294,32 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
   const sound = createRailSound(api, freight), walk = createRailWalk(api); board = createRailBoard(api);
   api.walk = walk;
   atlas.finish();
+  // ---- סיפורי הצד ----
+  const beside = (s, dir, back, fwd, me) => trains.some((o) => { if (o === me || o.dir !== dir) return false; const d = P.wrap(dir * (o.s - s) + back); return d < back + fwd; }); // רכבת אחרת על אותה מסילה, בין back מאחורי s ל-fwd לפניה
+  const spare = (i, s0, back, fwd) => trains.filter((T) => stopsAt(T.kind, i) && !T.aboard && !beside(P.wrap(stations[i].s - T.dir * s0), T.dir, back, fwd, T))
+    .sort((a, b) => (b.kind === 'urban') - (a.kind === 'urban') || b.near - a.near)[0] || null;
+  /** "התחנה האחרונה": רכבת רחוקה מקבלת מקום לפני התחנה, כדי שלא יחכו לה שש דקות. מחזיר תוך כמה שניות תגיע (בערך) */
+  function call(id, dist = 420) {
+    const i = stations.findIndex((q) => q.id === id), st = stations[i]; if (i < 0) return 0;
+    const left = (T) => (T.dir > 0 ? P.wrap(st.s - T.s) : P.wrap(T.s - st.s));
+    const near1 = trains.find((T) => T.next === i && left(T) < dist + 200); if (near1) return left(near1) / 12;
+    const T = spare(i, dist, 150, dist + 60); if (!T) return 0;
+    T.s = P.wrap(st.s - T.dir * dist); T.v = Math.min(10, T.K.vmax); T.dwell = 0; T.at = null; T.door = 0; T.next = i; T.waitFor = null; showNext(T); pose(T, T.s);
+    return dist / 12;
+  }
+  /** רכבת עומדת בתחנה בדלתות פתוחות ויוצאת בעוד sec שניות — זו שכבר שם, ואם אין — רכבת רחוקה.
+      מחזיר את הדלת הקדמית: נקודות על הרציף (out → mid → in) ומקום למצלמה, {x,y,z} */
+  function leave(id, sec = 11) {
+    const i = stations.findIndex((q) => q.id === id), st = stations[i]; if (i < 0) return null;
+    const T = trains.find((q) => q.at === st && q.dwell > 0) || spare(i, 0, 150, 130); if (!T) return null;
+    if (T.at !== st) { T.s = st.s; T.v = 0; T.at = st; T.next = nextIdx(T.kind, st.s + T.dir * 2, T.dir); T.waitFor = null; showNext(T); pose(T, T.s); }
+    T.dwell = Math.min(sec, T.K.dwell - 1.3); T.door = 1; T.dSnd = 1; T.hold = 0;
+    const u = T.units.find((q) => q.plan && q.plan.doors.length), z = Math.min(...u.plan.doors.map((d) => d.z)), ds = st.s + T.dir * (T.len / 2 - u.off - z), off = Math.abs(T.off);
+    const at = (s, lat) => { const q = platPt(T, st, s, lat); return { x: q[0], y: q[1], z: q[2] }; };
+    return { in: at(ds, off + 0.1), mid: at(ds, off + 1.7), out: at(ds - T.dir * 3.4, off + 3.0), cam: at(ds + T.dir * 4.6, off + 4.4), door: at(ds, off + 0.8), far: at(ds + T.dir * 40, off + 0.5) };
+  }
   return {
+    call, leave,
     trains, stations, path: P, freight, near, update, place, departures, walk,
     count: () => trains.length,
     dispose: () => { walk.dispose(); board.dispose(); sound.dispose(); atlas.dispose(); },

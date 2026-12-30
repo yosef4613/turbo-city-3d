@@ -35,10 +35,10 @@
 .tcui .phone .gr-stats.compact { gap: 5px; margin-top: 10px; }
 .tcui .phone .gr-stat { display: grid; grid-template-columns: 54px 1fr 58px; align-items: center; gap: 8px; font-size: var(--tc-fs-xs); }
 .tcui .phone .gr-stat .l { color: var(--tc-mut); }
-.tcui .phone .gr-stat .bar { position: relative; height: 7px; border-radius: 4px; background: var(--ui-hi-2); overflow: hidden; direction: ltr; }
-.tcui .phone .gr-stat .bar i { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
-.tcui .phone .gr-stat .bar .b { left: 0; background: linear-gradient(90deg, var(--ui-blue-deep), var(--tc-blue)); }
-.tcui .phone .gr-stat .bar .d { background: linear-gradient(90deg, var(--tc-gold), var(--ui-gold-deep)); box-shadow: 0 0 8px var(--ui-gold-glow); }
+.tcui .phone .gr-stat .gauge { position: relative; height: 7px; border-radius: 4px; background: var(--ui-hi-2); overflow: hidden; direction: ltr; }
+.tcui .phone .gr-stat .gauge i { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.tcui .phone .gr-stat .gauge .b { left: 0; background: linear-gradient(90deg, var(--ui-blue-deep), var(--tc-blue)); }
+.tcui .phone .gr-stat .gauge .d { background: linear-gradient(90deg, var(--tc-gold), var(--ui-gold-deep)); box-shadow: 0 0 8px var(--ui-gold-glow); }
 .tcui .phone .gr-stat .v { display: flex; gap: 5px; justify-content: flex-start; direction: ltr; font: 700 var(--tc-fs-xs) var(--tc-font-num); }
 .tcui .phone .gr-stat .v .up { color: var(--tc-ok); }
 
@@ -181,7 +181,7 @@
 .tcui .phone-wrap[data-mode='preview'] .island,
 .tcui .phone-wrap[data-mode='preview'] .status,
 .tcui .phone-wrap[data-mode='preview'] .head,
-.tcui .phone-wrap[data-mode='preview'] .homeln { display: none; }
+.tcui .phone-wrap[data-mode='preview'] .homeline { display: none; }
 .tcui .phone-wrap[data-mode='preview'] .pbody { flex: none; overflow: visible; padding: 14px 16px 12px; }
 
 /* ===== מסך המוסך: פאנל רחב לכל הגובה בצד ימין; מרכז המסך פנוי לרכב ===== */
@@ -205,7 +205,7 @@
 .tcui .phone-wrap[data-mode='garage'] .island,
 .tcui .phone-wrap[data-mode='garage'] .status,
 .tcui .phone-wrap[data-mode='garage'] .head,
-.tcui .phone-wrap[data-mode='garage'] .homeln { display: none; }
+.tcui .phone-wrap[data-mode='garage'] .homeline { display: none; }
 .tcui .phone-wrap[data-mode='garage'] .pbody { padding: 22px 24px 18px; }
 .tcui .phone-wrap[data-mode='garage'] .gr-tabs { background: var(--tc-glass-strong); }
 .tcui .phone-wrap[data-mode='garage'] .gr-tab { flex-direction: row; justify-content: center; gap: 4px; padding: 10px 2px; font-size: var(--tc-fs-sm); }
