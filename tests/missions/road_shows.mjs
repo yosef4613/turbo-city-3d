@@ -7,7 +7,7 @@ import path from 'node:path';
 import { open } from './probe_lib.mjs';
 
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || `--${k}=${d}`).slice(k.length + 3);
-const DIST = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'dist', OUT = arg('shots', ''), Q = arg('q', 'low'), only = arg('only', '').split(',').filter(Boolean);
+const DIST = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : process.env.TC3D_DIST || 'dist', OUT = arg('shots', ''), Q = arg('q', 'low'), only = arg('only', '').split(',').filter(Boolean);
 // דרכים: העיר (רחובות ושדרות), הטבעת הדרומית (כביש מהיר), והגבעות
 const CITY = { from: 'garage_turbo', to: 'mega_motors' }, RING = { from: 'airport_terminal', to: { x: 1300, z: 2528 } }, HILL = { from: { x: 2652, z: 1262 }, to: 'hills_lookout', skip: 1000 };
 const CASES = [

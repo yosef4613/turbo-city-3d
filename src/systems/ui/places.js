@@ -104,6 +104,7 @@ export function createPlaces(U, env) {
   function missionHere() {
     const a = safe('missions', 'active');
     if (!a) return false;
+    if (a.type === 'fish_catch') return false; // r8-clear: השלב מבקש לדוג או לשכור סירה — "F — לדוג כאן" היא ההנחיה שהוא צריך (קודם היא הוסתרה דווקא בעמדה)
     if (a.need || env.state().sub) return true; // בזמן דיבור F עובר למשפט הבא — לא שני F על המסך
     const t = a.target, p = U.playerPose ? U.playerPose() : null;
     if (!t || !Number.isFinite(t.x) || !Number.isFinite(t.z) || !p) return true;

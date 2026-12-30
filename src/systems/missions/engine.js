@@ -1660,6 +1660,7 @@ export function createEngine(ctx, story, acts) {
   }
   // F ליד דמות של הסיפור באמצע שלב: היא אומרת מה עושים עכשיו, ולא שותקת (r8-clear)
   function askNear() {
+    const ui = api('ui'); if (ui.placeNear && ui.placeNear()) return false; // ליד עמדת דיג או עסק F שייך למקום (וזו גם ההנחיה שרואים)
     const id = guide.near(), text = id && !comms.busy() && guide.answer();
     if (!text) return false;
     const p = pos || readPos();

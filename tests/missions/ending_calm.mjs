@@ -2,7 +2,7 @@
 // שימוש: node tests/missions/ending_calm.mjs --dist=<בנייה>
 import { openGame } from './human/human.mjs';
 const opt = (k, d) => { const a = process.argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
-const h = await openGame({ dist: opt('dist', 'dist'), quiet: true }); let bad = 0;
+const h = await openGame({ dist: opt('dist', process.env.TC3D_DIST || 'dist'), quiet: true }); let bad = 0;
 const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
 const seen = () => h.ev(() => ({ toast: [...document.querySelectorAll('.toast')].some((e) => /בדיקת הודעה/.test(e.textContent)), rank: !!document.querySelector('.banner.rank.on') }));
 await h.ev(() => {
