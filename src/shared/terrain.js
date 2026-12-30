@@ -557,6 +557,46 @@ export function heightAt(x, z) {
   _hx[k] = x; _hz[k] = z;
   return _hv[k];
 }
+// ---------- הגובה לפיזיקה, בזמן משחק ----------
+// הגלגלים, הולכי הרגל והחיות שואלים כל הזמן על אותם רחובות, בכל פעם בנקודה חדשה (המטמון המדויק לא עוזר). בלוק של 8×8 מ' ששאלו עליו
+// שוב ושוב נדגם פעם אחת כל 2 מ', ובין הדגימות — עקום חלק (Catmull-Rom). כל בלוק נבדק מול החישוב המלא באמצע כל משבצת: סטייה מעל
+// חצי מ"מ (מדרגה, קפל) — הבלוק נשאר בחישוב המלא. בונים בלוק אחד לכל היותר בכל fastTick (צעד), כדי שלא יהיה צעד ארוך.
+const BS = 8, BG = 2, BM = 7, BN = Math.ceil((NC * CELL) / BS), BMAX = 6000, FAST_ERR = 0.0005, HOT = 12;
+let _bs = null, _bh = null, _bd = null, bUsed = 0, bLeft = 0; // _bs: מספר הבלוק + 1, 0 — אין, ‎-1 — רק חישוב מלא
+export function fastTick() { bLeft = 1; }
+function buildBlock(i) {
+  const X = ORIGIN + (i % BN) * BS - BG, Z = ORIGIN + Math.floor(i / BN) * BS - BG, o = bUsed * BM * BM;
+  if (X + BM * BG > 3323 && X < 3362 && Z + BM * BG > 808 && Z < 854) return -1; // החצר המדורגת של הבית
+  for (let b = 0; b < BM; b++) for (let a = 0; a < BM; a++) _bd[o + b * BM + a] = heightAt(X + a * BG, Z + b * BG);
+  bUsed++;
+  for (let b = 1; b < BM - 2; b++) for (let a = 1; a < BM - 2; a++) {
+    const x = X + (a + 0.5) * BG, z = Z + (b + 0.5) * BG;
+    if (!(Math.abs(blockAt(bUsed - 1, x, z, X, Z) - heightAt(x, z)) < FAST_ERR)) { bUsed--; return -1; }
+  }
+  return bUsed;
+}
+function blockAt(n, x, z, X, Z) {
+  const u = (x - X) / BG, v = (z - Z) / BG; let a = Math.floor(u), b = Math.floor(v);
+  const s = u - a, t = v - b, o = n * BM * BM + (b - 1) * BM + a - 1, D = _bd;
+  const s2 = s * s, s3 = s2 * s, t2 = t * t, t3 = t2 * t;
+  const p0 = (-s3 + 2 * s2 - s) / 2, p1 = (3 * s3 - 5 * s2 + 2) / 2, p2 = (-3 * s3 + 4 * s2 + s) / 2, p3 = (s3 - s2) / 2;
+  const r0 = p0 * D[o] + p1 * D[o + 1] + p2 * D[o + 2] + p3 * D[o + 3], r1 = p0 * D[o + 7] + p1 * D[o + 8] + p2 * D[o + 9] + p3 * D[o + 10];
+  const r2 = p0 * D[o + 14] + p1 * D[o + 15] + p2 * D[o + 16] + p3 * D[o + 17], r3 = p0 * D[o + 21] + p1 * D[o + 22] + p2 * D[o + 23] + p3 * D[o + 24];
+  return ((-t3 + 2 * t2 - t) * r0 + (3 * t3 - 5 * t2 + 2) * r1 + (-3 * t3 + 4 * t2 + t) * r2 + (t3 - t2) * r3) / 2;
+}
+export function heightFast(x, z) {
+  const a = Math.floor((x - ORIGIN) / BS), b = Math.floor((z - ORIGIN) / BS);
+  if (!(a >= 0 && b >= 0 && a < BN && b < BN)) return heightAt(x, z);
+  if (_bs === null) { _bs = new Int16Array(BN * BN); _bh = new Uint8Array(BN * BN); _bd = new Float64Array((BMAX + 1) * BM * BM); }
+  const i = b * BN + a, n = _bs[i];
+  if (n > 0) return blockAt(n - 1, x, z, ORIGIN + a * BS - BG, ORIGIN + b * BS - BG);
+  if (n === 0) {
+    if (_bh[i] < HOT) _bh[i]++;
+    else if (bLeft > 0) { bLeft--; if (bUsed >= BMAX) { bUsed = 0; _bs.fill(0); _bh.fill(0); } _bs[i] = buildBlock(i); }
+  }
+  return heightAt(x, z);
+}
+export const fastStats = () => ({ used: bUsed, exact: _bs ? _bs.reduce((q, v) => q + (v < 0 ? 1 : 0), 0) : 0 });
 // הגובה בלי אי הדקל — לאריחי השטח בלבד (world/terrain_gen.js): הקרקע של האי מצוירת ברשת מדויקת משלה (city/island/ground.js),
 // והאריחים (עד 50 מ' לתא במרחק) ממשיכים לצייר מתחתיה את קרקעית הים. בלי מטמון (נקרא בבניית אריחים, כל נקודה פעם אחת)
 const _gv = HC; // תא נפרד בסוף טבלת הערכים

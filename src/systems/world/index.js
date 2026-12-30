@@ -10,7 +10,7 @@ import { applySite } from '../city/synagogue/layout.js';
 import { applyDealer } from '../../shared/dealer.js';
 import { applyShuls } from '../../shared/shuls.js'; // בתי הכנסת בשכונות והישיבה (r8-shuls)
 import * as THREE from 'three';
-import { heightAt, isWater, inSea, WORLD_SIZE } from '../../shared/terrain.js';
+import { heightAt, heightFast, fastTick, isWater, inSea, WORLD_SIZE } from '../../shared/terrain.js';
 import { DEFAULT_POIS, DEFAULT_SPAWN } from './pois.js';
 import { buildMasksSteps } from './masks.js';
 import { loadMasks, MASKS_FILE } from './baked.js';
@@ -159,10 +159,11 @@ export default function create() {
   const HC = 4096, HM = HC - 1;
   const hcX = new Float64Array(HC).fill(NaN), hcZ = new Float64Array(HC), hcH = new Float64Array(HC), hcW = new Int8Array(HC);
   const hslot = (x, z) => (Math.imul(Math.floor(x * 8), 73856093) ^ Math.imul(Math.floor(z * 8), 19349663)) & HM;
+  let running = false; // מהצעד הראשון: מה שנבנה בטעינה מקבל את החישוב המלא
   function hAt(x, z) {
     const i = hslot(x, z);
     if (hcX[i] === x && hcZ[i] === z) return hcH[i];
-    const h = heightAt(x, z);
+    const h = running ? heightFast(x, z) : heightAt(x, z);
     hcX[i] = x; hcZ[i] = z; hcH[i] = h; hcW[i] = -1;
     return h;
   }
@@ -231,7 +232,7 @@ export default function create() {
     },
     // כמו heightAt, כולל גשרים (דרך city.heightOnRoad) ורציפים
     raycastGround(x, z) {
-      let h = heightAt(x, z);
+      let h = hAt(x, z);
       const dk = api.deckAt(x, z);
       if (dk != null && dk > h) h = dk;
       if (inRaycast) return h;
@@ -365,6 +366,7 @@ export default function create() {
       ctx.emit('world:loaded', { hasData: !!world, pois: pois.length });
     },
     update() {
+      running = true; fastTick();
       // ה-POI של הבית — עד שנמצא (כל 30 צעדים; עלות זניחה)
       if (!homePoi && (homeTry++ % 30) === 0) syncHomePoi();
     },
