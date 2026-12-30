@@ -54,17 +54,50 @@ export const HERDS = {
   ibex: [{ u: -118, v: 158, r: 5 }, { u: -110, v: 164, r: 6 }, { u: -106, v: 154, r: 6 }, { u: -114, v: 172, r: 6 }, { u: -112, v: 148, r: 6, rest: true }],
   pavo: [{ u: 40, v: 46, r: 5 }, { u: 58, v: 60, r: 6 }, { u: 68, v: 48, r: 5 }],
 };
+// עדרים נוספים ליד הדרך (הבעלים והמתאם ביקשו פארק מלא): [מין, u, v, כמה, רדיוס]. מכל מקום במסלול רואים לפחות שתי קבוצות
+const PACKS = [['zebra', -14, 115, 5, 6], ['gazelle', 19, 119, 6, 6], ['zebra', 37, 188, 6, 7], ['giraffe', 38, 208, 3, 5], ['rhino', 25, 296, 2, 4], ['camel', -34, 297, 4, 6], ['giraffe', -66, 335, 3, 5], ['lion', -160, 285, 3, 4], ['lion', -115, 274, 2, 4], ['elephant', -57, 233, 3, 7], ['ostrich', -90, 197, 4, 6], ['monkey', -60, 206, 4, 4], ['ibex', -96, 150, 5, 5], ['giraffe', -63, 141, 2, 4], ['gazelle', -40, 122, 6, 6], ['ostrich', 57, 262, 3, 4], ['lion', -130, 350, 2, 4], ['lion', -187, 316, 2, 3], ['lion', -140, 251, 2, 3], ['zebra', -74, 305, 5, 6], ['gazelle', -89, 232, 4, 4], ['gazelle', -96, 172, 3, 4]];
 export const NAMES = { giraffe: "ג'ירפות", zebra: 'זברות', ostrich: 'יענים', gazelle: 'צבאים', elephant: 'פילים', hippo: 'היפופוטמים', rhino: 'קרנפים', camel: 'גמלים', lion: 'אריות', monkey: 'קופים', ibex: 'יעלים', pavo: 'טווסים' };
 // עצי שיטה (צמרת שטוחה): [u, v, גודל]
 export const ACACIA = [[88, 116, 1.1], [60, 140, 0.9], [90, 160, 1.15], [62, 170, 0.85], [88, 208, 1], [60, 214, 0.9], [90, 250, 1.1], [58, 258, 0.85], [32, 138, 0.95], [-12, 156, 1.05], [28, 178, 0.9], [6, 192, 1.15], [-26, 218, 1], [24, 252, 1.05], [-38, 272, 0.95], [0, 280, 0.8], [-58, 292, 0.9], [-30, 130, 0.95], [-56, 148, 1], [-60, 172, 0.8], [-54, 214, 1.05], [92, 330, 1], [88, 282, 0.95], [40, 300, 0.75], [60, 344, 1], [54, 374, 1.1], [2, 356, 0.9], [22, 380, 1], [-70, 340, 0.9], [-76, 372, 1.05], [-112, 312, 1.05], [-152, 296, 0.95], [-140, 284, 0.9], [-188, 300, 1], [-186, 252, 0.9], [-120, 246, 0.8], [-150, 350, 1], [-104, 346, 0.85], [-100, 180, 0.9], [-160, 186, 1.05], [-176, 146, 1], [-150, 118, 1.1], [-108, 110, 0.95], [-186, 104, 1], [-66, 98, 0.9], [-120, 212, 1], [-168, 222, 0.95]];
 // סלעים: [u, v, רדיוס, גובה, זרע]
 export const ROCKS = [[-138, 306, 4.2, 2.6, 1], [-133.5, 304, 2.6, 1.7, 2], [-142, 309, 3, 1.5, 3], [-128, 286, 1.8, 1, 4], [-108, 296, 2.6, 1.6, 5], [-186, 276, 3.2, 2.2, 6], [-184, 330, 2.6, 1.8, 7], [-148, 252, 2.4, 1.4, 8], [92, 306, 2.4, 1.6, 9], [84, 322, 1.6, 1, 10], [40, 318, 1.4, 0.9, 11], [36, 286, 1.2, 0.7, 12], [-22, 266, 1.5, 0.9, 13], [4, 268, 1.1, 0.6, 14], [26, 366, 2, 1.2, 15], [-24, 384, 2.4, 1.4, 16], [-60, 376, 2, 1.1, 17], [90, 222, 1.8, 1.2, 18], [58, 180, 1.1, 0.7, 19], [-24, 176, 1.3, 0.8, 20], [-168, 128, 2.6, 1.7, 21], [-90, 100, 2, 1.2, 22]];
 
+// בריכות שתייה קטנות, ליד העדרים
+export const PONDS = [{ u: -43, v: 138, a: 7, b: 5 }, { u: -99, v: 212, a: 8, b: 6 }];
+export const WATERS = [POOL, HOLE, ...PONDS];
+// גבעות נמוכות: [u, v, רדיוס, גובה]
+export const MOUNDS = [[8, 214, 13, 1.7], [-20, 197, 12, 1.5], [-32, 250, 11, 1.4], [78, 264, 9, 1.2], [-40, 361, 14, 1.8], [-144, 198, 14, 1.8], [-148, 144, 13, 1.7], [6, 168, 9, 1.2]];
+export const moundH = (u, v) => { let h = 0; for (const [a, b, r, k] of MOUNDS) { const d = ((u - a) ** 2 + (v - b) ** 2) / (r * r); if (d < 1) h = Math.max(h, k * (1 - d) * (1 - d)); } return h; };
+{ // חברי העדרים: ספירלה סביב המרכז, לא על המסלול, לא במים ולא בסלע. r — כמה רחוק מותר לשוטט בלי להגיע לקורות
+  const bad = (u, v) => loopAt(u, v).d < 7.6 || WATERS.some((P) => ((u - P.u) / (P.a * 1.25)) ** 2 + ((v - P.v) / (P.b * 1.25)) ** 2 < 1) || ACACIA.some((t) => Math.hypot(t[0] - u, t[1] - v) < 1.9) || ROCKS.some((t) => Math.hypot(t[0] - u, t[1] - v) < t[2] + 1.4) || Math.hypot(u - APES.u, v - APES.v) < 8.5 || hillH(u, v) > 0 && Math.hypot(u - HILL.u, v - HILL.v) < HILL.r * 0.7;
+  for (const [kind, cu, cv, n, R] of PACKS) for (let i = 0, k = 0; i < n * 6 && k < n; i++) { const a = i * 2.39996 + cu, q = R * Math.sqrt((i + 0.4) / (n * 1.3)), u = cu + Math.cos(a) * q, v = cv + Math.sin(a) * q; if (bad(u, v)) continue; const kid = n > 3 && k === n - 1; HERDS[kind].push({ u, v, r: Math.max(1.5, Math.min(5, loopAt(u, v).d - 6)), k: kid ? 0.72 : 1 - (k % 3) * 0.05, yaw: cu + i * 1.1, pack: true, rest: k % 4 === 2 && ['gazelle', 'camel', 'lion', 'ibex', 'monkey'].includes(kind), mane: kind === 'lion' && k === 0 }); k++; }
+  for (const [u, v] of [[60, 297], [73, 303], [55, 311]]) HERDS.hippo.push({ u, v, r: 6, wet: true, pack: true, k: 0.95 });
+}
+{ // עצי צל ליד הדרך, כל כ-45 מ', פעם מימין ופעם משמאל
+  const homes = Object.values(HERDS).flat(), n = LOOP.length; for (let i = 3, k = 0; i < n; i += 11, k++) for (const [s, d] of [[k % 2 ? 1 : -1, 9.6], [k % 2 ? -1 : 1, 10.4], [k % 2 ? 1 : -1, 13.5]]) {
+    const a = LOOP[(i + n - 1) % n], b = LOOP[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = LOOP[i][0] - ((b[1] - a[1]) / l) * d * s, v = LOOP[i][1] + ((b[0] - a[0]) / l) * d * s;
+    if (loopAt(u, v).d < 9 || v < 104 || u > 90 || homes.some((q) => Math.hypot(q.u - u, q.v - v) < 3.4) || ACACIA.some((q) => Math.hypot(q[0] - u, q[1] - v) < 15) || ROCKS.some((q) => Math.hypot(q[0] - u, q[1] - v) < q[2] + 3) || WATERS.some((P) => ((u - P.u) / (P.a * 1.5)) ** 2 + ((v - P.v) / (P.b * 1.5)) ** 2 < 1) || Math.hypot(u - APES.u, v - APES.v) < 14 || Math.hypot(u - HILL.u, v - HILL.v) < HILL.r * 1.35 || LION_GATES.some((g) => u > Math.min(...g.u) - 9 && u < Math.max(...g.u) + 9 && Math.abs(v - g.v[0]) < 15) || Math.abs(u - LIONS.u1) < 5 || Math.abs(v - LIONS.v1) < 5) continue;
+    ACACIA.push([+u.toFixed(1), +v.toFixed(1), 0.8 + 0.12 * (k % 3)]); break; }
+}
+/** מרכז העדר הראשי של כל מין — לתחנות המדריך ולמפה */
+export function herdAt(kind) { const L = HERDS[kind].filter((q) => !q.pack); return [L.reduce((a, q) => a + q.u, 0) / L.length, L.reduce((a, q) => a + q.v, 0) / L.length]; }
+// מה שבין העדרים: שיחים, גזעים, תלי טרמיטים וסלעים לאורך הדרך: [סוג, u, v, גודל, זרע]
+export const SCATTER = (() => {
+  const o = [], rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }, homes = Object.values(HERDS).flat(), n = LOOP.length;
+  for (let i = 0; i < 230 && o.length < 120; i++) {
+    const j = Math.floor(rnd(i) * n), s = rnd(i + 500) > 0.5 ? 1 : -1, d = 7 + rnd(i + 900) ** 1.5 * 34, a = LOOP[(j + n - 1) % n], b = LOOP[(j + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = LOOP[j][0] - ((b[1] - a[1]) / l) * d * s, v = LOOP[j][1] + ((b[0] - a[0]) / l) * d * s, t = rnd(i + 1300), kind = t < 0.62 ? 'bush' : t < 0.76 ? 'log' : t < 0.87 ? 'nest' : 'rock';
+    if (loopAt(u, v).d < 6.6 || u > BOUNDS.u1 - 3 || u < BOUNDS.u0 + 3 || v > BOUNDS.v1 - 3 || v < 82 || (Math.abs(u) < 11 && v < 100) || (u > 68 && v < 114) || hillH(u, v) > 0) continue;
+    if (homes.some((q) => Math.hypot(q.u - u, q.v - v) < 3) || WATERS.some((P) => ((u - P.u) / (P.a * 1.35)) ** 2 + ((v - P.v) / (P.b * 1.35)) ** 2 < 1) || ACACIA.some((q) => Math.hypot(q[0] - u, q[1] - v) < 2.4) || ROCKS.some((q) => Math.hypot(q[0] - u, q[1] - v) < q[2] + 1.6) || Math.hypot(u - APES.u, v - APES.v) < 11 || o.some((q) => Math.hypot(q[1] - u, q[2] - v) < 3.4)) continue;
+    if (LION_GATES.some((g) => u > Math.min(...g.u) - 8 && u < Math.max(...g.u) + 8 && Math.abs(v - g.v[0]) < 14) || Math.abs(u - LIONS.u1) < 2.5 || Math.abs(v - LIONS.v0) < 2.5 && u < LIONS.u1 + 2 || Math.abs(v - LIONS.v1) < 2.5 && u < LIONS.u1 + 2) continue;
+    o.push([kind, u, v, 0.75 + 0.6 * rnd(i + 1700), i]);
+  } return o;
+})();
+
 export function safariPoi() { return { id: SAFARI.id, kind: 'place', name: SAFARI.name, x: SAFARI.x - 1.5, z: SAFARI.z + 5, heading: Math.PI, radius: 30, building: null }; }
 const quad = (u0, v0, u1, v1) => [safW(u0, v0), safW(u1, v0), safW(u1, v1), safW(u0, v1)];
-export const safariKeepOut = () => [quad(BOUNDS.u0 - 2, BOUNDS.v0 - 2, BOUNDS.u1 + 2, BOUNDS.v1 + 2), quad(-8, -1, 8, 13)];
-// גוון הקרקע (מסכת היובש של השטח): סוואנה זהובה בכל הפארק — בלי ציור נוסף
-export const safariDry = () => [{ poly: quad(BOUNDS.u0 - 6, 74, BOUNDS.u1 + 3, BOUNDS.v1 + 6), dry: 0.74 }, { poly: quad(BOUNDS.u0 + 130, 14, BOUNDS.u1, 76), dry: 0.12 }];
+export const safariKeepOut = () => [quad(BOUNDS.u0 - 2, BOUNDS.v0 - 2, BOUNDS.u1 + 2, BOUNDS.v1 + 2), quad(-24, -7, 24, 13)];
+// גוון הקרקע (מסכת היובש של השטח): סוואנה זהובה בכל הפארק — בלי ציור נוסף. 1 = סוואנה: מעברים רכים בין עשב, אדמה וחול (ground_material.js)
+export const safariDry = () => [{ poly: quad(BOUNDS.u0 - 6, 74, BOUNDS.u1 + 3, BOUNDS.v1 + 6), dry: 1 }, { poly: quad(BOUNDS.u0 + 130, 14, BOUNDS.u1, 76), dry: 0.12 }];
 
 // הר היעלים: מדרגות סלע. גובה מעל הקרקע — אותה נוסחה לציור, לחיות ולהולך הרגל
 export function hillH(u, v) {

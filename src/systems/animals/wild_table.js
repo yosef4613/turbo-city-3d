@@ -7,7 +7,7 @@ export const WILD = {
   giraffe: { name: "ג'ירפה", make: giraffe, len: 3, step: 0.55, looks: [['#dcc394', 3, '#734a30', 0.5], ['#e3cda2', 3, '#8a5a38', 0.5]] },
   zebra: { name: 'זברה', make: zebra, len: 2.2, step: 0.3, looks: [['#ece6da', 2, '#1c1816', 0.5]] },
   rhino: { name: 'קרנף', make: rhino, len: 3.6, step: 0.35, looks: [['#847d74', 4, '#a39277', 0.5]] },
-  hippo: { name: 'היפופוטם', make: hippo, len: 3.4, step: 0.3, looks: [['#6e5c58', 4, '#b98479', 0.5]] },
+  hippo: { name: 'היפופוטם', make: hippo, len: 3.4, step: 0.3, looks: [['#6a6260', 4, '#94786f', 0.42]] },
   monkey: { name: 'קוף', make: monkey, len: 0.8, step: 0.12, looks: [['#8a6f4e', 0, '#cbb796', 0.5], ['#7a6248', 0, '#bfa884', 0.5]] },
   camel: { name: 'גמל', make: camel, len: 3, step: 0.45, looks: [['#b78f5c', 0, '#d8bd90', 0.5], ['#a57a48', 0, '#cdae7e', 0.5]] },
   ostrich: { name: 'יען', make: ostrich, len: 1.7, step: 0.4, looks: [['#ffffff', 0, '#ffffff', 0]] },

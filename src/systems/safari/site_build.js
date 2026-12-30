@@ -1,7 +1,9 @@
 // ספארי טורבו — המבנים: קרקע ודרכים, השער, הקופה, כפר המבקרים, הקיוסק, המרפאה (גם מבפנים), שביל התצפית והמגדל, הגדרות, אזור האריות,
 // הסלעים, הבריכות והעצים. במסגרת המקומית (u מזרחה, v דרומה), בחומרים של העיר — ערכת הבנייה של החווה (farm/site_kit.js).
 import { Geo, K, P0, C, LAMP, GLOW, SHINGLE, RIB, NIGHT, col, mixCol, hash1, roomLight } from '../farm/site_kit.js';
-import { ACACIA, APES, BOOTH, BOUNDS, CLINIC, DECK, ENTRY, GATE, HERDS, HILL, HOLE, JEEPS, KIOSK, LION_GATES, LIONS, LOOP, NAMES, PARK, POOL, ROAD_W, ROCKS, YARD, hillH, loopAt } from '../../shared/safari.js';
+import { farShape } from '../animals/kit.js';
+import { WILD } from '../animals/wild_table.js';
+import { ACACIA, APES, BOOTH, BOUNDS, CLINIC, DECK, ENTRY, GATE, HERDS, HILL, JEEPS, KIOSK, LION_GATES, LIONS, LOOP, MOUNDS, NAMES, PARK, ROAD_W, ROCKS, SCATTER, WATERS, YARD, herdAt, hillH, loopAt, moundH } from '../../shared/safari.js';
 
 const DIRT = [K.DIRT, 0, 3, 0], ROCKP = [K.ROCK, 0, 3, 0], STRAW = SHINGLE(2), TAU = Math.PI * 2, BARK = '#6b5236', LOG = '#8a6a45', DECKC = '#a07c52';
 const nz = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, h = (p, q) => hash1(p * 7349 + q * 911), s = (t) => t * t * (3 - 2 * t); return (h(i, j) * (1 - s(a)) + h(i + 1, j) * s(a)) * (1 - s(b)) + (h(i, j + 1) * (1 - s(a)) + h(i + 1, j + 1) * s(a)) * s(b); };
@@ -27,10 +29,17 @@ export function* buildGround(k) {
   field(PARK.u0, PARK.v0, PARK.u1 + 4, PARK.v1, 3, grav, grav2, 0.052, 0.8); yield;
   field(YARD.u0, YARD.v0, YARD.u1, YARD.v1, 2.6, pave, pave2, 0.058, 0.5); yield;
   // מדשאות מעוגלות בכפר
-  for (const [u, v, a, b] of LAWNS) { const m = 26, gA = col('#7f9a4c'), gB = col('#6a8740'), q = (i, r) => { const t = (i / m) * TAU, w = r * (1 + 0.07 * Math.sin(t * 3 + u)), x = u + Math.cos(t) * a * w, z = v + Math.sin(t) * b * w, n = nz(x * 0.5, z * 0.5); return [[x, k.HL(x, z) + 0.085, z], mixCol(gA, gB, n)]; }; for (let i = 0; i < m; i++) for (const [r0, r1] of [[0, 0.5], [0.5, 1]]) { const A = q(i, r0), B = q(i + 1, r0), D = q(i + 1, r1), E = q(i, r1); if (r0) { V(A); V(B); V(D); } V(A); V(D); V(E); } } yield;
+  for (const [u, v, a, b] of LAWNS) { const m = 26, gA = col('#7f9a4c'), gB = col('#6a8740'), q = (i, r) => { const t = (i / m) * TAU, w = r * (1 + 0.07 * Math.sin(t * 3 + u)), x = u + Math.cos(t) * a * w, z = v + Math.sin(t) * b * w, n = nz(x * 0.5, z * 0.5); return [[x, k.HL(x, z) + (r > 1 ? 0.075 : 0.085), z], r > 1 ? mixCol(pave, pave2, n) : r > 0.9 ? mixCol(mixCol(gA, gB, n), pave, 0.25 + 0.3 * n) : mixCol(gA, gB, n)]; }; for (let i = 0; i < m; i++) for (const [r0, r1] of [[0, 0.5], [0.5, 0.8], [0.8, 0.97], [0.97, 1.2]]) { const A = q(i, r0), B = q(i + 1, r0), D = q(i + 1, r1), E = q(i, r1); if (r0) { V(A); V(B); V(D); } V(A); V(D); V(E); } } yield;
   field(DECK.pad.u0 - 1, 72, DECK.u + 6, 98, 3, grass, dirt, 0.03, 0.8);
+  // גבעות נמוכות: הצבע של השטח בשוליים, אדמה וירוק למעלה
+  for (const [cu, cv, r, h] of MOUNDS) {
+    const m = 28, R = [0, 0.16, 0.32, 0.48, 0.64, 0.8, 0.98], top = col('#9d9a55'), at = (i, q) => { const a = (i / m) * TAU, u = cu + Math.cos(a) * r * q, v = cv + Math.sin(a) * r * q, e = 0.3, y = (x, z) => k.HL(x, z) + moundH(x, z), nx = y(u - e, v) - y(u + e, v), nz_ = y(u, v - e) - y(u, v + e), l = Math.hypot(nx, 2 * e, nz_), c = mixCol(mixCol(top, mid, nz(u * 0.35, v * 0.35)), grass, Math.min(1, q * 1.15)); return [u, k.HL(u, v) + moundH(u, v) + (q > 0.9 ? -0.06 : 0.03), v, nx / l, (2 * e) / l, nz_ / l, c[0], c[1], c[2], u, v, ...DIRT]; };
+    for (let j = 0; j + 1 < R.length; j++) for (let i = 0; i < m; i++) { const a = at(i, R[j]), b = at(i + 1, R[j]), c = at(i + 1, R[j + 1]), d = at(i, R[j + 1]); if (j) { g.v(...a); g.v(...b); g.v(...c); } g.v(...a); g.v(...c); g.v(...d); }
+    const oct = (q) => Array.from({ length: 8 }, (_, i) => [cu + Math.cos((i / 8) * TAU) * r * q, cv + Math.sin((i / 8) * TAU) * r * q]); for (let y = 0.25; y < h - 0.05; y += 0.25) k.walk.push(['floor', oct(Math.sqrt(1 - Math.sqrt(y / h))), k.HL(cu, cv) + y]); // להולך הרגל: מדרגות נמוכות
+    yield;
+  }
   // מסגרת אבנים סביב הבריכות: מדרון עפר מהשפה החוצה
-  for (const P of [POOL, HOLE]) {
+  for (const P of WATERS) {
     const m = 40, yw = waterY(k, P), R = [[0.96, -0.35, rut], [1.03, 0.1, col('#8f7450')], [1.12, 0.16, mid], [1.34, 0.02, grass]], w = (i) => 1 + 0.05 * Math.sin((i / m) * TAU * 3 + P.u) + 0.04 * Math.sin((i / m) * TAU * 7);
     const deep = col('#2f7a80'), sh = col('#5aa79f'), wq = (i, r, c) => { const a = (i / m) * TAU; return [[P.u + Math.cos(a) * P.a * r * w(i), yw - 0.05, P.v + Math.sin(a) * P.b * r * w(i)], c]; }, O = [[P.u, yw - 0.05, P.v], deep]; for (let i = 0; i < m; i++) { const a = wq(i, 0.8, deep), b = wq(i + 1, 0.8, deep), c = wq(i + 1, 0.99, sh), d = wq(i, 0.99, sh); V(O); V(b); V(a); V(a); V(b); V(c); V(a); V(c); V(d); } // מרחוק: פני המים ברשת הקרקע, בלי קריאה
     const q = (i, r) => { const a = (i / m) * TAU, u = P.u + Math.cos(a) * P.a * r[0] * w(i), v = P.v + Math.sin(a) * P.b * r[0] * w(i), y = r[0] > 1.3 ? k.HL(u, v) + 0.02 : r[0] > 1.1 ? Math.max(yw + r[1], k.HL(u, v) + 0.05) : yw + r[1]; return [[u, y, v], r[2]]; };
@@ -42,7 +51,7 @@ export function* buildGround(k) {
 export function waterY(k, P) { let y = -1e9; for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; y = Math.max(y, k.HL(P.u + Math.cos(a) * P.a, P.v + Math.sin(a) * P.b)); } return y + 0.1; }
 /** רשת המים בפורמט של אגם הפארק (parks/water.js): aCol.r — קרבה לשפה */
 export function poolGeo(k, W) {
-  const P = [], CO = [], m = 40; for (const Q of [POOL, HOLE]) { const y = waterY(k, Q), w = (i) => 1 + 0.05 * Math.sin((i / m) * TAU * 3 + Q.u) + 0.04 * Math.sin((i / m) * TAU * 7), L = [[0, 0], [0.7, 0.08], [0.93, 0.45], [1.01, 1]], q = (i, r) => { const a = (i / m) * TAU, [x, z] = W(Q.u + Math.cos(a) * Q.a * r * w(i), Q.v + Math.sin(a) * Q.b * r * w(i)); return [x, y, z]; };
+  const P = [], CO = [], m = 40; for (const Q of WATERS) { const y = waterY(k, Q), w = (i) => 1 + 0.05 * Math.sin((i / m) * TAU * 3 + Q.u) + 0.04 * Math.sin((i / m) * TAU * 7), L = [[0, 0], [0.7, 0.08], [0.93, 0.45], [1.01, 1]], q = (i, r) => { const a = (i / m) * TAU, [x, z] = W(Q.u + Math.cos(a) * Q.a * r * w(i), Q.v + Math.sin(a) * Q.b * r * w(i)); return [x, y, z]; };
     for (let i = 0; i < m; i++) for (let j = 0; j + 1 < L.length; j++) { const a = q(i, L[j][0]), b = q(i + 1, L[j][0]), c = q(i + 1, L[j + 1][0]), d = q(i, L[j + 1][0]), s = [L[j][1], L[j + 1][1]]; const T = j ? [[a, s[0]], [b, s[0]], [c, s[1]], [a, s[0]], [c, s[1]], [d, s[1]]] : [[a, s[0]], [c, s[1]], [d, s[1]]]; for (const [p, e] of T) { P.push(...p); CO.push(e, 0, 0); } } }
   return { P, CO };
 }
@@ -61,7 +70,7 @@ export function fence(k, id, a, b, style, { solid = true } = {}) {
 export function* buildFences(k) {
   const B = BOUNDS, E = ENTRY.w / 2, N0 = B.v0 + 2;
   k.use('detail');
-  fence(k, 'n1', [B.u0 + 130, N0], [-GATE.w / 2 - 1.6, N0], 'rail'); fence(k, 'n2', [GATE.w / 2 + 1.6, N0], [B.u1, N0], 'rail'); fence(k, 'w0', [B.u0 + 130, N0], [B.u0 + 130, ENTRY.v], 'rail');
+  fence(k, 'n1', [B.u0 + 130, N0], [-22.6, N0], 'rail'); fence(k, 'n2', [22.6, N0], [B.u1, N0], 'rail'); fence(k, 'w0', [B.u0 + 130, N0], [B.u0 + 130, ENTRY.v], 'rail');
   fence(k, 'e', [B.u1, N0], [B.u1, B.v1], 'rail'); yield; fence(k, 's', [B.u1, B.v1], [B.u0, B.v1], 'rail'); yield; fence(k, 'w', [B.u0, B.v1], [B.u0, ENTRY.v], 'rail');
   fence(k, 'i1', [B.u0, ENTRY.v], [-E, ENTRY.v], 'rail'); fence(k, 'i2', [E, ENTRY.v], [B.u1, ENTRY.v], 'rail'); yield;
   // קורות לצד המסלול: מהצומת ועד הסוף, בלי מפתח הכניסה ובלי השערים של האריות
@@ -124,26 +133,59 @@ export function acacia(k, cards, u, v, s, seed) {
   k.solid('tree' + seed, u - 0.3 * s, v - 0.3 * s, u + 0.3 * s, v + 0.3 * s, 3.4);
 }
 export function* buildTrees(k, cards) { for (const [i, t] of ACACIA.entries()) { acacia(k, cards, t[0], t[1], t[2], i + 5); if (i % 6 === 5) yield; } }
+/** גזע עגול בין שתי נקודות [u, y, v], עם קצוות חתוכים */
+function trunk(k, a, b, r0, r1, c, seed) {
+  const n = 8, d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d), t = d.map((x) => x / l), h = Math.hypot(t[0], t[2]) || 1, X = [-t[2] / h, 0, t[0] / h], Y = [X[1] * t[2] - X[2] * t[1], X[2] * t[0] - X[0] * t[2], X[0] * t[1] - X[1] * t[0]], cc = col(c), g = k.g;
+  const at = (P, r, i) => { const w = (i / n) * TAU, x = Math.cos(w) * r, y = Math.sin(w) * r; return [P[0] + X[0] * x + Y[0] * y, P[1] + X[1] * x + Y[1] * y, P[2] + X[2] * x + Y[2] * y]; };
+  for (let i = 0; i < n; i++) { const q = 0.82 + 0.3 * hash1(seed * 5 + i), e = [cc[0] * q, cc[1] * q, cc[2] * q], A = at(a, r0, i), B = at(a, r0, i + 1), C2 = at(b, r1, i + 1), D = at(b, r1, i); g.triAuto(A, C2, B, e, P0); g.triAuto(A, D, C2, e, P0); g.triAuto(a, A, B, col('#c9a878'), P0); g.triAuto(b, C2, D, col('#c9a878'), P0); }
+}
+/** שיחים, גזעים שנפלו, תלי טרמיטים וסלעים בין העדרים */
+export function* buildScatter(k, cards) {
+  for (const [q, [kind, u, v, z, seed]] of SCATTER.entries()) {
+    const y = k.HL(u, v) + moundH(u, v), a0 = hash1(seed * 3) * TAU; k.use('detail');
+    if (kind === 'bush') { const n = 7; k.ball(u, v, y + 0.42 * z, 0.62 * z, '#55602c', 6, 0.85); for (let i = 0; i < n; i++) { const b = a0 + i * 2.39996, r = 0.78 * z * Math.sqrt((i + 0.3) / n), sz = (0.72 + 0.3 * hash1(seed + i)) * z, t = b * 1.7; cards[i % 3].push({ c: [u + Math.cos(b) * r, y + (0.95 - 0.55 * (i / n) + 0.1 * hash1(i + seed)) * z, v + Math.sin(b) * r], e1: { x: Math.cos(t) * sz, y: 0.2 * sz, z: Math.sin(t) * sz }, e2: { x: -Math.sin(t) * sz * 0.7, y: (0.75 - 0.5 * hash1(i * 3 + seed)) * sz, z: Math.cos(t) * sz * 0.7 }, n: [Math.cos(b) * 0.5, 0.9, Math.sin(b) * 0.5] }); } }
+    else if (kind === 'log') { const L = 2.1 * z, c = Math.cos(a0), q = Math.sin(a0), r = 0.3 * z, at = (t, h, o = 0) => [u + c * L * t - q * o * z, y + h, v + q * L * t + c * o * z];
+      trunk(k, at(-1, r * 0.75), at(0.15, r * 0.9, 0.06), r, r * 0.88, '#94795a', seed); trunk(k, at(0.15, r * 0.9, 0.06), at(1, r * 0.8, -0.1), r * 0.88, r * 0.6, '#94795a', seed + 1); trunk(k, at(0.3, r), at(0.62, 1.05 * z, 0.75), r * 0.42, r * 0.2, '#8a7050', seed + 2); trunk(k, at(0.55, r * 1.1), at(0.9, 0.8 * z, -0.62), r * 0.34, r * 0.12, '#8a7050', seed + 3); }
+    else if (kind === 'nest') { const h = (1.5 + 0.9 * hash1(seed)) * z; k.loft([[u, y - 0.2, v, 0.85 * z, 0.8 * z], [u + 0.05, y + h * 0.3, v, 0.56 * z, 0.6 * z], [u - 0.06, y + h * 0.65, v + 0.05, 0.36 * z, 0.33 * z], [u, y + h, v, 0.07, 0.07]], 8, '#a8683f', { up: true, color: (i, j) => col('#a8683f', 0.82 + 0.3 * hash1(j * 3 + i + seed)) }); k.loft([[u + 0.6 * z, y - 0.2, v + 0.2, 0.42 * z, 0.42 * z], [u + 0.52 * z, y + h * 0.3, v + 0.16, 0.26 * z, 0.26 * z], [u + 0.5 * z, y + h * 0.52, v + 0.15, 0.05, 0.05]], 7, '#b0724a', { up: true }); k.solid('nest' + seed, u - 0.5 * z, v - 0.5 * z, u + 0.5 * z, v + 0.5 * z, h); }
+    else { k.use('walls'); rock(k, u, v, 1.05 * z, 0.75 * z, seed + 70); rock(k, u + 1.1 * z, v + 0.5, 0.6 * z, 0.4 * z, seed + 171, '#9c8465'); }
+    if (q % 14 === 13) yield;
+  }
+}
 /** כתמי עשב יבש לצד המסלול ובשטח, וקנים ליד המים */
 export function tufts(k) {
-  const dry = [], reed = [], add = (L, u, v, w, h, i) => { const y = k.HL(u, v); for (const a of [hash1(i) * 3, hash1(i) * 3 + 1.4]) L.push({ c: [u, y + h - 0.04, v], e1: { x: Math.cos(a) * w, y: 0, z: Math.sin(a) * w }, e2: { x: 0, y: h, z: 0 }, n: [Math.sin(a) * 0.25, 1, Math.cos(a) * 0.25] }); };
-  const n = LOOP.length; for (let i = 0; i < 420; i++) { const q = Math.floor(hash1(i * 3) * n), s = hash1(i * 5) > 0.5 ? 1 : -1, o = ROAD_W * 0.5 + 1.9 + hash1(i * 7) ** 2 * 26, a = LOOP[(q + n - 1) % n], b = LOOP[(q + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = LOOP[q][0] - ((b[1] - a[1]) / l) * o * s, v = LOOP[q][1] + ((b[0] - a[0]) / l) * o * s;
-    if (loopAt(u, v).d < 5.2 || u > BOUNDS.u1 - 1 || u < BOUNDS.u0 + 1 || v < 78 || (Math.abs(u) < 9 && v < 97) || hillH(u, v) > 0 || [POOL, HOLE].some((P) => ((u - P.u) / (P.a * 1.3)) ** 2 + ((v - P.v) / (P.b * 1.3)) ** 2 < 1) || (u > DECK.pad.u0 - 2 && v < 110)) continue; const z = 0.7 + 0.7 * hash1(i * 11); add(dry, u, v, 0.62 * z, 0.4 * z, i); }
-  for (const P of [POOL, HOLE]) for (let i = 0; i < 26; i++) { const a = i * 0.9 + hash1(i) * 0.4; if (hash1(i * 7) < 0.35) continue; add(reed, P.u + Math.cos(a) * P.a * 1.08, P.v + Math.sin(a) * P.b * 1.08, 0.7, 0.62 + 0.25 * hash1(i * 3), i + 900); }
+  const dry = [], reed = [], add = (L, u, v, w, h, i) => { const y = k.HL(u, v) + moundH(u, v); for (const a of [hash1(i) * 3, hash1(i) * 3 + 1.4]) L.push({ c: [u, y + h - 0.04, v], e1: { x: Math.cos(a) * w, y: 0, z: Math.sin(a) * w }, e2: { x: 0, y: h, z: 0 }, n: [Math.sin(a) * 0.25, 1, Math.cos(a) * 0.25] }); };
+  const n = LOOP.length; for (let i = 0; i < 700; i++) { const q = Math.floor(hash1(i * 3) * n), s = hash1(i * 5) > 0.5 ? 1 : -1, o = ROAD_W * 0.5 + 1.9 + hash1(i * 7) ** 2 * 26, a = LOOP[(q + n - 1) % n], b = LOOP[(q + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = LOOP[q][0] - ((b[1] - a[1]) / l) * o * s, v = LOOP[q][1] + ((b[0] - a[0]) / l) * o * s;
+    if (loopAt(u, v).d < 5.2 || u > BOUNDS.u1 - 1 || u < BOUNDS.u0 + 1 || v < 78 || (Math.abs(u) < 9 && v < 97) || hillH(u, v) > 0 || WATERS.some((P) => ((u - P.u) / (P.a * 1.3)) ** 2 + ((v - P.v) / (P.b * 1.3)) ** 2 < 1) || (u > DECK.pad.u0 - 2 && v < 110)) continue; const z = 0.7 + 0.7 * hash1(i * 11); add(dry, u, v, 0.62 * z, 0.4 * z, i); }
+  for (const P of WATERS) for (let i = 0; i < 26; i++) { const a = i * 0.9 + hash1(i) * 0.4; if (hash1(i * 7) < 0.35) continue; add(reed, P.u + Math.cos(a) * P.a * 1.08, P.v + Math.sin(a) * P.b * 1.08, 0.7, 0.62 + 0.25 * hash1(i * 3), i + 900); }
   return { dry, reed };
 }
 
 // ---------- השער הגדול ----------
+/** פסל אבן של חיה (מהדגם הרחוק שלה), על כן. yaw — לאן היא פונה; rest — תנוחה שנייה */
+function statue(k, kind, u, v, y, s, yaw, { rest = false, c = '#cfb183' } = {}) {
+  const g = farShape(WILD[kind].make), P = (rest ? g.attributes.aPosB : g.attributes.position).array, I = g.index.array, c1 = Math.cos(yaw) * s, w1 = Math.sin(yaw) * s, cc = col(c), at = (i) => [u + P[i * 3] * c1 + P[i * 3 + 2] * w1, y + P[i * 3 + 1] * s, v - P[i * 3] * w1 + P[i * 3 + 2] * c1];
+  const G = k.g; for (let i = 0; i < I.length; i += 3) { const a = at(I[i]), b = at(I[i + 1]), d = at(I[i + 2]), t = 0.9 + 0.16 * hash1(i); if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-3) continue; G.triAuto(a, b, d, [cc[0] * t, cc[1] * t, cc[2] * t], P0); } g.dispose();
+}
+const thatch = (k, u, v, y, r, h, seg = 14) => { k.loft([[u, y, v, r, r], [u, y + h * 0.36, v, r * 0.68, r * 0.68], [u, y + h, v, 0.06, 0.06]], seg, '#d9b364', { up: true, color: (i, j) => col('#d9b364', 0.8 + 0.34 * hash1(j * 7 + i)) }); k.loft([[u, y - 0.34, v, r * 1.04, r * 1.04], [u, y + 0.1, v, r * 0.97, r * 0.97]], seg, '#c49a4c', { up: true, color: (i, j) => col('#c49a4c', 0.8 + 0.3 * hash1(j * 5 + 3)) }); k.cyl(u, v, y - 0.36, r * 0.98, r * 1.0, 0.1, seg, '#7d6030'); };
 export function* buildGate(k, S) {
-  const G = GATE, a = G.w / 2 + 1.7, y0 = Math.max(k.HL(-a, G.v), k.HL(a, G.v)), top = y0 + 6.4; k.use('walls');
-  for (const s of [-1, 1]) { const u = s * a, y = k.HL(u, G.v); // שני צוקי אבן, ומגדל עץ קטן עם גג קש
-    for (const [du, dv, r, h, q] of [[0, 0, 1.75, 4.6, 1], [1.5, 0.7, 1.2, 2.6, 2], [-0.3, 1.4, 1.1, 1.9, 3], [1.1, -1.1, 1, 1.5, 4]]) rock(k, u + s * du, G.v + dv, r, h, q + (s > 0 ? 40 : 50), '#a8916f');
-    for (const [p, q] of [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]]) k.cyl(u + p, G.v + q, y + 3, 0.14, 0.12, top - y - 0.6, 7, BARK, P0, { smooth: true });
-    k.loft([[u, top + 1.7, G.v, 1.85, 1.85], [u, top + 2.35, G.v, 1.25, 1.25], [u, top + 3.4, G.v, 0.06, 0.06]], 12, '#d9b364', { up: true, color: (i, j) => col('#d9b364', 0.84 + 0.3 * hash1(j * 7 + i)) }); k.cyl(u, G.v, top + 1.62, 1.8, 1.85, 0.1, 12, '#8f7038'); k.box(u, G.v - 0.95, top + 0.9, 0.3, 0.26, 0.42, '#ffe2a6', LAMP);
-    k.solid('gate' + s, u - 1.9, G.v - 1.7, u + 1.9, G.v + 1.9, 6); } yield;
-  for (const [h, t] of [[0, 0.42], [2.1, 0.36]]) k.beam([-a, top + h - 0.1, G.v], [a, top + h - 0.1, G.v], t, BARK);
-  k.box(0, G.v, top + 0.2, 11.6, 0.22, 1.72, '#4a3116', P0, { bottom: true }); const c = S.cell(1024, 170, S.art.gate, 1024); for (const s of ['n', 's']) S.put(c, 0, G.v + (s === 'n' ? -0.13 : 0.13), top + 0.25, 11.3, 1.62, s, [0.14, 0.9]);
-  for (const e of [-4, -1.4, 1.4, 4]) for (const s of [-1, 1]) { k.beam([e, top + 2.1, G.v], [e, top + 2.25, G.v + s * 0.9], 0.05, C.dark); k.box(e, G.v + s * 0.95, top + 2.12, 0.42, 0.18, 0.12, '#fff0c4', LAMP, { bottom: true }); }
+  const G = GATE, a = G.w / 2 + 3.7, y0 = Math.max(k.HL(-a, G.v), k.HL(a, G.v)), top = y0 + 7.6; k.use('walls');
+  for (const s of [-1, 1]) { const u = s * a, y = k.HL(u, G.v); // שני צוקי אבן, ומעליהם מגדל עץ עם גג קש
+    for (const [du, dv, r, h, q] of [[0.2, 0, 2.7, 6, 1], [2.6, 0.6, 2.1, 3.7, 2], [0.4, 2.2, 1.7, 2.7, 3], [1.6, -1.9, 1.7, 2.3, 4], [4.1, -0.3, 1.4, 2, 5]]) rock(k, u + s * du, G.v + dv, r, h, q + (s > 0 ? 40 : 50), q % 2 ? '#b0946c' : '#9c8465');
+    for (const [p, q] of [[-1.35, -1.35], [1.35, -1.35], [1.35, 1.35], [-1.35, 1.35]]) k.cyl(u + p, G.v + q, y + 3.4, 0.24, 0.19, top + 3.9 - y - 3.4, 8, BARK, P0, { smooth: true });
+    k.box(u, G.v, top - 0.3, 3.5, 3.5, 0.26, '#7a5a34', P0, { bottom: true }); for (const q of [-1.35, 1.35]) for (const h of [0.55, 1.1]) { k.beam([u - 1.35, top + h, G.v + q], [u + 1.35, top + h, G.v + q], 0.13, LOG); k.beam([u + q, top + h, G.v - 1.35], [u + q, top + h, G.v + 1.35], 0.13, LOG); }
+    thatch(k, u, G.v, top + 3.8, 3.1, 3.3); k.box(u, G.v - 1.5, top + 2.7, 0.42, 0.36, 0.6, '#ffe2a6', LAMP);
+    k.solid('gate' + s, u - 2.9, G.v - 2.4, u + 2.9, G.v + 2.6, 7);
+    // קיר אבן נמוך לשני הצדדים, ועליו ולפניו פסלים
+    yield; const u0 = a + 3.6, u1 = 22.4; for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) { const w = (u1 - u0) / 6, x = u0 + (i + 0.5) * w + (r % 2 ? w * 0.22 : 0), h = 0.62; k.box(s * x, G.v, k.HL(s * x, G.v) - 0.2 + r * h, w * 0.98, 0.86 - r * 0.07, h + 0.02, col(['#a98d66', '#bca07a', '#98805f'][(i * 2 + r) % 3], 0.9 + 0.2 * hash1(i * 7 + r + s))); }
+    k.box(s * (u0 + u1) / 2, G.v, k.HL(s * 18, G.v) + 1.62, u1 - u0 + 0.5, 1.05, 0.2, '#cdb48a', P0, { bottom: true }); k.solid('gw' + s, Math.min(s * u0, s * u1), G.v - 0.45, Math.max(s * u0, s * u1), G.v + 0.45, 1.9);
+    for (const [kind, pu, pv, w, d, ph, sc, yaw, rest] of [[s < 0 ? 'elephant' : 'giraffe', 17.6, G.v - 4.2, 3.3, 4.6, 1.15, s < 0 ? 1.15 : 1.05, Math.PI + s * 0.45, false], ['lion', 9.4, G.v - 4.4, 1.9, 3.1, 1.25, 1.35, Math.PI, true]]) {
+      const q = s * pu, h = k.HL(q, pv); k.box(q, pv, h - 0.4, w, d, ph + 0.4, '#a78c67', P0, { topCol: col('#c2a67c') }); k.box(q, pv, h - 0.4, w + 0.4, d + 0.4, 0.62, '#8f785a', P0, { topCol: col('#a48b68') }); statue(k, kind, q, pv, h + ph, sc, yaw, { rest, c: kind === 'lion' ? '#d3a45c' : '#b98a50' }); k.solid(`st${kind}${s}`, q - w / 2 - 0.2, pv - d / 2 - 0.2, q + w / 2 + 0.2, pv + d / 2 + 0.2, ph + 2); yield; }
+    // דגלים גבוהים
+    for (let i = 0; i < 4; i++) { const x = s * (13.6 + i * 2.7), v = G.v + 1.5, h = k.HL(x, v), c = ['#d8481f', '#f2b51d', '#2f7a4a', '#c8321e'][i]; k.cyl(x, v, h - 0.2, 0.08, 0.055, 7.4, 6, '#efe6d0', P0, { smooth: true }); for (const e of [-1, 1]) { k.face([[x, h + 3.5, v], [x + 1.15, h + 3.75, v + 0.2], [x + 1.2, h + 6.75, v + 0.16], [x, h + 7, v]], [0, 0, e], c); k.face([[x + 0.12, h + 4.2, v + e * 0.05 + 0.02], [x + 1.1, h + 4.4, v + e * 0.05 + 0.2], [x + 1.1, h + 4.75, v + e * 0.05 + 0.2], [x + 0.12, h + 4.6, v + e * 0.05 + 0.02]], [0, 0, e], '#fff3d2'); } } yield; }
+  for (const h of [-0.35, 3.75]) k.beam([-a, top + h, G.v], [a, top + h, G.v], h < 0 ? 0.56 : 0.46, BARK);
+  k.box(0, G.v, top, 16.2, 0.3, 3.62, '#4a3116', P0, { bottom: true }); const c = S.cell(1024, 224, S.art.gate, 1024); for (const s of ['n', 's']) S.put(c, 0, G.v + (s === 'n' ? -0.17 : 0.17), top + 0.08, 15.8, 3.46, s, [0.14, 0.9]);
+  for (const x of [-7, 7]) for (const s of [-1, 1]) k.beam([x, top - 0.3, G.v + s * 0.3], [x, top + 3.8, G.v + s * 0.3], 0.2, BARK);
+  for (const e of [-5.6, -1.9, 1.9, 5.6]) for (const s of [-1, 1]) { k.beam([e, top + 3.8, G.v], [e, top + 4.05, G.v + s * 1.2], 0.06, C.dark); k.box(e, G.v + s * 1.25, top + 3.9, 0.55, 0.22, 0.14, '#fff0c4', LAMP, { bottom: true }); }
   yield;
 }
 // ---------- הקופה ----------
@@ -263,9 +305,9 @@ export function* buildDeck(k, S) {
 
 // ---------- שלטי האזורים ----------
 export function* buildSigns(k, S) {
-  const at = { giraffe: 26, zebra: 43, ostrich: 57, elephant: 72, hippo: 66, rhino: 82, camel: 92, lion: 108, ibex: 171, monkey: 163, gazelle: 34 }, n = LOOP.length; k.use('detail');
+  const n = LOOP.length, at = Object.fromEntries(['giraffe', 'zebra', 'ostrich', 'elephant', 'hippo', 'rhino', 'camel', 'ibex', 'monkey', 'gazelle'].map((q) => [q, (loopAt(...herdAt(q)).i + n - (q === 'gazelle' ? 11 : 7)) % n])); at.lion = 94; k.use('detail'); // קצת לפני שמגיעים לעדר
   for (const [kind, i0] of Object.entries(at)) { // בצד של החיה, מול הנוסע
-    const i = Math.round((i0 / 194) * n) % n, a = LOOP[(i + n - 1) % n], b = LOOP[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), du = (b[0] - a[0]) / l, dv = (b[1] - a[1]) / l, H = HERDS[kind][0], s = (H.u - LOOP[i][0]) * -dv + (H.v - LOOP[i][1]) * du > 0 ? 1 : -1, o = ROAD_W * 0.5 + 2.3, u = LOOP[i][0] - dv * o * s, v = LOOP[i][1] + du * o * s, y = k.HL(u, v), face = Math.atan2(-du, -dv) + s * 0.35;
+    const i = i0, a = LOOP[(i + n - 1) % n], b = LOOP[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), du = (b[0] - a[0]) / l, dv = (b[1] - a[1]) / l, H = HERDS[kind][0], s = (H.u - LOOP[i][0]) * -dv + (H.v - LOOP[i][1]) * du > 0 ? 1 : -1, o = ROAD_W * 0.5 + 2.3, u = LOOP[i][0] - dv * o * s, v = LOOP[i][1] + du * o * s, y = k.HL(u, v), face = Math.atan2(-du, -dv) + s * 0.35;
     for (const e of [-0.72, 0.72]) k.cyl(u + Math.cos(face) * e, v - Math.sin(face) * e, y - 0.3, 0.07, 0.06, 2.5, 5, BARK, P0, { smooth: true });
     S.put(S.cell(300, 250, S.art.zone(kind, NAMES[kind]), 300), u + Math.sin(face) * 0.08, v + Math.cos(face) * 0.08, y + 0.95, 1.7, 1.42, face, [0.12, 0.9]); k.box(u, v, y + 0.92, 1.78, 0.07, 1.48, '#5a3f20', P0, { bottom: true }, -face); }
   yield; const w = S.cell(640, 200, S.art.warn, 640), g = LION_GATES[0]; { const u = g.u[0] + 0.24, v = g.v[0], y = k.HL(u, v); S.put(w, u, v, y + 4.85, 4.8, 1.5, 'e', [0.14, 0.9]); k.on('detail', () => k.box(u - 0.14, v, y + 4.8, 0.12, 5, 1.6, '#4f5c4c', P0, { bottom: true })); }

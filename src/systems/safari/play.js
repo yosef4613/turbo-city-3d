@@ -1,6 +1,6 @@
 // ספארי טורבו — מה עושים בפארק: כרטיס, מדריך ברדיו, ג'יפ להשכרה, האכלת הג'ירפה, צילום והרשימה "צילמתי את כולן", הקיוסק והבעלות,
 // וחוק אחד שלא מתפשרים עליו: באזור האריות לא יוצאים מהרכב. משימות הווטרינר — vet.js. F — הפעולה.
-import { BOOTH, DECK, FEED, HERDS, JEEPS, KIOSK, LIONS, LOOP, NAMES, RENT, VET_AT, inLions, loopAt, safW } from '../../shared/safari.js';
+import { BOOTH, DECK, FEED, HERDS, JEEPS, KIOSK, LIONS, LOOP, NAMES, RENT, VET_AT, herdAt, inLions, loopAt, safW } from '../../shared/safari.js';
 import { createCamera } from './camera.js';
 import { GUIDE, LINES, VET } from './lines.js';
 import { createVet } from './vet.js';
@@ -39,7 +39,7 @@ export function createPlay({ ctx, call, herds, site, P, night }) {
   } });
 
   // ---------- המדריך ברדיו ----------
-  const n = LOOP.length, STOPS = GUIDE.map((g) => { if (g.at != null) return { ...g, i: Math.round(g.at * n) }; const L = HERDS[g.id], u = L.reduce((a, q) => a + q.u, 0) / L.length, v = L.reduce((a, q) => a + q.v, 0) / L.length; return { ...g, i: (loopAt(u, v).i + n - 7) % n }; });
+  const n = LOOP.length, STOPS = GUIDE.map((g) => { if (g.at != null) return { ...g, i: Math.round(g.at * n) }; const [u, v] = herdAt(g.id); return { ...g, i: (loopAt(u, v).i + n - 7) % n }; });
   { const g = STOPS.find((q) => q.id === 'gate'); g.i = loopAt(-66, 321).i; } STOPS.sort((a, b) => a.i - b.i); const GATE_I = STOPS.find((q) => q.id === 'gate').i;
   function guide(at) {
     if (!tour || P.foot || at.d > 9) return; const seen = tour.seen;
