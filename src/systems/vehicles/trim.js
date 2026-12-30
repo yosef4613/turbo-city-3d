@@ -242,7 +242,7 @@ export function glassZones(S, info, lod = 0) {
       if (S.boxy) {
         Z.side.push([Math.max(fd[1] + 0.045, rd[0] + 0.039), rd[1] - 0.035]); bands.push([rd[1] - 0.035, rd[1] + 0.055]);
         if (tailEnd - rd[1] > 0.25) Z.side.push([rd[1] + 0.055, tailEnd]);
-      } else Z.side.push([Math.max(fd[1] + 0.045, rd[0] + 0.039), Math.min(tailEnd, rd[1] - 0.03)]), bands.push([rd[1] - 0.03, rd[1] + 0.035]), tailEnd - rd[1] > 0.2 && Z.side.push([rd[1] + 0.035, Math.min(tailEnd, rd[1] + 0.3)]);
+      } else Z.side.push([Math.max(fd[1] + 0.045, rd[0] + 0.039), Math.min(tailEnd, rd[1] - 0.03)]), tailEnd - rd[1] > 0.2 ? (bands.push([rd[1] - 0.03, rd[1] + 0.035]), Z.side.push([rd[1] + 0.035, Math.min(tailEnd, rd[1] + 0.3)])) : bands.push([rd[1] - 0.03, rd[1]]);
     } else {
       Z.side.push([start, fd[1] - 0.025]);
       const q0 = fd[1] + 0.06;

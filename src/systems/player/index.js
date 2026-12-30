@@ -1217,7 +1217,7 @@ export default function createPlayer() {
         if (done || (seqT >= EXIT.unlock && moveIn)) {
           // ממשיכים ברגל מהנקודה הנוכחית; את שארית היציאה מהרכב משלימים בהחלקה רכה
           if (v) {
-            const now = exitPose(v, seqT), end = exitPose(v, EXIT.done);
+            const now = exitPose(v, seqT), end = geo.real ? carToWorld(v, geo.door.x, geo.seat.z + 0.1) : exitPose(v, EXIT.done); // הולכים מיד — יוצאים ישר החוצה
             foot.x = now.x; foot.z = now.z; foot.heading = now.heading;
             foot.y = ground(now.x, now.z, v.y); foot.vy = 0; foot.grounded = true;
             yOff = now.y - foot.y; // בציור: יורדים מהמושב בהדרגה
@@ -1238,7 +1238,7 @@ export default function createPlayer() {
       if (closingDoor) {
         closingDoor.t += dt;
         const vv = V().get(closingDoor.vid);
-        const a = closingDoor.a != null ? closingDoor.a * (1 - smooth(0, 0.4, closingDoor.t)) : exitDoor(closingDoor.t), over = closingDoor.t >= (closingDoor.a != null ? 0.4 : EXIT.done);
+        const a = closingDoor.a != null ? closingDoor.a * (1 - smooth(0, 0.4, closingDoor.t)) : exitDoor(closingDoor.t, true), over = closingDoor.t >= (closingDoor.a != null ? 0.4 : 0.88);
         if (vv) { setDoor(V(), closingDoor.vid, over ? 0 : a); doorSound(closingDoor.vid, over ? 0 : a); }
         if (!vv || over) closingDoor = null;
       }

@@ -83,8 +83,8 @@ export function handleAt(g, a) {
 
 // כוריאוגרפיה. heading מקומי: 0 = קדימה (כמו הרכב), π/2 = פונה אל הרכב (‎+X), ‎-π/2 = החוצה.
 export const ENTER = { reach: 0.3, open: 0.86, sit: 1.55, close: 2.12, unlock: 1.55 };
-export const EXIT = { open: 0.42, out: 0.98, done: 1.55, unlock: 0.3 };
-export const exitDoor = (t) => smooth(0.02, EXIT.open, t) * (1 - smooth(EXIT.out + 0.12, EXIT.done - 0.04, t));
+export const EXIT = { open: 0.38, out: 0.98, done: 1.55, unlock: 0.13 };
+export const exitDoor = (t, away = false) => smooth(0.02, EXIT.open, t) * (1 - (away ? smooth(0.5, 0.86, t) : smooth(EXIT.out + 0.12, EXIT.done - 0.04, t))); // away — יוסף כבר הלך: נטרקת מאחוריו
 
 // כניסה: t מאז שהדמות הגיעה לדלת
 export function enterFrame(g, t) {
