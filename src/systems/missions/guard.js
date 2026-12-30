@@ -1119,7 +1119,7 @@ export function createGuard(host) {
   host.on('vehicle:despawned', (e) => { for (const o of seen.values()) if (e && o.vid === e.vid) gone = e.vid; });
 
   return {
-    before, entered, failed, tick, save, load, restart,
+    before, entered, failed, tick, save, load, restart, indoors,
     // ממשיכים שלב שכבר התחיל — הפתיח של המשימה לא מתנגן שוב
     resuming: (id) => !!(want && want.id === id && (!want.intro || want.outro)),
     repairs: () => log.slice(),
