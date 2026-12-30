@@ -199,6 +199,7 @@ export function createInteriorLoader(ctx, spec) {
   function bgRun() {
     bgOn = false;
     if (bgIdle()) return;
+    if (ctx.engine && ctx.engine.film) { bgOn = true; setTimeout(bgRun, 400); return; } // סרט הפתיחה: אף אחד לא נכנס לשום מקום — אחריו
     const deadline = now() + BG_SLICE;
     do {
       const r = step();

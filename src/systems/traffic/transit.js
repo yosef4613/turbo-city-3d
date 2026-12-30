@@ -1123,6 +1123,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   yield; try { wakes = createWakes(group); } catch (e) { ctx.warn('השובל לא נבנה: ' + e.message); }
 
   return {
+    railSkip(sec, focus) { if (trains2) for (let t = Math.min(sec, 240); t > 0; t -= 0.25) trains2.update(0.25, focus); },
     update(dt, focus) {
       updateBuses(dt, focus);
       updateTrain(dt, focus);

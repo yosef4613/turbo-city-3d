@@ -117,7 +117,7 @@ async function boot() {
   // marks — תמיד במשחק (הקופסה השחורה), וב-?test&budget: מקטעי זמן בתוך מערכות (שם → מ"ש מצטבר; כלי הנסיעה מאפס בכל פריים) — כדי לדעת מה בתוך
   // המערכת גרם לקפיצה. מערכות: `const M = ctx.engine.marks; if (M) M.add('city.x', ms)` (מחוץ למצב המדידה — null).
   // הערכים במערך קבוע (בלי הקצאות — אחרת המדידה עצמה מנפחת את איסוף הזבל)
-  const engine = { paused: false, save: null, ready: false, idle, drawMs: 0, busyMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: !SYNC || REALIDLE ? createMarks() : null, blackbox: null };
+  const engine = { paused: false, film: false, save: null, ready: false, idle, drawMs: 0, busyMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: !SYNC || REALIDLE ? createMarks() : null, blackbox: null };
 
   const makeCtx = (entry, { api, status }) => {
     // הביטול — גם מהרשימה של המערכת, אחרת מאזין זמני (כל שלב של משימה, כל כניסה למבנה) נשאר שם לנצח עם כל מה שהוא מחזיק
@@ -212,6 +212,7 @@ async function boot() {
   const prewarmMs = performance.now() - tPre;
 
   const ctxSync = SYNC && !REALIDLE; // כמו ctx.sync: ב-‎?realidle (כלי המדידה) מסך המעבר מקפיא את העולם בדיוק כמו במשחק
+  let filmDt = 0;
   const loop = createLoop({
     manual: TEST && !params.has('run'),
     budgeted: TEST && !SYNC,
@@ -221,8 +222,10 @@ async function boot() {
       // והעולם עומד מאחוריו (כמו בהשהיה): רק מערכות שתמיד רצות — שמע, ממשק
       const cov = engine.covered && !ctxSync;
       if (cov && clock.catchUp) return;
-      if (!engine.paused && !cov) clock.advance(dt);
-      systems.update(dt, engine.paused, cov);
+      // סרט הפתיחה במחשב איטי (כמה צעדים לפריים): שני צעדים כאחד — העולם הוא רק רקע, והמעבד פנוי לתמונה
+      if (engine.film) { filmDt += dt; if (clock.catchUp && filmDt < 0.03) return; dt = filmDt; filmDt = 0; }
+      if ((!engine.paused || engine.film) && !cov) clock.advance(dt);
+      systems.update(dt, engine.paused, cov, engine.film);
       input.endStep();
     },
     frame(alpha, real) {
