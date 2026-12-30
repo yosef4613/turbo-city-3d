@@ -470,7 +470,7 @@ export default function create() {
         e.pseudo = true; e.ref = X; e.lane = ln; e.s = E[k + 1]; e.len = 3.4; e.wid = 3; e.lat = 0;
         e.v = 0; e.vAlong = 0; e.p = cfg.idm.car; e.acc = 0; e.d = 0; e.zeb = true; e.soft = !hard;
         drv.laneAdd(ln, e);
-        ln.pedStep = stepNo;
+        ln.pedStep = stepNo; if (hard) ln.pedHard = stepNo;
         pseudos.push(e);
       }
     }
@@ -760,6 +760,7 @@ export default function create() {
     return 'cycle';
   }
   function breakJam(a) {
+    if (a.halt) return false; // לכבאית יש דרך אחת — לא פונים סתם לרחוב אחר
     // 1) מוותרים על הפנייה: מחבר אחר מהנתיב הזה שאפשר לקבל עכשיו
     const ln = a.lane;
     if (ln.kind === 'road' || ln.kind === 'ring') {
@@ -883,7 +884,7 @@ export default function create() {
       const a = agents[i];
       if (!a.tick) continue;
       const dt = a.udt;
-      if (pv && cadence(a, 15) && !SIREN_TYPES.has(a.type)) {
+      if (pv && cadence(a, 15) && (a.owner === 'traffic' || !SIREN_TYPES.has(a.type))) {
         for (let k = 0; k < policeCars.length; k++) {
           const pc = policeCars[k];
           if (pc.vid === a.vid) continue;

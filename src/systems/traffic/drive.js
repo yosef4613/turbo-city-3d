@@ -144,9 +144,12 @@ export function createDriver(env) {
     return free;
   }
   const behindMe = (h, a) => !!a && h.lane === a.lane && h.s < a.s;
+  const hot = { a: null, node: -1, group: -1, step: -99 }; // הצומת שהכבאית עומדת להיכנס אליו
   function tryAcquire(a, c, dEnd, from) {
     if (holds(a, c)) return true;
     from = from || L[c.from];
+    // כבאית עם צפירה מתקרבת לצומת הזה מרחוב אחר: מי שעוד יכול לעצור נותן לה לעבור (hot נכתב ב-control של הכבאית)
+    if (hot.a && step - hot.step < 5 && c.node === hot.node && !a.halt && from.group !== hot.group && c.node >= 0 && dEnd > (a.v * a.v) / (2 * 3.2) + 0.5) { a.jrr = 'junction'; return false; }
     // רמזור
     if (from.sig && !a.ignoreSig) {
       const sg = net.signals[from.sig.s];
@@ -155,7 +158,7 @@ export function createDriver(env) {
       if (st === 'yellow' && dEnd > (a.v * a.v) / (2 * 3.2) + 1.0) { a.jrr = 'signal'; return false; }
     }
     // מעבר חצייה על המחבר (קו העצירה לפניו): מישהו חוצה או מחכה לחצות — לא נכנסים לצומת, אלא אם כבר אי אפשר לעצור
-    if (c.pedStep >= step - 1 && dEnd > (a.v * a.v) / (2 * 3.4) + 0.2) { a.jrr = 'ped'; return false; }
+    if ((a.halt ? c.pedHard : c.pedStep) >= step - 1 && dEnd > (a.v * a.v) / (2 * 3.4) + 0.2) { a.jrr = 'ped'; return false; }
     // לא מזמינים צומת לפני הרכב שלפניי בנתיב (שעדיין מחכה): אחרת הוא מחכה לי ואני לו — מעגל
     const fc = from.cars;
     if (fc) for (let i = 0; i < fc.length; i++) {
@@ -583,6 +586,7 @@ export function createDriver(env) {
             if (g > 0.9) continue;
           }
           if (c.zeb) {
+            if (c.soft && a.halt) continue; // צפירה: מי שמחכה על השפה מחכה עוד רגע
             // מעבר חצייה: עוצרים לפניו. "רך" (מישהו מחכה / עוד לא הגיע לנתיב שלי) — רק מי שיכול לעצור בנוחות, או שכבר החליט
             const g = rel - c.len / 2 - front;
             if (g < -0.6) continue;
@@ -893,6 +897,7 @@ export function createDriver(env) {
     if (a.reason !== 'junction' && a.reason !== 'signal' && a.reason !== 'space' && a.reason !== 'yield') a.waitT = 0;
     // אוטובוס: עוצר בתחנה
     if (a.bus) { const ba = env.hooks.busAcc(a, v, v0, p); if (ba < acc) { acc = ba; a.reason = 'dwell'; a.blockAgent = null; } }
+    if (a.halt && a.ignoreSig) { let b = ln.L - a.s; for (let i = 0; i < a.path.length && b < 60; i++) { const q = a.path[i]; if (q.kind === 'conn') { hot.a = a; hot.node = q.node; hot.group = i ? a.path[i - 1].group : ln.group; hot.step = step; break; } b += q.L; } }
     // עוצר במקום קבוע ונשאר שם (halt: הכבאית והניידת ליד השריפה)
     if (a.halt) {
       let d = 1e9;

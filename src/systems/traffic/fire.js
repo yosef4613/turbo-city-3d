@@ -70,8 +70,10 @@ export function createFire({ ctx, root, rng, T, now }) {
       // הקיר המצויר לפעמים נמוך מהנתון (קומה אחרונה שהיא גג): יורדים עד שיש קיר גם בראש החלון
       for (; fl >= 1; fl--) { y = row(fl); if (!solid) break; h = face(x, y + fh * 0.4, z) && face(x, y, z); if (h) break; }
       if (fl < 1 || used.has(col * 20 + fl)) return; used.add(col * 20 + fl);
+      // כמה קיר יש מעל החלון — הפיח לא עולה מעל קו הגג
+      let up = fh * 1.6; if (solid) for (up = 0.6; up < fh * 1.6 && face(x, y + up + 0.3, z); up += 0.3);
       const out = h ? clamp((h.x - x) * F.nx + (h.z - z) * F.nz, -0.6, 2.2) : 0;
-      P.push({ x: x + F.nx * out, y, z: z + F.nz * out, w: Math.min(1.5, bw * 0.5), h: Math.min(1.8, fh * 0.54), heat: 0, peak: 0, delay, roof: false, wet: 0, seed: hash(col * 7 + fl * 13 + b.id) });
+      P.push({ x: x + F.nx * out, y, z: z + F.nz * out, w: Math.min(1.5, bw * 0.5), h: Math.min(1.8, fh * 0.54), heat: 0, peak: 0, delay, up, roof: false, wet: 0, seed: hash(col * 7 + fl * 13 + b.id) });
     };
     const side = mid + 1 < bays ? mid + 1 : mid - 1;
     add(mid, top, 0); add(side, top, 9); if (floors > 2) add(mid, top - 1, 16);
@@ -384,7 +386,7 @@ export function createFire({ ctx, root, rng, T, now }) {
     for (const p of ev.P) {
       const o = p.heat, pk = p.peak; H += o; hx += p.x * (o + 0.01); hy += p.y * (o + 0.01); hz += p.z * (o + 0.01);
       if (p.roof || pk <= 0.02) continue;
-      const sh = p.h * (0.55 + 0.6 * pk), a = clamp(pk * 1.3) * 0.86 * fade;
+      const sh = Math.min(p.h * (0.55 + 0.6 * pk), (p.up + p.h * 0.45) / 2), a = clamp(pk * 1.3) * 0.86 * fade;
       fx.put(Q.SOOT, p.x + nx * 0.07, p.y - p.h * 0.45 + sh, p.z + nzz * 0.07, ux * p.w * 1.25, 0, uz * p.w * 1.25, 0, sh, 0, p.seed, 0, 0.012, 0.011, 0.010, a);
       if (o > 0.02) fx.put(Q.GLOW, p.x + nx * 0.09, p.y + 0.5, p.z + nzz * 0.09, ux * 3.4, 0, uz * 3.4, 0, 3.6, 0, p.seed, 0, 0.85 * flick, 0.27 * flick, 0.05 * flick, 0.75 * o);
       fx.put(Q.ROOM, p.x + nx * 0.11, p.y, p.z + nzz * 0.11, ux * p.w * 0.5, 0, uz * p.w * 0.5, 0, p.h * 0.5, 0, p.seed, o, 0, 0, 0, clamp(pk * 2) * fade);
@@ -395,9 +397,9 @@ export function createFire({ ctx, root, rng, T, now }) {
     const wind = 0.75 + (R_wind() || 0), nS = d < 260 ? 30 : 20;
     if (S > 0.02) for (let i = 0; i < nS; i++) {
       const u = (t * 0.052 + i / nS) % 1, sd = F2(i, Math.floor(t * 0.052 + i / nS)), p = ev.P[Math.floor(sd * 97) % ev.P.length], src = Math.max(p.heat, wh * 0.6 * (p.peak > 0.1 ? 1 : 0)); if (src < 0.05) continue;
-      const up = 34 * Math.pow(u, 0.78), dr = u * u * 34 * wind, sw = Math.sin(t * 0.5 + i * 2.1) * (0.4 + u * 2.4);
+      const up = 30 * Math.pow(u, 1.12), dr = u * u * 34 * wind, sw = Math.sin(t * 0.5 + i * 2.1) * (0.4 + u * 2.4);
       const x = p.x + nx * (p.roof ? 0 : 0.6) + 0.907 * dr + sw * 0.42, z = p.z + nzz * (p.roof ? 0 : 0.6) + 0.42 * dr - sw * 0.9, y = p.y + 0.8 + up, s = 1.0 + 6.6 * Math.pow(u, 0.7), rot = sd * 6 + u * 1.6, c = Math.cos(rot) * s, q = Math.sin(rot) * s;
-      const w = clamp(wh * 1.15 - p.heat * 0.5), g = lerp(0.075 + 0.12 * u, 0.78, w), a = Math.min(1, u * 9) * Math.pow(1 - u, 1.15) * 0.62 * clamp(S * 1.3) * clamp(src * 1.6);
+      const w = clamp(wh * 1.15 - p.heat * 0.5), g = lerp(0.075 + 0.12 * u, 0.78, w), a = Math.min(1, u * 14) * Math.pow(1 - u, 1.15) * 0.62 * clamp(S * 1.3) * clamp(src * 1.6);
       fx.put(Q.PUFF, x, y, z, c, q, 0, 0, 0, 0, sd, p.heat * Math.max(0, 0.22 - u) * 2.2, g, g * 0.985, g * 0.97, a);
     }
     // 3) הלהבות: מתיישרות אל המצלמה סביב ציר אנכי, ונוטות החוצה מהחלון
