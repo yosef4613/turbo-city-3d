@@ -1159,7 +1159,7 @@ export default function create() {
     }
     for (let k = 0; k < detOn.length; k++) { const t = detOn[k]; if (t.detail && !t.detail.dummy) show0(t.detail, !(oc && t.detail.visible && occ.hidden(detCells(t)))); }
     if (camObj && props && props.view) props.view(camObj, occOn);
-    if (camObj && statics) statics.update(camObj, occOn, oc); // r8-light: בכל הרמות (קודם רק ב-low); מה שמוסתר נשאר בהשתקפות של המים
+    if (camObj && statics) statics.update(camObj, occOn, oc, shadow.on); // r8-light: בכל הרמות (קודם רק ב-low); מה שמוסתר נשאר בהשתקפות של המים
     // כל הרחוקים שבתמונה — רשת אחת לקירות ואחת לקרקע (far_sheet.js). ב-low האריח עצמו לא מצויר (הצל — רשת אחרת, ואין השתקפות);
     // ב-medium/high (r4-fast2x) הוא רק יורד משכבה 0: הצל וההשתקפות ממשיכים לצייר אותו (או את הזוג שלו), והמצלמה הראשית — את הרשת
     const sh = sheets && sheetOn && fr ? sheets : null, low = shadow.on;

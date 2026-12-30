@@ -162,7 +162,7 @@ export function createStaticCull({ root, occ, defer = null }) {
     // מאחורי מסך הטעינה (city.prewarm): מה שכבר בנוי — מיד, ולא בפריימים הראשונים של המשחק. מה שנטען אחר כך — ב-update
     prime() { scan(); while (build()); },
     // enabled — ההסתרה פועלת; active — האופק חושב לפריים הזה (occ.begin)
-    update(camera, enabled, active) {
+    update(camera, enabled, active, low = true) {
       if (!enabled) {
         if (!on) return;
         on = false;
@@ -185,10 +185,10 @@ export function createStaticCull({ root, occ, defer = null }) {
         // הוסרה, זזה או שהגאומטריה שלה השתנתה — כבר לא סטטית: יוצאת מהרשימה, גלויה
         if (!o.parent || o.geometry !== e.g || e.g.attributes.position.version !== e.ver || ((i + tick) % 8 === 0 && moved(e))) { o.layers.enable(0); list.splice(i, 1); continue; }
         if (!o.visible) continue;
-        const off = (active && occ.hidden(e.cells)) || (e.small && FV.k > 0.5 && farOff(e, camera));
+        const off = (active && occ.hidden(e.cells)) || (low && e.small && FV.k > 0.5 && farOff(e, camera));
         if (off !== e.off) { e.off = off; if (off) hide(o); else o.layers.enable(0); }
       }
-      const cm = camera.matrixWorld.elements, air = FV.k > 0.5;
+      const cm = camera.matrixWorld.elements, air = low && FV.k > 0.5; // קטן מדי ממרחק הטיסה — רק ב-low
       for (let i = tiny.length - 1; i >= 0; i--) {
         const e = tiny[i];
         if (!e.o.parent) { tiny.splice(i, 1); continue; }
