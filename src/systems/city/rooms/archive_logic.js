@@ -3,7 +3,7 @@
 //   {type:'action', id}   → הבונה שולח rooms:action {place:'archive', id}
 //   {type:'show', view…}  → תצוגה על המסך (כרטיס, מסמך, עמוד)
 //   {type:'say', text} · {type:'sound', id} · {type:'money', amount} · {type:'gesture', who, id}
-import { DOCS, SAFE, TOPICS, TOP_BOXES, POSTERS, LOG_PAGES, LOG_LINES, SLIDES, SLIDES_ALL, CARDS, COOK_BOOK, HANDS_FULL, DEED_DRAWER, CLERK_SILENT } from './archive_text.js';
+import { DOCS, SAFE, TOPICS, TOP_BOXES, POSTERS, LOG_PAGES, LOG_LINES, SLIDES, SLIDES_ALL, CARDS, COOK_BOOK, HANDS_FULL, DEED_DRAWER, CLERK_SILENT, SEARCH_LINES } from './archive_text.js';
 import { FLOORS, STAIR, LADDER, LIGHTS, RETURN_ROUTE, HOURS, FLAGS, FACES, PEOPLE } from './archive_data.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -37,24 +37,24 @@ export function floorAt(x, z, y = 0) {
 // ============================================================
 // משימה 11: החיפוש אחרי היומן. מכונה 66 מנגנת את השורות; כאן המצב, הכרטיסים והאירועים
 // ============================================================
-export const MARK_AFTER = 40, NUDGE_AFTER = 80, OPEN_T = 1.4, FLIP_T = 0.55;
+export const MARK_AFTER = 20, NUDGE_AFTER = 45, OPEN_T = 1.4, FLIP_T = 0.55;
 export const findInit = (save) => {
   const v = save || {};
-  return { active: !!v.active, entered: !!v.entered, ships: !!v.ships, maps: !!v.maps, found: !!v.found, carrying: !!v.carrying && !v.placed,
+  return { active: !!v.active, entered: !!v.entered, ships: !!v.ships, maps: !!v.maps, told: !!v.told, found: !!v.found, carrying: !!v.carrying && !v.placed,
     placed: !!v.placed, read: !!v.read, visitors: !!v.visitors, line: -1, page: v.read ? LOG_PAGES.length - 1 : 0, flipAt: null, foundAt: null, last: null, pulls: { ...(v.pulls || {}) } };
 };
-export const findSave = (s) => { const { active, entered, ships, maps, found, carrying, placed, read, visitors, pulls } = s; return { active, entered, ships, maps, found, carrying, placed, read, visitors, pulls }; };
-// השלב הבא, ואיזה עוגן לסמן אחרי 40 שניות בלי התקדמות
+export const findSave = (s) => { const { active, entered, ships, maps, told, found, carrying, placed, read, visitors, pulls } = s; return { active, entered, ships, maps, told, found, carrying, placed, read, visitors, pulls }; };
+// השלב הבא, ואיזה עוגן לסמן אחרי MARK_AFTER שניות בלי התקדמות. told — מישהו בארכיון אמר "מתכונים"
 export function findStep(s) {
   if (!s.active) return null;
   if (s.read) return s.visitors ? null : 'archive_desk';
   if (s.found) return s.placed ? null : 'reading_desk';
-  return s.maps ? 'shelf_recipes' : s.ships ? 'map_table' : 'shelf_ships';
+  return s.maps || s.told ? 'shelf_recipes' : s.ships ? 'map_table' : 'shelf_ships';
 }
 export function findHint(s, t) {
   const step = findStep(s), idle = s.last === null ? 0 : t - s.last;
   // nudge — הכרך בולט קצת מהמדף, למי שעוד מחפש
-  return { step, mark: step && idle >= MARK_AFTER ? step : null, nudge: step === 'shelf_recipes' && idle >= NUDGE_AFTER ? ease((idle - NUDGE_AFTER) / 2) : 0 };
+  return { step, mark: step && (idle >= MARK_AFTER || (s.told && !s.found)) ? step : null, nudge: step === 'shelf_recipes' && idle >= NUDGE_AFTER ? ease((idle - NUDGE_AFTER) / 2) : 0 };
 }
 export function findAct(s0, a, t) {
   const s = { ...s0, pulls: { ...s0.pulls } }, out = [];
@@ -67,6 +67,14 @@ export function findAct(s0, a, t) {
       if (!s.active || s.entered) return res(s);
       s.entered = true; step();
       return res(s, A('enter'), { type: 'gesture', who: 'clerk', id: 'enter', at: t, text: [CLERK_SILENT.look, CLERK_SILENT.point] });
+    // שואלים מישהו בארכיון: הארכיונאי שולח לתחנה הבאה, והכורך במרתף יודע איפה היומן (הבעלים, 30.12)
+    case 'ask': {
+      const L = SEARCH_LINES[a.who]; if (!s.active || !L) return res(s0);
+      const k = s.read ? (s.visitors ? null : 'visitors') : s.found ? 'desk' : findStep(s) === 'shelf_recipes' || a.who === 'binder' ? 'recipes' : s.ships ? 'maps' : 'ships';
+      if (!k || !L[k]) return res(s0);
+      if (k === 'recipes' && !s.told) { s.told = true; step(); out.push(A('told')); }
+      return res(s, ...out, { type: 'line', text: L[k] });
+    }
     case 'shelf': {
       const T = a.topic; if (!TOPICS[T]) return res(s0);
       if (s.active && !s.found && T === 'recipes') {
@@ -338,8 +346,8 @@ const FACES_X = LIGHTS.rows.map((r) => { const f = Object.values(FACES).filter((
 export const clockHands = (tod) => { const h = ((num(tod, 0) % 24) + 24) % 24; return { hour: ((h % 12) / 12) * Math.PI * 2, minute: (h % 1) * Math.PI * 2 }; };
 export const isOpen = (tod) => tod >= HOURS.open && tod < HOURS.close;
 const inHours = ([a, b], h) => (a < b ? h >= a && h < b : h >= a || h < b);
-// מחוץ לשעות אפשר להיכנס בכל זאת; רק האנשים מתחלפים. במשימה 11 הארכיונאי נשאר עד הסוף
-export const peopleAt = (tod, mission = null) => PEOPLE.filter((p) => !(p.notDuring || []).includes(mission) && (mission === 'm11' ? p.id !== 'guard' && (p.id === 'clerk' || inHours(p.hours, tod)) : inHours(p.hours, tod))).map((p) => p.id);
+// מחוץ לשעות אפשר להיכנס בכל זאת; רק האנשים מתחלפים. במשימה 11 הארכיונאי והכורך נשארים עד הסוף
+export const peopleAt = (tod, mission = null) => PEOPLE.filter((p) => !(p.notDuring || []).includes(mission) && (mission === 'm11' ? p.id !== 'guard' && (p.id === 'clerk' || p.id === 'binder' || inHours(p.hours, tod)) : inHours(p.hours, tod))).map((p) => p.id);
 
 // תנוחה של כל אדם לפי הזמן. מחזיר {act, k} ולמי שהולך גם {x, z, face, moving, carry}
 const ROUTE = (() => { const seg = []; let T = 0; const v = 0.95;

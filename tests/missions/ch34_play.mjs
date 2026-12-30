@@ -511,7 +511,7 @@ async function playSpecial(a, obj, s) {
   if (/היכנס למטה/.test(obj)) { await enterDoor('police'); return true; }
   if (R.in && R.b === 'police') { if (/במעלית|הנח את התיק/.test(obj)) { await roomAct('evidence'); await step(300); return true; } if (a.type === 'alon_desk') { await step(60); if ((await st()).tick - lastShotTick > 150) await shot('hq'); return true; } }
   if (R.in && R.b === 'archive' && !/^A\/D/.test(obj)) {
-    if (/מצא במדפים/.test(obj)) { const list = ['shelf_ships', 'map_table', 'shelf_recipes']; mini.shelf = (mini.shelf || 0) + 1; await roomAct(list[Math.min(2, mini.shelf - 1)]); await step(240); return true; }
+    if (/במדף|מדף "|חדר המפות/.test(obj)) { const list = ['shelf_ships', 'map_table', 'shelf_recipes']; mini.shelf = (mini.shelf || 0) + 1; await roomAct(list[Math.min(2, mini.shelf - 1)]); await step(240); return true; }
     if (/קרא את היומן/.test(obj)) { await roomAct('read'); await step(300); return true; }
     if (/ספר המבקרים/.test(obj)) { await roomAct('guest_book'); await step(300); return true; }
     if (!/^A\/D/.test(obj)) { await step(120); return true; }
