@@ -304,11 +304,13 @@ export function createKit(M, s, st, E) {
       t += dt;
       for (let i = 0; i < timers.length; i++) if (t >= timers[i].at) { const f = timers.splice(i--, 1)[0].f; f(); if (dead) return; }
       for (const f of ticks.slice()) { f(dt); if (dead) return; }
+      // שורה שעוד לא הוקלטה (כתובית בלבד): אין לה audio:voice-start — לוקחים אותה מהתור, כדי שהמצלמה והדמויות יגיבו גם אליה
+      if (talk) { const c = E.speaking && E.speaking(); if (c && c.id !== talk.seen) { talk.seen = c.id; const i = talk.lines.findIndex((l) => l.id === c.id); if (i > talk.i) onLine(talk.lines[i], i); } }
       if (talk && talk.who && N) shootTick();
     },
     event(type, e) {
       if (!talk || !e) return;
-      if (type === 'audio:voice-start') { const i = talk.lines.findIndex((l) => l.id === e.lineId); if (i >= 0) onLine(talk.lines[i], i); }
+      if (type === 'audio:voice-start') { const i = talk.lines.findIndex((l) => l.id === e.lineId); if (i >= 0 && i !== talk.i) onLine(talk.lines[i], i); }
       if (type === 'audio:voice-end' && talk.who && N && N.get(talk.who)) N.talk(talk.who, false);
     },
     dispose() {

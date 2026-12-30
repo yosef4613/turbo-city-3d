@@ -1178,6 +1178,9 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     fillPlanes() { for (const f of lazy) f(); lazy.length = 0; },
     rail: () => trains2,
     fleet: () => ships,
+    // אונייה מהצי יוצאת מהעולם לזמן מה (משימה m31 מציגה אותה בעצמה): עוברת לשלב 'away' שלה. מחזיר אותה ({obj, L…}) או null
+    wakeFeed(...a) { if (wakes) wakes.feed(...a); }, // שובל לאונייה של משימה (m31)
+    shipAway(kind) { const sh = ships.find((q) => q.kind === kind); if (!sh) return null; const i = sh.phases.findIndex((p) => p.kind === 'away'); if (i >= 0) { sh.ph = i; sh.t = 0; sh.s = 0; } return sh; },
     // האוניות במרחק ≤ r (מהדופן) — נוספות ל-out: {x,z,heading,len,w,v} — לסירה של השחקן האונייה היא קיר שזז (vehicles hitShips)
     shipsNear(x, z, r, out) {
       for (let i = 0; i < ships.length; i++) {
