@@ -37,6 +37,8 @@ try {
     const n = +id[1], seen = new Set(), did = {}; const st0 = await M(() => window.__TC3D.api('growth').stage());
     const r = await h.play(id, { force: true, maxFails: 3, onStep: async (h, s, k) => {
       const a = s.a; if (!a) return false; const step = a.stepId, ph = a.phase || '';
+      // המתקן של האולם (הבעלים, 30.12): עד שמרכיבים אותו ב-g2.s8 התא ריק — בלי עמודים, בלי רכב ובלי קיר שקוף
+      if (id === 'g2') { const L = await M(() => { const G = window.__TC3D.api('growth'); return G.stage() >= 2 && G.liftSlot(); }); if (L) { did.lift = (did.lift || 0) + 1; if (L.shown || L.solid) did.liftBad = step + ' ' + JSON.stringify(L); } }
       // שמירה וטעינה: בכל שלב (--deep), או בשני שלבים אופייניים
       const pts = { g2: ['g2.s6|run', 'g2.s7|drive'], g3: ['g3.s4|unload', 'g3.s5|tow'], g4: ['g4.s4|roll'], g5: ['g5.s4|drive'] }[id];
       const key = step + '|' + ph; if (!seen.has(key) && !a.intro && (deep || pts.includes(key)) && !a.need) { seen.add(key); if (deep) seen.add(step); await reload(); await resume(id); did.load = (did.load || 0) + 1; return true; }
@@ -49,6 +51,7 @@ try {
     const st = await M(() => ({ stage: window.__TC3D.api('growth').stage(), ctl: window.__TC3D.api('player').controlEnabled(), cam: window.__TC3D.api('player').cameraMode(), hud: document.querySelector('.tcui').dataset.hud || '', scale: (window.__TC3D.api('render').scene().getObjectByName('growth') || { scale: { y: 1 } }).scale.y }));
     ok(`${id}: מתחילתה עד סופה`, r.ok, `${Math.floor(r.secs / 60)}:${String(r.secs % 60).padStart(2, '0')} · שורות ${r.lines} · ${r.why || ''} ${r.fails.join(',')}`);
     ok(`${id}: השלב נפתח במשימה (${st0}→${st.stage}), והשליטה, המצלמה והמסך חזרו`, st.stage >= n && st.ctl && st.cam !== 'cut' && st.hud !== 'cine' && Math.abs(st.scale - 1) < 1e-6, JSON.stringify(st));
+    if (id === 'g2') { const L = await M(() => { window.__H.step(30); return window.__TC3D.api('growth').liftSlot(); }); ok('g2: עד ההרכבה התא של המתקן ריק, ואחרי המשימה עומד בו מתקן אחד', did.lift > 0 && !did.liftBad && L && L.shown && L.solid && !L.held, `${did.lift} דגימות · ${did.liftBad || 'נקי'} · ${JSON.stringify(L)}`); }
     if (id === 'g4' && !deep) ok('g4: משאית שנהרסה — המשימה נכשלת, ו"נסה שוב" מחזיר לשיירה', did.why === 'נכשלה' && r.ok, String(did.why));
     if (id === 'g3' && !deep) ok('g3: יציאה מהרכב באמצע הדרך — חוזרים אליו וממשיכים', did.exit && r.ok);
     ok(`${id}: שמירה וטעינה (${did.load || 0}) — ממשיכים מאותו שלב`, did.load && r.ok);

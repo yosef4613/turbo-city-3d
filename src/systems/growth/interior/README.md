@@ -10,7 +10,7 @@
 כל שלב מוגדר בקובץ `stageN.js`, שמייצא:
 
 ```js
-export function* build(K, opt) {   // opt: { stage, place: 'old'|'branch'|'compound', museum }
+export function* build(K, opt) {   // opt: { stage, place: 'old'|'branch'|'compound', museum, noLift }
   // ... בונים עם K ...
   return { title, bounds: [x0, z0, x1, z1], spawn: { x, z, yaw }, actions: [{ id, x, z, r, text, run: ({ toast, call, ctx }) => 'טקסט או null' }] };
 }

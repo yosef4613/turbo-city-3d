@@ -19,7 +19,7 @@ export default function create() {
   const seen = new Set();      // הודעות שכבר נשלחו (ready:N, opened:N, overtake…)
   let earned = 0, bonusPaid = 0;
   // ---- ריצה ----
-  let world3d = null, w3dLoading = false, w3dFailed = false;
+  let world3d = null, w3dLoading = false, w3dFailed = false, liftHold = false;
   let fleet = null;
   let interiors = null; // מנוע הפנים (interior/core.js): נכנסים ברגל לכל שלב
   let tick = 0;
@@ -199,6 +199,7 @@ export default function create() {
     w3dLoading = true;
     import('../city/growth/world3d.js').then((m) => {
       world3d = m.createGrowthWorld(ctx);
+      if (liftHold) world3d.holdLift(true);
       world3d.set(view());
     }).catch((e) => { w3dFailed = true; ctx.warn && ctx.warn('growth', e && e.message); }).finally(() => { w3dLoading = false; });
   }
@@ -295,6 +296,10 @@ export default function create() {
       return stage;
     },
     solidAt: (x, z, pad) => !!(world3d && world3d.solidAt && world3d.solidAt(x, z, pad)),
+    // המתקן של האולם החדש מוסתר עד שמרכיבים אותו (משימה g2)
+    holdLift(on) { liftHold = !!on; if (world3d && world3d.holdLift) world3d.holdLift(liftHold); },
+    liftHeld: () => liftHold,
+    liftSlot: () => (world3d && world3d.liftSlot ? world3d.liftSlot() : null),
     finishBuild: () => finishBuildIfDue(true),
     story: (n, t) => story(n, t),
     fleet: () => (fleet ? fleet.info() : null),
