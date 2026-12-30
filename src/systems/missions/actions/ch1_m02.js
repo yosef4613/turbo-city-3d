@@ -199,16 +199,25 @@ function canSpot(E) {
   const free = CAN_AT.map(([r, o]) => doorPoint(r, o)).filter(Boolean);
   return free.find((p) => !cars.some((v) => D(v, p) < 3.4)) || free[0] || null;
 }
+// הטנדר מחכה על הכביש שליד המוסך, במקום פנוי. קודם, כשחזרו לשלב ממקום אחר בעיר, הוא הופיע ליד השחקן: הג'ריקן ליד המוסך, ופתח הדלק במרחק 1.5 ק"מ
+function truckHere(M, E, at) {
+  const V = E.api('vehicles'), q = E.shoulder(E.place({ x: at.x, z: at.z, approx: true }, 'road')), h = q.heading || 0, cars = V.list() || [];
+  const spot = (d) => ({ x: q.x + fwdX(h) * d, z: q.z + fwdZ(h) * d, heading: h }), had = M.vehicles.pickup_old, vid = E.ensureRole(M, 'pickup_old', q), v = vid && V.get(vid), p = E.pos();
+  // הטנדר עצמו נשאר איפה שהשחקן רואה אותו או נוהג בו; רחוק מהמוסך ומהשחקן, או חדש — בא למוסך
+  if (!v || p.vid === vid || D(v, at) < 60 || (had === vid && D(v, p) < 70)) return vid;
+  const d = [0, 8, -8, 16, -16, 24].find((k) => { const c = spot(k); return D(c, p) > 4 && !cars.some((o) => o.id !== vid && D(o, c) < 6); });
+  V.teleport(vid, spot(d ?? 0)); return vid;
+}
 const refuel = {
   wantsInteract: () => true,
   enter(M, s, st, E) {
     garageFront(E);
     st.req = { foot: true };
-    st.vid = E.ensureRole(M, 'pickup_old', null);
     st.phase = 'pick'; st.pour = 0;
     st.can = makeProp('jerrycan', {});
     st.g = sceneGroup(E, 'story-can');
     st.at = canSpot(E) || E.pos();
+    st.vid = truckHere(M, E, st.at);
     st.g.position.set(st.at.x, groundY(E, st.at.x, st.at.z), st.at.z);
     st.g.add(st.can.group);
   },
