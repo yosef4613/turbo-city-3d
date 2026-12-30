@@ -489,14 +489,17 @@ export function createGroundSim({ layout, rng, emit }) {
     if (!ta || ta.pushReq) return !!ta;
     ta.pushReq = true; ta.tReq = simT;
     if (ta.player && ta.player.name === 'push') { rampAgent(ta, 'clear'); return true; }   // הגורר — של השחקן
+    sendTug(ta);
+    // איש הרחבה אוסף את הסדים והקונוסים (אחרון — סד האף)
+    rampAgent(ta, 'clear');
+    return true;
+  }
+  function sendTug(ta) {
     const sv = ta.P.svc.push;
     const slot = takeSlot('push');
     const v = newVehicle('push', ta, sv, { name: 'push', slot });
     ta.veh.push = v; ta.push = v;
     drive(v, legsOf([sv.arrive]), () => { v.state = 'pivot'; v.t = 0; v.p0 = { x: v.x, z: v.z, h: v.h }; });
-    // איש הרחבה אוסף את הסדים והקונוסים (אחרון — סד האף)
-    rampAgent(ta, 'clear');
-    return true;
   }
   function stepPivot(v, dt) {
     v.t += dt;
@@ -577,7 +580,9 @@ export function createGroundSim({ layout, rng, emit }) {
   let PJ = null;
   const pending = new Map();   // plane.id → { name, kind } — שירות שהשחקן לקח למטוס שעוד לא הגיע לעמדה
   const KIND_OF = { fuel: 'fuel', bags: 'train', push: 'push' };
-  // opts.now — רק מטוס שכבר חונה
+  // opts.now — רק מה שקורה בקרוב: מטוס חונה, או כזה שכבר נוחת / מסיע לעמדה (עד ~2.5 דקות; לא אחד שעוד בגישה).
+  //   r8-story-c: "רק חונה" השאיר לשחקן כמעט תמיד דחיפה — מטוס מגיע כל ~5.5 דקות, והכלי האוטומטי יוצא אליו מיד
+  const onRoad = (v) => v.state === 'drive' && v.z > ZR - 4;   // הכלי האוטומטי עוד בכביש השירות — אפשר להחזיר אותו לחניון
   function claim(kind, opts) {
     if (PJ) release();
     const name = kind === 'bags' ? 'unload' : kind;
@@ -592,7 +597,7 @@ export function createGroundSim({ layout, rng, emit }) {
         if (!best || sc > best.sc) best = { ta, sc };
         continue;
       }
-      const sv = ta.P.svc[name]; if (!sv || ta.veh[name]) continue;
+      const sv = ta.P.svc[name]; if (!sv || (ta.veh[name] && !onRoad(ta.veh[name]))) continue;
       if (p.phase !== 'parked' && p.phase !== 'docking') continue;
       const wait = sv.at - ta.t;              // עוד כמה שנ׳ השירות מתחיל
       if (wait < -20 || wait > 260) continue;
@@ -600,10 +605,11 @@ export function createGroundSim({ layout, rng, emit }) {
       if (!best || sc > best.sc) best = { ta, sc };
     }
     // אין מטוס חונה שצריך את השירות עכשיו — מטוס שבדרך לעמדה (בגישה / בהסעה): השחקן מחכה לו ליד העמדה
-    if (!best && kind !== 'push' && lastPlanes && !(opts && opts.now)) {
+    if (!best && kind !== 'push' && lastPlanes) {
+      const soon = opts && opts.now ? ['flare', 'rollout', 'taxi_in'] : ['approach', 'flare', 'rollout', 'taxi_in'];
       let arr = null;
       for (const p of lastPlanes) {
-        if (!p.stand || tas.has(p.id) || !['approach', 'flare', 'rollout', 'taxi_in'].includes(p.phase)) continue;
+        if (!p.stand || tas.has(p.id) || !soon.includes(p.phase)) continue;
         if (pending.has(p.id)) continue;
         const P0 = planFor(p.stand, p.type, standOriginZ(p.stand, p.type), C);
         if (!P0.svc[name]) continue;
@@ -621,8 +627,11 @@ export function createGroundSim({ layout, rng, emit }) {
     }
     if (!best) return null;
     const ta = best.ta, sv = ta.P.svc[name];
-    if (kind === 'push' && ta.push) { const v = ta.push; ta.push = null; ta.veh.push = null; v.ta = null; v.state = 'leave'; drive(v, legsOf([{ pts: [[v.x, v.z], [v.x, ZR], [C.gate.x - 6, ZR]], r: 4 }]), () => { v.state = 'gone'; }); }
+    // הכלי האוטומטי שכבר בדרך — חוזר לחניון דרך כביש השירות
+    const old = ta.veh[name]; if (old) { if (kind === 'push') ta.push = null; ta.veh[name] = null; old.ta = null; old.state = 'leave'; drive(old, legsOf([{ pts: [[old.x, old.z], [old.x, ZR], [C.gate.x - 6, ZR]], r: 4 }]), () => { old.state = 'gone'; }); }
     ta.player = { name, kind };
+    // דחיפה: הסדים והקונוסים נאספים כבר עכשיו, ולא רק כשהמגדל בוחר את המטוס — השחקן לא מחכה מחובר
+    if (kind === 'push' && !ta.pushReq) { ta.pushReq = true; ta.tReq = simT; rampAgent(ta, 'clear'); }
     const pos = sv.pos;
     PJ = { kind, name, ta, phase: kind === 'push' && !ta.pushReq ? 'drive' : 'drive', t: 0, target: { x: pos.x, z: pos.z, h: pos.h }, veh: null, trail: [], pct: 0 };
     const veh = { id: 'GP' + (++serial), kind: KIND_OF[kind], player: true, ta, sv, name, legs: [], x: pos.x, z: pos.z, h: pos.h, v: 0, state: 'player', anim: { lift: 0, ramp: 0, hose: 0, pivot: 0, doors: 0 }, carts: kind === 'bags' ? [0, 0] : [], scale: sv.scale || 1, crew: [], t: 0 };
@@ -639,6 +648,7 @@ export function createGroundSim({ layout, rng, emit }) {
       ta.player = null;
       // השירות לא נעשה — הכלי האוטומטי יוצא מיד (אם עוד צריך)
       if (!ta.gone && !ta.done[PJ.name] && PJ.name !== 'push') { const sv = ta.P.svc[PJ.name]; if (sv) dispatch(ta, PJ.name, sv); }
+      else if (!ta.gone && PJ.name === 'push' && ta.pushReq && !ta.push && ta.plane.phase === 'parked') sendTug(ta);   // השחקן ויתר — גורר אוטומטי בא במקומו
       if (PJ.name === 'unload' && PJ.veh && PJ.veh.carts) { /* המזוודות שכבר ירדו נשארות */ }
     }
     PJ = null;
@@ -769,6 +779,7 @@ export function createGroundSim({ layout, rng, emit }) {
     },
     ready, readyIn, requestPush, pushReady, clearFor, visit, C, depot: DEPOT,
     job: { claim, release, step: stepPlayer, active: () => (PJ ? { kind: PJ.kind, phase: PJ.phase, plane: PJ.ta ? PJ.ta.id : PJ.plane.id, pct: PJ.pct, target: { ...PJ.target }, planePhase: (PJ.ta ? PJ.ta.plane : PJ.plane).phase } : null),
+      hooked: () => (PJ && PJ.kind === 'push' && PJ.phase === 'hooked' && PJ.ta.cleared && PJ.ta.plane.phase === 'parked' ? PJ.ta.plane : null),
       prefer: (p) => !!(PJ && PJ.kind === 'push' && PJ.ta.plane === p) },
     rampAngle, liftY, boxZ,
     counts() {
