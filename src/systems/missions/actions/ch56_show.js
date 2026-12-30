@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { clamp } from '../jobs/fx.js';
 import { POSE, poseK } from '../../peds/mesh.js';
 import { headingOf, isLow } from './ch56_kit.js';
-import { PARTS, partAt, beatAt, choirBuffer, up, FIRE_AT } from './ch56_choir_sound.js';
+import { PARTS, partAt, beatAt, choirBuffer, prepareChoir, up, FIRE_AT } from './ch56_choir_sound.js';
 
 export { FIRE_AT };
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
@@ -182,7 +182,10 @@ export function createShow(E, f, SQ, B) {
     sh.src = 'synth';
     try {
       A().placeMusic('fest-song', { spec: spec(from), volume: vol * 0.75 });
-      const v = choirBuffer(); if (v && A().placeBuffer) A().placeBuffer('fest-choir', v, { volume: vol, offset: from });
+      if (!A().placeBuffer) return;
+      const v = choirBuffer(), g = gen; if (v) { A().placeBuffer('fest-choir', v, { volume: vol, offset: from }); return; }
+      // הבנים עוד מתרנדרים (מחשב איטי, או שדילגו על הנאומים): הליווי כבר מנגן, והם נכנסים במקום הנכון כשהם מוכנים
+      prepareChoir().then((b) => { if (b && gen === g && sh.on && synth() && !fading && sh.t < b.duration - 3) A().placeBuffer('fest-choir', b, { volume: vol, offset: sh.t }); });
     } catch { /* */ }
   }
   Object.assign(sh, {
@@ -198,7 +201,7 @@ export function createShow(E, f, SQ, B) {
         player = A().showPlayer(); player.stop(); player.prepare(L);
       }).catch(() => { player = null; });
     },
-    ready: () => !!file || !player || player.state === 'ready' || player.state === 'failed',
+    ready: () => !!file || !player || player.state === 'ready' || (player.state === 'failed' && !!choirBuffer()),
     play() {
       sh.on = true; sh.t = 0; fading = 0; bpm = +cfg.bpm || 96; vol = 0.9;
       try { if (A().concert) A().concert(true); } catch { /* */ }
