@@ -142,7 +142,7 @@ try {
       const walk = (o) => { if (!o || typeof o !== 'object') return; if (typeof o.id === 'string' && o.char && typeof o.text === 'string') byText.set(o.text, o.id); for (const k of Object.keys(o)) walk(o[k]); }; walk(s);
       const mine = H.filter((x) => byText.has(x.text) && !idx[byText.get(x.text)]), short = mine.filter((x) => { const n = H[H.indexOf(x) + 1]; return n && n.t - x.t < Math.min(2.1, x.text.length * 0.05); });
       ok(T(`שורות בלי הקלטה כתובות על המסך (${mine.length})`), mine.length > 3 && mine.every((x) => x.seen && x.ms >= 2000), JSON.stringify(mine.filter((x) => !x.seen || !(x.ms >= 2000)).slice(0, 3)));
-      ok(T('יש זמן לקרוא כל שורה'), !short.length, JSON.stringify(short.slice(0, 3)));
+      ok(T('יש זמן לקרוא כל שורה'), !short.length, JSON.stringify(short.slice(0, 3).map((x) => H.slice(Math.max(0, H.indexOf(x) - 1), H.indexOf(x) + 4).map((y) => [+y.t.toFixed(2), y.who, y.text.slice(0, 40)]))));
     }
     // הסימנים בעולם: כל מה שצריך לעמוד — עומד, ואחרי שמירה וטעינה גם
     const marks = async () => page.evaluate(async (id) => {
