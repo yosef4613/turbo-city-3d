@@ -587,6 +587,7 @@ export function createPhone(U) {
     get inCall() { return !!P.call; },
     openApp: (id, args) => { if (!P.open) open('home'); openApp(id, args); },
     get wide() { return P.open && !P.call && (isWide() || P.big); }, get big() { return P.big; }, setBig: (on) => setBig(on), focus: (id) => { const e = byId(id); if (e) nav.focus(e); }, get age() { return performance.now() - P.t0; },
+    shrink: () => !!(appApis.gallery && appApis.gallery.cancel()) || setBig(false), // Esc: מהמצגת ומהמסך הגדול חוזרים לטלפון; מכל מקום אחר בטלפון — למשחק
     cancel: () => Object.values(appApis).some((m) => typeof m.cancel === 'function' && m.cancel()) || setBig(false), // תצוגה פתוחה בתוך אפליקציה (המוסך): E סוגר רק אותה
     apps: appApis, hook: hookAll,
     back, home,

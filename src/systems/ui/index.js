@@ -454,7 +454,7 @@ export default function create() {
     } else if (phone.isOpen) {
       // בקשת הבעלים (03.12): "צריך שיהיה אפשר לנסוע גם כשהטלפון פתוח — גם בשיחה עם דובר המשימה". WASD / רווח / Shift תמיד מגיעים למשחק;
       // החיצים — למשחק כשיש שיחה (בשיחה הם לא עושים כלום בטלפון), וברכב: כשהוא נוסע או כשמחזיקים את החץ (לחיצה קצרה ברכב עומד — ניווט בטלפון)
-      if (code === 'Escape') { if (!phone.cancel()) phone.close(); used = true; }
+      if (code === 'Escape') { if (!phone.shrink()) phone.close(); used = true; }
       else if (phoneKeys(code, e)) used = true;
       else if (code.startsWith('Arrow') && arrowsDrive(e)) { if (safe('player', 'vehicle')) phoneDriveHint(); } // נוהגים — לא בולעים
       else if (SWALLOW.has(code)) { phone.key(code); used = true; }
