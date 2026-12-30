@@ -143,6 +143,17 @@ export function createInteriorView(ctx, o) {
     return best;
   }
 
+  // לאן יוסף פונה כשהוא מתלבש: אל הצד הפתוח ביותר בחדר (שם תעמוד המצלמה), ואם שווה — הכי קרוב לגב אל הארון
+  function openSide(st) {
+    const y0 = st.y || 0, R = 2.8; let best = st.yaw, bs = -1;
+    for (let k = 0; k < 24; k++) {
+      const yaw = st.yaw + Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12, fx = Math.sin(yaw), fz = -Math.cos(yaw); let free = R;
+      for (const s of [0, -0.35, 0.35]) for (const h of [0.9, 1.6]) for (let d = 0.35; d < free; d += 0.1) if (o.block(st.x + fx * d - fz * s, st.z + fz * d + fx * s, y0 + h)) { free = d; break; }
+      if (free > bs + 0.25) { bs = free; best = yaw; }
+    }
+    return best;
+  }
+
   // המצב הרצוי (מקומי) → v.pos / v.look / v.fov
   function desired(st, dt, mode) {
     const floorY = st.y || 0;
@@ -231,6 +242,7 @@ export function createInteriorView(ctx, o) {
       return next;
     },
     /** להראות את יוסף מלפנים (בגד חדש, תספורת): sec שניות; close — רק הפנים; side — רדיאנים: המצלמה פונה ימינה ויוסף נשאר בצד שמאל של המסך (ליד לוח פתוח) */
+    openSide,
     mirror(sec = 3, close = false, side = 0) { if (!(v.mir > 0 && v.mirClose === !!close)) v.mirOff = null; v.mir = sec; v.mirClose = !!close; v.mirSide = side; },
     mode: () => v.mode,
     // st — מצב ההולך (מקומי); dt — שניות אמיתיות

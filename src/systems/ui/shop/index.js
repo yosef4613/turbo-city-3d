@@ -37,6 +37,7 @@ export function createShopScreen(el, U) {
     const same = title === question && cur ? { key: cur.key, top: E.list ? E.list.scrollTop : 0, at: L.indexOf(cur) } : null;
     title = question; if (!same) pics = new Map();
     L = options.map((o, i) => { const q = { ...parse(o.label), ...(o.item || {}), i, label: o.label }; q.key = (q.group || '') + '|' + q.name.replace(/\s*\(\d+\)$/, ''); if (!q.art && /לאן נוסעים|כרטיס אל/.test(question)) q.art = { kind: 'ticket', t: 'רכבת' }; return q; }).filter((q) => !shut(options[q.i]));
+    { const seen = new Map(); for (const q of L) { const n = seen.get(q.key) || 0; seen.set(q.key, n + 1); if (n) q.key += '#' + n; } } // שני מוצרים באותו שם — לכל אחד ציור משלו
     { const G = [...new Set(L.map((q) => q.group || ''))]; L.sort((a, b) => G.indexOf(a.group || '') - G.indexOf(b.group || '') || a.i - b.i); } // כל סוג יחד
     // לוח הצד: כרטיסים עם ציור, או — כשלחלק מהאפשרויות אין מה לצייר, או שהטקסט ארוך — שורות רחבות עם ציור קטן
     if (side && lib) { const A = L.map((q) => q.art || lib.sceneFor(q)), all = A.every(Boolean); L.forEach((q, i) => { if (!q.art) q.art = (all && A[i]) || { kind: null, none: true }; }); } // לכולם ציור, או לאף אחד

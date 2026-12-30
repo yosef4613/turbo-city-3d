@@ -49,7 +49,7 @@ export function closetMenu(H, more = () => []) {
   }
   for (const slot of Object.keys(SLOTS)) {
     if (slot === 'hair' || slot === 'beard') continue; // אצל הספר
-    const L = H.W.items(null, slot).filter((x) => x.owned); if (!L.length) continue;
+    const own = H.W.items(null, slot).filter((x) => x.owned), L = own.filter((x) => x.worn || !own.some((y) => y !== x && y.name === x.name && (y.worn || own.indexOf(y) < own.indexOf(x)))); if (!L.length) continue; // אותו שם פעמיים (מהמערכות ומהחנות) — כרטיס אחד
     for (const x of L) add(x.name, { group: SLOTS[slot], art: artOf(x) }, x.worn, () => { const p = H.W.wear(x.id); H.after(x, p); });
     if (OPTIONAL[slot] && worn[slot]) add(OPTIONAL[slot], { group: SLOTS[slot], art: { kind: 'hanger' }, verb: 'להוריד' }, false, () => { const p = H.W.takeOff(slot); H.after({ slot, name: OPTIONAL[slot] }, p); });
   }
