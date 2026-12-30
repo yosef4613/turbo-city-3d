@@ -248,7 +248,8 @@ export default defineConfig({
             // r4-bridges: הפירוט הקרוב של גשר המיתרים — קובץ משלו, נטען רק ב-600 מ' מהגשר (import() מ-bigbridges/cable/index.js)
             { name: 'cable-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/]cable[\\/]detail\.js$/, priority: 6 },
             // הסחורה שבחלונות (ציור בלבד, בלי ייבוא חזרה אל city — ולכן בלי מעגל): בלי זה המקור של city חצה גם את 2,400,000, התפצל, והמשחק לא עלה
-            { name: 'street-goods', test: /src[\\/]systems[\\/]city[\\/]street[\\/](?:goods|goods_tex|types|door_clear)\.js$/, priority: 7 },
+            // (גרסה 2.5) גם נתוני החניות, השיידר של הרחוב וציור הקרקע — בלי שום ייבוא: city עבר את 1.3 מ"ב אחרי איחוד כל הענפים
+            { name: 'street-goods', test: /src[\\/]systems[\\/]city[\\/]street[\\/](?:goods|goods_tex|types|door_clear|parked_data|shader|ground_paint)\.js$/, priority: 7 },
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
             // maxSize משלו: ב-1,000,000 (הברירת מחדל למעלה) הקוד של city (מקור, לפני כיווץ) חצה את הגבול והתפצל לשני קבצים שמייבאים זה את זה
             // (מעגל — K מ-materials עדיין לא מוגדר כשהקובץ הראשון רץ: "Cannot read properties of undefined (reading 'PLAIN')"); הקובץ אחרי כיווץ ~0.5 מ"ב
