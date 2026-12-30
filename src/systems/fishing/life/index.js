@@ -3,7 +3,7 @@
 // dispose, api}. הכול עובד מול החוזה של ctx.api('fishing') ומאירועי fishing:*, בלי להיכנס לקוד של הדיג עצמו.
 import * as state from './state.js';
 import { current } from './current.js';
-import { buildStand, toWorld } from './stand.js';
+import { buildStand, standSteps, toWorld } from './stand.js';
 import { createTransfer, cooler, disposeTree } from './show.js';
 import { startShift, inHours, hoursText } from './shifts.js';
 import { buildTrophyWall } from './trophy.js';
@@ -206,8 +206,9 @@ export function createLife(ctx) {
     return k ? { x: k.x, z: k.z, heading: k.heading, y: k.y, top: k.top, drop: 0.12 } : null;
   }
   const place = (def) => ({ x: def.x, z: def.z, h: def.heading || 0, y: def.y ?? (call('world', 'heightAt', def.x, def.z) || 0), anchored: !!def.anchored, top: def.top, drop: def.drop || 0 });
-  function build(def, P) {
-    const obj = buildStand(P, def, { noTable: P.anchored, top: P.top });
+  const opts86 = (P) => ({ noTable: P.anchored, top: P.top });
+  const build = (def, P) => show(buildStand(P, def, opts86(P)));
+  function show(obj) {
     // החומרים מתקמפלים לפני שהדוכן מופיע (70 מ' משם) — בלי גמגום בדרך לבריכה
     for (const g of [obj.group, obj.men && obj.men.group]) if (g) { const show = () => { g.visible = true; }, q = call('render', 'prepare', g); if (q && q.then) { g.visible = false; q.then(show, show); } call('render', 'add', g); }
     return obj;
@@ -270,6 +271,20 @@ export function createLife(ctx) {
   }
   const _p = {};
   function playerPos() { const P = api('player'); if (!P) return null; return P.positionInto ? P.positionInto(_p) : P.position && P.position(); }
+  // דוכן שהשחקן מתקרב אליו נבנה בעבודה הדחויה, צעד אחרי צעד (קודם: 13 מ"ש בפריים אחד בנסיעה, פי 4 במעבד חלש)
+  function buildSoon(st) {
+    if (ctx.sync ?? ctx.test) { st.obj = build(st.def, st.P); return; }
+    const it = standSteps(st.P, st.def, opts86(st.P)); st.it = it;
+    ctx.defer((deadline) => {
+      if (st.it !== it) return false; // נבנה כבר בדרך אחרת, או שהשחקן התרחק
+      try {
+        let r; do { r = it.next(); } while (!r.done && performance.now() < deadline);
+        if (!r.done) return true;
+        st.it = null; if (disposed) r.value.dispose(); else st.obj = show(r.value);
+      } catch (e) { st.it = null; ctx.warn('דיג: הדוכן ' + st.def.id + ' — ' + (e && e.message)); stands.delete(st.def.id); }
+      return false;
+    }, { key: 'fish-stand:' + st.def.id, maxWaitMs: 400 });
+  }
   function syncStands() {
     const p = playerPos();
     if (!p || !Number.isFinite(p.x)) return;
@@ -278,7 +293,7 @@ export function createLife(ctx) {
       const dist = Math.hypot(d.x - p.x, d.z - p.z);
       if (!st) { if (dist > NEAR) continue; st = { def: d, obj: null }; stands.set(d.id, st); }
       if (st.obj && st.def.sub !== d.sub && !transfers.length) { st.obj.dispose(); st.obj = null; st.def = d; } // הלוח נתלה כשהסיפור נגמר, גם כשעומדים מולו
-      if (!st.obj && dist < NEAR) { try { st.P = place(d); st.obj = build(d, st.P); } catch (e) { ctx.warn('דיג: הדוכן ' + d.id + ' — ' + (e && e.message)); stands.delete(d.id); } }
+      if (!st.obj && !st.it && dist < NEAR) { try { st.def = d; st.P = place(d); buildSoon(st); } catch (e) { ctx.warn('דיג: הדוכן ' + d.id + ' — ' + (e && e.message)); stands.delete(d.id); } }
       else if (st.obj && dist > FAR && (!shift || shift.id !== d.id)) { st.obj.dispose(); st.obj = null; }
     }
   }
@@ -290,7 +305,7 @@ export function createLife(ctx) {
     if (!inHours(clock().tod, d)) return false;
     if (call('player', 'mode') !== 'foot') { toast('עובדים ברגל', { icon: 'info' }); return false; }
     let st = stands.get(id);
-    if (!st || !st.obj) { const def = standDefs().find((q) => q.id === id); st = { def, obj: null }; st.P = place(def); st.obj = build(def, st.P); stands.set(id, st); }
+    if (!st || !st.obj) { if (st) st.it = null; const def = standDefs().find((q) => q.id === id); st = { def, obj: null }; st.P = place(def); st.obj = build(def, st.P); stands.set(id, st); }
     const E = { ctx, call, data, species, say: (l) => say(l, 'מנהל העבודה'), rnd };
     const run = startShift(kind, E, st.P, st.obj);
     shift = { id, kind, run, def: d };

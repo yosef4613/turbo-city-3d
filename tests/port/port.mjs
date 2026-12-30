@@ -50,7 +50,7 @@ async function shot(page, name) { if (!SHOTS) return; await page.waitForTimeout(
   const cargo = () => t.fleet.find((f) => f.kind === 'container'), small = () => t.fleet.find((f) => f.kind === 'feeder');
   ok(cargo().ph === 'dock' && t.port.docked, 'בתחילת המשחק "נשר הים" ברציף');
   ok(Math.abs(cargo().x - 1182) < 6, 'האונייה צמודה לרציף (x≈1182): ' + cargo().x);
-  ok(t.port.ship && t.port.ship.kind === 'container' && t.port.ship.dwell >= 240 && t.port.ship.slots === 12, 'PORT.ship: הגדולה ברציף, 12 מקומות חיים — ' + JSON.stringify(t.port.ship));
+  ok(t.port.ship && t.port.ship.kind === 'container' && t.port.ship.dwell >= 240 && t.port.ship.stows === 12, 'PORT.ship: הגדולה ברציף, 12 מקומות חיים — ' + JSON.stringify(t.port.ship));
   // המקומות החיים: בקומה העליונה, מול העגורנים (z 2648/2674/2700/2726 ובקטנה 2674/2726), ואין בהם שום מכולה אפויה ברשת
   const slots = await page.evaluate(() => {
     const sc = window.__TC3D.api('render').scene(), out = {};
@@ -112,7 +112,7 @@ async function shot(page, name) { if (!SHOTS) return; await page.waitForTimeout(
   let k2 = 0; for (; k2 < 40 && small().ph !== 'dock'; k2++) { await sim(page, 10); t = await tr(page); }
   ok(small().ph === 'dock' && Math.abs(small().x - 1182) < 1 && small().z === 2700, `הקטנה ברציף העגורנים: ${small().x}, ${small().z}`);
   await sim(page, 10); t = await tr(page);
-  ok(t.port.docked && t.port.ship.kind === 'feeder' && t.port.ship.slots === 8, 'PORT.ship מתחלף לקטנה: ' + JSON.stringify(t.port.ship));
+  ok(t.port.docked && t.port.ship.kind === 'feeder' && t.port.ship.stows === 8, 'PORT.ship מתחלף לקטנה: ' + JSON.stringify(t.port.ship));
   ok(t.port.emptyMax > 60 && t.port.emptyMax <= 190, 'הרציף היה ריק ' + t.port.emptyMax + ' שנ\'');
   { const n0 = t.harbor.stats.sts; for (let k = 0; k < 12 && !(t.harbor.stats.sts > n0); k++) { await sim(page, 10); t = await tr(page); } ok(t.harbor.stats.sts > n0, `העגורנים פורקים גם את הקטנה: ${n0} ← ${t.harbor.stats.sts}`); }
   await cam(page, { x: 1090, y: 34, z: 2620, lx: 1186, ly: 8, lz: 2705, fov: 50 }, [1198.5, 2640]);

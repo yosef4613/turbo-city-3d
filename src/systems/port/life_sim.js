@@ -114,9 +114,9 @@ function createForklifts() {
     } else { // מרימים או מניחים
       f.v = 0; f.w += dt;
       if (f.w > 0.5) {
-        const slot = f.to;
-        if (!f.drop) { if (!f.pal) { f.pal = slot.pal; slot.pal = null; } if (forkTo(f, slot.y + 0.22, dt)) { f.from = slot; next(f); } } else if (forkTo(f, slot.y + 0.06, dt) && f.w > 1) {
-          const p = f.pal; f.pal = null; p.x = PALLET_X; p.z = slot.z; p.y = slot.y; p.h = Math.PI / 2; p.t = ++clock; slot.pal = p; f.from = slot; next(f);
+        const stow = f.to;
+        if (!f.drop) { if (!f.pal) { f.pal = stow.pal; stow.pal = null; } if (forkTo(f, stow.y + 0.22, dt)) { f.from = stow; next(f); } } else if (forkTo(f, stow.y + 0.06, dt) && f.w > 1) {
+          const p = f.pal; f.pal = null; p.x = PALLET_X; p.z = stow.z; p.y = stow.y; p.h = Math.PI / 2; p.t = ++clock; stow.pal = p; f.from = stow; next(f);
         }
       }
     }

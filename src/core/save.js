@@ -145,6 +145,11 @@ export function createSaveManager({ storage, systems, clock, bus }) {
       return true;
     },
     has(slot = 'auto') { return !!resolve(slot).data; },
+    // איפה השחקן עומד בשמירה הזאת ({x, z} או null) — בטעינה, לפני שהמערכות מקבלות אותה
+    where(slot = 'auto') {
+      const d = resolve(slot).data, p = d && d.systems && d.systems.player;
+      return p && Number.isFinite(p.x) && Number.isFinite(p.z) ? { x: p.x, z: p.z } : null;
+    },
     info(slot = 'auto') {
       const d = resolve(slot).data;
       return d ? { at: d.at, day: d.clock && d.clock.day } : null;

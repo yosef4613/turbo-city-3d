@@ -62,6 +62,8 @@ export const JOBS = {
   'audio.gain': async ({ d, rate }) => (await import('../systems/audio/lib/loudness.js')).loudnessGain({ getChannelData: () => d, sampleRate: rate }),
   // בעלייה: מפת הנורמלים של הגלים (render/water.js)
   'water.normal': async ({ n }) => (await import('../systems/render/water_normal.js')).normalPixels(n),
+  // בעלייה: מסכת המים — חוף, עומק וזרימה (render/water_mask.js)
+  'water.mask': async () => (await import('../systems/render/water_mask.js')).maskPixels(),
   // בעלייה (core/prebuild.js): דגמי התפאורה של העיר — מכוניות חונות, רכבי תצוגה וריהוט רחוב
   'city.kinds': async () => (await import('../systems/city/street/kinds_job.js')).buildKinds(),
   // בעלייה (core/prebuild.js): הגאומטריה הקרובה של הרכב שהשחקן מתחיל בו (vehicles/geo_pack.js — כמו geo_worker.js)

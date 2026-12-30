@@ -14,7 +14,7 @@ import { lightingAt, smooth, lerp } from './sun.js';
 import { installAtmosphere, uninstallAtmosphere, ATMO } from './atmo.js';
 import { createSky, applySky } from './sky.js';
 import { installTone, uninstallTone, toneConst } from './tone.js';
-import { createWater, expectNormal, primeNormal } from './water.js';
+import { createWater, expectNormal, primeNormal, primeMask, maskReady } from './water.js';
 import { takePrebuilt } from '../../core/prebuild.js';
 import { SEASON_U, seasonAt, setLook, forceSeason, smooth as sstep, hillsAt, snowAt, dayHash, LOOK, SEASON_NAME, SEASON_DAYS } from '../../shared/season.js'; // r8-seasons
 import { createWeatherState, createRain, createLightning, rainbowTarget, BOLT_T, KINDS } from './weather.js';
@@ -92,6 +92,8 @@ export function drawClassOf(o, m, sky, water) {
   // השטח — אחרון במשטחים: הקרקע שמתחת לכבישים, לבסיסים ולמדרכות (city) נדחית בבדיקת העומק (הכבישים מעליה)
   if (/^world/i.test(tn)) return VEG_RE.test(n) ? DRAW.veg : /terrain|world-ground/i.test(n) ? DRAW.flat + 1 : FLAT_RE.test(n) ? DRAW.flat : DRAW.solid;
   if (/^render:water|^tc-water/i.test(tn)) return DRAW.water;
+  // r8-light: הצללית הרחוקה של אי הדקל חבויה מתחת לאי המפורט — אחרי הקרקע שלו (קודם צבעה מסך וחצי ליד המלון, ונשארו ממנה 390 פיקסלים)
+  if (/^city/i.test(tn) && /city-island-far/.test(n)) return DRAW.flat + 1;
   if (/^city/i.test(tn) && /city-(ground|base|marks)|apron|runway|taxiway|road/i.test(n)) return DRAW.flat;
   return DRAW.solid;
 }
@@ -339,7 +341,7 @@ export default function createRender() {
     ATMO.sunColor.value.r = tmpC2.r; ATMO.sunColor.value.g = tmpC2.g; ATMO.sunColor.value.b = tmpC2.b;
     ATMO.params.value.w = 0.7 * (1 - oc) * (L.sunInt > 0.001 || L.sun.y > -0.2 ? 1 : 0.2);
     ATMO.params.value.z = lerp(9, 4, L.warm);
-    ATMO.night.value = L.night;
+    ATMO.night.value = L.night; SEASON_U.tcNight.value = L.night;
 
     // השמיים (sky.js — אותן עקומות)
     const U = sky.uniforms;
@@ -571,7 +573,7 @@ export default function createRender() {
       return out;
     },
   };
-  let normalP = null; // מפת הנורמלים של הגלים, בדרך מה-Worker
+  let normalP = null, maskP = null, worldIn = false; // מפת הנורמלים של הגלים ומסכת המים, בדרך מה-Worker
   let early = null; // ההגשה המוקדמת (prewarmEarly)
   let live = false; // אחרי prewarm: המשחק רץ (רשת הביטחון של variants.js פעילה)
   // r5-cpu: במסך הטעינה מתקמפל רק מה שנראה בפריים הראשון. השאר (תפאורה של משימות, רכבל, רכבת, אפקטים של משטרה…) — ברקע אחרי
@@ -1236,6 +1238,7 @@ export default function createRender() {
       const wrefl = ctx.params.get('wrefl');
       expectNormal();
       normalP = takePrebuilt('water.normal').then(primeNormal);
+      maskP = takePrebuilt('water.mask').then((d) => { primeMask(d); if (worldIn && maskP && water.bare && !lost) bakeWater(null); });
       water = createWater({ quality, weak, refl: wrefl, lakes: 'later', sectors: ctx.params.get('wsec') !== '0' }); // המסכה האמיתית — ב-world:loaded (או ב-prewarm)
       scene.add(water.mesh);
       shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0', depthOnly: ctx.params.get('shcolor') !== '1', skipLocal: ctx.params.get('lskip') !== '0' });
@@ -1283,7 +1286,10 @@ export default function createRender() {
       ctx.on('world:loaded', () => {
         const wd = ctx.api('world').data && ctx.api('world').data();
         const lakes = wd && wd.water && wd.water.lakes;
-        if (water.bare || (Array.isArray(lakes) && lakes.length)) bakeWater(Array.isArray(lakes) && lakes.length ? lakes : null);
+        const has = Array.isArray(lakes) && lakes.length > 0;
+        worldIn = true;
+        if (has) maskP = null; else if (!maskReady() && maskP && !(ctx.sync ?? ctx.test)) return; // המסכה עוד ב-Worker: המים ייבנו כשתגיע
+        if (water.bare || has) bakeWater(has ? lakes : null);
       });
 
       applyLighting();
@@ -1452,6 +1458,7 @@ export default function createRender() {
       if (snap) { const j = snap; snap = null; let c = null; try { const d = renderer.domElement; c = document.createElement('canvas'); c.width = d.width; c.height = d.height; c.getContext('2d').drawImage(d, 0, 0); } catch (e) { ctx.warn('צילום: ' + (e && e.message)); } j.res(c); }
       if (shotJob && ++shotJob.n >= 3) { const j = shotJob; shotJob = null; let ok = false; try { ok = !!j.grab(); } catch (e) { ctx.warn('צילום הרחוב: ' + (e && e.message)); } photoBack(j); j.res(ok); }
       variants.flushAsync(camera); // חומרים שנולדו באמצע המשחק — הקומפילציה שלהם ברקע (variants.js)
+      variants.pin(); // תוכניות שהודרו נשארות גם כשהמבנה שלהן משוחרר
       statsCache = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, gpu: gpuCost(skipSh) };
     },
     // קומפילציה מראש (נקרא מהליבה אחרי שכל המערכות עלו, לפני שמסך הטעינה נעלם) — precompile.js: הסצנה (גם אובייקטים
@@ -1488,7 +1495,9 @@ export default function createRender() {
       try {
       if (early) await early.catch(() => null);
       if (normalP) { await normalP; normalP = null; } // מפת הגלים (water.js)
+      if (maskP) { await maskP; maskP = null; }
       if (water.bare) bakeWater(null); // העולם לא הודיע world:loaded
+      primeMask(null); // מה שלא נוצל (מצב בדיקה בונה מיד) — משתחרר
       applyLighting();
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);

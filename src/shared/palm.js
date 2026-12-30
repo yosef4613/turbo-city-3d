@@ -260,7 +260,7 @@ function palmPlaces(trees, lamps, parked) {
   for (const u of [-44, -21, -7, 13.5, 29.5, 46]) trees.push([-237 + u, 26.2]);
   for (const u of [-41, -16, 5, 20, 41]) lamps.push([-237 + u, 24.8, 0, 1]);
 }
-export const DOCK_CUT = { 21: 6, 62: 7, 89: 4, 97: 8, 107: 2, 117: 6, 118: 6, 135: 4, 144: 2, 145: 6 };
+export const DOCK_CUT = { 21: 6, 62: 7, 89: 4, 97: 8, 98: 4, 107: 2, 117: 6, 118: 6, 135: 4, 144: 2, 145: 8, 168: 3 };
 let PLAN = null;
 /** הכול במקומי [s, l]; dir — וקטור יחידה מקומי. מגרש: { id, fr, s, l, dir (מהכביש לים), w, d, type, tip } */
 export function palmPlan() {

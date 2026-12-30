@@ -10,7 +10,7 @@
 // בהדרגה — כך המכסה של low (‏420 חתיכות) מספיקה, ואין "קו" שבו השדה נגמר.
 import { inNorth, northField, LAKE } from '../../shared/north.js';
 import * as THREE from 'three';
-import { Builder, CELL, cellUV, UV_BLOOM } from './trees.js';
+import { Builder, CELL, cellUV, UV_BLOOM, UV_SPIKE } from './trees.js';
 import { heightAt, isWater, coastSigned, noise2 } from '../../shared/terrain.js';
 import { NB, MAP } from './masks.js';
 
@@ -149,11 +149,12 @@ function flowerPatch(seed, petal, { h = 0.3, spike = false, leaf = '#6E9A45' } =
   }
   if (spike) { // תורמוס: שיבולי פרחים זקופות
     for (let i = 0; i < 11; i++) {
-      const a = i * 2.399963 + 1, d = Math.sqrt((i + 0.3) / 11) * 0.85, H = h * (1.25 + r() * 0.5), x = Math.cos(a) * d, z = Math.sin(a) * d, w = 0.075, q = r() * 3.14;
-      const s = V(Math.cos(q) * w, 0, Math.sin(q) * w), k = 0.85 + r() * 0.3;
-      const lo = V(x, h * 0.45, z), m = V(x, H * 0.7, z), top = V(x, H + 0.06, z);
-      b.tri(m.clone().sub(s), m.clone().add(s), top, UP, UP, UP, mul(p, k), mul(p, k), mul(p, 1.35 * k), 0.3, 0.3, 0.4);
-      b.tri(m.clone().add(s), m.clone().sub(s), lo, UP, UP, UP, mul(p, k), mul(p, k), mul(p, 0.75 * k), 0.3, 0.3, 0.2);
+      const a = i * 2.399963 + 1, d = Math.sqrt((i + 0.3) / 11) * 0.85, H = h * (1.25 + r() * 0.5), x = Math.cos(a) * d, z = Math.sin(a) * d, w = 0.078, q = r() * 3.14;
+      // (r8-beauty) שיבולת מצוירת באטלס (UV_SPIKE) במקום מעוין חלק — אותם 2 משולשים
+      const u = V(Math.cos(q) * w, 0, Math.sin(q) * w), k = 0.85 + r() * 0.3, y0 = h * 0.22, y1 = H + 0.08, le = (r() - 0.5) * 0.12;
+      const P = [V(x - u.x, y0, z - u.z), V(x + u.x, y0, z + u.z), V(x + u.x + le, y1, z + u.z), V(x - u.x + le, y1, z - u.z)], c0 = mul(p, 0.8 * k), c1 = mul(p, 1.45 * k), U = UV_SPIKE;
+      b.tri(P[0], P[1], P[2], UP, UP, UP, c0, c0, c1, 0.2, 0.2, 0.4, U[0], U[1], U[2]);
+      b.tri(P[0], P[2], P[3], UP, UP, UP, c0, c1, c1, 0.2, 0.4, 0.4, U[0], U[2], U[3]);
     }
     return b.geometry();
   }
