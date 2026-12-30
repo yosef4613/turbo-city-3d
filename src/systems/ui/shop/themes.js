@@ -47,6 +47,7 @@ export function themeOf(w, title) {
   let k = w.key, base = PLACES[k] || null, layout = base ? base.layout : 'talk', c = base && base.c, set = (base && base.set) || 'marble', sub = w.sub || (base && base.sub) || ''; const info = w.brand || k ? brandInfo(w.brand || k) : null;
   if (!c) { const q = info && info.colors; c = q ? [q.deep, q.accent, q.light] : ['#16222e', '#ffc53a', '#eef3f6']; } if (w.c) c = w.c;
   if (w.line && AIRLINES[w.line]) c = [AIRLINES[w.line][0], AIRLINES[w.line][1], '#f2f5f8'];
+  { const n = parseInt(String(c[2] || '').slice(1), 16), v = (n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11; if (!(v > 170)) c = [c[0], c[1], '#f4f1e8']; } // הבהיר של המותג באמת בהיר — הוא הכתב על הרקע הכהה
   let tex = base && base.tex, serif = base && base.serif;
   if (LIFT.test(title)) { layout = 'tower'; } else if (w.building || w.key === 'sky' || w.key === 'air') { if (FOOD.test(title) && layout !== 'menu') { layout = 'menu'; set = w.key === 'sailhotel' ? 'linen' : 'wood'; serif = w.key === 'sailhotel' ? 1 : 0; tex = null; } else if (MED.test(title)) layout = 'clinic'; else if (/מזכרות/.test(title)) { layout = 'vitrine'; set = 'blue'; } }
   if (w.layout) layout = w.layout; if (w.set) set = w.set;
