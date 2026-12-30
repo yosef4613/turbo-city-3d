@@ -340,7 +340,7 @@ export function createFullMap(U) {
 
   // ===== המפה הצבעונית =====
   const hits = (taken, a) => { for (const b of taken) if (a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]) return true; return false; };
-  const free = (taken, a) => { if (hits(taken, a)) return false; taken.push(a); return true; };
+  const free = (taken, a) => { if (hits(taken, a)) return false; taken.push(a); (taken.names || (taken.names = [])).push(a); return true; }; // names — רק השמות: דלת זזה מהם
   // הפאנלים שמכסים את המפה — שם לא כותבים שמות (נמדד פעם אחת בפתיחה ובשינוי גודל)
   function panels() {
     if (!V.pan) { const b = root.getBoundingClientRect(), k = b.width ? V.w / b.width : 1; V.pan = [list.el, legend, infoEl, ...ui.querySelectorAll(root.classList.contains('nokeys') ? '.title, .zoom' : '.title, .keys, .zoom'), ...document.querySelectorAll('.tcui .helpl .kb-row.f1')].map((e) => e.getBoundingClientRect()).filter((q) => q.width).map((q) => [(q.left - b.left) * k - 4, (q.top - b.top) * k - 4, (q.right - b.left) * k + 4, (q.bottom - b.top) * k + 4]); const O = 1e5; V.pan.push([-O, -O, 4, O], [V.w - 4, -O, O, O], [-O, -O, O, 4], [-O, V.h - 4, O, O]); } // וגם שפת המסך: שם לא נחתך
@@ -485,7 +485,8 @@ export function createFullMap(U) {
         g.fillStyle = col; g.beginPath(); g.arc(x, y, 2.7, 0, Math.PI * 2); g.fill();
         hot.push({ x, y, hw: 6, hh: 6, q });
       } else {
-        const r = q.shop ? 6 : 8;
+        const r = q.shop ? 6 : 8, spot = taken.names && [[0, 0], [0, -14], [0, 14], [0, -22], [0, 22], [-22, 0], [22, 0]].find(([a, b]) => !hits(taken.names, [x + a - r, y + b - r, x + a + r, y + b + r])); // סמל של דלת לא מכסה שם
+        if (spot) { x += spot[0]; y += spot[1]; }
         g.fillStyle = 'rgba(16,28,44,.9)'; g.strokeStyle = q.shop ? 'rgba(255,255,255,.7)' : '#ffffff'; g.lineWidth = q.shop ? 1 : 1.5;
         g.beginPath(); if (q.shop) g.roundRect(x - r, y - r, 2 * r, 2 * r, 3.5); else g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
         drawIcon(g, V.s < DOOR_S && !q.shop ? p.icon : 'door', x - r * 0.72, y - r * 0.72, r * 1.44, col, 2.3);
