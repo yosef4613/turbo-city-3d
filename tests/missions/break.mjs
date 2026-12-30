@@ -380,6 +380,18 @@ const CASES = {
     P.teleport(927, 1185, 0); await B.run(0.5, 5); out.push(['על המזח: מחפשים את העמוד', M.active().phase === 'mini_posts' && !/במים/.test(M.active().objective), M.active().objective]);
     return out;
   }),
+  // (r8-walk-b) m18: שני עמודי תאורה של הקניון עמדו באמצע המעבר בחניון. נוסעים ישר, מצד לצד, ומגיעים
+  mall_lane: async (h) => h.ev(async () => {
+    const { T, P, V, M } = B, out = (B.rows = []), U = [0.99828, -0.05863], N = [0.05863, 0.99828], at = (t, o) => [2192.6 + U[0] * t + N[0] * o, 1272.4 + U[1] * t + N[1] * o], C = T.api('city'), bad = new Set();
+    for (const side of [-1, 1]) {
+      await B.clean(); await B.begin('m18', 0); const [x, z] = at(side < 0 ? 30 : 120, 6.4), h0 = Math.atan2(-side * U[0], side * U[1]); if (!P.vehicle()) P.enter(B.car('minivan'), true); const id = P.vehicle(); V.teleport(id, { x, z, heading: h0 });
+      for (const v of V.list()) if (v.id !== id && Math.hypot(v.x - 2267, v.z - 1274) < 90) V.despawn(v.id); T.step(20);
+      for (let t = 26; t <= 124; t += 3) { const q = at(t, 6.4); for (const c of C.collidersNear(q[0], q[1], 3) || []) if (c.h > 0.4 && c.minX < q[0] + 2 && c.maxX > q[0] - 2 && c.minZ < q[1] + 2 && c.maxZ > q[1] - 2) bad.add(c.id); }
+      T.input.hold('up'); let far = 0; for (let k = 0; k < 60 && far < 75; k++) { T.step(15); const v = V.get(id); if (!v) break; far = Math.hypot(v.x - x, v.z - z); if (k % 10 === 0) await B.wait(4); } T.input.release('up');
+      out.push([`נוסעים ישר ${side < 0 ? 'ממערב למזרח' : 'ממזרח למערב'}`, far >= 75, Math.round(far) + ' מ\'']);
+    }
+    out.push(['ואין עמוד באמצע הנתיב', !bad.size, [...bad].join(',')]); return out;
+  }),
 };
 if (argv.includes('--list')) { console.log(Object.keys(CASES).join('\n')); process.exit(0); }
 const only = opt('only').split(',').filter(Boolean), [pa, pn] = (opt('part') || '1/1').split('/').map(Number), names = Object.keys(CASES).filter((k) => !only.length || only.includes(k)).filter((_, i) => i % pn === pa - 1);
