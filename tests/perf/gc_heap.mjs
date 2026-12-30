@@ -18,7 +18,7 @@ if (!argv.includes('--parse-only')) {
   const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 160, height: 90 } });
-  await page.goto(server.url + `?test&nosave&nomenu&rq=${Q}&tod=12&seed=3`);
+  await page.goto(server.url + `?test&realidle&nosave&nomenu&rq=${Q}&tod=12&seed=3`);
   await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
   await page.evaluate(() => window.__TC3D.step(120));
   const cdp = await page.context().newCDPSession(page);
@@ -81,13 +81,14 @@ function pathOf(n) {
   return parts.reverse().join('');
 }
 const add = (m, k, sz, cnt = 1) => { let a = m.get(k); if (!a) m.set(k, (a = [0, 0, 0])); a[0] += sz; a[1] += cnt; a[2] = Math.max(a[2], sz); };
-const strPaths = new Map(), strSample = new Map(), strVals = new Map(), byType = new Map(), objPaths = new Map(), numArrays = new Map(), bigArrays = new Map(), heapNums = new Map(), shapes = new Map();
+const buffers = new Map(), strPaths = new Map(), strSample = new Map(), strVals = new Map(), byType = new Map(), objPaths = new Map(), numArrays = new Map(), bigArrays = new Map(), heapNums = new Map(), shapes = new Map();
 let total = 0;
 for (let n = 0; n < N; n++) {
   const t = type(n), sz = size(n); total += sz;
   add(byType, t, sz);
   if (parent[n] < 0 || n === 0) continue;
   if (t === 'number') { add(heapNums, pathOf(n), sz); continue; }
+  if (t === 'native' && sz > 16384) { add(buffers, pathOf(n).replace('<backing_store>', ''), sz); continue; }
   if (t === 'string') {
     const k = pathOf(n); add(strPaths, k, sz);
     let a = strSample.get(k); if (!a) strSample.set(k, (a = [])); if (a.length < 2) a.push(name(n).slice(0, 40).replace(/\n/g, ' '));
@@ -130,6 +131,7 @@ const tail = (m) => { const o = new Map(); for (const [k, v] of m) { const t = k
 console.log(`\nמערכי JS של מספרים בלבד (מאגר ≥64 בתים): ${MB(sum(numArrays)[0])} מ"ב ב-${sum(numArrays)[1]} מערכים`);
 show('מערכי מספרים — לפי שרשרת (מועמדים ל-TypedArray):', numArrays, 30);
 show('שאר המערכים — לפי שרשרת (גודל עצמי):', bigArrays, 20);
+show('מאגרים (ArrayBuffer מעל 16 ק"ב) — לפי שרשרת:', buffers, Number(arg('--buf', 40)));
 show('אובייקטים — לפי שרשרת, לפי כמות:', objPaths, 30, 1);
 show('אובייקטים — לפי צורה (בנאי {שדות}):', shapes, 30, 1);
 show('מספרים מקופסים (HeapNumber) — לפי שרשרת:', heapNums, 15, 1);
