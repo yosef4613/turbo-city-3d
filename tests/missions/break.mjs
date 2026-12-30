@@ -5,10 +5,22 @@ import path from 'node:path';
 import { openB, ROOT } from './breaker/lib.mjs';
 const argv = process.argv.slice(2), opt = (k) => (argv.find((a) => a.startsWith(`--${k}=`)) || '').slice(k.length + 3);
 const CASES = {
+  // (r8-walk-b) m20 מתחילה בחדר השינה: הסמן מוביל למדרגות, ואז לדלת, ולא אל המרינה דרך הקיר
+  home_out: async (h) => h.ev(async () => {
+    const { M, P, T } = B, out = (B.rows = []), H = T.api('home'); await B.clean(); H.enter({ force: true }); await B.waitFor(() => H.inside(), 10, 40); await B.run(1, 10);
+    await B.begin('m20', 0); if (!H.inside()) { H.enter({ force: true }); await B.waitFor(() => H.inside(), 10, 40); } await B.run(1, 10); const g = M.guide().point, w = H.walker();
+    out.push(['בתוך הבית', !!w], ['הסמן אומר איך יוצאים', !!g && /מדרגות|יציאה/.test(g.label) && Math.hypot(g.x - w.x, g.z - w.z) < 30, g && g.label]); return out;
+  }),
+  // (r8-walk-b) m19: המנוע נכבה — "F — משוך בחוט" על המסך, לא מוסתר בפסים שחורים
+  cord_hud: async (h) => h.ev(async () => {
+    const { M, T } = B, out = (B.rows = []); await B.clean(); await B.begin('m19', 4); await B.until({ step: 'm19.s3b', phase: 'stall' });
+    const ok = await B.waitFor(() => /^F/.test(M.active().objective), 12); T.render(); const e = document.querySelector('.objective'), r = e.getBoundingClientRect();
+    out.push(['מגיעים למשיכת החוט', ok, M.active() && M.active().objective], ['וההוראה על המסך', document.querySelector('.tcui').dataset.hud !== 'cine' && r.width > 0]); return out;
+  }),
   // (r8-walk-b) m18: נוסעים עד הדלת של מחסן 228 ויורדים. ההוראה אומרת לצאת, הרכב מתגלגל מהפתח, ונכנסים בהליכה
   door_car: async (h) => h.ev(async () => {
     const { M, P, V, T } = B, out = (B.rows = []), RM = T.api('city').rooms();
-    await B.clean(); const vid = B.car('minivan'); await B.begin('m18', 1); const v = P.vehicle() || vid, d = RM.door('port');
+    await B.clean(); B.car('minivan'); await B.begin('m18', 1); const d = RM.door('port'); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } const v = V.spawn('minivan', { x: d.wx + d.nx * 3, z: d.wz + d.nz * 3, heading: 0 }, { driver: 'none' });
     V.teleport(v, { x: d.wx + d.nx * 2.3, z: d.wz + d.nz * 2.3, heading: Math.atan2(-d.nx, d.nz) }); if (!P.vehicle()) P.enter(v, true); await B.run(1.5, 10);
     out.push(['ברכב מול הדלת: ההוראה אומרת לצאת', /צא מהרכב/.test(M.active().objective), M.active().objective]);
     const q0 = V.get(v); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } P.teleport(d.wx + d.nx * 6 + d.nz * 2.5, d.wz + d.nz * 6 - d.nx * 2.5, 0); await B.run(4, 10);

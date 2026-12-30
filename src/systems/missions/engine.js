@@ -669,7 +669,7 @@ export function createEngine(ctx, story, acts) {
     const near = guide.tick(dt), k = busy ? null : guide.keys(M.obj);
     const room = api('city').rooms ? api('city').rooms() : null;
     if (k) ui.missionPrompt({ keys: [k.key], text: k.text, over: !(room && room.inside && room.inside()) });
-    else if (!busy && near && !comms.busy()) ui.missionPrompt({ keys: ['F'], text: 'מה עכשיו? לשאול את ' + comms.charName(near), small: true });
+    else if (!busy && near && !comms.busy()) ui.missionPrompt({ keys: ['F'], text: 'מה עכשיו? לשאול את ' + (/[a-z]/i.test(comms.charName(near)) ? 'האיש' : comms.charName(near)), small: true });
     else ui.missionPrompt(null);
     const loud = goals.loud(), inside = !busy && guide.me().room, q = !busy && (loud || inside) ? guide.point() : null;
     if (q || shownPtr) ui.pointer(q ? { ...q, loud } : null);
@@ -872,8 +872,9 @@ export function createEngine(ctx, story, acts) {
     if (flowOn) {
       const fs = flow.state();
       if (n.state === 'ready' && n.call && fs && fs.id === n.id && !resume[n.id]) {
-        if (fs.phase === 'ring') return `${n.giverName} על הקו · G לענות`;
-        if (fs.phase === 'missed') return `${q} — שיחה שלא נענתה מ${n.giverName} · G לחזור`;
+        const who = fs.char ? comms.charName(fs.char) : n.giverName; // מי שבאמת מתקשר (m20: יעקב, לא נחום)
+        if (fs.phase === 'ring') return `${who} על הקו · G לענות`;
+        if (fs.phase === 'missed') return `${q} — שיחה שלא נענתה מ${who} · G לחזור`;
         if (fs.kind === 'call') return freeText();
       }
       if (n.state === 'soon') return freeText();
