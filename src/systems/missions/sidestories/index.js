@@ -34,7 +34,7 @@ export function createSideStories(E, defs, h) {
       if (!open(d)) continue;
       const i = h.resumeAt(d.id), at = i != null ? stepAt(d, i) : d.start.at, q = typeof at === 'string' ? E.place(at, 'road') : at;
       if (!q || !Number.isFinite(q.x)) continue;
-      out.push({ d, at, resume: i != null, dist: Math.hypot(q.x - p.x, q.z - p.z) - (i != null ? 5000 : 0) }); // מה שכבר התחילו — קודם
+      out.push({ d, at, resume: i != null, dist: Math.hypot(q.x - p.x, q.z - p.z) - (i != null ? 5000 : d.start.feast ? 4000 : 0) }); // מה שכבר התחילו — קודם, ואחריו משימת החג של עכשיו
     }
     out.sort((a, b) => a.dist - b.dist);
     // מי שעומדים מולו לא נעלם מהרשימה כשסיפור אחר מתקרב

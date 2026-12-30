@@ -56,6 +56,13 @@ export const MORE_ONE = {
     [64, 60, 62, 55].forEach((m, i) => bell(c, lp, t + i * 0.72, mtof(m), 0.10 * v, 2.2));
     return bell(c, lp, t + 3.4, mtof(48), 0.15 * v, 3.6);
   },
+  /* שופר (ראש השנה): קול ארוך שעולה בסוף, ואחריו שלושה קצרים */
+  shofar(c, o, t, p) {
+    const v = V(p), bp = filt(c, 'bandpass', 900, 0.7, o);
+    const one = (t0, d, f0, f1) => { const g = env(c, bp, t0, 0.07, 0.5 * v, d, 0.18), lp = filt(c, 'lowpass', 1900, 1.2, g); for (const k of [1, 1.004]) { const q = osc(c, 'sawtooth', f0 * k * 0.96, t0, t0 + d + 0.35, lp); q.frequency.linearRampToValueAtTime(f0 * k, t0 + 0.09); q.frequency.setValueAtTime(f0 * k, t0 + d * 0.72); q.frequency.linearRampToValueAtTime(f1 * k, t0 + d); } noise(c, 'pink', t0, t0 + d, env(c, filt(c, 'bandpass', 1500, 1, o), t0, 0.05, 0.035 * v, d, 0.1)); };
+    one(t, 1.9, 392, 415); for (let i = 0; i < 3; i++) one(t + 2.4 + i * 0.62, 0.42, 392, 400);
+    return t + 4.8;
+  },
   /* תקתוק המנגנון */
   clockTick(c, o, t, p) {
     noise(c, 'white', t, t + 0.05, env(c, filt(c, 'bandpass', 2100, 3, o), t, 0.001, 0.12 * V(p), 0.004, 0.02));

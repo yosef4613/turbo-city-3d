@@ -23,6 +23,7 @@ import { createGuard } from './guard.js';
 import { createSideStories, rewardOf } from './sidestories/index.js';
 import { condOk, setCondSource } from './sidestories/cond.js';
 import { addCast } from './sidestories/load.js';
+import { calendar } from '../../shared/calendar.js';
 import { isWater as terrainIsWater } from '../../shared/terrain.js';
 
 const START_RADIUS = 25;
@@ -661,7 +662,7 @@ export function createEngine(ctx, story, acts) {
   const rng = () => rngS || (rngS = ctx.rng('jobs'));
   const side = createSide(E, story.side, acts);
   // ---------- סיפורי הצד (sidestories/) ----------
-  setCondSource({ flag: (n) => flags[n], done: (id) => done.has(id), phase: (n) => isPhase(n) });
+  setCondSource({ flag: (n) => flags[n], done: (id) => done.has(id), phase: (n) => isPhase(n), feast: () => calendar.feast(ctx.clock.day, ctx.clock.tod) });
   const sides = createSideStories(E, story.sides || [], {
     isDone: (id) => done.has(id), resumeAt: (id) => resume[id] ?? null, tod: () => ctx.clock.tod,
     active: () => (M ? { id: M.id, index: M.index } : null), talking: () => comms.busy() || !!npcConv || director(),

@@ -9,6 +9,8 @@ export const SITES = {
   market: { x: 1335, z: 1833, r: 40 },
   beach: { x: 884, z: 1596, r: 45 },    // ל"ג בעומר: החוף מול הטיילת
   park: { x: 2728, z: 1690, r: 40 },    // ט"ו בשבט: פארק העיר
+  yard: { x: 2706, z: 2535, r: 24 },    // סוכות: החצר של השכן (רחוב בפרברים)
+  shul: { x: 1783.5, z: 1131.3, r: 40 }, // שבועות: רחבת בית הכנסת הגדול
 };
 const PARTY = ['#E2504A', '#F2C14E', '#3F8FD0', '#5FA84B', '#B35CC0', '#F08A3C'];
 const WARM = ['#FFD98A', '#FFE9B8', '#FFC45A'];
@@ -53,7 +55,7 @@ const bigBox = (p, r, y, f, w, hh, d, c = '#C89A62') => { p.box(r, y, f, w, hh, 
 const hanuka = {
   square(p, O) {
     const q = SITES.square;
-    garland(p, O, 'bulbs', WARM);
+    garland(p, O, O.flag('hanuka_lit') || O.flag('light') ? 'bulbs' : 'dark', O.flag('hanuka_white') ? ['#FFFFFF', '#F4F8FF'] : WARM);
     // החנוכייה הגדולה: צפונית למזרקה, פונה דרומה אל הכיכר, על במת אבן
     const x = q.x + 1, z = q.z - 19;
     p.at(x, O.y(x, z), z, S).box(0, 0, 0, 11, 0.45, 5, '#D9C7A3', { top: '#EBDDBE' }).box(0, 0.45, 0, 7.4, 0.5, 3.6, '#CDB88F', { top: '#E4D3AC' }).box(0, 0.95, 0, 4.4, 0.6, 2.4, '#D9C7A3', { top: '#EBDDBE' });
@@ -171,6 +173,11 @@ const shavuot = {
   },
   market(p, O) { const q = SITES.market, X = q.x - 5, Z = q.z + 0.5; const b = stall(p, O, X, Z, N, 4.6, '#5FA84B', (r, i) => p.pot(r, 0.92, 0, 0.7).flowers(r, 1.12, 0, 1, [BLOOM[i % 5], BLOOM[(i + 1) % 5]], i)); seller(O, b.x, b.z, N, '#3E7A4A'); man(O, X, Z - 2, S, 2);
     const c = stall(p, O, X + 9, Z, N, 4.2, '#F4EFE2', (r, i) => (i % 2 ? p.cyl(r, 0.92, 0, 0.2, 0.2, 0.14, '#F6EBCB', 10, { top: '#FFF7DF' }) : p.cyl(r, 0.92, 0, 0.17, 0.17, 0.2, '#EFC65A', 9, { top: '#F6DC8E' })), 6); seller(O, c.x, c.z, N, '#F6F3EA'); kid(O, X + 8.6, Z - 2, S, '#3F8FD0'); for (let i = 0; i < 6; i++) { const x = X + 2.6 + (i % 3) * 1.1, z = Z - 0.4 - Math.floor(i / 3); p.at(x, O.y(x, z), z, 0).pot(0, 0, 0, 1.4).flowers(0, 0.4, 0, 1.6, BLOOM, i); } },
+  shul(p, O) { // הרחבה של בית הכנסת: שדרת עציצים, ושלושה סידורי פרחים שהשחקן מניח
+    const q = SITES.shul, a = 0.0595, at = (v, s) => [q.x + v * Math.cos(a) + s * Math.sin(a), q.z - v * Math.sin(a) + s * Math.cos(a)];
+    for (let i = 0; i < 10; i++) { const [x, z] = at(i % 2 ? 6 : -6, -12 + Math.floor(i / 2) * 5.6); p.at(x, O.y(x, z), z, i).pot(0, 0, 0, 1.8).flowers(0, 0.5, 0, 2, BLOOM, i); O.solid(x, z, 0.7, 0.7, 1); }
+    [[-10, -9], [10, -9], [0, 14]].forEach(([v, s], i) => { const [x, z] = at(v, s); if (!O.flag('shavuot_' + (i + 1))) return; p.at(x, O.y(x, z), z, S); if (i < 2) { p.box(0, 0, 0, 2.6, 0.6, 1.1, '#A9653C', { top: '#4A3424' }); for (let k = 0; k < 4; k++) p.flowers(-0.95 + k * 0.63, 0.6, 0, 2.1, BLOOM, k + i); O.solid(x, z, 2.6, 1.1, 1.2); } else { for (let k = 0; k <= 14; k++) { const t = PI * (k / 14), X = -Math.cos(t) * 2.6, Y = 0.3 + Math.sin(t) * 3.2; p.ball(X, Y, 0, 0.36, k % 2 ? '#4E8B3A' : '#6BA84A', 6, 4).ball(X, Y + 0.12, 0.3, 0.14, BLOOM[k % 5], 6, 3).ball(X + 0.14, Y - 0.1, -0.3, 0.12, BLOOM[(k + 2) % 5], 5, 3); } } });
+  },
   // ירק ופרחים: אדנית בחלון, ושני עציצים וקשת ירוקה סביב הדלת
   house(p, F, O, R) {
     for (const w of F.windows(2)) { p.at(w.x, w.y, w.z, F.h).box(0, -0.2, 0.2, 1.1, 0.2, 0.26, '#A9653C'); for (let i = 0; i < 4; i++) p.ball(-0.4 + i * 0.27, 0.06, 0.2, 0.16, i % 2 ? '#4E8B3A' : '#6BA84A', 4, 2).ball(-0.42 + i * 0.27, 0.17, 0.27, 0.075, BLOOM[Math.floor(R() * 5)], 4, 2); }
@@ -197,6 +204,11 @@ const sukkot = {
     [[-13, '#E2B12E', etrog, 7], [-5.5, '#5FA84B', lulav, 8], [2, '#3E8E6A', greens, 6], [9.5, '#E2B12E', etrog, 7]].forEach(([dx, c, fn, n], i) => { const X = q.x + dx, b = stall(p, O, X, Z, N, 5, c, fn, n); seller(O, b.x, b.z, N, i % 2 ? '#2F6E55' : '#EFE9DA'); man(O, X - 0.8, Z - 2, S, i); if (i % 2) kid(O, X + 0.5, Z - 2.1, S, PARTY[i]); else man(O, X + 1, Z - 2.2, S + 0.2, i + 1); });
     p.at(q.x + 3, O.y(q.x + 3, q.z - 3), q.z - 3, 0); for (let i = 0; i < 14; i++) p.beam([-1.2 + i * 0.18, 0.05, -0.4], [-1.3 + i * 0.19, 0.25 + (i % 3) * 0.12, 1.4], 0.05, i % 2 ? '#7FA04A' : '#8FB25A');
   },
+  yard(p, O) { // הסוכה שבונים לשכן: מסגרת, דפנות, סכך וקישוטים — לפי מה שכבר נעשה
+    const q = SITES.yard, k = [1, 2, 3, 4].filter((i) => O.flag('sukkot_' + i)).length, Y = O.y(q.x, q.z); p.at(q.x, Y, q.z, S);
+    if (k) { p.sukkah(0, 0, 0, 4.4, 3.4, 2.5, '#C9DCE8', { part: [0, 0.5, 2, 3, 4][k] }); for (const s of [-1, 1]) O.solid(q.x + s * 2.2, q.z, 0.2, 3.4, 2.4); if (k > 1) O.solid(q.x, q.z - 1.7, 4.4, 0.2, 2.4); }
+    if (k < 3) { p.at(q.x - 4.2, O.y(q.x - 4.2, q.z + 1), q.z + 1, 0.2); for (let i = 0; i < 6 - k * 2; i++) p.box(0, i * 0.08, -0.2 + (i % 3) * 0.2, 2.2, 0.07, 0.12, PLANK[i % 4]); }
+  },
   // סוכה בראש עמודת המרפסות, או ליד הכניסה לבית
   house(p, F, O, R) {
     let done = false;
@@ -209,8 +221,8 @@ const sukkot = {
 const FRUIT = [['#8A4A2A', '#6E3A20'], ['#6A2F55', '#7A3F6E'], ['#E07B2A', '#F0A03A'], ['#C8413A', '#D8622A'], ['#7A9A3A', '#94B04A']];
 const shvat = {
   park(p, O) { // חורשה חדשה: בורות, שתילים, עגלה ומשפכים. השתילים שהשחקן נטע נשארים
-    const q = SITES.park, n = O.flag('shvat_trees') ? 15 : 9;
-    for (let i = 0; i < 15; i++) { const x = q.x - 8 + (i % 5) * 4, z = q.z - 5 + Math.floor(i / 5) * 4.4; p.at(x, O.y(x, z), z, i).cyl(0, -0.05, 0, 0.75, 0.55, 0.14, '#5E4430', 9, { top: '#4A3424' }); if (i < n) { p.tree(0, 0.05, 0, 1 + (i % 3) * 0.14, ['#5E9A3E', '#7FAE4A', '#4E8B3A'][i % 3]).beam([0.22, 0, 0], [0.16, 1.15, 0], 0.04, '#B98A52'); O.solid(x, z, 0.3, 0.3, 1.6); } }
+    const q = SITES.park, on = (i) => i < 12 || O.flag('shvat_' + (i - 11));
+    for (let i = 0; i < 15; i++) { const x = q.x - 8 + (i % 5) * 4, z = q.z - 5 + Math.floor(i / 5) * 4.4; p.at(x, O.y(x, z), z, i).cyl(0, -0.05, 0, 0.75, 0.55, 0.14, '#5E4430', 9, { top: '#4A3424' }); if (on(i)) { p.tree(0, 0.05, 0, 1 + (i % 3) * 0.14, ['#5E9A3E', '#7FAE4A', '#4E8B3A'][i % 3]).beam([0.22, 0, 0], [0.16, 1.15, 0], 0.04, '#B98A52'); O.solid(x, z, 0.3, 0.3, 1.6); } }
     const X = q.x + 13, Z = q.z; p.at(X, O.y(X, Z), Z, W).box(0, 0.35, 0, 2.6, 0.5, 1.3, '#3E8E6A', { top: '#4A3424' }); for (const a of [-0.8, 0.8]) for (const b of [-0.7, 0.7]) p.cyl(a, 0, b, 0.26, 0.26, 0.5, '#23272B', 8); for (let i = 0; i < 8; i++) p.pot(-0.95 + (i % 4) * 0.62, 0.85, i > 3 ? 0.3 : -0.3, 0.8).tree(-0.95 + (i % 4) * 0.62, 1.05, i > 3 ? 0.3 : -0.3, 0.5); O.solid(X, Z, 1.4, 2.7, 1.4);
     [[-6.6, -3.2, 0], [-2.4, 1.2, 1], [5.6, 1.4, 2], [9.6, -2.4, 3]].forEach(([dx, dz, i]) => { const x = q.x + dx, z = q.z + dz; if (i % 2) man(O, x, z, dx > 0 ? W : E, i); else kid(O, x, z, dx > 0 ? W : E, PARTY[i]); p.at(x, O.y(x, z), z, 0).cyl(0.6, 0, 0.2, 0.14, 0.16, 0.26, '#3F8FD0', 7, { top: '#9CCBE0' }).beam([-0.55, 0, 0.1], [-0.45, 1.25, 0.1], 0.04, '#B98A52').box(-0.55, 0, 0.1, 0.2, 0.28, 0.04, '#6E757A'); });
   },

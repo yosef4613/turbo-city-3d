@@ -1,0 +1,480 @@
+{
+ "id": "feast_purim",
+ "name": "משלוח שלא נגמר",
+ "giver": "ss_feast_ahrale",
+ "summary": "משלוח מנות אחד לתחנת הכיבוי. מה כבר יכול להסתבך.",
+ "cast": {
+  "ss_feast_ahrale": {
+   "name": "אהרל׳ה",
+   "short": "אהרל׳ה",
+   "role": "ילד בתחפושת כבאי",
+   "color": "#c8312b",
+   "voice": "Leda",
+   "style": "a bold ten year old boy in a costume, speaks like a tiny commander",
+   "gameVoice": {
+    "pitch": 225,
+    "range": 7,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "חם",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.3,
+    "age": 10,
+    "build": {
+     "width": 0.86,
+     "belly": 0.0,
+     "shoulders": 1.0
+    },
+    "skin": "#cc9a78",
+    "hair": {
+     "style": "short",
+     "color": "#3a281a"
+    },
+    "brows": {
+     "thick": 0.7,
+     "color": "#3a281a"
+    },
+    "beard": {
+     "style": "none",
+     "color": "#3a281a",
+     "length": 1.0
+    },
+    "glasses": null,
+    "face": {
+     "jaw": 1.0,
+     "nose": "round",
+     "cheeks": 0.6,
+     "wrinkles": 0.0
+    },
+    "outfit": {
+     "top": "sport_jacket",
+     "shirt": "#f4f2ea",
+     "main": "#c8312b",
+     "trousers": "#2a2d33",
+     "trim": "#2a2b30",
+     "shoes": "#2a1e16",
+     "kippah": "#1f2a44"
+    },
+    "accessories": [
+     "kippah",
+     "peyot"
+    ],
+    "anim": {
+     "posture": 0.05,
+     "energy": 0.75,
+     "gesture": "eager"
+    }
+   }
+  },
+  "ss_feast_tuvia": {
+   "name": "טוביה",
+   "short": "טוביה",
+   "role": "כבאי בתורנות",
+   "color": "#b3261e",
+   "voice": "Orus",
+   "style": "a hearty firefighter in his thirties, booming and delighted",
+   "gameVoice": {
+    "pitch": 120,
+    "range": 7,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "חם",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.76,
+    "age": 36,
+    "build": {
+     "width": 1.12,
+     "belly": 0.2,
+     "shoulders": 1.0
+    },
+    "skin": "#cc9a78",
+    "hair": {
+     "style": "short",
+     "color": "#3a281a"
+    },
+    "brows": {
+     "thick": 0.7,
+     "color": "#3a281a"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#3a281a",
+     "length": 1.0
+    },
+    "glasses": null,
+    "face": {
+     "jaw": 1.0,
+     "nose": "round",
+     "cheeks": 0.6,
+     "wrinkles": 0.10909090909090909
+    },
+    "outfit": {
+     "top": "sport_jacket",
+     "shirt": "#f4f2ea",
+     "main": "#a3261d",
+     "trousers": "#2a2d33",
+     "trim": "#2a2b30",
+     "shoes": "#2a1e16",
+     "kippah": "#141414"
+    },
+    "accessories": [
+     "kippah",
+     "peyot",
+     "tzitzit"
+    ],
+    "anim": {
+     "posture": 0.05,
+     "energy": 0.75,
+     "gesture": "lively"
+    }
+   }
+  },
+  "ss_feast_zelig": {
+   "name": "זליג",
+   "short": "זליג",
+   "role": "השומר של תחנת הרדיו",
+   "color": "#6a55a8",
+   "voice": "Algieba",
+   "style": "a dry, sleepy night watchman around sixty with a hidden sweet tooth",
+   "gameVoice": {
+    "pitch": 112,
+    "range": 7,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "חם",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.76,
+    "age": 61,
+    "build": {
+     "width": 1.0,
+     "belly": 0.4,
+     "shoulders": 1.0
+    },
+    "skin": "#cc9a78",
+    "hair": {
+     "style": "short",
+     "color": "#8b8680"
+    },
+    "brows": {
+     "thick": 0.7,
+     "color": "#8b8680"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#8b8680",
+     "length": 1.0
+    },
+    "glasses": {
+     "style": "round",
+     "color": "#3a3226"
+    },
+    "face": {
+     "jaw": 1.0,
+     "nose": "round",
+     "cheeks": 0.6,
+     "wrinkles": 0.5636363636363636
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#f4f2ea",
+     "main": "#3a3f58",
+     "trousers": "#2a2d33",
+     "trim": "#2a2b30",
+     "shoes": "#2a1e16",
+     "kippah": "#141414"
+    },
+    "accessories": [
+     "kippah",
+     "peyot",
+     "tzitzit"
+    ],
+    "anim": {
+     "posture": 0.05,
+     "energy": 0.75,
+     "gesture": "lively"
+    }
+   }
+  }
+ },
+ "start": {
+  "feast": "purim",
+  "after": [
+   "m02"
+  ],
+  "if": "@feast:purim",
+  "at": {
+   "x": 1331,
+   "z": 1829.5,
+   "h": 0.2
+  },
+  "clock": 0.4,
+  "hook": {
+   "char": "ss_feast_ahrale",
+   "shout": {
+    "id": "ss_feast_purim.01",
+    "char": "ss_feast_ahrale",
+    "text": "כבאי מחפש כבאים! יש לך רכב?"
+   }
+  }
+ },
+ "steps": [
+  {
+   "id": "s1",
+   "type": "deliver",
+   "hint": "קח את משלוח המנות לתחנת הכיבוי",
+   "pickup": {
+    "x": 1333.5,
+    "z": 1829,
+    "h": 0.2,
+    "label": "הדוכן בשוק"
+   },
+   "dropoff": "fire_station",
+   "cargo": "משלוח מנות",
+   "prop": {
+    "kind": "mishloach",
+    "label": "משלוח המנות",
+    "color": "#D8342C",
+    "handTo": "ss_feast_tuvia",
+    "dropLabel": "תחנת הכיבוי"
+   },
+   "help": "הסלסלה על הרצפה ליד הדוכן. העמס אותה וסע לכבאים."
+  },
+  {
+   "id": "s2",
+   "type": "talk",
+   "hint": "דבר עם טוביה",
+   "npc": "ss_feast_tuvia",
+   "at": "fire_station",
+   "lines": [
+    {
+     "id": "ss_feast_purim.05",
+     "char": "ss_feast_tuvia",
+     "text": "מהקטן עם הקסדה? הוא מסדר אותנו כל שנה! רגע, יש לנו משהו לזליג, השומר ברדיו."
+    },
+    {
+     "id": "ss_feast_purim.06",
+     "char": "yosef",
+     "text": "משלוח תמורת משלוח."
+    },
+    {
+     "id": "ss_feast_purim.07",
+     "char": "ss_feast_tuvia",
+     "text": "ככה זה בפורים. אתה נכנס עם אחד ויוצא עם אחד."
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "type": "deliver",
+   "hint": "קח את המשלוח של הכבאים לתחנת הרדיו",
+   "pickup": "fire_station",
+   "dropoff": "radio_station",
+   "cargo": "משלוח מנות",
+   "prop": {
+    "kind": "mishloach",
+    "label": "משלוח המנות",
+    "color": "#2F8FD6",
+    "handTo": "ss_feast_zelig",
+    "dropLabel": "הכניסה לרדיו"
+   },
+   "help": "טוביה הניח סלסלה עם סרט כחול. העמס אותה."
+  },
+  {
+   "id": "s4",
+   "type": "talk",
+   "hint": "דבר עם זליג",
+   "npc": "ss_feast_zelig",
+   "at": "radio_station",
+   "lines": [
+    {
+     "id": "ss_feast_purim.08",
+     "char": "ss_feast_zelig",
+     "text": "לי? עשרים שנה אני יושב פה. חשבתי שאף אחד לא יודע שיש שומר."
+    },
+    {
+     "id": "ss_feast_purim.09",
+     "char": "ss_feast_zelig",
+     "text": "יש לי שקית אגוזים וסלסלה יפה. מי הקטן שהתחיל את זה?"
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "type": "choice",
+   "flag": "who",
+   "q": "למי הולך המשלוח של זליג?",
+   "objective": "החלט למי לתת",
+   "options": [
+    {
+     "id": "boy",
+     "label": "לאהרל׳ה, שהתחיל",
+     "lines": [
+      {
+       "id": "ss_feast_purim.10",
+       "char": "ss_feast_zelig",
+       "text": "סגור את המעגל. ותגיד לו: מכבאי לשומר, כל הכבוד."
+      }
+     ]
+    },
+    {
+     "id": "all",
+     "label": "לכל הילדים בכיכר",
+     "lines": [
+      {
+       "id": "ss_feast_purim.11",
+       "char": "ss_feast_zelig",
+       "text": "לכולם? אז רגע, אני מוסיף סוכריות. ועוד קצת. ועוד קצת."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s6",
+   "type": "deliver",
+   "hint": "קח את המשלוח בחזרה לשוק, לאהרל׳ה",
+   "if": "who=boy",
+   "pickup": "radio_station",
+   "dropoff": {
+    "x": 1333,
+    "z": 1828,
+    "label": "השוק"
+   },
+   "cargo": "משלוח מנות",
+   "prop": {
+    "kind": "mishloach",
+    "label": "משלוח המנות",
+    "color": "#5FA84B",
+    "handTo": "ss_feast_ahrale",
+    "dropLabel": "ליד הדוכן"
+   }
+  },
+  {
+   "id": "s7",
+   "type": "deliver",
+   "hint": "קח את המשלוח לילדים בכיכר העיר",
+   "if": "who=all",
+   "pickup": "radio_station",
+   "dropoff": {
+    "x": 1957,
+    "z": 1706,
+    "label": "כיכר העיר"
+   },
+   "cargo": "משלוח מנות",
+   "prop": {
+    "kind": "mishloach",
+    "label": "משלוח המנות",
+    "color": "#F2C14E",
+    "dropLabel": "ליד הבמה",
+    "at": {
+     "x": 1957,
+     "z": 1705,
+     "h": 2.8
+    }
+   }
+  },
+  {
+   "id": "s8",
+   "type": "talk",
+   "hint": "ספר מה קרה עם המשלוח",
+   "if": "who=boy",
+   "npc": "ss_feast_ahrale",
+   "at": {
+    "x": 1333,
+    "z": 1828,
+    "h": 0.2
+   },
+   "lines": [
+    {
+     "id": "ss_feast_purim.12",
+     "char": "ss_feast_ahrale",
+     "text": "שלחתי אחד וקיבלתי אחד? והכבאים?"
+    },
+    {
+     "id": "ss_feast_purim.13",
+     "char": "yosef",
+     "text": "גם הם. וגם השומר."
+    },
+    {
+     "id": "ss_feast_purim.14",
+     "char": "ss_feast_ahrale",
+     "text": "אז בסוף לכולם יש. הסתדר לי מצוין."
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 300
+ },
+ "world": [
+  {
+   "npc": "ss_feast_ahrale",
+   "at": {
+    "x": 1333,
+    "z": 1828,
+    "h": 0.2
+   },
+   "if": [
+    "done",
+    "@feast:purim",
+    "who=boy"
+   ],
+   "say": [
+    {
+     "id": "ss_feast_purim.15",
+     "char": "ss_feast_ahrale",
+     "text": "יש לי עכשיו רשימה. שבעה־עשר איש. יש לך רכב גדול יותר?"
+    }
+   ]
+  },
+  {
+   "npc": "ss_feast_ahrale",
+   "at": {
+    "x": 1957.5,
+    "z": 1707.5,
+    "h": 0.2
+   },
+   "if": [
+    "done",
+    "@feast:purim",
+    "who=all"
+   ],
+   "say": [
+    {
+     "id": "ss_feast_purim.16",
+     "char": "ss_feast_ahrale",
+     "text": "זליג שלח לכולם סוכריות! אני אפילו לא מכיר אותו!"
+    }
+   ]
+  }
+ ],
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_feast_purim.02",
+    "char": "ss_feast_ahrale",
+    "text": "יש לי משלוח לתחנת הכיבוי. אני כבאי, הם כבאים. זה הגיוני."
+   },
+   {
+    "id": "ss_feast_purim.03",
+    "char": "yosef",
+    "text": "והכבאית שלך?"
+   },
+   {
+    "id": "ss_feast_purim.04",
+    "char": "ss_feast_ahrale",
+    "text": "שלושה גלגלים, ואחד מהם שבור. קח אתה. אבל בלי לאכול בדרך!"
+   }
+  ]
+ }
+}

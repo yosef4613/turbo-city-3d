@@ -73,7 +73,7 @@ export function createSideWorld(E, defs, info) {
       if (!N) return null;
       const g = N.get(w.npc);
       if (g && ((N.conversing && N.conversing()) || info.talking())) return null;
-      if (g && Math.hypot(g.x - pt.x, g.z - pt.z) < 3) return { npc: w.npc, mine: false }; // כבר כאן (מהשלב)
+      if (g && Math.hypot(g.x - pt.x, g.z - pt.z) < (info.active() ? 3 : 14)) return { npc: w.npc, mine: false }; // כבר כאן (מהשלב)
       if (g) { if (info.active() || Math.hypot(g.x - here(E).x, g.z - here(E).z) < 25) return null; N.despawn(w.npc); } // נשאר במקום אחר מהסיפור — עובר לכאן כשלא רואים
       const look = N.lookOf(w.npc);
       if (!look || !N.spawn(w.npc, { x: pt.x, y: pt.room ? pt.y : undefined, z: pt.z, heading: pt.h, look, state: w.pose || 'stand' })) return null;

@@ -56,10 +56,17 @@ export function withFeasts(lm, { env, ctx }) {
   if (!lm) return lm;
   const mat = env.mats.facade, root = new THREE.Group(); root.name = 'feasts';
   const low = () => { try { return ctx.api('render').quality() === 'low'; } catch { return false; } };
-  let flags = {}, built = '', parts = [], cells = [], job = null, tick = 0, fireAt = [], fire = null, litKey = -1, ms = 0, solidWait = [];
-  const flatY = (x, z) => env.H(x, z) + (Math.hypot(x - SITES.square.x, z - SITES.square.z) < 60 || Math.hypot(x - SITES.market.x, z - SITES.market.z) < 60 ? 0.13 : 0.02);
+  let flags = {}, forced = {}, base = '', built = '', parts = [], cells = [], job = null, tick = 0, fireAt = [], fire = null, litKey = -1, ms = 0, solidWait = [];
+  const flatY = (x, z) => env.H(x, z) + (Math.hypot(x - SITES.shul.x, z - SITES.shul.z) < 60 || Math.hypot(x - SITES.square.x, z - SITES.square.z) < 60 || Math.hypot(x - SITES.market.x, z - SITES.market.z) < 60 ? 0.13 : 0.02);
   const now = () => calendar.feast(ctx.clock.day, ctx.clock.tod);
-  const keyOf = (f) => (f && DECOR[f.id] ? f.key + '|' + Object.keys(flags).filter((k) => flags[k] && k.startsWith(f.id)).join() : '');
+  // מה שהשחקן עשה במשימת החג: דגלים כלליים של המשימות (נשמרים שם). light — החג התחיל: אורות הכיכר דולקים גם בלי המשימה
+  const FLAGS = { hanuka: ['hanuka_lit', 'hanuka_white'], omer: ['omer_wood'], shvat: ['shvat_1', 'shvat_2', 'shvat_3'], sukkot: ['sukkot_1', 'sukkot_2', 'sukkot_3', 'sukkot_4'], shavuot: ['shavuot_1', 'shavuot_2', 'shavuot_3'] };
+  function readFlags(f) { const M = ctx.api('missions'), out = {}; for (const k of (f && FLAGS[f.id]) || []) { let v = forced[k]; if (v === undefined) try { v = M.flag(k); } catch { v = 0; } if (v && v !== 'false') out[k] = 1; }
+    if (f && f.id === 'hanuka' && M && M.flag && M.flag('ss_feast_hanuka.light') === 'white') out.hanuka_white = 1; // הצבע שנבחר במשימה
+    if (f && f.during && f.id === 'hanuka') out.light = 1;
+    flags = out;
+  }
+  const keyOf = (f) => { readFlags(f); return f && DECOR[f.id] ? f.key + '|' + Object.keys(flags).join() : ''; };
 
   const meshOf = (g, name) => { const m = new THREE.Mesh(g.build(), mat); m.name = name; m.castShadow = false; m.receiveShadow = false; m.userData.shadow = false; m.userData.tcShadowSet = true; m.matrixAutoUpdate = false; m.visible = false; return m; };
   // הלהבות: הקודקודים של כל להבה נשמרים, ולהבה כבויה מתכווצת לנקודה
@@ -71,9 +78,9 @@ export function withFeasts(lm, { env, ctx }) {
 
   // בנייה כמחולל: כל מקום ואחר כך כמה בתים בכל צעד. התוצאה מוחלפת בבת אחת בסוף
   const homes = (env.facades || []).filter((q) => HOMES.has(q.style) && q.road < 26).sort((a, b) => hash1(a.id * 89 + 5) - hash1(b.id * 89 + 5));
-  function* make(id) {
+  function* make(id, setsOnly) {
     const D = DECOR[id], P = [], cs = new Map(), fires = [];
-    for (const key of ['square', 'market', 'beach', 'park']) {
+    for (const key of Object.keys(SITES)) {
       if (!D[key]) continue;
       const g = new Geo(8192), men = [], flames = [], solids = [];
       const O = {
@@ -89,7 +96,7 @@ export function withFeasts(lm, { env, ctx }) {
     }
     if (fires.length) { const g = new Geo(2048), p = createPen(g), y = flatY(fires[0].x, fires[0].z); for (const f of fires) { p.at(f.x, flatY(f.x, f.z) - y, f.z, 0); glow(p, f.k * 2.4); for (let i = 0; i < 9; i++) { const a = i * 0.7, r = (i % 3) * 0.32 * f.k; p.flame(Math.cos(a) * r, 0.25, Math.sin(a) * r, (2.6 - (i % 3) * 0.55) * f.k, ['#D8400E', '#F07812', '#FFB02A'][(i + 1) % 3]); } } const m = meshOf(g, 'feast-fire'); m.matrixAutoUpdate = true; m.position.y = y; (P.find((o) => o.key === 'beach') || P[0]).fire = m; }
     let n = 0, sum = 0;
-    if (D.house) for (const q of homes) {
+    if (D.house && !setsOnly) for (const q of homes) {
       if (sum > HOME_TRIS) break;
       const x = (q.a[0] + q.c[0]) / 2, z = (q.a[1] + q.c[1]) / 2, k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
       if (Object.values(SITES).some((s) => s === SITES.square && Math.hypot(s.x - x, s.z - z) < 20)) continue;
@@ -97,26 +104,26 @@ export function withFeasts(lm, { env, ctx }) {
       let s = 0; const R = () => hash1(q.id * 263 + ++s * 71);
       const O = { flames: c.flames, y: flatY, flag: (f) => !!flags[f], solid: (sx, sz, w, d, h) => c.solids.push({ minX: sx - w / 2, maxX: sx + w / 2, minZ: sz - d / 2, maxZ: sz + d / 2, y0: q.y0 - 0.5, y1: q.y0 + h }) };
       const c0 = c.g.count; D.house(createPen(c.g), facade(q), O, R); sum += (c.g.count - c0) / 3;
-      c.x0 = Math.min(c.x0, x); c.x1 = Math.max(c.x1, x); c.z0 = Math.min(c.z0, z); c.z1 = Math.max(c.z1, z); c.n++; c.at.push([x, z, Math.atan2(-(q.a[1] - q.c[1]), (q.c[0] - q.a[0])), q.style, q.id]);
+      c.x0 = Math.min(c.x0, x); c.x1 = Math.max(c.x1, x); c.z0 = Math.min(c.z0, z); c.z1 = Math.max(c.z1, z); if (c.g.count > c0) c.n++; if (c.g.count > c0) c.at.push([x, z, Math.atan2(-(q.a[1] - q.c[1]), (q.c[0] - q.a[0])), q.style, q.id]);
       if (++n % 12 === 0) yield;
     }
     const out = [];
     for (const [k, c] of cs) { if (!c.g.count) continue; const m = meshOf(c.g, 'feast-homes'); out.push({ ...c, g: null, k, tris: c.g.count / 3, mesh: m, flames: flamesOf(m, c.flames), d: 1e9 }); yield; }
-    return { parts: P, cells: out };
+    return { parts: P, cells: setsOnly ? null : out };
   }
-  function clear() {
+  function clear(keep) {
     const C = ctx.api('city');
-    for (const o of [...parts, ...cells]) { root.remove(o.mesh); o.mesh.geometry.dispose(); if (o.men) { root.remove(o.men.group); o.men.dispose(); } if (o.fire) { root.remove(o.fire); o.fire.geometry.dispose(); } for (const b of o.on || []) C.removeSolid(b); }
-    parts = []; cells = []; fire = null; litKey = -1; solidWait = [];
+    for (const o of keep ? parts : [...parts, ...cells]) { root.remove(o.mesh); o.mesh.geometry.dispose(); if (o.men) { root.remove(o.men.group); o.men.dispose(); } if (o.fire) { root.remove(o.fire); o.fire.geometry.dispose(); } for (const b of o.on || []) C.removeSolid(b); }
+    parts = []; if (!keep) cells = []; fire = null; litKey = -1; solidWait = solidWait.filter((o) => cells.includes(o));
   }
   function use(r, key) {
-    clear(); built = key;
+    const keep = !!r && !r.cells; clear(keep); built = key; base = key.split('|')[0];
     if (!r) return;
-    parts = r.parts; cells = r.cells;
-    for (const o of [...parts, ...cells]) { root.add(o.mesh); if (o.men) root.add(o.men.group); if (o.fire) { root.add(o.fire); fire = o.fire; } if (o.solids.length) solidWait.push(o); }
+    parts = r.parts; if (!keep) cells = r.cells;
+    for (const o of keep ? parts : [...parts, ...cells]) { root.add(o.mesh); if (o.men) root.add(o.men.group); if (o.fire) { root.add(o.fire); fire = o.fire; } if (o.solids.length) solidWait.push(o); }
   }
   function start(key, f, sync) {
-    const it = f ? make(f.id) : null, t0 = performance.now();
+    const it = f ? make(f.id, base === key.split('|')[0] && cells.length > 0) : null, t0 = performance.now();
     if (!it) { use(null, ''); return; }
     if (sync) { let q; do q = it.next(); while (!q.done); use(q.value, key); ms = performance.now() - t0; return; }
     job = { key };
@@ -131,10 +138,10 @@ export function withFeasts(lm, { env, ctx }) {
   function calm() { try { const P = ctx.api('player'), v = P.vehicle(); if (!v) return true; const q = ctx.api('vehicles').get(v); return !q || Math.abs(q.speed || 0) < 0.6; } catch { return true; } }
   const wanted = () => { const f = now(); return { f, key: keyOf(f) }; };
   function light() {
-    const f = now(), n = f && f.id === 'hanuka' && f.during ? Math.min(8, f.n) : 0, big = flags.hanuka_lit || n >= 3 ? n : 0, k = n * 10 + big;
+    const f = now(), n = f && f.id === 'hanuka' && f.during ? Math.min(8, f.n) : 0, k = n;
     if (k === litKey) return; litKey = k;
     for (const o of cells) if (o.flames) o.flames(n);
-    for (const o of parts) if (o.flames) o.flames(o.key === 'square' ? big : n);
+    for (const o of parts) if (o.flames) o.flames(n);
   }
   function solids() { // קופסאות ההתנגשות נכנסות כשהשחקן לא עומד בתוכן
     if (!solidWait.length) return;
@@ -151,7 +158,7 @@ export function withFeasts(lm, { env, ctx }) {
       tick = ctx.test ? 1 : 20;
       const w = wanted();
       if (w.key !== built && !(job && job.key === w.key) && calm()) start(w.key, w.f, !!(ctx.sync ?? ctx.test));
-      light(); solids();
+      light(); solids(); tell(w.f);
     }
     if (!cam || (!parts.length && !cells.length)) return;
     let set = null, sd = NEAR_SET;
@@ -165,20 +172,21 @@ export function withFeasts(lm, { env, ctx }) {
     for (const c of cells) { c.d = Math.hypot(Math.max(0, c.x0 - cam.x, cam.x - c.x1), Math.max(0, c.z0 - cam.z, cam.z - c.z1)); c.mesh.visible = false; }
     for (let i = 0; i < max; i++) { let b = null; for (const c of cells) if (!c.mesh.visible && c.d < NEAR_CELL && (!b || c.d < b.d)) b = c; if (!b) break; b.mesh.visible = true; }
   };
+  // הודעה לטלפון ולחדשות כשמתחילות ההכנות, וכשהחג מתחיל. לא בטעינה
+  let told;
+  function tell(f) { const k = f ? f.id + (f.during ? '+' : '') : ''; if (told === undefined) { told = k; return; } if (k === told) return; told = k; if (f) ctx.emit('feast:changed', { id: f.id, name: f.name, during: f.during, n: f.n, left: f.left }); }
   let hidT = 0, hid = false;
   function hidden() { if (--hidT <= 0) { hidT = 30; try { const a = ctx.api('missions').active(); hid = !!a && FESTIVAL.test(a.id || ''); } catch { hid = false; } } return hid; }
 
   lm.feasts = {
     now, sites: SITES,
     flag: (k) => !!flags[k],
-    /** משימת החג שינתה משהו בעולם (האור נדלק, השתילים ניטעו): התפאורה מתעדכנת מיד */
-    set(k, v = true) { if (!!flags[k] === !!v) return; flags = { ...flags, [k]: v ? 1 : 0 }; litKey = -1; const w = wanted(); job = null; if (w.key && w.key !== built && !/_lit$/.test(k)) start(w.key, w.f, true); else built = w.key; light(); solids(); },
+    /** לבדיקות ולצילומים: דגל של משימת חג, בלי המשימה */
+    set(k, v = true) { forced[k] = v ? 1 : 0; lm.feasts.refresh(); },
     refresh() { const w = wanted(); if (w.key !== built) { job = null; start(w.key, w.f, true); } light(); solids(); },
     info: () => ({ key: built, ms: Math.round(ms), busy: !!job, sets: parts.map((o) => ({ key: o.key, tris: o.tris, men: o.men ? o.men.count() : 0, shown: o.mesh.visible, solids: (o.on || []).length })), cells: cells.length, homes: cells.reduce((a, c) => a + c.n, 0), tris: cells.reduce((a, c) => a + c.tris, 0), maxCell: cells.reduce((a, c) => Math.max(a, c.tris), 0), draws: [...parts, ...cells].filter((o) => o.mesh.visible).length + parts.reduce((a, o) => a + (o.men && o.men.group.visible ? o.men.group.children.filter((m) => m.visible).length : 0) + (o.fire && o.fire.visible ? 1 : 0), 0), lit: litKey }),
     /** הבתים המקושטים הקרובים לנקודה: [x, z, זווית הקיר, סגנון, מזהה] — לבדיקות ולצילומים */
     homesNear: (x, z, n = 6) => cells.flatMap((c) => c.at).sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z)).slice(0, n),
-    save: () => ({ flags: { ...flags } }),
-    load(s) { flags = s && s.flags && typeof s.flags === 'object' ? { ...s.flags } : {}; litKey = -1; },
   };
   return lm;
 }

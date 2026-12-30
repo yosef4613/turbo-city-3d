@@ -95,7 +95,7 @@ export function createPen(g) {
       par = PL; for (let i = 0; i < seg; i++) pen.beam(at(i / seg), at((i + 1) / seg), 0.025, kind === 'leaves' ? '#4B7A34' : '#2B3034');
       for (let i = 0; i < n; i++) {
         const p = at((i + 0.5) / n), q = colors[i % colors.length];
-        if (kind === 'bulbs') { par = GLOW; pen.ball(p[0], p[1] - 0.12, p[2], 0.11, q, 5, 3, 1.25); par = PL; } else if (kind === 'flags') { const e = at(i / n), k = at((i + 1) / n), m = [(e[0] + k[0]) / 2, (e[1] + k[1]) / 2 - 0.52, (e[2] + k[2]) / 2]; pen.tri(e, k, m, q); } else { pen.ball(p[0], p[1], p[2], 0.2, i % 2 ? '#4E8B3A' : '#6BA84A', 5, 3); if (i % 2) pen.ball(p[0], p[1] - 0.2, p[2], 0.1, q, 5, 3); }
+        if (kind === 'bulbs' || kind === 'dark') { par = kind === 'dark' ? PL : GLOW; pen.ball(p[0], p[1] - 0.12, p[2], 0.11, kind === 'dark' ? '#8E8B82' : q, 5, 3, 1.25); par = PL; } else if (kind === 'flags') { const e = at(i / n), k = at((i + 1) / n), m = [(e[0] + k[0]) / 2, (e[1] + k[1]) / 2 - 0.52, (e[2] + k[2]) / 2]; pen.tri(e, k, m, q); } else { pen.ball(p[0], p[1], p[2], 0.2, i % 2 ? '#4E8B3A' : '#6BA84A', 5, 3); if (i % 2) pen.ball(p[0], p[1] - 0.2, p[2], 0.1, q, 5, 3); }
       }
       par = old; return pen;
     },

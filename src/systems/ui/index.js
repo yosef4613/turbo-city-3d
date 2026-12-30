@@ -6,7 +6,7 @@
 import './ui.css';
 import { h, readTokens, clamp } from './dom.js';
 import { buildMap, POI_STYLE } from './mapdata.js';
-import { dayLabel } from '../../shared/shabbat.js';
+import { dayLabel, dateLabel } from '../../shared/shabbat.js';
 import { createGps } from './gps.js';
 import { createHud } from './hud.js';
 import { createCarNav } from './carnav.js';
@@ -95,7 +95,7 @@ export default function create() {
     const night = c.phase === 'night' || (c.phase === 'dusk' && c.tod > 19.5) || !!safe('render', 'isNight');
     let district = st.district;
     if (!district) { const p = pose(); const d = p && safe('world', 'district', p.x, p.z); district = d ? d.name : null; }
-    return { label: c.label(), tod: c.tod, day: c.day, dayName: dayLabel(c.day, c.tod), weather: st.weather, night, district };
+    return { label: c.label(), tod: c.tod, day: c.day, dayName: dayLabel(c.day, c.tod), date: dateLabel(c.day, c.tod), weather: st.weather, night, district };
   };
   const stationList = () => {
     const list = safe('audio', 'stations') || [];

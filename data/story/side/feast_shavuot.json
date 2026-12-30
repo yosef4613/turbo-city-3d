@@ -1,0 +1,300 @@
+{
+ "id": "feast_shavuot",
+ "name": "הרחבה הירוקה",
+ "giver": "ss_feast_gavriel",
+ "summary": "הגבאי רוצה לקשט את רחבת בית הכנסת. הפרחים מחכים בשוק, והגב שלו לא.",
+ "cast": {
+  "ss_feast_gavriel": {
+   "name": "גבריאל",
+   "short": "גבריאל",
+   "role": "גבאי בית הכנסת הגדול",
+   "color": "#5fa84b",
+   "voice": "Achird",
+   "style": "a cheerful synagogue caretaker in his sixties, precise about flowers",
+   "gameVoice": {
+    "pitch": 122,
+    "range": 7,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "חם",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.76,
+    "age": 63,
+    "build": {
+     "width": 1.0,
+     "belly": 0.2,
+     "shoulders": 1.0
+    },
+    "skin": "#cc9a78",
+    "hair": {
+     "style": "short",
+     "color": "#8b8680"
+    },
+    "brows": {
+     "thick": 0.7,
+     "color": "#8b8680"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#8b8680",
+     "length": 1.0
+    },
+    "glasses": {
+     "style": "round",
+     "color": "#3a3226"
+    },
+    "face": {
+     "jaw": 1.0,
+     "nose": "round",
+     "cheeks": 0.6,
+     "wrinkles": 0.6
+    },
+    "outfit": {
+     "top": "suit",
+     "shirt": "#f4f2ea",
+     "main": "#2b3140",
+     "trousers": "#2a2d33",
+     "trim": "#2a2b30",
+     "shoes": "#2a1e16",
+     "kippah": "#141414"
+    },
+    "accessories": [
+     "hat",
+     "peyot",
+     "tzitzit"
+    ],
+    "anim": {
+     "posture": 0.05,
+     "energy": 0.75,
+     "gesture": "lively"
+    }
+   }
+  }
+ },
+ "start": {
+  "feast": "shavuot",
+  "after": [
+   "m02"
+  ],
+  "if": "@feast:shavuot",
+  "at": {
+   "x": 1782,
+   "z": 1140,
+   "h": 3.1
+  },
+  "clock": 0.4,
+  "hook": {
+   "char": "ss_feast_gavriel",
+   "shout": {
+    "id": "ss_feast_shavuot.01",
+    "char": "ss_feast_gavriel",
+    "text": "בחור! כמה עציצים נכנסים לך ברכב?"
+   }
+  }
+ },
+ "steps": [
+  {
+   "id": "s1",
+   "type": "deliver",
+   "hint": "הבא שלושה סידורי פרחים מהשוק לבית הכנסת",
+   "pickup": "old_town_market",
+   "dropoff": {
+    "x": 1785,
+    "z": 1152,
+    "label": "בית הכנסת הגדול"
+   },
+   "cargo": "סידורי פרחים",
+   "fragile": true,
+   "prop": {
+    "kind": "parcel",
+    "shape": "flowers",
+    "label": "סידור הפרחים",
+    "size": [
+     0.44,
+     0.5,
+     0.44
+    ],
+    "count": 3,
+    "fragile": 0.5,
+    "dropLabel": "ליד השדרה",
+    "at": {
+     "x": 1784,
+     "z": 1143,
+     "h": 3.1
+    }
+   },
+   "help": "הפרחים ליד הדוכנים בשוק. סע בעדינות."
+  },
+  {
+   "id": "s2",
+   "type": "install",
+   "hint": "סדר את הערוגה שמימין",
+   "at": {
+    "x": 1791.5,
+    "z": 1123.5,
+    "h": 3.1
+   },
+   "curb": false,
+   "seconds": 2.6,
+   "pose": "work",
+   "label": "שותלים",
+   "where": "הערוגה",
+   "help": "לך אל המקום המסומן והחזק F.",
+   "onDone": [
+    {
+     "do": "set_flag",
+     "flag": "@g:shavuot_2"
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "type": "install",
+   "hint": "סדר את הערוגה שמשמאל",
+   "at": {
+    "x": 1774,
+    "z": 1124.6,
+    "h": 3.1
+   },
+   "curb": false,
+   "seconds": 2.6,
+   "pose": "work",
+   "label": "שותלים",
+   "where": "הערוגה",
+   "onDone": [
+    {
+     "do": "set_flag",
+     "flag": "@g:shavuot_1"
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "type": "choice",
+   "flag": "arch",
+   "q": "נשאר סידור אחד. מה עושים איתו?",
+   "objective": "החלט מה עושים עם הפרחים",
+   "options": [
+    {
+     "id": "arch",
+     "label": "שער פרחים בכניסה לרחבה",
+     "lines": [
+      {
+       "id": "ss_feast_shavuot.05",
+       "char": "ss_feast_gavriel",
+       "text": "שער! ארבעים שנה אני חולם על שער, ותמיד נגמר הסרט."
+      }
+     ]
+    },
+    {
+     "id": "kids",
+     "label": "שער, עם פרח לכל ילד",
+     "lines": [
+      {
+       "id": "ss_feast_shavuot.06",
+       "char": "ss_feast_gavriel",
+       "text": "ופרח לכל ילד שעובר. אז השער יהיה קצת דליל. הילדים לא."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "type": "install",
+   "hint": "בנה את שער הפרחים",
+   "at": {
+    "x": 1784.4,
+    "z": 1147.4,
+    "h": 3.1
+   },
+   "curb": false,
+   "seconds": 3.4,
+   "pose": "work",
+   "label": "בונים את השער",
+   "where": "הכניסה לרחבה",
+   "consume": "placed",
+   "done": "השער עומד",
+   "onDone": [
+    {
+     "do": "set_flag",
+     "flag": "@g:shavuot_3"
+    }
+   ]
+  },
+  {
+   "id": "s6",
+   "type": "talk",
+   "hint": "דבר עם גבריאל",
+   "lines": [
+    {
+     "id": "ss_feast_shavuot.07",
+     "char": "ss_feast_gavriel",
+     "text": "תראה אותו. ירוק מלמטה, ורוד מלמעלה, וישר. ישר זה הכי קשה."
+    },
+    {
+     "id": "ss_feast_shavuot.08",
+     "char": "yosef",
+     "text": "הוא נוטה קצת שמאלה."
+    },
+    {
+     "id": "ss_feast_shavuot.09",
+     "char": "ss_feast_gavriel",
+     "text": "זה הוא מקבל את פני הבאים."
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 300
+ },
+ "world": [
+  {
+   "npc": "ss_feast_gavriel",
+   "at": {
+    "x": 1786.4,
+    "z": 1143,
+    "h": 3.1
+   },
+   "if": [
+    "done",
+    "@feast:shavuot"
+   ],
+   "say": [
+    {
+     "id": "ss_feast_shavuot.10",
+     "char": "ss_feast_gavriel",
+     "text": "שלוש פעמים היום שאלו אותי מי הגנן. אמרתי: נהג."
+    },
+    {
+     "id": "ss_feast_shavuot.11",
+     "char": "ss_feast_gavriel",
+     "text": "השקיתי. פעמיים. אולי שלוש."
+    }
+   ]
+  }
+ ],
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_feast_shavuot.02",
+    "char": "ss_feast_gavriel",
+    "text": "הזמנתי שלושה סידורים גדולים. המוכר שאל אם יש לי משאית. אמרתי לו: יש לי אמון."
+   },
+   {
+    "id": "ss_feast_shavuot.03",
+    "char": "yosef",
+    "text": "ואיך זה הסתדר?"
+   },
+   {
+    "id": "ss_feast_shavuot.04",
+    "char": "ss_feast_gavriel",
+    "text": "עכשיו באת אתה. רואה? הסתדר."
+   }
+  ]
+ }
+}

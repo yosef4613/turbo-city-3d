@@ -38,7 +38,7 @@ try {
     const errors = [];
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-    await page.goto(server.url + '?test&nosave&nomenu&rstill&quality=low&rq=low&tod=' + (arg('tod') || (s.start.hours ? s.start.hours[0] + 2 : 11)));
+    await page.goto(server.url + '?test&nosave&nomenu&rstill&quality=low&rq=low' + (s.start.feast ? '&feast=' + s.start.feast : '') + '&tod=' + (arg('tod') || (s.start.hours ? s.start.hours[0] + 2 : 11)));
     await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
     await page.addStyleTag({ content: '.mbrief{display:none!important}' });
     const snap = async (name) => { if (!shots) return; await page.setViewportSize(BIG); await page.evaluate(async () => { for (let i = 0; i < 7; i++) { window.__TC3D.step(1); await new Promise((r) => setTimeout(r, 95)); } }); /* המעבר של המצלמה בחדר הוא לפי זמן אמיתי */ await page.screenshot({ path: path.join(SHOTS, `${s.id}_${choice.join('-')}_${name}.jpg`), type: 'jpeg', quality: 72, timeout: 90000 }); await page.setViewportSize(SMALL); };
@@ -101,7 +101,7 @@ try {
         if (a.type === 'fish_catch') { for (const [fid, water] of [['FS-LK-01', 'pond'], ['FS-SE-03', 'shore'], ['FS-SE-05', 'sea']]) G.api('fishing').land({ id: fid, name: fid, size: 1, len: 50, kg: 2.5, value: 50, keep: true }, { water }); G.step(60); return { a }; }
         if (a.need === 'foot') { if (P.vehicle()) P.exit(); G.step(50); return { a }; }
         if (a.need === 'vehicle' || a.need === 'role') { const v = a.needVid && V.get(a.needVid); if (v) { P.teleport(v.x + 1.4, v.z, v.heading); G.step(2); P.enter(a.needVid); G.step(120); } else G.step(20); return { a }; }
-        if (a.target) { const p = P.position(); if (Math.hypot(p.x - a.target.x, p.z - a.target.z) > 1) P.teleport(a.target.x, a.target.z, p.heading); G.step(6); }
+        if (a.target && Math.abs(a.target.x) + Math.abs(a.target.z) > 20) { const p = P.position(); if (Math.hypot(p.x - a.target.x, p.z - a.target.z) > 1) P.teleport(a.target.x, a.target.z, p.heading); G.step(6); }
         M.trigger('interact'); G.step(20);
         if (M.active() && M.active().type === 'talk') M.trigger('skip');
         return { a };

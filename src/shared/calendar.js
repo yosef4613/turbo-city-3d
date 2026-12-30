@@ -114,7 +114,7 @@ export function createCalendar() {
     save: () => ({ a: S.a, abs: S.abs, real: S.real ? 1 : 0 }),
     /** today — abs של היום האמיתי, או null (בבדיקות). שמירה בלי לוח: ליד התאריך של היום */
     load(o, day, today = null) {
-      const ok = o && Number.isFinite(o.a) && Number.isFinite(o.abs) && o.abs > 1e6 && o.abs < 4e6;
+      const ok = o && Number.isFinite(o.a) && Number.isFinite(o.abs) && o.abs > 6e5 && o.abs < 9e5;
       if (ok && o.real && today != null) anchor(day, today, true);
       else if (ok) anchor(o.a, Math.round(o.abs), o.real);
       else { api.reset(); if (today != null) anchor(day, near(day, today), false); }

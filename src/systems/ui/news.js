@@ -3,12 +3,19 @@
 //   שורה: { d: יום, t: 'HH:MM', k: סוג, h: כותרת, s: שורה אחת, x?: מפתח — שורה חדשה באותו מפתח מחליפה את הישנה (מזג אוויר, אותה אונייה) }
 //   news.due(can) — המבזק הגדול שמחכה, כשמותר להציג (ui/index.js שואל 10 פעמים בשנייה, ורק כשיש מבזק מחכה)
 const MAX = 30, WAIT = 150000; // מבזק שלא הייתה לו הזדמנות 2.5 דקות — נשאר ברשימה בלבד
-export const KINDS = { story: ['הסיפור', 'missions'], race: ['מירוצים', 'flag'], fish: ['דיג', 'fish'], biz: ['עסקים', 'shop'], port: ['הנמל', 'anchor'], weather: ['מזג האוויר', 'eye'], police: ['משטרה', 'badge'], home: ['הבית', 'home'] };
+export const KINDS = { story: ['הסיפור', 'missions'], race: ['מירוצים', 'flag'], fish: ['דיג', 'fish'], biz: ['עסקים', 'shop'], port: ['הנמל', 'anchor'], feast: ['חגים', 'flower'], weather: ['מזג האוויר', 'eye'], police: ['משטרה', 'badge'], home: ['הבית', 'home'] };
 const nis = (n) => '₪' + new Intl.NumberFormat('he-IL').format(Math.round(n || 0));
 /** 83.4 → "1:23.4" */
 export const lap = (s) => { const n = Math.round(s * 10) / 10, m = Math.floor(n / 60); return `\u200e${m}:${(n - m * 60).toFixed(1).padStart(4, '0')}`; };
 const WEATHER = { storm: ['סערה בטורבו סיטי', 'רוח חזקה וגלים גבוהים. נוסעים לאט'], rain: ['גשם בעיר', 'הכביש רטוב, ומרחק הבלימה ארוך יותר'], fog: ['ערפל כבד', 'הראות קצרה. מדליקים אורות'], clear: ['הגשם נגמר', 'השמיים מתבהרים מעל המפרץ'] };
 const SHIP = { container: 'אוניית המכולות', tanker: 'המכלית' };
+
+// החגים (city/feasts): כשמתחילות ההכנות, ומה עושים; וכשהחג עצמו מתחיל
+const FEAST = {
+  hanuka: ['מתכוננים לחנוכה', 'חנוכיות בחלונות, וסופגניות בכיכר', 'חנוכה בעיר: מדליקים בכל הבתים'], purim: ['מתכוננים לפורים', 'תחפושות ודגלונים ברחובות', 'פורים בעיר: משלוחי מנות בכל פינה'], pesach: ['מתכוננים לפסח', 'מנקים, אופים מצות ומחלקים ארגזים', 'חול המועד פסח בעיר'],
+  omer: ['מתכוננים ל״ג בעומר', 'הילדים אוספים קרשים לחוף', 'מדורות על החוף הערב'], shavuot: ['מתכוננים לשבועות', 'פרחים וירק בכל העיר', 'שבועות'], sukkot: ['מתכוננים לסוכות', 'בונים סוכות, ושוק ארבעת המינים נפתח', 'חול המועד סוכות בעיר'],
+  shvat: ['ט״ו בשבט מתקרב', 'נוטעים בפארק העיר, ודוכני פירות בשוק', 'ט״ו בשבט בעיר: נוטעים בפארק'], rosh: ['מתכוננים לראש השנה', 'דבש ותפוחים בשוק', 'שנה טובה מטורבו סיטי'],
+};
 
 /** api(id, fn, …args) — קריאה בטוחה למערכת · on(type, fn) · clock() → { day, label } · names() → Promise<{ races, stunts }> · changed() */
 export function createNews({ api, on, clock, names, changed }) {
@@ -51,6 +58,7 @@ export function createNews({ api, on, clock, names, changed }) {
   on('home:upgraded', (e) => { if (e && !e.grant && e.price > 0) add('home', e.kind === 'ext' ? `הבית של יוסף גדל לרמה ${e.level}` : `עיצוב חדש בבית של יוסף: רמה ${e.level}`, `ההשקעה: ${nis(e.price)}`); });
   on('port:ship', (e) => { if (e) add('port', `${SHIP[e.kind] || 'האונייה'} "${e.name}" עגנה בנמל`, e.kind === 'container' ? 'העגורנים מתחילים לפרוק' : 'הפריקה התחילה', { x: 'ship:' + e.name }); });
   on('weather:changed', (e) => { const k = e && e.kind, w = WEATHER[k]; if (!w || (k === 'clear' && !/rain|storm/.test(e.prev || ''))) return; add('weather', w[0], w[1], { x: 'weather', big: k === 'storm' }); });
+  on('feast:changed', (e) => { const f = e && FEAST[e.id]; if (f) add('feast', e.during ? f[2] : f[0], e.during ? '' : f[1], { x: 'feast', big: !e.during }); });
   on('police:escaped', (e) => { if (!e || (e.prev || 0) >= 2) add('police', 'המרדף נגמר בלי מעצר', 'המשטרה איבדה את הרכב. הכבישים פתוחים'); });
   on('police:busted', (e) => { add('police', 'נהג נעצר אחרי מרדף', e && e.fine ? `הקנס: ${nis(e.fine)}` : ''); });
   on('ui:newgame', () => { S.rows = []; S.best = {}; S.unread = 0; S.big = null; changed(); });

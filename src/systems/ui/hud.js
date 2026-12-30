@@ -4,7 +4,7 @@
 import { h, num, hiCanvas, clamp, lerp, rgba } from './dom.js';
 import { iconEl, drawIcon, weatherEl, WEATHER_NAME, avatarEl } from './icons.js';
 import { drawBaseSteps, drawRoute, toScreen } from './mapdata.js';
-import { dayLabel } from '../../shared/shabbat.js';
+import { dayLabel, dateLabel } from '../../shared/shabbat.js';
 import { createStatus } from './hud/status.js';
 import { createSpeedo } from './hud/speedo.js';
 import './hud/hud.css';
@@ -233,7 +233,7 @@ export function createHud(U) {
   let clockLabel = null, clockDay = null;
   function setClock(label, day, weather, night) {
     // r6-cpu: רק כשהשתנה (נקרא 10 פעמים בשנייה; השעה משתנה פעם בדקת משחק)
-    if (label !== clockLabel || day !== clockDay) { clockLabel = label; clockDay = day; timeEl.textContent = label; dayEl.textContent = dayLabel(day, +label.slice(0, 2) + label.slice(3, 5) / 60); }
+    if (label !== clockLabel || day !== clockDay) { clockLabel = label; clockDay = day; timeEl.textContent = label; const q = +label.slice(0, 2) + label.slice(3, 5) / 60; dayEl.textContent = dayLabel(day, q) + ' · ' + dateLabel(day, q); }
     const k = weather + (night ? 'n' : 'd');
     if (k !== wxKey) {
       wxKey = k;
