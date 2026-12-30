@@ -911,6 +911,7 @@ export function createNpc(ctx) {
       ctx.on('audio:voice-start', onVoiceStart);
       ctx.on('mission:started', onMStart); ctx.on('mission:completed', onMDone); ctx.on('mission:failed', onMFail);
       await comp.init();
+      if (!(ctx.sync ?? ctx.test) && ctx.defer) ctx.defer(() => { if (!bgrid) buildGrid(); }, { key: 'npc-grid', maxWaitMs: 8000 }); // קודם: בתוך הפריים של השיחה הראשונה
       // r6-cpu (בקשת r6-flow): דמות LOD0 אחת מתחת לעיר (מחוץ לכל חרוט ראייה — לא מצוירת), כדי שהקומפילציה מראש של
       // render (renderer.compile — רק עצמים "נראים") תכיר את התוכניות של הדמויות, בלי עצירה בהופעה הראשונה במשימה.
       // מוסרת בצעד הראשון אחרי הטעינה
