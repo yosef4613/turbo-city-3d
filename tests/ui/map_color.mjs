@@ -25,8 +25,8 @@ await page.goto(server.url + '?test&seed=1&tod=12&rq=low&q=low');
 await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
 const ev = (f, a) => page.evaluate(f, a), st = () => ev(() => { __TC3D.step(1); return __TC3D.api('ui').mapTiles(); });
 const until = async (c, ms = 40000) => { const t = Date.now(); let q = await st(); while (!c(q) && Date.now() - t < ms) { await page.waitForTimeout(8); q = await st(); } return q; };
-// צבע של נקודה במפה הפתוחה (קנבס 2D)
-const pix = (x, z) => ev(([x, z]) => { const c = document.querySelector('.tcui .fullmap > canvas'), v = __TC3D.api('ui').mapView(x, z, 0.6); void v; __TC3D.step(1); return [...c.getContext('2d').getImageData(c.width / 2 + 9, c.height / 2 + 9, 1, 1).data].slice(0, 3); }, [x, z]);
+// הצבע במפה הפתוחה: חציון של ריבוע 41×41 פיקסלים סביב הנקודה (סמל, עץ או שם בודד לא קובעים)
+const pix = (x, z) => ev(([x, z]) => { const c = document.querySelector('.tcui .fullmap > canvas'); __TC3D.api('ui').mapView(x, z, 0.6); __TC3D.step(1); const d = c.getContext('2d').getImageData(c.width / 2 - 20, c.height / 2 - 20, 41, 41).data; return [0, 1, 2].map((k) => { const a = []; for (let i = k; i < d.length; i += 4) a.push(d[i]); return a.sort((p, q) => p - q)[a.length >> 1]; }); }, [x, z]);
 
 ok('ברירת המחדל — צבעונית', await ev(() => __TC3D.settings.get('mapStyle')) === 'color');
 let q = await until((s) => s && s.usable && s.blobs >= 40);
@@ -61,21 +61,21 @@ ok('שש תצוגות, שלוש רמות זום — מלאות', q.miss === 0, q
 ok('זיכרון המשבצות עד 12 מ"ב', q.peakMb <= 12, q.peakMb + ' מ"ב');
 
 // הצבעים: ים כחול, דשא ירוק, נהר
-const sea = await pix(150, 2900), grass = await pix(2300, 700), river = await pix(2300, 2230);
+const sea = await pix(150, 2900), grass = await pix(1280, 640), river = await pix(2300, 2230);
 ok('הים כחול, הדשא ירוק', sea[2] > sea[0] + 60 && grass[1] > grass[2] + 40, JSON.stringify({ sea, grass, river }));
 await page.screenshot({ path: path.join(SHOTS, 'day.png') });
 
 // ההגדרה "כהה" — המפה הקודמת, בלי משבצות
 await ev(() => __TC3D.settings.set('mapStyle', 'dark')); await st(); await st();
-const dark = await pix(2300, 700), sd = await st();
+const dark = await pix(1280, 640), sd = await st();
 ok('"כהה" — המפה הכהה של קודם', dark[0] < 60 && dark[1] < 70 && !sd.color, JSON.stringify(dark));
 await ev(() => __TC3D.settings.set('mapStyle', 'color')); await st(); await until((r) => r.miss === 0);
-const back = await pix(2300, 700);
+const back = await pix(1280, 640);
 ok('חזרה ל"צבעונית" מיד', back[1] > 110, JSON.stringify(back));
 
 // לילה
 await ev(() => __TC3D.setTime(22)); q = await until((r) => r.night && r.usable && r.miss === 0);
-const nt = await pix(2300, 700);
+const nt = await pix(1280, 640);
 ok('בלילה — גוון ערב, לא מסנוור', q.night && nt[0] + nt[1] + nt[2] < back[0] + back[1] + back[2] - 150, JSON.stringify(nt));
 await page.screenshot({ path: path.join(SHOTS, 'night.png') });
 ok('בלי שגיאות', !errors.length, errors.slice(0, 3).join(' | '));
