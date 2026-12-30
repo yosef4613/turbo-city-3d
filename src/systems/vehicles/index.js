@@ -137,6 +137,7 @@ export default function create() {
       if (!wheelCache.has(wk)) wheelCache.set(wk, buildWheel(info.r, info.tw, wheelStyle(info), lod));
       g.wheelGeo = wheelCache.get(wk);
     }
+    shareGeo(info, lod, g);
     if (geoW) { geoW.built++; (geoW.syncKeys || (geoW.syncKeys = [])).push(key); }
     geoCache.set(key, g);
     return g;
@@ -236,7 +237,20 @@ export default function create() {
       if (!wheelCache.has(wk)) wheelCache.set(wk, deser(D.wheelGeo));
       g.wheelGeo = wheelCache.get(wk);
     }
+    shareGeo(info, lod, g);
     geoCache.set(key, g);
+  }
+  // דגם בעיטוף אחר (turbo_*, carrier_empty — info.base): החלקים שזהים לדגם הבסיס (פרטים, זכוכית, ולפעמים הפנסים) — אותה גאומטריה
+  // בזיכרון ובכרטיס. הזיהוי: אותו מספר קודקודים ואותו כדור תוחם
+  const kinGeo = new Map();
+  function shareGeo(info, lod, g) {
+    if (info.kind === 'boat') return;
+    const fam = (info.base || info.id) + (lod ? ':far' : '');
+    for (const p of ['detail', 'glass', 'lights']) {
+      const a = g[p]; if (!a || !a.attributes.position || !a.boundingSphere) continue;
+      const k = `${fam}:${p}:${a.attributes.position.count}:${a.boundingSphere.radius.toFixed(5)}:${a.boundingSphere.center.z.toFixed(5)}`, b = kinGeo.get(k);
+      if (!b) kinGeo.set(k, a); else if (b !== a) { g[p] = b; a.dispose(); }
+    }
   }
 
   function envMap() {
@@ -595,7 +609,7 @@ export default function create() {
     spec(type) {
       const info = mkInfo(type);
       if (!info) return null;
-      return { draft: info.b ? info.b.draft : undefined, len: info.len, w: info.w, h: info.h, wb: info.wb, mass: info.mass, vmax: info.vmax, seats: info.seats, kind: info.kind, name: info.name, power: info.power, drive: info.drive, group: PRIVATE.includes(info.id) ? 'private' : SERVICE.includes(info.id) ? 'service' : BOATS.includes(baseOf(info.id)) ? 'boat' : 'other', form: info.form || null, cat: catOf(info.id), base: info.base || null };
+      return { hitch: info.hitch || null, tandem: info.tandem || 0, draft: info.b ? info.b.draft : undefined, len: info.len, w: info.w, h: info.h, wb: info.wb, mass: info.mass, vmax: info.vmax, seats: info.seats, kind: info.kind, name: info.name, power: info.power, drive: info.drive, group: PRIVATE.includes(info.id) ? 'private' : SERVICE.includes(info.id) ? 'service' : BOATS.includes(baseOf(info.id)) ? 'boat' : 'other', form: info.form || null, cat: catOf(info.id), base: info.base || null };
     },
     spawn,
     despawn,
@@ -1817,7 +1831,7 @@ export default function create() {
       for (const v of list.values()) disposeVisual(v);
       for (const g of geoCache.values()) for (const k of ['shell', 'glass', 'detail', 'lights', 'glowGeo']) if (g[k] && g[k].dispose) g[k].dispose();
       for (const g of wheelCache.values()) g.dispose();
-      geoCache.clear(); wheelCache.clear();
+      geoCache.clear(); wheelCache.clear(); kinGeo.clear();
     },
     api,
   };
