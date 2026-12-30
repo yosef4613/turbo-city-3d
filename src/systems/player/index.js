@@ -1329,10 +1329,10 @@ export default function createPlayer() {
     },
     save() {
       const p = position();
-      // רכב שלא שלנו (נסיעת מבחן, האירוע player:loan): אחרי טעינה הנסיעה נגמרה — יוסף ברגל במקום ההחזרה, ולא נשאר עם הרכב
-      if (loan && loan.vid === vid) return { mode: 'foot', x: loan.x, z: loan.z, heading: loan.heading, vtype: null, cam: camIdx, car: null, wear: wardrobe.save(), own: bag ? bag.save(null) : null };
       { const q = state === 'foot' && volumeAt(p.x, p.z), o = q && q.field && q.field.safe ? q.field.safe() : null; if (o) { p.x = o.x; p.z = o.z; p.heading = o.heading; p.y = ground(o.x, o.z); } } // r7-trains: שמירה בתוך רכבת
       const tool = (id) => !!(id && V().isTool && V().isTool(id)); // המלגזה של משמרת בנמל לא נשמרת
+      // רכב שלא שלנו (נסיעת מבחן, האירוע player:loan): אחרי טעינה הנסיעה נגמרה — יוסף ברגל במקום ההחזרה, ולא נשאר עם הרכב
+      if (loan && loan.vid === vid) return { mode: 'foot', x: loan.x, z: loan.z, heading: loan.heading, vtype: null, cam: camIdx, car: null, wear: wardrobe.save(), own: bag ? bag.save(null) : null };
       const v = vid && !tool(vid) && V().get(vid);
       // car — הרכב שנוהגים בו, או (ברגל) האחרון שנהגו בו אם הוא קרוב: עם הצבע, הנזק והמקום שלו
       const near = v || (lastVid && !tool(lastVid) && V().get(lastVid));
