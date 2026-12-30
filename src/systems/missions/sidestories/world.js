@@ -6,6 +6,7 @@
 //   car:  { car: 'classic', color, at }
 //   code: { code: 'שם' } — registerMark(שם, { on(E, w), off(E, w), tick(E, w, dt, me) }) בקובץ act_*.js
 // ביצועים: נבדק 4 פעמים בשנייה, נבנה דבר אחד בכל בדיקה, ובלי שום ציור כשהשחקן רחוק.
+import * as THREE from 'three';
 import { condOk } from './cond.js';
 import { makeProp } from '../actions/props.js';
 import { here } from '../actions/kit.js';
@@ -132,6 +133,14 @@ export function createSideWorld(E, defs, info) {
     }
   }
 
+  // חפץ קטן לא מצויר מרחוק: עמוד של 2.6 מ' — עד כ-65 מ', מכולה — עד כ-125
+  const SPH = new THREE.Sphere(), BOX = new THREE.Box3();
+  function far(it, d) {
+    const o = it.on, p = o && (o.prop || (o.h && o.h.p)), g = p && p.group; if (!g || it.w.steps) return; // סימן של שלב פעיל — תמיד
+    if (it.g !== g) { it.g = g; it.rad = BOX.setFromObject(g).isEmpty() ? 9 : BOX.getBoundingSphere(SPH).radius; if (it.rad < 3.4) g.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.userData.shadow = false; m.userData.tcShadowSet = true; } }); }
+    const lim = 28 + it.rad * 26, v = d < (g.visible ? lim + 6 : lim); if (g.visible !== v) g.visible = v;
+  }
+
   const api = {
     tick(dt) {
       t += dt;
@@ -147,7 +156,7 @@ export function createSideWorld(E, defs, info) {
         try {
           if (!it.pt) { it.pt = it.w.at ? fixedSpot(E, it.w.at) : { x: me.x, z: me.z, y: 0, h: 0 }; if (!it.pt) { it.dead = true; E.warn(`סימן בעולם בלי מקום: ${it.w.key}`); continue; } }
           const d = it.w.at ? Math.hypot(me.x - it.pt.x, me.z - it.pt.z) : 0, r = R[it.kind];
-          if (it.on) { if (d > r[1] || !wanted(it)) drop(it); else live(it, me, step); } else if (!built && d < r[0] && wanted(it)) { it.on = build(it); built = !!it.on; }
+          if (it.on) { if (d > r[1] || !wanted(it)) drop(it); else { live(it, me, step); far(it, d); } } else if (!built && d < r[0] && wanted(it)) { it.on = build(it); built = !!it.on; }
         } catch (e) { it.dead = true; E.warn('סימן בעולם נכבה: ' + it.w.key + ' ' + (e && e.message)); try { drop(it); } catch { /* */ } }
       }
     },

@@ -511,7 +511,7 @@ export function makeProp(kind, opts = {}) {
   const p = fn({ ...opts, kind: opts.kind || kind });
   p.kind = kind;
   p.group.name = 'real-prop-' + kind;
-  p.group.traverse((o) => { if (o.isMesh && !p.noShadow) { o.castShadow = true; o.receiveShadow = true; } });
+  p.group.traverse((o) => { if (o.isMesh && !p.noShadow) { o.castShadow = !o.userData.thin; o.receiveShadow = true; if (o.userData.thin) o.userData.shadow = false; } });
   // חומר שהגילוי (reveal) משנה — לא משוכפל בהדגשה: קודם ההדגשה החליפה אותו בעותק, והחותמת / החריטה אף פעם לא נגלו
   if (p.lit) for (const m of p.lit) m.userData.reveal = true;
   // הדגשה: החפץ "נושם" באור חם כשאפשר לפעול עליו
