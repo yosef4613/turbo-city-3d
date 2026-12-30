@@ -908,7 +908,7 @@ export default function create() {
   }
 
   function continuousOffenses(P) {
-    if (P.mode !== 'drive' || !net) { junction = null; return; }
+    if (P.mode !== 'drive' || !net || String(missionId || '').startsWith('race:')) { junction = null; return; } // מירוץ של שוקי: המסלול סגור, בלי רמזורים ומהירות
     const red = ranRed(P);
     if (!witnessed()) return;
     const r = net.nearestRoad(P.x, P.z, 25);
