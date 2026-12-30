@@ -10,19 +10,19 @@ const smooth = (k) => { k = clampv(k, 0, 1); return k * k * (3 - 2 * k); };
 // ---------- 1. בית על משאית ----------
 const CREAM = 0xf4e3bf, ROOF = 0xc8452c, WOOD = 0x8a5a34, GLASS = 0xffd98a;
 const house = {
-  id: 'house', name: 'בית שלם על משאית', speed: 7,
+  id: 'house', beam: true, name: 'בית שלם על משאית', speed: 7,
   parts() {
     const T = part(true), y = 1.02, h = 2.15, z0 = -1.5, z1 = 2.05, m = (z0 + z1) / 2, L = z1 - z0;
     T.add(G.box(2.56, 0.16, 5.3), 0x9a8f80, [0, y, 1.05]).add(G.box(2.4, h, L), CREAM, [0, y + h / 2, m]).add(G.box(2.44, 0.3, L + 0.04), 0xb98b63, [0, y + 0.22, m]);
     T.add(G.prism(3.0, 1.15, L + 0.5), ROOF, [0, y + h, m]).add(G.box(0.14, 0.16, L + 0.56), 0xe8745a, [0, y + h + 1.13, m]);
     T.add(G.box(0.5, 1.15, 0.5), 0xa65a44, [0.72, y + h + 0.95, m - 0.8]).add(G.box(0.62, 0.14, 0.62), 0x6d3a2c, [0.72, y + h + 1.56, m - 0.8]);
     for (const s of [-1, 1]) for (const z of [-0.65, 1.15]) { // חלונות בצדדים, תריסים, ואדנית פרחים
-      T.add(G.box(0.06, 0.92, 0.86), 0xffffff, [s * 1.21, y + 1.35, z]).add(G.box(0.05, 0.76, 0.7), GLASS, [s * 1.235, y + 1.35, z], [0, 0, 0], [1, 1, 1], { ao: 0, em: 0.05, night: 1.7 });
+      T.add(G.box(0.06, 0.92, 0.86), 0xffffff, [s * 1.21, y + 1.35, z]).add(G.box(0.05, 0.76, 0.7), GLASS, [s * 1.235, y + 1.35, z], [0, 0, 0], [1, 1, 1], { ao: 0, em: 0.05, night: 1.1 });
       for (const k of [-1, 1]) T.add(G.box(0.06, 0.92, 0.3), 0x2f7d62, [s * 1.23, y + 1.35, z + k * 0.6]);
       T.add(G.box(0.24, 0.2, 0.9), WOOD, [s * 1.32, y + 0.8, z]); for (let i = 0; i < 5; i++) T.add(G.ball(0.12, 6, 5), i % 2 ? 0xe8323c : 0xffc22e, [s * 1.34, y + 0.98, z - 0.34 + i * 0.17]);
     }
     // החזית האחורית: דלת, חלון, מנורה, עציצים, מרפסת עם מעקה — זה מה שרואים מהרכב
-    T.add(G.box(0.82, 1.6, 0.06), 0x1f6fb5, [-0.5, y + 0.88, z1 + 0.02]).add(G.ball(0.05, 6, 5), 0xffd23f, [-0.2, y + 0.86, z1 + 0.08]).add(G.box(0.8, 0.72, 0.05), 0xffffff, [0.6, y + 1.36, z1 + 0.01]).add(G.box(0.66, 0.58, 0.05), GLASS, [0.6, y + 1.36, z1 + 0.035], [0, 0, 0], [1, 1, 1], { ao: 0, em: 0.05, night: 1.7 });
+    T.add(G.box(0.82, 1.6, 0.06), 0x1f6fb5, [-0.5, y + 0.88, z1 + 0.02]).add(G.ball(0.05, 6, 5), 0xffd23f, [-0.2, y + 0.86, z1 + 0.08]).add(G.box(0.8, 0.72, 0.05), 0xffffff, [0.6, y + 1.36, z1 + 0.01]).add(G.box(0.66, 0.58, 0.05), GLASS, [0.6, y + 1.36, z1 + 0.035], [0, 0, 0], [1, 1, 1], { ao: 0, em: 0.05, night: 1.1 });
     T.add(G.box(0.16, 0.24, 0.16), GLASS, [-1.02, y + 1.6, z1 + 0.1], [0, 0, 0], [1, 1, 1], { ao: 0, em: 0.1, night: 2.6 });
     for (const s of [-1, 1]) T.add(G.box(0.07, 0.72, 0.07), 0xffffff, [s * 1.2, y + 0.44, 3.6]).add(G.box(0.06, 0.06, 1.5), 0xffffff, [s * 1.2, y + 0.76, 2.85]).add(G.box(0.06, 0.06, 1.5), 0xffffff, [s * 1.2, y + 0.44, 2.85]);
     T.add(G.cyl(0.17, 0.13, 0.26, 8), 0xc0623a, [1.02, y + 0.2, 2.35]).add(G.ball(0.28, 8, 6), 0x2f8f46, [1.02, y + 0.56, 2.35]);
@@ -49,7 +49,7 @@ const clone = (T) => ({ ...T, p: T.p.slice(), n: T.n.slice(), u: T.u.slice(), e:
 // ---------- 2. ברווז אמבטיה ענק על הגג ----------
 const YEL = 0xffd21a, OR = 0xff7d12;
 const duck = {
-  id: 'duck', name: 'ברווז אמבטיה ענק על מכונית קטנה', speed: 7,
+  id: 'duck', beam: true, name: 'ברווז אמבטיה ענק על מכונית קטנה', speed: 7,
   parts() {
     const B = part(true), Hd = part(true), U = part(true);
     B.add(G.ball(1, 18, 12), YEL, [0, 0.86, 0.1], [0.06, 0, 0], [1.12, 0.9, 1.5], { ao: 0.5 }).add(G.cone(0.62, 1.2, 12), YEL, [0, 1.35, 1.42], [0.85, 0, 0], [1, 1, 0.62], { ao: 0.5 });
@@ -78,7 +78,7 @@ function gore(r, i, n) { return new THREE.SphereGeometry(r, 3, 4, (i / n) * PI *
 // ---------- 3. מכונת כביסה שברחה ----------
 const SOCK = [0xe8323c, 0x2f7bd1, 0xffc22e, 0x2fa35a, 0xf07ab0];
 const washer = {
-  id: 'washer', name: 'מכונת כביסה שברחה', blobs: 1, help: true, site: { from: 150, to: 226, side: 1.4, bend: 0.2, junction: 40, minW: 10.5, highway: false },
+  id: 'washer', beam: true, name: 'מכונת כביסה שברחה', blobs: 1, help: true, site: { from: 150, to: 226, side: 1.4, bend: 0.2, junction: 40, minW: 10.5, highway: false },
   parts() {
     const B = part(true), D = part(true), sock = (c) => part().add(G.box(0.17, 0.34, 0.06), c, [0, 0.1, 0]).add(G.box(0.17, 0.13, 0.27), c, [0, -0.09, -0.1]).add(G.box(0.19, 0.08, 0.08), 0xffffff, [0, 0.29, 0]);
     B.add(G.box(1.06, 1.28, 0.98), 0xf6f8fa, [0, 0.98, 0], [0, 0, 0], [1, 1, 1], { ao: 0.22 }).add(G.box(1.08, 0.24, 0.05), 0xb9c4cf, [0, 1.46, 0.5]).add(G.box(0.32, 0.13, 0.04), 0x1b2733, [-0.3, 1.47, 0.53]).add(G.cyl(0.08, 0.08, 0.07, 10), 0xe8323c, [0.33, 1.47, 0.54], [PI / 2, 0, 0]).add(G.ring(0.4, 0.07, 20), 0x8fa0b0, [0, 0.88, 0.5]).add(G.cyl(0.36, 0.36, 0.03, 18), 0x5fb4e6, [0, 0.88, 0.5], [PI / 2, 0, 0], [1, 1, 1], { ao: 0.1, em: 0.15, night: 0.5 });
@@ -92,7 +92,7 @@ const washer = {
     const leash = S.mem.n > 0 && S.mem.help, q = S.q, W = { f: 0, r: leash ? S.side * (q.hw + 0.9) : 0, v: leash ? 1.5 : 5.2, off: 0, spin: 0 }, st = S.halt(20); let t = 0, ph = 'run', tp = 0;
     if (!leash && S.free(120) < 60) return null; let live = leash;
     const man = S.actor({ kind: 'teen', seed: 512, x: 0, z: 0 }), len = S.free(120), foam = Array.from({ length: 12 }, (_, i) => ({ k: i / 12, x: 0, z: 0, a: i * 2.4 }));
-    const put = (dt) => { const g = S.rel(W.r + W.off, W.f), m = S.rel(W.r + W.off + (leash ? S.side * 0.3 : (ph === 'run' ? 0.25 : S.side * 1.0)), W.f - (leash ? -1.9 : ph === 'run' ? 3.2 : 0.2)); W.x = g.x; W.z = g.z; const d = HYP(m.x - man.x, m.z - man.z); if (!dt) { man.x = m.x; man.z = m.z; } else { const k = Math.min(1, ((ph === 'run' ? W.v : 3.4) + 1.2) * dt / (d || 1)); man.x += (m.x - man.x) * k; man.z += (m.z - man.z) * k; } man.y = S.ground(man.x, man.z); man.gt = 1e9; return d; };
+    const put = (dt) => { const g = S.rel(W.r + W.off, W.f), m = S.rel(W.r + W.off + (leash ? S.side * 0.3 : (ph === 'run' ? 1.45 : S.side * 1.0)), W.f - (leash ? -1.9 : ph === 'run' ? 2.2 : 0.2)); W.x = g.x; W.z = g.z; const d = HYP(m.x - man.x, m.z - man.z); if (!dt) { man.x = m.x; man.z = m.z; } else { const k = Math.min(1, ((ph === 'run' ? W.v : 3.4) + 1.2) * dt / (d || 1)); man.x += (m.x - man.x) * k; man.z += (m.z - man.z) * k; } man.y = S.ground(man.x, man.z); man.gt = 1e9; return d; };
     put(0);
     return {
       at: () => W, passed: () => ph !== 'wait' && S.ahead(W) < -26, st: () => ph,
@@ -118,8 +118,8 @@ const washer = {
       draw() {
         const l = S.local(W), sh = W.v > 0.3 ? sin(t * 31) * 0.02 : 0; S.rig.set(0, l.x + sh, l.y + Math.abs(sh), l.z, sh, 0, sh * 1.6, 1.5); S.rig.set(1, l.x + sh, l.y + 1.32, l.z + 0.8, 0, 0, -W.spin, 1.5);
         if (leash) { const m = S.local(man); S.rig.line(2, [m.x, m.y + 1.0, m.z], [l.x, l.y + 0.9, l.z - 0.5]); } else S.rig.hide(2);
-        const on = W.v > 1.8 && !leash; for (let i = 0; i < 5; i++) { const k = (t * 0.55 + i / 5) % 1; if (on) S.rig.set(3 + i, l.x + sin(i * 2.3) * (0.4 + k * 1.1), l.y + 1.9 + sin(k * PI) * 1.6 - k * 1.5, l.z + 0.4 + k * 6.5, k * 9 + i, i, k * 5, 1.9); else S.rig.hide(3 + i); }
-        foam.forEach((b, i) => { const k = (t * 0.45 + b.k) % 1; if (on || (ph === 'stop' && tp < 3)) S.rig.set(8 + i, l.x + sin(b.a + k * 3) * (0.35 + k * 0.7), l.y + 0.35 + k * (0.5 + (i % 4) * 0.55), l.z + 0.6 + k * 5, 0, 0, 0, (0.5 + (i % 3) * 0.35) * (1 - k * 0.7) * 1.5); else S.rig.hide(8 + i); });
+        const on = W.v > 1.8 && !leash; for (let i = 0; i < 5; i++) { const k = (t * 0.55 + i / 5) % 1; if (on) S.rig.set(3 + i, l.x - 0.5 - k * 1.3 + sin(i * 2.3) * 0.5, l.y + 1.9 + sin(k * PI) * 1.6 - k * 1.5, l.z + 0.4 + k * 6.5, k * 9 + i, i, k * 5, 1.9); else S.rig.hide(3 + i); }
+        foam.forEach((b, i) => { const k = (t * 0.45 + b.k) % 1; if (on || (ph === 'stop' && tp < 3)) S.rig.set(8 + i, l.x + sin(b.a + k * 3) * (0.35 + k * 0.7), l.y + 0.15 + k * (0.15 + (i % 4) * 0.22), l.z + 0.6 + k * 5, 0, 0, 0, (0.5 + (i % 3) * 0.35) * (1 - k * 0.7) * 1.5); else S.rig.hide(8 + i); });
         S.rig.commit(); S.rig.blob(0, W.x, l.y + S.y0, W.z, 1.4);
       },
     };

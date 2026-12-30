@@ -3,7 +3,7 @@
 // שכבר קורה בו משהו בדרך (data/story/road.json). הכול נבנה במסך הטעינה ומחכה מוסתר; בנסיעה רק מזיזים. עד 6 קריאות ציור, ומוסתר מעבר ל-160 מ'.
 // בלי כפתור: עוצרים ליד — עזרת; ממשיכים — המשכת. מי שעזרו לו זוכר, אחרי יומיים במשחק.
 import { spot, roadCar, roadAt, threats, runLengths, along, groundY, inView } from '../missions/actions/ch1_road_kit.js';
-import { rig } from './road_kit.js';
+import { rig, headlit } from './road_kit.js';
 import { createCast } from './cast.js';
 import { SHOWS_A } from './road_shows_a.js';
 import { SHOWS_B } from './road_shows_b.js';
@@ -32,7 +32,7 @@ export function createRoadside({ ctx, call, lines, info }) {
     adj = new Map(); env.net.edges.forEach((e, i) => { for (const n of [e.a, e.b]) { const l = adj.get(n); if (l) l.push(i); else adj.set(n, [i]); } });
     try { bizDefs = (await import('../economy/assets.js')).ASSETS; } catch { bizDefs = null; }
     try { const d = await ctx.data.json('story/road.json'); busySteps = new Set(Object.keys(d.steps || {})); } catch { /* */ }
-    const t0 = performance.now(); for (const s of SHOWS) { const r = rig(ctx, s.id, s.parts(), s.blobs || 0); rigs.set(s.id, r); } built = performance.now() - t0;
+    const t0 = performance.now(); for (const s of SHOWS) { const r = rig(ctx, s.id, s.parts(), s.blobs || 0, !!s.beam); rigs.set(s.id, r); } built = performance.now() - t0;
     cast = createCast(ctx, 'life-road'); return true;
   }
   /** טקסטים וצבעים שתלויים בשחקן — מצוירים בעצירה או בטעינה, לא בנסיעה */
@@ -144,13 +144,13 @@ export function createRoadside({ ctx, call, lines, info }) {
       if (++tick % 30) return; if (driven < KM) { why = 'short'; return; } if (played - lastAt < GAP) { why = 'gap'; return; } why = busy(); if (why) return; if (Math.abs(P.speed) < 6) { why = 'slow'; return; }
       if (tries > 0) { tries--; return; } const id = choose(); if (!id) { why = 'none'; return; } if (!start(id)) tries = 3; // אין כאן מקום טוב — עוד שתי שניות
     },
-    frame() { if (cur && cur.r.root.visible) { try { cur.D.draw(); } catch (e) { ctx.warn(`הפתעה בדרך ${cur.sh.id}: ${(e && e.stack) || e}`); end('error'); } } },
+    frame() { if (cur && cur.r.root.visible) { if (cur.sh.beam) headlit(night() ? 0.1 : rain() ? 0.5 : 1); try { cur.D.draw(); } catch (e) { ctx.warn(`הפתעה בדרך ${cur.sh.id}: ${(e && e.stack) || e}`); end('error'); } } },
     active: () => !!cur, storyShow() { lastAt = played; if (cur) end('story'); },
     api: {
       roadStart: (id) => { read(); return start(id, true); }, roadEnd: () => { end('test'); return true; }, roadPrep: () => { read(); prep(); return true; }, roadList: () => SHOWS.map((s) => ({ id: s.id, name: s.name, help: !!s.help, draws: rigs.get(s.id)?.draws, verts: rigs.get(s.id)?.verts })),
       roadRoute: () => { read(); return route(1200); },
       roadMem: (id, o) => { Object.assign(mem(id), o || {}); keys.delete(id); return { ...mem(id) }; }, roadReset: () => { for (const k in last) delete last[k]; lastAt = -GAP; return true; },
-      road: () => ({ id: cur ? cur.sh.id : null, at: cur ? { x: cur.D.at().x, z: cur.D.at().z } : null, q: cur && cur.S.q ? { x: cur.S.q.x, z: cur.S.q.z, h: cur.S.q.h, hw: cur.S.q.hw, side: cur.S.side } : null, near: cur ? cur.S.near : null, seen: cur ? cur.seen : 0, shown: !!(cur && cur.r.root.visible), st: cur && cur.D.st ? cur.D.st() : '', driven: Math.round(driven), played: Math.round(played), since: Math.round(played - lastAt), why, count, people: cast ? cast.list.length : 0, builtMs: Math.round(built) }),
+      road: () => ({ busy: busy(), id: cur ? cur.sh.id : null, at: cur ? { x: cur.D.at().x, z: cur.D.at().z } : null, q: cur && cur.S.q ? { x: cur.S.q.x, z: cur.S.q.z, h: cur.S.q.h, hw: cur.S.q.hw, side: cur.S.side } : null, near: cur ? cur.S.near : null, seen: cur ? cur.seen : 0, shown: !!(cur && cur.r.root.visible), st: cur && cur.D.st ? cur.D.st() : '', driven: Math.round(driven), played: Math.round(played), since: Math.round(played - lastAt), why, count, people: cast ? cast.list.length : 0, builtMs: Math.round(built) }),
     },
     save: () => ({ played: Math.round(played), last: Object.fromEntries(Object.entries(last).map(([k, v]) => [k, Math.round(v)])), lastAt: Math.round(lastAt), mem: Object.fromEntries(Object.entries(memo).filter(([, m]) => m.n || m.help)), seed }),
     load(s) {

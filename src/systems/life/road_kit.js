@@ -37,6 +37,12 @@ export function material() {
   return mat = signMaterial(tex);
 }
 
+// מה שנוסע ממש לפני השחקן עומד בתוך האלומה של הפנסים, ובלילה נשרף ללבן: לו חומר משלו (אותה תוכנית), שמתכהה כשהפנסים דולקים
+let lit = null;
+const beamMaterial = () => lit || (material(), lit = signMaterial(tex));
+// גם ההחזר הלבן (F0) נשרף: "מתכת" מחוספסת וכהה מחזירה רק את הצבע שלה. ערכים בלבד, בלי קומפילציה
+export function headlit(k) { if (!lit) return; lit.color.setScalar(k); lit.metalness = k < 1 ? 1 : 0.05; lit.roughness = k < 1 ? 1 : 0.55; }
+
 // ---------- תבנית של חלק ----------
 const _m = new THREE.Matrix4(), _n = new THREE.Matrix3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3();
 /** part().add(גאומטריה, צבע, מקום, סיבוב, קנה מידה, { ao: כמה כהה למטה, em: זוהר ביום, night: זוהר בלילה }) · sign(תא, רוחב, גובה, …) */
@@ -76,9 +82,10 @@ export const G = {
 };
 
 /** list: תבניות. חלק עם own — רשת משלו (קריאת ציור, בלי עדכון קודקודים); כל השאר — ברשת אחת. blobs — כתמי צל על הקרקע */
-export function rig(ctx, name, list, blobs = 0) {
+export function rig(ctx, name, list, blobs = 0, beam = false) {
   const root = new THREE.Group(); root.name = 'road-' + name; root.visible = false;
-  const M = material(), rest = list.filter((T) => !T.own), off = new Map(); let nv = 0, ni = 0; for (const T of rest) { off.set(T, nv); nv += T.p.length / 3; ni += T.i.length; }
+  if (beam) for (const T of list) for (let i = 1; i < T.e.length; i += 2) T.e[i] = Math.min(1.1, Math.max(T.e[i], 0.16)); // החומר כהה בלילה, אז קצת אור משלו
+  const M = beam ? beamMaterial() : material(), rest = list.filter((T) => !T.own), off = new Map(); let nv = 0, ni = 0; for (const T of rest) { off.set(T, nv); nv += T.p.length / 3; ni += T.i.length; }
   const mk = (geo, n) => { const o = new THREE.Mesh(geo, M); o.name = root.name + n; o.castShadow = false; o.receiveShadow = true; o.userData.tcShadowSet = true; root.add(o); return o; };
   let P = null, N = null, geo = null, batch = null;
   if (nv) {
