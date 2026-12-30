@@ -112,7 +112,7 @@ export function* buildShop(k, S, data) {
   k.on('detail', () => { for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const u = uc + s * (2.55 + i * 0.98), v = V1 + 0.75, y = HL(u, v); k.box(u, v, y - 0.1, 0.94, 0.9, 0.62, '#85694c'); crop(k, PRODUCE[(s < 0 ? [4, 8, 5, 6] : [1, 7, 10, 9])[i]][0], u, v, y + 0.52, 0.9, 0.84, 0.24, 80 + i); } });
   const q = 0.17, so = k.solid;
   so('shop-n', U0, V0 - q, U1, V0 + q, 4); so('shop-w', U0 - q, V0, U0 + q, V1, 4); so('shop-e', U1 - q, V0, U1 + q, V1, 4); so('shop-s1', U0, V1 - q, D[0], V1 + q, 4); so('shop-s2', D[1], V1 - q, U1, V1 + q, 4);
-  so('shop-counter', uc - 2.35, 22.15, uc + 2.35, 23.05, 1.05); so('shop-bw', U0, V0 + 0.9, U0 + 1.7, V0 + 7.1, 1); so('shop-be', U1 - 1.7, V0 + 0.9, U1, V0 + 7.1, 1);
+  so('shop-parrot', uc + 3.15, 22.5, uc + 3.55, 22.9, 1.4); so('shop-counter', uc - 2.35, 22.15, uc + 2.35, 23.05, 1.05); so('shop-bw', U0, V0 + 0.9, U0 + 1.7, V0 + 7.1, 1); so('shop-be', U1 - 1.7, V0 + 0.9, U1, V0 + 7.1, 1);
   for (const e of [-3.1, 3.1]) so('shop-t' + e, uc + e - 0.55, 25.25, uc + e + 0.55, 26.35, 0.9); so('shop-out1', uc - 6, V1 + 0.2, uc - 2.05, V1 + 1.2, 0.9); so('shop-out2', uc + 2.05, V1 + 0.2, uc + 6, V1 + 1.2, 0.9);
   k.roof(U0, V0, U1, b.v, Y(b.h), Y(b.top)); k.roof(U0, b.v, U1, V1, Y(b.top), Y(b.h));
   return { own, seller: [uc, 21.5, Math.PI] };

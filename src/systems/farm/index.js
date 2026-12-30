@@ -115,6 +115,7 @@ export default function create() {
 
   // ---------- מה יש כאן (ברגל) ----------
   function findTarget() {
+    if (herd && herd.bird.near()) return { bird: true };
     for (const m of MARKETS) if (Math.hypot(P.u - m.st[0], P.v - m.st[1]) < m.r) return { market: m };
     const p = plotAt(P.u, P.v, 2.4);
     if (p) return { plot: p };
@@ -124,6 +125,7 @@ export default function create() {
   }
   function describe(t) {
     if (t.steed) return { keys: ['F'], text: `לשלוח את ${t.steed.name} לאורווה`, sub: 'E — לעלות לרכיבה', act: () => herd.steeds.home(t.steed.rec, `${t.steed.name} בדרך הביתה, לאורווה`) };
+    if (t.bird) return herd.bird.describe();
     if (t.herd) return herd.describe(t.herd);
     if (t.market) return { keys: ['F'], text: t.market.name, sub: 'זרעים, מכירת תוצרת' + (t.market.b === 'shop' ? (owned() ? ' · החנות שלך' : ' · החנות למכירה') : ''), act: () => shop.open(t.market.id) };
     if (t.apples) return R.applesRipe() ? { keys: ['F'], text: 'לקטוף תפוחים', sub: `${cfg.apple.yield} × ${cfg.apple.unit}`, act: () => startHand(ORCHARD.id) } : { keys: [], text: 'התפוחים עוד גדלים', sub: `עוד ${Math.ceil(R.S.apples.ripeAt - R.S.clock)} שנ׳` };
@@ -341,9 +343,9 @@ export default function create() {
         const m = new THREE.Mesh(g, implMat); m.name = 'farm-implement-warm'; m.visible = false; m.receiveShadow = true; m.castShadow = true; m.userData.shadowMaxDist = 60; draw.group.add(m);
         for (const mt of [glassMat(), poolMat()]) { const gl = new THREE.Mesh(g, mt); gl.name = mt.name + '-warm'; gl.visible = false; gl.castShadow = false; gl.userData.shadow = false; gl.userData.tcShadowSet = true; draw.group.add(gl); }
       }
-      herd = createHerd({ ctx, call, P, site: () => site, quality, fx, propMat: implMat, toast, sound, prompt, good: (id) => R.item(id) || { name: id, unit: id }, bag: (id, n) => R.addBag(id, n) }); call('render', 'add', herd.sim.group); draw.group.add(herd.cart.mesh); call('render', 'add', herd.steeds.mesh);
+      herd = createHerd({ ctx, call, P, site: () => site, quality, fx, propMat: implMat, toast, sound, prompt, good: (id) => R.item(id) || { name: id, unit: id }, bag: (id, n) => R.addBag(id, n) }); call('render', 'add', herd.sim.group); draw.group.add(herd.cart.mesh); call('render', 'add', herd.steeds.mesh); call('render', 'add', herd.bird.mesh);
       call('render', 'add', draw.group); // מוסתר עד שמתקרבים — אבל כבר בסצנה, כדי שהשיידרים יתקמפלו במסך הטעינה
-      ctx.on('core:system-fallback', (e) => { if (e && e.id === 'render') { call('render', 'add', draw.group); call('render', 'add', herd.sim.group); call('render', 'add', herd.steeds.mesh); if (siteOn) call('render', 'add', site.group); } });
+      ctx.on('core:system-fallback', (e) => { if (e && e.id === 'render') { call('render', 'add', draw.group); call('render', 'add', herd.sim.group); call('render', 'add', herd.steeds.mesh); call('render', 'add', herd.bird.mesh); if (siteOn) call('render', 'add', site.group); } });
       ctx.on('business:bought', () => applySite()); ctx.on('business:sold', () => applySite());
       ctx.on('player:enter-vehicle', () => { if (W) stopHand(); if (herd.busy()) herd.stop(); });
       ctx.on('player:exit-vehicle', () => { tool.down = false; });

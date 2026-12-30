@@ -5,9 +5,11 @@ import * as THREE from 'three';
 import { pigeon, gull, songbird, farBird } from './birds.js';
 import { cat, dog } from './beasts.js';
 import { dolphin, butterfly } from './sea.js';
+import { hoopoe, tortoise } from './park_more.js';
 import { sharedMaterial } from './farm.js';
 import { animalMesh, put4, putCol, ATTRS } from './material.js';
 import { createSites } from './sites.js';
+import { createPet, DOG_LOOKS } from './pet.js';
 import { hash } from './kit.js';
 import { makeLook } from '../peds/sim.js';
 import { PED_CROWDS } from '../../shared/ped_crowds.js';
@@ -16,12 +18,12 @@ const TAU = Math.PI * 2, hyp = (a, b) => Math.sqrt(a * a + b * b), cl = (v, a, b
 export const MAX_DRAWS = 6;
 // כמה מכל מין בעולם, ועד איזה מרחק מציירים
 const Q = {
-  low: { pigeon: 26, gull: 14, songbird: 8, cat: 4, dog: 3, flock: 14, butterfly: 6, far: 0.8 },
-  medium: { pigeon: 34, gull: 18, songbird: 12, cat: 5, dog: 4, flock: 20, butterfly: 9, far: 1 },
-  high: { pigeon: 44, gull: 22, songbird: 14, cat: 6, dog: 4, flock: 26, butterfly: 12, far: 1.2 },
+  low: { pigeon: 26, gull: 14, songbird: 8, cat: 4, dog: 3, flock: 14, butterfly: 6, hoopoe: 4, tortoise: 2, far: 0.8 },
+  medium: { pigeon: 34, gull: 18, songbird: 12, cat: 5, dog: 4, flock: 20, butterfly: 9, hoopoe: 4, tortoise: 3, far: 1 },
+  high: { pigeon: 44, gull: 22, songbird: 14, cat: 6, dog: 4, flock: 26, butterfly: 12, hoopoe: 6, tortoise: 4, far: 1.2 },
 };
-const FAR = { pigeon: 95, gull: 210, songbird: 60, cat: 75, dog: 85, dolphin: 420, butterfly: 34, bird: 260 };
-const MAXN = { pigeon: 44, gull: 22, songbird: 14, cat: 6, dog: 5, dolphin: 9, butterfly: 12, bird: 92 };
+const FAR = { pigeon: 95, gull: 210, songbird: 60, cat: 75, dog: 85, dolphin: 420, butterfly: 34, hoopoe: 60, tortoise: 48, bird: 260 };
+const MAXN = { pigeon: 44, gull: 22, songbird: 14, cat: 6, dog: 5, dolphin: 9, butterfly: 12, hoopoe: 8, tortoise: 5, bird: 92 };
 const KINDS = Object.keys(FAR);
 const WAKE = 120, SLEEP = 165; // להקה מתעוררת / נרדמת
 // ציפורים: מהירות תעופה, קצב נפנוף, משרעת, רדיוס החוג, גובה, צעד, קצב הליכה, מרחק הבריחה ברגל, גודל
@@ -29,19 +31,21 @@ const BIRD = {
   pigeon: { v: 9.5, flap: 34, amp: 0.95, orbit: 13, h: 11, step: 0.02, walk: 0.32, foot: 4.2, size: 1.12, dihedral: 0.05 },
   gull: { v: 8, flap: 17, amp: 0.55, orbit: 22, h: 15, step: 0.035, walk: 0.35, foot: 5, size: 1.1, dihedral: 0.1 },
   songbird: { v: 7, flap: 60, amp: 1.1, orbit: 6, h: 6, step: 0, walk: 0.5, foot: 4, size: 1.15, dihedral: 0 },
+  hoopoe: { v: 6.5, flap: 19, amp: 1, orbit: 9, h: 5, step: 0.016, walk: 0.38, foot: 4.4, size: 1.2, dihedral: 0.04 }, // מעוף גלי (r8-herd)
 };
 const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const LOOK = {
   pigeon: [[0.5, 0.5, 0.52, 0], [0.5, 0.5, 0.52, 0], [0.5, 0.5, 0.52, 0], [0.28, 0.3, 0.34, 0.6], [0.95, 0.95, 0.95, 0.93], [0.42, 0.24, 0.15, 0.7]],
+  hoopoe: [[1, 1, 1, 0]], tortoise: [[[1, 1, 1, 0], [1, 1, 1, 0]]],
   gull: [[1, 1, 1, 0]], songbird: [[1, 1, 1, 0], [0.3, 0.33, 0.38, 0.6], [0.65, 0.42, 0.2, 0.5]],
   // [פרווה, פסים, צבע שני, כמה לבן]
   cat: [['#c07a35', 0.5, '#f4efe6', 0.5], ['#7d766a', 0.72, '#f1eee8', 0.42], ['#1d1c1e', 0, '#f5f3ef', 0.6], ['#8e8b86', 0.12, '#f5f3ef', 0.92], ['#d9c3a0', 0.4, '#fbf7ef', 0.75], ['#242225', 0, '#242225', 0.2], ['#e4ded2', 0, '#efeae0', 0.6]].map((l) => [[...lin(l[0]), l[1]], [...lin(l[2]), l[3]]]),
-  dog: [['#c39a5c', 0, '#ecdcb9', 0.55], ['#2a2422', 0, '#6b4526', 0.5], ['#6a3d20', 0, '#f3eee4', 0.62], ['#e5d9c3', 0, '#ffffff', 0.5]].map((l) => [[...lin(l[0]), l[1]], [...lin(l[2]), l[3]]]),
+  dog: DOG_LOOKS.map((l) => [[...lin(l[0]), l[1]], [...lin(l[2]), l[3]]]),
   butterfly: [[0.9, 0.45, 0.05, 0.4], [0.95, 0.95, 0.9, 0.95], [0.25, 0.45, 0.95, 0.9], [0.98, 0.85, 0.2, 0.9]],
 };
 const GROUND = 0, FLY = 1, LAND = 2, SIT = 3, WALK = 4, RUN = 5, LEAP = 6, PERCH = 7;
 // מכאן ציפור מצוירת בדגם הרחוק (אותה רשת לכל המינים וללהקה): [מרחק, גודל, מתיחת הכנפיים, צבע]
-const LOD = { pigeon: [20, 1, 1, null], gull: [42, 1.32, 1.45, [0.95, 0.97, 1]], songbird: [16, 0.46, 1, [0.3, 0.22, 0.14]] };
+const LOD = { pigeon: [20, 1, 1, null], gull: [42, 1.32, 1.45, [0.95, 0.97, 1]], songbird: [16, 0.46, 1, [0.3, 0.22, 0.14]], hoopoe: [24, 0.8, 1, [0.6, 0.42, 0.28]] };
 const NAMES = ['ground', 'fly', 'land', 'sit', 'walk', 'run', 'leap', 'perch'];
 
 export function createAnimals(ctx) {
@@ -56,17 +60,19 @@ export function createAnimals(ctx) {
 
   // עיר, עולם או ציור בגרסת הגיבוי: אין להם את מה שהחיות צריכות (גובה מדרכה, דלתות) — בלי חיות, ובלי שגיאה
   const alive = () => ctx.status('city') === 'ok' && ctx.status('world') === 'ok' && ctx.status('render') === 'ok';
-  const spots = { n: 0, a: new Float32Array(24 * 4) }, SPOT = { pigeon: 0.19, gull: 0.24, songbird: 0.1, cat: 0.34, dog: 0.55 };
+  const spots = { n: 0, a: new Float32Array(24 * 4) }, SPOT = { pigeon: 0.19, gull: 0.24, songbird: 0.1, cat: 0.34, dog: 0.55, hoopoe: 0.13, tortoise: 0.22 };
   function init() {
     if (!alive()) return false; const w = api('world').data(); if (!w || !w.areas) return false;
     S = createSites(ctx); mat = sharedMaterial(); group = new THREE.Group(); group.name = 'animals';
-    const make = { pigeon, gull, songbird, cat, dog, dolphin, butterfly, bird: farBird };
+    const make = { hoopoe, tortoise, pigeon, gull, songbird, cat, dog, dolphin, butterfly, bird: farBird };
     for (const k of KINDS) { const g = make[k](); tris[k] = g.userData.tris; mesh[k] = animalMesh(g, mat, MAXN[k], 'animals-' + k); mesh[k].userData.at = ATTRS.map((a) => g.attributes[a]); group.add(mesh[k]); }
     api('render').add(group); group.userData.contacts = spots; PED_CROWDS.add(group); // כתם צל מתחת לחיה — באותה קריאת ציור של צל המגע (render/contact.js)
     const quality = () => { const q = api('render').quality(); qual = Q[q] ? q : 'low'; cfg = Q[qual]; };
     quality(); ctx.on('render:quality', quality);
     for (const s of [...S.flocks, ...S.coast]) groups.push({ ...s, on: false, fixed: true, cool: 0, calm: 0, panic: 0 });
     for (const p of S.walks) walkers.push(newWalker(p));
+    pet = createPet({ ctx, S, me, mat, group, looks: LOOK.dog, make: (k, x, y, z) => fresh(k, x, y, z, null, SIT), guard, leap, stepLeap, turn, sound, seen, time: () => simT });
+    { const base = group.updateMatrixWorld.bind(group); group.updateMatrixWorld = (f) => { pet.pin(mesh.dog); base(f); }; }
     api('peds').setWalkers(walkers.map((k) => k.man));
     return true;
   }
@@ -101,15 +107,17 @@ export function createAnimals(ctx) {
 
   // ---------- יצירה והסרה ----------
   const count = (k) => { let n = 0; for (let i = 0; i < agents.length; i++) if (agents[i].kind === k) n++; return n; };
-  function add(kind, x, y, z, g, st) {
+  let pet = null; // הכלב של יוסף (pet.js)
+  function fresh(kind, x, y, z, g, st) {
     // השדות העשרוניים מתחילים ב-0.5 ומתאפסים מיד: כך הדפדפן שומר אותם כמספרים עשרוניים במקום, בלי הקצאה בכל כתיבה
-    const f = rnd(), h = 0.5, a = { id: nextId++, kind, st, g, look: 0, act: 0, run: 0, next: 0, dir: rnd() < 0.5 ? 1 : -1, gone: false, ledge: false, perch: false, vis: false, said: false, home: false, owner: null, goal: null,
+    const f = rnd(), h = 0.5, a = { id: nextId++, kind, st, g, look: 0, act: 0, act2: false, run: 0, next: 0, dir: rnd() < 0.5 ? 1 : -1, gone: false, ledge: false, perch: false, vis: false, said: false, home: false, owner: null, goal: null,
       f: h, x: h, y: h, z: h, px: h, py: h, pz: h, yaw: h, pyaw: h, vx: h, vy: h, vz: h, pitch: h, roll: h, t: h, ph: h, amp: h, mix: h, hp: h, hy: h, ex: h, tail: h, tx: h, ty: h, tz: h, wing: h, size: h, hop: h, look2: h, lt: h, sx: h, sy: h, sz: h, up: h, hx: h, hz: h };
     for (const k in a) if (a[k] === h) a[k] = 0;
     a.f = f; a.x = a.px = a.tx = x; a.y = a.py = a.ty = y; a.z = a.pz = a.tz = z; a.yaw = rnd() * TAU; a.t = rnd() * 3; a.ph = f * 60; a.size = 0.94 + 0.14 * f;
     const L = LOOK[kind]; if (L) a.look = Math.floor(rnd() * L.length); a.pyaw = a.yaw;
-    agents.push(a); stat.spawned++; return a;
+    return a;
   }
+  function add(kind, x, y, z, g, st) { const a = fresh(kind, x, y, z, g, st); agents.push(a); stat.spawned++; return a; }
   function drop(i) { const a = agents[i]; if (a.g && a.g.n0) a.g.n0--; agents[i] = agents[agents.length - 1]; agents.pop(); }
   function wake(g, force = false) {
     const n = force ? g.n : Math.min(g.n, cfg[g.kind] - count(g.kind)); if (n < 2) return false;
@@ -167,6 +175,8 @@ export function createAnimals(ctx) {
         if (k > 0.5 && S.free(x, z, 1.5, 3, 0.4) && clear(x, z, 16, 'songbird')) { const g = { id: 'bush', kind: 'songbird', x, z, r: 2.2, n: 3, on: false, fixed: false, top: 0, cool: 0 }; if (wake(g)) groups.push(g); }
       }
     }
+    // צב יבשה על הדשא בפארקים (r8-herd)
+    if (count('tortoise') < cfg.tortoise) for (const q of S.lawns) { const d = hyp(q.x - me.x, q.z - me.z); if (d > 95 || (!jump && seen(q.x, q.z, 45)) || !clear(q.x, q.z, 12, 'tortoise') || !S.free(q.x, q.z, 2, 3, 0.8)) continue; const a = add('tortoise', q.x, S.ground(q.x, q.z), q.z, null, SIT); a.home = true; a.hx = q.x; a.hz = q.z; a.t = rnd() * 5; if (count('tortoise') >= cfg.tortoise) break; }
     // כלב בחצר: בשכונות, ליד בית
     if (day && !wet && count('dog') < Math.min(2, cfg.dog)) for (let i = 0; i < (jump ? 8 : 1); i++) {
       const q = rnd() * TAU, r = 25 + rnd() * 40, x = me.x + Math.cos(q) * r, z = me.z + Math.sin(q) * r, dd = api('world').district(x, z); if (!dd || (dd.id !== 'suburbs' && dd.id !== 'hills') || (!jump && seen(x, z, 60))) continue;
@@ -304,6 +314,21 @@ export function createAnimals(ctx) {
     a.hp += ((run ? 0.1 : 0.05) - a.hp) * 0.2; a.hy *= 0.85; a.tail = run ? 0.03 : 0.05;
   }
   function stroll(a) { for (let k = 0; k < 5; k++) { const q = rnd() * TAU, r = 2 + rnd() * 5, x = a.x + Math.sin(q) * r, z = a.z + Math.cos(q) * r; if (S.free(x, z, 1, 3, 0.4) && okStep((x + a.x) / 2, (z + a.z) / 2)) { a.tx = x; a.tz = z; if (a.ledge) { leap(a, a.x + Math.sin(q) * 1.4, S.ground(a.x + Math.sin(q) * 1.4, a.z + Math.cos(q) * 1.4), a.z + Math.cos(q) * 1.4, 0.3, 0.45); a.next = SIT; return true; } a.ty = a.y; return true; } } return false; }
+  // צב יבשה: הולך לאט, נעצר ואוכל דשא. מתקרבים אליו — הראש והרגליים נכנסים לשריון, וכשמתרחקים (או עומדים בשקט) הוא יוצא
+  function stepTortoise(a, dt) {
+    if (a.st === LEAP) { stepLeap(a, dt); a.pitch = 0; return; }
+    a.t -= dt; if (guard(a)) return;
+    const d = hyp(me.x - a.x, me.z - a.z), hide = !day || (me.foot && d < 2.6 && (me.v > 0.4 || a.look2 > 0)) || T2(a); a.look2 = me.foot && d < 2.6 ? Math.max(0, (me.v > 0.4 ? 3 : a.look2) - dt) : 0;
+    a.mix += ((hide ? 1 : 0) - a.mix) * Math.min(1, dt * (hide ? 7 : 1.1)); if (hide || a.mix > 0.3) { a.amp *= 0.8; a.hp *= 0.9; return; }
+    if (a.st === SIT) {
+      a.amp *= 0.85; const eat = a.act === 1 ? 0.35 + 0.18 * Math.sin(simT * 3.2) : 0; a.hp += (eat - a.hp) * 0.08; a.hy += ((a.act === 2 ? 0.5 * Math.sin(simT * 0.7) : 0) - a.hy) * 0.06;
+      if (a.t <= 0) { a.t = 4 + rnd() * 6; a.act = Math.floor(rnd() * 3); if (rnd() < 0.55) for (let k = 0; k < 4; k++) { const q = rnd() * TAU, r = 1 + rnd() * 2.6, x = a.hx + Math.sin(q) * r, z = a.hz + Math.cos(q) * r; if (S.free(x, z, 1.5, 3, 0.6)) { a.st = WALK; a.tx = x; a.tz = z; a.t = 40; break; } } }
+      return;
+    }
+    const dx = a.tx - a.x, dz = a.tz - a.z, q = hyp(dx, dz); if (q < 0.06 || a.t <= 0) { a.st = SIT; a.t = 5 + rnd() * 6; a.act = 1; return; }
+    turn(a, Math.atan2(dx, dz), dt * 1.2); const sp = 0.13; a.x += Math.sin(a.yaw) * sp * dt; a.z += Math.cos(a.yaw) * sp * dt; if ((tick + a.id) % 12 === 0) a.ty = S.ground(a.x, a.z); a.y += (a.ty - a.y) * 0.2; a.ph += dt * 5; a.amp += (0.022 - a.amp) * 0.1; a.hp *= 0.95; a.hy = 0.12 * Math.sin(a.ph * 0.5);
+  }
+  const T2 = (a) => (tick + a.id) % 4 === 0 ? (a.act2 = threat(a.x, a.y, a.z, 0) && T.car) : a.act2;
   function stepDog(a, dt) {
     if (a.st === LEAP) { stepLeap(a, dt); return; }
     if (a.owner) return;
@@ -378,13 +403,13 @@ export function createAnimals(ctx) {
     const P = api('player'), p = P.positionInto(_pp) || P.position(); if (!p) return;
     const dx = p.x - me.x, dz = p.z - me.z, d = hyp(dx, dz), jump = !last.ok || d > 60; me.x = p.x; me.y = p.y; me.z = p.z; me.foot = P.mode() === 'foot'; me.vid = me.foot ? null : P.vehicle();
     if (jump) { while (agents.length) agents.pop(); for (const g of groups) { g.on = false; g.n0 = 0; g.cool = 0; } for (let i = groups.length - 1; i >= 0; i--) if (!groups[i].fixed) groups.splice(i, 1); for (const k of walkers) { k.man.on = false; k.dog = null; } pods.length = 0; last.ok = true; me.v = 0; last.dx = last.dz = 0; } else { me.v = me.v * 0.8 + (d / dt) * 0.2; if (d > 0.02) { last.dx = dx / d; last.dz = dz / d; } }
-    if (tick % 2 === 0 || jump) readCars();
+    if (tick % 2 === 0 || jump) readCars(); if (jump) pet.jump(); pet.step(dt);
     if (jump) { cone.x = me.x; cone.z = me.z; }
     if (tick % 45 === 7 || jump) manage(jump);
-    for (let i = 0; i < agents.length; i++) { const a = agents[i]; a.px = a.x; a.py = a.y; a.pz = a.z; a.pyaw = a.yaw; if (BIRD[a.kind]) { if (a.st !== GROUND && a.st !== PERCH) stepBird(a, dt); else if ((tick + a.id) % 2 === 0) stepBird(a, dt * 2); /* ציפור שעומדת או מנקרת: כל צעד שני, בדיוק הצעדים שבהם היא בודקת סכנה */ } else if (a.kind === 'cat') { if (a.st !== SIT) stepCat(a, dt); else if ((tick + a.id) % 2 === 0) stepCat(a, dt * 2); } else stepDog(a, dt); }
+    for (let i = 0; i < agents.length; i++) { const a = agents[i]; a.px = a.x; a.py = a.y; a.pz = a.z; a.pyaw = a.yaw; if (BIRD[a.kind]) { if (a.st !== GROUND && a.st !== PERCH) stepBird(a, dt); else if ((tick + a.id) % 2 === 0) stepBird(a, dt * 2); /* ציפור שעומדת או מנקרת: כל צעד שני, בדיוק הצעדים שבהם היא בודקת סכנה */ } else if (a.kind === 'cat') { if (a.st !== SIT) stepCat(a, dt); else if ((tick + a.id) % 2 === 0) stepCat(a, dt * 2); } else if (a.kind === 'tortoise') stepTortoise(a, dt); else stepDog(a, dt); }
     for (let i = 0; i < walkers.length; i++) if (walkers[i].man.on || jump || (tick + i * 4) % 15 === 0) stepWalker(walkers[i], dt); // מי שלא בסביבה נבדק 4 פעמים בשנייה
     stepPods(dt);
-    if ((cooT -= dt) < 0) { cooT = 3 + rnd() * 5; const a = agents.length ? agents[Math.floor(rnd() * agents.length)] : null; if (a && a.kind === 'pigeon' && a.st === GROUND && hyp(a.x - me.x, a.z - me.z) < 18) sound('coo', a, 0.35); }
+    if ((cooT -= dt) < 0) { cooT = 3 + rnd() * 5; const a = agents.length ? agents[Math.floor(rnd() * agents.length)] : null; if (a && a.kind === 'pigeon' && a.st === GROUND && hyp(a.x - me.x, a.z - me.z) < 18) sound('coo', a, 0.35); if (a && a.kind === 'hoopoe' && a.st === GROUND) sound('hoopoe', a, 0.4); }
     if (tick % 45 === 0) for (const a of agents) if (!BIRD[a.kind] || a.st === GROUND) for (const c of cars) { const q = hyp(c.x - a.x, c.z - a.z); if (q < stat.minCar && Math.abs(c.y - a.y) < 2) stat.minCar = q; }
     stat.ms = stat.ms * 0.95 + (performance.now() - t0) * 0.05;
   }
@@ -406,12 +431,13 @@ export function createAnimals(ctx) {
       cam.updateMatrixWorld(); cam.getWorldDirection(_f); const e = cam.matrixWorld.elements; cone.x = e[12]; cone.y = e[13]; cone.z = e[14]; if (viewAt) { cone.x = viewAt.x; cone.y = viewAt.y; cone.z = viewAt.z; } cone.fx = _f.x; cone.fy = _f.y; cone.fz = _f.z;
       const th = Math.tan(((cam.fov || 60) * Math.PI) / 360); cone.lim = Math.cos(Math.atan(th * Math.sqrt(1 + (cam.aspect || 1.6) ** 2)) + 0.06);
       const night = day ? 0 : 1; mat.userData.time.value = simT % 1000; mat.userData.glow.value = night ? 0.06 : 0.05;
-      for (let i = 0; i < agents.length; i++) {
-        const a = agents[i], k = a.kind, x = a.px + (a.x - a.px) * alpha, y = a.py + (a.y - a.py) * alpha + (a.hop || 0), z = a.pz + (a.z - a.pz) * alpha, d = vis(x, y, z, FAR[k] * cfg.far); a.vis = d >= 0; if (d < 0) continue;
-        if (d < 38 && spots.n < 24 && a.st !== FLY && a.st !== LEAP && a.st !== PERCH && a.st !== LAND) { const o = spots.n++ * 4; spots.a[o] = x; spots.a[o + 1] = y - (a.hop || 0); spots.a[o + 2] = z; spots.a[o + 3] = SPOT[k]; }
+      const own = pet.agent(); pet.drawnAt(-1);
+      for (let i = own ? -1 : 0; i < agents.length; i++) {
+        const a = i < 0 ? own : agents[i], k = a.kind, x = a.px + (a.x - a.px) * alpha, y = a.py + (a.y - a.py) * alpha + (a.hop || 0), z = a.pz + (a.z - a.pz) * alpha, d = vis(x, y, z, FAR[k] * cfg.far); a.vis = d >= 0; if (d < 0 && !(i < 0 && pet.riding())) continue;
+        if (d < 38 && spots.n < 24 && !(i < 0 && pet.riding()) && a.st !== FLY && a.st !== LEAP && a.st !== PERCH && a.st !== LAND) { const o = spots.n++ * 4; spots.a[o] = x; spots.a[o + 1] = y - (a.hop || 0); spots.a[o + 2] = z; spots.a[o + 3] = SPOT[k]; }
         let dy = a.yaw - a.pyaw; dy -= Math.round(dy / TAU) * TAU; const B = BIRD[k], L = LOOK[k][a.look], yaw = a.pyaw + dy * alpha;
         if (B && d > LOD[k][0] * cfg.far) { const F = LOD[k], at = write('bird', x, y, z, yaw, a.pitch, a.roll, a.size * B.size * F[1], 1 + (F[2] - 1) * a.mix); if (!at) continue; const j = n.bird - 1, c = F[3] || L; if (d < near.bird) near.bird = d; put4(at[0], j, a.ph % 628.3185, a.amp, a.mix, a.f); put4(at[1], j, 0, 0, 0, a.wing); putCol(at[2], j, c[0], c[1], c[2], F[3] ? 0.85 : 0.8); continue; }
-        const at = write(k, x, y, z, yaw, a.pitch, a.roll, a.size * (B ? B.size : k === 'cat' ? 1.1 : 1)); if (!at) continue; const j = n[k] - 1; if (d < near[k]) near[k] = d;
+        const at = write(k, x, y, z, yaw, a.pitch, a.roll, a.size * (B ? B.size : k === 'cat' ? 1.1 : k === 'tortoise' ? 1.3 : 1)); if (!at) continue; const j = n[k] - 1; if (d < near[k]) near[k] = Math.max(0, d); if (i < 0) pet.drawnAt(j);
         put4(at[0], j, a.ph % 628.3185, a.amp, a.mix, a.f); put4(at[1], j, a.hp, a.hy, a.tail, B ? a.wing : a.ex);
         if (B) putCol(at[2], j, L[0], L[1], L[2], L[3]); else { const c = L[0], e2 = L[1]; putCol(at[2], j, c[0], c[1], c[2], c[3], e2[0], e2[1], e2[2], e2[3] + (a.f - 0.5) * 0.08); }
       }
@@ -468,10 +494,12 @@ export function createAnimals(ctx) {
   }
 
   // ---------- api ----------
-  const pub = (a) => ({ id: a.id, kind: a.kind, x: a.x, y: a.y, z: a.z, yaw: a.yaw, state: NAMES[a.st], act: a.act, ledge: a.ledge, vis: a.vis, owner: !!a.owner });
+  const pub = (a) => ({ id: a.id, kind: a.kind, x: a.x, y: a.y, z: a.z, yaw: a.yaw, state: NAMES[a.st], act: a.act, ledge: a.ledge, vis: a.vis, hidden: a.kind === 'tortoise' ? a.mix : 0, owner: !!a.owner });
   const apiObj = {
     count: (k) => (k ? count(k) : agents.length), list: (k) => agents.filter((a) => !k || a.kind === k).map(pub),
     near: (x, z, r = 20) => agents.filter((a) => hyp(a.x - x, a.z - z) < r).map(pub),
+    /** הכלב של יוסף: pet() — מצבו · pet('adopt' | 'dress' | 'call' | 'home' | 'save' | 'load', …) */
+    pet: (cmd, ...q) => (pet ? pet[cmd && typeof pet[cmd] === 'function' ? cmd : 'state'](...q) : null),
     setEnabled(v) { on = !!v; if (!on) { agents.length = 0; pods.length = 0; for (const k of walkers) { k.man.on = false; k.dog = null; } last.ok = false; } return on; },
     /** בדיקות וצילומים: חיה (או להקה) במקום מסוים, עכשיו */
     place(kind, x, z, o = {}) {
@@ -479,7 +507,7 @@ export function createAnimals(ctx) {
       if (kind === 'dolphin') { pods.length = 0; makePod(x, z); return [0]; }
       const a = add(kind, x, y, z, null, SIT); a.mix = 1; if (Number.isFinite(o.yaw)) a.yaw = a.pyaw = o.yaw; if (Number.isFinite(o.look)) a.look = o.look; if (o.act) { a.act = o.act; a.t = 60; } if (o.stand) { a.st = WALK; } return [a.id];
     },
-    sites: () => ({ flocks: S.flocks, coast: S.coast, beds: S.beds.length, bed: S.beds[0], walks: walkers.map((k) => ({ id: k.p.id, on: k.man.on, x: along(k, k.at).x, z: along(k, k.at).z })) }),
+    sites: () => ({ lawns: S.lawns, flocks: S.flocks, coast: S.coast, beds: S.beds.length, bed: S.beds[0], walks: walkers.map((k) => ({ id: k.p.id, on: k.man.on, x: along(k, k.at).x, z: along(k, k.at).z })) }),
     /** מי על הכביש, מול דלת, במים או בתוך בניין — רק מי שעומד */
     audit() { const o = { total: 0, road: [], door: [], water: [], wall: [] }, W = api('world'); for (const a of agents) { if (a.st === FLY || a.st === LEAP || a.st === LAND || a.st === PERCH) continue; o.total++; if (S.onRoad(a.x, a.z)) o.road.push(pub(a)); if (a.st !== RUN && !a.owner && S.nearDoor(a.x, a.z, 1.8)) o.door.push(pub(a)); if (W.isWater(a.x, a.z) && W.deckAt(a.x, a.z) == null) o.water.push(pub(a)); if (S.inBuilding(a.x, a.z)) o.wall.push(pub(a)); } return o; },
     /** צילום ממצלמה מוחלפת (היא חלה אחרי הפריים שלנו): בלי סינון, והמרחקים — מ-at */
@@ -487,5 +515,5 @@ export function createAnimals(ctx) {
   };
   return { init, update, frame, api: apiObj,
     snapshot: () => { const c = {}; for (const a of agents) c[a.kind] = (c[a.kind] || 0) + 1; return { ready: true, quality: qual, inside, day, wet, counts: c, stats: { ...stat, drawn: { ...stat.drawn }, ms: +stat.ms.toFixed(3), frameMs: +stat.frameMs.toFixed(3) } }; },
-    dispose() { PED_CROWDS.delete(group); try { api('peds').setWalkers([]); api('render').remove(group); } catch { /* */ } for (const k of KINDS) { mesh[k].geometry.dispose(); mesh[k].dispose(); } } };
+    dispose() { PED_CROWDS.delete(group); try { pet.dispose(); api('peds').setWalkers([]); api('render').remove(group); } catch { /* */ } for (const k of KINDS) { mesh[k].geometry.dispose(); mesh[k].dispose(); } } };
 }

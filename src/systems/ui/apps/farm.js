@@ -42,6 +42,8 @@ export default function create(K) {
     // החיות: מה מחכה לטיפול עכשיו (r8-herd). לחיצה — ניווט אל המכלאה
     const T = F('herdTodo') || []; out.push(sec('החיות'));
     if (T.length) for (const q of T) out.push(item('h_' + q.id, dot(HERD_C[q.what] || '#7d9c48'), q.title, q.sub, h('span', { class: 'pill', text: 'מחכה' }), () => nav(q.x, q.z, q.title))); else out.push(h('div', { class: 'ph-card', text: 'כל החיות אכלו, שתו וטופלו. התוצרת הבאה בדרך.' }));
+    // הכלב של יוסף (animals/pet.js)
+    const D = U.api('animals', 'pet'); if (D && D.own) { const w = D.mode === 'with'; out.push(sec('הכלב')); out.push(line('dog', '#c39a5c', D.name, w ? (D.seat ? 'יושב איתך ברכב' : 'הולך איתך') : D.food > 0.05 ? 'מחכה בבית, שבע' : 'מחכה בבית, והקערה ריקה', act('dog_call', w ? 'שילך הביתה' : 'לקרוא לו', () => { U.api('animals', 'pet', w ? 'home' : 'call'); K.refresh(); }))); }
     // עד הזריעה הראשונה — איך עובדים כאן, בחמישה צעדים
     if (!I.n.sown) { out.push(sec('איך עובדים בחווה')); out.push(css(h('div', { class: 'ph-card' }, ...['1 · קונים זרעים: F בחנות החווה, ליד השער', '2 · חורשים: F ליד שדה שלא נחרש', '3 · זורעים: F ליד שדה חרוש, ובוחרים מה', '4 · משקים: F ליד השדה הזרוע', '5 · כשהשלט אומר מוכן — קוצרים ב-F ומוכרים בחנות'].map((t) => h('div', { text: t }))), { display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' })); }
     const bag = Object.entries(I.bag), seeds = Object.entries(I.seeds), all = I.crops.concat([I.apple], I.goods || []), nm = (k) => (all.find((c) => c.id === k) || {}).name;

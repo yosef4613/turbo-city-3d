@@ -750,7 +750,7 @@ export default function create() {
     // אחת בכל פעם: של המערכת שקראה לכאן גוברת על ההנחיה של תפריט המקום
     prompt(p) { st.extPrompt = p || null; applyPrompt(); },
     /** (r6-bikes) הנחיה בעדיפות אחרונה (אופניים): כל הנחיה אחרת גוברת עליה */
-    promptLow(p) { st.lowPrompt = p || null; applyPrompt(); },
+    promptLow(p) { st.lowPrompt = p || null; applyPrompt(); return !!p && !st.extPrompt && !(places && places.prompt()); }, // true — זו ההנחיה שרואים
     // "תפריט המקום" (places.js): מקום נוסף שנפתח ב-F — { id, name, x, z, r?, sub?, open(), close?(), when?() }
     addPlace: (def) => (places ? places.add(def) : false),
     removePlace: (id) => (places ? places.remove(id) : false),

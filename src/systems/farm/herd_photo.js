@@ -5,10 +5,11 @@ import * as THREE from 'three';
 import { animalMaterial, put4, ATTRS } from '../animals/material.js';
 import * as A1 from '../animals/farm.js';
 import * as A2 from '../animals/farm_more.js';
+import { DOG_LOOKS } from '../animals/pet.js';
 
-const LOOKS = { ...A1.LOOKS, ...A2.MORE_LOOKS };
+const LOOKS = { ...A1.LOOKS, ...A2.MORE_LOOKS, dog: DOG_LOOKS };
 // [מרחק, גובה המבט, הזווית, ראש] לכל דגם
-const VIEW = { cow: [6.6, 0.86, 0.85, 0.12], sheep: [3.2, 0.5, 0.8, 0], goat: [3.0, 0.56, 0.8, 0], horse: [7.0, 1.12, 0.95, 0.1], donkey: [5.4, 0.86, 0.85, 0.05], hen: [1.45, 0.25, 0.75, 0], rooster: [1.7, 0.31, 0.8, 0], duck: [1.75, 0.28, 0.8, 0], cart: [8.4, 0.95, 0.7, 0] };
+const VIEW = { dog: [3.1, 0.42, 0.8, 0], cow: [6.6, 0.86, 0.85, 0.12], sheep: [3.2, 0.5, 0.8, 0], goat: [3.0, 0.56, 0.8, 0], horse: [7.0, 1.12, 0.95, 0.1], donkey: [5.4, 0.86, 0.85, 0.05], hen: [1.45, 0.25, 0.75, 0], rooster: [1.7, 0.31, 0.8, 0], duck: [1.75, 0.28, 0.8, 0], cart: [8.4, 0.95, 0.7, 0] };
 
 /** o: { call, geoOf(kind) — הגאומטריה הקיימת, cart() → { geo, mat }, warn } */
 export function createHerdPhoto({ call, geoOf, cart, warn }) {
