@@ -197,11 +197,12 @@ export default function create() {
     return carById(id);
   }
 
-  // הרכב שלך שה-vid הזה הוא: מה שהוצאת מהמוסך, או רכב מאותו דגם שבבעלותך ואינו בחוץ (הרכב שאיתו מתחילים, ורכב אחרי טעינה)
+  // הרכב שלך שה-vid הזה הוא: מה שהוצאת מהמוסך; או הטנדר של סבא ורכב שהסיפור נתן — אותו דגם ואותו צבע, כשהם לא בחוץ.
+  // רכב אחר מאותו דגם (מהרחוב, של משימה) אינו שלך, ולא מקבל את החלקים
   function idOf(vid) {
     if (!vid) return null; if (myCars.has(vid)) return myCars.get(vid);
     const v = call('vehicles', 'get', vid); if (!v || (vid !== playerVid() && vid !== call('player', 'lastVehicle'))) return null;
-    const hit = ownedVehicles().find((o) => o.type === v.type && !o.boat && !(o.vid && call('vehicles', 'get', o.vid)));
+    const col = String(colorOf(vid) || '').toLowerCase(), hit = ownedVehicles().find((o) => o.type === v.type && !o.boat && (o.story || (carById(o.id) || {}).owned) && String(o.color || '').toLowerCase() === col && !(o.vid && call('vehicles', 'get', o.vid)));
     return hit ? hit.id : null;
   }
   const isMine = (id) => ownedCars.has(id) || !!(carById(id) && carById(id).owned);
@@ -349,6 +350,9 @@ export default function create() {
       call('player', 'enter', vid);
       return vid;
     },
+    // רכב שלך שנשאר ברחוב (city/street/left.js): ownedId(vid) → המזהה או null · adoptVehicle(id, vid) — אחרי טעינה הוא שוב שלך, עם הצבע והחלקים
+    ownedId: (vid) => idOf(vid),
+    adoptVehicle(id, vid) { const v = isMine(id) && call('vehicles', 'get', vid); if (!v) return false; const at = vidOf(id); if (at && at !== vid) return false; myCars.set(vid, id); return true; },
     // מה יקרה ב"הוצא מהמוסך": {reason — למה אי אפשר עכשיו (או null), fee — גרירה ותיקון לרכב מושבת, broken, far, garage — צריך לבוא למוסך}
     takeInfo: (id) => takeInfo(id),
     // --- תצוגה לפני קנייה ---

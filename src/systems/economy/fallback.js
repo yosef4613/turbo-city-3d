@@ -49,7 +49,7 @@ export default function createEconomyFallback() {
     previewUpgrade: () => null,
     previewPaint: () => null,
     previewVehicle: () => null,
-    tuneView: () => null, tuneQuote: () => null, buyTune: () => false, tuneInstall: () => null,
+    ownedId: () => null, adoptVehicle: () => false, tuneView: () => null, tuneQuote: () => null, buyTune: () => false, tuneInstall: () => null,
     preview: () => null,
     endPreview: () => true,
     confirmPreview: () => false,

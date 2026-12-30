@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // שדרוגים שרואים על הרכב (r8-tuning): המסך הגדול של המוסך במקשים ובעכבר, ההזמנה והתשלום, ההתקנה על המתקן, השמירה, והחלפת רכב.
-//   node tests/ui/tune.mjs [--part=1|2] [--shots=<תיקייה>] · TC3D_DIST — בנייה אחרת · כל חלק בערך דקה
+//   node tests/ui/tune.mjs [--part=1|2|3] [--shots=<תיקייה>] · TC3D_DIST — בנייה אחרת · כל חלק בערך דקה
 import fs from 'node:fs';
 import { SIZES, launch, open } from './lib/menus_kit.mjs';
 const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1], SHOTS = arg('shots'), PART = arg('part'); if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -54,6 +54,19 @@ try {
     for (const [id, tabs] of [['motorbike', ['rim', 'spoiler', 'roof', 'lamps', 'bumper', 'exhaust', 'wrap', 'plate', 'perf']], ['cargovan', ['rim', 'spoiler', 'roof', 'lamps', 'skirt', 'bumper', 'wrap', 'tint', 'plate', 'perf']]]) { await ev((id) => { const E = window.__TC3D.api('economy'); E.add(60000, 'test'); }, id); const q = await mine(id); await ev(() => { window.__TC3D.api('ui').tuneHall({ tab: 'wrap' }); window.__TC3D.stepOnly(2); }); const h = await until((s) => s.ready >= 3 && s.big, 50); ok(id + ': הלשוניות שלו', h && J(h.tabs) === J(tabs), J(h && h.tabs)); if (SHOTS) { await G.step(8, 120); await G.shot(`${SHOTS}/hall_${id}.jpg`, SIZES.l); await G.page.setViewportSize(SIZES.s); } const bads = await G.scan('.carhall.tune'); ok(id + ': בלי טקסט חתוך או קטן', !bads.cut.length && !bads.small.length, J([bads.cut.slice(0, 3), bads.small.slice(0, 3)])); await G.key('KeyE', 2); void q; }
     // רכב שלא שלי: רואים, ולא קונים
     await ev(() => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), p = P.position(); if (P.vehicle()) { P.exit(); T.stepOnly(200); } const id = V.spawn('gt', { x: p.x + 3, z: p.z + 3, heading: 0 }, { driver: 'none' }); P.enter(id); T.stepOnly(260); T.api('ui').tuneHall({}); T.stepOnly(2); }); const h = await S(); ok('רכב לא שלי: אומר למה אי אפשר', h && /לא שלך/.test(h.reason), J(h && h.reason)); await G.key('Escape', 2); ok('Esc סוגר', !(await S())); ok('אין שגיאות', !G.errors.length, G.errors.slice(0, 3).join(' ; '));
+  }
+  if (!PART || PART === '3') {
+    // רכב משודרג שעזבו ברחוב נשאר עם כל החלקים, גם אחרי שמירה וטעינה; ורכב זר מאותו דגם לא מקבל אותם
+    const m = await mine('sedan'); await ev(() => { const T = window.__TC3D, E = T.api('economy'); E.buyTune({ rim: 'ten', rimC: 'gold', spoiler: 'wing', wrap: 'wave', plate: 'שלי' }); T.stepOnly(20); });
+    const r = await ev((vid) => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), E = T.api('economy'), C = T.api('city'), out = {}; const g = T.api('world').poi('garage_turbo'), n = C.nearestRoad(g.x + 260, g.z + 40, 200);
+      V.teleport(vid, { x: n.x, z: n.z, heading: n.heading }); T.stepOnly(90); P.exit(); T.stepOnly(260); out.a = V.saveState(vid);
+      const o = V.spawn('sedan', { x: g.x + 14, z: g.z + 6, heading: 0 }, { driver: 'none', color: '#15181C' }); P.teleport(g.x + 11, g.z + 6, 0); T.stepOnly(20); P.enter(o); T.stepOnly(400); out.foreign = [P.vehicle() === o, E.ownedId(o), (V.saveState(o) || {}).custom || null, E.tuneView().reason]; P.exit(); T.stepOnly(260); V.despawn(o);
+      P.teleport(g.x - 1500, g.z, 0); T.stepOnly(200); out.far = V.get(vid) ? V.saveState(vid) : null; T.save(); V.despawn(vid); T.stepOnly(120);
+      const at = () => { const L = V.list().filter((q) => q.type === 'sedan' && Math.hypot(q.x - out.a.x, q.z - out.a.z) < 2); return { n: L.length, s: L[0] && V.saveState(L[0].id), own: L[0] && E.ownedId(L[0].id), out: E.ownedVehicles().find((v) => v.id === 'sedan').vid === (L[0] && L[0].id) }; };
+      T.load(); T.stepOnly(120); out.one = at(); T.load(); T.stepOnly(120); out.two = at(); return out; }, m.vid);
+    const J2 = (c) => c && c.rim === 'ten' && c.rimC === 'gold' && c.spoiler === 'wing' && c.wrap === 'wave' && c.plate === 'שלי';
+    ok('התרחקתי 1.5 ק"מ: הרכב נשאר ברחוב עם כל החלקים', r.far && J2(r.far.custom), J(r.far)); ok('רכב זר מאותו דגם: בלי החלקים שלי, ולא נמכרים לו חלקים', r.foreign[0] && !r.foreign[1] && !r.foreign[2] && /לא שלך/.test(r.foreign[3]), J(r.foreign));
+    ok('אחרי טעינה: אותו מקום, צבע וחלקים, והוא שלי', r.one.n === 1 && J2(r.one.s.custom) && r.one.s.color === r.a.color && r.one.own === 'sedan' && r.one.out, J(r.one)); ok('טעינה שנייה: בלי כפילות', r.two.n === 1 && J2(r.two.s.custom) && r.two.own === 'sedan', J(r.two)); ok('אין שגיאות', !G.errors.length, G.errors.slice(0, 3).join(' ; '));
   }
 } catch (e) { ok('הבדיקה רצה עד הסוף', false, String(e.stack || e).slice(0, 600)); }
 await L.close(); console.log(`${bad ? `נכשלו ${bad}` : 'הכול עבר.'} (${((Date.now() - t0) / 1000).toFixed(0)} שנ׳)`); process.exit(bad ? 1 : 0);

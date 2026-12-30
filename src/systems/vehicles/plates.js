@@ -224,4 +224,18 @@ export function personalPlate(text) {
   if (mine.size >= 8) { const [k, o] = mine.entries().next().value; mine.delete(k); o.dispose(); } // הישנה עולה שוב לכרטיס אם עוד משתמשים בה
   mine.set(text, t); return t;
 }
+// (r8-bikes) כלי חונה: הלוחית שמצוירת על התפאורה היא זו שנשארת אחרי שלוקחים אותו. PARK_PLATES התאים הראשונים מועתקים לאטלס של
+// התפאורה (city/props.js), ו-parkPlate(i) — "מספר" (opts.plate) שנותן בדיוק את התא ה-i
+export const PARK_PLATES = 32;
+const PARK_SEED = [];
+export function parkPlate(i) {
+  for (let n = 0; PARK_SEED.length < PARK_PLATES || PARK_SEED.includes(undefined); n++) {
+    const s = 'pk' + n; plateCell(s, _pc);
+    const k = Math.round(_pc.x * PLATE_COLS) + Math.round((1 - _pc.y) * PLATE_ROWS - 1) * PLATE_COLS;
+    if (k < PARK_PLATES && PARK_SEED[k] === undefined) PARK_SEED[k] = s;
+    if (n > 5000) break;
+  }
+  return PARK_SEED[i % PARK_PLATES];
+}
+const _pc = new THREE.Vector2();
 export const PLATE_CELL = new THREE.Vector2(1 / PLATE_COLS, 1 / PLATE_ROWS);
