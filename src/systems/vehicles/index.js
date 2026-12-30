@@ -701,7 +701,7 @@ export default function create() {
       return true;
     },
     // כלי עבודה של משמרת (מלגזה): לא נשמר בקובץ השמירה — אחרי טעינה יוסף עומד ברגל לידו (player.save)
-    setTool(id, on) { const v = list.get(id); if (v) v.tool = !!on; return !!v; },
+    setShiftTool(id, on) { const v = list.get(id); if (v) v.tool = !!on; return !!v; },
     isTool: (id) => { const v = list.get(id); return !!(v && v.tool); },
     // r5-boats: moor(vid, {x, z, heading, lift?, v?, lock?}) — קושר סירה: עומדת במקום ומתנודדת על הגל, בלי פיזיקה. moor(vid, null) — משחרר.
     // lift — מורמת מעל המים (מ') · v — זזה לבד במהירות הזאת (לשובל) · lock — טקסט: אי אפשר לעלות עליה עם E, והוא מוצג לשחקן.

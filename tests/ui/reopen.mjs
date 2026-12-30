@@ -107,9 +107,9 @@ try {
 
   // ===== התקלה של הבעלים: הגדרות → סגירה → פתיחה (במקלדת בלבד) =====
   await key('KeyP');
-  for (let i = 0; i < 30 && (await S()).focus !== 'settings'; i++) {
-    const f = (await S()).focus;
-    await key(['team', 'contacts', 'msg', 'map', 'garage', 'radio', 'stuff'].includes(f) ? 'ArrowDown' : 'ArrowLeft');
+  for (let i = 0; i < 30 && (await S()).focus !== 'settings'; i++) { // הולכים לפי המקום על המסך — מספר האפליקציות משתנה
+    const d = await page.evaluate(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, a = document.querySelector('.phone-wrap .pbody .focus'), b = document.querySelector('.phone-wrap .pbody [data-id="settings"]'); if (!a || !b) return null; const p = r(a), q = r(b); return [q[0] - p[0], q[1] - p[1]]; });
+    await key(!d ? 'ArrowDown' : d[1] > 20 ? 'ArrowDown' : d[1] < -20 ? 'ArrowUp' : d[0] > 0 ? 'ArrowRight' : 'ArrowLeft');
   }
   await key('Enter');
   let s = await S();

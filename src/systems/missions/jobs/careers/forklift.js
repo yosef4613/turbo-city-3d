@@ -213,7 +213,7 @@ export function createForklift(E, opt) {
     },
   };
   if (V.setRig) V.setRig(vid, rig);
-  if (V.setTool) V.setTool(vid, true); // לא נשמרת: אחרי טעינה באמצע משמרת יוסף ברגל, ולא ברכב המוסתר
+  if (V.setShiftTool) V.setShiftTool(vid, true); // לא נשמרת: אחרי טעינה באמצע משמרת יוסף ברגל, ולא ברכב המוסתר
 
   // ---------- השיניים ----------
   const floors = () => { // הגבהים של המדפים / המשאית שמולנו (עד 3.4 מ' לפני השיניים), מלמטה למעלה
