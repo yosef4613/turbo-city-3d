@@ -95,6 +95,18 @@ async function play(s, bad) {
   if (s.a.step === 'm39.s2' && d.s) { const f = d.s; await set({ up: f.ground, boost: f.kmh > 97 && f.agl < 30 }); await run(16); return true; }
   if (s.a.step === 'm39.s3' && d.mode === 'fly' && d.s) { await pilot(bad && d.passN < 3 ? -1 : 3); return true; }
   if (s.a.step === 'm40.s2' && d.mode === 'push' && d.b) { await boat(d.n, bad && d.n === 1 && ramT++ < 12); return true; }
+  // m42: המפלסת. bad — נוסעים עם הכף למעלה, ונכנסים לערמה בלי תנופה
+  if (s.a.step === 'm42.s1' && d.mode === 'in' && d.vid) { if (s.vid && s.vid !== d.vid) { await tap('use'); await run(90); return true; } await board(d.vid); return true; }
+  if (s.a.step === 'm42.s2' && d.mode === 'plow') {
+    if (!s.vid) { await board(d.vid); return true; } const lazy = bad && lazyN++ < 5; if (!d.down && !lazy) { await tap('action'); await run(20); return true; }
+    if (d.block > 3.8) { await set({ down: true }); await run(bad ? 30 : 70); await set({}); return true; } const br = Math.abs(s.p.x - 1343) < 4 && s.p.z < -796 && s.p.z > -868; await steer(PLOWP, br ? 14 : 25, 14, 5.5); return true;
+  }
+  if (s.a.step === 'm42.s3' && d.mode === 'drive') {
+    if (!s.vid) { await board(d.vid); return true; } if (d.gap > 40) { await set({ down: true }); await run(60); await set({}); await tap('action'); await run(120); return true; }
+    const br = Math.abs(s.p.x - 1343) < 4 && s.p.z < -794 && s.p.z > -868; await steer(PLOWP.slice().reverse(), br ? 14 : bad && lazyN < 30 && lazyN++ ? 60 : 24, 16, 5.5); return true;
+  }
+  if (s.a.step === 'm42.s4' && d.mode === 'take') { await walk(d.at, 1.4); await tap('action'); await run(30); return true; }
+  if (s.a.step === 'm42.s5' && d.mode === 'mine') { for (const n of [6, 40, 6]) { await set({ action: true }); await run(n); await set({}); await run(20); } await run(130); return true; }
   // השיירה: עולים למשאית בעצמנו (הולכים אליה ו-E), ואז נוהגים את כל הדרך, בלי קיצור. bad — דוהרים על הגשר פעם אחת
   if (/^m41\.s[34]$/.test(s.a.step) && d.vid) {
     if (s.vid && s.vid !== d.vid) { await tap('use'); await run(100); return true; }
@@ -117,11 +129,14 @@ async function follow(id, fwd, max = 400) {
     window.__k.set({ down: true }); T.stepOnly(max > 100 ? 40 : 1); window.__k.set({}); return { gone, step: st0 && st0.stepId }; }, [P, max]);
 }
 const CONVOY = [...nroad('n8a').pts, ...nroad('n8t').pts.slice(1), [1343, -799], [1343, -816], [1343, -832], [1343, -848], [1343, -865], ...nroad('n8k').pts.slice().reverse().slice(0, -5)];
-async function steer(P, vmax, n) { // נהיגה במקשים לאורך נקודות, n צעדים של 4 פריימים
-  return ev(([P, vmax, n]) => { const T = window.__TC3D, A = T.api('player'); let stop = false;
-    for (let i = 0; i < n; i++) { const p = A.position(); let b = 0, bd = 1e9; P.forEach((q, k) => { const d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d < bd) { bd = d; b = k; } }); const e0 = P[P.length - 1], last = Math.hypot(e0[0] - p.x, e0[1] - p.z); let k = b; while (k < P.length - 1 && Math.hypot(P[k][0] - p.x, P[k][1] - p.z) < 7) k++; const t = P[k], a = Math.atan2(t[0] - p.x, -(t[1] - p.z)) - p.heading, e = Math.atan2(Math.sin(a), Math.cos(a)), v = last < 14 ? 6 : Math.abs(e) > 0.4 ? Math.min(vmax, 16) : vmax;
+const PLOWP = [...nroad('n8a').pts, ...nroad('n8t').pts.slice(1), [1343, -799], [1343, -816], [1343, -832], [1343, -848], [1343, -865], ...nroad('n8k').pts.slice().reverse()];
+let lazyN = 0;
+async function board(vid) { const v = await ev((id) => { const v = window.__TC3D.api('vehicles').get(id); return { x: v.x, z: v.z, h: v.heading }; }, vid); await walk({ x: v.x - Math.cos(v.h) * 2.2 + Math.sin(v.h) * 2.6, z: v.z - Math.sin(v.h) * 2.2 - Math.cos(v.h) * 2.6 }, 1.2); await tap('use'); await run(120); if (!(await st()).vid) { console.log('      E לא הכניס'); await ev((id) => window.__TC3D.api('player').enter(id), vid); await run(90); } }
+async function steer(P, vmax, n, look = 7) { // נהיגה במקשים לאורך נקודות, n צעדים של 4 פריימים
+  return ev(([P, vmax, n, look]) => { const T = window.__TC3D, A = T.api('player'); let stop = false;
+    for (let i = 0; i < n; i++) { const p = A.position(); let b = 0, bd = 1e9; P.forEach((q, k) => { const d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d < bd) { bd = d; b = k; } }); const e0 = P[P.length - 1], last = Math.hypot(e0[0] - p.x, e0[1] - p.z); let k = b; while (k < P.length - 1 && Math.hypot(P[k][0] - p.x, P[k][1] - p.z) < look) k++; const t = P[k], a = Math.atan2(t[0] - p.x, -(t[1] - p.z)) - p.heading, e = Math.atan2(Math.sin(a), Math.cos(a)), v = last < 14 ? 6 : Math.abs(e) > 0.4 ? Math.min(vmax, 16) : vmax;
       window.__k.set({ up: p.kmh < v, down: p.kmh > v + 5, right: e > 0.05, left: e < -0.05 }); T.stepOnly(4); const g = window.__st7 && window.__st7.debug(); if (g && g.stop) { stop = true; break; } }
-    window.__k.set({}); return { stop }; }, [P, vmax, n]);
+    window.__k.set({}); return { stop }; }, [P, vmax, n, look]);
 }
 // סירה: מקיפים את הדוברה דרך נקודות במים, ואז דוחפים באמצע שלה. ram — דוהרים אליה מהצד הלא נכון
 const AROUND = { 1: [[1352, -843], [1386, -842]], 2: [[1353, -846], [1334, -847], [1327, -824], [1302, -823]], 3: [[1334, -852], [1351, -853], [1358, -832], [1389, -830]] };
@@ -151,7 +166,7 @@ async function drive(s) {
   await walk(t, Math.max(0.7, (t.radius || 1) * 0.6)); await run(D < Math.max(0.7, (t.radius || 1) * 0.6) ? 40 : 6);
 }
 async function mission(id, i) {
-  await ev(([id, i]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) { P.exit(true); } const c = { m37: [1692, -723], m38: [1441, -964], m39: [2570, 3500], m40: [1462, -734], m41: [1290, 1905], m42: [1512, -951] }[id]; const v = T.api('vehicles').spawn('sedan', { x: c[0], z: c[1], heading: 0 }, { driver: 'none' }); P.teleport(c[0] + 3, c[1], 0); T.stepOnly(30); if (v) P.enter(v); T.stepOnly(60); M.start(id, { force: true, cut: true, from: i }); }, [id, i]);
+  await ev(([id, i]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) { P.exit(true); } const c = { m37: [1692, -723], m38: [1441, -964], m39: [2570, 3500], m40: [1462, -734], m41: [1290, 1905], m42: [1590, -716] }[id]; const v = T.api('vehicles').spawn('sedan', { x: c[0], z: c[1], heading: 0 }, { driver: 'none' }); P.teleport(c[0] + 3, c[1], 0); T.stepOnly(30); if (v) P.enter(v); T.stepOnly(60); M.start(id, { force: true, cut: true, from: i }); }, [id, i]);
   await run(10); let last = '', lastP = '', guard = 0, same = 0, badN = 0; const badBy = {}, idleBy = {}, steps = new Set(), loads = [], loaded = new Set(); let ticks = 0;
   while (guard++ < 6000) {
     const s = await st(); if (!s.a) break;

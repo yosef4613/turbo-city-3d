@@ -90,7 +90,7 @@ function pushStage(k) {
     }
   }
   const clampZ = (b, q) => clamp(q.z, -842, -819);
-  function ready(b) { const q = SLOT[b.i]; return Math.abs(b.x - q.x) < 3 + Math.min(2.5, t / 60) && Math.abs(b.z - q.z) < 9.5 && Math.abs(b.a) < 0.5; }
+  function ready(b) { const q = SLOT[b.i]; if (b.i === 3) return Math.abs(b.x - q.x) < 9.2 && Math.abs(b.z - q.z) < 14 && Math.abs(b.a) < 0.55; /* האחרונה: צמודה לשלישית, והחבל מושך אותה צפונה ואז למקום */ return Math.abs(b.x - q.x) < 3 + Math.min(2.5, t / 60) && Math.abs(b.z - q.z) < 9.5 && Math.abs(b.a) < 0.5; }
   function lock(b) { snap = { b, u: 0, x: b.x, z: b.z, a: b.a }; mode = 'snap'; k.sound('clank'); S.stop = true; T.hint([], null); k.dirty(); }
   function locked(b) { b.done = true; b.x = SLOT[b.i].x; b.z = SLOT[b.i].z; b.a = 0; b.vx = b.vz = b.w = 0; snap = null; S.stop = false; n = b.i + 1; t = 0; off = 0; k.sound('ding'); logAction(k.M, k.s, E, 'lock', 'pontoon'); st.phase = 'n' + n; if (n < 4) { mode = 'push'; place(); T.say('lock' + n); } else { mode = 'end'; place(); T.say('all'); } k.dirty(); }
   const behind = () => { const b = P[n], s = b.side; return { x: b.x - s * (HW + HL + 1.6), z: b.z, ok: (S.x - b.x) * -s > HW + 0.2 && Math.abs(S.z - b.z) < PL * 0.62 }; };
@@ -105,7 +105,7 @@ function pushStage(k) {
         if (drift > 0) { drift -= dt; if (drift <= 0 || b.x < 1299) { drift = 0; T.say('shabtai'); k.dirty(); } }
         if (!drift && ready(b)) { lock(b); return 'hold'; }
         const q = behind(), far = Math.hypot(S.x - q.x, S.z - q.z); const g = drift ? 'היא נסחפת, ויוני עליה! חכה שתירגע' : on > 0 ? (Math.abs(b.a) > 0.3 ? 'דחוף קרוב לאמצע, שתתיישר' : 'ככה. ישר אל הסימון הירוק') : q.ok ? 'W — דחוף אותה אל הסימון הירוק' : 'הקף אותה, ודחוף מהצד השני'; if (g !== hint) { hint = g; } T.hint(on > 0 || q.ok ? ['W'] : ['W', 'A', 'D'], hint, `דוברה ${n + 1} מתוך 4`); if (far < 9 && !T.said('side')) T.say('side'); if (t > 55) T.say('slow', null, 60);
-      } else if (mode === 'snap') { snap.u = Math.min(1, snap.u + dt / 1.5); const e = smooth(snap.u), q = SLOT[snap.b.i]; snap.b.x = lerp(snap.x, q.x, e); snap.b.z = lerp(snap.z, q.z, e); snap.b.a = lerp(snap.a, 0, e); if (snap.u >= 1) locked(snap.b); }
+      } else if (mode === 'snap') { const l = snap.b.i === 3; snap.u = Math.min(1, snap.u + dt / (l ? 2.6 : 1.5)); const e = smooth(l ? (snap.u - 0.45) / 0.55 : snap.u), ez = smooth(l ? snap.u / 0.55 : snap.u), q = SLOT[snap.b.i]; snap.b.x = lerp(snap.x, q.x, e); snap.b.z = lerp(snap.z, q.z, ez); snap.b.a = lerp(snap.a, 0, e); if (snap.u >= 1) locked(snap.b); }
       else if (mode === 'end') { if (t > 1.5 && !k.busy()) { E.setFlag('north_bridge', true); return 'done'; } }
       return 'hold';
     },

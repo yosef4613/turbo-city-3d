@@ -8,6 +8,7 @@ import { NORTH_HUB } from '../../../shared/north.js';
 export const SPOTS = [
   { id: 'stall', x: 1355.5, z: 1840.8, h: 0.06, r: 110 },                                    // המקום השביעי בשורת הדוכנים
   { id: 'sign', x: NORTH_HUB[0] + 14, z: NORTH_HUB[1] - 14.2, h: -Math.PI / 2 - 0.1, r: 190 }, // ליד השלט של הצפון
+  { id: 'bell', x: 3389, z: 598, h: 0, r: 240, flag: 'north_bell' },                             // הפעמון של "הנשר", אחרי m42, ליד האור השני
 ];
 const loc = (o, r, f) => [o.x + Math.cos(o.h) * r + Math.sin(o.h) * f, o.z + Math.sin(o.h) * r - Math.cos(o.h) * f];
 const wood = (g, w, h, n = 3) => { g.fillStyle = '#8f6236'; g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? '#9a6b3d' : '#875b31'; g.fillRect(0, (h * i) / n, w, h / n - 3); g.strokeStyle = 'rgba(50,28,10,.35)'; g.lineWidth = 2; for (let k = 0; k < 3; k++) { const y = (h * (i + 0.25 + k * 0.25)) / n; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + 5, w * 0.6, y - 5, w, y + 2); g.stroke(); } } };
@@ -37,7 +38,14 @@ function guide(E, o) {
   const b = board(2.7, 1.05, (g, w, h) => { wood(g, w, h, 3); drawEagleStamp(g, w * 0.84, h * 0.5, h * 0.36, '#ffe2a6'); words(g, 'כפר הנשר', w * 0.43, h * 0.4, h * 0.42, '#fff3d6', 900); words(g, '↑ יש אור. בואו.', w * 0.43, h * 0.77, h * 0.2, '#ffe2a6', 700); }, 768), p = loc(o, 0, 0.0); b.position.set(p[0], y + 2.4, p[1]); b.rotation.y = Math.PI - o.h; G.add(b); own.push(...b.userData.own);
   return { G, own };
 }
+function bell(E, o) { // קשת עץ, גג קטן, והפעמון
+  const G = sceneGroup(E, 'st8-bell'), B = batch(), y = groundY(E, o.x, o.z), bx = (c, w, h, d, r, f, u, rz = 0) => { const p = loc(o, r, f); B.box(c, w, h, d, p[0], y + u, p[1], -o.h, 0, rz); };
+  for (const s of [-1, 1]) { bx('#6b4a2b', 0.18, 2.6, 0.18, s * 0.85, 0, 1.3); bx('#8f8775', 0.5, 0.36, 0.5, s * 0.85, 0, 0.1); bx('#2f6fa8', 1.35, 0.07, 1.0, s * 0.55, 0, 2.92, -s * 0.5); bx('#6b4a2b', 0.1, 0.7, 0.1, s * 0.6, 0, 2.3, s * 0.78); } bx('#6b4a2b', 2.1, 0.18, 0.18, 0, 0, 2.55);
+  for (const [w, h, u] of [[0.62, 0.1, 1.66], [0.54, 0.2, 1.8], [0.44, 0.22, 2.0], [0.3, 0.16, 2.17]]) B.cyl('#d1a548', w, h, w, o.x, y + u, o.z); B.sph('#5a4320', 0.14, 0.14, 0.14, o.x, y + 1.6, o.z); B.cyl('#5a4320', 0.07, 0.3, 0.07, o.x, y + 2.36, o.z);
+  bx('#8f6236', 1.54, 0.38, 0.05, 0, 0.08, 1.05); const m = B.mesh({ r: 0.55, m: 0.25, shadow: false }); G.add(m); const own = [...m.userData.own], b = board(1.5, 0.34, (g, w, h) => { wood(g, w, h, 1); words(g, 'הנשר. מצלצל כשמישהו מגיע', w / 2, h * 0.54, h * 0.46, '#ffe2a6', 800); }, 512), p = loc(o, 0, 0.12); b.position.set(p[0], y + 1.05, p[1]); b.rotation.y = Math.PI - o.h; G.add(b); own.push(...b.userData.own);
+  return { G, own };
+}
 const live = new Map();
 const drop = (s, E) => { const q = live.get(s.id); if (!q) return; live.delete(s.id); if (q.solid) { try { E.api('city').removeSolid(q.solid); } catch { /* */ } } for (const o of q.own) o.dispose(); q.G.removeFromParent(); };
 // בכל רגע קורא לכאן הטוען: מי קרוב נבנה, מי רחוק יורד
-export function townTick(E, p, on) { for (const s of SPOTS) { const d = Math.hypot(p.x - s.x, p.z - s.z); if (on && d < s.r) { if (!live.has(s.id)) { live.set(s.id, (s.id === 'stall' ? stall : guide)(E, s)); return; } } else if (!on || d > s.r + 40) drop(s, E); } }
+export function townTick(E, p, flag) { for (const s of SPOTS) { const on = !!flag && !!flag(s.flag || 'north_stall'), d = Math.hypot(p.x - s.x, p.z - s.z); if (on && d < s.r) { if (!live.has(s.id)) { live.set(s.id, (s.id === 'stall' ? stall : s.id === 'bell' ? bell : guide)(E, s)); return; } } else if (!on || d > s.r + 40) drop(s, E); } }

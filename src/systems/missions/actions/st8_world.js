@@ -230,10 +230,16 @@ function paint(w, dt) {
 }
 // המצב לפי הסיפור, כשאין במה שמחזיקה את הסט (held)
 function state(now) {
-  if (!W || W.held) return; W.wave = 0; if (flag('north_bridge')) bridgeOn(W); if (flag('north_gifts')) giftsIn(W); if (flag('north_stoves')) stovesIn(W); const lit = flag('village_lit'), open = flag('north_open') || lit; W.wantOpen = open ? 1 : 0; W.hatchWant = 0; W.litWant = new Array(9).fill(lit ? 1 : 0); W.want = lit ? { a: 1, b: 0, c: 1 } : { a: 0, b: 1, c: 1 }; W.logOut = lit;
+  if (!W || W.held) return; W.wave = 0; if (flag('north_bridge')) bridgeOn(W); if (flag('north_gifts')) giftsIn(W); if (flag('north_stoves')) stovesIn(W); if (flag('north_bell')) yesIn(W); const lit = flag('village_lit'), open = flag('north_open') || lit; W.wantOpen = open ? 1 : 0; W.hatchWant = 0; W.litWant = new Array(9).fill(lit ? 1 : 0); W.want = lit ? { a: 1, b: 0, c: 1 } : { a: 0, b: 1, c: 1 }; W.logOut = lit;
   if (now) { W.open = W.wantOpen; Object.assign(W.gate, W.want); W.lit = W.litWant.slice(); if (lit) { for (const id of ['s1', 's3', 's4']) { W.flow[id].f = 1; W.flow[id].v = 1; } W.spin = 1.26; } W.nightK = null; }
 }
 // מה שהעסקים של השחקן נתנו (m41) עומד ברחבה לתמיד
+// אחרי m42: במקום "לא." בפיצול הראשון, שלט חדש בכתב של ילד
+function yesIn(W) {
+  if (W.yes) return; const E = W.E, q = STONES[1], h = Math.atan2(1445 - 1427, -(-741 + 757)), o = { x: 1427.5, z: -757, h }, y = groundY(E, o.x, o.z), B = batch(); void q;
+  for (const s of [-0.62, 0.62]) { const p = loc(o, s, -0.05); B.box('#8a5f36', 0.11, 2.3, 0.1, p.x, y + 1.05, p.z, -h); } B.box('#9a6b3d', 1.74, 0.99, 0.05, o.x - Math.sin(h) * 0.035, y + 1.9, o.z + Math.cos(h) * 0.035, -h); const m = B.mesh({ r: 0.9, shadow: false }); W.G.add(m); W.own.push(...m.userData.own); W.yes = m;
+  const b = board(1.7, 0.95, (g, w, hh) => { rgb(g, '#e3c58f'); g.fillRect(0, 0, w, hh); g.save(); g.translate(w * 0.46, hh * 0.45); g.rotate(-0.06); words(g, 'כן.', 0, 0, hh * 0.68, '#1f5fa8', 900); g.restore(); words(g, '← בואו', w * 0.76, hh * 0.84, hh * 0.2, '#c8402e', 800); g.strokeStyle = '#e8a02a'; g.lineWidth = 6; g.beginPath(); g.arc(w * 0.14, hh * 0.24, hh * 0.12, 0, 7); g.stroke(); for (let i = 0; i < 8; i++) { const a = i * 0.785; g.beginPath(); g.moveTo(w * 0.14 + Math.cos(a) * hh * 0.16, hh * 0.24 + Math.sin(a) * hh * 0.16); g.lineTo(w * 0.14 + Math.cos(a) * hh * 0.21, hh * 0.24 + Math.sin(a) * hh * 0.21); g.stroke(); } }, 384); b.position.set(o.x, y + 1.9, o.z); b.rotation.y = Math.PI - h; W.G.add(b); W.own.push(...b.userData.own);
+}
 // האוהל של שמואל ליד הטחנה (אחרי m39): סככת בד בכחול ולבן, שלושה תנורים עם ארובות, עצים וספסל
 function stovesIn(W) {
   if (W.tent) return; const E = W.E, o = { x: 1308, z: -871, h: 0.5 }, y = groundY(E, o.x, o.z), B = batch(), bx = (c, w, h, d, r, f, u, e = 0, rx = 0, rz = 0) => { const p = loc(o, r, f); B.box(c, w, h, d, p.x, y + u, p.z, -o.h + e, rx, rz); }, cy = (c, d, h, r, f, u) => { const p = loc(o, r, f); B.cyl(c, d, h, d, p.x, y + u, p.z); };

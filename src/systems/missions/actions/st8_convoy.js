@@ -16,12 +16,12 @@ import { itemsFor, balance } from './st8_cargo.js';
 
 const world = (k) => { let W = N8.get(); if (W && !W.held) W = hold(k); if (W && !N8.ready()) sim(0); return N8.ready() ? W : null; };
 const day = (E, h) => { const t = E.tod(); if (t < h - 3 || t > h + 2.5) { try { E.api('core').setTime(h); } catch { /* */ } } };
-const ROAD = [...nroad('n8a').pts, ...nroad('n8t').pts.slice(1), [BRIDGE.x, BRIDGE.z0 - 4], [BRIDGE.x, BRIDGE.z1 + 4], ...nroad('n8k').pts.slice().reverse().slice(0, -5)];
+export const ROAD = [...nroad('n8a').pts, ...nroad('n8t').pts.slice(1), [BRIDGE.x, BRIDGE.z0 - 4], [BRIDGE.x, BRIDGE.z1 + 4], ...nroad('n8k').pts.slice().reverse().slice(0, -5)];
 const lenOf = (P) => { const S = [0]; for (let i = 1; i < P.length; i++) S.push(S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return S; };
-const RS = lenOf(ROAD), RL = RS[RS.length - 1];
-const at = (s) => { s = clamp(s, 0, RL); let i = 1; while (i < ROAD.length - 1 && RS[i] < s) i++; const t = (s - RS[i - 1]) / (RS[i] - RS[i - 1] || 1); return { x: lerp(ROAD[i - 1][0], ROAD[i][0], t), z: lerp(ROAD[i - 1][1], ROAD[i][1], t), heading: headingOf(ROAD[i][0] - ROAD[i - 1][0], ROAD[i][1] - ROAD[i - 1][1]) }; };
-const where = (p) => { let b = 0, bd = 1e9; ROAD.forEach((q, i) => { const d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d < bd) { bd = d; b = i; } }); return RS[b]; };
-const START = at(16), STOP = at(RL), S_BR = [where({ x: BRIDGE.x, z: BRIDGE.z0 }), where({ x: BRIDGE.x, z: BRIDGE.z1 })];
+export const RS = lenOf(ROAD), RL = RS[RS.length - 1];
+export const at = (s) => { s = clamp(s, 0, RL); let i = 1; while (i < ROAD.length - 1 && RS[i] < s) i++; const t = (s - RS[i - 1]) / (RS[i] - RS[i - 1] || 1); return { x: lerp(ROAD[i - 1][0], ROAD[i][0], t), z: lerp(ROAD[i - 1][1], ROAD[i][1], t), heading: headingOf(ROAD[i][0] - ROAD[i - 1][0], ROAD[i][1] - ROAD[i - 1][1]) }; };
+export const where = (p) => { let b = 0, bd = 1e9; ROAD.forEach((q, i) => { const d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d < bd) { bd = d; b = i; } }); return RS[b]; };
+export const START = at(16), STOP = at(RL), S_BR = [where({ x: BRIDGE.x, z: BRIDGE.z0 }), where({ x: BRIDGE.x, z: BRIDGE.z1 })];
 
 // המטען של שתי המשאיות האחרות, ונסיעה אחרי המשאית שלנו: על הקו, במרווח קבוע
 function follow(k, S) {

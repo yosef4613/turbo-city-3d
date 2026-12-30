@@ -8,11 +8,11 @@ const down = () => { if (fx) removeFx(fx); fx = null; if (MOD) MOD.drop(); };
 export const WORLD = {
   init(c) { ctx = c; if (c.test) return load(); return null; },
   tick() {
-    let stall = false; try { const M = ctx.api('missions'); MAP8.open = !!M.flag('north_road'); stall = !!M.flag('north_stall'); } catch { /* */ }
+    let stall = false, M = null; try { M = ctx.api('missions'); MAP8.open = !!M.flag('north_road'); stall = !!(M.flag('north_stall') || M.flag('north_bell')); } catch { /* */ }
     const p = ctx.api('player').position(); if (!p || !Number.isFinite(p.x)) return;
     // הדוכן בשוק והשלט על הטבעת, אחרי m41
-    if (TOWN) TOWN.townTick(ctx, p, stall); else if (stall && !townWait) townWait = import('./st8_town.js').then((m) => { TOWN = m; }).catch(() => { townWait = null; });
+    if (TOWN) TOWN.townTick(ctx, p, stall && ((f) => M.flag(f))); else if (stall && !townWait) townWait = import('./st8_town.js').then((m) => { TOWN = m; }).catch(() => { townWait = null; });
     if (near8(p.x, p.z, 260)) { if (MOD) up(); else load(); } else if (fx && !near8(p.x, p.z, 420)) down();
   },
-  dispose() { down(); if (TOWN) TOWN.townTick(ctx, { x: 0, z: 0 }, false); },
+  dispose() { down(); if (TOWN) TOWN.townTick(ctx, { x: 0, z: 0 }, null); },
 };
