@@ -727,7 +727,7 @@ const toPort = {
     return inPort(RM) && RM.R() && RM.R().people.get('yaakov') ? 'done' : 'wait';
   },
   target(M, s, st, E) { const RM = st.port && portRooms(E); return RM ? portDoor(RM) : null; },
-  objective(M, s, st, E) { const RM = st.port && portRooms(E); if (!RM) return null; const d = RM.door('port'); return D(E.pos(), d) < 60 ? walkIn(E, 'היכנס למחסן 228, למשרד של יעקב') : 'סע לנמל — יעקב מחכה עם ההוכחות'; },
+  objective(M, s, st, E) { const RM = st.port && portRooms(E); if (!RM) return null; const d = RM.door('port'); return D(E.pos(), d) < 60 ? walkIn(E, D(E.pos(), d) < 14 && !E.pos().vid ? 'מחסן 228: ללכת ישר לתוך הפתח, אל המשרד של יעקב' : 'היכנס למחסן 228, למשרד של יעקב') : 'סע לנמל — יעקב מחכה עם ההוכחות'; },
 };
 const ledgerTex = () => canvasTex(512, 360, (g, w, h) => {
   g.fillStyle = '#f3ecd6'; g.fillRect(0, 0, w, h); g.fillStyle = '#6b4a30'; g.fillRect(w / 2 - 3, 0, 6, h);
