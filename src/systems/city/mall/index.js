@@ -297,7 +297,7 @@ export function withMall(lm, { world, env, ctx }) {
       return { shop: true, title: `${b.name} · ${nis(b.price)} · מכניס ${nis(b.income)} לשעה`, opts: [{ label: `לקנות את העסק · ${nis(b.price)}`, run: () => { const r = call('economy', 'buy', b.id) || {}; toast(r.ok ? `מזל טוב! ${b.name} — שלך` : r.reason || 'אין מספיק כסף', r.ok ? 'shop' : 'coin'); if (r.ok) again(); } }] };
     }
     return { shop: true, title: `${b.name} — שלך`, opts: [
-      { label: b.till > 0 ? `לקחת את הקופה · ${nis(b.till)}` : 'הקופה ריקה כרגע', run: () => { const n = call('economy', 'collect', b.id) || 0; toast(n ? `לקחת ${nis(n)} מהקופה` : 'עוד אין מה לקחת', 'coin'); } },
+      { label: b.till > 0 ? `לקחת את הקופה · ${nis(b.till)}` : 'הקופה ריקה כרגע', item: b.till > 0 ? { gain: true, verb: 'לקחת את הכסף' } : { name: 'הקופה', state: 'ריקה כרגע', note: `כל שעה במשחק נכנסים ${nis(b.income)}. אפשר לחזור אחר כך`, verb: 'הקופה עוד מתמלאת' }, run: () => { const n = call('economy', 'collect', b.id) || 0; toast(n ? `לקחת ${nis(n)} מהקופה` : 'עוד אין מה לקחת', 'coin'); } },
       { label: 'שדרוג, עובד וכל העסקים שלי', run: () => call('ui', 'openPhone', 'business') }] };
   }
   function sitNear(tag, maxD = 30) {

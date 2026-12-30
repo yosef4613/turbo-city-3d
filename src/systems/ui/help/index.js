@@ -66,6 +66,7 @@ export function createHelp(U, env) {
     for (const k of ['rooms', 'inside', 'mall', 'terminal', 'skytower', 'synagogue']) { const R = api('city', k); try { if (R && R.inside && R.inside() === true) return true; } catch { /* */ } }
     const G = api('growth', 'interior'); return !!(G && G.inside && G.inside() === true);
   };
+  const isBoat = (t) => { const sp = api('vehicles', 'spec', t); return !!sp && sp.kind === 'boat'; };
   function barState() {
     const e = env();
     if (S.screen) return null;
@@ -75,7 +76,7 @@ export function createHelp(U, env) {
     const vid = api('player', 'vehicle'), inCar = !!vid;
     const veh = vid ? api('vehicles', 'get', vid) : null; // (r6-bikes) על אופניים השורה שונה: בלי ניטרו ובלי רדיו
     const air = inCar && U.airNow ? U.airNow() : null; // r5-fly
-    const s = { ctx: 'free', inCar, air, bike: !!veh && veh.type === 'bicycle', tractor: !!veh && veh.type === 'tractor', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop || e.overlay, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
+    const s = { ctx: 'free', inCar, air, bike: !!veh && veh.type === 'bicycle', tractor: !!veh && veh.type === 'tractor', boat: !!veh && isBoat(veh.type), aboard: !inCar && U.softE ? U.softE() : null, kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop || e.overlay, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
     if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
     else if (e.mode === 'menu') s.ctx = 'title';
     else if (e.open === 'map') s.ctx = 'map';

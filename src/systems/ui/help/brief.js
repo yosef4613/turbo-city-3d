@@ -66,6 +66,7 @@ export function vehicleText(b) {
   const v = (b.vehicles || []).slice(0, 2);
   if (v.length) return v.join(' · ') + (b.onFoot ? ' (וחלק ברגל)' : '');
   if (b.boat) return 'סירה';
+  if (b.job === 'port') return 'הרכב של הנמל — הוא מחכה לך'; // משאית, מלגזה או מנוף, לפי המשמרת; ספירה היא ברגל, ואז כתוב זה למטה
   if (b.driving) return b.onFoot ? 'כל רכב (וחלק ברגל)' : 'כל רכב';
   if (b.onFoot) return 'ברגל';
   return 'כל רכב, או ברגל';

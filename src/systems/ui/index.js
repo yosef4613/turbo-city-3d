@@ -642,6 +642,7 @@ export default function create() {
     on('audio:voice-start', (e) => {
       const kind = (e.lineId && st.lineKinds.get(e.lineId)) || e.kind || null;
       if (e.lineId && lineNames.has(e.lineId)) e = { ...e, who: lineNames.get(e.lineId) }; // שם הדובר מהשורה עצמה
+      else if (typeof e.who === 'string' && !resolveChar(e.who) && e.name && e.name !== e.who) e = { ...e, who: e.name }; // קול בלי דמות בסיפור: השם שלו, לא המזהה הלועזי
       const ms = Math.round((e.duration || 3) * 1000);
       if (kind === 'msg') { phoneMessage(e.who, e.text); return; }
       st.subId = e.id;
@@ -770,6 +771,7 @@ export default function create() {
   const api = {
     toast(text, opts = {}) { if (hud) hud.toast(text, opts); if (menus) menus.shopSay(text); }, // במסך הקנייה — גם בשורה שלמטה
     subtitle(who, text, ms = 3000) { subtitle(who, text, ms); },
+    subtitleOn: () => !!(subEl && subEl.classList.contains('on')),
     showObjective(text) { st.objective = text || null; if (hud) { if (text) hudObjective(text); else objFallback(); } },
     hideObjective() { st.objective = null; objFallback(); },
     // "הבא בסיפור" — מוצג כשאין מטרה של משימה (missions/engine.js, syncStoryNext)
@@ -956,6 +958,7 @@ export default function create() {
         state: () => ({ mode: st.lastMode, menu: menus.isOpen, map: fullmap.isOpen, choice: menus.choiceOpen, ext: !!st.extPrompt && !st.extPrompt.soft, sub: !!(subEl && subEl.classList.contains('on')) }),
       });
       U.placeNear = () => placeNear();
+      U.softE = () => { const x = st.extPrompt; if (!x || st.missionFoot) return null; const m = x.soft ? null : /(?:^| · )E — ([^·]+)/.exec(x.sub || ''); return x.soft ? x.text : m ? m[1].trim() : null; }; // "E — לעלות על הסירה": גם בשורת המקשים
       U.airNow = () => { const a = safe('vehicles', 'airState'); return a || null; }; // r5-fly: מצב כלי הטיס של השחקן (שורת המקשים)
       subWho = h('span', { class: 'who' });
       subSrc = h('span', { class: 'src' });

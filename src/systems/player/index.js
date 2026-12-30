@@ -295,6 +295,8 @@ export default function createPlayer() {
       const sp = V().spec(o.type), c = Math.cos(o.heading), s = Math.sin(o.heading), dx = foot.x - o.x, dz = foot.z - o.z;
       const d = Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - sp.w / 2), Math.max(0, Math.abs(-dx * s + dz * c) - sp.len / 2));
       if (d < bd) { bd = d; best = o.id; }
+      // הסירה שירדו ממנה לחוף: landNear מוריד מעד 11 מ', והדרך חזרה במים או מעבר למעקה. בלי זה היא נשארת לנצח מחוץ להישג יד
+      else if (!best && (o.id === lastVid || ctx.api('boats').leftHere?.(o.id)) && Math.hypot(o.x - foot.x, o.z - foot.z) < 13) best = o.id;
     }
     return best;
   }
@@ -737,6 +739,8 @@ export default function createPlayer() {
       return true;
     },
     // כיוון מצלמת ההליכה (ממשיכים מאיפה שהסצנה נגמרה)
+    /** ברגל: פונים אל הכיוון הזה (והמצלמה איתו) — לפני עבודה ביד בשדה */
+    turn(h) { if (state !== 'foot' || !Number.isFinite(h)) return false; const d = wrapAngle(h - foot.heading); foot.heading = wrapAngle(h); cam.yaw = wrapAngle(cam.yaw + clamp(wrapAngle(h - cam.yaw), -Math.abs(d) - 0.02, Math.abs(d) + 0.02)); return true; },
     view(yaw, pitch) { if (Number.isFinite(yaw)) cam.yaw = wrapAngle(yaw); if (Number.isFinite(pitch)) cam.pitch = clamp(pitch, -0.9, 0.55); cam.idle = 0; },
     // פעולה במשימה: setAction('carry'|'inspect'|'work'|…, {prop}) — תנוחה וחפץ בידיים; setAction(null) — חזרה לרגיל
     setAction(kind, opts = {}) {
@@ -1399,6 +1403,8 @@ export default function createPlayer() {
           else if (!boat) spawnSaved(car, rescue.roadSpot(car.x, car.z, false));
         }
       }
+      // נשמר על גג גבוה (המלון, המגדלור, גשר השמיים): חוזרים לאותו גג. קודם יוסף מצא את עצמו למטה ליד המים, והמסוק שלו למעלה
+      if (s.mode !== 'drive' && Number.isFinite(s.y) && s.y - foot.y > 12) { const D = ctx.api('city').decks?.(); if (D) for (const id of D.list()) { const d = D.def(id), y = d && d.ground ? d.ground(s.x, s.z) : null; if (Number.isFinite(y) && Math.abs(y - s.y) < 2.5) { D.close(); D.open(id, { at: { x: s.x, z: s.z, heading: s.heading || 0 } }); break; } } }
       if (bag) bag.load(s.own, lastVid); // אחרי הרכב: תיק שהיה בתא המטען — בתא של הרכב שנטען. שמירה ישנה — ריק
     },
     snapshot() {
