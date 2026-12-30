@@ -75,6 +75,7 @@
     }
    ],
    "fail": {
+    "on": ["time"],
     "kind": "call",
     "lines": [
      {"id": "m11.14", "char": "rivi", "text": "הארכיון נסגר. הארכיונאי נעל את הדלת מול האף שלי. נסה שוב — אני אשכנע אותו לפתוח עוד פעם."}
@@ -365,6 +366,7 @@
     {"do": "set_flag", "flag": "gideon_suspected", "value": true}
    ],
    "fail": {
+    "on": ["lost"],
     "kind": "call",
     "lines": [
      {"id": "m13.13", "char": "rivi", "text": "הוא נעלם. נחכה. הוא יחזור."}

@@ -2,11 +2,11 @@
 // רכבי המשימה (נוצרים מחדש אם נעלמו), פעולות (SCHEMA: msg/call/radio/money/unlock/set_flag), שמירה.
 // כללי חוויה: משימה לא מתחילה מעצמה · עד משימת סיפור אחת + 4 משימות צד זמינות · בלי הצפת הודעות (comms) ·
 // מקום נגיש בלבד (places.js מצמיד לכביש) · הסיפור לא נשבר (כל משימה ניתנת לחידוש מנקודת הביקורת).
-import { HANDLERS, requirement, fmtTime } from './steps.js';
-import { REAL, realEnd, realState, sceneHands } from './actions/real.js';
+import { HANDLERS, requirement, riders, fmtTime } from './steps.js';
+import { REAL, realEnd, realState, sceneHands, leftSave, leftLoad } from './actions/real.js';
 import { KIT } from './actions/kit.js';
 import { dockPose } from './dock.js';
-import { ambientTick, ambientReset } from './actions/stage.js'; // התפאורה של פרקים 5–6
+import { ambientTick, ambientReset, ambientSave, ambientLoad } from './actions/stage.js'; // התפאורה של פרקים 5–6
 import { ROLES, asGroup, normalizeDef, setStageSource } from './story.js';
 import { resolvePlace, toRoad, heb } from './places.js';
 import { buildPath, buildCourse, alongRoads } from './routes.js';
@@ -445,6 +445,7 @@ export function createEngine(ctx, story, acts) {
       if (npcConv && npcConv.handle.id === id) continue;
       const g = N.get(id);
       if (!g) { npcOurs.delete(id); continue; }
+      if (M && M.st && M.st.who === id && M.step.type === 'talk') continue; // מחכה לשחקן שהתרחק באמצע (steps.js talk) — לא נעלם
       if (Math.hypot(g.x - p.x, g.z - p.z) > 150) { N.despawn(id); npcOurs.delete(id); }
     }
   }
@@ -494,7 +495,13 @@ export function createEngine(ctx, story, acts) {
         case 'say': comms.play({ kind: a.kind || 'scene', lines: a.lines || [] }, { owner: owner + ':done' }); break;
         case 'money':
           if (a.amount > 0) api('economy').add(a.amount, 'mission:' + owner);
-          else if (a.amount < 0) api('economy').spend(-a.amount, 'mission:' + owner);
+          else if (a.amount < 0) {
+            const E0 = api('economy'), want = -a.amount;
+            if (!E0.spend(want, 'mission:' + owner)) { // הוציאו את הכסף באמצע המשימה: משלמים מה שיש, ואומרים. קודם — חינם, בלי מילה
+              const has = Math.max(0, Math.floor(E0.money())); if (has > 0) E0.spend(has, 'mission:' + owner);
+              comms.notify(`שילמת ₪${nfmt.format(has)} מתוך ₪${nfmt.format(want)} — על השאר ויתרו לך הפעם`, { ms: 4500 });
+            }
+          }
           break;
         case 'unlock': api('economy').unlock(a.what); break;
         case 'set_flag': setFlag(a.flag, a.value === undefined ? true : a.value); break;
@@ -525,7 +532,8 @@ export function createEngine(ctx, story, acts) {
   // ---------- עזרים לשלבים ----------
   const E = {
     warn: (...a) => ctx.warn(...a),
-    api, env, place, pos: () => pos || readPos(), lastCar: () => lastCar, vehicle, ensureRole, inRole, spawnNpc, shoulder, makeRoom,
+    carFor: (n, far = 60) => { const v = carForGate(pos || readPos(), n, far); return v ? v.id : null; }, // הרכב של השחקן אם יש בו מקום ל-n נוסעים, ואם לא — רכב שמחכה ליד
+    api, env, place, pos: () => pos || readPos(), lastCar: () => { const v = ownCar(); return v && !isBoatType(v.type) ? v.id : lastCar; }, vehicle, ensureRole, inRole, spawnNpc, shoulder, makeRoom,
     roleVehicle: (m, role) => vehicle(m.vehicles[role]),
     say, sayRaw: (owner, g) => comms.play(asGroup(g), { owner }),
     notify: (text, o) => comms.notify(text, o), flash: (text, ms, kind) => comms.flash(text, ms, kind),
@@ -613,9 +621,10 @@ export function createEngine(ctx, story, acts) {
   // המוסך עבר (שלב 4) — garage_turbo במקום חדש: המקומות השמורים נמחקים
   ctx.on('growth:poi', () => { placeCache.clear(); });
   const flow = createFlow({
-    story: () => (M || retry ? null : storyAvail.find((a) => a.kind === 'story') || null),
+    story: () => (M || retry || guard.waking() ? null : storyAvail.find((a) => a.kind === 'story') || null),
     start: (id) => start(id),
     calm: () => { const w = crewQuiet(); if (w === 'talk' || w === 'voice') return 'talk'; return w || (lapse || ctx.clock.gate ? 'time' : ''); }, // gate: רגע לפני כרטיס השבת
+    hands: () => { try { return !!api('fishing').busy(); } catch { return false; } }, // חכה ביד או חלון החכות פתוח
     talking: () => comms.busy() || !!npcConv || director(),
     pos: () => pos || readPos(),
     startR2: (a) => startR2(a, env()),
@@ -826,8 +835,11 @@ export function createEngine(ctx, story, acts) {
         if (flowOn && (br !== 'wait' || !where)) continue; // הטלפון מצלצל בעצמו / המשימה מתחילה לבד — בלי הודעה כתובה לפני
         if (flowOn) { api('ui').phoneMessage(a.def.giver || 'rivi', NO_NPC.has(a.def.giver) ? `"${a.def.title}" — סימנתי לך את המקום במפה: ${where}.` : `אני מחכה לך ${heb('ב', where)}. סימנתי לך במפה.`, { app: 'messages', mission: a.id, name: comms.charName(a.def.giver) }); continue; }
         api('ui').phoneMessage(a.def.giver || 'rivi', where ? `"${a.def.title}" — מחכה לך ${heb('ב', where)}. לחץ G כשתגיע.` : `"${a.def.title}" — לחץ G כדי לענות.`, { app: 'messages', mission: a.id, name: comms.charName(a.def.giver) });
+      } else if (a.kind === 'side' && announced.has('offer:side') && !announced.has('offer:' + a.id)) { // כל סיפור נוסף — הודעה משלו, פעם אחת
+        announced.add('offer:' + a.id);
+        if (!a.resume) comms.notify(`"${a.def.title}" — מישהו מחכה לך, מסומן במפה`, { ms: 3500 });
       } else if (a.kind !== 'story' && !announced.has('offer:' + a.kind)) {
-        announced.add('offer:' + a.kind);
+        announced.add('offer:' + a.kind); if (a.kind === 'side') announced.add('offer:' + a.id);
         crewSafe(() => crew.hush(10));
         comms.notify(a.kind === 'side' ? 'מישהו בעיר צריך אותך — הסיפורים מסומנים במפה' : a.kind === 'race' ? 'מירוצים של שוקי — מסומנים במפה' : a.kind === 'photo' ? 'מרדכי מבקש צילומים — "קול טורבו"' : 'עבודות חדשות בטלפון — "צוות טורבו"', { ms: 3500 });
       }
@@ -966,7 +978,7 @@ export function createEngine(ctx, story, acts) {
     if (def.intro && from === 0 && !opts.pose && !guard.resuming(def.id)) { // "נסה שוב" (pose) והמשך אחרי טעינה — בלי לשמוע שוב את כל הפתיח
       // CH1-11: פתיח פנים אל פנים לא עולה על שיחה של המשימה הקודמת ("הגענו…") — מחכים שהתור יתרוקן (עד 12 שנ')
       if (def.intro.kind === 'scene' && comms.busy()) {
-        const m = M, blocking = first && first.type === 'talk';
+        const m = M, blocking = first && (first.type === 'talk' || def.kind === 'race');
         M.introWait = true;
         M.afterQueue = () => {
           if (M !== m || !m.introWait) return;
@@ -978,7 +990,8 @@ export function createEngine(ctx, story, acts) {
         refreshAvailability();
         return true;
       }
-      if (first && first.type === 'talk') {
+      // מירוץ: קודם שוקי מסיים לדבר, ורק אז הזינוק. קודם הספירה והזינוק קרו מאחורי הסצנה, והשחקן עוד הסתכל על שוקי
+      if (first && (first.type === 'talk' || def.kind === 'race')) {
         M.introWait = true;
         const m = M;
         const go = () => { if (M === m) { m.introWait = false; enterStep(from); } };
@@ -1000,6 +1013,14 @@ export function createEngine(ctx, story, acts) {
     try { const G = api('growth'); if (G.interior) out(G.interior()); } catch { /* */ }
     for (const k of ['rooms', 'mall', 'terminal', 'skytower', 'inside']) { try { const C = api('city'); if (C[k]) out(C[k]()); } catch { /* */ } }
   }
+  // בתוך חדר (בית חולים, קניון, הבית): סמן של עבודה שברחוב לא נענה ל-G מבפנים
+  function indoors() {
+    const on = (I) => !!(I && I.inside && I.inside());
+    try { if (on(api('home'))) return true; } catch { /* */ }
+    for (const k of ['rooms', 'mall', 'skytower', 'inside']) { try { const C = api('city'); if (C[k] && on(C[k]())) return true; } catch { /* */ } }
+    return false;
+  }
+  const outOffers = () => (indoors() ? offers.filter((o) => o.kind === 'side') : offers);
   let cutting = null; // {t, id, opts, to, phase}
   function cutTick(dt) {
     const c = cutting;
@@ -1175,6 +1196,10 @@ export function createEngine(ctx, story, acts) {
     return M.def.start.at ? place(M.def.start.at) : null;
   }
 
+  // המטרה והסמן נשאלים גם מחוץ לצעד של המשימה (המסך, המפה, החילוץ). שגיאה כאן לא מפילה את כל המשימות: היא עוברת ל-stepCrash בצעד הבא
+  let askErr = null;
+  function asked(H, k, s) { if (!H[k]) return null; try { return H[k](M, s, M.st, E); } catch (err) { askErr = err; return null; } }
+
   function currentTarget() {
     if (!M || !M.step || M.introWait) return null;
     const s = M.step;
@@ -1182,7 +1207,7 @@ export function createEngine(ctx, story, acts) {
     // "צא מהרכב" — הסמן נשאר על היעד עצמו (קודם הוא נעלם יחד עם המסלול)
     if (g && (g.target || g.need !== 'foot')) return g.target;
     const H = HANDLERS[s.type] || HANDLERS.drive_to;
-    const tg = H.target ? H.target(M, s, M.st, E) : null;
+    const tg = asked(H, 'target', s);
     if (!tg) return null;
     const far = g ? null : farOnFoot(tg);
     if (far) return { x: far.x, z: far.z, radius: 4, label: 'הרכב שלך' };
@@ -1202,9 +1227,9 @@ export function createEngine(ctx, story, acts) {
     if (g) return g.objective;
     const s = M.step;
     const H = HANDLERS[s.type] || HANDLERS.drive_to;
-    let o = H.objective ? H.objective(M, s, M.st, E) : s.objective;
+    let o = H.objective ? asked(H, 'objective', s) ?? s.objective : s.objective;
     if (s.timeLimit && s.type !== 'deliver') o += ' · ' + fmtTime(s.timeLimit - M.stepT);
-    if (o && !/^[FG] — /.test(o) && farOnFoot(H.target ? H.target(M, s, M.st, E) : null)) return `היכנס לרכב (E) · ${o}`;
+    if (o && !/^[FG] — /.test(o) && farOnFoot(asked(H, 'target', s))) return /^(צא מהרכב|לך|רוץ|גש|דבר)/.test(o) ? 'היכנס לרכב (E) וחזור למקום — הוא רחוק ברגל' : `היכנס לרכב (E) · ${o}`; // לא "היכנס לרכב · צא מהרכב"
     return o || M.def.title;
   }
   // ברגל, והיעד רחוק (יצאו מבניין, הרכב נהרס או נשאר מאחור): מסמנים את הרכב, ואם אין אחד קרוב — רכב מחכה בכביש.
@@ -1259,8 +1284,14 @@ export function createEngine(ctx, story, acts) {
     const req = requirement(s, M.st);
     const sh = ashore(s, req);
     if (sh) return sh;
-    if (!req) return null;
     const p = pos || readPos();
+    // נוסעים או מטען, והכלי בלי מקום בשבילם (אופניים, קטנוע, טרקטורון; שני נוסעים במשאית): קודם מחליפים רכב
+    const n = req && req.role ? 0 : riders(s, M.st);
+    if (n && p.vid && !(M.st.rd && M.st.rd.vid) && !roomFor(vehicle(p.vid), n)) {
+      const v = carForGate(p, n);
+      return { need: 'vehicle', vid: v ? v.id : null, objective: `${n === 'cargo' ? 'המטען לא נכנס כאן' : n > 1 ? 'אין כאן מקום לנוסעים' : 'אין כאן מקום לנוסע'} — היכנס למכונית (E)`, target: v ? { x: v.x, z: v.z, radius: 4, label: 'מכונית' } : null };
+    }
+    if (!req) return null;
     if (req.foot) {
       if (p.mode === 'foot') return null;
       // רחוק מהמקום (נסע משם, או נטען רחוק): קודם נוסעים אליו. קודם נאמר "צא מהרכב והמשך ברגל" גם 2 ק"מ משם
@@ -1283,12 +1314,12 @@ export function createEngine(ctx, story, acts) {
     if (req.vid && p.vid !== req.vid) {
       // המטען ברכב מסוים (הפעולות האמיתיות) — חוזרים אליו
       const v = vehicle(req.vid);
-      if (v) return { need: 'vehicle', vid: req.vid, objective: 'חזור לרכב עם המטען (E)', target: { x: v.x, z: v.z, radius: 4, label: 'המטען' } };
+      if (v) return { need: 'vehicle', vid: req.vid, objective: req.rider ? 'חזור לרכב עם הנוסע (E)' : 'חזור לרכב עם המטען (E)', target: { x: v.x, z: v.z, radius: 4, label: req.rider ? 'הנוסע' : 'המטען' } };
     }
     if (req.vehicle && !p.vid) {
       // סמן ו-GPS לרכב האחרון של השחקן; אין (או רחוק/הרוס) — רכב שמחכה ליד (STUCK #1)
-      const v = carForGate(p);
-      return { need: 'vehicle', vid: v ? v.id : null, objective: v ? 'חזור לרכב (E)' + whyCar() : 'היכנס לרכב (E)', target: v ? { x: v.x, z: v.z, radius: 4, label: 'הרכב שלך' } : null };
+      const own = vehicle(req.cargo), v = usableCar(own) ? own : carForGate(p, n); // cargo — הרכב שהחבילות בו, גם אם נסעו אחר כך באחר
+      return { need: 'vehicle', vid: v ? v.id : null, objective: v && v === own ? 'חזור לרכב עם החבילות (E) — הוא מסומן במפה' : v ? 'חזור לרכב (E)' + whyCar() : 'היכנס לרכב (E)', target: v ? { x: v.x, z: v.z, radius: 4, label: 'הרכב שלך' } : null };
     }
     return null;
   }
@@ -1301,14 +1332,25 @@ export function createEngine(ctx, story, acts) {
   // הרכב האחרון שהשחקן נהג בו (מתעדכן ב-update)
   let lastCar = null;
   const usableCar = (v) => v && (Number(v.damage) || 0) < 0.95 && !isBoatType(v.type);
-  function carForGate(p) {
-    // אחרי טעינה lastCar ריק — הרכב שהשחקן החנה חזר עם השמירה (קודם הופיע לידו רכב שני, והסמן הוביל אליו)
-    const P = api('player'), v = vehicle(lastCar) || vehicle(P.lastVehicle ? P.lastVehicle() : null);
-    if (usableCar(v) && Math.hypot(v.x - p.x, v.z - p.z) < 400) return v;
+  // כמה נוסעים יושבים בסוג הזה (בלי הנהג ובלי המושב האחורי של אופנוע); באמבולנס יש מקום מאחור
+  const roomOf = new Map();
+  function roomFor(v, n) {
+    if (!v) return false;
+    if (!n) return true;
+    if (n === 'cargo') { const sp = api('vehicles').spec(v.type); return !(sp && sp.form); }
+    if (!roomOf.has(v.type)) { const V = api('vehicles'), sp = V.spec(v.type); roomOf.set(v.type, /ambulance/.test(v.type) || (sp && /ambulance/.test(sp.base || '')) ? 9 : V.seats ? V.seats(v.id).filter((q) => q.id !== 'driver' && q.id !== 'pillion').length : 9); }
+    return roomOf.get(v.type) >= n;
+  }
+  // הרכב שלו גם אחרי טעינה, כשהוא ברגל (lastCar הוא רכב שנמחק): מה ש-player זוכר
+  function ownCar() { const v = vehicle(lastCar); if (v) return v; const P = api('player'), id = P.lastVehicle && P.lastVehicle(); return id ? vehicle(id) : null; }
+  function carForGate(p, n = 0, far = 400) {
+    const v = ownCar();
+    if (usableCar(v) && roomFor(v, n) && Math.hypot(v.x - p.x, v.z - p.z) < far) return v;
     let w = vehicle(M.vehicles._wait);
-    if (!usableCar(w)) {
+    if (!usableCar(w) || !roomFor(w, n) || Math.hypot(w.x - p.x, w.z - p.z) > far) {
       if (M.waitT && t - M.waitT < 2) return null; // לא ליצור כל פריים
       M.waitT = t;
+      if (w && !M.touched.has(w.id)) api('vehicles').despawn(w.id); // הקודם, שנשאר רחוק
       const vid = spawnVehicle('_wait', spawnPose('_wait', null), { driver: 'none' });
       if (!vid) return null;
       M.vehicles._wait = vid;
@@ -1439,6 +1481,7 @@ export function createEngine(ctx, story, acts) {
       const q = quoteFor(def, m.lastResult || {});
       if (q && Number.isFinite(q.pay) && q.pay > 0) pay = q.pay;
       reward.money = pay;
+      const before = api('economy').money();
       if (pay > 0) api('economy').add(pay, (def.kind === 'story' || def.kind === 'side' ? 'mission:' : 'job:') + def.id);
       for (const u of reward.unlock || []) api('economy').unlock(u);
       if (def.kind === 'story' || def.kind === 'custom' || def.kind === 'growth' || def.kind === 'home' || def.kind === 'side') done.add(def.id);
@@ -1452,7 +1495,9 @@ export function createEngine(ctx, story, acts) {
       if (policeOff && def.id === 'm03') { api('police').setEnabled(true); policeOff = false; }
       ctx.emit('mission:completed', { id: def.id, reward, quiet: chained(def) });
       if (def.kind !== 'story' && def.kind !== 'custom' && def.kind !== 'side') ctx.emit('job:completed', { job: def.job || def.kind, pay, id: def.id });
-      if (!chained(def)) comms.notify(`${def.title} — הושלמה${pay ? ' · ₪' + nfmt.format(pay) : ''}`, { kind: 'ok', urgent: true, ms: 3500 });
+      // בעבודה: כל מה שנכנס, עם תוספת הדרגה והמוסך
+      const got = def.kind === 'job' || def.kind === 'race' || def.kind === 'photo' ? Math.max(pay, api('economy').money() - before) : pay;
+      if (!chained(def)) comms.notify(`${def.title} — הושלמה${got ? ' · ₪' + nfmt.format(got) : ''}${got > pay ? ' (עם תוספת הדרגה והמוסך)' : ''}`, { kind: 'ok', urgent: true, ms: 3500 });
       // STUCK #8: הגרר נשאר אצל השחקן מ-m04 — לומר שמותר להחליף
       if (def.id === 'm04') comms.notify('הגרר נשאר אצלך. כבד ואיטי? אפשר לקחת כל רכב פרטי חונה (E) — המשימות לא דורשות את הגרר', { ms: 6000 });
       if (def.kind === 'story' || def.kind === 'side' || def.seq) {
@@ -1464,6 +1509,7 @@ export function createEngine(ctx, story, acts) {
       if (s && s.id && (reason === 'time' || reason === 'damage') && (def.kind === 'story' || def.kind === 'growth' || def.kind === 'home')) stepFails.set(s.id, (stepFails.get(s.id) || 0) + 1);
       exitStep(false);
       M = null;
+      if (reason === 'abort' && lapse) { const L = lapse; lapse = null; api('core').setTime(L.from, L.day); } // הופסקה כשהשעון רץ אליה — חוזר למקומו
       comms.cancel(def.id);
       npcStop();
       // רכב משימה הרוס שהשחקן לא בתוכו — מסולק (בניסיון החוזר נוצר חדש ושלם)
@@ -1472,7 +1518,9 @@ export function createEngine(ctx, story, acts) {
         // השורה לפי הסיבה בפועל (דוח ch4-6 שורה 5, באג הבעלים ב-m17): failSay רק כשהסיבה מתאימה (failSayReason), ואז בלי def.fail
         const fsOk = s && s.failSay && (s.failSayReason ? s.failSayReason === reason : reason !== 'busted' && reason !== 'wrecked');
         if (fsOk) comms.play(asGroup(s.failSay), { owner: 'fail:' + def.id });
-        else if (def.fail) comms.play(asGroup(def.fail), { owner: 'fail:' + def.id });
+        // בעבודה השורה היא על איחור, על מטען או על נוסע שהתייאש — לא אחרי מעצר או רכב שהושבת כשהנוסע בפנים
+        // fail.on — הסיבות שהשורה נכונה בהן, fail.steps — השלבים ("גדעון חוצה ראשון" כשהרכב טבע לפני הזינוק). אחרת — רק ההודעה עם הסיבה
+        else if (def.fail && !(def.kind === 'job' && (reason === 'busted' || reason === 'wrecked')) && (!def.fail.on || def.fail.on.includes(reason)) && (!def.fail.steps || (s && def.fail.steps.includes(s.id)))) comms.play(asGroup(def.fail), { owner: 'fail:' + def.id });
       }
       cleanupVehicles(m);
       clearMissionUi();
@@ -1495,7 +1543,7 @@ export function createEngine(ctx, story, acts) {
     refreshAvailability();
   }
   const BUST_NEAR = new Set(['drive_to', 'deliver', 'collect']); // שלבי נסיעה — לא שיחה במקום / המתנה במקום
-  const REASONS = { wrecked: 'הרכב הושבת', race: 'לא הגעת ראשון', time: 'נגמר הזמן', damage: 'המטען נפגע', lost: 'איבדת אותו', spotted: 'הבחינו בך', slow: 'לא מספיק מהר', busted: 'נתפסת', abort: 'המשימה הופסקה', fail: 'המשימה נכשלה' };
+  const REASONS = { wrecked: 'הרכב הושבת', race: 'לא הגעת ראשון', time: 'נגמר הזמן', damage: 'המטען נפגע', lost: 'איבדת אותו', spotted: 'הבחינו בך', slow: 'לא מספיק מהר', busted: 'נתפסת', left: 'הנוסע לא חיכה', score: 'לא הגעת לניקוד', abort: 'המשימה הופסקה', fail: 'המשימה נכשלה' };
 
   function abort(silent) {
     if (!M) return;
@@ -1545,6 +1593,7 @@ export function createEngine(ctx, story, acts) {
   function storySoon() { if (!flowOn) return null; const n = storyNext(); return n && n.state === 'soon' && n.inSec <= SOON_S ? n : null; }
   const startOffer = (o) => start(o.id, o.def && !defs.has(o.id) ? { def: o.def } : {});
   function pressG() {
+    if (cutting) return false; // ההחשכה של מעבר בסיפור: עוד רגע המשימה מתחילה
     if (M && jobAsk && jobAsk.m === M && t - jobAsk.t > 0.5 && t - jobAsk.t < SWAP_S) {
       const id = jobAsk.id; jobAsk = null;
       abort(true); refreshAvailability();
@@ -1563,11 +1612,11 @@ export function createEngine(ctx, story, acts) {
         comms.notify(`${M.def.title} — G שוב עוצר את הסיפור לעכשיו`, { ms: 3500 });
         return false;
       }
-      // עבודה (לא סיפור): G פעמיים — מבטלים. במירוץ G מחזיר לקו הזינוק
-      if (!defs.has(M.id) && M.step && M.step.type !== 'race') {
-        if (cancelAsk && cancelAsk.m === M && t - cancelAsk.t < 4) { cancelAsk = null; abort(true); comms.notify('העבודה בוטלה', { ms: 2500 }); return true; }
+      // עבודה או מירוץ (לא סיפור): G פעמיים — מבטלים
+      if (!defs.has(M.id) && M.step && (M.step.type !== 'race' || M.def.kind === 'race')) {
+        if (cancelAsk && cancelAsk.m === M && t - cancelAsk.t < 4) { cancelAsk = null; const rc = M.def.kind === 'race'; abort(true); comms.notify(rc ? 'המירוץ בוטל' : 'העבודה בוטלה', { ms: 2500 }); return true; }
         cancelAsk = { m: M, t };
-        comms.notify(`${M.def.title} — G שוב מבטל את העבודה`, { ms: 3500 });
+        comms.notify(`${M.def.title} — G שוב מבטל את ה${M.def.kind === 'race' ? 'מירוץ' : 'עבודה'}`, { ms: 3500 });
         return false;
       }
       comms.notify('משימה פעילה: ' + M.def.title);
@@ -1588,7 +1637,7 @@ export function createEngine(ctx, story, acts) {
     const story = nearest(storyAvail);
     if (story) return start(story.id);
     const call = storyAvail.find((a) => !a.at);
-    const best = nearest(offers);
+    const best = nearest(outOffers());
     const first = callFirst();
     if (first && best) {
       const ok = start(first.id);
@@ -1649,9 +1698,11 @@ export function createEngine(ctx, story, acts) {
   // קירבה לנקודת התחלה → הזמנה אחת ("G — …"), לא יותר
   function checkPrompt(p) {
     if (M) return;
+    // אחרי כישלון G הוא קודם כול "נסה שוב" (pressG) — וזה מה שכתוב, גם כשעומדים על סמן אחר
+    if (retry) { if (promptNear !== 'retry') { const d = retry.def || defOf(retry.id); promptNear = 'retry'; api('ui').showObjective(`לחץ G — נסה שוב: ${d ? d.title : ''}`); } return; }
     let near = null;
     const callWaiting = storyAvail.some((a) => !a.at);
-    for (const a of [...storyAvail, ...(callWaiting && flow.ringing() ? [] : offers)]) if (a.at && (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2 <= startR2(a, env())) { near = a; break; }
+    for (const a of [...storyAvail, ...(callWaiting && flow.ringing() ? [] : outOffers())]) if (a.at && (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2 <= startR2(a, env())) { near = a; break; }
     // הנחיה קבועה כל עוד עומדים בנקודה (ברכב או ברגל) — לא הודעה חולפת שקל לפספס
     // על סמן של עבודה כשהסיפור מחכה — ההנחיה אומרת מה G באמת יעשה (pressG)
     const offer = near && offers.includes(near), first = offer ? callFirst() : null, soon = offer && !first ? storySoon() : null;
@@ -1698,6 +1749,7 @@ export function createEngine(ctx, story, acts) {
         M.stepT += dt;
         if (M.afterQueue && (!comms.busy() || M.t > 12)) { const f = M.afterQueue; M.afterQueue = null; f(); }
         if (p.vid) M.touched.add(p.vid);
+        if (askErr) { const err = askErr; askErr = null; throw err; }
         if (testBreak > 0) { testBreak--; throw new Error('בדיקה: שלב שבור'); }
         tickMission(dt);
       }
@@ -1873,7 +1925,7 @@ export function createEngine(ctx, story, acts) {
       const v = vehicle(vid);
       const p = pos;
       if (!inRole(M, req.role) && (!v || Math.hypot(v.x - p.x, v.z - p.z) > RESPAWN_FAR)) {
-        if (v && !M.touched.has(vid)) api('vehicles').despawn(vid);
+        if (v && (!M.touched.has(vid) || (M.def.kind === 'job' && req.role === 'ambulance'))) api('vehicles').despawn(vid); // המשמרת ממשיכה באמבולנס חדש — הישן לא נשאר ברחוב
         delete M.vehicles[req.role];
         ensureRole(M, req.role, null);
         comms.notify(((ROLES[req.role] || {}).name || 'הרכב') + ' מחכה לך כאן', { ms: 2500 });
@@ -2000,6 +2052,8 @@ export function createEngine(ctx, story, acts) {
       return true;
     },
     isDone: (id) => done.has(id),
+    // סיבה לא לישון עכשיו: באמצע משימה של ערב או לילה (m23: "עוד הלילה" המשיך ב-05:36 של מחר). null — אפשר
+    noSleep: () => (M && defs.has(M.id) && /^(evening|night|midnight)$/.test(M.def.start.time || '') ? `קודם מסיימים את "${M.def.title}" — זה קורה עוד הלילה` : null),
     progress: () => ({ chapter, done: [...done], flags: { ...flags } }),
     flag: (name) => flags[name],
     setFlag,
@@ -2014,7 +2068,7 @@ export function createEngine(ctx, story, acts) {
     journalMap: () => side.journalMap(),
     startJob(id) {
       const def = side.defForJob(id);
-      if (!def || M) return false;
+      if (!def || M || cutting) return false; // באמצע מעבר של הסיפור — הוא קודם
       return start(def.id, { def, force: true });
     },
   };
@@ -2026,10 +2080,12 @@ export function createEngine(ctx, story, acts) {
       readyIn: Object.fromEntries(Object.entries(readyAt).map(([k, v]) => [k, Math.round((t - v) * 10) / 10])),
       resume: { ...resume, ...(M && M.ckpt ? { [M.id]: M.ckpt.index } : {}) },
       announced: [...announced],
+      job: M && (M.def.kind === 'job' || M.def.kind === 'race' || M.def.kind === 'photo') ? M.def.title : undefined, // לא נשמרת — אומרים זאת בטעינה
       later: later.map((x) => ({ left: Math.round(x.left), owner: x.owner, a: x.a })),
       side: side.save(),
       crew: crew ? crew.save() : null,
       guard: guard.save(),
+      left: leftSave(), amb: ambientSave(), // מה שהונח ונתלה, והפסטיבל שבכיכר
     };
   }
   function load(s) {
@@ -2039,6 +2095,7 @@ export function createEngine(ctx, story, acts) {
     policeSync = true;
     // CH2-C01: טעינה באמצע שלב (ספירה במירוץ, התקנה במוסך, שיחה) — יציאה מסודרת מהשלב (exit מחזיר את השליטה)
     // abort — כמו הפסקה רגילה: גם המאזינים האחרים יודעים שהמשימה נגמרה (משטרה "רכה", הדרכה, כרטיס ההוראות, המשלוח שביד)
+    lapse = null; // השעה של השמירה כבר נטענה — abort לא מחזיר את השעון
     if (M) abort(true);
     dropRetry(); // חלון "לנסות שוב?" שנשאר מלפני הטעינה
     comms.reset();
@@ -2064,8 +2121,10 @@ export function createEngine(ctx, story, acts) {
     clkWant = null; // השמירה יכולה להכיל שעון איטי של משימה — נקבע מחדש בצעד הבא
     later.length = 0;
     for (const x of s.later || []) if (x && x.a && x.a.do) later.push({ left: Number(x.left) || 0, owner: x.owner || '', a: x.a });
+    if (typeof s.job === 'string') later.unshift({ left: 2, owner: '', a: { do: 'toast', text: `"${s.job}" לא נשמרה באמצע — אפשר להתחיל שוב מהטלפון, ב"צוות טורבו"` } });
     flow.reset();
     guard.load(s.guard);
+    leftLoad(E, s.left); ambientLoad(s.amb);
     goals.resume();
     refreshAvailability();
   }
@@ -2099,7 +2158,7 @@ export function createEngine(ctx, story, acts) {
     } else if (M.step && !M.introWait) {
       const tg = currentTarget();
       const gt = gate();
-      if (tg && (!gt || gt.far)) out.target = { ...tg, checkpoint: M.step.type === 'race' };
+      if (tg && (!gt || gt.far)) out.target = { ...tg, checkpoint: M.step.type === 'race' && !M.step.drift };
       else if (tg) out.target = { ...tg, vehicle: true };
       const H = HANDLERS[M.step.type] || {};
       const nx = H.next ? H.next(M, M.step, M.st, E) : null;

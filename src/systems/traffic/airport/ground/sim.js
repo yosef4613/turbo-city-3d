@@ -552,7 +552,8 @@ export function createGroundSim({ layout, rng, emit }) {
   }
   function onPushEnd(p) {
     const ta0 = tas.get(p.id);
-    if (ta0 && PJ && PJ.ta === ta0 && PJ.kind === 'push') { PJ.phase = 'done'; stats.pushes++; stats.playerJobs++; ta0.gone = true; const w = ta0.headset; if (w && !w.gone) { w.follow = null; walkTo(w, [[w.x, ZR - 2], [ta0.P.staffDoor.x, ta0.P.staffDoor.z]], () => { w.gone = true; }); } return; }
+    // המטוס יצא בלי הגורר של השחקן (הדחיפה כבר התחילה לפני שלקחו את העבודה) — לא נחשב שהוא דחף
+    if (ta0 && PJ && PJ.ta === ta0 && PJ.kind === 'push') { if (PJ.phase === 'hooked') { PJ.phase = 'done'; stats.playerJobs++; } else PJ.phase = 'lost'; stats.pushes++; ta0.gone = true; const w = ta0.headset; if (w && !w.gone) { w.follow = null; walkTo(w, [[w.x, ZR - 2], [ta0.P.staffDoor.x, ta0.P.staffDoor.z]], () => { w.gone = true; }); } return; }
     const ta = ta0; if (!ta || !ta.push) return;
     ta.push.detach = true;
     const w = ta.headset;
@@ -576,7 +577,8 @@ export function createGroundSim({ layout, rng, emit }) {
   let PJ = null;
   const pending = new Map();   // plane.id → { name, kind } — שירות שהשחקן לקח למטוס שעוד לא הגיע לעמדה
   const KIND_OF = { fuel: 'fuel', bags: 'train', push: 'push' };
-  function claim(kind) {
+  // opts.now — רק מטוס שכבר חונה
+  function claim(kind, opts) {
     if (PJ) release();
     const name = kind === 'bags' ? 'unload' : kind;
     let best = null;
@@ -598,7 +600,7 @@ export function createGroundSim({ layout, rng, emit }) {
       if (!best || sc > best.sc) best = { ta, sc };
     }
     // אין מטוס חונה שצריך את השירות עכשיו — מטוס שבדרך לעמדה (בגישה / בהסעה): השחקן מחכה לו ליד העמדה
-    if (!best && kind !== 'push' && lastPlanes) {
+    if (!best && kind !== 'push' && lastPlanes && !(opts && opts.now)) {
       let arr = null;
       for (const p of lastPlanes) {
         if (!p.stand || tas.has(p.id) || !['approach', 'flare', 'rollout', 'taxi_in'].includes(p.phase)) continue;

@@ -771,6 +771,8 @@ export default function create() {
     /** המקומות שברשימה "לאן נוסעים?" (לבדיקות ולמערכות אחרות) — כמו שנבנו בפתיחת המפה האחרונה */
     places() { return fullmap ? fullmap.places().map((r) => ({ id: r.id, group: r.group, src: r.src, ref: r.ref, name: r.name, cat: r.cat.slice(), mine: r.mine, shut: r.shut, x: r.x, z: r.z })) : []; },
     isOpen,
+    choiceOpen: () => !!(menus && menus.choiceOpen),
+    closeBrief: () => { if (help && help.closeCard) help.closeCard('api'); }, // כרטיס ההוראות: כשהמונה של המונית עולה באותו מקום
     choice(id, question, options, o) { if (menus) showChoice(id, question, options, o); },
     // סגירת חלון בחירה לפי id (missions — כשההצעה פגה). בלי id — כל חלון פתוח. גם בחירה שמחכה בתור
     // הנחיה קבועה וגדולה (במרכז למטה) עם מקשים: { keys:['F'], text, sub, small? } · null — מסתירה (r9-home: דלת הבית).

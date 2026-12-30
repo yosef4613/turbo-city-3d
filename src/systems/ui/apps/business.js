@@ -1,7 +1,7 @@
 // אפליקציה: "נכסים" (business) — 45 הנכסים ו-4 החברות של העיר, לפי קבוצות: שלי, עסקים, דירות, משרדים, חברות.
 // הרשימה: סיכום (כמה נכסים, הכנסה לשעה, כמה מחכה בקופות + "אסוף הכול מרחוק"), לשוניות, וכרטיס לכל נכס עם הלוגו שלו.
 // מסך הנכס ('bizinfo' — view נפרד, כדי ש"חזרה" תחזיר לרשימה): קנייה, אסוף / מכור (אישור כפול) / נווט, שדרוג, ועובד.
-// קונים רק ליד הדלת או בבנק המפרץ (economy.buy, כמו במשחק הקודם: econCanBuyHere). מהטלפון הרחוק — מנווטים לשם או לבנק.
+// קונים מכאן, מכל מקום בעיר (בקשת הבעלים, 30.12); ואפשר גם בעסק עצמו ובכל סניף שלו (city/inside, city/mall).
 // ה-DOM נבנה רק באירוע (business:* / money:changed / clock:hour → refresh), לא בכל פריים.
 import './apps.css';
 import { loadLogos, logoEl } from './brands.js';
@@ -54,12 +54,6 @@ export default function create(K) {
   function hire(b, c) {
     if (U.api('economy', 'hire', b.id, c.id)) { U.toast(c.name + ' מתחיל לעבוד ב' + b.name, { kind: 'ok', icon: 'person' }); K.refresh(); }
     else U.toast('אין מספיק כסף — דמי הגיוס ' + fmtMoney(c.fee), { kind: 'warn', icon: 'coin' });
-  }
-  function navBank() {
-    const t = U.api('economy', 'nearestBank');
-    if (!t) return;
-    U.setGps(t, { user: true, label: 'בנק המפרץ' });
-    U.toast('ה-GPS מכוון אל הסניף הקרוב של בנק המפרץ', { kind: 'info', icon: 'nav' });
   }
   function collect(b) {
     const got = U.api('economy', 'collect', b.id, { remote: true }) || 0;
@@ -137,7 +131,7 @@ export default function create(K) {
     return h('div', { class: 'bz-sum' },
       rank, h('div', { class: 'bz-stats' }, stat('נכסים', all10), stat('הכנסה לשעה', mny(inc), 'ok'), stat('בקופות', mny(waiting), 'gold')),
       own.length ? h('div', { class: 'bz-sum-act' }, b2, h('small', {}, waiting > 0 ? [h('b', {}, 'תקבל ', mny(netAll)), h('br'), 'אחרי עמלה של 10%'] : 'הקופות מתמלאות כל שעה שאתה ער (בשינה העסקים סגורים)')) :
-        h('small', { class: 'bz-sum-hint', text: 'קנה נכס, והקופה שלו תתמלא כל שעה במשחק. קונים ליד הדלת או בבנק המפרץ. אוספים בביקור, או מכאן בעמלה של 10%.' }));
+        h('small', { class: 'bz-sum-hint', text: 'קנה נכס, והקופה שלו תתמלא כל שעה במשחק. קונים מכאן, או בכל סניף של העסק. אוספים בביקור, או מכאן בעמלה של 10%.' }));
   }
 
   // מה שקורה עכשיו באחד העסקים (economy/live.js): משלוח, תקלה או לקוח גדול — מטפלים במקום עצמו; בתקלה אפשר גם טכנאי
@@ -218,16 +212,10 @@ export default function create(K) {
     if (b.owned) out.push(h('div', { class: 'ph-card bz-till-card' }, till(b, true)));
     const acts = h('div', { class: 'bz-acts' });
     if (!b.owned) {
-      const can = b.available, here = can && U.api('economy', 'canBuyHere', b.id);
-      if (can && !here) {
-        acts.append(btn('נווט ל' + (b.group === 'biz' ? 'עסק' : 'מקום') + ' כדי לקנות', () => navTo(b), 'primary bz-go', 'nav'));
-        acts.append(h('div', { class: 'bz-reason soft' }, iconEl('pin', 14, tok['tc-mut']), h('span', {}, 'קונים ליד הדלת, או בסניף של בנק המפרץ · ', mny(b.price))));
-        acts.append(btn('נווט לבנק הקרוב', navBank, 'bz-bank', 'nav'));
-      } else {
-        const bb = abtn(can ? ['קנה ב-', mny(b.price)] : ['קנה'], () => buy(b), 'primary bz-buy' + (can ? '' : ' dis'), can ? 'shop' : 'lock');
-        if (!can) bb.disabled = true;
-        acts.append(bb);
-      }
+      const can = b.available;
+      const bb = abtn(can ? ['קנה ב-', mny(b.price)] : ['קנה'], () => buy(b), 'primary bz-buy' + (can ? '' : ' dis'), can ? 'shop' : 'lock');
+      if (!can) bb.disabled = true;
+      acts.append(bb);
       if (!can && b.reason) acts.append(h('div', { class: 'bz-reason' }, iconEl('lock', 14, tok['tc-warn']), h('span', { text: b.reason + (b.reason === 'אין מספיק כסף' ? ' — חסרים ' + fmtMoney(b.price - money()) : '') })));
     } else {
       const n = net(b), near = isNear(b);
@@ -238,7 +226,7 @@ export default function create(K) {
       const isArmed = armed && armed.id === b.id;
       acts.append(abtn(isArmed ? ['בטוח? לחץ שוב — תקבל ', mny(b.sell)] : ['מכור ב-', mny(b.sell)], () => sell(b), 'danger bz-sell' + (isArmed ? ' armed' : ''), 'close'));
     }
-    if (b.owned || !b.available || U.api('economy', 'canBuyHere', b.id)) acts.append(btn(b.group === 'biz' ? 'נווט לעסק' : 'נווט למקום', () => navTo(b), 'bz-nav', 'nav'));
+    acts.append(btn(b.group === 'biz' ? 'נווט לעסק' : 'נווט למקום', () => navTo(b), 'bz-nav', 'nav'));
     out.push(acts);
     if (b.owned) out.push(...grow(b), ...staff(b));
     if (b.note) out.push(h('div', { class: 'bz-note' }, iconEl('pin', 16, tok['tc-mut']), h('span', { text: b.note })));

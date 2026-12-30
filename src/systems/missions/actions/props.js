@@ -19,7 +19,11 @@ export function canvasTex(w, h, draw) {
   return t;
 }
 export function text(g, s, x, y, size, color, weight = 800, dir = 'rtl') {
-  g.save(); g.direction = dir; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.font = `${weight} ${size}px ${FONT}`; g.fillText(s, x, y); g.restore();
+  g.save(); g.direction = dir; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.font = `${weight} ${size}px ${FONT}`;
+  // טקסט ארוך מהלוח — קטן יותר, לא חתוך ("שיעורי דיג אצל נסי"). רק בלי הזזה או סיבוב, שם x הוא המקום על הלוח
+  const m = g.getTransform(), W = g.canvas.width;
+  if (m.a === 1 && m.b === 0 && m.e === 0 && x > 0 && x < W) { const room = 2 * Math.min(x, W - x) - W * 0.07, w = g.measureText(s).width; if (room > 0 && w > room) g.font = `${weight} ${Math.max(8, Math.floor(size * room / w))}px ${FONT}`; }
+  g.fillText(s, x, y); g.restore();
 }
 // לוח עם טקסטורה (שני צדדים או אחד)
 export function plane(w, h, tex, o = {}) {
@@ -109,6 +113,8 @@ B.sign = (o) => {
   for (const [x, y, sw, sh] of [[0, 0.015, w + 0.06, 0.03], [0, h + 0.045, w + 0.06, 0.03], [-w / 2 - 0.015, h / 2 + 0.03, 0.03, h + 0.06], [w / 2 + 0.015, h / 2 + 0.03, 0.03, h + 0.06]]) {
     const b = box(sw, sh, 0.05, fr); b.position.set(x, y, 0); lift.add(b);
   }
+  // post: גובה הרגליים (מ') כשהשלט עומד לבד ולא תלוי על קיר
+  if (o.post) for (const s of [-1, 1]) { const p = box(0.07, o.post + h, 0.07, fr); p.position.set(s * (w / 2 - 0.12), (h - o.post) / 2, -0.03); lift.add(p); }
   // light(k) — מחוברים לחשמל (m03): הלוח מאיר, ונורות מסביב למסגרת. הנורות נבנות רק כשנדלקים
   let bulbs = null;
   const light = (k) => {
@@ -117,8 +123,9 @@ B.sign = (o) => {
       for (let i = 0; i <= nx; i++) for (const y of [0.0, h + 0.06]) P.push([-w / 2 - 0.02 + (i * (w + 0.04)) / nx, y]);
       for (let i = 1; i < ny; i++) for (const x of [-w / 2 - 0.02, w / 2 + 0.02]) P.push([x, (i * (h + 0.06)) / ny]);
       bulbs = new THREE.InstancedMesh(geo, m, P.length); const M4 = new THREE.Matrix4();
-      P.forEach(([x, y], i) => bulbs.setMatrixAt(i, M4.makeTranslation(x, y, 0.035))); bulbs.userData.own = [geo, m, bulbs]; lift.add(bulbs);
-      const back = bulbs.clone(); back.position.z = -0.07; lift.add(back);
+      P.forEach(([x, y], i) => bulbs.setMatrixAt(i, M4.makeTranslation(x, y, 0.035))); lift.add(bulbs);
+      // השכפול לפני userData.own: clone מעתיק את userData כ-JSON, והמעגל (own ← bulbs) הפיל אותו — הנורות מאחור אף פעם לא נבנו
+      const back = bulbs.clone(); back.position.z = -0.07; lift.add(back); bulbs.userData.own = [geo, m, bulbs, back];
     }
     face.material.emissiveIntensity = 0.15 + 0.85 * k; bulbs.material.color.setRGB(0.32 + 0.68 * k, 0.28 + 0.54 * k, 0.2 + 0.2 * k);
   };
@@ -509,7 +516,9 @@ export function registerProps(o) { Object.assign(B, o); }
 export function makeProp(kind, opts = {}) {
   const fn = B[kind] || B.parcel;
   const p = fn({ ...opts, kind: opts.kind || kind });
-  p.kind = kind;
+  p.kind = kind; p.made = { kind, opts }; // לשמירה: אותו חפץ נבנה שוב (real.js leftSave)
+  if (p.open) { const o0 = p.open; p.open = (k) => { p.openK = k; return o0(k); }; }
+  if (p.light) { const l0 = p.light; p.light = (k) => { p.litK = k; return l0(k); }; }
   p.group.name = 'real-prop-' + kind;
   p.group.traverse((o) => { if (o.isMesh && !p.noShadow) { o.castShadow = true; o.receiveShadow = true; } });
   // חומר שהגילוי (reveal) משנה — לא משוכפל בהדגשה: קודם ההדגשה החליפה אותו בעותק, והחותמת / החריטה אף פעם לא נגלו

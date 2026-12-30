@@ -526,6 +526,28 @@ export function createNpc(ctx) {
     n.fstate = st;
     return true;
   }
+  // הרכב של השחקן עוצר (או כבר עומד) בדיוק במקום של דמות: היא זזה הצידה, ולא עומדת בתוך מכסה המנוע לאורך כל השיחה
+  const myCar = { on: false, x: 0, z: 0, h: 0, hl: 0, hw: 0, v: 0 }, carInfo = {};
+  function readCar() {
+    myCar.on = false;
+    const Pl = P(), Va = V(), vid = (Pl.vehicle && Pl.vehicle()) || (Pl.lastVehicle && Pl.lastVehicle());
+    if (!vid) return;
+    const v = Va.getInto ? Va.getInto(vid, carInfo) : Va.get(vid), sp = v && Va.spec ? Va.spec(v.type) : null;
+    if (!sp || sp.kind === 'boat') return;
+    myCar.on = true; myCar.x = v.x; myCar.z = v.z; myCar.h = v.heading; myCar.hl = (sp.len || 4.6) / 2 + 0.3; myCar.hw = (sp.w || 1.9) / 2 + 0.3; myCar.v = Number(v.speed) || 0;
+  }
+  function sidestep(n, dt) {
+    const dx = n.x - myCar.x, dz = n.z - myCar.z;
+    if (dx * dx + dz * dz > 144) { n.aside = 0; n.asideHit = false; return; }
+    const s = Math.sin(myCar.h), c = Math.cos(myCar.h), lx = dx * c + dz * s, lz = -dx * s + dz * c; // ימינה, אחורה
+    const front = myCar.hl + clamp(myCar.v, 0, 8) * 0.45, back = myCar.hl + clamp(-myCar.v, 0, 8) * 0.45;
+    if (Math.abs(lx) > myCar.hw + (n.aside ? 0.35 : 0) || lz < -front || lz > back) { if (n.aside) { n.aside = 0; n.asideHit = false; n.anim.set('stand'); } return; }
+    if (!n.aside) n.aside = lx < 0 ? -1 : 1;
+    let nx = n.x + c * n.aside * 3.2 * dt, nz = n.z + s * n.aside * 3.2 * dt;
+    if (!spotFree(env, nx, nz, n.h, [0, 0.3], 0.12)) { if (n.asideHit) return; n.asideHit = true; n.aside = -n.aside; return; } // קיר — מהצד השני; משני הצדדים — נשארת
+    n.walk = null; n.x = nx; n.z = nz; n.y = ground(nx, nz);
+    n.anim.set('walk'); n.anim.setWalk(2.2);
+  }
   function stepNpc(n, dt) {
     n.px = n.x; n.pz = n.z; n.py = n.y; n.ph = n.h;
     const wasRide = !!(n.ride && n.ride.vid);
@@ -589,6 +611,7 @@ export function createNpc(ctx) {
         n.fstate = s;
       }
     }
+    if (myCar.on && !n.rider && !n.follow && !n.driving && !n.staged && n.state !== 'sit' && Math.abs(n.y - ground(n.x, n.z)) < 0.6) sidestep(n, dt);
     // הליכה קצרה
     if (n.walk) {
       const dx = n.walk.x - n.x, dz = n.walk.z - n.z, d = Math.hypot(dx, dz);
@@ -901,6 +924,7 @@ export function createNpc(ctx) {
     update(dt) {
       if (warm) { const w = warm; warm = null; root.remove(w.root); if (w.dispose) { try { w.dispose(); } catch { /* */ } } }
       try { comp.update(dt); } catch (e) { if (!comp.err) { comp.err = true; console.warn('companion', e); } }
+      if (arr.length) readCar();
       for (let i = 0; i < arr.length; i++) stepNpc(arr[i], dt);
       riders.flushDoors();
       stepLeave(dt);

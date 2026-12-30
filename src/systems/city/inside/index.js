@@ -243,8 +243,8 @@ export function createInside({ env, ctx, shops }) {
     return A;
   }
   // ---------- קניית החנות עצמה (owner.js) ----------
-  // העסק שבבניין הזה (הכלכלה קובעת איזה בניין): רק בו קונים. בסניף אחר של אותו מותג — אין לוח
-  function bizOf(d) { const L = call('economy', 'businesses') || []; return (d.bid != null && L.find((b) => b.building === d.bid)) || (d.biz && L.find((b) => b.id === d.biz)) || null; }
+  // העסק שבבניין הזה (הכלכלה קובעת איזה בניין), ובכל סניף אחר — העסק של אותו מותג: גם שם עומד הלוח, קונים ומנהלים (בקשת הבעלים, 30.12)
+  function bizOf(d) { const L = call('economy', 'businesses') || []; return (d.bid != null && L.find((b) => b.building === d.bid)) || (d.biz && L.find((b) => b.id === d.biz)) || L.find((b) => b.group === 'biz' && b.brand === d.brand) || null; }
   const absH = () => (Number.isFinite(ctx.clock && ctx.clock.day) ? ctx.clock.day : 0) * 24 + tod();
   function ownRefresh(first = false) {
     const b = bizOf(T.d), S0 = T.set; T.biz = b; T.flag.on = !!(b && b.owned); if (T.flag.on) for (const p of T.crowd.people) if (p.role === 'seller' && !p.spot) p.late = false; // העובד של הבעלים מתחיל מיד
@@ -254,7 +254,7 @@ export function createInside({ env, ctx, shops }) {
     T.crates = crates; S0.show({ owned: b.owned, price: b.price, income: b.income, back: Math.round(b.price / Math.max(1, b.income)), reason: b.owned || b.available ? null : (b.reason || 'עוד לא למכירה'), earned: (b.earned || 0) + (b.till || 0), lv: b.level || 1, level: Math.round((b.stock != null ? b.stock : q.level) * 20) / 20, crates, staff: b.worker ? (call('economy', 'worker', b.id) || {}).name || null : null });
   }
   function ownerActions() {
-    const b = T.biz, P = T.set.places; if (!b || !P) return []; const at = (p, r) => ({ x: p.x - Math.sin(p.rot) * 0.6, z: p.z - Math.cos(p.rot) * 0.6, r }), L = [{ id: 'owner', ...at(P.stand, 1.05), text: b.owned ? `${T.name} — החנות שלך` : `לקנות את החנות · ₪${b.price.toLocaleString('en-US')}`, sub: b.owned ? '' : `מכניסה ₪${b.income} לשעה`, menu: ownerMenu }];
+    const b = T.biz, P = T.set.places; if (!b || !P) return []; const at = (p, r) => ({ x: p.x - Math.sin(p.rot) * 0.6, z: p.z - Math.cos(p.rot) * 0.6, r }), L = [{ id: 'owner', ...at(P.stand, 1.05), text: b.owned ? `${T.name} — החנות שלך` : `לקנות את העסק · ₪${b.price.toLocaleString('en-US')}`, sub: b.owned ? '' : `מכניסה ₪${b.income} לשעה`, menu: ownerMenu }];
     if (T.crates && P.crates && !shelving) L.push({ id: 'crates', ...at(P.crates, 1.15), text: 'לסדר את הסחורה על המדפים', run: () => { shelving = 3; toast('מסדרים את הסחורה…', 'shop', 2200); } });
     return L;
   }
@@ -262,7 +262,7 @@ export function createInside({ env, ctx, shops }) {
     const b = T.biz, id = b.id, N = (n) => '₪' + Math.round(n).toLocaleString('en-US'), again = () => { if (T) ownRefresh(true); };
     if (!b.owned) {
       if (!b.available) return { shop: true, title: `${T.name} · ${N(b.price)}`, opts: [{ label: b.reason || 'עוד לא למכירה', run: () => toast(b.reason || 'עוד לא למכירה', 'coin') }] };
-      return { shop: true, title: `${T.name} · ${N(b.price)} · מכניסה ${N(b.income)} לשעה`, opts: [{ label: `לקנות את החנות · ${N(b.price)}`, run: () => {
+      return { shop: true, title: `${T.name} · ${N(b.price)} · מכניסה ${N(b.income)} לשעה`, opts: [{ label: `לקנות את העסק · ${N(b.price)}`, run: () => {
         const r = call('economy', 'buy', id) || {}; if (!r.ok) { toast(r.reason || `אין מספיק כסף — החנות עולה ${N(b.price)}`, 'coin'); return; }
         OWN[id] = {}; again(); toast(`מזל טוב! ${T.name} — שלך`, 'shop', 4600); ctx.emit('inside:owned', { id, brand: T.d.brand });
       } }, { label: 'מה יוצא לי מזה?', run: () => toast(`${N(b.income)} בכל שעה, גם כשאינך כאן. תוך ${Math.round(b.price / Math.max(1, b.income))} דקות היא מחזירה את המחיר`, 'coin', 5200) }] };
@@ -303,13 +303,13 @@ export function createInside({ env, ctx, shops }) {
   }
   function shopMenu(E, name, d) {
     if (E.keep) return keepMenu({ toast: (t) => toast(t, 'shop', 4200), buy: (n, p) => buy(d.brand, n, p), after: () => { if (T && T.view) T.view.mirror(3.6, false); } }, E, name, {
-      extra: T && T.biz ? [{ item: { group: 'עוד בחנות' }, label: T.biz.owned ? 'החנות שלך — לנהל' : `לקנות את החנות · ₪${T.biz.price.toLocaleString('en-US')}`, run: () => open(ownerMenu()) }] : [] });
+      extra: T && T.biz ? [{ item: { group: 'עוד בחנות' }, label: T.biz.owned ? 'העסק שלך — לנהל' : `לקנות את העסק · ₪${T.biz.price.toLocaleString('en-US')}`, run: () => open(ownerMenu()) }] : [] });
     if (E.wear && (api('player') || {}).wardrobe) return wearMenu(E, name, d);
     const opts = [], stay = !E.service && !E.sit; // אחרי קנייה רגילה המסך נשאר פתוח, לעוד קניות
     for (const it of /fishing$/.test(d.brand) ? call('fishing', 'shopSort', E.items) || E.items : E.items) opts.push({ label: priced(d.brand, it), item: cardOf(d.brand, it), stay, run: () => { if (!buy(d.brand, it[0], it[1])) return false; if (E.service) { sit('service'); skip(E.service, `${it[0]} — נראה מצוין! (עברו ${E.service} דקות)`); } else if (E.sit) open({ shop: true, title: `${it[0]} — איפה?`, opts: [{ label: 'לשבת כאן (20 דקות)', run: () => { sit(); skip(20, 'בתיאבון!'); ctx.emit('inside:ate', { item: it[0], shop: d.brand }); } }, { label: 'לקחת לדרך', run: () => toast('ארוז לדרך — בתיאבון', 'shop') }] }); } });
     const more = { group: 'עוד בחנות' };
     for (const a of E.do || []) opts.push({ item: more, ...ACTS[a]() });
-    if (T && T.biz) opts.push({ item: more, label: T.biz.owned ? 'החנות שלך — לנהל' : `לקנות את החנות · ₪${T.biz.price.toLocaleString('en-US')}`, run: () => open(ownerMenu()) });
+    if (T && T.biz) opts.push({ item: more, label: T.biz.owned ? 'העסק שלך — לנהל' : `לקנות את העסק · ₪${T.biz.price.toLocaleString('en-US')}`, run: () => open(ownerMenu()) });
     return { title: name, opts, shop: true, again: () => shopMenu(E, name, d) };
   }
   function open(m) { menu = { id: 'inside:' + Math.random().toString(36).slice(2, 8), ...m }; call('ui', 'choice', menu.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label, item: o.item })).concat([{ id: -1, label: 'לסגור' }]), m.shop ? { shop: true } : undefined); }

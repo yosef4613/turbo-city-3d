@@ -854,6 +854,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   function updateTrucks(dt) {
     if (!trk) { if ((trkTry = (trkTry + 1) % 120) === 1 || trkGen) buildTrucksLazy(); return; }
     const { path, stops, T } = trk;
+    const Pl = ctx.api('player'), me = Pl && Pl.position ? Pl.position() : null, near = me && Math.abs(me.x - 1330) < 200 && Math.abs(me.z - 2800) < 340;
     for (let i = 0; i < T.length; i++) {
       const t = T[i];
       if (t.st === 'gone') { t.t -= dt; if (t.t <= 0 && !T.some((o) => o !== t && o.st !== 'gone' && o.s < 25)) { t.st = 'drive'; t.s = 0; t.box = -1; t.v = 0; } continue; }
@@ -862,6 +863,12 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       for (const o of T) if (o !== t && o.st !== 'gone' && o.s > t.s) gap = Math.min(gap, o.s - t.s);
       let vmax = 8.5;
       if (gap < 22) vmax = Math.max(0, (gap - 19) * 1.5);
+      // השחקן (ברכב או ברגל) עומד בנתיב — עוצרים לפניו. החזית 8.3 מ' לפני האמצע
+      if (near) for (let a = 9; a <= 27; a += 3) {
+        if (t.s + a > path.L) break;
+        samplePath(path, t.s + a, _q);
+        if ((_q.x - me.x) ** 2 + (_q.z - me.z) ** 2 < 3.4 * 3.4) { vmax = Math.min(vmax, Math.max(0, (a - 13) * 0.9)); break; }
+      }
       // עגורן שמכין מכולה — עוצרים מתחתיו (רק משאית ריקה, אחת לכל עגורן)
       if (t.box < 0 && !t.stop) for (const st of stops) {
         const c = PORT.cranes[st.k];
@@ -1163,7 +1170,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
         fleet: ships.map((s) => ({ kind: s.kind, name: s.name, ph: s.phases[s.ph].kind, x: Math.round(s.x), z: Math.round(s.z), busy: !!s.busy })),
         marina: marinaInfo,
         wakes: wakes ? wakes.count() : 0,
-        trucks: trk ? { n: trk.T.filter((t) => t.st !== 'gone').length, loaded: trk.T.filter((t) => t.box >= 0).length, picked: trk.picked, stops: trk.stops.length } : null,
+        trucks: trk ? { n: trk.T.filter((t) => t.st !== 'gone').length, loaded: trk.T.filter((t) => t.box >= 0).length, picked: trk.picked, stops: trk.stops.length, at: ctx.test ? trk.T.filter((t) => t.st !== 'gone').map((t) => { samplePath(trk.path, t.s, _q); return { x: _q.x, z: _q.z, h: _q.h }; }) : undefined } : null,
         port: { docked: PORT.docked, dockT: Math.round(PORT.dockT), lifts: PORT.lifts, craneMoves: PORT.craneMoves, logos: logosState, logosN },
       };
     },

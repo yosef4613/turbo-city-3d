@@ -117,6 +117,8 @@ export default function createGarage(K) {
   function swatch(hex, size, cls = '') { return h('i', { class: 'gr-sw ' + cls, style: { background: hex, width: size + 'px', height: size + 'px' } }); }
 
   // ===== הכותרת: "המוסך של טורבו" (במסך המוסך) או רצועה קטנה (בטלפון) =====
+  // משלב 4 המוסך יושב במתחם החדש, ומשלב 5 — במטה
+  const placeText = () => { const n = Number(U.api('growth', 'stage')) || 1; return n >= 5 ? 'המטה · כביש הטבעת' : n >= 4 ? 'המתחם · כביש הטבעת' : 'העיר העתיקה · מאז 1974'; };
   function zeevLine(gv) {
     const v = gv.vehicle;
     if (!gv.unlocked.garage) return 'המוסך עוד סגור. קודם תכיר את העיר — אחר כך נדבר על מנועים.';
@@ -131,7 +133,7 @@ export default function createGarage(K) {
       return h('div', { class: 'gr-hero' },
         h('div', { class: 'top' },
           avatarEl(zeev, 58, { glow: true }),
-          h('div', { class: 'tt' }, h('small', { text: 'העיר העתיקה · מאז 1974' }), h('b', { text: 'המוסך של טורבו' })),
+          h('div', { class: 'tt' }, h('small', { text: placeText() }), h('b', { text: 'המוסך של טורבו' })),
           h('button', { class: 'gr-x tc-interactive', title: 'סגירה', data: { nav: '1', id: 'g_close' }, on: { click: () => K.close() } }, iconEl('close', 18, tok['tc-ink'], 'ico', 2.4))),
         h('div', { class: 'say' }, h('b', { text: (zeev && zeev.short) || 'זאב' }), h('span', { text: zeevLine(gv) })),
         h('div', { class: 'wallet' }, iconEl('coin', 18, tok['tc-gold'], 'ico', 2), h('span', { text: 'בחשבון' }), money(gv.money)));
