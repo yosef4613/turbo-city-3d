@@ -144,7 +144,8 @@ export function createHelp(U, env) {
     S.cardsShown++;
     return true;
   }
-  function closeCard(why = 'api') {
+  function closeCard(why = 'api', pending = false) {
+    if (pending) S.pending = null;
     if (!S.card) return false;
     S.lastClosed.set(S.card.id, performance.now());
     S.card = null;
@@ -314,7 +315,7 @@ export function createHelp(U, env) {
     },
     missionStarted, missionEnded, missionStep() { S.briefCache = null; S.rowT = BAR_EVERY; },
     openScreen, closeScreen, toggleScreen: () => (S.screen ? closeScreen() : openScreen()),
-    showCard: (id, o) => showCard(id || (api('missions', 'active') || {}).id, o), closeCard,
+    showCard: (id, o) => showCard(id || (api('missions', 'active') || {}).id, o), closeCard, cardOpen: () => !!(S.card || S.pending),
     get pausing() { return S.pauseOwned; },
     get screenOpen() { return S.screen; },
     get cardVisible() { return !!(S.card && S.card.visible); },

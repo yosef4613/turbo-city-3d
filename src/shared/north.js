@@ -262,18 +262,18 @@ export function northKind(x, z) {
   return KIND[Math.floor((z - NORTH.z0) / KC) * KX + Math.floor((x - NORTH.x0) / KC)];
 }
 /** דרך או רחבה — השטח המצויר שוקע מתחתיה (world/terrain_gen.js) */
-export const northRoad = (x, z) => { const k = northKind(x, z); return k === 1 || k === 2 || k === 3 || k === 5; };
+export const northRoad = (x, z) => { if ((x - PADS[0].x) ** 2 + (z - PADS[0].z) ** 2 < 300) return true; const k = northKind(x, z); return k === 1 || k === 2 || k === 3 || k === 5; };
 
 // ---------- הכפר ----------
 // הבתים: x, z — המרכז; a — הכיוון שאליו פונה החזית (0 צפון, עם השעון); w לרוחב החזית, d לעומק
 const V = PADS[0];
 const at = (deg, r) => [V.x + Math.sin((deg * Math.PI) / 180) * r, V.z - Math.cos((deg * Math.PI) / 180) * r];
-const face = (deg, r, w, d, o) => { const p = at(deg, r); return { x: p[0], z: p[1], a: (deg * Math.PI) / 180 + Math.PI, w, d, ...o }; };
+const face = (deg, r, w, d, o) => { const p = at(deg, r); return { x: p[0], z: p[1], a: (deg * Math.PI) / 180 + Math.PI, w, d, fv: r - 18.4, side: 3.2, ...o }; };
 const along = (id, s, side, off, w, d, o) => { // ליד דרך: s — מטרים מתחילתה, side — ‎1 ימין
   const P = nroad(id).pts; let i = 1, acc = 0;
   for (; i < P.length - 1; i++) { const q = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (acc + q >= s) break; acc += q; }
   const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l, nx = -tz * side, nz = tx * side;
-  return { x: a[0] + nx * off, z: a[1] + nz * off, a: Math.atan2(-nx, nz), w, d, ...o };
+  return { x: a[0] + nx * off, z: a[1] + nz * off, a: Math.atan2(-nx, nz), w, d, fv: off - 6.3, side: 4.4, ...o };
 };
 export const HOUSES = [
   face(28, 30, 15, 11, { shop: 'corner', name: 'מכולת הכפר', h: 5.4, floors: 1 }),
@@ -286,6 +286,10 @@ export const HOUSES = [
   { x: 1836, z: -477, a: Math.PI, w: 9, d: 8, shop: 'lakek', name: 'קיוסק האגם', h: 5.4, floors: 1 }, // ליד החניה של האגם; הדלת דרומה
   along('climb', 58, 1, 18, 12, 10, { h: 5.4, floors: 1 }), along('climb', 66, -1, 18, 12, 11, { h: 8.6, floors: 2 }),
 ];
+// החצר של בית (r8-north, סיבוב 2): מלבן במסגרת של הבית — u ימינה, v קדימה אל הדרך. לחנויות אין גדר, אבל גם שם לא צומח בר
+export const yardOf = (h) => ({ u: h.w / 2 + (h.side || 4), v0: -h.d / 2 - 6.5, v1: h.fv || h.d / 2 + 5 });
+export const houseAt = (h, u, v) => { const c = Math.cos(h.a), s = Math.sin(h.a); return [h.x + c * u + s * v, h.z + s * u - c * v]; };
+const inYard = (x, z, pad) => { if (x < 1550 || x > 1870 || z > -500 || z < -800) return false; for (const h of HOUSES) { const y = yardOf(h), c = Math.cos(h.a), s = Math.sin(h.a), dx = x - h.x, dz = z - h.z, u = dx * c + dz * s, v = dx * s - dz * c; if (Math.abs(u) < y.u + pad && v > y.v0 - pad && v < y.v1 + pad) return true; } return false; };
 const housePoly = (h) => {
   const c = Math.cos(h.a), s = Math.sin(h.a), W = (r, f) => [r1(h.x + c * r + s * f), r1(h.z + s * r - c * f)]; // r — ימינה, f — קדימה (אל הדרך)
   return [W(h.w / 2, h.d / 2), W(-h.w / 2, h.d / 2), W(-h.w / 2, -h.d / 2), W(h.w / 2, -h.d / 2)];
@@ -324,6 +328,7 @@ function blocked(x, z) {
   if (lakeEdge(x, z) < 7) return true;
   for (const p of PADS) if ((x - p.x) ** 2 + (z - p.z) ** 2 < (p.r + (p.id === 'square' ? 9 : 5)) ** 2) return true;
   for (const h of HOUSES) if ((x - h.x) ** 2 + (z - h.z) ** 2 < 14.5 ** 2) return true;
+  if (inYard(x, z, 2.2)) return true;
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (northKind(x + a * 3.4, z + b * 3.4)) return true;
   const k = PADS[1], dz = z - k.z; // לפני המצפה: פתוח דרומה
   if (dz > 0 && dz < 95 && Math.abs(x - k.x) < 16 + dz * 0.9) return true;
@@ -404,7 +409,7 @@ export function addNorth(world) {
 const hard = (x, z) => { const k = northKind(x, z); return k > 0 && k < 5; };
 export const northOccupied = (x, z, padW = 1) => {
   if (hard(x, z) || hard(x + padW, z) || hard(x - padW, z) || hard(x, z + padW) || hard(x, z - padW)) return true;
-  if (inLake(x, z)) return true;
+  if (inLake(x, z) || inYard(x, z, 0.5)) return true;
   if (z > LOOK.z - 4 && (x - LOOK.x) ** 2 + (z - LOOK.z) ** 2 < 44 * 44) return true; // המדרון שמתחת למצפה: בלי מדפי סלע שבולטים ממנו
   for (const h of HOUSES) { const dx = x - h.x, dz = z - h.z, c = Math.cos(h.a), s = Math.sin(h.a); if (Math.abs(dx * c + dz * s) < h.w / 2 + 1.6 + padW && Math.abs(dx * s - dz * c) < h.d / 2 + 3 + padW) return true; }
   return false;

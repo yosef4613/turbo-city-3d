@@ -14,7 +14,7 @@ export function northRally() {
   const g = rallyGates(), s = g[0];
   return {
     id: RALLY.id, name: RALLY.name, kind: 'sprint', laps: 1, giver: 'shuki', unlockAfter: null, rivals: 0, reward: PRIZE[0], time: null, loop: false, clock: true, medals: MEDALS,
-    start: { x: s.x, z: s.z, heading: s.heading }, checkpoints: [...g.slice(1).map((p) => ({ ...p, lap: 1 })), { x: s.x, z: s.z, heading: s.heading, lap: 1, label: 'קו הסיום' }], length: g.length_m,
+    start: { x: s.x, z: s.z, heading: s.heading }, checkpoints: [...g.slice(1).map((p) => ({ ...p, lap: 1, built: true })), { x: s.x, z: s.z, heading: s.heading, lap: 1, built: true, label: 'קו הסיום' }], length: g.length_m,
     intro: [L('race.north.i1', 'ראלי היער: הקפה אחת על עפר, רק אתה והשעון. עם רכב שטח זה הרבה יותר קל. זהב — מתחת ל-1:45.')],
     win: [L('race.north.w1', 'חזרת עם אבק עד הגג. ככה נראה נהג ראלי!')],
     lose: [L('race.north.l1', 'לא נורא. היער לא הולך לשום מקום, ננסה שוב.')],
