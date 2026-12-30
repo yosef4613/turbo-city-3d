@@ -143,6 +143,7 @@ export function createRewards(ctx, { api, call, toast, data, cfg, list, S, clock
     const r = P.finish(cfg.contest, pz());
     if (!r) return null;
     const best = r.table[0];
+    ctx.emit('fishing:contest', { place: r.place, name: best.name, kg: best.kg });
     if (r.place) { if (r.place === 1) flag('fish_contest_won'); pay(r.money, 'contest', String(r.place), 'תחרות הדיג', `תחרות הדיג: סיימת במקום ${r.place}${r.place === 1 ? ' — הגביע שלך!' : ''}`, 7000); }
     else toast(`תחרות הדיג נגמרה. ניצח ${best.name} עם ${kgText(best.kg)}. בשבוע הבא!`, { icon: 'trophy', ms: 6000 });
     check();

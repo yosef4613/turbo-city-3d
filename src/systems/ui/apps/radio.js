@@ -180,13 +180,14 @@ export default function radioApp(K) {
 
     out.push(sec('לוח השידורים · קול טורבו'));
     // החדשות
-    out.push(h('div', { class: 'rd-row news' },
+    out.push(h('button', { class: 'rd-row news tc-interactive', data: { nav: '1', id: 'rd_news' }, on: { click: () => K.openApp('news') } },
       h('div', { class: 'rd-tm' }, iconEl('mic', 18, tok['tc-gold'])),
       h('div', { class: 'rd-tx' },
         h('b', { text: 'חדשות טורבו' }),
+        ...(U.news && U.news.rows().length ? [h('small', { class: 'rd-last', text: `${U.news.rows()[0].t} · ${U.news.rows()[0].h}` })] : []),
         h('small', { text: news ? news.title.replace(/^חדשות טורבו\s*—\s*/, '') : 'המהדורה הראשונה — אחרי פרק 1' }),
         h('small', { class: 'rd-note', text: news ? 'אחרי כל פרק · חוזרת כל ~20 דקות משחק' : 'אחרי כל פרק, בין השירים' })),
-      news ? h('span', { class: 'pill gold', text: 'מהדורה ' + news.afterChapter }) : h('span', { class: 'pill', text: 'בקרוב' })));
+      news ? h('span', { class: 'pill gold', text: 'לכל החדשות' }) : h('span', { class: 'pill', text: 'לכל החדשות' })));
     if (nextNews && news) out.push(h('div', { class: 'rd-hint', text: 'המהדורה הבאה — אחרי פרק ' + nextNews.afterChapter }));
     // האירוח — שלוש השעות
     for (const s of SLOTS) {

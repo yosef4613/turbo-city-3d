@@ -16,6 +16,7 @@ import { createMenus } from './menus.js';
 import { createHelp } from './help/index.js';
 import { createPlaces } from './places.js';
 import { starText, missionBanner, bustedText } from './police_msg.js';
+import { createNews } from './news.js';
 
 const TOKENS = ['tc-bg', 'tc-ink', 'tc-mut', 'tc-gold', 'tc-blue', 'tc-ok', 'tc-warn', 'tc-red', 'tc-font', 'tc-font-num', 'ui-police-blue', 'ui-map-gps', 'ui-turq',
   'ui-tone-gold', 'ui-tone-blue', 'ui-tone-red', 'ui-tone-green', 'ui-tone-teal', 'ui-tone-orange', 'ui-tone-pink', 'ui-tone-sand', 'ui-tone-steel'];
@@ -378,6 +379,8 @@ export default function create() {
     st.calmTo = 0; hud.pumpToasts(); hud.pumpRank(); return false;
   }
   function notifTick() {
+    // מבזק: רק דבר גדול, ורק כשפנוי — לא במשימה, בשיחה, בזמן דיבור, בתפריט או בסרט
+    if (U.news.waiting) { const r = U.news.due(() => st.lastMode === 'play' && !st.cine && !st.call && !isOpen() && !menus.choiceOpen && !calm() && !safe('missions', 'active') && !safe('audio', 'speaking') && !(subEl && subEl.classList.contains('on'))); if (r) hud.showNotif({ color: '#d8402f', icon: 'mic' }, r.h, r.s, 'חדשות טורבו'); }
     if (calm() || !st.notifHold.length || busy()) return;
     const list = st.notifHold;
     st.notifHold = [];
@@ -385,6 +388,9 @@ export default function create() {
     if (list.length === 1) hud.showNotif(last.c || { color: U.tok['tc-blue'], icon: 'msg' }, last.name || 'הודעה', last.text, last.label);
     else hud.showNotif(last.c || { color: U.tok['tc-blue'], icon: 'msg' }, list.length + ' הודעות חדשות', last.name + ': ' + last.text, 'בטלפון (P)');
   }
+  // לוח של מקום שפתוח על המסך (מסמך, כספת, מוצג במוזיאון, משקפת): יוצאים ממנו ב-E, וגם Esc יוצא — כמו מכל תפריט
+  const OVERLAY = '[data-civic-sheet],.mzp.on,[data-summit-scope]';
+  const overlayOpen = () => { for (const e of document.querySelectorAll(OVERLAY)) if (e.style.opacity !== '0') return true; return false; };
   const isOpen = () => (menus && menus.isOpen ? 'menu' : fullmap && fullmap.isOpen ? 'map' : phone && phone.isOpen ? 'phone' : null);
 
   // ===== מקלדת (הממשק בלבד; חיצים/Enter/Esc בתוך חלון פתוח לא מגיעים למשחק) =====
@@ -403,7 +409,7 @@ export default function create() {
     else if (menus.choiceOpen && !menus.isOpen && !fullmap.isOpen && (!phone.isOpen || (!menus.shop && !SWALLOW.has(code))) && menus.choiceKey(code, e)) used = true;
     else if (menus.isOpen) {
       // חלון המשבצות של מסך הפתיחה (src/ui/opening — "משחק חדש" / "טען משחק"): Esc / Backspace סוגרים אותו
-      if ((code === 'Escape' || code === 'Backspace') && menus.kind === 'title' && !menus.sub && titlePanel()) { closeTitlePanel(); used = true; }
+      if ((code === 'Escape' || code === 'Backspace' || code === 'KeyE') && menus.kind === 'title' && !menus.sub && titlePanel()) { closeTitlePanel(); used = true; }
       else if (code === 'Escape') {
         // Esc: בתוך תת־מסך — חזרה; במסך הפתיחה — כלום; בהפסקה — ממשיך ל-core (חזרה למשחק)
         if (menus.sub) { menus.back(); used = true; } else if (menus.kind === 'title') used = true;
@@ -414,18 +420,31 @@ export default function create() {
       // בקשת הבעלים (03.12): "צריך שיהיה אפשר לנסוע גם כשהטלפון פתוח — גם בשיחה עם דובר המשימה". WASD / רווח / Shift תמיד מגיעים למשחק;
       // החיצים — למשחק כשיש שיחה (בשיחה הם לא עושים כלום בטלפון), וברכב: כשהוא נוסע או כשמחזיקים את החץ (לחיצה קצרה ברכב עומד — ניווט בטלפון)
       if (code === 'Escape') { phone.close(); used = true; }
-      else if (code === 'KeyF' && !e.repeat && places && places.keyClose()) used = true; // F שוב — סוגר את תפריט המקום
+      else if (phoneKeys(code, e)) used = true;
       else if (code.startsWith('Arrow') && arrowsDrive(e)) { if (safe('player', 'vehicle')) phoneDriveHint(); } // נוהגים — לא בולעים
       else if (SWALLOW.has(code)) { phone.key(code); used = true; }
       else if (DRIVE_KEYS.has(code) && !e.repeat && safe('player', 'vehicle')) phoneDriveHint();
-    } else if (code === 'ArrowUp' && !e.repeat) st.upTap = performance.now();
+    } else if (code === 'Escape' && st.lastMode === 'play' && overlayOpen()) { if (!e.repeat) { ctx.input.setVirtual('use', true); st.escUse = 2; } used = true; }
+    else if (code === 'ArrowUp' && !e.repeat) st.upTap = performance.now();
     if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }
+  // אותם מקשים כמו בכל תפריט: F — לבחור, E — לצאת. ברכב E ו-F שייכים לנהיגה, חוץ ממסך של מקום (המוסך, עסק) וממסך רחב.
+  // בזמן שיחה או כתובית F עובר למשפט הבא. במסך הרחב, ברגל, גם WASD בוחרים (העולם מוסתר)
+  const PHONE_WASD = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' };
+  function phoneKeys(code, e) {
+    if (phone.inCall) return false;
+    const p = pose(), still = !p || Math.abs(p.kmh || 0) < 3, foot = !safe('player', 'vehicle'), mine = foot || (still && (phone.wide || !!(places && places.openId())));
+    if (!mine) return false;
+    if (code === 'KeyE') { if (!e.repeat && !phone.cancel()) phone.close(); return true; }
+    if (code === 'KeyF') { if (subEl && subEl.classList.contains('on') && !phone.wide) return false; if (!e.repeat && phone.age > 300) phone.key('Enter'); return true; }
+    if (foot && phone.wide && PHONE_WASD[code]) { if (!e.repeat) phone.key(PHONE_WASD[code]); return true; }
+    return false;
   }
   function arrowsDrive(e) {
     if (phone.inCall) return true;
     if (!safe('player', 'vehicle')) return false;
     const p = pose();
-    return e.repeat || (!!p && Math.abs(p.kmh || 0) > 2);
+    return (e.repeat && !phone.wide) || (!!p && Math.abs(p.kmh || 0) > 2);
   }
   // רמז פעם בדקה, ורק ברכב: שאפשר להמשיך לנסוע ואיך סוגרים
   function phoneDriveHint() {
@@ -448,6 +467,7 @@ export default function create() {
     // הרצפה 0.72 (היה 0.62): חלון דפדפן במסך 1366×768, או 1920×1080 בהגדלה 150% (1280×585), נתן כתב של 7–8 פיקסלים שלא קוראים
     const k = clamp(Math.min(innerWidth / 1920, innerHeight / 1080), 0.72, 1.4);
     if (Math.abs(k - st.k) > 0.005) { st.k = k; root.style.setProperty('--ui-k', String(Math.round(k * 1000) / 1000)); }
+    root.style.setProperty('--ph-k', String(Math.round(Math.min(k * 1.36, innerHeight / 710, 1.7) * 1000) / 1000)); // הטלפון ממלא כמעט את גובה המסך
     if (subEl) subSpace();
   }
 
@@ -706,6 +726,7 @@ export default function create() {
     },
     closePhone() { return phone ? phone.close() : false; },
     openMap() { return fullmap ? openMap(false) : false; },
+    news: () => U && U.news, // "חדשות טורבו" (news.js): rows(), best(), save(), load()
     closeMap() { return fullmap ? closeMap() : false; },
     /** המקומות שברשימה "לאן נוסעים?" (לבדיקות ולמערכות אחרות) — כמו שנבנו בפתיחת המפה האחרונה */
     places() { return fullmap ? fullmap.places().map((r) => ({ id: r.id, group: r.group, src: r.src, ref: r.ref, name: r.name, cat: r.cat.slice(), mine: r.mine, shut: r.shut, x: r.x, z: r.z })) : []; },
@@ -820,9 +841,10 @@ export default function create() {
       fullmap = createFullMap(U);
       phone = createPhone(U);
       menus = createMenus(U);
+      U.news = createNews({ api: safe, on: (t, fn) => { ctx.on(t, fn); listeners.push([t, fn]); }, clock: () => ({ day: ctx.clock.day, label: ctx.clock.label() }), names: () => ctx.data.json('story/side.json'), changed: () => { if (phone) { phone.hook('onEvent', 'ui:news', {}); if (phone.app === 'home') phone.refresh(); } } });
       help = createHelp(U, () => ({
         mode: st.lastMode, menuKind: menus.isOpen ? menus.kind : null, menuSub: menus.isOpen && menus.sub, open: isOpen(), choice: menus.choiceOpen,
-        placeOpen: places ? places.openId() : null, nChoices: menus.choiceCount, shop: !!menus.shop,
+        placeOpen: places ? places.openId() : null, nChoices: menus.choiceCount, shop: !!menus.shop, overlay: overlayOpen(), wide: !!(phone && phone.wide),
         call: st.call ? (st.call.hands ? 'hands' : 'phone') : null, subOn: !!(subEl && subEl.classList.contains('on')),
         storyNext: st.storyNext, storyHead: st.storyHead, hud: st.hudMode,
       }));
@@ -881,6 +903,7 @@ export default function create() {
       if (!hud) return;
       const inp = ctx.input;
       const mode = st.lastMode;
+      if (st.escUse && !--st.escUse) inp.setVirtual('use', false); // Esc שיצא מלוח של מקום
       if (inp.pressed('phone') && !menus.isOpen && !fullmap.isOpen && mode !== 'cutscene') { if (!phone.isOpen) phone.open(); else if (!(places && places.keyPhone())) phone.close(); }
       if (inp.pressed('map') && !menus.isOpen && mode !== 'cutscene' && mode !== 'menu') { if (fullmap.isOpen) closeMap(); else openMap(false); }
       // F — תפריט המקום שלידו (אחרי missions: פעולה במשימה כבר קיבלה את F אם הייתה לה)
@@ -953,8 +976,9 @@ export default function create() {
       st.perf.max = Math.max(st.perf.max * 0.995, tf);
     },
 
-    save: () => ({ messages: st.messages.slice(-80) }),
+    save: () => ({ messages: st.messages.slice(-80), news: U.news ? U.news.save() : null }),
     load(slice) {
+      if (U && U.news) U.news.load(slice && slice.news);
       if (slice && Array.isArray(slice.messages)) st.messages = slice.messages.filter((m) => m && typeof m.text === 'string').slice(-240);
       // מה שהיה על המסך לפני הטעינה: שיחה פתוחה, מסך שחור, ההנחיה של הדלת
       st.pendingChoice = null;
