@@ -1,0 +1,939 @@
+From 00913a3d06754ee4e991d79ea849cee9d790ff67 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 18:10:21 +0000
+Subject: [PATCH 1/5] =?UTF-8?q?m11=E2=80=93m18=20=D7=9E=D7=A0=D7=A7=D7=95?=
+ =?UTF-8?q?=D7=93=D7=AA=20=D7=9E=D7=91=D7=98=20=D7=A9=D7=9C=20=D7=A9=D7=97?=
+ =?UTF-8?q?=D7=A7=D7=9F=20=D7=A9=D7=A0=D7=95=D7=94=D7=92:=20=D7=93=D7=9C?=
+ =?UTF-8?q?=D7=AA=20=D7=97=D7=A1=D7=95=D7=9E=D7=94=20=D7=91=D7=A8=D7=9B?=
+ =?UTF-8?q?=D7=91,=20=D7=94=D7=95=D7=A8=D7=90=D7=95=D7=AA=20=D7=9E=D7=95?=
+ =?UTF-8?q?=D7=A1=D7=AA=D7=A8=D7=95=D7=AA=20=D7=91-m15,=20=D7=A8=D7=9B?=
+ =?UTF-8?q?=D7=91=20=D7=9E=D7=95=D7=A9=D7=91=D7=AA=20=D7=91-m14,=20=D7=A9?=
+ =?UTF-8?q?=D7=A2=D7=95=D7=9F=20=D7=A9=D7=97=D7=95=D7=96=D7=A8=20=D7=90?=
+ =?UTF-8?q?=D7=97=D7=95=D7=A8=D7=94=20=D7=91-g3?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zoG54x81QRuoaWW5bx
+---
+ src/core/walkdoor.js                          | 43 ++++++++++++++++
+ src/systems/missions/actions/ch34_kit.js      |  8 +++
+ src/systems/missions/actions/ch3_archive.js   |  7 +--
+ src/systems/missions/actions/ch3_blueprint.js |  6 ++-
+ src/systems/missions/actions/ch3_chase.js     |  2 +-
+ src/systems/missions/actions/ch3_clues.js     |  6 ++-
+ src/systems/missions/actions/ch4_police.js    |  6 +--
+ src/systems/missions/actions/ch4_tail.js      |  2 +
+ src/systems/missions/actions/ch7_garage.js    | 11 ++--
+ src/systems/missions/steps.js                 |  2 +
+ tests/missions/break.mjs                      | 51 +++++++++++++++++++
+ 11 files changed, 131 insertions(+), 13 deletions(-)
+
+diff --git a/src/core/walkdoor.js b/src/core/walkdoor.js
+index 57b3769..f2dfe40 100644
+--- a/src/core/walkdoor.js
++++ b/src/core/walkdoor.js
+@@ -44,12 +44,54 @@ export function doorGap(x, z) {
+   return best;
+ }
+ 
++// רכב שהשחקן השאיר בתוך הפתח (המשימה מובילה עד הדלת, והוא עוצר ויורד): בלי זה אי אפשר להיכנס, ולפעמים גם לא לחזור לרכב.
++// הרכב מתגלגל בציר שלו, קדימה או אחורה, עד שהמעבר פנוי. clearShift — כמה מ' להזיז (0 — לא חוסם, null — אין לאן)
++export const CLEAR = { NEAR: 6, WIDE: 0.75, DEEP: 2.4, MAX: 9, SEC: 0.7 };
++const boxOf = (v, k, sp) => { const s = Math.sin(v.heading), c = Math.cos(v.heading); return { x: v.x + s * k, z: v.z - c * k, fx: s, fz: -c, hl: sp.len / 2 + 0.15, hw: sp.w / 2 + 0.15 }; };
++const inBox = (b, x, z, r = 0) => { const dx = x - b.x, dz = z - b.z; return Math.abs(dx * b.fx + dz * b.fz) < b.hl + r && Math.abs(-dx * b.fz + dz * b.fx) < b.hw + r; };
++export function blocksDoor(d, b) { // d: {x, z, nx, nz} — דוגמים את המעבר שמול הסף
++  for (let f = 0; f <= CLEAR.DEEP; f += 0.4) for (const s of [-CLEAR.WIDE, 0, CLEAR.WIDE]) if (inBox(b, d.x + d.nx * f - d.nz * s, d.z + d.nz * f + d.nx * s)) return true;
++  return false;
++}
++export function clearShift(d, v, sp, free) {
++  if (!blocksDoor(d, boxOf(v, 0, sp))) return 0;
++  for (let k = 0.5; k <= CLEAR.MAX; k += 0.5) for (const s of [-k, k]) { const b = boxOf(v, s, sp); if (!blocksDoor(d, b) && free(b, s)) return s; }
++  return null;
++}
++function clearer(ctx, spot) {
++  let t = 0, foot = 0, roll = null;
++  return (dt, p, gap) => {
++    if (roll) { // מתגלגל
++      const V = ctx.api('vehicles'), v = V.get(roll.id); if (!v || v.driver !== 'none') { roll = null; return; }
++      roll.t = Math.min(1, roll.t + dt / CLEAR.SEC); const k = roll.k * roll.t * roll.t * (3 - 2 * roll.t);
++      V.teleport(roll.id, { x: roll.x + Math.sin(roll.h) * k, z: roll.z - Math.cos(roll.h) * k, heading: roll.h }); if (roll.t >= 1) roll = null; return;
++    }
++    if (gap > CLEAR.NEAR) { foot = 0; return; }
++    foot += dt; if ((t += dt) < 0.4 || foot < 0.9) return; t = 0;
++    const V = ctx.api('vehicles'), all = (V.list() || []).filter((v) => Math.hypot(v.x - spot.x, v.z - spot.z) < 22);
++    for (const v of all) {
++      if (v.driver !== 'none' || Math.abs(v.speed || 0) > 0.6) continue;
++      const sp = V.spec(v.type); if (!sp || sp.kind === 'boat' || !(sp.len > 0)) continue;
++      const cols = (ctx.api('city').collidersNear(v.x, v.z, 16) || []).filter((c) => !(c.h < 0.4));
++      const free = (b) => {
++        if (inBox(b, p.x, p.z, 0.35)) return false;
++        for (const q of all) if (q.id !== v.id && Math.hypot(q.x - b.x, q.z - b.z) < b.hl + ((V.spec(q.type) || {}).len || 4.5) / 2 && inBox(b, q.x, q.z, 1.1)) return false;
++        for (let i = -b.hl; i <= b.hl + 0.01; i += b.hl / 3) for (const j of [-b.hw, 0, b.hw]) { const x = b.x + b.fx * i - b.fz * j, z = b.z + b.fz * i + b.fx * j; if (ctx.api('world').isWater(x, z)) return false; for (const c of cols) if (x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ && Math.abs(c.maxX - c.minX) > 0.9 && Math.abs(c.maxZ - c.minZ) > 0.9) return false; }
++        return true;
++      };
++      const k = clearShift(spot, v, sp, free);
++      if (k) { roll = { id: v.id, x: v.x, z: v.z, h: v.heading, k, t: 0 }; return; }
++    }
++  };
++}
++
+ export function walkDoor(ctx, o) {
+   const L = Math.hypot(o.out[0], o.out[1]) || 1, nx = o.out[0] / L, nz = o.out[1] / L;
+   const from = o.side === 'exit' ? -1 : 1; // באיזה צד של הסף עומד מי שעומד לחצות: בחוץ (+) או בפנים (−)
+   const halfW = o.halfW || 1, depth = o.depth || DOOR.DEPTH;
+   const spot = o.side === 'exit' ? null : { x: o.at[0], z: o.at[1], nx, nz, w: halfW, y: o.y };
+   if (spot) OUTSIDE.add(spot);
++  const clear = spot ? clearer(ctx, spot) : null;
+   let px = NaN, pz = NaN, pd = 0;   // המיקום בצעד הקודם, והמרחק מהסף בצד של מי שעומד לחצות (חיובי = עוד לא חצה)
+   let since = 0, pushT = 0;         // כמה זמן עבר מאז שהדלת הפסיקה להיות דרוכה · כמה זמן דוחפים אותה
+   // לוחצים עכשיו על מקש הליכה, בלחיצה שהתחילה אחרי המעבר
+@@ -74,6 +116,7 @@ export function walkDoor(ctx, o) {
+     const gap = Math.hypot(d, Math.max(0, Math.abs(side) - halfW));       // המרחק מהפתח עצמו
+     if (gap > DOOR.PRELOAD_R * 2) loaded = false;
+     if (gap > DOOR.PRELOAD_R) { idle(dt); armed = true; return; }
++    if (clear) { try { clear(dt, p, gap); } catch { /* הדלת עובדת גם בלי זה */ } }
+     if (!loaded) { loaded = true; if (o.preload) { try { o.preload(); } catch (e) { ctx.warn && ctx.warn('דלת ' + o.id + ': ' + (e && e.message)); } } }
+     // הופיע כאן בבת אחת (קפיצה, טעינה, או מעבר בדלת): אין חצייה. מיד אחרי מעבר — הדלת דרוכה רק אחרי 1.5 מ'
+     if (!Number.isFinite(px) || Math.hypot(p.x - px, p.z - pz) > DOOR.JUMP) { armed = gap >= DOOR.REARM_R || (nowMs() - lastGo > 2000 && d > 0.3); pd = d; since = 0; }
+diff --git a/src/systems/missions/actions/ch34_kit.js b/src/systems/missions/actions/ch34_kit.js
+index 3522d40..c90c033 100644
+--- a/src/systems/missions/actions/ch34_kit.js
++++ b/src/systems/missions/actions/ch34_kit.js
+@@ -90,6 +90,8 @@ export function createCam(E, o = {}) {
+     track(f, sec = 0) { fn = f; a = b = null; t = 0; T = sec; const s = cur(); if (s) put(s); },
+     tick(dt) { if (!on) return; t += dt; if ((beat += dt) > 5) { beat = 0; mark(E); } if (fn || b) { const s = cur(); if (s) put(s); } },
+     on: () => on,
++    // רגע שבו השחקן בוחר או לוחץ: ההוראה, המקשים וההודעות חוזרים למסך, והמצלמה נשארת (hud(false) — חזרה לסצנה)
++    hud(v) { v = !!v; if (!!o.hud === v) return; o.hud = v; if (on) { cine(!v); if (v) hideBrief(E); } },
+     end() { if (!on) return; on = false; if (!o.hud) cine(false); mark(E, held); a = b = fn = null; try { player(E).cameraCut(null); } catch { /* */ } },
+   };
+ }
+@@ -99,6 +101,9 @@ export function sideShot(f, from, o = {}) {
+   return { x: f.x + (dx / L) * d * 0.6 - (dz / L) * d * s, y: f.y + (o.up ?? 0.6), z: f.z + (dz / L) * d * 0.6 + (dx / L) * d * s, lx: f.x, ly: f.y, lz: f.z, fov: o.fov || 44 };
+ }
+ 
++// הוראת "היכנס ל…" כשעוד יושבים ברכב ליד הדלת: ברכב לא נכנסים, אז קודם אומרים לצאת
++export const walkIn = (E, text) => (E.pos().vid ? 'צא מהרכב (E) · ' : '') + text;
++
+ // ---------- רצף רגעים ----------
+ // beats: [{ start(), cam(cam), lines:[…], kind, min: שניות לפחות, tick(dt, t), until: () => bool, max, end() }]
+ // רגע נגמר כשהשורות שלו נגמרו, עבר min, ו-until (אם יש) מתקיים (או max). F מדלג על שורה (המנוע).
+@@ -181,6 +186,9 @@ export function showMeter(name, info) {
+     METERS.set(name, el);
+   }
+   const k = Math.round(clamp(info.k) * 100), key = info.label + '|' + k + '|' + (info.hint || '') + '|' + (info.color || '');
++  // רמז בן שתי שורות מתחת למטרה — הפס יורד מתחתיו ולא מכסה אותו (נבדק פעם בחצי שנייה)
++  const now = performance.now();
++  if (!(now - el.at < 500)) { el.at = now; const o = document.querySelector('.tcui .objective'), r = o && o.getBoundingClientRect(), top = Math.round(Math.max(96, r && r.height ? r.bottom + 8 : 0)); if (top !== el.top) { el.top = top; el.root.style.top = top + 'px'; } }
+   if (key === el.key) return; // בלי נגיעה ב-DOM כשלא השתנה כלום
+   el.key = key;
+   el.b.textContent = info.label;
+diff --git a/src/systems/missions/actions/ch3_archive.js b/src/systems/missions/actions/ch3_archive.js
+index 14cab57..4764a05 100644
+--- a/src/systems/missions/actions/ch3_archive.js
++++ b/src/systems/missions/actions/ch3_archive.js
+@@ -6,7 +6,7 @@
+ //     לשלושה מקומות במפת העיר, ובסוף ספר המבקרים.
+ // כאן גם עזרי הציור (boxSet / quadSet / paintCanvas / drawCity) — ch3_blueprint.js משתמש בהם.
+ import * as THREE from 'three';
+-import { stage, npcPath, createCam, createSeq, linesOf, lockPlayer, keyDown, sfx, cine, D, smooth, headingOf, REAL } from './ch34_kit.js';
++import { stage, npcPath, createCam, createSeq, linesOf, lockPlayer, keyDown, sfx, cine, D, smooth, headingOf, walkIn, REAL } from './ch34_kit.js';
+ import { LOOKS, addFx, removeFx } from '../jobs/fx.js';
+ import { readTime } from '../comms.js';
+ import { drawEagleStamp } from './props.js';
+@@ -723,6 +723,7 @@ function matchPick(M, s, st, E) {
+     m.msg = p.wrong || 'קרוב, אבל לא זה. תקרא שוב את המשפט.'; m.msgT = 3.4; matchPaint(st, E);
+     if (m.h) m.h.miss++;
+     m.shake = 0.5; sfx(E, 'click', 0.9);
++    matchPaint(st, E);
+     return true;
+   }
+   m.k++; m.msg = null; m.msgT = 0; sfx(E, 'click', 0.6);
+@@ -885,7 +886,7 @@ function roomEvent(M, s, st, E, id) {
+ const searchObj = (g, hinted) => (g.told || (g.maps_card && hinted) ? 'קח את היומן: חדר המדפים, מדף "מתכונים" (שורה 2)'
+   : g.maps_card ? 'היומן נכרך עם ספר של טבח — חפש במדף שמתאים לטבח'
+     : g.ships_empty ? 'היומן הועבר — בדוק בחדר המפות, בשולחן האור' : 'חפש את יומן "הנשר" במדף "ספינות" (שורה 4)');
+-const roomObj = (st) => (!st.got.enter ? 'היכנס לארכיון' : !st.got.logbook_found && !st.got.logbook_read ? searchObj(st.got, st.hinted) : !st.got.logbook_read ? 'קרא את היומן בשולחן עם המנורה' : !st.got.visitors_book ? 'בדוק מי חתם בספר המבקרים' : 'יומן "הנשר"');
++const roomObj = (st) => (!st.got.enter ? 'היכנס לארכיון' : !st.got.logbook_found && !st.got.logbook_read ? searchObj(st.got, st.hinted) : !st.got.logbook_read ? 'קרא את היומן בשולחן עם המנורה' : !st.matched ? 'הקשב למה שכתוב ביומן' : !st.got.visitors_book ? 'בדוק מי חתם בספר המבקרים' : 'יומן "הנשר"');
+ 
+ // יעד ההליכה בחוץ
+ function outTarget(st, E) {
+@@ -1074,7 +1075,7 @@ export const HANDLERS = {
+     },
+     objective(M, s, st, E) {
+       if (st.phase === 'mini_match') return st.m.k < 3 ? 'איזה מקום מתאים למשפט? A/D — בחירה · F — זה המקום' : 'שלושה מקומות!';
+-      if (st.inside) return st.got.enter && !st.finished && strayed(E) ? 'חזור לארכיון' : roomObj(st);
++      if (st.inside) return st.got.enter && !st.finished && strayed(E) ? walkIn(E, 'חזור לארכיון') : !st.got.enter ? walkIn(E, roomObj(st)) : roomObj(st);
+       if (st.phase === 'mini_search') {
+         const c = st.introT == null ? nearCab(st, E) : null;
+         if (c) return `F — פתח את המגירה: ${c.label}`;
+diff --git a/src/systems/missions/actions/ch3_blueprint.js b/src/systems/missions/actions/ch3_blueprint.js
+index 4d2d478..4ccd514 100644
+--- a/src/systems/missions/actions/ch3_blueprint.js
++++ b/src/systems/missions/actions/ch3_blueprint.js
+@@ -326,6 +326,7 @@ function putItem(M, s, st, E) {
+   st.put = { i: st.n, t: 0, from: { x: STAND.x + 0.15, y: SET.gy + 1.08, z: STAND.z - 0.5 } };
+   act(M, s, E, 'place', ITEMS[st.n].id);
+   st.cam = st.cam || createCam(E);
++  st.cam.hud(true); // F על כל רמז: ההוראה חייבת להיות על המסך
+   st.cam.go(st.n ? null : tableShot(), tableShot(), 0.6);
+   const N = REAL.npcOf(E);
+   if (N) N.lookAt(SHAB, TB.x + ITEMS[st.n].x, SET.top, TB.z + ITEMS[st.n].z);
+@@ -341,6 +342,7 @@ function decodeSeq(M, s, st, E) {
+   const N = () => REAL.npcOf(E);
+   lock(st, E);
+   st.cam = st.cam || createCam(E);
++  st.cam.hud(false);
+   st.seq = createSeq(E, M, [
+     {
+       name: 'clues', min: 3, lines: linesOf(s, 'm15.02'),
+@@ -390,6 +392,7 @@ function mapStart(M, s, st, E, k = 0) {
+   unroll(1);
+   paint((g, W, H) => drawPort(g, W, H, st.m));
+   st.cam = st.cam || createCam(E);
++  st.cam.hud(true); // A/D ו-F: ההוראה והתשובה "לא" על המסך, לא מוסתרות מאחורי הפסים השחורים
+   st.cam.go(null, overShot(0.82), 1.0);
+   M.dirty = true;
+ }
+@@ -435,6 +438,7 @@ function lineSeq(M, s, st, E) {
+   unroll(1);
+   SET.paper.mesh.position.x = 0;
+   st.cam = st.cam || createCam(E);
++  st.cam.hud(false);
+   st.seq = createSeq(E, M, [{
+     name: 'line', min: 7.5, lines: linesOf(s, 'm15.06'),
+     start: () => { talkers(E, SHAB); draw(0); },
+@@ -491,7 +495,7 @@ export const HANDLERS = {
+         prompt(!st.put && st.locked); // "F — הנח: …" חייב להיראות גם כשהמצלמה על השולחן
+         if (!st.put) {
+           // בין רמז לרמז יוסף ליד השולחן והמצלמה מולו. 12 שניות בלי F — מניח לבד
+-          if (st.n > 0 && !st.locked && near(E)) { lock(st, E); st.cam = st.cam || createCam(E); st.cam.go(tableShot(), tableShot(), 0.1); }
++          if (st.n > 0 && !st.locked && near(E)) { lock(st, E); st.cam = st.cam || createCam(E); st.cam.hud(true); st.cam.go(tableShot(), tableShot(), 0.1); }
+           if (st.n > 0 && st.locked) { st.cam.tick(dt); if ((st.wait = (st.wait || 0) + dt) > 12) putItem(M, s, st, E); }
+           return null;
+         }
+diff --git a/src/systems/missions/actions/ch3_chase.js b/src/systems/missions/actions/ch3_chase.js
+index 6358e73..8adebeb 100644
+--- a/src/systems/missions/actions/ch3_chase.js
++++ b/src/systems/missions/actions/ch3_chase.js
+@@ -783,7 +783,7 @@ const car_clue = {
+     return true;
+   },
+   target(M, s, st) { return st.phase === 'walk' && st.door && !st.near ? { x: st.door.x, z: st.door.z, radius: 1.6, label: 'הרכב האפור' } : null; },
+-  objective(M, s, st) { return st.phase !== 'walk' ? 'כרטיס ופתק' : st.near ? 'F — בדוק את המושב' : 'צא מהרכב וגש לדלת הפתוחה'; },
++  objective(M, s, st) { return st.phase !== 'walk' ? 'כרטיס ופתק' : st.near ? 'F — בדוק את המושב' : 'גש אל הדלת הפתוחה של הרכב האפור'; },
+   exit(M, s, st, E) {
+     if (st.seq) st.seq.stop();
+     if (st.phase === 'look') lockPlayer(E, false);
+diff --git a/src/systems/missions/actions/ch3_clues.js b/src/systems/missions/actions/ch3_clues.js
+index cfe2a75..cf38b92 100644
+--- a/src/systems/missions/actions/ch3_clues.js
++++ b/src/systems/missions/actions/ch3_clues.js
+@@ -449,7 +449,7 @@ const posts = {
+       } else if (st.path && !st.pointed && st.phase !== 'end') { st.pointed = st.t; N.wave('nahum', false); N.lookAt('nahum', 907, PIER.deck + 0.8, PIER.postZ); N.point('nahum', true); }
+       if (st.pointed && st.t - st.pointed > 4 && !st.unpoint) { st.unpoint = true; N.point('nahum', false); N.lookAt('nahum', p.x, PIER.deck + 1.5, p.z); }
+     }
+-    if (st.phase === 'walk') { if (p.x < 931 && Math.abs(p.z - 1185) < 4) { st.phase = 'mini_posts'; M.dirty = true; } return null; }
++    if (st.phase === 'walk') { if (p.x < 931 && Math.abs(p.z - 1185) < 4 && p.y > PIER.deck - 0.9) { st.phase = 'mini_posts'; M.dirty = true; } return null; }
+     if (st.phase === 'mini_posts') {
+       const near = posts.near(st, E) * 100 + posts.near(st, E, true);
+       if (near !== st.nearI) { st.nearI = near; M.dirty = true; }
+@@ -481,6 +481,7 @@ const posts = {
+     if (st.phase === 'end') return st.seq.tick(dt) ? 'done' : null;
+     return null;
+   },
++  wet(st, E) { const p = E.pos(); return (st.phase === 'walk' || st.phase === 'mini_posts') && p.x < 938 && Math.abs(p.z - 1185) < 10 && p.y < PIER.deck - 0.9; },
+   showIron(st, E, on) { const c = REAL.rt(E); if (on) REAL.setMark(c, postX(PIER.ironIndex), PIER.postZ, 1.2, true, PIER.deck); else REAL.setMark(c, null); },
+   // עמוד שכבר נבדק לא מבקש "F" שוב (all — כולל כאלה)
+   near(st, E, all) { const p = E.pos(); let b = -1, bd = 1.7; PIER.posts.forEach((x, i) => { const d = Math.hypot(p.x - x, p.z - PIER.postZ); if (d < bd && (all || !st.tried[i])) { bd = d; b = i; } }); return b; },
+@@ -531,6 +532,8 @@ const posts = {
+   // הסמן מתקדם לנקודה הבאה כבר כשנכנסים לעיגול שלו — לא עומדים על סמן שלא זז
+   target(M, s, st, E) {
+     const p = E.pos();
++    // במים, מתחת לשפת המזח: המזח הוא היעד, וההוראה אומרת לעלות אליו
++    if (posts.wet(st, E)) return { x: 927, z: 1185, radius: 2, label: 'לעלות למזח' };
+     // אחרי הרמז (שני עמודים או 40 שניות) — סמן גם במפה, על עמוד הברזל
+     if (st.phase === 'mini_posts' && st.lvl && p.x <= 940 && Math.abs(p.z - 1185) <= 8) return posts.near(st, E) === PIER.ironIndex ? null : { x: postX(PIER.ironIndex), z: PIER.postZ + 1, radius: 1, label: 'עמוד הברזל' };
+     if (!(st.phase === 'walk' || (st.phase === 'mini_posts' && (p.x > 940 || Math.abs(p.z - 1185) > 8)))) return null;
+@@ -540,6 +543,7 @@ const posts = {
+     return { x: way[i][0], z: way[i][1], radius: 3.5, label: 'המזח הישן' };
+   },
+   objective(M, s, st, E) {
++    if (posts.wet(st, E)) return 'אתה במים — לך ישר אל המזח, ויוסף יעלה עליו';
+     if (st.phase === 'walk') return 'לך אחרי נחום אל המזח הישן';
+     if (st.phase === 'mini_posts') return posts.near(st, E) >= 0 ? F() + 'בדוק את העמוד' : posts.near(st, E, true) >= 0 ? 'זה עץ — נסה עמוד אחר' : s.objective;
+     return st.phase === 'mini_scrub' ? F() + 'החזק ושפשף את החלודה' : 'שבע, שלוש, אחת־עשרה';
+diff --git a/src/systems/missions/actions/ch4_police.js b/src/systems/missions/actions/ch4_police.js
+index 7bbf9e2..04178ed 100644
+--- a/src/systems/missions/actions/ch4_police.js
++++ b/src/systems/missions/actions/ch4_police.js
+@@ -6,7 +6,7 @@
+ import * as THREE from 'three';
+ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+ import { headingOf, pointAlong, runLengths } from '../roadnet.js';
+-import { D, clamp, smooth, keyDown, fwdX, fwdZ, rightX, rightZ, createSeq, createCam, cine, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, REAL } from './ch34_kit.js';
++import { D, clamp, smooth, keyDown, fwdX, fwdZ, rightX, rightZ, createSeq, createCam, cine, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, walkIn, REAL } from './ch34_kit.js';
+ import { cityBlocks } from './ch4_container.js';
+ import { bx, cy, part, merged, createRail, smoothPath, paperMesh, litMat, linger, straight } from './ch3_chase.js';
+ 
+@@ -370,7 +370,7 @@ const drive_in = {
+   objective(M, s, st, E) {
+     const RM = st.rooms && st.phase === 'place' && roomsOf(E);
+     if (!RM) return null;
+-    if (!insideHQ(RM)) return 'היכנס למטה עם התיק';
++    if (!insideHQ(RM)) return walkIn(E, 'היכנס למטה עם התיק');
+     const at = RM.pos();
+     return at && at.storey === 1 ? 'היכנס למשרד של אלון והנח את התיק' : 'עלה במעלית (F) לקומה 2, לאלון';
+   },
+@@ -725,7 +725,7 @@ const toPort = {
+     return inPort(RM) && RM.R() && RM.R().people.get('yaakov') ? 'done' : 'wait';
+   },
+   target(M, s, st, E) { const RM = st.port && portRooms(E); return RM ? portDoor(RM) : null; },
+-  objective(M, s, st, E) { const RM = st.port && portRooms(E); if (!RM) return null; const d = RM.door('port'); return D(E.pos(), d) < 60 ? 'היכנס למחסן 228, למשרד של יעקב' : 'סע לנמל — יעקב מחכה עם ההוכחות'; },
++  objective(M, s, st, E) { const RM = st.port && portRooms(E); if (!RM) return null; const d = RM.door('port'); return D(E.pos(), d) < 60 ? walkIn(E, 'היכנס למחסן 228, למשרד של יעקב') : 'סע לנמל — יעקב מחכה עם ההוכחות'; },
+ };
+ const ledgerTex = () => canvasTex(512, 360, (g, w, h) => {
+   g.fillStyle = '#f3ecd6'; g.fillRect(0, 0, w, h); g.fillStyle = '#6b4a30'; g.fillRect(w / 2 - 3, 0, 6, h);
+diff --git a/src/systems/missions/actions/ch4_tail.js b/src/systems/missions/actions/ch4_tail.js
+index a737b0f..845b17b 100644
+--- a/src/systems/missions/actions/ch4_tail.js
++++ b/src/systems/missions/actions/ch4_tail.js
+@@ -316,6 +316,8 @@ const tail = {
+     if (e.vid === st.vid || e.otherVid === st.vid) { if ((e.impulse || 4) > 2) st.bump = st.away ? 60 : 12; } else if ((e.impulse || 0) > 5 && e.other !== 'terrain' && D(E.pos(), v) < 60 && !(st.bT > M.t)) { st.bump = 16; st.bT = M.t + 1.5; }
+   },
+   target(M, s, st, E) { if (st.phase === 'park') return { ...PARK, radius: 14, label: 'חניה מאחורי המשאית' }; const v = E.vehicle(st.vid); if (v && st.phase !== 'wait' && st.seen && D(E.pos(), v) > RULES.far) return { ...st.seen, radius: 20, label: 'כאן נראתה לאחרונה' }; return v ? { x: v.x, z: v.z, radius: st.phase === 'wait' ? 25 : 10, label: name17() } : null; },
++  // המשאית כבר חנתה: "שמור 50–120 מטר" סותר את "עצור מאחוריה"
++  help: (M, s, st) => (st.phase === 'park' ? 'סע אל הסימון שמאחורי המשאית ועצור. עכשיו מותר להתקרב' : ''),
+   objective(M, s, st, E) {
+     const v = E.vehicle(st.vid), d = v ? Math.round(D(E.pos(), v)) : 0;
+     if (st.phase === 'wait') return 'סע אל המשאית הכחולה, ליד השער';
+diff --git a/src/systems/missions/actions/ch7_garage.js b/src/systems/missions/actions/ch7_garage.js
+index 5ebe7a5..058e70a 100644
+--- a/src/systems/missions/actions/ch7_garage.js
++++ b/src/systems/missions/actions/ch7_garage.js
+@@ -33,7 +33,9 @@ function spot(E, a) {
+ function floorY(E, f, u0, v0, u1, v1, up = 0.07) { let y = -1e9; for (const [u, v] of [[u0, v0], [u1, v0], [u1, v1], [u0, v1], [(u0 + u1) / 2, (v0 + v1) / 2]]) { const q = rel(f, u, v); y = Math.max(y, E.api('world').heightAt(q.x, q.z) || 0); } return y + up; }
+ const growthRoot = (E) => quiet(() => E.api('render').scene().getObjectByName('growth')) || null;
+ const flag = (E, k, v) => { const A = E.api('missions'); return v === undefined ? A.flag(k) : A.setFlag(k, v); };
+-const setTod = (E, h) => quiet(() => E.api('core').setTime(h));
++const setTod = (E, h, day) => quiet(() => E.api('core').setTime(h, day));
++// השעה שאליה הסרטון עובר כבר עברה היום — זה מחר (בלי זה: הסניף נבנה ביום שלישי בערב, ונגמר ביום שלישי בבוקר)
++const dayFor = (E, h) => quiet(() => { const t = E.api('core').time(); return h < t.tod - 0.01 ? t.day + 1 : t.day; });
+ const tod = (E) => { const t = quiet(() => E.api('core').time()); return t && Number.isFinite(t.tod) ? t.tod : 12; };
+ const nis = (n) => '₪' + new Intl.NumberFormat('he-IL').format(n);
+ const route = (E, a, b) => { const net = E.env().net, p = net.count ? net.route(a, b) : null; return p && p.length > 1 ? p : [[a.x, a.z], [b.x, b.z]]; };
+@@ -105,7 +107,8 @@ export const grow = {
+     if (st.had && S.price > 0 && !flag(E, 'growth_story_' + n)) { flag(E, 'growth_story_' + n, true); E.api('economy').add(S.price, 'mission:' + M.id + ':refund'); st.note = S.price; } else if (paidNow) st.note = S.price;
+     const y0 = floorY(E, f, ...o.box), cam = (st.cam = createCam(E)), h0 = s.hours ? s.hours[0] : tod(E), h1 = s.hours ? s.hours[1] : h0;
+     let T = 0; let film = null, root = null, fr = null;
+-    const sun = (k) => { if (s.hours) setTod(E, lerp(h0, h1, clamp(k))); };
++    st.day = s.hours ? dayFor(E, h0) : undefined;
++    const sun = (k) => { if (s.hours) setTod(E, lerp(h0, h1, clamp(k)), st.day); };
+     const say = () => { if (st.note) E.notify(`${s.refundBy || 'זאב'} מחזיר לך את מה ששילמת: ${nis(st.note)}`, { kind: 'ok', urgent: true, ms: 5000 }); if (s.done) E.notify(s.done, { kind: 'ok', urgent: true, ms: 4000 }); };
+     const setK = (k) => { root = growthRoot(E); if (!root || o.tower) return; root.scale.y = k; root.position.y = y0 * (1 - k); };
+     const move = (c, sec) => cam.go(shotOf(E, { ...f, y: y0 }, c[0]), shotOf(E, { ...f, y: y0 }, c[1]), sec);
+@@ -140,7 +143,7 @@ export const grow = {
+   objective: (M, s) => s.objective + ` · ${KEY()} — דלג`,
+   exit(M, s, st, E) {
+     // דילוג / סוף: השלב נפתח ונשאר פתוח. יציאה מהמשימה באמצע (הפסקה, טעינה) — מסתירים את אתר הבנייה
+-    if (st.skip || (st.seq && st.seq.done)) { st.open(); if (s.hours) setTod(E, s.hours[1]); if (st.skip && st.note) E.notify(`${s.refundBy || 'זאב'} מחזיר לך את מה ששילמת: ${nis(st.note)}`, { kind: 'ok', urgent: true, ms: 5000 }); } else if (!st.opened) quiet(() => E.api('growth').story(s.stage, null));
++    if (st.skip || (st.seq && st.seq.done)) { st.open(); if (s.hours) setTod(E, s.hours[1], st.day); if (st.skip && st.note) E.notify(`${s.refundBy || 'זאב'} מחזיר לך את מה ששילמת: ${nis(st.note)}`, { kind: 'ok', urgent: true, ms: 5000 }); } else if (!st.opened) quiet(() => E.api('growth').story(s.stage, null));
+     if (st.finish) st.finish(); if (st.W.mem.siteSign && st.opened) { disposeTree(st.W.mem.siteSign); st.W.mem.siteSign = null; } if (st.neon) st.neon.dispose(); if (st.heliOff) st.heliOff();
+     if (st.cam) st.cam.end(); cine(false); lock(E, false); if (!s.cutTo) dip(E, false, 450);
+   },
+@@ -441,7 +444,7 @@ const g_exit = {
+   wantsInteract: () => true,
+   enter(M, s, st, E) {
+     const W = (st.W = world(M, E)), f = (st.f = site(E, s.site)); st.cam = createCam(E); st.C = createConvoy(E); st.t = 0; lock(E, true); cine(true);
+-    if (SETS[s.set]) SETS[s.set](M, s, st, E); if (s.time) E.setTimeOfDay(s.time); else if (s.tod) setTod(E, s.tod);
++    if (SETS[s.set]) SETS[s.set](M, s, st, E); if (s.time) E.setTimeOfDay(s.time); else if (s.tod) setTod(E, s.tod, dayFor(E, s.tod));
+     const dest = spot(E, s.to); st.cars = s.cars.map((c) => { const vid = W.car(c.type, atSite(f, c.from[0], c.from[1], c.turn || 0)); if (!vid) return null; quiet(() => V(E).setLights(vid, true)); if (c.siren) quiet(() => V(E).setSiren(vid, true)); return { vid, way: wayOut(E, f, [c.from, ...(c.way || []), ...s.way], dest) }; }).filter(Boolean);
+     for (const c of st.cars) st.C.add(c.vid, 0);
+     for (const w of s.wave || []) { const q = rel(f, ...w.at), l = rel(f, ...s.way[0]); W.npc(w.char, { x: q.x, z: q.z, h: headingOf(l.x - q.x, l.z - q.z) }); }
+diff --git a/src/systems/missions/steps.js b/src/systems/missions/steps.js
+index d3952fc..719431e 100644
+--- a/src/systems/missions/steps.js
++++ b/src/systems/missions/steps.js
+@@ -784,6 +784,8 @@ const stunt = {
+       return true;
+     }
+     if (D(p, st.run) < 25) return false;
++    // רכב מושבת בנקודת התנופה לא זז, והמסך אומר "גז מלא" — שבתאי מתקן אותו בדרך
++    { const v = p.vid && E.vehicle(p.vid); if (v && (Number(v.damage) || 0) >= 0.8) E.api('vehicles').repair(p.vid); }
+     E.travelTo({ x: st.run.x, z: st.run.z, heading: st.run.heading });
+     E.notify(`מול הרמפה. גז מלא, ניטרו ב-Shift, ישר לאמצע הרמפה — צריך ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true, ms: 5000 });
+     return true;
+diff --git a/tests/missions/break.mjs b/tests/missions/break.mjs
+index f72e090..8bb4697 100644
+--- a/tests/missions/break.mjs
++++ b/tests/missions/break.mjs
+@@ -5,6 +5,57 @@ import path from 'node:path';
+ import { openB, ROOT } from './breaker/lib.mjs';
+ const argv = process.argv.slice(2), opt = (k) => (argv.find((a) => a.startsWith(`--${k}=`)) || '').slice(k.length + 3);
+ const CASES = {
++  // (r8-walk-b) m18: נוסעים עד הדלת של מחסן 228 ויורדים. ההוראה אומרת לצאת, הרכב מתגלגל מהפתח, ונכנסים בהליכה
++  door_car: async (h) => h.ev(async () => {
++    const { M, P, V, T } = B, out = (B.rows = []), RM = T.api('city').rooms();
++    await B.clean(); const vid = B.car('minivan'); await B.begin('m18', 1); const v = P.vehicle() || vid, d = RM.door('port');
++    V.teleport(v, { x: d.wx + d.nx * 2.3, z: d.wz + d.nz * 2.3, heading: Math.atan2(-d.nx, d.nz) }); if (!P.vehicle()) P.enter(v, true); await B.run(1.5, 10);
++    out.push(['ברכב מול הדלת: ההוראה אומרת לצאת', /צא מהרכב/.test(M.active().objective), M.active().objective]);
++    const q0 = V.get(v); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } P.teleport(d.wx + d.nx * 6 + d.nz * 2.5, d.wz + d.nz * 6 - d.nx * 2.5, 0); await B.run(4, 10);
++    const q = V.get(v); out.push(['הרכב התגלגל מהפתח', Math.hypot(q.x - d.wx, q.z - d.wz) > 4, `${Math.hypot(q0.x - d.wx, q0.z - d.wz).toFixed(1)} → ${Math.hypot(q.x - d.wx, q.z - d.wz).toFixed(1)} מ'`]);
++    const w = V.spawn('minivan', { x: d.wx + d.nx * 9 + d.nz * 9, z: d.wz + d.nz * 9 - d.nx * 9, heading: 0 }, { driver: 'none' }), a = V.get(w); await B.run(3, 10);
++    out.push(['רכב שחונה בצד לא זז', Math.hypot(V.get(w).x - a.x, V.get(w).z - a.z) < 0.3]);
++    return out;
++  }),
++  // (r8-walk-b) סרטון הבנייה של הסניף אחרי ערב: השעון ממשיך למחר, ולא חוזר אחורה באותו יום — גם כשמדלגים
++  film_day: async (h) => h.ev(async () => {
++    const { M, T } = B, out = (B.rows = []), C = T.api('core');
++    for (const [id, skip] of [['g3', false], ['g4', true]]) {
++      await B.clean(); C.setTime(18.6); const a = C.time(); await B.begin(id, 0); await B.run(3, 15); if (skip) B.tap('action');
++      await B.waitFor(() => (M.active() || {}).stepId === id + '.s2', 40); const b = C.time();
++      out.push([id + (skip ? ' בדילוג' : ' עד הסוף') + ': אחרי הסרטון זה מחר', b.day === a.day + 1, `יום ${a.day} ${a.label} → יום ${b.day} ${b.label}`]);
++    }
++    return out;
++  }),
++  // (r8-walk-b) m15: כשהשחקן צריך ללחוץ (F על כל רמז, A/D במפה) ההוראה על המסך, ולא מוסתרת בפסים שחורים
++  table_hud: async (h) => h.ev(async () => {
++    const { M, P, T } = B, out = (B.rows = []), film = () => document.querySelector('.tcui').dataset.hud === 'cine', seen = () => { T.render(); const e = document.querySelector('.objective'), c = e && getComputedStyle(e), r = e && e.getBoundingClientRect(); return !film() && !!r && r.width > 0 && c.visibility !== 'hidden' && +c.opacity > 0.3; };
++    await B.clean(); await B.begin('m15', 1); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } const t = M.active().target; P.teleport(t.x, t.z, 0); await B.run(1, 5);
++    B.tap('action'); await B.run(2, 12); out.push(['אחרי הרמז הראשון ההוראה לשני על המסך', /^F/.test(M.active().objective) && seen(), M.active().objective]);
++    B.tap('action'); await B.run(2, 12); B.tap('action'); await B.run(2, 12); out.push(['ההסבר של שבתאי — סצנה', M.active().phase === 'seq' && film(), M.active().phase]);
++    await B.waitFor(() => M.active().phase === 'mini_map', 40); await B.run(1, 20); out.push(['במפת הנמל ההוראה A/D ו-F על המסך', seen(), M.active().objective]);
++    return out;
++  }),
++  // (r8-walk-b) m14: G לנקודת התנופה עם רכב מושבת — הוא מגיע לשם מתוקן, ולא עומד ומעשן מול "גז מלא"
++  wreck_run: async (h) => h.ev(async () => {
++    const { M, P, V, T } = B, out = (B.rows = []);
++    await B.clean(); B.car('minivan'); await B.begin('m14', 1); await B.run(4, 5);
++    let v = P.vehicle(); if (!v) v = B.car('minivan');
++    const t = M.active().target; V.teleport(v, { x: t.x + 230, z: t.z + 40, heading: 0 }); await B.run(1, 5); V._testPose(v, { damage: 1 }); T.step(20);
++    out.push(['הרכב מושבת', (V.get(v).damage || 0) >= 0.99, V.get(v).damage]);
++    B.tap('mission'); await B.run(1, 5); const q = V.get(P.vehicle());
++    out.push(['אחרי G הרכב תקין', !!q && (q.damage || 0) < 0.3, q && q.damage], ['והוא בנקודת התנופה', !!q && Math.hypot(q.x - t.x, q.z - t.z) < 160, q && Math.round(q.x)]);
++    return out;
++  }),
++  // (r8-walk-b) m12: מגיעים אל המזח מהחוף דרך המים — השלב לא "מגיע" מתחת למזח, וההוראה אומרת לעלות
++  pier_wet: async (h) => h.ev(async () => {
++    const { M, P, T } = B, out = (B.rows = []);
++    await B.clean(); await B.begin('m12', 6); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } await B.run(0.5, 5); P.teleport(929.4, 1188.6, 0); await B.run(0.5, 5);
++    const p = P.position(), a = M.active();
++    out.push(['יוסף במים, מתחת לשפת המזח', p.y < 0.8, p.y], ['ההוראה: לעלות למזח', /במים/.test(a.objective), a.objective], ['והמזח מסומן', !!a.target && Math.abs(a.target.z - 1185) < 3, a.target && a.target.label]);
++    P.teleport(927, 1185, 0); await B.run(0.5, 5); out.push(['על המזח: מחפשים את העמוד', M.active().phase === 'mini_posts' && !/במים/.test(M.active().objective), M.active().objective]);
++    return out;
++  }),
+   // טעינה באמצע משימה כשמשימה אחרת כבר מחכה (הבית, h1): ממשיכה המשימה של השמירה, ולא האחרת. ראשון בכוונה: h1 עוד לא "גמורה"
+   wake_first: async (h) => h.ev(async () => {
+     const { M, T } = B, out = (B.rows = []); await B.clean(); M._doneForTest(['m01', 'm02', 'm03', 'm04', 'm05']); M.start('m06', { force: true, from: 2 }); T.step(30);
+-- 
+2.43.0
+
+
+From 58970fd42a03dde6ef2f74734c49fffab23ecc9f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 18:19:54 +0000
+Subject: [PATCH 2/5] =?UTF-8?q?m19=E2=80=93m20:=20=D7=94=D7=95=D7=A8=D7=90?=
+ =?UTF-8?q?=D7=AA=20=D7=94=D7=97=D7=95=D7=98=20=D7=A2=D7=9C=20=D7=94=D7=9E?=
+ =?UTF-8?q?=D7=A1=D7=9A,=20=D7=94=D7=93=D7=A8=D7=9A=20=D7=94=D7=97=D7=95?=
+ =?UTF-8?q?=D7=A6=D7=94=20=D7=9E=D7=94=D7=91=D7=99=D7=AA,=20=D7=95=D7=9E?=
+ =?UTF-8?q?=D7=99=20=D7=A9=D7=91=D7=90=D7=9E=D7=AA=20=D7=9E=D7=AA=D7=A7?=
+ =?UTF-8?q?=D7=A9=D7=A8?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zoG54x81QRuoaWW5bx
+---
+ src/systems/missions/actions/ch4_boat.js | 5 +++--
+ src/systems/missions/comms.js            | 2 +-
+ src/systems/missions/engine.js           | 5 +++--
+ tests/missions/break.mjs                 | 8 +++++++-
+ 4 files changed, 14 insertions(+), 6 deletions(-)
+
+diff --git a/src/systems/missions/actions/ch4_boat.js b/src/systems/missions/actions/ch4_boat.js
+index 244e62d..0700180 100644
+--- a/src/systems/missions/actions/ch4_boat.js
++++ b/src/systems/missions/actions/ch4_boat.js
+@@ -75,7 +75,8 @@ const meet_nahum = {
+ // הסירה נעצרת, עשן מהמנוע, יוסף עובר לירכתיים ומתכופף אליו; כל משיכה — הגוף לאחור והחוט נמתח. אחרי 40 שנ' בלי לחיצה הוא מושך לבד
+ const UP = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
+ export function startCord(E, st, o = {}) {
+-  const need = Math.max(1, o.pulls || 2), cam = createCam(E), sm = createSpray(E, 30, true), wet = createSpray(E, 24), R = E.api('render');
++  const need = Math.max(1, o.pulls || 2), cam = createCam(E, { hud: true }), // ההוראה "F — משוך בחוט" חייבת להיות על המסך
++     sm = createSpray(E, 30, true), wet = createSpray(E, 24), R = E.api('render');
+   const cg = new THREE.CylinderGeometry(0.016, 0.016, 1, 5), cm = new THREE.MeshStandardMaterial({ color: 0xd9391f, roughness: 0.8 }), cord = new THREE.Mesh(cg, cm);
+   cord.name = 'ch4-cord'; cord.visible = false; if (R && R.add) R.add(cord);
+   let t = 0, k = 0, pull = 0, wait = 0, idle = 0, puff = 0, up = 0, off = false, on = false;
+@@ -324,7 +325,7 @@ const boat_lesson = {
+   },
+   interact(M, s, st, E) { const q = partOf(s, st); return q && q.interact && st.on ? q.interact(M, s, st, E) : false; },
+   target(M, s, st, E) { const q = partOf(s, st); return q && st.on ? q.target(M, s, st, E) : null; },
+-  objective(M, s, st, E) { const q = partOf(s, st); return q && st.on ? q.objective(M, s, st, E) : 'נחום עולה לסירה'; },
++  objective(M, s, st, E) { const q = partOf(s, st); return q && st.on ? q.objective(M, s, st, E) : (s.parts || [])[0] === 'slow' && !st.i ? 'נחום עולה לסירה' : s.objective; },
+   exit(M, s, st, E) {
+     const q = partOf(s, st); if (q && st.on && q.exit) q.exit(M, s, st, E);
+     st.on = false; st.cam.end(); showMeter('boat', null); lockPlayer(E, false);
+diff --git a/src/systems/missions/comms.js b/src/systems/missions/comms.js
+index 43ae94b..a3604a0 100644
+--- a/src/systems/missions/comms.js
++++ b/src/systems/missions/comms.js
+@@ -36,7 +36,7 @@ export function createComms(env) {
+   let nextGroup = 1;
+ 
+   const charName = (id) => {
+-    const c = env.chars.get(id);
++    const c = env.chars.get(id) || env.chars.get(String(id || '').split('_')[0]); // alon_home — אלון בלי המדים
+     return c ? c.short || c.name || id : id || '';
+   };
+ 
+diff --git a/src/systems/missions/engine.js b/src/systems/missions/engine.js
+index b5607b7..274a3ec 100644
+--- a/src/systems/missions/engine.js
++++ b/src/systems/missions/engine.js
+@@ -835,8 +835,9 @@ export function createEngine(ctx, story, acts) {
+     if (flowOn) {
+       const fs = flow.state();
+       if (n.state === 'ready' && n.call && fs && fs.id === n.id && !resume[n.id]) {
+-        if (fs.phase === 'ring') return `${n.giverName} על הקו · G לענות`;
+-        if (fs.phase === 'missed') return `${q} — שיחה שלא נענתה מ${n.giverName} · G לחזור`;
++        const who = fs.char ? comms.charName(fs.char) : n.giverName; // מי שבאמת מתקשר (m20: יעקב, לא נחום)
++        if (fs.phase === 'ring') return `${who} על הקו · G לענות`;
++        if (fs.phase === 'missed') return `${q} — שיחה שלא נענתה מ${who} · G לחזור`;
+         if (fs.kind === 'call') return freeText();
+       }
+       if (n.state === 'soon') return freeText();
+diff --git a/tests/missions/break.mjs b/tests/missions/break.mjs
+index 8bb4697..5412562 100644
+--- a/tests/missions/break.mjs
++++ b/tests/missions/break.mjs
+@@ -5,10 +5,16 @@ import path from 'node:path';
+ import { openB, ROOT } from './breaker/lib.mjs';
+ const argv = process.argv.slice(2), opt = (k) => (argv.find((a) => a.startsWith(`--${k}=`)) || '').slice(k.length + 3);
+ const CASES = {
++  // (r8-walk-b) m19: המנוע נכבה — "F — משוך בחוט" על המסך, לא מוסתר בפסים שחורים
++  cord_hud: async (h) => h.ev(async () => {
++    const { M, T } = B, out = (B.rows = []); await B.clean(); await B.begin('m19', 4); await B.until({ step: 'm19.s3b', phase: 'stall' });
++    const ok = await B.waitFor(() => /^F/.test(M.active().objective), 12); T.render(); const e = document.querySelector('.objective'), r = e.getBoundingClientRect();
++    out.push(['מגיעים למשיכת החוט', ok, M.active() && M.active().objective], ['וההוראה על המסך', document.querySelector('.tcui').dataset.hud !== 'cine' && r.width > 0]); return out;
++  }),
+   // (r8-walk-b) m18: נוסעים עד הדלת של מחסן 228 ויורדים. ההוראה אומרת לצאת, הרכב מתגלגל מהפתח, ונכנסים בהליכה
+   door_car: async (h) => h.ev(async () => {
+     const { M, P, V, T } = B, out = (B.rows = []), RM = T.api('city').rooms();
+-    await B.clean(); const vid = B.car('minivan'); await B.begin('m18', 1); const v = P.vehicle() || vid, d = RM.door('port');
++    await B.clean(); B.car('minivan'); await B.begin('m18', 1); const d = RM.door('port'); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } const v = V.spawn('minivan', { x: d.wx + d.nx * 3, z: d.wz + d.nz * 3, heading: 0 }, { driver: 'none' });
+     V.teleport(v, { x: d.wx + d.nx * 2.3, z: d.wz + d.nz * 2.3, heading: Math.atan2(-d.nx, d.nz) }); if (!P.vehicle()) P.enter(v, true); await B.run(1.5, 10);
+     out.push(['ברכב מול הדלת: ההוראה אומרת לצאת', /צא מהרכב/.test(M.active().objective), M.active().objective]);
+     const q0 = V.get(v); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } P.teleport(d.wx + d.nx * 6 + d.nz * 2.5, d.wz + d.nz * 6 - d.nx * 2.5, 0); await B.run(4, 10);
+-- 
+2.43.0
+
+
+From cd9187e2f117c32407b7842f8e3b180576a0feb1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 18:38:07 +0000
+Subject: [PATCH 3/5] =?UTF-8?q?=D7=94=D7=95=D7=A8=D7=90=D7=94=20=D7=A2?=
+ =?UTF-8?q?=D7=9C=20=D7=94=D7=9E=D7=A1=D7=9A=20=D7=91=D7=9B=D7=9C=20=D7=A8?=
+ =?UTF-8?q?=D7=92=D7=A2=20=D7=A9=D7=91=D7=95=20=D7=94=D7=A9=D7=97=D7=A7?=
+ =?UTF-8?q?=D7=9F=20=D7=A4=D7=95=D7=A2=D7=9C=20=D7=91=D7=A1=D7=A6=D7=A0?=
+ =?UTF-8?q?=D7=94=20(=D7=A6=D7=9C=D7=99=D7=9C=D7=94,=20=D7=9E=D7=A0=D7=95?=
+ =?UTF-8?q?=D7=A3,=20=D7=97=D7=95=D7=98),=20=D7=95=D7=94=D7=A8=D7=9B=D7=91?=
+ =?UTF-8?q?=20=D7=9E=D7=AA=D7=92=D7=9C=D7=92=D7=9C=20=D7=9E=D7=93=D7=9C?=
+ =?UTF-8?q?=D7=AA=20=D7=A8=D7=A7=20=D7=9B=D7=A9=D7=94=D7=A9=D7=97=D7=A7?=
+ =?UTF-8?q?=D7=9F=20=D7=99=D7=A8=D7=93=20=D7=9E=D7=9E=D7=A0=D7=95?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zoG54x81QRuoaWW5bx
+---
+ src/core/walkdoor.js                     |  7 +++++--
+ src/systems/city/rooms/index.js          |  2 +-
+ src/systems/missions/actions/ch4_dive.js |  2 +-
+ src/systems/missions/engine.js           |  8 +++++++-
+ src/systems/ui/help/index.js             |  1 +
+ src/systems/ui/ui.css                    |  1 +
+ tests/missions/break.mjs                 | 11 ++++++++++-
+ 7 files changed, 26 insertions(+), 6 deletions(-)
+
+diff --git a/src/core/walkdoor.js b/src/core/walkdoor.js
+index f2dfe40..b69294d 100644
+--- a/src/core/walkdoor.js
++++ b/src/core/walkdoor.js
+@@ -6,6 +6,7 @@
+ //   halfW   — חצי רוחב הדלת (מ') · y — גובה הסף (רשות; בבניין עם קומות: הדלת עובדת רק בקומה שלה, ±1.5 מ')
+ //   depth   — עד כמה מ' מעבר לסף עוד עומדים מולו בחוץ (עומק השקע עד הקיר). ברירת מחדל: DOOR.DEPTH
+ //   open    — () => true, או טקסט קצר שאומר למה סגור ("סגור עד 08:00") · preload — נקרא פעם אחת כשמתקרבים ל-25 מ'
++//   clearCar — true: הרכב שהשחקן השאיר בתוך הפתח מתגלגל ממנו (clearer למטה)
+ //   go      — חצו את הסף: להיכנס / לצאת. נקרא פעם אחת לכל חצייה
+ // D.step(dt, pose) — בכל צעד. pose: { x, z, y?, foot? } — foot: false = ברכב (הדלת לא מגיבה). null = השחקן לא כאן
+ // D.amount — ‏0..1 כמה הדלת פתוחה (לאנימציה של הכנפיים) · D.locked — הסיבה שסגור, או '' · D.dispose()
+@@ -20,6 +21,7 @@
+ // arrive(at, out, side) — איפה לעמוד אחרי המעבר: 1.2 מ' מעבר לסף, בכיוון ההליכה: { x, z, dir: [dx, dz] }.
+ 
+ export const DOOR = { OPEN_R: 3.5, PRELOAD_R: 25, REARM_R: 1.5, ARRIVE: 1.2, REARM_SEC: 1, PUSH_SEC: 0.15, JUMP: 1.6, OPEN_SEC: 0.3, SIGN_R: 2.4, DEPTH: 1, FACE: 0.35 };
++let left = null; // הרכב האחרון שהשחקן נהג בו ליד דלת — רק הוא מתגלגל ממנה
+ let lastGo = -1e9; // מתי עברו לאחרונה בדלת כלשהי (מ"ש)
+ const WALK = ['up', 'down'];
+ const held = { up: false, down: false }; // מקשי ההליכה שהיו לחוצים במעבר האחרון ועוד לא שוחררו — משותף לכל הדלתות
+@@ -70,7 +72,7 @@ function clearer(ctx, spot) {
+     foot += dt; if ((t += dt) < 0.4 || foot < 0.9) return; t = 0;
+     const V = ctx.api('vehicles'), all = (V.list() || []).filter((v) => Math.hypot(v.x - spot.x, v.z - spot.z) < 22);
+     for (const v of all) {
+-      if (v.driver !== 'none' || Math.abs(v.speed || 0) > 0.6) continue;
++      if (v.id !== left || v.driver !== 'none' || Math.abs(v.speed || 0) > 0.6) continue;
+       const sp = V.spec(v.type); if (!sp || sp.kind === 'boat' || !(sp.len > 0)) continue;
+       const cols = (ctx.api('city').collidersNear(v.x, v.z, 16) || []).filter((c) => !(c.h < 0.4));
+       const free = (b) => {
+@@ -91,7 +93,7 @@ export function walkDoor(ctx, o) {
+   const halfW = o.halfW || 1, depth = o.depth || DOOR.DEPTH;
+   const spot = o.side === 'exit' ? null : { x: o.at[0], z: o.at[1], nx, nz, w: halfW, y: o.y };
+   if (spot) OUTSIDE.add(spot);
+-  const clear = spot ? clearer(ctx, spot) : null;
++  const clear = spot && o.clearCar ? clearer(ctx, spot) : null; // רק מבנים שנכנסים אליהם ברגל. שערי מוסך — לא: שם הרכב הוא העבודה
+   let px = NaN, pz = NaN, pd = 0;   // המיקום בצעד הקודם, והמרחק מהסף בצד של מי שעומד לחצות (חיובי = עוד לא חצה)
+   let since = 0, pushT = 0;         // כמה זמן עבר מאז שהדלת הפסיקה להיות דרוכה · כמה זמן דוחפים אותה
+   // לוחצים עכשיו על מקש הליכה, בלחיצה שהתחילה אחרי המעבר
+@@ -110,6 +112,7 @@ export function walkDoor(ctx, o) {
+ 
+   function step(dt, p) {
+     if (off) return;
++    if (clear && p && p.foot === false && Math.hypot(p.x - o.at[0], p.z - o.at[1]) < 25) { try { left = ctx.api('player').vehicle() || left; } catch { /* */ } }
+     if (!p || p.foot === false || (o.y != null && p.y != null && Math.abs(p.y - o.y) > 1.5)) { idle(dt); return; }
+     const x = p.x - o.at[0], z = p.z - o.at[1];
+     const d = (x * nx + z * nz) * from, side = -x * nz + z * nx;           // מרחק מהסף · לאורך הסף
+diff --git a/src/systems/city/rooms/index.js b/src/systems/city/rooms/index.js
+index eafbbdc..f03bb73 100644
+--- a/src/systems/city/rooms/index.js
++++ b/src/systems/city/rooms/index.js
+@@ -115,7 +115,7 @@ export function withRooms(lm, { world, env, ctx }) {
+     const th = d.sill ?? 0.8; d.lx = d.wx + d.nx * th; d.lz = d.wz + d.nz * th; d.ox = d.lx + d.nx * 1.3; d.oz = d.lz + d.nz * 1.3;
+     { const v = seeOf(d); if (v) SEE.door('rooms:' + pl.id + ':' + d.id, { x: d.wx + d.nx * v.o, y: v.y ?? d.y ?? env.H(d.wx + d.nx * 1.2, d.wz + d.nz * 1.2), z: d.wz + d.nz * v.o, nx: d.nx, nz: d.nz, w: v.w, h: v.h }); }
+     if (d.hidden) continue;
+-    d.wd = walkDoor(ctx, { id: 'rooms:' + pl.id + ':' + d.id, name: pl.name, at: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, depth: th + (d.recess || 0) + 0.5, side: 'enter', open: () => (state !== 'out' ? 'רגע' : (call('police', 'wanted') || 0) > 0 && !pl.wantedOk ? 'סגור — המשטרה מחפשת אותך' : pl.open ? pl.open(ctx) : true), preload: () => preload(pl), go: () => enter(pl.id, { door: d.id }) });
++    d.wd = walkDoor(ctx, { id: 'rooms:' + pl.id + ':' + d.id, name: pl.name, at: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, depth: th + (d.recess || 0) + 0.5, side: 'enter', clearCar: true, open: () => (state !== 'out' ? 'רגע' : (call('police', 'wanted') || 0) > 0 && !pl.wantedOk ? 'סגור — המשטרה מחפשת אותך' : pl.open ? pl.open(ctx) : true), preload: () => preload(pl), go: () => enter(pl.id, { door: d.id }) });
+   }
+   let leaves = null; try { leaves = createLeaves(places, env, (o) => { const R = A('render'); if (R && R.add) R.add(o); }); } catch (e) { ctx.warn('חדרים — כנפי הדלתות: ' + (e && e.message)); }
+   const ticks = places.filter((p) => p.tick); // מקום עם משהו שרץ גם בחוץ (סוכנות הרכב: נסיעת מבחן)
+diff --git a/src/systems/missions/actions/ch4_dive.js b/src/systems/missions/actions/ch4_dive.js
+index 31d272c..0fad8c6 100644
+--- a/src/systems/missions/actions/ch4_dive.js
++++ b/src/systems/missions/actions/ch4_dive.js
+@@ -162,7 +162,7 @@ const wreck_dive = {
+     if (mm) { st.ca = (st.ca ?? 0) + dt * 0.09; steerTo(E, mm, { x: WRECK.x + 96 + Math.cos(st.ca) * 34, z: WRECK.z + 50 + Math.sin(st.ca) * 34 }, 5); }
+     switch (st.phase) {
+       case 'go':
+-        if (p.vid && dist(p, ANCHOR) < 22 && p.kmh < 14) {
++        if (p.vid && dist(p, ANCHOR) < 30 && p.kmh < 14) { // 30 מ': מי שמחזיק S נעצר קצת לפני, ואז הסירה כבר נוסעת אחורה
+           if (st.hooked) { lockPlayer(E, true); wreck_dive.startWinch(M, st, E); return null; }
+           st.phase = 'ready'; st.t = 0; lockPlayer(E, true);
+           radio(E, M, linesOf(s, 'm20.21'));
+diff --git a/src/systems/missions/engine.js b/src/systems/missions/engine.js
+index 274a3ec..288773e 100644
+--- a/src/systems/missions/engine.js
++++ b/src/systems/missions/engine.js
+@@ -647,6 +647,12 @@ export function createEngine(ctx, story, acts) {
+     comms.notify('מתחילים את השלב מחדש', { ms: 2500, urgent: true });
+     return true;
+   }
++  // סצנה מסתירה את ההוראה, חוץ מרגע שבו השחקן צריך לפעול: מקש בתחילת ההוראה ("F — משוך בחוט", "A/D — בחר מזח") או מיני־משחק (צלילה)
++  const KEY_FIRST = /^(?:[A-Z]|Space|Shift)(?:\/[A-Z])* — (?!הלאה|דל)/; let actShown = false;
++  function actTick() {
++    const ph = (M && M.st && M.st.phase) || '', doit = !!(M && M.step && M.obj && !M.introWait && (KEY_FIRST.test(M.obj) || (/^mini/.test(ph) && !/scene|show|end|lost|shake/.test(ph))));
++    if (doit !== actShown && typeof document !== 'undefined') { const r = document.querySelector('.tcui'); if (r) { actShown = doit; if (doit) r.dataset.act = '1'; else delete r.dataset.act; } }
++  }
+   const goals = createGoals({
+     canRestart,
+     info() {
+@@ -1688,7 +1694,7 @@ export function createEngine(ctx, story, acts) {
+     lapseTick(dt);
+     cutTick(dt); darkTick(dt);
+     laterTick(dt);
+-    if (flowOn && !cutting) { flow.tick(dt); goalsT += dt; if (goalsT >= 0.25) { goals.tick(goalsT); goalsT = 0; } }
++    if (flowOn && !cutting) { flow.tick(dt); goalsT += dt; if (goalsT >= 0.25) { goals.tick(goalsT); goalsT = 0; actTick(); } }
+     retryTick(p);
+     if (++availTick >= 30) { availTick = 0; if (parked.size) parkedTick(); refreshAvailability(); checkPrompt(p); hillHint(p); }
+     if (M && (++uiTick >= 15 || M.dirty)) {
+diff --git a/src/systems/ui/help/index.js b/src/systems/ui/help/index.js
+index 966cd6f..13db664 100644
+--- a/src/systems/ui/help/index.js
++++ b/src/systems/ui/help/index.js
+@@ -170,6 +170,7 @@ export function createHelp(U, env) {
+     if (S.screen || e.mode !== 'play' || e.hud === 'cine' || e.open || e.choice || e.call === 'phone') return false;
+     const act = api('missions', 'active');
+     if (act && act.intro && act.type === 'talk') return false;
++    if (act && /^mini/.test(act.phase || '')) return false; // טעינה באמצע חידה: הכרטיס כיסה את המפה
+     if (act && act.scene) return false; // סצנה פנים אל פנים — הכרטיס מחכה לסופה (מכונה 68)
+     return true;
+   }
+diff --git a/src/systems/ui/ui.css b/src/systems/ui/ui.css
+index d7ce2c2..0254ee0 100644
+--- a/src/systems/ui/ui.css
++++ b/src/systems/ui/ui.css
+@@ -107,6 +107,7 @@
+ .tcui[data-hud='off'] .hud { opacity: 0; }
+ .tcui[data-hud='cine'] .hud .hide-cine { opacity: 0; }
+ .tcui[data-hud='cine'] .hud .objective, .tcui[data-hud='cine'] .hud .notif, .tcui[data-hud='cine'] .hud .handsfree, .tcui[data-hud='cine'] .hud .toasts { opacity: 0; } /* בסצנה — כתובית בלבד */
++.tcui[data-hud='cine'][data-act] .hud .objective, .tcui[data-hud='cine'][data-act] .hud .toasts { opacity: 1; } /* r8-walk-b: רגע שבו השחקן פועל — ההוראה ו"לא נכון" על המסך */
+ .tcui[data-hud='cine'] .helpl { opacity: 0; } /* w68-scene: כרטיס ההוראות לא מסתיר סצנה */
+ .tcui .helpl { transition: opacity 400ms var(--tc-ease); }
+ .tcui .hud .hide-cine { transition: opacity 400ms var(--tc-ease); }
+diff --git a/tests/missions/break.mjs b/tests/missions/break.mjs
+index 5412562..ad0cec7 100644
+--- a/tests/missions/break.mjs
++++ b/tests/missions/break.mjs
+@@ -5,6 +5,14 @@ import path from 'node:path';
+ import { openB, ROOT } from './breaker/lib.mjs';
+ const argv = process.argv.slice(2), opt = (k) => (argv.find((a) => a.startsWith(`--${k}=`)) || '').slice(k.length + 3);
+ const CASES = {
++  // (r8-walk-b) m20, בצלילה: "צלול דרך הפתח" על המסך גם במצב קולנועי; ובסצנת דיבור ההוראה נשארת מוסתרת
++  dive_hud: async (h) => h.ev(async () => {
++    const { M, T } = B, out = (B.rows = []), op = () => { T.render(); return getComputedStyle(document.querySelector('.objective')).opacity; }, cineOn = () => document.querySelector('.tcui').dataset.hud === 'cine';
++    await B.clean(); await B.begin('m20', 2); await B.until({ step: 'm20.s2', phase: 'mini_dive' }); await B.run(1, 60); await B.wait(600);
++    out.push(['צוללים, במצב קולנועי', M.active().phase === 'mini_dive' && cineOn(), M.active().phase], ['ההוראה על המסך', +op() > 0.8, `${op()} — ${M.active().objective}`]);
++    await B.clean(); await B.begin('m18', 4); await B.waitFor(() => M.active() && M.active().phase === 'mini_scene' && cineOn(), 20); await B.run(1, 40); await B.wait(600);
++    out.push(['סצנת דיבור: בלי הוראה', !cineOn() || +op() < 0.2, `${(M.active() || {}).phase} ${op()}`]); return out;
++  }),
+   // (r8-walk-b) m19: המנוע נכבה — "F — משוך בחוט" על המסך, לא מוסתר בפסים שחורים
+   cord_hud: async (h) => h.ev(async () => {
+     const { M, T } = B, out = (B.rows = []); await B.clean(); await B.begin('m19', 4); await B.until({ step: 'm19.s3b', phase: 'stall' });
+@@ -14,7 +22,8 @@ const CASES = {
+   // (r8-walk-b) m18: נוסעים עד הדלת של מחסן 228 ויורדים. ההוראה אומרת לצאת, הרכב מתגלגל מהפתח, ונכנסים בהליכה
+   door_car: async (h) => h.ev(async () => {
+     const { M, P, V, T } = B, out = (B.rows = []), RM = T.api('city').rooms();
+-    await B.clean(); B.car('minivan'); await B.begin('m18', 1); const d = RM.door('port'); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } const v = V.spawn('minivan', { x: d.wx + d.nx * 3, z: d.wz + d.nz * 3, heading: 0 }, { driver: 'none' });
++    await B.clean(); { const x = P.vehicle(); if (x) { P.exit(true); V.despawn(x); T.step(30); } P.teleport(1408, 2797, 0); } B.car('minivan'); await B.begin('m18', 1);
++    const d = RM.door('port'); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } const v = V.spawn('minivan', { x: d.wx + d.nx * 3, z: d.wz + d.nz * 3, heading: 0 }, { driver: 'none' });
+     V.teleport(v, { x: d.wx + d.nx * 2.3, z: d.wz + d.nz * 2.3, heading: Math.atan2(-d.nx, d.nz) }); if (!P.vehicle()) P.enter(v, true); await B.run(1.5, 10);
+     out.push(['ברכב מול הדלת: ההוראה אומרת לצאת', /צא מהרכב/.test(M.active().objective), M.active().objective]);
+     const q0 = V.get(v); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } P.teleport(d.wx + d.nx * 6 + d.nz * 2.5, d.wz + d.nz * 6 - d.nx * 2.5, 0); await B.run(4, 10);
+-- 
+2.43.0
+
+
+From 1fe3ff40ab06b5b222baacba49e90da5a07bcfee Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 18:59:27 +0000
+Subject: [PATCH 4/5] =?UTF-8?q?g3:=20=D7=94=D7=A9=D7=95=D7=A8=D7=94=20?=
+ =?UTF-8?q?=D7=A9=D7=9C=20=D7=A8=D7=99=D7=91=D7=99=20=D7=9E=D7=AA=D7=90?=
+ =?UTF-8?q?=D7=99=D7=9E=D7=94=20=D7=9C=D7=A1=D7=A0=D7=99=D7=A3=20=D7=A9?=
+ =?UTF-8?q?=D7=9B=D7=91=D7=A8=20=D7=A0=D7=91=D7=A0=D7=94=20(g3.r7b,=20?=
+ =?UTF-8?q?=D7=91=D7=AA=D7=95=D7=A8=20=D7=9C=D7=94=D7=A7=D7=9C=D7=98=D7=94?=
+ =?UTF-8?q?;=20=D7=91=D7=99=D7=A0=D7=AA=D7=99=D7=99=D7=9D=20=D7=91=D7=9B?=
+ =?UTF-8?q?=D7=AA=D7=91)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zoG54x81QRuoaWW5bx
+---
+ data/story/road.json   | 2 +-
+ data/voices/QUEUE.json | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/data/story/road.json b/data/story/road.json
+index b4805ce..a88c65b 100644
+--- a/data/story/road.json
++++ b/data/story/road.json
+@@ -374,7 +374,7 @@
+    {"at": 0.76, "kind": "call", "lines": [{"id": "g3.r5", "char": "rivi", "text": "הארגזים אצלך? יופי. אל תפתח אותם בדרך. יוני, אני מדברת אליך."}, {"id": "g3.r6", "char": "yoni", "text": "רק הצצתי!"}]}
+   ]},
+   "g3.s4": {"beats": [
+-   {"at": 0.3, "kind": "call", "lines": [{"id": "g3.r7", "char": "rivi", "text": "האמבולנס של שמואל כבר חונה ליד הסניף. אין שם עדיין סניף. הוא חונה ליד הרעיון."}]},
++   {"at": 0.3, "kind": "call", "lines": [{"id": "g3.r7b", "char": "rivi", "text": "האמבולנס של שמואל כבר חונה ליד הסניף. קירות יש, כלים אין. כרגע זאת חניה עם גג."}]},
+    {"at": 0.52, "kind": "call", "lines": [{"id": "g3.r61", "char": "shuki", "text": "סניף! עם חניה? אני צריך חניה ארוכה. לא בשביל הרכב, בשביל הבלימה."}, {"id": "g3.r62", "char": "yosef", "text": "יש ארבעה תאים."}, {"id": "g3.r63", "char": "shuki", "text": "אז אני צריך את כולם."}]},
+    {"at": 0.74, "kind": "scene", "lines": [{"id": "g3.r8", "char": "yoni", "text": "אם עכשיו יש לנו שני מוסכים, איפה אני נרדם כשאני נרדם?"}, {"id": "g3.r9", "char": "yosef", "text": "איפה שנרדמת."}]},
+    {"at": 0.9, "kind": "scene", "lines": [{"id": "g3.r75", "char": "yoni", "text": "הנה הסניף! הוא קטן יותר ממה שחשבתי. או שאני גדלתי."}]}
+diff --git a/data/voices/QUEUE.json b/data/voices/QUEUE.json
+index 35384f1..d165590 100644
+--- a/data/voices/QUEUE.json
++++ b/data/voices/QUEUE.json
+@@ -1971,7 +1971,7 @@
+   {"key": "g3.r4", "char": "yoni", "voice": "Fenrir", "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright", "text": "אה.", "status": "todo", "prio": 9, "src": "data/story/road.json"},
+   {"key": "g3.r5", "char": "rivi", "voice": "Leda", "style": "a sharp, organised operations manager in her thirties, crisp and quick, dry humour, unimpressed but secretly proud", "text": "הארגזים אצלך? יופי. אל תפתח אותם בדרך. יוני, אני מדברת אליך.", "status": "done", "prio": 9, "src": "data/story/road.json"},
+   {"key": "g3.r6", "char": "yoni", "voice": "Fenrir", "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright", "text": "רק הצצתי!", "status": "done", "prio": 9, "src": "data/story/road.json"},
+-  {"key": "g3.r7", "char": "rivi", "voice": "Leda", "style": "a sharp, organised operations manager in her thirties, crisp and quick, dry humour, unimpressed but secretly proud", "text": "האמבולנס של שמואל כבר חונה ליד הסניף. אין שם עדיין סניף. הוא חונה ליד הרעיון.", "status": "done", "prio": 9, "src": "data/story/road.json"},
++  {"key": "g3.r7b", "char": "rivi", "voice": "Leda", "style": "a sharp, organised operations manager in her thirties, crisp and quick, dry humour, unimpressed but secretly proud", "text": "האמבולנס של שמואל כבר חונה ליד הסניף. קירות יש, כלים אין. כרגע זאת חניה עם גג.", "status": "todo", "prio": 9, "src": "data/story/road.json"},
+   {"key": "g3.r61", "char": "shuki", "voice": "Sadachbia", "style": "an energetic street racer in his early twenties, fast talking, boastful but friendly, full of excitement", "text": "סניף! עם חניה? אני צריך חניה ארוכה. לא בשביל הרכב, בשביל הבלימה.", "status": "done", "prio": 9, "src": "data/story/road.json"},
+   {"key": "g3.r62", "char": "yosef", "voice": "Iapetus", "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated", "text": "יש ארבעה תאים.", "status": "done", "prio": 9, "src": "data/story/road.json"},
+   {"key": "g3.r63", "char": "shuki", "voice": "Sadachbia", "style": "an energetic street racer in his early twenties, fast talking, boastful but friendly, full of excitement", "text": "אז אני צריך את כולם.", "status": "done", "prio": 9, "src": "data/story/road.json"},
+-- 
+2.43.0
+
+
+From 17b15d7fa44d456a65c2ba679aea43acacff078c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 19:05:55 +0000
+Subject: [PATCH 5/5] =?UTF-8?q?break.mjs:=20=D7=94=D7=91=D7=93=D7=99=D7=A7?=
+ =?UTF-8?q?=D7=95=D7=AA=20=D7=94=D7=97=D7=93=D7=A9=D7=95=D7=AA=20=D7=91?=
+ =?UTF-8?q?=D7=A1=D7=95=D7=A3,=20=D7=9B=D7=93=D7=99=20=D7=9C=D7=90=20?=
+ =?UTF-8?q?=D7=9C=D7=A9=D7=A0=D7=95=D7=AA=20=D7=90=D7=AA=20=D7=94=D7=A1?=
+ =?UTF-8?q?=D7=93=D7=A8=20=D7=A9=D7=9C=20=D7=94=D7=A7=D7=99=D7=99=D7=9E?=
+ =?UTF-8?q?=D7=95=D7=AA?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zoG54x81QRuoaWW5bx
+---
+ tests/missions/break.mjs | 132 +++++++++++++++++++--------------------
+ 1 file changed, 66 insertions(+), 66 deletions(-)
+
+diff --git a/tests/missions/break.mjs b/tests/missions/break.mjs
+index ad0cec7..ea5bd65 100644
+--- a/tests/missions/break.mjs
++++ b/tests/missions/break.mjs
+@@ -5,72 +5,6 @@ import path from 'node:path';
+ import { openB, ROOT } from './breaker/lib.mjs';
+ const argv = process.argv.slice(2), opt = (k) => (argv.find((a) => a.startsWith(`--${k}=`)) || '').slice(k.length + 3);
+ const CASES = {
+-  // (r8-walk-b) m20, בצלילה: "צלול דרך הפתח" על המסך גם במצב קולנועי; ובסצנת דיבור ההוראה נשארת מוסתרת
+-  dive_hud: async (h) => h.ev(async () => {
+-    const { M, T } = B, out = (B.rows = []), op = () => { T.render(); return getComputedStyle(document.querySelector('.objective')).opacity; }, cineOn = () => document.querySelector('.tcui').dataset.hud === 'cine';
+-    await B.clean(); await B.begin('m20', 2); await B.until({ step: 'm20.s2', phase: 'mini_dive' }); await B.run(1, 60); await B.wait(600);
+-    out.push(['צוללים, במצב קולנועי', M.active().phase === 'mini_dive' && cineOn(), M.active().phase], ['ההוראה על המסך', +op() > 0.8, `${op()} — ${M.active().objective}`]);
+-    await B.clean(); await B.begin('m18', 4); await B.waitFor(() => M.active() && M.active().phase === 'mini_scene' && cineOn(), 20); await B.run(1, 40); await B.wait(600);
+-    out.push(['סצנת דיבור: בלי הוראה', !cineOn() || +op() < 0.2, `${(M.active() || {}).phase} ${op()}`]); return out;
+-  }),
+-  // (r8-walk-b) m19: המנוע נכבה — "F — משוך בחוט" על המסך, לא מוסתר בפסים שחורים
+-  cord_hud: async (h) => h.ev(async () => {
+-    const { M, T } = B, out = (B.rows = []); await B.clean(); await B.begin('m19', 4); await B.until({ step: 'm19.s3b', phase: 'stall' });
+-    const ok = await B.waitFor(() => /^F/.test(M.active().objective), 12); T.render(); const e = document.querySelector('.objective'), r = e.getBoundingClientRect();
+-    out.push(['מגיעים למשיכת החוט', ok, M.active() && M.active().objective], ['וההוראה על המסך', document.querySelector('.tcui').dataset.hud !== 'cine' && r.width > 0]); return out;
+-  }),
+-  // (r8-walk-b) m18: נוסעים עד הדלת של מחסן 228 ויורדים. ההוראה אומרת לצאת, הרכב מתגלגל מהפתח, ונכנסים בהליכה
+-  door_car: async (h) => h.ev(async () => {
+-    const { M, P, V, T } = B, out = (B.rows = []), RM = T.api('city').rooms();
+-    await B.clean(); { const x = P.vehicle(); if (x) { P.exit(true); V.despawn(x); T.step(30); } P.teleport(1408, 2797, 0); } B.car('minivan'); await B.begin('m18', 1);
+-    const d = RM.door('port'); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } const v = V.spawn('minivan', { x: d.wx + d.nx * 3, z: d.wz + d.nz * 3, heading: 0 }, { driver: 'none' });
+-    V.teleport(v, { x: d.wx + d.nx * 2.3, z: d.wz + d.nz * 2.3, heading: Math.atan2(-d.nx, d.nz) }); if (!P.vehicle()) P.enter(v, true); await B.run(1.5, 10);
+-    out.push(['ברכב מול הדלת: ההוראה אומרת לצאת', /צא מהרכב/.test(M.active().objective), M.active().objective]);
+-    const q0 = V.get(v); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } P.teleport(d.wx + d.nx * 6 + d.nz * 2.5, d.wz + d.nz * 6 - d.nx * 2.5, 0); await B.run(4, 10);
+-    const q = V.get(v); out.push(['הרכב התגלגל מהפתח', Math.hypot(q.x - d.wx, q.z - d.wz) > 4, `${Math.hypot(q0.x - d.wx, q0.z - d.wz).toFixed(1)} → ${Math.hypot(q.x - d.wx, q.z - d.wz).toFixed(1)} מ'`]);
+-    const w = V.spawn('minivan', { x: d.wx + d.nx * 9 + d.nz * 9, z: d.wz + d.nz * 9 - d.nx * 9, heading: 0 }, { driver: 'none' }), a = V.get(w); await B.run(3, 10);
+-    out.push(['רכב שחונה בצד לא זז', Math.hypot(V.get(w).x - a.x, V.get(w).z - a.z) < 0.3]);
+-    return out;
+-  }),
+-  // (r8-walk-b) סרטון הבנייה של הסניף אחרי ערב: השעון ממשיך למחר, ולא חוזר אחורה באותו יום — גם כשמדלגים
+-  film_day: async (h) => h.ev(async () => {
+-    const { M, T } = B, out = (B.rows = []), C = T.api('core');
+-    for (const [id, skip] of [['g3', false], ['g4', true]]) {
+-      await B.clean(); C.setTime(18.6); const a = C.time(); await B.begin(id, 0); await B.run(3, 15); if (skip) B.tap('action');
+-      await B.waitFor(() => (M.active() || {}).stepId === id + '.s2', 40); const b = C.time();
+-      out.push([id + (skip ? ' בדילוג' : ' עד הסוף') + ': אחרי הסרטון זה מחר', b.day === a.day + 1, `יום ${a.day} ${a.label} → יום ${b.day} ${b.label}`]);
+-    }
+-    return out;
+-  }),
+-  // (r8-walk-b) m15: כשהשחקן צריך ללחוץ (F על כל רמז, A/D במפה) ההוראה על המסך, ולא מוסתרת בפסים שחורים
+-  table_hud: async (h) => h.ev(async () => {
+-    const { M, P, T } = B, out = (B.rows = []), film = () => document.querySelector('.tcui').dataset.hud === 'cine', seen = () => { T.render(); const e = document.querySelector('.objective'), c = e && getComputedStyle(e), r = e && e.getBoundingClientRect(); return !film() && !!r && r.width > 0 && c.visibility !== 'hidden' && +c.opacity > 0.3; };
+-    await B.clean(); await B.begin('m15', 1); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } const t = M.active().target; P.teleport(t.x, t.z, 0); await B.run(1, 5);
+-    B.tap('action'); await B.run(2, 12); out.push(['אחרי הרמז הראשון ההוראה לשני על המסך', /^F/.test(M.active().objective) && seen(), M.active().objective]);
+-    B.tap('action'); await B.run(2, 12); B.tap('action'); await B.run(2, 12); out.push(['ההסבר של שבתאי — סצנה', M.active().phase === 'seq' && film(), M.active().phase]);
+-    await B.waitFor(() => M.active().phase === 'mini_map', 40); await B.run(1, 20); out.push(['במפת הנמל ההוראה A/D ו-F על המסך', seen(), M.active().objective]);
+-    return out;
+-  }),
+-  // (r8-walk-b) m14: G לנקודת התנופה עם רכב מושבת — הוא מגיע לשם מתוקן, ולא עומד ומעשן מול "גז מלא"
+-  wreck_run: async (h) => h.ev(async () => {
+-    const { M, P, V, T } = B, out = (B.rows = []);
+-    await B.clean(); B.car('minivan'); await B.begin('m14', 1); await B.run(4, 5);
+-    let v = P.vehicle(); if (!v) v = B.car('minivan');
+-    const t = M.active().target; V.teleport(v, { x: t.x + 230, z: t.z + 40, heading: 0 }); await B.run(1, 5); V._testPose(v, { damage: 1 }); T.step(20);
+-    out.push(['הרכב מושבת', (V.get(v).damage || 0) >= 0.99, V.get(v).damage]);
+-    B.tap('mission'); await B.run(1, 5); const q = V.get(P.vehicle());
+-    out.push(['אחרי G הרכב תקין', !!q && (q.damage || 0) < 0.3, q && q.damage], ['והוא בנקודת התנופה', !!q && Math.hypot(q.x - t.x, q.z - t.z) < 160, q && Math.round(q.x)]);
+-    return out;
+-  }),
+-  // (r8-walk-b) m12: מגיעים אל המזח מהחוף דרך המים — השלב לא "מגיע" מתחת למזח, וההוראה אומרת לעלות
+-  pier_wet: async (h) => h.ev(async () => {
+-    const { M, P, T } = B, out = (B.rows = []);
+-    await B.clean(); await B.begin('m12', 6); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } await B.run(0.5, 5); P.teleport(929.4, 1188.6, 0); await B.run(0.5, 5);
+-    const p = P.position(), a = M.active();
+-    out.push(['יוסף במים, מתחת לשפת המזח', p.y < 0.8, p.y], ['ההוראה: לעלות למזח', /במים/.test(a.objective), a.objective], ['והמזח מסומן', !!a.target && Math.abs(a.target.z - 1185) < 3, a.target && a.target.label]);
+-    P.teleport(927, 1185, 0); await B.run(0.5, 5); out.push(['על המזח: מחפשים את העמוד', M.active().phase === 'mini_posts' && !/במים/.test(M.active().objective), M.active().objective]);
+-    return out;
+-  }),
+   // טעינה באמצע משימה כשמשימה אחרת כבר מחכה (הבית, h1): ממשיכה המשימה של השמירה, ולא האחרת. ראשון בכוונה: h1 עוד לא "גמורה"
+   wake_first: async (h) => h.ev(async () => {
+     const { M, T } = B, out = (B.rows = []); await B.clean(); M._doneForTest(['m01', 'm02', 'm03', 'm04', 'm05']); M.start('m06', { force: true, from: 2 }); T.step(30);
+@@ -269,6 +203,72 @@ const CASES = {
+     }
+     return out;
+   }),
++  // (r8-walk-b) m20, בצלילה: "צלול דרך הפתח" על המסך גם במצב קולנועי; ובסצנת דיבור ההוראה נשארת מוסתרת
++  dive_hud: async (h) => h.ev(async () => {
++    const { M, T } = B, out = (B.rows = []), op = () => { T.render(); return getComputedStyle(document.querySelector('.objective')).opacity; }, cineOn = () => document.querySelector('.tcui').dataset.hud === 'cine';
++    await B.clean(); await B.begin('m20', 2); await B.until({ step: 'm20.s2', phase: 'mini_dive' }); await B.run(1, 60); await B.wait(600);
++    out.push(['צוללים, במצב קולנועי', M.active().phase === 'mini_dive' && cineOn(), M.active().phase], ['ההוראה על המסך', +op() > 0.8, `${op()} — ${M.active().objective}`]);
++    await B.clean(); await B.begin('m18', 4); await B.waitFor(() => M.active() && M.active().phase === 'mini_scene' && cineOn(), 20); await B.run(1, 40); await B.wait(600);
++    out.push(['סצנת דיבור: בלי הוראה', !cineOn() || +op() < 0.2, `${(M.active() || {}).phase} ${op()}`]); return out;
++  }),
++  // (r8-walk-b) m19: המנוע נכבה — "F — משוך בחוט" על המסך, לא מוסתר בפסים שחורים
++  cord_hud: async (h) => h.ev(async () => {
++    const { M, T } = B, out = (B.rows = []); await B.clean(); await B.begin('m19', 4); await B.until({ step: 'm19.s3b', phase: 'stall' });
++    const ok = await B.waitFor(() => /^F/.test(M.active().objective), 12); T.render(); const e = document.querySelector('.objective'), r = e.getBoundingClientRect();
++    out.push(['מגיעים למשיכת החוט', ok, M.active() && M.active().objective], ['וההוראה על המסך', document.querySelector('.tcui').dataset.hud !== 'cine' && r.width > 0]); return out;
++  }),
++  // (r8-walk-b) m18: נוסעים עד הדלת של מחסן 228 ויורדים. ההוראה אומרת לצאת, הרכב מתגלגל מהפתח, ונכנסים בהליכה
++  door_car: async (h) => h.ev(async () => {
++    const { M, P, V, T } = B, out = (B.rows = []), RM = T.api('city').rooms();
++    await B.clean(); { const x = P.vehicle(); if (x) { P.exit(true); V.despawn(x); T.step(30); } P.teleport(1408, 2797, 0); } B.car('minivan'); await B.begin('m18', 1);
++    const d = RM.door('port'); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } const v = V.spawn('minivan', { x: d.wx + d.nx * 3, z: d.wz + d.nz * 3, heading: 0 }, { driver: 'none' });
++    V.teleport(v, { x: d.wx + d.nx * 2.3, z: d.wz + d.nz * 2.3, heading: Math.atan2(-d.nx, d.nz) }); if (!P.vehicle()) P.enter(v, true); await B.run(1.5, 10);
++    out.push(['ברכב מול הדלת: ההוראה אומרת לצאת', /צא מהרכב/.test(M.active().objective), M.active().objective]);
++    const q0 = V.get(v); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } P.teleport(d.wx + d.nx * 6 + d.nz * 2.5, d.wz + d.nz * 6 - d.nx * 2.5, 0); await B.run(4, 10);
++    const q = V.get(v); out.push(['הרכב התגלגל מהפתח', Math.hypot(q.x - d.wx, q.z - d.wz) > 4, `${Math.hypot(q0.x - d.wx, q0.z - d.wz).toFixed(1)} → ${Math.hypot(q.x - d.wx, q.z - d.wz).toFixed(1)} מ'`]);
++    const w = V.spawn('minivan', { x: d.wx + d.nx * 9 + d.nz * 9, z: d.wz + d.nz * 9 - d.nx * 9, heading: 0 }, { driver: 'none' }), a = V.get(w); await B.run(3, 10);
++    out.push(['רכב שחונה בצד לא זז', Math.hypot(V.get(w).x - a.x, V.get(w).z - a.z) < 0.3]);
++    return out;
++  }),
++  // (r8-walk-b) סרטון הבנייה של הסניף אחרי ערב: השעון ממשיך למחר, ולא חוזר אחורה באותו יום — גם כשמדלגים
++  film_day: async (h) => h.ev(async () => {
++    const { M, T } = B, out = (B.rows = []), C = T.api('core');
++    for (const [id, skip] of [['g3', false], ['g4', true]]) {
++      await B.clean(); C.setTime(18.6); const a = C.time(); await B.begin(id, 0); await B.run(3, 15); if (skip) B.tap('action');
++      await B.waitFor(() => (M.active() || {}).stepId === id + '.s2', 40); const b = C.time();
++      out.push([id + (skip ? ' בדילוג' : ' עד הסוף') + ': אחרי הסרטון זה מחר', b.day === a.day + 1, `יום ${a.day} ${a.label} → יום ${b.day} ${b.label}`]);
++    }
++    return out;
++  }),
++  // (r8-walk-b) m15: כשהשחקן צריך ללחוץ (F על כל רמז, A/D במפה) ההוראה על המסך, ולא מוסתרת בפסים שחורים
++  table_hud: async (h) => h.ev(async () => {
++    const { M, P, T } = B, out = (B.rows = []), film = () => document.querySelector('.tcui').dataset.hud === 'cine', seen = () => { T.render(); const e = document.querySelector('.objective'), c = e && getComputedStyle(e), r = e && e.getBoundingClientRect(); return !film() && !!r && r.width > 0 && c.visibility !== 'hidden' && +c.opacity > 0.3; };
++    await B.clean(); await B.begin('m15', 1); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } const t = M.active().target; P.teleport(t.x, t.z, 0); await B.run(1, 5);
++    B.tap('action'); await B.run(2, 12); out.push(['אחרי הרמז הראשון ההוראה לשני על המסך', /^F/.test(M.active().objective) && seen(), M.active().objective]);
++    B.tap('action'); await B.run(2, 12); B.tap('action'); await B.run(2, 12); out.push(['ההסבר של שבתאי — סצנה', M.active().phase === 'seq' && film(), M.active().phase]);
++    await B.waitFor(() => M.active().phase === 'mini_map', 40); await B.run(1, 20); out.push(['במפת הנמל ההוראה A/D ו-F על המסך', seen(), M.active().objective]);
++    return out;
++  }),
++  // (r8-walk-b) m14: G לנקודת התנופה עם רכב מושבת — הוא מגיע לשם מתוקן, ולא עומד ומעשן מול "גז מלא"
++  wreck_run: async (h) => h.ev(async () => {
++    const { M, P, V, T } = B, out = (B.rows = []);
++    await B.clean(); B.car('minivan'); await B.begin('m14', 1); await B.run(4, 5);
++    let v = P.vehicle(); if (!v) v = B.car('minivan');
++    const t = M.active().target; V.teleport(v, { x: t.x + 230, z: t.z + 40, heading: 0 }); await B.run(1, 5); V._testPose(v, { damage: 1 }); T.step(20);
++    out.push(['הרכב מושבת', (V.get(v).damage || 0) >= 0.99, V.get(v).damage]);
++    B.tap('mission'); await B.run(1, 5); const q = V.get(P.vehicle());
++    out.push(['אחרי G הרכב תקין', !!q && (q.damage || 0) < 0.3, q && q.damage], ['והוא בנקודת התנופה', !!q && Math.hypot(q.x - t.x, q.z - t.z) < 160, q && Math.round(q.x)]);
++    return out;
++  }),
++  // (r8-walk-b) m12: מגיעים אל המזח מהחוף דרך המים — השלב לא "מגיע" מתחת למזח, וההוראה אומרת לעלות
++  pier_wet: async (h) => h.ev(async () => {
++    const { M, P, T } = B, out = (B.rows = []);
++    await B.clean(); await B.begin('m12', 6); for (let i = 0; i < 30 && P.vehicle(); i++) { P.exit(true); T.step(15); } await B.run(0.5, 5); P.teleport(929.4, 1188.6, 0); await B.run(0.5, 5);
++    const p = P.position(), a = M.active();
++    out.push(['יוסף במים, מתחת לשפת המזח', p.y < 0.8, p.y], ['ההוראה: לעלות למזח', /במים/.test(a.objective), a.objective], ['והמזח מסומן', !!a.target && Math.abs(a.target.z - 1185) < 3, a.target && a.target.label]);
++    P.teleport(927, 1185, 0); await B.run(0.5, 5); out.push(['על המזח: מחפשים את העמוד', M.active().phase === 'mini_posts' && !/במים/.test(M.active().objective), M.active().objective]);
++    return out;
++  }),
+ };
+ if (argv.includes('--list')) { console.log(Object.keys(CASES).join('\n')); process.exit(0); }
+ const only = opt('only').split(',').filter(Boolean), names = Object.keys(CASES).filter((k) => !only.length || only.includes(k));
+-- 
+2.43.0
+
