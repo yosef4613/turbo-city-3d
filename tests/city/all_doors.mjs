@@ -80,11 +80,11 @@ async function away() {
 let note = '';
 async function approach(q, o) {
   let r = null; // נקודת ההתחלה סגורה (גדר של חצר, מעקה של מעבר): מתחילים קרוב יותר
-  for (const far of o.aim ? [4.5, 3.5, 2.5] : [5, 3.5, 2.5, 1.6, 1]) { r = await once(q, o, far); if (!r.stuck) return r; note = `, משהו עוצר ${r.d} מ' לפני הדלת`; tr('stuck ' + r.bad); }
+  for (const far of o.aim ? [4.5, 3.5, 2.5] : [5, 3.5, 2.5, 1.6, 1, 0.6]) { r = await once(q, o, far); if (!r.stuck) return r; note = `, משהו עוצר ${r.d} מ' לפני הדלת`; tr('stuck ' + r.bad); }
   return r;
 }
 async function once(q, o, far) {
-  const p = await ev(([d, o]) => { const G = window.__G; const list = (o.aim ? [4.5, 3.5, 2.5] : [5, 3.5, 2.5, 1.6, 1]).filter((x) => x <= o.far); let r = null, k = 0; for (const x of list) { const lat = o.aim ? o.aim * x * 0.8 : o.lat; r = G.put(d, x * (o.aim ? 0.75 : 1), lat, !!o.aim); if (r.off < 0.45 && r.front > 0.3 && (d.y == null || Math.abs(r.y - d.y) < 1.2)) { k = x; break; } } return { ...r, from: k }; }, [q, { ...o, far }]);
+  const p = await ev(([d, o]) => { const G = window.__G; const list = (o.aim ? [4.5, 3.5, 2.5] : [5, 3.5, 2.5, 1.6, 1, 0.6]).filter((x) => x <= o.far); let r = null, k = 0; for (const x of list) { const lat = o.aim ? o.aim * x * 0.8 : o.lat; r = G.put(d, x * (o.aim ? 0.75 : 1), lat, !!o.aim); if (r.off < 0.45 && r.front > 0.3 && (d.y == null || Math.abs(r.y - d.y) < 1.2)) { k = x; break; } } return { ...r, from: k }; }, [q, { ...o, far }]);
   if (!p.from) return { skip: 'אין איפה לעמוד', p };
   await ev(() => window.__G.refresh()); tr('put');
   const r = await key('KeyW', () => ev(() => window.__G.walkIn(600)));
