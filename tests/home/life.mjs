@@ -37,6 +37,8 @@ try {
     ok(`רמה ${lv}: נשמר במקרר, ומי שלחץ בקצב קיבל "מצוין"`, r.store === 1 && r.good.good === 1);
     ok(`רמה ${lv}: ליד השולחן בוחרים, אוכלים, ומקבלים אנרגיה`, r.table && r.eatMenu && r.pick2 && r.eatT > 3 && r.eatT < 16 && r.fed && r.fed.k > 0.1 && r.left === 0 && !r.cut, JSON.stringify([r.eatMenu, r.eatT, r.fed]));
   }
+  const sm = await E(() => [4, 5, 6, 7, 8].map((t) => { const { H } = G, P = H.pantry(), o = [t]; G.in(t, 11, 2, 1); P.load(null); P.store('fruit', 1); o.push(!!H.interior().actions.find((a) => a.act === 'eat') && G.at('eat')); G.tap(); o.push(G.pick('סלט פירות'), (G.life().busy || {}).kind, G.run(25, (i) => !i.busy), !!P.fed()); P.load(null); H.cook('salad'); o.push(G.run(30, (i) => !i.busy) > 3); return o; }));
+  ok('הבית הקטן עם עיצוב פנים 4–8: יושבים לאכול ליד השולחן, ויש איפה לחתוך', sm.every((q) => q[1] && q[2] && q[3] === 'eat' && q[4] > 3 && q[5] && q[6]), JSON.stringify(sm));
   const b = await E(() => { // בלי לגעת במקש — זה מתקדם לבד; יציאה באמצע לא מאבדת כלום
     const o = {}; G.in(4); const P = G.H.pantry(); P.load(null); G.H.cook('salad'); o.auto = G.run(30, (i) => !i.busy); o.hold = G.life().holding; G.H.exit(); G.T.engine.loop.step(3, false); o.saved = P.dishes().length; o.out = !G.H.inside() && G.T.api('player').controlEnabled() && !G.T.api('player').action();
     G.in(4); const e0 = P.count('egg'); G.H.cook('omelet'); G.run(1.5); G.H.exit(); G.T.engine.loop.step(3, false); o.back = P.count('egg') === e0; o.act = G.T.api('player').action(); o.cut = G.T.api('player').cutNow() ? 1 : 0; return o;
