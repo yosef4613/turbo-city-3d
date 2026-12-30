@@ -20,7 +20,7 @@ import { createBody } from './body.js'; // התנוחה של יוסף: כל המ
 import { HOLD, ACTION_RATE, CUSTOM, holdAt } from './action_pose.js'; // תנוחות פעולה במשימות (מרימים, בודקים, מתקינים)
 import { createFoot, stepFoot, steerTo, savePrev, FOOT } from './foot.js';
 import { volumeFloor, volumeMove, volumeRay, volumeAt } from '../../shared/volumes.js'; // r4-fortress: מקומות עם כמה מפלסים (מגדל השעון, המבצר)
-import { driveRig, seatGeometry, setDoor, enterFrame, exitFrame, exitDoor, ENTER, EXIT } from './seat.js';
+import { driveRig, seatGeometry, setDoor, enterFrame, exitFrame, exitDoor, ENTER, EXIT, HURRY } from './seat.js';
 import { createCameraRig, DRIVE_MODES } from './camera.js';
 import { createFlyover } from './flyover.js';
 import { createRescue } from './rescue.js';
@@ -43,6 +43,12 @@ export default function createPlayer() {
   let seqT = 0, prevSeqT = 0; // זמן ברצף הכניסה/היציאה
   let approach = null; // נקודות דרך אל הדלת
   let pendingExit = false;
+  // ממהרים (כוכבי משטרה, או שלב עם שעון): אותה תנועה, מהר — ‏0.8 שנ' עד שאפשר לנסוע. נקבע כשמתחילים להיכנס או לצאת
+  let seqRate = 1;
+  function hurryRate() {
+    try { if ((ctx.api('police').wanted() || 0) > 0) return HURRY; const a = ctx.api('missions').active(); if (a && a.timeLeft != null) return HURRY; } catch { /* מערכת בגיבוי */ }
+    return 1;
+  }
   // צליל הדלת בזמן התנועה שלה (audio: 'vehicle:door')
   let doorOpenSnd = null;
   function doorSound(id, a) { if (a > 0.02 && doorOpenSnd !== id) { doorOpenSnd = id; ctx.emit('vehicle:door', { vid: id, open: true }); } else if (a <= 0.02 && doorOpenSnd === id) { doorOpenSnd = null; ctx.emit('vehicle:door', { vid: id, open: false }); } }
@@ -426,7 +432,7 @@ export default function createPlayer() {
       approach = null;
       setDoor(V(), id, 0);
     } else {
-      state = 'enter'; closingDoor = null; doorOpenSnd = null;
+      state = 'enter'; seqRate = hurryRate(); closingDoor = null; doorOpenSnd = null;
       seqT = prevSeqT = 0;
       // דרך אל הדלת: מסביב לרכב אם צריך (מקומי: X ימינה, Z אחורה)
       const s = Math.sin(v.heading), c = Math.cos(v.heading);
@@ -502,7 +508,7 @@ export default function createPlayer() {
       foot.y = ground(foot.x, foot.z, v.y + PIER_UP);
       setDoor(V(), old, 0);
     } else if (v && geo && !instant && v.type !== 'bicycle' && Math.abs(v.speed) < 2.5) {
-      state = 'exit'; closingDoor = null; doorOpenSnd = null;
+      state = 'exit'; seqRate = hurryRate(); closingDoor = null; doorOpenSnd = null;
       seqT = prevSeqT = 0;
       const sp = exitPose(v, 0);
       foot.x = sp.x; foot.z = sp.z; foot.y = sp.y; foot.heading = sp.heading;
@@ -510,7 +516,7 @@ export default function createPlayer() {
       state = 'foot';
       if (v) {
         const g = geo || seatGeometry(V(), old);
-        const w = carToWorld(v, g ? g.door.x : -2.2, g ? g.door.z : 0);
+        const w = carToWorld(v, g ? g.door.x : -2.2, g ? (g.real ? g.seat.z + 0.12 : g.door.z) : 0); // בלי אנימציה: ליד המושב, כמו תמיד
         foot.x = w.x; foot.z = w.z; foot.heading = wrapAngle(v.heading - Math.PI / 2);
         foot.y = ground(foot.x, foot.z, v.y);
       }
@@ -1211,7 +1217,7 @@ export default function createPlayer() {
           if (approach && (approachT > 6 || approachStall > 0.6)) { approach = null; seqT = prevSeqT = 0; }
           if (!approach) seqStartYaw = wrapAngle(foot.heading - v.heading);
         } else {
-          seqT += dt;
+          seqT += dt * seqRate;
           const fr = enterFrame(geo, seqT);
           setDoor(V(), vid, fr.door); doorSound(vid, fr.door);
           if (seqT >= ENTER.close) { state = 'drive'; setDoor(V(), vid, 0); }
@@ -1222,7 +1228,7 @@ export default function createPlayer() {
         }
       } else if (state === 'exit') {
         const v = vid && V().get(vid);
-        seqT += dt;
+        seqT += dt * seqRate;
         const done = !v || seqT >= EXIT.done;
         const moveIn = controlEnabled && (inp.axis('x') !== 0 || inp.axis('y') !== 0 || inp.down('handbrake'));
         if (v) { const a = exitDoor(seqT); setDoor(V(), vid, a); doorSound(vid, a); }
@@ -1248,7 +1254,7 @@ export default function createPlayer() {
         }
       }
       if (closingDoor) {
-        closingDoor.t += dt;
+        closingDoor.t += dt * seqRate;
         const vv = V().get(closingDoor.vid);
         const a = closingDoor.a != null ? closingDoor.a * (1 - smooth(0, 0.4, closingDoor.t)) : exitDoor(closingDoor.t, true), over = closingDoor.t >= (closingDoor.a != null ? 0.4 : 0.88);
         if (vv) { setDoor(V(), closingDoor.vid, over ? 0 : a); doorSound(closingDoor.vid, over ? 0 : a); }
