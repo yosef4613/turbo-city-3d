@@ -51,6 +51,7 @@ export function doorGap(x, z) {
 // הרכב מתגלגל בציר שלו, קדימה או אחורה, עד שהמעבר פנוי. clearShift — כמה מ' להזיז (0 — לא חוסם, null — אין לאן)
 export const CLEAR = { NEAR: 6, WIDE: 0.75, DEEP: 2.4, FAR: 9, LONG: 5.5, STUCK: 0.6, LATE: 4, MAX: 9, SEC: 0.7 }; // FAR/LONG — מי שנתקע ברכב בדרך אל הדלת (STUCK שנ' של דחיפה): גם רכב רחוק יותר זז
 export const CUE = { R: 6, WAIT: 8, TEXT: 'ללכת ישר פנימה, בלי כפתור', F: 'להיכנס' };
+const cues = new Set(); export const cueOn = () => cues.size > 0; // כתובית הכניסה על המסך: הרמז "לשאול את יוני" מחכה (missions/engine.js)
 const boxOf = (v, k, sp) => { const s = Math.sin(v.heading), c = Math.cos(v.heading); return { x: v.x + s * k, z: v.z - c * k, fx: s, fz: -c, hl: sp.len / 2 + 0.15, hw: sp.w / 2 + 0.15 }; };
 const inBox = (b, x, z, r = 0) => { const dx = x - b.x, dz = z - b.z; return Math.abs(dx * b.fx + dz * b.fz) < b.hl + r && Math.abs(-dx * b.fz + dz * b.fx) < b.hw + r; };
 export function blocksDoor(d, b, deep = CLEAR.DEEP) { // d: {x, z, nx, nz} — דוגמים את המעבר שמול הסף
@@ -118,7 +119,7 @@ export function walkDoor(ctx, o) {
       if (low !== cue && U.promptLow) U.promptLow(cue ? q : null);
       if (!cue && !(low && !text)) U.prompt(q);
       if (cue && !low) U.prompt(null);
-      low = cue;
+      low = cue; if (cue) cues.add(o.id); else cues.delete(o.id);
     } catch { /* */ }
   }
   let wait = 0; // כמה זמן עומדים מול הדלת בלי להיכנס
@@ -171,6 +172,6 @@ export function walkDoor(ctx, o) {
     get amount() { return amount; },
     get locked() { return locked; },
     get armed() { return armed; },
-    dispose() { off = true; if (spot) OUTSIDE.delete(spot); if (signOn) sign(''); },
+    dispose() { off = true; cues.delete(o.id); if (spot) OUTSIDE.delete(spot); if (signOn) sign(''); },
   };
 }
