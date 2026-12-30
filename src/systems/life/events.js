@@ -32,7 +32,9 @@ export function createEvents({ ctx, call, cast, roads, scenes, lines, stat }) {
   // ---------- איפה: מדרכה 55–120 מ' מהשחקן, לא מול העיניים מקרוב, עם מקומות חניה פנויים אם צריך ----------
   function bayRun(sw, want) { // מקומות חניה רצופים ליד המדרכה הזאת
     const all = ctx.api('city').parkedSlots(), q = roads.edge(sw.ei); if (!q) return null;
-    const L = all.filter((s) => s.bay === q.e.id && !s.vid && !s.held && (s.x - sw.x) ** 2 + (s.z - sw.z) ** 2 < 900 && Math.abs((s.x - sw.x) * sw.ox + (s.z - sw.z) * sw.oz) < sw.w / 2 + 2.4)
+    // רכב אמיתי עומד במקום (של השחקן, או של מישהו אחר) — המקום תפוס, גם אם הוא לא שייך לתפאורה
+    const real = (call('vehicles', 'list') || []).filter((v) => Math.abs(v.speed) < 1 && (v.x - sw.x) ** 2 + (v.z - sw.z) ** 2 < 1600), taken = (s) => real.some((v) => (v.x - s.x) ** 2 + (v.z - s.z) ** 2 < 16);
+    const L = all.filter((s) => s.bay === q.e.id && !s.vid && !s.held && !s.tv && !taken(s) && (s.x - sw.x) ** 2 + (s.z - sw.z) ** 2 < 900 && Math.abs((s.x - sw.x) * sw.ox + (s.z - sw.z) * sw.oz) < sw.w / 2 + 2.4)
       .map((s) => ({ s, u: (s.x - sw.x) * sw.tx + (s.z - sw.z) * sw.tz })).sort((a, b) => a.u - b.u);
     let best = null;
     for (let i = 0; i + want <= L.length; i++) { let ok = true; for (let k = 1; k < want; k++) if (L[i + k].u - L[i + k - 1].u > 7.2) ok = false; const m = (L[i].u + L[i + want - 1].u) / 2; if (ok && (!best || Math.abs(m) < Math.abs(best.m))) best = { m, run: L.slice(i, i + want).map((x) => x.s) }; }

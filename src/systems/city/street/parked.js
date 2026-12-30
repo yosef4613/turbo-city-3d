@@ -285,7 +285,7 @@ function runtime(slots, set, env, daily = []) {
     // (r8-life) אירוע ברחוב: המקום מתפנה עד שמחזירים אותו (hold false). מקום שכבר יש בו רכב אמיתי — false
     hold(s, on) {
       if (!on) { if (s.held) { s.held = false; s.gone = true; } return true; }
-      if (s.vid || s.r >= 2) return false;
+      if (s.vid || s.tv || s.r >= 2) return false;
       s.held = true; show(s, false); return true;
     },
     count: () => { let on = 0; for (const s of slots) if (s.on) on++; return { slots: slots.length, on, live: live.length }; },
