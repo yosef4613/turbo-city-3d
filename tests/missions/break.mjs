@@ -219,7 +219,7 @@ const CASES = {
   }),
   // "נסה שוב" בלב ים: חוזרים לגל שבו נכשלו, ולא לרציף
   sea_retry: async (h) => h.ev(async () => {
-    const { M, P, T } = B, out = (B.rows = []); await B.begin('m23', 1); await B.run(1, 10); const a0 = M.active(); if (a0.needVid) { const v = B.V.get(a0.needVid); P.teleport(v.x + 1.2, v.z, 0); P.enter(v.id); } T.step(120);
+    const { M, P, T } = B, out = (B.rows = []); if (P.vehicle()) { P.exit(true); T.step(60); } await B.begin('m23', 1); await B.run(1, 10); const a0 = M.active(); if (a0.needVid) { const v = B.V.get(a0.needVid); P.teleport(v.x + 1.2, v.z, 0); P.enter(v.id); } T.step(120);
     P.teleport(688, 1445, 3); await B.run(2, 5); P.teleport(608, 1640, 3); await B.run(4, 5); const p = P.position(), ph = (M.active() || {}).phase;
     M.fail('damage'); T.step(20); T.input.tap('mission'); await B.run(2, 10); const q = P.position(), b = M.active();
     out.push(['חוזרים קרוב לאי, בסירה', !!b && b.stepId === 'm23.s2' && Math.hypot(q.x - p.x, q.z - p.z) < 330 && !!P.vehicle(), `${ph} · ${Math.round(Math.hypot(q.x - p.x, q.z - p.z))} מ' · ${b && b.objective}`]); return out;
