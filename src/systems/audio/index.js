@@ -597,10 +597,12 @@ export default function create() {
     play(soundId, o = {}) {
       if (!A || A.ac.state !== 'running' || (!ONE[soundId] && !LOOP[soundId])) return null;
       const pos = Number.isFinite(o.x) && Number.isFinite(o.z) ? { x: o.x, y: Number.isFinite(o.y) ? o.y : 1, z: o.z } : null;
-      const v = o.volume != null ? +o.volume : 1, h = 's' + nextHandle++;
-      if (o.loop || !ONE[soundId]) { loops.set(h, { name: soundId, p: { v, on: 1, rate: o.rate }, o: pos ? { pos, ref: 10, max: 140, prio: 3 } : { sub: 'ui', prio: 4 } }); return h; }
-      return A.S.play(soundId, { v, rate: o.rate }, pos ? { pos, ref: 10, max: 140, prio: 3 } : { sub: 'ui', prio: 4 }) ? h : null;
+      const v = o.volume != null ? +o.volume : 1, h = 's' + nextHandle++, at = pos ? { pos, ref: o.ref || 10, max: o.max || 140, prio: o.prio || 3 } : { sub: 'ui', prio: 4 };
+      if (o.loop || !ONE[soundId]) { loops.set(h, { name: soundId, p: { v, on: 1, rate: o.rate, mo: o.mo }, o: at }); return h; }
+      return A.S.play(soundId, { v, rate: o.rate }, at) ? h : null;
     },
+    /** לולאה במקום שזז או משתנה (מנופי הנמל): המיקום ו-mo (0..1, כמה המנוע עובד) מתעדכנים במקום, בלי הקצאה */
+    tune(handle, x, y, z, mo) { const L = loops.get(handle); if (!L) return false; if (L.o.pos) { L.o.pos.x = x; L.o.pos.y = y; L.o.pos.z = z; } L.p.mo = mo; return true; },
     stop(handle) { loops.delete(handle); },
     /** מקום שקט: רעשי העיר (רכבים, רוח, ציפורים) יורדים ל-k (0..1) ברכות; 1 — חזרה. לא נוגע בשיחות, בממשק וברדיו */
     quiet(k) { quietK = Math.max(0, Math.min(1, Number.isFinite(+k) ? +k : 1)); if (A && mode === 'play') subLevels(); return quietK; },
