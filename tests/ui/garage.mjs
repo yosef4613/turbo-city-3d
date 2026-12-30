@@ -263,6 +263,16 @@ try {
   await click(p2, 'pv_buy');
   s = await st(p2);
   ok('720: קנייה — הכסף ירד', s.money === m2 - 150 && s.preview === null, JSON.stringify({ money: s.money, m2 }));
+  const m3 = s.money; await ev(p2, () => { window.__TC3D.api('ui').openPhone('garage'); window.__TC3D.step(2); }); await click(p2, 'tab_cars');
+  ok('720: אין רכבים למכירה במוסך', !(await p2.$('.phone-wrap [data-id="pv_buy"]')) && !(await p2.$('.phone-wrap [data-id="v_sedan"]')));
+  // (r7-dealer) הקטלוג לצפייה: הכפתור מסמן את הסוכנות, בלי חיוב
+  await click(p2, 'g_catalog'); await step(p2, 3);
+  const hall2 = await ev(p2, () => window.__TC3D.state().ui.hall?.all || 0);
+  await p2.waitForTimeout(400); await p2.keyboard.press('KeyF'); await step(p2, 3);
+  const gps2 = await ev(p2, () => { const T = window.__TC3D, g = T.api('ui').gps(), p = T.api('world').poi('car_dealer'); return { gps: !!g && Math.hypot(g.x - p.x, g.z - p.z) < 5, open: !!T.state().ui.hall }; });
+  s = await st(p2);
+  ok('720: הקטלוג נפתח, מסמן את הסוכנות ולא גובה כסף', hall2 > 50 && gps2.gps && !gps2.open && s.money === m3, JSON.stringify({ hall2, gps2, money: s.money, m3 }));
+  await ev(p2, () => { window.__TC3D.api('ui').openPhone('garage'); window.__TC3D.step(2); });
   await click(p2, 'tab_upgrades');
   await click(p2, 'u_grip');
   await shot(p2, '720_preview_upgrade', 30);
