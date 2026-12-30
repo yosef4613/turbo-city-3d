@@ -35,7 +35,7 @@ import { deser } from './geo_unpack.js';
 import { carPhoto } from './photo.js';
 import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS, setVehicleQuality } from './materials.js';
 import { derive, initDyn, place, stepFull, stepSimple, headingOfQ, waves } from './physics.js';
-import { createStatic, collideStatic, collidePair, railPoly } from './collide.js';
+import { createStatic, collideStatic, collidePair, railPoly, boxHits } from './collide.js';
 import { createGround } from './ground.js';
 import { createTestGround } from './testground.js';
 import { createFx } from './fx.js';
@@ -471,7 +471,7 @@ export default function create() {
       // וקופסה לכל מספר — ~30 ק"ב לצעד) — מראש, באותו סדר, ועם ערך מספרי לשדות המספריים
       moor: null, custom: null, // r5-boats: סירה קשורה (moor) · צבע פס ושדרוגים של סירה (setCustom)
       ph: null, vis: null, gnd: null, _gi: null, _bp: null, _outline: null, _seen: null, _sx: null, _sxRes: null, hold: null, locked: false, work: false, cap: 0.5,
-      towing: null, towedBy: null, towK: 1, towZ0: 0, towX0: 0, towBack: 0, towFlip: false, towP0: null, towQ0: null, doors: null, damageMul: null, lastJump: null,
+      towing: null, towedBy: null, towK: 1, towZ0: 0, towX0: 0, towBack: 0, towRoll: 0, towRX: 0, towRZ: 0, towRH: 0, towFlip: false, towP0: null, towQ0: null, doors: null, damageMul: null, lastJump: null,
       waterKill: false, _rest: false, _coast: false, _sxOk: false,
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
       _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5, _lh: 0.5, _lean: 0.5, _lt: 0.5,
@@ -544,7 +544,7 @@ export default function create() {
     const back = t.towBack || t.info.len / 2 + v.info.len / 2 + 1.2, h = t.towFlip ? t.heading + Math.PI : t.heading;
     groundFor(o.x - Math.sin(t.heading) * back, o.z + Math.cos(t.heading) * back);
     place(v, { x: o.x - Math.sin(t.heading) * back, z: o.z + Math.cos(t.heading) * back, heading: h }, ground);
-    v.heading = h; t.towK = 1; t.towQ0 = null; t.towFlip = false; t.towBack = 0;
+    v.heading = h; t.towK = 1; t.towQ0 = null; t.towFlip = false; t.towBack = 0; t.towRoll = 0;
     wake(v);
     ctx.emit('vehicle:towed', { vid: v.id, by: null });
   }
@@ -783,7 +783,7 @@ export default function create() {
       const a = originOf(t, new THREE.Vector3()), b = originOf(v, _v);
       if (Math.hypot(a.x - b.x, a.z - b.z) > 18) return false;
       t.towing = id; v.towedBy = towId;
-      t.towK = 1; t.towQ0 = null; t.towFlip = !!(opts && opts.slide) && Math.cos(v.heading - t.heading) < 0; t.towBack = 0;
+      t.towK = 1; t.towQ0 = null; t.towFlip = !!(opts && opts.slide) && Math.cos(v.heading - t.heading) < 0; t.towBack = 0; t.towRoll = 0;
       if (opts && opts.slide) { // העלאה: towSlide(towId, 0…1) מקדם אותה
         const c = new THREE.Vector3().copy(b).sub(a).applyQuaternion(t.q.clone().invert());
         t.towK = 0; t.towX0 = c.x; t.towZ0 = Math.max(c.z, towEndZ(t, v)); t.towP0 = b.clone(); t.towQ0 = v.q.clone();
@@ -794,13 +794,17 @@ export default function create() {
     },
     detachTow,
     /** כמה הרכב כבר על המשטח: 0 — על הקרקע מאחור, 1 — למעלה וקשור. down — מורידים: יורד ישר לאחור, ו-detachTow משאיר אותו שם */
-    towSlide(towId, k, down) {
+    // roll — כמה מטרים הגרר מתקדם לאט בזמן ההורדה (towRoom), כך שהרכב נשאר במקומו והמשטח יוצא מתחתיו
+    towSlide(towId, k, down, roll) {
       const t = list.get(towId), v = t && t.towing ? list.get(t.towing) : null;
       if (!v) return false;
-      if (down && !t.towBack) { t.towBack = towEndZ(t, v); t.towZ0 = t.towBack; t.towX0 = 0; t.towQ0 = null; }
+      if (down && !t.towBack) {
+        const o = originOf(t, _v); t.towRoll = roll > 0 ? roll : 0; t.towRX = o.x; t.towRZ = o.z; t.towRH = t.heading; t.towBack = towEndZ(t, v); t.towZ0 = t.towBack; t.towX0 = 0; t.towQ0 = null; }
       t.towK = Math.max(0, Math.min(1, k)); wake(t);
       return true;
     },
+    /** יש מקום להוריד את הרכב? 0 — כן, מאחור; מספר — הגרר צריך להתקדם כך וכך מטרים (ויש מקום מלפנים); ‎-1 — אין מקום לשום צד */
+    towRoom(towId) { const t = list.get(towId), v = t && t.towing ? list.get(t.towing) : null; return v ? towRoom(t, v) : 0; },
     object3d: (id) => (list.has(id) && list.get(id).vis ? list.get(id).vis.grp : null),
     telemetry(id) {
       const v = list.get(id);
@@ -1040,6 +1044,44 @@ export default function create() {
   // האורך הגדול ביותר שנכנס: רגיל — 6 מ'. גרר עם משטח ארוך (turbo_flatbed, ‏6.3 מ' מהכננת ועד הקצה) נושא גם אמבולנס, עד 6.6 מ'
   const bedMax = (t) => { const d = t.info.d, room = d.L - (d.hood + d.ws + d.roof + 0.1 + 0.62); return room >= 6.2 ? Math.min(6.6, room + 0.3) : 6; };
   const towEndZ = (t, v) => t.info.len / 2 + RAMP + v.info.wb / 2 + 0.25; // המרכז של הרכב כשהוא עוד כולו על הקרקע, מאחורי הרמפות
+  // מלבן פנוי? hw, hl — חצי רוחב וחצי אורך. קירות, מעקות, עצים, רכבים אחרים, מים ומדרגה בקרקע
+  const _probe = { p: { x: 0.5, z: 0.5 }, info: { len: 0.5 }, driver: 'player', _tool: null, _sx: null }, _pn = [];
+  function boxFree(x, z, h, hw, hl, y, a, b) {
+    const R = Math.hypot(hw, hl) + 0.2, W = ctx.api('world');
+    if (boxHits(statics.near(x - R, x + R, z - R, z + R, _pn), x, z, h, hw, hl, y)) return false;
+    _probe.p.x = x; _probe.p.z = z; _probe.info.len = R * 2;
+    const ex = tg && tg.inside(x, z) ? null : queryExtra(_probe);
+    if (ex && boxHits(ex, x, z, h, hw, hl, y)) return false;
+    for (const o of list.values()) {
+      if (o === a || o === b || o.towedBy) continue;
+      const q = originOf(o, _v), r = R + o.info.len; if ((q.x - x) ** 2 + (q.z - z) ** 2 > r * r || Math.abs(q.y - y) > 3) continue;
+      const c = Math.cos(o.heading), s = Math.sin(o.heading), w = o.info.w / 2, l = o.info.len / 2;
+      const P = { pts: [[w, l], [-w, l], [-w, -l], [w, -l]].flatMap(([i, j]) => [q.x + i * c - j * s, q.z + i * s + j * c]), base: y, top: y + 2 };
+      P.minX = Math.min(P.pts[0], P.pts[2], P.pts[4], P.pts[6]); P.maxX = Math.max(P.pts[0], P.pts[2], P.pts[4], P.pts[6]); P.minZ = Math.min(P.pts[1], P.pts[3], P.pts[5], P.pts[7]); P.maxZ = Math.max(P.pts[1], P.pts[3], P.pts[5], P.pts[7]);
+      if (boxHits([P], x, z, h, hw, hl, y)) return false;
+    }
+    if (W.isWater) for (const k of [-1, 0, 1]) { const px = x + Math.sin(h) * hl * k, pz = z - Math.cos(h) * hl * k; if (W.isWater(px, pz) && !(W.deckAt && W.deckAt(px, pz) != null)) return false; }
+    return true;
+  }
+  // כמה הגרר צריך להתקדם כדי שהרכב ירד על קרקע פנויה (api.towRoom). המשטח יוצא מתחת לרכב, ולכן אף פעם לא יותר מאורך ההחלקה
+  function towRoom(t, v) {
+    const o = originOf(t, new THREE.Vector3()), h = t.heading, fx = Math.sin(h), fz = -Math.cos(h), half = t.info.len / 2, d = t.info.d;
+    const end = towEndZ(t, v), tail = end + v.info.len / 2 + 0.3, max = end - (d.hood + d.ws + d.roof + 0.1 - half + 0.62 + v.info.len / 2);
+    const back = (r) => { const m = (half + tail) / 2 - r; return boxFree(o.x - fx * m, o.z - fz * m, h, v.info.w / 2 + 0.15, (tail - half) / 2, o.y, t, v); };
+    if (back(0)) return 0;
+    for (let r = 0.5; r < max + 0.5; r += 0.5) {
+      const q = Math.min(r, max), m = half + (q + 0.5) / 2;
+      if (!boxFree(o.x + fx * m, o.z + fz * m, h, t.info.w / 2 + 0.1, (q + 0.5) / 2, o.y, t, v)) return -1;
+      if (q === max || back(q)) return q;
+    }
+    return -1;
+  }
+  // הורדה ליד קיר: הגרר מתקדם ישר לפי ההתקדמות של ההורדה (towK), בלי קשר לדוושות
+  function rollTow(t, dt) {
+    const fx = Math.sin(t.towRH), fz = -Math.cos(t.towRH), o = originOf(t, _tw.c), k = t.towK == null ? 1 : t.towK;
+    const at = (o.x - t.towRX) * fx + (o.z - t.towRZ) * fz, sp = Math.max(0, Math.min(3, (t.towRoll * (1 - k) - at) / dt));
+    setTier(t, 'full'); t.vel.x = fx * sp; t.vel.z = fz * sp; t.w.y = 0; t.still = 0; // הצעד הפשוט נוסע לפי speed ולא לפי vel
+  }
   function stepTow(t, v) {
     const d = t.info.d, deckY = d.gc + 1.02, half = d.L / 2;
     const zs = d.hood + d.ws + d.roof + 0.1 - half + 0.62 + v.info.len / 2; // החזית — מאחורי מגן הראש והכננת
@@ -1158,6 +1200,7 @@ export default function create() {
       v.prevP.copy(v.p); v.prevQ.copy(v.q);
       v._coast = false; v._rest = false;
       if (v.moor) { stepMoor(v); continue; }
+      if (v.towRoll > 0 && v.towing) { v.sleep = false; rollTow(v, dt); }
       if (v.sleep || v.tier === 'towed') continue;
       if (catchUp && v.tier === 'simple' && v._d2 > halfR2 && !v.towing && v._skipDt < 0.2) {
         v._skipDt += dt;
@@ -1491,7 +1534,7 @@ export default function create() {
           let dh = v.heading - v._lh;
           dh = Math.atan2(Math.sin(dh), Math.cos(dh));
           v._lh = v.heading; v._lt = simT;
-          const tgt = v.destroyed ? 0 : Math.max(-0.65, Math.min(0.65, Math.atan((v.speed * dh) / dts / 9.81)));
+          const tgt = v.destroyed ? 0 : Math.max(-0.82, Math.min(0.82, Math.atan((v.speed * dh) / dts / 9.81)));
           v._lean += (tgt - v._lean) * Math.min(1, dts * 8);
         }
         _qL.setFromAxisAngle(Z_AX, LEAN_SIGN * v._lean);
