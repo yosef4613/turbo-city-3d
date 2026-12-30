@@ -506,12 +506,13 @@ export function* buildLandmarksSteps(world, env) {
       const ux = (B[0] - A[0]) / Lx, uz = (B[1] - A[1]) / Lx, vx = (D[0] - A[0]) / Lz, vz = (D[1] - A[1]) / Lz;
       const nL = Math.max(1, Math.floor(Lx / 12.5)), nW = Math.max(1, Math.floor(Lz / 2.6));
       const tiers = Math.max(1, Math.min(4, Math.round((b.h || 5.2) / 2.6)));
-      const r = rngOf(b.id * 17);
+      const r = rngOf(b.id * 17), hs = new Int8Array(nL * nW), lay = Math.sign(-uz * vx + ux * vz) || 1; // hs — גובה כל טור: פאות שנוגעות במכולה שכנה לא נבנות
       for (let i = 0; i < nL; i++) for (let j = 0; j < nW; j++) {
         const hgt = Math.max(1, tiers - (r() < 0.3 ? 1 : 0) - (r() < 0.12 ? 1 : 0));
+        hs[i * nW + j] = hgt;
         for (let k = 0; k < hgt; k++) {
           const px = A[0] + ux * (6.25 + i * 12.5) * (Lx / (nL * 12.5)) + vx * (1.3 + j * 2.6), pz = A[1] + uz * (6.25 + i * 12.5) * (Lx / (nL * 12.5)) + vz * (1.3 + j * 2.6);
-          list.push({ x: px, z: pz, y: env.H(px, pz) + 0.05 + k * 2.6, ang: Math.atan2(uz, ux), c: C[Math.floor(r() * C.length)], side: nW > 1 && j > 0 && j < nW - 1 ? 0 : j === 0 ? -1 : 1 });
+          list.push({ x: px, z: pz, y: env.H(px, pz) + 0.05 + k * 2.6, ang: Math.atan2(uz, ux), c: C[Math.floor(r() * C.length)], side: nW > 1 && j > 0 && j < nW - 1 ? 0 : j === 0 ? -1 : 1, hide: () => { const at = (q) => q >= 0 && q < nW && hs[i * nW + q] > k; return (at(j - lay) ? 1 : 0) | (at(j + lay) ? 4 : 0) | (k < hgt - 1 ? 16 : 0); } });
         }
       }
       let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -524,7 +525,7 @@ export function* buildLandmarksSteps(world, env) {
     const art = CARGO.map(([n, hex]) => board.cell(512, 96, (c, W, H) => cargoArt(c, W, H, n, hex, FONT), 512));
     list.forEach((o, i) => {
       const n = (Math.imul(i + 11, 2654435761) >>> 0) % 1000;
-      containerBox(env.geo(o.x, o.z, 'walls'), o.x, o.y, o.z, o.ang, col(o.c), n);
+      containerBox(env.geo(o.x, o.z, 'walls'), o.x, o.y, o.z, o.ang, col(o.c), n, o.hide());
       if (!o.side || n % 5) return;
       const s = o.side, nx = -Math.sin(o.ang) * s, nz = Math.cos(o.ang) * s, d = CONT.W / 2 + 0.03;
       board.add(art[(n / 5 | 0) % art.length], new THREE.PlaneGeometry(6.4, 1.2), o.x + nx * d, o.y + 1.36, o.z + nz * d, Math.atan2(nx, nz), [0.02, 0.12]);
