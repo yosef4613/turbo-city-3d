@@ -50,7 +50,7 @@ function sheet() {
 }
 
 // ---------- לוח הציור של יוני, ומטוס הנייר ----------
-registerProp('yoni_board', () => { const B = batch(); B.box('#8a6540', 0.62, 0.025, 0.46, 0, 0, 0); B.box('#f3ecd9', 0.55, 0.006, 0.4, 0, 0.016, 0); B.box('#c9ced3', 0.16, 0.02, 0.05, 0, 0.028, -0.2); B.bar('#e0a81e', [0.1, 0.03, 0.05], [0.24, 0.035, 0.1], 0.008); const m = B.mesh(), g = new THREE.Group(); g.add(m); return { group: g, size: [0.62, 0.05, 0.46], height: 0.05, dispose() { for (const o of m.userData.own) o.dispose(); } }; });
+registerProp('yoni_board', () => { const B = batch(); B.box('#8a6540', 0.62, 0.025, 0.46, 0, 0, 0); B.box('#f3ecd9', 0.55, 0.006, 0.4, 0, 0.016, 0); B.box('#c9ced3', 0.16, 0.02, 0.05, 0, 0.028, -0.2); B.pipe('#e0a81e', [0.1, 0.03, 0.05], [0.24, 0.035, 0.1], 0.008); const m = B.mesh(), g = new THREE.Group(); g.add(m); return { group: g, size: [0.62, 0.05, 0.46], height: 0.05, dispose() { for (const o of m.userData.own) o.dispose(); } }; });
 function plane() {
   const g = new THREE.BufferGeometry(), v = [0, 0, -0.3, -0.17, 0.05, 0.2, -0.02, 0.03, 0.2, 0, 0, -0.3, 0.02, 0.03, 0.2, 0.17, 0.05, 0.2, 0, 0, -0.3, -0.02, 0.03, 0.2, 0, -0.07, 0.2, 0, 0, -0.3, 0, -0.07, 0.2, 0.02, 0.03, 0.2]; g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals();
   const m = new THREE.MeshStandardMaterial({ color: 0xf7f1e0, side: THREE.DoubleSide, roughness: 0.9, emissive: 0xf7f1e0, emissiveIntensity: 0.12 }), o = new THREE.Mesh(g, m); o.castShadow = true; o.userData.own = [g, m]; return o;

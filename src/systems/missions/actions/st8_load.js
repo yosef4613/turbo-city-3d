@@ -57,7 +57,7 @@ export function loaded(k, vid) { // מה שהועמס, מהדגל (גם אחרי
 function build(k) {
   const { E } = k, Y = YARD, G = sceneGroup(E, 'm41-load'), y = groundY(E, Y.x, Y.z), at = (r, f, up = 0) => { const p = rel(Y, r, f); return new THREE.Vector3(p.x, y + up, p.z); };
   try { const V = k.V; for (const v of (V.list ? V.list() : []).filter((o) => o.id !== k.M.vehicles[TRUCK] && Math.abs(o.x - (Y.x - 5)) < 15 && Math.abs(o.z - Y.z) < 5)) V.respawnNear(v.id, rel(Y, 16, 0)); } catch { /* */ }
-  const B = batch(), O = '#e07a1a', D = '#2f353b', bar = (c, a, b, r) => B.bar(c, at(...a).toArray(), at(...b).toArray(), r), bx = (c, len, h, dp, r, f, up, e = 0) => { const p = at(r, f, up); B.box(c, len, h, dp, p.x, p.y, p.z, -Y.h + Math.PI / 2 + e); };
+  const B = batch(), O = '#e07a1a', D = '#2f353b', bar = (c, a, b, r) => B.pipe(c, at(...a).toArray(), at(...b).toArray(), r), bx = (c, len, h, dp, r, f, up, e = 0) => { const p = at(r, f, up); B.box(c, len, h, dp, p.x, p.y, p.z, -Y.h + Math.PI / 2 + e); };
   for (const f of [-8.3, 2.75]) { for (const s of [-1, 1]) { bar(O, [s * 2.05, f, 0.12], [s * 1.5, f, BEAM], 0.09); bx(D, 0.9, 0.16, 0.42, s * 2.05, f, 0.08); bar(O, [s * 1.82, f, 2.4], [s * 1.5, f + (f < 0 ? 1.5 : -1.5), BEAM], 0.045); } bar(O, [-1.6, f, BEAM], [1.6, f, BEAM], 0.09); }
   bx(O, 11.3, 0.3, 0.12, 0, -2.78, BEAM); bx('#c9640f', 11.3, 0.06, 0.3, 0, -2.78, BEAM - 0.16); bx('#c9640f', 11.3, 0.06, 0.3, 0, -2.78, BEAM + 0.16);
   // המסוע

@@ -47,10 +47,10 @@ function build(k) {
   const B = batch(), bx = (c, w, h, d, r, f, up, e = 0) => { const p = at(r, f, up); B.box(c, w, h, d, p.x, p.y, p.z, -Y.h + e); }, T = TABLE;
   bx('#9a6a3c', 1.8, 0.05, 0.75, T.r, T.f, 0.86); for (const a of [-0.8, 0.8]) for (const b of [-0.3, 0.3]) bx('#5b6067', 0.05, 0.84, 0.05, T.r + a, T.f + b, 0.42);
   bx('#efe3c2', 0.5, 0.006, 0.36, T.r - 0.45, T.f + 0.05, 0.889, 0.15); bx('#3a3f45', 0.26, 0.08, 0.26, T.r + 0.62, T.f, 0.925); bx('#d9dde1', 0.18, 0.02, 0.18, T.r + 0.62, T.f, 0.975);
-  { let p = at(4.3, 4.0, 0.03).toArray(); for (let i = 1; i <= 10; i++) { const q = at(4.3 - i * 0.22 + Math.sin(i * 0.9) * 0.18, 4.0 - i * 0.19, i === 10 ? 0.55 : 0.03).toArray(); B.bar('#3f8f4a', p, q, 0.022); p = q; } }
+  { let p = at(4.3, 4.0, 0.03).toArray(); for (let i = 1; i <= 10; i++) { const q = at(4.3 - i * 0.22 + Math.sin(i * 0.9) * 0.18, 4.0 - i * 0.19, i === 10 ? 0.55 : 0.03).toArray(); B.pipe('#3f8f4a', p, q, 0.022); p = q; } }
   // סולם, מאחורי הבריכה: הגבעה
-  for (const s of [-0.24, 0.24]) { B.bar('#d98a2b', at(s, HILL.f + PF - 0.05, 0).toArray(), at(s * 0.8, HILL.f + PF + 0.35, 1.75).toArray(), 0.03); B.bar('#b8741f', at(s, HILL.f + PF + 0.95, 0).toArray(), at(s * 0.8, HILL.f + PF + 0.4, 1.72).toArray(), 0.025); }
-  for (let i = 1; i < 6; i++) { const u = i / 6; B.bar('#f0c070', at(-0.24, HILL.f + PF - 0.05 + 0.4 * u, 1.75 * u).toArray(), at(0.24, HILL.f + PF - 0.05 + 0.4 * u, 1.75 * u).toArray(), 0.02); }
+  for (const s of [-0.24, 0.24]) { B.pipe('#d98a2b', at(s, HILL.f + PF - 0.05, 0).toArray(), at(s * 0.8, HILL.f + PF + 0.35, 1.75).toArray(), 0.03); B.pipe('#b8741f', at(s, HILL.f + PF + 0.95, 0).toArray(), at(s * 0.8, HILL.f + PF + 0.4, 1.72).toArray(), 0.025); }
+  for (let i = 1; i < 6; i++) { const u = i / 6; B.pipe('#f0c070', at(-0.24, HILL.f + PF - 0.05 + 0.4 * u, 1.75 * u).toArray(), at(0.24, HILL.f + PF - 0.05 + 0.4 * u, 1.75 * u).toArray(), 0.02); }
   const bm = B.mesh(); G.add(bm);
   // קומקום, כובע, כוסות
   const kettle = makeProp('kettle', {}); kettle.group.scale.setScalar(1.35); G.add(kettle.group);
