@@ -1029,7 +1029,7 @@ if (uNight > 0.004 && vWPos.y < 40.0 && uCheap.w < 0.5) {
 export const leanFacade = (kinds) => facadeHook(leanFrag(FACADE_FRAG, kinds));
 function patchFacade(mat) {
   mat.onBeforeCompile = facadeHook(FACADE_FRAG);
-  mat.customProgramCacheKey = () => 'tc3d-facade-10';
+  mat.customProgramCacheKey = () => 'tc3d-facade-11';
   return mat;
 }
 function facadeHook(frag) {
@@ -1047,6 +1047,12 @@ function facadeHook(frag) {
           float ny = (vec4(normal, 0.0) * viewMatrix).y;
           vec3 sk = mix(uSkyHor, uSkyTop, 0.55);
           vec3 am = mix(uSkyHor * 0.36, sk, 0.5 + 0.5 * ny);
+          // (r8-beauty) קירות בלילה: פחות ירח ושמיים על הטיח, ולמטה אור עמום וחם — כדי שהחלונות והפנסים יבלטו. ביום אין שינוי
+          if (openK && uNight > 0.0) {
+            vec3 cyn = mix(vec3(0.58, 0.53, 0.46), vec3(1.14), 1.0 - exp(-max(vFac.y, 0.0) * 0.11));
+            am *= mix(vec3(1.0), cyn * 0.70, uNight);
+            outgoingLight -= uNight * (reflectedLight.indirectDiffuse * (1.25 - min(cyn, vec3(1.0))) + reflectedLight.directDiffuse * 0.5);
+          }
           outgoingLight += diffuseColor.rgb * am * uAmb;
         }
         if (uCheap.y < 0.5 && cGlass > 0.001) {
