@@ -1146,8 +1146,8 @@ export default function create() {
       t.ow = oc && !t.cull && occ.hidden(t.wc); t.og = oc && !t.cull && occ.hidden(t.gc);
     }
     for (let k = 0; k < detOn.length; k++) { const t = detOn[k]; if (t.detail && !t.detail.dummy) show0(t.detail, !(oc && t.detail.visible && occ.hidden(detCells(t)))); }
-    if (camObj && props && props.view) props.view(camObj, occOn && shadow.on);
-    if (camObj && statics) statics.update(camObj, occOn && shadow.on, oc);
+    if (camObj && props && props.view) props.view(camObj, occOn);
+    if (camObj && statics) statics.update(camObj, occOn, oc); // r8-light: בכל הרמות (קודם רק ב-low); מה שמוסתר נשאר בהשתקפות של המים
     // כל הרחוקים שבתמונה — רשת אחת לקירות ואחת לקרקע (far_sheet.js). ב-low האריח עצמו לא מצויר (הצל — רשת אחרת, ואין השתקפות);
     // ב-medium/high (r4-fast2x) הוא רק יורד משכבה 0: הצל וההשתקפות ממשיכים לצייר אותו (או את הזוג שלו), והמצלמה הראשית — את הרשת
     const sh = sheets && sheetOn && fr ? sheets : null, low = shadow.on;
@@ -1579,7 +1579,7 @@ export default function create() {
     async prewarm() {
       if (fb) return null;
       const t0 = performance.now();
-      if (statics && shadow.on) statics.prime(); // low — static_cull.js
+      if (statics) statics.prime(); // static_cull.js
       const jobs = [];
       // כל האריחים לכרטיס כבר עכשיו (קודם: 2–4 מ"ב באמצע נסיעה, בפעם הראשונה שרואים אריח), ואז המערכים יוצאים מהזיכרון
       // לפני מסך הפתיחה — רק מה שליד השחקן (NEAR_UP); השאר אחריו, רשת בכל כמה פריימים: בתפריט מהר, ובמשחק לאט (uploadRest)
