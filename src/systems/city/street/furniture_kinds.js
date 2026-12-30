@@ -280,7 +280,7 @@ function blossoms(b, x, y, z, r, h, seg, seed, sx = 1, sz = 1) {
 function bike(b, x, z, k, par) {
   // אופניים לאורך x מרחוק (מקרוב — הדגם שרוכבים עליו, parked_kinds.js bikePart): צמיג, חישוק בהיר, שלדה, כנפיים, אוכף וכידון — אותן נקודות כמו mesh_moto.js
   const R = 0.34, w = 0.535, y = R, T = (p, q, r, c, m) => { const o = b.g.count; b.rod(p, q, r, c); if (m) for (let i = o; i < b.g.count; i++) b.g.q[i * 4] = m; };
-  for (const s of [-1, 1]) { b.ring(x + s * w, y, z, R, R - 0.035, 10, C.dark); b.ring(x + s * w, y, z, R - 0.03, R - 0.065, 10, C.steel); }
+  for (const s of [-1, 1]) { b.ring(x + s * w, y, z, R, R - 0.035, 8, C.dark); b.ring(x + s * w, y, z, R - 0.03, R - 0.065, 8, C.steel); }
   const bb = [x - 0.1, 0.29, z], sc = [x - 0.27, 0.84, z], ht = [x + 0.355, 0.94, z], hb = [x + 0.305, 0.77, z], p = par[0];
   T(sc, ht, 0.019, k, p); T(hb, bb, 0.027, k, p); T(bb, sc, 0.02, k, p); T(hb, ht, 0.026, k, p); T([x - w, y, z], bb, 0.016, k, p); T([x - w, y, z], sc, 0.014, k, p); T([x + w, y, z], hb, 0.02, k, p);
   T(ht, [ht[0] + 0.02, 1.06, z], 0.014, C.dark); T([ht[0] + 0.03, 1.06, z - 0.28], [ht[0] + 0.03, 1.06, z + 0.28], 0.017, C.dark); T(sc, [sc[0] - 0.04, 0.97, z], 0.014, C.steel);

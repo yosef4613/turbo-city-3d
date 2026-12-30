@@ -193,7 +193,7 @@ export class PullSet {
     const i = this.n++;
     const e = Float32Array.from(M.elements || M);
     this.kind.push(kind); this.M.push(e); this.tint.push(tint ? [tint[0], tint[1], tint[2]] : [1, 1, 1]);
-    this.cls.push(cls); this.sh.push(!!shadow); this.x.push(e[12]); this.z.push(e[14]); this.slot.push(-1);
+    this.cls.push(cls); this.sh.push(shadow === 'near' ? 2 : shadow ? 1 : 0); /* near — מטיל צל רק עד 14 מ' (אופניים: מרחוק הצל הוא קווים דקים מפיקסל) */ this.x.push(e[12]); this.z.push(e[14]); this.slot.push(-1);
     this.dirty = true;
     if (this.toDeep[kind] != null) this.deepItem[i] = this.deep.add(this.toDeep[kind], e, tint, cls, shadow);
     return i;
@@ -350,7 +350,7 @@ export class PullSet {
       if (!this.sh[i]) continue;
       const dx = this.x[i] - cx, dz = this.z[i] - cz;
       const d2 = dx * dx + dz * dz;
-      if (d2 <= S2) { k = this._put(i, k, d2); P.push(i); }
+      if (d2 <= S2 && (this.sh[i] !== 2 || d2 < 196)) { k = this._put(i, k, d2); P.push(i); }
     }
     this.shadowCount = k;
     for (let q = 0; q < L.length; q++) {

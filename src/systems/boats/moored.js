@@ -149,11 +149,12 @@ export default function create() {
       for (let i = 0; i < L.length; i++) { const s = L[i]; if (s.on && Math.abs(s.x - v.x) < 25 && Math.abs(s.z - v.z) < 25 && overlap(s, v, sp)) show(s, false); }
     }
     // מתמלא כשהשחקן רחוק: הסירה שחזרה בדיוק למקום שלה (או קרוב אליו) נעלמת והציור חוזר
-    if (away.size) for (const id of [...away]) {
+    if (away.size && !adopt) for (const id of [...away]) { // (אחרי טעינה — רק כשהסירות שנשמרו כבר הוחזרו)
       const s = MOOR.get(id);
       if (!s) continue;
       if (s.on) show(s, false);
       if (!far(s, p, REFILL)) continue;
+      if (mine.some((m) => { const v = m.slot === id && V().get(m.vid); return v && !overlap(s, v, V().spec(v.type), 1); })) continue; // (r8-bikes) הסירה שלו עוד קיימת, במקום אחר
       const on = boats.filter((v) => overlap(s, v, V().spec(v.type), 1));
       if (on.some((v) => v.driver !== 'none' || !mine.some((m) => m.vid === v.id))) continue;
       for (const v of on) V().despawn(v.id);
@@ -199,6 +200,7 @@ export default function create() {
       setSail(foot ? null : sailing());
       if (adopt === 1 && back) { // אחרי שכל המערכות נטענו
         for (const q of back) {
+          if (q.me) { const l = call('player', 'lastVehicle'), g = l && V().get(l); if (g && /^boat_/.test(g.type)) mine.push({ vid: l, slot: q.slot }); continue; }
           const b = q.v, vid = V().spawn(b.type, { x: b.x, z: b.z, heading: b.heading }, { driver: 'none', color: b.color || undefined, plate: b.plate || undefined, custom: b.custom || undefined });
           if (!vid) continue;
           if (b.damage > 0) V().setDamage(vid, Math.min(0.85, b.damage));
@@ -213,12 +215,16 @@ export default function create() {
     // (r8-bikes) גם הסירות שעזבו רחוק נשמרות (עד KEEP): איפה, באיזה צבע ומאיזה מקום. זו שהשחקן בה או לידה — אצל player
     save() {
       const me = call('player', 'savedVehicle');
-      return { away: [...away], boats: back || mine.filter((m) => m.vid !== me).map((m) => ({ v: V().saveState(m.vid), slot: m.slot })).filter((q) => q.v) };
+      return { away: [...away], boats: back || mine.map((m) => {
+        if (m.vid === me) return { me: 1, slot: m.slot };
+        const v = V().saveState(m.vid), q = V().moored(m.vid);
+        return { v: v && q ? { ...v, x: q.x, z: q.z, heading: q.heading } : v, slot: m.slot };
+      }).filter((q) => q.v || (q.me && q.slot)) };
     },
     load(s) {
       const last = call('player', 'lastVehicle');
       for (const m of mine) if (m.vid !== last && V().get(m.vid)) V().despawn(m.vid);
-      back = s && Array.isArray(s.boats) ? s.boats.filter((q) => q && q.v && /^boat_/.test(q.v.type) && Number.isFinite(q.v.x) && Number.isFinite(q.v.z)).slice(0, KEEP) : null;
+      back = s && Array.isArray(s.boats) ? s.boats.filter((q) => q && (q.me || (q.v && /^boat_/.test(q.v.type) && Number.isFinite(q.v.x) && Number.isFinite(q.v.z)))).slice(0, KEEP + 1) : null;
       mine.length = 0; pend = null;
       const a = new Set((s && Array.isArray(s.away) ? s.away : []).filter((id) => typeof id === 'string'));
       for (const id of [...away]) if (!a.has(id)) { const q = MOOR.get(id); if (q) show(q, true); else away.delete(id); }

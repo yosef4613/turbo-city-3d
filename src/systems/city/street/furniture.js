@@ -173,11 +173,11 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
     // (r8-bikes) שני הזוגות של המתקן — כל אחד פריט באותה רשת (בלי קריאת ציור) בצבע שלו: כשלוקחים אותו הוא כבה, ואופניים אמיתיים באותו צבע במקומו
     if (kind === 'bikes') {
       const top = kindOf('st:bikeHi', () => bikePart(0, P)), mid = kindOf('st:bikeMid', () => bikePart(1, P)), n = BIKE_COLORS.length;
-      if (set.lod[top] == null) { set.setLod(mid, kindOf('st:bikeFar', () => partsOf(KINDS.bikeFar, P)), 24, true); set.setLod(top, mid, 9, true); }
+      if (set.lod[top] == null) { set.setLod(mid, kindOf('st:bikeFar', () => partsOf(KINDS.bikeFar, P)), 14, true); set.setLod(top, mid, 7, true); }
       const c0 = Math.floor(hash1(Math.round(x * 7) + Math.round(z * 13) * 31) * n), c1 = (c0 + 1 + Math.floor(hash1(Math.round(x * 11) + Math.round(z * 5) * 17) * (n - 1))) % n;
       for (const [lx, lz, ci] of [[-0.75, -0.14, c0], [0.55, 0.15, c1]]) {
         const bx = x + lx * ux - lz * fx, bz = z + lx * uz - lz * fz, color = BIKE_COLORS[ci]; // ‎+x מקומי = (ux, uz), ‎+z = ‎−(fx, fz)
-        racks.push({ id, x: bx, z: bz, y, heading: Math.atan2(ux, -uz), color, item: item(top, pose(bx, y, bz, ang), col(color), D.cls || CLS_SMALL, 1) });
+        racks.push({ id, x: bx, z: bz, y, heading: Math.atan2(ux, -uz), color, item: item(top, pose(bx, y, bz, ang), col(color), D.cls || CLS_SMALL, 'near') });
       }
     }
     return rec;
