@@ -12,16 +12,16 @@ import { buildCar, buildWheel } from '../../vehicles/mesh_car.js';
 import { buildMoto } from '../../vehicles/mesh_moto.js';
 import { liveryBands } from '../../vehicles/trim.js';
 import { LG } from '../../vehicles/geo.js';
-import { decalUV } from '../../vehicles/plates.js';
+import { DECAL_Y, PLATE_PX, decalUV } from '../../vehicles/plates.js';
 
 const PAINT = [K.CARPAINT, 0, 3, 0], GLASS = [K.CARGLASS, 0, 3, 0], PL = [K.PLAIN, 0, 3, 0];
 const g3 = (v) => [v, v, v];
 const DARK = g3(0.012), RUB = g3(0.014), HUB = g3(0.34), PLATE = col('#F2C21B'), HEAD = g3(0.72), TAIL = col('#A3130F'), GL = [0.010, 0.013, 0.017];
 // (r8-bikes) הלוחיות והכיתובים באטלס של התפאורה (props.js propAtlas): לוחית 0, והמספר של כל מופע — ב-pull.js (aFac.x = PLF). decal — UV של
-// האטלס של vehicles (plates.js, שורות 14–19) → כאן
+// האטלס של vehicles (plates.js, משורת הכיתובים, DECAL_Y) → כאן
 export const PLF = 77;
 const PF = [PLF, 0], PX = 2, plateUV = (u, v) => [(PX + u * (128 - PX * 2)) / 512, 1 - (512 + 32 - 1 - v * 30) / ATLAS_H];
-const plateCellUV = [...plateUV(0, 0), ...plateUV(1, 1)], decal = (u, v) => [u, 1 - (768 + ((1 - v) * 1536 - 896) / 2) / ATLAS_H];
+const plateCellUV = [...plateUV(0, 0), ...plateUV(1, 1)], decal = (u, v) => [u, 1 - (768 + ((1 - v) * PLATE_PX - DECAL_Y) / 2) / ATLAS_H];
 
 // חתכים נקיים: חלון אמיתי רק בתא הנוסעים; near — כל החתכים, far — רק נקודות השבירה
 function sections(c, tol) {

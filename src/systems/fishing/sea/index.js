@@ -29,7 +29,7 @@ export async function createSea(ctx, core) {
   const useBait = (id) => { const b = core.engine().bait(id); if (!b || b.reuse) return; if (G.rental && G.rental.baits[id] > 0) G.rental.baits[id]--; else core.gear.use(id); };
 
   // ---------- הים עכשיו ----------
-  const PRE = { clear: [0.35, 0], cloudy: [0.6, 0.1], rain: [0.8, 0.35], fog: [0.15, 0], storm: [1, 1] };
+  const PRE = { clear: [0.35, 0], cloudy: [0.6, 0.1], rain: [0.8, 0.35], fog: [0.15, 0], storm: [1, 1], snow: [0.25, 0.1] };
   function sea() { const k = call('render', 'weather') || 'clear', q = PRE[k] || PRE.clear; return model.seaState({ kind: k, wind: q[0], swell: q[1], gust: Math.sin(ctx.clock.t * 0.05) * 1.2 }); }
 
   // ---------- שאלות (חלון הבחירה של המשחק) ----------

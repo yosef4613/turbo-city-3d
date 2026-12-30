@@ -136,7 +136,7 @@ export function createFleet({ ctx, root, layout, pre = null, finals = null, rows
   const patcher = createPatcher(tex, getR);
   const rowState = TABLE.map(() => ({ painted: false, logos: false, final: false })); // final — השורה הגמורה מה-Worker כבר בקנבס
   let loadStarted = !!finals, loadDone = !!finals, loadP = finals ? Promise.resolve() : null;
-  const dirtyRows = () => { let n = 0; for (let r = 0; r < ROWS; r++) { const st = rowState[r]; if (!st.brand && !st.final && (!st.painted || st.logos !== (!!finals || logosLoaded(TABLE[r].id)))) n++; } return n; };
+  const dirtyRows = () => { let n = 0; for (let r = 0; r < ROWS; r++) { const st = rowState[r]; if (st.brand) continue; if (!st.final && (!st.painted || st.logos !== (!!finals || logosLoaded(TABLE[r].id)))) n++; } return n; };
   function paintDirty(max) {
     let n = 0;
     for (let r = 0; r < ROWS && n < max; r++) {

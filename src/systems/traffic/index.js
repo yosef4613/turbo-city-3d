@@ -5,6 +5,7 @@
 // מוותר על הפנייה / נעלם כשלא רואים אותו; מעל 17 שנ׳ — נעלם בכל מקרה (המטרה: אף פעם לא פקק תקוע).
 // תחבורה ותפאורה (אוטובוסים, רכבת, מטוסים, אוניות, מעבורת) — transit.js. ראשי הרמזורים — heads.js (רק כש-city לא מציירת אותם).
 import { VIEW } from '../../shared/view_focus.js';
+import { flightView as FV } from '../../shared/flight_view.js';
 import * as THREE from 'three';
 import { HARBOR, TB } from '../../shared/bigbridges.js';
 import { buildNetSteps, pointAt, project } from './lanes.js';
@@ -129,8 +130,9 @@ export default function create() {
     const dm = cfg.districts[focus.district] ?? 1;
     // איכות נמוכה (סבב 3, מהירות): 70% מהרכבים — פחות פיזיקה, פחות נהגים וירטואליים ופחות קריאות ציור
     const R = ctx.api('render');
+    // r5-fly: גבוה מעל הרחוב — עד חצי (כל רכב נולד ונמחק תוך שניות במהירות טיסה)
     const qm = R && R.quality && R.quality() === 'low' ? 0.7 : 1;
-    return Math.max(0, Math.min(cfg.count.max, Math.round(cfg.count.base * density * easeK * (VIEW.on ? VIEW.cars : 1) * hourMul() * dm * qm)));
+    return Math.max(0, Math.min(cfg.count.max, Math.round(cfg.count.base * density * easeK * (VIEW.on ? VIEW.cars : 1) * hourMul() * dm * qm * (1 - 0.5 * FV.k))));
   }
   // שדה הראייה: המצלמה מאחורי השחקן ומביטה לכיוון שלו (דטרמיניסטי, לא תלוי בציור)
   function visible(x, z) {
@@ -161,7 +163,7 @@ export default function create() {
     const a = pool.pop() || { path: [], holds: [] };
     a.id = nextId++;
     a.vid = vid; a.type = type;
-    a.len = sp.len; a.wid = sp.w; a.wb = sp.wb; a.kind = sp.kind; a.hgt = sp.h || 1.5; a.color = opts.color ?? null;
+    a.mine = null; a.len = sp.len; a.wid = sp.w; a.wb = sp.wb; a.kind = sp.kind; a.hgt = sp.h || 1.5; a.color = opts.color ?? null;
     a.p = paramsFor(sp.kind, opts.aggressive ?? rngDrv.chance(cfg.idm.aggressive));
     a.lane = lane; a.s = s; a.d = 0; a.laneDist = 0;
     a.path.length = 0; a.holds.length = 0;
@@ -173,10 +175,10 @@ export default function create() {
     a.owner = opts.owner || 'traffic'; a.behavior = opts.behavior || 'cruise'; a.goal = null; a.route = opts.route || null; a.routeK = 0; a.offRoute = false;
     a.ignoreSig = a.behavior === 'flee' || a.behavior === 'race';
     a.routePts = null; a.routeI = 0; a.rMarks = null; a.goalPlayer = false;
-    a.ovWait = 0; a.ovCreep = false; a.tight = false; a.revT = 0; a.pushT = 0; a.revSteer = 0;
-    a.bus = opts.bus || null; a.yieldT = 0; a.shakenT = 0; a.hornT = 0; a.lostT = 0; a.overtake = null; a.pseudo = false;
+    a.ovWait = 0; a.ovCreep = false; a.tight = false; a.offT = 0; a.revT = 0; a.pushT = 0; a.revSteer = 0;
+    a.bus = opts.bus || null; a.haul = opts.haul || null; a.yieldT = 0; a.shakenT = 0; a.hornT = 0; a.lostT = 0; a.overtake = null; a.pseudo = false;
     a.holdT = 0; a.age = 0; a.counted20 = false; a.counted30 = false; a.dead = false; a.prevDist = 0;
-    a.udt = 0; a.tick = false; a.tierK = 1; a.ovRef = 'ov' + a.id; a.far = false;
+    a.udt = 0; a.tick = false; a.tierK = 1; a.ovRef = 'ov' + a.id; a.offRef = 'off' + a.id; a.far = false;
     // כל השדות כבר כאן ובאותו סדר (גם אלה שנכתבים רק לפעמים) — צורה אחת לכל הסוכנים: גישה מונומורפית ובלי קופסאות למספרים
     a.fleet = false; // r4-gfx-inside2: הצי של טורבו (הסוכנים ממוחזרים)
     a.co = null; // r5-econ: מונית של חברת המוניות — הדגם המקורי
@@ -201,9 +203,9 @@ export default function create() {
     const i = agents.indexOf(a);
     if (i >= 0) agents.splice(i, 1);
     byVid.delete(a.vid);
-    if (a.bus && transit) transit.onDrop(a);
+    if ((a.bus || a.haul) && transit) transit.onDrop(a);
     if (despawn) { V().despawn(a.vid); stats.despawned++; }
-    a.path.length = 0; a.holds.length = 0; a.bus = null; a.route = null; a.goal = null;
+    a.path.length = 0; a.holds.length = 0; a.bus = null; a.haul = null; a.route = null; a.goal = null;
     pool.push(a);
   }
 
@@ -292,7 +294,8 @@ export default function create() {
   function trySpawn(initial) {
     const r = rngSpawn;
     const sc = cfg.spawn;
-    const th = r.next() * Math.PI * 2;
+    // r5-fly: טסים מהר — הרכבים מופיעים לפנים (±60°), ולא מאחור, שם הם נמחקים אחרי שנייה
+    const u = r.next(), th = FV.fast ? Math.atan2(-Math.cos(focus.h), Math.sin(focus.h)) + (u * 2 - 1) * 1.05 : u * Math.PI * 2;
     const rad = initial ? sc.initialMin + r.next() * (sc.max - sc.initialMin) : sc.min + r.next() * (sc.max - sc.min);
     const px = focus.x + Math.cos(th) * rad, pz = focus.z + Math.sin(th) * rad;
     const C = net.cell;
@@ -354,7 +357,7 @@ export default function create() {
   let predicting = false; // הרשומה היא תחזית (איפה שהשחקן יהיה), לא המקום שלו עכשיו
   function pushPseudo(ref, ln, s, lat, len, w, v, along) {
     const e = pseudoPool.pop() || { holds: EMPTY, path: EMPTY };
-    e.pseudo = true; e.ref = ref; e.lane = ln; e.s = s; e.len = len; e.wid = w; e.lat = lat;
+    e.pseudo = true; e.ref = ref; e.mine = (ref && ref.towed) || null; e.lane = ln; e.s = s; e.len = len; e.wid = w; e.lat = lat;
     e.v = v; e.vAlong = along; e.p = cfg.idm.car; e.acc = 0; e.d = lat;
     e.zeb = false; e.soft = predicting;
     drv.laneAdd(ln, e);
@@ -467,7 +470,7 @@ export default function create() {
         if (!hard && !soft) continue;
         const ln = E[k];
         const e = pseudoPool.pop() || { holds: EMPTY, path: EMPTY };
-        e.pseudo = true; e.ref = X; e.lane = ln; e.s = E[k + 1]; e.len = 3.4; e.wid = 3; e.lat = 0;
+        e.pseudo = true; e.ref = X; e.mine = null; e.lane = ln; e.s = E[k + 1]; e.len = 3.4; e.wid = 3; e.lat = 0;
         e.v = 0; e.vAlong = 0; e.p = cfg.idm.car; e.acc = 0; e.d = 0; e.zeb = true; e.soft = !hard;
         drv.laneAdd(ln, e);
         ln.pedStep = stepNo;
@@ -529,10 +532,12 @@ export default function create() {
       policeCars.push(pc);
     }
   }
+  const portObstacle = (ref, x, z, h, v, len, w, cache = null) => addObstacle(ref, x, z, h, v, len, w, cache);
   function buildObstacles() {
     clearPseudos();
+    if (transit && transit.port) transit.port.obstacles(portObstacle); // גוררי הנמל שחוצים את רחוב הרציף, ונגררים של משאיות (systems/port/trailer.js)
     if (!focus.ok || focus.mode === 'view') return;
-    if (focus.mode === 'drive' && focus.vid) {
+    if (FV.on && FV.alt > 6) { /* r5-fly: השחקן באוויר — לא מכשול בכביש (הרכבים מתחתיו עצרו וצפרו) */ } else if (focus.mode === 'drive' && focus.vid) {
       const sp = focus.spec || FALLBACK_DIMS;
       addObstacle('player', focus.x, focus.z, focus.h, focus.v, sp.len, sp.w, null);
     } else {
@@ -556,6 +561,9 @@ export default function create() {
     for (let i = 0; i < agents.length; i++) {
       const a = agents[i];
       const ov = a.overtake;
+      // רכב תנועה שהוסט בתאונה ועומד מחוץ לנתיב שלו: מכשול בכל נתיב שהוא באמת חוסם (r8-play). קודם היה רשום רק בנתיב המקורי,
+      // ומי שבא ממול נכנס בו ודחף אותו לאחור, יחד עם מי שעמד לידו (המונית ש"גררה את יוסף ברוורס")
+      if (a.offT > 0.5) { obsAt(a.offRef, a.x, a.z, a.h, a.v, a.len, a.wid, null, 0, 2); continue; }
       if (!ov || a.lat > -0.8) continue;
       project(ov.opp, a.x, a.z, null, po);
       if (po.s < -a.len || po.s > ov.opp.L + a.len) continue;
@@ -835,10 +843,10 @@ export default function create() {
     for (let i = agents.length - 1; i >= 0; i--) {
       const a = agents[i];
       a.udt += dt;
-      const dx = a.x - focus.x, dz = a.z - focus.z, d2 = dx * dx + dz * dz;
+      const dx = a.x - focus.x, dz = a.z - focus.z, d2 = dx * dx + dz * dz + FV.alt * FV.alt; // r5-fly: והגובה (0 ברחוב)
       // היסטרזיס: גבול הדרגה זז 10 מ' לכיוון הדרגה הנוכחית
       let k = 1;
-      if (a.owner === 'traffic' && !a.overtake && !(a.revT > 0) && !(a.shakenT > 0) && !(a.yieldT > 0) && a.lostT === 0) {
+      if ((a.owner === 'traffic' || a.owner === 'port') && !a.overtake && !(a.revT > 0) && !(a.shakenT > 0) && !(a.yieldT > 0) && a.lostT === 0) {
         const hn = a.tierK === 1 ? TIER.hyst : -TIER.hyst, hm = a.tierK <= TIER.midK ? TIER.hyst : -TIER.hyst;
         const n = TIER.near + hn, m = TIER.mid + hm;
         k = d2 < n * n ? 1 : d2 < m * m ? TIER.midK : farK;
@@ -879,6 +887,7 @@ export default function create() {
       // נדחף מהנתיב (התנגשות) — מסמנים
       const off = Math.abs(a.d - a.lat);
       a.lostT = off > 4.5 ? a.lostT + dt : 0;
+      a.offT = off > 2.5 && Math.abs(a.v) < 1.5 && !a.overtake ? a.offT + dt : 0; // עומד ממש בנתיב אחר (עד ~2 מ' — עקיפה שבוטלה, הוא עוד חוסם את שלו)
     }
     // 3) מכשולים חיצוניים
     buildObstacles();
@@ -958,7 +967,7 @@ export default function create() {
         if (cadence(a, 30) && breakJam(a)) continue;
         // לא נפתר, ורואים אותו: עובר לאט ובזהירות בין מי שעומד (drive: pushT2) — במקום להיעלם מול העיניים
         if (a.jamT > jb + 3 && !(a.pushT2 > 0) && cadence(a, 30)) a.pushT2 = 6;
-        const mine = a.owner === 'traffic' || a.owner === 'bus';
+        const mine = a.owner === 'traffic' || a.owner === 'bus' || a.owner === 'port';
         // השחקן (או רכב שהשאיר) חוסם, ורואים את זה — לא נעלמים מול העיניים: עומדים וצופרים, ועוקפים כשאפשר (tryOvertake)
         // (reason free — הדרך התפנתה והוא רק מתחיל לנסוע: נותנים לו עוד כמה שניות)
         if (mine && (!visible(a.x, a.z) || (a.jamT > jf + (a.reason === 'free' ? 2.5 : 0) && chainLegit(a) !== 'player'))) {
@@ -974,14 +983,14 @@ export default function create() {
       if (a.lostT > 3 && !visible(a.x, a.z)) {
         const p = pointAt(a.lane, Math.max(0, Math.min(a.lane.L, a.s)), tmpP);
         if (a.lane.bridge || deckLift(p.x, p.z) > 0.8) {
-          if (a.owner === 'traffic' || a.owner === 'bus') { dropAgent(a, true); continue; }
+          if (a.owner === 'traffic' || a.owner === 'bus' || a.owner === 'port') { dropAgent(a, true); continue; }
         } else {
           V().teleport(a.vid, { x: p.x, z: p.z, heading: Math.atan2(p.tx, -p.tz) });
           a.lostT = 0; a.vT = 0;
         }
       }
       // מתחת לסיפון (נפל מהגשר / הופיע מתחתיו) — הרכב לא יעלה בחזרה לבד: מעלימים (B07)
-      if (cadence(a, 30) && (a.owner === 'traffic' || a.owner === 'bus')) {
+      if (cadence(a, 30) && (a.owner === 'traffic' || a.owner === 'bus' || a.owner === 'port')) {
         // (רק בנתיב גשר או מעל מים — לא רכב בכביש שעובר מתחת למחלף)
         if ((a.lane.bridge || ctx.api('world').isWater(a.x, a.z)) && deckLift(a.x, a.z) > 1.5) {
           const g = V().get(a.vid);
@@ -1181,6 +1190,7 @@ export default function create() {
       V().setControls(vid, { brake: 1 });
       dropAgent(a, false);
     },
+    harbourShut(names, on) { if (transit && transit.shut) transit.shut(names, on); }, // סערה: המעבורת וסירות הדייגים לא יוצאות
     fleet: () => (transit && transit.fleet ? transit.fleet() : []), // האוניות והמעבורת עצמן ({kind, x, z, L}; לקריאה בלבד) — הסקיפר נותן להן זכות קדימה
     transit: () => (transit ? transit.counts() : { buses: 0, trains: 0, planes: 0, ships: 0 }),
     // סרט הפתיחה: המסלול פנוי למטוס של הסרט (airport/ops.js)
@@ -1188,7 +1198,13 @@ export default function create() {
     // סרט הפתיחה: מקדמים את הרכבות עד שהשעון שלהן הוא sec, כדי שרכבת תעבור על גשר המיתרים בשוט שלו
     railSkip(sec) { if (transit && transit.railSkip && sec > simT) transit.railSkip(sec - simT, focus); },
     // הקרונות של הרכבות במרחק ≤ r — נוספים ל-out: {x,y,z,heading,len,w,h,side} (לשחקן ברגל: הרכבת היא קיר, לא רוח)
-    trainsNear(x, z, r, out) { const R = transit && transit.rail ? transit.rail() : null; if (R && R.near) R.near(x, z, r, out); return out; },
+    trainsNear(x, z, r, out) { const R = transit && transit.rail ? transit.rail() : null; if (R && R.near) R.near(x, z, r, out); if (transit && transit.port) transit.port.near(x, z, r, out); return out; },
+    makeShip: (kind, name, liv) => (transit && transit.makeShip ? transit.makeShip(kind, name, liv) : null),
+    trainLeaves(station, sec) { const R = transit && transit.rail ? transit.rail() : null; return (R && R.leave && R.leave(station, sec)) || null; },
+    callTrain(station, dist) { const R = transit && transit.rail ? transit.rail() : null; return R && R.call ? R.call(station, dist) : 0; },
+    rail: () => (transit && transit.rail ? transit.rail() : null), // הרכבות (train.js): לוח הזמנים, ההליכה ברציף ובקרון, ולבדיקות
+    ferry: () => (transit && transit.port ? transit.port.ferry.status() : null), // לוח המעבורת לאי
+    port: () => (transit ? transit.port || null : null), // הנמל (systems/port) — למשמרות ולבדיקות
     // האוניות והמעבורת ליד הסירה של השחקן: {x,z,heading,len,w,v}
     shipsNear(x, z, r, out) { return transit && transit.shipsNear ? transit.shipsNear(x, z, r, out) : out; },
     boatAt: (x, z, pad) => !!(transit && transit.mooredAt && transit.mooredAt(x, z, pad)),
@@ -1236,7 +1252,7 @@ export default function create() {
       // השורות עוד לא מוכנות (מחשב עמוס) — לא עומדים ומחכים: הצי עולה בלי הלוגואים, ו-fleet.preload מחכה להן ב-prewarm
       const finals = rowsP ? await Promise.race([rowsP, new Promise((r) => { setTimeout(r, 30, null); })]) : null;
       farCars = createFarCars({ ctx, root, isSiren: (t) => SIREN_TYPES.has(t) });
-      transit = await sliced(createTransitSteps({ ctx, cfg, net, world, root, drv, spawnAt, dropAgent, nearestLane, agents, byVid, visible, now: () => simT, idm, far: farCars, co: co_, field: airport.hasField(world) }));
+      transit = await sliced(createTransitSteps({ ctx, cfg, net, world, root, drv, spawnAt, dropAgent, nearestLane, clearAt, dijkstra, adopt: (vid, type, lane, s, opts) => newAgent(vid, type, specOf(type) || FALLBACK_DIMS, lane, s, opts), agents, byVid, visible, now: () => simT, idm, far: farCars, co: co_, field: airport.hasField(world) }));
       await breathe();
       transit = airport.withAirport(transit, { ctx, world, root, pre: preFleet, finals, rowsP, co: co_ }); // שדה התעופה החי (סבב 3)
       await breathe();
@@ -1333,7 +1349,7 @@ export default function create() {
     frame(alpha, real) {
       // השכבה הרחוקה (farcars.js, קריאת ציור אחת): רכבים רחוקים במקום הרכב המלא (אחרי frame של vehicles — היא קודמת
       // לנו בסדר המערכות), ובתוך transit.frame — קרונות ואוניות רחוקים; end סוגר את הפריים
-      if (farCars) { farCars.begin(); farCars.cars(agents); }
+      if (farCars) { farCars.begin(); farCars.cars(agents); if (transit && transit.port) farCars.cars(transit.port.yardCars()); }
       if (heads) heads.frame(focus, real);
       if (fire) fire.frame();
       if (transit) transit.frame(alpha, real, focus);

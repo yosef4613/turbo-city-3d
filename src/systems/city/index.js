@@ -3,6 +3,7 @@
 // בנייני ציון (landmarks.js), שטחים בנויים (areas.js), תפאורה ושלטים (props.js, brands.js).
 // הגאומטריה ממוזגת לאריחים של 500×500 מ' — חומר אחד לבניינים, אחד לכבישים, אחד לסימונים (מעט קריאות ציור).
 // שכבת הפרטים (מרפסות, דודי שמש, סוככים) נבנית רק לאריחים קרובים למצלמה ונעלמת ברחוקים.
+import { flightView as FV } from '../../shared/flight_view.js';
 import { colBox } from '../../shared/boxes.js';
 import * as THREE from 'three';
 import { PADS, padLift, slabLift } from '../../shared/pads.js';
@@ -12,8 +13,8 @@ import { aStar } from 'ngraph.path';
 import { MeshBVH } from 'three-mesh-bvh';
 import { Geo } from './geo.js';
 import { packPair, transfers } from './tiles.js';
-import { createSurface } from './surface.js';
 import { unify, createFarSheet } from './far_sheet.js';
+import { createSurface } from './surface.js';
 import { REFL_LAYER } from '../../shared/layers.js';
 import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
 import { districtBoxes, districtIn, piersOf, pointInPoly, tileKeyOf } from '../../shared/roads_args.js';
@@ -54,6 +55,8 @@ const FAR2 = { high: 1400, medium: 1000, low: 420 };
 const THIN = 0.5; // מ' — רוחב משולש = 2·שטח / הצלע הארוכה
 const THIN_G = 1.2; // מ' — בקרקע ברמה 3: בלי רצועות צרות (ראשי אבני שפה, שוליים, איי תנועה צרים); הכבישים והמדרכות נשארים
 const LOD_HYST = 25;
+// r5-fly: מכלי טיס המרחק לאריח הוא באלכסון (עם הגובה), והספים מתקצרים עד ל-LOD_FLY מהם
+const LOD_FLY = 0.65;
 // זוג אריחים "קל" מתאחד לאריח אחד: אחד מהם עם פחות מ-MERGE_MIN משולשים (ברמה הקרובה), או שניהם יחד פחות מ-MERGE_SUM
 const MERGE_MIN = 3000, MERGE_SUM = 14000;
 const SMALL_TRI = 0.8; // מ' — "משולש קטן" ב"שאר הקירות" (לא מצויר באריח רחוק ולא מטיל צל ב-low)
@@ -64,6 +67,7 @@ const SH_CELL = 50, SH_REACH = 180, SH_MOVE = 20, SH_MAXLEN = 250, SH_CAP0 = 240
 // סבב 6: low 110→60 (דוח GPU אמיתי ב-low קבוע: הצוואר הוא מילוי פיקסלים — 49 מ"ש ביום, 56 בלילה; 46 קריאות בלבד)
 // ‏?gpuprobe (UHD, ‏low): בגבעות בלילה החזיתות 7.7 מ"ש (29%) — וילות עם זכוכית מהרצפה לתקרה קרוב לתצפית → low 60→35
 const INT_DIST = { high: 420, medium: 280, low: 35 };
+const FLY_NOSHADOW = 100; // כמו ב-render: מפת הצל של low דועכת 88–125 מ' מהמצלמה, והיא גבוהה מהכלי ב-6–10 מ'
 const PREWARM_MS = 12000; // city.prewarm — לא יותר מזה (מסך הטעינה)
 // המרחק מנקודה לקטע. בלי אובייקט לכל קריאה (heightOnRoad נקרא לכל גלגל בכל צעד): מחזיר את המרחק, והנקודה הקרובה
 // והפרמטר — במערך SD של המודול: [x, z, t] (תקפים עד הקריאה הבאה)
@@ -388,6 +392,7 @@ export default function create() {
     try { M = ctx.api('missions'); } catch { return false; }
     if (!M || typeof M.isDone !== 'function') return false;
     try {
+      if (M.flag && M.flag('ss_air.rocks')) return true; // סיפור צד "התרופה מהאוויר": הסלעים ירדו שוב
       if (M.isDone('m14')) return false;
       if (M.isDone('m12') || M.isDone('m13')) return true;
       const a = typeof M.active === 'function' ? M.active() : null;
@@ -438,6 +443,7 @@ export default function create() {
     cablecar: () => (lm && lm.cablecar) || null,
     clocktower: () => (lm && lm.clocktower) || null, // מגדל השעון בכיכר (r4-fortress)
     fortress: () => (lm && lm.fortress) || null, // מבצר הצוק (r4-fortress)
+    cruise: () => (lm && lm.cruise) || null, // מסוף הנוסעים (r6-cruise): info(), quay, flap
     // מגדל הרקיע (r3-skytower): info() / show() / startShow(delay) — לבדיקות ולממשק
     skytower: () => (lm && lm.skytower) || null,
     // הגשרים הגדולים (r4-bridges): { cable, tower } — או null
@@ -560,6 +566,9 @@ export default function create() {
       if (fb || !box) return;
       gridCells(box.minX, box.maxX, box.minZ, box.maxZ, (k) => { gDrop(boxGrid, k, box); gDrop(railGrid, k, box); });
     },
+    // סיפון שנבנה בזמן המשחק (הרמפה של מרכז הרישוי): {ax,az,bx,bz,ya,yb,w} — נוסעים והולכים עליו (heightOnRoad)
+    addDeck(g) { if (fb || !g) return false; addDeckSeg(g); return true; },
+    removeDeck(g) { if (fb || !g) return; const w = g.w; gridCells(Math.min(g.ax, g.bx) - w - 2, Math.max(g.ax, g.bx) + w + 2, Math.min(g.az, g.bz) - w - 2, Math.max(g.az, g.bz) + w + 2, (k) => gDrop(bridgeGrid, k, g)); },
     // only === 'rail' — רק מעקות הגשרים (רשת נפרדת וקטנה).
     // המערך שחוזר משותף ותקף עד הקריאה הבאה (כל הצרכנים עוברים עליו מיד) — בלי הקצאה לכל רכב בכל צעד
     collidersNear(x, z, r = 10, only) {
@@ -636,10 +645,17 @@ export default function create() {
     // מה עומד ברחוב (לבדיקות — tests/city/door_strips.mjs): עמודים, מדחנים, ספסלים, פחים, תמרורים… ועצים
     streetItems: () => ({ moved: props ? props.doorMoves : [], items: props ? props.breakables.map((b) => ({ id: b.id, kind: b.kind, x: b.x, z: b.z, r: b.r, y: b.y, ang: b.ang, poles: b.poles })) : [], trees: ((world && world.props && world.props.trees) || []).map((t) => [t[0], t[1], t[2]]), billboards: ((world && world.props && world.props.billboards) || []).map((t) => [t.x, t.z]) }),
     parkedLook: (x, z, r) => (props && props.parked && props.parked.look ? props.parked.look(x, z, r) : null),
+    // הרכב הזה נשמר כאן (street/left.js) — player לא שומר אותו פעם שנייה
+    leftHas: (vid) => !!left && left.list().some((e) => e.vid === vid),
     parkedClear: (pts, r) => (props && props.parked && props.parked.keepClear ? props.parked.keepClear(pts, r) : 0),
     /** השלטים "בבעלות טורבו": אילו נכסים בבעלות (economy). מחזיר כמה שלטים רואים, או null כשאין עיר */
     ownerSigns: (ids) => (props && props.ownerSigns ? props.ownerSigns(ids) : null),
     parkedSlots: () => (props && props.parked ? props.parked.slots : []),
+    parkedHold: (s, on) => (props && props.parked && props.parked.hold ? props.parked.hold(s, on) : false),
+    // (r8-life) ריהוט הרחוב כמו שהוצב: [{ kind, x, z, y, ang, id }], ו"האם הוא עוד עומד" (לא נשבר)
+    streetFurniture: () => (props && props.furniture ? props.furniture.placed : []),
+    tuckProp: (id, on) => (props && props.tuckProp ? props.tuckProp(id, on) : false),
+    propStands: (id) => (props && props.propStands ? props.propStands(id) : true),
     // (r7-roads) לבדיקות: כל שכבת הפרטים של העיר (במשחק היא נבנית רק ליד המצלמה) — [{ p, count }] לכל תא
     detailScan: () => [...dsets[500].values()].map((c) => { const g = new Geo(); for (const fn of c.jobs) fn(g); return { p: g.p, count: g.count }; }),
     shops() {
@@ -665,6 +681,7 @@ export default function create() {
     },
     solidsNear: (x, z, r, out = []) => (props && props.solidsNear ? props.solidsNear(x, z, r, out) : out), // עמודי רמזור ושלטי חוצות
     breakProp: (id, by) => (props ? props.breakProp(id, by) : false),
+    lampsNear: (x, z, r) => (props && props.lampsNear ? props.lampsNear(x, z, r) : []), lampOn: (id, on) => !!(props && props.lampOn && props.lampOn(id, on)), // (r5-careers) החלפת נורה בפנס
     // סבב 6 — מתגי "זול" בשיידרים של העיר (למדידה על GPU משולב, ?diag של render): { noise, env, interior, lamps } —
     // true = מכבה את הרכיב. בלי וריאנט שיידר (uniform אחד); חוזר: המצב הנוכחי. גם ‎?citycheap=noise,env,interior,lamps
     setCheap(o) {
@@ -942,6 +959,7 @@ export default function create() {
   }
   function updateShadowProxy(cam, sun) {
     if (!shadow.on || !shadow.mesh) return;
+    if (FV.on && Math.min(FV.agl, FV.alt) > FLY_NOSHADOW) { shadow.cx = 1e9; return; } // r5-fly: render לא מצייר את מפת הצל מהגובה הזה
     // בלילה האור המטיל הוא הירח (כיוון אחר) — אז בלי כיוון: התא נכנס לפי המרחק בלבד (פלוס גובהו)
     const day = !!sun && sun.y > 0.05;
     const sy = day ? Math.max(0.08, sun.y) : 1, sx = day ? sun.x : 0, sz = day ? sun.z : 0;
@@ -1106,12 +1124,13 @@ export default function create() {
   const TH = [0, 0, 0];
   function updateLod(cam, camObj) {
     const far = camObj && camObj.far > 0 ? camObj.far : Infinity;
-    TH[0] = midDist; TH[1] = farDist; TH[2] = far2Dist;
+    const fk = FV.on ? 1 - (1 - LOD_FLY) * FV.k : 1, fh2 = FV.alt * FV.alt; // ברחוב: 1 ו-0
+    TH[0] = midDist * fk; TH[1] = farDist * fk; TH[2] = far2Dist * fk;
     for (let ti = 0; ti < tileList.length; ti++) {
       const t = tileList[ti];
       if (!t.wm && !t.gm) continue;
       const dx = Math.max(0, Math.abs(cam.x - t.cx) - t.hx), dz = Math.max(0, Math.abs(cam.z - t.cz) - t.hz);
-      const d = Math.sqrt(dx * dx + dz * dz);
+      const d = Math.sqrt(dx * dx + dz * dz + fh2);
       t.cull = d > far; t.dd = d;
       let lod = t.lod < 0 ? 0 : t.lod;
       if (forceLod >= 0) lod = forceLod;
@@ -1126,7 +1145,7 @@ export default function create() {
     // (three מוריד את מי שבחוץ; הכדור של הזוג גדול מדי לבדיקה הזו). בכל מקרה התמונה זהה — רק מספר הקריאות משתנה.
     const fr = camObj ? camFrustum(camObj) : null;
     // גם כשרואים מים עם השתקפות (medium/high): מצלמת ההשתקפות רואה את מה שהוסתר, דרך REFL_LAYER (r4-fast2x; קודם ההסתרה כבתה שם)
-    const oc = !!camObj && occOn && !!occ && occ.begin(camObj);
+    const oc = !!camObj && occOn && !!occ && occ.begin(camObj, FV.on && FV.alt > 130);
     horizon.cam = oc ? camObj : null; if (oc) horizon.seen = occ.seen;
     for (let ti = 0; ti < tileList.length; ti++) {
       const t = tileList[ti];
@@ -1265,14 +1284,18 @@ export default function create() {
     const pre = budgetMs < 5 ? AHEAD : 0; let ahead = null;
     const t0 = performance.now();
     const dl = dlists[dsize];
+    // r5-fly: מכלי טיס — המרחק באלכסון, ובירידה או ברחיפה הרחוב שמתחת ולפנים נבנה מראש (מגובה 130 מ'); חולפים מהר מעל הגגות — לא מתחילים לבנות
+    const fly = FV.on, h2 = FV.alt * FV.alt, skim = fly && FV.fast && FV.alt > 40, prep = fly && !skim && FV.alt < 130 && (FV.vs < -0.5 || FV.speed < 15);
+    if (fly && budgetMs < 100) budgetMs = Math.min(budgetMs, FV.fast ? 1.2 : 2);
     for (let di = 0; di < dl.length; di++) {
       const t = dl[di];
       if (!t.jobs.length && !t.detail) continue;
       const ex = Math.max(0, Math.abs(cam.x - t.cx) - t.size / 2), ez = Math.max(0, Math.abs(cam.z - t.cz) - t.size / 2);
-      const d = Math.sqrt(ex * ex + ez * ez);
+      const d = Math.sqrt(ex * ex + ez * ez + h2);
       let dn = d;
+      if (prep) { const fx = Math.max(0, Math.abs(FV.tx - t.cx) - t.size / 2), fz = Math.max(0, Math.abs(FV.tz - t.cz) - t.size / 2); dn = Math.min(d, Math.sqrt(fx * fx + fz * fz) + 20); }
       if (focus) { const fx = Math.max(0, Math.abs(focus.x - t.cx) - t.size / 2), fz = Math.max(0, Math.abs(focus.z - t.cz) - t.size / 2); dn = Math.min(d, Math.sqrt(fx * fx + fz * fz)); }
-      const want = dn < detailDist + pre;
+      const want = dn < detailDist + pre && (!skim || !!t.pg);
       // תא שבנייתו התחילה והתרחקנו ממנו מאוד — מוותרים על החלק שנבנה (ייבנה מחדש, אותה תוצאה)
       if (!want && t.pg && dn > detailDist * 1.6 + t.size) { t.pg = null; t.pj = 0; t.pb = null; }
       if (want && !t.detail && t.jobs.length) {
@@ -1396,6 +1419,7 @@ export default function create() {
       indexRoads();
       const roadDist = (x, z) => { const b = nearestSeg(x, z, 60); return b ? { dist: Math.max(0, b.d - b.seg.hw), x: b.x, z: b.z } : null; };
       const dealer = await import('./rooms/dealer_exterior.js').catch((e) => { ctx.warn('סוכנות הרכב לא נטענה: ' + (e && e.message)); return null; }); // קובץ משלו (הגודל של city)
+      const shuls = await import('./rooms/shuls_exterior.js').catch((e) => { ctx.warn('בתי הכנסת בשכונות לא נטענו: ' + (e && e.message)); return null; }); // r8-shuls — קובץ משלו
       const env = {
         H, geo, district: districtAt, roadDist,
         detail: addDetail,
@@ -1416,7 +1440,7 @@ export default function create() {
         brands,
         vehicleSize: (type) => { const V = ctx.api('vehicles'); return V.spec ? V.spec(type) : null; },
         vehiclePos: (vid) => { const v = ctx.api('vehicles').get(vid); return v ? { x: v.x, z: v.z } : null; },
-        mats, net, dealer,
+        mats, net, dealer, shuls,
         poi: (id) => (world.poi || []).find((p) => p.id === id) || null,
         extra: [],
         primes: [], // אטלסים שעולים לכרטיס ברצועות בסוף הבנייה (airport)
@@ -1469,6 +1493,11 @@ export default function create() {
       try { (await import('./rooms/highdeck.js')).withHighDecks(lm, { world, env, ctx }); } catch (e) { ctx.warn('המרפסות הגבוהות לא נבנו: ' + (e && e.message)); } // גג המלון, מרפסת המגדלור, גשר התאומים
       await breathe();
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
+      await breathe();
+      try { (await import('../boats/pier_build.js')).buildPier({ env, ctx }); } catch (e) { ctx.warn('המזח של חנות הסירות: ' + (e && e.message)); } // r5-boats
+      try { (await import('./ferrypier.js')).buildFerryPiers({ env }); } catch (e) { ctx.warn('מסופי המעבורת: ' + (e && e.message)); } // r5-port
+      await breathe();
+      try { lm = (await import('./cruisequay.js')).withCruiseQuay(lm, { world, env, ctx }); } catch (e) { ctx.warn('מסוף הנוסעים: ' + (e && e.message)); } // r6-cruise
       await breathe();
       lm = (await import('./synagogue/index.js')).withSynagogue(lm, { world, env, ctx }); // בית הכנסת הגדול (r4-synagogue)
       await breathe();
@@ -1533,8 +1562,8 @@ export default function create() {
       // הרמה בפועל — של render (ההגדרה יכולה להיות 'auto'); render:quality מגיע בכל שינוי
       const rq = () => { const q = ctx.api('render').quality(); return DETAIL[q] ? q : ctx.settings.get('quality'); };
       ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(rq()); });
-      // רכב שנלקח מהתנועה — גם הוא נשאר איפה שעזבו אותו (לא באמצע משימה, ולא ניידת)
-      ctx.on('vehicle:driver', (e) => { if (!left || !e || e.driver !== 'player' || e.prev !== 'ai') return; const M = ctx.api('missions'), g = ctx.api('vehicles').get(e.vid); if (g && !/^police/.test(g.type) && !(M && M.active && M.active())) left.add(e.vid); });
+      // רכב שלך, ורכב שנלקח מהתנועה — גם הוא נשאר איפה שעזבו אותו (לא באמצע משימה, ולא ניידת)
+      ctx.on('vehicle:driver', (e) => { if (!left || !e || e.driver !== 'player') return; if (ctx.api('economy').ownedId && ctx.api('economy').ownedId(e.vid)) { left.add(e.vid); return; } if (e.prev !== 'ai') return; const M = ctx.api('missions'), g = ctx.api('vehicles').get(e.vid); if (g && !/^police/.test(g.type) && !(M && M.active && M.active())) left.add(e.vid); });
       ctx.on('render:quality', (e) => { if (e && e.level) setQuality(e.level); });
       // r4-stall-gc: הדגימות לאורך הכבישים משמשות רק בבנייה (city, ובסוף הטעינה גם גרף הולכי הרגל) — ~320 אלף צמתים בערימה
       ctx.on('core:ready', () => { hFn = null; if (net && net.E) for (const q of net.E) { q.samples = null; q.draw = null; } });
@@ -1653,7 +1682,7 @@ export default function create() {
       }
     },
     save: () => ({ ...(left ? { left: left.save() } : leftSave ? { left: leftSave } : {}), ...(props ? { broken: props.save() } : {}), ...(lm?.airport?.terminal?.save ? { terminal: lm.airport.terminal.save() } : terminalSave ? { terminal: terminalSave } : {}), ...(lm && lm.mall ? { mall: lm.mall.save() } : {}), ...(lm && lm.rooms ? { rooms: lm.rooms.save() } : roomsSave ? { rooms: roomsSave } : {}), ...(lm && lm.inside ? { inside: lm.inside.save() } : insideSave ? { inside: insideSave } : {}) }),
-    load(slice) { { const l = (slice && slice.left) || []; if (left) left.load(l); else leftSave = l; } if (props && slice && slice.broken) props.restore(slice.broken); if (lm?.airport?.terminal?.load) lm.airport.terminal.load(slice && slice.terminal); else terminalSave = (slice && slice.terminal) || null; if (lm && lm.mall) lm.mall.load((slice && slice.mall) || { bag: [] }); else mallSave = (slice && slice.mall) || null; /* שמירה בלי תיק — בלי הקניות של המשחק הקודם */ if (slice && slice.rooms) { if (lm && lm.rooms) lm.rooms.load(slice.rooms); else roomsSave = slice.rooms; } if (lm && lm.inside) lm.inside.load((slice && slice.inside) || { bag: [] }); else insideSave = (slice && slice.inside) || null; },
+    load(slice) { { const l = (slice && slice.left) || []; if (left) left.load(l); else leftSave = l; } if (props && slice && slice.broken) props.restore(slice.broken); if (lm?.airport?.terminal?.load) lm.airport.terminal.load(slice && slice.terminal); else terminalSave = (slice && slice.terminal) || null; if (lm && lm.mall) lm.mall.load((slice && slice.mall) || { bag: [] }); else mallSave = (slice && slice.mall) || null; /* שמירה בלי תיק — בלי הקניות של המשחק הקודם */ if (lm && lm.rooms) lm.rooms.load((slice && slice.rooms) || {}); else roomsSave = (slice && slice.rooms) || null; if (lm && lm.inside) lm.inside.load((slice && slice.inside) || { bag: [] }); else insideSave = (slice && slice.inside) || null; },
     snapshot() {
       if (fb) return { ...fb.snapshot(), mode: 'fallback-grid' };
       const c = props.count();

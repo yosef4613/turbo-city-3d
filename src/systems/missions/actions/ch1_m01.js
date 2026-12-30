@@ -3,7 +3,7 @@
 // התוספות: מכסה המנוע נפתח (effect 'hood'), והאדים נגמרים והמנוע מתניע (effect 'start').
 import * as THREE from 'three';
 import { addFx, removeFx, box, cyl, mat, groundY } from '../jobs/fx.js';
-import { registerProps } from './props.js';
+import { registerProps, makeProp } from './props.js';
 import { npcOf, player, openHood, carPoint, standAt, clamp, D } from './ch1_kit.js';
 
 // מפתח שוודי: ידית אדומה, לסת מתכווננת
@@ -121,15 +121,24 @@ function stage0(M, E) {
   return N;
 }
 
+// "תחפש את האיש היחיד שמחזיק מפתח שוודי": המפתח באמת ביד של זאב, עד שנפגשים
+function swedish(st, E, on) {
+  const N = npcOf(E);
+  if (on) {
+    if (st.key || !N || !N.hold || !N.get('zeev')) return;
+    const p = makeProp('wrench', {}), g = p.group; g.rotation.x = Math.PI; g.position.set(0, 0.03, 0); // הידית בכף היד, הלסת בולטת קדימה
+    if (N.hold('zeev', g) !== false) st.key = g;
+  } else if (st.key) { try { if (N) N.hold('zeev', null); } catch { /* */ } st.key.removeFromParent(); st.key = null; }
+}
 export const HOOKS = {
   'm01.s1': {
-    enter(M, s, st, E) { stage0(M, E); st.wv = 0; },
+    enter(M, s, st, E) { stage0(M, E); st.wv = 0; swedish(st, E, true); },
     tick(M, s, st, E, dt) {
       const N = npcOf(E), p = E.pos();
       if (N && N.get('zeev')) { N.lookAt('zeev', p.x, null, p.z); const far = D(p, ZEEV0) > 6; if (far !== st.far) { st.far = far; if (N.wave) N.wave('zeev', far); } }
       return null;
     },
-    exit(M, s, st, E) { E.hush(M); const N = npcOf(E); if (N && N.wave && N.get('zeev')) N.wave('zeev', false); }, // נפגשו — הטלפון נסגר
+    exit(M, s, st, E) { E.hush(M); swedish(st, E, false); { const P = E.api('player'); if (P && P.phoneCall) P.phoneCall(0); } /* נפגשו: הטלפון יורד מהאוזן */ const N = npcOf(E); if (N && N.wave && N.get('zeev')) N.wave('zeev', false); }, // נפגשו — הטלפון נסגר
   },
   'm01.s2': { enter(M, s, st, E) { stage0(M, E); } },
   // פותחים את המכסה (install קצר), מדברים מול הים, ומהדקים

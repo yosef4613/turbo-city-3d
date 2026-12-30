@@ -280,6 +280,7 @@ export function createMarkers3d(heightAt) {
       ring.material.uniforms.uColor.value.set(color);
       ring.material.uniforms.uAlpha.value = 0.9 * k;
       ring.scale.setScalar(radius);
+      ring.visible = pool.visible = d < 240; beam.visible = far > 0; core.visible = far > 0 && d < 800; // מרחוק רואים רק את העמוד (r4-crit-look: עד 4 קריאות פחות)
       const { label } = g.userData;
       label.visible = !!opts.label && d < 260;
       if (label.visible) {
@@ -293,12 +294,14 @@ export function createMarkers3d(heightAt) {
         label.scale.set(1.1 * s * g.userData.aspect, 1.1 * s, 1);
         label.position.y = 5.2 + s * 0.9;
       }
-      icon.visible = !!opts.icon;
+      icon.visible = !!opts.icon && d < 320;
       if (icon.visible) {
         icon.material.color.set(color);
         icon.position.y = 3.4 + Math.sin(t * 2) * 0.25;
         icon.rotation.y = t * 1.4;
-        const s = Math.max(1, d / 60);
+        // ממש ליד המצלמה (תא המטען, 5 מ') — קטן ונמוך: בגודל מלא הוא כיסה חצי מסך
+        const s = d < 16 ? Math.max(0.22, d / 32) : d < 32 ? 0.5 + (d - 16) / 32 : Math.max(1, d / 60);
+        if (d < 16) icon.position.y -= 1.1 * (1 - d / 16);
         icon.scale.setScalar(Math.min(s, 6));
       }
     };

@@ -15,12 +15,14 @@ const CAT_NAME = Object.fromEntries(CATS);
 
 // המבנים הגדולים: מזהה (או תחילתו) → קטגוריות, סמל, צבע. מקום שלא כאן — "שירותי העיר" עם סמל דלת
 const ROOM_LOOK = [
+  [/_shul$|^yeshiva$/, ['city'], 'shul', 'gold'], // r8-shuls
   [/^fuel_/, ['fuel'], 'fuel', 'gold'],
   [/^apt_/, ['homes'], 'home', 'green'],
   [/^off_/, ['city'], 'briefcase', 'steel'],
   [/^hotel$|^palmhotel$/, ['hotels'], 'bed', 'sand'],
   [/^station/, ['transport'], 'train', 'blue'],
   [/^ferry/, ['transport'], 'boat', 'teal'],
+  [/^cruise$/, ['fun', 'transport'], 'anchor', 'blue'],
   [/^summit$/, ['food', 'fun'], 'cablecar', 'orange'],
   [/^market$/, ['shops', 'food'], 'shop', 'orange'],
   [/^mega$/, ['fuel', 'shops'], 'car', 'red'],
@@ -98,7 +100,7 @@ export function collect(U) {
       if (!d || p.secret) continue;
       const L = look(p.id) || [null, ['city'], 'door', 'steel'];
       push({ id: 'room_' + p.id, group: 'room_' + p.id, src: 'rooms', ref: p.id, name: p.name, cat: L[1], icon: L[2], tone: L[3],
-        x: d.sill[0], z: d.sill[1], nx: d.out[0], nz: d.out[1],
+        x: p.at ? p.at.x : d.sill[0], z: p.at ? p.at.z : d.sill[1], nx: p.at ? p.at.nx : d.out[0], nz: p.at ? p.at.nz : d.out[1], // at — מקום שהדלת שלו לא על הקרקע (אונייה)
         mine: props.some((q) => q.place === p.id && A('economy', 'own', q.econ || q.id)), shut: p.shut || '' });
     }
   }

@@ -1,5 +1,5 @@
 // הנכסים שקונים: 33 עסקים, 8 דירות, 4 קומות משרדים ו-4 חברות (assets.js) — קנייה ומכירה, קופה, רמות ועובד.
-// מהמשחק הקודם (074v_econ.js): econCanBuyHere — קונים במקום עצמו או בבנק המפרץ; econTill / econCollect — קופה עם תקרה; econSell — 75%.
+// קונים מכל מקום: בעסק עצמו, בכל סניף שלו, בבנק המפרץ או ישר מהטלפון (בקשת הבעלים, 30.12). מהמשחק הקודם (074v_econ.js): econTill / econCollect — קופה עם תקרה; econSell — 75%.
 // הכול לפי שעות משחק (שעה = דקה אמיתית). כל קנייה — הנכס, שדרוג או עובד — מחזירה את עצמה ב-60, 75 או 90 דקות (econ.json · businesses.payback).
 import { ASSETS } from './assets.js';
 import { priceOf, incomeOf, upgradeOf, candidatesOf, tillAfter } from './model.js';
@@ -9,8 +9,9 @@ const RENAMED = { cinema: 'books' };
 const BANK_BRAND = 'bay';
 const fresh = () => ({ owned: false, till: 0, earned: 0, lv: 1, w: null });
 
-export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
-  const C = cfg.businesses, list = ASSETS;
+export function createHoldings({ ctx, cfg, call, money, change, lockReason, lockOf }) {
+  const has = (id) => !['missing', 'failed', 'fallback'].includes(ctx.status(id));
+  const C = cfg.businesses, list = ASSETS.filter((a) => !a.needs || has(a.needs)); // חנות החווה — רק כשיש חווה
   const by = new Map(list.map((a) => [a.id, a]));
   const biz = {}; // id → {owned, till, earned, lv, w}
   for (const a of list) biz[a.id] = fresh();
@@ -42,7 +43,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
     const r = a.r || C.buyRadius;
     return (a.door[0] - p.x) ** 2 + (a.door[1] - p.z) ** 2 <= r * r;
   }
-  /** איפה אפשר לקנות את הנכס עכשיו: 'place' (לידו או בתוכו) / 'bank' / null */
+  /** איפה השחקן מול הנכס: 'place' (לידו או בתוכו) / 'bank' / null (רחוק — קונים מהטלפון או בסניף אחר) */
   function where(id) {
     const a = by.get(id);
     if (!a) return null;
@@ -54,7 +55,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
     const a = by.get(id);
     if (!a) return 'הנכס לא קיים';
     if (biz[id].owned) return 'הנכס כבר שלך';
-    return lockReason(null, a.chapter, price.get(id)) || (where(id) ? null : C.whereText);
+    return lockOf(a) || lockReason(null, 0, price.get(id));
   }
 
   const owned = () => list.reduce((n, a) => n + (biz[a.id].owned ? 1 : 0), 0);
@@ -69,7 +70,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
   }
   function take(id, at = null) {
     const a = by.get(id);
-    if (!a || biz[id].owned || lockReason(null, a.chapter, price.get(id))) return false;
+    if (!a || biz[id].owned || lockOf(a, true) || lockReason(null, 0, price.get(id))) return false;
     change(-price.get(id), 'business:buy:' + id, 'business');
     Object.assign(biz[id], fresh(), { owned: true, earned: biz[id].earned });
     ctx.emit('business:bought', { id, group: a.group, price: price.get(id), at });
@@ -98,12 +99,12 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
       for (const a of list) {
         if (group && a.group !== group) continue;
         const s = biz[a.id], inc = income(a), pr = price.get(a.id);
-        const reason = s.owned ? null : lockReason(null, a.chapter, pr);
+        const lock = s.owned ? null : lockOf(a), reason = s.owned ? null : lock || lockReason(null, 0, pr);
         out.push({
           id: a.id, group: a.group, name: a.name, price: pr, income: inc, base: a.income, owned: s.owned, poi: null,
           brand: a.brand, type: a.type, kind: a.kind, colors: a.colors, slogan: a.slogan, note: a.note, chapter: a.chapter,
           till: Math.floor(s.till), cap: inc * C.tillHours, earned: Math.round(s.earned), sell: api.sellPrice(a.id),
-          level: s.lv, worker: s.w, available: !s.owned && !reason, reason, x: a.door[0], z: a.door[1], building: a.bid, walkin: a.walkin || null,
+          level: s.lv, worker: s.w, available: !s.owned && !reason, reason, locked: !!lock, x: a.door[0], z: a.door[1], building: a.bid, walkin: a.walkin || null,
         });
       }
       return out;
@@ -112,7 +113,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
     price: (id) => price.get(id) || 0,
     own: (id) => !!(biz[id] && biz[id].owned),
     till: (id) => (biz[id] && biz[id].owned ? Math.floor(biz[id].till) : 0),
-    /** אפשר לקנות את הנכס מכאן? (ליד הדלת, בתוך העסק, או בבנק המפרץ) — בלי קשר לכסף ולפרק */
+    /** השחקן ליד הנכס, בתוכו, או בבנק המפרץ? הקנייה עצמה פתוחה מכל מקום (buy) */
     canBuyHere: (id) => !!where(id),
     buyWhere: (id) => where(id),
     whyNot: (id) => why(id),
@@ -124,13 +125,13 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
       for (const b of bankDoors()) { const d = (b.x - p.x) ** 2 + (b.z - p.z) ** 2; if (d < bd) { bd = d; best = b; } }
       return best && { x: best.x, z: best.z };
     },
-    /** הקנייה של השחקן: רק במקום או בבנק. מחזיר {ok, reason} */
+    /** הקנייה של השחקן, מכל מקום. מחזיר {ok, reason} */
     buy(id) {
       const reason = why(id);
       if (reason) return { ok: false, reason };
-      return { ok: take(id, where(id)), reason: null };
+      return { ok: take(id, where(id) || 'phone'), reason: null };
     },
-    /** קנייה בלי תנאי המקום (סיפור, בדיקות) */
+    /** קנייה בלי סיבה חוזרת (סיפור, בדיקות) */
     buyBusiness: (id) => take(id),
     /** התואר עכשיו והבא: {owned, title, from, next: {n, title, bonus} | null} */
     standing() {

@@ -8,6 +8,7 @@
 import { walkMatrices } from '../../shared/matrices.js';
 import { applySite } from '../city/synagogue/layout.js';
 import { applyDealer } from '../../shared/dealer.js';
+import { applyShuls } from '../../shared/shuls.js'; // בתי הכנסת בשכונות והישיבה (r8-shuls)
 import * as THREE from 'three';
 import { heightAt, isWater, inSea, WORLD_SIZE } from '../../shared/terrain.js';
 import { DEFAULT_POIS, DEFAULT_SPAWN } from './pois.js';
@@ -23,7 +24,8 @@ import { createVegetation } from './vegetation.js';
 import { createBasicWater } from './water_basic.js';
 import { createAreas3d } from './areas3d.js';
 import { planCableBridge } from '../../shared/cablebridge.js';
-import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut, lotKeepOut, museumKeepOut, quayKeepOut, missionKeepOut, fuelKeepOut, shopKeepOut } from './keepout.js';
+import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut, lotKeepOut, museumKeepOut, cruiseKeepOut, quayKeepOut, missionKeepOut, fuelKeepOut, shopKeepOut, depotKeepOut, licenseKeepOut } from './keepout.js';
+import { CRUISE_QUAY } from '../port/routes.js';
 import { planCablecar } from '../../shared/cablecar.js';
 import { extendWorld } from '../../shared/bigbridges.js';
 import { towerPoi } from '../../shared/clocktower.js'; // r4-fortress
@@ -31,6 +33,8 @@ import { fortPois, fortKeepOut } from '../../shared/fortress.js';
 import { farmPoi, farmKeepOut } from '../../shared/farm.js';
 import { clearSignViews } from '../../shared/signview.js';
 import { addPalm, palmDist, PALM, PALM_POLYS } from '../../shared/palm.js';
+import { PORT } from '../../shared/portstate.js';
+import { addFerry, ferryDeck } from '../../shared/ferry.js';
 import { addMallTrees } from '../../shared/mall_grounds.js';
 import { planParks } from '../../shared/parks.js';
 
@@ -215,6 +219,7 @@ export default function create() {
     parkedSpawns: () => (world && world.spawns && world.spawns.parked) || [],
     // גובה הדק של רציף (areas kind 'pier') בנקודה, או null — הולכים עליו ברגל אל הסירה (דוח ch4-6, m19)
     deckAt(x, z) {
+      if (PORT.ferry) { const f = ferryDeck(x, z); if (f != null) return f; } // סיפון המעבורת — קרקע שזזה (shared/ferry.js)
       if (!areas) return null;
       for (const a of areas.all(x, z)) {
         if (a.kind === 'pier') return PIER_DECK;
@@ -271,7 +276,7 @@ export default function create() {
       ctx = c;
       const t0 = performance.now();
       ctx.data.json(MASKS_FILE); // יורד במקביל
-      world = applyDealer(applySite(await ctx.data.parts('world/world'))); // סוכנות הרכב (r7-dealer) + + המגרש של בית הכנסת הגדול (r4-synagogue)
+      world = applyShuls(applyDealer(applySite(await ctx.data.parts('world/world')))); // סוכנות הרכב (r7-dealer) + + המגרש של בית הכנסת הגדול (r4-synagogue)
       validateWorld(world);
       clearSignViews(world); // עצים שהסתירו שלט ודלת של מקום שנכנסים אליו — זזים הצידה (shared/signview.js)
       try { addPalm(world); } catch (e) { ctx.warn('world: אי הדקל לא נוסף — ' + (e && e.message)); } // r4-island
@@ -288,8 +293,13 @@ export default function create() {
           cableKeep = cc.keepOut;
         }
       } catch (e) { ctx.warn('world: הרכבל לא נטען — ' + (e && e.message)); }
+      addFerry(world); // המעבורת לאי (r5-port)
       // r4-fortress: מגדל השעון בכיכר ומבצר הצוק — מקומות במפה, ב-F4 וב-GPS
       if (world && world.roads && Array.isArray(world.poi)) for (const q of [towerPoi(), ...fortPois(), farmPoi()]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
+      // r5-boats: חנות הסירות — השער של המזח הצפוני במרינה (boats/berths.js GATE)
+      if (world && Array.isArray(world.poi) && (world.areas || []).some((a) => a.id === 'pier_0') && !world.poi.some((p) => p.id === 'boat_shop')) world.poi.push({ id: 'boat_shop', kind: 'place', name: 'חנות הסירות', x: 940, z: 1050, heading: -1.571, radius: 14, building: null });
+      // r6-cruise: מסוף הנוסעים — הכניסה מהטיילת (city/cruisequay.js)
+      if (world && world.roads && Array.isArray(world.poi) && !world.poi.some((p) => p.id === 'cruise_terminal')) world.poi.push({ id: 'cruise_terminal', kind: 'place', name: 'מסוף הנוסעים', x: 936, z: CRUISE_QUAY.gate.z, heading: -1.571, radius: 14, building: null });
       if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
       basePois = pois;
       if (world && world.roads) startPrebuild({ 'city.roads': roadsArgs(world) }); // העיר תצטרך אותם מיד אחרינו; נתוני העולם כבר סופיים
@@ -298,14 +308,17 @@ export default function create() {
         // בלי צמחייה (סבב 4): שדה התעופה של city ומגרש הבית — לפני בניית הצמחייה (שיחים, דשא, והסרת עצים)
         for (const poly of airportKeepOut(world)) masks.addKeepOut(poly);
         for (const poly of museumKeepOut(world)) masks.addKeepOut(poly); // (r4-inside-civic) השביל אל המוזיאון
+        for (const poly of cruiseKeepOut()) masks.addKeepOut(poly); // (r6-cruise) רציף הנוסעים והרחבה שלו
         for (const poly of quayKeepOut()) masks.addKeepOut(poly);
         for (const poly of missionKeepOut()) masks.addKeepOut(poly); // m27: חצר הסדנה והקיצורים
         for (const poly of railKeepOut(world, heightAt)) masks.addKeepOut(poly); // (r3-rail) המסילה על הקרקע
         for (const poly of cableKeep) masks.addKeepOut(poly);
         { const cb = planCableBridge(world); if (cb) for (const poly of cb.keep) masks.addKeepOut(poly); } // (r4-bridges) גשר המיתרים: המעבר והרחבה שלרגלי העמוד
         for (const poly of fuelKeepOut(world)) masks.addKeepOut(poly); // (r4-inside-towers) רחבות תחנות הדלק
+        for (const poly of licenseKeepOut()) masks.addKeepOut(poly); // מרכז הרישוי (r5c-d)
         for (const poly of shopKeepOut()) masks.addKeepOut(poly); // (r4-gfx-inside1) הריצוף ליד חנות הצעצועים
         for (const poly of farmKeepOut()) masks.addKeepOut(poly); // חוות טורבו (r5-farm)
+        for (const poly of depotKeepOut()) masks.addKeepOut(poly); // (r5-careers) חצר המחסן
         for (const poly of fortKeepOut()) masks.addKeepOut(poly); // מבצר הצוק (r4-fortress)
         if (world.palm) masks.addBuilt(PALM_POLYS); // אי הדקל: בלי שיחים ודשא של השטח (הקרקע שלו — רשת משלה); העצים מהרשימה נשארים
         try { for (const poly of planParks(world).keepOut) masks.addKeepOut(poly); } catch (e) { ctx.warn('world: הפארקים לא תוכננו — ' + (e && e.message)); } // (r4-gfx-nature) שבילים, אגמים ומתקנים בפארקים
@@ -357,6 +370,7 @@ export default function create() {
       time += Math.min(0.1, real || 0);
       frames++;
       if (veg) veg.setTime(time);
+      if (material && material.userData.season) material.userData.season(); // r8-seasons: צבעי הקרקע לפי העונה
       if (water) {
         water.setTime(time);
         if (frames % 60 === 1) {

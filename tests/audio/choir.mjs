@@ -149,9 +149,9 @@ try {
     ok('טלפון: רשימת השירים וכפתור "דלג"', ph.songs === CHOIR.songs.length && ph.skip, `${ph.songs} שירים`);
     await page.screenshot({ path: path.join(SHOTS, '02_phone.png') });
     // גלילה — הנגן נשאר גלוי בראש המסך
-    await ev(page, () => { document.querySelector('.tcui .phone .pbody').scrollTop = 400; });
+    await ev(page, () => { document.querySelector('.tcui .phone .pcont').scrollTop = 400; });
     await page.waitForTimeout(400);
-    const sc = await ev(page, () => { const w = document.querySelector('.tc-yt'), b = document.querySelector('.tcui .phone .pbody'); const r = w.getBoundingClientRect(), q = b.getBoundingClientRect(); return { top: Math.round(r.top), body: Math.round(q.top), clip: w.style.clipPath, st: b.scrollTop }; });
+    const sc = await ev(page, () => { const w = document.querySelector('.tc-yt'), b = document.querySelector('.tcui .phone .pcont'); const r = w.getBoundingClientRect(), q = b.getBoundingClientRect(); return { top: Math.round(r.top), body: Math.round(q.top), clip: w.style.clipPath, st: b.scrollTop }; });
     ok('טלפון: בגלילה הנגן נשאר בראש המסך (לא נגלל החוצה)', sc.st > 0 && Math.abs(sc.top - sc.body) <= 2 && (sc.clip === 'none' || sc.clip === ''), JSON.stringify(sc));
     await page.screenshot({ path: path.join(SHOTS, '03_phone_scrolled.png') });
     // דלג (הכפתור בטלפון)

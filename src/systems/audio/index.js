@@ -21,6 +21,7 @@
 //   רכב↔רגל באוזניות — הרדיו לא נעצר ולא נטען מחדש. אירוע radio:listening {on, by, headphones} — רק כשמשתנה (הלוחית, יוסף, הטלפון).
 // ושיחות / פינות בתחנות היוטיוב (talks.js: "רדיו לולי" — שמואל, "פרחי שמיים" — "מאחורי השירים"). בבדיקות (?test) — רק עם ‎&kt‎.
 import { STATIONS as FB_STATIONS } from './fallback.js';
+import { radioLine } from '../../shared/forecast.js'; // r8-seasons
 import { createAudioBus } from './lib/bus.js';
 import { createSfx } from './lib/mixer.js';
 import { ONE, LOOP, warmNoise } from './lib/sfxlib.js';
@@ -315,8 +316,14 @@ export default function create() {
     on('police:busted', () => { wanted = 0; ui('busted', { v: 0.9 }, 5); });
     on('weather:changed', (e) => {
       const prev = weather; weather = e.kind || 'clear';
-      const cat = weather === 'rain' ? 'weather_rain' : weather === 'storm' ? 'weather_storm' : weather === 'fog' ? 'weather_fog' : prev === 'rain' || prev === 'storm' ? 'weather_sun' : null;
+      const cat = weather === 'rain' ? 'weather_rain' : weather === 'storm' ? 'weather_storm' : weather === 'fog' ? 'weather_fog' : weather === 'snow' ? 'weather_snow' : prev === 'rain' || prev === 'storm' ? 'weather_sun' : null;
       if (cat) news(cat, weather === 'storm');
+    });
+    // r8-seasons: מרדכי על העונה החדשה, והתחזית בכתב — בבוקר להיום, בצהריים, בערב ובלילה למחר (רק כשהרדיו פועל)
+    on('season:changed', (e) => news('season_' + e.id, false));
+    on('clock:hour', (e) => {
+      const h = +e.hour; if (demoMode || !radio || !radio.active || ![7, 13, 18, 21].includes(h)) return;
+      try { const F = ctx.api('render').forecast(24), q = radioLine(F, ctx.clock.day + (h === 7 ? 0 : 1), h === 7 ? 'היום' : 'מחר'); if (q) ctx.emit('radio:ticker', { text: 'מרדכי: ' + q, station, kind: 'forecast' }); } catch { /* render בגיבוי */ }
     });
     on('clock:hour', (e) => { const h = +e.hour; if (!demoMode) shows.hour(h); if (h === 7) news('morning', false); else if (h === 18) news('evening', false); else if (h === 21) news('night', false); else if (h === 12 && Math.random() < 0.5) news('city_news', false); });
     on('ui:phone', (e) => ui(e.open ? 'phoneOpen' : 'phoneClose', { v: 0.8 }, 4));
@@ -325,7 +332,7 @@ export default function create() {
     on('ui:choice', () => ui('click', { v: 0.7 }, 4));
     on('traffic:hit', (e) => { if (Number.isFinite(e.x)) sfxAt('crashLight', { v: 0.7 }, e.x, e.z); });
     on('city:prop-broken', (e) => { if (Number.isFinite(e.x)) sfxAt('clank', { v: 0.8 }, e.x, e.z); });
-    on('transit:arrived', (e) => { if (Number.isFinite(e.x)) sfxAt(e.kind === 'train' ? 'trainHorn' : 'airBrake', { v: 0.7 }, e.x, e.z, { ref: 20, max: 250, prio: 2 }); });
+    on('transit:arrived', (e) => { if (Number.isFinite(e.x)) sfxAt(e.type === 'steam' ? 'steamWhistle' : e.kind === 'freight' ? 'dieselHorn' : e.kind === 'train' ? 'trainHorn' : 'airBrake', { v: e.kind === 'train' ? 0.45 : 0.7 }, e.x, e.z, { ref: 20, max: 250, prio: 2 }); });
     on('core:mode', (e) => { mode = e.mode || 'play'; applyMode(); if (radio) radio.setActive(radioLive()); syncSources(); ktNow(); });
     on('core:ready', () => setTimeout(() => { booted = true; syncSources(); }, 0));
     on('audio:voice-start', (e) => {
@@ -567,7 +574,7 @@ export default function create() {
     if (vid) { const v = Vs.get(vid); if (v) pk = kindOf(v.type); }
     return {
       now: A.ac.currentTime, V: Vs, W: W(), playerVid: mode0 === 'drive' ? vid : null, playerMode: mode0, playerPos: pos, playerKind: pk, lis,
-      wanted, horn: hornDown, weather, tod: ctx.clock.tod, inCar: mode0 === 'drive', duck: 1, planes: planesNow(),
+      wanted, horn: hornDown, weather: Rn().snowing && Rn().snowing() ? 'snow' : weather, tod: ctx.clock.tod, inCar: mode0 === 'drive', duck: 1, planes: planesNow(),
       kindOf, surface: (x, z) => { const c = ctx.api('city'); if (c.onRoad && c.onRoad(x, z)) return 'road'; const s = W().surfaceAt ? W().surfaceAt(x, z) : null; return SURF[s] || 'road'; },
     };
   }
@@ -597,11 +604,15 @@ export default function create() {
     play(soundId, o = {}) {
       if (!A || A.ac.state !== 'running' || (!ONE[soundId] && !LOOP[soundId])) return null;
       const pos = Number.isFinite(o.x) && Number.isFinite(o.z) ? { x: o.x, y: Number.isFinite(o.y) ? o.y : 1, z: o.z } : null;
-      const v = o.volume != null ? +o.volume : 1, h = 's' + nextHandle++;
-      if (o.loop || !ONE[soundId]) { loops.set(h, { name: soundId, p: { v, on: 1, rate: o.rate }, o: pos ? { pos, ref: 10, max: 140, prio: 3 } : { sub: 'ui', prio: 4 } }); return h; }
-      return A.S.play(soundId, { v, rate: o.rate }, pos ? { pos, ref: 10, max: 140, prio: 3 } : { sub: 'ui', prio: 4 }) ? h : null;
+      const v = o.volume != null ? +o.volume : 1, h = 's' + nextHandle++, at = pos ? { pos, ref: o.ref || 10, max: o.max || 140, prio: o.prio || 3 } : { sub: 'ui', prio: 4 };
+      if (o.loop || !ONE[soundId]) { loops.set(h, { name: soundId, p: { v, on: 1, rate: o.rate, ms: o.ms, d: o.d, mo: o.mo }, o: at }); return h; }
+      return A.S.play(soundId, { v, rate: o.rate, d: o.d }, at) ? h : null;
     },
+    /** לולאה במקום שזז או משתנה (מנופי הנמל): המיקום ו-mo (0..1, כמה המנוע עובד) מתעדכנים במקום, בלי הקצאה */
+    tune(handle, x, y, z, mo) { const L = loops.get(handle); if (!L) return false; if (L.o.pos) { L.o.pos.x = x; L.o.pos.y = y; L.o.pos.z = z; } L.p.mo = mo; return true; },
     stop(handle) { loops.delete(handle); },
+    /** צליל מתמשך שזז (רכבת): מקום, עוצמה ומהירות ms לידית שכבר מתנגנת. false — הידית לא קיימת (צריך play מחדש) */
+    move(handle, o) { const L = loops.get(handle); if (!L) return false; if (L.o.pos && Number.isFinite(o.x)) { L.o.pos.x = o.x; L.o.pos.y = o.y; L.o.pos.z = o.z; } if (o.volume != null) L.p.v = o.volume; if (o.ms != null) L.p.ms = o.ms; return true; },
     /** מקום שקט: רעשי העיר (רכבים, רוח, ציפורים) יורדים ל-k (0..1) ברכות; 1 — חזרה. לא נוגע בשיחות, בממשק וברדיו */
     quiet(k) { quietK = Math.max(0, Math.min(1, Number.isFinite(+k) ? +k : 1)); if (A && mode === 'play') subLevels(); return quietK; },
     /** מוזיקה כלית של מקום בעולם (מופע המזרקות של מגדל הרקיע, r3-skytower): spec של makeSong (המלחין התזמורתי — בלי שירה),

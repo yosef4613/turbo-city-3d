@@ -19,7 +19,11 @@ export function canvasTex(w, h, draw) {
   return t;
 }
 export function text(g, s, x, y, size, color, weight = 800, dir = 'rtl') {
-  g.save(); g.direction = dir; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.font = `${weight} ${size}px ${FONT}`; g.fillText(s, x, y); g.restore();
+  g.save(); g.direction = dir; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.font = `${weight} ${size}px ${FONT}`;
+  // טקסט ארוך מהלוח — קטן יותר, לא חתוך ("שיעורי דיג אצל נסי"). רק בלי הזזה או סיבוב, שם x הוא המקום על הלוח
+  const m = g.getTransform(), W = g.canvas.width;
+  if (m.a === 1 && m.b === 0 && m.e === 0 && x > 0 && x < W) { const room = 2 * Math.min(x, W - x) - W * 0.07, w = g.measureText(s).width; if (room > 0 && w > room) g.font = `${weight} ${Math.max(8, Math.floor(size * room / w))}px ${FONT}`; }
+  g.fillText(s, x, y); g.restore();
 }
 // לוח עם טקסטורה (שני צדדים או אחד)
 export function plane(w, h, tex, o = {}) {
@@ -109,6 +113,8 @@ B.sign = (o) => {
   for (const [x, y, sw, sh] of [[0, 0.015, w + 0.06, 0.03], [0, h + 0.045, w + 0.06, 0.03], [-w / 2 - 0.015, h / 2 + 0.03, 0.03, h + 0.06], [w / 2 + 0.015, h / 2 + 0.03, 0.03, h + 0.06]]) {
     const b = box(sw, sh, 0.05, fr); b.position.set(x, y, 0); lift.add(b);
   }
+  // post: גובה הרגליים (מ') כשהשלט עומד לבד ולא תלוי על קיר
+  if (o.post) for (const s of [-1, 1]) { const p = box(0.07, o.post + h, 0.07, fr); p.position.set(s * (w / 2 - 0.12), (h - o.post) / 2, -0.03); lift.add(p); }
   // light(k) — מחוברים לחשמל (m03): הלוח מאיר, ונורות מסביב למסגרת. הנורות נבנות רק כשנדלקים
   let bulbs = null;
   const light = (k) => {
@@ -117,8 +123,9 @@ B.sign = (o) => {
       for (let i = 0; i <= nx; i++) for (const y of [0.0, h + 0.06]) P.push([-w / 2 - 0.02 + (i * (w + 0.04)) / nx, y]);
       for (let i = 1; i < ny; i++) for (const x of [-w / 2 - 0.02, w / 2 + 0.02]) P.push([x, (i * (h + 0.06)) / ny]);
       bulbs = new THREE.InstancedMesh(geo, m, P.length); const M4 = new THREE.Matrix4();
-      P.forEach(([x, y], i) => bulbs.setMatrixAt(i, M4.makeTranslation(x, y, 0.035))); bulbs.userData.own = [geo, m, bulbs]; lift.add(bulbs);
-      const back = bulbs.clone(); back.position.z = -0.07; lift.add(back);
+      P.forEach(([x, y], i) => bulbs.setMatrixAt(i, M4.makeTranslation(x, y, 0.035))); lift.add(bulbs);
+      // השכפול לפני userData.own: clone מעתיק את userData כ-JSON, והמעגל (own ← bulbs) הפיל אותו — הנורות מאחור אף פעם לא נבנו
+      const back = bulbs.clone(); back.position.z = -0.07; lift.add(back); bulbs.userData.own = [geo, m, bulbs, back];
     }
     face.material.emissiveIntensity = 0.15 + 0.85 * k; bulbs.material.color.setRGB(0.32 + 0.68 * k, 0.28 + 0.54 * k, 0.2 + 0.2 * k);
   };
@@ -153,19 +160,22 @@ B.generator = () => {
   };
 };
 
-// גלגל שיניים גדול (m28): דיסק עם שיניים, ציר במרכז
+// גלגל שיניים גדול (m28): אותו גלגל שנכנס למנגנון (city/rooms/lighthouse.js gearMain) — 20 שיניים, חישוק פליז, 4 חישורים, ופתוח ביניהם
 B.gear = (o) => {
-  const R = o.r || 0.55, T = 0.12, n = o.teeth || 18;
+  const R = o.r || 0.55, T = 0.12, n = o.teeth || 20, spokes = o.spokes || 4, ri = R * 0.76;
   const g = new THREE.Group();
   // פליז: מתכתיות נמוכה ומעט אור עצמי — בלילה, בלי מפת סביבה, מתכת מלאה נראתה שחורה
-  const br = mat('#c8953c', { m: 0.35, r: 0.42, e: 0x6b4512, ei: 0.45 }), dk = mat('#7c5a28', { m: 0.35, r: 0.5, e: 0x3a2508, ei: 0.45 });
+  const br = mat('#f0bf55', { m: 0.35, r: 0.36, e: 0x7a5212, ei: 0.45 }), dk = mat('#c08c34', { m: 0.35, r: 0.45, e: 0x5a3a0c, ei: 0.45 });
   const disc = new THREE.Group(); g.add(disc);
-  const d = cyl(R, T, br); d.rotation.x = Math.PI / 2; disc.add(d);
-  for (let i = 0; i < n; i++) { const a = (i * TAU) / n; const t = box(0.11, 0.12, T, br); t.position.set(Math.cos(a) * (R + 0.04), Math.sin(a) * (R + 0.04), 0); t.rotation.z = a; disc.add(t); }
-  const hub = cyl(R * 0.22, T * 1.6, dk); hub.rotation.x = Math.PI / 2; disc.add(hub);
-  for (let i = 0; i < 5; i++) { const a = (i * TAU) / 5; const sp = box(R * 0.62, 0.05, T * 1.1, dk); sp.position.set(Math.cos(a) * R * 0.5, Math.sin(a) * R * 0.5, 0); sp.rotation.z = a; disc.add(sp); }
+  const sh = new THREE.Shape(), hole = new THREE.Path();
+  for (let i = 0; i < n; i++) { const c = (i * TAU) / n, p = TAU / n; for (const [f, r] of [[-0.27, R - 0.05], [-0.14, R + 0.05], [0.14, R + 0.05], [0.27, R - 0.05]]) { const x = Math.cos(c + f * p) * r, y = Math.sin(c + f * p) * r; if (!i && f === -0.27) sh.moveTo(x, y); else sh.lineTo(x, y); } }
+  sh.closePath(); hole.absarc(0, 0, ri, 0, TAU, true); sh.holes.push(hole);
+  const eg = new THREE.ExtrudeGeometry(sh, { depth: T, bevelEnabled: false, curveSegments: 20 }); eg.translate(0, 0, -T / 2);
+  const rimG = new THREE.Mesh(eg, br); rimG.userData.free = true; disc.add(rimG);
+  const hub = cyl(R * 0.22, T * 1.5, dk); hub.rotation.x = Math.PI / 2; disc.add(hub);
+  for (let i = 0; i < spokes; i++) { const a = ((i + 0.5) * TAU) / spokes, l = ri - R * 0.14; const sp = box(l + 0.03, R * 0.17, T * 0.6, dk); sp.position.set(Math.cos(a) * (R * 0.14 + l / 2), Math.sin(a) * (R * 0.14 + l / 2), 0); sp.rotation.z = a; disc.add(sp); }
   disc.position.y = R + 0.06;
-  return { group: g, size: [2 * R + 0.12, 2 * R + 0.12, T], height: 2 * R + 0.12, disc, spin(a) { disc.rotation.z = a; }, dispose() {} };
+  return { group: g, size: [2 * R + 0.12, 2 * R + 0.12, T], height: 2 * R + 0.12, disc, spin(a) { disc.rotation.z = a; }, dispose() { eg.dispose(); } };
 };
 
 // רמקול גדול
@@ -509,9 +519,11 @@ export function registerProps(o) { Object.assign(B, o); }
 export function makeProp(kind, opts = {}) {
   const fn = B[kind] || B.parcel;
   const p = fn({ ...opts, kind: opts.kind || kind });
-  p.kind = kind;
+  p.kind = kind; p.made = { kind, opts }; // לשמירה: אותו חפץ נבנה שוב (real.js leftSave)
+  if (p.open) { const o0 = p.open; p.open = (k) => { p.openK = k; return o0(k); }; }
+  if (p.light) { const l0 = p.light; p.light = (k) => { p.litK = k; return l0(k); }; }
   p.group.name = 'real-prop-' + kind;
-  p.group.traverse((o) => { if (o.isMesh && !p.noShadow) { o.castShadow = true; o.receiveShadow = true; } });
+  p.group.traverse((o) => { if (o.isMesh && !p.noShadow) { o.castShadow = !o.userData.thin; o.receiveShadow = true; if (o.userData.thin) o.userData.shadow = false; } });
   // חומר שהגילוי (reveal) משנה — לא משוכפל בהדגשה: קודם ההדגשה החליפה אותו בעותק, והחותמת / החריטה אף פעם לא נגלו
   if (p.lit) for (const m of p.lit) m.userData.reveal = true;
   // הדגשה: החפץ "נושם" באור חם כשאפשר לפעול עליו

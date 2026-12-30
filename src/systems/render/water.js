@@ -16,6 +16,7 @@
 //   ב-low (ובלי מים קרובים) — בלי מעבר ציור: קו רקיע משוער לכיוון היבשה (דגימה של המסכה בכיוון ההשתקפות) עם חלונות
 //   דולקים ופסי פנסים בלילה.
 // בלי קובצי תמונה — הכול DataTexture/Canvas בזמן ריצה.
+import { CRUISE_QUAY } from '../port/routes.js';
 import { REFL_LAYER } from '../../shared/layers.js';
 import * as THREE from 'three';
 import { SEA_POLY, ISLAND_POLY, RIVER_POLY, RIVER_LINE, riverHalfWidth, RIVER_LENGTH, SEA_LEVEL, RIVER_LEVEL, heightAt, isWater } from '../../shared/terrain.js';
@@ -63,7 +64,7 @@ function bakeShore(R, G, N, k, lakes) {
     let be = 0; // 0 — רציף; חוף: 0.5 — החול מתחיל בגובה הים (אי הדקל), 1 — במדרגה של 1.8 מ' (היבשה). לפי זה המים עולים עליו
     if (kind) {
       const s = w1 ? -6 : 6; // לצד היבשה
-      be = heightAt(mx + nx * s, mz + nz * s) < 2.05 && Math.hypot(mx - 547, mz - 1800) > 45 ? 0.5 + 0.5 * Math.min(1, Math.max(0, heightAt(mx + nx * s / 12, mz + nz * s / 12) / 1.6)) : 0; // המרינה והנמל גבוהים יותר; המזח של האי
+      be = heightAt(mx + nx * s, mz + nz * s) < 2.05 && Math.hypot(mx - 547, mz - 1800) > 45 && !(Math.abs(mx - CRUISE_QUAY.face - 5) < 9 && mz > CRUISE_QUAY.z0 - 3 && mz < CRUISE_QUAY.z1 + 3) ? 0.5 + 0.5 * Math.min(1, Math.max(0, heightAt(mx + nx * s / 12, mz + nz * s / 12) / 1.6)) : 0; // המרינה והנמל גבוהים יותר; המזח של האי; רציף הנוסעים
     }
     const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - BAND - MASK.x0) * k)), i1 = Math.min(N - 1, Math.ceil((Math.max(ax, bx) + BAND - MASK.x0) * k));
     const j0 = Math.max(0, Math.floor((Math.min(az, bz) - BAND - MASK.z0) * k)), j1 = Math.min(N - 1, Math.ceil((Math.max(az, bz) + BAND - MASK.z0) * k));

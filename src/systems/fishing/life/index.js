@@ -92,7 +92,7 @@ export function createLife(ctx) {
   // ---------- משפטים ----------
   function say(line, who = 'המוכר') {
     if (!line || !data) return;
-    if (voiceIdx[line.id]) { call('audio', 'say', line.char, line.text, { lineId: line.id }); return; }
+    if (voiceIdx[line.id]) { if (who) call('ui', 'lineName', line.id, who); call('audio', 'say', line.char, line.text, { lineId: line.id }); return; }
     call('ui', 'subtitle', who, line.text, Math.min(6000, 1800 + line.text.length * 55)); // שורה בלי הקלטה — כתובית בלבד
   }
   const pick = (arr) => (arr && arr.length ? arr[Math.floor(rnd() * arr.length)] : null);
@@ -194,7 +194,7 @@ export function createLife(ctx) {
     if ((F('spots') || []).some((q) => q.water === 'pond')) out.push({ id: 'booth', kind: 'counter', ...data.booth, sub: data.booth.note });
     out.push({ id: 'nets', kind: 'nets', ...data.shifts.nets, name: 'מתלה הרשתות', sub: hoursText(data.shifts.nets) });
     // דוכן המטבח עומד כשהסיפור 'הדגים של המטבח' פתוח (ר' ברוך מאחוריו, והדגים עוברים אליו), ונשאר לתרומות אחריו
-    if (stories && (stories.ready('fish_kitchen') || stories.done('fish_kitchen'))) out.push({ id: 'kitchen', kind: 'counter', name: 'המטבח של השוק', sub: 'דגים לשבת — מי שיש לו, מביא', ...data.kitchen, r: 3.2, noClerk: true });
+    if (stories && (stories.ready('fish_kitchen') || stories.done('fish_kitchen'))) out.push({ id: 'kitchen', kind: 'counter', name: 'המטבח של השוק', sub: stories.done('fish_kitchen') ? 'דגים לשבת — מי שיש לו, מביא' : '', ...data.kitchen, r: 3.2, noClerk: true });
     return out;
   };
   // שולחן / ביתן שמכונה 86 כבר בנתה: {x, z, heading (‎+Z = הצד של השחקן), top}
@@ -277,6 +277,7 @@ export function createLife(ctx) {
       let st = stands.get(d.id);
       const dist = Math.hypot(d.x - p.x, d.z - p.z);
       if (!st) { if (dist > NEAR) continue; st = { def: d, obj: null }; stands.set(d.id, st); }
+      if (st.obj && st.def.sub !== d.sub && !transfers.length) { st.obj.dispose(); st.obj = null; st.def = d; } // הלוח נתלה כשהסיפור נגמר, גם כשעומדים מולו
       if (!st.obj && dist < NEAR) { try { st.P = place(d); st.obj = build(d, st.P); } catch (e) { ctx.warn('דיג: הדוכן ' + d.id + ' — ' + (e && e.message)); stands.delete(d.id); } }
       else if (st.obj && dist > FAR && (!shift || shift.id !== d.id)) { st.obj.dispose(); st.obj = null; }
     }

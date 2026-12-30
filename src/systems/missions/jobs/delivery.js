@@ -771,10 +771,10 @@ export function createDelivery(E, cfg, jobDef, state) {
     const shop = (force && force.shop && shops.find((x) => x.id === force.shop)) || pick(near.length ? near : shops);
     let road = roadAt(shop.poi);
     if (!road) return null;
-    if (shop.slot) {
+    if (shop.spot) {
       // כמה חנויות באותו מקום — כל דוכן במקום אחר לאורך הכביש
       const net = E.env().net;
-      const k = shop.slot % 2 ? shop.slot * 16 : -shop.slot * 9;
+      const k = shop.spot % 2 ? shop.spot * 16 : -shop.spot * 9;
       const q = net && net.count ? net.nearest(road.x + fwdX(road.heading) * k, road.z + fwdZ(road.heading) * k, { maxDist: 40, filter: (e) => !e.bridge && e.cls !== 'highway' }) : null;
       if (q) road = { x: q.x, z: q.z, heading: q.heading, cls: q.cls };
     }
@@ -1403,7 +1403,7 @@ export function createDelivery(E, cfg, jobDef, state) {
     enter(M, s, st) {
       const run = runOf(M);
       if (M.dlvCk) M.ckpt = M.dlvCk;
-      if (run) { ensureDoor(run, s.stop); if (run.t0 == null) run.t0 = run.t; }
+      if (run) { st.cargo = run.vid; ensureDoor(run, s.stop); if (run.t0 == null) run.t0 = run.t; }
     },
     tick(M, s, st) {
       const run = runOf(M);
@@ -1418,7 +1418,7 @@ export function createDelivery(E, cfg, jobDef, state) {
       const stop = run.R.stops[s.stop];
       // הרכב עם החבילות נעלם (הושבת/סולק) — החבילות עוברות לרכב הנוכחי
       if (run.vid && !E.api('vehicles').get(run.vid) && p.vid) { const V = run.vid; run.vid = p.vid; for (const q of run.parcels) if (q.state === 'car' && q.vid === V) { q.state = 'shop'; attachToCar(run, q, p.vid); } }
-      st.wrongCar = !!(p.vid && run.vid && p.vid !== run.vid);
+      st.cargo = run.vid; st.wrongCar = !!(p.vid && run.vid && p.vid !== run.vid);
       const d = D(p, stop);
       st.phase = st.wrongCar ? 'car' : d < 70 ? 'park' : 'drive';
       const left = deadlineOf(run, s.stop) - run.t;

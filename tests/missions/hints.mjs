@@ -25,7 +25,7 @@ if (!argv.includes('--no-build')) {
 }
 const solverSrc = fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), 'utf8');
 const pages = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/activities/journal.json'), 'utf8')).pages.map((p) => ({ id: p.id, x: p.x, z: p.z }));
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({ headless: !argv.includes('--headed'), args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 async function open(query) {
   const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
@@ -89,7 +89,7 @@ try {
     ok('ניצוץ מעל דף יומן מ-300 מ\'', r.far >= 1, String(r.far));
     ok('הדף נאסף', r.collected && r.collected.id === pages[0].id, JSON.stringify(r.collected));
     const c = r.collect.last;
-    ok('רמז לקנייה אחרי איסוף: "דף נאסף … אפשר לקנות … · בטלפון"', r.collect.n >= 1 && c && c.kind === 'collect' && /דף נאסף/.test(c.text) && /אפשר לקנות/.test(c.text) && /בטלפון/.test(c.text), c && c.text);
+    ok('רמז לקנייה אחרי איסוף: "דף נאסף … אפשר לקנות … · איפה"', r.collect.n >= 1 && c && c.kind === 'collect' && /דף נאסף/.test(c.text) && /אפשר לקנות/.test(c.text) && /טלפון/.test(c.text), c && c.text);
     ok('הרמז — רק מה שיש עליו כסף, ובלי קולנוע/תאטרון/אצטדיון', c && c.price <= c.money && !BANNED.test(c.text), c && `₪${c.price} / ₪${c.money}`);
     const j = r.after.last;
     ok('עבודה הושלמה → רמז מסוג עבודה (רכב או שדרוג)', r.res.ok && r.after.n >= 1 && j && j.kind === 'job' && (j.cat === 'vehicle' || j.cat === 'upgrade') && !BANNED.test(j.text), JSON.stringify(r.res) + ' · ' + (j && j.text));

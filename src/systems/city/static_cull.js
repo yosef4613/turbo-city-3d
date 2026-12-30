@@ -5,6 +5,7 @@
 //  · שלטים שפזורים על כל העיר ברשת אחת (indexed): אינדקס לפי תאים של 100 מ' — רק התאים שבטריז הראייה ועד camera.far.
 //  · עצמים נעים כבדים (dynamic): מטוסים, אוניות, רכבי שדה — לפי הכדור החוסם שלהם (לכל מופע), באותה בדיקה.
 // אף אחד מהבעלים של הרשתות לא צריך לדעת על זה: הן נאספות מהקבוצה של העיר, לפי הגאומטריה.
+import { flightView as FV } from '../../shared/flight_view.js';
 import * as THREE from 'three';
 import { cellsOf, cellSet } from './occlusion.js';
 import { createViewSlack } from '../../shared/view_wedge.js';
@@ -12,16 +13,24 @@ import { createViewSlack } from '../../shared/view_wedge.js';
 const MIN_TRI = 40, SCAN = 90; // רק רשתות ששוות את הבדיקה; כל כמה פריימים מחפשים חדשות (שנבנו מאוחר)
 const SKIP = /^city-(walls|ground|prez|detail|shadow)/;
 const SPREAD = /^(brands-signs|city-signs)$/;
+// r5-fly: מכלי טיס — דברים קטנים (חניות, גדרות, שלטים) רק עד המרחק הזה: מעבר לו הם 2–4 פיקסלים. מתקצר בהדרגה עם הגובה
+const SMALL = /^(landside-(cars|signs|people|barriers)|airport-(fence|signs)|marina)/, SMALL_D = 550, SPREAD_D = [1100, 550];
+// r4-crit-look: פרטים שמכלי טיס הם פחות מכמה פיקסלים — מהמרחק הזה ומעלה לא מצוירים (רק בטיסה; ברחוב הכול כרגיל)
+const FAR_D = [[SMALL, SMALL_D], [/^(slide-doors|rooms-entrance|home-door|home-near-glass|landside-board)/, 240], [/^(clocktower-hands|growth-signs)/, 380], [/^(fountain$|ch3-survey|ch3-old-town)/, 520], [/^(skytower-(lake|fountains)|beach-wheel-cabins)/, 850]];
+const farD = (n) => { for (const [re, d] of FAR_D) if (re.test(n)) return d; return 0; };
 const PAD = 1.5; // מ' סביב הרשת
 const MOVERS = /^(traffic|transit|airport)/, MOVER_TRI = 700, MAX_INST = 24;
+// r8-fast: עומדים במקום, אבל בקבוצות של מערכות אחרות: המוסך הישן, דוכני הדיג, מקומות של הסיפור, המזחים, והסירות הרחוקות של המרינה
+const STILL = /^(growth|fish-stand-|spot-|world)/, STILL_MESH = /^(growth-(walls|signs)-|piers-breakwater$|marina-far$)/;
 
 export function createStaticCull({ root, occ, defer = null }) {
-  const list = [], spread = [], movers = [], seen = new WeakSet(), queue = [];
+  const list = [], spread = [], movers = [], tiny = [], seen = new WeakSet(), queue = [];
   let tick = 1, on = false, scanning = false;
 
   function scan() {
     root.traverse((o) => {
       if (!o.isMesh || seen.has(o) || SKIP.test(o.name)) return;
+      if (farD(o.name) && (o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position || (o.material && o.material.isShaderMaterial) || (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 < MIN_TRI)) { addTiny(o); seen.add(o); return; }
       const g = o.geometry, P = g && g.attributes.position;
       if (!P || P.isInterleavedBufferAttribute || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh || Array.isArray(o.material)) { seen.add(o); return; }
       if (!(o.layers.mask & 1) || (o.material && o.material.isShaderMaterial)) { seen.add(o); return; }
@@ -31,6 +40,12 @@ export function createStaticCull({ root, occ, defer = null }) {
     });
     const sc = root.parent;
     if (!sc) return;
+    for (const top of sc.children) if (top !== root && (STILL.test(top.name) || MOVERS.test(top.name))) { const all = /^(fish|spot)/.test(top.name); top.traverse((o) => {
+      if (!o.isMesh || seen.has(o) || !(all || STILL_MESH.test(o.name)) || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh || !(o.layers.mask & 1)) return;
+      const g = o.geometry, P = g && g.attributes.position;
+      if (!P || !P.array.length || P.isInterleavedBufferAttribute || Array.isArray(o.material) || o.material.isShaderMaterial) return;
+      seen.add(o); queue.push(o);
+    }); }
     for (const top of sc.children) if (top !== root && MOVERS.test(top.name)) top.traverse((o) => {
       if (!o.isMesh || seen.has(o) || o.isBatchedMesh || o.isSkinnedMesh || !(o.layers.mask & 1)) return;
       const g = o.geometry, P = g && g.attributes.position;
@@ -39,6 +54,14 @@ export function createStaticCull({ root, occ, defer = null }) {
       if ((g.index ? g.index.count : P.count) / 3 < MOVER_TRI || (o.isInstancedMesh && o.instanceMatrix.count > 200)) return;
       movers.push({ o, off: false });
     });
+  }
+  // פרט קטן שלא נכנס לרשימה הסטטית (מעט משולשים, מופעים, שיידר משלו): רק הכדור שלו בעולם
+  function addTiny(o) {
+    if (!(o.layers.mask & 1) || !o.geometry || !o.geometry.attributes.position) return;
+    if (o.isInstancedMesh) { if (!o.count) return; o.computeBoundingSphere(); } else if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    const q = (o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere).clone();
+    o.updateWorldMatrix(true, false); q.applyMatrix4(o.matrixWorld);
+    if (q.radius > 0 && q.radius < 400) tiny.push({ o, x: q.center.x, y: q.center.y, z: q.center.z, r: q.radius, d: farD(o.name), off: false });
   }
   const _s = new THREE.Sphere(), _m = new THREE.Matrix4();
   // כל המופעים של עצם נע מוסתרים (הכדור החוסם של הגאומטריה, בעולם)
@@ -84,7 +107,7 @@ export function createStaticCull({ root, occ, defer = null }) {
     cur = null;
     const cells = cellsOf({ p }, 0, n - (n % 3));
     for (let i = 0; i < cells.length; i += 5) { cells[i] -= PAD; cells[i + 1] += PAD; cells[i + 2] -= PAD; cells[i + 3] += PAD; cells[i + 4] += PAD; }
-    list.push({ o, g, ver, m: Float64Array.from(o.matrixWorld.elements), cells: cellSet(cells), off: false });
+    list.push({ o, g, ver, m: Float64Array.from(o.matrixWorld.elements), cells: cellSet(cells), off: false, small: farD(o.name) });
     return queue.length > 0;
   }
   // רשת לא מאונדקסת שפזורה על העיר: המשולשים לפי תאים, ואינדקס דינמי של התאים שבתמונה
@@ -114,13 +137,20 @@ export function createStaticCull({ root, occ, defer = null }) {
     if (!camera) { if (s.all) return; for (; n < s.n; n++) a[n] = n; s.all = true; s.slack.s.x = 1e9; } else {
       if (!s.slack.stale(camera)) return;
       s.slack.take(camera);
-      for (let k = 0; k < s.cells.length; k++) { const c = s.cells[k]; if (s.slack.out(c.x, c.z, c.r)) continue; a.set(c.i, n); n += c.i.length; }
+      const e = camera.matrixWorld.elements, D = FV.on ? SPREAD_D[0] + (SPREAD_D[1] - SPREAD_D[0]) * FV.k : Infinity;
+      for (let k = 0; k < s.cells.length; k++) { const c = s.cells[k]; if (s.slack.out(c.x, c.z, c.r)) continue;
+        if (FV.on && (c.x - e[12]) ** 2 + (c.z - e[14]) ** 2 + FV.alt * FV.alt > (D + c.r) ** 2) continue; a.set(c.i, n); n += c.i.length; }
       s.all = false;
     }
     s.o.geometry.setDrawRange(0, n);
     s.attr.clearUpdateRanges();
     if (n) { s.attr.addUpdateRange(0, n); s.attr.needsUpdate = true; }
     if (n) s.o.layers.enable(0); else s.o.layers.disable(0);
+  }
+  function farOff(e, camera) {
+    const b = e.cells.b, m = camera.matrixWorld.elements;
+    const dx = Math.max(b[0] - m[12], m[12] - b[1], 0), dz = Math.max(b[2] - m[14], m[14] - b[3], 0);
+    return dx * dx + dz * dz + FV.alt * FV.alt > e.small * e.small;
   }
   // (סטטיות — הבדיקה בתור, כל רשת פעם ב-8 פריימים)
   const moved = (e) => { const a = e.o.matrixWorld.elements, b = e.m; for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-4) return true; return false; };
@@ -135,6 +165,7 @@ export function createStaticCull({ root, occ, defer = null }) {
         on = false;
         for (const e of list) if (e.off) { e.off = false; e.o.layers.enable(0); }
         for (const e of movers) if (e.off) { e.off = false; e.o.layers.enable(0); }
+        for (const e of tiny) if (e.off) { e.off = false; e.o.layers.enable(0); }
         for (const s of spread) fillSpread(s, null);
         return;
       }
@@ -151,8 +182,15 @@ export function createStaticCull({ root, occ, defer = null }) {
         // הוסרה, זזה או שהגאומטריה שלה השתנתה — כבר לא סטטית: יוצאת מהרשימה, גלויה
         if (!o.parent || o.geometry !== e.g || e.g.attributes.position.version !== e.ver || ((i + tick) % 8 === 0 && moved(e))) { o.layers.enable(0); list.splice(i, 1); continue; }
         if (!o.visible) continue;
-        const off = active && occ.hidden(e.cells);
+        const off = (active && occ.hidden(e.cells)) || (e.small && FV.k > 0.5 && farOff(e, camera));
         if (off !== e.off) { e.off = off; if (off) o.layers.disable(0); else o.layers.enable(0); }
+      }
+      const cm = camera.matrixWorld.elements, air = FV.k > 0.5;
+      for (let i = tiny.length - 1; i >= 0; i--) {
+        const e = tiny[i];
+        if (!e.o.parent) { tiny.splice(i, 1); continue; }
+        const D = e.d + e.r, off = air && (e.x - cm[12]) ** 2 + (e.y - cm[13]) ** 2 + (e.z - cm[14]) ** 2 > D * D;
+        if (off !== e.off) { e.off = off; if (off) e.o.layers.disable(0); else e.o.layers.enable(0); }
       }
       for (let i = movers.length - 1; i >= 0; i--) {
         const e = movers[i], o = e.o;

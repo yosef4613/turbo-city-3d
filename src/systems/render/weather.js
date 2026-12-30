@@ -4,17 +4,20 @@
 // לוח אוטומטי (כשלא במצב בדיקה): משבצות של 3 שעות משחק לפי הזרע — מעובד מ-quarry/world/weather.js.
 import * as THREE from 'three';
 import { dryNear, dryAt, DRY_EDGES, DRY_MAX } from '../../shared/dry.js';
+import { seasonAt, dayHash } from '../../shared/season.js';
 
-export const KINDS = ['clear', 'cloudy', 'rain', 'fog', 'storm'];
+// snow (r8-seasons) — שלג קל בעיר: רק מהלוח האוטומטי, בבוקר חורפי, לעתים רחוקות
+export const KINDS = ['clear', 'cloudy', 'rain', 'fog', 'storm', 'snow'];
 
 // הערכים של כל מצב: overcast (השמיים מאפירים), cloud (כיסוי העננים בשמיים), fog (צפיפות FogExp2 — PLAN 15.2),
-// rain (טיפות), wave (גלים), swell (גל־על ארוך — water.js), wind (רוח, לכיוון הגלים והגשם), light (כמה אור שמש עובר)
+// rain (טיפות או פתיתים), flakes (הטיפות הן פתיתי שלג), wave (גלים), swell (גל־על ארוך — water.js), wind (רוח, לכיוון הגלים והגשם), light (כמה אור שמש עובר)
 export const PRESETS = {
-  clear: { overcast: 0, cloud: 0.22, fog: 0.00035, rain: 0, wave: 1, swell: 0, wind: 0.35, light: 1 },
-  cloudy: { overcast: 0.42, cloud: 0.78, fog: 0.0006, rain: 0, wave: 1.25, swell: 0.1, wind: 0.6, light: 0.55 },
-  rain: { overcast: 0.78, cloud: 0.96, fog: 0.0012, rain: 1, wave: 1.55, swell: 0.35, wind: 0.8, light: 0.25 },
-  fog: { overcast: 0.5, cloud: 0.6, fog: 0.003, rain: 0, wave: 0.6, swell: 0, wind: 0.15, light: 0.45 },
-  storm: { overcast: 0.92, cloud: 1, fog: 0.0014, rain: 1.35, wave: 2.4, swell: 1, wind: 1, light: 0.12 },
+  clear: { overcast: 0, cloud: 0.22, fog: 0.00035, rain: 0, wave: 1, swell: 0, wind: 0.35, light: 1, flakes: 0 },
+  cloudy: { overcast: 0.42, cloud: 0.78, fog: 0.0006, rain: 0, wave: 1.25, swell: 0.1, wind: 0.6, light: 0.55, flakes: 0 },
+  rain: { overcast: 0.78, cloud: 0.96, fog: 0.0012, rain: 1, wave: 1.55, swell: 0.35, wind: 0.8, light: 0.25, flakes: 0 },
+  fog: { overcast: 0.5, cloud: 0.6, fog: 0.003, rain: 0, wave: 0.6, swell: 0, wind: 0.15, light: 0.45, flakes: 0 },
+  storm: { overcast: 0.92, cloud: 1, fog: 0.0014, rain: 1.35, wave: 2.4, swell: 1, wind: 1, light: 0.12, flakes: 0 },
+  snow: { overcast: 0.62, cloud: 0.92, fog: 0.0009, rain: 0.8, wave: 1.1, swell: 0.1, wind: 0.25, light: 0.4, flakes: 1 },
 };
 const KEYS = Object.keys(PRESETS.clear);
 // סערה/גשם שנבנים בהדרגה (מעבר ארוך, למשל setWeather('storm', 90)): לכל מפתח קטע זמן משלו בתוך המעבר — קודם הרוח
@@ -24,11 +27,15 @@ const STAGE = { wind: [0, 0.4], cloud: [0, 0.45], overcast: [0.04, 0.6], light: 
 export const BOLT_T = 0.8;
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
-// משקלי הקיץ מהמחצבה (clear .62, cloudy .22, rain .04, wind .12 → סערה), וערפל בבוקר
-const WEIGHTS = { clear: 0.62, cloudy: 0.22, rain: 0.05, storm: 0.03, fogMorning: 0.2, fogDay: 0.01 };
+// המשקלים בכל עונה: אביב, קיץ, סתיו, חורף (הקיץ — מהמחצבה: clear .62, cloudy .22, rain .04, wind .12, בלי הסערה). fogMorning — 03:00–09:00
+const WEIGHTS = {
+  clear: [0.62, 0.8, 0.48, 0.36], cloudy: [0.24, 0.16, 0.28, 0.28], rain: [0.09, 0.004, 0.17, 0.25], storm: [0.02, 0, 0.05, 0.1],
+  fogMorning: [0.13, 0.05, 0.16, 0.14], fogDay: [0.005, 0, 0.01, 0.015],
+};
+const SNOW_DAY = 0.2; // הסיכוי לבוקר מושלג בעיר, ליום חורף
 
 export function createWeatherState(seed = 1) {
-  const S = { kind: 'clear', from: { ...PRESETS.clear }, cur: { ...PRESETS.clear }, t: 1, dur: 20, wet: 0, manualUntil: -1 };
+  const S = { kind: 'clear', from: { ...PRESETS.clear }, cur: { ...PRESETS.clear }, t: 1, dur: 20, wet: 0, dust: 0, hold: 0, holdK: 0, holdSec: 0, manualUntil: -1 };
   const hash = (i) => {
     let h = Math.imul((seed >>> 0) ^ Math.imul(i + 1, 2654435761), 1597334677);
     h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909);
@@ -37,10 +44,12 @@ export function createWeatherState(seed = 1) {
   // המצב המתוכנן במשבצת i (3 שעות)
   function planned(i) {
     const h0 = ((i * 3) % 24 + 24) % 24;
-    const w = { clear: WEIGHTS.clear, cloudy: WEIGHTS.cloudy, rain: WEIGHTS.rain, storm: WEIGHTS.storm, fog: h0 >= 3 && h0 < 9 ? WEIGHTS.fogMorning : WEIGHTS.fogDay };
+    const day = Math.floor((i * 3) / 24) + 1, Q4 = seasonAt(day, h0 + 1.5), W4 = Q4.w, at = (a) => a[0] * W4[0] + a[1] * W4[1] + a[2] * W4[2] + a[3] * W4[3];
+    if (Q4.id === 'winter' && W4[3] > 0.9 && h0 >= 3 && h0 < 9 && dayHash(day, seed & 1023) < SNOW_DAY) return 'snow';
+    const w = { clear: at(WEIGHTS.clear), cloudy: at(WEIGHTS.cloudy), rain: at(WEIGHTS.rain), storm: at(WEIGHTS.storm), fog: at(h0 >= 3 && h0 < 9 ? WEIGHTS.fogMorning : WEIGHTS.fogDay) };
     const sum = Object.values(w).reduce((a, b) => a + b, 0);
     let r = hash(i) * sum;
-    for (const k of KINDS) { r -= w[k]; if (r < 0) return k; }
+    for (const k of KINDS) { r -= w[k] || 0; if (r < 0) return k; }
     return 'clear';
   }
   function set(kind, dur = 20) {
@@ -66,17 +75,25 @@ export function createWeatherState(seed = 1) {
       }
     }
     // הכביש מתמלא במים בכ-20 שניות של גשם, מתייבש בכ-70
-    if (S.cur.rain > 0.3) S.wet = Math.min(1, S.wet + (dt * S.cur.rain) / 20);
+    if (S.holdK !== S.hold) { const d = S.holdSec > 0 ? dt / S.holdSec : 1; S.holdK += Math.max(-d, Math.min(d, S.hold - S.holdK)); }
+    const flakes = S.cur.flakes > 0.5 && S.cur.rain > 0.3;
+    // אבק השלג בעיר: מצטבר בכ-50 שניות (שעה במשחק בערך), ונמס ב-4 דקות
+    S.dust = flakes ? Math.min(1, S.dust + dt / 50) : Math.max(0, S.dust - dt / 240);
+    if (S.cur.rain > 0.3 && !flakes) S.wet = Math.min(1, S.wet + (dt * S.cur.rain) / 20);
     else S.wet = Math.max(0, S.wet - dt / 70);
   }
   return {
     S, set, step, planned,
     slot: (absHours) => planned(Math.floor(absHours / 3)),
-    save: () => ({ kind: S.kind, wet: Math.round(S.wet * 1000) / 1000, manualUntil: S.manualUntil }),
+    /** התחזית: n משבצות של 3 שעות מהשעה absHours — [{ day, hour, kind }]. זה הלוח עצמו, ולכן התחזית מתקיימת (אלא אם משימה קובעת אחרת) */
+    forecast(absHours, n = 8) { const i0 = Math.floor(absHours / 3), out = []; for (let k = 0; k < n; k++) { const h = (i0 + k) * 3; out.push({ day: Math.floor(h / 24) + 1, hour: h % 24, kind: planned(i0 + k) }); } return out; },
+    save: () => ({ kind: S.kind, wet: Math.round(S.wet * 1000) / 1000, dust: Math.round(S.dust * 1000) / 1000, manualUntil: S.manualUntil, byMission: S.byMission ? 1 : 0, hold: S.hold }),
     load(o) {
       if (!o || !KINDS.includes(o.kind)) return;
       S.kind = o.kind; S.cur = { ...PRESETS[o.kind] }; S.from = { ...S.cur }; S.t = 1;
       S.wet = Math.min(1, Math.max(0, +o.wet || 0));
+      S.byMission = !!o.byMission; S.hold = S.holdK = Math.min(1, Math.max(0, +o.hold || 0));
+      S.dust = Math.min(1, Math.max(0, +o.dust || 0));
       S.manualUntil = Number.isFinite(o.manualUntil) ? o.manualUntil : -1;
     },
   };
@@ -110,6 +127,9 @@ uniform vec3 uLampCol[4];
 uniform float uLampSlots;
 uniform vec3 uDry[${DRY_EDGES * DRY_MAX}]; // הגגות הקרובים (shared/dry.js): נורמל החוצה ומרחק לכל צלע
 uniform vec4 uDryY; // רצפה ותקרה של כל אחד (0,0 — אין)
+uniform float uFlake; // 0 גשם … 1 כל הטיפות הן פתיתי שלג
+uniform vec3 uOffS;
+uniform vec4 uGlass; // השמשה (מבט הנהג): כמה (0..1), מקום המגב 0..1, מחזור המגב 0..1, tan של חצי הזווית לגובה
 varying vec2 vQ;
 varying vec4 vC;
 varying vec3 vS;
@@ -159,7 +179,50 @@ void main() {
 	vQ = position.xy;
 	vS = vec3( aB.x, 0.0, aB.w );
 	gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 ); // מחוץ למסך
+	if ( aB.x > 3.5 ) {
+		// ---- השמשה במבט הנהג: טיפות שמצטברות ונמחקות, ושני מגבים. במרחק 1.05 מ' — לוח המחוונים והקורות מסתירים אותן ----
+		if ( uGlass.x < 0.01 ) return;
+		float asp = uRes.x / uRes.y, D = 1.05;
+		vec2 hv = vec2( asp, 1.0 ) * uGlass.w * D; // חצי התמונה במטרים
+		float L = min( hv.x * 0.92, 0.78 );
+		// הצירים: למטה, מול הנהג (שיושב משמאל) ומימין לו; שני המגבים נעים יחד, מימין לשמאל
+		vec2 pa = vec2( 0.0, - hv.y * 0.60 ), pb = vec2( L * 0.86, - hv.y * 0.60 );
+		if ( aB.x > 4.5 ) {
+			vec2 pv = aB.w < 0.5 ? pa : pb;
+			float an = mix( 0.10, 2.05, uGlass.y );
+			vec2 dir = vec2( cos( an ), sin( an ) ), nr = vec2( - dir.y, dir.x );
+			float r = mix( 0.02, L * 0.98, position.y * 0.5 + 0.5 );
+			vec3 mv = vec3( pv + dir * r + nr * position.x * mix( 0.011, 0.006, position.y * 0.5 + 0.5 ), - D );
+			vC = vec4( uColor * 0.03, min( 1.0, uGlass.x * 3.0 ) );
+			vS.x = 5.0;
+			gl_Position = projectionMatrix * vec4( mv, 1.0 );
+			#include <logdepthbuf_vertex>
+			return;
+		}
+		vec2 p = ( aA.xy * 2.0 - 1.0 ) * hv;
+		if ( p.y < - hv.y * 0.52 ) return; // מתחת לשמשה
+		// כמה זמן עבר מאז שהמגב עבר כאן (בחלקי מחזור): הוא עולה בחצי הראשון ויורד בשני
+		float since = 1.0;
+		for ( int k = 0; k < 2; k ++ ) {
+			vec2 q = p - ( k == 0 ? pa : pb );
+			float rr = length( q ), a01 = ( atan( q.y, q.x ) - 0.10 ) / 1.95;
+			if ( rr < L && a01 > 0.0 && a01 < 1.0 ) {
+				float t1 = acos( 1.0 - 2.0 * a01 ) / 6.2832; // הרגע שהמגב בזווית הזאת (תנועת קוסינוס)
+				since = min( since, min( fract( uGlass.z - t1 ), fract( uGlass.z + t1 ) ) );
+			}
+		}
+		float grow = smoothstep( aB.y * 0.55, aB.y * 0.55 + 0.08, since );
+		if ( grow <= 0.0 ) return;
+		float sz = mix( 0.005, 0.0165, aB.w * aB.w ) * grow;
+		vec3 mv = vec3( p + position.xy * vec2( sz, sz * 1.25 ), - D );
+		vC = vec4( uColor * 1.25 + uLampCol[0] * 0.02 * uLampSlots, uGlass.x );
+		vS.x = 4.0;
+		gl_Position = projectionMatrix * vec4( mv, 1.0 );
+		#include <logdepthbuf_vertex>
+		return;
+	}
 	if ( aB.x > 2.5 ) {
+		if ( uFlake > 0.5 ) return; // פתיתים לא ניתזים
 		// ---- נתז: ריבוע שפונה למצלמה — טבעת (אליפסה לפי זווית המבט) וטיפות שניתזות ----
 		float t = ( uTime - aA.w ) / aB.z;
 		if ( t < 0.0 || t >= 1.0 || aB.y > uAmount ) return;
@@ -191,11 +254,26 @@ void main() {
 	if ( on <= 0.0 ) return;
 	float box = aB.x < 0.5 ? 16.0 : aB.x < 1.5 ? 32.0 : 64.0;
 	vec3 mid = uCam + uFwd * box * 0.36;
-	vec3 rel = mod( aA.xyz * box + uOff * aB.z - mid, box ) - box * 0.5;
+	bool flake = aA.w < uFlake;
+	vec3 rel = mod( aA.xyz * box + ( flake ? uOffS : uOff ) * aB.z - mid, box ) - box * 0.5;
 	vec3 e = abs( rel ) / ( box * 0.5 );
 	float edge = 1.0 - smoothstep( 0.72, 1.0, max( e.x, max( e.y, e.z ) ) );
 	rel += mid;
 	if ( tcDry( rel ) ) return;
+	if ( flake ) {
+		// ---- פתית: מרחף לצדדים, עגול ורך; רחוק — לפחות שני פיקסלים ----
+		float ph = aA.w * 91.0 + aB.y * 47.0;
+		rel += vec3( sin( uTime * 1.1 + ph ), 0.0, cos( uTime * 0.9 + ph * 1.3 ) ) * 0.35;
+		vec3 mv = mat3( viewMatrix ) * ( rel - cameraPosition );
+		if ( mv.z > - 0.5 ) return;
+		float px = projectionMatrix[1][1] * uRes.y * 0.5 / - mv.z, r = 0.016 + 0.016 * aB.w, k = max( 1.0, 1.15 / ( r * px ) );
+		mv.xy += position.xy * r * k;
+		vS.x = 2.2;
+		vC = vec4( tcLight( rel ) * 1.55, on * edge * smoothstep( 0.5, 1.6, - mv.z ) * uOpacity * min( 1.0, 1.35 / k ) * 0.95 );
+		gl_Position = projectionMatrix * vec4( mv, 1.0 );
+		#include <logdepthbuf_vertex>
+		return;
+	}
 	float exposure = aB.x < 0.5 ? 0.030 : aB.x < 1.5 ? 0.042 : 0.075;
 	vec3 streak = ( uFall * aB.z - uVel ) * exposure;
 	float sl = length( streak );
@@ -230,7 +308,25 @@ varying vec3 vS;
 void main() {
 	#include <logdepthbuf_fragment>
 	float a;
-	if ( vS.x > 2.5 ) {
+	if ( vS.x > 4.5 ) { gl_FragColor = vec4( vC.rgb * vC.a, vC.a );
+		return;
+	} else if ( vS.x > 3.9 ) {
+		// טיפה על הזכוכית: שפה כהה למעלה, אור למטה (הטיפה הופכת את התמונה) ונקודת ברק
+		float r = length( vQ );
+		if ( r > 1.0 ) discard;
+		float rim = smoothstep( 0.55, 1.0, r ), hi = 1.0 - smoothstep( 0.0, 0.35, length( vQ - vec2( -0.25, 0.35 ) ) );
+		vec3 c = vC.rgb * ( 0.62 - 0.45 * vQ.y * ( 0.4 + rim ) + hi * 0.9 );
+		a = vC.a * ( 1.0 - smoothstep( 0.82, 1.0, r ) ) * ( 0.34 + 0.6 * rim + hi );
+		a = min( a, 1.0 );
+		gl_FragColor = vec4( c, 1.0 );
+		#include <tonemapping_fragment>
+		#include <colorspace_fragment>
+		gl_FragColor = vec4( gl_FragColor.rgb * a, a );
+		return;
+	}
+	if ( vS.x > 2.1 && vS.x < 2.5 ) {
+		a = 1.0 - smoothstep( 0.35, 1.0, length( vQ ) );
+	} else if ( vS.x > 2.5 ) {
 		float t = vS.y, sq = vS.x - 3.0;
 		// y=0 — הקרקע (הריבוע מוסט למעלה ב-VS)
 		vec2 p = vec2( vQ.x, vQ.y * 0.5 + 0.28 );
@@ -261,8 +357,10 @@ const WRAP = 256; // ההיסט המצטבר נעטף: כפולה של כל הק
 const SPLASH = { r0: 2.2, r1: 24, high: 45 }; // מרחקים מהמצלמה, וגובה המצלמה מעל הקרקע שממנו אין נתזים
 
 // count — סך הטיפות, splashes — הנתזים. ground(x, z) → גובה המשטח (כביש, גשר, רציף, קרקע) או null (מים)
+// glass — טיפות על השמשה במבט הנהג, ואחריהן שני מגבים: מופעים באותה רשת (בלי קריאת ציור נוספת); מחוץ למבט הזה הן לא מצוירות
+const GLASS_DROPS = 190;
 export function createRain(count = 3000, splashes = 200) {
-  const n = splashes + count;
+  const n = splashes + count + GLASS_DROPS + 2;
   const A = new Float32Array(n * 4), B = new Float32Array(n * 4);
   let s = 4242;
   const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
@@ -275,6 +373,11 @@ export function createRain(count = 3000, splashes = 200) {
     A.set([rnd(), rnd(), rnd(), rnd()], o);
     // בגשם רגיל (1) — כ-3/4 מהטיפות, בסערה — כולן
     B.set([k < 0.14 ? 0 : k < 0.5 ? 1 : 2, rnd() * 1.1, 1 + 0.25 * Math.floor(rnd() * 3), rnd()], o);
+  }
+  for (let i = 0; i < GLASS_DROPS + 2; i++) {
+    const o = (splashes + count + i) * 4, blade = i - GLASS_DROPS;
+    A.set([rnd(), rnd(), rnd(), rnd()], o);
+    B.set(blade >= 0 ? [5, 0, 1, blade] : [4, rnd(), 1, rnd()], o);
   }
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
@@ -293,6 +396,7 @@ export function createRain(count = 3000, splashes = 200) {
     uColor: { value: new THREE.Color(0.55, 0.6, 0.66) },
     uHead: { value: new THREE.Vector4() }, uHeadDir: { value: new THREE.Vector2(0, -1) },
     // הפנסים של העיר — index.js מצביע על המדים של city (עד אז: כבוי)
+    uFlake: { value: 0 }, uOffS: V3(), uGlass: { value: new THREE.Vector4(0, 0, 0, 0.6) },
     uLampTex: { value: null }, uLampGrid: { value: new THREE.Vector4(0, 0, 1 / 16, 0) },
     uLampCol: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, uLampSlots: { value: 0 },
     uDry: { value: Array.from({ length: DRY_EDGES * DRY_MAX }, () => new THREE.Vector3()) }, uDryY: { value: new THREE.Vector4() },
@@ -308,7 +412,7 @@ export function createRain(count = 3000, splashes = 200) {
   mesh.renderOrder = 50;
   mesh.visible = false;
 
-  const prev = new THREE.Vector3(1e9, 0, 0), vel = uniforms.uVel.value, off = uniforms.uOff.value, fall = uniforms.uFall.value, fwd = uniforms.uFwd.value;
+  const prev = new THREE.Vector3(1e9, 0, 0), vel = uniforms.uVel.value, off = uniforms.uOff.value, fall = uniforms.uFall.value, fwd = uniforms.uFwd.value, offS = uniforms.uOffS.value, GL = uniforms.uGlass.value;
   const cen = new THREE.Vector3(1e9, 0, 0);
   const wrap = (v) => v - Math.floor(v / WRAP) * WRAP;
   const R = Math.random; // קישוט בלבד (frame) — לא נוגע בסימולציה
@@ -333,7 +437,9 @@ export function createRain(count = 3000, splashes = 200) {
     A[o + 3] = fresh ? now - R() * life : now + R() * 0.12;
   }
   // כל פריים: dt שניות, camera, wind — עוצמת הרוח (0..1), amount — עוצמת הגשם (0..1.35), ground — ראו למעלה, camGround — הקרקע מתחת למצלמה
-  function update(dt, camera, amount, wind, ground, camGround) {
+  // o: flake — כמה מהטיפות הן פתיתים (0..1), glass — המצלמה במושב הנהג (0..1)
+  let wipe = 0;
+  function update(dt, camera, amount, wind, ground, camGround, o = null) {
     const p = camera.position, U = uniforms;
     camera.getWorldDirection(fwd);
     // מהירות המצלמה, מוחלקת; קפיצה (טלפורט, צילום) — אפס
@@ -349,6 +455,11 @@ export function createRain(count = 3000, splashes = 200) {
     const t = U.uTime.value, w = wind * (3.2 + 1.3 * Math.sin(t * 0.37) + 0.7 * Math.sin(t * 1.13 + 1));
     fall.set(0.91 * w, -8.5, 0.42 * w);
     off.set(wrap(off.x + fall.x * dt), wrap(off.y + fall.y * dt), wrap(off.z + fall.z * dt));
+    offS.set(wrap(offS.x + fall.x * 0.6 * dt), wrap(offS.y - 1.35 * dt), wrap(offS.z + fall.z * 0.6 * dt));
+    U.uFlake.value = o ? o.flake : 0;
+    // המגבים: מחזור של 1.15 שנ' בגשם כבד, 1.7 בגשם רגיל (עולים ויורדים בתנועת קוסינוס)
+    GL.x = o ? o.glass : 0;
+    if (GL.x > 0) { wipe = (wipe + dt / (amount > 1.1 ? 1.15 : 1.7)) % 1; GL.z = wipe; GL.y = 0.5 - 0.5 * Math.cos(wipe * Math.PI * 2); GL.w = Math.tan((camera.fov * Math.PI) / 360); }
     U.uCam.value.copy(p);
     U.uAmount.value = amount;
     roofs(p);
@@ -387,7 +498,17 @@ export function createLightning() {
     if (again >= 0) { again -= dt; if (again < 0) L.flash = Math.max(L.flash, power * 0.75); }
     if (active) { next -= dt; if (next <= 0) strike(yaw, fov); }
   }
-  return { L, strike, update };
+  // סופה רחוקה (גשם רגיל): הבהוב חלש בעננים או ברק דק באופק, כל 9–28 שנ'
+  let nextFar = 6;
+  function far(dt, yaw, fov) {
+    nextFar -= dt;
+    if (nextFar > 0) return false;
+    nextFar = 9 + Math.random() * 19;
+    strike(yaw, fov, Math.random() < 0.55, Math.random() < 0.75);
+    L.flash = power = 0.2 + Math.random() * 0.16; again = Math.random() < 0.5 ? 0.3 : -1;
+    return true;
+  }
+  return { L, strike, update, far };
 }
 
 // ---------- הקשת ----------

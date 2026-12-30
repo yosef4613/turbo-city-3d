@@ -6,11 +6,12 @@ import * as THREE from 'three';
 import { turboMark, turboText } from '../../shared/turbo_mark.js';
 
 // 16 שורות של לוחיות וכיתובים, מתחתיהן 4 שורות לשני שלטים גדולים (512×256) של צי טורבו, ועוד 4 לשלטי האוטובוס העירוני
-export const PLATE_COLS = 4, PLATE_ROWS = 24, PLATE_N = PLATE_COLS * 16 - 8;
-// שמונת התאים האחרונים: כיתובים לרכבי השירות (r4-gfx) — [טקסט, רקע, צבע]
+export const PLATE_COLS = 4, PLATE_ROWS = 24, PLATE_N = PLATE_COLS * 16 - 12;
+// 12 התאים האחרונים: כיתובים לרכבי השירות (r4-gfx) — [טקסט, רקע, צבע]
 export const DECALS = {
   police: ['משטרה', '#1f4fa8', '#ffffff'], taxi: ['מונית', '#17181a', '#ffc81a'], ambulance: ['אמבולנס', '#d02a2a', '#ffffff'], fire: ['כבאות והצלה', '#f1f1ee', '#c0151b'],
   deliv: ['משלוחים', '#E06A1A', '#ffffff'], svc: ['שירות דרך', '#f5c400', '#16181b'], maint: ['תחזוקה', '#f4f6f8', '#c65a10'], sign: ['מונית', '#ffcf2a', '#141414'],
+  fuel: ['דלק טורבו', '#0b2f63', '#ffffff'], flam: ['חומר דליק', '#d5201f', '#ffffff'], haul: ['הובלת רכב', '#15171b', '#ffc21a'], long: ['רכב ארוך', '#f2c21b', '#c0151b'], // משאיות כבדות (trim_trucks.js)
 };
 const BIG = ['turbo', 'turboRear']; // שלטים גדולים (שתי עמודות בתחתית האטלס)
 // שלטי האוטובוס העירוני של טורבו (r5-econ, חברת האוטובוסים) — [x0, רוחב] בפיקסלים ברצועה התחתונה (1024×256): לוגו צד 11:4 ואחורי 5:4
@@ -215,9 +216,20 @@ export function plateCell(seed, out = new THREE.Vector2()) {
   const col = i % PLATE_COLS, row = Math.floor(i / PLATE_COLS);
   return out.set(col / PLATE_COLS, 1 - (row + 1) / PLATE_ROWS);
 }
+// לוחית אישית (המוסך): טקסטורה קטנה משלה (256×64) — האטלס המשותף לא מצויר ולא נטען מחדש. עד 8 בזיכרון
+const mine = new Map();
+export function personalPlate(text) {
+  let t = mine.get(text); if (t) { mine.delete(text); mine.set(text, t); return t; }
+  const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; drawPlate(cv.getContext('2d'), 0, 0, text);
+  t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  if (mine.size >= 8) { const [k, o] = mine.entries().next().value; mine.delete(k); o.dispose(); } // הישנה עולה שוב לכרטיס אם עוד משתמשים בה
+  mine.set(text, t); return t;
+}
 // (r8-bikes) כלי חונה: הלוחית שמצוירת על התפאורה היא זו שנשארת אחרי שלוקחים אותו. PARK_PLATES התאים הראשונים מועתקים לאטלס של
 // התפאורה (city/props.js), ו-parkPlate(i) — "מספר" (opts.plate) שנותן בדיוק את התא ה-i
 export const PARK_PLATES = 32;
+// הפיקסל העליון של שורות הכיתובים והשלטים (עד שורה 20), והגובה של כל האטלס — לפיהם מעתיקים לאטלס של התפאורה (props.js, parked_kinds.js)
+export const DECAL_Y = Math.floor(PLATE_N / PLATE_COLS) * 64, DECAL_H = 20 * 64 - DECAL_Y, PLATE_PX = PLATE_ROWS * 64;
 const PARK_SEED = [];
 export function parkPlate(i) {
   for (let n = 0; PARK_SEED.length < PARK_PLATES || PARK_SEED.includes(undefined); n++) {
