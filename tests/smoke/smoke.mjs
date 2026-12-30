@@ -48,7 +48,7 @@ async function open(query, { viewport = { width: 1280, height: 720 } } = {}) {
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('requestfailed', (r) => errors.push('requestfailed: ' + r.url()));
   await page.goto(server.url + query);
-  await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 60000 });
+  await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: +process.env.TC3D_WAIT || 60000 });
   const state = await page.evaluate(() => document.body.dataset.state);
   return { page, errors, state };
 }

@@ -20,6 +20,8 @@ const FAR_D = [[SMALL, SMALL_D], [/^(slide-doors|rooms-entrance|home-door|home-n
 const farD = (n) => { for (const [re, d] of FAR_D) if (re.test(n)) return d; return 0; };
 const PAD = 1.5; // מ' סביב הרשת
 const MOVERS = /^(traffic|transit|airport)/, MOVER_TRI = 700, MAX_INST = 24;
+// r8-fast: עומדים במקום, אבל בקבוצות של מערכות אחרות: המוסך הישן, דוכני הדיג, מקומות של הסיפור, המזחים, והסירות הרחוקות של המרינה
+const STILL = /^(growth|fish-stand-|spot-|world)/, STILL_MESH = /^(growth-(walls|signs)-|piers-breakwater$|marina-far$)/;
 
 export function createStaticCull({ root, occ, defer = null }) {
   const list = [], spread = [], movers = [], tiny = [], seen = new WeakSet(), queue = [];
@@ -38,6 +40,12 @@ export function createStaticCull({ root, occ, defer = null }) {
     });
     const sc = root.parent;
     if (!sc) return;
+    for (const top of sc.children) if (top !== root && (STILL.test(top.name) || MOVERS.test(top.name))) { const all = /^(fish|spot)/.test(top.name); top.traverse((o) => {
+      if (!o.isMesh || seen.has(o) || !(all || STILL_MESH.test(o.name)) || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh || !(o.layers.mask & 1)) return;
+      const g = o.geometry, P = g && g.attributes.position;
+      if (!P || !P.array.length || P.isInterleavedBufferAttribute || Array.isArray(o.material) || o.material.isShaderMaterial) return;
+      seen.add(o); queue.push(o);
+    }); }
     for (const top of sc.children) if (top !== root && MOVERS.test(top.name)) top.traverse((o) => {
       if (!o.isMesh || seen.has(o) || o.isBatchedMesh || o.isSkinnedMesh || !(o.layers.mask & 1)) return;
       const g = o.geometry, P = g && g.attributes.position;
