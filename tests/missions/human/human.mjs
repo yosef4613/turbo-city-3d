@@ -359,6 +359,11 @@ export async function openGame(o = {}) {
     if (/^F — |(מעלית|מדרגות).*\(F\)/.test(obj) || (/\(F\)/.test(obj) && d < 2.4)) { if (/החזק|להחזיק/.test(obj) || a.type === 'install') await h.hold('action', 60 * 8); else await h.tap('action'); if (/מדרגות/.test(obj)) await h.step(110); await h.step(60); return; }
     if (/^R — /.test(obj)) { await h.tap('radio'); await h.step(60); return; }
     if (/^G — /.test(obj)) { await h.tap('mission'); await h.step(60); return; }
+    if (h.useHop && s.vid && a.type === 'deliver' && tg && d > 900 && !(h.hopped = h.hopped || new Set()).has(a.stepId + a.phase)) { // שחקן שבוחר לדלג: נוסע, רואה "G — דלג", ולוחץ
+      await h.driveTo(tg, { max: 60 * 14, speed: 19 }); const q = await h.status();
+      if (q.a && /G — דלג/.test(q.a.objective)) { h.hopped.add(a.stepId + a.phase); log(`      ↷ ${q.a.objective}`); await h.tap('mission'); await h.step(90); await h.shot('hop'); const z = await h.status(); log(`      ↷ נשארו ${z.a && z.a.target ? Math.round(Math.hypot(z.a.target.x - z.p.x, z.a.target.z - z.p.z)) : '?'} מ'`); }
+      return;
+    }
     if (a.type === 'install') { if (tg && d > 2.5 && !s.vid) await h.walkTo(tg, { near: 1.6 }); else if (tg && s.vid && d > (tg.radius || 6)) await h.driveTo(tg, { stopShort: 5 }); else if (s.vid) await h.exitCar(); await h.hold('action', 60 * 6); return; }
     if (a.type === 'wait_time' && !tg) { await h.step(120); if (/G — /.test(obj)) await h.tap('mission'); await h.waitChange(60 * 20); return; }
     if (a.type === 'stunt' && tg && Number.isFinite(tg.heading) && s.vid) {

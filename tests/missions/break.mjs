@@ -374,7 +374,7 @@ const CASES = {
     const t = M.active().target; V.teleport(v, { x: t.x + 230, z: t.z + 40, heading: 0 }); await B.run(1, 5); V._testPose(v, { damage: 1 }); T.step(20);
     out.push(['הרכב מושבת', (V.get(v).damage || 0) >= 0.99, V.get(v).damage]);
     B.tap('mission'); await B.run(1, 5); const q = V.get(P.vehicle());
-    out.push(['אחרי G הרכב תקין', !!q && (q.damage || 0) < 0.3, q && q.damage], ['והוא בנקודת התנופה', !!q && Math.hypot(q.x - t.x, q.z - t.z) < 160, q && Math.round(q.x)]);
+    out.push(['אחרי G הרכב תקין', !!q && (q.damage || 0) < 0.3, q && q.damage], ['והוא בנקודת התנופה', !!q && Math.hypot(q.x - t.x, q.z - t.z) < 160, q && [q.x, q.z, t.x, t.z].map(Math.round)]);
     return out;
   }),
   // (r8-walk-b) m12: מגיעים אל המזח מהחוף דרך המים — השלב לא "מגיע" מתחת למזח, וההוראה אומרת לעלות

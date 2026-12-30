@@ -2,20 +2,24 @@
 // שחקן חדש: משחק מ-m01 ברצף, במקשים, עם צילום לפני כל שלב ובאמצע סצנות; בכל משימה שמירה וטעינה במקום אחר (גם בדף חדש), ואחרי כל משימה errors().
 // node tests/missions/human/newplayer.mjs [--upto=m10] [--dist=] [--shots=] [--out=] [--saves] [--clumsy] [--start=<save.json>] [--keep=<תיקייה לשמירות>]
 //   --saves  שמירה וטעינה (משימה זוגית — בדף חדש) · --clumsy  שחקן שטועה: E ו-F באמצע, טלפון, רכב אחר, כיוון הפוך
+//   --hop  לוחצים G כשמוצע "דלג" · --only=m05,h2  רק אלה
 //   --start  ממשיכים מקובץ שמירה שנשמר ב-‎--keep‎ (אחרי כל משימה), כדי לא לשחק הכול מההתחלה אחרי תיקון
 import fs from 'node:fs';
 import { openGame } from './human.mjs';
 const av = process.argv, arg = (k, d) => (av.find((a) => a.startsWith('--' + k + '=')) || '').slice(k.length + 3) || d;
 const upto = +arg('upto', 'm10').slice(1), saves = av.includes('--saves'), clumsy = av.includes('--clumsy'), keep = arg('keep', ''), start = arg('start', ''), t0 = Date.now();
 const h = await openGame({ dist: arg('dist'), shots: arg('shots', null), params: arg('params', '') });
-h.scenePics = !av.includes('--nopics');
+h.scenePics = !av.includes('--nopics'); h.useHop = av.includes('--hop');
 const sysErr = () => h.ev(() => Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.map((x) => x.phase + ' ' + x.error).join('; ')));
 let first = 1; if (start) { const q = JSON.parse(fs.readFileSync(start, 'utf8')); await h.restore(q.data); first = q.next; }
 const out = [], seenErr = new Set();
 const errs = async (id) => { for (const e of await sysErr().catch(() => [])) if (!seenErr.has(e)) { seenErr.add(e); h.note(`${id}: שגיאת מערכת — ${e}`); } };
 // הסדר — של המשחק עצמו (גם h1–h3, g1–g2 כשהסיפור מוליך אליהם), לא רשימה שלנו
 const nextId = async () => { for (let k = 0; k < 90; k++) { const q = await h.ev(() => { const n = window.__TC3D.api('missions').storyNext(); return n && n.id; }); if (q) return q; await h.step(60); } return null; };
-for (let i = first, z = 0; z < 30; z++, i++) {
+// --only=m05,h2 — רק אלה: מה שלפניהן מסומן כגמור (skipTo), והן עצמן במקשים מההתחלה
+const only = arg('only', '').split(',').filter(Boolean);
+for (const id of only) { const p = { h2: 'm20', h3: 'm30' }[id] || id; await h.skipTo(p); out.push(await h.play(id, { maxFails: 4, force: true })); await errs(id); }
+for (let i = first, z = 0; z < 30 && !only.length; z++, i++) {
   const id = await nextId(); if (!id || (/^m/.test(id) && +id.slice(1) > upto)) { if (!id) h.note('אין משימה הבאה בסיפור'); break; }
   let n = 0, acted = 0;
   // באיזה שינוי שלב לשמור: מקום אחר בכל משימה
