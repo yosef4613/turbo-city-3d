@@ -5,7 +5,7 @@
 // שלוש רמות זום: רחוק (עד FAR_S) — רובעים, המקומות המפורסמים כדמויות ומעט סמלים; אמצע — כל המקומות עם שמות;
 // קרוב (מ-NEAR_S) — גם שמות הרחובות, הדלתות ותחנות הרכבת.
 import { h, hiCanvas, clamp, rgba, nf1 } from './dom.js';
-import { iconEl, drawIcon } from './icons.js';
+import { iconEl, drawIcon, starPath } from './icons.js';
 import { drawBase, drawRoute, toScreen, toWorld } from './mapdata.js';
 import { createPlaceList } from './placelist.js';
 import { gpsTargetOf } from './destinations.js';
@@ -99,6 +99,7 @@ export function createFullMap(U) {
       li(disc('fish', 'teal'), 'דיג'),
       li(disc('flag', 'red'), 'מסלול המירוצים'),
       li(disc('door', 'green'), 'נכנסים פנימה (מקרוב)'),
+      li((() => { const s = disc('door', 'gold'), c = hiCanvas(14, 14); c.g.fillStyle = '#ffd23f'; starPath(c.g, 7, 7, 6); c.g.fill(); s.replaceChildren(c.c); return s; })(), 'עסק או סניף שלך'),
       U.colorMap ? li(h('span', { class: 'sw2' }, h('span', { style: { width: '9px', height: '9px', borderRadius: '50%', background: tok['ui-tone-pink'], boxShadow: '0 0 0 1.5px #ffffff' } })), 'חנות (מעבר עכבר — השם)') : null,
       h('hr'),
       li(line(U.colorMap ? '#ffcf4d' : U.pal.r_highway), 'כביש הטבעת'),
@@ -194,8 +195,8 @@ export function createFullMap(U) {
       if (Math.hypot(tx - sx, ty - sy) < 18) { U.setGps(null, { user: true }); pick = null; list.mark(); V.dirty = true; return; }
     }
     // לחיצה על סמל דלת — היעד הוא הדלת עצמה; על "8 חנויות" — מתקרבים אליהן
-    if (doorsShown()) {
-      const o = hotAt(sx, sy);
+    const o = hotAt(sx, sy);
+    if (doorsShown() || o) {
       if (o && o.q.many) { const f = { x: V.x, z: V.z, s: V.s }; V.s = Math.min(3.2, V.s * 2); V.x = o.q.x + covered() / 2 / V.s; V.z = o.q.z; clampView(); const t = { x: V.x, z: V.z, s: V.s }; if (!U.test) { Object.assign(V, f); V.anim = { from: f, to: t, t0: performance.now() }; } V.mouse = null; V.dirty = true; return; }
       let best = null, bd = o ? 13 : 9;
       for (const r of o ? o.q.l : doors) { const [x, y] = toScreen(c, r.x, r.z); const d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = r; } }
@@ -414,12 +415,15 @@ export function createFullMap(U) {
   // ===== הדלתות =====
   // מבנה שנכנסים אליו — עיגול קטן עם דלת. חנות — נקודה עדינה; כמה חנויות צפופות — תווית אחת ("8 חנויות", לחיצה מקרבת).
   // בזום מלא (DOOR_FULL) — כל חנות עם סמל דלת. מעבר עכבר — השמות. הקיבוץ לפי רשת בעולם, כך שהוא לא קופץ בגרירה.
+  // עסקים וסניפים של השחקן (mine ברשימת המקומות — destinations.js): כוכב זהב, כבר מזום בינוני. לבית ולמוסכים יש סמל משלהם
+  const isMine = (p) => p.mine && p.src !== 'special';
   let groups = { key: '', list: [] };
   function doorGroups() {
-    const full = V.s >= DOOR_FULL, cell = full ? 0 : 2 ** Math.ceil(Math.log2(100 / V.s)), key = cell + ':' + doors.length + ':' + (doors[0] ? doors[0].id : '');
+    const full = V.s >= DOOR_FULL, cell = full ? 0 : 2 ** Math.ceil(Math.log2(100 / V.s)), key = cell + ':' + doors.length + ':' + doors.reduce((n, p) => n + (isMine(p) ? 1 : 0), 0) + ':' + (doors[0] ? doors[0].id : '');
     if (groups.key === key) return groups.list;
     const by = new Map(), out = [];
     for (const p of doors) {
+      if (isMine(p)) { out.push({ x: p.x, z: p.z, l: [p], mine: true }); continue; } // בבעלות השחקן — תמיד לבד, לא נבלע בקבוצה
       if (p.src !== 'shop' || !cell) { out.push({ x: p.x, z: p.z, l: [p], shop: p.src === 'shop' }); continue; }
       const k = Math.floor(p.x / cell) + ':' + Math.floor(p.z / cell); let q = by.get(k); if (!q) by.set(k, (q = [])); q.push(p);
     }
@@ -433,13 +437,21 @@ export function createFullMap(U) {
   let hot = []; // מה שמצויר עכשיו ואפשר להצביע עליו: { x, y, hw, hh, q }
   function drawDoors(g, c, taken) {
     hot = [];
-    if (!doorsShown()) return;
+    const all = doorsShown();
+    if (!all && V.s < FAR_S) return;
     const names = list.only && V.s >= 0.42, L = [];
-    for (const q of doorGroups()) { const [x, y] = toScreen(c, q.x, q.z); if (x > -20 && y > -20 && x < V.w + 20 && y < V.h + 20) L.push([q, x, y]); }
-    L.sort((a, b) => !!b[0].shop - !!a[0].shop || !!a[0].many - !!b[0].many); // המבנים אחרונים — מעל החנויות
+    for (const q of doorGroups()) { if (!all && !q.mine) continue; const [x, y] = toScreen(c, q.x, q.z); if (x > -20 && y > -20 && x < V.w + 20 && y < V.h + 20) L.push([q, x, y]); }
+    L.sort((a, b) => !!a[0].mine - !!b[0].mine || !!b[0].shop - !!a[0].shop || !!a[0].many - !!b[0].many); // המבנים אחרונים — מעל החנויות
     g.textBaseline = 'middle';
     for (let [q, x, y] of L) {
       const p = q.l[0], col = tok['ui-tone-' + p.tone] || tok['tc-mut'];
+      if (q.mine) {
+        const r = V.s < DOOR_S ? 6 : 8;
+        g.fillStyle = '#14202e'; g.strokeStyle = '#ffd23f'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = '#ffd23f'; starPath(g, x, y, r * 0.72); g.fill();
+        hot.push({ x, y, hw: r + 1, hh: r + 1, q });
+        continue;
+      }
       if (q.many) {
         const t = q.l.length + ' חנויות'; g.font = `700 11.5px ${tok['tc-font']}`;
         const w = g.measureText(t).width / 2 + 7, spot = [0, 20, -20, 38, -38].find((d) => !hits(taken, [x - w, y + d - 9, x + w, y + d + 9])), long = spot !== undefined, hw = long ? w : 10; // לא מעל שם או סמל
@@ -468,7 +480,7 @@ export function createFullMap(U) {
   function drawHover(g) {
     const o = V.mouse && !drag && hotAt(V.mouse[0], V.mouse[1]);
     if (!o) return;
-    const N = [...new Set(o.q.l.map((p) => p.name))], rows = N.slice(0, 7); if (N.length > 7) rows.push('ועוד ' + (N.length - 7));
+    const N = [...new Set(o.q.l.map((p) => p.name + (isMine(p) ? ' · שלך' : '')))], rows = N.slice(0, 7); if (N.length > 7) rows.push('ועוד ' + (N.length - 7));
     g.save(); g.direction = 'rtl'; g.font = `600 13px ${tok['tc-font']}`;
     const w = Math.max(...rows.map((t) => g.measureText(t).width)) + 22, hh = rows.length * 19 + 10, x = clamp(o.x - w / 2, 6, V.w - w - 6), y = o.y - o.hh - hh - 8 > 6 ? o.y - o.hh - hh - 8 : o.y + o.hh + 8;
     g.fillStyle = 'rgba(12,22,36,.95)'; g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; g.beginPath(); g.roundRect(x, y, w, hh, 8); g.fill(); g.stroke();
@@ -541,6 +553,7 @@ export function createFullMap(U) {
     warm(deadline) { if (!legend.firstChild) { V.styleRev = U.mapStyleRev; buildLegend(); return false; } return list.warm(deadline); },
     get isOpen() { return V.open; },
     get miss() { return V.miss; },
+    get owned() { return hot.filter((o) => o.q.mine).length; }, // כמה סימוני "שלך" מצוירים עכשיו
     get drawMs() { return V.drawMs || 0; }, // כמה משבצות חסרו בציור האחרון
     key,
     typeKey,

@@ -805,7 +805,7 @@ export default function create() {
     news: () => U && U.news, // "חדשות טורבו" (news.js): rows(), best(), save(), load()
     closeMap() { return fullmap ? closeMap() : false; },
     // (r8-map) מצב המשבצות של המפה הצבעונית, והזזת המפה הפתוחה — לבדיקות ולמדידה
-    mapTiles() { return tiles ? { ...tiles.stats(), usable: tiles.usable, miss: fullmap.miss, drawMs: +fullmap.drawMs.toFixed(1), color: !!U.colorMap } : null; },
+    mapTiles() { return tiles ? { ...tiles.stats(), usable: tiles.usable, miss: fullmap.miss, owned: fullmap.owned, drawMs: +fullmap.drawMs.toFixed(1), color: !!U.colorMap } : null; },
     mapView(x, z, s) { fullmap.setView(x, z, s); return fullmap.view(); },
     /** המקומות שברשימה "לאן נוסעים?" (לבדיקות ולמערכות אחרות) — כמו שנבנו בפתיחת המפה האחרונה */
     places() { return fullmap ? fullmap.places().map((r) => ({ id: r.id, group: r.group, src: r.src, ref: r.ref, name: r.name, cat: r.cat.slice(), mine: r.mine, shut: r.shut, x: r.x, z: r.z })) : []; },
