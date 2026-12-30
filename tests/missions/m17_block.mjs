@@ -3,7 +3,7 @@
 // m18: "ניתקת אותם" רק כשאין ניידת מול העיניים. m20: ברכב — הסמן על הכביש, לא מעבר למים.
 // שימוש: node tests/missions/m17_block.mjs <dist>
 import { open } from './probe_lib.mjs';
-const h = await open(process.argv[2] || 'dist'); let bad = 0;
+const h = await open(process.argv[2] || process.env.TC3D_DIST || 'dist'); let bad = 0;
 const ok = (n, c, i) => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n} — ${JSON.stringify(i)}`); };
 const lib = () => { const T = window.__TC3D; window.M = T.api('missions'); window.P = T.api('player'); window.V = T.api('vehicles'); window.T = T; };
 await h.ev(lib);

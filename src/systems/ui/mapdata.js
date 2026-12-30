@@ -21,6 +21,7 @@ export const POI_STYLE = {
   car_dealer: { icon: 'car', tone: 'orange', big: true }, // סוכנות הרכב (r7-dealer): כאן קונים רכבים
   turbo_branch: { icon: 'wrench', tone: 'gold' }, // הסניף של טורבו (growth, שלב 3)
   sky_tower: { icon: 'skytower', tone: 'gold', big: true }, // מגדל הרקיע ואגם המזרקות (r3-skytower)
+  market_shul: { icon: 'shul', tone: 'sand' }, old_shul: { icon: 'shul', tone: 'sand' }, new_shul: { icon: 'shul', tone: 'sand' }, yeshiva: { icon: 'shul', tone: 'gold' }, // בתי הכנסת בשכונות והישיבה (r8-shuls)
   great_synagogue: { icon: 'shul', tone: 'gold', big: true }, // בית הכנסת הגדול (r4-synagogue)
   twin_towers: { icon: 'skytower', tone: 'steel' }, science_museum: { icon: 'civic', tone: 'blue' }, beach_wheel: { icon: 'target', tone: 'gold' }, sail_hotel: { icon: 'anchor', tone: 'teal' }, // בנייני הציון (r3-skytower)
   radio_station: { icon: 'mic', tone: 'orange' },
@@ -140,7 +141,7 @@ export function buildMap(world) {
   });
 
   for (const a of world.areas || []) {
-    const k = a.kind === 'dealer' ? 'parking' : a.kind || 'site';
+    const k = a.kind === 'dealer' ? 'parking' : a.kind === 'shul' ? 'plaza' : a.kind || 'site';
     if (!M.areas[k]) M.areas[k] = new Path2D();
     polyPath(M.areas[k], a.poly);
   }

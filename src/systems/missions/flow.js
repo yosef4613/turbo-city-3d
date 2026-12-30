@@ -93,7 +93,7 @@ export function createFlow(h) {
       const a = h.story();
       if (!a || a.resume) { if (cur) reset(); return; }
       if (!cur || cur.id !== a.id) begin(a);
-      if (cur.b.kind === 'chain') { if (!h.talking()) h.start(a.id); return; }
+      if (cur.b.kind === 'chain') { if (!h.talking() && !(h.hands && h.hands())) h.start(a.id); return; } // לא באמצע דיג: השיחה הייתה נפתחת מתחת לחלון החכות
       if (cur.b.kind === 'call') callTick(dt, a);
       else waitTick(dt, a);
     },

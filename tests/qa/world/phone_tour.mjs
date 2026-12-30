@@ -31,9 +31,9 @@ for (const [W, H] of views) {
   if (want('phone')) {
     await ev(() => window.__TC3D.api('ui').openPhone()); await g.step(4); await snap('phone_home', '.phone');
     for (const a of ['team', 'contacts', 'msg', 'map', 'garage', 'growth', 'radio', 'business', 'flights', 'house', 'save', 'settings', 'journal']) {
-      await ev((a) => window.__TC3D.api('ui').openPhone(a), a); await g.step(4); await snap('app_' + a, '.phone .pbody');
-      const more = await ev(() => { const b = document.querySelector('.phone .pbody'); const m = b.scrollHeight - b.clientHeight; b.scrollTop = m; return m; });
-      if (more > 60 && H === views[0][1]) await snap('app_' + a + '_end', '.phone .pbody');
+      await ev((a) => window.__TC3D.api('ui').openPhone(a), a); await g.step(4); await snap('app_' + a, '.phone .pcont');
+      const more = await ev(() => { const b = document.querySelector('.phone .pcont'); const m = b.scrollHeight - b.clientHeight; b.scrollTop = m; return m; });
+      if (more > 60 && H === views[0][1]) await snap('app_' + a + '_end', '.phone .pcont');
     }
     await ev(() => window.__TC3D.api('ui').closePhone()); await g.step(20);
   }

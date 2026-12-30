@@ -36,7 +36,7 @@ export function createHelp(U, env) {
   const api = (id, fn, ...a) => { try { return U.api(id, fn, ...a); } catch { return undefined; } };
 
   // ===== DOM =====
-  const bar = h('div', { class: 'kbar', 'aria-live': 'polite' });
+  const bar = h('div', { class: 'kline', 'aria-live': 'polite' });
   const card = h('div', { class: 'mbrief tc-interactive', role: 'dialog', 'aria-label': 'הוראות המשימה' });
   const cardBar = h('i', { class: 'mb-auto' });
   const scr = h('div', { class: 'helpscr tc-interactive', role: 'dialog', 'aria-label': 'כל המקשים וההוראות' });

@@ -20,7 +20,7 @@ const only = arg('only').split(',').filter(Boolean);
 const storyIds = arg('story').split(',').filter(Boolean); // --story=m01,m02 — משחקים את המשימה עצמה ובודקים כל סצנה שיש בה, גם את שיחת הסיום
 const want = (k) => !storyIds.length && (!only.length || only.includes(k));
 const shots = !argv.includes('--no-shots');
-const DIST = path.resolve(arg('dist') || path.join(ROOT, 'dist'));
+const DIST = path.resolve(arg('dist') || process.env.TC3D_DIST || path.join(ROOT, 'dist'));
 if (!arg('dist')) {
   const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'warn'], { cwd: ROOT, stdio: 'inherit' });
   if (b.status !== 0) { console.error('הבנייה נכשלה'); process.exit(1); }

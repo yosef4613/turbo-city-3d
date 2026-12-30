@@ -32,7 +32,7 @@ export function createHost(data) {
     }
     return { key: ln.id, char: ln.char || 'mordechai', text, cat: id };
   }
-  const weatherCat = (w) => (w === 'rain' ? 'weather_rain' : w === 'storm' ? 'weather_storm' : w === 'fog' ? 'weather_fog' : 'weather_sun');
+  const weatherCat = (w) => (w === 'rain' ? 'weather_rain' : w === 'storm' ? 'weather_storm' : w === 'fog' ? 'weather_fog' : w === 'snow' ? 'weather_snow' : 'weather_sun');
   const timeCat = (tod) => (tod >= 6 && tod < 11 ? 'morning' : tod >= 17 && tod < 21 ? 'evening' : tod >= 21 || tod < 6 ? 'night' : null);
   return {
     /** שורה מהקטגוריה למבזק בתחנות האחרות (flash.js) — רק מה ש-ok מאשר (מוקלטת); בלי לגעת בסדר ובתור של "קול טורבו" */

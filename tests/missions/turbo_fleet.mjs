@@ -2,7 +2,7 @@
 // (r5-story-drives) כלי של צי טורבו במשימות: הגרר והאמבולנס של טורבו נחשבים גרר ואמבולנס (engine.js, sameType),
 // ומשאית השיירה (g4) שנפלה למים חוזרת לכביש במקום להיכשל (ch7_fleet.js, dryOut). שימוש: node tests/missions/turbo_fleet.mjs <dist>
 import { open } from './probe_lib.mjs';
-const h = await open(process.argv[2] || 'dist');
+const h = await open(process.argv[2] || process.env.TC3D_DIST || 'dist');
 const r = await h.ev(() => {
   const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), out = {};
   const g = T.api('world').poi('garage_turbo');

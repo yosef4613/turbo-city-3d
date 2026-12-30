@@ -12,7 +12,7 @@ import { artOf } from '../../player/wardrobe_menu.js';
 // api.owned() של מערכות שעוד לא כאן: באיזו קטגוריה, ואיזו אפליקציה נפתחת
 const OWNED_CAT = { boats: ['vehicles', 'boats', 'anchor', 'סירה'], bikes: ['vehicles', null, 'wheel', 'אופניים'], realty: ['biz', 'realty', 'home', 'נכס'], property: ['biz', 'property', 'home', 'נכס'], apartments: ['biz', 'apartments', 'home', 'דירה'], offices: ['biz', 'offices', 'briefcase', 'משרד'] };
 const CATS = [
-  ['biz', 'נכסים ועסקים', 'shop', 'עוד אין נכסים. קונים ליד הדלת של העסק, או בסניף של בנק המפרץ.', 'קונים ליד הדלת, או בבנק המפרץ'],
+  ['biz', 'נכסים ועסקים', 'shop', 'עוד אין נכסים. קונים כאן בטלפון, ב"נכסים", או בכל סניף של העסק.', 'קונים בטלפון, ב"נכסים", או בסניף'],
   ['home', 'הבית והמוסך', 'home', 'את הבית משדרגים בטלפון, ב"הבית".', 'משדרגים בטלפון, ב"הבית"'],
   ['vehicles', 'כלי רכב', 'car', 'רכב קונים בסוכנות הרכב. במוסך של טורבו, ב"הרכבים שלי", יש דרך אליה.', 'קונים בסוכנות הרכב'],
   ['licences', 'רישיונות', 'badge', 'רישיון דיג — בחנות הדיג. רישיון סירה — במבחן במרינה.', 'בחנות הדיג ובמרינה'],
@@ -99,12 +99,12 @@ export default function create(K) {
     const shop = R('economy', 'vehicleCatalog') || [];
     for (const v of list) {
       const price = (shop.find((c) => c.id === v.id) || {}).price || 0;
-      if (v.boat) { cat.rows.push({ id: 'v_' + v.id, shot: { type: v.type, color: v.color }, icon: 'anchor', title: v.name, sub: 'סירה · מחכה במעגן', value: price, go: () => gps(U.poi('marina'), 'המעגן') }); continue; }
+      if (v.boat) { cat.rows.push({ id: 'v_' + v.id, shot: { type: v.type, color: v.color, custom: v.custom }, icon: 'anchor', title: v.name, sub: 'סירה · מחכה במעגן', value: price, go: () => gps(U.poi('marina'), 'המעגן') }); continue; }
       const T = R('economy', 'takeInfo', v.id) || {};
       const driving = v.vid && v.vid === R('player', 'vehicle');
       const sub = driving ? 'אתה נוהג בו עכשיו' : T.broken ? 'מושבת — גרירה ותיקון ' + fmtMoney(T.fee) : T.garage ? 'מחכה במוסך של טורבו' : v.vid ? 'מחכה לך בחוץ' : 'במוסך — אפשר להוציא';
       cat.rows.push({
-        id: 'v_' + v.id, shot: { type: v.type, color: v.color }, icon: v.type === 'bicycle' ? 'wheel' : 'car', title: v.name, sub, value: price, go: () => open('garage', { tab: 'cars' }, 'st_v_' + v.id),
+        id: 'v_' + v.id, shot: { type: v.type, color: v.color, custom: v.custom }, icon: v.type === 'bicycle' ? 'wheel' : 'car', title: v.name, sub, value: price, go: () => open('garage', { tab: 'cars' }, 'st_v_' + v.id),
         side: driving ? null : { label: T.garage ? 'נווט למוסך' : 'תביאו לי', run: () => { const G = K.app('garage'); if (G && G.takeOut) G.takeOut(v.id); } },
       });
     }
