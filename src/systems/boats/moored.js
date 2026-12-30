@@ -55,7 +55,7 @@ export default function create() {
     }
     return best;
   }
-  const custom = (s) => ({ stripe: s.stripe, up: { fishing: (BY_VTYPE[s.type] || {}).fish0 || 0 } });
+  const custom = (s) => ({ stripe: s.stripe, up: s.up || { fishing: (BY_VTYPE[s.type] || {}).fish0 || 0 } }); // r7-villas: אותו ציוד כמו בציור
   // ---------- עלייה ----------
   function swap(s) {
     const vid = V().spawn(sizedBoat(s.type, s.L, s.B), { x: s.x, z: s.z, heading: s.h }, { driver: 'none', color: s.color, custom: custom(s) });
@@ -71,7 +71,7 @@ export default function create() {
     if (r && (!s || r.d < moorDist(s, x, z))) return r.v.id;
     const m = s && theirs(x, z); if (m) return m.id;
     if (!s) { rental(x, z); return null; }
-    if (!V().boatGeo(s.type, null)) { pend = { s, t: 0 }; return null; } // הדגם עוד נבנה ב-Worker (עשיריות שנייה) — עולים כשהוא מוכן
+    if (!V().boatGeo(s.type, custom(s))) { pend = { s, t: 0 }; return null; } // הדגם עוד נבנה ב-Worker (עשיריות שנייה) — עולים כשהוא מוכן
     return swap(s);
   }
   // סירות מועדון השייט (fishing/sea) נעולות: E אומר מה צריך
@@ -114,6 +114,7 @@ export default function create() {
     hint(car || m || call('player', 'controlEnabled') === false ? '' : want ? 'לעלות על ' + nameOf(want.type) : real ? 'לעלות על ' + nameOf(real.type) : '');
     // הדגם מראש: הסירה הקרובה עם הצבע שלה, ואחריה הסוגים שבסביבה
     if (want) V().boatGeo(want.type, custom(want));
+    // רק הדגם המשותף: הגאומטריה עם הצבעים של כל סירה נשמרת במטמון קטן (12), ולכן מבקשים אותה רק לזו שעומדים לידה
     if (tick % 30 === 0) for (let i = 0; i < L.length; i++) { const s = L[i]; if (s.on && Math.abs(s.x - p.x) < PRELOAD && Math.abs(s.z - p.z) < PRELOAD && !V().boatGeo(s.type, null)) break; }
   }
   // ---------- הרציפים והסירות השכנות עוצרים סירה ----------
@@ -190,7 +191,7 @@ export default function create() {
         pend.t += dt;
         const s = pend.s, p = P().position();
         if (P().mode() !== 'foot' || !s.on || moorDist(s, p.x, p.z) > REACH + 0.6) pend = null;
-        else if (V().boatGeo(s.type, null) || pend.t > 4) { pend = null; const vid = swap(s); if (vid) P().enter(vid); }
+        else if (V().boatGeo(s.type, custom(s)) || pend.t > 4) { pend = null; const vid = swap(s); if (vid) P().enter(vid); }
       }
       if (tick % 6) return;
       const foot = P().mode() === 'foot', p = P().position();
