@@ -233,6 +233,22 @@ for (const [who, driver, keys] of [['נהג מחשב', 'ai', 0], ['תסריט ב
   const run = () => { const v = makeCar('sport'); for (let i = 0; i < 600; i++) { set(v, { throttle: i % 200 < 120 ? 1 : 0, steer: Math.sin(i / 40), handbrake: i % 170 < 20 ? 1 : 0, brake: i % 300 > 280 ? 1 : 0 }); step(v); } return [v.p.x, v.p.z, v.heading].map((x) => x.toFixed(6)).join(','); };
   const a = run(), b = run();
   ok('דטרמיניזם', a === b, a);
+
+  // ---------- פניות (הבעלים 30.12: "בפניות בנהיגה רגילה ומהירה הוא נשאר מידי ישר ולא פונה") ----------
+  // 90 מעלות עם גז לחוץ והגה מלא: כמה מטרים קדימה עד שהרכב פונה לגמרי, ומה המהירות בסוף. לפני: משפחתית 36 / 43 / 54 / 72 / 98 מ'
+  {
+    const LIM = { car: [[40, 14], [50, 20], [60, 27], [80, 44], [100, 66]], big: [[40, 18], [50, 25], [60, 34]] };
+    for (const [t, g] of [['sedan', 'car'], ['oldpickup', 'car'], ['hatch', 'car'], ['suv', 'car'], ['sport', 'car'], ['luxury', 'car'], ['police', 'car'], ['truck', 'big'], ['tow', 'big'], ['bus', 'big']]) {
+      const got = LIM[g].map(([K, max]) => {
+        const c = makeCar(t); accelTo(c, K); const x0 = c.p.x, z0 = c.p.z, F = [Math.sin(c.heading), -Math.cos(c.heading)]; let prev = c.heading, tot = 0, n = 0;
+        while (Math.abs(tot) < Math.PI / 2 && n++ < 600) { set(c, { throttle: 1, steer: 1, keys: 1 }); step(c); let d = c.heading - prev; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; tot += d; prev = c.heading; }
+        const m = (c.p.x - x0) * F[0] + (c.p.z - z0) * F[1]; return { K, m, v: kmh(c), good: m <= max && kmh(c) < K + 12 && kmh(c) > K * 0.7 && upY(c) > 0.9 };
+      });
+      ok(`פנייה של 90° עם גז (${t})`, got.every((q) => q.good), got.map((q) => `${q.K} קמ"ש: ${q.m.toFixed(0)} מ' (יוצאים ב-${q.v.toFixed(0)})`).join(' · '));
+    }
+    // דיוק: לחיצה קצרה (0.1 שנ') מתקנת מעט ומתייצבת, גם במהירות
+    for (const K of [60, 100, 140]) { const c = makeCar('sedan'); accelTo(c, K); const h0 = c.heading; for (let i = 0; i < 90; i++) { set(c, { throttle: 0.5, steer: i < 6 ? 1 : 0, keys: 1 }); step(c); } const d = Math.abs(c.heading - h0) * 57.3, w = Math.abs(c.w.y); ok(`לחיצה קצרה על ההגה ב-${K} קמ"ש: תיקון קטן ויציב`, d > 1 && d < 5 && w < 0.02, `${d.toFixed(1)}°`); }
+  }
 }
 // ---- סירות (שפיות): מאיצות, פונות, עוצרות ----
 {

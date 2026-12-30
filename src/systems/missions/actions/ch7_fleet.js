@@ -1,32 +1,39 @@
-// משימות המוסך — הצי בתנועה (מכונה 60): g_tow (הגרר החדש והאמבולנס, g3) · g_convoy (השיירה והשלט שעף, g4) · g_gate (הכניסה למתחם, g4) ·
+// משימות המוסך — הצי בתנועה (מכונה 60): g_tow (הגרר החדש, והאמבולנס על המשטח שלו, g3) · g_convoy (השיירה והשלט שעף, g4) · g_gate (הכניסה למתחם, g4) ·
 // g_parade (כל הצי יוצא לקריאות, g5) · g_finale (התצפית, g5). העזרים: ch7_kit.js, ch7_garage.js.
 import * as THREE from 'three';
 import {
   REAL, D, clamp, lerp, smooth, fwdX, fwdZ, headingOf, wrap, KEY, rel, gy, P, V, N, quiet, sfx, lock, cine, dip,
   createCam, shotOf, Boxes, disposeTree, world, scene, lane, along, createConvoy,
 } from './ch7_kit.js';
-import { site, spot, floorY, setTod, tod, route, wayOut, atSite, cargoOf, ensureCargo, loader, leadTruck, W_drop, rideAlong, SETS, link } from './ch7_garage.js';
+import { box as cube, cyl, mat, beam } from '../jobs/fx.js';
+import { site, spot, floorY, setTod, tod, route, wayOut, atSite, cargoOf, ensureCargo, loader, leadTruck, ownCar, W_drop, rideAlong, SETS, link } from './ch7_garage.js';
 
 const runs = (p) => { const c = [0]; for (let i = 1; i < p.length; i++) c.push(c[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return c; };
 const left = (E, a, b) => { const r = route(E, a, b); return runs(r)[r.length - 1]; };
 
 // ==================== g_tow ====================
-// גרירה עם ציר: האמבולנס נגרר על גלגליו האחוריים אחרי הגרר (attachTow של vehicles לא מקבל רכב ארוך מ-6 מ')
-function hitch(W, E, tow, amb) {
-  const st = { on: true, h: V(E).get(tow).heading }, T = V(E).spec('tow').len / 2 + 0.7, A = V(E).spec('ambulance').len / 2 + 0.35;
-  const bar = new Boxes().add(0.16, 0.16, 1.9, 0, 0, 0, '#30343a').add(1.5, 0.14, 0.3, 0, 0, 0.75, '#f5b700').mesh(); W.root.add(bar);
-  const pose = () => { const t = V(E).get(tow); if (!t) return null; const hx = t.x - fwdX(t.heading) * T, hz = t.z - fwdZ(t.heading) * T; return { t, hx, hz }; };
-  let rx = null, rz = null;
-  function tick() {
-    const p = pose(); if (!st.on || !p || !V(E).get(amb)) return;
-    if (rx == null) { rx = p.hx - fwdX(p.t.heading) * A * 1.6; rz = p.hz - fwdZ(p.t.heading) * A * 1.6; }
-    let h = headingOf(p.hx - rx, p.hz - rz); const e = wrap(h - p.t.heading); if (Math.abs(e) > 1.05) h = p.t.heading + Math.sign(e) * 1.05; st.h = h;
-    rx = p.hx - fwdX(h) * A * 1.6; rz = p.hz - fwdZ(h) * A * 1.6; st.x = p.hx - fwdX(h) * A; st.z = p.hz - fwdZ(h) * A;
-    V(E).teleport(amb, { x: st.x, z: st.z, heading: h }); V(E).setControls(amb, {});
-  }
-  // הציור: אותה אינטרפולציה כמו הגרר, והחרטום מורם
-  const off = W.frame(() => { if (!st.on || st.x == null) return; const o = V(E).object3d(amb), q = V(E).object3d(tow), t = V(E).get(tow), a = V(E).get(amb); if (!o || !q || !t || !a) return; const dx = q.position.x - t.x, dz = q.position.z - t.z; o.position.x = a.x + dx; o.position.z = a.z + dz; o.rotation.set(0.075, -st.h, 0, 'YXZ'); o.position.y = a.y + 0.2; bar.position.set(t.x + dx - fwdX(t.heading) * (T - 0.2), a.y + 0.62, t.z + dz - fwdZ(t.heading) * (T - 0.2)); bar.rotation.y = -st.h; });
-  return { tick, end() { if (!st.on) return; st.on = false; off(); disposeTree(bar); } };
+// האמבולנס (6.4 מ') עולה ברמפות על המשטח של הגרר הארוך, ונשאר עליו כל הדרך (vehicles.attachTow + towSlide, כמו jobs/tow.js).
+// כאן רק הציור: הרמפות והכבל בזמן ההעלאה, והרצועות אחריה
+const TOW = 'turbo_flatbed', UP_S = 4.2;
+const climb = (k) => smooth(clamp((k - 0.12) / 0.86));
+function bed(W, E, tow, amb) {
+  const T = V(E).spec(TOW), A = V(E).spec('ambulance'), half = T.len / 2, deck = T.bed.gc + 1.02, g = new THREE.Group(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  const steel = mat('#8b9197', { m: 0.6, r: 0.45 }), dark = mat('#1c2025', { r: 0.6 }), band = mat('#e8a516', { r: 0.8 });
+  const ramps = [0, 1].map(() => cube(0.5, 0.05, 1, steel)), wire = cyl(1, 1, dark), straps = [0, 1, 2, 3].map(() => cyl(1, 1, band));
+  for (const o of [...ramps, wire, ...straps]) { o.visible = false; g.add(o); } W.root.add(g);
+  const st = { open: 0, k: 0, up: false }, at = (v, o, x, y, z) => o.localToWorld(v.set(x, y, z));
+  const off = W.frame((dt) => {
+    const t = V(E).object3d(tow), c = V(E).object3d(amb); if (!t || !c) { g.visible = false; return; } g.visible = true;
+    st.open = clamp(st.open + (st.up ? -dt : dt) * 1.8);
+    ramps.forEach((o, i) => {
+      o.visible = st.open > 0.02; if (!o.visible) return; const x = (i ? 1 : -1) * 0.8;
+      at(a, t, x, deck - 0.02, half); at(b, t, x, deck + (0.03 - deck) * smooth(st.open), half + 3.1 * (0.35 + 0.65 * st.open));
+      o.position.lerpVectors(a, b, 0.5); o.scale.z = a.distanceTo(b); o.lookAt(b);
+    });
+    wire.visible = false; if (!st.up) beam(wire, at(a, t, 0, deck + 0.2, T.bed.head + 0.45), at(b, c, 0, 0.42, -A.len / 2 + 0.05), 0.017);
+    straps.forEach((o, i) => { o.visible = false; if (!st.up) return; const sx = i % 2 ? 1 : -1, sz = i < 2 ? -1 : 1; at(a, c, sx * (A.w / 2 - 0.05), 0.55, (sz * A.wb) / 2); t.worldToLocal(b.copy(a)); at(b, t, sx * T.w * 0.48, deck + 0.08, Math.min(half - 0.08, b.z + sz * 0.5)); beam(o, a, b, 0.028); });
+  });
+  return { st, end() { off(); g.removeFromParent(); } };
 }
 // אדים מהמנוע (פססס)
 function steam(W, E, vid) {
@@ -35,20 +42,28 @@ function steam(W, E, vid) {
   const off = W.frame((dt) => { t += dt; const v = V(E).get(vid); if (!v) return; const q = rel({ x: v.x, z: v.z, h: v.heading }, 0.1, 2.6); g.position.set(q.x, (v.y || 0) + 1.25, q.z); for (const [s, o] of L) { const k = (t * 0.45 + o) % 1; s.position.set(Math.sin(o * 20 + t) * 0.25 * k, k * 2.1, Math.cos(o * 14) * 0.2 * k); s.scale.setScalar(0.25 + k * 1.0); s.visible = k < 0.9; } });
   return () => { off(); g.removeFromParent(); geo.dispose(); m.dispose(); };
 }
+// הגרר נעמד לפני האמבולנס, עם הגב אליו, והכבל מחובר
+function hookUp(st, E, W) {
+  const T = V(E).spec(TOW), A = V(E).spec('ambulance'), q = rel(st.at, 0, T.len / 2 + 3.1 + A.wb / 2 + 0.3);
+  dip(E, true, 90); quiet(() => { E.api('traffic').clearArea(q.x, q.z, 9); E.api('city').parkedClear([q, rel(st.at, 0, 5), rel(st.at, 0, 14)], 4); });
+  V(E).teleport(W.mem.tow, { x: q.x, z: q.z, heading: st.at.h }); V(E).setControls(W.mem.tow, { brake: 1, handbrake: 1 }); V(E).teleport(W.mem.amb, { x: st.at.x, z: st.at.z, heading: st.at.h });
+  { const p = E.pos(), s2 = rel(st.at, 3.4, 6.2), d = D(p, q); if (d < 7 || D(p, st.at) < 3) quiet(() => P(E).teleport(s2.x, s2.z, st.at.h - Math.PI / 2)); } // מי שירד בדיוק איפה שהגרר נעמד
+  st.up = 0; V(E).attachTow(W.mem.tow, W.mem.amb, { slide: true }); st.B = bed(W, E, W.mem.tow, W.mem.amb); dip(E, false, 380);
+}
 const g_tow = {
   wantsInteract: () => true,
   enter(M, s, st, E) {
     const W = (st.W = world(M, E)), f = site(E, 3); st.phase = 'truck'; st.req = null; if (SETS[s.set]) SETS[s.set](M, s, st, E);
-    const a = W.mem.tow && V(E).get(W.mem.tow); if (!a) W.mem.tow = W.car('tow', atSite(f, -13.6, 5.5)); quiet(() => V(E).setLights(W.mem.tow, true));
+    const a = W.mem.tow && V(E).get(W.mem.tow); if (!a) W.mem.tow = ownCar(W, E, TOW) || W.car(TOW, atSite(f, -13.6, 5.5)); quiet(() => V(E).detachTow(W.mem.tow)); quiet(() => V(E).setLights(W.mem.tow, true));
     const r = (st.at = (() => { const q = E.env().net.nearest(s.at.x, s.at.z, { maxDist: 80 }); const h = s.at.h; const w = rel({ x: q.x, z: q.z, h }, 2.9, 0); return { x: w.x, z: w.z, h }; })());
-    const old = W.mem.amb && V(E).get(W.mem.amb); if (!old) W.mem.amb = W.car('ambulance', { x: r.x, z: r.z, heading: r.h }); W.drop0 = null; quiet(() => V(E).setLights(W.mem.amb, true));
+    const old = W.mem.amb && V(E).get(W.mem.amb); if (!old) W.mem.amb = W.car('ambulance', { x: r.x, z: r.z, heading: r.h }); else V(E).teleport(W.mem.amb, { x: r.x, z: r.z, heading: r.h }); W.drop0 = null; quiet(() => V(E).setLights(W.mem.amb, true));
     st.puff = steam(W, E, W.mem.amb); st.hosp = spot(E, s.hospital); st.hr = E.place(s.hospital, 'road');
     const folk = [['shmuel', [3.0, 2.2]], ['g3_father', [3.4, 0.7], 'man'], ['g3_kid', [2.6, 0.3], 'child']]; st.folk = folk.map((q) => q[0]);
     for (const [id, at, look] of folk) { const q = rel(r, ...at); W.npc(id, { ...q, h: r.h - Math.PI / 2 }, { look }); }
   },
   tick(M, s, st, E, dt) {
     const W = st.W, p = E.pos(), v = V(E).get(W.mem.tow), c = REAL.rt(E); st.t = (st.t || 0) + dt;
-    if (!v || ((v.damage || 0) >= 0.99)) { if (p.vid !== W.mem.tow) { W.drop(W.mem.tow); const q = REAL.roadNear(E, p) || p; W.mem.tow = W.car('tow', { x: q.x + 3, z: q.z, heading: q.heading || 0 }); if (st.H) { st.H.end(); st.H = null; st.phase = 'drive'; } } else return { fail: 'wrecked' }; return null; }
+    if (!v || ((v.damage || 0) >= 0.99)) { if (p.vid !== W.mem.tow) { W.drop(W.mem.tow); const q = REAL.roadNear(E, p) || p; W.mem.tow = W.car(TOW, { x: q.x + 3, z: q.z, heading: q.heading || 0 }); if (st.B) { st.B.end(); st.B = null; st.up = 0; V(E).teleport(W.mem.amb, { x: st.at.x, z: st.at.z, heading: st.at.h }); st.phase = 'drive'; } } else return { fail: 'wrecked' }; return null; }
     if (st.phase === 'truck') { st.req = null; if (p.vid === W.mem.tow) { st.phase = 'drive'; E.stepChanged(M); } return null; }
     if (st.phase === 'drive') {
       if (p.vid !== W.mem.tow && !(D(p, st.at) < 30)) { st.phase = 'truck'; return null; }
@@ -56,34 +71,33 @@ const g_tow = {
       if (D(p, st.at) < 20 && (!p.vid || p.kmh < 5)) { st.phase = 'hook'; st.req = { foot: true }; st.prog = 0; E.stepChanged(M); } return null;
     }
     if (st.phase === 'hook') {
-      const f = rel(st.at, 0, 4.1), stand = (st.stand = rel(st.at, 0.1, 5.0)); quiet(() => N(E).wave('shmuel', false)); st.req = p.vid ? { foot: true } : null;
+      // הידית בצד הגרר, מאחור: מחזיקים F, הרמפות נפתחות, והכננת מושכת את האמבולנס אל המשטח
+      const f = rel(st.at, 1.2, 6.2), stand = (st.stand = rel(st.at, 2.35, 6.2)); quiet(() => N(E).wave('shmuel', false)); st.req = p.vid ? { foot: true } : null;
+      if (!st.B && !p.vid) hookUp(st, E, W);
       if (!st.holding) REAL.setMark(c, stand.x, stand.z, 1.3); else REAL.setMark(c, null);
-      st.holdSec = 3.2; const near = D(p, stand) <= 2.2 || (D(p, f) <= 2.6);
-      if (REAL.holdTick(M, s, st, E, dt, near, { seconds: 3.2, label: 'מחבר את האמבולנס', focus: { x: f.x, z: f.z, y: gy(E, f.x, f.z) + 0.6 }, onProgress(k) { if (Math.floor(k * 4) !== st.bk) { st.bk = Math.floor(k * 4); sfx(E, 'clank', 0.5); } } })) {
-        // מיישרים את הגרר לפני האמבולנס, ומתחברים; כולם עולים
-        dip(E, true, 120); REAL.setMark(c, null); const T = V(E).spec('tow').len / 2 + 0.7 + V(E).spec('ambulance').len / 2 + 0.35, q = rel(st.at, 0, T); V(E).teleport(W.mem.tow, { x: q.x, z: q.z, heading: st.at.h });
-        quiet(() => P(E).enter(W.mem.tow, true)); st.H = hitch(W, E, W.mem.tow, W.mem.amb); st.H.tick(); if (st.puff) { st.puff(); st.puff = null; }
+      st.holdSec = UP_S; const near = D(p, stand) <= 2.2;
+      if (REAL.holdTick(M, s, st, E, dt, near, { seconds: UP_S, label: 'מעלה את האמבולנס על הגרר', camDist: 7.5, focus: { x: f.x, z: f.z, y: gy(E, f.x, f.z) + 1.2 }, onProgress(k) { st.up = Math.max(st.up || 0, k); quiet(() => V(E).towSlide(W.mem.tow, climb(st.up))); if (Math.floor(k * 7) !== st.bk) { st.bk = Math.floor(k * 7); sfx(E, 'clank', 0.4); } } })) {
+        REAL.setMark(c, null); V(E).towSlide(W.mem.tow, 1); st.B.st.up = true; if (st.puff) { st.puff(); st.puff = null; } dip(E, true, 120); quiet(() => P(E).enter(W.mem.tow, true));
         const n = N(E); if (n) { quiet(() => n.board('g3_kid', { vid: W.mem.tow, seat: 'front', instant: true, kid: true, hurt: true, priority: 5 })); quiet(() => n.board('shmuel', { vid: W.mem.amb, seat: 'front', instant: true, priority: 5 })); } W.gone('g3_father');
-        st.phase = 'tow'; st.left = s.time || 180; st.req = null; REAL.act(M, s, E, 'install', { kind: 'hitch' }); E.notify('האמבולנס מחובר — לבית החולים!', { kind: 'ok', urgent: true }); dip(E, false, 380); st.kid = 0; E.stepChanged(M);
+        st.phase = 'tow'; st.left = s.time || 180; st.req = null; REAL.act(M, s, E, 'install', { kind: 'hitch' }); E.notify('האמבולנס על הגרר וקשור — לבית החולים!', { kind: 'ok', urgent: true }); dip(E, false, 380); st.kid = 0; E.stepChanged(M);
       }
       return null;
     }
     if (st.phase === 'tow') {
-      st.H.tick(); st.left -= dt; if (st.kid != null && p.kmh > 12 && (st.kid += dt) > 4) { st.kid = null; if (s.onHook) E.say(M, s.onHook); } if (st.left <= 0) return { fail: 'time' };
+      st.left -= dt; if (st.kid != null && p.kmh > 12 && (st.kid += dt) > 4) { st.kid = null; if (s.onHook) E.say(M, s.onHook); } if (st.left <= 0) return { fail: 'time' };
       if (D(p, st.hr) <= 18 && p.kmh < 7 && p.vid === W.mem.tow) { st.phase = 'talk'; st.t = 0; dip(E, true, 160); E.stepChanged(M); } return null;
     }
     if (st.phase === 'talk') {
-      if (st.H) st.H.tick();
       if (!st.sc) { if (st.t < 0.3) return null; const h = v.heading, at = { x: v.x, z: v.z, h }; quiet(() => N(E).unride('g3_kid')); quiet(() => N(E).unride('shmuel')); quiet(() => P(E).exit()); const w = rel(at, 4.2, -3.2); st.sc = scene(M, E, W, { at: { ...w, h: h + Math.PI / 2 }, cast: [{ char: 'yosef', to: [-1.6, 0.2], look: 'shmuel' }, { char: 'shmuel', to: [0.1, 0.9], look: 'yosef', stay: true }, { char: 'g3_father', to: [1.5, 1.1], look: 'g3_kid', as: 'man', stay: true }, { char: 'g3_kid', from: [0.6, -1.2], to: [0.9, 0.2], look: 'shmuel', as: 'child', stay: true }], open: { cam: [-3.4, 1.9, 5.4, 0.2, 1.1, 0, 52], sec: 1.4 } }, s.lines || []); st.sc.start(); dip(E, false, 300); }
       return st.sc.tick(dt) ? 'done' : null;
     }
     return null;
   },
   interact(M, s, st, E) { return st.phase === 'hook' && st.stand && D(E.pos(), st.stand) <= 2.8 ? REAL.holdStart(M, s, st, E) : false; },
-  target(M, s, st, E) { const v = V(E).get(st.W.mem.tow), p = E.pos(); if (st.phase === 'truck') return v && { x: v.x, z: v.z, radius: 4, label: 'הגרר של טורבו' }; if (st.phase === 'drive') return { x: st.at.x, z: st.at.z, radius: 15, label: 'האמבולנס' }; if (st.phase === 'hook') return st.stand && D(p, st.stand) > 2 ? { x: st.stand.x, z: st.stand.z, radius: 1.5, label: 'החרטום של האמבולנס' } : null; if (st.phase === 'tow' && p.vid !== st.W.mem.tow) return v && { x: v.x, z: v.z, radius: 4, label: 'הגרר' }; if (st.phase === 'tow') return { x: st.hr.x, z: st.hr.z, radius: 18, label: 'בית החולים' }; return null; },
-  objective(M, s, st, E) { if (st.phase === 'truck') return `היכנס לגרר החדש של טורבו (${KEY('use')})`; if (st.phase === 'drive') return 'סע אל האמבולנס ועצור לידו'; if (st.phase === 'hook') return REAL.holdObjective(st, st.stand && D(E.pos(), st.stand) > 2.2 ? 'לך אל החרטום של האמבולנס' : null, 'חבר את האמבולנס'); if (st.phase === 'tow' && E.pos().vid !== st.W.mem.tow) return `היכנס לגרר (${KEY('use')})`; if (st.phase === 'tow') { const q = Math.ceil(st.left); return `גרור לבית החולים · ${Math.floor(q / 60)}:${String(q % 60).padStart(2, '0')}`; } return s.objective; },
+  target(M, s, st, E) { const v = V(E).get(st.W.mem.tow), p = E.pos(); if (st.phase === 'truck') return v && { x: v.x, z: v.z, radius: 4, label: 'הגרר של טורבו' }; if (st.phase === 'drive') return { x: st.at.x, z: st.at.z, radius: 15, label: 'האמבולנס' }; if (st.phase === 'hook') return st.stand && D(p, st.stand) > 2 ? { x: st.stand.x, z: st.stand.z, radius: 1.5, label: 'ידית הכננת' } : null; if (st.phase === 'tow' && p.vid !== st.W.mem.tow) return v && { x: v.x, z: v.z, radius: 4, label: 'הגרר' }; if (st.phase === 'tow') return { x: st.hr.x, z: st.hr.z, radius: 18, label: 'בית החולים' }; return null; },
+  objective(M, s, st, E) { if (st.phase === 'truck') return `היכנס לגרר החדש של טורבו (${KEY('use')})`; if (st.phase === 'drive') return 'סע אל האמבולנס ועצור לידו'; if (st.phase === 'hook') return REAL.holdObjective(st, st.stand && D(E.pos(), st.stand) > 2.2 ? 'לך אל ידית הכננת, בצד הגרר' : null, 'העלה את האמבולנס על הגרר'); if (st.phase === 'tow' && E.pos().vid !== st.W.mem.tow) return `היכנס לגרר (${KEY('use')})`; if (st.phase === 'tow') { const q = Math.ceil(st.left); return `הבא את האמבולנס לבית החולים · ${Math.floor(q / 60)}:${String(q % 60).padStart(2, '0')}`; } return s.objective; },
   timeLeft: (M, s, st) => (st.phase === 'tow' ? Math.max(0, st.left) : null),
-  exit(M, s, st, E) { if (st.sc) st.sc.stop(); if (st.H) st.H.end(); if (st.puff) st.puff(); REAL.holdEnd(st, E, true); REAL.setMark(REAL.rt(E), null); if (st.phase === 'talk') { dip(E, false, 200); } else for (const id of st.folk || []) { quiet(() => N(E).unride(id)); st.W.gone(id); } },
+  exit(M, s, st, E) { if (st.sc) st.sc.stop(); if (st.B) st.B.end(); if (st.phase === 'hook') quiet(() => V(E).detachTow(st.W.mem.tow)); if (st.puff) st.puff(); REAL.holdEnd(st, E, true); REAL.setMark(REAL.rt(E), null); if (st.phase === 'talk') { dip(E, false, 200); } else for (const id of st.folk || []) { quiet(() => N(E).unride(id)); st.W.gone(id); } },
 };
 
 // ==================== g_convoy ====================

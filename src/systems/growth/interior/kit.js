@@ -216,7 +216,7 @@ export function createKit({ layer, stage, place }) {
       return { type, info: I };
     },
     carGeo: (color, o = {}) => carMeshGeo(carType(color, o), color, o),
-    lift(x, z, yaw, color, H = 1.6, period = 28) {
+    lift(x, z, yaw, color, H = 1.6, period = 28, type = null) {
       for (const s of [-1, 1]) {
         const px = x + Math.cos(yaw) * s * 1.55, pz = z - Math.sin(yaw) * s * 1.55;
         K.box(px, 0, pz, 0.62, 0.8, 0.03, '#2b2f33', { yaw, metal: true }); K.box(px, 0.03, pz, 0.34, 0.46, 3.7, '#d9a91c', { yaw, solid: true }); K.box(px - Math.cos(yaw) * s * 0.172, 0.05, pz + Math.sin(yaw) * s * 0.172, 0.012, 0.2, 3.6, '#22262a', { yaw, metal: true });
@@ -225,7 +225,7 @@ export function createKit({ layer, stage, place }) {
       { const c = Math.cos(yaw) * 1.55, sn = Math.sin(yaw) * 1.55; K.beam(x - c, 3.8, z + sn, x + c, 3.8, z - sn, 0.1, '#30343a', { metal: true }); }
       const g = new THREE.Group();
       g.add(new THREE.Mesh(liftGeo(), M.metal));
-      if (color) { const car = new THREE.Mesh(K.carGeo(color, {}), M.main); car.position.y = 0.02; g.add(car); }
+      if (color) { const car = new THREE.Mesh(K.carGeo(color, type ? { type } : {}), M.main); car.position.y = 0.02; g.add(car); }
       g.position.set(x, 0, z); g.rotation.y = yaw; gcur.add(g);
       if (color) { K.col.box(x, z, 1.0, 2.3); cur.boxes.push([x, z, 0.8, 2.0, yaw, 0.6, 0.7]); }
       anims.push((t) => { const c = (t % period) / period; const up = c < 0.12 ? c / 0.12 : c < 0.8 ? 1 : c < 0.92 ? 1 - (c - 0.8) / 0.12 : 0; g.position.y = up * up * (3 - 2 * up) * H; });

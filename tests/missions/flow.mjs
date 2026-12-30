@@ -84,7 +84,7 @@ const b = await ev(() => {
   out.missed = f.until(() => f.flow() && f.flow().phase === 'missed', 40);
   T.step(5); out.lineMissed = f.line(); out.active = f.M.active();
   out.again = f.until(() => f.count('story:ring', (p) => p.on && p.id === 'm14') > 1, 200);
-  T.input.tap('mission'); T.step(3);
+  T.input.tap('mission'); T.step(3); f.until(() => !!f.M.active(), 3); // m14 נפתחת עם מעבר (bridge.cut): חצי שנייה של החשכה
   out.answered = (f.M.active() || {}).id;
   return out;
 });
@@ -99,13 +99,21 @@ if (PART !== '1') {
 // ו + ה
 const h = await ev(() => {
   const T = window.__TC3D, f = window.__f, out = {};
+  // כשחלק 1 רץ לפני כן: m14 עוד פעילה ושורות שלה בתור הדיבור — הן היו מאפסות את מונה הרמז
+  if (f.M.active()) f.M.abort();
+  f.M._comms.reset(); T.step(30);
   f.M.start('m04', { force: true });
+  f.until(() => T.state().missions.comms > 0, 10); // שיחת הפתיחה התחילה; המונה מתחיל כשהיא נגמרת
   f.until(() => f.M.active() && !f.M.active().intro && !T.state().missions.comms, 90);
-  out.hint = f.until(() => f.count('mission:hint') > 0, 120);
+  // מונה הרמז עומד כשמישהו מדבר או כשהטלפון פתוח (engine.js · idle) — סופרים רק זמן שקט
+  // השחקן עומד בכביש, ורכבים שדוחפים אותו אל היעד נספרים כהתקדמות (24 מ' נמדדו) — מחזירים אותו למקום
+  const p0 = { ...f.P.position() }; let quiet = 0;
+  out.wall = f.until(() => { const p = f.P.position(); if (Math.hypot(p.x - p0.x, p.z - p0.z) > 1) f.P.teleport(p0.x, p0.z, 0); if (!T.state().missions.comms && !T.api('ui').isOpen()) quiet += 10 / 60; return f.count('mission:hint') > 0; }, 180);
+  out.hint = out.wall < 0 ? -1 : Math.round(quiet * 10) / 10;
   out.text = (f.seen.find((e) => e.type === 'mission:hint') || { p: {} }).p.text;
   return out;
 });
-ok('ה. רמז אחרי דקה בלי התקדמות', h.hint >= 55 && h.hint <= 75, `${h.hint} שנ׳ · "${h.text}"`);
+ok('ה. רמז אחרי דקה בלי התקדמות', h.hint >= 55 && h.hint <= 75, `${h.hint} שנ׳ של שקט (${Math.round(h.wall)} בסך הכול) · "${h.text}"`);
 const h2 = await ev(() => {
   // מתקדמים: כל 20 שניות קרובים ב-60 מ' — אסור רמז
   const T = window.__TC3D, f = window.__f; const c0 = f.count('mission:hint');

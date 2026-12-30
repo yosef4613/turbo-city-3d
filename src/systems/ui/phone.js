@@ -151,7 +151,7 @@ export function createPhone(U) {
         out.push(h('div', { class: 'ph-card mis-active' },
           h('div', { class: 'pill gold', text: m.chapter ? 'פרק ' + m.chapter : 'משימה' }),
           h('div', { class: 'o', text: m.title || act.id }),
-          h('small', { style: { color: 'var(--tc-mut)' }, text: act.objective || '' }),
+          h('small', { style: { color: 'var(--tc-mut)' }, text: act.timeLeft != null ? (act.objective || '').replace(/ · \d+:\d\d(?!\d)/, '') : act.objective || '' }),
           act.timeLeft != null ? h('div', { style: { marginTop: '6px' } }, h('span', { class: 'pill red' }, 'נשאר ', num(fmtTime(act.timeLeft)))) : null,
           h('div', { class: 'phoneActions', style: { display: 'flex', gap: '8px', marginTop: '10px' } },
             act.target ? btn('נווט ליעד', () => U.setGps({ x: act.target.x, z: act.target.z }, { mission: true, label: act.objective }), '', 'nav') : null)));
@@ -374,31 +374,29 @@ export function createPhone(U) {
       return out;
     },
 
+    // שומרים רק למשחק הזה או למשבצת ריקה; משבצת של משחק אחר אפשר לטעון, ואי אפשר לדרוס (הבעלים, 30.12)
     save() {
       const meta = U.saveMeta();
       const O = U.opening && U.opening.slots ? U.opening.slots : null; // המשבצות של מסך הפתיחה: תיאור, המשבצת של המשחק הזה
-      const mine = O ? O.active() : null;
-      const out = [h('div', { class: 'ph-card', style: { fontSize: '13px', color: 'var(--tc-mut)', lineHeight: 1.5 } }, 'המשחק נשמר לבד כל שתי דקות וגם כשסוגרים את הדף, למשבצת של המשחק הזה. אפשר גם לשמור ביד לכל משבצת — ולטעון אותה כאן או ממסך הפתיחה.')];
+      const mine = O ? O.active() || O.firstEmpty() : null, real = O ? O.active() : null;
+      const num = (sv) => (KEEPS.find((k) => k[0] === sv) || ['', sv])[1];
+      const has = (sv) => U.api('core', 'hasSave', sv), small = { fontSize: '12px', color: 'var(--tc-mut)' };
+      const desc = (sv) => (!has(sv) ? 'ריק' : O && /^slot/.test(sv) ? O.label(sv) : meta[sv] ? meta[sv].label : 'נשמר');
+      const saved = (sv, t) => { if (U.doSave(sv)) { if (sv === mine && !real) O.setActive(sv); U.toast(t, { kind: 'ok', icon: 'save' }); refresh(); } else U.toast('השמירה נכשלה', { kind: 'warn' }); };
+      const row = (id, title, sub, on, ...acts) => h('div', { class: 'ph-card', data: { id: 'sv_' + id } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', marginBottom: acts.length ? '10px' : '0' } }, iconEl('save', 24, on ? tok['tc-ok'] : tok['tc-mut']), h('div', { style: { flex: 1 } }, h('b', { text: title }), h('div', { style: small, text: sub })), id === mine && real ? h('span', { class: 'pill gold', text: 'המשחק הזה' }) : null),
+        acts.length ? h('div', { style: { display: 'flex', gap: '8px' } }, ...acts) : null);
+      // טעינה של משחק אחר: קודם המשחק הזה נשמר במקום שלו
+      const load = (sv, label) => btn('טען', () => { if (real && sv !== real && sv !== 'auto') U.doSave('auto'); if (O && /^slot/.test(sv) ? O.load(sv) : U.api('core', 'load', sv)) { U.toast('נטען: ' + label, { kind: 'ok' }); close(); } else U.toast('הטעינה נכשלה', { kind: 'warn' }); }, '', 'play');
+      const out = [];
+      if (mine) {
+        out.push(row(mine, real ? 'המשחק הזה · ' + num(mine) : num(mine), desc(mine), true, btn('לשמור עכשיו', () => saved(mine, 'המשחק נשמר ב' + num(mine)), 'primary', 'save'), ...(real && has(mine) ? [load(mine, num(mine))] : [])));
+      } else out.push(row('auto', 'שמירה אוטומטית', desc('auto'), true, btn('לשמור עכשיו', () => saved('auto', 'המשחק נשמר'), 'primary', 'save')));
+      out.push(h('div', { class: 'ph-card', style: { ...small, fontSize: '13px', lineHeight: 1.5 } }, 'המשחק נשמר לבד כל שתי דקות וגם כשסוגרים את הדף, תמיד במקום של המשחק הזה. עותק אפשר לשמור רק במשבצת ריקה; משחק אחר לא נדרס.'));
       for (const [sv, label, old] of KEEPS) {
-        const has = U.api('core', 'hasSave', sv);
-        if (old && !has) continue;
-        const m = meta[sv];
-        const isMine = sv === mine;
-        const sub = has ? (O && /^slot/.test(sv) ? O.label(sv) : m ? m.label : 'נשמר') : 'ריק';
-        const row = h('div', { class: 'ph-card', data: { id: 'sv_' + sv } },
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' } }, iconEl('save', 24, has ? tok['tc-ok'] : tok['tc-mut']), h('div', { style: { flex: 1 } }, h('b', { text: label }), h('div', { style: { fontSize: '12px', color: 'var(--tc-mut)' }, text: sub })), isMine ? h('span', { class: 'pill gold', text: 'המשחק הזה' }) : null));
-        const acts = h('div', { style: { display: 'flex', gap: '8px' } });
-        if (sv !== 'auto' && !old) {
-          const b = btn('שמור כאן', () => {
-            // משבצת עם משחק אחר: לחיצה ראשונה שואלת, שנייה דורסת
-            if (has && !isMine && !b._arm) { b._arm = true; b.querySelector('span').textContent = 'לדרוס? לחץ שוב'; b.classList.add('danger'); return; }
-            if (U.doSave(sv)) { U.toast('נשמר: ' + label, { kind: 'ok', icon: 'save' }); refresh(); } else U.toast('השמירה נכשלה', { kind: 'warn' });
-          }, 'primary', 'save');
-          acts.append(b);
-        }
-        if (has) acts.append(btn('טען', () => { if (O && /^slot/.test(sv) ? O.load(sv) : U.api('core', 'load', sv)) { U.toast('נטען: ' + label, { kind: 'ok' }); close(); } else U.toast('הטעינה נכשלה', { kind: 'warn' }); }, '', 'play'));
-        row.append(acts);
-        out.push(row);
+        if (sv === mine || (sv === 'auto' && !mine) || (old && !has(sv))) continue;
+        if (has(sv)) out.push(row(sv, sv === 'auto' || old ? label : 'משחק אחר · ' + label, desc(sv), true, load(sv, label)));
+        else if (sv !== 'auto') out.push(row(sv, label, 'ריק', false, btn('לשמור כאן עותק', () => saved(sv, 'עותק נשמר ב' + label), '', 'save')));
       }
       return out;
     },

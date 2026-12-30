@@ -122,6 +122,7 @@ function resolveStatic(v, px, pz, nx, nz, depth, E, kind, id) {
   _n.set(nx, 0, nz);
   _a.crossVectors(v.w, _d).add(v.vel);
   const vn = _a.dot(_n);
+  v.scrape = 0.3; // נוגעים בקיר או במעקה: בלי תוספת האחיזה של הפנייה (physics.js), שהייתה מהדקת את הרכב אליו
   if (vn >= 0) return 0;
   const e = 0.18;
   // מסה אפקטיבית עם סיבוב
@@ -186,6 +187,20 @@ function reduceContacts() {
   }
   _hit.x = x / W; _hit.z = z / W; _hit.nx = nx; _hit.nz = nz; _hit.d = bd;
   return _hit;
+}
+
+// מלבן מסובב (מרכז, כיוון, חצי רוחב, חצי אורך) מול רשימת מצולעים — נוגע במשהו? yb — גובה הקרקע מתחתיו (הורדת רכב מהגרר: יש מקום מאחור?)
+export function boxHits(list, cx, cz, h, hw, hl, yb, height = 1.6) {
+  const cs = Math.cos(h), sn = Math.sin(h), nx = Math.max(2, Math.ceil((hw * 2) / 0.28)), nz = Math.max(2, Math.ceil((hl * 2) / 0.28));
+  for (const P of list) {
+    if (yb > P.top - 0.3 || yb + height < P.base - 3) continue;
+    for (let i = 0; i < P.pts.length; i += 2) { const dx = P.pts[i] - cx, dz = P.pts[i + 1] - cz; if (Math.abs(dx * cs + dz * sn) < hw && Math.abs(-dx * sn + dz * cs) < hl) return P; }
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+      const lx = -hw + (2 * hw * i) / nx, lz = -hl + (2 * hl * j) / nz, x = cx + lx * cs - lz * sn, z = cz + lx * sn + lz * cs;
+      if (x >= P.minX && x <= P.maxX && z >= P.minZ && z <= P.maxZ && inPoly(x, z, P.pts)) return P;
+    }
+  }
+  return null;
 }
 
 const SWEEP = 0.35; // מ' — צעד התנועה המרבי בין בדיקות מול הסטטי (מעקה גשר: 0.3 מ' עובי; ב-200 קמ"ש הרכב זז 0.93 מ' בצעד)

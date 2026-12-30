@@ -339,6 +339,8 @@ const home_sleep = {
         st.slept = true;
         const to = s.until ?? 7; setTod(E, to, to < E.api('core').time().tod ? true : false);
         S.off('sit');
+        // מתעוררים עם הפנים אל הדרך החוצה, ולא אל החלון שמעל המיטה
+        try { const c = guide(E, spot(E, 'yard')), x = c.mx ?? c.x, z = c.mz ?? c.z; if (Math.hypot(x - b.x, z - b.z) > 0.3) st.sitAt = { ...st.sitAt, h: headingOf(x - b.x, z - b.z) }; } catch { /* בית בלי דרך */ }
         let saved = false; try { saved = !!E.api('core').save('auto'); } catch { /* */ }
         E.emit('home:slept', { to, saved, house: 'player', mission: M.id });
         E.notify(saved ? 'המשחק נשמר' : 'בוקר טוב', { kind: 'ok' });

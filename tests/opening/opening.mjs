@@ -115,6 +115,17 @@ try {
     await page.waitForTimeout(800);
     const back = await page.evaluate(() => window.__TC3D.api('player').position());
     ok('טעינה: חזרה למקום השמור', Math.hypot(back.x - 1900, back.z - 3354) < 40, `${Math.round(back.x)},${Math.round(back.z)}`);
+    // שמירה של משחק אחר לא נדרסת (הבעלים, 30.12): בטלפון שומרים רק למשחק הזה או למשבצת ריקה, ו"משחק חדש" נפתח על משבצת ריקה
+    const sv = await page.evaluate(() => {
+      const T = window.__TC3D, U = T.api('ui'); T.save('slot2'); U.openPhone('save'); T.step(2);
+      const o = {}; for (const e of document.querySelectorAll('.tcui [data-id^="sv_"]')) o[e.dataset.id.slice(3)] = { t: e.querySelector('b').textContent, b: [...e.querySelectorAll('.btn')].map((b) => b.textContent.trim()) };
+      U.closePhone(); T.step(2); return o;
+    });
+    ok('שמירה בטלפון: המשחק הזה ראשון, משחק אחר רק לטעינה, משבצת ריקה לעותק', Object.keys(sv)[0] === 'slot1' && /המשחק הזה/.test(sv.slot1.t) && /לשמור עכשיו/.test(sv.slot1.b[0]) && /משחק אחר/.test(sv.slot2.t) && sv.slot2.b.join() === 'טען' && /עותק/.test(sv.slot3.b.join()), JSON.stringify(sv));
+    await page.evaluate(() => window.__TC3D.emit('opening:title', { on: true })); await page.waitForTimeout(500);
+    await page.evaluate(() => window.__TC3D.emit('opening:panel', { mode: 'new' })); await page.waitForTimeout(400);
+    const foc = await page.evaluate(() => { const e = document.querySelector('.tco-slots .focus, .tco-slots .sel') || document.activeElement; return e && { slot: e.dataset.slot || '', empty: e.classList.contains('empty') }; });
+    ok('משחק חדש: הבחירה עומדת על משבצת ריקה', foc && foc.slot === 'slot3' && foc.empty, JSON.stringify(foc));
     await page.evaluate(() => window.__TC3D.emit('opening:panel', { mode: 'load' }));
     ok('הסרט, ההדרכה והשמירה: בלי שגיאות', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();

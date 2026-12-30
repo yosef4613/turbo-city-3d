@@ -30,6 +30,8 @@ export const face = (E, x, z) => { const p = E.pos(); if (!p.vid) quiet(() => P(
 // המסך הנקי של קטע מצולם (פסים שחורים, בלי המונים) — רק תצוגה
 export function cine(on) {
   const r = typeof document !== 'undefined' && document.querySelector('.tcui'); if (!r) return;
+  // תפריט של מקום שנשאר פתוח (F ליד המוסך) נסגר: קודם הוא הוסתר בסרטון, וחזר אחריו כשהוא חוסם את ההליכה
+  if (on && CUR) quiet(() => { const U = CUR.E.api('ui'); if (U.isOpen() === 'phone') U.closePhone(); });
   if (on) r.dataset.hud = 'cine'; else if (r.dataset.hud === 'cine') r.dataset.hud = '';
   // הכתובית מעל הפס השחור (גם כשהממשק מוקטן), וההוראות, המקשים והטלפון לא מכסים את הסצנה
   const sub = r.querySelector('.subs'), card = r.querySelector('.helpl'), ph = r.querySelector('.phone-wrap'); if (ph) ph.style.opacity = on ? '0' : ''; if (sub) sub.style.bottom = on ? 'calc(11.5vh / var(--ui-k, 1))' : ''; if (card) { card.style.opacity = on ? '0' : ''; card.style.pointerEvents = on ? 'none' : ''; }
@@ -170,7 +172,7 @@ function makeWorld(M, E) {
     // כלי רכב של טורבו (צבע ולוגו). לא נמחק עם רכבי המשימה — נעלם כשיוסף מתרחק
     car(type, pose, o = {}) {
       const vid = V(E).spawn(type, { x: pose.x, z: pose.z, heading: pose.heading ?? pose.h ?? 0 }, { driver: o.driver || 'none', color: o.plain ? o.color : type === 'ambulance' ? 0xffffff : TURBO });
-      if (vid) { cars.set(vid, { type, plain: !!o.plain, x: pose.x, z: pose.z }); if (!o.plain) putLogo(E, vid); }
+      if (vid) { cars.set(vid, { type, plain: !!o.plain, x: pose.x, z: pose.z }); if (!o.plain && !type.startsWith('turbo_')) putLogo(E, vid); }
       return vid;
     },
     drop(vid) { const c = cars.get(vid), v = V(E).get(vid); cars.delete(vid); if (c && v && v.type === c.type && v.driver !== 'player' && E.pos().vid !== vid) V(E).despawn(vid); },

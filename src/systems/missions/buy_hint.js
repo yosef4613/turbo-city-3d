@@ -76,7 +76,10 @@ export function createBuyHint(ctx, opts = {}) {
 
   function update(dt) {
     t += dt;
-    if (pending && t >= pending.at) { const p = pending; pending = null; show(p.kind, p.why); }
+    if (!pending || t < pending.at) return;
+    // המשימה הבאה כבר התחילה, ויוסף ברגל באמצע פעולה (m02: "אפשר לקנות מכולת" בזמן שמרימים את התריס) — מחכים לנסיעה או לרגע פנוי
+    if (pending.kind === 'story' && t < pending.at + 150) { try { if (ctx.api('missions').active() && !ctx.api('player').vehicle()) return; } catch { /* */ } }
+    const p = pending; pending = null; show(p.kind, p.why);
   }
 
   return { on, update, show, snapshot: () => ({ count: log.length, last: log.length ? log[log.length - 1] : null, pending: !!pending, log: log.slice(-5) }) };

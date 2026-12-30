@@ -118,10 +118,10 @@ export function createCockpit() {
   let navMesh = null, navHome = null, navSrc = null, navTex = null;
   function navInit(root, src) {
     const g = new THREE.BufferGeometry();
-    // 0–3 — המסך; 4–7 — מסגרת כהה מאחוריו (רק באופנוע: המכשיר על הכידון; ברכב — אפס שטח). ה-uv שלה — פיקסל כהה מימין לניווט
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24), 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1, 0.95, 0.5, 0.95, 0.5, 0.95, 0.5, 0.95, 0.5]), 2));
-    g.setIndex([4, 5, 6, 4, 6, 7, 0, 1, 2, 0, 2, 3]);
+    // 0–3 — המסך; 4–7 — מסגרת כהה מאחוריו, 8–11 — הזרוע שלה (רק באופנוע ובסירה; ברכב — אפס שטח). ה-uv שלהן — פיקסל כהה מימין לניווט
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(36), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1, ...Array(8).fill([0.95, 0.5]).flat()]), 2));
+    g.setIndex([8, 9, 10, 8, 10, 11, 4, 5, 6, 4, 6, 7, 0, 1, 2, 0, 2, 3]);
     // עד שהקנבס האמיתי מגיע — מרקם של פיקסל אחד (אותה תוכנית)
     navTex = new THREE.DataTexture(new Uint8Array([16, 22, 29, 255]), 1, 1); navTex.colorSpace = THREE.SRGBColorSpace; navTex.needsUpdate = true;
     navMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: navTex }));
@@ -136,23 +136,27 @@ export function createCockpit() {
       navTex = new THREE.CanvasTexture(n.canvas); navTex.colorSpace = THREE.SRGBColorSpace; navTex.generateMipmaps = false; navTex.minFilter = navTex.magFilter = THREE.LinearFilter;
       navMesh.material.map = navTex;
     }
+    // בסירות הלוח שונה בכל דגם: המכשיר מצויר אחרי הסירה ומעליה (ההגה תמיד משמאלו), וכותב עומק — כך גם השמשה לא מכהה אותו
+    navMesh.material.depthFunc = view.sea ? THREE.AlwaysDepth : THREE.LessEqualDepth; navMesh.renderOrder = view.sea ? 5 : 0;
     const g = navMesh.geometry, u = view.wide ? 1 : NU;
     g.attributes.position.array.fill(0); g.attributes.position.array.set(view.nav); g.attributes.position.needsUpdate = true;
     g.attributes.uv.setX(1, u); g.attributes.uv.setX(2, u); g.attributes.uv.needsUpdate = true;
     grp.add(navMesh); navMesh.visible = true;
     return n;
   }
-  // אופנוע: מכשיר קטן על הכידון, ביחס לעין — באמצע, בתחתית התמונה, נטוי אל הרוכב. eye — העין של מצלמת הנהג
+  // אופנוע: מכשיר קטן על הכידון, ביחס לעין — באמצע, בתחתית התמונה, נטוי אל הרוכב. eye — העין של מצלמת הנהג.
+  // סירה (sea): על זרוע מימין להגה, קרוב לעין — לפני השמשה; mid — באמצע (אופנוע ים, סירת גומי עם ידית מנוע)
   const bikes = new Map();
-  function bikeView(eye, id) {
+  function bikeView(eye, id, sea, mid) {
     let v = bikes.get(id);
     if (!v) {
-      const t = 0.5, dz = 0.55, hw = 0.1, hh = hw * (176 / 256), c = Math.cos(t), s = Math.sin(t), nav = [];
+      const side = sea && !mid, t = side ? 0.25 : 0.5, dz = side ? 0.446 : 0.55, hw = side ? 0.097 : 0.1, X = eye.x + (side ? 0.277 : 0), Y = eye.y - (side ? 0.198 : 0.35), hh = hw * (176 / 256), c = Math.cos(t), s = Math.sin(t), nav = [];
       for (const [b, e] of [[0, 0], [0.007, -0.003]]) for (const [a, u] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         const y = u * (hh + b);
-        nav.push(eye.x + a * (hw + b), eye.y - 0.35 + y * c + e * s, eye.z - dz - y * s + e * c);
+        nav.push(X + a * (hw + b), Y + y * c + e * s, eye.z - dz - y * s + e * c);
       }
-      bikes.set(id, (v = { nav, wide: false }));
+      if (side) for (const [a, u] of [[-1, -0.5], [1, -0.5], [1, 0], [-1, 0]]) nav.push(X + a * 0.01, Y - hh * c + u, eye.z - dz - 0.004);
+      bikes.set(id, (v = { nav, wide: false, sea: !!sea }));
     }
     return v;
   }
@@ -190,7 +194,7 @@ export function createCockpit() {
     cur = null;
   }
   function navStep(st) {
-    if (cur.nav && cur.nav.frame(st.dt || 0.016, st.x || 0, st.z || 0, st.heading || 0, Math.abs(st.speed || 0) * 3.6, cur.view.wide, cur.navNew)) { cur.navNew = false; navTex.needsUpdate = true; }
+    if (cur.nav && cur.nav.frame(st.dt || 0.016, st.x || 0, st.z || 0, st.heading || 0, Math.abs(st.speed || 0) * 3.6, cur.view.wide, cur.navNew, !!cur.view.sea)) { cur.navNew = false; navTex.needsUpdate = true; }
   }
   function needle(P, o, k, d) {
     // d — 0..1 לאורך השעון; במנוחה המחט ב-a0, ומסתובבת עם כיוון השעון
@@ -227,8 +231,8 @@ export function createCockpit() {
     frame(hit, st) {
       if (cur && (!hit || hit.grp !== cur.grp || (cur.detail && cur.detail.geometry !== cur.view.body))) off();
       if (!hit) return false;
-      if (hit.bike) { // דו־גלגלי: רק הניווט
-        if (!cur) { const view = bikeView(hit.eye, hit.bike), nav = navOn(view, hit.grp); if (!nav) return false; cur = { grp: hit.grp, detail: null, glass: null, view, wheel: null, dyn: null, nav, navNew: true }; }
+      if (hit.bike) { // דו־גלגלי וסירה: רק הניווט
+        if (!cur) { const view = bikeView(hit.eye, hit.bike, hit.sea, hit.mid), nav = navOn(view, hit.grp); if (!nav) return false; cur = { grp: hit.grp, detail: null, glass: null, view, wheel: null, dyn: null, nav, navNew: true }; }
         navStep(st);
         return true;
       }

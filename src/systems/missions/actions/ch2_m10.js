@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { box, cyl, mat, groundY, sceneGroup } from '../jobs/fx.js';
 import { registerProps, makeProp } from './props.js';
 import { player, D, headingOf, fwdX, fwdZ, cine } from './ch1_kit.js';
+import { keyDown } from './ch34_kit.js';
 
 registerProps({
   viewer: () => { // משקפת תצפית על עמוד
@@ -54,6 +55,15 @@ const lapse = {
 };
 
 let mask = null;
+// השורה שבתחתית העיגולים: איזה מקש, ולאיזה צד (הממשק עצמו מוסתר מאחורי המסכה)
+let tip = null;
+function lensTip(t) {
+  if (!mask) return;
+  if (!tip) { tip = document.createElement('div'); tip.dir = 'rtl'; tip.style.cssText = 'position:absolute;left:0;right:0;bottom:5vh;text-align:center;color:#ffe9b0;font:700 24px Heebo,Assistant,Arial,sans-serif;text-shadow:0 2px 8px #000'; mask.appendChild(tip); }
+  if (tip.textContent !== t) tip.textContent = t;
+}
+// מחפשים את המגדלור: המשקפת מכוונת הצידה, על אורות המפרץ, ו-A/D מסובבים אותה. מי שלא מוצא — אחרי 14 שנ' היא נגררת לשם לבד
+const AIM = { from: 0.55, max: 0.95, speed: 0.24, hit: 0.07, help: 5, auto: 14 };
 function lens(on) {
   if (typeof document === 'undefined') return;
   if (!mask) { mask = document.createElement('div'); mask.style.cssText = 'position:fixed;inset:0;z-index:20;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(circle at 36% 50%,transparent 0 31vh,rgba(0,0,0,.96) 33vh),radial-gradient(circle at 64% 50%,transparent 0 31vh,rgba(0,0,0,.96) 33vh);background-blend-mode:normal;-webkit-mask-composite:source-in'; const p = 'radial-gradient(circle at 38% 50%,transparent 0 33vh,#000 33.6vh),radial-gradient(circle at 62% 50%,transparent 0 33vh,#000 33.6vh)'; mask.style.background = 'rgba(2,4,8,.97)'; mask.style.webkitMaskImage = p; mask.style.maskImage = p; mask.style.webkitMaskComposite = 'source-in'; mask.style.maskComposite = 'intersect'; document.body.appendChild(mask); }
@@ -74,6 +84,18 @@ const binoculars = {
   tick(M, s, st, E, dt) {
     if (st.ph === 'walk') { const n = D(E.pos(), st.stand) < 1.8; if (n !== st.near) { st.near = n; M.dirty = true; } return null; }
     st.t += dt;
+    if (st.ph === 'aim') {
+      const l = keyDown(E, 'left'), r = keyDown(E, 'right'), key = l === r ? 0 : r ? 1 : -1, auto = st.t > AIM.auto;
+      st.v = (st.v || 0) + ((auto ? -Math.sign(st.yaw) * AIM.speed * 0.8 : key * AIM.speed) - (st.v || 0)) * Math.min(1, dt * 5);
+      st.yaw = Math.max(-AIM.max, Math.min(AIM.max, st.yaw + st.v * dt));
+      if (key && Math.floor(st.t * 3) !== st.tk) { st.tk = Math.floor(st.t * 3); E.play('click'); }
+      const L = st.L, y = groundY(E, L.x, L.z), a = 1.14, x = L.x + Math.sin(a) * 520, z = L.z - Math.cos(a) * 520, h = headingOf(L.x - x, L.z - z) + st.yaw;
+      player(E).cameraCut({ x, y: 74, z, lx: x + Math.sin(h) * 520 + Math.sin(st.t * 0.7) * 0.8, ly: y + 21 + Math.sin(st.t * 1.1) * 0.5, lz: z - Math.cos(h) * 520, fov: 14, duration: 9, then: 'hold' });
+      lensTip(st.t > AIM.help ? (st.yaw > 0 ? 'A — עוד קצת שמאלה' : 'D — עוד קצת ימינה') : 'A / D — חפש את המגדלור');
+      st.on = Math.abs(st.yaw) < AIM.hit && (!key || auto) ? (st.on || 0) + dt : 0;
+      if (st.on > 0.45) { st.ph = st.phase = 'look'; st.t = 0; lensTip(''); E.play('ding'); M.dirty = true; }
+      return null;
+    }
     // המבט: מתרחק ומתקרב לאט אל המגדלור שעומד חשוך מעל המים
     const L = st.L, y = groundY(E, L.x, L.z), u = Math.min(1, st.t / 11), r = 520 - 110 * u, a = 1.14 + 0.05 * u; // מהכיוון של התצפית, מעל העצים
     if (!st.back) player(E).cameraCut({ x: L.x + Math.sin(a) * r, y: 74 - 10 * u, z: L.z - Math.cos(a) * r, lx: L.x + Math.sin(st.t * 0.7) * 0.8, ly: y + 21 + Math.sin(st.t * 1.1) * 0.5, lz: L.z, fov: 10, duration: 9, then: 'hold' });
@@ -84,12 +106,12 @@ const binoculars = {
   interact(M, s, st, E) {
     if (st.ph !== 'walk' || !st.near) return false;
     const P = player(E); P.teleport(st.stand.x, st.stand.z, st.h); P.setControlEnabled(false); P.setAction('look'); cine(true); lens(true); E.play('click');
-    st.ph = st.phase = 'look'; st.t = 0; M.dirty = true;
+    st.ph = st.phase = 'aim'; st.t = 0; st.yaw = AIM.from; st.v = 0; M.dirty = true;
     return true;
   },
   target: (M, s, st) => (st.ph === 'walk' && !st.near ? { ...st.stand, radius: 1.4, label: 'המשקפת' } : null),
-  objective: (M, s, st) => (st.ph === 'walk' ? (st.near ? 'F — הבט במשקפת' : 'לך אל המשקפת שליד המעקה') : 'המגדלור. כבוי.'),
-  exit(M, s, st, E) { lens(false); cine(false); const P = player(E); P.cameraCut(null); P.setAction(null); P.setControlEnabled(true); const p = st.p, g = st.g; setTimeout(() => { p.dispose(); g.userData.dispose(); }, st.ph === 'look' ? 30000 : 0); },
+  objective: (M, s, st) => (st.ph === 'walk' ? (st.near ? 'F — הבט במשקפת' : 'לך אל המשקפת שליד המעקה') : st.ph === 'aim' ? 'A/D — חפש את המגדלור במפרץ' : 'המגדלור. כבוי.'),
+  exit(M, s, st, E) { lensTip(''); lens(false); cine(false); const P = player(E); P.cameraCut(null); P.setAction(null); P.setControlEnabled(true); const p = st.p, g = st.g; setTimeout(() => { p.dispose(); g.userData.dispose(); }, st.ph !== 'walk' ? 30000 : 0); },
 };
 
 export const HANDLERS = { lapse, binoculars };

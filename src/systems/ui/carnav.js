@@ -2,6 +2,7 @@
 // אותם נתונים של המיני־מפה: בסיס המפה (drawBaseSteps), המסלול והיעד (U.gpsRoute), הכבישים ושמותיהם (nearestRoad).
 // מה מצויר: מפה שהכיוון קדימה בה למעלה, המסלול מהרכב והלאה, חץ הרכב, הפנייה הבאה (חץ, מרחק, לאיזה רחוב), הרחוב שנוסעים בו,
 // שם היעד והמרחק שנשאר. בלי יעד — מפה ושם הרחוב. יום — צבעים בהירים, לילה — צבעי המיני־מפה.
+// בסירה (sea): מפה של החוף בלי כבישים, קו ישר אל היעד, חץ שמראה לאן הוא, המרחק, והרוח (צפון, מערב…).
 // העלות: 5 ציורים בשנייה, בחלקים — בכל פריים לכל היותר חלק אחד: שלב של הבסיס / חישוב הדרך / הכיתוב (רק כשהשתנה) / ההרכבה.
 // אף אחד לא קורא — אפס עלות. בפריים רגיל אין הקצאות (המסלול מועתק פעם אחת למערכים קבועים).
 import { drawBaseSteps, nearestRoad } from './mapdata.js';
@@ -18,6 +19,7 @@ const DAY = {
   r_highway: '#f3b85c', r_avenue: '#ffffff', r_street: '#ffffff', r_lane: '#f6f3ea', r_dirt: '#d9c9a4',
   a_park: '#a5d296', a_plaza: '#c9c4b3', a_sand: '#f1e4b8', a_airfield: '#d9dde0', a_runway: '#c3c8cd', a_taxiway: '#cdd2d6', a_apron: '#d5d9dc', a_infield: '#c9e2b8', a_pier: '#d3d0c6', a_breakwater: '#c6c3ba',
 };
+const WIND = ['צפון', 'צפון־מזרח', 'מזרח', 'דרום־מזרח', 'דרום', 'דרום־מערב', 'מערב', 'צפון־מערב'];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const heading = (x0, z0, x1, z1) => Math.atan2(x1 - x0, z0 - z1); // 0 — צפון, חיובי — ימינה
 
@@ -80,8 +82,8 @@ export function createCarNav(U) {
   let main = null, g = null, strip = null, fr = null, bk = null, J = null; // נוצרים בפעם הראשונה שנכנסים (או במסך הטעינה)
   let X = new Float64Array(512), Z = new Float64Array(512), C = new Float64Array(512), n = 0;
   const S = {
-    on: false, age: 9, stage: 0, x: 0, z: 0, h: 0, kmh: 0, s: 0.72, wide: false, night: false, nightAge: 9,
-    base: { x: 1e9, z: 0, s: 1, night: null, map: null }, job: null, jobCam: { x: 0, z: 0, s: 1, rot: 0, cx: BASE / 2, cy: BASE / 2, w: BASE, h: BASE }, jobNight: false,
+    on: false, age: 9, stage: 0, x: 0, z: 0, h: 0, kmh: 0, s: 0.72, wide: false, sea: false, night: false, nightAge: 9,
+    base: { x: 1e9, z: 0, s: 1, night: null, map: null, sea: false }, job: null, jobCam: { x: 0, z: 0, s: 1, rot: 0, cx: BASE / 2, cy: BASE / 2, w: BASE, h: BASE }, jobNight: false, jobSea: false,
     route: null, turns: [], ti: 0, seg: 0, prog: 0, off: 0, left: 0, mode: 'free', arrow: 'straight', right: true, ang: 0, dist: 0, to: '',
     label: null, street: '', streetAge: 9, key: '', draws: 0, bases: 0, texts: 0,
   };
@@ -138,11 +140,18 @@ export function createCarNav(U) {
     S.streetAge += TICK;
     if (S.streetAge >= 0.6) {
       S.streetAge = 0;
-      const q = U.map && nearestRoad(U.map, S.x, S.z, 40);
+      const q = !S.sea && U.map && nearestRoad(U.map, S.x, S.z, 40);
       S.street = q && q.edge.name ? q.edge.name : '';
-      if (!S.street) { const d = U.district(S.x, S.z); S.street = d ? d.name : ''; }
+      if (!S.street) { const d = U.district(S.x, S.z); S.street = S.sea && (!d || d.name === 'השדות והחורש') ? 'הים' : d ? d.name : ''; } // (רובע ברירת המחדל של העולם, גם בלב ים)
     }
     if (!r) { S.mode = 'free'; return; }
+    if (S.sea) { // בים: ישר אל היעד
+      const a = heading(S.x, S.z, r.x, r.z);
+      S.mode = 'sea'; S.left = Math.hypot(r.x - S.x, r.z - S.z); S.dist = S.left; S.off = 0;
+      S.arrow = S.left < 30 ? 'flag' : 'point'; S.ang = Math.round((wrap(a - S.h) * 12) / Math.PI) * (Math.PI / 12);
+      S.to = S.left < 30 ? 'הגעתם ליעד' : WIND[((Math.round((a * 4) / Math.PI) % 8) + 8) % 8];
+      return;
+    }
     if (!n) { // קו ישר (אין דרך): חץ אל היעד
       S.mode = 'line'; S.left = Math.hypot(r.x - S.x, r.z - S.z); S.dist = S.left; S.arrow = 'point';
       S.ang = Math.round((wrap(heading(S.x, S.z, r.x, r.z) - S.h) * 8) / Math.PI) * (Math.PI / 8); S.to = '';
@@ -215,7 +224,7 @@ export function createCarNav(U) {
       if (S.to) { q.fillStyle = nt ? '#bfe9dc' : '#dff7ee'; fit(q, S.to, x, TOP / 2 + 1, x - 7, '700', S.arrow === 'uturn' || S.arrow === 'flag' ? 27 : 20); }
       q.fillStyle = low; q.fillRect(0, H - BOT, W, BOT);
       q.textAlign = 'left'; q.fillStyle = '#ffd766';
-      const lw = fit(q, distText(K.left), 7, H - BOT / 2 + 1, 90, '800', 20);
+      const lw = S.mode === 'sea' ? 0 : fit(q, distText(K.left), 7, H - BOT / 2 + 1, 90, '800', 20); // בים המרחק כבר למעלה
       q.textAlign = 'right'; q.fillStyle = ink;
       fit(q, K.label || 'היעד', W - 7, H - BOT / 2 + 1, W - lw - 26, '600', 19);
     }
@@ -252,13 +261,13 @@ export function createCarNav(U) {
     const r = S.route, col = r && r.mission ? (nt ? U.pal.gpsMission : '#e8820c') : nt ? U.pal.gps : '#1a73e8';
     if (r && S.mode !== 'free') {
       g.beginPath(); g.moveTo(0, 0);
-      if (n) {
+      if (n && S.mode === 'route') {
         const far = S.prog + 330 / s;
         if (S.off < 60) g.lineTo(X[S.seg] + (X[S.seg + 1] - X[S.seg]) * ((S.prog - C[S.seg]) / (C[S.seg + 1] - C[S.seg] || 1)) - S.x, Z[S.seg] + (Z[S.seg + 1] - Z[S.seg]) * ((S.prog - C[S.seg]) / (C[S.seg + 1] - C[S.seg] || 1)) - S.z);
         for (let i = S.seg + 1; i < n; i++) { g.lineTo(X[i] - S.x, Z[i] - S.z); if (C[i] > far) break; }
       }
       g.lineJoin = 'round'; g.lineCap = 'round';
-      if (n) { g.strokeStyle = nt ? '#05090d' : '#ffffff'; g.lineWidth = 13 / s; g.stroke(); g.strokeStyle = col; g.lineWidth = 8.5 / s; g.stroke(); }
+      if (S.mode === 'sea') { g.lineTo(r.x - S.x, r.z - S.z); g.strokeStyle = nt ? '#05090d' : '#ffffff'; g.lineWidth = 9 / s; g.stroke(); g.strokeStyle = col; g.lineWidth = 5 / s; g.stroke(); } else if (n) { g.strokeStyle = nt ? '#05090d' : '#ffffff'; g.lineWidth = 13 / s; g.stroke(); g.strokeStyle = col; g.lineWidth = 8.5 / s; g.stroke(); }
       const dx = (r.x - S.x) * s, dz = (r.z - S.z) * s;
       if (Math.abs(dx) < 260 && Math.abs(dz) < 260) { // היעד — סיכה
         g.setTransform(1, 0, 0, 1, cx + dx * c - dz * k, cy + dx * k + dz * c);
@@ -276,15 +285,15 @@ export function createCarNav(U) {
 
   // ---- הבסיס: בשלבים, בקנבס אחורי ----
   function startBase() {
-    const c = S.jobCam; c.x = S.x + Math.sin(S.h) * 34 / S.s; c.z = S.z - Math.cos(S.h) * 34 / S.s; c.s = S.s; S.jobNight = S.night;
-    S.job = drawBaseSteps(bk.g, U.map, c, S.night ? U.pal : DAY, { dpr: 1, roadScale: 1.15, buildings: false });
+    const c = S.jobCam; c.x = S.x + Math.sin(S.h) * 34 / S.s; c.z = S.z - Math.cos(S.h) * 34 / S.s; c.s = S.s; S.jobNight = S.night; S.jobSea = S.sea;
+    S.job = drawBaseSteps(bk.g, U.map, c, S.night ? U.pal : DAY, { dpr: 1, roadScale: 1.15, buildings: false, roads: !S.sea });
   }
   function stepBase(budget) {
     const t0 = performance.now();
     do {
       if (!S.job.next().done) continue;
       const c = S.jobCam, B = S.base, sw = fr; fr = bk; bk = sw;
-      B.x = c.x; B.z = c.z; B.s = c.s; B.night = S.jobNight; B.map = U.map; S.job = null; S.bases++;
+      B.x = c.x; B.z = c.z; B.s = c.s; B.night = S.jobNight; B.sea = S.jobSea; B.map = U.map; S.job = null; S.bases++;
       return;
     } while (!budget || performance.now() - t0 < budget);
   }
@@ -295,18 +304,18 @@ export function createCarNav(U) {
     /** פעם אחת מאחורי מסך הטעינה: הקנבסים והצמתים */
     warm() { make(); if (U.map && !J) J = buildJunctions(U.map); S.mode = 'route'; S.street = S.to = 'רחוב'; S.dist = S.left = 250; drawText(); S.mode = 'free'; S.street = S.to = ''; }, // גם ציור ראשון של הגופן
     /** כל פריים במבט מבפנים. מחזיר true כשהקנבס השתנה (להעלות למרקם). first — נכנסו עכשיו: הכול מיד */
-    frame(dt, x, z, h, kmh, wide, first) {
+    frame(dt, x, z, h, kmh, wide, first, sea = false) {
       if (!U.map) return false;
       make();
       S.x = x; S.z = z; S.h = h; S.kmh = kmh; S.age += dt; S.nightAge += dt; S.on = true;
       if (first || S.nightAge > 1) { S.nightAge = 0; S.night = !!U.time().night; }
-      if (first || S.wide !== wide) { S.wide = wide; S.streetAge = 9; S.stage = 0; S.age = TICK; }
-      const to = 0.74 - 0.3 * Math.min(1, Math.max(0, kmh - 20) / 90); // במהירות — רואים רחוק יותר
+      if (first || S.wide !== wide || S.sea !== sea) { if (S.sea !== sea) S.s = sea ? 0.24 : 0.72; S.wide = wide; S.sea = sea; S.streetAge = 9; S.stage = 0; S.age = TICK; }
+      const to = (0.74 - 0.3 * Math.min(1, Math.max(0, kmh - 20) / 90)) * (sea ? 0.33 : 1); // במהירות — רואים רחוק יותר
       S.s += (to - S.s) * Math.min(1, dt * 1.2);
       const B = S.base;
-      if (!S.job && (B.map !== U.map || B.night !== S.night || Math.abs(S.s / B.s - 1) > 0.14 || Math.hypot(x + Math.sin(h) * 34 / S.s - B.x, z - Math.cos(h) * 34 / S.s - B.z) * S.s > 44)) startBase();
+      if (!S.job && (B.map !== U.map || B.night !== S.night || B.sea !== S.sea || Math.abs(S.s / B.s - 1) > 0.14 || Math.hypot(x + Math.sin(h) * 34 / S.s - B.x, z - Math.cos(h) * 34 / S.s - B.z) * S.s > 44)) startBase();
       if (first) { // נכנסו למבט: תמונה מלאה מיד (הבסיס — אם יש ישן קרוב, משתמשים בו עד שהחדש מוכן)
-        if (Math.hypot(B.x - x, B.z - z) * S.s > 150) B.map = null;
+        if (Math.hypot(B.x - x, B.z - z) * S.s > 150 || B.sea !== S.sea) B.map = null;
         guide(); if (textDirty()) drawText(); compose(); S.stage = 0; S.age = 0;
         return true;
       }
@@ -319,7 +328,7 @@ export function createCarNav(U) {
       return false;
     },
     stop() { S.on = false; },
-    state: () => ({ on: S.on, mode: S.mode, arrow: S.arrow, right: S.right, dist: S.mode === 'free' ? null : Math.round(S.dist), to: S.to, left: S.mode === 'free' ? null : Math.round(S.left), label: S.label, street: S.street, night: S.night, wide: S.wide, off: Math.round(S.off), turns: S.turns.map((t) => ({ d: Math.round(t.d), a: Math.round(t.a * R2D), kind: t.kind, right: t.right, street: t.street })), prog: Math.round(S.prog), draws: S.draws, bases: S.bases, texts: S.texts, perf: { base: +PF.base.toFixed(2), guide: +PF.guide.toFixed(2), text: +PF.text.toFixed(2), comp: +PF.comp.toFixed(2), max: +PF.max.toFixed(2) } }),
+    state: () => ({ on: S.on, mode: S.mode, arrow: S.arrow, right: S.right, dist: S.mode === 'free' ? null : Math.round(S.dist), to: S.to, left: S.mode === 'free' ? null : Math.round(S.left), label: S.label, street: S.street, night: S.night, wide: S.wide, sea: S.sea, off: Math.round(S.off), turns: S.turns.map((t) => ({ d: Math.round(t.d), a: Math.round(t.a * R2D), kind: t.kind, right: t.right, street: t.street })), prog: Math.round(S.prog), draws: S.draws, bases: S.bases, texts: S.texts, perf: { base: +PF.base.toFixed(2), guide: +PF.guide.toFixed(2), text: +PF.text.toFixed(2), comp: +PF.comp.toFixed(2), max: +PF.max.toFixed(2) } }),
     resetPerf() { PF.max = 0; },
   };
 }

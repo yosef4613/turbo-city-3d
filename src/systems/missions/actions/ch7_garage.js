@@ -8,8 +8,11 @@ import { oldFrame } from '../../growth/frames.js';
 import { carSlotFor } from '../jobs/delivery.js';
 import {
   REAL, D, clamp, lerp, smooth, fwdX, fwdZ, headingOf, wrap, KEY, rel, gy, P, V, N, quiet, sfx, lock, cine, dip,
-  createCam, shotOf, Boxes, plate, txt, disposeTree, TURBO, world, createSeq, walk, scene, lane, along, createConvoy, createCrowd, putLogo,
+  createCam, shotOf, Boxes, plate, txt, disposeTree, TURBO, world as world0, createSeq, walk, scene, lane, along, createConvoy, createCrowd, putLogo,
 } from './ch7_kit.js';
+
+// העולם של המשימה. ב-g2 התא של המתקן ריק מהרגע הראשון שהעולם נבנה, בכל שלב: גם אחרי שמירה וטעינה באמצע, וגם בשלב בלי set
+const world = (M, E) => { const W = world0(M, E); if (M.id === 'g2') hideLift(W, E); return W; };
 
 // ---------- המגרשים: נקודת אפס וכיוון (u ימינה, v אל הרחוב) מהנתונים של growth ----------
 const BRANCH = { x: 2640, z: 1400, h: Math.PI / 2 };
@@ -196,8 +199,8 @@ function grab(st, E) { st.passAt = null; if (!st.prop) return; const c = REAL.rt
 const BUILD = {
   // שלט "בבנייה" על שני עמודים: ננעץ באדמה
   site_sign() { const g = new THREE.Group(), b = new Boxes().add(0.1, 1.9, 0.1, -0.85, -0.45, 0, '#6d4f2e').add(0.1, 1.9, 0.1, 0.85, -0.45, 0, '#6d4f2e').add(2.0, 0.95, 0.05, 0, 0.72, -0.04, '#5a3a22').mesh(), q = plate(1.9, 0.85, (c, W, H) => { c.fillStyle = '#f5b700'; c.fillRect(0, 0, W, H); c.fillStyle = '#0d2238'; for (let i = -1; i < 14; i++) { c.beginPath(); c.moveTo(i * 60, H); c.lineTo(i * 60 + 30, H); c.lineTo(i * 60 + 60, H * 0.86); c.lineTo(i * 60 + 30, H * 0.86); c.fill(); } txt(c, 'בבנייה', W / 2, H * 0.33, H * 0.4, '#0d2238'); txt(c, 'המוסך של טורבו גדל', W / 2, H * 0.68, H * 0.15, '#0d2238', 700); }); q.position.set(0, 1.2, 0.0); g.add(b, q); return { group: g, h: 1.3, set(k) { g.position.y = g.userData.y + 0.55 * (1 - Math.floor(k * 5) / 5) - 0.02; g.rotation.x = Math.sin(k * 40) * 0.012 * (k < 1 ? 1 : 0); } }; },
-  // מתקן ההרמה: הזרועות נכנסות לעמודים ומתרוממות
-  lift() { const g = new THREE.Group(), arms = new THREE.Group(), b = new Boxes(), c = new Boxes(); for (const s of [-1, 1]) { b.add(0.3, 0.3, 0.5, s * 1.05, 0.08, 0, '#3a3f44'); b.beam(s * 1.05, 0.2, -0.1, s * 0.62, 0.2, -1.3, 0.13, '#c8312b').beam(s * 1.05, 0.2, 0.1, s * 0.62, 0.2, 1.3, 0.13, '#c8312b'); for (const z of [-1.3, 1.3]) b.add(0.26, 0.1, 0.26, s * 0.62, 0.24, z, '#1d1f22'); c.add(0.36, 0.7, 0.2, s * 1.45, 1.1, 0.36, '#c8312b').add(0.1, 0.1, 0.05, s * 1.45, 1.6, 0.48, '#4cd17b'); } c.add(2.9, 0.1, 0.24, 0, 3.72, 0, '#3a3f44'); arms.add(b.mesh()); const top = c.mesh(); g.add(arms, top); return { group: g, h: 1.4, arms, set(k) { arms.scale.set(1, 1, 1); arms.position.set(0, k < 0.6 ? (1 - k / 0.6) * 0.9 : 0, 0); arms.rotation.y = k < 0.6 ? (1 - k / 0.6) * 0.5 : 0; top.visible = k > 0.55; } }; },
+  // מתקן ההרמה: שני העמודים (שוכבים לאחור) מזדקפים, הזרועות נכנסות אליהם, ובסוף הקורה והלוח
+  lift() { const g = new THREE.Group(), arms = new THREE.Group(), b = new Boxes(), c = new Boxes(), posts = []; for (const s of [-1, 1]) { const po = new THREE.Group(); po.add(new Boxes().add(0.32, 3.6, 0.5, 0, 0, 0, '#d9b52c').add(0.42, 0.12, 0.6, 0, 3.6, 0, '#3a3f44').mesh()); po.position.set(s * 1.45, 0, 0); g.add(po); posts.push(po); b.add(0.3, 0.3, 0.5, s * 1.05, 0.08, 0, '#3a3f44'); b.beam(s * 1.05, 0.2, -0.1, s * 0.62, 0.2, -1.3, 0.13, '#d9b52c').beam(s * 1.05, 0.2, 0.1, s * 0.62, 0.2, 1.3, 0.13, '#d9b52c'); for (const z of [-1.3, 1.3]) b.add(0.26, 0.1, 0.26, s * 0.62, 0.24, z, '#1d1f22'); c.add(0.36, 0.7, 0.2, s * 1.45, 1.1, 0.36, '#c8312b').add(0.1, 0.1, 0.05, s * 1.45, 1.6, 0.48, '#4cd17b'); } c.add(2.9, 0.1, 0.24, 0, 3.72, 0, '#3a3f44'); arms.add(b.mesh()); const top = c.mesh(); g.add(arms, top); return { group: g, h: 1.4, arms, set(k) { posts.forEach((p, i) => { const q = smooth(clamp((k - i * 0.22) / 0.24)); p.rotation.x = -(1 - q) * 1.48; p.position.y = (1 - q) * 0.25; }); const a = clamp((k - 0.46) / 0.34); arms.visible = k > 0.46; arms.position.set(0, (1 - a) * 0.9, 0); arms.rotation.y = 0; top.visible = k > 0.84; } }; },
   // שלט על הקיר: עולה מהרצפה אל מקומו
   wall_sign(o) { const g = new THREE.Group(), w = o.w || 3, h = o.hh || 0.9, up = o.up || 2.5, old = !!o.old, b = new Boxes().add(w + 0.14, h + 0.14, 0.06, 0, -0.07, -0.05, old ? '#4a2f1a' : '#0a141d').mesh(), q = plate(w, h, (c, W, H) => { c.fillStyle = old ? '#5a3a22' : '#0d2238'; c.fillRect(0, 0, W, H); if (old) for (let i = 0; i < 22; i++) { c.fillStyle = `rgba(30,16,6,${0.08 + (i % 4) * 0.03})`; c.fillRect(0, (i * H) / 22, W, 2); } c.strokeStyle = old ? '#d9a55a' : '#62c8f4'; c.lineWidth = H * 0.05; c.strokeRect(H * 0.07, H * 0.07, W - H * 0.14, H * 0.86); txt(c, o.text, W / 2, H * (o.sub ? 0.4 : 0.52), H * 0.42, old ? '#f3dca6' : '#f5b700', 900, W - H * 0.32); if (o.sub) txt(c, o.sub, W / 2, H * 0.76, H * 0.16, '#ffffff', 700, W - H * 0.32); }, { glow: old ? 0.12 : 0.35 }); q.position.y = h / 2; g.add(b, q); return { group: g, h: up, set(k) { const e = smooth(k / 0.85); g.position.y = g.userData.y + lerp(0.05, up, e); g.rotation.z = (1 - clamp(k / 0.92)) * 0.1 * Math.sin(k * 22); } }; },
   // הסרט
@@ -363,8 +366,16 @@ const g_haul = {
 };
 const W_drop = (W, it) => { W.mem.cargo = cargoOf(W).filter((q) => q !== it); };
 // המשאית הראשונה של השיירה (g4): משאית משלוחים בצבעי טורבו, ליד המדרכה של המוסך
+// אחרי טעינה הרכב של המשימה שיוסף נהג בו חוזר עם השמירה — ממשיכים איתו. קודם הופיע עוד אחד, בתוכו או לידו, ואי אפשר היה להיכנס לנכון (g3.s5)
+function ownCar(W, E, type) {
+  const p = E.pos(), vid = p.vid || quiet(() => P(E).lastVehicle()), v = vid && V(E).get(vid);
+  if (!v || v.type !== type || (v.damage || 0) > 0.9 || D(v, p) > 80) return null;
+  if (!type.startsWith('turbo_') && String((quiet(() => V(E).saveState(vid)) || {}).color).toLowerCase() !== '#' + TURBO.toString(16)) return null; // משאית פרטית של השחקן — לא נוגעים בה
+  W.cars.set(vid, { type, plain: false, x: v.x, z: v.z }); if (!type.startsWith('turbo_')) putLogo(E, vid); return vid;
+}
 function leadTruck(W, E, at) {
   const v = W.mem.truck && V(E).get(W.mem.truck); if (v && (v.damage || 0) < 0.97) return W.mem.truck;
+  if ((W.mem.truck = ownCar(W, E, 'truck'))) return W.mem.truck;
   const r = REAL.roadNear(E, at) || at, h = r.heading, q = rel({ x: r.x, z: r.z, h }, 3.2, 2); W.mem.truck = W.car('truck', { x: q.x, z: q.z, heading: h }); return W.mem.truck;
 }
 
@@ -479,12 +490,22 @@ function desk(W, E) {
   if (W.mem.desk) return; W.mem.desk = true; const f = site(E, 4), y = floorY(E, f, 16, -42, 60, -20), q = rel(f, 26, -18.7), g = new THREE.Group();
   g.add(new Boxes().add(3.6, 1.0, 0.7, 0, 0, 0, '#e8e2d4').add(3.8, 0.08, 0.86, 0, 1.0, 0, '#5a3a22').add(3.62, 0.2, 0.72, 0, 0.55, 0, '#f5b700').add(0.5, 0.34, 0.04, -1.1, 1.12, 0.1, '#20262c').add(0.14, 0.1, 0.14, -1.1, 1.05, 0.1, '#20262c').add(0.26, 0.04, 0.34, 0.2, 1.08, 0, '#f4f1ea').add(0.18, 0.2, 0.18, 1.35, 1.08, 0, '#b5523a').add(0.3, 0.3, 0.3, 1.35, 1.26, 0, '#4f8a4a').mesh()); g.position.set(q.x, y, q.z); g.rotation.y = -f.h; W.root.add(g);
 }
-// g2: עד שמרכיבים את המתקן, זרועות המתקן של העולם והרכב שעליו מוסתרים; אחר כך הטנדר הישן של זאב הוא שעולה עליו
-function hideLift(W, E) {
-  if (W.mem.lift) return; W.mem.lift = true;
-  const f = site(E, 2), q = rel(f, 5.1, -5.9); let o = null;
-  const find = () => { const g = growthRoot(E); o = null; if (g) for (const k of g.children) for (const c of k.children) if (c.type === 'Group' && Math.hypot(c.position.x - q.x, c.position.z - q.z) < 0.4) o = c; };
-  let n = 0; W.frame(() => { if (!o || !o.parent || ++n % 60 === 0) find(); if (o) o.visible = false; }); W.onDispose(() => { if (o) o.visible = true; });
+// g2: עד שמרכיבים את המתקן התא ריק — העמודים, הזרועות והרכב של העולם מוסתרים (growth.holdLift), מרגע שהאולם נבנה.
+// בסוף המשימה המתקן של העולם חוזר, עם אותו טנדר כחול למעלה
+function hideLift(W, E) { if (W.mem.lift) return; W.mem.lift = true; const G = E.api('growth'); quiet(() => G.holdLift(true)); W.onDispose(() => quiet(() => G.holdLift(false))); }
+// העמודים שהורכבו חוסמים את ההולך (עד שהמתקן של העולם חוזר, עם הקיר שלו)
+function solidPosts(E, W, q, h, y) {
+  if (W.mem.posts || !V(E).addStatic) return; const ids = (W.mem.posts = [-1, 1].map((s) => 'ch7:lift' + s));
+  ids.forEach((id, i) => { const u = (i ? 1 : -1) * 1.45, at = { x: q.x, z: q.z, h }; V(E).addStatic([[-0.2, 0.28], [0.2, 0.28], [0.2, -0.28], [-0.2, -0.28]].map(([a, b]) => { const p = rel(at, u + a, b); return [p.x, p.z]; }), 3.6, id, y); });
+  W.mem.postsOff = () => { ids.forEach((id) => quiet(() => V(E).removeStatic(id))); W.mem.postsOff = null; };
+  W.onDispose(() => { if (W.mem.postsOff) W.mem.postsOff(); });
+}
+// המתקן שהורכב, עם הטנדר של זאב. כשהטנדר נעלם (יוסף התרחק) — המתקן של העולם חוזר מיד, ולא נשארות זרועות ריקות באוויר
+let LIFT = null; // ההחלפה למתקן הקבוע: גם מיד כשהמשימה הושלמה (WORLD), כדי ששמירה, טעינה והליכה בתא יפגשו מתקן אחד
+function standLift(W, E, b, q, h, y) {
+  const vid = (W.mem.old = W.car('oldpickup', { x: q.x, z: q.z, heading: h }, { plain: true, color: 0x2f6fb0 })); solidPosts(E, W, q, h, y); raise(W, E, vid, b.arms);
+  if (!vid) return; const swap = () => { if (LIFT !== swap) return; LIFT = null; off(); if (W.mem.postsOff) W.mem.postsOff(); disposeTree(b.group); quiet(() => E.api('growth').holdLift(false)); };
+  LIFT = swap; swap.car = () => W.drop(vid); W.onDispose(() => { if (LIFT === swap) LIFT = null; }); const off = W.frame(() => { if (!V(E).get(vid)) swap(); });
 }
 // רכב שעומד על זרועות המתקן: עולה באמת (הציור בלבד — הגלגלים באוויר)
 function raise(W, E, vid, arms, H = 1.55) {
@@ -492,13 +513,13 @@ function raise(W, E, vid, arms, H = 1.55) {
   return W.frame((dt) => { const v = V(E).get(vid), o = v && V(E).object3d(vid); if (!o || v.driver === 'player') return; if (base == null) { if (Math.abs(v.speed) > 0.05) return; base = o.position.y; } k = Math.min(1, k + dt / 4.2); const y = smooth(k) * H; o.position.y = base + y; arms.position.y = y0 + y; });
 }
 export const SETS = {
-  g2(M, s, st, E) { if ((quiet(() => E.api('growth').stage()) || 1) >= 2) hideLift(st.W, E); },
+  g2() {}, // התא הריק — ב-world, לכל שלב
   g2_lift(M, s, st, E) {
-    const W = st.W, f = site(E, 2), y = floorY(E, f, 2.6, -18.4, 17.6, -0.6, 0.06); hideLift(W, E); st.y = y;
+    const W = st.W, f = site(E, 2), y = floorY(E, f, 2.6, -18.4, 17.6, -0.6, 0.06); st.y = y;
     st.onFixed = () => {
       // הטנדר הישן של זאב כבר על הזרועות: עולה, ויוני נכנס מתחתיו
-      dip(E, true, 60); const q = rel(f, 5.1, -5.9); W.mem.old = W.car('oldpickup', { x: q.x, z: q.z, heading: f.h }, { plain: true, color: 0x2f6fb0 }); W.mem.liftB = st.b; const c = REAL.rt(E); for (const p of c.placed.splice(0)) REAL.dropProp(c, p); W.mem.cargo = [];
-      raise(W, E, W.mem.old, st.b.arms); sfx(E, 'airBrake', 0.5); dip(E, false, 400);
+      dip(E, true, 60); const q = rel(f, 5.1, -5.9); standLift(W, E, st.b, q, f.h, y); W.mem.liftB = st.b; const c = REAL.rt(E); for (const p of c.placed.splice(0)) REAL.dropProp(c, p); W.mem.cargo = [];
+      sfx(E, 'airBrake', 0.5); dip(E, false, 400);
     };
   },
   // g3: השלט הגדול של הבניין מכוסה עד שתולים את השלט; ואז הוא מהבהב ונדלק
@@ -536,11 +557,11 @@ export const SETS = {
   g5_off(W) { if (W.mem.crowd) { W.mem.crowd.dispose(); W.mem.crowd = null; } if (W.mem.flags) { disposeTree(W.mem.flags); W.mem.flags = null; } },
   g2_keep(M, s, st, E) {
     // המשך משימה מכאן: המתקן והטנדר כבר למעלה
-    const W = st.W, f = site(E, 2); hideLift(W, E); if (W.mem.old) return;
-    const q = rel(f, 5.1, -5.9), b = BUILD.lift(); W.root.add(b.group); b.group.position.set(q.x, floorY(E, f, 2.6, -18.4, 17.6, -0.6, 0.06), q.z); b.group.rotation.y = Math.PI - f.h; b.set(1); W.mem.old = W.car('oldpickup', { x: q.x, z: q.z, heading: f.h }, { plain: true, color: 0x2f6fb0 }); raise(W, E, W.mem.old, b.arms);
+    const W = st.W, f = site(E, 2); if (W.mem.old) return;
+    const q = rel(f, 5.1, -5.9), b = BUILD.lift(); W.root.add(b.group); b.group.position.set(q.x, floorY(E, f, 2.6, -18.4, 17.6, -0.6, 0.06), q.z); b.group.rotation.y = Math.PI - f.h; b.set(1); standLift(W, E, b, q, f.h, b.group.position.y);
   },
 };
-export { spot, floorY, growthRoot, flag, setTod, tod, route, wayOut, atSite, mkItem, cargoOf, intoCar, ensureCargo, loader, leadTruck, sceneSpec, W_drop, rideAlong, BUILD };
+export { ownCar, spot, floorY, growthRoot, flag, setTod, tod, route, wayOut, atSite, mkItem, cargoOf, intoCar, ensureCargo, loader, leadTruck, sceneSpec, W_drop, rideAlong, BUILD };
 // משימת מוסך שהושלמה — השלב שלה פתוח תמיד (גם אם שלב הסרטון דולג בקיצור או בתיקון אוטומטי)
-export const WORLD = { init(ctx) { ctx.on('mission:completed', (e) => { const m = /^g([2-5])$/.exec((e && e.id) || ''); if (m) quiet(() => { const G = ctx.api('growth'); const was = G.stage(); if (was < +m[1]) { G.story(+m[1], 1); for (let k = was + 1; k <= +m[1]; k++) ctx.api('missions').setFlag('growth_story_' + k, true); } }); }); } };
+export const WORLD = { init(ctx) { ctx.on('mission:completed', (e) => { const m = /^g([2-5])$/.exec((e && e.id) || ''); if (LIFT && m) { quiet(LIFT.car); LIFT(); } if (m) quiet(() => { const G = ctx.api('growth'); const was = G.stage(); if (was < +m[1]) { G.story(+m[1], 1); for (let k = was + 1; k <= +m[1]; k++) ctx.api('missions').setFlag('growth_story_' + k, true); } }); }); } };
 export const HANDLERS = { grow, g_scene, g_fix, g_load, g_haul, g_chase, g_exit, g_film };

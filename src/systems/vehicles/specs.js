@@ -482,6 +482,8 @@ Object.assign(T, X, W2, X3, luxTypes(P)); // luxTypes — דגמי היוקרה 
     }),
     turbo_tow: mk('tow', 'TB-TW-01', 'גרר טורבו', 'heavy'),
     turbo_heavytow: mk('heavytow', 'TB-TW-02', 'גרר כבד טורבו', 'heavy'),
+    // בלי זרוע המנוף: היא עוברת בדיוק איפה שהאמבולנס (6.4 מ') יושב על המשטח (g3)
+    turbo_flatbed: mk('heavytow', 'TB-TW-03', 'גרר משטח ארוך טורבו', 'heavy', { ds: noF(T.heavytow.ds, 'boom') }),
     turbo_van: mk('cargovan', 'TB-VN-01', 'ואן שירות טורבו', 'work'),
     turbo_pickup: mk('workpickup', 'TB-PK-01', 'טנדר טורבו', 'work'),
     turbo_bus: mk('longvan', 'TB-MB-01', 'אוטובוסון טורבו', 'work', { seats: 8, ds: { ...noF(T.longvan.ds, 'vanBox'), doors: 4 } }),

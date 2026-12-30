@@ -140,9 +140,36 @@ function overtaker(ctx, b, o) {
 }
 export const overtake = (ctx, b) => overtaker(ctx, b, { type: typeOf(ctx.E, 'shuki_coupe'), color: ROLES.shuki_coupe.color });
 const RESCUE = { fire: 'firetruck', ambulance: 'ambulance', police: 'police' };
-// front: true — בא ממול (m23); אחרת מאחור, ועוקף
+// ---------- בשדרה שלפנינו: בסמטאות (7 מ') אין מקום לכבאית ולרכב. היא חוצה לפני השחקן בשדרה הרחבה הבאה שבמסלול, בדיוק כשהוא מגיע אליה ----------
+function crossing(ctx, b, o) {
+  const { E, R } = ctx, V = E.api('vehicles'), net = E.env().net; if (!R.path) return null;
+  const wide = (m) => { const q = ctx.ahead(m, 0), W = q && roadAt(E, q.x, q.z); return W && !W.bridge && W.hw >= 6 ? { q, W } : null; };
+  let m0 = 0; for (let m = 40; m <= 135 && !m0; m += 7) if (wide(m) && wide(m + 14)) m0 = m;
+  if (!m0 || wide(0)) return null;
+  const { q, W } = wide(m0 + 14), fx = Math.sin(q.h), fz = -Math.cos(q.h), far = (d) => net.nearest(q.x + fx * d, q.z + fz * d, { maxDist: 40 });
+  const a = far(135) || far(110), z = far(-230) || far(-170), r = a && z && net.route({ x: a.x, z: a.z }, { x: z.x, z: z.z }); if (!r || r.length < 2) return null;
+  const pts = r.map((p) => (Array.isArray(p) ? [p[0], p[1]] : [p.x, p.z])), L = runLengths(pts), k = progressOn(pts, L, q.x, q.z, 1, 1e3); if (k.dist > 8 || k.s < 70) return null;
+  for (let s = Math.max(6, k.s - 130); s < k.s + 60; s += 15) { const p = along(pts, L, s), w = roadAt(E, p.x, p.z); if (!w || w.hw < 6) return null; }
+  const s0 = Math.max(6, k.s - 130), h = along(pts, L, s0), pose = rel({ x: h.x, z: h.z, h: h.heading }, W.lane, 0); if (V.nearest(pose.x, pose.z, 9) || inView(E, pose.x, pose.z)) return null;
+  const c = roadCar(E, o.type, pts, s0, W.lane, { color: o.color, speed: 9 }); if (!c) return null;
+  V.setSiren(c.vid, true); const W3 = siren3d(E); let t = 0, out = false;
+  return makeShow(E, {
+    at: () => c.v, passed: () => out, gone: () => !c.get(),
+    step(dt) {
+      t += dt; if (t < 90) W3.tick(dt, c.v); else W3.stop();
+      const p = E.pos(), left = k.s - c.s, d = D(p, q), v = Math.max(5, Math.abs(p.speed || 0));
+      // מגיעה לפינה כשהשחקן כ-20 מ' ממנה: רואים אותה עוברת לכל אורכה, ולא נתקלים בה
+      c.drive(dt, left > 0 ? clamp(left / Math.max(0.8, (d - 22) / v), 6, 24) : 21, W.lane, 3);
+      if (left < -14 && (D(p, c.v) > 32 || left < -45)) out = true;
+      return c.end || out;
+    },
+    dispose() { W3.stop(); c.dispose(); },
+  });
+}
+// cross: true — חוצה לפנינו בשדרה (m21) · front: true — בא ממול (m23) · אחרת מאחור, ועוקף
 export function siren(ctx, b) {
   const type = typeOf(ctx.E, RESCUE[b.type] || 'ambulance'), color = b.type === 'fire' ? 0xc41e1e : undefined;
+  if (b.cross) return crossing(ctx, b, { type, color });
   return b.front ? oncoming(ctx, b, [{ type, color, siren: true }], true) : overtaker(ctx, b, { type, color, siren: true, back: 88, vmax: 31 });
 }
 

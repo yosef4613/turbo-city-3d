@@ -187,6 +187,12 @@ export function createEngine(ctx, story, acts) {
     // לא על השחקן: קצת קדימה לאורך הכביש
     const s = shoulder(q, 0.5);
     if (near && near.poi) return s;
+    // 9 מ' ישר מקצה הכביש יכולים לצאת ממנו (קצה הגשר: הרכב הופיע על החול, מתחת לכביש) — המקום הראשון שהוא באמת על כביש
+    const C = api('city');
+    for (const d of [9, -9, 16, -16, 24, -24, 34, -34]) {
+      const a = { x: s.x + Math.sin(s.heading) * d, z: s.z - Math.cos(s.heading) * d, heading: s.heading };
+      if (!C.onRoad || (C.onRoad(a.x, a.z) && !env().isWater(a.x, a.z))) return a;
+    }
     return { x: s.x + Math.sin(s.heading) * 9, z: s.z - Math.cos(s.heading) * 9, heading: s.heading };
   }
 
@@ -670,7 +676,7 @@ export function createEngine(ctx, story, acts) {
     const o = { ...s };
     if (Number.isFinite(s.time)) o.time = Math.round(s.time * (1 + 0.25 * n));
     if (Number.isFinite(s.timeLimit)) o.timeLimit = Math.round(s.timeLimit * (1 + 0.25 * n));
-    if (Number.isFinite(s.maxDamage)) { o.maxDamage = s.maxDamage * (1 + 0.5 * n); o.hurt = 1 / (1 + 0.5 * n); }
+    if (Number.isFinite(s.maxDamage)) { o.maxDamage = s.maxDamage * (1 + 0.5 * n); }
     return o;
   }
   function stepFrom(def, i) { while (i < def.steps.length && !condOk(def.steps[i].if)) i++; return i; }
@@ -910,7 +916,9 @@ export function createEngine(ctx, story, acts) {
     retry = null;
     M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false, answered: flow.ringing() };
     clearMissionParking(def);
-    if (def.start.time && !opts.cut && !(from > 0 && opts.pose)) setTimeOfDay(def.start.time, def.start.nextDay && from === 0);
+    // r7: "נסה שוב" מהשלב הראשון — אותו בוקר, לא עוד יממה (m27: כל ניסיון דילג יום שלם והשמיים רצו מול העיניים)
+    if (def.start.time && opts.pose) { if (from === 0 && !isPhase(def.start.time) && TOD[def.start.time]) { lapse = null; api('core').setTime(TOD[def.start.time], ctx.clock.day); } }
+    else if (def.start.time && !opts.cut) setTimeOfDay(def.start.time, def.start.nextDay && from === 0);
     if (def.start.weather) weather(def.start.weather, def.start.weatherSec);
     if (def.kind === 'story' && def.chapter && def.chapter !== chapter) {
       chapter = def.chapter;
@@ -1149,6 +1157,8 @@ export function createEngine(ctx, story, acts) {
     const H = HANDLERS[s.type] || HANDLERS.drive_to;
     const tg = H.target ? H.target(M, s, M.st, E) : null;
     if (!tg) return null;
+    const far = g ? null : farOnFoot(tg);
+    if (far) return { x: far.x, z: far.z, radius: 4, label: 'הרכב שלך' };
     const out = { x: Math.round(tg.x * 10) / 10, z: Math.round(tg.z * 10) / 10, radius: tg.radius || 15 };
     if (tg.poi) out.poi = tg.poi;
     if (tg.label) out.label = tg.label;
@@ -1167,7 +1177,30 @@ export function createEngine(ctx, story, acts) {
     const H = HANDLERS[s.type] || HANDLERS.drive_to;
     let o = H.objective ? H.objective(M, s, M.st, E) : s.objective;
     if (s.timeLimit && s.type !== 'deliver') o += ' · ' + fmtTime(s.timeLimit - M.stepT);
+    if (o && !/^[FG] — /.test(o) && farOnFoot(H.target ? H.target(M, s, M.st, E) : null)) return `היכנס לרכב (E) · ${o}`;
     return o || M.def.title;
+  }
+  // ברגל, והיעד רחוק (יצאו מבניין, הרכב נהרס או נשאר מאחור): מסמנים את הרכב, ואם אין אחד קרוב — רכב מחכה בכביש.
+  // קודם ראו "סע למגה־מוטורס" בלי שום רכב, 1–3 ק"מ מהיעד. זה רק כיוון: מי שהולך עד היעד ברגל מגיע וממשיך כרגיל
+  const FAR = 300, FAR_AFTER = 5;
+  let farS = null; // { m, on, since, at, vid }
+  function farOnFoot(tg) {
+    if (!M || !M.step || !tg || !Number.isFinite(tg.x) || !(M.def.kind === 'story' || M.def.kind === 'growth' || M.def.kind === 'home')) return null;
+    const p = pos || readPos();
+    if (!farS || farS.m !== M) farS = { m: M, since: null, at: -9, vid: null };
+    const F = farS;
+    if (t - F.at < 0.4 && F.at <= t) return F.vid ? vehicle(F.vid) : null;
+    F.at = t;
+    const r = requirement(M.step), d = Math.hypot(tg.x - p.x, tg.z - p.z);
+    const ok = p.mode === 'foot' && !p.vid && Math.abs(p.kmh || 0) < 30 && d > (F.vid ? FAR - 60 : FAR) && !(r && (r.role || r.boat || r.vehicle)) && !npcConv && !director() && !cutting && !M.st.stgLock && !M.st.cine
+      && !env().isWater(p.x, p.z) && !env().isWater(tg.x, tg.z) && !guard.indoors();
+    if (!ok) { F.since = null; F.vid = null; return null; }
+    if (F.since == null) F.since = t;
+    if (t - F.since < FAR_AFTER) return null;
+    const v = carForGate(p), was = F.vid;
+    F.vid = v ? v.id : null;
+    if (F.vid !== was) M.dirty = true;
+    return v || null;
   }
 
   // נשארו בסירה מהמשימה הקודמת (m19, m20), והיעד ביבשה: קודם יורדים למזח
@@ -1232,7 +1265,8 @@ export function createEngine(ctx, story, acts) {
   let lastCar = null;
   const usableCar = (v) => v && (Number(v.damage) || 0) < 0.95 && !isBoatType(v.type);
   function carForGate(p) {
-    const v = vehicle(lastCar);
+    // אחרי טעינה lastCar ריק — הרכב שהשחקן החנה חזר עם השמירה (קודם הופיע לידו רכב שני, והסמן הוביל אליו)
+    const P = api('player'), v = vehicle(lastCar) || vehicle(P.lastVehicle ? P.lastVehicle() : null);
     if (usableCar(v) && Math.hypot(v.x - p.x, v.z - p.z) < 400) return v;
     let w = vehicle(M.vehicles._wait);
     if (!usableCar(w)) {
@@ -1861,6 +1895,7 @@ export function createEngine(ctx, story, acts) {
       if (tl != null) out.timeLeft = Math.round(tl * 10) / 10;
       const g = M.introWait ? null : gate();
       if (g && !g.far) { out.need = g.need; if (g.vid) out.needVid = g.vid; }
+      else if (!g && farS && farS.m === M && farS.vid && /^היכנס לרכב/.test(out.objective)) { out.need = 'vehicle'; out.needVid = farS.vid; }
       if (M.introWait) out.intro = true;
       if (npcConv || director()) { out.scene = true; out.locked = sceneN; }
       else if (M.st && M.st.cine) out.scene = true; // מצלמה על גילוי (inspect) — הכרטיס מחכה
@@ -1923,6 +1958,7 @@ export function createEngine(ctx, story, acts) {
     journal: () => side.journal(),
     photosDone: () => side.photosDone(),
     journalHint: () => side.journalHint(),
+    journalMap: () => side.journalMap(),
     startJob(id) {
       const def = side.defForJob(id);
       if (!def || M) return false;

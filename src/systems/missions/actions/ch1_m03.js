@@ -1,6 +1,7 @@
 // משימה 3 — השלט: באמצע הדרך הרצועה משתחררת והשלט מחליק בארגז. עוצרים, יורדים ומהדקים, והשעון ממשיך לרוץ.
 //   על deliver עם prop: "strap": { "at": 0.55, "seconds": 2.2, "say": {kind, lines} } — החלק מהדרך שנשאר כשהרצועה משתחררת.
-import { box, mat } from '../jobs/fx.js';
+import { box, mat, addFx, removeFx } from '../jobs/fx.js';
+import { REAL } from './real.js';
 import { player, specOf, carPoint, D, clamp, headingOf } from './ch1_kit.js';
 
 function rear(E, vid) { const sp = specOf(E, vid); const p = carPoint(E, vid, 0, -(sp.len || 4.8) / 2 - 0.75); return p; }
@@ -14,7 +15,29 @@ function straps(E, st) {
     return b;
   });
 }
+// מחברים את השלט לחשמל: הוא מהבהב פעמיים ונדלק. אחרי טעינה באמצע — תולים אותו שוב במקום שלו
+function hung(M, E) {
+  const c = REAL.rt(E), d = M.def.steps.find((x) => x.prop && x.prop.kind === 'sign'); let p = c.placed.find((q) => q.kind === 'sign' && q.light);
+  if (!p && d) { p = REAL.makeProp('sign', d.prop); p.kind = 'sign'; c.props.add(p); REAL.placeAt(c, p, d.prop.at); p.open(1); p.state = 'placed'; c.placed.push(p); }
+  return p || null;
+}
+function glow(E, sign) {
+  let t = 0; const q = sign.group.position, h = -sign.group.rotation.y, P = player(E); let rung = false; const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h);
+  const cam = (k) => P.cameraCut({ x: q.x + fx * (3.6 - 0.5 * k) + rx * 1.1, y: q.y + 1.7, z: q.z + fz * (3.6 - 0.5 * k) + rz * 1.1, lx: q.x - rx * 0.25, ly: q.y + 2.05, lz: q.z - rz * 0.25, fov: 46 });
+  const f = addFx({ frame(dt) {
+    t += Math.min(0.05, dt || 0.016); const on = !!sign.group.parent;
+    if (on) sign.light(t < 0.1 ? 0.7 : t < 0.35 ? 0.1 : t < 0.45 ? 0.8 : t < 0.7 ? 0.2 : 1);
+    if (on && t > 0.05) cam(Math.min(1, t / 3));
+    if (on && !rung && t >= 0.7) { rung = true; E.play('ding'); }
+    if (t >= 3.2 || !on) { removeFx(f); P.cameraCut(null); }
+  } });
+}
 export const HOOKS = {
+  'm03.s2': {
+    enter(M, s, st, E) { st.sign = hung(M, E); },
+    tick(M, s, st, E) { if (st.sign && st.lit && !st.shone) { st.shone = true; glow(E, st.sign); } return null; },
+    objective: (M, s, st) => (st.shone ? 'השלט דולק!' : null),
+  },
   '*': {
     tick(M, s, st, E, dt) {
       if (!s.strap || !st.rp || st.phase !== 'drop' || st.strapped) return null;
