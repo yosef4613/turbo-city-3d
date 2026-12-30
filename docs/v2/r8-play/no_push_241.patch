@@ -1,0 +1,252 @@
+From 145c6a86ad98515cf02fedb8804095180a699c2f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 19:27:30 +0000
+Subject: [PATCH] =?UTF-8?q?=D7=A9=D7=97=D7=A7=D7=9F=20=D7=A9=D7=A2=D7=95?=
+ =?UTF-8?q?=D7=9E=D7=93=20=D7=91=D7=9B=D7=91=D7=99=D7=A9=20=D7=91=D7=A8?=
+ =?UTF-8?q?=D7=9B=D7=91=20=D7=9C=D7=90=20=D7=A0=D7=93=D7=97=D7=A3:=20?=
+ =?UTF-8?q?=D7=A8=D7=9B=D7=91=D7=99=20=D7=AA=D7=A0=D7=95=D7=A2=D7=94=20?=
+ =?UTF-8?q?=D7=95=D7=A0=D7=99=D7=99=D7=93=D7=AA=20=D7=A1=D7=99=D7=95=D7=A8?=
+ =?UTF-8?q?=20=D7=A2=D7=95=D7=A6=D7=A8=D7=99=D7=9D,=20=D7=A0=D7=A1=D7=95?=
+ =?UTF-8?q?=D7=92=D7=99=D7=9D=20=D7=95=D7=A2=D7=95=D7=A7=D7=A4=D7=99=D7=9D?=
+ =?UTF-8?q?=20(=D7=9E=D7=A2=D7=9C=202.4.1)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+עד עכשיו נדחפו עד 22 מ' ב-40 שנ' ליד הקניון. בדיקות: traffic/no_push, police/patrol_stand.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zr7tXut9YaP6w3zMby
+---
+ src/systems/police/index.js   | 15 +++++++++++++++
+ src/systems/traffic/drive.js  | 32 +++++++++++++++++++++++++++++++-
+ src/systems/traffic/index.js  | 26 +++++++++++++++++---------
+ tests/police/patrol_stand.mjs | 26 ++++++++++++++++++++++++++
+ tests/traffic/no_push.mjs     | 26 ++++++++++++++++++++++++++
+ 5 files changed, 115 insertions(+), 10 deletions(-)
+ create mode 100644 tests/police/patrol_stand.mjs
+ create mode 100644 tests/traffic/no_push.mjs
+
+diff --git a/src/systems/police/index.js b/src/systems/police/index.js
+index 3061d6db..377ca88e 100644
+--- a/src/systems/police/index.js
++++ b/src/systems/police/index.js
+@@ -684,6 +684,21 @@ export default function create() {
+         av = { brake: Math.max(av ? av.brake : 0, b), steer: av ? av.steer : 0 };
+       }
+     }
++    // סיור (לא מרדף): השחקן עומד בדרך — עוקפים משמאל לאט. צמוד מדי בשביל לסטות: עוצרים, נסוגים קצת ומנסים שוב. לא דוחפים (r8-play)
++    if ((u.role === 'patrol' || u.role === 'leave') && Math.abs(P.speed) < 1.5) {
++      const fx = Math.sin(v.heading), fz = -Math.cos(v.heading), dx = P.x - v.x, dz = P.z - v.z, al = dx * fx + dz * fz, si = dx * Math.cos(v.heading) + dz * Math.sin(v.heading);
++      const c = P.mode === 'drive' ? Math.abs(Math.cos(P.heading - v.heading)) : 1, q = Math.sqrt(1 - c * c), pl = P.mode === 'drive' ? 2.5 : 0.35, pw = P.mode === 'drive' ? 1 : 0.35;
++      const gap = al - (u.spec.len || 4.8) / 2 - c * pl - q * pw, over = (u.spec.w || 1.9) / 2 + q * pl + c * pw + 0.25 - Math.abs(si);
++      if (u.backT > 0) { u.backT -= dt; u.progT = t; V().setControls(u.vid, { throttle: 0.45, reverse: 1, steer: 0 }); return; }
++      if (al > 0 && over > 0 && gap < 11) {
++        if (gap < Math.min(over, 1) * 1.6 + 0.4) {
++          u.waitP = (u.waitP || 0) + dt; u.progT = t;
++          if (u.waitP > 2.5) { u.waitP = 0; u.backT = 1.8; }
++          V().setControls(u.vid, Math.abs(v.speed) > 0.6 ? { brake: 1 } : { handbrake: 1 }); return;
++        }
++        vT = Math.min(vT, 3); av = { brake: 0, steer: si < -0.6 ? 0.6 : -0.6 };
++      } else u.waitP = 0;
++    }
+     // (r4-bridges) גשר המגדלים סגור לתנועה: ניידת עוצרת בקו כמו כולם
+     const gate = gateAhead(v.x, v.z, v.heading) - (u.spec.len || 4.8) / 2;
+     if (gate < 1e6) {
+diff --git a/src/systems/traffic/drive.js b/src/systems/traffic/drive.js
+index a2a782bb..d5f7ee82 100644
+--- a/src/systems/traffic/drive.js
++++ b/src/systems/traffic/drive.js
+@@ -6,6 +6,9 @@
+ // בכל צעד קוראים את המיקום האמיתי (vehicles.get), מטילים על הנתיב ומחשבים תאוצה, הגה, גז ובלם.
+ import { pointAt, project } from './lanes.js';
+ import { HARBOR } from '../../shared/bigbridges.js';
++const FACE_M = 2; // מ' נוספים מול שחקן שעומד אף מול אף
++const TIGHT_K = 1.2; // כמה דרך צריך לכל מטר של סטייה הצידה
++const STAND = { pseudo: true, ref: 'player', v: 0, len: 0, s: 0, holds: [], path: [] }; // השחקן עומד ממש לפניי (playerAhead)
+ const GATE = { pseudo: true, v: 0, len: 0, s: 0, holds: [], path: [] }; // המחסום של גשר המגדלים (כמו מכשול עומד)
+ 
+ export const STOP_GAP = 0.7;
+@@ -580,7 +583,8 @@ export function createDriver(env) {
+           // איפה שהשחקן יהיה בעוד רגע (רכה): רק מי שעוד יכול לעצור לפני כן. מי שכבר קרוב — ממשיך ומפנה, לא נעמד בדרכו
+           if (c.pseudo && c.soft && rel - c.len / 2 - front < (a.v * a.v) / 9 + 1.5) continue;
+           if (c.pseudo && c.lat != null && Math.abs(c.lat - (a.lat || 0)) > (c.wid + a.wid) / 2 + (a.sqzT > 0 ? 0.15 : 0.7)) continue;
+-          considerLead(rel - c.len / 2 - front, c.vAlong != null ? c.vAlong : c.v, c, c.pseudo ? 'pseudo' : 'car');
++          // מאחורי שחקן שעומד משאירים עוד 4.5 מ' — מרחק שממנו אפשר לסטות ולעקוף בלי לגעת בו
++          considerLead(rel - c.len / 2 - front - (c.pseudo && c.ref === 'player' && Math.abs(c.v) < 0.5 && !a.overtake && !(a.sqzT > 0) && !a.tight ? (Math.cos(env.focus.h - a.h) > 0.5 ? 4.5 : FACE_M) : 0), c.vAlong != null ? c.vAlong : c.v, c, c.pseudo ? 'pseudo' : 'car');
+           break;
+         }
+       }
+@@ -681,9 +685,35 @@ export function createDriver(env) {
+       base += ln.L;
+       if (base - front > horizon) break;
+     }
++    playerAhead(a);
+     return lead;
+   }
+ 
++  // השחקן עומד (ברכב או ברגל) ממש לפניי, ואני זוחל — עוקף או נצמד ימינה (r8-play): לפי המיקום בפועל ולא לפי הנתיב. מתקדמים רק אם
++  // נשארה מספיק דרך כדי לסטות ולעבור לידו; אחרת עוצרים. קודם נסעו לתוכו ב-9 קמ"ש ודחפו אותו (ליד הקניון: 22 מ' ב-40 שנ')
++  function playerAhead(a) {
++    a.tight = false;
++    const F = env.focus; if (!F || !F.ok || F.mode === 'view' || Math.abs(F.v) > 1.5) return;
++    const dx = F.x - a.x, dz = F.z - a.z; if (dx * dx + dz * dz > 400) return;
++    const sn = Math.sin(a.h), cs = Math.cos(a.h), al = dx * sn - dz * cs; if (al < 0) return;
++    const car = F.mode === 'drive' && F.vid, L2 = car ? ((F.spec && F.spec.len) || 4.6) / 2 : 0.35, W2 = car ? ((F.spec && F.spec.w) || 1.9) / 2 : 0.35;
++    const c = Math.abs(Math.cos(F.h - a.h)), q = Math.abs(Math.sin(F.h - a.h));
++    const over = q * L2 + c * W2 + a.wid / 2 + 0.02 - Math.abs(dx * cs + dz * sn); if (over <= 0) return;
++    const gap = al - (c * L2 + q * W2) - a.len / 2, way = Math.min(over, 1) * TIGHT_K + 0.25; if (gap > way) return;
++    if (!meet(dx - sn * way, dz + cs * way, a, F, L2, W2) && !meet(dx - sn * way * 0.5, dz + cs * way * 0.5, a, F, L2, W2)) return; // הפינות באמת נפגשות, לא רק התיבה
++    a.tight = true; considerLead(Math.min(gap, 0.3), 0, STAND, 'pseudo');
++  }
++
++  // שני מלבנים מסובבים (אני, והשחקן ב-dx,dz ממני) נוגעים?
++  function meet(dx, dz, a, F, L2, W2) {
++    const c = Math.abs(Math.cos(F.h - a.h)), q = Math.abs(Math.sin(F.h - a.h)), A2 = a.len / 2, B2 = a.wid / 2;
++    for (let k = 0; k < 2; k++) {
++      const h = k ? F.h : a.h, sn = Math.sin(h), cs = Math.cos(h), al = Math.abs(dx * sn - dz * cs), si = Math.abs(dx * cs + dz * sn);
++      const l0 = k ? L2 : A2, w0 = k ? W2 : B2, l1 = k ? A2 : L2, w1 = k ? B2 : W2;
++      if (al > l0 + c * l1 + q * w1 || si > w0 + q * l1 + c * w1) return false;
++    }
++    return true;
++  }
+   // עקיפה: הרווח לרוחב ביני (שמאלה, d<0) לבין המכשול מספיק
+   function ovClear(a, c) {
+     const cd = c.pseudo ? (c.lat || 0) : (c.d || 0);
+diff --git a/src/systems/traffic/index.js b/src/systems/traffic/index.js
+index ff0e33ab..57c96f0f 100644
+--- a/src/systems/traffic/index.js
++++ b/src/systems/traffic/index.js
+@@ -173,7 +173,7 @@ export default function create() {
+     a.owner = opts.owner || 'traffic'; a.behavior = opts.behavior || 'cruise'; a.goal = null; a.route = opts.route || null; a.routeK = 0; a.offRoute = false;
+     a.ignoreSig = a.behavior === 'flee' || a.behavior === 'race';
+     a.routePts = null; a.routeI = 0; a.rMarks = null; a.goalPlayer = false;
+-    a.ovWait = 0; a.ovCreep = false; a.revT = 0; a.pushT = 0; a.revSteer = 0;
++    a.ovWait = 0; a.ovCreep = false; a.tight = false; a.revT = 0; a.pushT = 0; a.revSteer = 0;
+     a.bus = opts.bus || null; a.yieldT = 0; a.shakenT = 0; a.hornT = 0; a.lostT = 0; a.overtake = null; a.pseudo = false;
+     a.holdT = 0; a.age = 0; a.counted20 = false; a.counted30 = false; a.dead = false; a.prevDist = 0;
+     a.udt = 0; a.tick = false; a.tierK = 1; a.ovRef = 'ov' + a.id; a.far = false;
+@@ -714,7 +714,7 @@ export default function create() {
+       return;
+     }
+     const tgt = -ov.sep;
+-    const st = 1.5 * dt;
++    const st = (ov.obj === 'player' ? 3 : 1.5) * dt;
+     a.lat = Math.abs(a.lat - tgt) <= st ? tgt : a.lat + Math.sign(tgt - a.lat) * st;
+   }
+ 
+@@ -722,20 +722,27 @@ export default function create() {
+   // אין רכב לידי בנתיב שמימין (לפני שנצמדים אליו)
+   // השחקן קרוב לפניי (לא באותו כיוון נסיעה), ואין אף אחד ב-9 המטרים שמאחוריי
+   function canGiveRoom(a) {
++    const long = a.tight || a.jamT > 10; // צמוד אליו, או כבר מחכה הרבה: נסוג גם כשהוא לא בדיוק מולי, וגם כשנשאר מאחוריי מקום קטן
+     const fx = Math.sin(a.h), fz = -Math.cos(a.h), px = focus.x - a.x, pz = focus.z - a.z, al = px * fx + pz * fz;
+-    if (al < 1 || al > a.len / 2 + 6.5 || Math.cos(a.h - focus.h) > 0.6) return false;
+-    if (a.lane.kind !== 'road' && !(a.lane.kind === 'conn' && a.s < a.len / 2 + 1)) return false; // לא באמצע צומת: רק מי שהזנב שלו עוד על הרחוב שלו
+-    const back = a.len / 2 + 9;
++    if (al < 1 || al > a.len / 2 + 8 || (!long && Math.cos(a.h - focus.h) > 0.6)) return false;
++    if (a.lane.kind !== 'road' && !(a.lane.kind === 'conn' && (a.s < a.len / 2 + 1 || (long && a.s > 3)))) return false; // לא באמצע צומת: רק מי שהזנב שלו עוד על הרחוב שלו
++    return roomBehind(a, long ? 5 : 9, long ? 2 : 0);
++  }
++  // m המטרים שמאחוריי פנויים. עומד שם רכב תנועה — מבקשים ממנו לסגת קודם (ask: כמה רכבים אחורה בתור), וכשיפנה מקום יגיע התור שלי
++  function roomBehind(a, m, ask) {
++    const fx = Math.sin(a.h), fz = -Math.cos(a.h), back = a.len / 2 + m;
+     const behind = (x, z, half) => { const dx = x - a.x, dz = z - a.z, l = -(dx * fx + dz * fz); return l > 0 && l < back + half && Math.abs(dx * fz - dz * fx) < 2.6; };
+     for (let i = 0; i < others.length; i++) { const g = V().get(others[i].id); if (g && behind(g.x, g.z, others[i].len / 2)) return false; } // רכב שאינו של התנועה
+     const C = ctx.api('city'), slots = C && C.parkedSlots ? C.parkedSlots() : null; // מכוניות חונות
+     if (slots) for (let i = 0; i < slots.length; i++) if (behind(slots[i].x, slots[i].z, 2.4)) return false;
++    for (let i = 0; i < pseudos.length; i++) if (pseudos[i].zeb && pseudos[i].lane === a.lane && pseudos[i].s < a.s && a.s - pseudos[i].s < back) return false; // מעבר חצייה תפוס
+     for (let i = 0; i < agents.length; i++) {
+       const o = agents[i]; if (o === a) continue;
+       const dx = o.x - a.x, dz = o.z - a.z, l = -(dx * fx + dz * fz);
+-      if (l > 0 && l < back + o.len / 2 && Math.abs(dx * fz - dz * fx) < 3) return false;
++      if (!(l > 0 && l < back + o.len / 2 && Math.abs(dx * fz - dz * fx) < 3)) continue;
++      if (ask > 0 && o.kind === 'car' && !o.bus && Math.abs(o.v) < 0.5 && !(o.revT > 0) && o.lane.kind === 'road' && Math.cos(o.h - a.h) > 0.7 && roomBehind(o, 5, ask - 1)) { o.revT = 2.4; o.revSteer = 0; }
++      return false;
+     }
+-    for (let i = 0; i < pseudos.length; i++) if (pseudos[i].zeb && pseudos[i].lane === a.lane && pseudos[i].s < a.s && a.s - pseudos[i].s < back) return false; // מעבר חצייה תפוס
+     return true;
+   }
+   function besideFree(a) {
+@@ -910,11 +917,12 @@ export default function create() {
+       // הרכב של השחקן עומד באלכסון בפינה, מולי, ואנחנו מחכים זה לזה: אחרי 5 שנ' נצמד ימינה ועובר לידו אם יש מקום (drive: sqzT).
+       // בלי זה הנהג צפר ועמד לנצח (רכב שחוסם אותו השחקן לא נעלם מול העיניים)
+       // וגם כשהוא עומד מיד אחרי צומת, ואנחנו לפניו: "אין מקום ביציאה" (space) — המתנה בלי סוף (pc2: 45 שנ' בסמטאות ליד המוסך)
+-      if ((a.reason === 'player' || (a.reason === 'space' && a.blockAgent && a.blockAgent.pseudo && a.blockAgent.ref === 'player')) && a.v < 1 && a.jamT > 5 && focus.mode === 'drive' && Math.abs(focus.v) < 1.5) a.sqzT = 4;
++      if ((a.reason === 'player' || (a.reason === 'space' && a.blockAgent && a.blockAgent.pseudo && a.blockAgent.ref === 'player')) && a.v < 1 && a.jamT > 5 && focus.mode === 'drive' && Math.abs(focus.v) < 1.5 && (a.lane.kind !== 'road' || a.lane.cls === 'lane' || !oppOf(a.lane) || Math.cos(a.h - focus.h) < 0.5 || a.jamT > 12)) a.sqzT = 4; // באותו כיוון ויש נתיב נגדי — קודם מנסים לעקוף (tryOvertake)
+       else if (a.sqzT > 0) a.sqzT -= dt;
+       // אין מקום לעבור (צומת צר, אף מול אף): אחרי 7 שנ' נסוג כ-3 מ' ומשאיר לשחקן מקום לסיים את הפנייה — עד פעמיים, ורק כשפנוי מאחור
+       if (a.v > 3) a.giveN = 0;
+-      else if (a.reason === 'player' && a.jamT > 7 && focus.mode === 'drive' && Math.abs(focus.v) < 1.5 && (a.giveN || 0) < 2 && !(a.revT > 0) && cadence(a, 60) && canGiveRoom(a)) { a.giveN = (a.giveN || 0) + 1; a.revT = a.kind === 'car' ? 2.4 : 3; a.revSteer = 0; }
++      // נעצר צמוד אליו באמצע עקיפה (drive: tight) — נסוג אחרי 2 שנ', ומשם יש דרך לסטות ולעבור
++      else if (a.reason === 'player' && a.jamT > (a.tight ? 2 : 7) && focus.mode === 'drive' && Math.abs(focus.v) < 1.5 && (a.giveN || 0) < (a.tight || a.jamT > 10 ? 5 : 2) && !(a.revT > 0) && cadence(a, 60) && canGiveRoom(a)) { a.giveN = (a.giveN || 0) + 1; a.revT = a.kind === 'car' ? 2.4 : 3; a.revSteer = 0; }
+       if ((a.yieldT > 0 || a.oncT > 0 || a.sqzT > 0) && !a.ghost && (a.lane.kind === 'road' ? a.lane.right < 0 || (a.sqzT > 0 && besideFree(a)) : a.sqzT > 0 && a.lane.kind === 'conn')) a.lat = Math.min(Math.max(a.lane.park ? 1.45 - (a.wid || 1.9) / 2 : 1.4, a.lat || 0), (a.lat || 0) + 0.8 * dt * 2); // ליד שורת חניה — רק עד המכוניות החונות
+       // (ברכב שמתעדכן כל k צעדים: הבדיקה בצעד העדכון הראשון שאחרי המועד)
+       if (cadence(a, 10)) tryOvertake(a);
+diff --git a/tests/police/patrol_stand.mjs b/tests/police/patrol_stand.mjs
+new file mode 100644
+index 00000000..6744362d
+--- /dev/null
++++ b/tests/police/patrol_stand.mjs
+@@ -0,0 +1,26 @@
++#!/usr/bin/env node
++// השחקן עומד בכביש ולא נוגע במקשים, וניידת סיור (לא מרדף) מגיעה מאחוריו ומולו: עוקפת או מחכה, ולא דוחפת. (r8-play: דחפה 4.5 מ' ליד הקניון.)
++// דפדפן, כדקה: node tests/police/patrol_stand.mjs [--no-build] · TC3D_DIST=<בנייה>
++import { start } from '../qa/world/lib.mjs';
++const g = await start({ query: 'nosave&tod=11', view: [160, 90] }); let bad = 0, met = 0;
++const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i !== '' ? ' — ' + i : ''}`); };
++for (const [x, z, h, back, name] of [[2260, 1136, 1.5125, -24, 'ליד הקניון, מאחור'], [2260, 1136, 4.654, 24, 'ליד הקניון, ממול'], [2260, 1139, 1.5125, -24, 'ליד הקניון, מאחור, נתיב ימני'], [1893, 1480, -0.05, -24, 'מרכז העסקים, מאחור']]) {
++  const r = await g.ev(([x, z, h, back]) => {
++    const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), Q = () => T.state().police.list || [], R = T.api('render');
++    R.setCameraOverride({ x, y: 3000, z, lx: x, ly: 6000, lz: z + 1, fov: 10 });
++    try { T.api('traffic').setDensity(0); T.api('police').setEnabled(true); } catch { /* */ }
++    if (!P.vehicle()) P.enter(V.spawn('sedan', { x, z, heading: h }, { driver: 'none' }), true);
++    const id = P.vehicle(); V.teleport(id, { x, z, heading: h }); T.stepOnly(30);
++    let u = null; for (let i = 0; i < 90 && !u; i++) { T.stepOnly(30); u = Q().find((q) => q.role === 'patrol') || null; }
++    if (!u) return { none: Q().length };
++    V.teleport(id, { x, z, heading: h }); T.stepOnly(10);
++    const dir = back > 0 ? h - Math.PI : h; V.teleport(u.vid, { x: x - Math.sin(dir) * 13, z: z + Math.cos(dir) * 13, heading: dir });
++    const a = P.position(), x0 = a.x, z0 = a.z; let m = 0, near = 99, passed = false;
++    for (let i = 0; i < 130; i++) { T.stepOnly(12); const p = P.position(), v = V.get(u.vid); m = Math.max(m, Math.hypot(p.x - x0, p.z - z0)); if (!v) break; near = Math.min(near, Math.hypot(v.x - p.x, v.z - p.z)); if ((v.x - p.x) * Math.sin(dir) - (v.z - p.z) * Math.cos(dir) > 6) passed = true; }
++    return { m: +m.toFixed(2), near: +near.toFixed(1), passed };
++  }, [x, z, h, back]);
++  if (r.near < 8) met++;
++  ok(`${name}: הניידת לא דחפה`, r.m < 0.3, JSON.stringify(r));
++}
++ok(`הניידת באמת הגיעה עד השחקן (${met} מתוך 4)`, met >= 2);
++await g.close?.(); console.log(bad ? `נכשלו ${bad}` : 'הכול עבר'); process.exit(bad ? 1 : 0);
+diff --git a/tests/traffic/no_push.mjs b/tests/traffic/no_push.mjs
+new file mode 100644
+index 00000000..2dd89d4f
+--- /dev/null
++++ b/tests/traffic/no_push.mjs
+@@ -0,0 +1,26 @@
++// השחקן עומד בכביש ולא נוגע במקשים: רכבי תנועה עוצרים לפניו או עוקפים, ולא נוסעים לתוכו ודוחפים אותו.
++// (r8-play; המתאם: ליד הקניון נדחף 22 מ' ב-40 שנ'.) Node, כדקה, בלי דפדפן: אין כאן התנגשות, ולכן "דחיפה" = חדירה של הפגוש לתוך הרכב העומד.
++// node tests/traffic/no_push.mjs [--list]
++const { createSim } = await import('../qa/world/traffic_node.mjs');
++const LIST = process.argv.includes('--list'), DEEP = 0.12; // מ' — שפשוף קל בצד לא נספר
++// הנקודות הקיצוניות של שני מלבנים: כמה הם חודרים זה לזה (0 — לא נוגעים)
++const box = (c, l, w) => { const s = Math.sin(c.heading), k = Math.cos(c.heading); return { x: c.x, z: c.z, f: [s, -k], r: [k, s], hl: l / 2, hw: w / 2 }; };
++function depth(a, b) { let m = 1e9; for (const [q, p] of [[a, b], [b, a]]) for (const e of ['f', 'r']) { const n = q[e], d = Math.abs((p.x - q.x) * n[0] + (p.z - q.z) * n[1]), R = Math.abs(p.f[0] * n[0] + p.f[1] * n[1]) * p.hl + Math.abs(p.r[0] * n[0] + p.r[1] * n[1]) * p.hw, h = e === 'f' ? q.hl : q.hw; m = Math.min(m, h + R - d); } return m; }
++// רחוב, כיוון הכביש, וכמה ימינה מציר הכביש; לכל אחד ארבע זוויות
++const ROADS = [[2260, 1133.3, 1.5125, 'ליד הקניון'], [1895.7, 1470, -0.05, 'מרכז העסקים'], [1440, 2168, 0.62, 'ליד המוסך']];
++const OFF = [0, 1.5, 3], TURN = [0, 0.5, 1.57, 3.14];
++let pushed = 0, met = 0, n = 0, worst = 0; const t0 = Date.now();
++for (const [rx, rz, rh, name] of ROADS) for (const off of OFF) for (const turn of TURN) {
++  const s = await createSim({ seed: 3 + n % 3 }), x = rx + Math.cos(rh) * off, z = rz + Math.sin(rh) * off, h = rh + turn;
++  const vid = s.V.spawn('pickup', { x, z, heading: h }, { driver: 'player' }), me = { x, z, heading: h }, sp = s.V.spec('pickup'), B = box(me, sp.len, sp.w), was = new Map(); let deep = 0, who = '', near = false;
++  s.pl.mode = 'drive'; s.pl.vid = vid; s.pl.x = x; s.pl.z = z; s.pl.heading = h; s.pl.speed = 0;
++  for (let i = 0; i < 60 * 75; i++) {
++    s.step(1); const v = s.cars.get(vid); v.speed = 0; v.x = x; v.z = z; v.heading = h; if (i < 120) continue;
++    for (const c of s.cars.values()) { if (c.id === vid || Math.hypot(c.x - x, c.z - z) > 11) continue; near = true; const q = s.V.spec(c.type), d = depth(box(c, q.len, q.w), B), p = was.get(c.id); was.set(c.id, d); if (d > DEEP && p != null && d > p + 1e-4 && d > deep) { deep = d; who = `${c.type} ${(c.speed * 3.6).toFixed(0)} קמ"ש`; } }
++  }
++  n++; if (near) met++; if (deep) pushed++; worst = Math.max(worst, deep);
++  if (LIST && deep) console.log(`  ${name} · ${off} מ' ימינה · זווית ${Math.round(turn * 57.3)}° — חדירה ${deep.toFixed(2)} מ' (${who})`);
++}
++const ok = pushed === 0 && met > n * 0.6;
++console.log(`${ok ? '✓' : '✗'} רכבי תנועה לא דוחפים רכב עומד: דחפו ב-${pushed} מתוך ${n} מצבים (הגיעו רכבים ב-${met}), החדירה הגדולה ${worst.toFixed(2)} מ' [${Math.round((Date.now() - t0) / 1000)} שנ']`);
++process.exit(ok ? 0 : 1);
+-- 
+2.43.0
+

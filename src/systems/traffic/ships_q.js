@@ -424,7 +424,7 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
   const foredeck = (z, s) => sb.near(() => { const y = H.deckY(z); sb.cyl(0, y + s * 0.5, z, s * 0.45, s * 3.4, 'x', '#5d696f', 8); for (const sd of [1, -1]) { sb.box(sd * s * 1.2, y, z, s * 0.35, s * 1.1, s * 1.1, '#3f6b5c'); sb.cyl(sd * s * 2.6, y + s * 0.35, z - s * 2, s * 0.2, s * 0.7, 'y', '#e8c23a', 6); } });
 
   // ערמות מכולות. spec — [z, קומות, כמה מקומות חיים לרוחב (0 — אין)]; bridges — גשרי קשירה בין המפרצים
-  const slots = [];
+  const stows = [];
   const stacks = (spec, seed, bridges) => {
     // מכולות: מפרצים של 12.2 מ' מהחרטום עד המגורים. רק הפאות שנראות נבנות (השכנה נמוכה יותר), כל מכולה עם צלעות ומסגרת
     const pal = ['#c93a30', '#3b86cf', '#2f9a7d', '#e47a28', '#efb722', '#8a3040', '#c3c9cd', '#35aabb', '#6a737a', '#efe6d2', '#4f6fb8', '#7d9a3f'];
@@ -436,7 +436,7 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
       const y0 = Math.max(fb, H.deckY(z - 6) - 0.4) + 1.0, hs = [];
       for (let c = 0; c < nc; c++) hs.push(live ? base : clamp(base - (rr() < 0.32 ? 1 : 0) + (rr() < 0.16 ? 1 : 0), 2, 5));
       // מפרץ חי: בקומה העליונה, באמצע הרוחב, אין מכולות אפויות — הפנקס של הנמל מצייר שם מכולות אמיתיות (docs/v2/r5-port.md)
-      if (live) { const c0 = Math.min(nc - live, Math.ceil((nc - live) / 2)); for (let c = c0; c < c0 + live; c++) { hs[c] = base - 1; slots.push({ x: (c - (nc - 1) / 2) * (cw + gap), y: y0 + (base - 1) * ch, z }); } }
+      if (live) { const c0 = Math.min(nc - live, Math.ceil((nc - live) / 2)); for (let c = c0; c < c0 + live; c++) { hs[c] = base - 1; stows.push({ x: (c - (nc - 1) / 2) * (cw + gap), y: y0 + (base - 1) * ch, z }); } }
       bays.push({ z, nc, hs, y0 });
     }
     const X = (nc, c) => (c - (nc - 1) / 2) * (cw + gap);
@@ -837,7 +837,7 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
   }
   const fB = sb.count(), fN = flash(-1);
   const G = sb.build();
-  return { ...G, L, B, fb, slots: slots.length ? slots : null, flash: FL ? [fA, fB, fN] : null };
+  return { ...G, L, B, fb, stows: stows.length ? stows : null, flash: FL ? [fA, fB, fN] : null };
 }
 
 // ---------- הסירות הקטנות (המרינה): גוף V עם פס צבע, תא פתוח עם רצפה ומושבים, שמשה, מנוע, מעקה ----------
@@ -1029,7 +1029,7 @@ export function buildMarinaQ(piers, buoys, rng, atlas, afloat = () => true, lane
   };
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
   const moored = []; // [cx, cz, nx, nz, חצי אורך, חצי רוחב] — מי שמטיל חכה מהרציף לא מטיל לתוך סירה
-  const slots = []; // r6-moored: כל סירה — סוג, צבעים, מקום וכיוון, ושלושת החלקים שלה ברשתות (transit.js רושם ב-shared/moorings.js)
+  const stows = []; // r6-moored: כל סירה — סוג, צבעים, מקום וכיוון, ושלושת החלקים שלה ברשתות (transit.js רושם ב-shared/moorings.js)
   let boats = 0, s2 = 5519;
   const rng2 = () => { s2 = (s2 * 16807) % 2147483647; return s2 / 2147483647; }; // נפרד: סדר הסירות לא משתנה
   for (const p of piers) {
@@ -1056,7 +1056,7 @@ export function buildMarinaQ(piers, buoys, rng, atlas, afloat = () => true, lane
         farI.push({ g: farGeo(t, liv), m: m.clone(), bob, pier: piers.indexOf(p) });
         glassI.push({ g: geo.glass, m: m.clone(), bob, col: rng2() < 0.45 ? null : GLASS_DARK }); // רק בחלק מהסירות מישהו על הסיפון
         boats++; moored.push([cx, cz, nx, nz, L / 2, B / 2, true]); // האחרון — הסירה כאן (false: שטים בה)
-        slots.push({ t, liv: T.lv[liv], x: cx, z: cz, h: Math.atan2(-nx, nz), L, B, bodyI: bodyI[bodyI.length - 1], glassI: glassI[glassI.length - 1], farI: farI[farI.length - 1] });
+        stows.push({ t, liv: T.lv[liv], x: cx, z: cz, h: Math.atan2(-nx, nz), L, B, bodyI: bodyI[bodyI.length - 1], glassI: glassI[glassI.length - 1], farI: farI[farI.length - 1] });
         s += B + 2.2;
       }
     }
@@ -1081,7 +1081,7 @@ export function buildMarinaQ(piers, buoys, rng, atlas, afloat = () => true, lane
   const nB = buoys.length, front = (L) => [...L.slice(L.length - nB), ...L.slice(0, L.length - nB)], cnt = (it) => it.g.attributes.position.count;
   const ranges = (L) => { const out = [0]; let s = 0; L.forEach((it, i) => { while (i >= nB && out.length < it.pier + 2) out.push(s); s += cnt(it); }); while (out.length < piers.length + 2) out.push(s); return out; }; // [0, תחילת מזח 0, מזח 1, …, הסוף]
   const bodyO = front(bodyI), farO = front(farI);
-  return { ranges: { body: ranges(bodyO), far: ranges(farO) }, body: mergeBob(bodyO), glass: mergeBob(glassI), far: mergeBob(farO), boats, buoys: buoys.length, cx, cz, moored, slots };
+  return { ranges: { body: ranges(bodyO), far: ranges(farO) }, body: mergeBob(bodyO), glass: mergeBob(glassI), far: mergeBob(farO), boats, buoys: buoys.length, cx, cz, moored, stows };
 }
 // החומר המנדנד: stdMat עם bob בשיידר הקודקודים. glow — לחלונות ולאורות: הפליטה בצבע הקודקוד, ואורות המצופים מהבהבים
 export function marinaMat(uTime, glow) {

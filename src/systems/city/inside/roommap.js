@@ -2,6 +2,7 @@
 // 2×2 אריחים: ימין/שמאל — [אור המנורות RGB + צל מגע A] | [מנורות להשתקפות R, אור יום G, כתמי שמש B]; למעלה/למטה — שני מפלסים.
 // כאן רק אוספים את המנורות, אזורי היום והרהיטים; החישוב עצמו — roommap_calc.js (ב-Worker, או בצעדים בחוט הראשי).
 import * as THREE from 'three';
+import { plugTexture } from '../../../shared/plug_texture.js';
 
 export function createRoomMap({ x0, x1, z0, z1, px = 0.145, levels = 1, y2 = 100 }) {
   const W = Math.max(8, Math.round((x1 - x0) / px)), H = Math.max(8, Math.round((z1 - z0) / px));
@@ -24,7 +25,7 @@ export function createRoomMap({ x0, x1, z0, z1, px = 0.145, levels = 1, y2 = 100
       return tex;
     },
     apply(U, tex) {
-      U.uMap.value = tex; U.uMapT.value.set(x0, z0, 1 / (x1 - x0), 1 / (z1 - z0)); U.uMapS.value.set(0.5 / W, 0.5 / H, levels, y2);
+      plugTexture(U.uMap, tex); U.uMapT.value.set(x0, z0, 1 / (x1 - x0), 1 / (z1 - z0)); U.uMapS.value.set(0.5 / W, 0.5 / H, levels, y2);
     },
   };
 }

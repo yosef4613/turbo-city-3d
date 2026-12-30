@@ -20,7 +20,7 @@ if (tcSea.z > 0.02 && camLeaf < 70.0 && fKind != 22.0 && fKind != 27.0) {
     rough = mix(rough, 0.85, acc); puddle *= 1.0 - acc;
   }
 }
-if (fKind == 23.0) base *= tcVegG;
+if (fKind == 23.0) base *= tcVegG * (0.62 + 0.5 * g1.a + 0.26 * g0.a);
 if (tcSnow.z > 0.004) {
   float sk = tcSnowK(vWPos);
   if (sk > 0.01) {

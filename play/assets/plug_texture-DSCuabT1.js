@@ -1,0 +1,1 @@
+function e(e,t,n=null){if(e.value=t,!t)return;let r=t.userData.tcPlugs||(t.userData.tcPlugs=new Set);r.has(e)||(r.add(e),t.addEventListener(`dispose`,()=>{e.value===t&&(e.value=n)}))}export{e as t};
