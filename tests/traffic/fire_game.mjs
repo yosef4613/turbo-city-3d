@@ -41,7 +41,7 @@ try {
     const cars = await G.ev(() => window.__TC3D.api('vehicles').list().filter((v) => v.type === 'firetruck').length); ok('כבאית אחת בלבד אחרי הטעינה', cars === 1, cars);
     ok('והיא נגמרת כרגיל', (await until(['cold'], 150)) === 'cold');
     await G.ev(() => { F().clear(); F().setNext(0); const M = window.__TC3D.api('missions'); M.start('m01', { force: true }); window.__TC3D.stepOnly(900); }); ok('בזמן משימה לא פורצת שריפה', !(await S()));
-    await G.ev(() => { const M = window.__TC3D.api('missions'); (M.abort || M.cancel)(true); window.__TC3D.stepOnly(120); F().setNext(0); }); const began = await G.ev(async () => { for (let i = 0; i < 200 && !S(); i++) window.__TC3D.stepOnly(20); return { on: !!S(), next: F().nextIn(), a: !!window.__TC3D.api('missions').active() }; });
+    await G.ev(() => { const M = window.__TC3D.api('missions'); F().setNext(600); (M.abort || M.cancel)(true); window.__TC3D.stepOnly(120); F().setNext(0); }); /* 600 — שלא תפרוץ כבר בשתי השניות האלה, לפני שמודדים */ const began = await G.ev(async () => { for (let i = 0; i < 200 && !S(); i++) window.__TC3D.stepOnly(20); return { on: !!S(), next: F().nextIn(), a: !!window.__TC3D.api('missions').active() }; });
     ok('בלי משימה היא פורצת לבד, והבאה רק אחרי 20 דקות', began.on && began.next >= 1190, JSON.stringify(began));
   }
   ok('אין שגיאות', !G.errors.length, G.errors.slice(0, 3).join(' | '));
