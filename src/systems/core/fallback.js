@@ -40,7 +40,7 @@ export default function createCoreFallback() {
     load: (slot = 'auto') => { const ok = ctx.engine.save.load(slot); if (ok) sinceSave = 0; return ok; },
     hasSave: (slot = 'auto') => ctx.engine.save.has(slot),
     time: () => ({ tod: ctx.clock.tod, day: ctx.clock.day, phase: ctx.clock.phase, label: ctx.clock.label() }),
-    setTime: (h, day) => ctx.clock.set(h, Number.isFinite(day) ? day : ctx.clock.day), // day — אופציונלי (למשל "למחרת")
+    setTime: (h, day, exact) => ctx.clock.set(h, Number.isFinite(day) ? day : ctx.clock.day, exact === true), // day — אופציונלי (למשל "למחרת")
     setTimeScale: (s) => { ctx.clock.scale = s; },
     setSimRate, // (k: 0.2–1, sec: עד 6) → הקצב בפועל. השהיה, טעינה, כישלון והפסקת משימה — מיד 1
     simRate: () => (ctx && ctx.engine.loop && ctx.engine.loop.rate) || 1,

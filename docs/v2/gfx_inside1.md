@@ -40,8 +40,9 @@
 ## החדרים
 | חדר | מותגים בעיר |
 |---|---|
-| המאפייה, מכולת, דגים, מרתף המשקאות | bakery · corner, market, shibolet, farmmarket, stationk · fishmarket · cellar |
-| בית קפה, מסעדה, גלידרייה | cafe, coastcafe, driverscafe, lakec · bistro, table · icecream |
+| המאפייה, מכולת, דגים, מרתף המשקאות | bakery · corner · fishmarket · cellar |
+| בית קפה, מסעדה, גלידרייה | cafe · table · icecream |
+| **סבב 5, חדר משלו לכל אחד** (docs/v2/r5-shops.md) | market · farmmarket · shibolet · stationk ו-lakek · coastcafe · lakec · driverscafe · bistro · boatrental ו-marina · hostel · seahotel · hats · bags · homeware |
 | ספרים, טלפונים, אופטיקה, נעליים, בגדי גברים | books · antenna · eyes · sole · dept |
 | פרחים, דיג וציוד ים, כלי עבודה, בית מרקחת | flowers · fishing, coastfishing, boatrental, marina · tools · vine |
 | צעצועים, יודאיקה | toys · judaica |
@@ -134,6 +135,7 @@
 
 ### הסחורה (goods.js)
 אטלס אחד שמצויר בקוד. "שורה" = 512×96 פיקסלים = 2 מ' × 0.375 מ'. אפשר להוסיף שורה גם מתוך קובץ של חדר: `import { row, cell } from '../goods.js'`.
+מוצר בודד: במקום שם של שורה כותבים `'@school|cleankit'` (הרשימה — `SINGLE` ב-`goods.js`). מה שנמכר בתפריט חייב להיראות בחדר: `docs/v2/r5-shops_stock.md`, והצורות הקטנות ב-`rooms/shapes_stock.js`.
 
 ### האור (material.js, roommap.js)
 אין אורות חיים. כל מנורה (`pendant`, `lampPanel`, `track`, `light`) מציירת כתם חם במפת החדר, וכל `solid` — צל מגע. הרצפה המבריקה משקפת את המנורות האמיתיות.

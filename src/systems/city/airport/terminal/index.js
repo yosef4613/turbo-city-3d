@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { makePlan, schedule, liveFlights, hhmm, SHOPS, FOOD, CAFE, HOTEL, LOUNGE, AIRLINES, ZSEC, statusOf, STATUS, SLEEP, sleepPrice, EAT_SIT, TAXI_BASE } from './plan.js';
 import { createWalker, LOWER_Y } from './walker.js';
 import { showOverlay } from '../../../../core/interior_overlay.js';
-import { createInteriorLoader, settled } from '../../../../core/interior_loader.js';
+import { createInteriorLoader, settled, enterSay } from '../../../../core/interior_loader.js';
 import { seeThrough } from '../../../../shared/see_through.js';
 import { walkDoor, arrive } from '../../../../core/walkdoor.js';
 import { createSlideDoors } from '../../../../shared/slide_doors.js';
@@ -121,8 +121,8 @@ export function withTerminal(lm, { L, ctx, world, env }) {
       T = V;
     } catch (e) {
       ctx.warn('הטרמינל: הבנייה נכשלה — ' + (e && e.message));
-      T = null; LOAD.release(); LOAD.drop(); ov.close(0); state = 'out';
-      call('player', 'setControlEnabled', true);
+      T = null; LOAD.fail(e); ov.close(0); state = 'out';
+      call('player', 'setControlEnabled', true); toast(enterSay(e));
       return false;
     }
     buildMs = Math.round(performance.now() - t0);
@@ -148,7 +148,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     try { frameIn(0); } catch (e) { ctx.warn('הטרמינל: הפריים הראשון — ' + (e && e.message)); } // תקלה כאן לא משאירה את מסך המעבר
     ov.uncover(); await settled(ctx); // הפריימים הראשונים — עוד מאחורי המסך
     const wait = Math.max(0, MIN_SHOW - (performance.now() - t0));
-    ov.close(wait);
+    ov.close(wait); if (!T) return true; // יצאו כבר בזמן הפריימים הראשונים
     ctx.emit('terminal:entered', { ms: buildMs, tris: T.tris });
     setTimeout(() => toast('ברוכים הבאים לטרמינל · חצים/WASD — הליכה, Shift — ריצה, F — פעולה ליד דלפק או חנות', 'plane', 5200), wait + 300);
     return true;
@@ -389,6 +389,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
       title: 'מודיעין · איך אפשר לעזור?', opts: [
         { label: 'מה הטיסה הבאה?', run: () => toast('הטיסה הבאה: ' + flightLine(nextOf(() => true)), 'plane', 5200) },
         { label: 'מה יש בטרמינל?', run: () => toast("צ'ק-אין לפני הבידוק · אחריו: דיוטי פרי, חנויות, מתחם המזון (מזרח), חדר תפילה ושירותים (מערב), טרקלין, ושערים 1–8 מול החלונות", 'map', 7000) },
+        { label: 'חברת התעופה "טורבו אוויר" — לקנות או לנהל', run: () => call('ui', 'openPhone', 'bizinfo', { id: 'co_air', title: 'טורבו אוויר' }) },
         { label: 'איפה חדר התפילה?', run: () => toast('אחרי הבידוק, פונים מערבה (שמאלה) — ליד שירותים ופינת הילדים', 'map', 4500) },
       ],
     }));
@@ -499,7 +500,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     const m = a.menu();
     if (!m) return;
     menu = { id: 'terminal:' + a.id, action: a.id, opts: m.opts };
-    call('ui', 'choice', menu.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }]));
+    call('ui', 'choice', menu.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label, item: o.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'auto' });
     ctx.emit('terminal:menu', { id: a.id, title: m.title, options: m.opts.map((o) => o.label) });
   }
   function closeMenu() { if (menu) { call('ui', 'closeChoice', menu.id); menu = null; } }
@@ -674,6 +675,9 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     }),
     board: (kind = 'dep', n = 8) => (T ? T.board.rows(nowMin(), kind, n) : []),
     bought: () => bought.slice(),
+    shopName: (id) => [...SHOPS, ...FOOD, CAFE, HOTEL].find((s) => s && s.id === id)?.name || (id === 'lounge' ? 'טרקלין עסקים' : null),
+    save: () => ({ bag: bought.slice(-200) }),
+    load(s) { bought.length = 0; for (const it of (s && Array.isArray(s.bag) ? s.bag : [])) if (it && it.item) bought.push({ shop: String(it.shop || ''), item: String(it.item), price: Number(it.price) || 0 }); },
     // ---- צד הנחיתה ----
     arrivals: () => A,
     level: () => (T ? T.walker.st.lv : null),

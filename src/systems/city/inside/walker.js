@@ -1,6 +1,6 @@
 // פנים — ההולך (מבט ומהירות כמו בבית ובטרמינל): קירות (קטעים עם עובי), רהיטים (מלבנים), מפלסים ומדרגות נעות לאורך z.
 // בשונה מההולך של הטרמינל (מדרגות לאורך x, מפלס שני מתחת לרצפה) — כאן המפלס השני מעל, ומותר ללכת בו רק על ה-areas שלו.
-import { EYE } from '../../home/walker.js';
+import { EYE } from '../../home/geom.js';
 
 const R = 0.28, CS = 8;
 /** גובה הרצפה על מדרגות נעות: r {x0,x1,z0,z1,yA (ב-z0),yB (ב-z1),land,dir:±1 (כיוון הנסיעה ב-z)} */
@@ -51,6 +51,8 @@ export function createWalker({ segs, boxes }, { levels, ramps = [] }) {
   function tryMove(nx, nz) { const g = canGo(nx, nz); if (!g) return false; st.x = nx; st.z = nz; st.y = g.y; st.ramp = g.r; st.lv = lvOfY(g.y); return true; }
   return {
     st, ramps, rampAt, camBlocked,
+    /** מכשול שנוסף אחרי הבנייה (owner.js); hw שלילי = כבוי */
+    addBox(b) { const h = Math.max(0.5, b.hw), q = Math.max(0.5, b.hd); boxes.push(b); add(b.x - h, b.z - q, b.x + h, b.z + q, { box: b }, b.lv || 0); },
     place(x, z, yaw, lv = null) { st.x = x; st.z = z; st.yaw = yaw; st.pitch = -0.04; st.eyeY = EYE; st.seated = false; const l = lv != null ? lv : 0; st.ramp = null; const r = lv == null ? rampAt(x, z) : null; if (r) { st.ramp = r; st.y = rampY(r, z); } else st.y = levels[l].y; st.lv = lvOfY(st.y); },
     step(fwd, side, run, turn, dt) {
       st.yaw += turn;

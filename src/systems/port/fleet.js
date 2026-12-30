@@ -34,7 +34,7 @@ export function hullGap(ax, az, ah, aL, aB, bx, bz, bh, bL, bB) {
 
 /** E: { cfg, world, now(), isWater(x,z), mesh(kind, name, liv) → { obj, L, B } }. מחזיר את הצי; build() — מחולל */
 export function createFleet(E) {
-  const { cfg, world, isWater } = E;
+  const { cfg, world, isWater } = E, yieldK = E.yieldK || (() => 1); // yieldK — האטה, צפירה ועצירה לפני הסירה של השחקן (transit.js)
   const sp = cfg.ships;
   const ships = [];
   const _a = { x: 0, y: 0, z: 0, h: 0, pitch: 0, i: 0, t: 0 }, _b = { ...(_a) }, P1 = { x: 0, z: 0, h: 0 }, P2 = { x: 0, z: 0, h: 0 };
@@ -96,7 +96,7 @@ export function createFleet(E) {
       c.ph = 1; c.t = 20; yield; // בתחילת המשחק היא כבר ברציף, ונוסעים עולים
     }
     if (get('fishing')) {
-      [['trawl', 'הדולפין', 1, 0], ['trawl', 'הכריש', 0.95, 1], ['fish', 'שושנת הים', 1.1, 0]].forEach(([kind, name, k, liv], i) => {
+      [['trawl', 'שחף הים', 1, 0], ['trawl', 'הכריש', 0.95, 1], ['fish', 'שושנת הים', 1.1, 0]].forEach(([kind, name, k, liv], i) => {
         const out = path(R.fishPath(i, true)), back = path(R.fishPath(i, false)), v = sp.fishing * k;
         const s = mk(kind, name, [{ kind: 'move', path: out, v, turn: 1 }, { kind: 'away', t: 90 }, { kind: 'move', path: back, v, slow: 1 }, { kind: 'dock', t: 80 }], liv, { prio: 3 });
         if (i === 1) { s.ph = 2; s.s = back.L * 0.3; } else if (i === 2) s.s = out.L * 0.45; else { s.ph = 3; s.t = 30; }
@@ -340,6 +340,7 @@ export function createFleet(E) {
     v = Math.min(v, sh.cap);
     sh.v += Math.max(-1.1 * dt, Math.min(acc * dt, v - sh.v));
     if (sh.v < 0.02) sh.v = v > 0.02 ? 0.02 : 0;
+    const k = yieldK(sh, sh.v, dt); if (k < 1) sh.v = Math.min(sh.v, v * k);
     sh.vs = sh.v; sh.s += sh.v * dt;
   }
   // לפני הפתח: אם הגשר (עוד או כבר) לא פתוח — מאטים ועוצרים בקו ההמתנה
@@ -380,7 +381,7 @@ export function createFleet(E) {
     const far = Math.hypot(_t.x - sh.x, _t.z - sh.z);
     if (!keepOff(sh)) detour(sh);
     const dx = _t.x - sh.x, dz = _t.z - sh.z, dist = Math.hypot(dx, dz);
-    const v = Math.min(sh.kind === 'pilot' ? 11 : 9, (l && far < 40 ? l.vs : 0) + Math.max(dist, far * 0.3) * 0.6);
+    const v0 = Math.min(sh.kind === 'pilot' ? 11 : 9, (l && far < 40 ? l.vs : 0) + Math.max(dist, far * 0.3) * 0.6), v = v0 > 0.05 ? v0 * yieldK(sh, v0, dt) : v0;
     const want = far > 6 ? Math.atan2(dx, -dz) : th;
     { const h0 = sh.h; sh.h += Math.max(-0.5 * dt, Math.min(0.5 * dt, wrap(want - sh.h))); if (touches(sh, sh.x, sh.z, sh.h, h0, 1)) sh.h = h0; }
     const st = Math.min(dist, v * dt);

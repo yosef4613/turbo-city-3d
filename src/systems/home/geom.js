@@ -9,6 +9,8 @@ export const K = {
   glass: 9, roof: 10, soil: 11, lamp: 12, lacquer: 13, marble: 14, leaf: 15, asphalt: 16,
 };
 
+export const EYE = 1.62; // גובה העיניים של ההולך בפנים
+
 const tmpV = new THREE.Vector3();
 const tmpN = new THREE.Vector3();
 const nMat = new THREE.Matrix3();
@@ -231,7 +233,7 @@ export function createBuilder() {
     return g;
   }
 
-  // גישה ישירה למערך האור האפוי (interior.js מחשב אותו אחרי הבנייה)
+  // גישה ישירה למערך האור האפוי
   return {
     quad, box, segBox, cyl, flat, prism, rod, push, pop, at, build,
     get tris() { return tris; },

@@ -4,7 +4,7 @@ import { showOverlay } from '../../../core/interior_overlay.js';
 import { drawEntrance, createLeaves } from './entrance.js';
 import { walkDoor } from '../../../core/walkdoor.js';
 import { seeThrough } from '../../../shared/see_through.js';
-import { driving } from '../../../core/interior_loader.js';
+import { driving, arrive, enterSay } from '../../../core/interior_loader.js';
 import { createViews } from './kit_view.js';
 
 const BIZ = Object.values(import.meta.glob('./biz_props.js', { eager: true }))[0] || null; // הדירות והמשרדים למכירה — רק כשמערכת הנכסים קיימת
@@ -78,7 +78,8 @@ export function withRooms(lm, { world, env, ctx }) {
     if (!o.keep) call('player', 'teleport', door.ox ?? door.x, door.oz ?? door.z, door.heading || 0); call('player', 'setControlEnabled', false);
     const ov = transition(pl, o.sub || pl.sub || 'נכנסים…');
     try {
-      await new Promise((r) => setTimeout(r, 150)); const sy = Number.isFinite(door.y) ? door.y : env.H(door.ox ?? door.x, door.oz ?? door.z); await SEE.street({ x: door.lx, y: sy, z: door.lz, nx: door.nx, nz: door.nz }); const shot = pl.views ? await VIEWS.shoot(pl).catch((e) => { ctx.warn('חדרים — הנוף: ' + (e && e.message)); return null; }) : null; call('render', 'setInterior', 8); // מאחורי ההחשכה מפסיקים לצייר את העיר: כל הזמן הולך לבנייה (kit_run.js: ROOMS_LAYER)
+      await new Promise((r) => setTimeout(r, 150)); const sy = Number.isFinite(door.y) ? door.y : env.H(door.ox ?? door.x, door.oz ?? door.z); await SEE.street({ x: door.lx, y: sy, z: door.lz, nx: door.nx, nz: door.nz, photoAt: door.photoAt }); const shot = pl.views ? await VIEWS.shoot(pl).catch((e) => { ctx.warn('חדרים — הנוף: ' + (e && e.message)); return null; }) : null; call('render', 'setInterior', 8); // מאחורי ההחשכה מפסיקים לצייר את העיר: כל הזמן הולך לבנייה (kit_run.js: ROOMS_LAYER)
+      await arrive(Promise.all([loadKit(), MODS[pl.file]()])); // קובץ שנתקע ברשת לא נועל את יוסף מאחורי ההחשכה
       const m = prepare(pl); m.fast = true; const [run, W] = await Promise.all([loadKit(), m.p]); VIEWS.apply(W, shot);
       T = await run.openBuilding({ ctx, world, W, pl, origin: { x: pl.x, y: pl.y, z: pl.z }, to, mem: mem[pl.id], progress: (v) => ov.progress(v), onExit: left });
       T.R.doorId = door.id; state = 'in'; mem[pl.id].visits = (mem[pl.id].visits || 0) + 1; enterMs = Math.round(performance.now() - t0);
@@ -90,7 +91,7 @@ export function withRooms(lm, { world, env, ctx }) {
       return true;
     } catch (e) {
       lastErr = (e && e.stack) || String(e); ctx.warn('חדרים: הכניסה נכשלה — ' + (e && e.message)); ov.close(0); T = null; state = 'out'; cur = null;
-      call('render', 'setInterior', 0); call('player', 'setControlEnabled', true); toast('אי אפשר להיכנס כרגע', 'info'); return false;
+      call('render', 'setInterior', 0); call('player', 'setControlEnabled', true); toast(enterSay(e), 'info'); return false;
     }
   }
   function left(doorId) {
@@ -107,7 +108,7 @@ export function withRooms(lm, { world, env, ctx }) {
     const th = d.sill ?? 0.8; d.lx = d.wx + d.nx * th; d.lz = d.wz + d.nz * th; d.ox = d.lx + d.nx * 1.3; d.oz = d.lz + d.nz * 1.3;
     { const v = seeOf(d); if (v) SEE.door('rooms:' + pl.id + ':' + d.id, { x: d.wx + d.nx * v.o, y: v.y ?? d.y ?? env.H(d.wx + d.nx * 1.2, d.wz + d.nz * 1.2), z: d.wz + d.nz * v.o, nx: d.nx, nz: d.nz, w: v.w, h: v.h }); }
     if (d.hidden) continue;
-    d.wd = walkDoor(ctx, { id: 'rooms:' + pl.id + ':' + d.id, name: pl.name, at: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, side: 'enter', open: () => (state !== 'out' ? 'רגע' : (call('police', 'wanted') || 0) > 0 && !pl.wantedOk ? 'סגור — המשטרה מחפשת אותך' : pl.open ? pl.open(ctx) : true), preload: () => preload(pl), go: () => enter(pl.id, { door: d.id }) });
+    d.wd = walkDoor(ctx, { id: 'rooms:' + pl.id + ':' + d.id, name: pl.name, at: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, depth: th + (d.recess || 0) + 0.5, side: 'enter', open: () => (state !== 'out' ? 'רגע' : (call('police', 'wanted') || 0) > 0 && !pl.wantedOk ? 'סגור — המשטרה מחפשת אותך' : pl.open ? pl.open(ctx) : true), preload: () => preload(pl), go: () => enter(pl.id, { door: d.id }) });
   }
   let leaves = null; try { leaves = createLeaves(places, env, (o) => { const R = A('render'); if (R && R.add) R.add(o); }); } catch (e) { ctx.warn('חדרים — כנפי הדלתות: ' + (e && e.message)); }
   const held = []; // דלתות שמוחזקות פתוחות (אלונקה, משלוח)
@@ -133,11 +134,17 @@ export function withRooms(lm, { world, env, ctx }) {
   // הפצוע שהגיע באמבולנס — נזכר, ושוכב במיון כשנכנסים (hospital.js · start)
   ctx.on('job:patient-delivered', () => { if (mem.hospital) mem.hospital.delivered = (mem.hospital.delivered || 0) + 1; });
 
+  // למפה: למה סגור עכשיו ('' — פתוח). "נכנסים ברגל" אינו סגור
+  function shutWhy(p) {
+    if ((call('police', 'wanted') || 0) > 0 && !p.wantedOk) return 'המשטרה מחפשת אותך';
+    let r = true; try { r = p.open ? p.open(ctx) : true; } catch { /* */ }
+    return r === true || String(r).includes('ברגל') ? '' : String(r || 'סגור');
+  }
   lm.rooms = {
     inside: () => state === 'in', state: () => state, building: () => (state === 'in' ? cur.pl.id : null), room: () => (T ? T.R.room() : null),
     /** has('archive') — יש מבנה כזה (סינכרוני, גם לפני שנכנסו) */
     has: (id) => places.some((p) => p.id === id),
-    places: () => places.map((p) => ({ id: p.id, name: p.name, x: p.x, z: p.z, doors: p.doors.map((d) => ({ id: d.id, x: d.ox, z: d.oz, heading: d.heading, sill: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, hidden: !!d.hidden })) })),
+    places: () => places.map((p) => ({ id: p.id, name: p.name, x: p.x, z: p.z, secret: !!(p.secret || (p.locked && p.locked(ctx))), shut: shutWhy(p), doors: p.doors.map((d) => ({ id: d.id, x: d.ox, z: d.oz, heading: d.heading, sill: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, hidden: !!d.hidden })) })),
     door: (id, door) => { const p = places.find((q) => q.id === id); if (!p) return null; const d = p.doors.find((q) => q.id === door) || p.doors[0]; return { id: d.id, x: d.ox, z: d.oz, heading: d.heading, wx: d.wx, wz: d.wz, nx: d.nx, nz: d.nz }; },
     /** enter('hospital', {door, room, at: [x, z], yaw, storey}) */
     enter, exit: (door) => (T ? T.close(door || (T.R.doorId)) : false),

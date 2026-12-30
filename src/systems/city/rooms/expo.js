@@ -441,7 +441,7 @@ let menuSeq = 0;
 function menu(R, title, options) {
   const id = 'expo:' + ++menuSeq;
   R.menuQ = { id, title, options, at: { x: R.st.x, z: R.st.z } }; R.locked = true;
-  R.call('ui', 'choice', id, title, options.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }]));
+  R.call('ui', 'choice', id, title, options.map((o, i) => ({ id: i, label: o.label, item: o.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'auto' });
 }
 function onChoice(R, e) {
   const q = R.menuQ; if (!q || !e || e.id !== q.id) return;
@@ -528,7 +528,7 @@ const PEOPLE = D.PEOPLE.map((p, i) => {
 /* ===================== המבנה ===================== */
 export default (place) => ({
   style: 'lobby', world: place.world,
-  storeys: toStoreys(D, { style: STYLE, door: { entry: { color: '#22333f' } } }),
+  storeys: toStoreys(D, { style: STYLE, door: { entry: { kind: 'slide' } } }),
   furnish: furnisher(D.FURNITURE, DRAW, D.ROOMS, { after: { hall: after } }),
   actions: ACTIONS, people: PEOPLE, ambience: [{ id: 'crowd', volume: 0.07 }],
   async start(R) {
@@ -550,6 +550,7 @@ export default (place) => ({
       if (stageCar) stageCar.dispose();
       const c = D.THEMES[theme].cars[idx]; stageCar = R.cars.full(c.id, c.color); deck.add(stageCar.grp); return stageCar;
     };
+    R.dropStage = () => { if (stageCar) stageCar.dispose(); stageCar = null; stageKey = ''; };
     { const c = R.stageCar(L.themeNow(R.ex), R.ex.stage.pick); c.grp.position.y = DECK; c.grp.scale.setScalar(flagScale(c)); }
     R.retheme = () => {
       endInspect(R); const t = L.themeNow(R.ex);
@@ -609,6 +610,7 @@ export default (place) => ({
   },
   stop(R) {
     if (!R.ex) return; endInspect(R); closeMenu(R); if (R.offChoice) R.offChoice(); if (R.hum) R.call('audio', 'stop', R.hum); if (R._sheet) R._sheet.close(true); save(R);
+    if (R.dropStage) R.dropStage();
     for (const k of ['cars', 'boards', 'mech']) if (R[k]) { R[k].dispose(); R[k] = null; }
   },
 });

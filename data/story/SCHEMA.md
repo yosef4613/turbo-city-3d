@@ -78,7 +78,7 @@
 ### סוגי השלבים
 | type | שדות | נגמר כש… |
 |---|---|---|
-| `drive_to` | `poi` או `at`, `radius`, (`timeLimit`) | השחקן בתוך הרדיוס |
+| `drive_to` | `poi` או `at`, `radius`, (`timeLimit`, ‏`timePer` — שעון לפי אורך הדרך: `{mps, spare, min, max}`) | השחקן בתוך הרדיוס |
 | `deliver` | `pickup`, `dropoff`, `cargo` (טקסט, או `passenger` / `patient` / `tow`), `time`, (`fragile`, `maxDamage`, `blockers`) | המטען הגיע ליעד בזמן ובנזק המותר. `cargo: "tow"` — גרירה; `passenger`/`patient` — נוסע במושב |
 | `race` | `route` (רשימת מקומות — נקודות ביקורת לפי הסדר), `laps`, `rivals` [{`char`, `car`/`boat`, `skill` 0–1, `label`}], `mustWin`, (`timeTarget`, `boat`) | חציית הקו — ראשון (`mustWin`) או מתחת ל-`timeTarget` |
 | `chase` | `mode`: ‏`escape` (לברוח) / `pursue` (לרדוף); `stars` (1–5, משטרה); `until`: ‏`lose_stars` / `stop` / `reach`; `target` {`car`/`boat`, `route`, `spawnNear`, `flee` (`"alleys"` — בורח בסמטאות ובכבישים הצרים)}; `maxDistance`; `startDist` (pursue: המטרה מחכה עד שהשחקן קרוב מזה, ברירת מחדל 150 מ'; "רחוק מדי" נספר רק אחרי היציאה) | escape — הכוכבים נעלמו (או הגעה ל-`poi` ב-`reach`); pursue — המטרה נעצרה. נכשל אם המרחק > `maxDistance` |

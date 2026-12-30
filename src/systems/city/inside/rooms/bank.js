@@ -1,6 +1,7 @@
 // "בנק המפרץ": אולם שיש — שלושה אשנבים עם זכוכית במסגרת זהב, דלת כספת עגולה ענקית, כספומטים, עמודים, שטיח כחול ונברשת.
 import { text, rr } from '../labels.js';
 import { ring, drum, ropes, wash } from './shapes_r1.js';
+import { safe, folio } from './shapes_stock.js';
 
 export default {
   id: 'bank', W: 10, D: 10, H: 3.8,
@@ -46,7 +47,7 @@ export default {
       if (i < 2) K.right(z, () => { for (const x of [-0.46, 0.46]) { geo.box(x - 0.41, 0, -0.52, x + 0.41, 2.12, 0, navy, S.gloss, { skip: 'k' }); geo.box(x - 0.41, 2.12, -0.56, x + 0.41, 2.2, 0, gold, G); K.sign('bank_atm', x, 1.2, -0.527, 0.66, 0.82, 0.85); geo.box(x - 0.36, 1.0, -0.78, x + 0.36, 1.08, -0.52, '#c3ccd4', S.chrome); geo.box(x - 0.14, 1.08, -0.72, x + 0.14, 1.1, -0.58, '#23262b', S.gloss); geo.box(x - 0.22, 0.72, -0.54, x + 0.22, 0.8, -0.52, '#05070a'); geo.box(x - 0.3, 0.66, -0.535, x + 0.3, 0.7, -0.52, '#ffd98a', S.glow, { e: 160 }); } K.solid(-0.9, -0.78, 0.9, 0.05, 2.1); wash(K, 0, -1.0, 0.9, 0.9, 0.5, [0.7, 0.86, 1]); if (i === 0) K.person(0.46, -1.15, { yaw: Math.PI, act: 'phone' }); });
       else K.right(z, () => K.picture('pic2', 2.0, 1.4, 0.98));
       if (i < cols - 1) K.left(z, () => { const L = Math.min(1.7, (D - 4.4) / cols - 0.6), m = Math.round(L / 0.56); geo.box(-L / 2, 0.34, -0.5, L / 2, 0.4, -0.42, gold, G); for (let j = 0; j < m; j++) { const x = -L / 2 + L * (j + 0.5) / m; geo.box(x - 0.25, 0.38, -0.68, x + 0.25, 0.5, -0.16, '#1c4a94', S.fabric); geo.box(x - 0.25, 0.5, -0.24, x + 0.25, 1.0, -0.12, '#1c4a94', S.fabric); } for (const s of [-1, 1]) geo.box(s * (L / 2 - 0.1) - 0.03, 0, -0.55, s * (L / 2 - 0.1) + 0.03, 0.38, -0.2, gold, G); K.solid(-L / 2, -0.68, L / 2, 0.05, 0.6); if (i < 2) K.person(-L / 2 + L * 0.5 / m, -0.38, { kind: 'sit', act: i ? 'chat' : 'wait' }); });
-      else K.left(z, () => K.at(0, -0.5, 0, () => K.plant({ kind: 'palm', s: 1.15, pot: '#e9e2d2' })));
+      else K.left(z, () => { const L = Math.min(1.5, (D - 4.4) / cols - 0.55), h = 0.86; geo.box(-L / 2, 0.06, -0.46, L / 2, h, 0, navy, S.gloss); geo.box(-L / 2 - 0.04, h, -0.5, L / 2 + 0.04, h + 0.05, 0, marble, S.marble); geo.box(-L / 2 + 0.06, 0.16, -0.468, L / 2 - 0.06, h - 0.1, -0.46, '#1c4a94', S.gloss, { skip: 'k' }); geo.box(-L / 2, 0, -0.44, L / 2, 0.06, 0, gold, G); const y = h + 0.05; safe(K, -L / 2 + 0.25, y, -0.24); folio(K, L / 2 - 0.62, y, -0.16, '#1b1c20', 0.32, 0.25); folio(K, L / 2 - 0.24, y, -0.16, '#7a4522', 0.3, 0.23); for (let i = 0; i < 3; i++) geo.box(L / 2 - 0.5 + i * 0.012, y + i * 0.02, -0.4, L / 2 - 0.28 + i * 0.012, y + 0.018 + i * 0.02, -0.26, i % 2 ? '#f4efe0' : '#2f6fb0', S.gloss, { skip: 'b' }); K.solid(-L / 2, -0.5, L / 2, 0.05, 1.2); K.light(0, -0.8, 1.1, 0.5, [1, 0.9, 0.7]); }); // מה שנמכר בבנק: כספת קטנה, תיק מסמכים, נרתיק ופנקסי הפקדות
     }
     // ---- שטיח כחול בפס זהב אל האשנבים ----
     K.floor(-1.05, 1.5, 1.05, tz - 0.55, gold, S.carpet, 0, H, 0.011); K.floor(-0.97, 1.58, 0.97, tz - 0.63, '#1b4384', S.carpet, 0, H, 0.015);

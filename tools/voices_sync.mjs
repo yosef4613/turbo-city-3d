@@ -28,7 +28,9 @@ for (const [c, t] of Object.entries(tally)) { const [v, style] = Object.entries(
 for (const q of Q.queue) if (q.voice && !voice.has(q.char)) voice.set(q.char, { voice: q.voice, style: q.style || '' });
 if (!voice.has('uri')) voice.set('uri', { voice: 'Achird', style: 'a seasoned flight instructor in his fifties, calm and warm, precise and reassuring, a quiet smile in his voice' }); // אורי, טורבו אוויר
 
-const dirs = ['data/story', 'data/jobs', 'data/radio', 'data/air'];
+const dirs = ['data/story', 'data/story/side', 'data/jobs', 'data/radio', 'data/air'];
+// סיפורי הצד: הקול של כל דמות חדשה כתוב בקובץ הסיפור (cast)
+{ const p = path.join(SRC, 'data/story/side'); if (fs.existsSync(p)) for (const f of fs.readdirSync(p).filter((x) => x.endsWith('.json'))) { const j = read(SRC, 'data/story/side/' + f); for (const st of j.stories || [j]) for (const [id, c] of Object.entries(st.cast || {})) if (c.voice && !voice.has(id)) voice.set(id, { voice: c.voice, style: c.style || '' }); } }
 const files = dirs.flatMap((d) => { const p = path.join(SRC, d); return fs.existsSync(p) ? fs.readdirSync(p).filter((f) => f.endsWith('.json')).map((f) => d + '/' + f) : []; });
 const norm = (s) => String(s).replace(/[\u0591-\u05C7]/g, '').replace(/\s+/g, ' ').trim();
 let texts = 0;

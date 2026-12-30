@@ -12,6 +12,7 @@ import { mkInfo } from './specs.js';
 import { B3, lerp, clamp, boatKit } from './mesh_boat_kit.js';
 import { buildBoat5, hasShape5 } from './mesh_boats5.js';
 import { boatParts, upOf } from './mesh_boats5_kit.js';
+import { fishingFit } from './mesh_fishing.js';
 
 export { boatOutline } from './mesh_boat_kit.js';
 
@@ -38,7 +39,14 @@ export function buildBoat(info, custom = null) {
 }
 
 // מה שונה בגוף של כל אחת מ-3 הסירות (mesh_boat_kit.js). top של הדופן: היא נמשכת מעל הסיפון (קיר סיפון) — הרצפה נשארת ב-fb
+// סירות הדיג להשכרה (מכונה 85): b.fit ‏'console' | 'cabin' — הציוד ב-mesh_fishing.js
+const FIT = (hull) => (b) => ({
+  hull, rimW: 0.2, xFore: b.fore, rub: ['#2b3238', 0.2, 0.45], flat: true, mastUp: 0.05,
+  topZ: (x, sh) => b.fb + sh + 0.32 - 0.2 * clamp((x - b.L * 0.12) / (b.L * 0.38), 0, 1),
+  lev: ({ keel, fOf, bootZ, boot, stripe, paint, gel }) => [[(x) => keel(x) * 0.98, boot], [(x) => keel(x) * 0.35, boot], [() => bootZ, gel], [() => bootZ + 0.05, paint], [(x, T) => T * 0.62, stripe], [(x, T) => T * 0.62 + 0.11 - 0.05 * fOf(x), paint], [(x, T) => T - 0.1, gel], [(x, T) => T, null]],
+});
 const HULLS = {
+  console: FIT({ rake: 0.95, flare: 0.52 }), cabin: FIT({ rake: 1.3, flare: 0.56 }),
   motorboat: (b) => ({
     hull: { rake: 0.95, flare: 0.5 }, rimW: 0.2, xFore: 0.95, rub: ['#2b3238', 0.2, 0.45], flat: true, mastUp: 0.05,
     topZ: (x, sh) => b.fb + sh + 0.32 - 0.2 * clamp((x - b.L * 0.12) / (b.L * 0.38), 0, 1),
@@ -59,7 +67,7 @@ const HULLS = {
 
 function buildBase(info, lv, up = null) {
   const b = info.b, L = b.L, fb = b.fb, id = info.id;
-  const K = boatKit(info, lv, HULLS[id](b, !!(up && up.design === 2)));
+  const K = boatKit(info, lv, HULLS[b.fit || id](b, !!(up && up.design === 2)));
   const { D, Sh, Gl, C, paint, chrome, white, cream, dark, black, gel, f4, box, pad, tube, cylB, ring, flag, topZ, at, hp, floor, foredeck, rails, wrap, roof, pane, wheel, cleat, headAt } = K;
 
   if (id === 'motorboat') {
@@ -95,6 +103,8 @@ function buildBase(info, lv, up = null) {
     for (const sd of [1, -1]) for (const x of [-1.6, 0.3]) { const p = hp(x, 0.62, sd); D.cyl(p[0] + sd * 0.1, p[1], p[2], 0.09, 0.09, 0.46, 'y', white, 8); tube([x, sd * (at(x)[0] - 0.05), topZ(x, 0)], [x, p[0] + sd * 0.1, 0.85], 0.012, dark, 3); } // מגני צד
     flag(-2.9, topZ(-3, 0) - 0.02, 0.72);
     headAt[0] = 2.35; headAt[1] = fz(2.35) + 0.07;
+  } else if (b.fit) {
+    fishingFit({ ...K, sf: b.fit, info, b, B3, THREE });
   } else if (id === 'yacht') {
     const teak = C('#c99a63', 0, 0.62), teak2 = C('#b98750', 0, 0.62), sofa = C('#f1ebdd', 0, 0.65), navy = C(lv.stripe, 0, 0.5);
     floor(-9.85, 9.93, teak, teak2, 12);

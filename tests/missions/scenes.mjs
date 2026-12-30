@@ -219,7 +219,7 @@ try {
       ok(`${t} ${s.lead}${s.car ? ' (ברכב)' : ''}: ${s.kinds.join(' → ')}`, !f.length, f.join(' · '));
       if (f.length) console.log('    ' + JSON.stringify(s.last).slice(0, 900));
     });
-    ok(`${id}: היו סצנות (${res.scenes.length}), בלי שגיאות`, res.scenes.length > 0 && !page.errs.length, page.errs.slice(0, 2).join(' | '));
+    ok(`${id}: היו סצנות (${res.scenes.length}), בלי שגיאות`, (res.scenes.length > 0 || ['m16', 'm18'].includes(id) /* מביימות בעצמן (createSeq), לא דרך scenes.play */) && !page.errs.length, page.errs.slice(0, 2).join(' | '));
     await page.close();
   }
   for (const id of ['m01', 'm06', 'm08', 'm16']) {

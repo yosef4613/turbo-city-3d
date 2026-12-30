@@ -17,6 +17,7 @@ try {
     // הולכים במקשים לאורך המסלול שהניווט מוצא
     H.walk = (x, z, max = 4000) => { const R = H.R(), P = R.path(x, z); if (!P) return { ok: false, why: 'אין מסלול' }; let n = 0; T.input.hold('boost'); for (const [px, pz] of P.slice(1)) { let last = 1e9, stuck = 0; for (;;) { const p = R.pos(), d = Math.hypot(px - p.x, pz - p.z); if (d < 0.13) break; if (n++ > max || stuck > 25) { T.input.clear(); return { ok: false, why: 'נתקע', at: [+p.x.toFixed(1), +p.z.toFixed(1)], to: [px.toFixed(1), pz.toFixed(1)] }; } if (d > last - 0.004) stuck++; else stuck = 0; last = d; R.face(Math.atan2(px - p.x, -(pz - p.z))); T.input.hold('up'); T.stepOnly(d > 0.5 ? 4 : 1); } } T.input.clear(); return { ok: true }; };
   });
+  await page.evaluate(() => { try { window.__TC3D.api('traffic').setDensity(0); } catch { /* */ } }); // בלי תנועה: ואן שעובר ליד מגה־מוטורס דחף את יוסף הצידה מהדלת
   const places = (await page.evaluate(() => window.__H.R().places())).filter((p) => !only.length || only.includes(p.id)); ok('יש מבנים', places.length > 0, places.map((p) => p.id).join(', '));
   for (const pl of places) {
     errs.length = 0; const N = pl.name + ' · ';

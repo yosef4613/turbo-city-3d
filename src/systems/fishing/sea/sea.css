@@ -1,0 +1,77 @@
+/* הים העמוק: לוח הסירה (סונאר, עומק, קשר, רוח) מעל המפה הקטנה, תפריט הציוד, מד המתח וכרטיס הדג */
+.sea-ui { position: absolute; inset: 0; pointer-events: none; direction: rtl; font-family: var(--tc-font); color: var(--tc-ink); }
+.sea-ui .sp { background: var(--tc-glass-strong); border: 1px solid var(--tc-line); border-radius: var(--tc-radius); box-shadow: var(--tc-shadow); }
+.sea-hud { position: absolute; left: 26px; bottom: 244px; width: 284px; padding: 10px; display: none; }
+.sea-hud.on { display: block; }
+.sea-hud .hd { display: flex; justify-content: space-between; align-items: baseline; margin: 0 2px 7px; font-size: var(--tc-fs-sm); }
+.sea-hud .hd b { font-size: var(--tc-fs-md); }
+.sea-hud .hd span { color: var(--tc-mut); font-family: var(--tc-font-num); }
+.sea-hud .ov { display: none; justify-content: space-between; margin: 0 2px 7px; font-size: var(--tc-fs-sm); color: var(--tc-warn); }
+.sea-hud .ov.on { display: flex; }
+.sea-hud .scr { position: relative; border-radius: 8px; overflow: hidden; border: 2px solid #1c262e; line-height: 0; }
+.sea-hud .scr canvas { width: 100%; height: 128px; display: block; }
+.sea-hud .dep { position: absolute; right: 8px; top: 7px; font: 700 26px/1 var(--tc-font-num); color: #fff; text-shadow: 0 1px 4px #000, 0 0 2px #000; direction: rtl; }
+.sea-hud .dep small { font-size: 13px; margin-inline-start: 3px; }
+.sea-hud .rng { position: absolute; left: 6px; bottom: 5px; font: 600 11px/1 var(--tc-font-num); color: #cfe9ff; text-shadow: 0 1px 2px #000; }
+.sea-hud .kv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 8px; text-align: center; }
+.sea-hud .kv div { font: 700 15px/1.1 var(--tc-font-num); }
+.sea-hud .kv small { display: block; font: 400 11px/1.3 var(--tc-font); color: var(--tc-mut); }
+.sea-hud .kv .warn { color: var(--tc-warn); } .sea-hud .kv .bad { color: var(--tc-red); }
+
+/* על הסירה: לוח הסירה מחליף את מד המהירות ואת עמודת המקשים */
+body.sea-crew .tcui .speedo, body.sea-crew .tcui .kbar { opacity: 0; pointer-events: none; }
+/* הכתובית מעל שורת המקשים (גם כשהממשק מוקטן), והלוחות שבאמצע מעל הכתובית (--tc-sub-top, ui/index.js) */
+body.sea-crew .tcui:not([data-hud='cine']) .subs { bottom: max(64px, calc(62px / var(--ui-k))); }
+.sea-keys { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: none; gap: 14px; padding: 7px 14px; white-space: nowrap; font-size: var(--tc-fs-md); align-items: center; }
+.sea-keys.on { display: flex; }
+.sea-keys span { display: flex; align-items: center; gap: 7px; }
+.sea-ui kbd { min-width: 26px; padding: 3px 7px; border-radius: 6px; background: #f3f7fa; color: #0a141d; font: 700 14px/1.2 var(--tc-font-num); text-align: center; box-shadow: 0 2px 0 #9fb0bd; }
+.sea-status { position: absolute; left: 50%; bottom: max(112px, calc(var(--tc-sub-top, 0px) + 12px)); transform: translateX(-50%); display: none; padding: 9px 20px; text-align: center; font-size: 19px; font-weight: 700; min-width: 240px; }
+.sea-status.on { display: block; }
+.sea-status small { display: block; font-size: var(--tc-fs-sm); font-weight: 400; color: var(--tc-mut); margin-top: 2px; }
+.sea-status.bite { background: #c62f22; border-color: #ff9d8f; font-size: 26px; animation: sea-bite 0.42s infinite alternate; }
+.sea-status.bite small { color: #ffe3de; }
+@keyframes sea-bite { to { transform: translateX(-50%) scale(1.07); } }
+
+.sea-fight { position: absolute; left: 50%; bottom: max(112px, calc(var(--tc-sub-top, 0px) + 12px)); transform: translateX(-50%); width: 460px; padding: 12px 16px 13px; display: none; }
+.sea-fight.on { display: block; }
+.sea-fight .top { display: flex; justify-content: space-between; font-size: var(--tc-fs-md); margin-bottom: 7px; }
+.sea-fight .top b { font-family: var(--tc-font-num); }
+.sea-fight .bar { position: relative; height: 20px; border-radius: 10px; background: #ffffff1a; overflow: hidden; direction: ltr; }
+.sea-fight .bar i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 10px; }
+.sea-fight .bar u { position: absolute; top: 0; bottom: 0; left: 79%; right: 0; background: repeating-linear-gradient(135deg, #ff5b4a66 0 6px, #ff5b4a22 6px 12px); }
+.sea-fight .row { display: flex; justify-content: space-between; margin-top: 8px; font-size: var(--tc-fs-sm); color: var(--tc-mut); }
+.sea-fight .row b { color: var(--tc-ink); }
+.sea-fight .lean { color: var(--tc-gold); font-weight: 700; }
+
+.sea-tackle { position: absolute; left: 50%; bottom: max(66px, calc(var(--tc-sub-top, 0px) + 12px)); transform: translateX(-50%); width: 640px; padding: 16px 20px; display: none; pointer-events: auto; }
+.sea-tackle.on { display: block; }
+.sea-tackle h3 { margin: 0; font-size: var(--tc-fs-lg); }
+.sea-tackle .sub { color: var(--tc-mut); font-size: var(--tc-fs-sm); margin: 2px 0 10px; }
+.sea-tackle .rw { display: grid; grid-template-columns: 82px 34px 1fr 34px; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 9px; border: 1px solid transparent; }
+.sea-tackle .rw.sel { background: #ffffff14; border-color: var(--tc-gold); }
+.sea-tackle .rw > span { color: var(--tc-mut); font-size: var(--tc-fs-sm); }
+.sea-tackle .rw div { text-align: center; font-weight: 700; font-size: var(--tc-fs-md); }
+.sea-tackle .rw div small { display: block; font-weight: 400; font-size: 12.5px; color: var(--tc-mut); }
+.sea-tackle button { pointer-events: auto; cursor: pointer; border: 0; border-radius: 8px; background: #ffffff1c; color: var(--tc-ink); font: 700 16px/1 var(--tc-font); height: 34px; }
+.sea-tackle button:hover { background: #ffffff33; }
+.sea-tackle .od { display: flex; gap: 8px; margin: 10px 0 12px; }
+.sea-tackle .od div { flex: 1; padding: 7px 8px; border-radius: 9px; background: #ffffff0f; text-align: center; font-size: var(--tc-fs-sm); }
+.sea-tackle .od b { display: block; font: 700 18px/1.2 var(--tc-font-num); color: var(--tc-gold); }
+.sea-tackle .tip { color: var(--tc-warn); font-size: var(--tc-fs-sm); min-height: 18px; margin-bottom: 8px; }
+.sea-tackle .go { width: 100%; height: 42px; background: var(--tc-gold); color: #14202b; font-size: 17px; }
+.sea-tackle .go:hover { background: #fff0b8; }
+
+.sea-catch { position: absolute; left: 50%; bottom: max(70px, calc(var(--tc-sub-top, 0px) + 12px)); transform: translate(-50%, 14px); min-width: 380px; padding: 14px 24px 15px; text-align: center; opacity: 0; transition: opacity 0.25s, transform 0.35s var(--tc-ease); }
+.sea-catch.on { opacity: 1; transform: translate(-50%, 0); }
+.sea-catch .n { font-size: 27px; font-weight: 800; }
+.sea-catch .v { display: flex; justify-content: center; gap: 22px; margin-top: 6px; font: 700 20px/1.2 var(--tc-font-num); }
+.sea-catch .v small { display: block; font: 400 12px/1.4 var(--tc-font); color: var(--tc-mut); }
+.sea-catch .r { margin-top: 7px; font-size: var(--tc-fs-md); color: var(--tc-ok); } .sea-catch .r.rec { color: var(--tc-gold); font-weight: 700; }
+
+.sea-exam { position: absolute; left: 50%; top: 74px; transform: translateX(-50%); display: none; align-items: center; gap: 22px; padding: 10px 22px; }
+.sea-exam.on { display: flex; }
+.sea-exam .t { font: 700 28px/1 var(--tc-font-num); direction: ltr; }
+.sea-exam .g { display: flex; gap: 6px; } .sea-exam .g i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--tc-mut); } .sea-exam .g i.ok { background: var(--tc-ok); border-color: var(--tc-ok); } .sea-exam .g i.now { border-color: var(--tc-gold); box-shadow: 0 0 8px var(--tc-gold); }
+.sea-exam .m { font-size: var(--tc-fs-md); } .sea-exam .m.bad { color: var(--tc-red); font-weight: 700; }
+@media (max-height: 640px) { .sea-hud { bottom: 200px; } .sea-hud .scr canvas { height: 92px; } .sea-tackle { bottom: max(14px, calc(var(--tc-sub-top, 0px) + 8px)); } }

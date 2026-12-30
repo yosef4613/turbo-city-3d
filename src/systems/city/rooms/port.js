@@ -323,6 +323,7 @@ export default {
     { id: 'forkhorn', room: 'warehouse', at: [28.6, -8], r: 1.8, text: 'לצפצף למלגזן', run: (R) => R.portHonk() },
     { id: 'helmet', room: 'stairs', at: [-5.6, -7], r: 1.2, text: (R) => (R.portHelmet ? 'להחזיר את הקסדה' : 'לקחת קסדה'), run: (R) => R.portHat() },
     { id: 'drink', room: 'stairs', at: [-5.6, -18], r: 1.2, text: 'מכונת השתייה — תפוזים קר', sub: '₪6', run: (R) => R.portDrink() },
+    { id: 'deal', room: 'warehouse', at: [2.2, -3.2], r: 1.5, text: 'מסוף הנמל — לקנות או לנהל', run: (R) => { R.ctx.api('ui').openPhone('bizinfo', { id: 'co_port', title: 'מסוף הנמל' }); } },
     { id: 'sign', room: 'office', at: [-2.85, -3.1], r: 1.0, text: 'לחתום ביומן המשמרת', run: (R) => R.portSign() },
     { id: 'coffee', room: 'office', at: [-3.6, -4.7], r: 1.3, text: 'קפה עם יעקב', sub: 'חינם, כולל רכילות', run: (R) => R.portCoffee() },
     { id: 'key', room: 'office', at: [-2.4, -5.0], r: 1.0, text: (R) => (R.portKeyOut ? 'להחזיר את המפתח' : 'לקחת מפתח מהלוח'), run: (R) => R.portKey() },

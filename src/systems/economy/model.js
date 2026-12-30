@@ -97,6 +97,32 @@ export function tillAfter(b, prev, hours, tillHours) {
   return Math.min(cap, Math.max(0, num(prev) + b.income * Math.max(0, hours)));
 }
 
+// ---------- הנכסים (assets.js) — כל קנייה מחזירה את עצמה בדיוק תוך payback דקות משחק ----------
+export const paybackOf = (cfg, a) => cfg.businesses.payback[a.kind];
+/** המחיר: ההכנסה לשעה × דקות ההחזר (שעת משחק = דקה) */
+export const priceOf = (cfg, a) => a.income * paybackOf(cfg, a);
+/** תוספת קבועה: חלק מההכנסה הבסיסית, לפחות ₪1 לשעה */
+const part = (a, k) => Math.max(1, Math.round(a.income * k));
+/** השדרוג לרמה level: {level, add, price} */
+export function upgradeOf(cfg, a, level) {
+  const add = part(a, cfg.businesses.levelAdd);
+  return { level, add, price: add * paybackOf(cfg, a) };
+}
+/** שלושת המועמדים לעבודה בעסק — קבועים לפי המזהה (בלי אקראיות). add — אחרי השכר של העובד */
+export function candidatesOf(cfg, a) {
+  if (a.group !== 'biz') return [];
+  const W = cfg.businesses.workers;
+  let h = 7;
+  for (let i = 0; i < a.id.length; i++) h = (h * 31 + a.id.charCodeAt(i)) >>> 0;
+  return W.traits.map((t, i) => { const add = part(a, t.add); return { id: t.id, name: W.names[(h + i * 7) % W.names.length], trait: t.name, desc: t.desc, add, fee: add * W.payback }; });
+}
+/** ההכנסה לשעה עם הרמה והעובד */
+export function incomeOf(cfg, a, s) {
+  let n = a.income + (Math.max(1, (s && s.lv) || 1) - 1) * part(a, cfg.businesses.levelAdd);
+  if (s && s.w) { const t = cfg.businesses.workers.traits.find((x) => x.id === s.w); if (t) n += part(a, t.add); }
+  return n;
+}
+
 /** ההשפעה של רמה על המדדים (באחוזים, לתצוגה): {power, vmax, brake, grip, boost, capacity} */
 export function partEffect(cfg, part, level) {
   const e = cfg.upgrades.parts[part].effect;
@@ -124,4 +150,16 @@ export function statBars(spec, up, cfg) {
     nitro: pct(nitro, 0, 0.91),
     kmh: Math.round(vmax * 3.6),
   };
+}
+
+// ניסיון מהסיפור: כל משימה של פרק נותנת חלק שווה, כך שבסוף הפרק מגיעים לפחות לסכום הזה (הדרגות: 300 · 900 · 2,000 · 4,000).
+// נספר מהמשימות שהסתיימו, ולכן גם שמירות ישנות מקבלות אותו, ומשחק חוזר לא נותן פעמיים. רק לדרגה הכללית, לא לבונוס של עבודה.
+export const STORY_XP = [0, 300, 900, 1400, 2000, 3000, 4000];
+/** done: Set של מזהים · chapters: Map מזהה → פרק */
+export function storyXp(done, chapters) {
+  const n = {}, all = {};
+  for (const [id, ch] of chapters) { all[ch] = (all[ch] || 0) + 1; if (done.has(id)) n[ch] = (n[ch] || 0) + 1; }
+  let xp = 0;
+  for (const ch of Object.keys(n)) xp += ((STORY_XP[ch] || 0) - (STORY_XP[ch - 1] || 0)) * (n[ch] / all[ch]);
+  return Math.round(xp);
 }

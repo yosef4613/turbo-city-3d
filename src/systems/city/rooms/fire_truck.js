@@ -158,13 +158,13 @@ export function createDecals(U) {
   T('title', 'כבאות והצלה', '#ffffff', 66); T('num1', '101', '#ffffff', 64); T('num2', '102', '#ffffff', 64); T('num3', '105', '#ffffff', 64); T('city', 'טורבו סיטי', '#ffffff', 46); T('plate', '102-73-119', '#151515', 34, '#f2c81e'); T('help', 'שומרים מרחק — ונוסעים בזהירות', '#ffffff', 26);
   { const [x, y, w] = CELLS.emblem, c = x + w / 2, d = y + w / 2; g.fillStyle = '#f2c81e'; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * 0.3927, r = i % 2 ? 26 : 35; g.lineTo(c + Math.sin(a) * r, d - Math.cos(a) * r); } g.closePath(); g.fill(); g.fillStyle = '#a81d16'; g.beginPath(); g.arc(c, d, 22, 0, 6.3); g.fill(); g.fillStyle = '#ffb02e'; g.beginPath(); g.moveTo(c, d - 17); g.quadraticCurveTo(c + 15, d, c + 8, d + 14); g.lineTo(c - 8, d + 14); g.quadraticCurveTo(c - 15, d + 2, c - 4, d - 4); g.quadraticCurveTo(c - 4, d - 10, c, d - 17); g.fill(); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; const mat = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.45 }); mat.color.setScalar(0.82); mat.fog = false; expMat(mat, U);
-  const geos = [];
+  const made = []; // הרכבים נשארים בין כניסות (keep) — ביציאה המדבקות יורדות מהם, אחרת כל כניסה מוסיפה שכבה
   return {
     /** list: [תא, צד 'l'|'r'|'f'|'b', x, y, z, רוחב] — מרכז המדבקה */
     make(list, layer) {
       const P = [], UV = [], I = []; for (const [k, side, x, y, z, w] of list) { const c = CELLS[k], h = (w * c[3]) / c[2], n = P.length / 3, rt = side === 'f' ? [-1, 0] : side === 'b' ? [1, 0] : side === 'r' ? [0, -1] : [0, 1]; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) P.push(x + (rt[0] * a * w) / 2, y + (b * h) / 2, z + (rt[1] * a * w) / 2); const u0 = c[0] / 512, u1 = (c[0] + c[2]) / 512, v0 = 1 - (c[1] + c[3]) / 256, v1 = 1 - c[1] / 256; UV.push(u0, v0, u1, v0, u1, v1, u0, v1); I.push(n, n + 1, n + 2, n, n + 2, n + 3); }
-      const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); ge.setIndex(I); geos.push(ge); const me = new THREE.Mesh(ge, mat); me.name = 'fire-decals'; me.layers.set(layer); me.castShadow = me.receiveShadow = false; me.userData.shadow = false; me.userData.tcShadowSet = true; return me;
+      const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); ge.setIndex(I); const me = new THREE.Mesh(ge, mat); made.push(me); me.name = 'fire-decals'; me.layers.set(layer); me.castShadow = me.receiveShadow = false; me.userData.shadow = false; me.userData.tcShadowSet = true; return me;
     },
-    dispose() { for (const q of geos) q.dispose(); mat.dispose(); tex.dispose(); },
+    dispose() { for (const q of made) { q.removeFromParent(); q.geometry.dispose(); } made.length = 0; mat.dispose(); tex.dispose(); },
   };
 }

@@ -39,7 +39,8 @@ export function addAccessories(K) {
 
   // ===== מגבעת שחורה: כתר עם קפל, סרט, ושוליים מעוגלים =====
   if (acc.has('hat')) {
-    const SG = S(13, 10), hc = lin(L.outfit.hat || '#0d0d10'), rb = lin('#050506');
+    const SG = S(13, 10), hc = lin(L.outfit.hat || '#0d0d10'), rb = lin(L.outfit.hatBand || '#050506');
+    const round = !!L.outfit.hatRound, brimF = L.outfit.hatBrim === 'up' ? 0.02 : L.outfit.hatBrim === 'flat' ? 0.002 : -0.012; // כתר עגול בלי קפל, והשוליים מלפנים (עיצוב בקיטור — player/wardrobe.js)
     const tiltB = 0.06;
     const base = []; // קו הישיבה על הראש
     for (let k = 0; k <= SG; k++) { const p = surf((k / SG) * TAU, 0.62 + 0.02 * Math.cos((k / SG) * TAU), 0.0055); base.push(p); }
@@ -53,16 +54,16 @@ export function addAccessories(K) {
       const [y, s] = pr[j], [dx, dz] = rad(k);
       const front = Math.max(0, -dz / 0.1), x = dx * s, z = cz + dz * s;
       // צביטה בחזית וקפל לאורך הכתר
-      const pinch = 1 - 0.16 * front * smooth(0.05, 0.1, y) * (Math.abs(x) > 0.02 ? 1 : 0.4);
-      const dent = -0.016 * Math.exp(-((x / 0.022) ** 2)) * smooth(0.085, 0.1, y);
-      return [cx + x * pinch, Y(y + dent + 0.012 * front * smooth(0.05, 0.1, y), z), z];
+      const pinch = 1 - (round ? 0 : 0.16) * front * smooth(0.05, 0.1, y) * (Math.abs(x) > 0.02 ? 1 : 0.4);
+      const dent = round ? 0.012 * (1 - s) * (1 - s) : -0.016 * Math.exp(-((x / 0.022) ** 2)) * smooth(0.085, 0.1, y);
+      return [cx + x * pinch, Y(y + dent + (round ? 0 : 0.012) * front * smooth(0.05, 0.1, y), z), z];
     });
     addHead(g, MAT_CLOTH, (x, y, z, v) => { const j = v / (SG + 1) | 0; const [y0] = pr[j]; return y0 > 0.001 && y0 <= 0.0301 ? rb : mulc(hc, 1.25); }, 0.92);
-    const BR = S(2, 1), W = 0.066;
+    const BR = S(2, 1), W = L.outfit.hatWide || 0.066;
     const mk = (dy) => grid(BR, SG, (j, k) => {
       const t = j / BR, [dx, dz] = rad(k), l = Math.hypot(dx, dz), a = Math.atan2(dx, -dz);
       const w = W * t * (1 + 0.04 * Math.cos(2 * a)), z = cz + dz * (1 + w / l);
-      const roll = 0.016 * t * t * Math.pow(Math.abs(Math.sin(a)), 2) - 0.012 * t * t * Math.max(0, Math.cos(a)) + 0.004 * t * t * Math.max(0, -Math.cos(a));
+      const roll = 0.016 * t * t * Math.pow(Math.abs(Math.sin(a)), 2) + brimF * t * t * Math.max(0, Math.cos(a)) + 0.004 * t * t * Math.max(0, -Math.cos(a));
       return [dx * (1 + w / l), Y(roll + dy, z), z];
     });
     const b1 = mk(0.0012), b2 = mk(-0.0012);
@@ -114,25 +115,7 @@ export function addAccessories(K) {
   }
 
   // ===== אוזניות (שדרן) =====
-  if (acc.has('headphones')) {
-    const dark = lin('#23262c'), accent = C.trim, N = S(12, 8), path = [];
-    const e0 = surf(Math.PI / 2, 0.0, 0.0);
-    for (let k = 0; k <= N; k++) {
-      const a = -Math.PI / 2 + (Math.PI * k) / N; // מאוזן לאוזן
-      const el = Math.max(0.05, Math.PI / 2 - Math.abs(a)), p = surf(a < 0 ? -Math.PI / 2 : Math.PI / 2, el, 0.012);
-      const t = Math.abs(a) / (Math.PI / 2);
-      path.push({ c: [Math.sign(a || 1) * Math.max(Math.abs(p[0]), t > 0.8 ? Math.abs(e0[0]) + 0.02 : 0), p[1], 0.012], rs: 0.0125, ru: 0.004 });
-    }
-    const band = tube(path, 6, [0, 0, 1], { capEnd: false, n: 3 });
-    bld.add({ ...band, mat: MAT_GLOSS, rough: 0.4, w: HW, color: mulc(dark, 1.15) });
-    for (const sx of [-1, 1]) {
-      const x = Math.abs(e0[0]);
-      const cup = blob({ c: [sx * (x + 0.027), e0[1] - 0.012, 0.014], r: [0.0135, 0.036, 0.031], n: 2.8, seg: S([10, 5], [6, 3]) });
-      bld.add({ ...cup, mat: MAT_GLOSS, rough: 0.35, w: HW, color: (px) => (Math.abs(px) > x + 0.036 ? mixc(dark, accent, 0.55) : dark) });
-      const cu = blob({ c: [sx * (x + 0.012), e0[1] - 0.012, 0.014], r: [0.011, 0.037, 0.032], n: 2.6, seg: S([8, 3], [5, 2]) });
-      bld.add({ ...cu, mat: MAT_CLOTH, rough: 0.8, w: HW, color: lin('#101114') });
-    }
-  }
+  if (acc.has('headphones')) headset(K);
 
   // ===== משקפיים =====
   if (L.glasses) {
@@ -279,4 +262,29 @@ export function addAccessories(K) {
     bld.add({ ...blob({ c: [x, y, torsoFront(x, y) - 0.0045], r: [0.0032, 0.022, 0.0032], seg: [5, 2] }), mat: MAT_GLOSS, w: CW, color: lin('#1e3f7a') });
   }
   void MAT_SKIN; void F; void frontZ;
+}
+
+// אוזניות. behind — הקשת מאחורי העורף ולא מעל הראש (יוסף: לא נוגעת בכיפה, בשיער ובכובעים מהחנות)
+export function headset({ bld, B, C, q, head }, { behind = false, accent = C.trim } = {}) {
+  const hi = q.detail, S = (a, b) => (hi ? a : b), HW = [[B.head, 1]], surf = head.surf;
+  const dark = lin('#23262c'), N = S(12, 8), path = [];
+  const e0 = surf(Math.PI / 2, 0.0, 0.0);
+  if (behind) for (let k = 0; k <= N; k++) {
+    const u = (k / N) * 2 - 1, t = Math.abs(u), p = surf(Math.PI * (1 + u / 2), -0.34 * smooth(1, 0.45, t), 0.012); // מאוזן לאוזן, דרך העורף
+    path.push({ c: [p[0] + Math.sign(-u) * 0.017 * smooth(0.6, 1, t), p[1] - 0.012 * smooth(0.45, 1, t), p[2] + 0.014 * smooth(0.6, 1, t)], rs: 0.007, ru: 0.0035 });
+  } else for (let k = 0; k <= N; k++) {
+    const a = -Math.PI / 2 + (Math.PI * k) / N; // מאוזן לאוזן
+    const el = Math.max(0.05, Math.PI / 2 - Math.abs(a)), p = surf(a < 0 ? -Math.PI / 2 : Math.PI / 2, el, 0.012);
+    const t = Math.abs(a) / (Math.PI / 2);
+    path.push({ c: [Math.sign(a || 1) * Math.max(Math.abs(p[0]), t > 0.8 ? Math.abs(e0[0]) + 0.02 : 0), p[1], 0.012], rs: 0.0125, ru: 0.004 });
+  }
+  const band = tube(path, 6, behind ? [0, 1, 0] : [0, 0, 1], { capEnd: false, n: 3 });
+  bld.add({ ...band, mat: MAT_GLOSS, rough: 0.4, w: HW, color: mulc(dark, 1.15) });
+  for (const sx of [-1, 1]) {
+    const x = Math.abs(e0[0]);
+    const cup = blob({ c: [sx * (x + 0.027), e0[1] - 0.012, 0.014], r: [0.0135, 0.036, 0.031], n: 2.8, seg: S([10, 5], [6, 3]) });
+    bld.add({ ...cup, mat: MAT_GLOSS, rough: 0.35, w: HW, color: (px) => (Math.abs(px) > x + 0.036 ? mixc(dark, accent, 0.55) : dark) });
+    const cu = blob({ c: [sx * (x + 0.012), e0[1] - 0.012, 0.014], r: [0.011, 0.037, 0.032], n: 2.6, seg: S([8, 3], [5, 2]) });
+    bld.add({ ...cu, mat: MAT_CLOTH, rough: 0.8, w: HW, color: lin('#101114') });
+  }
 }

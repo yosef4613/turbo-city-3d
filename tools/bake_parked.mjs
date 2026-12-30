@@ -7,9 +7,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkInfo } from '../src/systems/vehicles/specs.js';
 import { buildCar } from '../src/systems/vehicles/mesh_car.js';
+import { CAR_SIZE } from '../src/shared/villa_cars.js';
 import { _debugSilhouette } from '../src/systems/traffic/farcars.js';
 
-const TYPES = ['sedan', 'hatch', 'polo', 'crossover', 'suv', 'minivan', 'pickup', 'ev', 'luxury', 'jeep', 'micro', 'workpickup', 'oldpickup', 'sport', 'turbo_taxi', 'turbo_van', 'turbo_pickup', 'firetruck'];
+const TYPES = ['sedan', 'hatch', 'polo', 'crossover', 'suv', 'minivan', 'pickup', 'ev', 'luxury', 'jeep', 'micro', 'workpickup', 'oldpickup', 'sport', 'turbo_taxi', 'turbo_van', 'turbo_pickup', 'firetruck',
+  // הרכבים של אי הדקל (shared/villa_cars.js)
+  ...Object.keys(CAR_SIZE)].filter((t, i, a) => a.indexOf(t) === i);
 const r = (v) => Math.round(v * 1000) / 1000;
 const out = {};
 for (const t of TYPES) {

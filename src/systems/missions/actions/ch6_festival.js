@@ -33,7 +33,7 @@ const keepDark = (E, name) => { if (!(name === 'night' ? nightOk : eveningOk)(E.
 // ---------- m29.s1 — הרמקולים: טכנאי ליד דלת התחנה, והפריקה מאחורי הבמה ----------
 function m29Speakers(k) {
   const { st, E, s } = k;
-  let tech = false, told = false, near = false, moved = false;
+  let tech = false, told = false, moved = false;
   const spot = (p) => ({ x: p.x, z: p.z, h: SQ.h });
   return {
     enter() { keepDark(E, 'evening'); st.drop = { ...SPOTS.unload, label: 'מאחורי הבמה' }; st.spots = [spot(SPOTS.speakerR), spot(SPOTS.speakerL)]; },
@@ -48,7 +48,6 @@ function m29Speakers(k) {
         k.after(4, () => { if (k.N && k.N.get('fest_tech')) k.N.wave('fest_tech', false); });
       }
       if (tech && ph === 'pick' && !told && dist(p, L[0].group.position) < 5) { told = true; k.look('fest_tech', { x: p.x, z: p.z }); k.note('הטכנאי: "שני הרמקולים בדוקים. בזהירות עם המשקל."'); }
-      if (ph === 'drop' && !near && st.t0 != null && k.M.t - st.t0 > 16 && !E.busy(k.M)) { near = true; k.say([{ char: 'rivi', text: 'הרחובות סביב הכיכר מלאים אנשים. תיכנס מרחוב הספר — הפריקה מאחורי הבמה.' }], 'msg'); }
       if (ph === 'install' && !moved) { moved = true; st.spots[0] = st.spots[1]; } // מחברים ליד הרמקול השני, שם כבר עומדים
       return undefined;
     },
@@ -381,15 +380,7 @@ function helpCarry(k, id) {
 // ---------- m28.s1 — החרט מסיים, מעמיסים בשניים, נסיעת לילה עדינה, ופנימה עם שבתאי ----------
 function m28Gear(k) {
   const { st, E, N } = k;
-  let ws = null, sp = null, spin = 0, speed = 9, made = null, works = false, L = null, carry = '', quiet = 0, far = false;
-  // הנסיעה ארוכה (כ-3 דק'): אחרי 32 שנ' של שקט — הודעה קצרה מהצוות. האחרונה מחכה לאי
-  const TEXTS = [
-    ['shabtai', 'פיניתי מקום ליד המנגנון. הכננת מוכנה, והתה רותח.'],
-    ['yoni', 'אני ער! תגיד לשבתאי שישאיר לי בורג אחד לסובב.'],
-    ['shmuel', 'נוסע עם גלגל שיניים באמצע הלילה? לאט־לאט. גם גלגלים צריכים לישון.'],
-    ['shuki', 'פעם ראשונה שאני אומר את זה: אל תמהר.'],
-    ['rivi', 'אני רואה אותך במפה. הכביש פנוי עד המגדלור.'],
-  ];
+  let ws = null, sp = null, spin = 0, speed = 9, made = null, works = false, L = null, carry = '';
   const gear = () => st.rp && st.rp.list[0];
   const tray = () => ({ x: ws.P(0, 1.45, 0).x, y: ws.Y + 0.3, z: ws.P(0, 1.45, 0).z });
   const putGear = (y, q) => { const g = gear(); if (!g) return; g.group.position.set(q.x, y, q.z); g.group.rotation.set(0, 0, 0); };
@@ -427,11 +418,6 @@ function m28Gear(k) {
       // סוחבים בשניים
       if (g.state === 'carry' && ph === 'load' && carry !== 'turner') { carry = 'turner'; helpCarry(k, 'fest_turner'); }
       if (ph === 'drop' && carry === 'turner') { carry = 'done'; if (N && N.get('fest_turner')) { N.follow('fest_turner', null); N.wave('fest_turner', true); k.after(5, () => N.get('fest_turner') && N.wave('fest_turner', false)); } }
-      if (ph === 'drop') {
-        if (E.busy(k.M)) quiet = 0; else quiet += dt;
-        if (!far && p.x < 640 && !E.busy(k.M)) { far = true; quiet = 0; k.say([{ char: 'shabtai', text: 'אני רואה פנסים על הגשר. זה אתה? הדלת פתוחה.' }], 'msg'); }
-        else if (quiet > 32 && TEXTS.length && dist(p, TOWER) > 260) { quiet = 0; const [char, text] = TEXTS.shift(); k.say([{ char, text }], 'msg'); }
-      }
       if (!works && (ph === 'drop' || ph === 'load') && dist(p, WORKS) < 230) { works = true; buildWorks(k); }
       if (!L && dist(p, TOWER) < 150 && !inShop) {
         L = lighthouseRoom(k); L.gear(false); L.lamp(true);

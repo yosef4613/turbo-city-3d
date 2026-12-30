@@ -332,8 +332,10 @@ export const HOOKS = {
       st.wt += dt; setWipe(st.w0 + (1 - st.w0) * clamp(st.wt / 1.6, 0, 1));
       return null;
     },
-    exit(M, s, st, E) { setWipe(1); yoniUp(E, false); },
+    // זאב נפרד כשיוסף כבר חופשי לזוז ולהיכנס לטנדר — לא עוד שמונה שניות של שליטה נעולה. ריבי מתקשרת אחריו (talk מחכה ל-E.busy)
+    exit(M, s, st, E) { setWipe(1); yoniUp(E, false); if (s.bye) E.sayRaw(M.id, s.bye); },
   },
   // ריבי בטלפון: כבר אפשר לצאת לדרך — הקו במפה מוביל אל השוק, שם מתחילה משימה 3
-  'm02.s6': { enter(M, s, st, E) { garageFront(E); setWipe(1); if (G) G.want = 1; st.mk = E.place('old_town_market', 'road'); }, target: (M, s, st) => (st.mk ? { x: st.mk.x, z: st.mk.z, radius: 15, label: 'השוק' } : null) },
+  'm02.s6': { enter(M, s, st, E) { garageFront(E); setWipe(1); if (G) G.want = 1; st.mk = E.place('old_town_market', 'road'); },
+    tick(M, s, st, E) { const N = npcOf(E), c = E.speaking(), on = !!(c && c.char === 'zeev'); if (N && N.get('zeev') && on !== !!st.zt) { st.zt = on; N.talk('zeev', on); if (N.wave) N.wave('zeev', on); } return null; }, target: (M, s, st) => (st.mk ? { x: st.mk.x, z: st.mk.z, radius: 15, label: 'השוק' } : null) },
 };

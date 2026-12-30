@@ -40,7 +40,7 @@ export async function prepareBuilding({ ctx, B, quality, pause }) {
   }
   mark('geo'); 
   const glassMat = createGlassMaterial(U);
-  for (const [si, me] of await signs.build(quality === 'low' ? 1536 : 2048, pause)) ST[si].inner.add(me);
+  const signMeshes = await signs.build(quality === 'low' ? 1536 : 2048, pause); for (const [si, me] of signMeshes) ST[si].inner.add(me);
   await pause(); mark('signs');
   const leafGeo = makeLeaf();
   for (const Q of ST) {
@@ -55,7 +55,7 @@ export async function prepareBuilding({ ctx, B, quality, pause }) {
   }
   // התנגשויות, ניווט וראות — גם הם מראש
   await pause(); const walker = createWalker(plan, ST.map((q) => q.b.col)), nav = createNav(plan, walker), sight = createSight(plan); await pause(); await nav.prepare(pause); mark('nav');
-  return { B, plan, U, signs, root, ST, glassMat, leafGeo, walker, nav, sight, ms, quality, dispose() { signs.dispose(); for (const Q of ST) { Q.b.light.tex.dispose(); Q.b.main.geo.dispose(); Q.mat.dispose(); if (Q.glass) { Q.glass.geometry.dispose(); Q.glass.dispose(); } for (const L of Q.leaves) { if (L.im.geometry !== leafGeo) L.im.geometry.dispose(); L.im.dispose(); } for (const p of Q.props) p.me.geometry.dispose(); } for (const [, me] of this.signMeshes || []) me.geometry.dispose(); leafGeo.dispose(); glassMat.dispose(); } };
+  return { B, plan, U, signs, signMeshes, root, ST, glassMat, leafGeo, walker, nav, sight, ms, quality, dispose() { signs.dispose(); for (const Q of ST) { Q.b.light.tex.dispose(); Q.b.main.geo.dispose(); Q.mat.dispose(); if (Q.glass) { Q.glass.geometry.dispose(); Q.glass.dispose(); } for (const L of Q.leaves) { if (L.im.geometry !== leafGeo) L.im.geometry.dispose(); L.im.dispose(); } for (const p of Q.props) p.me.geometry.dispose(); } for (const [, me] of signMeshes) me.geometry.dispose(); leafGeo.dispose(); glassMat.dispose(); } };
 }
 
 // ---------- רואים פנימה והחוצה (shared/see_through.js) ----------
@@ -114,7 +114,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     /** תפריט: options = [{label, run}] */
     /** סוגר דף פתוח (civic_build.js · sheet) ומחזיר את השליטה; false — לא היה דף */
     closeSheet() { if (!R._sheet) return false; R._sheet.close(); return true; },
-    menu(title, options) { S.menu = { id: 'rooms:' + B.id + ':' + ++menuN, title, options }; call('ui', 'choice', S.menu.id, title, options.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); },
+    menu(title, options) { S.menu = { id: 'rooms:' + B.id + ':' + ++menuN, title, options }; call('ui', 'choice', S.menu.id, title, options.map((o, i) => ({ id: i, label: o.label, item: o.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'auto' }); },
     /** משפט של דמות (כתובית קצרה) + תנועת דיבור */
     say(P, text, sec = 3.6) { if (typeof P === 'string') P = people.get(P); if (P) { P.anim.talk(true); P.talkT = sec; P.faceT = { x: st.x, z: st.z }; } toast((P && P.d.name ? P.d.name + ': ' : '') + text, 'talk', sec * 1000); },
     /** פעולה שלוקחת זמן: יוסף עומד במקום, פס התקדמות, ואז done() */
@@ -176,7 +176,8 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   // הפתחים שדרכם רואים את הרחוב של הדלת doorId: הדלת עצמה, והחלונות באותה חזית
   function outs(doorId, y) {
     const e = exits.find((q) => q.id === doorId); if (!e) return null; const { D, out: o } = e, L = [{ x: origin.x + D.x + o[0] * 2.16, y, z: origin.z + D.z + o[1] * 2.16, nx: o[0], nz: o[1], w: D.w + 0.8, h: D.h + 0.4, up: origin.y + plan.storeys[e.si].y - y }];
-    const W = []; for (const Q of plan.storeys) for (const w of Q.wins || []) if (w.out[0] * o[0] + w.out[1] * o[1] > 0.9 && Math.abs((w.x - D.x) * o[0] + (w.z - D.z) * o[1]) < 8) W.push([Math.hypot(w.x - D.x, w.z - D.z) + 8 * Math.abs(Q.i - e.si), { x: origin.x + w.x, y, z: origin.z + w.z, nx: o[0], nz: o[1], w: w.w, h: w.h, up: origin.y + Q.y + w.y - y }]);
+    const W = []; for (const Q of plan.storeys) for (const w of Q.wins || []) if ((!w.only || w.only === doorId) && w.out[0] * o[0] + w.out[1] * o[1] > 0.9 && Math.abs((w.x - D.x) * o[0] + (w.z - D.z) * o[1]) < 8) W.push([Math.hypot(w.x - D.x, w.z - D.z) + 8 * Math.abs(Q.i - e.si), { x: origin.x + w.x, y, z: origin.z + w.z, nx: o[0], nz: o[1], w: w.w, h: w.h, up: origin.y + Q.y + w.y - y }]);
+    { const all = plan.storeys[e.si].wins, s = all && all.find((q) => q.solo); if (s) return W.map((q) => q[1]); } // מקום עם תפאורה משלו מעבר לזכוכית: הצילום רק מאחוריה
     return L.concat(W.sort((a, b) => a[0] - b[0]).map((q) => q[1]));
   }
   const pose = { x: 0, z: 0, y: 0, mode: 'foot', foot: true, heading: 0 };

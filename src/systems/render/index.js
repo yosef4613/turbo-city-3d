@@ -26,6 +26,7 @@ import { createAutoQuality, AQ } from './autoq.js';
 import { createVariants } from './variants.js';
 import { createGpuProbe } from './gpuprobe.js';
 import { uploadGeometry } from '../../core/interior_loader.js';
+import { uploadLate } from '../../core/late_textures.js';
 import { warmTreeBake } from '../world/vegetation.js';
 import { precompile, waitPrograms, warmDraw, drawables, submitOnly, DRAW_LATE } from './precompile.js';
 import { buildName } from '../../core/blackbox.js';
@@ -157,7 +158,7 @@ export default function createRender() {
   const sunV = new THREE.Vector3(0, 1, 0);
   const shCam = new THREE.Vector3(1e9, 0, 0);
   let shSkipped = false, shAuto = true, shOwn = true;
-  let viewOn = true, viewR = 0, viewOv = null, viewNear = VIEW.near;
+  let viewOn = true, viewR = 0, viewOv = null, viewNear = VIEW.near, viewMax = Infinity;
   const viewPrev = new THREE.Vector3(1e9, 0, 0);
 
   // סדר הציור (ראו DRAW למעלה): המחלקה נשמרת לכל רשת (WeakMap — בלי לגעת באובייקטים של מערכות אחרות)
@@ -339,7 +340,7 @@ export default function createRender() {
     // ease-out: מתון ליד h0 (כביש מוגבה לא "נושם"), נפתח מהר למעלה (תצפית בגבעות ~194 מ' → ~3 ק"מ)
     // r5-fly: מכלי טיס — עד VIEW.fly (העיר שמעבר נמזגת לאובך; כל ק"מ נוסף הוא עוד ~20 אריחים)
     const F = FV.on ? VIEW.far + (VIEW.fly - VIEW.far) * FV.k : VIEW.far;
-    return viewNear + Math.max(0, F - viewNear) * (1 - (1 - k) * (1 - k));
+    return Math.min(FV.on ? Infinity : viewMax, viewNear + Math.max(0, F - viewNear) * (1 - (1 - k) * (1 - k)));
   }
   function updateView(dt) {
     const V = ATMO.view.value;
@@ -896,6 +897,8 @@ export default function createRender() {
     camera: () => camera,
     renderer: () => renderer,
     canvas: () => (renderer ? renderer.domElement : null),
+    // המאגר שהסצנה מצוירת אליו (medium/high), או null — ישר למסך (low). מי שמצייר לחימום בלי זה מהדר תוכנית אחרת (core/interior_loader.js)
+    sceneTarget: () => (post && post.composer && post.composer.inputBuffer) || null,
     hasWebGL: () => !!renderer,
     // גאומטריה / טקסטורת נתונים שלא משתנות: אחרי ההעלאה לכרטיס המערכים יוצאים מהזיכרון (keep.js). אחרי זה לא קוראים את attribute.array
     // מקמפל את התוכניות של עצם שנכנס לסצנה באמצע המשחק, לפני שהוא מוצג (מוסתר בינתיים). Promise → true
@@ -946,6 +949,8 @@ export default function createRender() {
     // r5-boats: wind(out) — הרוח שמצוירת בגלים: לאן היא נושבת (וקטור יחידה x, z) והעוצמה k ‏0–1
     wind(out = {}) { const k = wx && wx.S && wx.S.cur ? Number(wx.S.cur.wind) || 0 : 0.35; out.x = 0.907; out.z = 0.42; out.k = k; return out; },
     waveAt: (x, z, t = ctx.clock.t) => (water ? water.waveAt(x, z, t) : 0),
+    // כולל הגלים הקטנים: בדיוק פני המים שרואים (לדברים שצפים). depth — עומק המים שם
+    surfaceAt: (x, z, depth = 6) => (water && water.surfaceAt ? water.surfaceAt(x, z, depth, ctx.clock.t) : 0),
     sunDirection: () => { lightAt(ctx.clock.tod); return { x: sunDirOut.x, y: sunDirOut.y, z: sunDirOut.z }; }, // עותק (הקוראים שומרים ערכים)
     isNight: () => lightAt(ctx.clock.tod).sun.elevDeg < 0.5,
     // צבעי השמיים של הרגע (שעה + מזג אוויר) לתוך צבעים קיימים — להשתקפות המזויפת בחלונות ובשלוליות (city), בלי טבלה נפרדת
@@ -969,6 +974,8 @@ export default function createRender() {
     // גובה המאגר שהסצנה מצוירת אליו (r4-fast2x) — לגודל של נקודות אור (gl_PointSize); לא גובה הקנבס
     sceneHeight: () => (post && post.pipe ? post.size()[1] : renderer ? renderer.domElement.height : 720),
     setCameraOverride(pose) { override = pose && [pose.x, pose.y, pose.z, pose.lx, pose.ly, pose.lz].every(Number.isFinite) ? pose : null; }, // ערך לא תקין — המצלמה הרגילה, ולא NaN
+    // תקרה לטווח הראייה ב-low (מ'), או null — בלי: בתוך בית שרואים ממנו את העיר רק דרך חלונות (home/n7)
+    setViewMax(m) { viewMax = Number.isFinite(m) && m > 0 ? m : Infinity; viewR = 0; },
     // מצב פנים (הטרמינל): layer — שכבת three שרק אותה המצלמה מציירת; 0 — חזרה לעולם. בפנים לא מציירים את מפת הצל
     setInterior(layer) { interior = layer | 0; if (camera) camera.layers.set(interior || 0); return interior; },
     // צילום אחד של הפנים מבחוץ (shared/see_through.js): מצויר לקנבס בתוך הפריים, לפני הציור הרגיל (שמוחק אותו) — אותן תוכניות
@@ -1053,6 +1060,9 @@ export default function createRender() {
       {
         // GPU בתוכנה → מתחילים באיכות low (אפשר לשנות בהגדרות; ?rq=high כופה רמה התחלתית — לצילומים)
         const gl = renderer.getContext();
+        // three שואל את הכרטיס על אלה בהעלאה הראשונה — באמצע ההידור, והחוט הראשי מחכה לו. כאן: ערכי ברירת המחדל נכנסים לזיכרון של three מראש
+        for (const k of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_IMAGE_HEIGHT, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS, gl.UNPACK_SKIP_IMAGES]) renderer.state.pixelStorei(k, 0);
+        renderer.capabilities.getMaxAnisotropy();
         const info = gl.getExtension('WEBGL_debug_renderer_info');
         const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
         // ?rsoft=0 — לבדיקות: GPU בתוכנה כאילו הוא כרטיס אמיתי (המסלול של המשחק האמיתי — האוטומטית, גודל הקנבס)
@@ -1091,7 +1101,7 @@ export default function createRender() {
       normalP = takePrebuilt('water.normal').then(primeNormal);
       water = createWater({ quality, weak, refl: wrefl, lakes: 'later', sectors: ctx.params.get('wsec') !== '0' }); // המסכה האמיתית — ב-world:loaded (או ב-prewarm)
       scene.add(water.mesh);
-      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0' });
+      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0', depthOnly: ctx.params.get('shcolor') !== '1' });
       variants = createVariants({ shadows, renderer, scene });
       // השתקפות המים — מעבר נפרד לפני הציור הראשי (water.js renderReflection): אחרי הווים של הצללים ושל העיר (city מוסיף את
       // שלו מאוחר יותר ורץ ראשון), ורק למצלמה הראשית
@@ -1130,6 +1140,7 @@ export default function createRender() {
       on(renderer.domElement, 'webglcontextrestored', onRestored, false);
       ctx.on('settings:changed', onSettings);
       ctx.on('clock:phase', () => { envDirty = true; });
+      if (!(ctx.sync ?? ctx.test) || ctx.params.has('run')) ctx.on('core:ready', () => setTimeout(() => uploadLate(renderer, scene).catch((e) => ctx.warn('אטלסים מאוחרים', e && e.message)), 1000));
       ctx.on('core:ready', () => { if (later === 0 && !(ctx.sync ?? ctx.test)) setTimeout(() => ctx.emit('render:programs-ready', {}), 1500); if (later === 1) setTimeout(() => (ctx.api('core').mode() === 'play' ? beforePlay() : startLater()), 400); }); // אחרי שמסך הפתיחה כבר מצויר
       ctx.on('core:mode', (e) => { if (e && e.mode === 'play') beforePlay(); });
       ctx.on('world:loaded', () => {
@@ -1156,6 +1167,8 @@ export default function createRender() {
             setPost: (on) => { probeNoPost = !on; },
             setShadowPass: (on) => { probeNoShPass = !on; },
             setShadows: (on) => shadows.setEnabled(on),
+            setShColor: (on) => shadows.setColor(on),
+            sceneRT: () => (post && post.pipe ? post.composer.inputBuffer : null),
             setPcf5: (on) => shadows.setPcf4(!on && ctx.params.get('pcf') !== '5'),
             // מאגר הסצנה HalfFloat במקום R11G11B10 (בונים את ה-postfx מחדש)
             // ה-postfx הישן גם ב-low (ההשוואה לציור הישיר)
@@ -1325,7 +1338,10 @@ export default function createRender() {
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);
       if (post && post.warm) post.warm(); // הטון ישר לקנבס — כשהרזולוציה הדינמית מגיעה ל-100% (לפני ההמתנה של precompile)
-      const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000, onProgress, warm: !(ctx.sync ?? ctx.test), pick: splitLoad() ? shown : null });
+      // כל השיידרים נשלחו ומכאן רק מחכים להם — החוט הראשי פנוי לעבודה של מי שרוצה להקדים (הסרט: ui/opening/index.js)
+      let told = false;
+      const waiting = (p) => { if (!told) { told = true; ctx.emit('render:waiting', {}); } if (onProgress) onProgress(p); };
+      const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000, onProgress: waiting, warm: !(ctx.sync ?? ctx.test), pick: splitLoad() ? shown : null });
       bakeLate();
       if (splitLoad()) { later = 1; variants.setPatient(true); } else dropSlow();
       if (!(ctx.sync ?? ctx.test) && ctx.params.get('acomp') !== '0') { live = true; variants.setAsync(true); }

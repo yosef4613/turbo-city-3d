@@ -468,6 +468,8 @@ export function createLight({ ctx, sw, mats }) {
       // הדלתות: הסף והכיוון החוצה (לבדיקות ולמשימות)
       door: { x: LF.P(R.doorU, 0)[0], z: LF.P(R.doorU, 0)[1], heading: foot.h }, topDoor: { x: TOP.P(R.upU, 0)[0], z: TOP.P(R.upU, 0)[1], heading: land.h },
       climb: () => start('climb'), descend: () => start('descend'),
+      // דלת הכניסה למטה (למפה — "לאן נוסעים?")
+      door: () => { const p = LF.P(R.doorU, 0), o = out(LF), n = Math.hypot(o[0], o[1]) || 1; return { x: p[0], z: p[1], nx: o[0] / n, nz: o[1] / n, name: PALM.lightName }; },
     },
   };
 }

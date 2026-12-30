@@ -695,8 +695,9 @@ const garage_build = {
 export const HANDLERS = { garage_build };
 // התריס הישן פתוח כבר כשמביאים את הארגזים (לא צץ מול העיניים)
 const early = { tick(M, s, st, E, dt) { if ((st.gt = (st.gt ?? 1) + dt) > 1) { st.gt = 0; const q = E.api('world').poi('garage_turbo'); if (q && D(E.pos(), q) < 230) shutterOpen(E); } return null; } };
-// שמירה שנעשתה באמצע ההרכבה זוכרת ש"יוני במוסך" — בכל שלב אחר הוא חוזר להיות החבר לדרך
-const heal = { enter(M, s, st, E) { if (s.type === 'garage_build') return; const N = npcOf(E), c = N && N.companion && quiet(() => N.companion()); if (c && c.want === false) quiet(() => N.companion({ with: true })); } };
+// שמירה שנעשתה באמצע ההרכבה זוכרת ש"יוני במוסך" — בשאר השלבים של m08 הוא חוזר להיות החבר לדרך.
+// רק ב-m08: קודם זה רץ בכל המשימות, והחזיר את יוני גם כששלב שלח אותו (הוא עמד גלוי ליד יוסף המסתתר ב-m17)
+const heal = { enter(M, s, st, E) { if (M.id !== 'm08' || s.type === 'garage_build') return; const N = npcOf(E), c = N && N.companion && quiet(() => N.companion()); if (c && c.want === false) quiet(() => N.companion({ with: true })); } };
 // ההקפה: economy קובע שדרוגים לפי מה שנקנה בכל כניסה לרכב, והמתנה של m08 נרשמת שם רק בסוף המשימה — עד אז מחזירים את מה שהרכבנו
 const lap = {
   tick(M, s, st, E, dt) {

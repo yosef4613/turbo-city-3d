@@ -17,6 +17,9 @@ const sk = await h.ev((to) => {
   }
   return { seq, at: null };
 }, from);
+// הדילוג משאיר כמה מכוניות של משימות באותה נקודה, זו בתוך זו, והנהג נתקע ביניהן: משאירים רק אחת
+const extra = await h.ev(() => { const T = window.__TC3D, V = T.api('vehicles'), me = T.api('player').vehicle(), L = V.list().filter((v) => v.driver !== 'ai' && v.id !== me), keep = []; let n = 0; for (const v of L) { if (keep.some((k) => Math.hypot(k.x - v.x, k.z - v.z) < 4)) { V.despawn(v.id); n++; } else keep.push({ x: v.x, z: v.z }); } window.__H.step(30); return n; });
+if (extra) console.log('מכוניות כפולות שהוסרו:', extra);
 console.log('דילגתי:', sk.seq.join(' '), '→', sk.at);
 for (let k = 0; k < 300 && (await st()).comms; k++) await h.ev(() => { for (let i = 0; i < 6; i++) { window.__H.tap('action', 2); window.__H.step(20); } });
 await h.ev(() => { const E = window.__TC3D.api('police'); if (E.clear) E.clear('test'); }); await h.pull(); h.timeline.length = 0;

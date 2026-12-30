@@ -284,27 +284,36 @@ export function buildStatic(plan, { env, ctx, world }) {
   }
 
   function parking() {
-    // חניה קטנה (8 מקומות) מדרום לכיכר, ורמפה קצרה מקצה הדרך המפותלת (hills_road_top)
+    // חניה קטנה (8 מקומות) מדרום לכיכר. המשטח יושב על המדרון בשיפוע הקרקע (קודם — לוח ישר, גבוה עד 9 מ' בקצה), ולכן נוסעים בו על
+    // הקרקע עצמה, בלי סיפון; כניסה רחבה מקצה הדרך המפותלת (hills_road_top) עולה על המדרכה ויורדת אליו, כמו כל כניסה לרכב
     const road = world.poi.find((q) => q.id === 'hills_road_top');
     if (!road) return;
-    const lx0 = 3430, lx1 = 3478, lz = 589;
-    let ym = -1e9; for (let x = lx0; x <= lx1; x += 4) for (const z of [lz - 5, lz + 5]) ym = Math.max(ym, H(x, z));
-    const y = Math.round((ym + 0.08) * 100) / 100;
-    const g = env.geo((lx0 + lx1) / 2, lz, 'walls');
-    const gMin = Math.min(...[lx0, lx1].map((x) => H(x, lz)));
-    g.box((lx0 + lx1) / 2, Math.min(gMin, y) - 1.0, lz, lx1 - lx0, 11, y - Math.min(gMin, y) + 1.0, 0, CC.concD, PL, { topCol: col('#6e7073'), topPar: [K.ASPHALT, 0, 3, 0] });
-    addDeck([lx0 - 12, lz - 6], [lx0, lz], H(lx0 - 12, lz - 6), y, 3.6);
-    addDeck([lx0, lz], [lx1, lz], y, y, 5.6);
-    for (let i = 0; i <= 8; i++) { const x = lx0 + 3 + (i * (lx1 - lx0 - 6)) / 8; g.box(x, y, lz + 2.3, 0.12, 4.6, 0.03, 0, CC.white, PL); }
-    g.box((lx0 + lx1) / 2, y, lz - 0.1, lx1 - lx0 - 4, 0.12, 0.03, 0, CC.white, PL);
-    // שלט "חניה" ועמוד
-    const sx = lx1 + 1.6;
-    g.cyl(sx, y, lz, 0.06, 0.06, 2.4, 6, CC.dark, PL);
+    const x0 = 3430, x1 = 3464, z0 = 583.5, z1 = 594.5, NX = 16, NZ = 5, AS = [K.ASPHALT, 0, 3, 0], colr = col('#5a5752');
+    const g = env.geo((x0 + x1) / 2, 589, 'ground'), m = env.geo((x0 + x1) / 2, 589, 'marks'), w = env.geo((x0 + x1) / 2, 589, 'walls');
+    const Y = (p, e) => [p[0], H(p[0], p[1]) + 0.12 + e, p[1]];
+    const at = (i, j) => [x0 + ((x1 - x0) * i) / NX, z0 + ((z1 - z0) * j) / NZ];
+    const quad = (a, b, c, d) => face(g, a, b, c, d, colr, AS, [0, 1, 0]);
+    for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) quad(Y(at(i, j), 0), Y(at(i + 1, j), 0), Y(at(i + 1, j + 1), 0), Y(at(i, j + 1), 0));
+    // הכניסה: מהאספלט של הקצה העגול (רדיוס 5.5, ואחריו מדרכה של 1.6 מ' בגובה השפה הפנימית שלה), מעל המדרכה, ואל הצלע המערבית
+    const arc = (r, j) => { const a = 0.14 + (0.94 * j) / NZ; return [road.x + Math.cos(a) * r, road.z + Math.sin(a) * r]; };
+    const mix = (j, t) => { const p = arc(7.3, j), q = at(0, j); return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; };
+    const walk = (r, j) => { const p = arc(r, j); return [p[0], Math.max(H(p[0], p[1]), H(...arc(5.5, j))) + 0.29, p[1]]; };
+    const rows = [(j) => Y(arc(4.6, j), 0), (j) => walk(5.4, j), (j) => walk(7.3, j), (j) => Y(mix(j, 0.35), 0), (j) => Y(mix(j, 0.68), 0), (j) => Y(at(0, j), 0)];
+    for (let r = 0; r + 1 < rows.length; r++) for (let j = 0; j < NZ; j++) quad(rows[r](j), rows[r + 1](j), rows[r + 1](j + 1), rows[r](j + 1));
+    // אבן שפה מסביב: מהמדרכה, לאורך הצפון, המזרח והדרום, וחזרה אל המדרכה
+    const edge = [mix(0, 0.1), mix(0, 0.5)]; for (let i = 0; i <= NX; i += 2) edge.push(at(i, 0)); edge.push(at(NX, 2.5)); for (let i = NX; i >= 0; i -= 2) edge.push(at(i, NZ)); edge.push(mix(NZ, 0.5), mix(NZ, 0.1));
+    for (let i = 0; i + 1 < edge.length; i++) { const a = Y(edge[i], -0.02), b = Y(edge[i + 1], -0.02); w.beam(a[0], a[1], a[2], b[0], b[1], b[2], 0.26, CC.concTop, PL); }
+    // הסימון: קו לאורך החניה, ו-9 קווים בין המקומות
+    const line = (ax, az, bx, bz, hx, hz) => { const n = 4, P = (t, s) => Y([ax + (bx - ax) * t + hx * s, az + (bz - az) * t + hz * s], 0.02); for (let i = 0; i < n; i++) face(m, P(i / n, -1), P((i + 1) / n, -1), P((i + 1) / n, 1), P(i / n, 1), CC.white, PL, [0, 1, 0]); };
+    for (let i = 0; i <= 8; i++) { const x = x0 + 1 + (i * (x1 - x0 - 2)) / 8; line(x, 589.4, x, z1 - 0.3, 0.07, 0); if (i < 8) line(x, 589.4, x + (x1 - x0 - 2) / 8, 589.4, 0, 0.07); }
+    // שלט "חניה" בצד הכניסה, פונה אל מי שבא מהדרך
+    const sx = x0 + 0.8, lz = z0 - 0.9, y = H(sx, lz);
+    w.cyl(sx, y, lz, 0.06, 0.06, 2.5, 6, CC.dark, PL);
     const pk = board.cell(256, 256, (x2, w, h) => { x2.fillStyle = '#1b4f9c'; x2.fillRect(0, 0, w, h); x2.strokeStyle = '#fff'; x2.lineWidth = 10; x2.strokeRect(10, 10, w - 20, h - 20); x2.fillStyle = '#fff'; x2.font = `900 170px ${FONT}`; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillText('P', w / 2, h / 2 + 8); });
-    board.add(pk, new THREE.PlaneGeometry(0.9, 0.9), sx, y + 2.0, lz + 0.08, 0, SIGN_EM);
-    board.add(pk, new THREE.PlaneGeometry(0.9, 0.9), sx, y + 2.0, lz - 0.08, Math.PI, SIGN_EM);
+    board.add(pk, new THREE.PlaneGeometry(0.9, 0.9), sx + 0.08, y + 2.1, lz, Math.PI / 2, SIGN_EM);
+    board.add(pk, new THREE.PlaneGeometry(0.9, 0.9), sx - 0.08, y + 2.1, lz, -Math.PI / 2, SIGN_EM);
     out.signs += 2;
-    out.lot = { x0: lx0, x1: lx1, z: lz, y };
+    out.lot = { x0, x1, z0, z1 };
   }
 
   const res = { top: station(plan.top, 'top'), bottom: station(plan.bottom, 'bottom') };

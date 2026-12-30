@@ -20,6 +20,7 @@ export const APPS = [
   { id: 'growth', name: 'טורבו גדל', icon: 'trophy', c: '#f5b700', when: (U) => !!(U.api('economy', 'unlocked', 'garage')) },
   { id: 'radio', name: 'רדיו', icon: 'radio', c: '#ff5a5f' },
   { id: 'business', name: 'נכסים', icon: 'shop', c: '#c24f86' },
+  { id: 'stuff', name: 'הדברים שלי', icon: 'briefcase', c: '#c9862e' }, // apps/stuff.js: כל מה שקנית ויש לך
   { id: 'flights', name: 'טיסות', icon: 'plane', c: '#3f7fd8' },     // לוח הטיסות של השדה (apps/flights.js)
   { id: 'house', name: 'הבית', icon: 'home', c: '#3f9a6a' }, // r3-home8: בית השחקן — רמות, קנייה, הצצה (apps/house.js)
   { id: 'air', name: 'כלי טיס', icon: 'plane', c: '#1d6f9c', when: (U) => { const i = U.api('air', 'info'); return !!(i && i.app); } }, // r5-air-shop: ההאנגר והרישיונות (apps/air.js)
@@ -27,6 +28,7 @@ export const APPS = [
   { id: 'licenses', name: 'רישיונות', icon: 'wheel', c: '#2a74c4' }, // r5c-d: apps/licenses.js
   { id: 'save', name: 'שמירה', icon: 'save', c: '#4aa86a' },
   { id: 'settings', name: 'הגדרות', icon: 'gear', c: '#7d8c99' },
+  { id: 'fish', name: 'יומן דגים', icon: 'fish', c: '#1b8fb8', when: (U) => !!U.api('fishing', 'journal') }, // הדיג הגדול (fishing/life/app.js)
   // יומן רב־החובל (apps/journal.js) — רק אחרי שנפתח (m11)
   { id: 'journal', name: 'יומן', icon: 'book', c: '#b8874a', when: (U) => { const j = U.api('missions', 'journal'); return !!(j && j.on); } },
 ];
@@ -130,7 +132,7 @@ export function createPhone(U) {
         h('div', { class: 'ph-hero' },
           h('div', { class: 't', text: t.label }),
           h('div', { class: 'wx' }, weatherEl(t.weather, t.night, 38), h('div', { text: WEATHER_NAME[t.weather] || '' })),
-          h('div', { class: 'd', text: 'יום ' + t.dayName + ' · ' + (t.district || 'טורבו סיטי') }),
+          h('div', { class: 'd', text: t.dayName + ' · ' + (t.district || 'טורבו סיטי') }),
           h('div', { class: 'm' }, h('span', { text: 'בחשבון' }), h('b', { dir: 'ltr', text: fmtMoney(money) }))),
         grid,
         h('div', { class: 'ph-hint', text: 'חצים · Enter · Backspace — חזרה · P — סגירה' }),
@@ -272,6 +274,7 @@ export function createPhone(U) {
         h('div', { style: { display: 'flex', gap: '8px', margin: '10px 0 4px' } },
           btn('מפה מלאה', () => { close(); U.openMap(); }, 'primary', 'map'),
           route ? btn('בטל GPS', () => { U.setGps(null, { user: true }); refresh(); }, '', 'close') : null),
+        item('places', iconEl('door', 26, tok['tc-ok']), 'לאן נוסעים?', 'כל המקומות שנכנסים אליהם', h('span', { class: 'pill blue', text: 'לרשימה' }), () => { close(); U.openPlaces(); }),
         sec('יעדים מהירים'),
         dest('player_home', 'הבית שלי', 'home'),
         dest('garage_turbo', 'המוסך של טורבו', 'wrench'),
@@ -322,7 +325,7 @@ export function createPhone(U) {
         r._act = () => {
           if (!next) return;
           if (U.api('economy', 'buyUpgrade', part)) { U.toast('שודרג: ' + PART_NAME[part] + ' ' + (cur + 1), { kind: 'ok', icon: 'upgrades' }); refresh(); }
-          else U.toast('אין מספיק כסף', { kind: 'warn' });
+          else U.toast(U.api('economy', 'whyNot', b.id) || 'אי אפשר לקנות עכשיו', { kind: 'warn' });
         };
         r.addEventListener('click', r._act);
         r.style.cursor = 'pointer';
@@ -347,11 +350,11 @@ export function createPhone(U) {
           h('div', { class: 'fq', dir: 'ltr', text: s.freq || '' }),
           h('div', { style: { flex: 1 } }, h('b', { text: s.name }), h('small', { text: cur === s.id && np && np.title ? '♪ ' + np.title : s.tagline || '' })),
           cur === s.id ? iconEl('music', 22, s.color || tok['tc-gold']) : iconEl('play', 18, tok['tc-mut']));
-        b.addEventListener('click', () => { U.api('audio', 'setStation', s.id); refresh(); });
+        b.addEventListener('click', () => { U.api('audio', 'pick', s.id); refresh(); });
         return b;
       });
       const off = h('button', { class: 'stn tc-interactive' + (cur === 'off' ? ' on' : ''), data: { nav: '1', id: 's_off' }, vars: { '--st': tok['tc-mut'] } }, iconEl('power', 26, tok['tc-mut']), h('div', { style: { flex: 1 } }, h('b', { text: 'כבוי' }), h('small', { text: 'שקט בדרכים' })));
-      off.addEventListener('click', () => { U.api('audio', 'setStation', 'off'); refresh(); });
+      off.addEventListener('click', () => { U.api('audio', 'pick', 'off'); refresh(); });
       return [...out, off, h('div', { class: 'ph-hint', text: 'R — החלפת תחנה גם בלי הטלפון' })];
     },
 
@@ -368,8 +371,8 @@ export function createPhone(U) {
       for (const b of list) {
         out.push(item('b_' + b.id, iconEl('shop', 28, b.owned ? tok['tc-ok'] : tok['tc-gold']), b.name, (b.owned ? 'שלך · ' : 'מחיר ' + fmtMoney(b.price) + ' · ') + 'הכנסה ' + fmtMoney(b.income) + ' לשעה', b.owned ? h('span', { class: 'pill ok', text: 'שלך' }) : h('span', { class: 'pill gold', text: 'קנה' }), () => {
           if (b.owned) { const p = U.poi(b.poi); if (p) U.setGps({ x: p.x, z: p.z }, { user: true, label: b.name }); return; }
-          if (U.api('economy', 'buyBusiness', b.id)) { U.toast('קנית את ' + b.name + '!', { kind: 'ok' }); refresh(); }
-          else U.toast('אין מספיק כסף', { kind: 'warn' });
+          if ((U.api('economy', 'buy', b.id) || {}).ok) { U.toast('קנית את ' + b.name + '!', { kind: 'ok' }); refresh(); }
+          else U.toast(U.api('economy', 'whyNot', b.id) || 'אי אפשר לקנות עכשיו', { kind: 'warn' });
         }));
       }
       return out;
@@ -420,6 +423,7 @@ export function createPhone(U) {
     refresh: () => refresh(), rerender: () => { if (P.open && !P.call) render(); }, close: () => close(), openApp: (id, args) => openApp(id, args),
     back: () => back(), view: () => P.viewArgs, body, phoneRoot: root, isOpen: () => P.open, inCall: () => !!P.call,
     setMode: (m) => { root.dataset.mode = m || ''; },
+    app: (id) => appApis[id], hasView: (name) => !!VIEWS[name],
   };
   const appApis = {};
   for (const [id, make] of Object.entries(APP_MODULES)) {

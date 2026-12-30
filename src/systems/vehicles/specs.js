@@ -3,6 +3,8 @@
 // d — המידות: L,W,H, wb (בין הסרנים), of (בליטה קדמית), hood/ws/roof/rw/trunk (אורכים מהחרטום), nose/belt/tail/gc (גבהים), wd (קוטר גלגל).
 // ds — העיצוב: zf/pf, zr/pr (עיגול החרטום/הזנב במבט מלמעלה), fl (קשתות), hl/gr/tl (פנסים, גריל, פנסי זנב), feat (פרטים).
 
+import { luxTypes } from './specs_lux.js';
+
 import { AIR, AIR_ALIAS } from './air/types.js';
 export const PALETTE = {
   red: '#C8312B', blue: '#2F7FD1', pearl: '#F1F1EE', black: '#15181C', silver: '#AEB4BA', yellow: '#F5B700',
@@ -162,6 +164,23 @@ const T = {
       { k: 'ring', x: 2.09, y: 1.05, z: 2.1 }, { k: 'flag', x: -4.5, y: 0, z: 1.4 },
     ],
     nav: { mast: [1.1, 0, 6.1], side: [1.54, 1.05, 2.7], stern: [-5.5, 0, 1.9] },
+  },
+  // ---- סירות הדיג להשכרה במרינה (מכונה 85; quarry/vehicles/boats.js ‏console / sport, ‏074a_F3_fish3.js BOATS): "שחף", "אלבטרוס", וסירת המבחן ----
+  // fit — הציוד (mesh_fishing.js) · fore — מכאן קדימה סיפון חרטום סגור · name על הדופן — systems/fishing/sea/boats.js
+  seagull: {
+    q: 'F3-RB-A', name: 'סירת דיג "שחף"', kind: 'boat', seats: 3, mass: 1450, power: 120, vmax: 11.4, drive: 'rwd', mu: 1, gears: 1, colors: ['#f5f5f1'],
+    b: { L: 6, B: 2.4, fb: 0.9, draft: 0.42, turn: 0.66, fit: 'console', fore: 1.62, shape: { bow: 0.36, stern: 0.05, tr: 0.88, sheer: 0.35 }, lv: { hull: '#f5f5f1', stripe: '#1d6fa5', deck: '#d8d3c4', boot: '#7a2a24' } },
+    nav: { mast: [-0.55, 0, 3.12], side: [1.38, 0.9, 1.32], stern: [-2.7, 0.75, 1.36] },
+  },
+  albatross: {
+    q: 'F3-RB-B', name: 'סירת דיג "אלבטרוס"', kind: 'boat', seats: 5, mass: 2700, power: 260, vmax: 14.4, drive: 'rwd', mu: 1, gears: 1, colors: ['#1f3f66'],
+    b: { L: 7.4, B: 2.8, fb: 1.05, draft: 0.5, turn: 0.58, fit: 'cabin', fore: 1.95, shape: { bow: 0.34, stern: 0.05, tr: 0.88, sheer: 0.4 }, lv: { hull: '#1f3f66', stripe: '#e8e4d8', deck: '#e6e0d0', boot: '#7a2a24' } },
+    nav: { mast: [0.35, 0, 3.95], side: [1.75, 1.0, 1.55], stern: [-3.4, 0.85, 1.52] },
+  },
+  schoolboat: {
+    q: 'F3-SB-X', name: 'סירת המבחן', kind: 'boat', seats: 3, mass: 1400, power: 100, vmax: 10.4, drive: 'rwd', mu: 1, gears: 1, colors: ['#ffffff'],
+    b: { L: 5.8, B: 2.3, fb: 0.88, draft: 0.42, turn: 0.66, fit: 'console', school: true, fore: 1.56, shape: { bow: 0.36, stern: 0.05, tr: 0.88, sheer: 0.35 }, lv: { hull: '#ffffff', stripe: '#c43b2f', deck: '#d8d3c4', boot: '#2a2f35' } },
+    nav: { mast: [-0.55, 0, 3.1], side: [1.34, 0.86, 1.3], stern: [-2.6, 0.72, 1.34] },
   },
 };
 
@@ -456,7 +475,7 @@ const X3 = {
     ds: { zf: 0.1, pf: 3.6, zr: 0.05, pr: 5, fl: 1.1, hl: 'slim', gr: 'wide', tl: 'vert', doors: 4, tumble: 0.11, rim: 'alloy', feat: ['rails', 'cladding'] },
   },
 };
-Object.assign(T, X, W2, X3);
+Object.assign(T, X, W2, X3, luxTypes(P)); // luxTypes — דגמי היוקרה והעל (r6-luxury)
 
 // ---- r4-gfx: צי טורבו (בקשת הבעלים: "משאיות עם הלוגו — זו ההצלחה של השחקן") — גופים קיימים, בצהוב ושחור של טורבו ועם הלוגו
 // (trim.js liveryBands / decals, השלטים באטלס של plates.js). אותן מידות ואותה פיזיקה של דגם הבסיס. מי שמציב אותם: growth/fleet.js
@@ -474,6 +493,8 @@ Object.assign(T, X, W2, X3);
     turbo_van: mk('cargovan', 'TB-VN-01', 'ואן שירות טורבו', 'work'),
     turbo_pickup: mk('workpickup', 'TB-PK-01', 'טנדר טורבו', 'work'),
     turbo_bus: mk('longvan', 'TB-MB-01', 'אוטובוסון טורבו', 'work', { seats: 8, ds: { ...noF(T.longvan.ds, 'vanBox'), doors: 4 } }),
+    // האוטובוס העירוני של חברת האוטובוסים (r5-econ: הנכס co_bus) — שלושת הקווים נוסעים בו אחרי הקנייה (traffic/transit.js)
+    turbo_citybus: mk('bus', 'TB-BS-01', 'אוטובוס עירוני טורבו', 'work', { ds: { ...T.bus.ds, feat: [...T.bus.ds.feat, 'blackPillars'] } }),
     turbo_ambulance: mk('ambulance', 'TB-AM-01', 'אמבולנס טורבו', 'service'),
     turbo_taxi: mk('taxi', 'TB-TX-01', 'מונית טורבו', 'service'),
   });
@@ -532,6 +553,7 @@ export const ALIAS = { van: 'minivan', hatchback: 'hatch', sports: 'sport', fire
   // תפקידי הסיפור (missions): הטנדר של זאב, הגרר, מכונית המרוץ, סירת המנוע, הקופה של שוקי
   pickup_old: 'oldpickup', tow_truck: 'tow', race_car: 'wedge', boat_motor: 'motorboat', shuki_coupe: 'sport' };
 for (const k of Object.keys(LAMP)) if (T[k] && T[k].ds) T[k].ds.lamp = LAMP[k];
+T.turbo_citybus.ds.lamp = LAMP.bus;
 export const TYPES = Object.keys(T);
 export const PRIVATE_BASE = ['hatch', 'sedan', 'jeep', 'pickup', 'sport', 'wedge', 'comet', 'suv', 'minivan', 'luxury', 'ev', 'oldpickup'];
 export const SERVICE_BASE = ['taxi', 'police', 'ambulance', 'firetruck', 'bus', 'truck', 'tow'];
@@ -545,19 +567,39 @@ const CAT0 = { hatch: 'city', sedan: 'family', jeep: 'suv', pickup: 'pickup', sp
 export const CAT_NAMES = { city: 'עירוניות', family: 'משפחתיות', suv: 'ג׳יפים ושטח', mpv: 'מיניוואנים', pickup: 'טנדרים', sport: 'ספורט', lux: 'יוקרה', work: 'מסחריות ומשאיות', moto: 'דו־גלגליים וטרקטורון', service: 'שירות וחירום' };
 export const CATS = Object.keys(CAT_NAMES);
 export function catOf(k) {
+  k = baseOf(k);
   const t = T[k];
   if (!t || t.kind === 'boat') return null;
   if (SERVICE.includes(k) && !t.form) return 'service';
   if (t.cat === 'heavy') return 'work';
   return t.cat || CAT0[k] || (t.kind === 'car' ? 'family' : 'work');
 }
-export const BOATS = Object.keys(T).filter((k) => T[k].kind === 'boat'); // 3 של הסיפור ו-10 של חנות הסירות (r5-boats)
+export const FISHING_BOATS = ['seagull', 'albatross', 'schoolboat']; // להשכרה בלבד (systems/fishing/sea)
+export const BOATS = Object.keys(T).filter((k) => T[k].kind === 'boat' && !FISHING_BOATS.includes(k)); // 3 של הסיפור ו-12 של חנות הסירות (r5-boats)
 
 export function resolveType(type) {
   if (T[type] || AIR[type]) return type;
   if (AIR_ALIAS[type]) return AIR_ALIAS[type];
   if (ALIAS[type]) return ALIAS[type];
+  if (typeof type === 'string' && SIZED.test(type) && T[baseOf(type)] && T[baseOf(type)].kind === 'boat') return type;
   return null;
+}
+
+// r6-moored: סירה במידות אחרות — 'boat_y60@20x5.3' (אורך × רוחב במטרים): אותו דגם ואותה גאומטריה, מתוחים למידות של הסירה
+// שחנתה במקום. השם הוא גם הסוג בשמירה, ולכן הסירה נטענת באותו גודל
+const SIZED = /^[a-z0-9_]+@[\d.]+x[\d.]+$/;
+export const baseOf = (type) => { const i = typeof type === 'string' ? type.indexOf('@') : -1; return i < 0 ? type : type.slice(0, i); };
+export function sizedBoat(type, L, B) {
+  const b = T[type] && T[type].b;
+  return !b || (Math.abs(b.L - L) < 0.35 && Math.abs(b.B - B) < 0.15) ? type : `${type}@${Math.round(L * 100) / 100}x${Math.round(B * 100) / 100}`;
+}
+function sized(id) {
+  const t = T[baseOf(id)], [L, B] = id.slice(id.indexOf('@') + 1).split('x').map(Number), b = t.b;
+  const kz = L / b.L, kx = B / b.B, ky = Math.sqrt(kx * kz), p = (q) => q && [q[0] * kz, q[1] * kx, q[2] * ky];
+  return {
+    ...t, mass: Math.round(t.mass * kx * ky * kz), power: t.power * kx * kz, vmax: t.vmax * Math.sqrt(Math.min(1, kz)), lift: t.lift ? t.lift * ky : t.lift,
+    b: { ...b, L, B, fb: b.fb * ky, draft: b.draft * ky }, seatAt: p(t.seatAt), nav: { mast: p(t.nav.mast), side: p(t.nav.side), stern: p(t.nav.stern) }, sc: [kx, ky, kz],
+  };
 }
 
 // הטבלה המלאה של דגם, עם ערכים נגזרים (מחושב פעם אחת)
@@ -581,7 +623,7 @@ export function mkInfo(type) {
   const id = resolveType(type);
   if (!id) return null;
   if (cache.has(id)) return cache.get(id);
-  const t = T[id] || AIR[id]; // כלי טיס (r5-fly, air/types.js) — דגם לכל דבר, אבל לא ב-TYPES
+  const t = T[id] || sized(id) || AIR[id]; // sized — סירה חונה במידה משלה; AIR — כלי טיס (r5-fly, air/types.js): דגם לכל דבר, אבל לא ב-TYPES
   shapeKeys();
   const info = {};
   for (const key of KEYS) info[key] = key === 'id' ? id : t[key];
@@ -589,6 +631,7 @@ export function mkInfo(type) {
   info.len = undefined; info.w = undefined; info.h = undefined; info.wb = undefined; info.r = undefined; info.tw = undefined;
   info.zF = undefined; info.zR = undefined; info.track = undefined;
   info.taxiSign = !!(t.ds && Array.isArray(t.ds.feat) && t.ds.feat.includes('taxiSign'));
+  info.sc = t.sc || null; // [רוחב, גובה, אורך] — המתיחה של הגאומטריה (sizedBoat)
   if (t.kind === 'air') {
     info.len = t.a.L; info.w = t.a.W; info.h = t.a.H; info.wb = t.a.L * 0.3; info.r = 0.2; info.tw = 0.15;
     info.a = t.a; info.air = t.air; info.climb = t.climb; info.sink = t.sink; info.ds = { feat: [] }; info.d = { L: t.a.L, W: t.a.W, H: t.a.H, gc: 0.5, hood: 1, ws: 0.5, nose: 1, belt: 1, tail: 1 };

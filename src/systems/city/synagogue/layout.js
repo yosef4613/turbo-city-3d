@@ -63,11 +63,7 @@ export const lotRing = () => {
   return [[-L.v, L.s0], [L.v, L.s0], [L.v, L.sMid], [L.vFront, L.sMid], [L.vFront, L.s1], [-L.vFront, L.s1], [-L.vFront, L.sMid], [-L.v, L.sMid]].map((p) => toWorld(p[0], p[1]));
 };
 
-/** שבת לפי לוח המשחק (day 1 = ראשון): מיום שישי בשקיעה עד מוצאי שבת */
-export function isShabbat(day, tod) {
-  const d = (((day || 1) - 1) % 7 + 7) % 7;
-  return (d === 5 && tod >= 18) || (d === 6 && tod < 19.5);
-}
+export { isShabbat } from '../../../shared/shabbat.js'; // הכלל עצמו — במקום אחד לכל המשחק
 
 // שיח/עץ בגן: [v, s, סוג] — סוגי העצים של העולם
 export function siteTrees() {

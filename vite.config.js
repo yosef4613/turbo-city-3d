@@ -7,6 +7,7 @@ import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { bakeWorld } from './tools/bake_world.mjs';
 
 // fileURLToPath — נכון בכל מערכת הפעלה (ב-Windows ‏URL.pathname נותן "/C:/..." והנתונים לא נמצאו)
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -55,6 +56,8 @@ function dataPlugin() {
       for (const f of files) {
         this.emitFile({ type: 'asset', fileName: 'data/' + f, source: scrubJson(f, fs.readFileSync(path.join(DATA, f))) });
       }
+      // מחושב מנתוני העולם בכל בנייה (tools/bake_world.mjs), כדי שהמשחק לא יחשב בכל עלייה
+      for (const { file, source } of bakeWorld(DATA)) { this.emitFile({ type: 'asset', fileName: 'data/' + file, source }); files.push(file); }
       this.emitFile({ type: 'asset', fileName: 'data/manifest.json', source: JSON.stringify({ files }) });
     },
   };
@@ -142,7 +145,7 @@ function hlsScrubPlugin() {
     generateBundle(opts, bundle) {
       for (const f of Object.values(bundle)) {
         if (f.type !== 'chunk') continue;
-        const list = /(^|\/)hls-[^/]*\.js$/.test(f.fileName) ? HLS_SCRUB : /(^|\/)(three|game|city|geo_worker)[^/]*\.js$/.test(f.fileName) ? [...THREE_SCRUB, ...OPEN_SCRUB.slice(1)] : /(^|\/)opening[^/]*\.js$/.test(f.fileName) ? OPEN_SCRUB : /(^|\/)rooms?-[^/]*\.js$/.test(f.fileName) ? ROOM_SCRUB : null;
+        const list = /(^|\/)hls-[^/]*\.js$/.test(f.fileName) ? HLS_SCRUB : /(^|\/)(three|game|city|geo_worker|geo_pack)[^/]*\.js$/.test(f.fileName) ? [...THREE_SCRUB, ...OPEN_SCRUB.slice(1)] : /(^|\/)opening[^/]*\.js$/.test(f.fileName) ? OPEN_SCRUB : /(^|\/)rooms?-[^/]*\.js$/.test(f.fileName) ? ROOM_SCRUB : null;
         if (!list) continue;
         let code = f.code;
         for (const [a, b] of list) code = code.split(a).join(b);
@@ -151,6 +154,19 @@ function hlsScrubPlugin() {
     },
   };
 }
+
+// קובצי המשימות שנכנסים ל-story-base: הקבצים האלה וכל קובץ משימות שהם מייבאים, עד הסוף
+const STORY_DIR = path.resolve(import.meta.dirname, 'src/systems/missions');
+const STORY_BASE = (function storyBase(roots) {
+  const out = new Set(), todo = roots.map((f) => path.join(STORY_DIR, f));
+  while (todo.length) {
+    const f = todo.pop();
+    if (out.has(f) || !fs.existsSync(f)) continue;
+    out.add(f);
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/(?:^|\n)\s*(?:import|export)[^'"\n;]*?(?:from\s*)?['"](\.[^'"]+)['"]/g)) { const q = path.resolve(path.dirname(f), m[1]); if (q.startsWith(STORY_DIR)) todo.push(q); }
+  }
+  return out;
+})(['actions/kit.js', 'actions/ch4_wreck.js', 'actions/ch3_places.js', 'actions/ch2_legend.js']);
 
 export default defineConfig({
   base: './',
@@ -203,7 +219,8 @@ export default defineConfig({
             { name: 'places', test: /src[\\/]systems[\\/]city[\\/]synagogue[\\/]layout\.js$/, priority: 7 }, // נקרא גם מ-world (applySite)
             // הקניון מבפנים (city/mall), ערכת הפנים המשותפת והחדרים של העסקים (city/inside) — קובץ אחד, נטען בייבוא דינמי אחרי העיר.
             // יחד בכוונה: הם מייבאים זה מזה (הקניון ← החדרים, הקטלוג ← plan.js של הקניון), ושני קבצים = מעגל ייבוא (undefined באתחול)
-            { name: 'inside', test: /src[\\/]systems[\\/]city[\\/](inside|mall)[\\/]/, priority: 6 },
+            // maxSize משלו, כמו city: המקור חצה 1,000,000 (r5-shops), הקובץ התפצל לשניים במעגל, והקניון וכל החנויות לא נבנו. אחרי כיווץ ~0.65 מ"ב
+            { name: 'inside', test: /src[\\/]systems[\\/]city[\\/](inside|mall)[\\/]/, priority: 6, maxSize: 2_400_000 },
             // איחוד 2.1: דגמי הרכבת והמטוסים, המכוניות הרחוקות והפיזיקה של הרכב (קבצים שתלויים רק ב-three) — game עבר שוב את 1.3 מ"ב
             { name: 'traffic-mesh', test: /src[\\/]systems[\\/](?:traffic[\\/](?:train_mesh|planes_q|farcars)|vehicles[\\/]physics)\.js$/, priority: 7 },
             // r5-air-shop: הגאומטריה של ששת כלי הטיס (r5-fly + טורבו אוויר) — קובץ משלה; בתוך game הוא עבר את 1.3 מ"ב
@@ -224,6 +241,8 @@ export default defineConfig({
             { name: 'terminal-in', test: /src[\\/]systems[\\/]city[\\/]airport[\\/]terminal[\\/](?:(?:build|material|labels|people|outside)\.js$|arrivals[\\/](?:build|belts|labels|ops)\.js$)/, priority: 6 },
             // r4-bridges: הפירוט הקרוב של גשר המיתרים — קובץ משלו, נטען רק ב-600 מ' מהגשר (import() מ-bigbridges/cable/index.js)
             { name: 'cable-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/]cable[\\/]detail\.js$/, priority: 6 },
+            // הסחורה שבחלונות (ציור בלבד, בלי ייבוא חזרה אל city — ולכן בלי מעגל): בלי זה המקור של city חצה גם את 2,400,000, התפצל, והמשחק לא עלה
+            { name: 'street-goods', test: /src[\\/]systems[\\/]city[\\/]street[\\/](?:goods|goods_tex|types|door_clear)\.js$/, priority: 7 },
             // r4-crit-look: החומרים, השיידרים והציורים של העיר — תלויים רק ב-three וזה בזה. city הגיע לגבול 1.3 מ"ב והתפצל לשני קבצים במעגל
             { name: 'city-mat', test: /src[\\/]systems[\\/]city[\\/](?:materials|facade_lean|lamps|halos|pull|far_sheet|rockslide|fallback|growth[\\/]art|street[\\/](?:shader|ground_tex|ground_paint|goods|goods_tex|types|parked_data))\.js$/, priority: 6 },
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
@@ -235,11 +254,18 @@ export default defineConfig({
             // maxSize משלו, כמו city: הקוד של כל הפרקים חצה 1,000,000 (מקור), התפצל לשני קבצים במעגל, והמשחק לא עלה; אחרי כיווץ ~0.55 מ"ב
             // r5-careers: הקריירות החדשות ומרכז הרישוי — קובץ משלהן, נטען ב-import() מ-missions/index.js (missions קרוב לגבול 1.3 מ"ב)
             { name: 'careers', test: /src[\\/]systems[\\/]missions[\\/](jobs[\\/]careers|licenses[\\/]center)/, priority: 6 },
-            { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5, maxSize: 2_400_000 },
+            // הבסיס של המשימות (ערכות, חפצים, ספינות) — בקובץ משלו: עם הדרך וסיפורי הצד הכול יחד עבר 1.3 מ"ב. הקבוצה סגורה
+            // (storyBase): קובץ בתוכה לא מייבא קובץ משימות שמחוץ לה, ולכן אין מעגל בין שני הקבצים (מעגל כזה כבר הפיל את הטעינה)
+            { name: 'story-base', test: (id) => STORY_BASE.has(path.normalize(String(id).split('?')[0])), priority: 7, maxSize: 2_400_000 },
+            { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5, maxSize: 3_600_000 },
             { name: 'ui', test: /src[\\/]systems[\\/]ui[\\/]/, priority: 5, maxSize: 2_400_000 },
             // r4-gfx-inside2: החומר והאור המשותפים לכל הפנים (תלויים רק ב-three), והבתים — מחוץ ל-game, שהגיע לגבול 1.3 מ"ב
             { name: 'interior-shared', test: /src[\\/](shared[\\/]interior_(surf|cam)|core[\\/]walkdoor)\.js$/, priority: 9 },
             { name: 'home', test: /src[\\/]systems[\\/]home[\\/]/, priority: 5 },
+            // השמע והכלכלה — מחוץ ל-game, שעבר 1.3 מ"ב כשנוספו רחבת הקניון והדיג. קבוצה סגורה: הם לא מייבאים אף קובץ של game, ולכן אין מעגל
+            // קובצי הכלכלה שמייבאים שלטים ואנשים (index, live, live_props, port_mark, owner_sign) נשארים בחוץ: איתם השמע מייבא את city ואת game, והמעגל חוזר
+            // מפענח ההקלטות (data/voices/decode.js) חייב להיות כאן: כשהוא נשאר ב-game נוצר מעגל, decodeVoice הוא null, ואף הקלטה לא מתנגנת — בלי שום שגיאה (tests/audio/recorded.mjs)
+            { name: 'audio', test: /(src[\\/](systems[\\/](audio[\\/]|economy[\\/](?!index|live|port_mark|owner_sign))|core[\\/]interior_(offload|pack)\.js$)|data[\\/]voices[\\/]decode\.js$)/, priority: 6 },
           ],
         },
       },

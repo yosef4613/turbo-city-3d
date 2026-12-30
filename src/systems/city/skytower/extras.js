@@ -160,7 +160,7 @@ export function buildExtras({ world, env, ctx, safe }) {
     // בסיס: רחבה ותא כרטיסים
     g.box(cx, y0 - 1, cz, 14, 22, 1.25, Wd.ang, col('#DCD3C1'), [K.STONE, 0, 3, 0]);
     const [kx, kz] = L(4, -13.5);
-    g.box(kx, y0, kz, 4.5, 3, 3.2, Wd.ang, col('#E8463C'), [K.STORE, 77, 3.2, 0], { topCol: col('#F4F1EA') });
+    g.box(kx, y0, kz, 4.5, 3, 3.2, Wd.ang, col('#E8463C'), [K.STORE, 77 + 4.5 / 16, 3.2, 0], { topCol: col('#F4F1EA') });
     // רגלי A משני הצדדים + הציר
     for (const u of [-4.6, 4.6]) {
       const [hx, hz] = L(u, 0);

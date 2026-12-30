@@ -12,7 +12,9 @@ import air from './air.js';
 import boats from './boats.js'; // r5-boats
 import mycar from './mycar.js'; // דלק, מצב וגרירה (r5-careers)
 import licenses from './licenses.js'; // הרישיונות ומרכז הרישוי
+import stuff from './stuff.js';
+import fish from '../../fishing/life/app.js';
 
 
 
-export const APP_MODULES = { garage, business, team, radio, journal, flights, growth, house, air, boats, mycar, licenses };
+export const APP_MODULES = { garage, business, team, radio, journal, flights, growth, house, fish, stuff, air, boats, mycar, licenses };

@@ -26,7 +26,7 @@ if (!only || only === 'far') { // רחוק מהמרינה, מהנמל ומשדה
 }
 if (!only || only === 'play') {
   const { page, errors } = await S.open(Q, { width: 800, height: 450 }), T = tools(page); await boot(page); const trace = argv.includes('--trace');
-  await T.ev(() => { const T = window.__TC3D; T.api('economy').add(120000, 't'); T.emit('story:chapter', { chapter: 6 }); T.api('home').setLevels(7, 7); for (const l of ['LIC-14', 'LIC-16']) T.api('air').grant(l); });
+  await T.ev(() => { const T = window.__TC3D; T.api('economy').add(120000, 't'); T.emit('story:chapter', { chapter: 6 }); T.api('home').setLevels(7, 7); for (const l of ['LIC-14', 'LIC-16']) T.api('air').grant(l); T.api('fishing').grantLicence('BOAT-B'); }); // BOAT-B — בלי רישיון סירה הסירה שקנית נעולה (fishing/life/boat_licence.js)
   // ---- הסירה ----
   const show = SHOW.find((b) => b.model === 'M-650'); await T.tp(show.x, 1051.7, Math.PI); await T.steps(20); await T.key('KeyF'); await page.waitForTimeout(150); const m0 = await T.ev(() => window.__TC3D.api('economy').money());
   await T.ev(() => { const b = [...document.querySelectorAll('.phone-wrap.on button')].find((q) => q.innerText.trim().startsWith('קנייה')); if (b) b.click(); }); await T.steps(20); let own = await T.ev(() => window.__TC3D.api('boats').owned()); ok('קונים סירה ליד המזח', own.length === 1 && own[0].model === 'M-650' && m0 - (await T.ev(() => window.__TC3D.api('economy').money())) === 11000, own.length ? own[0].model : 'לא נקנתה');

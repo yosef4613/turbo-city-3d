@@ -299,7 +299,27 @@ const overShot = (k = 1) => ({ x: TB.x, y: SET.top + 1.02 * k, z: TB.z - 0.42 * 
 const tableShot = () => ({ x: TB.x + 0.3, y: SET.gy + 2.15, z: TB.z - 3.4, lx: TB.x, ly: SET.gy + 1.1, lz: TB.z + 0.4, fov: 46 });
 const talkers = (E, id) => { const N = REAL.npcOf(E); if (N) for (const q of [SHAB, YONI]) N.talk(q, q === id); };
 
+// הרחבה שלפני השולחן פנויה: רכב שעומד בין המצלמה לשולחן (גם הרכב של יוסף) חונה בצד הכביש. בלי זה רואים את החידה דרך לוח הכלים
+const inYard = (v) => Math.abs(v.x - TB.x) < 8.5 && v.z > TB.z - 9.5 && v.z < TB.z + 3.5;
+function clearYard(E) {
+  const V = E.api('vehicles'), net = E.env().net, q = net.nearest(TB.x, TB.z, { maxDist: 60 });
+  try { E.api('traffic').clearArea(TB.x, TB.z - 3, 11); } catch { /* */ }
+  if (!q || !V.list) return;
+  let k = 0;
+  for (const v of V.list().filter((o) => o.driver !== 'ai' && inYard(o))) {
+    // בכביש שליד המוסך, 15 מ' ויותר מהשולחן, בצד הימני
+    for (; k < 8; k++) {
+      const e = E.place({ x: q.x + (k % 2 ? -1 : 1) * (15 + 7 * (k >> 1)), z: q.z, approx: true }, 'road');
+      if (!e || D(e, TB) < 13) continue;
+      const h = e.heading || 0, at = { x: e.x + Math.cos(h) * 2.6, z: e.z + Math.sin(h) * 2.6, heading: h };
+      if (V.list().some((o) => o.id !== v.id && D(o, at) < 5)) continue;
+      V.teleport(v.id, at); V.setControls(v.id, { brake: 1, handbrake: 1 }); k++; break;
+    }
+  }
+}
+
 function putItem(M, s, st, E) {
+  if (!st.n) clearYard(E); // ברגע שהמצלמה עוברת לשולחן
   lock(st, E);
   player(E).teleport(STAND.x, STAND.z, 0);
   pose(E, 'give'); st.posed = true;
@@ -445,6 +465,9 @@ export const HANDLERS = {
       st.comp = companionAway(E);
       buildSet(E);
       ensureCrew(E);
+      // נכנסו עם הרכב עד השולחן: הוא חונה בצד, במסך מושחר
+      const p = E.pos(), U = E.api('ui');
+      if (inYard(p) && p.vid) { U.fade(true, 200); clearYard(E); U.fade(false, 600); }
     },
     // שמירה באמצע השלב: כמה הונחו, באיזה שלב פנימי, וכמה סומנו במפה
     save(st) { return { n: st.put ? st.n + 1 : st.n, phase: st.phase, k: st.m ? st.m.k : 0, comp: st.comp }; },
@@ -452,6 +475,7 @@ export const HANDLERS = {
       if (!data || !SET) return;
       st.comp = st.comp || !!data.comp;
       st.n = clamp(data.n | 0, 0, 3);
+      if (st.n) clearYard(E);
       for (let i = 0; i < st.n; i++) placeItem(i, 1);
       if (st.n < 3) return;
       st.req = null;

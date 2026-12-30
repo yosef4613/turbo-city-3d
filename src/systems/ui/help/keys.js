@@ -32,6 +32,13 @@ export const KEY_GROUPS = [
     ['כניסה למבנה ויציאה — הולכים פנימה דרך הדלת', ['W']],
     ['פעולה: לקנות, לדבר, לישון, מעלית, רכבל · תפריט של מוסך או עסק', ['F']],
   ]],
+  ['דיג', 'pin', [
+    ['להתחיל לדוג — על מזח, ליד המים', ['F']],
+    ['הטלה: מחזיקים ועוזבים · נשיכה: לוחצים · משיכה: מחזיקים, ועוזבים כשהמתח באדום', ['F']],
+    ['כיוון ההטלה · במאבק: להטות את החכה נגד הדג', ['A', 'D']],
+    ['לבחור חכה ופיתיון, ולראות את הסיכויים', ['C', 'Q']],
+    ['לסיים לדוג', ['E']],
+  ]],
   ['משימות', 'missions', [
     ['התחלת משימה ליד הסמן · מענה לשיחה · "נסה שוב" · מה הבא בסיפור', ['G']],
     ['פעולה במשימה (להרים, לצלם, לחבר) · דילוג על משפט', ['F']],
@@ -41,16 +48,20 @@ export const KEY_GROUPS = [
   ['טלפון ומפה', 'phone', [
     ['הטלפון', ['P'], ['Tab']],
     ['טלפון בעמידה — לחיצה קצרה', ['↑']],
+    ['כל מה שקנית ויש לך: "הדברים שלי" בטלפון', ['P']],
     ['בתוך חלון: בחירה ואישור', ['↑', '↓'], ['Enter']],
     ['חזרה אחורה', ['Backspace']],
     ['במפה: זום', ['+', '−'], ['גלגלת']],
+    ['במפה: חיפוש מקום שנכנסים אליו', ['הקלדה']],
+    ['במפה: ברשימה', ['↑', '↓'], ['Enter']],
     ['סגירה', ['Esc']],
   ]],
   ['מצלמה ורדיו', 'radio', [
     ['מצלמה (3 מרחקים)', ['C']],
     ['בתוך מבנה: מאחור / גוף ראשון', ['C']],
     ['סיבוב המצלמה', ['עכבר']],
-    ['החלפת תחנת רדיו', ['R']],
+    ['החלפת תחנת רדיו — ברכב, וגם ברגל עם אוזניות', ['R']],
+    ['אוזניות: הטלפון ← רדיו ← "שמע באוזניות"', ['P']],
   ]],
   ['המשחק', 'gear', [
     ['הפסקה: שמירה, הגדרות, מפה', ['Esc']],
@@ -76,6 +87,7 @@ export const HOWTO = [
 /**
  * השורה הקבועה לפי המצב. s: { ctx, inCar, kmh, mission:{type,need,minSpeed,interact,skippable}|null, phoneCall, nChoices, place }
  * place — שם המקום שלידו (יש לו תפריט ב-F: "המוסך של טורבו") או null
+ * phones — יוסף באוזניות: R מחליף תחנה גם ברגל
  * מחזירה { id, keys:[[מקש, טקסט, חשוב?]...] } — F1 תמיד בסוף (בקשת הבעלים)
  */
 export function barFor(s) {
@@ -124,7 +136,8 @@ export function barFor(s) {
         if (a.ground) { add('E', 'יציאה'); add('F', a.mode === 'real' ? 'מצב אמיתי ← קל' : 'מצב קל ← אמיתי'); } else { add('C', 'מצלמה'); }
         break;
       }
-      if (s.sub && !(m && m.keys && m.keys.some((q) => q[0] === 'F'))) add('F', 'המשפט הבא');
+      if (s.sub && !(m ? m.interact : s.place)) add('F', 'המשפט הבא'); // F אחד בשורה: מה שהוא באמת עושה (engine.pressE)
+      const boost = s.bike ? 'לדווש חזק' : 'ניטרו', off = s.bike ? 'לרדת מהאופניים' : 'יציאה מהרכב'; // (r6-bikes)
       if (m) {
         id = s.inCar ? 'mission-car' : 'mission-foot';
         if (m.keys) { for (const q of m.keys) add(q[0], q[1], q[2]); add('J', 'הוראות המשימה'); break; } // השלב מציג את המקשים שלו (מנוף, מלגזה)
@@ -136,17 +149,17 @@ export function barFor(s) {
         else if (m.type === 'wait_time' && m.skippable) add('G', 'דלג על ההמתנה', true);
         else if (m.type === 'chase' && s.inCar) add('Shift', 'ניטרו — לברוח', true);
         add('J', 'הוראות המשימה');
-        if (s.inCar) { if (m.type !== 'stunt' && m.type !== 'chase') add('Shift', 'ניטרו'); if (m.need !== 'foot') add('E', 'יציאה מהרכב'); }
+        if (s.inCar) { if (m.type !== 'stunt' && m.type !== 'chase') add('Shift', boost); if (m.need !== 'foot') add('E', off); }
         else if (m.need !== 'vehicle' && m.need !== 'role') { add('Shift', 'ריצה'); add('E', 'כניסה לרכב'); }
         add('M', 'מפה');
       } else if (s.inCar) {
         id = 'car';
         if (s.place) add('F', s.place, true);
-        add('G', 'המשימה הבאה', !s.place); add('Shift', 'ניטרו'); add('E', 'יציאה מהרכב'); add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
+        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); add('Shift', boost); add('E', off); if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
       } else {
         id = 'foot';
         if (s.place) add('F', s.place, true);
-        add('G', 'המשימה הבאה', !s.place); add('E', 'כניסה לרכב'); add('Shift', 'ריצה'); if (!s.place) add('רווח', 'קפיצה');
+        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); add('E', 'כניסה לרכב'); add('Shift', 'ריצה'); if (s.phones) add('R', 'רדיו'); if (!s.place) add('רווח', 'קפיצה');
       }
     }
   }

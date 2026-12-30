@@ -18,6 +18,7 @@ import { expectedPay } from './common.js';
 import { PHOTO_HANDLERS } from './photo.js'; // הצילומים למרדכי — נרשמים יחד עם שלבי המשלוח (steps.js: ...DELIVERY_HANDLERS)
 import { SHUL, GAP_V, closedNow, walkY, sOf } from '../../city/synagogue/rides.js';
 import { toWorld as shulPt, headingOf as shulH } from '../../city/synagogue/layout.js';
+import { CAR_DIMS } from '../../../shared/car_dims.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -682,13 +683,6 @@ export function carSlotFor(E, vid, k, total, spec) {
   const z = dd ? dd.z - row * 0.45 : L * 0.22 - row * 0.45;
   return { x: sx, y, z };
 }
-// גבהים ומקומות ידועים לפי הדגם (מטרים; z — מהמרכז אחורה)
-export const CAR_DIMS = {
-  pickup: { bed: 1.2 }, oldpickup: { bed: 0.8 },
-  hatch: { cargo: 0.62, z: 1.45 }, sedan: { cargo: 0.6, z: 0.75 }, taxi: { cargo: 0.6, z: 0.75 }, police: { cargo: 0.6, z: 0.75 },
-  jeep: { cargo: 0.85, z: 1.6 }, suv: { cargo: 0.8, z: 1.75 }, minivan: { cargo: 0.68, z: 1.65 }, luxury: { cargo: 0.62, z: 0.8 }, ev: { cargo: 0.6, z: 0.85 },
-  truck: { floor: 1.1 }, tow: { floor: 1.1 }, ambulance: { floor: 0.95 }, bus: { floor: 0.6 }, firetruck: { floor: 1.2 },
-};
 // נקודת הגישה לתא המטען (בעולם): מאחורי הרכב; לטנדר — ליד הדופן האחורית
 export function trunkPointOf(E, vid) {
   const V = E.api('vehicles');

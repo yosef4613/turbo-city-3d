@@ -56,7 +56,7 @@ const withKey = async (key, fn) => { await g.page.keyboard.down(key); try { retu
 async function door(label, key, args, shot) {
   const S = await g.ev(([k, a]) => window.__D.set(k, a), [key, args]);
   const hIn = Math.atan2(-S.out[0], S.out[1]);
-  await g.ev(([S, h]) => { const T = window.__TC3D, P = T.api('player'); if (P.mode() === 'drive') { P.exit(); T.step(90); } P.teleport(S.x + S.out[0] * 5, S.z + S.out[1] * 5, (h + 6.2831853) % 6.2831853); T.step(20); }, [S, hIn]);
+  await g.ev(([S, h, d]) => { const T = window.__TC3D, P = T.api('player'); if (P.mode() === 'drive') { P.exit(); T.step(90); } P.teleport(S.x + S.out[0] * d, S.z + S.out[1] * d, (h + 6.2831853) % 6.2831853); T.step(20); }, [S, hIn, /neighbor/.test(key + JSON.stringify(args)) ? 3.4 : 5]); // בבית השכן הגדר של החצר 4 מ' מהדלת
   const log = []; let done = 0; const t0 = Date.now();
   for (let k = 0; k < 3; k++) {
     await g.ev((h) => { const T = window.__TC3D, P = T.api('player'), p = P.position(); P.teleport(p.x, p.z, (h + 6.2831853) % 6.2831853); T.step(5); }, hIn);

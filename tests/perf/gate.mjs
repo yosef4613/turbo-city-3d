@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // שער הביצועים הקבוע (סבב 4, יעד 45 fps על Intel HD 620) — כל מכונה מריצה לפני ואחרי שינוי.
-// node tests/perf/gate.mjs [--strict] [--json <file>] [--quick] [--names] [--m01] [--no-m01]
+// node tests/perf/gate.mjs [--strict] [--json <file>] [--quick] [--names] [--m01] [--no-m01] [--stops x/z,poi]
 //   ‏--q medium — איכות אחרת · ‏TC3D_DIST — בנייה אחרת (לפני/אחרי) · ‏TC3D_GPU=1 — כרטיס מסך אמיתי במקום SwiftShader
 //   ‏TC3D_GATE_QS — פרמטרים נוספים לכתובת (למשל ‎&growth=5 — כל שלבי מוסך טורבו בנויים)
 //
@@ -36,7 +36,8 @@ const Q = argv.includes('--q') ? argv[argv.indexOf('--q') + 1] : 'low';
 const jsonOut = argv.includes('--json') ? argv[argv.indexOf('--json') + 1] : null;
 const BUDGET = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/perf/budget.json'), 'utf8'));
 const STEPS = QUICK ? 120 : 240;
-const STOPS = ['city_square', 'old_town_market', 'river_bridge_suspension', 'port_containers'];
+// ‏--stops x/z,poi… — תחנות אחרות (נקודה, או מזהה POI): למשל ‎--stops 1246/1017 — הכביש שליד בריכת הדיג
+const STOPS = argv.includes('--stops') ? argv[argv.indexOf('--stops') + 1].split(',') : ['city_square', 'old_town_market', 'river_bridge_suspension', 'port_containers'];
 const TODS = QUICK ? [12] : [12, 22];
 const FPS = BUDGET.fps || 45;
 const M01 = !argv.includes('--no-m01') && (!QUICK || argv.includes('--m01'));
@@ -104,7 +105,7 @@ for (const tod of TODS) {
     };
     const stops = [];
     for (const id of STOPS) {
-      const p = W.poi(id);
+      const p = id.includes('/') ? { x: +id.split('/')[0], z: +id.split('/')[1] } : W.poi(id);
       if (!p) { stops.push({ id, missing: true }); continue; }
       const n = C.nearestRoad(p.x, p.z, 400) || { x: p.x, z: p.z, heading: 0 };
       T.input.clear();

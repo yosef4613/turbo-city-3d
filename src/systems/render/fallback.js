@@ -55,6 +55,7 @@ export default function createRenderFallback() {
     camera: () => camera,
     renderer: () => renderer,
     canvas: () => (renderer ? renderer.domElement : null),
+    sceneTarget: () => null,
     hasWebGL: () => !!renderer,
     add(obj) { scene.add(obj); return obj; },
     remove(obj) { if (obj && obj.parent) obj.parent.remove(obj); },

@@ -1,4 +1,4 @@
-// האריחים הרחוקים בקריאת ציור אחת (r4-crit-look, סבב 8). קודם כל אריח רחוק היה קריאה לקירות וקריאה לקרקע (ובזוגות — חצי
+// האריחים הרחוקים בקריאת ציור אחת (r4-crit-look, סבב 8; ב-medium/high — r4-fast2x). קודם כל אריח רחוק היה קריאה לקירות וקריאה לקרקע (ובזוגות — חצי
 // מזה): ברחוב 8–12 קריאות, ומכלי טיס 26–34. עכשיו כל האריחים חולקים מאגר קודקודים אחד (unify), ורשת אחת לקירות ואחת לקרקע
 // מציירות את כל הרחוקים שבתמונה: האינדקס שלהן דינמי, והוא רק העתק של טווחי האריחים שנראים. אותם משולשים, אותו חומר.
 //   · אריח שנכנס לתמונה מתווסף בסוף (העלאה של החלק שלו בלבד); מי שיצא נשאר עד שהעודף גדול מהסף, ואז בונים מחדש, קרוב קודם.
@@ -38,8 +38,8 @@ export function* unify(outs, kind) {
 
 /** הרשת. range(t) → [התחלה, אורך] באינדקס המשותף לרמה הנוכחית של האריח */
 export function createFarSheet({ attrs, name, material, tag }) {
-  attrs.index.tcLive = true; // render/keep.js: האינדקס המשותף נקרא בכל בנייה מחדש של הרשת, ולכן לא משתחרר מהזיכרון אחרי ההעלאה
-  const src = attrs.index.array;
+  let src = attrs.index.array;
+  const chunk = tag + 'i'; // t[chunk] — { a, s }: האינדקסים של הרמות הרחוקות של האריח. עותק: המאגר עצמו עובר מהזיכרון אחרי ההעלאה (render/keep.js)
   let cap = 0, arr = null, attr = null, n = 0;
   const cur = [];
   const g = new THREE.BufferGeometry();
@@ -49,11 +49,12 @@ export function createFarSheet({ attrs, name, material, tag }) {
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); g.boundingBox = new THREE.Box3(new THREE.Vector3(-1e5, -1e3, -1e5), new THREE.Vector3(1e5, 1e4, 1e5));
   g.setDrawRange(0, 0);
   const m = new THREE.Mesh(g, material);
-  m.name = name; m.matrixAutoUpdate = false; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; m.userData.tcShadowSet = true; m.visible = false;
-  const stats = { builds: 0, adds: 0 };
+  m.name = name; m.matrixAutoUpdate = false; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; m.renderOrder = 1; /* אחרי הקרובים שמסתירים אותה: המרכז שלה (0,0,0) לא אומר כלום למיון לפי מרחק */ m.userData.tcShadowSet = true; m.visible = false;
+  const stats = { builds: 0, adds: 0, mb: 0 };
 
   function put(t, s, c) { // בסוף
-    arr.set(src.subarray(s, s + c), n);
+    const h = t[chunk];
+    arr.set(h.a.subarray(s - h.s, s - h.s + c), n);
     const e = t[tag] || (t[tag] = { t, s: 0, c: 0, live: false, ok: false });
     e.s = s; e.c = c; e.live = true; cur.push(e);
     n += c;
@@ -89,5 +90,12 @@ export function createFarSheet({ attrs, name, material, tag }) {
     }
     m.visible = n > 0;
   }
-  return { mesh: m, update, hide() { m.visible = false; }, reset() { for (const e of cur) e.live = false; cur.length = 0; n = 0; }, stats: () => ({ ...stats, idx: n, cap, tiles: cur.length }) };
+  /** פעם אחת לכל אריח, מיד כשהוא נבנה (לפני שהמאגר עולה לכרטיס): שומר את האינדקסים של רמות 2–3 שלו. אריח שלא מהמאגר הזה — בלי t[chunk], ומצויר לבדו */
+  function take(t, K, geo) {
+    if (geo.index !== attrs.index ) return;
+    const r = t[K], s = Math.min(r[4], r[6]), e = Math.max(r[4] + r[5], r[6] + r[7]);
+    t[chunk] = { a: src.slice(s, e), s }; stats.mb += (e - s) / 262144;
+  }
+  const taken = () => { src = null; stats.mb = Math.round(stats.mb * 10) / 10; };
+  return { mesh: m, update, take, taken, hide() { m.visible = false; }, reset() { for (const e of cur) e.live = false; cur.length = 0; n = 0; }, stats: () => ({ ...stats, idx: n, cap, tiles: cur.length }) };
 }

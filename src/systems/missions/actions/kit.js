@@ -16,6 +16,7 @@ import { HOLD } from '../../player/action_pose.js';
 import { groundY, wallSpot, carSlotFor } from '../jobs/delivery.js';
 import { LOOKS, addFx, removeFx, ease } from '../jobs/fx.js';
 import { ROLES } from '../story.js';
+import { condOk } from '../sidestories/cond.js';
 import { createDriver } from '../driver.js';
 
 const { D, clamp, wrap, fwdX, fwdZ, headingOf } = K;
@@ -179,6 +180,9 @@ export function rest(E) {
   if (p && !p.inCar) { p.state = 'carry'; K.setPose(E, K.carryPose(p.P || {}, p), { prop: p.group }); } else K.setPose(E, null, { prop: null });
 }
 function toHand(E, p) { const c = run(E); c.hand = p; p.kit = true; p.inCar = null; rest(E); }
+// לשלבים מחוץ לערכה (sidestories/act_room.js): חפץ חדש ביד של יוסף, והורדת מה שביד
+export function giveHand(E, P) { const c = run(E); if (c.hand) dropHand(E); const p = K.spawnProp(c, P.kind || 'parcel', { ...P, ...K.propOpts(P) }); p.P = P; p.label = P.label; toHand(E, p); return p; }
+export function dropHand(E) { const c = K.cur(), p = c && c.hand; if (!p) return; c.hand = null; K.setPose(E, null, { prop: null }); K.dropProp(c, p); }
 // המקום בעולם של חפץ בידיים, בתנוחה מסוימת
 function handAt(E, kind) {
   const p = here(E), h = HOLD[kind] || HOLD.carry, H = p.heading;
@@ -204,6 +208,7 @@ function localPt(p, l) {
 function keeps(M, s) {
   if (s.keep !== undefined) return !!s.keep;
   for (const n of M.def.steps.slice(M.index + 1, M.index + 7)) {
+    if (n.if && !condOk(n.if)) continue; // שלב של דרך אחרת בסיפור
     if (n.type === 'take' || n.type === 'search') return false;
     if (n.type === 'put' || n.type === 'fit' || (n.type === 'give' && n.from !== n.to && (n.from === 'yosef' || !n.from))) return true;
     if (n.type === 'deliver' && n.prop && n.prop.from === 'hand') return true;

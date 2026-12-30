@@ -1,0 +1,292 @@
+{
+ "id": "fish_kitchen",
+ "name": "הדגים של המטבח",
+ "giver": "ss_fish_gabbai",
+ "summary": "המטבח בשוק מחלק כל ערב שבת מנות לבתים שצריכים. עשרים שנה הגיע ארגז דגים בלי שם. השבוע לא הגיע.",
+ "cast": {
+  "ss_fish_gabbai": {
+   "name": "ר' ברוך",
+   "short": "ברוך",
+   "role": "המנהל של מטבח הצדקה בשוק",
+   "color": "#8a5a2b",
+   "voice": "Achird",
+   "style": "a warm, energetic man in his fifties who runs a charity kitchen, quick, kind and a little conspiratorial",
+   "gameVoice": {
+    "pitch": 130,
+    "range": 7,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "עגול, נדיב",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.75,
+    "age": 54,
+    "build": {
+     "width": 1.08,
+     "belly": 0.6,
+     "shoulders": 1.0
+    },
+    "skin": "#cc9a78",
+    "hair": {
+     "style": "short",
+     "color": "#4b4038"
+    },
+    "brows": {
+     "thick": 0.7,
+     "color": "#4b4038"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#5a5048",
+     "length": 1.1
+    },
+    "glasses": {
+     "style": "round",
+     "color": "#3a3226"
+    },
+    "face": {
+     "jaw": 1.0,
+     "nose": "round",
+     "cheeks": 0.6,
+     "wrinkles": 0.4
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#f4f2ea",
+     "main": "#1f2430",
+     "trousers": "#2a2d33",
+     "trim": "#2a2b30",
+     "shoes": "#2a1e16",
+     "kippah": "#141414"
+    },
+    "accessories": [
+     "kippah",
+     "peyot",
+     "tzitzit"
+    ],
+    "anim": {
+     "posture": 0.05,
+     "energy": 0.75,
+     "gesture": "lively"
+    }
+   }
+  }
+ },
+ "start": {
+  "at": {
+   "x": 1340.0,
+   "z": 1834.7,
+   "h": 0
+  },
+  "if": "@g:fish_kitchen_ready",
+  "hook": {
+   "char": "ss_fish_gabbai",
+   "shout": {
+    "id": "ss_fish_kitchen.00",
+    "char": "ss_fish_gabbai",
+    "text": "בחור! אתה עם ריח של ים. יש לך רגע לארגז ריק?"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_fish_kitchen.01",
+    "char": "ss_fish_gabbai",
+    "text": "כל ערב שבת יוצאות מכאן מאתיים מנות לבתים שצריכים."
+   },
+   {
+    "id": "ss_fish_kitchen.02",
+    "char": "ss_fish_gabbai",
+    "text": "עשרים שנה מגיע לפה ביום חמישי ארגז דגים. בלי חשבון ובלי שם. השבוע לא הגיע."
+   },
+   {
+    "id": "ss_fish_kitchen.03",
+    "char": "yosef",
+    "text": "כמה צריך?"
+   },
+   {
+    "id": "ss_fish_kitchen.04",
+    "char": "ss_fish_gabbai",
+    "text": "חמישה קילו דגים טובים וטריים. אתה תדוג, ועליי התה."
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "s1",
+   "type": "fish_catch",
+   "hint": "אסוף 5 ק״ג דגים בצידנית",
+   "keep": true,
+   "kg": 5
+  },
+  {
+   "id": "s2",
+   "type": "drive_to",
+   "hint": "קח את הדגים אל המטבח בשוק",
+   "at": {
+    "x": 1340.0,
+    "z": 1832.4
+   },
+   "onFoot": true,
+   "radius": 8
+  },
+  {
+   "id": "s3",
+   "type": "fish_give",
+   "hint": "מסור את הדגים לברוך",
+   "at": {
+    "x": 1340.0,
+    "z": 1832.4
+   },
+   "kg": 5,
+   "radius": 8,
+   "label": "המטבח"
+  },
+  {
+   "id": "s4",
+   "type": "talk",
+   "hint": "דבר עם ברוך",
+   "lines": [
+    {
+     "id": "ss_fish_kitchen.05",
+     "char": "ss_fish_gabbai",
+     "text": "חמישה קילו ועוד נשאר. כשפרקת את הדגים, יענקל מהדוכן ממול הסתכל ונהיה שקט."
+    },
+    {
+     "id": "ss_fish_kitchen.06",
+     "char": "ss_fish_gabbai",
+     "text": "אחר כך הוא לחש לי: זה הארגז שלי. עשרים שנה אני שם אותו לפני הפתיחה."
+    },
+    {
+     "id": "ss_fish_kitchen.07",
+     "char": "ss_fish_gabbai",
+     "text": "השבוע הוא נקע את הרגל ולא היה יכול לסחוב. וביקש שלא אספר לאף אחד. אז אתה לא שמעת ממני."
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "type": "choice",
+   "flag": "yankel",
+   "q": "יענקל לא רוצה שידעו. מה אתה עושה?",
+   "objective": "החלט מה לעשות בשביל יענקל",
+   "options": [
+    {
+     "id": "quiet",
+     "label": "לא לגלות, ולמלא במקומו",
+     "lines": [
+      {
+       "id": "ss_fish_kitchen.08",
+       "char": "yosef",
+       "text": "לא שמעתי כלום. עד שהרגל שלו תחזור, הארגז יגיע. בלי שם."
+      },
+      {
+       "id": "ss_fish_kitchen.09",
+       "char": "ss_fish_gabbai",
+       "text": "בלי שם. ככה זה שווה פי כמה."
+      }
+     ]
+    },
+    {
+     "id": "drive",
+     "label": "להציע לו הסעה ביום חמישי",
+     "lines": [
+      {
+       "id": "ss_fish_kitchen.10",
+       "char": "yosef",
+       "text": "תגיד לו רק שנהג אחד עובר ביום חמישי ליד הדוכן, במקרה."
+      },
+      {
+       "id": "ss_fish_kitchen.11",
+       "char": "ss_fish_gabbai",
+       "text": "מתן בסתר, רגל נקועה, ועכשיו גם נהג צמוד. הוא יכעס, ואז יחכה לך על המדרכה."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s6",
+   "type": "talk",
+   "hint": "דבר עם ברוך על הלוח",
+   "lines": [
+    {
+     "id": "ss_fish_kitchen.12",
+     "char": "ss_fish_gabbai",
+     "text": "על הלוח בחוץ נכתוב רק: דגים לשבת, מי שיש לו, מביא."
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 350
+ },
+ "world": [
+  {
+   "prop": {
+    "kind": "sign",
+    "text": "דגים לשבת · מי שיש לו, מביא",
+    "w": 1.9
+   },
+   "at": {
+    "x": 1344.0,
+    "z": 1837.0,
+    "h": 3.1416
+   },
+   "up": 2.2,
+   "if": "done"
+  },
+  {
+   "npc": "ss_fish_gabbai",
+   "at": {
+    "x": 1340.0,
+    "z": 1834.7,
+    "h": 0
+   },
+   "if": [
+    "done",
+    "yankel=quiet"
+   ],
+   "say": [
+    {
+     "id": "ss_fish_kitchen.30",
+     "char": "ss_fish_gabbai",
+     "text": "הארגז של חמישי הגיע. מי הביא? אני לא יודע כלום."
+    },
+    {
+     "id": "ss_fish_kitchen.31",
+     "char": "ss_fish_gabbai",
+     "text": "מאתיים ועשר מנות השבוע."
+    }
+   ]
+  },
+  {
+   "npc": "ss_fish_gabbai",
+   "at": {
+    "x": 1340.0,
+    "z": 1834.7,
+    "h": 0
+   },
+   "if": [
+    "done",
+    "yankel=drive"
+   ],
+   "say": [
+    {
+     "id": "ss_fish_kitchen.32",
+     "char": "ss_fish_gabbai",
+     "text": "יענקל מספר לכולם שיש לו נהג פרטי. עשרים שנה שתק, ועכשיו."
+    },
+    {
+     "id": "ss_fish_kitchen.33",
+     "char": "ss_fish_gabbai",
+     "text": "מאתיים ועשר מנות השבוע."
+    }
+   ]
+  }
+ ]
+}

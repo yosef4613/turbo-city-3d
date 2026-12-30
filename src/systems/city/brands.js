@@ -39,6 +39,7 @@ export async function loadFiles(names) {
 export const brandMeta = (id) => brandInfo(id);
 export const hasPart = (id, part) => PARTS.has(id + '/' + part);
 export const hasExtra = (id) => !!EXTRA[id];
+export { drawExtraLogo };
 function mk(w, h) { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; }
 export function drawBrand(g, id, part, x, y, w, h, fit = 'contain') {
   const P = PARTS.get(id + '/' + part);
