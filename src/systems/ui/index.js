@@ -237,7 +237,11 @@ export default function create() {
   function subOff() { subEl.classList.remove('on'); clearTimeout(st.subHold); st.subHold = setTimeout(subSpace, 700); }
   // כמה מקום הכתובית תופסת מתחתית המסך (פיקסלים, 0 בלי כתובית) — ‎--tc-sub-top‎ על שכבת ה-HUD: לוחות שיושבים באותו מקום
   // (הדיג, הסירה) עולים מעליה. המידות של ‎.subs‎ הן לפני ה-zoom של הממשק, ולכן כפול k
-  function subSpace() {
+  // נמדד אחרי הציור הבא: מדידה באותו רגע שבו הכתובית נכתבת מכריחה את הדפדפן לפרוס את כל הדף באמצע הפריים (בכל שורה של שיחה)
+  let subAsk = false;
+  function subSpace() { if (!subAsk) { subAsk = true; requestAnimationFrame(() => setTimeout(measureSub, 0)); } }
+  function measureSub() {
+    subAsk = false;
     const cs = subEl.classList.contains('on') ? getComputedStyle(subEl.parentNode) : null;
     const px = cs ? Math.ceil((parseFloat(cs.bottom) + parseFloat(cs.height)) * st.k) || 0 : 0;
     if (px !== st.subPx) { st.subPx = px; ctx.el.hud.style.setProperty('--tc-sub-top', px + 'px'); }
