@@ -178,9 +178,9 @@ export function createBag({ ctx, group }) {
 }
 
 /** שורה בארון בבית: לבחור תיק, או להשאיר את התיק בבית. H — של wardrobe_menu.js */
-export function bagMenu(H) {
-  const L = belongings.list('bags'), cur = belongings.held();
-  const opts = L.map((x) => ({ label: x.name + (x.id === cur ? ' ✓' : ''), run: () => { belongings.hold(x.id); H.toast(x.name); } }));
-  if (cur) opts.push({ label: 'להשאיר את התיק בבית', run: () => { belongings.hold(null); H.toast('התיק נשאר בבית'); } });
-  return { title: 'התיקים שלך', opts };
+export function bagOpts(H) {
+  const cur = belongings.held(), group = 'תיקים', NOW = 'אצלך עכשיו';
+  const opts = belongings.list('bags').map((x) => ({ label: x.name + (x.id === cur ? ' · ' + NOW : ''), item: { name: x.name, group, state: x.id === cur ? NOW : null, verb: x.id === cur ? null : 'לקחת איתי', art: { kind: x.kind === 'case' ? 'case_' : x.kind, c: x.color, c2: x.trim } }, run: () => { if (x.id !== cur) belongings.hold(x.id); H.toast(x.id === cur ? 'התיק הזה כבר אצלך' : x.name); } }));
+  if (cur) opts.push({ label: 'להשאיר את התיק בבית', item: { name: 'להשאיר את התיק בבית', group, verb: 'להשאיר', art: { kind: 'hanger' } }, run: () => { belongings.hold(null); H.toast('התיק נשאר בבית'); } });
+  return opts;
 }
