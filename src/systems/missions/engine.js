@@ -1518,7 +1518,7 @@ export function createEngine(ctx, story, acts) {
     const dist = qd.distance || 0;
     const dmg = (lr.dmg || 0) / 100;
     return api('economy').jobQuote(def.job, {
-      distance: dist, dist, timeLimit: qd.timeLimit || 0, time: qd.timeLimit || 0,
+      distance: dist, dist, timeLimit: qd.payTime || qd.timeLimit || 0, time: qd.payTime || qd.timeLimit || 0,
       timeLeft: lr.timeLeft, damage: dmg, smooth: Math.max(0, Math.min(1, 1 - dmg * 1.5)),
       district: drop ? (api('world').district(drop.x, drop.z) || {}).id || null : null, x: drop ? drop.x : null, z: drop ? drop.z : null,
     });
