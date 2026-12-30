@@ -63,6 +63,7 @@ export function buildMallGrounds({ world, env }) {
     });
     // --- עמודי תאורה: עמוד דק וכדור אור כפול ---
     for (const [u, o] of s.lamps) {
+      { const q = s.at(u, o), t = (q[0] - 2192.6) * 0.99828 - (q[1] - 1272.4) * 0.05863, w = (q[0] - 2192.6) * 0.05863 + (q[1] - 1272.4) * 0.99828; if (t > 22 && t < 128 && w > 0 && w < 12.5) continue; } // לאורך החזית הדרומית עוברים ברכב ב-m18 (ch4_police.js: AT, T0–T1): שני עמודים עמדו באמצע הנתיב, ומי שנסע ישר נתפס
       const p = P(u, o, 0), g = env.geo(p[0], p[2], 'walls'), dk = C('#1b2a4a'), gold = C('#d9a441');
       g.cyl(p[0], p[1] - 0.1, p[2], 0.12, 0.06, 3.3, 3, dk, PL, { noTop: true }); g.cyl(p[0], p[1] + 3.2, p[2], 0.16, 0.22, 0.46, 4, C('#FFE2B0'), LAMP, { noTop: true }); g.cyl(p[0], p[1] + 3.66, p[2], 0.3, 0.04, 0.18, 4, gold, PL, { noTop: true });
       env.spots.push([p[0], p[2], 10, 0xffb35c, 0.6, LAMP_SODIUM, 3.5]); solid(s, u - 0.14, u + 0.14, o - 0.14, o + 0.14, p[1], 3); stat.lamps++;
