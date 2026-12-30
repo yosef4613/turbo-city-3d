@@ -36,6 +36,8 @@ function plane(k, pose) { // המטוס של המשימה. pose — מקום צ�
   if (v) { if (k.E.pos().vid === vid) k.P.exit(true); V.despawn(vid); }
   if (!pose) return null; vid = air.spawn(TYPE, { ...pose }, { color: '#f5b700' }); if (vid) M.vehicles[ROLE] = vid; return vid;
 }
+// יורדים מהמטוס גם באמצע הטיסה (בין הצילומים): קודם הוא עומד על הקרקע, כי באוויר היציאה מסרבת
+function land(k, vid) { if (vid && k.V.get(vid) && k.E.pos().vid === vid) { k.V.teleport(vid, { x: VILLAGE.x + 45, z: VILLAGE.z + 6, heading: 0 }); k.P.exit(true); } else if (k.E.pos().vid) k.P.exit(true); }
 const aboard = (k, vid) => { if (k.E.pos().vid !== vid) k.V.air.enter(vid); };
 
 // ---------- הרחבה: מעמיסים ----------
@@ -149,7 +151,7 @@ function dropStage(k) {
   function chase(s, dt) { if (!cm) cm = { h: s.heading, y: s.y }; cm.h += Math.atan2(Math.sin(s.heading - cm.h), Math.cos(s.heading - cm.h)) * Math.min(1, dt * 3); cm.y = lerp(cm.y, s.y, Math.min(1, dt * 4)); const f = (d) => ({ x: s.x + Math.sin(cm.h) * d, z: s.z - Math.cos(cm.h) * d }), a = f(-30), b = f(10); T.hold({ x: a.x, y: cm.y + 13, z: a.z, lx: b.x, ly: cm.y - 17, lz: b.z, fov: 68 }); }
   return {
     reopen: true, tick(dt) {
-      W = world(k); t += dt; if (mode === 'go') { if (!k.up) { k.up = true; T.fade(true, 1); snowy(k); day(E, 10.5); k.lock(true); k.P.exit(true); k.P.teleport(VILLAGE.x + 45, VILLAGE.z + 6, 0); } if (!W || t < 0.6) return 'hold'; build(); pass(!D); k.after(0.4, () => T.fade(false, 600)); return 'hold'; }
+      W = world(k); t += dt; if (mode === 'go') { if (!k.up) { k.up = true; T.fade(true, 1); snowy(k); day(E, 10.5); k.lock(true); land(k, k.M.vehicles[ROLE]); k.P.teleport(VILLAGE.x + 45, VILLAGE.z + 6, 0); } if (!W || t < 0.6) return 'hold'; build(); pass(!D); k.after(0.4, () => T.fade(false, 600)); return 'hold'; }
       if (!W) return 'hold'; sim(dt); cd -= dt; flyBoxes(dt); noCard(k, dt); if ((k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); }
       const s = V.air.state(vid);
       if (mode === 'fly') {
@@ -177,7 +179,7 @@ function roofStage(k) {
   const { E, st } = k, T = tools(k), H = HOUSES[3]; let W = null, mode = 'go', t = 0, g = null, c = null, nose = null, top = null;
   const L = (r, f) => loc(H, r, f);
   function drop() {
-    snowy(k); day(E, 10.5); k.lock(true); k.cinema(true); T.fade(true, 1); const vid = k.M.vehicles[ROLE]; k.P.exit(true); if (vid && k.V.get(vid)) { k.V.despawn(vid); delete k.M.vehicles[ROLE]; } k.P.teleport(VILLAGE.x + 45, VILLAGE.z + 6, 0);
+    snowy(k); day(E, 10.5); k.lock(true); k.cinema(true); T.fade(true, 1); const vid = k.M.vehicles[ROLE]; land(k, vid); if (vid && k.V.get(vid)) { k.V.despawn(vid); delete k.M.vehicles[ROLE]; } k.P.teleport(VILLAGE.x + 45, VILLAGE.z + 6, 0);
     const y = H.y ?? groundY(E, H.x, H.z), rise = H.d * 0.36; top = { ...L(-1.6, 0.1), y: y + 2.9 + rise + 0.32 }; g = new THREE.Group(); g.add(crate(k)); c = chute(k, SILK[0]); g.add(c); k.add(g); const a = L(-7, 20); k.rc = { x: a.x, y: y + 6.2, z: a.z, lx: top.x, lz: top.z }; mode = 'fall'; t = -0.7; smokeOf(k, W, () => WINDS[1]); k.after(0.5, () => T.fade(false, 500)); k.dirty();
     const p = L(-0.4, H.d / 2 + 1.5); k.npc('shimon', { ...p, h: H.a + 0.1 }, { keep: true }); k.gone('shimon');
   }
@@ -190,7 +192,7 @@ function roofStage(k) {
   const head = () => { const n = k.get('shimon'); if (!n) return null; const h = n.heading, u = n.y + 1.56; return { x: n.x + Math.sin(h) * 0.135, y: u, z: n.z - Math.cos(h) * 0.135, h }; };
   return {
     reopen: true, tick(dt) {
-      W = world(k); if (!W) return 'hold'; if (mode === 'go') { drop(); return 'hold'; } sim(dt); t += dt; if ((k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); }
+      W = world(k); if (!W) { if ((k.farT = (k.farT || 0) + dt) > 1 && dist(E.pos(), VILLAGE) > 300) { k.farT = 0; land(k, k.M.vehicles[ROLE]); k.P.teleport(VILLAGE.x + 45, VILLAGE.z + 6, 0); } return 'hold'; } if (mode === 'go') { drop(); return 'hold'; } sim(dt); t += dt; if ((k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); }
       if (mode === 'fall') { const u = clamp(t / 3.6), q = k.rc; g.position.set(top.x + (1 - u) * 7, top.y + (1 - u) * 10.5, top.z + (1 - u) * 2); g.rotation.set(Math.sin(t * 2.2) * 0.14 * (1 - u), t * 0.3, 0); T.hold({ x: q.x, y: q.y, z: q.z, lx: q.lx + (1 - u) * 3, ly: top.y - 0.6 + (1 - u) * 5, lz: q.lz + (1 - u), fov: 50 }); if (u >= 1) { mode = 'roof'; t = 0; k.sound('clank'); T.say('roof'); } }
       else if (mode === 'roof') { c.scale.set(1.2, Math.max(0.14, 1 - t * 1.6), 1.2); if (t > 1.5 && !k.busy()) { mode = 'x'; yard(); } }
       else if (mode === 'yard') { const n = k.get('shimon'); if (!n) return 'hold'; const s = (d) => ({ x: n.x + Math.sin(n.heading + d) * 5, z: n.z - Math.cos(n.heading + d) * 5 });

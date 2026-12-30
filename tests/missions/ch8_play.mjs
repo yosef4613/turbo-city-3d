@@ -94,6 +94,7 @@ async function play(s, bad) {
   }
   if (s.a.step === 'm39.s2' && d.s) { const f = d.s; await set({ up: f.ground, boost: f.kmh > 97 && f.agl < 30 }); await run(16); return true; }
   if (s.a.step === 'm39.s3' && d.mode === 'fly' && d.s) { await pilot(bad && d.passN < 3 ? -1 : 3); return true; }
+  if (s.a.step === 'm40.s2' && d.mode === 'push' && d.b) { await boat(d.n, bad && d.n === 1 && ramT++ < 12); return true; }
   // השיירה: עולים למשאית בעצמנו (הולכים אליה ו-E), ואז נוהגים את כל הדרך, בלי קיצור. bad — דוהרים על הגשר פעם אחת
   if (/^m41\.s[34]$/.test(s.a.step) && d.vid) {
     if (s.vid && s.vid !== d.vid) { await tap('use'); await run(100); return true; }
@@ -122,6 +123,14 @@ async function steer(P, vmax, n) { // נהיגה במקשים לאורך נקו�
       window.__k.set({ up: p.kmh < v, down: p.kmh > v + 5, right: e > 0.05, left: e < -0.05 }); T.stepOnly(4); const g = window.__st7 && window.__st7.debug(); if (g && g.stop) { stop = true; break; } }
     window.__k.set({}); return { stop }; }, [P, vmax, n]);
 }
+// סירה: מקיפים את הדוברה דרך נקודות במים, ואז דוחפים באמצע שלה. ram — דוהרים אליה מהצד הלא נכון
+const AROUND = { 1: [[1352, -843], [1386, -842]], 2: [[1353, -846], [1334, -847], [1327, -824], [1302, -823]], 3: [[1334, -852], [1351, -853], [1358, -832], [1389, -830]] };
+let wayN = 0, wayI = 0, ramT = 0;
+async function boat(n, ram) {
+  if (n !== wayN) { wayN = n; wayI = 0; }
+  wayI = await ev(([n, W, i0, ram]) => { const T = window.__TC3D; let i = i0; for (let q = 0; q < 90; q++) { const d = window.__st7.debug(); if (d.mode !== 'push' || d.n !== n || !d.b) break; const S = d.S, b = d.b; let x = b.x, z = b.z; if (!ram && !d.behind.ok && !d.on) { if (i < W.length) { [x, z] = W[i]; if (Math.hypot(x - S.x, z - S.z) < 4) i++; } else { x = d.behind.x; z = d.behind.z; } } else if (!ram) i = W.length;
+    const a = Math.atan2(x - S.x, -(z - S.z)) - S.h, e = Math.atan2(Math.sin(a), Math.cos(a)); window.__k.set({ up: Math.abs(e) < 1.1 || Math.abs(S.u) < 1, right: e > 0.08, left: e < -0.08 }); T.stepOnly(2); } window.__k.set({}); return i; }, [n, AROUND[n] || [], wayI, ram]);
+}
 // טיס: מכוונים ב-A ו-D ומטילים ב-F כשהרוח תביא את הארגז לעיגול. n = -1 — מטילים רחוק בכוונה
 async function pilot(n) {
   return ev((n) => { const T = window.__TC3D; let k = 0; for (let i = 0; i < 700; i++) { const d = window.__st7.debug(); if (d.mode !== 'fly' || !d.s) break; const s = d.s; if (d.aim) { const dx = d.aim.x - s.x, dz = d.aim.z - s.z, f = dx * Math.sin(s.heading) - dz * Math.cos(s.heading); if (f > 25) { const a = Math.atan2(dx, -dz) - s.heading, e = Math.atan2(Math.sin(a), Math.cos(a)); window.__k.set({ right: e > 0.04, left: e < -0.04 }); } else window.__k.set({}); }
@@ -142,7 +151,7 @@ async function drive(s) {
   await walk(t, Math.max(0.7, (t.radius || 1) * 0.6)); await run(D < Math.max(0.7, (t.radius || 1) * 0.6) ? 40 : 6);
 }
 async function mission(id, i) {
-  await ev(([id, i]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) { P.exit(true); } const c = { m37: [1692, -723], m38: [1441, -964], m39: [2570, 3500], m40: [1512, -951], m41: [1290, 1905], m42: [1512, -951] }[id]; const v = T.api('vehicles').spawn('sedan', { x: c[0], z: c[1], heading: 0 }, { driver: 'none' }); P.teleport(c[0] + 3, c[1], 0); T.stepOnly(30); if (v) P.enter(v); T.stepOnly(60); M.start(id, { force: true, cut: true, from: i }); }, [id, i]);
+  await ev(([id, i]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (P.vehicle()) { P.exit(true); } const c = { m37: [1692, -723], m38: [1441, -964], m39: [2570, 3500], m40: [1462, -734], m41: [1290, 1905], m42: [1512, -951] }[id]; const v = T.api('vehicles').spawn('sedan', { x: c[0], z: c[1], heading: 0 }, { driver: 'none' }); P.teleport(c[0] + 3, c[1], 0); T.stepOnly(30); if (v) P.enter(v); T.stepOnly(60); M.start(id, { force: true, cut: true, from: i }); }, [id, i]);
   await run(10); let last = '', lastP = '', guard = 0, same = 0, badN = 0; const badBy = {}, idleBy = {}, steps = new Set(), loads = [], loaded = new Set(); let ticks = 0;
   while (guard++ < 6000) {
     const s = await st(); if (!s.a) break;

@@ -1215,7 +1215,7 @@ export function createEngine(ctx, story, acts) {
   }
 
   // נשארו בסירה מהמשימה הקודמת (m19, m20), והיעד ביבשה: קודם יורדים למזח
-  const SEA = new Set(['m19', 'm20', 'm23', 'm24', 'm34']);
+  const SEA = new Set(['m19', 'm20', 'm23', 'm24', 'm34', 'm40']);
   function ashore(s, req) {
     const p = pos || readPos(), v = p.vid && vehicle(p.vid);
     if (!v || !isBoatType(v.type) || SEA.has(M.id) || /^grow$|_film$/.test(s.type) /* סרטון — רואים אותו מכל מקום */ || (M.def.kind !== 'story' && M.def.kind !== 'growth' && M.def.kind !== 'home')) return null;

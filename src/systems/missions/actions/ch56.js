@@ -15,8 +15,9 @@ import { STAGES as pool7 } from './st7_pool.js'; // m33 הקומקום והים
 import { STAGES as road8 } from './st8_road.js'; // m37 איפה שהמפה נגמרת
 import { STAGES as mill8 } from './st8_mill.js'; // m38 הילד עם הפנס
 import { STAGES as drop8 } from './st8_drop.js'; // m39 דואר מהשמיים
+import { STAGES as bridge8 } from './st8_bridge.js'; // m40 הגשר הצף
 import { STAGES as load8 } from './st8_load.js'; // m41 כל עסק נותן אחד: השוק וההעמסה
 import { STAGES as convoy8 } from './st8_convoy.js'; // m41: השיירה, הגשר והפריקה
 export { ambient, ambientReset } from './ch56_ambient.js';
 export { createKit };
-export const STAGES = { ...storm, ...island, ...secret, ...race, ...fest, ...final, ...ship7, ...scope7, ...pool7, ...lift7, ...sling7, ...lights7, ...road8, ...mill8, ...drop8, ...load8, ...convoy8 };
+export const STAGES = { ...storm, ...island, ...secret, ...race, ...fest, ...final, ...ship7, ...scope7, ...pool7, ...lift7, ...sling7, ...lights7, ...road8, ...mill8, ...drop8, ...bridge8, ...load8, ...convoy8 };
