@@ -251,7 +251,7 @@ if (fKind == 14.0) {
   float shopH = h21(vec2(seed, 21.0)), sh2 = h21(vec2(seed, 47.0));
   float xm = (fu - 0.5) * bw, hb = bw * 0.5, y = f.y;
   float ax = aa.x * bw, ay = aa.y * flH;
-  float isDoor = step(abs(col - floor(sh2 * 2.0)), 0.5) * step(0.5, f.y + 1.0);
+  const float isDoor = 0.0; // (r8-doors) בלי דלת מצוירת במפרץ אקראי: הדלת היא רק זו שנכנסים בה, מתחת לשלט (inside/doorway.js)
   vec3 brand = base;
   vec3 frameC = stoneS > 0.5 ? (shopH < 0.4 ? vec3(0.10, 0.19, 0.15) : shopH < 0.7 ? vec3(0.21, 0.10, 0.05) : vec3(0.06, 0.12, 0.20))
     : shopH < 0.45 ? vec3(0.035, 0.037, 0.04) : shopH < 0.7 ? vec3(0.62, 0.62, 0.60) : vec3(0.23, 0.12, 0.06);
