@@ -52,6 +52,7 @@ export function createPlaces(U, env) {
     const a = b.walkin;
     if (!a) return false;
     if (a === 'mall' || a === 'terminal') return !!safe('city', a);
+    if (a === 'farm') return !!safe('farm', 'info'); // חנות התוצרת: נכנסים בהליכה, וקונים בדלפק (farm/shop.js)
     if (!roomIds) { const R = safe('city', 'rooms'), L = R && R.places ? R.places() : []; if (!L.length) return false; roomIds = new Set(L.map((q) => q.id)); }
     return roomIds.has(a);
   }
