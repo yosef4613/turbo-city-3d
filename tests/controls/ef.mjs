@@ -132,7 +132,7 @@ try {
   await press('KeyF', 6);
   const g10 = await ev(() => window.__H.s());
   ok('ברגל: F פותח את מסך המוסך', g10.app === 'garage', String(g10.app));
-  await press('KeyF', 6);
+  await press('Escape', 6); // הסימון נפתח על הלשונית ולא על ה-X, ולכן F כבר לא סוגר
   await ev((vid) => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), v = V.get(vid); P.teleport(v.x + Math.cos(v.heading) * 2.4, v.z + Math.sin(v.heading) * 2.4, 0); T.step(3); }, s10.vid);
   await press('KeyE', 200);
   const g11 = await ev(() => window.__H.s());

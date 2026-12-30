@@ -10,7 +10,7 @@
 //   אפשר גם:
 //     buy     — (v) => bool במקום economy.buyVehicle · take — (v) => bool במקום "להוציא מהמוסך" · tab — הסינון הראשון ('all','mine','sport'…)
 //     mine    — true: רק הרכבים שלי ("הרכבים שלי" במוסך) · items — () => רשימה משלך: { id, type, name, price, desc, color, custom, owned, reason, stats, cat }
-//     buyWord — הכתוב על הכפתור · onClose — כשהמסך נסגר
+//     compare — true: גם רשימה משלך מושווית לרכב שלי · buyWord — הכתוב על הכפתור · onClose — כשהמסך נסגר
 //   ui.carHallWarm() — כשמתקרבים אל המקום: מחמם את הצילום ברקע, כדי שהתמונות יהיו מוכנות מהר יותר
 //   ui.closeCarHall() · ui.state().hall — מה פתוח (לבדיקות)
 // מקשים: חצים / WASD — לבחור · F / Enter — לקנות או להוציא · 1–9 — הסינון · R — המיון · E / Esc — לצאת · עכבר: לחיצה מסמנת, הכפתור קונה
@@ -45,7 +45,7 @@ export function createCarHall(U, ctx) {
   const E = {}, cards = new Map();
   let photo = null, photoP = null, seen = null;
   const eco = (fn, ...a) => U.api('economy', fn, ...a);
-  const loadPhoto = () => photoP || (photoP = import('../../vehicles/photo.js').then((m) => (photo = m.carPhoto(ctx)), () => { photoP = null; return null; }));
+  const loadPhoto = () => photoP || (photoP = Promise.resolve(photo = U.api('vehicles', 'photo') || null));
   const warm = () => loadPhoto().then((p) => p && p.warm());
 
   function read() {
@@ -122,8 +122,8 @@ export function createCarHall(U, ctx) {
     c.v = v;
     const poor = !v.owned && v.price > U.money(), lock = !v.owned && v.reason && v.reason !== 'אין מספיק כסף';
     c.el.className = 'ch-card tc-interactive' + (c.asked && c.el.classList.contains('ready') ? ' ready' : '') + (v.owned ? ' own' : '') + (lock ? ' lock' : '') + (poor ? ' poor' : '') + (c.el === nav.current() ? ' focus' : '');
-    c.el.replaceChildren(h('span', { class: 'pic' }, c.cv, h('span', { class: 'cat', text: CAT_ONE[v.cat] || '' })), h('b', { text: v.name }), h('small', { text: v.desc || '' }),
-      v.owned ? h('span', { class: 'st' }, iconEl('check', 16, '#8fd8ac', 'ico', 2.8), 'שלך') : lock ? h('span', { class: 'pr' }, num(fmtMoney(v.price)), h('span', { class: 'lk' }, iconEl('lock', 14, '#f0c26a', 'ico', 2.4), h('span', { text: v.reason.replace(/ — .*/, '') }))) : h('span', { class: 'pr' }, num(fmtMoney(v.price))));
+    c.el.replaceChildren(h('span', { class: 'pic' }, c.cv, CAT_ONE[v.cat] ? h('span', { class: 'cat', text: CAT_ONE[v.cat] }) : null), h('b', { text: v.name }), h('small', { text: v.desc || '' }),
+      v.owned ? h('span', { class: 'st' }, iconEl('check', 16, '#8fd8ac', 'ico', 2.8), 'שלך') : lock ? h('span', { class: 'pr' }, num(fmtMoney(v.price)), h('span', { class: 'lk' }, iconEl('lock', 14, '#f0c26a', 'ico', 2.4), h('span', { text: v.reason.replace(/ — .*/, '').replace(/^נפתח ב/, '') }))) : h('span', { class: 'pr' }, num(fmtMoney(v.price))));
     return c.el;
   }
   function fill(top) {
@@ -131,7 +131,7 @@ export function createCarHall(U, ctx) {
     E.grid.replaceChildren(...S.L.map(card));
     if (!S.L.length) E.grid.append(h('div', { class: 'ch-none' }, iconEl('car', 46, '#8ea2b2', 'ico', 1.8), h('b', { text: S.cat === 'mine' ? 'עוד אין לך רכב מהסוג הזה' : S.rich ? 'אין כאן רכב שהכסף שלך מספיק לו' : 'אין רכבים בסינון הזה' }), h('span', { text: 'בחרו סינון אחר למעלה' })));
     if (top) E.list.scrollTop = 0;
-    const at = S.L.find((v) => S.cur && v.id === S.cur.id) || S.L[0] || null;
+    const at = (!top && S.L.find((v) => S.cur && v.id === S.cur.id)) || S.L[0] || null; // סינון או מיון חדש — מההתחלה
     nav.setScope(E.grid, at ? cards.get(at.id).el : false); pick(at);
   }
   function pick(v) { const was = S.cur && S.cur.id; S.cur = v || null; info(); if (!v || v.id !== was) big(); }
@@ -143,7 +143,7 @@ export function createCarHall(U, ctx) {
   }
   function info() {
     const v = S.cur; if (!v) { E.info.replaceChildren(); E.buy.className = 'ch-buy off'; E.buy.replaceChildren('—'); return; }
-    const m = U.money(), st = v.stats || eco('vehicleStats', v.id) || null, me = S.me, same = !me || (me.type === v.type && v.owned && me.vid === v.vid), lock = !v.owned && v.reason && v.reason !== 'אין מספיק כסף', left = m - v.price;
+    const m = U.money(), st = v.stats || eco('vehicleStats', v.id) || null, me = S.me, same = !me || (S.o.items && !S.o.compare) || (me.type === v.type && v.owned && me.vid === v.vid), lock = !v.owned && v.reason && v.reason !== 'אין מספיק כסף', left = m - v.price;
     const row = ([k, label]) => {
       const a = st ? st[k] || 0 : 0, b = !same && me.stats ? me.stats[k] || 0 : null, d = b == null ? 0 : a - b;
       return h('div', { class: 'ch-stat' }, h('span', { class: 'l', text: label }), h('div', { class: 'bar' }, h('i', { style: { width: Math.max(2, a) + '%' } }), b == null ? null : h('u', { style: { insetInlineStart: b + '%' } })), h('span', { class: 'v' }, num(k === 'speed' && st ? st.kmh + '' : String(a))), h('span', { class: 'd ' + (d > 0 ? 'up' : d < 0 ? 'dn' : '') }, b == null ? '' : d === 0 ? 'אותו דבר' : num((d > 0 ? '▲ ' : '▼ ') + Math.abs(k === 'speed' ? st.kmh - me.stats.kmh : d))));

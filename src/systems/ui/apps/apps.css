@@ -29,8 +29,8 @@
 .tcui .bz-lg { flex: none; width: 66px; height: 44px; border-radius: 9px; overflow: hidden; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ba) 55%, transparent), var(--ui-shadow-sm); }
 .tcui .bz-logo { display: block; }
 .tcui .bz-tx { flex: 1; min-width: 0; }
-.tcui .bz-tx b { display: block; font-size: var(--tc-fs-md); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tcui .bz-tx small { display: block; font-size: var(--tc-fs-xs); color: var(--tc-mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.tcui .bz-tx b { display: block; font-size: var(--tc-fs-md); font-weight: 700; overflow-wrap: anywhere; }
+.tcui .bz-tx small { display: block; font-size: var(--tc-fs-xs); color: var(--tc-mut); overflow-wrap: anywhere; margin-top: 1px; }
 .tcui .bz-row .pill { flex: none; font-family: var(--tc-font-num); font-weight: 600; }
 .tcui .bz-meta { display: flex; justify-content: space-between; gap: 8px; margin-top: 7px; font-size: var(--tc-fs-xs); color: var(--tc-mut); white-space: nowrap; }
 .tcui .bz-meta span { overflow: hidden; text-overflow: ellipsis; }
@@ -54,7 +54,7 @@
 .tcui .bz-logo.big { border-radius: 12px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ba) 50%, transparent); }
 .tcui .bz-hero-tx { padding: 10px 14px 13px; }
 .tcui .bz-hero-n { display: flex; align-items: center; gap: 8px; }
-.tcui .bz-hero-n b { flex: 1; min-width: 0; font-size: var(--tc-fs-lg); font-weight: 800; color: var(--tc-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .bz-hero-n b { flex: 1; min-width: 0; font-size: var(--tc-fs-lg); font-weight: 800; color: var(--tc-ink); overflow-wrap: anywhere; }
 .tcui .bz-hero-tx > small { display: block; font-size: var(--tc-fs-xs); color: var(--tc-mut); margin-top: 1px; }
 .tcui .bz-slogan { margin-top: 7px; font-size: var(--tc-fs-sm); font-weight: 600; color: var(--bl); }
 .tcui .bz-note { display: flex; align-items: center; gap: 7px; margin: 12px 2px 8px; font-size: var(--tc-fs-xs); color: var(--tc-mut); }
@@ -132,7 +132,7 @@
 .tcui .jb-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
   background: color-mix(in srgb, var(--jc) 16%, transparent); border: 1px solid color-mix(in srgb, var(--jc) 40%, transparent); }
 .tcui .jb-tx { flex: 1; min-width: 0; }
-.tcui .jb-tx b { display: block; font-size: var(--tc-fs-md); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .jb-tx b { display: block; font-size: var(--tc-fs-md); font-weight: 700; overflow-wrap: anywhere; }
 .tcui .jb-tx small { font-size: max(11px, var(--tc-min)); color: var(--tc-mut); line-height: 1.3; margin-top: 1px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tcui .jb-tx small.why { color: var(--tc-warn); }
 .tcui .jb-go { flex: none; }
@@ -162,7 +162,8 @@
 .tcui .st-sum .bz-stat { padding: 4px 8px 5px; }
 .tcui .ph-item.st-cat, .tcui .ph-item.st-item { color: inherit; font: inherit; }
 .tcui .ph-item.st-cat { padding: 4px 10px; line-height: 1.25; }
-.tcui .st-cat .tx b, .tcui .st-item .tx b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .st-cat .tx b, .tcui .st-item .tx b, .tcui .st-cat .tx small, .tcui .st-item .tx small { white-space: normal; overflow: visible; line-height: 1.25; } /* שם של משהו שקנית לא נחתך */
+.tcui .phone-wrap.tab .view > .st-row:first-child, .tcui .phone-wrap.tab .view > .st-item:first-child { grid-column: auto; }
 .tcui .st-cat.none .tx b { color: var(--tc-mut); }
 .tcui .st-n { min-width: 26px; text-align: center; font-family: var(--tc-font-num); white-space: nowrap; }
 .tcui .st-item .pill { flex: none; white-space: nowrap; }

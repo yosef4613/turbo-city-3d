@@ -184,8 +184,8 @@ export default function create() {
   }
   function ownedVehicles() {
     const out = [];
-    for (const v of cfg.vehicles.list) if (v.owned || ownedCars.has(v.id)) out.push({ id: v.id, name: v.name, type: resolveType(v), story: false, vid: [...myCars].find(([, m]) => m === v.id)?.[0] || null });
-    for (const [k, s] of Object.entries(cfg.vehicles.story)) if (ownedCars.has('story:' + k)) out.push({ id: 'story:' + k, name: s.name, type: resolveType({ id: s.types[0], types: s.types }), story: true, boat: !!s.boat, vid: [...myCars].find(([, m]) => m === 'story:' + k)?.[0] || null });
+    for (const v of cfg.vehicles.list) if (v.owned || ownedCars.has(v.id)) out.push({ id: v.id, name: v.name, type: resolveType(v), color: colorFor(v.id, v), story: false, vid: [...myCars].find(([, m]) => m === v.id)?.[0] || null });
+    for (const [k, s] of Object.entries(cfg.vehicles.story)) if (ownedCars.has('story:' + k)) out.push({ id: 'story:' + k, name: s.name, type: resolveType({ id: s.types[0], types: s.types }), color: colorFor('story:' + k, modelOf('story:' + k)), story: true, boat: !!s.boat, vid: [...myCars].find(([, m]) => m === 'story:' + k)?.[0] || null });
     return out;
   }
   function modelOf(id) {
@@ -387,7 +387,7 @@ export default function create() {
         }),
         paints: paintCatalog(),
         // וגם הרכבים שקיבלת בסיפור (הגרר, מכונית המירוץ, "הנשר") — קודם הם לא הופיעו ואי אפשר היה להוציא אותם
-        vehicles: [...ownedVehicles().filter((v) => v.story && !v.boat).map((v) => ({ id: v.id, q: null, type: v.type, name: v.name, price: 0, chapter: 1, class: 'story', desc: 'שלך — מהסיפור', owned: true, available: false, reason: null, vid: v.vid })), ...vehicleCatalog()],
+        vehicles: [...ownedVehicles().filter((v) => v.story && !v.boat).map((v) => ({ id: v.id, q: null, type: v.type, name: v.name, price: 0, chapter: 1, class: 'story', desc: 'שלך — מהסיפור', color: v.color, owned: true, available: false, reason: null, vid: v.vid })), ...vehicleCatalog()],
         preview: showroom ? showroom.info() : null,
       };
     },

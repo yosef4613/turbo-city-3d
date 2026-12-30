@@ -13,6 +13,7 @@ import { createCarNav } from './carnav.js';
 import { createFullMap } from './fullmap.js';
 import { createCarHall } from './shop/carhall.js';
 import { createPhone } from './phone.js';
+import { carShot } from './apps/car_shot.js';
 import { createMenus } from './menus.js';
 import { createHelp } from './help/index.js';
 import { createPlaces } from './places.js';
@@ -374,7 +375,15 @@ export default function create() {
     if (t < st.calmTo && t - st.calmSaid < 9000) return true;
     st.calmTo = 0; hud.pumpToasts(); hud.pumpRank(); return false;
   }
+  // רכב שהסיפור נתן (הגרר, הסירה, מכונית המירוץ, "הנשר"): שלט עם צילום שלו, אחרי השלט של סוף המשימה וכשפנוי
+  function giftTick() {
+    const g = st.gift; if (!g || performance.now() < g.at || st.lastMode !== 'play' || st.cine || st.call || isOpen() || menus.choiceOpen || calm() || safe('audio', 'speaking')) return;
+    if (!g.pic) { const v = (safe('economy', 'ownedVehicles') || []).find((q) => q.id === 'story:' + g.k); if (!v) { st.gift = null; return; } g.v = v; g.pic = carShot(U, v, 'gift'); g.till = performance.now() + 9000; return; }
+    if (!g.pic.classList.contains('ready') && performance.now() < g.till) return; // מחכים לצילום, לא יותר מ-9 שנ'
+    st.gift = null; hud.showBanner({ k: 'שלך מעכשיו', t: g.v.name, s: h('span', { class: 'gift' }, g.pic.classList.contains('ready') ? g.pic : null, g.v.boat ? 'מחכה במעגן' : 'מחכה במוסך של טורבו'), kind: 'gold', ms: 5600 });
+  }
   function notifTick() {
+    if (st.gift) giftTick();
     // מבזק: רק דבר גדול, ורק כשפנוי — לא במשימה, בשיחה, בזמן דיבור, בתפריט או בסרט
     if (U.news.waiting) { const r = U.news.due(() => st.lastMode === 'play' && !st.cine && !st.call && !isOpen() && !menus.choiceOpen && !calm() && !safe('missions', 'active') && !safe('audio', 'speaking') && !(subEl && subEl.classList.contains('on'))); if (r) hud.showNotif({ color: '#d8402f', icon: 'mic' }, r.h, r.s, 'חדשות טורבו'); }
     if (calm() || !st.notifHold.length || busy()) return;
@@ -627,6 +636,7 @@ export default function create() {
       const why = e && /[א-ת]/.test(e.reason || '') ? e.reason : 'אפשר לנסות שוב'; // סיבה בלי תרגום (מזהה באנגלית) לא מוצגת
       hud.showBanner({ k: 'צוות טורבו', t: job ? 'העבודה נכשלה' : 'המשימה נכשלה', s: why, kind: 'fail', ms: 3800 });
     });
+    on('economy:unlocked', (e) => { const k = /^vehicle:(.+)$/.exec((e && e.feature) || ''); if (k) st.gift = { k: k[1], at: performance.now() + 4700 }; });
     on('mission:available', () => phone.refresh());
     on('story:chapter', (e) => hud.showBanner({ k: 'פרק ' + (e.chapter || ''), t: e.title || '', kind: 'gold', ms: 5200 }));
     // האירוע מביא מזהה ('taxi', 'races') — לשחקן מראים את השם בעברית
@@ -984,7 +994,7 @@ export default function create() {
       if (U && U.news) U.news.load(slice && slice.news);
       if (slice && Array.isArray(slice.messages)) st.messages = slice.messages.filter((m) => m && typeof m.text === 'string').slice(-240);
       // מה שהיה על המסך לפני הטעינה: שיחה פתוחה, מסך שחור, ההנחיה של הדלת
-      st.pendingChoice = null;
+      st.pendingChoice = null; st.gift = null;
       if (st.call) endCall();
       st.extPrompt = null; if (hud) applyPrompt();
       if (fadeEl) fadeEl.classList.remove('on');

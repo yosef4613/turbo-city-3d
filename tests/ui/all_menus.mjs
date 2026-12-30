@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // כל התפריטים, החלונות והמסכים במשחק: נפתחים במקש אמיתי, הטקסט שלם ונקרא (12 פיקסלים לפחות), אין חפיפה עם הנחיה אחרת, המקשים אחידים
 // (F — לבחור, E ו-Esc — לצאת, חצים / WASD, מספרים, עכבר), ואחרי היציאה הולכים.
-//   node tests/ui/all_menus.mjs [--part=screens|phone|small|a|b|c|d] [--all] [--shots=<תיקייה>] [--no-build] · TC3D_DIST — בנייה אחרת
+//   node tests/ui/all_menus.mjs [--part=screens|phone|small|cars|a|b|c|d] [--all] [--shots=<תיקייה>] [--no-build] · TC3D_DIST — בנייה אחרת
 //   כל חלק רץ לבד בערך דקה. --all — כל פעולה בכל מבנה (ארוך), ולא רק אלה שברשימה.
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -58,6 +58,22 @@ try {
     await ask('t7', 'לשכור חדר?', ['כן', 'לסגור']); await G.wait(400); s = await G.scan(); ok('חלון קטן, כתובית והנחיה: לא זה על זה', !s.over.length && !s.panels.some((p) => p.n === '.actprompt'), tell(s)); await G.key('KeyE', 3);
     await ask('t8', 'איזו קומה?', ['קומה 1', 'קומה 2', 'קומה 3', 'הגג']); await G.wait(400); s = await G.scan(); ok('לוח הצד וכתובית: לא זה על זה', !s.over.some((q) => /choice/.test(q) && /sub|objective|minimap/.test(q)), list(s.over)); if (SHOTS) await G.shot(SHOTS + '/side_subtitle.jpg'); await G.key('KeyE', 3);
     ok('אחרי הכול הולכים', await walks(G)); ok('אין שגיאות (חלונות)', !G.errors.length, list(G.errors)); await G.page.close();
+  }
+  if (want('cars')) {
+    // מה שמוכר הרבה: מסך הרכבים, המוסך (שדרוגים, צבע, הרכבים שלי), הנכסים והבית. שום שם או תיאור לא חתוך — בכל הרשימה, לא רק במה שנראה עכשיו
+    const G = await open(L), cutIn = (sel) => G.ev((sel) => { const out = []; for (const e of document.querySelectorAll(sel)) { if (!e.offsetParent || !e.textContent.trim()) continue; const c = getComputedStyle(e), box = e.closest('button,.gr-card,.ch-card') || e.parentElement, r = document.createRange(); r.selectNodeContents(e); const a = r.getBoundingClientRect(), b = box.getBoundingClientRect(); if ((c.overflowX !== 'visible' && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 3)) || a.left < b.left - 1 || a.right > b.right + 1 || a.bottom > b.bottom + 2) out.push(e.textContent.trim().slice(0, 40)); } return out; }, sel);
+    await G.ev(() => { const T = window.__TC3D, E = T.api('economy'); E.unlock('garage'); E.unlock('garage_upgrades'); E.buyVehicle('motorbike'); for (const k of ['tow_truck', 'boat_motor', 'race_car', 'classic_eagle']) E.unlock('vehicle:' + k); const g = T.api('world').poi('garage_turbo'); T.api('player').teleport(g.x + 3, g.z + 3); T.stepOnly(30); });
+    const TXT = '.ch-card b, .ch-card small, .ch-card .pr, .ch-card .lk span, .ch-card .st', GR = '.phone .gr-body b, .phone .gr-body small, .phone .gr-body span, .phone .gr-body .t';
+    await G.ev(() => { window.__TC3D.api('ui').carHall({ place: 'סוכנות הרכב' }); window.__TC3D.stepOnly(2); });
+    for (const k of ['s', 'l']) { await G.page.setViewportSize(SIZES[k]); await G.step(3, 200); const c = await cutIn(TXT), s = await G.scan('.tcui .carhall'), n = await G.ev(() => document.querySelectorAll('.ch-card').length); ok(`מסך הרכבים · ${SIZES[k].width} · ${n} כרטיסים`, n >= 60 && !c.length && clean({ ...s, over: [] }), [...c.slice(0, 4), tell({ ...s, over: [] })].filter(Boolean).join(' | ')); if (SHOTS) { for (let i = 0; i < 40 && (await G.ev(() => window.__TC3D.state().ui.hall.ready)) < 12; i++) await G.step(1, 60); await G.shot(`${SHOTS}/hall_${k}.jpg`); } }
+    { const c = await G.ev(() => { const b = document.querySelector('.ch-card b'); b.style.cssText = 'white-space:nowrap;overflow:hidden;width:30px'; return 1; }).then(() => cutIn(TXT)); ok('והבדיקה עצמה תופסת שם חתוך', c.length === 1, list(c)); }
+    await G.key('KeyE', 3); await G.ev(() => { window.__TC3D.api('ui').openPhone('garage'); window.__TC3D.stepOnly(4); });
+    for (const t of ['upgrades', 'paint', 'cars', 'repair']) { await G.ev((k) => document.querySelector(`[data-id="tab_${k}"]`).click(), t); for (const k of ['s', 'l']) { await G.page.setViewportSize(SIZES[k]); await G.step(4, 200); const c = await cutIn(GR), s = await G.scan('.tcui .phone'); ok(`המוסך: ${t} · ${SIZES[k].width}`, !c.length && clean({ ...s, over: [] }), [...c.slice(0, 4), tell({ ...s, over: [] })].filter(Boolean).join(' | ')); if (SHOTS) { for (let i = 0; i < 40 && (await G.ev(() => document.querySelectorAll('.gr-shot:not(.ready)').length)); i++) await G.step(1, 60); await G.shot(`${SHOTS}/garage_${t}_${k}.jpg`); } } }
+    await G.key('KeyE', 4); for (const a of ['stuff', 'house', 'business']) { await G.ev((a) => { window.__TC3D.api('ui').openPhone(a); window.__TC3D.stepOnly(4); }, a); if ((await G.ev(() => window.__TC3D.state().ui.phoneApp)) !== a) { ok('נפתח: ' + a, false); continue; } for (const k of ['s', 'l']) { await G.page.setViewportSize(SIZES[k]); await G.step(3, 200); const c = await cutIn('.phone .view b, .phone .view small, .phone .view span'); ok(`${a} · ${SIZES[k].width}: הכול שלם, בכל הרשימה`, !c.length, list(c, 6)); if (SHOTS) await G.shot(`${SHOTS}/${a}_${k}.jpg`); } }
+    // וגם מה שבתוך כל קטגוריה של "הדברים שלי"
+    await G.ev(() => { window.__TC3D.api('ui').openPhone('stuff'); window.__TC3D.stepOnly(4); }); await G.page.setViewportSize(SIZES.s); const ids = await G.ev(() => [...document.querySelectorAll('.phone .st-cat')].map((e) => e.dataset.id));
+    for (const id of ids) { await G.ev((id) => { document.querySelector(`.phone [data-id="${id}"]`).click(); window.__TC3D.stepOnly(3); }, id); await G.wait(150); const c = await cutIn('.phone .view b, .phone .view small, .phone .view span'), n = await G.ev(() => document.querySelectorAll('.phone .st-item').length); ok(`הדברים שלי: ${id} (${n})`, !c.length, list(c, 6)); if (SHOTS && id === 'st_vehicles') await G.shot(`${SHOTS}/stuff_vehicles.jpg`); await G.key('Backspace', 3); }
+    ok('אין שגיאות (רכבים)', !G.errors.length, list(G.errors)); await G.page.close();
   }
   for (const part of ['a', 'b', 'c', 'd']) if (want(part)) {
     const G = await open(L); await drivers(G); let n = 0;

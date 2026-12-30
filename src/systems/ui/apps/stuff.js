@@ -6,6 +6,7 @@
 // ה-DOM נבנה רק בפתיחה ובאירוע (קנייה / כסף) — לא בכל פריים.
 import './apps.css';
 import { SLOTS, OPTIONAL, BASE } from '../../player/wardrobe.js';
+import { carShot } from './car_shot.js';
 import { artOf } from '../../player/wardrobe_menu.js';
 
 // api.owned() של מערכות שעוד לא כאן: באיזו קטגוריה, ואיזו אפליקציה נפתחת
@@ -13,7 +14,7 @@ const OWNED_CAT = { boats: ['vehicles', 'boats', 'anchor', 'סירה'], bikes: [
 const CATS = [
   ['biz', 'נכסים ועסקים', 'shop', 'עוד אין נכסים. קונים ליד הדלת של העסק, או בסניף של בנק המפרץ.', 'קונים ליד הדלת, או בבנק המפרץ'],
   ['home', 'הבית והמוסך', 'home', 'את הבית משדרגים בטלפון, ב"הבית".', 'משדרגים בטלפון, ב"הבית"'],
-  ['vehicles', 'כלי רכב', 'car', 'רכב קונים בסוכנות הרכב, בשדרות הנהר.', 'קונים בסוכנות הרכב'],
+  ['vehicles', 'כלי רכב', 'car', 'רכב קונים בסוכנות הרכב. במוסך של טורבו, ב"הרכבים שלי", יש דרך אליה.', 'קונים בסוכנות הרכב'],
   ['licences', 'רישיונות', 'badge', 'רישיון דיג — בחנות הדיג. רישיון סירה — במבחן במרינה.', 'בחנות הדיג ובמרינה'],
   ['clothes', 'בגדים וכובעים', 'hat', 'בגדים וכובעים קונים בכלבו שבקניון ובחנויות הבגדים.', 'קונים בכלבו, בקניון'],
   ['gear', 'ציוד דיג ופיתיונות', 'fish', 'חכות ופיתיונות — ב"קרס וחכה" שבקניון ובחנויות הדיג.', 'קונים ב"קרס וחכה", בקניון'],
@@ -103,7 +104,7 @@ export default function create(K) {
       const driving = v.vid && v.vid === R('player', 'vehicle');
       const sub = driving ? 'אתה נוהג בו עכשיו' : T.broken ? 'מושבת — גרירה ותיקון ' + fmtMoney(T.fee) : T.garage ? 'מחכה במוסך של טורבו' : v.vid ? 'מחכה לך בחוץ' : 'במוסך — אפשר להוציא';
       cat.rows.push({
-        id: 'v_' + v.id, icon: v.type === 'bicycle' ? 'wheel' : 'car', title: v.name, sub, value: price, go: () => open('garage', { tab: 'cars' }, 'st_v_' + v.id),
+        id: 'v_' + v.id, shot: { type: v.type, color: v.color }, icon: v.type === 'bicycle' ? 'wheel' : 'car', title: v.name, sub, value: price, go: () => open('garage', { tab: 'cars' }, 'st_v_' + v.id),
         side: driving ? null : { label: T.garage ? 'נווט למוסך' : 'תביאו לי', run: () => { const G = K.app('garage'); if (G && G.takeOut) G.takeOut(v.id); } },
       });
     }
@@ -251,7 +252,7 @@ export default function create(K) {
   // ---------- ציור ----------
   const tag = (t) => (t ? h('span', { class: 'pill ' + t[1], text: t[0] }) : null);
   function rowEl(r) {
-    const b = item('st_' + r.id, r.pic ? K.pic(r.pic.kind, r.pic, 'st-pic sm', r.pic.name) : ROW_PIC[r.icon] ? K.pic(ROW_PIC[r.icon], { n: 3 }, 'st-pic sm') : iconEl(r.icon, 24, r.icon === 'lock' ? tok['tc-mut'] : tok['tc-gold']), r.title, r.sub, tag(r.tag), r.go);
+    const b = item('st_' + r.id, r.shot ? carShot(U, r.shot, 'st') : r.pic ? K.pic(r.pic.kind, r.pic, 'st-pic sm', r.pic.name) : ROW_PIC[r.icon] ? K.pic(ROW_PIC[r.icon], { n: 3 }, 'st-pic sm') : iconEl(r.icon, 24, r.icon === 'lock' ? tok['tc-mut'] : tok['tc-gold']), r.title, r.sub, tag(r.tag), r.go);
     b.classList.add('st-item');
     if (!r.side) return b;
     const s = btn(r.side.label, r.side.run, 'st-side');
@@ -268,7 +269,7 @@ export default function create(K) {
     for (const c of cats) {
       const n = c.badge || String(c.rows.length);
       const names = c.rows.slice(0, 3).map((r) => r.title).join(' · ');
-      const b = item('st_' + c.id, CAT_PIC[c.id] ? K.pic(CAT_PIC[c.id], { n: 3 }, 'st-pic') : iconEl(c.icon, 24, c.rows.length ? tok['tc-gold'] : tok['tc-mut']), c.name, c.sub || names || c.short,
+      const b = item('st_' + c.id, c.rows[0] && c.rows[0].shot ? carShot(U, c.rows[0].shot, 'st') : CAT_PIC[c.id] ? K.pic(CAT_PIC[c.id], { n: 3 }, 'st-pic') : iconEl(c.icon, 24, c.rows.length ? tok['tc-gold'] : tok['tc-mut']), c.name, c.sub || names || c.short,
         h('span', { class: 'pill st-n' + (c.rows.length ? ' gold' : ''), text: n }), () => open('stuffcat', { cat: c.id, title: c.name }, 'st_' + c.id));
       b.classList.add('st-cat');
       if (!c.rows.length) b.classList.add('none');

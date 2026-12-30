@@ -97,7 +97,7 @@ export function createPhone(U) {
     body.scrollTop = prevScroll;
     P.lastApp = v.app;
     const first = P.focusId ? byId(P.focusId) : keepId ? byId(keepId) || nav.items()[keepIdx] : keepIdx >= 0 ? nav.items()[keepIdx] : null;
-    nav.setScope(body, first || true);
+    nav.setScope(body, first || body.querySelector('[data-first]') || true);
     P.focusId = null;
   }
   // בכל סגירה — חזרה למסך הבית (הציור עצמו — בפתיחה הבאה, לא באמצע אנימציית הסגירה)
@@ -430,7 +430,7 @@ export function createPhone(U) {
   // ===== אפליקציות מקבצים נפרדים (apps/*.js) — כל מודול מקבל ערכת כלים ומחזיר {שם: view}. דורסות את המובנות =====
   const K = {
     U, tok, h, num, nf, nf1, fmtMoney, hiCanvas, clamp, iconEl, tileEl, avatarEl, sec, empty, item, btn,
-    refresh: () => refresh(), rerender: () => { if (P.open && !P.call) render(); }, close: () => close(), openApp: (id, args) => openApp(id, args),
+    refresh: () => refresh(), rerender: (focus) => { if (focus) P.focusId = focus; if (P.open && !P.call) render(); }, close: () => close(), openApp: (id, args) => openApp(id, args),
     back: () => back(), view: () => P.viewArgs, body, phoneRoot: root, isOpen: () => P.open, inCall: () => !!P.call,
     setMode: (m) => { root.dataset.mode = m || ''; },
     pic, app: (id) => appApis[id], hasView: (name) => !!VIEWS[name],

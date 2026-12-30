@@ -1215,7 +1215,7 @@ export default function createRender() {
       if (!renderer || lost) return;
       // r4-stall-doors: מסך מעבר אטום מכסה הכול — לא מציירים את העולם מאחוריו (וגם האיכות האוטומטית לא לומדת מהרגע הזה)
       if (ctx.engine && ctx.engine.covered && !ctx.sync) { lastWall = 0; return; }
-      if (worldOff && !ctx.sync && !(ctx.engine && ctx.engine.stepping)) { lastWall = 0; if (offQ.length) offOne(); return; }
+      if (worldOff && !ctx.sync) { lastWall = 0; if (offQ.length) offOne(); return; }
       onAutoFrame(real);
       // ?test&rstill — מציירים רק בצעדים של __TC3D (step/render), לא בכל פריים של הדפדפן: צילומים מהירים ב-SwiftShader
       if (still && real !== ctx.STEP) return;
