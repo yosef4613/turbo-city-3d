@@ -438,11 +438,12 @@ export function createFullMap(U) {
     for (const q of doorGroups()) { const [x, y] = toScreen(c, q.x, q.z); if (x > -20 && y > -20 && x < V.w + 20 && y < V.h + 20) L.push([q, x, y]); }
     L.sort((a, b) => !!b[0].shop - !!a[0].shop || !!a[0].many - !!b[0].many); // המבנים אחרונים — מעל החנויות
     g.textBaseline = 'middle';
-    for (const [q, x, y] of L) {
+    for (let [q, x, y] of L) {
       const p = q.l[0], col = tok['ui-tone-' + p.tone] || tok['tc-mut'];
       if (q.many) {
         const t = q.l.length + ' חנויות'; g.font = `700 11.5px ${tok['tc-font']}`;
-        const w = g.measureText(t).width / 2 + 7, long = !hits(taken, [x - w, y - 9, x + w, y + 9]), hw = long ? w : 10;
+        const w = g.measureText(t).width / 2 + 7, spot = [0, 20, -20, 38, -38].find((d) => !hits(taken, [x - w, y + d - 9, x + w, y + d + 9])), long = spot !== undefined, hw = long ? w : 10; // לא מעל שם או סמל
+        if (long) y += spot; else if (hits(taken, [x - 10, y - 9, x + 10, y + 9])) continue;
         taken.push([x - hw, y - 9, x + hw, y + 9]);
         g.fillStyle = 'rgba(16,28,44,.78)'; g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 1;
         g.beginPath(); g.roundRect(x - hw, y - 9, 2 * hw, 18, 9); g.fill(); g.stroke();
