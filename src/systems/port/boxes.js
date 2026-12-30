@@ -26,7 +26,7 @@ function ribs(b, L, s, y0, y1, n, panel, deep = 0.036) {
   for (let i = 0; i < n; i++) {
     const a = -L + P + i * st, m = st * 0.2, X = (d) => s * (W - d), v = (z, d, y) => [X(d), y, z];
     const strip = (z0, d0, z1, d1, k0, k1) => { const p = s > 0 ? [v(z1, d1, y0), v(z0, d0, y0), v(z0, d0, y1), v(z1, d1, y1)] : [v(z0, d0, y0), v(z1, d1, y0), v(z1, d1, y1), v(z0, d0, y1)]; b.quad(p[0], p[1], p[2], p[3], panel, s > 0 ? [k1 * 0.86, k0 * 0.86, k0, k1] : [k0 * 0.86, k1 * 0.86, k1, k0]); };
-    strip(a, deep, a + m, 0, 0.62, 0.95); strip(a + m, 0, a + st * 0.62, 0, 1, 1); strip(a + st * 0.62, 0, a + st * 0.62 + m, deep, 0.95, 0.62); strip(a + st * 0.62 + m, deep, a + st, deep, 0.7, 0.7);
+    strip(a, deep, a + m, 0, 0.6, 0.95); strip(a + m, 0, a + st * 0.7, 0, 1, 1); strip(a + st * 0.7, 0, a + st, deep, 0.95, 0.56);
   }
 }
 function frame(b, L, roof = true) { // קורות, עמודי פינה, גג, רצפה
@@ -126,8 +126,8 @@ export function boxGeo(ty, len, lod) {
   if (ty === 'tank') { tankBody(b, f, L, lod === 0 ? 16 : lod === 1 ? 10 : 6, lod === 0); if (lod === 0) castings(f, L); return { body: b.build('tank' + lod), fix: f.build('tank-fix' + lod) }; }
   if (lod === 0) {
     frame(b, L, ty !== 'open');
-    if (ty === 'reefer') for (const s of [1, -1]) { const n = big ? 6 : 3, st = (2 * L - 2 * P) / n; for (let i = 0; i < n; i++) face(b, L, s, -L + P + i * st + 0.008, -L + P + (i + 1) * st - 0.008, 0.17, H - 0.12, -0.002, g1(0.97), [0.86, 0.86, 1, 1]); } else for (const s of [1, -1]) ribs(b, L, s, 0.17, H - 0.12, big ? 20 : 10, g1(0.96));
-    doors(b, f, L); castings(f, L); wear(f, L, 77 + (big ? 5 : 0) + ty.length, ty === 'reefer' ? 4 : big ? 9 : 5);
+    if (ty === 'reefer') for (const s of [1, -1]) { const n = big ? 6 : 3, st = (2 * L - 2 * P) / n; for (let i = 0; i < n; i++) face(b, L, s, -L + P + i * st + 0.008, -L + P + (i + 1) * st - 0.008, 0.17, H - 0.12, -0.002, g1(0.97), [0.86, 0.86, 1, 1]); } else for (const s of [1, -1]) ribs(b, L, s, 0.17, H - 0.12, big ? 18 : 9, g1(0.96));
+    doors(b, f, L); castings(f, L); wear(f, L, 77 + (big ? 5 : 0) + ty.length, ty === 'reefer' ? 3 : big ? 6 : 4);
     let led = null;
     if (ty === 'reefer') { reeferUnit(f, L); const l = mk(); l.flat = true; face(l, L, 'f', 0.48, 0.56, 2.12, 2.2, 0.022, K.led); led = l.build('reefer-led'); } else headwall(b, L);
     if (ty === 'open') tarp(f, L, big);

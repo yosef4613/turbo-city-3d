@@ -34,7 +34,7 @@ export function createPort(E, group, freight) {
   PORT.trucks = true;
   const shift = PORT.shift = createShift({ ctx, sim, road, groundAt }); // משמרות השחקן (missions/jobs/port.js)
   const ferry = createFerry(E); // המעבורת לאי
-  const life = createLife({ ctx, group, sim, road, groundAt }); // שערים, מלגזות, עובדים, חבלים וצליל
+  const life = createLife({ ctx, group, sim, road, groundAt, far: E.far }); // שערים, מלגזות, עובדים, חבלים וצליל
   view.extra.push(shift, ferry.extra, road.drops, life.extra);
 
   // ---------- הרכבת: הקרונות הם מחזיקים בפנקס; בשדה התעופה עגורן שני פורק ----------

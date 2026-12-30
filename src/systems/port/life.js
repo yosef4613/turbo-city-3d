@@ -29,7 +29,7 @@ function look(i, role) {
   return L;
 }
 
-export function createLife({ ctx, group, sim: port, road, groundAt }) {
+export function createLife({ ctx, group, sim: port, road, groundAt, far }) {
   const sim = createLifeSim({ road, sim: port });
   const Y = groundAt(1285, 2760) + LIFT;
   const st = { awake: false, steps: 0, draws: 0, puts: 0, slow: 0, clock: 0, ship: 0, men: null };
@@ -126,6 +126,7 @@ export function createLife({ ctx, group, sim: port, road, groundAt }) {
   ];
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0);
   let built = 0, time = 0, cam = null;
+  if (ctx.defer && far) { const K0 = { F: far }; ctx.defer((deadline) => { while (built < steps.length) { steps[built++](K0); if (performance.now() >= deadline) break; } return built < steps.length; }, { key: 'port-life', maxWaitMs: 5000 }); } // בזמן פנוי, לא כשמגיעים
   const seen = (x, z, r = SEE) => (x - cam.x) ** 2 + (z - cam.z) ** 2 < r * r;
   let KK = null, n = 0;
   const put = (id, x, y, z, h, col) => { KK.put(id, x, y, z, h, col); n++; };

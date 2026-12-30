@@ -43,7 +43,7 @@ export function createRoad(E, sim, opts) {
   const rigs = createRigs({ ctx, sim, groundAt: opts.roadAt }), drops = createDrops({ groundAt: opts.roadAt });
   const V = () => ctx.api('vehicles');
   const _p = { x: 0, z: 0, h: 0 };
-  const trucks = [], dests = [], all = new Map(); // dests — היעדים של משאית המכולות (גם למשמרת השחקן); all — סוג → היעדים שלו
+  const trucks = [], dests = [], flat = [], bays = [], all = new Map(); // dests — היעדים של משאית המכולות (גם למשמרת השחקן); all — סוג → היעדים שלו
   let ready = false, port = null, gen = null, turbo = 0;
   const homes = {};
   const pileOf = new Map(), yc = [];
@@ -134,6 +134,7 @@ export function createRoad(E, sim, opts) {
       if (list.length) all.set(c, list);
     }
     if (!all.has('cont')) return;
+    for (const l of all.values()) for (const d of l) { flat.push(d); if (d.leg.bay) bays.push(d); }
     for (const d of all.get('cont')) dests.push(d);
     // הפיזור ההתחלתי: [סוג, רגל, חלק מהדרך]. אחת בנמל, אחת בדרך לשם, והשאר בעיר — בערך משאית כל חצי דקה
     const P0 = [['cont', 'port', 0], ['semi', 'back', 0.86], ['cont', 'go', 0.35], ['cars', 'port', 0.1], ['box', 'go', 0.55], ['cont', 'back', 0.6], ['semi', 'go', 0.8], ['tank', 'go', 0.2], ['semi', 'back', 0.3], ['box', 'back', 0.4], ['cont', 'back', 0.25]];
@@ -376,7 +377,7 @@ export function createRoad(E, sim, opts) {
     }
     if (rigs.list.length || drops.live.length) idle = false; // ראש תורן של השחקן, או פריקה שרואים
     rigs.step();
-    for (const l of all.values()) for (const d of l) { if (d.leg.bay && d.leg.bay.t >= 0) bay(d.leg.bay, dt1); const q = d.leg.st; if (q && (q.t >= 0 || q.x == null || q.pile.length > 1)) stacker(d.leg, dt1, focus); } // עומדת בלי עבודה — כבר במקומה
+    for (const d of flat) { if (d.leg.bay && d.leg.bay.t >= 0) bay(d.leg.bay, dt1); const q = d.leg.st; if (q && (q.t >= 0 || q.x == null || q.pile.length > 1)) stacker(d.leg, dt1, focus); } // עומדת בלי עבודה — כבר במקומה
     // המכולה על המשאית (לחישובים; הציור לוקח את התנוחה של הרכב עצמו)
     for (const t of trucks) if (t.cargo) { const u = t.cargo; u.x = boxAt(t, 0); u.z = boxAt(t, 1); u.h = t.dm.semi ? t.th : t.h; u.y = (t.gy || 0) + t.dm.cy; u.truck = t; }
   }
@@ -429,7 +430,7 @@ export function createRoad(E, sim, opts) {
   }
 
   return {
-    step, acc, trucks, dests, rigs, drops, legs: all, homes, opp: () => (port ? port.opp.lane : null), pushed: () => pushed,
+    step, acc, trucks, dests, rigs, drops, legs: all, bays, homes, opp: () => (port ? port.opp.lane : null), pushed: () => pushed,
     yardCars() { yc.length = 0; for (const t of trucks) if (t.vid && !t.agent) yc.push(t); return yc; }, port: () => port,
     ready: () => ready, laneAt,
     onDrop(a) { const t = a.haul; if (t && t.agent === a) { let g = null; try { g = V().get(t.vid); } catch { /* */ } if (g && g.driver === 'player') { a.haul = null; lost(t); return; } t.agent = null; t.vid = null; t.cool = 3; } a.haul = null; },

@@ -8,7 +8,7 @@ import { TR } from './trailer.js';
 import { SHAPES, COLORS, RTG, CENTER, BOX_H, OWNERS } from './plan.js';
 
 const NEAR = 1300;          // מ' מהמצלמה למרכז הנמל
-const RICH = 44;            // מכולה עם הכול: צלעות אמיתיות, יציקות, צירים, חלודה
+const RICH = 34;            // מכולה עם הכול: צלעות אמיתיות, יציקות, צירים, חלודה
 const DETAIL = 105;         // מכולה עם צלעות ודלתות / קופסה פשוטה
 const NUM_R = 85;           // מספרים על המכולות
 const STILL = 320;          // כמה מכולות עומדות יש להן מקום ברשת הקבועה (מעבר לזה — בשכבה המשותפת)
@@ -29,13 +29,14 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
   const NS = SHAPES.length, boxId = new Int32Array(NS * 3).fill(-1), lodOf = (d2) => (d2 < RICH * RICH ? 0 : d2 < DETAIL * DETAIL ? 1 : 2);
   const partsOf = (k) => { const [ty, len] = SHAPES[k % NS], q = boxGeo(ty, len, (k / NS) | 0); return [{ g: q.body, tint: 1 }, q.fix && { g: q.fix }, q.led && { g: q.led, glow: 4 }]; };
   const free = (P) => { for (const p of P) if (p) p.g.dispose(); };
-  const lodStep = (lod) => () => { for (let k = lod * NS; k < (lod + 1) * NS; k++) { const P = partsOf(k); boxId[k] = F.shape(P); free(P); } };
+  const built3 = []; // הצורות הבנויות, עד שנוצרת הרשת הקבועה
+  const boxStep = (k) => () => { const P = partsOf(k), g = F.build(P); free(P); boxId[k] = F.addBuilt(g); built3[k] = g; };
   const steps = [
-    lodStep(0), lodStep(1), lodStep(2),
+    ...Array.from({ length: NS * 3 }, (_, i) => boxStep((i + NS) % (NS * 3))), // קודם הרמה האמצעית
     () => { // הערימות (still): אותן צורות באותו סדר
       if (!F.createStill) return;
-      const G = []; for (let k = 0; k < NS * 3; k++) { const P = partsOf(k); G.push(F.build(P)); free(P); }
-      still = F.createStill('port-stacks', STILL, G, new THREE.Sphere(new THREE.Vector3(CENTER.x, 6, CENTER.z), SPAN)); for (let k = STILL - 1; k >= 0; k--) freeK.push(k);
+      still = F.createStill('port-stacks', STILL, built3, new THREE.Sphere(new THREE.Vector3(CENTER.x, 6, CENTER.z), SPAN)); for (let k = STILL - 1; k >= 0; k--) freeK.push(k);
+      built3.length = 0;
     },
     () => { sh.rtg = one(M.rtgFrame(RTG.span, RTG.h)); },
     () => { sh.trolley = one(M.rtgTrolley()); sh.s40 = one(M.spreader(12.19)); sh.s20 = one(M.spreader(6.06)); sh.cable = one(M.cable()); },
@@ -45,6 +46,8 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     () => { sh.door = one(doorGeo()); const w = wideDoor(); sh.wide = F.shape(w); free(w); },
     () => { const P = roadTrailer(); sh.road = F.shape(P); free(P); },
   ];
+  // הכול נבנה בזמן פנוי אחרי הטעינה, צורה אחת במנה — לא בפריים שבו מגיעים לנמל
+  if (ctx.defer) ctx.defer((deadline) => { while (built < steps.length) { if (F) steps[built++](); if (performance.now() >= deadline) break; } return built < steps.length; }, { key: 'port-view', maxWaitMs: 4000 });
   function doorGeo() { // פתח טעינה של מחסן: מסגרת וחלל כהה
     const g = new THREE.BufferGeometry(), P = [], N = [], C = [];
     const q = (x0, x1, y0, y1, z, c) => { for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y0], [x1, y1], [x0, y1]]) { P.push(x, y, z); N.push(0, 0, 1); C.push(c[0], c[1], c[2]); } };
@@ -164,7 +167,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     if (!any && rail && d2xz(rail.air.x, rail.air.z) < 700 * 700) any = true;
     if (!any && road.ready()) for (const d of road.dests) if (d2xz(d.D.x || d.D.d1, d.D.z || d.D.face) < 420 * 420) { any = true; break; }
     if (!any) for (const r of road.rigs.list) if (d2xz(r.x, r.z) < 420 * 420) { any = true; break; }
-    if (!any && road.ready()) for (const l of road.legs.values()) for (const d of l) if (d.leg.bay && d2xz(d.leg.bay.x, d.D.face) < 420 * 420) { any = true; break; }
+    if (!any && road.ready()) for (const d of road.bays) if (d2xz(d.leg.bay.x, d.D.face) < 420 * 420) { any = true; break; }
     if (!any) for (const e of extra) if (e.active(d2xz)) { any = true; break; }
     if (still) still.mesh.visible = any && inPort;
     if (!any) { if (nums && nums.mesh.visible) { nums.begin(); nums.end(); } return; }
@@ -216,8 +219,8 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
       if (r.cargo) for (const b of r.cargo.boxes) drawBox(b, _u);
     }
     if (road.ready()) {
-      for (const l of road.legs.values()) for (const d of l) {
-        const q = d.leg.bay; if (!q || d2xz(q.x, q.D.face) > 420 * 420) continue;
+      for (const d of road.bays) {
+        const q = d.leg.bay; if (d2xz(q.x, q.D.face) > 420 * 420) continue;
         put(sh.wide, q.x, rail.groundAt(q.x, q.D.face + 1), q.D.face, 0); if (q.t >= 0) drawStacker(q);
       }
       for (const d of road.dests) {
