@@ -254,7 +254,7 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
     for (const T of trains) {
       step(T, dt, focus);
       const c = T.units[T.units.length >> 1]; T.near = (c.x - focusRef.x) ** 2 + (c.z - focusRef.z) ** 2;
-      if (T.near < 400 * 400 || T.aboard) { walk.before(T); pose(T, T.s); walk.carry(T); } else unitPose(T, c, T.s, c);
+      if (T.near < 460 * 460 || T.aboard) { walk.before(T); pose(T, T.s); walk.carry(T); } else unitPose(T, c, T.s, c);
     }
     if (walkers.length) updateWalkers(dt);
     if (freight) freight.update(dt, focus);
@@ -266,18 +266,18 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
       // הרכבת שהשחקן בתוכה: בדיוק לפי המיקום המצויר שלו (בין הצעד הקודם לנוכחי); האחרות ממשיכות קדימה לפי המהירות
       const s = P.wrap(T.s + (T.dwell > 0 ? 0 : T.dir * T.v * (T.aboard ? alpha - 1 : alpha) * STEP_S)), openX = T.door * (DOOR_W / 2 - 0.05);
       for (const u of T.units) { unitPose(T, u, s, PO); const g = u.grp; g.position.set(PO.x, PO.y, PO.z); g.rotation.set(PO.p, -PO.h, 0, 'YXZ'); g.visible = true; if (T.near < 40000) setDoors(u, openX); }
-      if (T.kind === 'steam' && T.near < 250 * 250) steam(T, cam, real);
+      if (T.kind === 'steam' && cam && (T.units[0].x - cam.x) ** 2 + (T.units[0].z - cam.z) ** 2 < 420 * 420) steam(T, cam, real);
     }
     if (freight) freight.place(alpha);
     walk.frame(alpha, real); board.frame();
   }
   const camera = () => { try { const c = ctx.api('render').camera(); return c ? c.position : null; } catch { return null; } };
   // ---- הקיטור: גלגלים ומוטות מקרוב, ועשן מהארובה (החלקיקים של vehicles/fx) ----
-  let puffT = 0; const PUFF = 0.16;
+  let puffT = 0; const PUFF = 0.13;
   function steam(T, cam, real) {
     const u = T.units[0]; if (cam && (u.x - cam.x) ** 2 + (u.z - cam.z) ** 2 < 70 * 70) spinWheels(u, T.spin);
     puffT -= real || 0; if (puffT > 0 || !u.chimney) return; puffT = T.v > 0.5 ? PUFF : 0.5;
-    const V = ctx.api('vehicles'); if (!V.puff) return; const c = u.chimney, s = Math.sin(u.h), k = Math.cos(u.h), w = T.v < 1 || T.braking ? 0.95 : 0.78;
+    const V = ctx.api('vehicles'); if (!V.puff) return; const c = u.chimney, s = Math.sin(u.h), k = Math.cos(u.h), w = T.v < 1 || T.braking ? 0.95 : 0.52;
     V.puff(u.x + c[0] * k - c[2] * s, u.y + c[1], u.z + c[0] * s + c[2] * k, Math.sin(u.h) * T.v * 0.45, 2.2 + T.v * 0.12, -Math.cos(u.h) * T.v * 0.45, w);
   }
 

@@ -9,12 +9,12 @@ const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Mat
 export function T(g, s, x, y, size, color, o = {}) { g.direction = 'rtl'; g.textAlign = o.align || 'center'; g.textBaseline = 'middle'; g.fillStyle = color; let f = size; g.font = `${o.weight || 800} ${f}px ${FONT}`; if (o.max) { const w = g.measureText(s).width; if (w > o.max) { f *= o.max / w; g.font = `${o.weight || 800} ${f}px ${FONT}`; } } g.fillText(s, x, y); }
 export const logo = (g, w, h) => { g.fillStyle = '#51050a'; g.fillRect(0, 0, w, h); drawFine(g, RAILB['rail/logo'], 0, 0, w, h, 'cover', mk); };
 const hm = (tod, add = 0) => { const m = Math.floor(tod * 60 + add) % 1440, p = (n) => String(n).padStart(2, '0'); return p(Math.floor(m / 60)) + ':' + p(m % 60); };
-/** שתי הרכבות האמיתיות שנוסעות עכשיו בעיר (traffic.trainsNear): [{dir, s, v, at (התחנה, אם היא עומדת)}]. נמדד פעם בחצי שנייה */
+/** הרכבות האמיתיות שנוסעות עכשיו בעיר (traffic.trainsNear): [{dir, s, v, at (התחנה, אם היא עומדת)}]. נמדד פעם בחצי שנייה */
 let TR = null, TRk = -1;
 export const trains = (R) => {
-  const k = Math.floor((R.ctx.clock.t || 0) * 2); if (TR && k === TRk) return TR; TRk = k; const L = lineOf(R.world), by = {}, q = {}; let cars = []; try { cars = R.api('traffic').trainsNear(2200, 2300, 4000, []) || []; } catch { /* */ }
-  for (const c of cars) { const n = L.path.nearest(c.x, c.z); if (n.d > 5) continue; L.path.at(n.s, q); const dir = Math.sin(c.heading) * q.tx - Math.cos(c.heading) * q.tz > 0 ? 1 : -1; (by[dir] = by[dir] || []).push({ s: n.s, v: Math.abs(c.v || 0) }); }
-  TR = Object.keys(by).map((d) => { const A = by[d], c = A[Math.floor(A.length / 2)], dir = +d, st = c.v < 0.1 ? L.st.find((s) => Math.abs(s.s - c.s) < 12) : null; return { dir, s: c.s, v: c.v, at: st || null }; }); return TR;
+  const k = Math.floor((R.ctx.clock.t || 0) * 2); if (TR && k === TRk) return TR; TRk = k; const L = lineOf(R.world); let Q = null; try { Q = R.api('traffic').rail(); } catch { /* */ }
+  // r7-trains: ישר מהצי האמיתי — כמה רכבות בכל כיוון; משא לא אוספת נוסעים, ומי שעוצרת רק בחלק מהתחנות — stops
+  TR = Q ? Q.trains.filter((T) => T.kind !== 'cargo').map((T) => ({ dir: T.dir, s: T.s, v: T.v, at: T.at ? L.st[L.idx.get(T.at.id)] || null : null, stops: T.K.stops, kind: T.kind })) : []; return TR;
 };
 
 /** הלוח הגדול: כל שבעת היעדים. "יוצאת" — הקרון שברציף; "הבאה אחריה" — מתי הרכבת שנוסעת עכשיו בעיר תעצור כאן; משך הנסיעה והמחיר */

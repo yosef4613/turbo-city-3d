@@ -30,13 +30,13 @@ export function createRailBoard(R) {
   const T = (s, x, y, size, col, al, w = 800, max = 0) => { g.direction = 'rtl'; g.textAlign = al; g.textBaseline = 'middle'; g.fillStyle = col; g.font = `${w} ${size}px ${FONT}`; if (max) g.fillText(s, x, y, max); else g.fillText(s, x, y); };
   function draw(i, b) {
     const dir = b ? -1 : 1, L = R.departures(i), tod = ctx.clock ? ctx.clock.tod : 12, now = Math.floor(tod * 60); let key = `${i}|${b}|${now}`, n = 0;
-    for (const q of L) if (q.dir === dir && n < 3) { key += `|${q.kind}${q.to}${Math.round(q.t)}`; n++; }
+    for (const q of L) if (q.dir === dir && n < 3 && q.t <= 360) { key += `|${q.kind}${q.to}${Math.round(q.t)}`; n++; }
     if (key === last[b]) return; last[b] = key; const y = b * H;
     g.fillStyle = '#0b0e12'; g.fillRect(0, y, W, H); g.fillStyle = '#16324a'; g.fillRect(0, y, W, 46);
     T(`רציף ${b + 1}`, W - 14, y + 25, 27, '#ffffff', 'right', 900); T(stations[i].short, W / 2 + 8, y + 25, 22, '#bfe0f5', 'center', 700, 210); T(`${p2(Math.floor(now / 60) % 24)}:${p2(now % 60)}`, 14, y + 25, 30, '#ffd36a', 'left', 900);
-    n = 0; for (const q of L) { if (q.dir !== dir || n >= 3) continue; const r = y + 70 + n * 46, m = Math.round(q.t), at = now + m;
+    n = 0; for (const q of L) { if (q.dir !== dir || n >= 3 || q.t > 360) continue; const r = y + 70 + n * 46, m = Math.round(q.t), at = now + m;
       if (n % 2) { g.fillStyle = '#131820'; g.fillRect(0, r - 23, W, 46); } g.fillStyle = KINDS[q.kind].color; g.beginPath(); g.roundRect(W - 122, r - 16, 110, 32, 7); g.fill(); T(KINDS[q.kind].name, W - 67, r + 1, 21, '#fff', 'center', 800, 100);
-      T(stations[q.to] ? stations[q.to].short : '', W - 134, r + 1, 25, '#f4f1e6', 'right', 800, 200); T(m <= 1 ? 'ברציף' : `${m} דק׳`, 98, r + 1, 24, m <= 1 ? '#7fe08a' : '#ffb433', 'left', 900); T(`${p2(Math.floor(at / 60) % 24)}:${p2(at % 60)}`, 14, r + 1, 21, '#9fb0bd', 'left', 700); n++; }
+      T(stations[q.to] ? stations[q.to].short : '', W - 134, r + 1, 25, '#f4f1e6', 'right', 800, 200); T(m <= 1 ? 'ברציף' : m > 99 ? '' : `${m} דק׳`, 98, r + 1, 24, m <= 1 ? '#7fe08a' : '#ffb433', 'left', 900); T(`${p2(Math.floor(at / 60) % 24)}:${p2(at % 60)}`, 14, r + 1, 21, '#9fb0bd', 'left', 700); n++; }
     if (!n) T('אין רכבות בשעה הקרובה', W / 2, y + 118, 26, '#9fb0bd', 'center', 700);
     tex.needsUpdate = true;
   }

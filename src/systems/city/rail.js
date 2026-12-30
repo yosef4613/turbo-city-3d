@@ -13,6 +13,7 @@ import { col, mixCol } from './geo.js';
 import { K } from './materials.js';
 import { containerBox } from './containers.js';
 import { SignBoard } from './signs.js';
+import { LAMP_LED } from './lamps.js';
 import { isWater } from '../../shared/terrain.js';
 import { RAIL, railKind, railPath } from '../../shared/rail.js';
 import { stationPlan, mouth, STAIR, CROSS, BOARD, IN } from '../../shared/railstation.js'; // r7-trains: מדרגות, גשרון ורציף שהולכים עליהם
@@ -455,6 +456,8 @@ export function buildRailV2(world, env) {
         const lo = (hw + RAIL.platformW * 0.45) * sg;
         g.box(q.x - q.tz * lo, yp + 3.42, q.z + q.tx * lo, Math.hypot(q2.x - q.x, q2.z - q.z) * 0.7, 0.3, 0.1, Math.atan2(q.tz, q.tx), C.lamp, parL);
       }
+      // בלילה: כתם אור על הרציף מתחת לפס התאורה (שדה האור של פנסי הרחוב — בלי עלות בציור)
+      for (let s = s0 + 5; s < s1; s += 10.3) { P.at(s, q); const o = (hw + RAIL.platformW * 0.4) * sg; (env.spots || (env.spots = [])).push([q.x - q.tz * o, q.z + q.tx * o, 13, 0xfff0d8, 0.95, LAMP_LED, yp + 3.4 - H(q.x, q.z)]); }
       // ספסלים
       for (const bk of plan.blocks) {
         if (!bk.bench) continue;
