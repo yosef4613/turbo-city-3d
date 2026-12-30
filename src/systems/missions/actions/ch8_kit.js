@@ -203,7 +203,7 @@ export function guide(E, tg) {
   if (want && !m.in) { const d = spot(E, 'door'); return { x: d.x, z: d.z, y: d.y, label: 'הדלת', text: 'היכנס הביתה בדלת', door: true }; }
   if (!want && m.in) {
     if (m.f > 0) return stairs(h, m, 'down');
-    const d = spot(E, 'mat'); return { x: d.x, z: d.z, y: d.y, label: 'הדלת', text: 'צא החוצה בדלת', door: true };
+    const d = spot(E, 'mat'), c = crumb(h, m, d); return { x: d.x, z: d.z, y: d.y, label: 'הדלת', text: 'צא החוצה בדלת', door: true, mx: c ? c.x : undefined, mz: c ? c.z : undefined }; // הסמן — בפתח הבא בדרך אל הדלת, ולא מאחורי הקיר
   }
   if (want && m.f !== tg.f) { reach(h); return stairs(h, m, m.f < tg.f ? 'up' : 'down'); }
   if (want) { const c = crumb(h, m, tg); if (c) return { x: tg.x, z: tg.z, y: tg.y, here: true, mx: c.x, mz: c.z }; }

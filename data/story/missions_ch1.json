@@ -863,10 +863,17 @@
      "m03"
     ],
     "delay": 10,
+    "time": "morning",
+    "nextDay": true,
     "bridge": {
      "kind": "call",
      "char": "mordechai",
-     "after": 8
+     "after": 8,
+     "cut": {
+      "at": "mall",
+      "time": "morning",
+      "car": true
+     }
     },
     "clock": 0.5
    },
