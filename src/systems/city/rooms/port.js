@@ -54,11 +54,14 @@ function yardCam(g, w, h, t) {
   osd(g, w, h, t, 'מצלמה 1 · החצר');
 }
 // התמונה של יעקב: איש בחולצה של מגה־מוטורס, מדבר בטלפון מהמשרד בנמל
-function manCam(g, w, h, t) {
+function officeBg(g, w, h) {
   g.fillStyle = '#9a9486'; g.fillRect(0, 0, w, h); g.fillStyle = '#6f685c'; g.fillRect(0, h * 0.72, w, h * 0.28);
   g.fillStyle = '#5b6b76'; g.fillRect(w * 0.04, h * 0.17, w * 0.24, h * 0.3); g.strokeStyle = '#d8d2c4'; g.lineWidth = 5; g.strokeRect(w * 0.04, h * 0.17, w * 0.24, h * 0.3); g.beginPath(); g.moveTo(w * 0.16, h * 0.17); g.lineTo(w * 0.16, h * 0.47); g.stroke();
   txt(g, 'משרד הנמל', w * 0.82, h * 0.22, h * 0.07, '#2c2a26');
   g.fillStyle = '#4a3a2a'; g.fillRect(w * 0.02, h * 0.72, w * 0.3, h * 0.05); g.fillRect(w * 0.05, h * 0.77, w * 0.03, h * 0.23);
+}
+function manCam(g, w, h, t) {
+  officeBg(g, w, h);
   const cx = w * 0.56, bob = Math.sin(t * 2.2) * h * 0.006;
   g.fillStyle = '#f4f4f2'; g.beginPath(); g.moveTo(cx - w * 0.2, h); g.lineTo(cx - w * 0.17, h * 0.6); g.quadraticCurveTo(cx - w * 0.14, h * 0.52, cx - w * 0.05, h * 0.5); g.lineTo(cx + w * 0.05, h * 0.5); g.quadraticCurveTo(cx + w * 0.14, h * 0.52, cx + w * 0.17, h * 0.6); g.lineTo(cx + w * 0.2, h); g.fill();
   g.fillStyle = '#c8102e'; g.fillRect(cx - w * 0.185, h * 0.69, w * 0.37, h * 0.15); txt(g, 'מגה־מוטורס', cx, h * 0.765, h * 0.085, '#fff');
@@ -71,6 +74,28 @@ function manCam(g, w, h, t) {
   g.fillStyle = '#fff'; g.fillRect(w * 0.64, h * 0.83, w * 0.34, h * 0.13); txt(g, '"תגיעו לנמל..."', w * 0.81, h * 0.895, h * 0.07, '#111');
   g.strokeStyle = '#ffd84c'; g.lineWidth = 3; g.strokeRect(cx - w * 0.13, h * 0.16, w * 0.27, h * 0.33);
   osd(g, w, h, t, 'מצלמה 4 · משרד');
+}
+// m18: מריצים את ההקלטה ביד עד שרואים מי התקשר. T.p — המקום בהקלטה (0–1), מ-07:00 עד 07:20
+export const TAPE = { at: 0.62, r: 0.07 };
+function tapeCam(g, w, h, t, T) {
+  const p = T.p, min = Math.floor(p * 20), sec = Math.floor((p * 1200) % 60);
+  if (Math.abs(p - TAPE.at) < TAPE.r) manCam(g, w, h, t);
+  else {
+    officeBg(g, w, h);
+    if (p > 0.16 && p < 0.38) { // פועל בקסדה חוצה את החדר עם כוס תה
+      const x = w * (0.2 + ((p - 0.16) / 0.22) * 0.75), y = h * 0.62;
+      g.fillStyle = '#f0c22e'; g.fillRect(x - w * 0.05, y - h * 0.06, w * 0.1, h * 0.24); g.fillStyle = '#2f4a66'; for (const q of [-0.035, 0.008]) g.fillRect(x + w * q, y + h * 0.18, w * 0.028, h * 0.2);
+      g.fillStyle = '#c79470'; g.beginPath(); g.arc(x, y - h * 0.12, h * 0.055, 0, 6.3); g.fill(); g.fillStyle = '#f4f4f2'; g.beginPath(); g.arc(x, y - h * 0.14, h * 0.062, PI, 0); g.fill(); g.fillRect(x + w * 0.05, y, w * 0.022, h * 0.05);
+    } else if (p > 0.42 && p < 0.52) { // שחף על אדן החלון
+      const x = w * 0.2, y = h * 0.42; g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(x, y, w * 0.035, h * 0.03, 0, 0, 6.3); g.fill(); g.beginPath(); g.arc(x + w * 0.035, y - h * 0.035, h * 0.02, 0, 6.3); g.fill(); g.fillStyle = '#e39a1c'; g.fillRect(x + w * 0.045, y - h * 0.036, w * 0.018, h * 0.01); g.fillRect(x - w * 0.004, y + h * 0.028, w * 0.004, h * 0.025);
+    } else if (p > 0.8) { g.fillStyle = 'rgba(8,10,16,.55)'; g.fillRect(0, 0, w, h); }
+    osd(g, w, h, t, 'מצלמה 4 · משרד');
+  }
+  // סרגל ההקלטה: השעה, המקום, והמקשים
+  g.fillStyle = 'rgba(0,0,0,.72)'; g.fillRect(0, h * 0.86, w, h * 0.14);
+  g.fillStyle = '#55606a'; g.fillRect(w * 0.05, h * 0.885, w * 0.9, h * 0.012); g.fillStyle = '#ffd84c'; g.fillRect(w * 0.05, h * 0.885, w * 0.9 * p, h * 0.012); g.beginPath(); g.arc(w * (0.05 + 0.9 * p), h * 0.891, h * 0.016, 0, 6.3); g.fill();
+  txt(g, `07:${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`, w * 0.05, h * 0.95, h * 0.05, '#fff', 'left');
+  txt(g, T.tip || 'A / D — הרץ את ההקלטה', w * 0.95, h * 0.95, h * 0.05, '#ffd84c', 'right');
 }
 const shipPic = (name, sky, hull) => (g, w, h) => {
   g.fillStyle = sky; g.fillRect(0, 0, w, h); g.fillStyle = '#2b6f8f'; g.fillRect(0, h * 0.62, w, h * 0.38);
@@ -201,7 +226,7 @@ function furnishOffice(K) {
   // קיר התמונות של האוניות, מעל המסך בקיר המערבי
   [['שחף · 1994', '#bfe0f0', '#23323d'], ['יונה · בסערה', '#8d9aa6', '#7a2f2a'], ['תמר · הפלגת בכורה', '#f2d3a0', '#1f4f6b']].forEach(([n, sky, hull], i) => K.picture(K.wall('w', 0.85 + i * 1.3, 0.02), { w: 1.0, h: 0.66, y: 2.25, draw: shipPic(n, sky, hull), kind: 'ship' + i }));
   [['דולפין · הגדולה', '#cfe8d8', '#3a4a3a'], ['אילה · 2003', '#e8c9c0', '#5a2a22']].forEach(([n, sky, hull], i) => K.picture(K.wall('w', 4.45, 0.02), { w: 0.9, h: 0.6, y: 1.05 + i * 0.85, draw: shipPic(n, sky, hull), kind: 'ship' + (3 + i) }));
-  K.tv(K.wall('w', 1.55, 0.03), { w: 1.7, h: 1.05, y: 1.08, id: 'portmon', fps: 6, px: 640, draw: (g, w, h, t, R) => ((R && R.portMon) ? manCam : yardCam)(g, w, h, t) });
+  K.tv(K.wall('w', 1.55, 0.03), { w: 1.7, h: 1.05, y: 1.08, id: 'portmon', fps: 6, px: 640, draw: (g, w, h, t, R) => (R && R.portTape ? tapeCam(g, w, h, t, R.portTape) : ((R && R.portMon) ? manCam : yardCam)(g, w, h, t)) });
   K.shelf(K.wall('s', 1.3, 0.2), { kind: 'files', w: 1.6, h: 1.5 }); K.shelf(K.wall('s', 3.1, 0.2), { kind: 'books', w: 1.4, h: 2.0 });
   K.clock(K.wall('e', 2.0, 0.02), { y: 2.35 });
   // אפוד וקסדה על קולב
@@ -335,7 +360,8 @@ export default {
     const looks = await R.ctx.data.json('story/npc_looks.json').catch(() => null), lk = looks && looks.characters && looks.characters.yaakov;
     await R.addPerson(lk ? { ...JACOB, look: { ...lk, id: 'yaakov' } } : { ...JACOB, role: 'worker', v: 4 });
     R.portMon = false; R.portTalk = null; R.portKg = 0; R.portScan = null; R.portKeyOut = false; R.portLever = { on: false, k: 0 };
-    R.port = { monitor(on = true) { R.portMon = !!on; R.redraw('portmon'); } };
+    R.portTape = null;
+    R.port = { monitor(on = true, tape = null) { R.portMon = !!on; R.portTape = tape; R.redraw('portmon'); }, redraw() { R.redraw('portmon'); }, tape: TAPE };
     const P = R.props, T = R.t;
     if (P.sig) P.sig.scale.setScalar(R.mem.signed ? 1 : 0.001);
     // המנוף: מוריד את הוו, מרים, מזיז ומניח
