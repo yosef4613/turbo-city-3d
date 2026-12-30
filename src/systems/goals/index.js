@@ -78,6 +78,7 @@ export default function create() {
     ctx.on('home:entered', (e) => { if (!e) return; mark('places', e.poi); if (e.house !== 'player') return; inHome = true; if (shelf) showShelf(); else loadShelf(); });
     ctx.on('home:exited', (e) => { if (e && e.house === 'player') { inHome = false; if (shelf) shelf.hide(); } });
     for (const t of ['inside:bought', 'mall:bought', 'terminal:bought']) ctx.on(t, (e) => e && mark('shops', t[0] + ':' + e.shop));
+    ctx.on('photo:saved', () => bump('shots'));
     ctx.on('home:slept', () => bump('sleeps'));
     ctx.on('cablecar:arrived', () => bump('cable'));
     ctx.on('rail:depart', () => bump('rail'));
@@ -150,7 +151,7 @@ export default function create() {
     arm(job) { const j = api.careers().find((q) => q.id === job); if (!j || !j.special || !j.unlocked) return false; S.arm = { job, rank: j.special }; ctx.emit('goals:arm', { ...S.arm }); return true; },
     disarm() { S.arm = null; return true; }, golds: () => golds(S),
     myStuff: () => { const c = api.count(); return c.have ? [{ cat: 'prizes', id: 'goals', name: 'הישגים', sub: `${c.have} מתוך ${c.n}`, app: 'goals' }] : []; },
-    photo: () => false, photoOpen: () => !!(photo && photo.on), shelf: () => (shelf && shelf.on ? { spot: shelf.spot(), slots: shelf.slots, open: shelf.open } : null), loadShelf,
+    photo: () => { const P = call('ui', 'photo'); return !!(P && P.open()); }, photoOpen: () => !!(photo && photo.on), shelf: () => (shelf && shelf.on ? { spot: shelf.spot(), slots: shelf.slots, open: shelf.open } : null), loadShelf,
   };
 
   return {
@@ -166,7 +167,8 @@ export default function create() {
       if (tick % 60 === 0 && S.tell.length && tick > tellAt) tell();
       if ((dirty && tick % EVERY === 0) || tick % SLOW === 0) check();
     },
-    frame(alpha, real) { if (inHome && shelf) shelf.frame(Math.min(0.1, real || 1 / 60)); },
+    // אחרונה בתור: מצלמת הצילום (ui/photo.js) קודמת לכל מצלמה אחרת
+    frame(alpha, real) { const P = photo || (photo = call('ui', 'photo') || null); if (P && P.on) { P.frame(real); return; } if (inHome && shelf) shelf.frame(Math.min(0.1, real || 1 / 60)); },
     save: () => ({ v: 1, got: { ...S.got }, tell: S.tell.slice(), n: { ...S.n }, seen: Object.fromEntries(Object.entries(S.seen).map(([k, v]) => [k, v.slice()])), sp: JSON.parse(JSON.stringify(S.sp)), arm: S.arm ? { ...S.arm } : null }),
     load(s) { if (!s || !s.v) return; S = restore(s); loaded = true; },
     snapshot: () => ({ ready: defs.length > 0, got: Object.keys(S.got).length, of: defs.length, tell: S.tell.length, n: { ...S.n }, seen: Object.fromEntries(Object.entries(S.seen).map(([k, v]) => [k, v.length])), arm: S.arm, golds: golds(S) }),

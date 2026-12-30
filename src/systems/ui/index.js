@@ -19,6 +19,7 @@ import { createHelp } from './help/index.js';
 import { createPlaces } from './places.js';
 import { starText, missionBanner, bustedText } from './police_msg.js';
 import { createNews } from './news.js';
+import { createPhoto } from './photo.js';
 
 const TOKENS = ['tc-bg', 'tc-ink', 'tc-mut', 'tc-gold', 'tc-blue', 'tc-ok', 'tc-warn', 'tc-red', 'tc-font', 'tc-font-num', 'ui-police-blue', 'ui-map-gps', 'ui-turq',
   'ui-tone-gold', 'ui-tone-blue', 'ui-tone-red', 'ui-tone-green', 'ui-tone-teal', 'ui-tone-orange', 'ui-tone-pink', 'ui-tone-sand', 'ui-tone-steel'];
@@ -311,7 +312,7 @@ export default function create() {
       setHudMode('off');
     } else if (e.mode === 'pause') {
       phone.close();
-      if (st.mapPause || (help && help.pausing)) return;
+      if (st.mapPause || st.photo || (help && help.pausing)) return;
       menus.open('pause');
       setHudMode('off');
     } else if (e.mode === 'cutscene') {
@@ -427,6 +428,9 @@ export default function create() {
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     if (U.warp && U.warp.isOpen()) return; // F4 (src/ui/warp.js) מטפל במקשים לבד כל עוד הרשימה פתוחה
+    // מצב צילום: כל המקשים שלו (ui/photo.js). O פותח אותו מהמשחק
+    if (U.photo && U.photo.on) { if (U.photo.key(code, e)) e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (code === 'KeyO' && !e.repeat && !e.ctrlKey && !e.metaKey && st.lastMode === 'play' && !isOpen() && !menus.choiceOpen) { if (U.photo.open()) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
     // במפה, הקלדה היא חיפוש — לפני העזרה ולפני מקשי המשחק
     if (fullmap.isOpen && !menus.isOpen && fullmap.typeKey(e)) { e.stopImmediatePropagation(); return; }
     let used = false;
@@ -483,6 +487,7 @@ export default function create() {
   const titlePanel = () => { try { return !!(U.opening && U.opening.title && U.opening.title.state().panel); } catch { return false; } };
   const closeTitlePanel = () => { try { U.opening.title.closePanel(); } catch { /* */ } };
   function onKeyUp(e) {
+    if (U.photo && U.photo.on) U.photo.keyUp(e.code);
     if (e.code !== 'ArrowUp' || !st.upTap) return;
     const quick = performance.now() - st.upTap < 220;
     st.upTap = 0;
@@ -792,6 +797,8 @@ export default function create() {
     quiet: () => !!hud && st.lastMode === 'play' && !st.cine && !st.call && !isOpen() && !menus.choiceOpen && !calm() && !safe('missions', 'active') && !safe('audio', 'speaking') && !(subEl && subEl.classList.contains('on')),
     refreshCareer() { if (hud) hud.status.markCareer(); },
     goalSheet(o) { if (hud) goalSheet(o); },
+    /** מצב הצילום (photo.js): open, close, on, shoot … */
+    photo: () => (U ? U.photo : null),
     goalCard(o) { if (hud) goalCard(o || {}); },
     closeCarHall() { return hall ? hall.close() : false; },
     /** מתקרבים אל המקום שמוכר רכבים — הצילום מתחמם ברקע */
@@ -866,6 +873,7 @@ export default function create() {
           return false;
         },
         menuResume: () => safe('core', 'resume'),
+        menuPhoto: () => { safe('core', 'resume'); U.photo.open(); },
         menuTitle: () => safe('core', 'setMode', 'menu'),
         menuMap: () => openMap(true),
         menuFocus: (el) => { if (menus) menus.navFocus(el); },
@@ -881,6 +889,7 @@ export default function create() {
       menus = createMenus(U);
       U.news = createNews({ api: safe, on: (t, fn) => { ctx.on(t, fn); listeners.push([t, fn]); }, clock: () => ({ day: ctx.clock.day, label: ctx.clock.label() }), names: () => ctx.data.json('story/side.json'), changed: () => { if (phone) { phone.hook('onEvent', 'ui:news', {}); if (phone.app === 'home') phone.refresh(); } } });
       hall = createCarHall(U, ctx); U.hall = hall;
+      U.photo = createPhoto(U, { hide(on) { st.photo = on; if (on) { if (phone.isOpen) phone.close(); menus.closeChoice('photo'); closeMap(true); setHudMode('off'); root.classList.add('photoing'); } else { root.classList.remove('photoing'); } } });
       help = createHelp(U, () => ({
         mode: st.lastMode, menuKind: menus.isOpen ? menus.kind : null, menuSub: menus.isOpen && menus.sub, open: isOpen(), choice: menus.choiceOpen,
         placeOpen: places ? places.openId() : null, nChoices: menus.choiceCount, shop: !!menus.shop, overlay: overlayOpen(), wide: !!(phone && phone.wide),
@@ -943,7 +952,7 @@ export default function create() {
       const inp = ctx.input;
       const mode = st.lastMode;
       if (st.escUse && !--st.escUse) inp.setVirtual('use', false); // Esc שיצא מלוח של מקום
-      if (hall && hall.isOpen) return;
+      if ((hall && hall.isOpen) || (U.photo && U.photo.on)) return;
       if (inp.pressed('phone') && !menus.isOpen && !fullmap.isOpen && mode !== 'cutscene') { if (!phone.isOpen) phone.open(); else if (!(places && places.keyPhone())) phone.close(); }
       if (inp.pressed('map') && !menus.isOpen && mode !== 'cutscene' && mode !== 'menu') { if (fullmap.isOpen) closeMap(); else openMap(false); }
       // F — תפריט המקום שלידו (אחרי missions: פעולה במשימה כבר קיבלה את F אם הייתה לה)
