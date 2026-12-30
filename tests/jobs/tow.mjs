@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // בדיקת עבודת הגרר (src/systems/missions/jobs/tow.js). שימוש: node tests/jobs/tow.mjs [--no-build] [--headed] [--no-shots]
 //  1) ההגעה: הרכב התקוע נראה תקוע — מכסה מנוע פתוח, משולש אזהרה, פנסי חירום מהבהבים, והבעלים מחכה (דמות).
-//  2) החיבור: בלי יישור — אין חיבור; בגב הגרר מול החזית — E מחבר, הזרוע והכבל נראים, הרכב מורם (זווית ההרמה).
-//  3) הגרירה: הרכב נגרר מאחור (מרחק קבוע מהוו); בפנייה חדה — זווית בין הגרר לנגרר ("חיתוך" פנימה), ובמהירות — המצב יורד.
+//  2) החיבור: בלי יישור — אין חיבור; בגב הגרר מול החזית — F מחבר, הרמפות נפתחות, הכבל מושך, והרכב עולה בלי קפיצה אל המשטח.
+//  3) הנסיעה: הרכב יושב על המשטח וקשור כל הדרך, גם בפניות ובבלימה (הבעלים, 30.12: "עולה על הגרר ואז כשעולים הוא נגרר מאחורה");
+//     פנייה חדה במהירות מורידה את המצב שלו.
 //  4) ביעד: E במוסך מוריד את הרכב, העבודה הושלמה ושולם (שכר + בונוס זמן). כישלון: הזמן נגמר לפני החיבור.
 //  5) "שחקן הבדיקה" (tests/missions/solver.js) פותר את העבודה בלי כפייה.
 // צילומים (deviceScaleFactor 2) ל-TC3D_SHOTS (ברירת מחדל: <tmp>/tc3d_shots/jobs): tow_hook, tow_towing, tow_stuck.
@@ -72,8 +73,9 @@ try {
     const r1 = await page.evaluate(() => window.__jobs.towHook());
     ok('בלי יישור (הגרר לרוחב) — אין חיבור', r1.crossPhase === 'drive' && !r1.crossHooked, JSON.stringify(r1.cross));
     ok('גב הגרר מול חזית הרכב — "F — חבר"', r1.alignedPhase === 'hook', r1.alignedObj);
-    ok('F — מחבר; הזרוע והכבל נראים', r1.hookingPhase === 'hooking' && r1.armVisible && r1.wireVisible, JSON.stringify({ arm: r1.armVisible, wire: r1.wireVisible }));
-    ok('הרכב מורם (הקצה המחובר למעלה)', r1.liftDeg > 6 && r1.noseUp > 0.3, `${r1.liftDeg}° · ${r1.noseUp} מ'`);
+    ok('F — מעלה: הרמפות והכבל נראים', r1.hookingPhase === 'hooking' && r1.rampVisible && r1.wireVisible, JSON.stringify({ ramp: r1.rampVisible, wire: r1.wireVisible }));
+    ok('הרכב עולה ברמפות בלי קפיצה', r1.climb > 10 && r1.climb < 32 && r1.jump < 0.3, `${r1.climb}° · צעד ${r1.jump} מ'`);
+    ok('הרכב על המשטח, ישר וקשור, והרמפות סגורות', r1.deck > 1 && r1.deck < 1.6 && r1.flat < 2 && r1.straps && !r1.rampAfter, JSON.stringify({ deck: r1.deck, flat: r1.flat, straps: r1.straps }));
     ok('אחרי החיבור — שלב הגרירה, הבעלים עלה לתא', r1.phaseAfter === 'tow' && !r1.ownerAfter, r1.objAfter);
     if (shots) { await page.evaluate(() => window.__jobs.camAt('hook')); await page.screenshot({ path: path.join(SHOTS, 'tow_hook.png') }); await page.evaluate(() => window.__jobs.camOff()); }
 
@@ -84,16 +86,16 @@ try {
       await page.evaluate(() => window.__jobs.camOff());
     }
     const r2 = await page.evaluate(() => window.__jobs.towDrive());
-    ok('הרכב נגרר מאחור במרחק קבוע מהוו', r2.straight.behind > 5 && r2.straight.behind < 10 && r2.straight.lat < 0.8, JSON.stringify(r2.straight));
+    ok('בנסיעה הרכב על המשטח ולא מאחור', r2.straight.behind < 3 && r2.straight.lat < 0.2 && r2.straight.up > 1, JSON.stringify(r2.straight));
     ok('הגרר באמת נוסע (לא עומד)', r2.moved > 40, r2.moved + ' מ\'');
-    ok('פנייה חדה מורגשת: זווית בין הגרר לנגרר', r2.maxArt > 12, r2.maxArt + '°');
+    ok('גם בפניות הוא נשאר על המשטח', r2.maxArt < 4 && r2.far < 3.2 && r2.low > 0.7, JSON.stringify({ art: r2.maxArt, far: r2.far, low: r2.low }));
     ok('פנייה חדה במהירות מורידה את מצב הרכב', r2.condAfterTurn < r2.condBefore, `${r2.condBefore}% → ${r2.condAfterTurn}%`);
 
     // 4) ביעד
     const r3 = await page.evaluate(() => window.__jobs.towDrop());
     ok('במוסך: "F — הורד את הרכב"', r3.dropPhase === 'drop', r3.dropObj);
     ok('הרכב הורד, העבודה הושלמה ושולם', r3.done && r3.pay > 0, '₪' + r3.pay + (r3.bonus ? ` (בונוס זמן ₪${r3.bonus})` : ''));
-    ok('הרכב על הקרקע במוסך (לא מורם)', r3.carFlat, JSON.stringify(r3.carPitch));
+    ok('הרכב ירד ברמפות ועומד על הקרקע מאחורי הגרר', r3.carFlat && r3.midPitch && Math.abs(r3.midPitch.deg) > 5 && r3.gap > 6, JSON.stringify({ mid: r3.midPitch, end: r3.carPitch, gap: r3.gap }));
     ok('בלי שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 3).join(' | '));
     await page.close();
   }
