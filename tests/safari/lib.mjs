@@ -6,7 +6,7 @@ process.on('unhandledRejection', (e) => { console.log('✗ הבדיקה נעצר
 const results = []; export const ok = (name, cond, info = '') => { results.push(!!cond); console.log(`${cond ? '✓' : '✗'} ${name}${info !== '' ? ' — ' + (typeof info === 'string' ? info : JSON.stringify(info)) : ''}`); return !!cond; };
 export async function start({ query = '', viewport = { width: 960, height: 540 } } = {}) {
   const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0), browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] }), errors = [];
-  const page = await browser.newPage({ viewport }); page.setDefaultTimeout(60000); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); }); page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message)));
+  const page = await browser.newPage({ viewport }); page.setDefaultTimeout(60000); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); if (m.type() === 'warning' && /ספארי/.test(m.text())) console.log('⚠ ' + m.text()); }); page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message)));
   await page.goto(`${server.url}?test&keys&nosave&nomenu&tod=10&q=low&rq=low&${query}`); await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 180000 });
   await page.evaluate(() => {
     const T = window.__TC3D, A = (i) => T.api(i); A('traffic').setDensity(0); if (A('police').setEnabled) A('police').setEnabled(false);

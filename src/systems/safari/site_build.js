@@ -32,6 +32,7 @@ export function* buildGround(k) {
   // מסגרת אבנים סביב הבריכות: מדרון עפר מהשפה החוצה
   for (const P of [POOL, HOLE]) {
     const m = 40, yw = waterY(k, P), R = [[0.96, -0.35, rut], [1.03, 0.1, col('#8f7450')], [1.12, 0.16, mid], [1.34, 0.02, grass]], w = (i) => 1 + 0.05 * Math.sin((i / m) * TAU * 3 + P.u) + 0.04 * Math.sin((i / m) * TAU * 7);
+    const deep = col('#2f7a80'), sh = col('#5aa79f'), wq = (i, r, c) => { const a = (i / m) * TAU; return [[P.u + Math.cos(a) * P.a * r * w(i), yw - 0.05, P.v + Math.sin(a) * P.b * r * w(i)], c]; }, O = [[P.u, yw - 0.05, P.v], deep]; for (let i = 0; i < m; i++) { const a = wq(i, 0.8, deep), b = wq(i + 1, 0.8, deep), c = wq(i + 1, 0.99, sh), d = wq(i, 0.99, sh); V(O); V(b); V(a); V(a); V(b); V(c); V(a); V(c); V(d); } // מרחוק: פני המים ברשת הקרקע, בלי קריאה
     const q = (i, r) => { const a = (i / m) * TAU, u = P.u + Math.cos(a) * P.a * r[0] * w(i), v = P.v + Math.sin(a) * P.b * r[0] * w(i), y = r[0] > 1.3 ? k.HL(u, v) + 0.02 : r[0] > 1.1 ? Math.max(yw + r[1], k.HL(u, v) + 0.05) : yw + r[1]; return [[u, y, v], r[2]]; };
     for (let i = 0; i < m; i++) for (let j = 0; j + 1 < R.length; j++) { const a = q(i, R[j]), b = q(i + 1, R[j]), c = q(i + 1, R[j + 1]), d = q(i, R[j + 1]); V(a); V(b); V(c); V(a); V(c); V(d); }
     yield;

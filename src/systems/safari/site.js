@@ -20,7 +20,7 @@ let MATS = null, WATER = null;
 export const waterMat = () => { if (!WATER) { WATER = lakeMaterial(); WATER.name = 'safari-water'; } return WATER; };
 const box = (b, p = 0) => ({ u0: b.u - b.w / 2 - p, v0: b.v - b.d / 2 - p, u1: b.u + b.w / 2 + p, v1: b.v + b.d / 2 + p });
 const GB = { u0: -112, v0: 240, u1: -72, v1: 332 }; // שערי האריות
-const RANGE = { inner: [box(CLINIC), INNER], gates: [GB, 62, { u0: -6, v0: 60, u1: 6, v1: 66 }], water: [{ u0: HOLE.u - 12, v0: HOLE.v - 9, u1: POOL.u + 25, v1: POOL.v + 19 }, 200] };
+const RANGE = { inner: [box(CLINIC), INNER], gates: [GB, 62, { u0: -6, v0: 60, u1: 6, v1: 66 }], water: [{ u0: HOLE.u - 12, v0: HOLE.v - 9, u1: POOL.u + 25, v1: POOL.v + 19 }, 80] };
 
 export function createSite(ctx) {
   const A = (id) => { try { return ctx.api(id); } catch { return null; } };
@@ -87,9 +87,11 @@ export function createSite(ctx) {
       if (f !== vf || group.visible !== f) { vf = f; group.visible = f; } if (!f) return;
       { const q = d < NEAR + (main.near ? 14 : 0); if (q !== main.near) { main.near = q; main.m.geometry.setDrawRange(0, q ? main.n : main.w); } }
       for (const l of lod) { const on = Math.min(gap(l.r, u, v), l.r2 ? gap(l.r2, u, v) : 1e9) < l.d + (l.on ? l.d * 0.06 : 0); if (on !== l.on) { l.on = on; l.m.visible = on; } }
-      if (crew) { const q = gap(YARD, u, v); crew.frame(dt, q < 42 ? q : 999); if (crew.mesh.visible !== q < 42) crew.mesh.visible = q < 42; }
+      if (crew) { const q = gap(YARD, u, v); crew.frame(dt, q < 22 ? q : 999); if (crew.mesh.visible !== q < 22) crew.mesh.visible = q < 22; }
       for (const q of gates.P) if (q.shown !== q.open) { q.shown = q.open; gates.pose(q); }
     },
+    /** כמה רשתות נוספות מצוירות עכשיו (אנשים, שערים, מים, פנים) — לפי זה נקבע כמה מיני חיות מצוירים בפירוט מלא */
+    extra() { let n = crew && crew.mesh.visible ? 1 : 0; for (const l of lod) if (l.on) n++; return n; },
     // שער: open(id, true/false). ההתנגשות נפתחת כשהכנף כבר ברובה פתוחה, ונסגרת מיד
     gate(id) { return gates ? gates.P.find((q) => q.id === id) : null; },
     setGate(id, on) { const q = api.gate(id); if (!q) return; q.to = on ? 1 : 0; },

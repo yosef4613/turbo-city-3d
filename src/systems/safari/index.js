@@ -10,7 +10,7 @@ const VOICE = { elephant: 'elephant', lion: 'roar', rhino: 'grunt', hippo: 'grun
 const LIVE_R = 330; // כולל דרך הכרמים, עד המקום של הזברה שברחה
 
 export default function create() {
-  let ctx = null, site = null, herds = null, play = null, pending = null, on = false, tick = 0, dist = 1e9;
+  let ctx = null, site = null, herds = null, play = null, pending = null, on = false, tick = 0, dist = 1e9, simT = 0;
   const P = { x: 0, y: 0, z: 0, heading: 0, u: 0, v: 0, foot: true, vid: null, kmh: 0, speed: 0 };
   const A = (id) => { try { return ctx.api(id); } catch { return null; } };
   const call = (id, fn, ...a) => { const s = A(id); return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; };
@@ -59,7 +59,7 @@ export default function create() {
       if (tick % 2 === 0) herds.step(dt * 2, P, night());
       if (dist < 30) { stepGates(); } site.stepGates(dt); play.step(dt, dist);
     },
-    frame(alpha, real) { if (!herds) return; const cam = call('render', 'camera'), dt = Math.min(0.1, real || 0.016); if (!cam) return; if (site && site.frame) site.frame(dt, cam); if (on && play) play.frame(dt); if (on) herds.frame(ctx.clock.elapsed ?? performance.now() / 1000, dt, cam); },
+    frame(alpha, real) { if (!herds) return; const cam = call('render', 'camera'), dt = Math.min(0.1, real || 0.016); if (!cam) return; if (site && site.frame) site.frame(dt, cam); if (on && play) play.frame(dt); if (on) herds.frame((simT += dt), dt, cam, site.extra()); },
     save: () => (play ? play.save() : pending || {}), load(s) { if (play) play.load(s); else pending = s; }, snapshot: () => api.info(),
     dispose() { if (site && site.dispose) { const V = A('vehicles'); if (on && V && V.removeStatic) for (const s of site.statics) V.removeStatic(s.id); site.dispose(); } if (herds) herds.dispose(); },
     api,

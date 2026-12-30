@@ -126,12 +126,12 @@ export function createHerds({ H, quality, sound }) {
   }
 
   // ---------- פריים ----------
-  function frame(t, dt, cam, animate = true) {
+  function frame(t, dt, cam, extra = 0, animate = true) {
     if (warm > 0) { warming(); return; }
     cam.getWorldPosition(cp); cam.getWorldDirection(cd); const [u, v] = safL(cp.x, cp.z), gap = Math.hypot(Math.max(BOUNDS.u0 - u, 0, u - BOUNDS.u1), Math.max(BOUNDS.v0 - v, 0, v - BOUNDS.v1)), on = gap < FAR_R; if (group.visible !== on) group.visible = on; if (!on || !far) return; mat.userData.time.value = t % 1000;
     for (const k of KINDS) { near[k].d = 1e9; near[k].n = 0; } spots.n = 0;
     for (const a of list) { if (a.off) continue; const dx = a.x - cp.x, dz = a.z - cp.z, d = Math.hypot(dx, dz); a.dist = d; const ahead = dx * cd.x + dz * cd.z > -4 || d < 9, N = near[a.kind]; if (d < (a.patient ? 13 : NEAR_R) && ahead && d < N.d) N.d = d; }
-    const cap = NEAR_KINDS[quality ? quality() : 'low'] || 2, pick = KINDS.filter((k) => near[k].d < NEAR_R).sort((p, q) => near[p].d - near[q].d).slice(0, cap);
+    const lvl = quality ? quality() : 'low', cap = lvl === 'low' ? Math.max(1, Math.min(2, 3 - extra)) : NEAR_KINDS[lvl] || 2, /* ב-low: עד 8 קריאות ציור לכל הפארק */ pick = KINDS.filter((k) => near[k].d < NEAR_R).sort((p, q) => near[p].d - near[q].d).slice(0, cap);
     for (const kind of KINDS) {
       const N = near[kind], on2 = pick.includes(kind);
       for (const a of by[kind]) {
