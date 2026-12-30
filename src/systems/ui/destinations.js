@@ -81,7 +81,7 @@ const SPECIAL = [
 
 const look = (id) => ROOM_LOOK.find((r) => r[0].test(id));
 
-/** כל המקומות: [{id, group, name, cat[], icon, tone, x, z, nx?, nz?, district, mine, shut, note?, src, ref}] */
+/** כל המקומות: [{id, group, name, cat[], icon, tone, x, z, nx?, nz?, district, mine, sign?, shut, note?, src, ref}] */
 export function collect(U) {
   const A = (id, fn, ...a) => U.api(id, fn, ...a);
   const out = [];
@@ -92,6 +92,10 @@ export function collect(U) {
     try { for (const r of [].concat(f(A, U) || [])) push({ ...r, group: r.id, src: 'special', ref: r.id, mine: !!r.mine, shut: wanted ? 'המשטרה מחפשת אותך' : '' }); } catch { /* מקום שעוד לא נבנה */ }
   }
 
+  // נכסים שלך שנכנסים אליהם דרך מבנה (walkin ב-economy/assets.js): המבנה מסומן במפה
+  const own = (A('economy', 'businesses') || []).filter((b) => b.owned && b.walkin);
+  for (const [id, w] of [['terminal', 'terminal'], ['farm', 'farm']]) { const m = out.find((q) => q.id === id), b = own.find((q) => q.walkin === w); if (m && b) m.sign = b.name + ' — שלך'; }
+
   const rooms = A('city', 'rooms');
   if (rooms) {
     const props = (rooms.bizProps ? rooms.bizProps() : []) || [];
@@ -101,14 +105,16 @@ export function collect(U) {
       const L = look(p.id) || [null, ['city'], 'door', 'steel'];
       push({ id: 'room_' + p.id, group: 'room_' + p.id, src: 'rooms', ref: p.id, name: p.name, cat: L[1], icon: L[2], tone: L[3],
         x: p.at ? p.at.x : d.sill[0], z: p.at ? p.at.z : d.sill[1], nx: p.at ? p.at.nx : d.out[0], nz: p.at ? p.at.nz : d.out[1], // at — מקום שהדלת שלו לא על הקרקע (אונייה)
-        mine: props.some((q) => q.place === p.id && A('economy', 'own', q.econ || q.id)), shut: p.shut || '' });
+        mine: props.some((q) => q.place === p.id && A('economy', 'own', q.econ || q.id)) || own.some((b) => b.walkin === p.id), shut: p.shut || '' });
     }
   }
 
   const inside = A('city', 'inside');
   if (inside && inside.open) {
-    const mine = new Set(); // הבניינים של הסניפים שלך
-    for (const b of A('economy', 'businesses') || []) if (b.owned) for (const q of A('economy', 'branches', b.id) || []) if (q.mine) mine.add(q.bid);
+    const mine = new Set(); let inMall = 0; // הבניינים של הסניפים שלך; ובתוך הקניון (bid 'mall') — כמה
+    for (const b of A('economy', 'businesses') || []) if (b.owned) for (const q of A('economy', 'branches', b.id) || []) if (q.mine) { mine.add(q.bid); if (q.bid === 'mall') inMall++; }
+    const M = out.find((r) => r.id === 'mall'); // sign — מה ששלך במקום שלא כולו שלך: גם הוא מסומן במפה
+    if (M) { M.mine = !!A('economy', 'own', 'mall'); M.sign = M.mine ? 'שלך' : inMall ? (inMall === 1 ? 'סניף אחד שלך' : inMall + ' סניפים שלך') : ''; }
     for (const d of inside.open()) {
       const L = SHOP_LOOK[d.room] || SHOP_DEFAULT;
       // הסף: כמו ב-city/inside (0.35 מ' לפני השלט)

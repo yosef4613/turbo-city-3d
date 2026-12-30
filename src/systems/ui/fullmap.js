@@ -419,7 +419,7 @@ export function createFullMap(U) {
   // מבנה שנכנסים אליו — עיגול קטן עם דלת. חנות — נקודה עדינה; כמה חנויות צפופות — תווית אחת ("8 חנויות", לחיצה מקרבת).
   // בזום מלא (DOOR_FULL) — כל חנות עם סמל דלת. מעבר עכבר — השמות. הקיבוץ לפי רשת בעולם, כך שהוא לא קופץ בגרירה.
   // עסקים וסניפים של השחקן (mine ברשימת המקומות — destinations.js): נקודת זהב בכל זום, ומקרוב הלוגו במסגרת זהב. לבית ולמוסכים יש סמל משלהם
-  const isMine = (p) => p.mine && p.src !== 'special';
+  const isMine = (p) => (p.mine && p.src !== 'special') || !!p.sign; // sign — הקניון, כשיש בו סניף שלך (destinations.js)
   let groups = { key: '', list: [] };
   function doorGroups() {
     const full = V.s >= DOOR_FULL, cell = full ? 0 : 2 ** Math.ceil(Math.log2(100 / V.s)), key = cell + ':' + doors.length + ':' + doors.reduce((n, p) => n + (isMine(p) ? 1 : 0), 0) + ':' + (doors[0] ? doors[0].id : '');
@@ -448,8 +448,8 @@ export function createFullMap(U) {
   let hot = []; // מה שמצויר עכשיו ואפשר להצביע עליו: { x, y, hw, hh, q }
   // הנכסים והסניפים שלך — לפני השמות: נקודת זהב לא מכסה שם, ולוגו (מקרוב) תופס מקום; כשאין לו מקום — נקודה
   function drawOwned(g, c, taken) {
-    const near = V.s >= DOOR_S, r = V.s < 0.3 ? 3.4 : near ? 5.5 : 4.4, dots = [];
-    for (const q of doorGroups()) {
+    const near = V.s >= DOOR_S, all = doorGroups(), lots = V.s < 0.3 && all.reduce((n, q) => n + (q.mine ? 1 : 0), 0) > 120, r = lots ? 2 : V.s < 0.3 ? 3.4 : near ? 5.5 : 4.4, dots = []; // lots — רשתות שלמות: נקודות קטנות, שהעיר העתיקה לא תהיה כתם
+    for (const q of all) {
       if (!q.mine) continue;
       const [x, y] = toScreen(c, q.x, q.z); if (x < -20 || y < -20 || x > V.w + 20 || y > V.h + 20) continue;
       const p = q.l[0], w = 36, hh = 23, a = [x - w / 2 - 2, y - hh / 2 - 2, x + w / 2 + 2, y + hh / 2 + 2], logo = near && p.brand && !hits(taken, a) && mineLogo(p);
@@ -461,7 +461,7 @@ export function createFullMap(U) {
       plate(); g.strokeStyle = MINE; g.lineWidth = 2.2; g.stroke();
       hot.push({ x, y, hw: w / 2, hh: hh / 2, q });
     }
-    for (const [rad, col] of [[r + 1.6, '#14202e'], [r, MINE]]) { g.fillStyle = col; g.beginPath(); for (const [x, y] of dots) { g.moveTo(x + rad, y); g.arc(x, y, rad, 0, Math.PI * 2); } g.fill(); }
+    for (const [rad, col] of [[r + (lots ? 0.8 : 1.6), '#14202e'], [r, MINE]]) { g.fillStyle = col; g.beginPath(); for (const [x, y] of dots) { g.moveTo(x + rad, y); g.arc(x, y, rad, 0, Math.PI * 2); } g.fill(); }
   }
   function drawDoors(g, c, taken) {
     if (!doorsShown()) return;
@@ -500,7 +500,7 @@ export function createFullMap(U) {
   function drawHover(g) {
     const o = V.mouse && !drag && hotAt(V.mouse[0], V.mouse[1]);
     if (!o) return;
-    const N = [...new Set(o.q.l.map((p) => p.name + (isMine(p) ? ' · שלך' : '')))], rows = N.slice(0, 7); if (N.length > 7) rows.push('ועוד ' + (N.length - 7));
+    const N = [...new Set(o.q.l.map((p) => p.name + (isMine(p) ? ' · ' + (p.sign || 'שלך') : '')))], rows = N.slice(0, 7); if (N.length > 7) rows.push('ועוד ' + (N.length - 7));
     g.save(); g.direction = 'rtl'; g.font = `600 13px ${tok['tc-font']}`;
     const w = Math.max(...rows.map((t) => g.measureText(t).width)) + 22, hh = rows.length * 19 + 10, x = clamp(o.x - w / 2, 6, V.w - w - 6), y = o.y - o.hh - hh - 8 > 6 ? o.y - o.hh - hh - 8 : o.y + o.hh + 8;
     g.fillStyle = 'rgba(12,22,36,.95)'; g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; g.beginPath(); g.roundRect(x, y, w, hh, 8); g.fill(); g.stroke();
