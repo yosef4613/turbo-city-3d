@@ -1,4 +1,5 @@
 // משחק אוטומטי של סיפורי הצד מההתחלה עד הסוף — בכל דרך (כל שילוב של החלטות), בדפדפן:
+//   --listen: בלי דילוג על דיבור — שורה בלי הקלטה היא כתובית לזמן קריאה, והסיפור ממשיך לבד (הדילוג בשאר ההרצות מסתיר תקיעה כזאת)
 //   node tests/missions/side_play.mjs [--only=key] [--path=boy,keep] [--dist=<תיקייה>|--no-build] [--shots [--at=70,73]]  (at — צילום גם בשורות האלה, בתוך מבנה)
 // ההתחלה: עומדים מול הדמות והיא קוראת. כל שלב: הולכים אל המטרה, F, מחזיקים F. בסוף: הושלם, הסימנים בעולם נבנו,
 // ונשארים אחרי שמירה וטעינה. צילומים: $TC3D_SHOTS (ברירת מחדל /tmp/side-shots) — אחד לכל שלב.
@@ -14,7 +15,7 @@ const argv = process.argv.slice(2);
 const arg = (k) => (argv.find((a) => a.startsWith('--' + k + '=')) || '').slice(k.length + 3);
 const only = arg('only').split(',').filter(Boolean), PATH = arg('path').split(',').filter(Boolean);
 const DIST = path.resolve(arg('dist') || path.join(ROOT, 'dist'));
-const SHOTS = path.resolve(process.env.TC3D_SHOTS || '/tmp/side-shots'), shots = argv.includes('--shots');
+const SHOTS = path.resolve(process.env.TC3D_SHOTS || '/tmp/side-shots'), shots = argv.includes('--shots'), LISTEN = argv.includes('--listen');
 if (shots) fs.mkdirSync(SHOTS, { recursive: true });
 if (!argv.includes('--no-build') && !arg('dist')) { const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'error'], { cwd: ROOT, stdio: 'inherit' }); if (b.status) process.exit(1); }
 let pass = 0, fail = 0;
@@ -41,6 +42,7 @@ try {
     await page.goto(server.url + '?test&nosave&nomenu&rstill&quality=low&rq=low&tod=' + (arg('tod') || (s.start.hours ? s.start.hours[0] + 2 : 11)));
     await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
     await page.addStyleTag({ content: '.mbrief{display:none!important}' });
+    if (LISTEN) await page.evaluate(() => { const T = window.__TC3D, U = T.api('ui'), f = U.subtitle; window.__heard = []; U.subtitle = (who, text, ms, ...r) => { if (text) window.__heard.push({ t: T.state().tick / 60, who: String(who || ''), text, ms, seen: null }); const q = f.call(U, who, text, ms, ...r); if (text) { const e = document.querySelector('.tcui .subs'); window.__heard.at(-1).seen = !!e && e.textContent.includes(text); } return q; }; });
     const snap = async (name) => { if (!shots) return; await page.setViewportSize(BIG); await page.evaluate(async () => { for (let i = 0; i < 7; i++) { window.__TC3D.step(1); await new Promise((r) => setTimeout(r, 95)); } }); /* המעבר של המצלמה בחדר הוא לפי זמן אמיתי */ await page.screenshot({ path: path.join(SHOTS, `${s.id}_${choice.join('-')}_${name}.jpg`), type: 'jpeg', quality: 72, timeout: 90000 }); await page.setViewportSize(SMALL); };
     // לפתוח את הסיפור (המשימות שלפניו הושלמו), לעמוד 25 מ' מהמקום
     // סיפור שנפתח בדגל כללי ('@g:…', למשל סיפורי הדיג — אחרי כמה תפיסות)
@@ -76,13 +78,14 @@ try {
       return !!M.active() && M.active().id === id;
     }, { id, q: hook.q }));
     const log = []; let guard = 0, sn = 50, lastObj = '', lastTalk = '', last = '', stuck = 0, over = false, ci = 0;
-    while (guard++ < 1500) {
-      const r = await page.evaluate(async ({ id, want, shots, at }) => {
+    while (guard++ < (LISTEN ? 6000 : 1500)) {
+      const r = await page.evaluate(async ({ id, want, shots, at, listen }) => {
         const G = window.__TC3D, M = G.api('missions'), P = G.api('player'), V = G.api('vehicles');
         const a = M.active();
         if (!a || a.id !== id) return { over: true };
         await new Promise((r) => setTimeout(r, 4));
         const RM = G.api('city').rooms && G.api('city').rooms(), q = M._room();
+        if (listen && (M._comms.busy() || a.scene || a.locked || a.intro || (q && q.speaking) || (G.api('npc') && G.api('npc').conversing && G.api('npc').conversing()))) { G.step(20); return { a, wait: true }; }
         if (shots && q && q.ask && window.__askSeen !== a.stepId) { window.__askSeen = a.stepId; G.step(30); return { a, ask: true }; } // רגע ההחלטה — מצלמים לפני שבוחרים
         if ((a.type === 'choice' || (q && q.ask)) && !a.intro && want != null) { if (M.trigger('choose', want)) { G.step(30); return { a, chose: want }; } }
         if (q) a.q = q;
@@ -120,7 +123,7 @@ try {
         M.trigger('interact'); G.step(20);
         if (M.active() && M.active().type === 'talk') M.trigger('skip');
         return { a };
-      }, { id, want: choice[ci], shots, at: arg('at').split(',').filter(Boolean) });
+      }, { id, want: choice[ci], shots, listen: LISTEN, at: arg('at').split(',').filter(Boolean) });
       if (r.over) { over = true; break; }
       if (r.ask) { await snap(String(++sn).padStart(2, '0') + 'q_' + r.a.stepId.split('.')[1]); continue; }
       if (r.line) { await snap('L' + r.line); continue; }
@@ -129,10 +132,17 @@ try {
       if (r.a.stepId !== last) { last = r.a.stepId; log.push(`${r.a.stepId.split('.')[1]} ${r.a.objective}`); await snap(String(log.length).padStart(2, '0') + '_' + last.split('.')[1]); }
       if (shots && r.a.q && r.a.q.in && !r.a.q.over && k !== lastObj) { lastObj = k; await page.evaluate(() => window.__TC3D.step(14)); await snap(String(++sn).padStart(2, '0') + 'r_' + last.split('.')[1]); }
       if (shots && r.a.q && r.a.q.speaking && k !== lastTalk) { lastTalk = k; await snap(String(++sn).padStart(2, '0') + 't_' + last.split('.')[1]); }
-      if (k === stuck.k) { if (++stuck.n > 160) break; } else stuck = { k, n: 0 };
+      if (k === stuck.k) { if (++stuck.n > (r.wait ? 420 : 160)) break; /* שורות: עד 140 שנ׳ באותו שלב */ } else stuck = { k, n: 0 };
     }
     ok(T('עד הסוף'), over && await page.evaluate((id) => window.__TC3D.api('missions').isDone(id), id), log.slice(-3).join(' | ') + ' · ' + JSON.stringify(await page.evaluate(() => window.__TC3D.api('missions').active())));
     console.log('   ' + log.join('\n   '));
+    if (LISTEN) { // כל שורה נראתה, מספיק זמן לקרוא, ובלי שתיקה ארוכה אחריה באמצע שיחה
+      const H = await page.evaluate(() => window.__heard), idx = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/voices/index.json'), 'utf8')), byText = new Map();
+      const walk = (o) => { if (!o || typeof o !== 'object') return; if (typeof o.id === 'string' && o.char && typeof o.text === 'string') byText.set(o.text, o.id); for (const k of Object.keys(o)) walk(o[k]); }; walk(s);
+      const mine = H.filter((x) => byText.has(x.text) && !idx[byText.get(x.text)]), short = mine.filter((x) => { const n = H[H.indexOf(x) + 1]; return n && n.t - x.t < Math.min(2.1, x.text.length * 0.05); });
+      ok(T(`שורות בלי הקלטה כתובות על המסך (${mine.length})`), mine.length > 3 && mine.every((x) => x.seen && x.ms >= 2000), JSON.stringify(mine.filter((x) => !x.seen || !(x.ms >= 2000)).slice(0, 3)));
+      ok(T('יש זמן לקרוא כל שורה'), !short.length, JSON.stringify(short.slice(0, 3)));
+    }
     // הסימנים בעולם: כל מה שצריך לעמוד — עומד, ואחרי שמירה וטעינה גם
     const marks = async () => page.evaluate(async (id) => {
       const G = window.__TC3D, M = G.api('missions'), P = G.api('player'), out = [];

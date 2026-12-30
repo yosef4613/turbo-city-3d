@@ -111,7 +111,7 @@ export function assetLock(cfg, a, st) {
   if (st.chapter >= a.chapter || (!a.story && need != null && st.xp >= need)) return null;
   if (a.story || need == null) return `נפתח בפרק ${a.chapter}`;
   const R = cfg.jobs.ranks, r = R.xp.indexOf(need);
-  return `נפתח בפרק ${a.chapter}, או ${r > 0 ? `בדרגת ${R.names[r]} בעבודות` : `עם ${need.toLocaleString('en-US')} XP בעבודות`}`;
+  return `נפתח בפרק ${a.chapter}, או ${r > 0 ? `בדרגת ${R.names[r]} בעבודות` : `עם ${need.toLocaleString('en-US')} XP בעבודות (יש לך ${Math.floor(st.xp || 0).toLocaleString('en-US')})`}`; // כמה יש — כי ה-XP שלמעלה על המסך כולל גם את הסיפור
 }
 /** תוספת קבועה: חלק מההכנסה הבסיסית, לפחות ₪1 לשעה */
 const part = (a, k) => Math.max(1, Math.round(a.income * k));
