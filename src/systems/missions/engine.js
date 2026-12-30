@@ -2,7 +2,7 @@
 // רכבי המשימה (נוצרים מחדש אם נעלמו), פעולות (SCHEMA: msg/call/radio/money/unlock/set_flag), שמירה.
 // כללי חוויה: משימה לא מתחילה מעצמה · עד משימת סיפור אחת + 4 משימות צד זמינות · בלי הצפת הודעות (comms) ·
 // מקום נגיש בלבד (places.js מצמיד לכביש) · הסיפור לא נשבר (כל משימה ניתנת לחידוש מנקודת הביקורת).
-import { HANDLERS, requirement, fmtTime } from './steps.js';
+import { HANDLERS, requirement, riders, fmtTime } from './steps.js';
 import { realEnd, realState, sceneHands } from './actions/real.js';
 import { KIT } from './actions/kit.js';
 import { dockPose } from './dock.js';
@@ -438,6 +438,7 @@ export function createEngine(ctx, story, acts) {
       if (npcConv && npcConv.handle.id === id) continue;
       const g = N.get(id);
       if (!g) { npcOurs.delete(id); continue; }
+      if (M && M.st && M.st.who === id && M.step.type === 'talk') continue; // מחכה לשחקן שהתרחק באמצע (steps.js talk) — לא נעלם
       if (Math.hypot(g.x - p.x, g.z - p.z) > 150) { N.despawn(id); npcOurs.delete(id); }
     }
   }
@@ -518,7 +519,8 @@ export function createEngine(ctx, story, acts) {
   // ---------- עזרים לשלבים ----------
   const E = {
     warn: (...a) => ctx.warn(...a),
-    api, env, place, pos: () => pos || readPos(), lastCar: () => lastCar, vehicle, ensureRole, inRole, spawnNpc, shoulder, makeRoom,
+    carFor: (n, far = 60) => { const v = carForGate(pos || readPos(), n, far); return v ? v.id : null; }, // הרכב של השחקן אם יש בו מקום ל-n נוסעים, ואם לא — רכב שמחכה ליד
+    api, env, place, pos: () => pos || readPos(), lastCar: () => { const v = ownCar(); return v && !isBoatType(v.type) ? v.id : lastCar; }, vehicle, ensureRole, inRole, spawnNpc, shoulder, makeRoom,
     roleVehicle: (m, role) => vehicle(m.vehicles[role]),
     say, sayRaw: (owner, g) => comms.play(asGroup(g), { owner }),
     notify: (text, o) => comms.notify(text, o), flash: (text, ms, kind) => comms.flash(text, ms, kind),
@@ -1226,8 +1228,14 @@ export function createEngine(ctx, story, acts) {
     const req = requirement(s, M.st);
     const sh = ashore(s, req);
     if (sh) return sh;
-    if (!req) return null;
     const p = pos || readPos();
+    // נוסעים או מטען, והכלי בלי מקום בשבילם (אופניים, קטנוע, טרקטורון; שני נוסעים במשאית): קודם מחליפים רכב
+    const n = req && req.role ? 0 : riders(s, M.st);
+    if (n && p.vid && !(M.st.rd && M.st.rd.vid) && !roomFor(vehicle(p.vid), n)) {
+      const v = carForGate(p, n);
+      return { need: 'vehicle', vid: v ? v.id : null, objective: `${n === 'cargo' ? 'המטען לא נכנס כאן' : n > 1 ? 'אין כאן מקום לנוסעים' : 'אין כאן מקום לנוסע'} — היכנס למכונית (E)`, target: v ? { x: v.x, z: v.z, radius: 4, label: 'מכונית' } : null };
+    }
+    if (!req) return null;
     if (req.foot) {
       if (p.mode === 'foot') return null;
       // רחוק מהמקום (נסע משם, או נטען רחוק): קודם נוסעים אליו. קודם נאמר "צא מהרכב והמשך ברגל" גם 2 ק"מ משם
@@ -1250,7 +1258,7 @@ export function createEngine(ctx, story, acts) {
     }
     if (req.vehicle && !p.vid) {
       // סמן ו-GPS לרכב האחרון של השחקן; אין (או רחוק/הרוס) — רכב שמחכה ליד (STUCK #1)
-      const v = carForGate(p);
+      const v = carForGate(p, n);
       return { need: 'vehicle', vid: v ? v.id : null, objective: v ? 'חזור לרכב (E) — הוא מסומן במפה' : 'היכנס לרכב (E)', target: v ? { x: v.x, z: v.z, radius: 4, label: 'הרכב שלך' } : null };
     }
     return null;
@@ -1258,13 +1266,25 @@ export function createEngine(ctx, story, acts) {
   // הרכב האחרון שהשחקן נהג בו (מתעדכן ב-update)
   let lastCar = null;
   const usableCar = (v) => v && (Number(v.damage) || 0) < 0.95 && !isBoatType(v.type);
-  function carForGate(p) {
-    const v = vehicle(lastCar);
-    if (usableCar(v) && Math.hypot(v.x - p.x, v.z - p.z) < 400) return v;
+  // כמה נוסעים יושבים בסוג הזה (בלי הנהג ובלי המושב האחורי של אופנוע); באמבולנס יש מקום מאחור
+  const roomOf = new Map();
+  function roomFor(v, n) {
+    if (!v) return false;
+    if (!n) return true;
+    if (n === 'cargo') { const sp = api('vehicles').spec(v.type); return !(sp && sp.form); }
+    if (!roomOf.has(v.type)) { const V = api('vehicles'), sp = V.spec(v.type); roomOf.set(v.type, /ambulance/.test(v.type) || (sp && /ambulance/.test(sp.base || '')) ? 9 : V.seats ? V.seats(v.id).filter((q) => q.id !== 'driver' && q.id !== 'pillion').length : 9); }
+    return roomOf.get(v.type) >= n;
+  }
+  // הרכב שלו גם אחרי טעינה, כשהוא ברגל (lastCar הוא רכב שנמחק): מה ש-player זוכר
+  function ownCar() { const v = vehicle(lastCar); if (v) return v; const P = api('player'), id = P.lastVehicle && P.lastVehicle(); return id ? vehicle(id) : null; }
+  function carForGate(p, n = 0, far = 400) {
+    const v = ownCar();
+    if (usableCar(v) && roomFor(v, n) && Math.hypot(v.x - p.x, v.z - p.z) < far) return v;
     let w = vehicle(M.vehicles._wait);
-    if (!usableCar(w)) {
+    if (!usableCar(w) || !roomFor(w, n) || Math.hypot(w.x - p.x, w.z - p.z) > far) {
       if (M.waitT && t - M.waitT < 2) return null; // לא ליצור כל פריים
       M.waitT = t;
+      if (w && !M.touched.has(w.id)) api('vehicles').despawn(w.id); // הקודם, שנשאר רחוק
       const vid = spawnVehicle('_wait', spawnPose('_wait', null), { driver: 'none' });
       if (!vid) return null;
       M.vehicles._wait = vid;

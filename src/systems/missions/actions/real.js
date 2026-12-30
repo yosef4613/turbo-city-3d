@@ -422,22 +422,26 @@ function carryPose(P, p) { return P.pose || (p && p.heavy) || P.heavy ? 'carryHe
 function isBoat(E, vid) {
   try { const V = E.api('vehicles'); const v = V.get(vid); const sp = v && V.spec ? V.spec(v.type) : null; return !!(sp && sp.kind === 'boat'); } catch { return false; }
 }
+// אופניים, קטנוע, טרקטורון: אין תא מטען (ארגז ענק ישב בתוך הגב של יוסף)
+export function noTrunk(E, vid) {
+  try { const V = E.api('vehicles'), v = V.get(vid), sp = v && V.spec ? V.spec(v.type) : null; return !!(sp && sp.form); } catch { return false; }
+}
 function cargoVid(E, st) {
   const c = CUR;
   const V = E.api('vehicles');
-  if (st.vid && V.get(st.vid) && V.get(st.vid).driver !== 'ai') return st.vid;
+  if (st.vid && V.get(st.vid) && V.get(st.vid).driver !== 'ai' && !noTrunk(E, st.vid)) return st.vid;
   const p = E.pos();
   if (p.vid) return p.vid;
-  if (c && c.vid && V.get(c.vid) && V.get(c.vid).driver !== 'ai') return c.vid;
+  if (c && c.vid && V.get(c.vid) && V.get(c.vid).driver !== 'ai' && !noTrunk(E, c.vid)) return c.vid;
   // הרכב הקרוב (אחרי שיחה ברגל — m18: ההוכחות מיעקב אל הרכב שחונה בשער)
   // קודם הרכב שיוסף בא איתו; אחרת רכב עומד בלי נהג — לא מכונית של התנועה, שנוסעת עם הסמן
-  const free = (v) => !isBoat(E, v.id) && v.driver !== 'ai' && Math.abs(v.speed || 0) < 1 && !(E.isTrafficAi && E.isTrafficAi(v.id));
+  const free = (v) => !isBoat(E, v.id) && !noTrunk(E, v.id) && v.driver !== 'ai' && Math.abs(v.speed || 0) < 1 && !(E.isTrafficAi && E.isTrafficAi(v.id));
   const P = E.api('player'), last = P.lastVehicle && P.lastVehicle(), my = last && V.get(last);
   const near = my && free(my) && D(p, my) < 200 ? last : V.nearest ? V.nearest(p.x, p.z, 45, free) : null;
   if (near) { st.vid = near; return near; }
   // חנו רחוק יותר (r5: m05, 60 מ' מהקניון): הרכב האחרון של השחקן. בלי זה "F — העמס לרכב" בלי חץ ובלי שום תגובה
   const l = E.lastCar ? E.lastCar() : null, lv = l && V.get(l);
-  if (lv && D(lv, p) < 400) { st.vid = l; return l; }
+  if (lv && !noTrunk(E, l) && D(lv, p) < 400) { st.vid = l; return l; }
   return null;
 }
 

@@ -47,12 +47,14 @@ export function wantSpeed(E) {
   if (!sp || !sp.power || !sp.mass) return 75;
   return clamp(Math.round((0.88 * 98 * Math.pow((sp.power * 10) / sp.mass, 0.36)) / 5) * 5, 55, 110);
 }
-// השופט (steps.js, stunt.need) מחשב max(40, jumpNeed(minSpeed) − st.relax). st.relax הוא הכיול היחיד שלו, ולכן קובעים אותו כך
+const LOW = 50;
+// השופט (steps.js, stunt.need) מחשב max(lowNeed, jumpNeed(minSpeed) − st.relax). st.relax הוא הכיול היחיד שלו, ולכן קובעים אותו כך
 // שהתוצאה תהיה בדיוק המספר שעל המסך. ההקלות שהוא נותן אחרי ניסיון איטי נספרות ב-J.ease.
 function calibrate(E, s, st) {
   const J = st.J, vid = E.pos().vid, V = E.api('vehicles'), v = vid && V.get(vid), sp = v && V.spec ? V.spec(v.type) : null;
   if (J.rx !== undefined && st.relax !== J.rx) J.ease = Math.min(20, J.ease + 5);
-  J.need = Math.max(50, wantSpeed(E) - J.ease);
+  st.lowNeed = LOW; // פחות מזה נוחתים על הסלעים: השופט לא מבטיח הקלה נוספת
+  J.need = Math.max(LOW, wantSpeed(E) - J.ease);
   s.minSpeed = J.need; // גם כרטיס ההוראות ושורת המקשים (ui/help) מראים את המספר הזה; חוזר למקור ב-exit
   let base = s.minSpeed;
   if (sp && sp.vmax > 0) base = Math.min(base, Math.max(40, Math.round((sp.vmax * 3.6 * 0.45) / 5) * 5));
@@ -139,12 +141,13 @@ const jumpHook = {
   tick(M, s, st, E, dt) {
     const J = st.J; if (!J) return;
     const p = E.pos(), f = keyDown(E, 'action'), fHit = f && !J.f, need = calibrate(E, s, st); J.f = f;
-    st.obj = J.intro || J.stage ? 'קפוץ מהרמפה מעל הסלעים' : st.run && D(p, st.run) >= 25 ? 'קפוץ מהרמפה · G — לנקודת התנופה' : 'גז מלא וניטרו, ישר לאמצע הרמפה';
+    st.obj = J.intro || J.stage ? 'קפוץ מהרמפה מעל הסלעים' : st.light && p.vid !== st.light && E.vehicle(st.light) ? 'G — להחליף למכונית הקלה, ולקפוץ מהרמפה' : st.run && D(p, st.run) >= 25 ? 'קפוץ מהרמפה · G — לנקודת התנופה' : 'גז מלא וניטרו, ישר לאמצע הרמפה';
     // G לנקודת התנופה (קפיצה במקום) — המסלול פנוי; ואחר כך פעם בשנייה
     J.ct = (J.ct || 0) + dt;
     if (J.lx !== undefined && Math.hypot(p.x - J.lx, p.z - J.lz) > 25) { clearRun(E, true); if (J.stage) jumpHook.close(M, st, E); } // G באמצע הקפיצה — סוגרים את הקטע לפי המקום שהגיע אליו
     else if (J.ct > 1 && !J.stage) { J.ct = 0; clearRun(E, false); }
     J.lx = p.x; J.lz = p.z;
+    if ((st.slowN || 0) > (J.slowN || 0)) { J.slowN = st.slowN; jumpHook.fail(M, st, E); } // עבר על הרמפה לאט מדי (אוטובוס) — גם זה ניסיון
     if (J.intro) {
       if (J.seq.tick(dt) || (fHit && M.stepT > 0.5)) { J.seq.stop(); J.intro = false; lockPlayer(E, false); }
       return;
@@ -207,7 +210,8 @@ const jumpHook = {
     J.fails = (J.fails || 0) + 1;
     if (J.fails !== 2 || !st.run) return;
     const h = st.run.heading, vid = E.spawnNpc(M, 'sedan', { x: st.run.x + rightX(h) * 4.6, z: st.run.z + rightZ(h) * 4.6, heading: h }, { driver: 'none' });
-    if (vid) E.notify('שבתאי השאיר לך מכונית קלה בנקודת התנופה. G — ותחליף', { kind: 'ok', urgent: true, ms: 6000 });
+    st.light = vid || null;
+    if (vid) E.notify('שבתאי השאיר לך מכונית קלה בנקודת התנופה. G — להחליף אליה', { kind: 'ok', urgent: true, ms: 6000 });
   },
   exit(M, s, st, E) {
     const J = st.J; gauge(null);

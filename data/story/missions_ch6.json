@@ -150,6 +150,7 @@
    "steps": [
     {
      "id": "m27.s1",
+     "cargoCar": true,
      "type": "scene",
      "stage": "m27_fuel",
      "hint": "הגע לדלק המירוצים לפני אנשי גדעון",
@@ -177,6 +178,7 @@
     },
     {
      "id": "m27.s2",
+     "cargoCar": true,
      "type": "scene",
      "stage": "m27_turbo",
      "hint": "קח את המגדש מבעל התחנה",
@@ -198,6 +200,7 @@
     },
     {
      "id": "m27.s3",
+     "cargoCar": true,
      "type": "scene",
      "stage": "m27_wheels",
      "hint": "תפוס את הגלגלים בסדנה ליד הטרמינל",
@@ -213,6 +216,7 @@
     },
     {
      "id": "m27.s4",
+     "cargoCar": true,
      "type": "scene",
      "stage": "m27_chassis",
      "hint": "העמס את השלדה מתחת למנוף בנמל",
@@ -228,6 +232,7 @@
     },
     {
      "id": "m27.s5",
+     "cargoCar": true,
      "type": "drive_to",
      "stage": "m27_home",
      "hint": "חזור למוסך עם כל החלקים",

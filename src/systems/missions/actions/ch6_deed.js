@@ -7,7 +7,7 @@ import { createCrowd, rel, dist, wrap, clamp, ease, groundY, headingOf, rand, LO
 import { addFx, removeFx, sceneGroup, mat, box, cyl } from '../jobs/fx.js';
 import { carSlotFor, trunkPointOf } from '../jobs/delivery.js';
 import { makeProp } from './props.js';
-import { logAction } from './real.js';
+import { logAction, noTrunk } from './real.js';
 import { createDriver } from '../driver.js';
 import { runLengths, progressOn, pointAlong } from '../roadnet.js';
 
@@ -846,8 +846,8 @@ function cargoSync(E, force) {
 function myCar(k) {
   const p = k.pos();
   if (p.vid) { k.st._mine = p.vid; return p.vid; }
-  if (k.st._mine && k.vehicle(k.st._mine)) return k.st._mine;
-  return (k.st._mine = k.V.nearest(p.x, p.z, 45, (o) => o.driver !== 'ai') || null);
+  if (k.st._mine && k.vehicle(k.st._mine) && !noTrunk(k.E, k.st._mine)) return k.st._mine;
+  return (k.st._mine = k.V.nearest(p.x, p.z, 45, (o) => o.driver !== 'ai' && !noTrunk(k.E, o.id)) || null);
 }
 // חפץ ביד → תא המטען (או פשוט נכנסים לרכב איתו)
 function toTrunk(k, group, name, pose, done) {
