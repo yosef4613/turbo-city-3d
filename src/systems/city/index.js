@@ -27,6 +27,8 @@ import { groundReady } from './street/ground_tex.js';
 import { buildProps } from './props.js';
 import { seeThrough } from '../../shared/see_through.js';
 import { takePrebuilt } from '../../core/prebuild.js';
+import { early, fillWhile, takeEarly } from '../../core/early.js';
+import { goodsTexSteps } from './street/goods_tex.js';
 import { RAW as CAR_RAW } from './street/parked_kinds.js';
 import { createLeft } from './street/left.js';
 import * as brands from './brands.js';
@@ -1395,16 +1397,20 @@ export default function create() {
       { const f = ctx.params && ctx.params.get ? ctx.params.get('citycheap') : null; if (f) { const l = f.split(','); api.setCheap({ noise: l.includes('noise'), env: l.includes('env'), interior: l.includes('interior'), lamps: l.includes('lamps') }); } }
       districts = districtBoxes(world.districts);
       hFn = (ctx.status('world') === 'ok' && ctx.api('world').heightFn && ctx.api('world').heightFn()) || null;
-      mats = makeMaterials();
-      for (const u of [U.uGoodsTex, U.uGndTex]) if (u.value && ctx.api('render').keepTexture) ctx.api('render').keepTexture(u.value); // 8 ו-10 מ"ב — אחרי ההעלאה לא נחוצים בזיכרון
+      mats = makeMaterials(true);
+      if (!U.uGoodsTex.value) early('city.goods', goodsTexSteps());
+      const keep = (t) => { if (t && ctx.api('render').keepTexture) ctx.api('render').keepTexture(t); };
+      keep(U.uGndTex.value); // 8 ו-10 מ"ב — אחרי ההעלאה לא נחוצים בזיכרון
       startPacker();
       const T = [performance.now()];
       const mark = () => T.push(performance.now());
       await breathe();
-      const ready = await takePrebuilt('city.roads'); // הכבישים נבנו ב-Worker (roads_job.js), או null — נבנים כאן, באותו קוד
+      const ready = await fillWhile(takePrebuilt('city.roads')); // הכבישים נבנו ב-Worker (roads_job.js), או null — נבנים כאן, באותו קוד
       net = ready ? relinkNet(ready.net, world) : await sliced(prepareRoadsSteps(world, { H, district: districtAt, deckY: makeDeckFn(world, H) }));
       mark();
       indexRoads();
+      if (!U.uGoodsTex.value) U.uGoodsTex.value = await takeEarly('city.goods');
+      keep(U.uGoodsTex.value);
       const roadDist = (x, z) => { const b = nearestSeg(x, z, 60); return b ? { dist: Math.max(0, b.d - b.seg.hw), x: b.x, z: b.z } : null; };
       const dealer = await import('./rooms/dealer_exterior.js').catch((e) => { ctx.warn('סוכנות הרכב לא נטענה: ' + (e && e.message)); return null; }); // קובץ משלו (הגודל של city)
       const shuls = await import('./rooms/shuls_exterior.js').catch((e) => { ctx.warn('בתי הכנסת בשכונות לא נטענו: ' + (e && e.message)); return null; }); // r8-shuls — קובץ משלו
