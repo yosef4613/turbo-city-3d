@@ -29,6 +29,8 @@ page.on('pageerror', (e) => errs.push(e.message));
 await page.addInitScript(({ DRAW, GLALL }) => {
   const P = WebGL2RenderingContext.prototype;
   window.__gl = { ms: 0, by: {} }; window.__slowAll = [];
+  // גם multiDraw (BatchedMesh): בלי זה SwiftShader הידר וצייר באמת, והעצירה שלו (170–200 מ"ש) נראתה כמו "קוד של הדפדפן"
+  if (!DRAW) { const ge = P.getExtension; P.getExtension = function (n) { const x = ge.call(this, n); if (x && n === 'WEBGL_multi_draw') { const X = Object.getPrototypeOf(x); for (const k of Object.getOwnPropertyNames(X)) if (/^multiDraw/.test(k)) X[k] = function () {}; } return x; }; }
   if (!DRAW) for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'blitFramebuffer', 'clear']) P[k] = function () {};
   // זמן בתוך קריאות GL וקנבס (העלאות, קומפילציה, קריאה חזרה). קריאה אחת מעל 15 מ"ש — נרשמת עם מי שקרא לה
   const wrap = (proto, k, tag) => {
@@ -63,7 +65,7 @@ if (THR > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: THR });
 if (PROF) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 }); }
 
 const marks = new Map();
-if (PROF) for (const f of fs.readdirSync(path.join(DIST, 'assets')).filter((x) => x.endsWith('.js'))) {
+if (PROF || argv.includes('--alloc')) for (const f of fs.readdirSync(path.join(DIST, 'assets')).filter((x) => x.endsWith('.js'))) {
   const m = []; fs.readFileSync(path.join(DIST, 'assets', f), 'utf8').split('\n').forEach((l, i) => { const r = /^\/\/#region (\S+)/.exec(l) || /^\/\/ (src\/\S+)/.exec(l); if (r) m.push([i + 1, r[1]]); }); marks.set(f, m);
 }
 const srcOf = (url, line) => { const f = (url || '').split('/').pop(); const m = marks.get(f); if (!m || !m.length) return (f || 'native') + ':' + line; let s = f; for (const [i, p] of m) { if (i <= line) s = p; else break; } return s.replace(/^src\/systems\//, '').replace(/^node_modules\//, ''); };
@@ -211,6 +213,8 @@ function printHeavy(h) {
 const memSnaps = [await page.evaluate(() => window.__SD.snapMem())];
 let nextMem = Math.min(120, Number(arg('--memevery', 240))), driveSec = 0, only = LEGS ? Number(LEGS) : Infinity, nLeg = 0;
 const segOut = [];
+// --alloc — מי מקצה בנסיעה (כולל מה שכבר נאסף), בתקציבים של המשחק: ק"ב לפריים, לפי פונקציה, לפי קובץ ולפי מערכת. לכל קטע בנפרד
+const ALLOC = argv.includes('--alloc');
 const HEAP = argv.includes('--heap'); // אחרי הקטע הראשון (חימום): דגימת הקצאות; בסוף — מה שנשאר חי, לפי מי שהקצה
 let heapOn = false;
 for (const leg of legs) {
@@ -218,6 +222,8 @@ for (const leg of legs) {
   if (leg[0] === 'drive' && (driveSec > MIN * 60 || nLeg++ >= only)) continue;
   let tp0 = 0;
   if (PROF) { await cdp.send('Profiler.start'); tp0 = await page.evaluate(() => { const f = function tcSyncMark() { const t = performance.now(); while (performance.now() - t < 12); return t; }; return f(); }); }
+  if (ALLOC) { await cdp.send('HeapProfiler.enable'); await cdp.send('HeapProfiler.startSampling', { samplingInterval: 8192, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true }); }
+  const n0 = await page.evaluate(() => window.__SD.n);
   const s0 = await page.evaluate(() => window.__SD.simSec), h0 = await page.evaluate(() => window.__SD.heavy.length);
   await page.evaluate(() => { window.__SD.fresh = true; });
   let r; try { r = await page.evaluate(`(${FN[leg[0]].toString()})(${JSON.stringify(leg)})`); } catch (e) { r = { err: e.message.split('\n')[0] }; }
@@ -241,6 +247,16 @@ for (const leg of legs) {
       res[h.i] = { inc: F(new Map([...inc].filter(([k]) => !skip.test(k))), 9), self: F(self, 4), gc: +gc.toFixed(0) };
     }
     await page.evaluate((res) => { for (const k in res) window.__SD.heavy[k].prof = res[k]; }, res);
+  }
+  if (ALLOC) {
+    const { profile } = await cdp.send('HeapProfiler.stopSampling'); const nf = await page.evaluate(() => window.__SD.n) - n0;
+    const self = new Map(), file = new Map(), inc = new Map(); let tot = 0; const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
+    const walk = (n, st) => { const f = n.callFrame, k = `${f.functionName || '(anon)'} @ ${srcOf(f.url, f.lineNumber + 1)}`, s2 = [...st, k];
+      if (n.selfSize) { tot += n.selfSize; add(self, s2.slice(-3).reverse().join(' ← '), n.selfSize); add(file, srcOf(f.url, f.lineNumber + 1), n.selfSize); for (const q of new Set(s2)) add(inc, q, n.selfSize); }
+      for (const c of n.children || []) walk(c, s2); };
+    walk(profile.head, []);
+    const show = (t, m, c) => { console.log('    ' + t); for (const [k, v] of [...m].sort((a, b) => b[1] - a[1]).slice(0, c)) console.log(`      ${(v / 1024 / nf).toFixed(1).padStart(6)} ${k}`); };
+    console.log(`    הקצאות: ${(tot / 1024 / nf).toFixed(0)} ק"ב לפריים (${nf} פריימים)`); show('לפי פונקציה', self, 45); show('לפי קובץ', file, 25); show('כולל מה שנקרא מתוכה', inc, 45);
   }
   segOut.push([leg.join(' '), +(s1 - s0).toFixed(0), r]);
   console.log(`  · ${leg.join(' ')} ${(s1 - s0).toFixed(0)} שנ' משחק ${JSON.stringify(r)}`);

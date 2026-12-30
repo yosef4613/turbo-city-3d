@@ -48,6 +48,8 @@ await page.addInitScript(({ DRAW }) => {
   wrap(['compileShader', 'linkProgram', 'getProgramParameter', 'getShaderParameter', 'getProgramInfoLog', 'getShaderInfoLog', 'getActiveUniform', 'getActiveAttrib', 'getUniformLocation', 'getAttribLocation'], 'comp');
   wrap(['bufferData', 'bufferSubData', 'texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D', 'texStorage2D', 'texStorage3D', 'generateMipmap', 'copyTexSubImage2D'], 'up');
   wrap(['readPixels', 'getBufferSubData', 'finish', 'clientWaitSync', 'getError', 'checkFramebufferStatus'], 'read');
+  // גם multiDraw (BatchedMesh): בלי זה SwiftShader הידר וצייר באמת, והעצירה שלו (170–200 מ"ש) נראתה כמו "קוד של הדפדפן"
+  if (!DRAW) { const ge = P.getExtension; P.getExtension = function (n) { const x = ge.call(this, n); if (x && n === 'WEBGL_multi_draw') { const X = Object.getPrototypeOf(x); for (const k of Object.getOwnPropertyNames(X)) if (/^multiDraw/.test(k)) X[k] = function () {}; } return x; }; }
   if (!DRAW) for (const n of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'clear', 'clearBufferfv', 'clearBufferiv', 'clearBufferuiv', 'clearBufferfi', 'blitFramebuffer']) P[n] = function () {};
 }, { DRAW });
 
@@ -159,11 +161,14 @@ async function visit(name, label) {
   row(`${name} ${label}`, t2 - t0, s, `${ok ? '' : 'לא נכנס! '}בפנים אחרי ${Math.round(t1 - t0)}`);
   if (argv.includes('--log')) { const I = await page.evaluate(() => (window.__TC3D.interiors ? window.__TC3D.interiors() : null)); if (I) { const q = I.places[name] || I.places[name + ':' + (GPLACE || 'old')] || {}; console.log(`    [טעינה] צעדים ${q.steps}, חוט ראשי ${Math.round(q.ms)}, הצעד הארוך ${q.worst} (${q.worstAt}), קדמת המסך ${q.fgMs}; Worker ${JSON.stringify(I.offload)}`); for (const l of q.log || []) console.log('      ' + l); } }
   showProf(p);
+  await profStart();
   const e0 = await page.evaluate(() => performance.now());
   await page.evaluate(D.exit);
   await page.waitForTimeout(2500);
   const e1 = await page.evaluate(() => performance.now());
+  const pe = await profStop();
   row(`${name} יציאה ${label}`, 0, await windowStats(e0 - 5, e1));
+  showProf(pe);
 }
 for (const name of SEGS) {
   if (!DOORS[name]) continue;
@@ -206,7 +211,7 @@ if (SEGS.includes('houseup')) {
 }
 // --trace קובץ — מה הדפדפן עצמו עשה (פריסה, ציור, פענוח) מכאן ועד הסוף: כל אירוע מעל 40 מ"ש בחוט הראשי
 const TRACE = arg('--trace', null);
-if (TRACE) await browser.startTracing(page, { path: TRACE, categories: ['devtools.timeline', 'blink', 'cc', 'v8', 'toplevel'] });
+if (TRACE) await browser.startTracing(page, { path: TRACE, categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-v8.gc', 'blink', 'blink_gc', 'cc', 'gpu', 'v8', 'toplevel', 'media', 'audio'] });
 // ================= קפיצות, משימות, עבודות, סרט (r4-stall-warp) =================
 // קפיצה דרך התפריט של F4 עצמו (כמו השחקן): פותחים, ולוחצים על השורה לפי תחילת השם
 const f4 = (name) => page.evaluate((name) => {
