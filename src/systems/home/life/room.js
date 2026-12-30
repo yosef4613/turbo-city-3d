@@ -23,9 +23,10 @@ function flames(s, t) {
   const top = (h) => h * 0.74 + h * 0.5; for (const q of [-1, 1]) out.push([tx + q * 0.075, y + 0.01 + top(t >= 6 ? 0.3 : 0.22), cz]); if (t >= 7) for (const q of [-1, 1]) out.push([tx + q * 0.21, y + top(0.24), cz]);
   return out;
 }
-function weekTable(B, s, t, seed) { // יום חול: מפית אורך, קערת פירות, מלחייה ומפיות מול הכיסאות
+function weekTable(B, s, t, seed, plain) { // יום חול: מפית אורך, קערת פירות, מלחייה ומפיות מול הכיסאות
   const y = 0.752, sm = s.w < 1, acc = [0x6f8fae, 0x6b8f5e, 0xc8653a, 0xd9a441][seed % 4];
   b0(B, sm ? 0.26 : s.w * 0.72, 0.003, sm ? 0.26 : 0.3, 0, y, sm ? -s.d * 0.18 : 0, mix(acc, 0xf8f4ea, 0.45), K.fabric);
+  if (plain) return; // באמצע משימה: השולחן פנוי לסצנה
   const fx = sm ? -0.1 : -s.w * 0.1; if (!s.keep.glasses || !sm) Pr.fruitBowl(B, fx, y + 0.003, sm ? -s.d * 0.2 : 0, sm ? 0.62 : 0.85, 0x9a6a3c);
   for (const [dx, c] of [[0, 0xf6f4ee], [0.05, 0x3a3f42]]) { const px = (sm ? 0.12 : s.w * 0.12) + dx, pz = sm ? -s.d * 0.2 : 0.04; B.lathe(px, y + 0.003, pz, [[0.017, 0], [0.019, 0.05], [0.012, 0.062]], 9, c, S.carpaint); B.lathe(px, y + 0.065, pz, [[0.013, 0], [0.011, 0.012], [0, 0.013]], 9, Pr.SILVER, K.metal); }
   if (!sm && !s.keep.plates) { const n = Math.max(1, Math.round(s.w / 0.75)); for (const q of [-1, 1]) for (let i = 0; i < n; i++) b0(B, 0.38, 0.003, 0.26, -s.w / 2 + (s.w * (i + 0.5)) / n, y, q * (s.d / 2 - 0.18), i % 2 ? mix(acc, 0xf8f4ea, 0.25) : mix(acc, 0xf8f4ea, 0.6), K.fabric); }
@@ -64,8 +65,8 @@ export function createRoom(I, group) {
     for (let f = 0; f < I.nf; f++) {
       const S0 = byF(f), T = S0.filter((q) => TABLE.test(q.k)), first = f === 0;
       if (T.length || first) sets.push(add(f, D.mesh((B) => {
-        T.forEach((q, i) => at(B, q, () => { if (s === 'week') weekTable(B, q, t, i + t); else Pr.shabbat(B, q.w, q.d, 0.752, t, { plates: !q.keep.plates }); }));
-        if (first) { if (s === 'week') mess(B, S0); else tidy(B, S0, t); }
+        T.forEach((q, i) => at(B, q, () => { if (s === 'week' || s === 'plain') weekTable(B, q, t, i + t, s === 'plain'); else Pr.shabbat(B, q.w, q.d, 0.752, t, { plates: !q.keep.plates }); }));
+        if (first) { if (s === 'week') mess(B, S0); else if (s !== 'plain') tidy(B, S0, t); }
       }, 'home-tables-f' + f, 12000)));
       if (s === 'lit') for (const q of T) for (const [x, y, z] of flames(q, t)) {
         const c = Math.cos(q.ry), n = Math.sin(q.ry), X = q.x + x * c + z * n, Z = q.z - x * n + z * c;

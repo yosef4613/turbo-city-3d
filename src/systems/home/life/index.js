@@ -38,6 +38,7 @@ export function createHomeLife({ ctx, call, api, say, hint }) {
   const tip = (o) => { const k = o ? o.text + (o.sub || '') : ''; if (k !== hintNow) { hintNow = k; hint(o); } };
   const world = (x, y, z) => { const w = env.toW(x, z); return [w.x, env.Y0 + y, w.z]; };
 
+  const stageNow = () => { const t = clock(); return call('missions', 'active') ? 'plain' : shabbatStage(t.day, t.tod); };
   // ---------- תפריט בצד המסך ----------
   // cards: [{ item, run }] — מה שנבחר רץ; בלי run — מידע בלבד. shut — כשסוגרים בלי לבחור
   function open(title, cards, shut = null, mode = 'side') {
@@ -251,7 +252,7 @@ export function createHomeLife({ ctx, call, api, say, hint }) {
 
   // ---------- האנרגיה (גם בחוץ) ----------
   let was = 0;
-  function fuel() { const f = pantry.fed(), k = f ? f.k : 0; if (k !== was) { if (!k && was) say('האנרגיה מהארוחה נגמרה. בבית אפשר לבשל שוב', 'home', 3000); was = k; call('player', 'setVigor', k); } }
+  function fuel() { const f = pantry.fed(), k = f ? f.k : 0; if (k !== was) { if (!k && was > 0) say('האנרגיה מהארוחה נגמרה. בבית אפשר לבשל שוב', 'home', 3000); was = k; call('player', 'setVigor', k); } }
 
   ctx.on('mall:bought', (e) => e && pantry.bought(e.item, e.shop)); ctx.on('inside:bought', (e) => e && pantry.bought(e.item, e.shop)); ctx.on('terminal:bought', (e) => e && pantry.bought(e.item, e.shop));
   ctx.on('mall:ate', (e) => e && pantry.ate(e.item, e.shop)); ctx.on('inside:ate', (e) => e && pantry.ate(e.item, e.shop));
@@ -298,7 +299,7 @@ export function createHomeLife({ ctx, call, api, say, hint }) {
   const life = {
     pantry, onChoice,
     /** e: { group, toW(x, z), Y0, passTime(minutes) } */
-    enter(i, w, v, e) { I = i; W = w; V = v; env = e; cam = createCam8(I); room = createRoom(I, e.group); const t = clock(); room.setStage(shabbatStage(t.day, t.tod)); stageT = 0; guests.enter(I, W, room); },
+    enter(i, w, v, e) { I = i; W = w; V = v; env = e; cam = createCam8(I); room = createRoom(I, e.group); room.setStage(stageNow()); stageT = 0; guests.enter(I, W, room); },
     deco: () => deco, decoKey: () => decoKeyOf(deco), setDeco,
     /** הפנים התחלף באמצע ביקור (סידור הבית) */
     redo(i, w) { const s = room.stage(); I = i; W = w; guests.leave(); clearHot(); clearPlate(); room.dispose(); cam = createCam8(I); room = createRoom(I, env.group); room.setStage(s); guests.enter(I, W, room); if (menu) sceneOf(); },
@@ -346,8 +347,10 @@ export function createHomeLife({ ctx, call, api, say, hint }) {
     /** בפנים, בכל צעד. true — יוסף עסוק, וההולך לא מקשיב למקשים */
     step(dt, input) {
       if (!room) return false;
-      if ((stageT -= dt) <= 0) { stageT = 1; const t = clock(), s = shabbatStage(t.day, t.tod); if (!busy && room.setStage(s) && s === 'lit') say('הנרות דולקים והשולחן ערוך', 'home', 3200); }
+      if ((stageT -= dt) <= 0) { stageT = 1; const s = stageNow(); if (!busy && room.setStage(s) && s === 'lit') say('הנרות דולקים והשולחן ערוך', 'home', 3200); }
       if (busy) { if (busy.step(dt, input)) { if (busy.end) busy.end(); busy = null; hintNow = ''; hint(null); } return true; }
+      // תפריט של מישהו אחר החליף את שלנו בלי להודיע — לא נשארים קפואים
+      if (menu) { menu.t = (menu.t || 0) + dt; if (menu.t > 1.2 && call('ui', 'choiceNow') !== menu.id) { const m = menu; menu = null; if (m.shut) m.shut(); } }
       return !!menu;
     },
     /** בכל מקום */
