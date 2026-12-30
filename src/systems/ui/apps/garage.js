@@ -16,7 +16,9 @@ const PART_ICON = { engine: 'gear', brakes: 'target', grip: 'wheel', nitro: 'bol
 const PART_PIC = { engine: 'engine', brakes: 'brakedisc', grip: 'tire', nitro: 'nitro' };
 const STATS = [['speed', 'מהירות'], ['accel', 'תאוצה'], ['brake', 'בלימה'], ['grip', 'אחיזה'], ['nitro', 'ניטרו']];
 // הציור לפי סוג הרכב (ui/shop/scenes.js); השאר — מכונית
-const CAR_PIC = { truck: 'truck', van: 'van2', bus: 'van2', ambulance: 'van2', tow: 'truck', sport: 'sportcar', super: 'sportcar', jeep: 'jeep', suv: 'jeep', pickup: 'jeep', offroad: 'jeep' };
+const CAR_PIC = [[/^bicycle/, 'bike'], [/scooter|motorbike/, 'moto'], [/pickup/, 'pickup'], [/truck|tow/, 'truck'], [/van|mpv|bus|ambulance/, 'van2'], [/limo|flagship/, 'limo'], [/suv|crossover|jeep|offroad|allroad|atv/, 'jeep']];
+const CAR_COLORS = ['#2f7fc4', '#d8402f', '#3f8f4a', '#e8a23a', '#7a5fb0', '#39424a', '#2ea6b8', '#b0422c'];
+export const carPic = (v, i = 0) => { const t = String(v.type || v.id || ''), m = CAR_PIC.find((q) => q[0].test(t)); return [m ? m[1] : /^(sport|super)$/.test(v.class) || /gt|cabrio|roadster/.test(t) ? 'sportcar' : 'ride', { c: /^#[0-9a-f]{6}$/i.test(v.color || '') ? v.color : t === 'oldpickup' ? '#2a5a8a' : CAR_COLORS[i % CAR_COLORS.length] }]; };
 const CLASS_NAME = { story: 'הסיפור', city: 'עירונית', work: 'עבודה', offroad: 'שטח', sport: 'ספורט', luxury: 'יוקרה', super: 'מכונית־על' };
 const CLASS_TONE = { story: 'ui-tone-teal', city: 'ui-tone-blue', work: 'ui-tone-sand', offroad: 'ui-tone-green', sport: 'ui-tone-red', luxury: 'ui-tone-gold', super: 'ui-tone-orange' };
 const KIND_NAME = { upgrade: 'שדרוג', paint: 'צבע', vehicle: 'רכב' };
@@ -210,10 +212,10 @@ export default function createGarage(K) {
     const list = gv.vehicles || [];
     const mine = list.filter((v) => v.owned).length;
     const out = [h('div', { class: 'gr-sec' }, h('span', { text: 'האולם של זאב' }), h('small', {}, num(mine + '/' + list.length), ' בבעלותך'))];
-    out.push(h('div', { class: 'gr-list' }, ...list.map((v) => {
+    out.push(h('div', { class: 'gr-list' }, ...list.map((v, i) => {
       const tone = col(CLASS_TONE[v.class] || 'ui-tone-steel');
       return h('button', { class: 'gr-row car tc-interactive' + (v.owned ? ' own' : '') + (!v.owned && !v.available ? ' locked' : ''), data: { nav: '1', id: 'v_' + v.id }, vars: { '--gr-tone': tone }, on: { click: () => startPreview('vehicle', v.id) } },
-        pic(CAR_PIC[v.type] || CAR_PIC[v.id] || 'ride', { c: /^#[0-9a-f]{6}$/i.test(v.color || '') ? v.color : tone }, 'gr-pic car'),
+        pic(...carPic(v, i), 'gr-pic car'),
         h('div', { class: 'tx' }, h('b', { text: v.name }), v.owned ? h('small', { text: v.desc || '' }) : v.reason ? h('small', { class: v.reason === 'אין מספיק כסף' ? 'red' : 'warn' }, iconEl(v.reason === 'אין מספיק כסף' ? 'coin' : 'lock', 11, v.reason === 'אין מספיק כסף' ? tok['tc-red'] : tok['tc-warn'], 'ico', 2.4), h('span', { text: v.reason })) : h('small', { text: v.desc || CLASS_NAME[v.class] || '' })),
         v.owned ? h('span', { class: 'pill ok', text: 'שלך' }) : money(v.price));
     })));

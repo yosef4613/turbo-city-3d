@@ -10,7 +10,7 @@ export default function create(K) {
   const onView = () => { const v = K.view(); return K.isOpen() && v && v.app === 'flights'; };
 
   function row(r, kind) {
-    return h('div', { class: 'fl-row', style: { display: 'grid', gridTemplateColumns: '3.1em 4.6em 1fr 2.4em 6.4em', gap: '6px', alignItems: 'center', padding: '7px 4px', borderBottom: '1px solid rgba(255,255,255,0.07)', fontSize: '13px' } },
+    return h('div', { class: 'fl-row', style: { display: 'grid', gridTemplateColumns: '3.1em 4.6em 1fr 2.4em 6.4em', gap: '6px', alignItems: 'center', padding: '7px 4px', borderBottom: '1px solid rgba(255,255,255,0.07)', fontSize: 'max(13px, var(--tc-min))' } },
       h('span', { dir: 'ltr', style: { fontVariantNumeric: 'tabular-nums', fontWeight: '700' }, text: r.time }),
       h('span', { dir: 'ltr', style: { fontWeight: '600', color: tok['tc-gold'] || '#f5b700' }, text: r.flight }),
       h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },

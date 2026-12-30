@@ -15,7 +15,7 @@ export default function create(K) {
   function bar(label, v, max, color) {
     const fill = css(h('i', {}), { display: 'block', height: '100%', width: Math.max(3, Math.min(100, (v / max) * 100)) + '%', background: color, borderRadius: '6px' });
     return h('div', { class: 'gr-bar' },
-      css(h('div', {}, h('span', { text: label }), h('b', { dir: 'ltr', text: String(v) })), { display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '3px' }),
+      css(h('div', {}, h('span', { text: label }), h('b', { dir: 'ltr', text: String(v) })), { display: 'flex', justifyContent: 'space-between', fontSize: 'max(13px, var(--tc-min))', marginBottom: '3px' }),
       css(h('div', {}, fill), { height: '12px', background: 'rgba(255,255,255,.08)', borderRadius: '6px', overflow: 'hidden' }));
   }
 
@@ -48,7 +48,7 @@ export default function create(K) {
       out.push(sec('השלב שלך'));
       out.push(h('div', { class: 'ph-card' },
         css(h('div', { text: `שלב ${cur.id} מתוך 5 · ${cur.name}` }), { fontWeight: '800', marginBottom: '4px' }),
-        css(h('div', { text: cur.desc }), { fontSize: '13px', opacity: '.85', marginBottom: '8px' }),
+        css(h('div', { text: cur.desc }), { fontSize: 'max(13px, var(--tc-min))', opacity: '.85', marginBottom: '8px' }),
         row('תאים פעילים', String(cur.totalBays || '')), row('הכנסה מהמוסך', cur.income ? fmtMoney(cur.income) + ' לשעה' : '—'),
         row('תוספת לשכר העבודות', cur.jobBonus ? Math.round(cur.jobBonus * 100) + '%' : '—'),
         h('div', { class: 'gr-acts' }, btn('נווט למוסך', () => nav('garage_turbo', 'המוסך של טורבו'), '', 'nav'), I.stage >= 3 ? btn('נווט לסניף', () => nav('turbo_branch', 'תחנת החילוץ'), '', 'nav') : null)));
@@ -56,7 +56,7 @@ export default function create(K) {
     if (I.build) {
       out.push(sec('בבנייה עכשיו'));
       out.push(h('div', { class: 'ph-card' }, css(h('div', { text: I.build.name }), { fontWeight: '800' }), row('נשארו', (I.build.hoursLeft != null ? I.build.hoursLeft : '?') + ' שעות משחק'),
-        css(h('div', { text: I.build.id === 4 ? 'המוסך יעבור למתחם כשהבנייה תיגמר (ואחרי שהמשימה הפעילה תסתיים).' : 'אפשר להמשיך לעבוד — הבנייה ממשיכה לבד.' }), { fontSize: '12px', opacity: '.8', marginTop: '6px' })));
+        css(h('div', { text: I.build.id === 4 ? 'המוסך יעבור למתחם כשהבנייה תיגמר (ואחרי שהמשימה הפעילה תסתיים).' : 'אפשר להמשיך לעבוד — הבנייה ממשיכה לבד.' }), { fontSize: 'max(12px, var(--tc-min))', opacity: '.8', marginTop: '6px' })));
     }
     const nx = I.next;
     if (nx && !I.build) {
@@ -64,7 +64,7 @@ export default function create(K) {
       const reasons = nx.reasons || [];
       out.push(h('div', { class: 'ph-card' },
         css(h('div', { text: `שלב ${nx.id} · ${nx.name}` }), { fontWeight: '800', marginBottom: '4px' }),
-        css(h('div', { text: nx.desc }), { fontSize: '13px', opacity: '.85', marginBottom: '8px' }),
+        css(h('div', { text: nx.desc }), { fontSize: 'max(13px, var(--tc-min))', opacity: '.85', marginBottom: '8px' }),
         row('מחיר', fmtMoney(nx.price), I.money >= nx.price),
         row('נפתח אחרי', nx.afterTitle || nx.after, !reasons.some((r) => r.startsWith('נפתח אחרי'))),
         row('דרגת הצוות', nx.rankName + ` (שלך: ${I.rankName})`, I.rank >= nx.rank),

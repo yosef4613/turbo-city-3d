@@ -17,8 +17,8 @@
 .tcui .fj-card small.mut, .tcui .fj-lic .mut, .tcui .fj-rec .mut { color: var(--tc-mut); }
 .tcui .fj-art { height: 58px; display: flex; align-items: center; }
 .tcui .fj-card:not(.got) .fj-art { opacity: .8; }
-.tcui .fj-badge { position: absolute; top: 5px; left: 7px; font: 700 11px var(--tc-font-num); color: var(--tc-gold); }
-.tcui .fj-release { position: absolute; top: 5px; right: 6px; font-size: 10px; color: #9fe6c0; background: rgba(99,217,154,.14); border-radius: 999px; padding: 0 6px; }
+.tcui .fj-badge { position: absolute; top: 5px; left: 7px; font: 700 max(11px, var(--tc-min, 12px)) var(--tc-font-num); color: var(--tc-gold); }
+.tcui .fj-release { position: absolute; top: 5px; right: 6px; font-size: max(10px, var(--tc-min, 12px)); color: #9fe6c0; background: rgba(99,217,154,.14); border-radius: 999px; padding: 0 6px; }
 .tcui .fj-big { display: flex; justify-content: center; padding: 10px 0 6px; margin-bottom: 8px; border-radius: 16px; background: radial-gradient(ellipse at 50% 30%, rgba(62,150,190,.55), rgba(8,30,48,.85)); border: 1px solid var(--ui-edge); }
 .tcui .fj-rec { display: flex; justify-content: space-around; text-align: center; }
 .tcui .fj-rec b { display: block; font: 800 24px var(--tc-font-num); color: var(--tc-gold); }
@@ -45,7 +45,7 @@
 .tcui .fj-page p { margin: 0; padding: 6px 0; border-bottom: 1px solid #9db7c6; font-size: var(--tc-fs-xs); line-height: 1.5; }
 .tcui .fj-title { display: block; font-size: var(--tc-fs-md); text-align: center; margin: 4px 0 6px; }
 .tcui .fj-page .fj-sign { font-style: italic; text-align: center; border: 0; }
-.tcui .fj-sticker { position: absolute; bottom: 4px; left: 5px; width: 17px; height: 17px; line-height: 17px; text-align: center; border-radius: 50%; background: #f2c14e; color: #5a3c08; font-size: 11px; transform: rotate(-12deg); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.tcui .fj-sticker { position: absolute; bottom: 4px; left: 5px; width: 17px; height: 17px; line-height: 17px; text-align: center; border-radius: 50%; background: #f2c14e; color: #5a3c08; font-size: max(11px, var(--tc-min, 12px)); transform: rotate(-12deg); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
 .tcui .fj-album.on { border-color: #e0b23c; }
 .tcui .fj-goal { border-color: rgba(98,200,244,.55); display: flex; flex-direction: column; gap: 6px; }
 .tcui .fj-goal p { margin: 0; font-size: var(--tc-fs-sm); }

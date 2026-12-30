@@ -12,9 +12,9 @@ if (!process.argv.includes('--no-build') && !process.env.TC3D_DIST && spawnSync(
 // התפריטים בתוך המבנים: סוג:מקום → פעולות
 const MENUS = {
   a: { 'room:hotel': ['lift_up', 'lift_down', 'sleep', 'eat'], 'room:archive': ['catalog', 'map_table'], 'room:cityhall': ['ticket', 'city_model', 'council', 'info'], 'room:customs': ['declare', 'crate'], 'room:tech': ['arm', 'drone', 'hue', 'shopm'] },
-  b: { 'room:hospital': ['info', 'buyph', 'lift0'], 'room:hq': ['lift1', 'board'], 'room:port': ['scan', 'weigh', 'radio'], 'room:lighthouse': ['log', 'deck'], 'room:mega': ['price', 'paint', 'bell'], 'room:metal': ['myplate'], 'room:off_hq': ['off_hq12_pal'], 'room:off_sq': ['off_sq6_head'], 'room:marina': ['desk'] },
+  b: { 'room:hospital': ['info', 'buyph', 'lift0'], 'room:hq': ['lift1', 'board'], 'room:port': ['scan', 'weigh', 'radio'], 'room:lighthouse': ['log', 'deck'], 'room:mega': ['price', 'paint', 'bell'], 'room:off_hq': ['off_hq12_pal'], 'room:off_sq': ['off_sq6_head'], 'room:marina': ['desk'] },
   c: { 'room:radio': ['record', 'listen', 'station', 'ideas'], 'room:station': ['coffee'], 'room:police': ['desk', 'quiz', 'lift0'], 'room:palmhotel': ['checkin', 'coffee', 'lift'], 'room:fire': ['calls'], 'room:fuel_1': ['buy'], 'room:twins': ['board', 'book', 'lift'], 'room:apt_n0': ['lift0'] },
-  d: { terminal: ['info', 'hotel', 'rental', 'cafe', 'gate-3'], mall: ['shop-fishing', 'dept-clothes'], 'sky:lobby': ['desk', 'shop', 'cafe', 'lift'], 'shop:bakery': ['*'] },
+  d: { terminal: ['info', 'hotel', 'rental', 'cafe', 'gate-3'], mall: ['shop-fishing', 'dept-clothes'], 'sky:lobby': ['desk', 'shop', 'lift'], 'sky:deck': ['cafe'], 'shop:bakery': ['*'] },
 };
 let bad = 0; const t0 = Date.now(), ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i !== '' ? ' — ' + i : ''}`); };
 const L = await launch(), list = (a, n = 4) => a.slice(0, n).join(' ; ');

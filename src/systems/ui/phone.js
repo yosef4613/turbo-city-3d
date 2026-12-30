@@ -307,7 +307,7 @@ export function createPhone(U) {
         const dmg = clamp((v.damage || 0) > 1 ? v.damage / 100 : v.damage || 0, 0, 1);
         const cost = U.api('economy', 'repairCost', vid) || 0;
         out.push(h('div', { class: 'ph-card' },
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px' } }, iconEl('car', 34, tok['tc-gold']), h('div', { style: { flex: 1 } }, h('b', { style: { fontSize: '16px' }, text: (spec.name && /[\u0590-\u05ff]/.test(spec.name) ? spec.name : TYPE_NAME[v.type]) || 'הרכב שלך' }), h('div', { style: { fontSize: '12px', color: 'var(--tc-mut)' } }, 'מצב: ', num(Math.round((1 - dmg) * 100) + '%')))),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px' } }, iconEl('car', 34, tok['tc-gold']), h('div', { style: { flex: 1 } }, h('b', { style: { fontSize: '16px' }, text: (spec.name && /[\u0590-\u05ff]/.test(spec.name) ? spec.name : TYPE_NAME[v.type]) || 'הרכב שלך' }), h('div', { style: { fontSize: 'max(12px, var(--tc-min))', color: 'var(--tc-mut)' } }, 'מצב: ', num(Math.round((1 - dmg) * 100) + '%')))),
           h('div', { class: 'meter ' + (dmg > 0.6 ? 'red' : dmg > 0.3 ? 'warn' : 'ok'), style: { margin: '10px 0' } }, h('i', { style: { width: Math.round((1 - dmg) * 100) + '%' } })),
           h('div', { style: { display: 'flex', gap: '8px' } }, btn(cost > 0 ? 'תיקון · ' + fmtMoney(cost) : 'הרכב תקין', () => {
             if (cost > 0 && U.api('economy', 'repair', vid)) { U.toast('הרכב תוקן', { kind: 'ok', icon: 'wrench' }); refresh(); }
@@ -389,7 +389,7 @@ export function createPhone(U) {
       const meta = U.saveMeta();
       const O = U.opening && U.opening.slots ? U.opening.slots : null; // המשבצות של מסך הפתיחה: תיאור, המשבצת של המשחק הזה
       const mine = O ? O.active() : null;
-      const out = [h('div', { class: 'ph-card', style: { fontSize: '13px', color: 'var(--tc-mut)', lineHeight: 1.5 } }, 'המשחק נשמר לבד כל שתי דקות וגם כשסוגרים את הדף, למשבצת של המשחק הזה. אפשר גם לשמור ביד לכל משבצת — ולטעון אותה כאן או ממסך הפתיחה.')];
+      const out = [h('div', { class: 'ph-card', style: { fontSize: 'max(13px, var(--tc-min))', color: 'var(--tc-mut)', lineHeight: 1.5 } }, 'המשחק נשמר לבד כל שתי דקות וגם כשסוגרים את הדף, למשבצת של המשחק הזה. אפשר גם לשמור ביד לכל משבצת — ולטעון אותה כאן או ממסך הפתיחה.')];
       for (const [sv, label, old] of KEEPS) {
         const has = U.api('core', 'hasSave', sv);
         if (old && !has) continue;
@@ -397,7 +397,7 @@ export function createPhone(U) {
         const isMine = sv === mine;
         const sub = has ? (O && /^slot/.test(sv) ? O.label(sv) : m ? m.label : 'נשמר') : 'ריק';
         const row = h('div', { class: 'ph-card', data: { id: 'sv_' + sv } },
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' } }, iconEl('save', 24, has ? tok['tc-ok'] : tok['tc-mut']), h('div', { style: { flex: 1 } }, h('b', { text: label }), h('div', { style: { fontSize: '12px', color: 'var(--tc-mut)' }, text: sub })), isMine ? h('span', { class: 'pill gold', text: 'המשחק הזה' }) : null));
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' } }, iconEl('save', 24, has ? tok['tc-ok'] : tok['tc-mut']), h('div', { style: { flex: 1 } }, h('b', { text: label }), h('div', { style: { fontSize: 'max(12px, var(--tc-min))', color: 'var(--tc-mut)' }, text: sub })), isMine ? h('span', { class: 'pill gold', text: 'המשחק הזה' }) : null));
         const acts = h('div', { style: { display: 'flex', gap: '8px' } });
         if (sv !== 'auto' && !old) {
           const b = btn('שמור כאן', () => {
