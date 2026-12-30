@@ -289,7 +289,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
     let v = turn > 0.35 ? tv : turn > 0.12 ? (tv + vmax) / 2 : vmax;
     if (stopAtEnd) v = Math.min(v, Math.sqrt(Math.max(0, 2 * TAXI_DEC * 0.8 * (end - s - 0.3))));
     // השחקן (ברגל או ברכב) על הציר לפני האף — עוצרים 14 מ' לפניו
-    v = Math.min(v, Math.max(0, (playerAhead(p, 90, p.info.span * 0.5) - 14) * 0.3));
+    if (!(me.ok && ground && ground.job && ground.job.expects(p, me))) v = Math.min(v, Math.max(0, (playerAhead(p, 90, p.info.span * 0.5) - 14) * 0.3));
     // מטוס מלפנים
     const fx = Math.sin(p.heading), fz = -Math.cos(p.heading);
     for (const q of planes) {

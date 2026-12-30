@@ -195,7 +195,7 @@ export function createGroundSim({ layout, rng, emit }) {
     tas.set(p.id, ta);
     stats.turnarounds++;
     const pc = pending.get(p.id);
-    if (pc) { pending.delete(p.id); ta.player = { name: pc.name, kind: pc.kind }; if (PJ && PJ.plane === p) { PJ.ta = ta; PJ.wait = false; PJ.veh.ta = ta; PJ.veh.sv = P.svc[pc.name]; } }
+    if (pc) { pending.delete(p.id); ta.player = { name: pc.name, kind: pc.kind }; if (PJ && PJ.plane === p) { PJ.ta = ta; PJ.wait = false; { const q = P.svc[pc.name].pos; PJ.target = { x: q.x, z: q.z, h: q.h }; } PJ.veh.ta = ta; PJ.veh.sv = P.svc[pc.name]; } }
     const nB = 14 + Math.floor(rand() * 10);   // מזוודות (n+n: אותה כמות יורדת ועולה)
     ta.bags.nDown = nB; ta.bags.nUp = nB;
     // לוח הזמנים
@@ -619,7 +619,7 @@ export function createGroundSim({ layout, rng, emit }) {
       if (!arr) return null;
       const sv0 = arr.P0.svc[name], pos0 = sv0.pos;
       pending.set(arr.p.id, { name, kind });
-      PJ = { kind, name, ta: null, plane: arr.p, phase: 'drive', t: 0, target: { x: pos0.x, z: pos0.z, h: pos0.h }, veh: null, trail: [], pct: 0, wait: true };
+      PJ = { kind, name, ta: null, plane: arr.p, phase: 'drive', t: 0, target: { ...(sv0.wait || { x: pos0.x, z: pos0.z, h: pos0.h }) }, veh: null, trail: [], pct: 0, wait: true };
       PJ.veh = { id: 'GP' + (++serial), kind: KIND_OF[kind], player: true, ta: null, sv: sv0, name, legs: [], x: pos0.x, z: pos0.z, h: pos0.h, v: 0, state: 'player', anim: { lift: 0, ramp: 0, hose: 0, pivot: 0, doors: 0 }, carts: kind === 'bags' ? [0, 0] : [], scale: sv0.scale || 1, crew: [], t: 0 };
       const s0 = arr.p.stand;
       return { kind, plane: arr.p.id, type: arr.p.type, stand: s0.id, standName: s0.name, gate: s0.gate || null, target: { ...PJ.target }, arriving: true,
@@ -700,7 +700,7 @@ export function createGroundSim({ layout, rng, emit }) {
       }
       P.pct = p.phase === 'pushback' ? 0.5 : p.phase === 'start' ? 1 : P.phase === 'hooked' ? 0.1 : 0;
     }
-    return { phase: P.phase, pct: P.pct, target: P.target, pose: P.pose || null, plane: ta.id, planePhase: ta.plane.phase, wait: P.phase === 'drive' && ta.t < (ta.P.svc[P.name] ? ta.P.svc[P.name].at - 30 : 0) };
+    return { phase: P.phase, pct: P.pct, target: P.target, pose: P.pose || null, plane: ta.id, planePhase: ta.plane.phase, wait: false };   // המטוס בעמדה — אפשר להתחיל
   }
 
   // ---------- ציור: מה יש בעולם עכשיו ----------
@@ -780,6 +780,8 @@ export function createGroundSim({ layout, rng, emit }) {
     ready, readyIn, requestPush, pushReady, clearFor, visit, C, depot: DEPOT,
     job: { claim, release, step: stepPlayer, active: () => (PJ ? { kind: PJ.kind, phase: PJ.phase, plane: PJ.ta ? PJ.ta.id : PJ.plane.id, pct: PJ.pct, target: { ...PJ.target }, planePhase: (PJ.ta ? PJ.ta.plane : PJ.plane).phase } : null),
       hooked: () => (PJ && PJ.kind === 'push' && PJ.phase === 'hooked' && PJ.ta.cleared && PJ.ta.plane.phase === 'parked' ? PJ.ta.plane : null),
+      /** המטוס p בדרך, והשחקן (me) מחכה לו במקום המסומן מחוץ לכנף — לא עוצרים בגללו */
+      expects: (p, me) => !!(PJ && !PJ.ta && PJ.plane === p && Math.hypot(me.x - PJ.target.x, me.z - PJ.target.z) < 7),
       prefer: (p) => !!(PJ && PJ.kind === 'push' && PJ.ta.plane === p) },
     rampAngle, liftY, boxZ,
     counts() {

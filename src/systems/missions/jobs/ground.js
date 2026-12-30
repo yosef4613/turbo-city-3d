@@ -139,7 +139,8 @@ export const ground = {
       return null;
     }
     if (r.phase === 'lost') { E.notify('המטוס הועבר לעמדה אחרת — העבודה בוטלה', { kind: 'warn' }); return { fail: 'none' }; }
-    if (r.wait) { st.t0 += dt; if (!st.waitSaid) { st.waitSaid = true; E.notify('המטוס עוד בדרך לעמדה — חכה לו ליד המקום המסומן', { kind: 'info' }); } }
+    if (r.wait) { st.t0 += dt; if (!st.waitSaid) { st.waitSaid = true; E.notify('המטוס עוד בדרך לעמדה — חכה לו על הסימון הצהוב, מחוץ לכנף', { kind: 'info' }); } }
+    else if (st.waitSaid && !st.came) { st.came = true; E.notify('המטוס בעמדה — עבור לסימון הצהוב שליד המטוס', { kind: 'ok' }); E.stepChanged(M); }
     if (r.phase === 'done') return 'done';
     // זמן: נגמר רק לפני שהעבודה התחילה (בזמן תדלוק / דחיפה לא מכשילים)
     if (left <= 0 && r.phase === 'drive') { E.notify('צוות אחר לקח את המטוס — העבודה הלכה', { kind: 'warn' }); return { fail: 'time' }; }
