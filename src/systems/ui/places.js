@@ -138,8 +138,8 @@ export function createPlaces(U, env) {
   }
 
   function setHint(pl) {
-    const key = pl ? pl.id + '|' + pl.name : '';
-    const old = S.cur ? S.cur.id + '|' + S.cur.name : '', hush = !!pl && missionHere();
+    const key = pl ? pl.id + '|' + pl.name + '|' + (pl.sub || '') : '';
+    const old = S.cur ? S.cur.id + '|' + S.cur.name + '|' + (S.cur.sub || '') : '', hush = !!pl && missionHere();
     S.cur = pl;
     if (key === old && hush === S.hush) return;
     S.hush = hush;
