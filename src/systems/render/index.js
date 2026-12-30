@@ -341,7 +341,7 @@ export default function createRender() {
     ATMO.sunColor.value.r = tmpC2.r; ATMO.sunColor.value.g = tmpC2.g; ATMO.sunColor.value.b = tmpC2.b;
     ATMO.params.value.w = 0.7 * (1 - oc) * (L.sunInt > 0.001 || L.sun.y > -0.2 ? 1 : 0.2);
     ATMO.params.value.z = lerp(9, 4, L.warm);
-    ATMO.night.value = L.night;
+    ATMO.night.value = L.night; SEASON_U.tcNight.value = L.night;
 
     // השמיים (sky.js — אותן עקומות)
     const U = sky.uniforms;
