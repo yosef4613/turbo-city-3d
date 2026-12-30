@@ -46,6 +46,9 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
 const consoleErrors = [];
+// מדידת הזיכרון אחרי איסוף זבל: בלי זה נמדד גם מה שעוד לא פונה, ואותה בנייה נתנה פעם 682 ופעם 814 מ"ב
+const cdp = await page.context().newCDPSession(page);
+const mem = async () => { for (let i = 0; i < 2; i++) await cdp.send('HeapProfiler.collectGarbage'); return page.evaluate(() => window.__QA.mem()); };
 page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 300)); });
 page.on('pageerror', (e) => consoleErrors.push('pageerror: ' + e.message.slice(0, 300)));
 page.on('requestfailed', (r) => consoleErrors.push('requestfailed: ' + r.url()));
@@ -212,7 +215,7 @@ try {
       }
     });
     await run(30, 'settle');
-    if (i === 0 || leg.memCheck) memSamples.push({ leg: leg.name, ...(await page.evaluate(() => window.__QA.mem())) });
+    if (i === 0 || leg.memCheck) memSamples.push({ leg: leg.name, ...(await mem()) });
     const n = await page.evaluate((to) => window.__QA.setRoute(to), leg.to);
     const r = await run(perLeg, 'drive', 'return Q.drive();');
     const st = await page.evaluate(() => ({ p: window.__QA.pos(), wp: window.__QA.wp, n: window.__QA.route ? window.__QA.route.length : 0 }));
@@ -294,7 +297,7 @@ try {
   // דגימה שלישית באותה נקודה: גידול נוסף מ"חזרה למרכז" עד כאן = דליפה (ולא רק מטמון של אזורים שנטענו)
   await page.evaluate(() => { window.__TC3D.api('player').exit(); window.__QA.goto('city_square'); });
   await run(60, 'idle');
-  memSamples.push({ leg: 'סוף', ...(await page.evaluate(() => window.__QA.mem())) });
+  memSamples.push({ leg: 'סוף', ...(await mem()) });
   await page.screenshot({ path: path.join(SHOTS, 'qa_end.png') });
 } catch (e) {
   consoleErrors.push('runner: ' + e.message.split('\n')[0].slice(0, 300));
