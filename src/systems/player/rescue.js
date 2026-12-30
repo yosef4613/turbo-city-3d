@@ -317,7 +317,7 @@ export function createRescue({ exitNow }) {
     cool = COOLDOWN;
     underT = 0; buildT = 0; stuckT = 0; wetT = 0;
     lastUnstuck = { reason, x: Math.round(x), z: Math.round(z), vid: vid || null };
-    const msg = vid && isBoat(vid) ? MSG_BOAT : MSG[reason];
+    const V = A('vehicles'), msg = vid && isBoat(vid) ? MSG_BOAT : vid && V.isTool && V.isTool(vid) ? 'המלגזה הייתה תקועה — הוזזה למקום פנוי' : MSG[reason];
     if (msg) A('ui').toast(msg, { kind: 'info', ms: 3000 });
     ctx.emit('player:unstuck', lastUnstuck);
   }
@@ -464,7 +464,6 @@ export function createRescue({ exitNow }) {
       const v = V.getInto ? V.getInto(vid, _v) : V.get(vid);
       const tm = V.telemetryInto ? V.telemetryInto(vid, _t) : V.telemetry(vid);
       if (!v || !tm) return;
-      if (V.isShiftTool && V.isShiftTool(vid)) { setHint(null); stuckT = 0; buildT = 0; wetT = 0; return; } // מלגזה של משמרת: זזה לבד על הרכב המוסתר, והמהירות שלו 0 — לא תקוע
       if (tm.kind === 'air') { setHint(null); stuckT = 0; buildT = 0; wetT = 0; return; } // כלי טיס: vehicles/air דואג לעצמו (התרסקות, מים, בניין)
       boat = tm.kind === 'boat';
       // r2-unstuck (דיווח הבעלים "נכנסתי עם הרכב למים — המשחק נתקע"): בלי תנאי מהירות (רכב שצף עם גז זז מעל 5 קמ"ש),

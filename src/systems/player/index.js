@@ -379,7 +379,9 @@ export default function createPlayer() {
   function canGetIn() {
     if (state === 'exit') return true; // יורד עכשיו: הרכב לידו
     if (state !== 'foot' || !controlEnabled || guided || pup || cut || fly) return false;
-    if (V().nearest(foot.x, foot.z, ENTER_RADIUS, enterable) || boatBeside()) return true;
+    const id = V().nearest(foot.x, foot.z, ENTER_RADIUS, enterable), v = id && V().get(id);
+    if (v && isAir(v)) return V().air.canEnter(id, true).ok ? 'לעלות ולטוס' : false;
+    if (id || boatBeside()) return true;
     const C = ctx.api('city'); return !!(!missionHere() && C.parkedLook && C.parkedLook(foot.x, foot.z));
   }
   function missionHere() {
@@ -1351,6 +1353,7 @@ export default function createPlayer() {
     save() {
       const p = position();
       { const q = state === 'foot' && volumeAt(p.x, p.z), o = q && q.field && q.field.safe ? q.field.safe() : null; if (o) { p.x = o.x; p.z = o.z; p.heading = o.heading; p.y = ground(o.x, o.z); } } // r7-trains: שמירה בתוך רכבת
+      { const C = ctx.api('city').cablecar, c = C && C(), o = c && c.saveSpot && c.saveSpot(); if (o) { p.x = o.x; p.z = o.z; p.heading = o.heading; p.y = ground(o.x, o.z); } } // שמירה בקרון: התחנה שממנה יצאו, והכרטיס נשמר (cableTicket)
       const tool = (id) => !!(id && V().isTool && V().isTool(id)); // המלגזה של משמרת בנמל לא נשמרת
       // רכב שלא שלנו (נסיעת מבחן, האירוע player:loan): אחרי טעינה הנסיעה נגמרה — יוסף ברגל במקום ההחזרה, ולא נשאר עם הרכב
       if (loan && loan.vid === vid) return { mode: 'foot', x: loan.x, z: loan.z, heading: loan.heading, vtype: null, cam: camIdx, car: null, wear: wardrobe.save(), own: bag ? bag.save(null) : null };

@@ -260,6 +260,7 @@ export function createFerry(E) {
     if (aboard) { ctx.emit('ferry:arrived', { at: dock.id, car: !!pl.vid }); toast(dock.id === 'A' ? 'הגעתם למרינה — אפשר לרדת' : 'הגעתם לאי — אפשר לרדת'); }
     aboard = false; PORT.onFerry = false;
   }
+  try { ctx.on('core:loaded', () => { ptxt = ''; }); } catch { /* */ } // הטעינה מנקה את ההנחיות: שולחים שוב
   let onT = 0; // כמה זמן בעל הכרטיס כבר על הסיפון
   const hasTicket = (id) => { try { const t = ctx.api('city').rooms().mem('ferry').ticket; return !!t && (!id || t.from === SIDE[id]); } catch { return false; } }; // נקנה בקופה (city/rooms/ferry_link.js)
   const toast = (t) => { try { const u = api('ui'); if (u) u.toast(t, { kind: 'info', icon: 'anchor', ms: 3200 }); } catch { /* */ } };

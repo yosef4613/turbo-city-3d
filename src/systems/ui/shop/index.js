@@ -48,7 +48,7 @@ export function createShopScreen(el, U) {
       if (!box || (q.group || '') !== name) { name = q.group || ''; if (name) E.list.append(h('h4', { text: name })); box = h('div', { class: 'sh-grid' }); E.list.append(box); }
       const own = q.state != null, tag = own ? h('span', { class: 'st', text: q.state }) : q.price != null ? h('span', { class: 'pr' + (q.gain ? ' gain' : '') }, num(fmtMoney(q.price))) : h('span', { class: 'go', text: q.tag || (side ? q.verb || 'לבחור' : isAct(q) ? 'לפתוח' : 'לבחור') });
       q.pic = h('span', { class: 'pic' });
-      q.el = h('button', { class: 'sh-card tc-interactive' + (own ? ' own' : '') + (q.gain ? ' gain' : '') + (!few && !side && q.group && isAct(q) && L.filter((x) => x.group === q.group).length === 1 ? ' wide' : ''), type: 'button', data: { nav: '1', opt: String(q.i) }, on: { click: () => { if (cur === q || (side && q.price == null)) U.answer(q.i); else { U.nav.focus(q.el); pick(q); } } } },
+      q.el = h('button', { class: 'sh-card tc-interactive' + (q.no ? ' no' : own ? ' own' : '') + (q.gain ? ' gain' : '') + (!few && !side && q.group && isAct(q) && L.filter((x) => x.group === q.group).length === 1 ? ' wide' : ''), type: 'button', data: { nav: '1', opt: String(q.i) }, on: { click: () => { if (cur === q || (side && q.price == null)) U.answer(q.i); else { U.nav.focus(q.el); pick(q); } } } },
         q.art && q.art.none ? null : q.pic, q.i < 9 ? h('span', { class: 'n', text: String(q.i + 1) }) : null, q.count ? h('span', { class: 'cnt', text: `יש לך ${q.count}` }) : null, h('span', { class: 'nm' }, h('span', { text: q.name }), side && q.note && (rows || q.note.length < 34) ? h('small', { text: q.note }) : null), rows && !own && q.price == null ? null : tag);
       box.append(q.el);
     }
@@ -65,7 +65,7 @@ export function createShopScreen(el, U) {
       h('div', { class: 'sh-in' }, E.list, h('aside', null, E.big, E.nm, E.say, E.note, h('div', { class: 'grow' }), E.have, E.price, E.buy)),
       h('footer', null, h('span', null, h('span', { class: 'keycap', text: '▲▼◀▶' }), ' לבחור'), h('span', null, h('span', { class: 'keycap', text: 'F' }), L.every((q) => q.price != null) ? ' לקנות' : ' לבחור'), h('span', null, h('span', { class: 'keycap', text: 'E' }), ' לצאת'), h('span', { class: 'dim', text: 'אפשר גם בעכבר, או ללחוץ על המספר' }), E.msg)));
     money(); if (same) told();
-    const at = (same && (L.find((q) => q.key === same.key) || L[Math.min(same.at, L.length - 1)])) || L.find((q) => q.gain) || (side && L.find((q) => q.state != null)) || L[0] || null;
+    const at = (same && (L.find((q) => q.key === same.key) || L[Math.min(same.at, L.length - 1)])) || L.find((q) => q.gain) || (side && L.find((q) => q.state != null && !q.no)) || L.find((q) => !q.no) || L[0] || null;
     U.nav.setScope(E.list, at ? at.el : false); if (same) E.list.scrollTop = same.top; pick(at);
     cancelAnimationFrame(raf); if (lib) paint(); else { const T0 = title, O = options; load().then(() => { if (!lib || !E.list || !E.list.isConnected || title !== T0) return; if (side) show(T0, O, mode); else { paint(); pick(cur); } }); }
   }
@@ -85,8 +85,8 @@ export function createShopScreen(el, U) {
   function cost() {
     const q = cur; if (!q || !E.buy) return; const m = U.money(), short = q.price != null && !q.gain && q.state == null && m < q.price;
     E.price.replaceChildren(...(q.price != null && q.state == null ? [num(fmtMoney(q.price))] : [])); E.price.className = 'cost' + (q.gain ? ' gain' : short ? ' short' : '');
-    const text = q.verb || (side && q.price == null ? q.state || 'לבחור' : q.state != null ? 'כבר יש לך' : short ? `חסרים לך ${fmtMoney(q.price - m)}` : isAct(q) ? q.name.replace(/\s*\(\d+\)$/, '') : q.price != null ? 'לקנות' : 'לבחור');
-    E.buy.className = 'sh-buy tc-interactive' + (short || (q.state != null && !q.verb) ? ' off' : ''); E.buy.replaceChildren(h('span', { class: 'keycap', text: 'F' }), text);
+    const text = q.no ? 'עוד אי אפשר' : q.verb || (side && q.price == null ? q.state || 'לבחור' : q.state != null ? 'כבר יש לך' : short ? `חסרים לך ${fmtMoney(q.price - m)}` : isAct(q) ? q.name.replace(/\s*\(\d+\)$/, '') : q.price != null ? 'לקנות' : 'לבחור');
+    E.buy.className = 'sh-buy tc-interactive' + (short || q.no || (q.state != null && !q.verb) ? ' off' : ''); E.buy.replaceChildren(h('span', { class: 'keycap', text: 'F' }), text);
   }
   function money() { const m = U.money(); if (m === cash || !E.cash) return; cash = m; E.cash.replaceChildren('יש לך ', num(fmtMoney(m))); for (const q of L) q.el.classList.toggle('dear', q.price != null && !q.gain && q.state == null && q.price > m); cost(); }
   function told() { if (!E.msg || !last || performance.now() - last.t > 1200) return; E.msg.textContent = last.text; E.msg.classList.remove('on'); void E.msg.offsetWidth; E.msg.classList.add('on'); }
