@@ -5,8 +5,11 @@ import { BOUNDS, CLINIC, GATE, LION_GATES, NAMES, SAFARI, inLions, inSafari, loo
 import { createSite } from './site.js';
 import { createHerds, KINDS } from './herds.js';
 import { createPlay } from './play.js';
+import { farShape } from '../animals/kit.js';
+import { WILD } from '../animals/wild_table.js';
 
 const VOICE = { elephant: 'elephant', lion: 'roar', rhino: 'grunt', hippo: 'grunt', camel: 'grunt', monkey: 'chatter', zebra: 'bray', pavo: 'pavo' }; let voiceAt = 0;
+const PHOTO = {lion: [1.5, 2.5], elephant: [3.1, 4.8], giraffe: [5.1, 3.1], zebra: [1.9, 2.2], rhino: [1.8, 3.9], hippo: [1.6, 3.8], monkey: [0.7, 0.8], camel: [2.4, 3.3], ostrich: [2.4, 1.7], pavo: [1, 1.6], gazelle: [1.3, 1.1], ibex: [1.3, 1.1]}; // גובה ואורך של כל מין (מ')
 const LIVE_R = 330; // כולל דרך הכרמים, עד המקום של הזברה שברחה
 
 export default function create() {
@@ -43,6 +46,9 @@ export default function create() {
     loop: () => loopAt(P.u, P.v), ready: () => on,
     status: () => (play ? { ...play.save(), n: play.count(), total: KINDS.length, owned: play.owned(), feeding: play.feeding() ? play.feeding().st : null, tour: play.tour() ? [...play.tour().seen] : null, jeep: play.jeep(), ticket: play.ticket(), vet: play.vet.state() } : null),
     list: () => (play ? play.list() : []), play: () => play,
+    // לאלבום של מצלמת הטלפון (r8-goals): מי שמצויר עכשיו, ועותק של הדגם לצללית
+    photoList: (x, z, r = 200) => (herds && herds.group.visible ? herds.list.filter((a) => !a.off && !a.patient && Math.hypot(a.x - x, a.z - z) < r).map((a) => ({ kind: a.kind, x: a.x, y: a.y, z: a.z, h: PHOTO[a.kind][0] * a.k * (a.B > 0.5 && a.T.B === 'rest' ? 0.62 : 1), w: PHOTO[a.kind][1] * a.k })) : []),
+    photoShape: (kind) => (WILD[kind] ? farShape(WILD[kind].make) : null),
   };
   return {
     id: 'safari', needs: ['world', 'economy'],

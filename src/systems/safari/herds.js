@@ -2,7 +2,7 @@
 // הולכות, אוכלות, נחות, מסתכלות, ומגיבות לרכב ולאדם: הפיל מרים חדק, ההיפופוטם פותח פה, הטווס פורש זנב, הזברות מתרחקות בריצה קלה.
 // אף חיה לא נפגעת: אין אירוע כזה, הן לא נכנסות למסלול (קורות משני צדיו), ומתרחקות ממי שמתקרב.
 import * as THREE from 'three';
-import { ACACIA, APES, BOUNDS, CLINIC, HERDS, HOLE, POOL, ROCKS, SAFARI, hillH, safL, safW } from '../../shared/safari.js';
+import { ACACIA, APES, BOUNDS, CLINIC, HERDS, HOLE, PONDS, POOL, ROCKS, SAFARI, SCATTER, hillH, moundH, safL, safW } from '../../shared/safari.js';
 import { farShape, hash, RIG } from '../animals/kit.js';
 import { animalMesh, pack, put4 } from '../animals/material.js';
 import { sharedMaterial, setLook } from '../animals/farm.js';
@@ -10,6 +10,7 @@ import { WILD } from '../animals/wild_table.js';
 import { PED_CROWDS } from '../../shared/ped_crowds.js';
 
 export const KINDS = Object.keys(HERDS), NEAR_R = 78;
+const NEAR_LOW = 56, SPOTS = 44, SPOT_R = 71; // ב-low המעבר לדגם המלא קרוב יותר: יש הרבה חיות. כתם צל רך מתחת לכל חיה, קרובה או רחוקה, עד 71 מ' (הטווח של render/contact.js)
 const NEAR_KINDS = { low: 2, medium: 4, high: 6 }, FAR_R = 620, SPARE = 3; // לכל מין: מקום אחד למשימה, ושניים לחיות שהבעלים מוסיף
 // v — הליכה (מ'/ש'), run — ריצה קלה, eat — כמה הראש יורד באכילה, turn — כמה הראש פונה לצד, B — מה התנוחה השנייה ('rest' | 'show'),
 // shy — ממה מתרחקים (מ'), see — מאיזה מרחק מסתכלים ומגיבים, spot — רדיוס כתם הצל, bite — קצב הלעיסה
@@ -27,12 +28,12 @@ const T = {
   ibex: { v: 0.5, run: 2.6, eat: 1.1, turn: 0.8, B: 'rest', shy: 8, see: 26, spot: 0.55, bite: 4 },
   pavo: { v: 0.35, run: 1.5, eat: 1.5, turn: 0.8, B: 'show', shy: 2.6, see: 14, spot: 0.35, bite: 5 },
 };
-const OBST = [...ACACIA.map((t) => [t[0], t[1], 0.9]), ...ROCKS.map((r) => [r[0], r[1], r[2] * 1.05]), [APES.u, APES.v, 3.4]];
+const OBST = [...ACACIA.map((t) => [t[0], t[1], 0.9]), ...ROCKS.map((r) => [r[0], r[1], r[2] * 1.05]), ...SCATTER.map((s) => [s[1], s[2], s[0] === 'log' ? 1.6 * s[3] : 0.7 * s[3]]), [APES.u, APES.v, 3.4]];
 
 /** H(x, z) — גובה הקרקע; y — גבהים מהאתר ({ deck, pool, hole }) */
 export function createHerds({ H, quality, sound }) {
   const group = new THREE.Group(); group.name = 'safari-herds'; group.visible = false;
-  const mat = sharedMaterial(), list = [], by = {}, near = {}, spots = { n: 0, a: new Float32Array(24 * 4) }; let far = null, seed = 7, poolY = null, tick = 0, cursor = 0;
+  const mat = sharedMaterial(), list = [], by = {}, near = {}, spots = { n: 0, a: new Float32Array(SPOTS * 4) }; let far = null, seed = 7, poolY = null, tick = 0, cursor = 0;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const lin = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), U = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), cp = new THREE.Vector3(), cd = new THREE.Vector3();
 
@@ -45,7 +46,7 @@ export function createHerds({ H, quality, sound }) {
   function ground(a) {
     if (a.fix) return a.fix.y; const h = H(a.x, a.z), [u, v] = safL(a.x, a.z);
     if (a.wet && poolY) return Math.min(h, poolY.pool - waterDepth(a)); // בבריכה: רואים את הגב והראש
-    if (a.kind === 'ibex') return h + hillH(u, v); return h + a.up;
+    if (a.kind === 'ibex') return h + hillH(u, v); return h + moundH(u, v) + a.up;
   }
   // ---------- בנייה (בזמן הטעינה: השיידר כבר בשימוש, אז אין הידור נוסף) ----------
   function* build() {
@@ -86,7 +87,7 @@ export function createHerds({ H, quality, sound }) {
   // ---------- התנהגות: צעד קבוע. who — השחקן: { x, z, foot, kmh } או null ----------
   const wrap = (w) => w - Math.round(w / 6.28318) * 6.28318;
   const inside = (P, u, v, m) => ((u - P.u) / (P.a * m)) ** 2 + ((v - P.v) / (P.b * m)) ** 2 < 1;
-  const free = (a, x, z) => { const [u, v] = safL(x, z); if (a.wet) return inside(POOL, u, v, 0.8); if (a.kind !== 'elephant' && (inside(POOL, u, v, 1.12) || inside(HOLE, u, v, 1.15))) return false; if (a.kind === 'elephant' && (inside(POOL, u, v, 1.12) || inside(HOLE, u, v, 0.8))) return false; if (a.kind === 'monkey') return Math.hypot(u - APES.u, v - APES.v) > 4.2; for (const o of OBST) if ((o[0] - u) ** 2 + (o[1] - v) ** 2 < (o[2] + 0.7) ** 2) return false; return true; };
+  const free = (a, x, z) => { const [u, v] = safL(x, z); if (a.wet) return inside(POOL, u, v, 0.8); for (const p of PONDS) if (inside(p, u, v, 1.15)) return false; if (a.kind !== 'elephant' && (inside(POOL, u, v, 1.12) || inside(HOLE, u, v, 1.15))) return false; if (a.kind === 'elephant' && (inside(POOL, u, v, 1.12) || inside(HOLE, u, v, 0.8))) return false; if (a.kind === 'monkey') return Math.hypot(u - APES.u, v - APES.v) > 4.2; for (const o of OBST) if ((o[0] - u) ** 2 + (o[1] - v) ** 2 < (o[2] + 0.7) ** 2) return false; return true; };
   const clear = (a, x, z) => { for (let i = 1; i <= 4; i++) if (!free(a, a.x + ((x - a.x) * i) / 4, a.z + ((z - a.z) * i) / 4)) return false; return true; };
   function roam(a, run) { for (let i = 0; i < 6; i++) { const w = rnd() * 6.283, r = a.r * Math.sqrt(rnd()), x = a.hx + Math.sin(w) * r, z = a.hz + Math.cos(w) * r; if (!clear(a, x, z)) continue; if (Math.hypot(x - a.x, z - a.z) < 1.5) continue; a.tx = x; a.tz = z; a.st = run ? 2 : 1; a.t = 14; return true; } a.st = 0; a.t = 3; return false; }
   function step(dt, who, night) {
@@ -126,22 +127,24 @@ export function createHerds({ H, quality, sound }) {
   }
 
   // ---------- פריים ----------
+  function spot(a) { if (spots.n >= SPOTS || a.wet || a.up) return; const o = spots.n++ * 4; spots.a[o] = a.x; spots.a[o + 1] = a.y; spots.a[o + 2] = a.z; spots.a[o + 3] = a.T.spot * a.k; }
   function frame(t, dt, cam, extra = 0, animate = true) {
     if (warm > 0) { warming(); return; }
     cam.getWorldPosition(cp); cam.getWorldDirection(cd); const [u, v] = safL(cp.x, cp.z), gap = Math.hypot(Math.max(BOUNDS.u0 - u, 0, u - BOUNDS.u1), Math.max(BOUNDS.v0 - v, 0, v - BOUNDS.v1)), on = gap < FAR_R; if (group.visible !== on) group.visible = on; if (!on || !far) return; mat.userData.time.value = t % 1000;
     for (const k of KINDS) { near[k].d = 1e9; near[k].n = 0; } spots.n = 0;
-    for (const a of list) { if (a.off) continue; const dx = a.x - cp.x, dz = a.z - cp.z, d = Math.hypot(dx, dz); a.dist = d; const ahead = dx * cd.x + dz * cd.z > -4 || d < 9, N = near[a.kind]; if (d < (a.patient ? 13 : NEAR_R) && ahead && d < N.d) N.d = d; }
-    const lvl = quality ? quality() : 'low', cap = lvl === 'low' ? Math.max(1, Math.min(2, 3 - extra)) : NEAR_KINDS[lvl] || 2, /* ב-low: עד 8 קריאות ציור לכל הפארק */ pick = KINDS.filter((k) => near[k].d < NEAR_R).sort((p, q) => near[p].d - near[q].d).slice(0, cap);
+    const lvl = quality ? quality() : 'low', nr = lvl === 'low' ? NEAR_LOW : NEAR_R;
+    for (const a of list) { if (a.off) continue; const dx = a.x - cp.x, dz = a.z - cp.z, d = Math.hypot(dx, dz); a.dist = d; const ahead = dx * cd.x + dz * cd.z > -4 || d < 9, N = near[a.kind]; if (d < (a.patient ? 13 : nr) && ahead && d < N.d) N.d = d; if (ahead && d < 34) spot(a); }
+    for (const a of list) if (!a.off && a.dist >= 34 && a.dist < SPOT_R && spots.n < SPOTS && (a.x - cp.x) * cd.x + (a.z - cp.z) * cd.z > 0) spot(a);
+    const cap = lvl === 'low' ? Math.max(1, Math.min(2, 3 - extra)) : NEAR_KINDS[lvl] || 2, /* ב-low: עד 8 קריאות ציור לכל הפארק */ pick = KINDS.filter((k) => near[k].d < nr).sort((p, q) => near[p].d - near[q].d).slice(0, cap);
     for (const kind of KINDS) {
       const N = near[kind], on2 = pick.includes(kind);
       for (const a of by[kind]) {
-        const inN = on2 && !a.off && a.dist < (a.patient ? 13 : NEAR_R) + (a.near ? 6 : 0);
+        const inN = on2 && !a.off && a.dist < (a.patient ? 13 : nr) + (a.near ? 6 : 0);
         if (inN !== a.near) { a.near = inN; bake(a, inN || a.off); } else if (a.off && !a.gone) { a.gone = true; bake(a, true); }
         if (!inN) continue; const i = N.n++, hop = a.hop > 0 ? Math.abs(Math.sin(a.hop * Math.PI)) * 0.38 : 0, nib = 0.93 + 0.07 * Math.sin(t * a.T.bite + a.f * 30), bird = a.kind === 'ostrich' || a.kind === 'pavo';
         setLook(N.at, i, lookOf(a), a.f); put4(N.at.iA, i, a.ph % 628.318, a.amp, a.B, a.f);
         put4(N.at.iB, i, (a.feedT ? a.feedT * 0.34 : a.eat * a.T.eat) * (bird ? 0.6 + 0.4 * Math.sin(t * a.T.bite + a.f * 30) : nib) + 0.03 * Math.sin(t * 0.7 + a.f * 9), a.head + 0.12 * a.T.turn * Math.sin(t * 0.37 + a.f * 20), a.kind === 'pavo' ? 0.004 * a.B : 0.05, kind === 'elephant' ? a.B * 0.5 + 0.15 : a.mane);
         M.compose(P.set(a.x, a.y + hop, a.z), Q.setFromAxisAngle(U, a.yaw), S.set(a.k, a.k, a.k)); M.toArray(N.m.instanceMatrix.array, i * 16);
-        if (a.dist < 62 && spots.n < 24 && !a.wet && !a.up) { const o = spots.n++ * 4; spots.a[o] = a.x; spots.a[o + 1] = a.y; spots.a[o + 2] = a.z; spots.a[o + 3] = a.T.spot * a.k; }
       }
       if (N.m.visible !== N.n > 0) N.m.visible = N.n > 0; N.m.count = N.n; if (N.n) { N.m.instanceMatrix.needsUpdate = true; for (const n of ['iA', 'iB', 'iC']) N.at[n].needsUpdate = true; }
     }

@@ -2,7 +2,7 @@
 // הכול בחומרים קיימים של העיר, של אטלס השלטים ושל אגמי הפארק — בלי תוכניות שיידר חדשות. קריאות ציור: קרקע, מבנים, פרטים, שלטים+עלים,
 // מים, שערים, אנשים (רק ליד הכניסה), ופנים המרפאה (רק מ-34 מ').
 import * as THREE from 'three';
-import { BOOTH, BOUNDS, CLINIC, DECK, HOLE, KIOSK, LION_GATES, PARK, POOL, RENT, SAFARI, YARD, safL, safW } from '../../shared/safari.js';
+import { BOOTH, BOUNDS, CLINIC, DECK, HOLE, KIOSK, LION_GATES, PARK, POOL, RENT, SAFARI, WATERS, YARD, safL, safW } from '../../shared/safari.js';
 import { PADS } from '../../shared/pads.js';
 import { addVolume, createVolume, removeVolume } from '../../shared/volumes.js';
 import { makeMaterials, K } from '../city/materials.js';
@@ -20,7 +20,7 @@ let MATS = null, WATER = null;
 export const waterMat = () => { if (!WATER) { WATER = lakeMaterial(); } return WATER; };
 const box = (b, p = 0) => ({ u0: b.u - b.w / 2 - p, v0: b.v - b.d / 2 - p, u1: b.u + b.w / 2 + p, v1: b.v + b.d / 2 + p });
 const GB = { u0: -112, v0: 240, u1: -72, v1: 332 }; // שערי האריות
-const RANGE = { inner: [box(CLINIC), INNER], gates: [GB, 62, { u0: -6, v0: 60, u1: 6, v1: 66 }], water: [{ u0: HOLE.u - 12, v0: HOLE.v - 9, u1: POOL.u + 25, v1: POOL.v + 19 }, 80] };
+const RANGE = { inner: [box(CLINIC), INNER], gates: [GB, 62, { u0: -6, v0: 60, u1: 6, v1: 66 }], water: [null, 62, null, WATERS.map((P) => ({ u0: P.u - P.a, v0: P.v - P.b, u1: P.u + P.a, v1: P.v + P.b }))] };
 
 export function createSite(ctx) {
   const A = (id) => { try { return ctx.api(id); } catch { return null; } };
@@ -31,13 +31,13 @@ export function createSite(ctx) {
 
   function mesh(geo, mat, name, cast, recv = true) {
     const m = new THREE.Mesh(geo, mat); m.name = 'safari-' + name; m.castShadow = cast; m.receiveShadow = recv; m.matrixAutoUpdate = false; m.updateMatrix(); m.userData.tcShadowSet = true; if (!cast) m.userData.shadow = false;
-    group.add(m); if (RANGE[name]) { lod.push({ m, r: RANGE[name][0], d: RANGE[name][1], r2: RANGE[name][2], name, on: false }); m.visible = false; } return m;
+    group.add(m); if (RANGE[name]) { lod.push({ m, r: RANGE[name][0], d: RANGE[name][1], r2: RANGE[name][2], rs: RANGE[name][3] || null, name, on: false }); m.visible = false; } return m;
   }
   function* steps() {
     if (!MATS) MATS = makeMaterials();
     const k = createKit(H, FR), cards = [[], [], []]; board = new SignBoard(); const S = signKit(board, FR); S.art = art; k.g = k.walls; yield;
     yield* B.buildGround(k); yield* B.buildFences(k); yield* B.buildRocks(k); yield* B.buildGate(k, S); yield* B.buildBooth(k, S); yield* B.buildYard(k, S, cards); yield* B.buildKiosk(k, S);
-    k.inner = new Geo(32768); yield* B.buildClinic(k, S); yield* B.buildDeck(k, S); yield* B.buildSigns(k, S); yield* B.buildTrees(k, cards); yield;
+    k.inner = new Geo(32768); yield* B.buildClinic(k, S); yield* B.buildDeck(k, S); yield* B.buildSigns(k, S); yield* B.buildTrees(k, cards); yield* B.buildScatter(k, cards); yield;
     y.deck = B.deckY(k); y.pool = B.waterY(k, POOL); y.hole = B.waterY(k, HOLE);
     const T = B.tufts(k); for (const [L, draw] of [[T.dry, art.dryGrass], [T.reed, art.reeds]]) { const cell = S.cell(160, 160, draw, 160); for (let j = 0; j < L.length; j += 220) { board.add(cell, cardGeometry(L.slice(j, j + 220), FR), 0, 0, 0, 0, [0.03, 0]); yield; } }
     for (const [i, c] of cards.entries()) { const cell = S.cell(256, 256, art.leaves(i, 5 + i), 256); for (let j = 0; j < c.length; j += 220) { board.add(cell, cardGeometry(c.slice(j, j + 220), FR), 0, 0, 0, 0, [0.03, 0]); yield; } }
@@ -87,7 +87,7 @@ export function createSite(ctx) {
       if (warm > 0) { warming(); return; } // במסך הטעינה: הכול מצויר פעם אחת, כדי שהרשתות והאטלס יעלו לכרטיס עכשיו ולא בדרך אל הפארק
       if (f !== vf || group.visible !== f) { vf = f; group.visible = f; } if (!f) return;
       { const q = d < NEAR + (main.near ? 14 : 0); if (q !== main.near) { main.near = q; main.m.geometry.setDrawRange(0, q ? main.n : main.w); } }
-      for (const l of lod) { const on = Math.min(gap(l.r, u, v), l.r2 ? gap(l.r2, u, v) : 1e9) < l.d + (l.on ? l.d * 0.06 : 0); if (on !== l.on) { l.on = on; l.m.visible = on; } }
+      for (const l of lod) { const on = (l.rs ? l.rs.reduce((m, r) => Math.min(m, gap(r, u, v)), 1e9) : Math.min(gap(l.r, u, v), l.r2 ? gap(l.r2, u, v) : 1e9)) < l.d + (l.on ? l.d * 0.06 : 0); if (on !== l.on) { l.on = on; l.m.visible = on; } }
       if (crew) { const q = gap(YARD, u, v); crew.frame(dt, q < 22 ? q : 999); if (crew.mesh.visible !== q < 22) crew.mesh.visible = q < 22; }
       for (const q of gates.P) if (q.shown !== q.open) { q.shown = q.open; gates.pose(q); }
     },

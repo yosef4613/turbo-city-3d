@@ -25,8 +25,8 @@ const frame = (g, w, h, c, t = 0.05) => { g.strokeStyle = c; g.lineWidth = h * t
 export const gate = (g, w, h) => {
   sunset(g, w, h); g.fillStyle = 'rgba(255,240,190,.9)'; g.beginPath(); g.arc(w * 0.5, h * 0.62, h * 0.42, 0, 7); g.fill();
   g.fillStyle = DEEP; g.fillRect(0, h * 0.9, w, h * 0.1);
-  beast(g, 'elephant', w * 0.015, h * 0.2, w * 0.17, h * 0.72, DEEP); beast(g, 'giraffe', w * 0.17, h * 0.04, w * 0.1, h * 0.88, DEEP); beast(g, 'lion', w * 0.82, h * 0.42, w * 0.17, h * 0.5, DEEP, true); beast(g, 'zebra', w * 0.72, h * 0.42, w * 0.12, h * 0.5, DEEP, true);
-  txt(g, 'ספארי טורבו', w * 0.5, h * 0.42, h * 0.46, w * 0.46, '#fff6dc', { stroke: DEEP, sw: 0.2 }); txt(g, 'נוסעים בין החיות', w * 0.5, h * 0.78, h * 0.18, w * 0.4, '#fff6dc', { stroke: DEEP, sw: 0.24 });
+  beast(g, 'elephant', w * 0.01, h * 0.24, w * 0.16, h * 0.68, DEEP); beast(g, 'lion', w * 0.83, h * 0.36, w * 0.16, h * 0.56, DEEP, true);
+  txt(g, 'ספארי טורבו', w * 0.5, h * 0.44, h * 0.66, w * 0.63, '#fff6dc', { stroke: DEEP, sw: 0.2 }); txt(g, 'נוסעים בין החיות', w * 0.5, h * 0.82, h * 0.16, w * 0.4, '#fff6dc', { stroke: DEEP, sw: 0.24 });
   frame(g, w, h, DEEP);
 };
 export const zone = (kind, name) => (g, w, h) => { planks(g, w, h, '#8a6238', 5); g.fillStyle = CREAM; g.fillRect(w * 0.05, h * 0.07, w * 0.9, h * 0.62); beast(g, kind, w * 0.1, h * 0.11, w * 0.8, h * 0.55, DEEP); txt(g, name, w * 0.5, h * 0.845, h * 0.21, w * 0.86, '#fff3d2', { stroke: DEEP, sw: 0.18 }); };
@@ -37,7 +37,7 @@ export const arrow = (text, left = true) => (g, w, h) => { planks(g, w, h, '#7a5
 export const map = (LOOP, HERDS, NAMES, B) => (g, w, h) => {
   g.fillStyle = '#e8d6a0'; g.fillRect(0, 0, w, h); const s = Math.min((w * 0.9) / (B.u1 - B.u0), (h * 0.78) / (B.v1 - 70)), X = (u) => w * 0.5 + (u - (B.u0 + B.u1) / 2) * s, Y = (v) => h * 0.17 + (v - 70) * s;
   g.lineJoin = 'round'; for (const [c, l] of [['#8a6a3c', 9], ['#f7ecc9', 6]]) { g.strokeStyle = c; g.lineWidth = l * s * 1.6; g.beginPath(); LOOP.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])))); g.closePath(); g.stroke(); }
-  for (const [k, L] of Object.entries(HERDS)) { if (k === 'pavo') continue; const u = L.reduce((a, q) => a + q.u, 0) / L.length, v = L.reduce((a, q) => a + q.v, 0) / L.length, z = 34 * s; beast(g, k, X(u) - z, Y(v) - z, z * 2, z * 1.5, DEEP); txt(g, NAMES[k], X(u), Y(v) + z * 0.75, 11 * s + 5, z * 3, DEEP, { w: 800 }); }
+  for (const [k, L] of Object.entries(HERDS)) { if (k === 'pavo') continue; const M = L.filter((q) => !q.pack), u = M.reduce((a, q) => a + q.u, 0) / M.length, v = M.reduce((a, q) => a + q.v, 0) / M.length, z = 34 * s; beast(g, k, X(u) - z, Y(v) - z, z * 2, z * 1.5, DEEP); txt(g, NAMES[k], X(u), Y(v) + z * 0.75, 11 * s + 5, z * 3, DEEP, { w: 800 }); }
   txt(g, 'מפת הספארי', w * 0.5, h * 0.075, h * 0.085, w * 0.8, GREEN); frame(g, w, h, GREEN, 0.02);
 };
 export const menu = (list) => (g, w, h) => { g.fillStyle = '#23301f'; g.fillRect(0, 0, w, h); txt(g, 'קיוסק הספארי', w * 0.5, h * 0.13, h * 0.15, w * 0.9, GOLD); list.forEach(([n, p], i) => { const y = h * (0.32 + i * 0.15); txt(g, n, w * 0.93, y, h * 0.1, w * 0.6, '#fff', { w: 700, align: 'right' }); g.direction = 'ltr'; g.textAlign = 'left'; g.fillStyle = GOLD; g.fillText(p + ' ₪', w * 0.07, y); }); frame(g, w, h, GOLD, 0.03); };
