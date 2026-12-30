@@ -14,6 +14,7 @@ import { TYPES, mkInfo } from './specs.js';
 import { buildCabin } from './mesh_cabin.js';
 import { truckSigns, liveryBands, carTrim, truckBack, truckBackLod, lodTrim, doorLayout, glassZones, frontDoor } from './trim.js';
 import { buildMoto } from './mesh_moto.js';
+import { heavyCab, cabGaps } from './trim_trucks.js';
 
 export { buildWheel, LG, LIGHT_COLORS, surf, roundRectShape, frontDoor };
 
@@ -259,7 +260,8 @@ function buildLevel(info, level) {
   if (info.kind === 'truck') {
     // קבינה בלבד בלופט; התיבה/המשטח בנפרד (trim.js)
     const cabL = dm.hood + dm.ws + dm.roof + 0.1;
-    const cd = { ...dm, L: cabL, trunk: 0.05, rw: 0.02, tail: dm.H - 0.1, wb: 50 };
+    const cH = dm.cabH || dm.H; // קבינה נמוכה מהרכב: מעליה גג גבוה / מסיט רוח (trim_trucks.js)
+    const cd = { ...dm, H: cH, L: cabL, trunk: 0.05, rw: 0.02, tail: cH - 0.1, wb: 50 };
     const cds = { ...ds, zr: Math.min(0.08, 0.15 / cabL), pr: 6 };
     const full = makeShape(dm, ds, info.kind);
     const Sc = makeShape(cd, cds, info.kind);
@@ -267,7 +269,8 @@ function buildLevel(info, level) {
     const offZ = (cabL - dm.L) / 2;
     const sub = builders(Math.max(1, level));
     const g0 = glows.length;
-    skin(Sc, cab, sub, level);
+    skin(Sc, cab, sub, level, dm.cabWin ? [dm.cabWin] : undefined);
+    if (ds.cab) heavyCab(Sc, cab, sub, glows, surf(Sc), level);
     if (level === 0) { carTrim(Sc, cab, sub, glows, surf(Sc), 0); buildCabin(Sc, cab, sub); } else lodTrim(Sc, cab, sub, glows, level);
     for (const k of Object.keys(sub)) sub[k].translate(0, 0, offZ);
     for (let i = g0; i < glows.length; i++) glows[i].p[2] += offZ;
@@ -313,7 +316,7 @@ function lookData(S, info, door) {
   const d = door ? (door[0] + door[1]) / 2 + 0.1 : info.kind === 'car' ? dm.hood + dm.ws * 0.6 + 0.5 : 1.0;
   const big = info.kind !== 'car' || info.h > 2.2;
   const seat = [-info.w * 0.22, big ? Math.max(0.6, dm.gc + 0.75) : dm.gc + 0.1, d - L / 2];
-  const lay = info.kind === 'truck' ? { gapsSide: [], gapsTop: [] } : doorLayout(S, info);
+  const lay = info.kind === 'truck' ? { gapsSide: info.ds.cab ? cabGaps(info) : [], gapsTop: [] } : doorLayout(S, info);
   return { seat, gapsSide: lay.gapsSide, gapsTop: lay.gapsTop, arches: [[S.dA - L / 2, S.ra], [S.dB - L / 2, S.ra]], L, W: info.w, H: info.h, belt: dm.belt, gc: dm.gc, bands: liveryBands(S, info) };
 }
 

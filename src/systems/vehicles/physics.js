@@ -103,7 +103,7 @@ export function derive(info, upg = {}) {
   const comp0 = susp * 0.36;
   const H = info.h, L = info.len, W = info.w;
   // דו־גלגלי / טרקטורון (r3-car-types): H כולל את הרוכב — מרכז הכובד נמוך (המנוע והשלדה), כדי שהמודל של 4 הגלגלים לא יתהפך
-  const comY = boat ? info.b.fb * 0.25 : info.form ? info.d.gc + 0.28 : (info.d.gc + H * (big ? 0.34 : 0.26));
+  const comY = boat ? info.b.fb * 0.25 : info.form ? info.d.gc + 0.28 : info.com ? info.com : (info.d.gc + H * (big ? 0.34 : 0.26)); // com — משאית גבוהה עם מרכז כובד נמוך (השלדה והמנוע), כדי שלא תתהפך בפנייה
   const comZ = boat ? info.len * 0.06 : info.zF + info.wb * (1 - wf);
   const kI = (a, b) => (m / 12) * (a * a + b * b);
   const I = boat ? [kI(H, L) * 1.4, kI(W, L) * 1.1, kI(W, H) * 2.2] : [kI(H, L) * 1.35, kI(W, L), kI(W, H) * 1.7];
