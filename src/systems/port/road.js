@@ -23,7 +23,7 @@ export const CLS = {
 export const DESTS = [
   { id: 'logi_w', name: 'המרכז הלוגיסטי מערב', kind: 'door', d1: 1738, d2: 1708, face: 3332, road: 3345 },
   // המגרש הריק מאחורי תחנת הרדיו, מול רחוב הבורסה (רחבת הקניון היא כיכר עם ערוגות). us — לאורך המשאית: הנתיב, ופינות הכניסה והיציאה
-  { id: 'lot', name: 'רחבת הפריקה שליד תחנת הרדיו', kind: 'yard', x: 1711.3, z: 1296, ux: -0.0582, uz: -0.9983, us: [-34, -30, -19, 11, 21, 26], road: -11.4 },
+  { id: 'lot', name: 'רחבת הפריקה שליד תחנת הרדיו', kind: 'yard', x: 1711.3, z: 1296, ux: -0.0582, uz: -0.9983, us: [-29, -26, -17, 12.5, 21.5, 26], road: -11.4 },
   { id: 'logi_e', name: 'המרכז הלוגיסטי מזרח', kind: 'door', d1: 2008, d2: 1978, face: 3332, road: 3345 },
   { id: 'bay_w', name: 'המרכז הלוגיסטי מערב', kind: 'bay', x: 1723, z: 3343.2, h: -Math.PI / 2, face: 3332 },
   { id: 'bay_e', name: 'המרכז הלוגיסטי מזרח', kind: 'bay', x: 1993, z: 3343.2, h: -Math.PI / 2, face: 3332 },
@@ -431,7 +431,7 @@ export function createRoad(E, sim, opts) {
   return {
     step, acc, trucks, dests, rigs, drops, legs: all, homes, opp: () => (port ? port.opp.lane : null), pushed: () => pushed,
     yardCars() { yc.length = 0; for (const t of trucks) if (t.vid && !t.agent) yc.push(t); return yc; }, port: () => port,
-    ready: () => ready,
+    ready: () => ready, laneAt,
     onDrop(a) { const t = a.haul; if (t && t.agent === a) { let g = null; try { g = V().get(t.vid); } catch { /* */ } if (g && g.driver === 'player') { a.haul = null; lost(t); return; } t.agent = null; t.vid = null; t.cool = 3; } a.haul = null; },
     snapshot: () => trucks.map((t) => ({ id: t.id, cls: t.cls, type: t.type, mode: t.mode, dest: t.d.D.id, s: Math.round(t.s), L: Math.round(t.leg.R.L), x: Math.round(t.x), z: Math.round(t.z), v: Math.round(t.v * 10) / 10, real: !!t.vid, agent: !!t.agent, cargo: t.cargo ? t.cargo.boxes[0].num : t.full ? CLS[t.cls].drop : null, trips: t.trips })),
     dispose() { for (const t of trucks) if (t.vid && !t.agent) { try { V().despawn(t.vid); } catch { /* */ } } },

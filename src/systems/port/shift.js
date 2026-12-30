@@ -57,7 +57,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
     g.dispose();
     return ids[name];
   };
-  const sfx = (id, x, y, z, volume = 0.8) => { try { ctx.api('audio').play(id, { volume, pos: { x, y, z } }); } catch { /* */ } };
+  const sfx = (id, x, y, z, volume = 0.8) => { try { ctx.api('audio').play(id, { volume, x, y, z }); } catch { /* */ } };
 
   // ---------- מכולות על הדרך: פריקה במחסן (דלת) — מלגזת מכולות יוצאת מהדלת, לוקחת, ונסוגה פנימה ----------
   // n — המרחק של המלגזה ממרכז המכולה, up — ראש התופסן ביחס לראש המכולה שעל המשאית
