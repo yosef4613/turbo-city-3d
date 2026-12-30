@@ -1061,6 +1061,17 @@ export function createEngine(ctx, story, acts) {
     return false;
   }
   const outOffers = () => (indoors() ? offers.filter((o) => o.kind === 'side') : offers);
+  // r8: אחרי מעבר לבוקר יוסף עמד עם הגב לקיר של המוסך, והמצלמה נדחקה אל העורף שלו (m05, m08, g2). בוחרים כיוון שיש בו מקום למצלמה מאחוריו
+  function openHeading(x, z, h) {
+    const y = (api('world').heightAt(x, z) || 0) + 1.7; let best = h, far = 0;
+    for (const a of [0, Math.PI, Math.PI / 2, -Math.PI / 2]) {
+      let d = 6;
+      try { const r = api('city').raycast({ x, y, z }, { x: -Math.sin(h + a), y: 0, z: Math.cos(h + a) }, 6); if (r && Number.isFinite(r.distance)) d = r.distance; } catch { return h; }
+      if (d >= 5) return h + a;
+      if (d > far) { far = d; best = h + a; }
+    }
+    return best;
+  }
   let cutting = null; // {t, id, opts, to, phase}
   function cutTick(dt) {
     const c = cutting;
@@ -1088,7 +1099,7 @@ export function createEngine(ctx, story, acts) {
       } else {
         const last = readPos().vid || lastCar;
         if (readPos().vid && c.to.foot !== false) P.exit(true);
-        P.teleport(q.x, q.z, q.heading || 0);
+        P.teleport(q.x, q.z, openHeading(q.x, q.z, q.heading || 0));
         if (!c.to.foot) mine = { last, q };
       }
       readPos();
@@ -1563,7 +1574,7 @@ export function createEngine(ctx, story, acts) {
       exitStep(false);
       M = null;
       if (reason === 'abort' && lapse) { const L = lapse; lapse = null; api('core').setTime(L.from, L.day); } // הופסקה כשהשעון רץ אליה — חוזר למקומו
-      comms.cancel(def.id);
+      comms.cancel(def.id, reason === 'abort');
       npcStop();
       // רכב משימה הרוס שהשחקן לא בתוכו — מסולק (בניסיון החוזר נוצר חדש ושלם)
       if (reason === 'wrecked') { const pv = readPos().vid; for (const vid of missionVids(m)) { const v = vehicle(vid); if (v && vid !== pv && (Number(v.damage) || 0) >= 0.999) { api('vehicles').despawn(vid); m.touched.delete(vid); } } }
