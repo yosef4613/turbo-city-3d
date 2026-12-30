@@ -69,19 +69,19 @@ void main(){ vec3 c = texture2D(t, w.xz * rep).rgb; float d = length(w.xz * vec2
  c = c * (1.12 - 0.3 * smoothstep(0.0, far.y, d)); c = mix(c, c * vec3(0.16, 0.15, 0.17), s); vec2 u = s4.xy / s4.w * 0.5 + 0.5; vec3 bg = mix(ba, bb, smoothstep(0.05, 0.85, length((u - vec2(0.5, 0.62)) * vec2(1.25, 1.0)))); c = mix(c, bg, smoothstep(far.x, far.y, d)); gl_FragColor = vec4(c, 1.0); 
  #include <colorspace_fragment>
 }` });
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), FM); floor.rotation.x = -Math.PI / 2; floor.frustumCulled = false; floor.renderOrder = -1;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), FM); floor.rotation.x = -Math.PI / 2; floor.frustumCulled = false;
     const BM = new THREE.ShaderMaterial({ depthWrite: false, depthTest: false, uniforms: { a: { value: new THREE.Color() }, b: { value: new THREE.Color() } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy * 2.0, 1.0, 1.0); }', fragmentShader: `uniform vec3 a, b; varying vec2 u; void main(){ float d = length((u - vec2(0.5, 0.62)) * vec2(1.25, 1.0)); gl_FragColor = vec4(mix(a, b, smoothstep(0.05, 0.85, d)), 1.0);
  #include <colorspace_fragment>
 }` });
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), BM); back.frustumCulled = false; back.renderOrder = -2;
-    const spot = new THREE.Group(); scene.add(key, rim, key.target, rim.target, back, floor, spot);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), BM); back.frustumCulled = false; FM.transparent = true; FM.depthWrite = false; FM.depthTest = false; const set = new THREE.Scene(); set.add(back, floor); // הרקע (אטום) ואז הרצפה ("שקופה") — סצנה משלהם, לפני המוצר: המיון של המשחק לא מתחשב ב-renderOrder
+    const spot = new THREE.Group(); scene.add(key, rim, key.target, rim.target, spot);
     const cam = new THREE.PerspectiveCamera(FOV, 4 / 3, 0.05, 600), blank = document.createElement('canvas'); blank.width = blank.height = 8; blank.getContext('2d').fillRect(0, 0, 8, 8);
     const solid = patch(new THREE.MeshStandardMaterial({ vertexColors: true })), glass = patch(new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); glass.defines = { ...glass.defines, GLASSY: 1 }; solid.side = THREE.FrontSide;
     const label = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(blank), alphaTest: 0.5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     // הצל: הדבר עצמו, מושטח לפי כיוון האור, מצויר שחור מלמעלה ומיטשטש בקנבס
     const ink = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, side: THREE.DoubleSide, fog: false }), inkCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 500), sc2 = new THREE.Scene(); sc2.background = new THREE.Color(0); const sg = new THREE.Group(); sg.matrixAutoUpdate = false; sc2.add(sg);
     const mkC = () => { const c = document.createElement('canvas'); c.width = c.height = 128; return c; }, shC = mkC(), shR = mkC(), shT = new THREE.CanvasTexture(shC); FM.uniforms.sh.value = shT;
-    return (S = { scene, env, key, rim, floor, FM, BM, spot, cam, solid, glass, label, ink, inkCam, sc2, sg, shC, shR, shT, tex: new Map(), exposure: 0.6 });
+    return (S = { scene, set, env, key, rim, floor, FM, BM, spot, cam, solid, glass, label, ink, inkCam, sc2, sg, shC, shR, shT, tex: new Map(), exposure: 0.6 });
   }
   function dress(s, set, bg, size) {
     const Q = SETS[set] ? set : 'marble'; if (!s.tex.has(Q)) s.tex.set(Q, floorTex(Q)); const B = SETS[Q], U = s.FM.uniforms; U.t.value = s.tex.get(Q); U.rep.value = 0.42 / size; U.far.value.set(size * 0.9, size * 2.5);
@@ -123,7 +123,7 @@ void main(){ vec3 c = texture2D(t, w.xz * rep).rgb; float d = length(w.xz * vec2
     const s = stage(), gl = r.domElement, asp = cv.width / cv.height, t0 = performance.now(); let w = Math.min(gl.width, cv.width * 2), h = Math.round(w / asp); if (h > gl.height) { h = gl.height; w = Math.floor(h * asp); }
     const back = enter(r, s); try {
       it.obj.rotation.y = yaw; const ref = it.frame ? 1.1 : Math.max(it.size.x, it.size.z, it.size.y * 0.75); dress(s, it.set || o.set, o.bg, ref); shadow(r, s, it); s.spot.add(it.obj); aim(s, it, yaw, asp, wide);
-      view(r, 0, 0, w, h); r.render(s.scene, s.cam); const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(gl, 0, gl.height - h, w, h, 0, 0, cv.width, cv.height); s.spot.remove(it.obj);
+      view(r, 0, 0, w, h); r.render(s.set, s.cam); r.autoClear = false; r.clearDepth(); r.render(s.scene, s.cam); r.autoClear = true; const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(gl, 0, gl.height - h, w, h, 0, 0, cv.width, cv.height); s.spot.remove(it.obj);
     } finally { back(); } stats.ms = Math.round((performance.now() - t0) * 10) / 10;
   }
   const frame = (fn) => new Promise((res) => R().offscreen((r) => { try { fn(r); res(true); } catch (e) { env0.warn('הסטודיו: ' + (e && e.message)); res(false); } }));
@@ -133,7 +133,7 @@ void main(){ vec3 c = texture2D(t, w.xz * rep).rgb; float d = length(w.xz * vec2
     return warmP || (warmP = (async () => {
       const r = R() && R().hasWebGL() && R().renderer(); if (!r) return false; await frame(() => stage());
       const it = await build({ model: 'warm' }); let ready = null;
-      await frame((q) => { const s = stage(), back = enter(q, s); s.spot.add(it.obj); aim(s, it, 0, 1.3, false); dress(s, 'marble', null, 10); try { ready = q.compileAsync(s.scene, s.cam); } finally { back(); } }); if (ready && !env0.sync) await Promise.race([ready, new Promise((f) => setTimeout(f, 8000))]);
+      await frame((q) => { const s = stage(), back = enter(q, s); s.spot.add(it.obj); aim(s, it, 0, 1.3, false); dress(s, 'marble', null, 10); try { q.compile(s.set, s.cam); ready = q.compileAsync(s.scene, s.cam); } finally { back(); } }); if (ready && !env0.sync) await Promise.race([ready, new Promise((f) => setTimeout(f, 8000))]);
       S.keeper = it; it.obj.removeFromParent(); return true; // חי — כדי שהתוכניות לא יימחקו
     })().catch((e) => { env0.warn('הסטודיו לא זמין: ' + (e && e.message)); return false; }));
   }

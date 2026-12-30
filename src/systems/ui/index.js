@@ -545,6 +545,7 @@ export default function create() {
 
   function wire() {
     const on = (t, fn) => { ctx.on(t, fn); listeners.push([t, fn]); };
+    for (const ev of ['rooms:enter', 'terminal:entered', 'skytower:entered']) on(ev, () => menus && menus.preloadShop()); // מסך הבחירה הגדול: הקוד והצילום מתחממים בכניסה
     on('core:mode', onMode);
     // סגרו את הטלפון באמצע שיחה (P / Esc) — השיחה ממשיכה בדיבורית (כרטיס קטן וכתוביות), וההמשך שלה לא פותח את הטלפון שוב
     on('ui:phone', (e) => { if (e && e.open === false && st.call && !st.call.hands) callToHands(); });

@@ -126,6 +126,8 @@ export function createWardrobe(base, apply) {
     /** ללבוש. מחזיר הבטחה שמתקיימת כשיוסף כבר נראה כך (או null אם אין שינוי) */
     wear(id) { const x = BY_ID.get(id); if (!x || (!SERVICE.has(x.shop) && !owned.has(id))) return null; worn = { ...worn, [x.slot]: id }; if (x.slot === 'hair') delete worn.hat; /* כדי לראות את התספורת; הכובע נשאר בארון */ return refresh(); },
     takeOff(slot) { if (!OPTIONAL[slot] || !worn[slot]) return null; const w = { ...worn }; delete w[slot]; worn = w; return refresh(); },
+    /** איך הוא ייראה עם הפריט הזה (בלי ללבוש): לצילום במסך הבחירה. id — פריט, או 'set:<מערכת>' */
+    tryLook(id) { const o = /^set:/.test(id) && SETS.find((q) => 'set:' + q.id === id); if (o) { const w = { ...worn, shirt: o.shirt, trousers: o.trousers }; delete w.over; delete w.neck; return { look: lookOf(base, w), key: JSON.stringify(w), slot: 'set' }; } const x = BY_ID.get(id); if (!x) return null; const w = { ...worn, [x.slot]: id }; if (x.slot === 'hair' || x.slot === 'kippah' || x.slot === 'beard' || x.slot === 'glasses') delete w.hat; if (x.slot === 'brim' && !/^hat/.test(w.hat || '')) w.hat = 'hat-black'; return { look: lookOf(base, w), key: JSON.stringify(w), slot: x.slot }; },
     look: () => lookOf(base, worn), busy: () => busy > 0, done: () => last, // ההבטחה של ההחלפה האחרונה
   };
   return {

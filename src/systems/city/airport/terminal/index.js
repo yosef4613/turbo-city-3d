@@ -404,8 +404,8 @@ export function withTerminal(lm, { L, ctx, world, env }) {
       const a = airlineOf(ck.airline);
       add('ck-' + ck.airline, ck.x, 17.6, 5.5, `צ'ק-אין ${a.name}`, () => ({
         title: `${a.name} (${a.code}) · צ'ק-אין`, opts: [
-          { label: 'לבדוק את הטיסה הבאה', run: () => toast(`${a.name}: ` + flightLine(nextOf((f) => f.airline === ck.airline)), 'plane', 5200) },
-          { label: 'כמה מותר במזוודה?', run: () => toast('מזוודה אחת עד 23 ק"ג, ותיק יד עד 8 ק"ג. נסיעה טובה!', 'briefcase', 4200) },
+          { label: 'לבדוק את הטיסה הבאה', item: { note: flightLine(nextOf((f) => f.airline === ck.airline)), verb: 'לבדוק', art: { kind: 'plane', c: AIRLINES[ck.airline] && AIRLINES[ck.airline].color } }, run: () => toast(`${a.name}: ` + flightLine(nextOf((f) => f.airline === ck.airline)), 'plane', 5200) },
+          { label: 'כמה מותר במזוודה?', item: { note: 'מזוודה אחת ותיק יד', verb: 'לשאול', art: { kind: 'suitcase', c: AIRLINES[ck.airline] && AIRLINES[ck.airline].color } }, run: () => toast('מזוודה אחת עד 23 ק"ג, ותיק יד עד 8 ק"ג. נסיעה טובה!', 'briefcase', 4200) },
         ],
       }));
     }
@@ -421,8 +421,8 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     }));
     add('rental', P.counters.rental.x, P.counters.rental.z + 1.6, 3.6, 'השכרת רכב · מוניות', () => ({
       title: 'השכרת רכב · מוניות', opts: [
-        { label: `להזמין מונית לעיר (פתיחה ₪${TAXI_BASE} + מונה)`, run: () => toast('המונית מחכה בתחנת המוניות, מול היציאה', 'car', 4200) },
-        { label: 'לשאול על השכרת רכב', run: () => toast('רכבים קונים בסוכנות הרכב, בשדרות הנהר. היא מסומנת במפה', 'car', 4500) },
+        { label: `להזמין מונית לעיר (פתיחה ₪${TAXI_BASE} + מונה)`, item: { name: 'מונית לעיר', note: `פתיחה ₪${TAXI_BASE}, ואחר כך לפי המונה`, verb: 'להזמין מונית', art: { car: { type: 'taxi', color: '#f2b51c' } } }, run: () => toast('המונית מחכה בתחנת המוניות, מול היציאה', 'car', 4200) },
+        { label: 'לשאול על השכרת רכב', item: { verb: 'לשאול', art: { car: { type: 'polo', color: '#2f6fd0' } } }, run: () => toast('רכבים קונים בסוכנות הרכב, בשדרות הנהר. היא מסומנת במפה', 'car', 4500) },
       ],
     }));
     add('atm', 122.5, 2.6, 1.8, 'כספומט — יתרה', () => { toast(`היתרה שלך: ₪${money()}`, 'coin'); return null; });
@@ -441,8 +441,8 @@ export function withTerminal(lm, { L, ctx, world, env }) {
       const rx = g.rot ? g.rot.x : g.x - 12, dx = rx + 3.6;
       add('gate-' + g.gate, dx, 48.4, 2.8, `שער ${g.gate} — דלפק`, () => ({
         title: `שער ${g.gate} · ${(airlineOf(g.airline) || { name: '' }).name}`, opts: [
-          { label: `לבדוק את הטיסה משער ${g.gate}`, run: () => toast(`שער ${g.gate}: ` + flightLine(T.board.nextFor(g.gate, nowMin()) && T.board.nextFor(g.gate, nowMin()).f), 'plane', 5200) },
-          { label: 'לשבת ולחכות לטיסה (חצי שעה)', run: () => { sitAtGate(g.gate); skip(30, 'חצי שעה ליד החלון — המטוסים בחוץ'); } },
+          { label: `לבדוק את הטיסה משער ${g.gate}`, item: { note: T.board.nextFor(g.gate, nowMin()) ? flightLine(T.board.nextFor(g.gate, nowMin()).f) : '', verb: 'לבדוק', art: { kind: 'plane', c: AIRLINES[g.airline] && AIRLINES[g.airline].color } }, run: () => toast(`שער ${g.gate}: ` + flightLine(T.board.nextFor(g.gate, nowMin()) && T.board.nextFor(g.gate, nowMin()).f), 'plane', 5200) },
+          { label: 'לשבת ולחכות לטיסה (חצי שעה)', item: { name: 'לשבת ולחכות לטיסה', note: 'חצי שעה ליד החלון', verb: 'לשבת', art: { kind: 'chair' } }, run: () => { sitAtGate(g.gate); skip(30, 'חצי שעה ליד החלון — המטוסים בחוץ'); } },
         ],
       }));
     }

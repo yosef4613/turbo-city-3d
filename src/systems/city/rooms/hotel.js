@@ -1,7 +1,11 @@
 // מלון המפרש מבפנים: קומה 24 (מסדרון, החדר, חדר הרחצה) וקומה 33 (המסעדה והמטבח הפתוח). ‏r4-inside-towers.
 // מהמשחק הקודם: לינה 120 ₪ (074v_places.js PLC_PRICE.night) — ישנים עד 07:00. גג התצפית — hotel.deck.js.
 import { m } from './kit_mat.js';
+import { ROOF } from './hotel.deck.js';
+import { HOTEL } from './hotel_plan.js';
 
+// לצילומים שבתפריט המעלית: הנוף מהגג אל העיר, והמלון מכיוון הגשר
+const ROOFTOP = { x: ROOF.x + 9, y: ROOF.y + 2.6, z: ROOF.z + 4, lx: ROOF.x + 200, ly: ROOF.y - 40, lz: ROOF.z - 30, fov: 58 }, FROMSEA = { x: HOTEL.I[0] + 150, y: 26, z: HOTEL.Z + 120, lx: HOTEL.I[0], ly: 62, lz: HOTEL.Z, fov: 58 };
 const TEAL = '#1e8c96', SAND = '#e8ddc6', BRASS = m('metal', '#c9a45a', { gloss: 0.8 }), WHITE = m('flat', '#f4f1e8'), LEAF = m('flat', '#4e8f4a');
 const PRICE = 120;
 const MENU = [['דג הים בתנור, תפוחי אדמה ורוזמרין', 48, '#d9a45a'], ['מרק היום — עגבניות וכוסמת', 22, '#c8502d'], ['סלט הבית', 18, '#5f9a4a'], ['לימונדה עם נענע', 9, '#f0e08a']];
@@ -131,17 +135,17 @@ export default {
     const roof = () => { R.exit('main'); setTimeout(() => { const d = R.api('city').decks(); if (d) d.open('hotel_roof'); }, 60); };
     const up = (list) => () => R.menu('המעלית', list);
     return [
-      { id: 'lift_lobby', room: 'lifts', at: [-1.4, -0.9], r: 1.3, text: 'מעלית — ללובי', run: up([{ label: 'הלובי', run: () => { R.exit('main'); } }]) },
-      { id: 'lift_up', room: 'lifts', at: [1.4, -0.9], r: 1.3, text: 'מעלית — למעלה', run: up([{ label: 'קומה 33 · מסעדת המפרש', run: () => R.travel({ x: 1.4, z: -1.6, yaw: 0 }, 1, 'קומה 33') }, { label: 'גג התצפית', run: roof }]) },
+      { id: 'lift_lobby', room: 'lifts', at: [-1.4, -0.9], r: 1.3, text: 'מעלית — ללובי', run: up([{ label: 'הלובי', item: { art: { city: FROMSEA } }, run: () => { R.exit('main'); } }]) },
+      { id: 'lift_up', room: 'lifts', at: [1.4, -0.9], r: 1.3, text: 'מעלית — למעלה', run: up([{ label: 'קומה 33 · מסעדת המפרש', item: { art: { view: { room: 'restaurant' } } }, run: () => R.travel({ x: 1.4, z: -1.6, yaw: 0 }, 1, 'קומה 33') }, { label: 'גג התצפית', item: { art: { city: ROOFTOP } }, run: roof }]) },
       { id: 'news', room: 'lifts', at: [-2.4, -2.4], r: 1.2, text: 'לשבת ולנוח רגע', run: () => { R.sit({ x: -3.4, z: -2.3, yaw: Math.PI / 2, sit: true }); return 'הספה רכה, והמעלית שרה דינג'; } },
-      { id: 'lift_mid', room: 'rlift', at: [1.4, -0.9], r: 1.3, text: 'מעלית — לגג התצפית', run: up([{ label: 'גג התצפית · 134 מטר', run: roof }]) },
-      { id: 'lift_down', room: 'rlift', at: [-1.4, -0.9], r: 1.3, text: 'מעלית — למטה', run: up([{ label: 'קומה 24 · החדרים', run: () => R.travel({ x: -1.4, z: -1.6, yaw: 0 }, 0, 'קומה 24') }, { label: 'הלובי', run: () => { R.exit('main'); } }]) },
+      { id: 'lift_mid', room: 'rlift', at: [1.4, -0.9], r: 1.3, text: 'מעלית — לגג התצפית', run: up([{ label: 'גג התצפית · 134 מטר', item: { art: { city: ROOFTOP } }, run: roof }]) },
+      { id: 'lift_down', room: 'rlift', at: [-1.4, -0.9], r: 1.3, text: 'מעלית — למטה', run: up([{ label: 'קומה 24 · החדרים', item: { art: { view: { room: 'suite' } } }, run: () => R.travel({ x: -1.4, z: -1.6, yaw: 0 }, 0, 'קומה 24') }, { label: 'הלובי', item: { art: { city: FROMSEA } }, run: () => { R.exit('main'); } }]) },
       { id: 'towel', room: 'corridor', at: [9.6, -6.1], text: 'עגלת הסדרן — לקחת מגבת', run: () => { R.say('steward', 'קח, קח. אבל מחזירים.'); R.people.go('steward', [8.4, -6.1, 0.6]); } },
       { id: 'window', room: 'corridor', at: [-12.9, -6.3], text: 'להציץ מהחלון', run: () => 'מכאן הגשר נראה כמו סרגל, והרכבים כמו צעצועים' },
       { id: 'curtains', room: 'suite', at: [0.5, -15.8], r: 1.8, text: () => (open ? 'לסגור את הווילון' : 'לפתוח את הווילון'), run: () => { R.curt(open ? 0 : 1, 1.4); R.mem.curtains = open ? 1 : 0; if (open) return 'הים כולו שלך'; } },
       { id: 'sleep', room: 'suite', at: [-2.1, -13.4], r: 1.5, text: 'לישון עד הבוקר', sub: () => (R.mem.booked ? 'החדר שלך' : `צריך לשכור חדר · ₪${PRICE}`), run: () => {
         const go = () => R.work(2.4, 'ישנים…', () => { R.mem.booked = 0; R.call('core', 'setTime', 7, (R.ctx.clock && R.ctx.clock.day ? R.ctx.clock.day : 1) + 1); R.curt(1, 1.5); R.mem.curtains = 1; R.toast('בוקר טוב! 07:00, הים שקט, והקפה בלובי עלינו'); });
-        if (R.mem.booked) return go(); R.menu('חדר 2407 פנוי הלילה', [{ label: `לשכור ולישון · ₪${PRICE}`, run: () => { if (R.pay(PRICE, 'night')) go(); } }]); } },
+        if (R.mem.booked) return go(); R.menu('חדר 2407 פנוי הלילה', [{ label: `לשכור ולישון · ₪${PRICE}`, item: { name: 'סוויטה מול הים', say: 'מיטה רחבה, חלון מהרצפה עד התקרה, וארוחת בוקר בלובי', verb: 'לשכור ולישון', art: { view: { room: 'suite' } } }, run: () => { if (R.pay(PRICE, 'night')) go(); } }]); } },
       { id: 'coffee', room: 'suite', at: [-1.6, -9.0], r: 1.5, text: 'להכין קפה', run: () => R.work(2, 'הקפה מטפטף…', () => 'קפה חזק עם נוף. אין דבר שהם לא פותרים יחד') },
       { id: 'tub', room: 'bath', at: [7.9, -9.6], text: 'לפתוח את הברז', run: () => R.work(1.6, 'המים זורמים…', () => 'חמים בול. אבל אתה בבגדי עבודה, יוסף') },
       { id: 'mirror', room: 'bath', at: [8, -12.1], text: 'להסתכל במראה', run: () => 'קצת גריז על הלחי. סימן של יום טוב' },
