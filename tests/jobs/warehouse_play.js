@@ -67,9 +67,9 @@
       out.done = !M().active(); out.paid = money() - m0; out.flag = !!M().flag('cert_fork'); return out;
     },
     async load(shots) {
-      const m0 = money(), s = st(), out = {}, all = s.Y.site.pallets, tr = s.Y.truck, near = tr.slots.filter((q) => q.id[1] === 'A'), far = tr.slots.filter((q) => q.id[1] === 'B');
+      const m0 = money(), s = st(), out = {}, all = s.Y.site.pallets, tr = s.Y.truck, near = tr.nooks.filter((q) => q.id[1] === 'A'), far = tr.nooks.filter((q) => q.id[1] === 'B');
       T().step(4);
-      const order = s.rows.map((o) => ({ ...o })), pick = (o) => all.find((p) => !p.slot && (o.n ? p.data.n === o.n : p.data.c.id === o.c.id));
+      const order = s.rows.map((o) => ({ ...o })), pick = (o) => all.find((p) => !p.nook && (o.n ? p.data.n === o.n : p.data.c.id === o.c.id));
       const ph = (p) => (p.z < 2540 ? Math.PI : 0); // השורה הצפונית — מצפון; הדרומית — מדרום
       const bad = all.find((p) => !order.some((o) => o.n === p.data.n || (!o.n && o.c.id === p.data.c.id))); // לא בהזמנה
       out.badLift = lift(bad, ph(bad)); out.badPut = store(near[3]); out.wrongErr = s.err;
@@ -87,7 +87,7 @@
     async racks(shots) {
       const m0 = money(), s = st(), out = { top: 0, puts: [] }; let snap = false;
       for (const p of s.mine) {
-        const l = lift(p, 0), slot = s.Y.slot(p.data.to); out.top = Math.max(out.top, +slot.id[1]);
+        const l = lift(p, 0), slot = s.Y.nook(p.data.to); out.top = Math.max(out.top, +slot.id[1]);
         if (shots && slot.id[1] === '3' && !snap) { snap = true; driveIn(slot, 0, 0.9); for (let i = 0; i < 3 && s.fk.forkY < 3; i++) { F(); settle(); } await cam('warehouse_racks', [slot.x + 5.5, 5.4, slot.z + 7.5, slot.x - 0.4, 4.7, slot.z + 0.6, 55]); F(); settle(); }
         const r = store(slot); out.puts.push(`${l.got} ${slot.id} ${r.t} ${slot.pal === p}`);
       }
@@ -112,7 +112,7 @@
     },
     async clean() {
       const out = {}; T().step(60); let m = null; for (let i = 0; i < 6 && (!m || m === 'pick'); i++) { m = H.begin(); if (m === 'pick') H.abort(); }
-      const s = st(), p = s.Y.site.pallets.find((q) => q.data && !q.slot && !q.fixed); lift(p, p.z < 2540 ? Math.PI : 0); out.hadLoad = !!s.fk.load; T().step(5);
+      const s = st(), p = s.Y.site.pallets.find((q) => q.data && !q.nook && !q.fixed); lift(p, p.z < 2540 ? Math.PI : 0); out.hadLoad = !!s.fk.load; T().step(5);
       H.abort(); T().step(30); T().render();
       out.yard = count('depot-yard'); out.fork = count('forklift') + count('depot-pallet') - H.fork0; out.named = [count('forklift'), count('depot-pallet'), H.fork0]; out.panel = document.querySelectorAll('.tc-wh').length;
       out.solids = (A('city').collidersNear(1130, 2543, 60) || []).filter((b) => String(b.id).startsWith('depot-')).length; out.vid = P().vehicle();

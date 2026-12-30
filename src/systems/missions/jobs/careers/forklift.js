@@ -3,10 +3,10 @@
 //
 //   const K = depotKit(['41', …]);                          // depot_kit.js — החומר, האטלס והתוויות (מי שיצר — משחרר)
 //   const fk = createForklift(E, { K, x, z, heading, site, bounds, onEvent });
-//     E — עזרי המשימה (api, pos, play…). site — מה שיש סביב: { root: הקבוצה בסצנה שהמשטחים חוזרים אליה בהנחה, ground: y, pallets: [pallet()], slots: [], solids: [] }
-//       slots:  [{ id, x, y, z, h (כיוון המלגזה מול התא), label, kind: 'rack'|'deck', pal: null }] — מקום להניח (y — גובה הרצפה שלו בעולם)
+//     E — עזרי המשימה (api, pos, play…). site — מה שיש סביב: { root: הקבוצה בסצנה שהמשטחים חוזרים אליה בהנחה, ground: y, pallets: [pallet()], nooks: [], solids: [] }
+//       nooks:  [{ id, x, y, z, h (כיוון המלגזה מול התא), label, kind: 'rack'|'deck', pal: null }] — מקום להניח (y — גובה הרצפה שלו בעולם)
 //       solids: [{ x, z, h, hw, hl, y0, y1 }] — מה שהשיניים והמטען לא עוברים דרכו (קורות, עמודים, משטח המשאית). גבהים בעולם
-//     bounds — { x0, x1, z0, z1 }: המלגזה לא יוצאת מהחצר · onEvent(type, e): 'lift' {pal} · 'place' {pal, slot|null} · 'bump' {v} · 'refuse' {why}
+//     bounds — { x0, x1, z0, z1 }: המלגזה לא יוצאת מהחצר · onEvent(type, e): 'lift' {pal} · 'place' {pal, nook|null} · 'bump' {v} · 'refuse' {why}
 //     lift — כמה המשטח המצויר גבוה מקרקע הפיזיקה (רציף הנמל: 0.07); site.ground כולל אותו
 //   fk.vid — הרכב (נכנסים ויוצאים ב-E כמו בכל רכב; השחקן באמת יושב עליה) · fk.load — המשטח שעל השיניים, או null · fk.forkY — גובה השיניים מהקרקע
 //   fk.step(dt)   — בכל צעד משימה. fk.hint() → { text, ok } — מה F יעשה עכשיו (להציג על המסך) · fk.press() — F
@@ -68,26 +68,26 @@ function bodyGeo(K) {
   // בלון גז על המשקולת
   xcyl(g, 0.155, 0.62, 14, '#dfe4e8', { y: 1.27, z: 1.02, cap: '#b9c0c6' }); for (const s of [-1, 1]) xcyl(g, 0.163, 0.05, 14, C.red, { x: s * 0.2, y: 1.27, z: 1.02 }); xcyl(g, 0.05, 0.1, 8, '#c9a23a', { x: 0.36, y: 1.27, z: 1.02 });
   // המושב
-  g.box(0, 0.93, 0.13, 0.52, 0.1, 0.5, { col: C.seat, topCol: '#2b2e33', skip: '' }); g.bar([0, 1.0, 0.4], [0, 1.52, 0.54], 0.055, { col: C.seat }); g.box(0, 1.08, 0.46, 0.5, 0.44, 0.1, { col: C.seat, skip: '' });
+  g.box(0, 0.93, 0.13, 0.52, 0.1, 0.5, { col: C.seat, topCol: '#2b2e33', skip: '' }); g.strut([0, 1.0, 0.4], [0, 1.52, 0.54], 0.055, { col: C.seat }); g.box(0, 1.08, 0.46, 0.5, 0.44, 0.1, { col: C.seat, skip: '' });
   for (const s of [-1, 1]) g.box(s * 0.3, 1.1, 0.24, 0.06, 0.05, 0.3, { col: C.seat, ao: 0, skip: '' });
   // לוח המחוונים, ההגה וידיות ההרמה
   g.box(0, 0.56, -0.86, 0.9, 0.42, 0.16, { ...Y, ao: 0.3, skip: '' }); g.box(0, 0.98, -0.84, 0.74, 0.1, 0.22, { ...D, skip: '' }); g.quad([0.12, 1.084, -0.75], [0.32, 1.084, -0.75], [0.32, 1.084, -0.92], [0.12, 1.084, -0.92], { col: '#5fd38a' });
   const W = { x: 0, y: 1.3, z: -0.29, r: 0.185, t: 0.5 }; // במקום שבו הידיים של הנהג (drive_rigs.js: micro)
-  g.bar([0, 1.02, -0.76], [0, W.y - 0.02, W.z - 0.03], 0.03, D);
-  for (let i = 0; i < 12; i++) { const p = [i, i + 1].map((k) => { const a = (k / 12) * Math.PI * 2; return [W.x + Math.cos(a) * W.r, W.y + Math.sin(a) * W.r * Math.sin(W.t), W.z - Math.sin(a) * W.r * Math.cos(W.t)]; }); g.bar(p[0], p[1], 0.014, { ...D, ends: false }); }
-  g.bar([W.x - W.r, W.y, W.z], [W.x + W.r, W.y, W.z], 0.012, D);
-  for (let i = 0; i < 3; i++) { g.bar([0.26 + i * 0.07, 1.08, -0.78], [0.26 + i * 0.07, 1.3, -0.68], 0.008, { col: C.steel }); g.ball(0.26 + i * 0.07, 1.31, -0.675, 0.022, 0.022, 0.022, { col: i ? C.dark : C.red, n: 6, m: 4 }); }
+  g.strut([0, 1.02, -0.76], [0, W.y - 0.02, W.z - 0.03], 0.03, D);
+  for (let i = 0; i < 12; i++) { const p = [i, i + 1].map((k) => { const a = (k / 12) * Math.PI * 2; return [W.x + Math.cos(a) * W.r, W.y + Math.sin(a) * W.r * Math.sin(W.t), W.z - Math.sin(a) * W.r * Math.cos(W.t)]; }); g.strut(p[0], p[1], 0.014, { ...D, ends: false }); }
+  g.strut([W.x - W.r, W.y, W.z], [W.x + W.r, W.y, W.z], 0.012, D);
+  for (let i = 0; i < 3; i++) { g.strut([0.26 + i * 0.07, 1.08, -0.78], [0.26 + i * 0.07, 1.3, -0.68], 0.008, { col: C.steel }); g.ball(0.26 + i * 0.07, 1.31, -0.675, 0.022, 0.022, 0.022, { col: i ? C.dark : C.red, n: 6, m: 4 }); }
   // גג המגן: ארבעה עמודים, מסגרת ולוחות
   const T = 2.2, f = -0.62, b = 0.78;
   for (const s of [-1, 1]) {
-    g.bar([s * 0.47, 0.98, -0.88], [s * 0.45, T, f], 0.034, D); g.bar([s * 0.47, 0.96, 0.84], [s * 0.45, T, b], 0.034, D);
-    g.bar([s * 0.45, T, f], [s * 0.45, T, b], 0.038, D); g.box(s * 0.52, 1.52, -0.84, 0.1, 0.12, 0.08, { col: '#f7f4d8', ao: 0, skip: '' }); g.box(s * 0.52, 1.5, -0.8, 0.13, 0.16, 0.05, { ...D, skip: '' });
+    g.strut([s * 0.47, 0.98, -0.88], [s * 0.45, T, f], 0.034, D); g.strut([s * 0.47, 0.96, 0.84], [s * 0.45, T, b], 0.034, D);
+    g.strut([s * 0.45, T, f], [s * 0.45, T, b], 0.038, D); g.box(s * 0.52, 1.52, -0.84, 0.1, 0.12, 0.08, { col: '#f7f4d8', ao: 0, skip: '' }); g.box(s * 0.52, 1.5, -0.8, 0.13, 0.16, 0.05, { ...D, skip: '' });
   }
-  for (const z of [f, b]) g.bar([-0.45, T, z], [0.45, T, z], 0.038, D);
-  for (let i = 1; i < 7; i++) g.bar([-0.44, T, f + ((b - f) * i) / 7], [0.44, T, f + ((b - f) * i) / 7], 0.02, D);
+  for (const z of [f, b]) g.strut([-0.45, T, z], [0.45, T, z], 0.038, D);
+  for (let i = 1; i < 7; i++) g.strut([-0.44, T, f + ((b - f) * i) / 7], [0.44, T, f + ((b - f) * i) / 7], 0.02, D);
   g.cyl(0.3, T + 0.03, b - 0.12, 0.075, 0.06, 0.13, 10, { col: '#ff9a1f' }); g.cyl(0.3, T + 0.02, b - 0.12, 0.085, 0.085, 0.03, 10, D);
   // התורן החיצוני ובוכנות ההטיה
-  for (const s of [-1, 1]) { g.box(s * 0.36, 0.1, -1.12, 0.09, 2.05, 0.15, { col: '#30353b', ao: 0.2, skip: '' }); g.bar([s * 0.34, 0.62, -0.7], [s * 0.34, 0.9, -1.08], 0.03, { col: C.steel }); }
+  for (const s of [-1, 1]) { g.box(s * 0.36, 0.1, -1.12, 0.09, 2.05, 0.15, { col: '#30353b', ao: 0.2, skip: '' }); g.strut([s * 0.34, 0.62, -0.7], [s * 0.34, 0.9, -1.08], 0.03, { col: C.steel }); }
   for (const y of [0.16, 2.08]) g.box(0, y, -1.09, 0.76, 0.08, 0.07, { ...D, skip: '' });
   for (const s of [-1, 1]) g.cyl(s * 0.2, 0.2, -1.09, 0.035, 0.035, 1.5, 8, { col: C.steel }); // הצילינדרים
   return g.build();
@@ -109,8 +109,8 @@ function carriageGeo(K) { // הראשית: גובה פני השיניים
     g.quad([x + a, y0, z], [x + a * 0.8, y0 + 0.02, z1], [x + a * 0.8, y1 - 0.012, z1], [x + a, y1, z], { col: '#5d656d' }); g.quad([x - a * 0.8, y0 + 0.02, z1], [x - a, y0, z], [x - a, y1, z], [x - a * 0.8, y1 - 0.012, z1], { col: '#5d656d' });
     g.quad([x + a * 0.8, y0 + 0.02, z1], [x - a * 0.8, y0 + 0.02, z1], [x - a * 0.8, y1 - 0.012, z1], [x + a * 0.8, y1 - 0.012, z1], { col: '#f2b81e' });
   }
-  for (const s of [-1, 0, 1]) g.bar([s * 0.42, 0.42, z + 0.04], [s * 0.42, 1.12, z + 0.04], 0.018, { col: C.dark }); // מגן המטען
-  for (const y of [0.76, 1.12]) g.bar([-0.42, y, z + 0.04], [0.42, y, z + 0.04], 0.018, { col: C.dark });
+  for (const s of [-1, 0, 1]) g.strut([s * 0.42, 0.42, z + 0.04], [s * 0.42, 1.12, z + 0.04], 0.018, { col: C.dark }); // מגן המטען
+  for (const y of [0.76, 1.12]) g.strut([-0.42, y, z + 0.04], [0.42, y, z + 0.04], 0.018, { col: C.dark });
   return g.build();
 }
 
@@ -218,7 +218,7 @@ export function createForklift(E, opt) {
   // ---------- השיניים ----------
   const floors = () => { // הגבהים של המדפים / המשאית שמולנו (עד 3.4 מ' לפני השיניים), מלמטה למעלה
     const out = [], tip = at(LOAD_Z);
-    for (const s of site.slots || []) {
+    for (const s of site.nooks || []) {
       if (Math.abs(wrap(s.h - S.h)) > 0.75) continue;
       const dx = s.x - tip.x, dz = s.z - tip.z, ah = dx * Math.sin(S.h) - dz * Math.cos(S.h), lat = dx * Math.cos(S.h) + dz * Math.sin(S.h);
       if (ah < -0.7 || ah > 3.4 || Math.abs(lat) > 1.6) continue;
@@ -229,10 +229,10 @@ export function createForklift(E, opt) {
     return out.sort((a, b) => a - b);
   };
   const palY = () => G + S.y - PAL.pocket;
-  function slotUnder() {
+  function nookUnder() {
     const L = S.load; if (!L) return null;
     const c = at(LOAD_Z + S.off.ah, S.off.lat);
-    for (const s of site.slots || []) {
+    for (const s of site.nooks || []) {
       if (s.pal) continue;
       const dx = c.x - s.x, dz = c.z - s.z, lat = Math.abs(dx * Math.cos(s.h) + dz * Math.sin(s.h)), ah = Math.abs(dx * Math.sin(s.h) - dz * Math.cos(s.h)), dy = palY() - s.y;
       if (lat < 0.38 && ah < 0.42 && dy > -0.02 && dy < 0.5 && Math.abs(quarter(s.h - S.h)) < ANG) return s;
@@ -255,7 +255,7 @@ export function createForklift(E, opt) {
     if (Math.abs(S.want - S.y) > 0.02) return { text: 'השיניים זזות…' };
     const slow = Math.abs(S.speed) < 0.45;
     if (S.load) {
-      const s = slotUnder();
+      const s = nookUnder();
       if (s) return slow ? { ok: true, text: `F — הנח ${s.label ? 'ב' + s.label : 'כאן'}`, run: () => put(s) } : { text: 'עצור — ואז F להניח' };
       const F = floors();
       if (F.length) {
@@ -277,22 +277,22 @@ export function createForklift(E, opt) {
   function take(p) {
     const r = rel(p);
     S.load = p; S.off = { lat: r.lat, ah: r.ah, dh: wrap(p.h - S.h) };
-    if (p.slot) { p.slot.pal = null; p.slot = null; S.fromSlot = true; }
+    if (p.nook) { p.nook.pal = null; p.nook = null; S.fromNook = true; }
     p.y0 = p.y; car.attach(p.mesh);
     // מהרצפה — לגובה נסיעה; מהמדף — רק קצת מעליו, ואז יוצאים אחורה
     const base = p.y - G; S.want = base > 0.2 ? base + DROP + OVER : CARRY; E.play('pickup'); ev('lift', { pal: p });
   }
   function put(s) {
     if (!s && !clearDown(DROP)) { ev('refuse', { why: 'אין כאן מקום להניח' }); return; }
-    S.placing = { slot: s }; S.want = (s ? s.y - G : 0) + DROP; E.play('motor');
+    S.placing = { nook: s }; S.want = (s ? s.y - G : 0) + DROP; E.play('motor');
   }
   function drop() {
-    const L = S.load, s = S.placing.slot, c = at(LOAD_Z + S.off.ah, S.off.lat);
+    const L = S.load, s = S.placing.nook, c = at(LOAD_Z + S.off.ah, S.off.lat);
     L.x = c.x; L.z = c.z; L.h = wrap(S.h + S.off.dh); L.y = s ? s.y : G;
     (site.root || root.parent).add(L.mesh); putPallet(L);
-    if (s) { s.pal = L; L.slot = s; }
+    if (s) { s.pal = L; L.nook = s; }
     S.load = null; S.placing = null; S.y = S.want = L.y - G + LOW; S.low = true; S.outX = S.x; S.outZ = S.z;
-    E.play('place'); ev('place', { pal: L, slot: s || null });
+    E.play('place'); ev('place', { pal: L, nook: s || null });
   }
   function step(dt) {
     if (S.dead) return;
@@ -312,7 +312,7 @@ export function createForklift(E, opt) {
     pose: () => ({ x: S.x, z: S.z, h: S.h }), mounted: () => { try { return E.api('player').vehicle() === vid; } catch { return false; } },
     hint: () => { const p = plan(); return p ? { text: p.text, ok: !!p.ok, floor: !!p.floor, pal: p.pal || null } : null; },
     press() { const p = plan(); if (p && p.run) { p.run(); return true; } return false; },
-    slot: slotUnder,
+    nook: nookUnder,
     /** איפה תעמוד המלגזה כדי שהמשטח/התא יהיה בדיוק על השיניים (לבדיקות ולסימון על הקרקע) */
     poseFor: (o, h) => ({ x: o.x - Math.sin(h) * LOAD_Z, z: o.z + Math.cos(h) * LOAD_Z, heading: h }),
     dispose() {

@@ -15,8 +15,8 @@ const ID = ['tour-0', 'tour-1', 'tour-2', 'tour-3'];
 let DATA = null;
 
 const camera = () => shape('tour-camera', (g) => { g.box(0, -0.05, 0, 0.13, 0.085, 0.06, { col: '#23262b', skip: '' }); g.cyl(0, 0, 0, 0.001, 0.001, 0.001, 3, {}); g.box(0, -0.035, -0.05, 0.055, 0.055, 0.05, { col: '#4a4f57', skip: '' }); g.box(0.04, 0.036, 0, 0.03, 0.015, 0.03, { col: '#d8dde2', skip: '' }); });
-const flashMesh = () => shape('tour-flash', (g) => { g.ball(0, 0, 0, 0.16, 0.16, 0.16, { col: '#ffffff', n: 6, m: 4 }); g.bar([-0.5, 0, 0], [0.5, 0, 0], 0.012, { col: '#ffffff' }); g.bar([0, -0.4, 0], [0, 0.4, 0], 0.012, { col: '#ffffff' }); }, true);
-const flag = () => shape('tour-flag', (g) => { g.bar([0, 0, 0], [0, 2.3, 0], 0.022, { col: '#d9dde0' }); g.box(0.36, 1.75, 0, 0.7, 0.45, 0.02, { col: COL, skip: '' }); g.box(0.36, 1.92, 0, 0.7, 0.1, 0.026, { col: '#ffd23f', skip: '' }); g.cyl(0, 0, 0, 0.2, 0.16, 0.08, 10, { col: '#3a3f45' }); });
+const flashMesh = () => shape('tour-flash', (g) => { g.ball(0, 0, 0, 0.16, 0.16, 0.16, { col: '#ffffff', n: 6, m: 4 }); g.strut([-0.5, 0, 0], [0.5, 0, 0], 0.012, { col: '#ffffff' }); g.strut([0, -0.4, 0], [0, 0.4, 0], 0.012, { col: '#ffffff' }); }, true);
+const flag = () => shape('tour-flag', (g) => { g.strut([0, 0, 0], [0, 2.3, 0], 0.022, { col: '#d9dde0' }); g.box(0.36, 1.75, 0, 0.7, 0.45, 0.02, { col: COL, skip: '' }); g.box(0.36, 1.92, 0, 0.7, 0.1, 0.026, { col: '#ffd23f', skip: '' }); g.cyl(0, 0, 0, 0.2, 0.16, 0.08, 10, { col: '#3a3f45' }); });
 
 function vanDress(R, vid) { // שלט על הגג ופס בצד
   const o = R.V.object3d(vid), v = R.V.get(vid), sp = v && R.V.spec(v.type);

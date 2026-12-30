@@ -7,6 +7,7 @@ import * as B from './berths.js';
 import { createState } from './state.js';
 import { createDock } from './dock.js';
 import { createFleet } from './fleet.js';
+import { createBoatShop } from './shop.js';
 import { createGlide, routeIn, routeOut, routeHome } from './glide.js';
 
 const NEAR = 12, FAR = 20;        // מ' מהמזח שליד הסירה: סירה שלך נולדת כרכב / חוזרת להיות תמונה (fleet.js)
@@ -18,7 +19,7 @@ const LIFT_T = 4, LIFT_Y = 1.9;   // עבודה: הסירה עולה מהמים
 const hyp = Math.hypot;
 
 export default function create() {
-  let ctx = null, S = null, dock = null, fleet = null, tick = 0, loaded = false;
+  let ctx = null, S = null, shopUi = null, dock = null, fleet = null, tick = 0, loaded = false;
   const call = (id, fn, ...a) => { try { const s = ctx.api(id); return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
   const toast = (t, kind = 'info', ms) => call('ui', 'toast', t, { kind, icon: 'anchor', ...(ms ? { ms } : {}) });
   const msg = (t) => call('ui', 'phoneMessage', 'חנות הסירות', t, { app: 'boats' });
@@ -312,7 +313,9 @@ export default function create() {
 
   // ---------- F: הדלפק, סירה למכירה, המעגנים, הדלק ----------
   let nextView = null; // מה האפליקציה תציג כשתיפתח
-  const open = (view, id) => { nextView = { view, arg: id || null }; call('ui', 'openPhone', 'boats'); return true; };
+  const phone = (view, id) => { nextView = { view, arg: id || null }; call('ui', 'openPhone', 'boats'); return true; };
+  // על המזח קונים במסך הקנייה הגדול (shop.js); הסירות שלך, הסתכלות על סירה אמיתית ומרחוק — באפליקציה
+  const open = (view, id) => ((view === 'shop' || view === 'model') && shopUi && atPier() && mode() === 'foot' ? shopUi.open(view === 'model' ? id : null) : phone(view, id));
   const atPier = () => P0.x > B.PIER.x0 - 12 && P0.x < B.PIER.x1 + 14 && Math.abs(P0.z - 1050) < 22;
 
   // ---------- תצוגה לפני קנייה: המצלמה סביב הסירה האמיתית במזח, והצבע שבוחרים מופיע עליה מיד ----------
@@ -356,6 +359,7 @@ export default function create() {
       }
     }
     if ((pl && pl.id + pl.sub) === (place && place.id + place.sub)) return;
+    if (pl && !place) call('ui', 'preloadShop'); // הציורים של מסך הקנייה
     if (place) call('ui', 'removePlace', 'boats');
     place = pl;
     if (pl) call('ui', 'addPlace', { id: 'boats', name: pl.name, sub: pl.sub, x: p.x, z: p.z, r: 60, app: ['boats'], open: pl.fn || (() => open(pl.view, pl.arg)) });
@@ -409,6 +413,7 @@ export default function create() {
     moving: () => { mv.length = 0; for (const u of units.values()) if (u.glide && u.vid && u.glide.speed > 0.5) mv.push({ id: u.vid, x: u.glide.pose.x, z: u.glide.pose.z, h: u.glide.pose.heading, v: u.glide.speed, L: u.mdl.len, B: u.mdl.beam }); return mv; },
     calm: (x, z) => x > 775 && x < 936 && z > 1000 && z < 1240,
     dock: (id) => { const u = units.get(id); if (!u || !u.vid || call('player', 'vehicle') !== u.vid) return false; home(u); return true; }, // לקשור מיד במקום (משימות)
+    placeNear: () => !!place && mode() === 'foot', // F עכשיו שייך לסירה שלידו או לדלפק (הדיג החופשי על המזח מפנה את המקום)
     preview, atPier, takeView: () => { const v = nextView; nextView = null; return v; },
     catalog: () => ({ types: TYPES, up: UP, hulls: HULLS, stripes: STRIPES, designs: DESIGNS, classes: CLASS_HE, names: { ...EXTRA_NAMES, ...Object.fromEntries([...STRIPES, ...HULLS]) } }),
     statsOf: (id, up) => { const m = modelOf(id); return m ? statsOf(m, up || { fishing: m.fish0 }) : null; }, upMax: (id, c) => upMax(modelOf(id), c), upPrice: (id, c, l) => upPrice(modelOf(id), c, l),
@@ -422,6 +427,7 @@ export default function create() {
       ctx = c;
       S = createState({ money: () => call('economy', 'money') || 0, spend: (n, r) => call('economy', 'spend', n, r) === true, earn: (n, r) => call('economy', 'add', n, r) });
       for (const b of B.SHOW) units.set(b.id, { key: b.id, kind: 'show', berth: b, mdl: MOD[b.model], vid: null, glide: null, rec: null, spec: null, out: null });
+      shopUi = createBoatShop(ctx, { call, toast, can: (id) => S.canBuy(id), buy, tryBoat, owned: () => S.data.boats, look: (id) => phone('model', id), mine: () => phone('berth') });
       ctx.on('player:exit-vehicle', (e) => { if (e) onExit(e.vid); });
       ctx.on('player:exit-blocked', (e) => { if (e) onBlocked(e); });
       ctx.on('player:enter-vehicle', (e) => { if (e) onEnter(e.vid); });

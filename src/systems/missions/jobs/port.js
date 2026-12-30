@@ -235,27 +235,27 @@ const fork = {
   start(M, s, st, E) {
     const n = portRank(E) >= 4 ? 4 : 3, G = (E.api('world').heightAt(FORK.start.x, FORK.start.z) || 2.6) + LIFT, T = tools;
     st.K = T.depotKit(FORK.goods.map((g) => g.label));
-    const root = st.root = sceneGroup(E, 'port-fork'), site = { root, ground: G, pallets: [], slots: [], solids: [] };
+    const root = st.root = sceneGroup(E, 'port-fork'), site = { root, ground: G, pallets: [], nooks: [], solids: [] };
     for (let i = 0; i < n; i++) {
       const q = FORK.items[i], g = FORK.goods[i], d = FORK.drops[i];
       const p = T.pallet(st.K, { ...g, h: 0.95, x: q.x, y: G, z: q.z, h0: q.h });
       root.add(p.mesh); site.pallets.push(p);
-      site.slots.push({ id: 'd' + i, x: d.x, y: G, z: d.z, h: d.h, label: `סימון ${i + 1}`, kind: 'deck', pal: null });
+      site.nooks.push({ id: 'd' + i, x: d.x, y: G, z: d.z, h: d.h, label: `סימון ${i + 1}`, kind: 'deck', pal: null });
     }
     st.site = site; st.n = n; st.bumps = 0;
-    st.fk = T.createForklift(E, { K: st.K, x: FORK.start.x, z: FORK.start.z, heading: FORK.start.h, site, bounds: FORK.bounds, lift: LIFT, onEvent: (t, e) => { if (t === 'bump') st.bumps++; else if (t === 'refuse') E.notify(e.why, { kind: 'warn' }); else if (t === 'place' && e.slot) E.notify(`משטח ${fork.count(st)} מתוך ${n} במקום`, { kind: 'ok' }); E.stepChanged(M); } });
+    st.fk = T.createForklift(E, { K: st.K, x: FORK.start.x, z: FORK.start.z, heading: FORK.start.h, site, bounds: FORK.bounds, lift: LIFT, onEvent: (t, e) => { if (t === 'bump') st.bumps++; else if (t === 'refuse') E.notify(e.why, { kind: 'warn' }); else if (t === 'place' && e.nook) E.notify(`משטח ${fork.count(st)} מתוך ${n} במקום`, { kind: 'ok' }); E.stepChanged(M); } });
     st.unmark = PORT.shift.marks('padPallet', () => {
-      const L = st.fk.load, out = [], u = L && st.fk.slot();
-      for (const q of site.slots) if (!q.pal) out.push({ x: q.x, z: q.z, h: q.h, ok: q === u });
+      const L = st.fk.load, out = [], u = L && st.fk.nook();
+      for (const q of site.nooks) if (!q.pal) out.push({ x: q.x, z: q.z, h: q.h, ok: q === u });
       const p = !L && fork.next(st);
       if (p) out.push({ x: p.x, z: p.z, h: p.h, ok: !!(st.hint && st.hint.pal === p), s: 1.12 });
       return out;
     });
     st.T = TIME.fork + (n - 3) * 60; st.sub = 'walk';
   },
-  count: (st) => st.site.slots.reduce((a, q) => a + (q.pal ? 1 : 0), 0),
-  next(st) { const f = st.fk.pose(); let b = null; for (const p of st.site.pallets) if (!p.slot && p !== st.fk.load && (!b || D(p, f) < D(b, f))) b = p; return b; },
-  drop(st) { const f = st.fk.pose(); let b = null; for (const q of st.site.slots) if (!q.pal && (!b || D(q, f) < D(b, f))) b = q; return b; },
+  count: (st) => st.site.nooks.reduce((a, q) => a + (q.pal ? 1 : 0), 0),
+  next(st) { const f = st.fk.pose(); let b = null; for (const p of st.site.pallets) if (!p.nook && p !== st.fk.load && (!b || D(p, f) < D(b, f))) b = p; return b; },
+  drop(st) { const f = st.fk.pose(); let b = null; for (const q of st.site.nooks) if (!q.pal && (!b || D(q, f) < D(b, f))) b = q; return b; },
   tick(M, s, st, E, dt) {
     const fk = st.fk;
     if (!E.vehicle(fk.vid)) return { fail: 'vehicle' };

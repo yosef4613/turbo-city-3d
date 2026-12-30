@@ -117,7 +117,7 @@ const MODES = {
     },
     // איזה שורות מולאו עכשיו, ומי מיותר על המשאית
     check(st, s) {
-      const on = st.Y.truck.slots.filter((q) => q.pal).map((q) => q.pal), used = new Set();
+      const on = st.Y.truck.nooks.filter((q) => q.pal).map((q) => q.pal), used = new Set();
       const rows = s.plan.order.map((o) => ({ ...o, ok: false }));
       for (const pass of [0, 1]) for (const o of rows) { if (o.ok || !!o.n !== !pass) continue; const p = on.find((q) => !used.has(q) && (o.n ? q.data.n === o.n : q.data.c.id === o.c.id)); if (p) { used.add(p); o.ok = true; } }
       return { rows, bad: on.filter((p) => !used.has(p)) };
@@ -133,7 +133,7 @@ const MODES = {
       return null;
     },
     place(M, s, st, E, e) {
-      if (!e.slot || e.slot.kind !== 'deck') return;
+      if (!e.nook || e.nook.kind !== 'deck') return;
       if (MODES.load.check(st, s).bad.includes(e.pal)) { mistake(M, st, E, s, `משטח ${e.pal.data.n} (${e.pal.data.c.name}) לא בהזמנה — הורד אותו`); if (st.driver) st.driver.set('wave'); } else { E.notify(`משטח ${e.pal.data.n} על המשאית ✓`, { kind: 'ok', now: true }); E.play('ding'); }
     },
     goal: (st) => (st.sub === 'leave' ? 'המשאית יוצאת לדרך…' : st.full ? 'ההזמנה מלאה — סע אחורה (S) והתרחק מהמשאית' : st.bad ? 'יש על המשאית משטח שלא בהזמנה — הורד אותו' : st.fk.load ? 'הבא את המשטח לצד המשאית, הרם (F), היכנס והנח' : 'מצא משטח מההזמנה, הכנס את השיניים והרם (F)'),
@@ -144,25 +144,25 @@ const MODES = {
   racks: {
     build(st, s) {
       const Y = st.Y;
-      s.plan.full.forEach((f, i) => Y.addPallet(pallet(st.K, { color: f.c.hex, kind: i % 3 === 1 ? 'carton' : f.c.kind, slotId: f.s, h: f.s[1] === '3' ? 0.85 : 1.0, id: 'full' + i })));
+      s.plan.full.forEach((f, i) => Y.addPallet(pallet(st.K, { color: f.c.hex, kind: i % 3 === 1 ? 'carton' : f.c.kind, nookId: f.s, h: f.s[1] === '3' ? 0.85 : 1.0, id: 'full' + i })));
       for (const p of Y.site.pallets) p.fixed = true;
       s.plan.pallets.forEach((p, i) => Y.addPallet(pallet(st.K, { label: p.n, color: p.c.hex, kind: p.c.kind, x: 1121.5 + i * 4, z: 2541, data: p })));
       st.mine = Y.site.pallets.filter((p) => p.data); st.goalPad = padMesh(st, 1.5, 1.2, GREEN);
     },
     tick(M, s, st, E) {
-      const L = st.fk.load, q = L && L.data ? st.Y.slot(L.data.to) : null;
+      const L = st.fk.load, q = L && L.data ? st.Y.nook(L.data.to) : null;
       if (L !== st.was) { st.was = L; E.stepChanged(M); }
       putPad(st, st.goalPad, q ? { x: q.x, y: q.y, z: q.z + 0.02 } : null, 0, 0.03);
-      if (!L && st.mine.every((p) => p.slot && p.slot.id === p.data.to) && !st.fk.busy) { if (!st.end) { st.end = true; E.stepChanged(M); } if (st.fk.pose().z > 2530.6) return 'done'; }
+      if (!L && st.mine.every((p) => p.nook && p.nook.id === p.data.to) && !st.fk.busy) { if (!st.end) { st.end = true; E.stepChanged(M); } if (st.fk.pose().z > 2530.6) return 'done'; }
       return null;
     },
     place(M, s, st, E, e) {
-      if (!e.slot || !e.pal.data) return;
-      if (e.slot.id === e.pal.data.to) { E.notify(`משטח ${e.pal.data.n} במדף ${e.slot.id} ✓`, { kind: 'ok', now: true }); E.play('ding'); } else mistake(M, st, E, s, `משטח ${e.pal.data.n} שייך למדף ${e.pal.data.to}, לא ל־${e.slot.id}`);
+      if (!e.nook || !e.pal.data) return;
+      if (e.nook.id === e.pal.data.to) { E.notify(`משטח ${e.pal.data.n} במדף ${e.nook.id} ✓`, { kind: 'ok', now: true }); E.play('ding'); } else mistake(M, st, E, s, `משטח ${e.pal.data.n} שייך למדף ${e.pal.data.to}, לא ל־${e.nook.id}`);
     },
     goal: (st) => { const L = st.fk.load; return st.end ? 'הכול במקום — סע אחורה (S) מהמדף' : L && L.data ? `משטח ${L.data.n} ← מדף ${L.data.to}: עמודה ${L.data.to[0]}, קומה ${L.data.to[1]}. F מרים קומה, ואז היכנס והנח` : 'הרם משטח מהשורה (F) — הכתובת שלו ברשימה'; },
-    target: (st) => { const L = st.fk.load, q = L && L.data ? st.Y.slot(L.data.to) : null; if (q) return { x: q.x, z: q.z + 1.6, radius: 1.5, label: 'מדף ' + q.id }; const p = st.mine.find((x) => !(x.slot && x.slot.id === x.data.to)); return p && !st.end ? { x: p.x, z: p.z, radius: 1.5, label: 'משטח ' + p.data.n } : null; },
-    rows: (st) => st.mine.map((p) => ({ text: `משטח ${p.data.n}`, right: '← ' + p.data.to, color: p.data.c.hex, ok: !!(p.slot && p.slot.id === p.data.to), on: st.fk.load === p })),
+    target: (st) => { const L = st.fk.load, q = L && L.data ? st.Y.nook(L.data.to) : null; if (q) return { x: q.x, z: q.z + 1.6, radius: 1.5, label: 'מדף ' + q.id }; const p = st.mine.find((x) => !(x.nook && x.nook.id === x.data.to)); return p && !st.end ? { x: p.x, z: p.z, radius: 1.5, label: 'משטח ' + p.data.n } : null; },
+    rows: (st) => st.mine.map((p) => ({ text: `משטח ${p.data.n}`, right: '← ' + p.data.to, color: p.data.c.hex, ok: !!(p.nook && p.nook.id === p.data.to), on: st.fk.load === p })),
   },
   // ----- ליקוט ברגל -----
   pick: {

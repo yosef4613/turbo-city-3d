@@ -7,12 +7,17 @@ import { COLORS, RTG, CENTER, BOX_H, OWNERS } from './plan.js';
 const NEAR = 1300;          // מ' מהמצלמה למרכז הנמל
 const DETAIL = 105;         // מכולה עם צלעות ודלתות / קופסה פשוטה
 const NUM_R = 85;           // מספרים על המכולות
+const STILL = 320;          // כמה מכולות עומדות יש להן מקום ברשת הקבועה (מעבר לזה — בשכבה המשותפת)
+const REST = 12;            // פריימים בלי תזוזה עד שמכולה נחשבת עומדת
+const TINY = 700;           // מעבר לזה גורר, כבלים ותופסן הם פיקסל או שניים — לא מציירים
+const SPAN = 480;           // רדיוס הנמל, עם הרציפים
 const TRACT_COL = ['#efb310', '#e9ecec', '#e2661a'].map((c) => new THREE.Color(c));
 
 export function createView({ ctx, group, sim, road, far: F, rail }) {
   const cols = COLORS.map((c) => new THREE.Color(c)), WHITE = new THREE.Color(1, 1, 1);
   const sh = {};
-  let nums = null, built = 0;
+  let nums = null, built = 0, still = null;
+  const freeK = [], held = new Set(); // still — מכולות שעומדות (farcars.createStill): המקומות הפנויים, ומי שמחזיק מקום
   // הצורות — מנה אחת לכל פריים (בלי עצירה)
   const lamps = (g) => (g.userData && g.userData.lamps ? { g: g.userData.lamps, glow: 1 } : null);
   const one = (g, tint) => { const s = F.shape([{ g, tint }, lamps(g)]); g.dispose(); return s; };
@@ -26,6 +31,11 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
   const steps = [
     () => { sh.b40 = one(M.box(12.19), 1); sh.b20 = one(M.box(6.06), 1); },
     () => { sh.p40 = one(plain(12.19), 1); sh.p20 = one(plain(6.06), 1); },
+    () => { // הערימות (still): אותן ארבע צורות, לפי הסדר b40 b20 p40 p20
+      if (!F.createStill) return;
+      const G = [M.box(12.19), M.box(6.06), plain(12.19), plain(6.06)].map((g) => { const q = F.build([{ g, tint: 1 }]); g.dispose(); return q; });
+      still = F.createStill('port-stacks', STILL, G, new THREE.Sphere(new THREE.Vector3(CENTER.x, 6, CENTER.z), SPAN)); for (let k = STILL - 1; k >= 0; k--) freeK.push(k);
+    },
     () => { sh.rtg = one(M.rtgFrame(RTG.span, RTG.h)); },
     () => { sh.trolley = one(M.rtgTrolley()); sh.s40 = one(M.spreader(12.19)); sh.s20 = one(M.spreader(6.06)); sh.cable = one(M.cable()); },
     () => { sh.tr = one(M.ttractor()); sh.tl = one(M.ttrailer()); },
@@ -69,19 +79,42 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     if (d2 < NUM_R * NUM_R) { const k = slotFor(b, clock); if (k >= 0) nums.put(m, b.len, k); }
   }
   const _u = new THREE.Matrix4();
+  // מכולה שעומדת: נכתבת פעם אחת לרשת הקבועה. בכל פריים רק מרחק — פרטים מקרוב ומספר
+  function rest(b, c) {
+    const e = c.m.elements, dx = e[12] - cam.x, dy = e[13] - cam.y, dz = e[14] - cam.z, d2 = dx * dx + dy * dy + dz * dz, g = (d2 < DETAIL * DETAIL ? 0 : 2) + (b.len > 9 ? 0 : 1);
+    if (c.k < 0) { c.k = freeK.pop(); held.add(b); still.set(c.k, g, c.m, cols[b.ci]); } else still.kind(c.k, g);
+    c.f = draws; count++; b.dr = draws;
+    if (d2 < NUM_R * NUM_R) { const k = slotFor(b, clock); if (k >= 0) nums.put(c.m, b.len, k); }
+  }
+  const fresh = () => ({ x: NaN, y: 0, z: 0, h: 0, oz: 0, n: 0, k: -1, f: 0, sl: null, m: new THREE.Matrix4() }); // k — המקום ברשת הקבועה, n — כמה פריימים היא עומדת
+  function letGo(b) { const c = b.at; still.hide(c.k); freeK.push(c.k); c.k = -1; held.delete(b); }
   function drawUnit(u) {
     if (u.sh) { // על הסיפון: עם הנדנוד של האונייה
       const sl = u.slot; if (!sl || !u.sh.obj) return;
+      // מרחוק (מעל 600 מ') ואונייה קשורה: הנדנוד קטן מפיקסל — המכולות עומדות ברשת הקבועה, והמקום מתעדכן פעם בשנייה
+      if (still && !(u.sh.vs > 0.01) && d2xz(u.sh.x, u.sh.z) > 360000) {
+        const n = u.boxes.length;
+        for (let i = 0; i < n; i++) {
+          const b = u.boxes[i], c = b.at || (b.at = fresh());
+          if (c.sl !== sl || c.k < 0 || (draws + b.ci) % 60 === 0) {
+            u.sh.obj.updateMatrix(); c.m.makeTranslation(0, 0, b.oz).premultiply(_u.makeTranslation(sl.x, sl.y, sl.z).premultiply(u.sh.obj.matrix));
+            c.sl = sl; c.x = NaN; c.n = 0; if (c.k >= 0) letGo(b);
+          }
+          if (c.k >= 0 || freeK.length) rest(b, c); else drawAt(b, c.m);
+        }
+        return;
+      }
       u.sh.obj.updateMatrix();
       _u.makeTranslation(sl.x, sl.y, sl.z).premultiply(u.sh.obj.matrix);
     } else { // רוב המכולות עומדות בערימה: המטריצה של כל אחת נשמרת, ומחושבת שוב רק כשהיא זזה
       for (let i = 0; i < u.boxes.length; i++) {
-        const b = u.boxes[i], c = b.at || (b.at = { x: NaN, y: 0, z: 0, h: 0, oz: 0, m: new THREE.Matrix4() });
+        const b = u.boxes[i], c = b.at || (b.at = fresh());
         if (c.x !== u.x || c.y !== u.y || c.z !== u.z || c.h !== u.h || c.oz !== b.oz) {
           c.x = u.x; c.y = u.y; c.z = u.z; c.h = u.h; c.oz = b.oz;
           _q.setFromAxisAngle(UP, -u.h); c.m.makeTranslation(0, 0, b.oz).premultiply(_u.compose(_p.set(u.x, u.y, u.z), _q, _s.set(1, 1, 1)));
-        }
-        drawAt(b, c.m);
+          c.n = 0; if (c.k >= 0) letGo(b); // זזה: חוזרת לשכבה המשותפת עד שתעמוד שוב
+        } else if (c.n < REST) c.n++;
+        if (still && c.n >= REST && (c.k >= 0 || (freeK.length && (u.x - CENTER.x) ** 2 + (u.z - CENTER.z) ** 2 < (SPAN - 20) ** 2))) rest(b, c); else drawAt(b, c.m);
       }
       return;
     }
@@ -110,8 +143,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
   // ציור נוסף (shift.js): { active(d2xz) → bool, draw(K) }
   const extra = [], K = { F: null, M4: THREE.Matrix4, d2: d2xz, sh, put, stacker: drawStacker, drawBox };
 
-  // מרחוק (מעל 600 מ') וכשהנמל כולו מחוץ לשדה הראייה — אין מה לצייר בחצר. SPAN: רדיוס הנמל, עם הרציפים
-  const SPAN = 480;
+  // מרחוק (מעל 600 מ') וכשהנמל כולו מחוץ לשדה הראייה — אין מה לצייר בחצר
   function ahead(camera) {
     const dx = CENTER.x - cam.x, dz = CENTER.z - cam.z, d = Math.hypot(dx, dz); if (d < 600) return true;
     const e = camera.matrixWorld.elements, fx = -e[8], fz = -e[10], l = Math.hypot(fx, fz); if (l < 0.6 || !camera.fov) return true; // מבט תלול למטה
@@ -130,6 +162,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     if (!any && rail && d2xz(rail.air.x, rail.air.z) < 700 * 700) any = true;
     if (!any && road.ready()) for (const d of road.dests) if (d2xz(d.D.x || d.D.d1, d.D.z || d.D.face) < 420 * 420) { any = true; break; }
     if (!any) for (const e of extra) if (e.active(d2xz)) { any = true; break; }
+    if (still) still.mesh.visible = any && inPort;
     if (!any) { if (nums && nums.mesh.visible) { nums.begin(); nums.end(); } return; }
     if (built < steps.length) { steps[built++](); return; }
     nums.begin(); painted = 0; count = 0; draws++;
@@ -137,9 +170,11 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     if (inPort) {
       for (const c of sim.rtg) {
         put(sh.rtg, RTG.cx, sim.gy - 0.02, c.a, 0);
+        if (d2xz(c.x, c.z) > TINY * TINY) continue;
         hook(c.x, c.y, c.z, 0, lenOf(c), sim.gy + RTG.h);
       }
       for (const t of S.tractors) {
+        if (d2xz(t.x, t.z) > TINY * TINY) continue;
         put(sh.tr, t.x, t.gy, t.z, t.h, TRACT_COL[t.col]);
         put(sh.tl, t.x, t.gy, t.z, t.th);
       }
@@ -156,10 +191,11 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
       if (u.wagon) { if (rail && rail.wagonMatrix(u.wagon - 1, _u)) { const e = _u.elements; if (d2xz(e[12], e[14]) < NEAR * NEAR) for (const b of u.boxes) drawBox(b, _u); } continue; }
       if (u.truck) continue;
       const x = u.sh ? u.sh.x : u.x, z = u.sh ? u.sh.z : u.z;
-      if (d2xz(x, z) > NEAR * NEAR || (x - cam.x) * bx + (z - cam.z) * bz < -70) continue;
+      if (d2xz(x, z) > NEAR * NEAR || ((x - cam.x) * bx + (z - cam.z) * bz < -70 && !(u.boxes[0].at && u.boxes[0].at.k >= 0))) continue;
       if (u.sh && u.sh.obj && u.sh.phases && u.sh.phases[u.sh.ph].kind === 'away') continue;
       drawUnit(u);
     }
+    if (inPort) for (const b of held) if (b.at.f !== draws) letGo(b); // נלקחה מהערימה (משאית, קרון, אונייה) או יצאה מהנמל
     // על משאיות הכביש: התנוחה המדויקת של הרכב המצויר
     if (road.ready()) {
       const V = ctx.api('vehicles');
@@ -185,5 +221,5 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
   }
   let night = -1;
   void BOX_H; void OWNERS;
-  return { frame, extra, night(n) { if (nums && n !== night) { night = n; nums.night(n); } }, stats: () => ({ boxes: count, built, draws }), dispose() { if (nums) { group.remove(nums.mesh); nums.dispose(); } } };
+  return { frame, extra, night(n) { if (nums && n !== night) { night = n; nums.night(n); } }, stats: () => ({ boxes: count, built, draws, still: held.size }), dispose() { if (still) still.dispose(); if (nums) { group.remove(nums.mesh); nums.dispose(); } } };
 }

@@ -19,7 +19,7 @@ const INK = '#23262b';
 export function yardY(E) { const h = E.api('world').heightAt(YARD.cx, YARD.cz); return (Number.isFinite(h) ? h : 2.6) + 0.05; }
 
 export function createYard(E, K) {
-  const G = yardY(E), root = sceneGroup(E, 'depot-yard'), site = { root, ground: G, pallets: [], slots: [], solids: [] };
+  const G = yardY(E), root = sceneGroup(E, 'depot-yard'), site = { root, ground: G, pallets: [], nooks: [], solids: [] };
   const boxes = [], people = [], jobs = [], extra = [];
   let truck = null, dead = false;
   const solid = (x0, x1, z0, z1, h, y = G) => { const s = addSolid(E, x0, x1, z0, z1, y, h); boxes.push(s); return s; };
@@ -44,7 +44,7 @@ export function createYard(E, K) {
     const D = 1.1, z0 = RACK.z - D / 2, z1 = RACK.z + D / 2, X = (i) => RACK.x0 + i * RACK.bay, H = 4.7;
     for (let i = 0; i <= RACK.n; i++) {
       for (const z of [z0, z1]) g.box(X(i), G, z, 0.1, H, 0.1, { col: '#2563a8', ao: 0.4 });
-      for (let k = 0; k < 4; k++) g.bar([X(i), G + 0.3 + k * 1.1, k % 2 ? z0 : z1], [X(i), G + 1.4 + k * 1.1, k % 2 ? z1 : z0], 0.022, { col: '#3a78bd', ends: false });
+      for (let k = 0; k < 4; k++) g.strut([X(i), G + 0.3 + k * 1.1, k % 2 ? z0 : z1], [X(i), G + 1.4 + k * 1.1, k % 2 ? z1 : z0], 0.022, { col: '#3a78bd', ends: false });
       g.box(X(i), G, z1 + 0.16, 0.2, 0.42, 0.14, { cell: 'hazard', ao: 0.2 }); // מגן עמוד
       site.solids.push({ x: X(i), z: RACK.z, h: 0, hw: 0.05, hl: D / 2, y0: G, y1: G + H });
     }
@@ -57,7 +57,7 @@ export function createYard(E, K) {
       }
       const ly = l ? y - 0.15 : G + RACK.lv[1] - 0.43; // התווית: על הקורה; של הקומה התחתונה — לוחית תלויה מתחת לקורה הראשונה
       const lx = l ? x : x, c = { cell: K.label(n) }; g.quad([lx - 0.3, ly, z1 + 0.045], [lx + 0.3, ly, z1 + 0.045], [lx + 0.3, ly + 0.17, z1 + 0.045], [lx - 0.3, ly + 0.17, z1 + 0.045], c);
-      site.slots.push({ id: n, label: 'מדף ' + n, x, y, z: RACK.z, h: 0, kind: 'rack', pal: null });
+      site.nooks.push({ id: n, label: 'מדף ' + n, x, y, z: RACK.z, h: 0, kind: 'rack', pal: null });
     }
     // גגון, ושלט גדול בחזית
     const a = X(0) - 0.5, b = X(RACK.n) + 0.5, W = b - a;
@@ -103,12 +103,12 @@ export function createYard(E, K) {
     // צד המים: מחסומי בטון ומעקה
     for (let x = YARD.x0 + 1.5; x < YARD.x1 - 1; x += 3) { g.box(x, G, YARD.z1 - 0.7, 2.9, 0.22, 0.62, { cell: 'concrete', col: '#cfcdc6', ao: 0.3 }); g.box(x, G + 0.22, YARD.z1 - 0.7, 2.9, 0.46, 0.26, { cell: 'concrete', col: '#d8d6cf', ao: 0 }); if (((x - YARD.x0) / 3 | 0) % 2) g.quad([x - 1.4, G + 0.36, YARD.z1 - 0.835], [x - 1.4, G + 0.56, YARD.z1 - 0.835], [x + 1.4, G + 0.56, YARD.z1 - 0.835], [x + 1.4, G + 0.36, YARD.z1 - 0.835], { cell: 'hazard', uv: [0, 0, 1, 1] }); }
     for (let x = YARD.x0 + 1; x < YARD.x1; x += 5) g.box(x, G + 0.6, YARD.z1 - 0.7, 0.06, 0.65, 0.06, { col: '#e9edf0', ao: 0 });
-    for (const y of [0.92, 1.22]) g.bar([YARD.x0 + 1, G + y, YARD.z1 - 0.7], [YARD.x1 - 1, G + y, YARD.z1 - 0.7], 0.025, { col: '#e9edf0' });
+    for (const y of [0.92, 1.22]) g.strut([YARD.x0 + 1, G + y, YARD.z1 - 0.7], [YARD.x1 - 1, G + y, YARD.z1 - 0.7], 0.025, { col: '#e9edf0' });
     solid(YARD.x0, YARD.x1, YARD.z1 - 1.0, YARD.z1 - 0.4, 1.2);
     // שער הכניסה
     const a = [1186.6, 2504.4], b = [1194.2, 2509.2]; for (const p of [a, b]) { g.box(p[0], G, p[1], 0.32, 5.6, 0.32, { col: '#f2b81e', ao: 0.3 }); solid(p[0] - 0.2, p[0] + 0.2, p[1] - 0.2, p[1] + 0.2, 5); }
     const u = [b[0] - a[0], b[1] - a[1]], P = (t, y, o = 0) => [a[0] + u[0] * t + (o * u[1]) / 9, G + y, a[1] + u[1] * t - (o * u[0]) / 9];
-    g.bar(P(0, 5.45), P(1, 5.45), 0.09, { col: INK }); g.bar(P(0, 4.45), P(1, 4.45), 0.06, { col: INK });
+    g.strut(P(0, 5.45), P(1, 5.45), 0.09, { col: INK }); g.strut(P(0, 4.45), P(1, 4.45), 0.06, { col: INK });
     g.quad(P(0.94, 4.5, 0.14), P(0.06, 4.5, 0.14), P(0.06, 5.45, 0.14), P(0.94, 5.45, 0.14), { cell: 'sign2' }); g.quad(P(0.06, 4.5, -0.14), P(0.94, 4.5, -0.14), P(0.94, 5.45, -0.14), P(0.06, 5.45, -0.14), { cell: 'sign2' });
     // תורני תאורה, חביות וערימת משטחים ריקים
     for (const [x, z] of [[1102.8, 2530.2], [1141, 2560.6], [1163.5, 2526]]) { g.cyl(x, G, z, 0.13, 0.08, 8.4, 8, { col: '#8f989f' }); g.box(x, G + 8.3, z, 1.5, 0.14, 0.4, { col: INK, skip: '' }); g.box(x, G + 8.26, z, 1.4, 0.05, 0.32, { col: '#fff6d8', ao: 0, skip: '' }); solid(x - 0.2, x + 0.2, z - 0.2, z + 0.2, 8); }
@@ -141,18 +141,18 @@ export function createYard(E, K) {
     const m = new THREE.Mesh(g.build(), K.mat); m.name = 'depot-truck'; m.castShadow = m.receiveShadow = true;
     const grp = new THREE.Group(); grp.add(m); grp.userData.own = [m.geometry]; grp.position.set(x, G, z); grp.rotation.y = -h; root.add(grp);
     const W = (lx, lz) => ({ x: x + lx * Math.cos(h) - lz * Math.sin(h), z: z + lx * Math.sin(h) + lz * Math.cos(h) });
-    const slots = [];
-    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const p = W(s * 0.6, -1.15 + k * 1.42); slots.push({ id: `T${s < 0 ? 'A' : 'B'}${k + 1}`, label: 'משאית', x: p.x, z: p.z, y: G + dk, h: h + (s < 0 ? Math.PI / 2 : -Math.PI / 2), kind: 'deck', pal: null }); }
-    site.slots.push(...slots);
+    const nooks = [];
+    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const p = W(s * 0.6, -1.15 + k * 1.42); nooks.push({ id: `T${s < 0 ? 'A' : 'B'}${k + 1}`, label: 'משאית', x: p.x, z: p.z, y: G + dk, h: h + (s < 0 ? Math.PI / 2 : -Math.PI / 2), kind: 'deck', pal: null }); }
+    site.nooks.push(...nooks);
     const c = W(0, (L0 + L1) / 2), deckS = { x: c.x, z: c.z, h, hw: 1.2, hl: (L1 - L0) / 2, y0: G + 0.4, y1: G + dk - 0.005 }, hd = W(0, L0), cab = W(0, -3.2);
     const ss = [deckS, { x: hd.x, z: hd.z, h, hw: 1.2, hl: 0.06, y0: G, y1: G + dk + 1.3 }, { x: cab.x, z: cab.z, h, hw: 1.15, hl: 1.05, y0: G, y1: G + 3 }]; site.solids.push(...ss);
     const a = W(-1.0, -4.2), b = W(1.0, L1), bx = solid(Math.min(a.x, b.x), Math.max(a.x, b.x), Math.min(a.z, b.z), Math.max(a.z, b.z), 1.3);
     truck = {
-      grp, slots, x, z, h, gone: false, t: 0,
+      grp, nooks, x, z, h, gone: false, t: 0,
       // נוסעת: המשטחים עולים איתה, וההתנגשות יורדת
       leave() {
         truck.gone = true; truck.t = 0; bx.remove(); for (const q of ss) { const i = site.solids.indexOf(q); if (i >= 0) site.solids.splice(i, 1); }
-        for (const s of slots) { const i = site.slots.indexOf(s); if (i >= 0) site.slots.splice(i, 1); if (s.pal) { grp.attach(s.pal.mesh); s.pal.gone = true; } }
+        for (const s of nooks) { const i = site.nooks.indexOf(s); if (i >= 0) site.nooks.splice(i, 1); if (s.pal) { grp.attach(s.pal.mesh); s.pal.gone = true; } }
         truck.path = [[x, z], [x + 9, z], [1166, 2545], [1177, 2529], [1190.5, 2506], [1196, 2496]]; truck.s = 0; truck.v = 0;
       },
       frame(dt) {
@@ -193,8 +193,8 @@ export function createYard(E, K) {
     /** שלב בנייה אחד (לא הכול בפריים אחד) → true כשגמרנו */
     build(all) { do { const f = parts.shift(); if (f) f(g0); else if (!base) finish(g0); } while (all && !base); return !!base; },
     ready: () => !!base,
-    addPallet(p) { site.pallets.push(p); if (p.slotId) { const s = site.slots.find((q) => q.id === p.slotId); if (s) { s.pal = p; p.slot = s; p.x = s.x; p.y = s.y; p.z = s.z; } } else if (!p.y) p.y = G; putPallet(p); root.add(p.mesh); (root.userData.own || (root.userData.own = [])).push(p.mesh.geometry); return p; },
-    slot: (id) => site.slots.find((s) => s.id === id) || null,
+    addPallet(p) { site.pallets.push(p); if (p.nookId) { const s = site.nooks.find((q) => q.id === p.nookId); if (s) { s.pal = p; p.nook = s; p.x = s.x; p.y = s.y; p.z = s.z; } } else if (!p.y) p.y = G; putPallet(p); root.add(p.mesh); (root.userData.own || (root.userData.own = [])).push(p.mesh.geometry); return p; },
+    nook: (id) => site.nooks.find((s) => s.id === id) || null,
     dispose() {
       if (dead) return;
       dead = true; removeFx(fx);

@@ -79,9 +79,15 @@ if (only.some((o) => o !== 'rules')) {
     await tap('KeyE'); s = await st();
     ok('E על סירה למכירה — לא עולים', s.mode === 'foot');
     await tap('KeyF'); s = await st();
-    ok('F פותח את הדגם שלידו', s.phone && s.text.includes('חץ 650') && s.text.includes('11,000'), s.text.slice(0, 60).replace(/\n/g, ' | '));
+    // מסך הקנייה הגדול (boats/shop.js): הצבעים של הדגם שלידו, עם ציור ומחיר
+    const big = () => ev(() => window.__TC3D.state().ui.shop); await page.waitForTimeout(700); let g = await big();
+    ok('F פותח את הדגם שלידו במסך הקנייה הגדול: שלושה צבעים, מחיר וציור', !s.phone && g && g.title === 'חץ 650' && g.items.filter((q) => q.price === 11000 && q.pic).length === 3, g && g.items.map((q) => q.name).join(' | '));
     await shot('01_shop_model');
-    ok('בלי כסף — אי אפשר לקנות', s.text.includes('חסרים'));
+    ok('בלי כסף — אי אפשר לקנות', g && g.buy.includes('חסרים'), g && g.buy); await tap('KeyF'); s = await st(); ok('ו-F לא קונה', !s.owned.length);
+    await ev(() => window.__TC3D.api('boats').openShop()); await step(2); await page.waitForTimeout(700); g = await big();
+    ok('כל 12 הדגמים במסך אחד, לפי סוג', g && g.items.filter((q) => q.price > 0).length === 12 && new Set(g.items.map((q) => q.group)).size >= 5, g && g.items.map((q) => q.price).join(','));
+    await tap('KeyE'); await tap('KeyF'); await tap('Digit5'); await step(5); await page.waitForTimeout(150); s = await st();
+    ok('"לראות אותה במזח" — הסירה עצמה, עם הטלפון', s.phone && s.text.includes('חץ 650') && s.text.includes('11,000'), s.text.slice(0, 60).replace(/\n/g, ' | '));
     await give(150000); await step(10); await page.waitForTimeout(120);
     await click('sw_#1d1f22#f2c230');
     const col = await ev((m) => { const T = window.__TC3D, id = T.api('boats').vehicleOf('show:' + m); return id ? T.api('vehicles').get(id).type : null; }, 'M-650');
@@ -94,8 +100,8 @@ if (only.some((o) => o !== 'rules')) {
     await shot('02_try');
     await ev(() => window.__TC3D.api('boats').hurryTry(4)); await step(60 * 5); s = await st();
     ok('הזמן נגמר — חוזרים למזח ברגל, והסירה במקומה', s.mode === 'foot' && Math.abs(s.x - showB('M-650').x) < 3 && s.y > 1.5, { x: +s.x.toFixed(1), z: +s.z.toFixed(1) });
-    await at(showB('F-600').x, 1051.7, Math.PI); await tap('KeyF');
-    const m0 = (await st()).money; await click('קנייה'); s = await st();
+    await at(showB('F-600').x, 1051.7, Math.PI); await tap('KeyF'); await step(4);
+    const m0 = (await st()).money; await tap('KeyF'); s = await st();
     ok('קנייה: הכסף ירד במחיר של הקטלוג, והסירה בדרך', m0 - s.money === 6800 && s.owned.length === 1 && s.owned[0].at === 'way', s.owned[0] && s.owned[0].at);
     await step(60 * 3); await shot('02b_arrives'); await hurry(90); s = await st();
     const o = s.owned[0], q = o && berthPose(BERTHS.find((b) => b.n === o.berth), 6), v = o && o.vid ? await ev((i) => window.__TC3D.api('vehicles').get(i), o.vid) : null;
@@ -105,7 +111,7 @@ if (only.some((o) => o !== 'rules')) {
   }
 
   if (only.includes('sail')) {
-    await ev(() => { const T = window.__TC3D, B = T.api('boats'); T.api('economy').add(120000, 'test'); if (!B.owned().length) B.buy('M-600', 0); B.hurry(100); T.stepOnly(30); });
+    await ev(() => { const T = window.__TC3D, B = T.api('boats'); T.api('economy').add(120000, 'test'); if (!B.owned().length) B.buy('M-600', 0); T.api('fishing').grantLicence('BOAT-B'); B.hurry(100); T.stepOnly(90); }); // בלי רישיון סירה היא נעולה — tests/fishing/boat_licence.mjs
     const b = BERTHS.find((q) => q.n === 4);
     await at(b.x, PIER.z0 + 0.7, 0);
     const o = (await st()).owned[0]; await tap('KeyE');

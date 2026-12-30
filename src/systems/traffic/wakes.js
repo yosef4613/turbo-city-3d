@@ -38,7 +38,7 @@ export function createWakes(root) {
   mesh.renderOrder = 2;
   root.add(mesh);
   const src = new Map(); // key → { pts: [{x,z,t,w}], head }
-  let T = 0, jetOn = 0;
+  let T = 0, jetOn = 0, fc = 0;
   return {
     mesh,
     // מקור: מיקום החרטום, כיוון (h — קדימה = (sin h, ‎−cos h)), מהירות, חצי רוחב ואורך
@@ -53,13 +53,18 @@ export function createWakes(root) {
       if (v > 0.6 && (!last || Math.hypot(bx - last.x, bz - last.z) > gap)) { s.pts.unshift({ x: bx, z: bz, t: T, w: halfB, v }); if (s.pts.length > NS - 1) s.pts.length = NS - 1; }
     },
     frame(dt, cam) {
-      T += dt;
+      T += dt; fc++;
       let n = 0;
       for (const [key, s] of src) {
         if (T - s.seen > 3 && (!s.pts.length || T - s.pts[0].t > 25)) { src.delete(key); continue; }
         if (n >= MAXSRC || !s.pts.length) continue;
-        if (cam && Math.abs(s.bx - cam.x) + Math.abs(s.bz - cam.z) > (s.L > 40 ? 1800 : 700)) continue; // שובל של סירה קטנה לא נראה מרחוק
+        const away = cam ? Math.abs(s.bx - cam.x) + Math.abs(s.bz - cam.z) : 0;
+        if (away > (s.L > 40 ? 1800 : 700)) continue; // שובל של סירה קטנה לא נראה מרחוק
         const life = 14 + s.b * 0.6;
+        if (!(s.v > 0.6) && T - s.pts[0].t > life) continue; // עומדת, והשובל שלה כבר דעך
+        // רחוק מ-160 מ' — הרצועה נבנית מחדש בכל פריים שלישי (כשהיא באותו מקום ברשת)
+        if (away > 160 && s.slot === n && s.fr === fc - 1 && (fc + n) % 3) { s.fr = fc; n++; continue; }
+        s.slot = n; s.fr = fc;
         // r3-perf3: החרטום + ההיסטוריה בלי מערך חדש בכל פריים (היה [{...}, ...s.pts] לכל מקור, 45 פעמים בשנייה)
         const hd = s.hd || (s.hd = { x: 0, z: 0, t: 0, w: 0, v: 0 });
         hd.x = s.bx; hd.z = s.bz; hd.t = T; hd.w = s.b; hd.v = s.v;
