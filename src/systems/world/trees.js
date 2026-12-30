@@ -28,7 +28,9 @@ export const ATLAS_COLS = 4, ATLAS_ROWS = 2;
 export const CELL = { BROAD: 0, NEEDLE: 1, PALM: 2, SOLID: 3, SMALL: 4, HANG: 5, FLOWER: 6, BLADES: 7 };
 // נקודה בתא: u,v ב-0..1 (v=0 — תחתית התא)
 export const cellUV = (k, u, v) => ({ x: ((k % ATLAS_COLS) + u) / ATLAS_COLS, y: 1 - (Math.floor(k / ATLAS_COLS) + 1 - v) / ATLAS_ROWS });
-const OP = cellUV(CELL.SOLID, 0.5, 0.2);
+const OP = cellUV(CELL.SOLID, 0.6, 0.25);
+// (r7-look) קליפת גזע בחצי התחתון של התא האטום: 1 — חריצים לאורך (עצים), 2 — טבעות של בסיסי כפות (דקל). [u0, u1], בגובה 0.02–0.48
+const BARK = [null, [0.012, 0.272], [0.30, 0.42]];
 export const UV_OPAQUE = [OP.x, OP.y];
 // פרח בודד (4 פינות נגד כיוון השעון)
 export const UV_BLOOM = [cellUV(CELL.SOLID, 0.765, 0.015), cellUV(CELL.SOLID, 0.985, 0.015), cellUV(CELL.SOLID, 0.985, 0.235), cellUV(CELL.SOLID, 0.765, 0.235)];
@@ -97,6 +99,25 @@ export function createLeafAtlas() {
     g.fillStyle = fill(120); g.fillRect(0, 0, 256, 128);
     for (let i = 0; i < 620; i++) leaf(rnd() * 256, rnd() * 122, rnd() * 6.28, 14 + rnd() * 9, 5 + rnd() * 2.5, 105 + rnd() * 120);
     g.fillStyle = 'rgb(255,255,0)'; g.fillRect(0, 128, 256, 128);
+    // קליפה: לוחות עם חריצים כהים מתפתלים, שפה בהירה ליד כל חריץ, וסדקי רוחב קצרים
+    g.save(); g.beginPath(); g.rect(0, 128, 74, 128); g.clip();
+    for (let i = 0; i < 420; i++) { g.fillStyle = fill(205 + rnd() * 50); g.fillRect(rnd() * 74, 126 + rnd() * 130, 1.2 + rnd() * 2.4, 5 + rnd() * 22); }
+    for (let i = 0; i < 15; i++) {
+      const x0 = i * 5.1 + rnd() * 3, y0 = 122 + rnd() * 90, L = 30 + rnd() * 90;
+      for (const [dx, b, w] of [[1.6, 255, 1.3], [0, 88 + rnd() * 50, 1.5 + rnd() * 1.5]]) {
+        g.strokeStyle = fill(b); g.lineWidth = w; g.beginPath(); g.moveTo(x0 + dx, y0);
+        for (let t = 8; t <= L; t += 8) g.lineTo(x0 + dx + Math.sin((y0 + t) * 0.13 + i * 2) * 2.4, y0 + t);
+        g.stroke();
+      }
+    }
+    for (let i = 0; i < 26; i++) { g.fillStyle = fill(120 + rnd() * 50); g.fillRect(rnd() * 74, 128 + rnd() * 126, 3 + rnd() * 6, 1.2); }
+    g.restore();
+    // דקל: 9 טבעות, כל אחת בהירה למעלה וכהה מתחת לשפה, עם סיבים
+    for (let k = 0; k < 9; k++) for (let j = 0; j < 14; j++) {
+      const t = j / 13; g.fillStyle = fill((j > 11 ? 92 : 250 - 95 * t) + (rnd() - 0.5) * 12);
+      g.fillRect(74, 128 + (k * 14.3) + j * 1.03, 36, 1.4);
+    }
+    for (let i = 0; i < 90; i++) { g.fillStyle = fill(120 + rnd() * 120); g.fillRect(74 + rnd() * 35, 128 + rnd() * 124, 1, 3 + rnd() * 5); }
     // הפינה הימנית התחתונה (64×64): פרח בודד — UV_BLOOM
     g.fillStyle = 'rgb(200,0,0)'; g.fillRect(188, 188, 68, 68);
     for (let k = 0; k < 7; k++) { const b = (k / 7) * 6.283; g.save(); g.translate(224, 224); g.rotate(b); g.fillStyle = fill(k % 2 ? 250 : 215); g.beginPath(); g.ellipse(17, 0, 13, 8, 0, 0, 6.3); g.fill(); g.restore(); }
@@ -150,7 +171,9 @@ export class Builder {
     this.u.push(ua.x, ua.y, ub.x, ub.y, uc.x, uc.y);
   }
   // צינור לאורך מסלול: path [Vector3], radii [r], radial — צלעות. colorFn(p, t) → Color, swayFn(p, t)
-  tube(path, radii, radial, colorFn, swayFn, capTop = false) {
+  // skin — קליפה מהאטלס (BARK); מתהפכת בחצי ההיקף ובכל מקטע, ולכן בלי תפר
+  tube(path, radii, radial, colorFn, swayFn, capTop = false, skin = 0) {
+    const Q = BARK[skin], at = (i, k) => (Q ? cellUV(CELL.SOLID, Q[0] + (Q[1] - Q[0]) * (1 - Math.abs((2 * k) / radial - 1)), i & 1 ? 0.475 : 0.025) : UVO);
     const rings = [];
     for (let i = 0; i < path.length; i++) {
       const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)];
@@ -172,8 +195,8 @@ export class Builder {
       const ta = i / L, tb = (i + 1) / L;
       const ca = colorFn(a.p, ta), cb = colorFn(b.p, ta), cc = colorFn(c.p, tb), cd = colorFn(d.p, tb);
       const sa = swayFn(a.p, ta), sb = swayFn(b.p, ta), sc = swayFn(c.p, tb), sd = swayFn(d.p, tb);
-      this.tri(a.p, c.p, b.p, a.n, c.n, b.n, ca, cc, cb, sa, sc, sb);
-      this.tri(b.p, c.p, d.p, b.n, c.n, d.n, cb, cc, cd, sb, sc, sd);
+      this.tri(a.p, c.p, b.p, a.n, c.n, b.n, ca, cc, cb, sa, sc, sb, at(i, k), at(i + 1, k), at(i, k + 1));
+      this.tri(b.p, c.p, d.p, b.n, c.n, d.n, cb, cc, cd, sb, sc, sd, at(i, k + 1), at(i + 1, k), at(i + 1, k + 1));
     }
     if (capTop) {
       const top = path[L], r = rings[L], up = new THREE.Vector3(0, 1, 0), ct = colorFn(top, 1), st = swayFn(top, 1);
@@ -331,18 +354,18 @@ function clump(b, c, s, o) {
 function clumpTree(lod, o) {
   const b = new Builder();
   const { trunks, bark, H, y1, R, clumps, lod1, crown, crownR, branchR = 0.12, stripe = 0, barkFn = null } = o;
-  const bc = barkFn || trunkTone(col(bark), H, stripe);
+  const bt = barkFn || trunkTone(col(bark), H, stripe), bc = lod ? bt : (p, t) => bt(p, t).multiplyScalar(1.16);   // פיצוי על המרקם (ממוצע 0.86)
   trunks.forEach((t, k) => {
     if (lod && k) return;
     const path = curvePath(t.pts.map((p) => V(...p)), lod ? 1 : t.segs || 4);
-    b.tube(path, path.map((p, i) => { const u = i / (path.length - 1); return t.r * (1 - (t.taper ?? 0.45) * u) * (1 + (t.flare ?? 0.5) * Math.max(0, 1 - u * 5)); }), lod ? 4 : t.sides || 6, bc, swayTrunk(H, 0.05));
+    b.tube(path, path.map((p, i) => { const u = i / (path.length - 1); return t.r * (1 - (t.taper ?? 0.45) * u) * (1 + (t.flare ?? 0.5) * Math.max(0, 1 - u * 5)); }), lod ? 4 : t.sides || 6, bc, swayTrunk(H, 0.05), false, lod ? 0 : 1);
   });
   const list = lod ? lod1 : clumps;
   if (!lod) for (const q of clumps) {
     if (!q.from) continue;
     const a = V(...q.from), e = V(...q.c); e.y -= q.s[1] * 0.25;
     const m = a.clone().lerp(e, 0.5); m.y += q.sag ?? -0.25;
-    b.tube([a, m, e], [branchR * 1.25, branchR, branchR * 0.45], 4, bc, swayTrunk(H, 0.15));
+    b.tube([a, m, e], [branchR * 1.25, branchR, branchR * 0.45], 4, bc, swayTrunk(H, 0.15), false, 1);
   }
   // נורמל הגזע והענפים מעט כלפי מעלה — אור שמיים גם בצד המוצל (לא "פס שחור")
   for (let i = 0; i < b.n.length; i += 3) { const l = Math.hypot(b.n[i], b.n[i + 1] + 0.55, b.n[i + 2]) || 1; b.n[i] /= l; b.n[i + 1] = (b.n[i + 1] + 0.55) / l; b.n[i + 2] /= l; }
@@ -360,8 +383,8 @@ function palm(lod) {
   const H = 9.4, lean = 0.75;
   const path = curvePath([V(0, -0.3, 0), V(lean * 0.12, H * 0.35, 0), V(lean * 0.55, H * 0.7, 0), V(lean, H, 0)], lod ? 2 : 8);
   // הגזע: טבעות של בסיסי כפות (פסים), מתרחב למטה
-  const ring = trunkTone(col('#B79F78'), H * 1.5, lod ? 0 : 11);
-  b.tube(path, path.map((p) => 0.25 - 0.07 * Math.min(1, p.y / H) + 0.16 * Math.max(0, 1 - p.y / 0.8)), lod ? 4 : 7, ring, swayTrunk(H, 0.12));
+  const ring = trunkTone(col('#C9B08A'), H * 1.5);
+  b.tube(path, path.map((p) => 0.25 - 0.07 * Math.min(1, p.y / H) + 0.16 * Math.max(0, 1 - p.y / 0.8)), lod ? 4 : lod ? 4 : 7, ring, swayTrunk(H, 0.12), false, lod ? 0 : 2);
   const top = V(lean, H, 0);
   if (!lod) b.tube([V(lean, H - 1.1, 0), V(lean, H - 0.35, 0), V(lean, H + 0.25, 0)], [0.22, 0.42, 0.14], 7, (p) => col('#7A6038').multiplyScalar(0.7 + 0.4 * clamp01((p.y - H + 1.1) / 1.3)), () => 0.15, true);
   const fronds = lod ? 9 : 19, segs = lod ? 2 : 4;

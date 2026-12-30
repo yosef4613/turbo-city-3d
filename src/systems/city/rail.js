@@ -9,7 +9,7 @@
 // קטעים ישרים מפושטים לאורך); אדנים ופסים — בשכבת הפרטים של העיר (env.detail: נבנים רק לתאים קרובים למצלמה, ורק איפה
 // שרואים אותם מהרחוב).
 import * as THREE from 'three';
-import { col, mixCol } from './geo.js';
+import { col, mixCol, onRoad, offRoad } from './geo.js';
 import { K } from './materials.js';
 import { SignBoard } from './signs.js';
 import { isWater } from '../../shared/terrain.js';
@@ -541,8 +541,9 @@ export function buildRailV2(world, env) {
     }
     // ---- תחנת אוטובוס ומוניות ----
     if (st.bus) {
-      const { x, z, heading } = st.bus;
+      let { x, z } = st.bus; const { heading } = st.bus;
       const fx = Math.sin(heading), fz = -Math.cos(heading); // אל הכביש
+      [x, z] = offRoad(env, x, z, 0.5, 20, (X, Z) => !onRoad(env, X + fz * 2.6, Z - fx * 2.6, 0.4)); // (r7-roads) הסככה ועמוד התחנה לא על הכביש
       const ang = Math.atan2(fz, fx) + Math.PI / 2, gy = H(x, z) + 0.15;
       const bx = x - fx * 1.0, bz = z - fz * 1.0;
       const g = env.geo(bx, bz, 'walls');
@@ -555,8 +556,9 @@ export function buildRailV2(world, env) {
       sign(cellBus, 1.1, 0.34, px, gy + 2.45, pz, Math.atan2(fx, fz) + Math.PI / 2);
     }
     if (st.taxi) {
-      const { x, z, heading } = st.taxi;
+      let { x, z } = st.taxi; const { heading } = st.taxi;
       const fx = Math.sin(heading), fz = -Math.cos(heading);
+      [x, z] = offRoad(env, x, z, 0.5, 20);
       const gy = H(x, z) + 0.15;
       const g = env.geo(x, z, 'walls');
       g.cyl(x, gy, z, 0.05, 0.05, 2.6, 6, C.mast, parM, { noTop: true });

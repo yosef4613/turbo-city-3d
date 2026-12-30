@@ -80,7 +80,7 @@ export function buildFront(Z) {
   }
   // ספסלים סביב המזרקה (פונים אליה)
   for (const k of [2, 6]) {
-    const a = (k / 8) * Math.PI * 2 + Math.PI / 8, r = F.r + 3.9;
+    const a = (k / 8) * Math.PI * 2 + Math.PI / 8, r = F.r + 3.2; // (r7-roads) ב-3.9 הספסל הצפוני בלט אל הכביש
     const bx = F.x + Math.cos(a) * r, bz = F.z + Math.sin(a) * r, fx = F.x - bx, fz = F.z - bz;
     bench(gw(bx, bz), bx, yB, bz, 1.9, Math.atan2(-fx, fz));
   }

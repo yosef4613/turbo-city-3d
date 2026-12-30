@@ -649,7 +649,7 @@ export default function create() {
     bikeRacks: () => (props && props.bikeRacks ? props.bikeRacks.list() : []),
     parkedCars: () => (props && props.parked ? { ...props.parked.count(), ...props.parked.st } : null),
     // מה עומד ברחוב (לבדיקות — tests/city/door_strips.mjs): עמודים, מדחנים, ספסלים, פחים, תמרורים… ועצים
-    streetItems: () => ({ moved: props ? props.doorMoves : [], items: props ? props.breakables.map((b) => ({ id: b.id, kind: b.kind, x: b.x, z: b.z, r: b.r })) : [], trees: ((world && world.props && world.props.trees) || []).map((t) => [t[0], t[1], t[2]]), billboards: ((world && world.props && world.props.billboards) || []).map((t) => [t.x, t.z]) }),
+    streetItems: () => ({ moved: props ? props.doorMoves : [], items: props ? props.breakables.map((b) => ({ id: b.id, kind: b.kind, x: b.x, z: b.z, r: b.r, y: b.y, ang: b.ang, poles: b.poles })) : [], trees: ((world && world.props && world.props.trees) || []).map((t) => [t[0], t[1], t[2]]), billboards: ((world && world.props && world.props.billboards) || []).map((t) => [t.x, t.z]) }),
     parkedClear: (pts, r) => (props && props.parked && props.parked.keepClear ? props.parked.keepClear(pts, r) : 0),
     /** השלטים "בבעלות טורבו": אילו נכסים בבעלות (economy). מחזיר כמה שלטים רואים, או null כשאין עיר */
     ownerSigns: (ids) => (props && props.ownerSigns ? props.ownerSigns(ids) : null),
@@ -1407,6 +1407,7 @@ export default function create() {
         H, geo, district: districtAt, roadDist,
         detail: addDetail,
         addCollider, addColliderTris, railEnds: [], // קצוות פתוחים של מעקות (bridges.js, gores)
+        deckAt: (x, z) => api.heightOnRoad(x, z), // (r7-roads) גובה סיפון הגשר בנקודה — geo.js → standY
         // יש כאן מבנה שאינו בניין (קופסת התנגשות; לבניינים — המצולע שלהם) בגובה הקרקע ברדיוס r — להצבת ריהוט הרחוב (street/furniture.js)
         solidAt: (x, z, r = 0) => { const l = boxGrid.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL)); if (!l) return false; for (const b of l) if (typeof b.id !== 'number' && x > b.minX - r && x < b.maxX + r && z > b.minZ - r && z < b.maxZ + r) { const g = H(x, z); if ((b.y0 == null || b.y0 < g + 2.6) && (b.y1 == null || b.y1 > g + 0.2)) return true; } return false; },
         addDeck: addDeckSeg, // סיפון שאפשר ללכת/לנהוג עליו (r3-cablecar: רציפי התחנות והחניה) — כמו קטע גשר

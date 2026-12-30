@@ -1152,6 +1152,8 @@ export default function create() {
     },
     fleet: () => (transit && transit.fleet ? transit.fleet() : []), // האוניות והמעבורת עצמן ({kind, x, z, L}; לקריאה בלבד) — הסקיפר נותן להן זכות קדימה
     transit: () => (transit ? transit.counts() : { buses: 0, trains: 0, planes: 0, ships: 0 }),
+    // סרט הפתיחה: המסלול פנוי למטוס של הסרט (airport/ops.js)
+    runwayHold(on) { const A = transit && transit.airport; if (A && A.ops) A.ops.runwayHold(!!on); },
     // הקרונות של הרכבות במרחק ≤ r — נוספים ל-out: {x,y,z,heading,len,w,h,side} (לשחקן ברגל: הרכבת היא קיר, לא רוח)
     trainsNear(x, z, r, out) { const R = transit && transit.rail ? transit.rail() : null; if (R && R.near) R.near(x, z, r, out); return out; },
     makeShip: (kind, name, liv) => (transit && transit.makeShip ? transit.makeShip(kind, name, liv) : null),
