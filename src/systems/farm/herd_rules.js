@@ -57,13 +57,13 @@ export function createHerdRules() {
     const b = many((a) => (a.kind === 'horse' || a.kind === 'donkey') && !brushed(a)); if (b) L.push({ pen: 'horses', what: 'brush', n: b });
     return L;
   }
-  const save = () => ({ v: 1, clock: Math.round(S.clock), cart: S.cart ? 1 : 0, pens: Object.fromEntries(PEN_IDS.map((p) => [p, [Math.round(S.pens[p].food * 1000) / 1000, Math.round(S.pens[p].water * 1000) / 1000]])), list: S.list.map((a) => [a.kind, a.i, Math.round(a.t), Math.round(a.care), a.brush > -1e8 ? Math.round(a.brush) : null, a.cut ? 1 : 0]), n: { ...S.n } });
+  const save = () => ({ v: 1, clock: Math.round(S.clock), cart: S.cart ? 1 : 0, pens: Object.fromEntries(PEN_IDS.map((p) => [p, [Math.round(S.pens[p].food * 1000) / 1000, Math.round(S.pens[p].water * 1000) / 1000]])), list: S.list.map((a) => [a.kind, a.i, Math.round(a.t), Math.round(a.care), a.brush > -1e8 ? Math.round(a.brush) : null, a.cut ? 1 : 0, ...(a.kind === 'horse' ? [Number.isInteger(a.look) ? a.look : null, a.nm || null, a.out ? [Math.round(a.out.x * 10) / 10, Math.round(a.out.z * 10) / 10, Math.round(a.out.h * 100) / 100] : null, a.riding ? 1 : 0] : [])]), n: { ...S.n } });
   function load(d) {
     reset(); if (!d || typeof d !== 'object' || !Array.isArray(d.list)) return; // שמירה מלפני החיות — מצב התחלתי
     S.clock = Math.max(0, num(d.clock)); S.cart = !!d.cart; for (const k of Object.keys(S.n)) S.n[k] = Math.max(0, num(d.n && d.n[k]));
     for (const p of PEN_IDS) { const q = d.pens && d.pens[p]; if (Array.isArray(q)) S.pens[p] = { food: c01(num(q[0])), water: c01(num(q[1])) }; }
     const L = [], seen = new Set();
-    for (const q of d.list) { if (!Array.isArray(q) || !ANIMALS[q[0]]) continue; const [k, i, t, care, br, cut] = q, g = GIVES[k], id = k + i; if (!Number.isInteger(i) || i < 0 || i >= ANIMALS[k].max || seen.has(id)) continue; seen.add(id); L.push(mk(k, i, { t: g ? Math.max(0, Math.min(g.sec, num(t))) : 0, care: g ? Math.max(0, Math.min(g.sec, num(care))) : 0, brush: Number.isFinite(br) ? br : -1e9, cut: !!cut })); }
+    for (const q of d.list) { if (!Array.isArray(q) || !ANIMALS[q[0]]) continue; const [k, i, t, care, br, cut, look, nm, out, riding] = q, g = GIVES[k], id = k + i; if (!Number.isInteger(i) || i < 0 || i >= ANIMALS[k].max || seen.has(id)) continue; seen.add(id); L.push(mk(k, i, { t: g ? Math.max(0, Math.min(g.sec, num(t))) : 0, care: g ? Math.max(0, Math.min(g.sec, num(care))) : 0, brush: Number.isFinite(br) ? br : -1e9, cut: !!cut, ...(k === 'horse' ? { look: Number.isInteger(look) && look >= 0 ? look % 6 : undefined, nm: typeof nm === 'string' ? nm.slice(0, 16) : undefined, out: Array.isArray(out) && out.length === 3 && out.every(Number.isFinite) ? { x: out[0], z: out[1], h: out[2] } : null, riding: !!riding } : {}) })); }
     for (const a of S.list) if (!seen.has(a.id) && L.filter((q) => q.kind === a.kind).length < ANIMALS[a.kind].start) L.push(a); // חיה לא נעלמת, גם משמירה פגומה
     S.list = L;
   }

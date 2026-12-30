@@ -66,6 +66,7 @@ export function createHerdSim({ ground, sound = () => {} }) {
     const f = (o.seed != null ? o.seed : rnd()) % 1, a = { id: o.id, k, K: KINDS[k], name: o.name || '', look: o.look || 0, f, u: 0.5, v: 0.5, y: 0.5, h: 0.5, tu: 0.5, tv: 0.5, th: 9, st: STAND, next: STAND, t: 0.5, ph: f * 60, amp: 0.5, eat: 0.5, hx: 0.5, hy: 0.5, m: 0.5, see: 0.5, stuck: 0.5, size: 0.93 + 0.14 * f, nu: 0.5, nv: 0.5, nh: 0.5, gu: 0.5, gv: 0.5, via: false, shorn: !!o.shorn, wet: false, slot: -1, hide: false, sp: 0.5 };
     a.amp = a.eat = a.hx = a.hy = a.m = a.see = a.stuck = a.sp = 0; list.push(a); byId.set(a.id, a); nightSpots(); relook(k); place(a); return a;
   }
+  function remove(id) { const a = byId.get(id); if (!a) return; list.splice(list.indexOf(a), 1); byId.delete(id); nightSpots(); relook(a.k); }
   function clear() { list.length = 0; byId.clear(); for (const k of KIND_IDS) G[k].n = 0; }
   function setShorn(id, on) { const a = byId.get(id); if (a && a.shorn !== on) { a.shorn = on; relook(a.k); } }
 
@@ -165,7 +166,7 @@ export function createHerdSim({ ground, sound = () => {} }) {
       const a = list[i], g = G[a.k], K = a.K; if (a.hide) continue; const j = g.n;
       const x = F.x + a.u * F.ca + a.v * F.sa, z = F.z - a.u * F.sa + a.v * F.ca, d = Math.sqrt((x - cx) ** 2 + (z - cz) ** 2); if (d < g.near) g.near = d; g.n = j + 1;
       const nib = K.peck ? 0.35 + 0.65 * Math.max(0, Math.sin(t * 4.2 + a.f * 30)) : 0.94 + 0.06 * Math.sin(t * 3 + a.f * 30);
-      put4(g.at.iA, j, a.ph, a.amp, a.m, a.f); put4(g.at.iB, j, a.eat * (a.dn || 0) * nib + (1 - a.eat) * a.hx, a.hy * (1 - a.eat * 0.8), K.peck ? 0.03 : 0.05, 0);
+      put4(g.at.iA, j, a.ph, a.amp, a.k === 'horse' ? 0 : a.m, a.f); put4(g.at.iB, j, a.eat * (a.dn || 0) * nib + (1 - a.eat) * a.hx, a.hy * (1 - a.eat * 0.8), K.peck ? 0.03 : 0.05, 0);
       const w = a.shorn ? 0.83 : 1, bob = a.wet ? Math.sin(t * 1.7 + a.f * 20) * 0.012 : 0;
       M.compose(V.set(x, a.y + bob, z), Q.setFromAxisAngle(UP, a.h + F.a), SC.set(a.size * w, a.size * (a.shorn ? 0.95 : 1), a.size)); M.toArray(g.m.instanceMatrix.array, j * 16);
       if (d < 38 && spots.n < 20 && !a.wet) { const o = spots.n++ * 4; spots.a[o] = x; spots.a[o + 1] = a.y; spots.a[o + 2] = z; spots.a[o + 3] = K.sh * (a.m > 0.5 ? 1.15 : 1); }
@@ -176,7 +177,7 @@ export function createHerdSim({ ground, sound = () => {} }) {
     group.visible = calls > 0;
   }
   const api = {
-    group, list, byId, add, clear, setShorn, buildKind, step, draw, spots, plan,
+    group, list, byId, relook, add, remove, clear, setShorn, buildKind, step, draw, spots, plan,
     get calls() { return calls; }, get night() { return night; },
     /** ער — קרוב לחווה. מתעורר: כולן ישר למקום של השעה */
     wake(on, isNight) { if (on && !awake) { night = isNight; for (const a of list) if (a.st !== YOKED) place(a); } else if (isNight !== night) { night = isNight; for (const a of list) if (a.st !== YOKED && a.st !== HELD) { a.t = a.f * 7; if (a.st === REST) a.st = STAND; if (a.st === RACK) a.slot = -1; } } awake = on; if (!on) { group.visible = false; calls = 0; spots.n = 0; } },

@@ -53,7 +53,7 @@ export function createFarmShop({ ctx, call, api, toast, markets, tractorAt, herd
     if (!menu || !e || e.id !== menu.id) return;
     const { market, cards } = menu; menu = null;
     const c = cards[e.choice];
-    if (c && c.run() !== 'close' && !menu) open(market);
+    const r = c && c.run(); if (c && r !== 'close' && r !== 'stay' && !menu) open(market);
   });
   return { open, isOpen: () => !!menu };
 }

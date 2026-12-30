@@ -56,7 +56,7 @@ const KMH = 3.6;
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _s = new THREE.Vector3(1, 1, 1), _cam = new THREE.Vector3();
-const _qL = new THREE.Quaternion(), Z_AX = new THREE.Vector3(0, 0, 1);
+const _qL = new THREE.Quaternion(), Z_AX = new THREE.Vector3(0, 0, 1), X_AX = new THREE.Vector3(1, 0, 0);
 const LEAN_SIGN = -1;
 const _pm = new THREE.Matrix4(), _frus = new THREE.Frustum(), _sph = new THREE.Sphere();
 // הרכב בתוך חרוט הראייה? (כדור סביבו, עם שוליים — הצל של הגלגלים נופל גם קצת מחוץ לתמונה)
@@ -311,7 +311,7 @@ export default function create() {
     let sail = null; // מפרש ומנור על ציר התורן — מסתובבים לפי הרוח (r5-boats)
     if (G.sail) { sail = new THREE.Mesh(G.sail.geo, detailMaterial(e)); sail.position.set(...G.sail.pivot); sail.castShadow = sail.receiveShadow = true; grp.add(sail); }
     let wheels = null;
-    if (G.wheelGeo) {
+    if (G.wheelGeo && info.id !== 'horse') {
       wheels = new THREE.InstancedMesh(G.wheelGeo, detailMaterial(e), 4);
       wheels.castShadow = true;
       wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -393,7 +393,7 @@ export default function create() {
   let warming = false, warmMs = 0;
 
   function damage(v, amt) {
-    if (amt <= 0 || v.destroyed) return;
+    if (amt <= 0 || v.destroyed || v.ph.horse) return; // אף חיה לא נפגעת
     amt *= v.damageMul != null ? v.damageMul : 1; // setDamageMul (משימות: 0.3 בהדרכה)
     if (amt <= 0) return;
     const before = v.damage;
@@ -870,6 +870,7 @@ export default function create() {
     // (r6-bikes) הדוושות של האופניים — לרגלי הרוכב (player): זווית, ציר הארכובה (מקומי), רגל על הקרקע 0..1
     pedals(id, out = {}) {
       const v = list.get(id);
+      if (v && v.info.id === 'horse') { out.horse = true; out.a = v.crank; out.y = 0; out.z = 0; out.foot = 0; out.on = v.pedaling; out.kmh = Math.abs(v.speed) * 3.6; out.air = !v.onGround; out.vy = v.vel ? v.vel.y : 0; return out; }
       if (!v || v.info.id !== 'bicycle') return null;
       out.a = v.crank; out.y = v.info.r - 0.05; out.z = v.info.zR - 0.43; out.foot = v.footDown; out.on = v.pedaling; out.kmh = Math.abs(v.speed) * 3.6;
       return out;
@@ -1539,6 +1540,13 @@ export default function create() {
         }
         _qL.setFromAxisAngle(Z_AX, LEAN_SIGN * v._lean);
         vis.grp.quaternion.multiply(_qL);
+        if (v.ph.horse) { // (r8-herd) הסוס, האוכף והרוכב יחד: נדנוד הדהירה, החזה למעלה בזינוק ולמטה בנחיתה. lift — הצל נשאר על הקרקע
+          const kv = Math.abs(v.speed), ga = Math.max(0, Math.min(1, (kv - 6) / 3)), air = !v.onGround, sn = Math.sin(v.crank), tgt = air ? Math.max(-0.22, Math.min(0.24, v.vel.y * 0.05)) : 0;
+          v._rear = (v._rear || 0) + (tgt - (v._rear || 0)) * Math.min(1, dtR * 9); if (!air) v._gy = vis.grp.position.y;
+          const up = air ? 0 : 0.02 * Math.min(1, kv / 3) * Math.abs(sn) + 0.05 * ga * Math.max(0, sn);
+          vis.grp.userData.lift = up + (air && v._gy !== undefined ? Math.max(0, Math.min(3, vis.grp.position.y - v._gy)) : 0); vis.grp.position.y += up;
+          const ti = vis.grp.userData.tilt = v._rear - (air ? 0 : ga * 0.055 * Math.sin(v.crank + 0.6)); vis.grp.quaternion.multiply(_qL.setFromAxisAngle(X_AX, ti));
+        }
       }
       if (vis.crank) vis.crank.value.x = v.crank;
       // רמת פירוט

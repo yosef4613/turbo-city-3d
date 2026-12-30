@@ -119,7 +119,7 @@ export function createCart({ ctx, call, herd, mat, P, site, prompt, toast, sound
   }
   function pick() {
     const cards = []; if (yoke) cards.push({ label: 'לעלות לעגלה', item: { name: 'לעלות לעגלה', verb: 'לעלות', note: `${agent().name} מושך`, art: { draw: (cv) => photo.draw('cart', 0, cv) } }, run: mount }, { label: 'להתיר', item: { name: 'להתיר את ' + agent().name, verb: 'להתיר', note: 'חוזר לחצר הסוסים', art: { draw: (cv) => photo.draw(agent() ? agent().k : 'horse', agent() ? agent().look : 0, cv) } }, run: () => release(true) });
-    for (const a of rules.S.list) if ((a.kind === 'horse' || a.kind === 'donkey') && a.id !== yoke) cards.push({ label: herd.nameOf(a), item: { name: herd.nameOf(a), verb: 'לרתום', note: (a.kind === 'horse' ? 'סוס' : 'חמור') + (rules.brushed(a) ? ' · מוברש ומהיר' : ''), art: { draw: (cv) => photo.draw(a.kind, a.i, cv) } }, run: () => harness(a.id) });
+    for (const a of rules.S.list) if ((a.kind === 'horse' || a.kind === 'donkey') && a.id !== yoke && !a.out) cards.push({ label: herd.nameOf(a), item: { name: herd.nameOf(a), verb: 'לרתום', note: (a.kind === 'horse' ? 'סוס' : 'חמור') + (rules.brushed(a) ? ' · מוברש ומהיר' : ''), art: { draw: (cv) => photo.draw(a.kind, herd.lookOf(a), cv) } }, run: () => harness(a.id) });
     menu = { id: 'farm-cart:' + ++n, cards }; call('ui', 'choice', menu.id, yoke ? 'העגלה' : 'את מי רותמים לעגלה?', cards.map((c, i) => ({ id: i, label: c.label, item: c.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'side' });
   }
   ctx.on('mission:started', () => { if (ride) off(true); });

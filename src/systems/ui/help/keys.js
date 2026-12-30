@@ -123,7 +123,7 @@ export function barFor(s) {
     default: {
       const m = s.mission;
       if (s.sub && !(m ? m.interact : s.place)) add('F', 'המשפט הבא'); // F אחד בשורה: מה שהוא באמת עושה (engine.pressE)
-      const boost = s.bike ? 'לדווש חזק' : 'ניטרו', off = s.bike ? 'לרדת מהאופניים' : 'יציאה מהרכב'; // (r6-bikes)
+      const boost = s.horse ? 'לדהור' : s.bike ? 'לדווש חזק' : 'ניטרו', off = s.horse ? 'לרדת מהסוס' : s.bike ? 'לרדת מהאופניים' : 'יציאה מהרכב'; // (r6-bikes)
       if (m) {
         id = s.inCar ? 'mission-car' : 'mission-foot';
         if (m.need === 'vehicle' || m.need === 'role') add('E', 'היכנס לרכב', true);
@@ -140,7 +140,7 @@ export function barFor(s) {
       } else if (s.inCar) {
         id = 'car';
         if (s.place) add('F', s.place, true);
-        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (!s.tractor) add('Shift', boost); add('E', off); if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
+        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (!s.tractor) add('Shift', boost); add('E', off); if (s.horse) add('רווח', 'קפיצה'); else if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
       } else {
         id = 'foot';
         if (s.place) add('F', s.place, true);

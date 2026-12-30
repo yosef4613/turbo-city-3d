@@ -74,7 +74,7 @@ export function createHelp(U, env) {
     const kmh = p ? Math.abs(p.kmh || 0) : 0;
     const vid = api('player', 'vehicle'), inCar = !!vid;
     const veh = vid ? api('vehicles', 'get', vid) : null; // (r6-bikes) על אופניים השורה שונה: בלי ניטרו ובלי רדיו
-    const s = { ctx: 'free', inCar, bike: !!veh && veh.type === 'bicycle', tractor: !!veh && veh.type === 'tractor', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop || e.overlay, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
+    const s = { ctx: 'free', inCar, bike: !!veh && veh.type === 'bicycle', tractor: !!veh && veh.type === 'tractor', horse: !!veh && veh.type === 'horse', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop || e.overlay, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
     if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
     else if (e.mode === 'menu') s.ctx = 'title';
     else if (e.open === 'map') s.ctx = 'map';

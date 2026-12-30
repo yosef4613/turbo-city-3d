@@ -119,9 +119,11 @@ export default function create() {
     const p = plotAt(P.u, P.v, 2.4);
     if (p) return { plot: p };
     if (P.u > ORCHARD.u0 - 2 && P.u < ORCHARD.u1 + 2 && P.v > ORCHARD.v0 - 2 && P.v < ORCHARD.v1 + 2) return { apples: true };
+    const st = herd && herd.steeds.near(); if (st) return { steed: st };
     const h = herd && herd.target(); return h ? { herd: h } : null;
   }
   function describe(t) {
+    if (t.steed) return { keys: ['F'], text: `לשלוח את ${t.steed.name} לאורווה`, sub: 'E — לעלות לרכיבה', act: () => herd.steeds.home(t.steed.rec, `${t.steed.name} בדרך הביתה, לאורווה`) };
     if (t.herd) return herd.describe(t.herd);
     if (t.market) return { keys: ['F'], text: t.market.name, sub: 'זרעים, מכירת תוצרת' + (t.market.b === 'shop' ? (owned() ? ' · החנות שלך' : ' · החנות למכירה') : ''), act: () => shop.open(t.market.id) };
     if (t.apples) return R.applesRipe() ? { keys: ['F'], text: 'לקטוף תפוחים', sub: `${cfg.apple.yield} × ${cfg.apple.unit}`, act: () => startHand(ORCHARD.id) } : { keys: [], text: 'התפוחים עוד גדלים', sub: `עוד ${Math.ceil(R.S.apples.ripeAt - R.S.clock)} שנ׳` };
@@ -133,6 +135,9 @@ export default function create() {
     if (need === 'harvest') return { keys: ['F'], text: `${reapVerb(s)}: ${c.name}`, sub: `${c.yield} × ${c.unit}${c.machine ? ` · בטרקטור עוד ${cfg.machine.bonus}` : ''}`, act: () => startHand(s.p.id, 'harvest') };
     return { keys: [], text: `${c.name} · ${['', 'נבטים', 'צמח צעיר', 'פריחה', 'מוכן'][R.stage(s)]}`, sub: `${n} · מוכן בעוד ${R.left(s)} שנ׳` };
   }
+
+  // סוס שעומד מחוץ לחווה: F לידו שולח אותו הביתה
+  function steedPrompt() { const st = P.foot && !busyUi() && herd.steeds.near(); if (!st) return false; const d = describe({ steed: st }); prompt({ keys: d.keys, text: d.text, sub: d.sub, small: true }); if (ctx.input.pressed('action')) { ctx.input.consume('action'); prompt(null); d.act(); } return true; }
 
   // ---------- הטרקטור ----------
   function keepTractor() {
@@ -336,9 +341,9 @@ export default function create() {
         const m = new THREE.Mesh(g, implMat); m.name = 'farm-implement-warm'; m.visible = false; m.receiveShadow = true; m.castShadow = true; m.userData.shadowMaxDist = 60; draw.group.add(m);
         for (const mt of [glassMat(), poolMat()]) { const gl = new THREE.Mesh(g, mt); gl.name = mt.name + '-warm'; gl.visible = false; gl.castShadow = false; gl.userData.shadow = false; gl.userData.tcShadowSet = true; draw.group.add(gl); }
       }
-      herd = createHerd({ ctx, call, P, site: () => site, quality, fx, propMat: implMat, toast, sound, prompt, good: (id) => R.item(id) || { name: id, unit: id }, bag: (id, n) => R.addBag(id, n) }); call('render', 'add', herd.sim.group); draw.group.add(herd.cart.mesh);
+      herd = createHerd({ ctx, call, P, site: () => site, quality, fx, propMat: implMat, toast, sound, prompt, good: (id) => R.item(id) || { name: id, unit: id }, bag: (id, n) => R.addBag(id, n) }); call('render', 'add', herd.sim.group); draw.group.add(herd.cart.mesh); call('render', 'add', herd.steeds.mesh);
       call('render', 'add', draw.group); // מוסתר עד שמתקרבים — אבל כבר בסצנה, כדי שהשיידרים יתקמפלו במסך הטעינה
-      ctx.on('core:system-fallback', (e) => { if (e && e.id === 'render') { call('render', 'add', draw.group); call('render', 'add', herd.sim.group); if (siteOn) call('render', 'add', site.group); } });
+      ctx.on('core:system-fallback', (e) => { if (e && e.id === 'render') { call('render', 'add', draw.group); call('render', 'add', herd.sim.group); call('render', 'add', herd.steeds.mesh); if (siteOn) call('render', 'add', site.group); } });
       ctx.on('business:bought', () => applySite()); ctx.on('business:sold', () => applySite());
       ctx.on('player:enter-vehicle', () => { if (W) stopHand(); if (herd.busy()) herd.stop(); });
       ctx.on('player:exit-vehicle', () => { tool.down = false; });
@@ -354,9 +359,11 @@ export default function create() {
       { const sec = jump > run + 3 ? Math.min(1440, jump) : dt; R.tick(sec); herd.tick(sec); }
       if (tick % 60 === 0) { tellReady(); applySite(); }
       if (!readPose()) return;
+      herd.steeds.step(dt); // סוס שיצא מהחווה — גם רחוק ממנה
       if (tick % 30 === 0) keepTractor();
       if (tick % 30 === 0 && site == null && dist < BUILD_R) { try { site = createSite(ctx); site.build(!!(ctx.sync ?? ctx.test)); } catch (e) { ctx.warn('חווה: המבנים — ' + (e && e.message)); site = { ready: false, dead: true }; } }
       if (site && site.ready && !siteOn && !site.dead) mountSite();
+      if (dist > 6 && steedPrompt()) return;
       if (dist > NEAR) { if (promptOn) prompt(null); if (W) stopHand(); if (herd.busy()) herd.stop(); if (herd.cart.riding()) herd.cart.off(true); return; }
       if (dist < 3 && !R.S.visited) { R.S.visited = true; toast('חוות טורבו: חורשים, זורעים, משקים וקוצרים. הכול ב-F ליד השדה', 'info'); ctx.emit('farm:visited', {}); }
       doors(dt);
@@ -372,9 +379,10 @@ export default function create() {
       if (herd.busy()) { herd.step(dt); return; }
       if (!P.foot && dist <= 6 && Math.abs(P.kmh || 0) < 4 && !busyUi() && plotAt(P.u, P.v, 3)) { prompt({ keys: ['E'], text: 'לרדת מהרכב כדי לעבוד בשדה', sub: 'או עם הטרקטור שבחצר', small: true }); return; }
       if (!P.foot || dist > 6) { if (promptOn) prompt(null); return; }
-      if (tick % 6 === 0 || ctx.input.pressed('action')) {
+      if (tick % 6 === 0 || ctx.input.pressed('action') || ctx.input.pressed('use')) {
         const b = busyUi(); target = b ? null : findTarget();
         const d = target && describe(target); prompt(d ? { keys: d.keys, text: d.text, sub: d.sub, small: true } : null);
+        const hs = target && target.herd && target.herd.animal; if (hs && hs.kind === 'horse' && ctx.input.pressed('use') && P.foot && herd.steeds.mount(hs)) { ctx.input.consume('use'); prompt(null); return; }
         if (d && d.act && ctx.input.pressed('action')) { ctx.input.consume('action'); d.act(); }
       }
     },
