@@ -69,7 +69,7 @@ export function missionBrief(def, opt = {}) {
       if (req.vehicle) out.driving = true;
     }
     if (s.enterVehicle) addVeh(s.enterVehicle);
-    if (s.type === 'drive_to' && !s.onFoot && !req) out.driving = true;
+    if (/^(drive_to|ch3_ride|ch3_rockfall|ch3_quarter)$/.test(s.type) && !s.onFoot && !req) out.driving = true;
     out.steps.push(st);
   }
   // משימות צד: ההצעה (quote) כבר יודעת את הזמן

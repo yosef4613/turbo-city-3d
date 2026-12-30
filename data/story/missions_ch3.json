@@ -9,7 +9,7 @@
    "name": "הארכיון",
    "giver": "rivi",
    "summary": "ריבי מצאה בארכיון העירייה עקבות של \"הנשר\". מגיעים לפני הסגירה, ומחפשים בין המדפים את יומן הספינה.",
-   "start": {"after": ["m10"], "delay": 30, "time": "evening", "clock": 0.35},
+   "start": {"after": ["m10"], "delay": 30, "time": "evening", "clock": 0.35, "bridge": {"kind": "call", "cut": {"at": {"x": 1482.8, "z": 2166.5, "heading": 1.32, "label": "העיר העתיקה"}, "time": "evening", "car": true}}},
    "intro": {
     "kind": "call",
     "lines": [
@@ -88,14 +88,7 @@
    "name": "שלושה רובעים",
    "giver": "rivi",
    "summary": "שלושה משפטים מהיומן, ושלושה רובעים בעיר: העיר העתיקה, הגבעות והמרינה. בכל אחד מהם מחכה רמז.",
-   "start": {
-    "after": [
-     "m11"
-    ],
-    "delay": 10,
-    "time": "morning",
-    "clock": 0.35
-   },
+   "start": {"after": ["m11"], "delay": 10, "time": "morning", "clock": 0.35, "bridge": {"kind": "call", "cut": {"at": "archive", "time": "morning", "car": true}}},
    "intro": {
     "kind": "msg",
     "lines": [
@@ -385,15 +378,7 @@
    "name": "קפיצה בגבעות",
    "giver": "shabtai",
    "summary": "הרמז השני בראש הגבעה, והדרך חסומה. שבתאי חישב דרך אחרת: באוויר.",
-   "start": {
-    "after": [
-     "m13"
-    ],
-    "delay": 30,
-    "time": "noon",
-    "nextDay": true,
-    "clock": 0.35
-   },
+   "start": {"after": ["m13"], "delay": 30, "time": "noon", "nextDay": true, "clock": 0.35, "bridge": {"kind": "call", "cut": {"at": "old_town_market", "time": "noon", "car": true}}},
    "intro": {
     "kind": "call",
     "lines": [
