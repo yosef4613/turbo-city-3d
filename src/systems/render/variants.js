@@ -131,7 +131,7 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
       const v = m[k];
       return v === null || typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string' || (v && v.isTexture);
     });
-    const pair = [m, c, keys, m.version];
+    const pair = [m, c, keys, m.version, 0];
     pairs.push(pair); pairOf.set(c, pair);
     m.addEventListener('dispose', () => {
       c.dispose();
@@ -210,6 +210,21 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
   }
 
   // ערכים פשוטים מהמקור לעותק; שינוי מבני במקור (needsUpdate) — גם בעותק
+  // r8-fast: לפני כל ציור — מה שמשתנה תוך כדי משחק (HOT); כל ~50 הערכים — פעם ב-4 ציורים של הזוג
+  function syncDraw(p) {
+    if ((p[4] = (p[4] | 0) + 1) & 3) {
+      const m = p[0], c = p[1];
+      if (c.opacity !== m.opacity) c.opacity = m.opacity;
+      if (m.emissiveIntensity !== undefined && c.emissiveIntensity !== m.emissiveIntensity) c.emissiveIntensity = m.emissiveIntensity;
+      if (m.envMapIntensity !== undefined && c.envMapIntensity !== m.envMapIntensity) c.envMapIntensity = m.envMapIntensity;
+      if (m.roughness !== undefined && c.roughness !== m.roughness) c.roughness = m.roughness;
+      if (m.metalness !== undefined && c.metalness !== m.metalness) c.metalness = m.metalness;
+      if (m.map !== undefined && c.map !== m.map) c.map = m.map;
+      if (m.emissiveMap !== undefined && c.emissiveMap !== m.emissiveMap) c.emissiveMap = m.emissiveMap;
+      if (m.version === p[3]) return;
+    }
+    syncPair(p);
+  }
   function syncPair(p) {
     const m = p[0], c = p[1], keys = p[2];
     for (let j = 0; j < keys.length; j++) { const k = keys[j]; if (c[k] !== m[k]) c[k] = m[k]; }
@@ -306,12 +321,16 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
   }
   if (renderer && scene) {
     const rbd = renderer.renderBufferDirect;
+    // r8-fast: רשת בלי מופעים או בלי משולשים (הולכי רגל בחווה, הזכוכית של רכב רחוק) — three מכין את כל החומר ורק אז מגלה שאין מה
+    // לצייר. מדלגים, אחרי שהתוכנית שלה כבר מוכנה (מסך הטעינה סומך על זה שגם רשת ריקה מתקמפלת)
+    const empty = (o, g, m) => (o.isInstancedMesh ? o.count === 0 : g.drawRange.count === 0) && renderer.properties.get(m).currentProgram !== undefined;
     renderer.renderBufferDirect = function (cam, sc, geo, mat, obj, grp) {
+      if (empty(obj, geo, mat)) return undefined;
       if (sc === scene) {
         if (obj.userData.tcVariant !== mat) mat = drawPrep(obj, mat);
         if (tooFresh(obj)) return undefined;
         const pair = pairOf.get(mat);
-        if (pair !== undefined) syncPair(pair);
+        if (pair !== undefined) syncDraw(pair);
         if (asyncOn && !readyToDraw(mat, obj)) return undefined;
       }
       else if (sc === null && mat && mat.isMeshDepthMaterial) {
