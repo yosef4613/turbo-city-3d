@@ -127,7 +127,7 @@ const talk = {
     return st.finished ? 'done' : null;
   },
   objective(M, s, st, E) {
-    if (st.phase === 'walk') return `דבר עם ${E ? E.charName(st.who) : ''}`;
+    if (st.phase === 'walk') return `גש אל ${E ? E.charName(st.who) : ''} ודבר איתו`; // כל מי ששיחה איתו מתחילה כך — גבר (נשים בטלפון בלבד)
     return st.waitInteract ? 'F — ' + s.objective : s.objective;
   },
   target(M, s, st, E) {
@@ -440,7 +440,7 @@ const race = {
   },
   event() {},
   target(M, s, st) {
-    if (st.phase !== 'run') return st.start ? { x: st.start.x, z: st.start.z, radius: s.drift ? st.zone.radius : 25, label: 'קו הזינוק' } : null;
+    if (st.phase !== 'run') return st.start ? { x: st.start.x, z: st.start.z, radius: 25, label: 'קו הזינוק' } : null;
     if (s.drift) return { x: st.zone.x, z: st.zone.z, radius: st.zone.radius };
     const cp = st.cps[st.k];
     return cp ? { x: cp.x, z: cp.z, radius: st.cpR, checkpoint: true } : null;
@@ -450,7 +450,7 @@ const race = {
     if (st.phase === 'gather') return (st.start && D(E.pos(), st.start) > FAR_START ? 'G — קפיצה לקו הזינוק · ' : 'סע לקו הזינוק — ') + s.objective;
     // (מירוץ סירות כשהשחקן ביבשה — ה-gate של המנוע מראה "היכנס לדולפין"; G מעלה לסירה)
     if (st.phase === 'count') return s.objective;
-    if (s.drift) return `${s.objective} · ${Math.round(st.score)} / ${s.drift.scoreTarget} · ${fmtTime(s.drift.timeLimit - (st.tNow || 0))}`;
+    if (s.drift) return `החלק בסיבובים (Space) בתוך האזור · ${Math.round(st.score)} / ${s.drift.scoreTarget} · ${fmtTime(s.drift.timeLimit - (st.tNow || 0))}`;
     const n = st.rivals.length + 1;
     let o = s.objective + ` · נקודה ${Math.min(st.k + 1, st.cps.length)}/${st.cps.length}`;
     if (st.rivals.length) o += ` · מקום ${st.place}/${n}`;

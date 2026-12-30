@@ -3,7 +3,7 @@
 // כללי חוויה: משימה לא מתחילה מעצמה · עד משימת סיפור אחת + 4 משימות צד זמינות · בלי הצפת הודעות (comms) ·
 // מקום נגיש בלבד (places.js מצמיד לכביש) · הסיפור לא נשבר (כל משימה ניתנת לחידוש מנקודת הביקורת).
 import { HANDLERS, requirement, fmtTime } from './steps.js';
-import { realEnd, realState, sceneHands } from './actions/real.js';
+import { REAL, realEnd, realState, sceneHands } from './actions/real.js';
 import { KIT } from './actions/kit.js';
 import { dockPose } from './dock.js';
 import { ambientTick, ambientReset } from './actions/stage.js'; // התפאורה של פרקים 5–6
@@ -19,6 +19,7 @@ import { createCrew } from './crew_chatter.js';
 import { missionBrief } from './brief.js';
 import { createFlow, bridgeOf, bridgeDelay } from './flow.js';
 import { createGoals } from './goals.js';
+import { createGuide } from './guide.js'; // איפה בדיוק הדבר הבא, ומה עונים למי ששואל (r8-clear)
 import { createGuard } from './guard.js';
 import { createSideStories, rewardOf } from './sidestories/index.js';
 import { condOk, setCondSource } from './sidestories/cond.js';
@@ -645,19 +646,45 @@ export function createEngine(ctx, story, acts) {
     comms.notify('מתחילים את השלב מחדש', { ms: 2500, urgent: true });
     return true;
   }
+  // השליטה נעולה (סרטון, סצנה של פרק): אין מה לרמוז. בתוך מבנה השליטה היא של ההולך בפנים — לא נעול. נעילה שנתקעה — player/rescue.js
+  const locked = () => { const P = api('player'), ui = api('ui'); return !!(ui.isCine && ui.isCine()) || !!(P.controlEnabled && !P.controlEnabled() && !guard.building()); };
+  const guide = createGuide({
+    api, E, M: () => M, H: (s) => HANDLERS[s.type] || HANDLERS.drive_to, target: () => currentTarget(), objective: () => currentObjective(), pos: () => pos || readPos(), cur: () => REAL.cur(),
+  });
+  // ההנחיה של המקש במרכז המסך, והחץ על הדבר הבא: בתוך מבנה — תמיד (שם אין עמוד אור), בחוץ — רק למי שתקוע
+  let shownPtr = false, guideErr = false; // שגיאה ברמז לא מפילה את המשימות
+  function guideTick(dt) {
+    const ui = api('ui');
+    if (!ui.pointer) return;
+    const busy = !M || !M.step || M.introWait || cutting || !!npcConv || director() || (M.st && (M.st.cine || M.st.seq)) || locked();
+    const near = guide.tick(dt), k = busy ? null : guide.keys(M.obj);
+    const room = api('city').rooms ? api('city').rooms() : null;
+    if (k) ui.missionPrompt({ keys: [k.key], text: k.text, over: !(room && room.inside && room.inside()) });
+    else if (!busy && near && !comms.busy()) ui.missionPrompt({ keys: ['F'], text: 'מה עכשיו? לשאול את ' + comms.charName(near), small: true });
+    else ui.missionPrompt(null);
+    const loud = goals.loud(), inside = !busy && guide.me().room, q = !busy && (loud || inside) ? guide.point() : null;
+    if (q || shownPtr) ui.pointer(q ? { ...q, loud } : null);
+    shownPtr = !!q;
+  }
   const goals = createGoals({
     canRestart,
     info() {
       if (!M || !M.step || M.introWait) return null;
       const g = gate();
       const st = M.st || {};
+      const at = guide.point();
       const left = st.items ? st.items.filter((x) => !x.got).length : st.rp ? st.rp.placed + ':' + st.rp.list.filter((x) => x.state === 'shop').length : st.k || 0;
-      return { key: `${M.id}|${M.index}|${st.phase || ''}|${g ? g.need : ''}|${left}`, step: M.step, target: currentTarget(), need: g ? g.need : '', pos: pos || readPos(), objective: M.obj };
+      return { key: `${M.id}|${M.index}|${st.phase || ''}|${st.ph || ''}|${(st.w && (st.w.ph || st.w.stage)) || ''}|${g ? g.need : ''}|${left}`, step: M.step, target: currentTarget(), need: g ? g.need : '', pos: guide.me(), objective: M.obj, own: guide.own(), at, where: guide.where(at) };
     },
-    idle: () => comms.busy() || !!npcConv || director() || api('ui').isOpen() || (api('core').mode() || 'play') !== 'play' || M.step.type === 'wait_time' || (M.step.type === 'talk' && (M.st || {}).phase !== 'walk'),
-    say: (text) => comms.notify(text, { ms: 6000, urgent: true }),
+    slow: () => comms.busy(), // מדברים תוך כדי משחק — הזמן רץ לאט יותר, אבל רץ (הצוות מפטפט, והשחקן מחפש)
+    idle: () => !!(M.st && (M.st.cine || M.st.seq || M.st.holding)) || locked() || !!npcConv || director() || api('ui').isOpen() || (api('core').mode() || 'play') !== 'play' || M.step.type === 'wait_time' || (M.step.type === 'talk' && (M.st || {}).phase !== 'walk' && !guide.point()), // שיחה שיש לה לאן ללכת (יעקב במשרד, m18.s3) — כן סופרים
+    say: (text, loud) => {
+      const ui = api('ui');
+      if (ui.objectiveHint) ui.objectiveHint(text, loud); else if (text) comms.notify(text, { ms: 6000, urgent: true });
+      if (loud && M && M.step) syncTargetMarker(currentTarget(), true); // המסלול במפה חוזר, גם אם השחקן כיוון את ה-GPS למקום אחר
+    },
     emit: (type, e) => ctx.emit(type, { id: M ? M.id : '', ...e }),
-  });
+  }, ctx.test && ctx.params.has('hintsec') ? { first: Number(ctx.params.get('hintsec')), loud: Number(ctx.params.get('hintsec')) } : {}); // ?hintsec — לבדיקות (clear.mjs)
   const rng = () => rngS || (rngS = ctx.rng('jobs'));
   const side = createSide(E, story.side, acts);
   // ---------- סיפורי הצד (sidestories/) ----------
@@ -1240,7 +1267,11 @@ export function createEngine(ctx, story, acts) {
       let q = req.target || null;
       if (!q) { const H = HANDLERS[s.type] || HANDLERS.drive_to; try { q = H.target ? H.target(M, s, M.st, E) : null; } catch { q = null; } }
       if (q && Number.isFinite(q.x) && Math.hypot(q.x - p.x, q.z - p.z) > 90) return { need: '', far: true, objective: q.label ? `סע אל ${q.label}` : 'סע אל הסימון במפה', target: { x: q.x, z: q.z, radius: q.radius || 15, label: q.label } };
-      return { need: 'foot', objective: 'צא מהרכב (E) והמשך ברגל', target: req.target || null };
+      // גם למה יוצאים: "צא מהרכב (E) · והדק את השלט" — קודם נאמר רק "והמשך ברגל", והמשפט של השלב נעלם (r8-clear)
+      const boat = isBoatType((vehicle(p.vid) || {}).type || ''), H = HANDLERS[s.type] || HANDLERS.drive_to;
+      let o = ''; try { o = String((H.objective ? H.objective(M, s, M.st, E) : s.objective) || '').replace(/^[A-Z] — (החזק: )?/, '').split(' · ')[0]; } catch { /* */ }
+      if (boat && /^רד מהסירה/.test(o)) return { need: 'foot', objective: o, target: req.target || null };
+      return { need: 'foot', objective: `${boat ? 'רד מהסירה' : 'צא מהרכב'} (E)${o && !/צא מהרכב|רד מהסירה/.test(o) ? ' · ' + o : ' והמשך ברגל'}`, target: req.target || null };
     }
     if (req.role && !(ROLES[req.role] && ROLES[req.role].boat && !hasBoats() && p.vid)) {
       if (inRole(M, req.role)) return null;
@@ -1257,9 +1288,15 @@ export function createEngine(ctx, story, acts) {
     if (req.vehicle && !p.vid) {
       // סמן ו-GPS לרכב האחרון של השחקן; אין (או רחוק/הרוס) — רכב שמחכה ליד (STUCK #1)
       const v = carForGate(p);
-      return { need: 'vehicle', vid: v ? v.id : null, objective: v ? 'חזור לרכב (E) — הוא מסומן במפה' : 'היכנס לרכב (E)', target: v ? { x: v.x, z: v.z, radius: 4, label: 'הרכב שלך' } : null };
+      return { need: 'vehicle', vid: v ? v.id : null, objective: v ? 'חזור לרכב (E)' + whyCar() : 'היכנס לרכב (E)', target: v ? { x: v.x, z: v.z, radius: 4, label: 'הרכב שלך' } : null };
     }
     return null;
+  }
+  // "חזור לרכב (E) · סע למגדלור": גם למה. משפט ארוך או מקש אחר — בלי
+  function whyCar() {
+    const s = M.step, H = HANDLERS[s.type] || HANDLERS.drive_to;
+    let o = ''; try { o = String((H.objective ? H.objective(M, s, M.st, E) : s.objective) || '').split(' · ')[0]; } catch { /* */ }
+    return o && o.length < 52 && !/^[A-Z] — |רכב \(E\)|לרכב$/.test(o) ? ' · ' + o : ' — הוא מסומן במפה';
   }
   // הרכב האחרון שהשחקן נהג בו (מתעדכן ב-update)
   let lastCar = null;
@@ -1325,6 +1362,7 @@ export function createEngine(ctx, story, acts) {
   }
 
   function clearMissionUi() {
+    { const ui = api('ui'); if (ui.objectiveHint) ui.objectiveHint('', false); if (ui.missionPrompt) ui.missionPrompt(null); if (ui.pointer) ui.pointer(null); }
     realEnd(); // הפעולות האמיתיות: החפצים, מה ביד, התנוחה של יוסף
     api('ui').hideObjective();
     api('ui').removeMarker('mission:target');
@@ -1336,6 +1374,7 @@ export function createEngine(ctx, story, acts) {
     const s = M.step;
     if (!s || M.exited) return;
     M.exited = true;
+    guide.stepEnd();
     scenes.stop();
     const H = HANDLERS[s.type] || {};
     if (H.exit) H.exit(M, s, M.st, E);
@@ -1593,7 +1632,17 @@ export function createEngine(ctx, story, acts) {
     if ((s.interact || (H.wantsInteract && H.wantsInteract(M, s, M.st, E))) && H.interact && H.interact(M, s, M.st, E)) return true;
     if (s.interact && H.manual && H.manual(M, s, M.st, E, s.trigger)) return true;
     if (s.type === 'talk' || comms.busy(M.id)) return comms.skip();
-    return false;
+    return askNear();
+  }
+  // F ליד דמות של הסיפור באמצע שלב: היא אומרת מה עושים עכשיו, ולא שותקת (r8-clear)
+  function askNear() {
+    const id = guide.near(), text = id && !comms.busy() && guide.answer();
+    if (!text) return false;
+    const p = pos || readPos();
+    try { api('npc').lookAt(id, p.x, null, p.z); api('npc').gesture(id, 'point', 1.8); } catch { /* */ }
+    comms.play({ kind: 'scene', lines: [{ id: 'ask.' + id, char: id, text }] }, { owner: 'ask' });
+    ctx.emit('mission:ask', { id: M.id, stepId: M.step.id, char: id, text });
+    return true;
   }
 
   // קירבה לנקודת התחלה → הזמנה אחת ("G — …"), לא יותר
@@ -1661,7 +1710,7 @@ export function createEngine(ctx, story, acts) {
     lapseTick(dt);
     cutTick(dt); darkTick(dt);
     laterTick(dt);
-    if (flowOn && !cutting) { flow.tick(dt); goalsT += dt; if (goalsT >= 0.25) { goals.tick(goalsT); goalsT = 0; } }
+    if (flowOn && !cutting) { flow.tick(dt); goalsT += dt; if (goalsT >= 0.25) { const d = goalsT; goalsT = 0; try { goals.tick(d); guideTick(d); } catch (err) { if (!guideErr) { guideErr = true; console.error('[missions] הרמז והסימון:', err); } } } }
     retryTick(p);
     if (++availTick >= 30) { availTick = 0; if (parked.size) parkedTick(); refreshAvailability(); checkPrompt(p); hillHint(p); }
     if (M && (++uiTick >= 15 || M.dirty)) {
@@ -1880,6 +1929,8 @@ export function createEngine(ctx, story, acts) {
     list: listAll,
     // הפעולות האמיתיות (בדיקות): מה ביד, מה ברכב, מה הונח, התנוחה של יוסף, יומן הפעולות
     realState: () => realState(E),
+    // r8-clear: מה עושים עכשיו ואיפה — למי ששואלים אותו בתוך מבנה (city/rooms/kit_run.js), ולבדיקות
+    guide: () => (M && M.step && !M.introWait ? { stepId: M.step.id, objective: currentObjective(), answer: guide.answer(), point: guide.point(), where: guide.where(), near: guide.near() } : null),
     available: () => [...storyAvail, ...offers].map((a) => ({ id: a.id, poi: typeof a.def.start.at === 'string' ? a.def.start.at : null, x: a.at ? a.at.x : null, z: a.at ? a.at.z : null, title: a.def.title, kind: a.kind })),
     active() {
       if (!M) return null;
@@ -2014,6 +2065,7 @@ export function createEngine(ctx, story, acts) {
     for (const x of s.later || []) if (x && x.a && x.a.do) later.push({ left: Number(x.left) || 0, owner: x.owner || '', a: x.a });
     flow.reset();
     guard.load(s.guard);
+    goals.resume();
     refreshAvailability();
   }
 

@@ -4,6 +4,7 @@
 // רק המערכת הזו נוגעת ב-DOM של ה-HUD. מקשים: P/Tab טלפון · M מפה · Esc הפסקה (core) · בתוך חלון: חצים, Enter, Backspace.
 // עזרה (help/): שורת מקשים קבועה לפי המצב · F1 — כל המקשים וההוראות (עוצר את המשחק) · כרטיס הוראות בתחילת משימה · J — הכרטיס שוב.
 import './ui.css';
+import { createPointer } from './pointer.js';
 import { h, readTokens, clamp } from './dom.js';
 import { buildMap, POI_STYLE } from './mapdata.js';
 import { dayLabel } from '../../shared/shabbat.js';
@@ -40,7 +41,7 @@ export default function create() {
   let ctx = null;
   let root = null;
   let U = null;
-  let carNav = null, hud = null, fullmap = null, phone = null, menus = null, help = null, places = null, hall = null, tune = null;
+  let pointer = null, carNav = null, hud = null, fullmap = null, phone = null, menus = null, help = null, places = null, hall = null, tune = null;
   const markers = new Map();
   const listeners = [];
   const st = {
@@ -355,6 +356,9 @@ export default function create() {
   // soft (r6-moored: "E — לעלות על הסירה") — לא מסתירה את ההנחיה של המקום (F), אלא נוספת אליה
   function applyPrompt() {
     const x = st.extPrompt, q = (!x || x.soft) && places ? places.prompt() : null;
+    // r8-clear: "F — …" של המשימה גם כאן, גדול במרכז למטה (missionPrompt). over — המשימה מקבלת את F לפני מי ששם את ההנחיה האחרת
+    const m = st.missionPrompt;
+    if (m && hud && (m.over || !(x || q))) { hud.setPrompt(m); return; }
     if (hud) hud.setPrompt(x && q ? { ...q, sub: (q.sub ? q.sub + ' · ' : '') + 'E — ' + x.text } : x || q || st.lowPrompt || null);
   }
   // מה F יעשה עכשיו ליד מקום: תפריט המקום, או ההנחיה של מערכת אחרת עם F (דלת הבית, הטרמינל) — לשורת המקשים ול-missions
@@ -773,6 +777,13 @@ export default function create() {
     prompt(p) { st.extPrompt = p || null; applyPrompt(); },
     /** (r6-bikes) הנחיה בעדיפות אחרונה (אופניים): כל הנחיה אחרת גוברת עליה */
     promptLow(p) { st.lowPrompt = p || null; applyPrompt(); },
+    /** (r8-clear) המקש של המשימה עכשיו: { keys, text, sub?, small?, over? } — over: גובר על הנחיה אחרת · null — אין */
+    missionPrompt(p) { const k = p ? [p.keys, p.text, p.sub, p.over].join() : ''; if (k === st.missionKey) return; st.missionKey = k; st.missionPrompt = p || null; applyPrompt(); },
+    /** (r8-clear) רמז שנשאר מתחת למטרה; loud — המסגרת פועמת. '' — מוחק */
+    objectiveHint(text, loud) { if (hud) hud.setObjHint(text, loud); return !!hud; },
+    /** (r8-clear) החץ שעל הדבר הבא (pointer.js): {x, y, z, top?, label, loud} · null */
+    isCine: () => st.hudMode === 'cine',
+    pointer(p) { if (pointer) pointer.set(p); return !!pointer; }, pointerState: () => (pointer ? pointer.state() : null),
     // "תפריט המקום" (places.js): מקום נוסף שנפתח ב-F — { id, name, x, z, r?, sub?, open(), close?(), when?() }
     addPlace: (def) => (places ? places.add(def) : false),
     removePlace: (id) => (places ? places.remove(id) : false),
@@ -889,6 +900,7 @@ export default function create() {
       await loadData();
       hud = createHud(U);
       U.hud = hud;
+      pointer = createPointer(root, safe);
       U.mapBusy = () => hud.baseBusy();
       carNav = createCarNav(U); // r7-carnav: הניווט על המסך שבתוך הרכב
       fullmap = createFullMap(U);
@@ -1004,6 +1016,7 @@ export default function create() {
       const MK = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (core/main.js)
       let tk = MK ? performance.now() : 0;
       const upd = hud.frame(real, hs);
+      if (pointer) pointer.frame(vid ? p : safe('player', 'puppetPos') || p);
       if (MK) { const t = performance.now(); MK.add('ui.hud', t - tk); tk = t; }
       if (upd) {
         const t = time();

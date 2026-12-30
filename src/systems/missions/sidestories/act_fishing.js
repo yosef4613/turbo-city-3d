@@ -37,6 +37,7 @@ const fish_catch = {
   },
   target(M, s, st) { return st.tg ? { x: st.tg.x, z: st.tg.z, radius: 8, label: 'עמדת דיג' } : null; },
   objective(M, s, st) {
+    if (s.hours && current.life) { const h = current.life.tod(); if (h < s.hours[0] || h >= s.hours[1]) return `הדג הזה עולה רק ב-${s.hours[0]}:00–${s.hours[1]}:00 — חזור אז לבריכה`; }
     if (s.kg) return `${s.objective} (${(st.kg || 0).toFixed(1)}/${s.kg} ק״ג)`;
     return (s.count || 1) > 1 ? `${s.objective} (${st.n || 0}/${s.count})` : s.objective;
   },
@@ -60,7 +61,12 @@ const fish_give = {
     return st.wait > 3.2 ? 'done' : null;
   },
   target(M, s, st) { return st.tg ? { x: st.tg.x, z: st.tg.z, radius: s.radius || 8, label: s.label || '' } : null; },
-  objective(M, s, st, E) { return fish_give.near(s, st, E) && !st.given ? `F — ${s.objective}` : s.objective; },
+  objective(M, s, st, E) {
+    // מכרו את הדגים בדרך — השלב לא יכול להיגמר בלי לדוג עוד
+    if (!st.given && current.life && current.life.keepKg() < s.kg - 1e-6) return `תפוס עוד דגים לצידנית (${current.life.keepKg().toFixed(1)}/${s.kg} ק״ג)`;
+    return fish_give.near(s, st, E) && !st.given ? `F — ${s.objective}` : s.objective;
+  },
+  help: (M, s) => (current.life && current.life.keepKg() < s.kg - 1e-6 ? 'דגים מכל עמדת דיג: הבריכה בפארק, הטיילת או המזחים. שומרים בצידנית ולא מוכרים' : ''),
 };
 
 export const HANDLERS = { fish_catch, fish_give };

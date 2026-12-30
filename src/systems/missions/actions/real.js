@@ -715,7 +715,8 @@ export function withRealDeliver(base) {
       const n = list.length;
       const cnt = (f) => (n > 1 ? ` (${list.filter(f).length}/${n})` : '');
       switch (st.phase) {
-        case 'go': return s.objective + (D(p, st.pick || p) < 70 ? ' · עצור ליד ' + name : '');
+        // קודם לאן ומה לקחת, ורק אחרי ההעמסה — לאן מביאים (r8-clear: "הבא X מ-א' ל-ב'" לא אמר מה עושים עכשיו)
+        case 'go': return D(p, st.pick || p) < 70 ? `עצור ליד ${name}` : st.pick && st.pick.label ? `סע אל ${st.pick.label} וקח את ${name}` : s.objective;
         case 'pick': {
           const t = R.target(M, s, st, E);
           const nx = list.filter((q) => q.state === 'shop').sort((a, b) => D(p, a.group.position) - D(p, b.group.position))[0];
@@ -723,7 +724,7 @@ export function withRealDeliver(base) {
           return t ? `לך אל ${nm}` : `${k} — הרם את ${nm}${cnt((q) => q.state !== 'shop')}`;
         }
         case 'load': return R.target(M, s, st, E) ? `סחוב אל הרכב · ${name}` : `${k} — העמס לרכב`;
-        case 'drop': { const o = base.objective(M, s, st, E); return canHop(M, s, st, E) && typeof o === 'string' ? `${o} · G — ${s.hop.label || 'דלג לשם'}` : o; }
+        case 'drop': { const o = base.objective(M, st.drop && st.drop.label ? { ...s, objective: `הבא את ${name} אל ${st.drop.label}${s.fragile ? ', בלי טלטלות' : ''}` } : s, st, E); return canHop(M, s, st, E) && typeof o === 'string' ? `${o} · G — ${s.hop.label || 'דלג לשם'}` : o; }
         case 'unload': return R.target(M, s, st, E) ? 'לך אל תא המטען' : `${k} — הוצא את ${name}`;
         case 'place': { const t = R.target(M, s, st, E); return t ? `סחוב אל ${P.dropLabel || 'היעד'}` : `${k} — ${P.handTo ? 'מסור' : 'הנח'} את ${name}${cnt((q) => q.state === 'placed' || q.state === 'carry')}`; }
         case 'install': return holdObjective(st, R.target(M, s, st, E) ? `לך אל ${P.dropLabel || 'המקום'}` : null, P.install.label || 'התקן');

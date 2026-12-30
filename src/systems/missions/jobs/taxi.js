@@ -663,7 +663,7 @@ const TX = {
     const T = s.taxi;
     if (st.phase === 'pickup') {
       const near = E && st.spot && D(E.pos(), st.spot) < 60;
-      return s.objective + (near ? ' · עצור ליד הנוסע' : '');
+      return near ? 'עצור ליד הנוסע — הוא יעלה לבד' : `סע אל הנוסע · ${String(s.objective).replace(/^איסוף נוסע: /, '').split(' · ')[0]}`;
     }
     if (st.phase === 'board') return 'הנוסע עולה… חכה רגע';
     if (st.phase === 'alight') return 'הנוסע יורד · ₪' + (st.pay || 0) + (st.tip ? ' (טיפ ₪' + st.tip + ')' : '');
