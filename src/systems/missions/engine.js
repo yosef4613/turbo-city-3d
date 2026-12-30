@@ -751,6 +751,7 @@ export function createEngine(ctx, story, acts) {
     }
     return null;
   }
+  let seqDefs = [], seqN = -1;
   function refreshAvailability() {
     const prevIds = new Set([...storyAvail, ...offers].map((x) => x.id));
     storyAvail = [];
@@ -772,7 +773,8 @@ export function createEngine(ctx, story, acts) {
     offers = []; // לפני הספירה — אחרת ההצעות של הפעם הקודמת ממלאות את המכסה
     // משימות נוספות שנרשמו (register) ומשימות צמיחת המוסך — זמינות כשהתנאים מתקיימים
     // המוסך והבית קודם: משימות צד שנרשמו (המבצר…) לא דוחקות אותם מהמכסה
-    for (const d of [...defs.values()].sort((a, b) => !!b.seq - !!a.seq)) {
+    if (seqN !== defs.size) { seqN = defs.size; seqDefs = [...defs.values()].filter((d) => d.kind !== 'story' && d.kind !== 'side').sort((a, b) => !!b.seq - !!a.seq); } // נבנה מחדש רק כשנרשמה משימה
+    for (const d of seqDefs) {
       if (d.kind === 'story' || d.kind === 'side' || done.has(d.id) || d.id === sid || (M && M.id === d.id)) continue;
       if (d.seq && !passed(d.id) && !(d.start.growth && growthStage() >= d.start.growth)) continue; // עוד יגיע ברצף
       if (!(d.start.after || []).every((a) => done.has(a))) continue;
@@ -1977,7 +1979,7 @@ export function createEngine(ctx, story, acts) {
     register(def) {
       if (!def || !def.id || !Array.isArray(def.steps) || !def.steps.length) return false;
       const d = normalizeDef(def);
-      defs.set(d.id, d);
+      defs.set(d.id, d); seqN = -1;
       return true;
     },
     isDone: (id) => done.has(id),
