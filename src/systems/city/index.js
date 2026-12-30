@@ -440,6 +440,7 @@ export default function create() {
     // הרכבל מההר לעיר (cablecar/): תכנון, קרונות, נסיעה — או null
     cablecar: () => (lm && lm.cablecar) || null,
     funpark: () => (lm && lm.funpark) || null, // פארק הטיילת (funpark/)
+    photoList: (x, z, r) => (lm && lm.funpark ? lm.funpark.photoList(x, z, r) : []), // למצלמת הטלפון
     clocktower: () => (lm && lm.clocktower) || null, // מגדל השעון בכיכר (r4-fortress)
     fortress: () => (lm && lm.fortress) || null, // מבצר הצוק (r4-fortress)
     // מגדל הרקיע (r3-skytower): info() / show() / startShow(delay) — לבדיקות ולממשק

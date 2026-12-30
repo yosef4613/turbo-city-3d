@@ -172,13 +172,25 @@ export function withFunpark(lm, { world, env, ctx }) {
     const d = Math.max(0, Math.hypot(cam.x - center.x, cam.z - center.z) - 75), vis = d < (VIS[q] || VIS.low), mv = d < 520 && call('player', 'mode') !== undefined;
     if (vis !== shown) { shown = vis; far.visible = vis; }
     const mesh = M.mesh(); mesh.visible = mv && d < 520; if (wheel && !(mesh.visible && d < 500)) { wheel.near = false; wheel.lights = false; }
-    if (S.mode === 'riding' || S.mode === 'boarding') {
-      const m = ctx.input.mouse ? ctx.input.mouse() : null; if (m && (m.locked || m.buttons)) { S.yaw = turnTo(S.ride || {}, S.yaw + m.dx * 0.0022); S.pitch = clamp(S.pitch - m.dy * 0.0018, -0.9, 0.9); }
+    if (S.mode === 'riding' || S.mode === 'boarding') { // מצלמת הטלפון פתוחה — היא מזיזה את המבט
+      const m = ctx.input.mouse ? ctx.input.mouse() : null; if (m && (m.locked || m.buttons) && !(ctx.engine && ctx.engine.phoneCam)) { S.yaw = turnTo(S.ride || {}, S.yaw + m.dx * 0.0022); S.pitch = clamp(S.pitch - m.dy * 0.0018, -0.9, 0.9); }
     }
     if (mesh.visible) { for (const R of rides) if (d < R.near) R.draw(night, S.clock, d); if (d < 200) games.draw(); fx.draw(); M.trim(!(wheel && wheel.near)); M.flush(); }
     if (S.mode === 'boarding' && !S.ride.boardEye) camOver(pose(S.ride, 0.0001 + S.t / 1.2)); else if (S.mode === 'riding') camOver(pose(S.ride, 1)); else if (S.mode === 'game') { games.eye(eye); camOver({ x: eye.x, y: eye.y, z: eye.z, lx: eye.x + eye.fx * 10, ly: eye.y + eye.fy * 10, lz: eye.z + eye.fz * 10, fov: eye.fov }); }
     if (d < 200) { const c = call('render', 'camera'); if (c) { c.getWorldDirection(fwd); crowd.frame(night, S.clock, S.mode === 'idle' ? cam : { x: eye.x, y: eye.y, z: eye.z }, S.mode === 'idle' ? fwd : { x: 0, y: 0, z: 0 }, open() !== true ? 0.12 : q === 'low' ? 0.62 : 1); } } else crowd.frame(night, 0, { x: 1e5, y: 0, z: 1e5 }, fwd);
   };
+
+  /** למצלמת הטלפון (מכונה 131): המתקנים שעומדים עכשיו עד r מ' מהנקודה. y — התחתית, h ו-w — גובה ורוחב. רכבות וסירה — איפה שהן כרגע */
+  const SHOTS = { wheel: [66, 64], coaster: [2.4, 11, 1], carousel: [9, 15], ship: [11, 15], bumper: [6, 25], flume: [2, 4, 1], train: [3, 9, 1], chairs: [12, 17], tower: [42, 5] }, _s = new THREE.Vector3();
+  function photoList(x, z, rad) {
+    const o = [];
+    for (const R of rides) {
+      const q = SHOTS[R.id], c = PARK[R.id]; if (!q || (R.on && !R.on())) continue;
+      if (q[2]) R.side(_s); else _s.set(c.x, R.id === 'wheel' ? F + 4 : F, c.z);
+      if (Math.hypot(_s.x - x, _s.z - z) <= rad) o.push({ kind: 'park_' + R.id, x: _s.x, y: _s.y, z: _s.z, h: q[0], w: q[1], name: R.name });
+    }
+    return o;
+  }
 
   const A = {
     riding: () => S.mode !== 'idle', abort: (why = 'abort') => { if (S.mode !== 'idle') leave(why); S.ticket = null; prompt(null); },
@@ -188,7 +200,7 @@ export function withFunpark(lm, { world, env, ctx }) {
     fx, /** למשימות: 'stall' / 'release' — רכבת ההרים נתקעת בעלייה וממשיכה · 'nightly' — מופע קבוע ב-21:00 · 'coupons' — כרטיסי חינם */
     story(what, n) { const R = rides.find((q) => q.id === 'coaster'); if (what === 'stall') R.stall(true); else if (what === 'release') R.stall(false); else if (what === 'nightly') own.show = true; else if (what === 'coupons') save.free += n || 1; },
     /** אורח של הפארק (סיפור): כרטיס בלי תשלום */ guest: (id) => { S.ticket = { id, t: S.clock }; },
-    prize: (id) => belongings.own(id), games, manage, play, crowd, all: rides, loop: lm, movers: M, GAMES, own: (k) => own[k], prompt: () => S0.ptxt,
+    photoSpots: PHOTO_SPOTS, photoList, prize: (id) => belongings.own(id), games, manage, play, crowd, all: rides, loop: lm, movers: M, GAMES, own: (k) => own[k], prompt: () => S0.ptxt,
     save: () => ({ rides: { ...save.rides }, free: save.free, own: { ...own }, since: save.since, kept: save.kept, band: save.band, eaten: save.eaten, peak: !!save.peak }),
     load(s) { if (S.mode !== 'idle') leave('load'); const q = s && typeof s === 'object' ? s : {}; for (const k of Object.keys(own)) own[k] = !!(q.own && q.own[k]); Object.assign(save, { rides: { ...(q.rides || {}) }, free: q.free || 0, since: q.since, kept: q.kept || 0, band: q.band, eaten: q.eaten || 0, peak: !!q.peak }); S.ticket = null; },
     meshes: () => ({ walls, ground, movers: M.mesh(), near, far }), park: PARK, F,
