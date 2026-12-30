@@ -43,13 +43,14 @@ export default function createGarage(K) {
       return;
     }
     S.pv = { kind, key, res, stage: !!eco('preview') };
-    K.rerender();
+    K.rerender('pv_buy'); // F קונה מיד; בחזרה לרשימה — הסימון על אותו פריט
   }
+  const itemId = (pv) => ({ upgrade: 'u_', paint: 'p_', vehicle: 'v_' })[pv.kind] + pv.key;
   function endPreview(rer = true) {
     if (!S.pv) return;
-    S.pv = null;
+    const at = itemId(S.pv); S.pv = null;
     eco('endPreview');
-    if (rer) K.rerender();
+    if (rer) K.rerender(at);
   }
   // הפריט הבא / הקודם ברשימה (צבע ורכבים) — בלי לצאת מהתצוגה
   function stepPreview(d) {
@@ -75,7 +76,7 @@ export default function createGarage(K) {
       U.toast(pv.kind === 'vehicle' ? 'קנית: ' + nm + '! הוא מחכה בחניה מול המוסך' : pv.kind === 'paint' ? 'נצבע: ' + nm : 'הותקן: ' + nm, { kind: 'ok', icon: pv.kind === 'paint' ? 'check' : pv.kind === 'vehicle' ? 'key' : 'upgrades' });
       S.pv = null;
       if (live) eco('endPreview');
-      K.rerender();
+      K.rerender(itemId(pv));
     } else {
       U.toast(pv.res.reason || 'אין מספיק כסף', { kind: 'warn' });
     }

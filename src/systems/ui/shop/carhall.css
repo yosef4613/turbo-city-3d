@@ -36,7 +36,7 @@
 .carhall .ch-card.poor .pr { color: #ff9a8c; }
 .carhall .ch-card .st, .carhall .ch-card .lk { display: flex; align-items: center; gap: 7px; min-height: 29px; font-size: 18px; font-weight: 700; color: #8fd8ac; }
 .carhall .ch-card .st { padding: 0 13px; }
-.carhall .ch-card .lk { gap: 5px; font-size: max(16px, var(--tc-min)); line-height: 1.2; font-weight: 600; color: #f0c26a; }
+.carhall .ch-card .lk { gap: 5px; white-space: nowrap; font-size: max(16px, var(--tc-min)); line-height: 1.2; font-weight: 600; color: #f0c26a; }
 .carhall .ch-card.lock canvas { filter: brightness(0.84); }
 .carhall .lk svg, .carhall .st svg, .carhall .lk canvas, .carhall .ico { flex: none; }
 .carhall .ch-none { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 90px 0; font-size: 19px; color: var(--tc-mut); }

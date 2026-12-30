@@ -123,7 +123,7 @@ export function createCarHall(U, ctx) {
     const poor = !v.owned && v.price > U.money(), lock = !v.owned && v.reason && v.reason !== 'אין מספיק כסף';
     c.el.className = 'ch-card tc-interactive' + (c.asked && c.el.classList.contains('ready') ? ' ready' : '') + (v.owned ? ' own' : '') + (lock ? ' lock' : '') + (poor ? ' poor' : '') + (c.el === nav.current() ? ' focus' : '');
     c.el.replaceChildren(h('span', { class: 'pic' }, c.cv, CAT_ONE[v.cat] ? h('span', { class: 'cat', text: CAT_ONE[v.cat] }) : null), h('b', { text: v.name }), h('small', { text: v.desc || '' }),
-      v.owned ? h('span', { class: 'st' }, iconEl('check', 16, '#8fd8ac', 'ico', 2.8), 'שלך') : lock ? h('span', { class: 'pr' }, num(fmtMoney(v.price)), h('span', { class: 'lk' }, iconEl('lock', 14, '#f0c26a', 'ico', 2.4), h('span', { text: v.reason.replace(/ — .*/, '') }))) : h('span', { class: 'pr' }, num(fmtMoney(v.price))));
+      v.owned ? h('span', { class: 'st' }, iconEl('check', 16, '#8fd8ac', 'ico', 2.8), 'שלך') : lock ? h('span', { class: 'pr' }, num(fmtMoney(v.price)), h('span', { class: 'lk' }, iconEl('lock', 14, '#f0c26a', 'ico', 2.4), h('span', { text: v.reason.replace(/ — .*/, '').replace(/^נפתח ב/, '') }))) : h('span', { class: 'pr' }, num(fmtMoney(v.price))));
     return c.el;
   }
   function fill(top) {
