@@ -37,7 +37,7 @@ await ev(() => {
     find(q) { let d = info(q.id); if (!d) { foot(); P.teleport(q.x, q.z, 0); T.stepOnly(24); d = info(q.id); } if (!d) return null; G.cur = d; return { id: d.id, name: d.name, w: d.w, vis: d.vis, x: d.x, z: d.z, nx: d.nx, nz: d.nz, y: d.y }; },
     refresh() { const d = info(G.cur.id); if (d) G.cur = d; return G.cur; },
     /** W לחוץ: צעדים עד שחצינו */
-    walkIn(max) { const w0 = G.cur.went, id = G.cur.id; let k = 0; for (; k < max && G.cur.went === w0; k++) { T.stepOnly(1); } return { in: G.cur.went > w0, k, locked: G.cur.locked, prompt: G.prompt(), ...G.rel() , id }; },
+    walkIn(max) { let w0 = G.cur.went, k = 0; const id = G.cur.id; for (; k < max && G.cur.went === w0; k++) { T.stepOnly(1); const d = info(id); if (d && d !== G.cur) { G.cur = d; w0 = 0; } /* שתי חנויות צמודות: הדלת הקרובה מתחלפת בדרך */ } return { in: G.cur.went > w0, k, locked: G.cur.locked, prompt: G.prompt(), ...G.rel() , id }; },
     rel() { const d = G.cur, p = P.position(); return { d: +((p.x - d.x) * d.nx + (p.z - d.z) * d.nz).toFixed(2), s: +(-(p.x - d.x) * d.nz + (p.z - d.z) * d.nx).toFixed(2) }; },
     prompt: () => { const e = document.querySelector('.tcui .actprompt.on'); return e ? e.textContent : ''; },
     out: () => !G.live() && P.mode() === 'foot' && P.controlEnabled(),
