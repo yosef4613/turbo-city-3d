@@ -14,7 +14,7 @@ const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew",Arial,sans-serif', GOLD
 /** ערכת האבן על הצירים של מגרש אחד */
 class SiteKit extends Kit {
   constructor(g, s, Y) { super(g); this.site = s; this.Y = Y; this.gold = GOLD; }
-  nl(p) { const h = p[1] - this.Y; return h < -0.05 ? 0.25 : 0.62 * Math.exp(-h / 5) + 0.12; }
+  nl(p) { const h = p[1] - this.Y; return h < -0.05 ? 0.25 : 0.42 * Math.exp(-h / 4.5) + 0.1; }
   _v(p, n, c, ao, nl, f0, f1, k, ex) {
     const { O, U, V } = this.site; if (ex === ST.glass) f0 += 0.31; // שלוש עמודות של שמשות — בלי פס אנכי יחיד באמצע
     this.g.v(O[0] + U[0] * p[0] - V[0] * p[2], p[1], O[1] + U[1] * p[0] - V[1] * p[2], U[0] * n[0] - V[0] * n[2], n[1], U[1] * n[0] - V[1] * n[2], c[0] * ao, c[1] * ao, c[2] * ao, f0, f1, k, this.seed, 1 + nl, ex);
@@ -72,7 +72,7 @@ function common(s, T) {
       C.sign(384, Math.round((384 * h) / w), (x, a, b) => drawView(x, a, b, 'lobby'), w, h, v, -dep + 0.03, Y, [0.3, 0.55]);
       for (const m of [-1, 1]) { C.box(v + m * (w / 2 - 0.04), -dep / 2, Y, 0.08, dep - 0.04, h, wood); for (const y of [0.25, 1.35]) C.box(v + m * (w / 2 - 0.095), -dep / 2, Y + y, 0.04, dep - 0.24, 0.85, '#5d3720'); }
       k.quad([v - w / 2, Y + 0.012, -dep], [v + w / 2, Y + 0.012, -dep], [v + w / 2, Y + 0.012, 0.1], [v - w / 2, Y + 0.012, 0.1], { col: col('#cdbd9c'), ex: ST.smooth, out: [0, 1, 0] });
-      env.spots && env.spots.push([...XZ(v, 1.2), 8, 0xffdda0, 0.6, LAMP_SODIUM, Y + 3.2]);
+      env.spots && env.spots.push([...XZ(v, 1.2), 7, 0xffdda0, 0.35, LAMP_SODIUM, Y + 3.2]);
     },
     lantern(v, q, y) { C.box(v, q, y, 0.22, 0.22, 0.34, '#ffd89a', [K.LAMP, 0, 3, 0]); C.box(v, q, y + 0.34, 0.32, 0.32, 0.07, '#2d2822'); C.box(v, q, y - 0.05, 0.28, 0.28, 0.05, '#2d2822'); },
     post(v, q, h = 3.6) { const p = XZ(v, q), y = gh(p[0], p[1]); g.cyl(p[0], y - 0.2, p[1], 0.09, 0.055, h + 0.2, 8, col('#2d2822'), [K.PLAIN, 0, 3, 0]); C.lantern(v, q, y + h); env.spots && env.spots.push([p[0], p[1], 11, 0xffe2b0, 0.55, LAMP_LED, h]); C.solid([v - 0.12, v + 0.12, q - 0.12, q + 0.12], y - 0.3, y + h, 'shul:post'); },
@@ -201,7 +201,7 @@ const BUILD = {
     const D = s.dining, rd = [D.x0, D.x1, -D.d1, -D.d0], td = Y + D.h, low = (u) => ({ u, w: 1.7, y0: Y + 1.2, ys: Y + 2.8, d: 0.35, trim: 0.28, trimOut: 0.12, key: false, seg: 8 }), Ld = D.x1 - D.x0, wd = -D.d0 + D.d1;
     // הקיר שאל החצר (מערב): הדלת מול d = -6
     const du = D.d1 + 6; const Wd = shell(k, rd, C.low, td, { S: [2.6, 6.8, 11].map(low), E: [3, 8, 13].map(low), N: [3, 7, 11].map(low), W: [low(du - 5.2), low(du + 5), { u: du, w: 2.2, y0: Y, ys: Y + 2.66, d: 0.45, trim: 0.3, trimOut: 0.14, key: false, fill: 'blind', noSill: true, seg: 10 }] }, st).W;
-    { const w = 2.2, vv = rd[0], q = 6; C.sign(384, 457, (x, a, e) => drawView(x, a, e, 'lobby'), w, 2.62, vv + 0.42, q, Y, [0.3, 0.55], [-1, 0]); for (const e of [-1, 1]) C.box(vv + 0.2, q + e * (w / 2 - 0.04), Y, 0.4, 0.08, 2.62, '#7a4a2a'); void Wd; C.sign(384, 88, nameDraw('חדר האוכל', '#4d2f1c', '#ffe2a6', '#c79a4a'), 2.6, 0.6, vv - 0.18, q, Y + 4.32, [0.12, 0.6], [-1, 0]); C.env.spots && C.env.spots.push([...C.XZ(vv - 1.4, q), 8, 0xffdda0, 0.5, LAMP_SODIUM, Y + 3]); }
+    { const w = 2.2, vv = rd[0], q = 6; C.sign(384, 457, (x, a, e) => drawView(x, a, e, 'lobby'), w, 2.62, vv + 0.42, q, Y, [0.3, 0.55], [-1, 0]); for (const e of [-1, 1]) C.box(vv + 0.2, q + e * (w / 2 - 0.04), Y, 0.4, 0.08, 2.62, '#7a4a2a'); void Wd; C.sign(384, 88, nameDraw('חדר האוכל', '#4d2f1c', '#ffe2a6', '#c79a4a'), 2.6, 0.6, vv - 0.18, q, Y + 4.32, [0.12, 0.6], [-1, 0]); C.env.spots && C.env.spots.push([...C.XZ(vv - 1.4, q), 7, 0xffdda0, 0.35, LAMP_SODIUM, Y + 3]); }
     k.skirt(rd, [[0, td - 0.4, 0.7], [0.25, td - 0.28, 0.9], [0.25, td, 1.05], [0, td, 1.05]], Lt); roof(rd, td, 2.2, 0.5); plinth(k, rd, C.low, Y + 0.6, '#AD8F5E'); void Ld; void wd;
     { const v = 22, q = 0; C.box(v, q, td + 0.6, 0.9, 0.9, 2.4, '#d2b47e'); C.box(v, q, td + 3, 1.1, 1.1, 0.14, '#f0e1be'); } // ארובת המטבח
     // הפנימייה: שתי קומות, חלונות רגילים

@@ -31,7 +31,7 @@ export function createDay(key, pl, C, folk) {
     if (!q) { wrap(P, null); if (quick || P.hidden) { R.people.hide(P, true); return; } if (!R.people.go(P, [door.x, door.z, PI], () => R.people.hide(P, true))) R.people.hide(P, true); return; }
     if (quick) { R.people.hide(P, false); R.people.place(P, { ...q }, act); settle(); return; }
     if (P.hidden) { R.people.place(P, { x: door.x, z: door.z, yaw: 0 }, 'stand'); R.people.hide(P, false); }
-    const a = q.via || q; if (Math.hypot(P.x - a.x, P.z - a.z) < 0.6 || !R.people.go(P, { x: a.x, z: a.z, yaw: q.yaw }, settle)) { R.people.place(P, { ...q }, act); settle(); }
+    const a = q.via || q; if (Math.hypot(P.x - a.x, P.z - a.z) < 0.6 || !R.people.go(P, { x: a.x, z: a.z, yaw: q.yaw }, settle, 1.45)) { R.people.place(P, { ...q }, act); settle(); }
   };
   /** שחרית: טלית. עד 6 ב-low, 9 בשאר */
   const wrap = (P, ph) => { const on = !!ph && ph.id === 'pray' && ph.prayer.id === 'shacharit' && P.d.tallit; if (on && !P.tal) { const n = D.n; if (n.tal >= (D.low ? 6 : 9)) return; n.tal++; P.tal = tallit(); const k = (P.b.height || 1.75) / 1.75; P.tal.scale.set(k, k, k); P.tal.layers.mask = P.holder.layers.mask; P.tal.castShadow = P.tal.receiveShadow = false; P.holder.add(P.tal); } else if (!on && P.tal) { P.tal.removeFromParent(); P.tal = null; D.n.tal--; } };
