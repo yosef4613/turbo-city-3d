@@ -33,7 +33,7 @@ export function railSfx({ noise, osc, filt, gn, env, lfo, bell, stopAll, V, rr }
     /** מנוע דיזל של קטר: פעימה נמוכה ומגדש שעולה עם המהירות */
     diesel(c, o, p) {
       const t = c.currentTime, lp = filt(c, 'lowpass', 240, 0.8, o), g = gn(c, 0, lp), a = osc(c, 'sawtooth', 31, t, 0, g), b = osc(c, 'square', 46.5, t, 0, g), wg = gn(c, 0, o), w = osc(c, 'sine', 900, t, 0, wg), ng = gn(c, 0, filt(c, 'lowpass', 500, 0.6, o)), n = noise(c, 'brown', t, 0, ng);
-      return { set(q, tt) { const s = Math.min(1, Math.max(0, q.ms || 0) / 12), v = V(q), f = 29 + s * 26; a.frequency.setTargetAtTime(f, tt, 0.5); b.frequency.setTargetAtTime(f * 1.5, tt, 0.5); g.gain.setTargetAtTime(v * (0.16 + 0.1 * s), tt, 0.3); w.frequency.setTargetAtTime(760 + s * 900, tt, 0.6); wg.gain.setTargetAtTime(v * 0.006 * (0.4 + s), tt, 0.4); ng.gain.setTargetAtTime(v * 0.3, tt, 0.3); }, stop(tt) { stopAll([a, b, w, n], tt); } };
+      return { set(q, tt) { const s = Math.min(1, Math.max(0, q.ms || 0) / 12), v = V(q), f = 29 + s * 26; a.frequency.setTargetAtTime(f, tt, 0.5); b.frequency.setTargetAtTime(f * 1.5, tt, 0.5); g.gain.setTargetAtTime(v * (0.085 + 0.055 * s), tt, 0.3); w.frequency.setTargetAtTime(760 + s * 900, tt, 0.6); wg.gain.setTargetAtTime(v * 0.006 * (0.4 + s), tt, 0.4); ng.gain.setTargetAtTime(v * 0.12, tt, 0.3); }, stop(tt) { stopAll([a, b, w, n], tt); } };
     },
   };
   return { ONE, LOOP };
