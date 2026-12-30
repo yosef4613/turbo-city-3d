@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf8"><style>body{margin:0;background:#9cc4e4}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+// תצוגת דגם אחד בלי המשחק (tests/traffic/train_view.mjs): window.__models — שם → { geo, far } · window.__shot({...})
+import * as THREE from 'three';
+import * as M from '/src/systems/traffic/train_mesh.js';
+const opt = async (p) => { try { return await import(p); } catch (e) { if (!/Failed to fetch/.test(e.message)) console.error(p + ' ' + e.message); return null; } };
+const [IC, ST, FR] = await Promise.all(['train_ic', 'train_steam', 'train_freight'].map((n) => opt('/src/systems/traffic/' + n + '.js')));
+const atlas = M.createTrainAtlas(['העיר העתיקה', 'המרכז', 'הקניון', 'הפארק', 'הפרברים', 'היכל התערוכות', 'הטרמינל · שדה התעופה', 'הנמל']);
+const L = 19.5, D = [-L / 4, L / 4], models = {};
+const add = (n, f) => { try { models[n] = f(); } catch (e) { console.error(n + ': ' + e.stack); } };
+add('urban_head', () => M.buildTrainCar(L, true, false, D)); add('urban_mid', () => M.buildTrainCar(L, false, false, D)); add('urban_tail', () => M.buildTrainCar(L, false, true, D));
+add('old_loco', () => M.buildLoco(17.5));
+for (const X of [IC, ST, FR]) if (X && X.models) for (const [n, f] of Object.entries(X.models())) add(n, f);
+const ren = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.append(ren.domElement);
+ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.0; ren.shadowMap.enabled = true;
+const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(45, 16 / 9, 0.05, 500);
+const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x8a8478, 1.5), sun = new THREE.DirectionalLight(0xfff2dc, 3); sun.position.set(18, 26, -14); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 90 }); sun.shadow.bias = -0.0008;
+sc.add(hemi, sun); const gr = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8d8a82, roughness: 1 })); gr.position.y = -0.2; gr.receiveShadow = true; sc.add(gr);
+for (const x of [-0.72, 0.72]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.16, 200), new THREE.MeshStandardMaterial({ color: 0x777d84, metalness: 0.7, roughness: 0.4 })); r.position.set(x, -0.08, 0); sc.add(r); }
+const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+let cur = new THREE.Group(); sc.add(cur);
+window.__names = Object.keys(models);
+window.__tris = () => Object.fromEntries(Object.entries(models).map(([n, m]) => [n, [m.geo.attributes.position.count / 3, (m.far || []).reduce((s, q) => s + q.g.attributes.position.count / 3, 0)]]));
+window.__atlas = () => atlas.mat.map.image.toDataURL('image/jpeg', 0.92);
+// names — קרונות לפי הסדר מהחזית לאחור; from/at — [x ימינה, y, z אחורה] ביחס לחזית הקרון הראשון; night; far
+window.__shot = ({ names, from, at, fov = 45, night = 0, far = false, w = 1280, h = 720, gap = 0.8 }) => {
+  sc.remove(cur); cur = new THREE.Group(); sc.add(cur); let z = 0;
+  for (const n of names) { const m = models[n]; if (!m) throw new Error('אין ' + n); const l = m.L || (n.startsWith('urban') ? L : 17.5); z += l / 2; for (const q of far ? m.far : [{ g: m.geo }]) { const o = new THREE.Mesh(q.g, far ? farMat : atlas.mat); o.position.z = z; o.castShadow = true; o.receiveShadow = true; cur.add(o); } z += l / 2 + (m.gap ?? gap); }
+  ren.setSize(w, h, false); ren.domElement.style.cssText = `width:${w}px;height:${h}px`; cam.aspect = w / h; cam.fov = fov; cam.position.set(...from); cam.lookAt(...at); cam.updateProjectionMatrix();
+  sc.background = new THREE.Color(night ? 0x0a1020 : 0xa9cde8); hemi.intensity = night ? 0.22 : 1.5; sun.intensity = night ? 0.15 : 3; atlas.night(night); ren.render(sc, cam); return ren.info.render.triangles;
+};
+window.__ready = true;
+</script>

@@ -7,8 +7,8 @@
 // · farParts — הגרסה למרחק (השכבה הרחוקה, farcars.shape): אותה צללית ואותם צבעים, ~300 משולשים, בלי טקסטורה.
 // המידות והמיקומים (אורך, רוחב, גובה, דלתות) — כמו קודם; הקרון פונה ל-‎−Z, הרציף בצד +X.
 import * as THREE from 'three';
+import { FONT, AW, R, inset, CELL, builder } from './train_kit.js';
 
-const FONT = "'Heebo','Arial Hebrew','Noto Sans Hebrew',Arial,sans-serif";
 const N = 1024;
 const TEAL = '#1597AD', TEAL_D = '#0D6E80', ORANGE = '#F08A24', SILVER = '#DDE2E5', STEEL = '#B9C1C7', BLACK = '#12171C', DARK = '#2C3238';
 export const DOOR_W = 1.3;
@@ -18,24 +18,22 @@ const Y_WIN0 = 1.8, Y_WIN1 = 3.12, DOOR_Y0 = 0.7, DOOR_Y1 = 2.8;
 const PROF = [[1.24, 0.42, 0.4], [1.4, 0.62, 0.62], [1.45, 0.95, 0.9], [1.45, Y_WIN0, 1], [1.45, Y_WIN1, 1], [1.41, 3.34, 1], [1.27, 3.6, 1], [0.95, 3.78, 1], [0.45, 3.86, 1], [0, 3.88, 1]];
 
 // ---------- האטלס ----------
-const R = (x, y, w, h) => [x / N, 1 - (y + h) / N, (x + w) / N, 1 - y / N]; // [u0, v0, u1, v1]
-const inset = (x, y, w, h, p = 2) => R(x + p, y + p, w - 2 * p, h - 2 * p);
 const UV = {
   pane: [0, 1, 2, 3].map((i) => R(i * 256 + 1, 257, 254, 158)),
   side: inset(0, 416, 128, 256), roof: inset(128, 416, 128, 256), leaf: inset(256, 416, 96, 288), grill: inset(352, 416, 128, 128), gear: inset(352, 544, 128, 128),
   inside: inset(480, 416, 256, 256), nose: inset(0, 704, 384, 256),
   cont: inset(736, 480, 256, 128), contDoor: inset(736, 608, 128, 96), loco: inset(384, 704, 512, 160), hazard: inset(384, 864, 128, 32),
-  white: R(748, 428, 8, 8), head: R(812, 428, 8, 8), tail: R(876, 428, 8, 8), warm: R(940, 428, 8, 8),
+  ...CELL,
 };
 const signUV = (i) => inset((i % 2) * 512, Math.floor(i / 2) * 64, 512, 64, 3);
 
 export function createTrainAtlas(names) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = N;
-  const em = document.createElement('canvas'); em.width = em.height = N / 2;
+  const cv = document.createElement('canvas'); cv.width = AW; cv.height = N;
+  const em = document.createElement('canvas'); em.width = AW / 2; em.height = N / 2;
   const g = cv.getContext('2d'), e = em.getContext('2d');
   e.scale(0.5, 0.5);
-  g.fillStyle = '#ffffff'; g.fillRect(0, 0, N, N);
-  e.fillStyle = '#000000'; e.fillRect(0, 0, N, N);
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, AW, N);
+  e.fillStyle = '#000000'; e.fillRect(0, 0, AW, N);
   const rect = (c, col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
   // ---- שלטי יעד: נורות ענבר על שחור ----
   names.slice(0, 8).forEach((t, i) => {
@@ -239,81 +237,6 @@ function noseColor(x, y, f, c) {
   mixTo(c, NC.blk, lx);
   // תפר הלוחות מתחת לחרטום
   mixTo(c, NC.dark, 0.6 * (1 - st(0.012, 0.028, Math.abs(y - 0.98 - 0.05 * s))));
-}
-
-// ---------- בונה: קודקודים עם נורמל, צבע ו-uv ----------
-const _col = new THREE.Color(), linC = new Map();
-const lin = (h) => { let v = linC.get(h); if (!v) { _col.set(h); linC.set(h, v = [_col.r, _col.g, _col.b]); } return v; };
-function builder() {
-  const P = [], Nn = [], C = [], U = [];
-  const cu = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
-  const api = {
-    n: () => P.length / 3,
-    // a,b,c,d סביב; hint — הכיוון החוצה; col — צבע; ao — מספר או 4; uv — מלבן האטלס (a=פינה שמאלית־תחתונה, b — ימין); nn — 4 נורמלים
-    quad(a, b, c, d, hint, col = '#ffffff', ao = 1, uv = null, nn = null) {
-      const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], wx = d[0] - b[0], wy = d[1] - b[1], wz = d[2] - b[2];
-      let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
-      const l = Math.hypot(nx, ny, nz); if (l < 1e-9) return api;
-      nx /= l; ny /= l; nz /= l;
-      const flip = nx * hint[0] + ny * hint[1] + nz * hint[2] < 0;
-      if (flip) { nx = -nx; ny = -ny; nz = -nz; }
-      const V = [a, b, c, d], k = lin(col), w = uv ? null : cu(UV.white);
-      const T = uv ? [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]] : [w, w, w, w];
-      for (const i of flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) {
-        const p = V[i], q = nn ? nn[i] : null, s = typeof ao === 'number' ? ao : ao[i];
-        P.push(p[0], p[1], p[2]); C.push(k[0] * s, k[1] * s, k[2] * s); U.push(T[i][0], T[i][1]);
-        if (q) Nn.push(q[0], q[1], q[2]); else Nn.push(nx, ny, nz);
-      }
-      return api;
-    },
-    // קופסה: o = { uv: [פאות הצד], top: uv, noB, ao (תחתון), tx/tz (כיווץ למעלה) }
-    box(cx, cy, cz, sx, sy, sz, col, o = {}) {
-      const x = sx / 2, y = sy / 2, z = sz / 2, tx = x - (o.tx || 0), tz = z - (o.tz || 0), lo = o.ao ?? 0.7, A = [lo, lo, 1, 1];
-      const v = (i, j, k) => [cx + i * (j > 0 ? tx : x), cy + j * y, cz + k * (j > 0 ? tz : z)];
-      for (const s of [1, -1]) {
-        if (!o.noX) api.quad(v(s, -1, -1), v(s, -1, 1), v(s, 1, 1), v(s, 1, -1), [s, 0, 0], col, A, o.uv || null);
-        api.quad(v(-1, -1, s), v(1, -1, s), v(1, 1, s), v(-1, 1, s), [0, 0, s], col, A, o.uvZ || null);
-      }
-      api.quad(v(-1, 1, -1), v(1, 1, -1), v(1, 1, 1), v(-1, 1, 1), [0, 1, 0], col, 1, o.top || null);
-      if (o.bottom) api.quad(v(-1, -1, -1), v(1, -1, -1), v(1, -1, 1), v(-1, -1, 1), [0, -1, 0], col, lo * 0.8);
-      return api;
-    },
-    // קורה דקה בין שתי נקודות (חתך w×w, 4 פאות)
-    beam(a, b, w, col, ao = 1) {
-      const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, f = d.map((v) => v / l);
-      let r = Math.abs(f[1]) > 0.9 ? [1, 0, 0] : [f[2], 0, -f[0]]; const rl = Math.hypot(...r) || 1; r = r.map((v) => (v / rl) * w / 2);
-      const u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]];
-      const c = (p, i, j) => [p[0] + r[0] * i + u[0] * j, p[1] + r[1] * i + u[1] * j, p[2] + r[2] * i + u[2] * j];
-      for (const [i, j, k, m] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) {
-        const h = [r[0] * (i + k) + u[0] * (j + m), r[1] * (i + k) + u[1] * (j + m), r[2] * (i + k) + u[2] * (j + m)];
-        api.quad(c(a, i, j), c(b, i, j), c(b, k, m), c(a, k, m), h, col, ao);
-      }
-      return api;
-    },
-    // גלגל: דסקית לצד s ושפת הגלגל (n צלעות)
-    wheel(s, x, y, z, r, n, col) {
-      const p = (k, q, X) => [s * X, y - Math.cos((k / n) * 6.28319) * q, z + Math.sin((k / n) * 6.28319) * q];
-      for (let k = 0; k < n; k++) {
-        const m = ((k + 0.5) / n) * 6.28319;
-        api.quad(p(k, r, x), p(k + 1, r, x), p(k + 1, r * 0.72, x), p(k, r * 0.72, x), [s, 0, 0], '#9aa4ab');
-        api.quad(p(k, r * 0.72, x), p(k + 1, r * 0.72, x), p(k + 1, 0.001, x - 0.03), p(k, 0.001, x - 0.03), [s, 0, 0], col, [1, 1, 0.6, 0.6]);
-        if (Math.cos(m) > -0.3) api.quad(p(k, r, x - 0.13), p(k + 1, r, x - 0.13), p(k + 1, r, x), p(k, r, x), [0, -Math.cos(m), Math.sin(m)], '#6d767d');
-      }
-      return api;
-    },
-    build() {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-      const n8 = new Int8Array(Nn.length); for (let i = 0; i < Nn.length; i++) n8[i] = Math.round(Nn[i] * 127);
-      const c = new Float32Array(C);
-      g.setAttribute('normal', new THREE.BufferAttribute(n8, 3, true));
-      g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-      g.computeBoundingSphere();
-      return g;
-    },
-  };
-  return api;
 }
 
 // נורמל חלק של חתך הגוף (לגג המעוגל)
