@@ -33,7 +33,7 @@ export function createCamera(U, { hide, toPhone, indoors }) {
     try { ctx.input.clearKeys(); ctx.input.mouse(); } catch { /* */ } if (locked() && back) { byUs = true; document.exitPointerLock(); } hide(false); U.emit('camera:close', {}); if (back) toPhone(); return true;
   }
   // נועלים את המסך שלנו ולא את הקנבס: בנעילה כל הלחיצות והגלגלת מגיעות רק אל מי שנעול
-  function lock() { if (!el || (ctx.test && !ctx.params.has('run'))) return; try { const r = el.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* בלי נעילה: גוררים כדי לכוון */ } }
+  function lock() { if (!el || (ctx.test && !ctx.params.has('run'))) return; try { const r = el.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* בלי נעילה: מזיזים את העכבר עד קצה המסך, או גוררים */ } }
   // Esc כשהעכבר נעול: הדפדפן משחרר אותו ובולע את המקש — מבחינת השחקן זה Esc
   function lockLost() { if (locked()) { S.locked = true; return; } if (S.on && S.locked && !byUs) close(true); S.locked = false; byUs = false; }
 
@@ -53,7 +53,7 @@ export function createCamera(U, { hide, toPhone, indoors }) {
     el.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1 : -1); }, { passive: false }); window.addEventListener('mousemove', move, true); window.addEventListener('resize', fit); document.addEventListener('pointerlockchange', lockLost); S.locked = locked();
   }
   function move(e) {
-    if (!S.on) return; if (S.locked || down) { dx += e.movementX || 0; dy += e.movementY || 0; }
+    if (!S.on) return; dx += e.movementX || 0; dy += e.movementY || 0; // גם כשהדפדפן לא נעל את העכבר: פשוט מזיזים אותו
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.far = true;
   }
   // הטלפון: 16:9, כמה שיותר גדול, ומקום לשורת המקשים. המסך שלו שקוף — העולם עצמו
