@@ -104,6 +104,9 @@ function threeAllocPlugin() {
     // r8-fast: מאגר שלא השתנה (רוב הגאומטריה) — חזרה מיד, בלי שני חיפושים ב-WeakMap לכל תכונה של כל רשת בכל פריים. buffers שונה אחרי אובדן הקשר
     [/(function update\( attribute, bufferType \) \{\s*if \( attribute\.isInterleavedBufferAttribute \) attribute = attribute\.data;\s*)(if \( attribute\.isGLBufferAttribute \))/g, 1, '$1if ( attribute.tcV === attribute.version && attribute.tcW === buffers ) return;\n\n\t\t$2'],
     [/(const data = buffers\.get\( attribute \);\s*)(if \( data === undefined \) \{\s*buffers\.set\( attribute, createBuffer\( attribute, bufferType \) \);)/g, 1, '$1attribute.tcV = attribute.version;\n\t\tattribute.tcW = buffers;\n\n\t\t$2'],
+    // r8-smooth: קוד של ShaderMaterial שמור לפי מספר סידורי; כשהחומר האחרון שלו משתחרר המספר נמחק, ואותו קוד מקבל מספר חדש ומהודר שוב.
+    // המספר נשאר (התוכניות עצמן נשארות דרך pin ב-render/variants.js)
+    [/if \( shaderStage\.usedTimes === 0 \) this\.shaderCache\.delete\( shaderStage\.code \);/g, 1, ''],
     [/(gl\.deleteBuffer\( data\.buffer \);\s*)(buffers\.delete\( attribute \);)/g, 1, '$1attribute.tcW = undefined;\n\n\t\t\t$2'],
   ];
   const HEAD = `

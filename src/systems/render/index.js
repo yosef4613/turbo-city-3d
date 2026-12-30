@@ -1346,6 +1346,7 @@ export default function createRender() {
       if (probe) probe.end();
       if (shotJob && ++shotJob.n >= 3) { const j = shotJob; shotJob = null; let ok = false; try { ok = !!j.grab(); } catch (e) { ctx.warn('צילום הרחוב: ' + (e && e.message)); } photoBack(j); j.res(ok); }
       variants.flushAsync(camera); // חומרים שנולדו באמצע המשחק — הקומפילציה שלהם ברקע (variants.js)
+      variants.pin(); // תוכניות שהודרו נשארות גם כשהמבנה שלהן משוחרר
       statsCache = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, gpu: gpuCost(skipSh) };
     },
     // קומפילציה מראש (נקרא מהליבה אחרי שכל המערכות עלו, לפני שמסך הטעינה נעלם) — precompile.js: הסצנה (גם אובייקטים
