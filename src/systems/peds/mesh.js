@@ -10,6 +10,7 @@
 //  · אביזר שלא שייך למופע מתכווץ לנקודה (משולשים ריקים).
 // כולם גברים, בחורים וילדים; לבוש צנוע (שרוולים, מכנסיים ארוכים). מרחב הדמות: Y למעלה, פנים אל ‎+Z, הקרקע ב-0, גובה 1.75.
 import * as THREE from 'three';
+import { planarAttrs } from '../../shared/planar.js';
 
 // חלקים (שלד)
 export const P = { TORSO: 0, HEAD: 1, LEGL: 2, LEGR: 3, FOOTL: 4, FOOTR: 5, ARL: 6, ARR: 7, CART: 8, UMB: 9, SKIRT: 10, HAT: 11, HELD: 12, CANE: 13, PHONE: 14, SHADOW: 15, BIKE: 16 };
@@ -871,7 +872,7 @@ export function putPed(g, i, L, ph = 0, amp = 0, pose = 0, head = 0) {
 export function makePedMeshes(maxNear, maxFar, label = 'peds') {
   const mat = makePedMaterial();
   const mk = (geo, max, name) => {
-    for (const a of PED_ATTRS) { const at = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); at.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(a, at); }
+    planarAttrs(geo, PED_ATTRS, max);
     const m = new THREE.InstancedMesh(geo, mat, max);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.count = 0;
