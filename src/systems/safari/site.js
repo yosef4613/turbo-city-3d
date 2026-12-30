@@ -59,6 +59,7 @@ export function createSite(ctx) {
     { const v = createVolume('safari', { x: SAFARI.x, z: SAFARI.z, ax: 1, az: 0 }); for (const s of statics) { if (s.line) { const [a, b, w] = s.line; v.wall(a[0], a[1], b[0], b[1], s.base, s.h, w, s.base, false); continue; } const P = s.pts.map((p) => safL(p[0], p[1])), u0 = Math.min(P[0][0], P[1][0]), u1 = Math.max(P[0][0], P[1][0]), v0 = Math.min(P[0][1], P[2][1]), v1 = Math.max(P[0][1], P[2][1]), w = u1 - u0, d = v1 - v0, cam = s.h > 2.6 && !/tree/.test(s.id);
       if (d < 0.6 && w > d) v.wall(u0, (v0 + v1) / 2, u1, (v0 + v1) / 2, s.base, s.h, d / 2, s.base, cam); else if (w < 0.6 && d >= w) v.wall((u0 + u1) / 2, v0, (u0 + u1) / 2, v1, s.base, s.h, w / 2, s.base, cam); else for (const [a, b, c, e] of [[u0, v0, u1, v0], [u1, v0, u1, v1], [u1, v1, u0, v1], [u0, v1, u0, v0]]) v.wall(a, b, c, e, s.base, s.h, 0.05, s.base, cam); }
       for (const [t, ...a] of k.walk) v[t](...a); addVolume(v); }
+    k.walls = k.ground = k.inner = k.detail = k.g = null; // מערכי הבנייה: הסגור של השערים מחזיק את k, ובלי זה כל הגאומטריה נשמרת פעמיים
   }
 
   // ---------- שערים: שתי זרועות של הקופה וארבע כנפיים של אזור האריות, ברשת אחת ----------
