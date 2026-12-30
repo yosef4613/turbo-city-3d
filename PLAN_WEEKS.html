@@ -1,191 +1,138 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>תוכנית טורבו סיטי 3D</title>
-<meta name="claude:search" content="תוכנית הגרסאות של המשחק טורבו סיטי 3D: מה כבר באתר, מה נבנה עכשיו ומה בהמשך. קו אוטובוס עם עשר תחנות, כרטיס לכל גרסה, רשימת המקומות שנכנסים אליהם, סיפורי הצד, וטבלה מהתוכנית הישנה לחדשה.">
-<meta name="claude:viewport-fit-sides" content="cover">
+<title>טורבו סיטי 3D</title>
+<meta name="claude:search" content="דף המצב והתוכנית של המשחק טורבו סיטי 3D: מה נכנס היום ובאיזה שלב כל דבר, מה כבר יש במשחק עם צילומים מתוכו, המקשים החשובים, ומה בגרסאות הבאות (טיסה ונמל, סיפורי צד, חווה, עונות). בסוף, פירוט של כל הגרסאות שיצאו.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Secular+One&display=swap" rel="stylesheet">
 <style>
-/* VOICE work — the owner's roadmap: the living version plan
-   IDEA a city bus line map: "Line Turbo", each weekly version a stop with its own colour and date
-   PICTURE the full route across the first screen, 10 stops, the live version filled
-   COLOUR white ground, black ink, a line colour per version
-   TYPE Rubik 800 for titles and stop names + Assistant for text
-   LAYOUT laptop: title + how-it-works row, then the route full width; phone: title, vertical route, cards */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#121418,#eef1f5);--mute:light-dark(#5b616b,#a3abb7);--rule:light-dark(#e2e5ea,#262c36);--card:light-dark(#f6f7f9,#161b23);--idea:light-dark(#fff6dc,#2a2414);--c1:light-dark(#121418,#eef1f5);--c2:#e6261f;--c3:#0a5cff;--c4:#00a05a;--c5:#00a3b4;--c6:light-dark(#1d3a8a,#5d8bff);--c7:#ff6a13;--c8:#c2187a;--c9:#8a6d1f;--c10:#7b4fd6}
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07191c);--ink:light-dark(#10242a,#e9f4f3);--mute:light-dark(#4b6066,#9db7b8);--rule:light-dark(#d5e2e2,#1d3a3e);--sea:light-dark(#0a6f7b,#0b4c55);--deep:light-dark(#073f49,#052c33);--red:light-dark(#d23a22,#ff7a5f);--sand:light-dark(#ffe6bd,#3a2e17)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{background:var(--bg);color:var(--ink);font:17px/1.6 "Assistant",Arial,sans-serif;margin:0;overflow-x:clip;direction:rtl}
-h1,h2,h3,.stop b{font-family:"Rubik",Arial,sans-serif;letter-spacing:-.01em}
-.band{padding-block:clamp(26px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Assistant,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,.no,kbd{font-family:"Secular One",Assistant,Arial,sans-serif;font-weight:400;line-height:1.1;margin:0}
+p{margin:0}
+img{display:block;width:100%;height:auto;background:var(--rule)}
+a{color:inherit}
+.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1240px;margin:0 auto}
-h1{font-size:clamp(32px,4.6vw,50px);line-height:1.08;margin:0 0 12px;font-weight:800}
-.lead{font-size:19px;max-width:64ch;margin:0}
-.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 28px;margin-top:24px}
-.how div{border-top:3px solid var(--ink);padding-top:10px}
-.how h3{margin:0 0 2px;font-size:18px}
-.how p{margin:0;color:var(--mute);font-size:16px}
-.how bdi{font-weight:700;color:var(--ink)}
-.route{list-style:none;margin:44px 0 0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:44px}
-.stop{position:relative;border-top:12px solid var(--c);padding:30px 6px 0 10px}
-.stop::before{content:"";position:absolute;top:-21px;right:4px;width:30px;height:30px;border-radius:50%;background:var(--bg);border:6px solid var(--c)}
-.stop.done::before,.stop.next::before{background:var(--c)}
-.stop.next::before{box-shadow:0 0 0 6px color-mix(in srgb,var(--c) 25%,transparent)}
-.stop .v{font:800 14px "Rubik",sans-serif;color:var(--c)}
-.stop b{display:block;font-size:17px;line-height:1.2;font-weight:800;margin-top:2px}
-.stop span{display:block;font-size:14px;color:var(--mute);line-height:1.35;margin-top:4px}
-.stop em{display:inline-block;font-style:normal;font-size:13px;font-weight:700;margin-top:6px;padding:1px 9px;border-radius:12px;background:var(--c);color:#fff}
-.stop.done em{color:var(--bg)}
-h2{font-size:clamp(26px,3vw,34px);margin:0 0 6px;font-weight:800;line-height:1.15}
-.sub{color:var(--mute);margin:0 0 22px}
-.alt{background:var(--card)}
-.now{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
-.now ul{margin:0;padding:0 18px 0 0}
-.now li{margin:5px 0}
-.now h3{margin:0 0 6px;font-size:20px}
-.vers{display:grid;gap:18px}
-.ver{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr);gap:0 26px;background:var(--bg);border:1px solid var(--rule);border-radius:14px;padding:20px 22px}
-.ver header{grid-column:1/-1;display:flex;align-items:center;gap:14px;margin-bottom:12px}
-.ver .n{flex:none;display:grid;place-items:center;min-width:46px;height:46px;padding:0 13px;border-radius:23px;background:var(--c);color:#fff;font:800 22px "Rubik",sans-serif}
-.ver h3{margin:0;font-size:23px;line-height:1.15}
-.ver .meta{margin:2px 0 0;font-size:15px;color:var(--mute)}
-.col h4{margin:0 0 6px;font:700 15px "Rubik",sans-serif;color:var(--mute)}
-.col ul{margin:0;padding:0 18px 0 0}
-.col li{margin:4px 0;font-size:16px}
-.col.idea{background:var(--idea);border-radius:10px;padding:12px 14px}
-.col.idea h4{color:var(--ink)}
-.col.story p{margin:0;font-size:16px}
-.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:16px 28px;counter-reset:r;margin:0;padding:0;list-style:none}
-.rules li{counter-increment:r;padding-top:12px;border-top:3px solid var(--ink)}
-.rules li::before{content:counter(r);font:800 28px "Rubik",sans-serif;display:block;line-height:1}
-.rules b{display:block;margin:6px 0 2px;font-size:18px}
-.rules span{color:var(--mute);font-size:16px}
-.bank{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:10px 26px;margin:0;padding:0;list-style:none}
-.bank li{padding:10px 0;border-bottom:1px solid var(--rule)}
-.bank b{display:block}
-.bank span{color:var(--mute);font-size:15px}
-table{border-collapse:collapse;width:100%;font-size:16px}
-th,td{text-align:right;padding:9px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
-th{font-weight:700;color:var(--mute);font-size:14px}
-.old td:last-child{white-space:nowrap;font-weight:700}
-.scroll{overflow-x:auto}
-.note{font-size:16px;color:var(--mute);margin:0;max-width:80ch}
-.note b{color:var(--ink)}
-@media(max-width:900px){.ver{grid-template-columns:1fr}.col{margin-top:12px}.ver header{margin-bottom:0}.now{grid-template-columns:1fr}}
-@media(max-width:1100px) and (min-width:861px){.stop b{font-size:15px}.stop span{font-size:13px}}
-@media(max-width:860px){.route{grid-template-columns:1fr;margin-top:30px}.stop{border-top:0;border-right:12px solid var(--c);padding:0 34px 20px 0;min-height:64px}.stop::before{top:-2px;right:-21px}.how{grid-template-columns:1fr}}
-.places{list-style:none;margin:0 0 20px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.places li{padding:6px 14px;border-radius:20px;background:var(--card);border:1px solid var(--rule);font-size:16px}
-.places.in li{background:var(--c4);border-color:var(--c4);color:#fff;font-weight:600}
-.big{font:800 clamp(34px,5vw,52px)/1 "Rubik",sans-serif;display:block}
-.ask{display:grid;grid-template-columns:repeat(auto-fit,minmax(17em,1fr));gap:18px 30px;margin:24px 0 0}
-.ask div{border-top:3px solid var(--c)}
-.ask p{margin:2px 0 0;color:var(--mute);font-size:16px}
-.ask h3{margin:8px 0 0;font-size:18px}
+h2{font-size:clamp(30px,4vw,44px)}
+.sub{font-size:18px;color:var(--mute);margin:8px 0 26px;max-width:62ch}
+/* פתיחה */
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);background:var(--deep);color:#fff}
+.top>img{height:100%;min-height:min(62vh,560px);object-fit:cover}
+.top>div{display:flex;flex-direction:column;justify-content:center;gap:18px;padding:36px max(5vw,16px,env(safe-area-inset-right,0px)) 36px clamp(16px,3vw,44px)}
+h1{font-size:clamp(38px,5vw,52px)}
+.top p{font-size:19px;max-width:44ch}
+.live{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:17px}
+.live b{font:400 26px "Secular One",sans-serif;display:block}
+.go{display:flex;flex-wrap:wrap;gap:10px}
+.go a{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:8px;text-decoration:none;font-weight:700;border:2px solid #ffffff80}
+.go a:first-child{background:#ffe6bd;color:#073f49;border-color:#ffe6bd}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+/* היום */
+.now{background:var(--sea);color:#fff}
+.now .sub{color:#d8f0ef}
+.two{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(20px,3vw,44px);align-items:start}
+.now ol{list-style:none;margin:0;padding:0}
+.now li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 20px;align-items:center;padding:14px 0;border-top:1px solid #ffffff40}
+.now li h3{font-size:21px}
+.now li p{color:#d8f0ef}
+.st{display:grid;grid-template-columns:repeat(3,18px);gap:4px;font-weight:700;font-size:15px;text-align:center}
+.st i{height:7px;border-radius:4px;background:#ffffff38}
+.st{grid-auto-flow:row}
+.s1 .st i:nth-child(-n+1),.s2 .st i:nth-child(-n+2),.s3 .st i{background:#ffe6bd}
+.st::after{content:none}
+.st{color:#ffe6bd}
+.st i:nth-child(3){margin-bottom:2px}
+.side{display:grid;gap:18px;position:sticky;top:18px}
+.side figure{margin:0}
+.side img{border-radius:10px}
+figcaption{font-size:15px;margin-top:8px;color:#d8f0ef}
+.maybe{background:var(--sand);color:var(--ink);border-radius:10px;padding:18px 20px}
+.maybe h3{font-size:22px;margin-bottom:6px}
+/* מה יש */
+.have{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 26px}
+.have img{aspect-ratio:16/9;object-fit:cover;border-radius:10px}
+.have h3{font-size:24px;margin:14px 0 6px}
+.have .tip{color:var(--red);font-weight:700;margin-top:6px}
+.have article:first-child{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);column-gap:30px;align-content:center}
+.have article:first-child img{grid-row:1/5;aspect-ratio:2/1}
+.have article:first-child h3{font-size:32px;align-self:end}
+.have article:first-child p{font-size:19px}
+/* מקשים */
+.keys{background:var(--sand);color:var(--ink)}
+.keys ul{list-style:none;margin:22px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 24px}
+.keys li{display:flex;align-items:center;gap:12px;font-weight:600}
+kbd{flex:none;display:grid;place-items:center;min-width:50px;height:48px;padding:0 10px;font-size:22px;background:#fff;color:#073f49;border-radius:8px;box-shadow:0 4px 0 #0a6f7b,inset 0 0 0 1px #0a6f7b40}
+/* התוכנית */
+.plan article{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(18px,3vw,44px);align-items:center;padding:34px 0;border-top:1px solid var(--rule)}
+.plan article>div:first-child{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px}
+.no{grid-row:1/3;display:grid;place-items:center;width:62px;height:62px;border-radius:50%;background:var(--sea);color:#fff;font-size:32px}
+.plan h3{font-size:clamp(26px,3vw,34px);align-self:end}
+.when{color:var(--red);font-weight:700}
+.plan ul{grid-column:1/-1;margin:16px 0 0;padding:0 20px 0 0}
+.plan li{margin:7px 0}
+.pics{display:grid;grid-template-columns:3fr 2fr;gap:12px}
+.pics img{height:100%;min-height:230px;object-fit:cover;border-radius:10px}
+.plan .far{grid-template-columns:1fr}
+.plan .far .no{background:none;color:var(--sea);box-shadow:inset 0 0 0 3px var(--sea)}
+.plan .far ul{list-style:none;padding:0;max-width:70ch}
+/* פירוט */
+.more{background:light-dark(#eef6f5,#0b2226)}
+details{border-top:1px solid var(--rule)}
+details:last-of-type{border-bottom:1px solid var(--rule)}
+summary{cursor:pointer;min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:16px;font:400 21px "Secular One",sans-serif;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:28px;color:var(--red)}
+details[open] summary::after{content:"−"}
+.hist{columns:2;column-gap:44px;padding-bottom:20px}
+.hist article{break-inside:avoid;margin:0 0 24px}
+.hist h3{font-size:20px}.hist h3 b{color:var(--red);font-weight:400;margin-left:6px}
+.hist small{color:var(--mute);font-size:15px}
+.hist ul{margin:6px 0 0;padding:0 18px 0 0;font-size:16px}
+.tales{list-style:none;margin:0;padding:0 0 22px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 40px}
+.tales b{display:block;font-size:18px}.tales span{color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:16px;margin-bottom:22px}
+th,td{text-align:right;padding:9px 0 9px 16px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{color:var(--mute);font-size:15px}
+.foot{margin-top:26px;color:var(--mute);max-width:75ch}
+@media(max-width:980px){.have{grid-template-columns:repeat(2,minmax(0,1fr))}.keys ul{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}.side{position:static}.plan article{grid-template-columns:1fr}}
+@media(max-width:760px){.top{grid-template-columns:1fr}.top>img{order:-1;min-height:0;height:auto;aspect-ratio:16/9}.have article:first-child{display:block}.hist{columns:1}.tales{grid-template-columns:1fr}}
+@media(max-width:560px){.have{grid-template-columns:1fr}.now li{grid-template-columns:1fr}.st{justify-content:start}.st i{width:18px}.pics img{min-height:150px}.keys li{align-items:flex-start;font-size:16px;line-height:1.3}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style></head><body>
-<section class="band"><div class="wrap">
-<h1>התוכנית של טורבו סיטי 3D</h1>
-<p class="lead">עודכן ב-30.12. קודם המשחק חלק ובלי קטיעות, אחר כך הוא נראה טוב יותר והסיפור מושלם, ואז טסים, שטים וקונים. גרסה יוצאת כשהיא עוברת ביקורת, ולא לפי תאריך. מה כן ומה לא מסמנים ב<a href="https://claude.ai/artifact/TKifu8rNft2Lh6SXiBaG3L" style="color:inherit;font-weight:700">דף הבחירות</a>.</p>
-<ol class="route" aria-label="הגרסאות לפי הסדר"><li class="stop done" style="--c:var(--c1)"><span class="v">2.0.4 ✓</span><b>גרסת השבוע</b><span>רכבת, קניון, טרמינל, מגדל</span><em>יצאה</em></li><li class="stop done" style="--c:var(--c2)"><span class="v">2.0.8 ✓</span><b>תיקונים</b><span>השמע, המצלמה, הטלפון ב-P</span><em>יצאה</em></li><li class="stop done" style="--c:var(--c2)"><span class="v">2.0.9 ✓</span><b>חלק יותר</b><span>פחות עבודה למחשב, והמירוץ בפרק 4</span><em>יצאה</em></li><li class="stop done" style="--c:var(--c3)"><span class="v">2.1 ✓</span><b>מראה ופנים</b><span>כל העיר, ונכנסים למבנים</span><em>יצאה</em></li><li class="stop done" style="--c:var(--c3)"><span class="v">2.1.1 ✓</span><b>דלתות ופיתוח</b><span>רואים פנימה והחוצה, והסביבה של הקניון</span><em>יצאה</em></li><li class="stop done" style="--c:var(--c4)"><span class="v">2.2 ✓</span><b>סיפור ודיג</b><span>30 המשימות מחדש, והדיג הגדול</span><em>יצאה</em></li><li class="stop done" style="--c:var(--c4)"><span class="v">2.2.1 ✓</span><b>חלק יותר</b><span>פחות תקיעות, ורדיו באוזניות</span><em>יצאה</em></li><li class="stop done" style="--c:var(--c5)"><span class="v">2.3 ✓</span><b>מקומות חדשים</b><span>רכבי יוקרה, סירות, אופניים, 49 נכסים ורשימה במפה</span><em>יצאה</em></li><li class="stop done" style="--c:var(--c5)"><span class="v">2.3.1 ✓</span><b>דיג ברור</b><span>מסך בחירה עם חכות, פיתיונות וסיכויים</span><em>יצאה</em></li><li class="stop done" style="--c:var(--c5)"><span class="v">2.3.2 ✓</span><b>מסך קנייה גדול</b><span>תמונה, מחיר והסבר לכל מוצר, בכל החנויות</span><em>יצאה</em></li><li class="stop next" style="--c:var(--c5)"><span class="v">2.3.3 ✓</span><b>הארון בבית</b><span>בגדים עם תמונות, ורואים אותם עליך</span><em>באתר עכשיו</em></li><li class="stop " style="--c:var(--c6)"><span class="v">גרסה 3</span><b>ים ושמיים</b><span>טסים, שטים וקונים</span><em>נבנתה, מחכה לבדיקות</em></li><li class="stop " style="--c:var(--c7)"><span class="v">גרסה 4</span><b>סיפורי צד וקריירות</b><span>12 סיפורים, 13 קריירות, בתי כנסת</span><em>נבנתה, מחכה לבדיקות</em></li><li class="stop " style="--c:var(--c9)"><span class="v">גרסה 5</span><b>הצפון והחווה</b><span>יער, כפר, אגם</span><em>החווה מוכנה, הצפון בהמשך</em></li><li class="stop " style="--c:var(--c10)"><span class="v">גרסה 6</span><b>עונות וחגים</b><span>שלג, בעלי חיים</span><em>בהמשך</em></li><li class="stop " style="--c:var(--c8)"><span class="v">גרסה 7</span><b>הסיפור הגדול</b><span>פרקים 7–8</span><em>בהמשך</em></li></ol>
+<header class="top"><div>
+<h1>טורבו סיטי 3D</h1>
+<p>העיר חיה, הסיפור שלם מההתחלה ועד הסוף, ושלוש הגרסאות הגדולות הבאות כבר בנויות ועוברות בדיקות.</p>
+<div class="live"><span>באתר עכשיו<b>גרסה 2.3.3</b></span><span>הבאה בתור, בבדיקות<b>גרסה 2.3.4</b></span></div>
+<nav class="go"><a href="https://yosef4613.github.io/turbo-city-3d/play/">לשחק</a><a href="#today">היום</a><a href="#have">מה כבר יש</a><a href="#plan">התוכנית</a></nav>
+</div><img src="plan_img/hero.jpg" alt="העיר בשקיעה מלמעלה: גשר המיתרים מעל הנחל והמגדלים מאחור"></header>
+
+<section class="band now" id="today"><div class="wrap">
+<h2>מה נכנס היום</h2><p class="sub">עודכן ב-30.12. כל דבר עולה לאתר כשהוא מוכן ובדוק, בלי לחכות לשאר.</p>
+<div class="two"><ol><li class="s1"><div><h3>ניווט אמיתי במסך שבתוך הרכב</h3><p>ביקשת היום. נוסעים במבט מבפנים, והמסך מראה את המפה האמיתית שזזה איתך, את המסלול ליעד, את הפנייה הבאה ואת שם הרחוב.</p></div><span class="st"><i></i><i></i><i></i>בעבודה</span></li><li class="s1"><div><h3>סרט הפתיחה</h3><p>ביקשת היום. המטוס שקע בתוך המסלול כי הנחיתה חושבה נמוך מדי. הגלגלים ירדו בדיוק על האספלט, השוטים ישתפרו, ולחברת התעופה טורבו יהיו לוגו ועטיפה חדשים.</p></div><span class="st"><i></i><i></i><i></i>בעבודה</span></li><li class="s3"><div><h3>עבודות הגרר</h3><p>ביקשת היום. הרכב עולה ברמפות על המשטח, נקשר, ונשאר עליו כל הדרך. הוא כבר לא קופץ אל מאחורי הגרר כשנכנסים לנהוג.</p></div><span class="st"><i></i><i></i><i></i>באתר</span></li><li class="s3"><div><h3>הארון בבית</h3><p>כל הבגדים בלוח אחד עם תמונות, ויוסף עומד ליד הלוח ומתלבש מיד. גם השינה עברה ללוח כזה.</p></div><span class="st"><i></i><i></i><i></i>באתר</span></li><li class="s3"><div><h3>עמודי הדגלים של מגה־מוטורס</h3><p>ירדו מהכביש ועברו לגג, משני צידי השלט.</p></div><span class="st"><i></i><i></i><i></i>באתר</span></li><li class="s1"><div><h3>כבישים ומדרכות נקיים בכל העיר</h3><p>סריקה של כל העיר מצאה 262 מקומות חשודים. נשארו 13, והם בתיקון.</p></div><span class="st"><i></i><i></i><i></i>בעבודה</span></li><li class="s1"><div><h3>המצלמה בבית</h3><p>רואים את יוסף גם בפינות ובמסדרונות, והבית נטען מהר יותר.</p></div><span class="st"><i></i><i></i><i></i>בעבודה</span></li><li class="s1"><div><h3>כל 30 המשימות, מההתחלה ועד הסוף</h3><p>משחקים אותן אחת אחת כמו שחקן, ומתקנים כל מקום שבו משהו לא ברור או לא זורם.</p></div><span class="st"><i></i><i></i><i></i>בעבודה</span></li><li class="s1"><div><h3>סירות באי הדקל לפי ערך הבית</h3><p>ליד בית יקר עוגנת סירה יקרה, כמו שכבר קורה עם הרכבים.</p></div><span class="st"><i></i><i></i><i></i>בעבודה</span></li><li class="s1"><div><h3>פחות תקיעות</h3><p>בעיקר העצירה הקצרה ביציאה מהרכב ליד הבתים.</p></div><span class="st"><i></i><i></i><i></i>בעבודה</span></li><li class="s2"><div><h3>עשרת המקומות שנראים הכי חלש</h3><p>פנים ובגדים של יוסף, לובי עם עומק במגדלים, חזיתות עם מזגנים ואדניות, אבני מדרכה וסדקים בכביש, וגזעי עצים עם קליפה.</p></div><span class="st"><i></i><i></i><i></i>בבדיקות</span></li><li class="s1"><div><h3>הרכבות, מכל הסוגים</h3><p>ביקשת היום. מראה חדש מבחוץ ומבפנים, ותחנות מסודרות. עולה עם גרסה 3.</p></div><span class="st"><i></i><i></i><i></i>בעבודה</span></li><li class="s1"><div><h3>הנמל, המשאיות והקונטיינרים</h3><p>ביקשת היום. יותר אוניות, מנופים שעובדים ומשאיות שיוצאות עם הקונטיינרים אל העיר. עולה עם גרסה 3.</p></div><span class="st"><i></i><i></i><i></i>בעבודה</span></li><li class="s1"><div><h3>ספינת התענוגות מבפנים</h3><p>ביקשת היום. עולים לסיפון ונכנסים: לובי, מסעדה, חדרים וסיפון עליון. עולה עם גרסה 3.</p></div><span class="st"><i></i><i></i><i></i>בעבודה</span></li><li class="s1"><div><h3>חדשות חיות</h3><p>חדשות טורבו ידווחו על מה שקרה באמת במשחק: משימה שסיימת, מירוץ במסלול, דג שיא, אונייה שהגיעה, סערה.</p></div><span class="st"><i></i><i></i><i></i>בעבודה</span></li><li class="s1"><div><h3>כל התפריטים במשחק</h3><p>שיהיו גדולים, ברורים ועם תמונות, ולא יסתירו.</p></div><span class="st"><i></i><i></i><i></i>בעבודה</span></li></ol>
+<div class="side"><figure><img src="plan_img/closet.jpg" alt="הארון החדש: יוסף בחולצת צוות טורבו ליד לוח הבגדים" loading="lazy"><figcaption>הארון החדש: בוחרים בגד, ורואים אותו מיד על יוסף.</figcaption></figure>
+<div class="maybe"><h3>ואולי גם היום</h3><p>סיפורי הצד, החווה וגרסה 3 (טיסה, נמל וסירות) מחוברים כבר לגרסה של עכשיו ונמצאים בבדיקות. מה שיעבור אותן יעלה, אבל אי אפשר עוד להבטיח מה יספיק.</p></div></div></div>
 </div></section>
-<section class="band alt"><div class="wrap">
-<h2>מה שביקשת היום, ולאן זה נכנס</h2>
-<div class="ask">
-<div style="--c:var(--c5)"><h3>להיכנס לכל סירה חונה</h3><p>2.3: במרינה, במעגן המלון וליד הווילות. עומדים ליד הסירה, לוחצים E ושטים</p></div>
-<div style="--c:var(--c5)"><h3>רכבי יוקרה, ספורט ועל</h3><p>2.3: עשרה דגמים חדשים. באי הדקל, ככל שהבית יקר יותר, הרכב שלידו יקר יותר. הסירות לפי מחיר הבית: בהמשך</p></div>
-<div style="--c:var(--c5)"><h3>לרכוב על אופניים</h3><p>2.3: ממתקני האופניים ברחוב, בטיילת ובאי</p></div>
-<div style="--c:var(--c5)"><h3>כל מה שיש לי במסך אחד</h3><p>2.3: "הדברים שלי" בטלפון, עם הנכסים, הרכבים, הרישיונות, הבגדים, ציוד הדיג וכל מה שקנית</p></div>
-<div style="--c:var(--c5)"><h3>רשימת יעדים במפה</h3><p>2.3: חיפוש וקטגוריות של כל מקום שנכנסים אליו, ומסלול עד הדלת</p></div>
-<div style="--c:var(--c2)"><h3>רדיו באוזניות</h3><p>מפעילים מהטלפון, ושומעים גם בהליכה ובדיג. באתר מ-2.2.1</p></div>
-<div style="--c:var(--c3)"><h3>להיכנס לקניון בקלות</h3><p>2.1: ארבע דלתות פתוחות גם באמצע משימה, עם שילוט. 2.1.1: פיתוח בחוץ, ורואים פנימה והחוצה</p></div>
-<div style="--c:var(--c3)"><h3>הבית החדש במקום בית השכן</h3><p>2.2: כל הבית פתוח להליכה, עם מדרון וכביש שמתאימים לו</p></div>
-<div style="--c:var(--c6)"><h3>לטוס במסוק ובמטוס</h3><p>גרסה 3, כולל בית ספר לטיסה וקנייה</p></div>
-<div style="--c:var(--c6)"><h3>סירות ומטוסים לקנייה</h3><p>גרסה 3: 10 סירות ו-4 כלי טיס</p></div>
-<div style="--c:var(--c7)"><h3>הרבה יותר עסקים</h3><p>2.3: מ-10 ל-45 נכסים, ועוד 4 חברות גדולות</p></div>
-<div style="--c:var(--c3)"><h3>חנויות אמיתיות</h3><p>2.1: נכנסים וקונים. 2.3: קונים את החנות עצמה</p></div>
-<div style="--c:var(--c3)"><h3>כובעים ומספרה</h3><p>2.1: מסתפרים ולובשים כובע. 2.3: גם חנות כובעים</p></div>
-<div style="--c:var(--c4)"><h3>הדיג הגדול</h3><p>2.2: בשלושה מקומות, 24 סוגי דגים, רווח יפה, פרסים, וחלק מהסיפור הראשי. 2.3.1: מסך בחירה עם חכות, פיתיונות וסיכויים</p></div>
-<div style="--c:var(--c9)"><h3>שדות לזרוע</h3><p>גרסה 5: 20 חלקות ו-11 גידולים</p></div>
-<div style="--c:var(--c7)"><h3>סיפורי צד מעניינים</h3><p>גרסה 4: 12 סיפורים חדשים להתחלה</p></div>
-<div style="--c:var(--c3)"><h3>מקומות שבאמת נכנסים אליהם</h3><p>2.1 ו-2.3: מ-6 ל-28</p></div>
-<div style="--c:var(--c4)"><h3>סיפור ראשי מושלם</h3><p>2.2: כל 30 המשימות מחדש</p></div>
-</div></div></section>
-<section class="band"><div class="wrap">
-<h2>הגרסאות, אחת אחת</h2><p class="sub">בצהוב: רעיונות שלי, מעבר למה שביקשת.</p>
-<div class="vers"><article class="ver" style="--c:var(--c2)"><header><span class="n">2.0.5</span><div><h3>בלי קטיעות ובלי תקיעות</h3><p class="meta">באתר מ-23.12</p></div></header>
-<div class="col"><h4>מה תראה</h4><ul><li>הרדיו והקולות לא נקטעים, גם כשהמחשב עמוס.</li><li>אף משפט לא נחתך באמצע מילה, והמוזיקה לא נעלמת כשמדברים.</li><li>נסיעה בכל העיר בלי עצירות, וכניסה מהירה למבנים.</li><li>המגדלור כבוי עד שמתקנים אותו בסיפור.</li></ul></div>
-<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>דוח תקיעות:</b> כפתור אחד במשחק שמעתיק מה נתקע ולמה, כדי שתוכל להדביק לי.</li><li><b>מדידה אצלך:</b> הסוכן הפרטי שלך מודד במחשב האמיתי, לפני ואחרי.</li></ul></div>
-<div class="col story"><h4>בסיפור</h4><p>שיחות של משימות נשמעות עד הסוף, ולא מתחלפות בקול ממוחשב.</p></div></article>
-<article class="ver" style="--c:var(--c3)"><header><span class="n">2.1</span><div><h3>מראה חדש ופנים למבנים</h3><p class="meta">באתר מ-24.12</p></div></header>
-<div class="col"><h4>מה תראה</h4><ul><li><b>מהירות, נמדד במחשב שלך:</b> באיכות גבוהה מ-23 ל-37 תמונות בשנייה לעומת 2.0.4, ובאיכות הרגילה 59. היעד, פי 2 באיכות גבוהה, ממשיך בגרסאות הבאות.</li><li>שיפור שרואים גם באיכות נמוכה, כמו במחשב שלך: בניינים, רחובות, חנויות, אור, שמיים, מים, עצים וכלי רכב.</li><li>יוסף והדמויות עם פנים, ידיים ותנועה טבעית.</li><li>פנים אמיתיים ל-22 מקומות נוספים (הרשימה המלאה למטה).</li><li><b>חנויות אמיתיות ברחוב ובקניון:</b> בגדים, נעליים, משקפיים, מספרה, צעצועים ועוד. קונים ליד הדלפק, ויוסף לובש את מה שקנה.</li><li>נכנסים לכל מקום בהליכה דרך הדלת, בלי כפתור. כפתור רק לפעולה.</li><li>מלון המפרש: גשר שהולכים עליו, דלת כניסה, חלונות ופנים.</li></ul></div>
-<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>בכל חדר יש מה לעשות:</b> לפחות שתי פעולות, ואנשים שעובדים ולא רק עומדים.</li><li><b>מוזיאון שעובד:</b> לוחצים, והמנופים, הגלגלים והמים זזים.</li></ul></div>
-<div class="col story"><h4>בסיפור</h4><p>בית החולים, העירייה, הארכיון והמגדלור הופכים למקומות שהמשימות מתרחשות בתוכם.</p></div></article>
-<article class="ver" style="--c:var(--c3)"><header><span class="n">2.1.1</span><div><h3>דלתות שרואים דרכן, ופיתוח סביב הקניון</h3><p class="meta">באתר מ-24.12</p></div></header>
-<div class="col"><h4>מה תראה</h4><ul><li><b>רואים פנימה והחוצה:</b> דרך הדלת רואים את החנות מהרחוב, ואת הרחוב מבפנים.</li><li><b>הסביבה של הקניון:</b> שביל מהמדרכה לכל דלת, ערוגות, עצים, ספסלים, תאורה ושילוט.</li><li><b>נכנסים בקלות:</b> גם מי שהולך צמוד לקיר נכנס בדלת, וגם בתחנות הדלק.</li><li>סרט הפתיחה מתחיל פחות משנייה אחרי הלחיצה, במקום אחרי שלוש שניות וחצי.</li><li>אם הרשת נתקעת בכניסה למקום, מופיעה הודעה ואפשר להמשיך לשחק.</li></ul></div>
-<div class="col story"><h4>בסיפור</h4><p>הוראות ברורות יותר במשימות 6 ו-8, והרכב שלך לא נתקע במכונית המכוסה בתחילת משימה 6.</p></div></article>
-<article class="ver" style="--c:var(--c4)"><header><span class="n">2.2</span><div><h3>הסיפור הראשי, מושלם מההתחלה עד הסוף, והדיג הגדול</h3><p class="meta">באתר מ-24.12</p></div></header>
-<div class="col"><h4>מה תראה</h4><ul><li>כל 30 המשימות נבנות מחדש, בתוך אותו סיפור.</li><li>כל מה שמדברים עליו נמצא בעולם ורואים אותו, וכל פעולה היא תנועה אמיתית.</li><li>משימה זורמת למשימה: שיחה, מישהו שמחכה, משהו שקורה בדרך.</li><li>נכשלת? ממשיכים מנקודת ביניים, ולא מההתחלה.</li><li><b>המוסך והבית שלך הם חלק מהסיפור:</b> 5 השלבים של <a href="https://claude.ai/artifact/9cz8HUCJxSurnz7vUmto5X" style="color:inherit">מוסך טורבו</a> ו-8 רמות הבית, עם משימות והקלטות.</li><li><b>רואים שהצלחת:</b> בכל שלב נוסעות בעיר עוד משאיות עם הלוגו של טורבו.</li><li><b>הדיג הגדול של המשחק הישן, בתלת־ממד:</b> מהמזחים, מבריכת דיג בפארק, ובים העמוק בסירה שכורה עם סקיפר וסונאר.</li><li>24 סוגי דגים, 8 חכות, פיתיונות, רישיונות, יומן שיאים, ומכירה בחנות הדיג ובשוק.</li></ul></div>
-<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>סצנות קצרות</b> עם מצלמה מבוימת. אפשר לדלג.</li><li><b>ציון לכל משימה:</b> מה שמתחת ל-8 מתוך 10 חוזר לתיקון.</li><li><b>סיום שזוכרים:</b> המירוץ הגדול, והמגדלור שנדלק מעל העיר.</li></ul></div>
-<div class="col story"><h4>בסיפור</h4><p>פרקים 1–6. העלילה והדמויות לא משתנות, רק הדרך שבה חווים אותן.</p></div></article>
-<article class="ver" style="--c:var(--c4)"><header><span class="n">2.2.1</span><div><h3>נוסעים חלק יותר, עם רדיו באוזניות</h3><p class="meta">באתר מ-24.12</p></div></header>
-<div class="col"><h4>מה תראה</h4><ul><li><b>רדיו באוזניות:</b> מפעילים מהטלפון, והוא ממשיך בהליכה, בדיג ובמעבר בין הרכב לרחוב.</li><li><b>פחות עצירות בנסיעה:</b> ציורים כבדים עולים ברקע אחרי הטעינה, ולא ברגע שרואים אותם.</li><li><b>חלונות הראווה</b> מראים מה באמת מוכרים בחנות, ומול כל דלת יש מעבר פנוי.</li><li><b>דרך הגבעה</b> ורחוב העננים מתונים יותר לנסיעה.</li><li><b>סירות:</b> הרציף עוצר את הסירה, ואונייה כבר לא גוררת אותה.</li><li>רכב שממתין לך בסמטה עוקף ונוסע, ולא עומד.</li></ul></div>
-<div class="col story"><h4>בסיפור</h4><p>הנחיה אחת על המסך בכל רגע, כישלון במשימה 21 ממשיך מאמצע הדרך, ודברי הסיום נשמעים בלי הפרעות.</p></div></article>
-<article class="ver" style="--c:var(--c5)"><header><span class="n">2.3</span><div><h3>מקומות חדשים, רכבי יוקרה וסירות</h3><p class="meta">באתר מ-24.12</p></div></header>
-<div class="col"><h4>מה תראה</h4><ul><li><b>כל סירה חונה:</b> עולים עליה עם E ושטים.</li><li><b>רכבי יוקרה, ספורט ועל חדשים,</b> גם ברחוב וגם בסוכנות. באי הדקל הרכב מתאים למחיר הבית.</li><li><b>אופניים:</b> לוקחים מהמתקן ברחוב ורוכבים.</li><li><b>המפה:</b> רשימה עם חיפוש של כל מקום שיש לו פנים, ומסלול עד הדלת.</li><li><b>"הדברים שלי" בטלפון:</b> כל מה שקנית ויש לך, במסך אחד.</li><li><b>49 נכסים לקנייה, במקום 10:</b> 33 עסקים, 8 דירות, 4 קומות משרדים ו-4 חברות. קונים ליד הדלת או בבנק המפרץ, ורואים שלט "בבעלות טורבו".</li><li><b>העסק חי:</b> עובד, משלוחים, תקלות ולקוח גדול, ושדרוג שמשנה את החנות מבפנים.</li><li><b>שלוש חנויות חדשות:</b> כובעים, תיקים ומזוודות, וכלי בית.</li><li>עוד 12 מקומות עם פנים.</li><li>בית הכנסת הגדול, בסגנון בית הכנסת של בעלז בירושלים, מבחוץ ומבפנים. מקום מכובד: נכנסים רק ברגל.</li><li>אי בצורת דקל, וגשר תלוי אדום מעל המפרץ.</li><li>גשר מיתרים עם הרכבת, וגשר שנפתח לאוניות בנמל.</li><li>מבצר על ההר עם הרכבל, ומגדל שעון שמראה את שעת המשחק.</li></ul></div>
-<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>שביל הנחש:</b> עולים למבצר ברגל, ורואים מלמעלה את כל העיר.</li><li><b>הגשר נפתח:</b> אפשר לחכות לאונייה, או לקפוץ.</li></ul></div>
-<div class="col story"><h4>בסיפור</h4><p>נוסעי המונית שמבקשים "מעריב" מגיעים לבית הכנסת הגדול.</p></div></article>
-<article class="ver" style="--c:var(--c5)"><header><span class="n">2.3.1</span><div><h3>דיג ברור</h3><p class="meta">באתר מ-24.12</p></div></header>
-<div class="col"><h4>מה תראה</h4><ul><li><b>מסך בחירה לפני שדגים:</b> כל החכות והפיתיונות, מה יש לך ומה עוד לא (עם המחיר), והוראות קצרות איך דגים. בוחרים בחצים, ב-Q וב-C, או בעכבר.</li><li><b>הסיכויים באחוזים:</b> איזה דג יעלה, ומה הסיכוי לדג גדול או לשיא, לפי מה שבחרת.</li><li><b>אחרי שתופסים דג:</b> F להטיל שוב, E לסיים, C להחליף ציוד. הדג נשמר בכל מקרה.</li><li><b>מים פנויים:</b> בשתי עמדות במרינה חנתה סירה מול החכה. עכשיו המקום פנוי.</li><li><b>שלושה מוצרים בחנות דיג החוף</b> שלא עשו כלום קיבלו תועלת: חוט עמיד למי מלח, נרתיק ומעמד לחכה.</li></ul></div></article>
-<article class="ver" style="--c:var(--c5)"><header><span class="n">2.3.2</span><div><h3>מסך קנייה גדול</h3><p class="meta">באתר מ-24.12</p></div></header>
-<div class="col"><h4>מה תראה</h4><ul><li><b>מסך גדול בכל חנות:</b> ברחוב, בקניון, בשדה התעופה, במלון ובמספרה. לכל מוצר תמונה, מחיר, והסבר קצר מה הוא נותן.</li><li><b>כל המלאי במסך אחד,</b> מסודר לפי סוגים: בחנות דיג, למשל, הדגים שלך למכירה, חכות, פיתיונות, ציוד ורישיונות. אין יותר "עוד…".</li><li><b>רואים מה כבר יש לך</b> וכמה, מה אתה לובש עכשיו, וכמה כסף חסר.</li><li><b>קונים כמה דברים ברצף:</b> המסך נשאר פתוח אחרי קנייה. בוחרים בחצים או בעכבר, F קונה, E יוצא.</li></ul></div></article>
-<article class="ver" style="--c:var(--c5)"><header><span class="n">2.3.3</span><div><h3>הארון בבית</h3><p class="meta">באתר מ-30.12</p></div></header>
-<div class="col"><h4>מה תראה</h4><ul><li><b>ארון עם תמונות:</b> כל המערכות, החולצות, המכנסיים, הכובעים, הנעליים והתיקים שיש לך, בלוח אחד מסודר.</li><li><b>רואים כל בגד עליך מיד:</b> יוסף עומד מולך ליד הלוח ומתלבש. הלוח נשאר פתוח, ואפשר להחליף כמה דברים ברצף.</li><li><b>גם השינה בלוח כזה:</b> כתוב מה השעה עכשיו ומתי קמים.</li><li><b>ההנחיה "F" לא מציצה יותר</b> מאחורי תפריט פתוח, בכל המשחק.</li><li><b>מגה־מוטורס:</b> עמודי הדגלים ירדו מהכביש ועומדים עכשיו על הגג, משני צידי השלט.</li></ul></div></article>
-<article class="ver" style="--c:var(--c6)"><header><span class="n">3</span><div><h3>ים ושמיים: טסים, שטים וקונים</h3><p class="meta">בנוי, ועכשיו באיחוד ובבדיקות</p></div></header>
-<div class="col"><h4>מה תראה</h4><ul><li><b>טסים באמת במסוק ובמטוס:</b> המראה, טיסה מעל כל העיר ונחיתה. היום הם רק תפאורה.</li><li><b>מטוסים ומסוקים לקנייה:</b> מסוק קל, מסוק מנהלים, מטוס קל ומטוס דו־מנועי. חונים בשדה, ובבית ברמות 7–8 על המנחת.</li><li><b>10 סירות לקנייה</b> כמו במשחק הישן, מאופנוע ים ועד היאכטה "אדמירל 60", עם מעגן משלך במרינה.</li><li>שדרוג, צבע ומכירה לסירות ולכלי הטיס.</li><li><b>נמל שעובד באמת:</b> אוניות מכולות, צובר, רכב ונוסעים, גוררות, יכטות וסירות דיג נכנסות, עוגנות ויוצאות.</li><li><b>מכולה עושה את כל הדרך:</b> המנוף מוריד אותה מהאונייה, מלגזה או מנוף חצר מעמיסים אותה על רכבת משא או על משאית, והמשאיות נוסעות איתה בעיר עד המחסן או החנות.</li></ul></div>
-<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>בית ספר לטיסה:</b> שיעור קצר ומבחן: ריחוף, מעבר בטבעות ונחיתה.</li><li><b>מצב קל ומצב אמיתי</b> לטיסה, כדי שכל אחד יצליח.</li><li><b>עבודות באוויר ובים:</b> חילוץ, כיבוי אש, סיור לתיירים, מונית ים ומשלוחים לאי.</li><li><b>משמרות בנמל:</b> מפעילים את המנוף, נוהגים במלגזה, או מובילים מכולה במשאית שלך.</li></ul></div>
-<div class="col story"><h4>בסיפור</h4><p>טיסה ראשונה אל המגדלור, וחילוץ בלב סערה.</p></div></article>
-<article class="ver" style="--c:var(--c7)"><header><span class="n">4</span><div><h3>סיפורי צד וקריירות</h3><p class="meta">העסקים כבר נכנסו ב-2.3 · סיפורי הצד בבדיקה אחרונה</p></div></header>
-<div class="col"><h4>מה תראה</h4><ul><li><b>הסמל שלך</b> על האוטובוסים, המוניות והמטוסים של החברות שקנית.</li><li>סיפורי צד חדשים, הרבה יותר מעניינים (12 הראשונים למטה).</li><li><b>13 הקריירות של המשחק הישן:</b> רישיון עם מבחן אמיתי, משימה מיוחדת בכל דרגה, ונהג אוטובוס.</li><li>מד דלק ותדלוק בתחנות, שירות גרירה, וחישוקים וגג בצבע לרכב.</li><li>בתי כנסת בשכונות וישיבה.</li></ul></div>
-<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>החלטות שמשנות:</b> את מי להעסיק, מה למכור, ומתי לעזור למתחרה.</li><li><b>אירועים בעסק:</b> משלוח שאיחר, מקרר שהתקלקל, לקוח גדול שמגיע פתאום.</li><li><b>סיפורים שמשאירים סימן:</b> חנות שנפתחת, אדם שזוכר אותך, רכב שקיבלת.</li></ul></div>
-<div class="col story"><h4>בסיפור</h4><p>גדעון ממגה־מוטורס מתחרה בך על אותם עסקים.</p></div></article>
-<article class="ver" style="--c:var(--c9)"><header><span class="n">5</span><div><h3>הצפון והחווה</h3><p class="meta">השדות והחווה בנויים ובאיחוד · הצפון בהמשך</p></div></header>
-<div class="col"><h4>מה תראה</h4><ul><li>אזור חדש: יער, רכס, כפר, שדות ואגם.</li><li><b>שדות לזרוע:</b> 20 חלקות, מהן 4 בחממות. בוחרים מתוך 11 גידולים: חיטה, תירס, חמניות, תפוחי אדמה, בצל, מלונים, ירקות, עגבניות, מלפפונים, פלפלים ותותים.</li><li>רואים את השדה גדל, קוצרים ביד או בטרקטור, ומוכרים בחנות החווה, בבית האריזה ובכפר.</li><li>מטע תפוחים, וחנות התוצרת של החווה שאפשר לקנות.</li><li>מעבורת בין החוף לאי.</li></ul></div>
-<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>ראלי ביער</b> על דרכי עפר עם קפיצות.</li><li><b>מהשדה לעיר:</b> מספקים קמח וירקות לעסקים שלך.</li></ul></div>
-<div class="col story"><h4>בסיפור</h4><p>משימה בכפר, ותעלומה שמתחילה ביער.</p></div></article>
-<article class="ver" style="--c:var(--c10)"><header><span class="n">6</span><div><h3>עונות וחגים</h3><p class="meta">בהמשך</p></div></header>
-<div class="col"><h4>מה תראה</h4><ul><li>ארבע עונות: גשם כבד, שלג בגבעות ואביב פורח.</li><li>בעלי חיים בעיר ובחווה.</li><li>חגים לפי הלוח העברי, עם משימה לכל חג.</li></ul></div>
-<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>נהיגה בשלג</b> ועבודה על מפונה שלג.</li><li><b>פורים:</b> משלוחי מנות בכל העיר נגד השעון.</li></ul></div>
-<div class="col story"><h4>בסיפור</h4><p>דרך חסומה בשלג, ומישהו שצריך להגיע אליו.</p></div></article>
-<article class="ver" style="--c:var(--c8)"><header><span class="n">7</span><div><h3>הסיפור הגדול</h3><p class="meta">בהמשך</p></div></header>
-<div class="col"><h4>מה תראה</h4><ul><li>פרקים 7–8 מחברים את הכול: ים, שמיים, עסקים, הצפון והבית.</li><li>כל השורות החדשות מוקלטות.</li></ul></div>
-<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>העיר משתנה עם הסיפור:</b> גשר חדש נבנה, שכונה חדשה נפתחת.</li><li><b>מצב צילום</b> לתמונות יפות מהמשחק.</li></ul></div>
-<div class="col story"><h4>בסיפור</h4><p>הסיום מתרחש בכל העיר.</p></div></article>
-</div></div></section>
-<section class="band alt"><div class="wrap">
-<h2>לאן נכנסים</h2><p class="sub">6 מקומות פתוחים היום</p>
-<ul class="places in"><li>הקניון</li><li>הטרמינל</li><li>המוסך</li><li>הבית</li><li>הבית החדש</li><li>מגדל הרקיע</li></ul>
-<p class="sub">ועוד 22 שנבנים עכשיו</p>
-<ul class="places"><li>בית החולים</li><li>מטה המשטרה</li><li>תחנת הכיבוי</li><li>קול טורבו</li><li>העירייה</li><li>הארכיון</li><li>מוזיאון המדע</li><li>היכל התערוכות</li><li>מגה־מוטורס</li><li>המגדלור</li><li>מלון המפרש</li><li>מגדלי התאומים</li><li>השוק</li><li>תחנות הדלק</li><li>הנמל והמרינה</li><li>מאפייה</li><li>מכולת</li><li>בנק</li><li>חנות ספרים</li><li>מוסך שכונתי</li><li>משרד המוניות</li><li>בית הכנסת הגדול</li></ul>
-<p class="sub">וברחובות ובקניון, עוד 18 סוגי חנויות שכבר בנויים ל-2.1</p>
-<ul class="places"><li>בגדי גברים וכובעים</li><li>נעליים</li><li>משקפיים</li><li>מספרה</li><li>טלפונים</li><li>צעצועים</li><li>יודאיקה</li><li>פרחים</li><li>כלי עבודה</li><li>בית מרקחת</li><li>גלידרייה</li><li>בית קפה</li><li>מסעדה</li><li>חנות דגים</li><li>ציוד דיג</li><li>מרתף הכרם</li><li>דואר</li><li>מלון</li></ul>
+
+<section class="band" id="have"><div class="wrap">
+<h2>מה כבר יש במשחק</h2><p class="sub">כל הצילומים מתוך המשחק. באדום: איך מגיעים לזה.</p>
+<div class="have"><article><img src="plan_img/city.jpg" alt="" loading="lazy"><h3>עיר שלמה וחיה</h3><p>מגדל הרקיע עם מופע המזרקות, מבצר על ההר, מגדל שעון, בית הכנסת הגדול, אי בצורת דקל ושלושה גשרים מפורסמים. אנשים ברחובות, רכבים חונים, יום ולילה.</p><p class="tip">מהמבצר רואים את כל העיר. עולים אליו ברכבל.</p></article><article><img src="plan_img/story.jpg" alt="" loading="lazy"><h3>סיפור של 30 משימות</h3><p>יוסף מקבל את המוסך של זאב, מקים צוות, פותר את תעלומת המגדלור ומתמודד מול מגה־מוטורס. שישה פרקים, עם קולות מוקלטים.</p><p class="tip">G ליד עמוד האור הצהוב מתחיל משימה.</p></article><article><img src="plan_img/cars.jpg" alt="" loading="lazy"><h3>כמעט 80 דגמי רכב</h3><p>פרטיות, מוניות, משאיות, אופנועים, לימוזינה, וגם עשרה רכבי יוקרה, ספורט ועל. באי הדקל, בית יקר יותר אומר רכב יקר יותר.</p><p class="tip">לכל רכב חונה: ניגשים לדלת ולוחצים E.</p></article><article><img src="plan_img/bike.jpg" alt="" loading="lazy"><h3>אופניים, רכבת ורכבל</h3><p>רוכבים בטיילת, נוסעים ברכבת מעל העיר ועולים ברכבל אל המבצר.</p><p class="tip">את האופניים לוקחים מהמתקנים ברחוב.</p></article><article><img src="plan_img/boats.jpg" alt="" loading="lazy"><h3>סירות ויאכטות</h3><p>עולים על כל סירה חונה: במרינה, במעגן המלון וליד הווילות. ושטים.</p><p class="tip">E ליד הסירה.</p></article><article><img src="plan_img/fish.jpg" alt="" loading="lazy"><h3>הדיג הגדול</h3><p>24 סוגי דגים, 8 חכות, פיתיונות, רישיונות, פרסים ויומן שיאים. מהמזח, מהפארק ומהים העמוק עם סקיפר.</p><p class="tip">C פותח את מסך הבחירה, עם הסיכוי לכל דג.</p></article><article><img src="plan_img/inside.jpg" alt="" loading="lazy"><h3>נכנסים למקומות</h3><p>בית החולים, העירייה, תחנת הכיבוי, המוזיאון, הטרמינל, מלון המפרש, השוק, המגדלור ועוד. הולכים פנימה דרך הדלת, בלי כפתור.</p><p class="tip">במפה יש רשימה של כל מקום שאפשר להיכנס אליו.</p></article><article><img src="plan_img/shops.jpg" alt="" loading="lazy"><h3>חנויות אמיתיות</h3><p>42 חנויות ברחוב ו-26 דלפקים בקניון: בגדים, כובעים, נעליים, משקפיים, מספרה, צעצועים ועוד. מסך קנייה גדול עם תמונה לכל מוצר.</p><p class="tip">מה שקונים, יוסף לובש.</p></article><article><img src="plan_img/biz.jpg" alt="" loading="lazy"><h3>49 נכסים לקנייה</h3><p>33 עסקים, 8 דירות, 4 קומות משרדים ו-4 חברות. העסק חי: עובד, משלוחים, תקלות ושדרוג שמשנה אותו מבפנים.</p><p class="tip">הכול מרוכז ב"הדברים שלי" בטלפון.</p></article><article><img src="plan_img/home.jpg" alt="" loading="lazy"><h3>בית שגדל איתך</h3><p>שמונה רמות, מבית קטן ועד ארמון עם בריכה. הולכים בכל החדרים, ישנים ומחליפים בגדים.</p><p class="tip">כל רמה נראית אחרת לגמרי.</p></article><article><img src="plan_img/garage.jpg" alt="" loading="lazy"><h3>מוסך טורבו</h3><p>חמישה שלבים, מהמוסך הישן ועד מרכז גדול. שדרוג, צבע ותיקון, ומשאיות עם הלוגו שלך בעיר.</p><p class="tip">הצמיחה שלו היא חלק מהסיפור.</p></article><article><img src="plan_img/jobs.jpg" alt="" loading="lazy"><h3>עבודות ואתגרים</h3><p>משלוחים, הסעות, גרירה, הצלה, קרקע בשדה התעופה וצילום. ועוד 8 מירוצים, 11 פעלולים ו-40 דפי יומן לאסוף.</p><p class="tip">העבודות נמצאות בטלפון, P.</p></article><article><img src="plan_img/radio.jpg" alt="" loading="lazy"><h3>רדיו, גם באוזניות</h3><p>שמונה תחנות, ומרדכי ב"קול טורבו" מספר על מה שקורה בסיפור. שומעים ברכב, בהליכה ובדיג.</p><p class="tip">R מחליף תחנה.</p></article></div>
 </div></section>
-<section class="band"><div class="wrap">
-<h2>12 סיפורי הצד הראשונים</h2><p class="sub">לכל אחד התחלה, תפנית וסוף, וכל אחד משאיר סימן בעיר. אחריהם נכנסים גם סיפורי האזורים של המשחק הישן.</p>
-<ul class="bank"><li><b>המפתח שנשכח</b><span>נוסע שכח במונית מפתח ישן. חמישה מקומות בעיר, עד שמגלים איזו דלת הוא פותח.</span></li><li><b>השעון שמאחר</b><span>מגדל השעון מאחר בדקה כל לילה. מישהו עושה את זה בכוונה, ויש לו סיבה טובה.</span></li><li><b>שתי מאפיות</b><span>שני אחים, בעלי מאפיות מתחרות, לא מדברים שנים. אתה השליח של שניהם.</span></li><li><b>הרכב באסם</b><span>מוצאים שלד של רכב ישן, מחפשים כל חלק בעיר, ומשקמים אותו במוסך.</span></li><li><b>המזוודה הלא נכונה</b><span>שתי מזוודות זהות התחלפו בשדה התעופה, ושתי טיסות עומדות להמריא.</span></li><li><b>האורח מחדר 7</b><span>אורח במלון המפרש משאיר כל בוקר מעטפה עם רמז. לאן הוא מוביל?</span></li><li><b>הספר שחזר</b><span>ספר ישן מהשוק, עם שם של משפחה בכריכה. מחזירים אותו הביתה.</span></li><li><b>מכולה 118</b><span>מכולה שאף אחד לא מזמין נשארת בנמל שנים. פותחים אותה.</span></li><li><b>התרופה מהאוויר</b><span>הכביש להר נחסם, והדרך היחידה להביא תרופה בזמן היא במסוק.</span></li><li><b>התחנה האחרונה</b><span>ילד נרדם ברכבת והתעורר בקצה הקו. צריך למצוא אותו לפני הלילה.</span></li><li><b>גמ"ח הרכבים</b><span>משפחה צריכה רכב עד ערב שבת. אוספים, מתקנים, צובעים ומוסרים.</span></li><li><b>הנהג של קו 5</b><span>נהג אוטובוס ותיק יוצא לפנסיה. מארגנים לו נסיעה אחרונה שהוא לא מצפה לה.</span></li></ul>
+
+<section class="band keys"><div class="wrap"><h2>המקשים שכדאי לזכור</h2><ul><li><kbd>E</kbd>להיכנס לרכב ולצאת</li><li><kbd>F</kbd>פעולה: לקנות, לדבר, לישון</li><li><kbd>G</kbd>משימה, ומה הבא בסיפור</li><li><kbd>P</kbd>הטלפון</li><li><kbd>M</kbd>המפה</li><li><kbd>C</kbd>מצלמה, גם מתוך הרכב</li><li><kbd>R</kbd>תחנת רדיו</li><li><kbd>F1</kbd>כל המקשים</li></ul></div></section>
+
+<section class="band" id="plan"><div class="wrap">
+<h2>התוכנית הכללית</h2><p class="sub">הסדר יכול להשתנות: גרסה יוצאת כשהיא עוברת ביקורת, ולא לפי תאריך.</p>
+<div class="plan"><article class="sea"><div><span class="no">3</span><h3>ים ושמיים</h3><p class="when">בנוי, ועכשיו בבדיקות</p><ul><li><b>טסים באמת</b> במסוק ובמטוס, עם בית ספר לטיסה, מצב קל ומצב אמיתי.</li><li><b>קונים</b> 4 כלי טיס ו-10 סירות, מאופנוע ים ועד יאכטה, עם מעגן והאנגר משלך.</li><li><b>נמל שעובד:</b> אוניות נכנסות, מנופים פורקים מכולות לרכבת ולמשאיות, והן נוסעות בעיר.</li><li><b>13 קריירות</b> עם רישיון ומבחן, ביניהן נהג אוטובוס.</li></ul></div><div class="pics"><img src="plan_img/fly.jpg" alt="מטוס קל מעל שכונות העיר" loading="lazy"><img src="plan_img/port.jpg" alt="אוניית מכולות עמוסה מתחת למנופים בנמל" loading="lazy"></div></article><article class="tale"><div><span class="no">4</span><h3>סיפורי צד</h3><p class="when">21 סיפורים בנויים, ועכשיו בבדיקות</p><ul><li><b>סיפורים עם התחלה, תפנית וסוף:</b> המפתח שנשכח, השעון שמאחר, שתי מאפיות, הרכב באסם ועוד.</li><li><b>החלטות שמשנות,</b> וכל סיפור משאיר סימן בעיר.</li><li><b>הסמל שלך</b> על האוטובוסים, המוניות והמטוסים של החברות שקנית.</li></ul></div><div class="pics"><img src="plan_img/bus.jpg" alt="אוטובוס בתחנה והנוסעים עולים" loading="lazy"><img src="plan_img/clock.jpg" alt="מגדל השעון בשקיעה" loading="lazy"></div></article><article class="farm"><div><span class="no">5</span><h3>השדות והחווה</h3><p class="when">בנוי, ועכשיו בבדיקות. אזור הצפון עוד לא התחיל</p><ul><li><b>20 חלקות ו-11 גידולים:</b> זורעים, רואים את השדה גדל, קוצרים ביד או בטרקטור ומוכרים.</li><li><b>חנות תוצרת</b> שאפשר לקנות.</li><li><b>אחר כך הצפון:</b> יער, רכס, כפר ואגם, וראלי על דרכי עפר.</li></ul></div><div class="pics"><img src="plan_img/farm.jpg" alt="טרקטור קוצר שדה חיטה" loading="lazy"><img src="plan_img/corn.jpg" alt="שדה תירס לפני הקציר" loading="lazy"></div></article><article class="far"><div><span class="no">6</span><h3>עונות וחגים</h3><p class="when">בהמשך</p><ul><li>גשם כבד, שלג בגבעות ואביב פורח. חגים לפי הלוח העברי, עם משימה לכל חג, ובעלי חיים בעיר ובחווה.</li></ul></div></article><article class="far"><div><span class="no">7</span><h3>הסיפור הגדול</h3><p class="when">בהמשך</p><ul><li>פרקים 7 ו-8 מחברים את הכול: הים, השמיים, העסקים, הצפון והבית. העיר עצמה משתנה עם הסיפור.</li></ul></div></article></div>
 </div></section>
-<section class="band alt"><div class="wrap">
-<h2>ביקורת לאורך כל הדרך</h2><p class="sub">מבקרים שלא בנו את מה שהם בודקים. גרסה שלא עומדת בזה לא מתפרסמת.</p>
-<ul class="rules">
-<li><b>סיפור</b><span>ציון לכל משימה. מתחת ל-8 חוזר לתיקון.</span></li>
-<li><b>מהירות</b><span>אף שיפור במראה לא נכנס אם הוא מאט את המשחק.</span></li>
-<li><b>מראה</b><span>לפני ואחרי, גם באיכות נמוכה. לא רואים הבדל? לא גמור.</span></li>
-<li><b>שמע</b><span>אפס קטיעות ואפס משפטים חתוכים.</span></li>
-<li><b>שחקן חדש</b><span>משחק מההתחלה, ומוודא שהשמירות הישנות נטענות.</span></li>
-</ul></div></section>
-<section class="band"><div class="wrap">
-<h2>מהתוכנית הישנה לחדשה</h2><p class="sub">שום דבר לא נמחק. זה מה שהיה בתוכנית של 4.12, ומה קרה איתו.</p>
-<table><thead><tr><th>גרסה בתוכנית הישנה</th><th>איפה זה עכשיו</th></tr></thead><tbody><tr><td><b>2 · ברור ואמיתי</b></td><td>נכנס. חנוכה ירדה לבקשתך</td></tr><tr><td><b>3 · עיר חיה</b></td><td>אנשים ברחובות ודגמי הרכב נכנסו · פנים ותנועה: 2.1</td></tr><tr><td><b>4 · הבית והשכונה</b></td><td>הבית ב-8 רמות והקניון נכנסו · חנויות: 2.1 · בית הכנסת הגדול: 2.3 · בתי כנסת בשכונות וישיבה: 4</td></tr><tr><td><b>5 · ים</b></td><td>הנמל והאוניות נכנסו · הגשר הנפתח: 2.3 · סירות ודיג: 3</td></tr><tr><td><b>6 · שמיים</b></td><td>הטרמינל ולוח הטיסות נכנסו · טיסה: 3</td></tr><tr><td><b>7 · העיר עובדת</b></td><td>הרכבת והתחנות נכנסו · עסקים, קריירות ואוטובוסים: 4</td></tr><tr><td><b>8 · הצפון והחווה</b></td><td>5</td></tr><tr><td><b>9 · עונות וחגים</b></td><td>6</td></tr><tr><td><b>10 · הסיפור הגדול</b></td><td>7</td></tr></tbody></table>
-<p class="note" style="margin-top:20px">הרשימה המלאה של כל פריט מהמשחק הישן שמורה במאגר, בתיקייה <a href="https://github.com/yosef4613/turbo-city-3d/tree/main/docs/old_game" style="color:inherit">docs/old_game</a>. <b>המשחק עצמו:</b> <a href="https://yosef4613.github.io/turbo-city-3d/play/" style="color:inherit">טורבו סיטי 3D</a>.</p>
+
+<section class="band more"><div class="wrap">
+<h2>לפרטים</h2><p class="sub">מי שרוצה לדעת הכול.</p>
+<details><summary>כל הגרסאות שיצאו, אחת אחת</summary><div class="hist"><article><h3><b>2.3.2</b> מסך קנייה גדול</h3><small>באתר מ-24.12</small><ul><li><b>מסך גדול בכל חנות:</b> ברחוב, בקניון, בשדה התעופה, במלון ובמספרה. לכל מוצר תמונה, מחיר, והסבר קצר מה הוא נותן.</li><li><b>כל המלאי במסך אחד,</b> מסודר לפי סוגים: בחנות דיג, למשל, הדגים שלך למכירה, חכות, פיתיונות, ציוד ורישיונות. אין יותר "עוד…".</li><li><b>רואים מה כבר יש לך</b> וכמה, מה אתה לובש עכשיו, וכמה כסף חסר.</li><li><b>קונים כמה דברים ברצף:</b> המסך נשאר פתוח אחרי קנייה. בוחרים בחצים או בעכבר, F קונה, E יוצא.</li></ul></article><article><h3><b>2.3.1</b> דיג ברור</h3><small>באתר מ-24.12</small><ul><li><b>מסך בחירה לפני שדגים:</b> כל החכות והפיתיונות, מה יש לך ומה עוד לא (עם המחיר), והוראות קצרות איך דגים. בוחרים בחצים, ב-Q וב-C, או בעכבר.</li><li><b>הסיכויים באחוזים:</b> איזה דג יעלה, ומה הסיכוי לדג גדול או לשיא, לפי מה שבחרת.</li><li><b>אחרי שתופסים דג:</b> F להטיל שוב, E לסיים, C להחליף ציוד. הדג נשמר בכל מקרה.</li><li><b>מים פנויים:</b> בשתי עמדות במרינה חנתה סירה מול החכה. עכשיו המקום פנוי.</li><li><b>שלושה מוצרים בחנות דיג החוף</b> שלא עשו כלום קיבלו תועלת: חוט עמיד למי מלח, נרתיק ומעמד לחכה.</li></ul></article><article><h3><b>2.3</b> מקומות חדשים, רכבי יוקרה וסירות</h3><small>באתר מ-24.12</small><ul><li><b>כל סירה חונה:</b> עולים עליה עם E ושטים.</li><li><b>רכבי יוקרה, ספורט ועל חדשים,</b> גם ברחוב וגם בסוכנות. באי הדקל הרכב מתאים למחיר הבית.</li><li><b>אופניים:</b> לוקחים מהמתקן ברחוב ורוכבים.</li><li><b>המפה:</b> רשימה עם חיפוש של כל מקום שיש לו פנים, ומסלול עד הדלת.</li><li><b>"הדברים שלי" בטלפון:</b> כל מה שקנית ויש לך, במסך אחד.</li><li><b>49 נכסים לקנייה, במקום 10:</b> 33 עסקים, 8 דירות, 4 קומות משרדים ו-4 חברות. קונים ליד הדלת או בבנק המפרץ, ורואים שלט "בבעלות טורבו".</li><li><b>העסק חי:</b> עובד, משלוחים, תקלות ולקוח גדול, ושדרוג שמשנה את החנות מבפנים.</li><li><b>שלוש חנויות חדשות:</b> כובעים, תיקים ומזוודות, וכלי בית.</li><li>עוד 12 מקומות עם פנים.</li><li>בית הכנסת הגדול, בסגנון בית הכנסת של בעלז בירושלים, מבחוץ ומבפנים. מקום מכובד: נכנסים רק ברגל.</li><li>אי בצורת דקל, וגשר תלוי אדום מעל המפרץ.</li><li>גשר מיתרים עם הרכבת, וגשר שנפתח לאוניות בנמל.</li><li>מבצר על ההר עם הרכבל, ומגדל שעון שמראה את שעת המשחק.</li></ul></article><article><h3><b>2.2.1</b> נוסעים חלק יותר, עם רדיו באוזניות</h3><small>באתר מ-24.12</small><ul><li><b>רדיו באוזניות:</b> מפעילים מהטלפון, והוא ממשיך בהליכה, בדיג ובמעבר בין הרכב לרחוב.</li><li><b>פחות עצירות בנסיעה:</b> ציורים כבדים עולים ברקע אחרי הטעינה, ולא ברגע שרואים אותם.</li><li><b>חלונות הראווה</b> מראים מה באמת מוכרים בחנות, ומול כל דלת יש מעבר פנוי.</li><li><b>דרך הגבעה</b> ורחוב העננים מתונים יותר לנסיעה.</li><li><b>סירות:</b> הרציף עוצר את הסירה, ואונייה כבר לא גוררת אותה.</li><li>רכב שממתין לך בסמטה עוקף ונוסע, ולא עומד.</li></ul></article><article><h3><b>2.2</b> הסיפור הראשי, מושלם מההתחלה עד הסוף, והדיג הגדול</h3><small>באתר מ-24.12</small><ul><li>כל 30 המשימות נבנות מחדש, בתוך אותו סיפור.</li><li>כל מה שמדברים עליו נמצא בעולם ורואים אותו, וכל פעולה היא תנועה אמיתית.</li><li>משימה זורמת למשימה: שיחה, מישהו שמחכה, משהו שקורה בדרך.</li><li>נכשלת? ממשיכים מנקודת ביניים, ולא מההתחלה.</li><li><b>המוסך והבית שלך הם חלק מהסיפור:</b> 5 השלבים של <a href="https://claude.ai/artifact/9cz8HUCJxSurnz7vUmto5X" style="color:inherit">מוסך טורבו</a> ו-8 רמות הבית, עם משימות והקלטות.</li><li><b>רואים שהצלחת:</b> בכל שלב נוסעות בעיר עוד משאיות עם הלוגו של טורבו.</li><li><b>הדיג הגדול של המשחק הישן, בתלת־ממד:</b> מהמזחים, מבריכת דיג בפארק, ובים העמוק בסירה שכורה עם סקיפר וסונאר.</li><li>24 סוגי דגים, 8 חכות, פיתיונות, רישיונות, יומן שיאים, ומכירה בחנות הדיג ובשוק.</li></ul></article><article><h3><b>2.1.1</b> דלתות שרואים דרכן, ופיתוח סביב הקניון</h3><small>באתר מ-24.12</small><ul><li><b>רואים פנימה והחוצה:</b> דרך הדלת רואים את החנות מהרחוב, ואת הרחוב מבפנים.</li><li><b>הסביבה של הקניון:</b> שביל מהמדרכה לכל דלת, ערוגות, עצים, ספסלים, תאורה ושילוט.</li><li><b>נכנסים בקלות:</b> גם מי שהולך צמוד לקיר נכנס בדלת, וגם בתחנות הדלק.</li><li>סרט הפתיחה מתחיל פחות משנייה אחרי הלחיצה, במקום אחרי שלוש שניות וחצי.</li><li>אם הרשת נתקעת בכניסה למקום, מופיעה הודעה ואפשר להמשיך לשחק.</li></ul></article><article><h3><b>2.1</b> מראה חדש ופנים למבנים</h3><small>באתר מ-24.12</small><ul><li><b>מהירות, נמדד במחשב שלך:</b> באיכות גבוהה מ-23 ל-37 תמונות בשנייה לעומת 2.0.4, ובאיכות הרגילה 59. היעד, פי 2 באיכות גבוהה, ממשיך בגרסאות הבאות.</li><li>שיפור שרואים גם באיכות נמוכה, כמו במחשב שלך: בניינים, רחובות, חנויות, אור, שמיים, מים, עצים וכלי רכב.</li><li>יוסף והדמויות עם פנים, ידיים ותנועה טבעית.</li><li>פנים אמיתיים ל-22 מקומות נוספים (הרשימה המלאה למטה).</li><li><b>חנויות אמיתיות ברחוב ובקניון:</b> בגדים, נעליים, משקפיים, מספרה, צעצועים ועוד. קונים ליד הדלפק, ויוסף לובש את מה שקנה.</li><li>נכנסים לכל מקום בהליכה דרך הדלת, בלי כפתור. כפתור רק לפעולה.</li><li>מלון המפרש: גשר שהולכים עליו, דלת כניסה, חלונות ופנים.</li></ul></article><article><h3><b>2.0.5</b> בלי קטיעות ובלי תקיעות</h3><small>באתר מ-23.12</small><ul><li>הרדיו והקולות לא נקטעים, גם כשהמחשב עמוס.</li><li>אף משפט לא נחתך באמצע מילה, והמוזיקה לא נעלמת כשמדברים.</li><li>נסיעה בכל העיר בלי עצירות, וכניסה מהירה למבנים.</li><li>המגדלור כבוי עד שמתקנים אותו בסיפור.</li></ul></article></div></details>
+<details><summary>12 סיפורי הצד הראשונים</summary><ul class="tales"><li><b>המפתח שנשכח</b><span>נוסע שכח במונית מפתח ישן. חמישה מקומות בעיר, עד שמגלים איזו דלת הוא פותח.</span></li><li><b>השעון שמאחר</b><span>מגדל השעון מאחר בדקה כל לילה. מישהו עושה את זה בכוונה, ויש לו סיבה טובה.</span></li><li><b>שתי מאפיות</b><span>שני אחים, בעלי מאפיות מתחרות, לא מדברים שנים. אתה השליח של שניהם.</span></li><li><b>הרכב באסם</b><span>מוצאים שלד של רכב ישן, מחפשים כל חלק בעיר, ומשקמים אותו במוסך.</span></li><li><b>המזוודה הלא נכונה</b><span>שתי מזוודות זהות התחלפו בשדה התעופה, ושתי טיסות עומדות להמריא.</span></li><li><b>האורח מחדר 7</b><span>אורח במלון המפרש משאיר כל בוקר מעטפה עם רמז. לאן הוא מוביל?</span></li><li><b>הספר שחזר</b><span>ספר ישן מהשוק, עם שם של משפחה בכריכה. מחזירים אותו הביתה.</span></li><li><b>מכולה 118</b><span>מכולה שאף אחד לא מזמין נשארת בנמל שנים. פותחים אותה.</span></li><li><b>התרופה מהאוויר</b><span>הכביש להר נחסם, והדרך היחידה להביא תרופה בזמן היא במסוק.</span></li><li><b>התחנה האחרונה</b><span>ילד נרדם ברכבת והתעורר בקצה הקו. צריך למצוא אותו לפני הלילה.</span></li><li><b>גמ"ח הרכבים</b><span>משפחה צריכה רכב עד ערב שבת. אוספים, מתקנים, צובעים ומוסרים.</span></li><li><b>הנהג של קו 5</b><span>נהג אוטובוס ותיק יוצא לפנסיה. מארגנים לו נסיעה אחרונה שהוא לא מצפה לה.</span></li></ul></details>
+<details><summary>מהתוכנית הישנה לחדשה: מה קרה עם כל דבר</summary><table><thead><tr><th>גרסה בתוכנית הישנה</th><th>איפה זה עכשיו</th></tr></thead><tbody><tr><td><b>2 · ברור ואמיתי</b></td><td>נכנס. חנוכה ירדה לבקשתך</td></tr><tr><td><b>3 · עיר חיה</b></td><td>אנשים ברחובות ודגמי הרכב נכנסו · פנים ותנועה: 2.1</td></tr><tr><td><b>4 · הבית והשכונה</b></td><td>הבית ב-8 רמות והקניון נכנסו · חנויות: 2.1 · בית הכנסת הגדול: 2.3 · בתי כנסת בשכונות וישיבה: 4</td></tr><tr><td><b>5 · ים</b></td><td>הנמל והאוניות נכנסו · הגשר הנפתח: 2.3 · סירות ודיג: 3</td></tr><tr><td><b>6 · שמיים</b></td><td>הטרמינל ולוח הטיסות נכנסו · טיסה: 3</td></tr><tr><td><b>7 · העיר עובדת</b></td><td>הרכבת והתחנות נכנסו · עסקים, קריירות ואוטובוסים: 4</td></tr><tr><td><b>8 · הצפון והחווה</b></td><td>5</td></tr><tr><td><b>9 · עונות וחגים</b></td><td>6</td></tr><tr><td><b>10 · הסיפור הגדול</b></td><td>7</td></tr></tbody></table></details>
+<p class="foot">207 שורות דיבור חדשות מחכות להקלטה, כי הקרדיט ב-Gemini נגמר. עד אז הן מופיעות ככתוביות. מה כן ומה לא בכל שלב מסמנים ב<a href="https://claude.ai/artifact/TKifu8rNft2Lh6SXiBaG3L">דף הבחירות</a>.</p>
 </div></section>
 </body></html>
