@@ -42,7 +42,7 @@ export function withIsland(lm, { world, env: cityEnv, ctx }) {
       env.addCollider({ minX: a, maxX: c, minZ: b, maxZ: d, h: 6.5, y0: PALM.Y, y1: PALM.Y + 6.5, id: 'palm:v' + v.id }, ring);
       { // שער הגינה הסגור (villas.js · yard): עוצר את מי שהולך אל הדלת
         const G = gateOf(looks[v.id], v.tip), F = lotFrame(v, looks[v.id].flip), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => frameXZ(F, G.u + i * (G.w + 0.3), G.v + j * 0.12)), xs = q.map((w) => w[0]), zs = q.map((w) => w[1]);
-        env.addCollider({ minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs), h: 1.15, y0: PALM.Y - 0.3, y1: PALM.Y + 1.15, id: 'palm:g' + v.id, exact: true }, q);
+        env.addCollider({ minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs), h: 1.15, y0: PALM.Y - 0.3, y1: PALM.Y + 1.15, id: 'palm:g' + v.id, exact: true, whole: true }, q);
       }
     }
   } catch (e) { warn('התנגשויות — ' + (e && e.message)); }
