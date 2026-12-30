@@ -110,15 +110,16 @@
       H.towPark(1.6, 0);
       out.alignedPhase = phase(); out.alignedObj = objective();
       M.trigger('interact');
-      T().step(70);
-      out.hookingPhase = phase();
-      const S = scene();
-      out.armVisible = !!(S.getObjectByName('tow-arm') || {}).visible;
-      out.wireVisible = !!(S.getObjectByName('tow-wire') || {}).visible;
-      T().step(120);
-      T().render();
-      const pt = pitchOf(H.stuckCar());
-      out.liftDeg = pt ? Math.abs(pt.deg) : 0; out.noseUp = pt ? Math.abs(pt.dy) : 0;
+      const S = scene(), seen = (n) => !!(S.getObjectByName(n) || {}).visible, lift = () => V.get(H.stuckCar()).y - V.get(P.vehicle()).y;
+      out.climb = 0; out.jump = 0; let y0 = lift();
+      for (let i = 0; i < 44; i++) {
+        T().step(5); T().render();
+        const pt = pitchOf(H.stuckCar()), y = lift();
+        out.climb = Math.max(out.climb, pt ? Math.round(Math.abs(pt.deg) * 10) / 10 : 0); out.jump = Math.max(out.jump, Math.round(Math.abs(y - y0) * 100) / 100); y0 = y;
+        if (i === 14) { out.hookingPhase = phase(); out.rampVisible = seen('tow-ramp'); out.wireVisible = seen('tow-wire'); }
+      }
+      out.deck = Math.round(lift() * 100) / 100; out.straps = seen('tow-strap'); out.rampAfter = seen('tow-ramp');
+      const pt = pitchOf(H.stuckCar()); out.flat = pt ? Math.round(Math.abs(pt.deg) * 10) / 10 : 99;
       out.phaseAfter = phase(); out.objAfter = objective();
       out.ownerAfter = !!S.getObjectByName('tow-owner');
       return out;
@@ -129,7 +130,7 @@
       const t = V.get(P.vehicle()), c = V.get(H.stuckCar());
       const f = fwd(t.heading);
       const dx = t.x - c.x, dz = t.z - c.z;
-      return { behind: Math.round((dx * f.x + dz * f.z) * 10) / 10, lat: Math.round(Math.abs(dx * f.z - dz * f.x) * 10) / 10, art: Math.round(Math.abs(ang(c.heading, t.heading)) * 573) / 10 };
+      return { up: Math.round((c.y - t.y) * 100) / 100, behind: Math.round((dx * f.x + dz * f.z) * 10) / 10, lat: Math.round(Math.abs(dx * f.z - dz * f.x) * 10) / 10, art: Math.round(Math.abs(ang(c.heading, t.heading)) * 573) / 10 };
     },
     towDrive() {
       const I = T().input, P = A('player');
@@ -138,18 +139,19 @@
       I.hold('up'); T().step(150); I.release('up'); T().step(20);
       out.straight = H.rel();
       out.condBefore = cond();
-      let maxArt = 0;
+      let maxArt = 0, far = 0, low = 9;
+      const see = () => { const r = H.rel(); maxArt = Math.max(maxArt, r.art); far = Math.max(far, Math.abs(r.behind) + r.lat); low = Math.min(low, r.up); };
       I.hold('up'); T().step(60);
       I.hold('left');
-      for (let k = 0; k < 40; k++) { T().step(4); maxArt = Math.max(maxArt, H.rel().art); }
+      for (let k = 0; k < 40; k++) { T().step(4); see(); }
       I.release('left');
       I.hold('right');
-      for (let k = 0; k < 30; k++) { T().step(4); maxArt = Math.max(maxArt, H.rel().art); }
+      for (let k = 0; k < 30; k++) { T().step(4); see(); }
       I.release('right'); I.release('up');
       I.hold('down'); T().step(90); I.release('down'); T().step(30);
       const p1 = P.position();
       out.moved = Math.round(Math.hypot(p1.x - p0.x, p1.z - p0.z));
-      out.maxArt = Math.round(maxArt);
+      out.maxArt = Math.round(maxArt); out.far = Math.round(far * 100) / 100; out.low = low;
       out.condAfterTurn = cond();
       out.phase = phase();
       return out;
@@ -164,10 +166,14 @@
       T().step(40);
       out.dropPhase = phase(); out.dropObj = objective();
       M.trigger('interact');
-      T().step(84); T().render();
-      out.carPitch = pitchOf(H.stuckCar());
-      out.carFlat = !!out.carPitch && Math.abs(out.carPitch.deg) < 3;
-      T().step(60);
+      const car = H.stuckCar(), y1 = A('vehicles').get(car).y;
+      T().step(70); T().render(); out.midPitch = pitchOf(car);
+      T().step(76); T().render();
+      out.carPitch = pitchOf(car);
+      const c = A('vehicles').get(car), tv = A('vehicles').get(P.vehicle());
+      out.carFlat = !!out.carPitch && Math.abs(out.carPitch.deg) < 3 && !!c && y1 - c.y > 0.8;
+      out.gap = c && tv ? Math.round(Math.hypot(c.x - tv.x, c.z - tv.z) * 10) / 10 : null;
+      T().step(40);
       out.done = !M.active() && T().events(300).some((e) => e.type === 'mission:completed' && e.payload.id === 'job:tow');
       out.pay = EC.money() - before;
       const h = EC.history(20).find((x) => /job:tow:time/.test(JSON.stringify(x)));
