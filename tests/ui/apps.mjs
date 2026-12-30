@@ -133,10 +133,10 @@ async function run(vp, tag) {
   // פרטי עסק → קנייה
   await click(page, `.bz-card[data-biz="${A}"]`);
   const inf = await ev(page, () => ({ app: window.__TC3D.state().ui.phoneApp, big: !!document.querySelector('.bz-hero canvas.bz-logo.big:not(.plate)'), buy: !!document.querySelector('.bz-buy'), go: !!document.querySelector('.bz-go'), bank: !!document.querySelector('.bz-bank') }));
-  ok(tag + ': פרטי עסק מרחוק — לוגו גדול, ניווט לעסק ולבנק, בלי "קנה"', inf.app === 'bizinfo' && inf.big && !inf.buy && inf.go && inf.bank, JSON.stringify(inf));
+  ok(tag + ': פרטי עסק מרחוק — לוגו גדול, וקונים מכאן', inf.app === 'bizinfo' && inf.big && inf.buy, JSON.stringify(inf));
   ok(tag + ': פרטי עסק — בלי גלישה', !(await overflow(page)).length, JSON.stringify(await overflow(page)));
   await shot(page, P('02_business_info'));
-  // רחוק מהנכס: אין "קנה" אלא ניווט; ליד הדלת — קונים
+  // קונים מהטלפון מכל מקום (r8-chain)
   await ev(page, (id) => { const T = window.__TC3D, d = T.api('economy').asset(id).door; window.__home = T.api('player').position(); T.api('player').teleport(d[0] + d[2] * 3, d[1] + d[3] * 3, 0); T.step(2); T.api('ui').openPhone('bizinfo', { id }); }, A);
   await page.waitForTimeout(150);
   const m0 = await money(page);
