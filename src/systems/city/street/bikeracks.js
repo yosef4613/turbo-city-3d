@@ -1,10 +1,9 @@
-// (r6-bikes) מתקני האופניים ברחוב: הזוג האדום שבמתקן הוא תפאורה (פריט ברשת התפאורה המשותפת) עד שלוקחים אותו — אז הפריט כבה
-// ואופניים אמיתיים של vehicles נוצרים באותו מקום ובאותו צעד. כשהשחקן רחוק: המתקן מתמלא שוב, ואופניים שננטשו נעלמים.
+// (r6-bikes; r8-bikes) מתקני האופניים ברחוב: בכל מתקן שני זוגות, כל אחד בצבע שלו (racks — רשומה לכל זוג). זוג במתקן הוא תפאורה (פריט ברשת התפאורה המשותפת) עד שלוקחים אותו — אז הפריט כבה
+// ואופניים אמיתיים של vehicles נוצרים באותו מקום ובאותו צעד. כשהשחקן רחוק: המתקן מתמלא שוב, אלא אם האופניים שנלקחו ממנו עוד עומדים איפשהו בעולם (left.js שומר אותם שם, גם אחרי טעינה).
 const REFILL = 150;                 // מ' — מעבר לטווח הציור של הריהוט (90 מ' לערך): לא רואים את ההתמלאות
-const DROP = 260;                   // מ' — אופניים שננטשו (לא הרכב האחרון של השחקן) נעלמים
-export const RACK_COLOR = '#C9261F'; // כמו C.red ב-furniture_kinds.js
 
 export function createBikeRacks(racks, set, breakablesById) {
+  let left = null;
   let taken = [];                    // { i, vid } — מתקנים ריקים
   const out = [];                    // אופניים שנלקחו ועדיין קיימים (גם אחרי שהמתקן התמלא)
   const G = 32, grid = new Map();
@@ -17,18 +16,21 @@ export function createBikeRacks(racks, set, breakablesById) {
       const l = grid.get(i * 4096 + j);
       if (l) for (const n of l) { const s = racks[n], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (s.full && d < bd && !broken(s)) { bd = d; best = n; } }
     }
-    return best < 0 ? null : { i: best, x: racks[best].x, z: racks[best].z, y: racks[best].y, heading: racks[best].heading };
+    return best < 0 ? null : { i: best, x: racks[best].x, z: racks[best].z, y: racks[best].y, heading: racks[best].heading, color: racks[best].color };
   }
   function take(V, i) {
     const s = racks[i];
     if (!s || !s.full || broken(s)) return null;
-    const vid = V.spawn('bicycle', { x: s.x, z: s.z, y: s.y, heading: s.heading }, { driver: 'none', color: RACK_COLOR });
+    const vid = V.spawn('bicycle', { x: s.x, z: s.z, y: s.y, heading: s.heading }, { driver: 'none', color: s.color });
     if (!vid) return null;
     fill(s, false); taken.push({ i, vid }); out.push(vid);
+    if (left) left.add(vid, ['bike', s.x, s.z]);
     return vid;
   }
   // p — מקום השחקן; keep — הרכב האחרון שלו (לא נעלם)
+  let asked = false;
   function step(V, p, keep) {
+    if (!asked && V.ready) asked = V.ready('bicycle'); // הדגם שרוכבים עליו — מוכן מראש (Worker)
     // טעינת שמירה: האופניים של השחקן עומדים בדיוק במקום של זוג במתקן — המתקן ריק (לא שני זוגות זה בתוך זה)
     const k = keep ? V.get(keep) : null;
     if (k && k.type === 'bicycle' && k.driver === 'none') {
@@ -42,16 +44,21 @@ export function createBikeRacks(racks, set, breakablesById) {
       if (v.driver !== 'none') continue;
       const d2 = (v.x - p.x) ** 2 + (v.z - p.z) ** 2;
       const t = taken.find((q) => q.vid === vid), atRack = t && (v.x - racks[t.i].x) ** 2 + (v.z - racks[t.i].z) ** 2 < 4;
-      if (d2 > DROP * DROP && vid !== keep) { V.despawn(vid); out.splice(n, 1); }
-      else if (atRack && d2 > REFILL * REFILL) { V.despawn(vid); out.splice(n, 1); } // נשארו במתקן — חוזרים להיות תפאורה
+      if (atRack && d2 > REFILL * REFILL) { V.despawn(vid); out.splice(n, 1); } // נשארו במתקן — חוזרים להיות תפאורה
     }
     taken = taken.filter((t) => {
       const s = racks[t.i];
       if ((s.x - p.x) ** 2 + (s.z - p.z) ** 2 < REFILL * REFILL) return true;
       const v = V.get(t.vid);
-      if (v && (v.x - s.x) ** 2 + (v.z - s.z) ** 2 < 4) return true; // עוד עומדים שם אופניים
+      if (v) return true; // האופניים שנלקחו מכאן עוד קיימים
       fill(s, true); return false;
     });
   }
-  return { near, take, step, list: () => racks.map((s, i) => ({ i, x: s.x, z: s.z, y: s.y, heading: s.heading, full: s.full && !broken(s) })) };
+  // המקום ב-(x, z), ל-left.js
+  function spot(x, z) {
+    const n = near(x, z, 0.3), i = n ? n.i : racks.findIndex((s) => Math.abs(s.x - x) < 0.3 && Math.abs(s.z - z) < 0.3);
+    if (i < 0) return null;
+    return { free() { taken = taken.filter((t) => t.i !== i); fill(racks[i], true); }, hold(vid) { fill(racks[i], false); taken = taken.filter((t) => t.i !== i); taken.push({ i, vid }); if (!out.includes(vid)) out.push(vid); } };
+  }
+  return { near, take, step, spot, setLeft(l) { left = l; }, list: () => racks.map((s, i) => ({ i, x: s.x, z: s.z, y: s.y, heading: s.heading, color: s.color, full: s.full && !broken(s) })) };
 }
