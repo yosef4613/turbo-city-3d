@@ -218,7 +218,8 @@ export default function create() {
     if (!c) { map.set(k, (c = { key: k, size, cx: (i + 0.5) * size, cz: (j + 0.5) * size, jobs: [], detail: null, pg: null, pj: 0 })); dlists[size].push(c); }
     return c;
   };
-  const addDetail = (x, z, fn) => { for (const sz of [250, 500]) dcellOf(dsets[sz], sz, x, z).jobs.push(fn); };
+  // open — פרט שעומד בשטח פתוח, בלי קיר שמתחתיו (טרסות הקצה, r8-north): התא לא מוסתר לפי הקירות
+  const addDetail = (x, z, fn, open = false) => { for (const sz of [250, 500]) { const c = dcellOf(dsets[sz], sz, x, z); c.jobs.push(fn); if (open) c.open = true; } };
   // החלפת החלוקה (שינוי איכות): הרשתות של החלוקה הקודמת יוצאות מהזיכרון
   function setDetailSize(sz) {
     if (sz === dsize) return;
@@ -1216,7 +1217,7 @@ export default function create() {
   function detCells(t) {
     if (t.dc) return t.dc;
     const B = t.detail.geometry.boundingBox, out = [];
-    if (!B) return null;
+    if (!B || t.open) return null;
     for (const w of tileList) {
       if (!w.wc) continue;
       const c = w.wc.c;

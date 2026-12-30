@@ -26,6 +26,7 @@ export function dressVillage(env, kit) {
   // ================= שולי הדרכים: חצץ ליד האספלט, עפר, ואז עשב — במקום קו חד =================
   const c0 = C('#8F8370'), c1 = C('#A08C66'), c2 = C('#98944F'), d1 = C('#928259'), d2 = C('#8F9050');
   for (const r of NROADS) {
+    if (r.id.startsWith('n8')) continue; // הדרך הנסתרת לכפר הנשר (פרק 8, r8-ch8): בלי שוליים
     const P = r.pts, n = P.length, dirt = r.cls === 'dirt', st = dirt ? 1 : 0.5, M = Math.round((n - 1) / st);
     const pt = (q) => { const i = Math.min(n - 2, Math.floor(q)), t = q - i, a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, -(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
     for (const s of [-1, 1]) {

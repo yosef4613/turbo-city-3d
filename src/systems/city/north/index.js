@@ -1,15 +1,16 @@
 // הצפון בעיר (r8-north): המבנים הקבועים (build.js), פני האגם (water.js), והמשקפות של מצפה הרכס.
 // מחוץ לצפון: האגם מוסתר לפי מרחק, והשאר באריחי העיר — אפס עלות בכיכר.
 import { LAKE, LOOK } from '../../../shared/north.js';
+import { isWater } from '../../../shared/terrain.js';
 
 const LAKE_R = 1500; // מ' — מהמצפה ומהדרך רואים את האגם מרחוק
 
 export async function withNorth(lm, { world, env, ctx }) {
   if (!lm || !world.north) return lm;
   const done = lm.done || (lm.done = new Set());
-  const [{ buildNorthStatic }, { createLake }, { createPeople }] = await Promise.all([import('./build.js'), import('./water.js'), import('./people.js')]); // קובץ משלהם (vite.config.js: north-village)
+  const [{ buildNorthStatic }, { createLake }, { createPeople }, { buildEdge }] = await Promise.all([import('./build.js'), import('./water.js'), import('./people.js'), import('./edge.js')]); // קובץ משלהם (vite.config.js: north-area)
   const stat = buildNorthStatic(env), lake = createLake();
-  env.extra.push(lake); done.add('north');
+  env.extra.push(lake); done.add('north'); stat.edge = buildEdge(env, isWater);
   const folk = createPeople(stat.people, env), PC = [1745, -716, 2350, -480]; delete stat.people; env.extra.push(folk.group); let near = false, cheer = false, chT = 0;
   const call = (id, fn, ...a) => { try { const s = ctx.api(id); return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
 

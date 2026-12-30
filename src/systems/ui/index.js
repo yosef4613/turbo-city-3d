@@ -703,6 +703,7 @@ export default function create() {
     on('job:completed', (e) => hud.toast('העבודה הושלמה' + (e.pay ? ' · קיבלת ₪' + new Intl.NumberFormat('he-IL').format(Math.round(e.pay)) : ''), { kind: 'ok', icon: 'coin' }));
     on('activity:collected', (e) => hud.toast(`נאסף ${e.count || 0} מתוך ${e.total || 0}`, { kind: 'ok', icon: 'trophy' }));
     on('activity:stunt', (e) => hud.toast('קפיצה מושלמת! ' + (e.score ? e.score + ' נק\'' : ''), { kind: 'ok', icon: 'bolt' }));
+    on('world:edge', () => hud.toast('עד כאן. מעבר לגדר האבן אין דרך — חוזרים', { kind: 'info', icon: 'map', ms: 3200 }));
     on('race:started', () => hud.toast('המירוץ התחיל!', { kind: 'warn', icon: 'flag' }));
     on('race:count', (e) => hud.showBanner({ t: e.n > 0 ? String(e.n) : 'צא!', kind: 'count' + (e.n > 0 ? '' : ' go'), ms: 1000 })); // ספירה גדולה במרכז — קודם הודעות קטנות בפינה
     on('race:finished', (e) => hud.showBanner({ k: 'מירוץ', t: e.place === 1 ? 'ניצחון!' : 'מקום ' + (e.place || '—'), kind: e.place === 1 ? 'gold' : 'fail', ms: 3600 }));
