@@ -5,6 +5,7 @@
 // בפנים מציירים רק את שכבת הקניון (render.setInterior), בלי מעבר הצל. הבנייה — בצעדים (core/interior_loader.js): מתחילה ברקע
 // כשמתקרבים, הגאומטריה והדמויות ב-Worker, וביציאה הקניון נשאר בזיכרון לכניסה הבאה.
 // החיבור: שורה אחת ב-city/index.js (withMall), ו-city.api.mall() לבדיקות.
+import { chainRow, buyMenu, manageMenu } from '../inside/chain.js';
 import { farSleep } from '../../../shared/far_sleep.js';
 import * as THREE from 'three';
 import { makePlan, HALL, FOUNTAIN, MEALS, DEPT_SHOP, SUPER_SHOP, DEPT, Y2, GALLERY, ESCALATORS, UP_D, SHOP_H, WING_H, STREET, ATRIUM, FRONT } from './plan.js';
@@ -280,25 +281,18 @@ export function withMall(lm, { world, env, ctx }) {
     const opts = [];
     for (const it of id === 'fishing' ? call('fishing', 'shopSort', items) || items : items) opts.push({ label: priced(id, it), item: cardOf(id, it), stay: !(after && MEALS.has(it[0])), run: () => { const ok = buy(id, it[0], it[1], brandColor[id]); if (ok && after) after(it); return ok ? undefined : false; } });
     for (const e of extra) opts.push({ item: { group: 'עוד כאן' }, ...e });
-    opts.push(...chainRow(id));
+    opts.push(...ownRow(id));
     return { title, opts, shop: true, again: () => shopMenu(id, title, items, extra, after) };
   }
-  // העסק עצמו (הרשת כולה): קונים ומנהלים גם מהסניף שבקניון — הכסף והמחיר רק מהכלכלה
-  const nis = (n) => '₪' + Math.round(n || 0).toLocaleString('en-US');
-  const chainOf = (id) => (call('economy', 'businesses', 'biz') || []).find((b) => b.brand === id) || null;
-  function chainRow(id) {
-    const b = chainOf(id); if (!b) return [];
-    return [{ item: { group: 'עוד בחנות' }, label: b.owned ? 'העסק שלך — לנהל' : `לקנות את העסק · ${nis(b.price)}`, run: () => openMenu(id, () => chainMenu(id)) }];
-  }
+  // העסק עצמו: קונים את הסניף שבקניון או את כל הרשת, ומנהלים — גם מכאן (inside/chain.js). הכסף והמחיר רק מהכלכלה
+  const MALL_SHOPS = [...P.shops, ...P.upper.filter((u) => u.room), ...P.foods, DEPT_SHOP, SUPER_SHOP].filter((s) => s.id !== 'brand'); // חנות המותג היא של הקניון עצמו (קונים בהנהלה)
+  const brandOf = (id) => { const s = MALL_SHOPS.find((q) => q.id === id); return s ? s.brand || s.cat || s.id : null; };
+  const chainOf = (id) => { const br = brandOf(id); return (br && (call('economy', 'businesses', 'biz') || []).find((b) => b.brand === br)) || null; };
+  const ownRow = (id) => { const b = chainOf(id); return chainRow(b, !!b && !!call('economy', 'own', b.id, 'mall'), () => openMenu(id, () => chainMenu(id))); };
   function chainMenu(id) {
-    const b = chainOf(id), again = () => openMenu(id, () => chainMenu(id)); if (!b) return null;
-    if (!b.owned) {
-      if (!b.available) return { shop: true, title: `${b.name} · ${nis(b.price)}`, opts: [{ label: b.reason || 'עוד לא למכירה', run: () => toast(b.reason || 'עוד לא למכירה', 'coin') }] };
-      return { shop: true, title: `${b.name} · ${nis(b.price)} · מכניס ${nis(b.income)} לשעה`, opts: [{ label: `לקנות את העסק · ${nis(b.price)}`, run: () => { const r = call('economy', 'buy', b.id) || {}; toast(r.ok ? `מזל טוב! ${b.name} — שלך` : r.reason || 'אין מספיק כסף', r.ok ? 'shop' : 'coin'); if (r.ok) again(); } }] };
-    }
-    return { shop: true, title: `${b.name} — שלך`, opts: [
-      { label: b.till > 0 ? `לקחת את הקופה · ${nis(b.till)}` : 'הקופה ריקה כרגע', run: () => { const n = call('economy', 'collect', b.id) || 0; toast(n ? `לקחת ${nis(n)} מהקופה` : 'עוד אין מה לקחת', 'coin'); } },
-      { label: 'שדרוג, עובד וכל העסקים שלי', run: () => call('ui', 'openPhone', 'business') }] };
+    const b = chainOf(id); if (!b) return null;
+    const H = { call, toast, open: (m) => openMenu(id, () => m), again: () => {} };
+    return call('economy', 'own', b.id, 'mall') ? manageMenu(H, b, 'mall') : buyMenu(H, b, 'mall');
   }
   function sitNear(tag, maxD = 30) {
     const st = T.walker.st;
@@ -339,7 +333,7 @@ export function withMall(lm, { world, env, ctx }) {
     for (const u of P.upper) {
       const c = u.room && svc('shop-' + u.id); if (!c) continue;
       const E = CATALOG[u.cat];
-      add('shop-' + u.id, c.x, c.z, 2.8, `לקנות ב${u.name}`, () => (E.keep ? keepMenu({ toast, buy: (n, p) => buy(u.id, n, p), after: () => { if (T && T.view) T.view.mirror(3.6, false); } }, E, u.name, { extra: chainRow(u.id) }) : E.wear ? wearMenu(u.id, u.name, u.cat) : shopMenu(u.id, u.name, E.items)), [KF], 1);
+      add('shop-' + u.id, c.x, c.z, 2.8, `לקנות ב${u.name}`, () => (E.keep ? keepMenu({ toast, buy: (n, p) => buy(u.id, n, p), after: () => { if (T && T.view) T.view.mirror(3.6, false); } }, E, u.name, { extra: ownRow(u.id) }) : E.wear ? wearMenu(u.id, u.name, u.cat) : shopMenu(u.id, u.name, E.items)), [KF], 1);
     }
     const eat = (it) => {
       if (!MEALS.has(it[0])) return;
@@ -507,6 +501,7 @@ export function withMall(lm, { world, env, ctx }) {
     entranceOpen: () => (ent ? ent.open() : null),
     bag: () => bag.slice(),
     shopName: (id) => [...P.shops, ...P.upper, ...P.foods, DEPT_SHOP, SUPER_SHOP].find((s) => s && s.id === id)?.name || null,
+    brands: () => MALL_SHOPS.map((s) => s.brand || s.cat || s.id), // הסניפים שבקניון (economy/holdings.js)
     stats() {
       if (!T) return { inside: false, state };
       const r = call('render', 'renderer');

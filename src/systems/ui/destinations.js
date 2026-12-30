@@ -105,12 +105,13 @@ export function collect(U) {
 
   const inside = A('city', 'inside');
   if (inside && inside.open) {
-    const owned = new Set((A('economy', 'businesses') || []).filter((b) => b.owned).map((b) => b.id));
+    const mine = new Set(); // הבניינים של הסניפים שלך
+    for (const b of A('economy', 'businesses') || []) if (b.owned) for (const q of A('economy', 'branches', b.id) || []) if (q.mine) mine.add(q.bid);
     for (const d of inside.open()) {
       const L = SHOP_LOOK[d.room] || SHOP_DEFAULT;
       // הסף: כמו ב-city/inside (0.35 מ' לפני השלט)
       push({ id: 'shop_' + d.bid, group: 'shop_' + d.brand, src: 'shop', ref: d.bid, name: d.name, cat: L[0], icon: L[1], tone: L[2],
-        x: d.x - d.nx * 0.35, z: d.z - d.nz * 0.35, nx: d.nx, nz: d.nz, mine: !!(d.biz && owned.has(d.biz)), shut: wanted ? 'המשטרה מחפשת אותך' : '' });
+        x: d.x - d.nx * 0.35, z: d.z - d.nz * 0.35, nx: d.nx, nz: d.nz, mine: mine.has(d.bid), shut: wanted ? 'המשטרה מחפשת אותך' : '' });
     }
   }
   return out;

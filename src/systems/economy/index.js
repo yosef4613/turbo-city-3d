@@ -4,7 +4,7 @@
 // לא נוגעת ב-DOM: המסך של המוסך הוא של ui (אפליקציית המוסך בטלפון) — כאן הנתונים (garageView) והפעולות.
 // התצוגה לפני קנייה: רכב תצוגה על "במה מסתובבת" מול המוסך (vehicles.spawn + teleport) ומצלמה עליו (player.cameraCut).
 import { PARTS, MAX_LEVEL, quoteJob, rankInfo, repairPrice, partEffect, statBars, damage01, storyXp } from './model.js';
-import { createHoldings } from './holdings.js';
+import { createHoldings, MALL } from './holdings.js';
 import { createLive } from './live.js';
 import { createPortMark } from './port_mark.js';
 import { createShowroom } from './showroom.js';
@@ -425,19 +425,23 @@ export default function create() {
     chapter: () => cur(),
   };
 
+  // השלט על הסניף הראשי קבוע במקומו; על שאר הסניפים — קבוצה קטנה של שלטים שעוברת אל הסניפים שלך הקרובים לשחקן (owner_sign.js)
   function showSigns() {
     signsDirty = false;
-    signsOn = call('city', 'ownerSigns', hold.list.filter((a) => hold.biz[a.id].owned).map((a) => a.id)) || 0;
+    const main = [], more = [];
+    for (const a of hold.list) if (hold.biz[a.id].owned && hold.mine(a.id, a.bid ?? a.id)) main.push(a.id);
+    for (const q of hold.ownedList()) if (!q.main && !q.mall) more.push(q);
+    signsOn = call('city', 'ownerSigns', main, more, call('player', 'position')) || 0;
   }
   // קנית במקום עצמו: הטלפון נסגר, והמצלמה מראה לרגע את החזית עם השלט החדש "בבעלות טורבו"
-  function reveal(id) {
+  function reveal(id, bid) {
     const inside = ['inside', 'mall', 'rooms', 'terminal'].some((k) => { const m = call('city', k); return !!(m && m.inside && m.inside()); });
     const a = api.asset(id), v = playerVid() ? call('vehicles', 'get', playerVid()) : null;
     if (inside || !a || (v && Math.abs(v.kmh || 0) > 6)) return;
     showSigns();
     call('ui', 'closePhone');
     // שלט על עמוד פונה אל הכביש — מבט מלפנים; שלט בולט מהקיר פונה לאורך הרחוב — מבט מהצד
-    const [x, z, nx, nz] = a.door, side = a.post ? a.post * 1.6 : 1.2, out = a.post ? 6.2 : 4.4, along = a.post ? side + 1.6 : 6.2;
+    const [x, z, nx, nz] = hold.doorOf(id, bid), post = bid === a.bid ? a.post : 0, side = post ? post * 1.6 : 1.2, out = post ? 6.2 : 4.4, along = post ? side + 1.6 : 6.2;
     const y = call('world', 'heightAt', x, z) || 0, px = x + nx * out - nz * along, pz = z + nz * out + nx * along;
     call('player', 'cameraCut', { x: px, y: y + 2.3, z: pz, lx: x - nx - nz * side, ly: y + 2.2, lz: z - nz + nx * side, fov: 48, duration: 2.6, then: 'back', blend: 0.7 });
   }
@@ -517,9 +521,9 @@ export default function create() {
       Object.assign(api, live.api);
       await live.init();
       for (const t of ['business:bought', 'business:sold', 'city:ready']) ctx.on(t, () => { signsDirty = true; });
-      for (const t of ['business:sold', 'business:hired', 'business:fired']) ctx.on(t, () => live.changed());
+      for (const t of ['business:bought', 'business:sold', 'business:hired', 'business:fired']) ctx.on(t, () => live.changed());
       ctx.on('business:milestone', (e) => call('ui', 'toast', `${e.title}! מענק של ₪${e.bonus.toLocaleString('he-IL')}`, { kind: 'ok', icon: 'trophy', ms: 6000 }));
-      ctx.on('business:bought', (e) => { if (e && e.at === 'place') reveal(e.id); });
+      ctx.on('business:bought', (e) => { if (e && e.at === 'place' && e.n === 1 && e.bid !== MALL) reveal(e.id, e.bid); });
       ctx.on('clock:hour', onHour);
       ctx.on('mission:completed', onMissionCompleted);
       ctx.on('job:completed', onJobCompleted);
@@ -544,6 +548,7 @@ export default function create() {
       ctx.on('growth:poi', () => { if (showroom && showroom.reset) showroom.reset(); });
       ctx.on('vehicle:despawned', (e) => { if (e) { myCars.delete(e.vid); knownColor.delete(e.vid); showroom.despawned(e.vid); } });
       ctx.on('core:ready', () => {
+        hold.ready(); signsDirty = true;
         lastAbsHour = absHour();
         const ms = ctx.status('missions');
         freeRoam = !ctx.test && ms !== 'ok';
@@ -569,6 +574,7 @@ export default function create() {
       if (tick % 60 === 0) {
         const p = call('player', 'position');
         if (p) hold.passBy(p);
+        if (hold.ownedList().length) showSigns(); // השלטים שליד השחקן
       }
     },
     save() {
@@ -612,7 +618,7 @@ export default function create() {
       return {
         money, chapter: cur(), freeRoam, up: { ...up },
         unlocked: [...unlockedSet].sort(),
-        biz: { owned: owned.map(([k]) => k), till: owned.reduce((a, [, s]) => a + Math.floor(s.till), 0) },
+        biz: { owned: owned.map(([k]) => k), branches: owned.reduce((n, [, s]) => n + s.br.length, 0), till: owned.reduce((a, [, s]) => a + Math.floor(s.till), 0) },
         signs: signsOn, live: live ? live.info() : null,
         jobs: Object.fromEntries(Object.entries(jobs).map(([k, s]) => [k, { xp: Math.round(s.xp), rank: rankInfo(s.xp, cfg.jobs.ranks).rank, count: s.count }])),
         cars: [...ownedCars], parked: myCars.size,

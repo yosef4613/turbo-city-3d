@@ -89,17 +89,17 @@ export function createStaticCull({ root, occ, defer = null }) {
   }
   // רשת לא מאונדקסת שפזורה על העיר: המשולשים לפי תאים, ואינדקס דינמי של התאים שבתמונה
   function addSpread(o) {
-    const P = o.geometry.attributes.position, nT = P.count / 3, map = new Map();
+    const P = o.geometry.attributes.position, nT = P.count / 3, map = new Map(), roam = o.userData.roam; // roam — קודקודים שעוברים ממקום למקום (שלטי "בבעלות טורבו"): תמיד באינדקס
     for (let t = 0; t < nT; t++) {
-      const x = P.getX(t * 3), z = P.getZ(t * 3), k = Math.floor(x / 100) * 4096 + Math.floor(z / 100);
+      const x = P.getX(t * 3), z = P.getZ(t * 3), k = roam && t * 3 >= roam[0] && t * 3 < roam[1] ? 'roam' : Math.floor(x / 100) * 4096 + Math.floor(z / 100);
       let c = map.get(k);
       if (!c) map.set(k, (c = { t: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity }));
       c.t.push(t);
       for (let v = 0; v < 3; v++) { const a = P.getX(t * 3 + v), b = P.getZ(t * 3 + v); if (a < c.x0) c.x0 = a; if (a > c.x1) c.x1 = a; if (b < c.z0) c.z0 = b; if (b > c.z1) c.z1 = b; }
     }
-    const cells = [...map.values()].map((c) => {
+    const cells = [...map].map(([key, c]) => {
       const i = new Uint32Array(c.t.length * 3); c.t.forEach((t, k) => { i[k * 3] = t * 3; i[k * 3 + 1] = t * 3 + 1; i[k * 3 + 2] = t * 3 + 2; });
-      return { i, x: (c.x0 + c.x1) / 2, z: (c.z0 + c.z1) / 2, r: Math.hypot(c.x1 - c.x0, c.z1 - c.z0) / 2 + 1 };
+      return { i, roam: key === 'roam', x: (c.x0 + c.x1) / 2, z: (c.z0 + c.z1) / 2, r: Math.hypot(c.x1 - c.x0, c.z1 - c.z0) / 2 + 1 };
     });
     const full = P.count > 65535 ? new Uint32Array(P.count) : new Uint16Array(P.count);
     for (let i = 0; i < full.length; i++) full[i] = i;
@@ -114,7 +114,7 @@ export function createStaticCull({ root, occ, defer = null }) {
     if (!camera) { if (s.all) return; for (; n < s.n; n++) a[n] = n; s.all = true; s.slack.s.x = 1e9; } else {
       if (!s.slack.stale(camera)) return;
       s.slack.take(camera);
-      for (let k = 0; k < s.cells.length; k++) { const c = s.cells[k]; if (s.slack.out(c.x, c.z, c.r)) continue; a.set(c.i, n); n += c.i.length; }
+      for (let k = 0; k < s.cells.length; k++) { const c = s.cells[k]; if (!c.roam && s.slack.out(c.x, c.z, c.r)) continue; a.set(c.i, n); n += c.i.length; }
       s.all = false;
     }
     s.o.geometry.setDrawRange(0, n);

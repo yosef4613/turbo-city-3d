@@ -640,7 +640,7 @@ export default function create() {
     leftHas: (vid) => !!left && left.list().some((e) => e.vid === vid),
     parkedClear: (pts, r) => (props && props.parked && props.parked.keepClear ? props.parked.keepClear(pts, r) : 0),
     /** השלטים "בבעלות טורבו": אילו נכסים בבעלות (economy). מחזיר כמה שלטים רואים, או null כשאין עיר */
-    ownerSigns: (ids) => (props && props.ownerSigns ? props.ownerSigns(ids) : null),
+    ownerSigns: (ids, more, p) => (props && props.ownerSigns ? props.ownerSigns(ids, more, p) : null),
     parkedSlots: () => (props && props.parked ? props.parked.slots : []),
     // (r7-roads) לבדיקות: כל שכבת הפרטים של העיר (במשחק היא נבנית רק ליד המצלמה) — [{ p, count }] לכל תא
     detailScan: () => [...dsets[500].values()].map((c) => { const g = new Geo(); for (const fn of c.jobs) fn(g); return { p: g.p, count: g.count }; }),

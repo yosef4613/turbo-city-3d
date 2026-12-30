@@ -895,6 +895,11 @@
   "note": "הרשימה עצמה: src/systems/economy/assets.js (45 נכסים ו-4 חברות). המחיר = ההכנסה לשעת משחק × payback לפי הגודל, כך שכל קנייה מחזירה את עצמה בדיוק תוך 60, 75 או 90 דקות. גם שדרוג ועובד — לפי אותו כלל.",
   "tillHours": 16,
   "sell": 0.75,
+    "chain": {
+      "discount": 0.1,
+      "bonus": 0.1,
+      "confirm": 3000
+    },
   "remoteFee": 0.1,
   "collectRadius": 45,
   "buyRadius": 14,

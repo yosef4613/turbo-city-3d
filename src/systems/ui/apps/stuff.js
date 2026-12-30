@@ -61,7 +61,7 @@ export default function create(K) {
     if (R('economy', 'unlocked', 'garage')) cat.rows.push({ id: 'garage', icon: 'garage', title: 'המוסך של טורבו', sub: 'הנכס הראשון שלך', go: () => open('garage', {}, 'st_garage') });
     for (const b of list) {
       if (!b.owned) continue;
-      cat.rows.push({ id: 'b_' + b.id, icon: 'shop', title: b.name, sub: 'הכנסה ' + fmtMoney(b.income) + ' לשעה · בקופה ' + fmtMoney(b.till || 0), value: b.price, go: () => open('bizinfo', { id: b.id, title: b.name }, 'st_b_' + b.id) });
+      cat.rows.push({ id: 'b_' + b.id, icon: 'shop', title: b.name, sub: (b.total > 1 ? b.have + ' מתוך ' + b.total + ' סניפים · ' : '') + 'הכנסה ' + fmtMoney(b.income) + ' לשעה · בקופה ' + fmtMoney(b.till || 0), value: b.price * Math.max(1, b.have || 1), go: () => open('bizinfo', { id: b.id, title: b.name }, 'st_b_' + b.id) });
     }
   }
 

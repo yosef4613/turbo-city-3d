@@ -54,7 +54,7 @@ try {
     // מקום ובנק
     E.add(3000, 'test');
     door('cafe'); o.far = [E.canBuyHere('corner'), E.whyNot('corner'), E.buy('antenna').ok, E.own('antenna')]; E.sellBusiness('antenna'); E.add(3000, 'test');
-    door('corner'); const m0 = E.money(); o.here = [E.canBuyHere('corner'), E.buy('corner').ok, m0 - E.money() === E.price('corner') - 100, E.own('corner'), E.buy('corner').ok];
+    door('corner'); const m0 = E.money(); o.here = [E.canBuyHere('corner'), E.buy('corner').ok, m0 - E.money() === E.price('corner'), E.own('corner'), E.buy('corner').ok];
     o.rank = E.standing(); E.sellBusiness('corner'); const mm = E.money(); E.buyBusiness('corner'); o.again = mm - E.money() === E.price('corner'); T.step(200);
     o.locked = [E.buy('mall').ok, E.whyNot('mall')];
     const bk = E.nearestBank(); go(bk.x, bk.z); o.bank = [E.atBank(), E.buy('bakery').ok, E.own('bakery')];

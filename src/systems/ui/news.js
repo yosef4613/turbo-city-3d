@@ -41,8 +41,9 @@ export function createNews({ api, on, clock, names, changed }) {
   on('fishing:landed', (e) => { if (e && e.record && e.size >= 2) add('fish', `${e.size >= 3 ? 'דג שיא' : 'דג גדול'}: ${species(e.id)}`, `${e.len} ס"מ, ${e.kg >= 1 ? e.kg + ' ק"ג' : Math.round(e.kg * 1000) + ' גרם'}. הגדול ביותר שתפסת מהמין הזה`, { big: e.size >= 3 }); });
   on('fishing:contest', (e) => { if (e) add('fish', e.place === 1 ? 'ניצחת בתחרות הדיג השבועית' : `תחרות הדיג: ${e.name} במקום הראשון`, `הדג המנצח: ${e.kg} ק"ג${e.place > 1 ? ` · סיימת במקום ${e.place}` : ''}`, { big: e.place === 1 }); });
   on('fishing:prize', (e) => { if (e && e.kind === 'dayfish') add('fish', `דג היום נתפס: ${e.name}`, e.money ? `הפרס: ${nis(e.money)}` : ''); });
-  on('business:bought', (e) => { const b = e && biz(e.id); if (b) add('biz', `${b.name} עבר לידי צוות טורבו`, `המחיר: ${nis(e.price || b.price)} · הכנסה ${nis(b.income)} לשעה`); });
-  on('business:sold', (e) => { const b = e && biz(e.id); if (b) add('biz', `${b.name} נמכר`, `צוות טורבו קיבל ${nis(e.price)}`); });
+  on('business:bought', (e) => { const b = e && biz(e.id); if (!b) return; const price = `המחיר: ${nis(e.price || b.price)} · הכנסה ${nis(b.income)} לשעה`;
+    if (b.full) add('biz', `כל הרשת של ${b.name} בידי צוות טורבו`, `${b.total} סניפים · ${price}`, { big: true }); else if (e.n > 1 || e.more) add('biz', `${b.name}: עוד ${e.n > 1 ? e.n + ' סניפים' : 'סניף'} לצוות טורבו`, `${b.have} מתוך ${b.total} · ${price}`); else add('biz', `${b.name} עבר לידי צוות טורבו`, b.total > 1 ? `סניף אחד מתוך ${b.total} · ${price}` : price); });
+  on('business:sold', (e) => { const b = e && biz(e.id); if (b) add('biz', e.left ? `${b.name}: סניף נמכר` : `${b.name} נמכר`, `צוות טורבו קיבל ${nis(e.price)}`); });
   on('business:upgraded', (e) => { const b = e && biz(e.id); if (b) add('biz', `${b.name} שודרג לרמה ${e.level}`, `ההשקעה: ${nis(e.price)}`); });
   on('business:milestone', (e) => { if (e) add('biz', `צוות טורבו: ${e.title}`, `${e.n === 1 ? 'הנכס הראשון' : e.n + ' נכסים'} בעיר${e.bonus ? ` · בונוס ${nis(e.bonus)}` : ''}`, { big: true }); });
   on('garage:vehicle', (e) => { const g = api('economy', 'garageView'), v = e && g && (g.vehicles || []).find((q) => q.id === e.id); if (v && e.price > 0) add('biz', `כלי חדש לצוות טורבו: ${v.name}`, `המחיר: ${nis(e.price)}`); });
