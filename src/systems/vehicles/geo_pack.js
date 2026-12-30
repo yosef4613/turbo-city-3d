@@ -4,6 +4,7 @@ import { mkInfo } from './specs.js';
 import { buildCar, buildGlow, buildWheel } from './mesh_car.js';
 import { buildBoat } from './mesh_boat.js';
 import { lookOf } from './geo.js';
+import { styled } from './tune.js';
 
 // copy — גאומטריה משותפת שנשמרת במטמון של ה-Worker (הגלגל: PAIRS ב-mesh_wheel.js, לפי רדיוס/רוחב/סגנון — אותו גלגל
 // לכמה דגמים): נשלח עותק. העברה (transfer) מנתקת את המערך המקורי, והדגם הבא עם אותו גלגל נכשל ב-postMessage
@@ -39,8 +40,10 @@ export function packGeo(type, lod, style, custom = null) {
     };
     return { G: out, tr: [...tr] };
   }
-  const G = buildCar(info, lod);
-  const glow = buildGlow(G.glows, info);
+  const tuned = custom && !lod ? styled(info, custom) : info; // r8-tuning: רכב עם שדרוגים
+  if (tuned !== info) style = tuned.ds.rim || style;
+  const G = buildCar(tuned, lod);
+  const glow = buildGlow(G.glows, tuned);
   const wheel = buildWheel(info.r, info.tw, style, lod);
   let doorHx = null;
   if (G.door) { const sec = G.S.section(G.door[0]); doorHx = sec.pts[9][0]; }

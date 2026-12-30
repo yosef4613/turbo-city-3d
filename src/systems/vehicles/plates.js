@@ -215,4 +215,13 @@ export function plateCell(seed, out = new THREE.Vector2()) {
   const col = i % PLATE_COLS, row = Math.floor(i / PLATE_COLS);
   return out.set(col / PLATE_COLS, 1 - (row + 1) / PLATE_ROWS);
 }
+// לוחית אישית (המוסך): טקסטורה קטנה משלה (256×64) — האטלס המשותף לא מצויר ולא נטען מחדש. עד 8 בזיכרון
+const mine = new Map();
+export function personalPlate(text) {
+  let t = mine.get(text); if (t) { mine.delete(text); mine.set(text, t); return t; }
+  const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; drawPlate(cv.getContext('2d'), 0, 0, text);
+  t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  if (mine.size >= 8) { const [k, o] = mine.entries().next().value; mine.delete(k); o.dispose(); } // הישנה עולה שוב לכרטיס אם עוד משתמשים בה
+  mine.set(text, t); return t;
+}
 export const PLATE_CELL = new THREE.Vector2(1 / PLATE_COLS, 1 / PLATE_ROWS);
