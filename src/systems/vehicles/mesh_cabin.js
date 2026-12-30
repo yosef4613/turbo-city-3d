@@ -22,7 +22,7 @@ import { glassZones } from './trim.js';
 
 export const CABIN_RIG = new Map();
 // סימוני aGrp בתוך התא (כולם בין 0.5 ל-1.5 — "פנים" בחומר הפרטים)
-export const CK = { in: 1, rim: 1.125, wheel: 1.1875, speed: 1.25, rpm: 1.3125, digits: 1.375 };
+export const CK = { in: 1, rim: 1.125, wheel: 1.1875, speed: 1.25, rpm: 1.3125, digits: 1.375, nav: 1.4375 }; // nav — המרובע של המסך: שם cockpit.js מציג את הניווט החי (r7-carnav)
 
 // g: 0 — משטחים שרואים את החלונות (אור סביבה מלא); 1 (CK.in) — עומק התא (רצפה, חללים, לוחות השעונים): חומר הפרטים מוריד
 // להם את אור השמיים וההשתקפות, כך שהם באמת כהים
@@ -509,7 +509,8 @@ function dashboard(K) {
     D.on(x0, x1, vy0, vy1, Vd); D.on(x0 + 0.004, x1 - 0.004, vm - 0.004, vm + 0.004, Vs, 0.008);
   }
   if (!ev) binnacle(K, D, bw, old);
-  if (!K.taxi) screen(K, D, old);
+  if (old) radio(D);
+  screen(K, D, old);
   return D;
 }
 
@@ -568,30 +569,62 @@ function digitsAt(K, p0, p1, p2, N) {
   for (const p of [p0, p1, p2, p0, p2, p3]) B.vert(p[0], p[1], p[2], N[0], N[1], N[2], a);
 }
 
-// המסך: מסגרת, זכוכית כהה, ומפה (כביש מואר, גוש ירוק ופס תפריט) — או רדיו כרום בטנדר הישן
+// הרדיו של הטנדר הישן: כרום
+function radio(D) {
+  const y = D.yAc - 0.13;
+  D.on(-0.14, 0.1, y - 0.03, y + 0.03, M('#d9dde0', 0.7, 0.25)); D.on(-0.11, 0.0, y - 0.014, y + 0.014, M('#3a2a1a', 0.1, 0.4), 0.007); D.on(0.03, 0.06, y - 0.015, y + 0.015, M('#22201c', 0, 0.4), 0.007);
+}
+
+// המסך (r7-carnav): גדול, ליד ההגה, מוטה אל הנהג — כדי שהניווט החי (cockpit.js) ייקרא באמת. בטנדר הישן ובמונית — טלפון על מחזיק.
+// הגודל והמקום נקבעים מהעין של הנהג (כמו cabinEye): ימינה מההגה, מתחת לקו הכביש, ומעל תחתית התמונה (משאית, אוטובוס, ג'יפ — הלוח
+// נמוך מאוד, והמסך עומד מעליו על זרוע). ברשת עצמה — המפה הקבועה: זה מה שרואים ברכבים של אחרים ומבחוץ.
 function screen(K, D, old) {
-  const { B, S, pal, z, ev, rig } = K, { yB, dR, yLow } = D, X = [1, 0, 0];
-  if (old) {
-    const y = D.yAc - 0.05;
-    D.on(-0.14, 0.1, y - 0.03, y + 0.03, M('#d9dde0', 0.7, 0.25)); D.on(-0.11, 0.0, y - 0.014, y + 0.014, M('#3a2a1a', 0.1, 0.4), 0.007); D.on(0.03, 0.06, y - 0.015, y + 0.015, M('#22201c', 0, 0.4), 0.007);
-    return;
+  const { B, pal, z, ev, rig } = K, { yB, dR } = D, phone = old || K.taxi, big = rig.big;
+  const eyeD = rig.dS + 0.1 + (big ? 0.1 : Math.max(0.2, Math.min(0.26, rig.wD + 0.42 - rig.dS))), eyeY = K.yEye;
+  const b = phone ? 0.006 : 0.008; // המסגרת
+  const asp = ev ? 176 / 304 : 176 / 256; // הקנבס של ui/carnav.js
+  const far = phone ? 0.66 : 0.76, out0 = phone ? 0.05 : 0.025; // המרחק מהעין: פני הלוח, ולא יותר מ-76 ס"מ (טלפון — 66)
+  const wheelK = Math.min(0.4, (rig.R + 0.02) / Math.max(0.3, eyeD - rig.wD)); // ההגה, כפי שהוא נראה מהעין
+  let dz = Math.max(0.45, Math.min(far, eyeD - (dR + out0))), sw, sh, xc, yLo, X, N, Up, dC;
+  // כל המידות — ביחס למרחק (כך הגודל בתמונה אחיד בכל דגם); אם צריך להקדים את המסך כדי שלא ייכנס ללוח — מחשבים שוב מהמרחק החדש
+  for (let it = 0; it < 4; it++) {
+    sw = dz * (ev ? 0.254 : old ? 0.19 : phone ? 0.21 : 0.23); sh = 2 * (sw - b) * asp + 2 * b;
+    xc = rig.xs + Math.max(0.33, wheelK) * dz + sw; // הקצה השמאלי — מימין להגה
+    // לגובה: מעט מעל הלוח, אבל כולו מתחת לקו הכביש (בטנדר הישן הלוח גבוה — הטלפון עומד עליו, והרדיו נשאר גלוי מתחתיו); כשהלוח נמוך מאוד — גבוה יותר, שכל המסך יהיה בתמונה
+    const y1 = Math.min(Math.max(yB + (phone ? 0.07 : 0.06), eyeY - 0.68 * dz + sh), eyeY - (old ? 0.04 : 0.21) * dz, K.yGlass(eyeD - dz - 0.02, Math.abs(xc) + sw) - 0.02);
+    yLo = y1 - sh;
+    const yaw = 0.13, t = Math.max(0.1, Math.min(0.3, Math.atan2(eyeY - y1 + sh / 2, dz) * 0.4)); // מוטה מעט אל הנהג; יותר מזה — הכיתוב נראה עקום
+    // X — לאורך המסך, N — אל הנהג (שמאלה, למעלה ואחורה), Up
+    X = [Math.cos(yaw), 0, Math.sin(yaw)]; N = [-Math.sin(yaw) * Math.cos(t), Math.sin(t), Math.cos(yaw) * Math.cos(t)]; Up = cross(N, X);
+    dC = eyeD - dz;
+    for (const x of [-sw, -sw / 2, 0, sw / 2, sw]) for (let k = 0; k <= 8; k++) {
+      const y = (sh * k) / 8, Y = yLo + Up[1] * y; if (Y > yB + 0.01) continue;
+      dC = Math.max(dC, D.face(Math.max(-D.hw, Math.min(D.hw, xc + X[0] * x)), Math.min(Y, yB)) + 0.024 - (X[2] * x + Up[2] * y));
+    }
+    const nz = Math.max(0.42, eyeD - dC); if (nz > dz - 0.004) break; dz = nz;
   }
-  const lux = pal === PALS.lux;
-  const sw = ev ? 0.2 : lux ? 0.17 : 0.125, sh = ev ? 0.17 : 0.115, xc = ev ? 0.03 : 0.04, t = 0.2;
-  const top = Math.min(yB + (ev ? 0.085 : 0.055), K.yGlass(dR - 0.05, sw) - 0.02);
-  if (top - sh < yLow + 0.02) return;
-  const C0 = [xc, top - sh, z(D.face(xc, top - sh) + 0.03)], Up = [0, Math.cos(t), -Math.sin(t)], N = [0, Math.sin(t), Math.cos(t)];
-  const q = (x0, x1, y0, y1, a, e) => quad(B, at(C0, X, Up, N, x0, y0, e), at(C0, X, Up, N, x1, y0, e), at(C0, X, Up, N, x1, y1, e), at(C0, X, Up, N, x0, y1, e), a, N);
-  const Fr = M('#1a1c1f', 0.1, 0.5), P = (x, y, e) => at(C0, X, Up, N, x, y, e);
-  q(-sw, sw, 0, sh, Fr, 0);
-  sheet(B, [[P(-sw, 0, 0), P(-sw, sh, 0), P(sw, sh, 0), P(sw, 0, 0)], [P(-sw, 0, -0.018), P(-sw, sh, -0.018), P(sw, sh, -0.018), P(sw, 0, -0.018)]], Fr, (m) => sub(m, P(0, sh / 2, -0.009)), 0.9);
-  const n0 = B.n, b = 0.007, Em = (h) => { return M(h, 0, 0.6, 1); };
+  const C0 = [xc, yLo, z(dC)];
+  const P = (x, y, e) => at(C0, X, Up, N, x, y, e);
+  const q = (x0, x1, y0, y1, a, e) => quad(B, P(x0, y0, e), P(x1, y0, e), P(x1, y1, e), P(x0, y1, e), a, N);
+  const Fr = M(phone ? '#101214' : '#1a1c1f', 0.1, 0.45);
+  // הגוף: שפה עם פינות קטומות, ודפנות
+  const c = phone ? 0.014 : 0.008, th = phone ? 0.01 : 0.018;
+  const O = [[-sw + c, 0], [sw - c, 0], [sw, c], [sw, sh - c], [sw - c, sh], [-sw + c, sh], [-sw, sh - c], [-sw, c]];
+  poly(B, O.map(([x, y]) => P(x, y, 0)), Fr, N);
+  const ring = (e) => O.concat([O[0]]).map(([x, y]) => P(x, y, e));
+  sheet(B, [ring(0), ring(-th)], Fr, (m) => sub(m, P(0, sh / 2, -th / 2)), 0.7);
+  // הזרוע: מגב המסך אל הלוח (כשהמסך עומד מעליו), ובטלפון — שתי לשוניות שאוחזות אותו
+  const foot = [xc, yB - 0.03, z(Math.min(dR - 0.05, dC - 0.03))];
+  if (phone || yLo + sh * 0.3 > yB) tube(B, foot, P(0, sh * 0.3, -th), 0.017, 0.012, 4, Fr);
+  if (phone) for (const s of [-1, 1]) quad(B, P(s * 0.03 - 0.012, -0.004, 0.003), P(s * 0.03 + 0.012, -0.004, 0.003), P(s * 0.03 + 0.012, 0.005, 0.003), P(s * 0.03 - 0.012, 0.005, 0.003), M(pal.spoke, 0.4, 0.4), N);
+  const n0 = B.n, Em = (h) => { return M(h, 0, 0.6, 1); };
   // מפה במצב לילה: קרקע, פארק, נחל, רשת רחובות, כביש ראשי אלכסוני — והמסלול המואר עם חץ המיקום
   const st = (x0, y0, x1, y1, t, a, e) => { const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, u = (-dy / l) * t, v = (dx / l) * t; quad(B, P(x0 + u, y0 + v, e), P(x0 - u, y0 - v, e), P(x1 - u, y1 - v, e), P(x1 + u, y1 + v, e), a, N); };
   const X0 = -sw + b, X1 = sw - b, Y0 = b, Y1 = sh - b, mx = (k) => X0 + (X1 - X0) * k, my = (k) => Y0 + (Y1 - Y0) * k, Rd = Em('#8f9aa6');
-  q(X0, X1, Y0, Y1, Em('#3a434e'), 0.002);
+  // הקרקע — המרובע של הניווט החי: שמאל־למטה, ימין־למטה, ימין־למעלה (הסדר קבוע — cockpit.js)
+  { const a = { ...Em('#3a434e'), g: CK.nav }; for (const [x, y] of [[X0, Y0], [X1, Y0], [X1, Y1], [X0, Y0], [X1, Y1], [X0, Y1]]) { const p = P(x, y, 0.002); B.vert(p[0], p[1], p[2], N[0], N[1], N[2], a); } }
   q(mx(0.06), mx(0.3), my(0.6), my(0.92), Em('#3c8a56'), 0.003);
-  st(X1, my(0.18), mx(0.55), Y0 + 0.004, 0.0075, Em('#2f74b0'), 0.003);
+  st(X1, my(0.18), mx(0.55), Y0 + 0.012, 0.0075, Em('#2f74b0'), 0.003);
   if (K.id !== 'micro') { st(X0, my(0.48), X1, my(0.48), 0.0022, Rd, 0.0036); st(mx(0.74), Y0, mx(0.74), Y1, 0.0022, Rd, 0.0036); }
   st(mx(0.28), Y0, mx(0.52), Y1, 0.0042, Em('#d8dee4'), 0.0042);
   K.noAO.push([n0, B.n]);
@@ -600,7 +633,8 @@ function screen(K, D, old) {
   const x48 = mx(0.28 + 0.24 * 0.48), y48 = my(0.48), gl = (p) => glowPoly(K, p.map(([x, y]) => P(x, y, 0.0052)), N), rw = 0.0021;
   gl([[mx(0.33) - rw, my(0.2)], [mx(0.33) + rw, my(0.2)], [x48 + rw, y48], [x48 - rw, y48]]); gl([[x48, y48 - rw], [mx(0.74), y48 - rw], [mx(0.74), y48 + rw], [x48, y48 + rw]]);
   gl([[mx(0.33) - 0.0085, my(0.1)], [mx(0.33) + 0.0085, my(0.1)], [mx(0.33) + 0.002, my(0.3)]]);
-  if (ev) digitsAt(K, P(-sw + 0.02, sh * 0.5, 0.005), P(-sw + 0.115, sh * 0.5, 0.005), P(-sw + 0.115, sh * 0.5 + 0.058, 0.005), N);
+  // המהירות בחשמלית (אין לה שעונים): חלון קטן משמאל, מעל שורת היעד (ui/carnav.js — SPD)
+  if (ev) digitsAt(K, P(mx(8 / 304), my(54 / 176), 0.005), P(mx(92 / 304), my(54 / 176), 0.005), P(mx(92 / 304), my(90 / 176), 0.005), N);
 }
 
 // ההגה: חישוק עבה עם אחיזות, שלוש זרועות בעובי אמיתי, כרית קמורה עם סמל, גל וידיות איתות
