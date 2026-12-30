@@ -109,7 +109,7 @@ export function buildParking(Z) {
   }
   // גדר חיה נמוכה בצד הדרומי (בין החניון לאזור המסלול) ובצד המזרחי
   const hedge = (x0, z0, x1, z1) => block(gw(x0, z0), x0, z0, x1, z1, yT, 0.9, col('#3f6b34'), PL);
-  hedge(E.x1 - 0.8, E.z0, E.x1, E.z1);
+  hedge(E.x1 - 0.8, E.z0, E.x1, rz - 5.4); hedge(E.x1 - 0.8, rz + 5.4, E.x1, E.z1); // הפתח באמצע: הדרך ל"טורבו אוויר" (aircenter.js)
   hedge(E.x0 + 1, E.z1 - 0.8, E.x1, E.z1);
 
   // ================= השכרת רכב =================

@@ -362,14 +362,6 @@ export function createRiders(sys) {
     r.phase = 'exit'; r.t = 0;
     return true;
   }
-  // סצנה מתחילה באמצע הכניסה או היציאה מהרכב (m01 → m02: זאב בטנדר): קודם הוא היה נשאר "יושב" בתוך הרכב,
-  // והמצלמה צילמה את כל השיחה מתוך התא. כאן הוא כבר עומד בחוץ, ליד הדלת שלו. מחזיר את המקום, או null
-  function settle(n) {
-    const r = n.rider, v = r && r.vid && (r.phase === 'exit' || r.phase === 'enter') ? carNow(r.vid) : null;
-    if (!v) return null;
-    const dl = doorLocal(r.vid, r.seat, L1), a = toWorld(v, dl.x, dl.z, { x: 0, z: 0 });
-    return { x: a.x + Math.cos(v.heading) * dl.side * OUT_D, z: a.z + Math.sin(v.heading) * dl.side * OUT_D, heading: v.heading, state: 'stand' };
-  }
   // נוסע שנעלם (despawn) — המושב מתפנה, הדלת נסגרת
   function drop(n) { release(n); n.rider = null; }
   function info(n) {
@@ -380,5 +372,5 @@ export function createRiders(sys) {
     return seatsOf(vid).map((s) => ({ id: s.id, x: Math.round(s.x * 100) / 100, y: Math.round(s.y * 100) / 100, z: Math.round(s.z * 100) / 100, door: s.door, by: holder(vid, s.id) }));
   }
 
-  return { seatsOf, seatsInfo, board, swapTo, alight, settle, drop, abort, step, info, flushDoors, holder, freeSeat, releaseNow: release, retarget };
+  return { seatsOf, seatsInfo, board, swapTo, alight, drop, abort, step, info, flushDoors, holder, freeSeat, releaseNow: release, retarget };
 }

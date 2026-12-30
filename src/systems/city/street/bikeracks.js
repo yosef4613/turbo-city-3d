@@ -28,7 +28,7 @@ export function createBikeRacks(racks, set, breakablesById) {
     return vid;
   }
   // p — מקום השחקן; keep — הרכב האחרון שלו (לא נעלם)
-  let asked = false;
+  let asked = false, cur = 0;
   function step(V, p, keep) {
     if (!asked && V.ready) asked = V.ready('bicycle'); // הדגם שרוכבים עליו — מוכן מראש (Worker)
     // טעינת שמירה: האופניים של השחקן עומדים בדיוק במקום של זוג במתקן — המתקן ריק (לא שני זוגות זה בתוך זה)
@@ -37,7 +37,10 @@ export function createBikeRacks(racks, set, breakablesById) {
       const n = near(k.x, k.z, 1);
       if (n) { fill(racks[n.i], false); taken.push({ i: n.i, vid: keep }); if (!out.includes(keep)) out.push(keep); }
     }
-    for (const s of racks) if (s.full && broken(s)) set.setOff(s.item, true); // המתקן נשבר — גם הזוג שבו
+    // המתקן נשבר — גם הזוג שבו. 60 זוגות בכל פעם (סיבוב מלא ב-4 שניות), והקרובים תמיד
+    const chk = (s) => { if (s.full && broken(s)) set.setOff(s.item, true); };
+    for (let n = 0; n < 60 && n < racks.length; n++) chk(racks[cur = (cur + 1) % racks.length]);
+    for (let i = Math.floor((p.x - 40) / G); i <= Math.floor((p.x + 40) / G); i++) for (let j = Math.floor((p.z - 40) / G); j <= Math.floor((p.z + 40) / G); j++) { const l = grid.get(i * 4096 + j); if (l) for (const n of l) chk(racks[n]); }
     for (let n = out.length - 1; n >= 0; n--) {
       const vid = out[n], v = V.get(vid);
       if (!v) { out.splice(n, 1); continue; }

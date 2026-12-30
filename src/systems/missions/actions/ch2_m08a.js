@@ -33,11 +33,20 @@ const arrive = {
     if (st.ph === 'stop' && st.t > 0.5) {
       const p = carPoint(E, st.vid, -1.7, 0.3), me = E.pos(), N = npcOf(E);
       addPerson(E, { id: s.who, look: s.who, char: s.who }, { x: p.x, z: p.z, heading: headingOf(me.x - p.x, me.z - p.z) });
-      const dx = me.x - p.x, dz = me.z - p.z, L = Math.hypot(dx, dz) || 1, k = Math.max(0, L - 1.9) / L;
-      if (N) N.walkTo(s.who, p.x + dx * k, p.z + dz * k);
-      st.ph = 'walk'; st.t = 0; st.w = (L - 1.9) / 1.2;
+      // נעצר 2.1 מ' מיוסף, בצד שלו, ולא עובר דרך מי שכבר עומד שם (שבתאי). ממהר: מי שמגיע אחרון שוטף כוסות
+      const L = D(p, me), h = headingOf(p.x - me.x, p.z - me.z); let to = null, bs = -1;
+      for (const a of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) {
+        const x = me.x + Math.sin(h + a) * 2.1, z = me.z - Math.cos(h + a) * 2.1, sx = x - p.x, sz = z - p.z, q = sx * sx + sz * sz || 1; let near = 1.3;
+        for (const o of s.people || []) { const k = Math.max(0, Math.min(1, ((o.x - p.x) * sx + (o.z - p.z) * sz) / q)); near = Math.min(near, Math.hypot(p.x + sx * k - o.x, p.z + sz * k - o.z)); }
+        if (near - Math.abs(a) * 0.05 > bs) { bs = near - Math.abs(a) * 0.05; to = { x, z }; }
+      }
+      if (N && L > 2.1) N.walkTo(s.who, to.x, to.z, L > 5 ? 2.2 : 1.3);
+      st.ph = 'walk'; st.t = 0;
     }
-    return st.ph === 'walk' && st.t > Math.min(6, Math.max(0.6, st.w)) ? 'done' : null;
+    if (st.ph !== 'walk') return null;
+    // הסצנה מתחילה כשהוא כבר ליד יוסף. קודם היא התחילה כשהוא במרחק 14 מ' ומעלה, והבמאי הציב אותו ליד יוסף בבת אחת
+    const n = npcOf(E) && npcOf(E).get(s.who);
+    return st.t > 0.6 && (!n || D(n, E.pos()) < 2.5 || st.t > 11) ? 'done' : null;
   },
   target: () => null,
   objective: (M, s) => s.objective,

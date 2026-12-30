@@ -210,7 +210,7 @@ export function createNpc(ctx) {
 
   // pose.look — מראה חד־פעמי לדמות שאינה ב-npc_looks.json (נוסעי המונית — missions/jobs/taxi.js)
   function spawn(id, pose = {}) {
-    const look = looks[id] || (pose.look && typeof pose.look === 'object' ? pose.look : null);
+    const look = pose.dress || looks[id] || (pose.look && typeof pose.look === 'object' ? pose.look : null);
     if (!look || !Number.isFinite(pose.x) || !Number.isFinite(pose.z)) return false;
     let n = npcs.get(id);
     if (n) { place(n, pose); return true; }
@@ -436,7 +436,20 @@ export function createNpc(ctx) {
       const n = npcs.get(id);
       if (!n) return false;
       n.staged = true; n.leave = null; n.lookPlayer = 0;
-      if (!(n.ride && n.ride.vid)) { if (n.rider) { const q = riders.settle(n); riders.drop(n); if (q) place(n, q); } n.follow = null; n.drive = null; n.walk = null; n.fstate = null; if (n.state !== 'sit') n.anim.set('stand'); }
+      // r8: ישב ברכב, ויוסף כבר בחוץ — הדמות יורדת אל ליד הדלת לפני הסצנה. קודם היא נשארה "עומדת" בתוך הרכב: זאב מסר את המפתחות
+      // ונפרד מיוסף מתוך הטנדר, וראו רק דלת (m01 → m02)
+      const r = n.rider, rv = r && r.phase !== 'walk' && r.phase !== 'out' && r.phase !== 'stood' ? r.vid : null;
+      if (rv && (P().vehicle ? P().vehicle() : null) !== rv) {
+        const v = V().get(rv), sp = v && V().spec(v.type), y = P().position();
+        riders.drop(n); if (n.ride) n.ride.vid = null; n.follow = null; n.fstate = null; n.state = 'stand';
+        if (v) {
+          const s = Math.sin(v.heading), c = Math.cos(v.heading), w = ((sp && sp.w) || 1.9) / 2 + 0.75, l = ((sp && sp.len) || 4.6) / 2 + 0.8, L = [];
+          for (const [a, b] of [[w, 0.4], [-w, 0.4], [w, -1.2], [-w, -1.2], [0, l], [0, -l]]) { const x = v.x + c * a + s * b, z = v.z + s * a - c * b; L.push({ x, z, d: Math.hypot(x - y.x, z - y.z), ok: spotFree(env, x, z, 0, FREE_PTS, 0.12) }); }
+          L.sort((p, q) => (q.ok - p.ok) || p.d - q.d);
+          place(n, { x: L[0].x, z: L[0].z, heading: Math.atan2(y.x - L[0].x, -(y.z - L[0].z)), state: 'stand' });
+        }
+      }
+      if (!(n.ride && n.ride.vid)) { if (n.rider) riders.drop(n); n.follow = null; n.drive = null; n.walk = null; n.fstate = null; if (n.state !== 'sit') n.anim.set('stand'); }
       return true;
     };
     for (const id of me.ids) adopt(id);
@@ -522,7 +535,7 @@ export function createNpc(ctx) {
     // q.stand — עומד על סיפון של סירה (systems/fishing/sea); אחרת יושב
     const st = q.stand ? 'stand' : 'sit';
     if (n.state !== st) n.state = st;
-    n.anim.set(st);
+    n.anim.set(st); if (st === 'sit' && n.anim.setLegs) n.anim.setLegs(q.legs);
     n.fstate = st;
     return true;
   }
@@ -599,7 +612,7 @@ export function createNpc(ctx) {
     if (n.follow && !n.rider) {
       let q = null;
       try { q = n.follow(); } catch { q = null; }
-      if (q && q.vid) applyLocal(n, q);
+      if (q && q.vid) { applyLocal(n, q); if (q.legs && n.anim.setSeat) { n.carSeat = true; n.anim.setSeat('car'); } } // r5-air-shop: נוסע בכלי טיס
       else if (q && Number.isFinite(q.x) && Number.isFinite(q.z)) {
         n.walk = null; n.turnTo = null;
         n.x = q.x; n.z = q.z; n.h = wrapAngle(Number(q.heading) || 0);
@@ -822,6 +835,14 @@ export function createNpc(ctx) {
         n.grip.add(obj); n.held = obj;
       }
       n.anim.hold(!!obj);
+      return true;
+    },
+    // חפץ על הראש (קסדה, כובע): מצויר בלבד, של מי שהעביר. null — מורידים
+    wear(id, obj) {
+      const n = npcs.get(id), head = n && n.b.bones && n.b.bones.head;
+      if (!head) return false;
+      if (n.worn) { n.worn.removeFromParent(); n.worn = null; }
+      if (obj) { head.add(obj); n.worn = obj; }
       return true;
     },
     // follow(id, fn) — fn() → {x, y?, z, heading, state:'stand'|'walk'|'sit', speed?} בכל צעד; null — מפסיקים

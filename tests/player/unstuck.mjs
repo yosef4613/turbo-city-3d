@@ -334,6 +334,9 @@ try {
           if (c.how === 'drop') {
             P.teleport(w.x, w.z, hd); T.step(2); tIn = 0;
           } else {
+            // הנמל חי (r5-port): גורר שחוצה את הדרך למים מסיט את הרכב — ממתינים שיעבור
+            const port = U.A('traffic').port && U.A('traffic').port(), mx = land.x + ux * 11, mz = land.z + uz * 11;
+            for (let k = 0; port && port.sim && k < 240 && port.sim.S.tractors.some((q) => Math.hypot(q.x - mx, q.z - mz) < 42); k++) T.step(15);
             P.teleport(land.x + ux * 22, land.z + uz * 22, hd); T.step(10);
             T.input.hold('up');
             while (t < 10 && tIn == null) { T.step(15); t += 0.25; const v = V.get(P.vehicle() || vid); if (v && deep(v.x, v.z)) tIn = t; }

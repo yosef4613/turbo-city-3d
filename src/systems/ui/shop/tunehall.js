@@ -35,11 +35,12 @@ export function createTuneHall(U, ctx) {
   function look(extra, order = S.order, perf = S.perf) {
     const o = { ...S.V.style, ...order, ...(extra && extra.part !== 'perf' ? sel(extra) : null) }, pf = { ...((S.V.car.custom || {}).pf || { e: 0, b: 0, g: 0, n: 0 }) };
     const list = new Set(perf); if (extra && extra.part === 'perf') list.add(extra.id); for (const p of list) pf[PF_KEY[p]] = Math.min(3, (pf[PF_KEY[p]] || 0) + 1);
+    const rf = extra && extra.part === 'roof' ? sel(extra) : order; if ('roof' in rf && (!rf.roof || rf.roof === 'black')) delete o.roofC;
     for (const k of Object.keys(o)) if (o[k] == null) delete o[k]; o.pf = pf; return o;
   }
   // הבחירה של כרטיס כהזמנה: { rim: 'mesh', rimC: 'black' }
   function sel(c) { const k = colorKey(c.part), o = { [c.part]: c.id === '__none' ? null : c.id === '__own' ? S.text || null : c.id }; if (k && c.id !== '__none') o[k] = colorOf(c.part); return o; }
-  function same(c) { const st = S.V.style, o = sel(c), k = colorKey(c.part); return c.part === 'perf' ? false : (o[c.part] || null) === (st[c.part] || null) && (!k || !o[c.part] || o[k] === st[k]); }
+  function same(c) { const st = S.V.style, o = sel(c), k = colorKey(c.part); return c.part === 'perf' ? false : (o[c.part] || null) === (st[c.part] || (c.part === 'roof' && st.roofC ? '__paint' : null)) && (!k || !o[c.part] || o[k] === st[k]); }
   const ordered = (c) => (c.part === 'perf' ? S.perf.has(c.id) : c.part in S.order && (S.order[c.part] || null) === (sel(c)[c.part] || null));
   const quote = (order = S.order, perf = S.perf) => eco('tuneQuote', order, [...perf]) || { price: 0, lines: [], ok: false, reason: 'המוסך לא זמין' };
   // בלי הזמנה — רווח קונה את מה שמסומן עכשיו

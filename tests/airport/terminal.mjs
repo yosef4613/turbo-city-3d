@@ -71,11 +71,12 @@ try {
     // והגשת הציור (render.frame) בנפרד; קריאות ומשולשים של הפריים האחרון
     H.flow = (n) => {
       T.timing(true); T.takeTiming();
-      for (let i = 0; i < n; i++) T.step(1);
+      const I = A('render').renderer().info.render, C = [];
+      for (let i = 0; i < n; i++) { T.step(1); C.push(I.calls); }
       const t = T.takeTiming(); T.timing(false);
       let cpu = 0; for (const id in t) cpu += t[id].u + (id === 'render' ? 0 : t[id].f);
       const r = A('render').renderer().info.render;
-      return { cpu: Math.round(cpu / n * 100) / 100, submit: Math.round(((t.render && t.render.f) || 0) / n * 100) / 100, calls: r.calls, tris: r.triangles };
+      return { cpu: Math.round(cpu / n * 100) / 100, submit: Math.round(((t.render && t.render.f) || 0) / n * 100) / 100, calls: C.slice().sort((a, b) => a - b)[n >> 1], peak: Math.max(...C), tris: r.triangles }; // calls — החציון (פריים אחד מקרי תפס את עדכון מפת הסביבה), peak — הפריים הכבד
     };
   });
 
@@ -404,7 +405,7 @@ try {
   ok('דלתות "יציאה · מוניות": מגיעים אליהן, בלי כפתור', a4.t2.ok && !(a4.prompt || '').includes('לצאת'), String(a4.prompt));
   // ביצועים במפלס הנחיתות (אולם הכבודה, מבט על הסרטים)
   const lowM = await page.evaluate(() => { const T = window.__TC3D, H = window.__H, tm = H.tm(); tm.walkTo(104, 30, -Math.PI / 2, -0.1, 1); T.step(30); return H.flow(120); });
-  ok('מפלס הנחיתות: לא יותר קריאות מ-2.0.4 ‏(+5%)', lowM.calls <= CALLS_MAX, `בחוץ ${outM.calls} / ${Math.round(outM.tris / 1000)} אלף · למטה ${lowM.calls} / ${Math.round(lowM.tris / 1000)} אלף`);
+  ok('מפלס הנחיתות: לא יותר קריאות מ-2.0.4 ‏(+5%), ובלי קפיצה של פריים', lowM.calls <= CALLS_MAX && lowM.peak <= CALLS_MAX + 20, `בחוץ ${outM.calls} / ${Math.round(outM.tris / 1000)} אלף · למטה ${lowM.calls} (שיא ${lowM.peak}) / ${Math.round(lowM.tris / 1000)} אלף`);
   ok('מפלס הנחיתות: CPU לפריים לא גדל', lowM.cpu <= outM.cpu * 1.25 + 0.5, `בחוץ ${outM.cpu} מ"ש · למטה ${lowM.cpu} מ"ש`);
   const a5 = await page.evaluate(() => {
     const T = window.__TC3D, H = window.__H, tm = H.tm(), Z = tm.arrZones(), A = (id) => T.api(id);
