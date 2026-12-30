@@ -744,7 +744,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     }
     if (want < 1 && !(sh.honkT > 0)) { sh.honkT = 14; const A = ctx.api('audio'); if (A && A.play) A.play('horn', { x: sh.x, z: sh.z, y: 6, volume: 1, rate: 0.55 }); }
     if (sh.honkT > 0) sh.honkT -= dt;
-    if (want < 0.3) sh.yT = (sh.yT || 0) + dt; else if (want === 1) sh.yT = Math.max(0, (sh.yT || 0) - dt * 2);
+    if (want < 0.12) sh.yT = (sh.yT || 0) + dt; /* סופרים מרגע שהיא כמעט עומדת, ולא מתחילת ההאטה */ else if (want === 1) sh.yT = Math.max(0, (sh.yT || 0) - dt * 2);
     if (sh.yT > (pb.anch ? 90 : 12)) want = Math.max(want, 0.2);
     const k = sh.yk ?? 1; sh.yk = want < k ? Math.max(want, k - 0.8 * dt) : Math.min(want, k + 0.25 * dt);
     return sh.yk;
