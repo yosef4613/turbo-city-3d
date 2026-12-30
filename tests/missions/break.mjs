@@ -373,7 +373,10 @@ if (argv.includes('--list')) { console.log(Object.keys(CASES).join('\n')); proce
 const only = opt('only').split(',').filter(Boolean), [pa, pn] = (opt('part') || '1/1').split('/').map(Number), names = Object.keys(CASES).filter((k) => !only.length || only.includes(k)).filter((_, i) => i % pn === pa - 1);
 let bad = 0, n = 0;
 const h = await openB({ dist: opt('dist') || process.env.TC3D_DIST || path.join(ROOT, 'dist') });
+const pristine = await h.ev(() => { const J = JSON.stringify, T = window.__TC3D; let d = null; T.step(20); JSON.stringify = (v, ...x) => { const r = J(v, ...x); if (v && v.systems && v.clock) d = r; return r; }; try { T.save('pristine'); } finally { JSON.stringify = J; } return d; });
 for (const k of names) {
+  // כל מקרה מתחיל מאותה שמירה נקייה: קודם רכב הרוס, סירה בלב ים או שלב שנשאר ממקרה אחד הפילו את הבא אחריו
+  await h.ev(async (raw) => { const J = JSON.stringify, T = window.__TC3D; await B.clean(); const w = B.P.vehicle(); JSON.stringify = (v, ...a) => (v && v.systems && v.clock ? raw : J(v, ...a)); try { T.save('pristine'); } finally { JSON.stringify = J; } T.load('pristine'); T.step(20); const p = B.P.vehicle(); if (w && w !== p) B.V.despawn(w); T.step(10); }, pristine);
   let rows; const e0 = h.errors.length;
   try { rows = await CASES[k](h); } catch (e) { rows = [...(await h.ev(() => B.rows || []).catch(() => [])), ['חריגה', false, e.message.slice(0, 300)]]; }
   const errs = h.errors.slice(e0).filter((x) => !/Failed to load resource/.test(x)); if (errs.length) rows.push(['בלי שגיאות', false, errs[0]]);
