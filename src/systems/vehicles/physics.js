@@ -22,7 +22,7 @@ const _deck = new Float64Array(16);
 // (הבדיקה: השוואה מול הגרסה הקודמת על עשרות אלפי צעדים).
 const _K = {
   R: 0.5, tx: 0.5, tq: 0.5, // תיבת ההילוכים: היחס; עקומת המומנט: קלט / תוצאה
-  h: 0.5, mu0: 0.5, Fdrive: 0.5, Fnitro: 0.5, Fhill: 0.5, hbK: 0.5, hbF: 0.5, hbLock: 0.5, near: 0.5, nx: 0.5, ny: 0.5, nz: 0.5, slip: 0.5, contacts: 0,
+  h: 0.5, mu0: 0.5, gk: 0.5, yawK: 0.5, Fdrive: 0.5, Fnitro: 0.5, Fhill: 0.5, hbK: 0.5, hbF: 0.5, hbLock: 0.5, near: 0.5, nx: 0.5, ny: 0.5, nz: 0.5, slip: 0.5, contacts: 0,
 };
 const _ax = new Float64Array(9); // צירי הרכב: ימינה, למעלה, קדימה
 const _wm = new Float64Array(16); // נקודות החיבור של הגלגלים בעולם (לכל תת־צעד): x, y, z, גובה הקרקע
@@ -106,6 +106,7 @@ export function derive(info, upg = {}) {
   const comY = boat ? info.b.fb * 0.25 : info.form ? info.d.gc + 0.28 : (info.d.gc + H * (big ? 0.34 : 0.26));
   const comZ = boat ? info.len * 0.06 : info.zF + info.wb * (1 - wf);
   const kI = (a, b) => (m / 12) * (a * a + b * b);
+  const CORNER_K = boat || pedal ? 1 : big ? 1.3 : info.form === 'bike' ? (info.vmax > 35 ? 1.08 : 1.02) : info.form ? 1.2 : sporty ? 1.4 : 1.5, YAW_K = boat || pedal ? 0 : big ? 2 : info.form === 'bike' ? 0 : info.form ? 3 : 5;
   const I = boat ? [kI(H, L) * 1.4, kI(W, L) * 1.1, kI(W, H) * 2.2] : [kI(H, L) * 1.35, kI(W, L), kI(W, H) * 1.7];
   return {
     m, P, vmax, Crr, CdA, eta, Tpeak, tc, tk: TK[ckind], redline, idle, ratios, N, r, wf, susp, comp0,
@@ -122,8 +123,11 @@ export function derive(info, upg = {}) {
     pedal,
     brkAssist: big ? 0.02 : sporty ? 0.15 : 0.12, hbAssist: 0,
     hbFront: big ? 0.75 : 0.8, hbMu: 0.9,
-    wbG: info.wb * info.mu * (1 + 0.055 * grp) * G * (big ? 0.9 : 1), steerSlack: big ? 0.1 : sporty ? 0.075 : 0.085, steerMin: big ? 0.09 : 0.07,
-    steerT0: big ? 0.2 : sporty ? 0.085 : 0.11, steerT1: big ? 0.4 : sporty ? 0.18 : 0.22,
+    // cornerK (r7, הבעלים: "נשאר מידי ישר ולא פונה") — אחיזה צידית מוגברת לשחקן במקלדת, מחוץ לדריפט: צומת בעיר ב-40–50 קמ"ש
+    // בלי לגלוש למסלול הנגדי. yawK — כמה מהר הרכב מגיע לקצב הסיבוב שההגה מבקש (1/שנ')
+    cornerK: CORNER_K, yawK: YAW_K,
+    wbG: info.wb * info.mu * (1 + 0.055 * grp) * G * (big ? 0.9 : 1) * CORNER_K, steerSlack: big ? 0.1 : sporty ? 0.075 : 0.085, steerMin: big ? 0.09 : 0.07,
+    steerT0: big ? 0.16 : info.form === 'bike' ? 0.11 : sporty ? 0.07 : 0.08, steerT1: big ? 0.34 : sporty ? 0.18 : 0.22,
     revMax: big ? 5.5 : info.form === 'bike' ? 3 : 8.5, // דו־גלגלי: לאחור — דוחפים ברגליים (~10 קמ"ש)
     esc: big ? 3 : sporty ? 4.5 : 5,
     ClA: boat || pedal ? 0 : sporty ? 0.55 : 0.18,
@@ -156,6 +160,7 @@ function stepCrank(v, ctl, fwdV, dt) {
   v.footDown = clamp(v.footDown + (down ? 3.5 : -5) * dt, 0, 1);
 }
 
+const TURN_V0 = 9.5; // מ"ש — עד המהירות הזאת מאיצים גם בתוך פנייה (יציאה מחניה, פרסה)
 // ---------- הקמה ----------
 export function initDyn(v, pose, ground) {
   const s = v.ph, info = v.info;
@@ -174,7 +179,7 @@ export function initDyn(v, pose, ground) {
     }
   }
   v.crank = CRANK_READY; v.footDown = 1; v.pedaling = false;
-  v.steer = 0; v.gear = 1; v.rpm = s.idle; v.shift = 0; v.dir = 1; v.revHold = 0;
+  v.steer = 0; v.turnV = 9.5; v.scrape = 0; v.gear = 1; v.rpm = s.idle; v.shift = 0; v.dir = 1; v.revHold = 0;
   v.nitro = s.nitroCap; v.nitroOn = false; v.air = false; v.airT = 0; v.airGap = 0; v.airStart = null; v.airSpin = 0;
   v.slip = 0; v.beta = 0; v.load = 0; v.onGround = true; v.flipT = 0; v.inWater = false; v.waterT = 0; v.hbT = 0; v.driftT = 0;
   // r6-cpu: שדות שמקבלים ערכים עשרוניים — כבר עכשיו כ-double (ולא באמצע המשחק, כשהמעבר מ"שלם" ל-double מחליף את
@@ -183,7 +188,7 @@ export function initDyn(v, pose, ground) {
   for (const w of v.wheels) primeDoubles(w, W_DBL);
   place(v, pose, ground);
 }
-const V_DBL = ['speed', 'heading', 'steer', 'rpm', 'shift', 'revHold', 'nitro', 'airT', 'airGap', 'airSpin', 'slip', 'beta', 'load', 'flipT', 'waterT', 'hbT', 'driftT', 'still', 'damage', 'rpmT', 'lastHitT', 'lastHitDv', '_d2', '_gx', '_gz', '_pitch', '_sxX', '_sxZ', '_acc'];
+const V_DBL = ['speed', 'heading', 'steer', 'turnV', 'scrape', 'rpm', 'shift', 'revHold', 'nitro', 'airT', 'airGap', 'airSpin', 'slip', 'beta', 'load', 'flipT', 'waterT', 'hbT', 'driftT', 'still', 'damage', 'rpmT', 'lastHitT', 'lastHitDv', '_d2', '_gx', '_gz', '_pitch', '_sxX', '_sxZ', '_acc'];
 const W_DBL = ['lx', 'ly', 'lz', 'c', 'sLen', 'slip', 'slipL', 'spin', 'spinV', 'load', 'wx', 'wy', 'wz', 'skid', 'gh', 'prevC', 'cdot', 't', '_acc'];
 export function primeDoubles(o, keys) {
   for (let i = 0; i < keys.length; i++) {
@@ -276,10 +281,10 @@ function controlsFor(v, dt) {
   v.steer += dS;
   // r6-cpu: אובייקט אחד לשימוש חוזר (נקרא פעם אחת לרכב בצעד, לא נשמר)
   const o = _ctl;
-  o.thr = thr; o.brk = brk; o.hb = c.handbrake ? 1 : 0; o.boost = c.boost ? 1 : 0; o.steer = steerIn; o.keys = keys;
+  o.thr = thr; o.brk = brk; o.hb = c.handbrake ? 1 : 0; o.boost = c.boost ? 1 : 0; o.steer = steerIn; o.keys = keys; o.lim = lim;
   return o;
 }
-const _ctl = { thr: 0.5, brk: 0.5, hb: 0, boost: 0, steer: 0.5, keys: false };
+const _ctl = { thr: 0.5, brk: 0.5, hb: 0, boost: 0, steer: 0.5, keys: false, lim: 0.5 };
 
 // היחס — ב-_K.R; הגז — מ-_ctl.thr
 const TO_RPM = 60 / (2 * Math.PI);
@@ -419,6 +424,19 @@ export function stepFull(v, dt, E) {
     const os = sgn(yaw0) === sgn(v.beta) ? Math.abs(v.beta) - 0.06 : 0;
     if (os > 0) Fdrive *= 1 - 0.85 * Math.min(1, os / 0.15);
   }
+  // פנייה (r7): אחיזה צידית מוגברת, בלי דריפט ובלי בלם יד (שם האחיזה הרגילה — כדי שהזנב ייצא). והגז שומר על מהירות הכניסה
+  // לפנייה (turnV) ולא מאיץ בתוכה: קודם נכנסים ב-40 עם גז, יוצאים ב-83, והפנייה נפתחת מ-15 מ' ל-36
+  let Fturn = 0;
+  v.scrape = Math.max(0, v.scrape - dt);
+  const cr = esc && s.cornerK > 1 ? 1 - Math.max(hb ? 1 : v.hbT / 0.3, Math.min(1, v.driftT / 0.4), v.scrape / 0.3) : 0, av = Math.abs(fwdV);
+  _K.gk = 1 + (s.cornerK - 1) * cr;
+  _K.yawK = s.yawK * cr * clamp(1.35 - av / 45, 0.4, 1);
+  if (cr > 0) {
+    const full = clamp((Math.abs(v.steer) / Math.max(0.02, ctl.lim) - 0.35) / 0.4, 0, 1);
+    if (full <= 0) v.turnV = Math.max(TURN_V0, av); else if (ctl.brk > 0) v.turnV = Math.max(TURN_V0, Math.min(v.turnV, av));
+    if (Fdrive > 0) Fdrive *= 1 - full * clamp((av - v.turnV) / 1.2, 0, 1);
+    if (!s.bike && v.dir > 0 && av > 6 && ctl.thr > 0) Fturn = ctl.thr * full * s.m * G * 0.13 * clamp((v.turnV - av - 0.4) / 1.6, 0, 1); // הצמיגים גורפים מהירות בפנייה חדה — רכב חלש היה נחנק באמצע הצומת
+  }
   // טיפוס (r5): בגבעות יש כבישים של עד 46%, ובהילוך ראשון לטנדר הישן (וגם לעירונית, למיניוואן ולמשאית) אין שם מספיק כוח —
   // ובגשם גם לא אחיזה — והם מתדרדרים אחורה. רק לשחקן, רק עם גז, רק בעלייה של יותר מ-12% ורק לאט (מלא עד 4 מ"ש, אפס מ-9):
   // דחיפה בגוף, כמו הניטרו, שמקזזת את רכיב הכובד. בכביש ישר ובמהירות נסיעה — אפס, והתחושה לא משתנה.
@@ -428,7 +446,7 @@ export function stepFull(v, dt, E) {
     const up = _ax[7];
     if (up > 0.12) Fhill = ctl.thr * s.m * G * up * Math.min(1, (up - 0.12) / 0.1) * clamp((9 - fwdV) / 5, 0, 1);
   }
-  _K.Fdrive = Fdrive; _K.Fnitro = Fnitro; _K.Fhill = Fhill;
+  _K.Fdrive = Fdrive; _K.Fnitro = Fnitro; _K.Fhill = Fhill + Fturn;
   const hbK = hb ? 1 : v.hbT / 0.3; // בלם היד, כולל דעיכה קצרה אחרי השחרור
   _K.hbK = hbK;
   // בלם היד מלפנים (ABS): ישר — כמעט מלא; עם הגה — פחות (הגלגלים הקדמיים צריכים אחיזה כדי לסובב את הרכב); עם גז — כלום (דריפט)
@@ -505,7 +523,7 @@ function subStep(v, E, ctl, bp) {
     if (a.contact && b.contact) { const d = (a.c - b.c) * (s.kW[ax] * 0.9); arb[ax * 2] = d; arb[ax * 2 + 1] = -d; }
   }
   // שלב 2: כוחות
-  const Fdrive = _K.Fdrive, mu0 = _K.mu0, hbK = _K.hbK, hbF = _K.hbF, hbLock = _K.hbLock;
+  const Fdrive = _K.Fdrive, mu0 = _K.mu0, gk = _K.gk, hbK = _K.hbK, hbF = _K.hbF, hbLock = _K.hbLock;
   for (let i = 0; i < 4; i++) {
     const w = WH[i];
     if (!w.contact) { w.load = 0; w.slip = 0; continue; }
@@ -567,16 +585,16 @@ function subStep(v, E, ctl, bp) {
     const pk = s.sporty ? 0.13 : 0.15;
     const B = 2.33 / pk;
     const shape = Math.sin(1.35 * Math.atan(B * Math.abs(alpha)));
-    let Fy = -sgn(alpha) * Fmax * latScale * shape;
+    let Fy = -sgn(alpha) * Fmax * gk * latScale * shape;
     const gcap = (0.8 * mW) / h;
     if (Math.abs(Fy) > gcap * avT) Fy = -sgn(vT) * gcap * avT;
     // מעגל החיכוך
     let spin = 0;
-    if (Fx * Fx + Fy * Fy > Fmax * Fmax) {
+    if (Fx * Fx + (Fy * Fy) / (gk * gk) > Fmax * Fmax) {
       const fxc = clamp(Fx, -Fmax, Fmax);
       if (Math.abs(Fx) > Fmax * 1.02 && driven) spin = Math.min(1, (Math.abs(Fx) - Fmax) / Fmax);
-      const rem = Math.sqrt(Math.max(0, Fmax * Fmax - fxc * fxc));
-      const keep = Math.max(rem, Fmax * latScale * (driven ? 0.32 + 0.3 * (1 - s.drift) : 0.5));
+      const rem = gk * Math.sqrt(Math.max(0, Fmax * Fmax - fxc * fxc));
+      const keep = Math.max(rem, Fmax * gk * latScale * (driven ? 0.32 + 0.3 * (1 - s.drift) : 0.5));
       Fx = fxc;
       if (Math.abs(Fy) > keep) Fy = sgn(Fy) * keep;
     }
@@ -647,6 +665,12 @@ function subStep(v, E, ctl, bp) {
     if (ctl.keys && v.driftT <= 0 && avf > 11 && sgn(yawW) === sgn(beta)) {
       const os = ab - 0.05;
       if (os > 0) { const g = -yawW * s.I[1] * s.esc * Math.min(1, os / 0.12); Tx += ux * g; Ty += uy * g; Tz += uz * g; }
+    }
+    // פנייה (r7): הרכב מתחיל להסתובב מיד עם ההגה — מומנט עד לקצב הסיבוב שההגה מבקש, ולא יותר ממה שהאחיזה מחזיקה
+    if (_K.yawK > 0 && avf > 3 && ctl.steer !== 0) {
+      const want = Math.min(Math.abs((vf / v.info.wb) * Math.tan(v.steer)), (_K.mu0 * gk * G) / avf) * -sgn(v.steer) * sgn(vf);
+      const d = want - yawW;
+      if (d * want > 0) { const g = d * s.I[1] * _K.yawK; Tx += ux * g; Ty += uy * g; Tz += uz * g; }
     }
     // דו־גלגלי: הגוף נשאר בכיוון התנועה (אופנוע לא מחליק הצידה) — כמו בלם היד בלי הגה, תמיד
     if (s.bike && avf > 3) { const g = -s.I[1] * (2 * yawW * Math.min(1, ab * 4) + 9 * beta); Tx += ux * g; Ty += uy * g; Tz += uz * g; }

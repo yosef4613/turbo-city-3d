@@ -122,6 +122,7 @@ function resolveStatic(v, px, pz, nx, nz, depth, E, kind, id) {
   _n.set(nx, 0, nz);
   _a.crossVectors(v.w, _d).add(v.vel);
   const vn = _a.dot(_n);
+  v.scrape = 0.3; // נוגעים בקיר או במעקה: בלי תוספת האחיזה של הפנייה (physics.js), שהייתה מהדקת את הרכב אליו
   if (vn >= 0) return 0;
   const e = 0.18;
   // מסה אפקטיבית עם סיבוב
