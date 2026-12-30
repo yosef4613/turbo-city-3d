@@ -6,8 +6,8 @@
 .tcui .pm::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 .tcui .pm.flash::after { animation: tcui-flash 0.42s ease-out; }
 @keyframes tcui-flash { 0% { opacity: 0.85; } 100% { opacity: 0; } }
-.tcui .pm-bar.glass { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(1180px, calc(100% - 60px)); display: grid; grid-template-columns: 1fr auto; gap: 9px 26px; align-items: center; padding: 12px 22px; border-radius: 22px; background: rgba(10, 17, 26, 0.9); transition: opacity 0.2s, transform 0.2s; }
-.tcui .pm-bar.off { opacity: 0; transform: translate(-50%, 30px); pointer-events: none; }
+.tcui .pm-panel.glass { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(1180px, calc(100% - 60px)); display: grid; grid-template-columns: 1fr auto; gap: 9px 26px; align-items: center; padding: 12px 22px; border-radius: 22px; background: rgba(10, 17, 26, 0.9); transition: opacity 0.2s, transform 0.2s; }
+.tcui .pm-panel.off { opacity: 0; transform: translate(-50%, 30px); pointer-events: none; }
 .tcui .pm-mid { display: grid; gap: 11px; min-width: 0; }
 .tcui .pm-row { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .tcui .pm-row > small { flex: none; width: 66px; font-size: var(--tc-fs-md); color: var(--tc-gold); font-weight: 700; }

@@ -71,7 +71,7 @@ export default function create(K) {
     if (v && v.tab) { S.tab = v.tab; v.tab = null; }
     const rows = G('list') || []; if (!rows.length) return [empty('medal', 'ההישגים לא זמינים כרגע.')];
     const body = S.tab === 'all' ? every(rows) : S.tab === 'jobs' ? jobs() : S.tab === 'sum' ? sum() : near(rows);
-    return [tabs(TABS, S.tab, (k) => { S.tab = k; }, 'gt_'), h('div', { class: 'gl-body ' + S.tab }, ...body)];
+    return [tabs(TABS, S.tab, (k) => { S.tab = k; }, 'gt_'), h('div', { class: 'gl-list ' + S.tab }, ...body)];
   }
   return { views: { goals: view }, onClose() { S.tab = 'near'; S.area = 'all'; }, onEvent(t) { if (on() && /^(goals:|job:|home:up|fishing:landed|business:(bought|sold))/.test(t)) K.refresh(); } };
 }
