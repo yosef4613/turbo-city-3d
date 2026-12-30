@@ -6,7 +6,7 @@ import {
   createCam, shotOf, Boxes, disposeTree, world, scene, lane, along, createConvoy,
 } from './ch7_kit.js';
 import { box as cube, cyl, mat, beam } from '../jobs/fx.js';
-import { site, spot, floorY, setTod, tod, route, wayOut, atSite, cargoOf, ensureCargo, loader, leadTruck, W_drop, rideAlong, SETS, link } from './ch7_garage.js';
+import { site, spot, floorY, setTod, tod, route, wayOut, atSite, cargoOf, ensureCargo, loader, leadTruck, ownCar, W_drop, rideAlong, SETS, link } from './ch7_garage.js';
 
 const runs = (p) => { const c = [0]; for (let i = 1; i < p.length; i++) c.push(c[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return c; };
 const left = (E, a, b) => { const r = route(E, a, b); return runs(r)[r.length - 1]; };
@@ -54,7 +54,7 @@ const g_tow = {
   wantsInteract: () => true,
   enter(M, s, st, E) {
     const W = (st.W = world(M, E)), f = site(E, 3); st.phase = 'truck'; st.req = null; if (SETS[s.set]) SETS[s.set](M, s, st, E);
-    const a = W.mem.tow && V(E).get(W.mem.tow); if (!a) W.mem.tow = W.car(TOW, atSite(f, -13.6, 5.5)); quiet(() => V(E).detachTow(W.mem.tow)); quiet(() => V(E).setLights(W.mem.tow, true));
+    const a = W.mem.tow && V(E).get(W.mem.tow); if (!a) W.mem.tow = ownCar(W, E, TOW) || W.car(TOW, atSite(f, -13.6, 5.5)); quiet(() => V(E).detachTow(W.mem.tow)); quiet(() => V(E).setLights(W.mem.tow, true));
     const r = (st.at = (() => { const q = E.env().net.nearest(s.at.x, s.at.z, { maxDist: 80 }); const h = s.at.h; const w = rel({ x: q.x, z: q.z, h }, 2.9, 0); return { x: w.x, z: w.z, h }; })());
     const old = W.mem.amb && V(E).get(W.mem.amb); if (!old) W.mem.amb = W.car('ambulance', { x: r.x, z: r.z, heading: r.h }); else V(E).teleport(W.mem.amb, { x: r.x, z: r.z, heading: r.h }); W.drop0 = null; quiet(() => V(E).setLights(W.mem.amb, true));
     st.puff = steam(W, E, W.mem.amb); st.hosp = spot(E, s.hospital); st.hr = E.place(s.hospital, 'road');
