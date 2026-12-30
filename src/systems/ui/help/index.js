@@ -61,7 +61,11 @@ export function createHelp(U, env) {
   };
 
   // ===== השורה הקבועה =====
-  const inRoom = () => { const R = api('city', 'rooms'); return !!(R && R.inside && R.inside()); };
+  // בתוך מבנה (כל סוג): אין רכב להיכנס אליו ואין צופר — רק הליכה, פעולה והדלת
+  const inRoom = () => {
+    for (const k of ['rooms', 'inside', 'mall', 'terminal', 'skytower', 'synagogue']) { const R = api('city', k); try { if (R && R.inside && R.inside() === true) return true; } catch { /* */ } }
+    const G = api('growth', 'interior'); return !!(G && G.inside && G.inside() === true);
+  };
   function barState() {
     const e = env();
     if (S.screen) return null;
@@ -70,14 +74,14 @@ export function createHelp(U, env) {
     const kmh = p ? Math.abs(p.kmh || 0) : 0;
     const vid = api('player', 'vehicle'), inCar = !!vid;
     const veh = vid ? api('vehicles', 'get', vid) : null; // (r6-bikes) על אופניים השורה שונה: בלי ניטרו ובלי רדיו
-    const s = { ctx: 'free', inCar, bike: !!veh && veh.type === 'bicycle', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
+    const s = { ctx: 'free', inCar, bike: !!veh && veh.type === 'bicycle', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop || e.overlay, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
     if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
     else if (e.mode === 'menu') s.ctx = 'title';
     else if (e.open === 'map') s.ctx = 'map';
     else if (e.open === 'phone') { s.ctx = 'phone'; s.place = !!e.placeOpen; }
     else if (e.choice) s.ctx = 'choice';
     else if (api('home', 'inside')) s.ctx = 'home';
-    else if (inRoom()) s.ctx = 'room'; // r4-inside-civic: בתוך מבנה אין רכב להיכנס אליו
+    else if (inRoom()) { s.ctx = 'room'; s.place = U.placeNear ? U.placeNear() : null; } // r4-inside-civic: בתוך מבנה אין רכב להיכנס אליו
     else {
       const act = api('missions', 'active');
       // שיחה ממש (שלב talk / פתיח) — שורת שיחה; בדיבורית או בכתובית בזמן משימה — המקשים של המשימה + "F — המשפט הבא"

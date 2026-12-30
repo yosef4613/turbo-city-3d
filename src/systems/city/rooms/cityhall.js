@@ -475,7 +475,7 @@ function guestSign(R) {
 }
 function ticket(R) {
   if (R.city.st.ticket) return T.QUEUE_TEXT.has;
-  R.menu(T.QUEUE_TEXT.pick, T.SERVICES.map((s) => ({ label: s.counter + ' · ' + s.name, run: () => { const r = L.takeTicket(R.city.st, s.id, R.t()); if (!r.ok) return R.toast(r.text); set(R, r.st); redraw(R, 'queue'); R.sfx('ding', { volume: 0.4 }); show(R, r.text, 320, 400, (g, w, h) => Art.ticketSlip(g, w, h, { n: r.st.ticket.n, counter: r.st.ticket.counter })); } })));
+  R.menu(T.QUEUE_TEXT.pick, T.SERVICES.map((s) => ({ label: s.counter + ' · ' + s.name, item: { name: s.name, note: 'דלפק ' + s.counter, verb: 'לקחת מספר', art: { kind: { map: 'map', biz: 'sign', permit: 'stamp', lost: 'crate2' }[s.id] || 'desk' } }, run: () => { const r = L.takeTicket(R.city.st, s.id, R.t()); if (!r.ok) return R.toast(r.text); set(R, r.st); redraw(R, 'queue'); R.sfx('ding', { volume: 0.4 }); show(R, r.text, 320, 400, (g, w, h) => Art.ticketSlip(g, w, h, { n: r.st.ticket.n, counter: r.st.ticket.counter })); } })));
 }
 function counter(R, n, choice = null) {
   const r = L.serve(R.city.st, n, R.t(), { choice, flags: flags(R) });
@@ -488,9 +488,9 @@ function modelMenu(R) {
   const c = R.city; if (!c.mini) return 'הדגם עוד מתעורר. רגע אחד.';
   const p = c.mini.places[c.st.mini.place], turn = (dir) => () => { set(R, L.spinModel(c.st, c.mini, dir)); aim(R); R.sfx('uiClick'); const q = c.mini.places[c.st.mini.place]; R.toast(q.name + ' · ' + q.note, 'info', 4200); R.after(0.05, () => modelMenu(R)); };
   R.menu(T.MODEL_TEXT.title + ' · ' + p.name, [
-    { label: 'המקום הבא', run: turn(1) }, { label: 'המקום הקודם', run: turn(-1) },
-    { label: T.MODEL_TEXT.gps, run: () => { R.call('ui', 'setGps', L.gpsTarget(c.mini, c.st)); set(R, L.markPlace(c.st, c.mini)); R.sfx('ding', { volume: 0.4 }); R.toast(T.MODEL_TEXT.marked.replace('{name}', c.mini.places[c.st.mini.place].name), 'info', 4000); } },
-    { label: 'להסתכל מלמעלה', run: () => show(R, p.name, 900, 900, (g, w, h) => Art.modelTop(g, w, h, { mini: c.mini, selected: c.st.mini.place })) },
+    { label: 'המקום הבא', item: { art: { kind: 'next' } }, run: turn(1) }, { label: 'המקום הקודם', item: { art: { kind: 'back' } }, run: turn(-1) },
+    { label: T.MODEL_TEXT.gps, item: { art: { kind: 'pin' } }, run: () => { R.call('ui', 'setGps', L.gpsTarget(c.mini, c.st)); set(R, L.markPlace(c.st, c.mini)); R.sfx('ding', { volume: 0.4 }); R.toast(T.MODEL_TEXT.marked.replace('{name}', c.mini.places[c.st.mini.place].name), 'info', 4000); } },
+    { label: 'להסתכל מלמעלה', item: { art: { kind: 'map' } }, run: () => show(R, p.name, 900, 900, (g, w, h) => Art.modelTop(g, w, h, { mini: c.mini, selected: c.st.mini.place })) },
   ]);
 }
 function propose(R) {

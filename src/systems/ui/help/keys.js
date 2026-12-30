@@ -58,7 +58,9 @@ export const KEY_GROUPS = [
     ['הפסקה: שמירה, הגדרות, מפה', ['Esc']],
     ['המסך הזה — כל המקשים וההוראות', ['F1']],
     ['"עכשיו נתקע לי" — מסמן את הרגע בדוח התקיעות', ['F8']],
-    ['בחירה בחלון שאלה', ['1', '2', '3']],
+    ['בכל תפריט וחלון: לבחור', ['↑', '↓'], ['1', '2', '3']],
+    ['בכל תפריט וחלון: לאשר', ['F'], ['Enter']],
+    ['בכל תפריט, מסמך או לוח: לצאת', ['E'], ['Esc']],
   ]],
 ];
 
@@ -97,11 +99,10 @@ export function barFor(s) {
       break;
     case 'phone':
       if (s.phoneCall) { add('Esc', 'סגירה — השיחה ממשיכה בדיבורית'); add('W A S D', 'אפשר לנסוע'); }
-      else { add('↑ ↓', 'בחירה'); add('Enter', 'פתיחה'); add('Backspace', 'חזרה'); if (s.place) { add('F', 'סגירה'); add('P', 'הטלפון'); } else add('P', 'סגירה'); }
+      else { add('↑ ↓', 'בחירה'); if (s.inCar && !s.place) { add('Enter', 'פתיחה'); add('Backspace', 'חזרה'); add('P', 'סגירה'); } else { add('F', 'פתיחה', true); add('Backspace', 'חזרה'); add('E', 'סגירה', true); } }
       break;
     case 'choice':
-      add('1–' + Math.max(2, s.nChoices || 2), 'בחירה', true);
-      if (!s.kmh || s.kmh < 3) add('↑ ↓ Enter', 'בחירה ואישור');
+      // המקשים כתובים בחלון עצמו
       break;
     case 'talk':
       add('F', 'המשפט הבא', true);
@@ -111,7 +112,7 @@ export function barFor(s) {
       add('W A S D', 'הליכה — גם פנימה והחוצה, דרך הדלת'); add('F', 'פעולה: לישון, מדרגות, מקרר…', true);
       break;
     case 'room':
-      add('W A S D', 'הליכה'); add('Shift', 'ריצה'); add('F', 'פעולה ליד מה שמסומן', true); add('הדלת', 'יוצאים בהליכה');
+      add('W A S D', 'הליכה'); add('Shift', 'ריצה'); if (s.place) add('F', s.place, true); add('הדלת', 'יוצאים בהליכה');
       break;
     case 'card':
       add('Enter', 'הבנתי — סגירת הכרטיס', true); add('W A S D', 'אפשר כבר לנסוע');

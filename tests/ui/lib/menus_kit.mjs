@@ -48,7 +48,7 @@ function install() {
     choice() { const e = document.querySelector('.tcui .choice.on'); if (!e) return null; const s = e.classList, q = e.querySelector('.q, h2'); return { mode: s.contains('side') ? 'side' : s.contains('big') ? 'big' : 'small', title: q ? q.textContent : '', n: e.querySelectorAll('[data-nav]').length, opts: [...e.querySelectorAll('[data-nav]')].map((b) => b.textContent.slice(0, 60)), box: box(e.querySelector('.sh-panel') || e) }; },
     prompt() { const e = document.querySelector('.tcui .actprompt.on'); return e && shown(e) ? e.textContent : null; },
     // שכבות זמניות של מקומות ומשימות (גיליון, חידה, משקפת): ילדים של body שאינם הממשק
-    extra() { return [...document.body.children].filter((e) => !['SCRIPT', 'STYLE', 'LINK', 'CANVAS'].includes(e.tagName) && !e.matches('#game,#hud,.tcui,#app,noscript,[data-tc-version],.tc-version,#tc-version') && shown(e) && e.textContent.trim().length + e.querySelectorAll('canvas').length > 0).map((e) => cls(e) + JSON.stringify(e.dataset || {})); },
+    extra() { return [...document.body.children].filter((e) => !['SCRIPT', 'STYLE', 'LINK', 'CANVAS'].includes(e.tagName) && !e.matches('#game,#hud,.tcui,#app,noscript,[data-tc-version],.tc-version,#tc-ver') && shown(e) && e.textContent.trim().length + e.querySelectorAll('canvas').length > 0).map((e) => cls(e) + JSON.stringify(e.dataset || {})); },
   };
 }
 

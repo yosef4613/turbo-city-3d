@@ -4,7 +4,7 @@
 import { h, num, fmtMoney } from './dom.js';
 import { iconEl } from './icons.js';
 import { settingsSections } from './controls.js';
-import { createShopScreen, pricesIn } from './shop/index.js';
+import { createShopScreen, pricesIn, isExit } from './shop/index.js';
 import { createNav } from './nav.js';
 import { buildId } from '../../ui/version.js';
 
@@ -138,25 +138,36 @@ export function createMenus(U) {
   const CH = { id: null, opts: [], nav: createNav(), age: 0, x: 0, z: 0, big: false };
   const shop = createShopScreen(choiceEl, { money: () => U.money(), nav: CH.nav, answer: (i) => answer(i), close: () => closeChoice('closed') });
   // o.keep — החלטה בסיפור: נשארת פתוחה עד שעונים (או מתרחקים)
+  // שלושה מראות, ובכולם אותם מקשים (F / Enter — לבחור, E / Esc — לצאת, חצים או WASD, מספרים, עכבר):
+  //   shop: true, או 'auto' עם כמה מחירים — מסך הקנייה · יותר משלוש אפשרויות, או אפשרויות עם ציור (item.art) — לוח הצד · השאר — חלון קטן
+  function lookOf(question, o) {
+    if (CH.keep) return null;
+    if (o && o.shop && (o.shop !== 'auto' || pricesIn(CH.opts) > 1)) return o.shop;
+    const L = CH.opts.filter((q) => !isExit(q)), p = U.playerPose && U.playerPose();
+    if (p && Math.abs(p.kmh || 0) > 12) return null; // נוסעים — לא מכסים את הכביש
+    return L.length > 3 || L.some((q) => q.item && q.item.art) || (/^(ה?מעלית|לאן (יורדים|עולים))/.test(question) && pricesIn(L) === 0) ? 'side' : null;
+  }
   function choice(id, question, options, o) {
     CH.id = id;
     CH.keep = !!(o && o.keep);
-    CH.age = 0;
+    CH.age = 0; CH.fAt = -1;
+    CH.asked = !CH.keep && !/^missions:/.test(String(id)); // השחקן ביקש את התפריט (F ליד משהו); אחרת הוא קפץ מעצמו
     const p = U.playerPose && U.playerPose();
     CH.x = p ? p.x : 0; CH.z = p ? p.z : 0;
     CH.opts = (options || []).map((o, i) => (typeof o === 'object' && o ? { id: o.id ?? i, label: o.label ?? o.text ?? String(o.id ?? i), item: o.item } : { id: i, label: String(o) }));
-    // o.shop — מסך הקנייה הגדול, עם תמונות (shop/). 'auto' — רק כשיש כמה מחירים
-    const big = !!(o && o.shop && !CH.keep && (o.shop !== 'auto' || pricesIn(CH.opts) > 1));
+    const look = lookOf(question || '', o), big = !!look;
     if (CH.big && !big) shop.hide();
     CH.big = big; choosing(true);
-    if (big) { choiceEl.classList.add('on'); shop.show(question || '', CH.opts, o.shop); try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ } return; }
+    try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ }
+    if (big) { choiceEl.classList.add('on'); shop.show(question || '', CH.opts, look); return; }
+    const key = (...k) => k.map((t) => h('span', { class: 'keycap', text: t }));
+    let n = 0;
     choiceEl.replaceChildren(
       h('div', { class: 'q', text: question || '' }),
-      h('div', { class: 'opts' }, ...CH.opts.map((o, i) => h('button', { class: 'btn tc-interactive', data: { nav: '1' }, on: { click: () => answer(i) } }, h('span', { class: 'keycap', text: String(i + 1) }), h('span', { text: o.label })))),
-      h('div', { class: 'hint', text: 'לחץ מספר, או חצים ו-Enter כשעומדים' }));
+      h('div', { class: 'opts' }, ...CH.opts.map((o, i) => { const out = isExit(o); if (!out) n++; return h('button', { class: 'btn tc-interactive' + (out ? ' out' : ''), data: { nav: '1' }, on: { click: () => answer(i) } }, h('span', { class: 'keycap', text: out ? 'E' : String(i + 1) }), h('span', { text: o.label })); })),
+      h('div', { class: 'hint' }, h('span', {}, ...key('▲', '▼'), ' או מספר'), h('span', {}, ...key('F'), ' לבחור'), CH.keep ? h('span', { text: 'הסיפור מחכה לתשובה' }) : h('span', {}, ...key('E'), ' לצאת')));
     choiceEl.classList.add('on');
     CH.nav.setScope(choiceEl, true);
-    try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ }
   }
   function answer(i) {
     if (CH.id == null) return;
@@ -171,18 +182,33 @@ export function createMenus(U) {
   // כל זמן שמחליטים — ההנחיה "F …" שבתחתית המסך מוסתרת (ui.css), כדי שלא תציץ מאחורי החלון
   function choosing(on) { const r = choiceEl.closest('.tcui'); if (r) r.classList.toggle('choosing', on); }
   function hideChoice() { choosing(false); choiceEl.classList.remove('on'); CH.nav.setScope(null); if (CH.big) { CH.big = false; shop.hide(); } }
-  // מקשים: מספר — תמיד; חצים / Enter — רק כשעומדים (בנסיעה הם של הנהיגה, R5-03)
+  const exitIndex = () => CH.opts.findIndex((o) => isExit(o));
+  // החלון הקטן. מספר ו-E — תמיד; חצים, F ו-Enter — כשעומדים (בנסיעה הם של הנהיגה, R5-03); WASD — רק ברגל, כדי שרכב עומד יוכל לצאת לדרך.
+  // חלון שקפץ מעצמו (החלטה בסיפור, "לנסות שוב?"): מי שלוחץ F ברצף כדי לדלג על דיבור לא בוחר בטעות — צריך חצי שנייה בלי F
+  const WASD = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' };
   function choiceKey(code, e) {
     if (CH.id == null) return false;
     if (CH.big) return shop.key(code, e);
-    const m = /^(?:Digit|Numpad)([1-9])$/.exec(code);
-    if (m) { answer(Number(m[1]) - 1); return true; }
-    if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'Enter' || code === 'NumpadEnter') {
-      const p = U.playerPose && U.playerPose();
-      if (p && Math.abs(p.kmh || 0) > 3) return false;
-      return CH.nav.key(code);
+    if (e && (e.ctrlKey || e.metaKey || e.altKey)) return false;
+    const rep = !!(e && e.repeat), m = /^(?:Digit|Numpad)([1-9])$/.exec(code);
+    if (m) { if (!rep) answer(Number(m[1]) - 1); return true; }
+    if (code === 'KeyE' || code === 'Escape' || code === 'Backspace') {
+      if (CH.keep) return code !== 'Escape'; // בהחלטה בסיפור Esc נשאר ההפסקה
+      if (!rep) { const i = exitIndex(); if (i >= 0) answer(i); else closeChoice('closed'); }
+      return true;
     }
-    return false;
+    const p = U.playerPose && U.playerPose();
+    if (p && Math.abs(p.kmh || 0) > 3 && U.api('player', 'vehicle')) return false;
+    if (code === 'KeyF' || code === 'Enter' || code === 'NumpadEnter') {
+      if (rep) return true;
+      const calm = CH.age - Math.max(0, CH.fAt) > (CH.asked ? 0.05 : 0.5); if (code === 'KeyF') CH.fAt = CH.age;
+      if (code === 'KeyF' && !calm) return true;
+      return CH.nav.key('Enter');
+    }
+    const a = WASD[code] && !U.api('player', 'vehicle') ? WASD[code] : code === 'ArrowUp' || code === 'ArrowDown' ? code : null;
+    if (!a) return false;
+    if (rep && a !== code) return CH.asked; // הולך עם W כשהחלון קופץ — ממשיך ללכת
+    return CH.nav.key(a);
   }
   // חלון שלא נענה נסגר לבד: אחרי ~20 שנ' משחק, ביציאה מהאזור (150 מ'), או כשמתחילה משימה אחרת (closeChoice מבחוץ).
   // ui:choice עם choice:null, expired:true — כמו "לא עכשיו" (missions מנקה את ההצעה)

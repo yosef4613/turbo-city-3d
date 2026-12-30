@@ -70,3 +70,21 @@
 .tcui .choice.side .sh-now p:empty { display: none; }
 .tcui .choice.side .sh-msg { flex: none; max-width: 40%; }
 .tcui .choice.side .sh-buy { min-width: 210px; }
+
+/* לוח צד בשורות: אפשרויות של טקסט. השורה כולה כפתור — מספר, ציור קטן, והכתוב גדול */
+.tcui .choice.side.rows .sh-panel { width: min(840px, calc(44vw / var(--ui-k))); }
+/* מעט אפשרויות: כרטיסים גדולים ולוח צר — יוסף נשאר גלוי באמצע המסך */
+.tcui .choice.side.slim:not(.rows) .sh-panel { width: min(800px, calc(41vw / var(--ui-k))); }
+.tcui .choice.side.slim:not(.rows) .sh-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tcui .choice.side.duo:not(.rows) .sh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tcui .choice.side .sh-card .nm { flex-direction: column; gap: 2px; }
+.tcui .choice.side.rows .sh-grid { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+.tcui .choice.side.rows .sh-card { flex-direction: row; align-items: center; gap: 18px; min-height: 76px; padding: 0 58px 0 20px; text-align: right; }
+.tcui .choice.side.rows .sh-card .pic { width: 104px; flex: none; }
+.tcui .choice.side.rows .sh-card .nm { flex-direction: column; align-items: flex-start; justify-content: center; min-height: 0; padding: 9px 0; font-size: 23px; line-height: 1.25; }
+.tcui .choice.side .sh-card .nm small { font-size: 18px; font-weight: 500; color: #a8d8f0; }
+.tcui .choice.side.rows .sh-card .n { top: 50%; right: 14px; min-width: 31px; height: 31px; margin-top: -15.5px; font-size: 19px; line-height: 31px; }
+.tcui .choice.side.rows .sh-card .cnt { position: static; }
+.tcui .choice.side header { gap: 14px; }
+.tcui .choice.side h2 { white-space: normal; font-size: 29px; line-height: 1.2; }
+.tcui .choice.side.rows .sh-now h3 { display: none; }

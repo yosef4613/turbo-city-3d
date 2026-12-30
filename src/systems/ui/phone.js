@@ -54,7 +54,7 @@ export function createPhone(U) {
   const callLayer = h('div', { class: 'call-layer' });
   const screen = h('div', { class: 'screen' }, h('div', { class: 'island' }), status, head, body, h('div', { class: 'homebar tc-interactive', title: 'מסך הבית', on: { click: () => home() } }, h('i')), callLayer);
   const phone = h('div', { class: 'phone' }, screen);
-  const root = h('div', { class: 'phone-wrap' }, phone);
+  const root = h('div', { class: 'phone-wrap', data: { mode: '' } }, phone);
 
   const P = { open: false, app: 'home', stack: [], call: null, refreshT: null };
 
@@ -66,11 +66,22 @@ export function createPhone(U) {
     render();
     U.emit('ui:phone-app', { app: view.app });
   }
+  // מסך רחב (טאבלט) לאפליקציות עם הרבה כרטיסים: המוסך, הנכסים, הבית, הדברים שלי. בנסיעה נשאר טלפון צר, שרואים את הכביש
+  const WIDE = new Set(['garage', 'growth', 'business', 'bizinfo', 'house', 'stuff', 'stuffcat', 'fish', 'team']);
+  const isWide = () => root.classList.contains('tab');
+  function shape(app) { const p = U.playerPose && U.playerPose(); root.classList.toggle('tab', WIDE.has(app) && !(p && Math.abs(p.kmh || 0) > 8 && !isWide())); }
+  // תמונה מצוירת (ui/shop/art.js, scenes.js) — נטענת פעם אחת, ונכנסת כשהיא מוכנה
+  let art = null, artP = null;
+  function pic(kind, o, cls = '', name = '') { // בלי kind — הציור נבחר לפי שם המוצר
+    const e = h('span', { class: 'ph-pic ' + cls }), put = () => e.append(art(name, kind ? { kind, ...o } : null));
+    if (art) put(); else (artP || (artP = Promise.all([import('./shop/art.js'), import('./shop/scenes.js')]).then(([a]) => { art = a.productArt; }))).then(put, () => { artP = null; });
+    return e;
+  }
   const byId = (id) => { try { return id ? body.querySelector(`[data-id="${window.CSS && CSS.escape ? CSS.escape(id) : id}"]`) : null; } catch { return null; } };
   function render() {
     const v = P.viewArgs || { app: 'home' };
     const isHome = v.app === 'home';
-    head.classList.toggle('home', isHome);
+    head.classList.toggle('home', isHome); shape(v.app);
     const app = APPS.find((a) => a.id === v.app);
     ttl.textContent = v.title || (app ? app.name : '');
     const same = P.lastApp === v.app;
@@ -131,7 +142,7 @@ export function createPhone(U) {
           h('div', { class: 'd', text: t.dayName + ' · ' + (t.district || 'טורבו סיטי') }),
           h('div', { class: 'm' }, h('span', { text: 'בחשבון' }), h('b', { dir: 'ltr', text: fmtMoney(money) }))),
         grid,
-        h('div', { class: 'ph-hint', text: 'חצים · Enter · Backspace — חזרה · P — סגירה' }),
+        h('div', { class: 'ph-hint', text: 'חצים · F — פתיחה · Backspace — חזרה · E — סגירה' }),
       ];
     },
 
@@ -419,7 +430,7 @@ export function createPhone(U) {
     refresh: () => refresh(), rerender: () => { if (P.open && !P.call) render(); }, close: () => close(), openApp: (id, args) => openApp(id, args),
     back: () => back(), view: () => P.viewArgs, body, phoneRoot: root, isOpen: () => P.open, inCall: () => !!P.call,
     setMode: (m) => { root.dataset.mode = m || ''; },
-    app: (id) => appApis[id], hasView: (name) => !!VIEWS[name],
+    pic, app: (id) => appApis[id], hasView: (name) => !!VIEWS[name],
   };
   const appApis = {};
   for (const [id, make] of Object.entries(APP_MODULES)) {
@@ -497,7 +508,7 @@ export function createPhone(U) {
   function open(app) {
     const was = P.open;
     if (!P.open) {
-      P.open = true;
+      P.open = true; P.t0 = performance.now();
       root.classList.add('on');
       try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ }
       if (U.rootEl) U.rootEl.dataset.phone = 'on';
@@ -560,6 +571,8 @@ export function createPhone(U) {
     get app() { return P.call ? 'call' : P.app; },
     get inCall() { return !!P.call; },
     openApp: (id, args) => { if (!P.open) open('home'); openApp(id, args); },
+    get wide() { return P.open && !P.call && isWide(); }, get age() { return performance.now() - P.t0; },
+    cancel: () => Object.values(appApis).some((m) => typeof m.cancel === 'function' && m.cancel()), // תצוגה פתוחה בתוך אפליקציה (המוסך): E סוגר רק אותה
     apps: appApis, hook: hookAll,
     back, home,
   };
