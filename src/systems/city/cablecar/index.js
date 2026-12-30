@@ -172,7 +172,7 @@ export function withCablecar(lm, { world, env, ctx }) {
       const i = boardable(k);
       if (i >= 0) { startBoarding(k, i); return; }
       if (S.simT - S.waitCalc > 0.5 || S.waitCalc > S.simT) { S.waitCalc = S.simT; S.waitSec = nextBoardIn(k); }
-      prompt({ keys: [], text: 'הקרון הבא בעוד ' + Math.max(1, Math.round(S.waitSec - (S.simT - S.waitCalc))) + ' שנ\'', sub: 'ממתינים ברציף · כרטיס ל' + nameOf(S.ticket.to) });
+      prompt({ keys: [], text: 'הקרון הבא בעוד ' + Math.max(1, Math.round(S.waitSec - (S.simT - S.waitCalc))) + ' שנ\'', sub: 'ממתינים כאן ברציף, והקרון לוקח אותך · יעד: ' + nameOf(S.ticket.to) });
       return;
     }
     { const m = call('missions', 'active'); if (missionWantsF(p) || (m && m.quiet)) { if (S.ptxt) prompt(null); return; } } // F עכשיו של המשימה (שיחה, "F — צלם", המשקפת ב-m10) — לא קונים כרטיס באותה לחיצה
@@ -212,7 +212,7 @@ export function withCablecar(lm, { world, env, ctx }) {
     // הגענו: הקרון על הרציף של תחנת היעד, דלתות פתוחות
     if (pose.st === S.to && pose.arr && pose.a > 0 && pose.a <= 13 && pose.door > 0.85) {
       S.arrT = (S.arrT || 0) + dt;
-      prompt({ keys: [keyLabel('action')], text: 'לצאת מהקרון', sub: 'מגיעים ל' + nameOf(S.to) });
+      prompt({ keys: [keyLabel('action')], text: 'לצאת מהקרון', sub: 'הגעתם אל ' + nameOf(S.to) });
       if (inp.pressed('action') || S.arrT > 4.5) { S.arrT = 0; startExit(pose); }
     } else S.arrT = 0;
     if (S.tMode > 900) abort('timeout');

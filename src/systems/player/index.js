@@ -739,6 +739,8 @@ export default function createPlayer() {
       return true;
     },
     // כיוון מצלמת ההליכה (ממשיכים מאיפה שהסצנה נגמרה)
+    /** ברגל: פונים אל הכיוון הזה (והמצלמה איתו) — לפני עבודה ביד בשדה */
+    turn(h) { if (state !== 'foot' || !Number.isFinite(h)) return false; const d = wrapAngle(h - foot.heading); foot.heading = wrapAngle(h); cam.yaw = wrapAngle(cam.yaw + clamp(wrapAngle(h - cam.yaw), -Math.abs(d) - 0.02, Math.abs(d) + 0.02)); return true; },
     view(yaw, pitch) { if (Number.isFinite(yaw)) cam.yaw = wrapAngle(yaw); if (Number.isFinite(pitch)) cam.pitch = clamp(pitch, -0.9, 0.55); cam.idle = 0; },
     // פעולה במשימה: setAction('carry'|'inspect'|'work'|…, {prop}) — תנוחה וחפץ בידיים; setAction(null) — חזרה לרגיל
     setAction(kind, opts = {}) {

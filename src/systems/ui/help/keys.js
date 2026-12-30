@@ -108,7 +108,7 @@ export function barFor(s) {
       add('חצים', 'הזזת המפה'); add('+ −', 'זום'); add('Enter', 'יעד ל-GPS'); add('Backspace', 'ביטול היעד'); add('Esc', 'סגירה');
       break;
     case 'phone':
-      if (s.phoneCall) { add('Esc', 'סגירה — השיחה ממשיכה בדיבורית'); add('W A S D', 'אפשר לנסוע'); }
+      if (s.phoneCall) { add('Esc', 'סגירה — השיחה ממשיכה בדיבורית'); add('W A S D', s.inCar ? 'אפשר לנסוע' : 'אפשר ללכת'); }
       else { add('↑ ↓', 'בחירה'); if (s.inCar && !s.place) { add('Enter', 'פתיחה'); add('Backspace', 'חזרה'); add('P', 'סגירה'); } else { add('F', 'פתיחה', true); add('Backspace', 'חזרה'); add('E', 'סגירה', true); } }
       break;
     case 'choice':

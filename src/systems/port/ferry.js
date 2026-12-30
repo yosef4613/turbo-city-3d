@@ -239,6 +239,7 @@ export function createFerry(E) {
     if (aboard) { ctx.emit('ferry:arrived', { at: dock.id, car: !!pl.vid }); toast(dock.id === 'A' ? 'הגעתם למרינה — אפשר לרדת' : 'הגעתם לאי — אפשר לרדת'); }
     aboard = false; PORT.onFerry = false;
   }
+  const hasTicket = () => { try { return !!ctx.api('city').rooms().mem('ferry').ticket; } catch { return false; } }; // נקנה בקופה (city/rooms/ferry_link.js)
   const toast = (t) => { try { const u = api('ui'); if (u) u.toast(t, { kind: 'info', icon: 'anchor', ms: 3200 }); } catch { /* */ } };
   function prompt(h) { const k = h ? (h.keys || []).join() + h.text + (h.sub || '') : ''; if (k === ptxt) return; ptxt = k; try { const u = api('ui'); if (u && u.prompt) u.prompt(h || null); } catch { /* */ } }
   function missionF() { const M = api('missions'), a = M && M.active ? M.active() : null; if (!a) return false; if (a.type === 'talk' || a.intro || a.quiet) return true; return typeof a.objective === 'string' && /^F[ \u2009—-]/.test(a.objective) && (!a.target || !Number.isFinite(a.target.x) || Math.hypot(a.target.x - pl.x, a.target.z - pl.z) < 40); }
@@ -265,7 +266,7 @@ export function createFerry(E) {
       if (rem > 14 && !skip) prompt({ keys: [key('action')], text: 'לדלג על ההפלגה', sub: (ph.astern ? 'אל העיר' : 'אל האי') + ` · עוד ${rnd(rem)} שנ׳` + (pl.vid ? ` · ${key('use')} — לצאת אל הסיפון` : '') }); else prompt(null);
       return;
     }
-    const v = !pl.foot, fare = v ? `₪${F.fareCar} עם הרכב` : `₪${F.fareFoot}`;
+    const v = !pl.foot, ticket = !v && hasTicket(), fare = v ? `₪${F.fareCar} עם הרכב` : ticket ? 'יש לך כרטיס' : `₪${F.fareFoot}, משלמים כשיוצאים`;
     if (dock && isAboard()) {
       if (phase === 'close' || phase === 'open') { prompt(null); return; }
       const why = { police: ['המעבורת לא יוצאת בזמן מרדף', 'קודם נפטרים מהמשטרה'], tow: ['אי אפשר להפליג עם גרר', 'משחררים אותו או יורדים'] }[holdWhy];
