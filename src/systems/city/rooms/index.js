@@ -133,6 +133,8 @@ export function withRooms(lm, { world, env, ctx }) {
   function shoved(pl, d, p, dt) {
     const dx = d.lx - p.x, dz = d.lz - p.z, L = Math.hypot(dx, dz); if (L > 7) { if (shove.d === d) shove.d = null; return; }
     let up = false; try { up = !!(ctx.input && ctx.input.down('up')); } catch { /* */ }
+    // ההליכה נעולה (עבודה, סצנה): הוא עומד כי המשחק עצר אותו, לא כי נתקע. m21: מי שהחזיק W בזמן חיבור הגנרטור נכנס לבית החולים
+    if (up && call('player', 'controlEnabled') === false) up = false;
     const h = p.heading || 0; if (!up || !pose.foot || (L > 0.6 && (dx * Math.sin(h) - dz * Math.cos(h)) / L < 0.55)) { if (shove.d === d) shove.d = null; return; }
     if (shove.d !== d || Math.hypot(p.x - shove.x, p.z - shove.z) > 0.35) { shove.d = d; shove.x = p.x; shove.z = p.z; shove.t = 0; return; }
     if ((shove.t += dt) < 1.2) return; shove.t = 0;

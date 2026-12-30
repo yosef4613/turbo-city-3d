@@ -34,7 +34,7 @@ export function buyMenu(H, b, bid) {
         { item: { name: 'כן, לקנות', price: D.price, facts: [...facts, `יישארו לך ${N((H.call('economy', 'money') || 0) - D.price)}`], art: { kind: art, c: color(b) } }, label: `כן, לקנות · ${N(D.price)}`, run: () => pay(H, b, what, D) },
         { item: { art: { kind: 'back' } }, label: 'לא, לחזור', run: () => H.open(buyMenu(H, b, bid)) }] });
     } });
-  const facts = (D) => [`עוד ${N(D.add)} לשעה`, `חוזר תוך ${D.back} דקות`];
+  const facts = (D) => [`עוד ${N(D.add)} לשעה`, `חוזר תוך ${D.back} דקות אמיתיות`];
   if (one) add(bid, one, b.total > 1 ? 'הסניף הזה' : 'לקנות את העסק', facts(one), 'store', one.reason || 'הכסף נכנס לקופה בכל שעה, גם כשאינך כאן');
   if (all && all.n > 1) add('all', all, b.have ? `כל מה שנשאר — ${all.n} סניפים` : `כל הרשת — ${all.n} סניפים`, facts(all), 'chain', all.reason || '10% הנחה על הכול ביחד, וקופה אחת לכל הסניפים');
   if (b.total > 1) opts.push({ item: { name: 'סניף אחר', facts: ['לבחור מהרשימה', 'בטלפון'], art: { kind: 'pin' }, say: 'כל הסניפים לפי המרחק ממך' }, label: 'סניף אחר — לבחור בטלפון', run: () => H.call('ui', 'openPhone', 'bizbranches', { id: b.id, title: b.name }) });

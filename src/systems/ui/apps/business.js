@@ -85,7 +85,7 @@ export default function create(K) {
       const on = armed === 'buy:' + b.id + ':' + what;
       return h('button', { class: 'bz-offer tc-interactive' + (what === 'all' ? '' : ' bz-buy') + (D.reason ? ' off' : '') + (on ? ' armed' : ''), data: { nav: '1', id: 'buy_' + (what === 'all' ? 'all' : 'one'), offer: what === 'all' ? 'all' : 'one' }, on: { click: () => buyBranch(b, what, D) } },
         iconEl(icon, 30, D.reason ? tok['tc-mut'] : tok['tc-gold']),
-        h('span', { class: 'bz-tx' }, h('b', { text: title }), h('small', { text: sub }), h('small', { class: 'bz-gain' }, 'עוד ', mny(D.add), ' לשעה · חוזר תוך ', num(D.back), ' דק׳')),
+        h('span', { class: 'bz-tx' }, h('b', { text: title }), h('small', { text: sub }), h('small', { class: 'bz-gain' }, 'עוד ', mny(D.add), ' לשעה · חוזר תוך ', num(D.back), ' דקות אמיתיות')),
         h('span', { class: 'bz-offer-p' }, D.price < D.sum ? h('s', {}, mny(D.sum)) : null, h('b', {}, mny(D.price)), h('small', { text: on ? 'בטוח? יישארו ' + fmtMoney(money() - D.price) : D.reason && D.reason.startsWith('נפתח') ? D.reason : D.reason ? 'חסר כסף' : 'לקנות' })));
     };
     const one = U.api('economy', 'branchDeal', b.id, near.bid), all = U.api('economy', 'branchDeal', b.id, 'all');
@@ -179,7 +179,7 @@ export default function create(K) {
       side);
     const foot = b.owned
       ? [till(b), h('div', { class: 'bz-meta' }, h('span', {}, num('+' + fmtMoney(b.income)), ' לשעה'), h('span', {}, 'הרווחת ', mny(b.earned)))]
-      : [h('div', { class: 'bz-meta' }, h('span', {}, 'הכנסה ', mny(b.income), many(b) ? ' לשעה מסניף' : ' לשעה'), h('span', {}, 'מחזיר את עצמו ב-', num(Math.ceil(b.price / Math.max(1, b.income))), ' דק׳ משחק'))];
+      : [h('div', { class: 'bz-meta' }, h('span', {}, 'הכנסה ', mny(b.income), many(b) ? ' לשעה מסניף' : ' לשעה'), h('span', {}, 'מחזיר את עצמו ב-', num(Math.ceil(b.price / Math.max(1, b.income))), ' דקות אמיתיות'))];
     return h('button', { class: 'bz-card tc-interactive' + (b.owned ? ' own' : '') + (!b.owned && !b.available ? ' locked' : ''), data: { nav: '1', id: 'b_' + b.id, biz: b.id }, vars: brandVars(b), on: { click: () => openInfo(b) } }, head, ...foot);
   }
 
@@ -216,7 +216,7 @@ export default function create(K) {
     const dots = h('span', { class: 'bz-lv' }, ...Array.from({ length: max }, (_, i) => h('i', { class: i < b.level ? 'on' : '' })));
     const box = h('div', { class: 'ph-card bz-grow' }, h('div', { class: 'bz-box-h' }, h('b', { text: 'רמה ' + b.level + (b.have > 1 ? ' — בכל ' + b.have + ' הסניפים' : '') }), dots));
     if (u) {
-      box.append(h('small', {}, 'שדרוג לרמה ', num(u.level), ': עוד ', mny(u.add), ' לשעה. מחזיר את עצמו ב-', num(Math.round(u.price / u.add)), ' דק׳ משחק'));
+      box.append(h('small', {}, 'שדרוג לרמה ', num(u.level), ': עוד ', mny(u.add), ' לשעה. מחזיר את עצמו ב-', num(Math.round(u.price / u.add)), ' דקות אמיתיות'));
       const ub = abtn(['שדרג ב-', mny(u.price)], () => upgrade(b), 'bz-up' + (u.reason ? ' dis' : ''), u.reason ? 'lock' : 'upgrades');
       if (u.reason) ub.disabled = true;
       box.append(ub);
@@ -250,7 +250,7 @@ export default function create(K) {
       return h('button', { class: 'bz-tab tc-interactive' + (tab === id ? ' on' : ''), data: { nav: '1', id: 'tab_' + id, tab: id }, on: { click: () => { tab = id; keepScroll = 0; K.rerender(); } } }, h('span', { text: name }), h('small', {}, num(cnt)));
     }))];
     const show = tab === 'own' ? own : all.filter((b) => b.group === tab).sort((a, b) => (b.owned - a.owned) || (b.available - a.available) || (a.chapter - b.chapter) || (a.price - b.price));
-    if (!show.length) out.push(empty('shop', 'עוד אין לך נכסים. הראשון עולה פחות מ-₪500, ומחזיר את עצמו תוך שעת משחק אחת.'));
+    if (!show.length) out.push(empty('shop', 'עוד אין לך נכסים. הראשון עולה פחות מ-₪500, ומחזיר את עצמו תוך שעה אמיתית.'));
     let lock = 0;
     for (const b of show) {
       if (b.locked && b.chapter !== lock) { lock = b.chapter; out.push(h('div', { class: 'bz-lock' }, iconEl('lock', 14, tok['tc-mut']), h('span', { text: b.reason }))); }
