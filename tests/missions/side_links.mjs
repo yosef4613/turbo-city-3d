@@ -49,11 +49,12 @@ try {
   if (want('tow')) {
     await fresh();
     const r = await job('tow', (a) => a.phase === 'tow'); ok('גרר: הרכב הועמס', r.why === 'נעצר בבדיקה', r.why);
+    const n0 = await ev(() => ((X.E.jobs() || []).find((x) => x.id === 'tow') || {}).count || 0);
     const q = await ev(() => { X.st(120); const truck = X.P.vehicle(); X.P.exit(true); X.st(20); const p = X.P.position(), id = X.V.spawn('sedan', { x: p.x + 5, z: p.z, heading: 0 }, { driver: 'none' }); X.P.enter(id, true); X.st(20); let n = null; for (let k = 0; k < 24 && !n; k++) { const x = p.x + Math.cos(k / 3.8) * 900, z = p.z + Math.sin(k / 3.8) * 900; if (x < 300 || z < 300 || x > 3700 || z > 3700) continue; n = X.T.api('world').nearestRoad(x, z, 80); if (n && Math.hypot(n.x - p.x, n.z - p.z) < 760) n = null; } X.P.teleport(n.x, n.z, 0); X.st(180); return { truck }; });
     let last = '', lastK = '', same = 0;
     for (let g = 0; g < 160; g++) { const s = await h.status(); if (!s.a) break; const k = s.a.stepId + s.a.phase + s.a.need; last = `${k} ${s.a.objective}`; if (s.a.need && s.a.needVid && s.vid !== s.a.needVid) { if (s.vid) { if (Math.hypot(s.a.target.x - s.p.x, s.a.target.z - s.p.z) > 30) await h.driveTo(s.a.target, { stopShort: 14 }); await h.exitCar(); } await h.enterCar(s.a.needVid); continue; } await h.actJob(s, s.a, k === lastK ? ++same : (same = 0)); lastK = k; if (s.a.phase === 'drop' || s.a.phase === 'lowering') await h.step(200); }
-    const e = await ev((truck) => ({ a: X.M.active() && X.M.active().objective, old: !!X.V.get(truck), said: X.said.filter((x) => /ירד מהגרר|הושלמה|נכשלה/.test(x)) }), q.truck);
-    ok('גרר: הלכו לגרר אחר — אפשר לסיים את העבודה', !e.a && e.said.some((x) => /הושלמה/.test(x)), { ...e, last }); ok('הגרר הישן לא נשאר עם רכב עליו', !e.old);
+    const e = await ev((truck) => ({ n: ((X.E.jobs() || []).find((x) => x.id === 'tow') || {}).count || 0, a: X.M.active() && X.M.active().objective, old: !!X.V.get(truck), said: X.said.filter((x) => /ירד מהגרר|הושלמה|נכשלה/.test(x)) }), q.truck);
+    ok('גרר: הלכו לגרר אחר — אפשר לסיים את העבודה', !e.a && e.n === n0 + 1, { ...e, last }); ok('הגרר הישן לא נשאר עם רכב עליו', !e.old);
   }
   if (want('pay')) {
     await h.load();
