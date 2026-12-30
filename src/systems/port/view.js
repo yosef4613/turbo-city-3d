@@ -2,9 +2,11 @@
 // המכולות (רק מקרוב). מופעל רק כשהמצלמה ליד הנמל, ליד מסוף המטען או ליד משאית; אחרת — אפס עבודה.
 import * as THREE from 'three';
 import * as M from './mesh.js';
-import { COLORS, RTG, CENTER, BOX_H, OWNERS } from './plan.js';
+import { boxGeo } from './boxes.js';
+import { SHAPES, COLORS, RTG, CENTER, BOX_H, OWNERS } from './plan.js';
 
 const NEAR = 1300;          // מ' מהמצלמה למרכז הנמל
+const RICH = 44;            // מכולה עם הכול: צלעות אמיתיות, יציקות, צירים, חלודה
 const DETAIL = 105;         // מכולה עם צלעות ודלתות / קופסה פשוטה
 const NUM_R = 85;           // מספרים על המכולות
 const STILL = 320;          // כמה מכולות עומדות יש להן מקום ברשת הקבועה (מעבר לזה — בשכבה המשותפת)
@@ -21,19 +23,16 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
   // הצורות — מנה אחת לכל פריים (בלי עצירה)
   const lamps = (g) => (g.userData && g.userData.lamps ? { g: g.userData.lamps, glow: 1 } : null);
   const one = (g, tint) => { const s = F.shape([{ g, tint }, lamps(g)]); g.dispose(); return s; };
-  const plain = (len) => { // מכולה פשוטה: 5 פאות
-    const g = new THREE.BoxGeometry(2.44, 2.59, len).toNonIndexed(); g.translate(0, 1.295, 0);
-    const n = g.attributes.position.count, c = new Float32Array(n * 3), N = g.attributes.normal;
-    for (let i = 0; i < n; i++) { const k = N.getY(i) > 0.5 ? 0.92 : N.getY(i) < -0.5 ? 0.4 : Math.abs(N.getX(i)) > 0.5 ? 0.8 : 0.72; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = k; }
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.deleteAttribute('uv');
-    return g;
-  };
+  // המכולות: SHAPES × 3 רמות פירוט (boxes.js). המספר של הצורה: SHAPES.length × רמה + הצורה
+  const NS = SHAPES.length, boxId = new Int32Array(NS * 3).fill(-1), lodOf = (d2) => (d2 < RICH * RICH ? 0 : d2 < DETAIL * DETAIL ? 1 : 2);
+  const partsOf = (k) => { const [ty, len] = SHAPES[k % NS], q = boxGeo(ty, len, (k / NS) | 0); return [{ g: q.body, tint: 1 }, q.fix && { g: q.fix }, q.led && { g: q.led, glow: 4 }]; };
+  const free = (P) => { for (const p of P) if (p) p.g.dispose(); };
+  const lodStep = (lod) => () => { for (let k = lod * NS; k < (lod + 1) * NS; k++) { const P = partsOf(k); boxId[k] = F.shape(P); free(P); } };
   const steps = [
-    () => { sh.b40 = one(M.box(12.19), 1); sh.b20 = one(M.box(6.06), 1); },
-    () => { sh.p40 = one(plain(12.19), 1); sh.p20 = one(plain(6.06), 1); },
-    () => { // הערימות (still): אותן ארבע צורות, לפי הסדר b40 b20 p40 p20
+    lodStep(0), lodStep(1), lodStep(2),
+    () => { // הערימות (still): אותן צורות באותו סדר
       if (!F.createStill) return;
-      const G = [M.box(12.19), M.box(6.06), plain(12.19), plain(6.06)].map((g) => { const q = F.build([{ g, tint: 1 }]); g.dispose(); return q; });
+      const G = []; for (let k = 0; k < NS * 3; k++) { const P = partsOf(k); G.push(F.build(P)); free(P); }
       still = F.createStill('port-stacks', STILL, G, new THREE.Sphere(new THREE.Vector3(CENTER.x, 6, CENTER.z), SPAN)); for (let k = STILL - 1; k >= 0; k--) freeK.push(k);
     },
     () => { sh.rtg = one(M.rtgFrame(RTG.span, RTG.h)); },
@@ -63,7 +62,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     if (k < 0) { let old = t - 1; for (let i = 0; i < nums.capacity; i++) if (slotT[i] < old) { old = slotT[i]; k = i; } }
     if (k < 0) return -1;
     slotBox[k] = b; slotT[k] = t; b.slot = k; painted++;
-    nums.setSlot(k, b.num, b.own % 4, COLORS[b.ci]);
+    nums.setSlot(k, b.num, b.ty === 'tank' ? -1 : b.own, COLORS[b.ci]);
     return k;
   }
   const _m = new THREE.Matrix4(), _o = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -73,15 +72,14 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
   function drawBox(b, m) { _o.makeTranslation(0, 0, b.oz).premultiply(m); drawAt(b, _o); }
   function drawAt(b, m) {
     const e = m.elements, dx = e[12] - cam.x, dy = e[13] - cam.y, dz = e[14] - cam.z, d2 = dx * dx + dy * dy + dz * dz;
-    const long = b.len > 9, det = d2 < DETAIL * DETAIL;
-    F.put(det ? (long ? sh.b40 : sh.b20) : long ? sh.p40 : sh.p20, m, cols[b.ci]);
+    F.put(boxId[lodOf(d2) * NS + b.sk], m, cols[b.ci]);
     count++; b.dr = draws; // הציור האחרון שלה (לבדיקות)
     if (d2 < NUM_R * NUM_R) { const k = slotFor(b, clock); if (k >= 0) nums.put(m, b.len, k); }
   }
   const _u = new THREE.Matrix4();
   // מכולה שעומדת: נכתבת פעם אחת לרשת הקבועה. בכל פריים רק מרחק — פרטים מקרוב ומספר
   function rest(b, c) {
-    const e = c.m.elements, dx = e[12] - cam.x, dy = e[13] - cam.y, dz = e[14] - cam.z, d2 = dx * dx + dy * dy + dz * dz, g = (d2 < DETAIL * DETAIL ? 0 : 2) + (b.len > 9 ? 0 : 1);
+    const e = c.m.elements, dx = e[12] - cam.x, dy = e[13] - cam.y, dz = e[14] - cam.z, d2 = dx * dx + dy * dy + dz * dz, g = lodOf(d2) * NS + b.sk;
     if (c.k < 0) { c.k = freeK.pop(); held.add(b); still.set(c.k, g, c.m, cols[b.ci]); } else still.kind(c.k, g);
     c.f = draws; count++; b.dr = draws;
     if (d2 < NUM_R * NUM_R) { const k = slotFor(b, clock); if (k >= 0) nums.put(c.m, b.len, k); }

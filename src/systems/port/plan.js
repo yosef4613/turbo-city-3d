@@ -2,9 +2,20 @@
 // המסמך: docs/v2/r5-port.md
 
 export const LEN40 = 12.19, LEN20 = 6.06, BOX_H = 2.59, BOX_W = 2.44;
-export const COLORS = ['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A', '#F5B700', '#6E1F2B', '#2AA6B8', '#8E979F', '#E9DFC8', '#3E5E8E'];
-// קידומות בעלים אמיתיות למראה ("ACT_OWNERS" במשחק הקודם, part 040) — כאן קידומות בדיוניות של חברות המטען של העיר
+export const COLORS = ['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A', '#F5B700', '#6E1F2B', '#2AA6B8', '#8E979F', '#E9DFC8', '#3E5E8E', '#F1F3F2'];
+// הצבע של כל חברה (אינדקס ב-COLORS), לפי הסדר של OWNERS. מכולת קירור — לבנה (WHITE_CI)
+export const OWN_CI = [4, 9, 3, 2, 0], WHITE_CI = 10;
+// קידומות בעלים אמיתיות למראה ("ACT_OWNERS" במשחק הקודם, part 040) — כאן קידומות בדיוניות של חברות המטען של העיר: טורבו, בוקסליין, קרייטווי, פליקרגו, סוויפטפאק
 export const OWNERS = ['TCBU', 'BXLU', 'CRWU', 'PLCU', 'SWPU'];
+
+// סוגי המכולות (הדגמים — boxes.js): רגילה, קירור, גג פתוח, מכל (20 בלבד). SHAPES — הצורות לפי הסדר [סוג, אורך]
+export const SHAPES = [['dry', LEN40], ['dry', LEN20], ['reefer', LEN40], ['reefer', LEN20], ['open', LEN40], ['open', LEN20], ['tank', LEN20]];
+export const shapeOf = (ty, len) => (ty === 'tank' ? 6 : (ty === 'reefer' ? 2 : ty === 'open' ? 4 : 0) + (len > 9 ? 0 : 1));
+/** הסוג לפי המספר הסידורי (בלי לצרוך אקראיות מהסימולציה) */
+export function typeFor(id, len) {
+  const h = (Math.imul(id, 2654435761) >>> 0) % 100;
+  return len > 9 ? (h < 68 ? 'dry' : h < 88 ? 'reefer' : 'open') : (h < 62 ? 'dry' : h < 75 ? 'reefer' : h < 87 ? 'open' : 'tank');
+}
 
 export const CENTER = { x: 1250, z: 2790 };
 // עגורני הרציף: נתיב עצירה מתחתיהם, ונתיב עוקף

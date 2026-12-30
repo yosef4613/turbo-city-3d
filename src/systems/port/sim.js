@@ -2,7 +2,7 @@
 // סיפון האונייה ← עגורן רציף ← גורר ← מנוף חצר ← ערימה ← מנוף חצר ← גורר ← עגורן הרכבת ← קרון, או ← משאית כביש ← העיר.
 // בלי THREE ובלי ציור (view.js). רצה תמיד; רחוק מהשחקן — בצעדים גדולים יותר (index.js). דטרמיניסטית (rng מבחוץ).
 import {
-  LEN40, LEN20, BOX_H, COLORS, OWNERS, ROWS, BAYS, TIERS, bayZ, RTG, RTG_ZONE, LANE_STOP, LANE_PASS, LANE_IN, LANE_OUT,
+  LEN40, LEN20, BOX_H, COLORS, OWNERS, OWN_CI, WHITE_CI, typeFor, shapeOf, ROWS, BAYS, TIERS, bayZ, RTG, RTG_ZONE, LANE_STOP, LANE_PASS, LANE_IN, LANE_OUT,
   RAIL_LANE, RAIL_BUF, RAIL_H, loopRoute, railRoute, at, nearS, CROSS,
 } from './plan.js';
 
@@ -37,9 +37,9 @@ export function createPortSim(opts) {
   function makeBox(len) {
     const id = nextId++;
     const serial = String(100000 + Math.floor(rnd() * 899999));
-    const own = Math.floor(rnd() * OWNERS.length);
+    const own = Math.floor(rnd() * OWNERS.length), c = rnd(), ty = typeFor(id, len); // סוג: רגילה / קירור / גג פתוח / מכל
     S.stats.made++;
-    return { id, num: OWNERS[own] + ' ' + serial + ' ' + (id * 7) % 10, own, ci: Math.floor(rnd() * COLORS.length), len, oz: 0, hist: [], u: null };
+    return { id, num: OWNERS[own] + ' ' + serial + ' ' + (id * 7) % 10, own, ci: ty === 'reefer' ? WHITE_CI : c < 0.55 ? OWN_CI[own] : Math.floor(((c - 0.55) / 0.45) * (COLORS.length - 1)), ty, sk: shapeOf(ty, len), len, oz: 0, hist: [], u: null };
   }
   // יחידה: מכולת 40 אחת, או שתי מכולות 20 שנעות יחד (twin), או 20 אחת
   function makeUnit(kind) {
