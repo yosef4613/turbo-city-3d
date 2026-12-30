@@ -60,6 +60,7 @@ export function clearShift(d, v, sp, free) {
   for (let k = 0.5; k <= CLEAR.MAX; k += 0.5) for (const s of [-k, k]) { const b = boxOf(v, s, sp); if (!blocksDoor(d, b) && free(b, s)) return s; }
   return null;
 }
+const OUT = 1.5; // היציאה מהרכב נמשכת 1.42 שנ' (player/seat.js · EXIT.done) — עד אז יוסף עוד צמוד לרכב, והיה מתגלגל איתו
 function clearer(ctx, spot) {
   let t = 0, foot = 0, roll = null;
   return (dt, p, gap) => {
@@ -69,7 +70,7 @@ function clearer(ctx, spot) {
       V.teleport(roll.id, { x: roll.x + Math.sin(roll.h) * k, z: roll.z - Math.cos(roll.h) * k, heading: roll.h }); if (roll.t >= 1) roll = null; return;
     }
     if (gap > CLEAR.NEAR) { foot = 0; return; }
-    foot += dt; if ((t += dt) < 0.4 || foot < 0.9) return; t = 0;
+    foot += dt; if ((t += dt) < 0.4 || foot < OUT) return; t = 0;
     const V = ctx.api('vehicles'), all = (V.list() || []).filter((v) => Math.hypot(v.x - spot.x, v.z - spot.z) < 22);
     for (const v of all) {
       if (v.id !== left || v.driver !== 'none' || Math.abs(v.speed || 0) > 0.6) continue;

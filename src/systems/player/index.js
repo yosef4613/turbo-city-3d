@@ -354,7 +354,13 @@ export default function createPlayer() {
     }
     return true;
   }
-  const doorFree = (v, g) => { const w = carToWorld(v, g.door.x, g.door.z); return standable(v, w.x, w.z); };
+  // המקום שמאחורי קצה הדלת תפוס (רכב שחונה מאחור) — עומדים מול המושב, לפני שמוותרים על הדלת
+  const doorFree = (v, g) => {
+    const w = carToWorld(v, g.door.x, g.door.z); if (standable(v, w.x, w.z)) return true;
+    if (!g.real) return false;
+    const z = g.seat.z + 0.12, q = carToWorld(v, g.door.x, z); if (!standable(v, q.x, q.z)) return false;
+    g.door.z = z; return true;
+  };
   // הנקודה הפנויה הקרובה סביב הרכב כשהדלת חסומה: הצד השני, אחורה, קדימה, ואז בטבעות. null — הכול חסום
   function altExit(v, g) {
     const hx = g.halfW + 0.55, hz = g.len / 2 + 0.7;
