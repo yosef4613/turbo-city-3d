@@ -33,11 +33,13 @@ export function createPlay({ ctx, call, herds, site, P, night, photo }) {
   const busyUi = () => { const m = call('core', 'mode'); if (m !== undefined && m !== 'play') return true; if (call('ui', 'isOpen') || call('player', 'controlEnabled') === false) return true; const a = call('missions', 'active'); return !!(a && (a.intro || a.type === 'talk' || (typeof a.objective === 'string' && /^F — /.test(a.objective)))); };
 
   // ---------- צילום ----------
-  const camera = createCamera({ call, herds, names: ONE, sound, onShot(kind, stars) {
-    const first = isNew(kind); S.photos[kind] = Math.max(S.photos[kind] || 0, stars); ctx.emit('photo:taken', { id: 'safari-' + kind, stars }); ctx.emit('safari:photo', { kind, stars, first, n: count() });
+  // by: 'phone' — צולם במצלמת הטלפון (ui/camera.js, דרך safari.shot); אותה רשימה ואותם פרסים
+  const onShot = (kind, stars, by = 'f') => {
+    const first = isNew(kind); S.photos[kind] = Math.max(S.photos[kind] || 0, stars); ctx.emit('photo:taken', { id: 'safari-' + kind, stars }); ctx.emit('safari:photo', { kind, stars, first, n: count(), by });
     if (first) { call('economy', 'add', SHOT_PAY, 'safari:photo'); toast(`${ONE[kind]} ברשימה · ${count()} מתוך ${KINDS.length} · ${fmtMoney(SHOT_PAY)}`); }
     if (count() === KINDS.length && !S.prize) { S.prize = true; call('economy', 'add', PRIZE, 'safari:all'); toast(`צילמת את כולן! פרס ${fmtMoney(PRIZE)}, וכניסה חופשית לתמיד`, 'ok', 'star'); sound('win'); ctx.emit('safari:all-photos', {}); }
-  } });
+  };
+  const camera = createCamera({ call, herds, names: ONE, sound, onShot });
 
   // ---------- המדריך ברדיו ----------
   const n = LOOP.length, STOPS = GUIDE.map((g) => { if (g.at != null) return { ...g, i: Math.round(g.at * n) }; const [u, v] = herdAt(g.id); return { ...g, i: (loopAt(u, v).i + n - 7) % n }; });
@@ -107,7 +109,7 @@ export function createPlay({ ctx, call, herds, site, P, night, photo }) {
   const say = (l) => call('audio', 'say', l.char, l.text, { lineId: l.id, kind: 'scene' });
 
   return {
-    S, camera, vet, isNew, count, owned, find, tour: () => tour, jeep: () => jeep, feeding: () => feed, startTour, ticket: () => ticket,
+    S, camera, onShot, vet, isNew, count, owned, find, tour: () => tour, jeep: () => jeep, feeding: () => feed, startTour, ticket: () => ticket,
     /** dist — המרחק מגבול הפארק */
     step(dt, dist) {
       tick++; simT += dt; if (tick % 20 === 0) keepJeep(); if (act > 0 && (act -= dt) <= 0) call('player', 'setAction', null);

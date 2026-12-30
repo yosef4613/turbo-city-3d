@@ -49,6 +49,8 @@ export default function create() {
     list: () => (play ? play.list() : []), play: () => play,
     // לאלבום של מצלמת הטלפון (r8-goals): מי שמצויר עכשיו, ועותק של הדגם לצללית
     photoList: (x, z, r = 200) => (herds && herds.group.visible ? herds.list.filter((a) => !a.off && !a.patient && Math.hypot(a.x - x, a.z - z) < r).map((a) => ({ kind: a.kind, x: a.x, y: a.y, z: a.z, h: PHOTO[a.kind][0] * a.k * (a.B > 0.5 && a.T.B === 'rest' ? 0.62 : 1), w: PHOTO[a.kind][1] * a.k })) : []),
+    /** צולם במצלמת הטלפון: נכנס לרשימת הספארי כמו צילום ב-F */
+    shot: (kind, stars) => { if (!play || !WILD[kind]) return false; play.onShot(kind, stars, 'phone'); return true; },
     // התמונה של המין, לכרטיס (קנבס): הדגם עצמו, מצולם במסך הטעינה
     picture: (kind, cv) => !!photos && photos.draw(kind, cv),
     photoShape: (kind) => (WILD[kind] ? farShape(WILD[kind].make) : null),

@@ -25,11 +25,11 @@ export function createCamera(U, { hide, toPhone, indoors }) {
     if (S.on) return false; const no = why(); if (no) { U.toast(no, { kind: 'warn', icon: 'camera' }); return false; }
     const c = A('render', 'camera'); if (!c) return false; const e = c.matrixWorld.elements;
     A('player', 'eyeInto', eye); S.yaw = Math.atan2(-e[8], e[10]); S.pitch = clamp(Math.asin(clamp(-e[9], -0.99, 0.99)), -0.5, 0.5); if (eye.mode === 'foot') { S.yaw = eye.yaw; S.pitch = clamp(eye.pitch, -0.3, 0.4); }
-    S.on = true; S.busy = false; S.zoom = S.z = 1; S.t = 0; S.tag = null; other = null; dx = dy = 0; ctx.engine.phoneCam = true; kindNow(); hide(true); build(); lock(); U.emit('camera:open', {}); return true;
+    S.on = true; S.busy = false; S.zoom = S.z = 1; S.t = 0; S.tag = null; other = A('render', 'cameraPose') || null; S.hid = false; dx = dy = 0; ctx.engine.phoneCam = true; kindNow(); hide(true); build(); lock(); U.emit('camera:open', {}); return true;
   }
   /** back: true — חוזרים לטלפון (E, Esc); אחרת — ישר למשחק */
   function close(back = false) {
-    if (!S.on) return false; S.on = false; ctx.engine.phoneCam = false; ctx.input.mouseK = 1; A('render', 'setCameraOverride', other || null); if (S.kind === 'foot' || S.kind === 'car') A('player', 'setHidden', false); if (S.kind === 'foot') A('player', 'view', S.yaw, clamp(S.pitch, -0.6, 0.3));
+    if (!S.on) return false; S.on = false; ctx.engine.phoneCam = false; ctx.input.mouseK = 1; A('render', 'setCameraOverride', other || null); if (S.hid) A('player', 'setHidden', false); S.hid = false; if (S.kind === 'foot') A('player', 'view', S.yaw, clamp(S.pitch, -0.6, 0.3));
     window.removeEventListener('resize', fit); window.removeEventListener('mousemove', move, true); document.removeEventListener('pointerlockchange', lockLost); clearTimeout(cardT); el.remove(); el = null;
     try { ctx.input.clearKeys(); ctx.input.mouse(); } catch { /* */ } if (locked() && back) { byUs = true; document.exitPointerLock(); } hide(false); U.emit('camera:close', {}); if (back) toPhone(); return true;
   }
@@ -41,8 +41,8 @@ export function createCamera(U, { hide, toPhone, indoors }) {
   // ---------- איפה עומדים ----------
   function kindNow() {
     A('player', 'eyeInto', eye); const k = eye.vid ? 'car' : indoors() ? 'inside' : other ? 'ride' : eye.mode === 'puppet' ? 'ride' : 'foot';
-    if (k !== S.kind) { if (k === 'ride' || k === 'inside') A('player', 'setHidden', false); S.kind = k; S.off = 0; }
-    if (k === 'foot' || k === 'car') A('player', 'setHidden', true); return k;
+    if (k !== S.kind) { if ((k === 'ride' || k === 'inside') && S.hid) { S.hid = false; A('player', 'setHidden', false); } S.kind = k; S.off = 0; }
+    if ((k === 'foot' || k === 'car') && !S.hid) { S.hid = true; A('player', 'setHidden', true); } return k; // במתקן בפארק מי שמסתיר את יוסף הוא המתקן — לא נוגעים
   }
   function build() {
     const plus = (d) => h('button', { class: 'cam-z tc-interactive', text: d > 0 ? '+' : '−', on: { click: (e) => { e.stopPropagation(); zoomBy(d); } } });

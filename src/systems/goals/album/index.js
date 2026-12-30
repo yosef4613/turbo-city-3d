@@ -15,13 +15,14 @@ export function createAlbum({ ctx, call, state, changed }) {
     cfg = await ctx.data.json('album/album.json'); if (!cfg || !Array.isArray(cfg.pages)) throw new Error('data/album/album.json חסר');
     const life = await ctx.data.json('fishing/life.json').catch(() => null);
     // הדגים: שורה לכל מין של הדיג, לבד. מי שמצייר דג במים נותן photoList עם אותו מזהה (kind: 'FS-SE-05')
-    const fish = ((life && life.species) || []).map((s) => ({ id: s.id, album: 'fish', area: s.water === 'pond' ? 'pond' : s.water === 'sea' ? 'deep' : 'shore', name: s.name, hint: `${s.where}. ${s.when}`, fish: s, find: { api: 'reef', kind: s.id, h: Math.max(0.14, (s.len / 100) * (s.girth || 0.3)), w: s.len / 100 } }));
+    const fish = ((life && life.species) || []).map((s) => ({ id: s.id, album: 'fish', area: s.water === 'pond' ? 'pond' : s.water === 'sea' ? 'deep' : 'shore', name: s.name, hint: `${s.where}. ${s.when}`, fish: s, find: { api: 'sealife', kind: s.id, h: Math.max(0.14, (s.len / 100) * (s.girth || 0.3)), w: s.len / 100 } }));
     fishN = fish.length; all = [...cfg.pages.filter((p) => p && p.id && p.album), ...fish]; byId = new Map(all.map((p) => [p.id, p]));
+    ctx.on('safari:photo', (e) => { if (e && e.by !== 'phone') fromSafari(e.kind, e.stars); });
     ctx.on('sky:firework', (e) => { if (e) { boom.t = ctx.engine.now ? ctx.engine.now() : performance.now() / 1000; boom.x = e.x; boom.y = e.y; boom.z = e.z; } });
   }
 
   // עמוד שהחיה או הצללית שלו באות ממערכת אחרת מופיע רק כשהמערכת הזאת במשחק ונותנת photoList: אפשר להכניס שורות לפני שהחיות מוזגו
-  const there = new Map(), has = (id) => there.get(id) || (Array.isArray(call(id, 'photoList', 0, 0, 0)) && (there.set(id, true), true)), from3 = (p) => (p.fish ? null : (p.shape && p.shape.api) || (p.find && p.find.api && !SRC[p.find.api] ? p.find.api : null)), live = () => all.filter((p) => !from3(p) || has(from3(p)));
+  const there = new Map(), has = (id) => there.get(id) || (Array.isArray(call(id, 'photoList', 0, 0, 0)) && (there.set(id, true), true)), from3 = (p) => (p.fish ? null : (p.shape && p.shape.api) || (p.find && p.find.api && !SRC[p.find.api] ? p.find.api : null)), live = () => all.filter((p) => (!from3(p) || has(from3(p))) && (!p.needs || !!call('city', p.needs))); // needs — חלק של העיר (city.funpark)
   // ---------- מה יש סביב ----------
   const at3 = new Vector3(), cars = [], shipsL = [], sec = () => (ctx.engine.now ? ctx.engine.now() : performance.now() / 1000);
   const SRC = {
@@ -52,6 +53,7 @@ export function createAlbum({ ctx, call, state, changed }) {
   /** רגעים: { hours, weather, sun, burst } — מה שקורה עכשיו בשמיים ובעיר */
   function moment(v, f, others) {
     const w = call('render', 'weather') || 'clear', t = ctx.clock.tod; if (f.hours && !inHours(t, f.hours)) return null; if (f.weather && !f.weather.includes(w)) return null; if (f.clear && w !== 'clear' && w !== 'partly') return null;
+    if (f.high && v.y < f.high) return null; if (f.at && Math.hypot(v.x - f.at[0], v.z - f.at[1]) > f.at[2]) return null; // מגובה, וליד מקום מסוים
     if (f.burst) { if (sec() - boom.t > 2.6) return null; const p = judge(v, { x: boom.x, y: boom.y - 14, z: boom.z, h: 28, w: 28, k: 0.4 }, {}); return p && { ...p, g: Math.max(2, p.g) }; }
     if (f.sun) { const s = call('render', 'sunDirection'); if (!s || s.y < -0.04 || rain(w)) return null; const q = { x: v.x + s.x * 900, y: v.y + s.y * 900 - 30, z: v.z + s.z * 900, h: 60, w: 60, k: 0.2 }, p = judge(v, q, { hidden: () => hidden(v, { ...q, h: 60 }, false) }); if (!p || p.why === 'hidden') return p; const off = Math.max(Math.abs(p.p.x), Math.abs(p.p.y)); return { ...p, g: off < 0.62 ? 3 : 2, why: off < 0.62 ? '' : 'side' }; }
     if (v.pitch < -0.5) return null; const nice = others.some((o) => o.g >= 2 && o.page.album !== 'moments'); return { g: nice ? 3 : 2, why: nice ? '' : 'with', p: { x: 0, y: 0, z: 50, s: 0.3 } };
@@ -62,10 +64,10 @@ export function createAlbum({ ctx, call, state, changed }) {
     const put = (page, r, q) => { if (!r) return; r.page = page; r.q = q; const c = best.get(page.id); if (better(r, c)) best.set(page.id, r); };
     for (const page of pages) {
       const f = page.find; if (!f || f.sky || (v.inside && f.api !== 'npc')) continue;
-      if (f.place) { const q = f.place, d = Math.hypot(q.x - v.x, q.z - v.z); if (d > (f.far || Math.max(420, (q.h || 20) * 14))) continue; const s = { x: q.x, y: q.y ?? (q.y = Math.max(0, call('world', 'heightAt', q.x, q.z) || 0)), z: q.z, h: q.h, w: q.w }; put(page, judge(v, s, { big: true, time: !!f.hours && !inHours(t, f.hours) }), s); continue; }
+      if (f.place) { const q = f.place, d = Math.hypot(q.x - v.x, q.z - v.z); if (d > (f.far || Math.max(420, (q.h || 20) * 14)) || (f.strict && !inHours(t, f.hours))) continue; const s = { x: q.x, y: q.y ?? (q.y = Math.max(0, call('world', 'heightAt', q.x, q.z) || 0)), z: q.z, h: q.h, w: q.w }; put(page, judge(v, s, { big: true, time: !!f.hours && !inHours(t, f.hours) }), s); continue; }
       for (const q of source(f.api, v.x, v.z)) {
         if (!fits(f, q)) continue; const h = q.h || f.h || 1, w = q.w || f.w || h, d2 = (q.x - v.x) ** 2 + (q.z - v.z) ** 2; if (d2 > (f.far || Math.min(NEAR * 3, Math.max(h, w) * 220)) ** 2) continue;
-        const s = { x: q.x, y: q.y || 0, z: q.z, h, w }; put(page, judge(v, s, { big: h > 5 || w > 9, dark: night && !f.night && !v.inside }), s);
+        const s = { x: q.x, y: q.y || 0, z: q.z, h, w, k: f.k || 1 }; put(page, judge(v, s, { big: h > 5 || w > 9, dark: night && !f.night && !v.inside }), s);
       }
     }
     let L = [...best.values()].sort((a, b) => (better(a, b) ? -1 : 1)), n = 0;
@@ -82,12 +84,19 @@ export function createAlbum({ ctx, call, state, changed }) {
     const id = newId('p'), G = gid(), good = found.filter((f) => f.g > 0), miss = found.find((f) => !(f.page.find && f.page.find.place)) || null, fresh = [];
     for (const f of good) { const old = A().pg[f.page.id]; if (old && old[0] >= f.g && old[1]) continue; fresh.push({ page: f.page, g: f.g, first: !old, was: old ? old[1] : '' }); A().pg[f.page.id] = [Math.max(f.g, old ? old[0] : 0), id, meta.day]; }
     const won = prizes(), [full, th] = await Promise.all([jpeg(canvas, FULL_W, 0.84, r), jpeg(canvas, THUMB_W, 0.78, r)]); if (!full.b || !th.b) return { id: null, best: good[0] || miss, fresh, prizes: won };
+    for (const f of good) if (!meta.listed && f.page.find && f.page.find.api === 'safari') call('safari', 'shot', f.page.find.kind, f.g); // גם ברשימת "צילמתי את כולן" של הספארי
     const row = await pics.add({ id, gid: G, day: meta.day, tod: meta.tod, place: meta.place, w: full.w, h: full.h, g: good.length ? good[0].g : 0, subj: good.slice(0, 6).map((f) => ({ id: f.page.id, name: f.page.name, g: f.g })), pin: fresh.length > 0 }, full.b, th.b);
     for (const f of fresh) if (f.was) unpin(f.was); changed('photo'); ctx.emit('album:photo', { id: row.id, subj: row.subj, fresh: fresh.map((f) => f.page.id) });
     return { id: row.id, row, best: good[0] || miss, fresh, prizes: won, lost: !!row.temp || pics.lost };
   }
+  /** צילום ב-F בספארי: אותו פריים נכנס גם לגלריה ולאלבום */
+  async function fromSafari(kind, stars) { try { const c = await call('render', 'capture', 0); if (c) keep(c, live().find((p) => p.find && p.find.api === 'safari' && p.find.kind === kind), stars, true); } catch (e) { ctx.warn('אלבום · ספארי: ' + (e && e.message)); } }
   /** צילום של עבודת מרדכי (missions/jobs/photo.js): לגלריה, ולעמוד של אותו מקום */
-  function fromJob(cv, spot, stars) { const page = all.find((p) => p.find && p.find.spot === spot), P = call('player', 'position') || { x: 0, z: 0 }, q = document.createElement('canvas'); q.width = cv.width; q.height = cv.height; q.getContext('2d').drawImage(cv, 0, 0); return add(q, { x: 0, y: 0, w: q.width, h: q.height }, page ? [{ page, g: Math.max(1, Math.min(3, stars | 0)), why: '', p: { x: 0, y: 0, s: 0.4 } }] : [], { place: call('ui', 'districtName', P.x, P.z) || 'טורבו סיטי', day: ctx.clock.day, tod: ctx.clock.tod }); }
+  const fromJob = (cv, spot, stars) => keep(cv, all.find((p) => p.find && p.find.spot === spot), stars);
+  function keep(cv, page, stars, listed = false) {
+    const P = call('player', 'position') || { x: 0, z: 0 }, q = document.createElement('canvas'); q.width = cv.width; q.height = cv.height; q.getContext('2d').drawImage(cv, 0, 0);
+    return add(q, { x: 0, y: 0, w: q.width, h: q.height }, page ? [{ page, g: Math.max(1, Math.min(3, stars | 0)), why: '', p: { x: 0, y: 0, s: 0.4 } }] : [], { place: call('ui', 'districtName', P.x, P.z) || 'טורבו סיטי', day: ctx.clock.day, tod: ctx.clock.tod, listed });
+  }
   const used = (id) => Object.values(A().pg).some((v) => v[1] === id), unpin = (id) => { if (id && !used(id)) pics.patch(id, { pin: false }); };
   /** פרסים: אזור שהושלם, ואז האלבום כולו. פרס שניתן לא נלקח גם אם נוספו אחר כך עמודים */
   function prizes() {
