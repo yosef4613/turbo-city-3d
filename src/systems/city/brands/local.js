@@ -1,6 +1,7 @@
 // מותגי המעצב בעיר (סבב 4): מלון השדה, תחנת המוניות, המרינה הקטנה באי, סדנת הכפר, אסם הכפר.
 // השלטים המקוריים (החלק 'sign' של hq_*, מלבני Q89) מפוענחים ב-Worker כשהמצלמה בטווח ~600 מ' מהשלט, ומועלים לתא שלהם באטלס.
 // עד אז — שלט פשוט בצבעי המותג עם השם. רשת אחת לכל השלטים.
+import { onRoad, offRoad } from '../geo.js';
 import * as THREE from 'three';
 import { BRANDS } from '../../../../quarry/brands/meta.js';
 import { builder } from './geom.js';
@@ -59,9 +60,14 @@ export function buildLocal({ world, env, atlas }) {
     if (r) {
       const dx = px - r.x, dz = pz - r.z, L = Math.hypot(dx, dz) || 1;
       // על המדרכה: חצי רוחב הכביש (L - dist) + 1.6 מ' מהציר
-      x = r.x + (dx / L) * (L - r.dist + 1.6); z = r.z + (dz / L) * (L - r.dist + 1.6);
+      // (r7-roads) roadDist מחזיר את המרחק משפת הכביש; נקודה שכבר על הכביש — חצי הרוחב אינו L - dist
+      const hw = r.dist > 0 ? L - r.dist : L + 4;
+      x = r.x + (dx / L) * (hw + 1.6); z = r.z + (dz / L) * (hw + 1.6);
       nx = -dx / L; nz = -dz / L;
     }
+    // שתי הרגליים על המדרכה — גם כשכביש אחר עובר שם
+    const legs = (X, Z) => [-0.4, 0.4].every((s) => !onRoad(env, X + nz * w * s, Z - nx * w * s, 0.6));
+    if (!legs(x, z)) [x, z] = offRoad(env, x, z, 0.6, 20, legs);
     const y0 = env.H(x, z) + 0.25, h = w / aspect(id);
     const tx = nz, tz = -nx;
     for (const s of [-0.4, 0.4]) B.box(x + tx * w * s, y0 + (hTop - h) / 2, z + tz * w * s, 0.16, hTop - h, 0.16, 0, metal);
