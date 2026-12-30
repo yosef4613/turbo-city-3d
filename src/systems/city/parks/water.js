@@ -97,8 +97,11 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
+export function lakeMaterial() { // גם בריכות הספארי (r8-safari) — אותה תוכנית שיידר
+  return new THREE.ShaderMaterial({ uniforms: { uNight: U.uNight, uTime: U.uTime, uSkyTop: U.uSkyTop, uSkyHor: U.uSkyHor, uSun: U.uSun, uSunCol: U.uSunCol }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
+}
 export function createWater(plan, env) {
-  const mat = new THREE.ShaderMaterial({ uniforms: { uNight: U.uNight, uTime: U.uTime, uSkyTop: U.uSkyTop, uSkyHor: U.uSkyHor, uSun: U.uSun, uSunCol: U.uSunCol }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
+  const mat = lakeMaterial();
   mat.name = 'park-water';
   const list = [], group = new THREE.Group();
   group.name = 'city-park-water';

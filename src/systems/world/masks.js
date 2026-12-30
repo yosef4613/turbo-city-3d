@@ -360,6 +360,11 @@ function masksOf(world, { road, blk, dIdx, texA, texB, texC }) {
         texA[o] = Math.min(255, texA[o] + v * 255);
       }
     },
+    // (r8-safari) עשב יבש במלבן (עולם): dry 0..1 במקום הגוון של הרובע, ובלי שדות. בלי ציור נוסף — אותה מסכה
+    addDry(poly, dry) {
+      const cs = MAP / NB, X = poly.map((p) => p[0]), Z = poly.map((p) => p[1]), i0 = Math.max(0, Math.floor(Math.min(...X) / cs)), i1 = Math.min(NB - 1, Math.floor(Math.max(...X) / cs)), j0 = Math.max(0, Math.floor(Math.min(...Z) / cs)), j1 = Math.min(NB - 1, Math.floor(Math.max(...Z) / cs));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const o = (j * NB + i) * 4; texB[o] = Math.round(dry * 255); texB[o + 1] = 0; }
+    },
     addKeepOut(poly) { if (Array.isArray(poly) && poly.length >= 3) keepPoly(poly); },
     style(x, z) {
       const i = Math.floor((x / MAP) * NB), j = Math.floor((z / MAP) * NB);

@@ -32,13 +32,14 @@ export function tree(k, cards, u, v, s, a, seed, { h = 2.75, rx = 2.15, ry = 1.6
   }
 }
 // הכרטיסים → גאומטריה בעולם, לתא אחד באטלס
-export function cardGeometry(list) {
+export function cardGeometry(list, fr = null) { // fr — מסגרת אחרת (הספארי); בלי — החווה
+  const { ca, sa } = fr || F, W = fr ? fr.W : farmW;
   const n = list.length * 12, P = new Float32Array(n * 3), N = new Float32Array(n * 3), T = new Float32Array(n * 2); let o = 0;
   const Q = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
   for (const q of list) {
-    const l = Math.hypot(...q.n), nx = q.n[0] / l, ny = q.n[1] / l, nz = q.n[2] / l, wn = [nx * F.ca + nz * F.sa, ny, -nx * F.sa + nz * F.ca];
+    const l = Math.hypot(...q.n), nx = q.n[0] / l, ny = q.n[1] / l, nz = q.n[2] / l, wn = [nx * ca + nz * sa, ny, -nx * sa + nz * ca];
     for (const i of [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]) {
-      const [a, b] = Q[i], u = q.c[0] + q.e1.x * a + q.e2.x * b, y = q.c[1] + q.e1.y * a + q.e2.y * b, v = q.c[2] + q.e1.z * a + q.e2.z * b, [x, z] = farmW(u, v);
+      const [a, b] = Q[i], u = q.c[0] + q.e1.x * a + q.e2.x * b, y = q.c[1] + q.e1.y * a + q.e2.y * b, v = q.c[2] + q.e1.z * a + q.e2.z * b, [x, z] = W(u, v);
       P[o * 3] = x; P[o * 3 + 1] = y; P[o * 3 + 2] = z; N.set(wn, o * 3); T[o * 2] = (a + 1) / 2; T[o * 2 + 1] = (b + 1) / 2; o++;
     }
   }
