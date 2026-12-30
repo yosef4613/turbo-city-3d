@@ -12,7 +12,7 @@ export const ok = (name, cond, info = '') => { results.push(!!cond); console.log
 export const shop = (page) => page.evaluate(() => __TC3D.state().ui.shop);
 export async function clickShop(page, step, name) {
   await page.waitForTimeout(150);
-  const card = page.locator('.sh-card').filter({ has: page.locator(`.nm:text-is("${name}")`) });
+  const card = page.locator('.sh-card').filter({ has: page.locator(`.nm :text-is("${name}")`) });
   await card.scrollIntoViewIfNeeded(); if (((await shop(page)) || {}).cur !== name) await card.click();
   await page.locator('.sh-buy').click(); await step(page, 3); await page.waitForTimeout(120);
 }
