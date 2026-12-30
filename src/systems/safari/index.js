@@ -5,6 +5,7 @@ import { BOUNDS, CLINIC, GATE, LION_GATES, NAMES, SAFARI, inLions, inSafari, loo
 import { createSite } from './site.js';
 import { createHerds, KINDS } from './herds.js';
 import { createPlay } from './play.js';
+import { createPhotos } from './photo.js';
 import { farShape } from '../animals/kit.js';
 import { WILD } from '../animals/wild_table.js';
 
@@ -13,7 +14,7 @@ const PHOTO = {lion: [1.5, 2.5], elephant: [3.1, 4.8], giraffe: [5.1, 3.1], zebr
 const LIVE_R = 330; // כולל דרך הכרמים, עד המקום של הזברה שברחה
 
 export default function create() {
-  let ctx = null, site = null, herds = null, play = null, pending = null, on = false, tick = 0, dist = 1e9, simT = 0;
+  let ctx = null, site = null, herds = null, play = null, photos = null, pending = null, on = false, tick = 0, dist = 1e9, simT = 0;
   const P = { x: 0, y: 0, z: 0, heading: 0, u: 0, v: 0, foot: true, vid: null, kmh: 0, speed: 0 };
   const A = (id) => { try { return ctx.api(id); } catch { return null; } };
   const call = (id, fn, ...a) => { const s = A(id); return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; };
@@ -48,16 +49,18 @@ export default function create() {
     list: () => (play ? play.list() : []), play: () => play,
     // לאלבום של מצלמת הטלפון (r8-goals): מי שמצויר עכשיו, ועותק של הדגם לצללית
     photoList: (x, z, r = 200) => (herds && herds.group.visible ? herds.list.filter((a) => !a.off && !a.patient && Math.hypot(a.x - x, a.z - z) < r).map((a) => ({ kind: a.kind, x: a.x, y: a.y, z: a.z, h: PHOTO[a.kind][0] * a.k * (a.B > 0.5 && a.T.B === 'rest' ? 0.62 : 1), w: PHOTO[a.kind][1] * a.k })) : []),
+    // התמונה של המין, לכרטיס (קנבס): הדגם עצמו, מצולם במסך הטעינה
+    picture: (kind, cv) => !!photos && photos.draw(kind, cv),
     photoShape: (kind) => (WILD[kind] ? farShape(WILD[kind].make) : null),
   };
   return {
     id: 'safari', needs: ['world', 'economy'],
     async init(c) {
       ctx = c; if (ctx.params && ctx.params.get('safari') === '0') return;
-      herds = createHerds({ H: heightAt, quality: () => call('render', 'quality') || 'low', sound: (kind, a, d) => { const id = VOICE[kind]; if (!id || performance.now() - voiceAt < 2600) return; voiceAt = performance.now(); try { call('audio', 'play', id, { x: a.x, z: a.z, volume: kind === 'lion' || kind === 'elephant' ? 0.75 : 0.45 }); } catch { /* */ } void d; } });
+      herds = createHerds({ keep: (g) => call('render', 'keepGeometry', g), H: heightAt, quality: () => call('render', 'quality') || 'low', sound: (kind, a, d) => { const id = VOICE[kind]; if (!id || performance.now() - voiceAt < 2600) return; voiceAt = performance.now(); try { call('audio', 'play', id, { x: a.x, z: a.z, volume: kind === 'lion' || kind === 'elephant' ? 0.75 : 0.45 }); } catch { /* */ } void d; } });
       const it = herds.build(); let r = it.next(), t0 = performance.now(); while (!r.done) { if (performance.now() - t0 > 12) { await new Promise((q) => setTimeout(q)); t0 = performance.now(); } r = it.next(); }
       call('render', 'add', herds.group);
-      try { site = createSite(ctx); await site.build(); mount(); site.warmUp(); herds.warmUp(); play = createPlay({ ctx, call, herds, site, P, night }); if (pending) { play.load(pending); pending = null; } } catch (e) { ctx.warn('ספארי: האתר — ' + (e && e.message)); site = null; }
+      try { site = createSite(ctx); await site.build(); mount(); site.warmUp(); herds.warmUp(); photos = createPhotos({ call, geoOf: (k) => herds.near[k].m.geometry, warn: (m) => ctx.warn(m) }); play = createPlay({ ctx, call, herds, site, P, night, photo: (k, cv) => photos.draw(k, cv) }); if (pending) { play.load(pending); pending = null; } } catch (e) { ctx.warn('ספארי: האתר — ' + (e && e.message)); site = null; }
     },
     update(dt) {
       if (!herds) return; tick++; if (!readPose()) return;
@@ -65,7 +68,7 @@ export default function create() {
       if (tick % 2 === 0) herds.step(dt * 2, P, night());
       if (dist < 30) { stepGates(); } site.stepGates(dt); play.step(dt, dist);
     },
-    frame(alpha, real) { if (!herds) return; const cam = call('render', 'camera'), dt = Math.min(0.1, real || 0.016); if (!cam) return; if (site && site.frame) site.frame(dt, cam); if (on && play) play.frame(dt); if (on) herds.frame((simT += dt), dt, cam, site.extra()); },
+    frame(alpha, real) { if (!herds) return; const cam = call('render', 'camera'), dt = Math.min(0.1, real || 0.016); if (!cam) return; if (site && site.frame) site.frame(dt, cam); if (on && play) play.frame(dt); if (on) herds.frame((simT += dt), dt, cam, site.extra() + (play ? play.vet.extra() : 0)); },
     save: () => (play ? play.save() : pending || {}), load(s) { if (play) play.load(s); else pending = s; }, snapshot: () => api.info(),
     dispose() { if (site && site.dispose) { const V = A('vehicles'); if (on && V && V.removeStatic) for (const s of site.statics) V.removeStatic(s.id); site.dispose(); } if (herds) herds.dispose(); },
     api,

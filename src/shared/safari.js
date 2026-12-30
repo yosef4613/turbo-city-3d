@@ -97,7 +97,7 @@ export function safariPoi() { return { id: SAFARI.id, kind: 'place', name: SAFAR
 const quad = (u0, v0, u1, v1) => [safW(u0, v0), safW(u1, v0), safW(u1, v1), safW(u0, v1)];
 export const safariKeepOut = () => [quad(BOUNDS.u0 - 2, BOUNDS.v0 - 2, BOUNDS.u1 + 2, BOUNDS.v1 + 2), quad(-24, -7, 24, 13)];
 // גוון הקרקע (מסכת היובש של השטח): סוואנה זהובה בכל הפארק — בלי ציור נוסף. 1 = סוואנה: מעברים רכים בין עשב, אדמה וחול (ground_material.js)
-export const safariDry = () => [{ poly: quad(BOUNDS.u0 - 6, 74, BOUNDS.u1 + 3, BOUNDS.v1 + 6), dry: 1 }, { poly: quad(BOUNDS.u0 + 130, 14, BOUNDS.u1, 76), dry: 0.12 }];
+export const safariDry = () => [{ poly: quad(BOUNDS.u0 - 18, 66, BOUNDS.u1 + 16, BOUNDS.v1 + 18), dry: 1 }, { poly: quad(BOUNDS.u0 + 130, 14, BOUNDS.u1, 70), dry: 0.12 }];
 
 // הר היעלים: מדרגות סלע. גובה מעל הקרקע — אותה נוסחה לציור, לחיות ולהולך הרגל
 export function hillH(u, v) {

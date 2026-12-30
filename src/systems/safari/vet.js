@@ -57,6 +57,8 @@ export function createVet({ ctx, call, herds, site, P, prompt, toast, sound, S }
       if (id !== cur) { if (cur && call('missions', 'isDone', cur)) S.vet[cur] = true; if (cur) drop(); cur = null; if (id) begin(id); } stage = i; if (!id || i < 0) return;
       if (z) stepZebra(dt, i); else if (wash) stepWash(dt, i); else if (cub) stepCub(dt, i);
     },
+    /** כמה רשתות נוספות המשימה מציירת עכשיו (מים, צינור) */
+    extra: () => (fx && fx.mesh.visible ? 1 : 0) + (hose && hose.visible ? 1 : 0),
     frame(dt) {
       if (wash && (wash.on || (wash.end && wash.end < 2.4))) {
         if (!fx) { fx = createFx(); site.group.add(fx.mesh); } const q = wash.a, h = P.heading || 0, hx = P.x + Math.sin(h) * 0.55, hz = P.z - Math.cos(h) * 0.55, hy = P.y + 1.15;

@@ -1,10 +1,10 @@
-// אפליקציה: "ספארי" (r8-safari) — הרשימה "צילמתי את כולן" עם הצללית של כל חיה והכוכבים, ניווט לשער, ומה מצב הספארי. הנתונים — מ-safari (status, list).
+// אפליקציה: "ספארי" (r8-safari) — הרשימה "צילמתי את כולן" עם תמונה אמיתית של כל מין שצולם (צללית למי שעוד לא) והכוכבים, ניווט לשער, ומה מצב הספארי. הנתונים — מ-safari (status, list).
 import './apps.css';
 import { beast } from '../../safari/silhouette.js';
 
 export default function create(K) {
   const { U, h, num, sec, empty, btn } = K, F = (fn, ...a) => U.api('safari', fn, ...a), css = (el, o) => { Object.assign(el.style, o); return el; };
-  const pic = (kind, got) => { const c = document.createElement('canvas'); c.width = 132; c.height = 88; const g = c.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 88); q.addColorStop(0, got ? '#f7a13a' : '#5a6470'); q.addColorStop(1, got ? '#f6d27a' : '#78828c'); g.fillStyle = q; g.fillRect(0, 0, 132, 88); g.fillStyle = got ? '#7a4a1c' : '#4a535c'; g.fillRect(0, 78, 132, 10); try { beast(g, kind, 12, 8, 108, 72, got ? '#2f2413' : '#3a424a'); } catch { /* */ } return css(c, { width: '100%', display: 'block', borderRadius: '8px' }); };
+  const pic = (kind, got) => { const c = document.createElement('canvas'); c.width = 132; c.height = 88; if (got) { c.width = 240; c.height = 160; F('picture', kind, c); return css(c, { width: '100%', display: 'block', borderRadius: '8px' }); } const g = c.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 88); q.addColorStop(0, got ? '#f7a13a' : '#5a6470'); q.addColorStop(1, got ? '#f6d27a' : '#78828c'); g.fillStyle = q; g.fillRect(0, 0, 132, 88); g.fillStyle = got ? '#7a4a1c' : '#4a535c'; g.fillRect(0, 78, 132, 10); try { beast(g, kind, 12, 8, 108, 72, got ? '#2f2413' : '#3a424a'); } catch { /* */ } return css(c, { width: '100%', display: 'block', borderRadius: '8px' }); };
   let cache = null, sig = '';
   function grid(L) { // הצלליות מצוירות פעם אחת, ושוב רק כשהרשימה משתנה
     const k = L.map((q) => q.stars).join(''); if (cache && sig === k) return cache; sig = k;
