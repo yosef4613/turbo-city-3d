@@ -8,9 +8,10 @@
 // סביב אמצע המדרכה — שם הולכי הרגל), לא בתוך בניין/מבנה, לא מול מקום במפה (POI, ‏5 מ'), ולא חופף לפנס, רמזור, תמרור, עץ,
 // שלט חוצות או פריט אחר. בלי התנגשות: כל פריט נשבר (city:prop-broken), כך שרכב לא נתקע.
 import { palmXZ, PALM_AXIS } from '../../../shared/palm.js';
-import { hash1, standY } from '../geo.js';
+import { col, hash1, standY } from '../geo.js';
 import { CURB_H } from '../roads.js';
 import { KINDS, partsOf } from './furniture_kinds.js';
+import { BIKE_COLORS, bikePart } from './parked_kinds.js';
 import { T, typeOfBrand } from './types.js';
 import { inStrip, shopDoors, BIG } from './door_clear.js';
 import { mallFurniture } from '../../../shared/mall_grounds.js';
@@ -169,11 +170,15 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
     const rec = { kind, x, z, y, ang, hl: D.hl, hd: D.hd, id };
     placed.push(rec);
     if (kind === 'bench') benches.push({ x, z, y, ang, id });
-    // (r6-bikes) הזוג האדום של המתקן — פריט נפרד באותה רשת (בלי קריאת ציור): כשלוקחים אותו הוא כבה, ואופניים אמיתיים במקומו
+    // (r8-bikes) שני הזוגות של המתקן — כל אחד פריט באותה רשת (בלי קריאת ציור) בצבע שלו: כשלוקחים אותו הוא כבה, ואופניים אמיתיים באותו צבע במקומו
     if (kind === 'bikes') {
-      const lx = -0.75, lz = -0.14, bx = x + lx * ux - lz * fx, bz = z + lx * uz - lz * fz; // ‎+x מקומי = (ux, uz), ‎+z = ‎−(fx, fz)
-      const spare = item(kindOf('st:bikeSpare', () => partsOf(KINDS.bikeSpare, P)), pose(bx, y, bz, ang), null, D.cls || CLS_SMALL, KINDS.bikeSpare.sh || 0);
-      racks.push({ id, x: bx, z: bz, y, heading: Math.atan2(ux, -uz), item: spare });
+      const top = kindOf('st:bikeHi', () => bikePart(0, P)), mid = kindOf('st:bikeMid', () => bikePart(1, P)), n = BIKE_COLORS.length;
+      if (set.lod[top] == null) { set.setLod(mid, kindOf('st:bikeFar', () => partsOf(KINDS.bikeFar, P)), 14, true); set.setLod(top, mid, 7, true); }
+      const c0 = Math.floor(hash1(Math.round(x * 7) + Math.round(z * 13) * 31) * n), c1 = (c0 + 1 + Math.floor(hash1(Math.round(x * 11) + Math.round(z * 5) * 17) * (n - 1))) % n;
+      for (const [lx, lz, ci] of [[-0.75, -0.14, c0], [0.55, 0.15, c1]]) {
+        const bx = x + lx * ux - lz * fx, bz = z + lx * uz - lz * fz, color = BIKE_COLORS[ci]; // ‎+x מקומי = (ux, uz), ‎+z = ‎−(fx, fz)
+        racks.push({ id, x: bx, z: bz, y, heading: Math.atan2(ux, -uz), color, item: item(top, pose(bx, y, bz, ang), col(color), D.cls || CLS_SMALL, 'near') });
+      }
     }
     return rec;
   }
