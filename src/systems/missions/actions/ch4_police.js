@@ -243,7 +243,7 @@ const mall_escape = {
     const way = st.from || st.gate; // הגיעו לשער: היעד עובר מיד ליציאה השנייה (מי שעצר בעיגול שלפני השער נתפס שם)
     return { ...(way ? FAR(way) : GATE(west ? -1 : 1)), radius: 6, label: way ? 'היציאה השנייה' : 'חניון הקניון' };
   },
-  objective(M, s, st) { return st.phase === 'mini_lost' ? 'ניתקת אותם' : st.phase === 'mini_shake' ? 'התרחק מהניידות' : st.from || st.gate ? 'סע פנימה, עד היציאה השנייה' : 'ברח לחניון הקניון ונתק קשר עין'; },
+  objective(M, s, st) { return st.phase === 'mini_lost' ? 'ניתקת אותם' : st.phase === 'mini_shake' ? 'התרחק מהניידות' : st.from || st.gate ? 'סע פנימה, עד היציאה השנייה' : 'ברח מהניידות. החניון המקורה של הקניון הוא מחבוא טוב'; },
   exit(M, s, st, E) {
     showMeter('m18', null);
     E.api('ui').removeMarker('ch4:parking');
