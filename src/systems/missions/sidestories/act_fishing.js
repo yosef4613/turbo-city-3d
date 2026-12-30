@@ -15,7 +15,8 @@ const RENT = { x: 842, z: 1140, label: 'הסירה "שחף"' }; // sea.json · b
 function seaNow(E) {
   const F = E.api('fishing'); if (!F || !F.licence) return null;
   if (F.licence('FISH-OFF') === 'none') {
-    const w = (F.log() || {}).water || {}, a = Math.max(0, 15 - (w.pond || 0)), b = Math.max(0, 10 - (w.shore || 0));
+    const q = F.licenceLeft('FISH-OFF'), a = q.pond, b = q.shore;
+    if (q.sum < a + b) return { need: 'shore', text: `כדי לצאת לים: עוד ${q.sum > 1 ? q.sum + ' דגים' : 'דג אחד'}, מהחוף או מהבריכה`, help: 'הסקיפר מוציא לים העמוק רק מי שיש לו רישיון דיג עמוק. דגים שכבר תפסת נספרים' };
     return { need: a ? 'pond' : 'shore', text: `כדי לצאת לים: עוד ${a ? a + ' דגים מהבריכה' : ''}${a && b ? ' ו-' : ''}${b ? b + ' מהחוף' : ''}`, help: 'הסקיפר מוציא לים העמוק רק מי שיש לו רישיון דיג עמוק: 15 דגים מהבריכה ו-10 מהחוף' };
   }
   let s = null; try { const q = F.sea && F.sea(); s = q && q.snapshot ? q.snapshot() : null; } catch { /* הים עוד לא נטען */ }
@@ -28,6 +29,7 @@ const fish_catch = {
   events: () => ['fishing:landed'],
   enter(M, s, st, E) {
     st.n = 0; st.done = false; st.kg = 0; st.t = 0;
+    if (s.water === 'sea' && s.ease) E.api('fishing').easeLicence('FISH-OFF', s.ease); // לכל היותר עוד ease דגים עד הרישיון
     const L = current.life;
     st.tg = L ? L.spotFor(s.water, E.pos()) : null;
   },

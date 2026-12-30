@@ -6,6 +6,9 @@
 // בכל צעד קוראים את המיקום האמיתי (vehicles.get), מטילים על הנתיב ומחשבים תאוצה, הגה, גז ובלם.
 import { pointAt, project } from './lanes.js';
 import { HARBOR } from '../../shared/bigbridges.js';
+const FACE_M = 2; // מ' נוספים מול שחקן שעומד אף מול אף
+const TIGHT_K = 1.2; // כמה דרך צריך לכל מטר של סטייה הצידה
+const STAND = { pseudo: true, ref: 'player', v: 0, len: 0, s: 0, holds: [], path: [] }; // השחקן עומד ממש לפניי (playerAhead)
 const GATE = { pseudo: true, v: 0, len: 0, s: 0, holds: [], path: [] }; // המחסום של גשר המגדלים (כמו מכשול עומד)
 
 export const STOP_GAP = 0.7;
@@ -581,7 +584,8 @@ export function createDriver(env) {
           // איפה שהשחקן יהיה בעוד רגע (רכה): רק מי שעוד יכול לעצור לפני כן. מי שכבר קרוב — ממשיך ומפנה, לא נעמד בדרכו
           if (c.pseudo && c.soft && rel - c.len / 2 - front < (a.v * a.v) / 9 + 1.5) continue;
           if (c.pseudo && c.lat != null && Math.abs(c.lat - (a.lat || 0)) > (c.wid + a.wid) / 2 + (a.sqzT > 0 ? 0.15 : 0.7)) continue;
-          considerLead(rel - c.len / 2 - front, c.vAlong != null ? c.vAlong : c.v, c, c.pseudo ? 'pseudo' : 'car');
+          // מאחורי שחקן שעומד משאירים עוד 4.5 מ' — מרחק שממנו אפשר לסטות ולעקוף בלי לגעת בו
+          considerLead(rel - c.len / 2 - front - (c.pseudo && c.ref === 'player' && Math.abs(c.v) < 0.5 && !a.overtake && !(a.sqzT > 0) && !a.tight ? (Math.cos(env.focus.h - a.h) > 0.5 ? 4.5 : FACE_M) : 0), c.vAlong != null ? c.vAlong : c.v, c, c.pseudo ? 'pseudo' : 'car');
           break;
         }
       }
@@ -682,9 +686,35 @@ export function createDriver(env) {
       base += ln.L;
       if (base - front > horizon) break;
     }
+    playerAhead(a);
     return lead;
   }
 
+  // השחקן עומד (ברכב או ברגל) ממש לפניי, ואני זוחל — עוקף או נצמד ימינה (r8-play): לפי המיקום בפועל ולא לפי הנתיב. מתקדמים רק אם
+  // נשארה מספיק דרך כדי לסטות ולעבור לידו; אחרת עוצרים. קודם נסעו לתוכו ב-9 קמ"ש ודחפו אותו (ליד הקניון: 22 מ' ב-40 שנ')
+  function playerAhead(a) {
+    a.tight = false;
+    const F = env.focus; if (!F || !F.ok || F.mode === 'view' || Math.abs(F.v) > 1.5) return;
+    const dx = F.x - a.x, dz = F.z - a.z; if (dx * dx + dz * dz > 400) return;
+    const sn = Math.sin(a.h), cs = Math.cos(a.h), al = dx * sn - dz * cs; if (al < 0) return;
+    const car = F.mode === 'drive' && F.vid, L2 = car ? ((F.spec && F.spec.len) || 4.6) / 2 : 0.35, W2 = car ? ((F.spec && F.spec.w) || 1.9) / 2 : 0.35;
+    const c = Math.abs(Math.cos(F.h - a.h)), q = Math.abs(Math.sin(F.h - a.h));
+    const over = q * L2 + c * W2 + a.wid / 2 + 0.02 - Math.abs(dx * cs + dz * sn); if (over <= 0) return;
+    const gap = al - (c * L2 + q * W2) - a.len / 2, way = Math.min(over, 1) * TIGHT_K + 0.25; if (gap > way) return;
+    if (!meet(dx - sn * way, dz + cs * way, a, F, L2, W2) && !meet(dx - sn * way * 0.5, dz + cs * way * 0.5, a, F, L2, W2)) return; // הפינות באמת נפגשות, לא רק התיבה
+    a.tight = true; considerLead(Math.min(gap, 0.3), 0, STAND, 'pseudo');
+  }
+
+  // שני מלבנים מסובבים (אני, והשחקן ב-dx,dz ממני) נוגעים?
+  function meet(dx, dz, a, F, L2, W2) {
+    const c = Math.abs(Math.cos(F.h - a.h)), q = Math.abs(Math.sin(F.h - a.h)), A2 = a.len / 2, B2 = a.wid / 2;
+    for (let k = 0; k < 2; k++) {
+      const h = k ? F.h : a.h, sn = Math.sin(h), cs = Math.cos(h), al = Math.abs(dx * sn - dz * cs), si = Math.abs(dx * cs + dz * sn);
+      const l0 = k ? L2 : A2, w0 = k ? W2 : B2, l1 = k ? A2 : L2, w1 = k ? B2 : W2;
+      if (al > l0 + c * l1 + q * w1 || si > w0 + q * l1 + c * w1) return false;
+    }
+    return true;
+  }
   // עקיפה: הרווח לרוחב ביני (שמאלה, d<0) לבין המכשול מספיק
   function ovClear(a, c) {
     const cd = c.pseudo ? (c.lat || 0) : (c.d || 0);
