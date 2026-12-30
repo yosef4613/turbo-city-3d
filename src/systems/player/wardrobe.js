@@ -133,6 +133,8 @@ export function createWardrobe(base, apply) {
     setBadge(n) { const v = Math.max(0, Math.min(6, n | 0)); if (v === badge) return null; badge = v; return refresh(); }, badge: () => badge,
     /** בגד לזמן קצר (בריכה): לא נכנס לארון ולא נשמר. null — חוזרים למה שלובשים */
     temp(look) { if (look) { const w = { ...worn }; delete w.over; delete w.neck; delete w.hat; delete w.glasses; const q = lookOf(base, w); Object.assign(q.outfit, look); shown = ''; return apply(q); } shown = ''; return refresh(); },
+    /** איך הוא ייראה עם הפריט הזה (בלי ללבוש): לצילום במסך הבחירה. id — פריט, או 'set:<מערכת>' */
+    tryLook(id) { const o = /^set:/.test(id) && SETS.find((q) => 'set:' + q.id === id); if (o) { const w = { ...worn, shirt: o.shirt, trousers: o.trousers }; delete w.over; delete w.neck; return { look: lookOf(base, w, badge), key: JSON.stringify(w), slot: 'set' }; } const x = BY_ID.get(id); if (!x) return null; const w = { ...worn, [x.slot]: id }; if (x.slot === 'hair' || x.slot === 'kippah' || x.slot === 'beard' || x.slot === 'glasses') delete w.hat; if (x.slot === 'brim' && !/^hat/.test(w.hat || '')) w.hat = 'hat-black'; return { look: lookOf(base, w, badge), key: JSON.stringify(w), slot: x.slot }; },
     look: () => lookOf(base, worn, badge), busy: () => busy > 0, done: () => last, // ההבטחה של ההחלפה האחרונה
   };
   return {

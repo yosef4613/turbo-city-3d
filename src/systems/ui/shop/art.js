@@ -233,6 +233,8 @@ export function productArt(name, art = null) {
   if (!c) { c = document.createElement('canvas'); c.width = 320; c.height = 240; g = c.getContext('2d'); g.scale(2, 2); try { A[kind](o); } catch (e) { console.warn('תמונת מוצר', kind, e); } g = null; cache.set(key, c); }
   const d = document.createElement('canvas'); d.width = 320; d.height = 240; d.getContext('2d').drawImage(c, 0, 0); return d;
 }
+/** הסוג והפרטים של המוצר, לצילום (studio.js): { kind, …} או null */
+export const artKind = (name, art) => { if (art && art.kind) return art; const m = NAMES.find((q) => q[0].test(name)); return m ? { kind: m[1], ...(m[2] || {}) } : null; };
 export const kindOf = (name) => { const m = NAMES.find((q) => q[0].test(name)); return m ? m[1] : null; };
 export const KINDS = Object.keys(A);
 // הכלים של הציור, ל-scenes.js (הקומות, המקומות והפעולות שבתפריטים). clip — מציירים בתוך מלבן מעוגל

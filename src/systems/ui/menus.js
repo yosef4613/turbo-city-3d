@@ -5,6 +5,7 @@ import { h, num, fmtMoney } from './dom.js';
 import { iconEl } from './icons.js';
 import { settingsSections } from './controls.js';
 import { createShopScreen, pricesIn, isExit } from './shop/index.js';
+import { whereIs, hasPlace } from './shop/themes.js';
 import { createNav } from './nav.js';
 import { buildId } from '../../ui/version.js';
 
@@ -138,15 +139,17 @@ export function createMenus(U) {
   // ===== בחירה (משימות) =====
   const choiceEl = h('div', { class: 'choice glass' });
   const CH = { id: null, opts: [], nav: createNav(), age: 0, x: 0, z: 0, big: false };
-  const shop = createShopScreen(choiceEl, { money: () => U.money(), nav: CH.nav, answer: (i) => answer(i), close: () => closeChoice('closed') });
+  const shop = createShopScreen(choiceEl, { api: (id) => (U.ctx ? U.ctx.api(id) : null), ctx: U.ctx || null, money: () => U.money(), nav: CH.nav, answer: (i) => answer(i), close: () => closeChoice('closed') });
   // o.keep — החלטה בסיפור: נשארת פתוחה עד שעונים (או מתרחקים)
   // שלושה מראות, ובכולם אותם מקשים (F / Enter — לבחור, E / Esc — לצאת, חצים או WASD, מספרים, עכבר):
-  //   shop: true, או 'auto' עם כמה מחירים — מסך הקנייה · יותר משלוש אפשרויות, או אפשרויות עם ציור (item.art) — לוח הצד · השאר — חלון קטן
-  function lookOf(question, o) {
+  //   חנות או נותן שירות (shop/themes.js מזהה לפי המקום) — המסך המלא · 'side', או מקום בלי מראה משלו — לוח הצד · החלטה בסיפור, "לנסות שוב?" וכן או לא — חלון קטן
+  function lookOf(id, question, o) {
     if (CH.keep) return null;
     if (o && o.shop && (o.shop !== 'auto' || pricesIn(CH.opts) > 1)) return o.shop;
     const L = CH.opts.filter((q) => !isExit(q)), p = U.playerPose && U.playerPose();
     if (p && Math.abs(p.kmh || 0) > 12) return null; // נוסעים — לא מכסים את הכביש
+    const yes = L.length <= 2 && L.some((q) => /^(כן|לא|בעד|נגד|נסה|מסכים)(\s|$|,)/.test(q.label));
+    if (!yes && !/^(missions|side|biz-event|home8|closet|wardrobe)/.test(String(id)) && hasPlace(whereIs((n) => { try { return U.ctx ? U.ctx.api(n) : null; } catch { return null; } }, id, o)) && (L.length > 1 || pricesIn(L) || L.some((q) => q.item && q.item.art))) return true;
     return L.length > 3 || L.some((q) => q.item && q.item.art) || (/^(ה?מעלית|לאן (יורדים|עולים))/.test(question) && pricesIn(L) === 0) ? 'side' : null;
   }
   function choice(id, question, options, o) {
@@ -157,11 +160,11 @@ export function createMenus(U) {
     const p = U.playerPose && U.playerPose();
     CH.x = p ? p.x : 0; CH.z = p ? p.z : 0;
     CH.opts = (options || []).map((o, i) => (typeof o === 'object' && o ? { id: o.id ?? i, label: o.label ?? o.text ?? String(o.id ?? i), item: o.item } : { id: i, label: String(o) }));
-    const look = lookOf(question || '', o), big = !!look;
+    const look = lookOf(id, question || '', o), big = !!look;
     if (CH.big && !big) shop.hide();
     CH.big = big; CH.side = look === 'side'; choosing(true);
     try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ }
-    if (big) { choiceEl.classList.add('on'); shop.show(question || '', CH.opts, look); return; }
+    if (big) { choiceEl.classList.add('on'); shop.show(question || '', CH.opts, look, { id, o }); return; }
     const key = (...k) => k.map((t) => h('span', { class: 'keycap', text: t }));
     let n = 0;
     choiceEl.replaceChildren(
@@ -236,7 +239,7 @@ export function createMenus(U) {
     get choiceId() { return CH.id; },
     get choiceCount() { return CH.id != null ? CH.opts.length : 0; },
     get shop() { return CH.id != null && CH.big ? shop : null; },
-    preloadShop: () => shop.load(),
+    preloadShop: () => shop.warm(),
     shopSay(text) { if (CH.big) shop.say(text); },
     open(kind, screen) {
       M.kind = kind;

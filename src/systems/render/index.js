@@ -655,18 +655,19 @@ export default function createRender() {
   const bakeQ = []; let shotJob = null; const _bq = new THREE.Vector3(), _bqt = new THREE.Quaternion();
   const photoBack = (j) => { if (camera && j.fov) { camera.fov = j.fov; camera.near = j.near; camera.updateProjectionMatrix(); } };
   function bakeOne(dt) {
-    const j = bakeQ.shift(); if (j.alive && !j.alive()) { j.res(false); return; }
-    const sm = renderer.shadowMap, au = sm.autoUpdate, ex = renderer.toneMappingExposure, near = camera.near, fov = camera.fov, L0 = camera.layers.mask, added = [], t0 = performance.now(), hook = scene.onBeforeRender; scene.onBeforeRender = () => {}; // העיר לא מחשבת רמות פירוט לפי מצלמת הצילום
+    const j = bakeQ.shift(), in0 = interior; if (j.alive && !j.alive()) { j.res(false); return; }
+    const sm = renderer.shadowMap, au = sm.autoUpdate, ex = renderer.toneMappingExposure, near = camera.near, fov = camera.fov, L0 = camera.layers.mask, added = [], t0 = performance.now(), hook = scene.onBeforeRender; if (!j.world) scene.onBeforeRender = () => {}; // העיר לא מחשבת רמות פירוט לפי מצלמת הצילום
     _bq.copy(camera.position); _bqt.copy(camera.quaternion); let ok = false;
     try {
-      if (j.before) j.before();
+      if (j.before) j.before(); if (j.now && override) Object.assign(j.pose, override); // now — מה שרואים עכשיו: המצלמה של המקום ממשיכה לזוז גם כשהעולם לא מצויר
       for (const o of j.objs) if (o && !o.parent) { api.add(o); added.push(o); }
       camera.position.set(j.pose.x, j.pose.y, j.pose.z); camera.lookAt(j.pose.lx, j.pose.ly, j.pose.lz); camera.fov = j.pose.fov; camera.near = j.pose.near; camera.layers.set(j.layer); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-      renderer.toneMappingExposure = INTERIOR_EXPOSURE; sm.autoUpdate = false; interior = j.layer;
+      renderer.toneMappingExposure = j.layer || !L ? INTERIOR_EXPOSURE : L.exposure; sm.autoUpdate = false; interior = j.layer;
+      if (j.world && sky && sky.mesh) { sky.mesh.position.copy(camera.position); sky.mesh.updateMatrixWorld(true); } // השמיים הולכים עם המצלמה; בפריים הבא הם חוזרים לבד
       if (post) drawPost(dt); else renderer.render(scene, camera);
       ok = !!j.grab();
     } catch (e) { ctx.warn('צילום הפנים: ' + (e && e.message)); } finally {
-      interior = 0; scene.onBeforeRender = hook; for (const o of added) o.removeFromParent(); if (j.after) { try { j.after(); } catch { /* */ } }
+      interior = in0; scene.onBeforeRender = hook; for (const o of added) o.removeFromParent(); if (j.after) { try { j.after(); } catch { /* */ } }
       camera.position.copy(_bq); camera.quaternion.copy(_bqt); camera.near = near; camera.fov = fov; camera.layers.mask = L0; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
       renderer.toneMappingExposure = ex; sm.autoUpdate = au;
     }
@@ -1069,13 +1070,18 @@ export default function createRender() {
     setIndoor(on) { indoor = !!on; shAge = 9; return indoor; },
     setInterior(layer) { interior = layer | 0; if (camera) camera.layers.set(interior || 0); return interior; },
     // צילום אחד של הפנים מבחוץ (shared/see_through.js): מצויר לקנבס בתוך הפריים, לפני הציור הרגיל (שמוחק אותו) — אותן תוכניות
-    // שיידר כמו בכניסה עצמה. j: {objs, layer, pose, before, after, grab}. מחזיר הבטחה: true — צולם
+    // שיידר כמו בכניסה עצמה. j: {objs, layer, pose, before, after, grab}. מחזיר הבטחה: true — צולם. inside: true — גם מתוך מקום פנימי, וגם
+    // כשמסך אטום מכסה את המשחק (ui/shop/views.js — צילומי המקום לתפריטים); world: true — העיר מחשבת מה רואים מהמצלמה הזאת
     // ציור קטן לתוך הקנבס לפני הציור של הפריים (vehicles/photo.js — תמונות הרכבים בתפריט): עבודה אחת בכל פריים; fn(renderer) מעתיק
     // את התוצאה ומחזיר את המצב. worldOff — מסך אטום מכסה את כל המשחק: העולם לא מצויר, רק העבודות האלה
     offscreen(fn) { offQ.push(fn); },
     /** תמונה נקייה של מה שהמצלמה רואה, ברוחב w פיקסלים (בלי הממשק) → Promise<canvas | null>. w = 0 — העתק של הפריים הבא כמו שהוא, בלי ציור נוסף (מצלמת הטלפון) */
     capture: (w = 1920) => new Promise((res) => { if (!renderer || lost) res(null); else snap = { w, res }; }),
-    hideWorld(on) { worldOff = !!on; return worldOff; },
+    hideWorld(on) {
+      worldOff = !!on; // low מצייר ישר לקנבס, לפעמים ברזולוציה מופחתת: כשהעולם מוסתר אין עומס, והצילומים לתפריטים יוצאים חדים
+      if (renderer && !post && !lost) { const k = worldOff ? 1 : pixelRatioFor(quality); if (Math.abs(renderer.getPixelRatio() - k) > 0.01) renderer.setPixelRatio(k); }
+      return worldOff;
+    },
     toneMapping: () => toneConst(ctx.params.get('tone')),
     bake(j) { return new Promise((res) => { j.res = res; bakeQ.push(j); }); },
     // צילום העולם ממצלמה אחרת, כמה פריימים מאחורי מסך מעבר (הרחוב שרואים מבפנים): grab() אחרי הפריים השלישי. null — מבטל
@@ -1318,7 +1324,8 @@ export default function createRender() {
       if (!renderer || lost) return;
       // r4-stall-doors: מסך מעבר אטום מכסה הכול — לא מציירים את העולם מאחוריו (וגם האיכות האוטומטית לא לומדת מהרגע הזה)
       if (ctx.engine && ctx.engine.covered && !ctx.sync) { lastWall = 0; return; }
-      if (worldOff && !ctx.sync) { lastWall = 0; if (offQ.length) offOne(); return; }
+      if (worldOff && (!ctx.sync || ctx.params.has('hide'))) { // ‎?hide — גם בבדיקות (צילומי התפריטים מהר יותר)
+        lastWall = 0; if (bakeQ.length && bakeQ[0].inside) bakeOne(1 / 60); else if (offQ.length) offOne(); return; }
       onAutoFrame(real);
       // ?test&rstill — מציירים רק בצעדים של __TC3D (step/render), לא בכל פריים של הדפדפן: צילומים מהירים ב-SwiftShader
       if (still && real !== ctx.STEP) return;
@@ -1398,7 +1405,7 @@ export default function createRender() {
       }
 
       if (offQ.length && !probe) offOne();
-      if (bakeQ.length && interior === 0 && !shotJob && !probe) bakeOne(dt);
+      if (bakeQ.length && (interior === 0 || bakeQ[0].inside) && !shotJob && !probe) bakeOne(dt);
       renderer.info.reset();
       const hk = ctx.engine && ctx.engine.hook, hk0 = hk ? hk.city + hk.world : 0;
       const tDraw = hk ? performance.now() : 0;

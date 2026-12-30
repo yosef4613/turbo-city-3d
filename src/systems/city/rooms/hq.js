@@ -44,6 +44,7 @@ const POST = [['דרושים נהגים', 'שיודעים גם לעצור', '#e0
 const poster = (q) => (g, w, h) => { g.fillStyle = q[2]; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.2)'; for (let i = 0; i < 9; i++) { const a = (i / 9) * 2 * PI; g.beginPath(); g.moveTo(w / 2, h * 0.42); g.lineTo(w / 2 + Math.cos(a) * w * 1.2, h * 0.42 + Math.sin(a) * w * 1.2); g.lineTo(w / 2 + Math.cos(a + 0.34) * w * 1.2, h * 0.42 + Math.sin(a + 0.34) * w * 1.2); g.fill(); } g.save(); g.translate(w / 2, h * 0.43); q[3](g, w / 100); g.restore(); g.fillStyle = INK; g.fillRect(0, h * 0.72, w, h * 0.28); txt(g, q[0], w / 2, h * 0.81, h * 0.12, CREAM, { w: 900, max: w * 0.94 }); txt(g, q[1], w / 2, h * 0.93, h * 0.07, q[2], { max: w * 0.92 }); };
 
 // הציור של כל עבודה בלוח (ui/shop/scenes.js)
+const JOB_CAR = { taxi: ['taxi'], delivery: ['lighttruck', '#d8743a'], tow: ['tow'], ambulance: ['ambulance'], ground: ['maint'], races: ['midengine', '#C8312B'], racing: ['midengine', '#C8312B'], police: ['police'], fire: ['firetruck'], bus: ['bus'], cargo: ['truck'] }, jobArt = (id) => { const c = JOB_CAR[id]; return c ? { car: { type: c[0], color: c[1] } } : { kind: JOB_ART[id] || 'person' }; }; // על הלוח: כלי הרכב של העבודה עצמה
 const JOB_ART = { taxi: 'taxicar', delivery: 'truck', cargo: 'container', tow: 'garage', ambulance: 'siren', racing: 'flag', stunt: 'flag', photo: 'newspage', fishing: 'fish', police: 'cop', fire: 'firestation', port: 'port', bus: 'truck' };
 export default (place) => {
   const W = place.world || { buildings: [] }; let L = [], refT = 0, pins = null, spin = 0, num = 40, sel = 0;
@@ -64,7 +65,7 @@ export default (place) => {
   }
   function boardMenu(R, page = 0) {
     refresh(R); if (!L.length) return 'הלוח מתעדכן. רגע.'; const S = L.slice().sort((a, b) => b.avail - a.avail), rows = S; void page;
-    R.menu('איזו עבודה?', rows.map((j) => ({ label: j.avail ? `${j.name} · ${J.payText(j)} · ${j.place}` : `${j.name} — ${j.reason}`, item: { name: j.name, note: j.avail ? `${J.payText(j)} · ${j.place}` : j.reason, verb: 'לפרטים', art: { kind: JOB_ART[j.id] || 'person' } }, run: () => { R.after(0.05, () => jobMenu(R, j)); } }))); return null;
+    R.menu('איזו עבודה?', rows.map((j) => ({ label: j.avail ? `${j.name} · ${J.payText(j)} · ${j.place}` : `${j.name} — ${j.reason}`, item: { name: j.name, note: j.avail ? `${J.payText(j)} · ${j.place}` : j.reason, verb: 'לפרטים', say: j.avail ? `${j.place}` : 'עוד לא נפתחה', art: jobArt(j.id) }, run: () => { R.after(0.05, () => jobMenu(R, j)); } }))); return null;
   }
   function adviser(R) {
     refresh(R); const A = J.advise(R, L); R.say('gutman', A.text, 6);
