@@ -274,7 +274,8 @@ if (ONLY.includes('fork')) {
     const b = await ev(() => { const H = window.__S, r = H.begin('fork'), P = H.A('player'), s = H.s(); if (!Array.isArray(r)) return r; P.teleport(s.x - 6, s.z + 3, 0); H.st(5); H.walk(s.x - 1.2, s.z + 1.5, 0.9, 10); H.tap('use'); H.until(() => H.s().inside, 12); H.st(130); return { in: H.s().inside, obj: H.act().objective }; });
     ok(b && b.in, `מלגזה, סיבוב ${round}: עולים עליה ב-E`, JSON.stringify(b));
     if (round === 1) await shot('fork_1_seat');
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) { // מדרגה 4 — ארבעה משטחים
+      if (!(await ev(() => !!(window.__S.act() && window.__S.s().next)))) break;
       const r = await ev(() => {
         const H = window.__S, q = H.s().next, fx = Math.sin(q.h), fz = -Math.cos(q.h);
         const a = H.go(q.x - fx * 10, q.z - fz * 10), b = H.line(q.x, q.z, q.h, 1.86); H.st(6);
