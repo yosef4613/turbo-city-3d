@@ -120,7 +120,7 @@ try {
     await page.evaluate(() => { const H = window.H; H.P().cameraCut(null, { jump: true }); H.A('home').exit(); H.step(10); });
   }
   const ward = await page.evaluate(() => { const H = window.H; H.P().openWardrobe(); H.step(3); const el = document.querySelector('.choice.on'); return el ? el.textContent : null; });
-  ok('הארון: "התיקים שלי"', !!ward && /התיקים שלי/.test(ward));
+  ok('הארון: התיקים באותו לוח', !!ward && /תיקים/.test(ward) && /להשאיר את התיק בבית|לקחת איתי/.test(ward));
   ok('אין שגיאות', !errs.length, errs.slice(0, 4));
 } catch (e) { ok('הבדיקה רצה עד הסוף', false, e.message.slice(0, 400)); } finally { await browser.close(); await server.close(); }
 console.log(`${n - bad}/${n} עברו`); process.exit(bad ? 1 : 0);
