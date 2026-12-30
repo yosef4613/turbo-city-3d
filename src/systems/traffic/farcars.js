@@ -208,6 +208,7 @@ function* silhouetteGen(o, a, dbg = null) {
   }
   const lg = o.children[3] && o.children[3].isMesh ? o.children[3].geometry : null;
   const S = yield* sampleProfile(sg, gg, L);
+  if (!S) return null; // אופניים: אין גוף לאורך כל הרכב — boxSilhouette מציירת גלגלים, מסגרת ורוכב
   yield; // סוף הדגימה והחתכים — כל אחד במנה משלו
   const B = builder();
   const zc = (b) => -L / 2 + ((b + 0.5) / NB) * L;
