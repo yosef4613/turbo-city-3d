@@ -185,7 +185,7 @@ function faceOf(L) {
     hairC: up(L.hair.color, 1.35), browC: up(L.brows.color, 1.1), beardC: up(L.beard.color, 1.2),
     iris: lin(L.eyes || (L.age > 60 ? '#5a4632' : ['#4a3220', '#3d2a1c', '#5b4a2c', '#46525a'][(L.height * 1000 | 0) % 4])), sclera: lin(L.age > 60 ? '#d9d2c4' : '#e6e2da'),
     hair: L.hair.style, beard: L.beard.style, brow: L.brows.thick, age, wrinkles: Math.max(L.face.wrinkles || 0, age * 0.55),
-    width: 1 + (L.build.width - 1) * 0.7 + (L.build.belly || 0) * 0.05, jaw: L.face.jaw, nose: L.face.nose, cheeks: L.face.cheeks, long: L.face.long, chin: L.face.chin,
+    width: 1 + (L.build.width - 1) * 0.7 + (L.build.belly || 0) * 0.05, jaw: L.face.jaw, nose: L.face.nose, cheeks: L.face.cheeks, smile: L.face.smile || 0, long: L.face.long, chin: L.face.chin,
     child: L.child, beardLen: 0.042 * (L.beard.length || 1),
     covered: acc.has('captain_hat') || acc.has('police_cap') || acc.has('hat') || acc.has('cap'),
     peyot: L.peyot === false ? 0 : acc.has('peyot') ? 0.062 : 0,

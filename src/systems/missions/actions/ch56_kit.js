@@ -3,11 +3,13 @@
 // מוסכמות: מטרים, Y למעלה, heading: קדימה = (sin h, -cos h).
 import * as THREE from 'three';
 import { addFx, removeFx, sceneGroup, groundY, LOOKS, headingOf, clamp, ease } from '../jobs/fx.js';
-import { makePedMeshes, pedBody, putPed, PED_ATTRS, F } from '../../peds/mesh.js';
+import { makePedMeshes, pedBody, putPed, PED_ATTRS, F, POSE, poseK } from '../../peds/mesh.js';
 import { PED_CROWDS } from '../../../shared/ped_crowds.js';
 
 // התפאורה עוד בשימוש: המשימה שבנתה אותה פעילה (התרחקו וחוזרים — היא חייבת להיות שם; קודם המרפאה ב-m23 נעלמה, והרופא קיבל את התרופות בשדה)
 export const missionNow = (E) => { try { return (E.api('missions').active() || {}).id || ''; } catch { return ''; } };
+// האיכות בפועל: ההגדרה היא בדרך כלל 'auto', ורק render יודע אם זה עכשיו low
+export const isLow = (E) => { try { const R = E.api('render'); return (R.quality ? R.quality() : E.quality()) === 'low'; } catch { return false; } };
 export { groundY, headingOf, clamp, ease, F, LOOKS };
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -21,6 +23,7 @@ const REMOTE = /בטלפון|בקשר|בשידור|מרחוק|ברדיו/;
 const SH = [[0.93, 0.93, 0.9], [0.9, 0.92, 0.95], [0.62, 0.72, 0.84], [0.85, 0.8, 0.7], [0.55, 0.62, 0.7], [0.75, 0.82, 0.78]];
 const PT = [[0.07, 0.07, 0.09], [0.12, 0.13, 0.17], [0.2, 0.19, 0.17], [0.1, 0.12, 0.2]];
 const SK = [[0.93, 0.75, 0.61], [0.95, 0.79, 0.66], [0.85, 0.65, 0.51], [0.96, 0.81, 0.69]]; // בהיר: בלילה פנים בגוון אמיתי נראות שחורות ליד חולצה לבנה
+const SK_KID = [[0.98, 0.82, 0.69], [0.96, 0.78, 0.64], [0.94, 0.75, 0.6], [1, 0.85, 0.73]];
 const AC = [[0.08, 0.08, 0.1], [0.1, 0.12, 0.22], [0.25, 0.1, 0.1], [0.12, 0.2, 0.14]];
 const sq = (c) => c.map((v) => v * v); // sRGB → ליניארי בקירוב
 export function createCrowd(E, max = 200) {
@@ -51,15 +54,16 @@ export function createCrowd(E, max = 200) {
       const d = { sh: pick(SH), pt: pick(PT), sk: pick(SK), ac: pick(AC), hair: kind === 'elder' ? 0.9 : kind === 'man' ? r() * r() * 0.35 : r() * 0.05, fl: F.KIPPAH }; // hair: 0 שחור-חום … 1 לבן; אפור — רק למבוגרים
       if (kind === 'man' || kind === 'elder') d.fl = (r() < 0.6 ? F.HAT : F.KIPPAH) | (r() < 0.75 ? F.BEARD : 0) | (r() < 0.6 ? F.JACKET : 0);
       if (kind === 'bochur') { d.sh = sq(SH[0]); d.fl = (r() < 0.5 ? F.HAT : F.KIPPAH) | (r() < 0.5 ? F.JACKET : 0); }
-      if (kind === 'choir') { d.sh = sq([0.96, 0.96, 0.94]); d.pt = sq([0.06, 0.07, 0.12]); d.ac = sq([0.1, 0.16, 0.42]); d.fl = F.KIPPAH; }
+      if (kind === 'choir') { d.sh = sq([0.97, 0.97, 0.95]); d.pt = sq([0.06, 0.07, 0.12]); d.ac = sq([0.05, 0.06, 0.12]); d.fl = F.KIPPAH | F.VEST | F.PEOT; d.pat = 5; d.hair = r() < 0.35 ? r() * 0.06 : 1.05 + r() * 0.7; d.sk = pick(SK_KID); }
+      if (kind === 'kid') { d.fl |= F.PEOT | F.TUCK; d.sk = pick(SK_KID); if (r() < 0.6) d.hair = 1.05 + r() * 0.7; } // כיפה גדולה, פאות ונעליים שחורות // תלבושת אחידה: חולצה לבנה, אפודה כחולה ועניבת זהב
       if (o.umbrella) d.fl |= F.UMB;
       if (o.shirt) d.sh = sq(o.shirt);
       // בגד עליון בצבע המכנסיים (חליפה)
-      d.ct = kind === 'choir' ? d.sh : d.pt; d.style = (d.fl & F.JACKET) && r() < 0.4 ? 1 : 0;
+      d.ct = kind === 'choir' ? sq([0.09, 0.24, 0.54]) : d.pt; d.style = (d.fl & F.JACKET) && r() < 0.4 ? 1 : 0;
       const k0 = kind === 'kid' ? 0.64 + r() * 0.16 : kind === 'choir' ? 0.72 + r() * 0.12 : 0.97 + r() * 0.08;
       const a = { x: o.x, z: o.z, y: Number.isFinite(o.y) ? o.y : groundY(E, o.x, o.z), fy: Number.isFinite(o.y), h: o.h || 0, k: o.scale || k0, kind, d, ph: r() * 6.28, amp: 0, pose: o.pose || 0, base: o.pose || 0, yaw: 0, off: r() * 6.28, path: o.path || null, pi: 0, speed: o.speed || 1.3, loop: !!o.loop, onEnd: o.onEnd || null, cheerK: 0.35 + r() * 0.65, sty: r(), gone: false };
       // הגוף (רוחב, ראש, רגליים) — חובה בשיידר של הולכי הרגל: בלעדיו הדמות מצוירת מתוחה ובלי ראש
-      a.L = pedBody({ kind: kind === 'elder' ? 'old' : kind === 'choir' ? 'kid' : kind, h: a.k * 1.765, shirt: d.sh, pants: d.pt, skin: d.sk, hair: d.hair, acc: d.ac, flags: d.fl, coat: d.ct, style: d.style });
+      a.L = pedBody({ kind: kind === 'elder' ? 'old' : kind === 'choir' ? 'kid' : kind, h: a.k * 1.765, shirt: d.sh, pants: d.pt, skin: d.sk, hair: d.hair, acc: d.ac, flags: d.fl, coat: d.ct, style: d.style, pat: d.pat });
       list.push(a); dirty = true;
       return a;
     },
@@ -67,7 +71,9 @@ export function createCrowd(E, max = 200) {
     clear() { list.length = 0; dirty = true; },
     walk(a, path, o = {}) { a.path = path; a.pi = 0; a.speed = o.speed || a.speed; a.loop = !!o.loop; a.onEnd = o.onEnd || null; },
     // רמת התלהבות 0..1 (נפנופים, ידיים למעלה, קפיצות ילדים) · face — לאן מסתכלים {x,z}
-    cheer: 0, face: null, glow(v) { M.material.userData.glow.value = v; },
+    // party: { b — הפעימה, sway, clap — איזה חלק מהקהל (0..1) מניף ידיים / מוחא כפיים, hop } — הופעה חיה (ch56_show.js)
+    party: null,
+    cheer: 0, face: null, sing(v) { M.material.userData.sing.value = v; }, glow(v) { M.material.userData.glow.value = v; },
     tick(dt) {
       t += dt;
       for (let i = list.length - 1; i >= 0; i--) {
@@ -92,6 +98,14 @@ export function createCrowd(E, max = 200) {
           const w = (a.sty + Math.floor(t * 0.35 + a.off) * 0.381) % 1;
           a.pose = ch < 0.4 ? a.base : w < 0.2 ? (ch > 0.65 ? 2 : 4) : w < 0.5 ? 4 : w < 0.82 ? (Math.sin(t * 11 + a.off) > -0.2 ? 3 : 0) : a.base;
         }
+        const Y = C.party;
+        if (Y && a.base !== 1 && a.kind !== 'choir') {
+          // כל אחד מצטרף בזמן שלו, ולא כולם: מי שסטייתו מתחת לחלק המבוקש. המעבר רך (jk)
+          const on = a.sty < Y.sway ? POSE.SWAY : a.sty > 1 - Y.clap ? POSE.CLAP : 0;
+          if (on === a.jp || !on) a.jk = Math.max(0, Math.min(1, (a.jk || 0) + (on ? dt * 1.6 : -dt * 1.6))); else { a.jk = Math.max(0, (a.jk || 0) - dt * 3); if (!a.jk) a.jp = on; }
+          if (a.jk > 0 && a.jp) { a.pose = poseK(a.jp, a.jk); a.ph = a.jp === POSE.SWAY ? Y.b * 1.5708 + a.off * 0.07 : Y.b * 1.5708 + (a.off - 3.1) * 0.05; }
+          if (Y.hop && (a.kind === 'kid' || a.cheerK > 0.7)) { a.hop = Math.abs(Math.sin(Y.b * 3.1416 + a.off * 0.1)) * 0.13 * Y.hop; continue; }
+        }
         a.hop = ch > 0.6 && (a.kind === 'kid' || a.cheerK > 0.8) ? Math.abs(Math.sin(t * 6 + a.off)) * 0.16 * ch : 0;
         const f = a.face || C.face;
         if (f) { const d = wrap(headingOf(f.x - a.x, f.z - a.z) - a.h); if (Math.abs(d) > 1.1 && a.base !== 1) a.h += d * Math.min(1, dt * 2); a.yaw = clamp(-d, -1.1, 1.1); }
@@ -100,8 +114,8 @@ export function createCrowd(E, max = 200) {
     frame() {
       const cam = R && R.camera ? R.camera() : null;
       const cx = cam ? cam.position.x : 0, cz = cam ? cam.position.z : 0;
-      let n = 0, f = 0;
-      for (const a of list) { const d2 = (a.x - cx) ** 2 + (a.z - cz) ** 2; if (d2 > 260 * 260) continue; if (d2 < 24 * 24) put(M.near, n++, a); else put(M.far, f++, a); }
+      let n = 0, f = 0; const NR = isLow(E) ? 12 * 12 : 24 * 24; // הפירוט המלא — רוב העלות של קהל גדול
+      for (const a of list) { const d2 = (a.x - cx) ** 2 + (a.z - cz) ** 2; if (d2 > 260 * 260) continue; if (d2 < NR) put(M.near, n++, a); else put(M.far, f++, a); }
       for (const [mesh, c] of [[M.near, n], [M.far, f]]) {
         mesh.count = c; mesh.visible = c > 0;
         if (!c) continue;

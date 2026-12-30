@@ -241,6 +241,12 @@ export function* buildHead(bld, F, q) {
     if (j === slitJ) { const xm = Math.max(Math.abs(b.P[a * 3]), Math.abs(b.P[(a + 1) * 3])); if (xm <= xe + 1e-6 && b.P[a * 3 + 2] < 0) continue; } // פתח הפה
     i.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
   }
+  // חיוך (ילדי המקהלה): זוויות הפה עולות ונמשכות מעט החוצה, והלחיים מתרוממות
+  if (F.smile) for (let v = 0; v < nV; v++) {
+    const k = v * 3, x = b.P[k], y = b.P[k + 1], ax = Math.abs(x); if (b.P[k + 2] > -0.04 || ax > 0.055) continue;
+    const g1 = F.smile * Math.exp(-(((ax - 0.024) / 0.0105) ** 2) - (((y - MOUTH_Y) / 0.013) ** 2)), g2 = F.smile * Math.exp(-(((ax - 0.034) / 0.014) ** 2) - (((y - MOUTH_Y - 0.026) / 0.013) ** 2));
+    p[k] += Math.sign(x) * 0.0022 * g1; p[k + 1] += 0.0062 * g1 + 0.0018 * g2; p[k + 2] -= 0.0022 * g2;
+  }
   fixWindingRadial(p, i, [O[0] + C0[0], O[1] + C0[1], O[2] + C0[2]]);
   const nm = computeNormals(p, i), n = new Array(nV * 3);
   for (let v = 0, k = 0; v < nV; v++, k += 3) {

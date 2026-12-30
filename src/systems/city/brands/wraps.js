@@ -11,7 +11,7 @@ import { loadHQ } from './local.js';
 import { createAtlas } from './atlas.js';
 
 const MAX = 8, R_BIG = 160, R_TAXI = 90;
-const WRAP = Object.keys(BRANDS).filter((id) => BRANDS[id].parts && BRANDS[id].parts.wrap && BRANDS[id].type !== 'cinema');
+const WRAP = Object.keys(BRANDS).filter((id) => BRANDS[id].parts && BRANDS[id].parts.wrap && BRANDS[id].type !== 'cinema' && id !== 'sportscenter'); // בלי פרסומת ספורט ברחובות. TRUCK נבנית מכאן, ולכן גם לא על משאיות
 const TRUCK_PREF = ['depot', 'shibolet', 'market', 'post', 'tools', 'cellar', 'flowers', 'icecream', 'dept', 'mall', 'fuel', 'books', 'fishing', 'antenna'];
 const TRUCK = TRUCK_PREF.filter((id) => BRANDS[id] && BRANDS[id].parts && BRANDS[id].parts.side).concat(WRAP.filter((id) => !TRUCK_PREF.includes(id) && BRANDS[id].parts.side));
 // תאים: 14 גדולים 1024×256 (2×7), 10 קטנים 204×256 בשורה התחתונה
