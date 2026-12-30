@@ -12,6 +12,7 @@ ok('מה שלא אוכל — לא נכנס', ['פיתיון לחם', 'ארגז �
 ok('מוכן לאכול', ['רוגלך — מגש', 'בורקס', 'עוגת שמרים', 'ריבת תפוחים', 'סלט גדול'].every((n) => (fromShop(n) || {}).ready));
 for (const r of RECIPES) { P.load({ ing: {} }); for (const k of Object.keys(r.need)) P.add(k, r.need[k]); ok('אפשר לבשל: ' + r.name, P.can(r.id) && P.take(r.id)); }
 P.load({ ing: { pasta: 1 } }); ok('ירקות מהחווה נחשבים', P.can('pasta') && P.farmCount('veg') === 2); P.take('pasta'); ok('ונלקחים מהתיק', bag.tomato === 1);
+bag.egg = 1; bag.goatmilk = 1; P.load({ ing: { bread: 1 } }); ok('ביצים וחלב מחיות החווה', P.can('breakfast') && P.take('breakfast') && !bag.egg && !bag.goatmilk);
 P.load(null); ok('משחק חדש: יש ממה להתחיל', P.can('omelet') && P.can('salad') && P.can('breakfast') && P.count('chicken') === 0);
 P.eat('chicken', 1); const f = P.fed(); ok('אכילה נותנת אנרגיה', f && f.k > 0.1 && f.left > 7, JSON.stringify(f)); ok('אחרי עוף אין גבינה, ויש סלט', P.whyNot('sandwich') && P.whyNot('גלידה') && !P.whyNot('salad'));
 H += 7; ok('אחר כך אפשר', !P.whyNot('sandwich')); H += 6; ok('האנרגיה נגמרת', P.fed() === null);

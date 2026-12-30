@@ -18,7 +18,7 @@ const FROM = [
 const READY = /רוגלך|בורקס|עוגת|מאפה|קופסת מאפים|קינוחים|כריך|גלידה|קופסה משפחתית|סורבה|ריבת|סלט|קינוח|דגים מלוחים|חטיפים|פיצה/;
 const TRAVEL = /לדרך|חם$/; // קפה ומאפה חם שאוכלים בדרך
 // התוצרת של החווה → מה היא במטבח
-export const FARM = { tomato: 'veg', cucumber: 'veg', veg: 'veg', pepper: 'veg', onion: 'veg', potato: 'veg', corn: 'veg', strawberry: 'fruit', melon: 'fruit', apple: 'fruit' };
+export const FARM = { tomato: 'veg', cucumber: 'veg', veg: 'veg', pepper: 'veg', onion: 'veg', potato: 'veg', corn: 'veg', strawberry: 'fruit', melon: 'fruit', apple: 'fruit', egg: 'egg', milk: 'milk', goatmilk: 'milk' /* מחיות החווה (r8-herd) */ };
 
 // how: board — רק חותכים ומסדרים · pan / pot — גם על האש. energy — שעות משחק של ריצה מהירה, k — כמה מהר יותר; mood — מצב רוח
 export const RECIPES = [
