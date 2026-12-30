@@ -54,9 +54,10 @@ try {
     // מקום ובנק
     E.add(3000, 'test');
     o.gate = [E.whyNot('corner'), E.businesses().some((b) => b.available)]; E.unlock('garage'); // סוף משימה 2
-    door('cafe'); o.far = [E.canBuyHere('corner'), E.buy('corner').ok, E.whyNot('corner')];
+    door('cafe'); o.far = [E.canBuyHere('corner'), E.whyNot('corner')];
     door('corner'); const m0 = E.money(); o.here = [E.canBuyHere('corner'), E.buy('corner').ok, m0 - E.money() === E.price('corner') - 100, E.own('corner'), E.buy('corner').ok];
     o.rank = E.standing(); E.sellBusiness('corner'); const mm = E.money(); E.buyBusiness('corner'); o.again = mm - E.money() === E.price('corner'); T.step(200);
+    E.add(3000, 'test'); o.far.push(E.canBuyHere('antenna'), E.buy('antenna').ok, E.own('antenna')); E.sellBusiness('antenna'); // מהטלפון, רחוק מהעסק
     o.locked = [E.buy('mall').ok, E.whyNot('mall')];
     o.xp0 = [E.whyNot('sole'), E.whyNot('co_port')]; for (let i = 0; i < 12; i++) T.emit('job:completed', { job: 'taxi', pay: 5000 }); o.xp1 = [E.career().xp, E.whyNot('sole'), E.whyNot('co_port')];
     const bk = E.nearestBank(); go(bk.x, bk.z); o.bank = [E.atBank(), E.buy('bakery').ok, E.own('bakery')];
@@ -84,7 +85,7 @@ try {
     return o;
   });
   ok('הדלתות ברשימה הן הדלתות שבעיר', r.doors.length === 0, r.doors.join());
-  ok('רחוק מהנכס — לא קונים, עם סיבה', !r.far[0] && !r.far[1] && /בנק המפרץ/.test(r.far[2]), r.far[2]);
+  ok('רחוק מהנכס — קונים מהטלפון', !r.far[0] && r.far[1] === null && !r.far[2] && r.far[3] && r.far[4], r.far.join());
   ok('לפני משימה 2 לא קונים, עם הסבר', /קודם תכיר את העיר/.test(r.gate[0]) && !r.gate[1], r.gate[0]);
   ok('ליד הדלת — קונים פעם אחת, במחיר הנכון', r.here.join() === 'true,true,true,true,false', r.here.join());
   ok('אבן דרך: תואר ומענק פעם אחת', r.rank.title === 'בעל עסק' && r.rank.next.n === 5 && r.again, JSON.stringify(r.rank));
