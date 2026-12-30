@@ -15,7 +15,7 @@ let bad = 0; const ok = (n, c, x = '') => { console.log((c ? '✓ ' : '✗ ') + 
 // ---- הלוח (בלי דפדפן) ----
 {
   let jump = 0, sum = 0; const seen = [];
-  for (let H = 0; H < 24 * 40; H++) {
+  for (let H = 0; H < 24 * 60; H++) {
     const a = seasonAt(1 + Math.floor(H / 24), H % 24), b = seasonAt(1 + Math.floor((H + 1) / 24), (H + 1) % 24);
     sum = Math.max(sum, Math.abs(a.w.reduce((x, y) => x + y) - 1)); for (let k = 0; k < 4; k++) jump = Math.max(jump, Math.abs(a.w[k] - b.w[k]));
     if (seen[seen.length - 1] !== a.id) seen.push(a.id);
@@ -23,11 +23,15 @@ let bad = 0; const ok = (n, c, x = '') => { console.log((c ? '✓ ' : '✗ ') + 
   ok('ארבע עונות לפי הסדר', seen.slice(0, 5).join() === [...SEASONS, 'spring'].join(), seen.join());
   ok('המעבר הדרגתי: עד 6% בשעת משחק, והמשקלים מסתכמים ל-1', jump < 0.06 && sum < 1e-9, jump.toFixed(3));
   ok('משחק חדש (יום 1, 17:00) מתחיל באביב מלא', seasonAt(1, 17).w[0] === 1);
+  let week = true; for (let d = 1; d <= 84; d++) { const q = seasonAt(d, 12); week = week && q.dayOf === ((d - 1) % 7) + 1 && q.left === 8 - q.dayOf && q.id === SEASONS[Math.floor((d - 1) / 7) % 4] && q.year === Math.floor((d - 1) / 28) + 1; }
+  ok('עונה = שבוע מראשון עד שבת, ושנה = 28 ימים', week);
+  let sh = 0; for (let k = 0; k < 8; k++) { const a = seasonAt(6 + k * 7, 17.99).w, b = seasonAt(7 + k * 7, 19.6).w; for (let e = 0; e < 4; e++) sh = Math.max(sh, Math.abs(a[e] - b[e])); }
+  ok('הדילוג על שבת לא מקפיץ את העונה', sh === 0, sh);
   const cnt = {}; let same = true;
-  for (let seed = 1; seed <= 30; seed++) { const W = createWeatherState(seed); for (let d = 0; d < 32; d++) for (let q = 0; q < 8; q++) { const H = d * 24 + q * 3 + 1, k = W.slot(H), s = seasonAt(d + 1, 12).id; (cnt[s] || (cnt[s] = {}))[k] = (cnt[s][k] || 0) + 1; } const F = W.forecast(100, 16); same = same && F.every((f) => f.kind === W.slot((f.day - 1) * 24 + f.hour + 1) && KINDS.includes(f.kind)); }
+  for (let seed = 1; seed <= 30; seed++) { const W = createWeatherState(seed); for (let d = 0; d < 56; d++) for (let q = 0; q < 8; q++) { const H = d * 24 + q * 3 + 1, k = W.slot(H), s = seasonAt(d + 1, 12).id; (cnt[s] || (cnt[s] = {}))[k] = (cnt[s][k] || 0) + 1; } const F = W.forecast(100, 16); same = same && F.every((f) => f.kind === W.slot((f.day - 1) * 24 + f.hour + 1) && KINDS.includes(f.kind)); }
   const wet = (s) => (cnt[s].rain || 0) + (cnt[s].storm || 0);
   ok('בקיץ כמעט אין גשם, ובחורף הרבה', wet('summer') * 8 < wet('winter') && wet('spring') < wet('winter'), JSON.stringify(cnt));
-  ok('שלג בעיר — רק בחורף, ולעתים רחוקות (עד 8% מהמשבצות)', !cnt.spring.snow && !cnt.summer.snow && !cnt.autumn.snow && cnt.winter.snow > 0 && cnt.winter.snow < 0.08 * 30 * 64, cnt.winter.snow);
+  ok('שלג בעיר — רק בחורף, ולעתים רחוקות (עד 8% מהמשבצות)', !cnt.spring.snow && !cnt.summer.snow && !cnt.autumn.snow && cnt.winter.snow > 0 && cnt.winter.snow < 0.08 * 30 * 112, cnt.winter.snow);
   ok('התחזית זהה ללוח', same);
   const F = createWeatherState(5).forecast(17, 48), q = daySummary(F, 2); ok('סיכום יום ושורת רדיו', q && q.parts.length === 4 && q.lo <= q.hi && /^תחזית למחר: .+ מעלות/.test(radioLine(F, 2, 'מחר')), radioLine(F, 2, 'מחר'));
 }
@@ -45,7 +49,7 @@ const year = await ev(() => {
   const at = (day, tod) => { C.setTime(tod, day); T.stepOnly(2); T.step(2); T.render(); return { day, s: R.season().id, calls: R.stats().calls, prog: info.programs.length, snow: +R.season().snowHills.toFixed(2) }; };
   R.setWeather('clear', 0);
   at(2, 12);
-  for (const d of [2, 4, 6, 8, 10, 12, 14, 16, 18]) { R.setWeather('clear', 0); out.push(at(d, 12)); }
+  for (const d of [2, 5, 9, 12, 16, 19, 23, 26, 30]) { R.setWeather('clear', 0); out.push(at(d, 12)); }
   return out;
 });
 console.log(JSON.stringify(year));
@@ -57,7 +61,7 @@ const calls = await ev(() => {
   R.setSeason(null); return o;
 });
 ok('אותן קריאות ציור בכל עונה', Math.max(...Object.values(calls)) - Math.min(...Object.values(calls)) <= 1, JSON.stringify(calls));
-ok('שלג בגבעות רק סביב החורף', year.filter((y) => y.snow > 0.5).every((y) => y.day >= 13 && y.day <= 16) && year.some((y) => y.snow > 0.9));
+ok('שלג בגבעות רק סביב החורף', year.filter((y) => y.snow > 0.5).every((y) => y.day >= 22 && y.day <= 28) && year.some((y) => y.snow > 0.9));
 
 const f = await ev(() => { // התחזית מתקיימת: שואלים מראש, ואז מגיעים לשם
   const T = window.__TC3D, R = T.api('render'), C = T.api('core'); C.setTime(9, 17); T.stepOnly(4 * 60 * 0 + 4);
@@ -93,6 +97,6 @@ const app = await ev(async () => {
 });
 ok('אפליקציית מזג האוויר: העונה, מחר והימים הבאים', /סתיו/.test(app.txt) && /מחר/.test(app.txt) && app.rows === 3, app.txt.replace(/\s+/g, ' ').slice(0, 220));
 if (process.argv.includes('--shot')) await page.screenshot({ path: process.argv[process.argv.indexOf('--shot') + 1] });
-const sv = await ev(() => { const T = window.__TC3D, R = T.api('render'); const o = R.season(); return { days: o.days, left: o.left }; }); ok('season()', sv.days === 4 && sv.left >= 1);
+const sv = await ev(() => { const T = window.__TC3D, R = T.api('render'); const o = R.season(); return { days: o.days, left: o.left }; }); ok('season()', sv.days === 7 && sv.left >= 1);
 ok('בלי שגיאות', !errs.length, errs.slice(0, 2).join(' | '));
 await browser.close(); await server.close(); process.exit(bad ? 1 : 0);

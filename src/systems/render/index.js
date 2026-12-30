@@ -1002,7 +1002,7 @@ export default function createRender() {
       if (wx.set(kind, Number.isFinite(transitionSec) ? transitionSec : 20)) ctx.emit('weather:changed', { kind, prev });
     },
     wetness: () => Math.round(wx.S.wet * 1000) / 1000,
-    // r8-seasons: העונה — { id, name, dayOf, left, next, w }, והתחזית — משבצות של 3 שעות (הראשונה: עכשיו, לפי מה שבאמת בחוץ)
+    // r8-seasons: העונה — { id, name, dayOf (1–7), days, left, next, nextName, year (מ-1), w }, והתחזית — משבצות של 3 שעות (הראשונה: עכשיו, לפי מה שבאמת בחוץ)
     season: () => { const q = seasonAt(ctx.clock.day, ctx.clock.tod); return { ...q, nextName: SEASON_NAME[q.next], days: SEASON_DAYS, snowHills: LOOK.snow, snowCity: LOOK.dust }; },
     forecast(n = 8) {
       const H = absHours(), F = wx.forecast(H, n), hold = wx.S.manualUntil;

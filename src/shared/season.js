@@ -1,13 +1,14 @@
 // העונות (r8-seasons) — מקום אחד לכל המשחק: איזו עונה עכשיו (לפי ימי המשחק), הצבעים שלה, והמדים המשותפים לשיידרים.
-// שנה = 16 ימי משחק: אביב, קיץ, סתיו, חורף — 4 ימים כל אחת. יום 1 הוא תחילת האביב. המעבר נמשך יום ורבע ואין בו קפיצה.
+// שנה = 28 ימי משחק: אביב, קיץ, סתיו, חורף — שבוע כל אחת, מיום ראשון עד שבת (כמו במשחק הישן). יום 1 הוא תחילת האביב.
+// המעבר נמשך יום ורבע, מתחילת יום ראשון: השעון מדלג על שבת (shared/shabbat.js), ומעבר שהיה מתחיל בה היה קופץ.
 // הצבע משתנה רק דרך מדים ודרך צבעי המופעים של העצים: אותן תוכניות שיידר, אותן קריאות ציור, בלי טעינה.
 //   render מחשב פעם בפריים וקורא ל-setLook; הקרקע (world), העיר והצמחייה רק קוראות.
 // השלג: בגבעות — מהפסגות ומטה, לפי קו גובה שיורד (tcSnow.w) ורק מצפון־מזרח (בעיר יש גגות גבוהים שהם לא הר). בעיר — אבק דק.
 
 export const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 export const SEASON_NAME = { spring: 'אביב', summer: 'קיץ', autumn: 'סתיו', winter: 'חורף' };
-export const SEASON_DAYS = 4;
-const TURN = 0.6; // ימים לפני גבול העונה ואחריו
+export const SEASON_DAYS = 7;
+const TURN = 1.25; // כמה ימים נמשך המעבר, מתחילת העונה
 
 const fr = (v) => v - Math.floor(v);
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -22,17 +23,17 @@ export function dayHash(day, salt = 0) {
 let forced = null; // ?season=winter / setSeason — לבדיקות ולצילומים
 export function forceSeason(id) { forced = SEASONS.includes(id) ? id : null; }
 
-/** העונה ביום ובשעה: id, name, w — המשקל של כל עונה (סכום 1), dayOf — היום בעונה (מ-1), left — ימים עד הבאה, next */
+/** העונה ביום ובשעה: id, name, w — המשקל של כל עונה (סכום 1), dayOf — היום בעונה (מ-1), left — ימים עד הבאה, next, year — מספר השנה (מ-1) */
 export function seasonAt(day, tod = 12) {
-  if (forced) { const i = SEASONS.indexOf(forced); return { id: forced, name: SEASON_NAME[forced], w: SEASONS.map((s, k) => (k === i ? 1 : 0)), dayOf: 2, left: 2, next: SEASONS[(i + 1) % 4] }; }
+  if (forced) { const i = SEASONS.indexOf(forced); return { id: forced, name: SEASON_NAME[forced], w: SEASONS.map((s, k) => (k === i ? 1 : 0)), dayOf: 2, left: SEASON_DAYS - 1, next: SEASONS[(i + 1) % 4], year: 1 }; }
   const t = Math.max(0, (Math.max(1, day) - 1 + tod / 24) / SEASON_DAYS), i = Math.floor(t) % 4, f = fr(t), T = TURN / SEASON_DAYS;
   const w = [0, 0, 0, 0];
   // הערב הראשון של המשחק כבר אביב מלא (לא מגיעים מחורף)
-  if (f < T && t >= 1) { const e = smooth(-T, T, f); w[i] = e; w[(i + 3) % 4] = 1 - e; }
-  else if (f > 1 - T) { const e = smooth(1 - T, 1 + T, f); w[(i + 1) % 4] = e; w[i] = 1 - e; }
+  if (f < T && t >= 1) { const e = smooth(0, T, f); w[i] = e; w[(i + 3) % 4] = 1 - e; }
   else w[i] = 1;
+  const year = Math.floor((Math.floor(Math.max(1, day)) - 1) / (SEASON_DAYS * 4)) + 1;
   const dayOf = ((Math.floor(Math.max(1, day)) - 1) % SEASON_DAYS) + 1;
-  return { id: SEASONS[i], name: SEASON_NAME[SEASONS[i]], w, dayOf, left: SEASON_DAYS - dayOf + 1, next: SEASONS[(i + 1) % 4] };
+  return { id: SEASONS[i], name: SEASON_NAME[SEASONS[i]], w, dayOf, left: SEASON_DAYS - dayOf + 1, next: SEASONS[(i + 1) % 4], year };
 }
 
 // ---------- המדים המשותפים ----------
