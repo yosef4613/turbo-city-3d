@@ -884,6 +884,7 @@ export default function create() {
       q.parts.push(c.pos);
       q.x0 = Math.min(q.x0, c.b[0]); q.x1 = Math.max(q.x1, c.b[1]); q.y0 = Math.min(q.y0, c.b[2]); q.y1 = Math.max(q.y1, c.b[3]); q.z0 = Math.min(q.z0, c.b[4]); q.z1 = Math.max(q.z1, c.b[5]);
     }
+    const MALL = world && world.poi ? world.poi.find((q) => q.id === 'mall') : null;
     for (const s of out.sides) {
       const t = pr[s.which];
       t.lod = -1; t.wr = s.wr; t.gr = s.gr;
@@ -896,6 +897,8 @@ export default function create() {
         t.meshes.push(m);
         t.wm = m;
         t.pz = s.pz;
+        // r8-light: הקניון אינו "בניין" אלא מבנה ציון, והמעבר המקדים לא כלל אותו: מולו כל פיקסל של חזית הוצלל 3.6 פעמים. כאן כל הקירות של האריח
+        t.mall = !!MALL && MALL.x > t.wBox.min.x && MALL.x < t.wBox.max.x && MALL.z > t.wBox.min.z && MALL.z < t.wBox.max.z;
         t.pm = addPrez(m, t, share(wAttr, s.pz[0], s.pz[1], s.wBox));
       }
       if (s.gBox) {
@@ -1066,6 +1069,7 @@ export default function create() {
   let prezWide = false;
   function setPrezRange(t) {
     if (!t.pm) return;
+    if (t.lod < 1 && t.mall) { t.pm.geometry.setDrawRange(t.wr[0], t.wr[1]); return; }
     const p = t.lod >= 1 ? 2 : prezWide && t.pz.length > 4 ? 4 : 0;
     t.pm.geometry.setDrawRange(t.pz[p], t.pz[p + 1]);
   }
