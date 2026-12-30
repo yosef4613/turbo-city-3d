@@ -326,7 +326,8 @@ export function createMarkers3d(heightAt) {
       const g = take('gate', used.gate++, gate);
       const { torus, glow, ring, m } = g.userData;
       const y = H(cp.x, cp.z);
-      const R = Math.min(9, (cp.radius || 18) * 0.5);
+      const R = cp.built ? 3.6 : Math.min(9, (cp.radius || 18) * 0.5);
+      torus.visible = glow.visible = !cp.built; // יש שם שער אמיתי (r8-north, הראלי) — רק הטבעת על הקרקע מסמנת מי הבא
       g.position.set(cp.x, y, cp.z);
       const h = cp.heading != null ? cp.heading : nextCp ? Math.atan2(nextCp.x - cp.x, -(nextCp.z - cp.z)) : 0;
       torus.rotation.set(0, -h, 0);

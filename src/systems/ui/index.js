@@ -759,6 +759,7 @@ export default function create() {
     openHelp() { return help ? help.openScreen() : false; },
     closeHelp() { return help ? help.closeScreen() : false; },
     showBrief(id) { return help ? help.showCard(id, { manual: true }) : false; },
+    briefOpen() { return help ? help.cardOpen() : false; },
     closeBrief() { return help ? help.closeCard('api') : false; },
     // r7-carnav: הניווט של מסך הרכב (carnav.js) — vehicles מצייר אותו בתא: { canvas, warm(), frame(…), stop(), state() }
     carNav: () => carNav,

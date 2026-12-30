@@ -17,7 +17,7 @@ export const CURB_H = 0.15;       // גובה המדרכה מעל הכביש
 
 const C = {
   // (r4-gfx-streets) אספלט אמיתי מחזיר ~9–11% מהאור (היה 4% — שחור); המרקם והכתמים — street/shader.js
-  asphalt: col('#5A5752'), asphaltHw: col('#5F5C57'), asphaltLane: col('#5E5A54'),
+  asphalt: col('#5A5752'), asphaltHw: col('#5F5C57'), asphaltLane: col('#5E5A54'), asphaltNorth: col('#7E7970'),
   pavers: col('#BDB6A8'), curb: col('#D6D0C3'), back: col('#CFC9BD'), stone: col('#CDBB98'), concrete: col('#B8B3AA'), grass: col('#6F9A4E'),
   dirt: col('#A08A68'), white: col('#EDEDE6', 1.05), yellow: col('#F2C230'), red: col('#C8312B'),
 };
@@ -89,6 +89,7 @@ export function* prepareRoadsSteps(world, env) { // (r4-load) yield בלולאו
     const pr = profileOf(e.cls, width, dist);
     // (סבב 5) גשר — אותה מדרכה כמו בגישה (בלי צומת "הצרה" בקצה הגשר); בכביש המהיר — רצועת שפה של 0.6 מ' במקום שוליים
     if (e.bridge && e.cls === 'highway') pr.sw = 0;
+    if (e.north && pr.surf === K.ASPHALT) pr.color = C.asphaltNorth; // הצפון (r8-north): אספלט ישן ובהיר — לא נבלע בחושך בערב
     if (e.tag === 'racetrack') { pr.sw = 0; pr.race = true; }
     if (e.tag === 'promenade') pr.sw = Math.max(pr.sw, 5);
     return { e, pts, arcS: s, L, dist, ...pr, trimA: 0, trimB: 0, tanA: null, tanB: null, marginA: 0, marginB: 0, xwA: false, xwB: false, samples: null };
@@ -1591,7 +1592,7 @@ function junction(j, E, g, mg, env, signalHeads, ctx) {
   // מילוי הצומת — אספלט. מניפה מהמרכז (צמודה לקרקע), ואם המצולע לא "כוכבי" מהמרכז — earcut (בלי גלישה החוצה)
   const q0 = E[L[0].ei];
   const surf = L.every((it) => E[it.ei].surf === K.STONE) ? K.STONE : L.every((it) => E[it.ei].surf === K.DIRT) ? K.DIRT : K.ASPHALT; // צומת של דרכי עפר — עפר (r8-north)
-  const jc = surf === K.STONE ? C.stone : surf === K.DIRT ? C.dirt : q0.e.cls === 'highway' ? C.asphaltHw : C.asphalt;
+  const jc = surf === K.STONE ? C.stone : surf === K.DIRT ? C.dirt : q0.e.cls === 'highway' ? C.asphaltHw : q0.e.north ? C.asphaltNorth : C.asphalt;
   const anyDeck = L.some((it) => it.deck != null);
   const yc = anyDeck ? PY.reduce((s, y) => s + y, 0) / Math.max(1, PY.length) : Y(cx, cz);
   let sgn = 0, star = true;

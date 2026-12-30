@@ -304,7 +304,10 @@ const race = {
   tick(M, s, st, E, dt) {
     const p = E.pos();
     if (st.phase === 'gather') {
-      if (D(p, st.start) <= 25 && p.vid) race.setup(M, s, st, E);
+      // נגד השעון (r8-north): הכרטיס נקרא לפני הזינוק ולא מכסה את הדרך — הספירה מתחילה כשסוגרים אותו, ולכל היותר אחרי 9 שניות
+      const card = s.clock && E.api('ui');
+      if (card && card.briefOpen && card.briefOpen() && (st.read = (st.read || 0) + dt) < 9) return null;
+      if (D(p, st.start) <= 25 && p.vid) { if (card && card.closeBrief) card.closeBrief(); race.setup(M, s, st, E); }
       return null;
     }
     if (st.phase === 'count') {
@@ -443,7 +446,7 @@ const race = {
     if (st.phase !== 'run') return st.start ? { x: st.start.x, z: st.start.z, radius: s.drift ? st.zone.radius : 25, label: 'קו הזינוק' } : null;
     if (s.drift) return { x: st.zone.x, z: st.zone.z, radius: st.zone.radius };
     const cp = st.cps[st.k];
-    return cp ? { x: cp.x, z: cp.z, radius: st.cpR, checkpoint: true } : null;
+    return cp ? { x: cp.x, z: cp.z, radius: st.cpR, checkpoint: true, built: cp.built } : null;
   },
   next(M, s, st) { return st.phase === 'run' && st.cps ? st.cps[st.k + 1] || null : null; },
   objective(M, s, st, E) {

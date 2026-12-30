@@ -6,6 +6,8 @@ import { K } from '../materials.js';
 import { FONT } from '../brands.js';
 import { LAMP_SODIUM } from '../lamps.js';
 import { PL, LAMP, C, mul, quadC, triOut, slab, blob, tube } from '../parks/prims.js';
+import { dressVillage } from './village.js';
+import { dressRally } from './rallysite.js';
 import { LAKE, NPIER, TRAIL, TRAIL_W, NROADS, nroad, pad, HOUSES, shopFront, lakeEdge, rallyGates, NORTH_HUB, trailBenches, LOOK } from '../../../shared/north.js';
 
 const TAU = Math.PI * 2;
@@ -189,7 +191,7 @@ export function buildNorthStatic(env) {
     g.box(s.x, y + 4.1, s.z, D * 2 + 0.6, 0.3, 1.15, s.heading, C('#1D2B33'), PL, { bottom: true });
     const cell = env.signBoard.cell(1400, 150, (c, w, h) => {
       c.fillStyle = '#c8321f'; c.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) for (let j = 0; j < 2; j++) { c.fillStyle = (i + j) % 2 ? '#fff' : '#161616'; for (const x of [0, w - 160]) if (i < 8) c.fillRect(x + i * 20, j * 75, 20, 75); }
-      c.direction = 'rtl'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.font = `900 104px ${FONT}`; c.fillText('ראלי היער', w / 2, h / 2 + 4);
+      c.direction = 'rtl'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.font = `900 104px ${FONT}`; c.fillText('ראלי היער', w / 2, h / 2 + 4); c.font = `800 44px ${FONT}`; c.fillText('זינוק', w - 215, h / 2 + 3); c.fillText('סיום', 215, h / 2 + 3);
     });
     for (const e of [1, -1]) { const h = s.heading + (e > 0 ? Math.PI : 0); env.signBoard.add(cell, new THREE.PlaneGeometry(D * 2 + 0.4, 1.12), s.x + Math.sin(h) * 0.17, y + 4.68, s.z - Math.cos(h) * 0.17, Math.PI - h, [0.15, 0.7]); }
     // קו הזינוק
@@ -220,5 +222,8 @@ export function buildNorthStatic(env) {
   sign(NORTH_HUB[0] + 14, NORTH_HUB[1] - 9, -Math.PI / 2 - 0.1, 3.3, 1.75, 1.7, guide([['אגם הצפון', 'up'], ['כפר האגם', 'up'], ['ראלי היער', 'up']]), { post: iron });
   { const P = nroad('fields').pts, i = P.length - 9, a = P[i - 1], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l; sign(P[i][0] - tz * 6.6, P[i][1] + tx * 6.6, Math.atan2(-tx, tz), 3.2, 1.2, 1.7, guide([['אגם וכפר', 'up'], ['ראלי היער', 'right']]), { post: iron }); }
   void STONE;
+  // סיבוב 2: החצרות, השוליים, הכיכר, שערי הראלי והצופים
+  const kit = { W, G, H, collide, sign, board, bench, lamp, ribbon, disc, rng, stat };
+  stat.people = [...dressVillage(env, kit), ...dressRally(env, kit)];
   return stat;
 }
