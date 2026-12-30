@@ -22,7 +22,7 @@ export function createAlbum({ ctx, call, state, changed }) {
   }
 
   // עמוד שהחיה או הצללית שלו באות ממערכת אחרת מופיע רק כשהמערכת הזאת במשחק ונותנת photoList: אפשר להכניס שורות לפני שהחיות מוזגו
-  const there = new Map(), has = (id) => there.get(id) || (Array.isArray(call(id, 'photoList', 0, 0, 0)) && (there.set(id, true), true)), from3 = (p) => (p.fish ? null : (p.shape && p.shape.api) || (p.find && p.find.api && !SRC[p.find.api] ? p.find.api : null)), live = () => all.filter((p) => !from3(p) || has(from3(p)));
+  const there = new Map(), has = (id) => there.get(id) || (Array.isArray(call(id, 'photoList', 0, 0, 0)) && (there.set(id, true), true)), from3 = (p) => (p.fish ? null : (p.shape && p.shape.api) || (p.find && p.find.api && !SRC[p.find.api] ? p.find.api : null)), live = () => all.filter((p) => (!from3(p) || has(from3(p))) && (!p.needs || !!call('city', p.needs))); // needs — חלק של העיר (city.funpark)
   // ---------- מה יש סביב ----------
   const at3 = new Vector3(), cars = [], shipsL = [], sec = () => (ctx.engine.now ? ctx.engine.now() : performance.now() / 1000);
   const SRC = {
@@ -53,6 +53,7 @@ export function createAlbum({ ctx, call, state, changed }) {
   /** רגעים: { hours, weather, sun, burst } — מה שקורה עכשיו בשמיים ובעיר */
   function moment(v, f, others) {
     const w = call('render', 'weather') || 'clear', t = ctx.clock.tod; if (f.hours && !inHours(t, f.hours)) return null; if (f.weather && !f.weather.includes(w)) return null; if (f.clear && w !== 'clear' && w !== 'partly') return null;
+    if (f.high && v.y < f.high) return null; if (f.at && Math.hypot(v.x - f.at[0], v.z - f.at[1]) > f.at[2]) return null; // מגובה, וליד מקום מסוים
     if (f.burst) { if (sec() - boom.t > 2.6) return null; const p = judge(v, { x: boom.x, y: boom.y - 14, z: boom.z, h: 28, w: 28, k: 0.4 }, {}); return p && { ...p, g: Math.max(2, p.g) }; }
     if (f.sun) { const s = call('render', 'sunDirection'); if (!s || s.y < -0.04 || rain(w)) return null; const q = { x: v.x + s.x * 900, y: v.y + s.y * 900 - 30, z: v.z + s.z * 900, h: 60, w: 60, k: 0.2 }, p = judge(v, q, { hidden: () => hidden(v, { ...q, h: 60 }, false) }); if (!p || p.why === 'hidden') return p; const off = Math.max(Math.abs(p.p.x), Math.abs(p.p.y)); return { ...p, g: off < 0.62 ? 3 : 2, why: off < 0.62 ? '' : 'side' }; }
     if (v.pitch < -0.5) return null; const nice = others.some((o) => o.g >= 2 && o.page.album !== 'moments'); return { g: nice ? 3 : 2, why: nice ? '' : 'with', p: { x: 0, y: 0, z: 50, s: 0.3 } };
@@ -63,10 +64,10 @@ export function createAlbum({ ctx, call, state, changed }) {
     const put = (page, r, q) => { if (!r) return; r.page = page; r.q = q; const c = best.get(page.id); if (better(r, c)) best.set(page.id, r); };
     for (const page of pages) {
       const f = page.find; if (!f || f.sky || (v.inside && f.api !== 'npc')) continue;
-      if (f.place) { const q = f.place, d = Math.hypot(q.x - v.x, q.z - v.z); if (d > (f.far || Math.max(420, (q.h || 20) * 14))) continue; const s = { x: q.x, y: q.y ?? (q.y = Math.max(0, call('world', 'heightAt', q.x, q.z) || 0)), z: q.z, h: q.h, w: q.w }; put(page, judge(v, s, { big: true, time: !!f.hours && !inHours(t, f.hours) }), s); continue; }
+      if (f.place) { const q = f.place, d = Math.hypot(q.x - v.x, q.z - v.z); if (d > (f.far || Math.max(420, (q.h || 20) * 14)) || (f.strict && !inHours(t, f.hours))) continue; const s = { x: q.x, y: q.y ?? (q.y = Math.max(0, call('world', 'heightAt', q.x, q.z) || 0)), z: q.z, h: q.h, w: q.w }; put(page, judge(v, s, { big: true, time: !!f.hours && !inHours(t, f.hours) }), s); continue; }
       for (const q of source(f.api, v.x, v.z)) {
         if (!fits(f, q)) continue; const h = q.h || f.h || 1, w = q.w || f.w || h, d2 = (q.x - v.x) ** 2 + (q.z - v.z) ** 2; if (d2 > (f.far || Math.min(NEAR * 3, Math.max(h, w) * 220)) ** 2) continue;
-        const s = { x: q.x, y: q.y || 0, z: q.z, h, w }; put(page, judge(v, s, { big: h > 5 || w > 9, dark: night && !f.night && !v.inside }), s);
+        const s = { x: q.x, y: q.y || 0, z: q.z, h, w, k: f.k || 1 }; put(page, judge(v, s, { big: h > 5 || w > 9, dark: night && !f.night && !v.inside }), s);
       }
     }
     let L = [...best.values()].sort((a, b) => (better(a, b) ? -1 : 1)), n = 0;

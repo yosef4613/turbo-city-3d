@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// מצלמת הטלפון, הגלריה, המסך הגדול והתמונות בבית — במקשים אמיתיים. שמונה חלקים שלא תלויים זה בזה, כל אחד פחות מדקה:
-//   node tests/goals/camera.mjs --part=shoot|gallery|save|home|places|reach|crew|safari [--shots=<תיקייה>] · TC3D_DIST
+// מצלמת הטלפון, הגלריה, המסך הגדול והתמונות בבית — במקשים אמיתיים. תשעה חלקים שלא תלויים זה בזה, כל אחד פחות מדקה:
+//   node tests/goals/camera.mjs --part=shoot|gallery|save|home|places|reach|crew|safari|park [--shots=<תיקייה>] · TC3D_DIST
 import fs from 'node:fs';
 import { launch, open } from '../ui/lib/menus_kit.mjs';
 const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1], PART = arg('part') || 'all', SHOTS = arg('shots'); if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -102,6 +102,20 @@ try {
       if (SHOTS && r.url) fs.writeFileSync(`${SHOTS}/saf_${kind}.jpg`, Buffer.from(r.url.split(',')[1], 'base64')); delete r.url; ok(`${kind}: צולם, נכנס לאלבום ולרשימת הספארי`, !r.err && r.added === 1 && r.page >= 2 && r.listed >= 1 && r.sil, r.err ? JSON.stringify(r) : `נוספו ${r.added}, ברשימת הספארי ${r.listed}, צללית ${r.sil}, ציון ${r.page}, מ-${r.best.d.toFixed(0)} מ', זום ${r.best.zoom}`);
     }
     await errs(G, 'ספארי'); await G.page.close();
+  }
+  if (on('park')) {
+    // בפארק הטיילת: בתוך תא של מתקן המצלמה לוקחת את העין של התא, והאלבום של הפארק מופיע
+    const G = await open(L, { q: '&goals&rq=low', size: { width: 960, height: 540 } }), A = (f, a) => G.ev(f, a), has = await A(() => !!(window.__TC3D.api('city').funpark && window.__TC3D.api('city').funpark()));
+    ok('אלבום הפארק מופיע רק כשהפארק במשחק', (await A(() => window.__TC3D.api('goals').album().pages().filter((p) => p.album === 'park').length)) === (has ? 10 : 0), has ? 'הפארק כאן' : 'אין פארק בענף הזה');
+    if (has) for (const id of ['wheel', 'coaster', 'carousel']) {
+      const r = await A(async (rid) => {
+        const T = window.__TC3D, F = T.api('city').funpark(), P = T.api('player'), C = T.api('ui').camera(), Al = T.api('goals').album(); T.setTime(14); if (P.mode() === 'drive') { P.exit(); T.stepOnly(90); } F.guest(rid); const R = F.ride(rid), at = R.at; P.teleport(at.x, at.z, at.h || 0, F.F); T.stepOnly(10); let i = 0; for (; i < 700 && F.state().mode !== 'riding'; i++) { if (i % 20 === 5) { T.input.tap('action'); } T.stepOnly(5); } if (F.state().mode !== 'riding') return { err: 'לא עלינו', st: F.state() };
+        T.stepOnly(rid === 'wheel' ? 60 * 55 : 200); for (let k = 0; k < 3; k++) T.step(1); const b = T.api('render').cameraPose(); if (!b) return { err: 'אין מצלמה בתא' }; const e0 = [b.x, b.y, b.z], o = C.open(); for (let k = 0; k < 22; k++) T.step(1); const s = C.state(), y0 = s.yaw; C.look(rid === 'wheel' ? 1.9 : y0 + 0.5, -0.12); for (let k = 0; k < 3; k++) T.step(1); const s2 = C.state(), body = P.puppetOn && P.puppetOn(), p = C.shoot(); for (let k = 0; k < 3; k++) T.step(1); const out = await p, ph = Al.photos()[0], bl = await Al.pics.blob(ph.id), url = await new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(bl); }); void out; void body;
+        let vis = null; T.api('render').scene().traverse((q) => { if (q.name === 'yosef' && q.isMesh) vis = q.visible && q.parent.visible; }); C.close(false); T.step(1); T.step(1); const back = !!T.api('render').cameraPose(), mode = F.state().mode; F.abort(); T.step(2); return { o, kind: s.kind, moved: Math.hypot(s.x - e0[0], s.y - e0[1], s.z - e0[2]), y: s2.y, turned: Math.abs(s2.yaw - y0), vis, back, mode, subj: (ph.subj || []).map((q) => q.id), url };
+      }, id);
+      if (SHOTS && r.url) fs.writeFileSync(`${SHOTS}/park_${id}.jpg`, Buffer.from(r.url.split(',')[1], 'base64')); delete r.url; ok(`מצלמה בתוך ${id}`, r.o && r.kind === 'ride' && r.moved < 40 && r.back && r.mode === 'riding' && !r.vis, JSON.stringify(r));
+    }
+    await errs(G, 'פארק'); await G.page.close();
   }
   if (on('places')) {
     // לא בזמן נהיגה, כן ברכב שעומד, בקרון הרכבל, ובעבודה של מרדכי
