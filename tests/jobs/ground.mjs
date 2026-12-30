@@ -41,7 +41,7 @@ try {
     return { job: j || null };
   });
   ok('העבודה "שירותי קרקע" ברשימת העבודות ופתוחה', prep.job && prep.job.available, JSON.stringify(prep.job));
-  const done = {};
+  const done = {}, waits = [];
   for (let attempt = 0; attempt < 7 && Object.keys(done).length < 3; attempt++) {
     const r = await page.evaluate(async () => {
       const T = window.__TC3D, M = T.api('missions'), V = T.api('vehicles'), P = T.api('player'), EC = T.api('economy');
@@ -68,6 +68,7 @@ try {
         const tg = j.target;
         if (j.phase === 'drive' || j.phase === 'deliver') V.teleport(vid, { x: tg.x, z: tg.z, heading: tg.h });
         if (j.phase === 'done' && j.kind === 'fuel' && a.target) V.teleport(vid, { x: a.target.x, z: a.target.z, heading: Math.PI });
+        if (j.phase === 'hooked' && j.planePhase === 'parked') out.waitHook = (out.waitHook || 0) + 0.25;
         if (j.phase === 'hooked' && j.planePhase === 'pushback') {
           out.hookedPush++;
           const v = V.get(vid), pl = T.state().traffic.transit.airport.planes.find((q) => q.id === j.plane);
@@ -87,13 +88,15 @@ try {
       if (a) M.abort();
       return out;
     });
-    console.log('  ניסיון', attempt + 1, JSON.stringify(r).slice(0, 260));
+    console.log('  ניסיון', attempt + 1, JSON.stringify(r).slice(0, 320));
+    if (r.kind === 'push') waits.push(r.waitHook || 0);
     if (r.ok && r.kind && !done[r.kind]) done[r.kind] = r;
   }
   const F = done.fuel, B = done.bags, Pu = done.push;
   ok('תדלוק: עלינו על המכלית, תדלקנו מול הכנף והחזרנו לחניון — שולם', F && F.phases.includes('work') && F.paid > 0, F ? `${F.phases.join('→')} · ₪${F.paid}` : 'לא נבחר');
   ok('מזוודות: פרקנו לעגלות והבאנו לדלת הכבודה — שולם', B && B.phases.includes('work') && B.phases.includes('deliver') && B.paid > 0, B ? `${B.phases.join('→')} · ₪${B.paid}` : 'לא נבחר');
   ok('דחיפה: הגורר מחובר והמטוס נדחף איתו — שולם', Pu && Pu.phases.includes('hooked') && Pu.hookedPush > 0 && Pu.paid > 0, Pu ? `${Pu.phases.join('→')} · דחיפה ${Pu.hookedPush} דגימות · ₪${Pu.paid}` : 'לא נבחר');
+  ok('מחובר לגורר: האישור מהמגדל מגיע תוך 2.5 דקות לכל היותר', waits.length > 0 && Math.max(...waits) <= 150, JSON.stringify(waits));
   const snap = await page.evaluate(() => { const g0 = window.__TC3D.api('render').scene().getObjectByName('airport-ground'); return g0.userData.ground.sim.snapshot().stats; });
   ok('השדה ספר את השירותים שהשחקן עשה', snap.playerJobs >= Object.keys(done).length && snap.playerJobs > 0, JSON.stringify({ playerJobs: snap.playerJobs }));
   ok('אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 3).join(' | '));
