@@ -136,7 +136,12 @@ const talk = {
   tick(M, s, st, E, dt) {
     if (st.phase === 'walk') { talk.walkTick(M, s, st, E, dt || 1 / 60); return null; }
     if (st.cineT > 0) { st.cineT -= dt || 1 / 60; if (st.cineT <= 0) { st.cineDone = true; talk.begin(M, s, st, E); } return null; }
-    if (st.pending && !E.busy(M)) talk.begin(M, s, st, E);
+    if (st.pending && !E.busy(M)) {
+      // השיחה חיכתה לסוף השורות הקודמות, והשחקן בינתיים הלך — חוזרים ל"דבר עם…" במקום לדבר מרחוק
+      const g = st.who && (E.npc(st.who) || st.home);
+      if (g && D(E.pos(), g) > 16) { st.pending = false; st.phase = 'walk'; st.req = { foot: true }; st.wt = 0; E.stepChanged(M); return null; }
+      talk.begin(M, s, st, E);
+    }
     return st.finished ? 'done' : null;
   },
   objective(M, s, st, E) {

@@ -605,6 +605,8 @@ export default function createPlayer() {
     position,
     positionInto: (o) => (o ? positionInto(o) : null),
     vehicle: () => (state === 'drive' || state === 'enter' ? vid : null),
+    // הרכב שנשמר עם השחקן: זה שנוהגים בו, או האחרון אם הוא קרוב (save)
+    savedVehicle: () => { const v = vid && V().get(vid), p = position(), n = v || (lastVid && V().get(lastVid)); return n && (v || Math.hypot(n.x - p.x, n.z - p.z) < 300) ? n.id : null; },
     lastVehicle: () => (lastVid && V().get(lastVid) ? lastVid : null),
     enter: (id) => enter(id),
     /** מרפסת גבוהה (rooms/highdeck.js): p = { ground(x, z) → y | null, boxes?: [{minX, maxX, minZ, maxZ, top}] } או null */
@@ -1215,6 +1217,7 @@ export default function createPlayer() {
           let id = o && o.vid;
           if (o && o.rack != null) id = ctx.api('city').bikeRackTake(o.rack); // הזוג נעלם מהמתקן ואופניים אמיתיים במקומו — באותו צעד
           if (!id) id = V().nearest(foot.x, foot.z, ENTER_RADIUS, enterable) || boatBeside() || ctx.api('moored').take(foot.x, foot.z, foot.y); // r6-moored: סירה חונה הופכת לרכב כשעולים עליה
+          if (!id && !missionHere()) { const C = ctx.api('city'); id = C.parkedLook ? C.parkedLook(foot.x, foot.z) : null; if (id) V().setLocked(id, false); } // r8-bikes: כלי חונה שעומדים מולו, לא רק צמוד
           const lk = id && V().moored ? V().moored(id) : null;
           if (lk && lk.lock) ctx.api('ui').toast(lk.lock, { kind: 'info', icon: 'anchor', ms: 2600 }); // r5-boats: סירה למכירה / בעבודה
           else if (id) enter((V().towedBy && V().towedBy(id)) || id); // רכב שמחובר לגרר לא נכנסים אליו — E לידו מכניס לגרר
@@ -1289,7 +1292,8 @@ export default function createPlayer() {
       // car — הרכב שנוהגים בו, או (ברגל) האחרון שנהגו בו אם הוא קרוב: עם הצבע, הנזק והמקום שלו
       const near = v || (lastVid && V().get(lastVid));
       const st = near && (v || Math.hypot(near.x - p.x, near.z - p.z) < 300) && V().saveState ? V().saveState(near.id) : null;
-      const cars = V().saveState ? mine.filter((id) => id !== (near && near.id)).map((id) => V().get(id)).filter((q) => q && q.driver === 'none' && !q.towedBy && Math.hypot(q.x - p.x, q.z - p.z) < 300).map((q) => V().saveState(q.id)).filter(Boolean) : [];
+      const kept = (id) => { const C = ctx.api('city'); return !!(C && C.leftHas && C.leftHas(id)); }; // כלי שנלקח ברחוב — city/street/left.js
+      const cars = V().saveState ? mine.filter((id) => id !== (near && near.id) && !kept(id)).map((id) => V().get(id)).filter((q) => q && q.driver === 'none' && !q.towedBy && Math.hypot(q.x - p.x, q.z - p.z) < 300).map((q) => V().saveState(q.id)).filter(Boolean) : [];
       return { mode: api.mode(), x: p.x, y: p.y, z: p.z, heading: p.heading, vtype: v ? v.type : null, cam: camIdx, car: st || null, ...(cars.length ? { cars } : null), wear: wardrobe.save(), own: bag ? bag.save(st ? near.id : null) : null };
     },
     load(s) {
@@ -1306,7 +1310,7 @@ export default function createPlayer() {
       if (state !== 'foot' || vid) dropVehicle(true);
       else if (lastVid && V().get(lastVid) && V().get(lastVid).driver === 'none') V().despawn(lastVid);
       lastVid = null;
-      for (const id of mine.splice(0)) { const q = V().get(id); if (q && q.driver === 'none') V().despawn(id); } // שאר הרכבים שלו מלפני הטעינה: מה שבשמירה חוזר למטה
+      for (const id of mine.splice(0)) { const q = V().get(id), C = ctx.api('city'); if (q && q.driver === 'none' && !(C && C.leftHas && C.leftHas(id))) V().despawn(id); } // שאר הרכבים שלו מלפני הטעינה: מה שבשמירה חוזר למטה
       for (const c of Array.isArray(s.cars) ? s.cars.slice(0, 3) : []) {
         if (!c || typeof c.type !== 'string' || !Number.isFinite(c.x) || !Number.isFinite(c.z)) continue;
         const boat = isBoat(c), ok = boat ? rescue.deep(c.x, c.z) : !rescue.badSpot(c.x, c.z);

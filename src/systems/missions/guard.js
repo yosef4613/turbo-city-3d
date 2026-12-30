@@ -447,6 +447,7 @@ export function createGuard(host) {
   }
 
   // ---------- צילום ----------
+  const OWN_NPC = /^(chase|follow|g_chase)$/;
   function vehRec(key, vid) {
     const v = vid && V().get(vid);
     if (!v) return null;
@@ -466,7 +467,8 @@ export function createGuard(host) {
     if (s.timeLimit) { const tg = host.currentTarget(); out.left = r1(s.timeLimit - M.stepT); out.frac = tg && d0 ? r3(clamp(DIST(p, tg) / d0, 0, 1)) : 1; }
     const add = (k, vid) => { const r = vehRec(k, vid); if (r) out.veh.push(r); };
     for (const role in M.vehicles) if (role[0] !== '_') add('role:' + role, M.vehicles[role]);
-    if (st.vid && s.type !== 'chase' && s.type !== 'follow') add('cargo', st.vid);
+    // רכב שהשלב נוהג בו (המרדף ב-g2) — לא מטען: השלב בונה אותו מחדש. קודם נשארה אחרי טעינה משאית ריקה באמצע הכביש, וחסמה את הנסיעה
+    if (st.vid && !OWN_NPC.test(s.type) && (vget(st.vid) || {}).driver !== 'ai') add('cargo', st.vid);
     if (p.vid) add('car', p.vid);
     if (s.on === 'missionCar') add('last', st.car || M.npcs[M.npcs.length - 1]);
     if (typeof H.save === 'function') { out.how = 'handler'; out.data = H.save(st, M, s, E) ?? null; } else out.data = ad.save(M, s, st);
@@ -553,6 +555,7 @@ export function createGuard(host) {
       // הרכב שהשחקן יושב בו קודם, ואז השאר (רכב אחד יכול להיות גם "התפקיד" וגם "המטען")
       const by = new Map();
       for (const rec of w.veh.slice().sort((a, b) => b.in - a.in)) {
+        if (rec.key === 'cargo' && !rec.in && OWN_NPC.test(M.step.type)) continue; // שמירה ישנה
         let vid = by.get(rec.vid);
         if (!vid) { vid = resolveVeh(rec, w.from); if (vid) by.set(rec.vid, vid); }
         if (!vid) continue;

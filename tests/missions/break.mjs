@@ -53,11 +53,11 @@ const CASES = {
   // מתרחקים כשדמות מחכה לשיחה: היא נשארת במקום שלה (גם אחרי שמירה וטעינה), והשיחה מתחילה רק כשחוזרים אליה
   talk_far: async (h) => h.ev(async () => {
     const { M, P, T } = B, out = [], N = T.api('npc'), D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-    await B.begin('m06', 1); await B.stepOn(); await B.run(1, 10); if (P.vehicle()) { P.exit(); T.step(60); }
+    await B.begin('m06', 2); if (P.vehicle()) { P.exit(); T.step(60); }
     const a = M.active(), g = N.get('shuki'), home = g && { x: g.x, z: g.z }, far = T.api('world').poi('city_square');
     P.teleport(far.x, far.z, 0); await B.run(8, 10);
     const b = M.active(), s1 = N.get('shuki'), me = P.position();
-    out.push(['רחוק: השיחה לא התחילה', a.stepId === 'm06.s3' && b.stepId === 'm06.s3' && b.phase === 'walk' && !b.scene, b.phase + ' ' + b.objective], ['ושוקי לא צץ ליד יוסף', !s1 || D(s1, me) > 100, s1 && Math.round(D(s1, me))]);
+    out.push(['רחוק: השיחה לא התחילה', a.phase === 'walk' && b.stepId === 'm06.s3' && b.phase === 'walk' && !b.scene, a.phase + '→' + b.phase + ' ' + b.objective], ['ושוקי לא צץ ליד יוסף', !s1 || D(s1, me) > 100, s1 && Math.round(D(s1, me))]);
     await B.reload(); const c = M.active(), s2 = N.get('shuki');
     out.push(['אחרי טעינה מרחוק: עדיין במקום שלו', !!c && c.phase === 'walk' && !!s2 && D(s2, home) < 12, s2 && Math.round(D(s2, home)) + " מ' מהמקום"]);
     P.teleport(home.x + 1.6, home.z, 0); await B.run(3, 10); const d = M.active();
