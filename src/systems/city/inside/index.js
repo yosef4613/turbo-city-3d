@@ -267,7 +267,7 @@ export function createInside({ env, ctx, shops }) {
         OWN[id] = {}; again(); toast(`מזל טוב! ${T.name} — שלך`, 'shop', 4600); ctx.emit('inside:owned', { id, brand: T.d.brand });
       } }, { label: 'מה יוצא לי מזה?', run: () => toast(`${N(b.income)} בכל שעה, גם כשאינך כאן. תוך ${Math.round(b.price / Math.max(1, b.income))} דקות היא מחזירה את המחיר`, 'coin', 5200) }] };
     }
-    const opts = [{ label: b.till > 0 ? `לקחת את הקופה · ${N(b.till)}` : 'הקופה ריקה כרגע', run: () => { const n = call('economy', 'collect', id) || 0; toast(n ? `לקחת ${N(n)} מהקופה` : 'עוד אין מה לקחת', 'coin'); again(); } }];
+    const opts = [{ label: b.till > 0 ? `לקחת את הקופה · ${N(b.till)}` : 'הקופה ריקה כרגע', item: b.till > 0 ? { gain: true, verb: 'לקחת את הכסף' } : { name: 'הקופה', state: 'ריקה כרגע', note: `כל שעה במשחק נכנסים ${N(b.income)}. אפשר לחזור אחר כך`, verb: 'הקופה עוד מתמלאת' }, run: () => { const n = call('economy', 'collect', id) || 0; toast(n ? `לקחת ${N(n)} מהקופה` : 'עוד אין מה לקחת', 'coin'); again(); } }];
     if (T.crates) opts.push({ label: 'לסדר את הסחורה', run: () => { shelving = 3; } });
     const up = call('economy', 'nextUpgrade', id), W = call('economy', 'candidates', id) || [];
     if (up) opts.push({ label: `לשדרג לרמה ${up.level} · ${N(up.price)} (עוד ${N(up.add)} לשעה)`, run: () => { if (call('economy', 'upgradeBusiness', id)) { again(); toast(`${T.name} — רמה ${up.level}!`, 'shop'); } else toast(up.reason || 'אין מספיק כסף', 'coin'); } });

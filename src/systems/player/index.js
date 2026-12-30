@@ -1401,6 +1401,8 @@ export default function createPlayer() {
           else if (!boat) spawnSaved(car, rescue.roadSpot(car.x, car.z, false));
         }
       }
+      // נשמר על גג גבוה (המלון, המגדלור, גשר השמיים): חוזרים לאותו גג. קודם יוסף מצא את עצמו למטה ליד המים, והמסוק שלו למעלה
+      if (s.mode !== 'drive' && Number.isFinite(s.y) && s.y - foot.y > 12) { const D = ctx.api('city').decks?.(); if (D) for (const id of D.list()) { const d = D.def(id), y = d && d.ground ? d.ground(s.x, s.z) : null; if (Number.isFinite(y) && Math.abs(y - s.y) < 2.5) { D.close(); D.open(id, { at: { x: s.x, z: s.z, heading: s.heading || 0 } }); break; } } }
       if (bag) bag.load(s.own, lastVid); // אחרי הרכב: תיק שהיה בתא המטען — בתא של הרכב שנטען. שמירה ישנה — ריק
     },
     snapshot() {

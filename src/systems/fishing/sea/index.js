@@ -90,7 +90,7 @@ export async function createSea(ctx, core) {
     const b = S.ex ? S.ex.b : G.rental && fleet.byId(G.rental.boat); if (!b || !b.vid || (b.mode !== 'moored' && !b.land) || call('player', 'mode') !== 'foot') { S.far = 0; return; }
     const p = P().position(), q = quay(b), w = b.land ? -1 : 1, dx = (p.x - q[0]) * w, dz = Math.abs(p.z - q[1]);
     if (b.land && !S.armed) { if (Math.hypot(dx, dz) > 2.2) S.armed = true; S.far = 0; return; } // הרגע ירד: לא עולים שוב בטעות לפני שהתרחק
-    if (dx < 0.95 && dx > -1 && dz < 2.4 && p.y < 4 && (ctx.input.axis('x') || ctx.input.axis('y')) && Math.sin(p.heading) * w < -0.25) { S.far += dt; if (S.far > 0.12) board(b); } else S.far = 0;
+    if (dx < 0.95 && dx > -1 && dz < 3.2 /* גם מפינת הרציף: 2.4 הוא בדיוק השפה, ושם עמדו מול הסירה ושום דבר לא קרה */ && p.y < 4 && (ctx.input.axis('x') || ctx.input.axis('y')) && Math.sin(p.heading) * w < -0.25) { S.far += dt; if (S.far > 0.12) board(b); } else S.far = 0;
   }
   function board(b) {
     S.b = b; S.at = b.land ? 'land' : 'berth'; S.home = false; core.hold('sea'); solids(true); prompt(null);
