@@ -6,18 +6,18 @@ import { openGame } from '../missions/human/human.mjs';
 const h = await openGame({ params: '&nosave&nomenu', quiet: true, shots: process.env.SH });
 let bad = 0;
 const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
-await h.ev(() => { const T = window.__TC3D, M = T.api('missions'); if (M.active()) M.abort(); T.api('police').setEnabled(false); T.setTime(12); T.api('render').scene().traverse((o) => { if (o.isLight) o.castShadow = false; }); });
+await h.ev(() => { const T = window.__TC3D, M = T.api('missions'); if (M.active()) M.abort(); T.api('police').setEnabled(false); T.setTime(12); });
 const at = async (x, z) => { await h.ev(([x, z]) => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles');
   if (!window.__lv) { const v = V.spawn({ type: 'tow_truck', x, z, heading: 0 }); window.__lv = v.id || v; }
   if (P.vehicle()) P.exit(true); V.teleport(window.__lv, { x, z, heading: 0 }); P.enter(window.__lv, true); window.__H.step(90); }, [x, z]); await h.real(1); };
 // שני צילומים של אותו מצב — עם הצמחייה ובלעדיה; משווים את האזור של הרכב (מרכז המסך, מתחת לאמצע).
-// בלי צללים: הצל של העץ על הרכב נעלם יחד עם הצמחייה, ונספר בטעות כעלים שמסתירים
-const pic = async (on) => { await h.ev((on) => { const T = window.__TC3D; T.api('render').scene().getObjectByName('world-vegetation').visible = on; T.render(); T.render(); }, on);
+// "בלעדיה" = העלים לא נצבעים, אבל הצל שלהם נשאר בשתי התמונות (כשהסתרנו את הצמחייה, הצל שנעלם מהרכב נספר בטעות כעלים)
+const pic = async (on) => { await h.ev((on) => { const T = window.__TC3D; T.api('render').scene().getObjectByName('world-vegetation').traverse((o) => { if (o.material) o.material.colorWrite = o.material.depthWrite = on; }); T.render(); T.render(); }, on);
   return h.page.screenshot({ type: 'png', clip: { x: 435, y: 345, width: 90, height: 95 } }); };
 const share = async () => { await h.page.setViewportSize({ width: 960, height: 540 });
   await h.ev(async () => { window.__H.draw(true); window.dispatchEvent(new Event('resize')); await new Promise((r) => setTimeout(r, 450)); window.__TC3D.api('render').renderer().setPixelRatio(1); });
   const a = await pic(true), b = await pic(false);
-  await h.ev(() => { window.__TC3D.api('render').scene().getObjectByName('world-vegetation').visible = true; window.__H.draw(false); }); await h.page.setViewportSize({ width: 192, height: 108 });
+  await h.ev(() => { window.__TC3D.api('render').scene().getObjectByName('world-vegetation').traverse((o) => { if (o.material) o.material.colorWrite = o.material.depthWrite = true; }); window.__H.draw(false); }); await h.page.setViewportSize({ width: 192, height: 108 });
   return h.ev(async (l) => { const px = []; for (const u of l) { const im = new Image(); im.src = 'data:image/png;base64,' + u; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); px.push(g.getImageData(0, 0, c.width, c.height).data); }
     const [a, b] = px; let same = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) < 90) same++;
     return +(same / (a.length / 4)).toFixed(3); }, [a.toString('base64'), b.toString('base64')]); };
