@@ -136,7 +136,7 @@ export class SignBoard {
     const H = Math.max(4, Math.ceil(top / 4) * 4);
     this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H;
     this.H = H;
-    if (cpu) this.canvas.getContext('2d', { willReadFrequently: true });
+    if (cpu) { this.canvas.getContext('2d', { willReadFrequently: true }).clearRect(0, 0, 1, 1); yield; } // הקצאת הזיכרון של הקנבס — צעד לעצמה
     for (let i = 0; i < this.cells.length; i++) { this.draw(i); yield; }
     this.tex = new THREE.CanvasTexture(this.canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace;
@@ -146,9 +146,9 @@ export class SignBoard {
     for (const it of this.items) nv += it.geo.attributes.position.count;
     const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), UV = new Float32Array(nv * 2), EM = new Float32Array(nv * 2);
     const v = new THREE.Vector3(), nm = new THREE.Matrix3();
-    let o = 0, ni = 0;
+    let o = 0, ni = 0, nk = 0;
     for (const it of this.items) {
-      if (++ni % 40 === 0) yield;
+      nk += it.geo.attributes.position.count; if (++ni % 40 === 0 || nk > 4000) { nk = 0; yield; } // r8-fast: גם לפי קודקודים (העלים של החווה: 31 מ"ש בצעד אחד)
       const c = this.cells[it.cell], g = it.geo, pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv;
       nm.getNormalMatrix(it.m);
       const u0 = c.x / W, du = c.pw / W, v0 = 1 - (c.y + c.ph) / H, dv = c.ph / H;

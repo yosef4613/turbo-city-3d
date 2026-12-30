@@ -140,7 +140,7 @@ export function createCropsDraw(R) {
     const g = new THREE.BufferGeometry(), col = new THREE.BufferAttribute(new Float32Array(n * 3), 3), uv = new THREE.Float32BufferAttribute(UV, 2);
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', uv); g.setAttribute('color', col);
     g.setIndex(IX); g.boundingSphere = sphere.clone();
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: soilTexture(), vertexColors: true })); m.material.name = 'farm-soil';
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: soilTexture(), vertexColors: true, side: THREE.DoubleSide })); /* דו־צדדי: אותה תוכנית כמו הכלים של הטרקטור */ m.material.name = 'farm-soil';
     m.name = 'farm-soil'; m.receiveShadow = true; m.castShadow = false; m.userData.shadow = false; m.userData.tcShadowSet = true; m.matrixAutoUpdate = false;
     group.add(m);
     return { m, col, uv, at };

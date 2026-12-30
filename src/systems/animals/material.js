@@ -4,6 +4,7 @@
 //   iB = (ראש למעלה/למטה, ראש לצד, זנב / נדנוד ראש של ציפור, נוסף: כנף — זווית בסיס · רצועה 0/1 · ליקוק כפה 0–1)
 //   iC = (צבע ראשי ארוז, פסים / עוצמת הגוון, צבע שני ארוז, כמה לבן) — putCol
 import * as THREE from 'three';
+import { planarAttrs } from '../../shared/planar.js';
 import { RIG } from './kit.js';
 
 export const ATTRS = ['iA', 'iB', 'iC'];
@@ -92,7 +93,7 @@ export function animalMaterial() {
 
 /** רשת אחת למין אחד. אותו חומר לכולם */
 export function animalMesh(geo, mat, max, name) {
-  for (const a of ATTRS) { const at = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); at.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(a, at); }
+  planarAttrs(geo, ATTRS, max);
   const m = new THREE.InstancedMesh(geo, mat, max);
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   m.count = 0; m.frustumCulled = false; m.name = name;
