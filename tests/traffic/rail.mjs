@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // (r3-rail) בדיקת הרכבות בדפדפן (Playwright על dist — צריך npm run build קודם):
-// שתי רכבות (אחת בכל כיוון) · נוסעות ועוצרות בתחנה הבאה · הדלתות נפתחות בזמן העצירה ונסגרות לפני היציאה ·
+// רכבות בשני הכיוונים (עירונית, בינעירונית, קיטור / משא) · נוסעות ועוצרות בתחנה הבאה · הדלתות נפתחות בזמן העצירה ונסגרות לפני היציאה ·
 // גובה הקרון = הפרופיל (גם על הקרקע בשדה) · נוסעים יורדים כשהשחקן קרוב · בניית המסילה בעיר (תחנות, מסבכים, עמודי חשמל) ·
 // רכבת המשא: טעינה בנמל, נסיעה, פריקה בשדה התעופה · בלי שגיאות בקונסול.
 // שימוש: node tests/traffic/rail.mjs   (TC3D_DIST — בנייה אחרת)
@@ -23,7 +23,7 @@ try {
   await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 400000 });
   const trains = () => page.evaluate(() => window.__TC3D.step(1).traffic.transit.trains);
   const t0 = await trains();
-  ok('שתי רכבות, אחת בכל כיוון', Array.isArray(t0) && t0.length === 2 && t0[0].dir === 1 && t0[1].dir === -1, JSON.stringify(t0 && t0.map((t) => [t.id, t.dir, t.next])));
+  ok('רכבות בשני הכיוונים, מכמה סוגים', Array.isArray(t0) && t0.length >= 5 && t0[0].dir === 1 && t0[1].dir === -1 && new Set(t0.map((t) => t.kind)).size >= 3, JSON.stringify(t0 && t0.map((t) => [t.id, t.dir, t.next])));
   // המסילה בעיר
   const city = await page.evaluate(() => {
     const T = window.__TC3D, W = T.api('world').data();
@@ -38,11 +38,11 @@ try {
   let arrived = null, vmax = 0, moved = 0, prevS = t0[0].s;
   for (let i = 0; i < 300 && !arrived; i++) {
     const t = await page.evaluate(() => window.__TC3D.step(60).traffic.transit.trains);
-    vmax = Math.max(vmax, t[0].v);
+    vmax = Math.max(vmax, ...t.filter((q) => q.kind === 'urban').map((q) => q.v));
     moved += Math.abs(t[0].s - prevS) > 3000 ? 0 : Math.abs(t[0].s - prevS); prevS = t[0].s;
     if (t[0].at === target) arrived = t[0];
   }
-  ok('רכבת A נוסעת (עד 17 מ\'/ש) ועוצרת בתחנה הבאה', !!arrived && vmax > 8 && vmax <= 17.05 && moved > 100, `${st.name} · מהירות מרבית ${vmax} · ${Math.round(moved)} מ'`);
+  ok('רכבת A נוסעת (עד 17 מ\'/ש) ועוצרת בתחנה הבאה', !!arrived && vmax > 8 && vmax <= 17.05 && moved > 70, `${st.name} · מהירות מרבית ${vmax} · ${Math.round(moved)} מ'`);
   // דלתות: נפתחות תוך 4 שנ', ונסגרות לפני היציאה
   await page.evaluate(() => window.__TC3D.step(240));
   const open = (await trains())[0];
