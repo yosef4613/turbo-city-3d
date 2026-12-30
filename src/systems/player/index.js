@@ -603,6 +603,8 @@ export default function createPlayer() {
     position,
     positionInto: (o) => (o ? positionInto(o) : null),
     vehicle: () => (state === 'drive' || state === 'enter' ? vid : null),
+    // הרכב שנשמר עם השחקן: זה שנוהגים בו, או האחרון אם הוא קרוב (save)
+    savedVehicle: () => { const v = vid && V().get(vid), p = position(), n = v || (lastVid && V().get(lastVid)); return n && (v || Math.hypot(n.x - p.x, n.z - p.z) < 300) ? n.id : null; },
     lastVehicle: () => (lastVid && V().get(lastVid) ? lastVid : null),
     enter: (id) => enter(id),
     /** מרפסת גבוהה (rooms/highdeck.js): p = { ground(x, z) → y | null, boxes?: [{minX, maxX, minZ, maxZ, top}] } או null */
@@ -1214,6 +1216,7 @@ export default function createPlayer() {
           let id = o && o.vid;
           if (o && o.rack != null) id = ctx.api('city').bikeRackTake(o.rack); // הזוג נעלם מהמתקן ואופניים אמיתיים במקומו — באותו צעד
           if (!id) id = V().nearest(foot.x, foot.z, ENTER_RADIUS, enterable) || boatBeside() || ctx.api('moored').take(foot.x, foot.z, foot.y); // r6-moored: סירה חונה הופכת לרכב כשעולים עליה
+          if (!id && !missionHere()) { const C = ctx.api('city'); id = C.parkedLook ? C.parkedLook(foot.x, foot.z) : null; if (id) V().setLocked(id, false); } // r8-bikes: כלי חונה שעומדים מולו, לא רק צמוד
           const lk = id && V().moored ? V().moored(id) : null;
           if (lk && lk.lock) ctx.api('ui').toast(lk.lock, { kind: 'info', icon: 'anchor', ms: 2600 }); // r5-boats: סירה למכירה / בעבודה
           else if (id) enter((V().towedBy && V().towedBy(id)) || id); // רכב שמחובר לגרר לא נכנסים אליו — E לידו מכניס לגרר
