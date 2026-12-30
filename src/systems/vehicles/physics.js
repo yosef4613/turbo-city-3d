@@ -395,7 +395,11 @@ export function stepFull(v, dt, E) {
   if (s.horse) { // טרוט 17 קמ"ש, דהירה (Shift) עד 41; רווח — קפיצה מעל גדר נמוכה (HORSE_JUMP)
     const vt = ctl.boost ? 11.4 : 4.7; v.jumpT = Math.max(0, (v.jumpT || 0) - dt);
     Fdrive = v.driver === 'player' && v.dir > 0 && !v.waterKill ? ctl.thr * s.m * (ctl.boost ? 3.4 : 2.4) * clamp((vt - fwdV) / 0.8, 0, 1) : 0;
-    if (ctl.hb && v.driver === 'player' && v.onGround && fwdV > 2 && v.jumpT <= 0) { v.jumpT = 1.1; v.vel.y = Math.max(v.vel.y, 0) + HORSE_JUMP; E.emit('horse:jump', { vid: v.id }); }
+    // S — הולך אחורה (6 קמ"ש); A/D בעמידה ובהליכה איטית — מסתובב במקום. בלי זה סוס שנעצר עם האף בגדר נשאר תקוע שם
+    if (v.driver === 'player' && v.dir < 0 && !v.waterKill) Fdrive = -ctl.thr * s.m * 2.6 * clamp((1.7 + fwdV) / 0.5, 0, 1);
+    if (v.driver === 'player' && v.onGround && Math.abs(fwdV) < 1.9) { const st = clamp(v.controls.steer || 0, -1, 1), k = 1 - Math.abs(fwdV) / 1.9; if (Math.abs(st) > 0.1) v.w.y += (-st * 1.9 - v.w.y) * Math.min(1, dt * 14) * Math.min(1, k * 1.6); }
+    if (ctl.hb && v.driver === 'player' && v.onGround && (fwdV > 2 || ctl.thr > 0.1) && v.dir > 0 && v.jumpT <= 0) { v.jumpT = 1.1; v.vel.y = Math.max(v.vel.y, 0) + HORSE_JUMP; E.emit('horse:jump', { vid: v.id }); }
+    if (v.jumpT > 0.25 && !v.onGround && ctl.thr > 0.1 && fwdV < 5.4) { v.vel.x += Math.sin(v.heading) * 26 * dt; v.vel.z -= Math.cos(v.heading) * 26 * dt; } // קפיצה מהמקום: נדחף קדימה גם באוויר
     ctl.hb = 0; v.crank += dt * (Math.abs(fwdV) < 0.15 ? 0 : 2.4 + Math.abs(fwdV) * 1.25) * sgn(fwdV); v.footDown = 0; v.pedaling = ctl.thr > 0.1;
   } else if (s.pedal) {
     if (v.driver === 'player' && v.dir > 0 && !v.waterKill && !v.destroyed) {

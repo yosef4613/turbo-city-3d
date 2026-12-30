@@ -58,7 +58,7 @@ const SHOP_DEFAULT = [['shops'], 'shop', 'pink'];
 const at = (d) => d && Number.isFinite(d.x) && Number.isFinite(d.z);
 const SPECIAL = [
   // חוות טורבו (r7-farm): פתח חנות התוצרת, שפונה אל החצר
-  (A) => { if (!(A('farm', 'markets') || []).length) return null; const b = BUILD.shop, [x, z] = farmW(b.u, b.v + b.d / 2), [ox, oz] = farmW(b.u, b.v + b.d / 2 + 1); return { id: 'farm', name: 'החווה — חוות טורבו', note: 'שדות, מטע וחנות התוצרת', cat: ['fun', 'shops'], icon: 'flower', tone: 'green', x, z, nx: ox - x, nz: oz - z }; },
+  (A) => { if (!(A('farm', 'markets') || []).length) return null; const b = BUILD.shop, [x, z] = farmW(b.u, b.v + b.d / 2), [ox, oz] = farmW(b.u, b.v + b.d / 2 + 1); return { id: 'farm', name: 'החווה — חוות טורבו', note: 'חיות, רכיבה על סוסים, שדות וחנות התוצרת', tags: 'סוס פרה כבשה עז תרנגולת ברווז חמור טרקטור פינת חי', cat: ['fun', 'shops'], icon: 'flower', tone: 'green', x, z, nx: ox - x, nz: oz - z }; },
   // הבתים: קו הסף שלהם; אם עוד אין — נקודת הדלת שב-POI
   (A, U) => { const sill = A('home', 'sill'); const n = U.ctx.api('home')?.neighbor?.sill(0); return (A('home', 'pois') || []).map((q) => {
     const mine = q.id === 'player_home', s = mine ? sill : n, p = s || q.door;
@@ -122,6 +122,11 @@ export function collect(U) {
         x: d.x - d.nx * 0.35, z: d.z - d.nz * 0.35, nx: d.nx, nz: d.nz, mine: mine.has(d.bid), shut: wanted ? 'המשטרה מחפשת אותך' : '' });
     }
   }
+  // מקומות שיש להם רק תווית במפה (מועדון הטיסה, חנות הסירות…): מופיעים בחיפוש בלבד — extra. מקום שכבר יש לו דלת ברשימה — לא פעמיים
+  for (const p of (U.map && U.map.pois) || []) {
+    if (!p.name || !at(p) || out.some((r) => Math.hypot(r.x - p.x, r.z - p.z) < 60 || r.name === p.name)) continue;
+    push({ id: 'poi_' + p.id, group: 'poi_' + p.id, src: 'poi', ref: p.id, name: p.name, cat: [], icon: p.icon || 'eye', tone: p.tone || 'steel', x: p.x, z: p.z, mine: false, shut: '', outdoor: 'על המפה', extra: true });
+  }
   return out;
 }
 
@@ -147,7 +152,7 @@ export function matches(U, r, q) {
   if (!words.length) return 1;
   const name = norm(r.name);
   if (words.every((w) => name.includes(w))) return 2; // בשם — ראשון ברשימה
-  const hay = name + ' ' + norm([districtOf(U, r), ...catsOf(r).map((c) => CAT_NAME[c]), r.note].join(' '));
+  const hay = name + ' ' + norm([districtOf(U, r), ...catsOf(r).map((c) => CAT_NAME[c]), r.note, r.tags].join(' '));
   return words.every((w) => hay.includes(w)) ? 1 : 0;
 }
 
