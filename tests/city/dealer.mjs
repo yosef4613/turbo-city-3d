@@ -25,6 +25,9 @@ try {
   // ---------- המפה והדרך ----------
   const w = await ev(() => { const W = H.T.api('world'), p = W.poi('car_dealer'), r = p && W.nearestRoad(p.x, p.z, 80); return { p, r, cars: H.E.vehicleCatalog().length }; });
   ok('הסוכנות במפה, ליד שדרה', !!w.p && !!w.r, w); ok('כל 12 הרכבים שבתצוגה בקטלוג', await ev((t) => t.every((x) => H.E.vehicleCatalog().some((c) => c.id === x)), [...new Set([0, 1, 2, 3].flatMap((n) => lineup(n).map((s) => s.type)))]));
+  // ---------- זאב מפנה לסוכנות, פעם אחת, כשיש כסף לרכב ראשון ----------
+  const hi = await ev(() => { const n = () => H.T.events(400).filter((e) => (e.type || e[0]) === 'dealer:hint').length; H.T.step(330); const a = n(); H.E.add(1000, 'test'); H.T.step(330); const b = n(), g = H.T.api('ui').gps(), p = H.T.api('world').poi('car_dealer'); H.T.step(660); return { a, b, c: n(), gps: !!g && Math.hypot(g.x - p.x, g.z - p.z) < 5 }; });
+  ok('עם מספיק כסף: הודעה אחת מזאב, והסוכנות מסומנת במפה', hi.a === 0 && hi.b === 1 && hi.c <= 1 && hi.gps, hi);
   // ---------- מגיעים ברכב, נכנסים מהשדרה וחונים ----------
   const D = DEALER, [ax, az] = toWorld(D.drive.x, -32), h0 = headingOf(0);
   await ev(([x, z, h]) => { if (H.P.mode() !== 'drive') H.P.enter(H.V.spawn('sedan', { x, z, heading: h }, { driver: 'none' })); H.V.teleport(H.P.vehicle(), { x, z, heading: h }); H.T.step(20); }, [ax, az, h0]);
