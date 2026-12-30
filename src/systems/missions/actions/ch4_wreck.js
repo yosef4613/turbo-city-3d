@@ -887,3 +887,5 @@ export function dressChest(p) {
   const o0 = p.open, d0 = p.dispose; p.open = (k) => { o0(k); lp.rotation.x = k * 1.9; }; p.glow = () => {}; p.dispose = () => { a.geometry.dispose(); l.geometry.dispose(); m.dispose(); if (p.mapMat) p.mapMat.dispose(); d0(); };
   return p;
 }
+// הסלעים והקצף — גם לסלעים שליד המגדלור (m31, st7_ship.js)
+export { rocksSteps };

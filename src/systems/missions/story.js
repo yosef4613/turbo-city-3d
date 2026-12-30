@@ -97,7 +97,8 @@ export async function loadStory(data) {
   // סיפורי הצד (data/story/side/*.json, sidestories/): אותה צורה, kind 'side' — לא חלק מסדר הסיפור
   const sides = (await loadSideStories(data).catch((e) => { console.warn('סיפורי הצד לא נטענו:', e); return []; })).map(normalizeDef);
   defs.push(...sides);
-  const main = order.slice(); // 30 המשימות (פרס סוף הסיפור, מהדורות החדשות)
+  // 30 המשימות הראשונות (פרס סוף הסיפור, מהדורות החדשות). פרק 7 ממשיך אחרי הסוף: chapters.json → finale אומר איפה הסיפור הראשון נגמר
+  const fin = order.indexOf((chapters && chapters.finale) || ''), main = fin >= 0 ? order.slice(0, fin + 1) : order.slice();
   insertSlots(order, defs);
   const lines = new Map();
   const walk = (o) => {

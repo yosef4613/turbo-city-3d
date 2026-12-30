@@ -41,7 +41,7 @@ export function withStage(H) {
       if (s.stage) { if (!MOD) loadStages(); open(M, s, st, E); }
     },
     tick(M, s, st, E, dt) {
-      if (s.stage && !st.stg && !st.stgOff) { open(M, s, st, E); if (!st.stg && s.type === 'scene' && (st.stgWait = (st.stgWait || 0) + (dt || 0)) < 12) return null; }
+      if (s.stage && !st.stg && !st.stgOff) { open(M, s, st, E); if (!st.stg && (s.type === 'scene' || s.type === 'show') && (st.stgWait = (st.stgWait || 0) + (dt || 0)) < 12) return null; }
       const g = st.stg;
       if (!g) return st.baseDone ? 'done' : H.tick(M, s, st, E, dt);
       const r = guard(st, s.stage, () => { g.k.tick(dt || 1 / 60); return g.tick ? g.tick(dt || 1 / 60) : undefined; });
@@ -100,6 +100,13 @@ export function withStage(H) {
 
 // שלב שכולו במה (type: 'scene')
 export const scene = { enter() {}, tick: () => 'done', target: () => null };
+// כמו scene, אבל השלב הפנימי נשמר: הבמה מחזירה save() → נתונים, ומקבלת אותם בכניסה הבאה ב-st.stgData (פרק 7, st7_*.js).
+// נקודת ביניים נשמרת בכל פעם ש-st.phase מתחלף (guard.watch)
+export const show = {
+  ...scene,
+  save: (st) => { const g = st.stg; if (!g || !g.save) return null; try { return g.save() ?? null; } catch { return null; } },
+  restore(M, s, st, E, data) { if (!data) return 'start'; st.stgData = data; if (st.stg && st.stg.load) st.stg.load(data); return true; },
+};
 
 // תפאורה של פרקים 5–6 בין השלבים והמשימות (העיר מתכוננת לסערה, קישוטי הפסטיבל) — נקרא מ-engine.update פעם בצעד
 export function ambientTick(E, dt, info) {

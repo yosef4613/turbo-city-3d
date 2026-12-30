@@ -1,4 +1,4 @@
-// פרקים 5–6: כל הבמות (stage) לפי מפתח, והתפאורה שביניהן. קובץ נפרד בבנייה (טעינה עצלה מ-stage.js).
+// פרקים 5–7: כל הבמות (stage) לפי מפתח, והתפאורה שביניהן. קובץ נפרד בבנייה (טעינה עצלה מ-stage.js).
 import { createKit } from './ch56_kit.js';
 import { STAGES as storm } from './ch5_storm.js'; // m21 אזהרת סערה, m22 הצלה בגשם
 import { STAGES as island } from './ch5_island.js'; // m23 האי מנותק
@@ -6,6 +6,9 @@ import { STAGES as secret } from './ch5_secret.js'; // m24 החצי השני, m2
 import { STAGES as race } from './ch6_deed.js'; // m26 נגד השעון, m27 מכונית המירוץ
 import { STAGES as fest } from './ch6_festival.js'; // m28 המגדלור, m29 ערב הפתיחה
 import { STAGES as final } from './ch6_final.js'; // m30 המירוץ הגדול והסיום
+import { STAGES as ship7 } from './st7_ship.js'; // m31 לילה טוב, אונייה
+import { STAGES as scope7 } from './st7_scope.js'; // m32 מישהו במגדלור
+import { STAGES as pool7 } from './st7_pool.js'; // m33 הקומקום והים
 export { ambient, ambientReset } from './ch56_ambient.js';
 export { createKit };
-export const STAGES = { ...storm, ...island, ...secret, ...race, ...fest, ...final };
+export const STAGES = { ...storm, ...island, ...secret, ...race, ...fest, ...final, ...ship7, ...scope7, ...pool7 };

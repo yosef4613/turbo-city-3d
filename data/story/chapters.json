@@ -3,6 +3,7 @@
  "title": "צוות טורבו וסוד המגדלור",
  "hero": "yosef",
  "start": "m01",
+ "finale": "m30",
  "afterStory": "free_roam_after_story",
  "chapters": [
   {
@@ -64,6 +65,15 @@
    "file": "data/story/missions_ch6.json",
    "missions": ["m26", "m27", "m28", "m29", "m30"],
    "endRadio": "radio.chapter_6"
+  },
+  {
+   "id": "ch7",
+   "num": 7,
+   "name": "האור השני",
+   "summary": "אונייה נוסעת אחרי האור, ישר אל הסלעים. מי כיבה את המגדלור לפני מאה שנה, ולמה? הפנקס של משפחת ברק, קומקום אחד, והתשובה שעל הגבעה.",
+   "color": "#e0b040",
+   "file": "data/story/missions_ch7.json",
+   "missions": ["m31", "m32", "m33"]
   }
  ]
 }
