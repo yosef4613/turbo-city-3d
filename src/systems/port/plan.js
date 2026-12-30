@@ -97,8 +97,8 @@ export function railRoute(term) {
 }
 // משאיות הכביש בתוך הנמל: מרחוב הרציף, מערבה, צפונה בנתיב היציאה של הערימה, ומזרחה בחזרה לרחוב
 export const GATE_IN = { x: 1300, z: 2767.5 }, GATE_OUT = { x: 1300, z: 2597.5 };
-export function truckRoute(inPose, outPose) {
-  return makeRoute([[inPose.x, inPose.z + 9], [inPose.x, GATE_IN.z, 8], [LANE_OUT, GATE_IN.z, 9], [LANE_OUT, GATE_OUT.z, 9], [outPose.x, GATE_OUT.z, 8], [outPose.x, GATE_OUT.z + 14]], 8);
+export function truckRoute(inPose, outPose, r = 9) {
+  return makeRoute([[inPose.x, inPose.z + 9], [inPose.x, GATE_IN.z, r - 1], [LANE_OUT, GATE_IN.z, r], [LANE_OUT, GATE_OUT.z, r], [outPose.x, GATE_OUT.z, r - 1], [outPose.x, GATE_OUT.z + 14]], 8);
 }
 export const CROSS = { x0: 1286, x1: 1314, z: 3033 }; // החצייה של רחוב הרציף
 
@@ -109,3 +109,5 @@ export const GATES = [
   { id: 'in', x: 1285, z: GATE_IN.z, dir: -1, hw: 3.4 }, { id: 'out', x: 1285, z: GATE_OUT.z, dir: 1, hw: 3.4 },
   { id: 's_in', x: 1285, z: SOUTH.zin, dir: -1, hw: 3.2 }, { id: 's_out', x: 1285, z: SOUTH.zout, dir: 1, hw: 3.2 },
 ];
+// הלולאה הדרומית: נכנסים מערבה ב-zin, פונים שמאלה פעמיים, ויוצאים מזרחה ב-zout
+export function southRoute(i, o) { const S = SOUTH; return makeRoute([[i.x, S.zin + 18], [i.x, S.zin, 7.5], [S.x0, S.zin, 6.2], [S.x0, S.zout, 6.2], [o.x, S.zout, 7.5], [o.x, S.zout + 14]], 7); }

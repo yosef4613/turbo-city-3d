@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import * as M from './mesh.js';
 import { boxGeo } from './boxes.js';
+import { roadTrailer, wideDoor } from './trailer_mesh.js';
+import { TR } from './trailer.js';
 import { SHAPES, COLORS, RTG, CENTER, BOX_H, OWNERS } from './plan.js';
 
 const NEAR = 1300;          // מ' מהמצלמה למרכז הנמל
@@ -40,7 +42,8 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     () => { sh.tr = one(M.ttractor()); sh.tl = one(M.ttrailer()); },
     () => { sh.stk = one(M.stackerBody()); sh.boom = one(M.stackerBoom()); },
     () => { nums = M.createNumbers(96); group.add(nums.mesh); },
-    () => { sh.door = one(doorGeo()); },
+    () => { sh.door = one(doorGeo()); const w = wideDoor(); sh.wide = F.shape(w); free(w); },
+    () => { const P = roadTrailer(); sh.road = F.shape(P); free(P); },
   ];
   function doorGeo() { // פתח טעינה של מחסן: מסגרת וחלל כהה
     const g = new THREE.BufferGeometry(), P = [], N = [], C = [];
@@ -65,7 +68,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     nums.setSlot(k, b.num, b.ty === 'tank' ? -1 : b.own, COLORS[b.ci]);
     return k;
   }
-  const _m = new THREE.Matrix4(), _o = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  const _e = new THREE.Euler(), _m = new THREE.Matrix4(), _o = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   const put = (id, x, y, z, h, col = WHITE, sx = 1, sy = 1, sz = 1) => { _q.setFromAxisAngle(UP, -h); _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz)); F.put(id, _m, col); };
   let cam = null, clock = 0, count = 0, draws = 0;
   // יחידה (מכולה אחת או שתיים) לפי מטריצה של תחתית המרכז
@@ -136,7 +139,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     _q.setFromAxisAngle(UP, -q.h); _o.makeRotationFromQuaternion(_q);
     _m.makeRotationX(Math.atan2(ty - py, fw)).premultiply(_o).setPosition(px, py, pz);
     _m.scale(_s.set(1, 1, len)); F.put(sh.boom, _m, WHITE);
-    put(sh.s20, q.bx, q.gy + q.top, q.bz, q.h + Math.PI / 2);
+    put(q.len > 9 ? sh.s40 : sh.s20, q.bx, q.gy + q.top, q.bz, q.h + Math.PI / 2);
   }
   // ציור נוסף (shift.js): { active(d2xz) → bool, draw(K) }
   const extra = [], K = { F: null, M4: THREE.Matrix4, d2: d2xz, sh, put, stacker: drawStacker, drawBox };
@@ -155,10 +158,12 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     if (!F || !camera) return;
     cam = camera.position;
     const inPort = d2xz(CENTER.x, CENTER.z) < NEAR * NEAR && ahead(camera);
-    let any = inPort;
-    if (!any && road.ready()) for (const t of road.trucks) if (d2xz(t.x, t.z) < 420 * 420) { any = true; break; }
+    let any = inPort; K.F = F;
+    if (!any && road.ready()) for (const t of road.trucks) if (t.vid && d2xz(t.x, t.z) < 420 * 420) { any = true; break; }
     if (!any && rail && d2xz(rail.air.x, rail.air.z) < 700 * 700) any = true;
     if (!any && road.ready()) for (const d of road.dests) if (d2xz(d.D.x || d.D.d1, d.D.z || d.D.face) < 420 * 420) { any = true; break; }
+    if (!any) for (const r of road.rigs.list) if (d2xz(r.x, r.z) < 420 * 420) { any = true; break; }
+    if (!any && road.ready()) for (const l of road.legs.values()) for (const d of l) if (d.leg.bay && d2xz(d.leg.bay.x, d.D.face) < 420 * 420) { any = true; break; }
     if (!any) for (const e of extra) if (e.active(d2xz)) { any = true; break; }
     if (still) still.mesh.visible = any && inPort;
     if (!any) { if (nums && nums.mesh.visible) { nums.begin(); nums.end(); } return; }
@@ -194,16 +199,25 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
       drawUnit(u);
     }
     if (inPort) for (const b of held) if (b.at.f !== draws) letGo(b); // נלקחה מהערימה (משאית, קרון, אונייה) או יצאה מהנמל
-    // על משאיות הכביש: התנוחה המדויקת של הרכב המצויר
+    // על משאיות הכביש (וכל ראש תורן, גם של השחקן): הנגרר והמטען לפי התנוחה המדויקת של הרכב המצויר
+    const rl = road.rigs.list;
+    for (let i = 0; i < rl.length; i++) {
+      const r = rl[i], o = ctx.api('vehicles').object3d(r.vid);
+      if (!o || (!r.semi && !r.cargo && !r.cars) || d2xz(o.position.x, o.position.z) > 420 * 420 || (r.own && r.own.hid)) continue;
+      _o.compose(o.position, o.quaternion, _s.set(1, 1, 1));
+      if (r.cars) { road.drops.cars(K, _o, r.cars, r.seed || 0); continue; }
+      if (r.semi) { // הפין על צלחת הגרירה; השיפוע — בין הפין לסרנים
+        _p.set(0, r.py, r.pz).applyMatrix4(_o);
+        const y0 = _p.y - r.py, pitch = Math.atan2(y0 - (r.y1 + 0.02), 9.6);
+        _e.set(pitch, -r.th, 0, 'YXZ'); _o.compose(_p.setY(y0), _q.setFromEuler(_e), _s.set(1, 1, 1)); F.put(sh.road, _o, WHITE);
+        _u.makeTranslation(0, TR.y, TR.z).premultiply(_o);
+      } else _u.makeTranslation(0, M.CONT_DECK.y, M.CONT_DECK.z).premultiply(_o);
+      if (r.cargo) for (const b of r.cargo.boxes) drawBox(b, _u);
+    }
     if (road.ready()) {
-      const V = ctx.api('vehicles');
-      for (const t of road.trucks) {
-        if (!t.vid || !t.cargo || t.hid) continue;
-        const o = V.object3d(t.vid);
-        if (!o || d2xz(o.position.x, o.position.z) > 420 * 420) continue;
-        _o.compose(o.position, o.quaternion, _s.set(1, 1, 1));
-        _u.makeTranslation(0, M.CONT_DECK.y, M.CONT_DECK.z).premultiply(_o);
-        for (const b of t.cargo.boxes) drawBox(b, _u);
+      for (const l of road.legs.values()) for (const d of l) {
+        const q = d.leg.bay; if (!q || d2xz(q.x, q.D.face) > 420 * 420) continue;
+        put(sh.wide, q.x, rail.groundAt(q.x, q.D.face + 1), q.D.face, 0); if (q.t >= 0) drawStacker(q);
       }
       for (const d of road.dests) {
         const D = d.D;

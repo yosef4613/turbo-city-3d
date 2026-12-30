@@ -519,7 +519,7 @@ export default function create() {
   const portObstacle = (ref, x, z, h, v, len, w) => addObstacle(ref, x, z, h, v, len, w, null);
   function buildObstacles() {
     clearPseudos();
-    if (transit && transit.port && (focus.x - 1300) ** 2 + (focus.z - 3033) ** 2 < 420 * 420) transit.port.obstacles(portObstacle); // גוררי הנמל שחוצים את רחוב הרציף
+    if (transit && transit.port) transit.port.obstacles(portObstacle); // גוררי הנמל שחוצים את רחוב הרציף, ונגררים של משאיות (systems/port/trailer.js)
     if (!focus.ok) return;
     if (FV.on && FV.alt > 6) { /* r5-fly: השחקן באוויר — לא מכשול בכביש (הרכבים מתחתיו עצרו וצפרו) */ } else if (focus.mode === 'drive' && focus.vid) {
       const sp = focus.spec || FALLBACK_DIMS;

@@ -14,6 +14,8 @@ export function createPort(E, group, freight) {
   const { ctx } = E;
   const rng = ctx.rng('port');
   const groundAt = (x, z) => heightAt(x, z);
+  // הגובה שעליו נוסעים בעיר: כביש, מדרכה או סיפון של גשר
+  const roadAt = (x, z) => { const h = heightAt(x, z), C = ctx.api('city'), r = C && C.heightOnRoad ? C.heightOnRoad(x, z) : null; return typeof r === 'number' && r > h - 0.5 ? r : h; };
   const T0 = freight ? freight.terms[0] : null, T1 = freight ? freight.terms[1] : null;
   const rail = freight ? { x: T0.x, z: T0.z, y: T0.y, h: RAIL_H, air: { x: T1.x, y: T1.y, z: T1.z }, airCrane: null, groundAt, wagonMatrix: freight.wagonMatrix, wagonPos: freight.wagonPos } : { h: RAIL_H, y: 0, air: { x: 1e9, y: 0, z: 1e9 }, groundAt, wagonMatrix: () => false };
   const pl = { x: 0, z: 0, half: 0 };
@@ -26,12 +28,12 @@ export function createPort(E, group, freight) {
   };
   const events = [];
   const sim = createPortSim({ rng, groundAt, rail: freight ? rail : null, crossClear, playerAt: () => (plOk ? pl : null) });
-  const road = createRoad(E, sim, { groundAt, playerAt: () => (plOk ? pl : null), log: (t, what) => { events.push([Math.round(sim.S.t), t.id, what]); if (events.length > 40) events.shift(); if (what === 'delivered') PORT.delivered = (PORT.delivered || 0) + 1; } });
+  const road = createRoad(E, sim, { groundAt, roadAt, playerAt: () => (plOk ? pl : null), log: (t, what) => { events.push([Math.round(sim.S.t), t.id, what]); if (events.length > 40) events.shift(); if (what === 'delivered') PORT.delivered = (PORT.delivered || 0) + 1; } });
   const view = createView({ ctx, group, sim, road, far: E.far, rail });
   PORT.trucks = true;
   const shift = PORT.shift = createShift({ ctx, sim, road, groundAt }); // משמרות השחקן (missions/jobs/port.js)
   const ferry = createFerry(E); // המעבורת לאי
-  view.extra.push(shift, ferry.extra);
+  view.extra.push(shift, ferry.extra, road.drops);
 
   // ---------- הרכבת: הקרונות הם מחזיקים בפנקס; בשדה התעופה עגורן שני פורק ----------
   const W = sim.S.wagons;
@@ -117,9 +119,10 @@ export function createPort(E, group, freight) {
     yardCars() { const l = road.yardCars(); ferry.yardCars(l); return l; },
     haulAcc: road.acc, onDrop: road.onDrop,
     // הגוררים שחוצים את רחוב הרציף — מכשול לתנועה
-    obstacles(add) { for (const t of sim.S.tractors) if (t.z > 3020 && t.x > 1284 && t.x < 1324) { const m = 6; add(t, t.x - Math.sin(t.th) * m, t.z + Math.cos(t.th) * m, t.th, t.v, 16, 2.6); } },
+    obstacles(add) { road.rigs.obstacles(add); if ((focus.x - 1300) ** 2 + (focus.z - 3033) ** 2 > 420 * 420) return; for (const t of sim.S.tractors) if (t.z > 3020 && t.x > 1284 && t.x < 1324) { const m = 6; add(t, t.x - Math.sin(t.th) * m, t.z + Math.cos(t.th) * m, t.th, t.v, 16, 2.6); } },
     // קיר לשחקן ברגל (כמו קרונות הרכבת)
     near(x, z, r, out) {
+      if (road.rigs.list.length) { const P = ctx.api('player'); road.rigs.near(x, z, r, out, P && P.vehicle ? P.vehicle() : null); }
       if ((x - CENTER.x) ** 2 + (z - CENTER.z) ** 2 > 420 * 420) return;
       for (const t of sim.S.tractors) { const mx = t.x - Math.sin(t.th) * 5, mz = t.z + Math.cos(t.th) * 5; if ((mx - x) ** 2 + (mz - z) ** 2 < (r + 9) ** 2) out.push({ x: mx, y: t.gy, z: mz, heading: t.th, len: 15.5, w: 2.6, h: 3.4, side: t.v > 0.5, v: t.v }); }
     },
