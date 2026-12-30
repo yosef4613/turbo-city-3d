@@ -259,6 +259,7 @@
 
 /* ===== בחירה ===== */
 .tcui .choice { position: absolute; left: 50%; bottom: 150px; transform: translate(-50%, 16px); width: 560px; padding: 18px 20px 14px; opacity: 0; pointer-events: none; transition: opacity var(--ui-dur) var(--tc-ease), transform var(--ui-dur) var(--tc-ease); zoom: var(--ui-k); }
+.tcui.choosing .actprompt { visibility: hidden; }
 .tcui .choice.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .tcui .choice .q { font-size: var(--tc-fs-lg); font-weight: 700; margin-bottom: 12px; text-align: center; }
 .tcui .choice .opts { display: flex; flex-direction: column; gap: 8px; }

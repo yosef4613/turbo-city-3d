@@ -133,18 +133,16 @@ const tow_story = {
         const k = st.hold / HOLD_S;
         if (st.phase !== 'hooking') { st.phase = 'hooking'; st.from = { x: c.x, z: c.z, heading: c.heading }; st.H = null; }
         st.hookT = k * 2.4;
-        st.lift = clamp((k - 0.5) / 0.5, 0, 1);
-        const kk = clamp(k / 0.62, 0, 1);
+        if (!st.realTow) st.realTow = st.bed = !!V.attachTow(st.tvid, st.car, { slide: true });
+        V.towSlide(st.tvid, tow.climb(k)); // הניידת עולה ברמפות על המשטח, ונשארת עליו כל הדרך
         { // מהצד: יוסף ליד הידית, והניידת עולה על הגרר
           const u = smooth(k), L = specOf(E, st.tvid).len || 6.8, a = carPoint(E, st.tvid, LEVER_SIDE * (8.6 - 1.2 * u), -L / 2 - 4.6 + 2.4 * u), b = carPoint(E, st.tvid, 0, -L / 2 - 1.2 + 1.4 * u), y = groundY(E, a.x, a.z);
           player(E).cameraCut({ x: a.x, y: y + 2.1, z: a.z, lx: b.x, ly: y + 1.25, lz: b.z, fov: 48, duration: 5, then: 'hold' }); st.cam = true;
         }
-        tow.follow(E, st, E.vehicle(st.tvid), dt, kk);
         if ((st.rt = (st.rt || 0) - dt) <= 0) { st.rt = 0.28; E.play('gearShift'); }
         if (Math.round(k * 20) !== st.pk) { st.pk = Math.round(k * 20); M.dirty = true; }
         if (k >= 1) {
-          st.phase = 'tow'; st.lift = 1;
-          st.realTow = !!V.attachTow(st.tvid, st.car);
+          st.phase = 'tow'; V.towSlide(st.tvid, 1);
           player(E).setAction(null); st.pull = false; E.play('clank');
           if (N && st.who && N.get(st.who)) { const r = N.riding(st.who); if (!r || r.phase !== 'in') N.board(st.who, { vid: st.car, seat: ['front', 'rearR'], priority: 2, instant: true }); }
           tow_story.set(M, st, 'tow');
@@ -203,8 +201,8 @@ const tow_story = {
       case 'hook': return n ? 'F — קח את הוו של הכננת' : 'לך אל הכננת, מאחורי הגרר';
       case 'haul': return n ? 'F — חבר את הוו לניידת' : 'משוך את הכבל אל הניידת';
       case 'clip': return 'מחבר את הוו…';
-      case 'lever': return !n ? 'לך אל ידית ההרמה, בצד הגרר' : st.pull ? `מרים את הניידת… ${Math.round(((st.hold || 0) / HOLD_S) * 100)}%` : 'F — החזק: הרם את הניידת';
-      case 'tow': return s.horn && st.aired && !st.horned ? 'H — צפור שלום למאזינים!' : `גרור את הניידת למוסך · מצב ${Math.round(st.cond)}%`;
+      case 'lever': return !n ? 'לך אל ידית ההרמה, בצד הגרר' : st.pull ? `הכננת מושכת את הניידת… ${Math.round(((st.hold || 0) / HOLD_S) * 100)}%` : 'F — החזק: העלה את הניידת על הגרר';
+      case 'tow': return s.horn && st.aired && !st.horned ? 'H — צפור שלום למאזינים!' : `הבא את הניידת למוסך · מצב ${Math.round(st.cond)}%`;
       case 'drop': return 'F — הורד את הניידת';
       case 'lowering': return 'מוריד את הניידת…';
       default: return s.objective;
