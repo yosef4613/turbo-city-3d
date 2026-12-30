@@ -83,6 +83,7 @@ export function createPlaces(U, env) {
       const r = d.r || 15;
       const q = (d.x - p.x) ** 2 + (d.z - p.z) ** 2;
       if (q > r * r || q >= bd) continue;
+      if (d.shy && missionHere()) continue; // shy: לא נפתח כשהמשימה קורית ממש כאן (דיג ליד המזח של m12 ו-m20) — ההנחיה מוסתרת, ו-F היה פותח בהפתעה
       if (d.when) { let ok = false; try { ok = !!d.when(); } catch { ok = false; } if (!ok) continue; }
       bd = q; best = d;
     }

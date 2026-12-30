@@ -160,6 +160,9 @@ export function createEngine(ctx, story, acts) {
   }
   // רכב של צי טורבו (turbo_tow, turbo_ambulance…) הוא אותו כלי בצבעים אחרים: כשהמשימה מבקשת גרר — גם הגרר של טורבו נחשב
   const sameType = (type, want) => { if (type === want) return true; const sp = api('vehicles').spec(type); return !!(sp && sp.base === want); };
+  // רכב מסוים של מישהו (הניידת של מרדכי, הקופה של זאב): גם הצבע שלו, לא רק הדגם. קודם כל מיניוואן ברחוב נחשב "הניידת של קול טורבו"
+  const NAMED = new Set(['radio_van', 'old_coupe', 'pickup_old', 'race_car', 'island_jeep']);
+  const fits = (role, v) => sameType(v.type, pickType(role)) && (!NAMED.has(role) || (ROLES[role] || {}).color == null || v.color === ROLES[role].color);
   const isBoatType = (type) => { const sp = api('vehicles').spec(type); return !!(sp && sp.kind === 'boat'); };
   const hasBoats = () => { if (!typesCache) typesCache = api('vehicles').types() || []; return typesCache.some(isBoatType); };
 
@@ -232,7 +235,7 @@ export function createEngine(ctx, story, acts) {
     const p = readPos();
     if (p.vid) {
       const v = vehicle(p.vid);
-      if (v && (Number(v.damage) || 0) < 0.999 && sameType(v.type, pickType(role)) && (!ROLES[role] || !ROLES[role].boat || isBoatType(v.type) || !hasBoats())) { m.vehicles[role] = p.vid; return p.vid; }
+      if (v && (Number(v.damage) || 0) < 0.999 && fits(role, v) && (!ROLES[role] || !ROLES[role].boat || isBoatType(v.type) || !hasBoats())) { m.vehicles[role] = p.vid; return p.vid; }
     }
     const pose = spawnPose(role, near);
     const vid = spawnVehicle(role, pose, { driver: 'none' });
@@ -245,7 +248,7 @@ export function createEngine(ctx, story, acts) {
     if (!p.vid) return false;
     if (m.vehicles[role] === p.vid) return true;
     const v = vehicle(p.vid);
-    if (v && (Number(v.damage) || 0) < 0.999 && sameType(v.type, pickType(role))) { m.vehicles[role] = p.vid; return true; }
+    if (v && (Number(v.damage) || 0) < 0.999 && fits(role, v)) { m.vehicles[role] = p.vid; return true; }
     return false;
   }
 
@@ -678,6 +681,7 @@ export function createEngine(ctx, story, acts) {
     const o = { ...s };
     if (Number.isFinite(s.time)) o.time = Math.round(s.time * (1 + 0.25 * n));
     if (Number.isFinite(s.timeLimit)) o.timeLimit = Math.round(s.timeLimit * (1 + 0.25 * n));
+    if (Number.isFinite(s.timeTarget)) o.timeTarget = Math.round(s.timeTarget * (1 + 0.25 * n)); // המסלול של m08 על זמן
     if (Number.isFinite(s.maxDamage)) { o.maxDamage = s.maxDamage * (1 + 0.5 * n); }
     return o;
   }
@@ -1445,7 +1449,7 @@ export function createEngine(ctx, story, acts) {
       }
     } else {
       const s = m.step;
-      if (s && s.id && (reason === 'time' || reason === 'damage') && (def.kind === 'story' || def.kind === 'growth' || def.kind === 'home')) stepFails.set(s.id, (stepFails.get(s.id) || 0) + 1);
+      if (s && s.id && (reason === 'time' || reason === 'damage' || reason === 'slow') && (def.kind === 'story' || def.kind === 'growth' || def.kind === 'home')) stepFails.set(s.id, (stepFails.get(s.id) || 0) + 1);
       exitStep(false);
       M = null;
       comms.cancel(def.id);
@@ -1459,6 +1463,7 @@ export function createEngine(ctx, story, acts) {
         // fail.on — הסיבות שהשורה נכונה בהן, fail.steps — השלבים ("גדעון חוצה ראשון" כשהרכב טבע לפני הזינוק). אחרת — רק ההודעה עם הסיבה
         else if (def.fail && (!def.fail.on || def.fail.on.includes(reason)) && (!def.fail.steps || (s && def.fail.steps.includes(s.id)))) comms.play(asGroup(def.fail), { owner: 'fail:' + def.id });
       }
+      const slowBike = reason === 'time' && (vehicle(readPos().vid) || {}).type === 'bicycle';
       cleanupVehicles(m);
       clearMissionUi();
       side.failed(def);
@@ -1471,7 +1476,7 @@ export function createEngine(ctx, story, acts) {
           { const fp = readPos(); retry = { id: def.id, index: m.ckpt.index, pose: safePose(m.ckpt.pose), water: waterRetryPose(def, m.ckpt), def: defs.has(def.id) ? null : def, t0: t, at: reason === 'busted' ? null : { x: fp.x, z: fp.z }, busted: reason === 'busted', failAt: { x: fp.x, z: fp.z } }; }
           // r3-police-fair: אחרי "נתפסת" — חוזרים קרוב למקום שבו נעצרו (לא לתחילת שלב נסיעה ארוך), כשהשלב לא תלוי בנקודת ההתחלה
           if (reason === 'busted') { const fp = readPos(), st0 = def.steps[m.ckpt.index], cp = m.ckpt.pose; if (st0 && BUST_NEAR.has(st0.type) && cp && Math.hypot(cp.x - fp.x, cp.z - fp.z) > 150) retry.pose = safePose({ x: fp.x, z: fp.z, heading: fp.heading }); }
-          comms.notify(`${def.title} — נכשלה${REASONS[reason] ? ': ' + REASONS[reason] : ''}. G — נסה שוב`, { kind: 'warn', urgent: true, ms: 5000 });
+          comms.notify(`${def.title} — נכשלה${REASONS[reason] ? ': ' + REASONS[reason] : ''}${slowBike ? ' — באופניים זה לא יספיק, קח רכב' : ''}. G — נסה שוב`, { kind: 'warn', urgent: true, ms: 5000 });
           api('ui').choice('missions:retry', `${def.title} — לנסות שוב מנקודת הביקורת?`, ['נסה שוב', 'לא עכשיו']);
         }
       }
@@ -1763,6 +1768,8 @@ export function createEngine(ctx, story, acts) {
     const s = def.steps[ck.index];
     const req = s && requirement(s);
     if (!req || !req.boat || !hasBoats()) return null;
+    // נקודת הביניים כבר בים (הגל הענק ליד האי, קו הזינוק במפרץ) — חוזרים אליה, ולא לרציף 600 מ' אחורה
+    if (ck.pose && env().isWater(ck.pose.x, ck.pose.z) && (api('world').heightAt(ck.pose.x, ck.pose.z) || 0) < -0.8) return { x: ck.pose.x, z: ck.pose.z, heading: ck.pose.heading || 0 };
     let near = ck.pose;
     for (let k = ck.index - 1; k >= 0 && near === ck.pose; k--) { const p = def.steps[k]; const spec = p.dropoff || p.poi || p.at; if (spec) near = place(spec, 'road') || near; }
     const w = spawnPose(req.role || 'boat_motor', near);

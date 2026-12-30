@@ -203,6 +203,19 @@ const CASES = {
     }
     return out;
   }),
+  // "הניידת של קול טורבו" היא הניידת של מרדכי, ולא כל מיניוואן
+  named_car: async (h) => h.ev(async () => {
+    const { M, P, V, T } = B, out = (B.rows = []); await B.begin('m05', 0); await B.run(1, 10); if (P.vehicle()) { P.exit(); T.step(60); } B.car('minivan', { at: { x: P.position().x + 25 } }); V.setColor(P.vehicle(), 0x2244aa); T.step(40);
+    const a = M.active(); out.push(['מיניוואן זר: עוד מחפשים את הניידת', a.need === 'role' && a.needVid !== P.vehicle(), a.objective]);
+    P.exit(); T.step(60); const v = V.get(M.active().needVid); P.teleport(v.x + 1.6, v.z, 0); P.enter(v.id); T.step(130); const b = M.active(); out.push(['ובניידת עצמה — יוצאים לדרך', !b.need, b.objective]); return out;
+  }),
+  // "נסה שוב" בלב ים: חוזרים לגל שבו נכשלו, ולא לרציף
+  sea_retry: async (h) => h.ev(async () => {
+    const { M, P, T } = B, out = (B.rows = []); await B.begin('m23', 1); await B.run(1, 10); const a0 = M.active(); if (a0.needVid) P.enter(a0.needVid); T.step(120);
+    P.teleport(688, 1445, 3); await B.run(2, 5); P.teleport(608, 1640, 3); await B.run(4, 5); const p = P.position(), ph = (M.active() || {}).phase;
+    M.fail('damage'); T.step(20); T.input.tap('mission'); await B.run(2, 10); const q = P.position(), b = M.active();
+    out.push(['חוזרים קרוב לאי, בסירה', !!b && b.stepId === 'm23.s2' && Math.hypot(q.x - p.x, q.z - p.z) < 330 && !!P.vehicle(), `${ph} · ${Math.round(Math.hypot(q.x - p.x, q.z - p.z))} מ' · ${b && b.objective}`]); return out;
+  }),
 };
 if (argv.includes('--list')) { console.log(Object.keys(CASES).join('\n')); process.exit(0); }
 const only = opt('only').split(',').filter(Boolean), names = Object.keys(CASES).filter((k) => !only.length || only.includes(k));
