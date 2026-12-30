@@ -7,8 +7,8 @@ export const shopDoors = (env) => (env.signs || []).map((s) => { const dx = s.c[
 /** עיגול ברדיוס r נוגע בפס של הדלת d */
 export function inStrip(d, x, z, r) { const X = x - d.x, Z = z - d.z, o = X * d.nx + Z * d.nz; return o > -0.2 && o < STRIP_D + r && Math.abs(-X * d.nz + Z * d.nx) < d.w + r; }
 
-// דלת של מבנה גדול שהחזית שלה לא ברשימת השלטים: מגה־מוטורס (פנס עמד באמצע השער)
-const BIG = [{ x: 2429.79, z: 1729.02, nx: 0.06, nz: 0.998, w: 1.6 }];
+// דלתות של מבנים שהחזית שלהם לא ברשימת השלטים: מגה־מוטורס (פנס עמד באמצע השער), ומועדון המרינה (פח עמד בפתח)
+export const BIG = [{ x: 2429.79, z: 1729.02, nx: 0.06, nz: 0.998, w: 1.6 }, { x: 969.54, z: 1210.99, nx: 0.993, nz: 0.119, w: 0.65 }];
 
 export function clearDoors(world, net, env, signalHeads) {
   const doors = shopDoors(env).concat(BIG), C = 16, grid = new Map(), key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C);
