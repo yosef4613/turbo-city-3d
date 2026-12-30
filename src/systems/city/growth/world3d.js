@@ -1026,7 +1026,7 @@ export function createGrowthWorld(ctx) {
         const d = Math.hypot(S.x - camPos.x, S.z - camPos.z), vis = d < (S.vis ? 450 : 430), vf = d < (S.name === 'lot' ? 1800 : 1100);
         if (vis !== S.vis) { S.vis = vis; for (const m of S.near) m.visible = vis; }
         if (vf !== S.visFar) { S.visFar = vf; for (const m of S.far) m.visible = vf; }
-        const c = S.crew.center; if (c) S.crew.frame(dt, Math.hypot(c.x - camPos.x, c.z - camPos.z));
+        const c = S.crew.center; if (c) S.crew.frame(dt, Math.hypot(c.x - camPos.x, c.z - camPos.z), camPos);
       }
       for (const a of built.anim) { const p = a.obj.position, d = Math.hypot(p.x - camPos.x, p.z - camPos.z), vis = d < 420 && !a.obj.userData.hold; if (a.obj.visible !== vis) a.obj.visible = vis; if (d < 260) a.fn(t); }
     },

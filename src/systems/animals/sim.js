@@ -381,7 +381,7 @@ export function createAnimals(ctx) {
     if (tick % 2 === 0 || jump) readCars();
     if (jump) { cone.x = me.x; cone.z = me.z; }
     if (tick % 45 === 7 || jump) manage(jump);
-    for (let i = 0; i < agents.length; i++) { const a = agents[i]; a.px = a.x; a.py = a.y; a.pz = a.z; a.pyaw = a.yaw; if (BIRD[a.kind]) stepBird(a, dt); else if (a.kind === 'cat') stepCat(a, dt); else stepDog(a, dt); }
+    for (let i = 0; i < agents.length; i++) { const a = agents[i]; a.px = a.x; a.py = a.y; a.pz = a.z; a.pyaw = a.yaw; if (BIRD[a.kind]) { if (a.st !== GROUND && a.st !== PERCH) stepBird(a, dt); else if ((tick + a.id) % 2 === 0) stepBird(a, dt * 2); /* ציפור שעומדת או מנקרת: כל צעד שני, בדיוק הצעדים שבהם היא בודקת סכנה */ } else if (a.kind === 'cat') stepCat(a, dt); else stepDog(a, dt); }
     for (let i = 0; i < walkers.length; i++) stepWalker(walkers[i], dt);
     stepPods(dt);
     if ((cooT -= dt) < 0) { cooT = 3 + rnd() * 5; const a = agents.length ? agents[Math.floor(rnd() * agents.length)] : null; if (a && a.kind === 'pigeon' && a.st === GROUND && hyp(a.x - me.x, a.z - me.z) < 18) sound('coo', a, 0.35); }
@@ -422,7 +422,7 @@ export function createAnimals(ctx) {
     let c = 0; for (let i = 0; i < KINDS.length; i++) if (n[KINDS[i]]) c++;
     while (c > MAX_DRAWS) { let w = null; for (const k of KINDS) if (n[k] && (!w || near[k] > near[w])) w = k; n[w] = 0; c--; }
     stat.draws = c; stat.tris = 0;
-    for (let i = 0; i < KINDS.length; i++) { const k = KINDS[i], M = mesh[k], q = n[k]; stat.drawn[k] = q; stat.tris += q * tris[k]; M.count = q; M.visible = q > 0 || k === 'bird'; /* אחת תמיד בסצנה: התוכנית המשותפת מתקמפלת במסך הטעינה */ if (!q) continue; mark(M.instanceMatrix, q * 16); const at = M.userData.at; for (let j = 0; j < at.length; j++) mark(at[j], q * 4); }
+    for (let i = 0; i < KINDS.length; i++) { const k = KINDS[i], M = mesh[k], q = n[k]; stat.drawn[k] = q; stat.tris += q * tris[k]; M.count = q; M.visible = q > 0 || k === 'bird'; /* אחת תמיד בסצנה: התוכנית המשותפת מתקמפלת במסך הטעינה */ if (!q) continue; mark(M.instanceMatrix, q * 16); M.userData.at[0].needsUpdate = true; /* שלוש התכונות במאגר אחד (shared/planar.js) */ }
     stat.frameMs = stat.frameMs * 0.95 + (performance.now() - t0) * 0.05;
   }
   // להקה בשמיים: ענן ציפורים כהות סביב מרכז שנע לאט, גבוה מעל הגגות; בלי חישוב בצעד
