@@ -222,7 +222,7 @@ export async function openGame(o = {}) {
         await h.step(45); await h.shot(id + '_' + k.replace(/\|+/g, '_'));
         if (op.onStep && (await op.onStep(h, s, k))) continue;
       } else same++;
-      if (same > (op.patience || (['chase', 'follow', 'race', 'g_chase', 'g_convoy', 'g_parade'].includes(a.type) ? 80 : 24)) || s.tick - stepT > 60 * 60 * 10) { h.note(`${id}: תקוע ב-${k} — "${a.objective}" (${Math.round(s.p.x)},${Math.round(s.p.z)}) ${s.vid ? s.v.type : 'ברגל'}`); await h.shot(id + '_STUCK'); out.why = 'תקוע ב-' + k; break; }
+      if (same > (op.patience || (['chase', 'follow', 'race', 'g_chase', 'g_convoy', 'g_parade'].includes(a.type) || (a.type === 'scene' && !a.target) ? 80 : 24)) || s.tick - stepT > 60 * 60 * 10) { h.note(`${id}: תקוע ב-${k} — "${a.objective}" (${Math.round(s.p.x)},${Math.round(s.p.z)}) ${s.vid ? s.v.type : 'ברגל'}`); await h.shot(id + '_STUCK'); out.why = 'תקוע ב-' + k; break; }
       await h.act(s, a, same);
     }
     s = await h.status();
@@ -309,6 +309,11 @@ export async function openGame(o = {}) {
     if (tg && (tg.radius || 10) <= 5 && a.type === 'drive_to' && d < 60) {
       const vid = await ev((t) => { const T = window.__TC3D; const id = T.api('vehicles').nearest(t.x, t.z, 5); return id && id !== T.api('player').vehicle() ? id : null; }, tg);
       if (vid) { await h.enterCar(vid); return; }
+    }
+    // חדרים (city/rooms): דלת — ממשיכים ישר דרך הסף; בפנים — הולכים לפי מה שרואים בחדר, לא לפי הרחוב
+    if (tg && !s.vid) {
+      if (await ev(() => window.__H.inRoom())) { const r = await ev(([x, z, n]) => window.__H.roomWalk(x, z, { near: n }), [tg.x, tg.z, Math.min(0.5, (tg.radius || 1) * 0.45)]); await h.pull(); log(`      בחדר → ${tg.label || ''}: ${r.why}, ${Math.round(r.ticks / 60)} שנ׳, נשאר ${r.d} מ'`); await h.step(20); if (r.why !== 'blocked' || same < 3) return; }
+      else if (d < 2.2 && /דלת|כניסה/.test(tg.label || '')) { await ev(() => window.__H.enterRoom()); for (let k = 0; k < 20 && !(await ev(() => window.__H.inRoom())); k++) await h.real(0.2); await h.pull(); log(`      דרך הדלת: ${(await ev(() => window.__H.inRoom())) ? 'בפנים' : 'עוד בחוץ'}`); if (same < 6) return; }
     }
     if (tg) {
       if ((a.type === 'chase' || a.type === 'follow' || (a.type === 'g_chase' && a.phase === 'run')) && s.vid) {
