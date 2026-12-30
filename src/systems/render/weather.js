@@ -43,8 +43,8 @@ export function createWeatherState(seed = 1) {
   // המצב המתוכנן במשבצת i (3 שעות)
   function planned(i) {
     const h0 = ((i * 3) % 24 + 24) % 24;
-    const day = Math.floor((i * 3) / 24) + 1, W4 = seasonAt(day, h0 + 1.5).w, at = (a) => a[0] * W4[0] + a[1] * W4[1] + a[2] * W4[2] + a[3] * W4[3];
-    if (W4[3] > 0.9 && h0 >= 3 && h0 < 9 && dayHash(day, seed & 1023) < SNOW_DAY) return 'snow';
+    const day = Math.floor((i * 3) / 24) + 1, Q4 = seasonAt(day, h0 + 1.5), W4 = Q4.w, at = (a) => a[0] * W4[0] + a[1] * W4[1] + a[2] * W4[2] + a[3] * W4[3];
+    if (Q4.id === 'winter' && W4[3] > 0.9 && h0 >= 3 && h0 < 9 && dayHash(day, seed & 1023) < SNOW_DAY) return 'snow';
     const w = { clear: at(WEIGHTS.clear), cloudy: at(WEIGHTS.cloudy), rain: at(WEIGHTS.rain), storm: at(WEIGHTS.storm), fog: at(h0 >= 3 && h0 < 9 ? WEIGHTS.fogMorning : WEIGHTS.fogDay) };
     const sum = Object.values(w).reduce((a, b) => a + b, 0);
     let r = hash(i) * sum;
