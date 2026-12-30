@@ -13,6 +13,9 @@ import { gpsTargetOf } from './destinations.js';
 const FAR_S = 0.5, NEAR_S = 1.15;
 const DOOR_S = 0.9; // מהזום הזה — סמל דלת לכל מקום
 
+// איפה מחפשים מקום לשם של רובע: [חצאי רוחב, גבהי שורה] מהמרכז שלו והחוצה
+const SPOTS = [[0, 0], [0, 1.3], [0, -1.3], [0, 2.6], [0, -2.6], [0.8, 0], [-0.8, 0], [0.8, 1.3], [-0.8, 1.3], [0.8, -1.3], [-0.8, -1.3], [0, 3.9], [0, -3.9], [1.5, 0], [-1.5, 0], [1.5, 2.6], [-1.5, 2.6], [1.5, -2.6], [-1.5, -2.6]];
+
 // "ב" + שם עם ה' הידיעה: "בהנמל" → "בנמל" (N3)
 const inPlace = (n) => 'ב' + (/^ה[\u05d0-\u05ea]/.test(n) ? n.slice(1) : n);
 
@@ -109,7 +112,7 @@ export function createFullMap(U) {
     const w = Math.max(320, Math.round(r.width || innerWidth)), hh = Math.max(240, Math.round(r.height || innerHeight));
     const dpr = Math.min(1.5, window.devicePixelRatio || 1);
     if (w !== V.w || hh !== V.h || dpr !== V.dpr) {
-      V.w = w; V.h = hh; V.dpr = dpr;
+      V.w = w; V.h = hh; V.dpr = dpr; V.pan = null;
       cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr);
       V.dirty = true;
     }
@@ -251,67 +254,42 @@ export function createFullMap(U) {
     if (!U.colorMap) g.strokeRect(ax, ay, bx - ax, by - ay);
     if (!M) return;
     if (U.colorMap && !list.only) streetNames(g, c, M);
-    const taken = [], figs = U.colorMap && U.tiles, F = figs && !list.only ? drawFigures(g, c, M, taken) : [];
-    // שמות הרובעים
+    // ===== שמות וסמלים: כל שם במקום פנוי (גם במפה הכהה) =====
+    // קודם תופסים מקום הפאנלים, השחקן, היעדים, הדמויות והסמלים; אחר כך השמות, מהחשוב: רובעים, דמויות, מקומות, תחנות.
+    const taken = panels(), all = !list.only, figs = U.colorMap && U.tiles, vis = (x, y) => x > -40 && y > -40 && x < V.w + 40 && y < V.h + 40;
+    const P0 = U.playerPose(); if (P0) { const [x, y] = toScreen(c, P0.x, P0.z); taken.push([x - 22, y - 22, x + 22, y + 22]); }
+    g.font = `800 14px ${tok['tc-font']}`;
+    for (const m of V.marks) { const [x, y] = toScreen(c, m.x, m.z), w = m.label ? g.measureText(m.label).width / 2 + 4 : 0; taken.push([x - 14, y - 14, x + 14, y + 14]); if (w) taken.push([x - w, y - 32, x + w, y - 13]); }
+    const F = figs && all ? drawFigures(g, c, M, taken) : [], r = clamp(8 + V.s * 5, 9, 14), shown = [];
+    if (all) for (const p of M.pois.slice().sort((a, b) => !!b.big - !!a.big || a.z - b.z)) {
+      if (p.fig === V.dirtyN || (figs && V.s < FAR_S && !p.big && !p.key)) continue;
+      const [x, y] = toScreen(c, p.x, p.z); if (!vis(x, y)) continue;
+      const R = p.icon ? (p.big ? r + 2 : r) : 0, a = [x - R, y - R, x + R, y + R];
+      if (p.icon) { if (V.s < FAR_S && hits(taken, a)) continue; U.hud.poiDot(g, x, y, p, R); taken.push(a); }
+      shown.push([p, x, y, R]);
+    }
+    const st = []; // תחנות הרכבת
+    if (V.s > 0.75 && all) for (const q of M.railStations) {
+      const [x, y] = toScreen(c, q.x, q.z); if (!vis(x, y)) continue;
+      g.fillStyle = tok['tc-ink']; g.strokeStyle = rgba(tok['tc-bg'], 0.9); g.lineWidth = 2;
+      g.beginPath(); g.roundRect(x - 5, y - 5, 10, 10, 2); g.fill(); g.stroke();
+      taken.push([x - 6, y - 6, x + 6, y + 6]); st.push([q, x, y]);
+    }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
     if (V.s < 0.9) {
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
       const fs = clamp(14 + V.s * 22, 15, 30);
-      g.font = `800 ${fs}px ${tok['tc-font']}`;
       for (const d of M.districts) {
-        if (d.style === 'rural' || d.n < 4) continue;
-        const [x, y0] = toScreen(c, d.lx, d.lz);
-        let y = y0;
-        if (F.length) { // לא מעל דמות: מחפשים מקום פנוי מעל או מתחת
-          const w = g.measureText(d.name).width / 2 + 4, dy = [0, 26, -26, 50, -50, 74, -74].find((q) => free(taken, [x - w, y0 + q - fs * 0.6, x + w, y0 + q + fs * 0.6]));
-          if (dy === undefined) continue;
-          y = y0 + dy;
-        }
-        g.lineWidth = 5;
-        g.strokeStyle = 'rgba(5,10,16,.75)';
-        g.lineJoin = 'round';
-        if (U.colorMap) { g.lineWidth = 6; g.strokeStyle = 'rgba(8,20,38,.88)'; }
-        g.strokeText(d.name, x, y);
-        g.fillStyle = U.colorMap ? '#fff4cf' : 'rgba(255,240,200,.78)';
-        g.fillText(d.name, x, y);
+        if (d.n < 4 || d.fill) continue; // fill — "כל השאר", הרובע שמכסה את כל המפה
+        const [x, y] = toScreen(c, d.lx, d.lz); if (!vis(x, y)) continue;
+        g.font = `800 ${fs}px ${tok['tc-font']}`;
+        const w = g.measureText(d.name).width / 2 + 5, h2 = fs * 0.62;
+        const q = SPOTS.find(([dx, dy]) => free(taken, [x + dx * w - w, y + dy * fs - h2, x + dx * w + w, y + dy * fs + h2]));
+        if (q) label(g, d.name, x + q[0] * w, y + q[1] * fs, fs, '#fff4cf', 800);
       }
     }
-    // תחנות הרכבת
-    if (V.s > (U.colorMap ? 0.75 : 0.55) && !list.only) {
-      g.font = `600 12px ${tok['tc-font']}`;
-      for (const st of M.railStations) {
-        const [x, y] = toScreen(c, st.x, st.z);
-        g.fillStyle = tok['tc-ink'];
-        g.strokeStyle = rgba(tok['tc-bg'], 0.9);
-        g.lineWidth = 2;
-        g.beginPath(); g.roundRect(x - 5, y - 5, 10, 10, 2); g.fill(); g.stroke();
-        if (V.s > 0.9) { g.textAlign = 'right'; g.strokeStyle = 'rgba(5,10,16,.8)'; g.lineWidth = 3; g.strokeText(st.name, x - 9, y); g.fillStyle = tok['tc-mut']; g.fillText(st.name, x - 9, y); }
-      }
-    }
-    // המקומות
-    const r = clamp(8 + V.s * 5, 9, 14);
-    const showLabels = V.s > 0.42;
-    g.font = `600 ${Math.round(clamp(11 + V.s * 2, 12, 15))}px ${tok['tc-font']}`;
-    g.textBaseline = 'middle';
-    // הסדר: הדמויות והגדולים קודם — הם תופסים את המקום לשם שלהם
-    const pois = list.only ? [] : figs ? M.pois.slice().sort((a, b) => !!b.big - !!a.big || a.z - b.z) : M.pois;
     figureNames(g, F, taken);
-    for (const p of pois) {
-      const [x, y] = toScreen(c, p.x, p.z);
-      if (x < -40 || y < -40 || x > V.w + 40 || y > V.h + 40) continue;
-      if (figs) { if (V.s < FAR_S && !p.big && !p.key) continue; colorPoi(g, x, y, p, r, taken); continue; }
-      if (p.icon) U.hud.poiDot(g, x, y, p, p.big ? r + 3 : r);
-      if (showLabels && (p.icon || V.s > 0.8) && !(pick && Math.hypot(p.x - pick.x, p.z - pick.z) < 45)) {
-        g.textAlign = 'right';
-        const tx = x - (p.icon ? r + 6 : 0);
-        g.lineJoin = 'round';
-        g.lineWidth = 4;
-        g.strokeStyle = 'rgba(5,10,16,.85)';
-        g.strokeText(p.name, tx, y);
-        g.fillStyle = p.icon ? tok['tc-ink'] : tok['tc-mut'];
-        g.fillText(p.name, tx, y);
-      }
-    }
+    if (V.s > 0.42) for (const [p, x, y, R] of shown) if (p.icon || V.s > 0.8) poiName(g, x, y, p, R, taken);
+    if (V.s > 0.9) for (const [q, x, y] of st) nameBeside(g, q.name, x, y, 9, 12, taken);
     drawDoors(g, c);
     // סמנים
     for (const m of V.marks) {
@@ -350,7 +328,13 @@ export function createFullMap(U) {
   }
 
   // ===== המפה הצבעונית =====
-  const free = (taken, a) => { for (const b of taken) if (a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]) return false; taken.push(a); return true; };
+  const hits = (taken, a) => { for (const b of taken) if (a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]) return true; return false; };
+  const free = (taken, a) => { if (hits(taken, a)) return false; taken.push(a); return true; };
+  // הפאנלים שמכסים את המפה — שם לא כותבים שמות (נמדד פעם אחת בפתיחה ובשינוי גודל)
+  function panels() {
+    if (!V.pan) { const b = root.getBoundingClientRect(), k = b.width ? V.w / b.width : 1; V.pan = [list.el, legend, infoEl, ...ui.querySelectorAll('.title, .keys, .zoom')].map((e) => e.getBoundingClientRect()).filter((q) => q.width).map((q) => [(q.left - b.left) * k, (q.top - b.top) * k, (q.right - b.left) * k, (q.bottom - b.top) * k]); }
+    return V.pan.slice();
+  }
   function label(g, s, x, y, px, col = '#ffffff', w = 700) {
     g.font = `${w} ${px}px ${tok['tc-font']}`; g.lineJoin = 'round'; g.lineWidth = px * 0.36; g.strokeStyle = 'rgba(8,18,34,.94)';
     g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y);
@@ -383,17 +367,16 @@ export function createFullMap(U) {
       if (free(taken, [f.x - w, y - px * 0.6, f.x + w, y + px * 0.6])) label(g, f.p.name, f.x, y, px, '#fff4cf');
     }
   }
-  function colorPoi(g, x, y, p, r, taken) {
-    if (p.fig === V.dirtyN) return; // כבר מצויר כדמות
-    const R = p.big ? r + 2 : r;
-    if (p.icon) { if (V.s < FAR_S && !free(taken, [x - R, y - R, x + R, y + R])) return; U.hud.poiDot(g, x, y, p, R); taken.push([x - R, y - R, x + R, y + R]); }
-    if (V.s < 0.42 || !(p.icon || V.s > 0.8) || isPick(p)) return;
-    const px = Math.round(clamp(11 + V.s * 2, 12, 15));
+  // השם משמאל לסמל; תפוס — מימין, מתחת או מעל; אין מקום — בלי שם (הסמל נשאר)
+  function nameBeside(g, s, x, y, o, px, taken) {
     g.font = `700 ${px}px ${tok['tc-font']}`; g.textBaseline = 'middle';
-    const w = g.measureText(p.name).width, o = p.icon ? R + 6 : 0;
-    // השם משמאל לסמל; תפוס — מימין; גם שם תפוס — בלי שם (הסמל נשאר)
-    if (free(taken, [x - o - w, y - px * 0.6, x - o, y + px * 0.6])) { g.textAlign = 'right'; label(g, p.name, x - o, y, px); } else if (free(taken, [x + o, y - px * 0.6, x + o + w, y + px * 0.6])) { g.textAlign = 'left'; label(g, p.name, x + o, y, px); }
+    const w = g.measureText(s).width, h2 = px * 0.62;
+    if (free(taken, [x - o - w, y - h2, x - o, y + h2])) { g.textAlign = 'right'; label(g, s, x - o, y, px); return; }
+    if (free(taken, [x + o, y - h2, x + o + w, y + h2])) { g.textAlign = 'left'; label(g, s, x + o, y, px); return; }
+    g.textAlign = 'center';
+    for (const dy of [o + h2 - 2, -(o + h2 - 2)]) if (free(taken, [x - w / 2, y + dy - h2, x + w / 2, y + dy + h2])) { label(g, s, x, y + dy, px); return; }
   }
+  const poiName = (g, x, y, p, R, taken) => { if (!isPick(p)) nameBeside(g, p.name, x, y, p.icon ? R + 6 : 0, Math.round(clamp(11 + V.s * 2, 12, 15)), taken); };
   // שמות הרחובות לאורך הכביש — רק מקרוב, כל שם פעם אחת באזור
   function streetNames(g, c, M) {
     if (V.s < NEAR_S) return;
@@ -481,6 +464,7 @@ export function createFullMap(U) {
       rows.push(['מרחק בכביש', km >= 1 ? nf1.format(km) + ' ק"מ' : Math.round(route.len) + " מ'"]);
       rows.push(['זמן משוער', Math.max(1, Math.round(route.len / 1000 / 55 * 60)) + ' דק\'']);
     } else rows.push(['GPS', 'לחץ על המפה כדי לסמן יעד']);
+    V.pan = null;
     infoEl.replaceChildren(...rows.map(([a, b]) => h('div', { class: 'r' }, h('span', { text: a }), h('span', { text: b }))));
   }
 

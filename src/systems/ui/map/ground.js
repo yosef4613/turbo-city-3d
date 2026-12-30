@@ -4,9 +4,7 @@
 import { palmDist, PALM } from '../../../shared/palm.js';
 import { heightAt, coastSigned, riverInfo } from '../../../shared/terrain.js';
 
-export const ORG = -1024, SPAN = 6144; // המפה מכסה 1024- עד 5120 בשני הצירים (העיר 0–4000 והשוליים שלה)
-const CG = 8, NG = SPAN / CG + 1;      // רשת החוף, הנהר והמסכות: 8 מ'
-const HG = 16, NH = SPAN / HG + 1;     // רשת הגובה: 16 מ'
+const CG = 8, HG = 16; // רשת החוף, הנהר והמסכות: 8 מ' · רשת הגובה: 16 מ'
 
 const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 // הצבעים: GROUND_COLORS של העולם, כפי שהם נראים בשמש של הצהריים (נמדדו מצילום של המשחק מלמעלה)
@@ -14,7 +12,7 @@ const C = Object.fromEntries(Object.entries({
   grass: '#a2c95c', grassDeep: '#7fae49', grassCool: '#8fbd57', dry: '#e3cd85', dryDeep: '#cfb56c', olive: '#a9ad5c', maquis: '#6d8c48',
   lawn: '#8cc452', lawn2: '#a6d468', soil: '#c39a70', rock: '#d9cdb2', rockDark: '#a5987f', sand: '#f3e0ae', sandWet: '#d8bd85',
   wheat: '#ecca62', wheat2: '#e2ba50', crop: '#84b34a', crop2: '#a0c65c', plough: '#b07c50', plough2: '#96653f', stubble: '#ead394', stubble2: '#dcc27c', orchard: '#92b654', path: '#e4cf9f',
-  far: '#d3cf82', pave: '#e6dcc4', pave2: '#d9cdb1',
+  wood: '#6b9a45', far: '#d3cf82', pave: '#e6dcc4', pave2: '#d9cdb1',
   foam: '#ffffff', w0: '#8fe3d6', w1: '#4ccbcb', w2: '#22a5c4', w3: '#1f78b8', w4: '#1c56a0', w5: '#174586', river: '#3fa79c', river2: '#2c8a8c', out: '#174586',
 }).map(([k, v]) => [k, hex(v)]));
 
@@ -67,12 +65,14 @@ function hash32(px, py) {
 }
 
 /** ההכנה (פעם אחת): מחולל — yield בין שורות, כדי שה-Worker ימשיך לענות. מחזיר { fill, water } */
-export function* createGround(world, makeCanvas) {
+export function* createGround(world, makeCanvas, region) {
+  // השטח שהמפה מכסה: [x0, z0, x1, z1] — מגבולות העולם (mapdata.js · bounds) ועוד שוליים
+  const [OX, OZ, EX, EZ] = region, NX = (EX - OX) / CG + 1, NZ = (EZ - OZ) / CG + 1, NHX = (EX - OX) / HG + 1, NHZ = (EZ - OZ) / HG + 1;
   const hasPalm = !!(world.water && world.water.palm);
-  const coast = new Float32Array(NG * NG), river = new Float32Array(NG * NG);
-  for (let j = 0; j < NG; j++) {
-    for (let i = 0; i < NG; i++) {
-      const x = ORG + i * CG, z = ORG + j * CG, k = j * NG + i;
+  const coast = new Float32Array(NX * NZ), river = new Float32Array(NX * NZ);
+  for (let j = 0; j < NZ; j++) {
+    for (let i = 0; i < NX; i++) {
+      const x = OX + i * CG, z = OZ + j * CG, k = j * NX + i;
       let c = coastSigned(x, z);
       if (hasPalm && x > -300 && x < 960 && z > 640 && z < 1900) { let p = palmDist(x, z); if (p <= -59) p = Math.min(-59, PALM.R + PALM.RW - Math.hypot(x - PALM.C[0], z - PALM.C[1])); if (p > 0) c = p; else if (c <= 0) c = Math.max(c, p); } // המרחק מאי הדקל — רציף, גם מהמים וגם מהיבשה
       coast[k] = Math.max(-420, Math.min(200, c));
@@ -81,38 +81,39 @@ export function* createGround(world, makeCanvas) {
     if ((j & 15) === 15) yield;
   }
   // גובה → הצללה (האור מצפון־מערב) ושיפוע
-  const H = new Float32Array(NH * NH), shade = new Float32Array(NH * NH), slope = new Float32Array(NH * NH);
-  for (let j = 0; j < NH; j++) { for (let i = 0; i < NH; i++) H[j * NH + i] = heightAt(ORG + i * HG, ORG + j * HG); if ((j & 7) === 7) yield; }
-  for (let j = 0; j < NH; j++) for (let i = 0; i < NH; i++) {
-    const a = j * NH, x0 = Math.max(0, i - 1), x1 = Math.min(NH - 1, i + 1), z0 = Math.max(0, j - 1), z1 = Math.min(NH - 1, j + 1);
-    const gx = (H[a + x1] - H[a + x0]) / ((x1 - x0) * HG), gz = (H[z1 * NH + i] - H[z0 * NH + i]) / ((z1 - z0) * HG);
+  const H = new Float32Array(NHX * NHZ), shade = new Float32Array(NHX * NHZ), slope = new Float32Array(NHX * NHZ);
+  for (let j = 0; j < NHZ; j++) { for (let i = 0; i < NHX; i++) H[j * NHX + i] = heightAt(OX + i * HG, OZ + j * HG); if ((j & 7) === 7) yield; }
+  for (let j = 0; j < NHZ; j++) for (let i = 0; i < NHX; i++) {
+    const a = j * NHX, x0 = Math.max(0, i - 1), x1 = Math.min(NHX - 1, i + 1), z0 = Math.max(0, j - 1), z1 = Math.min(NHZ - 1, j + 1);
+    const gx = (H[a + x1] - H[a + x0]) / ((x1 - x0) * HG), gz = (H[z1 * NHX + i] - H[z0 * NHX + i]) / ((z1 - z0) * HG);
     shade[a + i] = (gx * 0.75 + gz * 0.66) / Math.sqrt(1 + gx * gx + gz * gz);
     slope[a + i] = Math.hypot(gx, gz);
   }
   yield;
   // המסכות: מצולעים בקנבס קטן (8 מ' לפיקסל), עם טשטוש לגבולות רכים
   const mask = (draw) => {
-    const cv = makeCanvas(NG, NG), g = cv.getContext('2d', { willReadFrequently: true });
-    g.setTransform(1 / CG, 0, 0, 1 / CG, -ORG / CG + 0.5, -ORG / CG + 0.5);
+    const cv = makeCanvas(NX, NZ), g = cv.getContext('2d', { willReadFrequently: true });
+    g.setTransform(1 / CG, 0, 0, 1 / CG, -OX / CG + 0.5, -OZ / CG + 0.5);
     draw(g);
-    return g.getImageData(0, 0, NG, NG).data;
+    return g.getImageData(0, 0, NX, NZ).data;
   };
   const poly = (g, p) => { g.beginPath(); for (const r of Array.isArray(p[0][0]) ? p : [p]) { r.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); } g.fill(); };
   const blur = (d, c, r) => {
-    let a = new Float32Array(NG * NG); const b = new Float32Array(NG * NG);
+    const a = new Float32Array(NX * NZ), b = new Float32Array(NX * NZ);
     for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + c] / 255;
     for (let p = 0; p < 4; p++) { // שורות ואז עמודות (עם היפוך), פעמיים
-      for (let j = 0; j < NG; j++) {
+      const w = p & 1 ? NZ : NX, h = p & 1 ? NX : NZ;
+      for (let j = 0; j < h; j++) {
         let s = 0;
-        for (let i = -r; i <= r; i++) s += a[j * NG + Math.max(0, Math.min(NG - 1, i))];
-        for (let i = 0; i < NG; i++) { b[i * NG + j] = s / (2 * r + 1); s += a[j * NG + Math.min(NG - 1, i + r + 1)] - a[j * NG + Math.max(0, i - r)]; }
+        for (let i = -r; i <= r; i++) s += a[j * w + Math.max(0, Math.min(w - 1, i))];
+        for (let i = 0; i < w; i++) { b[i * h + j] = s / (2 * r + 1); s += a[j * w + Math.min(w - 1, i + r + 1)] - a[j * w + Math.max(0, i - r)]; }
       }
       a.set(b);
     }
     return Uint8Array.from(a, (v) => Math.round(v * 255)); // בית לכל תא — חיסכון בזיכרון של ה-Worker
   };
   const d1 = mask((g) => {
-    g.fillStyle = 'rgb(128,255,0)'; g.fillRect(ORG, ORG, SPAN, SPAN);
+    g.fillStyle = 'rgb(128,255,0)'; g.fillRect(OX, OZ, EX - OX, EZ - OZ);
     for (const d of (world.districts || []).slice().reverse()) {
       if (!Array.isArray(d.poly) || d.poly.length < 3) continue;
       const s = STYLE[d.style] || STYLE.rural;
@@ -122,7 +123,7 @@ export function* createGround(world, makeCanvas) {
   const dry = blur(d1, 0, 4), field = blur(d1, 1, 2), pave = blur(d1, 2, 1);
   yield;
   const d2 = mask((g) => {
-    g.fillStyle = '#000'; g.fillRect(ORG, ORG, SPAN, SPAN);
+    g.fillStyle = '#000'; g.fillRect(OX, OZ, EX - OX, EZ - OZ);
     g.globalCompositeOperation = 'lighter';
     if (hasPalm) { g.fillStyle = '#c00'; for (const p of world.water.palm) poly(g, p); }
     for (const a of world.areas || []) {
@@ -133,6 +134,12 @@ export function* createGround(world, makeCanvas) {
     }
   });
   const lawn = blur(d2, 0, 1), air = blur(d2, 1, 1), sand = blur(d2, 2, 1);
+  yield;
+  // צפיפות העצים: ביער אין שדות, והקרקע ירוקה וכהה יותר (כל יער שנוסף לעולם — לבד)
+  const wood = blur(mask((g) => {
+    g.fillStyle = '#000'; g.fillRect(OX, OZ, EX - OX, EZ - OZ); g.fillStyle = 'rgba(255,0,0,.5)';
+    for (const t of (world.props && world.props.trees) || []) g.fillRect(t[0] - 7, t[1] - 7, 14, 14);
+  }), 0, 3);
   yield;
   const N1 = noiseTile(907, 4, 6), N2 = noiseTile(331, 6, 5);
   yield;
@@ -146,12 +153,12 @@ export function* createGround(world, makeCanvas) {
     const la = lvl(mpp, 420 / 256, N1), lb = lvl(mpp, 61 / 256, N2), A = N1[la], B = N2[lb], na = 256 >> la, nb = 256 >> lb, ka = na / 420, kb = nb / 61, kc = na / 1700;
     let ccx = 1e9, ccz = 0, hs = 0, tone = 0;
     for (let j = 0; j < W; j++) {
-      const z = z0 + (j + 0.5) * mpp, gz = Math.max(0, Math.min(NG - 1.001, (z - ORG) / CG)), jz = gz | 0, fz = gz - jz, hz = Math.max(0, Math.min(NH - 1.001, (z - ORG) / HG)), hj = hz | 0, hfz = hz - hj;
+      const z = z0 + (j + 0.5) * mpp, gz = Math.max(0, Math.min(NZ - 1.001, (z - OZ) / CG)), jz = gz | 0, fz = gz - jz, hz = Math.max(0, Math.min(NHZ - 1.001, (z - OZ) / HG)), hj = hz | 0, hfz = hz - hj;
       for (let i = 0; i < W; i++) {
-        const x = x0 + (i + 0.5) * mpp, gx = Math.max(0, Math.min(NG - 1.001, (x - ORG) / CG)), ix = gx | 0, fx = gx - ix;
-        const k = jz * NG + ix, w00 = (1 - fx) * (1 - fz), w10 = fx * (1 - fz), w01 = (1 - fx) * fz, w11 = fx * fz;
-        const cd = coast[k] * w00 + coast[k + 1] * w10 + coast[k + NG] * w01 + coast[k + NG + 1] * w11;
-        const rv = river[k] * w00 + river[k + 1] * w10 + river[k + NG] * w01 + river[k + NG + 1] * w11;
+        const x = x0 + (i + 0.5) * mpp, gx = Math.max(0, Math.min(NX - 1.001, (x - OX) / CG)), ix = gx | 0, fx = gx - ix;
+        const k = jz * NX + ix, w00 = (1 - fx) * (1 - fz), w10 = fx * (1 - fz), w01 = (1 - fx) * fz, w11 = fx * fz;
+        const cd = coast[k] * w00 + coast[k + 1] * w10 + coast[k + NX] * w01 + coast[k + NX + 1] * w11;
+        const rv = river[k] * w00 + river[k + 1] * w10 + river[k + NX] * w01 + river[k + NX + 1] * w11;
         // רעשים: S — כתמים של עשרות מטרים, T — גושים, U — אזור
         let u = (x * 0.96 + z * 0.28) * ka, v = (z * 0.96 - x * 0.28) * ka, ui = Math.floor(u), vi = Math.floor(v), uf = u - ui, vf = v - vi;
         const u0 = ui & (na - 1), u1 = (ui + 1) & (na - 1), v0 = (vi & (na - 1)) * na, v1 = ((vi + 1) & (na - 1)) * na;
@@ -176,17 +183,18 @@ export function* createGround(world, makeCanvas) {
             mix(o, C.foam, wr ? l0 * 0.45 : Math.max(l0 * 0.9, l1 * 0.62, l2 * 0.42));
           }
         } else {
-          const hx = Math.max(0, Math.min(NH - 1.001, (x - ORG) / HG)), hi = hx | 0, hfx = hx - hi, h = hj * NH + hi;
-          const bil = (m) => (m[h] * (1 - hfx) + m[h + 1] * hfx) * (1 - hfz) + (m[h + NH] * (1 - hfx) + m[h + NH + 1] * hfx) * hfz;
-          const m = (a) => (a[k] * w00 + a[k + 1] * w10 + a[k + NG] * w01 + a[k + NG + 1] * w11) / 255;
+          const hx = Math.max(0, Math.min(NHX - 1.001, (x - OX) / HG)), hi = hx | 0, hfx = hx - hi, h = hj * NHX + hi;
+          const bil = (m) => (m[h] * (1 - hfx) + m[h + 1] * hfx) * (1 - hfz) + (m[h + NHX] * (1 - hfx) + m[h + NHX + 1] * hfx) * hfz;
+          const m = (a) => (a[k] * w00 + a[k + 1] * w10 + a[k + NX] * w01 + a[k + NX + 1] * w11) / 255;
           const sl = bil(slope), R = A[(Math.floor(z * kc) & (na - 1)) * na + (Math.floor(x * kc) & (na - 1))];
-          const D = m(dry) + (R - 0.5) * 0.3 + (S - 0.5) * 0.45;
+          const wd = m(wood), D = m(dry) * (1 - 0.6 * smooth(0.12, 0.4, wd)) + (R - 0.5) * 0.3 + (S - 0.5) * 0.45;
           // דשא, עשב יבש, שיחים
           set(o, C.grassDeep); mix(o, C.grass, smooth(0.25, 0.7, T * 0.5 + S * 0.5)); mix(o, C.grassCool, 0.5 * smooth(0.5, 0.7, R));
           if (D > 0.24) { set(q, C.dryDeep); mix(q, C.dry, smooth(0.2, 0.7, T * 0.6 + R * 0.4)); mix(q, C.olive, 0.7 * smooth(0.5, 0.68, S * 0.5 + T * 0.5)); mix(o, q, smooth(0.24, 0.62, D)); }
+          if (wd > 0.06) mix(o, C.wood, 0.62 * smooth(0.06, 0.34, wd + (T - 0.5) * 0.12));
           if (D > 0.45) mix(o, C.maquis, 0.55 * smooth(0.58, 0.66, T * 0.6 + S * 0.4) * (1 - m(field)));
           // השדות: אותן חלקות כמו בעולם
-          const fw = m(field) * (1 - smooth(0.12, 0.24, sl));
+          const fw = m(field) * (1 - smooth(0.12, 0.24, sl)) * (1 - smooth(0.1, 0.24, wd));
           if (fw > 0.02) {
             const px = F_COS * x - F_SIN * z, pz = F_SIN * x + F_COS * z, cx = Math.floor(px / F_SX), cz = Math.floor(pz / F_SZ);
             if (cx !== ccx || cz !== ccz) { ccx = cx; ccz = cz; hs = hash32(cx + 7, cz + 7); tone = hash32(cx + 1.3, cz + 1.3); }
@@ -219,13 +227,13 @@ export function* createGround(world, makeCanvas) {
           o[0] *= f; o[1] *= f * 0.995; o[2] *= f * (f < 1 ? 1.03 : 0.97);
         }
         // מחוץ למפה: דועך לצבע המסגרת
-        const e = Math.min(x - ORG, z - ORG, ORG + SPAN - x, ORG + SPAN - z);
+        const e = Math.min(x - OX, z - OZ, EX - x, EZ - z);
         if (e < 620) mix(o, C.out, 1 - smooth(60, 620, e));
         data[p] = o[0]; data[p + 1] = o[1]; data[p + 2] = o[2]; data[p + 3] = 255;
       }
     }
   }
   /** מים בנקודה (לסירות ולעגורנים) */
-  const water = (x, z) => { const i = Math.round((x - ORG) / CG), j = Math.round((z - ORG) / CG); return i >= 0 && j >= 0 && i < NG && j < NG && (coast[j * NG + i] < 0 || river[j * NG + i] < 0); };
+  const water = (x, z) => { const i = Math.round((x - OX) / CG), j = Math.round((z - OZ) / CG); return i >= 0 && j >= 0 && i < NX && j < NZ && (coast[j * NX + i] < 0 || river[j * NX + i] < 0); };
   return { fill, water };
 }

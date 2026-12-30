@@ -7,10 +7,7 @@
 // מתי מציירים: רק כשעומדים, בתפריט או כשהמפה פתוחה (idle). בנסיעה — רק מפענחים מה שכבר מוכן.
 const T = 384, G = 2, W = T + 2 * G, BYTES = W * W * 4;
 export const CAP = 24 * 1048576;
-const ORG = -1024, SPAN = 6144;
 const LEVELS = [0.125, 0.25, 0.5, 1, 2, 4];
-const MAXT = Math.floor(CAP / BYTES) - 7; // כמה משבצות מותר למסך אחד (4 של כל המפה, ושלוש לביטחון)
-const nOf = (L) => Math.ceil((SPAN * L) / T);
 
 export function createTiles({ onTile, log = () => {} }) {
   let W0 = null, state = 'off', night = false, busy = null, clock = 0, rev = 0, seq = 0;
@@ -18,10 +15,15 @@ export function createTiles({ onTile, log = () => {} }) {
   const S = { made: 0, decoded: 0, ms: 0, max: 0, prepMs: 0, errors: 0, evicted: 0, peak: 0 };
   const key = (L, i, j, n) => (n ? 'n' : 'd') + L + ':' + i + ':' + j;
   let parts = null;
+  // השטח שהמשבצות מכסות: גבולות העולם (mapdata.js · bounds) ועוד 900 מ' לפחות, מעוגל ל-1024 — אזור חדש בעולם מגדיל אותו לבד
+  let area = [0, 0, 4000, 4000], reg = [-1024, -1024, 5120, 5120];
+  const nx = (L) => Math.ceil(((reg[2] - reg[0]) * L) / T), nz = (L) => Math.ceil(((reg[3] - reg[1]) * L) / T);
+  let MAXT = 34; // כמה משבצות מותר למסך אחד: התקרה פחות "כל המפה" ושלוש לביטחון
 
   // ---- העברת הנתונים: בחלקים קטנים, חלק לפריים (העתקה של כל העולם בבת אחת — עשרות מ"ש) ----
   function start(world, looks, bounds) {
-    if (bounds) area = bounds;
+    if (bounds) { area = bounds; const f = (v) => Math.floor((v - 900) / 1024) * 1024, c = (v) => Math.ceil((v + 900) / 1024) * 1024; reg = [f(area[0]), f(area[1]), c(area[2]), c(area[3])]; }
+    MAXT = Math.floor(CAP / BYTES) - nx(0.125) * nz(0.125) - 3;
     if (state !== 'off' || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') { if (state === 'off') state = 'dead'; return state !== 'dead'; }
     try { W0 = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); } catch (e) { state = 'dead'; return false; }
     W0.onmessage = (e) => got(e.data);
@@ -29,12 +31,12 @@ export function createTiles({ onTile, log = () => {} }) {
     const w = world, P = w.props || {}, cut = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
     const slim = (b) => ({ id: b.id, poly: b.poly, h: b.h, style: b.style, poi: b.poi });
     parts = [
-      () => ({ t: 'part', data: { water: w.water, districts: w.districts, areas: w.areas, poi: w.poi, rail: w.rail, cablecar: w.cablecar, bigbridges: !!w.bigbridges, paths: { ships: (w.paths && w.paths.ships) || [] } } }),
+      () => ({ t: 'part', data: { water: w.water, districts: w.districts, areas: w.areas, poi: w.poi, rail: w.rail, cablecar: w.cablecar, mapArt: w.mapArt, bigbridges: !!w.bigbridges, paths: { ships: (w.paths && w.paths.ships) || [] } } }),
       () => ({ t: 'part', data: { props: { trees: P.trees || [], lamps: P.lamps || [] } } }),
       () => ({ t: 'part', data: { roads: w.roads } }),
       ...cut(w.buildings || [], 1200).map((a) => () => ({ t: 'part', data: { buildings: a.map(slim) } })),
       ...cut(looks ? [...looks] : [], 1200).map((a) => () => ({ t: 'looks', data: a })),
-      () => ({ t: 'go' }),
+      () => ({ t: 'go', region: reg }),
     ];
     state = 'send';
     return true;
@@ -83,13 +85,13 @@ export function createTiles({ onTile, log = () => {} }) {
   }
   const nextSprite = () => { for (const n of [night, !night]) for (const id of api.ids || []) if (!sprites.has((n ? 'n' : 'd') + id)) return { t: 'sprite', id, H: 132, night: n }; return null; };
   // ההכנה מראש: כל המפה ב-1/8, ואז 1/4 ו-1/2 — מהמקום של השחקן והחוצה; אחר כך השעה השנייה (יום/לילה)
-  let bakeAt = [2000, 2000], bakeQ = null, area = [0, 0, 4000, 4000];
+  let bakeAt = [2000, 2000], bakeQ = null;
   function nextBake() {
     if (!bakeQ) {
       bakeQ = [];
       for (const n of [night, !night]) for (const L of [0.125, 0.25, 0.5]) {
-        const N = nOf(L), q = [];
-        for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const x = ORG + ((i + 0.5) * T) / L, z = ORG + ((j + 0.5) * T) / L, r = T / 2 / L; if (L > 0.125 && (x + r < area[0] - 260 || z + r < area[1] - 120 || x - r > area[2] + 260 || z - r > area[3] + 160)) continue; q.push({ k: key(L, i, j, n), L, i, j, n, pri: 90, d: Math.hypot(x - bakeAt[0], z - bakeAt[1]), bmp: L === 0.125 && n === night }); }
+        const q = [];
+        for (let i = 0; i < nx(L); i++) for (let j = 0; j < nz(L); j++) { const x = reg[0] + ((i + 0.5) * T) / L, z = reg[1] + ((j + 0.5) * T) / L, r = T / 2 / L; if (L > 0.125 && (x + r < area[0] - 260 || z + r < area[1] - 120 || x - r > area[2] + 260 || z - r > area[3] + 160)) continue; q.push({ k: key(L, i, j, n), L, i, j, n, pri: 90, d: Math.hypot(x - bakeAt[0], z - bakeAt[1]), bmp: L === 0.125 && n === night }); }
         q.sort((a, b) => a.d - b.d); bakeQ.push(...q);
       }
     }
@@ -110,7 +112,7 @@ export function createTiles({ onTile, log = () => {} }) {
     for (; i > 0; i--) { const t = (T * s) / LEVELS[i]; if ((Math.ceil(w / t) + 1) * (Math.ceil(h / t) + 1) <= MAXT) break; }
     return LEVELS[i];
   };
-  const vis = (cam, L, pad = 0) => { const r = (Math.hypot(cam.w, cam.h) / 2) / cam.s, hw = cam.rot ? r : cam.w / 2 / cam.s, hh = cam.rot ? r : cam.h / 2 / cam.s, c = T / L, f = (v) => Math.floor((v - ORG) / c), N = nOf(L) - 1, k = (v) => Math.max(0, Math.min(N, v)); const mx = cam.x + (cam.w / 2 - cam.cx) / cam.s, mz = cam.z + (cam.h / 2 - cam.cy) / cam.s; return [k(f(mx - hw - pad)), k(f(mz - hh - pad)), k(f(mx + hw + pad)), k(f(mz + hh + pad))]; };
+  const vis = (cam, L, pad = 0) => { const r = (Math.hypot(cam.w, cam.h) / 2) / cam.s, hw = cam.rot ? r : cam.w / 2 / cam.s, hh = cam.rot ? r : cam.h / 2 / cam.s, c = T / L, f = (v, o) => Math.floor((v - o) / c), k = (v, n) => Math.max(0, Math.min(n - 1, v)); const mx = cam.x + (cam.w / 2 - cam.cx) / cam.s, mz = cam.z + (cam.h / 2 - cam.cy) / cam.s; return [k(f(mx - hw - pad, reg[0]), nx(L)), k(f(mz - hh - pad, reg[1]), nz(L)), k(f(mx + hw + pad, reg[0]), nx(L)), k(f(mz + hh + pad, reg[1]), nz(L))]; };
   /** צובע את הבסיס ל-g. מחזיר false אם אין עדיין כלום (אז mapdata.js מצייר וקטורים). cam.miss — חסרו משבצות */
   function* paintSteps(g, cam, dpr, o = {}) {
     const s = cam.s * dpr, L = pickL(s, cam.w * dpr, cam.h * dpr), n = night;
@@ -132,19 +134,20 @@ export function createTiles({ onTile, log = () => {} }) {
       for (let i = e; i <= u; i++) for (let j = f; j <= v; j++) {
         const t = bmp.get(key(l, i, j, n)); if (!t) continue;
         if (q < li) t.t = ++clock;
-        g.drawImage(t.b, ORG + i * z - m, ORG + j * z - m, z + 2 * m, z + 2 * m);
+        g.drawImage(t.b, reg[0] + i * z - m, reg[1] + j * z - m, z + 2 * m, z + 2 * m);
         if (++cnt % 3 === 0) yield;
       }
     }
     g.restore();
     return k0;
   }
+  const whole = () => { for (let i = 0; i < nx(0.125); i++) for (let j = 0; j < nz(0.125); j++) if (!bmp.has(key(0.125, i, j, night))) return false; return true; };
   const api = {
     ids: [],
     start, pump, setNight, paintSteps,
     get night() { return night; }, get rev() { return rev; }, get state() { return state; },
     /** אפשר לצייר ממשבצות: כל המפה ב-1/8 כבר כאן */
-    get usable() { return state === 'on' && [0, 1].every((i) => [0, 1].every((j) => bmp.has(key(0.125, i, j, night)))); },
+    get usable() { return state === 'on' && whole(); },
     near(x, z) { bakeAt = [x, z]; }, // מאיפה להתחיל להכין
     sprite: (id) => sprites.get((night ? 'n' : 'd') + id) || null,
     stats: () => ({ state, night, tiles: bmp.size, mb: +((bmp.size * BYTES) / 1048576).toFixed(1), peakMb: +(S.peak / 1048576).toFixed(1), blobs: blob.size, blobMb: +([...blob.values()].reduce((a, b) => a + b.size, 0) / 1048576).toFixed(2), want: want.size, left: bakeQ ? bakeQ.length : -1, made: S.made, decoded: S.decoded, avgMs: Math.round(S.ms / Math.max(1, S.made)), maxMs: Math.round(S.max), prepMs: S.prepMs, errors: S.errors, evicted: S.evicted, sprites: [...sprites.values()].filter(Boolean).length }),

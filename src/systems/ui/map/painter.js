@@ -3,7 +3,8 @@
 // צללים ← עצים ובניינים מצפון לדרום ← בנייני ציון ← כבלים ← לילה.
 // הכול במטרים של העולם; הגובה מצויר כהיסט צפונה (lift), כך שרואים את הגג וקצת מהקיר הדרומי — כמו מאווירון.
 // מה שנוסף ל-world.json (כבישים, בניינים, שטחים, עצים, מקומות) מופיע לבד: אין כאן רשימה של מקומות, חוץ מהדמויות ב-minis.js.
-import { createGround, ORG, SPAN } from './ground.js';
+import { createGround } from './ground.js';
+import { extras } from './extras.js';
 import { createKit, css, mixc, rgbOf, TAU } from './kit.js';
 import { MINIS, drawSprite } from './minis.js';
 import { planParks } from '../../../shared/parks.js';
@@ -40,8 +41,8 @@ const area = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = 
 const path = (g, p, close = true) => { g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]); if (close) g.closePath(); };
 const offset = (p, d) => p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - ((b[1] - a[1]) / l) * d, q[1] + ((b[0] - a[0]) / l) * d]; });
 
-export function* createPainter(world, looks, makeCanvas) {
-  const ground = yield* createGround(world, makeCanvas);
+export function* createPainter(world, looks, makeCanvas, region = [-1024, -1024, 5120, 5120]) {
+  const ground = yield* createGround(world, makeCanvas, region);
   const parks = (() => { try { return planParks(world); } catch (e) { return { parks: [], prom: [] }; } })();
   yield;
   // ---- הכנה: תיבות, מיון ומצב ----
@@ -88,9 +89,11 @@ export function* createPainter(world, looks, makeCanvas) {
     }
   } catch (e) { /* בלי וילות */ }
   B.sort((a, b) => a.z - b.z);
+  const EXTRA = extras(world, poi, path);
   const T = [];
-  for (const t of (world.props && world.props.trees) || []) if (!(poi.has('turbo_farm') && farm.inFarm(t[0], t[1], 2))) T.push([t[0], t[1], TREE[t[2]] ? t[2] : 'oak', 0.82 + 0.4 * hash(t[0] * 3.1 + t[1])]);
+  for (const t of (world.props && world.props.trees) || []) if (!EXTRA.some((x) => x.clear && t[0] > x.clear[0] && t[0] < x.clear[2] && t[1] > x.clear[1] && t[1] < x.clear[3]) && !(poi.has('turbo_farm') && farm.inFarm(t[0], t[1], 2))) T.push([t[0], t[1], TREE[t[2]] ? t[2] : 'oak', 0.82 + 0.4 * hash(t[0] * 3.1 + t[1])]);
   try { if (world.water && world.water.palm) for (const t of palmPlan().trees) { const p = palmXZ(t[0], t[1]); T.push([p[0], p[1], 'palm', 1]); } } catch (e) { /* */ }
+  for (const x of EXTRA) for (const t of x.trees || []) T.push([t[0], t[1], TREE[t[2]] ? t[2] : 'oak', t[3] || 1]);
   T.sort((a, b) => a[1] - b[1]);
   const lamps = ((world.props && world.props.lamps) || []).map((l) => [l[0], l[1]]);
   try { if (world.water && world.water.palm) for (const l of palmPlan().lamps) lamps.push(palmXZ(l[0], l[1])); } catch (e) { /* */ }
@@ -167,11 +170,19 @@ export function* createPainter(world, looks, makeCanvas) {
       if (p.play) { g.fillStyle = '#e9a65a'; g.beginPath(); g.arc(p.play.x, p.play.z, p.play.r, 0, TAU); g.fill(); for (let i = 0; i < 5; i++) { g.fillStyle = ['#e5483d', '#2f9fd8', '#f2c12c', '#3bb273', '#9a63c9'][i]; const a = i * 1.26; g.fillRect(p.play.x + Math.cos(a) * 6 - 1.6, p.play.z + Math.sin(a) * 6 - 1.6, 3.2, 3.2); } }
       if (S.s >= 1) for (const f of p.beds || []) { const x = f.x ?? f[0], z = f.z ?? f[1]; if (!Number.isFinite(x)) continue; for (let i = 0; i < 6; i++) { g.fillStyle = ['#ef5b6e', '#ffd23f', '#ffffff', '#c878d8'][i % 4]; g.beginPath(); g.arc(x + Math.cos(i) * 1.4, z + Math.sin(i) * 1.4, 0.7, 0, TAU); g.fill(); } }
     }
-    for (const l of (world.water && world.water.lakes) || []) { const r = Array.isArray(l) ? l : l.poly || l.ring; if (r && r.length > 2) lake(g, Array.isArray(r[0][0]) ? r[0] : r); }
+    for (const r of LAKES) if (hit(boxOf(r, 20), q)) lake(g, r);
   }
   function lake(g, r) {
     g.lineJoin = 'round'; g.beginPath(); path(g, r); g.strokeStyle = '#efe0b2'; g.lineWidth = 3.4; g.stroke(); g.fillStyle = '#37b3cf'; g.fill();
-    g.save(); g.clip(); g.strokeStyle = 'rgba(170,240,240,.8)'; g.lineWidth = 3; g.stroke(); g.restore();
+    const b = boxOf(r), w = Math.min(b[2] - b[0], b[3] - b[1]);
+    g.save(); g.clip(); if (w > 90) { g.fillStyle = '#1f7fb0'; g.fill(); for (const [k, c] of [[0.5, '#2690bb'], [0.32, '#2fa3c6'], [0.16, '#45bfd2']]) { g.strokeStyle = c; g.lineWidth = w * k; g.stroke(); } } g.strokeStyle = 'rgba(190,245,240,.85)'; g.lineWidth = 3; g.stroke(); g.restore();
+  }
+  // כל גוף מים ב-world.water שאינו הים, הנהר או האיים: lakes, וגם מה שאזור חדש מוסיף (למשל water.north)
+  const LAKES = [];
+  for (const [k, v] of Object.entries(world.water || {})) {
+    if (['sea', 'river', 'island', 'palm'].includes(k) || !Array.isArray(v) || !v.length) continue;
+    const isRing = (r) => Array.isArray(r) && r.length > 2 && Array.isArray(r[0]) && typeof r[0][0] === 'number';
+    for (const r of isRing(v) ? [v] : v) { const p = isRing(r) ? r : r && (r.poly || r.ring) ? r.poly || r.ring : Array.isArray(r) && isRing(r[0]) ? r[0] : null; if (p) LAKES.push(p); }
   }
   // חוות טורבו — החלקות והדרכים של shared/farm.js, בצבע הגידול
   const CROP = { wheat: ['#ecc552', '#d6a93a'], tomato: ['#5b9d3e', '#e0463a'], sunflower: ['#6ba03c', '#ffcf25'], cucumber: ['#4c9a44', '#8fc96a'], pepper: ['#4f9d45', '#ee8a2c'], strawberry: ['#58a548', '#e84a5c'], corn: ['#79b13f', '#e9d04c'], veg: ['#62a845', '#a6d86a'], melon: ['#86b84a', '#e6e08a'], onion: ['#9cc070', '#efe4ee'], potato: ['#8a6a44', '#6fa045'] };
@@ -491,7 +502,7 @@ export function* createPainter(world, looks, makeCanvas) {
     if (half > 1) g.drawImage(gcv, -half, -half, n * half, n * half); else g.drawImage(gcv, 0, 0);
     g.setTransform(s, 0, 0, s, -x0 * s, -z0 * s);
     S.night2 = false; // עד ההחשכה — צבעי יום
-    areas(g, S, q); parkBits(g, S, q); farmBits(g, S, q);
+    areas(g, S, q); parkBits(g, S, q); farmBits(g, S, q); for (const x of EXTRA) if (x.flat && hit(x.box, q)) x.flat(g, S);
     railPass(g, S, q, false); roadsPass(g, S, q, false); roadsPass(g, S, q, true); planes(g, { ...S, night: false }, q);
     const bl = B.filter((b) => hit(b.box, q)), m = 12, tl = T.filter((t) => t[0] > q[0] - m && t[0] < q[2] + m && t[1] > q[1] - m && t[1] < q[3] + m);
     shadows(g, S, bl, tl);
@@ -508,9 +519,9 @@ export function* createPainter(world, looks, makeCanvas) {
     for (const b of bl) { while (mi < ml.length && ml[mi].z < b.z) mini(ml[mi++]); building(g, S, b); }
     while (mi < ml.length) mini(ml[mi++]);
     railPass(g, { ...S, night2: night }, q, true);
+    for (const x of EXTRA) if (x.solid && hit(x.box, q)) { const K = kit(g, S); x.solid(K, S); K.flush(night); }
     bridges(g, S, q); cable(g, S, q);
   }
   const TREE_N = {};
   return { paint, sprite: (id, H, night) => drawSprite(id, world, H, night, makeCanvas), ids: Object.keys(MINIS).filter((id) => poi.has(id) || id === 'player_home') };
 }
-export { ORG, SPAN };

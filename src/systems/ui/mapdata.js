@@ -83,6 +83,7 @@ function inPoly(x, z, poly) {
   }
   return inside;
 }
+const polyArea = (p) => { let a = 0; if (!Array.isArray(p[0][0])) for (let i = 0; i < p.length; i++) { const q = p[i], r = p[(i + 1) % p.length]; a += q[0] * r[1] - r[0] * q[1]; } return a / 2; };
 const bboxOf = (pts) => {
   let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
   for (const q of pts) { if (q[0] < a) a = q[0]; if (q[0] > c) c = q[0]; if (q[1] < b) b = q[1]; if (q[1] > d) d = q[1]; }
@@ -120,7 +121,9 @@ export function buildMap(world) {
   // הרובעים: נתיב, וגם נקודה לתווית (ממוצע הדגימות ששייכות לרובע, ואז הדגימה הקרובה לממוצע)
   const ds = world.districts || [];
   const samples = ds.map(() => []);
-  for (let x = 40; x < SIZE; x += 80) for (let z = 40; z < SIZE; z += 80) {
+  for (const d of ds) for (const q of d.poly ? (Array.isArray(d.poly[0][0]) ? d.poly.flat() : d.poly) : []) { const b = M.bounds; if (q[0] < b[0]) b[0] = q[0]; if (q[1] < b[1]) b[1] = q[1]; if (q[0] > b[2]) b[2] = q[0]; if (q[1] > b[3]) b[3] = q[1]; }
+  const B0 = M.bounds.slice();
+  for (let x = B0[0] + 40; x < B0[2]; x += 80) for (let z = B0[1] + 40; z < B0[3]; z += 80) {
     if (w.sea && Array.isArray(w.sea[0]) && !Array.isArray(w.sea[0][0]) && inPoly(x, z, w.sea) && !(w.island && inPoly(x, z, w.island)) && !(w.palm && palmDist(x, z) > 0)) continue;
     for (let i = 0; i < ds.length; i++) if (ds[i].poly && inPoly(x, z, ds[i].poly)) { samples[i].push([x, z]); break; }
   }
@@ -137,7 +140,7 @@ export function buildMap(world) {
       for (const q of s) { const dd = (q[0] - ax) ** 2 + (q[1] - az) ** 2; if (dd < bd) { bd = dd; best = q; } }
       lx = best[0]; lz = best[1];
     }
-    M.districts.push({ id: d.id, name: d.name, style: d.style, path: p, lx, lz, n: s.length });
+    M.districts.push({ id: d.id, name: d.name, style: d.style, path: p, lx, lz, n: s.length, fill: d.style === 'rural' && !!d.poly && Math.abs(polyArea(d.poly)) > SIZE * SIZE * 0.9 });
   });
 
   for (const a of world.areas || []) {
