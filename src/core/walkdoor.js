@@ -33,6 +33,8 @@ export function arrive(at, out, side = 'enter', dist = DOOR.ARRIVE) {
 
 // הדלתות שבחוץ (side: 'enter'), כדי שמשימה לא תשים חפץ או נקודת עבודה על סף: doorGap(x, z) — המרחק מהפתח הקרוב ביותר (מ')
 const OUTSIDE = new Set();
+// כל הדלתות שבחוץ — לבדיקת הפנוי (tests/city/clear_roads.mjs, דרך testapi)
+export const doorList = () => [...OUTSIDE];
 export function doorGap(x, z) {
   let best = Infinity;
   for (const d of OUTSIDE) {
@@ -46,7 +48,7 @@ export function walkDoor(ctx, o) {
   const L = Math.hypot(o.out[0], o.out[1]) || 1, nx = o.out[0] / L, nz = o.out[1] / L;
   const from = o.side === 'exit' ? -1 : 1; // באיזה צד של הסף עומד מי שעומד לחצות: בחוץ (+) או בפנים (−)
   const halfW = o.halfW || 1, depth = o.depth || DOOR.DEPTH;
-  const spot = o.side === 'exit' ? null : { x: o.at[0], z: o.at[1], nx, nz, w: halfW };
+  const spot = o.side === 'exit' ? null : { x: o.at[0], z: o.at[1], nx, nz, w: halfW, y: o.y };
   if (spot) OUTSIDE.add(spot);
   let px = NaN, pz = NaN, pd = 0;   // המיקום בצעד הקודם, והמרחק מהסף בצד של מי שעומד לחצות (חיובי = עוד לא חצה)
   let since = 0, pushT = 0;         // כמה זמן עבר מאז שהדלת הפסיקה להיות דרוכה · כמה זמן דוחפים אותה

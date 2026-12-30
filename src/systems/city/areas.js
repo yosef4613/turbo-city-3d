@@ -322,10 +322,26 @@ function raceTrack(env) {
   // שער הזינוק והיציע ליד המקום "racetrack"
   const poi = env.poi && env.poi('racetrack');
   if (!poi) return;
+  // (r7-roads) השער והיציע לא עומדים על רחוב אחר: הנקודה הקרובה ל"racetrack" שבה שניהם פנויים (קודם היציע כיסה את הרחוב שממערב)
+  const other = E.filter((q) => !q.race);
+  const clear = (x, z) => other.every((q) => {
+    const P = q.pts;
+    for (let i = 0; i + 1 < P.length; i++) {
+      const dx = P[i + 1][0] - P[i][0], dz = P[i + 1][1] - P[i][1], t = Math.max(0, Math.min(1, ((x - P[i][0]) * dx + (z - P[i][1]) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(P[i][0] + dx * t - x, P[i][1] + dz * t - z) < q.hw + (q.sw || 0) + 0.5) return false;
+    }
+    return true;
+  });
+  const fits = (s, q) => {
+    const rx = -s.tz, rz = s.tx, w = q.hw + 1.8, at = (o, k) => clear(s.x + rx * o + s.tx * k, s.z + rz * o + s.tz * k);
+    if (!at(w, 0) || !at(-w, 0)) return false;
+    for (let k = -36; k <= 36; k += 4) for (let o = q.hw + 11; o <= q.hw + 22; o += 2.75) if (!at(-o, k)) return false;
+    return true;
+  };
   let best = null;
   for (const q of race) for (const s of q.samples) {
     const d = Math.hypot(s.x - poi.x, s.z - poi.z);
-    if (!best || d < best.d) best = { d, s, q };
+    if ((!best || d < best.d) && fits(s, q)) best = { d, s, q };
   }
   if (!best) return;
   const { s, q } = best;
