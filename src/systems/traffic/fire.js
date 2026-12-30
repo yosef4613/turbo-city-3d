@@ -118,6 +118,8 @@ export function createFire({ ctx, root, rng, T, now }) {
   }
   // כמה דרך נשארה לרכב
   function remain(a, halt) { const ln = a.lane; if (ln.group === halt.group) return halt.s - a.s; const d = ln.kind === 'road' ? ev.D[ln.id] - a.s : ln.kind === 'conn' && ln.exitRing < 0 && ln.entryRing < 0 ? ln.L - a.s + ev.D[ln.to] : Infinity; return d < 1e6 ? (ev.lastLeft = d + halt.s) : ev.lastLeft || 900; }
+  const hurry = []; // מי שהתבקש לפנות את הצומת — [רכב, מזהה, מתי]; אחרי 6 שנ' חוזר לנהוג רגיל (הסוכנים ממוחזרים, לכן המזהה)
+  function calm(all) { for (let i = hurry.length - 1; i >= 0; i--) { const [b, id, t] = hurry[i]; if (!all && ev && ev.t - t < 6) continue; if (b.id === id) b.ignoreSig = false; hurry.splice(i, 1); } }
   function park(c) {
     const a = T.agent(c.vid); if (!a) return;
     c.lane = a.lane; c.s = a.s; c.len = a.len; c.lat = a.d; c.parked = true;
@@ -149,6 +151,8 @@ export function createFire({ ctx, root, rng, T, now }) {
     if (a.lane.group === halt.group && a.lane.right >= 0 && left < 130) a.yieldT = Math.max(a.yieldT, 0.6); // לנתיב הימני, ליד הבניין
     // יוסף עומד ברחוב: עוברים לידו בזהירות אם יש מקום. חוסם ממש — צופרים, והוא מתבקש לזוז
     if (a.reason === 'player') { if (T.focus.mode === 'foot') a.sqzT = 1.5; if (c.stuck > 3 && !(ev.asked > ev.t - 20) && c === ev.truck) { ev.asked = ev.t; call('audio', 'play', 'horn', { x: a.x, z: a.z, volume: 0.9 }); call('ui', 'toast', 'הכבאית צריכה לעבור. נא לפנות לה את הדרך', { kind: 'warn', icon: 'fire', ms: 4500 }); } }
+    // עומדים לפניה בצומת: הם לא נעצרים בצד אלא ממשיכים ומפנים את הצומת, גם באדום (רק עד שהיא עוברת)
+    if (tick % 5 === 0 && (c.stuck > 1.5 || a.v < 1)) for (let b = a.blockAgent, i = 0; b && !b.pseudo && !b.dead && b.owner === 'traffic' && i < 4; b = b.blockAgent, i++) { b.yieldT = 0; b.lcCool = Math.max(b.lcCool, 1); if (!b.ignoreSig) { b.ignoreSig = true; hurry.push([b, b.id, ev.t]); } }
     if (a.lane.kind === 'road' && a.lcCool > 1) a.lcCool = 1; // מוכנה לעבור נתיב לקראת הפנייה הבאה
     if (tick % 30 === 0) {
       if (a.v > 2.5) c.stuck = 0; else c.stuck = (c.stuck || 0) + 0.5;
@@ -259,6 +263,7 @@ export function createFire({ ctx, root, rng, T, now }) {
 
   function clear() {
     if (!ev) return;
+    calm(true);
     place(false); mark(false); hold(false);
     for (const c of [ev.truck, ev.police]) if (c && c.vid) { if (c.parked) leave(c); else if (!c.gone) { const a = T.agent(c.vid); if (a) { a.halt = null; a.route = null; a.owner = 'traffic'; a.ignoreSig = false; a.p.vf = 1; a.wantFor = -1; T.rebuild(a); T.V().setSiren(c.vid, false); } } }
     zone.on = false; zone.vids = []; people.clear(); fx.hide(); fx.B.hide(); light.intensity = 0; hush(); ev = null;
@@ -282,7 +287,7 @@ export function createFire({ ctx, root, rng, T, now }) {
       return;
     }
     ev.t += dt; ev.phT += dt; next = Math.max(0, next - dt);
-    people.step(dt);
+    people.step(dt); if (hurry.length && tick % 30 === 0) calm(false);
     for (const m of ev.crew) if (m.wave > 0 && (m.wave -= dt) <= 0) m.pose = 0;
     // האש גדלה עד שמגיעים המים; מוקד שכבה לא נדלק שוב
     let hot = 0, sum = 0;
