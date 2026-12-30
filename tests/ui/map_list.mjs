@@ -77,7 +77,7 @@ const registry = () => ev(() => {
       clocktower: () => !!C.clocktower().info(), fortress: () => !!C.fortress().spot('cistern'), cable_top: () => !!C.cablecar().stations().top, cable_bottom: () => !!C.cablecar().stations().bottom,
     }[id] || (() => id.startsWith('garage_') && T.api('growth').interior().places().some((p) => 'garage_' + p.id === id)))(),
   };
-  return T.api('ui').places().map((p) => ({ ...p, known: !!(p.src === 'rooms' ? R.has(p.ref) : p.src === 'shop' ? shops.has(p.ref) : has.special(p.id)) }));
+  return T.api('ui').places().map((p) => ({ ...p, known: !!(p.outdoor /* מקום פתוח: אגם, מצפה, ראלי (r8-north) */ || (p.src === 'rooms' ? R.has(p.ref) : p.src === 'shop' ? shops.has(p.ref) : has.special(p.id))) }));
 });
 
 // ===== פתיחה =====

@@ -57,6 +57,8 @@ const at = (d) => d && Number.isFinite(d.x) && Number.isFinite(d.z);
 const SPECIAL = [
   // חוות טורבו (r7-farm): פתח חנות התוצרת, שפונה אל החצר
   (A) => { if (!(A('farm', 'markets') || []).length) return null; const b = BUILD.shop, [x, z] = farmW(b.u, b.v + b.d / 2), [ox, oz] = farmW(b.u, b.v + b.d / 2 + 1); return { id: 'farm', name: 'החווה — חוות טורבו', note: 'שדות, מטע וחנות התוצרת', cat: ['fun', 'shops'], icon: 'flower', tone: 'green', x, z, nx: ox - x, nz: oz - z }; },
+  // הצפון (r8-north): החנויות של הכפר ושל האגם נכנסות לרשימה לבד (הדלתות שלהן); כאן המקומות בלי דלת
+  (A) => [['north_lake', 'אגם הצפון', 'fish', 'blue', 'רציף דיג ושביל הליכה'], ['north_lookout', 'מצפה הרכס', 'eye', 'green', 'משקפות ונוף'], ['north_rally', 'ראלי היער', 'flag', 'red', 'מסלול עפר נגד השעון']].map(([id, name, icon, tone, outdoor]) => { const p = A('world', 'poi', id); return p && { id, name, cat: ['fun'], icon, tone, outdoor, x: p.x, z: p.z }; }).filter(Boolean),
   // הבתים: קו הסף שלהם; אם עוד אין — נקודת הדלת שב-POI
   (A, U) => { const sill = A('home', 'sill'); const n = U.ctx.api('home')?.neighbor?.sill(0); return (A('home', 'pois') || []).map((q) => {
     const mine = q.id === 'player_home', s = mine ? sill : n, p = s || q.door;

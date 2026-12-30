@@ -1,8 +1,8 @@
 {
   "version": 1,
   "note": "תור ההקלטות — לפי סדר חשיבות: פרק 1, השדרן, פרקים 2–6, משימות צד. status: todo / done / skip. מפתח = מזהה השורה בנתונים.",
-  "total": 2346,
-  "byChar": {"zeev": 82, "yosef": 274, "mordechai": 309, "yoni": 228, "rivi": 276, "client": 356, "alon": 32, "shuki": 135, "shmuel": 168, "menashe": 28, "shabtai": 138, "gideon": 50, "nahum": 81, "yaakov": 33, "mayor": 16, "chani": 10, "esti": 13, "malki": 8, "elkana": 9, "ss_fish_gabbai": 14, "ss_fish_eliyahu": 13, "ss_fish_saba": 9, "ss_fish_nissim": 20, "sea_uri": 20, "sea_gavriel": 20, "sea_rafael": 4},
+  "total": 2349,
+  "byChar": {"zeev": 82, "yosef": 274, "mordechai": 309, "yoni": 228, "rivi": 276, "client": 356, "alon": 32, "shuki": 138, "shmuel": 168, "menashe": 28, "shabtai": 138, "gideon": 50, "nahum": 81, "yaakov": 33, "mayor": 16, "chani": 10, "esti": 13, "malki": 8, "elkana": 9, "ss_fish_gabbai": 14, "ss_fish_eliyahu": 13, "ss_fish_saba": 9, "ss_fish_nissim": 20, "sea_uri": 20, "sea_gavriel": 20, "sea_rafael": 4},
   "queue": [
   {"key": "m01.01", "char": "zeev", "voice": "Rasalgethi", "style": "an old mechanic in his seventies, warm and gravelly, full of stories, fatherly, unhurried", "text": "יוסף? כאן זאב, מהמוסך. אני מחכה לך מחוץ לטרמינל, ליד הטנדר הכחול. הוא נראה עייף, אבל הלב שלו חזק. כמו שלי.", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
   {"key": "m01.02", "char": "yosef", "voice": "Iapetus", "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated", "text": "אני יוצא עכשיו. איך אזהה אותך?", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
@@ -2349,6 +2349,9 @@
   {"key": "m33.37", "char": "yosef", "voice": "Iapetus", "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated", "text": "היא על \"הנשר\".", "status": "todo", "prio": 7, "src": "data/story/missions_ch7.json"},
   {"key": "m33.38", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "טורבו סיטי, היום אני מספר לכם על איש אחד, גרשון ברק. מאה שנה חשבו שהוא כיבה את האור כדי להזיק. הוא כיבה אותו כדי שכולם יגיעו הביתה.", "status": "todo", "prio": 7, "src": "data/story/missions_ch7.json"},
   {"key": "m33.39", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "ואם אתם רואים פיגום על הגבעה, זה לא עוד בניין. זה האור השני.", "status": "todo", "prio": 7, "src": "data/story/missions_ch7.json"},
-  {"key": "m33.40", "char": "mayor", "voice": "Sadaltager", "style": "a pompous but good-natured city mayor in his sixties, grand speech-making tone, slow and ceremonial", "text": "שמעתי את השידור. האיש מהביטוח ביקש להגיד לכם בהצלחה. הוא אמר את זה בארבעה סעיפים. יש לכם עד יום חמישי.", "status": "skip", "prio": 7, "src": "data/story/missions_ch7.json"}
+  {"key": "m33.40", "char": "mayor", "voice": "Sadaltager", "style": "a pompous but good-natured city mayor in his sixties, grand speech-making tone, slow and ceremonial", "text": "שמעתי את השידור. האיש מהביטוח ביקש להגיד לכם בהצלחה. הוא אמר את זה בארבעה סעיפים. יש לכם עד יום חמישי.", "status": "skip", "prio": 7, "src": "data/story/missions_ch7.json"},
+  {"key": "race.north.i1", "char": "shuki", "voice": "Sadachbia", "style": "an energetic street racer in his early twenties, fast talking, boastful but friendly, full of excitement", "text": "ראלי היער: הקפה אחת על עפר, רק אתה והשעון. עם רכב שטח זה הרבה יותר קל. זהב — מתחת ל-1:45.", "status": "todo", "prio": 9, "src": "src/systems/missions/rally.js"},
+  {"key": "race.north.w1", "char": "shuki", "voice": "Sadachbia", "style": "an energetic street racer in his early twenties, fast talking, boastful but friendly, full of excitement", "text": "חזרת עם אבק עד הגג. ככה נראה נהג ראלי!", "status": "todo", "prio": 9, "src": "src/systems/missions/rally.js"},
+  {"key": "race.north.l1", "char": "shuki", "voice": "Sadachbia", "style": "an energetic street racer in his early twenties, fast talking, boastful but friendly, full of excitement", "text": "לא נורא. היער לא הולך לשום מקום, ננסה שוב.", "status": "todo", "prio": 9, "src": "src/systems/missions/rally.js"}
 ]
 }

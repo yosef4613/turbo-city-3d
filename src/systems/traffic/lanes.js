@@ -207,7 +207,7 @@ export function* buildNetSteps(world, opts = {}) {
     const speed = ((classes[e.cls] && classes[e.cls].speed) || 45) / 3.6;
     let sw = SW(e.cls, dist);
     if (e.bridge) sw = e.cls === 'highway' ? 0 : Math.min(sw, 2.4);
-    const skip = ia === ib || e.tag === 'racetrack' || L < 1;
+    const skip = ia === ib || e.tag === 'racetrack' || e.tag === 'offroad' || L < 1; // offroad — דרכי העפר של הצפון (r8-north): בלי תנועה
     return { e, ei, a: ia, b: ib, pts, cum: s, L, hw: width / 2, sw, cls: e.cls, speed, dist, nF: Math.max(0, e.lanesF ?? 1), nB: Math.max(0, e.lanesB ?? 1), skip, trimA: 0, trimB: 0, marginA: 0.6, marginB: 0.6 };
   });
 

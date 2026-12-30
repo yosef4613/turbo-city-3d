@@ -20,9 +20,14 @@ import * as THREE from 'three';
 import { buildTile, tileIndex, perimeter } from './terrain_gen.js';
 import { buildSiteGround } from './site_ground.js';
 import { SITE } from '../../shared/homesite.js';
+import { NORTH } from '../../shared/north.js';
 import { makeOrders, pickRange, tileBlocks, blockTops, frustumOf, cullTile } from './terrain_cull.js';
 
 const TILE = 500, NT = 8;
+// הצפון (r8-north): עוד 4×2 אריחים מעבר לקצה הצפוני, באותם כללים. מזהי ה"הסתרה": האריחים, ואחריהם הטבעת החיצונית ו-low
+const NX0 = NORTH.x0 / TILE, NX1 = NORTH.x1 / TILE, NZ0 = NORTH.z0 / TILE;
+const NTILES = NT * NT + (NX1 - NX0) * -NZ0;
+export const OUT_ID = NTILES, LOW_ID = NTILES + 1;
 // "תאים" (slots) של גאומטריה לכל אריח: 0–2 — רמות הפירוט הרגילות; 3 — הרמה הקרובה של איכות low (64 קטעים, ~7.8 מ')
 export const LODS = [
   { segs: 128, sink: 0.22, skirt: 2, dist: 330 },
@@ -176,7 +181,10 @@ export function createTerrainTiles({ material, masks, test, log, occluder = () =
     const top = g.userData.tops || (g.userData.tops = blockTops(B, g.attributes.position.array));
     cullTile(g, B, t.x0, t.z0, TILE, g.boundingBox.min.y, top, camera, frustumOf(tileFr, camera), occluder());
   }
-  for (let tz = 0; tz < NT; tz++) for (let tx = 0; tx < NT; tx++) {
+  const cellsOf = [];
+  for (let tz = 0; tz < NT; tz++) for (let tx = 0; tx < NT; tx++) cellsOf.push([tx, tz]);
+  for (let tz = NZ0; tz < 0; tz++) for (let tx = NX0; tx < NX1; tx++) cellsOf.push([tx, tz]);
+  cellsOf.forEach(([tx, tz], ti) => {
     // החומר ההתחלתי — של הרשת המאוחדת: ב-low האריח לא מצויר בעצמו לעולם, והקומפילציה מראש של render (גם רשתות
     // מוסתרות) לא תוסיף בגללו תוכנית; כשהאריח מוצג (לא low) — showMid() קובע את החומר
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), farMat || material);
@@ -192,10 +200,10 @@ export function createTerrainTiles({ material, masks, test, log, occluder = () =
     group.add(mesh);
     // cur — התא המוצג (low: התא שבתוך lowMesh, או 2); ls — התא של low (slot); d — המרחק בעדכון האחרון;
     // need — התא שחסר ועוד לא התבקש
-    const t = { i: tz * NT + tx, tx, tz, x0: tx * TILE, z0: tz * TILE, geo: new Array(NS).fill(null), pend: new Array(NS).fill(false), cur: -1, ls: -1, d: 0, need: -1, mesh };
+    const t = { i: ti, tx, tz, x0: tx * TILE, z0: tz * TILE, geo: new Array(NS).fill(null), pend: new Array(NS).fill(false), cur: -1, ls: -1, d: 0, need: -1, mesh };
     mesh.onBeforeRender = (r, s, camera) => onTileDraw(t, camera);
     tiles.push(t);
-  }
+  });
   function buildSync(t, l) {
     t.geo[l] = makeGeo(buildTile(setReq(t, l), road, NA), t, l);
     stats.builds++;
@@ -227,7 +235,14 @@ export function createTerrainTiles({ material, masks, test, log, occluder = () =
   for (const ox of [-1, 0, 1]) for (const oz of [-1, 0, 1]) {
     if (!ox && !oz) continue;
     const x0 = ox < 0 ? -4000 : ox > 0 ? 4000 : 0, z0 = oz < 0 ? -4000 : oz > 0 ? 4000 : 0;
-    outer.push(buildTile({ x0, z0, size: 4000, segs: OUTER.segs, sink: 0, skirt: OUTER.skirt }, null, 0));
+    if (!ox && oz < 0) continue;
+    outer.push(Object.assign(buildTile({ x0, z0, size: 4000, segs: OUTER.segs, sink: 0, skirt: OUTER.skirt }, null, 0), { segs: OUTER.segs }));
+  }
+  // האריח הצפוני — בגושים של 1000 מ', בלי המקום של אריחי הצפון; השורה שליד הרכס בפירוט כפול
+  for (let x0 = 0; x0 < 4000; x0 += 1000) for (let z0 = -4000; z0 < 0; z0 += 1000) {
+    if (z0 >= NORTH.z0 && x0 >= NORTH.x0 && x0 < NORTH.x1) continue;
+    const segs = z0 >= -2000 ? 20 : 10;
+    outer.push(Object.assign(buildTile({ x0, z0, size: 1000, segs, sink: 0, skirt: OUTER.skirt }, null, 0), { segs }));
   }
   // דילול רשת אריח (כל נקודה שנייה) — לגרסת low של far, בלי לחשב גבהים מחדש. S — הקטעים במקור, skirt — עומק החצאית
   function thin(pos, nor, S, skirt) {
@@ -298,7 +313,7 @@ export function createTerrainTiles({ material, masks, test, log, occluder = () =
       // אריח שמוצג בפירוט גבוה (hide) — השיידר ממילא מוחק אותו כאן. מאחורי הבניינים — לא נראה (city/occlusion.js)
       for (let i = 0; i < n; i++) {
         const b = box[i];
-        vis[i] = (parts[i].tile < 64 && hide[parts[i].tile]) || !fr.intersectsBox(b) || (on && !on.seen(b.min.x, b.max.x, b.min.z, b.max.z, b.max.y)) ? 0 : 1;
+        vis[i] = (parts[i].tile < NTILES && hide[parts[i].tile]) || !fr.intersectsBox(b) || (on && !on.seen(b.min.x, b.max.x, b.min.z, b.max.z, b.max.y)) ? 0 : 1;
       }
       const bn = pickRange(g, orders, n, vis);
       stats.farTris = bn / 3;
@@ -308,15 +323,15 @@ export function createTerrainTiles({ material, masks, test, log, occluder = () =
   function buildFar() {
     if (!farMat) return;
     const full = [], thinParts = [];
-    const idx10 = tileIndex(LODS[2].segs >> 1), idx20 = tileIndex(OUTER.segs >> 1);
+    const idx10 = tileIndex(LODS[2].segs >> 1), idxOf = new Map(), idxFor = (n) => { let a = idxOf.get(n); if (!a) idxOf.set(n, (a = n === OUTER.segs ? outerIndex : tileIndex(n))); return a; };
     tiles.forEach((t, i) => {
       const a = t.geo[2].attributes;
       full.push({ pos: a.position.array, nor: a.normal.array, idx: index[2], tile: i });
       thinParts.push(Object.assign(thin(a.position.array, a.normal.array, LODS[2].segs, LODS[2].skirt), { idx: idx10, tile: i }));
     });
     for (const d of outer) {
-      full.push({ pos: d.pos, nor: d.nor, idx: outerIndex, tile: 64 });
-      thinParts.push(Object.assign(thin(d.pos, d.nor, OUTER.segs, OUTER.skirt), { idx: idx20, tile: 64 }));
+      full.push({ pos: d.pos, nor: d.nor, idx: idxFor(d.segs), tile: OUT_ID });
+      thinParts.push(Object.assign(thin(d.pos, d.nor, d.segs, OUTER.skirt), { idx: idxFor(d.segs >> 1), tile: OUT_ID }));
     }
     far = mergeFar(full, 'terrain_far');
     // low: הגרסה הדלילה + מקום לאריחים המפורטים — רשת אחת, אותו מערך "הסתרה"; רק אחת מהשתיים גלויה
@@ -348,7 +363,7 @@ export function createTerrainTiles({ material, masks, test, log, occluder = () =
     lowFarV = nv; lowFarI = ni;
     B3 = index[3].length; B1 = index[1].length; FS = LOW_SLOTS * B1;
     const NV = nv + LOW_SLOTS * SLOT_V, NI = FS + ni + LOW_SLOTS * B3;
-    const P = new Float32Array(NV * 3), N = new Float32Array(NV * 3), A = new Float32Array(NV).fill(65);
+    const P = new Float32Array(NV * 3), N = new Float32Array(NV * 3), A = new Float32Array(NV).fill(LOW_ID);
     const I = NV > 65535 ? new Uint32Array(NI) : new Uint16Array(NI);
     let ov = 0, oi = FS;
     for (const p of parts) {

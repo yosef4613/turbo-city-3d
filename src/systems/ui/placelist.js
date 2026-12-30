@@ -56,7 +56,7 @@ export function createPlaceList(U, o) {
   function row(r, extra = {}) {
     const col = tok['ui-tone-' + r.tone] || tok['tc-mut'];
     const disc = h('span', { class: 'pl-ic', style: { background: rgba(tok['tc-bg'], 0.9), boxShadow: 'inset 0 0 0 1.5px ' + col } }, icon(r.icon, 17, col));
-    const badge = r.shut ? h('span', { class: 'pl-badge shut', title: r.shut, text: 'סגור עכשיו' }) : h('span', { class: 'pl-badge' }, icon('door', 12, tok['tc-ok']), 'נכנסים פנימה');
+    const badge = r.shut ? h('span', { class: 'pl-badge shut', title: r.shut, text: 'סגור עכשיו' }) : h('span', { class: 'pl-badge' }, icon(r.outdoor ? r.icon : 'door', 12, tok['tc-ok']), r.outdoor || 'נכנסים פנימה'); // outdoor — מקום פתוח, בלי דלת (r8-north)
     const b = h('button', { class: 'pl-row tc-interactive' + (extra.sub ? ' sub' : ''), data: { id: r.id, group: r.group }, on: { click: (e) => { e.currentTarget.blur(); choose(r); } } },
       disc,
       h('span', { class: 'pl-main' },
