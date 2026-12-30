@@ -3,45 +3,62 @@
 // אותו קוד משמש גם את הנהג האוטומטי של רצף הבדיקה (?test=police).
 import { clamp, lerp, wrapAngle, headingOf } from '../../core/util.js';
 
-// נקודת ההתחלה של מסלול: הקצה של הקטע הנוכחי שנמצא "לפנים" (לא מסתובבים בלי סיבה)
-function startOf(net, x, z, heading, gx, gz) {
-  const r = net.nearestRoad(x, z, 45);
-  const fx = Math.sin(heading), fz = -Math.cos(heading);
-  if (!r) return { node: net.nearestNode(x, z, 600), pre: [] };
-  if (r.i == null) r.i = 1;
-  const e = r.edge;
-  let best = null, bs = Infinity;
-  for (const id of [e.a, e.b]) {
-    const n = net.nodes.get(id);
-    const dx = n.x - x, dz = n.z - z;
-    const d = Math.hypot(dx, dz);
-    const behind = d > 4 && (dx * fx + dz * fz) / d < -0.2;
-    const s = d + Math.hypot(gx - n.x, gz - n.z) + (behind ? 90 : 0);
-    if (s < bs) { bs = s; best = n; }
+// אורך המסלול לאורך קטע, מההיטל עליו (nearestRoad) ועד הצומת שבקצה
+const lenOf = (p) => { let L = 0; for (let i = 1; i < p.length; i++) L += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return L; };
+// נקודה לפחות כל step מטרים: ההיגוי מכוון אל נקודה קרובה. קטע אחרון של 160 מ' בנקודה אחת — הזווית גדולה אבל ההיגוי כמעט אפס,
+// והניידת המשיכה ישר בצומת אל הקיר (תמיד באותה פינה)
+function dense(pts, step = 12) {
+  const out = [];
+  for (const q of pts) {
+    const a = out[out.length - 1];
+    if (a) {
+      const L = Math.hypot(q[0] - a[0], q[1] - a[1]);
+      if (L < 0.5) continue;
+      for (let k = 1, n = Math.round(L / step); k < n; k++) out.push([a[0] + ((q[0] - a[0]) * k) / n, a[1] + ((q[1] - a[1]) * k) / n]);
+    }
+    out.push(q);
   }
-  const pre = net.partial(r, best.id);
-  pre.pop(); // הצומת עצמו מגיע מהמסלול
-  return { node: best, pre };
+  return out;
+}
+// הקצוות של הקטע שליד נקודה: [{node, pre (נקודות עד הצומת, בלעדיו), len}]
+function endsOf(net, r) {
+  if (r.i == null) r.i = 1;
+  return [r.edge.a, r.edge.b].map((id) => { const pre = net.partial(r, id), len = lenOf(pre); pre.pop(); return { node: net.nodes.get(id), pre, len }; });
 }
 
-// מסלול מנקודה לנקודה על הכבישים: [[x,z]...] או null (אין דרך)
+// מסלול מנקודה לנקודה על הכבישים: [[x,z]...] או null (אין דרך).
+// מכל קצה של הקטע שלנו ואל כל קצה של קטע היעד — לפי אורך הנסיעה האמיתי. קודם נבחר הקצה הקרוב בקו אווירי, ויצאו מסלולים שעוברים
+// את היעד, חוזרים בפניית פרסה, או מתחילים בכיוון ההפוך
 export function planRoute(net, x, z, heading, gx, gz) {
   if (!net || !net.size) return null;
-  const s = startOf(net, x, z, heading, gx, gz);
-  const gr = net.nearestRoad(gx, gz, 60);
-  let goalNode = null;
-  if (gr) {
-    // נכנסים לקטע של היעד מהצד הקרוב אלינו
-    const a = net.nodes.get(gr.edge.a), b = net.nodes.get(gr.edge.b);
-    goalNode = Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b;
-  } else goalNode = net.nearestNode(gx, gz, 600);
-  if (!s.node || !goalNode) return null;
-  const ids = net.pathNodes(s.node.id, goalNode.id);
-  if (!ids) return null;
-  const pts = s.pre.concat(net.pointsOf(ids));
-  if (gr) pts.push([gr.x, gr.z]);
-  else pts.push([gx, gz]);
-  return pts;
+  const r = net.nearestRoad(x, z, 45), gr = net.nearestRoad(gx, gz, 60);
+  const fx = Math.sin(heading), fz = -Math.cos(heading);
+  // היעד על אותו קטע — ישר לאורכו
+  if (r && gr && r.edge === gr.edge) {
+    const [ea] = endsOf(net, r), [ga] = endsOf(net, gr), e = r.edge.pts, up = ga.len < ea.len; // up — לכיוון a
+    const mid = up ? e.slice(gr.i, Math.max(gr.i, r.i)).reverse() : e.slice(r.i, Math.max(r.i, gr.i));
+    return dense([[r.x, r.z], ...mid, [gr.x, gr.z]]);
+  }
+  const from = r ? endsOf(net, r) : [{ node: net.nearestNode(x, z, 600), pre: [], len: 0 }];
+  const to = gr ? endsOf(net, gr) : [{ node: net.nearestNode(gx, gz, 600), pre: [], len: 0 }];
+  let best = null, bs = Infinity;
+  for (const s of from) {
+    if (!s.node) continue;
+    const dx = s.node.x - x, dz = s.node.z - z, d = Math.hypot(dx, dz);
+    const turn = d > 4 && (dx * fx + dz * fz) / d < -0.2 ? 90 : 0; // לא מסתובבים בלי סיבה
+    for (const g of to) {
+      if (!g.node) continue;
+      // אי אפשר לקצר מקו אווירי — חוסך חיפוש
+      if (s.len + turn + g.len + Math.hypot(g.node.x - s.node.x, g.node.z - s.node.z) >= bs) continue;
+      const ids = net.pathNodes(s.node.id, g.node.id);
+      if (!ids) continue;
+      const pts = net.pointsOf(ids), L = s.len + turn + lenOf(pts) + g.len;
+      if (L < bs) { bs = L; best = [...s.pre, ...pts, ...g.pre.slice().reverse()]; }
+    }
+  }
+  if (!best) return null;
+  best.push(gr ? [gr.x, gr.z] : [gx, gz]);
+  return dense(best);
 }
 
 // מסלול "בורח": צומת אחרי צומת, בלי פניות פרסה — היציאה שהכי מתאימה לכיוון away (ולכיוון הנסיעה)

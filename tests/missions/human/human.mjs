@@ -311,9 +311,11 @@ export async function openGame(o = {}) {
       if (vid) { await h.enterCar(vid); return; }
     }
     // חדרים (city/rooms): דלת — ממשיכים ישר דרך הסף; בפנים — הולכים לפי מה שרואים בחדר, לא לפי הרחוב
+    const goIn = /^היכנס ל/.test(obj) && !/\(E\)/.test(obj);
+    if (tg && s.vid && goIn && d < 45) { await h.exitCar(); return; }
     if (tg && !s.vid) {
       if (await ev(() => window.__H.inRoom())) { const r = await ev(([x, z, n]) => window.__H.roomWalk(x, z, { near: n }), [tg.x, tg.z, Math.min(0.5, (tg.radius || 1) * 0.45)]); await h.pull(); log(`      בחדר → ${tg.label || ''}: ${r.why}, ${Math.round(r.ticks / 60)} שנ׳, נשאר ${r.d} מ'`); await h.step(20); if (r.why !== 'blocked' || same < 3) return; }
-      else if (d < 2.2 && /דלת|כניסה/.test(tg.label || '')) { await ev(() => window.__H.enterRoom()); for (let k = 0; k < 20 && !(await ev(() => window.__H.inRoom())); k++) await h.real(0.2); await h.pull(); log(`      דרך הדלת: ${(await ev(() => window.__H.inRoom())) ? 'בפנים' : 'עוד בחוץ'}`); if (same < 6) return; }
+      else if (d < (goIn ? 4 : 2.2) && (goIn || /דלת|כניסה/.test(tg.label || ''))) { await ev(() => window.__H.enterRoom()); for (let k = 0; k < 20 && !(await ev(() => window.__H.inRoom())); k++) await h.real(0.2); await h.pull(); log(`      דרך הדלת: ${(await ev(() => window.__H.inRoom())) ? 'בפנים' : 'עוד בחוץ'}`); if (same < 6) return; }
     }
     if (tg) {
       if ((a.type === 'chase' || a.type === 'follow' || (a.type === 'g_chase' && a.phase === 'run')) && s.vid) {
