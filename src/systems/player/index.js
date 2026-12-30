@@ -507,7 +507,7 @@ export default function createPlayer() {
       state = 'foot';
       if (v) {
         const g = geo || seatGeometry(V(), old);
-        const w = carToWorld(v, g ? g.door.x : -2.2, g ? g.door.z : 0);
+        const w = carToWorld(v, g ? g.door.x : -2.2, g ? (g.real ? g.seat.z + 0.12 : g.door.z) : 0); // בלי אנימציה: ליד המושב, כמו תמיד
         foot.x = w.x; foot.z = w.z; foot.heading = wrapAngle(v.heading - Math.PI / 2);
         foot.y = ground(foot.x, foot.z, v.y);
       }
