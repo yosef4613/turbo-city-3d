@@ -8,7 +8,7 @@ export default function create(K) {
   let cache = null, sig = '';
   function grid(L) { // הצלליות מצוירות פעם אחת, ושוב רק כשהרשימה משתנה
     const k = L.map((q) => q.stars).join(''); if (cache && sig === k) return cache; sig = k;
-    cache = css(h('div', {}, ...L.map((q) => css(h('div', { class: 'ph-card' }, pic(q.kind, q.stars > 0), css(h('div', {}, h('b', { text: q.name }), css(h('small', { text: q.stars ? '★'.repeat(q.stars) + '☆'.repeat(3 - q.stars) : 'עוד לא צולם' }), { display: 'block', opacity: '.75', fontSize: '11px' })), { marginTop: '5px', textAlign: 'center' })), { display: 'block', padding: '6px', margin: '0' }))), { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '7px' }); return cache;
+    cache = css(h('div', {}, ...L.map((q) => css(h('div', { class: 'ph-card' }, pic(q.kind, q.stars > 0), css(h('div', {}, h('b', { text: q.name }), css(h('small', { text: q.stars ? '★'.repeat(q.stars) + '☆'.repeat(3 - q.stars) : 'עוד לא צולם' }), { fontSize: 'var(--tc-fs-xs)', display: 'block', opacity: '.75', fontSize: '11px' })), { marginTop: '5px', textAlign: 'center' })), { display: 'block', padding: '6px', margin: '0' }))), { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '7px' }); return cache;
   }
   function view() {
     const s = F('status'), L = F('list') || []; if (!s) return [empty('paw', 'הספארי לא זמין כרגע')]; const st = (l, v) => h('div', { class: 'bz-stat' }, h('small', { text: l }), h('b', {}, num(String(v))));
