@@ -542,6 +542,7 @@ export function createHud(U) {
     setSearch(a) { S.search = a; },
     setPrompt,
     get state() { return S; },
+    baseBusy: () => !!job, // המיני־מפה מציירת בסיס עכשיו (carnav.js מחכה — לא שתי עבודות באותו פריים)
     speedEl, poiDot, markerDot, fontsChanged() { SPD.invalidate(); mmLast = ''; },
     snapshot: () => ({ perf: { off: +PF.off.toFixed(2), offMax: +PF.offMax.toFixed(1), mm: +PF.mm.toFixed(2), sp: +PF.sp.toFixed(2) }, toastsLive: S.toastLive.length, toastsQueued: S.toastQ.length, toastsShown: S.toastShown, prompt: apKey ? apText.textContent : null, kmh: Math.round(S.kmhS), ...status.snapshot() }),
   };

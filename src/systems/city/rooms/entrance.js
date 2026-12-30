@@ -1,7 +1,7 @@
 // הכניסה מבחוץ — נבנית לתוך הגאומטריה של העיר (env.geo): אפס קריאות ציור נוספות (חוץ מכנפי הדלתות, קריאה אחת עד 60 מ'). סגנונות: 'glass' (חופה ודלתות זכוכית), 'bay' (מפרץ אמבולנסים
 // רחב עם חופה), 'plain' (דלת וגגון), 'garage' (שער גלילה ודלת צד). הצבעים: d.color (המסגרת), d.accent (פס זוהר), d.label (שלט).
 import * as THREE from 'three';
-import { col } from '../geo.js';
+import { col, onRoad } from '../geo.js';
 import { K } from '../materials.js';
 import { drawView } from './entrance_view.js';
 
@@ -21,7 +21,11 @@ export function drawEntrance(env, pl, d) {
   // בצדי הפתח — זכוכית קבועה, והכנפיים הנעות (createLeaves) נכנסות מאחוריה
   const pw = d.halfW * 2; for (const s of [-1, 1]) box(s * pw / 2, 0.13, 0, 0.09, 0.12, H, fr);
   // חופה עם תאורה מתחת
-  const dep = d.depth || (kind === 'bay' ? 5.2 : kind === 'plain' ? 1.2 : 2.6), CW = W + (kind === 'bay' ? 1.6 : 1.4), yC = H + 0.3; box(0, dep / 2 + 0.1, yC, CW, dep, 0.26, d.canopy || fr); box(0, dep + 0.12, yC + 0.05, CW + 0.04, 0.06, 0.16, ac, d.dark ? P : GL); if (!d.dark) box(0, dep / 2 + 0.1, yC - 0.05, CW * 0.7, dep * 0.5, 0.06, '#fff6df', LAMP, { noTop: true, bottom: true });
+  const CW = W + (kind === 'bay' ? 1.6 : 1.4), yC = H + 0.3;
+  // (r7-roads) החופה ועמודיה לא מגיעים אל הכביש: בחזית צמודה לרחוב החופה רדודה יותר
+  let dep = d.depth || (kind === 'bay' ? 5.2 : kind === 'plain' ? 1.2 : 2.6);
+  while (dep > 1.2 && [-1, 0, 1].some((s) => onRoad(env, ...at(s * (CW / 2 - 0.25), dep - 0.15), 0.5))) dep -= 0.25;
+  box(0, dep / 2 + 0.1, yC, CW, dep, 0.26, d.canopy || fr); box(0, dep + 0.12, yC + 0.05, CW + 0.04, 0.06, 0.16, ac, d.dark ? P : GL); if (!d.dark) box(0, dep / 2 + 0.1, yC - 0.05, CW * 0.7, dep * 0.5, 0.06, '#fff6df', LAMP, { noTop: true, bottom: true });
   if (kind !== 'plain') for (const s of [-1, 1]) box(s * (CW / 2 - 0.25), dep - 0.15, 0, 0.2, 0.2, yC, fr);
   box(0, 1.0, 0.0, W * 0.9, 1.7, 0.03, '#3b3f44');
   if (d.label && env.signBoard) {
