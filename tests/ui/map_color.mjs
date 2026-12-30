@@ -68,7 +68,7 @@ await page.screenshot({ path: path.join(SHOTS, 'day.png') });
 // עסק בבעלות השחקן: כוכב משלו, כבר בזום בינוני, ולא בתוך "N חנויות"
 const own = await ev(() => {
   const T = __TC3D, U = T.api('ui'), E = T.api('economy'), b = U.places().find((p) => p.src === 'shop'); T.step(1);
-  E.addMoney && E.addMoney(9e7, 'test'); let id = null; for (const x of E.businesses()) if (E.buyBusiness(x.id)) { id = x.id; break; }
+  E.add(9e7, 'test'); let id = null; for (const x of E.businesses()) if (E.buyBusiness(x.id)) { id = x.id; break; }
   U.closeMap(); U.openMap(); const m = U.places().filter((p) => p.mine && p.src !== 'special');
   if (m[0]) U.mapView(m[0].x, m[0].z, 0.6); T.step(1); return { id, mine: m.length, shown: U.mapTiles().owned, b: !!b };
 });
