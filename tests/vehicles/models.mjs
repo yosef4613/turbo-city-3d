@@ -50,6 +50,14 @@ ok('בלי NaN בגאומטריה', !nan.length, nan.join(', '));
 ok('משולשים בגבולות (L0 4–17 אלף / דו־גלגלי 2–8 אלף, L1 ≤ 4,500, L2 ≤ 1,800)', !over.length, over.join(', '));
 ok('ב-L0: פנסים ראשיים, אחוריים, איתותים ולוחיות בכל דגם', !lamps.length, lamps.join('; '));
 ok('כל דגם שונה מהאחרים (מידות + גאומטריה)', sig.size === road.length, `${sig.size} חתימות שונות`);
+// החוזה עם הנגרר (systems/port): פין הגרירה, גב הקבינה ≥ 1.75 מ' לפניו, ושום דבר גבוה מהצלחת במרחק הזה ומאחוריו
+for (const t of ['semi', 'semi_turbo']) {
+  const h = mkInfo(t).hitch, G = buildCar(mkInfo(t), 0); let top = 0;
+  for (const p of ['shell', 'glass', 'detail', 'lights']) { const a = G[p].attributes.position; for (let i = 0; i < a.count; i++) if (a.getZ(i) > h.z - 1.75) top = Math.max(top, a.getY(i)); }
+  ok(`${t}: ‏hitch, ומאחורי הקבינה הכול מתחת לצלחת`, h && h.y === 1.2 && top <= h.y + 0.01, `z ${h.z}, הכי גבוה ${top.toFixed(3)}`);
+}
+const heavy = rows.filter((r) => /^(semi|tanker|carrier|conttruck)/.test(r[0]) && r[1] > 14000);
+ok('המשאיות הכבדות: ≤ 14 אלף משולשים ברמה 0', !heavy.length, heavy.map((r) => r[0] + ' ' + r[1]).join(', '));
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/traffic/config.json'), 'utf8'));
 const inMix = new Set();
 for (const m of Object.values(cfg.mix)) for (const [t] of m) inMix.add(resolveType(t));
