@@ -108,8 +108,10 @@ export function createShift({ ctx, sim, road, groundAt }) {
     };
     const stopAt = () => ({ x: LANE_OUT, z: req.z - cz(), h: 0 });
     const destStop = () => {
-      const D = dest.D;
-      return D.kind === 'bay' ? { x: D.x - cz(), z: D.face + DOOR_Z, h: -Math.PI / 2 } : D.kind === 'yard' ? { x: D.x, z: D.z, h: Math.atan2(D.ux, -D.uz) } : { x: D.d1 - DECK.z, z: D.face + DOOR_Z, h: -Math.PI / 2 };
+      const D = dest.D; if (D.kind === 'yard') return { x: D.x, z: D.z, h: Math.atan2(D.ux, -D.uz) };
+      // לאורך המחסן עומדים לשני הכיוונים: ה-GPS מגיע לפעמים מהצד השני, ופנייה לאחור עם משאית ברחוב הזה כמעט בלתי אפשרית
+      const s = Math.sin(t.h) > 0 ? 1 : -1;
+      return { x: D.kind === 'bay' ? D.x + s * cz() : D.d1 + s * DECK.z, z: D.face + DOOR_Z, h: s * Math.PI / 2 };
     };
     const api = {
       t, get box() { return box; }, get dest() { return dest ? dest.D : null; }, get req() { return !!req; }, get loading() { return !!L; },
