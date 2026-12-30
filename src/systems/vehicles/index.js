@@ -1516,7 +1516,7 @@ export default function create() {
         vis.flame.visible = fOn;
       }
       if (on && v.driver === 'player' && d < spotD) { spotD = d; spotV = v; }
-      if (v.driver === 'player' && cam && d < 9 && !far && v.info.kind !== 'boat' && v.info.id !== 'bicycle' && camInCab(v, dtR)) inCab = v;
+      if (v.driver === 'player' && cam && d < 9 && !far && v.info.kind !== 'boat' && v.info.id !== 'bicycle' && camInCab(v)) inCab = v;
       // אפקטים (r6-cpu: רק כשיש מה לפלוט — אחרת בלי updateMatrixWorld נוסף לכל רכב)
       if (d < 140) {
         if (needsFx(v)) emitFx(v, dtR);
@@ -1545,16 +1545,19 @@ export default function create() {
   const CAB_NEAR = 0.12;
   let cabNear = null;
   const cockpit = createCockpit(), _cabSt = { steer: 0, speed: 0, vmax: 50, rpm: 0, redline: 6500, x: 0, z: 0, heading: 0, dt: 0 }, _cabHit = { grp: null, detail: null, glass: null, lightM: null, wide: false, bike: null, eye: null }, _cabP = new THREE.Vector3();
-  function camInCab(v, dt) {
+  const cabAt = { id: null, x: 0, z: 0 };
+  function camInCab(v) {
     const e = api.cabinEye(v.id);
     if (!e) return false;
     v.vis.grp.updateMatrixWorld();
     v.vis.grp.worldToLocal(_cabP.copy(_cam));
-    const d = Math.hypot(_cabP.x - e.x, _cabP.y - e.y, _cabP.z - e.z);
+    const d = Math.hypot(_cabP.x - e.x, _cabP.y - e.y, _cabP.z - e.z), g = v.vis.grp.position;
+    const lag = cabAt.id === v.id ? Math.hypot(g.x - cabAt.x, g.z - cabAt.z) : 0;
+    cabAt.id = v.id; cabAt.x = g.x; cabAt.z = g.z;
     if (d < 0.8) return true;
     // r7-carnav: המצלמה כאן היא של הפריים הקודם. במהירות הרכב כבר התקדם (ב-30 fps וב-100 קמ"ש — 0.93 מ'), והתא "החי" נכבה באמצע
-    // הנסיעה. מי שכבר בפנים נשאר, כל עוד זו מצלמת הנהג והפער הוא רק התנועה של הפריים האחרון
-    if (!cockpit.on() || d > 0.8 + Math.abs(v.speed) * Math.min(0.12, dt) * 1.5) return false;
+    // הנסיעה, או לא נדלק בכלל. לכן במצלמת הנהג מוסיפים את מה שהרכב זז מאז הפריים הקודם
+    if (d > 0.8 + Math.min(8, lag * 1.2)) return false;
     const P = ctx.api('player');
     return !!(P && P.cameraMode && P.cameraMode() === 'hood');
   }

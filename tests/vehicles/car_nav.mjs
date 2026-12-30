@@ -4,7 +4,7 @@
 //   הפנייה מול המסלול (חישוב עצמאי מנקודות ה-GPS, 12 יעדים) · נוסעים: המסך משתנה, המרחק יורד, ואחרי הפנייה — הבאה בתור
 //   החלפת יעד, ביטול, סטייה מהמסלול · לילה · החלפת רכב (חשמלית — מסך רחב, מונית, טנדר ישן, אוטובוס, אופנוע) · 12 כניסות ויציאות בלי דליפה
 //   קצב הציור (4–6 בשנייה), הזמן לפעימה, ורכבים של אחרים (הציור הקבוע)
-// שימוש: node tests/vehicles/car_nav.mjs [--no-build] [--part 1|2] (1 — היעד, הפניות והנסיעה · 2 — לילה, רכבים אחרים, כניסות ויציאות) · TC3D_DIST — בנייה אחרת
+// שימוש: node tests/vehicles/car_nav.mjs [--no-build] [--part 1|2|3] (1 — היעד, הפניות והנסיעה · 2 — לילה ורכבים אחרים · 3 — כניסות ויציאות) · TC3D_DIST — בנייה אחרת
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,7 @@ import { serve } from '../../tools/serve.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 if (!process.argv.includes('--no-build') && spawnSync('npx', ['vite', 'build', '--logLevel', 'warn'], { cwd: ROOT, stdio: 'inherit' }).status !== 0) { console.error('הבנייה נכשלה'); process.exit(1); }
-const PART = process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : '12';
+const PART = process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : '123';
 let bad = 0;
 const ok = (name, cond, info = '') => { if (!cond) bad++; console.log(`${cond ? '✓' : '✗'} ${name}${info !== '' ? ' — ' + info : ''}`); };
 const server = await serve(path.resolve(ROOT, process.env.TC3D_DIST || 'dist'), 0);
@@ -113,6 +113,10 @@ if (process.argv.includes('-v')) console.log(JSON.stringify(drive));
 ok('המרחק לפנייה וליעד יורד לפי הנסיעה', Math.abs(drive.a.left - drive.b.left - drive.m) < 8 && drive.b.dist < drive.a.dist, `${drive.a.dist} → ${drive.b.dist} מ' לפנייה, ${drive.a.left} → ${drive.b.left} ליעד`);
 ok('4–6 ציורים בשנייה', drive.rate >= 4 && drive.rate <= 6, drive.rate);
 ok('עד 1 מ"ש לפעימה (ממוצע לכל חלק)', Object.entries(drive.b.perf).every(([k, v]) => k === 'max' || v <= 1), JSON.stringify(drive.b.perf));
+const fast = await run(() => { // עוברים פנימה באמצע נסיעה, בפריימים ארוכים (20 בשנייה)
+  H.cam('chase'); H.T.input.hold('up'); H.run(30); const off = H.st().on, kmh = H.P.position().kmh; H.cam('hood'); H.run(4); const on = H.st().on; H.T.input.release('up'); return { off, on, kmh };
+});
+ok('עוברים למבט מבפנים תוך כדי נסיעה מהירה: המסך נדלק', !fast.off && fast.on && fast.kmh > 60, JSON.stringify(fast));
 const after = await run(() => { const s = H.st(), t = s.turns[0], g = H.U.gps(), i = 0; H.P.teleport(2060, 2021.5, -Math.PI / 2); H.run(24); const b = H.st(); return { was: s.to, next: b.to, arrow: b.arrow, right: b.right, prog: b.prog, d: t.d }; });
 ok('אחרי הפנייה — ההוראה הבאה', after.next !== after.was || after.prog > after.d, JSON.stringify(after));
 
@@ -140,6 +144,9 @@ for (const [type, wide] of [['ev', true], ['taxi', false], ['oldpickup', false],
   ok(`${type}: המסך חי${wide ? ', רחב' : ''}`, r.on && r.vis && r.n === 1 && r.wide === wide && (wide ? r.u === 1 : r.u < 0.9), JSON.stringify(r));
 }
 
+}
+
+if (PART.includes('3')) {
 // 9) כניסות ויציאות — בלי דליפה
 const leak = await run(async () => {
   H.car('sedan'); await H.inside(); H.cam('chase'); H.run(10);
