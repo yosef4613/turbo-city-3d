@@ -225,7 +225,7 @@ export default defineConfig({
             // (r4-bridges) הפירוט של הגשרים הגדולים — נטען רק כשמתקרבים (import() מ-bigbridges)
             { name: 'bridges-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/](tower|cable)[\\/]near[^\\/]*\.js$/, priority: 6 },
             // r4-fortress: הקרקע והפריסות המשותפות (בלי תלות באף מערכת) — בקובץ משלהן: city קורא אותן כבר בטעינת המודול, ומ-game זה מעגל
-            { name: 'places', test: /src[\\/]shared[\\/](terrain|palm|north|volumes|fortress|clocktower)\.js$/, priority: 7 },
+            { name: 'places', test: /src[\\/]shared[\\/](terrain|palm|north|world_edge|volumes|fortress|clocktower)\.js$/, priority: 7 },
             { name: 'dealer-out', test: /rooms[\\/]dealer_exterior\.js$/, priority: 9 }, // נטען עם העיר, בקובץ משלו
             { name: 'places', test: /src[\\/](?:shared[\\/]dealer|systems[\\/]city[\\/]rooms[\\/]dealer_shop)\.js$/, priority: 9 }, // סוכנות הרכב: בלי תלות באף מערכת
             { name: 'places', test: /src[\\/]systems[\\/]city[\\/]synagogue[\\/]layout\.js$/, priority: 7 }, // נקרא גם מ-world (applySite)
@@ -243,7 +243,7 @@ export default defineConfig({
             { name: 'clocktower-in', test: /src[\\/]systems[\\/]city[\\/]clocktower[\\/]inside\.js$/, priority: 6 },
             // הפארקים — קובץ משלהם (r8-north): city הגיע ל-1.3 מ"ב. נטענים ב-import() מ-city/index.js; ‏prims.js נשאר ב-city (הקניון ושדה התעופה מייבאים אותו)
             { name: 'city-parks', test: /src[\\/]systems[\\/]city[\\/]parks[\\/](?!prims)[a-z_]+\.js$/, priority: 6 },
-            { name: 'north-village', test: /src[\\/]systems[\\/]city[\\/]north[\\/](?:build|water|village|rallysite|people)\.js$/, priority: 6 }, // r8-north: האגם, המצפה והראלי — קובץ משלהם (הגודל של city)
+            { name: 'north-area', test: /src[\\/]systems[\\/]city[\\/]north[\\/](?:build|water|village|rallysite|people|edge)\.js$/, priority: 6 }, // r8-north: האגם, המצפה והראלי — קובץ משלהם (הגודל של city)
             { name: 'fortress-near', test: /src[\\/]systems[\\/]city[\\/]fortress[\\/](?!index)[a-z_]+\.js$/, priority: 6 },
             // r4-inside-kit: ערכת החדרים (kit*) בקובץ אחד, וכל מבנה בקובץ משלו — נטענים רק בכניסה הראשונה (import() ב-rooms/index.js)
             { name: 'rooms-kit', test: /src[\\/]systems[\\/]city[\\/]rooms[\\/]kit[^\\/]*\.js$/, priority: 8 },

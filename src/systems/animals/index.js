@@ -10,7 +10,8 @@ export default function create() {
   let inst = null, wild = null; const api = {};
   for (const k of ANIMALS_API) api[k] = (...a) => (inst ? inst.api[k](...a) : empty(k));
   // הטבע של הצפון (r8-north, north_wild.js): wild() — מצב לבדיקות; photoList / photoShape — אלבום הטלפון
-  api.wild = () => (wild ? wild.api : null); api.photoList = (x, z, r) => (wild ? wild.api.photoList(x, z, r) : []); api.photoShape = (k) => (wild ? wild.api.photoShape(k) : null);
+  const cityShape = api.photoShape; // חיות העיר (r8-goals), אם הן כאן
+  api.wild = () => (wild ? wild.api : null); api.photoList = (x, z, r) => (wild ? wild.api.photoList(x, z, r) : []); api.photoShape = (k) => (wild && wild.api.photoShape(k)) || (cityShape ? cityShape(k) : null);
   api.snapshot = () => (inst ? inst.snapshot() : { ready: false });
   return {
     id: 'animals', needs: ['city', 'player', 'peds'],

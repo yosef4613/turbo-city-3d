@@ -37,6 +37,7 @@ import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMateri
 import { derive, initDyn, place, stepFull, stepSimple, headingOfQ, waves } from './physics.js';
 import { createStatic, collideStatic, collidePair, railPoly, boxHits } from './collide.js';
 import { createGround } from './ground.js';
+import { edgeAt, EDGE } from '../../shared/world_edge.js';
 import { createTestGround } from './testground.js';
 import { createFx } from './fx.js';
 import { createCockpit, cabinEye } from './cockpit.js';
@@ -1179,6 +1180,17 @@ export default function create() {
   let waveR = null, waveT = 0, waveX = null;
   const swellFn = (x, z) => (waveR ? Number(waveR.waveAt(x, z, waveT)) || 0 : 0) + (waveX ? Number(waveX(x, z, waveT)) || 0 : 0);
   let lowQ = false, stepNo = 0, testMode = false, frameNo = 0;
+  // קצה העולם (r8-north, shared/world_edge.js): לפני חגורת היער מאטים את מה שנוסע החוצה, ומסובבים את הרכב בעדינות חזרה. בלי הקצאות
+  const _edge = { d: 0, nx: 0, nz: 0 }, _eq = new THREE.Quaternion(), _eu = new THREE.Vector3(0, 1, 0), _ef = new THREE.Vector3(); let edgeT = -99;
+  function holdEdge(v, dt) {
+    const E1 = _edge, k = Math.min(1, (EDGE.soft - E1.d) / (EDGE.soft - EDGE.stop)), out = -(v.vel.x * E1.nx + v.vel.z * E1.nz), max = 16 * (1 - k), sp = Math.sqrt(v.vel.x * v.vel.x + v.vel.z * v.vel.z);
+    if (out > max) { const c = (out - max) * Math.min(1, dt * 9); v.vel.x += E1.nx * c; v.vel.z += E1.nz * c; }
+    if (E1.d < EDGE.stop) { const c = dt * Math.min(9, 2 + (EDGE.stop - E1.d) * 1.5); v.vel.x += E1.nx * c; v.vel.z += E1.nz * c; }
+    // הכיוון של החרטום מול הכיוון פנימה: מסתובבים לצד הקרוב, לפי המהירות (רכב עומד לא מסתובב במקום)
+    _ef.set(0, 0, -1).applyQuaternion(v.q); const face = _ef.x * E1.nx + _ef.z * E1.nz;
+    if (out > 0.4 && face < 0.35 && sp > 0.8) { const side = _ef.x * E1.nz - _ef.z * E1.nx > 0 ? -1 : 1, a = side * 1.5 * k * Math.min(1, sp / 5) * dt; _eq.setFromAxisAngle(_eu, a); v.q.premultiply(_eq); const c = Math.cos(a), s = Math.sin(a), vx = v.vel.x; v.vel.x = vx * c + v.vel.z * s; v.vel.z = -vx * s + v.vel.z * c; }
+    if (out > 1 && k > 0.25 && simT - edgeT > 12) { edgeT = simT; ctx.emit('world:edge', { x: v.p.x, z: v.p.z }); }
+  }
   function update(dt) {
     const t0 = performance.now();
     simT += dt;
@@ -1217,6 +1229,7 @@ export default function create() {
       if (v.tier === 'full') stepFull(v, dt, E);
       else { const sdt = dt + v._skipDt; stepSimple(v, sdt, E); }
       v._skipDt = 0;
+      if (v.driver === 'player' && !v.ph.boat && edgeAt(v.p.x, v.p.z, _edge) && _edge.d < EDGE.soft) holdEdge(v, dt); // קצה העולם (r8-north)
       if (!(v.p.x - v.p.x === 0 && v.p.y - v.p.y === 0 && v.q._w - v.q._w === 0)) { // לא סופי (Number.isFinite מקצה)
         // הגנה: מצב לא תקין → חוזרים לנקודה האחרונה
         v.p.copy(v.prevP); v.q.copy(v.prevQ); v.vel.set(0, 0, 0); v.w.set(0, 0, 0);

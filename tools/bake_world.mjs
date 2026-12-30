@@ -26,7 +26,7 @@ export function worldAt(dir) {
   delete out.parts;
   for (const n of head.parts || []) { const p = read(path.basename(n)); mergeParts(out, p.data && typeof p.data === 'object' && 'part' in p ? p.data : p); }
   const w = applyDealer(applySite(out));
-  addPalm(w); addMallTrees(w); extendWorld(w); addNorth(w);
+  addPalm(w); addMallTrees(w); extendWorld(w); addNorth(w); // (addEdge מוסיף רק עצים — לא נכנס לטביעה)
   return w;
 }
 
