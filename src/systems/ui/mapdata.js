@@ -170,6 +170,7 @@ export function buildMap(world) {
       linePath(c.roads[cls], e.pts);
       if (e.bridge) linePath(c.bridges, e.pts);
     }
+    if ((e.north && e.cls === 'lane') || (world.north && e.name === 'דרך החורש' && e.cls === 'lane')) linePath(M.north || (M.north = new Path2D()), e.pts);
     // קטעים לחיפוש "הכביש הקרוב" (GPS)
     for (let s = 0; s < e.pts.length - 1; s++) {
       const a = e.pts[s], b = e.pts[s + 1];
@@ -351,6 +352,7 @@ export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
     for (const c of vis) if (c.roads[cls]) { g.stroke(c.roads[cls]); if (++nr % CHUNK === 0) yield; }
     yield;
   }
+  if (s < 0.12 && M.north && opts.roads !== false) { g.strokeStyle = pal.r_lane || pal.r_street; g.lineWidth = 1.5 * px; g.stroke(M.north); } // הדרך לצפון — גם כשרואים את כל המפה (r8-north)
   // גשרים — קו בהיר באמצע
   g.strokeStyle = pal.bridge;
   g.lineWidth = Math.max(2 * px, 4);
