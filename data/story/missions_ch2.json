@@ -400,7 +400,7 @@
      "hint": "לבית החולים: מהר, אבל חלק",
      "poi": "hospital",
      "radius": 18,
-     "time": 170,
+     "time": 185,
      "maxDamage": 80,
      "ride": [
       {
@@ -614,7 +614,7 @@
    },
    "steps": [
     {
-     "id": "m08.s1",
+     "id": "m08.s1", "hop": {"left": 650, "label": "דלג לעיר"},
      "type": "deliver",
      "hint": "הבא את ערכת המנוע מתחנת הדלק בדרום אל המוסך",
      "pickup": "gas_station_3",

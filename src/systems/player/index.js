@@ -46,6 +46,7 @@ export default function createPlayer() {
   let closingDoor = null; // הדלת נסגרת לבד אחרי יציאה שנקטעה בהליכה
   let approachT = 0, approachStall = 0, seqStartYaw = 0;
   let yOff = 0;
+  let loan = null; // { vid, x, z, heading } — רכב מושאל, והמקום שחוזרים אליו (save)
   let camIdx = 0; // מצב המצלמה ברכב (DRIVE_MODES)
   let lastCamEv = null;
   let simT = 0;
@@ -719,6 +720,8 @@ export default function createPlayer() {
     action: () => (act.want ? act.kind : null),
     // קצב ההליכה: 1 רגיל, 0.55 במים עד הברכיים (missions/actions/ch5_storm.js). כניסה לרכב וטעינה — חזרה ל-1
     setPace(k) { foot.pace = Number.isFinite(k) ? clamp(k, 0.25, 1) : 1; },
+    // האנרגיה מארוחה טובה בבית (home/life): כמה מהר יותר רצים, 0..0.25. נשמר אצל הבית
+    setVigor(k) { foot.vigor = Number.isFinite(k) ? clamp(k, 0, 0.25) : 0; return foot.vigor; },
     // הולכים לבד אל נקודת העבודה ופונים אליה (פעולות המשימות): {x, z, heading}. null — ביטול. guiding() — עוד בדרך.
     // עד 1.6 שנ' (נחסם — פונים מהמקום); המצלמה לא נקפצת, להבדיל מ-teleport
     guide(o) {
@@ -1000,6 +1003,9 @@ export default function createPlayer() {
   api.belongings = belongings; // תיקים וכלי בית שקנה (shared/belongings.js)
   api.bag = () => (bag ? bag.debug() : null);
   // הארון בבית (home/house8): outfits() → [{id, name}] של מה שיש לו · outfit() → id · setOutfit(id) → bool
+  api.setCrewBadge = (n) => { wardrobe.api.setBadge(n); return wardrobe.api.badge(); }; // goals
+  // הבריכה בבית (home/life/yard.js): חולצה ומכנסיים ארוכים קלים, בלי ז׳קט, כובע ונעליים
+  api.swimwear = (on) => { wardrobe.api.temp(on ? { shirt: '#2a5f7e', trousers: '#22384f', shoes: '#c99a78', sole: '#b98a68', sneakers: false } : null); return true; };
   api.outfits = wardrobe.api.outfits; api.outfit = wardrobe.api.outfit; api.setOutfit = wardrobe.api.setOutfit;
   // הארון בבית: player.openWardrobe(after, closed) — לוח עם תמונות של כל מה שיש לו (ui/shop, מצב 'side'). אחרי כל החלפה הוא נשאר פתוח; closed() — כשיצאו
   let closet = null;
@@ -1030,6 +1036,7 @@ export default function createPlayer() {
       ctx.on('core:system-fallback', reAdd);
       ctx.on('radio:listening', onListen);
       ctx.on('vehicle:collision', onCollision);
+      ctx.on('player:loan', (e) => { loan = e && e.vid != null ? { vid: e.vid, x: e.x, z: e.z, heading: e.heading } : null; });
       ctx.on('vehicle:landed', onLanded);
       ctx.on('audio:voice-start', onVoiceStart);
       ctx.on('audio:voice-end', onVoiceEnd);
@@ -1286,6 +1293,8 @@ export default function createPlayer() {
     },
     save() {
       const p = position();
+      // רכב שלא שלנו (נסיעת מבחן, האירוע player:loan): אחרי טעינה הנסיעה נגמרה — יוסף ברגל במקום ההחזרה, ולא נשאר עם הרכב
+      if (loan && loan.vid === vid) return { mode: 'foot', x: loan.x, z: loan.z, heading: loan.heading, vtype: null, cam: camIdx, car: null, wear: wardrobe.save(), own: bag ? bag.save(null) : null };
       const v = vid && V().get(vid);
       // car — הרכב שנוהגים בו, או (ברגל) האחרון שנהגו בו אם הוא קרוב: עם הצבע, הנזק והמקום שלו
       const near = v || (lastVid && V().get(lastVid));

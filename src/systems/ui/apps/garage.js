@@ -83,6 +83,7 @@ export default function createGarage(K) {
   }
   function takeOut(id) { return takeCar(U, id, { before: () => endPreview(false), done: () => K.close(), stay: () => K.rerender() }); }
   // הקטלוג, גם מהטלפון (r7-dealer): אותו מסך רכבים, אבל הכפתור רק מסמן את הסוכנות במפה — קונים שם
+  function openTune() { if (!U.api('ui', 'tuneHall', {})) U.toast('אי אפשר לפתוח את המסך עכשיו', { kind: 'warn' }); }
   function openCatalog() { U.api('ui', 'carHall', { place: 'הקטלוג של סוכנות הרכב', title: 'כל הרכבים', buyWord: 'לסמן את הסוכנות במפה', buy: () => { U.api('ui', 'closeCarHall'); toDealer(); return false; } }); }
   // לקנות רכב — בסוכנות הרכב: מסמנים אותה במפה. עד שיש סוכנות בעיר (נקודה 'car_dealer') — המסך נפתח מכאן
   function toDealer() {
@@ -157,7 +158,7 @@ export default function createGarage(K) {
   // ===== הלשוניות =====
   function upgradesTab(gv) {
     const cat = eco('upgradeCatalog') || [];
-    const out = [];
+    const out = [h('button', { class: 'gr-row dealer tc-interactive', data: { nav: '1', id: 'g_tune' }, on: { click: openTune } }, h('span', { class: 'cic' }, iconEl('wheel', 24, tok['tc-gold'], 'ico', 2)), h('div', { class: 'tx' }, h('b', { text: 'לשדרג את הרכב' }), h('small', { text: 'חישוקים, ספוילר, גג, פנסים, עטיפות וביצועים. רואים הכול על הרכב' })), iconEl('back', 18, tok['tc-gold'], 'ico', 2.4))];
     if (!gv.unlocked.upgrades) out.push(h('div', { class: 'gr-note' }, iconEl('lock', 16, tok['tc-warn'], 'ico', 2.2), h('span', { text: 'השדרוגים הגדולים נפתחים במשימה 8 — השדרוג של שבתאי. רמה 1 — כבר עכשיו.' })));
     for (const u of gv.upgrades) {
       const levels = cat.filter((c) => c.part === u.part).sort((a, b) => a.level - b.level);
@@ -193,12 +194,12 @@ export default function createGarage(K) {
     out.push(h('div', { class: 'gr-swatches' + (wide ? ' wide' : '') }, ...base.map((c) => h('button', {
       class: 'gr-swb tc-interactive' + (cur === c.hex.toLowerCase() ? ' cur' : '') + (c.locked ? ' locked' : ''), title: c.name + (c.reason ? ' — ' + c.reason : ''), data: { nav: '1', id: 'p_' + c.id },
       on: { click: () => startPreview('paint', c.id) },
-    }, mine ? carShot(U, { type: mine, color: c.hex }, 'sw') : pic('ride', { c: c.hex }, 'gr-pic sw'), h('span', { text: c.name })))));
+    }, mine ? carShot(U, { type: mine, color: c.hex, custom: gv.vehicle.custom }, 'sw') : pic('ride', { c: c.hex }, 'gr-pic sw'), h('span', { text: c.name })))));
     out.push(h('div', { class: 'gr-sec' }, h('span', { text: 'הצבעים המיוחדים' }), h('small', {}, num(sp.length), ' צבעים · נפתחים בסיפור')));
     out.push(h('div', { class: 'gr-list' + (wide ? ' two' : '') }, ...sp.map((c) => h('button', {
       class: 'gr-row tc-interactive' + (c.locked ? ' locked' : '') + (cur === c.hex.toLowerCase() ? ' cur' : ''), data: { nav: '1', id: 'p_' + c.id },
       on: { click: () => startPreview('paint', c.id) },
-    }, mine ? carShot(U, { type: mine, color: c.hex }, 'row') : pic('ride', { c: c.hex }, 'gr-pic row'), h('div', { class: 'tx' }, h('b', { text: c.name }), c.locked ? h('small', { class: 'warn' }, iconEl('lock', 11, tok['tc-warn'], 'ico', 2.4), h('span', { text: c.reason })) : h('small', { text: c.note || 'צבע מיוחד' })),
+    }, mine ? carShot(U, { type: mine, color: c.hex, custom: gv.vehicle.custom }, 'row') : pic('ride', { c: c.hex }, 'gr-pic row'), h('div', { class: 'tx' }, h('b', { text: c.name }), c.locked ? h('small', { class: 'warn' }, iconEl('lock', 11, tok['tc-warn'], 'ico', 2.4), h('span', { text: c.reason })) : h('small', { text: c.note || 'צבע מיוחד' })),
     c.locked ? null : money(c.price)))));
     return out;
   }
@@ -314,7 +315,7 @@ export default function createGarage(K) {
     }
     out.push(carCard(gv, wide), tabs());
     const body = S.tab === 'paint' ? paintTab(gv, wide) : S.tab === 'cars' ? carsTab(gv) : S.tab === 'repair' ? repairTab(gv) : upgradesTab(gv);
-    out.push(h('div', { class: 'gr-body t-' + S.tab }, ...body));
+    out.push(h('div', { class: 'gr-in t-' + S.tab }, ...body));
     out.push(h('div', { class: 'gr-hint', text: S.tab === 'cars' ? 'F על רכב — להוציא אותו · E — לצאת' : S.tab === 'repair' ? 'F — לתקן · E — לצאת' : 'F על פריט — רואים אותו על הרכב לפני שקונים · E — לצאת' }));
     return out;
   }

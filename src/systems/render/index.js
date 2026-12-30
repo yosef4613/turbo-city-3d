@@ -15,6 +15,7 @@ import { createSky, applySky } from './sky.js';
 import { installTone, uninstallTone, toneConst } from './tone.js';
 import { createWater, expectNormal, primeNormal } from './water.js';
 import { takePrebuilt } from '../../core/prebuild.js';
+import { SEASON_U, seasonAt, setLook, forceSeason, smooth as sstep, hillsAt, snowAt, dayHash, LOOK, SEASON_NAME, SEASON_DAYS } from '../../shared/season.js'; // r8-seasons
 import { createWeatherState, createRain, createLightning, rainbowTarget, BOLT_T, KINDS } from './weather.js';
 import { createShadows } from './shadows.js';
 import { createContact } from './contact.js';
@@ -239,6 +240,52 @@ export default function createRender() {
   const shDir = { x: 0, y: -1, z: 0 };
   const shadowDir = () => { shDir.x = -curLight.dir.x; shDir.y = -curLight.dir.y; shDir.z = -curLight.dir.z; return shDir; };
 
+  // ---------- העונות (r8-seasons; הכללים והמדים: shared/season.js) ----------
+  let seaKey = -1, seaDust = -1, seaHold = -1, sea = null, seaLast = null, flakeK = 0;
+  const manual = () => absHours() < wx.S.manualUntil && !!wx.S.byMission; // משימה קבעה את מזג האוויר: בלי ערפל בוקר ובלי פתיתים במקום גשם
+  function seasonNow() { return sea || (sea = seasonAt(ctx.clock.day, ctx.clock.tod)); }
+  function seasonStep(force = false) {
+    // כל 6 דקות משחק (6 שנ'): המעבר בין עונות נמשך חצי שעה אמיתית, והצעד לא נראה
+    const k = Math.floor((ctx.clock.day * 24 + ctx.clock.tod) * 10);
+    if (!force && k === seaKey && wx.S.holdK === seaHold && Math.abs(wx.S.dust - seaDust) < 0.004) return;
+    seaKey = k; seaDust = wx.S.dust; seaHold = wx.S.holdK;
+    sea = seasonAt(ctx.clock.day, ctx.clock.tod);
+    setLook(sea.w, sstep(0.3, 0.95, sea.w[3]), wx.S.dust, wx.S.holdK);
+  }
+  let timedT = -99, timedV = false;
+  function timedNow() {
+    if (Math.abs(ctx.clock.t - timedT) < 1) return timedV;
+    timedT = ctx.clock.t; timedV = false;
+    try { const a = ctx.api('missions').active(); timedV = !!a && (a.timeLeft != null || /^(race|stunt|job):/.test(a.id || '')); } catch { /* גיבוי */ }
+    return timedV;
+  }
+  function mistNow() {
+    const M = ATMO.mist.value, tod = ctx.clock.tod;
+    M.x = 0;
+    if (interior || tod < 4 || tod > 9.6 || manual()) return;
+    const k = wx.S.kind;
+    if (k !== 'clear' && k !== 'cloudy') return;
+    const w = seasonNow().w, day = dayHash(ctx.clock.day, 5); // לא בכל בוקר באותה עוצמה; בקיץ חלש
+    M.x = 0.0125 * sstep(4, 5.4, tod) * (1 - sstep(7.6, 9.6, tod)) * (w[0] * 0.8 + w[1] * 0.4 + w[2] + w[3]) * (0.45 + 0.75 * day) * (1 - Math.min(1, wx.S.cur.rain * 2));
+  }
+  // המצלמה במושב הנהג ברכב עם שמשה — שם רואים טיפות ומגבים
+  let glassK = 0, glassV = null, glassOk = false, glassLen = 4;
+  function windshield(dt) {
+    let on = false;
+    if (!override && !interior) try {
+      const P = ctx.api('player'), vid = P.cameraMode && P.cameraMode() === 'hood' && P.mode() === 'drive' ? P.vehicle() : null;
+      if (vid != null) {
+        if (vid !== glassV) { const V = ctx.api('vehicles'), v = V.get(vid), q = v && V.spec(v.type); glassV = vid; glassLen = (q && q.len) || 4; glassOk = !!q && V.windshield ? V.windshield(vid) : false; }
+        if (glassOk) { // רק כשהמצלמה כבר בתוך התא: בזמן המעבר ממבט המרדף היא עוד מאחורי הרכב
+          const v = ctx.api('vehicles').get(vid), c = camera.position, dy = v ? c.y - v.y : 9;
+          on = !!v && (c.x - v.x) ** 2 + (c.z - v.z) ** 2 < (glassLen * 0.5 + (glassK > 0 ? 2 : -0.4)) ** 2 && dy > 0.2 && dy < 4.2;
+        }
+      }
+    } catch { /* גיבוי */ }
+    glassK = on ? Math.min(1, glassK + dt * 4) : 0;
+    return glassK;
+  }
+
   function applyLighting() {
     const tod = ctx.clock.tod;
     L = lightAt(tod);
@@ -261,6 +308,8 @@ export default function createRender() {
     }
     // רסיסי אור שקיעה נבלעים בעננים: הצבע מתקרר
     if (oc > 0) lightC.lerp(tmpC.set(0xdde3ea), oc * 0.6);
+    // גוון האור לפי העונה: קיץ חם, סתיו זהוב, חורף קריר ורך
+    if (curLight.isSun) { const w = LOOK.w; lightC.r *= 1 + 0.03 * w[1] + 0.05 * w[2] - 0.05 * w[3]; lightC.g *= 1 - 0.01 * w[2] - 0.02 * w[3]; lightC.b *= 1 - 0.06 * w[1] - 0.12 * w[2] + 0.05 * w[3]; curLight.int *= 1 - 0.12 * w[3]; }
 
     // הערפל / האופק
     setLin(fogC, L.fog);
@@ -421,6 +470,7 @@ export default function createRender() {
     const y = wApi.raycastGround ? wApi.raycastGround(x, z) : wApi.heightAt(x, z);
     return !Number.isFinite(y) || (y < 0.6 && wApi.isWater(x, z)) ? null : y;
   }
+  const rainOpt = { flake: 0, glass: 0 };
   function updateRain(dt) {
     const W = wx.S.cur, RU = rain.uniforms;
     rain.mesh.visible = W.rain > 0.02;
@@ -443,7 +493,12 @@ export default function createRender() {
     RU.uColor.value.copy(fogC).multiplyScalar(1.25).add(tmpC2.copy(hemi.color).multiplyScalar(hemi.intensity * lerp(0.12, 0.3, L.night)));
     wApi = ctx.api('world');
     const cp = camera.position, on = interior === 0 && wApi && wApi.heightAt;
-    rain.update(dt, camera, Math.min(1.35, W.rain), W.wind, on ? splashY : null, on ? wApi.heightAt(cp.x, cp.z) : 0);
+    // בגבעות בחורף יורד שלג ולא גשם (לפי מקום המצלמה, בהדרגה)
+    const hillFl = manual() ? 0 : sstep(0.15, 0.6, snowAt(cp.x, cp.y, cp.z)) * hillsAt(cp.x, cp.z);
+    const wantFl = Math.max(W.flakes > 0.5 ? 1 : 0, hillFl);
+    flakeK += (wantFl - flakeK) * Math.min(1, dt / 2.5); if (Math.abs(wantFl - flakeK) < 0.01 || still) flakeK = wantFl;
+    rainOpt.flake = flakeK; rainOpt.glass = windshield(dt) * (1 - flakeK * 0.6);
+    rain.update(dt, camera, Math.min(1.35, W.rain), W.wind, on ? splashY : null, on ? wApi.heightAt(cp.x, cp.z) : 0, rainOpt);
   }
 
   // ---------- כביש רטוב ----------
@@ -582,6 +637,19 @@ export default function createRender() {
   const skyCached = () => ctx.params.get('skycache') !== '0' && !probeSkyFull;
   let probePipe = null; // ‏?gpuprobe
   let probeComposer = false, probeSkyFull = false;
+  // מצב צילום (ui/photo.js): הפריים הזה מצויר פעם אחת ברוחב w פיקסלים ומועתק לקנבס, ואז הכול חוזר לרזולוציה הרגילה — ומצויר שוב, בלי הבהוב
+  let snap = null;
+  function snapNow(w, dt) {
+    const W = window.innerWidth, H = Math.max(1, window.innerHeight), c = document.createElement('canvas'); let out = null;
+    try {
+      renderer.setPixelRatio(Math.min(Math.max(1, w / W), 4096 / Math.max(W, H))); if (post) { post.setSize(W, H); if (post.pipe) post.setInner(1); }
+      renderer.shadowMap.needsUpdate = true;
+      if (post) post.render(dt); else renderer.render(scene, camera);
+      const d = renderer.domElement; c.width = d.width; c.height = d.height; c.getContext('2d').drawImage(d, 0, 0); out = c;
+    } catch (e) { ctx.warn('צילום: ' + (e && e.message)); }
+    renderer.setPixelRatio(pixelRatioFor(quality)); resize(); if (post && post.pipe) post.setInner(innerFor(quality)); syncSharpen();
+    return out;
+  }
   const offQ = []; let worldOff = false;
   function offOne() { const f = offQ.shift(); try { f(renderer); } catch (e) { ctx.warn('ציור קטן: ' + (e && e.message)); } }
   const bakeQ = []; let shotJob = null; const _bq = new THREE.Vector3(), _bqt = new THREE.Quaternion();
@@ -942,11 +1010,25 @@ export default function createRender() {
     setWeather(kind, transitionSec = 20) {
       const prev = wx.S.kind;
       if (!KINDS.includes(kind)) return;
-      wx.S.manualUntil = absHours() + 3;
+      wx.S.manualUntil = absHours() + 3; wx.S.byMission = true;
       if (transitionSec <= 0) envDirty = true; // החלפה מיידית — גם השמיים האפויים מיד (בלי תפר בין פאות)
       if (wx.set(kind, Number.isFinite(transitionSec) ? transitionSec : 20)) ctx.emit('weather:changed', { kind, prev });
     },
     wetness: () => Math.round(wx.S.wet * 1000) / 1000,
+    // r8-seasons: העונה — { id, name, dayOf (1–7), days, left, next, nextName, year (מ-1), w }, והתחזית — משבצות של 3 שעות (הראשונה: עכשיו, לפי מה שבאמת בחוץ)
+    season: () => { const q = seasonAt(ctx.clock.day, ctx.clock.tod); return { ...q, nextName: SEASON_NAME[q.next], days: SEASON_DAYS, snowHills: LOOK.snow, snowCity: LOOK.dust }; },
+    forecast(n = 8) {
+      const H = absHours(), F = wx.forecast(H, n), hold = wx.S.manualUntil;
+      for (const f of F) { const h = (f.day - 1) * 24 + f.hour; if (h <= H || h + 3 <= hold) f.kind = wx.S.kind; }
+      return F;
+    },
+    // משימה מחזיקה שלג מלא בצפון (z < 60, נעלם עד 200), בלי קשר לעונה: k ‏0..1, או null לשחרור; sec — משך ההצטברות. נשמר בשמירה
+    holdSnow(k, sec = 0) { wx.S.hold = k == null || !Number.isFinite(+k) ? 0 : clamp01(+k); wx.S.holdSec = Math.max(0, +sec || 0); if (!wx.S.holdSec) wx.S.holdK = wx.S.hold; },
+    snowAt, // (x, y, z) → כמה שלג על הנקודה 0..1
+    // לבדיקות ולצילומים: עונה קבועה (null — לפי הלוח)
+    setSeason(id) { forceSeason(id); wx.S.byMission = false; seasonStep(true); },
+    snowing: () => flakeK > 0.5 && wx.S.cur.rain > 0.1, // פתיתים מול המצלמה (גם בגבעות, כשבעיר יורד גשם)
+    mist: () => ATMO.mist.value.x,
     // הבזק ברק עכשיו, מול המצלמה (צילומים, משימות); visible=false — רק הבזק בעננים
     strike(visible = true) { camera.getWorldDirection(waterFwd); bolts.strike(Math.atan2(waterFwd.x, waterFwd.z), viewFov(), visible, true); },
     rainbow: () => Math.round(rainbow * 100) / 100,
@@ -990,6 +1072,8 @@ export default function createRender() {
     // ציור קטן לתוך הקנבס לפני הציור של הפריים (vehicles/photo.js — תמונות הרכבים בתפריט): עבודה אחת בכל פריים; fn(renderer) מעתיק
     // את התוצאה ומחזיר את המצב. worldOff — מסך אטום מכסה את כל המשחק: העולם לא מצויר, רק העבודות האלה
     offscreen(fn) { offQ.push(fn); },
+    /** תמונה נקייה של מה שהמצלמה רואה, ברוחב w פיקסלים (בלי הממשק) → Promise<canvas | null> */
+    capture: (w = 1920) => new Promise((res) => { if (!renderer || lost) res(null); else snap = { w, res }; }),
     hideWorld(on) { worldOff = !!on; return worldOff; },
     toneMapping: () => toneConst(ctx.params.get('tone')),
     bake(j) { return new Promise((res) => { j.res = res; bakeQ.push(j); }); },
@@ -1032,6 +1116,7 @@ export default function createRender() {
       const wp = ctx.params.get('weather');
       autoWeather = !ctx.test || wp === 'auto';
       // ?weather=rain — מזג אוויר קבוע (בדיקות וצילומים); בגשם הכביש כבר רטוב
+      if (ctx.params.get('season')) forceSeason(ctx.params.get('season')); // ?season=winter — עונה קבועה
       if (KINDS.includes(wp)) { wx.set(wp, 0); autoWeather = false; if (wp === 'rain' || wp === 'storm') wx.S.wet = 1; }
       // משחק חדש מתחיל בבהיר: הלוח האוטומטי נכנס לפעולה אחרי שעתיים של משחק
       if (autoWeather) wx.S.manualUntil = absHours() + 2;
@@ -1211,13 +1296,19 @@ export default function createRender() {
     },
     update(dt) {
       wx.step(dt);
+      if (seaLast !== ctx.clock.day) { // החלפת עונה (בחצות): הודעה בטלפון, ברדיו ובחדשות. בטעינה ובקפיצה בזמן — בלי הודעה
+        const was = seaLast, q = seasonAt(ctx.clock.day, 12); seaLast = ctx.clock.day;
+        if (was != null && ctx.clock.day - was > 0 && ctx.clock.day - was <= 2) { const p = seasonAt(was, 12); if (p.id !== q.id) ctx.emit('season:changed', { id: q.id, name: q.name, prev: p.id }); }
+      }
       // רק כשיש ממה (כביש רטוב, או קשת שדועכת): lightAt בונה את כל טבלת האור מחדש בכל צעד
       if (rainbow > 0 || wx.S.wet > 0.02) { const t = rainbowTarget(wx.S, lightAt(ctx.clock.tod).sun.elevDeg); rainbow += (t - rainbow) * Math.min(1, dt / 3); if (rainbow < 0.003 && t < 0.003) rainbow = 0; } // תצוגה בלבד
       if (autoWeather) {
         const H = absHours();
         if (H >= wx.S.manualUntil) {
-          const k = wx.slot(H);
+          const k = wx.slot(H); wx.S.byMission = false;
           const prev = wx.S.kind;
+          // באמצע מירוץ או משימה על זמן לא מתחיל פתאום גשם: הכביש שמדדו עליו נשאר יבש. הלוח ממשיך כשהיא נגמרת
+          if (k !== prev && (k === 'rain' || k === 'storm' || k === 'snow') && timedNow()) return;
           if (k !== prev && wx.set(k, 90)) ctx.emit('weather:changed', { kind: k, prev });
         }
       }
@@ -1249,9 +1340,14 @@ export default function createRender() {
 
       // ברקים (קישוט — מותר Math.random ב-frame)
       camera.getWorldDirection(waterFwd);
-      bolts.update(dt, wx.S.kind === 'storm' && wx.S.t > BOLT_T && wx.S.cur.rain > 0.8 && interior === 0, Math.atan2(waterFwd.x, waterFwd.z), viewFov(), wx.S.cur.rain < 0.3);
+      bolts.update(dt, wx.S.kind === 'storm' && wx.S.t > BOLT_T && wx.S.cur.rain > 0.8 && interior === 0, Math.atan2(waterFwd.x, waterFwd.z), viewFov(), wx.S.cur.rain < 0.3 || wx.S.cur.flakes > 0.5);
+      // גשם רגיל מהלוח: סופת ברקים רחוקה (הבהוב חלש; הרעם — audio/ambience.js)
+      if (!ctx.test && wx.S.kind === 'rain' && wx.S.t > BOLT_T && interior === 0 && flakeK < 0.5) bolts.far(dt, Math.atan2(waterFwd.x, waterFwd.z), viewFov());
       flash = bolts.L.flash;
 
+      seasonStep();
+      SEASON_U.tcRain.value = wx.S.cur.flakes > 0.5 ? 0 : Math.min(1, wx.S.cur.rain);
+      mistNow();
       applyLighting();
       if (dbg.size) applyDebug();
       // סריקת החומרים החדשים (מעבר על כל הסצנה) — כל 20 פריימים, בזמן הפנוי של הפריים (core/idle.js) ולא באמצעו
@@ -1305,6 +1401,7 @@ export default function createRender() {
       renderer.info.reset();
       const hk = ctx.engine && ctx.engine.hook, hk0 = hk ? hk.city + hk.world : 0;
       const tDraw = hk ? performance.now() : 0;
+      if (snap) { const j = snap; snap = null; j.res(snapNow(j.w, dt)); }
       if (post && !dbg.has('nopost') && !probeNoPost) drawPost(dt);
       else renderer.render(scene, camera);
       // ?test&budget: זמן הציור (ב-SwiftShader — המתנה ל-GPU בתוכנה), בלי עבודת city/world שרצה בתוכו
@@ -1368,11 +1465,11 @@ export default function createRender() {
     // אחרי הפריימים הראשונים שמאחורי מסך הטעינה: תוכניות שנוצרו רק בהם ועוד לא צוירו (core/main.js)
     warmRest() { if (!renderer || lost || (ctx.sync ?? ctx.test)) return 0; try { return warmDraw({ renderer, scene, camera, post }); } catch (e) { ctx.warn('ציור ראשון (השאר) — ' + (e && e.message)); return 0; } },
     save: () => wx.save(),
-    load(s) { if (s) { const prev = wx.S.kind; wx.load(s); if (wx.S.kind !== prev) ctx.emit('weather:changed', { kind: wx.S.kind, prev }); } },
+    load(s) { if (s) { const prev = wx.S.kind; wx.load(s); seaLast = null; seaKey = -1; if (wx.S.kind !== prev) ctx.emit('weather:changed', { kind: wx.S.kind, prev }); } },
     snapshot: () => ({
       webgl: !!renderer,
       quality,
-      weather: wx ? wx.S.kind : 'clear',
+      weather: wx ? wx.S.kind : 'clear', season: seasonAt(ctx.clock.day, ctx.clock.tod).id,
       wetness: wx ? Math.round(wx.S.wet * 1000) / 1000 : 0,
       sunElev: L ? Math.round(L.sun.elevDeg * 10) / 10 : 0,
       night: L ? Math.round(L.night * 100) / 100 : 0,

@@ -395,7 +395,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   }
   function breakProp(id, by) {
     const b = breakablesById.get(id);
-    if (!b || b.broken || b.solid) return false;
+    if (!b || b.broken || b.solid || b.tucked) return false;
     b.broken = true;
     b.by = by || null;
     // כיוון הנפילה: הרחק מהרכב (אם ידוע), אחרת אקראי דטרמיניסטי
@@ -412,6 +412,13 @@ export function buildProps(world, net, signalHeads, env, mats) {
     if (b.light) { lightBy = by || null; lightT = simT; }
     env.emit('city:prop-broken', { id, kind: b.kind, x: Math.round(b.x * 10) / 10, z: Math.round(b.z * 10) / 10, by: by || null });
     if (b.kind === 'lamp') setLampOff(b, true); // לכבות את הפנס
+    return true;
+  }
+  // (r8-life) בעל החנות מכניס את הסחורה בסגירה ומוציא בפתיחה: הפריט לא מצויר ולא נפגע, ולא נחשב שבור. מחזיר true אם השתנה
+  function tuckProp(id, on) {
+    const b = breakablesById.get(id);
+    if (!b || b.broken || b.item < 0 || !!b.tucked === !!on) return false;
+    b.tucked = !!on; set.setOff(b.item, !!on);
     return true;
   }
   const near = (x, z, r) => {
@@ -493,7 +500,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
           const ex = F[k * 2] - vx, ez = F[k * 2 + 1] - vz;
           if (ex * ex + ez * ez > r2) continue;
           const b = l[k];
-          if (b.broken || b.solid) continue;
+          if (b.broken || b.solid || b.tucked) continue;
           if (b.kind === 'bikes' && v.type === 'bicycle') continue; // (r6-bikes) יוצאים מהמתקן — לא מפילים אותו
           const dx = b.x - v.x, dz = b.z - v.z;
           if (Math.abs(dx * c + dz * s) < S.w + b.r * 0.5 && Math.abs(-dx * s + dz * c) < S.l + b.r * 0.5 + ahead) breakProp(b.id, v.id);
@@ -556,7 +563,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
     group, breakProp, step, hits, solidsNear, frame, near, view, parked, bikeRacks,
     breakables, signalHeads, bbAtlas, signAtlas, signBoard: board, material: propMat, paintSigns, signTex: () => board.tex,
-    furniture, doorMoves,
+    furniture, doorMoves, tuckProp, propStands: (id) => { const b = breakablesById.get(id); return !b || !b.broken; },
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),
     pull: () => ({ PC: set.PC, kinds: set.kinds.length, rows: set.rows, items: set.n, cap: set.cap, count: set.count, shadow: set.shadowCount }),
     lensState: (k) => sigState[k],

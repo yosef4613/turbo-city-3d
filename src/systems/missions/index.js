@@ -107,6 +107,7 @@ export default function create() {
     },
     frame(alpha, real) {
       if (!eng || !marks) return;
+      marks.root.visible = !(ctx.engine && ctx.engine.still); // מצב צילום: בלי סמני משימה בתמונה
       frameT += Math.min(real || 0.016, 0.1);
       const cam = ctx.api('render').camera();
       const cp = cam && cam.position ? cam.position : (ctx.api('player').position() || { x: 0, y: 0, z: 0 });

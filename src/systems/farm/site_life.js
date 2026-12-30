@@ -103,6 +103,7 @@ export function* buildCows(k, H) {
     });
   };
   const geo = all.build(true); P = geo.attributes.position.array; N = geo.attributes.normal.array; geo.attributes.position.setUsage(THREE.DynamicDrawUsage); geo.attributes.normal.setUsage(THREE.DynamicDrawUsage); pose(true); geo.computeBoundingSphere(); geo.boundingSphere.radius += 1.5;
-  return { geo, center: geo.boundingSphere.center, frame(dt, d) { if (d > 130) return; t += dt; acc += dt; if (acc < 0.033) return; acc = 0; pose(false); geo.attributes.position.needsUpdate = true; geo.attributes.normal.needsUpdate = true; } };
+  let seen = true;
+  return { geo, center: geo.boundingSphere.center, drawn() { seen = true; }, frame(dt, d) { if (d > 130) return; t += dt; acc += dt; if (acc < 0.033 || !seen) return; acc = 0; seen = false; pose(false); geo.attributes.position.needsUpdate = true; geo.attributes.normal.needsUpdate = true; } };
 }
 export { PADDOCK, toWorld };

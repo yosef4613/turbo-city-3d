@@ -385,6 +385,18 @@ function* buildGeometry(L, F, q) {
     fixFacing(g.p, g.i, [0, 0, -1]);
     bld.add({ p: g.p, i: g.i, mat: MAT_GLOSS, rough: 0.35, color: col, w: () => tw(y) });
   };
+  // תג הזהב של צוות טורבו (goals: השלמת המשימה המיוחדת של דרגה 5 במקצוע): מגן זהב על רקע כחול עם כוכב, ונקודת זהב לכל מקצוע נוסף
+  const fan = (pts, cx, cy, off, col, rough) => {
+    const p = [cx, cy, torsoFront(cx, cy) - off], i = []; for (const [x, y] of pts) p.push(cx + x, cy + y, torsoFront(cx + x, cy + y) - off);
+    for (let k = 0; k < pts.length; k++) i.push(0, 1 + k, 1 + ((k + 1) % pts.length));
+    fixFacing(p, i, [0, 0, -1]); bld.add({ p, i, mat: MAT_GLOSS, rough, color: col, w: [[B.chest, 1]] });
+  };
+  if (O.crewBadge > 0 && !q.far && top === 'shirt') {
+    const bx = -0.082, by = 1.3, sh = (k) => [[-0.029, 0.031], [0, 0.038], [0.029, 0.031], [0.029, -0.004], [0.018, -0.026], [0, -0.038], [-0.018, -0.026], [-0.029, -0.004]].map(([x, y]) => [x * k, y * k]);
+    fan(sh(1.12), bx, by, 0.0032, lin('#1c2f55'), 0.4); fan(sh(0.94), bx, by, 0.0046, lin('#f0b21c'), 0.22); fan(sh(0.72), bx, by, 0.0052, lin('#ffd257'), 0.2);
+    fan(Array.from({ length: 10 }, (_, k) => { const a = (k * Math.PI) / 5, r = k % 2 ? 0.0078 : 0.018; return [Math.sin(a) * r, Math.cos(a) * r]; }), bx, by + 0.002, 0.0062, lin('#fffbe6'), 0.25);
+    for (let k = 1; k < Math.min(6, O.crewBadge); k++) { const x = bx - 0.026 + (k - 1) * 0.013; button(x, by - 0.055, lin('#1c2f55'), 0.0068, 0.0024); button(x, by - 0.055, lin('#ffd257'), 0.0046, 0.0044); }
+  }
   if (top === 'colorful_shirt') for (const [x0, c, w] of [[0.045, C.main, 0.015], [0.105, C.trim, 0.013]]) for (const sx of [-1, 1]) for (const back of [false, true]) {
     const pth = []; for (let y = 1.064; y <= 1.455; y += D ? 0.055 : 0.1) pth.push([sx * x0, Math.min(y, x0 > 0.1 ? 1.43 : 1.455)]);
     strip(pth, w, { lift: 0.003, back, color: (x, y, z) => mulc(c, aoBody(x, y, z)) });

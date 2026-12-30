@@ -294,6 +294,8 @@ export default function create() {
       const { n: k, sum } = R.sell(id, all, bonus()); if (!k) return 0;
       R.S.n.earned += sum; call('economy', 'add', sum, 'farm:sell'); ctx.emit('farm:sold', { item: id, n: k, sum }); return sum;
     },
+    // לקחת n יחידות מהתיק הביתה, למטבח (home/life) — בלי כסף. מחזיר כמה נלקחו
+    useAtHome(id, n = 1) { if (!R) return 0; const k = R.takeHome(id, n); if (k) ctx.emit('farm:home', { item: id, n: k }); return k; },
     price: (id) => R.priceOf(id, bonus()),
     value: (id, n = R.S.bag[id] || 0) => R.sellValue(id, n, bonus()), // כמה ישלמו עכשיו על n יחידות (הביקוש יורד תוך כדי מכירה)
     fullPrice: (id) => Math.round(R.item(id).price * (1 + bonus())),
@@ -362,6 +364,7 @@ export default function create() {
       }
       if (tool.vid && !tool.down) { /* הכלי נשאר על הטרקטור */ }
       if (W) { stepHand(dt); return; }
+      if (!P.foot && dist <= 6 && Math.abs(P.kmh || 0) < 4 && !busyUi() && plotAt(P.u, P.v, 3)) { prompt({ keys: ['E'], text: 'לרדת מהרכב כדי לעבוד בשדה', sub: 'או עם הטרקטור שבחצר', small: true }); return; }
       if (!P.foot || dist > 6) { if (promptOn) prompt(null); return; }
       if (tick % 6 === 0 || ctx.input.pressed('action')) {
         const b = busyUi(); target = b ? null : findTarget();

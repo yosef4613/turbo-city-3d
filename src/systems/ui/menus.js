@@ -60,6 +60,7 @@ export function createMenus(U) {
         btn('מפת העיר', () => U.menuMap(), '', h('span', { class: 'k', text: 'M' })),
         btn('הגדרות', () => go('settings')),
         btn('שמירה', () => { const ok = U.doSave('auto'); U.toast(ok ? 'המשחק נשמר' : 'השמירה נכשלה', { kind: ok ? 'ok' : 'warn', icon: 'save' }); buildPause(); }),
+        btn('מצב צילום', () => U.menuPhoto(), '', h('span', { class: 'k', text: 'O' })),
         btn('תפריט ראשי', () => U.menuTitle()))),
     pzCards); // המקשים — בשורה הקבועה (help/), לא פעמיים
   function buildPause() {
@@ -82,7 +83,7 @@ export function createMenus(U) {
 
   // ===== ההגדרות =====
   const setNav = h('div', { class: 'set-nav' });
-  const setBody = h('div', { class: 'set-body' });
+  const setBody = h('div', { class: 'set-in' });
   const scrSettings = h('div', { class: 'scr' }, h('div', { class: 'set-wrap glass' }, setNav, setBody));
   let setTab = 'sound';
   function buildSettings() {

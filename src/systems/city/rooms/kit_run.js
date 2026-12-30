@@ -295,7 +295,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     if (S.menu && (S.menu.age = (S.menu.age || 0) + dt) > 23) S.menu = null;
     const free = !S.menu && !R.locked;
     const f = free ? (I.down('up') ? 1 : 0) - (I.down('down') ? 1 : 0) : 0, turn = free ? (I.down('right') ? 1 : 0) - (I.down('left') ? 1 : 0) : 0;
-    walker.step(f, 0, I.down('boost') ? 1 : 0, turn * 2.3 * dt, dt);
+    walker.step(f, 0, I.down('boost') && !B.calm ? 1 : 0, turn * 2.3 * dt, dt);
     // צעדים (קצב לפי המהירות)
     if (st.speed > 0.3) { S.foot = (S.foot || 0) + st.speed * dt; if (S.foot > (st.speed > 3.4 ? 1.15 : 0.74)) { S.foot = 0; R.sfx('step', { volume: st.speed > 3.4 ? 0.3 : 0.2 }); } }
     pose.x = origin.x + st.x; pose.z = origin.z + st.z; pose.y = origin.y + st.y; pose.heading = st.yaw; for (const e of exits) if (e.si === st.si) e.wd.step(dt, pose);

@@ -356,6 +356,7 @@ export function createRescue({ exitNow }) {
   // ספירה לפני מירוץ / התקנה במוסך (wait_time) בתוך משימה.
   function legitLock() {
     try { if (A('player').puppetOn && A('player').puppetOn()) return 'puppet'; } catch { /* */ } // יוסף מוצג כבובה (פנים מבנה, צלילה, עבודה על סיפון)
+    try { if (A('economy').tuneInstall && A('economy').tuneInstall()) return 'cinematic'; } catch { /* */ } // הרכב על המתקן במוסך (economy/install.js): נגמר לבד
     try { if (A('fishing').busy()) return 'puppet'; } catch { /* */ } // דגים: עומדים במקום בכוונה, כמה זמן שרוצים
     try { const N = A('npc'); if (N.conversing && N.conversing()) return 'converse'; } catch { /* */ }
     try { const H = A('home'); if (H.inside && H.inside()) return 'home'; } catch { /* */ }

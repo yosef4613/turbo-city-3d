@@ -99,12 +99,12 @@ export default function create(K) {
     const shop = R('economy', 'vehicleCatalog') || [];
     for (const v of list) {
       const price = (shop.find((c) => c.id === v.id) || {}).price || 0;
-      if (v.boat) { cat.rows.push({ id: 'v_' + v.id, shot: { type: v.type, color: v.color }, icon: 'anchor', title: v.name, sub: 'סירה · מחכה במעגן', value: price, go: () => gps(U.poi('marina'), 'המעגן') }); continue; }
+      if (v.boat) { cat.rows.push({ id: 'v_' + v.id, shot: { type: v.type, color: v.color, custom: v.custom }, icon: 'anchor', title: v.name, sub: 'סירה · מחכה במעגן', value: price, go: () => gps(U.poi('marina'), 'המעגן') }); continue; }
       const T = R('economy', 'takeInfo', v.id) || {};
       const driving = v.vid && v.vid === R('player', 'vehicle');
       const sub = driving ? 'אתה נוהג בו עכשיו' : T.broken ? 'מושבת — גרירה ותיקון ' + fmtMoney(T.fee) : T.garage ? 'מחכה במוסך של טורבו' : v.vid ? 'מחכה לך בחוץ' : 'במוסך — אפשר להוציא';
       cat.rows.push({
-        id: 'v_' + v.id, shot: { type: v.type, color: v.color }, icon: v.type === 'bicycle' ? 'wheel' : 'car', title: v.name, sub, value: price, go: () => open('garage', { tab: 'cars' }, 'st_v_' + v.id),
+        id: 'v_' + v.id, shot: { type: v.type, color: v.color, custom: v.custom }, icon: v.type === 'bicycle' ? 'wheel' : 'car', title: v.name, sub, value: price, go: () => open('garage', { tab: 'cars' }, 'st_v_' + v.id),
         side: driving ? null : { label: T.garage ? 'נווט למוסך' : 'תביאו לי', run: () => { const G = K.app('garage'); if (G && G.takeOut) G.takeOut(v.id); } },
       });
     }
