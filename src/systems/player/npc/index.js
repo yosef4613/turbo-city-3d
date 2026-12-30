@@ -522,7 +522,7 @@ export function createNpc(ctx) {
     // q.stand — עומד על סיפון של סירה (systems/fishing/sea); אחרת יושב
     const st = q.stand ? 'stand' : 'sit';
     if (n.state !== st) n.state = st;
-    n.anim.set(st);
+    n.anim.set(st); if (st === 'sit' && n.anim.setLegs) n.anim.setLegs(q.legs);
     n.fstate = st;
     return true;
   }
@@ -577,7 +577,7 @@ export function createNpc(ctx) {
     if (n.follow && !n.rider) {
       let q = null;
       try { q = n.follow(); } catch { q = null; }
-      if (q && q.vid) applyLocal(n, q);
+      if (q && q.vid) { applyLocal(n, q); if (q.legs && n.anim.setSeat) { n.carSeat = true; n.anim.setSeat('car'); } } // r5-air-shop: נוסע בכלי טיס
       else if (q && Number.isFinite(q.x) && Number.isFinite(q.z)) {
         n.walk = null; n.turnTo = null;
         n.x = q.x; n.z = q.z; n.h = wrapAngle(Number(q.heading) || 0);

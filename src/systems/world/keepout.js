@@ -5,7 +5,9 @@
 //   · מגרש בית השכן (home) — מ-data/home/home.json (lot, drive), באותה המרה מקומי → עולם כמו ב-src/systems/home/n7.
 //   · (r3-rail) המסילה בקטעים שעל הקרקע ועל הסוללה (חצץ, אדנים ומדרון) ומגדלי היציאה של התחנות — world.rail (גרסה 2).
 // פונקציות טהורות (בלי three): מחזירות רשימת מצולעים [[x,z]…].
+import { CRUISE_QUAY } from '../port/routes.js';
 import { RAIL, railPath } from '../../shared/rail.js';
+import { AIR } from '../../shared/air_plan.js';
 
 const bbox = (poly) => {
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -33,6 +35,8 @@ export function airportKeepOut(world) {
     rect(xE - hw, taxi.z - hw, xE + hw, runway.z - runway.w / 2 + 2),
     rect(xW - 30, taxi.z - hw, xE + 30, taxi.z + hw),
     rect(apron.x0, apron.z0, apron.x1, apron.z1 + 0.5),
+    // "טורבו אוויר" (city/airport/aircenter.js): הדרך והחניה, האולם וההאנגר, הרחבה
+    rect(AIR.road.x0 + 6, AIR.road.z - AIR.road.hw - 2, AIR.forecourt.x1 + 1, AIR.hall.z0), rect(AIR.hall.x0 - 3, AIR.hall.z0, AIR.hangar.x1 + 3, AIR.hall.z1), rect(AIR.apron.x0 - 3, AIR.apron.z0, AIR.apron.x1 + 3, AIR.apron.z1 + 1),
   ];
 }
 
@@ -112,6 +116,7 @@ export function lotKeepOut(c8, margin = 1.5) {
 // רציף מחסן הסירות במרינה (משימה 17, missions/actions/ch4_tail.js): בלי סלעים ועשב שבולטים מהבטון
 // ורחבת מגדל השעון (משימה 12): שיחים פורחים כיסו את שושנת הרוחות שבאבן
 export const quayKeepOut = () => [rect(935, 1155, 961, 1198), rect(1460, 1715, 1487, 1744), rect(3413, 638, 3436, 664)]; // האחרון: מסלול הסלע המתגלגל (m12.s3) — שיח הסתיר אותו מהמצלמה
+export const cruiseKeepOut = () => { const Q = CRUISE_QUAY, P = Q.plaza; return [rect(Q.face - 14, Q.z0 - 1, Q.x1 + 1, Q.z1 + 1), rect(P.x0, P.z0 - 1, P.x1 + 2.5, P.z1 + 1)]; };
 export function museumKeepOut(world) {
   const b = ((world && world.buildings) || []).find((q) => q.lm === 'dome'), poi = ((world && world.poi) || []).find((p) => p.id === 'science_museum');
   if (!b || !poi) return [];
@@ -140,3 +145,8 @@ export function fuelKeepOut(world) {
 
 // (r4-gfx-inside1) הריצוף שלפני חנות הצעצועים בעיר העתיקה: גבעולי דשא צמחו מתוך האבן
 export const shopKeepOut = () => [rect(1581, 1449, 1599, 1467)];
+
+// (r5-careers) חצר המחסן שמאחורי מחסני הנמל, והדרך אליה בין שני המחסנים (missions/jobs/careers/yard.js) — בלי שיחים ודשא
+export const depotKeepOut = () => [rect(1088, 2521, 1168, 2565), [[1164, 2521], [1170, 2520.5], [1186.8, 2502], [1190, 2496], [1200, 2501], [1195.4, 2507.5], [1184, 2531], [1166, 2549]]];
+// מרכז הרישוי (missions/licenses/center_plan.js · LOT) והכביש שנכנס אליו מקצה רחוב האלון
+export const licenseKeepOut = () => [rect(2505, 2783, 2613, 2863), rect(2517, 2764, 2528, 2785)];

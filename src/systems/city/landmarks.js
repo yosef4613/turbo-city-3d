@@ -12,6 +12,7 @@ import { drain } from '../../shared/slice.js';
 import { SignBoard } from './signs.js';
 import { PullSet, partOf } from './pull.js';
 import { K } from './materials.js';
+import { containerBox, CONT, CARGO, cargoArt } from './containers.js';
 import { normRing, wall, flatPoly, offsetRing, parapet } from './buildings.js';
 import { isWater as terrainWater } from '../../shared/terrain.js';
 import { FONT } from './brands.js';
@@ -19,6 +20,7 @@ import { SHOW } from './street/parked_kinds.js';
 import { PORT } from '../../shared/portstate.js';
 import { fuelSite, buildFuelSite } from './rooms/fuel_exterior.js'; // הרחבה, חלונות הראווה, והמרפסת במדרון
 import { LAMP_LED, LAMP_SODIUM } from './lamps.js';
+import { buildPortQuay, inLiveYard, LIVE_YARD } from './portquay.js'; // הרציף, הנתיבים והערימה החיה (r5-port)
 
 const PL = [K.PLAIN, 0, 3, 0], LV = [K.LOUVER, 1, 3, 0], LAMPP = [K.LAMP, 0, 3, 0], GLOWP = [K.GLOW, 0, 3, 0];
 const WHITE = '#F4F1EA', WARM = '#FFE2B0';
@@ -448,6 +450,22 @@ export function* buildLandmarksSteps(world, env) {
       info.g.tri([a[0], yR, a[1]], [bq[0], yR, bq[1]], [c[0], yR, c[1]], [0, -1, 0], col('#AEB4BA'), [0, 0], [0, 0], [0, 0], [K.PLAIN, 0, 3, 0]);
     }
     for (let i = 0; i < over.length; i++) wall(info.g, over[i], over[(i + 1) % over.length], yR, yR + 1.2, 0, 1.2, 1, roofC, [K.PLAIN, 0, 3, 0]);
+    // הגג מלמעלה (r4-crit-look): היה משטח לבן ריק של 300 מ'. פנסי אור לרוחב, תעלות ויחידות מיזוג, ושם השדה בענק — לטסים מעל
+    {
+      let ax = 0; for (let i = 0; i < ring.length; i++) if (edgeLen(ring[i], ring[(i + 1) % ring.length]) > edgeLen(ring[ax], ring[(ax + 1) % ring.length])) ax = i;
+      const p0 = ring[ax], p1 = ring[(ax + 1) % ring.length], p2 = ring[(ax + 2) % ring.length], LL = edgeLen(p0, p1), WW = edgeLen(p1, p2);
+      const ux = (p1[0] - p0[0]) / LL, uz = (p1[1] - p0[1]) / LL, vx = (p2[0] - p1[0]) / WW, vz = (p2[1] - p1[1]) / WW, ang = Math.atan2(uz, ux), yT = yR + 1.2, PL = [K.PLAIN, 0, 3, 0];
+      const at = (s, t) => [p0[0] + ux * s + vx * t, p0[1] + uz * s + vz * t], glassC = col('#6f9db8'), frame = col('#C3CACF'), duct = col('#AEB6BB'), unit = col('#8f989e');
+      const n = Math.floor(LL / 22), step = LL / n, wS = WW * 0.62;
+      for (let i = 0; i < n; i++) {
+        const s = step * (i + 0.5), mid = Math.abs(i + 0.5 - n / 2) < 2.6;
+        if (!mid) { const [x, z] = at(s, WW / 2); info.g.box(x, yT, z, 4.6, wS, 0.55, ang, frame, PL); for (let q = -2; q <= 2; q++) info.g.box(x + vx * q * wS / 5.2, yT + 1.05, z + vz * q * wS / 5.2, 3.7, 0.25, 0.08, ang, frame, PL); info.g.box(x, yT + 0.55, z, 3.6, wS - 1, 0.5, ang, glassC, [K.CURTAIN, 7820, 3, 1], { topCol: col('#4f86a6'), topPar: PL }); }
+        for (const t of [0.07, 0.93]) { const [x, z] = at(s + step / 2, WW * t); if (i + 1 < n) { info.g.box(x, yT, z, 5.2, 2.6, 1.7, ang, unit, [K.METAL, 0, 3, 0]); info.g.cyl(x, yT + 1.7, z, 0.95, 0.95, 0.25, 10, col('#3a4046'), PL); } }
+      }
+      for (const t of [0.12, 0.88]) { const [x, z] = at(LL / 2, WW * t); info.g.box(x, yT + 0.15, z, LL - 14, 0.8, 0.5, ang, duct, PL); }
+      const cell = board.cell(1024, 160, (c, W, H) => { c.fillStyle = '#E4E6E8'; c.fillRect(0, 0, W, H); c.direction = 'rtl'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#12405e'; c.font = `900 ${H * 0.86}px ${FONT}`; c.fillText('טורבו סיטי', W / 2, H * 0.55); }, 1024);
+      const lw = step * 5 - 6, geo = new THREE.PlaneGeometry(lw, lw * 160 / 1024).rotateX(-Math.PI / 2), [x, z] = at(LL / 2, WW / 2); board.add(cell, geo, x, yT + 0.06, z, 0, [0.02, 0.3]);
+    }
     // עמודים לאורך החזית
     const i0 = info.streetWall, a = ring[i0], c = ring[(i0 + 1) % ring.length];
     const L = edgeLen(a, c), ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
@@ -488,6 +506,7 @@ export function* buildLandmarksSteps(world, env) {
     for (const b of world.buildings || []) {
       if (b.style !== 'containers') continue;
       const ring = normRing(b.poly);
+      { const c = centroid(ring); if (inLiveYard(c[0], c[1])) continue; } // כאן עומדת הערימה החיה (systems/port)
       // הציר הארוך
       let A = ring[0], B = ring[1], D = ring[3] || ring[2];
       if (edgeLen(ring[0], ring[1]) < edgeLen(ring[1], ring[2])) { A = ring[1]; B = ring[2]; D = ring[0]; }
@@ -500,18 +519,24 @@ export function* buildLandmarksSteps(world, env) {
         const hgt = Math.max(1, tiers - (r() < 0.3 ? 1 : 0) - (r() < 0.12 ? 1 : 0));
         for (let k = 0; k < hgt; k++) {
           const px = A[0] + ux * (6.25 + i * 12.5) * (Lx / (nL * 12.5)) + vx * (1.3 + j * 2.6), pz = A[1] + uz * (6.25 + i * 12.5) * (Lx / (nL * 12.5)) + vz * (1.3 + j * 2.6);
-          list.push({ x: px, z: pz, y: env.H(px, pz) + k * 2.6, ang: Math.atan2(uz, ux), c: C[Math.floor(r() * C.length)] });
+          list.push({ x: px, z: pz, y: env.H(px, pz) + 0.05 + k * 2.6, ang: Math.atan2(uz, ux), c: C[Math.floor(r() * C.length)], side: nW > 1 && j > 0 && j < nW - 1 ? 0 : j === 0 ? -1 : 1 });
         }
       }
       let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
       for (const p of ring) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
       env.addCollider({ minX, maxX, minZ, maxZ, h: tiers * 2.6, id: b.id, y0: env.H(minX, minZ) - 0.3, y1: env.H(minX, minZ) + tiers * 2.6 }, ring);
     }
+    { const S = LIVE_YARD.box; env.addCollider({ ...S, h: 2.6, id: 'port-stack', y0: 2.6, y1: 5.2 }, null); }
     // המכולות — בגאומטריית האריחים (סטטיות): בלי קריאת ציור משלהן (קודם InstancedMesh: קריאה + קריאה בצל, מכל העיר)
-    for (const o of list) {
-      const c = col(o.c);
-      env.geo(o.x, o.z, 'walls').box(o.x, o.y, o.z, 12.2, 2.44, 2.59, o.ang, c, [K.CONTAINER, 0, 3, 0], { bays: 0.3, topCol: mixCol(c, [0, 0, 0], 0.08) });
-    }
+    // על כל דופן חיצונית חמישית לערך — לוח של חברת מטען (בגיליון השלטים: בלי קריאה נוספת)
+    const art = CARGO.map(([n, hex]) => board.cell(512, 96, (c, W, H) => cargoArt(c, W, H, n, hex, FONT), 512));
+    list.forEach((o, i) => {
+      const n = (Math.imul(i + 11, 2654435761) >>> 0) % 1000;
+      containerBox(env.geo(o.x, o.z, 'walls'), o.x, o.y, o.z, o.ang, col(o.c), n);
+      if (!o.side || n % 5) return;
+      const s = o.side, nx = -Math.sin(o.ang) * s, nz = Math.cos(o.ang) * s, d = CONT.W / 2 + 0.03;
+      board.add(art[(n / 5 | 0) % art.length], new THREE.PlaneGeometry(6.4, 1.2), o.x + nx * d, o.y + 1.36, o.z + nz * d, Math.atan2(nx, nz), [0.02, 0.12]);
+    });
     // עגורני חוף (STS) על הרציפים הקרובים לנמל
     const pc = pois.get('port_containers') || pois.get('port_gate');
     if (!pc) return;
@@ -530,7 +555,7 @@ export function* buildLandmarksSteps(world, env) {
       if (best) {
         const nx = -best.dx, nz = -best.dz; // מהיבשה אל המים
         const ux = -nz, uz = nx;
-        for (const o of [-75, -25, 25, 75]) {
+        for (const o of [52, 26, 0, -26]) { // מול ארבעת מפרצי המכולות החיות של האונייה (systems/port)
           const x = B[0] + best.dx * (best.d + 13) + ux * o, z = B[1] + best.dz * (best.d + 13) + uz * o;
           if (terrainWater(x, z) || !terrainWater(x + nx * 30, z + nz * 30)) continue;
           crane(env.geo(x, z, 'walls'), x, z, ux, uz, nx, nz, cranes % 2 ? '#E06A1A' : '#2F7FD1', env.H(x, z) + 0.3);
@@ -559,6 +584,7 @@ export function* buildLandmarksSteps(world, env) {
         cranes++;
       }
     }
+    buildPortQuay(world, env, board, anim.cranes);
     done.add('port:' + cranes);
   }
   function crane(g, x, z, ux, uz, nx, nz, colr, y0) {
@@ -601,19 +627,25 @@ export function* buildLandmarksSteps(world, env) {
     for (let s = -10; s < 46; s += 8) { const L = P(0, gauge / 2 + s, y0 + H + 0.2); g.box(L[0], L[1], L[2], 0.9, 0.5, 0.25, Math.atan2(uz, ux), col('#E8F0FF'), [K.LAMP, 0, 3, 0]); }
     // החלקים הזזים: עגלה על הזרוע, כבלים ותופסן (מונפשים ב-frame) — פריטים ברשת התפאורה המשותפת (env.pull, מחלקה 2)
     const PP = (fn) => { const g2 = new Geo(); fn(g2); const geo = g2.build(); const a = partOf(geo); geo.dispose(); return [a]; };
-    const ci = anim.cranes.length % 4;
     const kT = pull.kindOf('crane-trolley', () => PP((g2) => g2.box(0, -1.2, 0, 4.5, 6, 2.4, 0, col('#3A3F44'), [K.PLAIN, 0, 3, 0])));
     // התופסן לבד, והמכולה בנפרד — כדי שהמכולה תופיע רק מהרגע שהתופסן הרים אותה מהאונייה ועד שהניח אותה ברציף (סבב 2 של גרסה 2)
     const kS = pull.kindOf('crane-spreader', () => PP((g2) => g2.box(0, 0, 0, 2.6, 12.4, 0.6, 0, col('#F5B700'), [K.PLAIN, 0, 3, 0])));
-    const kB = pull.kindOf('crane-box-' + ci, () => PP((g2) => g2.box(0, -2.6, 0, 2.44, 12.2, 2.59, 0, col(['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A'][ci]), [K.CONTAINER, 0, 3, 0], { bays: 0.3 })));
     const kC = pull.kindOf('crane-cables', () => PP((g2) => { for (const o of [-1.6, 1.6]) g2.beam(0, 0, o, 0, -1, o, 0.06, col('#2B2F2C'), [K.PLAIN, 0, 3, 0]); }));
     const rotY = Math.atan2(-nz, nx); // ציר x מקומי → כיוון הזרוע (n)
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
     const I = new THREE.Matrix4().compose(new THREE.Vector3(x, y0 + H, z), q, new THREE.Vector3(1, 1, 1));
-    const Z0 = new THREE.Matrix4().compose(new THREE.Vector3(x, y0, z), q, new THREE.Vector3(0.001, 0.001, 0.001)); // מוסתר
-    const cr = { x, z, nx, nz, y0, H, gauge, q, ph: anim.cranes.length * 17.3, items: [pull.add(kT, I, null, 2, true), pull.add(kS, I, null, 2, true), pull.add(kC, I, null, 2, true), pull.add(kB, Z0, null, 2, true), pull.add(kB, Z0, null, 2, true)], k: anim.cranes.length, placed: false };
+    const cr = { x, z, nx, nz, y0, H, gauge, q, ph: anim.cranes.length * 17.3, items: [pull.add(kT, I, null, 2, true), pull.add(kS, I, null, 2, true), pull.add(kC, I, null, 2, true)], k: anim.cranes.length, placed: false };
     anim.cranes.push(cr);
-    env.addCollider({ minX: Math.min(...legs.map((l) => l[0])) - 1, maxX: Math.max(...legs.map((l) => l[0])) + 1, minZ: Math.min(...legs.map((l) => l[2])) - 1, maxZ: Math.max(...legs.map((l) => l[2])) + 1, h: 4, id: 'crane', y0, y1: y0 + 4 }, null);
+    PORT.cranes[cr.k] = { x, z, y0, st: null }; // systems/port מחבר לכאן את מצב העגורן
+    // כל רגל על בוגי משלה (גלגלי פלדה על המסילה), והתנגשות לכל רגל בנפרד — הולכים ונוסעים מתחת לעגורן
+    const ang = Math.atan2(uz, ux), dk = col('#33383C'), st = col('#8C9298');
+    for (const L of legs) {
+      g.box(L[0], y0 + 0.35, L[2], 4.4, 1.25, 0.95, ang, c, par);
+      for (const o of [-1.55, -0.55, 0.55, 1.55]) g.box(L[0] + ux * o, y0 - 0.22, L[2] + uz * o, 0.72, 0.5, 0.6, ang, dk, par, { topCol: st });
+      for (const o of [-2.35, 2.35]) g.box(L[0] + ux * o, y0 + 0.2, L[2] + uz * o, 0.3, 0.8, 0.8, ang, col('#F5B700'), par);
+      const ax = Math.abs(ux) * 2.5 + Math.abs(nx) * 0.75, az = Math.abs(uz) * 2.5 + Math.abs(nz) * 0.75;
+      env.addCollider({ minX: L[0] - ax, maxX: L[0] + ax, minZ: L[2] - az, maxZ: L[2] + az, h: 4, id: 'crane', y0: y0 - 0.3, y1: y0 + 4 }, null);
+    }
   }
 
   // ---------- בית החולים ----------
@@ -943,34 +975,17 @@ export function* buildLandmarksSteps(world, env) {
       // עגורנים (סבב 2 של גרסה 2): עובדים רק כשאוניית המכולות עוגנת ברציף (PORT מ-transit.js). מחזור של 48 שנ' —
       // העגלה נוסעת מעל האונייה, התופסן יורד, מרים מכולה, חוזר מעל הרציף ומוריד אותה; המכולה האחרונה נשארת על הרציף.
       // בלי אונייה: העגלה חונה מעל הרציף והתופסן למעלה, ריק.
+      // (r5-port) התנועה מגיעה מפנקס המכולות: PORT.cranes[k].st = { x — העגלה, z, y — ראש המכולה / תחתית התופסן }. המכולות מצוירות שם.
       for (const c of anim.cranes) {
         if (Math.abs(c.x - cx) + Math.abs(c.z - cz) > 2200) continue;
-        const work = PORT.docked && PORT.dockT > 8 + c.k * 5;
-        // עומד (בלי אונייה): אותן מטריצות בכל פריים — לא כותבים אותן שוב (ולא מעלים שוב לכרטיס)
-        if (!work && c.still && PORT.cranes[c.k]) { if (c.placed && PORT.trucks && !PORT.cranes[c.k].pending) c.still = false; else continue; }
-        c.still = !work;
-        const u = work ? ((PORT.dockT - 8 - c.k * 5) % 48) / 48 : 0;
-        const out = smooth(0.04, 0.26, u) - smooth(0.52, 0.76, u); // 0 — מעל הרציף, 1 — מעל האונייה
-        const pos = -1 + out * (c.gauge + 25.5); // ‎-1 — מעל נתיב המשאיות בין רגלי העגורן
-        const drop = (smooth(0.27, 0.36, u) - smooth(0.41, 0.5, u)) * 0.5 + (smooth(0.77, 0.85, u) - smooth(0.9, 0.98, u)) * 1.1;
-        const ty = c.y0 + c.H + 1.0;
-        const sy = ty - 6 - drop * (c.H - 12);
-        const px = c.x + c.nx * pos, pz = c.z + c.nz * pos;
-        const carry = work && u > 0.4 && u < 0.88;
+        const st = PORT.cranes[c.k] && PORT.cranes[c.k].st;
+        const px = st ? st.x : c.x, pz = st ? st.z : c.z, ty = c.y0 + c.H + 1.0, sy = st ? st.y + 0.3 : ty - 6;
+        // עומד: אותן מטריצות — לא כותבים אותן שוב (ולא מעלים שוב לכרטיס)
+        if (c.sx === px && c.sy === sy && c.sz === pz) continue;
+        c.sx = px; c.sy = sy; c.sz = pz;
         pull.setMatrix(c.items[0], _m4.compose(_v3.set(px, ty, pz), c.q, _s3.set(1, 1, 1)).elements);
         pull.setMatrix(c.items[1], _m4.compose(_v3.set(px, sy, pz), c.q, _s3.set(1, 1, 1)).elements);
         pull.setMatrix(c.items[2], _m4.compose(_v3.set(px, ty - 1.2, pz), c.q, _s3.set(1, Math.max(0.1, ty - 1.2 - sy), 1)).elements);
-        pull.setMatrix(c.items[3], _m4.compose(_v3.set(px, sy, pz), c.q, carry ? _s3.set(1, 1, 1) : _s3.set(0.001, 0.001, 0.001)).elements);
-        // הנקודה על הרציף שבה המכולה מונחת — למשאיות של transit (PORT.cranes): pending — מכולה מחכה לאיסוף
-        const pc = PORT.cranes[c.k] || (PORT.cranes[c.k] = { x: 0, z: 0, y: 0, ci: c.k % 4, pending: false, u: 0, ang: 0 });
-        const dpos = -1;
-        pc.x = c.x + c.nx * dpos; pc.z = c.z + c.nz * dpos; pc.y = sy - 2.6 - 1.3; pc.u = u; pc.work = work; pc.ang = Math.atan2(c.nx, c.nz);
-        if (work && u >= 0.88 && !c.dropped) { c.dropped = true; c.placed = true; pc.pending = true; PORT.lifts++; pull.setMatrix(c.items[4], _m4.compose(_v3.set(px, sy, pz), c.q, _s3.set(1, 1, 1)).elements); }
-        // משאית אספה את המכולה — היא נעלמת מהרציף (ממשיכה על המשאית)
-        if (c.placed && !pc.pending && PORT.trucks) { c.placed = false; pull.setMatrix(c.items[4], _m4.compose(_v3.set(c.x, c.y0, c.z), c.q, _s3.set(0.001, 0.001, 0.001)).elements); }
-        if (u < 0.88) c.dropped = false;
-        if (work) c.moving = (c.moving || 0) + 1;
-        PORT.craneMoves = Math.max(PORT.craneMoves, c.moving || 0);
       }
       if (anim.jets) anim.jets.frame(night, t, cx, cz);
       if (MK) MK.add('city.lm.anim', performance.now() - tq);

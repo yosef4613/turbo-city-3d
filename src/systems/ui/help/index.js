@@ -74,7 +74,8 @@ export function createHelp(U, env) {
     const kmh = p ? Math.abs(p.kmh || 0) : 0;
     const vid = api('player', 'vehicle'), inCar = !!vid;
     const veh = vid ? api('vehicles', 'get', vid) : null; // (r6-bikes) על אופניים השורה שונה: בלי ניטרו ובלי רדיו
-    const s = { ctx: 'free', inCar, bike: !!veh && veh.type === 'bicycle', tractor: !!veh && veh.type === 'tractor', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop || e.overlay, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
+    const air = inCar && U.airNow ? U.airNow() : null; // r5-fly
+    const s = { ctx: 'free', inCar, air, bike: !!veh && veh.type === 'bicycle', tractor: !!veh && veh.type === 'tractor', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop || e.overlay, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
     if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
     else if (e.mode === 'menu') s.ctx = 'title';
     else if (e.open === 'map') s.ctx = 'map';
@@ -94,7 +95,7 @@ export function createHelp(U, env) {
       else if (act) {
         const b = activeBrief(act);
         const st = b && b.steps ? b.steps[act.index] || {} : {};
-        s.mission = { type: act.type, need: act.need, minSpeed: st.minSpeed, interact: st.interact, skippable: st.skippable };
+        s.mission = { type: act.type, need: act.need, minSpeed: st.minSpeed, interact: st.interact, skippable: st.skippable, keys: act.keys };
       }
     }
     return s;
@@ -146,7 +147,7 @@ export function createHelp(U, env) {
     if (!S.card) return false;
     S.lastClosed.set(S.card.id, performance.now());
     S.card = null;
-    card.classList.remove('on');
+    card.classList.remove('on'); document.body.classList.remove('tc-brief');
     bar.classList.remove('slim');
     U.emit('ui:brief', { open: false, why });
     return true;
@@ -188,7 +189,7 @@ export function createHelp(U, env) {
     const allow = cardAllowed(e);
     if (allow !== c.visible) {
       c.visible = allow;
-      card.classList.toggle('on', allow);
+      card.classList.toggle('on', allow); document.body.classList.toggle('tc-brief', !!allow); // המד של העבודה (‎.tc-bus…) מחכה שהכרטיס ייסגר — אותו מקום על המסך
       bar.classList.toggle('slim', allow); // הכרטיס כבר מראה את המקשים — בשורה נשאר רק F1
       if (allow) U.emit('ui:brief', { open: true, id: c.id });
     }
@@ -253,7 +254,7 @@ export function createHelp(U, env) {
     buildScreen();
     S.screen = true;
     if (e.mode === 'play') { S.pauseOwned = true; api('core', 'pause'); }
-    scr.classList.add('on');
+    scr.classList.add('on'); document.body.classList.add('tc-cover');
     bar.classList.remove('on'); S.barKey = '';
     try { U.ctx.input.clearKeys?.(); } catch { /* */ }
     U.emit('ui:help', { open: true });
@@ -262,7 +263,7 @@ export function createHelp(U, env) {
   function closeScreen() {
     if (!S.screen) return false;
     S.screen = false;
-    scr.classList.remove('on');
+    scr.classList.remove('on'); document.body.classList.remove('tc-cover');
     if (S.pauseOwned) { S.pauseOwned = false; if (api('core', 'mode') === 'pause') api('core', 'resume'); }
     U.emit('ui:help', { open: false });
     renderBar();

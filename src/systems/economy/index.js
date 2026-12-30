@@ -9,11 +9,14 @@ import { createLive } from './live.js';
 import { createPortMark } from './port_mark.js';
 import { createShowroom } from './showroom.js';
 import { createDemo } from './demo.js';
+import { createStyle } from './style.js'; // חישוקים וגג (r5-careers)
+import { createFuel } from './fuel.js'; // דלק ותדלוק (r5-careers)
+import { createTow } from './towservice.js'; // שירות הגרירה בטלפון (r5-careers)
 
 const HIST_MAX = 40;
 const TAKE_R = 60;    // מ' — רכב שלך שקרוב אליך: נכנסים אליו במקום; רחוק יותר — מביאים אותו למוסך
 const TOW_FEE = 150;  // גרירה ותיקון של רכב שלך שהושבת או טבע (כמו player/rescue.js)
-const FREE_ROAM = ['garage', 'garage_upgrades', 'jobs:taxi', 'jobs:delivery', 'jobs:tow', 'jobs:ambulance', 'jobs:ground', 'jobs:races'];
+const FREE_ROAM = ['garage', 'garage_upgrades', 'jobs:taxi', 'jobs:delivery', 'jobs:tow', 'jobs:ambulance', 'jobs:ground', 'jobs:port', 'jobs:races'];
 // כשאין ב-vehicles את הדגם המבוקש (גרסת הגיבוי) — הסוג הקרוב
 const TYPE_FALLBACK = { hatch: 'hatch', sedan: 'sedan', pickup: 'van', minivan: 'van', jeep: 'van', ev: 'sedan', suv: 'van', sport: 'sport', luxury: 'sedan', wedge: 'sport', comet: 'sport', oldpickup: 'van', tow: 'tow', racecar: 'sport' };
 const UNLOCK_TEXT = { garage: 'נפתח במשימה 2 — המפתחות', garage_upgrades: 'נפתח במשימה 8 — השדרוג של שבתאי', lighthouse_on: 'נפתח אחרי המירוץ הגדול' };
@@ -51,6 +54,7 @@ export default function create() {
   let garage = { at: false, opened: false };
   let showroom = null;
   let demo = null;
+  let style = null, fuel = null, tow = null; // r5-careers
 
   // ---------- עזר ----------
   const api_ = (id) => ctx.api(id);
@@ -229,6 +233,7 @@ export default function create() {
     if (!vid) return null;
     myCars.set(vid, id);
     if (color) knownColor.set(vid, color);
+    if (style) style.applyTo(vid, id);
     return vid;
   }
 
@@ -368,6 +373,7 @@ export default function create() {
       let ok = false;
       if (p.kind === 'paint') ok = api.paint(p.data.vid, p.data.id);
       else if (p.kind === 'upgrade') ok = api.buyUpgrade(p.data.part);
+      else if (p.kind === 'rim' || p.kind === 'roof') ok = api.buyStyle(p.kind, p.data.id);
       else if (p.kind === 'vehicle') ok = api.buyVehicle(p.data.id);
       if (ok) showroom.stop();
       return ok;
@@ -512,6 +518,11 @@ export default function create() {
       hold = createHoldings({ ctx, cfg, call, money: () => money, change, lockReason });
       Object.assign(api, hold.api); // הנכסים: businesses, buy, own, till, canBuyHere …
       showroom = createShowroom(ctx, cfg, { call, fn });
+      {
+        const H = { call, fn, change, money: () => money, myCars, playerVid, chased, unlocked: () => isUnlocked('garage'), palette: () => cfg.paint.palette, colorOf, preview: previewStart, tow: () => { const r = tow.api.towReason(); if (r) call('ui', 'toast', r, { kind: 'warn', icon: 'crane' }); else tow.api.orderTow(); }, parking: (vid) => showroom.parkingPose(0, vid), topUp: (vid, p) => { const f = fuel.api.fuel(vid); if (f && f.pct < p) fuel.api.setFuel(vid, p); } };
+        style = createStyle(ctx, H); fuel = createFuel(ctx, H); tow = createTow(ctx, H);
+        Object.assign(api, style.api, fuel.api, tow.api);
+      }
       portMark = createPortMark(ctx, () => api.own('co_port'));
       live = createLive({ ctx, cfg, call, money: () => money, change, hold });
       Object.assign(api, live.api);
@@ -542,7 +553,7 @@ export default function create() {
         ctx.emit('garage:open', { poi: cfg.vehicles.spot.poi, vid: vid || undefined });
       });
       ctx.on('growth:poi', () => { if (showroom && showroom.reset) showroom.reset(); });
-      ctx.on('vehicle:despawned', (e) => { if (e) { myCars.delete(e.vid); knownColor.delete(e.vid); showroom.despawned(e.vid); } });
+      ctx.on('vehicle:despawned', (e) => { if (e) { fuel.despawned(e.vid); myCars.delete(e.vid); knownColor.delete(e.vid); showroom.despawned(e.vid); } });
       ctx.on('core:ready', () => {
         lastAbsHour = absHour();
         const ms = ctx.status('missions');
@@ -556,6 +567,8 @@ export default function create() {
       live.update(dt);
       if (demo) demo.update(tick);
       showroom.update(tick);
+      fuel.update(1 / 60);
+      tow.update(1 / 60);
       if (portMark) portMark.update(1 / 60);
       if (tick % 15 !== 0) return;
       live.slowStep();
@@ -577,6 +590,7 @@ export default function create() {
         biz: hold.save(), ms: hold.reached(), live: live.save(),
         jobs: Object.fromEntries(Object.entries(jobs).map(([k, s]) => [k, { xp: Math.round(s.xp), count: s.count, earned: Math.round(s.earned) }])),
         done: [...done], chapter, hist: hist.slice(-20), stats,
+        style: style.save(), fuel: fuel.save(),
         paint: { ...carPaint }, car: curCar && [...myCars.values()].includes(curCar) ? curCar : null,
       };
     },
@@ -598,6 +612,7 @@ export default function create() {
       myCars.clear(); knownColor.clear();
       for (const k of Object.keys(carPaint)) delete carPaint[k];
       if (s.paint && typeof s.paint === 'object') for (const [k, h] of Object.entries(s.paint)) if (/^#[0-9a-f]{6}$/i.test(h)) carPaint[k] = h;
+      tow.reset(); style.load(s.style); fuel.load(s.fuel);
       curCar = typeof s.car === 'string' ? s.car : null;
       if (curCar) { const vid = playerVid() || call('player', 'lastVehicle'); if (vid) myCars.set(vid, curCar); }
       lastAbsHour = absHour();
@@ -624,6 +639,7 @@ export default function create() {
       };
     },
     dispose() {
+      if (fuel) fuel.dispose();
       if (showroom) showroom.dispose();
       if (live) live.dispose();
       if (portMark) portMark.dispose();

@@ -47,12 +47,12 @@ for (const sh of ships) {
 // בין הדופן לרציף: הסירה בצד שבו אין מים, כשהאונייה נכנסת
 for (const sh of ships) {
   if (only && !only.split(',').includes(sh.kind)) continue;
-  const pose = await g.ev((sh) => { const T = window.__TC3D, W = T.api('world'), F = window.K.fleet().find((q) => q.name === sh.name); F.ph = sh.i; for (let back = 2; back < 90; back += 4) { F.s = sh.path - back; T.stepOnly(1); const s = Math.sin(F.h), c = Math.cos(F.h), hw = sh.B / 2; for (const sd of [1, -1]) for (const al of [0.2, 0, -0.3, 0.6]) { const P = (d) => [F.x + s * al * sh.L / 2 + c * sd * (hw + d), F.z - c * al * sh.L / 2 + s * sd * (hw + d)]; if (!W.isWater(...P(1.8))) continue; for (let d = 3; d < 7; d += 0.5) if (!W.isWater(...P(d)) || (W.deckAt && W.deckAt(...P(d)) != null)) return { s0: sh.path - back, wall: d, world: { x: P(1.9)[0], z: P(1.9)[1], h: F.h } }; } } return null; }, sh);
+  const pose = await g.ev((sh) => { const T = window.__TC3D, W = T.api('world'), F = window.K.fleet().find((q) => q.name === sh.name); F.ph = sh.i; for (let back = 2; back < 90; back += 4) { F.s = sh.path - back; T.stepOnly(1); const s = Math.sin(F.h), c = Math.cos(F.h), hw = sh.B / 2; for (const sd of [1, -1]) for (const al of [0.2, 0, -0.3, 0.6]) { const P = (d) => [F.x + s * al * sh.L / 2 + c * sd * (hw + d), F.z - c * al * sh.L / 2 + s * sd * (hw + d)]; if (!W.isWater(...P(1.8)) || !W.isWater(...P(3.3))) continue; /* סירה ברוחב 2.5 מ' באמצע 1.9 מ' מהדופן: ברווח של 3 מ' היא כבר בתוך הרציף */ for (let d = 3.5; d < 7; d += 0.5) if (!W.isWater(...P(d)) || (W.deckAt && W.deckAt(...P(d)) != null)) return { s0: sh.path - back, wall: d, world: { x: P(1.9)[0], z: P(1.9)[1], h: F.h } }; } } return null; }, sh);
   if (!pose) { console.log(`— ${sh.kind}: אין רציף צמוד למסלול`); continue; }
   const r = {}; for (const key of ['', 'S', 'W', 'R']) r[key || 'לבד'] = await g.ev(([sh, p, key]) => window.K.run(sh.name, sh.i, p.s0, p, key), [sh, pose, key]);
   // כמה הסירה מטפסת על שפת הרציף באותו מקום בלי אונייה בכלל (W, אותו זמן)
   const base = await g.ev(([sh, p]) => { const T = window.__TC3D, V = T.api('vehicles'), F = window.K.fleet().find((q) => q.name === sh.name); F.s = 5; T.stepOnly(1); let up = -9; V.teleport(window.B, p.world); T.input.hold('up'); for (let i = 0; i < 128; i++) { T.stepOnly(4); up = Math.max(up, V.get(window.B).y); } T.input.release('up'); T.stepOnly(2); return +up.toFixed(2); }, [sh, pose]);
-  const L = Object.values(r).filter((q) => q.hit), f = L.filter((q) => q.free != null).map((q) => q.free);
+  const L = Object.values(r).filter((q) => q.hit), f = Object.values(r).map((q) => (!q.hit ? 0 : q.free ?? 99)); // בלי מגע בכלל = משוחררת. מחפשים מקש אחד שיוצא
   if (!L.length) { console.log(`— ${sh.kind}: בין הדופן לרציף אין מגע`); continue; }
   ok(`${sh.kind} · בין הדופן לרציף (${pose.wall} מ')`, f.length && Math.min(...f) <= 3.5 && L.every((q) => q.deep < 0.9) && [r['לבד'], r.R].every((q) => !q.hit || q.up < 1.2), { base, ...r }) // W / S אל שפת הרציף: הסירה מטפסת גם בלי אונייה (base) — תקלה ישנה, docs/v2/r5-fly/bugs-221.md;
 }
@@ -83,7 +83,8 @@ for (const sh of ships) {
 // האונייה רואה את הסירה מרחוק: צופרת ונעצרת לפני מגע. ומי שדג מהסיפון (לא נוהג) — גם
 for (const mode of ['drive', 'deck']) {
   const h = mode === 'deck' ? await start({ view: [160, 90] }) : g; // 'deck': דף חדש, ברגל — הסירה בלי נהג
-  const q = await h.ev(([sh, mode]) => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), F = T.api('traffic').fleet().find((f) => f.name === sh.name); F.ph = sh.i; F.s = sh.path * 0.45; F.yk = 1; F.yT = 0; F.honkT = 0; T.stepOnly(1);
+  const q = await h.ev(([sh, mode]) => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), F = T.api('traffic').fleet().find((f) => f.name === sh.name); F.ph = sh.i; F.s = sh.path * 0.45;
+    for (let k = 0.45; k > 0.05; k -= 0.05) { F.s = sh.path * k; T.stepOnly(1); T.stepOnly(12); if (F.x > 200 && F.z > 200) break; } // ברגל נשארים בתוך גבולות העולם (x > 0), והמסלול מתחיל מחוץ להם F.yk = 1; F.yT = 0; F.honkT = 0; F.v = F.vs = F.phases[sh.i].v; T.stepOnly(1); // בשיוט — הצי של הנמל מאיץ בהדרגה מעמידה
     if (!window.B && mode === 'deck') { P.exit(true); T.stepOnly(2); window.B = V.spawn('motorboat', { x: F.x + 60, z: F.z, heading: 0 }, { driver: 'none' }); }
     if (!window.B) { P.exit(true); P.teleport(F.x + 60, F.z, 0); window.B = V.spawn('motorboat', { x: F.x + 60, z: F.z, heading: 0 }, { driver: 'none' }); P.enter(window.B, true); T.stepOnly(2); }
     const s = Math.sin(F.h), c = Math.cos(F.h), v0 = F.phases[sh.i].v; V.teleport(window.B, { x: F.x + s * (F.L / 2 + 75), z: F.z - c * (F.L / 2 + 75), heading: F.h + 1.2 }); T.stepOnly(2); if (mode === 'deck') { const b = V.get(window.B); P.teleport(b.x + 1, b.z, 0); }

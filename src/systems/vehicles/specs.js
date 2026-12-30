@@ -5,6 +5,7 @@
 
 import { luxTypes } from './specs_lux.js';
 
+import { AIR, AIR_ALIAS } from './air/types.js';
 export const PALETTE = {
   red: '#C8312B', blue: '#2F7FD1', pearl: '#F1F1EE', black: '#15181C', silver: '#AEB4BA', yellow: '#F5B700',
   seagreen: '#1F8A70', orange: '#E06A1A', bordeaux: '#6E1F2B', teal: '#2AA6B8', graphite: '#4A4F55', cream: '#E9DFC8',
@@ -345,6 +346,13 @@ const X = {
     d: { L: 7.4, W: 2.45, H: 2.75, wb: 4.2, of: 1.2, hood: 0.18, ws: 0.32, roof: 1.6, rw: 0.02, trunk: 5.28, nose: 1.3, belt: 1.47, tail: 1.3, gc: 0.25, wd: 0.92 },
     ds: { zf: 0.05, pf: 6.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'rect', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.03, rim: 'truck', feat: ['dropside'] },
   },
+  // משאית מכולות (r5-port): קשיחה, 3 סרנים (tandem — המרחק בין שני הסרנים האחוריים; הפיזיקה: סרן אחד באמצע), שלדה חשופה
+  // עם נועלי פינה. מכולת 20 רגל יושבת עליה לפי CONT_DECK (systems/port/mesh.js). לא בתמהיל התנועה — רק הנמל מציב אותה, והשחקן נוהג
+  conttruck: {
+    q: 'VH-TR-02', name: 'משאית מכולות', cat: 'heavy', kind: 'truck', seats: 2, mass: 9000, power: 250, vmax: 30, drive: 'rwd', mu: 0.96, gears: 8, colors: [P.blue, P.pearl, P.red, P.orange, P.seagreen], tandem: 1.32,
+    d: { L: 8.4, W: 2.5, H: 2.95, wb: 5.1, of: 1.2, hood: 0.18, ws: 0.3, roof: 1.42, rw: 0.02, trunk: 6.48, nose: 1.36, belt: 1.52, tail: 1.36, gc: 0.26, wd: 0.95 },
+    ds: { zf: 0.05, pf: 6.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'rect', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.03, rim: 'truck', feat: ['skeletal'] },
+  },
   // ---- שירות ----
   taximpv: {
     q: 'VS-TX-02', name: 'מונית מיניוואן', cat: 'service', kind: 'car', seats: 7, mass: 1750, power: 140, vmax: 50, drive: 'fwd', mu: 1.06, gears: 6, colors: [P.yellow], livery: 'taxi',
@@ -578,7 +586,8 @@ export const FISHING_BOATS = ['seagull', 'albatross', 'schoolboat']; // להשכ
 export const BOATS = Object.keys(T).filter((k) => T[k].kind === 'boat' && !FISHING_BOATS.includes(k)); // 3 של הסיפור ו-12 של חנות הסירות (r5-boats)
 
 export function resolveType(type) {
-  if (T[type]) return type;
+  if (T[type] || AIR[type]) return type;
+  if (AIR_ALIAS[type]) return AIR_ALIAS[type];
   if (ALIAS[type]) return ALIAS[type];
   if (typeof type === 'string' && SIZED.test(type) && T[baseOf(type)] && T[baseOf(type)].kind === 'boat') return type;
   return null;
@@ -622,7 +631,7 @@ export function mkInfo(type) {
   const id = resolveType(type);
   if (!id) return null;
   if (cache.has(id)) return cache.get(id);
-  const t = T[id] || sized(id);
+  const t = T[id] || AIR[id] || sized(id); // sized — סירה חונה במידה משלה; AIR — כלי טיס (r5-fly, air/types.js): דגם לכל דבר, אבל לא ב-TYPES
   shapeKeys();
   const info = {};
   for (const key of KEYS) info[key] = key === 'id' ? id : t[key];
@@ -631,7 +640,10 @@ export function mkInfo(type) {
   info.zF = undefined; info.zR = undefined; info.track = undefined;
   info.taxiSign = !!(t.ds && Array.isArray(t.ds.feat) && t.ds.feat.includes('taxiSign'));
   info.sc = t.sc || null; // [רוחב, גובה, אורך] — המתיחה של הגאומטריה (sizedBoat)
-  if (t.kind === 'boat') {
+  if (t.kind === 'air') {
+    info.len = t.a.L; info.w = t.a.W; info.h = t.a.H; info.wb = t.a.L * 0.3; info.r = 0.2; info.tw = 0.15;
+    info.a = t.a; info.air = t.air; info.climb = t.climb; info.sink = t.sink; info.ds = { feat: [] }; info.d = { L: t.a.L, W: t.a.W, H: t.a.H, gc: 0.5, hood: 1, ws: 0.5, nose: 1, belt: 1, tail: 1 };
+  } else if (t.kind === 'boat') {
     info.len = t.b.L; info.w = t.b.B; info.h = (t.b.fb + 1.2); info.wb = t.b.L * 0.6;
   } else {
     const d = t.d;

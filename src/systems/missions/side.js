@@ -8,14 +8,15 @@ import { createJournalHint, pageOpen } from './journal_hint.js';
 import { towJob } from './jobs/tow.js';
 import { ambulanceJob } from './jobs/ambulance.js';
 import { groundJob } from './jobs/ground.js';
+import { portJob } from './jobs/port.js';
 import { createDelivery } from './jobs/delivery.js';
 import { makeTaxiJob, tickTaxiLeavers } from './jobs/taxi.js';
 import { photoStep } from './jobs/photo.js';
 import { createGigs } from './jobs/gigs.js';
 import { closedNow } from '../city/synagogue/rides.js';
 import { palmStunt, palmRace } from './island.js';
-const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow', 'ground'];
-const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', ground: 'm07', photo: 'm05', races: 'm06' };
+const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow', 'ground', 'port'];
+const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', ground: 'm07', port: 'm16', photo: 'm05', races: 'm06' };
 
 export function createSide(E, side, acts) {
   const jobs = (side && side.jobs) || {};
@@ -57,9 +58,13 @@ export function createSide(E, side, acts) {
   // משימות צד על המשלוחים והמונית (jobs/gigs.js, data/jobs/gigs.json) — נפתחות לפי הדרגה
   let gigs = null;
 
+  // הקריירות החדשות (jobs/careers — נטענות ב-missions/index.js): {list, make(J, career, used)}
+  const CR = acts.careers || { list: [], make: () => null };
+  const careerOf = (id) => CR.list.find((c) => c.id === id) || null;
   const unlocked = (feature, after) => !!E.api('economy').unlocked(feature) || (after && E.isDone(after));
   const jobUnlocked = (id) => {
     const j = jobs[id];
+    { const c = careerOf(id); if (c) return unlocked('jobs:' + id, c.after); }
     if (id === 'races') return unlocked('jobs:races', JOB_AFTER.races);
     if (!j) return false;
     return unlocked(j.unlock || 'jobs:' + id, j.unlockAfter || JOB_AFTER[id]);
@@ -101,6 +106,8 @@ export function createSide(E, side, acts) {
 
   // ---------- עבודה → הגדרת משימה ----------
   function makeJob(job, from) {
+    const c = careerOf(job);
+    if (c) return CR.make({ E, here: from || E.pos(), dist, randomRoad, choosePoi, poiName, heb }, c, S.used[job] || (S.used[job] = []));
     const j = jobs[job];
     if (!j) return null;
     if (job === 'delivery' && dlv) {
@@ -136,6 +143,7 @@ export function createSide(E, side, acts) {
     if (job === 'ambulance') return ambulanceJob(J);
     if (job === 'tow') return towJob(J);
     if (job === 'ground') return groundJob(J);   // שירותי קרקע בשדה התעופה — jobs/ground.js
+    if (job === 'port') return portJob(J);   // משמרות בנמל — jobs/port.js
     return null;
   }
 
@@ -266,6 +274,8 @@ export function createSide(E, side, acts) {
     allPhotoDefs: () => photos.map(photoDef),
     jobs() {
       const out = JOB_ORDER.map((id) => ({ id, name: jobs[id] ? jobs[id].name : id, available: jobUnlocked(id) }));
+      // open — הסיפור כבר פתח את הקריירה; available — גם הרישיון קיים (lic — מה חסר)
+      for (const c of CR.list) { const open = jobUnlocked(c.id), ok = !c.lic || CR.owned(c.lic); out.push({ id: c.id, name: c.name, available: open && ok, open, lic: open && !ok ? c.lic : null, career: true, after: c.after }); }
       out.push({ id: 'photo', name: jobs.photo ? jobs.photo.name : 'צילומים', available: jobUnlocked('photo') && photos.some((p) => !S.photos.includes(p.id)) });
       out.push({ id: 'races', name: 'מירוצים', available: jobUnlocked('races') && races.some((r) => !r.unlockAfter || E.isDone(r.unlockAfter)) });
       return out;
@@ -279,6 +289,7 @@ export function createSide(E, side, acts) {
         return k >= 0 ? raceDef(races[k], k) : null;
       }
       if (!jobUnlocked(id)) return null;
+      { const c = careerOf(id); if (c && c.lic && !CR.owned(c.lic)) return null; }
       inst.delete(id);
       return instFor(id);
     },
