@@ -192,7 +192,7 @@ export function doorPlan(S, info) {
       if (V[i][0] >= r1) { if (i) { const a = V[i - 1], b = V[i], t = (r1 - a[0]) / (b[0] - a[0]); out.push([r1, a[1] + (b[1] - a[1]) * t]); } break; }
       if (V[i][1] >= y0 - 1e-6) out.push(V[i]);
     }
-    list.push({ code: 1 + DOOR_REAR, c0: rd[0], c1: r1, y0, arc: out.length > 1 ? { d: S.dB, y: S.r, ra, pl, out } : null });
+    list.push({ code: 1 + DOOR_REAR, c0: rd[0] - c1 < 0.05 ? c1 : rd[0], c1: r1, y0, arc: out.length > 1 ? { d: S.dB, y: S.r, ra, pl, out } : null });
   }
   return (S._doors = { list, front: list[0], rear: list[1] || null, y0, open: feat.has('openTop') });
 }
@@ -204,7 +204,7 @@ function cabDoors(S, info) {
   const y0 = dm.wd + 0.13, c0 = info.ds.cab ? 0.2 : S.k0 + 0.03, end = S.L - 0.16, crew = (info.ds.doors || 2) >= 4, m = (S.k0 + 0.06 + end) / 2;
   const full = end + 0.03, c1 = crew ? m : dm.cabWin ? dm.cabWin + 0.03 : full - c0 > 1.35 ? Math.min(full, Math.max(cabSeatD(info) + 0.46, c0 + 1.05)) : full;
   const list = [{ code: 1, c0, c1, y0, arc: null }];
-  if (crew) list.push({ code: 1 + DOOR_REAR, c0: m + 0.006, c1: end + 0.03, y0, arc: null });
+  if (crew) list.push({ code: 1 + DOOR_REAR, c0: m, c1: end + 0.03, y0, arc: null });
   return { list, front: list[0], rear: list[1] || null, y0, open: false };
 }
 /** המראה הצדדית — על הדלת (ולא על הכנף שלפניה) */
@@ -254,7 +254,7 @@ export function glassZones(S, info, lod = 0) {
   if (P && Z.side.length) {
     const c0 = P.front.c0, s0 = Z.side[0];
     if (c0 + 0.035 > s0[0] && c0 < s0[1] - 0.3) {
-      if (c0 - start > 0.16) { Z.side.unshift([s0[0], c0 - 0.03]); bands.push([c0 - 0.03, c0 + 0.035]); } else bands[0][1] = c0 + 0.035;
+      if (c0 - start > 0.24) { Z.side.unshift([s0[0], c0 - 0.03]); bands.push([c0 - 0.03, c0 + 0.035]); } else bands[0][1] = c0 + 0.035;
       s0[0] = c0 + 0.035;
     }
   }
