@@ -399,17 +399,16 @@ export function createGrowthWorld(ctx) {
       const d = art.brand('טורבו', 'חילוץ · גרירה · 24/7'); k.box(fr, -16.9, 21, py + 5.2, 5.2, 0.94, 2.6, yard.Y.navy); k.sign(fr, -16.9, 21.49, py + 5.35, 5, 2.3, d, 0, [0.5, 0.42], 512); k.sign(fr, -16.9, 20.51, py + 5.35, 5, 2.3, d, Math.PI, [0.5, 0.42], 512); }
     k.detail('branch', () => {
       yard.hedge(k, fr, -17.4, 2, -17.4, 23, 0.9, 0.7, 1); yard.hedge(k, fr, 17.5, 1, 17.5, 23, 0.9, 0.7);
-      yard.flagpole(k, fr, -8.6, 23.4, 0, 8); yard.flagpole(k, fr, -5.4, 23.4, 1, 8); yard.mast(k, fr, -16.2, 3, 8, 1); yard.mast(k, fr, 16.6, 4, 8, 1);
+      yard.flagpole(k, fr, -11.2, 23.4, 0, 8); yard.flagpole(k, fr, 3.9, 23.4, 1, 8); yard.mast(k, fr, -16.2, 3, 8, 1); yard.mast(k, fr, 16.6, 4, 8, 1);
       yard.planter(k, fr, 11.8, 1.2); yard.planter(k, fr, 16.2, 1.2, 1.8, 0.9, 2);
       yard.tires(k, fr, -16.3, 0.2, 5); yard.tires(k, fr, -15.4, 0.3, 3); yard.tires(k, fr, 4, 0, 4); yard.toolcart(k, fr, -9.95, 0.1, y0);
-      for (const u of [-10.9, -7.1]) yard.cone(k, fr, u, 13.6);
       yard.tree(k, fr, -16.6, 12, 5, 2);
-      k.park('branch', fr, -9, 14.2, wrap(fr.h), 'heavytow');
       // ציוד החילוץ: נגרר תאורה, מחסומים, ארגזים, גנרטור; גדר חיה ועצים לאורך הרחוב
-      yard.hedge(k, fr, -17, 24.4, -10.4, 24.4, 0.8, 0.8, 1); yard.hedge(k, fr, -3.4, 24.4, 11, 24.4, 0.8, 0.8, 2); yard.tree(k, fr, 10.2, 22.8, 4.8, 4); for (const u of [-1.5, 4]) yard.planter(k, fr, u, 22, 2.4, 0.9, u < 0 ? 1 : 2);
+      yard.hedge(k, fr, -17, 24.4, -10.4, 24.4, 0.8, 0.8, 1); yard.hedge(k, fr, 3.2, 24.4, 11, 24.4, 0.8, 0.8, 2); yard.tree(k, fr, 10.2, 22.8, 4.8, 4); yard.planter(k, fr, 4.6, 22, 2.4, 0.9, 2);
+      // הכניסה מהרחוב: פתח של 13 מ' בגדר ומשטח עד המדרכה. קודם חנה מולו הגרר הכבד, ומי שיצא מהחצר (g3) נתקע בו או עבר דרך השיחים
+      k.pad(fr, -10.4, 24.6, 6.4, 29.8, '#8f9499', K.CONCRETE, 0.08);
       for (const [u, vv, c] of [[6.4, 21.6, '#c8312b'], [8.5, 21.6, '#1f5fa8'], [6.4, 20.1, '#d9a318']]) { const y = k.hy(fr, u, vv) + 0.08; k.box(fr, u, vv, y, 1.9, 1.2, 1.15, c, [K.LOUVER, 0, 3, 0], { topPar: P0 }); k.box(fr, u, vv, y + 1.15, 2, 1.3, 0.1, '#23282d'); k.solid(fr, 'crate' + vv, u - 1, vv - 0.65, u + 1, vv + 0.65, 1.2, y); }
       { const y = k.hy(fr, 11.8, 19.5) + 0.08; k.box(fr, 11.8, 19.5, y + 0.35, 1.3, 2.2, 0.9, '#d9a318'); k.cyl(fr, 11.8, 19.5, y + 1.25, 0.07, 0.05, 4.2, 6, '#8f989f'); k.box(fr, 11.8, 19.5, y + 5.4, 1.7, 0.2, 0.75, '#23282d'); for (const e of [-0.42, 0.42]) k.box(fr, 11.8 + e, 19.62, y + 5.48, 0.7, 0.06, 0.6, '#fff2cf', [K.LAMP, 0, 3, 0]); k.solid(fr, 'lighttower', 11.1, 18.3, 12.5, 20.7, 2, y); }
-      for (let i = 0; i < 4; i++) { const u = -4.2 + i * 2, y = k.hy(fr, u, 21.3) + 0.08; if (i > 1) continue; k.box(fr, u - 4, 21.3, y, 1.7, 0.45, 0.8, i % 2 ? '#e8402a' : '#f3f5f6'); }
       yard.guest(k, fr, 4.6, 19.8, wrap(fr.h + E90), 'suv', '#dfe3e6');
     });
     // סימון הרחבה: פס עצירה לפני התאים, קו צהוב היקפי, חצים, מספרי חניה
@@ -420,7 +419,7 @@ export function createGrowthWorld(ctx) {
     k.info.parts.push('branch');
     k.info.bays = (k.info.bays || 0) + 4;
     // r4-gfx-inside2: הצי של טורבו — 3 חונים ורביעי שיוצא לעבודות
-    k.info.parkBranch = [[3.4, 12.6, 'pickup'], [7, 12.6, 'ambulance'], [10.6, 12.6, 'tow']].map(([u, vv, kind]) => { k.park('branch', fr, u, vv, wrap(fr.h), kind); const [x, z] = fr.p(u, vv); return { x, z, heading: wrap(fr.h) }; });
+    k.info.parkBranch = [[3.4, 12.6, 'pickup'], [7, 12.6, 'ambulance'], [10.6, 12.6, 'heavytow']].map(([u, vv, kind]) => { k.park('branch', fr, u, vv, wrap(fr.h), kind); const [x, z] = fr.p(u, vv); return { x, z, heading: wrap(fr.h) }; });
     for (const u of [1.4, 16.8]) k.line(fr, u, 8, u, 16.6, 0.15, '#f4f1ea');
     k.departs.push({ site: 'branch', fr, u: 14.5, v: 12.6, kind: 'tow', via: [[14.5, hv - 6], [14.5, hv + 2]] });
   }
