@@ -38,7 +38,7 @@ export function whatText(b) {
   let lead = '';
   if (b.kind === 'race') {
     const r = (b.steps || []).find((s) => s.type === 'race');
-    lead = r && r.clock ? 'הקפה אחת לבד, נגד השעון. עוברים בכל השערים וחוזרים לקו הזינוק.' : r && r.laps > 1 ? `מירוץ של ${r.laps} הקפות — להגיע ראשון לקו הסיום.` : 'מירוץ — להגיע ראשון לקו הסיום.';
+    lead = r && r.clock ? 'הקפה אחת לבד, נגד השעון. עוברים בכל השערים וחוזרים לקו הזינוק.' : r && r.drift ? `דריפט — לצבור ${r.drift.toLocaleString('he-IL')} נקודות בהחלקות בתוך האזור.` : r && r.solo ? 'סיבוב לבד — לעבור בכל הנקודות עד הסוף.' : r && r.laps > 1 ? `מירוץ של ${r.laps} הקפות — להגיע ראשון לקו הסיום.` : 'מירוץ — להגיע ראשון לקו הסיום.';
   } else if (b.kind === 'photo') lead = 'מרדכי צריך תמונה: נוסעים למקום ומצלמים (F).';
   else if (b.kind === 'job') lead = JOB_WHAT[b.job] || '';
   if (lead && obj && !(first && first.clock) && !lead.includes(obj)) return lead + ' ' + obj;

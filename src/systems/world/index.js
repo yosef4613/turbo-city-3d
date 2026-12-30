@@ -8,6 +8,7 @@
 import { walkMatrices } from '../../shared/matrices.js';
 import { applySite } from '../city/synagogue/layout.js';
 import { applyDealer } from '../../shared/dealer.js';
+import { applyShuls } from '../../shared/shuls.js'; // בתי הכנסת בשכונות והישיבה (r8-shuls)
 import * as THREE from 'three';
 import { heightAt, isWater, inSea, WORLD_SIZE, waterLevelAt } from '../../shared/terrain.js';
 import { DEFAULT_POIS, DEFAULT_SPAWN } from './pois.js';
@@ -277,7 +278,7 @@ export default function create() {
       ctx = c;
       const t0 = performance.now();
       ctx.data.json(MASKS_FILE); // יורד במקביל
-      world = applyDealer(applySite(await ctx.data.parts('world/world'))); // סוכנות הרכב (r7-dealer) + + המגרש של בית הכנסת הגדול (r4-synagogue)
+      world = applyShuls(applyDealer(applySite(await ctx.data.parts('world/world')))); // סוכנות הרכב (r7-dealer) + + המגרש של בית הכנסת הגדול (r4-synagogue)
       validateWorld(world);
       clearSignViews(world); // עצים שהסתירו שלט ודלת של מקום שנכנסים אליו — זזים הצידה (shared/signview.js)
       try { addPalm(world); } catch (e) { ctx.warn('world: אי הדקל לא נוסף — ' + (e && e.message)); } // r4-island
@@ -372,6 +373,7 @@ export default function create() {
       time += Math.min(0.1, real || 0);
       frames++;
       if (veg) veg.setTime(time);
+      if (material && material.userData.season) material.userData.season(); // r8-seasons: צבעי הקרקע לפי העונה
       if (water) {
         water.setTime(time);
         if (frames % 60 === 1) {

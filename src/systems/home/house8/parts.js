@@ -231,7 +231,7 @@ export function tree(B, x, y, z, s, type) {
     B.cyl(0.32 * s, 0.6 * s, x, y + 5.3 * s, z, 0x6a5a3a, K.wood, 7, true, 0.2 * s);
     return;
   }
-  const crown = type === 'olive' ? C.olive : type === 'pine' ? 0x3f6436 : C.leaf;
+  const crown = type === 'olive' ? C.olive : type === 'pine' ? 0x3f6436 : type === 'fig' ? 0x6b9446 : C.leaf;
   const th = type === 'pine' ? 3.0 : 1.6;
   B.cyl(0.13 * s, th * s, x, y + (th / 2) * s, z, C.trunk, K.wood, 7, false, 0.09 * s);
   if (type === 'pine') {
@@ -241,7 +241,7 @@ export function tree(B, x, y, z, s, type) {
   }
   B.cyl(1.25 * s, 1.0 * s, x, y + 2.0 * s, z, crown, K.leaf, 9, true, 0.9 * s);
   B.cyl(0.95 * s, 0.8 * s, x + 0.2 * s, y + 2.75 * s, z - 0.1 * s, crown, K.leaf, 9, true, 0.35 * s);
-  if (type === 'citrus') for (let i = 0; i < 7; i++) { const a = i * 0.9; B.box(0.11, 0.11, 0.11, x + Math.cos(a) * 1.15 * s, y + (1.8 + (i % 3) * 0.35) * s, z + Math.sin(a) * 1.15 * s, 0xe8a23a, K.lacquer, a); }
+  // הפירות עצמם לפי העונה, ונעלמים כשקוטפים — home/life/yard.js
 }
 
 // ערוגת פרחים: מסגרת אבן, אדמה, שיחים ופרחים

@@ -211,11 +211,22 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     P.anim.talk(true); P.talkT = Math.max(2.4, text.length / 13); P.faceT = { x: st.x, z: st.z }; call('audio', 'say', P.d.name || 'client', text, { lineId }); return true;
   }
   // ---------- פעולות ----------
+  // ההסבר של המשימה הפעילה (missions.guide), רק כשהשלב קורה כאן: יש יעד בחדר, או שהיעד בתוך המבנה. לארכיון יש רמזים משלו
+  const help = { t: -9, text: '' };
+  function storyHelp() {
+    if (B.id === 'archive') return '';
+    if (S.t - help.t < 0.5) return help.text;
+    help.t = S.t; const g = call('missions', 'guide'), q = g && g.point;
+    help.text = q && (R.goal || (Math.hypot(q.x - origin.x, q.z - origin.z) < 30 && q.label !== 'היציאה')) ? g.answer || '' : '';
+    return help.text;
+  }
   function nearest() {
     let b = null, bd = 1e9; const rid = S.room;
     for (const a of actions) { if (a.si !== st.si) continue; const d = Math.hypot(st.x - a.x, st.z - a.z); if (d > a.r || (d >= bd && !(a.first && b && !b.first)) || (b && b.first && !a.first)) continue; if (a.roomId && !a.any && rid && a.roomId !== rid) continue; if (a.when) { let ok = false; try { ok = a.when(R); } catch { ok = false; } if (!ok) continue; } bd = d; b = a; }
-    const P = people.near(st.x, st.z, st.si, Math.min(1.7, bd + 0.2), (p) => p.d.lines && p.vis && (!b || p.d.first));
-    if (P && (!b || P.d.first)) return { id: 'talk:' + P.id, text: 'לדבר עם ' + (P.d.name || 'האיש'), sub: P.d.title || '', run: () => { if (P.d.ask && P.d.ask(R)) return; const L = typeof P.d.lines === 'function' ? P.d.lines(R) : P.d.lines; const k = (P.li = (P.li ?? -1) + 1) % L.length; if (L === P.d.lines && voiced(P, k, L[k])) return; R.say(P, L[k]); } };
+    // r8-clear: באמצע שלב של הסיפור במבנה הזה — מי ששואלים אותו אומר מה עושים עכשיו, ורק אחר כך את המשפטים שלו
+    const story = !b && storyHelp(), P = people.near(st.x, st.z, st.si, Math.min(story ? 2.2 : 1.7, bd + 0.2), (p) => (p.d.lines || story) && p.vis && (!b || p.d.first));
+    if (P && story && !P.d.ask && P.askedAt !== story) return { id: 'ask:' + P.id, text: 'מה עכשיו? לשאול את ' + (P.d.name || 'האיש'), run: () => { P.askedAt = story; R.say(P, story, Math.max(4, story.length / 11)); } };
+    if (P && P.d.lines && (!b || P.d.first)) return { id: 'talk:' + P.id, text: 'לדבר עם ' + (P.d.name || 'האיש'), sub: P.d.title || '', run: () => { if (P.d.ask && P.d.ask(R)) return; const L = typeof P.d.lines === 'function' ? P.d.lines(R) : P.d.lines; const k = (P.li = (P.li ?? -1) + 1) % L.length; if (L === P.d.lines && voiced(P, k, L[k])) return; R.say(P, L[k]); } };
     return b;
   }
   const val = (v) => (typeof v === 'function' ? v(R) : v);
@@ -298,7 +309,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     if (S.menu && (S.menu.age = (S.menu.age || 0) + dt) > 23) S.menu = null;
     const free = !S.menu && !R.locked;
     const f = free ? (I.down('up') ? 1 : 0) - (I.down('down') ? 1 : 0) : 0, turn = free ? (I.down('right') ? 1 : 0) - (I.down('left') ? 1 : 0) : 0;
-    walker.step(f, 0, I.down('boost') ? 1 : 0, turn * 2.3 * dt, dt);
+    walker.step(f, 0, I.down('boost') && !B.calm ? 1 : 0, turn * 2.3 * dt, dt);
     // צעדים (קצב לפי המהירות)
     if (st.speed > 0.3) { S.foot = (S.foot || 0) + st.speed * dt; if (S.foot > (st.speed > 3.4 ? 1.15 : 0.74)) { S.foot = 0; R.sfx('step', { volume: st.speed > 3.4 ? 0.3 : 0.2 }); } }
     pose.x = origin.x + st.x; pose.z = origin.z + st.z; pose.y = origin.y + st.y; pose.heading = st.yaw; for (const e of exits) if (e.si === st.si) e.wd.step(dt, pose);

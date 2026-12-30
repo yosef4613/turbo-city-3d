@@ -59,14 +59,14 @@
     {
      "id": "h1.s7", "type": "home_put", "hint": "תן לצוות את הקורות", "pause": 1.6,
      "items": [
-      {"prop": {"kind": "beam"}, "from": "pile", "to": "lift", "label": "קורה", "dest": "לרגלי הפיגום", "act": "קשור אותה לחבל", "pose": "carryHeavy", "reach": 2.0},
-      {"prop": {"kind": "beam"}, "from": "pile", "to": "lift", "label": "עוד קורה", "dest": "לרגלי הפיגום", "act": "קשור אותה לחבל", "pose": "carryHeavy", "reach": 2.0}]
+      {"prop": {"kind": "beam"}, "from": "pile", "to": "lift", "label": "הקורה", "go": "לך אל ערימת הקורות", "dest": "לרגלי הפיגום", "act": "קשור אותה לחבל", "pose": "carryHeavy", "reach": 2.0},
+      {"prop": {"kind": "beam"}, "from": "pile", "to": "lift", "label": "הקורה השנייה", "go": "לך אל ערימת הקורות", "dest": "לרגלי הפיגום", "act": "קשור אותה לחבל", "pose": "carryHeavy", "reach": 2.0}]
     },
     {"id": "h1.s8", "type": "home_film", "hint": "הבית גדל", "level": 2, "sec": 11, "tod": [8.2, 18.9]},
     {
      "id": "h1.s9", "type": "home_put", "hint": "קח את התיבה של סבא למרפסת",
      "say": {"kind": "scene", "lines": [{"id": "h1.21", "char": "zeev", "text": "מתחת לגג הישן מצאנו תיבה. ארוכה, של סבא. תעלה אותה למרפסת, אני כבר בא."}]},
-     "items": [{"prop": {"kind": "scope_box"}, "from": "drop0", "to": "scope", "label": "התיבה הארוכה", "dest": "למרפסת", "act": "הנח את התיבה", "pose": "carryHeavy", "reach": 1.7}]
+     "items": [{"prop": {"kind": "scope_box"}, "from": "drop0", "to": "scope", "label": "התיבה הארוכה", "dest": "למרפסת", "act": "הנח את התיבה", "pose": "carryHeavy", "reach": 2.0}]
     },
     {"id": "h1.s10", "type": "home_hold", "hint": "פתח את התיבה והרכב את מה שבפנים", "stand": "scopeStand", "where": "התיבה", "label": "מרכיבים טלסקופ", "seconds": 4, "sound": "click"},
     {
@@ -110,12 +110,12 @@
     {
      "id": "h2.s3", "type": "home_put", "hint": "הכנס את המגשים לשולחן", "pause": 0.35,
      "items": [
-      {"prop": {"kind": "trays"}, "from": "drop0", "to": "table", "label": "המגשים", "dest": "לשולחן", "act": "הנח מגש על השולחן", "reach": 1.4},
-      {"prop": {"kind": "trays"}, "to": "table", "label": "המגש השני", "dest": "לשולחן", "act": "הנח את החריף", "reach": 1.4, "same": true},
-      {"prop": {"kind": "trays"}, "to": "table", "label": "המגש האחרון", "dest": "לשולחן", "act": "הנח את האחרון", "reach": 1.4, "same": true}]
+      {"prop": {"kind": "trays"}, "from": "drop0", "to": "table", "label": "המגשים", "dest": "לשולחן", "act": "הנח מגש על השולחן", "reach": 1.9},
+      {"prop": {"kind": "trays"}, "to": "table", "label": "המגש השני", "dest": "לשולחן", "act": "הנח את החריף", "reach": 1.9, "same": true},
+      {"prop": {"kind": "trays"}, "to": "table", "label": "המגש האחרון", "dest": "לשולחן", "act": "הנח את האחרון", "reach": 1.9, "same": true}]
     },
     {
-     "id": "h2.s4", "type": "home_scene", "hint": "סביב השולחן", "kind": "scene",
+     "id": "h2.s4", "type": "home_scene", "hint": "סביב השולחן", "go": "גש אל השולחן", "kind": "scene",
      "scene": {"at": "table", "open": {"shot": "wide", "sec": 3}, "close": {"shot": "wide", "sec": 1}},
      "lines": [
       {"id": "h2.20", "char": "nahum", "text": "קודם כול, הדג. את הדג הזה יוסף תפס. אני רק עמדתי לידו ודיברתי.", "need": "fish", "act": {"gesture": "point"}},
@@ -186,10 +186,10 @@
      "id": "h3.s4", "type": "home_put", "hint": "הנח ארבעה פנסים סביב המנחת", "timeLimit": 190, "pause": 0.4,
      "say": {"kind": "radio", "lines": [{"id": "h3.05", "char": "client", "text": "צוות טורבו, אני מעליכם ולא רואה את האדמה. יש לי שלוש דקות דלק מיותר.", "note": "הטייס, בקשר"}]},
      "items": [
-      {"prop": {"kind": "lantern"}, "from": "crate", "to": "lamp0", "label": "פנס", "dest": "לפינה של המנחת", "act": "הנח והדלק", "pose": "carry"},
-      {"prop": {"kind": "lantern"}, "from": "crate", "to": "lamp1", "label": "פנס", "dest": "לפינה השנייה", "act": "הנח והדלק", "pose": "carry"},
-      {"prop": {"kind": "lantern"}, "from": "crate", "to": "lamp2", "label": "פנס", "dest": "לפינה השלישית", "act": "הנח והדלק", "pose": "carry"},
-      {"prop": {"kind": "lantern"}, "from": "crate", "to": "lamp3", "label": "הפנס האחרון", "dest": "לפינה האחרונה", "act": "הנח והדלק", "pose": "carry"}]
+      {"prop": {"kind": "lantern"}, "from": "crate", "to": "lamp0", "label": "הפנס", "go": "לך אל ארגז הפנסים, ליד המנחת", "dest": "לפינה של המנחת", "act": "הנח והדלק", "pose": "carry"},
+      {"prop": {"kind": "lantern"}, "from": "crate", "to": "lamp1", "label": "הפנס", "go": "לך אל ארגז הפנסים, ליד המנחת", "dest": "לפינה השנייה", "act": "הנח והדלק", "pose": "carry"},
+      {"prop": {"kind": "lantern"}, "from": "crate", "to": "lamp2", "label": "הפנס", "go": "לך אל ארגז הפנסים, ליד המנחת", "dest": "לפינה השלישית", "act": "הנח והדלק", "pose": "carry"},
+      {"prop": {"kind": "lantern"}, "from": "crate", "to": "lamp3", "label": "הפנס האחרון", "go": "לך אל ארגז הפנסים, ליד המנחת", "dest": "לפינה האחרונה", "act": "הנח והדלק", "pose": "carry"}]
     },
     {"id": "h3.s5", "type": "home_land", "hint": "המסוק יורד", "lines": [{"id": "h3.06", "char": "client", "text": "ארבעה אורות. יפה כמו שדה תעופה. יורד.", "note": "הטייס, בקשר"}]},
     {

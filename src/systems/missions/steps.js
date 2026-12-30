@@ -34,7 +34,7 @@ export function requirement(s, st) {
   if (s.type === 'wait_time') return s.vehicle ? { role: s.vehicle } : null;
   if (s.type === 'drive_to' && s.enterVehicle) return null;
   if (s.onFoot) return { foot: true };
-  if (s.needVehicle) return { vehicle: true }; // jobs/delivery.js
+  if (s.needVehicle) return { vehicle: true, cargo: (st && st.cargo) || null }; // jobs/delivery.js
   if (s.type === 'boat_to') return { role: s.boat || 'boat_motor', boat: true };
   if (s.type === 'race' && s.boat) return { role: s.boat, boat: true };
   if (s.type === 'collect' && s.winch) return { boat: true, role: 'boat_motor' };
@@ -151,7 +151,7 @@ const talk = {
     return st.finished ? 'done' : null;
   },
   objective(M, s, st, E) {
-    if (st.phase === 'walk') return `דבר עם ${E ? E.charName(st.who) : ''}`;
+    if (st.phase === 'walk') return `גש אל ${E ? E.charName(st.who) : ''} ודבר איתו`; // כל מי ששיחה איתו מתחילה כך — גבר (נשים בטלפון בלבד)
     return st.waitInteract ? 'F — ' + s.objective : s.objective;
   },
   target(M, s, st, E) {
@@ -333,7 +333,8 @@ const race = {
   tick(M, s, st, E, dt) {
     const p = E.pos();
     if (st.phase === 'gather') {
-      if (D(p, st.start) <= 25 && p.vid) race.setup(M, s, st, E);
+      // דריפט: מספיק להיכנס לאזור שמסומן; במירוץ — לקו הזינוק
+      if (D(p, st.start) <= (s.drift ? Math.max(25, st.zone.radius * 0.8) : 25) && p.vid) race.setup(M, s, st, E);
       return null;
     }
     if (st.phase === 'count') {
@@ -364,7 +365,7 @@ const race = {
       }
       st.lastH = v ? v.heading : null;
       if (st.score >= s.drift.scoreTarget) { st.result = { place: 1, time: tt }; E.emit('race:finished', { id: s.raceId || M.id, place: 1, time: Math.round(tt * 100) / 100 }); return 'done'; }
-      if (tt > s.drift.timeLimit) return { fail: 'slow' };
+      if (tt > s.drift.timeLimit) return { fail: 'score' };
       return null;
     }
     // נקודות ביקורת של השחקן
@@ -417,7 +418,7 @@ const race = {
     const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h);
     // מפנים את קו הזינוק מתנועה; השחקן בשורה הראשונה מימין, היריבים לידו ומאחוריו
     E.api('traffic').clearArea(st.start.x, st.start.z, 45);
-    E.api('player').teleport(st.start.x + rx * 2.6, st.start.z + rz * 2.6, h);
+    if (!s.drift) E.api('player').teleport(st.start.x + rx * 2.6, st.start.z + rz * 2.6, h); // דריפט: מתחילים איפה שעומדים, בתוך האזור
     const rivals = s.rivals || [];
     rivals.forEach((rv, i) => {
       const row = Math.floor((i + 1) / 2), col = (i + 1) % 2 === 0 ? 1 : -1;
@@ -469,7 +470,7 @@ const race = {
   },
   event() {},
   target(M, s, st) {
-    if (st.phase !== 'run') return st.start ? { x: st.start.x, z: st.start.z, radius: s.drift ? st.zone.radius : 25, label: 'קו הזינוק' } : null;
+    if (st.phase !== 'run') return st.start ? { x: st.start.x, z: st.start.z, radius: 25, label: 'קו הזינוק' } : null;
     if (s.drift) return { x: st.zone.x, z: st.zone.z, radius: st.zone.radius };
     const cp = st.cps[st.k];
     return cp ? { x: cp.x, z: cp.z, radius: st.cpR, checkpoint: true } : null;
@@ -479,7 +480,7 @@ const race = {
     if (st.phase === 'gather') return (st.start && D(E.pos(), st.start) > FAR_START ? 'G — קפיצה לקו הזינוק · ' : 'סע לקו הזינוק — ') + s.objective;
     // (מירוץ סירות כשהשחקן ביבשה — ה-gate של המנוע מראה "היכנס לדולפין"; G מעלה לסירה)
     if (st.phase === 'count') return s.objective;
-    if (s.drift) return `${s.objective} · ${Math.round(st.score)} / ${s.drift.scoreTarget} · ${fmtTime(s.drift.timeLimit - (st.tNow || 0))}`;
+    if (s.drift) return `החלק בסיבובים (Space) בתוך האזור · ${Math.round(st.score)} / ${s.drift.scoreTarget} · ${fmtTime(s.drift.timeLimit - (st.tNow || 0))}`;
     const n = st.rivals.length + 1;
     let o = s.objective + ` · נקודה ${Math.min(st.k + 1, st.cps.length)}/${st.cps.length}`;
     if (st.rivals.length) o += ` · מקום ${st.place}/${n}`;
@@ -795,6 +796,8 @@ const stunt = {
       return true;
     }
     if (D(p, st.run) < 25) return false;
+    // רכב מושבת בנקודת התנופה לא זז, והמסך אומר "גז מלא" — שבתאי מתקן אותו בדרך
+    { const v = p.vid && E.vehicle(p.vid); if (v && (Number(v.damage) || 0) >= 0.8) E.api('vehicles').repair(p.vid); }
     E.travelTo({ x: st.run.x, z: st.run.z, heading: st.run.heading });
     E.notify(`מול הרמפה. גז מלא, ניטרו ב-Shift, ישר לאמצע הרמפה — צריך ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true, ms: 5000 });
     return true;

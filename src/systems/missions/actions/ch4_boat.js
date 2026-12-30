@@ -75,7 +75,8 @@ const meet_nahum = {
 // הסירה נעצרת, עשן מהמנוע, יוסף עובר לירכתיים ומתכופף אליו; כל משיכה — הגוף לאחור והחוט נמתח. אחרי 40 שנ' בלי לחיצה הוא מושך לבד
 const UP = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
 export function startCord(E, st, o = {}) {
-  const need = Math.max(1, o.pulls || 2), cam = createCam(E), sm = createSpray(E, 30, true), wet = createSpray(E, 24), R = E.api('render');
+  const need = Math.max(1, o.pulls || 2), cam = createCam(E, { hud: true }), // ההוראה "F — משוך בחוט" חייבת להיות על המסך
+     sm = createSpray(E, 30, true), wet = createSpray(E, 24), R = E.api('render');
   const cg = new THREE.CylinderGeometry(0.016, 0.016, 1, 5), cm = new THREE.MeshStandardMaterial({ color: 0xd9391f, roughness: 0.8 }), cord = new THREE.Mesh(cg, cm);
   cord.name = 'ch4-cord'; cord.visible = false; if (R && R.add) R.add(cord);
   let t = 0, k = 0, pull = 0, wait = 0, idle = 0, puff = 0, up = 0, off = false, on = false;
@@ -210,7 +211,8 @@ const PARTS = {
     enter(M, s, st) { st.k = 0; },
     tick(M, s, st, E, dt, p) { const b = peekScope(M, 'buoys'); if (b) b.tick(E.time(), dt); escort(M, st, E, dt, p); return near(p, ISLAND, 30); },
     target: () => ({ ...ISLAND, radius: 26, label: 'נמל הדייגים' }),
-    objective: () => 'הקף את המזח של האי וחזור',
+    objective: () => 'הפלג אל נמל הדייגים באי',
+    help: () => 'הנמל של האי מסומן במפה (M). W ו-Shift — גז מלא',
   },
   home: {
     enter(M, s, st, E) { say(E, M, linesOf(s, 'm19.08')); },
@@ -227,6 +229,7 @@ const PARTS = {
     },
     target: (M, s, st, E) => { const d = marinaDock(E), p = E.pos(), q = p.z > 1262 ? EXIT[2] : EXIT[1]; return dist(p, d) < 100 ? { x: d.x, z: d.z, radius: 6 } : { ...q, radius: 14, label: 'המרינה' }; },
     objective: () => 'הפלג חזרה למרינה',
+    help: () => 'המרינה מסומנת במפה (M). מפליגים אל הפתח, ורק שם מאטים',
   },
   // --- עגינה: לעצור בתוך הסימון, לאט ---
   dock: {
@@ -324,7 +327,7 @@ const boat_lesson = {
   },
   interact(M, s, st, E) { const q = partOf(s, st); return q && q.interact && st.on ? q.interact(M, s, st, E) : false; },
   target(M, s, st, E) { const q = partOf(s, st); return q && st.on ? q.target(M, s, st, E) : null; },
-  objective(M, s, st, E) { const q = partOf(s, st); return q && st.on ? q.objective(M, s, st, E) : 'נחום עולה לסירה'; },
+  objective(M, s, st, E) { const q = partOf(s, st); return q && st.on ? q.objective(M, s, st, E) : (s.parts || [])[0] === 'slow' && !st.i ? 'נחום עולה לסירה' : s.objective; },
   exit(M, s, st, E) {
     const q = partOf(s, st); if (q && st.on && q.exit) q.exit(M, s, st, E);
     st.on = false; st.cam.end(); showMeter('boat', null); lockPlayer(E, false);

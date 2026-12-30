@@ -316,6 +316,10 @@ export function* buildLandmarksSteps(world, env) {
   yield;
   safe('dealer', () => { if (env.dealer && byPoi.get('car_dealer')) { env.dealer.buildDealer(world, { env, board, group, wall, bump, mass, pane, upQ, at3 }); done.add('dealer'); } });
 
+  // ---------- בתי הכנסת בשכונות והישיבה (r8-shuls) ----------
+  yield;
+  safe('shuls', () => { if (env.shuls && byPoi.get('market_shul')) { env.shuls.buildShuls(world, { env, board, upQ }); done.add('shuls'); } });
+
   // ---------- "קול טורבו" — תחנת הרדיו והאנטנה ----------
   yield;
   safe('radio', () => {
@@ -975,6 +979,8 @@ export function* buildLandmarksSteps(world, env) {
     g.cyl(p.x, y - 0.3, p.z, 7.5, 7.5, 0.85, 32, col('#E6D3B3'), [K.STONE, 0, 3, 0], { topCol: col('#EFE6D2') });
     g.cyl(p.x, y + 0.4, p.z, 1.4, 1.0, 1.6, 16, col('#EFE6D2'), [K.STONE, 0, 3, 0]);
     g.cyl(p.x, y + 2.0, p.z, 2.6, 2.4, 0.3, 20, col('#EFE6D2'), [K.STONE, 0, 3, 0]);
+    // רכב לא נכנס למזרקה (נסעו לתוך הסילונים, והם יצאו מהגג). קופסאות דקות בתוך העיגול, לרכבים בלבד
+    for (let k = -3; k <= 3; k++) { const z = p.z + k * 2.1, hw = Math.sqrt(Math.max(0, 7.5 * 7.5 - (Math.abs(k) * 2.1) ** 2)); env.addCollider({ minX: p.x - hw, maxX: p.x + hw, minZ: z - 1.05, maxZ: z + 1.05, h: 1.4, id: 'fountain:' + k, y0: y - 0.5, y1: y + 1.1, rail: true, vehOnly: true }); }
     // המים והסילונים — רשת אחת (קריאת ציור אחת), מוצגת רק מקרוב; הסילונים "נושמים" (גובה) רק כשהמצלמה ממש קרובה
     anim.jets = fountain(p.x, y, p.z);
     group.add(anim.jets.mesh);
@@ -1047,9 +1053,10 @@ function fountain(px, y, pz) {
   const seg = 40;
   for (let i = 0; i < seg; i++) {
     const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
-    push(px, y + 0.5, pz, [0, 1, 0], water);
-    push(px + Math.cos(a1) * 7, y + 0.5, pz + Math.sin(a1) * 7, [0, 1, 0], water);
-    push(px + Math.cos(a0) * 7, y + 0.5, pz + Math.sin(a0) * 7, [0, 1, 0], water);
+    // מעל פני האבן (y + 0.55): קודם המים היו 5 ס"מ בתוכה, והמזרקה נראתה כמו משטח לבן
+    push(px, y + 0.6, pz, [0, 1, 0], water);
+    push(px + Math.cos(a1) * 7, y + 0.6, pz + Math.sin(a1) * 7, [0, 1, 0], water);
+    push(px + Math.cos(a0) * 7, y + 0.6, pz + Math.sin(a0) * 7, [0, 1, 0], water);
   }
   const jetStart = P.length / 3;
   // סילון מקומי: מנסרה של 8 צלעות, רדיוס 0.16 → 0.05, גובה 1 (מוגדל ב-scale)

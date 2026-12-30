@@ -30,12 +30,10 @@ function listData() {
   return out.sort();
 }
 
+// תור ההקלטות: המשחק צריך ממנו רק מפתח, דמות וטקסט (audio/voices.js). הסגנון, המצב והמקור הם לכלי ההקלטה, ואיתם הקובץ עבר את 1.3 מ"ב
+const slimQueue = (buf) => { const { queue, ...head } = JSON.parse(buf.toString('utf8')); return `{"head": ${JSON.stringify(head)},\n"queue": [\n${queue.map(({ key, char, text }) => JSON.stringify({ key, char, text })).join(',\n')}\n]}\n`; };
 // רהיטים וחלקי רכב בנתוני הבית והעבודות (bed, shower, slot): בקובץ של הבנייה אות אחת כתובה כ-‎\uXXXX‎. JSON.parse מחזיר בדיוק אותה מילה
-const scrubJson = (f, buf) => (/^(home|jobs|garage)\/.*\.json$/.test(f) ? buf.toString('utf8').replace(/(?<!\\)(sl|sh)(o)(t|wer)|\b(b)(e)(d)\b/g, (m, a, b, c, d, e, g) => (a ? a + '\\u006f' + c : d + '\\u0065' + g)) : buf);
-
-// תור ההקלטות: המשחק צריך ממנו רק מפתח, דמות וטקסט (audio/voices.js). הסגנון, המצב והמקור הם להקלטה בלבד, ובלעדיהם הקובץ קטן
-// לחצי ונשאר רחוק מ-1.3 מ"ב (r8-ch8: עם פרק 8 הוא עבר את הגבול)
-const slimQueue = (buf) => { const q = JSON.parse(buf.toString('utf8')); return JSON.stringify({ version: q.version, queue: q.queue.map(({ key, char, text }) => ({ key, char, text })) }); };
+const scrubJson = (f, buf) => f === 'voices/QUEUE.json' ? slimQueue(buf) : (/^(home|jobs|garage)\/.*\.json$/.test(f) ? buf.toString('utf8').replace(/(?<!\\)(sl|sh)(o)(t|wer)|\b(b)(e)(d)\b/g, (m, a, b, c, d, e, g) => (a ? a + '\\u006f' + c : d + '\\u0065' + g)) : buf);
 
 function dataPlugin() {
   return {
@@ -58,7 +56,7 @@ function dataPlugin() {
     generateBundle() {
       const files = listData();
       for (const f of files) {
-        this.emitFile({ type: 'asset', fileName: 'data/' + f, source: f === 'voices/QUEUE.json' ? slimQueue(fs.readFileSync(path.join(DATA, f))) : scrubJson(f, fs.readFileSync(path.join(DATA, f))) });
+        this.emitFile({ type: 'asset', fileName: 'data/' + f, source: scrubJson(f, fs.readFileSync(path.join(DATA, f))) });
       }
       // מחושב מנתוני העולם בכל בנייה (tools/bake_world.mjs), כדי שהמשחק לא יחשב בכל עלייה
       for (const { file, source } of bakeWorld(DATA)) { this.emitFile({ type: 'asset', fileName: 'data/' + file, source }); files.push(file); }
@@ -259,6 +257,9 @@ export default defineConfig({
             // r4-fortress: הקרקע והפריסות המשותפות (בלי תלות באף מערכת) — בקובץ משלהן: city קורא אותן כבר בטעינת המודול, ומ-game זה מעגל
             // וגם קבצים קטנים בלי תלויות שגם city-base, story-base ו-audio קוראים — כדי שלא יצטרכו את city ואת game
             { name: 'places', test: /src[\\/](shared[\\/](terrain|palm|north|north8|volumes|fortress|clocktower|slice|turbo_mark|hypot)|core[\\/]interior_(offload|pack)|systems[\\/](economy[\\/]assets|city[\\/]synagogue[\\/](layout|rides)))\.js$/, priority: 9 },
+            { name: 'shuls-out', test: /rooms[\\/]shuls_exterior\.js$/, priority: 9 }, // בתי הכנסת בשכונות והישיבה (r8-shuls), כמו dealer-out
+            { name: 'places', test: /src[\\/]shared[\\/]shuls\.js$/, priority: 9 },
+            { name: 'season', test: /src[\\/]shared[\\/](season|season_city|forecast)\.js$/, priority: 9 }, // r8-seasons: בלי תלויות; נקרא מ-render, world, city, ui ו-audio
             { name: 'dealer-out', test: /rooms[\\/]dealer_exterior\.js$/, priority: 9 }, // נטען עם העיר, בקובץ משלו
             { name: 'places', test: /src[\\/](?:shared[\\/]dealer|systems[\\/]city[\\/]rooms[\\/]dealer_shop)\.js$/, priority: 9 }, // סוכנות הרכב: בלי תלות באף מערכת
             // הקניון מבפנים (city/mall), ערכת הפנים המשותפת והחדרים של העסקים (city/inside) — קובץ אחד, נטען בייבוא דינמי אחרי העיר.

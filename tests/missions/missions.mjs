@@ -670,7 +670,7 @@ if (needBrowser) {
             T.step(10);
             const b = M.active(); if (!b) break;
             if (b.need === 'foot') { P.exit(); T.step(40); continue; }
-            if (b.phase === 'work') { T.step(130); M.trigger('interact'); break; } // אחרי פתיחת המכסה (1.5 שנ׳) — כדי לבדוק את הנעילה של ההחזקה עצמה
+            if (b.phase === 'work') { T.step(400); M.trigger('interact'); break; } // אחרי הרכבת המנוף והמכסה (6 שנ׳, r8) — כדי לבדוק את הנעילה של ההחזקה עצמה
             if (b.target) { if (P.vehicle()) V.teleport(P.vehicle(), { x: b.target.x, z: b.target.z, heading: 0 }); else P.teleport(b.target.x, b.target.z, 0); T.step(5); }
           }
         }, () => (M.active() || {}).phase === 'work');

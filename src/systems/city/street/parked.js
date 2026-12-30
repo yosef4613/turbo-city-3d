@@ -129,7 +129,7 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
     const hex = c.col[ci];
     const k = kindFor(t), pn = Math.floor(hash1(id * 61 + 29) * PARK_PLATES), tint = col(hex);
     tint[2] += pn * 2; // מספר הלוחית, ארוז בצבע המופע (pull.js)
-    const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: p.type ? -1 : hash1(id * 53 + 11), plate: parkPlate(pn), item: set.add(k, M, tint, CLS_CAR, true), on: true, vid: null, gone: false, villa: p.villa ?? null, k: p.k || 0 };
+    const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: p.type ? -1 : hash1(id * 53 + 11), plate: parkPlate(pn), item: set.add(k, M, tint, CLS_CAR, true), on: true, vid: null, gone: false, held: false, bay: p.bay ? p.bay.q.e.id : null, villa: p.villa ?? null, k: p.k || 0 };
     slots.push(s); taken.push(s);
     { const k = Math.floor(x / 8) * 100003 + Math.floor(z / 8), l = lotG.get(k); if (l) l.push(s); else lotG.set(k, [s]); }
     if (p.bay) st.street++; else st.lot++;
@@ -162,9 +162,9 @@ function basis(x, y, z, fx, dy, fz, rl) {
 
 const REFILL = 215;     // מעבר לטווח הציור (high ‏200, ‏low ‏130) — רק שם מכונית מופיעה או נעלמת
 const FOOT = 1.15, MAX_LIVE = 6;
-// (r8-bikes) ברגל: שני הכלים הקרובים ביותר מתחלפים בדגם המלא כבר מ-5.5 מ' (פנים, פנסים, ברק) — לא רק כשנוגעים בהם. עד FOOT הם
-// נעולים ל-E, כמו קודם: אחרת E היה נכנס לכלי חונה במקום לרכב של המשימה שעומד לידו
-const LOOK = 5.5, LOOK_N = 2;
+// (r8-bikes) ברגל: הכלי הקרוב ביותר מתחלף בדגם המלא כבר מ-5.5 מ' (פנים, פנסים, ברק) — לא רק כשנוגעים בו (רכב אמיתי = ~6 קריאות ציור, ולכן רק אחד). עד FOOT הוא
+// נעול ל-E: אחרת E היה נכנס לכלי חונה במקום לרכב של המשימה שעומד לידו
+const LOOK = 5.5, LOOK_N = 1;
 function runtime(slots, set, env, daily = []) {
   const G = 48, grid = new Map(), live = [];
   slots.forEach((s) => { const k = Math.floor(s.x / G) * 4096 + Math.floor(s.z / G), l = grid.get(k); if (l) l.push(s); else grid.set(k, [s]); });
@@ -214,7 +214,7 @@ function runtime(slots, set, env, daily = []) {
     for (let n = 0; n < 8; n++) {
       const s = slots[cur = (cur + 1) % slots.length];
       if (s.tv) { if (V.get(s.tv)) continue; s.tv = null; } // הכלי שנלקח מכאן עוד קיים — המקום נשאר ריק (left.js)
-      if (s.vid || (s.x - pos.x) ** 2 + (s.z - pos.z) ** 2 < REFILL * REFILL) continue;
+      if (s.vid || s.held || (s.x - pos.x) ** 2 + (s.z - pos.z) ** 2 < REFILL * REFILL) continue;
       show(s, s.r < fillAt(s.d, hour)); s.gone = false;
     }
     for (let n = 0; n < vlist.length; n++) {
@@ -272,7 +272,7 @@ function runtime(slots, set, env, daily = []) {
     step,
     setLeft(l) { left = l; },
     /** המקום ב-(x, z), ל-left.js: free — חוזר לשגרה, hold(vid) — ריק כל עוד vid קיים */
-    spot(x, z) { let s = null; around(x, z, 2, (q) => { if (Math.abs(q.x - x) < 0.5 && Math.abs(q.z - z) < 0.5) s = q; }); return s && { free() { s.tv = null; s.gone = false; if (!s.vid) show(s, s.r < fillAt(s.d, hourNow)); }, hold(vid) { s.tv = vid; s.gone = true; if (!s.vid) show(s, false); } }; },
+    spot(x, z) { let s = null; around(x, z, 2, (q) => { if (Math.abs(q.x - x) < 0.5 && Math.abs(q.z - z) < 0.5) s = q; }); return s && { free() { s.tv = null; s.gone = false; if (!s.vid && !s.held) show(s, s.r < fillAt(s.d, hourNow)); }, hold(vid) { s.tv = vid; s.gone = true; if (!s.vid) show(s, false); } }; },
     /** E ממרחק: כלי חונה שכבר מוצג בדגם המלא, עד r מ' מהדופן שלו (player — רק כשאין רכב אחר ואין משימה שמחכה) → vid | null */
     look(x, z, r = 3.2) { let id = null, b = r; for (const s of live) { const d = rectD(s, x, z); if (s.locked && d < b) { b = d; id = s.vid; } } return id; },
     /** התצוגה באולם של סוכנות הרכב לפי היום במשחק */
@@ -282,6 +282,12 @@ function runtime(slots, set, env, daily = []) {
       let n = 0;
       for (const p of P) around(p.x, p.z, r + 4, (s) => { if (s.r < 2 && !s.vid && rectD(s, p.x, p.z) < r) { s.r = 2; show(s, false); n++; } });
       return n;
+    },
+    // (r8-life) אירוע ברחוב: המקום מתפנה עד שמחזירים אותו (hold false). מקום שכבר יש בו רכב אמיתי — false
+    hold(s, on) {
+      if (!on) { if (s.held) { s.held = false; s.gone = true; } return true; }
+      if (s.vid || s.tv || s.r >= 2) return false; // tv = רכב שהשחקן השאיר כאן (left.js)
+      s.held = true; show(s, false); return true;
     },
     count: () => { let on = 0; for (const s of slots) if (s.on) on++; return { slots: slots.length, on, live: live.length }; },
   };

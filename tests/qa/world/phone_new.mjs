@@ -16,7 +16,7 @@ page.on('pageerror', (e) => console.log('PAGEERR', e.stack));
 let n = 0; const t0 = Date.now();
 const shot = async (name) => { const p = path.join(SHOTS, `new${H}_${String(++n).padStart(2, '0')}_${name}.jpg`); await page.screenshot({ path: p, type: 'jpeg', quality: 80 }).catch((e) => console.log('shot', name, e.message.slice(0, 80))); console.log(((Date.now() - t0) / 1000).toFixed(1), name); };
 const W8 = (ms) => page.waitForTimeout(ms);
-const hud = () => page.evaluate(() => ({ hud: document.querySelector('.tcui')?.dataset.hud, op: null, bar: [...document.querySelectorAll('.krow .kb-row')].map((x) => x.innerText.replace(/\s+/g, ' ')), sub: document.querySelector('.sub.on')?.innerText, card: document.querySelector('.tco-steps.on')?.innerText, toast: [...document.querySelectorAll('.toast')].map((x) => x.innerText) }));
+const hud = () => page.evaluate(() => ({ hud: document.querySelector('.tcui')?.dataset.hud, op: null, bar: [...document.querySelectorAll('.kline .kb-row')].map((x) => x.innerText.replace(/\s+/g, ' ')), sub: document.querySelector('.sub.on')?.innerText, card: document.querySelector('.tco-steps.on')?.innerText, toast: [...document.querySelectorAll('.toast')].map((x) => x.innerText) }));
 await page.goto(server.url + '?quality=low');
 await W8(2500); await shot('loading');
 await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 120000 });

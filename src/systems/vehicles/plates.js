@@ -216,9 +216,20 @@ export function plateCell(seed, out = new THREE.Vector2()) {
   const col = i % PLATE_COLS, row = Math.floor(i / PLATE_COLS);
   return out.set(col / PLATE_COLS, 1 - (row + 1) / PLATE_ROWS);
 }
+// לוחית אישית (המוסך): טקסטורה קטנה משלה (256×64) — האטלס המשותף לא מצויר ולא נטען מחדש. עד 8 בזיכרון
+const mine = new Map();
+export function personalPlate(text) {
+  let t = mine.get(text); if (t) { mine.delete(text); mine.set(text, t); return t; }
+  const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; drawPlate(cv.getContext('2d'), 0, 0, text);
+  t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  if (mine.size >= 8) { const [k, o] = mine.entries().next().value; mine.delete(k); o.dispose(); } // הישנה עולה שוב לכרטיס אם עוד משתמשים בה
+  mine.set(text, t); return t;
+}
 // (r8-bikes) כלי חונה: הלוחית שמצוירת על התפאורה היא זו שנשארת אחרי שלוקחים אותו. PARK_PLATES התאים הראשונים מועתקים לאטלס של
 // התפאורה (city/props.js), ו-parkPlate(i) — "מספר" (opts.plate) שנותן בדיוק את התא ה-i
 export const PARK_PLATES = 32;
+// הפיקסל העליון של שורות הכיתובים והשלטים (עד שורה 20), והגובה של כל האטלס — לפיהם מעתיקים לאטלס של התפאורה (props.js, parked_kinds.js)
+export const DECAL_Y = Math.floor(PLATE_N / PLATE_COLS) * 64, DECAL_H = 20 * 64 - DECAL_Y, PLATE_PX = PLATE_ROWS * 64;
 const PARK_SEED = [];
 export function parkPlate(i) {
   for (let n = 0; PARK_SEED.length < PARK_PLATES || PARK_SEED.includes(undefined); n++) {

@@ -141,6 +141,7 @@ export function createSideWorld(E, defs, info) {
     const lim = 28 + it.rad * 26, v = d < (g.visible ? lim + 6 : lim); if (g.visible !== v) g.visible = v;
   }
 
+  let pass = 0;
   const api = {
     tick(dt) {
       t += dt;
@@ -151,16 +152,20 @@ export function createSideWorld(E, defs, info) {
       if (!items.length) return;
       const me = here(E);
       let built = false;
-      for (const it of items) {
-        if (it.dead) continue;
+      pass++;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        // סימן שעומד בעולם — בכל סיבוב (4 בשנייה); סימן כבוי שהמקום שלו רחוק מ-300 מ' — פעם בשנייה
+        if (it.dead || (!it.on && it.away && ((pass + i) & 3))) continue;
         try {
           if (!it.pt) { it.pt = it.w.at ? fixedSpot(E, it.w.at) : { x: me.x, z: me.z, y: 0, h: 0 }; if (!it.pt) { it.dead = true; E.warn(`סימן בעולם בלי מקום: ${it.w.key}`); continue; } }
           const d = it.w.at ? Math.hypot(me.x - it.pt.x, me.z - it.pt.z) : 0, r = R[it.kind];
+          it.away = d > Math.max(300, r[0] + 60);
           if (it.on) { if (d > r[1] || !wanted(it)) drop(it); else { live(it, me, step); far(it, d); } } else if (!built && d < r[0] && wanted(it)) { it.on = build(it); built = !!it.on; }
         } catch (e) { it.dead = true; E.warn('סימן בעולם נכבה: ' + it.w.key + ' ' + (e && e.message)); try { drop(it); } catch { /* */ } }
       }
     },
-    reset() { for (const it of items) { drop(it); it.pt = null; it.dead = false; } },
+    reset() { for (const it of items) { drop(it); it.pt = null; it.dead = false; it.away = false; } },
     spot: (k) => { const it = items.find((x) => x.w.key === k); return it ? it.pt || (it.w.at ? fixedSpot(E, it.w.at) : null) : null; },
     // לבדיקות: מה עומד עכשיו בעולם
     list: () => items.map((it) => ({ key: it.w.key, kind: it.kind, story: it.w.story, on: !!it.on, want: wanted(it), dead: !!it.dead, at: it.pt && { x: it.pt.x, y: it.pt.y, z: it.pt.z } }))

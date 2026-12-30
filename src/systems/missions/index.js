@@ -49,6 +49,16 @@ export default function create() {
     if (marks && r.add) { r.add(marks.root); addedTo = r; }
   };
 
+  // שגיאה אחת לא מוחקת לשחקן את הסיפור: core/systems.js מעביר מערכת לגיבוי, לתמיד, על כל חריגה ב-update, ב-frame או בקריאת api.
+  // כאן כל כניסה מוגנת: השגיאה נרשמת פעם אחת בקונסול, והמשימות ממשיכות (engine.js — part ו-stepCrash מתקנים את השלב עצמו)
+  const seen = new Set();
+  const soft = (name, fn, d) => { try { return fn(); } catch (err) { if (!seen.has(name)) { seen.add(name); console.error(`[missions] שגיאה ב-${name} — המשימות ממשיכות:`, err); } return d; } };
+  const DEF = { list: [], available: [], jobs: [], active: null, brief: null, progress: null };
+  function shield(a) {
+    for (const k of Object.keys(a)) { const f = a[k]; if (typeof f !== 'function') continue; a[k] = (...x) => soft('api.' + k, () => f.apply(a, x), k in DEF ? DEF[k] : false); }
+    return a;
+  }
+
   const sys = {
     id: 'missions',
     needs: ['player', 'economy'],
@@ -83,12 +93,12 @@ export default function create() {
       eng.api.license = lic; // missions.license.owned('LIC-05') · list() · grant(id)
       eng.api.desk = desk; // missions.desk.special(job) · arm(job) · reason(job)
       eng.api.careers = () => acts.careers.list;
-      sys.api = eng.api;
+      sys.api = shield(eng.api);
       for (const k of Object.keys(api)) delete api[k];
       Object.assign(api, eng.api);
       const evs = ['audio:voice-start', 'audio:voice-end', 'vehicle:collision', 'vehicle:airborne', 'vehicle:landed', 'vehicle:despawned', 'vehicle:destroyed', 'police:wanted', 'police:escaped', 'police:busted', 'player:enter-vehicle', 'player:exit-vehicle'];
-      for (const type of evs) ctx.on(type, (e) => eng.onEvent(type, e || {}));
-      ctx.on('ui:choice', (e) => eng.choice(e));
+      for (const type of evs) ctx.on(type, (e) => soft('אירוע ' + type, () => eng.onEvent(type, e || {})));
+      ctx.on('ui:choice', (e) => soft('בחירה', () => eng.choice(e)));
       hint = createBuyHint(ctx, ctx.params.has('hintgap') ? { gap: Number(ctx.params.get('hintgap')) || 0, same: 0 } : {});
       for (const type of ['activity:collected', 'mission:completed', 'job:completed']) ctx.on(type, (e) => hint.on(type, e || {}));
       shabbat = createShabbat(ctx, () => !eng.free());
@@ -113,24 +123,25 @@ export default function create() {
       if (!eng) return;
       const g = gKey || ctx.input.pressed('mission');
       gKey = false;
-      eng.update(dt, g);
-      if (hint) hint.update(dt);
-      if (desk) desk.update(dt);
-      if (lic && lic.center) lic.center.update(dt);
-      if (shabbat) shabbat.tick(dt);
-      if (fishLines) fishLines.tick(dt);
-      worldTick(dt);
+      soft('update', () => eng.update(dt, g));
+      soft('רמזים', () => hint && hint.update(dt));
+      soft('עבודות מיוחדות', () => desk && desk.update(dt));
+      soft('מרכז הרישוי', () => lic && lic.center && lic.center.update(dt));
+      soft('שבת', () => shabbat && shabbat.tick(dt));
+      soft('דיג', () => fishLines && fishLines.tick(dt));
+      soft('תפאורה', () => worldTick(dt));
     },
     frame(alpha, real) {
       if (!eng || !marks) return;
+      marks.root.visible = !(ctx.engine && ctx.engine.still); // מצב צילום: בלי סמני משימה בתמונה
       frameT += Math.min(real || 0.016, 0.1);
       const cam = ctx.api('render').camera();
       const cp = cam && cam.position ? cam.position : (ctx.api('player').position() || { x: 0, y: 0, z: 0 });
       const t0 = performance.now();
-      { const vis = eng.visuals(); visRamps = vis.ramps.length; marks.update(vis, cp, frameT, !!ctx.api('render').isNight()); }
+      soft('סימונים', () => { const vis = eng.visuals(); visRamps = vis.ramps.length; marks.update(vis, cp, frameT, !!ctx.api('render').isNight()); });
       const ms = performance.now() - t0;
       if (ms > markMax) markMax = ms;
-      frameJobs(real);
+      soft('ציור', () => frameJobs(real));
     },
     save: () => (eng ? { ...eng.save(), lic: lic.save(), desk: desk.save() } : pendingLoad || {}),
     load(s) {

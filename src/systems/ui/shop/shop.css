@@ -10,7 +10,7 @@
 .tcui .sh-cash .num { color: var(--tc-gold); font-weight: 800; font-size: 26px; }
 .tcui .sh-exit { display: flex; align-items: center; gap: 9px; padding: 9px 16px; border-radius: 12px; border: 1px solid var(--ui-edge-hi); background: var(--ui-hi); font-size: 20px; font-weight: 600; cursor: pointer; }
 .tcui .sh-exit:hover { background: var(--ui-hi-2); }
-.tcui .sh-main { flex: 1; min-height: 0; display: flex; }
+.tcui .sh-in { flex: 1; min-height: 0; display: flex; }
 .tcui .sh-list { flex: 1; min-width: 0; overflow-y: auto; padding: 18px 24px 24px; scrollbar-width: thin; scrollbar-color: #3b5165 transparent; }
 .tcui .sh-list h4 { margin: 18px 2px 10px; font-size: 21px; font-weight: 700; color: var(--tc-gold); }
 .tcui .sh-list h4:first-child { margin-top: 0; }

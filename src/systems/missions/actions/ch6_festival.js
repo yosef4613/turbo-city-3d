@@ -125,9 +125,9 @@ function m29Mingle(k) {
         } else music();
       }
       if (phase === 'walk' && !p.vid) {
-        const q = left().find((x) => dist(p, front(x)) < 1.5);
+        const q = left().find((x) => dist(p, front(x)) < 2);
         if (q) talk(q);
-        else if (!left().length && dist(p, bench()) < 1.7) return 'done';
+        else if (!left().length && (dist(p, bench()) < 2 || dist(p, SPOTS.bench) < 3.2)) return 'done'; // מכל צד של הספסל
       }
       return 'hold';
     },
@@ -143,7 +143,7 @@ function m29Mingle(k) {
       if (phase === 'test') return 'הרמקולים מחוברים';
       if (cur) return `מדברים עם ${cur.name}`;
       const n = left().length;
-      return n ? `הסתובב בכיכר ודבר עם החברים (${3 - n}/3)` : 'מנשה יושב על ספסל בקצה הכיכר — לך אליו';
+      return n ? dist(E.pos(), SPOTS.mic) > 110 ? 'סע לכיכר העיר — החברים מחכים' : left().some((x) => dist(E.pos(), x.at) < 4.2) && !E.pos().vid ? `F — דבר עם ${(nearest() || {}).name}` : `גש אל ${(nearest() || {}).name} ודבר איתו (${3 - n}/3)` : 'לך אל מנשה, על הספסל בקצה הכיכר';
     },
   };
 }
@@ -405,7 +405,7 @@ function m28Gear(k) {
       if (ws && inShop && !made) { spin += dt * speed; if (g.spin) g.spin(spin); }
       if (ws && inShop && ph === 'pick' && !made && dist(p, rel(WS, 0, 2.6)) < 6 && !p.vid) {
         // השן האחרונה: הניצוצות נגמרים, הגלגל נעצר ויורד אל העגלה
-        made = { t: 0 }; k.note('החרט: "רגע. עוד שן אחת…"');
+        made = { t: 0 }; k.note('החרט: "בדיוק בזמן. רגע, מורידים אותו מהמחרטה…"');
       }
       if (made && !made.done) {
         made.t += dt;
@@ -438,7 +438,7 @@ function m28Gear(k) {
       return undefined;
     },
     objective() {
-      if (st.phase === 'pick' && ws && !(made && made.done)) return made ? 'החרט מסיים את השן האחרונה' : 'גש אל החרט';
+      if (st.phase === 'pick' && ws && !(made && made.done)) return made ? 'החרט מוריד את הגלגל מהמחרטה' : 'גש אל החרט';
       return undefined;
     },
   };
@@ -510,12 +510,9 @@ function m28Fit(k) {
     const near = (o, side) => { const X = (r, f) => [y.x + sx * r + fx(h) * f, y.z + sz * r + fz(h) * f]; const [cx, cz] = X(side * 1.5, -0.55), [lx, lz] = X(o, 0); return { x: cx, y: L.F + 1.72, z: cz, lx, ly: L.F + 1.52, lz, fov: 40 }; };
     const face = (id) => { if (!N) return; if (id === 'm28.09') N.lookAt('shabtai', y.x - sx * 0.45, L.F + 1.6, y.z - sz * 0.45); else N.lookAt('shabtai', a.x, L.F + 1.6, a.z); };
     const end = () => { k.cam(null); k.cinema(false); k.lock(false); k.after(0.4, () => { phase = 'out'; }); };
-    // "נדליק?" — והתשובה בלי הקלטה: שבתאי פונה אליו, וטקסט על המסך
+    // "נדליק?" — והתשובה: שבתאי פונה אליו (קודם זו הייתה הודעה קטנה בצד, והשאלה נשארה בלי תשובה)
     k.dialogue(lines(s, 'm28.07'), { holdCam: true, lock: false, shots: { 'm28.07': w }, onLine: face, then: () => {
-      if (N) { face('m28.09'); N.talk('shabtai', true); }
-      k.cam({ ...near(0.6, -1), sec: 4, hold: true });
-      k.note('שבתאי: "לא עכשיו. אחרי המירוץ."', { ms: 3600 });
-      k.after(3.2, () => { if (N) N.talk('shabtai', false); k.dialogue(lines(s, 'm28.09', 'm28.10'), { holdCam: true, lock: false, shots: { 'm28.09': 'hold', 'm28.10': near(-0.45, 1) }, onLine: face, then: end }); });
+      k.dialogue(lines(s, 'm28.12'), { holdCam: true, lock: false, shots: { 'm28.12': near(0.6, -1) }, onLine: () => face('m28.09'), then: () => k.dialogue(lines(s, 'm28.09', 'm28.10'), { holdCam: true, lock: false, shots: { 'm28.09': 'hold', 'm28.10': near(-0.45, 1) }, onLine: face, then: end }) });
     } });
   }
   k.onDispose(() => { if (bar) bar.remove(); });
@@ -548,11 +545,12 @@ function m28Fit(k) {
       if (phase === 'go') return { x: PARK.x, z: PARK.z, radius: 15, label: 'המגדלור' };
       if (phase !== 'lift' && phase !== 'turn') return null;
       const w = L.way(); if (w) return { x: w.x, z: w.z, radius: w.radius, label: w.label };
-      const q = phase === 'lift' ? L.A.standLift : L.A.standYosef; return dist(p, q) <= (phase === 'lift' ? 1.6 : 2.4) ? null : { x: q.x, z: q.z, radius: 1, label: 'הכננת' };
+      const q = phase === 'lift' ? L.A.standLift : L.A.standYosef; return dist(p, q) <= (phase === 'lift' ? 1.6 : 2.4) ? null : { x: q.x, z: q.z, radius: 1, label: phase === 'lift' ? 'הכננת' : 'גלגל השיניים' };
     },
     objective() {
       const h = phase === 'lift' ? lift : phase === 'turn' ? turn : null;
-      if (h) return h.objective() || 'גש אל המנגנון';
+      if (h) return h.objective() || (L.way() ? 'היכנס למגדלור, אל הכננת' : phase === 'lift' ? 'גש אל הכננת' : 'גש אל גלגל השיניים');
+      if (phase === 'go') return 'סע למגדלור — שבתאי מחכה להרכבה';
       if (phase === 'align') return 'F — יישר את הגלגל כשהוא מול הציר';
       if (phase === 'seat') return 'הגלגל נכנס למקום';
       if (phase === 'listen' || phase === 'flash') return 'המנגנון עובד';

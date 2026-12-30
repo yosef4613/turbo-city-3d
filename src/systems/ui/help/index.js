@@ -36,7 +36,7 @@ export function createHelp(U, env) {
   const api = (id, fn, ...a) => { try { return U.api(id, fn, ...a); } catch { return undefined; } };
 
   // ===== DOM =====
-  const bar = h('div', { class: 'krow', 'aria-live': 'polite' });
+  const bar = h('div', { class: 'kline', 'aria-live': 'polite' });
   const card = h('div', { class: 'mbrief tc-interactive', role: 'dialog', 'aria-label': 'הוראות המשימה' });
   const cardBar = h('i', { class: 'mb-auto' });
   const scr = h('div', { class: 'helpscr tc-interactive', role: 'dialog', 'aria-label': 'כל המקשים וההוראות' });
@@ -86,7 +86,7 @@ export function createHelp(U, env) {
     else {
       const act = api('missions', 'active');
       // שיחה ממש (שלב talk / פתיח) — שורת שיחה; בדיבורית או בכתובית בזמן משימה — המקשים של המשימה + "F — המשפט הבא"
-      const talking = (act && (act.type === 'talk' || act.intro)) || (!act && e.call === 'hands');
+      const talking = (act && ((act.type === 'talk' && act.phase !== 'walk') || act.intro)) /* walk — עוד הולכים אל הדמות (m02.s1), F עוד לא עושה כלום */ || (!act && e.call === 'hands');
       s.sub = !!e.subOn || e.call === 'hands';
       // ליד מקום עם תפריט (המוסך, עסק — ui/places.js): "F — המוסך של טורבו" גם בשורה
       s.place = U.placeNear ? U.placeNear() : null;
@@ -95,7 +95,7 @@ export function createHelp(U, env) {
       else if (act) {
         const b = activeBrief(act);
         const st = b && b.steps ? b.steps[act.index] || {} : {};
-        s.mission = { type: act.type, need: act.need, minSpeed: st.minSpeed, interact: st.interact, skippable: st.skippable, keys: act.keys };
+        s.mission = { type: act.type, need: act.need, minSpeed: st.minSpeed, interact: st.interact, skippable: st.skippable, keys: act.keys, mode: st.mode, f: /^F — /.test(act.objective || '') };
       }
     }
     return s;
@@ -171,6 +171,7 @@ export function createHelp(U, env) {
     if (S.screen || e.mode !== 'play' || e.hud === 'cine' || e.open || e.choice || e.call === 'phone') return false;
     const act = api('missions', 'active');
     if (act && act.intro && act.type === 'talk') return false;
+    if (act && /^mini/.test(act.phase || '')) return false; // טעינה באמצע חידה: הכרטיס כיסה את המפה
     if (act && act.scene) return false; // סצנה פנים אל פנים — הכרטיס מחכה לסופה (מכונה 68)
     return true;
   }

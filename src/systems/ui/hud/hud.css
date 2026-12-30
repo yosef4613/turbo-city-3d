@@ -202,6 +202,30 @@
 .tcui .hud .objective .od:empty { display: none; }
 .tcui .hud .objective .tl { font: 700 18px/1 var(--tc-font-num); padding: 5px 9px; border: 0; margin: 0; border-radius: 8px; background: rgba(255, 209, 102, 0.14); color: var(--tc-warn); }
 
+/* r8-clear: הרמז שמתחת למטרה, והמסגרת שפועמת אחרי דקה בלי התקדמות */
+.tcui .hud .objective .ohint { font: 600 max(14.5px, var(--tc-min))/1.35 var(--tc-font); color: var(--tc-gold); max-width: 540px; margin-top: 3px; padding-top: 5px; border-top: 1px solid rgba(255, 224, 138, 0.25); text-wrap: balance; }
+.tcui .hud .objective .ohint:empty { display: none; }
+.tcui .hud .objective .ohint.in { animation: tcui-hintin 420ms var(--tc-ease); }
+@keyframes tcui-hintin { from { opacity: 0; transform: translateY(-6px); } }
+.tcui .hud .objective.stuck { border-color: var(--tc-gold); animation: tcui-stuck 1.5s ease-in-out infinite; }
+@keyframes tcui-stuck { 50% { box-shadow: 0 0 0 3px rgba(255, 196, 70, 0.4), 0 0 26px rgba(255, 196, 70, 0.55); } }
+
+/* ===== r8-clear: המצביע — חץ על הדבר הבא, גם דרך קירות (pointer.js) ===== */
+.tcui > .missionptr { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; pointer-events: none; will-change: transform; transition: opacity 220ms linear; z-index: 1; }
+.tcui > .missionptr.on { opacity: 0.92; }
+.tcui > .missionptr svg { position: absolute; width: calc(26px * var(--ui-k)); height: calc(26px * var(--ui-k)); left: calc(-13px * var(--ui-k)); top: calc(-26px * var(--ui-k)); overflow: visible; }
+.tcui > .missionptr.edge svg { top: calc(-13px * var(--ui-k)); }
+.tcui > .missionptr path { fill: var(--tc-gold); stroke: rgba(12, 16, 24, 0.85); stroke-width: 3; stroke-linejoin: round; }
+.tcui > .missionptr .pt-t { position: absolute; left: 0; bottom: calc(31px * var(--ui-k)); transform: translateX(-50%); white-space: nowrap; font: 700 max(12px, calc(14px * var(--ui-k)))/1 var(--tc-font); color: #fff; padding: 5px 9px; border-radius: 9px; background: rgba(12, 16, 24, 0.78); }
+.tcui > .missionptr.loud svg { width: calc(72px * var(--ui-k)); height: calc(72px * var(--ui-k)); left: calc(-36px * var(--ui-k)); top: calc(-72px * var(--ui-k)); }
+.tcui > .missionptr.loud.edge svg { top: calc(-36px * var(--ui-k)); }
+.tcui > .missionptr.loud path { animation: tcui-ptr 0.9s ease-in-out infinite; transform-origin: 50% 100%; }
+.tcui > .missionptr.loud .pt-t { bottom: calc(80px * var(--ui-k)); font-size: max(15px, calc(19px * var(--ui-k))); padding: 8px 14px; box-shadow: 0 0 0 2px var(--tc-gold); }
+@keyframes tcui-ptr { 50% { transform: translateY(-7px) scale(1.12); fill: #fff3b0; } }
+.tcui[data-hud='cine'] > .missionptr, .tcui[data-hud='off'] > .missionptr { opacity: 0; }
+.tcui.choosing > .missionptr { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .tcui .hud .objective.stuck, .tcui > .missionptr.loud path { animation: none; } }
+
 /* ===== r9-home: הנחיית פעולה (ליד דלת הבית) — גדולה, במרכז למטה, מעל הכתוביות ===== */
 .tcui .hud .actprompt {
   position: absolute; left: 50%; bottom: max(140px, calc(var(--tc-sub-top, 0px) / var(--ui-k) + 12px)); transform: translate(-50%, 10px); opacity: 0; pointer-events: none; max-width: calc(100vw / var(--ui-k) - 40px);

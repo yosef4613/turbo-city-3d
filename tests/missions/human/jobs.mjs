@@ -3,7 +3,7 @@
 // לולאה של h.play (h.act לפי מה שכתוב על המסך). גרר ושירותי קרקע צריכים תמרון משלהם (גב הגרר, גישה בזווית) — כאן.
 // כספרייה: import { openGame } from './human.mjs'; import { addJobs } from './jobs.mjs'; const h = addJobs(await openGame({…}));
 //   await h.skipTo('m11'); const r = await h.playJob('delivery', { how: 'phone', onStep });
-// ככלי: node tests/missions/human/jobs.mjs --jobs=delivery,taxi,tow --from=m11 [--how=phone|marker] [--dist=] [--shots=] [--out=]
+// ככלי: node tests/missions/human/jobs.mjs --jobs=delivery,taxi,tow,gig@lab_samples --from=m11|all [--how=phone|marker] [--dist=] [--shots=] [--out=]
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { openGame } from './human.mjs';
@@ -156,9 +156,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const h = addJobs(await openGame({ dist: arg('dist'), shots: arg('shots', null), params: arg('params', '') }));
   const out = [];
   try {
-    await h.skipTo(arg('from', 'm11'));
+    if (arg('from') === 'all') await h.ev(() => { const T = window.__TC3D, M = T.api('missions'); T.step(20); if (M.active()) M.abort(); M._doneForTest(Array.from({ length: 30 }, (_, i) => 'm' + String(i + 1).padStart(2, '0'))); T.step(60 * 20); }); // כל הסיפור מאחור: שום שיחת סיפור לא נכנסת לעבודה
+    else await h.skipTo(arg('from', 'm11'));
     if (process.argv.includes('--nopolice')) await h.ev(() => window.__TC3D.api('police').setEnabled(false)); // המשטרה לא העניין בבדיקת עבודה
-    for (const j of arg('jobs', 'delivery').split(',')) { const [job, id] = j.split('@'); out.push(await h.playJob(job, { how: id ? 'marker' : arg('how', 'phone'), id, retry: +arg('retry', 0) })); }
+    for (const j of arg('jobs', 'delivery').split(',')) { const [job, id] = j.split('@'); if (job === 'gig') { out.push(await h.playGig(id, { retry: +arg('retry', 0) })); continue; } out.push(await h.playJob(job, { how: id ? 'marker' : arg('how', 'phone'), id, retry: +arg('retry', 0) })); }
   } catch (e) { console.error('חריגה:', e); }
   console.log('\n===== סיכום =====');
   for (const r of out) console.log(`${r.ok ? '✓' : '✗'} ${r.id || r.job} ${mm(r.secs || 0)} · ${r.dist} מ' · ₪${r.pay} · ₪${r.perMin}/דק׳ · מכות ${r.hits}${r.why ? ' · ' + r.why : ''}`);
