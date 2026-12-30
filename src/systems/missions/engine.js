@@ -775,9 +775,9 @@ export function createEngine(ctx, story, acts) {
     if (M) storyAvail = [];
     if (!M) {
       // שמירה ישנה: המוסך והבית מוצעים לצד הסיפור — הם באים על חשבון הצעות הצד, לא בנוסף אליהן
-      // סיפורי הצד בתוך אותה מכסה: עד שניים (מה שהתחילו, ואז הקרובים ביותר), והשאר עבודות
-      const room = Math.max(1, 1 + SIDE_LIMIT - Math.max(1, storyAvail.length)), tales = sides.offers(Math.max(1, Math.min(2, room - 1))), left = room - tales.length;
-      for (const o of left > 0 ? side.offers(left) : []) {
+      // סיפורי הצד בנוסף לעבודות ולא על חשבונן (עד שניים: מה שהתחילו, ואז הקרובים) — כשהם תפסו מקום של עבודה, הגרר נעלם מהמפה ו-G לידו לא עשה כלום
+      const tales = sides.offers();
+      for (const o of side.offers(Math.max(1, 1 + SIDE_LIMIT - Math.max(1, storyAvail.length)))) {
         if (M && M.id === o.id) continue;
         const def = o.def();
         if (!def) continue;

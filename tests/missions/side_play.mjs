@@ -137,7 +137,7 @@ try {
     ok(T('עד הסוף'), over && await page.evaluate((id) => window.__TC3D.api('missions').isDone(id), id), log.slice(-3).join(' | ') + ' · ' + JSON.stringify(await page.evaluate(() => window.__TC3D.api('missions').active())));
     console.log('   ' + log.join('\n   '));
     if (LISTEN) { // כל שורה נראתה, מספיק זמן לקרוא, ובלי שתיקה ארוכה אחריה באמצע שיחה
-      const H = await page.evaluate(() => window.__heard), idx = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/voices/index.json'), 'utf8')), byText = new Map();
+      const H = (await page.evaluate(() => window.__heard)).filter((x, i, a) => !i || a[i - 1].text !== x.text) /* שיחת טלפון נרשמת פעמיים: כתובית וכרטיס */, idx = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/voices/index.json'), 'utf8')), byText = new Map();
       const walk = (o) => { if (!o || typeof o !== 'object') return; if (typeof o.id === 'string' && o.char && typeof o.text === 'string') byText.set(o.text, o.id); for (const k of Object.keys(o)) walk(o[k]); }; walk(s);
       const mine = H.filter((x) => byText.has(x.text) && !idx[byText.get(x.text)]), short = mine.filter((x) => { const n = H[H.indexOf(x) + 1]; return n && n.t - x.t < Math.min(2.1, x.text.length * 0.05); });
       ok(T(`שורות בלי הקלטה כתובות על המסך (${mine.length})`), mine.length > 3 && mine.every((x) => x.seen && x.ms >= 2000), JSON.stringify(mine.filter((x) => !x.seen || !(x.ms >= 2000)).slice(0, 3)));

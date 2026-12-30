@@ -10,8 +10,8 @@ if (SH) fs.mkdirSync(SH, { recursive: true });
 let bad = 0, n = 0; const ok = (t, v, x) => { n++; if (!v) bad++; console.log((v ? '✓ ' : '✗ ') + t + (x !== undefined ? ' — ' + (typeof x === 'string' ? x : JSON.stringify(x)) : '')); return v; };
 // brand · מה לבחור בתפריט, לפי הסדר · slot — איפה זה על יוסף (או bag / parcel)
 const SHOPS = [
-  { b: 'dept', name: 'הבגדים', slot: 'shirt', pick: [/^חולצ/, /₪/] }, { b: 'sole', name: 'הנעליים', slot: 'shoes', pick: [/נעלי עור חומות|₪/] }, { b: 'eyes', name: 'המשקפיים', slot: 'glasses', pick: [/^משקפיים/, /₪/] }, { b: 'haircut', name: 'המספרה', slot: 'hair', pick: [/^שיער|תספורת|₪/, /₪/] },
-  { b: 'hats', name: 'הכובעים', slot: 'hat', pick: [/^כובעים/, /רחבת שוליים/] }, { b: 'homeware', name: 'כלי הבית', slot: 'parcel', pick: [/סט סירים/] }, { b: 'bags', name: 'התיקים', slot: 'bag', pick: [/מזוודה גדולה/] },
+  { b: 'dept', name: 'הבגדים', slot: 'shirt', pick: [/^חולצ.*₪/] }, { b: 'sole', name: 'הנעליים', slot: 'shoes', pick: [/נעלי עור חומות|₪/] }, { b: 'eyes', name: 'המשקפיים', slot: 'glasses', pick: [/^משקפיים.*₪/] }, { b: 'haircut', name: 'המספרה', slot: 'hair', pick: [/^שיער|תספורת|₪/, /₪/] },
+  { b: 'hats', name: 'הכובעים', slot: 'hat', pick: [/רחבת שוליים/] }, { b: 'homeware', name: 'כלי הבית', slot: 'parcel', pick: [/סט סירים/] }, { b: 'bags', name: 'התיקים', slot: 'bag', pick: [/מזוודה גדולה/] },
 ];
 const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0), browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 try {
@@ -34,6 +34,14 @@ try {
   // ---- מקשים ----
   const held = new Set(), keys = async (want) => { for (const k of [...held]) if (!want.includes(k)) { await page.keyboard.up(k); held.delete(k); } for (const k of want) if (!held.has(k)) { await page.keyboard.down(k); held.add(k); } };
   const press = async (k) => { await page.keyboard.down(k); await step(2); await page.keyboard.up(k); await step(2); };
+  // מסך הקנייה הגדול: חצים עד הכרטיס, ואז Enter (ספרות — רק לתשעה הראשונים)
+  const choose = async (i) => {
+    for (let k = 0; k < 40; k++) {
+      const q = await ev((i) => { const L = [...document.querySelectorAll('.tcui .sh-card')], c = document.querySelector('.tcui .sh-card.focus'), g = L.find((e) => +e.dataset.opt === i); if (!g || !c) return { cards: L.length, cls: L[0] && L[0].outerHTML.slice(0, 200) }; if (c === g) return 'here'; g.scrollIntoView({ block: 'nearest' }); const a = c.getBoundingClientRect(), b = g.getBoundingClientRect(), dy = b.top - a.top; return Math.abs(dy) > a.height / 2 ? (dy > 0 ? 'ArrowDown' : 'ArrowUp') : b.left > a.left ? 'ArrowRight' : 'ArrowLeft'; }, i);
+      if (q === 'here') break; if (typeof q !== 'string') { console.log('   אין כרטיס', JSON.stringify(q)); break; } await press(q);
+    }
+    await press('Enter');
+  };
   // קטע אחד: A או D עד שפונים ליעד, ואז W עד שמגיעים או שסוטים. הצעדים רצים בדף כל עוד המקש לחוץ, כדי לא לחכות לכל צעד
   const leg = async (t, end) => {
     const da = await ev((t) => { const p = window.__H.I().pos(); return p ? window.__H.da(p, t) : null; }, t); if (da === null) return 'out';
@@ -64,10 +72,10 @@ try {
     const m0 = (await ev(() => window.__H.state())).money, a = await ev(() => window.__H.I().actions()[0]), d = await go(a.x, a.z, a.r); await press('KeyF');
     let m = (await ev(() => window.__H.state())).menu; const path0 = [];
     ok(`${S.name}: הולכים לדלפק ו-F פותח תפריט`, m, `${d.toFixed(2)} מ׳ · ${m && m.title}`);
-    for (const re of S.pick) { if (!m) break; const i = m.options.findIndex((o) => re.test(o) && !/לקנות את החנות/.test(o)); if (i < 0) { path0.push('אין ' + re + ' ב-' + m.options.join(' | ')); break; } path0.push(m.options[i]); await press('Digit' + (i + 1)); m = (await ev(() => window.__H.state())).menu; }
+    for (const re of S.pick) { if (!m) break; const i = m.options.findIndex((o) => re.test(o) && !/לקנות את החנות/.test(o)); if (i < 0) { path0.push('אין ' + re + ' ב-' + m.options.join(' | ')); break; } path0.push(m.options[i]); await choose(i); m = (await ev(() => window.__H.state())).menu; }
     await page.waitForFunction(() => { window.__TC3D.stepOnly(1); return !window.__H.P().wardrobe.busy(); }, null, { polling: 60, timeout: 40000 }).catch(() => {}); await step(60);
-    let t = await ev(() => window.__H.state()); ok(`${S.name}: בחרנו בספרות ושילמנו`, m0 - t.money > 0, `${path0.join(' ← ')} (₪${m0 - t.money})`);
-    if (t.menu) await press('Digit' + (t.menu.options.length + 1)); // לסגור
+    let t = await ev(() => window.__H.state()); ok(`${S.name}: בחרנו בחצים ושילמנו`, m0 - t.money > 0, `${path0.join(' ← ')} (₪${m0 - t.money})`);
+    if (t.menu) await press('Escape'); // לסגור
     // החוצה: אל הסף, ודרך הדלת
     const dx = await ev(() => { const v = window.__H.I().views(); return v[0] ? v[0].x : 0; }); await go(dx, 1.0, 0.4);
     for (let i = 0; i < 8; i++) if ((await leg({ x: dx, z: -1.5 }, null)) === 'out') break;
