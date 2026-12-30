@@ -366,8 +366,16 @@ const g_haul = {
 };
 const W_drop = (W, it) => { W.mem.cargo = cargoOf(W).filter((q) => q !== it); };
 // המשאית הראשונה של השיירה (g4): משאית משלוחים בצבעי טורבו, ליד המדרכה של המוסך
+// אחרי טעינה הרכב של המשימה שיוסף נהג בו חוזר עם השמירה — ממשיכים איתו. קודם הופיע עוד אחד, בתוכו או לידו, ואי אפשר היה להיכנס לנכון (g3.s5)
+function ownCar(W, E, type) {
+  const p = E.pos(), vid = p.vid || quiet(() => P(E).lastVehicle()), v = vid && V(E).get(vid);
+  if (!v || v.type !== type || (v.damage || 0) > 0.9 || D(v, p) > 80) return null;
+  if (!type.startsWith('turbo_') && String((quiet(() => V(E).saveState(vid)) || {}).color).toLowerCase() !== '#' + TURBO.toString(16)) return null; // משאית פרטית של השחקן — לא נוגעים בה
+  W.cars.set(vid, { type, plain: false, x: v.x, z: v.z }); if (!type.startsWith('turbo_')) putLogo(E, vid); return vid;
+}
 function leadTruck(W, E, at) {
   const v = W.mem.truck && V(E).get(W.mem.truck); if (v && (v.damage || 0) < 0.97) return W.mem.truck;
+  if ((W.mem.truck = ownCar(W, E, 'truck'))) return W.mem.truck;
   const r = REAL.roadNear(E, at) || at, h = r.heading, q = rel({ x: r.x, z: r.z, h }, 3.2, 2); W.mem.truck = W.car('truck', { x: q.x, z: q.z, heading: h }); return W.mem.truck;
 }
 
@@ -553,7 +561,7 @@ export const SETS = {
     const q = rel(f, 5.1, -5.9), b = BUILD.lift(); W.root.add(b.group); b.group.position.set(q.x, floorY(E, f, 2.6, -18.4, 17.6, -0.6, 0.06), q.z); b.group.rotation.y = Math.PI - f.h; b.set(1); standLift(W, E, b, q, f.h, b.group.position.y);
   },
 };
-export { spot, floorY, growthRoot, flag, setTod, tod, route, wayOut, atSite, mkItem, cargoOf, intoCar, ensureCargo, loader, leadTruck, sceneSpec, W_drop, rideAlong, BUILD };
+export { ownCar, spot, floorY, growthRoot, flag, setTod, tod, route, wayOut, atSite, mkItem, cargoOf, intoCar, ensureCargo, loader, leadTruck, sceneSpec, W_drop, rideAlong, BUILD };
 // משימת מוסך שהושלמה — השלב שלה פתוח תמיד (גם אם שלב הסרטון דולג בקיצור או בתיקון אוטומטי)
 export const WORLD = { init(ctx) { ctx.on('mission:completed', (e) => { const m = /^g([2-5])$/.exec((e && e.id) || ''); if (LIFT && m) { quiet(LIFT.car); LIFT(); } if (m) quiet(() => { const G = ctx.api('growth'); const was = G.stage(); if (was < +m[1]) { G.story(+m[1], 1); for (let k = was + 1; k <= +m[1]; k++) ctx.api('missions').setFlag('growth_story_' + k, true); } }); }); } };
 export const HANDLERS = { grow, g_scene, g_fix, g_load, g_haul, g_chase, g_exit, g_film };
