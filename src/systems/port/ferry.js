@@ -5,7 +5,7 @@
 // להיות תנועה רגילה. רחוק מהשחקן — חישוב בלבד, בלי רכבים.
 // מהמשחק הקודם (074zf_ferry.js): ‎₪90 / ‎₪40, F לדילוג, לינה במרינה 00:30–05:30, לא יוצאים כשמישהו באמצע הרמפה.
 import { PORT } from '../../shared/portstate.js';
-import { FERRY as F, DOCKS, deckToWorld, worldToDeck, deckHeight } from '../../shared/ferry.js';
+import { FERRY as F, DOCKS, deckToWorld, worldToDeck, deckHeight, sailTime } from '../../shared/ferry.js';
 import { ACTIONS } from '../../core/input.js';
 import { makeRoute, at, nearS } from './plan.js';
 import { rampGeo, gateGeo } from './ferry_mesh.js';
@@ -168,6 +168,26 @@ export function createFerry(E) {
   const isAboard = () => pl.ok && pl.y > 0.9 && pl.y < 6 && inDeck(pl.lx, pl.lz, pl.foot ? 0.3 : half());
   const laneBlocked = () => { for (const id of others) { const o = V().get(id); if (!o) continue; worldToDeck(st, o.x, o.z, _l); if (Math.abs(_l.z) < F.end && Math.abs(_l.x - F.laneAI) < 2.3) return true; } return false; };
 
+  // ---------- שחקן עם כרטיס על המזח: לא מחכים לסיבוב שלם ----------
+  let rush = null; // המזח שבו הוא מחכה
+  const toDock = (id) => (id === 'A' ? 2 : 0); // השלב בצי: 0 — אל האי, 2 — אל המרינה
+  function rushStep() {
+    const id = !m23 && !aboard && !skip ? ['A', 'B'].find((k) => waits[k] && hasTicket(k)) || null : null;
+    if (id !== rush) { rush = id; sh.rush = !!id && !dock; }
+    if (!id) return;
+    if (dock) {
+      if (dock.id === id) { sh.rush = false; return; }
+      // עוגנת בצד השני, רחוק מהעין: מי שבדרך מסיים מיד, ויוצאים
+      for (const c of cars) if (c.st === 'out' || c.st === 'back') drop(c); else if (c.st === 'in' && c.stow != null) { c.st = 'deck'; c.from = c.side; c.lz = c.stow; c.flip = routes[c.side].sd < 0; c.stow = null; place(c); }
+      if (locked.length || cars.some((c) => c.st === 'deck' && c.from !== dock.id)) for (const c of cars) if (c.st === 'deck' && c.from !== dock.id) drop(c);
+      lockAll(); setWalls(null); exitWall(null); st.ramp[0] = st.ramp[1] = 0; gate[dock.id] = 0; stats.trips++;
+      dock = null; phase = 'sail'; sh.ph = toDock(id); sh.s = 0; sh.t = 0; sh.v = sh.vs = 0; sh.go = false;
+    } else if (sh.ph !== toDock(id)) { sh.s = Math.max(0, sh.phases[sh.ph].path.L - sh.s); sh.ph = toDock(id); sh.v = sh.vs = 0; } // רק יצאה: חוזרת אליו באותו קו
+    sh.rush = true;
+    const L = sh.phases[sh.ph].path.L, far = 470; // מכאן מגיעים בפחות מ-F.wait
+    if (L - sh.s > far) sh.s = L - far;
+  }
+
   function dockStep(dt, id) {
     const R = routes[id], sd = R.sd, e = sd > 0 ? 1 : 0;
     doneT += dt;
@@ -192,15 +212,16 @@ export function createFerry(E) {
     if (next && last > 5.5) { next.st = 'out'; next.side = id; next.s = R.stow(R.outR, next.lz); next.v = 0; next.w = 0; next.force = false; moving = true; stats.landed++; }
     // עלייה: כשכל היורדים מחוץ לרמפה, והנתיב של מכוניות העיר פנוי
     const n = count((c) => (c.st === 'deck' && c.from === id) || (c.st === 'in' && c.side === id && c.stow != null));
-    let canLoad = !stop && !left && !moving && n < DECK_N && doneT < F.dwell + 20 && !laneBlocked();
+    const ticketed = pl.ok && pl.foot && hasTicket(id) && isAboard(); onT = ticketed ? onT + dt : 0;
+    let canLoad = !stop && !ticketed && !left && !moving && n < DECK_N && doneT < F.dwell + 20 && !laneBlocked();
     if (canLoad) {
       let q = null; for (const c of cars) if (c.st === 'in' && c.side === id && c.stow == null && (!q || c.s > q.s)) q = c;
       if (q && q.s > R.sQ - 9) { q.stow = -sd * 15 + sd * n * GAP; q.tgt = R.stow(R.inR, q.stow); q.w = 0; moving = true; } else canLoad = !!q;
     }
     // יציאה
     holdWhy = '';
-    if (doneT < F.dwell || moving || left || (canLoad && doneT < F.dwell + 12)) return;
-    if (onRamp()) { stats.holds += dt; return; }
+    if (doneT < (ticketed && onT > 5 ? Math.min(F.dwell, F.rushDwell) : F.dwell) || moving || left || (canLoad && doneT < F.dwell + 12)) return;
+    if (onRamp() || (waits[id] && pl.foot && doneT < F.dwell + 30 && hasTicket(id))) { stats.holds += dt; return; } // בעל כרטיס כבר על המזח — לא יוצאים לו מול העיניים
     if (isAboard()) {
       if (leaving(sd) || (came === id && doneT < F.dwell + 25)) { stats.holds += dt; return; } // בדרך לרדת, או רק הגיע: ממתינים לו
       if ((api('police') && api('police').wanted ? api('police').wanted() : 0) > 0) { holdWhy = 'police'; return; }
@@ -239,34 +260,35 @@ export function createFerry(E) {
     if (aboard) { ctx.emit('ferry:arrived', { at: dock.id, car: !!pl.vid }); toast(dock.id === 'A' ? 'הגעתם למרינה — אפשר לרדת' : 'הגעתם לאי — אפשר לרדת'); }
     aboard = false; PORT.onFerry = false;
   }
-  const hasTicket = () => { try { return !!ctx.api('city').rooms().mem('ferry').ticket; } catch { return false; } }; // נקנה בקופה (city/rooms/ferry_link.js)
+  let onT = 0; // כמה זמן בעל הכרטיס כבר על הסיפון
+  const hasTicket = (id) => { try { const t = ctx.api('city').rooms().mem('ferry').ticket; return !!t && (!id || t.from === SIDE[id]); } catch { return false; } }; // נקנה בקופה (city/rooms/ferry_link.js)
   const toast = (t) => { try { const u = api('ui'); if (u) u.toast(t, { kind: 'info', icon: 'anchor', ms: 3200 }); } catch { /* */ } };
   function prompt(h) { const k = h ? (h.keys || []).join() + h.text + (h.sub || '') : ''; if (k === ptxt) return; ptxt = k; try { const u = api('ui'); if (u && u.prompt) u.prompt(h || null); } catch { /* */ } }
   function missionF() { const M = api('missions'), a = M && M.active ? M.active() : null; if (!a) return false; if (a.type === 'talk' || a.intro || a.quiet) return true; return typeof a.objective === 'string' && /^F[ \u2009—-]/.test(a.objective) && (!a.target || !Number.isFinite(a.target.x) || Math.hypot(a.target.x - pl.x, a.target.z - pl.z) < 40); }
   const eta = (id) => { // שניות עד העגינה הבאה במזח
-    const D = 5 + RAMP_T, ph = sh.phases[sh.ph], sail = sh.phases[0].path.L / F.v + 14;
+    const D = 5 + RAMP_T, ph = sh.phases[sh.ph], sail = sailTime(sh.phases[0].path.L) + 14;
     if (dock) return dock.id === id ? 0 : Math.max(0, F.dwell - doneT) + sail + D;
     if (!ph.path) return 0; // עוד לא היה צעד
-    const rem = (ph.path.L - sh.s) / F.v + 8, to = ph.astern ? 'A' : 'B';
+    const rem = sailTime(ph.path.L - sh.s, sh.rush) + (sh.rush ? 1 : 0), to = ph.astern ? 'A' : 'B';
     return to === id ? rem : rem + F.dwell + sail + D;
   };
-  const left = () => (came === dock.id ? F.dwell + 25 : F.dwell) - doneT;
+  const left = () => (came === dock.id ? F.dwell + 25 : onT > 0 ? Math.min(F.dwell, Math.max(F.rushDwell, doneT + 5 - onT)) : F.dwell) - doneT;
   const rnd = (s) => Math.max(5, Math.round(s / 5) * 5);
   let hudN = 0;
   function hud() {
     // הטקסט — שש פעמים בשנייה; הלחיצה על F (דילוג) — בכל צעד
-    const sail = aboard && !dock && !skip, hit = sail && ctx.input.pressed('action') && !missionF() && (sh.phases[sh.ph].path.L - sh.s) / F.v + 8 > 14;
+    const sail = aboard && !dock && !skip, hit = sail && ctx.input.pressed('action') && !missionF() && sailTime(sh.phases[sh.ph].path.L - sh.s) > 20;
     if (hit) skip = 1;
     if (++hudN < 10) return;
     hudN = 0;
     waits.A = waits.B = false;
     if (!pl.ok || !near || missionF()) { prompt(null); return; }
     if (aboard && !dock) {
-      const ph = sh.phases[sh.ph], rem = (ph.path.L - sh.s) / F.v + 8;
-      if (rem > 14 && !skip) prompt({ keys: [key('action')], text: 'לדלג על ההפלגה', sub: (ph.astern ? 'אל העיר' : 'אל האי') + ` · עוד ${rnd(rem)} שנ׳` + (pl.vid ? ` · ${key('use')} — לצאת אל הסיפון` : '') }); else prompt(null);
+      const ph = sh.phases[sh.ph], rem = sailTime(ph.path.L - sh.s);
+      if (rem > 20 && !skip) prompt({ keys: [key('action')], text: 'לדלג על ההפלגה', sub: (ph.astern ? 'אל העיר' : 'אל האי') + ` · עוד ${rnd(rem)} שנ׳` + (pl.vid ? ` · ${key('use')} — לצאת אל הסיפון` : '') }); else prompt(null);
       return;
     }
-    const v = !pl.foot, ticket = !v && hasTicket(), fare = v ? `₪${F.fareCar} עם הרכב` : ticket ? 'יש לך כרטיס' : `₪${F.fareFoot}, משלמים כשיוצאים`;
+    const v = !pl.foot, here = dock && isAboard() ? dock.id : Math.hypot(pl.x - DOCKS.A.x, pl.z - DOCKS.A.z) < Math.hypot(pl.x - DOCKS.B.x, pl.z - DOCKS.B.z) ? 'A' : 'B', ticket = !v && hasTicket(here), fare = v ? `₪${F.fareCar} עם הרכב` : ticket ? 'יש לך כרטיס' : `₪${F.fareFoot}, משלמים כשיוצאים`;
     if (dock && isAboard()) {
       if (phase === 'close' || phase === 'open') { prompt(null); return; }
       const why = { police: ['המעבורת לא יוצאת בזמן מרדף', 'קודם נפטרים מהמשטרה'], tow: ['אי אפשר להפליג עם גרר', 'משחררים אותו או יורדים'] }[holdWhy];
@@ -282,7 +304,7 @@ export function createFerry(E) {
       if (m23) prompt({ keys: [], text: 'המעבורת לא מפליגה בסערה', sub: '' });
       else if (closed(id) && dock && dock.id === id) prompt({ keys: [], text: to + ' יוצאת גם בלילה למי שעולה', sub: `נוסעים אל הסיפון · ${fare}` });
       else if (dock && dock.id === id && phase !== 'close') prompt({ keys: [], text: v ? to + ' — נוסעים אל הסיפון' : to + ' — עולים לסיפון', sub: (doneT < F.dwell ? `יוצאת בעוד ${rnd(F.dwell - doneT)} שנ׳` : 'יוצאת מיד') + ` · ${fare}` });
-      else prompt({ keys: [], text: `${to} · בעוד ${rnd(eta(id))} שנ׳`, sub: `מחכים כאן, ליד המחסום · ${fare}` });
+      else { const t = eta(id) + RAMP_T; prompt({ keys: [], text: `${to} · עולים בעוד ${rnd(t)} שנ׳`, sub: `יוצאת בעוד ${rnd(t + F.dwell)} שנ׳ · ${fare}` }); }
       return;
     }
     prompt(null);
@@ -340,6 +362,7 @@ export function createFerry(E) {
     else if (phase === 'open' && (locked.length || aboard)) follow(dt, x0, z0, h0);
     scan(dt);
     if (skip) skipStep(dt);
+    rushStep();
     if (dock) dockStep(dt, dock.id);
     for (const id of ['A', 'B']) if (!dock || dock.id !== id) setGate(id, false, dt);
     if (real) divert(dt);

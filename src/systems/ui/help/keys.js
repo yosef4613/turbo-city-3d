@@ -139,7 +139,7 @@ export function barFor(s) {
         break;
       }
       if (s.sub && !(m ? m.interact || m.f : s.place)) add('F', 'המשפט הבא'); // F אחד בשורה: מה שהוא באמת עושה (engine.pressE)
-      const boost = s.bike ? 'לדווש חזק' : 'ניטרו', off = s.bike ? 'לרדת מהאופניים' : s.boat ? 'לרדת מהסירה (ליד מזח או חוף)' : 'יציאה מהרכב', on = s.aboard || 'כניסה לרכב'; // (r6-bikes)
+      const boost = s.bike ? 'לדווש חזק' : 'ניטרו', off = s.bike ? 'לרדת מהאופניים' : s.boat ? 'לרדת מהסירה (ליד מזח או חוף)' : 'יציאה מהרכב'; // (r6-bikes) aboard — מה E יעשה כאן, או null כשאין לידך רכב
       if (m) {
         id = s.inCar ? 'mission-car' : 'mission-foot';
         if (m.keys) { for (const q of m.keys) add(q[0], q[1], q[2]); add('J', 'הוראות המשימה'); break; } // השלב מציג את המקשים שלו (מנוף, מלגזה)
@@ -152,7 +152,7 @@ export function barFor(s) {
         else if (m.type === 'chase' && s.inCar) add('Shift', m.mode === 'pursue' ? 'ניטרו — להדביק אותו' : 'ניטרו — לברוח', true);
         add('J', 'הוראות המשימה');
         if (s.inCar) { if (m.type !== 'stunt' && m.type !== 'chase' && !s.tractor) add('Shift', boost); if (m.need !== 'foot') add('E', off); }
-        else if (m.need !== 'vehicle' && m.need !== 'role') { if (m.id === 'm01') add('W A S D', 'הליכה'); /* שחקן חדש */ add('Shift', 'ריצה'); add('E', on); }
+        else if (m.need !== 'vehicle' && m.need !== 'role') { if (m.id === 'm01') add('W A S D', 'הליכה'); /* שחקן חדש */ add('Shift', 'ריצה'); if (s.aboard) add('E', s.aboard); }
         add('M', 'מפה');
       } else if (s.inCar) {
         id = 'car';
@@ -162,7 +162,7 @@ export function barFor(s) {
       } else {
         id = 'foot';
         if (s.place) add('F', s.place, true);
-        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); add('E', on, !!s.aboard); add('Shift', 'ריצה'); if (s.phones) add('R', 'רדיו'); if (!s.place) add('רווח', 'קפיצה');
+        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (s.aboard) add('E', s.aboard, true); add('Shift', 'ריצה'); if (s.phones) add('R', 'רדיו'); if (!s.place) add('רווח', 'קפיצה');
       }
     }
   }

@@ -375,6 +375,13 @@ export default function createPlayer() {
     if (r && Math.abs(r.y - foot.y) < 1.2 && Math.hypot(r.x - foot.x, r.z - foot.z) < dv && !missionHere()) return { rack: r.i };
     return v && v.type === 'bicycle' ? { vid: id } : null;
   }
+  // E ייכנס עכשיו לרכב? אותו סדר כמו הכניסה עצמה, בלי ליצור ובלי לשחרר כלום (שורת המקשים)
+  function canGetIn() {
+    if (state === 'exit') return true; // יורד עכשיו: הרכב לידו
+    if (state !== 'foot' || !controlEnabled || guided || pup || cut || fly) return false;
+    if (V().nearest(foot.x, foot.z, ENTER_RADIUS, enterable) || boatBeside()) return true;
+    const C = ctx.api('city'); return !!(!missionHere() && C.parkedLook && C.parkedLook(foot.x, foot.z));
+  }
   function missionHere() {
     const M = ctx.api('missions'), a = M && M.active ? M.active() : null;
     if (!a) return false;
@@ -647,6 +654,7 @@ export default function createPlayer() {
     savedVehicle: () => { const v = vid && V().get(vid), p = position(), n = v || (lastVid && V().get(lastVid)); return n && (v || Math.hypot(n.x - p.x, n.z - p.z) < 300) ? n.id : null; },
     lastVehicle: () => (lastVid && V().get(lastVid) ? lastVid : null),
     enter: (id) => enter(id),
+    canGetIn,
     /** מרפסת גבוהה (rooms/highdeck.js): p = { ground(x, z) → y | null, boxes?: [{minX, maxX, minZ, maxZ, top}] } או null */
     // r5-port: הקרקע שעומדים עליה זזה (סיפון המעבורת, port/ferry.js): מזיז את יוסף ואת המצלמה איתה, בלי לעצור הליכה. jump — קפיצה בלי החלקה בציור
     drift(dx, dz, dh = 0, jump = false) {
