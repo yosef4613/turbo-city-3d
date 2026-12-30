@@ -36,7 +36,7 @@ export function createCars(S) {
   function tick(env) {
     const { now, V } = env, dt = Math.max(0.02, Math.min(0.25, now - (lastT || now - 0.05))); lastT = now;
     // r6-cpu: הרשימה לתוך מערך קבוע (vehicles.listInto), והבחירה של הקרובים בלי מערך זוגות ומיון של הכול
-    const list = (V && (V.listInto ? V.listInto(_list) : V.list && V.list())) || [];
+    const list = (V && (V.listInto ? V.listInto(_list, true) : V.list && V.list())) || [];
     const L = env.lis;
     let n = 0;
     let pv = null;
@@ -69,7 +69,7 @@ export function createCars(S) {
       }
     }
     // צופר
-    if (env.horn && env.playerMode === 'drive' && !(chV.length && chMine[0] && chV[0].type === 'bicycle')) S.loop('horn:player', 'horn', { on: 1, v: 1, low: env.playerKind === 'truck' || env.playerKind === 'bus' ? 1 : 0 }, { sub: 'player', prio: 5, fast: true });
+    if (env.horn && env.playerMode === 'drive' && !(chV.length && chMine[0] && (chV[0].type === 'bicycle' || chV[0].type === 'horse'))) S.loop('horn:player', 'horn', { on: 1, v: 1, low: env.playerKind === 'truck' || env.playerKind === 'bus' ? 1 : 0 }, { sub: 'player', prio: 5, fast: true });
     // צעדים
     if (env.playerMode === 'foot' && env.playerPos) {
       const k = env.playerPos.kmh || 0;
@@ -83,12 +83,13 @@ export function createCars(S) {
 
   // (r6-bikes) אופניים: בלי מנוע ובלי צמיגים. שלי: מדוושים — שקשוק שרשרת עדין כל חצי סיבוב; מתגלגלים — תקתוק גלגל חופשי;
   // H — פעמון. (הצלילים קיימים: clockTick, ding)
-  let tickT = 0, bellDown = false;
+  let tickT = 0, bellDown = false, hoofK = 0;
   function bike(env, v, dt) {
     const p = env.V && env.V.pedals ? env.V.pedals(v.id, _ped) : null;
     if (!p) return;
-    if (env.horn && !bellDown) S.play('ding', { v: 0.45 }, { sub: 'player', prio: 3 });
+    if (env.horn && !bellDown) S.play(p.horse ? 'neigh' : 'ding', { v: 0.45 }, { sub: 'player', prio: 3 });
     bellDown = !!env.horn;
+    if (p.horse) { const k = Math.floor((p.a * 2) / Math.PI); if (k !== hoofK && !p.air && p.kmh > 0.6) S.play('hoof', { v: 0.18 + Math.min(0.3, p.kmh * 0.008) }, { sub: 'player', prio: 2 }); hoofK = k; return; }
     if ((tickT -= dt) > 0 || p.kmh < 2) return;
     if (p.on) { tickT = Math.max(0.2, 0.43 - p.kmh * 0.008); S.play('clockTick', { v: 0.16 }, { sub: 'player', prio: 1 }); }
     else { tickT = Math.max(0.055, 1.4 / p.kmh); S.play('clockTick', { v: 0.22 }, { sub: 'player', prio: 1 }); }
@@ -96,7 +97,7 @@ export function createCars(S) {
   const _ped = {};
 
   function voice(env, v, mine, now, dt) {
-    if (v.type === 'bicycle') { if (mine) bike(env, v, dt); return; }
+    if (v.type === 'bicycle' || v.type === 'horse') { if (mine) bike(env, v, dt); return; }
     const T = telemetryOf(env.V, v.id, v, now), kind = env.kindOf ? env.kindOf(v.type) : 'car';
     const p = prev.get(v.id) || { kmh: T.kmh, gear: T.gear, load: T.load, nitro: 0, x: v.x, z: v.z, t: now, shiftT: 0 };
     const pos = mine ? null : { x: v.x, y: (v.y || 0) + 0.7, z: v.z };
@@ -111,6 +112,9 @@ export function createCars(S) {
     let nOn = false;
     if (kind === 'boat') {
       S.loop('eng:' + key, 'boat', { s: cl(T.kmh / 60), v: v.type === 'boat_s720' ? 0.18 : 1 }, o); // מפרשית — כמעט בלי מנוע
+    } else if (kind === 'air') { // r5-fly: מסוק — הלהבים; מטוס — מנוע בוכנה נמוך
+      if (T.rpm < 60) { /* כבוי */ } else if (v.type.startsWith('heli')) S.loop('eng:' + key, 'heli', { s: cl(T.rpm / 2500), v: (mine ? 0.9 : 1) * cl(T.rpm / 1800) }, o);
+      else S.loop('eng:' + key, 'motor', { rpm: Math.round(T.rpm * 1.25 * dop), load: 0.35 + 0.6 * cl(T.load), cyl: 4, kind: 'truck', v: mine ? 0.95 : 1, ev: 0, lite: mine ? 0 : 1 }, o);
     } else {
       let load = T.load;
       if (T.gear > p.gear && p.gear > 0 && T.kmh > 8) { p.shiftT = now + 0.14; if (mine) S.play('gearShift', { v: 0.8 }, { sub: 'player', prio: 3 }); }

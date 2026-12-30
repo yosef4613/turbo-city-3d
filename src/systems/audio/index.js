@@ -50,6 +50,7 @@ const HOST_NAME = { mordechai: 'מרדכי', shmuel: 'שמואל' };
 const LIVE_BY = 'בשידור חי מקול חי מיוזיק';
 const FB_COMPOSERS = [{ id: 'kol_turbo', name: 'קול טורבו' }, { id: 'classic', name: 'קלאסי' }, { id: 'simcha', name: 'שמחה' }];
 
+const SOFT = /^(bicycle|horse)$/; // בלי דלתות, מנוע ורדיו
 export default function create() {
   let ctx = null, A = null, radio = null, voices = null, host = null, cars = null, amb = null, demo = null, shows = null, planes = null, flash = null;
   let health = null, renderer = null;                               // בריאות השמע (health.js) והרינדור מראש (lib/render.js)
@@ -294,8 +295,8 @@ export default function create() {
     on('vehicle:landed', (e) => { const v = V().get(e.vid); const p = { v: Math.min(1.4, 0.35 + (+e.airtime || 0) * 0.6) }; if (envBox.env && e.vid === envBox.env.playerVid) ui('land', p, 4); else if (v) sfxAt('land', p, v.x, v.z); });
     on('vehicle:destroyed', (e) => { const v = V().get(e.vid); if (v) sfxAt('boom', { v: 1 }, v.x, v.z, { ref: 30, max: 500, prio: 5, echo: 0.3 }); });
     on('vehicle:in-water', (e) => { const v = V().get(e.vid); if (v) sfxAt('splashBig', { v: 1 }, v.x, v.z, { prio: 4 }); });
-    on('player:enter-vehicle', (e) => { if (e && e.type === 'bicycle') return; ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.8 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.55 }); setDriving(true); });
-    on('player:exit-vehicle', (e) => { const v = e && V().get(e.vid); if (v && v.type === 'bicycle') { setDriving(false); return; } ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.7 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.5 }); setDriving(false); });
+    on('player:enter-vehicle', (e) => { if (e && SOFT.test(e.type)) return; ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.8 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.55 }); setDriving(true); });
+    on('player:exit-vehicle', (e) => { const v = e && V().get(e.vid); if (v && SOFT.test(v.type)) { setDriving(false); return; } ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.7 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.5 }); setDriving(false); });
     on('money:changed', (e) => { if (e.reason === 'load' || !e.delta) return; ui(e.delta > 0 ? 'coin' : 'spend', { v: 0.8 }, 4); });
     on('mission:started', (e) => { ui('missionStart', { v: 0.8 }, 5); if (voices && e.id) voices.prefetch(String(e.id) + '.'); });
     on('mission:step', (e) => { if (e.index > 0) ui('ding', { v: 0.5 }, 4); });
@@ -332,7 +333,7 @@ export default function create() {
     on('ui:choice', () => ui('click', { v: 0.7 }, 4));
     on('traffic:hit', (e) => { if (Number.isFinite(e.x)) sfxAt('crashLight', { v: 0.7 }, e.x, e.z); });
     on('city:prop-broken', (e) => { if (Number.isFinite(e.x)) sfxAt('clank', { v: 0.8 }, e.x, e.z); });
-    on('transit:arrived', (e) => { if (Number.isFinite(e.x)) sfxAt(e.kind === 'train' ? 'trainHorn' : 'airBrake', { v: 0.7 }, e.x, e.z, { ref: 20, max: 250, prio: 2 }); });
+    on('transit:arrived', (e) => { if (Number.isFinite(e.x)) sfxAt(e.type === 'steam' ? 'steamWhistle' : e.kind === 'freight' ? 'dieselHorn' : e.kind === 'train' ? 'trainHorn' : 'airBrake', { v: e.kind === 'train' ? 0.45 : 0.7 }, e.x, e.z, { ref: 20, max: 250, prio: 2 }); });
     on('core:mode', (e) => { mode = e.mode || 'play'; applyMode(); if (radio) radio.setActive(radioLive()); syncSources(); ktNow(); });
     on('core:ready', () => setTimeout(() => { booted = true; syncSources(); }, 0));
     on('audio:voice-start', (e) => {
@@ -384,7 +385,7 @@ export default function create() {
   const listening = () => head || inCar();
   // (r6-bikes) על אופניים: בלי רדיו ובלי דלתות
   function onBike() {
-    try { const vid = P().vehicle ? P().vehicle() : null, v = vid ? V().get(vid) : null; return !!v && v.type === 'bicycle'; } catch (e) { return false; }
+    try { const vid = P().vehicle ? P().vehicle() : null, v = vid ? V().get(vid) : null; return !!v && SOFT.test(v.type); } catch (e) { return false; }
   }
   /* תחנת יוטיוב: נשמעת ברכב במצב משחק (כמו כל תחנה). נבדק גם בלי הקשר שמע — יוטיוב לא צריך אותו. השידור החי — אותו דבר (וגם בקטע מצולם, כמו המלחין) */
   function choirEnv() {
@@ -604,11 +605,15 @@ export default function create() {
     play(soundId, o = {}) {
       if (!A || A.ac.state !== 'running' || (!ONE[soundId] && !LOOP[soundId])) return null;
       const pos = Number.isFinite(o.x) && Number.isFinite(o.z) ? { x: o.x, y: Number.isFinite(o.y) ? o.y : 1, z: o.z } : null;
-      const v = o.volume != null ? +o.volume : 1, h = 's' + nextHandle++;
-      if (o.loop || !ONE[soundId]) { loops.set(h, { name: soundId, p: { v, on: 1, rate: o.rate }, o: pos ? { pos, ref: 10, max: 140, prio: 3 } : { sub: 'ui', prio: 4 } }); return h; }
-      return A.S.play(soundId, { v, rate: o.rate }, pos ? { pos, ref: 10, max: 140, prio: 3 } : { sub: 'ui', prio: 4 }) ? h : null;
+      const v = o.volume != null ? +o.volume : 1, h = 's' + nextHandle++, at = pos ? { pos, ref: o.ref || 10, max: o.max || 140, prio: o.prio || 3 } : { sub: 'ui', prio: 4 };
+      if (o.loop || !ONE[soundId]) { loops.set(h, { name: soundId, p: { v, on: 1, rate: o.rate, ms: o.ms, d: o.d, mo: o.mo }, o: at }); return h; }
+      return A.S.play(soundId, { v, rate: o.rate, d: o.d }, at) ? h : null;
     },
+    /** לולאה במקום שזז או משתנה (מנופי הנמל): המיקום ו-mo (0..1, כמה המנוע עובד) מתעדכנים במקום, בלי הקצאה */
+    tune(handle, x, y, z, mo) { const L = loops.get(handle); if (!L) return false; if (L.o.pos) { L.o.pos.x = x; L.o.pos.y = y; L.o.pos.z = z; } L.p.mo = mo; return true; },
     stop(handle) { loops.delete(handle); },
+    /** צליל מתמשך שזז (רכבת): מקום, עוצמה ומהירות ms לידית שכבר מתנגנת. false — הידית לא קיימת (צריך play מחדש) */
+    move(handle, o) { const L = loops.get(handle); if (!L) return false; if (L.o.pos && Number.isFinite(o.x)) { L.o.pos.x = o.x; L.o.pos.y = o.y; L.o.pos.z = o.z; } if (o.volume != null) L.p.v = o.volume; if (o.ms != null) L.p.ms = o.ms; return true; },
     /** מקום שקט: רעשי העיר (רכבים, רוח, ציפורים) יורדים ל-k (0..1) ברכות; 1 — חזרה. לא נוגע בשיחות, בממשק וברדיו */
     quiet(k) { quietK = Math.max(0, Math.min(1, Number.isFinite(+k) ? +k : 1)); if (A && mode === 'play') subLevels(); return quietK; },
     /** מוזיקה כלית של מקום בעולם (מופע המזרקות של מגדל הרקיע, r3-skytower): spec של makeSong (המלחין התזמורתי — בלי שירה),

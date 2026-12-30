@@ -54,12 +54,16 @@ export const JOBS = {
     const layout = computeLayout(cfg, n), b = buildHouse8(layout, cfg, ground);
     return { b, f: far ? buildHouse8Far(layout, cfg, ground, b.bases) : null };
   },
+  // הדגמים של "טורבו אוויר" (vehicles/air/models_shop.js): מערכים בלבד
+  'air.shop': async ({ id }) => (await import('../systems/vehicles/air/models_shop.js')).shopData(id),
   // רמת הביניים של דגם רכב (vehicles/mesh_car.js); הגלגל משותף לכמה דגמים ב-Worker — נשלח עותק
   'vehicle.l1': async ({ type }) => { const s = (await import('../systems/vehicles/mesh_car.js')).buildL1(type); if (s && s.wheel) { const u = { ...s.wheel.userData }; delete u.tcAlt; s.wheel = s.wheel.clone(); s.wheel.userData = u; } return s; }, // tcAlt — מצביע לגלגל הקרוב, שמצביע חזרה: האריזה נכנסה ללולאה ובנתה בחוט הראשי
   // העוצמה של הקלטה שפוענחה (audio/voices.js)
   'audio.gain': async ({ d, rate }) => (await import('../systems/audio/lib/loudness.js')).loudnessGain({ getChannelData: () => d, sampleRate: rate }),
   // בעלייה: מפת הנורמלים של הגלים (render/water.js)
   'water.normal': async ({ n }) => (await import('../systems/render/water_normal.js')).normalPixels(n),
+  // בעלייה: מסכת המים — חוף, עומק וזרימה (render/water_mask.js)
+  'water.mask': async () => (await import('../systems/render/water_mask.js')).maskPixels(),
   // בעלייה (core/prebuild.js): דגמי התפאורה של העיר — מכוניות חונות, רכבי תצוגה וריהוט רחוב
   'city.kinds': async () => (await import('../systems/city/street/kinds_job.js')).buildKinds(),
   // בעלייה (core/prebuild.js): הגאומטריה הקרובה של הרכב שהשחקן מתחיל בו (vehicles/geo_pack.js — כמו geo_worker.js)

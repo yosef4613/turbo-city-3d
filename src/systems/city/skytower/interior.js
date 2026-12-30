@@ -15,6 +15,7 @@
 // הכלים: ההולך והאנשים של הטרמינל (city/airport/terminal), מסך המעבר, ומצלמת הפנים המשותפת (רואים את יוסף מאחור).
 import * as THREE from 'three';
 import { offsetRing } from '../buildings.js';
+import { SKY } from './layout.js';
 import { makeFloor } from './interior_props.js';
 import { makeAtlas, materials, buildFloor, attach, doorSurf, signsGeometry, createCab, floorArgs, setLight } from './interior_link.js';
 import { createWalker } from '../airport/terminal/walker.js';
@@ -24,6 +25,7 @@ import { createInteriorView } from '../../../shared/interior_cam.js';
 import { lightHero, heroBack } from '../../../shared/interior_surf.js';
 import { walkDoor, arrive } from '../../../core/walkdoor.js';
 
+const FROMTOP = { x: SKY.C[0] - 26, y: 330, z: SKY.C[1] - 10, lx: SKY.C[0] - 520, ly: 60, lz: SKY.C[1] + 60, fov: 62 }; // הנוף מהתצפית, לתפריט הכרטיסים
 export const TICKET = 45;            // מחיר הכרטיס לתצפית (₪)
 const LIFT_S = 12;                    // משך הנסיעה במעלית
 const POOL = { high: { staff: 4, guard: 1, pax: 12, kid: 4 }, low: { staff: 3, guard: 1, pax: 8, kid: 3 } };
@@ -195,12 +197,12 @@ function enterTower({ ctx, V, start = 'lobby', t0, onExit }) {
   }
   function act(a) {
     if (a.id === 'exit') return; // יוצאים בהליכה, דרך הדלת
-    if (a.id === 'desk') { openMenu('desk', 'מגדל הרקיע — כרטיסים ומודיעין', [{ label: S.ticket ? 'כבר יש לך כרטיס לתצפית' : `כרטיס לתצפית, קומה 148 · ₪${TICKET}`, run: () => buyTicket() }, { label: 'מתי מופע המזרקות?', run: () => toast('כל כמה דקות, באגם שמול הכניסה — מהתצפית רואים אותו מלמעלה', 'info', 5000) }]); return; }
+    if (a.id === 'desk') { openMenu('desk', 'מגדל הרקיע — כרטיסים ומודיעין', [{ label: S.ticket ? 'כבר יש לך כרטיס לתצפית' : `כרטיס לתצפית, קומה 148 · ₪${TICKET}`, item: { verb: S.ticket ? 'כבר קנית' : 'לקנות כרטיס', art: { city: FROMTOP } }, run: () => buyTicket() }, { label: 'מתי מופע המזרקות?', item: { verb: 'לשאול', art: { city: { at: [SKY.C[0], SKY.C[1] + 30], d: 90, h: 34 } } }, run: () => toast('כל כמה דקות, באגם שמול הכניסה — מהתצפית רואים אותו מלמעלה', 'info', 5000) }]); return; }
     if (a.id === 'shop') { openMenu('shop', 'חנות המזכרות', [['דגם קטן של המגדל', 39], ['גלויה מהתצפית', 5], ['כובע מגדל הרקיע', 29]].map(([n, p]) => ({ label: `${n} · ₪${p}`, run: () => { if (call('economy', 'spend', p, 'skytower:shop') === false) toast(`אין מספיק כסף — ₪${p}`, 'coin'); else { S.bought++; toast(`קנית ${n} · ₪${p}`, 'shop'); } } }))); return; }
     if (a.id === 'cafe') { openMenu('cafe', 'קפה הרקיע', [['קפה', 12], ['מאפה', 14], ['מיץ תפוזים', 11]].map(([n, p]) => ({ label: `${n} · ₪${p}`, run: () => { if (call('economy', 'spend', p, 'skytower:cafe') === false) toast(`אין מספיק כסף — ₪${p}`, 'coin'); else toast(`${n} — בתיאבון, עם נוף של כל העיר`, 'shop'); } }))); return; }
     if (a.id === 'model') { toast('המגדל: 484 מטר, 27 נסיגות בספירלה, שלוש כנפיים סביב ליבה אחת', 'info', 5000); return; }
     if (a.id === 'map') { toast('מקומה 148 רואים את כל טורבו סיטי — מהנמל ועד הגבעות', 'map', 5000); return; }
-    if (a.id === 'lift') { if (floor.kind === 'lobby' && !S.ticket) { openMenu('lift', 'המעלית לתצפית', [{ label: `לקנות כרטיס · ₪${TICKET} ולעלות`, run: () => { if (buyTicket()) startLift(); } }]); return; } startLift(); return; }
+    if (a.id === 'lift') { if (floor.kind === 'lobby' && !S.ticket) { openMenu('lift', 'המעלית לתצפית', [{ label: `לקנות כרטיס · ₪${TICKET} ולעלות`, item: { name: 'תצפית קומה 148', note: '', say: 'כל טורבו סיטי מלמעלה, מהנמל ועד הגבעות', verb: 'לקנות ולעלות', art: { city: FROMTOP } }, run: () => { if (buyTicket()) startLift(); } }]); return; } startLift(); return; }
     if (a.id.startsWith('scope')) { startScope(a); return; }
   }
   // ---------- המעלית ----------

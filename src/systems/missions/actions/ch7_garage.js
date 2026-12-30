@@ -33,7 +33,9 @@ function spot(E, a) {
 function floorY(E, f, u0, v0, u1, v1, up = 0.07) { let y = -1e9; for (const [u, v] of [[u0, v0], [u1, v0], [u1, v1], [u0, v1], [(u0 + u1) / 2, (v0 + v1) / 2]]) { const q = rel(f, u, v); y = Math.max(y, E.api('world').heightAt(q.x, q.z) || 0); } return y + up; }
 const growthRoot = (E) => quiet(() => E.api('render').scene().getObjectByName('growth')) || null;
 const flag = (E, k, v) => { const A = E.api('missions'); return v === undefined ? A.flag(k) : A.setFlag(k, v); };
-const setTod = (E, h) => quiet(() => E.api('core').setTime(h));
+const setTod = (E, h, day) => quiet(() => E.api('core').setTime(h, day));
+// השעה שאליה הסרטון עובר כבר עברה היום — זה מחר (בלי זה: הסניף נבנה ביום שלישי בערב, ונגמר ביום שלישי בבוקר)
+const dayFor = (E, h) => quiet(() => { const t = E.api('core').time(); return h < t.tod - 0.01 ? t.day + 1 : t.day; });
 const tod = (E) => { const t = quiet(() => E.api('core').time()); return t && Number.isFinite(t.tod) ? t.tod : 12; };
 const nis = (n) => '₪' + new Intl.NumberFormat('he-IL').format(n);
 const route = (E, a, b) => { const net = E.env().net, p = net.count ? net.route(a, b) : null; return p && p.length > 1 ? p : [[a.x, a.z], [b.x, b.z]]; };
@@ -105,7 +107,8 @@ export const grow = {
     if (st.had && S.price > 0 && !flag(E, 'growth_story_' + n)) { flag(E, 'growth_story_' + n, true); E.api('economy').add(S.price, 'mission:' + M.id + ':refund'); st.note = S.price; } else if (paidNow) st.note = S.price;
     const y0 = floorY(E, f, ...o.box), cam = (st.cam = createCam(E)), h0 = s.hours ? s.hours[0] : tod(E), h1 = s.hours ? s.hours[1] : h0;
     let T = 0; let film = null, root = null, fr = null;
-    const sun = (k) => { if (s.hours) setTod(E, lerp(h0, h1, clamp(k))); };
+    st.day = s.hours ? dayFor(E, h0) : undefined;
+    const sun = (k) => { if (s.hours) setTod(E, lerp(h0, h1, clamp(k)), st.day); };
     const say = () => { if (st.note) E.notify(`${s.refundBy || 'זאב'} מחזיר לך את מה ששילמת: ${nis(st.note)}`, { kind: 'ok', urgent: true, ms: 5000 }); if (s.done) E.notify(s.done, { kind: 'ok', urgent: true, ms: 4000 }); };
     const setK = (k) => { root = growthRoot(E); if (!root || o.tower) return; root.scale.y = k; root.position.y = y0 * (1 - k); };
     const move = (c, sec) => cam.go(shotOf(E, { ...f, y: y0 }, c[0]), shotOf(E, { ...f, y: y0 }, c[1]), sec);
@@ -140,7 +143,7 @@ export const grow = {
   objective: (M, s) => s.objective + ` · ${KEY()} — דלג`,
   exit(M, s, st, E) {
     // דילוג / סוף: השלב נפתח ונשאר פתוח. יציאה מהמשימה באמצע (הפסקה, טעינה) — מסתירים את אתר הבנייה
-    if (st.skip || (st.seq && st.seq.done)) { st.open(); if (s.hours) setTod(E, s.hours[1]); if (st.skip && st.note) E.notify(`${s.refundBy || 'זאב'} מחזיר לך את מה ששילמת: ${nis(st.note)}`, { kind: 'ok', urgent: true, ms: 5000 }); } else if (!st.opened) quiet(() => E.api('growth').story(s.stage, null));
+    if (st.skip || (st.seq && st.seq.done)) { st.open(); if (s.hours) setTod(E, s.hours[1], st.day); if (st.skip && st.note) E.notify(`${s.refundBy || 'זאב'} מחזיר לך את מה ששילמת: ${nis(st.note)}`, { kind: 'ok', urgent: true, ms: 5000 }); } else if (!st.opened) quiet(() => E.api('growth').story(s.stage, null));
     if (st.finish) st.finish(); if (st.W.mem.siteSign && st.opened) { disposeTree(st.W.mem.siteSign); st.W.mem.siteSign = null; } if (st.neon) st.neon.dispose(); if (st.heliOff) st.heliOff();
     if (st.cam) st.cam.end(); cine(false); lock(E, false); if (!s.cutTo) dip(E, false, 450);
   },
@@ -444,7 +447,7 @@ const g_exit = {
   wantsInteract: () => true,
   enter(M, s, st, E) {
     const W = (st.W = world(M, E)), f = (st.f = site(E, s.site)); st.cam = createCam(E); st.C = createConvoy(E); st.t = 0; lock(E, true); cine(true);
-    if (SETS[s.set]) SETS[s.set](M, s, st, E); if (s.time) E.setTimeOfDay(s.time); else if (s.tod) setTod(E, s.tod);
+    if (SETS[s.set]) SETS[s.set](M, s, st, E); if (s.time) E.setTimeOfDay(s.time); else if (s.tod) setTod(E, s.tod, dayFor(E, s.tod));
     const dest = spot(E, s.to); st.cars = s.cars.map((c) => { const vid = W.car(c.type, atSite(f, c.from[0], c.from[1], c.turn || 0)); if (!vid) return null; quiet(() => V(E).setLights(vid, true)); if (c.siren) quiet(() => V(E).setSiren(vid, true)); return { vid, way: wayOut(E, f, [c.from, ...(c.way || []), ...s.way], dest) }; }).filter(Boolean);
     for (const c of st.cars) st.C.add(c.vid, 0);
     for (const w of s.wave || []) { const q = rel(f, ...w.at), l = rel(f, ...s.way[0]); W.npc(w.char, { x: q.x, z: q.z, h: headingOf(l.x - q.x, l.z - q.z) }); }

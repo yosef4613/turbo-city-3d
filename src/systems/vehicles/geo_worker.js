@@ -15,8 +15,8 @@ self.onmessage = (e) => {
     return;
   }
   try {
-    const r = packGeo(type, lod, style, custom || null);
-    if (!r) { self.postMessage({ type, lod, ok: false }); return; }
+    const r = packGeo(type, lod, style, custom);
+    if (!r) { self.postMessage({ type, lod, key, ok: false }); return; }
     self.postMessage({ type, lod, key, ok: true, G: r.G }, r.tr);
     if (e.data.again) forgetCar(type, lod);
   } catch (err) {

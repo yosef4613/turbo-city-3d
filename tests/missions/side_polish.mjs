@@ -48,7 +48,7 @@ try {
     await tp(x === 958 ? x - 5 : x, x === 958 ? z : z - 5, x === 958 ? Math.PI / 2 : Math.PI, 260); await shot('sign_' + signs.length);
     const r = await h.ev(([x, z]) => {
       let best = null; const V = {};
-      window.__TC3D.api('render').scene().traverse((o) => { if (!o.isMesh || !o.material || !o.material.map || !o.geometry || o.geometry.type !== 'PlaneGeometry' || !o.material.map.image || !o.material.map.image.getContext) return; o.updateWorldMatrix(true, false); const e = o.matrixWorld.elements, d = Math.hypot(e[12] - x, e[14] - z); if (d < 0.6 && !best) best = o; });
+      window.__TC3D.api('render').scene().traverse((o) => { if (!o.isMesh || !o.material || !o.material.map || !o.geometry || !o.geometry.attributes.position || o.geometry.attributes.position.count > 400 || !o.material.map.image || !o.material.map.image.getContext) return; o.updateWorldMatrix(true, false); if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const e = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld), d = Math.hypot(e.x - x, e.z - z); /* מרכז הלוח: החלקים ממוזגים לרשת אחת (static_prop.js) */ if (d < 0.6 && !best) best = o; });
       if (!best) return null;
       const c = best.material.map.image, g = c.getContext('2d'), W = c.width, H = c.height, px = g.getImageData(0, 0, W, H).data, bg = [px[(30 * W + 30) * 4], px[(30 * W + 30) * 4 + 1], px[(30 * W + 30) * 4 + 2]];
       const ink = (x0, x1) => { let n = 0; for (let y = 24; y < H - 24; y++) for (let x = x0; x < x1; x++) { const i = (y * W + x) * 4; if (Math.abs(px[i] - bg[0]) + Math.abs(px[i + 1] - bg[1]) + Math.abs(px[i + 2] - bg[2]) > 90) n++; } return n; };

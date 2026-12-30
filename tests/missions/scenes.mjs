@@ -1,9 +1,9 @@
 // בדיקת במאי הסצנות (src/systems/missions/scenes.js) על סצנות אמיתיות מהסיפור: m01.s2 (זאב), m06 (שוקי), m08 (שבתאי),
-// m16 (יעקב), שבתאי ויוני יחד, וסצנה עם הגדרה כתובה (cast / open / act / close).
+// m07 (מנשה ושמואל), m09 (גדעון), שבתאי ויוני יחד, וסצנה עם הגדרה כתובה (cast / open / act / close).
 // בודק: אין הקפצות מול העיניים (גם יוסף), הדמויות במקום ומסתכלות נכון, הפה רק עם הקול, המצלמה לא בקיר ולא מתחת לקרקע,
 // הסוף חלק (אין קפיצת מצלמה מעל 1.5 מ' בין פריימים), השליטה חוזרת, onDone פעם אחת, דילוג על שורה ועל סצנה, stop באמצע, דמות שנעלמת.
 // צילומים (960×540) של כל שוט → $TC3D_SHOTS או <tmp>/tc3d_shots/scenes.
-// שימוש: node tests/missions/scenes.mjs [--dist=תיקייה] [--only=m01,m06,m08,m16,pair,spec,skip,stop,gone,crowd,give,path,aside] [--no-shots]
+// שימוש: node tests/missions/scenes.mjs [--dist=תיקייה] [--only=m01,m06,m07,m08,m09,pair,spec,skip,stop,gone,crowd,give,path,aside] [--no-shots]
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -18,7 +18,9 @@ const argv = process.argv.slice(2);
 const arg = (k) => (argv.find((a) => a.startsWith(`--${k}=`)) || '').slice(k.length + 3);
 const only = arg('only').split(',').filter(Boolean);
 const storyIds = arg('story').split(',').filter(Boolean); // --story=m01,m02 — משחקים את המשימה עצמה ובודקים כל סצנה שיש בה, גם את שיחת הסיום
-const want = (k) => !storyIds.length && (!only.length || only.includes(k));
+const sideIds = arg('side').split(',').filter(Boolean); // --side=bus5.stop,118.sale | --side=all — הסצנות של סיפורי הצד עם 3 דמויות ומעלה, במקום האמיתי שלהן
+const SIDE3 = ['118.open', '118.sale', 'air.healA', 'air.healB', 'bus5.stop', 'bus5.last', 'gemach.keys', 'z_kite.ship', 'z_parcel.guestA', 'z_parcel.guestB'];
+const want = (k) => !storyIds.length && !sideIds.length && (!only.length || only.includes(k));
 const shots = !argv.includes('--no-shots');
 const DIST = path.resolve(arg('dist') || process.env.TC3D_DIST || path.join(ROOT, 'dist'));
 if (!arg('dist')) {
@@ -34,7 +36,7 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '-
 const solver = fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), 'utf8');
 const mission = (id) => { for (let c = 1; c <= 6; c++) { const m = JSON.parse(fs.readFileSync(path.join(ROOT, `data/story/missions_ch${c}.json`), 'utf8')).missions.find((x) => x.id === id); if (m) return m; } return null; };
 // השיחה הראשונה פנים אל פנים במשימה, לפי הנתונים (בלי מזהה קשיח): קודם עם scene, אחרת כל talk מסוג scene
-const firstTalk = (id) => { const t = mission(id).steps.filter((s) => s.type === 'talk' && (s.kind || 'scene') === 'scene' && (s.npc !== false || s.scene)); return (t.find((s) => s.scene) || t[0]).id; };
+const firstTalk = (id) => { const t = mission(id).steps.filter((s) => s.type === 'talk' && (s.kind || 'scene') === 'scene' && (s.npc !== false || s.scene)); const s = t.find((x) => x.scene) || t[0]; return s ? s.id : null; };
 // השורות של שבתאי ויוני יחד ב-m08 (באיזה שלב שלא יהיו)
 const pairLines = () => { const has = (l) => Array.isArray(l) && l.some((x) => x.char === 'shabtai') && l.some((x) => x.char === 'yoni'); for (const s of mission('m08').steps) for (const l of [s.lines, s.say && s.say.lines]) if (has(l)) return l; return []; };
 
@@ -54,7 +56,7 @@ const PAGE = () => {
     return !h || h.distance > L * 0.97;
   };
   const R = window.__scn = { pops: [], ypop: 0, mouth: [], bad: [], maxMs: 0, done: 0, prev: {}, lastSeq: 0, seen };
-  R.reset = () => { R.pops = []; R.ypop = 0; R.mouth = []; R.bad = []; R.over = null; R.maxMs = 0; R.done = 0; R.prev = {}; };
+  R.reset = () => { R.pops = []; R.block = {}; R.ypop = 0; R.mouth = []; R.bad = []; R.over = null; R.maxMs = 0; R.done = 0; R.prev = {}; };
   // n צעדים; ציור בסוף
   R.adv = (n) => {
     for (let k = 0; k < n; k += 3) {
@@ -75,8 +77,21 @@ const PAGE = () => {
           // הופעה או קפיצה — מותרת רק מחוץ לתמונה
           const pc = prevCam || cam();
           if (jump > 0.5 && ((seen(g.x, g.y + 1.4, g.z) && seen(g.x, g.y + 1.4, g.z, pc)) || (was && seen(was.x, g.y + 1.4, was.z, pc))) && !(was === undefined && R.had && R.had.includes(a.id))) R.pops.push([a.id, st.phase, +jump.toFixed(2), st.index]);
-          if (g.talking && !(st.started && st.who === a.id)) R.mouth.push([a.id, st.index]);
+          const sp = T.api('missions').speaking && T.api('missions').speaking(); // שורה של התור (עומד ליד יוסף) שעוד נשמעת כשהסצנה נפתחת
+          if (g.talking && !(st.started && st.who === a.id) && !(sp && sp.char === a.id)) R.mouth.push([a.id, st.index]);
           R.prev[a.id] = { x: g.x, z: g.z };
+        }
+      }
+      // מישהו שמסתיר: גוף על הקו שבין המצלמה למי שהשוט עליו, או צמוד לעדשה בתוך התמונה (לא בזמן מעבר בין שוטים)
+      if (st.shot && st.shotT > 0.7) {
+        const C = cam().position, e = cam().matrixWorld.elements, fx = -e[8], fz = -e[10], fl = Math.hypot(fx, fz) || 1;
+        const all = [['yosef', y.x, y.z], ...N().list().map((id) => { const g = N().get(id); return g && !g.ride ? [id, g.x, g.z] : null; }).filter(Boolean)], on = all.find((q) => q[0] === st.on);
+        for (const q of all) {
+          if (q[0] === st.on) continue;
+          const dx = q[1] - C.x, dz = q[2] - C.z, d = Math.hypot(dx, dz), f = (dx * fx + dz * fz) / fl;
+          let why = st.shot !== 'over' && f > 0.2 && d < 0.9 && f / d > 0.8 ? 'עדשה' : null;
+          if (on) { const ox = on[1] - C.x, oz = on[2] - C.z, L = Math.hypot(ox, oz) || 1, k = (dx * ox + dz * oz) / L; if (k > 0.3 && k < L - 0.5 && Math.abs(dx * oz - dz * ox) / L < 0.22) why = 'על הקו'; }
+          if (why) { const key = q[0] + ' ' + why + ' ' + st.shot + ':' + st.on; R.block[key] = (R.block[key] || 0) + 3; }
         }
       }
       prevCam = cam().clone();
@@ -121,7 +136,7 @@ const PAGE = () => {
       }
       let max = 0, p = cam().position.clone();
       for (let i = 0; i < 70 && !S().active(); i++) { T.stepOnly(1); const q = cam().position; max = Math.max(max, q.distanceTo(p)); p = q.clone(); }
-      Object.assign(rec, { pops: R.pops, ypop: R.ypop, mouth: R.mouth, bad: R.bad.length, badAt: R.bad[0], over: R.over, max: +max.toFixed(2), film: (T.api('missions').active() || {}).type === 'lapse', ended: !S().active() || S().state() !== first, hudAfter: S().active() ? '' : document.querySelector('.tcui').dataset.hud || '' });
+      Object.assign(rec, { pops: R.pops, block: Object.entries(R.block).filter((x) => x[1] > 24), ypop: R.ypop, mouth: R.mouth, bad: R.bad.length, badAt: R.bad[0], over: R.over, max: +max.toFixed(2), film: (T.api('missions').active() || {}).type === 'lapse', ended: !S().active() || S().state() !== first, hudAfter: S().active() ? '' : document.querySelector('.tcui').dataset.hud || '' });
       R.scenes.push(rec);
       inside = false;
       return out;
@@ -176,12 +191,13 @@ async function runScene(page, tag, { minCast = 1, minShots = 2 } = {}) {
   }
   const tail = await page.evaluate(() => window.__scn.tail());
   if (shots) { await page.evaluate(() => window.__TC3D.render()); await page.screenshot({ path: path.join(SHOTS, `${tag}_zz_after.png`) }).catch(() => {}); }
-  const r = await page.evaluate(() => { const R = window.__scn; return { pops: R.pops, ypop: R.ypop, mouth: R.mouth, bad: R.bad, maxMs: Math.round(R.maxMs), done: R.done }; });
+  const r = await page.evaluate(() => { const R = window.__scn; return { pops: R.pops, ypop: R.ypop, mouth: R.mouth, block: R.block, bad: R.bad, maxMs: Math.round(R.maxMs), done: R.done }; });
   console.log(`  ${tag}: ${kinds.join(' → ')} · צעד כבד ביותר ${r.maxMs} מ"ש`);
   if (!kinds.length) console.log('  אין שוטים: ' + JSON.stringify(await page.evaluate(() => window.__scn.lastTries || null)));
   ok(`${tag}: דמויות על הבמה (${final && final.cast})`, final && final.cast >= minCast && !final.nocam);
   ok(`${tag}: לפחות ${minShots} שוטים`, kinds.length >= minShots, kinds.length + '');
   ok(`${tag}: אף דמות לא צצה ולא קפצה מול המצלמה`, !r.pops.length, JSON.stringify(r.pops.slice(0, 4)));
+  { const b = Object.entries(r.block).filter((x) => x[1] > 24); ok(`${tag}: אף אחד לא עומד מול המצלמה`, !b.length, JSON.stringify(b)); }
   ok(`${tag}: יוסף לא מוקפץ`, r.ypop < 0.5, r.ypop.toFixed(2) + " מ'");
   ok(`${tag}: הדמות מדברת, והפה רק עם הקול`, talkSeen && !r.mouth.length, JSON.stringify(r.mouth.slice(0, 3)));
   ok(`${tag}: כולם במקום ומסתכלים נכון`, face && face.every((f) => f.arrived && f.off < 0.5 && f.err < 0.5), JSON.stringify(face));
@@ -211,6 +227,7 @@ try {
       const f = [];
       if (s.kinds.length < 1) f.push('אין שוטים');
       if (s.pops.length) f.push('קפיצה מול המצלמה ' + JSON.stringify(s.pops.slice(0, 2)));
+      if (s.block.length) f.push('עומד מול המצלמה ' + JSON.stringify(s.block));
       if (s.ypop >= 0.5) f.push('יוסף הוקפץ ' + s.ypop.toFixed(1));
       if (s.mouth.length) f.push('פה בלי קול ' + JSON.stringify(s.mouth.slice(0, 3)) + ' ×' + s.mouth.length);
       if (s.gone.length) f.push('לא על הבמה: ' + s.gone.join());
@@ -219,12 +236,24 @@ try {
       ok(`${t} ${s.lead}${s.car ? ' (ברכב)' : ''}: ${s.kinds.join(' → ')}`, !f.length, f.join(' · '));
       if (f.length) console.log('    ' + JSON.stringify(s.last).slice(0, 900));
     });
-    ok(`${id}: היו סצנות (${res.scenes.length}), בלי שגיאות`, (res.scenes.length > 0 || ['m16', 'm18'].includes(id) /* מביימות בעצמן (createSeq), לא דרך scenes.play */) && !page.errs.length, page.errs.slice(0, 2).join(' | '));
+    ok(`${id}: היו סצנות (${res.scenes.length}), בלי שגיאות`, (res.scenes.length > 0 || !firstTalk(id) || id === 'm18' /* מביימות בעצמן (createSeq, give), לא דרך scenes.play */) && !page.errs.length, page.errs.slice(0, 2).join(' | '));
     await page.close();
   }
-  for (const id of ['m01', 'm06', 'm08', 'm16']) {
+  for (const key of sideIds.includes('all') ? SIDE3 : sideIds) {
+    const [sid, step] = key.split('.'), J = JSON.parse(fs.readFileSync(path.join(ROOT, `data/story/side/${sid}.json`), 'utf8')), steps = J.steps || Object.values(J.missions || J.stories || {})[0].steps, i = steps.findIndex((x) => x.id === step), at = (i >= 0 && steps[i].scene && steps[i].scene.at) || {}, page = await open(); console.log('— סיפור צד: ' + key);
+    const r = await page.evaluate(async ([id, i, at]) => {
+      const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), R = window.__scn; if (i < 0 || !M.list().some((m) => m.id === id)) return { why: 'אין סיפור או שלב כזה' };
+      if (P.vehicle()) { P.exit(true); T.step(60); } if (Number.isFinite(at.x)) P.teleport(at.x, at.z, at.h || 0); T.step(40); R.reset(); M.start(id, { force: true, from: i }); R.had = [];
+      for (let k = 0; k < 400 && !M._scenes.active(); k++) { const a = M.active(); if (a && a.need === 'foot' && P.vehicle()) P.exit(true); else if (a && a.target && k % 40 === 39) P.teleport(a.target.x, a.target.z, P.position().heading); T.stepOnly(5); }
+      return { on: M._scenes.active(), why: JSON.stringify(M.active()).slice(0, 300) };
+    }, ['ss_' + sid, i, at]);
+    ok(`${key}: הסצנה התחילה`, !!r.on, r.why); if (r.on) await runScene(page, key, { minCast: 3, minShots: 1 });
+    await page.close();
+  }
+  for (const id of ['m01', 'm06', 'm07', 'm08', 'm09']) { // m16, m18: הפגישות עם יעקב מביימות בעצמן (port_meet, משרד הקניון)
     if (!want(id)) continue;
     const step = firstTalk(id);
+    if (!step) { ok(`${id}: יש שיחה פנים אל פנים לבדוק`, false, 'השלב השתנה — לבחור משימה אחרת ברשימה'); continue; }
     console.log('— ' + step);
     const page = await open();
     const r = await toStep(page, id, step);

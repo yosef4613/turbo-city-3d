@@ -705,6 +705,14 @@ else if (fKind == 5.0 || fKind == 8.0) {
   // גלי פח (מחסנים) / מכולה: צלעות אנכיות; במחסן — שורת חלונות עליונה
   float rib = sin(f.x * 6.2832) * 0.5 + 0.5;
   float ribAA = 1.0 - smoothstep(0.3, 0.8, aa.x * 2.0);
+  // מכולה מפורטת (containers.js): מסגרת חלקה מסביב, ובקצה — דלתות עם מוטות נעילה, בלי צלעות
+  float cFr = 0.0, cDoor = 0.0, cAx = aa.x * 1.4, cAy = aa.y * flH * 1.4;
+  if (fKind == 8.0 && ex > 0.5) {
+    cFr = 1.0 - smoothstep(0.42 - cAx, 0.42 + cAx, min(f.x, floor(ex) - f.x));
+    cFr = max(cFr, 1.0 - smoothstep(0.15 - cAy, 0.15 + cAy, min(f.y, 2.59 - f.y)));
+    cDoor = step(abs(ex - 8.0), 0.2);
+    ribAA *= (1.0 - cFr) * (1.0 - cDoor);
+  }
   base *= mix(1.0, 0.82 + 0.18 * rib, ribAA);
   rough = 0.55; metal = 0.25;
   if (fKind == 8.0) {
@@ -712,6 +720,24 @@ else if (fKind == 5.0 || fKind == 8.0) {
     base *= (0.85 + 0.25 * dirt) * (0.93 + 0.09 * blot);
     base *= 1.0 - 0.25 * exp(-max(f.y, 0.0) * 2.0);
     rough = 0.6; metal = 0.3;
+    if (ex > 0.5) {
+      base *= 1.0 - 0.26 * cFr;
+      base = mix(base, vec3(0.20, 0.085, 0.035), 0.55 * smoothstep(0.52, 0.74, dirt) * (exp(-max(f.y, 0.0) * 3.2) + 0.35 * cFr)); // חלודה בקורה התחתונה ובמסגרת
+      float cu = abs(f.x - 4.0);
+      if (cDoor > 0.5) {
+        base *= 1.0 - 0.55 * (1.0 - smoothstep(0.05, 0.05 + cAx * 2.0, cu)) - 0.12 * (1.0 - cFr) * step(0.5, fract(f.y * 1.35)); // המישק בין הדלתות, ופח אופקי
+        float cb = 1.0 - smoothstep(0.06, 0.06 + cAx * 1.6, min(abs(cu - 0.95), abs(cu - 2.8)));
+        float ch = (1.0 - smoothstep(0.045, 0.045 + cAy * 2.0, abs(f.y - 1.05))) * (step(0.95, cu) * step(cu, 1.5) + step(2.25, cu) * step(cu, 2.8)); // ידית קצרה לכל מוט
+        float cg = (1.0 - smoothstep(0.13, 0.13 + cAx, abs(cu - 3.55))) * step(abs(fract(f.y * 1.55) - 0.5), 0.13); // צירים
+        base = mix(base, vec3(0.40, 0.41, 0.42), max(max(cb, ch) * 0.62, cg * 0.75) * step(0.08, f.y));
+      } else if (ex > 20.0) {
+        // מספר המכולה: שתי שורות קטנות של תווים ליד הפינה העליונה, ומתחת לרכה — פס לכלוך
+        vec2 cq = vec2((f.x - (ex - 9.0)) / 0.62, (f.y - 1.86) / 0.2); vec2 ci = floor(cq);
+        float cn = step(0.0, cq.x) * step(ci.x, 10.0) * step(0.0, cq.y) * step(ci.y, 1.0) * step(ci.x, 10.0 - ci.y * 0.0 - (1.0 - ci.y) * 4.0);
+        vec2 cc = fract(cq); cn *= step(0.18, cc.x) * step(cc.x, 0.86) * step(0.18, cc.y) * step(cc.y, 0.9) * step(0.28, h21(floor(cc * vec2(3.0, 4.0)) + ci * 7.0 + seed));
+        base = mix(base, vec3(0.80), cn * nf * 0.9);
+      }
+    }
   } else if (ex > 0.5) {
     float m = bmask(vec2(0.5, f.y), vec2(0.0, ex - 2.0), vec2(1.0, ex - 0.8), vec2(1e-4, aa.y * flH));
     glass = m * 0.8;
@@ -1029,7 +1055,7 @@ if (uNight > 0.004 && vWPos.y < 40.0 && uCheap.w < 0.5) {
 export const leanFacade = (kinds) => facadeHook(leanFrag(FACADE_FRAG, kinds));
 function patchFacade(mat) {
   mat.onBeforeCompile = facadeHook(FACADE_FRAG);
-  mat.customProgramCacheKey = () => 'tc3d-facade-10';
+  mat.customProgramCacheKey = () => 'tc3d-facade-11';
   return mat;
 }
 function facadeHook(frag) {
@@ -1047,6 +1073,12 @@ function facadeHook(frag) {
           float ny = (vec4(normal, 0.0) * viewMatrix).y;
           vec3 sk = mix(uSkyHor, uSkyTop, 0.55);
           vec3 am = mix(uSkyHor * 0.36, sk, 0.5 + 0.5 * ny);
+          // (r8-beauty) קירות בלילה: פחות ירח ושמיים על הטיח, ולמטה אור עמום וחם — כדי שהחלונות והפנסים יבלטו. ביום אין שינוי
+          if (openK && uNight > 0.0) {
+            vec3 cyn = mix(vec3(0.58, 0.53, 0.46), vec3(1.14), 1.0 - exp(-max(vFac.y, 0.0) * 0.11));
+            am *= mix(vec3(1.0), cyn * 0.70, uNight);
+            outgoingLight -= uNight * (reflectedLight.indirectDiffuse * (1.25 - min(cyn, vec3(1.0))) + reflectedLight.directDiffuse * 0.5);
+          }
           outgoingLight += diffuseColor.rgb * am * uAmb;
         }
         if (uCheap.y < 0.5 && cGlass > 0.001) {
@@ -1090,9 +1122,9 @@ function patchGround(mat, key) {
 // אותם שני חומרים בלי הטקסטורות — רק כדי להגיש את התוכניות שלהם בתחילת הטעינה (core/slow_shaders.js). אותו קוד ואותו מפתח
 export const facadeProbe = () => patchFacade(new THREE.MeshLambertMaterial({ vertexColors: true }));
 export const groundProbe = () => patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-5');
-export function makeMaterials() {
+export function makeMaterials(goodsLater = false) { // goodsLater — city ממלא את uGoodsTex בעצמו לפני הציור הראשון
   U.uGndTex.value = groundTex();
-  if (!U.uGoodsTex.value) U.uGoodsTex.value = buildGoodsTex();
+  if (!U.uGoodsTex.value && !goodsLater) U.uGoodsTex.value = buildGoodsTex();
   // r4-gfx-buildings: Lambert ולא Standard — ההשתקפות, ברק השמש והשמיים מחושבים בשיידר עצמו (FACADE_FRAG), כך שחישוב
   // ה-PBR ושלוש הדגימות ממפת הסביבה מיותרים. את אור השמיים המפוזר (שהגיע ממפת הסביבה) נותן uAmb*.
   const facade = patchFacade(new THREE.MeshLambertMaterial({ vertexColors: true }));

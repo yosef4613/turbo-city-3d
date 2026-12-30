@@ -30,9 +30,21 @@ def levels(a):
     speech = 10 * np.log10(np.mean(10 ** (act / 10)))
     return speech, db > max(speech - 40, -55)
 
+def cut_tail(a):
+    """הקול נקטע ממש: ב-20 מ"ש האחרונים הוא עדיין בעוצמה של דיבור, או שלא ירד לעומת 60 המ"ש שלפניהם.
+    המודל החדש לא מוסיף שקט אחרי המילה האחרונה, אבל הקול כן דועך עד הסוף, וזו לא קטיעה."""
+    speech, _ = levels(a); db = lambda x: 10 * np.log10((x.astype(np.float64) ** 2).mean() + 1e-12)
+    t20, before = db(a[-FR:]), db(a[-4 * FR:-FR])
+    return t20 > max(speech - 16, -50) or (t20 > max(speech - 28, -50) and t20 > before - 4)
+
+def tight(a):
+    """פחות מ-80 מ"ש של שקט אחרי הקול: אז בודקים גם שהמילה האחרונה נשמעה שלמה"""
+    speech, _ = levels(a)
+    return 10 * np.log10((a[-int(.08 * SR):].astype(np.float64) ** 2).mean() + 1e-12) > speech - 25
+
 def check_signal(a, text):
     reasons = []
-    if len(a) < SR // 2: return ['הקלטה קצרה מחצי שנייה'], {}
+    if len(a) < SR * (.5 if len(words(text)) > 1 else .3): return ['הקלטה קצרה מדי'], {}
     speech, voiced = levels(a)
     v = np.where(voiced)[0]
     if speech < -45 or not len(v): return ['אין דיבור'], {}
@@ -52,11 +64,11 @@ def check_signal(a, text):
     return reasons, {'dur': round(len(a) / SR, 2), 'cps': round(cps, 1), 'gap': round(gap, 2), 'lead': round(lead, 2), 'trail': round(trail, 2), 'tail_db': round(float(t80 - speech), 1)}
 
 # ---------- תמלול והשוואה ----------
-def transcribe(path, mime='audio/wav'):
+def transcribe(path, mime='audio/wav', think=None):
     body = {'contents': [{'parts': [
         {'text': 'תמלל מילה במילה את ההקלטה בעברית, בדיוק כפי שנשמעת, בלי לתקן ובלי להשלים. מספרים כתוב במילים. החזר רק את התמלול.'},
         {'inline_data': {'mime_type': mime, 'data': base64.b64encode(open(path, 'rb').read()).decode()}}]}],
-        'generationConfig': {'temperature': 0}}
+        'generationConfig': {'temperature': 0, **({'thinkingConfig': {'thinkingLevel': think}} if think else {})}}
     for k in range(4):
         c, j = gemini_tts.req('POST', '/models/%s:generateContent' % ASR_MODEL, body)
         if c == 200:
@@ -95,14 +107,20 @@ def wer(ref, hyp):
 
 def check_file(path, text, asr=True, raw=None):
     """raw — ה-wav כמו שחזר מה-TTS (לפני חיתוך), כדי שקטיעה לא תוסתר"""
-    reasons, info = check_signal(load(path), text)
+    reasons, info = check_signal(load(path), text); near = False
     if raw:
-        rr, _ = check_signal(load(raw), text)
-        reasons += [x + ' [בגולמי]' for x in rr if x.startswith('קטיעה')]
+        ra = load(raw); near = tight(ra)
+        if cut_tail(ra): reasons.append('קטיעה בסוף [בגולמי]')
     if asr and not reasons:                            # לא מתמללים מה שכבר נפסל
-        hyp = transcribe(path, 'audio/ogg' if path.endswith('.ogg') else 'audio/wav')
-        e = wer(text, hyp); info.update(heard=hyp, wer=round(e, 3))
-        if e > MAX_WER: reasons.append('פער %.0f%% במילים, נשמע: %s' % (e * 100, hyp))
+        mime = 'audio/ogg' if path.endswith('.ogg') else 'audio/wav'
+        for think in ('low', None):                    # קודם תמלול זול; רק מה שנפל נבדק שוב בתמלול המלא
+            hyp = transcribe(path, mime, think); bad = []
+            e = wer(text, hyp); info.update(heard=hyp, wer=round(e, 3))
+            if e > MAX_WER: bad.append('פער %.0f%% במילים, נשמע: %s' % (e * 100, hyp))
+            r, h = words(text), words(hyp)
+            if near and r and h and fold(r[-1]) != fold(h[-1]) and not fold(''.join(h)).endswith(fold(r[-1])[1:]): bad.append('המילה האחרונה לא נשמעה שלמה: "%s" ולא "%s"' % (h[-1], r[-1]))
+            if not bad: break
+        reasons += bad
     return dict(ok=not reasons, reasons=reasons, **info)
 
 if __name__ == '__main__':

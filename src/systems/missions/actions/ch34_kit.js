@@ -43,7 +43,7 @@ export function clearShot(E, s) {
 }
 // בזמן שהמצלמה שלנו פעילה — "מצב סצנה": פסים, בלי מד מהירות, מפה, ארנק וכרטיס המשימה (הכתוביות, המטרה והמדים נשארים).
 // createCam(E, { hud: true }) — בלי מצב סצנה (מיני־משחק שצריך מסך מלא, קפיצה).
-let cineN = 0;
+let cineN = 0, callE = null, cineSaid = false;
 export function cine(on) {
   if (typeof document === 'undefined') return;
   const u = document.querySelector('.tcui');
@@ -51,17 +51,29 @@ export function cine(on) {
   if (!document.getElementById('tc-m34-cine')) {
     const st = document.createElement('style');
     st.id = 'tc-m34-cine';
-    st.textContent = ".tcui.m34cine .helpl{opacity:0!important;pointer-events:none}.tcui.m34cine[data-hud='cine'] .lbox{height:5vh}.tcui.m34cine[data-hud='cine'] .subs{bottom:8vh}.tcui.m34cine .hud .objective{top:calc(5vh + 12px)}";
+    st.textContent = ".tcui.m34cine .helpl{opacity:0!important;pointer-events:none}.tcui.m34cine[data-hud='cine'] .lbox{height:5vh}.tcui.m34cine[data-hud='cine'] .subs{bottom:8vh}.tcui.m34cine .hud .objective{top:calc(5vh + 12px)}.tcui.m34cine.m34act[data-hud='cine'] .hud .objective{opacity:1}";
     document.head.appendChild(st);
   }
   cineN = Math.max(0, cineN + (on ? 1 : -1));
   const want = cineN > 0;
+  if (!want) prompt(false);
   u.classList.toggle('m34cine', want);
   if (want) { if (!u.dataset.hud) u.dataset.hud = 'cine'; } else if (u.dataset.hud === 'cine') u.dataset.hud = '';
+  // שיחת טלפון באמצע סצנה — כתובית בלבד: בלי זה הטלפון הגדול כיסה שליש מהתמונה (m12 המפולת, עמודי המזח)
+  if (callE && want !== cineSaid) { cineSaid = want; try { const U = callE.ctx.api('ui'); if (U && U.scene) U.scene(want); } catch { /* */ } }
+}
+// באמצע סצנה כל הממשק מוסתר (ui.css, hud=cine). כשמחכים ללחיצה של השחקן — ההוראה "F — …" חייבת להיראות (m19 המנוע, m20 הקפיצה, הוו והכננת:
+// קודם לא היה כתוב שום דבר, ומי שלא ניחש F נשאר תקוע)
+let actOn = false;
+export function prompt(on) {
+  if (actOn === !!on || typeof document === 'undefined') return;
+  const u = document.querySelector('.tcui'); if (!u) return;
+  actOn = !!on; u.classList.toggle('m34act', actOn);
 }
 // מיני־משחק במסך מלא: כרטיס פירוט המשימה (שנסגר לבד רק בנסיעה) לא מסתיר אותו. J מחזיר אותו
 function hideBrief(E) { try { const u = E.ctx.api('ui'); if (u && u.closeBrief) u.closeBrief(); } catch { /* */ } }
 export function createCam(E, o = {}) {
+  callE = E;
   let a = null, b = null, fn = null, t = 0, T = 0, on = false, ease = true, beat = 0;
   const K = ['x', 'y', 'z', 'lx', 'ly', 'lz', 'fov'];
   const put = (s) => { if (!on) { on = true; mark(E); if (!o.hud) cine(true); else hideBrief(E); } player(E).cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.lx, ly: s.ly, lz: s.lz, fov: s.fov || 50, duration: 1e6, then: 'hold' }); };
@@ -78,6 +90,8 @@ export function createCam(E, o = {}) {
     track(f, sec = 0) { fn = f; a = b = null; t = 0; T = sec; const s = cur(); if (s) put(s); },
     tick(dt) { if (!on) return; t += dt; if ((beat += dt) > 5) { beat = 0; mark(E); } if (fn || b) { const s = cur(); if (s) put(s); } },
     on: () => on,
+    // רגע שבו השחקן בוחר או לוחץ: ההוראה, המקשים וההודעות חוזרים למסך, והמצלמה נשארת (hud(false) — חזרה לסצנה)
+    hud(v) { v = !!v; if (!!o.hud === v) return; o.hud = v; if (on) { cine(!v); if (v) hideBrief(E); } },
     end() { if (!on) return; on = false; if (!o.hud) cine(false); mark(E, held); a = b = fn = null; try { player(E).cameraCut(null); } catch { /* */ } },
   };
 }
@@ -86,6 +100,9 @@ export function sideShot(f, from, o = {}) {
   const dx = from.x - f.x, dz = from.z - f.z, L = Math.hypot(dx, dz) || 1, d = o.dist || 1.9, s = o.side || 1;
   return { x: f.x + (dx / L) * d * 0.6 - (dz / L) * d * s, y: f.y + (o.up ?? 0.6), z: f.z + (dz / L) * d * 0.6 + (dx / L) * d * s, lx: f.x, ly: f.y, lz: f.z, fov: o.fov || 44 };
 }
+
+// הוראת "היכנס ל…" כשעוד יושבים ברכב ליד הדלת: ברכב לא נכנסים, אז קודם אומרים לצאת
+export const walkIn = (E, text) => (E.pos().vid ? 'צא מהרכב (E) · ' : '') + text;
 
 // ---------- רצף רגעים ----------
 // beats: [{ start(), cam(cam), lines:[…], kind, min: שניות לפחות, tick(dt, t), until: () => bool, max, end() }]
@@ -164,11 +181,15 @@ export function showMeter(name, info) {
     const root = document.createElement('div');
     root.className = 'tc-m34';
     root.innerHTML = '<b></b><i><u></u></i><small></small>';
+    if (info.top) root.style.top = info.top; // מתחת לשורת המקשים
     document.body.appendChild(root);
     el = { root, b: root.querySelector('b'), u: root.querySelector('u'), s: root.querySelector('small'), key: '' };
     METERS.set(name, el);
   }
   const k = Math.round(clamp(info.k) * 100), key = info.label + '|' + k + '|' + (info.hint || '') + '|' + (info.color || '');
+  // רמז בן שתי שורות מתחת למטרה — הפס יורד מתחתיו ולא מכסה אותו (נבדק פעם בחצי שנייה)
+  const now = performance.now();
+  if (!(now - el.at < 500)) { el.at = now; const o = document.querySelector('.tcui .objective'), r = o && o.getBoundingClientRect(), top = Math.round(Math.max(96, r && r.height ? r.bottom + 8 : 0)); if (top !== el.top) { el.top = top; el.root.style.top = top + 'px'; } }
   if (key === el.key) return; // בלי נגיעה ב-DOM כשלא השתנה כלום
   el.key = key;
   el.b.textContent = info.label;

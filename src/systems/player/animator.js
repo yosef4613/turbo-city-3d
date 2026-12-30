@@ -394,6 +394,17 @@ export function pedalPose(p, ped, rig) {
   return p;
 }
 
+// סוס (r8-herd) — אחרי sitPose: ברכיים פתוחות לצדי האוכף, והגוף עולה ויורד עם הצעד: בטרוט קמים ויושבים, בדהירה רוכנים קדימה מעל האוכף,
+// ובקפיצה — כפופים אל הצוואר. ped = { a — פאזת הצעד, kmh, air }
+export function horsePose(p, ped, rig) {
+  const v = ped.kmh / 3.6, tr = Math.max(0, Math.min(1, (v - 1.5) / 2)), ga = Math.max(0, Math.min(1, (v - 6) / 3)), s = Math.sin(ped.a), c = Math.cos(ped.a), up = Math.max(0, s), air = ped.air ? 1 : 0;
+  p.hx = 0; p.hz += 0.05 - 0.06 * ga; p.hy += 0.012 * s * (1 - tr) + tr * (1 - ga) * 0.09 * up + ga * (0.08 + 0.025 * s) + 0.06 * air;
+  p.hp += 0.05 * tr + 0.3 * ga + 0.2 * air; p.sp += 0.03 * c * tr + 0.1 * ga; p.cp -= 0.03 * c * tr; p.hdp -= 0.06 * tr + 0.32 * ga + 0.2 * air; p.hr += 0.02 * c * (1 - ga); p.sr -= 0.015 * c * (1 - ga);
+  p.lx = -rig.bar.footX; p.rx = rig.bar.footX; p.lz -= 0.02; p.rz -= 0.02; p.lp = p.rp = -0.1; p.lyaw = 0.28; p.ryaw = -0.28; p.kneeL = 0.5; p.kneeR = -0.5;
+  const dz = -0.04 * c * tr - 0.12 * ga - 0.1 * air, dy = 0.02 * s * tr; p.ikLz += dz; p.ikRz += dz; p.ikLy += dy; p.ikRy += dy;
+  return p;
+}
+
 // ---------- פותר: תנוחה → עצמות ----------
 export function createSolver(char) {
   const b = char.bones;

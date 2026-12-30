@@ -14,6 +14,9 @@ export const APPS = [
   { id: 'contacts', name: 'אנשי קשר', icon: 'card', c: '#19a7c7' },
   { id: 'msg', name: 'הודעות', icon: 'msg', c: '#2fb36b' },
   { id: 'map', name: 'מפה', icon: 'map', c: '#2f8fd6' },
+  { id: 'camera', name: 'מצלמה', icon: 'camera', c: '#e0556a' }, // r8-goals: מצלמים דרך הטלפון (ui/camera.js)
+  { id: 'gallery', name: 'גלריה', icon: 'image', c: '#3aa6a0' }, // התמונות, האלבומים והמסך הגדול (apps/gallery.js)
+  { id: 'mycar', name: 'הרכב שלי', icon: 'fuel', c: '#d9772e' }, // r5-careers: דלק, מצב, שירות גרירה (apps/mycar.js)
   { id: 'garage', name: 'מוסך', icon: 'garage', c: '#e0a43a' },
   // מוסך טורבו גדל (apps/growth.js): השלבים, ההשקעה, ומדד טורבו מול מגה — אחרי שהמוסך נפתח (m02)
   { id: 'growth', name: 'טורבו גדל', icon: 'trophy', c: '#f5b700', when: (U) => !!(U.api('economy', 'unlocked', 'garage')) },
@@ -26,6 +29,10 @@ export const APPS = [
   { id: 'flights', name: 'טיסות', icon: 'plane', c: '#3f7fd8' },     // לוח הטיסות של השדה (apps/flights.js)
   { id: 'house', name: 'הבית', icon: 'home', c: '#3f9a6a' }, // r3-home8: בית השחקן — רמות, קנייה, הצצה (apps/house.js)
   { id: 'farm', name: 'החווה', icon: 'flower', c: '#5c9a3c', when: (U) => !!U.api('farm', 'info') }, // r7-farm: מההתחלה, כדי שאפשר יהיה למצוא את החווה (apps/farm.js)
+  { id: 'safari', name: 'ספארי', icon: 'paw', c: '#d8681f', when: (U) => !!U.api('safari', 'status') }, // r8-safari: הרשימה "צילמתי את כולן" (apps/safari.js)
+  { id: 'air', name: 'כלי טיס', icon: 'plane', c: '#1d6f9c', when: (U) => { const i = U.api('air', 'info'); return !!(i && i.app); } }, // r5-air-shop: ההאנגר והרישיונות (apps/air.js)
+  { id: 'boats', name: 'המעגן שלי', icon: 'anchor', c: '#1e8fa6' }, // r5-boats: חנות הסירות והסירות שלך (apps/boats.js)
+  { id: 'licenses', name: 'רישיונות', icon: 'wheel', c: '#2a74c4' }, // r5c-d: apps/licenses.js
   { id: 'save', name: 'שמירה', icon: 'save', c: '#4aa86a' },
   { id: 'settings', name: 'הגדרות', icon: 'gear', c: '#7d8c99' },
   { id: 'fish', name: 'יומן דגים', icon: 'fish', c: '#1b8fb8', when: (U) => !!U.api('fishing', 'journal') }, // הדיג הגדול (fishing/life/app.js)
@@ -53,14 +60,20 @@ export function createPhone(U) {
   const status = h('div', { class: 'status' }, timeEl, h('div', { class: 'r' }, sig.c, bat.c));
   const backBtn = h('button', { class: 'ib tc-interactive', title: 'חזרה', on: { click: () => back() } }, iconEl('back', 18, tok['tc-ink'], 'ico', 2.4));
   const ttl = h('div', { class: 'ttl' });
-  const head = h('div', { class: 'head home' }, backBtn, ttl);
+  // מסך גדול (B, או הכפתור): אותה אפליקציה על כל המסך — מעטפת לכל הטלפון. E או Esc מחזירים לטלפון
+  const bigBtn = h('button', { class: 'ib big-b tc-interactive', title: 'מסך גדול (B)', on: { click: () => setBig(!P.big) } }, iconEl('expand', 18, tok['tc-ink'], 'ico', 2.4));
+  const head = h('div', { class: 'head home' }, backBtn, ttl, bigBtn);
   const body = h('div', { class: 'pcont' });
   const callLayer = h('div', { class: 'call-layer' });
   const screen = h('div', { class: 'screen' }, h('div', { class: 'island' }), status, head, body, h('div', { class: 'homeln tc-interactive', title: 'מסך הבית', on: { click: () => home() } }, h('i')), callLayer);
   const phone = h('div', { class: 'phone' }, screen);
   const root = h('div', { class: 'phone-wrap', data: { mode: '' } }, phone);
 
-  const P = { open: false, app: 'home', stack: [], call: null, refreshT: null };
+  const P = { big: false, open: false, app: 'home', stack: [], call: null, refreshT: null };
+
+  // אריחי מסך הבית מצוירים פעם אחת (צל, מעבר ואייקון בקנבס לכל אחד), והאלמנט עובר מציור לציור של המסך
+  const tiles = new Map();
+  function tile(a) { const k = a.id + '@' + (window.devicePixelRatio || 1); let e = tiles.get(k); if (!e) tiles.set(k, (e = tileEl(a, 47))); return e; }
 
   // אריחי מסך הבית מצוירים פעם אחת (צל, מעבר ואייקון בקנבס לכל אחד), והאלמנט עובר מציור לציור של המסך
   const tiles = new Map();
@@ -75,9 +88,13 @@ export function createPhone(U) {
     U.emit('ui:phone-app', { app: view.app });
   }
   // מסך רחב (טאבלט) לאפליקציות עם הרבה כרטיסים: המוסך, הנכסים, הבית, הדברים שלי. בנסיעה נשאר טלפון צר, שרואים את הכביש
-  const WIDE = new Set(['garage', 'growth', 'business', 'bizinfo', 'house', 'stuff', 'stuffcat', 'fish', 'team', 'flights', 'news', 'goals']);
+  const WIDE = new Set(['garage', 'growth', 'business', 'bizinfo', 'house', 'stuff', 'stuffcat', 'fish', 'team', 'flights', 'news', 'goals', 'gallery', 'galbum', 'gphoto', 'ghang']);
   const isWide = () => root.classList.contains('tab');
-  function shape(app) { root.dataset.app = app; const p = U.playerPose && U.playerPose(); root.classList.toggle('tab', WIDE.has(app) && !(p && Math.abs(p.kmh || 0) > 8 && !isWide())); }
+  function shape(app) { root.dataset.app = app; const p = U.playerPose && U.playerPose(); root.classList.toggle('tab', P.big || WIDE.has(app) && !(p && Math.abs(p.kmh || 0) > 8 && !isWide())); }
+  function setBig(on, quiet) {
+    on = !!on; if (on === P.big) return false; const p = U.playerPose && U.playerPose(); if (on && (!P.open || P.call || root.dataset.mode || (p && Math.abs(p.kmh || 0) > 8))) return false;
+    P.big = on; root.classList.toggle('big', on); if (U.rootEl) U.rootEl.classList.toggle('phone-big', on); if (P.open && !P.call && !quiet) render(); U.emit('ui:phone-big', { on }); return true;
+  }
   // תמונה מצוירת (ui/shop/art.js, scenes.js) — נטענת פעם אחת, ונכנסת כשהיא מוכנה
   let art = null, artP = null;
   const loadArt = () => (art ? Promise.resolve(art) : (artP || (artP = Promise.all([import('./shop/art.js'), import('./shop/scenes.js'), import('./shop/goals_art.js')]).then(([a]) => (art = a.productArt)))).catch((e) => { artP = null; throw e; }));
@@ -260,7 +277,7 @@ export function createPhone(U) {
 
     map() {
       const box = h('div', { class: 'phmap' });
-      const W = 326, H = 330;
+      const W = P.big ? Math.round(Math.min(1500, innerWidth / (parseFloat(getComputedStyle(root).zoom) || 1) - 60)) : 326, H = P.big ? Math.round(W * 0.42) : 330;
       const cvx = hiCanvas(W, H);
       box.append(cvx.c);
       const pose = U.playerPose() || { x: 2000, z: 2000, heading: 0 };
@@ -442,6 +459,7 @@ export function createPhone(U) {
     refresh: () => refresh(), rerender: (focus) => { if (focus) P.focusId = focus; if (P.open && !P.call) render(); }, close: () => close(), openApp: (id, args) => openApp(id, args),
     back: () => back(), view: () => P.viewArgs, body, phoneRoot: root, isOpen: () => P.open, inCall: () => !!P.call,
     setMode: (m) => { root.dataset.mode = m || ''; },
+    big: () => P.big, setBig: (on) => setBig(on), focus: (id) => { const e = byId(id); if (e) nav.focus(e); },
     pic, app: (id) => appApis[id], hasView: (name) => !!VIEWS[name],
   };
   const appApis = {};
@@ -453,24 +471,29 @@ export function createPhone(U) {
   const hookAll = (name, ...a) => { for (const m of Object.values(appApis)) if (typeof m[name] === 'function') m[name](...a); };
 
   function bubble(m) { return h('div', { class: 'bubble' + (m.me ? ' me' : '') }, m.text, h('small', { dir: 'ltr', text: m.t || '' })); }
-  function jobIcon(id) { return { taxi: 'car', delivery: 'shop', ambulance: 'cross', tow: 'garage', ground: 'plane', races: 'flag', race: 'flag', photo: 'eye' }[id] || 'missions'; }
+  function jobIcon(id) { return { taxi: 'car', delivery: 'shop', ambulance: 'cross', tow: 'garage', ground: 'plane', port: 'anchor', races: 'flag', race: 'flag', photo: 'eye' }[id] || 'missions'; }
   function fmtTime(s) { const m = Math.floor(s / 60); return m + ':' + String(Math.floor(s % 60)).padStart(2, '0'); }
 
   // ===== שיחה =====
   // incoming: מסך "שיחה נכנסת" עם טבעות; אחרי רגע (או Enter) — "בשיחה" עם שעון וכתוביות
-  function startCall(ch, name) {
+  const RING = 2400; // הצלצול (audio/index.js: pre 2.3)
+  // out: יוסף הוא שמתקשר — "מתקשר…", ובלי כפתור מענה
+  function startCall(ch, name, out = false) {
+    setBig(false, true);
     P.call = { ch, name, t0: performance.now(), live: false, lines: [] };
     const cap = h('div', { class: 'cap', text: '' });
     const tm = h('div', { class: 'tm', dir: 'ltr' });
-    const lbl = h('div', { class: 'lbl', text: 'שיחה נכנסת…' });
+    const lbl = h('div', { class: 'lbl', text: out ? 'מתקשר…' : 'שיחה נכנסת…' });
     const okb = h('button', { class: 'cb ok tc-interactive', title: 'מענה', on: { click: () => answer() } }, iconEl('call', 28, tok['tc-bg'], 'ico', 2.4));
     const nob = h('button', { class: 'cb no tc-interactive', title: 'ניתוק', on: { click: () => endCall(true) } }, iconEl('call', 28, tok['tc-ink'], 'ico', 2.4));
-    const el = h('div', { class: 'call' }, lbl, h('div', { class: 'nm', text: name }), h('div', { class: 'rl', text: ch ? ch.role : '' }), h('div', { class: 'av' }, avatarEl(ch, 120, { glow: true })), tm, cap, h('div', { class: 'acts' }, nob, okb));
+    const el = h('div', { class: 'call' }, lbl, h('div', { class: 'nm', text: name }), h('div', { class: 'rl', text: ch && ch.id !== 'client' ? ch.role : '' }), h('div', { class: 'av' }, avatarEl(ch, 120, { glow: true })), tm, cap, h('div', { class: 'acts' }, nob, okb));
     el.style.setProperty('--cc', (ch && ch.color) || tok['tc-blue']);
     P.call.el = el; P.call.cap = cap; P.call.tm = tm; P.call.lbl = lbl;
+    if (out) okb.style.display = 'none';
     callLayer.replaceChildren(el);
-    P.call.answerT = setTimeout(answer, 1300);
+    P.call.answerT = setTimeout(answer, RING); // או כשהקול מתחיל (ui/index.js: voice-start)
   }
+  function callName(ch, name) { if (!P.call) return; P.call.ch = ch; P.call.name = name; const q = (c) => P.call.el.querySelector(c); q('.nm').textContent = name; q('.rl').textContent = ch && ch.id !== 'client' ? ch.role : ''; }
   function answer() {
     if (!P.call || P.call.live) return;
     clearTimeout(P.call.answerT);
@@ -478,6 +501,7 @@ export function createPhone(U) {
     P.call.t0 = performance.now();
     P.call.el.classList.add('live');
     P.call.lbl.textContent = 'בשיחה';
+    if (P.call.wait) { const [w, t] = P.call.wait; P.call.wait = null; callLine(w, t); }
   }
   // מי שמדבר עכשיו התחלף באמצע השיחה: השם, התפקיד, התמונה והצבע
   function callWho(ch, name) {
@@ -490,6 +514,7 @@ export function createPhone(U) {
   }
   function callLine(who, text) {
     if (!P.call) return;
+    if (!P.call.live) { P.call.wait = [who, text]; return; } // עוד מצלצל: לא קוראים מה שנאמר לפני שענו (r8-clear)
     P.call.cap.replaceChildren(h('b', { text: who + ': ' }), text);
   }
   function endCall(byUser, closeAfter) {
@@ -543,7 +568,7 @@ export function createPhone(U) {
   function close() {
     if (!P.open) return false;
     if (P.call && P.call.live) { P.closeAfterCall = true; }
-    P.open = false;
+    setBig(false, true); P.open = false;
     root.classList.remove('on');
     hookAll('onClose');
     clearTimeout(P.refreshT);
@@ -563,6 +588,7 @@ export function createPhone(U) {
       return code.startsWith('Arrow');
     }
     if (code === 'Backspace') { back(); return true; }
+    for (const m of Object.values(appApis)) if (m.key && m.key(code)) return true; // אפליקציה עם מקשים משלה (תמונה בגלריה: חצים)
     return nav.key(code);
   }
 
@@ -582,13 +608,14 @@ export function createPhone(U) {
   }
 
   return {
-    root, open, close, art: loadArt, key, tick, refresh, startCall, callLine, callWho, endCall, dropCall, answer,
+    root, open, close, art: loadArt, key, tick, refresh, startCall, callName, callLine, callWho, endCall, dropCall, answer,
     get isOpen() { return P.open; },
     get app() { return P.call ? 'call' : P.app; },
     get inCall() { return !!P.call; },
     openApp: (id, args) => { if (!P.open) open('home'); openApp(id, args); },
-    get wide() { return P.open && !P.call && isWide(); }, get age() { return performance.now() - P.t0; },
-    cancel: () => Object.values(appApis).some((m) => typeof m.cancel === 'function' && m.cancel()), // תצוגה פתוחה בתוך אפליקציה (המוסך): E סוגר רק אותה
+    get wide() { return P.open && !P.call && (isWide() || P.big); }, get big() { return P.big; }, setBig: (on) => setBig(on), focus: (id) => { const e = byId(id); if (e) nav.focus(e); }, get age() { return performance.now() - P.t0; },
+    shrink: () => !!(appApis.gallery && appApis.gallery.cancel()) || setBig(false), // Esc: מהמצגת ומהמסך הגדול חוזרים לטלפון; מכל מקום אחר בטלפון — למשחק
+    cancel: () => Object.values(appApis).some((m) => typeof m.cancel === 'function' && m.cancel()) || setBig(false), // תצוגה פתוחה בתוך אפליקציה (המוסך): E סוגר רק אותה
     apps: appApis, hook: hookAll,
     back, home,
   };

@@ -8,14 +8,17 @@ import { createJournalHint, pageOpen } from './journal_hint.js';
 import { towJob } from './jobs/tow.js';
 import { ambulanceJob } from './jobs/ambulance.js';
 import { groundJob } from './jobs/ground.js';
+import { portJob } from './jobs/port.js';
 import { createDelivery } from './jobs/delivery.js';
 import { makeTaxiJob, tickTaxiLeavers } from './jobs/taxi.js';
 import { photoStep } from './jobs/photo.js';
 import { createGigs } from './jobs/gigs.js';
 import { closedNow } from '../city/synagogue/rides.js';
 import { palmStunt, palmRace } from './island.js';
-const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow', 'ground'];
-const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', ground: 'm07', photo: 'm05', races: 'm06' };
+import { northRally, rallyPrize, rallyDone } from './rally.js'; // r8-north
+import { realStunt, flight, fromEdge, RAMPS } from '../../shared/ramps.js';
+const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow', 'ground', 'port'];
+const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', ground: 'm07', port: 'm16', photo: 'm05', races: 'm06' };
 
 export function createSide(E, side, acts) {
   const jobs = (side && side.jobs) || {};
@@ -25,10 +28,11 @@ export function createSide(E, side, acts) {
   });
   const stunts = ((acts.stunts && acts.stunts.stunts) || []).map((s) => {
     const src = ((side && side.stunts) || []).find((x) => x.id === s.id) || {};
-    return { ...src, ...s, at: s.ramp };
+    const st = realStunt({ ...src, ...s }); // המקום, המידות והמהירות — shared/ramps.js
+    return { ...st, at: st.ramp };
   });
   // אי הדקל (r4-island): קפיצה ומסלול "סיבוב האי" — מוגדרים בקוד (island.js), בסוף הרשימות
-  races.push(palmRace());
+  races.push(palmRace(), northRally());
   { const st = palmStunt(); stunts.push({ ...st, ramp: { ...st.ramp, real: true }, at: st.ramp }); }
   const journalSrc = (side && side.journal) || { pages: [] };
   const pages = ((acts.journal && acts.journal.pages) || []).map((p) => ({ ...(journalSrc.pages.find((x) => x.id === p.id) || {}), ...p }));
@@ -59,9 +63,13 @@ export function createSide(E, side, acts) {
   // משימות צד על המשלוחים והמונית (jobs/gigs.js, data/jobs/gigs.json) — נפתחות לפי הדרגה
   let gigs = null;
 
+  // הקריירות החדשות (jobs/careers — נטענות ב-missions/index.js): {list, make(J, career, used)}
+  const CR = acts.careers || { list: [], make: () => null };
+  const careerOf = (id) => CR.list.find((c) => c.id === id) || null;
   const unlocked = (feature, after) => !!E.api('economy').unlocked(feature) || (after && E.isDone(after));
   const jobUnlocked = (id) => {
     const j = jobs[id];
+    { const c = careerOf(id); if (c) return unlocked('jobs:' + id, c.after); }
     if (id === 'races') return unlocked('jobs:races', JOB_AFTER.races);
     if (!j) return false;
     return unlocked(j.unlock || 'jobs:' + id, j.unlockAfter || JOB_AFTER[id]);
@@ -103,6 +111,8 @@ export function createSide(E, side, acts) {
 
   // ---------- עבודה → הגדרת משימה ----------
   function makeJob(job, from) {
+    const c = careerOf(job);
+    if (c) return CR.make({ E, here: from || E.pos(), dist, randomRoad, choosePoi, poiName, heb }, c, S.used[job] || (S.used[job] = []));
     const j = jobs[job];
     if (!j) return null;
     if (job === 'delivery' && dlv) {
@@ -138,6 +148,7 @@ export function createSide(E, side, acts) {
     if (job === 'ambulance') return ambulanceJob(J);
     if (job === 'tow') return towJob(J);
     if (job === 'ground') return groundJob(J);   // שירותי קרקע בשדה התעופה — jobs/ground.js
+    if (job === 'port') return portJob(J);   // משמרות בנמל — jobs/port.js
     return null;
   }
 
@@ -153,6 +164,7 @@ export function createSide(E, side, acts) {
   function raceDef(r, idx) {
     const drift = r.kind === 'drift';
     const n = Math.max(0, r.rivals || 0);
+    const best = S.racesWon[r.id];
     const rivals = [];
     for (let i = 0; i < n; i++) rivals.push({ car: 'rival', skill: Math.min(0.92, 0.42 + idx * 0.05 + i * 0.03), label: 'יריב ' + (i + 1) });
     return {
@@ -160,9 +172,9 @@ export function createSide(E, side, acts) {
       start: { at: { x: r.start.x, z: r.start.z }, time: r.time || null },
       intro: { kind: 'scene', lines: r.intro || [] },
       steps: [{ id: `race.${r.id}.s1`, type: 'race', raceId: r.id, objective: r.name, laps: r.laps || 1,
-        course: drift ? null : { start: r.start, checkpoints: r.checkpoints, loop: r.loop }, rivals, mustWin: !drift && n > 0,
+        course: drift ? null : { start: r.start, checkpoints: r.checkpoints, loop: r.loop }, rivals, mustWin: !drift && n > 0, clock: r.clock ? { best: best ?? null, medals: r.medals } : null,
         drift: drift ? { zone: r.zone, scoreTarget: r.scoreTarget || 20000, timeLimit: r.timeLimit || 90 } : null }],
-      reward: { money: r.reward || 500 }, done: [{ do: 'say', kind: 'scene', lines: r.win || [] }], fail: { kind: 'scene', lines: r.lose || [] },
+      reward: { money: r.clock ? rallyPrize(best) : r.reward || 500 }, done: [{ do: 'say', kind: 'scene', lines: r.clock && best != null ? [] : r.win || [] }], fail: { kind: 'scene', lines: r.lose || [] },
     };
   }
 
@@ -173,6 +185,9 @@ export function createSide(E, side, acts) {
     // ליד הזינוק של "סיבוב האי" (הכניסה לגשר) — הוא ההצעה, גם אם יש מירוצים קודמים שלא נוצחו
     const palm = races.findIndex((r) => r.id === 'race_palm');
     if (palm >= 0 && jobUnlocked('races') && S.racesWon.race_palm == null) { const p = E.pos(); if (p && dist(p, races[palm].start) < 350) nextRace = palm; }
+    // ראלי היער (r8-north): ליד שער הזינוק הוא תמיד ההצעה — מההתחלה, וגם אחרי שניצחו (שוברים את השיא)
+    const rally = races.findIndex((r) => r.id === 'race_north');
+    if (rally >= 0) { const p = E.pos(); if (p && dist(p, races[rally].start) < 260) nextRace = rally; else if (nextRace === rally) nextRace = -1; }
     if (nextRace >= 0) {
       const r = races[nextRace];
       cand.push({ id: 'race:' + r.id, kind: 'race', def: () => raceDef(r, nextRace) });
@@ -238,11 +253,15 @@ export function createSide(E, side, acts) {
     if (r.wrong) return;
     if (r.slow) { E.notify(`מהר יותר! צריך ${need} קמ"ש (היית ב-${Math.round(r.kmh)}) — נסה שוב`, { kind: 'warn' }); return; }
     // קפיצה מדומה: המרחק נגזר מהמהירות, ולכן מי שהגיע למהירות שנכתבה — הצליח (היה: "צריך 95", ב-105 "קצרה מדי")
-    const good = r.kmh >= need && (r.virtual || (r.distance || 0) >= st.minDist);
+    // ברכב איטי (need נמוך מהכתוב) — גם המרחק הנדרש קצר יותר: 75% ממה שהמהירות הזאת נותנת מהרמפה הזאת
+    const air = RAMPS[st.id] ? fromEdge(RAMPS[st.id], r) : { dist: r.distance || 0, air: r.airtime || 0 };
+    const minDist = RAMPS[st.id] ? Math.min(st.minDist, Math.round(flight(RAMPS[st.id], need).dist * 0.75)) : st.minDist;
+    const good = r.kmh >= need && (r.virtual || air.dist >= minDist);
+    if (st.real && air.dist > 4) E.flash(`${Math.round(air.dist)} מ' · ${air.air.toFixed(1)} שנ' באוויר`, 2600, good ? 'ok' : 'warn');
     if (!good && r.soft && !st.real) return; // קפיצונת מקרית — לא נחשבת ניסיון (רמפה אמיתית — כן)
     stuntCand = null;
-    if (good) { stuntCool = 6; stuntSuccess(st, Math.round((r.distance || 0) * 10 + (r.airtime || 0) * 100 + r.kmh)); }
-    else E.notify(r.kmh < need ? `מהר יותר: צריך ${need} קמ"ש` : `קפיצה קצרה מדי — צריך ${st.minDist} מ'`);
+    if (good) { stuntCool = 6; stuntSuccess(st, Math.round(air.dist * 10 + air.air * 100 + r.kmh)); }
+    else E.notify(r.kmh < need ? `מהר יותר: צריך ${need} קמ"ש` : `קפיצה קצרה מדי — צריך ${minDist} מ'`);
   }
   function nearRamp(p) {
     for (const st of stunts) {
@@ -274,6 +293,8 @@ export function createSide(E, side, acts) {
     allPhotoDefs: () => photos.map(photoDef),
     jobs() {
       const out = JOB_ORDER.map((id) => ({ id, name: jobs[id] ? jobs[id].name : id, available: jobUnlocked(id) }));
+      // open — הסיפור כבר פתח את הקריירה; available — גם הרישיון קיים (lic — מה חסר)
+      for (const c of CR.list) { const open = jobUnlocked(c.id), ok = !c.lic || CR.owned(c.lic); out.push({ id: c.id, name: c.name, available: open && ok, open, lic: open && !ok ? c.lic : null, career: true, after: c.after }); }
       out.push({ id: 'photo', name: jobs.photo ? jobs.photo.name : 'צילומים', available: jobUnlocked('photo') && photos.some((p) => !S.photos.includes(p.id)) });
       out.push({ id: 'races', name: 'מירוצים', available: jobUnlocked('races') && races.some((r) => !r.unlockAfter || E.isDone(r.unlockAfter)) });
       return out;
@@ -289,12 +310,13 @@ export function createSide(E, side, acts) {
         return k >= 0 ? raceDef(races[k], k) : null;
       }
       if (!jobUnlocked(id)) return null;
+      { const c = careerOf(id); if (c && c.lic && !CR.owned(c.lic)) return null; }
       inst.delete(id);
       return instFor(id);
     },
     completed(def, result) {
       if (def.kind === 'job') { S.jobsDone[def.job] = (S.jobsDone[def.job] || 0) + 1; inst.delete(def.job); S.rot++; if (def.gig && gigs) gigs.completed(def); }
-      if (def.kind === 'race') { const id = def.id.slice(5); S.racesWon[id] = Math.min(S.racesWon[id] ?? Infinity, Math.round((result && result.time) || 0)); S.rot++; }
+      if (def.kind === 'race') { const id = def.id.slice(5); if (id === 'race_north') rallyDone(E, S.racesWon[id], result); S.racesWon[id] = Math.min(S.racesWon[id] ?? Infinity, Math.round((result && result.time) || 0)); S.rot++; }
       if (def.kind === 'photo') { const id = def.id.slice(6); if (!S.photos.includes(id)) S.photos.push(id); S.rot++; }
     },
     failed(def) { if (def.kind === 'job') inst.delete(def.job); if (def.gig && gigs) gigs.failed(def); },

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "note": "לוגיסטיקה (missions/jobs/careers/logistics.js). מהמשחק הקודם: 039 MISSION_DEFS M-D4-01..03, M-E5-02/03, M-D5-02/03 — משאית קלה VH-TR-01, רישיון LIC-03, 220–360 שנ', 230 לדקה; actBonus ב-040 (קנס טעות 30, נקי +60).",
+  "pay": { "error": 30, "clean": 60 },
+  "time": { "round": { "base": 210, "perMeter": 0.085 }, "heavy": { "base": 130, "perMeter": 0.11 }, "dock": 300 },
+  "shops": [
+    { "poi": "old_town_market", "name": "המכולת בשוק" },
+    { "poi": "mall", "name": "הסופר ליד הקניון" },
+    { "poi": "city_square", "name": "המאפייה בכיכר" },
+    { "poi": "hospital", "name": "בית המרקחת ליד בית החולים" },
+    { "poi": "marina", "name": "חנות הציוד במרינה" },
+    { "poi": "promenade", "name": "הקיוסק בטיילת" },
+    { "poi": "gas_station_1", "name": "החנות בתחנת הדלק" },
+    { "poi": "science_museum", "name": "החנות של מוזיאון המדע" }
+  ],
+  "heavy": [
+    { "id": "generator", "name": "גנרטור", "to": ["hospital", "stadium", "radio_station"], "where": "גנרטור חירום" },
+    { "id": "drum", "name": "תוף כבלים", "to": ["sky_tower", "twin_towers", "science_museum"], "where": "כבל חשמל ראשי" },
+    { "id": "pipes", "name": "חבילת צינורות", "to": ["gas_station_4", "racetrack", "garage_turbo"], "where": "צינורות פלדה" }
+  ],
+  "colors": ["#2f7fd1", "#d8402f", "#2f9e5b"],
+  "lines": {
+    "round": {
+      "intro": [
+        { "id": "lg.round.i1", "char": "rivi", "text": "יוסף, סבב אספקה: שלוש חנויות מחכות לסחורה. המשאית כבר עמוסה וחונה בחצר המחסן." },
+        { "id": "lg.round.i2", "char": "rivi", "text": "לכל חנות שני ארגזים עם המספר שלה. תפתח את הדלת האחורית ותוריד רק את שלה." }
+      ],
+      "done": [{ "id": "lg.round.d1", "char": "rivi", "text": "שלוש החנויות קיבלו הכול. תא המטען ריק — ככה אני אוהבת." }]
+    },
+    "heavy": {
+      "intro": [
+        { "id": "lg.heavy.i1", "char": "yaakov", "text": "יוסף, יש לי מטען כבד על המשטח, והוא לא קשור. בלי שלוש רצועות אף משאית לא יוצאת לי מהחצר." },
+        { "id": "lg.heavy.i2", "char": "yaakov", "text": "ובדרך — סיבובים רחבים ובלימה מוקדמת. אם המטען מתחיל לזוז, תעצור ותהדק." }
+      ],
+      "done": [{ "id": "lg.heavy.d1", "char": "yaakov", "text": "קיבלתי טלפון, המטען הגיע שלם. ככה קושרים!" }]
+    },
+    "dock": {
+      "intro": [
+        { "id": "lg.dock.i1", "char": "yaakov", "text": "יוסף, צריך נהג שיודע רוורס. תכניס את המשאית ישר לרציף, עד הגומי, בלי לתת לו מכה." },
+        { "id": "lg.dock.i2", "char": "yaakov", "text": "מפרקים, ואז עוברים לרציף אחר להעמסה. תסתכל אחורה עם Q ותיקח את הזמן." }
+      ],
+      "done": [{ "id": "lg.dock.d1", "char": "yaakov", "text": "פעמיים בול באמצע. יש לך עין של נהג ותיק." }]
+    },
+    "fail": [{ "id": "lg.fail", "char": "yaakov", "text": "לא נורא. המשאית מחכה כאן, תחזור כשתרצה לנסות שוב." }]
+  }
+}

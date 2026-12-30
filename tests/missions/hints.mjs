@@ -89,7 +89,7 @@ try {
     ok('ניצוץ מעל דף יומן מ-300 מ\'', r.far >= 1, String(r.far));
     ok('הדף נאסף', r.collected && r.collected.id === pages[0].id, JSON.stringify(r.collected));
     const c = r.collect.last;
-    ok('רמז לקנייה אחרי איסוף: "דף נאסף … אפשר לקנות … · בטלפון"', r.collect.n >= 1 && c && c.kind === 'collect' && /דף נאסף/.test(c.text) && /אפשר לקנות/.test(c.text) && /בטלפון/.test(c.text), c && c.text);
+    ok('רמז לקנייה אחרי איסוף: "דף נאסף … אפשר לקנות … · איפה"', r.collect.n >= 1 && c && c.kind === 'collect' && /דף נאסף/.test(c.text) && /אפשר לקנות/.test(c.text) && /טלפון/.test(c.text), c && c.text);
     ok('הרמז — רק מה שיש עליו כסף, ובלי קולנוע/תאטרון/אצטדיון', c && c.price <= c.money && !BANNED.test(c.text), c && `₪${c.price} / ₪${c.money}`);
     const j = r.after.last;
     ok('עבודה הושלמה → רמז מסוג עבודה (רכב או שדרוג)', r.res.ok && r.after.n >= 1 && j && j.kind === 'job' && (j.cat === 'vehicle' || j.cat === 'upgrade') && !BANNED.test(j.text), JSON.stringify(r.res) + ' · ' + (j && j.text));

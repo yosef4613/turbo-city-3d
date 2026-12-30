@@ -232,7 +232,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     if (nearOn === 2) LOAD.approach(Math.max(0, d0 - 10));
     if (d0 > 45) { if (hintKey) hint('', null); for (const e of exits) { e.dIn.step(dt, null); if (e.lm) e.lm.set(e.dIn.amount); } if (call('player', 'mode') === 'drive') lastVeh = { x: p.x, z: p.z }; return; }
     const mode = call('player', 'mode');
-    if (mode === 'drive') { const id = call('player', 'vehicle'); if (id != null && inLot(p.x, p.z, 0.9)) { if (lastVeh) call('vehicles', 'teleport', id, { x: lastVeh.x, z: lastVeh.z, heading: p.heading }); } else lastVeh = { x: p.x, z: p.z }; }
+    if (mode === 'drive') { const id = call('player', 'vehicle'); const VA = api('vehicles').air; if (id != null && VA && VA.is && VA.is(id)) lastVeh = null; /* כלי טיס: הקירות נבדקים בטיסה עצמה */ else if (id != null && inLot(p.x, p.z, 0.9)) { if (lastVeh) call('vehicles', 'teleport', id, { x: lastVeh.x, z: lastVeh.z, heading: p.heading }); } else lastVeh = { x: p.x, z: p.z }; }
     else if (nearOn !== 2 && inLot(p.x, p.z, 0.1)) { const w = exits[0].stand; if (Math.hypot(p.x - w.x, p.z - w.z) > 0.6) call('player', 'teleport', pathStart ? pathStart.x : w.x, pathStart ? pathStart.z : w.z, p.heading); } // המפה עוד לא נטענה
     pose.x = p.x; pose.z = p.z; pose.y = p.y; pose.foot = mode === 'foot';
     for (const e of exits) { e.dIn.step(dt, pose); if (entering || inside) return; e.locked = !!e.dIn.locked; if (e.lm) e.lm.set(e.dIn.amount); }

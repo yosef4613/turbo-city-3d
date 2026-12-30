@@ -2,6 +2,7 @@
 // מימין — "לאן נוסעים?" (placelist.js): כל המקומות שנכנסים אליהם; בזום קרוב — סמל דלת לכל אחד.
 // במקלדת: הקלדה — חיפוש · ↑↓ Enter — ברשימה · ←→ / Shift+חצים — הזזה · Backspace — ביטול · Esc — החיפוש ואז המפה · M — סגירה.
 // השמות: הרובעים (בזום רחוק), המקומות והתחנות (בזום קרוב). הציור — רק כשמשהו השתנה.
+import { NORTH } from '../../shared/north.js';
 import { h, hiCanvas, clamp, rgba, nf1 } from './dom.js';
 import { iconEl, drawIcon } from './icons.js';
 import { drawBase, drawRoute, toScreen, toWorld } from './mapdata.js';
@@ -43,7 +44,7 @@ export function createFullMap(U) {
     pick: (r) => { U.setGps(gpsTargetOf(U, r), { user: true, label: r.name }); pick = r; flyTo(r.x, r.z); },
     cancel: () => { U.setGps(null, { user: true }); pick = null; V.dirty = true; },
     isDest,
-    onData: (items) => { doors = items; pick = items.find(isDest) || null; V.dirty = true; },
+    onData: (items) => { doors = items.filter((r) => !r.outdoor); /* מקום פתוח (r8-north) — יש לו סמל משלו */ pick = items.find(isDest) || null; V.dirty = true; },
     onFilter: (only) => { root.classList.toggle('only', only); V.dirty = true; },
     close: () => U.closeMap && U.closeMap(),
   });
@@ -111,13 +112,14 @@ export function createFullMap(U) {
       V.dirty = true;
     }
   }
-  const fitScale = () => Math.min(V.w, V.h) / 4300;
+  const Z0 = NORTH.z0;
+  const fitScale = () => Math.min(V.w / 4300, V.h / (4300 - Z0)); // Z0 — הצפון (r8-north): המפה ממשיכה עד ‎-1000
   const clampView = () => {
     V.s = clamp(V.s, fitScale() * 0.85, 3.2);
     // המרכז — כך שהתצוגה לא בורחת הרבה מעבר לעיר
     const hx = V.w / 2 / V.s, hz = V.h / 2 / V.s, m = 250;
     V.x = hx * 2 > 4000 + 2 * m ? 2000 : clamp(V.x, hx - m, 4000 + m - hx);
-    V.z = hz * 2 > 4000 + 2 * m ? 2000 : clamp(V.z, hz - m, 4000 + m - hz);
+    V.z = hz * 2 > 4000 - Z0 + 2 * m ? 2000 + Z0 / 2 : clamp(V.z, Z0 + hz - m, 4000 + m - hz);
   };
   const cam = () => ({ x: V.x, z: V.z, s: V.s, rot: 0, cx: V.w / 2, cy: V.h / 2, w: V.w, h: V.h });
   const localXY = (e) => {
@@ -187,7 +189,7 @@ export function createFullMap(U) {
       if (best) { U.setGps(gpsTargetOf(U, best), { user: true, label: best.name }); pick = best; list.reveal(best); V.dirty = true; return; }
     }
     const [wx, wz] = toWorld(c, sx, sy);
-    if (wx < 0 || wz < 0 || wx > 4000 || wz > 4000) return;
+    if (wx < 0 || wz < Z0 || wx > 4000 || wz > 4000) return;
     U.setGps({ x: wx, z: wz }, { user: true });
     pick = null; list.mark();
     V.dirty = true;
@@ -236,7 +238,7 @@ export function createFullMap(U) {
       g.restore();
     }
     // גבול העיר — מסגרת עדינה
-    const [ax, ay] = toScreen(c, 0, 0), [bx, by] = toScreen(c, 4000, 4000);
+    const [ax, ay] = toScreen(c, 0, Z0), [bx, by] = toScreen(c, 4000, 4000);
     g.strokeStyle = 'rgba(255,255,255,.08)';
     g.lineWidth = 1;
     g.strokeRect(ax, ay, bx - ax, by - ay);

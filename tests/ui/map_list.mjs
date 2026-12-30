@@ -77,7 +77,7 @@ const registry = () => ev(() => {
       clocktower: () => !!C.clocktower().info(), fortress: () => !!C.fortress().spot('cistern'), cable_top: () => !!C.cablecar().stations().top, cable_bottom: () => !!C.cablecar().stations().bottom,
     }[id] || (() => id.startsWith('garage_') && T.api('growth').interior().places().some((p) => 'garage_' + p.id === id)))(),
   };
-  return T.api('ui').places().map((p) => ({ ...p, known: !!(p.src === 'rooms' ? R.has(p.ref) : p.src === 'shop' ? shops.has(p.ref) : has.special(p.id)) }));
+  return T.api('ui').places().map((p) => ({ ...p, known: !!(p.outdoor /* מקום פתוח: אגם, מצפה, ראלי (r8-north) */ || (p.src === 'rooms' ? R.has(p.ref) : p.src === 'shop' ? shops.has(p.ref) : has.special(p.id))) }));
 });
 
 // ===== פתיחה =====
@@ -256,12 +256,14 @@ if (!process.argv.includes('--no-walk')) {
   const shops = list.filter((p) => p.src === 'shop');
   const pick = [...list.filter((p) => p.src === 'rooms'), ...list.filter((p) => ['mall', 'terminal', 'synagogue', 'skytower', 'player_home', 'neighbor_home'].includes(p.id) || p.id.startsWith('garage_')),
     ...[0, 1, 2, 3, 4].map((i) => shops[Math.floor((i * shops.length) / 5)])];
+  const only = (process.argv.find((a) => a.startsWith('--walk=')) || '').slice(7); if (only) pick.splice(0, pick.length, ...pick.filter((p) => p.id === only)); // ‎--walk=room_cruise — מקום אחד
   let walked = 0;
   const failed = [];
   for (const p of pick) {
     const ready = await ev((q) => {
       const T = window.__TC3D, C = T.api('city');
       const nOf = () => {
+        if (q.ref === 'cruise') return [0, 1]; // האונייה: היעד במפה הוא תחתית הכבש, ומשם עולים צפונה ופונים אל הדלת שבדופן
         if (q.src === 'rooms') { const d = C.rooms().places().find((r) => r.id === q.ref).doors.find((r) => !r.hidden); return d.out; }
         if (q.src === 'shop') { const d = C.inside().open().find((r) => r.bid === q.ref); return [d.nx, d.nz]; }
         if (q.id === 'mall') return C.mall().gates()[0].out;
@@ -276,6 +278,7 @@ if (!process.argv.includes('--no-walk')) {
       if (T.api('player').mode() === 'drive') T.api('player').exit();
       T.api('police').clear?.();
       T.api('player').teleport(q.x + nx * 2, q.z + nz * 2, Math.atan2(-nx, nz));
+      if (q.ref === 'cruise') for (let i = 0; i < 1500 && !C.cruise().info().down; i++) T.stepOnly(60); // עד שהאונייה קשורה והגשרון למטה
       T.step(20);
       return true;
     }, p).catch((e) => String(e));
@@ -283,6 +286,9 @@ if (!process.argv.includes('--no-walk')) {
     if (ready === true) {
       await page.keyboard.down('KeyW');
       for (let i = 0; i < 40 && !isIn; i++) { await step(6); await page.waitForTimeout(60); isIn = await inside(); }
+      if (p.ref === 'cruise' && !isIn) for (let i = 0, west = false; i < 160 && !isIn; i++) { // הכבש ארוך: עוד 15 מ' למעלה, ובראשו פונים מערבה
+        west = west || await ev(() => { const P = window.__TC3D.api('player'), q = P.position(); if (q.z > 2202.2) return false; P.teleport(q.x, q.z, -Math.PI / 2, q.y); return true; }); await step(6); await page.waitForTimeout(30); isIn = await inside();
+      }
       await page.keyboard.up('KeyW');
     }
     if (isIn) {

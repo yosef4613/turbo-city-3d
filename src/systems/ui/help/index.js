@@ -30,7 +30,7 @@ function kbds(key, cls = '') {
  */
 export function createHelp(U, env) {
   const S = {
-    screen: false, pauseOwned: false, card: null, pending: null, barKey: '', barId: '', barKeys: [], barT: 0,
+    screen: false, pauseOwned: false, card: null, pending: null, rowKey: '', rowId: '', barKeys: [], rowT: 0,
     lastClosed: new Map(), cardsShown: 0, briefCache: null,
   };
   const api = (id, fn, ...a) => { try { return U.api(id, fn, ...a); } catch { return undefined; } };
@@ -74,18 +74,20 @@ export function createHelp(U, env) {
     const kmh = p ? Math.abs(p.kmh || 0) : 0;
     const vid = api('player', 'vehicle'), inCar = !!vid;
     const veh = vid ? api('vehicles', 'get', vid) : null; // (r6-bikes) על אופניים השורה שונה: בלי ניטרו ובלי רדיו
-    const s = { ctx: 'free', inCar, bike: !!veh && veh.type === 'bicycle', tractor: !!veh && veh.type === 'tractor', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop || e.overlay, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
+    const air = inCar && U.airNow ? U.airNow() : null; // r5-fly
+    const s = { ctx: 'free', inCar, air, bike: !!veh && veh.type === 'bicycle', tractor: !!veh && veh.type === 'tractor', horse: !!veh && veh.type === 'horse', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop || e.overlay, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
     if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
     else if (e.mode === 'menu') s.ctx = 'title';
     else if (e.open === 'map') s.ctx = 'map';
     else if (e.open === 'phone') { s.ctx = 'phone'; s.place = !!e.placeOpen || e.wide; }
     else if (e.choice) s.ctx = 'choice';
     else if (api('home', 'inside')) s.ctx = 'home';
+    else if (api('farm', 'riding')) s.ctx = 'cart'; // העגלה של החווה (r8-herd)
     else if (inRoom()) { s.ctx = 'room'; s.place = U.placeNear ? U.placeNear() : null; } // r4-inside-civic: בתוך מבנה אין רכב להיכנס אליו
     else {
       const act = api('missions', 'active');
       // שיחה ממש (שלב talk / פתיח) — שורת שיחה; בדיבורית או בכתובית בזמן משימה — המקשים של המשימה + "F — המשפט הבא"
-      const talking = (act && (act.type === 'talk' || act.intro)) || (!act && e.call === 'hands');
+      const talking = (act && ((act.type === 'talk' && act.phase !== 'walk') || act.intro)) /* walk — עוד הולכים אל הדמות (m02.s1), F עוד לא עושה כלום */ || (!act && e.call === 'hands');
       s.sub = !!e.subOn || e.call === 'hands';
       // ליד מקום עם תפריט (המוסך, עסק — ui/places.js): "F — המוסך של טורבו" גם בשורה
       s.place = U.placeNear ? U.placeNear() : null;
@@ -94,7 +96,7 @@ export function createHelp(U, env) {
       else if (act) {
         const b = activeBrief(act);
         const st = b && b.steps ? b.steps[act.index] || {} : {};
-        s.mission = { type: act.type, need: act.need, minSpeed: st.minSpeed, interact: st.interact, skippable: st.skippable };
+        s.mission = { type: act.type, need: act.need, minSpeed: st.minSpeed, interact: st.interact, skippable: st.skippable, keys: act.keys, mode: st.mode, f: /^F — /.test(act.objective || '') };
       }
     }
     return s;
@@ -102,14 +104,14 @@ export function createHelp(U, env) {
   function renderBar() {
     const s = barState();
     const fk = s && s.ctx === 'free' ? api('fishing', 'keys') : null; // דגים עכשיו: המקשים של הדיג
-    if (!s) { if (S.barKey !== '-') { S.barKey = '-'; S.barId = 'hidden'; bar.classList.remove('on'); } return; }
+    if (!s) { if (S.rowKey !== '-') { S.rowKey = '-'; S.rowId = 'hidden'; bar.classList.remove('on'); } return; }
     const b = fk ? { id: 'fishing', keys: [...fk, ['F1', 'כל המקשים וההוראות', 'f1']] } : barFor(s);
     bar.classList.toggle('tut', !!(U.opening && U.opening.steps && U.opening.steps.on) && s.ctx !== 'phone' && s.ctx !== 'map' && s.ctx !== 'menu'); // בהדרכה — רק המקש החשוב ו-F1; השאר בכרטיס שלה
     if (s.shop) b.keys = []; // במסך הקנייה המקשים כתובים במסך עצמו
     const key = b.id + '|' + b.keys.map((k) => k[0] + ':' + k[1]).join('|');
-    if (key === S.barKey) return;
-    S.barKey = key;
-    S.barId = b.id;
+    if (key === S.rowKey) return;
+    S.rowKey = key;
+    S.rowId = b.id;
     S.barKeys = b.keys.map((k) => k[0] + ' — ' + k[1]);
     bar.replaceChildren(...b.keys.map(([k, t, hot]) => h('div', { class: 'kb-row' + (hot === 'f1' ? ' f1' : hot ? ' hot' : '') }, h('span', { class: 'kb-k' }, ...kbds(k)), h('span', { class: 'kb-t', text: t }))));
     bar.dataset.ctx = b.id;
@@ -142,11 +144,12 @@ export function createHelp(U, env) {
     S.cardsShown++;
     return true;
   }
-  function closeCard(why = 'api') {
+  function closeCard(why = 'api', pending = false) {
+    if (pending) S.pending = null;
     if (!S.card) return false;
     S.lastClosed.set(S.card.id, performance.now());
     S.card = null;
-    card.classList.remove('on');
+    card.classList.remove('on'); document.body.classList.remove('tc-brief');
     bar.classList.remove('slim');
     U.emit('ui:brief', { open: false, why });
     return true;
@@ -170,6 +173,7 @@ export function createHelp(U, env) {
     if (S.screen || e.mode !== 'play' || e.hud === 'cine' || e.open || e.choice || e.call === 'phone') return false;
     const act = api('missions', 'active');
     if (act && act.intro && act.type === 'talk') return false;
+    if (act && /^mini/.test(act.phase || '')) return false; // טעינה באמצע חידה: הכרטיס כיסה את המפה
     if (act && act.scene) return false; // סצנה פנים אל פנים — הכרטיס מחכה לסופה (מכונה 68)
     return true;
   }
@@ -188,7 +192,7 @@ export function createHelp(U, env) {
     const allow = cardAllowed(e);
     if (allow !== c.visible) {
       c.visible = allow;
-      card.classList.toggle('on', allow);
+      card.classList.toggle('on', allow); document.body.classList.toggle('tc-brief', !!allow); // המד של העבודה (‎.tc-bus…) מחכה שהכרטיס ייסגר — אותו מקום על המסך
       bar.classList.toggle('slim', allow); // הכרטיס כבר מראה את המקשים — בשורה נשאר רק F1
       if (allow) U.emit('ui:brief', { open: true, id: c.id });
     }
@@ -204,7 +208,12 @@ export function createHelp(U, env) {
   function toggleCardJ() {
     if (S.card) { closeCard('key'); return true; }
     const act = api('missions', 'active');
-    if (!act) { U.toast('אין משימה פעילה · G — ליד עמוד האור הצהוב · F1 — כל ההוראות', { kind: 'info', icon: 'missions', ms: 2600 }); return false; }
+    if (!act) {
+      // מה שכתוב למעלה עכשיו קודם: "שיחה נכנסת — לחץ G כדי לענות", "לחץ G — המשך…", או "הבא בסיפור"
+      const now = U.objective && U.objective(), next = U.storyNext && U.storyNext();
+      U.toast(now || (next ? `הבא בסיפור: ${next}` : 'אין משימה פעילה · G — ליד עמוד האור הצהוב · F1 — כל ההוראות'), { kind: 'info', icon: 'missions', ms: now || next ? 4200 : 2600 });
+      return false;
+    }
     return showCard(act.id, { manual: true });
   }
 
@@ -253,8 +262,8 @@ export function createHelp(U, env) {
     buildScreen();
     S.screen = true;
     if (e.mode === 'play') { S.pauseOwned = true; api('core', 'pause'); }
-    scr.classList.add('on');
-    bar.classList.remove('on'); S.barKey = '';
+    scr.classList.add('on'); document.body.classList.add('tc-cover');
+    bar.classList.remove('on'); S.rowKey = '';
     try { U.ctx.input.clearKeys?.(); } catch { /* */ }
     U.emit('ui:help', { open: true });
     return true;
@@ -262,7 +271,7 @@ export function createHelp(U, env) {
   function closeScreen() {
     if (!S.screen) return false;
     S.screen = false;
-    scr.classList.remove('on');
+    scr.classList.remove('on'); document.body.classList.remove('tc-cover');
     if (S.pauseOwned) { S.pauseOwned = false; if (api('core', 'mode') === 'pause') api('core', 'resume'); }
     U.emit('ui:help', { open: false });
     renderBar();
@@ -301,17 +310,17 @@ export function createHelp(U, env) {
     frame(dt) {
       const e = env();
       tickCard(dt, e);
-      S.barT += dt;
-      if (S.barT >= BAR_EVERY || U.test) { S.barT = 0; renderBar(); }
+      S.rowT += dt;
+      if (S.rowT >= BAR_EVERY || U.test) { S.rowT = 0; renderBar(); }
     },
-    missionStarted, missionEnded, missionStep() { S.briefCache = null; S.barT = BAR_EVERY; },
+    missionStarted, missionEnded, missionStep() { S.briefCache = null; S.rowT = BAR_EVERY; },
     openScreen, closeScreen, toggleScreen: () => (S.screen ? closeScreen() : openScreen()),
-    showCard: (id, o) => showCard(id || (api('missions', 'active') || {}).id, o), closeCard,
+    showCard: (id, o) => showCard(id || (api('missions', 'active') || {}).id, o), closeCard, cardOpen: () => !!(S.card || S.pending),
     get pausing() { return S.pauseOwned; },
     get screenOpen() { return S.screen; },
     get cardVisible() { return !!(S.card && S.card.visible); },
     snapshot: () => ({
-      bar: S.barId, barKeys: S.barKeys.slice(), screen: S.screen,
+      bar: S.rowId, barKeys: S.barKeys.slice(), screen: S.screen,
       card: S.card ? { id: S.card.id, visible: S.card.visible, manual: S.card.manual, age: Math.round(S.card.age * 10) / 10 } : null,
       pending: S.pending ? S.pending.id : null, cardsShown: S.cardsShown,
     }),

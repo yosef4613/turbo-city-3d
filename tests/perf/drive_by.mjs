@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // נסיעה ליד המקומות שיש להם פנים: אף שיידר לא מתקמפל תוך כדי נסיעה (סבב 4, מכונה 46; נמצא אצל מכונה 70).
-//   node tests/perf/drive_by.mjs [--dist <dir>] [--sec 180] [--seg mall,terminal,garage,house8,neighbor,skytower]
+//   node tests/perf/drive_by.mjs [--dist <dir>] [--sec 180] [--seg mall,terminal,garage,house8,neighbor,skytower, או כל מקום מ-city/rooms: bakery,choco…]
 // הלולאה האמיתית רצה, הרכב נוסע הלוך וחזור על הכביש הקרוב לדלת. קומפילציה (linkProgram) נספרת "בנסיעה" כשהרכב זז ב-0.7 השניות
 // האחרונות. בסוף: עוצרים ויורדים ליד הקניון — והבנייה ברקע כן מתקדמת. הציור עצמו מנוטרל (SwiftShader).
 import path from 'node:path';
@@ -27,12 +27,12 @@ const each = SEC / SEGS.length;
 for (const seg of SEGS) {
   const r = await page.evaluate(async ([seg, sec]) => {
     const T = window.__TC3D, P = T.api('player'), C = T.api('city'), D = window.__DB;
-    const d = { mall: () => C.mall().door(), terminal: () => C.terminal().door(), garage: () => T.api('growth').interior().places()[0].door, house8: () => T.api('home').info().door, neighbor: () => T.api('home').neighbor.info().door, skytower: () => C.skytower().door() }[seg]();
+    const d = { mall: () => C.mall().door(), terminal: () => C.terminal().door(), garage: () => T.api('growth').interior().places()[0].door, house8: () => T.api('home').info().door, neighbor: () => T.api('home').neighbor.info().door, skytower: () => C.skytower().door() }[seg] ? { mall: () => C.mall().door(), terminal: () => C.terminal().door(), garage: () => T.api('growth').interior().places()[0].door, house8: () => T.api('home').info().door, neighbor: () => T.api('home').neighbor.info().door, skytower: () => C.skytower().door() }[seg]() : C.rooms().door(seg); // שם אחר — מקום של ערכת החדרים
     const near = T.api('world').nearestRoad(d.x, d.z, 200) || C.nearestRoad(d.x, d.z, 200);
     if (P.mode() !== 'drive') return { err: 'לא ברכב' };
     const h = near && near.heading != null ? near.heading : near && near.tx != null ? Math.atan2(near.tx, -near.tz) : 0;
     const x = near ? near.x : d.x, z = near ? near.z : d.z;
-    const work = () => { const I = T.interiors ? T.interiors() : { places: {}, offload: {} }; return Object.values(I.places).reduce((a, q) => a + (q.steps || 0), 0) + (I.offload.jobs || 0); };
+    const work = () => { const I = T.interiors ? T.interiors() : { places: {}, offload: {} }; return Object.values(I.places).reduce((a, q) => a + (q.steps || 0), 0) + (I.offload.jobs || 0) + performance.getEntriesByType('resource').filter((e) => /\/room-[^/]*\.js/.test(e.name)).length; }; // גם קובץ של מבנה שנטען
     let w0 = work(), wMove = 0, since = 1e12; // since — מתי התחיל לזוז (הצעד שכבר רץ באותו פריים לא נספר)
     D.links = []; D.on = true; D.dist = 0; let max = 0, still = 0, frames = 0, last = performance.now();
     const t0 = performance.now(); let dir = 0, tNext = 0, px = NaN, pz = NaN;

@@ -39,6 +39,7 @@ export function missionBrief(def, opt = {}) {
       addPlace(st.place);
       st.laps = s.laps || 1;
       st.mustWin = !!s.mustWin;
+      st.clock = !!s.clock; // לבד, נגד השעון (r8-north)
       if (s.drift) { st.drift = s.drift.scoreTarget; st.timeLimit = s.drift.timeLimit || 0; } else if (!(s.rivals || []).length) st.solo = true;
     } else if (s.type === 'collect') {
       const it = (s.items || [])[0];
@@ -73,6 +74,11 @@ export function missionBrief(def, opt = {}) {
     if (/^(drive_to|ch3_ride|ch3_rockfall|ch3_quarter)$/.test(s.type) && !s.onFoot && !req) out.driving = true;
     out.steps.push(st);
   }
+  // def.brief — כשהשלבים לא מספרים את זה נכון: { where, vehicles: [], keys: [[מקש, טקסט]] } (רכב שעוד לא נבנה, יעד שרק באמצע)
+  const B = def.brief || {};
+  if (B.where) out.places = [].concat(B.where);
+  if (B.vehicles) { out.vehicles = B.vehicles.slice(); out.driving = true; }
+  if (B.keys) out.keys = B.keys;
   // משימות צד: ההצעה (quote) כבר יודעת את הזמן
   if (!out.timeSec && def.quote && num(def.quote.timeLimit)) out.timeSec = num(def.quote.timeLimit);
   return out;
