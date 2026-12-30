@@ -882,6 +882,7 @@ export default function create() {
     tuneHall(o) { if (!tune || st.lastMode !== 'play') return false; if (phone.isOpen) phone.close(); if (fullmap.isOpen) closeMap(); if (menus.choiceOpen) menus.closeChoice('hall'); if (hall.isOpen) hall.close(); return tune.open(o || {}); },
     closeTuneHall() { return tune ? tune.close() : false; },
     // r8-goals: רגע פנוי להודעה (אותם תנאים כמו המבזק של החדשות), הדרגה בראש המסך, וכרטיס "הישג חדש" עם ציור
+    talking: () => !!(subEl && subEl.classList.contains('on')), // כתובית על המסך
     quiet: () => !!hud && st.lastMode === 'play' && !st.cine && !st.call && !isOpen() && !menus.choiceOpen && !calm() && !safe('missions', 'active') && !safe('audio', 'speaking') && !(subEl && subEl.classList.contains('on')),
     refreshCareer() { if (hud) hud.status.markCareer(); },
     goalSheet(o) { if (hud) goalSheet(o); },

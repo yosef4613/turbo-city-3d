@@ -59,6 +59,7 @@ export default function create() {
     if (call('ui', 'isOpen')) return true;
     if (call('player', 'controlEnabled') === false) return true;
     const a = call('missions', 'active');
+    if (a && call('ui', 'talking')) return true; // באמצע דיבור של משימה F הוא "המשפט הבא" — לא שני F על המסך
     return !!(a && (a.type === 'talk' || a.intro || (typeof a.objective === 'string' && /^F — /.test(a.objective))));
   }
 
@@ -125,7 +126,7 @@ export default function create() {
   function describe(t) {
     if (t.steed) return { keys: ['F'], text: `לשלוח את ${t.steed.name} לאורווה`, sub: 'E — לעלות לרכיבה', act: () => herd.steeds.home(t.steed.rec, `${t.steed.name} בדרך הביתה, לאורווה`) };
     if (t.herd) return herd.describe(t.herd);
-    if (t.market) return { keys: ['F'], text: t.market.name, sub: 'זרעים, מכירת תוצרת' + (t.market.b === 'shop' ? (owned() ? ' · החנות שלך' : ' · החנות למכירה') : ''), act: () => shop.open(t.market.id) };
+    if (t.market) return { keys: ['F'], text: t.market.name, sub: 'זרעים, חיות ועגלה, מכירת תוצרת' + (t.market.b === 'shop' ? (owned() ? ' · החנות שלך' : ' · החנות למכירה') : ''), act: () => shop.open(t.market.id) };
     if (t.apples) return R.applesRipe() ? { keys: ['F'], text: 'לקטוף תפוחים', sub: `${cfg.apple.yield} × ${cfg.apple.unit}`, act: () => startHand(ORCHARD.id) } : { keys: [], text: 'התפוחים עוד גדלים', sub: `עוד ${Math.ceil(R.S.apples.ripeAt - R.S.clock)} שנ׳` };
     const s = R.get(t.plot.id), need = R.need(s), n = s.p.name, c = s.crop && R.byId[s.crop];
     if (s.op) return { keys: ['F'], text: `להמשיך: ${OP_NAME[s.op.kind]}`, sub: `${n} · ${Math.round(R.done01(s) * 100)}%`, act: () => startHand(s.p.id, s.op.kind) };
