@@ -9,6 +9,7 @@ import { buildMap, POI_STYLE } from './mapdata.js';
 import { dayLabel } from '../../shared/shabbat.js';
 import { createGps } from './gps.js';
 import { createHud } from './hud.js';
+import { createCarNav } from './carnav.js';
 import { createFullMap } from './fullmap.js';
 import { createPhone } from './phone.js';
 import { createMenus } from './menus.js';
@@ -34,7 +35,7 @@ export default function create() {
   let ctx = null;
   let root = null;
   let U = null;
-  let hud = null, fullmap = null, phone = null, menus = null, help = null, places = null;
+  let carNav = null, hud = null, fullmap = null, phone = null, menus = null, help = null, places = null;
   const markers = new Map();
   const listeners = [];
   const st = {
@@ -719,6 +720,8 @@ export default function create() {
     closeHelp() { return help ? help.closeScreen() : false; },
     showBrief(id) { return help ? help.showCard(id, { manual: true }) : false; },
     closeBrief() { return help ? help.closeCard('api') : false; },
+    // r7-carnav: הניווט של מסך הרכב (carnav.js) — vehicles מצייר אותו בתא: { canvas, warm(), frame(…), stop(), state() }
+    carNav: () => carNav,
     // מסלול ה-GPS הנוכחי (קריאה בלבד, עותק): { x, z, label, len, pts:[[x,z]...] } או null
     gps() { const g = st.gps; return g ? { x: g.x, z: g.z, label: g.label, len: g.len, user: g.user, pts: g.pts.map((q) => [q[0], q[1]]) } : null; },
     closeChoice(id) {
@@ -806,6 +809,8 @@ export default function create() {
       await loadData();
       hud = createHud(U);
       U.hud = hud;
+      U.mapBusy = () => hud.baseBusy();
+      carNav = createCarNav(U); // r7-carnav: הניווט על המסך שבתוך הרכב
       fullmap = createFullMap(U);
       phone = createPhone(U);
       menus = createMenus(U);
@@ -862,6 +867,7 @@ export default function create() {
       U.map = buildMap(w);
       addHomePoi(); addFishPois(); try { syncGrowthPois(); } catch (e) { /* */ }
       if (w.roads) { try { U.gpsEngine = createGps(U.map); } catch { U.gpsEngine = null; } }
+      carNav.warm();
       fullmap.markDirty();
       return { mapMs: U.map.buildMs || 0 };
     },
@@ -980,7 +986,7 @@ export default function create() {
       if (st.call) clearTimeout(st.call.endT);
       if (menus) menus.close();
       if (root) root.remove();
-      hud = null;
+      hud = null; carNav = null;
     },
     api,
   };
