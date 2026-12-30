@@ -41,7 +41,9 @@ export function buildInterior8(site, hb, t, own = [], fishWall = false) {
     const trimC = t >= 4 ? 0xf6f3ea : woodC, trimK = t >= 4 ? S.paint : K.wood, rich = t >= 6;
     const hole = flights.find((q) => q.f === f - 1), up = flights.find((q) => q.f === f);
     const roomFloors = [], segs = [], boxes = [], lamps = [];
-    const X = { site, g, f, toL, y0, ih, B, KP, fishWall: fishWall && f === 0 };
+    const cam = []; // מה שחוסם את המצלמה (cam8.js): {x, z, hw, hd, bot, top}
+    const camBox = (x, z, hw, hd, bot, top) => cam.push({ x, z, hw, hd, bot: y0 + bot, top: y0 + top });
+    const X = { site, g, f, toL, y0, ih, B, KP, fishWall: fishWall && f === 0, camBox };
     const inR = (q, r) => q && q.x0 >= r.x0 - 0.01 && q.x1 <= r.x1 + 0.01 && q.y0 >= r.y0 - 0.01 && q.y1 <= r.y1 + 0.01;
     const holePoly = (q) => { const [a, b] = toL(q.x0, q.y0), [c, d] = toL(q.x1, q.y1); return [[a, b], [a, d], [c, d], [c, b]]; };
     const kidsRoom = (r) => r === g.kidsRoom;
@@ -63,12 +65,12 @@ export function buildInterior8(site, hb, t, own = [], fishWall = false) {
       const stair = inR(up, r) ? up : inR(hole, r) ? hole : null;
       if (g.items.some((it) => it.k === 'chand' && it.room === r.i) || (rich && r.t === 'dining') || (t >= 7 && r.t === 'living')) {
         const hy = Pr.chandelier(B, cx, yc, cz, t, r.t === 'dining' ? Math.min(1.15, ih - 2.0) : Math.min(0.8, ih - 2.35));
-        Bk.lamp(cx, cz, { w: 1, d: 1, h: hy - y0, I: 0.78, r: 6.5, f, room: RM });
+        camBox(cx, cz, 0.62, 0.62, hy - y0 - 0.25, 99); Bk.lamp(cx, cz, { w: 1, d: 1, h: hy - y0, I: 0.78, r: 6.5, f, room: RM });
         if (big) for (const s of [-1, 1]) for (const q of [-1, 1]) { const px = cx + s * w * 0.33, pz = cz + q * d * 0.33; B.lathe(px, yc, pz, [[0.055, -0.012], [0.055, 0]], 10, metalC, K.metal); B.lathe(px, yc, pz, [[0, -0.013], [0.045, -0.013]], 10, 0xfff3d8, K.lamp); Bk.lamp(px, pz, { w: 0.1, d: 0.1, h: ih, I: 0.24, r: 4, f, room: RM }); }
       } else for (const [dx, dz] of spots) {
         let px = cx + dx, pz = cz + dz; if (stair) { const q = holePoly(stair); if (px > q[0][0] - 0.4 && px < q[2][0] + 0.4 && pz > q[0][1] - 0.4 && pz < q[1][1] + 0.4) px = q[2][0] + 0.6 < bx - 0.3 ? q[2][0] + 0.6 : q[0][0] - 0.6; }
         const small = w < 1.6 || r.t === 'wet' || r.t === 'closet' || r.t === 'storage', hy = Pr.pendant(B, px, yc, pz, small && t < 5 ? 1 : t, metalC, big);
-        Bk.lamp(px, pz, { w: 0.4, d: 0.4, h: hy - y0, I: big ? 0.7 : small ? 0.62 : 0.74, r: 5.6, f, room: RM });
+        camBox(px, pz, 0.27, 0.27, hy - y0 - 0.03, 99); Bk.lamp(px, pz, { w: 0.4, d: 0.4, h: hy - y0, I: big ? 0.7 : small ? 0.62 : 0.74, r: 5.6, f, room: RM });
       }
     }
     // ---- קירות פנימיים: ליבה (העובי בפתחים), והפאות — מצד החדר ----
@@ -78,7 +80,7 @@ export function buildInterior8(site, hb, t, own = [], fishWall = false) {
       B.segBox(ax, az, bx, bz, y0, yc, WT - 0.008, wallC, K.plaster, { top: true, bottom: true });
       segs.push([ax, az, bx, bz, WT / 2]); Bk.wall(ax, az, bx, bz, { f, k: 0.4 });
     }
-    for (const gp of g.gaps) if (!gp.ext && !gp.r.some((r) => r.t === 'balcony')) doorway(B, gp, toL, y0, yc, { wallC, trimC, trimK, t, metalC, woodC, f });
+    for (const gp of g.gaps) if (!gp.ext && !gp.r.some((r) => r.t === 'balcony')) { doorway(B, gp, toL, y0, yc, { wallC, trimC, trimK, t, metalC, woodC, f }); const [dx, dz] = gp.v ? toL(gp.x, (gp.a + gp.b) / 2) : toL((gp.a + gp.b) / 2, gp.y), h = (gp.b - gp.a) / 2; camBox(dx, dz, gp.v ? WT / 2 : h, gp.v ? h : WT / 2, 2.12, 99); }
     // ---- הצדדים של כל חדר ----
     for (const r of g.rooms) {
       if (rect(r)) continue;
@@ -98,6 +100,8 @@ export function buildInterior8(site, hb, t, own = [], fishWall = false) {
       }
       windows(X, r, { t, P, trimC, trimK, metalC, Bk, kids: kidsRoom(r) });
     }
+    // הארמון, קומת הגג: שולי גג הרעפים של הגוש הצפוני יורדים לתוך החדרים של הגוש המזרחי — קורה לבנה לאורכם
+    if (site.type === 'PH8' && f === 2) { const [ax, az] = toL(12.4 + EXT_IN, 7.02), [bx] = toL(site.W - EXT_IN, 7); B.box(bx - ax, 0.24, 0.62, (ax + bx) / 2, yc - 0.12, az + 0.31, trimC, S.paint, 0, { top: true }); }
     // ---- קווי הקירות החיצוניים: התנגשות (חוץ מדלתות המרפסת בקומות העליונות) ----
     outerSegs(site, f, toL, segs);
     for (const w of g.outer) if (w.rail) { const [ax, az] = toL(w.x0, w.y0), [bx, bz] = toL(w.x1, w.y1); segs.push([ax, az, bx, bz, 0.06]); }
@@ -113,6 +117,7 @@ export function buildInterior8(site, hb, t, own = [], fishWall = false) {
       if (KP.on.has(it) && !KP.on.get(it).top) for (const kind of Object.keys(KP.on.get(it))) KP.spots.push({ kind, k: it.k, f, x: cx, z: cz, y: y0 + (TABLE.test(it.k) ? 0.75 : it.h), face: it.face });
       const flatK = it.k === 'rug' || it.k === 'mat' || it.k === 'panel' || it.k === 'swatch' || it.k === 'mirror', chair = it.k === 'chair' || it.k === 'dchair';
       if (!flatK) Bk.box(cx, cz, hw * 0.94, hd * 0.94, { f, k: chair ? 0.42 : /^table|coffee|chess|chairs2|minis|pingpong/.test(it.k) ? 0.5 : it.k === 'plant' || it.k === 'lamp' || it.k === 'coat' ? 0.4 : 0.8, soft: chair ? 0.2 : 0.34 });
+      if (it.h > 0.3) camBox(cx, cz, hw, hd, 0, low ? Math.min(it.h, 1.1) : it.h);
       if (!(it.k === 'rug' || it.k === 'mat' || it.k === 'panel' || it.k === 'swatch' || chair || it.k === 'turntable')) boxes.push({ x: cx, z: cz, hw, hd, c: 1, s: 0 });
       if (it.k === 'chair' && it.seat) seats.push({ f, x: cx, z: cz, y: y0, yaw: { N: 0, S: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 }[it.face], table: it.seat.k });
       if (it.act && it.ap && it.k !== 'stairs') { const [px, pz] = toL(it.ap[0], it.ap[1]); actions.push({ f, k: it.k, act: it.act, x: px, z: pz, y: y0, cx, cz, face: it.face, chair: !!it.chair, label: label(it, f) }); }
@@ -127,7 +132,7 @@ export function buildInterior8(site, hb, t, own = [], fishWall = false) {
     if (up) { buildFlight(B, up, y0, fh, toL, P, t, segs); const [a, b] = toL(up.x0, up.y0), [c, d] = toL(up.x1, up.y1); Bk.box((a + c) / 2, (b + d) / 2, (c - a) / 2, (d - b) / 2, { f, k: 0.75, soft: 0.45 }); }
     if (hole) guard(B, hole, y0, toL, P, t);
     tris += B.tris; meshes.push({ f, glass: B.buildGlass(), main: B.build() });
-    floors.push({ f, y0, yc, rooms: roomFloors, segs, boxes, hole: hole ? [toL(hole.x0, hole.y0), toL(hole.x1, hole.y1)] : null });
+    floors.push({ f, y0, yc, rooms: roomFloors, segs, boxes, cam, hole: hole ? [toL(hole.x0, hole.y0), toL(hole.x1, hole.y1)] : null });
   }
   freeScratch();
   // הכניסה: נקודת העמידה מבפנים מול הדלת
@@ -190,9 +195,10 @@ function windows(X, r, { t, P, trimC, trimK, metalC, Bk, kids }) {
     onWall(X, s, (h.a + h.b) / 2, 0, () => {
       // דופן הפתח (עובי הקיר), מסגרת סביב, אדן
       B.edge = 0; const Zb = -D;
-      B.quad([-w / 2, lo, Zb], [-w / 2, lo, 0], [-w / 2, hi, 0], [-w / 2, hi, Zb], [1, 0, 0], 0xf6f3ea, S.paint); B.quad([w / 2, lo, 0], [w / 2, lo, Zb], [w / 2, hi, Zb], [w / 2, hi, 0], [-1, 0, 0], 0xf6f3ea, S.paint); B.quad([-w / 2, hi, 0], [w / 2, hi, 0], [w / 2, hi, Zb], [-w / 2, hi, Zb], [0, -1, 0], 0xf6f3ea, S.paint); B.quad([-w / 2, lo + 0.002, 0], [w / 2, lo + 0.002, 0], [w / 2, lo + 0.002, Zb], [-w / 2, lo + 0.002, Zb], [0, 1, 0], tall ? 0xcfc6b4 : 0xf2ede4, K.marble); B.edge = 1;
+      B.quad([-w / 2, lo, 0], [-w / 2, lo, Zb], [-w / 2, hi, Zb], [-w / 2, hi, 0], [1, 0, 0], 0xf6f3ea, S.paint); B.quad([w / 2, lo, Zb], [w / 2, lo, 0], [w / 2, hi, 0], [w / 2, hi, Zb], [-1, 0, 0], 0xf6f3ea, S.paint); B.quad([-w / 2, hi, Zb], [w / 2, hi, Zb], [w / 2, hi, 0], [-w / 2, hi, 0], [0, -1, 0], 0xf6f3ea, S.paint); B.quad([-w / 2, lo + 0.002, 0], [w / 2, lo + 0.002, 0], [w / 2, lo + 0.002, Zb], [-w / 2, lo + 0.002, Zb], [0, 1, 0], tall ? 0xcfc6b4 : 0xf2ede4, K.marble); B.edge = 1;
       for (const q of [-1, 1]) B.box(0.07, H + (tall ? 0.07 : 0.1), 0.024, q * (w / 2 + 0.03), lo + (H + (tall ? 0.07 : 0.04)) / 2, 0.012, c, k, 0, VT); B.box(w + 0.13, 0.08, 0.028, 0, hi + 0.035, 0.014, c, k, 0, SN);
       if (!tall) { B.box(w + 0.24, 0.045, 0.16, 0, lo - 0.02, 0.06, rich ? 0xf2ede4 : c, rich ? K.marble : k, 0, SN); B.box(w + 0.12, 0.06, 0.02, 0, lo - 0.07, 0.01, c, k, 0, SN); }
+      if (door) { B.box(w, 0.07, 0.07, 0, 1.865, Zb + 0.01, c, k); B.box(w, 0.06, 0.05, 0, hi - 0.03, Zb + 0.01, c, k); B.pane(w, hi - 1.96, 0, (1.9 + hi - 0.06) / 2, Zb, 0.12, 0.2); } // החלון הקטן מעל הדלת
       if (door) return; // הכנף של הדלת הראשית — רשת נפרדת שנפתחת (home/doorleaf.js)
       // כנפיים: מסגרת ואמצע לפני המסגרת של החוץ, ידית וזכוכית
       const fz = Zb + 0.02, fw = 0.05; for (const q of [-1, 1]) B.box(fw, H, 0.045, q * (w / 2 - fw / 2), lo + H / 2, fz, c, k, 0, { nz: true, top: true, bottom: true, px: q > 0, nx: q < 0 }); B.box(w - fw * 2, fw, 0.045, 0, lo + fw / 2, fz, c, k, 0, FR); B.box(w - fw * 2, fw, 0.045, 0, hi - fw / 2, fz, c, k, 0, { ...FR, top: true, bottom: false });
@@ -253,16 +259,17 @@ function kitchen(X, r, t, P, { boxes, Bk, lamps }) {
   // חיפוי קרמיקה/שיש מעל המשטח
   const sp = { ...s, lo: x0, hi: x1 }; cover(X, sp, 0.92, Math.min(1.46, ih), KS.splash, t >= 6 ? K.marble : K.tile, 0.008);
   // קולט אדים מעל הכיריים
-  const sv = run.find((q) => q.k === 'stove');
-  if (sv) onWall(X, s, (sv.x0 + sv.x1) / 2, 0, () => {
+  const sv = run.find((q) => q.k === 'stove'), svWin = sv && s.holes.some((h) => h.o && h.b > sv.x0 + 0.1 && h.a < sv.x1 - 0.1); // חלון מאחורי הכיריים — בלי קולט שעומד מולו
+  if (sv && !svWin) onWall(X, s, (sv.x0 + sv.x1) / 2, 0, () => {
     const c = t >= 7 ? KS.front : 0xc3c9cc, k = t >= 7 ? S.carpaint : K.metal, w = sv.x1 - sv.x0; B.box(w, 0.07, 0.48, 0, 1.6, 0.25, c, k, 0, SN); B.box(w - 0.1, 0.006, 0.36, 0, 1.561, 0.25, 0x3a3f42, K.metal); B.box(w * 0.5, 0.008, 0.05, 0, 1.558, 0.38, 0xfff0d0, K.lamp);
     const Y = 1.635, H = 0.24, a = w / 2, b = 0.15; B.edge = 0; B.quad([-a, Y, 0.49], [a, Y, 0.49], [b, Y + H, 0.3], [-b, Y + H, 0.3], [0, 0.5, 0.86], c, k); B.quad([a, Y, 0.49], [a, Y, 0], [b, Y + H, 0], [b, Y + H, 0.3], [0.7, 0.5, 0], c, k); B.quad([-a, Y, 0], [-a, Y, 0.49], [-b, Y + H, 0.3], [-b, Y + H, 0], [-0.7, 0.5, 0], c, k); B.edge = 1; B.box(0.3, ih - Y - H, 0.3, 0, (ih + Y + H) / 2, 0.15, c, k, 0, SN); if (t >= 7) B.box(w + 0.03, 0.025, 0.5, 0, 1.645, 0.25, Pr.GOLD, K.metal, 0, SN);
   });
+  { const wy = s.pt(0)[1]; if (sv && !svWin) X.camBox(toL((sv.x0 + sv.x1) / 2, 0)[0], wy + 0.25, (sv.x1 - sv.x0) / 2, 0.25, 1.5, 99); X.camTop = (a, b, top) => X.camBox(toL((a + b) / 2, 0)[0], wy + 0.18, (b - a) / 2, 0.19, 1.46, top); }
   lamps.push([...at3(toL((x0 + x1) / 2, run[0].y0 + 0.5), y0 + 1.4), 0.32, 2.4]);
   // ארונות עליונים בקטעים הפנויים (בלי חלון ובלי הקולט)
   const free = spans({ ...s, lo: s.lo + 0.02, hi: s.hi - 0.02, holes: [...s.holes, ...(sv ? [{ a: sv.x0 - 0.02, b: sv.x1 + 0.02, lo: 0, hi: 9 }] : []), ...run.filter((q) => !low(q)).map((q) => ({ a: q.x0 - 0.03, b: q.x1 + 0.03, lo: 0, hi: 9 }))] }, 1.4, 2.2, 0.2);
   for (const [a, b] of free) {
-    const L = b - a; if (L < 0.34 || a > x1 || b < x0) continue; const n = Math.max(1, Math.round(L / 0.48)), cw = L / n, top = Math.min(ih - 0.12, 2.3), h = top - 1.48;
+    const L = b - a; if (L < 0.34 || a > x1 || b < x0) continue; const n = Math.max(1, Math.round(L / 0.48)), cw = L / n, top = Math.min(ih - 0.12, 2.3), h = top - 1.48; X.camTop(a, b, top);
     onWall(X, s, (a + b) / 2, 0, () => {
       B.lacquer = KS.frontK; B.box(L, h, 0.33, 0, 1.48 + h / 2, 0.165, mul(KS.front, 0.95), K.lacquer, 0, SN); B.box(L + 0.03, 0.05, 0.37, 0, top + 0.02, 0.185, mul(KS.front, 0.85), K.lacquer, 0, SN);
       for (let i = 0; i < n; i++) { const x = -L / 2 + (i + 0.5) * cw, glass = (i + r.i) % 3 === 1; B.box(cw - 0.012, h - 0.02, 0.02, x, 1.48 + h / 2, 0.34, glass ? 0x2a3338 : KS.front, glass ? K.glass : K.lacquer, 0, SN); if (glass) { for (const q of [-1, 1]) B.box(0.045, h - 0.02, 0.012, x + q * (cw / 2 - 0.028), 1.48 + h / 2, 0.355, KS.front, K.lacquer, 0, SN); for (const q of [-1, 0, 1]) B.box(cw - 0.1, q ? 0.045 : 0.02, 0.012, x, 1.48 + h / 2 + q * (h / 2 - 0.032), 0.355, KS.front, K.lacquer, 0, SN); } else B.box(cw - 0.13, h - 0.14, 0.008, x, 1.48 + h / 2, 0.353, mul(KS.front, 1.05), K.lacquer, 0, SN); B.box(0.014, 0.12, 0.02, x + (i % 2 ? -1 : 1) * (cw / 2 - 0.035), 1.6, 0.366, KS.handle, K.metal, 0, SN); }

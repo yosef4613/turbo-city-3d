@@ -1540,7 +1540,7 @@ export default function create() {
         vis.flame.visible = fOn;
       }
       if (on && v.driver === 'player' && d < spotD) { spotD = d; spotV = v; }
-      if (v.driver === 'player' && cam && d < 9 && !far && v.info.kind !== 'boat' && !v.info.form && camInCab(v)) inCab = v;
+      if (v.driver === 'player' && cam && d < 9 && !far && v.info.kind !== 'boat' && v.info.id !== 'bicycle' && camInCab(v)) inCab = v;
       // אפקטים (r6-cpu: רק כשיש מה לפלוט — אחרת בלי updateMatrixWorld נוסף לכל רכב)
       if (d < 140) {
         if (needsFx(v)) emitFx(v, dtR);
@@ -1550,6 +1550,8 @@ export default function create() {
     // תא נהג חי (cockpit.js): הגה, מחטים וספרות — רק ברכב של השחקן וכשהמצלמה בתוכו
     if (inCab) {
       _cabSt.steer = inCab.steer; _cabSt.speed = inCab.speed; _cabSt.vmax = inCab.info.vmax; _cabSt.rpm = inCab.rpm; _cabSt.redline = inCab.ph.redline;
+      { const o = originOf(inCab, _cabP); _cabSt.x = o.x; _cabSt.z = o.z; _cabSt.heading = inCab.heading; _cabSt.dt = dtR; } // לניווט שעל המסך
+      _cabHit.wide = !!inCab.info.ev; _cabHit.bike = inCab.info.form ? inCab.type : null; _cabHit.eye = inCab._cabEye; // אופנוע (לא אופניים) — רק הניווט, על הכידון
       _cabHit.grp = inCab.vis.grp; _cabHit.detail = inCab.vis.detail; _cabHit.glass = inCab.vis.glass; _cabHit.lightM = inCab.vis.lightM;
       cockpit.frame(_cabHit, _cabSt);
     } else if (cockpit.on()) cockpit.off();
@@ -1563,15 +1565,25 @@ export default function create() {
     fx.fire.update(dtR, null);
   }
 
+  const navSrc = () => { const u = ctx.api('ui'); return u && u.carNav ? u.carNav() : null; };
   const CAB_NEAR = 0.12;
   let cabNear = null;
-  const cockpit = createCockpit(), _cabSt = { steer: 0, speed: 0, vmax: 50, rpm: 0, redline: 6500 }, _cabHit = { grp: null, detail: null, glass: null, lightM: null }, _cabP = new THREE.Vector3();
+  const cockpit = createCockpit(), _cabSt = { steer: 0, speed: 0, vmax: 50, rpm: 0, redline: 6500, x: 0, z: 0, heading: 0, dt: 0 }, _cabHit = { grp: null, detail: null, glass: null, lightM: null, wide: false, bike: null, eye: null }, _cabP = new THREE.Vector3();
+  const cabAt = { id: null, x: 0, z: 0 };
   function camInCab(v) {
     const e = api.cabinEye(v.id);
     if (!e) return false;
     v.vis.grp.updateMatrixWorld();
     v.vis.grp.worldToLocal(_cabP.copy(_cam));
-    return Math.hypot(_cabP.x - e.x, _cabP.y - e.y, _cabP.z - e.z) < 0.8;
+    const d = Math.hypot(_cabP.x - e.x, _cabP.y - e.y, _cabP.z - e.z), g = v.vis.grp.position;
+    const lag = cabAt.id === v.id ? Math.hypot(g.x - cabAt.x, g.z - cabAt.z) : 0;
+    cabAt.id = v.id; cabAt.x = g.x; cabAt.z = g.z;
+    if (d < 0.8) return true;
+    // r7-carnav: המצלמה כאן היא של הפריים הקודם. במהירות הרכב כבר התקדם (ב-30 fps וב-100 קמ"ש — 0.93 מ'), והתא "החי" נכבה באמצע
+    // הנסיעה, או לא נדלק בכלל. לכן במצלמת הנהג מוסיפים את מה שהרכב זז מאז הפריים הקודם
+    if (d > 0.8 + Math.min(8, lag * 1.2)) return false;
+    const P = ctx.api('player');
+    return !!(P && P.cameraMode && P.cameraMode() === 'hood');
   }
 
   function updateSpot(v) {
@@ -1724,6 +1736,7 @@ export default function create() {
       spotTarget = new THREE.Object3D();
       spot.target = spotTarget;
       root.add(spot, spotTarget);
+      cockpit.navInit(root, navSrc); // המסך של הניווט: הרשת המוסתרת — שהתוכנית תקומפל במסך הטעינה
       if (testMode) spawnShowroom();
     },
     // בזמן מסך הטעינה, אחרי האתחול של כל המערכות (לא ב-init — עד סוף הטעינה V8 כבר היה זורק את מה שנלמד)
@@ -1740,6 +1753,7 @@ export default function create() {
     }),
     dispose() {
       if (geoW) { clearTimeout(geoW.idle); try { if (geoW.w) geoW.w.terminate(); } catch { /* */ } geoW = null; }
+      cockpit.dispose();
       if (ctx) ctx.api('render').remove(root);
       for (const v of list.values()) disposeVisual(v);
       for (const g of geoCache.values()) for (const k of ['shell', 'glass', 'detail', 'lights', 'glowGeo']) if (g[k] && g[k].dispose) g[k].dispose();
