@@ -3,7 +3,9 @@
 // איך: ברשת הפרטים של הרכב ההגה והמחטים מסומנים ב-aGrp (CK ב-mesh_cabin.js). כשנכנסים למבט הנהג, רשת הפרטים מוחלפת ל"מבט" על
 // אותם מערכים בדיוק (אינדקס בלי ההגה והמחטים), ונוספות שתי רשתות: ההגה (אינדקס של המשולשים שלו, עם מטריצה), והמחטים
 // והספרות (18 + 126 קודקודים שנכתבים ב-CPU, רק כשהערך השתנה). הזכוכית של הרכב מוסתרת (מבפנים היא רק מחשיכה את הכביש).
-// סה"כ קריאת ציור אחת נוספת, לרכב אחד, רק במבט הזה.
+// סה"כ קריאת ציור אחת נוספת, לרכב אחד, רק במבט הזה — ועוד אחת למסך הניווט החי (r7-carnav).
+// מסך הניווט: ui מצייר את הקנבס (ui/carnav.js), וכאן מרובע אחד עם מרקם אחד, 4.5 מ"מ לפני המפה הקבועה של הרשת. החומר והתוכנית
+// נוצרים פעם אחת, והרשת מוסתרת בשורש הרכבים מההתחלה — כך התוכנית מקומפלת במסך הטעינה. רכבים אחרים ומבט מבחוץ — הציור הקבוע.
 // בלי חומר חדש ובלי תוכנית שיידר: ההגה — חומר הפרטים; המחטים והספרות — חומר הפנסים של אותו רכב (ספרות: צהוב הלוחית).
 import * as THREE from 'three';
 import { LG } from './geo.js';
@@ -42,7 +44,7 @@ function split(g) {
   if (v) return v;
   const G = g.attributes.aGrp && g.attributes.aGrp.array, P = g.attributes.position.array, N = g.attributes.normal.array;
   if (!G || g.index) return null;
-  const n = G.length, body = [], wheel = [], rim = [], marks = { speed: null, rpm: null, digits: null };
+  const n = G.length, body = [], wheel = [], rim = [], marks = { speed: null, rpm: null, digits: null, nav: null };
   for (let i = 0; i < n; i += 3) {
     const k = G[i];
     if (k > 1.05 && k < 1.45) {
@@ -50,6 +52,7 @@ function split(g) {
       if (near(k, CK.speed)) { marks.speed = i; continue; }
       if (near(k, CK.rpm)) { marks.rpm = i; continue; }
       if (near(k, CK.digits) && marks.digits == null) marks.digits = i;
+      if (near(k, CK.nav) && marks.nav == null) marks.nav = i;
     }
     body.push(i, i + 1, i + 2);
   }
@@ -84,7 +87,9 @@ function split(g) {
   };
   let dg = null;
   if (marks.digits != null) { const i = marks.digits, a = vec(P, i), b = vec(P, i + 1), t = vec(P, i + 2); dg = { o: a, x: b.clone().sub(a), y: t.clone().sub(b), n: vec(N, i) }; }
-  v = { body: view(body), wheel: view(wheel), center, axis, speed: needle(marks.speed), rpm: needle(marks.rpm), dg };
+  let nav = null; // ארבע הפינות של המסך (שמאל־למטה, ימין־למטה, ימין־למעלה, שמאל־למעלה), 4.5 מ"מ לפני הציור הקבוע
+  if (marks.nav != null) { const i = marks.nav, nn = vec(N, i); nav = []; for (const k of [i, i + 1, i + 2, i + 5]) { const p = vec(P, k).addScaledVector(nn, 0.0045); nav.push(p.x, p.y, p.z); } }
+  v = { nav, body: view(body), wheel: view(wheel), center, axis, speed: needle(marks.speed), rpm: needle(marks.rpm), dg };
   VIEWS.set(g, v);
   return v;
 }
@@ -108,7 +113,55 @@ export function createCockpit() {
     g.attributes.position.setUsage(THREE.DynamicDrawUsage);
     return g;
   }
-  function attach(grp, detail, lightM, glass) {
+  // ---- מסך הניווט: רשת אחת וחומר אחד, לכל החיים ----
+  const NW = 304, NU = 256 / NW; // הקנבס של ui/carnav.js; ברכב רגיל — רק 256 הפיקסלים השמאליים
+  let navMesh = null, navHome = null, navSrc = null, navTex = null;
+  function navInit(root, src) {
+    const g = new THREE.BufferGeometry();
+    // 0–3 — המסך; 4–7 — מסגרת כהה מאחוריו (רק באופנוע: המכשיר על הכידון; ברכב — אפס שטח). ה-uv שלה — פיקסל כהה מימין לניווט
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1, 0.95, 0.5, 0.95, 0.5, 0.95, 0.5, 0.95, 0.5]), 2));
+    g.setIndex([4, 5, 6, 4, 6, 7, 0, 1, 2, 0, 2, 3]);
+    // עד שהקנבס האמיתי מגיע — מרקם של פיקסל אחד (אותה תוכנית)
+    navTex = new THREE.DataTexture(new Uint8Array([16, 22, 29, 255]), 1, 1); navTex.colorSpace = THREE.SRGBColorSpace; navTex.needsUpdate = true;
+    navMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: navTex }));
+    navMesh.name = 'cockpit-nav'; navMesh.visible = false; navMesh.frustumCulled = false; navMesh.matrixAutoUpdate = false;
+    navHome = root; navSrc = src; root.add(navMesh);
+  }
+  function navOn(view, grp) {
+    const n = view.nav && navMesh && navSrc ? navSrc() : null;
+    if (!n || !n.canvas) return null;
+    if (!navTex.isCanvasTexture) {
+      navTex.dispose();
+      navTex = new THREE.CanvasTexture(n.canvas); navTex.colorSpace = THREE.SRGBColorSpace; navTex.generateMipmaps = false; navTex.minFilter = navTex.magFilter = THREE.LinearFilter;
+      navMesh.material.map = navTex;
+    }
+    const g = navMesh.geometry, u = view.wide ? 1 : NU;
+    g.attributes.position.array.fill(0); g.attributes.position.array.set(view.nav); g.attributes.position.needsUpdate = true;
+    g.attributes.uv.setX(1, u); g.attributes.uv.setX(2, u); g.attributes.uv.needsUpdate = true;
+    grp.add(navMesh); navMesh.visible = true;
+    return n;
+  }
+  // אופנוע: מכשיר קטן על הכידון, ביחס לעין — באמצע, בתחתית התמונה, נטוי אל הרוכב. eye — העין של מצלמת הנהג
+  const bikes = new Map();
+  function bikeView(eye, id) {
+    let v = bikes.get(id);
+    if (!v) {
+      const t = 0.5, dz = 0.55, hw = 0.1, hh = hw * (176 / 256), c = Math.cos(t), s = Math.sin(t), nav = [];
+      for (const [b, e] of [[0, 0], [0.007, -0.003]]) for (const [a, u] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const y = u * (hh + b);
+        nav.push(eye.x + a * (hw + b), eye.y - 0.35 + y * c + e * s, eye.z - dz - y * s + e * c);
+      }
+      bikes.set(id, (v = { nav, wide: false }));
+    }
+    return v;
+  }
+  function navOff() {
+    if (!navMesh || !navMesh.visible) return;
+    navMesh.visible = false; navHome.add(navMesh);
+    const n = navSrc(); if (n) n.stop();
+  }
+  function attach(grp, detail, lightM, glass, wide) {
     const view = split(detail.geometry);
     if (!view) return false;
     const wheel = new THREE.Mesh(view.wheel, detail.material);
@@ -117,7 +170,9 @@ export function createCockpit() {
     dyn.frustumCulled = false; dyn.matrixAutoUpdate = false;
     wheel.name = 'cockpit-wheel'; dyn.name = 'cockpit-dials';
     grp.add(wheel, dyn);
-    cur = { grp, detail, glass: glass || null, orig: detail.geometry, view, wheel, dyn, kmh: -1, sp: -9, rp: -9, st: 1e9 };
+    cur = { grp, detail, glass: glass || null, orig: detail.geometry, view, wheel, dyn, kmh: -1, sp: -9, rp: -9, st: 1e9, nav: null, navNew: true };
+    view.wide = !!wide;
+    cur.nav = navOn(view, grp);
     detail.geometry = view.body;
     if (glass) glass.visible = false; // מבפנים הזכוכית כמעט שקופה: בלי ההכהיה (שקוף מ-30–45%) רואים את הכביש בבהירות, וקריאת ציור פחות
     const n = (view.speed || view.dg || { n: _v.set(0, 0, 1) }).n, N = dynGeo.attributes.normal;
@@ -128,10 +183,14 @@ export function createCockpit() {
   function off() {
     if (!cur) return;
     // מישהו אחר כבר החליף את הגאומטריה (רמת פירוט) — לא דורסים
-    if (cur.detail.geometry === cur.view.body) cur.detail.geometry = cur.orig;
+    if (cur.detail && cur.detail.geometry === cur.view.body) cur.detail.geometry = cur.orig;
     if (cur.glass) cur.glass.visible = true;
-    cur.grp.remove(cur.wheel, cur.dyn);
+    if (cur.wheel) cur.grp.remove(cur.wheel, cur.dyn);
+    navOff();
     cur = null;
+  }
+  function navStep(st) {
+    if (cur.nav && cur.nav.frame(st.dt || 0.016, st.x || 0, st.z || 0, st.heading || 0, Math.abs(st.speed || 0) * 3.6, cur.view.wide, cur.navNew)) { cur.navNew = false; navTex.needsUpdate = true; }
   }
   function needle(P, o, k, d) {
     // d — 0..1 לאורך השעון; במנוחה המחט ב-a0, ומסתובבת עם כיוון השעון
@@ -166,9 +225,14 @@ export function createCockpit() {
   return {
     // כל פריים: hit — { grp, detail, glass, lightM } של הרכב שבתוכו המצלמה, או null. st — { steer (רדיאנים בגלגל), speed (מ"ש), vmax, rpm, redline }
     frame(hit, st) {
-      if (cur && (!hit || hit.grp !== cur.grp || cur.detail.geometry !== cur.view.body)) off();
+      if (cur && (!hit || hit.grp !== cur.grp || (cur.detail && cur.detail.geometry !== cur.view.body))) off();
       if (!hit) return false;
-      if (!cur && !attach(hit.grp, hit.detail, hit.lightM, hit.glass)) return false;
+      if (hit.bike) { // דו־גלגלי: רק הניווט
+        if (!cur) { const view = bikeView(hit.eye, hit.bike), nav = navOn(view, hit.grp); if (!nav) return false; cur = { grp: hit.grp, detail: null, glass: null, view, wheel: null, dyn: null, nav, navNew: true }; }
+        navStep(st);
+        return true;
+      }
+      if (!cur && !attach(hit.grp, hit.detail, hit.lightM, hit.glass, hit.wide)) return false;
       const V = cur.view;
       // ההגה: פי 9 מזווית הגלגלים (עד ~±300°); חיובי — ימינה, עם כיוון השעון מצד הנהג
       const a = Math.max(-5.2, Math.min(5.2, -(st.steer || 0) * 9));
@@ -188,10 +252,13 @@ export function createCockpit() {
         cur.sp = sp; cur.rp = rp; cur.kmh = kmh;
         A.needsUpdate = true;
       }
+      navStep(st);
       return true;
     },
+    // root — שורש הרכבים (הרשת מחכה בו מוסתרת), src() — הניווט של ui או null
+    navInit,
     off,
     on: () => !!cur,
-    dispose() { off(); if (dynGeo) { dynGeo.dispose(); dynGeo = null; } },
+    dispose() { off(); if (dynGeo) { dynGeo.dispose(); dynGeo = null; } if (navMesh) { navHome.remove(navMesh); navMesh.geometry.dispose(); navMesh.material.dispose(); navTex.dispose(); navMesh = null; } },
   };
 }

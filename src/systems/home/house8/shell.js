@@ -227,7 +227,7 @@ export function buildHouse8(layout, cfg, ground, opt = {}) {
     } else {
       roofFlat(B, s.x0, s.z0, s.x1, s.z1, wallTop, wallCol, wk, 0.6);
       // מודרני: שוליים בולטים מעל הקומה העליונה + דוד שמש וקולטים
-      B.box(s.W + 0.9, 0.25, s.D + 0.9, (s.x0 + s.x1) / 2, wallTop - 0.05, (s.z0 + s.z1) / 2, T.porch || 0x3b4248, K.lacquer, 0, { top: true });
+      B.box(s.W + 0.9, 0.18, s.D + 0.9, (s.x0 + s.x1) / 2, wallTop - 0.015, /* התחתית מעל התקרה של הפנים (0.16 מתחת לקצה הקיר) — נמוך מזה כיסה אותה בשחור */ (s.z0 + s.z1) / 2, T.porch || 0x3b4248, K.lacquer, 0, { top: true });
       for (let k = 0; k < 2; k++) {
         const px = s.x0 + 2 + k * 2.4, pz = s.z0 + 1.5;
         Q(B, [px, wallTop + 0.3, pz + 1.2], [px + 2, wallTop + 0.3, pz + 1.2], [px + 2, wallTop + 1.1, pz], [px, wallTop + 1.1, pz], [0, 1, 1], 0x24324a, K.glass);

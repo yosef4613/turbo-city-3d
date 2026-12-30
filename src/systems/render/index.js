@@ -76,6 +76,7 @@ const VEG_RE = /veg|tree|shrub|reed|grass|palm/i;
 const FLAT_RE = /ground|terrain|base|marks|road|apron|runway|taxi|areas|pier|beach|sand/i;
 const WATER_D = [15, 40, 90, 180, 350], WATER_CS = [-0.5, 0, 0.5].flatMap((a) => [Math.cos(a), Math.sin(a)]);
 export function drawClassOf(o, m, sky, water) {
+  if (o.userData && o.userData.tcFirst) return DRAW.pre - 1; // הפנים של בית שעומד בתוך העיר: מסתיר כמעט הכול, והעיר מאחורי הקירות נדחית בבדיקת העומק
   if (o === sky) return DRAW.sky;
   if (o === water) return DRAW.water;
   if (m && m.depthWrite === false) return DRAW.late;
@@ -156,7 +157,9 @@ export default function createRender() {
   const listeners = [];
   const tmpC = new THREE.Color(), tmpC2 = new THREE.Color(), tmpC3 = new THREE.Color(), tmpC4 = new THREE.Color(), fogC = new THREE.Color(), lightC = new THREE.Color();
   const sunV = new THREE.Vector3(0, 1, 0);
-  const shCam = new THREE.Vector3(1e9, 0, 0);
+  const shCam = new THREE.Vector3(1e9, 0, 0), shDirC = new THREE.Vector3(), shDirN = new THREE.Vector3();
+  let indoor = false, shAge = 0; // בתוך בית שרואים ממנו את העיר בחלונות (setIndoor): מפת הצל של החוץ מתעדכנת כשהמבט זז, או פעם בשנייה
+  const indoorStill = (dt) => { if (!indoor || !shOwn) return false; shAge += dt; camera.getWorldDirection(shDirN); return shAge < 1 && shDirN.dot(shDirC) > 0.985 && camera.position.distanceToSquared(shCam) < 4; };
   let shSkipped = false, shAuto = true, shOwn = true;
   let viewOn = true, viewR = 0, viewOv = null, viewNear = VIEW.near, viewMax = Infinity;
   const viewPrev = new THREE.Vector3(1e9, 0, 0);
@@ -977,6 +980,8 @@ export default function createRender() {
     // תקרה לטווח הראייה ב-low (מ'), או null — בלי: בתוך בית שרואים ממנו את העיר רק דרך חלונות (home/n7)
     setViewMax(m) { viewMax = Number.isFinite(m) && m > 0 ? m : Infinity; viewR = 0; },
     // מצב פנים (הטרמינל): layer — שכבת three שרק אותה המצלמה מציירת; 0 — חזרה לעולם. בפנים לא מציירים את מפת הצל
+    /** בתוך בית שעומד בתוך העיר (הסצנה הרגילה): חוסכים במפת הצל של מה שבחוץ */
+    setIndoor(on) { indoor = !!on; shAge = 9; return indoor; },
     setInterior(layer) { interior = layer | 0; if (camera) camera.layers.set(interior || 0); return interior; },
     // צילום אחד של הפנים מבחוץ (shared/see_through.js): מצויר לקנבס בתוך הפריים, לפני הציור הרגיל (שמוחק אותו) — אותן תוכניות
     // שיידר כמו בכניסה עצמה. j: {objs, layer, pose, before, after, grab}. מחזיר הבטחה: true — צולם
@@ -1275,12 +1280,12 @@ export default function createRender() {
       const sm = renderer.shadowMap;
       if (sm.autoUpdate !== shAuto) shOwn = false; // מישהו מבחוץ (כלי מדידה) שולט — לא מתערבים
       if (probeNoShPass) { sm.autoUpdate = false; sm.needsUpdate = false; shAuto = false; }
-      const skipSh = interior > 0 || probeNoShPass || (shOwn && quality === 'low' && FV.on && Math.min(FV.agl, FV.alt) > 100 && !override) || (shOwn && quality === 'low' && !shSkipped && camera.position.distanceToSquared(shCam) < 16);
+      const skipSh = interior > 0 || probeNoShPass || indoorStill(dt) || (shOwn && quality === 'low' && FV.on && Math.min(FV.agl, FV.alt) > 100 && !override) || (shOwn && quality === 'low' && !shSkipped && camera.position.distanceToSquared(shCam) < 16);
       if (skipSh) { shSkipped = true; if (shOwn) { sm.autoUpdate = false; shAuto = false; } }
       else {
         shSkipped = false;
         if (shOwn) { sm.autoUpdate = true; shAuto = true; }
-        shCam.copy(camera.position);
+        shCam.copy(camera.position); shAge = 0; if (indoor) camera.getWorldDirection(shDirC);
         camera.updateMatrixWorld(); // CSM והבדיקה של מטילי הצל — לפי המצלמה של הפריים הזה (לא של הקודם)
         shadows.driving = driving();
         shadows.update(shadowDir(), lightC, curLight.int);

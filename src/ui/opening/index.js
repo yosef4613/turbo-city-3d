@@ -203,6 +203,7 @@ export function attachOpening(U) {
   on('opening:film', (e) => startNewGame((e && e.slot) || slots.firstEmpty() || 'slot1'));
   on('opening:skip', () => film.skip());
   on('opening:seek', (e) => film.seek(e.i | 0));
+  on('opening:pose', (e) => { const p = film.pose(e.i | 0, +e.t || 0); ctx.emit('opening:posed', { i: e.i | 0, t: +e.t || 0, plane: p }); });
   on('opening:newgame', (e) => newGame(e.slot));
   on('opening:load', (e) => loadSlot(e.slot));
   on('opening:panel', (e) => (e.mode ? title.openPanel(e.mode) : title.closePanel()));

@@ -119,6 +119,7 @@ float avgCov = 0.0;
 float jit = 0.0;
 float gF0 = 0.13; vec3 gTint = vec3(1.0);   // כמה הזכוכית מחזירה שמיים במבט ישר, ובאיזה גוון
 float roomK = 1.0;                          // כמה רואים את החדר ביום
+float lobG = 0.0;                           // זכוכית של לובי (הפנים שלו מצוירים בענף שלו)
 // ---- המרחב של הקיר: כיוון המבט והשמש ביחס לקיר, במטרים — לעומק אמיתי בפתחים (parallax) בלי משולשים ----
 vec3 dWx = dFdx(vWPos), dWy = dFdy(vWPos);
 float dUx = dFdx(f.x), dUy = dFdy(f.x);
@@ -313,7 +314,7 @@ if (fKind == 1.0 || fKind == 4.0 || fKind == 16.0) {
     float side = sideB;
     shut = side * ww;
     // רק באזור החלון והתריסים (הקיר שביניהם לא משלם על כל המסכות)
-    if (abs(fu - 0.5) < ww + 0.05 + aa.x * 2.0 && fv > wy0 - 0.15 - aa.y * 2.0 && fv < wy1 + 0.08 + aa.y * 2.0) {
+    if (abs(fu - 0.5) < ww + 0.05 + aa.x * 2.0 && fv > wy0 - 0.26 - aa.y * 2.0 && fv < wy1 + 0.08 + aa.y * 2.0) {
     // חלון שקוע בקיר: אדן בולט עם צל, מזוזות ומשקוף בעומק אמיתי, ובחלק מהבניינים — מסגרת אבן מסביב
     m0 = bmask(vec2(fu, fv), winR.xy, winR.zw, aa);
     float closed = side * step(rnd2, 0.2);
@@ -342,6 +343,27 @@ if (fKind == 1.0 || fKind == 4.0 || fKind == 16.0) {
     base *= 1.0 - 0.22 * shSh * (1.0 - m0) * nf;
     base = mix(base, shc * slat, clamp(sh + closed * m0, 0.0, 1.0) * nf);
     m *= 1.0 - closed; clo = closed;
+    // (r7-look) לא כל חלון זהה: מתחת לחלק מהם מזגן עם צל, ועל אדנים אחרים אדנית פרחים
+    float xk = fract(rnd * 7.13 + rnd2 * 3.71);
+    if (nf > 0.02 && xk < 0.36 && slabOn > 0.5) {
+      vec2 ap = vec2((fu - 0.5) * bw, (fv - wy0) * flH), aM = vec2(aa.x * bw, aa.y * flH);
+      if (xk < 0.18 && wy0 > 0.2 && variant != 1.0) {
+        ap.x -= (xk - 0.09) * 3.0;
+        float bx = bmask(ap, vec2(-0.40, -0.72), vec2(0.40, -0.19), aM);
+        float shA = bmask(ap, vec2(-0.36, -0.90), vec2(0.50, -0.25), aM + 0.03) * (1.0 - bx);
+        float rr = length(ap - vec2(-0.10, -0.455)), fan = 1.0 - smoothstep(0.19 - aM.x, 0.19 + aM.x, rr);
+        vec3 acC = vec3(0.70, 0.69, 0.66) * (0.86 + 0.5 * (ap.y + 0.72)) * mix(1.0, 0.36 + 0.22 * step(0.5, fract(rr * 22.0)), fan);
+        base = mix(base * (1.0 - 0.45 * shA * nf), acC, bx * nf);
+      } else if (xk > 0.18) {
+        float gt = 0.20 + 0.10 * sin(ap.x * 17.0 + rnd * 9.0) + 0.05 * sin(ap.x * 41.0), hwF = ww * bw * 0.5 - 0.02;
+        float pot = bmask(ap, vec2(-hwF, -0.10), vec2(hwF, 0.06), aM), pl = bmask(ap, vec2(-hwF, 0.0), vec2(hwF, gt), aM) * (1.0 - pot);
+        float dt = h21(floor(ap * 15.0) + seed);
+        vec3 flC = xk < 0.25 ? vec3(0.62, 0.08, 0.10) : xk < 0.31 ? vec3(0.72, 0.42, 0.08) : vec3(0.52, 0.14, 0.44);
+        vec3 grC = mix(vec3(0.07, 0.17, 0.04) * (0.7 + 0.9 * dt), flC, step(0.68, dt) * step(aM.x, 0.05));
+        base = mix(base, mix(vec3(0.42, 0.20, 0.12), grC, pl), max(pot, pl) * nf);
+        m *= 1.0 - max(pot, pl) * nf;
+      }
+    }
     // תריס גלילה (מגורים בלי תריסים צדדיים): ארגז מעל החלון והתריס חצי סגור
     if (variant == 2.0 && side < 0.5) {
       float yT = winR.w - (rnd2 - 0.4) * 0.85;
@@ -374,20 +396,25 @@ else if (fKind == 2.0) {
   float y0R = variant == 2.0 ? 0.24 : 0.32, y1R = variant == 2.0 ? 0.90 : 0.86;
   float D = 0.32;
   float q = fv + pk.y * D, qx = f.x + pk.x * D;
+  // (r7-look) גרעין אנכי (מדרגות ומעליות) שחוצה את הסרטים כל 6–10 מפרצים, בגוון משלו — הקיר לא רצף אחד של פסים זהים
+  float bR = h31(floor(base * 255.0) + vec3(6.7, 1.9, 3.3)), perR = 6.0 + floor(bR * 5.0);
+  float core = step(mod(col + floor(bR * 17.0), perR), 0.5) * step(3.5, flH * 2.0);
+  vec3 coreC = bR < 0.35 ? vec3(0.42, 0.24, 0.16) : bR < 0.65 ? vec3(0.20, 0.23, 0.27) : vec3(0.60, 0.53, 0.42);
   float pier = variant == 3.0 ? 1.0 - bmask(vec2(fu, 0.5), vec2(0.11, 0.0), vec2(0.89, 1.0), aa) : 0.0;
-  float m0 = bmask(vec2(0.5, fv), vec2(0.0, y0R), vec2(1.0, y1R), aa) * (1.0 - pier);
+  float slit = bmask(vec2(fu, 0.5), vec2(0.40, 0.0), vec2(0.60, 1.0), aa);   // חלון צר לכל הגובה בגרעין
+  float m0 = bmask(vec2(0.5, fv), vec2(0.0, y0R), vec2(1.0, y1R), aa) * (1.0 - pier) * (1.0 - core * (1.0 - slit));
   float inB = bmask(vec2(0.5, q), vec2(0.0, y0R), vec2(1.0, y1R), aa);
   float m = m0 * mix(inB, 1.0, far);
   float mull = 1.0 - bmask(vec2(fract(qx * 2.0), 0.5), vec2(0.035, 0.0), vec2(0.965, 1.0), aa * 2.0);
   winR = vec4(0.0, y0R, 1.0, y1R); wuv = vec2(fract(qx), q);
-  vec3 wallC = base * (0.95 + 0.05 * blot);
+  vec3 wallC = mix(base, coreC, core * 0.85) * (0.95 + 0.05 * blot);
   float jn = 1.0 - bmask(vec2(fu, 0.5), vec2(0.008, 0.0), vec2(0.992, 1.0), aa);
   wallC *= (0.95 + 0.08 * h31(vec3(seed, col, flr + 3.0))) * (1.0 - 0.28 * jn * nf);
   if (variant == 1.0) wallC *= mix(0.92, 0.80 + 0.24 * smoothstep(0.2, 0.8, abs(fract(f.x * 6.0) - 0.5) * 2.0), 1.0 - smoothstep(0.2, 0.6, aa.x * 6.0));
   // צל הרצועה הבולטת על הסרט, ונטיפים מתחתיו
   wallC *= 1.0 - 0.10 * smoothstep(y0R - 0.16, y0R, fv) * step(fv, y0R);
   wallC = mix(wallC, wallC * 1.10, bmask(vec2(0.5, fv), vec2(0.0, y1R), vec2(1.0, y1R + 0.035), aa) * nf);
-  avgCov = (y1R - y0R) * (variant == 3.0 ? 0.78 : 1.0);
+  avgCov = (y1R - y0R) * (variant == 3.0 ? 0.78 : 1.0) * (1.0 - 0.8 * core);
   vec3 rev = wallC * (q > y1R ? 0.34 : 0.92);
   base = mix(wallC, rev, m0 * (1.0 - inB) * nf);
   wShade = mix(1.0, mix(0.58, 1.0, 1.0 - smoothstep(-0.02, 0.02, q + sk.y * D * (variant == 2.0 ? 2.5 : 1.0) - y1R)), sunOn * nf);
@@ -426,7 +453,7 @@ else if (fKind == 3.0 || fKind == 11.0) {
       litCol = lobby > 0.5 ? vec3(1.0, 0.80, 0.54) : lcF < 0.62 ? vec3(1.0, 0.70, 0.38) : lcF < 0.85 ? vec3(1.0, 0.86, 0.66) : vec3(0.74, 0.87, 1.0);
     }
     glassTint = tint0 * 0.36;
-    gTint = mix(vec3(0.78), clamp(tint0 * 2.4, 0.0, 1.35), 0.72);
+    gTint = mix(vec3(0.74), clamp(tint0 * 2.2, 0.0, 1.10), 0.44);
     gF0 = variant == 1.0 ? 0.46 : 0.38; roomK = 0.45; metal = 0.25; rough = 0.35;
     if (fKind == 11.0) { gF0 = 0.14; gTint = vec3(1.0); roomK = 1.0; }
   } else {
@@ -450,6 +477,14 @@ else if (fKind == 3.0 || fKind == 11.0) {
   vec3 stoneP = vec3(0.68, 0.63, 0.55);
   vec3 frameCol = variant == 0.0 ? tint0 * 0.22 + vec3(0.035) : variant == 3.0 ? vec3(0.76, 0.76, 0.74) : variant == 2.0 ? vec3(0.66, 0.69, 0.72)
                 : variant == 4.0 ? vec3(0.74, 0.72, 0.68) : variant == 5.0 ? stoneP : vec3(0.52, 0.56, 0.60);
+  // (r7-look) בטון ואבן מקרוב: מישקים בין הלוחות, גוון שונה לכל לוח ונזילות מתחת לאדן — לא צבע אחיד וחלק
+  if (variant > 3.5 && nf > 0.02) {
+    vec2 ej = vec2(min(cu, 1.0 - cu) / cs, min(fv, 1.0 - fv)), wj = vec2(0.012) + aa;
+    float jq = max(1.0 - smoothstep(wj.x * 0.5, wj.x, ej.x), 1.0 - smoothstep(wj.y * 0.4, wj.y * 0.8, ej.y));
+    float dr = h21(vec2(floor(f.x * 9.0), flr + seed));
+    frameCol *= mix(1.0, (0.91 + 0.13 * h31(vec3(seed + 9.0, floor(f.x * cs + 0.5), floor(f.y / flH + 0.5)))) * (1.0 - 0.34 * jq) * (0.965 + 0.05 * blot)
+      * (1.0 - 0.13 * step(0.55, dr) * smoothstep(0.0, y0R, fv) * step(fv, y0R)), nf);
+  }
   vec3 rev = frameCol * (q.y > R.w ? 0.36 : q.y < R.y ? 0.95 : (vd.x * dot(sN, Tg) < 0.0 ? 0.82 : 0.50));
   float dark = 0.42;
   vec3 gBase = tint0 * dark;
@@ -463,6 +498,11 @@ else if (fKind == 3.0 || fKind == 11.0) {
   float tech = hiT * step(6.0, flr) * step(mod(flr + floor(h31(floor(tint0 * 255.0) + vec3(1.7, 3.1, 5.3)) * 12.0), 19.0), 0.5);
   base = mix(base, frameCol * 0.35 * mix(1.0, 0.75 + 0.5 * step(0.5, fract(f.y * 3.0)), nf), tech);
   glass *= 1.0 - 0.92 * tech;
+  // מסד גרניט כהה לאורך המדרכה
+  if (lobby < 0.5) {
+    float sk0 = (1.0 - smoothstep(0.42, 0.42 + aa.y * flH, f.y)) * step(-0.01, f.y);
+    base = mix(base, vec3(0.15, 0.148, 0.145) * (0.85 + 0.3 * h21(vec2(floor(f.x * 1.5), seed))) * (1.0 + 0.5 * smoothstep(0.38, 0.41, f.y)), sk0); glass *= 1.0 - sk0;
+  }
   float panel = h31(vec3(seed, floor(f.x * 0.5) + 19.0, flr));   // גם גוון הלוח (בלי הגרלה נוספת)
   if (uNight > 0.004) {
   float flOn = step(h31(vec3(seed + 21.0, 4.0, flr)), uLit * 0.22);
@@ -477,10 +517,73 @@ else if (fKind == 3.0 || fKind == 11.0) {
   glassTint = tint0 * 0.36 * (0.85 + 0.3 * fract(panel * 7.3 + col * 0.31));
   // לכל לוח זכוכית זווית מעט אחרת — ההשתקפות נשברת בין הלוחות
   jit = (panel - 0.5) * 0.075;
-  gTint = mix(vec3(0.78), clamp(tint0 * 2.4, 0.0, 1.35), 0.72) * mix(1.0, 0.72, sp * spOn * nf);
+  gTint = mix(vec3(0.74), clamp(tint0 * 2.2, 0.0, 1.10), 0.44) * mix(1.0, 0.72, sp * spOn * nf);
   gF0 = variant == 1.0 ? 0.46 : 0.38; roomK = 0.45 * (1.0 - sp * spOn);
   if (fKind == 11.0) { gF0 = 0.14; gTint = vec3(1.0); roomK = 1.0; }
   metal = 0.25; rough = 0.35;
+  // (r7-look) במבט קרוב מהמדרכה הזכוכית פחות מראה ויותר חלון: רואים את החדרים ולא לוח כחול אחיד
+  float nr = 1.0 - smoothstep(12.0, 60.0, camD);
+  gF0 *= 1.0 - 0.42 * nr; roomK = min(roomK * (1.0 + 1.3 * nr), 1.0);
+  // לא כל העמודות זהות: בכל בניין רצועה אנכית בגוון אחר כל 7–12 מפרצים
+  if (lobby < 0.5 && variant < 1.5) {
+    float bc = h31(floor(tint0 * 255.0) + vec3(4.1, 8.3, 2.9)), per = 7.0 + floor(bc * 6.0);
+    float strip = step(mod(col + floor(bc * 23.0), per), 1.5);
+    gTint *= 1.0 - 0.34 * strip; glassTint *= 1.0 - 0.45 * strip;
+  }
+  // לובי (r7-look): קומת הקרקע של המגדלים הייתה שורת לוחות ריקים. עכשיו עמודי חיפוי, דלתות כניסה עם ידיות, גגון כהה, ומאחורי
+  // הזכוכית אולם בעומק אמיתי: קיר עץ ואבן, מעליות, דלפק קבלה, צמחים, רצפה מבריקה ותקרה עם גופי תאורה
+  if (lobby > 0.5 && nf > 0.01 && f.y > 0.0) {
+    float lh = h31(floor(tint0 * 255.0) + vec3(9.1, 2.3, 4.7));
+    float xm = fu * bw, y = f.y, ax = aa.x * bw, ay = aa.y * flH, tp = flH - 0.92;
+    float p3 = mod(col, 3.0), dB = step(abs(mod(col + floor(lh * 5.0), 6.0) - 1.0), 0.5);
+    float xL = mix(0.035, 0.27, step(p3, 0.5)), xR = bw - mix(0.035, 0.27, step(1.5, p3));
+    vec3 clad = lh < 0.35 ? vec3(0.56, 0.48, 0.37) : lh < 0.7 ? vec3(0.13, 0.135, 0.145) : vec3(0.50, 0.50, 0.49);
+    float jt = min(abs(fract(y / 0.9) - 0.5), 0.5);
+    clad *= (0.90 + 0.16 * h21(vec2(floor(y / 0.9), floor((col + 1.0) / 3.0) + seed))) * (1.0 - 0.35 * smoothstep(0.5 - 0.012 - ay, 0.5, jt));
+    vec2 pX = vec2(xm, y), aX = vec2(ax, ay);
+    float open = bmask(pX, vec2(xL, mix(0.20, 0.0, dB)), vec2(xR, tp), aX);
+    float fr = 1.0 - bmask(vec2(0.5, y), vec2(0.0, 0.0), vec2(1.0, 2.52), aX) * 1.0;
+    fr *= 1.0 - bmask(vec2(0.5, y), vec2(0.0, 2.60), vec2(1.0, 9.0), aX);                       // משקוף ב-2.56 מ'
+    float mid = 0.5 * (xL + xR);
+    fr = max(fr, dB * step(y, 2.55) * max(1.0 - smoothstep(0.022, 0.022 + ax, abs(xm - mid)), 1.0 - smoothstep(0.05, 0.05 + ax, min(xm - xL, xR - xm))));
+    float hd = dB * bmask(vec2(abs(xm - mid), y), vec2(0.07, 0.75), vec2(0.105, 1.65), aX);
+    vec3 fas = mix(vec3(0.055, 0.058, 0.064), clad, step(tp + 0.30, y)) * (1.0 - 0.35 * smoothstep(0.25, 0.0, y - tp - 0.30) * step(tp + 0.30, y));
+    vec3 wl0 = mix(clad, fas, step(tp, y)) * (1.0 - 0.32 * exp(-y * 2.2));
+    // הפנים
+    float px = f.x * bw; vec3 room; vec2 qB = vec2(px, y) + pk * m2 * 6.0;
+    if (qB.y > 3.7) {
+      float t = (3.7 - y) / max(vd.y, 1e-3); vec2 c2 = vec2(px + vd.x * t, vd.z * t), lq = fract(c2 / vec2(2.4, 1.5)) - 0.5;
+      room = vec3(0.50, 0.48, 0.45) * (0.6 + 0.08 * c2.y) + vec3(1.25, 1.12, 0.90) * (1.0 - smoothstep(0.05, 0.08, abs(lq.y))) * (1.0 - smoothstep(0.36, 0.40, abs(lq.x)));
+    } else if (qB.y < 0.0) {
+      float t = y / max(-vd.y, 1e-3); vec2 c2 = vec2(px + vd.x * t, vd.z * t), ck = abs(fract(c2 / 1.2) - 0.5);
+      room = vec3(0.52, 0.49, 0.44) * (0.50 + 0.09 * c2.y) * (1.0 - 0.25 * smoothstep(0.485, 0.5, max(ck.x, ck.y)));
+    } else {
+      float cell = floor(qB.x / 4.6), cx = fract(qB.x / 4.6) * 4.6, ch = h21(vec2(cell, floor(lh * 91.0)));
+      float wt = fract(lh * 5.3);                                                                  // הקיר לבניין: עץ / שיש בהיר / אבן אפורה
+      room = wt < 0.34 ? vec3(0.33, 0.22, 0.13) * (0.62 + 0.38 * step(0.22, fract(qB.x * 5.0)))
+        : (wt < 0.7 ? vec3(0.62, 0.59, 0.54) : vec3(0.27, 0.29, 0.31)) * (0.86 + 0.18 * h21(floor(qB / vec2(1.5, 1.23)) + 7.0)) * (1.0 - 0.3 * step(0.97, max(fract(qB.x / 1.5), fract(qB.y / 1.23))));
+      if (ch < 0.36) {                                                                           // שתי מעליות בקיר אבן
+        room = vec3(0.50, 0.46, 0.40);
+        float ex2 = abs(abs(cx - 2.3) - 1.05);
+        if (qB.y < 2.35 && ex2 < 0.62) room = vec3(0.46, 0.48, 0.50) * (0.8 + 0.25 * qB.y / 2.35) * step(0.02, ex2);
+        room += vec3(0.9, 0.6, 0.2) * step(abs(qB.y - 2.55), 0.05) * step(ex2, 0.2);
+      } else if (ch < 0.66) room = mix(room, mix(vec3(0.62, 0.36, 0.16), vec3(0.12, 0.30, 0.42), fract(ch * 31.0)) * (0.7 + 0.5 * step(0.5, fract(qB.x * 0.8 + qB.y * 0.6))), step(abs(cx - 2.3), 1.1) * step(abs(qB.y - 1.9), 0.62));   // תמונה גדולה
+      if (ch > 0.74 && qB.y < 1.12 && abs(cx - 2.3) < 1.7) room = mix(vec3(0.24, 0.16, 0.10) * (0.8 + 0.3 * step(0.5, fract(qB.x * 2.5))), vec3(0.95, 0.80, 0.55), step(1.00, qB.y));   // דלפק
+      room *= 0.55 + 0.20 * qB.y;
+    }
+    vec2 qF = vec2(px, y) + pk * m2 * 1.5; float pc = floor(qF.x / 5.2), ph = h21(vec2(pc, 17.0 + floor(lh * 50.0)));
+    vec2 pq = vec2(fract(qF.x / 5.2) * 5.2 - 1.4 - 2.4 * ph, qF.y);
+    if (ph < 0.62 && abs(pq.x) < 0.6 && pq.y > 0.0 && pq.y < 1.9) {
+      float lf = length((pq - vec2(0.0, 1.22)) * vec2(1.6, 1.0)) + 0.13 * sin(pq.x * 23.0 + pq.y * 9.0) * sin(pq.y * 19.0 - pq.x * 11.0);
+      room = pq.y < 0.52 && abs(pq.x) < 0.17 + 0.10 * pq.y ? vec3(0.56, 0.54, 0.50) * (0.8 - 0.9 * abs(pq.x)) : lf < 0.56 ? vec3(0.07, 0.20, 0.06) * (0.7 + 1.5 * fract(lf * 5.0 + pq.x * 3.0)) : room;
+    }
+    float gl2 = open * (1.0 - fr) * (1.0 - hd);
+    vec3 b2 = mix(wl0, mix(mix(vec3(0.05, 0.053, 0.058), vec3(0.62, 0.62, 0.60), hd), vec3(0.012), gl2), open);
+    base = mix(b2, base, far); glass *= far; lit *= far; lobG = gl2 * nf;
+    emis += (room * gl2 * mix(0.40, 0.62, uNight) * mix(vec3(1.02, 0.97, 0.89), vec3(1.12, 0.92, 0.66), uNight)
+           + (1.0 - gl2) * b2 * uNight * vec3(1.0, 0.80, 0.55) * 0.16 * step(y, tp + 0.3)) * nf;
+    gF0 = mix(0.16, gF0, far); gTint = mix(vec3(0.95), gTint, far);
+  }
   }
 }
 else if (fKind == 7.0) {
@@ -674,7 +777,7 @@ else if (fKind == 13.0) {
 }
 // חזית חנות בקומת הקרקע וסוכך (street/shader.js)
 ${STORE_FRAG}
-float sGlass = 0.0;   // זכוכית בלי חדרים מאחוריה (ויטראז', זהב) — רק השתקפות השמיים
+float sGlass = lobG;   // זכוכית בלי חדרים מאחוריה (ויטראז', זהב) — רק השתקפות השמיים
 if (fKind == 18.0) {
   float nl = max(vPar.z - 1.0, 0.0);
   if (ex < 1.5) {
@@ -717,11 +820,17 @@ if (fKind == 18.0) {
 if (f.y < 0.0 && fKind > 0.5 && fKind < 18.0 && fKind != 6.0 && fKind != 9.0 && fKind != 10.0 && fKind != 12.0 && fKind != 14.0 && fKind != 15.0) {
   // מסד אבן גס עד הקרקע (קיר תמך בשיפוע), כהה יותר למטה
   glass = 0.0; lit = 0.0;
-  float ky = f.y / 0.42; vec2 ks = vec2(f.x * 3.4 + 0.5 * h21(vec2(floor(ky), seed)), ky);
-  vec2 ka = vec2(aa.x * 3.4, aa.y * flH / 0.42) * 1.3;
+  float ky = f.y / 0.42; vec2 ks = vec2((vWPos.x * Ng.z - vWPos.z * Ng.x) / 0.74 + 0.6 * h21(vec2(floor(ky), seed)), ky);
+  vec2 ka = vec2(fwidth(vWPos.x) + fwidth(vWPos.z), aa.y * flH / 0.42) * 1.3;
   float kf = 1.0 - smoothstep(0.25, 0.6, max(ka.x, ka.y));
   float kj = 1.0 - bmask(fract(ks), vec2(0.03, 0.06), vec2(0.97, 0.94), ka);
-  base = mix(diffuseColor.rgb, vec3(0.50, 0.45, 0.37), 0.6) * 0.72 * mix(1.0, (0.80 + 0.36 * h21(floor(ks) + seed)) * (1.0 - 0.35 * kj), kf);
+  // (r7-look) אבני לקט ברוחב משתנה, בגוונים חמים וקרים, עם שפה מוארת ותחתית מוצלת — במקום בלוקים אפורים וזהים
+  float kv = h21(floor(ks) + seed), kx = fract(ks.x);
+  if (kv > 0.5) { kj = max(kj, 1.0 - smoothstep(0.02, 0.02 + ka.x, abs(kx - 0.36))); kv = fract(kv * 7.3 + step(0.36, kx) * 0.39); }
+  float ks2 = fract(ky), rl = 0.14 * smoothstep(0.70, 0.94, ks2) - 0.22 * (1.0 - smoothstep(0.06, 0.32, ks2));
+  rl += 0.13 * (h21(floor(vec2(ks.x * 13.0, ky * 7.0)) + seed) - 0.5) * (1.0 - smoothstep(0.02, 0.08, ka.x));
+  vec3 kT = mix(vec3(1.10, 0.97, 0.80), vec3(0.94, 0.98, 1.04), fract(kv * 5.7));
+  base = mix(diffuseColor.rgb, vec3(0.50, 0.45, 0.37), 0.7) * 0.76 * mix(vec3(1.0), kT * (0.78 + 0.40 * kv) * (1.0 + rl) * (1.0 - 0.42 * kj), kf);
 }
 if (fKind == 9.0) {
   // פנס / נורה: זוהר בלילה
@@ -939,7 +1048,7 @@ if (uNight > 0.004 && vWPos.y < 40.0 && uCheap.w < 0.5) {
 export const leanFacade = (kinds) => facadeHook(leanFrag(FACADE_FRAG, kinds));
 function patchFacade(mat) {
   mat.onBeforeCompile = facadeHook(FACADE_FRAG);
-  mat.customProgramCacheKey = () => 'tc3d-facade-8';
+  mat.customProgramCacheKey = () => 'tc3d-facade-9';
   return mat;
 }
 function facadeHook(frag) {
@@ -968,9 +1077,12 @@ function facadeHook(frag) {
           if (cCam < 700.0 && Rf.y < 0.38 && Rf.y > -0.30) {
           float az = Rf.x / (abs(Rf.x) + abs(Rf.z) + 1e-4); az = (Rf.z < 0.0 ? 2.0 - az : az) * 6.5;
           float hb = h21(vec2(floor(az), 3.0)), hb2 = h21(vec2(floor(az * 2.7), 9.0));
-          float top = max(0.03 + 0.34 * hb * hb, 0.02 + 0.13 * hb2);
+          float top = max(0.05 + 0.33 * hb * hb, 0.03 + 0.15 * hb2);
           float ind = (1.0 - smoothstep(top - 0.012, top + 0.012, Rf.y)) * smoothstep(-0.30, -0.05, Rf.y);
-          refl = mix(refl, uSkyHor * (0.26 + 0.20 * hb2) * vec3(0.92, 0.97, 1.06), ind * mix(0.85, 0.0, smoothstep(250.0, 700.0, cCam)));
+          // (r7-look) לכל בניין מוחזר גוון משלו ורשת חלונות, ולא כתם אפור אחד
+          float wK = step(0.30, fract(az * 4.0)) * step(0.38, fract(Rf.y * 24.0 + hb * 3.0)) * (1.0 - smoothstep(60.0, 160.0, cCam));
+          vec3 bT = mix(vec3(1.10, 0.98, 0.82), vec3(0.80, 0.94, 1.12), step(0.5, fract(hb * 7.7)));
+          refl = mix(refl, uSkyHor * (0.24 + 0.24 * hb2) * bT * (1.0 - 0.42 * wK), ind * mix(0.88, 0.0, smoothstep(250.0, 700.0, cCam)));
           }
           refl *= (1.0 - uNight * 0.85) * cTint * (1.0 + mix(0.62, 0.45, uNight) * step(0.3, cF0));
           outgoingLight += refl * fr * cGlass * mix(uFakeEnv, 1.0, step(0.13, cF0)) * (1.0 - min(nightLit, 1.0) * 0.6);
@@ -996,7 +1108,7 @@ function patchGround(mat, key) {
 
 // אותם שני חומרים בלי הטקסטורות — רק כדי להגיש את התוכניות שלהם בתחילת הטעינה (core/slow_shaders.js). אותו קוד ואותו מפתח
 export const facadeProbe = () => patchFacade(new THREE.MeshLambertMaterial({ vertexColors: true }));
-export const groundProbe = () => patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-3');
+export const groundProbe = () => patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-4');
 export function makeMaterials() {
   U.uGndTex.value = groundTex();
   if (!U.uGoodsTex.value) U.uGoodsTex.value = buildGoodsTex();
@@ -1008,7 +1120,7 @@ export function makeMaterials() {
   // לאריח בחומר הזה (היו שלושה חומרים עם polygonOffset שונה). הסדר ביניהם — בגובה הגיאומטריה עצמה: הריצוף 2+ ס"מ מתחת
   // לכביש ולשטחים, הסימונים 1.2–1.6 ס"מ מעל המשטח (בעומק ההפוך/הלוגריתמי polygonOffset ממילא כמעט לא עוזר)
   // (r4-gfx-streets) Lambert ולא Standard (כמו הדשא): הקרקע ממלאת עד חצי מסך, מחוספסת ממילא, והברק בגשם מחושב בשיידר עצמו
-  const ground = patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-3');
+  const ground = patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-4');
   ground.name = 'city-ground';
   // חפצים מאוחדים (מוטות, פנסים, רמזורים) — חומר הבניינים עם צבע למופע
   return { facade, ground };

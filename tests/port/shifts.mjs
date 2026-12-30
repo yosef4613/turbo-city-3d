@@ -366,7 +366,7 @@ H.climb = () => { for (let k = 0; k < 4 && H.s().sub !== 'cab'; k++) { const L =
   }
   const a = await ev(() => {
     const H = window.__S, sim = window.__TC3D_PORT(), out = {}; window.__TC3D_SHIFT.force = 'rtg'; H.begin('crane'); H.ck = 'rtg';
-    out.up = H.climb(); H.lift(200, true); H.keys({ boost: 1 }); H.st(40); H.keys({});
+    out.up = H.climb(); if (H.s().cargo) { H.lift(200); H.until(() => H.s().state.job, 20); } H.lift(200, true); H.keys({ boost: 1 }); H.st(40); H.keys({});
     const s = H.s(), c = sim.rtg[s.k]; out.num = s.cargo;
     H.A('missions').abort(); H.st(10); out.man = c.manual; out.done = H.until(() => !c.cargo, 90); out.stage = sim.find(out.num) && sim.find(out.num).u.stage; H.st(1200); out.moves = c.moves; return out;
   });

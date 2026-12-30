@@ -189,6 +189,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
   const pickDep = () => planes.filter((q) => q.phase === 'parked' && !q.depPending && q.t > 180 && (!ground || ground.ready(q))).sort((a, b) => pref(b) - pref(a) || b.t - a.t)[0];
   function schedule() {
     if (atc) { nextSlot += 1 / 60; return; } // משמרת במגדל — השחקן קובע
+    if (hold) { nextSlot = Math.max(nextSlot, simT + 140); return; }
     if (ground && nextKind === 'dep' && !preCand && simT >= nextSlot - LEAD.dep - TUG_LEAD) {
       const c = pickDep(); if (c) { preCand = c; ground.requestPush(c); }
     }
@@ -537,13 +538,23 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
     // מטוסים שעזבו — משחררים
     for (let i = planes.length - 1; i >= 0; i--) if (planes[i].phase === 'gone') { fleet.remove(planes[i].h); planes.splice(i, 1); }
   }
+  // סרט הפתיחה (ui/opening/film.js): המטוס שלו נוחת כאן — מי שבאוויר בגישה, על המסלול או בטיפוס לא מצויר, ואף אחד לא יוצא לדרך.
+  // בסוף הסרט הכול ממשיך; מי שהיה בגישה מתחיל אותה מרחוק (לא מופיע פתאום מעל המסלול)
+  let hold = false;
+  const HOT = new Set(['approach', 'flare', 'rollout', 'lineup', 'roll', 'rotate', 'climb']);
+  function runwayHold(on) {
+    if (on === hold) return;
+    hold = !!on;
+    if (!hold) return;
+    for (const p of planes) if (p.phase === 'approach' || p.phase === 'flare') { p.phase = 'approach'; p.x = RW.tdz - 9000; p.y = rY + 9000 * GLIDE; p.gear = 0; noseFromMains(p); }
+  }
   function frame() {
     for (const p of planes) {
-      fleet.set(p.h, { x: p.x, y: p.y, z: p.z, heading: p.heading, pitch: p.pitch, roll: p.roll, gear: p.gear, lights: p.lights, visible: true, v: p.v });
+      fleet.set(p.h, { x: p.x, y: p.y, z: p.z, heading: p.heading, pitch: p.pitch, roll: p.roll, gear: p.gear, lights: p.lights, visible: !(hold && HOT.has(p.phase)), v: p.v });
     }
   }
   return {
-    update, frame, atc: atcApi,
+    update, frame, atc: atcApi, runwayHold,
     planes: () => planes.map((p) => ({ id: p.id, type: p.type, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vyw, vz: p.vz, phase: p.phase })),
     snapshot: () => ({
       t: r1(simT), next: r1(nextSlot), nextKind,
