@@ -1639,6 +1639,7 @@ export default function create() {
       } else { L[LG.sirA] = v.work && !v.destroyed ? 1.0 : 0; L[LG.sirB] = 0; } // בסירת דיג — פנסי העבודה (mesh_fishing.js)
       const tow = v.info.tow && (v.towing || v.driver === 'ai');
       L[LG.aux] = v.info.kind === 'boat' ? (on ? 1.2 : 0) : v.info.taxiSign ? (on ? 1.4 : 0.5) : tow ? ((realT * 1.4) % 1 < 0.5 ? 1.6 : 0.1) : on ? 0.9 : 0.25;
+      { const g = v.driver !== 'none' || on || v.siren || v.work || hazard; if (vis.glow.visible !== g) vis.glow.visible = g; } // (r8-bikes) רכב חונה וכבוי: בלי רשת ההילות — קריאת ציור אחת פחות
       vis.glowM.uniforms.uBeam.value = on && !v.destroyed ? 1 : 0;
       { const un = vis.glowM.uniforms.uNight, nv = night ? 1 : 0.45; if (un.value !== nv) un.value = nv; }
       if (vis.flame) {

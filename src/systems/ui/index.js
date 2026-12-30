@@ -422,8 +422,8 @@ export default function create() {
   }
   // לוח של מקום שפתוח על המסך (מסמך, כספת, מוצג במוזיאון, משקפת): יוצאים ממנו ב-E, וגם Esc יוצא — כמו מכל תפריט
   const OVERLAY = '[data-civic-sheet],.mzp.on,[data-summit-scope]';
-  // r8-fast: רק הילדים הישירים של הדף ושל ה-HUD (שם הלוחות נבנים), ורק כששואלים — חיפוש בכל ה-DOM רץ בכל פריים ועלה 0.12 מ"ש. לוח חדש בונים באחד משניהם
-  const overlayOpen = () => { for (const p of [document.body, ctx.el.hud]) for (let e = p && p.firstElementChild; e; e = e.nextElementSibling) if (e.matches(OVERLAY) && e.style.opacity !== '0') return true; return false; };
+  // r8-fast: רק הילדים הישירים של הדף, של ה-HUD ושל הממשק (שם הלוחות נבנים; root — הגביע שעל המדף), ורק כששואלים — חיפוש בכל ה-DOM רץ בכל פריים ועלה 0.12 מ"ש. לוח חדש בונים באחד מהם
+  const overlayOpen = () => { for (const p of [document.body, ctx.el.hud, root]) for (let e = p && p.firstElementChild; e; e = e.nextElementSibling) if (e.matches(OVERLAY) && e.style.opacity !== '0') return true; return false; };
   const isOpen = () => (menus && menus.isOpen ? 'menu' : (hall && hall.isOpen) || (tune && tune.isOpen) ? 'hall' : fullmap && fullmap.isOpen ? 'map' : phone && phone.isOpen ? 'phone' : null);
 
   // ===== מקלדת (הממשק בלבד; חיצים/Enter/Esc בתוך חלון פתוח לא מגיעים למשחק) =====

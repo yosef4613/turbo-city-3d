@@ -161,9 +161,9 @@ function basis(x, y, z, fx, dy, fz, rl) {
 
 const REFILL = 215;     // מעבר לטווח הציור (high ‏200, ‏low ‏130) — רק שם מכונית מופיעה או נעלמת
 const FOOT = 1.15, MAX_LIVE = 6;
-// (r8-bikes) ברגל: שני הכלים הקרובים ביותר מתחלפים בדגם המלא כבר מ-5.5 מ' (פנים, פנסים, ברק) — לא רק כשנוגעים בהם. עד FOOT הם
-// נעולים ל-E, כמו קודם: אחרת E היה נכנס לכלי חונה במקום לרכב של המשימה שעומד לידו
-const LOOK = 5.5, LOOK_N = 2;
+// (r8-bikes) ברגל: הכלי הקרוב ביותר מתחלף בדגם המלא כבר מ-5.5 מ' (פנים, פנסים, ברק) — לא רק כשנוגעים בו (רכב אמיתי = ~6 קריאות ציור, ולכן רק אחד). עד FOOT הוא
+// נעול ל-E: אחרת E היה נכנס לכלי חונה במקום לרכב של המשימה שעומד לידו
+const LOOK = 5.5, LOOK_N = 1;
 function runtime(slots, set, env, daily = []) {
   const G = 48, grid = new Map(), live = [];
   slots.forEach((s) => { const k = Math.floor(s.x / G) * 4096 + Math.floor(s.z / G), l = grid.get(k); if (l) l.push(s); else grid.set(k, [s]); });
