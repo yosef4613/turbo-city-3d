@@ -114,7 +114,7 @@ const CASES = {
       M.fail(why); for (let k = 0; k < 24; k++) { T.step(10); const c = M.speaking(); if (c && c.id) heard.add(c.id); }
       U.showObjective = f; const got = [...heard].filter((x) => x.startsWith(id));
       out.push([`${id}.s${i + 1} ${why}`, line ? got.includes(line) : !got.length, got.join() || 'בלי שורה']);
-      if (id === 'm08') out.push(['ובלי "לחץ G" אחר בזמן ההצעה', !prompts.some((t) => /לחץ G/.test(t)), prompts.join(' | ')]);
+      if (id === 'm08') out.push(['ובלי "לחץ G" אחר בזמן ההצעה', !prompts.some((t) => /לחץ G/.test(t) && !/נסה שוב/.test(t)), prompts.join(' | ')]); // "לחץ G — נסה שוב: …" היא ההצעה עצמה (r8-story-c)
     }
     return out;
   }),
@@ -130,6 +130,7 @@ const CASES = {
   // עוצרים בדיוק על המקום של הדמות: היא זזה הצידה, ולא עומדת בתוך המכונית
   on_npc: async (h) => h.ev(async () => {
     const { M, P, V, T } = B, out = (B.rows = []), N = T.api('npc');
+    if (P.vehicle()) { P.exit(true); T.step(60); } // לבד המקרה מתחיל בתוך רכב
     await B.begin('m06', 1); await B.run(1, 10); { const a = M.active(); if (a.needVid) { const v = V.get(a.needVid); P.teleport(v.x + 1.6, v.z, 0); P.enter(v.id); T.step(120); } }
     const t = M.active().target;
     P.teleport(t.x - 60, t.z, 1.57); T.step(20); P.teleport(t.x, t.z, 0); await B.run(3, 15);
