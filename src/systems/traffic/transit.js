@@ -829,7 +829,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   yield; try { wakes = createWakes(group); } catch (e) { ctx.warn('השובל לא נבנה: ' + e.message); }
 
   // ---------- הנמל (systems/port): פנקס המכולות, הגוררים, מנופי החצר, משאיות הכביש והרכבת ----------
-  let port = null, fleetN = 3, fleetT = 0; // fleetN 3 — הצעד הראשון מחשב מיד איזו אונייה ברציף
+  let port = null, fleetN = 11, fleetT = 0; // fleetN 11 — הצעד הראשון מחשב מיד איזו אונייה ברציף
   const portFail = (e) => { ctx.warn('הנמל: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); port = null; };
   yield; try { port = createPort(E, group, trains2 ? trains2.freight : null); } catch (e) { portFail(e); }
 
@@ -840,9 +840,10 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       updatePlanes(dt);
       brandCircuit(dt);
       readBoat(dt);
-      // רחוק מהמפרץ — צעד אחד מכל 4 (מעל 1.5 ק"מ — מכל 8), והציור ממשיך את האוניות לפי המהירות (fleetN)
+      // הצי: צעד אחד מכל 2 ליד הנמל, מכל 6 מעל 750 מ' ומכל 12 מעל 1.5 ק"מ. הציור ממשיך את האוניות לפי המהירות (fleetN).
+      // כל צעד — רק כשהשחקן על המעבורת או בסירה (האונייה היא קיר שזז)
       fleetN++; fleetT += dt;
-      const f2 = (focus.x - 950) ** 2 + (focus.z - 2750) ** 2; if (fleetN >= (f2 > 1500 * 1500 ? 8 : 4) || PORT.ferry || f2 < 750 * 750) { fleet.update(fleetT); fleetN = 0; fleetT = 0; }
+      const f2 = (focus.x - 950) ** 2 + (focus.z - 2750) ** 2; if (fleetN >= (f2 > 1500 * 1500 ? 12 : f2 > 750 * 750 ? 6 : 2) || PORT.ferry || pb.on) { fleet.update(fleetT, f2 > 750 * 750); fleetN = 0; fleetT = 0; }
       if (port) { try { port.update(dt, focus); } catch (e) { portFail(e); } }
     },
     frame(alpha, real) {

@@ -1,10 +1,11 @@
 // עבודת הגרר "כמו באמת" (side.json → jobs.tow). שלב מסוג 'tow':
 //   drive    — נוסעים אל הרכב התקוע: מכסה מנוע פתוח, משולש אזהרה מאחוריו, אורות מהבהבים, והבעלים מחכה לידו.
 //   hook     — מתקרבים בגב הגרר אל החזית (או האחור) של הרכב, ולוחצים E.
-//   hooking  — הזרוע נשלחת אל הגלגלים, הכבל נמתח, והרכב מורם (1.5–2.4 שנ').
-//   tow      — הרכב נגרר מאחור: גוררים אותו בציר הגלגלים הקדמיים (מודל נגרר פשוט + קפיץ נדנוד) — בפנייה חדה הוא
-//              "חותך" פנימה ומתנדנד, ובזווית חדה מדי — נפגע. מכות של הגרר ושל הנגרר מורידות את מצב הרכב.
-//   drop     — עוצרים בעמדת השירות של המוסך ולוחצים E: הרכב מורד (1.6 שנ').
+//   hooking  — הרמפות נפתחות, הכננת מושכת, והרכב עולה על המשטח של הגרר (2.6–3.6 שנ').
+//   tow      — הרכב יושב על המשטח, קשור ברצועות, כל הדרך (st.bed; ‏vehicles.attachTow + towSlide). עד 2.3.2 הקוד כאן הזיז אותו
+//              בכל פעימה אל מאחורי הגרר, והוא "קפץ" מהמשטח ברגע שנכנסו לתא. פנייה חדה במהירות ומכות מורידות את מצב הרכב.
+//              רכב ארוך מ-6 מ' לא נכנס על המשטח: מרימים לו ציר אחד והוא נגרר מאחור (follow).
+//   drop     — עוצרים בעמדת השירות של המוסך ולוחצים F: הרכב יורד ברמפות (2.4 שנ').
 // התשלום: economy.jobQuote('tow') לפי המצב (בונוס "בלי שריטה", ומינימום 150 + ‎1 לכל 10 מ' — ET_FEE / ET_PER10M
 // של המשחק הקודם, 074v_econ2_tow), ועוד בונוס זמן שמשולם כאן. הזמן: 90 שנ' לחיבור (ET_HOOK_MIN) + 0.12 שנ' למטר.
 import * as THREE from 'three';
@@ -18,6 +19,7 @@ export const TOW_RANKS = ['מתלמד בגרר', 'נהג גרר', 'גורר מו
 const HOOK_DIST = 5.6; // מ' בין הפגוש האחורי של הגרר לפגוש של הרכב
 const HOOK_ANGLE = 0.6; // רד' (~35°) — הגרר והרכב באותו קו
 const LIFT = 0.17; // רד' — הקצה המחובר מורם ~45 ס"מ
+const LOAD_S = 3.6, LOAD_FAST = 2.6, DOWN_S = 2.4; // שנ' — העלאה למשטח (ומדרגה 3), הורדה
 const WARN_A = 1.0, JACK_A = 1.3; // זווית נדנוד מורגשת / "נתקע בזווית" (פנייה רגילה ברחוב נותנת ~53°, וקודם כל פינה שרטה את הרכב)
 
 // ---------- ההגדרה (מ-side.js) ----------
@@ -38,7 +40,7 @@ export function towJob(J) {
     ...base, start: { at: 'garage_turbo' }, intro: { kind: 'call', lines: v.intro || [] },
     steps: [{ id: 'job.tow.s1', type: 'tow', vehicle: 'tow_truck', interact: true, pickup: p, dropoff: 'garage_turbo', maxDamage: t.maxDamage || 50, time, radius: 16,
       car: v.car || null, color: v.color || null, owner: v.owner !== false, fx: v.fx || null, ditch: !!v.ditch, inLane: !!v.inLane, rideSay: v.ride || null, failTime: failOf('time'), failDamage: failOf('damage'),
-      objective: `סע אל הרכב התקוע${where ? ' — ' + where : ''}, חבר אותו וגרור למוסך` }],
+      objective: `סע אל הרכב התקוע${where ? ' — ' + where : ''}, העלה אותו על הגרר והבא למוסך` }],
     reward: { money: expectedPay(E, 'tow', { distance: Math.round(d), timeLimit: time }, t.reward.base + t.reward.perMeter * d) },
     quote: { distance: Math.round(d), timeLimit: time, dropoff: 'garage_turbo' },
     done: [{ do: 'call', lines: v.done || [] }], fail: { kind: 'call', lines: v.fail || [] }, variant: v.id || null,
@@ -55,7 +57,10 @@ function makeVisuals(E, st) {
   const arm = cyl(0.07, 1, yellow), arm2 = cyl(0.05, 1, yellow), bar = cyl(0.06, 1, yellow), cupL = box(0.12, 0.12, 0.7, yellow), cupR = box(0.12, 0.12, 0.7, yellow);
   const postL = cyl(0.06, 1, steel), postR = cyl(0.06, 1, steel), wire = cyl(0.016, 1, cable), wire2 = cyl(0.016, 1, cable), hookM = sphere(0.09, steel);
   arm.name = 'tow-arm'; wire.name = 'tow-wire';
-  for (const o of [arm, arm2, bar, cupL, cupR, postL, postR, wire, wire2, hookM]) { o.visible = false; world.add(o); }
+  // המשטח: שתי רמפות, וארבע רצועות מהגלגלים אל דופן המשטח
+  const ramps = [box(0.46, 0.05, 1, steel), box(0.46, 0.05, 1, steel)], straps = [0, 1, 2, 3].map(() => cyl(0.03, 1, mat(0xe8a516, { r: 0.8 })));
+  ramps.forEach((o) => { o.name = 'tow-ramp'; }); straps.forEach((o) => { o.name = 'tow-strap'; });
+  for (const o of [arm, arm2, bar, cupL, cupR, postL, postR, wire, wire2, hookM, ...ramps, ...straps]) { o.visible = false; world.add(o); }
   // משולש אזהרה על הכביש, 12 מ' מאחורי הרכב
   const tri = new THREE.Group();
   const red = mat(0xd01818, { e: 0x600000, ei: 1, r: 0.3 }), white = mat(0xf2f2f2, { r: 0.5 });
@@ -79,7 +84,7 @@ function makeVisuals(E, st) {
   const lampOn = mat(0xffa21a, { e: 0xffa21a, ei: 1.1, r: 0.3 }), lampOff = mat(0x5a3f16, { r: 0.4 });
   const lamps = [];
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const l = sphere(0.05, lampOff); l.name = 'tow-lamp'; l.userData.pos = [sx * w * 0.44, 0.78, sz * len * 0.49]; lamps.push(l); kids.add(l); }
-  st.vis = { world, arm, arm2, bar, cupL, cupR, postL, postR, wire, wire2, hookM, tri, kids, hoodPivot, hood, bay, block, lamps, lampOn, lampOff, attachedTo: null, fz: null, blink: 0 };
+  st.vis = { world, ramps, straps, arm, arm2, bar, cupL, cupR, postL, postR, wire, wire2, hookM, tri, kids, hoodPivot, hood, bay, block, lamps, lampOn, lampOff, attachedTo: null, fz: null, blink: 0 };
   // הצבה ראשונית של המשולש
   const c = V.get(st.car);
   if (c) {
@@ -148,10 +153,14 @@ function frameVisuals(E, st, dt) {
   // הזרוע והכבל — מהגב של הגרר (נקודות במרחב המקומי של המודל) אל ציר הגלגלים המורם של הרכב
   const truckG = st.truck ? V.object3d(st.truck) : null;
   const showArm = !!truckG && carG && (st.phase === 'hooking' || st.phase === 'tow' || st.phase === 'drop' || st.phase === 'lowering');
-  for (const o of [vis.arm, vis.arm2, vis.bar, vis.cupL, vis.cupR, vis.postL, vis.postR, vis.wire, vis.wire2, vis.hookM]) o.visible = showArm;
+  for (const o of [vis.arm, vis.arm2, vis.bar, vis.cupL, vis.cupR, vis.postL, vis.postR, vis.wire2]) o.visible = showArm && !st.bed;
+  vis.wire.visible = vis.hookM.visible = showArm && (!st.bed || st.phase === 'hooking' || st.phase === 'lowering');
+  for (const o of vis.ramps) o.visible = showArm && st.bed && (st.phase === 'hooking' || st.phase === 'lowering');
+  for (const o of vis.straps) o.visible = showArm && st.bed && (st.phase === 'tow' || st.phase === 'drop');
   if (!showArm) return;
   truckG.updateMatrixWorld();
   carG.updateMatrixWorld();
+  if (st.bed) return frameBed(st, vis, truckG, carG);
   const tv = E.vehicle(st.truck);
   const tfz = st.tfz ?? (st.tfz = tv ? localFwdSign(truckG, tv.heading) : -1);
   const TL = st.tl;
@@ -180,6 +189,34 @@ function frameVisuals(E, st, dt) {
   const tipUp = { x: tip.x, y: tip.y + 0.55, z: tip.z };
   beam(vis.wire2, postB, tipUp, 0.014);
   vis.hookM.position.set(tip.x, tip.y + 0.08, tip.z);
+}
+
+// הרמפות, הכבל מהכננת והרצועות. הנקודות — במרחב המקומי של הגרר (‎-Z קדימה) ושל הרכב
+const _a = new THREE.Vector3(), _b = new THREE.Vector3();
+function frameBed(st, vis, truckG, carG) {
+  const at = (v, g, x, y, z) => g.localToWorld(v.set(x, y, z));
+  const T = st.ti || { gc: 0.25, w: 2.3, head: -1.45 }, half = st.tl / 2, deck = T.gc + 1.02;
+  if (vis.ramps[0].visible) {
+    const open = st.phase === 'hooking' ? ease((st.hookT || 0) / 0.45) : Math.min(1, ease((st.lowT || 0) / 0.35));
+    vis.ramps.forEach((o, i) => {
+      const x = (i ? 1 : -1) * 0.68;
+      at(_a, truckG, x, deck - 0.02, half); at(_b, truckG, x, deck + (0.03 - deck) * open, half + 3.1 * (0.35 + 0.65 * open));
+      o.position.lerpVectors(_a, _b, 0.5); o.scale.z = _a.distanceTo(_b); o.up.set(0, 1, 0); o.lookAt(_b);
+    });
+  }
+  if (vis.wire.visible) {
+    const nose = st.end * -1; // הצד של הרכב שפונה אל הגרר
+    at(_a, truckG, 0, deck + 0.2, T.head + 0.45); at(_b, carG, 0, 0.38, nose * (st.cl / 2 - 0.05));
+    beam(vis.wire, _a, _b, 0.016); vis.hookM.position.copy(_b);
+  }
+  if (vis.straps[0].visible) {
+    let i = 0;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      at(_a, carG, sx * (st.cwd / 2 - 0.05), 0.5, sz * st.cw / 2); truckG.worldToLocal(_b.copy(_a));
+      at(_b, truckG, Math.sign(_b.x) * T.w * 0.475, deck + 0.1, Math.min(half - 0.08, _b.z + Math.sign(_b.z - (T.head + half) / 2) * 0.45));
+      beam(vis.straps[i++], _a, _b, 0.028);
+    }
+  }
 }
 
 function disposeVisuals(st) {
@@ -219,7 +256,7 @@ function framePuffs(E, st, dt) {
   const P = st.vis && st.vis.puffs, c = E.api('vehicles').get(st.car);
   if (!P || !c) return;
   P.t += dt;
-  const f = fwd(c.heading), smoke = P.kind === 'smoke', y0 = groundY(E, c.x, c.z);
+  const f = fwd(c.heading), smoke = P.kind === 'smoke', y0 = st.bed ? c.y : groundY(E, c.x, c.z);
   const calm = smoke && !(st.phase === 'drive' || st.phase === 'hook'); // אחרי שמכבים וגוררים — העשן נגמר
   for (const o of P.list) {
     const k = (P.t * (smoke ? 0.3 : 1.1) + o.userData.k) % 1;
@@ -291,6 +328,7 @@ export const tow = {
     const V = E.api('vehicles');
     const ts = V.spec(tv.type) || { len: 6.8 };
     st.tl = ts.len || 6.8;
+    st.ti = ts.bed || null; // המשטח: גובה, רוחב, ואיפה הוא מתחיל (מאחורי התא)
     const tf = fwd(tv.heading), cf = fwd(c.heading);
     const rear = { x: tv.x - tf.x * (st.tl / 2), z: tv.z - tf.z * (st.tl / 2) };
     let best = null;
@@ -319,8 +357,8 @@ export const tow = {
       st.phase = 'drive';
     }
     const c = V.get(st.car);
-    const tv = p.vid ? E.vehicle(p.vid) : null;
-    st.truck = p.vid || null;
+    if (!st.realTow) st.truck = p.vid || null; // הרכב כבר על הגרר: הגרר הוא זה שנושא אותו, גם כשיוצאים ממנו לרגע
+    const tv = p.vid && (!st.realTow || p.vid === st.truck) ? E.vehicle(p.vid) : null;
     const left = st.T - (M.t - st.t0);
     if (st.phase === 'drive' || st.phase === 'hook') {
       if (left <= 0) { E.notify('גרר אחר הגיע לפנינו — העבודה הלכה', { kind: 'warn' }); if (s.failTime) M.def.fail = { kind: 'call', lines: s.failTime }; return { fail: 'time' }; }
@@ -333,14 +371,14 @@ export const tow = {
     }
     if (st.phase === 'hooking') {
       st.hookT = (st.hookT || 0) + dt;
-      const dur = st.fast ? 1.5 : 2.4;
+      const dur = st.bed ? (st.fast ? LOAD_FAST : LOAD_S) : st.fast ? 1.5 : 2.4;
       // מתחילים לזוז באמצע החיבור — מתחילים מחדש
-      if (tv && D(tv, st.hookPos) > 1.6) { st.phase = 'drive'; st.lift = 0; st.hookT = 0; if (st.realTow) { V.detachTow(st.truck); st.realTow = false; } E.flash('עצור עד שהרכב מחובר!', 1400, 'warn'); E.stepChanged(M); return null; }
-      st.lift = ease((st.hookT - dur * 0.45) / (dur * 0.55));
-      tow.follow(E, st, tv, dt, ease(st.hookT / (dur * 0.6)));
+      if (tv && D(tv, st.hookPos) > 1.6) { st.phase = 'drive'; st.lift = 0; st.hookT = 0; if (st.realTow) { V.detachTow(st.truck); st.realTow = st.bed = false; } E.flash('עצור עד שהרכב על הגרר וקשור!', 1400, 'warn'); E.stepChanged(M); return null; }
+      if (st.bed) V.towSlide(st.truck, tow.climb(st.hookT / dur));
+      else { st.lift = ease((st.hookT - dur * 0.45) / (dur * 0.55)); tow.follow(E, st, tv, dt, ease(st.hookT / (dur * 0.6))); }
       if (st.hookT >= dur) {
-        st.phase = 'tow'; st.lift = 1;
-        E.notify('הרכב חובר ומורם — גרור אותו למוסך. בפניות — לאט', { kind: 'ok' });
+        st.phase = 'tow'; st.lift = st.bed ? 0 : 1; if (st.bed) V.towSlide(st.truck, 1);
+        E.notify(st.bed ? 'הרכב על הגרר וקשור. סע למוסך, ובפניות לאט' : 'הרכב חובר ומורם — גרור אותו למוסך. בפניות — לאט', { kind: 'ok' });
         if (st.owner) { st.owner.dispose(); st.owner = null; E.flash('בעל הרכב עלה לתא הגרר', 1600); }
         E.stepChanged(M);
       }
@@ -348,13 +386,13 @@ export const tow = {
     }
     if (st.phase === 'tow' || st.phase === 'drop') {
       if (!tv) { return null; }
-      tow.follow(E, st, tv, dt, 1);
+      if (st.bed) st.hu = tv.heading; else tow.follow(E, st, tv, dt, 1);
       tow.feel(M, E, st, tv, dt);
       // הלקוח (או מי שהזמין) אומר משהו בדרך — פעם אחת
       st.towT = (st.towT || 0) + dt;
       if (s.rideSay && !st.rideSaid && st.towT > 10 && !E.busy(M)) { st.rideSaid = true; E.say(M, { kind: s.owner === false || s.rideSay[0].char === 'rivi' ? 'call' : 'scene', lines: s.rideSay }); }
       const maxD = s.maxDamage ?? 50;
-      if (100 - st.cond > maxD) { E.notify('הרכב הנגרר נפגע קשה מדי', { kind: 'warn' }); if (s.failDamage) M.def.fail = { kind: 'call', lines: s.failDamage }; return { fail: 'damage' }; }
+      if (100 - st.cond > maxD) { E.notify('הרכב שעל הגרר נפגע קשה מדי', { kind: 'warn' }); if (s.failDamage) M.def.fail = { kind: 'call', lines: s.failDamage }; return { fail: 'damage' }; }
       const atDrop = st.drop && D(tv, st.drop) <= (s.radius || 16) && tv.kmh < 4;
       const ph = atDrop ? 'drop' : 'tow';
       if (ph !== st.phase) { st.phase = ph; E.stepChanged(M); }
@@ -362,13 +400,17 @@ export const tow = {
     }
     if (st.phase === 'lowering') {
       st.lowT += dt;
-      st.lift = 1 - ease(st.lowT / 1.4);
-      if (st.lowT >= 1.6) {
-        if (st.realTow) V.detachTow(st.truck);
+      if (st.bed) V.towSlide(st.truck, 1 - tow.climb(st.lowT / DOWN_S), true);
+      else st.lift = 1 - ease(st.lowT / 1.4);
+      if (st.lowT >= (st.bed ? DOWN_S : 1.6)) {
+        if (st.realTow) V.detachTow(st.truck); // מהמשטח: נשאר בדיוק במקום שאליו ירד
         st.realTow = false;
-        const u = fwd(st.hu);
-        const cx = st.H.x - u.x * st.cw / 2, cz = st.H.z - u.z * st.cw / 2;
-        V.teleport(st.car, { x: cx, z: cz, heading: st.end > 0 ? st.hu : st.hu + Math.PI });
+        if (!st.bed) {
+          const u = fwd(st.hu);
+          const cx = st.H.x - u.x * st.cw / 2, cz = st.H.z - u.z * st.cw / 2;
+          V.teleport(st.car, { x: cx, z: cz, heading: st.end > 0 ? st.hu : st.hu + Math.PI });
+        }
+        st.bed = false;
         const tl = Math.max(0, st.T - (st.lowAt - st.t0));
         st.result = { timeLeft: tl, time: st.T, dmg: Math.round(100 - st.cond) };
         st.done = true;
@@ -380,11 +422,14 @@ export const tow = {
         if (bonus > 0) { E.api('economy').add(bonus, 'job:tow:time'); E.notify(`בונוס זמן: ₪${E.nf(bonus)}`, { kind: 'ok' }); }
         return 'done';
       }
-      tow.follow(E, st, tv, dt, 1);
+      if (!st.bed) tow.follow(E, st, tv, dt, 1);
       return null;
     }
     return null;
   },
+
+  // ההתקדמות על הרמפות לפי הזמן (0…1): רגע לפתוח אותן ולמתוח את הכבל, ואז משיכה חלקה
+  climb: (k) => ease(clamp((k - 0.14) / 0.82, 0, 1)),
 
   // מיקום הרכב הנגרר: הציר המחובר על הוו (H), הציר החופשי נגרר אחריו (מודל נגרר) + קפיץ נדנוד בזווית
   follow(E, st, tv, dt, blend) {
@@ -430,7 +475,7 @@ export const tow = {
     if (lat > 3.2 && lat < 40) { st.w -= yaw * Math.min(2.5, lat - 3.2) * 2.5 * dt; }
     if ((a > WARN_A && sp > 5) || lat > 6.2) {
       st.cond -= ((a > WARN_A ? (a - WARN_A) * sp * 0.35 : 0) + (lat > 6.2 && lat < 40 ? (lat - 6.2) * 0.9 : 0)) * dt;
-      if (st.warnT <= 0) { st.warnT = 4; flash('זהירות — הרכב הנגרר מתנדנד!', 1300); }
+      if (st.warnT <= 0) { st.warnT = 4; flash(st.bed ? 'זהירות, הרכב שעל הגרר מתנדנד!' : 'זהירות — הרכב הנגרר מתנדנד!', 1300); }
       M.dirty = true;
     }
     if (a > JACK_A && sp > 6 && st.jackT <= 0) { // מעל ~22 קמ"ש: פנייה איטית ברחוב צר לא שורטת
@@ -439,7 +484,7 @@ export const tow = {
       E.emit('job:tow-jolt', { angle: Math.round(a * 57), cond: Math.round(st.cond) });
     }
     // התנגשות של הרכב הנגרר ברכב אחר (הנגרר "רוח" אצל vehicles — בודקים כאן)
-    if (st.hitT <= 0 && sp > 2) {
+    if (!st.bed && st.hitT <= 0 && sp > 2) { // על המשטח — מכות של הגרר עצמו (event)
       const c = E.vehicle(st.car);
       const V = E.api('vehicles');
       const hit = c && V.nearest(c.x, c.z, st.cl / 2 + 1.1, (o) => o.id !== st.car && o.id !== st.truck);
@@ -455,7 +500,7 @@ export const tow = {
 
   interact(M, s, st, E) {
     const p = E.pos();
-    const tv = p.vid ? E.vehicle(p.vid) : null;
+    const tv = p.vid && (!st.realTow || p.vid === st.truck) ? E.vehicle(p.vid) : null;
     if (!tv) return false;
     const V = E.api('vehicles');
     if (st.phase === 'hook' || st.phase === 'drive') {
@@ -471,14 +516,15 @@ export const tow = {
       st.from = { x: c.x, z: c.z, heading: c.heading };
       st.hookPos = { x: tv.x, z: tv.z };
       st.H = null;
-      st.realTow = !!V.attachTow(p.vid, st.car);
-      E.flash('מחבר…', 1200);
+      st.realTow = st.bed = !!V.attachTow(p.vid, st.car, { slide: true });
+      E.flash(st.bed ? 'הכננת מושכת את הרכב…' : 'מחבר…', 1400);
       E.stepChanged(M);
       return true;
     }
     if (st.phase === 'drop') {
       st.phase = 'lowering'; st.lowT = 0; st.lowAt = M.t;
       if (!s.story) E.flash('מוריד את הרכב…', 1400);
+      if (st.bed) V.towSlide(st.truck, 1, true);
       E.stepChanged(M);
       return true;
     }
@@ -513,10 +559,10 @@ export const tow = {
       if (h && h.near) o += h.a > HOOK_ANGLE ? ' · יישר את הגרר: גב הגרר מול ' + (h.sgn > 0 ? 'חזית' : 'אחורי') + ' הרכב' : ' · עצור על הסימון הצהוב (עוד ' + Math.max(0, h.d - HOOK_DIST).toFixed(1) + ' מ\')';
       return o;
     }
-    if (st.phase === 'hook') return 'F — חבר את הרכב לגרר';
-    if (st.phase === 'hooking') return 'מחבר ומרים את הרכב…';
+    if (st.phase === 'hook') return 'F — העלה את הרכב על הגרר';
+    if (st.phase === 'hooking') return 'מעלה את הרכב על הגרר…';
     const cond = ` · מצב הרכב ${Math.round(st.cond)}%`;
-    if (st.phase === 'tow') return 'גרור את הרכב לעמדת השירות במוסך' + (left > 0 ? '' : ' · באיחור') + cond;
+    if (st.phase === 'tow') return (st.bed ? 'הבא את הרכב לעמדת השירות במוסך' : 'גרור את הרכב לעמדת השירות במוסך') + (left > 0 ? '' : ' · באיחור') + cond;
     if (st.phase === 'drop') return 'F — הורד את הרכב' + cond;
     if (st.phase === 'lowering') return 'מוריד את הרכב…';
     return s.objective;
@@ -525,11 +571,11 @@ export const tow = {
   exit(M, s, st, E) {
     st.done = true;
     if (st.realTow && st.truck) { try { E.api('vehicles').detachTow(st.truck); } catch { /* */ } }
-    st.realTow = false;
+    st.realTow = st.bed = false;
     if (st.owner) { st.owner.dispose(); st.owner = null; }
     disposeVisuals(st);
     if (st.fx) removeFx(st.fx);
   },
   // לבדיקות: מצב פנימי
-  debug: (st) => ({ phase: st.phase, cond: Math.round(st.cond), lift: Math.round(st.lift * 100) / 100, end: st.end, hu: st.hu, real: !!st.realTow, T: st.T }),
+  debug: (st) => ({ phase: st.phase, cond: Math.round(st.cond), lift: Math.round(st.lift * 100) / 100, end: st.end, bed: !!st.bed, hu: st.hu, real: !!st.realTow, T: st.T }),
 };

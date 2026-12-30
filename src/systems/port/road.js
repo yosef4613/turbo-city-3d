@@ -239,14 +239,19 @@ export function createRoad(E, sim, opts) {
   }
   let near = true;
   let turn = 0;
+  let idle = false, idleT = 0, idleN = 0;
   function step(dt1, focus, nearPort = true) {
     near = nearPort;
     if (!ready) { if (gen === false) return; gen = gen || build(); if (gen.next().done) gen = false; return; }
+    // אף משאית לא ליד השחקן ואין להן רכב אמיתי: כל המשאיות יחד, צעד אחד מכל 4 באורך של ארבעה
+    if (idle) { idleT += dt1; if (++idleN < 4) return; dt1 = idleT; idleN = 0; idleT = 0; }
+    const was = idle; idle = true;
     turn++;
     for (const t of trucks) {
+      if (t.agent || t.vid || (t.x - focus.x) ** 2 + (t.z - focus.z) ** 2 <= 230400) idle = false;
       // רחוק מהשחקן (450 מ' — רכב אמיתי נבנה רק מ-NEAR) ובלי רכב אמיתי: צעד אחד מכל 4, באורך של ארבעה
       let dt = dt1 + t.hold; t.hold = 0;
-      if (!t.agent && !t.vid && ((turn + t.i) & 3) && (t.x - focus.x) ** 2 + (t.z - focus.z) ** 2 > 202500) { t.hold = dt; continue; }
+      if (!was && !t.agent && !t.vid && ((turn + t.i) & 3) && (t.x - focus.x) ** 2 + (t.z - focus.z) ** 2 > 202500) { t.hold = dt; continue; }
       if (isRoad(t)) { road(t, dt, focus); if (isRoad(t)) continue; }
       yard(t, dt);
       if (isRoad(t)) continue;

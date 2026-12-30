@@ -234,13 +234,18 @@ export function createHouse8(env) {
 
   // ---------- שינה ושמירה (בדלת — "נקודת שמירה", כמו במשחק הקודם; השינה בפנים — בשלב הפנים) ----------
   const SLEEP = [
-    { id: 'morning', label: 'לישון עד הבוקר (07:00)' },
-    { id: 'h2', label: 'לנוח שעתיים' },
-    { id: 'h4', label: 'לישון 4 שעות' },
-    { id: 'h8', label: 'לישון 8 שעות' },
-    { id: 'save', label: 'רק לשמור את המשחק' },
+    { id: 'morning', label: 'לישון עד הבוקר (07:00)', item: { name: 'לישון עד הבוקר', note: 'קמים ב-07:00', verb: 'לישון', art: { kind: 'sunrise' } } },
+    { id: 'h2', label: 'לנוח שעתיים', item: { verb: 'לנוח', art: { kind: 'sleep', h: 2 } } },
+    { id: 'h4', label: 'לישון 4 שעות', item: { verb: 'לישון', art: { kind: 'sleep', h: 4 } } },
+    { id: 'h8', label: 'לישון 8 שעות', item: { verb: 'לישון', art: { kind: 'sleep', h: 8 } } },
+    { id: 'save', label: 'רק לשמור את המשחק', item: { verb: 'לשמור', art: { kind: 'save' } } },
     { id: 'no', label: 'ביטול' },
   ];
+  // מה השעה עכשיו, ומתי קמים — על כל כרטיס
+  function sleepOpts() {
+    const t = call('core', 'time') || ctx.clock, now = t && Number.isFinite(t.tod) ? t.tod : null, at = (h) => { const m = Math.round((((now + h) % 24) + 24) % 24 * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+    return SLEEP.map((o) => { const h = o.item && o.item.art.h; return h && now != null ? { ...o, item: { ...o.item, note: `עכשיו ${at(0)}, קמים ב-${at(h)}` } } : o.id === 'save' ? { ...o, item: { ...o.item, note: 'השעה לא משתנה' } } : o; });
+  }
   function sleepFor(id) {
     const t = call('core', 'time') || ctx.clock;
     const tod = t && Number.isFinite(t.tod) ? t.tod : 12, day = t && Number.isFinite(t.day) ? t.day : null;
@@ -481,12 +486,13 @@ export function createHouse8(env) {
   function doAction(a) {
     if (!a) return;
     ctx.emit('home:action', { act: a.act, k: a.k });
-    if (a.act === 'sleep') { call('ui', 'choice', 'home8-door', 'לישון — ' + levelOf(int).inside.split(' — ')[0], SLEEP); ctx.emit('home:door-menu', { ext, int, spot: true }); return; }
+    if (a.act === 'sleep') { call('ui', 'choice', 'home8-door', 'לישון — ' + levelOf(int).inside.split(' — ')[0], sleepOpts(), { shop: 'side' }); ctx.emit('home:door-menu', { ext, int, spot: true }); return; }
     if (a.act === 'work' || a.act === 'read') { call('ui', 'openPhone', 'team'); return; }
     if (a.act === 'house' || a.act === 'design') { call('ui', 'openPhone', 'house'); return; }
     if (a.act === 'car') { call('ui', 'openPhone', 'garage'); return; }
     // הארון, קיר הנעליים והשידה: כל מה שיש לו (player/wardrobe.js), כולל מה שנקנה בחנויות; אחרי ההחלפה רואים את יוסף מלפנים
-    if (a.act === 'wear') { if (!call('player', 'openWardrobe', (x, done) => Promise.resolve(done).then(() => { if (view && view.mirror) view.mirror(3.6); }))) openWardrobe(); return; }
+    // כל זמן שהלוח פתוח יוסף עומד מולנו, משמאל ללוח; כשיוצאים — עוד רגע מלפנים, וחוזרים מאחוריו
+    if (a.act === 'wear') { if (call('player', 'openWardrobe', null, () => { if (view) view.mirror(1.6); })) { if (view) { walker.st.yaw = view.openSide(wst); view.mirror(1e6, false, 0.5); } } else openWardrobe(); return; }
     if (a.k === 'fire') { startDoing(a, { t: 3, pose: 'give', say: 'חם ונעים ליד האח' }); return; }
     const D = DOING[a.act];
     if (D) startDoing(a, D, a.act === 'trophy' ? () => say(trophyText(), 'home', 2800) : null);
