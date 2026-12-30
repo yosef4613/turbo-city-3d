@@ -9,7 +9,7 @@ import { createViews } from './kit_view.js';
 
 const BIZ = Object.values(import.meta.glob('./biz_props.js', { eager: true }))[0] || null; // הדירות והמשרדים למכירה — רק כשמערכת הנכסים קיימת
 const PLACES = import.meta.glob('./*.place.js', { eager: true });
-const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js']);
+const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js', '!./shuls_crowd.js']);
 
 export function withRooms(lm, { world, env, ctx }) {
   // הפתח השקוף של דלת, מבחוץ (המידות של entrance.js / entrance_civic.js): רוחב, גובה, מרחק מהקיר. null — אין מה לראות דרכה
@@ -115,7 +115,7 @@ export function withRooms(lm, { world, env, ctx }) {
     const th = d.sill ?? 0.8; d.lx = d.wx + d.nx * th; d.lz = d.wz + d.nz * th; d.ox = d.land ? d.land[0] : d.lx + d.nx * 1.3; d.oz = d.land ? d.land[1] : d.lz + d.nz * 1.3; // land — איפה עומדים בחוץ (כבש של אונייה: על המשטח הקבוע, לא על הגשרון)
     { const v = seeOf(d); if (v) SEE.door('rooms:' + pl.id + ':' + d.id, { x: d.wx + d.nx * v.o, y: v.y ?? d.y ?? env.H(d.wx + d.nx * 1.2, d.wz + d.nz * 1.2), z: d.wz + d.nz * v.o, nx: d.nx, nz: d.nz, w: v.w, h: v.h }); }
     if (d.hidden) continue;
-    d.wd = walkDoor(ctx, { id: 'rooms:' + pl.id + ':' + d.id, name: pl.name, at: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, depth: th + (d.recess || 0) + 0.5, side: 'enter', open: () => (state !== 'out' ? 'רגע' : (call('police', 'wanted') || 0) > 0 && !pl.wantedOk ? 'סגור — המשטרה מחפשת אותך' : pl.open ? pl.open(ctx) : true), preload: () => preload(pl), go: () => enter(pl.id, { door: d.id }) });
+    d.wd = walkDoor(ctx, { id: 'rooms:' + pl.id + ':' + d.id, name: pl.name, at: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, depth: th + (d.recess || 0) + 0.5, side: 'enter', clearCar: true, open: () => (state !== 'out' ? 'רגע' : (call('police', 'wanted') || 0) > 0 && !pl.wantedOk ? 'סגור — המשטרה מחפשת אותך' : pl.open ? pl.open(ctx) : true), preload: () => preload(pl), go: () => enter(pl.id, { door: d.id }) });
   }
   let leaves = null; try { leaves = createLeaves(places, env, (o) => { const R = A('render'); if (R && R.add) R.add(o); }); } catch (e) { ctx.warn('חדרים — כנפי הדלתות: ' + (e && e.message)); }
   const ticks = places.filter((p) => p.tick); // מקום עם משהו שרץ גם בחוץ (סוכנות הרכב: נסיעת מבחן)
@@ -137,7 +137,7 @@ export function withRooms(lm, { world, env, ctx }) {
   const viewHooks = [], VIEWS = createViews(ctx, (f) => viewHooks.push(f));
   const ps = lm.step, pf = lm.frame; let lt = performance.now();
   lm.step = function (dt) { if (ps) ps.call(lm, dt); try { if (state === 'out') { for (const t of ticks) t.tick(dt); stepOut(dt); } else if (state === 'in' && T) { const q = outAt(); if (q && Math.hypot(q.x - anchorP.x, q.z - anchorP.z) > 6) abandon(); else T.step(dt); } } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — צעד: ' + e.message); } } };
-  lm.frame = function (...a) { if (pf) pf.apply(lm, a); for (const f of viewHooks) f(); const n = performance.now(), dt = Math.min(0.1, Math.max(0.001, (n - lt) / 1000)); lt = n; if (state === 'in' && T) { try { T.frame(dt); } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — פריים: ' + e.message); } } } };
+  lm.frame = function (...a) { if (pf) pf.apply(lm, a); for (const f of viewHooks) f(); if (state === 'out') for (const t of ticks) if (t.paint) t.paint(); const n = performance.now(), dt = Math.min(0.1, Math.max(0.001, (n - lt) / 1000)); lt = n; if (state === 'in' && T) { try { T.frame(dt); } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — פריים: ' + e.message); } } } };
 
   // הפצוע שהגיע באמבולנס — נזכר, ושוכב במיון כשנכנסים (hospital.js · start)
   ctx.on('job:patient-delivered', () => { if (mem.hospital) mem.hospital.delivered = (mem.hospital.delivered || 0) + 1; });

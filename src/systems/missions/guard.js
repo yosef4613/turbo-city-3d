@@ -305,7 +305,7 @@ export function createGuard(host) {
           if (p.vid && DIST(p, st.start) > 20) { const q = atStart(st); P().teleport(q.x, q.z, q.heading); host.readPos(); }
           return true;
         }
-        if (!s.drift && o.k >= st.cps.length) return false;
+        if (!s.drift && o.k >= st.cps.length) return 'over'; // עברו את הנקודה האחרונה וניצחו ("ניצחת!"): השלב גמור. קודם m30 התחיל את כל המירוץ הגדול מהתחלה
         if (!E.pos().vid || host.gate()) return 'wait';
         HANDLERS.race.setup(M, s, st, E); // אותה ספירה (3-2-1) ואותם יריבים; רק המקום על המסלול אחר
         if (s.drift) {
@@ -611,6 +611,7 @@ export function createGuard(host) {
       if (w.how === 'handler') r = typeof H.restore === 'function' ? H.restore(M, s, st, E, w.data, ctx) : 'start';
       else r = ad.restore(M, s, st, w.data || {}, ctx);
       if (r === 'wait') { wait = w; return; }
+      if (r === 'over') { wait = null; note(M, 'exact', 'השלב כבר הושלם', w.from); host.completeStep(); return; }
       if (r === undefined) r = true;
       if (r !== false) {
         for (const k in w.flags || {}) if (st[k] === undefined) st[k] = true;
@@ -965,6 +966,10 @@ export function createGuard(host) {
   function indoors() {
     const P0 = P();
     if (P0.puppetOn && P0.puppetOn()) return true;
+    return building();
+  }
+  // בתוך מבנה ממש (לא סרטון שמזיז בובה של יוסף)
+  function building() {
     for (const k of INDOOR) { try { const I = api('city')[k](); if (I && ((I.inside && I.inside()) || (I.state && I.state() !== 'out'))) return true; } catch { /* */ } }
     try { const G = api('growth').interior(); if (G && G.inside && G.inside()) return true; } catch { /* */ }
     try { const H = api('home'); if (H && H.inside && H.inside()) return true; } catch { /* */ }
@@ -1137,7 +1142,7 @@ export function createGuard(host) {
   host.on('vehicle:despawned', (e) => { for (const o of seen.values()) if (e && o.vid === e.vid) gone = e.vid; });
 
   return {
-    before, entered, failed, tick, save, load, restart, indoors,
+    before, entered, failed, tick, save, load, restart, indoors, building,
     waking: () => auto > 0, // אחרי טעינה, רגע לפני שהמשימה ממשיכה לבד: משימה אחרת לא מתחילה במקומה (flow.js)
     // ממשיכים שלב שכבר התחיל — הפתיח של המשימה לא מתנגן שוב
     resuming: (id) => !!(want && want.id === id && (!want.intro || want.outro)),

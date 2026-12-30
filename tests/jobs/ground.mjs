@@ -22,7 +22,7 @@ if (!argv.includes('--no-build')) {
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
 const helperSrc = fs.readFileSync(path.join(ROOT, 'tests/jobs/helpers.js'), 'utf8');
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 try {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
@@ -41,7 +41,7 @@ try {
     return { job: j || null };
   });
   ok('העבודה "שירותי קרקע" ברשימת העבודות ופתוחה', prep.job && prep.job.available, JSON.stringify(prep.job));
-  const done = {};
+  const done = {}, waits = [];
   for (let attempt = 0; attempt < 7 && Object.keys(done).length < 3; attempt++) {
     const r = await page.evaluate(async () => {
       const T = window.__TC3D, M = T.api('missions'), V = T.api('vehicles'), P = T.api('player'), EC = T.api('economy');
@@ -68,6 +68,7 @@ try {
         const tg = j.target;
         if (j.phase === 'drive' || j.phase === 'deliver') V.teleport(vid, { x: tg.x, z: tg.z, heading: tg.h });
         if (j.phase === 'done' && j.kind === 'fuel' && a.target) V.teleport(vid, { x: a.target.x, z: a.target.z, heading: Math.PI });
+        if (j.phase === 'hooked' && j.planePhase === 'parked') out.waitHook = (out.waitHook || 0) + 0.25;
         if (j.phase === 'hooked' && j.planePhase === 'pushback') {
           out.hookedPush++;
           const v = V.get(vid), pl = T.state().traffic.transit.airport.planes.find((q) => q.id === j.plane);
@@ -87,13 +88,28 @@ try {
       if (a) M.abort();
       return out;
     });
-    console.log('  ניסיון', attempt + 1, JSON.stringify(r).slice(0, 260));
+    console.log('  ניסיון', attempt + 1, JSON.stringify(r).slice(0, 320));
+    if (r.kind === 'push') waits.push(r.waitHook || 0);
     if (r.ok && r.kind && !done[r.kind]) done[r.kind] = r;
   }
   const F = done.fuel, B = done.bags, Pu = done.push;
   ok('תדלוק: עלינו על המכלית, תדלקנו מול הכנף והחזרנו לחניון — שולם', F && F.phases.includes('work') && F.paid > 0, F ? `${F.phases.join('→')} · ₪${F.paid}` : 'לא נבחר');
   ok('מזוודות: פרקנו לעגלות והבאנו לדלת הכבודה — שולם', B && B.phases.includes('work') && B.phases.includes('deliver') && B.paid > 0, B ? `${B.phases.join('→')} · ₪${B.paid}` : 'לא נבחר');
   ok('דחיפה: הגורר מחובר והמטוס נדחף איתו — שולם', Pu && Pu.phases.includes('hooked') && Pu.hookedPush > 0 && Pu.paid > 0, Pu ? `${Pu.phases.join('→')} · דחיפה ${Pu.hookedPush} דגימות · ₪${Pu.paid}` : 'לא נבחר');
+  ok('מחובר לגורר: האישור מהמגדל מגיע תוך 2.5 דקות לכל היותר', waits.length > 0 && Math.max(...waits) <= 150, JSON.stringify(waits));
+  // המטוס עוד בדרך: השחקן מחכה בדיוק על הסימון — המטוס חייב להיכנס לעמדה (פעם הוא עצר לפניו לנצח), והסימון עובר אל המטוס
+  for (const kind of ['bags', 'fuel']) {
+    const w = await page.evaluate((kind) => {
+      const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), G = T.api('traffic').transit().ground; if (T.api('missions').active()) T.api('missions').abort();
+      let c = null; for (let i = 0; i < 400 && !(c && c.arriving); i++) { if (c) G.release(); T.step(120); c = G.claim(kind, null, { now: true }); }
+      if (!c || !c.arriving) return { none: true };
+      const t0 = c.target, v = P.vehicle() || V.spawn('van', { x: t0.x, z: t0.z, heading: t0.h }, { driver: 'none' }); if (!P.vehicle()) P.enter(v, true);
+      let dock = -1, tg = t0, ph = '';
+      for (let s = 0; s < 420 && ph !== 'work'; s++) { V.teleport(v, { x: tg.x, z: tg.z, heading: tg.h }); T.step(60); const q = V.get(v), r = G.step({ x: q.x, z: q.z, h: q.heading, v: 0 }); if (!r) break; ph = r.phase; tg = r.target; if (dock < 0 && !r.wait) dock = s; }
+      const moved = Math.hypot(tg.x - t0.x, tg.z - t0.z); G.release(); return { dock, moved: Math.round(moved), ph };
+    }, kind);
+    ok(`${kind === 'bags' ? 'מזוודות' : 'תדלוק'}: מחכים על הסימון למטוס שבדרך — הוא נכנס לעמדה תוך 4 דקות, והעבודה מתחילה`, w.dock >= 0 && w.dock <= 240 && w.moved > 3 && w.ph === 'work', JSON.stringify(w));
+  }
   const snap = await page.evaluate(() => { const g0 = window.__TC3D.api('render').scene().getObjectByName('airport-ground'); return g0.userData.ground.sim.snapshot().stats; });
   ok('השדה ספר את השירותים שהשחקן עשה', snap.playerJobs >= Object.keys(done).length && snap.playerJobs > 0, JSON.stringify({ playerJobs: snap.playerJobs }));
   ok('אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 3).join(' | '));

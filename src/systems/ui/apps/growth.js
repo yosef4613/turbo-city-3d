@@ -14,7 +14,7 @@ export default function create(K) {
 
   function bar(label, v, max, color) {
     const fill = css(h('i', {}), { display: 'block', height: '100%', width: Math.max(3, Math.min(100, (v / max) * 100)) + '%', background: color, borderRadius: '6px' });
-    return h('div', { class: 'gr-bar' },
+    return h('div', { class: 'gr-ln' },
       css(h('div', {}, h('span', { text: label }), h('b', { dir: 'ltr', text: String(v) })), { display: 'flex', justifyContent: 'space-between', fontSize: 'max(13px, var(--tc-min))', marginBottom: '3px' }),
       css(h('div', {}, fill), { height: '12px', background: 'rgba(255,255,255,.08)', borderRadius: '6px', overflow: 'hidden' }));
   }
@@ -55,7 +55,7 @@ export default function create(K) {
     }
     if (I.build) {
       out.push(sec('בבנייה עכשיו'));
-      out.push(h('div', { class: 'ph-card' }, css(h('div', { text: I.build.name }), { fontWeight: '800' }), row('נשארו', (I.build.hoursLeft != null ? I.build.hoursLeft : '?') + ' שעות משחק'),
+      out.push(h('div', { class: 'ph-card' }, css(h('div', { text: I.build.name }), { fontWeight: '800' }), row('נשארו', I.build.hoursLeft == null ? '?' : I.build.hoursLeft <= 1 ? 'פחות משעת משחק' : I.build.hoursLeft === 2 ? 'שעתיים משחק' : I.build.hoursLeft + ' שעות משחק'),
         css(h('div', { text: I.build.id === 4 ? 'המוסך יעבור למתחם כשהבנייה תיגמר (ואחרי שהמשימה הפעילה תסתיים).' : 'אפשר להמשיך לעבוד — הבנייה ממשיכה לבד.' }), { fontSize: 'max(12px, var(--tc-min))', opacity: '.8', marginTop: '6px' })));
     }
     const nx = I.next;

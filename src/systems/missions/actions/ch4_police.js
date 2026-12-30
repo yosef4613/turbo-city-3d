@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { headingOf, pointAlong, runLengths } from '../roadnet.js';
-import { D, clamp, smooth, keyDown, fwdX, fwdZ, rightX, rightZ, createSeq, createCam, cine, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, REAL } from './ch34_kit.js';
+import { D, clamp, smooth, keyDown, fwdX, fwdZ, rightX, rightZ, createSeq, createCam, cine, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, walkIn, REAL } from './ch34_kit.js';
 import { cityBlocks } from './ch4_container.js';
 import { bx, cy, part, merged, createRail, smoothPath, paperMesh, litMat, linger, straight } from './ch3_chase.js';
 
@@ -156,7 +156,7 @@ const mall_escape = {
     st.req = { vehicle: true };
     st.easy = TRIES++;
     E.api('police').setWanted(st.easy >= 1 ? 1 : 2, 'mission:' + M.id);
-    say(E, M, s, 'm18.04', 'call');
+    E.say(M, { kind: 'call', lines: [...linesOf(s, 'm18.19'), ...linesOf(s, 'm18.04')] });
     say(E, M, s, 'm18.05', 'call');
     st.from = 0; // הקצה שממנו נכנסו: -1 מערב, 1 מזרח
     st.hidden = 0;
@@ -171,6 +171,7 @@ const mall_escape = {
     st.phase = 'mini_lost';
     st.req = null;
     TRIES = 0;
+    E.setFlag('m18_mall', how === 'mall'); // שוקי שואל על החניון (road.json m18.r13) רק את מי שבאמת עבר בו
     bridgeEnd(E, st);
     if (how === 'mall' || how === 'bridge') { E.api('police').clear('mission'); E.flash('ניתקת קשר עין', 1600, 'ok'); sfx(E, 'checkpoint', 0.7); }
     showMeter('m18', null);
@@ -370,10 +371,11 @@ const drive_in = {
   objective(M, s, st, E) {
     const RM = st.rooms && st.phase === 'place' && roomsOf(E);
     if (!RM) return null;
-    if (!insideHQ(RM)) return 'היכנס למטה עם התיק';
+    if (!insideHQ(RM)) return walkIn(E, 'היכנס למטה עם התיק');
     const at = RM.pos();
-    return at && at.storey === 1 ? 'היכנס למשרד של אלון והנח את התיק' : 'עלה במעלית (F) לקומה 2, לאלון';
+    return at && at.storey === 1 ? 'לך אל השולחן של אלון והנח את התיק (F)' : 'עלה במעלית (F) לקומה 2, לאלון';
   },
+  help(M, s, st, E) { const RM = st.rooms && st.phase === 'place' && roomsOf(E); return RM && insideHQ(RM) ? 'המעלית במבואה שמשמאל לקבלה. בקומה 2 אלון יושב במשרד שלו' : ''; },
   target(M, s, st, E) { const RM = st.rooms && st.phase === 'place' && roomsOf(E); return RM ? (insideHQ(RM) ? false : hqDoor(RM)) : null; },
   interact(M, s, st) { return !!(st.rooms && st.phase === 'place'); },
   tick(M, s, st, E, dt) {
@@ -407,7 +409,7 @@ const drive_in = {
     if (cur) {
       REAL.setMark(cur, null);
       // הפעולה של המטה שמה את התיק שלה — התיק שלנו יורד מהיד (לא שני תיקים)
-      const Rm = insideHQ(RM) && RM.R();
+      const Rm = insideHQ(RM) && RM.R(); if (Rm) Rm.goal = { ...DK, storey: 1, label: 'השולחן של אלון' };
       if (Rm && cur.hand && Rm.locked && Rm.carrying && Rm.props.folder && Rm.carrying() === Rm.props.folder) {
         REAL.act(M, s, E, 'give', cur.hand);
         REAL.setPose(E, null, { prop: null });
@@ -725,7 +727,7 @@ const toPort = {
     return inPort(RM) && RM.R() && RM.R().people.get('yaakov') ? 'done' : 'wait';
   },
   target(M, s, st, E) { const RM = st.port && portRooms(E); return RM ? portDoor(RM) : null; },
-  objective(M, s, st, E) { const RM = st.port && portRooms(E); if (!RM) return null; const d = RM.door('port'); return D(E.pos(), d) < 60 ? 'היכנס למחסן 228, למשרד של יעקב' : 'סע לנמל — יעקב מחכה עם ההוכחות'; },
+  objective(M, s, st, E) { const RM = st.port && portRooms(E); if (!RM) return null; const d = RM.door('port'); return D(E.pos(), d) < 60 ? walkIn(E, 'היכנס למחסן 228, למשרד של יעקב') : 'סע לנמל — יעקב מחכה עם ההוכחות'; },
 };
 const ledgerTex = () => canvasTex(512, 360, (g, w, h) => {
   g.fillStyle = '#f3ecd6'; g.fillRect(0, 0, w, h); g.fillStyle = '#6b4a30'; g.fillRect(w / 2 - 3, 0, 6, h);
@@ -843,11 +845,12 @@ const atPort = {
     if (st.seq && !inPort(RM)) { if (st.received) return 'done'; portEnd(E, st); st.seq = null; E.stepChanged(M); return 'wait'; }
     if (st.seq) return st.seq.tick(dt) ? 'done' : 'wait';
     const R = inPort(RM) && RM.R();
+    if (R) R.goal = { x: -3.5, z: -3, storey: 0, label: 'המשרד של יעקב' };
     if (R && R.room() === 'office' && R.people.get('yaakov') && !R.locked) st.seq = portScene(E, M, s, st, RM);
     return 'wait';
   },
   target(M, s, st, E) { const RM = st.port && portRooms(E); return RM ? (inPort(RM) ? false : portDoor(RM)) : null; },
-  objective(M, s, st, E) { const RM = st.port && portRooms(E); return RM ? (st.seq ? 'ההוכחות של יעקב' : inPort(RM) ? 'היכנס למשרד של יעקב' : 'חזור למשרד של יעקב') : null; },
+  objective(M, s, st, E) { const RM = st.port && portRooms(E); return RM ? (st.seq ? 'ההוכחות של יעקב' : inPort(RM) ? 'היכנס למשרד של יעקב, ליד הכניסה למחסן' : 'חזור למשרד של יעקב') : null; },
   interact(M, s, st) { return !!st.port; },
   exit(M, s, st, E) { portEnd(E, st); },
 };

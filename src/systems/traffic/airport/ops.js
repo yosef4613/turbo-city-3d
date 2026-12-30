@@ -190,6 +190,14 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
   function schedule() {
     if (atc) { nextSlot += 1 / 60; return; } // משמרת במגדל — השחקן קובע
     if (hold) { nextSlot = Math.max(nextSlot, simT + 140); return; }
+    // r8-story-c: השחקן מחובר עם הגורר והסדים נאספו — האישור מגיע מיד כשהרחבה סביבו פנויה (קודם חיכה מחובר עד התור הבא, עד 5 דקות)
+    const pj = ground && ground.job && ground.job.hooked ? ground.job.hooked() : null;
+    if (pj && !pj.depPending && !planes.some((q) => q !== pj && ['taxi_in', 'undock', 'pushback', 'start', 'taxi_out'].includes(q.phase) && Math.hypot(q.x - pj.x, q.z - pj.z) < 250)) {
+      if (preCand === pj) preCand = null;
+      startDeparture(pj);
+      if (nextKind === 'dep') { nextKind = 'arr'; nextSlot = Math.max(nextSlot, simT + LEAD.arr) + 120 + rand() * 90; planNext(); }
+      return;
+    }
     if (ground && nextKind === 'dep' && !preCand && simT >= nextSlot - LEAD.dep - TUG_LEAD) {
       const c = pickDep(); if (c) { preCand = c; ground.requestPush(c); }
     }
@@ -281,7 +289,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
     let v = turn > 0.35 ? tv : turn > 0.12 ? (tv + vmax) / 2 : vmax;
     if (stopAtEnd) v = Math.min(v, Math.sqrt(Math.max(0, 2 * TAXI_DEC * 0.8 * (end - s - 0.3))));
     // השחקן (ברגל או ברכב) על הציר לפני האף — עוצרים 14 מ' לפניו
-    v = Math.min(v, Math.max(0, (playerAhead(p, 90, p.info.span * 0.5) - 14) * 0.3));
+    if (!(me.ok && ground && ground.job && ground.job.expects(p, me))) v = Math.min(v, Math.max(0, (playerAhead(p, 90, p.info.span * 0.5) - 14) * 0.3));
     // מטוס מלפנים
     const fx = Math.sin(p.heading), fz = -Math.cos(p.heading);
     for (const q of planes) {

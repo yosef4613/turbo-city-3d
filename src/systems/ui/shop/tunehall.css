@@ -1,0 +1,39 @@
+/* מסך השדרוגים (tunehall.js) — מעל carhall.css */
+.carhall.tune .ch-card.add { border-color: #ffd766; }
+.carhall.tune .ch-chip { position: relative; }
+.carhall .th-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--tc-gold); box-shadow: 0 0 0 2px #0e1925; }
+.carhall .ch-chip.on .th-dot { background: #1b1503; box-shadow: none; }
+.carhall .ch-card .cat.th-in { display: flex; align-items: center; gap: 5px; background: #ffd766; color: #1b1503; font-weight: 800; }
+.carhall .th-lv { position: absolute; left: 9px; top: 10px; display: flex; gap: 5px; }
+.carhall .th-lv i { width: 24px; height: 8px; border-radius: 4px; background: rgba(9, 17, 26, 0.55); }
+.carhall .th-lv i.on { background: #ffd766; }
+.carhall .th-lv i.nx { background: #7fe0a0; }
+.carhall.tune .ch-stage { cursor: grab; touch-action: none; }
+.carhall .th-tag { position: absolute; top: 12px; right: 14px; padding: 0 13px; height: 32px; border-radius: 9px; background: rgba(9, 17, 26, 0.78); color: #fff; font-size: 18px; line-height: 32px; font-weight: 700; }
+.carhall .th-tag.new { background: #ffd766; color: #1b1503; }
+.carhall .th-old { position: absolute; bottom: 12px; left: 12px; width: 32%; border-radius: 11px; overflow: hidden; border: 2px solid rgba(255, 255, 255, 0.85); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.carhall .th-old.on { opacity: 1; pointer-events: auto; }
+.carhall .th-old canvas { display: block; width: 100%; }
+.carhall .th-old b { position: absolute; inset: auto 0 0; padding: 2px 0 3px; background: rgba(9, 17, 26, 0.74); text-align: center; font-size: max(15px, var(--tc-min)); line-height: 1.2; }
+.carhall .th-colors { display: none; align-items: center; gap: 9px; padding: 11px 26px 0; font-size: 18px; }
+.carhall .th-colors.on { display: flex; }
+.carhall .th-colors .nm { font-weight: 700; margin-inline-start: 6px; white-space: nowrap; }
+.carhall .th-sw { width: 31px; height: 31px; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.28); cursor: pointer; }
+.carhall .th-sw.on { border-color: #fff; box-shadow: 0 0 0 3px var(--tc-gold); }
+.carhall .th-input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border-radius: 9px; border: 3px solid #121212; background: #f8c81a; color: #141414; font: 800 25px/1 Arial, sans-serif; text-align: center; letter-spacing: 1px; }
+.carhall .th-input:focus { outline: 3px solid #fff; }
+.carhall .th-input::placeholder { color: rgba(20, 20, 20, 0.6); font-size: 17px; font-weight: 600; letter-spacing: 0; }
+.carhall .th-only { font-size: max(16px, var(--tc-min)) !important; color: var(--tc-mut) !important; }
+.carhall.tune .ch-stat .bar { overflow: hidden; }
+.carhall.tune .ch-stat .bar em { position: absolute; top: 0; bottom: 0; background: #7fe0a0; }
+.carhall.tune .ch-stats { gap: 5px; margin-top: 8px; }
+.carhall .th-order { list-style: none; margin: 8px 0 4px; padding: 8px 0 0; border-top: 1px solid var(--ui-edge); max-height: 148px; overflow-y: auto; scrollbar-width: thin; }
+.carhall .th-order li { display: flex; justify-content: space-between; gap: 14px; font-size: 18px; line-height: 1.5; font-weight: 600; }
+.carhall .th-acts { flex: none; display: flex; gap: 12px; padding: 4px 26px 18px; }
+.carhall .th-acts .ch-buy { flex: 1.15; margin: 0; min-height: 62px; font-size: 24px; }
+.carhall .th-add { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 62px; border-radius: 15px; border: 2px solid var(--tc-gold); color: var(--tc-ink); font-size: 19px; font-weight: 700; cursor: pointer; text-align: center; line-height: 1.15; }
+.carhall .th-add:hover { background: var(--ui-hi-2); }
+.carhall .th-add.off { border-color: #2a3b4b; color: #8ea2b2; }
+.carhall.tune footer { gap: 22px; }
+.carhall.tune .ch-chips { padding: 10px 30px; }
+@media (max-width: 1500px) { .carhall.tune .ch-chip { padding: 0 10px; font-size: 17px; height: 40px; } .carhall.tune .ch-chips { gap: 6px; padding: 9px 20px; } .carhall.tune .ch-stage { aspect-ratio: 880 / 480; } }

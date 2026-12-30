@@ -229,8 +229,8 @@ const H = {
     void dt;
   },
   target(M, s, st) { return st.phase === 'go' && st.tg ? { ...st.tg, radius: st.r } : null; },
-  objective(M, s, st) {
-    if (st.phase === 'go') return s.objective;
+  objective(M, s, st, E) {
+    if (st.phase === 'go') { const p = E && st.tg && E.pos(); return p && Math.hypot(p.x - st.tg.x, p.z - st.tg.z) < 45 ? 'עצור על הסימון הצהוב כדי לצלם' : s.objective; }
     if (st.phase === 'wait') return `F — חכה ${{ evening: 'לשקיעה', night: 'ללילה', morning: 'לבוקר' }[s.time] || ''} · מרדכי ביקש ${TIME_HE[s.time] || ''}`;
     if (st.phase === 'shot') return 'צילמת: ' + s.title;
     if (st.state === 'ok') return 'F — צלם: ' + s.name;

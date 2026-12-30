@@ -243,7 +243,7 @@ async function browserPart() {
     const active = async () => (await st()).active;
     const atGarage = () => page.evaluate(() => { const T = window.__TC3D, P = T.api('player'), g = T.api('world').poi('garage_turbo'); const vid = P.vehicle(); if (vid) T.api('vehicles').teleport(vid, { x: g.x + 6, z: g.z + 14, heading: 0 }); else P.teleport(g.x + 6, g.z + 14, 0); T.step(20); });
     console.log('\n-- m02.s6 (ריבי בטלפון ליד המוסך) והסיום --');
-    await L('force', 'm02', 5, {});
+    await L('force', 'm02', 6, {});
     await frame('k02_1_s3_rivi_a'); await L('step', 240); await frame('k02_1_s3_rivi_b');
     await until('!window.__TC3D.api("missions").active()', 2400, 30);
     await frame('k02_2_done_0s'); await L('step', 120); await frame('k02_3_done_2s'); await L('step', 300); await frame('k02_4_done_7s');

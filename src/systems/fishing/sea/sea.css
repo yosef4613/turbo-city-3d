@@ -19,7 +19,7 @@
 .sea-hud .kv .warn { color: var(--tc-warn); } .sea-hud .kv .bad { color: var(--tc-red); }
 
 /* על הסירה: לוח הסירה מחליף את מד המהירות ואת עמודת המקשים */
-body.sea-crew .tcui .speedo, body.sea-crew .tcui .krow { opacity: 0; pointer-events: none; }
+body.sea-crew .tcui .speedo, body.sea-crew .tcui .kline { opacity: 0; pointer-events: none; }
 /* הכתובית מעל שורת המקשים (גם כשהממשק מוקטן), והלוחות שבאמצע מעל הכתובית (--tc-sub-top, ui/index.js) */
 body.sea-crew .tcui:not([data-hud='cine']) .subs { bottom: max(64px, calc(62px / var(--ui-k))); }
 .sea-keys { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: none; gap: 14px; padding: 7px 14px; white-space: nowrap; font-size: var(--tc-fs-md); align-items: center; }

@@ -87,7 +87,7 @@ export function createShowroom(ctx, cfg, { call, fn }) {
       const v = call('vehicles', 'get', data.vid);
       cur.target = v ? { x: v.x, z: v.z, y: Number.isFinite(v.y) ? v.y : ground(v.x, v.z), heading: v.heading, dist: 7 } : null;
     } else {
-      if (!cur.vid) cur.vid = call('vehicles', 'spawn', data.type, { x: st.x, z: st.z, heading: cur.angle }, { driver: 'none', color: data.color }) || null;
+      if (!cur.vid) cur.vid = call('vehicles', 'spawn', data.type, { x: st.x, z: st.z, heading: cur.angle }, { driver: 'none', color: data.color, custom: data.custom }) || null;
       else if (data.color && fn('vehicles', 'setColor')) call('vehicles', 'setColor', cur.vid, data.color);
       cur.target = { x: st.x, z: st.z, y: st.y, heading: st.heading, dist: data.far || 7.4, side: kind === 'rim' };
     }

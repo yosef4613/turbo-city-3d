@@ -5,7 +5,8 @@ import { signMaterial, signGeometry } from '../city/signs.js';
 import { order } from './owner_sign.js';
 
 const S = 512, C = 128; // אטלס 4×4 תאים
-const CELL = { side: [0, 0], top: [1, 0], front: [2, 0], metal: [3, 0], panel: [0, 1], water: [1, 1], lamp: [2, 1], bucket: [3, 1], cone: [0, 2] };
+const CELL = { side: [0, 0], top: [1, 0], front: [2, 0], metal: [3, 0], panel: [0, 1], water: [1, 1], lamp: [2, 1], bucket: [3, 1], cone: [0, 2],
+  white: [1, 2], flame: [2, 2], leather: [3, 2], red: [0, 3], dark: [1, 3], blue: [2, 3], smoke: [3, 3] }; // r8-life: אלונקה, להבה, ארנק, כבלים
 let mat = null, tex = null;
 
 function paint(g) {
@@ -24,6 +25,11 @@ function paint(g) {
   { const q = g.createRadialGradient(2 * C + 64, C + 64, 6, 2 * C + 64, C + 64, 70); q.addColorStop(0, '#ffe9c9'); q.addColorStop(0.3, '#ff5a36'); q.addColorStop(1, '#a01a10'); g.fillStyle = q; g.fillRect(2 * C, C, C, C); }
   R('#2f7fc4', 3 * C, C, C, C); R('#5fa3dc', 3 * C + 20, C, 18, C); R('#1f5f98', 3 * C, C, C, 12);
   R('#e8641c', 0, 2 * C, C, C); R('#f6f2ea', 0, 2 * C + 44, C, 30);
+  // r8-life (systems/life/things.js)
+  R('#eceae2', C, 2 * C, C, C); for (let i = 0; i < 6; i++) R('#dcd9cf', C, 2 * C + 10 + i * 21, C, 3);
+  { const x = 2 * C, y = 2 * C, f = (c, k, h) => { g.fillStyle = c; g.beginPath(); g.moveTo(x + 64 - 46 * k, y + 126); g.quadraticCurveTo(x + 64 - 58 * k, y + 126 - 60 * h, x + 64 - 26 * k, y + 126 - 82 * h); g.quadraticCurveTo(x + 64 - 24 * k, y + 126 - 60 * h, x + 64 - 10 * k, y + 126 - 66 * h); g.quadraticCurveTo(x + 64 - 14 * k, y + 126 - 100 * h, x + 64 + 8 * k, y + 126 - 122 * h); g.quadraticCurveTo(x + 64 + 6 * k, y + 126 - 90 * h, x + 64 + 24 * k, y + 126 - 74 * h); g.quadraticCurveTo(x + 64 + 32 * k, y + 126 - 84 * h, x + 64 + 34 * k, y + 126 - 92 * h); g.quadraticCurveTo(x + 64 + 62 * k, y + 126 - 50 * h, x + 64 + 46 * k, y + 126); g.fill(); }; f('#e2481a', 1, 1); f('#ff8a22', 0.72, 0.74); f('#ffd75a', 0.42, 0.48); }
+  R('#6b3d1f', 3 * C, 2 * C, C, C); R('#8a5530', 3 * C + 8, 2 * C + 8, C - 16, C - 16); R('#4a2812', 3 * C + 8, 2 * C + 60, C - 16, 5); R('#e6c15a', 3 * C + 54, 2 * C + 52, 20, 20);
+  R('#c62f28', 0, 3 * C, C, C); R('#24272c', C, 3 * C, C, C); R('#2c62b8', 2 * C, 3 * C, C, C); for (const [c, x, y, r] of [['#77787c', 64, 72, 44], ['#84858a', 36, 60, 28], ['#8b8c91', 92, 62, 30], ['#97989d', 62, 42, 32], ['#a7a8ad', 76, 36, 16]]) { g.fillStyle = c; g.beginPath(); g.arc(3 * C + x, 3 * C + y, r, 0, 7); g.fill(); } // ענן עשן (הרקע שקוף)
 }
 export function propMaterial() {
   if (mat) return mat;
@@ -32,7 +38,7 @@ export function propMaterial() {
   mat = signMaterial(tex);
   return mat;
 }
-function builder() {
+export function builder() {
   const P = [], N = [], UV = [], E = [];
   let ox = 0, oy = 0, oz = 0, c = 1, s = 0;
   const T = (p) => [ox + p[0] * c - p[2] * s, oy + p[1], oz + p[0] * s + p[2] * c];
@@ -58,6 +64,7 @@ function builder() {
       for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, b = ((i + 1) / n) * 6.2832, m = (a + b) / 2; quad([x + Math.cos(b) * r0, y, z + Math.sin(b) * r0], [x + Math.cos(a) * r0, y, z + Math.sin(a) * r0], [x + Math.cos(a) * r1, y + h, z + Math.sin(a) * r1], [x + Math.cos(b) * r1, y + h, z + Math.sin(b) * r1], [Math.cos(m), 0, Math.sin(m)], cell); }
       return B;
     },
+    quad: (a, b, d, e, n, cell, em) => { quad(a, b, d, e, n, cell, em); return B; },
     mesh(name, shadow = false) { const m = new THREE.Mesh(signGeometry(P, N, UV, E), propMaterial()); m.name = name; m.castShadow = shadow; m.receiveShadow = true; m.userData.tcShadowSet = true; return m; },
   };
   return B;

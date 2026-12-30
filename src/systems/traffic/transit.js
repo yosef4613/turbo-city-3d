@@ -688,7 +688,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     if (!wakes) return;
     for (let i = 0; i < ships.length; i++) {
       const sh = ships[i];
-      if (sh.phases[sh.ph].kind === 'away') continue;
+      if (sh.shut || sh.phases[sh.ph].kind === 'away') continue;
       if ((sh.vs || 0) > 0.6) wakes.feed(i, sh.x, sh.z, sh.h, sh.vs, sh.obj.userData.info.B / 2, sh.L);
     }
     try { const M = ctx.api('boats').moving() || []; for (let i = 0; i < M.length; i++) wakes.feed(M[i].id, M[i].x, M[i].z, M[i].h, M[i].v, M[i].B / 2, M[i].L); } catch { /* r5-boats: סירה עם סקיפר */ }
@@ -897,10 +897,12 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     fillPlanes() { for (const f of lazy) f(); lazy.length = 0; },
     rail: () => trains2,
     fleet: () => ships,
+    // סערה (m23): כלי השיט האלה לא יוצאים — לא מצוירים (גם לא בשכבה הרחוקה), לא חוסמים את הסירה ולא משאירים שובל
+    shut(names, on) { for (const sh of ships) if (names.includes(sh.name)) { sh.shut = !!on; if (on) sh.obj.visible = false; } },
     // האוניות במרחק ≤ r (מהדופן) — נוספות ל-out: {x,z,heading,len,w,v} — לסירה של השחקן האונייה היא קיר שזז (vehicles hitShips)
     shipsNear(x, z, r, out) {
       for (let i = 0; i < ships.length; i++) {
-        const sh = ships[i]; const ph = sh.phases[sh.ph]; if (ph.kind === 'away' || sh.hide) continue;
+        const sh = ships[i]; const ph = sh.phases[sh.ph]; if (ph.kind === 'away' || sh.hide || sh.shut) continue;
         const R = r + sh.L / 2; if (Math.abs(sh.x - x) > R || Math.abs(sh.z - z) > R) continue;
         const e = sh.near || (sh.near = { x: 0, z: 0, heading: 0, len: sh.L, w: sh.obj.userData.info.B, v: 0 });
         const v = (ph.astern ? -1 : 1) * (sh.vs || 0), go = v * fleetT; // הצי מתקדם פעם בכמה צעדים כשהוא רחוק

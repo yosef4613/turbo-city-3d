@@ -6,6 +6,7 @@
 //   halfW   — חצי רוחב הדלת (מ') · y — גובה הסף (רשות; בבניין עם קומות: הדלת עובדת רק בקומה שלה, ±1.5 מ')
 //   depth   — עד כמה מ' מעבר לסף עוד עומדים מולו בחוץ (עומק השקע עד הקיר). ברירת מחדל: DOOR.DEPTH
 //   open    — () => true, או טקסט קצר שאומר למה סגור ("סגור עד 08:00") · preload — נקרא פעם אחת כשמתקרבים ל-25 מ'
+//   clearCar — true: הרכב שהשחקן השאיר בתוך הפתח מתגלגל ממנו (clearer למטה)
 //   go      — חצו את הסף: להיכנס / לצאת. נקרא פעם אחת לכל חצייה
 // D.step(dt, pose) — בכל צעד. pose: { x, z, y?, foot? } — foot: false = ברכב (הדלת לא מגיבה). null = השחקן לא כאן
 // D.amount — ‏0..1 כמה הדלת פתוחה (לאנימציה של הכנפיים) · D.locked — הסיבה שסגור, או '' · D.dispose()
@@ -20,6 +21,7 @@
 // arrive(at, out, side) — איפה לעמוד אחרי המעבר: 1.2 מ' מעבר לסף, בכיוון ההליכה: { x, z, dir: [dx, dz] }.
 
 export const DOOR = { OPEN_R: 3.5, PRELOAD_R: 25, REARM_R: 1.5, ARRIVE: 1.2, REARM_SEC: 1, PUSH_SEC: 0.15, JUMP: 1.6, OPEN_SEC: 0.3, SIGN_R: 2.4, DEPTH: 1, FACE: 0.35 };
+let left = null; // הרכב האחרון שהשחקן נהג בו ליד דלת — רק הוא מתגלגל ממנה
 let lastGo = -1e9; // מתי עברו לאחרונה בדלת כלשהי (מ"ש)
 const WALK = ['up', 'down'];
 const held = { up: false, down: false }; // מקשי ההליכה שהיו לחוצים במעבר האחרון ועוד לא שוחררו — משותף לכל הדלתות
@@ -44,12 +46,54 @@ export function doorGap(x, z) {
   return best;
 }
 
+// רכב שהשחקן השאיר בתוך הפתח (המשימה מובילה עד הדלת, והוא עוצר ויורד): בלי זה אי אפשר להיכנס, ולפעמים גם לא לחזור לרכב.
+// הרכב מתגלגל בציר שלו, קדימה או אחורה, עד שהמעבר פנוי. clearShift — כמה מ' להזיז (0 — לא חוסם, null — אין לאן)
+export const CLEAR = { NEAR: 6, WIDE: 0.75, DEEP: 2.4, MAX: 9, SEC: 0.7 };
+const boxOf = (v, k, sp) => { const s = Math.sin(v.heading), c = Math.cos(v.heading); return { x: v.x + s * k, z: v.z - c * k, fx: s, fz: -c, hl: sp.len / 2 + 0.15, hw: sp.w / 2 + 0.15 }; };
+const inBox = (b, x, z, r = 0) => { const dx = x - b.x, dz = z - b.z; return Math.abs(dx * b.fx + dz * b.fz) < b.hl + r && Math.abs(-dx * b.fz + dz * b.fx) < b.hw + r; };
+export function blocksDoor(d, b) { // d: {x, z, nx, nz} — דוגמים את המעבר שמול הסף
+  for (let f = 0; f <= CLEAR.DEEP; f += 0.4) for (const s of [-CLEAR.WIDE, 0, CLEAR.WIDE]) if (inBox(b, d.x + d.nx * f - d.nz * s, d.z + d.nz * f + d.nx * s)) return true;
+  return false;
+}
+export function clearShift(d, v, sp, free) {
+  if (!blocksDoor(d, boxOf(v, 0, sp))) return 0;
+  for (let k = 0.5; k <= CLEAR.MAX; k += 0.5) for (const s of [-k, k]) { const b = boxOf(v, s, sp); if (!blocksDoor(d, b) && free(b, s)) return s; }
+  return null;
+}
+function clearer(ctx, spot) {
+  let t = 0, foot = 0, roll = null;
+  return (dt, p, gap) => {
+    if (roll) { // מתגלגל
+      const V = ctx.api('vehicles'), v = V.get(roll.id); if (!v || v.driver !== 'none') { roll = null; return; }
+      roll.t = Math.min(1, roll.t + dt / CLEAR.SEC); const k = roll.k * roll.t * roll.t * (3 - 2 * roll.t);
+      V.teleport(roll.id, { x: roll.x + Math.sin(roll.h) * k, z: roll.z - Math.cos(roll.h) * k, heading: roll.h }); if (roll.t >= 1) roll = null; return;
+    }
+    if (gap > CLEAR.NEAR) { foot = 0; return; }
+    foot += dt; if ((t += dt) < 0.4 || foot < 0.9) return; t = 0;
+    const V = ctx.api('vehicles'), all = (V.list() || []).filter((v) => Math.hypot(v.x - spot.x, v.z - spot.z) < 22);
+    for (const v of all) {
+      if (v.id !== left || v.driver !== 'none' || Math.abs(v.speed || 0) > 0.6) continue;
+      const sp = V.spec(v.type); if (!sp || sp.kind === 'boat' || !(sp.len > 0)) continue;
+      const cols = (ctx.api('city').collidersNear(v.x, v.z, 16) || []).filter((c) => !(c.h < 0.4));
+      const free = (b) => {
+        if (inBox(b, p.x, p.z, 0.35)) return false;
+        for (const q of all) if (q.id !== v.id && Math.hypot(q.x - b.x, q.z - b.z) < b.hl + ((V.spec(q.type) || {}).len || 4.5) / 2 && inBox(b, q.x, q.z, 1.1)) return false;
+        for (let i = -b.hl; i <= b.hl + 0.01; i += b.hl / 3) for (const j of [-b.hw, 0, b.hw]) { const x = b.x + b.fx * i - b.fz * j, z = b.z + b.fz * i + b.fx * j; if (ctx.api('world').isWater(x, z)) return false; for (const c of cols) if (x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ && Math.abs(c.maxX - c.minX) > 0.9 && Math.abs(c.maxZ - c.minZ) > 0.9) return false; }
+        return true;
+      };
+      const k = clearShift(spot, v, sp, free);
+      if (k) { roll = { id: v.id, x: v.x, z: v.z, h: v.heading, k, t: 0 }; return; }
+    }
+  };
+}
+
 export function walkDoor(ctx, o) {
   const L = Math.hypot(o.out[0], o.out[1]) || 1, nx = o.out[0] / L, nz = o.out[1] / L;
   const from = o.side === 'exit' ? -1 : 1; // באיזה צד של הסף עומד מי שעומד לחצות: בחוץ (+) או בפנים (−)
   const halfW = o.halfW || 1, depth = o.depth || DOOR.DEPTH;
   const spot = o.side === 'exit' ? null : { x: o.at[0], z: o.at[1], nx, nz, w: halfW, y: o.y };
   if (spot) OUTSIDE.add(spot);
+  const clear = spot && o.clearCar ? clearer(ctx, spot) : null; // רק מבנים שנכנסים אליהם ברגל. שערי מוסך — לא: שם הרכב הוא העבודה
   let px = NaN, pz = NaN, pd = 0;   // המיקום בצעד הקודם, והמרחק מהסף בצד של מי שעומד לחצות (חיובי = עוד לא חצה)
   let since = 0, pushT = 0;         // כמה זמן עבר מאז שהדלת הפסיקה להיות דרוכה · כמה זמן דוחפים אותה
   // לוחצים עכשיו על מקש הליכה, בלחיצה שהתחילה אחרי המעבר
@@ -68,12 +112,14 @@ export function walkDoor(ctx, o) {
 
   function step(dt, p) {
     if (off) return;
+    if (clear && p && p.foot === false && Math.hypot(p.x - o.at[0], p.z - o.at[1]) < 25) { try { left = ctx.api('player').vehicle() || left; } catch { /* */ } }
     if (!p || p.foot === false || (o.y != null && p.y != null && Math.abs(p.y - o.y) > 1.5)) { idle(dt); return; }
     const x = p.x - o.at[0], z = p.z - o.at[1];
     const d = (x * nx + z * nz) * from, side = -x * nz + z * nx;           // מרחק מהסף · לאורך הסף
     const gap = Math.hypot(d, Math.max(0, Math.abs(side) - halfW));       // המרחק מהפתח עצמו
     if (gap > DOOR.PRELOAD_R * 2) loaded = false;
     if (gap > DOOR.PRELOAD_R) { idle(dt); armed = true; return; }
+    if (clear) { try { clear(dt, p, gap); } catch { /* הדלת עובדת גם בלי זה */ } }
     if (!loaded) { loaded = true; if (o.preload) { try { o.preload(); } catch (e) { ctx.warn && ctx.warn('דלת ' + o.id + ': ' + (e && e.message)); } } }
     // הופיע כאן בבת אחת (קפיצה, טעינה, או מעבר בדלת): אין חצייה. מיד אחרי מעבר — הדלת דרוכה רק אחרי 1.5 מ'
     if (!Number.isFinite(px) || Math.hypot(p.x - px, p.z - pz) > DOOR.JUMP) { armed = gap >= DOOR.REARM_R || (nowMs() - lastGo > 2000 && d > 0.3); pd = d; since = 0; }

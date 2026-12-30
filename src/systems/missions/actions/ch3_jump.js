@@ -141,7 +141,7 @@ const jumpHook = {
   tick(M, s, st, E, dt) {
     const J = st.J; if (!J) return;
     const p = E.pos(), f = keyDown(E, 'action'), fHit = f && !J.f, need = calibrate(E, s, st); J.f = f;
-    st.obj = J.intro || J.stage ? 'קפוץ מהרמפה מעל הסלעים' : st.light && p.vid !== st.light && E.vehicle(st.light) ? 'G — להחליף למכונית הקלה, ולקפוץ מהרמפה' : st.run && D(p, st.run) >= 25 ? 'קפוץ מהרמפה · G — לנקודת התנופה' : 'גז מלא וניטרו, ישר לאמצע הרמפה';
+    st.obj = J.intro || J.stage ? 'קפוץ מהרמפה מעל הסלעים' : st.light && p.vid !== st.light && E.vehicle(st.light) ? 'G — להחליף למכונית הקלה, ולקפוץ מהרמפה' : st.run && D(p, st.run) >= 25 ? 'קפוץ מהרמפה · G — לנקודת התנופה' : 'גז מלא ו-Shift (ניטרו), ישר לאמצע הרמפה';
     // G לנקודת התנופה (קפיצה במקום) — המסלול פנוי; ואחר כך פעם בשנייה
     J.ct = (J.ct || 0) + dt;
     if (J.lx !== undefined && Math.hypot(p.x - J.lx, p.z - J.lz) > 25) { clearRun(E, true); if (J.stage) jumpHook.close(M, st, E); } // G באמצע הקפיצה — סוגרים את הקטע לפי המקום שהגיע אליו
