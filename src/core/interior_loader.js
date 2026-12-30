@@ -289,6 +289,8 @@ export function createInteriorLoader(ctx, spec) {
     async run(it) { let t0 = now(), v; for (;;) { const r = it.next(v); v = undefined; if (r.done) return r.value; if (isP(r.value)) { v = await arrive(r.value); t0 = now(); } else if (now() - t0 > FG_SLICE && !ctx.sync) { await breathe(); t0 = now(); } } },
     // מה שנבנה כבר לא מתאים (רמה חדשה, תוכן שהשתנה)
     invalidate() { if (!busy) drop(); },
+    // מה שמוצג עודכן במקום (סידור הבית תוך כדי ביקור): התוכן מתאים עכשיו ל-variant הנוכחי
+    rekey() { if (T) key = String(variant()); },
   };
   let failedAt = 0;
   function use() { busy = true; if (keep) remember(); }

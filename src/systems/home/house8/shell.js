@@ -271,8 +271,11 @@ export function buildHouse8(layout, cfg, ground, opt = {}) {
     const stepW = T.palace ? 4.2 : T.grand ? 3.2 : s.main ? 2.0 : 1.6;
     const g0 = ground(dx, dz + 2);
     const drop = Math.max(0, hb - g0);
-    const nst = Math.max(1, Math.ceil(drop / 0.16)), rise = drop / nst, run = 0.32;
-    const porch = T.grand || T.palace ? 2.0 : 1.3;
+    // אגף שהדלת שלו מול הבריכה (רמות 6, 7): מרפסת קטנה עם מעקה, בלי מדרגות — הן ירדו לתוך המים
+    const A = layout.aqua, over = !s.main && A && dx > A.x0 - 1.5 && dx < A.x1 + 1.5 && dz < A.z0 && dz + (T.grand || T.palace ? 2.0 : 1.3) + Math.ceil(drop / 0.16) * 0.32 > A.z0;
+    const nst = over ? 0 : Math.max(1, Math.ceil(drop / 0.16)), rise = drop / (nst || 1), run = 0.32;
+    const porch = over ? Math.min(0.9, A.z0 - 0.4 - dz) : T.grand || T.palace ? 2.0 : 1.3;
+    if (over) for (const [a, b, c, d] of [[-1, porch - 0.06, 1, porch - 0.06], [-1, 0.05, -1, porch - 0.06], [1, 0.05, 1, porch - 0.06]]) railing(B, G, dx + a * (stepW / 2 + 0.12), dz + b, dx + c * (stepW / 2 + 0.12), dz + d, hb, T.modern ? 'glass' : 'iron');
     B.box(stepW + 0.4, hb - (g0 - 0.3), porch, dx, (hb + g0 - 0.3) / 2, dz + porch / 2, C.stoneRustic, K.stone, 0, { bottom: true, top: true });
     B.box(stepW + 0.44, 0.05, porch + 0.04, dx, hb - 0.02, dz + porch / 2, C.stoneLight, K.marble);
     for (let i = 1; i <= nst; i++) {
@@ -326,6 +329,7 @@ export function buildHouse8(layout, cfg, ground, opt = {}) {
   }
 
   // ---------- הבריכה ----------
+  let pool = null; // גובה המשטח שמסביב לבריכה (dk) וגובה המים (yw) — לשחייה (home/life/yard.js)
   if (layout.aqua) {
     const P = layout.aqua, m = 1.5;
     const st = gstat(P.x0 - m, P.z0 - m, P.x1 + m, P.z1 + m, 1);
@@ -340,7 +344,7 @@ export function buildHouse8(layout, cfg, ground, opt = {}) {
     // שפה (קופינג)
     for (const [a, b, c, d] of [[P.x0 - 0.35, P.z0 - 0.35, P.x1 + 0.35, P.z0], [P.x0 - 0.35, P.z1, P.x1 + 0.35, P.z1 + 0.35], [P.x0 - 0.35, P.z0, P.x0, P.z1], [P.x1, P.z0, P.x1 + 0.35, P.z1]]) B.box(c - a, 0.06, d - b, (a + c) / 2, dk + 0.03, (b + d) / 2, C.white, K.marble);
     // הבור: קירות פנימיים ומים
-    const yw = dk - 0.14, yf = dk - 1.5;
+    const yw = dk - 0.14, yf = dk - 1.5; pool = { dk, yw };
     Q(B, [P.x0, yf, P.z0], [P.x1, yf, P.z0], [P.x1, dk, P.z0], [P.x0, dk, P.z0], [0, 0, 1], C.tileBlue, K.tile);
     Q(B, [P.x0, yf, P.z1], [P.x1, yf, P.z1], [P.x1, dk, P.z1], [P.x0, dk, P.z1], [0, 0, -1], C.tileBlue, K.tile);
     Q(B, [P.x0, yf, P.z0], [P.x0, yf, P.z1], [P.x0, dk, P.z1], [P.x0, dk, P.z0], [1, 0, 0], C.tileBlue, K.tile);
@@ -503,7 +507,7 @@ export function buildHouse8(layout, cfg, ground, opt = {}) {
     }
   }
 
-  return { main: B.build(), glass: G.build(), heli, padTop, tall, tris: B.tris + G.tris, blocks, bases, doors, stallsY };
+  return { main: B.build(), glass: G.build(), heli, padTop, pool, tall, tris: B.tris + G.tris, blocks, bases, doors, stallsY };
 }
 
 // ---------- רמת פירוט רחוקה: קופסאות, גגות, הבריכה והמנחת, עצים פשוטים ----------

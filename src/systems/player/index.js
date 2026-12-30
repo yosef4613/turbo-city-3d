@@ -719,6 +719,8 @@ export default function createPlayer() {
     action: () => (act.want ? act.kind : null),
     // קצב ההליכה: 1 רגיל, 0.55 במים עד הברכיים (missions/actions/ch5_storm.js). כניסה לרכב וטעינה — חזרה ל-1
     setPace(k) { foot.pace = Number.isFinite(k) ? clamp(k, 0.25, 1) : 1; },
+    // האנרגיה מארוחה טובה בבית (home/life): כמה מהר יותר רצים, 0..0.25. נשמר אצל הבית
+    setVigor(k) { foot.vigor = Number.isFinite(k) ? clamp(k, 0, 0.25) : 0; return foot.vigor; },
     // הולכים לבד אל נקודת העבודה ופונים אליה (פעולות המשימות): {x, z, heading}. null — ביטול. guiding() — עוד בדרך.
     // עד 1.6 שנ' (נחסם — פונים מהמקום); המצלמה לא נקפצת, להבדיל מ-teleport
     guide(o) {
@@ -1001,6 +1003,8 @@ export default function createPlayer() {
   api.bag = () => (bag ? bag.debug() : null);
   // הארון בבית (home/house8): outfits() → [{id, name}] של מה שיש לו · outfit() → id · setOutfit(id) → bool
   api.setCrewBadge = (n) => { wardrobe.api.setBadge(n); return wardrobe.api.badge(); }; // goals
+  // הבריכה בבית (home/life/yard.js): חולצה ומכנסיים ארוכים קלים, בלי ז׳קט, כובע ונעליים
+  api.swimwear = (on) => { wardrobe.api.temp(on ? { shirt: '#2a5f7e', trousers: '#22384f', shoes: '#c99a78', sole: '#b98a68', sneakers: false } : null); return true; };
   api.outfits = wardrobe.api.outfits; api.outfit = wardrobe.api.outfit; api.setOutfit = wardrobe.api.setOutfit;
   // הארון בבית: player.openWardrobe(after, closed) — לוח עם תמונות של כל מה שיש לו (ui/shop, מצב 'side'). אחרי כל החלפה הוא נשאר פתוח; closed() — כשיצאו
   let closet = null;

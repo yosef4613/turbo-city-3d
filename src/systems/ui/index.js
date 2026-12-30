@@ -786,6 +786,8 @@ export default function create() {
     carNav: () => carNav,
     // מסלול ה-GPS הנוכחי (קריאה בלבד, עותק): { x, z, label, len, pts:[[x,z]...] } או null
     gps() { const g = st.gps; return g ? { x: g.x, z: g.z, label: g.label, len: g.len, user: g.user, pts: g.pts.map((q) => [q[0], q[1]]) } : null; },
+    /** מזהה הבחירה הפתוחה עכשיו, או null */
+    choiceNow: () => (menus && menus.choiceOpen ? menus.choiceId : null),
     closeChoice(id) {
       if (!menus) return false;
       let did = false;

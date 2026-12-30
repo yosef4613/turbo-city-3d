@@ -131,6 +131,8 @@ export function createWardrobe(base, apply) {
     takeOff(slot) { if (!OPTIONAL[slot] || !worn[slot]) return null; const w = { ...worn }; delete w[slot]; worn = w; return refresh(); },
     /** תגי הזהב מהמקצועות (goals): על חולצת הצוות. מתעדכן רק כשהיא עליו */
     setBadge(n) { const v = Math.max(0, Math.min(6, n | 0)); if (v === badge) return null; badge = v; return refresh(); }, badge: () => badge,
+    /** בגד לזמן קצר (בריכה): לא נכנס לארון ולא נשמר. null — חוזרים למה שלובשים */
+    temp(look) { if (look) { const w = { ...worn }; delete w.over; delete w.neck; delete w.hat; delete w.glasses; const q = lookOf(base, w); Object.assign(q.outfit, look); shown = ''; return apply(q); } shown = ''; return refresh(); },
     look: () => lookOf(base, worn, badge), busy: () => busy > 0, done: () => last, // ההבטחה של ההחלפה האחרונה
   };
   return {
