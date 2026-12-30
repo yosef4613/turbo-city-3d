@@ -40,6 +40,7 @@ export function seasonAt(day, tod = 12) {
 export const SEASON_U = {
   tcSea: { value: { x: 1, y: 0, z: 0, w: 0 } },        // אביב, קיץ, סתיו, חורף
   tcSnow: { value: { x: 0, y: 0, z: 0, w: 110 } },     // שלג בגבעות 0..1, אבק שלג בעיר 0..1, הגדול מהם, קו השלג (מ')
+  tcHold: { value: 0 },                                // שלג שמשימה מחזיקה בצפון 0..1 (render.holdSnow), בלי קשר לעונה
   tcRain: { value: 0 },                                // כמה גשם יורד עכשיו 0..1 (טבעות בשלוליות)
   tcVegG: { value: { x: 1, y: 1, z: 1 } },             // מכפיל לירוק של צמחייה ירוקת־עד, שיחים ועשב
 };
@@ -48,11 +49,11 @@ const VEG = [[0.98, 1.1, 0.86], [1.1, 0.97, 0.8], [1.1, 0.95, 0.8], [0.84, 0.86,
 export const LOOK = { w: [1, 0, 0, 0], rev: 0, snow: 0, dust: 0 }; // rev — עולה כשהצבעים השתנו די כדי לצבוע מחדש את העצים
 
 let key = '';
-/** w — משקלי העונות; snow — שלג בגבעות 0..1; dust — אבק שלג בעיר 0..1 */
-export function setLook(w, snow, dust) {
+/** w — משקלי העונות; snow — שלג בגבעות 0..1; dust — אבק שלג בעיר 0..1; hold — שלג שמשימה מחזיקה בצפון 0..1 */
+export function setLook(w, snow, dust, hold = 0) {
   const S = SEASON_U.tcSea.value, N = SEASON_U.tcSnow.value, G = SEASON_U.tcVegG.value;
   S.x = w[0]; S.y = w[1]; S.z = w[2]; S.w = w[3];
-  N.x = snow; N.y = dust; N.z = Math.max(snow, dust); N.w = 112 - 88 * snow;
+  N.x = snow; N.y = dust; N.z = Math.max(snow, dust, hold); SEASON_U.tcHold.value = hold; N.w = 112 - 88 * snow;
   const mix = (k) => VEG[0][k] * w[0] + VEG[1][k] * w[1] + VEG[2][k] * w[2] + VEG[3][k] * w[3];
   G.x = mix(0); G.y = mix(1); G.z = mix(2);
   LOOK.snow = snow; LOOK.dust = dust;
@@ -63,16 +64,18 @@ export function setLook(w, snow, dust) {
 // ---------- השלג בשיידר ----------
 export const HILLS_XZ = [0.73, -0.68, 1420, 1620]; // הכיוון של הגבעות, ותחילת המעבר וסופו
 export function hillsAt(x, z) { return smooth(HILLS_XZ[2], HILLS_XZ[3], HILLS_XZ[0] * x + HILLS_XZ[1] * z); }
+// ההחזקה: מלאה מצפון ל-HOLD_Z[0], ונעלמת בהדרגה עד HOLD_Z[1] (בלי תלות בגובה: האגם והכפר ב-5–11 מ')
+export const HOLD_Z = [60, 200];
 /** כמה שלג מכסה נקודה (0..1): אותו חישוב כמו בשיידר, בלי הרעש */
 export function snowAt(x, y, z) {
   const N = SEASON_U.tcSnow.value;
-  return Math.max(N.x * hillsAt(x, z) * smooth(N.w, N.w + 26, y), N.y * 0.5);
+  return Math.max(N.x * hillsAt(x, z) * smooth(N.w, N.w + 26, y), N.y * 0.5, SEASON_U.tcHold.value * (1 - smooth(HOLD_Z[0], HOLD_Z[1], z)));
 }
-export const SEASON_DECL = 'uniform vec4 tcSea; uniform vec4 tcSnow;';
+export const SEASON_DECL = 'uniform vec4 tcSea; uniform vec4 tcSnow; uniform float tcHold;';
 export const SNOW_GLSL = /* glsl */`
 float tcSnowK(vec3 w) {
   float hill = smoothstep(${HILLS_XZ[2].toFixed(1)}, ${HILLS_XZ[3].toFixed(1)}, dot(w.xz, vec2(${HILLS_XZ[0]}, ${HILLS_XZ[1]}))) * smoothstep(tcSnow.w, tcSnow.w + 26.0, w.y);
-  return max(hill * tcSnow.x, tcSnow.y * 0.5);
+  return max(max(hill * tcSnow.x, tcSnow.y * 0.5), tcHold * (1.0 - smoothstep(${HOLD_Z[0].toFixed(1)}, ${HOLD_Z[1].toFixed(1)}, w.z)));
 }
 const vec3 TC_SNOW = vec3(0.70, 0.76, 0.84);
 `;

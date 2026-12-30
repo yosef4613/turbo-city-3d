@@ -106,7 +106,7 @@ export function createGroundMaterial(masks, px = null) {
     uRural: { value: new THREE.Vector3(RURAL[0], RURAL[1] * 0.0, RURAL[2]) },
   };
   for (const [k, v] of Object.entries(GROUND_COLORS)) uniforms['c_' + k] = { value: C(v) };
-  uniforms.tcSea = SEASON_U.tcSea; uniforms.tcSnow = SEASON_U.tcSnow;
+  uniforms.tcSea = SEASON_U.tcSea; uniforms.tcSnow = SEASON_U.tcSnow; uniforms.tcHold = SEASON_U.tcHold;
   // הצבעים לפי העונה: אותם מדים, ערכים אחרים (world/index.js קורא כשהעונה זזה)
   const pal = Object.entries(GROUND_SEASON).map(([k, a]) => [uniforms['c_' + k].value, a.map(C)]);
   let seen = -1;

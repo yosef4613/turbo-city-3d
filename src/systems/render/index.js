@@ -241,16 +241,16 @@ export default function createRender() {
   const shadowDir = () => { shDir.x = -curLight.dir.x; shDir.y = -curLight.dir.y; shDir.z = -curLight.dir.z; return shDir; };
 
   // ---------- העונות (r8-seasons; הכללים והמדים: shared/season.js) ----------
-  let seaKey = -1, seaDust = -1, sea = null, seaLast = null, flakeK = 0;
+  let seaKey = -1, seaDust = -1, seaHold = -1, sea = null, seaLast = null, flakeK = 0;
   const manual = () => absHours() < wx.S.manualUntil && !!wx.S.byMission; // משימה קבעה את מזג האוויר: בלי ערפל בוקר ובלי פתיתים במקום גשם
   function seasonNow() { return sea || (sea = seasonAt(ctx.clock.day, ctx.clock.tod)); }
   function seasonStep(force = false) {
     // כל 6 דקות משחק (6 שנ'): המעבר בין עונות נמשך חצי שעה אמיתית, והצעד לא נראה
     const k = Math.floor((ctx.clock.day * 24 + ctx.clock.tod) * 10);
-    if (!force && k === seaKey && Math.abs(wx.S.dust - seaDust) < 0.004) return;
-    seaKey = k; seaDust = wx.S.dust;
+    if (!force && k === seaKey && wx.S.holdK === seaHold && Math.abs(wx.S.dust - seaDust) < 0.004) return;
+    seaKey = k; seaDust = wx.S.dust; seaHold = wx.S.holdK;
     sea = seasonAt(ctx.clock.day, ctx.clock.tod);
-    setLook(sea.w, sstep(0.3, 0.95, sea.w[3]), wx.S.dust);
+    setLook(sea.w, sstep(0.3, 0.95, sea.w[3]), wx.S.dust, wx.S.holdK);
   }
   let timedT = -99, timedV = false;
   function timedNow() {
@@ -1009,6 +1009,9 @@ export default function createRender() {
       for (const f of F) { const h = (f.day - 1) * 24 + f.hour; if (h <= H || h + 3 <= hold) f.kind = wx.S.kind; }
       return F;
     },
+    // משימה מחזיקה שלג מלא בצפון (z < 60, נעלם עד 200), בלי קשר לעונה: k ‏0..1, או null לשחרור; sec — משך ההצטברות. נשמר בשמירה
+    holdSnow(k, sec = 0) { wx.S.hold = k == null || !Number.isFinite(+k) ? 0 : clamp01(+k); wx.S.holdSec = Math.max(0, +sec || 0); if (!wx.S.holdSec) wx.S.holdK = wx.S.hold; },
+    snowAt, // (x, y, z) → כמה שלג על הנקודה 0..1
     // לבדיקות ולצילומים: עונה קבועה (null — לפי הלוח)
     setSeason(id) { forceSeason(id); wx.S.byMission = false; seasonStep(true); },
     snowing: () => flakeK > 0.5 && wx.S.cur.rain > 0.1, // פתיתים מול המצלמה (גם בגבעות, כשבעיר יורד גשם)

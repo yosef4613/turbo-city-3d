@@ -55,7 +55,7 @@ export const U = {
   // (r4-gfx-streets) מרקמי הקרקע, הסחורה בחלונות הראווה, ופנסי הרכב של השחקן: uHead = (x, z, y, עוצמה), uHeadDir = (כיוון x, z)
   uGndTex: { value: null }, uGoodsTex: { value: null },
   uHead: { value: new THREE.Vector4(0, 0, 0, 0) }, uHeadDir: { value: new THREE.Vector4(0, -1, 0, 0) },
-  tcSea: SEASON_U.tcSea, tcSnow: SEASON_U.tcSnow, tcRain: SEASON_U.tcRain, tcVegG: SEASON_U.tcVegG,
+  tcSea: SEASON_U.tcSea, tcSnow: SEASON_U.tcSnow, tcHold: SEASON_U.tcHold, tcRain: SEASON_U.tcRain, tcVegG: SEASON_U.tcVegG,
 };
 
 const COMMON = /* glsl */`

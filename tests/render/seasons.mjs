@@ -78,6 +78,15 @@ const m = await ev(() => { // משימה קובעת מזג אוויר: נשאר,
 ok('משימה שקובעת סערה מקבלת סערה (בלי ערפל בוקר, גשם ולא שלג)', m.kind === 'storm' && m.next[0] === 'storm' && m.mist === 0 && m.wet && !m.fl, JSON.stringify(m));
 ok('בלי משימה: ערפל בוקר ליד המים, ובחורף שלג בגבעות וגשם בעיר', m.mist2 > 0.002 && m.fl2 && !m.fl3);
 
+const hs = await ev(() => { // holdSnow: שלג מלא בצפון גם בקיץ, לא בעיר, נשמר ונטען, ומשתחרר
+  const T = window.__TC3D, R = T.api('render'), C = T.api('core'), o = {}, p = R.renderer().info.programs.length; R.setSeason('summer'); R.setWeather('clear', 0);
+  const at = () => [R.snowAt(1900, 7, -500), R.snowAt(1900, 7, 130), R.snowAt(1961, 6, 1720)].map((v) => +v.toFixed(2));
+  T.step(2); o.off = at(); R.holdSnow(1); T.step(2); o.on = at(); R.holdSnow(null); T.step(2); o.free = at();
+  R.holdSnow(1, 2); T.stepOnly(60); T.step(1); o.half = at()[0]; T.stepOnly(70); T.step(1); o.full = at()[0]; o.prog = R.renderer().info.programs.length - p; return o;
+});
+ok('holdSnow: מלא בצפון גם בקיץ, מעבר רך, לא בעיר, הדרגתי ומשתחרר', hs.off.every((v) => !v) && hs.on[0] === 1 && hs.on[1] > 0.3 && hs.on[1] < 0.7 && hs.on[2] === 0 && hs.free.every((v) => !v) && hs.half > 0.3 && hs.half < 0.7 && hs.full === 1 && hs.prog === 0, JSON.stringify(hs));
+{ const A = createWeatherState(3); A.S.hold = A.S.holdK = 1; const B = createWeatherState(3); B.load(JSON.parse(JSON.stringify(A.save()))); const D = createWeatherState(3); D.load({ kind: 'clear', wet: 0 }); ok('holdSnow נשמר ונטען; שמירה ישנה — בלי', B.S.holdK === 1 && D.S.holdK === 0); }
+
 const app = await ev(async () => {
   const T = window.__TC3D, U = T.api('ui'); T.api('render').setSeason('autumn'); U.openPhone('weather'); T.step(4); await new Promise((r) => setTimeout(r, 400)); T.step(2);
   const v = document.querySelector('.tcui .phone .view'); return { txt: v ? v.innerText : '', rows: document.querySelectorAll('.wt-row').length };
