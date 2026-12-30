@@ -811,7 +811,7 @@
      "char": "baruch",
      "after": 8,
      "remind": 90,
-     "cut": {"at": {"x": 1692, "z": -723, "label": "כפר האגם"}, "time": "night", "car": true}
+     "cut": {"at": {"x": 1618, "z": -729, "heading": -1.45, "label": "כפר האגם"}, "time": "night", "car": true}
     }
    },
    "intro": {

@@ -925,7 +925,7 @@ export function createEngine(ctx, story, acts) {
         if (fs.phase === 'missed') return `${q} — שיחה שלא נענתה מ${who} · G לחזור`;
         if (fs.kind === 'call') return soon() || freeText();
       }
-      if (n.state === 'soon') return soon() || freeText();
+      if (n.state === 'soon' || (n.state === 'ready' && n.call && !resume[n.id] && !(fs && fs.id === n.id))) return soon() || freeText(); // הרגע שבין "נפתחה" לצלצול: קודם הבהב כאן "על הקו · לחץ G" לשנייה, ונעלם
       if (n.state === 'ready' && !n.call) return `${q} — ${heb('ל', n.place || 'הסמן במפה')} (מסומן במפה)`;
     }
     if (n.state === 'ready') return n.call ? `${q} — ${n.giverName} על הקו · לחץ G לענות` : `${q} — סע ${heb('ל', n.place || 'הסמן במפה')} (מסומן במפה) · G כשתגיע`;
@@ -1372,7 +1372,7 @@ export function createEngine(ctx, story, acts) {
       if (!q || !Number.isFinite(q.x)) { const b = M.st._footAt; if (b && Math.hypot(b.x - p.x, b.z - p.z) > 90) return { need: '', far: true, objective: 'חזור למקום שבו עצרת', target: { x: b.x, z: b.z, radius: 15, label: 'חזור לכאן' } }; }
       // גם למה יוצאים: "צא מהרכב (E) · והדק את השלט" — קודם נאמר רק "והמשך ברגל", והמשפט של השלב נעלם (r8-clear)
       const boat = isBoatType((vehicle(p.vid) || {}).type || ''), H = HANDLERS[s.type] || HANDLERS.drive_to;
-      let o = ''; try { o = String((H.objective ? H.objective(M, s, M.st, E) : s.objective) || '').replace(/^[A-Z] — (החזק: )?/, '').split(' · ')[0]; } catch { /* */ }
+      let o = ''; try { o = String((H.objective ? H.objective(M, s, M.st, E) : s.objective) || '').replace(/^[A-Z] — (החזק: )?/, '').split(' · ')[0].replace(/^סע (?=אל |ל|ה)/, 'לך '); } catch { /* */ }
       // בסירה, והמזח עוד לא בהישג יד (m23.s3: מגיעים עד 25 מ' מהנמל): E אומר "אי אפשר לצאת כאן", אז ההנחיה אומרת לאן
       if (boat && api('player').canLand && !api('player').canLand()) {
         const W = api('world'), d = dockPose((W.data() || {}).areas, p, env().isWater, W.heightAt, 200);

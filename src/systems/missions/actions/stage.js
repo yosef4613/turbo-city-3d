@@ -75,8 +75,10 @@ export function withStage(H) {
     },
     objective(M, s, st, E) {
       const base = H.objective ? H.objective(M, s, st, E) : s.objective;
-      const r = st.stg && st.stg.objective ? guard(st, s.stage, () => st.stg.objective(base)) : undefined;
-      return r !== undefined ? r : base;
+      const r = st.stg && st.stg.objective ? guard(st, s.stage, () => st.stg.objective(base)) : undefined, o = r !== undefined ? r : base;
+      if (typeof o !== 'string' || !o.startsWith('סע ') || E.pos().vid) return o;
+      const t = st.stg && st.stg.target ? guard(st, s.stage, () => st.stg.target()) : null, p = E.pos(); // ירד מהרכב ליד היעד: "לך אל", לא "סע אל"
+      return t && Math.hypot(t.x - p.x, t.z - p.z) < 90 ? o.replace(/^סע (?=אל |ל|ה)/, 'לך ') : o;
     },
     help(M, s, st, E) { const r = st.stg && st.stg.help ? guard(st, s.stage, () => st.stg.help()) : ''; return r || (H.help ? H.help(M, s, st, E) : ''); },
     guideAt(M, s, st, E) { const r = st.stg && st.stg.guideAt ? guard(st, s.stage, () => st.stg.guideAt()) : null; return r != null ? r : H.guideAt ? H.guideAt(M, s, st, E) : null; },

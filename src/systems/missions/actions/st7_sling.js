@@ -138,7 +138,7 @@ function slingStage(k) {
     },
     interact() { if (mode !== 'go' || E.pos().vid || !vid || dist(E.pos(), PAD) > 6) return false; return air.enter(vid) === true; },
     target() { if (!booted) return undefined; if (mode === 'go') return { x: PAD.x, z: PAD.z, radius: 3, label: 'המסוק' }; if (mode === 'hook') return { x: CRADLE.x, z: CRADLE.z, radius: 4, label: 'העדשה' }; if (mode === 'fly' || mode === 'place') return { x: SITE.x, z: SITE.z, y: top, radius: 12, label: 'האור השני' }; return null; },
-    objective: () => (mode === 'go' ? 'עלה למסוק (E)' : mode === 'hook' ? 'רחף מעל העדשה עד שהחבל מתחבר' : mode === 'fly' ? 'הטס את העדשה אל הגבעה, לאט' : mode === 'place' ? 'הנח את העדשה על הטבעת שבראש המגדל' : 'העדשה במקום'),
+    objective: () => (mode === 'go' ? (E.pos().vid ? 'צא מהרכב (E), ולך אל המסוק' : 'עלה למסוק (E)') : mode === 'hook' ? 'רחף מעל העדשה עד שהחבל מתחבר' : mode === 'fly' ? 'הטס את העדשה אל הגבעה, לאט' : mode === 'place' ? 'הנח את העדשה על הטבעת שבראש המגדל' : 'העדשה במקום'),
     save: () => (PH[mode] ? { m: mode } : mode === 'set' ? { m: 'place' } : null),
     load(d) { if (booted && d.m) resume(d.m); },
     exit() { showMeter('load', null); st.req = undefined; T.hint([], null); if (vid && E.pos().vid === vid) { k.P.exit(true); k.P.teleport(SITE.x + 9.5, SITE.z + 7, headingOf(-9.5, -7)); if (mode === 'done') k.V.despawn(vid); } },
