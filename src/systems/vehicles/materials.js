@@ -554,6 +554,7 @@ function setBands(U, bands) {
 export function tuneLook(st, type, { paint, glass, lights }) {
   const lk = lookOf(type), w = st && wrapBands(st, lk), q = st && LAMP_LOOK[st.lamps];
   setBands(paint.userData.U, w || (lk && lk.bands));
+  { const u = paint.userData.U.uRoof.value; if (st && st.roofC) { const c = new THREE.Color(st.roofC); u.set(c.r, c.g, c.b, ((lk && lk.H) || 1.4) * 0.87); } else u.w = 0; }
   glass.userData.U.uTint.value = st && st.tint ? [0, 0.42, 0.72, 0.93][st.tint] : 0;
   const U = lights.userData.U;
   U.uLC.value[LG.head].set(q ? q.lc : LIGHT_COLORS[LG.head]).multiplyScalar(3.2);

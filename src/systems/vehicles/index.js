@@ -127,7 +127,8 @@ export default function create() {
   function roofOn(v) {
     if (!v.vis) return;
     const u = v.vis.paint.userData.U.uRoof.value;
-    if (!v.roof || (v.custom && v.custom.st && v.custom.st.roof === 'black')) { u.w = 0; return; }
+    const st = v.custom && v.custom.st; if (st && (st.roof === 'black' || st.roofC)) { if (!st.roofC) u.w = 0; return; } // מסך השדרוגים קובע (materials.js · tuneLook)
+    if (!v.roof) { u.w = 0; return; }
     _rc.set(v.roof); u.set(_rc.r, _rc.g, _rc.b, v.info.h * 0.87);
   }
   function geomsFor(type, lod) {

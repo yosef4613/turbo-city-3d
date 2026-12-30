@@ -651,9 +651,9 @@ export default function create() {
       myCars.clear(); knownColor.clear();
       for (const k of Object.keys(carPaint)) delete carPaint[k];
       if (s.paint && typeof s.paint === 'object') for (const [k, h] of Object.entries(s.paint)) if (/^#[0-9a-f]{6}$/i.test(h)) carPaint[k] = h;
-      tow.reset(); style.load(s.style); fuel.load(s.fuel);
+      tow.reset(); style.load(tuning ? null : s.style); fuel.load(s.fuel);
       if (installer) installer.finish();
-      if (tuning) tuning.load(s.tune);
+      if (tuning) tuning.load(s.tune, s.style);
       curCar = typeof s.car === 'string' ? s.car : null;
       if (curCar) { const vid = playerVid() || call('player', 'lastVehicle'); if (vid) myCars.set(vid, curCar); }
       lastAbsHour = absHour();
