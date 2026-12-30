@@ -3,8 +3,6 @@
 //   { "api": "safari", "kind": "zebra" } — המערכת נותנת photoShape(kind) → BufferGeometry (המבט מהצד נבחר לבד) או מחרוזת path
 // הכול נבנה רק כשרואים את העמוד, פעם אחת, על קנבס קטן.
 const done = new Map(), W = 240, H = 180, SKY = ['#33475a', '#1d2a37'], INK = '#0e1720';
-const MODS = { pigeon: 'birds', gull: 'birds', songbird: 'birds', cat: 'beasts', dog: 'beasts', dolphin: 'sea', butterfly: 'sea' };
-const LOAD = { birds: () => import('../../animals/birds.js'), beasts: () => import('../../animals/beasts.js'), sea: () => import('../../animals/sea.js'), farm: () => import('../../animals/farm.js') };
 /** המודל שטוח מהצד: כל המשולשים בצבע אחד. top — מבט מלמעלה (פרפר) */
 export function fromGeo(g, geo, top = false) {
   const P = geo.attributes.position, I = geo.index, n = I ? I.count : P.count; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, wx = [1e9, -1e9], wz = [1e9, -1e9];
@@ -23,7 +21,7 @@ export function silhouette(p, U, cls) {
   const end = () => done.set(key, c), geo = (G) => { if (typeof G === 'string') path(g, G); else if (G) { fromGeo(g, G, sh.top || sh.geo === 'butterfly'); if (G.dispose) G.dispose(); } end(); };
   if (p.fish) import('../../fishing/life/draw.js').then((m) => { if (p.on) { m.drawFish(g, p.fish, W / 2, H / 2, W * 0.78, {}); end(); return; } const q = document.createElement('canvas'); q.width = W; q.height = H; const f = q.getContext('2d'); m.drawFish(f, p.fish, W / 2, H / 2, W * 0.78, {}); f.globalCompositeOperation = 'source-in'; f.fillStyle = INK; f.fillRect(0, 0, W, H); g.drawImage(q, 0, 0); end(); }, () => {});
   else if (sh.path) { path(g, sh.path); end(); } else if (sh.who) { path(g, MAN); end(); }
-  else if (sh.geo) LOAD[MODS[sh.geo] || 'farm']().then((m) => m[sh.geo] && geo(m[sh.geo]()), () => {});
+  else if (sh.geo) { let q = null; try { q = U.api('animals', 'photoShape', sh.geo); } catch { /* */ } if (q) geo(q); else import('../../animals/farm.js').then((m) => m[sh.geo] && geo(m[sh.geo]()), () => {}); }
   else if (sh.api) { try { geo(U.api(sh.api, 'photoShape', sh.kind)); } catch { /* נשאר רקע */ } }
   return el;
 }

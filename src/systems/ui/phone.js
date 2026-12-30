@@ -59,7 +59,7 @@ export function createPhone(U) {
   const head = h('div', { class: 'head home' }, backBtn, ttl, bigBtn);
   const body = h('div', { class: 'pbody' });
   const callLayer = h('div', { class: 'call-layer' });
-  const screen = h('div', { class: 'screen' }, h('div', { class: 'island' }), status, head, body, h('div', { class: 'homebar tc-interactive', title: 'מסך הבית', on: { click: () => home() } }, h('i')), callLayer);
+  const screen = h('div', { class: 'screen' }, h('div', { class: 'island' }), status, head, body, h('div', { class: 'homeln tc-interactive', title: 'מסך הבית', on: { click: () => home() } }, h('i')), callLayer);
   const phone = h('div', { class: 'phone' }, screen);
   const root = h('div', { class: 'phone-wrap', data: { mode: '' } }, phone);
 

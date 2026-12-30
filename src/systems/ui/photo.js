@@ -29,7 +29,7 @@ export function drawFrame(g, kind, r, cap) {
 /** יוסף בתוך מבנה (בית, קניון, טרמינל, חדרים…) */
 export const indoors = (U) => { const A = (id, fn, ...a) => U.api(id, fn, ...a); if (A('home', 'inside')) return true; const g = A('growth', 'interior'), T = [g, ...['mall', 'terminal', 'inside', 'rooms', 'skytower'].map((k) => A('city', k))]; return T.some((m) => { try { return !!(m && m.inside && m.inside()); } catch { return false; } }); };
 export function createPhoto(U, { hide }) {
-  const { ctx } = U, S = { on: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fov: 55, tod: 0, frame: 0, busy: false, t: 0, drag: false, bar: true }, held = new Set(), at = { x: 0, y: 0, z: 0 }, pose = {}, SAVED = 'ui.photoFrame';
+  const { ctx } = U, S = { on: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fov: 55, tod: 0, frame: 0, busy: false, t: 0, drag: false, panel: true }, held = new Set(), at = { x: 0, y: 0, z: 0 }, pose = {}, SAVED = 'ui.photoFrame';
   let el = null, cv = null, bar = null, clockEl = null, todFill = null, chips = [], note = null, noteT = 0;
   const A = (id, fn, ...a) => U.api(id, fn, ...a), key = (k, t) => h('span', { class: 'ph-k' }, ...[].concat(k).map((q) => h('span', { class: 'keycap', text: q })), ' ' + t);
   const label = (t) => { const m = Math.round(t * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
@@ -46,7 +46,7 @@ export function createPhoto(U, { hide }) {
     S.x = c.position.x; S.y = c.position.y; S.z = c.position.z; S.yaw = Math.atan2(fx, -fz); S.pitch = Math.asin(clamp(fy, -0.98, 0.98)); S.fov = clamp(c.fov, 25, 75); S.tod = ctx.clock.tod; at.x = p.x; at.y = p.y || S.y; at.z = p.z;
     // בתוך מבנה: המקום של יוסף הוא לפעמים עוד ליד הדלת שבחוץ — אז מודדים מהמצלמה
     S.inside = indoors(U); if (S.inside && Math.hypot(S.x - at.x, S.y - at.y - 1.5, S.z - at.z) > 9) { at.x = S.x; at.y = S.y - 1.6; at.z = S.z; }
-    S.on = true; S.busy = false; S.bar = true; held.clear(); hide(true); ctx.engine.still = true; A('core', 'pause'); build(); U.emit('photo:mode', { on: true }); return true;
+    S.on = true; S.busy = false; S.panel = true; held.clear(); hide(true); ctx.engine.still = true; A('core', 'pause'); build(); U.emit('photo:mode', { on: true }); return true;
   }
   function close() {
     if (!S.on) return false;
@@ -68,7 +68,7 @@ export function createPhoto(U, { hide }) {
     cv.addEventListener('pointerdown', (e) => { S.drag = true; cv.setPointerCapture(e.pointerId); }); cv.addEventListener('pointerup', () => { S.drag = false; }); cv.addEventListener('pointermove', (e) => { if (S.drag) turn(e.movementX * 0.0032, -e.movementY * 0.0032); }); cv.addEventListener('wheel', (e) => { e.preventDefault(); S.fov = clamp(S.fov + Math.sign(e.deltaY) * 3, 18, 85); }, { passive: false });
     window.addEventListener('resize', paint); setTod(S.tod); setFrame(S.frame);
   }
-  const low = () => (S.bar && bar ? innerHeight - bar.getBoundingClientRect().top : 0);
+  const low = () => (S.panel && bar ? innerHeight - bar.getBoundingClientRect().top : 0);
   function paint() { if (!el) return; const W = (cv.width = innerWidth), H = (cv.height = innerHeight), g = cv.getContext('2d'), k = FRAMES[S.frame][0], r = cropOf(k, W, H, low()); g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(6,10,15,.78)'; g.fillRect(0, 0, W, H); g.clearRect(r.x, r.y, r.w, r.h); drawFrame(g, k, r, cap()); }
   function setTod(t) { S.tod = ((t % 24) + 24) % 24; ctx.clock.view(S.tod); clockEl.textContent = label(S.tod); todFill.style.width = (S.tod / 24) * 100 + '%'; paint(); }
   function setFrame(i) { S.frame = (i + FRAMES.length) % FRAMES.length; chips.forEach((c, k) => c.classList.toggle('on', k === S.frame)); try { ctx.storage.set(SAVED, FRAMES[S.frame][0]); } catch { /* */ } paint(); }
@@ -100,7 +100,7 @@ export function createPhoto(U, { hide }) {
     if (code === 'ArrowUp' || code === 'ArrowDown') setFrame(S.frame + (code === 'ArrowDown' ? 1 : -1));
     else if (code === 'KeyF' || code === 'Enter' || code === 'NumpadEnter') shoot();
     else if (code === 'KeyE' || code === 'Escape' || code === 'KeyO' || code === 'Backspace') close();
-    else if (code === 'KeyH') { S.bar = !S.bar; bar.classList.toggle('off', !S.bar); paint(); if (!S.bar) say('H — להחזיר את הלוח'); }
+    else if (code === 'KeyH') { S.panel = !S.panel; bar.classList.toggle('off', !S.panel); paint(); if (!S.panel) say('H — להחזיר את הלוח'); }
     return !/^F\d+$/.test(code);
   }
   const ground = (x, z) => { const r = A('city', 'heightOnRoad', x, z), g = A('world', 'heightAt', x, z) || 0; return Math.max(r == null ? -1e9 : r, g, A('world', 'isWater', x, z) ? A('world', 'waterLevel') || 0 : -1e9); };

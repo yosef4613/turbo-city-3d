@@ -17,6 +17,7 @@ export function createCamera(U, { hide, toPhone, indoors }) {
   function why() {
     if (A('core', 'mode') !== 'play' || ctx.engine.covered) return 'רגע';
     const u = ctx.api('ui'); if ((u.cinematic && u.cinematic()) || (u.faded && u.faded())) return 'רגע';
+    if (!album()) return 'המצלמה לא זמינה כרגע';
     if (A('player', 'vehicle') && kmh() > 4) return 'לא מצלמים בנהיגה. עוצרים, ואז מרימים את הטלפון';
     return '';
   }

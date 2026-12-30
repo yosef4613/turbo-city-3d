@@ -59,10 +59,11 @@ export function createShop(ctx) {
     const w = want; want = null; if (!w || test) return false; const c = car(w.id); if (!c) return false;
     const pose = pickup(), vid = call('vehicles', 'spawn', c.type, pose, { driver: 'none', color: w.color }); if (!vid) return false;
     test = { vid, id: w.id, name: c.name, color: w.color, t: TEST_SEC, said: 0, x: pose.x, z: pose.z, in: false, dt: 0 };
+    { const [x, z] = toWorld(0, -4.2); ctx.emit('player:loan', { vid, x, z, heading: headingOf(0) }); }
     call('player', 'enter', vid); toast(`נסיעת מבחן ב${c.name}: ${TEST_SEC} שניות. רדיו יש, דלק מלא, סע בזהירות`, { icon: 'wheel', ms: 5200 }); ctx.emit('dealer:test', { id: w.id, vid }); return true;
   }
   function endTest(text) {
-    const t = test; if (!t) return; test = null; const mine = call('player', 'vehicle') === t.vid;
+    const t = test; if (!t) return; test = null; ctx.emit('player:loan', {}); const mine = call('player', 'vehicle') === t.vid;
     if (mine) call('player', 'exit'); call('vehicles', 'despawn', t.vid);
     if (mine) { const [x, z] = toWorld(0, -4.2); call('player', 'teleport', x, z, headingOf(0)); }
     if (text) toast(text, { ms: 5200 }); ctx.emit('dealer:test-end', { id: t.id });
@@ -82,7 +83,7 @@ export function createShop(ctx) {
   function step(dt) {
     if ((hintT -= dt) <= 0) { hintT = 5; hint(); }
     if (!test) return; const t = test; t.t -= dt; if ((t.dt += dt) < 0.25) return; t.dt = 0;
-    const v = call('vehicles', 'get', t.vid); if (!v) { test = null; return; }
+    const v = call('vehicles', 'get', t.vid); if (!v) { test = null; ctx.emit('player:loan', {}); return; }
     if (call('player', 'vehicle') === t.vid) t.in = true; else if (t.in) return endTest(`${t.name} חזר לסוכנות. אהבת? הוא מחכה לך באולם`);
     if (Math.hypot(v.x - t.x, v.z - t.z) > TEST_FAR) return endTest('רחוק מדי לנסיעת מבחן — חזרנו לסוכנות');
     if (v.damage > 0.6) return endTest('אוי. הרכב הזה הולך לפחח, וחזרנו לסוכנות');
@@ -95,7 +96,7 @@ export function createShop(ctx) {
     call('ui', 'addPlace', { id: 'dealer:lot' + i, name: `${c.name} · ${nis(c.price)}`, sub: 'מחיר, נתונים, קנייה ונסיעת מבחן', x, z, r: 2.9, when: () => !test && call('player', 'mode') === 'foot', open: () => { card(q.type, { color: q.color }); return true; } });
   }));
   // הרכב של נסיעת המבחן לא נשמר עם המשחק ולא נשאר אחרי טעינה
-  ctx.on('core:loaded', () => { test = null; want = null; menu = null; });
+  ctx.on('core:loaded', () => { if (test) ctx.emit('player:loan', {}); test = null; want = null; menu = null; });
   ctx.on('mission:started', () => endTest(''));
   return { card, openCatalog, buy, car, stats, line, why, pickup, catalog, startTest, endTest, wants: () => !!want, forget: () => { want = null; }, testing: () => (test ? { ...test } : null), step };
 }

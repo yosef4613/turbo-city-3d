@@ -16,6 +16,7 @@ export function createStatus(U) {
   const coin = h('div', { class: 'coin' }, h('b', { text: '₪' }), h('i', { class: 'shine' }));
   const flash = h('i', { class: 'w-flash' });
   const floats = h('div', { class: 'w-floats' });
+  const setAmt = (v) => { const t = nf.format(v), l = t.length > 10; if (l !== amt.classList.contains('long')) amt.classList.toggle('long', l); amt.textContent = t; }; // מ-100 מיליון — אותיות קטנות יותר, שלא יצא מהכרטיס
   const moneyRow = h('div', { class: 'w-money' }, coin, amt, flash, floats);
 
   // ---- הדרגה
@@ -25,7 +26,7 @@ export function createStatus(U) {
   const rkLvl = h('span', { class: 'rk-lvl', text: '' });
   const rkXp = h('span', { class: 'rk-xp num', dir: 'ltr', text: '' });
   const rkFill = h('i');
-  const rkBar = h('div', { class: 'rk-bar' }, rkFill);
+  const rkBar = h('div', { class: 'rk-ln' }, rkFill);
   const rankRow = h('div', { class: 'w-rank' }, rkRing, h('div', { class: 'rk-body' }, h('div', { class: 'rk-top' }, rkName, rkLvl, rkXp), rkBar));
 
   // ---- הנכסים (לחיצה — הרחבה; כשהטלפון פתוח — מורחב מעצמו)
@@ -55,7 +56,7 @@ export function createStatus(U) {
   // ===== כסף =====
   function setMoney(v, delta, reason) {
     v = Math.round(v || 0);
-    if (S.money == null || reason === 'load') { S.money = v; S.shown = v; S.t = 1; amt.textContent = nf.format(v); return; }
+    if (S.money == null || reason === 'load') { S.money = v; S.shown = v; S.t = 1; setAmt(v); return; }
     if (v === S.money && !delta) return;
     S.from = S.shown;
     S.money = v;
@@ -206,7 +207,7 @@ export function createStatus(U) {
         S.rollAcc = 0;
         const e = 1 - Math.pow(1 - S.t, 3);
         const v = Math.round(lerp(S.from, S.money, e));
-        if (v !== S.shown || S.t >= 1) { S.shown = v; amt.textContent = nf.format(v); }
+        if (v !== S.shown || S.t >= 1) { S.shown = v; setAmt(v); }
         if (S.t >= 1) amt.classList.remove('up', 'down');
       }
     }

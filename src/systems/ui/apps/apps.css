@@ -150,7 +150,7 @@
 
 /* טורבו גדל (apps/growth.js) */
 .tcui .gr-vs { margin-bottom: 4px; }
-.tcui .gr-bar { margin: 6px 0; }
+.tcui .gr-ln { margin: 6px 0; }
 .tcui .gr-row { display: flex; justify-content: space-between; gap: 8px; font-size: max(13px, var(--tc-min)); padding: 3px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
 .tcui .gr-row.ok b { color: var(--tc-ok, #6fd08c); }
 .tcui .gr-row.bad b { color: var(--tc-warn, #f2a33a); }

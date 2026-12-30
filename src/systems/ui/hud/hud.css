@@ -51,6 +51,7 @@
   color: var(--tc-ink); text-shadow: var(--ui-num-shadow);
   transition: color 450ms var(--tc-ease);
 }
+.tcui .w-money .amt.long { font-size: 24px; }
 .tcui .w-money .amt.up { color: var(--tc-ok); transition-duration: 80ms; }
 .tcui .w-money .amt.down { color: var(--tc-red); transition-duration: 80ms; }
 .tcui .w-flash { position: absolute; inset: -12px -14px -6px; border-radius: var(--ui-card-r) var(--ui-card-r) 8px 8px; opacity: 0; pointer-events: none; }
@@ -102,14 +103,14 @@
 .tcui .rk-name { font: 700 max(15px, var(--tc-min))/1.2 var(--tc-font); color: var(--tc-ink); }
 .tcui .rk-lvl { font: 500 max(11px, var(--tc-min))/1 var(--tc-font); color: var(--tc-gold); opacity: 0.85; }
 .tcui .rk-xp { margin-right: auto; font: 500 max(11px, var(--tc-min))/1 var(--tc-font-num); color: var(--tc-mut); font-variant-numeric: tabular-nums; }
-.tcui .rk-bar { position: relative; height: 5px; margin-top: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; direction: rtl; }
-.tcui .rk-bar > i {
+.tcui .rk-ln { position: relative; height: 5px; margin-top: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; direction: rtl; }
+.tcui .rk-ln > i {
   position: absolute; inset: 0; border-radius: 3px; transform-origin: 100% 50%; transform: scaleX(0);
   background: linear-gradient(270deg, var(--ui-turq), var(--tc-blue) 45%, var(--tc-gold));
   box-shadow: 0 0 10px rgba(98, 200, 244, 0.55);
   transition: transform 900ms var(--tc-ease);
 }
-.tcui .w-rank.max .rk-bar > i { background: linear-gradient(270deg, var(--tc-gold), #fff3c4, var(--tc-gold)); }
+.tcui .w-rank.max .rk-ln > i { background: linear-gradient(270deg, var(--tc-gold), #fff3c4, var(--tc-gold)); }
 
 /* הנכסים: שורה קטנה; בלחיצה / כשהטלפון פתוח — רשימה */
 .tcui .w-assets {

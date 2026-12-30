@@ -381,8 +381,8 @@ export function createAnimals(ctx) {
     if (tick % 2 === 0 || jump) readCars();
     if (jump) { cone.x = me.x; cone.z = me.z; }
     if (tick % 45 === 7 || jump) manage(jump);
-    for (let i = 0; i < agents.length; i++) { const a = agents[i]; a.px = a.x; a.py = a.y; a.pz = a.z; a.pyaw = a.yaw; if (BIRD[a.kind]) stepBird(a, dt); else if (a.kind === 'cat') stepCat(a, dt); else stepDog(a, dt); }
-    for (let i = 0; i < walkers.length; i++) stepWalker(walkers[i], dt);
+    for (let i = 0; i < agents.length; i++) { const a = agents[i]; a.px = a.x; a.py = a.y; a.pz = a.z; a.pyaw = a.yaw; if (BIRD[a.kind]) { if (a.st !== GROUND && a.st !== PERCH) stepBird(a, dt); else if ((tick + a.id) % 2 === 0) stepBird(a, dt * 2); /* ציפור שעומדת או מנקרת: כל צעד שני, בדיוק הצעדים שבהם היא בודקת סכנה */ } else if (a.kind === 'cat') { if (a.st !== SIT) stepCat(a, dt); else if ((tick + a.id) % 2 === 0) stepCat(a, dt * 2); } else stepDog(a, dt); }
+    for (let i = 0; i < walkers.length; i++) if (walkers[i].man.on || jump || (tick + i * 4) % 15 === 0) stepWalker(walkers[i], dt); // מי שלא בסביבה נבדק 4 פעמים בשנייה
     stepPods(dt);
     if ((cooT -= dt) < 0) { cooT = 3 + rnd() * 5; const a = agents.length ? agents[Math.floor(rnd() * agents.length)] : null; if (a && a.kind === 'pigeon' && a.st === GROUND && hyp(a.x - me.x, a.z - me.z) < 18) sound('coo', a, 0.35); }
     if (tick % 45 === 0) for (const a of agents) if (!BIRD[a.kind] || a.st === GROUND) for (const c of cars) { const q = hyp(c.x - a.x, c.z - a.z); if (q < stat.minCar && Math.abs(c.y - a.y) < 2) stat.minCar = q; }
@@ -422,7 +422,7 @@ export function createAnimals(ctx) {
     let c = 0; for (let i = 0; i < KINDS.length; i++) if (n[KINDS[i]]) c++;
     while (c > MAX_DRAWS) { let w = null; for (const k of KINDS) if (n[k] && (!w || near[k] > near[w])) w = k; n[w] = 0; c--; }
     stat.draws = c; stat.tris = 0;
-    for (let i = 0; i < KINDS.length; i++) { const k = KINDS[i], M = mesh[k], q = n[k]; stat.drawn[k] = q; stat.tris += q * tris[k]; M.count = q; M.visible = q > 0 || k === 'bird'; /* אחת תמיד בסצנה: התוכנית המשותפת מתקמפלת במסך הטעינה */ if (!q) continue; mark(M.instanceMatrix, q * 16); const at = M.userData.at; for (let j = 0; j < at.length; j++) mark(at[j], q * 4); }
+    for (let i = 0; i < KINDS.length; i++) { const k = KINDS[i], M = mesh[k], q = n[k]; stat.drawn[k] = q; stat.tris += q * tris[k]; M.count = q; M.visible = q > 0 || k === 'bird'; /* אחת תמיד בסצנה: התוכנית המשותפת מתקמפלת במסך הטעינה */ if (!q) continue; mark(M.instanceMatrix, q * 16); M.userData.at[0].needsUpdate = true; /* שלוש התכונות במאגר אחד (shared/planar.js) */ }
     stat.frameMs = stat.frameMs * 0.95 + (performance.now() - t0) * 0.05;
   }
   // להקה בשמיים: ענן ציפורים כהות סביב מרכז שנע לאט, גבוה מעל הגגות; בלי חישוב בצעד
@@ -485,7 +485,7 @@ export function createAnimals(ctx) {
     /** מי על הכביש, מול דלת, במים או בתוך בניין — רק מי שעומד */
     audit() { const o = { total: 0, road: [], door: [], water: [], wall: [] }, W = api('world'); for (const a of agents) { if (a.st === FLY || a.st === LEAP || a.st === LAND || a.st === PERCH) continue; o.total++; if (S.onRoad(a.x, a.z)) o.road.push(pub(a)); if (a.st !== RUN && !a.owner && S.nearDoor(a.x, a.z, 1.8)) o.door.push(pub(a)); if (W.isWater(a.x, a.z) && W.deckAt(a.x, a.z) == null) o.water.push(pub(a)); if (S.inBuilding(a.x, a.z)) o.wall.push(pub(a)); } return o; },
     /** צילום ממצלמה מוחלפת (היא חלה אחרי הפריים שלנו): בלי סינון, והמרחקים — מ-at */
-    setCull(v, at) { noCull = !v; viewAt = !v && at ? at : null; return v; }, drawn: () => drawnNow.slice(0, drawnN), dolphins: () => pods.map((p) => ({ x: p.x, z: p.z, t: p.t })),
+    setCull(v, at) { noCull = !v; viewAt = !v && at ? at : null; return v; }, drawn: () => drawnNow.slice(0, drawnN), /** צללית לאלבום: דגם חדש, הקורא מוחק */ photoShape: (k) => { const f = { pigeon, gull, songbird, cat, dog, dolphin, butterfly }[k]; return f ? f() : null; }, dolphins: () => pods.map((p) => ({ x: p.x, z: p.z, t: p.t })),
   };
   return { init, update, frame, api: apiObj,
     snapshot: () => { const c = {}; for (const a of agents) c[a.kind] = (c[a.kind] || 0) + 1; return { ready: true, quality: qual, inside, day, wet, counts: c, stats: { ...stat, drawn: { ...stat.drawn }, ms: +stat.ms.toFixed(3), frameMs: +stat.frameMs.toFixed(3) } }; },

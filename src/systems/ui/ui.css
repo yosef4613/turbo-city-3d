@@ -350,11 +350,11 @@
 .tcui .phone-wrap.tab[data-app='growth'] .view, .tcui .phone-wrap.tab[data-app='news'] .view { grid-template-columns: minmax(0, 1fr) !important; }
 .tcui .phone-wrap.tab[data-app='flights'] .view { display: block !important; font-size: 17px; }
 .tcui .phone-wrap.tab .view > .ph-sec, .tcui .phone-wrap.tab .view > .bz-sum, .tcui .phone-wrap.tab .view > .bz-tabs, .tcui .phone-wrap.tab .view > .bz-ev, .tcui .phone-wrap.tab .view > .ph-hint, .tcui .phone-wrap.tab .view > .ph-empty,
-.tcui .phone-wrap.tab .view > .gr-strip, .tcui .phone-wrap.tab .view > .gr-hero, .tcui .phone-wrap.tab .view > .gr-tabs, .tcui .phone-wrap.tab .view > .gr-car, .tcui .phone-wrap.tab .view > .gr-body, .tcui .phone-wrap.tab .view > .gr-hint, .tcui .phone-wrap.tab .view > .gr-closed, .tcui .phone-wrap.tab .view > :only-child { grid-column: 1 / -1; }
+.tcui .phone-wrap.tab .view > .gr-strip, .tcui .phone-wrap.tab .view > .gr-hero, .tcui .phone-wrap.tab .view > .gr-tabs, .tcui .phone-wrap.tab .view > .gr-car, .tcui .phone-wrap.tab .view > .gr-main, .tcui .phone-wrap.tab .view > .gr-hint, .tcui .phone-wrap.tab .view > .gr-closed, .tcui .phone-wrap.tab .view > :only-child { grid-column: 1 / -1; }
 /* מסך גדול (B): מעטפת אחת לכל אפליקציות הטלפון (phone.js setBig) — אותם צבעים וכתב, על כל המסך */
 .tcui .phone-wrap.big { inset: 0; width: auto; height: auto; }
 .tcui .phone-wrap.big:not([data-mode='preview']):not([data-mode='garage']) .phone { inset: 0; width: auto; height: auto; padding: 0; border-radius: 0; box-shadow: none; background: var(--ui-screen-c); }
-.tcui .phone-wrap.big .phone::before, .tcui .phone-wrap.big .homebar, .tcui .phone-wrap.big .status { display: none; }
+.tcui .phone-wrap.big .phone::before, .tcui .phone-wrap.big .homeln, .tcui .phone-wrap.big .status { display: none; }
 .tcui .phone-wrap.big .phone .screen, .tcui .phone-wrap.big .phone .screen::after { border-radius: 0 !important; }
 .tcui .phone-wrap.big .phone .head { display: flex; height: 62px; padding: 6px 24px 0; }
 .tcui .phone-wrap.big .phone .head .ttl { font-size: 30px; } .tcui .phone-wrap.big .phone .head .ib { width: 44px; height: 44px; }
@@ -379,8 +379,8 @@
 .tcui .phone .head .ib { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--ui-hi-2); display: grid; place-items: center; cursor: pointer; }
 .tcui .phone .pbody { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 16px 16px; scrollbar-width: none; position: relative; }
 .tcui .phone .pbody::-webkit-scrollbar { display: none; }
-.tcui .phone .homebar { height: 22px; flex: none; display: grid; place-items: center; cursor: pointer; }
-.tcui .phone .homebar i { width: 120px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.55); }
+.tcui .phone .homeln { height: 22px; flex: none; display: grid; place-items: center; cursor: pointer; }
+.tcui .phone .homeln i { width: 120px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.55); }
 .tcui .phone .view { animation: tcui-view 220ms var(--tc-ease) both; }
 @keyframes tcui-view { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
 /* מסך הבית */

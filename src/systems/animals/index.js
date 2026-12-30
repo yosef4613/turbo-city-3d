@@ -2,8 +2,8 @@
 // כל מין — InstancedMesh אחד, וכולם באותו חומר (material.js); לכל היותר MAX_DRAWS מינים בתמונה. אף חיה לא נפגעת: היא בורחת בזמן.
 // הקוד הכבד (sim.js והדגמים) נטען בטעינה עצלה ב-init, והחומר מתקמפל במסך הטעינה יחד עם שאר הסצנה.
 // api: count(kind?) · list(kind?) · near(x, z, r) · setEnabled(on) · place(kind, x, z) · sites() · audit() · snapshot() · setCull(on)
-export const ANIMALS_API = ['count', 'list', 'near', 'setEnabled', 'place', 'sites', 'audit', 'setCull', 'dolphins', 'drawn'];
-const EMPTY = { count: 0, list: [], near: [], setEnabled: false, place: null, sites: null, audit: null, setCull: false, dolphins: null, drawn: [] };
+export const ANIMALS_API = ['count', 'list', 'near', 'setEnabled', 'place', 'sites', 'audit', 'setCull', 'dolphins', 'drawn', 'photoShape'];
+const EMPTY = { count: 0, list: [], near: [], setEnabled: false, place: null, sites: null, audit: null, setCull: false, dolphins: null, drawn: [], photoShape: null };
 
 const empty = (k) => (Array.isArray(EMPTY[k]) ? [] : EMPTY[k]);
 export default function create() {

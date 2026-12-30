@@ -314,7 +314,7 @@ export default function createGarage(K) {
     }
     out.push(carCard(gv, wide), tabs());
     const body = S.tab === 'paint' ? paintTab(gv, wide) : S.tab === 'cars' ? carsTab(gv) : S.tab === 'repair' ? repairTab(gv) : upgradesTab(gv);
-    out.push(h('div', { class: 'gr-body t-' + S.tab }, ...body));
+    out.push(h('div', { class: 'gr-main t-' + S.tab }, ...body));
     out.push(h('div', { class: 'gr-hint', text: S.tab === 'cars' ? 'F על רכב — להוציא אותו · E — לצאת' : S.tab === 'repair' ? 'F — לתקן · E — לצאת' : 'F על פריט — רואים אותו על הרכב לפני שקונים · E — לצאת' }));
     return out;
   }
