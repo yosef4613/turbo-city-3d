@@ -1067,6 +1067,8 @@ export default function create() {
       const h = base >= 5 ? th[5] : th[base] + frac * (th[base + 1] - th[base]);
       if (h > heat) addHeatRaw(h - heat, reason);
     },
+    /** הכוכבים שיש עכשיו באו מהמשימה (missions מוריד אותם כשהיא נגמרת או נכשלת) */
+    missionWanted: () => missionWanted && level > 0,
     clear(reason = 'clear') {
       heat = 0;
       peak = 0;
@@ -1278,10 +1280,9 @@ export default function create() {
             if (du < C.bust.radius && su < 9) { near = true; break; }
             // השחקן עומד (תקוע / הרכב הרוס) והניידת לא מצליחה להגיע צמוד (קיר, מדרכה) אבל רואה אותו מקרוב:
             // השוטרים יוצאים ברגל — מעצר מטווח קצר
-            u.reachT = u.role !== 'block' && u.sees && du < (C.bust.reach ?? 30) && su < 2 ? (u.reachT || 0) + dt : 0;
+            // ניידת תקועה מנסה שוב כל שנייה וחצי: קפיצה קטנה (עד 6 מ'/ש') מורידה מעט ולא מאפסת — שתי ניידות צמודות ב-10 מ' לא עצרו אף פעם
+            u.reachT = u.role === 'block' || !u.sees || du >= (C.bust.reach ?? 30) || su >= 6 ? 0 : su < 2 ? (u.reachT || 0) + dt : Math.max(0, (u.reachT || 0) - dt);
             if (u.reachT > (C.bust.reachTime ?? 3)) { near = true; break; }
-            // ניידת שנתקעת שוב ושוב ליד השחקן (המזרקה בכיכר חוסמת רכבים) נוסעת לאחור ומנסה שוב, וזה אפס את הספירה: מי שעמד במזרקה לא נעצר לעולם
-            if (u.role !== 'block' && u.sees && du < 14 && su < 4 && (u.pilot.stuck || 0) >= 2) { near = true; break; }
           }
         }
         // ברגל, רץ וניידת צמודה אליו: המעצר מתקדם לאט (כ-8 שנ'). קודם מי שרץ על הכביש לא נעצר ולא ברח — ניידת נסעה אחריו לנצח

@@ -321,7 +321,7 @@ export default function createPlayer() {
     }
     return null;
   }
-  let noExitT = -99;
+  let noExitT = -99, landT = -99, landOk = false;
   const mine = []; // הרכבים שנהגו בהם (עד 4, האחרון בסוף): מי מהם שחונה קרוב נשמר גם הוא — קודם רק האחרון, ומי שעבר לגרר של המשימה מצא אחרי הטעינה שהרכב שלו נעלם
   let lastVid = null; // הרכב האחרון שנהגו בו — נשמר גם כשיוסף ברגל לידו
 
@@ -618,6 +618,8 @@ export default function createPlayer() {
     setPlatform(p) { platform = p || null; platY = null; return !!platform; },
     platform: () => !!platform,
     exit: () => exit(),
+    // הסירה קרובה מספיק ליבשה או למזח כדי לרדת ממנה (E). מתעדכן פעם ב-0.25 שנ'
+    canLand() { const v = vid && V().get(vid); if (!v || !isBoat(v)) return true; if (!(Math.abs(simT - landT) < 0.25)) { landT = simT; landOk = !!landNear(v); } return landOk; },
     teleport,
     setControlEnabled(v) { controlEnabled = !!v; },
     setHidden(v) { hiddenBy = !!v; },

@@ -20,6 +20,7 @@ export { readTime };
 
 export function createComms(env) {
   // env: { api(id), chars: Map, fast: bool, hold() → bool, dur(lineId) → שניות ההקלטה | undefined, vid() → הרכב של השחקן | null,
+  //        beside(char) → bool — הדמות נראית ליד השחקן עכשיו, mouth(char, on) — היא מדברת (הפה, המבט),
   //        recorded(lineId) → bool — יש הקלטה; שורת סיפור בלי הקלטה מוצגת ככתובית בלבד (בלי קול ממוחשב) }
   const queue = []; // קבוצות לפי הסדר: {gid, owner, kind, rest: [שורות], onDone, started, urgent, until, travel, arrivedAt, prev, cut}
   let cur = null; // השורה שנשמעת: {g, line, voiceId, left, sec, startT, t0, resume}
@@ -130,8 +131,17 @@ export function createComms(env) {
     return Math.min(8, Math.round(h * 100) / 100);
   }
 
+  // r8: הדובר עומד כאן, ליד השחקן (או יושב איתו ברכב) — לא מתקשרים אליו: מדברים. קודם שמואל התקשר מהפתח של המיון, שלושה מטרים מיוסף (m22)
+  function faceToFace(g, line) {
+    if (g.kind !== 'call' || g.started || env.fast || !env.beside) return;
+    const l = other(line) ? line : g.rest.find(other);
+    if (l && env.beside(l.char)) { g.kind = 'scene'; g.here = l.char; }
+  }
+  const mouth = (g, line, on) => { if (g.here && line.char === g.here && env.mouth) env.mouth(g.here, on); };
   function begin(g, line, resume) {
+    faceToFace(g, line);
     const kind = g.kind;
+    mouth(g, line, true);
     const who = line.char || 'client';
     // name על השורה ("הרופא", "הדייג"): השם שמוצג במקום "לקוח". הקול — לפי char
     const name = line.name || charName(who), shown = line.name || who;
@@ -182,6 +192,7 @@ export function createComms(env) {
     if (!cur) return;
     const { g, line, resume } = cur;
     cur = null;
+    mouth(g, line, false);
     if (!resume) g.prev = line;
     if (onLine && g.kind === 'call') onLine.t = t;
     silent = 0;
