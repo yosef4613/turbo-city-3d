@@ -25,6 +25,7 @@ export const APPS = [
   { id: 'save', name: 'שמירה', icon: 'save', c: '#4aa86a' },
   { id: 'settings', name: 'הגדרות', icon: 'gear', c: '#7d8c99' },
   { id: 'fish', name: 'יומן דגים', icon: 'fish', c: '#1b8fb8', when: (U) => !!U.api('fishing', 'journal') }, // הדיג הגדול (fishing/life/app.js)
+  { id: 'extra', name: 'החלק שלי', icon: 'flag', c: '#2f8fd6' }, // extra/app.js
   // יומן רב־החובל (apps/journal.js) — רק אחרי שנפתח (m11)
   { id: 'journal', name: 'יומן', icon: 'book', c: '#b8874a', when: (U) => { const j = U.api('missions', 'journal'); return !!(j && j.on); } },
 ];

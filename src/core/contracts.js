@@ -17,6 +17,7 @@ export const API_CONTRACT = {
   moored: ['take', 'boat', 'list', 'taken'],
   home: ['poi', 'pois', 'info', 'inside', 'enter', 'exit', 'sleep', 'saveHere', 'nearDoor', 'stats', 'walkTo'],
   fishing: ['spots', 'nearest', 'addSpot', 'start', 'stop', 'state', 'creel', 'sell', 'log', 'licence', 'grantLicence', 'land', 'lost', 'engine', 'load', 'hold', 'keys'],
+  extra: ['items', 'title', 'add'],
   ui: ['toast', 'subtitle', 'showObjective', 'hideObjective', 'setMarker', 'removeMarker', 'markers', 'setGps', 'phoneMessage', 'openPhone', 'closePhone', 'openMap', 'closeMap', 'isOpen', 'choice', 'closeChoice', 'fade'],
 };
 
