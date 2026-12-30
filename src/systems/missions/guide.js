@@ -79,7 +79,7 @@ export function createGuide(h) {
     const p = me(), d = Math.hypot(q.x - p.x, q.z - p.z), up = q.y - (p.y || 0);
     if (d <= NEAR) return '';
     const floor = p.room && Math.abs(up) > 2.2 && d < 60 ? (up > 0 ? ', קומה למעלה' : ', קומה למטה') : '';
-    return `${q.label ? q.label + ' — ' : ''}${dist(d)}, ${sideOf(p, q)}${floor}`;
+    return `${q.label || 'היעד'} — ${dist(d)}, ${sideOf(p, q)}${floor}`;
   }
   // מה דמות עונה למי ששואל אותה באמצע שלב: ההסבר, ולאן
   function answer() {
@@ -94,8 +94,6 @@ export function createGuide(h) {
   function askId() {
     const M = h.M();
     if (!M || !M.step || M.introWait || /(^|· )F — /.test(h.objective() || '') || (M.st || {}).phase === 'talk') return null;
-    const P0 = h.api('player');
-    if (P0.controlEnabled && !P0.controlEnabled() && !P0.puppetPos?.()) return null; // סרטון או סצנה: השליטה נעולה
     const p = me();
     if (p.vid || h.pos().mode !== 'foot') return null;
     const N = h.api('npc'), who = M.st && M.st.who;

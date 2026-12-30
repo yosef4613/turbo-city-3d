@@ -759,6 +759,7 @@ export default function create() {
     /** (r8-clear) רמז שנשאר מתחת למטרה; loud — המסגרת פועמת. '' — מוחק */
     objectiveHint(text, loud) { if (hud) hud.setObjHint(text, loud); return !!hud; },
     /** (r8-clear) החץ שעל הדבר הבא (pointer.js): {x, y, z, top?, label, loud} · null */
+    isCine: () => st.hudMode === 'cine',
     pointer(p) { if (pointer) pointer.set(p); return !!pointer; }, pointerState: () => (pointer ? pointer.state() : null),
     // "תפריט המקום" (places.js): מקום נוסף שנפתח ב-F — { id, name, x, z, r?, sub?, open(), close?(), when?() }
     addPlace: (def) => (places ? places.add(def) : false),

@@ -41,7 +41,7 @@ async function open() {
           if (!at0.done && a.target && k > 6 && !a.scene && !a.intro) { at0.done = true; const v = P.vehicle(); const q = a.target; if (!v && Math.hypot(P.position().x - q.x, P.position().z - q.z) > 30) P.teleport(q.x + 10, q.z + 10, 0); else if (v && Math.hypot(P.position().x - q.x, P.position().z - q.z) > 400) P.teleport(q.x + 60, q.z + 60, 0); }
           const g = M.guide(), kk = [a.phase, a.objective.replace(/\d+/g, '#'), !!a.target].join('|');
           if (hints.some((q) => q.loud)) { T.render(); break; }
-          if (kk !== key && !a.intro) { key = kk; const pr = document.querySelector('.actprompt.on .ap-t'); rows.push({ t: Math.round(k / 6), phase: a.phase || '', obj: a.objective, tg: a.target ? (a.target.label || '•') : null, need: a.need || '', pt: g && g.point ? (g.point.label || '•') + (g.point.room ? ' (בפנים)' : '') : null, scene: !!a.scene, locked: !!a.locked || (!P.controlEnabled() && !P.puppetPos()), prompt: pr ? pr.textContent : '' }); }
+          if (kk !== key && !a.intro) { key = kk; const pr = document.querySelector('.actprompt.on .ap-t'); rows.push({ t: Math.round(k / 6), phase: a.phase || '', obj: a.objective, tg: a.target ? (a.target.label || '•') : null, need: a.need || '', pt: g && g.point ? (g.point.label || '•') + (g.point.room ? ' (בפנים)' : '') : null, scene: !!a.scene, locked: !!a.locked || (!P.controlEnabled() && T.api('city').rooms().state() === 'out') || T.api('ui').isCine(), prompt: pr ? pr.textContent : '' }); }
           idle += a.scene || a.intro ? 0 : 1;
         }
         const ps = T.api('ui').pointerState(), h = document.querySelector('.objective .ohint');

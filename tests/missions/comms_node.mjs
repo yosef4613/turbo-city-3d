@@ -38,6 +38,7 @@ function run({ dur, wait = 0, never = false, sync = false }) {
 }
 // הרמז לפי המקש של השלב (m01: "R — הדלק את הרדיו", יושבים ברכב)
 {
+  ok('עומדים על היעד — הרמז לא ריק', /ממש לידך: היכנס/.test(autoHelp({ step: { type: 'home_hold' }, target: { x: 1, z: 1, label: 'הדלת' }, need: '', where: '', pos: { x: 0, z: 0, heading: 0 }, objective: 'היכנס הביתה בדלת' })));
   const h = (objective, vid) => autoHelp({ step: { type: 'radio_start' }, target: null, need: null, pos: { x: 0, z: 0, heading: 0, vid }, objective });
   ok('הרמז של הרדיו אומר R, ולא "עמוד מול הסימן ולחץ F"', /R/.test(h('R — הדלק את הרדיו', 'v1')) && !/F|עמוד/.test(h('R — הדלק את הרדיו', 'v1')), h('R — הדלק את הרדיו', 'v1'));
   ok('ברגל, "F — …" — אומר את המקש ומה הוא עושה', /לחץ F: פתח/.test(h('F — פתח את המנעול', null)) && /החזק F: הדק/.test(h('F — החזק: הדק', null)));
