@@ -54,7 +54,7 @@ function planeSubject(E, st, p) {
 
 // ---------- מה שעל המסך: מסגרת הנושא, ההבזק והתמונה ----------
 let ui = null;
-function screen() {
+export function screen() { // גם צילומי הספארי (safari/camera.js)
   if (typeof document === 'undefined') return null;
   if (ui) return ui;
   const css = document.createElement('style');
@@ -70,10 +70,10 @@ function screen() {
   root.innerHTML = '<div class="tc-ph-b"><span></span></div><div class="tc-ph-w"></div><div class="tc-ph-c"><canvas width="640" height="360"></canvas><div><b></b><i></i></div><small>צילום: יוסף · קול טורבו 101.7</small></div>';
   document.body.appendChild(root);
   const q = (s) => root.querySelector(s);
-  ui = { root, box: q('.tc-ph-b'), lab: q('.tc-ph-b span'), white: q('.tc-ph-w'), card: q('.tc-ph-c'), cv: q('canvas'), title: q('.tc-ph-c b'), stars: q('.tc-ph-c i') };
+  ui = { root, box: q('.tc-ph-b'), lab: q('.tc-ph-b span'), white: q('.tc-ph-w'), card: q('.tc-ph-c'), cv: q('canvas'), title: q('.tc-ph-c b'), stars: q('.tc-ph-c i'), by: q('.tc-ph-c small') }; ui.by0 = ui.by.textContent;
   return ui;
 }
-function hideAll() { if (ui) { ui.box.style.display = 'none'; ui.card.style.display = 'none'; ui.white.style.opacity = 0; ui.root.style.display = 'none'; } }
+export function hideAll() { if (ui) { ui.box.style.display = 'none'; ui.card.style.display = 'none'; ui.white.style.opacity = 0; ui.root.style.display = 'none'; } }
 
 const _v = new THREE.Vector3();
 // איפה הנושא על המסך: {x,y — NDC, front}

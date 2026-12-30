@@ -17,6 +17,7 @@ export function createAlbum({ ctx, call, state, changed }) {
     // הדגים: שורה לכל מין של הדיג, לבד. מי שמצייר דג במים נותן photoList עם אותו מזהה (kind: 'FS-SE-05')
     const fish = ((life && life.species) || []).map((s) => ({ id: s.id, album: 'fish', area: s.water === 'pond' ? 'pond' : s.water === 'sea' ? 'deep' : 'shore', name: s.name, hint: `${s.where}. ${s.when}`, fish: s, find: { api: 'reef', kind: s.id, h: Math.max(0.14, (s.len / 100) * (s.girth || 0.3)), w: s.len / 100 } }));
     fishN = fish.length; all = [...cfg.pages.filter((p) => p && p.id && p.album), ...fish]; byId = new Map(all.map((p) => [p.id, p]));
+    ctx.on('safari:photo', (e) => { if (e && e.by !== 'phone') fromSafari(e.kind, e.stars); });
     ctx.on('sky:firework', (e) => { if (e) { boom.t = ctx.engine.now ? ctx.engine.now() : performance.now() / 1000; boom.x = e.x; boom.y = e.y; boom.z = e.z; } });
   }
 
@@ -82,12 +83,19 @@ export function createAlbum({ ctx, call, state, changed }) {
     const id = newId('p'), G = gid(), good = found.filter((f) => f.g > 0), miss = found.find((f) => !(f.page.find && f.page.find.place)) || null, fresh = [];
     for (const f of good) { const old = A().pg[f.page.id]; if (old && old[0] >= f.g && old[1]) continue; fresh.push({ page: f.page, g: f.g, first: !old, was: old ? old[1] : '' }); A().pg[f.page.id] = [Math.max(f.g, old ? old[0] : 0), id, meta.day]; }
     const won = prizes(), [full, th] = await Promise.all([jpeg(canvas, FULL_W, 0.84, r), jpeg(canvas, THUMB_W, 0.78, r)]); if (!full.b || !th.b) return { id: null, best: good[0] || miss, fresh, prizes: won };
+    for (const f of good) if (!meta.listed && f.page.find && f.page.find.api === 'safari') call('safari', 'shot', f.page.find.kind, f.g); // גם ברשימת "צילמתי את כולן" של הספארי
     const row = await pics.add({ id, gid: G, day: meta.day, tod: meta.tod, place: meta.place, w: full.w, h: full.h, g: good.length ? good[0].g : 0, subj: good.slice(0, 6).map((f) => ({ id: f.page.id, name: f.page.name, g: f.g })), pin: fresh.length > 0 }, full.b, th.b);
     for (const f of fresh) if (f.was) unpin(f.was); changed('photo'); ctx.emit('album:photo', { id: row.id, subj: row.subj, fresh: fresh.map((f) => f.page.id) });
     return { id: row.id, row, best: good[0] || miss, fresh, prizes: won, lost: !!row.temp || pics.lost };
   }
+  /** צילום ב-F בספארי: אותו פריים נכנס גם לגלריה ולאלבום */
+  async function fromSafari(kind, stars) { try { const c = await call('render', 'capture', 0); if (c) keep(c, live().find((p) => p.find && p.find.api === 'safari' && p.find.kind === kind), stars, true); } catch (e) { ctx.warn('אלבום · ספארי: ' + (e && e.message)); } }
   /** צילום של עבודת מרדכי (missions/jobs/photo.js): לגלריה, ולעמוד של אותו מקום */
-  function fromJob(cv, spot, stars) { const page = all.find((p) => p.find && p.find.spot === spot), P = call('player', 'position') || { x: 0, z: 0 }, q = document.createElement('canvas'); q.width = cv.width; q.height = cv.height; q.getContext('2d').drawImage(cv, 0, 0); return add(q, { x: 0, y: 0, w: q.width, h: q.height }, page ? [{ page, g: Math.max(1, Math.min(3, stars | 0)), why: '', p: { x: 0, y: 0, s: 0.4 } }] : [], { place: call('ui', 'districtName', P.x, P.z) || 'טורבו סיטי', day: ctx.clock.day, tod: ctx.clock.tod }); }
+  const fromJob = (cv, spot, stars) => keep(cv, all.find((p) => p.find && p.find.spot === spot), stars);
+  function keep(cv, page, stars, listed = false) {
+    const P = call('player', 'position') || { x: 0, z: 0 }, q = document.createElement('canvas'); q.width = cv.width; q.height = cv.height; q.getContext('2d').drawImage(cv, 0, 0);
+    return add(q, { x: 0, y: 0, w: q.width, h: q.height }, page ? [{ page, g: Math.max(1, Math.min(3, stars | 0)), why: '', p: { x: 0, y: 0, s: 0.4 } }] : [], { place: call('ui', 'districtName', P.x, P.z) || 'טורבו סיטי', day: ctx.clock.day, tod: ctx.clock.tod, listed });
+  }
   const used = (id) => Object.values(A().pg).some((v) => v[1] === id), unpin = (id) => { if (id && !used(id)) pics.patch(id, { pin: false }); };
   /** פרסים: אזור שהושלם, ואז האלבום כולו. פרס שניתן לא נלקח גם אם נוספו אחר כך עמודים */
   function prizes() {

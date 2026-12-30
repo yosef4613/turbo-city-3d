@@ -57,6 +57,8 @@ const at = (d) => d && Number.isFinite(d.x) && Number.isFinite(d.z);
 const SPECIAL = [
   // חוות טורבו (r7-farm): פתח חנות התוצרת, שפונה אל החצר
   (A) => { if (!(A('farm', 'markets') || []).length) return null; const b = BUILD.shop, [x, z] = farmW(b.u, b.v + b.d / 2), [ox, oz] = farmW(b.u, b.v + b.d / 2 + 1); return { id: 'farm', name: 'החווה — חוות טורבו', note: 'שדות, מטע וחנות התוצרת', cat: ['fun', 'shops'], icon: 'flower', tone: 'green', x, z, nx: ox - x, nz: oz - z }; },
+  // ספארי טורבו (r8-safari): השער הגדול, בסוף דרך הכרמים
+  (A) => { const g = A('safari', 'gate'); return at(g) && { id: 'safari', name: 'ספארי טורבו', note: "אריות, פילים וג'ירפות. נוסעים ביניהם", cat: ['fun'], icon: 'paw', tone: 'orange', x: g.x, z: g.z, nx: 0, nz: -1 }; },
   // הבתים: קו הסף שלהם; אם עוד אין — נקודת הדלת שב-POI
   (A, U) => { const sill = A('home', 'sill'); const n = U.ctx.api('home')?.neighbor?.sill(0); return (A('home', 'pois') || []).map((q) => {
     const mine = q.id === 'player_home', s = mine ? sill : n, p = s || q.door;

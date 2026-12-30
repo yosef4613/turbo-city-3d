@@ -429,6 +429,10 @@ export default function createPlayer() {
 
   function exit(instant = false) {
     if (!vid || (state !== 'drive' && state !== 'enter')) return false;
+    if (!instant) { // (r8-safari) מקום שבו לא יוצאים מהרכב: מי שמאזין ל-player:exit-try רושם ev.blocked — ההסבר לשחקן
+      const ev = { vid, blocked: null }; ctx.emit('player:exit-try', ev);
+      if (ev.blocked) { pendingExit = false; if (simT - noExitT > 2) { noExitT = simT; ctx.api('ui').toast(ev.blocked, { kind: 'warn', ms: 2600 }); } return false; }
+    }
     const v = V().get(vid);
     const old = vid;
     // סירה: יורדים רק ליבשה (חוף/מזח) קרובה — לא בלב ים
