@@ -3,8 +3,7 @@
 import * as THREE from 'three';
 import { F, PARK, coasterTrack } from './plan.js';
 import { trackAt } from './track.js';
-import { coasterCar, COASTER_SEATS, C, PL, LIT, BULB } from './parts.js';
-import { K } from '../materials.js';
+import { coasterCar, COASTER_SEATS, CAB, wheelCabin, wheelBoard, wheelLights, LIGHT_GROUPS } from './parts.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const N = 2 * Math.PI;
@@ -47,35 +46,71 @@ export function coasterRide({ M, crowd, call }) {
   return R;
 }
 
-// ---------- הגלגל הענק: החישוק והתאים — skytower/extras.js; כאן הקצב, התא של השחקן והפנים שלו ----------
-export function wheelRide({ M, wheel }) {
-  const W = PARK.wheel, NC = 24, k0 = M.add('wheelcab', 1, (g) => {
-    // פנים התא: רצפה, שני ספסלים, מסגרות החלון (פינות בלבד — בלי קורה באמצע) ותקרה עם נורה
-    const y = -3.02; g.box(0, y, 0, 2.3, 2.4, 0.06, 0, C.woodL, PL); g.box(0, -0.62, 0, 2.36, 2.46, 0.06, 0, C.red, PL, { bottom: true }); g.quadAuto([-1.15, -0.64, -1.2], [1.15, -0.64, -1.2], [1.15, -0.64, 1.2], [-1.15, -0.64, 1.2], C.cream, LIT);
-    for (const x of [-1.14, 1.14]) for (const z of [-1.19, 1.19]) g.box(x, y, z, 0.09, 0.09, 2.4, 0, C.white, LIT);
-    for (const z of [-1.2, 1.2]) { g.quadAuto([-1.15, y, z], [1.15, y, z], [1.15, y + 0.82, z], [-1.15, y + 0.82, z], C.teal, LIT); g.quadAuto([1.15, y, z], [-1.15, y, z], [-1.15, y + 0.82, z], [1.15, y + 0.82, z], C.cream, LIT); g.box(0, y + 0.82, z, 2.3, 0.1, 0.07, 0, C.woodL, PL); }
-    for (const x of [-1.15, 1.15]) { g.quadAuto([x, y, -1.2], [x, y, 1.2], [x, y + 0.82, 1.2], [x, y + 0.82, -1.2], C.cream, LIT); g.quadAuto([x, y, 1.2], [x, y, -1.2], [x, y + 0.82, -1.2], [x, y + 0.82, 1.2], C.teal, LIT); g.box(x, y + 0.82, 0, 0.1, 2.4, 0.07, 0, C.woodL, PL); }
-    for (const x of [-0.8, 0.8]) g.box(x, y + 0.06, 0, 0.5, 2.1, 0.42, 0, C.wood, PL); g.box(0, -0.76, 0, 0.3, 0.3, 0.1, 0, BULB[0], [K.GLOW, 0, 3, 0], { bottom: true });
-  });
-  const S = { cab: -1, from: 0, th: 0 }, pos = new THREE.Vector3(), ca = Math.cos(W.ang), sa = Math.sin(W.ang);
-  const y0 = () => wheel.y; // גובה הרכזת
-  const angle = (k) => (k / NC) * N - wheel.th;
-  const cabin = (k, o) => { const a = angle(k), v = Math.cos(a) * W.r; return o.set(W.x - v * sa, y0() + Math.sin(a) * W.r, W.z + v * ca); };
-  const off = (k) => { let d = angle(k) + Math.PI / 2; return Math.atan2(Math.sin(d), Math.cos(d)); }; // כמה רחוק מהתחתית
-  const lowest = () => { let b = 0, e = 9; for (let k = 0; k < NC; k++) { const d = Math.abs(off(k)); if (d < e) { e = d; b = k; } } return [b, e]; };
-  const SLOW = N / 300;
+// ---------- הגלגל הענק: החישוק והתאים הרחוקים — skytower/extras.js; כאן הקצב, הקפסולות מקרוב, הדלתות, התאורה והנסיעה ----------
+// מה רואים מהתא (שם, x, z) — הלוח בתא וההנחיה אומרים על מה מסתכלים
+export const SIGHTS = [['מגדל הרקיע', 1961, 1900], ['אגם המזרקות', 1905, 1960], ['מלון המפרש', 700, 1704], ['אי הדקל', 300, 1300], ['הגשר האדום', 560, 900], ['המרינה', 975, 1180], ['הנמל', 1150, 2750], ['האי', 390, 2030], ['סופת הים', 810, 1350], ['הטיילת', 930, 1650]];
+export function wheelRide({ M, wheel, crowd, world, ctx, call }) {
+  const W = PARK.wheel, NC = 24, kB = M.add('wheelcab', 1, wheelBoard), kC = M.add('capsule', NC, wheelCabin), kL = M.add('wheellight', LIGHT_GROUPS, wheelLights), SP = CAB.special;
+  const at = (id, n) => { const p = world && (world.poi || []).find((q) => q.id === id); const e = SIGHTS.find((q) => q[0] === n); if (p && e) { e[1] = p.x; e[2] = p.z; } }; at('sky_tower', 'מגדל הרקיע'); at('sail_hotel', 'מלון המפרש'); at('palm_island', 'אי הדקל'); at('red_bridge', 'הגשר האדום'); at('marina', 'המרינה'); at('port_gate', 'הנמל'); at('island_harbor', 'האי');
+  // phase: free (מסתובב לאט) · call (מביא תא אל הרציף) · dock (עומד, הדלת נפתחת) · ride · peak (עצירה למעלה) · land (עומד, הדלת המערבית)
+  const S = { phase: 'free', cab: -1, want: -1, th: 0, rate: 0, door: 0, west: 0, seat: 0, from: 0, mv: 1, fast: 1, t: 0, peaked: false, special: false, hold: false, q: false, saw: '', sawT: 0 };
+  const pos = new THREE.Vector3(), ca = Math.cos(W.ang), sa = Math.sin(W.ang), mL = new THREE.Matrix4(), mR = new THREE.Matrix4();
+  const angle = (k) => (k / NC) * N - wheel.th, left = (k) => { const d = (angle(k) + Math.PI / 2) % N; return d < 0 ? d + N : d; }; // כמה נשאר לתא k עד הרציף
+  const cabin = (k, o) => { const a = angle(k), v = Math.cos(a) * W.r; return o.set(W.x - v * sa, wheel.y + Math.sin(a) * W.r, W.z + v * ca); };
+  const pick = () => { let b = 0, e = 99; for (let k = 0; k < NC; k++) { if (SP.includes(k) !== S.special) continue; const d = left(k); if (d > 0.012 && d < e) { e = d; b = k; } } return b; };
+  // המקומות בתא: שני ספסלים, ועמידה ליד כל חלון. [x, y (עין), z, פונים אל x, z]
+  const SEATS = [[0.42, -1.78, 1.05, -1, -0.35], [-0.42, -1.78, -1.05, 1, 0.25], [-0.72, -1.46, 0.1, -1, 0.05], [0.72, -1.46, -0.1, 1, 0]];
+  const SLOW = N / 300, turn = (d) => { wheel.th += d; };
   const R = {
-    id: 'wheel', name: 'גלגל הטיילת', what: 'הגלגל הענק', price: 20, near: 500, rush: 1, hint: '70 מטר מעל החוף · סיבוב של דקה וחצי',
+    id: 'wheel', name: 'גלגל הטיילת', what: 'הגלגל הענק', price: 20, gold: 45, near: 500, rush: 1, free360: true, hint: '70 מטר מעל החוף · סיבוב של כשתי דקות', keys: 'E — להחליף מקום · C — מבט מבחוץ',
     at: { x: W.x + 3, z: W.z, y: F + 2.75, r: 2.6 }, zone: { x0: W.x + 1.5, x1: W.x + 4.6, z0: W.z - 2.8, z1: W.z + 8 }, out: { x: W.x - 3, z: W.z - 1, h: 0, y: F + 2.75 },
-    step(dt) { let rate = SLOW; if (S.cab >= 0) { const d = Math.abs(off(S.cab)); rate = (N / 82) * (S.fast ? 2.4 : 1) * clamp(0.16 + d * 1.6, 0.16, 1); } wheel.th = (wheel.th + rate * dt) % (N * 1000); if (S.cab >= 0) S.th += rate * dt; },
-    draw() { if (S.cab < 0) { M.hide(k0); return; } cabin(S.cab, pos); M.stand(k0, pos.x, pos.y, pos.z, W.ang); },
-    ready: () => lowest()[1] < 0.075, wait: () => 3,
-    /** בסיפור: כבר ראינו מה שחיפשנו — יורדים מהר יותר */ hurry() { S.fast = true; },
-    begin() { S.cab = lowest()[0]; S.th = 0; S.fast = false; wheel.hide = S.cab; }, done: () => S.th >= N - 0.03, end() { S.cab = -1; wheel.hide = -1; },
-    eye(o) { cabin(S.cab, pos); o.x = pos.x + 0.55; o.y = pos.y - 1.48; o.z = pos.z; o.fx = -1; o.fy = -0.1 - 0.12 * Math.max(0, Math.sin(angle(S.cab))); o.fz = 0.12; o.ux = 0; o.uy = 1; o.uz = 0; o.fov = 64; o.shake = 0; return o; },
-    side(o) { cabin(S.cab, pos); o.x = pos.x; o.y = pos.y; o.z = pos.z; return o; },
-    info: () => ({ cab: S.cab, turned: S.th / N, th: wheel.th, y: S.cab >= 0 ? cabin(S.cab, pos).y : null }), speed: () => 1,
+    special(on) { S.special = !!on; if (S.phase === 'call' || S.phase === 'dock') { S.phase = 'free'; } }, isSpecial: () => S.special,
+    queued(on) { S.q = on; },
+    step(dt) {
+      const spd = (r) => { S.rate = r; };
+      if (S.phase === 'free' || S.phase === 'call' || S.phase === 'dock') {
+        S.west = Math.max(0, S.west - dt * 1.4);
+        if (S.q && S.phase === 'free') { S.want = pick(); S.phase = 'call'; } else if (!S.q && S.phase !== 'free' && S.cab < 0) S.phase = 'free';
+        if (S.phase === 'free') { S.door = Math.max(0, S.door - dt * 1.4); spd(S.door > 0.05 || S.west > 0.05 ? 0 : S.rate + (SLOW - S.rate) * Math.min(1, dt)); }
+        else if (S.phase === 'call') { S.door = Math.max(0, S.door - dt * 1.4); const l = left(S.want); if (l < 0.0025 || l > N - 0.01) { turn(l < 1 ? l : 0); S.phase = 'dock'; spd(0); } else spd(S.door > 0.05 ? 0 : Math.min(l * 0.9 + 0.012, S.special ? N / 20 : N / 70)); }
+        else { spd(0); S.door = Math.min(1, S.door + dt * 1.3); }
+        const l = S.phase === 'call' ? left(S.want) : 9; turn(Math.min(S.rate * dt, l)); return;
+      }
+      S.mv = Math.min(1, S.mv + dt * 1.5);
+      if (S.phase === 'ride') {
+        S.door = Math.max(0, S.door - dt * 1.3); if (S.door > 0.05) return; const l = N - S.th; let v = (N / 118) * S.fast * clamp(0.1 + S.th * 2.2, 0.1, 1);
+        if (!S.peaked) { const u = Math.PI - S.th; v = Math.min(v, u * 0.8 + 0.012); if (u < 0.004) { S.peaked = true; S.phase = 'peak'; S.t = S.fast > 1 ? 0.5 : 9; ctx.emit('funpark:peak', { cab: S.cab }); return; } }
+        else v = Math.min(v * clamp((S.th - Math.PI) * 4 + 0.12, 0.12, 1), l * 0.9 + 0.012);
+        const d = Math.min(v * dt, l); turn(d); S.th += d; if (N - S.th < 0.002) { S.phase = 'land'; S.t = 1.6; }
+      } else if (S.phase === 'peak') { if (!S.hold && (S.t -= dt) <= 0) S.phase = 'ride'; }
+      else if (S.phase === 'land') { S.west = Math.min(1, S.west + dt * 1.3); S.t -= dt; }
+    },
+    draw(night, t, near) {
+      const cap = near < 260; wheel.near = cap; wheel.lights = true;
+      for (let k = 0; k < NC; k++) { if (!cap) { M.hide(kC + k); continue; } cabin(k, pos); M.stand(kC + k, pos.x, pos.y, pos.z, W.ang); const own = k === S.cab || (S.cab < 0 && k === S.want && S.phase !== 'free'); M.door(kC + k, own ? S.door : 0, own ? S.west : 0); }
+      if (S.cab >= 0 && cap) { cabin(S.cab, pos); M.stand(kB, pos.x, pos.y, pos.z, W.ang); } else M.hide(kB);
+      // התאורה: ביום רק החישוק; בלילה ארבע תבניות, 9 שניות כל אחת — מרדף, גל מהמרכז, נשימה, והכול יחד
+      mL.makeRotationY(-W.ang).multiply(mR.makeRotationX(wheel.th)).setPosition(W.x, wheel.y, W.z); const p = Math.floor(t / 9) % 4, b = Math.floor(t * 5);
+      for (let k = 0; k < LIGHT_GROUPS; k++) { const rim = k < 6; let on = rim; if (night > 0.3) { on = true; if (p === 0) on = rim ? (k - b + 6000) % 6 < 3 : (k - 6 + b) % 5 < 3; else if (p === 1) on = rim ? b % 8 > 5 : b % 8 > k - 6; else if (p === 2) on = rim ? (k + (b >> 1)) % 2 === 0 : (k + (b >> 2)) % 2 === 0; } if (on) M.set(kL + k, mL); else M.hide(kL + k); }
+    },
+    ready: () => S.phase === 'dock' && S.door > 0.95, wait: () => (S.phase === 'call' ? left(S.want) / (S.special ? N / 24 : N / 75) + 1.5 : 2), waitText: () => (S.special ? 'תא הזכוכית בדרך' : 'הגלגל מאט, והתא הבא נעצר'),
+    /** בסיפור: כבר ראינו מה שחיפשנו — יורדים מהר יותר */ hurry() { S.fast = 3; }, /** בסיפור: עולים מהר פי f (לא מאט) */ pace(f) { S.fast = Math.max(S.fast, f); }, hold(on) { S.hold = !!on; }, peak: () => S.phase === 'peak', phase: () => S.phase,
+    skip() { if (S.fast >= 7 || S.phase === 'land') return S.phase === 'land'; S.fast = 7; S.hold = false; if (S.phase === 'peak') S.t = 0; return true; },
+    begin() { S.cab = S.want; S.th = 0; S.fast = 1; S.seat = 0; S.mv = 1; S.peaked = false; S.hold = false; }, go() { S.phase = 'ride'; }, done: () => S.phase === 'land' && S.t <= 0,
+    end() { S.cab = -1; S.want = -1; S.phase = 'free'; S.special = false; S.q = false; S.rate = 0; S.hold = false; },
+    use() { S.from = S.seat; S.seat = (S.seat + 1) % SEATS.length; S.mv = 0; return true; },
+    eye(o) {
+      cabin(S.cab < 0 ? S.want : S.cab, pos); const a = SEATS[S.from], b = SEATS[S.seat], m = S.mv >= 1 ? 1 : S.mv * S.mv * (3 - 2 * S.mv), g = (i) => a[i] + (b[i] - a[i]) * m, lx = g(0), lz = g(2), up = Math.sin(m * Math.PI) * (S.mv < 1 ? 0.22 : 0);
+      o.x = pos.x + lx * ca - lz * sa; o.y = pos.y + g(1) + up; o.z = pos.z + lx * sa + lz * ca; let fx = g(3), fz = g(4); if (Math.abs(fx) + Math.abs(fz) < 0.25) fz = 1; o.fx = fx * ca - fz * sa; o.fz = fx * sa + fz * ca; o.fy = -0.1 - 0.1 * Math.max(0, Math.sin(angle(Math.max(0, S.cab)))); o.ux = 0; o.uy = 1; o.uz = 0; o.fov = 68; o.shake = 0; return o;
+    },
+    /** על מה מסתכלים: המקום הקרוב ביותר לכיוון המבט (עד 13 מעלות) */
+    looking(x, z, fx, fz) { let b = '', e = 0.23; const h = Math.atan2(fz, fx); for (const [n, px, pz] of SIGHTS) { let d = Math.atan2(pz - z, px - x) - h; d = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); if (d < e) { e = d; const m = Math.hypot(px - x, pz - z); b = `${n} · ${m < 950 ? Math.round(m / 10) * 10 + " מ'" : (m / 1000).toFixed(1) + ' ק"מ'}`; } } return b; },
+    side(o) { cabin(Math.max(0, S.cab), pos); o.x = pos.x; o.y = pos.y - 2; o.z = pos.z; return o; }, far: 11,
+    info: () => ({ cab: S.cab, want: S.want, phase: S.phase, door: S.door, west: S.west, seat: S.seat, special: S.special, turned: S.th / N, th: wheel.th, y: S.cab >= 0 ? cabin(S.cab, pos).y : null }), speed: () => 1,
     jump(f) { const d = f * N - S.th; wheel.th += d; S.th += d; },
   };
+  // אנשים בתאים האחרים: אבא וילד, או שני ילדים. בסיפור — סבא ונכד בתא של השחקן
+  for (let k = 0; k < NC; k++) if (k % 5 !== 3) crowd.addRiders((m) => M.get(kC + k, m), [[-0.35, CAB.floor + 0.46, -1.12, 1], [0.35, CAB.floor + 0.46, 1.12, 0]], () => wheel.near && k !== S.cab && !(S.phase !== 'free' && S.cab < 0 && k === S.want), { full: 0.8 });
+  R.guests = false; for (let k = 0; k < 1; k++) { crowd.addRiders((m) => M.get(kC + Math.max(0, S.cab), m), [[-0.38, CAB.floor + 0.46, -1.12, 1]], () => R.guests && S.cab >= 0, { kind: 'old' }); crowd.addRiders((m) => M.get(kC + Math.max(0, S.cab), m), [[0.36, CAB.floor + 0.46, -1.12, 1]], () => R.guests && S.cab >= 0, { kind: 'kid' }); }
   return R;
 }

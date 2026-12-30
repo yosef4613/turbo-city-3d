@@ -1,6 +1,7 @@
 // הקופה והבעלות (r8-park): צמיד יומי, קניית הפארק, ושני מתקנים שבונים בו ורואים אותם — מגדל הנפילה וכיסאות מעופפים. דוכני האוכל.
 // המחירים לפי הכלל של כל הנכסים (data/economy/econ.json): הקנייה מחזירה את עצמה ב-90 דקות משחק. ההכנסה נאספת בקופה של הפארק.
-import { F, PARK, STALLS, STALL_Z } from './plan.js';
+import { F, PARK, STALLS, STALL_Z, CARTS } from './plan.js';
+import { belongings, itemOf } from '../../../shared/belongings.js';
 import { card } from './cards.js';
 
 export const PARK_BIZ = { income: 120, price: 10800, tillHours: 16 };
@@ -10,6 +11,7 @@ export const ADDONS = [
 ];
 export const BAND = 90; // צמיד יומי — כל המתקנים עד סוף היום
 const FOOD = {
+  coffee: [['קפה הפוך', 14, 'עם קצף'], ['קרואסון חמאה', 13, 'חם מהתנור'], ['מאפין שוקולד', 12, 'גדול']],
   falafel: [['פלאפל בפיתה', 18, 'חם, עם טחינה וחמוצים'], ['צ׳יפס בקרטון', 12, 'פריך ומלוח'], ['חומוס בצלחת', 22, 'עם שמן זית ופיתה']],
   popcorn: [['פופקורן קטן', 8, 'שקית חמה'], ['פופקורן גדול', 14, 'מספיק לכל הילדים'], ['צמר גפן מתוק', 10, 'ורוד, על מקל']],
   icecream: [['גביע גלידה', 12, 'שני כדורים'], ['ברד תות', 9, 'קר במיוחד'], ['ארטיק לימון', 7, 'פרווה']],
@@ -43,10 +45,16 @@ export function createManage({ ctx, call, toast, own, save, rides }) {
     }
     return { title: 'פארק הטיילת — הקופה', opts: o };
   };
-  const eat = (id) => ({ title: STALLS.find((s) => s.id === id).name, opts: FOOD[id].map(([name, price, note]) => ({ item: { name, price, note, verb: 'לקנות', group: 'טעים', art: DRAWN[name] ? card(DRAWN[name]) : undefined }, run: () => { if (pay(price, 'food')) { save.eaten = (save.eaten || 0) + 1; toast(`${name} — בתיאבון!`, 'cafe'); ctx.emit('funpark:food', { id, name }); return 'close'; } } })) });
+  const eat = (id) => ({ title: STALLS.concat(CARTS).find((s) => s.id === id).name, opts: FOOD[id].map(([name, price, note]) => ({ item: { name, price, note, verb: 'לקנות', group: 'טעים', art: DRAWN[name] ? card(DRAWN[name]) : undefined }, run: () => { if (pay(price, 'food')) { save.eaten = (save.eaten || 0) + 1; toast(`${name} — בתיאבון!`, 'cafe'); ctx.emit('funpark:food', { id, name }); return 'close'; } } })) });
+  // הגלגל: איזה תא
+  const cabins = (R, go) => show('funpark-cabin', () => ({ title: 'גלגל הטיילת — איזה תא?', opts: [
+    { item: { name: 'תא רגיל', price: R.price, verb: 'לעלות', note: 'קפסולת זכוכית, שני ספסלים, סיבוב של כשתי דקות', group: 'כרטיס לסיבוב', art: card('cabin') }, run: () => (go(false) ? 'close' : null) },
+    { item: { name: 'תא הזהב — רצפת זכוכית', price: R.gold, verb: 'לעלות', note: 'רואים את הפארק ישר מתחת לרגליים, ועל השולחן מיץ ועוגה', group: 'כרטיס לסיבוב', art: card('goldcabin') }, run: () => (go(true) ? 'close' : null) }] }));
+  // המזכרות עומדות בבית ליד הפרסים (shared/belongings.js)
+  const gifts = () => ({ title: 'מזכרות הגלגל', opts: ['park-wheel', 'park-globe'].map((id) => { const q = itemOf(id), has = belongings.has(id); return { item: { name: q.name, price: has ? undefined : q.price, state: has ? 'אצלך בבית' : undefined, verb: has ? 'כבר שלך' : 'לקנות', note: 'עומד בסלון, ליד הפרסים מהדוכנים', group: 'מזכרות', art: card(id === 'park-wheel' ? 'ferris' : 'globe') }, run: () => { if (!has && pay(q.price, 'funpark')) { belongings.own(id); toast(`${q.name} — מחכה לך בבית`, 'gift'); } } }; }) });
   return {
-    booth, till, income, band, collect, buyPark, buyAddon, pay, today, price: PARK_BIZ.price, settle, isOpen: () => !!menu,
-    near(p) { if (Math.hypot(p.x - booth.x, p.z - booth.z - 2.4) < 2.4) return { id: 'booth', text: own.park ? 'הקופה שלך' : 'הקופה — כרטיסים והפארק', sub: own.park ? `בקופה ${M(till())}` : 'צמיד יומי · לקנות את הפארק', open: () => show('funpark-booth', cards) }; for (const s of STALLS) if (s.kind === 'food' && Math.abs(p.x - s.x) < 2.6 && p.z > STALL_Z - 2.6 && p.z < STALL_Z + 0.2) return { id: s.id, text: s.name, sub: 'מה בא לך?', open: () => show('funpark-' + s.id, () => eat(s.id)) }; return null; },
+    cabins, booth, till, income, band, collect, buyPark, buyAddon, pay, today, price: PARK_BIZ.price, settle, isOpen: () => !!menu,
+    near(p) { for (const c of CARTS) if (p.x < c.x + 0.2 && p.x > c.x - 3.2 && Math.abs(p.z - c.z) < 1.8) return { id: c.id, text: c.name, sub: 'מה בא לך?', open: () => (c.id === 'coffee' ? show('funpark-coffee', () => eat('coffee')) : show('funpark-gifts', gifts)) }; if (Math.hypot(p.x - booth.x, p.z - booth.z - 2.4) < 2.4) return { id: 'booth', text: own.park ? 'הקופה שלך' : 'הקופה — כרטיסים והפארק', sub: own.park ? `בקופה ${M(till())}` : 'צמיד יומי · לקנות את הפארק', open: () => show('funpark-booth', cards) }; for (const s of STALLS) if (s.kind === 'food' && Math.abs(p.x - s.x) < 2.6 && p.z > STALL_Z - 2.6 && p.z < STALL_Z + 0.2) return { id: s.id, text: s.name, sub: 'מה בא לך?', open: () => show('funpark-' + s.id, () => eat(s.id)) }; return null; },
     menu: () => cards(), rides, F,
   };
 }

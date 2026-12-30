@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Geo } from '../geo.js';
 import { leanFacade } from '../materials.js';
 
-export const MAX_BONES = 128;
+export const MAX_BONES = 160;
 export function moverMaterial(tex) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.name = 'funpark-movers';
@@ -17,9 +17,12 @@ export function moverMaterial(tex) {
       .replace('#include <beginnormal_vertex>', `int bI = int(aBone + 0.5) * 4;
 mat4 bM = mat4(texelFetch(uBones, ivec2(bI, 0), 0), texelFetch(uBones, ivec2(bI + 1, 0), 0), texelFetch(uBones, ivec2(bI + 2, 0), 0), texelFetch(uBones, ivec2(bI + 3, 0), 0));
 vec3 objectNormal = mat3(bM) * normal;`)
-      .replace('#include <begin_vertex>', 'vec3 transformed = (bM * vec4(position, 1.0)).xyz;');
+      // aPar.y בחלקים של הגלגל: אי־זוגי — זכוכית; 2–3 — הדלת המזרחית, 4–5 — המערבית. כמה הדלת פתוחה — ב-w של העמודות (door)
+      .replace('#include <begin_vertex>', `vec3 lp = position; if (aPar.x < 0.5 && aPar.y > 1.5) { float dO = aPar.y < 3.5 ? bM[0][3] : bM[1][3]; lp.z += dO * 1.5; lp.x += (aPar.y < 3.5 ? 0.1 : -0.1) * min(dO * 6.0, 1.0); }
+vec3 transformed = (bM * vec4(lp, 1.0)).xyz;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vPar.x < 0.5 && mod(floor(vPar.y + 0.5), 2.0) > 0.5) { vec2 gp = mod(floor(gl_FragCoord.xy), 2.0); if (gp.x + gp.y > 0.5) discard; }');
   };
-  m.customProgramCacheKey = () => 'tc3d-funpark-movers-1';
+  m.customProgramCacheKey = () => 'tc3d-funpark-movers-2';
   return m;
 }
 
@@ -49,6 +52,8 @@ export function createMovers() {
     },
     /** עמידה רגילה: מקום, סיבוב סביב Y (כיוון h: 0 = צפון), גודל */
     stand(k, x, y, z, h = 0, s = 1) { E.makeRotationY(-h); if (s !== 1) E.scale(S.set(s, s, s)); E.setPosition(x, y, z); M.set(k, E); },
+    /** דלתות של תא בגלגל: 0 סגור, 1 פתוח (מזרח, מערב) — אחרי stand */
+    door(k, a, b) { data[k * 16 + 3] = a; data[k * 16 + 7] = b; dirty = true; },
     hide(k) { const o = k * 16; for (let i = 0; i < 16; i++) data[o + i] = 0; data[o + 13] = -50; data[o + 15] = 1; dirty = true; },
     hidden: (k) => data[k * 16] === 0 && data[k * 16 + 5] === 0 && data[k * 16 + 10] === 0,
     get: (k, m4) => m4.fromArray(data, k * 16),

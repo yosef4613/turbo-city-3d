@@ -42,6 +42,8 @@ export const PRIZES = [
   { id: 'park-duck', name: 'ברווזון גומי', price: 0, kind: 'duck', color: '#f8cf2e', trim: '#ef7a1c' },
   { id: 'park-boat', name: 'סירת מפרש קטנה', price: 0, kind: 'sailboat', color: '#2c7fd0', trim: '#f7f4ea' },
   { id: 'park-bell', name: 'פעמון נחושת', price: 0, kind: 'bell', color: '#c98a3a', trim: '#5a3a22' },
+  { id: 'park-wheel', name: 'דגם של הגלגל', price: 140, kind: 'miniwheel', color: '#ef7a1c', trim: '#f4f4f0' }, // שני אלה נמכרים בעגלת המזכרות
+  { id: 'park-globe', name: 'כדור שלג של הטיילת', price: 65, kind: 'snowglobe', color: '#bfe3f2', trim: '#1e3a70' },
   { id: 'park-cup', name: 'גביע פטיש הכוח', price: 0, kind: 'cup', color: '#e9bd3e', trim: '#23272e' },
 ];
 

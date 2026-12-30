@@ -75,6 +75,9 @@ export function trainTrack() {
 }
 
 // ---------- הדוכנים: שורה אחת לאורך הרחוב, הפנים צפונה (אל הרחוב) ----------
+/** עגלות בכיכר הגלגל, הפנים מערבה (אל השביל), ונקודת הצילום: עומדים כאן ומכוונים אל look */
+export const CARTS = [{ id: 'coffee', x: 873.6, z: 1470.5, name: 'קפה ומאפה' }, { id: 'souvenir', x: 873.6, z: 1430.5, name: 'מזכרות הגלגל' }];
+export const PHOTO_SPOTS = [{ id: 'wheel', name: 'גלגל הטיילת', x: 868.6, z: 1424, look: [880, 34, 1452] }, { id: 'coaster', name: 'סופת הים', x: 833.5, z: 1409, look: [806, 18, 1370] }];
 export const STALL_Z = 1498.8;
 export const STALLS = [
   { id: 'falafel', x: 802.5, kind: 'food', name: 'פלאפל הטיילת', hue: 'green' }, { id: 'popcorn', x: 808.5, kind: 'food', name: 'פופקורן', hue: 'red' },

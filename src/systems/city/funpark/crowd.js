@@ -5,7 +5,7 @@ import { makePedMeshes, pedBody, putPed, PED_ATTRS, F as FL, STYLE } from '../..
 import { PED_CROWDS } from '../../../shared/ped_crowds.js';
 import { F, PARK } from './plan.js';
 
-const RANGE = 170, NEAR = 24, MAXN = 40, MAXF = 150;
+const RANGE = 170, NEAR = 24, MAXN = 40, MAXF = 190;
 const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const rnd = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const SKIN = ['#e6c0a0', '#e0b494', '#d8a988', '#cf9f80', '#c99673', '#b98462'].map(lin), PANT = ['#1b1d22', '#24272e', '#28324a', '#4a4336', '#3a4654'].map(lin), MEN = ['#f1f0eb', '#dfe8f2', '#c3d3e6', '#e8dcc6', '#aebfa8', '#8fa7c4'].map(lin);
@@ -16,6 +16,7 @@ export function look(kind, r) {
   if (kind === 'staff') { L.shirt = lin('#d9342b'); L.acc = lin('#f5b51e'); L.flags = FL.CAP | FL.TUCK | (r() < 0.5 ? FL.BEARD : 0); return pedBody(L); }
   if (kid) { L.flags = FL.KIPPAH | (r() < 0.5 ? FL.PEOT : 0) | (r() < 0.35 ? FL.TZITZIT : 0) | (r() < 0.35 ? FL.CAP : 0); if (L.flags & FL.CAP) { L.flags &= ~FL.KIPPAH; L.acc = p(KIDS); } return pedBody(L); }
   const u = r(); if (u < 0.3) { L.flags |= FL.JACKET; L.coat = p(COAT); L.shirt = MEN[0]; } else if (u < 0.45) { L.flags |= FL.SWEATER; L.coat = p(MEN); } else L.flags |= FL.TUCK;
+  if (kind === 'old') { L.hair = 0.85; L.h = 1.68; L.flags |= FL.BEARD | FL.LONG; }
   L.flags |= r() < 0.4 ? FL.HAT : FL.KIPPAH; if (L.flags & FL.HAT) L.acc = lin('#15161a'); if (kind === 'man' && r() < 0.7) L.flags |= FL.BEARD; if (r() < 0.3) L.flags |= FL.GLASSES; if (r() < 0.15) L.flags |= FL.BAG;
   L.style = STYLE.PLAIN; return pedBody(L);
 }

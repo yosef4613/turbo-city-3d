@@ -166,6 +166,53 @@ export function towerRing(g) {
   }
 }
 
+// ---------- הגלגל הענק: קפסולת זכוכית (הציר ב-0,0,0; ‎+X מזרחה אל העיר, ‎-X אל הים) ----------
+export const CAB = { floor: -3.02, hx: 1.32, hz: 1.62, special: [0, 12] };
+const CABH = [C.orange, C.navy, C.yellow, C.teal], N16 = 16;
+const capAt = (i, k = 1) => { const a = ((i + 0.5 * 0) / N16) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); return [Math.sign(c) * Math.abs(c) ** 0.62 * CAB.hx * k, Math.sign(s) * Math.abs(s) ** 0.62 * CAB.hz * k]; };
+// ספרות משבעה קטעים, על פאה שפונה ל-dir‏ (‎±1 בציר z)
+const SEG = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
+function digits(g, n, x0, y0, z, dir, h, cl) {
+  const t = String(n), w = h * 0.52, th = h * 0.15, gap = w * 1.35, W = gap * (t.length - 1);
+  const R = (cx, cy, a, b) => { const e = z + dir * 0.012, q = [[cx - a, cy - b, e], [cx + a, cy - b, e], [cx + a, cy + b, e], [cx - a, cy + b, e]]; if (dir > 0) g.quadAuto(...q, cl, LIT); else g.quadAuto(q[1], q[0], q[3], q[2], cl, LIT); };
+  [...t].forEach((ch, i) => { const cx = x0 + dir * (i * gap - W / 2), s = SEG[+ch], u = h / 2, v = w / 2; const at = { a: [0, u, v, th / 2], g: [0, 0, v, th / 2], d: [0, -u, v, th / 2], f: [-v, u / 2, th / 2, u / 2], b: [v, u / 2, th / 2, u / 2], e: [-v, -u / 2, th / 2, u / 2], c: [v, -u / 2, th / 2, u / 2] }; for (const k of s) { const [dx, dy, a, b] = at[k]; R(cx + dir * dx, y0 + dy, a, b); } });
+}
+export function wheelCabin(g, i) {
+  const gold = CAB.special.includes(i), c = gold ? C.gold : CABH[i % 4], y0 = -3.32, yF = CAB.floor, yK = gold ? -2.86 : -2.6, yW = -1.02, yR = -0.42, gl = mixCol(C.sky, C.white, 0.25);
+  const wall = (a, b, ya, yb, cl, par, ka = 1, kb = 1, both = null) => { const A = [a[0] * ka, ya, a[1] * ka], B = [b[0] * ka, ya, b[1] * ka], D = [b[0] * kb, yb, b[1] * kb], E = [a[0] * kb, yb, a[1] * kb]; g.quadAuto(B, A, E, D, cl, par); if (both) g.quadAuto(A, B, D, E, both, par); };
+  const post = (p, ya, yb, w = 0.075) => g.box(p[0], ya, p[1], w, w, yb - ya, 0, C.white, LIT, { noTop: true });
+  for (let k = 0; k < N16; k++) {
+    const a = capAt(k), b = capAt(k + 1), east = k === 15 || k === 0, west = k === 7 || k === 8, S = east ? 2 : west ? 4 : 0, P = (x, glow = 0.35) => [K.PLAIN, x, 3, glow];
+    wall(a, b, y0, yF, c, LIT, 0.8, 1); if (S) wall(a, b, yF, yK, c, P(S), 1, 1, C.cream); else wall(a, b, yF, yK, c, LIT, 1, 1, C.cream);
+    wall(a, b, yK, yW, gl, P(S + 1, 0.12)); // חלון מהברך ועד התקרה: זכוכית שרואים מבחוץ, ומבפנים הנוף פתוח
+    wall(a, b, yW, yW + 0.14, C.white, LIT, 1.02, 1.02, C.cream); // קורת הראש
+    wall(a, b, yW + 0.14, yR + 0.06, c, LIT, 1.02, 0.55); g.triAuto([0, yR + 0.16, 0], [b[0] * 0.55, yR + 0.06, b[1] * 0.55], [a[0] * 0.55, yR + 0.06, a[1] * 0.55], c, LIT); // גג
+    g.triAuto([0, yW + 0.1, 0], [a[0], yW + 0.1, a[1]], [b[0], yW + 0.1, b[1]], C.cream, LIT); // תקרה
+    if (!gold) g.triAuto([0, yF, 0], [b[0], yF, b[1]], [a[0], yF, a[1]], C.woodL, PL); else { wall(a, b, yF, yF, C.gold, PL); g.quadAuto([a[0], yF, a[1]], [a[0] * 0.86, yF, a[1] * 0.86], [b[0] * 0.86, yF, b[1] * 0.86], [b[0], yF, b[1]], C.gold, LIT); }
+    if (gold) g.triAuto([0, y0, 0], [a[0] * 0.8, y0, a[1] * 0.8], [b[0] * 0.8, y0, b[1] * 0.8], gl, P(1, 0.12)); else g.triAuto([0, y0, 0], [a[0] * 0.8, y0, a[1] * 0.8], [b[0] * 0.8, y0, b[1] * 0.8], c, LIT);
+    if (k % 2 && k !== 15 && k !== 7) post(a, yK, yW); if (k === 1 || k === 15 || k === 7 || k === 9) post(a, yF, yW, 0.09);
+  }
+  // סיפי הדלתות, ידיות, ספסלים בשני הקצוות, מנורה, מזגן, זרוע התלייה ומספר
+  for (const s of [-1, 1]) { g.box(s * 1.3, yF - 0.05, 0, 0.16, 1.5, 0.06, 0, C.steel, PL, { bottom: true }); g.box(0, yF + 0.36, s * 1.1, 1.5, 0.5, 0.09, 0, gold ? C.redD : C.wood, PL, { bottom: true }); g.box(0, yF, s * 1.1, 1.3, 0.08, 0.36, 0, C.steelD, PL); g.beam(s * 1.2, yW + 0.2, 0, s * 0.95, 0, 0, 0.13, C.white, LIT); digits(g, i + 1, 0, (y0 + yK) / 2 + 0.06, s * (CAB.hz + 0.005), s, 0.3, i % 4 === 2 || gold ? C.navy : C.white); }
+  g.beam(-0.95, 0, 0, 0.95, 0, 0, 0.17, C.steelD, PL); g.box(0, yW + 0.05, 0, 0.9, 0.24, 0.05, 0, BULB[0], GLOW, { bottom: true }); g.box(0, yR + 0.1, 0.5, 0.7, 0.45, 0.2, 0, C.steel, PL);
+  if (gold) { g.cyl(0, yF, 0, 0.05, 0.05, 0.62, 8, C.steel, PL, { noTop: true }); g.cyl(0, yF + 0.62, 0, 0.3, 0.3, 0.04, 14, C.cream, LIT); g.cyl(0.1, yF + 0.66, 0.05, 0.05, 0.045, 0.16, 8, C.orange, LIT); g.cyl(-0.1, yF + 0.66, -0.06, 0.11, 0.13, 0.05, 10, C.white, LIT, { topCol: C.woodL }); }
+}
+/** לוח המקומות בתא של השחקן: על הקיר מתחת לחלון המערבי ובמזרחי — מפה קטנה עם נקודות */
+export function wheelBoard(g) { for (const s of [-1, 1]) { const x = s * 1.12, y = CAB.floor + 0.3; for (const q of [1]) { void q; g.beam(x, y, 0.92 * s, x - s * 0.02, y + 0.42, 0.92 * s, 0.04, C.steelD, PL); } const P = (u, v) => [x - s * (0.02 + v * 0.16), y + 0.4 + v * 0.07, 0.92 * s + u * 0.24]; slab(g, P(-1, 0), P(1, 0), P(1, 1), P(-1, 1), C.navy, LIT); [[-0.6, 0.6, 0], [0, 0.35, 1], [0.55, 0.7, 2]].forEach(([u, v, k]) => { const c = P(u, v); g.box(c[0], c[1] + 0.005, c[2], 0.035, 0.035, 0.015, 0, BULB[k + 1], GLOW); }); } }
+/** התאורה של הגלגל, בקבוצות: 0–5 החישוק (נורה מכל שש), 6–10 החישורים (טבעת לכל קבוצה). במישור הגלגל: x — הציר */
+export const LIGHT_GROUPS = 11;
+const RIM_OUT = 2.09; // פני החישוק החיצוניים
+const LED = ['#c4161c', '#b86a00', '#0d9a3a', '#0a74c4', '#7a1fc0', '#b8127a'].map((h) => col(h)); // צבע מלא וכהה: אחרי הזוהר הוא נשאר צבע ולא נהיה לבן
+export function wheelLights(g, k) {
+  const R = 32, P = (u, a, r) => [u, Math.sin(a) * r, Math.cos(a) * r];
+  if (k < 6) { // פס אור לאורך החישוק: 96 קטעים בכל צד, שש קבוצות
+    for (let i = k; i < 96; i += 6) { const a = ((i + 0.08) / 96) * Math.PI * 2, b = ((i + 0.92) / 96) * Math.PI * 2; for (const u of [-RIM_OUT, RIM_OUT]) slab(g, P(u, a, R - 0.2), P(u, b, R - 0.2), P(u, b, R + 0.2), P(u, a, R + 0.2), LED[k], GLOW); }
+    return;
+  }
+  const q = k - 6, r0 = 4.6 + q * 5, r1 = r0 + 4.3, X = (r) => 2.72 - (r - 1.9) * 0.0303; // לאורך החישורים: חמש טבעות מהמרכז החוצה
+  for (let i = 0; i < 24; i++) for (const s of [-1, 1]) { const a = (i / 24) * Math.PI * 2, w0 = 0.13 / r0, w1 = 0.13 / r1; slab(g, P(s * X(r0), a - w0, r0), P(s * X(r0), a + w0, r0), P(s * X(r1), a + w1, r1), P(s * X(r1), a - w1, r1), LED[(q + (i % 2) * 3) % 6], GLOW); }
+}
+
 // ---------- נתז וזיקוקים: עצמות שגדלות ומתכווצות ----------
 export function splashFan(g, i) { // נתז: טיפות קטנות בקשתות החוצה (לא במרכז — שם הסירה), ושולי קצף נמוכים
   const L = [K.PLAIN, 0, 3, 0.25]; for (let k = 0; k < 46; k++) { const a = k * 2.39996 + i, q = ((k * 7 + i * 5) % 11) / 10, r = 0.42 + q * 0.62, h = 0.2 + (((k * 5 + i * 3) % 9) / 9) * 0.8 * (1.1 - q * 0.6), d = 0.016 + ((k + i) % 4) * 0.006; g.box(Math.cos(a) * r, h, Math.sin(a) * r, d * 1.3, d * 1.3, d, a, C.foam, L, { bottom: true }); }

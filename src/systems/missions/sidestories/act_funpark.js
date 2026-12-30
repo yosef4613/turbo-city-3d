@@ -43,12 +43,33 @@ const park_ride = {
   objective(M, s, st, E) { return st.on ? (st.said ? 'עוד רגע למטה' : s.riding || s.objective) : park_ride.atRide(s, st, E) ? `F — לעלות · ${park(E).ride(s.ride).name}` : s.objective; },
 };
 
+// park_top — { ride: 'wheel', guests, riding, lines }: עולים על הגלגל עם מי שבסיפור, והוא עוצר בשיא הגובה ונשאר שם. נגמר למעלה
+// park_down — { lines }: הגלגל ממשיך ויורדים. מי שירד באמצע (או טען שמירה) — עולה שוב, בלי להיתקע
+const park_top = {
+  enter(M, s, st, E) { st.say = 0; const K = park(E); if (K) K.ride('wheel').guests = false; },
+  atRide: (s, st, E) => park_ride.atRide({ ride: 'wheel' }, { on: false }, E),
+  wantsInteract(M, s, st, E) { return park_top.atRide(s, st, E); },
+  interact(M, s, st, E) { if (!park_top.atRide(s, st, E)) return false; const R = park(E).ride('wheel'); R.guests = !!s.guests; park(E).guest('wheel'); return true; },
+  tick(M, s, st, E) {
+    const K = park(E); if (!K) return 'done'; const R = K.ride('wheel'), on = K.riding(); if (on !== st.on) { st.on = on; E.stepChanged(M); } if (!on) { st.say = 0; return null; }
+    R.hold(true); R.pace(2.6); if (!R.peak()) return null;
+    if (!st.say) { st.say = 1; if (s.lines) E.say(M, { kind: 'scene', lines: s.lines }, () => { st.say = 2; }); else st.say = 2; } return st.say === 2 ? 'done' : null;
+  },
+  target(M, s, st, E) { const K = park(E), R = K && K.ride('wheel'); return R && !st.on ? { x: R.at.x, z: R.at.z, radius: 3, label: R.name } : null; },
+  objective(M, s, st, E) { return st.on ? s.riding || s.objective : park_top.atRide(s, st, E) ? 'F — לעלות יחד לתא' : s.objective; },
+};
+const park_down = {
+  enter(M, s, st, E) { const K = park(E); st.say = false; st.t = 0; if (K && K.riding()) { K.ride('wheel').hold(false); if (s.lines) { st.say = true; E.say(M, { kind: 'scene', lines: s.lines }, () => { st.say = false; K.ride('wheel').hurry(); }); } else K.ride('wheel').hurry(); } },
+  tick(M, s, st, E) { const K = park(E); if (K && K.riding()) return null; if (K) K.ride('wheel').guests = false; return st.say ? null : 'done'; },
+  target: () => null, objective: (M, s) => s.objective,
+};
+
 const park_show = {
   enter(M, s, st, E) { const K = park(E); st.t = 0; if (K) { K.fx.show(s.sec || 34); if (s.nightly) K.story('nightly'); } },
   tick(M, s, st, E, dt) { st.t += dt || 0; const K = park(E); return !K || (st.t > 3 && K.fx.left() <= 0) || st.t > 90 ? 'done' : null; },
   target: () => null, objective: (M, s) => s.objective,
 };
 
-export const HANDLERS = { park_work, park_ride, park_show };
+export const HANDLERS = { park_work, park_ride, park_top, park_down, park_show };
 // סיפור שהושהה באמצע — הרכבת לא נשארת תקועה
 export const WORLD = { init(ctx) { WORLD.ctx = ctx; }, tick() { const c = WORLD.ctx; try { const K = c.api('city').funpark(), a = c.api('missions').active(); if (K && K.ride('coaster').stuck() && !(a && /^ss_park_stuck/.test(a.id))) K.story('release'); } catch { /* */ } }, dispose() {} };
