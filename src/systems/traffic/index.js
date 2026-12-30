@@ -130,7 +130,7 @@ export default function create() {
     // איכות נמוכה (סבב 3, מהירות): 70% מהרכבים — פחות פיזיקה, פחות נהגים וירטואליים ופחות קריאות ציור
     const R = ctx.api('render');
     const qm = R && R.quality && R.quality() === 'low' ? 0.7 : 1;
-    return Math.max(0, Math.min(cfg.count.max, Math.round(cfg.count.base * density * easeK * hourMul() * dm * qm)));
+    return Math.max(0, Math.min(cfg.count.max, Math.round(cfg.count.base * density * easeK * (VIEW.on ? VIEW.cars : 1) * hourMul() * dm * qm)));
   }
   // שדה הראייה: המצלמה מאחורי השחקן ומביטה לכיוון שלו (דטרמיניסטי, לא תלוי בציור)
   function visible(x, z) {
@@ -999,7 +999,7 @@ export default function create() {
       }
       const T = target();
       const initial = stepNo < 100;
-      if (VIEW.on && VIEW.next && ahead < T) spawnAhead(T - ahead);
+      if (VIEW.on && VIEW.next && ahead < T * 0.6) spawnAhead(T * 0.6 - ahead);
       if (mine < T) {
         const tries = initial ? 80 : 6, cap = initial ? 4 : 2;
         let made = 0;

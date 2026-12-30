@@ -212,6 +212,7 @@ async function boot() {
   const prewarmMs = performance.now() - tPre;
 
   const ctxSync = SYNC && !REALIDLE; // כמו ctx.sync: ב-‎?realidle (כלי המדידה) מסך המעבר מקפיא את העולם בדיוק כמו במשחק
+  let filmDt = 0;
   const loop = createLoop({
     manual: TEST && !params.has('run'),
     budgeted: TEST && !SYNC,
@@ -221,6 +222,8 @@ async function boot() {
       // והעולם עומד מאחוריו (כמו בהשהיה): רק מערכות שתמיד רצות — שמע, ממשק
       const cov = engine.covered && !ctxSync;
       if (cov && clock.catchUp) return;
+      // סרט הפתיחה במחשב איטי (כמה צעדים לפריים): שני צעדים כאחד — העולם הוא רק רקע, והמעבד פנוי לתמונה
+      if (engine.film) { filmDt += dt; if (clock.catchUp && filmDt < 0.03) return; dt = filmDt; filmDt = 0; }
       if ((!engine.paused || engine.film) && !cov) clock.advance(dt);
       systems.update(dt, engine.paused, cov, engine.film);
       input.endStep();

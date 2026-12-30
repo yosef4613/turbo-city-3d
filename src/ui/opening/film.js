@@ -165,11 +165,7 @@ export function createFilm(U, hooks = {}) {
           if (p) { p.group.position.set(q.x, y, q.z); p.group.rotation.set(0, -hd, 0); }
           S.actors.set(a.kind, { x: q.x, y, z: q.z, heading: hd });
           // מרדכי יושב מול המיקרופון, הגב לחלון
-          if (a.host && p && p.anchors) {
-            const s = p.anchors.seat, c = Math.cos(hd), n = Math.sin(hd);
-            const at = { x: q.x + s.x * c - s.z * n, z: q.z + s.x * n + s.z * c };
-            U.api('npc', 'spawn', a.host, { x: at.x, z: at.z, y: y + p.anchors.sitY, heading: hd, state: 'sit' });
-          }
+          if (a.host) seatHost(a, p, { x: q.x, y, z: q.z }, hd);
         }
       } else if (a.kind === 'pickup' && a.at) {
         const vid = ensurePickup({ x: q.x, z: q.z, heading: hd });
@@ -187,6 +183,11 @@ export function createFilm(U, hooks = {}) {
     U.api('player', 'cameraCut', { ...shotCamera(R, shot, S.t, S.actors), then: 'hold' }); // כבר עכשיו — מי שקרוב למצלמה נראה מהפריים הראשון
   }
 
+  function seatHost(a, p, q, hd) {
+    if (!p || !p.anchors) return;
+    const s = p.anchors.seat, c = Math.cos(hd), n = Math.sin(hd);
+    U.api('npc', 'spawn', a.host, { x: q.x + s.x * c - s.z * n, z: q.z + s.x * n + s.z * c, y: q.y + p.anchors.sitY, heading: hd, state: 'sit' });
+  }
   // יוסף וזאב: עומדים במקום, או הולכים (walk: {to, speed}) — ההליכה עצמה של המשחק. t0 — כבר הלכו כך הרבה זמן (צילומי בדיקה)
   function standWalk(a, q, t0) {
     const w = a.walk ? R.point(a.walk.to) : null, d = w ? Math.hypot(w.x - q.x, w.z - q.z) : 0, v = (a.walk && a.walk.speed) || 1.4;
@@ -265,6 +266,9 @@ export function createFilm(U, hooks = {}) {
     try {
       for (const a of shot.actors || []) {
         const p = a.at ? R.point(a.at) : Number.isFinite(a.touch) && runway() ? planePose(runway(), -a.touch) : a.route ? routeFor(a, shot.id).at(a.start || 0) : null;
+        // הדמויות של השוט הבא מוכנות במקומן עוד לפני החיתוך
+        if (a.host && S.props[a.kind]) seatHost(a, S.props[a.kind], { x: p.x, y: roofAt(p.x, p.z), z: p.z }, a.heading || 0);
+        if (a.kind === 'zeev' && !S.actors.has('zeev')) U.api('npc', 'spawn', 'zeev', { x: p.x, z: p.z, heading: a.heading || 0 });
         if (p) A.set(a.kind, { x: p.x, y: a.at && a.at.roof ? roofAt(p.x, p.z) : p.y || 0, z: p.z, heading: a.heading ?? p.heading ?? 0 });
       }
       const c = shotCamera(R, shot, 0, A);
@@ -370,7 +374,7 @@ export function createFilm(U, hooks = {}) {
     if (!shot) { finish(false); return; }
     setupShot(shot);
     el.dataset.shot = shot.id;
-    focusNext();
+    S.aimed = false; S.nextLife = null;
   }
   function frame(dt) {
     if (!S.on) return;
@@ -381,7 +385,8 @@ export function createFilm(U, hooks = {}) {
     S.t += dt; S.elapsed += dt;
     if (!S.still) animateActors(shot, S.t, dt);
     const c = shotCamera(R, shot, S.t, S.actors);
-    lookAtWorld(lifeAt(shot, c), S.nextLife);
+    lookAtWorld(lifeAt(shot, c), S.nextLife, shot.cars ?? 0.8);
+    if (!S.aimed && S.t > 0.4) { S.aimed = true; focusNext(); } // לא בפריים של החיתוך עצמו
     U.api('player', 'cameraCut', { ...c, then: 'hold' });
     stepLines(shot);
     for (const [k, c2] of (shot.captions || []).entries()) {

@@ -72,7 +72,8 @@
     "dx": 30,
     "dy": 0,
     "dz": 0
-   }
+   },
+   "cars": 0.35
   },
   {
    "id": "skytower",
@@ -116,7 +117,9 @@
      "dy": 300,
      "dz": -120
     }
-   ]
+   ],
+   "cars": 0.35,
+   "dip": true
   },
   {
    "id": "booth",
@@ -180,7 +183,8 @@
      "title": "מרדכי",
      "sub": "קול טורבו · 101.7"
     }
-   ]
+   ],
+   "cars": 0.35
   },
   {
    "id": "garage",
@@ -320,7 +324,8 @@
      "lineId": "radio.show_open.02",
      "channel": "radio"
     }
-   ]
+   ],
+   "dip": true
   },
   {
    "id": "railbridge",
@@ -364,7 +369,8 @@
      "dy": 30,
      "dz": 115
     }
-   ]
+   ],
+   "cars": 0.35
   },
   {
    "id": "market",
@@ -378,15 +384,15 @@
    "cam": [
     {
      "poi": "old_town_market",
-     "dx": -14,
+     "dx": -10,
      "dy": 2.0,
-     "dz": 8
+     "dz": 5
     },
     {
      "poi": "old_town_market",
-     "dx": -6,
+     "dx": -3,
      "dy": 2.3,
-     "dz": 2
+     "dz": -1
     }
    ],
    "look": [
@@ -480,7 +486,8 @@
      "channel": "radio"
     }
    ],
-   "dip": true
+   "dip": true,
+   "cars": 0.35
   },
   {
    "id": "touchdown",
@@ -517,7 +524,8 @@
      "actor": "plane",
      "fy": 3.2
     }
-   ]
+   ],
+   "cars": 0.35
   },
   {
    "id": "arrival",
@@ -565,7 +573,8 @@
        "dy": 0,
        "dz": 13
       },
-      "speed": 1.45
+      "speed": 1.45,
+      "pace": 0.68
      }
     },
     {
@@ -708,7 +717,8 @@
      "sub": "כבוי כבר מאה שנה"
     }
    ],
-   "dip": true
+   "dip": true,
+   "cars": 0.35
   },
   {
    "id": "finale",
@@ -755,7 +765,9 @@
      "title": "טורבו סיטי",
      "sub": "צוות טורבו וסוד המגדלור"
     }
-   ]
+   ],
+   "cars": 0.35,
+   "dip": true
   }
  ],
  "stage": {
