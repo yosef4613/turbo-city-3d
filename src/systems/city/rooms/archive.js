@@ -181,7 +181,7 @@ function arches(K, L0, h) { K.put([0, 0, 0], 0, 0, 0, (g) => { for (const [x0, z
 // ---------- אנשים ----------
 const person = (id, role, v, extra) => { const q = D.PEOPLE.find((z) => z.id === id), s = q.at; return { id, role, v, name: q.name, room: s.room, at: s.seat ? { ...pt(s.x, s.z, s.face), sit: true } : at(s.x, s.z, s.face), lines: PEOPLE_LINES[id] && [].concat(PEOPLE_LINES[id]), hours: q.hours, notDuring: q.notDuring, ...extra }; };
 const PEOPLE = [
-  person('clerk', 'elder', 0, {}), person('guard', 'guard', 1, {}), person('researcher', 'elder', 1, { do: 'sit' }), person('avrech', 'visitor', 3, { do: 'point' }), person('binder', 'worker', 2, { do: 'talk', storey: 0 }),
+  person('clerk', 'elder', 0, {}), person('guard', 'guard', 1, {}), person('researcher', 'elder', 1, { do: 'sit' }), person('avrech', 'visitor', 3, { do: 'point' }), person('binder', 'worker', 2, { do: 'talk', storey: 0, ask: (R) => askSearch(R, 'binder') }),
   person('returner', 'visitor', 5, { at: undefined, roam: D.RETURN_ROUTE.filter((q) => q.wait).map((q) => at(q.x, q.z, q.face)), wait: [3, 4] }),
 ];
 
@@ -227,13 +227,13 @@ function catalogUI(R, page = 0) {
 }
 const ACTIONS = [
   act('visitors_book', null, (R) => run(R, L.findAct(R.arch.find, { type: 'visitors_book', flag: flag(R, 'logbook_found') }, R.t()), 'find'), { r: 0.95, id: 'guest_book' }), // לא 'visitors_book': זה שם האירוע של משימה 11
-  act('talk_clerk', null, (R) => { const id = R.people.get('guard') ? 'guard' : 'clerk', L1 = [].concat(PEOPLE_LINES[id] || []); if (R.arch.find.active) { R.arch.find.entered = false; run(R, L.findAct(R.arch.find, { type: 'enter' }, R.t()), 'find'); return; } if (L1.length) R.say(id, L1[(R.arch.talk = (R.arch.talk ?? -1) + 1) % L1.length], 5); }, { r: 0.95, when: (R) => !!(R.people.get('clerk') || R.people.get('guard')) }),
+  act('talk_clerk', null, (R) => { const id = R.people.get('guard') ? 'guard' : 'clerk', L1 = [].concat(PEOPLE_LINES[id] || []); if (askSearch(R, 'clerk')) return; if (L1.length) R.say(id, L1[(R.arch.talk = (R.arch.talk ?? -1) + 1) % L1.length], 5); }, { r: 0.95, when: (R) => !!(R.people.get('clerk') || R.people.get('guard')) }),
   act('catalog', null, (R) => catalogUI(R)),
   ...TOPIC_IDS.map((t) => act('shelf_' + t, null, shelfRun(t), { r: 1.15 })),
   act('read', null, (R) => { const s = R.arch, r = L.deskAct(s.find, s.reader, flags(R), R.t()); s.find = r.find; s.reader = r.reader; effects(R, 'archive', r.out, show); }, { r: 1.5, when: (R) => !!(R.arch.reader.carry || R.arch.find.carrying || (R.arch.find.active && R.arch.find.placed)) }),
   act('archive_book', 'ספר הארכיון הפתוח', (R) => sheet(R, { title: 'ספר הארכיון', w: 900, h: 640, draw: (g, w, h) => Art.openBook(g, w, h) }), { r: 0.9, when: (R) => !R.arch.reader.carry && !R.arch.find.carrying }),
   act('deed_drawer', null, (R) => run(R, L.deedTry(R.arch.deed))),
-  act('map_table', null, (R) => { if (R.arch.find.active && !R.arch.find.found) { run(R, L.findAct(R.arch.find, { type: 'map_table' }, R.t()), 'find'); return; } slidesUI(R); }, { r: 1.5 }),
+  act('map_table', null, (R) => { const f = R.arch.find; if (f.active && f.found && !f.visitors) { R.toast(f.read ? 'שולחן האור יחכה. קודם ספר המבקרים, על הדלפק של הארכיונאי' : 'שולחן האור יחכה. קודם היומן: שולחן הקריאה עם המנורה הירוקה, באולם הכניסה', 'info', 5200); return; } if (R.arch.find.active && !R.arch.find.found) { run(R, L.findAct(R.arch.find, { type: 'map_table' }, R.t()), 'find'); return; } slidesUI(R); }, { r: 1.5 }),
   act('city_map', null, (R) => sheet(R, { title: 'מפת העיר', w: 1100, h: 1100, draw: (g, w, h) => Art.cityMap(g, w, h, { world: R.world }) }), { r: 1.4 }),
   act('bay_map', null, (R) => sheet(R, { title: 'מפת המפרץ', w: 1200, h: 900, draw: (g, w, h) => Art.bayMap(g, w, h, { world: R.world }) }), { r: 1.3 }),
   { id: 'crate_look', room: 'cellar_e', storey: 0, at: at(10.6, 22.2), r: 1.4, text: 'להציץ בארגזים', run: (R) => { const i = (R.arch.crate = ((R.arch.crate ?? -1) + 1) % CRATE_FINDS.length); R.work(1.6, 'פותחים מכסה', () => R.toast(CRATE_FINDS[i], 'info', 5600)); } },
@@ -241,6 +241,8 @@ const ACTIONS = [
   act('safe', (R) => (R.arch && R.arch.safe.open ? 'הכספת הפתוחה' : 'סובב את החוגה'), safeUI, { r: 1.3 }), act('press', null, (R) => run(R, L.pressStart(R.arch.press, R.t()), 'press'), { r: 1.4, when: (R) => R.arch.press.at === null }),
 ];
 
+// שאלה לאדם באמצע החיפוש של משימה 11: שורה שמקדמת, ולא משפט כללי. מחזיר false כשאין חיפוש
+function askSearch(R, who) { const r = L.findAct(R.arch.find, { type: 'ask', who }, R.t()), line = r.out.find((o) => o.type === 'line'); if (!line) return false; run(R, { s: r.s, out: r.out.filter((o) => o !== line) }, 'find'); R.say(who, line.text, 6); if (who === 'clerk') { const p = R.people.get('clerk'); if (p) { p.anim.point(true); R.after(3, () => p.anim.point(false)); } } return true; }
 const LADDER_ACT = { id: 'ladder', room: 'stacks', storey: 1, at: at(-0.2, D.LADDER.start), r: 1.3, text: 'לתפוס את הסולם', when: (R) => !(R.arch && R.arch.find.active && !R.arch.find.found), /* במשימה 11 המדף קודם */ run: (R) => { if (R._sheet) R._sheet.close(true); R.arch.ladIdle = 0; run(R, L.ladderAct(R.arch.ladder, 'grab'), 'ladder'); R.locked = true; hintKeys(R, '◄► להזיז · ▲▼ לטפס · F — לפתוח תיבה · E — לרדת'); } };
 
 export default (place) => {
@@ -303,7 +305,7 @@ function sync(R, dt) {
   hide('logbook', !(where === 'hand' || where === 'reading_desk' || where === 'ships_shelf')); hide('file', !A.reader.carry && !A.reader.desk);
   const desk = D.ANCHORS.reading_desk.look, dp = pt(desk[0], desk[2], '-z'); if (where === 'reading_desk' && P0.logbook) setP(P0.logbook, dp, 0.79); if (where === 'ships_shelf' && P0.logbook) { const f = D.FACES.ships, p = pt(f.x - 0.2, f.slotZ - 0.1, f.face); setP(P0.logbook, p, D.SLOT_Y + 0.01); } if (A.reader.desk && P0.file) setP(P0.file, dp, 0.79);
   const rf = D.FACES.recipes, out = h.nudge * 0.09; if (P0.volume) { const p = pt(rf.x - 0.02 + out, rf.slotZ, rf.face); setP(P0.volume, p); hide('volume', where === 'hand' && L.volumeOpen(A.find, t) > 0.5); }
-  // הסימון אחרי 40 שניות
+  // הסימון אחרי MARK_AFTER שניות, או מיד כשמישהו אמר איפה
   if (P0.mark) { hide('mark', !h.mark); if (h.mark) { const a = D.ANCHORS[h.mark], p = pt(a.look ? a.look[0] : a.x, a.look ? a.look[2] : a.z); P0.mark.position.set(p.x, 2.35 + Math.sin(t * 3) * 0.07, p.z); P0.mark.rotation.y = t * 2; } A.markOn = !!h.mark; }
   // השלט שנדלק מהקטלוג
   let lit = null; for (const k of TOPIC_IDS) if (L.catalogLit(A.catalog, k, t) > 0.1) lit = k; hide('lit', !lit); if (lit && P0.lit) { const f = D.FACES[lit], p = pt(f.x, f.slotZ, f.face), q = { x: p.x + Math.sin(p.yaw) * 0.03, z: p.z - Math.cos(p.yaw) * 0.03, yaw: p.yaw }; setP(P0.lit, q, D.SHELF.levels[3] - 0.05); }
