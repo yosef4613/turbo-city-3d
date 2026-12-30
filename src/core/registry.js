@@ -39,6 +39,7 @@ import animalsPrimary, { fallback as animalsFallback } from '../systems/animals/
 import mooredPrimary, { fallback as mooredFallback } from '../systems/boats/moored.js';
 import fishingPrimary from '../systems/fishing/index.js';
 import fishingFallback from '../systems/fishing/fallback.js';
+import sealifePrimary, { fallback as sealifeFallback } from '../systems/sealife/index.js';
 
 export const REGISTRY = [
   { id: 'core', name: 'ליבה', needs: [], primary: corePrimary, fallback: coreFallback },
@@ -60,5 +61,6 @@ export const REGISTRY = [
   { id: 'peds', name: 'הולכי רגל', needs: ['city', 'player'], primary: pedsPrimary, fallback: pedsFallback }, // r3-pedestrians
   { id: 'animals', name: 'בעלי חיים', needs: ['city', 'player', 'peds'], primary: animalsPrimary, fallback: animalsFallback }, // r7-animals
   { id: 'fishing', name: 'הדיג', needs: ['world', 'player', 'economy', 'ui'], primary: fishingPrimary, fallback: fishingFallback }, // r5-fish-core
+  { id: 'sealife', name: 'הים החי', needs: ['render', 'world', 'player', 'fishing'], primary: sealifePrimary, fallback: sealifeFallback }, // r8-reef
   { id: 'moored', name: 'הסירות החונות', needs: ['vehicles', 'player', 'traffic'], primary: mooredPrimary, fallback: mooredFallback }, // r6-moored
 ];

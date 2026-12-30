@@ -997,6 +997,10 @@ export default function createPlayer() {
   }
   const wardrobe = createWardrobe(YOSEF, (look) => setLook(look).catch((e) => { ctx.warn('בגדים: ' + (e && e.message)); return false; }));
   api.wardrobe = wardrobe.api;
+  // תחפושת עבודה זמנית (חליפת צלילה — sealife/dive): מה שמשתנה במראה מעל הבגדים שהוא לובש. null — חזרה לבגדים שלו. הארון לא משתנה
+  api.costume = (c) => { const L = wardrobe.api.look(); return setLook(c ? { ...L, ...c, outfit: { ...L.outfit, ...(c.outfit || {}) } } : L).catch((e) => { ctx.warn('תחפושת: ' + (e && e.message)); return false; }); };
+  // עצם שמחובר לגוף (מסכה לראש, בלון אוויר לחזה, סנפירים לרגליים): { headbone: Object3D }. null — מוריד. הקורא משחרר את הגאומטריה
+  api.wearParts = (parts) => { for (const o of api._parts || []) o.removeFromParent(); api._parts = null; if (!parts || !char) return false; api._parts = []; for (const [b, o] of Object.entries(parts)) if (char.bones[b]) { char.bones[b].add(o); api._parts.push(o); } return api._parts.length; };
   api.belongings = belongings; // תיקים וכלי בית שקנה (shared/belongings.js)
   api.bag = () => (bag ? bag.debug() : null);
   // הארון בבית (home/house8): outfits() → [{id, name}] של מה שיש לו · outfit() → id · setOutfit(id) → bool
