@@ -305,9 +305,10 @@ const race = {
     const p = E.pos();
     if (st.phase === 'gather') {
       // נגד השעון (r8-north): הכרטיס נקרא לפני הזינוק ולא מכסה את הדרך — הספירה מתחילה כשסוגרים אותו, ולכל היותר אחרי 9 שניות
+      if (s.clock && E.inScene()) return null; // קודם מסיימים את השיחה עם שוקי
       const card = s.clock && E.api('ui');
       if (card && card.briefOpen && card.briefOpen() && (st.read = (st.read || 0) + dt) < 9) return null;
-      if (D(p, st.start) <= 25 && p.vid) { if (card && card.closeBrief) card.closeBrief(); race.setup(M, s, st, E); }
+      if (D(p, st.start) <= 25 && p.vid) { if (card && card.closeBrief) card.closeBrief({ pending: true }); race.setup(M, s, st, E); }
       return null;
     }
     if (st.phase === 'count') {

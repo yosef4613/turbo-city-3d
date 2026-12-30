@@ -6,7 +6,7 @@ import { PL, C, mul, triOut } from '../parks/prims.js';
 import { NROADS, nroad, rallyGates, northKind } from '../../../shared/north.js';
 
 export function dressRally(env, kit) {
-  const { W, H, collide } = kit, fans = [], gt = rallyGates(), wood = C('#A9713F'), woodD = C('#7A4E2B'), red = C('#D3321F'), wht = C('#F6F2E6'), TONE = ['#D3321F', '#2C6FB4', '#E3A018', '#2F8A57'];
+  const { W, H, collide, fine } = kit, fans = [], gt = rallyGates(), wood = C('#A9713F'), woodD = C('#7A4E2B'), red = C('#D3321F'), wht = C('#F6F2E6'), TONE = ['#D3321F', '#2C6FB4', '#E3A018', '#2F8A57'];
   // בד: שני צדדים, a→b למעלה, c→d למטה
   const cloth = (g, a, b, c, d, col) => { const m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2], ux = b[0] - a[0], uz = b[2] - a[2], l = Math.hypot(ux, uz) || 1; for (const s of [1, -1]) { const e = 0.012 * s, k = (p) => [p[0] - (uz / l) * e, p[1], p[2] + (ux / l) * e]; const [A, B, D, E] = [a, b, d, c].map(k); triOut(g, A, B, D, m, col); triOut(g, A, D, E, m, col); } };
 
@@ -38,7 +38,7 @@ export function dressRally(env, kit) {
     const sd = -sg, stakes = []; for (let k = i - 2; k <= j + 1; k++) { const h = ang(k, 1), x = P[k][0] + Math.cos(h) * sd * 6.3, z = P[k][1] + Math.sin(h) * sd * 6.3; stakes.push(near(x, z, 5.3) || northKind(x, z) === 4 ? null : [x, H(x, z), z, h]); }
     stakes.forEach((a, k) => {
       if (!a) return; const g = W(a[0], a[2]); g.box(a[0], a[1] - 0.3, a[2], 0.09, 0.09, 1.42, a[3], woodD, PL, { topCol: red }); const b = stakes[k + 1]; if (!b) return;
-      for (const [y, hh] of [[1.0, 0.13], [0.55, 0.1]]) for (let q = 0; q < 8; q++) { const p = (t) => { const v = y - 0.12 * 4 * t * (1 - t); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + v, a[2] + (b[2] - a[2]) * t]; }, A = p(q / 8), B = p((q + 1) / 8); cloth(g, A, B, [A[0], A[1] - hh, A[2]], [B[0], B[1] - hh, B[2]], q % 2 ? red : wht); }
+      fine(a[0], a[2], (g) => { for (const [y, hh] of [[1.0, 0.13], [0.55, 0.1]]) for (let q = 0; q < 8; q++) { const p = (t) => { const v = y - 0.12 * 4 * t * (1 - t); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + v, a[2] + (b[2] - a[2]) * t]; }, A = p(q / 8), B = p((q + 1) / 8); cloth(g, A, B, [A[0], A[1] - hh, A[2]], [B[0], B[1] - hh, B[2]], q % 2 ? red : wht); } });
     });
     if (bends++ % 2 === 0) { // צופים מאחורי הסרט
       const m = Math.floor((i + j) / 2), h = ang(m, 1), n = 3 + (bends % 3); for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2) * 1.15, q = P[m], d = 7.9 + (k % 2) * 0.8, x = q[0] + Math.cos(h) * sd * d + Math.sin(h) * o, z = q[1] + Math.sin(h) * sd * d - Math.cos(h) * o; if (near(x, z, 6.6)) continue; fans.push({ x, z, y: null, h: Math.atan2(q[0] - x, -(q[1] - z)), kind: ['man', 'kid', 'bochur', 'man', 'kid', 'old'][(k + bends) % 6], fan: true, from: 8, to: 18.6 }); }

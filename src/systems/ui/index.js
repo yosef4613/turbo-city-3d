@@ -760,7 +760,8 @@ export default function create() {
     closeHelp() { return help ? help.closeScreen() : false; },
     showBrief(id) { return help ? help.showCard(id, { manual: true }) : false; },
     briefOpen() { return help ? help.cardOpen() : false; },
-    closeBrief() { return help ? help.closeCard('api') : false; },
+    /** pending — גם כרטיס שעוד לא הוצג (הזינוק של הראלי) */
+    closeBrief(o) { return help ? help.closeCard('api', !!(o && o.pending)) : false; },
     // r7-carnav: הניווט של מסך הרכב (carnav.js) — vehicles מצייר אותו בתא: { canvas, warm(), frame(…), stop(), state() }
     carNav: () => carNav,
     // מסלול ה-GPS הנוכחי (קריאה בלבד, עותק): { x, z, label, len, pts:[[x,z]...] } או null

@@ -3,8 +3,8 @@
 // החומר — sharedMaterial (בלי תוכנית שיידר נוספת). בעיר לא מצויר כלום, חוץ מהלהקה הנודדת בדקות שהיא עוברת.
 // אף חיה לא נפגעת: מי שעל הקרקע בורח מרכב לפני שהוא מגיע, ואם הוא כבר ליד — קופץ הצדה ממסלולו.
 import * as THREE from 'three';
-import { gazelle, farmDog, sharedMaterial, setLook } from './farm.js';
-import { ibex, eagle, stork, hoopoe, owl, hedgehog, firefly } from './north_models.js';
+import { gazelle, sharedMaterial, setLook } from './farm.js';
+import { ibex, fox as foxShape, eagle, stork, hoopoe, owl, hedgehog, firefly } from './north_models.js';
 import { animalMesh, put4, pack, ATTRS } from './material.js';
 import { hash } from './kit.js';
 import { PED_CROWDS } from '../../shared/ped_crowds.js';
@@ -16,7 +16,7 @@ const KIND = {
   ibex: { make: ibex, n: 4, far: 260, looks: [['#a48764', 0, '#e8dcc6', 0.5], ['#93764f', 0, '#e0d2b8', 0.5]] },
   gazelle: { make: gazelle, n: 5, far: 260, looks: [['#b98352', 0, '#f3ece0', 0.55], ['#c08e5e', 0, '#f3ece0', 0.55]] },
   eagle: { make: eagle, n: 1, far: 900 }, hoopoe: { make: hoopoe, n: 2, far: 70 }, stork: { make: stork, n: 34, far: 900 },
-  owl: { make: owl, n: 1, far: 90 }, fox: { make: farmDog, n: 1, far: 130, looks: [['#b8602a', 0, '#f3e8da', 0.55]] }, hedgehog: { make: hedgehog, n: 2, far: 32 }, firefly: { make: firefly, n: 36, far: 90 },
+  owl: { make: owl, n: 1, far: 90 }, fox: { make: foxShape, n: 1, far: 130, looks: [['#b8602a', 0, '#f3e8da', 0.55]] }, hedgehog: { make: hedgehog, n: 2, far: 32 }, firefly: { make: firefly, n: 36, far: 90 },
 };
 const KINDS = Object.keys(KIND);
 export const WILD_NAMES = { ibex: 'יעל', gazelle: 'צבי', eagle: 'עיט', hoopoe: 'דוכיפת', stork: 'חסידה', owl: 'ינשוף', fox: 'שועל', hedgehog: 'קיפוד', firefly: 'גחלילית' };
@@ -38,10 +38,11 @@ export function createWild(ctx) {
   let t = 0, tick = 0, on = true, seed = 7, minCar = 99; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
   // ---------- סכנה ----------
-  const me = { x: 0, y: 0, z: 0, foot: true, v: 0, vid: null }, cars = [];
+  const vlist = [], me = { x: 0, y: 0, z: 0, foot: true, v: 0, vid: null }, cars = [];
   function read(dt) {
     const pl = api('player'), p = pl.position(); me.v = me.v * 0.7 + 0.3 * Math.min(20, hyp(p.x - me.x, p.z - me.z) / Math.max(dt, 0.01)); me.x = p.x; me.y = p.y; me.z = p.z; me.foot = pl.mode() === 'foot'; me.vid = pl.vehicle ? pl.vehicle() : null;
-    const l = api('vehicles').list() || []; let c = 0; for (let i = 0; i < l.length; i++) { const v = l[i]; if (v.z > 40 || Math.abs(v.x - me.x) > 260 || Math.abs(v.z - me.z) > 260) continue; const o = cars[c] || (cars[c] = {}); o.x = v.x; o.z = v.z; o.vx = Math.sin(v.heading || 0) * (v.speed || 0); o.vz = -Math.cos(v.heading || 0) * (v.speed || 0); c++; } cars.length = c;
+    if (me.z > 60) { cars.length = 0; return; } // מחוץ לצפון אין מי שיברח
+    const V = api('vehicles'), l = V.listInto ? V.listInto(vlist) || vlist : V.list() || []; let c = 0; for (let i = 0; i < l.length; i++) { const v = l[i]; if (v.z > 40 || Math.abs(v.x - me.x) > 260 || Math.abs(v.z - me.z) > 260) continue; const o = cars[c] || (cars[c] = {}); o.x = v.x; o.z = v.z; o.vx = Math.sin(v.heading || 0) * (v.speed || 0); o.vz = -Math.cos(v.heading || 0) * (v.speed || 0); c++; } cars.length = c;
   }
   const T = { x: 0, z: 0, d: 0, side: false, vx: 0, vz: 0 };
   function threat(x, z, car, foot) {
@@ -112,7 +113,7 @@ export function createWild(ctx) {
 
   // ---------- צעד ----------
   function update(dt) {
-    if (!on) return; tick++; t += dt; if (tick % 3 === 0 || tick < 3) read(dt * 3); const tod = ctx.clock.tod, night = tod > 20.2 || tod < 5.7, day = tod > 7.5 && tod < 18.3, sn = tick % 60 === 1 ? season() : update.sn; update.sn = sn; const mig = sn === 'spring' || sn === 'autumn';
+    if (!on) return; tick++; t += dt; if (tick % 3 === 0 || tick < 3) read(dt * 3); if (me.z > 340 && !flock.on && tick % 60 !== 1) { flock.wait -= dt; if (flock.wait > 0) return; } const tod = ctx.clock.tod, night = tod > 20.2 || tod < 5.7, day = tod > 7.5 && tod < 18.3, sn = tick % 60 === 1 ? season() : update.sn; update.sn = sn; const mig = sn === 'spring' || sn === 'autumn';
     stepStorks(dt, mig, day);
     if (!inNorth(me.x, me.z, 340)) { for (const h of herds) h.on = false; fox.on = false; return; }
     for (const h of herds) { h.on = hyp(h.x - me.x, h.z - me.z) < 340; if (h.on) stepHerd(h, dt, night); }
@@ -137,19 +138,19 @@ export function createWild(ctx) {
       for (const h of herds) if (h.on) for (const a of h.list) wr(h.kind, a.x, a.y + a.hop, a.z, a.yaw, a.pit, 0, a.s, a.ph, a.amp, a.mix, hash(a.i), a.eat * (h.kind === 'gazelle' ? 1.2 : 1.05) * (0.94 + 0.06 * Math.sin(t * 3 + a.i)) * (1 - a.mix), (1 - a.eat) * 0.55 * Math.sin(t * 0.4 + a.i * 2), 0.04, 0);
       if (day) { const a = t * 0.1, r = 120 + 34 * Math.sin(t * 0.031), x = 2150 + Math.cos(a) * r * 0.9, z = -770 + Math.sin(a) * r * 0.62, g = Math.sin(t * 0.37); wr('eagle', x, 104 + 9 * Math.sin(t * 0.07), z, -a + Math.sin(a * 2) * 0.12, 0, -0.22, 1.9, t * 7, g > 0.86 ? 0.5 : 0.03, 1, 0.3, 0, 0, 0, 0.1 + 0.03 * Math.sin(t * 1.3)); }
       if (!night) for (let i = 0; i < 2; i++) { const a = hoops[i]; wr('hoopoe', a.x, a.y, a.z, a.yaw, 0, 0, 1.25, a.ph, a.amp, a.mix, i * 0.4, a.hp * (1 - a.mix), 0, 0, 0.1); }
-      if (mig && day && !flock.on) for (let i = 0; i < REST.n; i++) { // נחות באגם; כשמבריחים אותן — חגות מעל המים וחוזרות
+      if (mig && day && !flock.on && hyp(REST.x - cam.x, REST.z - cam.z) < 420) for (let i = 0; i < REST.n; i++) { // נחות באגם; כשמבריחים אותן — חגות מעל המים וחוזרות
         const b = rest.list[i], k = sm(b.f * 0.3, 0.7 + b.f * 0.3, rest.fly), a = t * 0.16 + i * 0.42, cx = LAKE.x - 20 + Math.cos(a) * 62, cz = LAKE.z + Math.sin(a) * 48, gy = Math.max(H(b.x, b.z), LAKE.y - 0.24), pk = Math.sin(t * 0.5 + i * 1.9) > 0.55; let yaw = b.yaw + 0.5 * Math.sin(t * 0.13 + i); if (k > 0) { const w = -a; yaw += wrap(w - yaw) * Math.min(1, k * 3); }
         wr('stork', b.x + (cx - b.x) * k, gy + (LAKE.y + 20 + (i % 5) * 1.6 - gy) * k, b.z + (cz - b.z) * k, yaw, 0, -0.2 * k, 1.1, k > 0 ? t * 8 + i : 0, k > 0 ? (k < 1 ? 0.75 : Math.sin(t * 0.3 + i) > 0 ? 0.5 : 0.06) : 0, Math.min(1, k * 8), b.f, k > 0 ? 0 : pk ? 1.5 : 0.1, k > 0 ? 0 : 0.5 * Math.sin(t * 0.3 + i * 3), 0, 0.08);
       }
       if (night) {
         wr('owl', VIEW.x - 2.4, H(VIEW.x, VIEW.z) + 0.12 + 2.94, VIEW.z - 5.6, 0.5, 0, 0, 1.15, 0, 0, 0, 0.5, 0, 1.3 * Math.sin(t * 0.35) * sm(0.2, 0.7, Math.abs(Math.sin(t * 0.17))), 0, 0);
-        if (fox.on) wr('fox', fox.x, H(fox.x, fox.z), fox.z, fox.yaw, 0, 0, 0.72, fox.ph, 0.16, 0, 0.5, 0.25, 0, 0.05, 0);
+        if (fox.on) wr('fox', fox.x, H(fox.x, fox.z), fox.z, fox.yaw, 0, 0, 1.05, fox.ph, 0.085, 0, 0.5, 0.25, 0, 0.05, 0);
         for (let i = 0; i < 2; i++) { const g = hogs[i], q = (t * 0.16 + i * 9) % 26, k = q < 13 ? q / 13 : 2 - q / 13, p = houseAt(g.h, g.a[0], g.a[1] + (g.b[1] - g.a[1]) * k), o = houseAt(g.h, g.a[0], g.a[1] + (g.b[1] - g.a[1]) * k + (q < 13 ? 0.1 : -0.1)); wr('hedgehog', p[0], H(p[0], p[1]), p[1], Math.atan2(o[0] - p[0], o[1] - p[1]), 0, 0, 1.1, t * 9, 0.012, 0, 0.5, 0.15 * Math.sin(t * 2), 0.3 * Math.sin(t * 0.9), 0, 0); }
         let G = null, bd = 95; for (const g of GLOW) { const d = hyp(g.x - cam.x, g.z - cam.z); if (d < bd) { bd = d; G = g; } }
         if (G) for (let i = 0; i < KIND.firefly.n; i++) { const f = hash(i + 1), q = hash(i + 40), x = G.x + (f - 0.5) * 2 * G.r + 1.6 * Math.sin(t * 0.23 + i), z = G.z + (q - 0.5) * 2 * G.r + 1.6 * Math.cos(t * 0.19 + i * 2), b = Math.max(0, Math.sin(t * (0.9 + f) + i * 2.3)); if (b < 0.08) continue; wr('firefly', x, H(x, z) + 0.5 + 1.5 * hash(i + 9) + 0.3 * Math.sin(t * 0.6 + i), z, 0, 0, 0, 0.35 + 0.95 * b, 0, 0, 0, 0.5, 0, 0, 0, 0); }
       }
     }
-    let d = 0; for (const k of KINDS) if (n[k]) d++; while (d > MAX_DRAWS) { let w = null; for (const k of KINDS) if (n[k] && (!w || near[k] > near[w])) w = k; n[w] = 0; d--; }
+    let d = 0; for (const k of KINDS) if (n[k]) d++; while (d > (R.quality() === 'low' ? 2 : MAX_DRAWS)) { let w = null; for (const k of KINDS) if (n[k] && (!w || near[k] > near[w])) w = k; n[w] = 0; d--; }
     for (const k of KINDS) { const m = mesh[k], q = n[k]; m.count = q; m.visible = q > 0; if (q) { m.instanceMatrix.needsUpdate = true; m.userData.at[0].needsUpdate = true; m.userData.at[1].needsUpdate = true; } }
     api_.draws = d;
   }

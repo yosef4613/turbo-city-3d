@@ -223,7 +223,10 @@ export function buildNorthStatic(env) {
   { const P = nroad('fields').pts, i = P.length - 9, a = P[i - 1], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l; sign(P[i][0] - tz * 6.6, P[i][1] + tx * 6.6, Math.atan2(-tx, tz), 3.2, 1.2, 1.7, guide([['אגם וכפר', 'up'], ['ראלי היער', 'right']]), { post: iron }); }
   void STONE;
   // סיבוב 2: החצרות, השוליים, הכיכר, שערי הראלי והצופים
-  const kit = { W, G, H, collide, sign, board, bench, lamp, ribbon, disc, rng, stat };
+  // fine — פרטים קטנים: שכבת הפרטים של העיר (env.detail), נבנית רק מקרוב; עבודה אחת לכל 30 מ'
+  const cells = new Map(), fine = (x, z, fn) => { const k = Math.floor(x / 30) + ',' + Math.floor(z / 30), c = cells.get(k); if (c) c.l.push(fn); else cells.set(k, { x, z, l: [fn] }); };
+  const kit = { W, G, H, fine, collide, sign, board, bench, lamp, ribbon, disc, rng, stat };
   stat.people = [...dressVillage(env, kit), ...dressRally(env, kit)];
+  for (const c of cells.values()) env.detail(c.x, c.z, (g) => { for (const fn of c.l) fn(g); }); stat.fine = cells.size;
   return stat;
 }

@@ -7,7 +7,7 @@ const LAKE_R = 1500; // מ' — מהמצפה ומהדרך רואים את האג
 export async function withNorth(lm, { world, env, ctx }) {
   if (!lm || !world.north) return lm;
   const done = lm.done || (lm.done = new Set());
-  const [{ buildNorthStatic }, { createLake }, { createPeople }] = await Promise.all([import('./build.js'), import('./water.js'), import('./people.js')]); // קובץ משלהם (vite.config.js: north-land)
+  const [{ buildNorthStatic }, { createLake }, { createPeople }] = await Promise.all([import('./build.js'), import('./water.js'), import('./people.js')]); // קובץ משלהם (vite.config.js: north-village)
   const stat = buildNorthStatic(env), lake = createLake();
   env.extra.push(lake); done.add('north');
   const folk = createPeople(stat.people, env), PC = [1745, -716, 2350, -480]; delete stat.people; env.extra.push(folk.group); let near = false, cheer = false, chT = 0;

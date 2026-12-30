@@ -24,7 +24,7 @@ const drive = (o) => page.evaluate(async (o) => {
   if (P.vehicle()) P.exit(true);
   const a = o.pts[0], b = o.pts[1], vid = V.spawn(o.type || 'sedan', { x: a[0], z: a[1], heading: Math.atan2(b[0] - a[0], -(b[1] - a[1])) }, { driver: 'none' }); P.teleport(a[0] + 2.4, a[1], 0);
   P.enter(vid, true); T.stepOnly(30);
-  if (o.before) { T.stepOnly(90); I.tap('mission'); T.step(40); o.card = T.api('ui').briefOpen(); T.api('ui').closeBrief(); T.stepOnly(260); o.after = T.api('ui').briefOpen(); }
+  if (o.before) { T.stepOnly(90); I.tap('mission'); T.step(4); for (let k = 0; k < 60; k++) { const a = T.api('missions').active(); o.card = !!(a && !a.scene && !a.intro && /הבנתי, יוצאים לדרך/.test(document.body.innerText)); if (o.card) break; T.stepOnly(30); T.step(3); } T.api('ui').closeBrief({ pending: true }); T.stepOnly(260); o.after = T.api('ui').briefOpen(); }
   const T0 = performance.now(); let i = 0, t = 0, off = 0, still = 0, top = 0, surf = {}, maxOff = 0; const held = { up: 0, down: 0, left: 0, right: 0 }, set = (k, on) => { if (on && !held[k]) { I.hold(k); held[k] = 1; } else if (!on && held[k]) { I.release(k); held[k] = 0; } };
   while (i < o.pts.length - 2 && t < o.max) {
     const p = P.position(), v = V.get(vid), sp = v.speed;
@@ -36,7 +36,7 @@ const drive = (o) => page.evaluate(async (o) => {
    
   }
   for (const k in held) set(k, false); const v = V.get(vid), r = { wall: Math.round((performance.now() - T0) / 1000), done: Math.round((100 * i) / (o.pts.length - 2)), t: Math.round(t), off, maxOff: Math.round(maxOff * 10) / 10, top: Math.round(top * 3.6), dmg: Math.round((v.damage || 0) * 100), at: [Math.round(v.x), Math.round(v.z)], y: Math.round(v.y * 10) / 10, surf, card: o.card, after: o.after };
-  P.exit(true); V.remove && V.remove(vid); return r;
+  P.exit(true); V.despawn(vid); return r;
 }, o);
 const lane = (id, rev) => { const P = nroad(id).pts, o = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, s = rev ? -1 : 1; return [p[0] - ((b[1] - a[1]) / l) * 1.6 * s, p[1] + ((b[0] - a[0]) / l) * 1.6 * s]; }); return rev ? o.reverse() : o; };
 console.log(`עלה אחרי ${Math.round(performance.now() / 1000)} שנ׳`);
@@ -124,7 +124,7 @@ if (has('wild')) {
     for (const a of [0.4, 2.6, 4.6]) {
       const x = h.x + Math.cos(a) * 42, z = h.z + Math.sin(a) * 42, vid = V.spawn('jeep', { x, z, heading: Math.atan2(h.x - x, -(h.z - z)) }, { driver: 'none' }); P.enter(vid, true); T.stepOnly(20); A.reset(); I.hold('up'); let min = 99, moved = 0; const s0 = A.info().herds[i].list.map((q) => [q.x, q.z]);
       for (let k = 0; k < 40; k++) { T.stepOnly(8); const v = V.get(vid), l = A.info().herds[i].list; for (const q of l) min = Math.min(min, Math.hypot(q.x - v.x, q.z - v.z)); }
-      I.clear(); A.info().herds[i].list.forEach((q, j) => { if (Math.hypot(q.x - s0[j][0], q.z - s0[j][1]) > 8) moved++; }); runs.push({ min: Math.round(min * 10) / 10, moved }); P.exit(true); V.remove && V.remove(vid); T.stepOnly(30); }
+      I.clear(); A.info().herds[i].list.forEach((q, j) => { if (Math.hypot(q.x - s0[j][0], q.z - s0[j][1]) > 8) moved++; }); runs.push({ min: Math.round(min * 10) / 10, moved }); P.exit(true); V.despawn(vid); T.stepOnly(30); }
     return { kind: h.kind, on: A.info().herds[i].on, runs };
   }, i);
   for (const i of [0, 1]) { const r = await herd(i); ok(`רכב נכנס לעדר (${r.kind}): בורחים, אף אחד לא נפגע`, r.on && r.runs.every((q) => q.min > 1.9) && r.runs.filter((q) => q.moved >= 2).length >= 2, JSON.stringify(r)); }
