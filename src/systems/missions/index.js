@@ -13,6 +13,7 @@ import { createBuyHint } from './buy_hint.js';
 import { loadSideCode } from './sidestories/lazy.js';
 import { loadStages } from './actions/stage.js';
 import { createFishLines } from './fish_lines.js'; // הדיג בסיפור: שיחות לילה של נחום, והדגים לאי (m23)
+import { createNextDay } from './next_day.js'; // השיחה מכפר הנשר, יום אחרי פרק 8
 import { createShabbat } from './shabbat.js'; // השעון לא נכנס לשבת: כרטיס וממשיכים במוצאי שבת
 import { createHomeLines } from './home_lines.js'; // שורה לכל עליית רמה בבית + ניקוי אחרי טעינה
 import { createLicenses } from './licenses/index.js'; // הרישיונות (r5-careers)
@@ -26,7 +27,7 @@ const CREW_EVS = ['job:completed', 'mission:completed', 'mission:failed', 'activ
 
 export default function create() {
   let ctx = null;
-  let eng = null, fishLines = null, shabbat = null;
+  let eng = null, fishLines = null, nextDay = null, shabbat = null;
   let marks = null;
   let gKey = false;
   let keyTarget = null;
@@ -104,6 +105,7 @@ export default function create() {
       shabbat = createShabbat(ctx, () => !eng.free());
       createHomeLines(ctx, eng, await ctx.data.json('story/missions_home.json').catch(() => null));
       fishLines = createFishLines(ctx, eng, await ctx.data.json('story/fish_lines.json').catch(() => null));
+      nextDay = createNextDay(ctx, eng, await ctx.data.json('story/missions_ch8.json').catch(() => null));
       for (const type of CREW_EVS) ctx.on(type, (e) => eng.crewEvent(type, e || {}));
       ctx.on('core:system-fallback', (e) => { if (e.id === 'render') addToScene(); });
       if (!ctx.test || ctx.params.has('keys')) { keyTarget = window; window.addEventListener('keydown', onKey); }
@@ -129,6 +131,7 @@ export default function create() {
       soft('מרכז הרישוי', () => lic && lic.center && lic.center.update(dt));
       soft('שבת', () => shabbat && shabbat.tick(dt));
       soft('דיג', () => fishLines && fishLines.tick(dt));
+      soft('כפר הנשר', () => nextDay && nextDay.tick(dt));
       soft('תפאורה', () => worldTick(dt));
     },
     frame(alpha, real) {

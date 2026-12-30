@@ -6,6 +6,7 @@
 import { gateAhead } from '../../shared/bigbridges.js';
 import { clamp, lerp, wrapAngle, headingOf, angleLerp } from '../../core/util.js';
 import { createRoadNet } from './graph.js';
+import { near8 } from '../../shared/north8.js';
 import { lineClear } from './sight.js';
 import { planRoute, lanePath, newPilot, followPath, steerTo } from './driver.js';
 import { createPoliceFx } from './fx.js';
@@ -331,7 +332,7 @@ export default function create() {
   }
 
   function manageUnits(P) {
-    const want = !enabled ? 0 : level > 0 ? (t < graceUntil ? 0 : lv('chasers')) : t >= C.patrol.delay ? C.patrol.count : 0;
+    const want = !enabled ? 0 : level > 0 ? (t < graceUntil ? 0 : lv('chasers')) : t >= C.patrol.delay && !near8(P.x, P.z, 120) ? C.patrol.count : 0; // בלי סיור בכפר הנשר: דרכי עפר צרות, ושער לרכב אחד (r8-ch8)
     const active = [...units.values()].filter((u) => u.role === 'chase' || u.role === 'intercept' || u.role === 'patrol');
     const blocks = [...units.values()].filter((u) => u.role === 'block');
     // עודפים — הרחוקים עוזבים
