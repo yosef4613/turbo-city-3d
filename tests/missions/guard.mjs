@@ -616,7 +616,7 @@ try {
     }
     ok('כל המשימות הושלמו', !bad.length, bad.join(' | '));
     ok('משחק נקי — אפס תיקונים', !reps.length, reps.join(', '));
-    const ms = await page.evaluate(() => window.__TC3D.state().missions.ms);
+    const ms = await page.evaluate(() => window.__TC3D.state().missions.avgMs); // avgMs — הממוצע של כל הצעדים; ms הוא רק ~50 האחרונים
     ok('ביצועים: ≤ 0.3 מ"ש לצעד בממוצע', ms <= 0.3, ms + ' מ"ש');
     ok('ו: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 3).join(' | '));
     await page.close();

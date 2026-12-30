@@ -96,7 +96,7 @@ export async function createSea(ctx, core) {
     S.b = b; S.at = b.land ? 'land' : 'berth'; S.home = false; core.hold('sea'); solids(true); prompt(null);
     deck.skipperAt(b, S.ex ? 'mate' : 'helm'); sfx('bump', 0.4);
     document.body.classList.add('sea-crew'); ui.sonar.prime(() => echo(b));
-    deck.board(b, () => { if (S.ex) startExam(); else menu(); });
+    deck.board(b, () => { if (S.ex) startExam(); else if (!b.land) menu(); }); // בשובר הגלים הרשימה נפתחת ב-F ("לאן עכשיו"): כשנפתחה לבד, אותו F בחר את השורה הראשונה והסירה הפליגה
   }
   function stepAshore(done) {
     const b = S.b; ui.hud(null); ui.keys(null); ui.status(null);
