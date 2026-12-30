@@ -91,6 +91,8 @@ export function drawClassOf(o, m, sky, water) {
   // השטח — אחרון במשטחים: הקרקע שמתחת לכבישים, לבסיסים ולמדרכות (city) נדחית בבדיקת העומק (הכבישים מעליה)
   if (/^world/i.test(tn)) return VEG_RE.test(n) ? DRAW.veg : /terrain|world-ground/i.test(n) ? DRAW.flat + 1 : FLAT_RE.test(n) ? DRAW.flat : DRAW.solid;
   if (/^render:water|^tc-water/i.test(tn)) return DRAW.water;
+  // r8-light: הצללית הרחוקה של אי הדקל חבויה מתחת לאי המפורט — אחרי הקרקע שלו (קודם צבעה מסך וחצי ליד המלון, ונשארו ממנה 390 פיקסלים)
+  if (/^city/i.test(tn) && /city-island-far/.test(n)) return DRAW.flat + 1;
   if (/^city/i.test(tn) && /city-(ground|base|marks)|apron|runway|taxiway|road/i.test(n)) return DRAW.flat;
   return DRAW.solid;
 }
