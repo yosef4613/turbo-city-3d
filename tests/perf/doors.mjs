@@ -86,7 +86,7 @@ async function profStop() {
     for (const [s, d] of longs.filter(([a, b]) => a + b > profT0).sort((a, b) => b[1] - a[1]).slice(0, 6)) {
       const m = new Map();
       for (let i = 0; i < ts.length; i++) if (ts[i] >= s && ts[i] <= s + d) { const seen = new Set(); let id = profile.samples[i]; while (id != null) { const q = by.get(id); const k = `${q.callFrame.functionName || '(anon)'} @${srcOf(q.callFrame.url, q.callFrame.lineNumber)}`; if (!seen.has(k) && q.callFrame.functionName !== '(root)') { seen.add(k); m.set(k, (m.get(k) || 0) + (profile.timeDeltas[i] || 0) / 1000); } id = par.get(id); } }
-      inLong.push(`${Math.round(d)} מ"ש: ` + [...m].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${Math.round(v)} ${k}`).join(' · '));
+      inLong.push(`${Math.round(d)} מ"ש: ` + [...m].sort((a, b) => b[1] - a[1]).slice(0, Number(arg('--lines', 14))).map(([k, v]) => `${Math.round(v)} ${k}`).join(' · '));
     } }
   const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${Math.round(v)} ${k}`);
   return { self: top(self, 18), file: top(file, 14), incl: top(incl, 40), inLong };
@@ -204,6 +204,9 @@ if (SEGS.includes('houseup')) {
     await page.evaluate(() => window.__TC3D.api('home').endPeek()); await page.waitForTimeout(1500);
   }
 }
+// --trace קובץ — מה הדפדפן עצמו עשה (פריסה, ציור, פענוח) מכאן ועד הסוף: כל אירוע מעל 40 מ"ש בחוט הראשי
+const TRACE = arg('--trace', null);
+if (TRACE) await browser.startTracing(page, { path: TRACE, categories: ['devtools.timeline', 'blink', 'cc', 'v8', 'toplevel'] });
 // ================= קפיצות, משימות, עבודות, סרט (r4-stall-warp) =================
 // קפיצה דרך התפריט של F4 עצמו (כמו השחקן): פותחים, ולוחצים על השורה לפי תחילת השם
 const f4 = (name) => page.evaluate((name) => {
@@ -344,5 +347,11 @@ if (SEGS.includes('quality')) {
 if (errs.length) console.log('שגיאות עמוד:', errs.slice(0, 5));
 if (argv.includes('--warns')) console.log('אזהרות:', warns.slice(0, 20));
 if (OUT) fs.writeFileSync(OUT, JSON.stringify({ q: Q, cpu: CPU, approach: APPROACH, draw: DRAW, results }, null, 1));
+if (TRACE) {
+  await browser.stopTracing();
+  const ev = JSON.parse(fs.readFileSync(TRACE, 'utf8')).traceEvents, mt = ev.find((e) => e.name === 'thread_name' && e.args.name === 'CrRendererMain');
+  const t0 = ev.reduce((a, e) => (e.ts > 0 && e.ts < a ? e.ts : a), Infinity);
+  for (const e of ev.filter((e) => e.ph === 'X' && e.pid === mt.pid && e.tid === mt.tid && e.dur > 40000).sort((a, b) => a.ts - b.ts || b.dur - a.dur)) console.log(`${((e.ts - t0) / 1e6).toFixed(2)}s ${(e.dur / 1000).toFixed(0)} ${e.name} ${JSON.stringify(e.args).slice(0, 160)}`);
+}
 await browser.close(); await server.close();
 process.exit(errs.length ? 1 : 0);

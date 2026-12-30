@@ -146,7 +146,10 @@ await page.evaluate(({ TH, FPS, DRAW, NOFIN, NOYIELD, LEGSEC }) => {
 }, { TH, FPS, DRAW, NOFIN: argv.includes('--nofinish'), NOYIELD: argv.includes('--noyield'), LEGSEC: Number(arg('--legsec', 150)) });
 
 // הקטעים. כל אחד מתחלק ל"רגליים" קצרות, כדי שהפרופיל של כל אחת יהיה קטן
-const TOUR = ['airport_terminal', 'hills_lookout', 'airport_terminal', 'port_gate', 'port_containers', 'promenade', 'marina', 'beach', 'island_harbor', 'lighthouse', 'island_bridge', 'old_town_market', 'city_square', 'sky_tower', 'mall', 'hospital', 'ring_road_north', 'hills_road_top', 'gas_station_2', 'science_museum', 'police_hq', 'racetrack', 'stadium', 'gas_station_4', 'ring_road_south', 'airport_terminal', 'garage_turbo', 'twin_towers', 'fire_station', 'port_gate', 'hills_lookout', 'city_square', 'airport_terminal'];
+// --tour smooth — המסלול של r8-smooth: הכיכר, העיר העתיקה, גשר האי הלוך וחזור, הגשר התלוי, החווה, הכביש המהיר, שדה התעופה. או רשימת מקומות עם פסיקים
+const SMOOTH = ['city_square', 'old_town_market', 'island_bridge', 'island_harbor', 'old_town_market', 'river_bridge_suspension', 'city_square', 'turbo_farm', 'ring_road_north', 'hospital', 'ring_road_south', 'airport_terminal', 'city_square'];
+const TR = arg('--tour', null);
+const TOUR = TR ? (TR === 'smooth' ? SMOOTH : TR.split(',')) : ['airport_terminal', 'hills_lookout', 'airport_terminal', 'port_gate', 'port_containers', 'promenade', 'marina', 'beach', 'island_harbor', 'lighthouse', 'island_bridge', 'old_town_market', 'city_square', 'sky_tower', 'mall', 'hospital', 'ring_road_north', 'hills_road_top', 'gas_station_2', 'science_museum', 'police_hq', 'racetrack', 'stadium', 'gas_station_4', 'ring_road_south', 'airport_terminal', 'garage_turbo', 'twin_towers', 'fire_station', 'port_gate', 'hills_lookout', 'city_square', 'airport_terminal'];
 const legs = [];
 for (const s of SEGS) {
   if (s === 'drive') {
