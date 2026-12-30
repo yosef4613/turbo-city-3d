@@ -114,6 +114,11 @@ export function install() {
       for (const c of o.children) visit(c, s);
     };
     visit(root, false);
+    // שכבת הפרטים (גגוני כניסה, פנסי קיר, מעקות גשרים, מסילה) נבנית במשחק רק מקרוב — בונים אותה כאן כולה
+    if (scope.all) for (const g of C.detailScan()) {
+      const a = g.p, E = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+      meshes.push({ name: 'city-detail', matrixWorld: { elements: E }, geometry: { index: null, attributes: { position: { array: a, count: g.count, getX: (i) => a[i * 3], getY: (i) => a[i * 3 + 1], getZ: (i) => a[i * 3 + 2] } } } });
+    }
     for (const o of meshes) {
       const P = o.geometry.attributes.position, I = o.geometry.index;
       if (!P.array.length) continue;
