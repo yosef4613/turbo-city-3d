@@ -530,7 +530,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
     readyIn: (p) => (ground ? ground.readyIn(p) : Math.max(0, 180 - p.t)),
   };
   if (nextKind === 'arr') planNext();   // הנחיתה הראשונה — כבר על הלוח
-  function update(dt) {
+  let gT = 0, gN = 0;
+  function update(dt, far = false) {
     simT += dt;
     seePlayer();
     schedule();
@@ -539,7 +540,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
       step(p, dt);
       p.vx = (p.x - p.px) / dt; p.vyw = (p.y - p.py) / dt; p.vz = (p.z - p.pz) / dt;
     }
-    if (ground) { try { ground.update(dt, planes); } catch (e) { if (ctx && ctx.warn) ctx.warn('שירותי הקרקע: ' + e.message); ground = null; } }
+    gT += dt; gN++;
+    if (ground && (!far || gN >= 4 || (ground.job && ground.job.active()))) { const g = gT; gT = gN = 0; try { ground.update(g, planes); } catch (e) { if (ctx && ctx.warn) ctx.warn('שירותי הקרקע: ' + e.message); ground = null; } }
     flights.update(planes, fidsInfo, dt);
     fidsT += dt;
     if (fidsT >= 2) { fidsT = 0; emit('airport:flights', flights.rows()); }

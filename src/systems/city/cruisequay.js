@@ -250,6 +250,7 @@ export function withCruiseQuay(lm, { world, env, ctx }) {
     for (const b of S.solids) call('city', 'removeSolid', b);
     S.solids = (on ? OPEN : GATE).map((b) => call('city', 'addSolid', { ...b })).filter(Boolean);
   }
+  let idle = false;
   function step(dt) {
     if (!S.ship) { if (!PORT.fleet) return; S.ship = PORT.fleet.find((s) => s.kind === 'cruise') || null; if (!S.ship) return; }
     const sh = S.ship, ph = sh.phases[sh.ph], docked = ph.kind === 'dock' && ph.quay != null, want = docked && sh.t > 6 && sh.t < ph.t - 12;
@@ -257,6 +258,8 @@ export function withCruiseQuay(lm, { world, env, ctx }) {
     const on = S.amt > 0.985;
     if (on !== S.down) setDown(on);
     if (on) S.walkT += dt; else if (S.amt === 0) S.walkT = 0;
+    if (!on) { if (!idle) { idle = true; for (let i = 0; i < WALK_N; i++) F.walkers[i].hidden = true; } return; } // בלי גשרון אין הולכים
+    idle = false;
     // ההולכים: דקה וחצי יורדים, ואחר כך עולים; כולם נכנסים או יוצאים בדלתות, אף אחד לא נעלם באמצע הדרך
     const out = S.walkT < 95, tw = out ? S.walkT : S.walkT - 95, left = ph.t - 12 - sh.t;
     for (let i = 0; i < WALK_N; i++) {
