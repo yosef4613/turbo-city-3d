@@ -1,5 +1,5 @@
 // r9-cars-a: סטיישנים ומונית המיניוואן (הפורמט — looks_a.js)
-import { fine } from './looks_a_kit.js';
+import { fine, wrapper } from './looks_a_kit.js';
 // מסילת גג: מוט רציף מעל שפת הגג, ורגליים (feet — מרחקים מהחרטום)
 function rail(h, d0, d1, o) {
   if (h.lod) return;
@@ -82,18 +82,6 @@ function cab(h) {
     K.well([[-0.66, 0.255], [0.66, 0.255]], [[-0.6, 0.375], [0.6, 0.375]], { one, at: 'R', m: 'trim', rim: 0.02, out: 0.02, off: 0.014, n: [16, 2], want: nR });
     K.ruled('tail', [[0.7, 0.41], [0.8, 0.41]], [[0.7, 0.432], [0.8, 0.432]], { at: 'R', n: [3, 1], off: 0.006 });
   }
-}
-// קו שעוטף את הפינה: מהנקודה x0 על החזית (או האחור) ועד המרחק d1 על הצד. y0 → y1 לאורכו. הנקודות מהפח עצמו
-function wrapper(K, at) {
-  const G = at === 'R' ? K.R : K.F, L = K.S.L, sg = at === 'R' ? -1 : 1, D = (q) => q[2] + K.hL, e = K.S.W / 2;
-  return (x0, d1, y0, y1 = y0, n = 5) => {
-    const P = []; let d = 0;
-    for (let i = 0; i <= n; i++) { const x = x0 + (e * 0.85 - x0) * i / n; if (x < x0) break; const q = G(x, y0); d = D(q); P.push([x, y0, d]); }
-    if (x0 >= e * 0.85) { d = D(G(x0, y0)); P.push([x0, y0, d]); }
-    for (let i = 1; i <= n; i++) { const t = i / n, dd = d + (d1 - d) * t; if ((dd - d) * sg < 0) break; const q = K.SD(dd, y0, 1); P.push([q[0], y0, dd]); }
-    void L; const s = [0]; for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2])); const l = s[s.length - 1] || 1;
-    return P.map((p, i) => [p[0], y0 + (y1 - y0) * s[i] / l, p[2]]);
-  };
 }
 function allroad(h) {
   const K = fine(h), { near, lod, S, B, A, lin, SX, patch, disc, ruled, line, nR, lerp } = K, one = 1, FW = wrapper(K), RW = wrapper(K, 'R'), at = 'R';
@@ -228,7 +216,7 @@ export const WAGON_A = {
   allroad: {
     d: { L: 4.87, W: 1.88, H: 1.66, wb: 2.75, of: 0.94, hood: 1.3, ws: 0.83, roof: 2.23, rw: 0.36, nose: 1.0, belt: 1.07, tail: 1.08, gc: 0.22, wd: 0.74 },
     doors: [[2.45, 3.41], [1.34, 2.444]],
-    ds: { tumble: 0.13, rim: 'a_allroad', feat: ['cladding'], noHead: 1, noTail: 1, noThird: 1, noPipe: 1, ownMirror: 1, tailgate: 1, privacy: 2.5, own: { flange: 1, handle: 1, back: 1, seams: 1 }, hatch: { y: 0.632, x: 0.7 } },
+    ds: { tumble: 0.13, rim: 'a_allroad', feat: ['cladding'], noHead: 1, noTail: 1, noThird: 1, noPipe: 1, ownMirror: 1, mir: 0, tailgate: 1, privacy: 2.5, own: { flange: 1, handle: 1, back: 1, seams: 1 }, hatch: { y: 0.632, x: 0.7 } },
     nu: {
       top: [[0, 0.93], [0.07, 1.0], [0.3, 1.075], [0.8, 1.135], [1.3, 1.175, 1], [1.72, 1.435], [2.08, 1.605], [2.4, 1.65], [3.0, 1.66], [3.7, 1.648], [4.36, 1.605, 1], [4.7, 1.12, 1], [4.87, 1.08]],
       sh: [[0, 0.92], [0.3, 1.05], [0.8, 1.06], [1.3, 1.062], [2.4, 1.075], [3.6, 1.09], [4.3, 1.095], [4.7, 1.075], [4.87, 1.03]],
@@ -245,7 +233,7 @@ export const WAGON_A = {
   jogger: {
     d: { L: 4.55, W: 1.78, H: 1.63, wb: 2.9, of: 0.82, hood: 1.1, ws: 0.62, roof: 2.54, rw: 0.17, nose: 0.94, belt: 1.07, tail: 1.08, gc: 0.2, wd: 0.66 },
     doors: [[2.28, 3.18], [1.05, 2.274]],
-    ds: { tumble: 0.11, rim: 'a_jogger', feat: ['cladding'], noHead: 1, noTail: 1, noThird: 1, noPipe: 1, ownMirror: 1, tailgate: 1, privacy: 2.3, own: { flange: 1, handle: 1, back: 1, seams: 1 }, hatch: { y: 0.6, x: 0.66 } },
+    ds: { tumble: 0.11, rim: 'a_jogger', feat: ['cladding'], noHead: 1, noTail: 1, noThird: 1, noPipe: 1, ownMirror: 1, mir: 0, tailgate: 1, privacy: 2.3, own: { flange: 1, handle: 1, back: 1, seams: 1 }, hatch: { y: 0.6, x: 0.66 } },
     nu: {
       top: [[0, 0.87], [0.07, 0.938], [0.3, 1.035], [0.7, 1.105], [1.1, 1.145, 1], [1.42, 1.4], [1.74, 1.545], [2.1, 1.578], [2.86, 1.57], [3.04, 1.625], [3.6, 1.63], [4.26, 1.6, 1], [4.43, 1.13, 1], [4.55, 1.09]],
       sh: [[0, 0.86], [0.3, 1.0], [0.7, 1.04], [1.1, 1.05], [2.3, 1.065], [3.2, 1.08], [3.42, 1.125], [3.6, 1.145], [4.2, 1.15], [4.42, 1.1], [4.55, 1.05]],
@@ -261,7 +249,7 @@ export const WAGON_A = {
   // המונית הלונדונית החשמלית: גג גבוה ומעוגל, קבינה זקופה, פנסים עגולים, גריל זקוף, כנף מצוירת בקו נפרד
   taximpv: {
     d: { L: 4.86, W: 1.87, H: 1.85, wb: 2.98, of: 0.86, hood: 1.2, ws: 0.64, roof: 2.68, rw: 0.2, nose: 1.0, belt: 1.14, tail: 1.16, gc: 0.17, wd: 0.7 },
-    ds: { tumble: 0.12, rim: 'a_taximpv', feat: ['taxiSign'], noHead: 1, noTail: 1, noThird: 1, ownMirror: 1, noPipe: 1, own: { flange: 1, handle: 1, back: 1 } },
+    ds: { tumble: 0.12, rim: 'a_taximpv', feat: ['taxiSign'], noHead: 1, noTail: 1, noThird: 1, ownMirror: 1, mir: 0, noPipe: 1, own: { flange: 1, handle: 1, back: 1 } },
     nu: {
       top: [[0, 0.93], [0.06, 1.02], [0.3, 1.1], [0.7, 1.175], [1.2, 1.235, 1], [1.52, 1.545], [1.84, 1.745], [2.25, 1.825], [2.8, 1.85], [3.6, 1.835], [4.2, 1.77], [4.52, 1.69, 1], [4.72, 1.25, 1], [4.86, 1.21]],
       sh: [[0, 0.9], [0.3, 1.0], [0.75, 1.085], [1.2, 1.115], [2.4, 1.13], [3.6, 1.15], [4.4, 1.17], [4.72, 1.15], [4.86, 1.1]],
