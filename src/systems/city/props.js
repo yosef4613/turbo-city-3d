@@ -389,11 +389,9 @@ export function buildProps(world, net, signalHeads, env, mats) {
     const low = env.quality === 'low', r = ren(), cap = (r && r.capabilities && r.capabilities.maxTextureSize) || 8192;
     board.fit = { rows: low ? 700 : 1080, atlas: low ? 0.8 : 1, maxH: Math.min(cap, low ? 4096 : 6144), ground: (x, z) => env.H(x, z) };
   }
-  if (!env.sync) board.lazy = env.brands.deferLogos;
-  const boardMesh = board.finish('city-signs'); board.lazy = null;
+  const boardMesh = board.finish('city-signs');
   if (boardMesh) group.add(boardMesh);
   function* paintSigns() {
-    yield* board.settle(env.brands.readyLogos);
     for (const [cell, fn] of paints.splice(0)) { board.paint(cell, fn); yield; }
     if (board.tex) board.tex.needsUpdate = true;
   }

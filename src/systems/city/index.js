@@ -30,6 +30,7 @@ import { seeThrough } from '../../shared/see_through.js';
 import { takePrebuilt } from '../../core/prebuild.js';
 import { early, fillWhile, takeEarly } from '../../core/early.js';
 import { cached } from '../../core/boot_cache.js';
+import { signNames } from '../../shared/train_names.js';
 import { goodsTexSteps } from './street/goods_tex.js';
 import { RAW as CAR_RAW } from './street/parked_kinds.js';
 import { createLeft } from './street/left.js';
@@ -1450,6 +1451,8 @@ export default function create() {
       hFn = (ctx.status('world') === 'ok' && ctx.api('world').heightFn && ctx.api('world').heightFn()) || null;
       mats = makeMaterials(true);
       if (!U.uGoodsTex.value) early('city.goods', goodsTexSteps(await cached('city.goods')));
+      // האטלס של הרכבות (~0.25 שנ' ציור): גם הוא בזמן ההמתנה לכבישים; traffic לוקח אותו (takeEarly)
+      if (world.rail && world.rail.version === 2) try { const [m, q] = await Promise.all([import('../traffic/train_mesh.js'), import('../traffic/train_paints.js')]); early('train.atlas', m.atlasSteps(signNames(world.rail), q.PAINTS, await cached('train.atlas'))); } catch { /* הרכבות יציירו בעצמן */ }
       const keep = (t) => { if (t && ctx.api('render').keepTexture) ctx.api('render').keepTexture(t); };
       keep(U.uGndTex.value); // 8 ו-10 מ"ב — אחרי ההעלאה לא נחוצים בזיכרון
       startPacker();
@@ -1486,7 +1489,7 @@ export default function create() {
         brands,
         vehicleSize: (type) => { const V = ctx.api('vehicles'); return V.spec ? V.spec(type) : null; },
         vehiclePos: (vid) => { const v = ctx.api('vehicles').get(vid); return v ? { x: v.x, z: v.z } : null; },
-        sync: !!(ctx.sync ?? ctx.test), mats, net, dealer, shuls, aquarium,
+        mats, net, dealer, shuls, aquarium,
         poi: (id) => (world.poi || []).find((p) => p.id === id) || null,
         extra: [],
         primes: [], // אטלסים שעולים לכרטיס ברצועות בסוף הבנייה (airport)

@@ -6,9 +6,9 @@
 //   keepCached('שם', value)      — אחרי חישוב. הערך מועתק מיד, אז מותר לשנות אותו אחר כך
 //   bootCacheOk(good)            — העלייה הסתיימה (good — אף מערכת לא נפלה לגיבוי). אחרת הפתיחה הבאה מחשבת הכול מחדש ומחליפה את מה ששמור
 const DB = 'tc3d-boot', FLAG = 'tc3d.boot.try', WAIT_MS = 4000;
-const NAMES = ['traffic.net', 'city.goods', 'world.parks'];
+const NAMES = ['traffic.net', 'city.goods', 'world.parks', 'train.atlas'];
 // תוצאות של ה-Worker (core/prebuild.js), ארוזות: 1 — תלויות בקוד בלבד, 2 — גם בנתוני העולם. ה-Worker כותב אותן בעצמו (interior_worker.js)
-const JOBS = { 'world.ground': 1, 'city.kinds': 1, 'npc.all': 1, 'npc.all#warm': 1, 'vehicle.near': 1, 'airport.fleet': 1, 'water.normal': 1, 'water.mask': 1, 'city.roads': 2, 'train.atlas': 2 };
+const JOBS = { 'world.ground': 1, 'city.kinds': 1, 'npc.all': 1, 'npc.all#warm': 1, 'vehicle.near': 1, 'airport.fleet': 1, 'water.normal': 1, 'water.mask': 1, 'city.roads': 2 };
 const HAVE = 'tc3d.boot.have';
 let have = false; // הפתיחה הקודמת של אותה בנייה הסתיימה: שווה לחכות לתשובה לפני ששולחים ל-Worker
 let on = false, code = '', dataV = '', dbP = null, dbNow = null, slow = null;

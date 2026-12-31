@@ -7,6 +7,8 @@
 // · farParts — הגרסה למרחק (השכבה הרחוקה, farcars.shape): אותה צללית ואותם צבעים, ~300 משולשים, בלי טקסטורה.
 // המידות והמיקומים (אורך, רוחב, גובה, דלתות) — כמו קודם; הקרון פונה ל-‎−Z, הרציף בצד +X.
 import * as THREE from 'three';
+import { drain } from '../../shared/slice.js';
+import { keepCached } from '../../core/boot_cache.js';
 import { FONT, AW, R, inset, CELL, builder, paintPalette } from './train_kit.js';
 import { buildCar, curve, st, hx, mixTo, paintNose, signUV } from './train_car.js';
 export { setSigns, prepSigns } from './train_car.js';
@@ -28,26 +30,18 @@ const UV = {
   ...CELL,
 };
 
-let ready = null; // הפיקסלים שה-Worker צייר (trainAtlasPixels), מהטעינה הזאת או מהפתיחה הקודמת — לציור הבא בלבד
-export const primeTrainAtlas = (px) => { ready = px; };
+let ready = null; // האטלס שכבר צויר בזמן שהעיר חיכתה לכבישים (atlasSteps, ‏core/early.js), לרכבות הבאות בלבד
+export const primeTrainAtlas = (a) => { ready = a; };
 export function createTrainAtlas(names, o = {}) {
-  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, old = ready; ready = null;
-  if (old && old.g && old.e && old.g.length === AW * N * 4 && old.e.length === AW * N) {
-    const cv = mk(AW, N), em = mk(AW / 2, N / 2), g = cv.getContext('2d'), e = em.getContext('2d');
-    g.putImageData(new ImageData(old.g, AW, N), 0, 0); e.putImageData(new ImageData(old.e, AW / 2, N / 2), 0, 0); e.scale(0.5, 0.5);
-    return atlasOf(cv, em, g, e);
-  }
-  const { cv, em, g, e } = drawAtlas(names, o.paint, mk);
-  return atlasOf(cv, em, g, e);
+  const a = ready || drain(atlasSteps(names, o.paint)); ready = null;
+  return atlasOf(a.cv, a.em, a.g, a.e);
 }
-/** אותו ציור ב-Worker (core/interior_jobs.js · 'train.atlas'), כפיקסלים; null — אין OffscreenCanvas, והחוט הראשי מצייר */
-export function trainAtlasPixels(names, paint) {
-  if (typeof OffscreenCanvas === 'undefined') return null;
-  const { g, e } = drawAtlas(names, paint, (w, h) => new OffscreenCanvas(w, h));
-  return { g: g.getImageData(0, 0, AW, N).data, e: e.getImageData(0, 0, AW / 2, N / 2).data };
-}
-function drawAtlas(names, paint, mk) {
-  const cv = mk(AW, N), em = mk(AW / 2, N / 2), g = cv.getContext('2d'), e = em.getContext('2d');
+/** הציור בחתיכות. old — הפיקסלים מהפתיחה הקודמת (core/boot_cache.js) */
+export function* atlasSteps(names, paint, old = null) {
+  const cv = document.createElement('canvas'); cv.width = AW; cv.height = N;
+  const em = document.createElement('canvas'); em.width = AW / 2; em.height = N / 2;
+  const g = cv.getContext('2d'), e = em.getContext('2d');
+  if (old && old.g && old.e && old.g.length === AW * N * 4 && old.e.length === AW * N) { g.putImageData(new ImageData(old.g, AW, N), 0, 0); e.putImageData(new ImageData(old.e, AW / 2, N / 2), 0, 0); e.scale(0.5, 0.5); return { cv, em, g, e }; }
   e.scale(0.5, 0.5);
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, AW, N);
   e.fillStyle = '#000000'; e.fillRect(0, 0, AW, N);
@@ -178,12 +172,15 @@ function drawAtlas(names, paint, mk) {
   rect(g, '#fffdf2', 800, 416, 64, 64); rect(e, '#fff4d8', 800, 416, 64, 64);
   rect(g, '#ff2a1c', 864, 416, 64, 64); rect(e, '#ff1408', 864, 416, 64, 64);
   rect(g, '#f4f6f4', 928, 416, 64, 64); rect(e, '#ffeec4', 928, 416, 64, 64);
+  yield;
   paintNose(g, URBAN, 0, 704, 384, 256); // החרטום: כל פיקסל לפי המקום שלו על המשטח
   // ---- הזכוכית השקופה: פסי השתקפות אלכסוניים דקים על רקע שקוף ----
   g.clearRect(1280, 512, 128, 128); g.save(); g.beginPath(); g.rect(1280, 512, 128, 128); g.clip(); g.fillStyle = '#cfe2ee';
   for (const [x, w] of [[22, 2], [40, 5], [50, 2], [84, 1.5], [104, 3]]) { g.beginPath(); g.moveTo(1280 + x + 34, 512); g.lineTo(1280 + x + 34 + w, 512); g.lineTo(1280 + x + w - 20, 640); g.lineTo(1280 + x - 20, 640); g.fill(); }
   g.restore();
-  for (const p of paint || []) p(g, e);
+  for (const p of paint || []) { yield; p(g, e); }
+  yield;
+  keepCached('train.atlas', { g: g.getImageData(0, 0, AW, N).data, e: e.getImageData(0, 0, AW / 2, N / 2).data });
   return { cv, em, g, e };
 }
 function atlasOf(cv, em, g, e) {

@@ -11,9 +11,8 @@ import { RAIL, railPath } from '../../shared/rail.js';
 import { stationPlan, PLAT_UP, IN, OUT } from '../../shared/railstation.js';
 import { createTrainAtlas, DOOR_W } from './train_mesh.js';
 import { signNames, shortStation as short } from '../../shared/train_names.js';
-import { paint as paintIC } from './train_ic.js';
-import { paint as paintSteam } from './train_steam.js';
-import { paint as paintFreight, buildFreightLoco, buildFlat, buildTank } from './train_freight.js';
+import { PAINTS } from './train_paints.js';
+import { buildFreightLoco, buildFlat, buildTank } from './train_freight.js';
 import { KINDS, LINES, slotKind, buildConsist, setDoors, showSigns, spinWheels } from './train_fleet.js';
 import { createRailWalk } from './rail_walk.js';
 import { createRailBoard } from './rail_board.js';
@@ -58,7 +57,7 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
   const runTime = (q, s0, s1, dir) => { const i = Math.floor(P.wrap(s0) / DS), j = Math.floor(P.wrap(s1) / DS), T = q.t[NS], d = dir > 0 ? q.t[j] - q.t[i] : q.t[i] - q.t[j]; return d < 0 ? d + T : d; };
 
   // ---- האטלס, והרכבות עצמן ----
-  const atlas = createTrainAtlas(signNames(R), { paint: [paintIC, paintSteam, paintFreight] });
+  const atlas = createTrainAtlas(signNames(R), { paint: PAINTS });
   let nightN = 0, nightV = -1, board = null;
   function night() { if (nightN++ % 30) return; const Rn = ctx.api('render'), n = Rn && Rn.isNight && Rn.isNight() ? 1 : 0; if (n !== nightV) { nightV = n; atlas.night(n); if (board) board.night(n); } }
   const stopsAt = (kind, i) => { const L = KINDS[kind].stops; return !L || L.includes(stations[i].id); };
