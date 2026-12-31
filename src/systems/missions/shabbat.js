@@ -1,6 +1,5 @@
-// כניסת השבת או החג: השעון נעצר ב-17:59 של יום שישי (core/clock.js). כשהשחקן פנוי — מסך שקט עם "שבת שלום", וממשיכים במוצאי שבת.
+// כניסת השבת: השעון נעצר ב-17:59 של יום שישי (core/clock.js). כשהשחקן פנוי — מסך שקט עם "שבת שלום", וממשיכים במוצאי שבת.
 // באמצע משימה, שיחה, עבודה או קטע מצולם — מחכים עד שזה נגמר, והשעון עומד. ברכב נוסע: מחכים לעצירה, ואחרי 45 שנ' עוצרים אותו מאחורי המסך השחור.
-import { restCard } from '../../shared/shabbat.js';
 export function createShabbat(ctx, busy) {
   const api = (id) => ctx.api(id);
   ctx.clock.keeper = true;
@@ -21,7 +20,7 @@ export function createShabbat(ctx, busy) {
         return;
       }
       t += dt;
-      if (!passed && t > 0.6) { passed = true; still(); const card = restCard(ctx.clock.day); ctx.clock.pass(); if (api('ui').fadeText) api('ui').fadeText(card.title, card.sub); }
+      if (!passed && t > 0.6) { passed = true; still(); ctx.clock.pass(); if (api('ui').fadeText) api('ui').fadeText('שבת שלום', 'ממשיכים במוצאי שבת'); }
       if (t > 3.6) { t = -1; wait = 0; lock(false); api('ui').fade(false, 900); setTimeout(() => { try { if (t < 0 && api('ui').fadeText) api('ui').fadeText(null); } catch { /* */ } }, 1000); }
     },
   };
