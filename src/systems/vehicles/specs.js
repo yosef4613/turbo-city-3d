@@ -379,12 +379,12 @@ const X = {
   taximpv: {
     q: 'VS-TX-02', name: 'מונית מיניוואן', cat: 'service', kind: 'car', seats: 7, mass: 1750, power: 140, vmax: 50, drive: 'fwd', mu: 1.06, gears: 6, colors: [P.yellow], livery: 'taxi',
     d: { L: 4.8, W: 1.85, H: 1.72, wb: 2.9, of: 0.95, hood: 0.92, ws: 0.95, roof: 2.45, rw: 0.2, trunk: 0.28, nose: 0.88, belt: 1.04, tail: 1.02, gc: 0.16, wd: 0.68 },
-    ds: { zf: 0.1, pf: 3.4, zr: 0.04, pr: 6, fl: 0.6, hl: 'wrap', gr: 'slit', tl: 'vert', doors: 4, tumble: 0.1, rim: 'van', feat: ['taxiSign'] }, tyre: 0.23,
+    ds: { zf: 0.1, pf: 3.4, zr: 0.04, pr: 6, fl: 0.6, hl: 'wrap', gr: 'slit', tl: 'vert', doors: 4, tumble: 0.1, rim: 'aero' /* עם 'van' הרכב עובר 15,000 משולשים */, feat: ['taxiSign'] }, tyre: 0.23,
   },
   policesuv: {
     q: 'VS-PL-02', name: 'ניידת שטח', cat: 'service', kind: 'car', seats: 5, mass: 2100, power: 250, vmax: 60, drive: 'awd', mu: 1.15, gears: 6, colors: [P.pearl], livery: 'police', siren: true,
     d: { L: 4.9, W: 1.95, H: 1.75, wb: 2.88, of: 0.94, hood: 1.22, ws: 0.66, roof: 2.42, rw: 0.25, trunk: 0.35, nose: 0.94, belt: 1.11, tail: 1.09, gc: 0.21, wd: 0.76 },
-    ds: { zf: 0.09, pf: 4.6, zr: 0.05, pr: 5.5, fl: 1.5, hl: 'split', gr: 'big', tl: 'vert', doors: 4, tumble: 0.12, rim: 'twin5', feat: ['pushguard', 'beacon'] }, tyre: 0.26,
+    ds: { zf: 0.09, pf: 4.6, zr: 0.05, pr: 5.5, fl: 1.5, hl: 'split', gr: 'big', tl: 'vert', doors: 4, tumble: 0.12, rim: 'offroad' /* כמו taximpv */, feat: ['pushguard', 'beacon'] }, tyre: 0.26,
   },
   maint: {
     q: 'VS-MN-01', name: 'טנדר תחזוקה', cat: 'service', kind: 'car', seats: 5, mass: 2200, power: 150, vmax: 47, drive: 'rwd', mu: 1.05, gears: 6, colors: ['#F08A1C'], livery: 'maint',

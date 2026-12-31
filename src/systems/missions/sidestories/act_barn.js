@@ -13,7 +13,7 @@ import { REAL as K, KEY } from '../actions/real.js';
 import { here } from '../actions/kit.js';
 import { createSpot } from '../actions/world_spot.js';
 import { addFx, removeFx, groundY, box, cyl, mat, padMesh, tiltModel, ease } from '../jobs/fx.js';
-import { BARN, parts, pullTarp, maker, vmat, SOLIDS, DOOR_SHUT, DOOR_OPEN } from './barn_build.js';
+import { BARN, parts, pullTarp, maker, vmat, SOLIDS, DOOR_SHUT, DOOR_OPEN, beamMat } from './barn_build.js';
 
 const S = 'ss_barn', EL = 'ss_elazar', AR = 'ss_arie', ROLE = 'taxi_one', TYPE = 'oldtaxi';
 const DUSTY = '#a8925e', CLEAN = '#F0AE17';
@@ -164,6 +164,7 @@ function playerPos() { const P = CTX.api('player'); P.positionInto ? P.positionI
 export const WORLD = {
   init(ctx) {
     CTX = ctx;
+    { const g = new THREE.PlaneGeometry(0.01, 0.01), w = new THREE.Mesh(g, beamMat()), R = ctx.api('render'); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12), 3)); g.deleteAttribute('normal'); g.deleteAttribute('uv'); /* כמו הקרניים עצמן: התכונות הן חלק מהתוכנית */ w.name = 'barn-beams-warm'; w.visible = false; w.castShadow = false; w.userData.tcShadowSet = true; if (R && R.add) R.add(w); } // השיידר מתקמפל במסך הטעינה
     spot = createSpot(ctx, { key: 'barn', x: BARN.x, z: BARN.z, near: 360, far: 480, liveR: 110, parts: [(o) => { setup(o); parts[0](o); }, ...parts.slice(1)], live: barnLive });
   },
   tick() { spot.tick(); const v = taxiVid(); if (v) { dress(v); taxiLook(); } else if (TX.o) undress(); tidy(); },
