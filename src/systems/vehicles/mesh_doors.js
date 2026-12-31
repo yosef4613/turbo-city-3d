@@ -127,8 +127,10 @@ export function finishDoors(S, info, B, nTrim, K) {
   for (s of [-1, 1]) for (const q of list) {
     if (q.only && q.only !== s) continue;
     const right = s > 0 ? 1 : 0, o = q.arc ? q.arc.out : [[q.c1, q.y0]], yB = o[o.length - 1][1], a = q.c0, b = q.c1, k0 = o[0][0];
-    // own.flange (רכבים א׳): רצועת הסף ישרה והפח מעוגל — מכניסים אותה עד שהיא לא מבצבצת (קו מקווקו בתחתית הדלת)
-    let fl = 0.004; const fo = info.ds.own && info.ds.own.flange ? 0.014 : 0.004; if (info.ds.own && info.ds.own.flange) { const x0 = sf.sideX(a, q.y0), x1 = sf.sideX(k0, q.y0); for (let i = 1; i < 12; i++) fl = Math.max(fl, x0 + ((x1 - x0) * i) / 12 - sf.sideX(a + ((k0 - a) * i) / 12, q.y0) + 0.006); }
+    // רצועת הסף ישרה והפח מעוגל — מכניסים אותה עד שהיא לא מבצבצת (קו שחור מקווקו בתחתית הדלת). בכל דגם שבו הפח באמת בורח; own.flange: 0 — כבוי, 1 — תמיד
+    const own = info.ds.own || {}; let fl = 0.004, gap = 0;
+    if (own.flange !== 0) { const x0 = sf.sideX(a, q.y0), x1 = sf.sideX(k0, q.y0); for (let i = 1; i < 12; i++) gap = Math.max(gap, x0 + ((x1 - x0) * i) / 12 - sf.sideX(a + ((k0 - a) * i) / 12, q.y0)); }
+    const fix = own.flange || gap > 0.003, fo = fix ? 0.014 : 0.004; if (fix) fl = Math.max(fl, gap + 0.006);
     // ---- הדלת ----
     code = q.code + right; ao = 0.8;
     band(line(a, q.y0, top(a)), paint, [0, 0, -1]); band(line(b, yB, top(b)), paint, [0, 0, 1]);
