@@ -110,6 +110,8 @@ export function withFunpark(lm, { world, env, ctx }) {
     if (wheel) wheel.own = S.dist < 480 && open() === true;
     music(dt);
     if (S.dist > 520 && S.mode === 'idle') { if (S0.ptxt) prompt(null); return; }
+    // רחוק (מעל 110 מ') ולא במתקן: כל צעד שני, בזמן כפול — ההבדל לא נראה (איחוד 3.3)
+    if (S.dist > 110 && S.mode === 'idle' && !S.ticket) { if (!S.half) { S.half = dt; return; } dt += S.half; } S.half = 0;
     S.clock += dt; const foot = call('player', 'mode') === 'foot', isOpen = open() === true;
     let zone = null;
     if (S.mode === 'idle' && foot && p.x < PARK.x1 + 8 && S.dist < 80) for (const R of rides) { if (R.on && !R.on()) continue; const z = R.zone; if (p.x > z.x0 && p.x < z.x1 && p.z > z.z0 && p.z < z.z1) { zone = R; break; } }
@@ -165,6 +167,8 @@ export function withFunpark(lm, { world, env, ctx }) {
 
   // ---------------- פריים ----------------
   const f0 = lm.frame, s0 = lm.step; let shown = true, q = 'low', tick = 0;
+  const ball = new THREE.Sphere(new THREE.Vector3(845, 30, 1448), 95), fru = new THREE.Frustum(), pm = new THREE.Matrix4();
+  const sees = (c) => { if (!c) return true; c.updateMatrixWorld(); fru.setFromProjectionMatrix(pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), c.coordinateSystem, c.reversedDepth); return fru.intersectsSphere(ball); };
   lm.step = function (dt) { if (s0) s0.call(lm, dt); try { step(dt); } catch (e) { warn('צעד — ' + (e && e.stack)); if (S.mode !== 'idle') leave('error'); } };
   lm.frame = function (night, t, cam, ...rest) {
     if (f0) f0.call(lm, night, t, cam, ...rest);
@@ -173,13 +177,15 @@ export function withFunpark(lm, { world, env, ctx }) {
     if (tick++ % 20 === 0) q = call('render', 'quality') || q;
     const d = Math.max(0, Math.hypot(cam.x - center.x, cam.z - center.z) - 75), vis = d < (VIS[q] || VIS.low), mv = d < 520 && call('player', 'mode') !== undefined;
     if (vis !== shown) { shown = vis; far.visible = vis; }
-    const mesh = M.mesh(); mesh.visible = mv && d < 520; if (wheel && !(mesh.visible && d < 500)) { wheel.near = false; wheel.lights = false; }
+    // מחוץ לתמונה (כדור סביב כל הפארק והגלגל): החלקים הנעים והאנשים לא מחושבים ולא נשלחים לכרטיס
+    const inView = S.mode !== 'idle' || d < 25 || sees(call('render', 'camera'));
+    const mesh = M.mesh(); mesh.visible = mv && d < 520 && inView; if (wheel && !(mesh.visible && d < 500)) { wheel.near = false; wheel.lights = false; }
     if (S.mode === 'riding' || S.mode === 'boarding') { // מצלמת הטלפון פתוחה — היא מזיזה את המבט
       const m = ctx.input.mouse ? ctx.input.mouse() : null; if (m && (m.locked || m.buttons) && !(ctx.engine && ctx.engine.phoneCam)) { S.yaw = turnTo(S.ride || {}, S.yaw + m.dx * 0.0022); S.pitch = clamp(S.pitch - m.dy * 0.0018, -0.9, 0.9); }
     }
-    if (mesh.visible) { for (const R of rides) if (d < R.near) R.draw(night, S.clock, d); if (d < 200) games.draw(); fx.draw(); M.trim(!(wheel && wheel.near)); M.flush(); }
+    if (mesh.visible && (d < 150 || (tick & 1))) { for (const R of rides) if (d < R.near) R.draw(night, S.clock, d); if (d < 200) games.draw(); fx.draw(); M.trim(!(wheel && wheel.near)); M.flush(); }
     if (S.mode === 'boarding' && !S.ride.boardEye) camOver(pose(S.ride, 0.0001 + S.t / 1.2)); else if (S.mode === 'riding') camOver(pose(S.ride, 1)); else if (S.mode === 'game') { games.eye(eye); camOver({ x: eye.x, y: eye.y, z: eye.z, lx: eye.x + eye.fx * 10, ly: eye.y + eye.fy * 10, lz: eye.z + eye.fz * 10, fov: eye.fov }); }
-    if (d < 200) { const c = call('render', 'camera'); if (c) { c.getWorldDirection(fwd); crowd.frame(night, S.clock, S.mode === 'idle' ? cam : { x: eye.x, y: eye.y, z: eye.z }, S.mode === 'idle' ? fwd : { x: 0, y: 0, z: 0 }, open() !== true ? 0.12 : q === 'low' ? 0.62 : 1); } } else crowd.frame(night, 0, { x: 1e5, y: 0, z: 1e5 }, fwd);
+    if (d < 200 && inView) { const c = call('render', 'camera'); if (c) { c.getWorldDirection(fwd); crowd.frame(night, S.clock, S.mode === 'idle' ? cam : { x: eye.x, y: eye.y, z: eye.z }, S.mode === 'idle' ? fwd : { x: 0, y: 0, z: 0 }, open() !== true ? 0.12 : q === 'low' ? 0.62 : 1); } } else crowd.frame(night, 0, { x: 1e5, y: 0, z: 1e5 }, fwd);
   };
 
   /** למצלמת הטלפון (מכונה 131): המתקנים שעומדים עכשיו עד r מ' מהנקודה. y — התחתית, h ו-w — גובה ורוחב. רכבות וסירה — איפה שהן כרגע */
