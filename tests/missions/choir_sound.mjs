@@ -14,12 +14,12 @@ const r = await p.evaluate(async () => {
   for (let i = 0; i < L.length; i++) { const a = Math.max(Math.abs(L[i]), Math.abs(Rr[i])); if (!(a >= 0)) out.nan++; if (a > out.peak) out.peak = a; if (a > 0.98) clip++; dc += L[i]; }
   out.clip = clip; out.dc = Math.abs(dc / L.length);
   const rms = (x, a, z) => { let s = 0; const i0 = Math.floor(a * sr), i1 = Math.floor(z * sr); for (let i = i0; i < i1; i++) s += x[i] * x[i]; return Math.sqrt(s / (i1 - i0)); };
-  out.rms = []; for (let t = 0; t < 48; t += 4) out.rms.push(+rms(L, t, t + 4).toFixed(3));
-  let q = 0; for (let t = 0.3; t < 46.9; t += 0.25) if (rms(L, t, t + 0.25) < 0.01) q++; out.silent = q;
-  out.tail = +rms(L, 49.2, 49.9).toFixed(4); out.end = +rms(L, 45, 47).toFixed(3);
+  out.rms = []; for (let t = 0; t < 82; t += 4) out.rms.push(+rms(L, t, t + 4).toFixed(3));
+  let q = 0; for (let t = 0.3; t < 81.9; t += 0.25) if (rms(L, t, t + 0.25) < 0.01) q++; out.silent = q;
+  out.tail = +rms(L, 85.2, 85.9).toFixed(4); out.end = +rms(L, 80, 82).toFixed(3);
   // גובה: כל קול לבד ויבש; מתאם עצמי מנורמל סביב כל התדרים 150–1200, בלי לדעת את התו מראש
   out.parts = [];
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < 5; k++) {
     const d = (await C.renderChoir({ parts: [k], dry: true })).getChannelData(0), bad = []; let n = 0, worst = 0;
     for (const x of C.SCORE[k]) {
       if (x.d < 0.3) continue;
@@ -37,7 +37,7 @@ await b.close(); srv.close?.();
 let fails = 0; const ok = (n, c, i = '') => { if (!c) fails++; console.log(`${c ? '✓' : '✗'} ${n}${i !== '' ? ' — ' + i : ''}`); };
 ok('השיא מתחת ל-0.9 (ולא חלש מדי)', r.peak < 0.9 && r.peak > 0.5, r.peak.toFixed(3));
 ok('אין דגימות קטועות, NaN או היסט', !r.clip && !r.nan && r.dc < 0.005, `${r.clip} / ${r.nan} / ${r.dc.toFixed(5)}`);
-ok('האורך 50 שנ׳, שרים עד הסוף, והזנב דועך', Math.abs(r.dur - 50) < 0.1 && r.end > 0.03 && r.tail < 0.01, `סוף ${r.end}, זנב ${r.tail}`);
+ok('האורך 86 שנ׳, שרים עד הסוף, והזנב דועך', Math.abs(r.dur - 86) < 0.1 && r.end > 0.03 && r.tail < 0.01, `סוף ${r.end}, זנב ${r.tail}`);
 ok('אין חורים של שקט בתוך השיר', r.silent <= 3, r.silent + ' · rms לכל 4 שנ׳: ' + r.rms.join(' '));
 for (const q of r.parts) ok(`קול ${q.k + 1}: ${q.n} תווים בגובה הנכון (עד 35 סנט)`, !q.nb, `הסטייה הגדולה ${q.worst} סנט${q.nb ? ' ' + JSON.stringify(q.bad) : ''}`);
 console.log('זמן רינדור כאן: ' + r.ms + ' מ"ש');

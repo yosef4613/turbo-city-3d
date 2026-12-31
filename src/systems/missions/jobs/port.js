@@ -81,6 +81,7 @@ const haul = {
     const d = ds.find((q) => q.id === st.dest) || { go: 1500, back: 1500, name: '' };
     st.dName = d.name;
     st.T = Math.round((heavy ? 280 + (d.go + d.back) / 9.5 : 210 + (d.go + d.back) / 11) / 10) * 10;
+    st.slack = heavy ? 150 : 120; // על השעון, לא בשכר: נסיעה ישרה בלי שום טעות הגיעה לשער בשנייה האחרונה
     st.dist = Math.round(d.go + d.back + 700);
     st.park = E.shoulder(E.place('port_gate', 'road'), -0.1);
     st.park = { x: st.park.x + Math.sin(st.park.heading) * 16, z: st.park.z - Math.cos(st.park.heading) * 16, h: st.park.heading };
@@ -148,7 +149,7 @@ const haul = {
     if (st.sub === 'up') return 'המנוף מתרחק — רגע';
     if (st.sub === 'go') return fix || (st.hint === 'busy' ? 'המלגזה עסוקה במשאית אחרת — חכה על הסימון' : st.hint === 'stop' ? 'עצור על הסימון' : `הבא את ${num} אל ${st.dName}`);
     if (st.sub === 'unload') return st.off ? 'המלגזה מתרחקת — רגע' : 'פורקים את המכולה — לא לזוז';
-    return 'החזר את המשאית לשער הנמל';
+    return 'המכולה נמסרה · החזר את המשאית לשער הנמל';
   },
   keys: (M, s, st) => (st.inside ? [['W S', 'גז / בלם ורוורס'], ['A D', 'היגוי'], ['C', 'מצלמה'], ['E', 'יציאה מהמשאית']] : [['E', 'עלייה למשאית', true], ['Shift', 'ריצה']]),
   result(M, s, st, E) { const v = E.vehicle(st.vid); return { dmg: Math.round((v ? Number(v.damage) || 0 : 0) * 100) }; },
@@ -179,7 +180,7 @@ const count = {
       st.hintT += dt;
       let hot = null;
       if (p.mode === 'foot') { const f = camDir(E, p); hot = st.C.aim(p.x, p.z, f.x, f.z); }
-      const has = !!hot, near = p.mode === 'foot' && p.x > 1218 && p.x < 1247 && p.z > 2600 && p.z < 2780;
+      const has = hot && !st.C.list.some((q) => q.got && q.box === hot.b) ? hot.b.num : '', near = p.mode === 'foot' && p.x > 1218 && p.x < 1247 && p.z > 2600 && p.z < 2780;
       if (has !== st.has || near !== st.near) { st.has = has; st.near = near; E.stepChanged(M); }
       st.hot = hot;
       if (!left) { st.sub = 'report'; E.notify('כל המכולות נמצאו — חזור ליעקב עם הדוח', { kind: 'ok' }); E.stepChanged(M); }
@@ -198,6 +199,8 @@ const count = {
     const q = st.C.list.find((x) => x.box === h.b);
     try { E.api('player').gesture('point', 0.8); } catch { /* */ }
     if (q && q.got) { E.flash('כבר נספרה', 1100); return true; }
+    if (!q && (st.wrong || (st.wrong = new Set())).has(h.b)) { E.flash('כבר בדקת — היא לא ברשימה', 1400, 'warn'); return true; }
+    if (!q) st.wrong.add(h.b);
     if (q) { q.got = true; st.hintT = 0; E.play('ding'); E.flash(`✓ ${LTR(q.num)}`, 1500, 'ok'); E.stepChanged(M); return true; }
     st.err++;
     E.play('bump');
@@ -210,17 +213,17 @@ const count = {
     if (st.sub === 'report') return { ...st.desk, radius: 4, label: 'יעקב' };
     const p = E.pos();
     if (!st.near) return { x: 1244.4, z: 2771, radius: 6, label: 'ערימת המכולות' };
-    // 75 שנ' בלי למצוא — רמז: הסימון עובר למכולה הקרובה ביותר
-    if (st.hintT > 75) { let b = null; for (const q of count.left(st)) if (!b || D(q, p) < D(b, p)) b = q; return b && { x: b.x + b.side * 3, z: b.z, radius: 3, label: 'המכולה' }; }
+    // 40 שנ' בלי למצוא — רמז: הסימון עובר למכולה הקרובה ביותר
+    if (st.hintT > 40) { let b = null; for (const q of count.left(st)) if (!b || D(q, p) < D(b, p)) b = q; return b && { x: b.x + b.side * 3, z: b.z, radius: 3, label: 'המכולה' }; }
     return null;
   },
   objective(M, s, st) {
     const L = st.C.list, n = L.filter((q) => q.got).length;
     if (st.sub === 'report') return 'חזור ליעקב בשער · F — למסור את הדוח';
     if (!st.near) return 'לך אל ערימת המכולות שמתחת למנופים הצהובים';
-    return `מצא את המכולות שברשימה · ${n}/${L.length}${st.has ? ' · F — לספור את המסומנת' : ''}`;
+    return `מצא את המכולות שברשימה · ${n}/${L.length}${st.has ? ` · מולך ${LTR(st.has)} · F — לספור, אם היא ברשימה` : ''}`;
   },
-  keys: (M, s, st) => [['F', st.sub === 'report' ? 'למסור את הדוח' : 'לספור את המכולה שמולך', true], ['W A S D', 'הליכה'], ['Shift', 'ריצה']],
+  keys: (M, s, st) => [...(st.sub === 'report' || st.has ? [['F', st.sub === 'report' ? 'למסור את הדוח' : 'לספור את המכולה שמולך', true]] : []), ['W A S D', 'הליכה'], ['Shift', 'ריצה']],
   result: (M, s, st) => ({ dmg: st.err * 10 }),
   exit(M, s, st) { st.C.end(); },
   debug: (st) => ({ sub: st.sub, err: st.err, hot: st.hot ? st.hot.b.num : null, list: st.C.list.map((q) => ({ num: q.num, x: q.x, z: q.z, side: q.side, got: q.got })) }),
@@ -375,7 +378,9 @@ const crane = {
   },
   panel(st, q) {
     const j = q.job;
-    const status = st.n >= st.goal ? 'סיימת — יורדים' : !j ? 'מחכים להזמנה הבאה…' : q.ok ? (q.cargo ? 'F — שחרר' : 'F — נעל') : !q.ready ? (q.cargo ? 'מחכים שהרכב ייעמד מתחת' : 'מחכים') : !q.al ? 'יישר מעל הסימון' : `הורד עוד ${Math.max(0, q.dy).toFixed(1)} מ׳`;
+    const c = st.C.c, mv = [Math.abs(q.f || 0) > 0.28 && `${q.f > 0 ? '↑' : '↓'} ${Math.abs(q.f).toFixed(1)} מ׳`, Math.abs(q.r || 0) > 0.26 && `${q.r > 0 ? '→' : '←'} ${Math.abs(q.r).toFixed(1)} מ׳`].filter(Boolean).join(' · ');
+    const low = Math.abs(q.f || 0) + Math.abs(q.r || 0) > 1.2 && c.y < c.travel - 1;
+    const status = st.n >= st.goal ? 'סיימת — יורדים' : !j ? 'מחכים להזמנה הבאה…' : q.ok ? (q.cargo ? 'F — שחרר' : 'F — נעל') : !q.ready ? (q.cargo ? 'מחכים שהרכב ייעמד מתחת' : 'מחכים') : !q.al ? (low ? 'קודם Shift — להרים, ואז להזיז' : mv ? 'להזיז: ' + mv : 'יישר מעל הסימון') : `רווח — להוריד עוד ${Math.max(0, q.dy).toFixed(1)} מ׳`;
     cranePanel({ title: st.C.kind === 'rtg' ? `מנוף חצר ${st.C.k + 1}` : `עגורן רציף ${st.C.k + 1}`, side: `${st.n}/${st.goal}`, num: j ? j.num + (j.twin ? ' ×2' : '') : '', hex: j ? COLORS[j.ci] : '', line: j ? (q.cargo ? `על התופסן · ${j.to}` : `${j.from} · ${j.to}`) : 'התור ריק', wide: st.C.kind === 'sts', f: q.f || 0, r: q.r || 0, dy: q.dy || 0, max: st.C.kind === 'sts' ? 26 : 12, al: q.al, ok: q.ok, wait: q.wait, status });
   },
   interact(M, s, st, E) {
@@ -393,10 +398,11 @@ const crane = {
     if (st.sub === 'climb') return 'עולים לתא';
     const j = st.C.c.job, q = j && j.txt;
     const nn = `הרמה ${Math.min(st.goal, st.n + 1)} מתוך ${st.goal}`;
-    if (!q) return st.n >= st.goal ? 'סיימת — יורדים מהמנוף' : nn + ' · מחכים להזמנה';
+    if (st.n >= st.goal) return 'סיימת — יורדים מהמנוף';
+    if (!q) return nn + ' · מחכים להזמנה';
     return `${nn} · ${st.C.c.cargo ? `הנח את ${LTR(q.num)} ${q.to}` : `קח את ${LTR(q.num)} ${q.from}`}`;
   },
-  keys: (M, s, st) => (st.sub === 'cab' ? [['F', st.C.c.cargo ? 'שחרור המכולה' : 'נעילה על המכולה', true], ['↑ ↓', st.C.kind === 'rtg' ? 'נסיעת המנוף' : 'העגלה: לים / ליבשה'], ['← →', st.C.kind === 'rtg' ? 'העגלה' : 'נסיעת העגורן'], ['Shift', 'הרמה'], ['רווח', 'הורדה'], ['C', 'החלפת מבט'], ['E', 'ירידה מהתא']] : [['E', 'עלייה בסולם', !!st.near], ['W A S D', 'הליכה'], ['Shift', 'ריצה']]),
+  keys: (M, s, st) => (st.sub === 'cab' ? [['F', st.C.c.cargo ? 'שחרור המכולה' : 'נעילה על המכולה', true], ['↑ ↓', st.C.kind === 'rtg' ? 'נסיעת המנוף' : 'העגלה: לים / ליבשה'], ['← →', st.C.kind === 'rtg' ? 'העגלה' : 'נסיעת העגורן'], ['Shift', 'הרמה'], ['רווח', 'הורדה'], ['C', 'החלפת מבט'], ['E', 'ירידה מהתא']] : [...(st.near ? [['E', 'עלייה בסולם', true]] : []), ['W A S D', 'הליכה'], ['Shift', 'ריצה']]),
   result: (M, s, st) => ({ dmg: Math.min(30, st.C.bumps() * 4) }),
   exit(M, s, st, E) {
     if (st.sub === 'walk') { st.C.hold(false); return; }
@@ -436,7 +442,7 @@ export const port = {
     KIND[kind].start(M, s, st, E);
     M.def.title = `משמרת בנמל · ${NAME[kind]}`;
     M.def.summary = WHAT[kind];
-    M.def.quote = { distance: 0, timeLimit: st.T };
+    M.def.quote = { distance: 0, timeLimit: st.T + (st.slack || 0), payTime: st.T };
     M.def.reward = { ...(M.def.reward || {}), money: expectedPay(E, 'port', { timeLimit: st.T }, Math.round((240 * 0.7 * st.T) / 60)) };
     say(E, M, text(s, kind === 'heavy' ? 'haul' : kind));
     E.stepChanged(M);
@@ -459,11 +465,12 @@ export const port = {
       if (!st.asked && st.askT > 2.5 && (!E.busy(M) || st.askT > 9)) port.ask(M, s, st, E);
       return null;
     }
-    const K = KIND[st.kind], left = st.T - (M.t - st.t0);
+    const K = KIND[st.kind], left = st.T + (st.slack || 0) - (M.t - st.t0);
     const r = K.tick(M, s, st, E, dt);
     if (st.failNow || (r && r.fail)) { M.def.fail = { kind: 'call', lines: text(s, st.failNow || 'fail').slice(0, 1) }; return st.failNow ? { fail: st.failNow } : r; }
-    if (r === 'done' || st.finish) { st.ok = true; st.result = { ...K.result(M, s, st, E), time: st.T, timeLeft: Math.max(0, left) }; M.def.done = [{ do: 'call', lines: text(s, 'done').slice(0, 1) }]; return 'done'; }
-    if (left <= 0) { M.def.fail = { kind: 'call', lines: text(s, 'fail').slice(0, 1) }; return { fail: 'time' }; }
+    if (r === 'done' || st.finish) { st.ok = true; st.result = { ...K.result(M, s, st, E), time: st.T, timeLeft: Math.max(0, Math.min(st.T, left - (st.slack || 0))) }; M.def.done = [{ do: 'call', lines: text(s, 'done').slice(0, 1) }]; return 'done'; }
+    // העבודה עצמה נעשתה ונשארה רק הדרך חזרה (back / report): לא נכשלים על הזמן
+    if (left <= 0 && st.sub !== 'back' && st.sub !== 'report') { M.def.fail = { kind: 'call', lines: text(s, 'fail').slice(0, 1) }; return { fail: 'time' }; }
     return null;
   },
   interact(M, s, st, E) {
@@ -474,7 +481,7 @@ export const port = {
   target(M, s, st, E) { return st.phase === 'desk' ? { ...st.desk, radius: 8, label: 'יעקב, מנהל המשמרת' } : KIND[st.kind].target(M, s, st, E); },
   objective(M, s, st, E) { return st.phase === 'desk' ? (st.near ? 'בחר משמרת אצל יעקב (F — לשאול שוב)' : 'סע לשער הנמל — יעקב, מנהל המשמרת') : KIND[st.kind].objective(M, s, st, E); },
   keys(M, s, st, E) { return st.phase === 'desk' ? (st.near ? [['F', 'לדבר עם יעקב', true]] : null) : KIND[st.kind].keys(M, s, st, E); },
-  timeLeft(M, s, st) { return st.phase === 'desk' ? null : Math.max(0, st.T - (M.t - st.t0)); },
+  timeLeft(M, s, st) { return st.phase === 'desk' ? null : Math.max(0, st.T + (st.slack || 0) - (M.t - st.t0)); },
   exit(M, s, st, E) {
     if (st.gone) return;
     st.gone = true;

@@ -539,7 +539,7 @@ export default function create() {
     const v = {
       id, type, info, driver, color, livery, plate,
       controls: { ...ZERO }, damage: 0, destroyed: false, dents: [], upg: { engine: 0, brakes: 0, grip: 0, nitro: 0 },
-      sleep: false, still: 0, knockT: 0, tier: 'full', forced: null, siren: false, lightsMode: null, heading: 0, speed: 0,
+      sleep: false, still: 0, knockT: 0, tier: 'full', forced: null, siren: false, sirenQuiet: false, lightsMode: null, heading: 0, speed: 0,
       // r6-cpu: כל השדות שנוספו בדרך (בסדר שונה לכל רכב → עשרות "צורות" ב-V8, גישה מגה־מורפית, deopt של stepFull
       // וקופסה לכל מספר — ~30 ק"ב לצעד) — מראש, באותו סדר, ועם ערך מספרי לשדות המספריים
       moor: null, custom: null, // r5-boats: סירה קשורה (moor) · צבע פס ושדרוגים של סירה (setCustom)
@@ -946,7 +946,8 @@ export default function create() {
       const v = list.get(id);
       return v ? telInto(v, {}) : null;
     },
-    setSiren(id, on) { const v = list.get(id); if (v) v.siren = !!on && !!v.info.siren; },
+    /** quiet — האורות מהבהבים בלי צפירה (כבאית שעומדת ליד שריפה) */
+    setSiren(id, on, quiet = false) { const v = list.get(id); if (v) { v.siren = !!on && !!v.info.siren; v.sirenQuiet = !!quiet; } },
     setLights(id, on) { const v = list.get(id); if (v) v.lightsMode = on == null ? null : !!on; },
     // ---- תוספות (מעבר לחוזה; ראו הדיווח) ----
     state(id) { const g = api.get(id); return g ? { ...g, ...api.telemetry(id) } : null; },
@@ -1121,7 +1122,7 @@ export default function create() {
     o.nitro = Math.round((v.nitro / v.ph.nitroCap) * 100) / 100; o.nitroOn = !!v.nitroOn; o.onGround = !!v.onGround; o.brake = Math.round(Math.max(0, Math.min(1, v.controls.brake || 0)) * 100) / 100;
     o.speed = v.speed; o.kmh = Math.round(Math.abs(v.speed) * KMH); o.drift = Math.round((v.beta * 180) / Math.PI); o.airborne = !!v.air;
     o.braking = v.controls.brake > 0.1; o.handbrake = !!v.controls.handbrake; o.damage = v.damage; o.inWater = !!v.inWater;
-    o.ev = !!v.info.ev; o.kind = v.info.kind; o.ship = v._shipN > 0; o.lights = lightsOn(v); o.siren = !!v.siren; o.tier = v.sleep ? 'sleep' : v.tier; o.redline = v.ph.redline;
+    o.ev = !!v.info.ev; o.kind = v.info.kind; o.ship = v._shipN > 0; o.lights = lightsOn(v); o.siren = !!v.siren && !v.sirenQuiet; o.tier = v.sleep ? 'sleep' : v.tier; o.redline = v.ph.redline;
     // סבב 4: נטיית המרכב במעלות — pitch חיובי = האף למעלה (עלייה), roll חיובי = הצד הימני גבוה יותר
     o.pitch = Math.round(Math.asin(Math.max(-1, Math.min(1, -2 * (v.q.y * v.q.z - v.q.w * v.q.x)))) * 573) / 10;
     o.roll = Math.round(Math.asin(Math.max(-1, Math.min(1, -2 * (v.q.x * v.q.y - v.q.w * v.q.z)))) * 573) / 10;
@@ -1148,6 +1149,7 @@ export default function create() {
     return autoLights;
   }
   function lightsOn(v) {
+    if (v.ph.horse) return false; // לסוס אין פנסים
     if (v.lightsMode != null) return v.lightsMode;
     return autoLightsNow();
   }

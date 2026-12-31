@@ -2,8 +2,8 @@
 // בעלי חנויות, יושבים בבית קפה, אבא וילד, בחורים שמדברים, שליח על אופניים (street.js). הציור — ברשתות של הולכי הרגל.
 // נטען בטעינה עצלה ב-init (קובץ המשחק הראשי לא גדל). בלי שמירה של אירוע באמצע: אחרי טעינה הרחוב רגיל.
 // api: info() · startEvent(id, near) · endEvent() · scenes() · stats() · people() · setGap(sec) · setEnabled(on)
-export const LIFE_API = ['info', 'startEvent', 'endEvent', 'scenes', 'stats', 'people', 'setGap', 'setEnabled', 'groups', 'site', 'street', 'actors'];
-const EMPTY = { info: null, startEvent: false, endEvent: false, scenes: [], stats: null, people: 0, setGap: false, setEnabled: false, groups: [], site: null, street: null, actors: [] };
+export const LIFE_API = ['info', 'startEvent', 'endEvent', 'scenes', 'stats', 'people', 'setGap', 'setEnabled', 'groups', 'site', 'street', 'actors', 'road', 'roadStart', 'roadEnd', 'roadPrep', 'roadList', 'roadRoute', 'roadMem', 'roadReset'];
+const EMPTY = { info: null, startEvent: false, endEvent: false, scenes: [], stats: null, people: 0, setGap: false, setEnabled: false, groups: [], site: null, street: null, actors: [], road: null, roadStart: false, roadEnd: false, roadPrep: false, roadList: [], roadMem: null, roadRoute: null, roadReset: false };
 export default function create() {
   let inst = null, saved = null; const api = {};
   for (const k of LIFE_API) api[k] = (...a) => (inst ? inst.api[k](...a) : Array.isArray(EMPTY[k]) ? [] : EMPTY[k]);

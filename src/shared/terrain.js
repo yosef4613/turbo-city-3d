@@ -524,7 +524,32 @@ export function onHillBank(x, z) {
 // מטמון קטן (סבב 4): הרכבים שואלים על אותן נקודות כמה פעמים בצעד (גלגלים, postStep, מגע). מפתח מדויק (x, z) —
 // התוצאה זהה בדיוק לחישוב, כך שהדטרמיניזם נשמר. 256 תאים לפי גיבוב של הקואורדינטות, בלי הקצאות.
 const HC = 256, _hx = new Float64Array(HC).fill(NaN), _hz = new Float64Array(HC), _hv = new Float64Array(HC + 1);
+// תאים שכולם בתוך אזור שטוח אחד (מרכז העיר, הנמל, הקניון): הגובה בהם קבוע, בלי חוף, גבעות, רעש ונהר (רוב הגלגלים והולכי הרגל).
+// נבדק פעם אחת, רק בתא ששאלו עליו כמה פעמים (בניית השטח שואלת פעם אחת בכל מקום): עד 2 — מספר השאלות, 3 — לבדוק, 4 — לא שטוח, 5 ומעלה — מספר האזור + 5
+const PC = 10, PN = Math.ceil((NC * CELL) / PC), PR = PC * 0.7072, _pc = new Uint8Array(PN * PN);
+function plainCell(k) {
+  const x = ORIGIN + ((k % PN) + 0.5) * PC, z = ORIGIN + (Math.floor(k / PN) + 0.5) * PC;
+  if (hrIn(x, z, PR) || seaPoly(x, z) || coastDist(x, z) <= PR || riverInto(x, z, _ri).d < PR + RIVER_HW + 25 || palmDist(x, z) > -PR - 1) return 4;
+  let hit = -1;
+  for (let i = 0; i < NF; i++) { // לפי הסדר: האזור האחרון שנוגע בתא קובע, ולכן הוא חייב לכסות את כולו
+    const out = polyDistOutside(x, z, FPOLY[i]);
+    if (out > 0) { if (out < FT[i * 2] + PR) hit = -1; continue; }
+    hit = i; const E = FPOLY[i];
+    for (let o = 0; o < E.length; o += 4) if (segDist(x, z, E[o], E[o + 1], E[o + 2], E[o + 3]) <= PR) { hit = -1; break; }
+  }
+  return hit < 0 ? 4 : hit + 5;
+}
+const hrIn = (x, z, r) => (x + r > HR_X0 && x - r < HR_X1 && z + r > HR_Z0 && z - r < HR_Z1) || (x + r > 3325 && x - r < 3360 && z + r > 810 && z - r < 852);
 export function heightAt(x, z) {
+  const px = Math.floor((x - ORIGIN) / PC), pz = Math.floor((z - ORIGIN) / PC);
+  if (px >= 0 && pz >= 0 && px < PN && pz < PN) {
+    const i = pz * PN + px; let c = _pc[i];
+    if (c < 3) _pc[i] = c + 1;
+    else {
+      if (c === 3) c = _pc[i] = plainCell(i);
+      if (c > 4) return FT[c * 2 - 9];
+    }
+  }
   const k = ((Math.floor(x * 7.31) * 73856093) ^ (Math.floor(z * 7.31) * 19349663)) & (HC - 1);
   if (_hx[k] === x && _hz[k] === z) return _hv[k];
   _q[0] = x; _q[1] = z;

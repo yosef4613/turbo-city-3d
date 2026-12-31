@@ -319,7 +319,7 @@ export function createRescue({ exitNow }) {
     cool = COOLDOWN;
     underT = 0; buildT = 0; stuckT = 0; wetT = 0;
     lastUnstuck = { reason, x: Math.round(x), z: Math.round(z), vid: vid || null };
-    const msg = vid && isBoat(vid) ? MSG_BOAT : MSG[reason];
+    const V = A('vehicles'), msg = vid && isBoat(vid) ? MSG_BOAT : vid && V.isTool && V.isTool(vid) ? 'המלגזה הייתה תקועה — הוזזה למקום פנוי' : MSG[reason];
     if (msg) A('ui').toast(msg, { kind: 'info', ms: 3000 });
     ctx.emit('player:unstuck', lastUnstuck);
   }
@@ -483,7 +483,7 @@ export function createRescue({ exitNow }) {
         const upY = Number.isFinite(tm.upY) ? tm.upY : 1;
         const tilt = Math.abs(tm.roll || 0) > 55 || Math.abs(tm.pitch || 0) > 55 || upY < 0.55;
         const flipped = upY < 0.3 || ((Math.abs(tm.roll || 0) > 70 || Math.abs(tm.pitch || 0) > 70) && Math.abs(v.speed) < 1);
-        const pushing = (inp.down('up') || inp.down('down')) && Math.abs(v.speed) < 0.6;
+        const pushing = (inp.down('up') || inp.down('down')) && Math.abs(v.speed) < 0.6 && v.type !== 'horse'; // סוס מול גדר לא תקוע: מסתובב במקום, הולך אחורה או קופץ
         const stuck = dead || tilt || pushing || (!boat && tm.onGround === false && Math.abs(v.speed) < 0.3);
         stuckT = stuck ? stuckT + step : 0;
         // בתוך בניין (גז בלי תזוזה, המרכז בתוך קופסת בניין) — 3 שנ'

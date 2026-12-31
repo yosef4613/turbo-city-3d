@@ -3,7 +3,7 @@
 .tcui .lc-top b { display: block; font-size: var(--tc-fs-md); color: #fff; }
 .tcui .lc-top small { display: block; font-size: 12.5px; color: #d5e6f8; margin-top: 1px; line-height: 1.35; }
 .tcui .lc-top .n { margin-inline-start: auto; flex: none; text-align: center; font: 800 22px/1 var(--tc-font-num); color: #ffd34a; }
-.tcui .lc-top .n small { font: 500 12.5px/1.2 inherit; }
+.tcui .lc-top .n small { font-size: 12.5px; font-weight: 500; line-height: 1.2; }
 .tcui .lc-nav { width: 100%; justify-content: center; margin-bottom: 4px; }
 .tcui .lc-card { position: relative; display: block; width: 100%; text-align: right; font: inherit; cursor: pointer; outline: none; padding: 0; margin-bottom: 10px; border: 0; border-radius: 13px; overflow: hidden; color: #17222d;
   background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0 2px, transparent 2px 9px), linear-gradient(120deg, #d9ecf9, #f8f1de 62%, #f6dfa4); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32); }

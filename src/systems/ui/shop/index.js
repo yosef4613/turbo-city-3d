@@ -8,6 +8,7 @@
 //     art — מה מצלמים: { kind, c, …} מוצר מ-models/ · { view: { room } | { storey, at } | { cam, look } } חדר במבנה · { city: { x, y, z, lx, ly, lz } } מקום בעיר ·
 //           { car: { type, color } } רכב · { draw(canvas) } ציור משלך · { none: true } בלי תמונה
 // מקשים: חצים / WASD — לבחור · F / Enter — לאשר · 1–9 — ישר · E / Esc — לצאת · עכבר: לחיצה מסמנת, לחיצה שנייה (או הכפתור) מאשרת; בלוח הצד, כשאין מחיר, לחיצה אחת מבצעת.
+//     quiet — מכירה: לא נבחרת לבד בפתיחה · lead — כרטיס רחב בראש המסך (קניית העסק), והבחירה הראשונה נשארת על המוצרים · facts — שורות קצרות על הכרטיס עצמו · say — ההסבר בצד
 import './shop.css';
 import './place.css';
 import { h, num, fmtMoney } from '../dom.js';
@@ -45,7 +46,7 @@ export function createShopScreen(el, U) {
   function read(question, options) {
     L = options.map((o, i) => { const q = { ...parse(o.label), ...(o.item || {}), i, label: o.label }; if (o.item && !o.item.name && q.name === undefined) q.name = o.label; q.key = (q.group || '') + '|' + q.name.replace(/\s*\(\d+\)$/, ''); if (!q.art && /לאן נוסעים|כרטיס אל/.test(question)) q.art = { kind: 'ticket', t: 'רכבת' }; return q; }).filter((q) => !shut(options[q.i]));
     { const m = new Map(); for (const q of L) { const n = m.get(q.key) || 0; m.set(q.key, n + 1); if (n) q.key += '#' + n; } } // שני מוצרים באותו שם — לכל אחד ציור משלו
-    { const G = [...new Set(L.map((q) => q.group || ''))]; L.sort((a, b) => G.indexOf(a.group || '') - G.indexOf(b.group || '') || a.i - b.i); } // כל סוג יחד
+    { const G = [...new Set(L.filter((q) => q.lead).concat(L).map((q) => q.group || ''))]; L.sort((a, b) => G.indexOf(a.group || '') - G.indexOf(b.group || '') || a.i - b.i); } // כל סוג יחד
   }
   function show(question, options, mode, x) {
     side = mode === 'side'; info = x || info || {};
@@ -54,7 +55,7 @@ export function createShopScreen(el, U) {
     title = question; if (!same) pics = new Map(); read(question, options);
     const exit = options.findIndex(shut); E.exit = exit; if (side) showSide(question, same); else showFull(question, same);
     money(); if (same) told();
-    const at = (same && (L.find((q) => q.key === same.key) || L[Math.min(same.at, L.length - 1)])) || L.find((q) => q.gain) || (side && L.find((q) => q.state != null)) || L[0] || null;
+    const at = (same && (L.find((q) => q.key === same.key) || L[Math.min(same.at, L.length - 1)])) || L.find((q) => q.gain && !q.quiet) || (side && L.find((q) => q.state != null && !q.no)) || L.find((q) => !q.lead && !q.no) || L.find((q) => !q.no) || L[0] || null;
     U.nav.setScope(E.list, at ? at.el : false); if (same) E.list.scrollTop = same.top; pick(at); cancelAnimationFrame(raf); paint();
   }
   const priceTag = (q) => (q.state != null ? h('span', { class: 'st', text: q.state }) : q.price != null ? h('span', { class: 'pr' + (q.gain ? ' gain' : '') }, num(fmtMoney(q.price))) : null);
@@ -70,9 +71,9 @@ export function createShopScreen(el, U) {
     if (!pic && th.layout !== 'board' && th.layout !== 'tower') th = { ...th, from: th.layout, layout: 'talk' }; rows = !pic || th.layout === 'board'; const sz = SIZE[th.layout] || [320, 240];
     groups((q) => {
       const own = q.state != null; q.pic = q.subj ? h('canvas', { class: 'pic', width: sz[0], height: sz[1] }) : null; if (q.pic) q.pic._q = q; const nm = q.name.replace(/^(.+?) · (רמה \d)$/, '$1 · $2');
-      q.el = h('button', { class: 'sh-card tc-interactive' + (own ? ' own' : '') + (q.gain ? ' gain' : '') + (q.pic ? '' : ' bare'), type: 'button', data: { nav: '1', opt: String(q.i) }, on: { click: go(q) } },
+      q.el = h('button', { class: 'sh-card tc-interactive' + (q.no ? ' no' : own ? ' own' : '') + (q.gain ? ' gain' : '') + (q.lead ? ' lead' : '') + (q.facts ? ' facts' : '') + (q.pic ? '' : ' bare'), type: 'button', data: { nav: '1', opt: String(q.i) }, on: { click: go(q) } },
         q.pic ? h('span', { class: 'ph' }, q.pic) : null, h('span', { class: 'n', text: q.i < 9 ? String(q.i + 1) : '' }), q.count ? h('span', { class: 'cnt', text: `יש לך ${q.count}` }) : null,
-        h('span', { class: 'tx' }, h('span', { class: 'nm', text: nm }), q.note && q.note.length < 60 ? h('small', { text: q.note }) : null), h('span', { class: 'dots' }), priceTag(q) || (th.layout === 'talk' || th.layout === 'tower' ? null : h('span', { class: 'go', text: q.tag || q.verb || 'לבחור' })));
+        h('span', { class: 'tx' }, h('span', { class: 'nm', text: nm }), q.note && (q.lead || q.note.length < 60) ? h('small', { text: q.note }) : null, ...(q.facts || []).map((t) => h('small', { class: 'ft', text: t }))), h('span', { class: 'dots' }), priceTag(q) || (th.layout === 'talk' || th.layout === 'tower' ? null : h('span', { class: 'go', text: q.tag || q.verb || 'לבחור' })));
     });
     parts(); E.hero = h('canvas', { class: 'hero', width: th.layout === 'catalog' ? 640 : 960, height: th.layout === 'catalog' ? 860 : 660 }); E.heroBox = h('div', { class: 'ps-hero' }, E.hero, h('div', { class: 'shade' })); E.bg = h('canvas', { class: 'ps-bg', width: 480, height: 270 }); E.logo = h('div', { class: 'ps-logo' }); heroK = '';
     const name = question || '', key = (t) => h('span', { class: 'keycap', text: t }), P = h('div', { class: `sh-panel ps L-${th.layout}` + (th.tex ? ' tx-' + th.tex : '') + (th.light ? ' lite' : '') + (th.serif ? ' serif' : '') + (pic ? '' : ' nopic') + (th.from ? ' from-' + th.from : '') + ` n${n < 3 ? 2 : n < 5 ? 4 : n < 7 ? 6 : n < 9 ? 8 : 12}`, on: { wheel: (e) => e.stopPropagation() } });
@@ -123,7 +124,7 @@ export function createShopScreen(el, U) {
     th = null; cover(false); { const A = L.map((q) => q.art || lib.sceneFor(q)), all = A.every(Boolean); L.forEach((q, i) => { if (!q.art || (!q.art.kind && !q.art.draw)) q.art = (all && A[i] && (A[i].kind !== undefined || A[i].draw) && A[i]) || { kind: null, none: true }; }); } // לכולם ציור, או לאף אחד
     rows = L.some((q) => !q.art || q.art.none) || L.some((q) => q.name.length > 26);
     groups((q) => { const own = q.state != null, tag = priceTag(q) || h('span', { class: 'go', text: q.verb || 'לבחור' }); q.pic = h('span', { class: 'pic' });
-      q.el = h('button', { class: 'sh-card tc-interactive' + (own ? ' own' : '') + (q.gain ? ' gain' : ''), type: 'button', data: { nav: '1', opt: String(q.i) }, on: { click: go(q) } }, q.art && q.art.none ? null : q.pic, q.i < 9 ? h('span', { class: 'n', text: String(q.i + 1) }) : null, q.count ? h('span', { class: 'cnt', text: `יש לך ${q.count}` }) : null, h('span', { class: 'nm' }, h('span', { text: q.name }), q.note && (rows || q.note.length < 34) ? h('small', { text: q.note }) : null), rows && !own && q.price == null ? null : tag); });
+      q.el = h('button', { class: 'sh-card tc-interactive' + (q.no ? ' no' : own ? ' own' : '') + (q.gain ? ' gain' : '') + (q.lead ? ' lead' : '') + (q.facts ? ' facts' : ''), type: 'button', data: { nav: '1', opt: String(q.i) }, on: { click: go(q) } }, q.art && q.art.none ? null : q.pic, q.i < 9 ? h('span', { class: 'n', text: String(q.i + 1) }) : null, q.count ? h('span', { class: 'cnt', text: `יש לך ${q.count}` }) : null, h('span', { class: 'nm' }, h('span', { text: q.name }), q.note && (rows || q.note.length < 34) ? h('small', { text: q.note }) : null, ...(q.facts || []).map((t) => h('small', { text: t }))), rows && !own && q.price == null ? null : tag); });
     parts(); el.classList.add('big', 'side'); el.classList.remove('glass'); el.classList.toggle('rows', rows); el.classList.toggle('slim', L.length < 10); el.classList.toggle('duo', L.length === 2 || L.length === 4);
     el.replaceChildren(h('div', { class: 'sh-panel', on: { wheel: (e) => e.stopPropagation() } }, h('header', null, h('h2', { text: question || '' }), exitBtn()), h('div', { class: 'sh-in' }, E.list), h('footer', null, h('div', { class: 'sh-now' }, E.nm, E.note), E.msg, E.buy)));
   }
@@ -141,8 +142,8 @@ export function createShopScreen(el, U) {
   function cost() {
     const q = cur; if (!q || !E.buy) return; const m = U.money(), short = q.price != null && !q.gain && q.state == null && m < q.price;
     E.price.replaceChildren(...(q.price != null && q.state == null ? [num(fmtMoney(q.price))] : [])); E.price.className = 'cost' + (q.gain ? ' gain' : short ? ' short' : ''); E.left.textContent = q.price != null && q.state == null && !short ? (q.gain ? `יהיו לך ${fmtMoney(m + q.price)}` : `יישאר לך ${fmtMoney(m - q.price)}`) : '';
-    const text = q.verb || (side && q.price == null ? q.state || 'לבחור' : q.state != null ? 'כבר יש לך' : short ? `חסרים לך ${fmtMoney(q.price - m)}` : isAct(q) ? (q.name.length < 26 ? q.name.replace(/\s*\(\d+\)$/, '') : 'לאשר') : (th && q.price == null ? (/^(menu|market|catalog|clinic|bench)$/.test(th.layout) ? 'לבחור' : VERBS[th.layout]) : th && VERBS[th.layout] !== 'לבחור' && VERBS[th.layout]) || (q.price != null ? 'לקנות' : 'לבחור'));
-    E.buy.className = 'sh-buy tc-interactive' + (short || (q.state != null && !q.verb) || /נעול/.test(q.verb || '') ? ' off' : ''); E.buy.replaceChildren(h('span', { class: 'keycap', text: 'F' }), text);
+    const text = q.no ? 'עוד אי אפשר' : q.verb || (side && q.price == null ? q.state || 'לבחור' : q.state != null ? 'כבר יש לך' : short ? `חסרים לך ${fmtMoney(q.price - m)}` : isAct(q) ? (q.name.length < 26 ? q.name.replace(/\s*\(\d+\)$/, '') : 'לאשר') : (th && q.price == null ? (/^(menu|market|catalog|clinic|bench)$/.test(th.layout) ? 'לבחור' : VERBS[th.layout]) : th && VERBS[th.layout] !== 'לבחור' && VERBS[th.layout]) || (q.price != null ? 'לקנות' : 'לבחור'));
+    E.buy.className = 'sh-buy tc-interactive' + (short || q.no || (q.state != null && !q.verb) || /נעול/.test(q.verb || '') ? ' off' : ''); E.buy.replaceChildren(h('span', { class: 'keycap', text: 'F' }), text);
   }
   function money() { const m = U.money(); if (m === cash || !E.cash) return; cash = m; E.cash.replaceChildren('יש לך ', num(fmtMoney(m))); for (const q of L) q.el.classList.toggle('dear', q.price != null && !q.gain && q.state == null && q.price > m); cost(); }
   function told() { if (!E.msg || !last || performance.now() - last.t > 1200) return; E.msg.textContent = last.text; E.msg.classList.remove('on'); void E.msg.offsetWidth; E.msg.classList.add('on'); }
