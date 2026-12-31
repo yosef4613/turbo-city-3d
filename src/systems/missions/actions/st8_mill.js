@@ -117,22 +117,28 @@ function waterStage(k) {
 const _v = new THREE.Vector3();
 
 function lightStage(k) {
-  const { E, s, st, N } = k, T = tools(k); let mode = 'go', W = null, t = 0, lit = 0, D = st.stgData;
+  const { E, s, st, N } = k, T = tools(k); let mode = 'go', W = null, t = 0, lit = 0, D = st.stgData, all = false, ride = null;
   const YOS = { x: 1303, z: -884, h: 0.9 }, SH = { x: 1308.5, z: -887.5, h: -2.3 }, base = () => W.y;
   const cam = (x, z, u, lx, lz, lu, fov) => ({ x, y: base() + u, z, lx, ly: base() + lu, lz, fov });
   function on() { W.want = { a: 1, b: 0, c: 1 }; Object.assign(W.gate, W.want); W.logOut = true; for (const id of ['s1', 's3', 's4']) W.flow[id].f = W.flow[id].v = 1; W.spin = Math.max(W.spin, 0.8); }
   function people() { const C = k.crowd(30); if (C.list.length) return; HOUSES.forEach((h, i) => { const n = i % 3 === 0 ? 3 : 2; for (let q = 0; q < n; q++) { const a = loc(h, -h.w * 0.1 + (q - 0.8) * 0.8, h.d / 2 + 0.9), to = { x: lerp(VILLAGE.x - 9, a.x, 0.42) + Math.sin(i * 5 + q * 3) * 1.4, z: lerp(VILLAGE.z + 11, a.z, 0.42) + Math.cos(i * 4 + q * 2) * 1.4 }; const c = C.add({ x: a.x, z: a.z, h: h.a, kind: q === 0 ? (i % 2 ? 'man' : 'elder') : 'kid' }); if (c) { c.wait = to; c.at = 2 + i * 0.8 + q * 0.5; } } }); C.face = { x: 1303, z: -884 }; k.crowdT = 0; }
+  const three = () => { k.npc('elyakim', { x: 1304.6, z: -885.9, h: 0.5 }, { keep: true }); k.npc('shabtai', { x: 1300.3, z: -884.6, h: 0.9 }, { keep: true }); k.npc('yoni', { x: 1299.6, z: -886.6, h: 1.1 }, { keep: true }); };
+  // הכפר נדלק: כללי, ואז מי שסופר. שלושת החלונות האחרונים מחכים ל"שישה, שבעה… שמונה!"
+  function count() {
+    if (ride) ride.stop();
+    k.dialogue(T.lines('count'), { lock: false, cine: false, holdCam: true, shots: { 'm38.34': 'close', 'm38.35': 'close', 'm38.36': 'close', 'm38.37': 'close', 'm38.38': 'close' }, onLine: (id) => { if (id !== 'm38.37') return; all = true; t = 0; k.after(1.5, () => T.hold(cam(1300, -878, 9.5, 1334, -924, 1.5, 58))); }, then: () => { all = true; k.after(0.8, shimon); } });
+  }
   function shimon() {
-    mode = 'talk'; st.phase = 'talk'; people(); T.stand(YOS); const p = loc(HOUSES[3], -1, HOUSES[3].d / 2 + 1); k.npc('shimon', { x: SH.x + 5, z: SH.z - 6, h: SH.h }, { keep: true }); void p; k.npc('elyakim', { x: 1304.6, z: -885.9, h: 0.5 }, { keep: true }); k.npc('shabtai', { x: 1300.3, z: -884.6, h: 0.9 }, { keep: true }); k.npc('yoni', { x: 1299.6, z: -886.6, h: 1.1 }, { keep: true }); k.npc('baruch', { x: 1311.5, z: -884.4, h: -1.9 }, { keep: true });
+    mode = 'talk'; st.phase = 'talk'; people(); T.stand(YOS); const p = loc(HOUSES[3], -1, HOUSES[3].d / 2 + 1); k.npc('shimon', { x: SH.x + 2.6, z: SH.z - 3.1, h: SH.h }, { keep: true }); void p; three(); k.npc('baruch', { x: 1311.5, z: -884.4, h: -1.9 }, { keep: true });
     k.walk('shimon', [SH], { h: SH.h }); T.hold(cam(1296.5, -879, 2.2, 1309, -890, 1.5, 48)); k.lock(true); k.cinema(true);
-    k.after(2.6, () => { k.cinema(false); k.dialogue(s.lines, { wide: cam(1298, -878.6, 2.3, 1307, -888, 1.35, 44), then: () => { mode = 'end'; t = 0; } }); });
+    k.after(3.2, () => { k.cinema(false); k.dialogue(s.lines, { shots: { 'm38.39': 'close' }, wide: cam(1298, -878.6, 2.3, 1307, -888, 1.35, 44), then: () => { mode = 'end'; t = 0; } }); });
   }
   return {
     reopen: true, tick(dt) {
       W = world(k); if (!W) return 'hold'; sim(dt); t += dt; if (k._c) { for (const c of k._c.list) if (c.wait && (c.at -= dt) < 0) { const to = c.wait; c.wait = null; k._c.walk(c, [to]); } } k._c = k.crowd(30);
       if (mode === 'go') { evening(E, 19.7); on(); k.lightYosef(true); k.warmFaces(true); if (D && D.talk) { W.litWant.fill(1); lit = 8; shimon(); return 'hold'; } W.litWant = new Array(9).fill(0); W.litWant[8] = 1; mode = 'wheel'; t = 0; k.cinema(true); k.lock(true); T.stand(YOS); lamp(k); T.hold(cam(1299.5, -858, 2.6, 1290.5, -864.5, 1.8, 50)); k.sound('cheer'); }
-      else if (mode === 'wheel' && t > 2.6) { mode = 'lit'; t = 0; st.phase = 'lit'; people(); k.crowdT = 0; k.dolly(cam(1292, -872, 7.4, 1322, -918, 1.5, 58), cam(1300, -878, 9.5, 1334, -924, 1.5, 58), 8.5); k.cinema(false); k.dialogue(T.lines('count'), { cam: false, lock: false, cine: false, then: () => { k.after(0.8, shimon); } }); k.cinema(true); }
-      else if (mode === 'lit') { if (lit < 8 && t > 0.5 + lit * 0.95) { W.litWant[lit++] = 1; k.sound('ding'); } }
+      else if (mode === 'wheel' && t > 2.6) { mode = 'lit'; t = 0; st.phase = 'lit'; people(); k.crowdT = 0; ride = k.dolly(cam(1292, -872, 7.4, 1322, -918, 1.5, 58), cam(1300, -878, 9.5, 1334, -924, 1.5, 58), 8.5); three(); k.after(3.4, count); k.cinema(true); }
+      else if (mode === 'lit') { if (all ? lit < 8 && t > (lit - 4) * 0.55 : lit < 5 && t > 0.5 + lit * 0.7) { W.litWant[lit++] = 1; k.sound('ding'); } }
       else if (mode === 'talk') { while (lit < 8) W.litWant[lit++] = 1; }
       else if (mode === 'end') { E.setFlag('village_lit', true); E.setFlag('north_open', true); if (t > 0.6) return 'done'; }
       if ((k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); }

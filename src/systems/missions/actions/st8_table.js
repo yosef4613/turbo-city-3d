@@ -95,15 +95,17 @@ function lightStage(k) {
     cam(0); mode = 'calm'; t = -0.6; k.after(0.5, () => T.fade(false, 1200)); k.dirty();
   }
   const cam = (u) => { const c = on2(lerp(-0.1, -6, u), lerp(3.05, 9.5, u)), l = on2(lerp(16, 26, u), lerp(-2.6, -5, u)); T.hold({ x: c.x, y: y + lerp(1.85, 5.5, u), z: c.z, lx: l.x, ly: y + lerp(2.1, 1.5, u), lz: l.z, fov: lerp(52, 50, u) }); };
+  // מול הפנים: יוסף קורא את האותות, והאור הרחוק מאיר עליו
+  const face = () => { const c = on2(4.9, 1.15), l = on2(3.0, -0.12); T.hold({ x: c.x, y: y + 1.72, z: c.z, lx: l.x, ly: y + 1.5, lz: l.z, fov: 42 }); };
   return {
     reopen: true, tick(dt) {
       if (mode === 'go') { begin(); return 'hold'; } t += dt; if ((k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); } let on = 0;
       if (mode === 'calm' && t > 1.6) { mode = 'his'; q = 0; }
-      if (mode === 'his') { q += dt; on = P(WORD); if (on < 0) { on = 0; mode = 'read'; T.say('read', () => { mode = 'mine'; armed = !E.actionDown(); T.topLine('F — ענה לו. קצר וארוך, כמו שאתה רוצה'); k.dirty(); }); } }
+      if (mode === 'his') { q += dt; on = P(WORD); if (on < 0) { on = 0; mode = 'read'; face(); T.say('read', () => { cam(0); mode = 'mine'; armed = !E.actionDown(); T.topLine('F — ענה לו. קצר וארוך, כמו שאתה רוצה'); k.dirty(); }); } }
       if (mode === 'mine') { const a = !!E.actionDown(); if (!armed) armed = !a; else if (a) { if (!down) { count++; hold = 0; k.sound('click'); } down = true; hold += dt; quiet = 0; } else { down = false; quiet += dt; } if (count && quiet > 1.7) { mode = 'wait'; t = 0; T.topLine(null); logAction(k.M, k.s, E, 'signal', 'home'); k.dirty(); } mine.material.opacity = lerp(mine.material.opacity, down ? 1 : 0.12, Math.min(1, dt * 18)); }
       else if (mine) mine.material.opacity = lerp(mine.material.opacity, 0.12, Math.min(1, dt * 6));
       if (mode === 'wait' && t > 1.1) { mode = 'back'; q = 0; } if (mode === 'back') { q += dt; on = P([0, 0, 1, 0, 1, 1, 0]); if (on < 0) { on = 0; mode = 'alone'; t = 0; } }
-      if (mode === 'alone') { on = 1; /* האור שם נשאר דולק: זו התמונה האחרונה */ big = Math.min(1, big + dt / 7); cam(big * big * (3 - 2 * big)); if (t > 1.6 && !k.a) { k.a = 1; T.say('alone', () => { k.a = 2; t = 0; }); } if (k.a === 2 && t > 3.2) { k.a = 3; T.fade(true, 900); k.after(1.1, () => { mode = 'done'; }); } }
+      if (mode === 'alone') { on = 1; /* האור שם נשאר דולק: זו התמונה האחרונה */ if (k.a !== 1) { if (k.a) big = Math.min(1, big + dt / 7); cam(big * big * (3 - 2 * big)); } if (t > 1.6 && !k.a) { k.a = 1; face(); T.say('alone', () => { k.a = 2; t = 0; }); } if (k.a === 2 && t > 6.4) { k.a = 3; T.fade(true, 900); k.after(1.1, () => { mode = 'done'; }); } }
       far.material.opacity = lerp(far.material.opacity, on ? 1 : 0.1, Math.min(1, dt * 16)); dot.material.opacity = lerp(dot.material.opacity, on ? 1 : 0.28, Math.min(1, dt * 16));
       return mode === 'done' ? 'done' : 'hold';
     },
