@@ -75,7 +75,7 @@ export function createAir(host) {
       A.padId = p ? p.id : null;
       if (hard && !easy) hurt(v, Math.min(0.9, (-vs - 3) * 0.07 + Math.max(0, side - 6) * 0.03));
       if (v.driver === 'player' && !v.destroyed && A.airT > 12) host.ctx.settings.set('flights', (host.ctx.settings.get('flights') || 0) + 1);
-      if (v.driver === 'player' && !v.destroyed) ctx.emit('air:land', { vid: v.id, type: v.type, pad: A.padId, vs: r2(vs), hard: !!hard });
+      if (v.driver === 'player' && !v.destroyed) { v.A.hardLand = !!hard; ctx.emit('air:land', { vid: v.id, type: v.type, pad: A.padId, vs: r2(vs), hard: !!hard }); }
       if (p && v.driver === 'player') A.from = p.id;
     },
     takeoff(v) {
@@ -138,7 +138,8 @@ export function createAir(host) {
     if (fv) { const h = W().heightAt(fv.p.x, fv.p.z); setFlightView(fv, W().isWater(fv.p.x, fv.p.z) ? Math.max(h, W().waterLevel() || 0) : h); } else if (flightView.on) setFlightView(null);
     // F על הקרקע — מצב קל / אמיתי
     const inp = host.ctx.input, me = inp && inp.pressed('action') ? recOf(current()) : null;
-    if (me && me.A.ground && api0('player').controlEnabled()) {
+    const ui0 = me && api0('ui'); // r8-free: בזמן שמישהו מדבר F הוא "המשפט הבא". קודם הוא גם העביר את השחקן החדש למצב אמיתי
+    if (me && me.A.ground && api0('player').controlEnabled() && !(ui0 && ui0.subtitleOn && ui0.subtitleOn())) {
       inp.consume('action');
       const m = setMode(mode() === 'real' ? 'easy' : 'real'), U = api0('ui');
       if (U && U.toast) U.toast(m === 'real' ? 'מצב אמיתי — תנע, הזדקרות ונחיתה קשה' : 'מצב קל — הייצוב והנחיתה הרכה פועלים', { kind: 'info', ms: 3200 });
@@ -180,10 +181,10 @@ export function createAir(host) {
     const m = v.vis && v.vis.model; if (m) { parked.drop(v.vis); if (m.setLook) m.setLook({ ...n, color: v.color }); else if (m.paint) m.paint.color.set(v.color); } return true;
   }
   function current() { const P = api0('player'), id = P && P.vehicle ? P.vehicle() : null; return id && recOf(id) ? id : null; }
-  function canEnter(vid) {
+  function canEnter(vid, quiet) { // quiet — רק לשאול (שורת המקשים), בלי האירוע
     const v = recOf(vid); if (!v) return { ok: false, why: '' };
     if (v.destroyed) return { ok: false, why: 'כלי הטיס פגוע — מחזירים אותו למנחת' };
-    if (gate) { let r = true; try { r = gate({ vid, type: v.type }); } catch (e) { ctx.warn('air gate: ' + (e && e.message)); } if (r !== true && r != null) { ctx.emit('air:gate', { vid, type: v.type, why: String(r) }); return { ok: false, why: String(r) }; } }
+    if (gate) { let r = true; try { r = gate({ vid, type: v.type }); } catch (e) { ctx.warn('air gate: ' + (e && e.message)); } if (r !== true && r != null) { if (!quiet) ctx.emit('air:gate', { vid, type: v.type, why: String(r) }); return { ok: false, why: String(r) }; } }
     return { ok: true };
   }
   function enter(vid) { const r = canEnter(vid); if (!r.ok) return r.why || false; return !!api0('player').enter(vid); }
@@ -209,7 +210,7 @@ export function createAir(host) {
     const A = v.A;
     return {
       vid, type: v.type, air: v.info.air, len: v.info.len, vR: v.ph.feel.vR || 0, x: r2(v.p.x), y: r2(v.p.y), z: r2(v.p.z), heading: A.yaw, alt: r2(v.p.y), agl: r2(A.agl), kmh: Math.round(Math.abs(A.vf) * KMH), vs: r2(A.vs),
-      spool: r2(A.spool), thr: r2(A.thr), ground: A.ground, floor: A.floorKind, pad: A.padId, water: A.water, damage: r2(v.damage), destroyed: v.destroyed, warn: A.warn, mode: mode(), from: A.from, pitch: r2(A.pitch), roll: r2(A.roll),
+      spool: r2(A.spool), thr: r2(A.thr), ground: A.ground, floor: A.floorKind, pad: A.padId, water: A.water, damage: r2(v.damage), destroyed: v.destroyed, warn: A.warn, hard: !!A.hardLand, mode: mode(), from: A.from, pitch: r2(A.pitch), roll: r2(A.roll),
     };
   }
   function recover(vid, padId) {
@@ -271,8 +272,8 @@ export function createAir(host) {
   const sh = { air: '', x: 0, z: 0, floor: 0, agl: 0, yaw: 0, lift: 0, night: false };
   // היעד של המשימה (הסמן הראשי) — מסומן גם באוויר
   function goal() {
-    let m = null; try { m = (ctx.api('ui').markers() || []).find((q) => q.id === 'mission:target') || null; } catch { m = null; }
-    return m ? { x: m.x, z: m.z, y: (m.y || W().heightAt(m.x, m.z) || 0) + 8, name: m.label || m.name || 'היעד' } : null;
+    let m = null; try { m = (ctx.api('ui').markers() || []).find((q) => q.id === 'mission:target' || q.id === 'air') || null; } catch { m = null; }
+    return m ? { x: m.x, z: m.z, y: m.id === 'air' && m.y ? m.y : (m.y || W().heightAt(m.x, m.z) || 0) + 8, name: m.label || m.name || 'היעד' } : null;
   }
   function frame(dt, cam, night) {
     t += dt;

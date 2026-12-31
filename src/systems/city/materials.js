@@ -244,10 +244,8 @@ if (fKind == 1.0 || fKind == 4.0 || fKind == 16.0) {
     base *= 1.0 - 0.42 * eA;
     base *= 1.0 - 0.14 * exp(-max(dT, 0.0) * 0.9);
   }
-  // מה בכל מפרץ: דלת כניסה (קומת קרקע), מרפסת שקועה (טור שלם), או חלון עם תריסים
+  // מה בכל מפרץ (r8-doors: בלי דלת מצוירת בקירות צד — דלת יש רק בחזית, buildings.js · entrance): מרפסת שקועה (טור שלם), או חלון עם תריסים
   float bayH = h31(vec3(seed + 3.0, col, 1.0));
-  float isDoor = 0.0;
-  if (stack < 0.5 && low > 0.5 && flr < 0.5) isDoor = step(abs(col - floor(h21(vec2(seed, 9.0)) * 2.0)), 0.5) * step(0.3, h21(vec2(seed, 4.0)));
   float balP = island > 0.5 ? 0.16 : variant == 2.0 ? (fract(exb) > 0.47 ? 0.34 : 0.18) : 0.0;
   float isBal = ((slabOn > 0.5 && bayH < balP) || stack > 0.5) ? 1.0 : 0.0;
   float wx0 = 0.5 - ww * 0.5, wx1 = 0.5 + ww * 0.5;
@@ -266,7 +264,7 @@ if (fKind == 1.0 || fKind == 4.0 || fKind == 16.0) {
   float railAvg = railT > 0.62 ? 0.95 : railT > 0.30 ? 0.42 : 0.55;
   if (far > 0.995) {
     // מסלול מהיר כשהמפרץ קטן מפיקסל: רק הממוצעים (מרפסת כהה / גוון התריסים)
-    base = isBal > 0.5 ? mix(base * 0.42, railCol, 0.38 * railAvg) : mix(base, shc, 0.22 * sideB * (1.0 - isDoor));
+    base = isBal > 0.5 ? mix(base * 0.42, railCol, 0.38 * railAvg) : mix(base, shc, 0.22 * sideB);
     shut = sideB * ww;
   } else if (isBal > 0.5) {
     // מרפסת עמוקה (1.3 מ'): קיר אחורי עם דלת זכוכית, רצפה, תקרה וקירות צד — הקרן נכנסת פנימה, והשמש מציירת קו צל
@@ -300,19 +298,6 @@ if (fKind == 1.0 || fKind == 4.0 || fKind == 16.0) {
     base = mix(base, railCol * (1.0 - 0.12 * rail * smoothstep(railH, 0.05, fv)), railM);
     base = mix(base, mix(wallC * 0.42, railCol, 0.38 * railAvg), far);
     m *= 1.0 - railM;
-  } else if (isDoor > 0.5) {
-    // דלת כניסה: עץ צבוע/כהה במסגרת בהירה, שקועה, עם צוהר זכוכית קטן
-    vec4 R = vec4(0.33, -0.1, 0.67, 0.76);
-    m0 = bmask(vec2(fu, fv), R.xy, R.zw, aa);
-    vec2 q = vec2(fu, fv) + pk * 0.22;
-    float inB = bmask(q, R.xy, R.zw, aa);
-    float dfr = bmask(vec2(fu, fv), vec2(0.29, -0.1), vec2(0.71, 0.81), aa) - m0;
-    float pnl = 1.0 - 0.3 * bmask(vec2(fract((q.x - 0.33) * 5.88), q.y), vec2(0.18, 0.08), vec2(0.82, 0.48), vec2(aa.x * 6.0, aa.y)) * nf;
-    vec3 dcol = (variant == 1.0 && island < 0.5) ? vec3(0.26, 0.16, 0.09) : shc * 0.9;
-    base = mix(base, min(wallC * 1.15 + 0.05, vec3(1.0)), dfr * nf);
-    base = mix(base, mix(wallC * 0.5, dcol * pnl, inB), m0 * mix(1.0, 0.6, far));
-    winR = vec4(0.37, 0.60, 0.63, 0.71); wuv = q;
-    m = bmask(q, winR.xy, winR.zw, aa) * inB;
   } else {
     float streak = bmask(vec2(fu, fv), vec2(wx0 + 0.02, 0.0), vec2(wx1 - 0.02, wy0 - 0.05), aa) * smoothstep(0.0, wy0, fv);
     base *= 1.0 - 0.09 * streak * nf;
@@ -674,12 +659,13 @@ else if (fKind == 17.0) {
     float hz = step(0.5, fract((mu + f.y) * 1.1));
     base = mix(base, mix(vec3(0.05), vec3(0.75, 0.50, 0.03), mix(hz, 0.5, smoothstep(0.3, 0.8, aa.x))), clamp(fr, 0.0, 1.0) * step(f.y, R.w));
     vec3 dc = mh < 0.2 ? vec3(0.55, 0.56, 0.56) : mix(acc, vec3(0.5), 0.35);
-    float open = step(0.32, mh);   // שער פתוח למחצה: חלל כהה
-    float yO = open * 2.4;
     float rib = mix(0.9, 0.78 + 0.24 * step(0.3, fract(q.y * 3.2)), 1.0 - smoothstep(0.3, 0.8, metre * 3.2));
-    vec3 dIn = q.y < yO ? vec3(0.025, 0.027, 0.03) + vec3(0.05, 0.045, 0.03) * smoothstep(0.0, 2.4, q.y) : dc * rib;
+    // השער סגור תמיד (r8-doors: מה שנראה פתוח — נכנסים אליו). למטה קורת נעילה כהה עם שתי ידיות ומנעול
+    vec3 dIn = dc * rib;
+    dIn = mix(dIn, dc * 0.55, bmask(q, vec2(2.4, -0.1), vec2(6.6, 0.22), aM));
+    dIn = mix(dIn, vec3(0.07, 0.075, 0.08), bmask(vec2(abs(q.x - 4.5), q.y), vec2(0.75, 0.42), vec2(1.15, 0.52), aM));
+    dIn = mix(dIn, vec3(0.72, 0.60, 0.22), bmask(q, vec2(4.4, 0.10), vec2(4.6, 0.36), aM));
     base = mix(base, mix(wallC * 0.42, dIn * mix(1.0, 0.62, sunOn * step(R.w, q.y + sk.y * flH * D)), inB), m0);
-    lit = m0 * inB * step(q.y, yO) * 0.5; litCol = vec3(1.0, 0.86, 0.62);
     // פנס קיר מעל השער: כתם אור חם על הפח בלילה
     vec2 lp = vec2(mu - 4.5, f.y - R.w - 0.9);
     emis += base * vec3(1.0, 0.80, 0.52) * uNight * 0.75 * exp(-(lp.x * lp.x * 0.16 + lp.y * lp.y * (lp.y > 0.0 ? 1.6 : 0.09)));
@@ -692,7 +678,8 @@ else if (fKind == 17.0) {
     glass = m0 * inB * (1.0 - bar) * 0.95; lit = glass * step(0.35, h21(vec2(mod9, seed + 9.0))) * 0.8; litCol = vec3(0.92, 0.95, 1.0);
     // דלת אנשים קטנה ליד
     float pd = bmask(vec2(mu, f.y), vec2(0.8, -0.1), vec2(1.8, 2.15), aM) * step(0.62, mh);
-    base = mix(base, vec3(0.16, 0.20, 0.22), pd);
+    base = mix(base, vec3(0.30, 0.34, 0.36), pd);
+    base = mix(base, vec3(0.78), bmask(vec2(mu, f.y), vec2(1.52, 0.98), vec2(1.68, 1.10), aM) * step(0.62, mh)); // ידית
   }
   // מרזב אנכי בין המודולים
   float dp = bmask(vec2(mu, 0.5), vec2(0.18, 0.0), vec2(0.32, 1.0), vec2(aa.x, 1.0));
@@ -1055,7 +1042,7 @@ if (uNight > 0.004 && vWPos.y < 40.0 && uCheap.w < 0.5) {
 export const leanFacade = (kinds) => facadeHook(leanFrag(FACADE_FRAG, kinds));
 function patchFacade(mat) {
   mat.onBeforeCompile = facadeHook(FACADE_FRAG);
-  mat.customProgramCacheKey = () => 'tc3d-facade-10';
+  mat.customProgramCacheKey = () => 'tc3d-facade-11';
   return mat;
 }
 function facadeHook(frag) {
@@ -1073,6 +1060,12 @@ function facadeHook(frag) {
           float ny = (vec4(normal, 0.0) * viewMatrix).y;
           vec3 sk = mix(uSkyHor, uSkyTop, 0.55);
           vec3 am = mix(uSkyHor * 0.36, sk, 0.5 + 0.5 * ny);
+          // (r8-beauty) קירות בלילה: פחות ירח ושמיים על הטיח, ולמטה אור עמום וחם — כדי שהחלונות והפנסים יבלטו. ביום אין שינוי
+          if (openK && uNight > 0.0) {
+            vec3 cyn = mix(vec3(0.58, 0.53, 0.46), vec3(1.14), 1.0 - exp(-max(vFac.y, 0.0) * 0.11));
+            am *= mix(vec3(1.0), cyn * 0.70, uNight);
+            outgoingLight -= uNight * (reflectedLight.indirectDiffuse * (1.25 - min(cyn, vec3(1.0))) + reflectedLight.directDiffuse * 0.5);
+          }
           outgoingLight += diffuseColor.rgb * am * uAmb;
         }
         if (uCheap.y < 0.5 && cGlass > 0.001) {
@@ -1116,9 +1109,9 @@ function patchGround(mat, key) {
 // אותם שני חומרים בלי הטקסטורות — רק כדי להגיש את התוכניות שלהם בתחילת הטעינה (core/slow_shaders.js). אותו קוד ואותו מפתח
 export const facadeProbe = () => patchFacade(new THREE.MeshLambertMaterial({ vertexColors: true }));
 export const groundProbe = () => patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-5');
-export function makeMaterials() {
+export function makeMaterials(goodsLater = false) { // goodsLater — city ממלא את uGoodsTex בעצמו לפני הציור הראשון
   U.uGndTex.value = groundTex();
-  if (!U.uGoodsTex.value) U.uGoodsTex.value = buildGoodsTex();
+  if (!U.uGoodsTex.value && !goodsLater) U.uGoodsTex.value = buildGoodsTex();
   // r4-gfx-buildings: Lambert ולא Standard — ההשתקפות, ברק השמש והשמיים מחושבים בשיידר עצמו (FACADE_FRAG), כך שחישוב
   // ה-PBR ושלוש הדגימות ממפת הסביבה מיותרים. את אור השמיים המפוזר (שהגיע ממפת הסביבה) נותן uAmb*.
   const facade = patchFacade(new THREE.MeshLambertMaterial({ vertexColors: true }));

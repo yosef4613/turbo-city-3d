@@ -49,7 +49,6 @@ export function createHouse8(env) {
   let lastValid = null, lastVeh = null, hintKey = '';
   let doorIn = null, doorOut = null, leaf = null, sill = null; // הדלת בהליכה: מבחוץ, מבפנים, הכנף, קו הסף (עולם)
   const pose = { x: 0, z: 0, foot: true }, poseIn = { x: 0, z: 0, y: 0 };
-  const wantedMsg = () => hold || ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true);
   let carsT = 0, wasNear = false;
   const parked = new Map(); // מזהה דגם → vid (רכבים שהועברו לחניות)
   let peekS = null;          // { kind, n, t, group, prev }
@@ -163,7 +162,7 @@ export function createHouse8(env) {
     const o = arrive([sill.x, sill.z], sill.out, 'exit');
     doorOutW = { x: o.x, z: o.z, heading: 0 }; // 1.2 מ' מהסף, פונה צפונה — אל הדלת
     if (doorIn) doorIn.dispose();
-    doorIn = walkDoor(ctx, { id: 'player_home', name: 'הבית שלי', at: [sill.x, sill.z], out: sill.out, halfW: d.sill.halfW, side: 'enter', open: wantedMsg, go: () => { enter(); } });
+    doorIn = walkDoor(ctx, { id: 'player_home', name: 'הבית שלי', at: [sill.x, sill.z], out: sill.out, halfW: d.sill.halfW, side: 'enter', open: () => hold || true, go: () => { enter(); } });
     blockW = built.blocks;
     let r = 0;
     for (const p of blockW) for (const q of p) r = Math.max(r, Math.hypot(q[0], q[1]));

@@ -2,6 +2,7 @@
 // לא חוסמים: המזח (860–928 × 1229–1235) והכניסה לרכבים בין (942,1238) ל-(921,1232).
 import * as THREE from 'three';
 import { heightAt } from '../../../shared/terrain.js';
+import { addDry } from '../../../shared/dry.js';
 import { col } from '../geo.js';
 import { K } from '../materials.js';
 
@@ -25,6 +26,7 @@ export function buildFerryHall(env, logo) {
     g.quadAuto([X, A - 0.2, zb], [W, B - 0.2, zb], [W, B, zb], [X, A, zb], navy, PL); g.quadAuto([W, B - 0.2, za], [X, A - 0.2, za], [X, A, za], [W, B, za], navy, PL);
     for (const [z, s] of [[z1 + 0.02, 1], [z0 - 0.02, -1]]) { const p = [[X, Y + T + 0.4, z], [W, Y + T + 0.4, z], [W, B - 0.2, z], [X, A - 0.2, z]]; if (X >= x0 && W <= x1 + 0.2) g.quadAuto(...(s > 0 ? p : [p[1], p[0], p[3], p[2]]), glass, GL); } }
   g.quadAuto([xb, y(1) - 0.2, zb], [xb, y(1) - 0.2, za], [xb, y(1), za], [xb, y(1), zb], navy, PL); g.quadAuto([xa, y(0) - 0.2, za], [xa, y(0) - 0.2, zb], [xa, y(0), zb], [xa, y(0), za], navy, PL);
+  addDry('ferry-hall', [[xa, za], [xb, za], [xb, zb], [xa, zb]], low, Y + T + 0.6);
   // מגדלון השעון בפינה שליד המזח, עם פנס בראשו
   const tx = x0 + 2.2, tz = z0 + 1.6; box(tx, Y, tz, 2.3, 2.3, 9.2, white); for (const q of [3.2, 6.2]) box(tx, Y + q, tz, 2.36, 2.36, 0.9, navy); box(tx, Y + 9.2, tz, 2.9, 2.9, 0.25, navy, PL, { bottom: true }); g.cyl(tx, Y + 9.45, tz, 0.75, 0.75, 1.2, 10, lamp, LAMP); g.cyl(tx, Y + 10.65, tz, 1.05, 0.1, 0.8, 10, navy, MET);
   // רחבה מרוצפת מהדלת אל המדרכה, וספסלים מול הים

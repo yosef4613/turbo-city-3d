@@ -212,6 +212,7 @@
 
 /* מרכז המסך — כרזות (משימה הושלמה, פרק חדש, החלפת תחנה) */
 .tcui .banner { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; opacity: 0; }
+.tcui[data-phone='on'] .banner { left: 36%; } /* הטלפון מכסה את הימין: שם המשימה לא נחתך מתחתיו */
 .tcui .banner.on { animation: tcui-banner var(--bd, 3.6s) var(--tc-ease) forwards; }
 .tcui .banner .k { font-size: var(--tc-fs-sm); letter-spacing: 4px; color: var(--tc-gold); font-weight: 700; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7); }
 .tcui .banner .t { font-size: 58px; font-weight: 800; line-height: 1.1; color: var(--tc-ink); text-shadow: 0 4px 28px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.9); margin: 6px 0; }
@@ -465,6 +466,9 @@
 .tcui .fullmap > canvas.drag { cursor: grabbing; }
 .tcui .fullmap .vign { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%); }
 .tcui .fullmap .ui { position: absolute; inset: 0; pointer-events: none; zoom: var(--ui-k); }
+/* r8-map: המפה הצבעונית — בלי החשכת השוליים, ורקע בצבע הים עד שהמשבצות מגיעות */
+.tcui.mapcolor .fullmap { background: #174586; }
+.tcui.mapcolor .fullmap .vign { background: radial-gradient(ellipse at center, transparent 72%, rgba(4, 16, 40, 0.34) 100%); }
 /* רק כשהמפה פתוחה: מוסתרת — המקרא (בצד ימין) תפס לחיצות מעל הטלפון, למשל הלשונית "שדרוגים" במוסך */
 .tcui .fullmap.on .ui > * { pointer-events: auto; }
 .tcui .fullmap .title { position: absolute; top: 26px; left: 30px; padding: 12px 20px; display: flex; align-items: center; gap: 14px; }
@@ -473,12 +477,20 @@
 .tcui .fullmap .title .x { width: 38px; height: 38px; margin-inline-start: 6px; border-radius: 12px; border: 1px solid var(--tc-line); background: rgba(255, 255, 255, 0.06); display: grid; place-items: center; cursor: pointer; padding: 0; }
 .tcui .fullmap .title .x:hover { background: rgba(255, 255, 255, 0.14); }
 .tcui .fullmap .legend { position: absolute; top: 250px; left: 30px; width: 232px; padding: 12px 16px; max-height: calc(100% - 470px); overflow: auto; scrollbar-width: none; }
+.tcui .fullmap .legend .lg-h { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; margin: 0; border: 0; background: none; font: 700 var(--tc-fs-sm) var(--tc-font); color: var(--tc-ink); cursor: pointer; }
+.tcui .fullmap .legend .lg-h i { font-style: normal; color: var(--tc-mut); }
+.tcui .fullmap .legend .lg-h[aria-expanded="true"] { margin-bottom: 8px; }
+.tcui .fullmap .legend .lg-g { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 8px; font-size: var(--tc-fs-sm); }
+.tcui .fullmap .legend .lg-g span { display: flex; align-items: center; gap: 6px; }
+.tcui .fullmap .legend .lg-g i { width: 14px; height: 14px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5); }
 .tcui .fullmap .legend h4 { margin: 0 0 8px; font-size: var(--tc-fs-xs); color: var(--tc-mut); letter-spacing: 1px; }
 .tcui .fullmap .legend .li { display: flex; align-items: center; gap: 10px; font-size: var(--tc-fs-sm); padding: 4px 0; }
 .tcui .fullmap .legend .sw2 { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; }
 .tcui .fullmap .legend .ln { width: 22px; height: 4px; border-radius: 2px; flex: none; }
 .tcui .fullmap .legend hr { border: 0; border-top: 1px solid var(--ui-edge); margin: 10px 0; }
 .tcui .fullmap .keys { position: absolute; bottom: 26px; left: 108px; padding: 10px 16px; display: flex; gap: 14px; font-size: var(--tc-fs-sm); color: var(--tc-mut); white-space: nowrap; }
+.tcui .fullmap .keys { transition: opacity 0.4s var(--tc-ease); }
+.tcui .fullmap.nokeys .keys { opacity: 0; pointer-events: none !important; }
 .tcui .fullmap .keys span { display: flex; align-items: center; gap: 7px; }
 .tcui .fullmap .info { position: absolute; top: 118px; left: 30px; padding: 12px 16px; min-width: 240px; }
 .tcui .fullmap .info .r { display: flex; justify-content: space-between; gap: 16px; font-size: var(--tc-fs-sm); padding: 3px 0; }

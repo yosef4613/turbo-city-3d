@@ -48,12 +48,21 @@ export function shellOf(obj) {
 export function hoodLine(shell, front) {
   const def = { y0: 0.78, z0: front + 0.18, y1: 0.95, len: 1.15 };
   if (!shell) return def;
-  const probe = new THREE.Mesh(shell.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
-  const top = (z) => { let y = null; for (const x of [0, 0.35]) { ray.ray.origin.set(x, 4, z); const h = ray.intersectObject(probe, false)[0]; if (h && (y == null || h.point.y > y)) y = h.point.y; } return y; };
+  // גובה המרכב ב-20 נקודות לאורך המכסה, על שני קווי x — במעבר אחד על המשולשים (קודם: 40 קרניים על כל המרכב, ‎~20 מ"ש בתחילת השלב)
+  const N = 20, z0 = front + 0.12, dz = 0.09, xs = [0, 0.35], Y = new Float64Array(N).fill(-Infinity);
+  const g = shell.geometry, pa = g.attributes.position, ix = g.index, end = Math.min((ix || pa).count, g.drawRange.start + g.drawRange.count), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], [A, B, C] = v;
+  for (let t = g.drawRange.start; t + 2 < end; t += 3) {
+    for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(pa, ix ? ix.getX(t + k) : t + k);
+    const x0 = Math.min(A.x, B.x, C.x), x1 = Math.max(A.x, B.x, C.x), za = Math.min(A.z, B.z, C.z), zb = Math.max(A.z, B.z, C.z), D = (B.z - C.z) * (A.x - C.x) + (C.x - B.x) * (A.z - C.z);
+    if (!D || x1 < 0 || x0 > 0.35 || zb < z0 || za > z0 + dz * (N - 1)) continue;
+    for (const x of xs) if (x >= x0 && x <= x1) for (let i = Math.max(0, Math.ceil((za - z0) / dz)); i < N && z0 + i * dz <= zb; i++) {
+      const z = z0 + i * dz, a = ((B.z - C.z) * (x - C.x) + (C.x - B.x) * (z - C.z)) / D, b = ((C.z - A.z) * (x - C.x) + (A.x - C.x) * (z - C.z)) / D;
+      if (a >= 0 && b >= 0 && a + b <= 1) { const y = a * A.y + b * B.y + (1 - a - b) * C.y; if (y > Y[i] && y < 4) Y[i] = y; }
+    }
+  }
+  const top = (i) => (Y[i] > -Infinity ? Y[i] : null);
   const P = [];
-  for (let i = 0; i < 20; i++) { const z = front + 0.12 + i * 0.09, y = top(z); if (y == null) continue; const q = P[P.length - 1]; if (P.length > 6 && q && y - q.y > 0.045) break; P.push({ z, y }); }
-  probe.material.dispose();
+  for (let i = 0; i < 20; i++) { const z = z0 + i * dz, y = top(i); if (y == null) continue; const q = P[P.length - 1]; if (P.length > 6 && q && y - q.y > 0.045) break; P.push({ z, y }); }
   if (P.length < 7) return def;
   const a = P[1], b = P[P.length - 1], len = clamp(b.z - a.z, 0.7, 1.55);
   let lift = 0; // המכסה קמור: מרימים את הקו כך שהמרכב לא יבצבץ

@@ -419,7 +419,7 @@ function cliffStage(k) {
     },
     objective: () => 'על צוק המגדלור',
     target: () => null,
-    exit() { U.fade(false, 300); },
+    exit() { P.teleport(CLIFF.x, CLIFF.z, -Math.PI / 2); U.fade(false, 300); }, // הפנים אל דלת המגדלור: "היכנס למגדלור" — ורואים אותו
   };
 }
 
@@ -437,7 +437,8 @@ function lightStage(k) {
     k.npc('shabtai', { ...L.A.waitLever, y: L.F });
     jobs.push(() => k.crowd(100), () => { crowd = cliffSet(k); crowd.face = TOWER; crowd.cheer = 0.3; });
     for (const [id, [r, f]] of Object.entries(CAST)) if (id !== 'shabtai') jobs.push(() => { const p = rel(CLIFF, r < 0 ? r - 0.9 : r + 0.9, f); k.npc(id, { x: p.x, z: p.z, h: headingOf(TOWER.x - p.x, TOWER.z - p.z) }); k.look(id, { x: TOWER.x, y: L.F + 8, z: TOWER.z }); });
-    jobs.push(() => { fw = createFireworks(k); }, () => fw.warm()); // קומפילציה בזמן ההליכה פנימה, לא ברגע עצמו
+    jobs.push(() => { fw = createFireworks(k, { vol: 0.5 }); // בסיום הם רקע: המוזיקה והקולות נשמעים מעליהם
+    }, () => fw.warm()); // קומפילציה בזמן ההליכה פנימה, לא ברגע עצמו
     hold = k.holdF({ at: L.A.standLever, r: 2.4, sec: 4.6, label: 'משוך את הידית לאט', pose: 'pull', onProgress(q) { L.lever(ease(q)); L.spin(q * q * 1.5); if (q > (S.creak || 0)) { S.creak = q + 0.24; k.sound('creak'); } }, onDone: ignite });
   }
   function ignite() {

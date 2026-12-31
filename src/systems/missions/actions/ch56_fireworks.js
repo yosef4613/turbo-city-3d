@@ -21,6 +21,7 @@ const KINDS = {
   willow: { R: 34, k: 1.15, g: 6.5, life: 4.4, trail: 6, td: 0.13, s: 0.8, tw: 0.35, gold: true },
   star: { R: 32, k: 2.1, g: 1.4, life: 2.6, trail: 2, td: 0.05, s: 1.2, tw: 0.1 },
   palm: { R: 40, k: 1.3, g: 7, life: 3.2, trail: 9, td: 0.09, s: 1.1, tw: 0.1 },
+  jet: { R: 7.5, k: 1.5, g: 5, life: 1.5, trail: 2, td: 0.05, s: 0.42, tw: 0.4, gold: true }, // מזרקת ניצוצות קרה בקדמת הבמה
   crackle: { R: 30, k: 1.9, g: 3, life: 3, trail: 1, td: 0.07, s: 0.9, tw: 1 },
 };
 export const FW_KINDS = Object.keys(KINDS);
@@ -31,6 +32,7 @@ function dirsOf(kind) {
   const r = rand(kind.length * 977 + kind.charCodeAt(0)), a = [];
   const sph = (n, j, m0 = 1, c = 0) => { for (let i = 0; i < n; i++) { const y = 1 - (2 * (i + 0.5)) / n, q = Math.sqrt(1 - y * y), t = i * 2.399963, m = m0 * (1 - r() * j); a.push(Math.cos(t) * q * m, y * m, Math.sin(t) * q * m, c); } };
   if (kind === 'ball') { sph(84, 0.1); sph(22, 0.05, 0.45, 1); }
+  if (kind === 'jet') for (let i = 0; i < 60; i++) { const t = i * 2.4, q = 0.05 + 0.16 * r(), m = 0.35 + 0.65 * r(); a.push(Math.cos(t) * q * m, m, Math.sin(t) * q * m, 0); }
   if (kind === 'crackle') sph(80, 0.45);
   if (kind === 'ring') { for (let i = 0; i < 46; i++) { const t = (i / 46) * TAU; a.push(Math.cos(t), 0, Math.sin(t), 0); } sph(20, 0.1, 0.4, 1); }
   if (kind === 'willow') for (let i = 0; i < 44; i++) { const y = -0.15 + 1.1 * r(), q = Math.sqrt(Math.max(0, 1 - y * y)), t = i * 2.399963, m = 0.65 + r() * 0.35; a.push(Math.cos(t) * q * m, y * m, Math.sin(t) * q * m, 0); }
@@ -73,7 +75,7 @@ export function createFireworks(kOrE, o = {}) {
   const camPos = () => { const c = R && R.camera ? R.camera() : null; return c ? c.position : E.pos(); };
 
   function sound(sh, what) {
-    const c = camPos(), d = Math.hypot(sh.x - c.x, sh.y - (c.y || 0), sh.z - c.z), v = clamp(130 / Math.max(60, d), 0.12, 1);
+    const c = camPos(), d = Math.hypot(sh.x - c.x, sh.y - (c.y || 0), sh.z - c.z), v = clamp(130 / Math.max(60, d), 0.12, 1) * (o.vol ?? 1);
     const go = () => {
       if (what === 'boom') { booms++; if (t - lastBoom < 0.16) return; lastBoom = t; }
       try { const A = E.api('audio'); if (what === 'boom') A.play('boom', { volume: 0.34 * v, rate: 1.15 }); else if (what === 'crackle') A.play('pop', { volume: 0.3 * v }); else A.play('whoosh', { volume: 0.22 * v }); } catch { /* */ }
@@ -102,12 +104,12 @@ export function createFireworks(kOrE, o = {}) {
       return;
     }
     const far = clamp(Math.hypot(s.x - cam.x, s.z - cam.z) / 230, 1, 3.2); // רחוק — ניצוצות גדולים יותר, אחרת הם נקודות של פיקסל
-    const u = a / K.life, d = s.d, white = Math.max(0, 1 - a / 0.22), base = u < 0.55 ? 1 : Math.max(0, 1 - (u - 0.55) / 0.45), br = (1.7 * base * base + white * 1.3) * dense;
+    const u = a / K.life, d = s.d, white = Math.max(0, 1 - a / 0.22), base = u < 0.55 ? 1 : Math.max(0, 1 - (u - 0.55) / 0.45), br = (1.7 * base * base + white * 1.3) * dense * (s.kind === 'jet' ? 0.4 : 1);
     const c1 = s.c1, c2 = s.c2, r1 = c1[0], g1 = c1[1], b1 = c1[2];
     // הרבה זיקוקים יחד — כל אחד מעט פחות בהיר, אחרת הכול נשרף ללבן
     // הבזק, וזוהר העשן שנשאר אחריו
-    if (a < 0.45) { const f = (1 - a / 0.45) * dense; put(s.x + s.lean, s.y, s.z, (0.5 + r1 * 0.5) * f, (0.5 + g1 * 0.5) * f, (0.5 + b1 * 0.5) * f, 46 * s.s * (0.7 + a)); }
-    const sm = 0.05 * base * dense; put(s.x + s.lean, s.y - a * 2, s.z, (r1 + 0.2) * sm, (g1 + 0.2) * sm, (b1 + 0.24) * sm, 95 * s.s);
+    if (a < 0.45 && s.kind !== 'jet') { const f = (1 - a / 0.45) * dense; put(s.x + s.lean, s.y, s.z, (0.5 + r1 * 0.5) * f, (0.5 + g1 * 0.5) * f, (0.5 + b1 * 0.5) * f, 46 * s.s * (0.7 + a)); }
+    const sm = s.kind === 'jet' ? 0 : 0.05 * base * dense; if (sm) put(s.x + s.lean, s.y - a * 2, s.z, (r1 + 0.2) * sm, (g1 + 0.2) * sm, (b1 + 0.24) * sm, 95 * s.s);
     for (let i = 0, m = 0; i < d.length; i += 4, m++) {
       const C = d[i + 3] === 1 ? c2 : c1, h = ((m * 7919 + s.seed) % 97) / 97;
       let f = br;
@@ -116,7 +118,7 @@ export function createFireworks(kOrE, o = {}) {
         const aj = a - j * K.td;
         if (aj < 0) break;
         at(s, i, aj);
-        if (cur.y < s.y0 + 0.5) continue;
+        if (cur.y < s.y0 + (s.kind === 'jet' ? 0 : 0.5)) continue;
         const q = f * (j ? 0.55 * (1 - j / (K.trail + 1)) : 1), wq = j ? 0 : white * 0.6 * dense;
         put(cur.x, cur.y, cur.z, C[0] * q + wq, C[1] * q + wq, C[2] * q + wq, (j ? 2.5 : 3.8) * K.s * far * Math.sqrt(Math.min(1.6, s.s)));
       }
@@ -180,8 +182,8 @@ export function createFireworks(kOrE, o = {}) {
       let fl = 0;
       for (let i = shells.length - 1; i >= 0; i--) {
         const s = shells[i], a = t - s.t0 - s.rise;
-        if (a >= 0 && !s.burst) { s.burst = true; sound(s, 'boom'); if (s.on) s.on(s); }
-        if (a > 0 && a < 1.6) fl += Math.exp(-a * 3.2) * s.s;
+        if (a >= 0 && !s.burst) { s.burst = true; sound(s, s.kind === 'jet' ? 'rise' : 'boom'); if (s.on) s.on(s); }
+        if (a > 0 && a < 1.6 && s.kind !== 'jet') fl += Math.exp(-a * 3.2) * s.s;
         if (s.kind === 'crackle' && a > 1 && !s.cr) { s.cr = true; sound(s, 'crackle'); }
         if (a > s.K.life) shells.splice(i, 1);
       }
@@ -192,7 +194,7 @@ export function createFireworks(kOrE, o = {}) {
       if (dead || (!shells.length && !mesh.visible)) return;
       if (t === drawT) return;
       drawT = t; n = 0;
-      { let live = 0; for (const s of shells) if (s.burst) live++; dense = 1 / Math.sqrt(Math.max(1, live / 2.5)); }
+      { let live = 0; for (const s of shells) if (s.burst && s.kind !== 'jet') live++; dense = 1 / Math.sqrt(Math.max(1, live / 2.5)); }
       const c = camPos();
       for (const s of shells) draw(s, t - s.t0, c);
       geo.setDrawRange(0, n);

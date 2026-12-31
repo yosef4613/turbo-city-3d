@@ -13,6 +13,7 @@
 //          שליליים: משטח של חדר (קיר/רצפה/תקרה — הצללה בפינות); 0: בלי שניהם.
 //   aFac = המרחק במטרים מהפינה של הפאה, לאורך u ולאורך v.
 import * as THREE from 'three';
+import { plugTexture } from './plug_texture.js';
 import { OCC_KEY, OCC_W_UNIFORMS, occBody } from './interior_cam.js';
 
 export const SURF = {
@@ -163,7 +164,7 @@ export function createSurfUniforms() {
   };
 }
 export function applyBake(u, bake, { ceil = 3 } = {}) {
-  u.uBk.value = bake.tex;
+  plugTexture(u.uBk, bake.tex, black());
   u.uBkR.value.set(bake.x0, bake.z0, 1 / bake.SX, 1 / bake.SZ);
   u.uBkF.value.set(bake.nf, ceil, 0, 0);
   for (let i = 0; i < 10; i++) u.uBkY.value[i] = i < bake.nf ? bake.floors[i] : 1e6;

@@ -2,7 +2,7 @@
 // ביקורת לכל קריאת ציור (r4-low): כמה משולשים היא שולחת, כמה פרגמנטים עוברים בדיקת עומק ברגע הציור (shaded — מה שכרטיס
 // אמיתי מצליל), וכמה פיקסלים שלה נשארים בתמונה בסוף (visible). קריאה עם 0 visible = עבודה שאף אחד לא רואה.
 // node tests/perf/gpu/audit.mjs [--stops a,b] [--tod 12,22] [--params x=y] [--json f] [--all] ‏· ‏TC3D_DIST — בנייה אחרת.
-// תנאי הבעלים: 1280×720, ‏weak, ‏low 80%. הנקודות: תחנות cost.mjs, או מזהי צילום מ-tests/shots/shots.json (s1_…).
+// תנאי הבעלים: 1280×720, ‏weak, ‏low 80%. הנקודות: תחנות cost.mjs, או מזהי צילום מ-tests/shots/shots.json (s1_…), או שם=x/z/כיוון (ברגל).
 // הספירה דטרמיניסטית (stencil) — אפשר להריץ במקביל לבדיקות אחרות.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +27,7 @@ for (const tod of TODS) {
   await page.goto(server.url + `?test&nosave&rstill&rweak=1&rsoft=0&tod=${tod}${EXTRA ? '&' + EXTRA : ''}`);
   await page.waitForFunction(() => document.body.dataset.state === 'ready');
   for (const id of STOPS) {
-    const r = await page.evaluate(({ id, shot }) => {
+    const r = await page.evaluate(async ({ id, shot }) => {
       const T = window.__TC3D, R = T.api('render'), W = T.api('world'), C = T.api('city');
       const ren = R.renderer(), gl = ren.getContext(), main = R.scene(), cam = R.camera();
       const step = T.stepOnly || T.step;
@@ -40,10 +40,12 @@ for (const tod of TODS) {
         R.setCameraOverride({ x: a.x, y: a.y, z: a.z, lx: b.x, ly: b.y, lz: b.z, fov: shot.fov });
         step(30);
       } else {
-        const p = W.poi(id); if (!p) return null;
-        const n = C.nearestRoad(p.x, p.z, 400) || { x: p.x, z: p.z, heading: 0 };
+        const at = id.includes('=') && id.split('=')[1].split('/').map(Number), p = at ? null : W.poi(id); if (!at && !p) return null;
+        const n = at ? { x: at[0], z: at[1], heading: at[2] } : C.nearestRoad(p.x, p.z, 400) || { x: p.x, z: p.z, heading: 0 };
+        if (at) { T.api('player').teleport(n.x, n.z, n.heading); for (let i = 0; i < 60; i++) { step(3); await new Promise((r) => setTimeout(r, 4)); } }
+        else {
         T.api('player').teleport(n.x, n.z, n.heading || 0);
-        step(120); T.input.hold('up'); step(60); T.input.release('up');
+        step(120); T.input.hold('up'); step(60); T.input.release('up'); }
       }
       T.render(); T.render();
       const w = ren.domElement.width, h = ren.domElement.height;

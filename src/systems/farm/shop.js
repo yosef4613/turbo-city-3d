@@ -4,12 +4,12 @@
 import { fmtMoney } from '../ui/dom.js';
 
 // שם היחידה ברבים — כך הוא כתוב על הכרטיס (ולפיו ההסבר ב-say.js)
-const MANY = { wheat: 'שקי חיטה', corn: 'ארגזי תירס', sunflower: 'שקי גרעיני חמניות', veg: 'ארגזי ירקות', tomato: 'ארגזי עגבניות', cucumber: 'ארגזי מלפפונים', strawberry: 'סלסלות תותים', pepper: 'ארגזי פלפלים', melon: 'ארגזי מלונים', potato: 'שקי תפוחי אדמה', onion: 'שקי בצל', apple: 'ארגזי תפוחים' };
+const MANY = { wheat: 'שקי חיטה', corn: 'ארגזי תירס', sunflower: 'שקי גרעיני חמניות', veg: 'ארגזי ירקות', tomato: 'ארגזי עגבניות', cucumber: 'ארגזי מלפפונים', strawberry: 'סלסלות תותים', pepper: 'ארגזי פלפלים', melon: 'ארגזי מלונים', potato: 'שקי תפוחי אדמה', onion: 'שקי בצל', apple: 'ארגזי תפוחים', egg: 'ביצים טריות', milk: 'כדי חלב', goatmilk: 'כדי חלב עיזים', wool: 'שקי צמר' };
 const TOOLS = [['tractor', 'הטרקטור'], ['plow', 'המחרשה'], ['seeder', 'המזרעה'], ['sprayer', 'המרסס'], ['harvester', 'הקוצר']];
 const SELL = 'מכירת תוצרת', SEEDS = 'זרעים — מנה אחת לחלקה', BIZ = 'החנות עצמה', KIT = 'הטרקטור והכלים — בחצר, בלי תשלום';
 
 /** o: { ctx, call, api, toast, markets, tractorAt(): {x,z} } */
-export function createFarmShop({ ctx, call, api, toast, markets, tractorAt }) {
+export function createFarmShop({ ctx, call, api, toast, markets, tractorAt, herdCards = () => [] }) {
   let menu = null, n = 0;
   const bizNow = () => (call('economy', 'businesses') || []).find((b) => b.id === 'farmshop') || null;
 
@@ -33,6 +33,7 @@ export function createFarmShop({ ctx, call, api, toast, markets, tractorAt }) {
     if (b.owned) return [{ item: { name: 'החנות שלך', group: BIZ, state: `בקופה ${fmtMoney(b.till)}`, verb: 'לפרטים', note: '10% יותר על כל מכירה' }, run: () => { call('ui', 'openPhone', 'bizinfo', { id: 'farmshop', title: b.name }); return 'close'; } }];
     return [{ item: { name: 'לקנות את החנות', group: BIZ, price: b.price, verb: 'לקנות את החנות', note: `הכנסה ${fmtMoney(b.income)} לשעה, ו-10% יותר על התוצרת שלך` }, run: () => { if (!b.available) { toast(b.reason || 'עוד לא למכירה', 'warn'); return; } const r = call('economy', 'buy', 'farmshop'); if (r && r.ok) return 'close'; toast((r && r.reason) || 'אי אפשר לקנות עכשיו', 'warn', 'coin'); } }];
   }
+  // חיות ועגלה (r8-herd) — herd.js; הצילום של הדגם עצמו — herd_photo.js
   const kitCards = () => TOOLS.map(([kind, name]) => ({
     item: { name, group: KIT, state: 'בחצר', verb: 'לסמן במפה את הטרקטור', art: { kind } },
     run: () => { const p = tractorAt(); if (p) { call('ui', 'setGps', { x: p.x, z: p.z, kind: 'user', label: 'הטרקטור' }); toast('ה-GPS מכוון אל הטרקטור. עולים עליו עם F', 'info', 'nav'); } return 'close'; },
@@ -42,7 +43,7 @@ export function createFarmShop({ ctx, call, api, toast, markets, tractorAt }) {
     const m = markets.find((q) => q.id === market); if (!m) return false;
     const I = api.info(), full = Object.keys(I.bag).length > 0;
     const sell = sellCards(I), seeds = seedCards(I);
-    const cards = (full ? sell.concat(seeds) : seeds.concat(sell)).concat(bizCards(market), kitCards());
+    const cards = (full ? sell.concat(seeds) : seeds.concat(sell)).concat(herdCards(), bizCards(market), kitCards());
     menu = { id: 'farm-shop:' + ++n, market, cards };
     const opts = cards.map((c, i) => ({ id: i, label: c.item.name, item: c.item })).concat([{ id: -1, label: 'לסגור' }]);
     call('ui', 'choice', menu.id, m.name, opts, { shop: true });
@@ -52,7 +53,7 @@ export function createFarmShop({ ctx, call, api, toast, markets, tractorAt }) {
     if (!menu || !e || e.id !== menu.id) return;
     const { market, cards } = menu; menu = null;
     const c = cards[e.choice];
-    if (c && c.run() !== 'close' && !menu) open(market);
+    const r = c && c.run(); if (c && r !== 'close' && r !== 'stay' && !menu) open(market);
   });
   return { open, isOpen: () => !!menu };
 }

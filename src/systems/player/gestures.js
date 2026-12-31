@@ -5,7 +5,10 @@ import { fidgetPose } from './motion.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-export const GESTURES = ['brace', 'watch', 'thanks', 'nod', 'shake', 'shrug', 'think', 'count', 'open', 'beckon', 'give', 'clasp', 'take', 'hold', 'spy', 'lift', 'work', 'connect'];
+export const GESTURES = ['brace', 'watch', 'thanks', 'nod', 'shake', 'shrug', 'think', 'count', 'open', 'beckon', 'give', 'clasp', 'take', 'hold', 'spy', 'lift', 'work', 'connect', 'conduct'];
+// מנצח (מרדכי בהופעה): b — באיזו פעימה נמצאים, big — גודל התנועה 0..1, n — פעימות בתיבה. מתעדכן מבחוץ (npc.conduct)
+export const CONDUCT = { b: 0, big: 0.5, n: 4 };
+const BEATS = { 3: [[0.17, 0.2], [0.4, 0.34], [0.24, 0.62]], 4: [[0.17, 0.2], [0.06, 0.32], [0.42, 0.34], [0.24, 0.64]] };
 export const isGesture = (k) => GESTURES.indexOf(k) >= 0;
 // מחוות שזזות עם כל הגוף — הראש והידיים תפוסים (המבט חלש יותר)
 export const LOOKS_DOWN = { watch: 1, lift: 1, work: 1, connect: 1, count: 1 };
@@ -110,6 +113,16 @@ export function gesturePose(p, kind, e, u, belly = 0) {
       gripBar(p, KL, e, -0.045, hy + 0.13, -0.5, 0.62, -0.1, -0.78, 0.1, 0.99, 0, 0.8, -0.3);
       const z = -0.36 - 0.08 * push, ca = Math.cos(1.1 * tw), sa = Math.sin(1.1 * tw);
       putHand(p, KR, e, 0.075, hy + 0.13, z, 0.3); aimHand(p, KR, e, -0.25, 0.02, -0.97, -ca, -sa, 0.2); fingers(p, KR, e, 0.7, 0.85, 0);
+      break;
+    }
+    case 'conduct': { // תבנית הניצוח: למטה, פנימה, החוצה, למעלה; יד שמאל במראה, ובמשפטים גדולים נפתחת אל המקהלה
+      const P = BEATS[CONDUCT.n] || BEATS[4], n = P.length, b = ((CONDUCT.b % n) + n) % n, i = Math.floor(b), f = b - i, A = P[i], B = P[(i + 1) % n];
+      const g = smooth(0.25, 0.95, f), big = 0.55 + 0.6 * CONDUCT.big, hop = Math.sin(Math.PI * clamp(f / 0.6, 0, 1)) * 0.07;
+      const x = (A[0] + (B[0] - A[0]) * g) * (0.75 + 0.35 * big), y = 0.34 + (A[1] + (B[1] - A[1]) * g + hop - 0.34) * big, dip = Math.max(0, 1 - f * 3) * (i === 0 ? 1 : 0.35);
+      putHand(p, KR, e, 0.08 + x, hy + 0.06 + y, -0.43 + bz, 0.3); aimHand(p, KR, e, -0.15, 0.4, -0.9, -0.35, -0.9, -0.2); fingers(p, KR, e, 0.55, 0.45, 0.9);
+      const lift = CONDUCT.big > 0.7 ? 0.1 + 0.08 * Math.sin(CONDUCT.b * 0.8) : 0;
+      putHand(p, KL, e, -0.1 - x * 0.95, hy + 0.05 + y * 0.92 + lift, -0.42 + bz, -0.3); aimHand(p, KL, e, 0.15, 0.55, -0.8, 0.2, lift ? 0.8 : -0.8, -0.3); fingers(p, KL, e, 0.12, 0.1, 0);
+      p.cp += (0.05 * dip + 0.02) * e; p.hdp += 0.09 * dip * e; p.hy -= 0.012 * dip * big * e * st; p.cy += 0.09 * Math.sin(CONDUCT.b * 0.39) * big * e; p.brw += 0.4 * CONDUCT.big * e;
       break;
     }
     default: break;

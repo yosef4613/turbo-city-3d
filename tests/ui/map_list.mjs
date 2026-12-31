@@ -187,6 +187,10 @@ await key('KeyM');
 await type('זזזזז');
 ok('חיפוש בלי תוצאות — הודעה', await ev(() => !!document.querySelector('.tcui .places .pl-empty')));
 await key('Escape');
+{ // מילים של שחקן: סוסים בחווה, ומקומות שיש להם רק תווית במפה (שחקן לא מצא, 30.12)
+  const miss = [], got = []; for (const [w, re] of [['סוס', /חוו/], ['רכיבה', /חוו/], ['מטוס', /טיסה|אוויר/], ['טיסה', /טיסה|אוויר/], ['מסוק', /טיסה|אוויר/]]) { await type(w); await tick(2); const n = await ev(() => [...document.querySelectorAll('.tcui .places .pl-row .pl-name')].map((e) => e.textContent)); (n.some((t) => re.test(t)) ? got : miss).push(w + '→' + n.slice(0, 3).join('|')); await key('Escape'); }
+  ok('חיפוש: סוס, רכיבה, מטוס, טיסה, מסוק', !miss.length, (miss.length ? miss : got).join(' · '));
+}
 
 // ===== המפה: סמלי דלת, המתג, ולחיצה על סמל =====
 await click('.tcui .places .pl-only');

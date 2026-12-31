@@ -82,6 +82,12 @@ export function createAirHud({ api, setting }) {
 
   // ---------- מה לעשות עכשיו ----------
   const K = (t) => `<b>${t}</b>`;
+  // היעד מחוץ למסך (הטבעת הראשונה בשיעור נמצאת מאחור): לאיזה צד מסתובבים
+  function turnTo(a) {
+    const g = targets.find((t) => t.goal); if (!g || g.d < 40) return null;
+    const e = Math.atan2(Math.sin(Math.atan2(g.x - a.x, -(g.z - a.z)) - a.heading), Math.cos(Math.atan2(g.x - a.x, -(g.z - a.z)) - a.heading));
+    return Math.abs(e) < 0.9 ? null : [`היעד ${Math.abs(e) > 2.2 ? 'מאחוריך' : e > 0 ? 'מימין' : 'משמאל'} — מחזיקים ${K(e > 0 ? 'D' : 'A')} להסתובב`, 0];
+  }
   function advice(a, dt, near) {
     const L = learn, heli = a.air === 'heli', first = (setting('flights') || 0) < 3;
     if (!a.ground) { L.took = true; L.air += dt; } if (a.kmh > 30 && !a.ground) L.moved = true;
@@ -91,17 +97,18 @@ export function createAirHud({ api, setting }) {
     if (a.warn === 'edge') return ['קצה המפה — חוזרים אל העיר', 1];
     if (a.warn === 'water') return ['מעל מים לא נוחתים — ממשיכים אל היבשה', 1];
     if (a.warn === 'ceil') return ['זה הגובה המרבי', 1];
+    if (!a.ground && a.agl > 5) { const t = turnTo(a); if (t) return t; }
     if (!first && L.air > 4) return null;
     if (heli) {
       if (a.ground && !L.took) return [a.spool < 0.8 ? 'הרוטור מתניע…' : `מחזיקים ${K('Shift')} — ממריאים`, 0];
-      if (a.ground) return [`נחיתה יפה! ${K('E')} — יציאה, ${K('Shift')} — שוב לאוויר`, 0];
+      if (a.ground) return [`${a.hard ? `נחיתה קשה. ליד הקרקע לוחצים על ${K('רווח')} לסירוגין.` : 'נחיתה יפה!'} ${K('E')} — יציאה, ${K('Shift')} — שוב לאוויר`, 0];
       if (a.agl < 22 && !L.moved) return [`${K('Shift')} עד מעל הבניינים, ואז ${K('W')} — קדימה`, 0];
       if (near && near.d < 45) return [`מעל ${near.name}: עוזבים הכול ומחזיקים ${K('רווח')} — יורדים`, 0];
       if (near && near.d < 260 && a.kmh > 60) return [`${near.name} קרוב — עוזבים את ${K('W')} כדי להאט`, 0];
       return L.air < 26 ? [`${K('A')}${K('D')} — פנייה · ${K('רווח')} — ירידה · עוזבים הכול — מרחפים במקום`, 0] : null;
     }
     if (a.ground && !L.took) return [a.kmh < a.vR * 3.2 ? `${K('W')} — גז · ${K('A')}${K('D')} — להתיישר עם המסלול` : `${K('Shift')} — למשוך ולהמריא!`, 0];
-    if (a.ground) return [a.kmh > 8 ? `${K('S')} — בולמים` : `נחיתה יפה! ${K('E')} — יציאה`, 0];
+    if (a.ground) return [a.kmh > 8 ? `${K('S')} — בולמים` : `${a.hard ? 'נחיתה קשה. בפעם הבאה יורדים לאט יותר.' : 'נחיתה יפה!'} ${K('E')} — יציאה`, 0];
     if (L.air < 9) return ['המטוס מטפס לבד — אפשר לעזוב את המקשים', 0];
     if (near && L.air > 25 && near.d < 1500 && a.agl < 160) return a.thr > 0.25 ? [`המסלול קרוב — ${K('S')} להוריד גז`, 0] : [`${K('רווח')} — יורדים אל המסלול, הנגיעה רכה לבד`, 0];
     return L.air < 30 ? [`${K('A')}${K('D')} — פנייה · ${K('Shift')} — לעלות · ${K('רווח')} — לרדת`, 0] : null;

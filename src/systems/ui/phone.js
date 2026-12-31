@@ -66,6 +66,10 @@ export function createPhone(U) {
 
   const P = { open: false, app: 'home', stack: [], call: null, refreshT: null };
 
+  // אריחי מסך הבית מצוירים פעם אחת (צל, מעבר ואייקון בקנבס לכל אחד), והאלמנט עובר מציור לציור של המסך
+  const tiles = new Map();
+  function tile(a) { const k = a.id + '@' + (window.devicePixelRatio || 1); let e = tiles.get(k); if (!e) tiles.set(k, (e = tileEl(a, 54))); return e; }
+
   // ===== ניתוב =====
   function show(view, { push = true } = {}) {
     if (push && P.app !== view.app) P.stack.push(P.viewArgs || { app: P.app });
@@ -75,7 +79,7 @@ export function createPhone(U) {
     U.emit('ui:phone-app', { app: view.app });
   }
   // מסך רחב (טאבלט) לאפליקציות עם הרבה כרטיסים: המוסך, הנכסים, הבית, הדברים שלי. בנסיעה נשאר טלפון צר, שרואים את הכביש
-  const WIDE = new Set(['garage', 'growth', 'business', 'bizinfo', 'house', 'stuff', 'stuffcat', 'fish', 'team', 'flights', 'news', 'goals']);
+  const WIDE = new Set(['garage', 'growth', 'business', 'bizinfo', 'bizbranches', 'house', 'stuff', 'stuffcat', 'fish', 'team', 'flights', 'news', 'goals']);
   const isWide = () => root.classList.contains('tab');
   function shape(app) { root.dataset.app = app; const p = U.playerPose && U.playerPose(); root.classList.toggle('tab', WIDE.has(app) && !(p && Math.abs(p.kmh || 0) > 8 && !isWide())); }
   // תמונה מצוירת (ui/shop/art.js, scenes.js) — נטענת פעם אחת, ונכנסת כשהיא מוכנה
@@ -87,7 +91,10 @@ export function createPhone(U) {
     return e;
   }
   const byId = (id) => { try { return id ? body.querySelector(`[data-id="${window.CSS && CSS.escape ? CSS.escape(id) : id}"]`) : null; } catch { return null; } };
+  // השיחה נגמרה והטלפון נשאר פתוח
+  const settle = () => { if (P.bare && P.open && !P.closeAfterCall) render(); };
   function render() {
+    P.bare = false;
     const v = P.viewArgs || { app: 'home' };
     const isHome = v.app === 'home';
     head.classList.toggle('home', isHome); shape(v.app);
@@ -139,7 +146,7 @@ export function createPhone(U) {
       const money = U.api('economy', 'money') || 0;
       const unread = U.unreadCount();
       const grid = h('div', { class: 'ph-grid' }, ...APPS.filter((a) => !a.when || a.when(U)).map((a) => {
-        const b = h('button', { class: 'ph-app tc-interactive', data: { nav: '1', id: a.id }, on: { click: () => openApp(a.id) } }, tileEl(a, 54), h('span', { text: a.name }));
+        const b = h('button', { class: 'ph-app tc-interactive', data: { nav: '1', id: a.id }, on: { click: () => openApp(a.id) } }, tile(a), h('span', { text: a.name }));
         if (a.id === 'msg' && unread) b.append(h('i', { class: 'badge', text: String(unread) }));
         if (a.id === 'news' && U.news && U.news.unread) b.append(h('i', { class: 'badge', text: String(U.news.unread) }));
         if (a.id === 'team' && U.api('missions', 'active')) b.append(h('i', { class: 'badge', text: '!' }));
@@ -264,9 +271,9 @@ export function createPhone(U) {
       const route = U.gpsRoute();
       const s = 0.42;
       const cam = { x: pose.x, z: pose.z, s, rot: 0, cx: W / 2, cy: H / 2, w: W, h: H };
-      if (U.map) {
-        drawBase(cvx.g, U.map, cam, U.pal, { dpr: cvx.dpr });
-        if (route) drawRoute(cvx.g, cam, route.pts, route.mission ? U.pal.gpsMission : U.pal.gps, { dpr: cvx.dpr, width: 5 });
+      const paint = () => {
+        drawBase(cvx.g, U.map, cam, U.pal, { dpr: cvx.dpr, tiles: U.tiles });
+        if (route) drawRoute(cvx.g, cam, route.pts, route.mission ? U.pal.gpsMission : U.pal.gps, { dpr: cvx.dpr, width: 5, halo: U.pal.halo });
         const g = cvx.g;
         g.setTransform(cvx.dpr, 0, 0, cvx.dpr, 0, 0);
         for (const p of U.map.pois) { if (!p.icon) continue; const [x, y] = toScreen(cam, p.x, p.z); if (x > -10 && y > -10 && x < W + 10 && y < H + 10) U.hud.poiDot(g, x, y, p, 9); }
@@ -276,7 +283,9 @@ export function createPhone(U) {
         g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 5); g.lineTo(-8, 9); g.closePath(); g.fill();
         g.shadowBlur = 0; g.strokeStyle = tok['tc-blue']; g.lineWidth = 1.6; g.stroke();
         g.restore();
-      }
+        P.mapWait = cam.miss ? { rev: U.tiles ? U.tiles.rev : 0, paint, c: cvx.c } : null; // r8-map: חסרו משבצות — ציור חוזר כשיגיעו
+      };
+      if (U.map) paint();
       const dest = (id, label, icon) => {
         const p = U.poi(id);
         if (!p) return null;
@@ -343,7 +352,7 @@ export function createPhone(U) {
         r._act = () => {
           if (!next) return;
           if (U.api('economy', 'buyUpgrade', part)) { U.toast('שודרג: ' + PART_NAME[part] + ' ' + (cur + 1), { kind: 'ok', icon: 'upgrades' }); refresh(); }
-          else U.toast(U.api('economy', 'whyNot', b.id) || 'אי אפשר לקנות עכשיו', { kind: 'warn' });
+          else U.toast(next.reason || 'אי אפשר לקנות עכשיו', { kind: 'warn' });
         };
         r.addEventListener('click', r._act);
         r.style.cursor = 'pointer';
@@ -501,6 +510,7 @@ export function createPhone(U) {
     clearTimeout(P.call.answerT);
     const c = P.call;
     P.call = null;
+    settle();
     c.lbl.textContent = 'השיחה הסתיימה';
     c.el.classList.add('live');
     setTimeout(() => { if (c.el.parentNode) c.el.remove(); if (P.closeAfterCall && !P.call) { P.closeAfterCall = false; close(); } }, byUser ? 0 : 900);
@@ -516,6 +526,7 @@ export function createPhone(U) {
     if (c.el.parentNode) c.el.remove();
     // closeAfterCall: הטלפון נפתח בשביל השיחה הקודמת, ושיחה חדשה התחילה לפני שהספיק להיסגר — קודם הוא נשאר פתוח על מסך הבית
     if (closePhone || P.closeAfterCall) { P.closeAfterCall = false; close(); }
+    settle();
   }
 
   // ===== פתיחה וסגירה =====
@@ -531,6 +542,8 @@ export function createPhone(U) {
     }
     if (app && app !== 'home' && app !== 'call') { P.stack = [{ app: 'home' }]; P.app = app; P.viewArgs = { app }; render(); U.emit('ui:phone-app', { app }); }
     // פתיחה מחדש: תמיד מסך הבית, מצויר מחדש ועם מיקוד במקלדת (גם כשיש שיחה — המסך שמתחת לשיחה)
+    // שיחה נכנסת שפותחת את הטלפון: כרטיס השיחה מכסה את כל המסך. מסך הבית מצויר רק אם הטלפון נשאר פתוח אחריה (settle)
+    else if (!was && app === 'call') { resetHome(); body.replaceChildren(); P.bare = true; }
     else if (!was || app === 'home' || !P.viewArgs) { resetHome(); render(); }
     return true;
   }
@@ -568,6 +581,7 @@ export function createPhone(U) {
   function tick() {
     hookAll('onTick', P.open);
     if (!P.open) return;
+    if (P.mapWait && U.tiles && U.tiles.rev !== P.mapWait.rev) { if (P.mapWait.c.isConnected) P.mapWait.paint(); else P.mapWait = null; }
     const now = U.time().label;
     if (timeEl.textContent !== now) {
       timeEl.textContent = now;
