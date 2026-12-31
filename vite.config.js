@@ -301,6 +301,9 @@ export default defineConfig({
             { name: 'inside', test: /src[\\/]systems[\\/]city[\\/](inside|mall)[\\/]/, priority: 6, maxSize: 2_400_000 },
             // איחוד 2.1: דגמי הרכבת והמטוסים, המכוניות הרחוקות והפיזיקה של הרכב (קבצים שתלויים רק ב-three) — game עבר שוב את 1.3 מ"ב
             { name: 'traffic-mesh', test: /src[\\/]systems[\\/](?:traffic[\\/](?:train_(?:mesh|car|kit|ic|steam|freight)|planes_q|farcars)|vehicles[\\/]physics)\.js$/, priority: 7 },
+            // איחוד 3.5: העולם (קרקע, עצים, צמחייה, קישוט) והמשטרה — game היה 2.6 ק"ב מתחת ל-1.3 מ"ב. קבוצה סגורה: אף קובץ כאן לא מייבא, גם לא בעקיפין,
+            // קובץ שנשאר ב-game. לכן index, baked ו-keepout של world נשארים שם: איתם נוצר מעגל. ייבוא חדש מכאן אל traffic, vehicles, player או city — לבדוק קודם
+            { name: 'world-base', test: /src[\\/](?:systems[\\/](?:world[\\/](?!index|baked|keepout|terrain_worker)[a-z0-9_]+|police[\\/][a-z_]+)|shared[\\/]air_plan)\.js$/, priority: 7 },
             // איחוד 3.3: דגמי האוניות (עם הסירות של quarry והאטלס) — game עבר שוב את 1.3 מ"ב
             { name: 'traffic-ships', test: /(?:src[\\/]systems[\\/](?:traffic[\\/](?:ships_q|ships_atlas|geo|airport[\\/]tex_patch)|port[\\/](?:sizes|ferry_mesh))|quarry[\\/]vehicles[\\/]boats)\.js$/, priority: 7 },
             // r5-air-shop: הגאומטריה של ששת כלי הטיס (r5-fly + טורבו אוויר) — קובץ משלה; בתוך game הוא עבר את 1.3 מ"ב
