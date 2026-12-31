@@ -158,8 +158,8 @@ try {
     };
     // קירות: כל התאים הנגישים בתוך מידות החדר, ומנקודות קצה הולכים ישר אל כל קיר (ואל הפינות).
     // לעבור את קו הקדמה מותר רק בפתח הדלת (±1 מ'); אם יצאנו דרכו — נכנסים שוב וממשיכים
-    H.walls = async (W, D, doorX, brand) => {
-      const I = H.I(), cells = H.flood(), atDoor = (p) => Math.abs(p.x - doorX) <= 1;
+    H.walls = async (W, D, doorX, brand, bid) => {
+      const I = H.I(), again = I.doors().find((d) => d.bid === bid && d.brand === brand) || brand, /* אותו סניף: לפי המותג בלבד נכנסים לסניף הראשי */ cells = H.flood(), atDoor = (p) => Math.abs(p.x - doorX) <= 1;
       const out = (p) => Math.abs(p.x) > W / 2 || p.z > D || (p.z < 0 && !atDoor(p));
       const fails = [];
       const leak = cells.filter(out);
@@ -171,7 +171,7 @@ try {
         // שתי נקודות התחלה ליד הקיר: הקרובה ביותר אליו בכל אחד משני קצותיו
         const starts = [pick((c) => (c.x * dx + c.z * dz) * 100 + (c.x * dz - c.z * dx)), pick((c) => (c.x * dx + c.z * dz) * 100 - (c.x * dz - c.z * dx))];
         for (const s of starts) {
-          if (I.state() !== 'in') await I.enter(brand);
+          if (I.state() !== 'in') await I.enter(again);
           I.walkTo(s.x, s.z, Math.atan2(dx, -dz)); T.input.hold('up'); tries++;
           let last = s;
           for (let k = 0; k < 6; k++) {
@@ -183,7 +183,7 @@ try {
           T.input.release('up');
         }
       }
-      if (I.state() !== 'in') await I.enter(brand);
+      if (I.state() !== 'in') await I.enter(again);
       T.step(5);
       return { fails, tries, cells: cells.length };
     };
@@ -429,7 +429,7 @@ try {
       if (far) ok(`${tag} רחוק מהדלפק ומהדלת: בלי הנחיה, ו-F לא פותח כלום`, !far.prompt && far.state === 'in' && !far.menu && !far.choice && !far.phone, JSON.stringify(far));
       else console.log(`  ${tag} דילוג: אין בחדר נקודה שרחוקה מכל פעולה`);
 
-      const wl = await page.evaluate(({ def, use }) => window.__H.walls(def.W, def.D, def.doorX, use), { def, use });
+      const wl = await page.evaluate(({ def, use, bid }) => window.__H.walls(def.W, def.D, def.doorX, use, bid), { def, use, bid: door ? door.bid : null });
       ok(`${tag} אין יציאה דרך הקירות`, wl.fails.length === 0 && wl.cells >= 100, wl.fails.slice(0, 4).join(' · ') || `${wl.tries} ניסיונות, ${wl.cells} תאים נגישים`);
 
       const back = await page.evaluate((x) => { const H = window.__H; return H.goTo(x, 1.35); }, def.doorX);

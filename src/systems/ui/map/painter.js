@@ -4,6 +4,7 @@
 // הכול במטרים של העולם; הגובה מצויר כהיסט צפונה (lift), כך שרואים את הגג וקצת מהקיר הדרומי — כמו מאווירון.
 // מה שנוסף ל-world.json (כבישים, בניינים, שטחים, עצים, מקומות) מופיע לבד: אין כאן רשימה של מקומות, חוץ מהדמויות ב-minis.js.
 import { createGround } from './ground.js';
+import { mapTrees } from './outskirts.js';
 import { extras } from './extras.js';
 import { createKit, css, mixc, rgbOf, TAU } from './kit.js';
 import { MINIS, drawSprite } from './minis.js';
@@ -42,7 +43,7 @@ const path = (g, p, close = true) => { g.moveTo(p[0][0], p[0][1]); for (let i = 
 const offset = (p, d) => p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - ((b[1] - a[1]) / l) * d, q[1] + ((b[0] - a[0]) / l) * d]; });
 
 export function* createPainter(world, looks, makeCanvas, region = [-1024, -1024, 5120, 5120], bounds = [0, 0, 4000, 4000]) {
-  const ground = yield* createGround(world, makeCanvas, region, bounds);
+  const trees = mapTrees(world), ground = yield* createGround(world, makeCanvas, region, bounds, trees);
   const parks = (() => { try { return planParks(world); } catch (e) { return { parks: [], prom: [] }; } })();
   yield;
   // ---- הכנה: תיבות, מיון ומצב ----
@@ -91,7 +92,7 @@ export function* createPainter(world, looks, makeCanvas, region = [-1024, -1024,
   B.sort((a, b) => a.z - b.z);
   const EXTRA = extras(world, poi, path);
   const T = [];
-  for (const t of (world.props && world.props.trees) || []) if (!EXTRA.some((x) => x.clear && t[0] > x.clear[0] && t[0] < x.clear[2] && t[1] > x.clear[1] && t[1] < x.clear[3]) && !(poi.has('turbo_farm') && farm.inFarm(t[0], t[1], 2))) T.push([t[0], t[1], TREE[t[2]] ? t[2] : 'oak', 0.82 + 0.4 * hash(t[0] * 3.1 + t[1])]);
+  for (const t of trees) if (!EXTRA.some((x) => x.clear && t[0] > x.clear[0] && t[0] < x.clear[2] && t[1] > x.clear[1] && t[1] < x.clear[3]) && !(poi.has('turbo_farm') && farm.inFarm(t[0], t[1], 2))) T.push([t[0], t[1], TREE[t[2]] ? t[2] : 'oak', 0.82 + 0.4 * hash(t[0] * 3.1 + t[1])]);
   try { if (world.water && world.water.palm) for (const t of palmPlan().trees) { const p = palmXZ(t[0], t[1]); T.push([p[0], p[1], 'palm', 1]); } } catch (e) { /* */ }
   for (const x of EXTRA) for (const t of x.trees || []) T.push([t[0], t[1], TREE[t[2]] ? t[2] : 'oak', t[3] || 1]);
   T.sort((a, b) => a[1] - b[1]);

@@ -65,6 +65,15 @@
 
 **עונות:** לא נעשה. החלפת עונה מחייבת לצייר מחדש את כל המשבצות.
 
+### קצה הצפון (3.3)
+העולם נגמר בצפון בקווים ישרים: יער במלבן 1000–3000, שורת עצים צפופה לאורך כל הגבול, וחוף ישר ב-x≈57. מרחק החוף ב-`terrain.js` נגמר ב-z≈-320, ולכן גם פס המים הבהיר נחתך שם.
+`map/outskirts.js` מצייר מחוץ לשטח שנוסעים בו: יער בכתמים שדועך 40–300 מ' מהגבול, חורשות, חוף מתפתל, ומרחק חוף רציף עד קצה המפה. ציור בלבד, ב-Worker. בתוך השטח כל העצים נשארים, ורק שורת הגבול מדוללת. החוף נכנס רק אל תוך היבשה, כך שסירה תמיד מצוירת בים. הקצה הדרומי של היער הוא כמו בעולם.
+מימין לפני, משמאל אחרי:
+![ביום](r8-map/north_edges_day.jpg)
+![בלילה](r8-map/north_edges_night.jpg)
+![החוף מקרוב](r8-map/north_coast.jpg)
+בדיקה: `tests/ui/map_outskirts_node.mjs`.
+
 ## מהירות וזיכרון
 | מה | יעד | נמדד (ענן, כרטיס בתוכנה) |
 |---|---|---|
@@ -154,7 +163,20 @@
 ההפרש בממוצע עד 3%, בתוך התנודות בין הסבבים. החציון גבוה ב-0.1–0.3 מ"ש. כרטיס המסך וה-Worker לא נמדדו.
 
 ### בדיקות: הסבב הסופי
-(הסבב רץ; התוצאות יתווספו כאן)
+על ac807179 (3.2 כפי שאושרה; באתר 346f7630, ועוד שורה אחת ב-m29 שלא נבדקה בסבב הזה):
+
+| תחום | תוצאה |
+|---|---|
+| משימות ושמירה | missions ‏146/146 · save ‏57/57 · star_goal ‏57 · break ‏120 · m18_door ‏24 · m18_after17 · busy_hands · driver_jam · pirchei · choir_sound |
+| כללי | smoke ‏25 · core_api_calls · walkdoor ‏46 · rooms_doors ‏12 · rooms_stale ‏16 · rooms_locked |
+| תנועה, משטרה, רכבים | traffic ‏17 · behave ‏11 · rail ‏13 · police ‏30 · fair ‏29 · player ‏25 · exit_spots ‏27 · car_doors ‏13 · fire ‏31 · fire_game ‏1 ו-2 · fire_road · city/road ‏38 · no_push · displaced |
+| טיסה, ים, נמל | air/shop ‏87 · airport ‏21 · boats ‏49 · recover ‏4 · port ‏46 · cycle ‏10 · shifts ‏83 · ferry ‏33 |
+| חווה וכלכלה | farm ‏35 · herd ‏13 · herd_cart ‏7 ו-17 · herd_kitchen ‏5 · ride 5 ‏10 · economy ‏53 · exploits ‏24 · economy/walkin |
+| מפה וממשק | map_color ‏16 · map_list ‏38 · map_owned ‏7 · map_tiles_node · phone_place ‏9 · apps · stuff ‏54 · shop ‏31 · hud ‏18 · help ‏29 · all_menus ‏164 |
+| מבפנים, מטרות, סאונד | inside2/walkin ‏34 · inside/own ‏17 · inside/biz ‏48 · chain ‏34 ו-10 · goals ‏33 · goals/home ‏16 · audio ‏43 |
+| עוד | patrol_stand ‏5 · car_nav ‏28 · tune ‏10 · dry · island · phone_gps |
+
+`missions/scenes` ‏153/154: ב-crowd5 (קהל מלאכותי) יוני עמד 69 פריימים על הקו של מרדכי. ב-3.3, עם 721460b8, סצנות הקהל עוברות (25/25).
 
 נפילות שהיו בדרך, כולן טעות בבדיקה:
 - **traffic** נפלה פעם אחת בדטרמיניזם עם שלושה קבצים ב-404. `missions/scenes` התעלמה מ-`--no-build` ובנתה מחדש דרך הקישור dist, לתוך התיקייה ש-traffic קראה ממנה. עכשיו היא לא בונה, ו-traffic רושמת איזה קובץ חסר.
