@@ -23,6 +23,7 @@ export function fine(h) {
   const LAMP = { head: { c: lin('#f7f2e6'), mr: [0.2, 0.22], g: LG.head }, drl: DRL_W, tail: { c: lin(near ? '#5c060b' : '#a0121a'), mr: [0, 0.12], g: LG.tail }, led: { c: lin('#ff3038'), mr: [0, 0.3], g: LG.tail }, rev: { c: lin('#ecebea'), mr: [0.2, 0.15], g: LG.rev } };
   const FAR = { gloss: '#0a0b0d', black: '#101214', trim: '#17191b', satin: '#17191b', grille: '#08090a', chrome: '#c9ced3', silver: '#b9bfc5', lens: '#74787a', metalD: '#4a4f55' };
   const tint = (k) => ({ ...paint, c: [k, k, k] }); // גוון של צבע הרכב, בכל צבע
+  const shade = (k) => ({ ...paint, ao: k }); // צבע הרכב בצל (שקע, תחתית קפל): 1 בלי צל, 0 הכי כהה. tint לא נראה בפועל — השיידר מתעלם מהגוון כשזה צבע הרכב
   const mat = (m, s = 1) => {
     if (typeof m !== 'string') return [m.m ? B.shell : near && m.g == null ? B.detail : m.g == null ? B.shell : B.lights, !near && m.g == null && !m.m ? { c: m.c, m: 0 } : m];
     if (m === 'paint') return [B.shell, paint]; if (m === 'glass') return [B.glass, { t: 2 }]; if (m === 'cover') return [B.glass, { t: 0 }];
@@ -42,7 +43,8 @@ export function fine(h) {
     return b || [s * p[0], p[1], zz];
   };
   const dirOf = (P) => { const d = P.reduce((a, p) => a + p[2], 0) / P.length, dx = P[P.length - 1][2] - P[0][2], x = Math.max(...P.map((p) => p[0])) - Math.min(...P.map((p) => p[0])); return Math.abs(dx) > x * 2.2 ? side : d < S.L / 2 ? (Math.abs(dx) > 0.12 ? n1 : () => nF) : Math.abs(dx) > 0.12 ? n2 : () => nR; };
-  const push = (p, w, k) => { const l = Math.hypot(...w); return p.map((x, i) => x + (w[i] / l) * k); }; // היסט בכיוון אחיד: כל השכבות של אותו פנס נשארות מקבילות
+  let lift = 0; // הרמה של שכבות הפנס מעל פרט אחר (headlamp · o.lift)
+  const push = (p, w, k) => { const l = Math.hypot(...w); return p.map((x, i) => x + (w[i] / l) * (k + lift)); }; // היסט בכיוון אחיד: כל השכבות של אותו פנס נשארות מקבילות
   const sides = (o) => (o.one ? [1] : SX), skip = (o) => lod > (o.far || 0), seg = (n) => (near ? n : Math.max(1, Math.round(n / (lod === 2 ? 4 : 2.2))));
   /** משטח בין שני קווים. o: { n: [לאורך, לרוחב], off, far, one, at, uv, idx: 1 — נקודה מול נקודה } */
   const ruled = (m, lo, hi, o = {}) => {
@@ -67,7 +69,7 @@ export function fine(h) {
     for (const s of sides(o)) { const [t, at] = mat(m, s), d = w(s), l = Math.hypot(...d), k = o.off != null ? o.off : 0.002, q = Q.map((p) => { const g = snap(p, s); return g.map((x, i) => x + (d[i] / l) * k); }); t.sweep(q, rr.map((x) => [x[0], x[1], 3]), at, { seg: o.seg || (near ? 6 : 4), ref: o.ref || UP, cap0: o.cap !== 0, cap1: o.cap !== 0 }); }
   };
   /** פתח עם עומק אמיתי לעין: שפה מעוגלת שבולטת מהפח ונופלת פנימה, דופן פנימית מוצלת ופנים כהים. lo / hi — השפה התחתונה והעליונה, מהאמצע (או מהקצה הפנימי) החוצה.
-   *  o: { one: 1 — פתח אחד באמצע (lo/hi מ-x = -.. עד ..), rim: רוחב השפה (0.014), out: בליטה (0.012), m: חומר הפנים, rimM: חומר השפה, slats: n פסים, sm, st: עובי, vert: n, mesh: [שורות, עמודות], far } */
+   *  o: { one: 1 — פתח אחד באמצע (lo/hi מ-x = -.. עד ..), rim: רוחב השפה (0.014), out: בליטה (0.012), m: חומר הפנים, rimM: חומר השפה, slats: n פסים, sm, st: עובי, vert: n, mesh: [שורות, עמודות], inset: כמה הרשת נעצרת לפני השפה (0), far } */
   const mouth = (lo, hi, o = {}) => {
     const n = o.n || [10, 3], far = o.far != null ? o.far : 2; if (lod > far) return;
     ruled(o.m || 'grille', lo, hi, { n, off: 0.003, far, one: o.one, at: o.at, want: o.want }); if (!near) return;
@@ -79,7 +81,7 @@ export function fine(h) {
       for (let k = 1; k <= (o.slats || 0); k++) { const v0 = k / (o.slats + 1); patch(t, (u, v) => { const p = at(0.02 + u * 0.96, v0); return push(snap([p[0], p[1] + (v - 0.5) * th, p[2]], s), d, 0.008); }, n[0], 1, 0.001, am, d); }
       for (let k = 1; k <= (o.vert || 0); k++) { const u0 = k / (o.vert + 1); patch(t, (u, v) => { const p = at(u0, 0.03 + v * 0.94); return snap([p[0] + (u - 0.5) * th, p[1], p[2]], s); }, 1, 2, 0.01, am, d); }
       if (o.mesh) { const [r, c] = o.mesh, q = o.mt || 0.006; for (const g of [1, -1]) for (let k = -r; k < c; k++) { // רשת מעוינים: שני כיווני אלכסון
-        const u0 = Math.max(0, k / c), u1 = Math.min(1, (k + r) / c); if (u1 - u0 < 0.02) continue; const vOf = (u) => { const v = (u * c - k) / r; return g > 0 ? v : 1 - v; };
+        const u0 = Math.max(0, k / c), u1 = Math.min(1, (k + r) / c); if (u1 - u0 < 0.02) continue; const vOf = (u) => { const v = (u * c - k) / r; const w = o.inset ? lerp(o.inset, 1 - o.inset, v) : v; return g > 0 ? w : 1 - w; };
         patch(t, (u, v) => { const uu = lerp(u0, u1, u), p = at(uu, vOf(uu)); return snap([p[0], p[1] + (v - 0.5) * q * 1.5, p[2]], s); }, Math.max(1, Math.round((u1 - u0) * 5)), 1, g > 0 ? 0.008 : 0.0085, am, d); } }
       if (rim > 0) { // שפה: רצועה שעולה מהפח, ומשם נופלת פנימה
         const M = mat(o.rimM || 'paint', s), IN = o.rimM ? mat('black', s) : [B.shell, tint(0.3)], l = Math.hypot(...d);
@@ -92,8 +94,9 @@ export function fine(h) {
   };
   const at4 = (at, v) => Array.from({ length: 9 }, (_, i) => at(i / 8, v));
   /** פנס ראשי: בית כהה שקוע, שפה, פסי יום, עדשות (מקרנים עם טבעת), איתות וכיסוי שקוף מבריק.
-   *  o: { house, rim: חומר השפה, drl: [[קו, רוחב, חומר?]…], eyes: [[נקודה, רדיוס]…], sq: [[lo, hi]…] — עדשות מרובעות, blades: [[lo, hi, חומר]…], amber: [lo, hi], cover: 0, n, glow: 0.4 } */
-  const headlamp = (lo, hi, o = {}) => {
+   *  o: { house, rim: חומר השפה, drl: [[קו, רוחב, חומר?]…], eyes: [[נקודה, רדיוס]…], sq: [[lo, hi]…] — עדשות מרובעות, blades: [[lo, hi, חומר]…], amber: [lo, hi], cover: 0, n, glow: 0.4, lift: 0 — הרמת כל השכבות (פנס שיושב בתוך סבכה) } */
+  const headlamp = (lo, hi, o = {}) => { lift = o.lift || 0; headlamp0(lo, hi, o); lift = 0; };
+  const headlamp0 = (lo, hi, o) => {
     const n = o.n || [12, 2]; if (!near) { ruled({ c: lin('#5a6066'), mr: [0.3, 0.1], g: LG.head }, lo, hi, { n: [10, 1], off: 0.005, far: 2 }); for (const [P, w, m] of o.drl || []) line(m || 'drl', P, w * 1.4, { off: 0.012, far: 1, n: 4 }); return; }
     const mid = [...lo, ...hi].map((p) => full(p)), w = dirOf(mid);
     ruled(o.house || { c: lin('#121417'), mr: [0.35, 0.22] }, lo, hi, { n, off: 0.006, want: w });
@@ -101,7 +104,7 @@ export function fine(h) {
     for (const [a, b, m] of o.blades || []) ruled(m || { c: lin('#7d8388'), mr: [0.8, 0.22] }, a, b, { n: [5, 1], off: 0.012, want: w });
     for (const [a, b] of o.sq || []) { ruled({ c: lin('#2a2d31'), mr: [0.6, 0.25] }, a, b, { n: [3, 1], off: 0.012, want: w }); const f = (P, Q, k) => P.map((p, i) => { const q = Q[Math.min(i, Q.length - 1)]; return [0, 1, 2].map((j) => (p[j] == null ? null : lerp(p[j], q[j], k))); }); ruled('head', f(a, b, 0.22), f(a, b, 0.78), { n: [3, 1], off: 0.0165, want: w }); }
     for (const s of SX) { const d = w(s), l = Math.hypot(...d);
-      for (const [c, r] of o.eyes || []) { const p = snap(full(c), s), q = (k) => p.map((x, i) => x + (d[i] / l) * k); disc(B.detail, q(0.012), d, r * 1.22, { c: lin('#060708'), mr: [0.2, 0.3] }, 14); disc(B.detail, q(0.0165), d, r * 1.1, { c: lin('#9aa1a7'), mr: [0.95, 0.16] }, 14, r * 0.86); disc(B.detail, q(0.014), d, r * 0.9, { c: lin('#23262b'), mr: [0.7, 0.12] }, 14); disc(B.lights, q(0.018), d, r * 0.62, LAMP.head, 12); }
+      for (const [c, r] of o.eyes || []) { const p = snap(full(c), s), q = (k) => p.map((x, i) => x + (d[i] / l) * (k + lift)); disc(B.detail, q(0.012), d, r * 1.22, { c: lin('#060708'), mr: [0.2, 0.3] }, 14); disc(B.detail, q(0.0165), d, r * 1.1, { c: lin('#9aa1a7'), mr: [0.95, 0.16] }, 14, r * 0.86); disc(B.detail, q(0.014), d, r * 0.9, { c: lin('#23262b'), mr: [0.7, 0.12] }, 14); disc(B.lights, q(0.018), d, r * 0.62, LAMP.head, 12); }
       const g = o.glowAt ? snap(full(o.glowAt), s) : snap(full((o.eyes && o.eyes[0][0]) || run(mid)(0.5)), s); if (o.glow !== 0) glows.push({ p: g.map((x, i) => x + (d[i] / l) * 0.03), n: nF, size: o.glow || 0.4, g: LG.head, col: '#fff3dc' }); }
     for (const [P, wd, m] of o.drl || []) line(m || 'drl', P, wd, { off: 0.019, n: Math.max(4, P.length * 3), want: w });
     if (o.amber) ruled('amber', o.amber[0], o.amber[1], { n: [4, 1], off: 0.018, want: w });
@@ -134,18 +137,18 @@ export function fine(h) {
   };
   /** ידיות לכל הדלתות, ליד הקצה האחורי של כל דלת. dy — מתחת לקו הכתף */
   const handles = (dy, o = {}) => { for (const q of (S._doors && S._doors.list) || []) { const d = q.c1 - (o.in || 0.17); handle(d, S.ySh(d) - dy, q.code, o); } };
-  /** מראה: כיפה מעוגלת על רגל, זכוכית, פס איתות. d — מקום, y — גובה הרגל; o: { m: 'paint', w: 0.17, h: 0.063, foot: 'black' } (ds.ownMirror: 1 בדגם) */
+  /** מראה: כיפה מעוגלת על רגל, זכוכית, פס איתות. d — מקום, y — גובה הרגל; o: { m: 'paint', w: 0.17, h: 0.063, foot: 'black', seg: 12 } (ds.ownMirror: 1 בדגם) */
   const mirror = (d, y, o = {}) => {
     if (lod > 1) return; const w = o.w || 0.175, hh = o.h || 0.062;
     for (const s of SX) { const from = near ? nowAt(B) : null, p = SD(d, y, s), cy = y + hh + 0.012, x0 = p[0] + s * (o.gap || 0.05), c = d - hL + 0.065, M = mat(o.m || 'paint', s);
       if (!near) { B.shell.box(x0 + s * w / 2, cy, c, w, hh * 1.7, 0.1, M[1]); continue; }
-      M[0].sweep([[x0, cy - 0.004, c], [x0 + s * w * 0.28, cy, c], [x0 + s * w * 0.78, cy + 0.002, c + 0.01], [x0 + s * w, cy, c + 0.024]], [[hh * 0.82, 0.06, 3], [hh, 0.072, 3], [hh * 0.95, 0.068, 3], [hh * 0.76, 0.052, 3]], M[1], { seg: 12, cap0: 'flat', cap1: true, ref: UP });
+      M[0].sweep([[x0, cy - 0.004, c], [x0 + s * w * 0.28, cy, c], [x0 + s * w * 0.78, cy + 0.002, c + 0.01], [x0 + s * w, cy, c + 0.024]], [[hh * 0.82, 0.06, 3], [hh, 0.072, 3], [hh * 0.95, 0.068, 3], [hh * 0.76, 0.052, 3]], M[1], { seg: o.seg || 12, cap0: 'flat', cap1: true, ref: UP });
       B.detail.sweep([[p[0] - s * 0.02, y - 0.012, c + 0.02], [x0 + s * 0.04, cy - hh * 0.8, c + 0.015], [x0 + s * w * 0.8, cy - hh * 0.82, c + 0.02]], [[0.03, 0.07, 3], [0.02, 0.055, 3], [0.011, 0.042, 3]], A.black, { seg: 6, ref: UP });
       patch(B.detail, (u, v) => [x0 + s * (0.006 + u * (w - 0.012)), cy - hh * 0.78 + v * hh * 1.56, c + 0.071 + u * 0.012], 1, 1, 0.003, { c: lin('#2c343b'), mr: [0.4, 0.08] }, nR);
       patch(B.lights, (u, v) => [x0 + s * w * (0.35 + u * 0.55), cy + hh * 0.08 + v * 0.01, c - 0.0735 + 0.016 * u], 3, 1, 0.002, amber(s), nF);
       markDoor(B, from, s < 0 ? 1 : 2); }
   };
-  return { ...h, near, lod, up, hL, mat, tint, amber, LAMP, full, snap, run, ruled, line, seam, fold, lip, mouth, headlamp, taillamp, plateWell, handle, handles, mirror, F, R, SD, T, SX, nF, nR, UP, n1, n2, side, lerp, curve, lin, LG };
+  return { ...h, near, lod, up, hL, mat, tint, shade, amber, LAMP, full, snap, run, ruled, line, seam, fold, lip, mouth, headlamp, taillamp, plateWell, handle, handles, mirror, F, R, SD, T, SX, nF, nR, UP, n1, n2, side, lerp, curve, lin, LG };
 }
 // לפי מספר הנקודה — לשני קווים שמתאימים נקודה לנקודה
 function byIdx(P) { const n = P.length - 1; return (u) => { const q = Math.min(n - 1e-6, Math.max(0, u) * n), i = Math.floor(q), t = q - i; return [0, 1, 2].map((k) => lerp(P[i][k], P[i + 1][k], t)); }; }
