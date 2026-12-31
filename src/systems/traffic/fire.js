@@ -105,7 +105,7 @@ export function createFire({ ctx, root, rng, T, now }) {
     const a = T.spawnAt(from.lane, from.s, carOpts(type)); if (!a) return null;
     a.ignoreSig = true; a.p.vf = 1.35; a.p.T = 0.9; a.p.a = type === 'firetruck' ? 1.9 : 2; a.p.b = 2.8;
     setCourse(a, halt);
-    T.V().setSiren(a.vid, true); T.V().setLocked(a.vid, true); // הכבאית והניידת עובדות: לא לוקחים אותן באמצע הכיבוי
+    T.V().setSiren(a.vid, true); T.V().setLocked(a.vid, true, type === 'firetruck' ? 'הכבאים צריכים אותה עכשיו' : 'השוטרים צריכים אותה עכשיו'); // הכבאית והניידת עובדות: לא לוקחים אותן באמצע הכיבוי
     return { vid: a.vid, halt, parked: false, t0: ev.t };
   }
   // wide — גם מרחוק (רק לכבאית שנייה ולטעינה). שריפה חדשה: אם אין מאיפה להגיע תוך כדקה, בוחרים בניין אחר
