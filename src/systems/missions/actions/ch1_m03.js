@@ -3,6 +3,7 @@
 import { box, mat, addFx, removeFx } from '../jobs/fx.js';
 import { trunkStand } from '../jobs/delivery.js';
 import { REAL } from './real.js';
+import { trunkPointOf, shutTrunk } from '../jobs/delivery.js';
 import { player, specOf, carPoint, D, clamp, headingOf } from './ch1_kit.js';
 
 const rear = (E, vid) => trunkStand(E, vid); // ליד התא: מאחור, או מקדימה כשהמנוע מאחור
@@ -11,7 +12,7 @@ function straps(E, st) {
   if (!obj || !p || st.belts) return;
   st.belts = [-0.42, 0.42].map((dx) => {
     const b = box(0.06, 0.02, 0.34, mat('#f2b01e', { r: 0.6 }));
-    b.position.set(p.group.position.x + dx, p.group.position.y + (p.height || 0.5) + 0.02, p.group.position.z);
+    b.position.set(p.group.position.x + dx, p.group.position.y + (p.height || 0.5) * p.group.scale.y + 0.02, p.group.position.z);
     obj.add(b);
     return b;
   });
@@ -65,6 +66,7 @@ export const HOOKS = {
       // ברגל, מאחורי הרכב
       const at = rear(E, st.vid);
       if (!at) { st.strapped = true; return null; }
+      trunkPointOf(E, st.vid); // התא נפתח כשמגיעים להדק
       if (p.vid && p.kmh > 6) { st.phase0 = null; st.req = null; return 'wait'; } // נסע שוב בלי להדק
       st.tieNear = !p.vid && D(p, at) < 2.3;
       if (st.tying && st.tieNear && (st.tieAuto || E.actionDown())) {
@@ -75,7 +77,7 @@ export const HOOKS = {
         pr.group.rotation.z = st.base0.z;
         if (k > 0.45) straps(E, st);
         if (Math.floor(st.tie * 4) !== st.tk) { st.tk = Math.floor(st.tie * 4); E.play('gearShift'); M.dirty = true; }
-        if (k >= 1) { st.strapped = true; st.tying = false; player(E).setAction(null); st.req = { vehicle: true, vid: st.vid }; E.play('clank'); E.notify('קשור חזק — לדרך', { kind: 'ok' }); M.dirty = true; return null; }
+        if (k >= 1) { shutTrunk(E, st.vid); st.strapped = true; st.tying = false; player(E).setAction(null); st.req = { vehicle: true, vid: st.vid }; E.play('clank'); E.notify('קשור חזק — לדרך', { kind: 'ok' }); M.dirty = true; return null; }
       } else if (st.tying) { st.tying = false; player(E).setAction(null); M.dirty = true; }
       const left2 = s.time ? s.time - (M.t - st.t0) : 1;
       return left2 <= 0 ? { fail: 'time' } : 'wait';
