@@ -1,0 +1,511 @@
+{
+ "id": "seed",
+ "name": "סוכרייה באדמה",
+ "giver": "ss_eviatar",
+ "summary": "סבא נתן לאביתר חלקה בחווה. הוא זרע בה סוכרייה, ומחכה כבר שבועיים.",
+ "cast": {
+  "ss_eviatar": {
+   "name": "אביתר",
+   "short": "אביתר",
+   "role": "ילד בחווה",
+   "color": "#3e9a5b",
+   "voice": "Leda",
+   "style": "a very serious nine year old boy, explains everything as if he were a professor of farming",
+   "gameVoice": {
+    "pitch": 285,
+    "range": 7,
+    "rate": 6.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.32,
+    "age": 9,
+    "build": {
+     "width": 0.92,
+     "belly": 0,
+     "shoulders": 1
+    },
+    "skin": "#e2b391",
+    "hair": {
+     "style": "short",
+     "color": "#6b4426"
+    },
+    "brows": {
+     "thick": 0.8,
+     "color": "#6b4426"
+    },
+    "glasses": null,
+    "face": {
+     "jaw": 1,
+     "nose": "straight",
+     "cheeks": 0.5,
+     "wrinkles": 0
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#cfe3f2",
+     "main": "#2f343c",
+     "trousers": "#3a4a63",
+     "trim": "#c9a25a",
+     "shoes": "#2a1e16"
+    },
+    "accessories": [
+     "kippah",
+     "peyot"
+    ],
+    "anim": {
+     "posture": 0.05,
+     "energy": 0.95,
+     "gesture": "calm"
+    }
+   }
+  },
+  "ss_yerucham": {
+   "name": "סבא ירוחם",
+   "short": "ירוחם",
+   "role": "איכר ותיק",
+   "color": "#8a6a3a",
+   "voice": "Algenib",
+   "style": "an old farmer in his eighties, slow and tender, few words, a smile you can hear",
+   "gameVoice": {
+    "pitch": 98,
+    "range": 7,
+    "rate": 3.9,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.68,
+    "age": 82,
+    "build": {
+     "width": 1.0,
+     "belly": 0.3,
+     "shoulders": 1
+    },
+    "skin": "#c79a76",
+    "hair": {
+     "style": "receding",
+     "color": "#e4e1da"
+    },
+    "brows": {
+     "thick": 0.8,
+     "color": "#e4e1da"
+    },
+    "glasses": null,
+    "face": {
+     "jaw": 1,
+     "nose": "straight",
+     "cheeks": 0.5,
+     "wrinkles": 1
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#e8e1cf",
+     "main": "#6b5836",
+     "trousers": "#4a4336",
+     "trim": "#c9a25a",
+     "shoes": "#2a1e16"
+    },
+    "accessories": [
+     "cap",
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.4,
+     "energy": 0.25,
+     "gesture": "storyteller"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#ece9e2"
+    }
+   }
+  }
+ },
+ "start": {
+  "after": [
+   "m02"
+  ],
+  "at": {
+   "x": 1884.5,
+   "z": 177.5,
+   "h": 2.9,
+   "label": "אביתר"
+  },
+  "hours": [
+   6,
+   19
+  ],
+  "hook": {
+   "char": "ss_eviatar",
+   "shout": {
+    "id": "ss_seed.00",
+    "char": "ss_eviatar",
+    "text": "אדוני! אתה מבין בסוכריות?"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_seed.01",
+    "char": "ss_eviatar",
+    "text": "זרעתי סוכרייה אדומה לפני שבועיים. השקיתי. שרתי לה. כלום."
+   },
+   {
+    "id": "ss_seed.02",
+    "char": "yosef",
+    "text": "ומה היה אמור לצמוח?"
+   },
+   {
+    "id": "ss_seed.03",
+    "char": "ss_eviatar",
+    "text": "עץ סוכריות. נדמה לי שהבעיה היא באדמה."
+   },
+   {
+    "id": "ss_seed.04",
+    "char": "yosef",
+    "text": "נדמה לי שהבעיה היא בסוכרייה."
+   },
+   {
+    "id": "ss_seed.05",
+    "char": "ss_eviatar",
+    "text": "סבא ירוחם נתן לי את החלקה שלו. הוא כבר לא יכול להתכופף. אמרתי לו שיש לי הכול בשליטה."
+   },
+   {
+    "id": "ss_seed.06",
+    "char": "yosef",
+    "text": "אז בוא נזרע משהו שיודע לצמוח. קודם פותחים את האדמה."
+   }
+  ]
+ },
+ "outro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_seed.23",
+    "char": "ss_eviatar",
+    "text": "כשיהיו עגבניות, הראשונה שלך. השנייה של סבא. את הסוכרייה מצאתי ואכלתי."
+   }
+  ]
+ },
+ "reward": {
+  "money": 300
+ },
+ "world": [
+  {
+   "npc": "ss_eviatar",
+   "at": {
+    "x": 1884.5,
+    "z": 177.5,
+    "h": 2.9,
+    "label": "אביתר"
+   },
+   "steps": [
+    "s1",
+    "s7"
+   ]
+  },
+  {
+   "npc": "ss_yerucham",
+   "at": {
+    "x": 1886.0,
+    "z": 178.6,
+    "h": -2.6
+   },
+   "steps": [
+    "s8",
+    "s8"
+   ]
+  },
+  {
+   "prop": {
+    "kind": "scarecrow"
+   },
+   "at": {
+    "x": 1880.6,
+    "z": 182.4,
+    "h": 3.1
+   },
+   "if": [
+    "up",
+    "guard=crow"
+   ],
+   "solid": [
+    0.6,
+    0.4
+   ]
+  },
+  {
+   "prop": {
+    "kind": "sign",
+    "text": "לא לחפור! גם לא אני. אביתר",
+    "w": 1.7
+   },
+   "at": {
+    "x": 1880.6,
+    "z": 182.4,
+    "h": 3.1
+   },
+   "up": 0.9,
+   "if": [
+    "up",
+    "guard=sign"
+   ]
+  },
+  {
+   "npc": "ss_eviatar",
+   "at": {
+    "x": 1884.5,
+    "z": 177.5,
+    "h": 2.9,
+    "label": "אביתר"
+   },
+   "if": "done",
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_seed.24",
+     "char": "ss_eviatar",
+     "text": "אל תדרוך! שם גר עתיד של סלט!"
+    },
+    {
+     "id": "ss_seed.25",
+     "char": "ss_eviatar",
+     "text": "היום לא חפרתי. רק הסתכלתי מאוד קרוב."
+    }
+   ]
+  },
+  {
+   "npc": "ss_yerucham",
+   "at": {
+    "x": 1886.4,
+    "z": 178.4,
+    "h": -2.8
+   },
+   "if": "done",
+   "say": [
+    {
+     "id": "ss_seed.26",
+     "char": "ss_yerucham",
+     "text": "אדמה טובה זוכרת מי עבד בה."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "type": "farm_work",
+   "kind": "plow",
+   "plots": [
+    "A6-VEG",
+    "D1-F3",
+    "C0-TOMATO",
+    "C1-VEG"
+   ],
+   "hint": "חרוש את החלקה (F ליד השלט)",
+   "say": {
+    "kind": "scene",
+    "lines": [
+     {
+      "id": "ss_seed.07",
+      "char": "ss_eviatar",
+      "text": "אני אספור לך את השורות. אני טוב עד ארבעים."
+     }
+    ]
+   }
+  },
+  {
+   "id": "s2",
+   "type": "farm_work",
+   "kind": "sow",
+   "plots": [
+    "A6-VEG",
+    "D1-F3",
+    "C0-TOMATO",
+    "C1-VEG"
+   ],
+   "crop": "tomato",
+   "seeds": 1,
+   "hint": "זרע בחלקה את הזרעים של סבא",
+   "say": {
+    "kind": "scene",
+    "lines": [
+     {
+      "id": "ss_seed.08",
+      "char": "ss_eviatar",
+      "text": "אלה הזרעים של סבא. עגבניות. הוא שמר אותם במגירה של הגרביים."
+     },
+     {
+      "id": "ss_seed.09",
+      "char": "yosef",
+      "text": "עכשיו לזרוע, לכסות, ולא לחפור לבדוק."
+     },
+     {
+      "id": "ss_seed.10",
+      "char": "ss_eviatar",
+      "text": "אפילו לא פעם אחת? ואם הוא מתגעגע?"
+     }
+    ]
+   }
+  },
+  {
+   "id": "s3",
+   "type": "farm_work",
+   "kind": "water",
+   "plots": [
+    "A6-VEG",
+    "D1-F3",
+    "C0-TOMATO",
+    "C1-VEG"
+   ],
+   "hint": "השקה את החלקה",
+   "say": {
+    "kind": "scene",
+    "lines": [
+     {
+      "id": "ss_seed.11",
+      "char": "ss_eviatar",
+      "text": "אני אעמוד מהצד ואעודד. צמחים אוהבים קהל."
+     }
+    ]
+   }
+  },
+  {
+   "id": "s4",
+   "type": "drive_to",
+   "hint": "חזור לאביתר",
+   "at": {
+    "x": 1884.5,
+    "z": 177.5,
+    "h": 2.9,
+    "label": "אביתר"
+   },
+   "radius": 7,
+   "onFoot": true
+  },
+  {
+   "id": "s5",
+   "type": "talk",
+   "hint": "דבר עם אביתר",
+   "lines": [
+    {
+     "id": "ss_seed.12",
+     "char": "ss_eviatar",
+     "text": "זהו? עכשיו מה עושים?"
+    },
+    {
+     "id": "ss_seed.13",
+     "char": "yosef",
+     "text": "עכשיו מחכים."
+    },
+    {
+     "id": "ss_seed.14",
+     "char": "ss_eviatar",
+     "text": "זה החלק הכי קשה. אתמול חיכיתי חמש דקות, ובסוף חפרתי."
+    },
+    {
+     "id": "ss_seed.15",
+     "char": "yosef",
+     "text": "אז צריך משהו שיזכיר לך לא לחפור."
+    }
+   ]
+  },
+  {
+   "id": "s6",
+   "type": "choice",
+   "flag": "guard",
+   "q": "מי ישמור על החלקה מאביתר?",
+   "objective": "עזור לאביתר לחכות",
+   "options": [
+    {
+     "id": "crow",
+     "label": "דחליל, שיהיה לו עם מי לדבר",
+     "lines": [
+      {
+       "id": "ss_seed.16",
+       "char": "ss_eviatar",
+       "text": "אקרא לו אדון קש. הוא יסתכל עליי, ואני עליו. נראה מי נשבר ראשון."
+      }
+     ]
+    },
+    {
+     "id": "sign",
+     "label": "שלט גדול: לא לחפור",
+     "lines": [
+      {
+       "id": "ss_seed.17",
+       "char": "ss_eviatar",
+       "text": "אני אכתוב אותו. ואם אני כותב, אז אני חייב להקשיב לי."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s7",
+   "type": "install",
+   "hint": "תקע אותו באדמה ליד החלקה",
+   "at": {
+    "x": 1882.2,
+    "z": 181.5,
+    "h": 3.0,
+    "label": "פינת החלקה"
+   },
+   "where": "פינת החלקה",
+   "seconds": 4,
+   "label": "תוקעים באדמה",
+   "pose": "work",
+   "helper": [
+    "ss_eviatar"
+   ],
+   "curb": false,
+   "onDone": [
+    {
+     "do": "set_flag",
+     "flag": "up",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "s8",
+   "type": "talk",
+   "hint": "דבר עם אביתר ועם סבא",
+   "lines": [
+    {
+     "id": "ss_seed.18",
+     "char": "ss_yerucham",
+     "text": "מי חרש כאן?"
+    },
+    {
+     "id": "ss_seed.19",
+     "char": "ss_eviatar",
+     "text": "הוא. אני ניהלתי."
+    },
+    {
+     "id": "ss_seed.20",
+     "char": "ss_yerucham",
+     "text": "שלושים שנה עמדתי בקצה השדה הזה לבד. תסתכל על השורות, ילד. ישרות."
+    },
+    {
+     "id": "ss_seed.21",
+     "char": "ss_eviatar",
+     "text": "סבא, אתה בוכה?"
+    },
+    {
+     "id": "ss_seed.22",
+     "char": "ss_yerucham",
+     "text": "אני משקה."
+    }
+   ]
+  }
+ ]
+}

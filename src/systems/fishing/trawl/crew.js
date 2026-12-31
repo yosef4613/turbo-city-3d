@@ -36,7 +36,7 @@ export function createCrew(ctx, B, book, voiced) {
   const target = (id) => (POSTS[post] || POSTS.moor)[id];
   function crewOn() {
     const n = N(); if (!n || !n.spawn) return;
-    for (const id of MEN) { if (n.get(id) && men.has(id)) continue; const t = target(id), w = world(t[0], floorAt(t[0], t[1]), t[1]); if (n.spawn(id, { x: w.x, y: w.y, z: w.z, heading: wrap(B.pose.h + t[2]), look: LOOKS[id] }) === false) continue; const m = { x: t[0], z: t[1], h: t[2], v: 0, path: [], q: { x: 0, y: 0, z: 0, heading: 0, state: 'stand', speed: 1.2 } }; men.set(id, m); n.follow(id, () => m.q); }
+    for (const id of MEN) { if (n.get(id) && men.has(id)) continue; if (id === 'tr_yinon' && n.get('ss_yinon')) continue; /* הוא על הרציף, באמצע הסיפור שלו */ const t = target(id), w = world(t[0], floorAt(t[0], t[1]), t[1]); if (n.spawn(id, { x: w.x, y: w.y, z: w.z, heading: wrap(B.pose.h + t[2]), look: LOOKS[id] }) === false) continue; const m = { x: t[0], z: t[1], h: t[2], v: 0, path: [], q: { x: 0, y: 0, z: 0, heading: 0, state: 'stand', speed: 1.2 } }; men.set(id, m); n.follow(id, () => m.q); }
   }
   function crewOff() { const n = N(); for (const id of men.keys()) if (n && n.get(id)) { n.follow(id, null); n.despawn(id); } men.clear(); }
   function setPost(k) { if (k === post) return; post = k; for (const [id, m] of men) m.path = route(m, target(id)); }

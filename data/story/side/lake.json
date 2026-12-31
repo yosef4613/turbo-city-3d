@@ -1,0 +1,521 @@
+{
+ "id": "lake",
+ "name": "הכיסא השני",
+ "giver": "ss_manoach",
+ "summary": "על שפת האגם פותח מנוח בכל בוקר שני כיסאות. אחד תמיד ריק.",
+ "cast": {
+  "ss_manoach": {
+   "name": "מנוח",
+   "short": "מנוח",
+   "role": "דייג באגם הצפון",
+   "color": "#2f7a9c",
+   "voice": "Iapetus",
+   "style": "a stubborn old man in his seventies, dry and short, hides how much he cares",
+   "gameVoice": {
+    "pitch": 104,
+    "range": 7,
+    "rate": 4.1,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.72,
+    "age": 74,
+    "build": {
+     "width": 1.0,
+     "belly": 0.35,
+     "shoulders": 1
+    },
+    "skin": "#c08a66",
+    "hair": {
+     "style": "receding",
+     "color": "#cfcac0"
+    },
+    "brows": {
+     "thick": 0.8,
+     "color": "#cfcac0"
+    },
+    "glasses": null,
+    "face": {
+     "jaw": 1,
+     "nose": "straight",
+     "cheeks": 0.5,
+     "wrinkles": 0.9
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#dfe6df",
+     "main": "#3f5a48",
+     "trousers": "#2a2d33",
+     "trim": "#c9a25a",
+     "shoes": "#2a1e16"
+    },
+    "accessories": [
+     "cap",
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.3,
+     "energy": 0.3,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#d8d5cf"
+    }
+   }
+  },
+  "ss_amiel": {
+   "name": "עמיאל",
+   "short": "עמיאל",
+   "role": "מכפר האגם",
+   "color": "#a5402c",
+   "voice": "Umbriel",
+   "style": "a warm talkative man in his seventies who has been waiting twenty years for someone to knock",
+   "gameVoice": {
+    "pitch": 116,
+    "range": 7,
+    "rate": 4.8,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.66,
+    "age": 73,
+    "build": {
+     "width": 1.0,
+     "belly": 0.5,
+     "shoulders": 1
+    },
+    "skin": "#cc9a78",
+    "hair": {
+     "style": "receding",
+     "color": "#d8d5cf"
+    },
+    "brows": {
+     "thick": 0.8,
+     "color": "#d8d5cf"
+    },
+    "glasses": null,
+    "face": {
+     "jaw": 1,
+     "nose": "straight",
+     "cheeks": 0.5,
+     "wrinkles": 0.8
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#f0e6d2",
+     "main": "#7a3a2e",
+     "trousers": "#2a2d33",
+     "trim": "#c9a25a",
+     "shoes": "#2a1e16"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.25,
+     "energy": 0.6,
+     "gesture": "storyteller"
+    },
+    "beard": {
+     "style": "short",
+     "color": "#d8d5cf"
+    }
+   }
+  }
+ },
+ "start": {
+  "after": [
+   "m04"
+  ],
+  "at": {
+   "x": 1822.5,
+   "z": -431.2,
+   "h": 1.57,
+   "label": "מנוח"
+  },
+  "hours": [
+   6,
+   20
+  ],
+  "hook": {
+   "char": "ss_manoach",
+   "shout": {
+    "id": "ss_lake.00",
+    "char": "ss_manoach",
+    "text": "אתה עם הרגליים! אל תשב על הכיסא הכחול!"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_lake.01",
+    "char": "yosef",
+    "text": "לא התכוונתי לשבת. הוא תפוס?"
+   },
+   {
+    "id": "ss_lake.02",
+    "char": "ss_manoach",
+    "text": "עשרים שנה."
+   },
+   {
+    "id": "ss_lake.03",
+    "char": "yosef",
+    "text": "לא רואה עליו אף אחד."
+   },
+   {
+    "id": "ss_lake.04",
+    "char": "ss_manoach",
+    "text": "עמיאל. החבר שלי. הלך להביא תולעים."
+   },
+   {
+    "id": "ss_lake.05",
+    "char": "yosef",
+    "text": "לפני עשרים שנה?"
+   },
+   {
+    "id": "ss_lake.06",
+    "char": "ss_manoach",
+    "text": "הוא אף פעם לא היה זריז. תפוס שניים מהאגם, ותבין על מה רבנו."
+   }
+  ]
+ },
+ "outro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_lake.31",
+    "char": "ss_manoach",
+    "text": "בפעם הבאה תביא כיסא. שלישי. שלא תעמוד כמו תמרור."
+   }
+  ]
+ },
+ "reward": {
+  "money": 350
+ },
+ "world": [
+  {
+   "npc": "ss_manoach",
+   "at": {
+    "x": 1822.5,
+    "z": -431.2,
+    "h": 1.57,
+    "label": "מנוח"
+   },
+   "if": "!done",
+   "steps": [
+    "s1",
+    "s8"
+   ]
+  },
+  {
+   "npc": "ss_amiel",
+   "at": {
+    "x": 1733.4,
+    "z": -711.6,
+    "h": -2.4
+   },
+   "steps": [
+    "s5",
+    "s6"
+   ]
+  },
+  {
+   "npc": "ss_amiel",
+   "at": {
+    "x": 1822.6,
+    "z": -433.4,
+    "h": 1.57
+   },
+   "steps": [
+    "s8",
+    "s8"
+   ]
+  },
+  {
+   "prop": {
+    "kind": "foldchair",
+    "color": "#2f7a9c"
+   },
+   "at": {
+    "x": 1821.0,
+    "z": -432.4,
+    "h": -1.57
+   }
+  },
+  {
+   "prop": {
+    "kind": "foldchair",
+    "color": "#3e7a4c"
+   },
+   "at": {
+    "x": 1821.0,
+    "z": -431.2,
+    "h": -1.57
+   }
+  },
+  {
+   "npc": "ss_manoach",
+   "at": {
+    "x": 1824.0,
+    "z": -431.0,
+    "h": 1.4
+   },
+   "if": "done",
+   "say": [
+    {
+     "id": "ss_lake.32",
+     "char": "ss_manoach",
+     "text": "הוא מדבר בלי הפסקה. עשרים שנה היה פה שקט. סוף סוף."
+    },
+    {
+     "id": "ss_lake.33",
+     "char": "ss_manoach",
+     "text": "אתמול כמעט תפסנו אותו. עמיאל עזב."
+    }
+   ]
+  },
+  {
+   "npc": "ss_amiel",
+   "at": {
+    "x": 1824.2,
+    "z": -433.2,
+    "h": 1.8
+   },
+   "if": "done",
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_lake.34",
+     "char": "ss_amiel",
+     "text": "אני לא עזבתי!"
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "type": "fish_catch",
+   "water": "pond",
+   "spots": "north_",
+   "spotsText": "צריך לדוג מהרציף של אגם הצפון",
+   "count": 2,
+   "hint": "תפוס 2 דגים מרציף האגם",
+   "say": {
+    "kind": "scene",
+    "lines": [
+     {
+      "id": "ss_lake.07",
+      "char": "ss_manoach",
+      "text": "הרציף בסוף. בשקט. הדגים כאן בעלי דעות."
+     }
+    ]
+   }
+  },
+  {
+   "id": "s2",
+   "type": "drive_to",
+   "hint": "חזור למנוח",
+   "at": {
+    "x": 1822.5,
+    "z": -431.2,
+    "h": 1.57,
+    "label": "מנוח"
+   },
+   "radius": 7,
+   "onFoot": true
+  },
+  {
+   "id": "s3",
+   "type": "talk",
+   "hint": "דבר עם מנוח",
+   "lines": [
+    {
+     "id": "ss_lake.08",
+     "char": "ss_manoach",
+     "text": "ראית? לאף אחד מהם אין פס זהב."
+    },
+    {
+     "id": "ss_lake.09",
+     "char": "yosef",
+     "text": "ולמי יש?"
+    },
+    {
+     "id": "ss_lake.10",
+     "char": "ss_manoach",
+     "text": "לקרפיון שלנו. משכנו אותו יחד, והוא ברח. עמיאל אמר שאני עזבתי את החוט. אני אמרתי שהוא."
+    },
+    {
+     "id": "ss_lake.11",
+     "char": "yosef",
+     "text": "ומי עזב?"
+    },
+    {
+     "id": "ss_lake.12",
+     "char": "ss_manoach",
+     "text": "אני. אבל את זה הבנתי בדרך הביתה, והוא כבר הלך."
+    },
+    {
+     "id": "ss_lake.13",
+     "char": "yosef",
+     "text": "איפה הוא גר היום?"
+    },
+    {
+     "id": "ss_lake.14",
+     "char": "ss_manoach",
+     "text": "בכפר. ארבע מאות מטר מכאן. רחוק מאוד."
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "type": "choice",
+   "flag": "how",
+   "q": "איך מביאים את עמיאל?",
+   "objective": "החלט איך לקרוא לעמיאל",
+   "options": [
+    {
+     "id": "sorry",
+     "label": "לספר לו שמנוח מודה שהוא עזב",
+     "lines": [
+      {
+       "id": "ss_lake.15",
+       "char": "ss_manoach",
+       "text": "תגיד לו. אבל תגיד מהר, שלא אתחרט."
+      }
+     ]
+    },
+    {
+     "id": "fish",
+     "label": "לספר לו שהקרפיון חזר",
+     "lines": [
+      {
+       "id": "ss_lake.16",
+       "char": "ss_manoach",
+       "text": "הוא לא חזר."
+      },
+      {
+       "id": "ss_lake.17",
+       "char": "yosef",
+       "text": "אבל אתם עוד יכולים."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "type": "drive_to",
+   "hint": "סע אל עמיאל, בכפר האגם",
+   "at": {
+    "x": 1732,
+    "z": -713,
+    "h": 0,
+    "label": "הבית של עמיאל"
+   },
+   "radius": 9
+  },
+  {
+   "id": "s6",
+   "type": "talk",
+   "foot": true,
+   "hint": "דבר עם עמיאל",
+   "lines": [
+    {
+     "id": "ss_lake.18",
+     "char": "ss_amiel",
+     "text": "אם זה בעניין החשבון, אני לא בבית."
+    },
+    {
+     "id": "ss_lake.19",
+     "char": "yosef",
+     "text": "זה בעניין כיסא כחול."
+    },
+    {
+     "id": "ss_lake.20",
+     "char": "ss_amiel",
+     "text": "הוא עוד פותח אותו?"
+    },
+    {
+     "id": "ss_lake.21",
+     "char": "yosef",
+     "text": "כל בוקר."
+    },
+    {
+     "id": "ss_lake.22",
+     "char": "ss_amiel",
+     "text": "עשרים שנה אני רואה מהחלון שני כיסאות, ובטוח שהוא מצא שותף אחר."
+    },
+    {
+     "id": "ss_lake.23",
+     "char": "ss_amiel",
+     "text": "תן לי רגע. אני צריך תולעים. אמרתי לו שאני חוזר עם תולעים."
+    }
+   ]
+  },
+  {
+   "id": "s7",
+   "type": "drive_to",
+   "hint": "חזור אל הרציף באגם",
+   "at": {
+    "x": 1822.5,
+    "z": -431.2,
+    "h": 1.57,
+    "label": "מנוח"
+   },
+   "radius": 9,
+   "onFoot": true
+  },
+  {
+   "id": "s8",
+   "type": "talk",
+   "hint": "הבט במנוח ובעמיאל",
+   "lines": [
+    {
+     "id": "ss_lake.24",
+     "char": "ss_amiel",
+     "text": "הבאתי תולעים."
+    },
+    {
+     "id": "ss_lake.25",
+     "char": "ss_manoach",
+     "text": "לקח לך זמן."
+    },
+    {
+     "id": "ss_lake.26",
+     "char": "ss_amiel",
+     "text": "היה תור."
+    },
+    {
+     "id": "ss_lake.27",
+     "char": "ss_manoach",
+     "text": "שב. קררתי לך את המקום."
+    },
+    {
+     "id": "ss_lake.28",
+     "char": "ss_amiel",
+     "text": "מנוח, אני עזבתי את החוט."
+    },
+    {
+     "id": "ss_lake.29",
+     "char": "ss_manoach",
+     "text": "לא, אני."
+    },
+    {
+     "id": "ss_lake.30",
+     "char": "yosef",
+     "text": "אני אלך, לפני שזה מתחיל שוב."
+    }
+   ]
+  }
+ ]
+}
