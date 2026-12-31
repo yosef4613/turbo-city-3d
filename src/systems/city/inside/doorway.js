@@ -2,10 +2,10 @@
 // הכול מצויר בקוד על קנבס אחד: הצצה פנימה לפי סוג החנות, משקוף, ושתי כנפי זכוכית שקופות עם ידיות. חומר אחד = תוכנית שיידר אחת.
 import * as THREE from 'three';
 import { nightFactor } from './material.js';
-import { drawGoods } from '../street/goods.js';
+import { GW, GH, drawGoods } from '../street/goods.js';
 import { T } from '../street/types.js';
 
-const FW = 256, CH = 320, COLS = 5, ROWS = 8, S = 0.75; // אטלס 5×8, כל תא 192×240 (960×1920 — כמו קודם): הצצות פנימה לפי סוג החנות, והתא האחרון — הכנף
+const FW = 256, CH = 320, COLS = 6, ROWS = 8, S = 2 / 3; // אטלס 6×8, כל תא 171×213 (1024×1707, פחות מקודם): הצצות פנימה לפי סוג החנות, והתא האחרון — הכנף
 const KINDS = ['shelves', 'bread', 'ice', 'tables', 'books', 'clothes', 'shoes', 'flowers', 'desk', 'cases', 'bottles', 'toys', 'barber', 'garage', 'fish', 'hats', 'bags', 'home', 'kiosk', 'super', 'deck'];
 // סוג החדר (inside/rooms) → ציור. מה שלא כאן — מדפי מכולת
 const VIEW = { bakery: 'bread', icecream: 'ice', cafe: 'tables', restaurant: 'tables', books: 'books', clothes: 'clothes', shoes: 'shoes', flowers: 'flowers', bank: 'desk', post: 'desk', hotel: 'desk', taxi: 'desk', phones: 'cases', gadgets: 'cases', optics: 'cases', judaica: 'cases', cellar: 'bottles', pharmacy: 'bottles', toys: 'toys', barber: 'barber', garage: 'garage', fish: 'fish', hats: 'hats', bags: 'bags', homeware: 'home',
@@ -15,18 +15,18 @@ for (const [w, k] of Object.entries({ GROCERY: 'shelves', FISH: 'fish', SPICE: '
 // סוגים שהציור שלהם הוא חלון הראווה עצמו (street/goods.js), ולכן הדלת תמיד מתאימה לחלון. סוג חלון חדש בלי ציור דלת משלו נכנס לכאן לבד
 const WIN = Object.keys(T).filter((w) => w !== 'GENERIC' && (!VIEW['win:' + w] || ['SPICE', 'LAUNDRY', 'WATCH', 'GIFTS', 'LIGHT', 'TOOLS', 'BUILD', 'BIKES', 'PETS', 'MUSIC'].includes(w)) && !['POST', 'HOTEL', 'BANK', 'BARBER', 'HATS', 'SEA', 'WINE', 'TAXI'].includes(w));
 for (const w of WIN) { VIEW['win:' + w] = 'win:' + w; KINDS.push('win:' + w); }
-Object.assign(VIEW, { 'win:HOTEL': 'desk', 'win:BANK': 'desk', 'win:POST': 'desk', 'win:TAXI': 'desk', 'win:BARBER': 'barber', 'win:HATS': 'hats', 'win:SEA': 'fish', 'win:WINE': 'bottles' });
+Object.assign(VIEW, { optics: 'win:OPTIC', 'win:HOTEL': 'desk', 'win:BANK': 'desk', 'win:POST': 'desk', 'win:TAXI': 'desk', 'win:BARBER': 'barber', 'win:HATS': 'hats', 'win:SEA': 'fish', 'win:WINE': 'bottles' });
 const PAL = ['#c8452f', '#2f78a8', '#e8ae36', '#4c9150', '#7f4f97', '#f3ead6', '#d9742e'];
 const WALLS = { shelves: ['#fdf0d2', '#efd29c'], bread: ['#ffe9bf', '#e9b56c'], ice: ['#fdeef2', '#c9ecec'], tables: ['#f6d9a8', '#b9764a'], books: ['#ecd3a4', '#a67444'], clothes: ['#f1ede4', '#c9c2b4'], shoes: ['#f7efe0', '#d7b98f'], flowers: ['#eef7df', '#b7d79c'], desk: ['#e9f0f4', '#a9c0cf'], cases: ['#eaf3fa', '#b4cfe3'], bottles: ['#eef6ee', '#bcd6c4'], toys: ['#fff1b8', '#f7c65c'], barber: ['#eaf4f4', '#a9d0d2'], garage: ['#cfd4d8', '#8f989f'], fish: ['#e3f4fa', '#8fc8dc'], hats: ['#fbedd0', '#d9b886'], bags: ['#eef4f4', '#9fc0c6'], home: ['#f4f2e2', '#c2d2bd'], kiosk: ['#fdf3d6', '#8fd0c8'], super: ['#fbfaf2', '#dfe8d8'], deck: ['#cfe9ee', '#5fa3b4'] };
 const FLOORS = { ice: '#e6d6cc', desk: '#c9c4b8', cases: '#cfd3d6', bottles: '#cfd3cc', garage: '#80868b', fish: '#b9c6ca', barber: '#c5c9c8', flowers: '#c8b795', clothes: '#a98a68', super: '#d9d3c4', deck: '#b98a5a' };
 // הקיר האחורי של החלון, הרצפה, והתצוגה של החלון על דלפק באמצע
 let GC = null;
 function windowView(g, w) {
-  if (!GC) { GC = document.createElement('canvas'); GC.width = GC.height = 256; }
-  const q = GC.getContext('2d'), layer = (l, ...r) => { q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, 256, 256); drawGoods(q, T[w], l); g.drawImage(GC, ...r); };
-  g.imageSmoothingQuality = 'high'; g.fillStyle = '#c9b79c'; g.fillRect(0, 0, FW, CH); layer(0, 48, 0, 160, 256, 0, 0, FW, 262);
+  if (!GC) { GC = document.createElement('canvas'); GC.width = GW; GC.height = GH; }
+  const q = GC.getContext('2d'), layer = (l, ...r) => { q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, GW, GH); drawGoods(q, T[w], l); g.drawImage(GC, ...r); };
+  g.imageSmoothingQuality = 'high'; g.fillStyle = '#c9b79c'; g.fillRect(0, 0, FW, CH); layer(0, GW * 0.19, 0, GW * 0.62, GH, 0, 0, FW, 262);
   const f = g.createLinearGradient(0, 262, 0, CH); f.addColorStop(0, '#8d7a62'); f.addColorStop(1, '#c4ae8c'); g.fillStyle = f; g.fillRect(0, 262, FW, CH - 262);
-  layer(1, 0, 90, 256, 166, 14, 150, FW - 28, 156);
+  layer(1, 0, GH * 0.35, GW, GH * 0.65, 14, 150, FW - 28, 156);
 }
 function inside(g, k) {
   if (k.startsWith('win:')) { windowView(g, k.slice(4)); trim(g); return; }
@@ -66,7 +66,7 @@ function trim(g) {
   R('#23282d', 0, 0, 12, CH); R('#23282d', FW - 12, 0, 12, CH); R('#23282d', 0, 0, FW, 16); R('#c79a45', 12, 16, FW - 24, 3); R('#3a4046', 12, CH - 7, FW - 24, 7);
 }
 function paint() {
-  const cv = document.createElement('canvas'); cv.width = FW * COLS * S; cv.height = CH * ROWS * S; const g = cv.getContext('2d'); g.scale(S, S);
+  const cv = document.createElement('canvas'); cv.width = Math.round(FW * COLS * S); cv.height = Math.round(CH * ROWS * S); const g = cv.getContext('2d'); g.scale(S, S);
   const cell = (i, f) => { g.save(); g.translate((i % COLS) * FW, Math.floor(i / COLS) * CH); g.beginPath(); g.rect(0, 0, FW, CH); g.clip(); f(); g.restore(); };
   KINDS.forEach((k, i) => cell(i, () => inside(g, k)));
   // הכנף: זכוכית שקופה עם ברק אלכסוני, מסגרת וידית אנכית
