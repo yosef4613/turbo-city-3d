@@ -25,7 +25,7 @@ export function createShift({ atc, cfg, v, rng, say, onTruck }) {
   function occupies(q) {
     if (q.phase === 'rollout') return Math.max(3, (T.x1 - q.nx) / 34 + 12);
     if (q.phase === 'taxi_in' && q.nz > RW.z - RW.w / 2 - 4) return 6;
-    if (q.phase === 'gatewait') return 16; // היציאה מהמסלול תפוסה
+    if (q.phase === 'gatewait') return judgeAxisIn(q, q.stand).ok ? 16 : 45; // היציאה מהמסלול תפוסה
     if (q.phase === 'lineup') return 40;
     if (q.phase === 'roll') return Math.max(6, 34 - q.t);
     if (q.phase === 'rotate') return 5;
@@ -70,7 +70,7 @@ export function createShift({ atc, cfg, v, rng, say, onTruck }) {
       if (q === p || !AXIS.has(q.phase) || Math.abs(q.nz - T.z) > 30) continue;
       const d = p.nx - q.nx;
       if (d > 0 && d < 150 && (q.phase === 'pushback' || q.phase === 'start')) return { ok: false, why: `${nameOf(q)} עומד על הציר לפניו` };
-      if (d < 0 && d > -150 && q.phase === 'taxi_in' && q.stand && q.stand.x < p.nx) return { ok: false, why: `${nameOf(q)} על אותו ציר` };
+      if (d < 0 && d > -150 && q.phase === 'taxi_in' && q.v > 0.5 && q.stand && q.stand.x < p.nx) return { ok: false, why: `${nameOf(q)} על אותו ציר` };
     }
     return { ok: true, why: 'הציר פנוי עד קו ההמתנה' };
   }
