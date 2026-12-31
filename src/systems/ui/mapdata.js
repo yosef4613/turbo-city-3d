@@ -58,6 +58,7 @@ export const POI_STYLE = {
   lighthouse: { icon: 'lighthouse', tone: 'gold' },
   cablecar_top: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' }, // הרכבל מההר לעיר (r3-cablecar)
   fortress: { icon: 'fortress', tone: 'sand', big: true, short: 'מבצר' }, // r4-fortress
+  hill_base: { icon: 'flag', tone: 'green', big: true, short: 'בסיס' }, // r9-base
   turbo_farm: { icon: 'flower', tone: 'green', big: true, short: 'חווה' }, // r5-farm
   north_lake: { icon: 'fish', tone: 'blue', big: true, short: 'אגם' }, north_village: { icon: 'home', tone: 'orange', big: true, short: 'כפר' }, north_lookout: { icon: 'eye', tone: 'green', big: true, short: 'מצפה' }, north_rally: { icon: 'flag', tone: 'red', big: true, short: 'ראלי' }, // r8-north
   turbo_safari: { icon: 'paw', tone: 'orange', big: true, short: 'ספארי' }, // r8-safari
@@ -287,11 +288,11 @@ export const COLOR_PAL = {
   land: '#a3c862', island: '#b9c26c', sea: '#1c5ea4', shallow: '#5fd0cc', river: '#36a09a', bld: '#d9b08c', bldEdge: '#b98f6e', casing: '#e9dfca', bridge: '#ffffff', rail: '#8a7862',
   r_highway: '#5b5f6a', r_avenue: '#676b75', r_street: '#72767f', r_lane: '#7f838b', r_dirt: '#c9a877', gps: '#1565ff', gpsMission: '#ff6a00', halo: 'rgba(255,255,255,.95)',
   d_downtown: '#e0d6c0', d_oldtown: '#e2d2b0', d_marina: '#e3d8c0', d_port_airport: '#cfc07c', d_sports: '#a3c862', d_hills: '#d3bd76', d_suburbs: '#a3c862', d_island: '#bcc46e',
-  a_park: '#8cc452', a_plaza: '#ecdcb6', a_sand: '#f3e0ae', a_airfield: '#97cb5a', a_runway: '#5c606a', a_taxiway: '#7b8089', a_apron: '#c5c9cc', a_yard: '#c3beb2', a_site: '#dfd8c8', a_infield: '#8cc452', a_parking: '#878b93', a_pier: '#cfa371', a_breakwater: '#b5ad9c',
+  a_park: '#8cc452', a_plaza: '#ecdcb6', a_sand: '#f3e0ae', a_airfield: '#97cb5a', a_runway: '#5c606a', a_taxiway: '#7b8089', a_apron: '#c5c9cc', a_hill: '#a9adab', a_yard: '#c3beb2', a_site: '#dfd8c8', a_infield: '#8cc452', a_parking: '#878b93', a_pier: '#cfa371', a_breakwater: '#b5ad9c',
 };
 export const COLOR_NIGHT = { land: '#1c2b3c', sea: '#0d2350', shallow: '#1a4a78', river: '#123c58', gps: '#4db4ff', gpsMission: '#ffb02e', halo: 'rgba(4,10,30,.92)', rail: '#8d9ac0', casing: '#3b3a4c', bld: '#33415f', bldEdge: '#46557a', r_highway: '#b58a5c', r_avenue: '#a17f5e', r_street: '#84705e', r_lane: '#6d6158', r_dirt: '#5e5448',
   d_downtown: '#2a3350', d_oldtown: '#2e3148', d_marina: '#2b344c', d_port_airport: '#2a3140', d_sports: '#1f3340', d_hills: '#2d3340', d_suburbs: '#1f3340', d_island: '#263a44', island: '#263a44',
-  a_park: '#1e4038', a_plaza: '#46455a', a_sand: '#494658', a_airfield: '#1f3a40', a_runway: '#33384c', a_taxiway: '#3a4056', a_apron: '#454b62', a_yard: '#3e4358', a_site: '#3e4358', a_infield: '#1e4038', a_parking: '#383e54', a_pier: '#4a4650', a_breakwater: '#444a5c' };
+  a_park: '#1e4038', a_plaza: '#46455a', a_sand: '#494658', a_airfield: '#1f3a40', a_runway: '#33384c', a_taxiway: '#3a4056', a_apron: '#454b62', a_hill: '#3b4054', a_yard: '#3e4358', a_site: '#3e4358', a_infield: '#1e4038', a_parking: '#383e54', a_pier: '#4a4650', a_breakwater: '#444a5c' };
 const CHUNK = 10; // משבצות בין עצירה לעצירה (כבישים, בניינים)
 // הדרך לכפר הנשר מעל המשבצות הצבעוניות, רק אחרי m37 (r8-ch8)
 function storyOver(g, M, cam, pal, opts) {

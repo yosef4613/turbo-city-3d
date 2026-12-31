@@ -6,6 +6,7 @@
 import { palmDist, palmProfile, PALM_FAR } from './palm.js'; // אי הדקל (r4-island)
 import { LOT_FLAT } from './importlot.js';
 import { siteHeight } from './homesite.js'; // המגרש של בית השכן
+import { baseLand, LAND as BL } from './airbase.js'; // בסיס הגבעה (r9-base): משטח ישר וסוללות עפר
 import { northHeight, setNorthBase, inNorthLand, inNorthWater, northWaterEdge, northLevel } from './north.js'; // הצפון (r8-north): רכס, אגם ודרכים מעבר לקצה הצפוני
 import { HILL_ROAD, HILL_SIDE, HILL_STEP } from './hillroad.js'; // דרך הגבעה (r5): הציר והגובה המתוכנן, ושני רחובות שיוצאים ממנה
 
@@ -622,7 +623,8 @@ export function seabedAt(x, z) {
 // הגובה — נכתב ישר לתא k במטמון (סבב 6, הקצאות: heightCalc גדולה מדי ל-inline, ומספר שמוחזר ממנה "נארז")
 function heightCalc(k) {
   const x = _q[0], z = _q[1];
-  if (z < -2 && inNorthLand(x, z)) { _hv[k] = northHeight(x, z, landAt(x, z)); return; } // הצפון (north.js)
+  const inB = x > BL.x0 && x < BL.x1 && z > BL.z0 && z < BL.z1;
+  if (z < -2 && inNorthLand(x, z)) { const v = northHeight(x, z, landAt(x, z)); _hv[k] = inB ? baseLand(x, z, v) : v; return; } // הצפון (north.js)
   // דרך הגבעה: קודם היעד והמשקל של כל רצועה. על הדרך עצמה (משקל 1) אין צורך לחשב את הגבעה שמתחתיה
   let on = -1, hr = false;
   if (hrN > 0 && x > HR_X0 && x < HR_X1 && z > HR_Z0 && z < HR_Z1) for (let i = 0; i < hrN; i++) {
@@ -702,6 +704,7 @@ function heightCalc(k) {
     }
   }
   if (hr) for (let i = 0; i < hrN; i++) h += (_sy[i] - h) * _sw[i];
+  if (inB) h = baseLand(x, z, h);
   _hv[k] = h;
   if (x > 3325 && x < 3360 && z > 810 && z < 852) _hv[k] = siteHeight(x, z, _hv[k]); // המגרש של בית השכן (homesite.js) — אחרי דרך הגבעה
 }

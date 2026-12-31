@@ -153,6 +153,7 @@ export function barFor(s) {
         id = 'air-' + a.air + (a.ground ? '-ground' : '');
         if (s.sub) add('F', 'המשפט הבא'); else if (m && (m.interact || m.f) && !a.ground) add('F', 'פעולה במשימה', true);
         add('Shift', heli ? 'לעלות' : a.ground ? 'להמריא (אחרי שצוברים מהירות)' : 'לעלות', heli && a.ground);
+        if (a.type === 'plane_strike' && !a.ground) add('W', 'גז עד הסוף — המבער', true);
         add('רווח', 'לרדת'); add('W S', heli ? 'קדימה ואחורה' : a.ground ? 'גז ובלם' : 'יותר ופחות גז', !heli && a.ground); add('A D', 'פנייה');
         if (a.ground) { add('E', 'יציאה'); if (!s.sub) add('F', a.mode === 'real' ? 'לעבור למצב קל' : 'לעבור למצב אמיתי (קשה)'); } else { add('C', 'מצלמה'); }
         break;
@@ -177,7 +178,7 @@ export function barFor(s) {
         id = 'car';
         if (s.place) add('F', s.place, true);
         if (s.boat) { id = 'boat'; add('W S', 'קדימה, ואחורה', !s.place); add('A D', 'הגה'); add('Shift', 'מהירות מלאה'); add('E', off); add('C', 'מצלמה'); add('M', 'מפה'); break; }
-        if (!ESC.on) add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (!s.tractor) add('Shift', boost); add('E', off); if (s.horse) add('רווח', 'קפיצה'); else if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
+        if (!ESC.on) add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (s.tank) { add('A D', 'לסובב, גם במקום'); add('עכבר', 'לכוון את הצריח'); } else if (!s.tractor) add('Shift', boost); add('E', off); if (s.horse) add('רווח', 'קפיצה'); else if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
       } else {
         id = 'foot';
         if (s.place) add('F', s.place, true);

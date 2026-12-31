@@ -23,6 +23,7 @@ import { createNewPlaces } from './newplaces.js';
 import { collect } from './destinations.js';
 import { farmWay } from '../../shared/farm.js';
 import { villageWay } from '../../shared/north8.js';
+import { baseWay } from '../../shared/airbase.js';
 import { carShot } from './apps/car_shot.js';
 import { createMenus } from './menus.js';
 import { createHelp } from './help/index.js';
@@ -134,7 +135,7 @@ export default function create() {
     const via = target.via || null; // הנקודה בכביש שלפני הדלת (destinations.js): המסלול נגמר שם, והיעד נשאר הדלת
     if (Array.isArray(target.pts) && target.pts.length > 1) r = { pts: target.pts, len: target.pts.reduce((l, q, i, A) => l + (i ? Math.hypot(q[0] - A[i - 1][0], q[1] - A[i - 1][1]) : 0), 0) }; // קו מוכן (מירוץ)
     else if (U.gpsEngine) {
-      const fw = farmWay(p, target) || villageWay(p, target), inside = fw && fw.tail && !fw.via;
+      const fw = farmWay(p, target) || villageWay(p, target) || baseWay(p, target), inside = fw && fw.tail && !fw.via;
       try { r = inside ? { pts: [[p.x, p.z]] } : U.gpsEngine.route((fw && fw.from) || p, (fw && fw.via) || via || target); } catch { r = null; }
       if (fw && r && !r.straight) { r = { pts: [...(fw.head || []), ...r.pts, ...(fw.tail || [])] }; r.len = U.gpsEngine.length(r.pts); }
     }

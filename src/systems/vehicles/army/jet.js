@@ -1,4 +1,5 @@
 // מטוס הקרב: מה שמעבר לערכה המשותפת של air/models_shop.js — חופה על ציר, להבת מבער וסמל הבסיס על הזנבות.
+import { HELI_ARMY } from './heli_model.js';
 import * as THREE from 'three';
 import { geom, bake } from '../air/models_shop_kit.js';
 // (בלי ייבוא מ-materials או מ-mesh_car: הקובץ הזה בצרור aircraft, ומעגל עם הצרור של המשחק מרוקן את JETS_ARMY בשקט. חומר הלהבה מגיע מ-models.js)
@@ -6,6 +7,7 @@ import { drawEmblem } from './emblem.js';
 import { jetParts, jetHex } from './jet_model.js';
 
 export const JETS_ARMY = {
+  heli_army: HELI_ARMY,
   plane_strike: {
     make: jetParts, hex: jetHex, glass: 0.5,
     seat: { seat: { x: 0, y: 1.6, z: -3.55 }, eye: { x: 0, y: 2.86, z: -3.42 }, door: { x: -2.4, z: -3.9 } },

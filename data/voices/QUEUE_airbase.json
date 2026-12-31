@@ -1,0 +1,28 @@
+{
+ "version": 1,
+ "note": "שורות בסיס הגבעה להקלטה (src/systems/airbase/lines.js), באותו מבנה כמו QUEUE.json. בקובץ נפרד כדי שהמיזוג לא יתנגש; להעביר ל-QUEUE.json לפני ההקלטה. כל הדמויות גברים.",
+ "total": 21,
+ "queue": [
+  {"key": "airbase.chief.hello.1", "char": "base_chief", "voice": "Orus", "style": "מפקד בסיס בן חמישים, חם, בטוח בעצמו, הומור יבש", "text": "ברוך הבא לבסיס הגבעה! שמעתי שאתה יודע לנהוג. כאן מתאמנים, ואצלנו כל אחד מתחיל בלחיצת יד.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.chief.hello.2", "char": "base_chief", "voice": "Orus", "style": "מפקד בסיס בן חמישים, חם, בטוח בעצמו, הומור יבש", "text": "הטנק ומטוס הקרב פתוחים בפניך. יורים רק במטווח, ורק על המטרות. ותחזיר אותם בלי שריטות, בסדר?", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.chief.idle.1", "char": "base_chief", "voice": "Orus", "style": "מפקד בסיס בן חמישים, חם, בטוח בעצמו, הומור יבש", "text": "מסלול המכשולים מחכה לך, והשעון לא מרחם. מי שמביא זהב, השם שלו נכנס ללוח.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.chief.idle.2", "char": "base_chief", "voice": "Orus", "style": "מפקד בסיס בן חמישים, חם, בטוח בעצמו, הומור יבש", "text": "איך אומרים אצלנו? קודם בודקים מראות, גם אם אין מראות.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.tank.1", "char": "base_tanker", "voice": "Puck", "style": "מפקד טנקים צעיר, עליז ואנרגטי", "text": "זה הטנק שלי, אז בעדינות. שמאל וימין מסובבים גם במקום, והצריח הולך אחרי המבט שלך.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.tank.2", "char": "base_tanker", "voice": "Puck", "style": "מפקד טנקים צעיר, עליז ואנרגטי", "text": "על סוללה עולים ישר ולאט. מי שעולה באלכסון, הקפה שלו נגמר על הרצפה.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.pilot.hello", "char": "base_pilot", "voice": "Charon", "style": "טייס רגוע ומדויק, חיוך בקול", "text": "רוצה לטוס? מחזיקים גז עד הסוף, והמבער נדלק. עוברים בטבעות, ובסוף מצטרפים אלינו למבנה מעל העיר.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.pilot.again", "char": "base_pilot", "voice": "Charon", "style": "טייס רגוע ומדויק, חיוך בקול", "text": "עוד סיבוב? השמיים פתוחים. הזמן הכי טוב שלך רשום אצלי.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.pilot.go", "char": "base_pilot", "voice": "Charon", "style": "טייס רגוע ומדויק, חיוך בקול", "text": "המטוס שלך על הרחבה. תגיע למסלול, מצערת מלאה, ולמעלה.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.pilot.form", "char": "base_pilot", "voice": "Charon", "style": "טייס רגוע ומדויק, חיוך בקול", "text": "יפה מאוד! עכשיו אנחנו מימינך ומשמאלך. תישאר קרוב למוביל, ונעבור יחד מעל העיר.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.pilot.done", "char": "base_pilot", "voice": "Charon", "style": "טייס רגוע ומדויק, חיוך בקול", "text": "איזה מבנה! כל העיר הסתכלה למעלה. אפשר לחזור לנחיתה.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.range.hello", "char": "base_ranger", "voice": "Fenrir", "style": "אחראי מטווח, קול ברור וסבלני", "text": "כאן יורים פגזי אימון, מלאים באבקה צבעונית. שישים שניות מהירייה הראשונה, וכל מטרה נספרת.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.range.good", "char": "base_ranger", "voice": "Fenrir", "style": "אחראי מטווח, קול ברור וסבלני", "text": "איזו עין! צריך להחליף לי את כל הלוחות.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.range.ok", "char": "base_ranger", "voice": "Fenrir", "style": "אחראי מטווח, קול ברור וסבלני", "text": "לא רע בכלל. תנשום, תכוון, ורק אז תירה.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.tank.start", "char": "base_tanker", "voice": "Puck", "style": "מפקד טנקים צעיר, עליז ואנרגטי", "text": "יוצאים! תעבור בין כל הדגלים, ותשמור על הזחלים.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.tank.gold", "char": "base_tanker", "voice": "Puck", "style": "מפקד טנקים צעיר, עליז ואנרגטי", "text": "זהב! ככה נוהגים בשישים טון.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.tank.done", "char": "base_tanker", "voice": "Puck", "style": "מפקד טנקים צעיר, עליז ואנרגטי", "text": "סיימת את המסלול בשלום. עוד פעם, ותוריד כמה שניות.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.cook.1", "char": "base_cook", "voice": "Algenib", "style": "טבח לבבי, קול עבה וחם", "text": "יש מרק חם, יש עוף, ויש עוגה למי שמחזיר את המגש. שב, תאכל משהו.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.guard.1", "char": "base_guard", "voice": "Iapetus", "style": "שומר צעיר, מנומס ושמח", "text": "שלום וברוך הבא. המפקד ליד המפקדה, ישר ושמאלה. סיבוב נעים!", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.tank.supply.1", "char": "base_tanker", "voice": "Puck", "style": "מפקד טנקים צעיר, עליז ואנרגטי", "text": "חסר לנו ציוד. קח את המשאית הצבאית, תעמיס ארגזים בחניון המשאיות ליד הנמל, ותחזור הנה.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"},
+  {"key": "airbase.tank.supply.2", "char": "base_tanker", "voice": "Puck", "style": "מפקד טנקים צעיר, עליז ואנרגטי", "text": "הכול הגיע שלם. המחסן מלא, והטבח כבר מחייך.", "status": "todo", "prio": 7, "src": "src/systems/airbase/lines.js"}
+ ]
+}

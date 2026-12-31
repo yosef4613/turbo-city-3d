@@ -38,6 +38,7 @@ import { extendWorld } from '../../shared/bigbridges.js';
 import { towerPoi } from '../../shared/clocktower.js'; // r4-fortress
 import { fortPois, fortKeepOut } from '../../shared/fortress.js';
 import { farmPoi, farmKeepOut } from '../../shared/farm.js';
+import { applyBase, baseKeepOut, inBase, inDirt, onFloor, LAND as BASE_LAND } from '../../shared/airbase.js'; // r9-base
 import { safariPoi, safariKeepOut, safariDry } from '../../shared/safari.js';
 import { clearSignViews } from '../../shared/signview.js';
 import { addPalm, palmDist, PALM, PALM_POLYS } from '../../shared/palm.js';
@@ -202,6 +203,7 @@ export default function create() {
     if (waterAt(x, z)) return 'water';
     { const pd = palmDist(x, z); if (pd > 0) return pd < PALM.BEACH ? 'sand' : 'grass'; } // אי הדקל
     const n = normalAt(x, z);
+    if (x > BASE_LAND.x0 && x < BASE_LAND.x1 && z > BASE_LAND.z0 && z < BASE_LAND.z1 && inBase(x, z)) return onFloor(x, z) ? 'ground' : inDirt(x, z) ? 'dirt' : 'grass';
     if (z < 0 && inNorth(x, z)) { const k = northKind(x, z); if (k === 1 || k === 4) return 'ground'; if (k === 2 || k === 3) return 'dirt'; } // כביש סלול, ודרך עפר
     if (Math.sqrt(n.x * n.x + n.z * n.z) / n.y > 0.55) return 'rock';
     if (masks && x >= 0 && z >= 0 && x < SIZE && z < SIZE) {
@@ -301,7 +303,7 @@ export default function create() {
       try { addMallTrees(world); addHospitalTrees(world); } catch (e) { ctx.warn('world: העצים סביב הקניון — ' + (e && e.message)); }
       // גשר המגדלים (r4-bridges): הכביש החדש סביב אגן הנמל — לפני המסכות, אינדקס הכבישים וכל המערכות שקוראות data()
       try { extendWorld(world); } catch (e) { ctx.warn('world: כביש גשר המגדלים לא נוסף — ' + (e && e.message)); }
-      try { addNorth(world); applyDepots(world); addEdge(world, isWater); } catch (e) { ctx.warn('world: הצפון לא נוסף — ' + (e && e.message)); } // r8-north
+      try { addNorth(world); applyDepots(world); applyBase(world); addEdge(world, isWater); } catch (e) { ctx.warn('world: הצפון לא נוסף — ' + (e && e.message)); } // r8-north
       // הרכבל מההר לעיר (r3-cablecar): שני מקומות (F4, מפה, GPS), קו למפה, ושטחים בלי עצים — מתכנן אחד משותף (shared/cablecar.js)
       let cableKeep = [];
       try {
@@ -337,6 +339,7 @@ export default function create() {
         for (const poly of licenseKeepOut()) masks.addKeepOut(poly); // מרכז הרישוי (r5c-d)
         for (const poly of shopKeepOut()) masks.addKeepOut(poly); // (r4-gfx-inside1) הריצוף ליד חנות הצעצועים
         for (const poly of farmKeepOut()) masks.addKeepOut(poly); // חוות טורבו (r5-farm)
+        for (const poly of baseKeepOut()) masks.addKeepOut(poly); // בסיס הגבעה (r9-base)
         for (const poly of safariKeepOut()) masks.addKeepOut(poly); // ספארי טורבו (r8-safari)
         for (const q of safariDry()) masks.addDry(q.poly, q.dry);
         for (const poly of depotKeepOut()) masks.addKeepOut(poly); // (r5-careers) חצר המחסן

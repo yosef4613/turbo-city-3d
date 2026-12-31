@@ -1056,6 +1056,7 @@ export default function create() {
       const info = v.info, L = info.len;
       const sx = which === 'passenger' ? 1 : -1;
       if (info.kind === 'air') { const S = air.seat(v.type), k = which === 'passenger' ? -1 : 1; return { x: S.seat.x * k, y: S.seat.y, z: S.seat.z, eye: { x: S.eye.x * k, y: S.eye.y, z: S.eye.z } }; }
+      if (info.army && info.army.seat) { const S = info.army.seat, k = which === 'passenger' ? -1 : 1; return { x: S.x * k, y: S.y, z: S.z, eye: { x: S.eye.x * k, y: S.eye.y, z: S.eye.z } }; }
       if (info.form) {
         // דו־גלגלי / טרקטורון: על האוכף (השורש של יוסף בישיבה — 0.42 מ' מתחת לירכיים), בלי צד
         const lk = lookOf(v.type), s = lk ? lk.seat : [0, info.d.gc + 0.7, 0];
@@ -1125,6 +1126,8 @@ export default function create() {
     airState: () => { const id = air.api.current(); return id ? air.api.state(id) : null; },
     // r9-base: הצריח של הטנק — קצה הקנה והכיוון בעולם, והרתיעה של ירייה
     muzzle: (id, out) => { const v = list.get(id); return army.isArmy(v) ? army.muzzle(v, out) : null; }, recoil(id) { const v = list.get(id); if (v && v.rig && v.rig.fire) v.rig.fire(); },
+    aimAt(id, d, up) { const v = list.get(id); if (v) { v.aimD = d || 0; v.aimUp = up || 0; } }, // המרחק שאליו התותח מכוון (המטרה שמתחת לכוונת), ותיקון הנפילה
+    smokeAt: (p) => { if (fx) fx.smoke.spawn(p); }, armyLoad(id, on) { const v = list.get(id); if (v && v.vis && v.vis.model && v.vis.model.load) v.vis.model.load(!!on); if (v) v.cargo = !!on; },
     air: air.api, // כלי הטיס (air/index.js — החוזה המלא בראש הקובץ)
     perf: () => ({ ...perfStats(), warmMs: Math.round(warmMs), geo: geoW ? { worker: geoW.got, sync: geoW.built, syncKeys: geoW.syncKeys || [], queue: geoW.queue.length, open: !!geoW.w, opened: geoW.opened, done: !!geoW.done, failed: geoW.failed } : null, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
     // גל נוסף מעל הים: fn(x, z, t) → מטרים; null — מבטלים. המצייר אחראי לצייר את אותה פונקציה (missions/actions/ch5_island.js).

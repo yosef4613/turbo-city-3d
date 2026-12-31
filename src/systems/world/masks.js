@@ -8,6 +8,7 @@
 // masks.sand / lawn / paved / asphalt — "סמנים" לערוץ ב-texA, כך ש-masks.at(masks.sand, x, z) עובד כמו קודם. road — מערך
 // כמו קודם (terrain_tiles וכלי הכבישים קוראים אותו ישירות). חיסכון: ~20 מ"ב.
 // הטקסטורות עצמן (DataTexture) נוצרות ב-ground_material.js מהמערכים האלה.
+import { inBase } from '../../shared/airbase.js';
 import { WORK_PADS, AIR } from '../../shared/air_plan.js';
 import { inNorth, northOccupied, northDry, northReeds } from '../../shared/north.js'; // הצפון (r8-north): מעבר לקצה המפה — לפי ההגדרה, בלי רסטר
 import { SITE, LANE } from '../../shared/homesite.js';
@@ -347,7 +348,7 @@ function masksOf(world, { road, blk, dIdx, texA, texB, texC }) {
     },
     // תפוס (כביש, בניין, ריצוף/אספלט, או שטח בלי צמחייה) ברדיוס קטן — לשיחים ולדשא
     // כולל הריצוף שצויר בפועל (addPaving)
-    occupied(x, z, pad = 1) { if (z < 0) return !inNorth(x, z) || northOccupied(x, z, pad);
+    occupied(x, z, pad = 1) { if (z < 0) return !inNorth(x, z) || northOccupied(x, z, pad) || (z > -90 && inBase(x, z, pad)); /* r9-base: המסלול */
       return anyIn(x, z, pad, occTest) || (pave !== null && paved1(x, z, Math.min(3, pad * 1.2))); },
     addPaving,
     // רק השטחים שנוספו (keep) — לעצים של world.json (שכבר מוקמו הרחק מכבישים ובניינים)

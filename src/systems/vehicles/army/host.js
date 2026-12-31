@@ -21,7 +21,7 @@ export function createArmy(host) {
       const S = v.rig && v.rig.S; vis.model.far(d > FAR);
       if (S) {
         if (v.driver === 'player' && cam) { // הצריח מביט לאן שהמצלמה מביטה: הנקודה שבמרכז התמונה, 140 מ' קדימה
-          cam.getWorldDirection(_d); const x = cam.position.x + _d.x * 140 - g.position.x, y = cam.position.y + _d.y * 140 - g.position.y - 2.1, z = cam.position.z + _d.z * 140 - g.position.z; v.rig.aim(Math.atan2(x, -z), Math.atan2(y, Math.hypot(x, z)) + 0.035);
+          cam.getWorldDirection(_d); const R = v.aimD || 140, x = cam.position.x + _d.x * R - g.position.x, y = cam.position.y + _d.y * R - g.position.y - 2.1, z = cam.position.z + _d.z * R - g.position.z; v.rig.aim(Math.atan2(x, -z), Math.atan2(y, Math.hypot(x, z)) + (v.aimD ? v.aimUp || 0 : 0.035));
         } else v.rig.aim(null, 0);
         vis.model.pose({ l: S.dl, r: S.dr, yaw: S.tyaw, pitch: S.tpitch, recoil: S.recoil, lift: S.lift });
         dust(v, S, d, dt);

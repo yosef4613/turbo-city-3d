@@ -33,6 +33,7 @@ import growthPrimary from '../systems/growth/lazy.js';
 import growthFallback from '../systems/growth/fallback.js';
 import farmPrimary from '../systems/farm/lazy.js';
 import farmFallback from '../systems/farm/fallback.js';
+import airbasePrimary, { fallback as airbaseFallback } from '../systems/airbase/lazy.js';
 import safariPrimary, { fallback as safariFallback } from '../systems/safari/lazy.js';
 import pedsPrimary from '../systems/peds/index.js';
 import pedsFallback from '../systems/peds/fallback.js';
@@ -62,6 +63,7 @@ export const REGISTRY = [
   { id: 'economy', name: 'כסף ומוסך', needs: ['core'], primary: economyPrimary, fallback: economyFallback },
   { id: 'farm', name: 'חוות טורבו', needs: ['world', 'economy'], primary: farmPrimary, fallback: farmFallback }, // r5-farm — לפני ui: ה-F ליד שדה שייך לחווה
   { id: 'safari', name: 'ספארי טורבו', needs: ['world', 'economy'], primary: safariPrimary, fallback: safariFallback }, // r8-safari — לפני ui, כמו החווה
+  { id: 'airbase', name: 'בסיס הגבעה', needs: ['world', 'economy'], primary: airbasePrimary, fallback: airbaseFallback }, // r9-base — לפני ui, כמו החווה
   { id: 'missions', name: 'משימות וסיפור', needs: ['player', 'economy'], primary: missionsPrimary, fallback: missionsFallback },
   { id: 'police', name: 'משטרה', needs: ['player'], primary: policePrimary, fallback: policeFallback },
   { id: 'audio', name: 'קול ורדיו', needs: ['core'], primary: audioPrimary, fallback: audioFallback },

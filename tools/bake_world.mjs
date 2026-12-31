@@ -15,6 +15,7 @@ import { addPalm } from '../src/shared/palm.js';
 import { addMallTrees } from '../src/shared/mall_grounds.js';
 import { extendWorld } from '../src/shared/bigbridges.js';
 import { addNorth } from '../src/shared/north.js';
+import { applyBase } from '../src/shared/airbase.js';
 import { rasterSteps } from '../src/systems/world/masks.js';
 import { drain } from '../src/shared/slice.js';
 import { masksKey, MASK_KEYS, MASKS_FILE } from '../src/systems/world/baked.js';
@@ -30,7 +31,7 @@ export function worldAt(dir) {
   delete out.parts;
   for (const n of head.parts || []) { const p = read(path.basename(n)); mergeParts(out, p.data && typeof p.data === 'object' && 'part' in p ? p.data : p); }
   const w = applyImport(applyAquarium(applyShuls(applyDealer(applySite(out)))));
-  addPalm(w); addMallTrees(w); extendWorld(w); addNorth(w); applyDepots(w); // (addEdge מוסיף רק עצים — לא נכנס לטביעה)
+  addPalm(w); addMallTrees(w); extendWorld(w); addNorth(w); applyDepots(w); applyBase(w); // (addEdge מוסיף רק עצים — לא נכנס לטביעה)
   return w;
 }
 
