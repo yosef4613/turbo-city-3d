@@ -1377,7 +1377,7 @@ export function truckBack(S, info, B, glows) {
   }
   if (feat.has('skeletal')) { contFrame(p, info, B, tailLight); sideMarkers(B, glows, W / 2 - 0.02, 0.83, [z0 + 0.3, zm - 0.3, z1 - 0.12]); }
   if (feat.has('flatdeck')) towDeck(p, info, B, tailLight);
-  if (feat.has('boom')) boom(p, info, B);
+  if (feat.has('boom') && !info.ds.crane) boom(p, info, B); // crane — מנוף מקופל משלו (looks_b_2.js)
   void S;
 }
 
@@ -1691,7 +1691,7 @@ export function truckBackLod(info, B, glows, level) {
       }
     }
   }
-  if (feat.has('boom')) {
+  if (feat.has('boom') && !info.ds.crane) {
     // גרר כבד (רחוק): עמוד וזרוע המנוף
     const fy = dm.gc + 0.95, zb = z0 + 0.45;
     P.box(0, fy + 0.87, zb, 0.42, 1.75, 0.42, paint);

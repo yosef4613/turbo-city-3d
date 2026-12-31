@@ -1786,11 +1786,6 @@ function g4mirrors(h, d, H, arms, o = {}) {
     const [y, hh, w, dp] = H[0]; B.lights.box(s * (xm + 0.02), y + hh * 0.3, zm - dp / 2 - 0.004, w * 0.55, 0.03, 0.016, g4ind(s));
   }
 }
-// שן: פאה קדמית, ראש ושני צדדים (8 משולשים). w0 / w1 — רוחב למטה / למעלה, d0 / d1 — עומק
-function g4tooth(P, x, y0, y1, zf, w0, w1, d0, d1, a) {
-  const b = [[-w0 / 2, y0, zf], [w0 / 2, y0, zf], [w1 / 2, y1, zf + d0 - d1], [-w1 / 2, y1, zf + d0 - d1]].map((q) => [q[0] + x, q[1], q[2]]), k = zf + d0 + 0.02, c = b.map((q) => [q[0], q[1], k]);
-  P.quad(b[1], b[0], b[3], b[2], a); P.quad(b[2], b[3], c[3], c[2], a); P.quad(b[0], c[0], c[3], b[3], a); P.quad(c[1], b[1], b[2], c[2], a);
-}
 // לוחית על החזית: מלבן [x0, x1] × [y0, y1] שצמוד לפח
 const g4front = (h, P, x0, x1, y0, y1, off, a, nu = 4, nv = 1) => g4patch(P, (u, v) => h.sf.F(g4mix(x0, x1, u), g4mix(y0, y1, v)), nu, nv, off, a, [0, 0, -1]);
 // אדן השמשה: פס נקי בין החזית לתחתית השמשה, מכסה את הקפל שביניהן. dy — כמה לרדת על החזית, up — כמה לעלות על השמשה
@@ -1810,17 +1805,25 @@ function g4arocs(h) {
     g4band(P, l, dy.map((q) => y - 0.035 + q), dy.map((q) => y + 0.05 + q), [0.03, 0.075], g4paint, { bot: G4C.void, ends: 1 });
   }
   g4cowl(h, 1.02, g4paint, 0.07, 0.07, 0);
-  // פגוש פלדה: חלק אמצעי בולט, שיניים מעליו, ושתי פינות שעוטפות את הפנסים
-  const cx = full ? [0, 0.35, 0.68] : [0, 0.68];
-  g4band(T, g4line(h, 0.72, cx), 0.6, 0.86, [0.1, 0.085], G4C.steel, { ends: 1, bot: G4C.blk });
-  g4band(T, g4line(h, 0.4, cx), 0.3, 0.4, 0.07, G4C.iron, { ends: 1, bot: G4C.blk });
+  // פגוש: מדף בצבע הקבינה, תחתיו פתח אוויר עם להבים, לוחית בשקע, צינור פלדה תחתון, ופינות שעוטפות את הפנסים
+  const cx = full ? [0, 0.35, 0.69] : [0, 0.69];
+  g4band(P, g4line(h, 0.88, cx), 0.845, 0.915, [0.1, 0.075], g4paint, { ends: 1, bot: G4C.void });
+  g4band(P, g4line(h, 0.6, cx), 0.565, 0.635, [0.085, 0.1], g4paint, { ends: 1, bot: G4C.void });
+  g4front(h, T, -0.7, 0.7, 0.33, 0.86, full ? 0.004 : 0.02, G4C.void, 4);
   if (full) {
-    for (const x of [-0.56, -0.28, 0, 0.28, 0.56]) { const p = sf.F(x, 0.92); g4tooth(T, x, 0.85, 1.0, p[2] - 0.085, 0.2, 0.12, 0.085, 0.05, G4C.steel); }
-    for (const x of [-0.42, 0.42]) { const p = sf.F(x, 0.73); g4patch(T, (u, v) => [x + (u - 0.5) * 0.12, 0.7 + v * 0.06, p[2] - 0.1], 1, 1, 0, G4C.void, [0, 0, -1]); }
+    for (const y of [0.69, 0.745, 0.8]) g4band(T, g4line(h, y, cx), y - 0.012, y + 0.014, [0.06, 0.035], G4C.iron, { ends: 1 });
+    for (const x of [-0.5, 0.5]) { const p = sf.F(x, 0.45); T.sweep([[x, 0.4, p[2] - 0.01], [x, 0.4, p[2] - 0.1], [x, 0.47, p[2] - 0.115], [x, 0.5, p[2] - 0.05]], 0.018, G4C.steel, { seg: 6 }); }
+    for (const [x0, x1, y0, y1] of [[-0.31, 0.31, 0.548, 0.562], [-0.31, 0.31, 0.398, 0.412]]) g4band(T, g4line(h, y0, [0, x1]), y0, y1, 0.04, G4C.plast, { ends: 1 });
+    B.detail.sweep([-1.02, -0.8, -0.35, 0.35, 0.8, 1.02].map((x) => { const p = sf.F(x, 0.33); return [x, 0.3, p[2] - (Math.abs(x) > 1 ? 0.05 : 0.1)]; }), 0.034, G4C.chrome, { seg: 8, ref: [0, 1, 0], cap0: true, cap1: true });
+  } else g4band(T, g4line(h, 0.33, cx), 0.28, 0.34, 0.09, G4C.steel, { ends: 1 });
+  const cs = full ? [0.12, 0.16, 0.22, 0.32] : [0.16, 0.32], q = (y) => g4line(h, y, full ? [0.73, 0.95, 1.08] : [0.73, 1.08], cs);
+  g4band(P, q(0.46), 0.33, 0.585, [0.075, 0.095], g4paint, { ends: 1, bot: G4C.blk });
+  if (level < 2) { g4band(P, q(0.92), 0.88, 0.955, [0.09, 0.07], g4paint, { ends: 1, bot: G4C.void }); for (const s of [-1, 1]) g4band(P, g4line(h, 0.74, [0.7, 0.77]), 0.56, 0.9, 0.08, g4paint, { ends: 1, one: s }); }
+  if (full) for (const s of [-1, 1]) { // גבה ומסגרת כהה סביב הפנס, ופנס ערפל בפינה
+    g4band(T, g4line(h, 0.872, [0.78, 0.95, 1.1]), 0.862, 0.882, [0.06, 0.075], G4C.blk, { ends: 1, one: s }); g4band(T, g4line(h, 0.6, [0.78, 0.95, 1.1]), 0.588, 0.612, [0.07, 0.045], G4C.blk, { ends: 1, one: s });
+    const on = (x0, x1, y0, y1, o, a, B2, uv) => g4patch(B2, (u, v) => { const x = g4mix(x0, x1, u), p = sf.F(x, 0.46); return [s * x, g4mix(y0, y1, v), p[2] - o]; }, 2, 1, 0, a, [0, 0, -1], uv);
+    on(0.8, 0.97, 0.39, 0.51, 0.1, G4C.void, T); on(0.815, 0.955, 0.402, 0.498, 0.106, { ...G4LAMP }, B.lights, (u, v) => [u, v]);
   }
-  const cs = full ? [0.12, 0.16, 0.22, 0.32] : [0.16, 0.32], q = (y) => g4line(h, y, full ? [0.75, 0.95, 1.08] : [0.75, 1.08], cs);
-  g4band(T, q(0.46), 0.32, 0.585, [0.07, 0.085], G4C.iron, { ends: 1, bot: G4C.blk });
-  if (level < 2) { g4band(T, q(0.92), 0.88, 0.96, 0.075, G4C.iron, { ends: 1, bot: G4C.blk }); for (const s of [-1, 1]) { const p = sf.F(0.76, 0.74); T.box(s * 0.755, 0.735, p[2] - 0.03, 0.045, 0.32, 0.07, G4C.iron); } }
   if (level) B.lights.box(0, 3.02, z(0.62), 1.34, 0.1, 0.22, G4AMB); // גשר האורות מרחוק (מקרוב — trim.js · beaconAmber)
   // מגן שמש
   if (level < 2) g4band(T, g4line(h, 2.72, full ? [0, 0.4, 0.75, 1.0, 1.1] : [0, 0.7, 1.08]), 2.6, 2.76, [0.2, 0.05], G4C.blk, { ends: 1 });
@@ -1844,6 +1847,9 @@ function g4arocsT(h) {
     g4band(T, g4line(h, y, X), dy.map((q) => y - 0.02 + q), dy.map((q) => y + 0.02 + q), [0.02, 0.045], G4C.chrome, { ends: full ? 1 : 0, lip: full ? 1 : 0 });
   }
   g4cowl(h, 0.98, g4paint);
+  // פתח אוויר כהה מאחורי מגן הצינורות, עם להבים ומסגרת בצבע
+  if (level < 2) g4front(h, T, -0.86, 0.86, 0.34, 0.7, full ? 0.006 : 0.02, G4C.void, 4);
+  if (full) { for (const y of [0.4, 0.62, 0.67]) g4band(T, g4line(h, y, [0, 0.45, 0.84]), y - 0.01, y + 0.01, [0.035, 0.02], G4C.iron, { ends: 1 }); g4band(B.shell, g4line(h, 0.725, [0, 0.45, 0.9]), 0.7, 0.75, [0.05, 0.04], g4paint, { ends: 1, bot: G4C.void }); }
   // מגן צינורות נמוך עם ארבעה פנסי עזר
   if (full) {
     const f = (x, y, o) => { const p = sf.F(x, y); return [p[0], y, p[2] - o]; };
@@ -1874,18 +1880,36 @@ function g4arocsT(h) {
     if (full) g4patch(B.glass, f(0), 2, 2, 0.01, { t: 2 }, [s, 0, 0]);
   }
 }
-// פנסי עבודה על המנוף (המערכת של הרכב השלם — trim.js · boom)
-function g4boomLights(h) {
-  const { B, level, info } = h;
-  if (level > 1) return;
-  const dm = info.d, z0 = dm.hood + dm.ws + dm.roof + 0.18 - dm.L / 2, fy = dm.gc + 0.95, zb = z0 + 0.45, T = level ? B.shell : B.detail;
-  for (const s of [-1, 1]) {
-    const y = fy + 1.5, x = s * 0.36;
-    T.box(x, y, zb + 0.18, 0.2, 0.14, 0.1, G4C.blk);
-    B.lights.box(x, y, zb + 0.235, 0.17, 0.11, 0.012, { c: g4lin('#eef2f5'), mr: [0, 0.2], g: G4LG.aux });
-    if (!level) { g4flare(h, x, y, zb + 0.27, 0.5, G4LG.aux, '#fff2d8', [0, 0, 1]); T.box(x * 0.72, y, zb + 0.12, 0.2, 0.04, 0.04, G4C.iron); }
+// מנוף מפרקי מקופל מאחורי הקבינה (ds.crane, במקום הזרוע הארוכה של trim.js · boom): כל כולו לפני הרכב הטעון, ולכן גם רכב גבוה עובר.
+// עמוד מימין, זרוע ראשית לרוחב, זרוע משנה שיורדת לצד שמאל ווו; רגלי ייצוב וזרוע הרמה לגלגלים. work — פנסי עבודה על מגן הראש
+const g4crane = (work) => (h) => {
+  const { B, level, info, W } = h, full = !level, P = B.shell, D = full ? B.detail : P, dm = info.d, z0 = dm.hood + dm.ws + dm.roof + 0.18 - dm.L / 2, z1 = dm.L / 2 - 0.02, fy = dm.gc + 0.95, zc = z0 + 0.45;
+  const A = [0.62, 2.6], K = [-0.98, 3.18], E = [-0.42, 1.66], on = (p, q, t) => [g4mix(p[0], q[0], t), g4mix(p[1], q[1], t)];
+  const beam = (T, p, q, t0, t1, hh, w, a, zz = zc) => { const u = on(p, q, t0), v = on(p, q, t1), l = Math.hypot(v[0] - u[0], v[1] - u[1]), r = Math.atan2(v[1] - u[1], v[0] - u[0]); if (full) T.cbox((u[0] + v[0]) / 2, (u[1] + v[1]) / 2, zz, l, hh, w, 0.02, a, { rz: r }); else T.box((u[0] + v[0]) / 2, (u[1] + v[1]) / 2, zz, l, hh, w, a, 0, 0, r); };
+  if (level) { P.box(A[0], (fy + 2.7) / 2, zc, 0.32, 2.7 - fy, 0.34, g4paint); beam(P, A, K, -0.05, 1.05, 0.26, 0.26, g4paint); beam(P, K, E, -0.05, 1, 0.22, 0.24, g4paint); }
+  else {
+    D.cyl(A[0], fy + 0.14, zc, 0.3, 0.26, 0.2, 'y', G4C.blk, 14); D.box(0, fy + 0.13, zc, 1.9, 0.1, 0.3, G4C.blk);
+    P.cbox(A[0], (fy + 0.2 + 2.72) / 2, zc, 0.3, 2.52 - fy, 0.32, 0.03, g4paint, { bot: g4paintD });
+    beam(P, A, K, -0.06, 1.0, 0.25, 0.24, g4paint); beam(P, K, E, 0.0, 0.55, 0.21, 0.22, g4paint); beam(D, K, E, 0.5, 0.82, 0.16, 0.17, G4C.steel); beam(P, K, E, 0.8, 1, 0.13, 0.14, g4paint);
+    for (const [p, r] of [[A, 0.17], [K, 0.16]]) { D.cyl(p[0], p[1], zc, r, r, 0.34, 'z', G4C.blk, 14); D.cyl(p[0], p[1], zc, r * 0.45, r * 0.45, 0.37, 'z', G4C.steel, 8); }
+    const pis = (p, q) => { const m = on(p, q, 0.55); for (const [a, b, r, c] of [[p, m, 0.055, G4C.blk], [m, q, 0.03, G4C.chrome]]) D.sweep([[a[0], a[1], zc], [b[0], b[1], zc]], [r, r], c, { seg: 8, cap0: 'flat', cap1: 'flat', ref: [0, 0, 1] }); };
+    pis([0.4, 1.75], [on(A, K, 0.5)[0], on(A, K, 0.5)[1] - 0.12]); pis([on(A, K, 0.55)[0], on(A, K, 0.55)[1] - 0.14], [on(K, E, 0.5)[0] + 0.1, on(K, E, 0.5)[1]]);
+    for (const e of [-1, 1]) for (let k = 0; k < 6; k++) { // פסי אזהרה על הזרוע הראשית
+      const q = (t, o) => { const p = on(A, K, 0.2 + t * 0.6); return [p[0], p[1] + o, zc + e * 0.1215]; }, a = k / 6, b = (k + 0.5) / 6, V = [q(a, -0.07), q(b, -0.07), q(b + 0.06, 0.07), q(a + 0.06, 0.07)]; if (e > 0) D.quad(V[1], V[0], V[3], V[2], G4C.blk); else D.quad(V[0], V[1], V[2], V[3], G4C.blk);
+    }
+    D.cbox(E[0], E[1] - 0.07, zc, 0.11, 0.15, 0.1, 0.025, G4C.yellow); D.sweep([[E[0], E[1] - 0.13, zc], [E[0], E[1] - 0.2, zc], [E[0] + 0.05, E[1] - 0.25, zc], [E[0] + 0.11, E[1] - 0.22, zc], [E[0] + 0.11, E[1] - 0.17, zc]], [0.02, 0.022, 0.024, 0.018, 0.008], G4C.iron, { seg: 6, cap1: true });
+    D.cbox(0.86, 1.72, zc, 0.12, 0.34, 0.24, 0.02, G4C.blk); for (let k = 0; k < 4; k++) D.cyl(0.86, 1.95, zc - 0.075 + k * 0.05, 0.008, 0.008, 0.14, 'y', G4C.steel, 5); // ידיות הפיקוד
+    for (const s of [-1, 1]) { // רגלי ייצוב
+      D.box(s * (W / 2 - 0.06), dm.gc + 0.45, zc, 0.32, 0.14, 0.18, G4C.yellow); D.box(s * (W / 2 + 0.02), dm.gc + 0.3, zc, 0.12, 0.42, 0.12, G4C.blk);
+      D.cyl(s * (W / 2 + 0.02), dm.gc + 0.06, zc, 0.035, 0.035, 0.2, 'y', G4C.chrome, 9); D.box(s * (W / 2 + 0.02), dm.gc - 0.03, zc, 0.26, 0.03, 0.26, G4C.blk);
+      D.box(s * 0.62, dm.gc + 0.33, z1 + 0.52, 0.09, 0.13, 0.36, G4C.yellow);
+    }
+    D.box(0, dm.gc + 0.3, z1 + 0.24, 0.24, 0.16, 0.56, G4C.yellow); D.box(0, dm.gc + 0.27, z1 + 0.52, 1.5, 0.1, 0.14, G4C.blk); // זרוע ההרמה
   }
-}
+  if (work && level < 2) for (const s of [-1, 1]) { // פנסי עבודה על מגן הראש
+    const x = s * 0.98, y = fy + 1.25, zb = z0 + 0.14; D.box(x, y, zb, 0.2, 0.14, 0.1, G4C.blk); B.lights.box(x, y, zb + 0.056, 0.17, 0.11, 0.012, { c: g4lin('#eef2f5'), mr: [0, 0.2], g: G4LG.aux }); if (full) g4flare(h, x, y, zb + 0.1, 0.5, G4LG.aux, '#fff2d8', [0, 0, 1]);
+  }
+};
 
 // ---- פס אלכסוני, פנסי V, מראות דקות בצבע, מסיטי רוח בפינות, חצאית צד ----
 function g4fm(h) {
@@ -2052,8 +2076,8 @@ function g8light(h, o = {}) { // הקבינה החשמלית: אדן שמשה, �
 const X4 = {
   tgl: { cab(h) { g4tgl(h); g8truck(h); }, body: g8box },
   fe: { cab: g4fe, body: g4skirts },
-  arocs: { cab: g4arocs },
-  arocsT: { cab: g4arocsT, body: g4boomLights },
+  arocs: { cab: g4arocs, body: g4crane(0) },
+  arocsT: { cab: g4arocsT, body: g4crane(1) },
   fm: { cab: g4fm },
   xg: { cab: g4xg },
 };
