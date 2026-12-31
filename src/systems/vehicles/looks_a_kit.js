@@ -20,7 +20,7 @@ export function run(P) {
 export function fine(h) {
   const { S, info, B, F, R, SD, T, patch, disc, A, fixed, paint, lod, nowAt, markDoor, glows } = h, near = !lod, hL = S.L / 2, up = lod === 2 ? 0.03 : lod ? 0.014 : 0;
   const amber = (s) => ({ c: lin('#e08a1a'), mr: [0.1, 0.2], g: s < 0 ? LG.indL : LG.indR });
-  const LAMP = { head: { c: lin('#f7f2e6'), mr: [0.2, 0.22], g: LG.head }, drl: DRL_W, tail: { c: lin(near ? '#5c060b' : '#a0121a'), mr: [0, 0.12], g: LG.tail }, led: { c: lin('#ff3038'), mr: [0, 0.3], g: LG.tail }, rev: { c: lin('#ecebea'), mr: [0.2, 0.15], g: LG.rev } };
+  const LAMP = { head: { c: lin('#f7f2e6'), mr: [0.2, 0.22], g: LG.head }, drl: DRL_W, tail: { c: lin(near ? '#8c0a12' : '#a0121a'), mr: [0, 0.12], g: LG.tail }, led: { c: lin('#ff4a4e'), mr: [0, 0.3], g: LG.tail }, rev: { c: lin('#ecebea'), mr: [0.2, 0.15], g: LG.rev } };
   const FAR = { gloss: '#0a0b0d', black: '#101214', trim: '#17191b', satin: '#17191b', grille: '#08090a', chrome: '#c9ced3', silver: '#b9bfc5', lens: '#74787a', metalD: '#4a4f55' };
   const tint = (k) => ({ ...paint, c: [k, k, k] }); // גוון של צבע הרכב, בכל צבע
   const shade = (k) => ({ ...paint, ao: k }); // צבע הרכב בצל (שקע, תחתית קפל): 1 בלי צל, 0 הכי כהה. tint לא נראה בפועל — השיידר מתעלם מהגוון כשזה צבע הרכב
@@ -45,6 +45,7 @@ export function fine(h) {
   const dirOf = (P) => { const d = P.reduce((a, p) => a + p[2], 0) / P.length, dx = P[P.length - 1][2] - P[0][2], x = Math.max(...P.map((p) => p[0])) - Math.min(...P.map((p) => p[0])); return Math.abs(dx) > x * 2.2 ? side : d < S.L / 2 ? (Math.abs(dx) > 0.12 ? n1 : () => nF) : Math.abs(dx) > 0.12 ? n2 : () => nR; };
   let lift = 0; // הרמה של שכבות הפנס מעל פרט אחר (headlamp · o.lift)
   const push = (p, w, k) => { const l = Math.hypot(...w); return p.map((x, i) => x + (w[i] / l) * (k + lift)); }; // היסט בכיוון אחיד: כל השכבות של אותו פנס נשארות מקבילות
+  const grow = (P, k) => P.map(([x, y, z]) => [x, y + k, z]);
   const sides = (o) => (o.one ? [1] : SX), skip = (o) => lod > (o.far || 0), seg = (n) => (near ? n : Math.max(1, Math.round(n / (lod === 2 ? 4 : 2.2))));
   /** משטח בין שני קווים. o: { n: [לאורך, לרוחב], off, far, one, at, uv, idx: 1 — נקודה מול נקודה } */
   const ruled = (m, lo, hi, o = {}) => {
@@ -58,10 +59,12 @@ export function fine(h) {
   };
   /** תפר: חריץ דק בגוון כהה של צבע הרכב */
   const seam = (P, o = {}) => line(tint(0.4), P, o.w || 0.006, { off: 0.0035, ...o });
-  /** קפל בפח: שתי פאות שנפגשות בקו חד. P — הקו; lo / hi — רוחב הפאה מתחת ומעל, o.out — הבליטה, o.k: [הצללה למטה, למעלה] */
+  /** קפל בפח: רכס אחד רציף עם נורמלים חלקים. P — הקו; lo / hi — רוחב הפאה מתחת ומעל, o.out — הבליטה, o.f0 / o.f1 — כמה מהר הוא נמוג בקצוות (גדול = מהר), o.k — גוון.
+   *  הרוחב קבוע ורק הבליטה נמוגה, לכן אין יתד שנחתכת בקו הדלת. */
   const fold = (P, lo, hi, o = {}) => {
-    if (skip(o)) return; const Q = P.map((p) => full(p, o.at)), a = run(Q), out = o.out || 0.014, dir = o.want || dirOf(Q), n = o.n || 9, c = (o.k || [0.84, 1]).map(tint);
-    for (const s of SX) for (const [e, i] of [[-lo, 0], [hi, 1]]) patch(B.shell, (u, v) => { const p = a(u), f = Math.max(0.04, Math.min(1, u * (o.f0 || 5), (1 - u) * (o.f1 || 5))), q = snap([p[0], p[1] + e * (1 - v) * f, p[2]], s), w = dir(s), l = Math.hypot(...w); return [0, 1, 2].map((k) => q[k] + (w[k] / l) * out * v * f); }, seg(n), 1, 0.0015 + up, c[i], dir(s));
+    if (skip(o)) return; const Q = P.map((p) => full(p, o.at)), a = run(Q), out = o.out || 0.014, dir = o.want || dirOf(Q), n = o.n || 9, c = tint(o.k || 1), ez = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+    const Y = [-lo, 0, hi * 0.45, hi], D = [0, 1, 0.3, 0];
+    for (const s of sides(o)) patch(B.shell, (u, v) => { const p = a(u), i = Math.round(v * 3), f = ez(u * (o.f0 || 3)) * ez((1 - u) * (o.f1 || 3)); return push(snap([p[0], p[1] + Y[i], p[2]], s), dir(s), out * D[i] * f); }, seg(n), 3, 0.0015 + up, c, dir(s));
   };
   /** צינור מעוגל לאורך קו על הפח (שפה בולטת, מסגרת). r — רדיוס או [רוחב, עובי] לכל נקודה */
   const lip = (m, P, r, o = {}) => {
@@ -97,7 +100,7 @@ export function fine(h) {
    *  o: { house, rim: חומר השפה, drl: [[קו, רוחב, חומר?]…], eyes: [[נקודה, רדיוס]…], sq: [[lo, hi]…] — עדשות מרובעות, blades: [[lo, hi, חומר]…], amber: [lo, hi], cover: 0, n, glow: 0.4, lift: 0 — הרמת כל השכבות (פנס שיושב בתוך סבכה) } */
   const headlamp = (lo, hi, o = {}) => { lift = o.lift || 0; headlamp0(lo, hi, o); lift = 0; };
   const headlamp0 = (lo, hi, o) => {
-    const n = o.n || [12, 2]; if (!near) { ruled({ c: lin('#5a6066'), mr: [0.3, 0.1], g: LG.head }, lo, hi, { n: [10, 1], off: 0.005, far: 2 }); for (const [P, w, m] of o.drl || []) line(m || 'drl', P, w * 1.4, { off: 0.012, far: 1, n: 4 }); return; }
+    const n = o.n || [10, 2]; if (!near) { ruled(h.L_HEAD, lo, hi, { n: [10, 1], off: 0.005, far: 2, uv: 1 }); for (const [P, w, m] of o.drl || []) line(m || 'drl', P, w * 1.4, { off: 0.012, far: 1, n: 4 }); return; }
     const mid = [...lo, ...hi].map((p) => full(p)), w = dirOf(mid);
     ruled(o.house || { c: lin('#121417'), mr: [0.35, 0.22] }, lo, hi, { n, off: 0.006, want: w });
     line('#050506', hi, 0.008, { off: 0.0075, n: n[0], want: w }); line('#050506', lo, 0.008, { off: 0.0075, n: n[0], want: w }); if (o.rim) line(o.rim, hi, 0.004, { off: 0.0105, n: n[0], want: w });
@@ -112,8 +115,8 @@ export function fine(h) {
   };
   /** פנס אחורי: מסגרת שחורה, חדר אדום כהה, מוליכי אור בהירים, איתות ורוורס, וכיסוי. o: { led: [[קו, רוחב]…], amber: [lo, hi], rev: [lo, hi], cells: [[lo, hi, חומר]…], house, far, glow } */
   const taillamp = (lo, hi, o = {}) => {
-    const n = o.n || [10, 2], mid = [...lo, ...hi].map((p) => full(p, 'R')), w = dirOf(mid), q = { want: w, at: 'R' }; if (!near) { ruled('tail', lo, hi, { ...q, n: [8, 1], off: 0.012, far: 2 }); for (const [P, wd] of o.led || []) line('led', P, wd * 1.5, { ...q, off: 0.018, far: 1, n: 4 }); return; }
-    ruled('#060607', lo, hi, { ...q, n, off: 0.004 }); line('#050506', hi, 0.012, { ...q, off: 0.005, n: n[0] }); line('#050506', lo, 0.012, { ...q, off: 0.005, n: n[0] });
+    const n = o.n || [10, 2], mid = [...lo, ...hi].map((p) => full(p, 'R')), w = dirOf(mid), q = { want: w, at: 'R' }; if (!near) { if (lod === 1) ruled('#0a0a0b', grow(lo, -0.02), grow(hi, 0.014), { ...q, n: [5, 1], off: 0.004, far: 1 }); ruled(h.L_TAIL, lo, hi, { ...q, n: [8, 1], off: 0.012, far: 2, uv: 1 }); for (const [P, wd] of o.led || []) line('led', P, wd * 1.5, { ...q, off: 0.018, far: 1, n: 4 }); return; }
+    ruled('#060607', lo, hi, { ...q, n, off: 0.004 }); line('#050506', grow(hi, 0.004), 0.017, { ...q, off: 0.005, n: n[0] }); line('#050506', grow(lo, -0.004), 0.017, { ...q, off: 0.005, n: n[0] });
     ruled(o.house || 'tail', lo, hi, { ...q, n, off: 0.01 });
     for (const [a, b, m] of o.cells || []) ruled(m || { c: lin('#4a0408'), mr: [0, 0.1], g: LG.tail }, a, b, { ...q, n: [4, 1], off: 0.014 });
     if (o.rev) ruled('rev', o.rev[0], o.rev[1], { ...q, n: [3, 1], off: 0.017 }); if (o.amber) ruled('amber', o.amber[0], o.amber[1], { ...q, n: [3, 1], off: 0.017 });
