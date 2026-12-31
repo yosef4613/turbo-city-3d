@@ -1,7 +1,7 @@
 // "אקספרס חצות" (חדר בריחה, r9-express) — הכניסה מתוך תחנת המרכז: אין לו דלת ברחוב. נכנסים מהרציף הסגור (station.js), מהטלפון או מהתפריט, ויוצאים לרציף.
 export default ({ world, H, edgeDoor, ctx }) => {
   const b = (world.buildings || []).find((x) => x.id === 1265); if (!b || !world.rail || !(world.rail.stations || []).length) return null;
-  const d = edgeDoor(b.poly, { near: { x: 2054, z: 1262 }, out: 2 }); let was = null, t = 0;
+  const d = edgeDoor(b.poly, { near: { x: 2054, z: 1262 }, out: 2 }); let was = true, t = 0; // גם שמירה שנטענה לפני שהמבנים נבנו
   // שמירה שנעשתה בתוך הרכבת: אחרי הטעינה חוזרים לאותו קרון
   ctx.on('core:loaded', () => { t = 0; was = true; });
   return {
