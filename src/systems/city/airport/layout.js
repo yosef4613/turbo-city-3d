@@ -6,13 +6,13 @@
 
 /** המידות של המטוסים שבשימוש (מ-quarry/vehicles/planes.js: TYPES ו-planeMesh().info) — במטרים אמיתיים */
 export const PLANE_INFO = {
-  'AC-NB-01': { cls: 'C', L: 37.24, noseZ: -6.33, mainZ: 13.57, span: 34.6, H: 11.76, fw: 4.0, fh: 4.0, zb: 1.65, door: 0.116, he: 'צר־גוף (A320)', vr: 70, vapp: 68, acc: 2.6, dec: 2.6 },
+  'AC-NB-01': { cls: 'C', L: 44.51, noseZ: -7.57, mainZ: 15.54, span: 35.8, H: 11.76, fw: 4.0, fh: 4.0, zb: 1.65, door: 0.1, he: 'צר־גוף (A321neo)', vr: 72, vapp: 69, acc: 2.6, dec: 2.6 },
   'AC-MW-01': { cls: 'E', L: 62.81, noseZ: -10.68, mainZ: 23.02, span: 60.12, H: 17.02, fw: 5.77, fh: 5.97, zb: 1.95, door: 0.109, he: 'רחב־גוף (787‑9)', vr: 76, vapp: 72, acc: 2.85, dec: 2.5 },
-  'AC-RJ-01': { cls: 'C', L: 36.24, noseZ: -6.16, mainZ: 12.64, span: 28.72, H: 10.57, fw: 3.01, fh: 3.35, zb: 1.2, door: 0.1, he: 'סילון אזורי (E190)', vr: 67, vapp: 65, acc: 2.7, dec: 2.7 },
+  'AC-RJ-01': { cls: 'C', L: 41.5, noseZ: -7.06, mainZ: 14.18, span: 35.12, H: 10.91, fw: 3.01, fh: 3.35, zb: 1.35, door: 0.09, he: 'סילון אזורי (E195‑E2)', vr: 67, vapp: 65, acc: 2.7, dec: 2.7 },
   'AC-TP-01': { cls: 'C', L: 26.77, noseZ: -4.55, mainZ: 8.66, span: 27.05, H: 7.65, fw: 2.8, fh: 2.8, zb: 0.95, door: 0.123, he: 'טורבו־פרופ (ATR 72)', vr: 55, vapp: 57, acc: 2.1, dec: 2.4 },
-  'AC-CG-01': { cls: 'E', L: 61.2, noseZ: -10.4, mainZ: 22.13, span: 51.66, H: 17.6, fw: 6.02, fh: 6.02, zb: 2.0, door: 0.115, he: 'מטען, שלושה מנועים (MD‑11)', vr: 78, vapp: 74, acc: 2.7, dec: 2.4 },
+  'AC-CG-01': { cls: 'E', L: 63.73, noseZ: -10.83, mainZ: 23.15, span: 64.8, H: 18.6, fw: 6.2, fh: 6.2, zb: 2.05, door: 0.105, he: 'מטען רחב־גוף (777F)', vr: 78, vapp: 74, acc: 2.7, dec: 2.4 },
   // r9-planes: שתי קומות, מטען כבד, אזורי ארבעה מנועים, מטען קטן עם שתי קורות
-  'AC-LG-01': { cls: 'E', L: 70.66, noseZ: -12.01, mainZ: 25.79, span: 63.4, H: 19.41, fw: 6.5, fh: 6.5, zb: 2.45, door: 0.121, he: 'שתי קומות (747)', vr: 82, vapp: 76, acc: 2.6, dec: 2.5 },
+  'AC-LG-01': { cls: 'E', L: 70.7, noseZ: -12.02, mainZ: 25.8, span: 67.4, H: 19.41, fw: 6.5, fh: 6.5, zb: 2.45, door: 0.121, he: 'שתי קומות (747‑8)', vr: 82, vapp: 76, acc: 2.6, dec: 2.5 },
   'AC-HC-01': { cls: 'F', L: 67.13, noseZ: -11.41, mainZ: 24.4, span: 73.3, H: 21.08, fw: 7.1, fh: 8.0, zb: 1.35, door: 0.14, he: 'מטען כבד (An‑124)', vr: 76, vapp: 70, acc: 2.4, dec: 2.4, visor: true },
   'AC-QJ-01': { cls: 'C', L: 30.83, noseZ: -5.24, mainZ: 10.85, span: 26.21, H: 8.59, fw: 3.56, fh: 3.56, zb: 1.0, door: 0.17, he: 'אזורי ארבעה מנועים (BAe 146)', vr: 62, vapp: 60, acc: 2.6, dec: 2.7 },
   'AC-TB-01': { cls: 'C', L: 15.99, noseZ: -2.72, mainZ: 5.61, span: 22.02, H: 5.9, fw: 2.35, fh: 2.5, zb: 0.85, door: 0.17, he: 'מטען קטן, שתי קורות', vr: 46, vapp: 48, acc: 2.2, dec: 2.4 },
@@ -132,7 +132,7 @@ export function airportLayout(world) {
   runway.end = runway.x1;
   const zFace = T.z1;
   const terminal = { x0: T.x0, x1: T.x1, zFace, h: term.h || 18 };
-  const taxi = { zH: zFace + 113, z: zFace + 94, x0: runway.x0 + 90, x1: runway.x1 - 85, w: 23 };   // 3522: 94 מ' מהחזית. zH — קו לגדולים (מוטה מעל 30): רחוק מהזנבות שבשערים, וקצה הכנף עדיין לפני המסלול
+  const taxi = { zH: zFace + 108, z: zFace + 94, x0: runway.x0 + 90, x1: runway.x1 - 85, w: 23 };   // 3522: 94 מ' מהחזית. zH — קו לגדולים (מוטה מעל 50): רחוק מהזנבות שבשערים, וקצה הכנף עדיין לפני המסלול
   const apron = { x0: 1480, x1: 2236, z0: zFace, z1: taxi.z - taxi.w / 2 };
   // ---- החניות ----
   const stands = [];
@@ -144,7 +144,7 @@ export function airportLayout(world) {
   let x = T.x0 + (T.x1 - T.x0 - total) / 2;
   seq.forEach((cls, i) => {
     const xc = x + W[cls] / 2; x += W[cls];
-    const zNose = zFace + (cls === 'E' ? 6 : 8);
+    const zNose = zFace + (cls === 'E' ? 4 : 8);
     const rx = xc - (cls === 'E' ? 16 : 12);
     stands.push({
       id: 'G' + (i + 1), name: 'שער ' + (i + 1), gate: i + 1, x: xc, zNose, cls, airline: GATE_AIRLINE[i],
@@ -153,8 +153,8 @@ export function airportLayout(world) {
     });
   });
   // חניות מרוחקות: אזוריות מזרחית לטרמינל, מטען מערבית (ליד ההאנגרים)
-  for (let i = 0; i < 3; i++) stands.push({ id: 'R' + (i + 1), name: 'חנייה ' + (21 + i), gate: null, airline: null, x: T.x1 + 26 + i * 36, zNose: zFace + 10, cls: 'C', types: ['AC-TP-01', 'AC-RJ-01', 'AC-QJ-01', 'AC-TB-01'], bridge: null });
-  for (let i = 0; i < 2; i++) stands.push({ id: 'K' + (i + 1), name: 'מטען ' + (i + 1), gate: null, airline: null, cargo: true, x: T.x0 - 140 + i * 66, zNose: zFace + (i ? 12 : 7), cls: 'E', types: i ? ['AC-CG-01', 'AC-TB-01'] : ['AC-HC-01', 'AC-CG-01'], bridge: null });   // K1 — גם למטען הכבד: רחב, ולפניו דרך המשאיות (paved)
+  for (let i = 0; i < 3; i++) stands.push({ id: 'R' + (i + 1), name: 'חנייה ' + (21 + i), gate: null, airline: null, x: T.x1 + 26 + i * 36, zNose: zFace + 10, cls: 'C', types: ['AC-TP-01', 'AC-QJ-01', 'AC-TB-01'], bridge: null });
+  for (let i = 0; i < 2; i++) stands.push({ id: 'K' + (i + 1), name: 'מטען ' + (i + 1), gate: null, airline: null, cargo: true, x: T.x0 - 140 + i * 73, zNose: zFace + 7, cls: 'E', types: i ? ['AC-CG-01', 'AC-TB-01'] : ['AC-HC-01', 'AC-CG-01'], bridge: null });   // K1 — גם למטען הכבד: רחב, ולפניו דרך המשאיות (paved)
   // ---- קווי ההסעה ----
   const lines = [];
   const xW = taxi.x0, xE = taxi.x1;

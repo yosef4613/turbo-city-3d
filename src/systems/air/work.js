@@ -126,6 +126,8 @@ export function createWork({ ctx, call, api }) {
   const LOOK = { medevac: { logo: 'none' }, fire: { logo: 'none' }, rescue: { logo: 'none' }, cargo: { logo: 'turbo' } };
   return {
     update, frame, dip, open, roof, fx: () => fx, PADS,
+    // לצילומים (tests/air/work_shots.mjs)
+    open9: () => list.some((w) => w.open), ready9: (id) => { const w = list.find((q) => q.id === id); return !!(w && fx && w.actor && w.actor.ready()); }, pose9: (id) => ({ ...list.find((q) => q.id === id).H }),
     hold(type, on) { if (on) held.add(type); else held.delete(type); },
     send(id) { const w = list.find((q) => q.id === id); if (!w || w.plan.length) return false; w.next = 0; return true; },
     state: () => list.map((w) => ({ id: w.id, mode: w.plan.length ? (w.plan[w.i] || {}).k || 'end' : w.warm > 0 ? 'warm' : 'rest', i: w.i, n: w.n, x: Math.round(w.H.x), y: Math.round(w.H.y * 10) / 10, z: Math.round(w.H.z), v: Math.round(w.H.v), tank: w.tank || 0, load: w.id === 'cargo' ? load.where || 'air' : undefined })),

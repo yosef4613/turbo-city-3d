@@ -65,7 +65,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   function freeStands(type) { return L.stands.filter((s) => !standBusy.has(s.id) && s.types.includes(type)); }
 
   // מצב התחלתי: 10 מטוסים חונים (6 בשערים, 3 מרוחקים, המטען הכבד) — שמונה דגמים שונים
-  const initial = [['G1', 'AC-NB-01'], ['G2', 'AC-QJ-01'], ['G3', 'AC-LG-01'], ['G5', 'AC-NB-01'], ['G6', 'AC-MW-01'], ['G8', 'AC-NB-01'], ['R1', 'AC-TP-01'], ['R2', 'AC-TB-01'], ['R3', 'AC-RJ-01'], ['K1', 'AC-HC-01']];
+  const initial = [['G1', 'AC-NB-01'], ['G2', 'AC-RJ-01'], ['G3', 'AC-LG-01'], ['G5', 'AC-NB-01'], ['G6', 'AC-MW-01'], ['G8', 'AC-NB-01'], ['R1', 'AC-TP-01'], ['R2', 'AC-TB-01'], ['R3', 'AC-QJ-01'], ['K1', 'AC-HC-01']];
   initial.forEach(([sid, type], i) => {
     const s = L.stands.find((q) => q.id === sid); if (!s) return;
     const p = newPlane(type, liveryFor(s, type, i));
@@ -87,7 +87,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
 
   // ---------- מסלולים ----------
   const T = L.taxi, RW = L.runway;
-  const tz = (p) => (p.info.span > 30 ? T.zH : T.z);  // הקו על ציר ההסעה: הגדולים — הדרומי, רחוק מהזנבות שבשערים
+  const tz = (p) => (p.info.span > 66 ? T.zH + 3 : p.info.span > 50 ? T.zH : T.z);  // הקו על ציר ההסעה: הגדולים — הדרומי, רחוק מהזנבות שבשערים
   const holdZ = RW.z - RW.w / 2 - 26;               // קו ההמתנה בקישור המערבי
   function pushPath(p) {                              // נתיב הראשיים בדחיפה (בכיוון התנועה — אחורה)
     const R = 34, s = p.stand;
@@ -236,6 +236,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     const start = Math.floor(rand() * types.length);
     for (let k = 0; k < types.length; k++) {
       const type = types[(start + k) % types.length];
+      if ((type === 'AC-LG-01' || type === 'AC-HC-01') && planes.some((q) => q.type === type)) continue;   // הענקים — אחד מכל סוג
       const fs = freeStands(type);
       if (!fs.length) continue;
       const s = fs[Math.floor(rand() * fs.length)];
