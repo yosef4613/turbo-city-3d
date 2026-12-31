@@ -13,13 +13,15 @@ const EXTRA = {
   'AC-NB-01': { wc: 6.4, sw: 9, tc: 1.5, eng: 0.34, ed: 2.6, gx: 3.8, wz: 2.1, dih: 6, rear: 0.89, dwell: 400, belt: true },
   'AC-MW-01': { wc: 9.6, sw: 14.5, tc: 1.9, eng: 0.32, ed: 2.9, gx: 4.9, wz: 2.6, dih: 6, rear: 0.86, dwell: 470, belt: true },
   'AC-RJ-01': { wc: 5.4, sw: 8.2, tc: 1.15, eng: 0.32, ed: 2.15, gx: 2.97, wz: 1.75, dih: 6.5, rear: 0.88, dwell: 340, belt: false },
-  'AC-TP-01': { wc: 2.6, sw: 0.5, tc: 1.7, eng: 0.27, ed: 4.0, gx: 2.05, wz: 4.1, dih: 1.2, rear: 0.86, dwell: 340, belt: false, high: true },
+  'AC-TP-01': { wc: 2.95, sw: 0.75, tc: 1.55, eng: 0.31, ed: 4.1, gx: 4.4, wz: 4.2, dih: 1.6, rear: 0.87, dwell: 340, belt: false, high: true },
   'AC-CG-01': { wc: 10.8, sw: 15.5, tc: 1.8, eng: 0.305, ed: 3.95, gx: 5.5, wz: 2.75, dih: 6.5, rear: 0, dwell: 440, belt: true, cargo: true },
   // r9-planes. tailUp — כמה מטרים של הזנב גבוהים מעל הכלים ; nose — מטען דרך האף (bigload.js): בלי מסוע ועגלות
   'AC-LG-01': { wc: 12.2, sw: 18.8, tc: 2.1, eng: 0.62, ed: 3.1, gx: 5.5, wz: 3.35, dih: 7, rear: 0.84, dwell: 500, belt: true, tailUp: 8, small: true },
   'AC-HC-01': { wc: 11.4, sw: 12.5, tc: 3.4, eng: 0.31, ed: 2.9, gx: 3.35, wz: 7.6, dih: -3.2, rear: 0, dwell: 460, belt: false, cargo: true, high: true, nose: true, tailUp: 9 },
-  'AC-QJ-01': { wc: 4.6, sw: 2.7, tc: 1.6, eng: 0.57, ed: 1.42, gx: 2.2, wz: 4.6, dih: -3, rear: 0.86, dwell: 350, belt: false, high: true, small: true },
-  'AC-TB-01': { wc: 2.35, sw: 0.12, tc: 1.75, eng: 0.25, ed: 2.8, gx: 1.62, wz: 3.4, dih: 1.2, rear: 0, dwell: 320, belt: false, cargo: true, high: true, small: true, tailUp: 5 },
+  'AC-QJ-01': { wc: 5.7, sw: 7.6, tc: 1.35, eng: 0.33, ed: 2.35, gx: 3.35, wz: 1.85, dih: 5.5, rear: 0.88, dwell: 350, belt: false, small: true },
+  'AC-XW-01': { wc: 10.4, sw: 16.2, tc: 1.9, eng: 0.325, ed: 3.65, gx: 5.2, wz: 2.75, dih: 6, rear: 0.87, dwell: 470, belt: true, small: true },
+  'AC-XG-01': { wc: 11.6, sw: 16.6, tc: 2.55, eng: 0.315, ed: 4.55, gx: 5.6, wz: 3.35, dih: 6.5, rear: 0.86, dwell: 500, belt: true, small: true, tailUp: 8 },
+  'AC-TB-01': { wc: 2.6, sw: 0.5, tc: 1.65, eng: 0.29, ed: 3.92, gx: 2.05, wz: 4.1, dih: 1.2, rear: 0, dwell: 330, belt: false, cargo: true, high: true, small: true },
 };
 /** רוחב העמדה לפי הסוג שלה (layout: C 43, E 67; המרוחקות — 36 בין מרכזים) */
 const STAND_W = { C: 43, E: 67, R: 36 };

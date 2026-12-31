@@ -11,9 +11,9 @@ export const TABLE = [
 ];
 // 12 שורות של 192 פיקסלים = 2048×2304 (כל 12 החברות; השורה נמוכה מעט מ-256 — מספיק לגוף בגודל אמיתי)
 export const RH = 192;
-export const TYPES = ['AC-NB-01', 'AC-MW-01', 'AC-RJ-01', 'AC-TP-01', 'AC-CG-01', 'AC-LG-01', 'AC-HC-01', 'AC-QJ-01', 'AC-TB-01'];
+export const TYPES = ['AC-NB-01', 'AC-MW-01', 'AC-RJ-01', 'AC-TP-01', 'AC-CG-01', 'AC-LG-01', 'AC-HC-01', 'AC-QJ-01', 'AC-TB-01', 'AC-XW-01', 'AC-XG-01'];
 
-const part = (type, lod) => { const b = buildType(type, lod); return { geo: b.geo, tris: b.tris, gear: b.gear, props: b.props, anchors: b.anchors, visor: b.info.visor }; };
+const part = (type, lod) => { const b = buildType(type, lod); return { geo: b.geo, tris: b.tris, gear: b.gear, props: b.props, anchors: b.anchors, visor: b.info.visor, fold: b.info.fold }; };
 export function kindData(type) { return [part(type, false), part(type, true)]; }
 export function buildFleetData() {
   const kinds = {};

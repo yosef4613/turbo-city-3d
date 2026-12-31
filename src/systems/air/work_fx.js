@@ -37,8 +37,13 @@ export function man(suit = '#e8641e', helmet = '#f3f3ee') {
 }
 export function raft() { return kit().ring(1.25, 1.75, 0.3, 0.1, '#f08a24').ring(1.05, 1.5, 0.14, 0.42, '#f4b03a').box(1.9, 0.08, 2.8, 0, -0.05, 0, '#30363b').box(0.5, 0.18, 0.4, 0.45, 0.1, 0.7, '#c8312b').mesh('air-raft'); }
 /** משטחי ההמראה של מסוקי העבודה: עיגולי בטון עם H ומספר לבן, ברשת אחת */
-export function padsMesh(list) {
+export function padsMesh(list, stand = null) {
   const K = kit();
+  if (stand) { // r10-planes: רחבת בטון של הסילון הגדול — תפרים, קו צהוב אל ציר ההסעה, ופס עצירה לגלגל האף (אותה רשת, בלי קריאת ציור נוספת)
+    const { x0, x1, z0, z1 } = stand.box, y = stand.y, put = (w, l, x, z, dy, hex) => { const g = new THREE.BoxGeometry(w, 0.04, l); g.translate(x, y + dy, z); K.raw(g, hex); }, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    put(x1 - x0, z1 - z0, cx, cz, 0, '#b9b6ae'); for (let x = x0 + 6; x < x1 - 1; x += 6) put(0.07, z1 - z0, x, cz, 0.012, '#8f8d86'); for (let z = z0 + 6; z < z1 - 1; z += 6) put(x1 - x0, 0.07, cx, z, 0.012, '#8f8d86');
+    put(0.22, z1 - z0 - 6, stand.x, cz + 3, 0.02, '#f0c22c'); put(3.4, 0.26, stand.x, stand.nose, 0.022, '#f0c22c'); for (const x of [x0 + 0.5, x1 - 0.5]) put(0.18, z1 - z0 - 1, x, cz, 0.02, '#c8312b'); put(x1 - x0 - 1, 0.18, cx, z0 + 0.5, 0.02, '#c8312b');
+  }
   for (const p of list) { const at = (g, hex) => { g.translate(p.x, p.y, p.z); K.raw(g, hex); }; at(new THREE.CylinderGeometry(p.r, p.r + 0.5, 0.16, 40), '#7f8588'); const ring = new THREE.RingGeometry(p.r - 0.75, p.r - 0.35, 40); ring.rotateX(-Math.PI / 2); ring.translate(0, 0.1, 0); at(ring, '#f1f1ea'); for (const [w, l, x, z] of [[0.95, p.r * 0.86, -p.r * 0.25, 0], [0.95, p.r * 0.86, p.r * 0.25, 0], [p.r * 0.4, 0.95, 0, 0]]) { const b = new THREE.BoxGeometry(w, 0.02, l); b.translate(x, 0.1, z); at(b, p.hex || '#f5b700'); } }
   return K.mesh('air-work-pads');
 }

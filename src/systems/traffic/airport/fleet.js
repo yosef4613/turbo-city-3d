@@ -124,13 +124,15 @@ const DET_LIGHT = `
     }
   }
 `;
-// האף הנפתח (planes_q.js: אורך הנורמל 2 — האף, 3 — הכבש). aLiv = השורה באטלס + חצי מהפתיחה (0..0.5); בשאר המטוסים הנורמל באורך 1 והכול כרגיל
+// האף הנפתח (planes_q.js: אורך הנורמל 2 — האף, 3 — הכבש, 4 — קצה כנף מתקפל: 0 זקוף, 1 פרוש). aLiv = השורה באטלס + חצי מהפתיחה (0..0.5); בשאר המטוסים הנורמל באורך 1 והכול כרגיל
 const OPEN_NORMAL = `vec3 objectNormal = normal;
   float tcLen = dot( normal, normal ), tcOp = fract( aLiv ) * 2.0, tcA = 0.0; vec2 tcP = vec2( 0.0 );
-  if ( tcLen > 2.0 ) { if ( tcLen < 6.0 ) { tcA = tcOp * 1.86; tcP = uVis.xy; } else { tcA = -tcOp * 1.85; tcP = uVis.zw; }
+  vec2 tcF = vec2( 0.0 ); if ( tcLen > 12.0 ) { tcF = vec2( sign( position.x ), tcOp * 1.5708 ); float fc = cos( tcF.y ), fs = sin( tcF.y ); objectNormal = vec3( normal.x * fc + tcF.x * normal.y * fs, normal.y * fc - tcF.x * normal.x * fs, normal.z ); }
+  else if ( tcLen > 2.0 ) { if ( tcLen < 6.0 ) { tcA = tcOp * 1.86; tcP = uVis.xy; } else { tcA = -tcOp * 1.85; tcP = uVis.zw; }
     float c = cos( tcA ), s = sin( tcA ); objectNormal = vec3( normal.x, normal.y * c - normal.z * s, normal.y * s + normal.z * c ); }`;
 const OPEN_POS = `vec3 transformed = vec3( position );
-  if ( tcLen > 2.0 ) { vec2 q = transformed.yz - tcP; if ( tcLen > 6.0 ) q *= mix( 1.0, 2.381, tcOp );
+  if ( tcLen > 12.0 ) { vec2 h = vec2( tcF.x * uFold.x, uFold.y ), q = transformed.xy - h; float fc = cos( tcF.y ), fs = sin( tcF.y ); transformed.xy = h + vec2( q.x * fc + tcF.x * q.y * fs, q.y * fc - tcF.x * q.x * fs ); }
+  else if ( tcLen > 2.0 ) { vec2 q = transformed.yz - tcP; if ( tcLen > 6.0 ) q *= mix( 1.0, 2.381, tcOp );
     float c = cos( tcA ), s = sin( tcA ); transformed.yz = tcP + vec2( q.x * c - q.y * s, q.x * s + q.y * c ); }`;
 // (שער הביצועים) low: מפת הצל מגיעה עד 110 מ' עומק (render/shadows.js) — SH_FAR עם מרווח; בלילה (ירח) — לפי מרחק
 const SH_FAR = 115, SH_NIGHT = 240, SH_PLANE_LEN = 400;
@@ -255,12 +257,12 @@ export function createFleet({ ctx, root, layout, pre = null, finals = null, rows
   if (!rowsP) prime();
 
   // ---------- החומרים ----------
-  const uNight = { value: 0 }, uVis = { value: new THREE.Vector4() }; // uVis — ציר האף הנפתח (y, z) וציר הכבש (y, z) של המטען הכבד
+  const uNight = { value: 0 }, uVis = { value: new THREE.Vector4() }, uFold = { value: new THREE.Vector2() }; // uVis — ציר האף הנפתח (y, z) וציר הכבש (y, z) של המטען הכבד
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.36, metalness: 0.12 });
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uNight = uNight; sh.uniforms.uVis = uVis;
+    sh.uniforms.uNight = uNight; sh.uniforms.uVis = uVis; sh.uniforms.uFold = uFold;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aLiv;\nattribute vec4 aDet;\nuniform vec4 uVis;\nvarying vec4 vDet;')
+      .replace('#include <common>', '#include <common>\nattribute float aLiv;\nattribute vec4 aDet;\nuniform vec4 uVis;\nuniform vec2 uFold;\nvarying vec4 vDet;')
       .replace('#include <beginnormal_vertex>', OPEN_NORMAL).replace('#include <begin_vertex>', OPEN_POS)
       .replace('#include <uv_vertex>', `#include <uv_vertex>\n  vMapUv = uv.x < 0.0 ? vec2(-1.0) : vec2(uv.x, (floor(aLiv) + uv.y) / ${ROWS.toFixed(1)});\n  vDet = aDet;`);
     sh.fragmentShader = sh.fragmentShader
@@ -275,7 +277,7 @@ ${DET_COLOR}`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix( metalnessFactor, 0.75, tcMet );')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + DET_LIGHT);
   };
-  mat.customProgramCacheKey = () => 'tc-airport-fleet-3';
+  mat.customProgramCacheKey = () => 'tc-airport-fleet-4';
   const gearMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.1 });
   const strutMat = new THREE.MeshStandardMaterial({ color: 0xa7adb3, roughness: 0.35, metalness: 0.6 });
   const propMat = new THREE.MeshStandardMaterial({ color: 0x26292d, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide });
@@ -308,6 +310,7 @@ ${DET_COLOR}`)
     const [full, lod] = (pre && pre.kinds[type]) || kindData(type);
     if (pre) delete pre.kinds[type];
     const gp = gearParts(full.gear);
+    if (full.fold) uFold.value.set(full.fold.x, full.fold.y);
     if (full.visor) uVis.value.set(full.visor.y, full.visor.z, full.visor.fy, full.visor.fz - .3);
     k = {
       type, lv: [pool(full.geo, full.tris, 16), pool(lod.geo, lod.tris, 16)],
