@@ -4,6 +4,7 @@
 //   EXTRA[xb].back(h) — מרכב המשאית במקום truckBack; מחזירה true אם בנתה (אחרת נבנה הרגיל)
 //   EXTRA[xb].body(h) — תוספת למרכב הרגיל, במערכת של הרכב השלם
 // h = { S, info, B, glows, sf, level, z, dm, W, L }. level 0 — קרוב, 1 — ביניים, 2 — רחוק. ברמות 1–2 הכול ב-B.shell / B.lights / B.glass (לא ב-B.detail).
+import { onTrunk } from './mesh_trunk.js';
 import { surf } from './body.js';
 import { lin, LG, lin as g4lin, LG as G4LG, LIGHT_COLORS, lin as g5lin, LG as g5LG, LIGHT_COLORS as g5LC, lin as g6lin, LG as g6LG, LIGHT_COLORS as g6LC } from './geo.js';
 import { patch, doorPlan, nowAt, markDoor, patch as g4patch, truckPlan, truckChassis, sideQuad, backQuad, TK, SIDES, edgeOf, patch as g5patch, edgeOf as g5edge, truckPlan as g5plan, truckChassis as g5chassis, TK as g5TK } from './trim.js';
@@ -522,10 +523,12 @@ const X3 = {
         for (let k = 0; k < 4; k++) B.lights.box(sx * (W / 2 + 0.002), fy - 0.075, g3l(z0 + 0.3, z1 - 0.3, k / 3), 0.012, 0.035, 0.1, G3L.aux);
       }
       // הדלת האחורית: לוח נפרד, ציר תחתון ושני סגרים
+      const nG = { shell: P.n, detail: D.n, lights: B.lights.n };
       D.cbox(0, fy + sh / 2, z1 - 0.012, W - 0.15, sh, 0.034, 0.012, TK.alu, { bot: TK.aluD });
       for (const y of [0.1, 0.21, 0.32]) D.box(0, fy + y, z1 + 0.0055, W - 0.24, 0.014, 0.006, TK.aluD);
       for (const x of [-0.78, -0.26, 0.26, 0.78]) D.cyl(x, fy, z1 + 0.01, 0.022, 0.022, 0.14, 'x', TK.frame, 7);
       for (const sx of SIDES) D.cbox(sx * (W / 2 - 0.13), fy + sh - 0.07, z1 + 0.014, 0.05, 0.09, 0.022, 0.006, TK.frame);
+      onTrunk(B, nG, h.S, info); // הדופן האחורית יורדת
       // מגן ראש: לוח נמוך, רשת בגובה החלון ומעמיד סולמות
       D.cbox(0, fy + 0.3, zg, W * 0.97, 0.62, 0.045, 0.015, TK.alu); g3grid(D, W * 0.92, fy + 0.62, fy + 1.25, zg, 9, 3, G3M.mesh);
       for (const sx of SIDES) D.cbox(sx * W * 0.47, fy + 0.94, zg, 0.055, 0.72, 0.055, 0.015, TK.frame);
@@ -562,8 +565,8 @@ const X3 = {
         for (let k = 0; k < 4; k++) { const zz = g3l(z0 + 0.35, z1 - 0.35, k / 3); B.lights.box(sx * (X + 0.014), fb + 0.045, zz, 0.018, 0.04, 0.1, G3L.aux); h.glows.push({ p: [sx * (X + 0.04), fb + 0.045, zz], n: [sx, 0, 0], size: 0.2, g: LG.aux, col: '#ffa020' }); }
       }
       // המסגרת האחורית השחורה, ובתוכה שתי דלתות: כל אחת קופסה משלה, עם צירים, מוט נעילה וידית
-      D.cbox(0, yc, z1 - 0.045, X * 2 + 0.012, hh + 0.012, 0.07, 0.03, TK.frame);
-      D.box(0, (dy0 + dy1) / 2, z1 - 0.007, dw * 2 + 0.02, dy1 - dy0 + 0.02, 0.01, G3M.void);
+      for (const sx of SIDES) D.cbox(sx * (X - 0.032), yc, z1 - 0.045, 0.076, hh + 0.012, 0.07, 0.02, TK.frame); // מסגרת מארבעה קורות: מאחורי הדלתות — חלל הקופסה
+      for (const [a, b] of [[fb - 0.006, dy0 + 0.004], [dy1 - 0.004, top + 0.006]]) D.cbox(0, (a + b) / 2, z1 - 0.045, X * 2 - 0.1, b - a, 0.07, 0.02, TK.frame);
       for (const sx of SIDES) {
         P.cbox(sx * (dw / 2 + 0.004), (dy0 + dy1) / 2, z1 + 0.006, dw - 0.014, dy1 - dy0, 0.032, 0.012, TK.box);
         const xr = sx * 0.77; D.cyl(xr, (dy0 + dy1) / 2, zd + 0.024, 0.014, 0.014, dy1 - dy0 - 0.04, 'y', TK.alu, 7);

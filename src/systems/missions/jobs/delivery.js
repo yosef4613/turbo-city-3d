@@ -694,7 +694,8 @@ function trunkSlot(t, k, total, size) {
   const s = Math.max(0.5, Math.min(1, room / Math.max(0.05, h), deep / Math.max(0.05, d), (t.hw * 2) / Math.max(0.05, w)));
   const W = w * s, H = h * s, L = d * s, cols = total > 1 && t.hw * 2 > W * 2 + 0.05 ? 2 : 1, rows = Math.max(1, Math.min(4, Math.floor((deep + 0.04) / (L + 0.05)))), n = cols * rows, i = k % n, layer = Math.floor(k / n);
   const x = cols > 1 ? (i % 2 ? 1 : -1) * Math.min(t.hw - W / 2, W / 2 + 0.08) : 0;
-  return { x, y: t.floor + 0.006 + Math.min(layer * H, Math.max(0, room - H)), z: t.z1 - 0.05 - L / 2 - Math.floor(i / cols) * (L + 0.05), s };
+  const back = 0.05 + L / 2 + Math.floor(i / cols) * (L + 0.05);
+  return { x, y: t.floor + 0.006 + Math.min(layer * H, Math.max(0, room - H)), z: t.front ? t.z0 + back : t.z1 - back, s }; // תא קדמי: מהחרטום פנימה
 }
 // המטען נכנס לתא: הקבוצה על הרכב, במקומה, ומחליקה לשם מהידיים (רק ציור; המקום הסופי נקבע מיד)
 const _wp = new THREE.Vector3(), GLIDE = 0.35;
@@ -722,11 +723,12 @@ function glide(group, from) {
 // השחקן ברגל ליד הרכב (בשלב של העמסה או פריקה): המכסה נפתח, ועד הקיר שמאחור — לא דרכו
 function liftTrunk(E, vid, v, L, t) {
   const V = E.api('vehicles'), p = E.pos(); if (!V.openTrunk || p.vid) return;
-  const fx = fwdX(v.heading), fz = fwdZ(v.heading), d = Math.hypot(p.x - v.x + fx * L / 2, p.z - v.z + fz * L / 2), open = V.trunkAt(vid) > 0;
+  const sg = t.front ? -1 : 1, fx = fwdX(v.heading) * sg, fz = fwdZ(v.heading) * sg, d = Math.hypot(p.x - v.x + fx * L / 2, p.z - v.z + fz * L / 2), open = V.trunkAt(vid) > 0;
   if (d > (open ? 6 : 4.2)) return;
   V.openTrunk(vid, open ? {} : { free: freeBehind(E, vid, v, L, t) });
 }
 function freeBehind(E, vid, v, L, t) {
+  if (t.front) return 99; // המכסה הקדמי עולה מעל הרכב ולא בולט
   const V = E.api('vehicles'), C = E.api('city'), fx = fwdX(v.heading), fz = fwdZ(v.heading), rx = Math.cos(v.heading), rz = Math.sin(v.heading), y0 = Number.isFinite(v.y) ? v.y : groundY(E, v.x, v.z); let m = 99;
   if (C && C.raycast) for (const y of [t.lip + 0.15, Math.max(1.3, t.p || 0) + 0.2]) for (const s of [-1, 0, 1]) {
     const x = v.x - fx * (L / 2 - 0.3) + rx * s * t.hw, z = v.z - fz * (L / 2 - 0.3) + rz * s * t.hw, h = C.raycast({ x, y: y0 + y, z }, { x: -fx, y: 0, z: -fz }, 2.4);
@@ -747,8 +749,17 @@ export function trunkPointOf(E, vid, near = false) {
   const L = sp ? sp.len : 4.5, t = V.trunkOf ? V.trunkOf(vid) : null;
   if (t) liftTrunk(E, vid, v, L, t);
   // המכסה עובר בדרך למעלה (או יורד): עומדים קצת רחוק יותר ממה שהוא בולט
-  const back = L / 2 + (near || !t ? 0.75 : Math.max(0.75, Math.min(1.25, trunkSweep(t) + 0.3)));
+  return trunkSpot(v, L, t, near);
+}
+function trunkSpot(v, L, t, near) {
+  const back = L / 2 + (near || !t ? 0.75 : Math.max(0.75, Math.min(1.6, trunkSweep(t) + 0.3)));
+  if (t && t.front) return { x: v.x + fwdX(v.heading) * back, z: v.z + fwdZ(v.heading) * back, heading: wrap(v.heading + Math.PI), side: 'hood' }; // המנוע מאחור: התא מקדימה
   return { x: v.x - fwdX(v.heading) * back, z: v.z - fwdZ(v.heading) * back, heading: v.heading };
+}
+/** רק הנקודה, בלי לפתוח: איפה עומדים ליד התא (מאחור, או מקדימה כשהמנוע מאחור) */
+export function trunkStand(E, vid) {
+  const V = E.api('vehicles'), v = V.get(vid); if (!v) return null;
+  const sp = V.spec ? V.spec(v.type) : null; return trunkSpot(v, sp ? sp.len : 4.5, V.trunkOf ? V.trunkOf(vid) : null, false);
 }
 
 

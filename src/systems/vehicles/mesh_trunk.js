@@ -4,9 +4,11 @@ import { lin } from './geo.js';
 import { surf } from './body.js';
 import { read, write, split, GRP } from './mesh_doors.js';
 import { trunkPlan, edgeX, TRUNK } from './trunk_plan.js';
+import { finishFront } from './mesh_frunk.js';
 
-const WALL = { c: lin('#25282c'), mr: [0, 0.95] }, FLOOR = { c: lin('#33373c'), mr: [0, 0.95] }, RUB = { c: lin('#141518'), mr: [0, 0.8] };
-const BOX = { c: lin('#aeb4b8'), mr: [0.1, 0.6] }, BOXF = { c: lin('#6f6250'), mr: [0, 0.85] }, SLAT = { c: lin('#c9ced2'), mr: [0.7, 0.36] }, SLATD = { c: lin('#7c8389'), mr: [0.7, 0.45] };
+// שטיח אפור פחם. g: 900 — קוד 9: מואר בלילה כשהתא פתוח (materials.js)
+const WALL = { c: lin('#35322e'), mr: [0, 0.95], g: 900 }, FLOOR = { c: lin('#48443e'), mr: [0, 0.95], g: 900 }, LAMP = { c: lin('#f4efe4'), mr: [0, 0.4], g: 900 }, RUB = { c: lin('#141518'), mr: [0, 0.8] };
+const BOX = { c: lin('#aeb4b8'), mr: [0.1, 0.6], g: 900 }, BOXF = { c: lin('#6f6250'), mr: [0, 0.85], g: 900 }, SLAT = { c: lin('#c9ced2'), mr: [0.7, 0.36] }, SLATD = { c: lin('#7c8389'), mr: [0.7, 0.45] };
 const PAINT = { c: [1, 1, 1], m: 1 }, WHITE = { c: lin('#e9ebec'), m: 0 }, DARK = { c: lin('#0b0c0e'), m: 0 };
 const shadeOf = (a, k) => ({ ...a, c: a.c.map((x) => x * k) });
 
@@ -54,6 +56,7 @@ export function finishTrunk(S, info, B, K) {
   const q = trunkPlan(S, info);
   if (!q) return;
   const h = q.L / 2, D = B.detail, M = B.shell, dm = info.d, z = (d) => d - h;
+  if (q.front) { finishFront(S, q, B, K, cut); return; }
   if (q.bare) return; // הדופן והמשטח כבר בנויים (trim.js מסמן אותם)
   if (K && K.back && (q.back || (q.kind === 'wings' && !q.van))) kill(D, K.back[0], K.back[1]);
   const R = regions(q, h), far = (c, g) => g + 100 * c, own = (c) => c, lid = [], low = (g) => g < 100;
@@ -67,13 +70,13 @@ export function finishTrunk(S, info, B, K) {
   cut(B.lights, 0, B.lights.n, R, low, far);
 
   // ---------- כלי הבנייה ----------
-  const face = (T, a, b, c, d, at, n, g = 0, ao = 1) => {
+  const face = (T, a, b, c, d, at, n, g = 0, ao = 1, flat = null) => { // flat — נורמל אחד לכל הפאות (לוח חלק, בלי ריבועים)
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], w = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
     let m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...m);
     if (l < 1e-8) { m = [v[1] * w[2] - v[2] * w[1], v[2] * w[0] - v[0] * w[2], v[0] * w[1] - v[1] * w[0]]; l = Math.hypot(...m); }
     if (l < 1e-8) return;
     const f = m[0] * n[0] + m[1] * n[1] + m[2] * n[2] < 0 ? -1 : 1, A = { ...at, g: T === D ? (at.g || 0) + 100 * g : g };
-    for (const p of f > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]) T.vert(p[0], p[1], p[2], (m[0] / l) * f, (m[1] / l) * f, (m[2] / l) * f, A, p[2] * 6, p[1] * 6, ao);
+    for (const p of f > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]) T.vert(p[0], p[1], p[2], flat ? flat[0] : (m[0] / l) * f, flat ? flat[1] : (m[1] / l) * f, flat ? flat[2] : (m[2] / l) * f, A, p[2] * 6, p[1] * 6, ao);
   };
 
   if (q.kind === 'roll') { // במקום הדלתות — תריס של פסים, שמתקפל מתחת לתקרה
@@ -96,7 +99,7 @@ export function finishTrunk(S, info, B, K) {
   else {
     const sf = surf(S), dT = q.L - Math.max(S.recTopR, 0.03) - 0.06, yT = q.yTop != null ? q.yTop : q.kind === 'down' && q.back ? S.section(q.L - 0.1).yShoulder - 0.012 : sf.topY(dT, edgeX(q, dm.belt)) - 0.02;
     const n = Math.max(3, Math.ceil((yT - q.yL) / 0.13));
-    for (let i = 0; i <= n; i++) { const y = q.yL + ((yT - q.yL) * i) / n, x = edgeX(q, y), d = sf.rearD(x, y); if (d != null && d > q.d0) line.push([x, y, d]); }
+    for (let i = 0; i <= n; i++) { const y = q.yL + ((yT - q.yL) * i) / n, x = edgeX(q, y), d = sf.rearD(x, y); if (d != null && d > q.d0) line.push([x, y, d]); else if (q.kind === 'wings' && line.length) line.push([x, y, q.d0 + 0.006, 1]); } // כנף של ואן: גם בפינה המעוגלת למעלה
     if (!line.length) return;
     if (q.yTop == null && !(q.kind === 'down' && q.back)) {
       const dA = Math.min(dT, line[line.length - 1][2] - 0.015), m = Math.max(1, Math.ceil((dA - q.d0) / 0.16));
@@ -109,7 +112,7 @@ export function finishTrunk(S, info, B, K) {
   const wall = q.truck ? BOX : WALL, floorA = q.truck ? BOXF : FLOOR;
   for (const s of [-1, 1]) for (let i = 1; i < line.length; i++) {
     const a = line[i - 1], b = line[i], o = inward(a, b, 0.024), g = inward(a, b, 0.045);
-    if (q.kind !== 'roll') face(M, P3(s, a), P3(s, b), P3(s, b, o), P3(s, a, o), PAINT, [s, 0, 0], codeOf(s), 0.6);
+    if (q.kind !== 'roll' && !b[3]) face(M, P3(s, a), P3(s, b), P3(s, b, o), P3(s, a, o), PAINT, [s, 0, 0], codeOf(s), 0.6);
     face(M, P3(s, a, o.map((v) => v * 0.1)), P3(s, b, o.map((v) => v * 0.1)), P3(s, b, g), P3(s, a, g), q.truck ? WHITE : PAINT, [-s, 0, 0], 0, 0.7);
   }
   // ---------- הצד הפנימי של המכסה: רשת גסה בין שני קווי הצד, צמודה לפח מבפנים; בלי השטח של השמשה ----------
@@ -121,11 +124,24 @@ export function finishTrunk(S, info, B, K) {
     if (gd) for (const d of gd) if (d > q.d0 + 0.01) { let y = sf.topY(d, q.xb); for (let k = 0; k < 4; k++) y = sf.topY(d, edgeX(q, y)); rows.push([edgeX(q, y), y, d]); }
     if (boxG) for (const y of gy) rows.push([edgeX(q, y), y, null]);
     rows.sort((a, b) => (a[2] == null) !== (b[2] == null) ? (a[2] == null ? -1 : 1) : a[2] == null ? a[1] - b[1] : b[2] - a[2]);
-    const at = (x, r) => (r[2] == null ? [x, r[1], z((sf ? sf.rearD(Math.abs(x), r[1]) ?? q.L - 0.05 : q.L - 0.02) - E)] : [x, sf.topY(r[2], Math.abs(x)) - E, z(r[2])]);
+    const at = (x, r) => (r[2] == null ? [x, r[1], z((sf ? Math.max(sf.rearD(Math.abs(x), r[1]) ?? q.L - 0.05, q.kind === 'wings' ? q.d0 + E : 0) : q.L - 0.02) - E)] : [x, sf.topY(r[2], Math.abs(x)) - E, z(r[2])]);
     for (let i = 1; i < rows.length; i++) {
       const a = rows[i - 1], b = rows[i], xs = (r) => (boxG ? [-r[0], -Math.min(gx, r[0] - 0.02), 0, Math.min(gx, r[0] - 0.02), r[0]] : gd ? [-r[0], -r[0] + 0.07, 0, r[0] - 0.07, r[0]] : [-r[0], -r[0] / 2, 0, r[0] / 2, r[0]]), xa = xs(a), xb = xs(b);
       const glass = gd && a[2] != null && b[2] != null && a[2] <= gd[1] + 1e-6 && b[2] >= gd[0] - 1e-6, window = boxG && a[2] == null && b[2] == null && a[1] >= gy[0] - 1e-6 && b[1] <= gy[1] + 1e-6;
-      for (let k = 1; k < 5; k++) if (!((glass || window) && (k === 2 || k === 3))) face(M, at(xa[k - 1], a), at(xa[k], a), at(xb[k], b), at(xb[k - 1], b), glass || window ? DARK : PAINT, b[2] != null && a[2] != null ? [0, -1, 0] : [0, -0.2, -1], q.kind === 'wings' ? (k < 3 ? 7 : 8) : TRUNK, 0.62);
+      for (let k = 1; k < 5; k++) if (!((glass || window) && (k === 2 || k === 3))) face(M, at(xa[k - 1], a), at(xa[k], a), at(xb[k], b), at(xb[k - 1], b), glass || window ? DARK : q.truck ? WHITE : PAINT, b[2] != null && a[2] != null ? [0, -1, 0] : [0, -0.2, -1], q.kind === 'wings' ? (k < 3 ? 7 : 8) : TRUNK, 0.62, q.kind === 'wings' ? [0, 0, -1] : null);
+    }
+  }
+  // כנפיים: שפה שסוגרת בין הדלת לציר, צירים שחורים, פנל פנימי וידית — בשתי הדלתות אותו דבר, במראה
+  if (q.kind === 'wings') {
+    const dAt = (x, y) => (q.truck ? q.L - 0.02 : Math.max(surf(S).rearD(x, y) ?? q.L - 0.05, q.d0 + 0.022)), hz = q.ax.z - 0.012, yT = line[line.length - 1][1], H0 = yT - q.yL;
+    for (const s of [-1, 1]) {
+      const g = codeOf(s), n = [0, 0, -1], P = (x, y, e) => [s * x, y, z(dAt(x, y) - e)];
+      if (!q.truck) for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], w = (p) => [s * Math.min(q.xb + 0.012, p[0] + 0.075), p[1], z(hz)], e = (p) => [s * (p[0] - 0.004), p[1], z(Math.max(p[2], q.d0 + 0.006) - 0.024)]; for (const f of [n, [0, 0, 1]]) face(M, e(a), e(b), w(b), w(a), PAINT, f, g, 0.6); }
+      for (const t of [0.12, 0.5, 0.86]) { const y = q.yL + H0 * t, x = edgeX(q, y); D.box(s * (x + 0.012), y, z(Math.min(hz, dAt(x, y)) - 0.034), 0.13, 0.07, 0.03, { ...RUB, g: 100 * g }); }
+      // הפנל: מהקצה הפנימי עד הציר, שתי שורות (נוטה עם הדופן)
+      const ya = q.yL + 0.09, yc = q.yL + H0 * 0.48, yb = yT - 0.24, X = (y) => edgeX(q, y) - 0.09, e = 0.036;
+      for (const [y0, y1] of [[ya, yc - 0.02], [yc + 0.02, yb]]) face(D, P(0.09, y0, e), P(X(y0), y0, e), P(X(y1), y1, e), P(0.09, y1, e), q.truck ? { ...BOX, g: 0 } : { ...WALL, c: lin('#4a4742'), g: 0 }, n, g, 1, n);
+      D.box(s * 0.15, yc + 0.09, z(dAt(0.15, yc + 0.09) - e - 0.016), 0.05, 0.15, 0.028, { ...RUB, g: 100 * g });
     }
   }
   // השפה התחתונה: של המכסה, ושל הגוף עם אטם
@@ -138,7 +154,7 @@ export function finishTrunk(S, info, B, K) {
     if (q.kind === 'wings') { // השפה שבין הכנפיים, וראש הכנף
       const s = g === 7 ? 1 : -1, ys = [q.yL, (q.yL + q.yTop) / 2, q.yTop];
       for (let i = 1; i < 3; i++) face(M, [0, ys[i - 1], z(rearAt(0, ys[i - 1]))], [0, ys[i], z(rearAt(0, ys[i]))], [0, ys[i], z(rearAt(0, ys[i]) - 0.024)], [0, ys[i - 1], z(rearAt(0, ys[i - 1]) - 0.024)], PAINT, [s, 0, 0], g, 0.6);
-      const xt = edgeX(q, q.yTop); across(g === 7 ? -xt : 0, g === 7 ? 0 : xt, q.yTop, (a, b, da, db) => { face(M, [a, q.yTop, z(da)], [b, q.yTop, z(db)], [b, q.yTop, z(db - 0.024)], [a, q.yTop, z(da - 0.024)], PAINT, [0, 1, 0], g, 0.6); });
+      let xt = edgeX(q, q.yTop); while (!q.truck && xt > 0.3 && rearAt(xt, q.yTop) < q.d0 + 0.01) xt -= 0.02; across(g === 7 ? -xt : 0, g === 7 ? 0 : xt, q.yTop, (a, b, da, db) => { face(M, [a, q.yTop, z(da)], [b, q.yTop, z(db)], [b, q.yTop, z(db - 0.024)], [a, q.yTop, z(da - 0.024)], PAINT, [0, 1, 0], g, 0.6); });
     }
   }
   across(-e0[0], e0[0], q.yL, (a, b, da, db) => {
@@ -154,7 +170,7 @@ export function finishTrunk(S, info, B, K) {
   // ---------- התא ----------
   if (q.kind === 'down' && !q.cover && !q.back) return; // ארגז פתוח: כבר בנוי (trim.js)
   let dW = q.dW == null ? K && K.dEnd ? K.dEnd + 0.03 : q.L - 2.4 : q.dW;
-  if (K && K.rear && !q.truck && q.kind !== 'down') dW = Math.min(q.L - 0.42, Math.max(dW, K.rear.back + 0.03));
+  if (K && K.rear && !q.truck && q.kind !== 'down') dW = Math.min(q.L - 0.48, Math.max(dW, K.rear.back + 0.03));
   const top = q.ceil != null ? q.ceil : q.side != null ? q.side : dm.belt - 0.03, fl = q.floor, H = q.hump && q.hump.y > fl + 0.03 && q.hump.x < q.xb - 0.02 && q.hump.d1 > dW + 0.05 ? q.hump : null;
   if (arch) { // תחתית הרכב קמורה מעל הסרן, לכל הרוחב, ונכנסה לתא: בתוך התא היא מיותרת (בין בתי הגלגלים, מעל הרצפה)
     const lx = H ? H.x - 0.004 : q.xb, gone = [];
@@ -193,11 +209,12 @@ export function finishTrunk(S, info, B, K) {
   if (q.yL > fl + 0.02) face(D, [-q.xb, fl, z(inn)], [q.xb, fl, z(inn)], [q.xb, q.yL, z(inn)], [-q.xb, q.yL, z(inn)], shadeOf(wall, 0.8), [0, 0, -1]);
   // הקיר הקדמי, והתקרה (המדף / הגג)
   { const yk = q.slant ? Math.min(q.slant.y, top) : top, x1 = edgeX(q, top); face(D, [-q.xb, fl, z(dW)], [q.xb, fl, z(dW)], [q.xb, yk, z(dW)], [-q.xb, yk, z(dW)], shadeOf(wall, 0.55), [0, 0, 1]); if (top > yk + 0.02) face(D, [-q.xb, yk, z(dW)], [q.xb, yk, z(dW)], [x1, top, z(dW)], [-x1, top, z(dW)], shadeOf(wall, 0.55), [0, 0, 1]); }
+  face(D, [-0.06, top - 0.075, z(dW + 0.006)], [0.06, top - 0.075, z(dW + 0.006)], [0.06, top - 0.045, z(dW + 0.006)], [-0.06, top - 0.045, z(dW + 0.006)], LAMP, [0, 0, 1]); // נורת התא
   if (q.ceil != null) { const x1 = edgeX(q, top) + 0.002, e = q.kind === 'lid' ? q.d0 : q.kind === 'down' ? inn : q.d0 - 0.008; if (e > dW + 0.02) face(D, [-x1, top, z(dW)], [x1, top, z(dW)], [x1, top, z(e)], [-x1, top, z(e)], shadeOf(wall, 0.6), [0, -1, 0]); }
   if (q.kind === 'lid') { const l = line[line.length - 1]; face(D, [-l[0], top, z(q.d0)], [l[0], top, z(q.d0)], [l[0], l[1] - 0.045, z(q.d0)], [-l[0], l[1] - 0.045, z(q.d0)], shadeOf(wall, 0.7), [0, 0, 1]); }
 }
 /** כל מה שנבנה מאז from שייך למכסה (ספוילר, גלגל רזרבי): זז איתו שלם ולא נחתך */
 export function onTrunk(B, from, S, info) {
-  const q = trunkPlan(S, info); if (!q || q.kind === 'wings' || q.kind === 'roll') return;
+  const q = trunkPlan(S, info); if (!q || q.front || q.kind === 'wings' || q.kind === 'roll') return;
   for (const k of ['shell', 'detail', 'lights', 'glass']) { if (from[k] == null) continue; const g = B[k]._grp; for (let i = from[k]; i < B[k].n; i++) if (k === 'shell' || k === 'glass') g[i] = TRUNK; else if (g[i] < 100) g[i] += 100 * TRUNK; }
 }

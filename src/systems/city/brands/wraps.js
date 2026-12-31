@@ -118,6 +118,11 @@ export function createWraps({ ctx }) {
     list: () => [...on.entries()].map(([vid, o]) => ({ vid, type: o.type, brand: o.brand, shown: !!(o.mesh && o.mesh.visible) })),
     frame(dt, cam) {
       if (atlas) atlas.flush(1);
+      // תריס המשאית נפתח: המודעה שעל הדופן האחורית (הלוח השלישי והאחרון) נעלמת איתו, וחוזרת כשהוא נסגר
+      for (const [vid, o] of on) if (o.mesh && o.type === 'truck') {
+        const V = ctx.api('vehicles'), up = !!(V && V.trunkAt && V.trunkAt(vid) > 0);
+        if (up !== !!o.up) { o.up = up; const g = o.mesh.geometry, n = (g.index || g.attributes.position).count; g.setDrawRange(0, up ? (n * 2) / 3 : Infinity); }
+      }
       acc += dt;
       if (acc < 0.4) return;
       acc = 0;

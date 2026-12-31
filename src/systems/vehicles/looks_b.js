@@ -140,7 +140,7 @@ const G3 = {
   turbo_light: {
     like: 'lighttruck',
     d: { L: 7.2, H: 2.9, box: 2.9, wb: 4.1 },
-    ds: { rim: 'g3ring', xb: 'g3box', own: { mirror: 1, sign: 1 }, bands: [[0, 0.55, '#15171b', 0], [1.27, 1.33, '#15171b', 0, -99, -1.7]], rearDoors: { kind: 'barn', x: 1.09, y0: 1.07, y1: 2.81 } },
+    ds: { rim: 'g3ring', xb: 'g3box', boxDoors: 1, own: { mirror: 1, sign: 1 }, bands: [[0, 0.55, '#15171b', 0], [1.27, 1.33, '#15171b', 0, -99, -1.7]], rearDoors: { kind: 'barn', x: 1.09, y0: 1.07, y1: 2.81 } },
   },
   turbo_flatbed: {
     top: { tyre: 0.28 },

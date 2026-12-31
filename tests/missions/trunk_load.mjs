@@ -16,12 +16,14 @@ const setup = () => h.ev(() => {
     sit() { for (let i = 0; i < 26; i++) T.simOnly(10); },
     at(v, r, b) { const q = V.get(v), c = Math.cos(q.heading), s = Math.sin(q.heading); return { x: q.x + c * r - s * b, z: q.z + s * r + c * b }; },
     go(p, f) { P.teleport(p.x, p.z, f ? Math.atan2(f.x - p.x, -(f.z - p.z)) : 0); T.simOnly(3); },
-    items(v) { const o = V.object3d(v), t = V.trunkOf(v), l = []; for (const g of o.children) if (g.type === 'Group' && g.userData.lay == null && g.children.length) { const q = g.position; l.push([q.x, q.y, q.z].map((n) => +n.toFixed(2)).concat(Math.abs(q.x) < t.hw + 0.02 && q.y > t.floor - 0.02 && q.y < Math.min(t.top, 3) && q.z > t.z0 - 0.02 && q.z < t.z1 + 0.02)); } return l; },
+    // קבוצות שהיו ברכב מההתחלה (קישוטים של המונית הישנה) אינן מטען
+    items(v) { const U0 = (v) => window.__U.own && window.__U.own[v]; const o = V.object3d(v), t = V.trunkOf(v), l = []; for (const g of o.children) if (g.type === 'Group' && g.userData.lay == null && g.children.length && !(U0(v) || []).includes(g.uuid)) { const q = g.position; l.push([q.x, q.y, q.z].map((n) => +n.toFixed(2)).concat(Math.abs(q.x) < t.hw + 0.02 && q.y > t.floor - 0.02 && q.y < Math.min(t.top, 3) && q.z > t.z0 - 0.02 && q.z < t.z1 + 0.02)); } return l; },
     s() { const a = M.active(), c = window.__U.car; return { ph: a && a.phase, i: a && a.index, k: +V.trunkAt(c).toFixed(2), tg: a && a.target, items: window.__U.items(c) }; },
   };
 });
 const S = () => h.ev(() => window.__U.s()), wait = (n) => h.ev((n) => { window.__TC3D.simOnly(n); }, n), F = async () => { await h.tap('action'); await wait(4); };
-const rear = (b = 1.0) => h.ev((b) => { const U = window.__U, T = window.__TC3D, L = T.api('vehicles').spec(T.api('vehicles').get(U.car).type).len; U.go(U.at(U.car, 0, L / 2 + b), U.at(U.car, 0, 0)); }, b);
+// ליד התא: מאחור, או מקדימה כשהמנוע מאחור (spec.frunk)
+const rear = (b = 1.0) => h.ev((b) => { const U = window.__U, T = window.__TC3D, q = T.api('vehicles').spec(T.api('vehicles').get(U.car).type), k = q.frunk ? -1 : 1; U.go(U.at(U.car, 0, k * (q.len / 2 + b)), U.at(U.car, 0, 0)); }, b);
 const frames = () => h.ev(() => { for (let i = 0; i < 26; i++) window.__TC3D.stepOnly(1); }); // ההחלקה לתא — לפי פריימים, בלי ציור
 const near = (p) => h.ev((p) => window.__U.go({ x: p.x + 0.9, z: p.z + 0.9 }, p), p);
 const shot = async (name) => { if (!shots) return; await h.ev(() => { const T = window.__TC3D; T.step(2); }); await h.page.screenshot({ path: `${shots}/${name}.jpg`, type: 'jpeg', quality: 78 }); };
@@ -36,7 +38,7 @@ for (const type of TYPES) {
     // רכב על הכביש שליד התחנה, במקום פנוי; יוסף "הגיע" איתו
     const p = P.position(), E = T.api('world').nearestRoad ? T.api('world').nearestRoad(p.x, p.z) : null, r = E ? { x: E.x, z: E.z, h: E.heading || 0 } : { x: p.x + 9, z: p.z, h: 0 };
     U.car = V.spawn(type, { x: r.x, z: r.z, heading: r.h }, { driver: 'none' }); T.simOnly(20); P.enter(U.car); for (let i = 0; i < 26; i++) T.simOnly(10); P.exit(true); T.simOnly(10);
-    U.sack = P.position(); return V.trunkOf(U.car).kind;
+    U.own = { [U.car]: V.object3d(U.car).children.filter((g) => g.type === 'Group').map((g) => g.uuid) }; U.sack = P.position(); return V.trunkOf(U.car).kind;
   }, type);
   let s = await S(); say('שלב ההרמה', s.ph === 'pick', s.ph);
   for (let i = 0; i < 3; i++) {
@@ -58,7 +60,7 @@ for (const type of TYPES) {
   }
   s = await S(); say('הכול הונח', s.i !== 1 || s.ph !== 'place', s.i + ' ' + s.ph);
   // נכנסים לנהוג עם מכסה פתוח: נסגר מיד
-  const d = await h.ev(() => { const T = window.__TC3D, V = T.api('vehicles'), U = window.__U, P = T.api('player'); for (let i = 0; i < 50; i++) { const L = V.spec(V.get(U.car).type).len; if (i === 0) U.go(U.at(U.car, 0, L / 2 + 1)); V.openTrunk(U.car); T.simOnly(1); } const a = V.trunkAt(U.car); P.enter(U.car); T.simOnly(16); for (let i = 0; i < 260 && P.position().mode !== 'drive' && !(P.mode && P.mode() === 'drive'); i++) T.simOnly(1); return [a, V.trunkAt(U.car)]; });
+  const d = await h.ev(() => { const T = window.__TC3D, V = T.api('vehicles'), U = window.__U, P = T.api('player'); for (let i = 0; i < 50; i++) { const q = V.spec(V.get(U.car).type); if (i === 0) U.go(U.at(U.car, 0, (q.frunk ? -1 : 1) * (q.len / 2 + 1))); V.openTrunk(U.car); T.simOnly(1); } const a = V.trunkAt(U.car); P.enter(U.car); T.simOnly(16); for (let i = 0; i < 260 && P.position().mode !== 'drive' && !(P.mode && P.mode() === 'drive'); i++) T.simOnly(1); return [a, V.trunkAt(U.car)]; });
   say('נוסעים — סגור', d[0] > 0.95 && d[1] === 0, d.join(' → '));
   say('קונסול נקי', !h.errors.length, h.errors.slice(0, 2).join(' | '));
   console.log(`${bad === n0 ? '✓' : '✗'} ${type} (${kind}) · 3 שקים פנימה והחוצה, ${((Date.now() - t0) / 1000).toFixed(0)} שנ'${log.length ? ' — ' + log.join(' ; ') : ''}`);
