@@ -2,7 +2,7 @@
 //   muscles — כיפות ושקעים בעור (שרירים, מפרקים, לחי): הקודקודים זזים, וההצללה האפויה מתעגלת סביבם
 //   weld    — במקום שבו שני חלקים נפגשים (צוואר־גוף, רגל־גוף) יש מעבר חלק: גם המקום וגם הנורמלים מתמזגים, ובלי קו תפר
 // הכול בזמן הבנייה בלבד: אותם קודקודים, אותו חומר, ואין שום עלות בזמן הציור.
-import { clamp, ss, normals } from './kit.js';
+import { clamp, ss, normals, isThin } from './kit.js';
 
 const sm = (d, k) => { const h = Math.max(0, k - Math.abs(d)) / k; return (h * h * k) / 4; }; // כמה המיזוג מתרומם מעל שני המשטחים
 
@@ -58,6 +58,12 @@ export function sculpt(m, parts, o = {}) {
   }
   for (const p of parts) if (!p.solid) for (let i = p.s; i < p.e; i++) { const s = Math.min(1.12, shade[i]), c = i * 4; if (m.c[c + 3] < 0.25) m.c[c + 2] = clamp(m.c[c + 2] * s); else for (let q = 0; q < 3; q++) m.c[c + q] = clamp(m.c[c + q] * s); }
   return m;
+}
+
+/** שיער מסורק: הנורמלים של קודקודים s…e נוטים לכיוון אחד (fn(x, y, z) → כיוון), כדי שקווצות שכנות יוארו כמשטח רך ולא כקרשים */
+export function comb(m, s, e, w, fn) {
+  if (isThin()) return; if (!m.soft) m.soft = { a: new Float32Array(0), b: new Float32Array(0) };
+  for (const k of ['a', 'b']) { const P = m[k], G = new Float32Array(m.n * 4); G.set(m.soft[k]); for (let i = s; i < e; i++) { const d = fn(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), l = Math.hypot(...d) || 1; G[i * 4] = d[0] / l; G[i * 4 + 1] = d[1] / l; G[i * 4 + 2] = d[2] / l; G[i * 4 + 3] = w; } m.soft[k] = G; }
 }
 
 /** טבלת התנוחה השנייה לטבלה צפופה יותר: old/J — הטבלה הישנה והמקום [z, y] שלה בתנוחה B, לפי הגובה */
