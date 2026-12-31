@@ -1,6 +1,7 @@
 // פנים של עסקים בעיר: לכל חנות עם מותג (city/shops.js) נכנסים ויוצאים בהליכה דרך הדלת. בפנים: חדר אמיתי (rooms/*.js), המצלמה מאחורי יוסף,
 // מוכר שפונה אליך ומדבר, קונים, תפריט קנייה עם המלאי והמחירים של המשחק הקודם, ויציאה חזרה לרחוב.
 // החיבור: שורה אחת ב-city/index.js (withInside), ו-city.api.inside() לבדיקות. הבנייה במנות (compose.js · run) — בלי קיפאון.
+import { homesRow } from './homes_menu.js'; // r9-homes
 import * as THREE from 'three';
 import { chainRow, buyMenu, manageMenu, standSub } from './chain.js';
 import { compose, insideMats } from './compose.js';
@@ -247,7 +248,7 @@ export function createInside({ env, ctx, shops }) {
     repair: () => ({ stay: true, label: 'לתקן את הרכב שבחוץ', run: () => { const r = call('economy', 'repair'); toast(r ? 'הרכב תוקן — כמו חדש!' : 'הרכב תקין, או שאין מספיק כסף', 'wrench'); } }),
     fly: () => ({ label: 'לנווט לנמל התעופה', run: () => { const s = (call('city', 'terminal') || {}).sills, q = s && s()[0]; if (q) { call('ui', 'setGps', { x: q.x, z: q.z, kind: 'user', label: 'נמל התעופה' }); toast('ה-GPS מכוון אל נמל התעופה', 'nav'); } } }),
     rent: () => ({ label: 'איפה הרכבים? בנמל התעופה', run: ACTS.fly().run }),
-    homes: () => ({ label: 'דירות ומשרדים למכירה', run: () => call('ui', 'openPhone', 'business') }),
+    homes: () => ({ label: 'דירות ומשרדים להשקעה', run: () => call('ui', 'openPhone', 'business') }), // הבתים שגרים בהם — homes_menu.js
     taxi: () => ({ label: 'לבדוק עבודות נהג', run: () => call('ui', 'openPhone', 'jobs') }),
     night: () => ({ label: 'חדר ללילה · ₪120', run: () => { if (call('economy', 'spend', 120, 'hotel:night')) { const h = tod(); skip((h < 7 ? 7 - h : 31 - h) * 60, 'בוקר טוב! ישנת מצוין במלון'); } else toast('אין מספיק כסף — חדר עולה ₪120', 'coin'); } }),
   };
@@ -315,6 +316,7 @@ export function createInside({ env, ctx, shops }) {
     const opts = [], stay = !E.service && !E.sit; // אחרי קנייה רגילה המסך נשאר פתוח, לעוד קניות
     for (const it of /fishing$/.test(d.brand) ? call('fishing', 'shopSort', E.items) || E.items : E.items) opts.push({ label: priced(d.brand, it), item: cardOf(d.brand, it), stay, run: () => { if (!buy(d.brand, it[0], it[1])) return false; if (E.service) { sit('service'); skip(E.service, `${it[0]} — נראה מצוין! (עברו ${E.service} דקות)`); } else if (E.sit) open({ shop: true, title: `${it[0]} — איפה?`, opts: [{ label: 'לשבת כאן (20 דקות)', run: () => { sit(); skip(20, 'בתיאבון!'); ctx.emit('inside:ate', { item: it[0], shop: d.brand }); } }, { label: 'לקחת לדרך', run: () => toast('ארוז לדרך — בתיאבון', 'shop') }] }); } });
     const more = { group: 'עוד בחנות' };
+    if ((E.do || []).includes('homes')) { const r = homesRow({ call, toast, open }); if (r) opts.unshift(r); }
     for (const [label, price, min, done] of E.jobs || []) opts.push({ label: price ? `${label} · ₪${price}` : label, item: { group: 'עושים כאן', price: price || undefined, name: label, note: `${min} דקות` }, run: () => { if (price && !call('economy', 'spend', price, 'shop:' + d.brand)) { toast(`אין מספיק כסף — זה עולה ₪${price}`, 'coin'); return false; } T.set.puff(3.5); skip(min, `${done} (עברו ${min} דקות)`); ctx.emit('inside:served', { shop: d.brand, job: label, price }); } });
     for (const a of E.do || []) opts.push({ item: more, ...ACTS[a]() });
     opts.push(...ownRow());
