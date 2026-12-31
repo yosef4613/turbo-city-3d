@@ -981,10 +981,10 @@ function g3deck(h, o) {
     const m = o.marks || 6; for (let k = 0; k < m; k++) { const zz = g3l(za + 0.12, zb - 0.5, k / (m - 1)); B.lights.box(sx * (W * 0.495 + 0.004), fy - 0.02, zz, 0.012, 0.035, 0.1, G3L.aux); sideQuad(D, sx * (W * 0.495 + 0.003), zz + 0.14, zz + 0.44, fy - 0.045, fy + 0.0, k % 2 ? TK.redR : TK.whiteR); }
   }
   // הכננת, הכבל והוו
-  const wy = fy + 0.22, wz = zh + 0.3;
+  const wy = fy + 0.22, wz = zh + 0.2;
   D.cyl(0, wy, wz, 0.1, 0.1, 0.42, 'x', TK.aluD, 14); for (const sx of SIDES) D.cyl(sx * 0.22, wy, wz, 0.16, 0.16, 0.03, 'x', TK.frame, 14);
   D.cbox(0.38, wy - 0.02, wz, 0.24, 0.2, 0.22, 0.03, o.winch || TK.yellow);
-  D.sweep([[0, fy + 0.3, zh + 0.34], [0, fy + 0.13, zh + 1.1], [0, fy + 0.11, zh + 1.4]], [0.01, 0.01, 0.01], TK.frameD, { seg: 5 }); D.cbox(0, fy + 0.11, zh + 1.45, 0.08, 0.05, 0.14, 0.015, TK.yellow);
+  D.sweep([[0, fy + 0.3, zh + 0.24], [0, fy + 0.13, zh + 1.1], [0, fy + 0.11, zh + 1.4]], [0.01, 0.01, 0.01], TK.frameD, { seg: 5 }); D.cbox(0, fy + 0.11, zh + 1.45, 0.08, 0.05, 0.14, 0.015, TK.yellow);
   // רמפות מקופלות בקצה, וו גרירה וזרוע הרמה
   for (const sx of SIDES) { D.cbox(sx * W * 0.27, fy + 0.02, z1 + 0.16, W * 0.22, 0.05, 0.34, 0.012, TK.slatD, { rx: 0.28 }); for (let k = 0; k < 3; k++) D.box(sx * W * 0.27, fy + 0.078 - k * 0.028, z1 + 0.07 + k * 0.095, W * 0.2, 0.014, 0.025, TK.slat, 0, 0.28); }
   D.cbox(0, dm.gc + 0.47, z1 + 0.12, 0.16, 0.16, 0.4, 0.02, TK.frame);
@@ -1071,7 +1071,7 @@ function g3hood(h) {
 // כננת: תוף עם כבל, מנוע, והוו
 function g3winch(h) {
   const { top, zh } = h, D = h.B.detail;
-  const wy = top + 0.17, wz = zh + 0.3; D.cbox(0, top + 0.03, wz, 0.72, 0.04, 0.3, 0.01, TK.frame);
+  const wy = top + 0.17, wz = zh + 0.2; D.cbox(0, top + 0.03, wz, 0.72, 0.04, 0.3, 0.01, TK.frame);
   D.cyl(0, wy, wz, 0.085, 0.085, 0.38, 'x', G3M.steel, 10); for (let k = 0; k < 3; k++) D.cyl((k - 1) * 0.1, wy, wz, 0.1, 0.1, 0.05, 'x', G3M.steelD, 10); for (const sx of SIDES) D.cyl(sx * 0.2, wy, wz, 0.14, 0.14, 0.025, 'x', TK.frame, 11);
   D.cbox(0.34, wy, wz, 0.22, 0.19, 0.2, 0.03, TK.frame); D.cyl(-0.3, wy, wz, 0.07, 0.07, 0.16, 'x', G3M.steelD, 10);
   D.sweep([[0, wy + 0.09, wz], [0, top + 0.05, zh + 1.0], [0, top + 0.035, zh + 1.36]], [0.011, 0.011, 0.011], G3M.steelD, { seg: 5 }); D.cbox(0, top + 0.05, zh + 1.42, 0.08, 0.05, 0.14, 0.015, TK.yellow);
@@ -1146,9 +1146,9 @@ function g3ttowBed(h) {
   const { B, level, p, fy, zh, za, zb, x1, top, bw: W, dm } = h, D = B.detail, P = B.shell, { z0, z1, zr, r } = p, H = dm.H, x = W * 0.44, zg = zh + 0.02, K = g3f('#15171a');
   const w = Math.min(0.72, z1 - 0.6 - zr - r), zl = (zr + r + 0.3 + z1 - 0.2) / 2;
   for (const sx of SIDES) {
-    if (level) { P.box(sx * (x1 - 0.24), top + 0.3, zg + 0.18, 0.46, 0.56, 0.34, G3P); if (level === 1) P.box(sx * x, (top + H) / 2, zg, 0.07, H - top - 0.1, 0.07, K); continue; }
+    if (level) { P.box(sx * (x1 - 0.24), top + 0.3, zg + 0.11, 0.46, 0.56, 0.28, G3P); if (level === 1) P.box(sx * x, (top + H) / 2, zg, 0.07, H - top - 0.1, 0.07, K); continue; }
     // ארגז עומד ליד הכננת, עם דלת וידית
-    P.cbox(sx * (x1 - 0.24), top + 0.3, zg + 0.2, 0.46, 0.56, 0.34, 0.025, G3P, { bot: G3D }); P.box(sx * (x1 - 0.006), top + 0.3, zg + 0.2, 0.014, 0.47, 0.26, G3P); D.box(sx * (x1 + 0.004), top + 0.36, zg + 0.28, 0.014, 0.11, 0.035, G3M.chrome);
+    P.cbox(sx * (x1 - 0.24), top + 0.3, zg + 0.11, 0.46, 0.56, 0.28, 0.025, G3P, { bot: G3D }); P.box(sx * (x1 - 0.006), top + 0.3, zg + 0.11, 0.014, 0.47, 0.2, G3P); D.box(sx * (x1 + 0.004), top + 0.36, zg + 0.17, 0.014, 0.11, 0.035, G3M.chrome);
     // השער
     D.cbox(sx * x, (top + H) / 2 - 0.02, zg - 0.03, 0.08, H - top - 0.1, 0.07, 0.018, TK.frame);
     g3tube(D, [[sx * x, H - 0.26, zg], [sx * x, top + 0.58, zg + 0.34]], 0.022, TK.frame, 6);
@@ -1283,7 +1283,7 @@ const X3 = {
       for (const sx of SIDES) sideQuad(P, sx * (level ? W / 2 + 0.01 : W * 0.495 + 0.0035), za + 0.05, zb - 0.05, fy + 0.012, fy + 0.05, G3P); // פס צהוב לאורך המשטח
       if (level) { P.box(0, fy + 0.33, zh, W * 0.94, 0.5, 0.07, G3P); if (level === 1) { P.box(0, fy + 0.9, zh, W * 0.94, 0.07, 0.07, g3f('#15171a')); for (const sx of SIDES) P.box(sx * W * 0.44, fy + 0.7, zh, 0.07, 0.4, 0.07, g3f('#15171a')); } } else {
         // מגן ראש נמוך עם לוח צהוב ופנסי עבודה
-        for (const sx of SIDES) { D.cbox(sx * W * 0.45, fy + 0.48, zh, 0.09, 0.88, 0.1, 0.02, TK.frame); g3tube(D, [[sx * W * 0.45, fy + 0.8, zh], [sx * W * 0.45, fy + 0.06, zh + 0.55]], 0.028, TK.frame); }
+        for (const sx of SIDES) { D.cbox(sx * W * 0.45, fy + 0.48, zh, 0.09, 0.88, 0.1, 0.02, TK.frame); g3tube(D, [[sx * W * 0.45, fy + 0.8, zh], [sx * W * 0.45, fy + 0.06, zh + 0.44]], 0.028, TK.frame); }
         D.cbox(0, fy + 0.92, zh, W * 0.97, 0.08, 0.1, 0.02, TK.frame); P.cbox(0, fy + 0.36, zh, W * 0.84, 0.44, 0.05, 0.015, G3P); g3grid(D, W * 0.86, fy + 0.58, fy + 0.88, zh, 13, 2, G3M.mesh);
         for (const x of [-0.62, 0.62]) { D.cbox(x, fy + 1.0, zh + 0.03, 0.17, 0.11, 0.08, 0.015, G3M.gloss); B.lights.box(x, fy + 1.0, zh + 0.072, 0.14, 0.08, 0.008, G3L.work); }
         // מתחת למשטח: מיכל הידראולי, בוכנות הטיה ומסגרת ההחלקה

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// בדיקת עבודת הגרר (src/systems/missions/jobs/tow.js). שימוש: node tests/jobs/tow.mjs [--no-build] [--headed] [--no-shots]
+// בדיקת עבודת הגרר (src/systems/missions/jobs/tow.js). שימוש: node tests/jobs/tow.mjs [--no-build] [--headed] [--no-shots] [--truck turbo_tow — אותה עבודה בגרר אחר]
 //  1) ההגעה: הרכב התקוע נראה תקוע — מכסה מנוע פתוח, משולש אזהרה, פנסי חירום מהבהבים, והבעלים מחכה (דמות).
 //  2) החיבור: בלי יישור — אין חיבור; בגב הגרר מול החזית — F מחבר, הרמפות נפתחות, הכבל מושך, והרכב עולה בלי קפיצה אל המשטח.
 //  3) הנסיעה: הרכב יושב על המשטח וקשור כל הדרך, גם בפניות ובבלימה (הבעלים, 30.12: "עולה על הגרר ואז כשעולים הוא נגרר מאחורה");
@@ -18,6 +18,7 @@ import { serve } from '../../tools/serve.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
 const SHOTS = path.resolve(process.env.TC3D_SHOTS || path.join(os.tmpdir(), 'tc3d_shots', 'jobs'));
+const TRUCK = argv.includes('--truck') ? argv[argv.indexOf('--truck') + 1] : null;
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
 
@@ -50,16 +51,17 @@ try {
   {
     const shots = !argv.includes('--no-shots');
     const { page, errors } = await open('?test=missions', shots ? { width: 1280, height: 720 } : { width: 192, height: 108 }, shots ? 2 : 1);
-    const r0 = await page.evaluate(async () => {
+    const r0 = await page.evaluate(async (truck) => {
       const H = window.__jobs;
       H.prepare();
-      const st = H.startJob('tow');
+      const st = H.startJob('tow', truck);
       if (!st.ok) return st;
       const a = window.__TC3D.api('missions').active();
       // מה רואים ליד הרכב התקוע
       const look = await H.towLook();
-      return { ok: true, type: a.type, phase: a.phase, obj: a.objective, look };
-    });
+      return { ok: true, type: a.type, phase: a.phase, obj: a.objective, look, truck: (window.__TC3D.api('vehicles').get(window.__TC3D.api('player').vehicle()) || {}).type };
+    }, TRUCK);
+    if (TRUCK) ok('העבודה רצה בגרר שביקשנו', r0.truck === TRUCK, r0.truck);
     ok('גרר: העבודה התחילה — שלב מסוג tow', r0.ok && r0.type === 'tow' && r0.phase === 'drive', JSON.stringify(r0).slice(0, 200));
     const lk = r0.look || {};
     const left = /הקניון|מטה המשטרה/.test(String(r0.obj)); // side.tow.05/06: הבעלים לא שם, והמנוע לא התקלקל
