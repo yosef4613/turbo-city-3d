@@ -16,19 +16,29 @@ function bar3(g, kind, y, mt) {
 }
 const giftBox = (g, x, y, z, w, h, d, c, r = GOLD) => { g.box(x, y, z, w, h, d, c, { bev: 0.008 }); g.box(x, y, z, 0.035, h + 0.006, d + 0.008, r); g.box(x, y, z, w + 0.008, h + 0.006, 0.035, r); g.ball(x, y + h + 0.02, z, 0.05, 0.03, 0.03, r, 8, 4); };
 
-function shop(K, R, place) {
+/** קובייה עם פרצוף: s — חצי צלע, הפנים אל ‎-z */
+function smile(g, s, mt) { g.box(0, 0, 0, s * 2, s * 2, s * 2, mt, { bev: s * 0.2, bottom: true }); for (const q of [-1, 1]) { g.ball(q * s * 0.38, s * 1.16, -s, s * 0.2, s * 0.24, s * 0.08, WHT, 10, 7); g.ball(q * s * 0.36, s * 1.13, -s * 1.07, s * 0.1, s * 0.13, s * 0.05, CH, 8, 5); } for (let i = 0; i < 7; i++) { const a = 0.5 + (i / 6) * (PI - 1); g.ball(-Math.cos(a) * s * 0.34, s * 0.92 - Math.sin(a) * s * 0.26, -s * 1.01, s * 0.055, s * 0.055, s * 0.04, CH, 6, 4); } }
+function shop(K, R, place, o = {}) { // o.game — החנות של חדר הבריחה (recipe.js): בלי הקובייה והמסך, שהם חידה שם
   K.put([-1.4, -4.3, PI], 5, 0.85, 1.1, (g) => { g.box(0, 0, 0, 5, 0.5, 0.8, DKW, { bev: 0.02, front: m('slats', '#5a3018') }); g.box(0, 0.5, 0.36, 4.9, 0.5, 0.05, DKW); g.box(0, 1.0, 0.04, 5.06, 0.05, 0.8, m('marble', '#e9dcc6'), { bottom: true, bev: 0.012 }); for (const x of [-2.45, 0, 2.45]) g.box(x, 0.5, -0.36, 0.04, 0.5, 0.04, GOLD); for (let i = 0; i < 16; i++) for (let j = 0; j < 3; j++) { const x = -2.25 + i * 0.3, q = [CH, MILK, WHT, CH2][(i + j) % 4]; if (i % 4 === 3) g.ball(x, 0.56, -0.2 + j * 0.2, 0.075, 0.06, 0.075, q, 8, 5); else g.box(x, 0.505, -0.2 + j * 0.2, 0.13, 0.08, 0.12, q, { bev: 0.02 }); } });
   K.glass(-1.4, 0.52, -3.93, 4.8, 0.46, PI);
   // קיר קופסאות מתנה
   K.put(K.wall('n', 3.0, 0.2), 4.6, 0.4, 2.7, (g) => { g.box(0, 0, 0.14, 4.6, 2.7, 0.08, DKW); for (let j = 0; j < 5; j++) { const y = 0.25 + j * 0.5; g.box(0, y, 0, 4.5, 0.03, 0.36, GOLD, { bottom: true }); for (let i = 0; i < 8; i++) giftBox(g, -1.96 + i * 0.56, y + 0.03, 0, 0.4 - (i % 3) * 0.05, 0.14 + ((i + j) % 3) * 0.08, 0.26, [RED, m('flat', '#1d3a78', { gloss: 0.4 }), m('flat', '#1f5b3f', { gloss: 0.4 }), CH2, m('flat', '#e8d4ac', { gloss: 0.4 })][(i * 2 + j) % 5]); } });
+  if (o.game) return;
   // פסל: קוביית שוקולד ענקית על כן מסתובב
   K.put([3.9, -2.5, 0], 1.5, 1.5, 1.4, (g) => { g.cyl(0, 0, 0, 0.72, 0.68, 0.34, DKW, 26); g.cyl(0, 0.34, 0, 0.62, 0.62, 0.03, GOLD, 26); });
   K.prop('cube', [3.9, -2.5, 0], (g) => { g.box(0, 0, 0, 0.8, 0.8, 0.8, CH, { bev: 0.09, bottom: true }); for (const a of [-1, 1]) for (const b of [-1, 1]) g.box(a * 0.19, 0.79, b * 0.19, 0.31, 0.05, 0.31, CH2, { bev: 0.04 }); g.box(0.411, 0.3, 0, 0.012, 0.09, 0.62, GOLD, { bottom: true }); g.box(-0.411, 0.3, 0, 0.012, 0.09, 0.62, GOLD, { bottom: true }); }, { y: 0.42 });
+  // אחרי "המתכון האבוד" (חדר הבריחה, recipe.js): קוביית הזהב של סבא והמתכון הממוסגר נשארים כאן, והקוביות המחייכות שנמצאו עומדות על הדלפק
+  const won = (place.won && place.won()) || {}; if (won.wins) {
+    K.put([-4.9, -1.35, 0], 0.9, 0.9, 0.95, (g) => { g.box(0, 0, 0, 0.86, 0.12, 0.86, GOLD, { bev: 0.02 }); g.box(0, 0.12, 0, 0.7, 0.72, 0.7, DKW, { bev: 0.02 }); g.box(0, 0.84, 0, 0.84, 0.07, 0.84, m('marble', '#e9dcc6'), { bottom: true, bev: 0.012 }); });
+    K.prop('gold', [-4.9, -1.35, 2.2], (g) => smile(g, 0.29, m('metal', '#ffc94a', { gloss: 1 })), { y: 0.92 });
+    K.picture(K.wall('w', 3.6, 0.03), { w: 1.7, h: 1.15, y: 1.45, frame: '#a87f36', draw: (g, w, h) => { fill(g, w, h, '#f3e2bd'); txt(g, 'המתכון של סבא', w / 2, h * 0.17, h * 0.13, '#4e2611', 'center', 900, w * 0.9); txt(g, 'קקאו + חלב + דבש', w / 2, h * 0.45, h * 0.13, '#7a3f1c', 'center', 800, w * 0.9); txt(g, 'ואז: לדגדג באף!', w / 2, h * 0.74, h * 0.15, '#b3271c', 'center', 900, w * 0.9); } });
+    (won.cubes || []).forEach((_, i) => K.put([-3.6 + i * 0.44, -4.28, PI], 0, 0, 0, (g) => smile(g, 0.1, CH2), { y: 1.055 }));
+  }
   K.tv(K.wall('e', 2.2, 0.05), { w: 2.4, h: 1.5, y: 1.35, id: 'chTv', fps: 0.3, draw: (g, w, h, t, Q) => { fill(g, w, h, '#33170b'); const b = Q && Q.mem.bar; txt(g, 'החפיסה של יוסף', w / 2, h * 0.14, h * 0.12, '#e0a553'); if (b) wrapArt(g, w * 0.14, h * 0.27, w * 0.72, h * 0.44, b); else txt(g, 'עוד לא נוצקה', w / 2, h * 0.5, h * 0.14, '#f6dcae'); txt(g, `ביקורת: שיא ${(Q && Q.mem.best) || 0} מתוך 6`, w / 2, h * 0.87, h * 0.1, '#f6dcae'); } });
   void place;
 }
 
-function hall(K, R, place) {
+function hall(K, R, place, o = {}) { // o.game — בלי שולחן היציקה והספסלים
   const G = K.G;
   // ===== מפל השוקולד: שלוש מדרגות, בריכה ומעקה =====
   K.put([FALL.x, FALL.z, 0], 5.4, 5.4, 1.0, (g) => { g.cyl(0, 0, 0, 2.65, 2.55, 0.5, m('stone', '#c9a97c'), 32, { noTop: true }); g.cyl(0, 0.42, 0, 2.5, 2.5, 0.01, CH, 32); g.cyl(0, 0.5, 0, 2.7, 2.7, 0.08, GOLD, 32, { noTop: true }); });
@@ -41,11 +51,13 @@ function hall(K, R, place) {
   for (let i = 0; i < 9; i++) K.prop('mold' + i, [-4, -9.6, 0], (g) => { g.box(0, 0, 0, 0.72, 0.03, 0.5, STAIN); bar3(g, ['cubes', 'car', 'bean'][i % 3], 0.03, [CH, MILK, CH2][i % 3]); }, { y: 0.9 });
   for (let i = 0; i < 4; i++) K.prop('drip' + i, [-7.6 - 0.45 + i * 0.3, -9.6, 0], (g) => g.cyl(0, 0, 0, 0.022, 0.03, 0.42, CH, 7), { y: 0.96 });
   // ===== שולחן היציקה של יוסף: סיר נחושת שמוטה, תבנית גדולה, מכבש קטן =====
+  if (!o.game) {
   K.put([CAST.x, CAST.z, 0], 3.0, 1.2, 0.95, (g) => { g.box(0, 0.86, 0, 3.0, 0.09, 1.2, m('marble', '#e9dcc6'), { bottom: true, bev: 0.015 }); g.box(0, 0, 0, 2.8, 0.86, 1.0, DKW, { front: m('slats', '#5a3018'), back: m('slats', '#5a3018') }); g.box(0, 0.95, 0, 0.95, 0.04, 0.68, STAIN); for (const s of [-1, 1]) { g.box(s * 0.45, 0.99, 0, 0.05, 0.05, 0.68, STAIN); g.box(0, 0.99, s * 0.32, 0.95, 0.05, 0.05, STAIN); } FILLS.slice(0, 3).forEach(([, c], i) => { g.cyl(-1.2 + i * 0.27, 0.95, -0.34, 0.09, 0.12, 0.14, C.white, 14, { top: m('flat', c, { gloss: 0.6 }) }); }); WRAP.forEach(([, c], i) => g.box(1.15, 0.95 + i * 0.03, 0, 0.42 - i * 0.03, 0.025, 0.6, m('flat', c, { gloss: 0.5 }))); });
   K.prop('pot', [CAST.x - 0.95, CAST.z, 0], (g) => { g.cyl(0, -0.24, 0, 0.2, 0.29, 0.36, C.copper, 18, { noTop: true, bottom: true }); g.cyl(0, 0.07, 0, 0.27, 0.27, 0.01, CH, 18); g.rod([-0.28, 0.06, 0], [-0.68, 0.14, 0], 0.028, C.walnut, 7); }, { y: 1.35 });
   K.prop('pour', [CAST.x - 0.28, CAST.z, 0], (g) => g.cyl(0, 0, 0, 0.035, 0.05, 0.45, CH, 9), { y: 1.0 });
   SHAPE.forEach(([, k], i) => K.prop('my' + i, [CAST.x, CAST.z, 0], (g) => bar3(g, k, 0, CH), { y: 0.99 })); FILLS.forEach(([, c], i) => K.prop('fil' + i, [CAST.x, CAST.z, 0], (g) => { for (let q = 0; q < 9; q++) g.ball(-0.16 + (q % 3) * 0.16, 0, -0.08 + Math.floor(q / 3) * 0.08, 0.045, 0.02, 0.03, m('flat', c, { gloss: 0.6 }), 7, 4); }, { y: 1.1 }));
   WRAP.forEach(([, c, f], i) => K.prop('wrap' + i, [CAST.x, CAST.z, 0], (g) => { g.box(0, 0, 0, 0.66, 0.14, 0.42, m('flat', c, { gloss: 0.55 }), { bev: 0.015 }); g.box(0, 0.141, 0, 0.5, 0.006, 0.22, m('flat', f, { gloss: 0.5 })); for (const s of [-1, 1]) g.box(s * 0.36, 0.03, 0, 0.07, 0.08, 0.4, GOLD); }, { y: 0.99 }));
+  }
   // ===== פולי קקאו: שקים, ערימה, ומטחנת אבן שמסתובבת =====
   for (const [x, z] of [[7.6, -21.4], [8.6, -20.7], [7.2, -20.2], [8.4, -22.4]]) K.put([x, z, x], 0.7, 0.6, 0.7, (g) => { sack(g, 0, 0, 0, JUTE, 1.35); g.box(0, 0.35, -0.3, 0.3, 0.2, 0.01, CH2, { bottom: true }); });
   K.put([4.4, -21.0, 0], 2.6, 2.6, 1.0, (g) => { g.cyl(0, 0, 0, 1.2, 1.25, 0.55, m('stone', '#9d9488'), 28, { noTop: true }); g.cyl(0, 0.45, 0, 1.15, 1.15, 0.01, CH2, 28); g.cyl(0, 0.45, 0, 0.1, 0.1, 1.3, GOLD, 12); });
@@ -54,12 +66,14 @@ function hall(K, R, place) {
   K.put([0, 0, 0], 0, 0, 0, (g) => { const P1 = m('tile', '#6d3a1c'), P2 = m('tile', '#e8b95a'); for (const [r, mt] of [[4.1, P1], [3.85, P2], [3.7, P1], [3.0, m('tile', '#f3e3c0')]]) g.cyl(FALL.x, 0.004 + (4.2 - r) * 0.004, FALL.z, r, r, 0.004, mt, 44); g.flat(-7.2, -16.2, 4.2, -15.0, 0.006, P1, true); for (const z of [-16.12, -15.08]) g.flat(-7.2, z - 0.05, 4.2, z + 0.05, 0.01, P2, true); for (let i = 0; i < 9; i++) g.box(-6.6 + i * 1.25, 0.008, -15.6, 0.5, 0.006, 0.5, i % 2 ? MILK : WHT); });
   for (const [i, x] of [-3.6, -1.2, 1.2].entries()) K.put([x, -22.3, 0], 1.9, 1.9, 2.2, (g) => { g.cyl(0, 0, 0, 0.78, 0.82, 0.35, C.dark, 24); g.cyl(0, 0.35, 0, 0.9, 0.95, 1.15, C.copper, 30, { noTop: true }); for (const y of [0.5, 1.35]) g.cyl(0, y, 0, 0.965, 0.965, 0.07, GOLD, 30, { noTop: true }); g.cyl(0, 1.34, 0, 0.9, 0.9, 0.02, [CH, MILK, WHT][i], 30); for (let k = 0; k < 22; k++) { const q = k * 0.5, r = 0.1 + k * 0.034; g.ball(Math.cos(q) * r, 1.36, Math.sin(q) * r, 0.09, 0.03, 0.09, [CH2, CH2, MILK][i], 8, 4); } g.rod([0, 1.3, 0], [0, 2.35, 0], 0.05, STAIN, 10); g.box(0, 2.3, 0, 2.0, 0.12, 0.16, GOLD, { bottom: true, bev: 0.02 }); for (const s of [-1, 1]) g.rod([s * 0.95, 0, 0], [s * 0.95, 2.3, 0], 0.045, C.dark, 8); g.box(0, 0.75, -0.95, 0.5, 0.26, 0.04, DKW, { bottom: true }); });
   for (const [x, z, c] of [[-14.6, -9.0, RED], [-13.0, -8.6, m('flat', '#1d3a78', { gloss: 0.4 })], [8.6, -14.4, m('flat', '#1f5b3f', { gloss: 0.4 })]]) K.put([x, z, 0.1], 1.25, 1.1, 1.5, (g) => { for (const q of [-0.45, 0, 0.45]) g.box(0, 0, q, 1.2, 0.12, 0.12, m('wood', '#b98a52')); g.box(0, 0.12, 0, 1.25, 0.04, 1.05, m('wood', '#b98a52')); for (let j = 0; j < 3; j++) for (let k = 0; k < 4; k++) if (j < 2 || k < 3) { const X = -0.3 + (k % 2) * 0.6, Z = -0.25 + (k >> 1) * 0.5, y = 0.16 + j * 0.42; g.box(X, y, Z, 0.57, 0.4, 0.47, c, { bev: 0.012 }); g.box(X, y, Z, 0.1, 0.403, 0.475, GOLD); } });
-  K.put([5.2, -8.0, 0], 2.6, 0.9, 2.1, (g) => { g.box(0, 0, 0, 2.5, 0.35, 0.8, DKW, { bev: 0.03 }); g.box(0, 0.35, 0, 2.3, 1.55, 0.3, RED, { bev: 0.04 }); g.box(0, 0.85, -0.156, 1.7, 0.55, 0.012, GOLD, { bottom: true }); for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) g.box(-0.95 + i * 0.38, 1.62 + j * 0.24, 0, 0.35, 0.22, 0.26, CH, { bev: 0.035 }); }); for (const [x, a] of [[-14.6, PI / 2], [-6.2, 0]]) K.bench([x, a ? -20.4 : -23.2, a ? -PI / 2 : PI], { n: 3, color: '#a62a22' });
+  K.put([5.2, -8.0, 0], 2.6, 0.9, 2.1, (g) => { g.box(0, 0, 0, 2.5, 0.35, 0.8, DKW, { bev: 0.03 }); g.box(0, 0.35, 0, 2.3, 1.55, 0.3, RED, { bev: 0.04 }); g.box(0, 0.85, -0.156, 1.7, 0.55, 0.012, GOLD, { bottom: true }); for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) g.box(-0.95 + i * 0.38, 1.62 + j * 0.24, 0, 0.35, 0.22, 0.26, CH, { bev: 0.035 }); }); if (!o.game) for (const [x, a] of [[-14.6, PI / 2], [-6.2, 0]]) K.bench([x, a ? -20.4 : -23.2, a ? -PI / 2 : PI], { n: 3, color: '#a62a22' });
   // צינורות נחושת בתקרה, ומיכל קקאו תלוי
   G.at(0, 0, 0, 0); for (const z of [-11.4, -16.0]) G.rod([-15, 4.7, z], [9, 4.7, z], 0.1, C.copper, 10); G.rod([-7.6, 4.7, -11.4], [-7.6, 2.8, -9.6], 0.09, C.copper, 10); G.rod([FALL.x, 4.7, -16], [FALL.x, 3.9, FALL.z], 0.09, C.copper, 10); G.rod([4.4, 4.7, -16], [4.4, 2.0, -21.0], 0.09, C.copper, 10);
   K.put([-13.6, -12.6, PI / 2], 3.4, 1.5, 2.6, (g) => { drum(g, 0, 1.35, 0, 0.8, 3.0, 'x', C.copper, GOLD, 26); for (const s of [-1, 1]) { g.box(s * 1.1, 0, 0, 0.2, 0.9, 1.2, C.dark, { bev: 0.02 }); drum(g, s * 0.9, 1.35, 0, 0.82, 0.08, 'x', GOLD, GOLD, 26); } g.cyl(0, 2.1, 0, 0.2, 0.2, 0.4, C.copper, 14); });
   K.sign({ x: 0.6, z: -23.86, y: 3.1, w: 7.2, h: 1.1, yaw: PI, key: 'ch-logo', px: 900, draw: (g, w, h) => { fill(g, w, h, '#33170b'); place.logo(g, w - h * 1.15, h * 0.06, h * 1.05, h * 0.88); txt(g, 'קוביה אחת, ואז עוד אחת', (w - h) / 2, h * 0.52, h * 0.46, '#f6dcae', 'center', 900, (w - h * 1.3) * 0.96); } });
 }
+
+export { shop, hall, bar3, giftBox, FALL };
 
 function qc(K) {
   // תא הביקורת: לבן, מסוע מהיר, כיסא גבוה, כפתור אדום ענק
@@ -91,6 +105,7 @@ export default (place) => ({
   ],
   actions: [
     { id: 'buy', room: 'shop', at: [-1.0, -2.9], r: 1.6, text: 'לקנות שוקולד', run: (R) => R.menu('קוביה', [['חפיסת מריר', 16, 0], ['חפיסת חלב', 14, 1], ['קופסת מתנה', 45, 2]].map(([n, p, i]) => ({ label: `${n} · ₪${p}`, item: { name: n, price: p, note: ['קנאק מובטח', 'רך וקרמי', 'שישה עשר טעמים, סרט זהב'][i], art: i === 2 ? { kind: 'chocbox' } : { kind: 'chocwrap', c: WRAP[i][1], f: WRAP[i][2], t: ['מריר', 'חלב'][i] } }, run: () => { if (!R.pay(p, 'choco')) return; R.sfx('coin'); R.mem.bought = (R.mem.bought || 0) + 1; R.say('seller', i === 2 ? 'מתנה? יפה. או שהמתנה היא לך? גם יפה.' : 'ארוז. לא להשאיר ליד המנוע.'); } }))) },
+    { id: 'gold', room: 'shop', at: [-4.0, -1.9], r: 1.2, text: 'קוביית הזהב של סבא', sub: 'מ"המתכון האבוד"', when: () => !!(place.won && place.won().wins), run: (R) => { R.sfx('ding'); const n = R.mem.gold = (R.mem.gold || 0) + 1; return ['היא מחייכת אליך. מאחור נשמעת נחירה קטנה, ואז: "סליחה".', 'זהב מבחוץ, שוקולד מבפנים. לוי ביקש לא לבדוק.', 'הדוד הגדול מסר ד״ש, וביקש עוד דבש.'][(n - 1) % 3]; } },
     { id: 'cube', room: 'shop', at: [3.4, -3.9], r: 1.3, text: 'לסובב את הקוביה הענקית', run: (R) => { R.ch.cv = 8; R.sfx('whoosh', { volume: 0.3 }); R.say('kid', 'מהר יותר! אולי ייפול פירור!'); } },
     { id: 'cast', room: 'hall', at: [CAST.x, CAST.z + 1.25], r: 1.7, first: true, when: (R) => R.ch && !R.ch.job, text: 'לצקת חפיסה משלך', sub: 'צורה, מילוי ועטיפה', run: (R) => R.ch.pick() },
     { id: 'dip', room: 'hall', at: [FALL.x + 1.4, FALL.z + 3.1], r: 1.6, text: 'לטבול תות במפל', run: (R) => { R.sfx('plop', { volume: 0.6 }); R.mem.dip = (R.mem.dip || 0) + 1; R.ch.fast = 2; return R.mem.dip % 3 ? 'תות עם מעיל שוקולד. נעלם בביס אחד' : 'התות נפל פנימה. לוי: "עכשיו יש לנו טעם חדש"'; } },

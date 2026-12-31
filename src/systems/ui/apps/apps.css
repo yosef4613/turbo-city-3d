@@ -285,3 +285,11 @@
 .tcui .mc-star { position: absolute; top: 8px; inset-inline-end: 8px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(16, 20, 26, 0.66); cursor: pointer; }
 .tcui .mc-star.on { background: var(--tc-gold); border-color: transparent; }
 .tcui .mc-star:hover, .tcui .mc-star.focus { outline: 2px solid var(--tc-gold); outline-offset: 2px; }
+/* חדרי הבריחה ברשימת הצוות (team.js) */
+.tcui .es-row { display: grid; gap: 5px; }
+.tcui .es-row .jb-ic { --jc: var(--ec); }
+.tcui .es-stars { display: inline-flex; gap: 1px; font-size: 19px; line-height: 1; }
+.tcui .es-stars i { font-style: normal; color: rgba(255, 255, 255, 0.24); }
+.tcui .es-stars i.on { color: var(--tc-gold); }
+.tcui .es-bar { height: 6px; margin: 0 14px 6px; }
+.tcui .es-bar > i { background: var(--ec); }
