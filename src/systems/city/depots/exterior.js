@@ -134,7 +134,7 @@ export function buildDepots(world, T) {
     // הכניסה מהשדרה: קווים, חצים ושלט; גדר חיה בצדדים
     cross(A, -4.6, 0.2, D.gate.v - D.gate.half, D.gate.v + D.gate.half);
     line(A, [1, D.gate.v], [10, D.gate.v], 0.13); arrow(A, 4.5, D.gate.v + 3.2, 1, 0); arrow(A, 4.5, D.gate.v - 3.2, -1, 0);
-    { const v = D.gate.v + D.gate.half + 0.8, p = stW(0.6, v), yp = H(...p); box(A, 0.6, v, yp - 0.4, 0.34, 0.34, 5, C.navy); box(A, 0.6, v, yp + 3.1, 0.24, 3.6, 1.5, C.navy); const c = title('תחנה מרכזית', 'כניסת אוטובוסים', C.navy, '#ffffff', C.amber, 512, 200); for (const e of [-1, 1]) sign(A, c, 3.5, 1.4, 0.6 + e * 0.13, v, yp + 3.85, [e, 0], [0.16, 1]); solid(A, 0.4, v - 0.2, 0.8, v + 0.2, 3, 'post'); }
+    { const v = D.gate.v + D.gate.half + 2.7, p = stW(0.6, v), yp = H(...p); box(A, 0.6, v, yp - 0.4, 0.34, 0.34, 3.55, C.navy); box(A, 0.6, v, yp + 3.1, 0.24, 3.6, 1.5, C.navy); const c = title('תחנה מרכזית', 'כניסת אוטובוסים', C.navy, '#ffffff', C.amber, 512, 200); for (const e of [-1, 1]) sign(A, c, 3.5, 1.4, 0.6 + e * 0.13, v, yp + 3.85, [e, 0], [0.16, 1]); solid(A, 0.4, v - 0.2, 0.8, v + 0.2, 3, 'post'); }
     const W2 = (u0, v0, u1, v1) => { const al = u1 - u0 > v1 - v0, l = al ? u1 - u0 : v1 - v0, n = Math.max(1, Math.round(l / 5)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, u = al ? u0 + l * t : (u0 + u1) / 2, v = al ? (v0 + v1) / 2 : v0 + l * t, w = al ? l / n - 0.4 : u1 - u0, d = al ? v1 - v0 : l / n - 0.4; box(A, u, v, y - 0.4, al ? l / n : w + 0.3, al ? d + 0.3 : l / n, 0.75, C.conc, CONC); box(A, u, v, y + 0.35, w, d, 0.6, i % 2 ? C.green : '#4b8a4c'); } solid(A, u0, v0, u1, v1, 0.9, 'hedge'); };
     W2(42.9, 10, 43.5, 41.5); W2(0.2, 49, 32.4, 49.7); W2(-0.2, 15, 0.4, 28.2);
     // הביתן: סדרן ומודיעין
