@@ -742,6 +742,9 @@ export function carTrim(S, info, B, glows, sf) {
     const d = L - 0.1, y = S.ytop(d) + 0.006;
     patch(B.shell, (u, v) => [(u - 0.5) * W * 0.8, y + 0.03 * v + 0.006 * Math.sin(Math.PI * u), d - L / 2 - 0.03 + v * 0.1], 8, 1, 0, paint, UP);
     patch(B.shell, (u, v) => [(u - 0.5) * W * 0.8, y + 0.03 * v, d - L / 2 + 0.07], 8, 1, 0, paint, RW);
+    // כשתא המטען פתוח רואים אותה מלמטה: גב, ושיפוע אל הפח
+    patch(B.shell, (u, v) => [(u - 0.5) * W * 0.8, y + 0.03 * v, d - L / 2 + 0.068], 8, 1, 0, paint, FW);
+    for (const n of [UP, [0, -1, 0]]) patch(B.shell, (u, v) => { const x = (u - 0.5) * W * 0.8, q = T(d - 0.17, x)[1]; return [x, q + (y - q) * v - (n === UP ? 0 : 0.002), d - L / 2 - 0.17 + 0.14 * v]; }, 8, 1, 0, paint, n);
   }
   if (feat.has('wing')) {
     const d = L - 0.3, y = S.ytop(d) + 0.24;

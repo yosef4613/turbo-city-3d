@@ -151,15 +151,20 @@ export function finishTrunk(S, info, B, K) {
   let dW = q.dW == null ? K && K.dEnd ? K.dEnd + 0.03 : q.L - 2.4 : q.dW;
   if (K && K.rear && !q.truck && q.kind !== 'down') dW = Math.min(q.L - 0.42, Math.max(dW, K.rear.back + 0.03));
   const top = q.ceil != null ? q.ceil : q.side != null ? q.side : dm.belt - 0.03, fl = q.floor, H = q.hump && q.hump.y > fl + 0.03 && q.hump.x < q.xb - 0.02 && q.hump.d1 > dW + 0.05 ? q.hump : null;
+  if (arch) { // תחתית הרכב קמורה מעל הסרן, לכל הרוחב, ונכנסה לתא: בתוך התא היא מיותרת (בין בתי הגלגלים, מעל הרצפה)
+    const lx = H ? H.x - 0.004 : q.xb, gone = [];
+    cut(D, 0, kEnd, [{ code: 0, F: [(r) => r[1] - fl + 0.02, (r) => r[2] - z(dW), (r) => z(inn) - r[2], (r) => lx - r[0], (r) => lx + r[0]] }], low, (c, g) => g, gone, (P, o) => !arch(P, o));
+    for (const i of gone) kill(D, i, i + 3);
+  }
   // תחנות לאורך: גובה הדופן בכל אחת
   const cols = [[dW, top]];
-  const above = line.filter((p) => p[2] < inn - 0.01 && p[2] > dW + 0.02).map((p) => [p[2], Math.min(top, p[1] - 0.03)]).reverse();
+  const above = line.filter((p) => p[2] < inn - 0.01 && p[2] > dW + 0.02).map((p) => [p[2], Math.min(top, p[1] - 0.008)]).reverse();
   if (H) for (const d of [H.d0, H.d1]) if (d > dW + 0.02 && d < inn - 0.02) above.push([d, null]);
   above.push([inn, Math.min(top, line.reduce((m, p) => (p[2] > inn - 0.1 ? Math.max(m, p[1] - 0.03) : m), q.yL))]);
   above.sort((a, b) => a[0] - b[0]); for (const c of above) { if (c[1] == null) c[1] = cols[cols.length - 1][1]; if (c[0] > cols[cols.length - 1][0] + 0.008) cols.push(c); }
   if (q.kind === 'wings' || q.truck) for (const c of cols) c[1] = top;
   // לא רחוק יותר מהציפוי של תא הנוסעים (רכב "קופסה" — אותו חלל)
-  const inX = (d, y) => (q.side != null && K && K.cardX ? Math.min(edgeX(q, y), K.cardX(Math.min(d, K.dEnd), y) - 0.012) : edgeX(q, y));
+  const inX = (d, y) => (q.side != null && K && K.cardX ? Math.min(edgeX(q, y), K.cardX(Math.min(d, K.dEnd), y) - 0.012) : edgeX(q, y) + 0.003); // המשקוף הצבוע — מעט לפניה
   const ao = (d) => 0.5 + 0.5 * Math.min(1, Math.max(0, (d - dW) / Math.max(0.2, inn - dW)));
   for (const s of [-1, 1]) {
     for (let i = 1; i < cols.length; i++) {

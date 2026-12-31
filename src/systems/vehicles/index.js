@@ -608,7 +608,7 @@ export default function create() {
       if (!v) { trunks.delete(id); continue; }
       const P = ctx.api('player'), p = P && P.positionInto ? P.positionInto(_tp) || _tp : P && P.position ? P.position() : null, back = v.info.len / 2, moving = Math.abs(v.speed || 0) > 0.5, drv = v.driver !== 'none';
       q.idle += dt; if (q.shut > 0 && (q.shut -= dt) <= 0) q.want = 0;
-      const lx = p ? p.x - v.x : 99, lz = p ? p.z - v.z : 99, far = Math.hypot(lx + Math.sin(v.heading) * back, lz - Math.cos(v.heading) * back);
+      const o = originOf(v, _v), lx = p ? p.x - o.x : 99, lz = p ? p.z - o.z : 99, far = Math.hypot(lx + Math.sin(v.heading) * back, lz - Math.cos(v.heading) * back);
       if (q.want && (drv || moving || far > TRUNK_FAR || q.idle > 25)) q.want = 0;
       const to = q.want ? q.max : 0, was = q.k;
       q.k = to > q.k ? Math.min(to, q.k + dt / TRUNK_SEC) : Math.max(to, q.k - dt / (drv || moving ? 0.2 : TRUNK_SEC));
