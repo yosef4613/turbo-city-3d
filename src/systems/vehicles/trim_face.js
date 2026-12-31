@@ -89,7 +89,7 @@ export function faceRear(h) {
 // מראה: קליפה מעוגלת אחת בצבע הרכב, זכוכית אחורה ורגל דקה
 export function faceMirror(h, sx) {
   const { S, info, B, SD, md, A, paint, amberL, patch } = h, big = S.big, y0 = S.belt + (big ? 0.12 : 0.015), p = SD(md, y0 + 0.02, sx), D = B.detail;
-  const mh = big ? 0.15 : 0.062, mw = big ? 0.17 : 0.2, cy = y0 + mh + 0.045, xa = sx * Math.max(p[0] * sx + 0.055, S.W / 2 - 0.07), arm = Math.abs(xa - p[0]), cz = p[2] + 0.055, xb = xa + sx * mw, f = big ? 0.085 : 0.07;
+  const mh = big ? 0.15 : 0.062, mw = big ? 0.17 : 0.2, cy = y0 + mh + 0.045, xa = sx * Math.max(p[0] * sx + 0.055, S.nu.y0 ? 0 : S.W / 2 - 0.07), arm = Math.abs(xa - p[0]), cz = p[2] + 0.055, xb = xa + sx * mw, f = big ? 0.085 : 0.07;
   B.shell.sweep([[xa, cy - 0.006, cz], [xa + sx * mw * 0.3, cy, cz + 0.004], [xa + sx * mw * 0.75, cy + 0.004, cz + 0.014], [xb, cy + 0.002, cz + 0.034]], [[mh * 0.72, f * 0.72, 3], [mh, f, 3], [mh, f * 0.95, 3], [mh * 0.66, f * 0.6, 3]], paint, { seg: 10, cap0: 'flat', cap1: true, ref: [0, 1, 0] });
   D.box((p[0] + xa) / 2, y0 + 0.03, cz - 0.005, arm + 0.05, 0.035, 0.06, A.gloss);
   const q = (x, y) => [xa + sx * x * mw, cy + y * mh, cz + f * 0.92 + 0.014 * x + 0.006], P = [q(0.08, -0.72), q(0.95, -0.68), q(0.95, 0.72), q(0.08, 0.76)];

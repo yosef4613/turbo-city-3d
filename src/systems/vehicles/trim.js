@@ -177,7 +177,7 @@ export function doorPlan(S, info) {
   const fd = frontDoor(S, info);
   if (!fd) return (S._doors = null);
   const dm = info.d, feat = new Set(info.ds.feat || []), lip = feat.has('cladding') ? 0.07 : 0.026, arch = S.dA + S.ra + lip + 0.014;
-  const y0 = dm.gc + Math.min(0.2, (dm.belt - dm.gc) * 0.22), hip = (fd[0] + fd[1]) / 2 + 0.12;
+  const y0 = S.gc + Math.min(0.2, (dm.belt - S.gc) * 0.22), hip = (fd[0] + fd[1]) / 2 + 0.12;
   const c0 = info.doors ? Math.max(fd[0], arch) : Math.max(S.k0 + 0.03, arch);
   let c1 = fd[1];
   if (c1 - c0 > 1.35) c1 = Math.min(c1, Math.max(hip + 0.34, c0 + 1)); // ואן: דלת רגילה, ומאחוריה פח — לא דלת של 1.8 מ'
@@ -338,7 +338,7 @@ export function doorLayout(S, info, lod = 0) {
       for (const sx of [-1, 1]) gapsTop.push([sx * hw(t0), z(t0), sx * hw(t1) * 0.97, z(t1)]);
     }
   }
-  return { fd, rd, stations: st, gapsSide: gapsSide.slice(0, 16), gapsTop: gapsTop.slice(0, 8), Z };
+  return { fd, rd, stations: st, gapsSide: ds2.noGap ? [] : gapsSide.slice(0, 16), gapsTop: gapsTop.slice(0, 8), Z };
 }
 
 // ---------- הפרטים של מכונית (L0) ----------
@@ -349,7 +349,7 @@ export function carTrim(S, info, B, glows, sf) {
   REC = [new Map(), new Map()]; REC.raw = [Fr, Rr];
   const F = onEdge(Fr, -L / 2), R = onEdge(Rr, L / 2);
   const nose = dm.nose, belt = dm.belt, gc = dm.gc, tail = Math.min(dm.tail, S.boxy ? dm.H : dm.tail);
-  const big = kind !== 'car' || dm.H > 2.2;
+  const big = kind !== 'car' || dm.H > 2.2, bare = !!(ds.bare || (S.nu && S.nu.y0)); // bare — מכניקה גלויה: אחור, פליטה וציפוי הקשתות ב-PARTS (looks_c)
   const FW = [0, 0, -1], RW = [0, 0, 1], UP = [0, 1, 0];
   const front = (x0, x1, y0, y1, off, a, nu = 8, nv = 3, tgt = B.detail, yfn = null) => patch(tgt, (u, v) => {
     const x = lerp(x0, x1, u), y = yfn ? yfn(u, v) : lerp(y0, y1, v);
@@ -593,7 +593,7 @@ export function carTrim(S, info, B, glows, sf) {
     }
     for (const [p, n] of tailAt) flare(p, n, 0.3, LG.tail, LIGHT_COLORS[1]);
     // פנס בלימה עליון (על קצה הגג / הספוילר)
-    if (kind === 'car' && !big && !feat.has('oldCargo') && !feat.has('tonneau') && !feat.has('openTop')) {
+    if (kind === 'car' && !big && !feat.has('oldCargo') && !feat.has('tonneau') && !feat.has('openTop') && !ds.noThird) { // noThird — הפנס ב-PARTS
       const d = S.boxy ? L - 0.03 : S.k2 + 0.02;
       if (S.boxy) { const p = R(0, dm.H - 0.08); patch(B.lights, (u, v) => R((u - 0.5) * 0.36, dm.H - 0.09 + v * 0.025) || p, 4, 1, 0.006, L_TAILLED, RW); }
       else patch(B.lights, (u, v) => T(d + v * 0.02, (u - 0.5) * 0.34), 4, 1, 0.005, L_TAILLED, UP);
@@ -606,7 +606,7 @@ export function carTrim(S, info, B, glows, sf) {
     patch(B.detail, flR(-0.29, 0.29, rpy - 0.022, rpy + 0.135), 3, 1, 0.006, A.black, RW);
     patch(B.lights, flR(-0.26, 0.26, rpy, rpy + 0.11), 4, 1, 0.012, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateR }, RW, (u, v) => [u, v]);
     const by0 = ybR + 0.02, by1 = ybR + (big ? 0.18 : 0.12);
-    if (big || S.flatR) rear(-W * 0.43, W * 0.43, by0, by1, 0.005, A.trim, 12, 1);
+    if (bare) { /* PARTS */ } else if (big || S.flatR) rear(-W * 0.43, W * 0.43, by0, by1, 0.005, A.trim, 12, 1);
     else if (S.nu && ds.face) faceRear({ S, info, B, R, LP, patch, A, L_TAIL, ybR, rpy, feat, wAtR });
     else {
       // r4-gfx — האחור (מה שרואים הכי הרבה ממצלמת הנהיגה): דיפיוזר כהה בצורת טרפז עם צלעות, קו הפגוש, שולי דלת תא המטען
@@ -622,9 +622,9 @@ export function carTrim(S, info, B, glows, sf) {
       const barA = feat.has('chromeLine') || feat.has('chromeBumpers') || info.id === 'luxury' || (info.base || info.id) === 'taxi' ? A.chrome : A.gloss;
       if (ty0 - rpy > 0.17 || !TP.bar) rear(-0.31, 0.31, rpy + 0.142, rpy + 0.164, 0.012, barA, 6, 1);
     }
-    for (const sx of [-1, 1]) rear(sx * W * 0.36, sx * W * 0.43, by1 + 0.02, by1 + 0.045, 0.007, A.refl, 1, 1);
+    if (!bare) for (const sx of [-1, 1]) rear(sx * W * 0.36, sx * W * 0.43, by1 + 0.02, by1 + 0.045, 0.007, A.refl, 1, 1);
     // טנדר: פגוש מדרגה מתחת לדלת האחורית, וידית באמצע הדלת
-    if (S.flatR && !feat.has('chromeBumpers')) {
+    if (S.flatR && !feat.has('chromeBumpers') && !bare) {
       const pr = R(0, gc + 0.36);
       B.detail.rbox(0, gc + 0.33, pr[2] + 0.06, W * 0.94, 0.17, 0.17, 0.035, A.metalD, 2);
       B.detail.box(0, gc + 0.42, pr[2] + 0.13, W * 0.5, 0.012, 0.05, A.black);
@@ -636,7 +636,7 @@ export function carTrim(S, info, B, glows, sf) {
       for (const fx of [-0.3, -0.15, 0.15, 0.3]) { const p = R(fx * W, (dy0 + dy1) / 2); B.detail.box(fx * W, (dy0 + dy1) / 2 - 0.01, p[2] - 0.1, 0.014, dy1 - dy0, 0.28, A.trim); }
     }
     // פליטה
-    if (!info.ev && !big && !ds.noPipe && !(info.tune && info.tune.exhaust)) { // noPipe — הפליטה ב-PARTS (looks_c) // אגזוז של המוסך — mesh_tune.js
+    if (!info.ev && !big && !bare && !ds.noPipe && !(info.tune && info.tune.exhaust)) { // noPipe — הפליטה ב-PARTS (looks_c) // אגזוז של המוסך — mesh_tune.js
       const ey = Math.max(gc + 0.11, ybR + 0.075);
       const xs = feat.has('centerExhaust') ? [-0.09, -0.03, 0.03, 0.09] : feat.has('quad') ? [-W * 0.38, -W * 0.3, W * 0.3, W * 0.38] : SPORTY.has(info.id) || info.id === 'luxury' ? [-W * 0.34, W * 0.34] : [-W * 0.3];
       for (const [x, ey1, er] of ds.ex || xs.map((x) => [x, ey, 0.038])) { // ds.ex — [[x, y, רדיוס]…]: פליטה במקום אחר (looks_c)
@@ -672,6 +672,7 @@ export function carTrim(S, info, B, glows, sf) {
     const md = mirrorD(S, info), onDoor = doorPlan(S, info);
     for (const sx of [-1, 1]) {
       const from = nowAt(B);
+      if (ds.noGap) continue; // המראות על מסגרת השמשה (PARTS)
       if (S.nu) { faceMirror({ S, info, B, SD, md, A, paint, amberL, patch }, sx); if (onDoor) markDoor(B, from, sx < 0 ? 1 : 2); continue; }
       const yb0 = belt + (big ? 0.25 : 0.02);
       const p = SD(md, yb0, sx);
@@ -696,7 +697,7 @@ export function carTrim(S, info, B, glows, sf) {
     }
   }
   // ידיות דלתות (שטוחות, בצבע או כרום) מעל קו הכתף
-  if (doorPlan(S, info) && !ds.cab) {
+  if (doorPlan(S, info) && !ds.cab && !ds.noGap) { // noGap — גיגית בלי קווי דלת ובלי ידיות (באגי)
     const handleA = feat.has('chromeLine') || feat.has('chromeBumpers') ? A.chrome : paint;
     const yH = belt - (big ? 0.2 : 0.085);
     for (const sx of [-1, 1]) for (const dr of doorPlan(S, info).list) {
@@ -719,16 +720,16 @@ export function carTrim(S, info, B, glows, sf) {
   }
   // ציפוי פנימי של הקשתות: לוח כהה (בלי לראות דרך הרכב)
   for (const da of S.AX) {
-    if (info.cabOnly && da > S.L) continue;
+    if ((info.cabOnly && da > S.L) || bare) continue;
     for (const sx of [-1, 1]) {
       const x = sx * (W / 2 - info.tw - 0.07);
       let top = Math.min(S.r * 2 + 0.06, S.ytop(da) - 0.08);
       for (let q = -1; q <= 1; q += 0.25) top = Math.min(top, sf.topY(Math.max(0.01, Math.min(L - 0.01, da + q * S.ra)), Math.abs(x) + 0.02) - 0.05);
-      const bot = S.r * 0.3;
+      const bot = S.nu && S.nu.liner ? S.nu.liner : S.r * 0.3; // liner — תחתית הציפוי, כשהסרנים גלויים מתחת
       if (top > bot + 0.1) B.detail.box(x, (top + bot) / 2, da - L / 2, 0.02, top - bot, S.ra * 2, A.under);
     }
   }
-  if (kind === 'car' && !info.cabOnly) archLips(S, info, B, sf);
+  if (kind === 'car' && !info.cabOnly && !(S.nu && (S.nu.y0 || S.nu.liner))) archLips(S, info, B, sf);
   // מגבים על בסיס השמשה
   if (S.k1 - S.k0 > 0.15) {
     const d = S.k0 + 0.03;
@@ -739,7 +740,7 @@ export function carTrim(S, info, B, glows, sf) {
 
   liveries(S, info, B, sf, false);
   extraFeat(S, info, B, glows, sf, { F, R, SD, T, FW, RW, UP });
-  const PX = partsOf(info); if (PX) PX(partKit(0, { S, info, B, F, R, SD, T, LP, flare, glows }));
+  const PX = partsOf(info); if (PX) PX(partKit(0, { S, info, B, F, R, SD, T, LP, flare, glows, ex: (p) => (glows.ex || (glows.ex = [])).push(p) }));
   luxFeat(S, info, B, sf, 0, { patch, fixed, paint, ellipsoid, A, sf: { T, SD } });
 
   // ================= הגג ופריטים מיוחדים =================
@@ -1120,7 +1121,7 @@ export function lodTrim(S, info, B, glows, level) {
       if (TP.round) for (const [x, cy, r] of TP.round) patch(B.lights, (u, v) => R(sx * (x + (u - 0.5) * 1.7 * r), cy + (v - 0.5) * 1.7 * r), 1, 1, 0.008, L_TAIL, RW);
       else patch(B.lights, (u, v) => R(sx * lerp(TP.x0, TP.x1, u), tailShape(TP, u, v)), n, 1, 0.012, L_TAIL, RW, (u, v) => [u, v]);
     }
-    if (level === 1 && !info.cabOnly && info.kind !== 'bus') {
+    if (level === 1 && !info.cabOnly && info.kind !== 'bus' && !info.ds.noGap) {
       const md = mirrorD(S, info), p = [sx * S.section(md).hw, dm.belt + 0.04, md - L / 2];
       B.shell.box(p[0] + sx * 0.1, p[1] + 0.05, p[2] + 0.05, 0.18, 0.1, 0.08, paint);
     }

@@ -61,7 +61,7 @@ export function makeShape(dm, ds, kind) {
   const nv = (k, d) => (nu && nu[k] != null ? nu[k] : d);
   const big = !isCar || (H > 2.2 && !(nu && nu.small));
   const AX = nu && nu.ax ? nu.ax : [dA, dB], topP = nu && nu.top ? pchip(nu.top) : null, shP = nu && nu.sh ? pchip(nu.sh) : null, widP = nu && nu.wid ? pchip(nu.wid) : null; // r9-cars-c: קווים מפורשים
-  const gc = dm.gc, belt = dm.belt, nose = dm.nose, tail = dm.tail;
+  const gc = nv('y0', dm.gc), belt = dm.belt, nose = dm.nose, tail = dm.tail; // y0 — תחתית הגוף גבוהה מהשלדה (מפלצת גלגלים, r9-cars-c)
   // רדיוס הקשת: הגלגל + מרווח (רכבי שטח — מרווח גדול יותר)
   const gap = big ? 0.055 : H > 1.6 ? 0.06 : 0.04;
   const ra = r + gap;
