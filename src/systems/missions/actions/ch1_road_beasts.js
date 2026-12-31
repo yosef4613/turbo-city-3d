@@ -166,14 +166,15 @@ export function melons(ctx, b) {
   let q = null, W = null; for (let m = from; m < from + 90 && !q; m += 10) { const x = ctx.ahead(m, 0), w = x && roadAt(E, x.x, x.z); if (x && w && !w.bridge) { const c = rel(x, w.lane, 0); if (!V.nearest(c.x, c.z, 9)) { q = x; W = w; } } }
   if (!q || R.lens[R.lens.length - 1] - q.s < 150) return null;
   const c = roadCar(E, 'workpickup', R.path, q.s, W.lane, { color: BT ? 0xf2f2ee : 0x3f7f4a, speed: 6 }); if (!c) return null;
-  const N = BT ? 18 : 16, LOAD = BT ? 19 : 30, /* אבטיח אמיתי: 28–34 ס"מ, ולכן יותר מהם */ r = rand(19 + Math.round(q.x)), mp = BT ? null : melonPart(), one = BT ? BTN.map(buttonPart) : null, T = [], pc = (i) => (BT ? one[i % 7] : mp); let crushed = 0, told = false; for (let i = 0; i < N; i++) T.push(pc(i)); for (let i = 0; i < N; i++) T.push(BT ? snapPart(BTN[i % 7]) : splatPart(r)); for (let i = 0; i < LOAD; i++) T.push(pc(i)); T.push(crate());
+  const N = BT ? 18 : 16, LOAD = BT ? 19 : 30, // אבטיח אמיתי: 28–34 ס"מ, ולכן יותר מהם
+    r = rand(19 + Math.round(q.x)), mp = BT ? null : melonPart(), one = BT ? BTN.map(buttonPart) : null, T = [], pc = (i) => (BT ? one[i % 7] : mp); let crushed = 0, told = false; for (let i = 0; i < N; i++) T.push(pc(i)); for (let i = 0; i < N; i++) T.push(BT ? snapPart(BTN[i % 7]) : splatPart(r)); for (let i = 0; i < LOAD; i++) T.push(pc(i)); T.push(crate());
   let at = { x: q.x, z: q.z }, fl = flock(E, 'road-melons', at, T, N), t = 0, ph = 'drive', drop = 0, dt0 = 0, near = 999, center = null, away = 0; const L = [], sp = V.spec('workpickup'), OUT = V.object3d(c.vid);
   function crate() { const K = part(), w = 0.82, l = 1.12, col = 0xb98a4e; for (const s of [-1, 1]) for (let k = 0; k < 3; k++) K.add(G.box(0.05, 0.13, l * 2), col, [s * w, 0.1 + k * 0.17, 0]).add(G.box(w * 2, 0.13, 0.05), col, [0, 0.1 + k * 0.17, s * l]); return K; }
   for (let i = 0; i < N; i++) { fl.hide(i); fl.hide(N + i); }
   // מיקום בארגז (מקומי לרכב: x ימינה, z אחורה) ← עולם
   const w3 = (lx, ly, lz) => { const v = c.v, h = v.heading, f = -lz; return { x: v.x + Math.cos(h) * lx + Math.sin(h) * f, z: v.z + Math.sin(h) * lx - Math.cos(h) * f, y: groundY(E, v.x, v.z) + ly }; };
-  const bed = { y: 0.86, z: sp.len / 2 - 1.28 }, load = Array.from({ length: LOAD }, (_, i) => (BT ? { x: ((i % 4) - 1.5) * 0.39, y: bed.y + 0.24 + (i > 7 ? 0.36 : 0) + (i > 15 ? 0.3 : 0), z: bed.z + (Math.floor(i / 4) % 3 - 1) * 0.62 + (i > 7 ? 0.25 : 0), r: 0.23 + r() * 0.03, a: r() * 6, on: true } :
-    { x: ((i % 5) - 2) * 0.32 + (r() - 0.5) * 0.03 + (i > 24 ? 0.1 : 0), y: bed.y + 0.19 + (i > 24 ? 0.25 : 0), z: bed.z + (i > 24 ? (r() - 0.5) * 1.4 : (Math.floor(i / 5) - 2) * 0.42), r: 0.14 + r() * 0.03, a: r() * 6, on: true }));
+  const bed = { y: 0.86, z: sp.len / 2 - 1.28 }, load = Array.from({ length: LOAD }, (_, i) => (BT ? { x: ((i % 4) - 1.5) * 0.39, y: bed.y + 0.24 + (i > 7 ? 0.36 : 0) + (i > 15 ? 0.3 : 0), z: bed.z + (Math.floor(i / 4) % 3 - 1) * 0.62 + (i > 7 ? 0.25 : 0), r: 0.23 + r() * 0.03, a: r() * 6, on: true }
+      : { x: ((i % 5) - 2) * 0.32 + (r() - 0.5) * 0.03 + (i > 24 ? 0.1 : 0), y: bed.y + 0.19 + (i > 24 ? 0.25 : 0), z: bed.z + (i > 24 ? (r() - 0.5) * 1.4 : (Math.floor(i / 5) - 2) * 0.42), r: 0.14 + r() * 0.03, a: r() * 6, on: true }));
   return makeShow(E, {
     at: () => center || c.v,
     gone: () => !c.get() && !center,

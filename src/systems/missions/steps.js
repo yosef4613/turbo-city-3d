@@ -569,7 +569,7 @@ const chase = {
       if (!E.isTrafficAi(st.vid)) {
         const out = st.drv.control(v, dt, want);
         E.api('vehicles').setControls(st.vid, out.controls);
-        if (out.teleport && d > 30) E.api('vehicles').teleport(st.vid, out.teleport);
+        if (out.teleport && (d > 30 || out.jam > 1)) E.api('vehicles').teleport(st.vid, out.teleport);
       } else st.drv.control(v, dt, 0);
     } else E.api('vehicles').setControls(st.vid, { brake: 1, handbrake: 1 });
     if (!st.go) return null;
@@ -649,7 +649,7 @@ const follow = {
     if (!E.isTrafficAi(st.vid)) {
       const out = st.drv.control(v, dt, want);
       E.api('vehicles').setControls(st.vid, out.controls);
-      if (out.teleport && d > 20) E.api('vehicles').teleport(st.vid, out.teleport);
+      if (out.teleport && (d > 20 || out.jam > 1)) E.api('vehicles').teleport(st.vid, out.teleport);
     } else st.drv.control(v, dt, 0);
     if (!st.mid && st.drv.progress() > st.total / 2) { st.mid = true; if (s.onMid) E.say(M, s.onMid); }
     for (const x of st.sayAt) {

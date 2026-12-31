@@ -56,7 +56,7 @@ export function withSynagogue(lm, { world, env, ctx }) {
   function exit() { return T.inner ? T.inner.exit() : false; }
   // קו הסף: 1.3 מ' לפני מישור הדלת (שם השחקן נעצר בקיר). out — אל הרחבה
   const o0 = toWorld(0, 0), o1 = toWorld(0, 1), out = [o1[0] - o0[0], o1[1] - o0[1]];
-  const doors0 = toWorld(0, SYN.hall.s1 + 1.5), doors = DOORS.map((v, i) => walkDoor(ctx, { id: 'synagogue-' + i, name: SYN.name, at: toWorld(v, SYN.hall.s1 + 1.5), out, halfW: 2.1, y: F, side: 'enter', open: closed, preload: () => { preload(); }, go: () => { enter(); } }));
+  const doors0 = toWorld(0, SYN.hall.s1 + 1.5), doors = DOORS.map((v, i) => walkDoor(ctx, { id: 'synagogue-' + i, name: SYN.name, at: toWorld(v, SYN.hall.s1 + 1.5), out, halfW: 2.1, y: F, spots: DOORS.map((q) => { const p = toWorld(q, SYN.hall.s1 + 1.5); return { x: p[0], z: p[1] }; }), side: 'enter', preload: () => { preload(); }, go: () => { enter(); } }));
 
   const amt = [0, 0, 0];
   function doorAmount() { for (let i = 0; i < 3; i++) amt[i] = doors[i].amount; return amt; }

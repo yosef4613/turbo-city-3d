@@ -1366,6 +1366,7 @@
     },
     {
      "id": "m05.s7",
+     "hop": {"left": 650, "label": "דלג לשדה התעופה"},
      "type": "deliver",
      "hint": "קח את הנוסע לטרמינל",
      "pickup": "police_hq",

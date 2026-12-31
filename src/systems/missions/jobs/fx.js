@@ -68,18 +68,19 @@ export function beam(o, a, b, r) {
 }
 
 // שלט טקסט קטן (קנבס) — בלי קובצי תמונה
-export function textSign(lines, { w = 2.4, h = 0.8, bg = '#ffffff', fg = '#c8102e', cross = false } = {}) {
+export function textSign(lines, { w = 2.4, h = 0.8, bg = '#ffffff', fg = '#c8102e', magen = false } = {}) {
   const cv = document.createElement('canvas');
   cv.width = 512; cv.height = Math.round(512 * (h / w));
   const g = cv.getContext('2d');
   g.fillStyle = bg; g.fillRect(0, 0, cv.width, cv.height);
   g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
   const n = lines.length;
-  const cx = cross ? cv.width * 0.42 : cv.width / 2;
-  lines.forEach((t, i) => { g.font = `bold ${i === 0 ? 72 : 46}px Arial, sans-serif`; g.fillText(t, cx, (cv.height * (i + 0.5)) / n); });
-  if (cross) {
-    const s = cv.height * 0.6, x = cv.width - s - 24, y = (cv.height - s) / 2;
-    g.fillRect(x + s / 3, y, s / 3, s); g.fillRect(x, y + s / 3, s, s / 3);
+  const R = magen ? cv.height * 0.28 : 0, W = cv.width - (magen ? R * 2 + 44 : 0), cx = W / 2; // R: רדיוס המגן דוד, W: מה שנשאר לכיתוב
+  lines.forEach((t, i) => { g.font = `bold ${i === 0 ? 72 : 46}px Arial, sans-serif`; g.fillText(t, cx, (cv.height * (i + 0.5)) / n, magen ? W - 28 : undefined); });
+  if (magen) { // מגן דוד אדום, כמו על האמבולנס: שני משולשים בקו
+    const x = cv.width - R - 26, y = cv.height / 2;
+    g.strokeStyle = fg; g.lineWidth = R * 0.2; g.lineJoin = 'miter';
+    for (const up of [-1, 1]) { g.beginPath(); for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3; g.lineTo(x + Math.sin(a) * R, y + up * Math.cos(a) * R); } g.closePath(); g.stroke(); }
   }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
