@@ -21,7 +21,8 @@ for (let r = 0; r < +rounds; r++) for (let k = 0; k < SPOTS.length; k++) for (co
   }, SPOTS[k].slice(1));
   const o = R[i][k]; o.gpu.push(m.gpu); o.cpu.push(m.cpu); o.calls = m.calls; o.tris = m.tris;
 }
-let sa = 0, sb = 0, ca = 0, cb = 0; const pc = (a, b) => `${b >= a ? '+' : ''}${((b / a - 1) * 100).toFixed(1)}%`;
-SPOTS.forEach((s, k) => { const a = R[0][k], b = R[1][k], ga = med(a.gpu), gb = med(b.gpu); sa += ga; sb += gb; ca += med(a.cpu); cb += med(b.cpu); console.log(`${s[0]}: ציור ${ga.toFixed(1)} → ${gb.toFixed(1)} מ"ש (${pc(ga, gb)}) · צעד ${med(a.cpu).toFixed(2)} → ${med(b.cpu).toFixed(2)} · קריאות ${a.calls} → ${b.calls} · משולשים ${Math.round(a.tris / 1000)}k → ${Math.round(b.tris / 1000)}k`); });
-console.log(`סך הכול: ציור ${pc(sa, sb)} · צעד ${pc(ca, cb)}`);
+const mid = (a) => { const b = [...a].sort((x, y) => x - y), n = b.length; return n % 2 ? b[n >> 1] : (b[n / 2 - 1] + b[n / 2]) / 2; };
+const pc = (a, b) => `${b >= a ? '+' : ''}${((b / a - 1) * 100).toFixed(1)}%`, sum = (i, k, f) => R[i].reduce((v, o) => v + f(o[k]), 0);
+SPOTS.forEach((s, k) => { const a = R[0][k], b = R[1][k]; console.log(`${s[0]}: ציור — מינימום ${med(a.gpu).toFixed(1)} → ${med(b.gpu).toFixed(1)} (${pc(med(a.gpu), med(b.gpu))}), חציון ${mid(a.gpu).toFixed(1)} → ${mid(b.gpu).toFixed(1)} מ"ש (${pc(mid(a.gpu), mid(b.gpu))}) · צעד ${mid(a.cpu).toFixed(2)} → ${mid(b.cpu).toFixed(2)} · קריאות ${a.calls} → ${b.calls} · משולשים ${Math.round(a.tris / 1000)}k → ${Math.round(b.tris / 1000)}k`); });
+for (const [n, f] of [['מינימום', med], ['חציון', mid]]) console.log(`סך הכול (${n}): ציור ${pc(sum(0, 'gpu', f), sum(1, 'gpu', f))} · צעד ${pc(sum(0, 'cpu', f), sum(1, 'cpu', f))} (${sum(0, 'cpu', f).toFixed(2)} → ${sum(1, 'cpu', f).toFixed(2)} מ"ש ל-10 מקומות)`);
 await browser.close(); for (const p of P) await p.s.close();
