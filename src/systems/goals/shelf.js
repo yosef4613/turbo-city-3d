@@ -78,7 +78,7 @@ export function createShelf({ ctx, call, cups, dayText }) {
       if (!spot) return; // ארונות: הבית עצמו מציע F (house8 · trophy)
       if (++t % 3) { if (near && input.pressed('action')) { const w = call('home', 'walker'); if (w) use(w); } return; }
       const w = call('home', 'walker'); if (!w || w.f !== spot.f || w.climbing) { if (near) { near = false; prompt(null); } return; }
-      const dx = w.x - spot.x, dz = w.z - spot.z, out = dx * spot.nx + dz * spot.nz, u = dx * spot.nz - dz * spot.nx, other = acts.some((a) => Math.hypot(a.x - w.x, a.z - w.z) < 0.78), is = !other && out > 0 && out < REACH + (spot.high ? 0.7 : 0) && Math.abs(u) < spot.w / 2 + 0.3 && !call('ui', 'isOpen');
+      const dx = w.x - spot.x, dz = w.z - spot.z, out = dx * spot.nx + dz * spot.nz, u = dx * spot.nz - dz * spot.nx, face = -(Math.sin(w.yaw) * spot.nx - Math.cos(w.yaw) * spot.nz) > 0.9, other = acts.some((a) => !(face && a.act === 'sit') && Math.hypot(a.x - w.x, a.z - w.z) < 0.78), is = !other && out > 0 && out < REACH + (spot.high ? 0.7 : 0) && Math.abs(u) < spot.w / 2 + 0.3 && !call('ui', 'isOpen');
       if (is && (!near || t % 60 === 0)) { const n = won(0).length, of = slots.length; prompt({ keys: ['F'], text: n ? 'הגביעים שלך' : 'מדף הגביעים', sub: n ? `${n} מתוך ${of}` : 'עוד מחכה לגביע הראשון' }); }
       if (!is && near && !other) prompt(null);
       near = is; if (near && input.pressed('action')) use(w);
