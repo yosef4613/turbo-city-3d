@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { createBuilder, K } from '../geom.js';
 
-const SEE = 45, DIRTY = 0.22, hash = (a) => { const s = Math.sin(a * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); }, head = (dx, dz) => Math.atan2(dx, -dz), ph3 = ['להרטיב', 'להקציף', 'לשטוף'];
+const SEE = 30, DIRTY = 0.22, hash = (a) => { const s = Math.sin(a * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); }, head = (dx, dz) => Math.atan2(dx, -dz), ph3 = ['להרטיב', 'להקציף', 'לשטוף'];
 
 export function createYardCars({ ctx, call, say, hint, sfx, open }) {
   let L = null, near = false, box = null, at = null, key = '', chk = 0, act = false, busy = null, list = [], T = 0, back = null; // back — רכב שנרחץ ועומד בחצר: חוזר לחניה כשהולכים

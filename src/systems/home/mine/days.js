@@ -7,7 +7,7 @@ import * as D from '../life/dishes.js';
 import { piece } from '../../../shared/furnish.js';
 import { LETTERS, letter, letterArt } from './letters.js';
 
-const EVERY = 38, FIRST = 14, SEE = 55, BIRDS = 30, MAN = 'home-neighbor', WORK = /^(job|fishing|farm|rental|road|safari|dive|sky|air|fire|business:(?!sell))/; // שעות משחק בין אירוע לאירוע
+const EVERY = 38, FIRST = 14, SEE = 40, BIRDS = 28, MAN = 'home-neighbor', WORK = /^(job|fishing|farm|rental|road|safari|dive|sky|air|fire|business:(?!sell))/; // שעות משחק בין אירוע לאירוע
 const LOOK = { name: 'פנחס השכן', outfit: { top: 'vest', shirt: '#e9efe6', main: '#4a6b4a', trousers: '#3a3630', trim: '#d8c89a', shoes: '#2a2420' }, accessories: ['kippah', 'glasses'], beard: { style: 'full', color: '#b8b2a8' }, hair: { style: 'short', color: '#b8b2a8' }, height: 1.7 };
 const ORDER = ['bird', 'neighbor', 'pipe', 'bird', 'fuse', 'neighbor'], ASK = [
   { k: 'egg', n: 2, what: 'שתי ביצים', L: 'שלום, שכן! אני באמצע עוגה, ובמקרר יש רק אור. יש לך שתי ביצים?', ok: 'מציל! העוגה תגיע גם אליך.' },
