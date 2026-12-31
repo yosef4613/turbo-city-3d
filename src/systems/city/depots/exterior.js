@@ -34,11 +34,13 @@ export function buildDepots(world, T) {
   const numCell = new Map(), num = (n, bg = C.navy, fg = '#ffffff') => { const k = n + bg; if (!numCell.has(k)) numCell.set(k, cell(128, 128, (g, W, Hh) => { g.fillStyle = bg; g.fillRect(0, 0, W, Hh); g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(6, 6, W - 12, Hh - 12); txt(g, String(n), W / 2, Hh / 2 + 5, 86, fg); }, 128)); return numCell.get(k); };
 
   // עמוד תאורה גבוה: ארבעה פנסים לבנים, ואור על האספלט
-  const mast = (x, z, h = 13) => {
+  const mast = (x, z, h = 14) => {
     const y = H(x, z); cyl(WORLD, x, z, y - 0.2, 0.42, 0.42, 0.9, C.yellow, CONC); cyl(WORLD, x, z, y + 0.7, 0.17, 0.1, h - 0.7, C.steel, PL, { noTop: true }); box(WORLD, x, z, y + h - 0.1, 2.6, 0.16, 0.14, C.steel); box(WORLD, x, z, y + h - 0.1, 0.16, 2.6, 0.14, C.steel);
     for (const [a, b] of [[-1.1, 0], [1.1, 0], [0, -1.1], [0, 1.1]]) box(WORLD, x + a, z + b, y + h - 0.32, 0.62, 0.62, 0.2, C.cool, LAMP, { bottom: true, topCol: col(C.dark) });
-    env.addCollider({ minX: x - 0.42, maxX: x + 0.42, minZ: z - 0.42, maxZ: z + 0.42, h: 3, id: 'depot:mast', y0: y - 0.2, y1: y + 3 }); if (env.spots) env.spots.push([x, z, 21, 0xeef4ff, 0.85, LAMP_LED, h]);
+    env.addCollider({ minX: x - 0.42, maxX: x + 0.42, minZ: z - 0.42, maxZ: z + 0.42, h: 3, id: 'depot:mast', y0: y - 0.2, y1: y + 3 }); if (env.spots) env.spots.push([x, z, 30, 0xeef4ff, 0.85, LAMP_LED, h]);
   };
+  // האור של עמודי התאורה על המעברים: אותה טקסטורת שלוליות של פנסי הרחוב (lamps.js) — בלי אורות חיים, ובלי הילה (אין שם פנס)
+  const flood = (P) => { for (const [x, z] of P) (env.flood || (env.flood = [])).push({ x, z, y: H(x, z) + 10, h: 10, sel: LAMP_LED, r: 27, noHalo: true }); };
   // גדר רשת: מסד בטון, עמודים ושלושה מוטות
   const fence = (A, pts) => { for (let i = 0; i + 1 < pts.length; i++) {
     const [a, b] = [pts[i], pts[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 6)), al = Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]);
@@ -74,7 +76,7 @@ export function buildDepots(world, T) {
     for (const z of [a1, a2]) for (let x = 986; x < 1092; x += 6) line(A, [x, z], [x + 3, z], 0.13); for (let x = 998; x < 1088; x += 28) { arrow(A, x, a1 + 2.6, 1, 0); arrow(A, x + 8, a1 - 2.6, -1, 0); arrow(A, x, a2 + 2.6, 1, 0); arrow(A, x + 8, a2 - 2.6, -1, 0); }
     line(A, [G.x, R.z0 + 1], [G.x, G.z - 4], 0.13); line(A, [G.x, G.z + 4], [G.x, R.z1 - 1], 0.13); line(A, [G.x + 0.9, G.z + 5], [G.x + 5.6, G.z + 5], 0.4); line(A, [G.x - 0.9, G.z - 5], [G.x - 5.6, G.z - 5], 0.4); arrow(A, G.x + 3, G.z + 9, 0, -1); arrow(A, G.x - 3, G.z + 9, 0, 1);
     hedge(998, 2430.6, 1040.5, 2434.4); hedge(1047.5, 2430.6, 1088.5, 2434.4);
-    for (const m of D.masts) mast(m[0], m[1]);
+    for (const m of D.masts) mast(m[0], m[1]); flood([a1, a2].flatMap((z) => [980, 1006, 1032, 1058, 1084].map((x) => [x, z])).concat([[1044, 2478], [1070, 2468], [966, 2456], [966, 2416]]));
     cross(A, 1038.4, 1049.6, 2494.6, 2499.6);
     gate(G.x, G.z, G.half, true, title(D.name, 'סמיטריילרים · מכליות · משאיות', C.navy, '#ffffff', C.amber));
     wash(D.wash, title('שטיפת משאיות', '', C.blue, '#ffffff', '#7fe6f0', 768, 136)); arrow(A, D.wash.x1 + 6, D.wash.z, -1, 0); arrow(A, D.wash.x0 - 6, D.wash.z, -1, 0);
@@ -91,7 +93,7 @@ export function buildDepots(world, T) {
     cross(A, 1982.2, 1986.6, R.z0 + 0.3, R.z1 - 0.3);
     [1047, 1076.5].forEach((z, r) => { const n = BUS_ROWS[r].length; for (let i = 0; i <= n; i++) line(A, [2024 + (i - 0.5) * 3.95, z - 6.6], [2024 + (i - 0.5) * 3.95, z + 6.8], 0.12); line(A, [2024 - 1.97, z + 6.8], [2024 + (n - 0.5) * 3.95, z + 6.8], 0.12, C.yellow); });
     for (let x = 2016; x < 2134; x += 6) line(A, [x, G.z], [x + 3, G.z], 0.13); for (const x of [2030, 2062, 2094]) { arrow(A, x, G.z + 2.8, 1, 0); arrow(A, x + 6, G.z - 2.8, -1, 0); arrow(A, x, 1061.6, 1, 0); } line(A, [1986, G.z], [1990.4, G.z], 0.13); line(A, [1998, G.z], [2010, G.z], 0.13);
-    for (const m of D.masts) mast(m[0], m[1], 12); gate(G.x, G.z, G.half, false, title(D.name, 'אוטובוסי טורבו', '#17181c', C.amber, C.amber)); wash(D.wash, title('שטיפת אוטובוסים', '', '#17181c', '#ffffff', C.amber, 768, 136));
+    for (const m of D.masts) mast(m[0], m[1], 12); flood([2026, 2052, 2078, 2104, 2128].flatMap((x) => [[x, 1062], [x, 1094]]).concat([[1994, 1095]])); gate(G.x, G.z, G.half, false, title(D.name, 'אוטובוסי טורבו', '#17181c', C.amber, C.amber)); wash(D.wash, title('שטיפת אוטובוסים', '', '#17181c', '#ffffff', C.amber, 768, 136));
     // המשרד: סדרן העבודה
     { const o = D.office, [[x0, z0], , [x1, z1]] = o.poly, x = (x0 + x1) / 2, z = (z0 + z1) / 2, y = Y(x, z); box(A, x, z, y - 0.5, x1 - x0, z1 - z0, o.h + 0.5, C.cream); box(A, x, z, y + o.h, x1 - x0 + 0.7, z1 - z0 + 0.7, 0.3, '#17181c', PL, { bottom: true, topCol: col('#8f8b80') }); for (const u of [x0 + 2.4, x0 + 5.6, x1 - 1.9]) { box(A, u, z0 - 0.02, y + 1.05, 2.3, 0.06, 1.4, '#7f9fb0', [K.CURTAIN, 299, 1.4, 12]); box(A, u, z0 - 0.06, y + 0.95, 2.5, 0.12, 0.1, '#17181c'); } box(A, x0 + 8.4, z0 - 0.03, y, 1.1, 0.08, 2.2, '#17181c'); box(A, x0 + 8.4, z0 - 0.5, y + 2.4, 1.9, 1, 0.1, C.amber, PL, { bottom: true });
       sign(A, title('סדרן העבודה', '', '#17181c', C.amber, C.amber, 640, 128), 3.4, 0.68, x0 + 4, z0 - 0.09, y + 3.05, [0, -1]); solid(A, x0, z0, x1, z1, o.h, o.id); }
@@ -116,7 +118,7 @@ export function buildDepots(world, T) {
     // הגגון: לוח לבן דק עם מצח ענבר, עמודים, ותאורה קרירה מתחת
     const um = (k.u0 + k.u1) / 2, uw = k.u1 - k.u0 + 1, vm = (r.v0 + r.v1) / 2, vd = r.v1 - r.v0; box(A, um, vm, top, uw, vd, 0.34, C.white, PL, { bottom: true, topCol: col('#c9ccc9') }); box(A, um, r.v1 + 0.04, top + 0.02, uw + 0.04, 0.1, 0.24, C.amber, GLOW); box(A, um, vm, top + 0.34, uw * 0.96, 1.2, 0.5, C.navy);
     for (let i = 0; i < 5; i++) { const u = D.bay0 - D.pitch / 2 + i * D.pitch * 2; cyl(A, u, 5.2, y - 0.2, 0.2, 0.2, top - y + 0.2, C.navy, PL, { noTop: true }); solid(A, u - 0.22, 4.98, u + 0.22, 5.42, 3, 'col'); for (const s of [-1, 1]) rod(A, [u, 5.2, top - 1.3], [u, 5.2 + s * 2.4, top], 0.12, C.navy); }
-    for (let i = 0; i < D.bays; i++) { for (const v of [4, 10.4]) box(A, bayU(i), v, top - 0.05, 2.8, 0.34, 0.05, C.cool, LAMP, { bottom: true }); if (env.spots && i % 2 === 0) { const p = stW(bayU(i) + 2, 8); env.spots.push([p[0], p[1], 12, 0xf2f6ff, 0.8, LAMP_LED, r.h]); } }
+    for (let i = 0; i < D.bays; i++) { for (const v of [4, 10.4]) box(A, bayU(i), v, top - 0.05, 2.8, 0.34, 0.05, C.cool, LAMP, { bottom: true }); if (env.spots && i % 4 === 1) { const p = stW(bayU(i) + 2, 8); env.spots.push([p[0], p[1], 15, 0xf2f6ff, 0.8, LAMP_LED, r.h]); } }
     addDry('bus-platforms', [stW(k.u0, r.v0), stW(k.u1, r.v0), stW(k.u1, r.v1), stW(k.u0, r.v1)], y - 1, top);
     // ספסלים ופחים
     for (const i of [0, 1, 2, 4, 5, 6]) { const u = bayU(i) + D.pitch / 2; if (i % 2 === 1) continue; box(A, u, 3.4, y + 0.42, 2.4, 0.5, 0.08, '#a9774a'); box(A, u, 3.12, y + 0.62, 2.4, 0.06, 0.42, '#a9774a'); for (const s of [-0.95, 0.95]) box(A, u + s, 3.4, y, 0.1, 0.44, 0.44, C.steel); solid(A, u - 1.2, 3.1, u + 1.2, 3.66, 0.9, 'bench'); } for (const u of [2.2, 22, 41.4]) cyl(A, u, 3.3, y, 0.28, 0.32, 0.85, C.teal, PL, undefined, 10);
@@ -133,6 +135,6 @@ export function buildDepots(world, T) {
     W2(42.9, 10, 43.5, 41.5); W2(0.2, 49, 32.4, 49.7); W2(-0.2, 15, 0.4, 28.2);
     // הביתן: סדרן ומודיעין
     { const u = (o.u0 + o.u1) / 2, v = (o.v0 + o.v1) / 2, w = o.u1 - o.u0, d = o.v1 - o.v0; box(A, u, v, y - 0.5, w, d, 1.5, C.navy); box(A, u, v, y + 1, w - 0.1, d - 0.1, 1.7, '#8fb4c8', [K.CURTAIN, 361, 1.7, 16], { noTop: true }); box(A, u, v, y + 2.7, w, d, o.h - 2.7, C.white); box(A, u, v, y + o.h, w + 1.4, d + 1.4, 0.26, C.navy, PL, { bottom: true, topCol: col('#c9ccc9') }); for (let i = 0; i <= 4; i++) for (const e of [o.v0, o.v1]) box(A, o.u0 + (w * i) / 4, e, y + 1, 0.12, 0.12, 1.7, C.white); sign(A, title('מודיעין וסדרן', '', C.navy, '#ffffff', C.amber, 640, 120), 5.4, 1, u, o.v0 - 0.03, y + 3.26, [0, -1], [0.16, 1]); solid(A, o.u0, o.v0, o.u1, o.v1, o.h, o.id); }
-    { const p = stW(21, 47); mast(p[0], p[1], 11); const q = stW(3, 30); void q; }
+    { const p = stW(21, 47); mast(p[0], p[1], 11); flood([[10, 30], [31, 28]].map(([u, v]) => stW(u, v))); }
   }
 }
