@@ -48,7 +48,7 @@ export const FIRE_AT = RING.map(([a, b], i) => (i === 0 ? { a: a + HT + 1.5, b: 
 
 // ---------- 5. הקו העתיק: main — הבור, side — הבריכה הצדדית ----------
 export const SIDE_MAX = 12, OVER = 9, TARGET = 7.5;
-export const VALVES = [{ s: JAR, act: 'fill', name: 'כד', text: 'ממלא את הבריכה הצדדית' }, { s: LADDER, act: 'join', name: 'סולם', text: 'מחבר את הבריכה לבור' }, { s: BUCKET, act: 'drain', name: 'דלי', text: 'מרוקן את הבור' }];
+export const VALVES = [{ s: BUCKET, act: 'drain', name: 'דלי', text: 'מרוקן את הבור', w: 'לרוקן' }, { s: LADDER, act: 'join', name: 'סולם', text: 'מחבר את הבריכה לבור', w: 'לחבר' }, { s: JAR, act: 'fill', name: 'כד', text: 'ממלא את הבריכה הצדדית', w: 'למלא' }]; // לא לפי סדר הפתרון
 export function valve(st, act) { let { main, side } = st; if (act === 'fill') side = SIDE_MAX; else if (act === 'drain') main = 0; else { const m = (main + side) / 2; main = side = m; } const over = main > OVER; if (over) main = OVER; return { main, side, over }; }
 export const levelY = (l) => F + 0.42 + l * 0.925;             // 7.5 → הקו הלבן שעל הקיר (F + 7.36)
 
