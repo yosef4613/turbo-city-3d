@@ -357,6 +357,7 @@ export default defineConfig({
             // (storyBase): קובץ בתוכה לא מייבא קובץ משימות שמחוץ לה, ולכן אין מעגל בין שני הקבצים (מעגל כזה כבר הפיל את הטעינה)
             { name: 'story-base', test: (id) => STORY_BASE.has(path.normalize(String(id).split('?')[0])), priority: 7, maxSize: 2_400_000 },
             { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5, maxSize: 3_600_000 },
+            { name: 'ui-brands', test: /src[\\/]systems[\\/]ui[\\/]apps[\\/]brand_data\.js$/, priority: 7 }, // איחוד 3.5: הלוגואים של הטלפון — נתונים בלבד, בלי תלות ב-ui; ui עבר 1.25 מ"ב
             { name: 'ui', test: /src[\\/]systems[\\/]ui[\\/]/, priority: 5, maxSize: 2_400_000 },
             // r4-gfx-inside2: החומר והאור המשותפים לכל הפנים (תלויים רק ב-three), והבתים — מחוץ ל-game, שהגיע לגבול 1.3 מ"ב
             { name: 'interior-shared', test: /src[\\/](shared[\\/]interior_(surf|cam)|core[\\/]walkdoor)\.js$/, priority: 9 },

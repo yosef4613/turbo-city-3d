@@ -736,7 +736,7 @@ export default function create() {
       if (st.pendingChoice) { const id = st.pendingChoice[0]; st.pendingChoice = null; ctx.emit('ui:choice', { id, choice: null, index: -1, label: null, expired: true, reason: 'mission' }); }
       const ch = st.newChapter; st.newChapter = null; // המשימה הראשונה בפרק: שם הפרק על הכרזה. קודם שם המשימה כיסה אותו באותו רגע, ואף שחקן לא ראה שהתחיל פרק (r8-ch8)
       if (!again && ch && ch.chapter === e.chapter) hud.showBanner({ k: 'פרק ' + ch.chapter + ' מתחיל', t: ch.title || '', s: e.title ? (ch.first === false ? 'המשימה: ' : 'המשימה הראשונה: ') + e.title : null, kind: 'gold', ms: 5600 });
-      else if (!again) hud.showBanner({ k: e.chapter ? 'פרק ' + e.chapter : e.kind === 'side' ? 'סיפור בעיר' : 'משימה חדשה', t: e.title || '', kind: 'gold', ms: 3400 });
+      else if (!again && !(e && e.resumed)) hud.showBanner({ k: e.chapter ? 'פרק ' + e.chapter : e.kind === 'side' ? 'סיפור בעיר' : 'משימה חדשה', t: e.title || '', kind: 'gold', ms: 3400 });
       phone.refresh();
     });
     on('mission:step', (e) => {
