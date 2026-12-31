@@ -5,7 +5,7 @@
 
 import { luxTypes } from './specs_lux.js';
 
-import { applyBodies } from './specs_body.js';
+import { applyBodies, applyFleet } from './specs_body.js';
 import { applyB } from './looks_b.js';
 import { AIR, AIR_ALIAS } from './air/types.js';
 export const PALETTE = {
@@ -550,6 +550,7 @@ applyBodies(T); // r9-cars: הגוף, החזית והאחור החדשים — �
     carrier_turbo: mk('carrier', 'TB-TR-05', 'מוביל רכבים טורבו', 'heavy'),
   });
 }
+applyFleet(T); // r9-cars: הקבינות ודגמי הצי
 applyB(T); // r9-cars-b: מסחריות, משאיות, גררים, אמבולנסים וכבאיות — כל דגם לפי רכב אמיתי אחד
 export const FLEET = Object.keys(T).filter((k) => T[k].livery === 'turbo');
 
