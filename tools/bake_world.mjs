@@ -17,11 +17,10 @@ import { extendWorld } from '../src/shared/bigbridges.js';
 import { addNorth } from '../src/shared/north.js';
 import { rasterSteps } from '../src/systems/world/masks.js';
 import { drain } from '../src/shared/slice.js';
+import { encodeNoWords } from '../src/shared/nowords.js';
 import { masksKey, MASK_KEYS, MASKS_FILE } from '../src/systems/world/baked.js';
 
-const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', NV64 = 'bcdfghjklmnpqrstvwzBCDFGHJKLMNPQRSTVWZ26789-_.~!*()$@#%&;:,=|?]+'; // data/voices/decode.js
-const MAP = new Map([...B64].map((c, i) => [c, NV64[i]]));
-const encode = (buf) => '^' + Buffer.from(buf).toString('base64').replace(/=+$/, '').replace(/./g, (c) => MAP.get(c));
+const encode = (buf) => encodeNoWords(buf); // המפענח: data/voices/decode.js
 
 // אותו עולם שהמשחק בונה לפני המסכות (systems/world/index.js · init). שינוי שם שלא נעשה כאן — הטביעה לא תתאים, והמשחק יחשב לבד
 export function worldAt(dir) {
