@@ -204,7 +204,7 @@ export class PullSet {
     this.n = 0; this.kind = []; this.M = []; this.tint = []; this.cls = []; this.sh = []; this.x = []; this.z = []; this.slot = [];
     this.mesh = null; this.row = null; this.lay = null; this.cap = 0; this.PC = 0;
     this.cx = 1e9; this.cz = 1e9; this.dirty = true; this.count = 0; this.shadowCount = 0;
-    this.radii = [500, 300, 1500, 1500, 1500, 260, 90, 200, 430]; this.grid = null; this.gridN = -1; this.free = []; this.cand = []; this.placed = []; this.lod = []; this.act = []; this.lodR = []; this.off = []; this.shadowR = 120; this.fine = []; this.watch = []; this.tick = 0;
+    this.radii = [500, 300, 1500, 1500, 1500, 260, 90, 200, 430]; this.grid = null; this.gridN = -1; this.free = []; this.cand = []; this.placed = []; this.lod = []; this.act = []; this.lodR = []; this.off = []; this.near = []; this.shadowR = 120; this.fine = []; this.watch = []; this.tick = 0;
   }
   // סוג לפי מפתח: mk() → [part, ...] (partOf) — נבנה פעם אחת
   kindOf(key, mk) {
@@ -307,7 +307,8 @@ export class PullSet {
   // (r4-gfx-streets) גרסה פשוטה לסוג, מ-lodR מ' והלאה (פנסים ורמזורים: מ-90 מ' הטבעות והכובעים קטנים מפיקסל)
   // fine — הדגם המלא של כלי חונה: המעבר לפי המקום המדויק של המצלמה (tiers), ולא לפי מרכז הרשימה (שמפגר עד 30 מ')
   setLod(kind, far, r = 90, fine = false) { this.lod[kind] = far; this.lodR[kind] = r * r; if (fine) this.fine[kind] = true; }
-  _tier(i, d2) { let k = this.kind[i]; while (this.lod[k] != null && d2 > this.lodR[k]) k = this.lod[k]; return k; }
+  // near[i] — פריט במגרש צפוף (עשרות רכבים צמודים, r9-import): הרמות המפורטות רק מקרוב יותר (המרחק בריבוע מוכפל), וגם טווח הציור קצר יותר
+  _tier(i, d2) { let k = this.kind[i]; if (this.near[i]) d2 *= this.near[i]; while (this.lod[k] != null && d2 > this.lodR[k]) k = this.lod[k]; return k; }
   // (r8-bikes) פעם ב-8 פריימים: כלי חונה קרוב שהרמה שלו כבר לא מתאימה למרחק (עם מרווח של ~6%) — הרשימה נבנית שוב (0.2–0.4 מ"ש)
   tiers(cx, cz) {
     if (this.dirty || ++this.tick % 8) return;
@@ -375,7 +376,7 @@ export class PullSet {
       const l = this.grid.get(gx * 4096 + gz);
       if (l) for (let q = 0; q < l.length; q++) if (!this.off[l[q]]) L.push(l[q]);
     }
-    for (let q = 0; q < this.free.length; q++) L.push(this.free[q]);
+    for (let q = 0; q < this.free.length; q++) if (!this.off[this.free[q]]) L.push(this.free[q]);
     let k = 0;
     for (let q = 0; q < L.length; q++) {
       const i = L[q];
@@ -390,7 +391,7 @@ export class PullSet {
       if (this.slot[i] >= 0) continue;
       const R = this.radii[this.cls[i]], dx = this.x[i] - cx, dz = this.z[i] - cz;
       const d2 = dx * dx + dz * dz;
-      if (d2 > R * R) continue;
+      if (d2 > R * R || (this.near[i] && d2 * this.near[i] > R * R)) continue;
       if (slack && slack.out(this.x[i], this.z[i], this.cls[i] >= 2 ? 60 : 12)) continue; // cls 2+ — חלקי עגורנים ושרוולים (ארוכים)
       k = this._put(i, k, d2); P.push(i);
     }
