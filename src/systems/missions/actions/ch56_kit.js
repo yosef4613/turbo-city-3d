@@ -192,9 +192,10 @@ export function createKit(M, s, st, E) {
       const lk = typeof o.look === 'string' ? LOOKS[o.look] : o.look;
       const g = N.get(id);
       if (!g || o.force !== false) N.spawn(id, { x: at.x, z: at.z, y: at.y, heading: at.h ?? at.heading ?? 0, look: lk, state: o.state });
-      npcs.set(id, { keep: !!o.keep });
+      npcs.set(id, { keep: !!o.keep, at: { x: at.x, z: at.z, y: at.y, heading: at.h ?? at.heading ?? 0 }, look: lk });
       return N.get(id);
     },
+    ashore, // לפני שמחשבים צילום לפי המקום של הדמות
     keep(id) { const n = npcs.get(id); if (n) n.keep = true; },
     gone(id) { npcs.delete(id); if (N) N.despawn(id); },
     get: (id) => (N ? N.get(id) : null),
@@ -280,6 +281,7 @@ export function createKit(M, s, st, E) {
     // shots: { '<מזהה שורה>': {x,y,z,lx,ly,lz,fov} | 'wide' | 'yosef' | 'hold' } · onLine(id, who) · wide: צילום כללי · lock (ברירת מחדל true)
     // נגמר: then(). F מדלג על שורה (המנוע)
     dialogue(lines, o = {}) {
+      ashore(lines);
       const c = { lines, o, done: false, who: null, i: -1 };
       talk = c;
       if (o.lock !== false) k.lock(true);
@@ -384,6 +386,11 @@ export function createKit(M, s, st, E) {
     const D = 1.75, off = 0.62 * side;
     const c1 = { x: a.x + dx * D - dz * off, y: a.y + 0.05, z: a.z + dz * D + dx * off, lx: a.x, ly: a.y - 0.1, lz: a.z, fov: 38 };
     P.cameraCut({ ...c1, duration: 3, then: 'hold' });
+  }
+  // יוני "החבר לדרך" לפעמים חוזר לרכב רגע לפני הצילום, ואז רואים אותו מדבר דרך השמשה. מי שהבמה העמידה ומדבר עכשיו — עומד במקומו
+  function ashore(lines) {
+    if (!N || !N.riding || E.pos().vid) return;
+    for (const id of new Set(lines.map((l) => l.char))) { const q = npcs.get(id); if (q && q.at && N.riding(id)) { if (N.unride) N.unride(id); N.spawn(id, { ...q.at, look: q.look }); } }
   }
   function shootTick() { /* מקום להרחבה: תנועת מצלמה עדינה */ }
   return k;
