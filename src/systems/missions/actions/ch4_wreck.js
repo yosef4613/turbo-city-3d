@@ -548,7 +548,7 @@ function shipGeo() {
   G.rod([0, 1, mz], [0.25, 19.5, mz + 0.4], 0.32, 0.2, (x, y, z) => mul(mix(w1, gn, 0.4 * noise2(y, x * 5)), 0.9), 9);
   const gy = (x) => 9.6 - x * 0.8; G.rod([0, gy(0), mz], [-3.3, gy(-3.3), mz], 0.14, 0.1, w1, 7); // המנור: רק בצד אחד, נטוי למעלה
   const cv = C('#a8a58d'); for (let i = 0; i < 5; i++) { const x = -3.1 + i * 0.6, l = 1 + 3.4 * hash(i, 5, 2), z = mz + 0.15 + 0.5 * hash(i, 8), y = gy(x); G.quad([x, y, mz + 0.1], [x + 0.55, y - 0.44, mz + 0.1], [x + 0.45, y - 0.4 - l * 0.8, z], [x + 0.06, y - 0.1 - l, z], [cv, cv, mul(cv, 0.6), mul(cv, 0.55)]); }
-  const fz = -8.0, fd = deckY(zu(fz)); G.rod([0, 1.5, fz], [0.1, fd + 1.7, fz], 0.3, 0.27, w1, 8); G.rod([0.6, fd + 1.4, fz + 0.2], [9.5, 0.7, fz + 3.6], 0.26, 0.14, mul(w1, 0.9), 8); G.rod([5.2, 4.6, fz + 0.4], [7.2, 1.6, fz + 4.8], 0.1, 0.08, w1, 6);
+  const fz = -8.0, fd = deckY(zu(fz)); G.rod([0, 1.5, fz], [0.1, fd + 1.7, fz], 0.3, 0.27, w1, 8); G.rod([0.6, fd + 1.4, fz + 0.2], [9.5, 0.7, fz + 3.6], 0.26, 0.14, mul(w1, 0.9), 8);
   G.rod([0, deckY(1) + 0.1, uz(1) + 1.6], [0, deckY(1) + 2.3, uz(1) - 4.6], 0.2, 0.09, w1, 8);
   const rp = C('#5a5140'); G.rod([0.2, 17.5, mz + 0.4], [0, deckY(1) + 2.2, uz(1) - 4.3], 0.03, 0.03, rp, 4); for (const s of [-1, 1]) for (const d of [0.4, 1.3, 2.2]) G.rod([0.15, 13.5, mz + 0.3], [s * hullW(zu(mz - d)), deckY(zu(mz - d)) + 0.7, mz - d + 1.3], 0.03, 0.03, rp, 4);
   eagle(G);
