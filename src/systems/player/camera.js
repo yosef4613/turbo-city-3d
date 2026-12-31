@@ -194,10 +194,10 @@ export function createCameraRig() {
         ch.lastYaw = heading;
         ch.yawRate = damp(ch.yawRate, clamp(yr, -3, 3), 6, dt);
         const follow = 2.6 + 4.2 * smooth(2, 30, Math.abs(sp));
-        ch.yaw = angDamp(ch.yaw, heading, follow, dt);
+        const yaw0 = ch.yaw; ch.yaw = angDamp(ch.yaw, heading, follow, dt); const aim = c.turret && ch.idle < 6; if (aim) ch.orbitY -= wrapAngle(ch.yaw - yaw0); // r9-base: בטנק המבט נשאר על המטרה גם כשהגוף מסתובב
         // עכבר: סיבוב חופשי, וחזרה אוטומטית אחרי רגע
         if (info.mouse.active) { ch.orbitY -= info.mouse.dx * 0.0032; ch.orbitP = clamp(ch.orbitP - info.mouse.dy * 0.0024, -0.35, 0.75); ch.idle = 0; } else ch.idle += dt;
-        if (ch.idle > 1.2 && Math.abs(sp) > 2) { ch.orbitY = damp(ch.orbitY, 0, 2.2, dt); ch.orbitP = damp(ch.orbitP, 0, 2.2, dt); }
+        if (!aim && ch.idle > 1.2 && Math.abs(sp) > 2) { ch.orbitY = damp(ch.orbitY, 0, 2.2, dt); ch.orbitP = damp(ch.orbitP, 0, 2.2, dt); }
         ch.orbitY = wrapAngle(ch.orbitY);
         ch.lookBack = damp(ch.lookBack, info.lookBack ? Math.PI : 0, 12, dt);
         // תאוצה → "משיכה" של המרחק

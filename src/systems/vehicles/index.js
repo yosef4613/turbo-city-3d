@@ -48,6 +48,7 @@ import { createTestGround } from './testground.js';
 import { createFx } from './fx.js';
 import { createCockpit, cabinEye } from './cockpit.js';
 import { flightView as FV } from '../../shared/flight_view.js';
+import { createArmy } from './army/host.js'; // r9-base: רכבי בסיס הגבעה — form 'army'
 import { createAir } from './air/index.js'; // r5-fly: מסוק ומטוס קל — kind 'air' (החוזה: api.air)
 
 // keys — ההגה מגיע ממקשים (השחקן): הפיזיקה משתמשת במודל ההגה של המקלדת (physics.js). בלי keys — העקומה הקבועה
@@ -360,6 +361,7 @@ export default function create() {
   function makeVisual(v) {
     const info = v.info;
     if (info.kind === 'air') { air.makeVisual(v); return; }
+    if (info.form === 'army') { army.makeVisual(v); return; }
     const near0 = info.kind === 'boat' || nearNow(v);
     const G = info.kind !== 'boat' ? carGeo(v, !near0) : !plain(v) && customReady(info, v.custom) ? customGeo(v) : geomsFor(v.type, !near0);
     const grp = new THREE.Group();
@@ -425,6 +427,7 @@ export default function create() {
   function disposeVisual(v) {
     if (!v.vis) return;
     if (v.info.kind === 'air') { air.disposeVisual(v); return; }
+    if (v.vis.army) { army.disposeVisual(v); return; }
     if (v.driver === 'player') cockpit.off();
     root.remove(v.vis.grp);
     if (v.doors) moveDoors(v.vis.paint, v.vis.detail, {}); // מחזיר את החומר למאגר
@@ -473,6 +476,7 @@ export default function create() {
     },
   });
 
+  const army = createArmy({ root, get ctx() { return ctx; }, smoke: (p) => fx.smoke.spawn(p) }); // r9-base
   function damage(v, amt) {
     if (amt <= 0 || v.destroyed || v.ph.horse) return; // אף חיה לא נפגעת
     amt *= v.damageMul != null ? v.damageMul : 1; // setDamageMul (משימות: 0.3 בהדרכה)
@@ -577,7 +581,7 @@ export default function create() {
     let ps = { x: Number.isFinite(pose.x) ? pose.x : 2000, z: Number.isFinite(pose.z) ? pose.z : 2000, heading: Number(pose.heading) || 0 };
     if (tg && v.driver === 'player' && !tg.inside(ps.x, ps.z)) ps = { ...tg.spots.player };
     if (v.driver === 'none') { v.controls.handbrake = 1; v.controls.brake = 1; }
-    if (isAir) { v.A = null; air.init(v, { ...ps, y: pose.y, alt: pose.alt }); } else { groundFor(ps.x, ps.z); initDyn(v, ps, ground); }
+    if (isAir) { v.A = null; air.init(v, { ...ps, y: pose.y, alt: pose.alt }); } else { groundFor(ps.x, ps.z); initDyn(v, ps, ground); if (info.form === 'army') army.init(v); }
     v.heading = ps.heading;
     makeVisual(v);
     list.set(id, v);
@@ -1119,6 +1123,8 @@ export default function create() {
     setColor(id, c) { const v = list.get(id); if (v && v.vis) { v.color = colorHex(c); v.vis.paint.color.set(v.color); v.vis.burnt = false; } },
     physicsMode(id, mode) { const v = list.get(id); if (v) { v.forced = mode === 'full' || mode === 'simple' ? mode : null; wake(v); } },
     airState: () => { const id = air.api.current(); return id ? air.api.state(id) : null; },
+    // r9-base: הצריח של הטנק — קצה הקנה והכיוון בעולם, והרתיעה של ירייה
+    muzzle: (id, out) => { const v = list.get(id); return army.isArmy(v) ? army.muzzle(v, out) : null; }, recoil(id) { const v = list.get(id); if (v && v.rig && v.rig.fire) v.rig.fire(); },
     air: air.api, // כלי הטיס (air/index.js — החוזה המלא בראש הקובץ)
     perf: () => ({ ...perfStats(), warmMs: Math.round(warmMs), geo: geoW ? { worker: geoW.got, sync: geoW.built, syncKeys: geoW.syncKeys || [], queue: geoW.queue.length, open: !!geoW.w, opened: geoW.opened, done: !!geoW.done, failed: geoW.failed } : null, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
     // גל נוסף מעל הים: fn(x, z, t) → מטרים; null — מבטלים. המצייר אחראי לצייר את אותה פונקציה (missions/actions/ch5_island.js).
@@ -1808,6 +1814,7 @@ export default function create() {
         const from = Math.atan2(Math.abs(lx), lz), want = v.moor ? 0 : Math.sign(lx || 1) * Math.max(0.12, Math.min(1.25, from * 0.5)) + Math.sin(simT * 2.3) * 0.02;
         vis.sail.rotation.y += (want - vis.sail.rotation.y) * Math.min(1, dtR * 1.6); vis.sail.scale.x = vis.sail.rotation.y < 0 ? -1 : 1; vis.sail.updateMatrix(); // הבטן של הבד — לצד שאליו הרוח נושבת
       }
+      if (vis.army) { army.frameOne(v, dtR, cam); if (v.damage > 0.6 || v.destroyed) emitFx(v, dtR); continue; }
       // דו־גלגלי: נטייה בפנייה — atan(v·ω/g) לפי שינוי הכיוון, מוחלק (גם יוסף נוטה — הוא יושב במערכת של הרכב)
       if (v.info.form === 'bike') {
         // קצב הסיבוב לפי זמן הסימולציה (לא זמן הפריים — בכמה צעדים לפריים הוא היה מוטה)

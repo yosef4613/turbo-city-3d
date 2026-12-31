@@ -117,7 +117,7 @@ export function createAir(host) {
     v.A.padId = p ? p.id : null; v.A.from = p ? p.id : null;
   }
   const parked = createParked(); // חונה ורחוק: רשת אחת (r5-air-shop)
-  const lookKey = (v) => [v.color, v.look && v.look.accent, v.look && v.look.logo].join('|');
+  const lookKey = (v) => [v.color, v.look && v.look.accent, v.look && v.look.logo, v.look && v.look.num, v.look && v.look.canopy].join('|');
   function makeVisual(v) {
     const m = buildAircraft(v.info, { ...v.look, color: v.color });
     m.group.name = 'vehicle-' + v.id;
@@ -197,12 +197,12 @@ export function createAir(host) {
     const pose = poseOf(where); if (!pose) return null;
     if (typeof where === 'string' && occupant(where)) return null;
     const id = host.spawn(type, pose, opts);
-    if (id && (opts.accent || opts.logo)) setLook(id, { accent: opts.accent, logo: opts.logo });
+    if (id && (opts.accent || opts.logo || opts.num || opts.canopy != null)) setLook(id, { accent: opts.accent, logo: opts.logo, num: opts.num, canopy: opts.canopy });
     return id;
   }
   /** המראה של כלי (r5-air-shop): {color, accent, logo: 'turbo' | 'air' | 'none'} */
   function setLook(vid, look) {
-    const v = recOf(vid); if (!v) return false; const n = { ...v.look }; for (const k of ['accent', 'logo']) if (look[k] != null) n[k] = look[k]; v.look = n; if (look.color != null) v.color = look.color;
+    const v = recOf(vid); if (!v) return false; const n = { ...v.look }; for (const k of ['accent', 'logo', 'num', 'canopy']) if (look[k] != null) n[k] = look[k]; v.look = n; if (look.color != null) v.color = look.color;
     const m = v.vis && v.vis.model; if (m) { parked.drop(v.vis); if (m.setLook) m.setLook({ ...n, color: v.color }); else if (m.paint) m.paint.color.set(v.color); } return true;
   }
   function current() { const P = api0('player'), id = P && P.vehicle ? P.vehicle() : null; return id && recOf(id) ? id : null; }
@@ -237,7 +237,7 @@ export function createAir(host) {
     const A = v.A;
     return {
       vid, type: v.type, air: v.info.air, len: v.info.len, vR: v.ph.feel.vR || 0, x: r2(v.p.x), y: r2(v.p.y), z: r2(v.p.z), heading: A.yaw, alt: r2(v.p.y), agl: r2(A.agl), kmh: Math.round(Math.abs(A.vf) * KMH), vs: r2(A.vs),
-      spool: r2(A.spool), thr: r2(A.thr), ground: A.ground, floor: A.floorKind, pad: A.padId, water: A.water, amph: !!v.info.amph, gear: A.gearUp ? 0 : 1, damage: r2(v.damage), destroyed: v.destroyed, warn: A.warn, hard: !!A.hardLand, mode: mode(), from: A.from, pitch: r2(A.pitch), roll: r2(A.roll),
+      spool: r2(A.spool), thr: r2(A.thr), ground: A.ground, floor: A.floorKind, pad: A.padId, water: A.water, amph: !!v.info.amph, gear: A.gearUp ? 0 : 1, damage: r2(v.damage), destroyed: v.destroyed, warn: A.warn, hard: !!A.hardLand, burn: !!A.burn, mode: mode(), from: A.from, pitch: r2(A.pitch), roll: r2(A.roll),
     };
   }
   function recover(vid, padId) {
@@ -288,6 +288,7 @@ export function createAir(host) {
   const _e = new THREE.Euler(), _qb = new THREE.Quaternion();
   // r9-planes: הגלגלים בחוץ (1) או בפנים (0): על המים ומעליהם בפנים; אחרי ההמראה נכנסים, ולפני נחיתה יוצאים
   function gearOf(v) { const A = v.A; if (A.ground) A.gearUp = !!(A.water && v.info.amph); else if (v.info.amph && A.water) A.gearUp = true; else if (A.agl > 60 || (A.agl > 14 && A.vs > 0.3)) A.gearUp = true; else if (A.agl < 45 && A.vs < -0.2) A.gearUp = false; return A.gearUp ? 0 : 1; }
+  const canopyOf = (v) => (v.driver !== 'none' || !A0(v) ? 0 : v.look && v.look.canopy != null ? v.look.canopy : 1), A0 = (v) => v.A.ground; // r9-base: החופה של מטוס קרב שחונה פתוחה
   let t = 0;
   function frameOne(v, alpha, dt, cam, night) {
     const g = v.vis.grp, A = v.A;
@@ -296,11 +297,11 @@ export function createAir(host) {
     const d = g.position.distanceTo(cam.position);
     g.visible = d < 1400 || v.driver === 'player';
     if (!g.visible) return;
-    const M = v.vis.model, fold = M.gear ? gearOf(v) : null; if (M.gear && (!v.vis.gearOn || (v.driver === 'none' && A.spool < 0.02))) { M.gear(fold); v.vis.gearOn = true; }
+    const M = v.vis.model, fold = M.gear ? gearOf(v) : null; if (M.canopy && !v.vis.canOn) { v.vis.canOn = true; M.canopy(canopyOf(v)); } if (M.gear && (!v.vis.gearOn || (v.driver === 'none' && A.spool < 0.02))) { M.gear(fold); v.vis.gearOn = true; }
     if (v.info.amph && A.water && A.ground) { const b = bob(api0('render'), v, d < 240); g.position.y += b.y; _e.set(b.p, 0, b.r); g.quaternion.multiply(_qb.setFromEuler(_e)); }
     v.vis.lookKey = lookKey(v) + (fold === 0 ? '|up' : ''); if (parked.frame(v.vis, d, v.driver === 'none' && A.ground && A.spool < 0.02 && !v.destroyed, t)) return;
     if (M.wantInside) { const E = (v.vis.eye9 ||= SEATS[v.type].eye), q = v.driver === 'player' && d < Math.max(4.8, Math.hypot(E.x, E.y, E.z) + 1.2); /* r9-planes: בתובלה התא 6 מ' ממרכז הכלי */ if (q !== !!v.vis.inCab) { v.vis.inCab = q; M.cockpit(q); } }
-    v.vis.model.anim({ spool: A.spool, dt, t, pitch: A.pitch, roll: A.roll, yawR: A.yawR, thr: A.thr, ground: A.ground, vs: A.vs, vf: A.vf, alt: v.p.y, yaw: A.yaw, far: d > 160, gear: fold });
+    v.vis.model.anim({ spool: A.spool, dt, t, pitch: A.pitch, roll: A.roll, yawR: A.yawR, thr: A.thr, ground: A.ground, vs: A.vs, vf: A.vf, alt: v.p.y, yaw: A.yaw, far: d > 160, gear: fold, burn: A.burn, canopy: canopyOf(v) });
     v.vis.model.lights({ on: A.spool > 0.05, night, landing: A.spool > 0.5 && A.agl < 60, t });
     if (v.destroyed && !v.vis.burnt) { v.vis.paint.color.set('#2a2624'); v.vis.burnt = true; }
   }

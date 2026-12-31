@@ -7,7 +7,7 @@ import { SKYPAD, skypadY } from '../../city/skytower/layout.js';
 import { hospitalLayout } from '../../city/hospital/layout.js';
 import { ROOF as HOTEL_ROOF } from '../../city/rooms/hotel.deck.js';
 
-const E90 = Math.PI / 2;
+const E90 = Math.PI / 2, STRIPS = ['runway_09', 'hill_09'];
 
 export function createPads(ctx) {
   const list = new Map();
@@ -67,8 +67,8 @@ export function createPads(ctx) {
   function seaAt(x, z) { build(); for (const [id, q] of list) if (q.kind === 'sea' && Math.hypot(q.x - x, q.z - z) < q.r) return get(id); return null; }
   // על המסלול? (מלבן לאורך המסלול)
   function runwayAt(x, z, m = 0) {
-    const p = get('runway_09');
-    return p && Math.abs(z - p.z) < p.r + m && x > p.x - 75 - m && x < p.x - 70 + p.len + m ? p : null;
+    for (const id of STRIPS) { const p = get(id); if (p && Math.abs(z - p.z) < p.r + m && x > p.x - 75 - m && x < p.x - 70 + p.len + m) return p; } // runway_09, והמסלול של בסיס הגבעה (r9-base)
+    return null;
   }
   function nearest(x, z, kind) {
     let best = null, bd = Infinity;

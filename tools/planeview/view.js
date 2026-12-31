@@ -19,6 +19,8 @@ window.show = async (o) => {
     const { AIR } = await import('../../src/systems/vehicles/air/types.js'), { buildAircraft } = await import('../../src/systems/vehicles/air/models.js'), { mkInfo } = await import('../../src/systems/vehicles/specs.js');
     void AIR; const a = buildAircraft(mkInfo(o.id), { color: (o.look || {}).color, ...o.look }); a.setLook && a.setLook({ ...o.look }); cur = a.group; scene.add(cur); cur.position.y = o.air || 0;
     for (let i = 0; i < 3; i++) a.anim({ spool: o.spin ? 1 : 0, dt: 0.02, t: i * 0.1, pitch: 0, roll: 0, yawR: 0, thr: 0.6, ground: !o.air, vs: 0, vf: 0, alt: o.air || 0, yaw: 0, far: false, ...(o.anim || {}) }); a.lights({ on: !!o.spin, night: 0, landing: false, t: 0 }); window.model = a;
+  } else if (o.kind === 'army') {
+    const m = await import('../../src/systems/vehicles/army/view.js'); const a = m.showArmy(o); window.model = a; cur = a.group; scene.add(cur);
   } else if (o.kind === 'field') {
     const { createFleet } = await import('../../src/systems/traffic/airport/fleet.js');
     cur = new THREE.Group(); scene.add(cur); fleet = createFleet({ ctx: { test: true, sync: true }, root: cur, layout: null });

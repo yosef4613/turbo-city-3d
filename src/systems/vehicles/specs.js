@@ -11,6 +11,7 @@ import { applyA } from './looks_a.js';
 import { applyB } from './looks_b.js';
 import { TUK } from './looks_a_mpv.js';
 import { AIR, AIR_ALIAS } from './air/types.js';
+import { ARMY } from './army/types.js'; // r9-base: רכבי בסיס הגבעה — מחוץ ל-TYPES, כמו AIR
 export const PALETTE = {
   red: '#C8312B', blue: '#2F7FD1', pearl: '#F1F1EE', black: '#15181C', silver: '#AEB4BA', yellow: '#F5B700',
   seagreen: '#1F8A70', orange: '#E06A1A', bordeaux: '#6E1F2B', teal: '#2AA6B8', graphite: '#4A4F55', cream: '#E9DFC8',
@@ -650,7 +651,7 @@ export const FISHING_BOATS = ['seagull', 'albatross', 'schoolboat']; // להשכ
 export const BOATS = Object.keys(T).filter((k) => T[k].kind === 'boat' && !FISHING_BOATS.includes(k)); // 3 של הסיפור ו-12 של חנות הסירות (r5-boats)
 
 export function resolveType(type) {
-  if (T[type] || AIR[type]) return type;
+  if (T[type] || AIR[type] || ARMY[type]) return type;
   if (AIR_ALIAS[type]) return AIR_ALIAS[type];
   if (ALIAS[type]) return ALIAS[type];
   if (typeof type === 'string' && SIZED.test(type) && T[baseOf(type)] && T[baseOf(type)].kind === 'boat') return type;
@@ -695,7 +696,7 @@ export function mkInfo(type) {
   const id = resolveType(type);
   if (!id) return null;
   if (cache.has(id)) return cache.get(id);
-  const t = T[id] || AIR[id] || sized(id); // sized — סירה חונה במידה משלה; AIR — כלי טיס (r5-fly, air/types.js): דגם לכל דבר, אבל לא ב-TYPES
+  const t = T[id] || AIR[id] || ARMY[id] || sized(id); // sized — סירה חונה במידה משלה; AIR — כלי טיס (r5-fly, air/types.js): דגם לכל דבר, אבל לא ב-TYPES
   shapeKeys();
   const info = {};
   for (const key of KEYS) info[key] = key === 'id' ? id : t[key];
@@ -703,6 +704,7 @@ export function mkInfo(type) {
   info.len = undefined; info.w = undefined; info.h = undefined; info.wb = undefined; info.r = undefined; info.tw = undefined;
   info.zF = undefined; info.zR = undefined; info.track = undefined;
   info.taxiSign = !!(t.ds && Array.isArray(t.ds.feat) && t.ds.feat.includes('taxiSign'));
+  info.v2 = t.v2 || 0; // r9-base: מהירות עם מבער
   info.sc = t.sc || null; // [רוחב, גובה, אורך] — המתיחה של הגאומטריה (sizedBoat)
   if (t.kind === 'air') {
     info.len = t.a.L; info.w = t.a.W; info.h = t.a.H; info.wb = t.a.L * 0.3; info.r = 0.2; info.tw = 0.15;

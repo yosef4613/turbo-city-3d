@@ -18,7 +18,7 @@ export const BOUND = 650; // כמה אפשר לטוס מעבר לקצה המפה
 
 export function newState(info) {
   return {
-    air: info.air, spool: 0.01, thr: 0.01, yaw: 0.01, pitch: 0.01, roll: 0.01, yawR: 0.01, vf: 0.01, vs: 0.01, agl: 0.01, floor: 0.01, airT: 0.01, blockT: 0.01, stuckT: 0.01, deadT: 0.01, wetT: 0.01,
+    air: info.air, spool: 0.01, thr: 0.01, yaw: 0.01, pitch: 0.01, roll: 0.01, yawR: 0.01, vf: 0.01, vs: 0.01, agl: 0.01, floor: 0.01, airT: 0.01, blockT: 0.01, stuckT: 0.01, deadT: 0.01, wetT: 0.01, burn: false,
     ground: true, water: false, floorKind: 'ground', padId: null, from: null, warn: null, skim: 0.01, nose: 0.01, ahead: 1e9, load: 0.01, revOk: true, hurtT: 0.01, safe: { x: 0, y: 0, z: 0, yaw: 0, t: 0 }, lastDv: 0, hold: false,
   };
 }
@@ -146,8 +146,10 @@ export function createFlight(env) {
 
   // ---------- מטוס קל ----------
   function plane(v, A, dt, f, t, u, easy, on) {
-    const info = v.info, Q = v.ph.feel, vmax = v.ph.vmax, acc = Q.acc;
+    const info = v.info, Q = v.ph.feel;
     const ready = A.spool > 0.6 && !v.destroyed;
+    // r9-base: מבער — מחזיקים W כשהמצערת כבר מלאה
+    A.burn = !!info.v2 && ready && on && f > 0 && A.thr > 0.985; const vmax = A.burn ? info.v2 : v.ph.vmax, acc = Q.acc * (A.burn ? 1.35 : 1);
     if (on) A.thr = clamp(A.thr + f * 0.62 * dt, 0, 1);
     else if (v.driver !== 'player') A.thr = damp(A.thr, 0, 2, dt);
     else if (!A.ground) A.thr = damp(A.thr, 0.62, 1.5, dt); // טייס אוטומטי
@@ -195,7 +197,7 @@ export function createFlight(env) {
         // המנוע שומר לבד על מהירות מינימום; יורדים לנחיתה — מאטים
         const low = A.agl < 45 && (u < 0 || A.thr < 0.2);
         const want = Math.max(low ? Q.vStall + 5 : Q.vStall + 11, A.thr * vmax);
-        V = step(V, want, (V < want ? 6 : 4.5) * dt);
+        V = step(V, want, (V < want ? (Q.airAcc || 6) * (A.burn ? 1.3 : 1) : Q.airBrk || 4.5) * dt);
       } else {
         const q = clamp((V - Q.vStall * 0.7) / (Q.vStall * 0.6), 0, 1); // יעילות ההגאים
         const stall = V < Q.vStall;

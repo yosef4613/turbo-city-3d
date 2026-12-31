@@ -8,7 +8,7 @@
 // החומרים הם של הרכבים (materials.js) — צבע עם לכה, פרטים, זכוכית והבזקים — ולכן כמעט בלי תוכניות שיידר חדשות. למופע: הצבע, ההבזקים והטשטוש.
 // קריאות ציור: צבע, פרטים, זכוכית, כיתובים, הגאים (מטוס), להבים או דיסק, רוטור זנב (מסוק), שעונים (רק מקרוב), פנסים (רק כשדולקים).
 import * as THREE from 'three';
-import { paintMaterial, detailMaterial, glassMaterial, glowMaterial } from '../materials.js';
+import { paintMaterial, detailMaterial, glassMaterial, glowMaterial, flameMaterial } from '../materials.js';
 import { buildHeli } from './mesh_heli.js';
 import { buildPlane } from './mesh_plane.js';
 import { SEATS_SHOP, buildShop } from './models_shop.js'; // ארבעת הדגמים של "טורבו אוויר" (r5-air-shop)
@@ -87,7 +87,7 @@ if (typeof window !== 'undefined' && window.setTimeout) {
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion();
 
 export function buildAircraft(info, { color, accent, logo }) {
-  const shop = buildShop(info, { color, accent, logo }); if (shop) return shop;
+  const shop = buildShop(info, { color, accent, logo }); if (shop) { if (shop.flameWith) shop.flameWith(flameMaterial()); return shop; }
   const heli = info.air === 'heli', K = kitOf(info.air), group = new THREE.Group();
   const det = detailMaterial(), paint = paintMaterial(color, det.envMap, 'motorboat'); // ג'לקוט מבריק; תוכנית השיידר של הרכבים
   paint.userData.type = null; // בלי החלפת רמת הפירוט של הסירות (look.js)

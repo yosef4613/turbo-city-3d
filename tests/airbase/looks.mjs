@@ -1,0 +1,19 @@
+#!/usr/bin/env node
+// r9-base: הטנק ומטוס הקרב בתוך המשחק. שמונה זוויות לכל אחד, גיליון אחד. TC3D_DIST=<בנייה> node tests/airbase/looks.mjs [--only tank,jet] [--q low] [--at x,z,h] [--out תיקייה] [--tod 11]
+import fs from 'node:fs'; import path from 'node:path'; import { start, ok, finish, argv, SHOTS } from '../air/lib.mjs';
+const opt = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : argv[i + 1]; }, out = opt('out', SHOTS), q = opt('q', 'low'), AT = opt('at', '1900,92,1.57').split(',').map(Number), only = opt('only', 'tank,jet').split(','); fs.mkdirSync(out, { recursive: true });
+const S = await start(), T0 = Date.now();
+try {
+  const { page: p, errors } = await S.open(`?test&keys&nosave&nomenu&seed=7&quality=${q}&rq=${q}&tod=${opt('tod', '11')}`, { width: 960, height: 540 }); await p.addStyleTag({ content: '.tcui,.hud{display:none!important}' }); console.log('נטען', Date.now() - T0);
+  for (const [name, type, L] of [['tank', 'army_tank', 8.4], ['jet', 'plane_strike', 15], ['apc', 'army_apc', 7.4], ['jeep', 'army_jeep', 5], ['truck', 'army_truck', 8], ['heli', 'heli_army', 16]]) {
+    if (!only.includes(name)) continue;
+    const r = await p.evaluate(async ([type, [x, z, h]]) => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), air = !!V.air.spec(type); if (P.mode() === 'drive') P.exit(true); P.teleport(x + 30, z + 12, 0); T.stepOnly(20); if (air) await V.air.prepare([type]); for (const v of V.all ? V.all() : []) if (Math.hypot(v.x - x, v.z - z) < 22 && v.type !== type) V.despawn(v.id || v.vid); window.__v = air ? V.air.spawn(type, { x, z, heading: h }) : V.spawn(type, { x, z, heading: h }, {}); await new Promise((s) => setTimeout(s, 900)); T.stepOnly(40); T.render(); return { v: window.__v, s: V.state(window.__v) && V.state(window.__v).speed }; }, [type, AT]);
+    ok(name + ' נולד', r.v, JSON.stringify(r)); const y = await p.evaluate(([x, z]) => window.__TC3D.api('world').heightAt(x, z), AT), h = AT[2], c = Math.cos(h), s = Math.sin(h), W = (a) => [AT[0] + a[0] * c - a[2] * s, y + a[1], AT[1] + a[0] * s + a[2] * c];
+    const C = { front: [[-L * 0.6, L * 0.2, -L * 0.85], [0, L * 0.09, 0], 36], front2: [[L * 0.62, L * 0.12, -L * 0.8], [0, L * 0.1, 0], 36], nose: [[0, L * 0.12, -L * 1.2], [0, L * 0.1, 0], 36], side: [[-L * 1.2, L * 0.13, 0], [0, L * 0.12, 0], 40], side2: [[L * 1.2, L * 0.13, 0], [0, L * 0.12, 0], 40], rear: [[L * 0.62, L * 0.24, L * 0.88], [0, L * 0.09, 0], 36], back: [[0, L * 0.18, L * 1.2], [0, L * 0.1, 0], 36], top: [[-L * 0.45, L * 0.95, L * 0.45], [0, 0, 0], 46] }, files = [];
+    for (const k of (opt('cams') || Object.keys(C).join(',')).split(',')) { const [a, b, f] = C[k], A = W(a), B = W(b); files.push(await p.evaluate(async ([A, B, f]) => { const T = window.__TC3D; T.api('render').setCameraOverride({ x: A[0], y: A[1], z: A[2], lx: B[0], ly: B[1], lz: B[2], fov: f }); T.stepOnly(3); T.render(); T.render(); return 1; }, [A, B, f]).then(() => p.screenshot({ type: 'jpeg', quality: 88 }))); }
+    const sheet = await p.evaluate(async (U) => { const c = document.createElement('canvas'); c.width = 1920; c.height = 540 * Math.ceil(U.length / 2); const g = c.getContext('2d'); for (let i = 0; i < U.length; i++) { const m = new Image(); m.src = 'data:image/jpeg;base64,' + U[i]; await m.decode(); g.drawImage(m, (i % 2) * 960, Math.floor(i / 2) * 540); } return c.toDataURL('image/jpeg', 0.8).split(',')[1]; }, files.map((b) => b.toString('base64')));
+    const f = path.join(out, `${name}_${q}.jpg`); fs.writeFileSync(f, Buffer.from(sheet, 'base64')); console.log(f, Date.now() - T0); await p.evaluate(() => { const T = window.__TC3D; T.api('render').setCameraOverride(null); T.api('vehicles').despawn(window.__v); T.stepOnly(2); });
+  }
+  ok('בלי שגיאות', !errors.length, errors.slice(0, 3).join(' | '));
+} catch (e) { ok('רץ', false, e.message.slice(0, 500)); } finally { await S.close(); }
+finish(); process.exit();

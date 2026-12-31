@@ -12,7 +12,8 @@ import { HELIS9 } from './models_r9_helis.js';   // r9-planes: אמבולנס, �
 import { PROPS10 } from './models_r10_prop.js'; // r10-planes: הדגמים המודרניים (גם במקום דרור, חץ וברק הישנים)
 import { JETS10 } from './models_r10_jet.js';
 import { HELIS10 } from './models_r10_heli.js';
-const R9 = { ...PLANES9, ...HELIS9, ...PROPS10, ...JETS10, ...HELIS10 }, col9 = (k) => Object.fromEntries(Object.entries(R9).filter(([, m]) => m[k]).map(([id, m]) => [id, m[k]]));
+import { JETS_ARMY, extraData, dressJet } from '../army/jet.js'; // r9-base: מטוס הקרב
+const R9 = { ...PLANES9, ...HELIS9, ...PROPS10, ...JETS10, ...HELIS10, ...JETS_ARMY }, col9 = (k) => Object.fromEntries(Object.entries(R9).filter(([, m]) => m[k]).map(([id, m]) => [id, m[k]]));
 
 // eye — מעט מאחורי הראש (כמו ב-SEATS), שהמסכים של הלוח ייכנסו לתמונה
 // seat.y — הרצפה שמתחת לטייס (השורש של הדמות בישיבה), לא הכרית: הכרית חצי מטר מעליה
@@ -61,7 +62,7 @@ function data(id) {
   for (const t of pc.t) if (t.tag === 'logo') lp.tri(...[t.a, t.b, t.c].map((v) => [v[0] + Math.sign(v[3]) * 0.006, ...v.slice(1)]), 'logo');
   D.logo = bake(lp, () => true); const n = D.logo.pos.length / 3; D.logo.uv = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) { const s = D.logo.nor[i * 3] > 0 ? -1 : 1; D.logo.uv[i * 2] = 0.5 + s * (D.logo.pos[i * 3 + 2] - L.z) / L.w; D.logo.uv[i * 2 + 1] = 0.5 + (D.logo.pos[i * 3 + 1] - L.y) / L.h; }
-  D.aspect = L.w / L.h;
+  D.aspect = L.w / L.h; D.extra = extraData(m, colorOf);
   // הפנסים: רשת אחת, צבע לקודקוד לפי מצב; מרחוק הם גדלים כדי שייראו
   const pos = [], far = [], nor = [], idx = [], kinds = [];
   for (const [x, y, z, r, kind] of m.lamps) {
@@ -151,7 +152,7 @@ export function buildShop(info, look = {}) {
     dispose() { for (const o of own) o.dispose(); if (dash) { dash.g.deleteAttribute('uv'); dash.g.deleteAttribute('color'); dash.g.dispose(); } },
   };
   api.setLook({ color: look.color ?? (info.colors && info.colors[0]) ?? '#f3f3ee', accent: look.accent ?? '#F5B700', logo: look.logo ?? 'none' }); lit({ on: false, t: 0 });
-  return api;
+  return D.extra ? dressJet(api, D.extra, { group, detailM, keep, D }) : api;
 }
 /** הנתונים של דגם (מערכים בלבד) — ל-Worker של core/interior_jobs.js, עבודה 'air.shop' */
 export const shopData = (id) => data(id);
