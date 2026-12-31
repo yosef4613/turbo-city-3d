@@ -1314,6 +1314,7 @@ export default function createPlayer() {
           const lk = id && V().moored ? V().moored(id) : null;
           if (lk && lk.lock) ctx.api('ui').toast(lk.lock, { kind: 'info', icon: 'anchor', ms: 2600 }); // r5-boats: סירה למכירה / בעבודה
           else if (id) enter((V().towedBy && V().towedBy(id)) || id); // רכב שמחובר לגרר לא נכנסים אליו — E לידו מכניס לגרר
+          else if (V().lockWhy) { const q = V().nearest(foot.x, foot.z, ENTER_RADIUS, (v) => !!V().lockWhy(v.id)); if (q) ctx.api('ui').toast(V().lockWhy(q), { kind: 'info', icon: 'fire', ms: 2600 }); }
         }
       }
       // (r6-bikes) "E — לרכוב על האופניים"
