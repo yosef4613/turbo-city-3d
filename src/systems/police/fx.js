@@ -3,10 +3,6 @@
 // אורות ניווט, וזרקור — קונוס אור, כתם על הקרקע ו-SpotLight אמיתי. הכול נוצר בקוד (Canvas/three), בלי קבצים.
 // כל האובייקטים קבועים מראש (מאגר) — כמות האורות בסצנה לא משתנה, כך שאין קומפילציה מחדש של חומרים.
 import * as THREE from 'three';
-import { buildShop, prepareShop } from '../vehicles/air/models_shop.js'; // r9-planes: מסוק המשטרה הוא הדגם heli_police
-import { EXTRAS9 } from '../vehicles/air/models_r9_helis.js';
-import { mergeCraft } from '../vehicles/air/parked.js';
-import { detailMaterial } from '../vehicles/materials.js';
 
 const RED = new THREE.Color(0xff2a2a);
 const BLUE = new THREE.Color(0x2f6bff);
@@ -51,32 +47,30 @@ function spotTexture(size = 256) {
 }
 
 // המסוק: הדגם heli_police (r9-planes) — אותו דגם כמו זה שמטיסים. הגוף כולו רשת אחת (mergeCraft) בחומר הפרטים של הרכבים,
-// ועוד רוטור, רוטור זנב, דיסקת טשטוש ועדשת הזרקור: 5 קריאות ציור (הקודם: כ-25). הראשית של body באמצע הגוף, כמו קודם: OFF מעל המגלשיים.
-const OFF = 1.7, ROTOR = [0, 3.32, 0], TAIL = [0, 2.1, 6.66]; // כמו ב-heliTour
-const LENS = EXTRAS9.heli_police.searchlight.at;
-const at0 = ([x, y, z]) => new THREE.Vector3(x, y - OFF, z);
-
-/** הרשתות קיימות מיד (משולש ריק, כדי שהתוכניות יתקמפלו במסך הטעינה); הגאומטריה נבנית ב-Worker ומוחלפת כשהיא מוכנה — לא בפריים של תחילת מרדף */
+// ועוד רוטור, רוטור זנב, דיסקת טשטוש ועדשת הזרקור: 5 קריאות ציור (הקודם: כ-25). הראשית של body באמצע הגוף, כמו קודם.
+// הקוד של הדגם נטען ב-import() (הקובץ של המשחק קרוב לגבול הגודל, ובייבוא רגיל נסגר מעגל בין קבצים); הגאומטריה נבנית ב-Worker בזמן
+// הטעינה, כשהמשטרה עולה — לא בפריים של תחילת מרדף.
 function buildHeli(envMap) {
   const root = new THREE.Group(); root.name = 'police-heli';
   const body = new THREE.Group(); root.add(body); // נוטה לפי התאוצה
-  const mat = detailMaterial(envMap), stub = () => { const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3], ['aMR', 2], ['aGrp', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), n)); return g; };
-  const add = (pos, parent = body) => { const m = new THREE.Mesh(stub(), mat); m.position.copy(pos); m.userData.shared = true; parent.add(m); return m; };
-  const hull = add(at0([0, 0, 0])), rotor = add(at0(ROTOR)), tail = add(at0(TAIL));
+  const rotor = new THREE.Group(), tail = new THREE.Group(), nav = [0, 1, 2, 3].map(() => new THREE.Vector3()), lampLocal = new THREE.Vector3(); body.add(rotor, tail);
   const disc = new THREE.Mesh(new THREE.CircleGeometry(5.3, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x20262c, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); // r6-flow: מעבר אחד (שקוף דו־צדדי = שתי קריאות)
-  disc.position.copy(rotor.position); body.add(disc);
   // עדשת הזרקור: דולקת תמיד, מוטה קדימה־מטה כמו הבית שלה בדגם
-  const lampFace = new THREE.Mesh(new THREE.CircleGeometry(0.15, 14).rotateX(Math.PI - 0.5), new THREE.MeshBasicMaterial({ color: 0xfff4c2 }));
-  lampFace.position.copy(at0(LENS)).add(new THREE.Vector3(0, -0.012, -0.022)); body.add(lampFace);
+  const lampFace = new THREE.Mesh(new THREE.CircleGeometry(0.17, 14).rotateX(Math.PI - 0.5), new THREE.MeshBasicMaterial({ color: 0xfff4c2 }));
+  body.add(disc, lampFace);
   let dead = false;
-  const ready = prepareShop('heli_police').then(() => {
-    if (dead) return;
-    const craft = buildShop({ id: 'heli_police', colors: ['#1c2430'] }), rot = [0, 1].map((i) => craft.group.getObjectByName('rotor' + i));
-    const swap = (m, o) => { const g = mergeCraft(o); m.geometry.dispose(); m.geometry = g; };
-    rot.forEach((r, i) => { r.removeFromParent(); r.position.set(0, 0, 0); const g = new THREE.Group(); g.add(r); swap(i ? tail : rotor, g); });
-    swap(hull, craft.group); craft.dispose();
-  }).catch((e) => console.warn('[משטרה] דגם המסוק', e));
-  return { root, body, rotor, tail, disc, lampFace, lampLocal: at0(LENS), ready, dispose() { dead = true; } };
+  const ready = (async () => {
+    const [shop, { EXTRAS9 }, { mergeCraft }, { detailMaterial }] = await Promise.all([import('../vehicles/air/models_shop.js'), import('../vehicles/air/models_r9_helis.js'), import('../vehicles/air/parked.js'), import('../vehicles/materials.js')]);
+    await shop.prepareShop('heli_police'); if (dead) return;
+    const X = EXTRAS9.heli_police, off = 1.7 + X.up, at = (v, [x, y, z]) => v.set(x, y - off, z); // off — גובה אמצע הגוף מעל המגלשיים
+    at(rotor.position, X.rotors[0]); at(tail.position, X.rotors[1]); disc.position.copy(rotor.position); X.nav.forEach((p, i) => at(nav[i], p));
+    at(lampLocal, X.searchlight.at); lampFace.position.copy(lampLocal); lampFace.position.y -= 0.012; lampFace.position.z -= 0.022;
+    const craft = shop.buildShop({ id: 'heli_police', colors: ['#1c2430'] }), rot = [0, 1].map((i) => craft.group.getObjectByName('rotor' + i)), mat = detailMaterial(envMap);
+    const one = (src, to) => { const m = new THREE.Mesh(mergeCraft(src), mat); m.userData.shared = true; to.add(m); return m; }; // shared — החומר של כל הרכבים, לא משחררים אותו
+    rot.forEach((r, i) => { r.removeFromParent(); r.position.set(0, 0, 0); const g = new THREE.Group(); g.add(r); one(g, i ? tail : rotor); });
+    one(craft.group, body).position.y = -off; craft.dispose();
+  })().catch((e) => console.warn('[משטרה] דגם המסוק', e));
+  return { root, body, rotor, tail, disc, lampFace, nav, lampLocal, ready, dispose() { dead = true; } };
 }
 
 // קונוס הזרקור: חזק ליד הפנס, דועך לכיוון הקרקע, שוליים רכים לפי זווית המבט
@@ -193,7 +187,7 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
   // r6-cpu: התוצאה ב-flR / flB (בלי מערך וסגור לכל ניידת בכל פריים)
   let flR = 0, flB = 0;
   // אורות הניווט של המסוק — קבועים (קודם: 4 וקטורים וצבע חדשים בכל פריים)
-  const NAV = [at0([0, 0.45, 0.3]), at0([0, 3.12, 7.34]), at0([-1.38, 2.13, 4.82]), at0([1.38, 2.13, 4.82])]; // כמו הפנסים של הדגם
+  const NAV = heli.nav; // כמו הפנסים של הדגם
   const GREEN = new THREE.Color(0x3dff7a);
   const near = { c: null, r: 0, b: 0, roofY: 0 };
   const dbl = (k, a) => {
