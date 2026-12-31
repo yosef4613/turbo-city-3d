@@ -45,7 +45,7 @@ function catchStage(k) {
     booted = true; noYoni(E, k.M); morning(E); readFails(k, st.stgData); dock = berth(E); small = boatOf(k, 'boat_motor'); big = yacht(k, ADRIFT); spray = createSpray(E, 60); k.onDispose(() => spray.dispose());
     ring = k.add(pool(0xffd98a, 3.2, 0)); rocks = k.add(glow(0xff7a4a, 9, 0)); rocks.position.set(578, 3, 1050);
     const m = st.stgData && st.stgData.m; V.moor(big, { ...Y, heading: Y.h });
-    if (m === 'chase') { put(Y.x + 62, Y.z - 26); aboard(); } else if (m === 'start') { near2(92); mates(k, small, true); helm(); } else { if (!E.pos().vid || E.pos().vid !== small) V.teleport(small, { x: dock.x, z: dock.z, heading: dock.heading ?? 0 }); st.phase = 'go'; }
+    if (m === 'chase') { put(Y.x + 62, Y.z - 26); aboard(); } else if (m === 'start') { near2(72); mates(k, small, true); helm(); } else { if (!E.pos().vid || E.pos().vid !== small) V.teleport(small, { x: dock.x, z: dock.z, heading: dock.heading ?? 0 }); st.phase = 'go'; }
   }
   const near2 = (d) => { const u = headingOf(ADRIFT.x - LIGHT.x, ADRIFT.z - LIGHT.z); Y.x = LIGHT.x + fx(u) * d; Y.z = LIGHT.z + fz(u) * d; };
   function put(x, z) { V.moor(small, null); V.teleport(small, { x, z, heading: headingOf(Y.x - x, Y.z - z) }); seatIn(k, small); }
@@ -58,7 +58,7 @@ function catchStage(k) {
   const x0 = (e, c) => lerp(J.a.x, e.x, c), z0 = (e, c) => lerp(J.a.z, e.z, c);
   function stepLeap(dt) {
     J.t += dt; const e = onBoat(E, big, J.land.x, J.land.y, J.land.z), g = onBoat(E, big, J.s.x, J.land.y, J.s.z + 0.9), b = V.get(small), h = headingOf(e.x - J.a.x, e.z - J.a.z);
-    let x, y, z, hd = h, sp = 0, run = 0, pitch = 0; const u = (J.t - 0.55) / 0.95;
+    let x, y, z, hd = h, sp = 0, run = 0, pitch = 0; const u = J.t < 0.55 ? (J.t - 0.55) : J.t < 1.8 ? ((k9) => k9 + 0.16 * Math.sin(k9 * Math.PI * 2) / Math.PI)((J.t - 0.55) / 1.25) : 1 + (J.t - 1.8) / 0.95;
     if (u < 0) { const a = onBoat(E, small, 0.35 * -J.side, 1.05 + (J.t < 0.4 ? 0 : 0.12), 0.6); J.a = a; x = a.x; y = a.y; z = a.z; sp = J.t < 0.4 ? 0 : 3; run = 1; }
     else if (J.miss && u > 0.62) { if (!J.wet) { J.wet = true; k.sound('splash'); spray.burst(x0(e, 0.62), 0.3, z0(e, 0.62), 40, 1.6); k.after(0.7, () => T.blink(() => { P.puppet(null); k.cinema(false); k.lock(false); k.cam(null); put(Y.x + 34, Y.z - 14); near = 0; mode = 'chase'; mates(k, small); T.say('wet', null, 5); k.dirty(); })); } const c = 0.62; x = x0(e, c); z = z0(e, c); y = -2.4; }
     else if (u < 1) { const c = u; x = lerp(J.a.x, e.x, c); z = lerp(J.a.z, e.z, c); y = lerp(J.a.y, e.y, c) + Math.sin(c * Math.PI) * 1.55; sp = 6; run = 1; pitch = Math.sin(c * Math.PI) * 0.25; if (!J.air) { J.air = true; spray.burst(J.a.x, 0.4, J.a.z, 24); } }
@@ -69,7 +69,7 @@ function catchStage(k) {
     T.hold({ x: mx - fx(ch) * back + Math.cos(Y.h) * J.side * (3.4 + c), y: lerp(1.5, 4.6, smooth(c)), z: mz - fz(ch) * back + Math.sin(Y.h) * J.side * (3.4 + c), lx: lerp(mx, x, 0.7), ly: y + 0.7, lz: lerp(mz, z, 0.7), fov: 52 }); void b;
   }
   function helm() {
-    mode = 'start'; st.phase = 'start'; crank = 0; if (D() > 96) near2(96); follow = trailer(k, small, () => Y); T.fade(false, 200);
+    mode = 'start'; st.phase = 'start'; crank = 0; if (D() > 72) near2(72); follow = trailer(k, small, () => Y); T.fade(false, 200);
     seatIn(k, big); k.lock(true); k.cam(null); T.say('helm'); k.dirty();
   }
   return {
@@ -128,7 +128,7 @@ function homeStage(k) {
     booted = true; noYoni(E, k.M); morning(E); const d = st.stgData; readFails(k, d); n = d ? clamp(d.n | 0, 0, WAY.length) : 0; const at = n ? WAY[n - 1] : { x: 655, z: 985 }, to = WAY[Math.min(n, WAY.length - 1)], fresh = !d && k.M.vehicles.villa_yacht && E.pos().vid === k.M.vehicles.villa_yacht;
     big = yacht(k, at); small = boatOf(k, 'boat_motor', { x: at.x + 26, z: at.z - 8 });
     if (!fresh) { V.moor(big, null); V.teleport(big, { x: at.x, z: at.z, heading: headingOf(to.x - at.x, to.z - at.z) }); V.moor(small, null); V.teleport(small, { x: at.x + 22, z: at.z - 12, heading: 4 }); seatIn(k, big); } try { V.repair(big); } catch { /* */ }
-    mates(k, small, true); follow = trailer(k, small, () => V.get(big), 26); g = k.add(glow(0x8dffb0, 7, 0)); gl = k.add(pool(0x8dffb0, 4.5, 0)); st.phase = 'w' + n; if (n >= WAY.length) mode = 'park';
+    mates(k, small, true); follow = trailer(k, small, () => V.get(big), 26); g = k.add(glow(0x6fe09a, 4, 0)); gl = k.add(pool(0x8dffb0, 4.5, 0)); st.phase = 'w' + n; if (n >= WAY.length) mode = 'park';
     k.npc('villa_owner', { ...DOCK_AT, h: 0.3 }, { look: 'man' });
   }
   const next = () => { n++; st.phase = 'w' + n; k.sound('ding'); if (n === 3) T.say('canal'); if (n === 5) T.say('villas'); if (n >= WAY.length) { mode = 'park'; T.say('park'); if (k.N) k.N.wave('villa_owner', true); } k.dirty(); };
@@ -150,7 +150,7 @@ function homeStage(k) {
       if (p.vid !== big) { if ((off += dt) > 1.5) { off = 0; seatIn(k, big); } return 'hold'; } off = 0; ht = Math.max(0, ht - dt); clip = Math.max(0, clip - dt);
       const lim = easy(k) ? 8 : 4; if (hits >= lim) return lose(k, 'damage');
       if (mode === 'sail') {
-        const q = WAY[n], d = dist(v, q); g.position.set(q.x, 5.5, q.z); g.material.opacity = 0.55 + 0.25 * Math.sin(t * 4); gl.position.set(q.x, 0.4, q.z); gl.material.opacity = 0.5; if (d < (easy(k) ? 13 : 10)) next(); if (n > 3 && p.kmh > 26) T.say('slow', null, 25);
+        const q = WAY[n], d = dist(v, q); g.position.set(q.x, 5.5, q.z); g.material.opacity = 0.35 + 0.15 * Math.sin(t * 4); gl.position.set(q.x, 0.4, q.z); gl.material.opacity = 0.5; if (d < (easy(k) ? 13 : 10)) next(); if (n > 3 && p.kmh > 26) T.say('slow', null, 25);
         meter(hits ? { label: 'הדופן של היאכטה', k: 1 - hits / lim, color: hits >= lim - 1 ? '#e5533d' : '#5cc87a', hint: n > 3 && p.kmh > 26 ? 'לאט, צר פה' : '' } : null); return 'hold';
       }
       const q = local(HOMEB, v.x, v.z), da = Math.abs(wrap(v.heading - HOMEB.h)), a = Math.min(da, Math.PI - da), tol = easy(k) ? 1.7 : 1, dd = dist(v, HOMEB), ok = dd < 3.4 * tol && a < 0.42 * tol && Math.abs(v.speed) < 1.6 * tol; g.material.opacity = 0; gl.position.set(HOMEB.x, 0.4, HOMEB.z); gl.material.opacity = 0.6 + 0.3 * Math.sin(t * 5);

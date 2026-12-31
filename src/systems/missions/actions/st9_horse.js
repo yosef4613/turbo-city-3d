@@ -13,7 +13,7 @@ import { lakeEdge } from '../../../shared/north.js';
 const BLACK = ['#17151a', 0, '#0a090b', 0.35];
 const f = (u, v) => { const [x, z] = farmW(u, v); return { x, z }; };
 // הדרך של הסוס: מהפרצה שבגדר, דרך השדות הפתוחים, אל החוף הדרומי של האגם. j — כאן גדר
-export const RUN = [{ x: 1872, z: 60 }, { x: 1862, z: 18 }, { x: 1846, z: -34, j: 1 }, { x: 1822, z: -88 }, { x: 1800, z: -138, j: 2 }, { x: 1770, z: -186 }, { x: 1742, z: -226, j: 3 }, { x: 1712, z: -262 }, { x: 1688, z: -290, j: 4 }, { x: 1668, z: -312 }];
+export const RUN = [f(1.2, 168.4), f(0.4, 140), f(-0.6, 100), f(0.6, 60), f(0, 24), f(0.4, 12), { x: 1893, z: 84 }, { x: 1892, z: 52 }, { x: 1868, z: 8 }, { x: 1846, z: -34, j: 1 }, { x: 1822, z: -88 }, { x: 1800, z: -138, j: 2 }, { x: 1770, z: -186 }, { x: 1742, z: -226, j: 3 }, { x: 1712, z: -262 }, { x: 1688, z: -290, j: 4 }, { x: 1668, z: -312 }];
 const LEN = [0]; for (let i = 1; i < RUN.length; i++) LEN.push(LEN[i - 1] + dist(RUN[i], RUN[i - 1])); const TOTAL = LEN[LEN.length - 1];
 const at = (s) => { s = clamp(s, 0, TOTAL); let i = 1; while (i < RUN.length - 1 && LEN[i] < s) i++; const a = RUN[i - 1], b = RUN[i], t = (s - LEN[i - 1]) / (LEN[i] - LEN[i - 1] || 1); return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, h: headingOf(b.x - a.x, b.z - a.z), i }; };
 const FENCES = RUN.map((q, i) => (q.j ? { ...q, s: LEN[i], h: headingOf(RUN[i + 1].x - RUN[i - 1].x, RUN[i + 1].z - RUN[i - 1].z) } : null)).filter(Boolean);
@@ -40,12 +40,12 @@ function steed(k) { const H = k.E.api('farm').herd && k.E.api('farm').herd(); if
 function chaseStage(k) {
   const { E, st, V, P } = k, T = tools(k); let booted = false, B = null, mode = 'go', s = 18, t = 0, lostT = 0, hopT = -1, dust = null, cp = 0, off = 0, stuck = 0, graze = 0, jumped = 0, fk = 0, bumpT = 0, ride = null, tick = 0;
   function boot() {
-    booted = true; const d = st.stgData; readFails(k, d); day(E); noYoni(E, k.M); fences(k); dust = createSpray(E, 60, true); k.onDispose(() => dust.dispose()); cp = d ? clamp(d.s || 0, 0, TOTAL - 60) : 0; s = d && d.on ? cp + 40 : 14; const q = at(s); B = beast(k, BLACK, { x: q.x, z: q.z, h: q.h, k: 0.96 }); B.eat = 1;
+    booted = true; const d = st.stgData; readFails(k, d); day(E); noYoni(E, k.M); fences(k); dust = createSpray(E, 60, true); k.onDispose(() => dust.dispose()); cp = d ? clamp(d.s || 0, 0, TOTAL - 60) : 0; s = d && d.on ? cp + 34 : 8; const q = at(s); B = beast(k, BLACK, { x: q.x, z: q.z, h: q.h, k: 0.96 }); B.eat = 1;
     people(); if (d && d.on) { mount(at(Math.max(0, cp)), true); start(); } else { mode = 'go'; st.phase = 'go'; }
   }
-  function people() { const g = f(3.2, 164), h = f(5.0, 165.4), i = f(1.6, 165.6); k.npc('m48_farmer', { ...g, h: 0.4 }, { look: 'worker' }); k.npc('elyakim', { ...h, h: -0.6 }, { keep: true }); k.npc('yoni', { ...i, h: 0.8 }, { keep: true }); }
+  function people() { const g = f(-4.8, 160), h = f(-4.9, 157.6), i = f(-5.2, 162.2); k.npc('m48_farmer', { ...g, h: 1.6 }, { look: 'worker' }); k.npc('elyakim', { ...h, h: 1.7 }, { keep: true }); k.npc('yoni', { ...i, h: 1.4 }, { keep: true }); }
   // סוס רתום מתחת ליוסף, בנקודה (טעינה, "נסה שוב")
-  function mount(p, tp) { let v = horseOf(k); if (!v) { const q = steed(k); if (!q) return false; if (E.pos().vid) P.exit(true); if (q.vid) P.enter(q.vid, true); else { const H = E.api('farm').herd(), rec = H.steeds.outs && E.api('farm').herd().sim.byId.get(q.a.id); void rec; H.steeds.mount(q.a); } v = horseOf(k); } if (v && tp) V.teleport(v, { x: p.x, z: p.z, heading: p.h }); return !!v; }
+  function mount(p, tp) { let v = horseOf(k); if (!v) { const q = steed(k); if (!q) return false; if (E.pos().vid) P.exit(true); if (q.vid) P.enter(q.vid, true); else { const H = E.api('farm').herd(), rec = H.rules.S.list.find((r) => r.id === q.a.id); if (rec) H.steeds.mount(rec); } v = horseOf(k); } if (v && tp) V.teleport(v, { x: p.x, z: p.z, heading: p.h }); return !!v; }
   function start() { mode = 'chase'; st.phase = 'run' + Math.floor(cp / 90); st.req = null; T.say('go'); try { E.api('ui').closeBrief(); } catch { /* */ } k.dirty(); }
   function runaway(dt, p) {
     const me = sNear(p), gap = s - me, d = dist(B, p), top = easy(k) ? 8.6 : 10.4; let want;
@@ -64,7 +64,7 @@ function chaseStage(k) {
       const v = V.get(hv), kmh = Math.abs(v.speed || 0) * 3.6; if (kmh > 26 && ++tick % 9 === 0) dust.burst(p.x - fx(p.heading), k.ground(p.x, p.z) + 0.12, p.z - fz(p.heading), 1, 0.4);
       const nx = FENCES.find((g) => g.s > r.me - 2 && g.s - r.me < 26); if (nx && !k['f' + nx.j]) { k['f' + nx.j] = 1; T.say(nx.j === 1 ? 'fence' : nx.j === 2 ? 'log' : 'fence3'); }
       if (nx && kmh < 4 && nx.s - r.me < 7) { if ((stuck += dt) > (easy(k) ? 4 : 9)) { stuck = 0; T.blink(() => { const q = at(nx.s + 7); V.teleport(hv, { x: q.x, z: q.z, heading: q.h }); }); k.note('הקורה למעלה ירדה. עוברים'); } } else stuck = Math.max(0, stuck - dt);
-      const far = r.gap > 100 || r.d > 130; lostT = far ? lostT + dt : Math.max(0, lostT - dt * 2); if (far) T.say('far', null, 16); if (lostT > (easy(k) ? 26 : 12)) { meter(null); return lose(k, 'lost'); }
+      const far = r.me > 8 && (r.gap > 100 || r.d > 130); lostT = far ? lostT + dt : Math.max(0, lostT - dt * 2); if (far) T.say('far', null, 16); if (lostT > (easy(k) ? 26 : 12)) { meter(null); return lose(k, 'lost'); }
       if (r.me > cp + 90) { cp = Math.floor(r.me / 90) * 90; st.phase = 'run' + Math.floor(cp / 90); k.dirty(); } if (s > TOTAL * 0.5) T.say('half');
       meter({ label: far ? 'הוא מתרחק!' : nx && nx.s - r.me > 0 ? (nx.s - r.me < 9 ? 'עכשיו!' : 'גדר לפניך') : 'הסוס השחור', k: far ? clamp(1 - lostT / 12) : nx && nx.s - r.me > 0 ? clamp(1 - (nx.s - r.me) / 26) : clamp(1 - r.gap / 100), color: far ? '#e5533d' : nx ? '#f2b33a' : '#5cc87a', hint: nx && nx.s - r.me > 0 ? 'רווח — לקפוץ' : kmh < 24 ? 'Shift — לדהור' : `עוד ${Math.round(r.d)} מ׳` });
       if (s >= TOTAL - 4 && r.me > TOTAL - 34) { meter(null); T.say('lake'); return won(k); } return 'hold';

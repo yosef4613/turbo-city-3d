@@ -17,7 +17,7 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice
 await page.goto(server.url + `?test&rstill&nosave&flow&q=${opt('quality', 'low')}`); await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 240000 });
 await page.evaluate(() => { const T = window.__TC3D, I = T.input, held = {}; window.__k = { set(o) { for (const a of ['left', 'right', 'up', 'down', 'action', 'boost', 'handbrake', 'horn']) { const v = !!o[a]; if (!!held[a] !== v) { held[a] = v; v ? I.hold(a) : I.release(a); } } }, run(n) { for (let i = 0; i < n; i += 5) T.stepOnly(5); }, tap(a) { I.tap(a); T.stepOnly(2); } }; });
 const ev = (f, a) => page.evaluate(f, a);
-const st = () => ev(() => { const T = window.__TC3D, M = T.api('missions'), a = M.active(), p = T.api('player').position(), g = window.__st7; return { a: a && { id: a.id, step: a.stepId, phase: a.phase || '', obj: a.objective, target: a.target, intro: !!a.intro }, p: { x: p.x, z: p.z, y: p.y, h: p.heading, kmh: p.kmh || 0 }, vid: T.api('player').vehicle(), d: g && g.debug ? g.debug() : null, tod: T.api('core').time() }; });
+const st = () => ev(() => { const T = window.__TC3D, M = T.api('missions'), a = M.active(), p = T.api('player').position(), g = window.__st7; return { a: a && { id: a.id, step: a.stepId, phase: a.phase || '', obj: a.objective, target: a.target, intro: !!a.intro }, p: { x: p.x, z: p.z, y: p.y, h: p.heading, kmh: p.kmh || 0 }, vid: T.api('player').vehicle(), d: g && g.debug ? g.debug() : null, tod: T.api('core').time(), sim: (T.clock && T.clock.t) || (T.sim && T.sim()) || 0 }; });
 let nS = 0;
 async function shot(name) {
   if (!has('shots')) return; await page.setViewportSize(BIG);
@@ -27,7 +27,7 @@ async function shot(name) {
 const io = { ev, st, shot, set: (o) => ev((o) => window.__k.set(o), o), run: (n) => ev((n) => window.__k.run(n), n), tap: (a) => ev((a) => window.__k.tap(a), a), bad: false, has };
 async function mission(id) {
   await ev(([id, i, at]) => { const T = window.__TC3D, P = T.api('player'); if (P.vehicle()) P.exit(true); P.teleport(at[0], at[1], 0); T.stepOnly(30); T.api('missions').start(id, { force: true, from: i }); T.stepOnly(10); }, [id, STEP0, SOLVE[id].at]);
-  const seen = new Set(), loads = [], shots = new Set(); let last = '', g = 0, badN = 0, t0 = Date.now(), same = 0, eased = false, failsN = 0;
+  const seen = new Set(), loads = [], shots = new Set(); let tick0 = Date.now(), last = '', g = 0, badN = 0, t0 = Date.now(), same = 0, eased = false, failsN = 0;
   while (g++ < 9000) {
     const s = await st(); if (!s.a) {
       const done = await ev((id) => window.__TC3D.api('missions').isDone(id), id); if (done) break;
@@ -37,7 +37,7 @@ async function mission(id) {
     }
     const mode = (s.d && s.d.mode) || '', key = `${s.a.step}|${mode}`;
     if (key !== last) { console.log('   ', key, `"${s.a.obj}"`, JSON.stringify(s.d || {}).slice(0, 170), `${((Date.now() - t0) / 1000) | 0}s`); last = key; same = 0; seen.add(key); }
-    if (++same > 700) { console.log('   תקוע', JSON.stringify(s).slice(0, 700)); await io.set({}); await shot(id + '_STUCK'); break; }
+    if (Date.now() - tick0 > 12000 && (tick0 = Date.now())) console.log('      …', JSON.stringify({ o: s.a.obj, p: [s.p.x | 0, s.p.z | 0], k: s.p.kmh | 0, sim: s.sim | 0 }), JSON.stringify(s.d).slice(0, 240)); if (++same > 1500) { console.log('   תקוע', JSON.stringify(s).slice(0, 700)); await io.set({}); await shot(id + '_STUCK'); break; }
     if (same === 3 && !shots.has(key)) { shots.add(key); await shot(`${s.a.step}_${mode}`); }
     if (has('resume') && !s.a.intro && same === 8 && !loads.some((l) => l[0] === key) && !/leap|tie|talk|rise|end|done|cut/.test(mode)) { await io.set({}); await ev(async () => { const T = window.__TC3D; await T.save('c9'); await T.load('c9'); T.stepOnly(120); if (!T.api('missions').active()) T.stepOnly(240); }); const b = await st(); loads.push([key, b.a ? `${b.a.step}|${b.d && b.d.mode}` : 'אין משימה']); console.log('      טעינה:', key, '→', loads[loads.length - 1][1]); last = ''; continue; }
     io.bad = has('bad') && failsN < 2; if (s.d && s.d.easy) eased = true;

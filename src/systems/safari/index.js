@@ -80,7 +80,7 @@ export default function create() {
     update(dt) {
       if (!region || !region.awake || !on) return; tick++; if (!readPose()) return;
       if (tick % 2 === 0) herds.step(dt * 2, P, night());
-      if (dist < 30) { stepGates(); } site.stepGates(dt); play.step(dt, dist);
+      if (dist < 30) { stepGates(); } site.stepGates(dt); play.step(dt, dist); if (held) { site.setGate('ticket', true); site.setGate('exit', true); }
     },
     frame(alpha, real) { if (!on) return; if (region.gap < SHOW_R + 60) idle = 0; else if (++idle > 8) return; const cam = call('render', 'camera'), dt = Math.min(0.1, real || 0.016); if (!cam) return; site.frame(dt, cam); play.frame(dt); herds.frame((simT += dt), dt, cam, site.extra() + play.vet.extra()); },
     save: () => (play ? play.save() : pending || {}), load(s) { if (play) play.load(s); else pending = s; }, snapshot: () => api.info(),
