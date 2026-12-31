@@ -1,6 +1,7 @@
 // נמל — הפריקה בעיר (r7-port): מה שרואים כשמשאית עומדת ביעד. הכול בשכבה המשותפת (view.extra), ורק עד 170 מ'.
 //   pallet — משאית חלוקה: עובד מוריד משטחים במעלית ומכניס אותם בדלת · car — מוביל רכבים: מכונית אחרי מכונית יורדת ונכנסת
 //   (load — אותו דבר הפוך, במגרש שליד ספינת הרכבים) · hose — מכלית: צינור ועובד לידו
+import { offload } from '../../core/interior_offload.js';
 import * as THREE from 'three';
 import * as TM from './trailer_mesh.js';
 
@@ -14,7 +15,9 @@ export function createDrops({ groundAt }) {
   let built = false;
   const mkS = { car: TM.newCar, ...Object.fromEntries(TM.DECK.map((t, i) => ['deck' + i, () => TM.deckCar(t)])), pallet: TM.palletLoad, m0: () => TM.worker(0), m1: () => TM.worker(0.2), m2: () => TM.worker(-0.2), hose: TM.hose };
   const shape = (K, n) => { if (ids[n] !== undefined) return ids[n]; if (built) return -1; built = true; const P = mkS[n](); ids[n] = K.F.shape(P); for (const p of P) p.g.dispose(); return ids[n]; };
-  const deck = (K, k, d2) => { const id = d2 < NEAR * NEAR ? shape(K, 'deck' + (k % TM.DECK.length)) : -1; return id >= 0 ? id : shape(K, 'car'); }; // מקרוב הדגם האמיתי, ומרחוק הפשוט
+  // הדגם האמיתי נבנה ב-Worker; עד שהוא מגיע — הפשוט
+  const asked = {}, ask = (n, type) => { if (asked[n]) return; asked[n] = true; offload('port.deck', { type }).then((P) => { for (const p of P) p.g.computeBoundingSphere(); mkS[n] = () => P; asked[n] = 2; }, () => { asked[n] = 2; }); };
+  const deck = (K, k, d2) => { const i = k % TM.DECK.length, n = 'deck' + i; if (d2 < NEAR * NEAR && ids[n] === undefined) ask(n, TM.DECK[i]); const id = d2 < NEAR * NEAR && (ids[n] !== undefined || asked[n] === 2) ? shape(K, n) : -1; return id >= 0 ? id : shape(K, 'car'); }; // מקרוב הדגם האמיתי, ומרחוק הפשוט
   const ss = (a, b, t) => { const f = Math.max(0, Math.min(1, (t - a) / (b - a))); return f * f * (3 - 2 * f); };
   const at = { x: 0, y: 0, z: 0, h: 0, p: 0 };
   const W = (d, u, n, y, h = 0, p = 0) => { const s = Math.sin(d.h), c = Math.cos(d.h); at.x = d.x + s * u + c * n; at.z = d.z - c * u + s * n; at.y = y; at.h = d.h + h; at.p = p; return at; };
