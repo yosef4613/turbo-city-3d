@@ -1096,13 +1096,13 @@ function archLips(S, info, B, sf) {
       return [da - Math.cos(th) * (ra + off), S.r + Math.sin(th) * (ra + off)];
     };
     const X = (u, o = w + 0.012) => { let [d, y] = at(u, o); if (S.gap && d > S.gap[0] - 0.02 && d < S.gap[1] + 0.02) d = S.gap[0] - 0.025; return sf.S(d, Math.min(y, S.ySh(d) - 0.015), sx)[0] * sx; }, wide = clad && S.nu && S.nu.clad; // wide: חיפוי רחב — השפה החיצונית נדגמת במקומה, והפח המעוגל לא פורץ דרכה
-    if (thin) patch(B.detail, (u, v) => { const [d, y] = at(u, -0.004); return [sx * (X(u) - (v ? 0.004 : 0.1)), y, d - S.L / 2]; }, 12, 1, 0, A.under, [sx, 0, 0]); // looks_a_own.js: שפה דקה, ומתחתיה שחור
+    if (thin) patch(B.detail, (u, v) => { const [d, y] = at(u, -0.01); return [sx * (X(u) - (v ? 0.012 : 0.1)), y, d - S.L / 2]; }, 12, 1, 0, A.under, [sx, 0, 0]); // looks_a_own.js: שפה דקה, ומתחתיה שחור
     patch(clad ? B.detail : B.shell, (u, v) => {
       const k = thin ? 1 + Math.round(v) : Math.round(v * 2), x = X(u);
       const [d, y] = at(u, k === 2 ? w : -0.006);
       if (wide && k) { const q = X(u, w), m = Math.max(q, X(u, w * 0.5), X(u, 0.02)); return [sx * (k === 1 ? m + out * 0.7 : q + 0.004), y, d - S.L / 2]; }
-      return [sx * (k === 0 ? x - 0.08 : k === 1 ? x + out : x + 0.0015), y, d - S.L / 2];
-    }, thin ? 14 : nu, thin ? 1 : 2, 0, a, [sx, 0, 0]);
+      return [sx * (k === 0 ? x - 0.08 : k === 1 ? x + out : x + (thin ? 0.004 : 0.0015)), y, d - S.L / 2];
+    }, thin ? 18 : nu, thin ? 1 : 2, 0, a, [sx, 0, 0]);
   }
 }
 
