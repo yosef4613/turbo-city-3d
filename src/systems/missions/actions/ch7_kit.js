@@ -291,7 +291,7 @@ export function scene(M, E, W, spec, lines, o = {}) {
     const l = lines[k], a = l.act || {}, here = l.char === 'yosef' || cast.some((c) => c.char === l.char);
     const prev = k > 0 ? lines[k - 1].char : null, other = a.look && !Array.isArray(a.look) ? a.look : l.char === 'yosef' ? (prev && prev !== 'yosef' && pos(prev) ? prev : cast[0] && cast[0].char) : 'yosef';
     if (here) {
-      if (!a.look || !Array.isArray(a.look)) lookAt(l.char, other); else if (l.char !== 'yosef' && n) { const q = rel(at, ...a.look); n.lookAt(l.char, q.x, gy(E, q.x, q.z) + 1.4, q.z); }
+      if (!a.look || !Array.isArray(a.look)) lookAt(l.char, other); else if (l.char === 'yosef') { const q = rel(at, ...a.look); face(E, q.x, q.z); } else if (n) { const q = rel(at, ...a.look); n.lookAt(l.char, q.x, gy(E, q.x, q.z) + 1.4, q.z); }
       for (const c of cast) if (c.char !== l.char) lookAt(c.char, l.char);
       if (l.char !== 'yosef' && other !== 'yosef' ? false : l.char !== 'yosef') lookAt('yosef', l.char);
       if (n && l.char !== 'yosef') { n.talk(l.char, true); if (a.gesture === 'point') n.point(l.char, true); else if (a.gesture === 'wave') n.wave(l.char, true); else if (a.gesture) n.gesture(l.char, a.gesture, 2.2); }
