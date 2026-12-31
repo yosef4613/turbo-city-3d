@@ -11,6 +11,6 @@ for (const raw of fs.readFileSync(path.join(R, 'docs/v2/r9-ch9_lines.md'), 'utf8
   g.lines.push(l); if (add) extra.push([m, l]); else l.id = `${m.id}.${String(++m.n).padStart(2, '0')}`;
 }
 for (const [mm, l] of extra) l.id = `${mm.id}.${String(++mm.n).padStart(2, '0')}`;
-let n = 0; for (const x of Object.values(out)) { for (const s of [x.open, x.meet, x.reveal, x.end, x.letter, ...Object.values(x.talk)]) if (s) { if (s.kind === 'scene' && s.lines.every((l) => l.note)) s.kind = s.lines[0].note === 'בשידור' ? 'radio' : 'call'; s.lines = s.lines.map((l) => ({ id: l.id, char: l.char, ...(l.name ? { name: l.name } : {}), text: l.text, ...(l.note ? { note: l.note } : {}) })); n += s.lines.length; } delete x.n; delete x.id; }
+let n = 0; for (const x of Object.values(out)) { for (const s of [x.open, x.meet, x.reveal, x.end, x.letter, ...Object.values(x.talk)]) if (s) { if (s.kind === 'scene' && s.lines.every((l) => l.note)) s.kind = s.lines[0].note === 'בשידור' ? 'radio' : Object.values(x.talk).includes(s) ? 'scene' : 'call'; s.lines = s.lines.map((l) => ({ id: l.id, char: l.char, ...(l.name ? { name: l.name } : {}), text: l.text, ...(l.note ? { note: l.note } : {}) })); n += s.lines.length; } delete x.n; delete x.id; }
 if (!process.argv.includes('--check')) fs.writeFileSync(path.join(R, 'docs/v2/r9-ch9_lines.json'), JSON.stringify(out, null, 1) + '\n');
 console.log(`${Object.keys(out).length} משימות, ${n} שורות`); process.exit(bad ? 1 : 0);
