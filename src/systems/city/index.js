@@ -1625,8 +1625,8 @@ export default function create() {
           if (p && Number.isFinite(p.x) && d(t) > NEAR_UP) { far.push(t); continue; }
           for (const m of t.meshes) { uploadGeometry(gl, m.geometry); await breathe(); }
         }
-        const park = lm && lm.funpark ? [lm.funpark.meshes().walls] : []; // מבני הפארק מוסתרים מרחוק: בלי זה הם נשארים בזיכרון עד שמתקרבים
-        if (far.length || park.length) uploadRest(gl, park.concat(far.sort((a, b) => d(a) - d(b)).flatMap((t) => t.meshes)));
+        if (lm && lm.funpark) lm.funpark.stash(); // מבני הפארק: למחסן, עד שמתקרבים
+        if (far.length) uploadRest(gl, far.sort((a, b) => d(a) - d(b)).flatMap((t) => t.meshes));
       };
       if (buildP) await buildP.then(upload); // האריחים — בלי תקרת זמן: בלעדיהם אין עיר (כשל כאן מגיע ליומן, systems.prewarmAll)
       if (lm && lm.insidePrewarm) lm.insidePrewarm();

@@ -48,11 +48,18 @@ export function withFunpark(lm, { world, env, ctx }) {
   const mk = (g, mat, name, shadow) => { const m = new THREE.Mesh(g.build(false, true), mat); m.name = name; m.matrixAutoUpdate = false; m.castShadow = shadow; m.receiveShadow = true; m.userData.tcShadowSet = true; far.add(m); return m; };
   const ground = mk(B.d, env.mats.ground, 'funpark-deck', false), walls = mk(B.g, env.mats.facade, 'funpark-walls', true);
   leanWalls(walls); env.extra.push(far);
-  { const R = api('render'); for (const m of [ground, walls]) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); if (R && R.keepGeometry) R.keepGeometry(g); } B.g = B.d = B.tools = null; } // אחרי ההעלאה לכרטיס — לא נחוץ בזיכרון
+  { const R = api('render'); for (const m of [ground, walls]) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); if (ctx.sync && R && R.keepGeometry) R.keepGeometry(g); } B.g = B.d = B.tools = null; } // אחרי ההעלאה לכרטיס — לא נחוץ בזיכרון
   const region = createRegion(ctx, {
     id: 'funpark', gap: (x, z) => Math.max(0, Math.hypot(x - center.x, z - center.z) - 75), near: 960, show: 520, awake: [530, 560],
     *build() { yield* M.build(center, 190, 'capsule'); const m = M.mesh(), R = api('render'); if (R && R.keepGeometry) R.keepGeometry(m.geometry); yield; if (!ctx.sync) yield* warmSteps(ctx, m); }, done: () => { near.add(M.mesh()); if (S.added) call('render', 'add', near); },
   });
+  // המבנים נבנים בטעינה (התנגשות, דקים, שלטים), אבל הרשת שלהם (10 מ"ב) מחכה מכווצת עד שמתקרבים לטווח שבו רואים אותם
+  let wallsOn = true, wallsBack = null; const visR = () => VIS[call('render', 'quality')] || VIS.low;
+  const wallsR = createRegion(ctx, {
+    id: 'funpark-walls', gap: region.at, get near() { return wallsBack ? visR() + 160 : -1; }, get show() { return visR(); }, awake: [0, 0],
+    *build() { if (!wallsBack) return; yield wallsBack(); yield* warmSteps(ctx, walls); }, done: () => { wallsOn = true; },
+  });
+  const stash = () => { const R = api('render'); if (ctx.sync || !R || !R.stashGeometry || walls.geometry.attributes.position.array.length === 0) return; wallsBack = R.stashGeometry(walls.geometry); if (wallsBack) { wallsOn = false; walls.visible = false; } };
   env.lampLights = (env.lampLights || []).concat(B.lights);
   done.add('funpark');
 
@@ -125,7 +132,7 @@ export function withFunpark(lm, { world, env, ctx }) {
     if (S.mode === 'idle' && foot && p.x < PARK.x1 + 8 && S.dist < 80) for (const R of rides) { if (R.on && !R.on()) continue; const z = R.zone; if (p.x > z.x0 && p.x < z.x1 && p.z > z.z0 && p.z < z.z1) { zone = R; break; } }
     const who = { x: p.x, z: p.z, on: foot && S.mode === 'idle' };
     for (const R of rides) if (S.dist < R.near && (isOpen || R === S.ride)) { if (R.queued) R.queued(!!(S.ticket && S.ticket.id === R.id) || (S.mode !== 'idle' && S.ride === R)); const h = zone === R || !!(S.ticket && S.ticket.id === R.id); R.step(h && R !== S.ride && !R.ready() ? dt * (R.rush || 5) : dt, h, who); } // עומדים בתור — הסיבוב הנוכחי נגמר מהר יותר
-    crowd.step(dt, who);
+    if (S.dist < 230) crowd.step(dt, who); // מצוירים רק עד 200 מ'
     if (S.mode !== 'game') games.step(dt, ctx.input, save);
     fx.step(dt); if (own.show && isOpen && tod() >= 21 && tod() < 21.4 && S.shown !== day() && S.dist < 250) { S.shown = day(); fx.show(40); toast('מופע הזיקוקים של פארק הטיילת — להביט אל הים', 'pin', 4000); } // נשאר אחרי ערב הפתיחה
     if (S.eat > 0 && (S.eat -= dt) <= 0) call('player', 'setAction', null);
@@ -182,6 +189,7 @@ export function withFunpark(lm, { world, env, ctx }) {
     if (!cam) return;
     if (tick++ % 20 === 0) q = call('render', 'quality') || q;
     const d = Math.max(0, Math.hypot(cam.x - center.x, cam.z - center.z) - 75), vis = d < (VIS[q] || VIS.low), mv = d < 520 && call('player', 'mode') !== undefined;
+    if (walls.visible !== wallsOn) walls.visible = wallsOn;
     if (vis !== shown) { shown = vis; far.visible = vis; }
     if (!region.awake && S.mode === 'idle') { if (!S.away) { S.away = true; if (M.mesh()) M.mesh().visible = false; if (wheel) { wheel.near = false; wheel.lights = false; } crowd.frame(night, 0, { x: 1e5, y: 0, z: 1e5 }, fwd); } return; } S.away = false;
     // מחוץ לתמונה (כדור סביב כל הפארק והגלגל): החלקים הנעים והאנשים לא מחושבים ולא נשלחים לכרטיס
@@ -223,6 +231,6 @@ export function withFunpark(lm, { world, env, ctx }) {
   // ההישג: בפעם הראשונה בראש הגלגל
   try { ctx.on('funpark:peak', () => { if (save.peak) return; save.peak = true; toast('הגעת לשיא הגובה של גלגל הטיילת · ₪100', 'ferris', 5000); call('economy', 'add', 100, 'achievement'); ctx.emit('funpark:achievement', { id: 'peak', name: 'על ראש העיר' }); }); } catch { /* */ }
   try { ctx.on('funpark:food', () => { S.eat = 2.6; call('player', 'setAction', 'eat', {}); }); ctx.on('core:loaded', () => A.abort('loaded')); } catch { /* */ }
-  lm.funpark = A; A.build = region.init;
+  lm.funpark = A; A.build = async () => { await region.init(); await wallsR.init(); }; A.stash = stash;
   return lm;
 }
