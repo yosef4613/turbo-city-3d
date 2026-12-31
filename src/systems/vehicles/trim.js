@@ -824,7 +824,7 @@ export function carTrim(S, info, B, glows, sf) {
     B.detail.rbox(0, gc + 0.3, pf[2] - 0.05, W * 1.0, 0.15, 0.12, 0.05, A.chrome, 2);
     B.detail.rbox(0, gc + 0.35, pr[2] + 0.05, W * 1.0, 0.15, 0.12, 0.05, A.chrome, 2);
   }
-  if (feat.has('spare')) {
+  if (feat.has('spare') && !ds.spareOwn) {
     const n0 = nowAt(B);
     const p = R(0, belt - 0.1);
     const m = new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, belt - 0.05, p[2] + 0.14);

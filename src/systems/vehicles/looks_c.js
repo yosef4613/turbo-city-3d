@@ -24,7 +24,7 @@ export function applyLooksC(T) {
       T[id] = { ...t, ...q.t, d, ds: { ...t.ds, ...q.ds } };
     }
   }
-  for (const [id, o] of Object.entries(FIX)) if (T[id]) { const ds = { ...T[id].ds }; if (o.tips) ds.tips = 1; if (o.pr) ds.lamp = { ...ds.lamp, pr: o.pr }; if (o.oval && ds.face) ds.face = { ...ds.face, logo: 0, ...(ds.face.g ? { g: { ...ds.face.g, logo: 0 } } : {}) }; T[id] = { ...T[id], ds }; } // looks_c_fix.js
+  for (const [id, o] of Object.entries(FIX)) if (T[id]) { const ds = { ...T[id].ds }; if (o.tips) ds.tips = 1; if (o.spare) ds.spareOwn = 1; if (o.nu) ds.nu = { ...ds.nu, ...o.nu }; if (o.old) { ds.gr = 'none'; ds.hoodD = o.old.hood; } if (o.pr) ds.lamp = { ...ds.lamp, pr: o.pr }; if (o.oval && ds.face) ds.face = { ...ds.face, logo: 0, ...(ds.face.g ? { g: { ...ds.face.g, logo: 0 } } : {}) }; T[id] = { ...T[id], ds }; } // looks_c_fix.js
 }
 /** הפרטים של הדגם, או null */
 const WITH = Object.fromEntries(Object.keys(FIX).map((id) => [id, (h) => { if (PARTS[id]) PARTS[id](h); drawFix(h); }]));
