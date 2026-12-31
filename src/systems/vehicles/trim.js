@@ -181,7 +181,7 @@ export function doorPlan(S, info) {
   let c1 = fd[1];
   if (c1 - c0 > 1.35) c1 = Math.min(c1, Math.max(hip + 0.34, c0 + 1)); // ואן: דלת רגילה, ומאחוריה פח — לא דלת של 1.8 מ'
   const dv = info.ds.door || {}; if (dv.c1) c1 = dv.c1; // looks_b.js: קצה הדלת לפי הדגם
-  const list = [{ code: 1, c0: dv.c0 ? Math.max(arch, dv.c0) : c0, c1, y0: dv.y0 || y0, arc: null }];
+  const list = [{ code: 1, c0: dv.fwd || (dv.c0 ? Math.max(arch, dv.c0) : c0), c1, y0: dv.y0 || y0, arc: null }];
   const rd = rearDoor(S, info, fd);
   if (rd) {
     // קשת הגלגל האחורי: מצולע משיקים סביב השפה
