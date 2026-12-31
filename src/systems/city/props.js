@@ -389,7 +389,20 @@ export function buildProps(world, net, signalHeads, env, mats) {
     const low = env.quality === 'low', r = ren(), cap = (r && r.capabilities && r.capabilities.maxTextureSize) || 8192;
     board.fit = { rows: low ? 700 : 1080, atlas: low ? 0.8 : 1, maxH: Math.min(cap, low ? 4096 : 6144), ground: (x, z) => env.H(x, z) };
   }
-  const boardMesh = board.finish('city-signs');
+  if (!env.sync) board.skip = env.brands.skipLogos;
+  const boardMesh = board.finish('city-signs'); board.skip = null;
+  // הלוגואים הכבדים של שלטי הכניסה (18, ‏~0.24 שנ' בחוט הראשי): אחרי הכניסה, אחד בכל פעם, מהקרוב לשחקן. ה-Worker מצייר, וכאן רק מדביקים את התא
+  async function lateLogos(pos, rest = (ms) => new Promise((r) => setTimeout(r, ms))) {
+    const at = (i) => { const it = board.items.find((q) => q.cell === i); return it && it.c && pos ? (it.c[0] - pos.x) ** 2 + (it.c[2] - pos.z) ** 2 : 1e12; };
+    const tmp = document.createElement('canvas');
+    board.late.sort((a, b) => at(a) - at(b));
+    while (board.late.length) {
+      const i = board.late[0];
+      const c = board.cells[i]; tmp.width = c.pw; tmp.height = c.ph;
+      const p = env.brands.deferLogos(() => board.draw(i, tmp, 0, 0)); if (p) await p;
+      await rest(60); env.brands.readyLogos(() => board.redraw(i, ren())); board.late.shift(); await rest(120);
+    }
+  }
   if (boardMesh) group.add(boardMesh);
   function* paintSigns() {
     for (const [cell, fn] of paints.splice(0)) { board.paint(cell, fn); yield; }
@@ -583,7 +596,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     setLampQuality(slots, far) { lampSlots = Math.max(0, Math.min(LAMP_SLOTS, slots | 0)); U.uLampGrid.value.w = far || 0; lastNight = -1; },
     lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
     group, breakProp, step, hits, solidsNear, frame, near, view, parked, bikeRacks,
-    breakables, signalHeads, bbAtlas, signAtlas, signBoard: board, material: propMat, paintSigns, signTex: () => board.tex,
+    breakables, signalHeads, bbAtlas, signAtlas, signBoard: board, lateLogos, material: propMat, paintSigns, signTex: () => board.tex,
     furniture, doorMoves, tuckProp, propStands: (id) => { const b = breakablesById.get(id); return !b || !b.broken; },
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),
     pull: () => ({ PC: set.PC, kinds: set.kinds.length, rows: set.rows, items: set.n, cap: set.cap, count: set.count, shadow: set.shadowCount }),

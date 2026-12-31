@@ -53,8 +53,12 @@ export function ready(draw) {
   mode = 2; used = new Set();
   try { draw(); } finally { mode = 0; for (const k of used) { const b = DONE.get(k); if (b && !KEEP.has(k)) { DONE.delete(k); if (b.close) b.close(); } } used = null; }
 }
+// בטעינה (3.3.1): לוגו כבד לא מצויר ולא מבוקש, רק נרשם. מחזיר אם היה כזה; השלט מצויר שוב אחרי הכניסה (city/props.js · lateLogos)
+let hit = false;
+export function skipped(draw) { if (!hasWorker()) { draw(); return false; } mode = 3; hit = false; try { draw(); } finally { mode = 0; } return hit; }
 export function inTwo(g, id, part, P, x, y, w, h, fit) {
   if (!mode || !isHeavy(P)) return false;
+  if (mode === 3) { hit = true; return true; }
   const T = g.getTransform();
   if (T.b || T.c || !(T.a > 0) || !(T.d > 0)) return false;
   const X = T.a * x + T.e, Y = T.d * y + T.f, W = T.a * w, H = T.d * h, k = keyOf(id, part, frac(X), frac(Y), W, H, fit);

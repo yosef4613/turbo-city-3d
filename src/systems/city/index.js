@@ -1489,7 +1489,7 @@ export default function create() {
         brands,
         vehicleSize: (type) => { const V = ctx.api('vehicles'); return V.spec ? V.spec(type) : null; },
         vehiclePos: (vid) => { const v = ctx.api('vehicles').get(vid); return v ? { x: v.x, z: v.z } : null; },
-        mats, net, dealer, shuls, aquarium,
+        sync: !!(ctx.sync ?? ctx.test), mats, net, dealer, shuls, aquarium,
         poi: (id) => (world.poi || []).find((p) => p.id === id) || null,
         extra: [],
         primes: [], // אטלסים שעולים לכרטיס ברצועות בסוף הבנייה (airport)
@@ -1619,7 +1619,8 @@ export default function create() {
       ctx.on('vehicle:driver', (e) => { if (!left || !e || e.driver !== 'player') return; if (ctx.api('economy').ownedId && ctx.api('economy').ownedId(e.vid)) { left.add(e.vid); return; } if (e.prev !== 'ai') return; const M = ctx.api('missions'), g = ctx.api('vehicles').get(e.vid); if (g && !/^police/.test(g.type) && !(M && M.active && M.active())) left.add(e.vid); });
       ctx.on('render:quality', (e) => { if (e && e.level) setQuality(e.level); });
       // r4-stall-gc: הדגימות לאורך הכבישים משמשות רק בבנייה (city, ובסוף הטעינה גם גרף הולכי הרגל) — ~320 אלף צמתים בערימה
-      ctx.on('core:ready', () => { hFn = null; if (net && net.E) for (const q of net.E) { q.samples = null; q.draw = null; } });
+      ctx.on('core:ready', () => { if (!(ctx.sync ?? ctx.test)) { let q = null; try { q = ctx.api('player').position(); } catch { /* */ } props.lateLogos(q).catch((e) => ctx.warn('לוגואים של כניסות — ' + (e && e.message))); }
+        hFn = null; if (net && net.E) for (const q of net.E) { q.samples = null; q.draw = null; } });
       setQuality(rq());
       await groundReady(); // (r4-gfx-streets) מרקמי הקרקע — נצבעו ב-Worker במקביל לבנייה
       stats.initMs = Math.round(performance.now() - t0);
@@ -1643,7 +1644,7 @@ export default function create() {
     async prewarm() {
       if (fb) return null;
       const t0 = performance.now();
-      if (statics) statics.prime(); // static_cull.js
+      if (statics) { if (ctx.sync ?? ctx.test) statics.prime(); else { const off = ctx.on('core:ready', () => { off(); statics.prime(); }); } } // static_cull.js
       const jobs = [];
       // כל האריחים לכרטיס כבר עכשיו (קודם: 2–4 מ"ב באמצע נסיעה, בפעם הראשונה שרואים אריח), ואז המערכים יוצאים מהזיכרון
       // לפני מסך הפתיחה — רק מה שליד השחקן (NEAR_UP); השאר אחריו, רשת בכל כמה פריימים: בתפריט מהר, ובמשחק לאט (uploadRest)

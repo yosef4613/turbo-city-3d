@@ -72,6 +72,7 @@ export class SignBoard {
     // התאמת הרזולוציה למה שרואים (r4-stall-gc; רק גיליון העיר — props.js): { rows — שורות פיקסלים במסך, maxH — גובה מרבי לגיליון,
     // atlas — קנה מידה לאטלס שלטי החוצות, ground(x, z) }. תא עם keep — לא מוקטן (שלטי החנויות: עוברים לידם ברגל). בלי fit — כל תא בגודל שביקשו
     this.fit = null;
+    this.skip = null; this.late = []; // skip — בטעינה: בלי הלוגואים הכבדים; late — התאים שמחכים להם (props.js · lateLogos)
     this.items = []; // { cell, geo, m (Matrix4), em, sub }
     this.mesh = null; this.canvas = null; this.tex = null;
   }
@@ -137,7 +138,7 @@ export class SignBoard {
     this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H;
     this.H = H;
     if (cpu) { this.canvas.getContext('2d', { willReadFrequently: true }).clearRect(0, 0, 1, 1); yield; } // הקצאת הזיכרון של הקנבס — צעד לעצמה
-    for (let i = 0; i < this.cells.length; i++) { const c = this.cells[i]; if (!c.parts) this.draw(i); else { if (c.draw) this.within(i, c.draw); for (const fn of c.parts) { yield; this.within(i, fn, false); } } yield; } // חלקים (paint) — כל אחד בצעד
+    for (let i = 0; i < this.cells.length; i++) { const c = this.cells[i]; if (!c.parts) { if (this.skip) { if (this.skip(() => this.draw(i))) this.late.push(i); } else this.draw(i); } else { if (c.draw) this.within(i, c.draw); for (const fn of c.parts) { yield; this.within(i, fn, false); } } yield; } // חלקים (paint) — כל אחד בצעד
     this.tex = new THREE.CanvasTexture(this.canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace;
     this.tex.anisotropy = 8;
