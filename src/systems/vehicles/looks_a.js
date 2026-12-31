@@ -85,7 +85,7 @@ function bootLines(S, info, B, h, yR) {
   for (const s of [1, -1]) strip((u, v) => R(s * w + (v - 0.5) * 2 * e, y0 + (y1 - y0) * u), 4, RW);
   strip((u, v) => R((u - 0.5) * 2 * w, y0 + (v - 0.5) * 2 * e), 6, RW);
   if (q.gate) return;
-  const d1 = S.L - S.recR(S.topR) - 0.02, xAt = (d) => Math.min(w * 1.04, S.section(d).pts[18][0] - 0.012);
+  const d1 = Math.min(S.L - S.recR(S.topR) - 0.02, q.d < S.k2 ? S.k3 - 0.01 : 99), xAt = (d) => Math.min(w * 1.04, S.section(d).pts[18][0] - 0.012);
   strip((u, v) => T(q.d + (v - 0.5) * 2 * e, (u - 0.5) * 2 * xAt(q.d)), 6, UP);
   if (d1 > q.d + 0.05) for (const s of [1, -1]) strip((u, v) => { const d = q.d + (d1 - q.d) * u; return T(d, s * xAt(d) + (v - 0.5) * 2 * e); }, 5, UP);
 }

@@ -67,7 +67,7 @@ function makeClassifier(S, info, lod) {
     if (open && i >= 11 && (i < 18 ? d > S.k0 + 0.03 : d > S.k1 + 0.02) && (S.boxy || d < S.k3 - 0.02)) return { skip: true };
     // תחתית ותוך הקשתות
     // (הדופן התחתונה של הפגושים — החזית והאחור עצמם — בצבע הרכב, לא תחתית שחורה)
-    if (i < 2 && !info.cabOnly && kind === 'car' && d < 0.075) return { to: 'shell', a: feat.has('cladding') ? fixed(C.clad) : paint };
+    if (i < 2 && !info.cabOnly && kind === 'car' && (d < 0.075 || (ds.a && d > L - 0.09))) return { to: 'shell', a: feat.has('cladding') ? fixed(C.clad) : paint };
     if (i < 2) return { to: lowL ? 'shell' : 'detail', a: under };
     // סף / חיפוי פלסטיק שחור (רכבי שטח)
     if (i < 4) {
@@ -106,6 +106,7 @@ function makeClassifier(S, info, lod) {
       return { to: 'glass', a: { t: tint } };
     }
     if (rw && d > rw[0] && d < rw[1]) {
+      if (ds.a && ym < S.ytop(rw[1]) - 0.012) return { to: 'shell', a: paint }; // r9-cars-a: הדופן שמתחת לשמשה, לא המסגרת שלה
       if (i === 18 || d < rw[0] + 0.03 || d > rw[1] - 0.04) return { to: 'shell', a: GLOSS };
       return { to: 'glass', a: { t: tint } };
     }
