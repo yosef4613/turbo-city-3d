@@ -90,11 +90,13 @@ export function createWork({ ctx, call, api }) {
     if (s.home && w.id === 'medevac' && playerNear(w.pad, 60)) { fly(H, { x: w.pad.x + 70, y: w.pad.y + 40, z: w.pad.z + 70, v: 30 }, dt, env); w.i--; w.t = 0; }
   }
   function playerNear(p, r) { const v = call('player', 'vehicle'), a = v && A(), s = a && a.is(v) ? a.state(v) : null; return !!s && Math.hypot(s.x - p.x, s.z - p.z) < r; }
+  // השחקן בעבודת אוויר שיעדה המנחת הזה (רופא, דם) — הקריאה פעם בשנייה
+  let bt = -9, bv = false; function bound(p) { if (t - bt < 1) return bv; bt = t; const j = call('air', 'jobInfo'), q = j && [j.from, j.to].some((o) => o && Math.hypot(o.x - p.x, o.z - p.z) < 15); return (bv = !!q); }
   function update(dt) {
     t += dt; if (!built) { if (A() && call('world', 'heightAt', 2000, 2000) != null) setup(); return; }
     for (const w of list) {
       if (held.has(w.type)) { if (w.plan.length || w.warm) reset(w); continue; }
-      if (w.id === 'medevac' && w.pad && !w.plan.length && !(w.warm > 0) && playerNear(w.pad, 380) && !off()) { const s = open(CALLS[1][0], CALLS[1][1], 9); if (s) begin(w, PLAN.medevac.call(w, w) || home(w)); } // מפנה את המנחת לשחקן שמגיע
+      if (w.id === 'medevac' && w.pad && !w.plan.length && !(w.warm > 0) && (playerNear(w.pad, 380) || bound(w.pad)) && !off()) { const s = open(CALLS[1][0], CALLS[1][1], 9); if (s) begin(w, PLAN.medevac.call(w, w) || home(w)); } // מפנה את המנחת לשחקן שמגיע
       stepOne(w, dt); if (w.id === 'cargo') swing(w, dt);
     }
   }
