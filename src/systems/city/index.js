@@ -1596,6 +1596,7 @@ export default function create() {
       env.kinds = await takePrebuilt('city.kinds'); // הדגמים של התפאורה — נבנו ב-Worker מתחילת הטעינה (street/kinds_job.js); null — נבנים כאן
       if (env.kinds) for (const t of Object.keys(env.kinds.yard)) CAR_RAW.set(t, env.kinds.yard[t]);
       props = buildProps(world, net, signalHeads, env, mats);
+      if (env.pull) { keep(env.pull.tex); if (env.pull.deep) keep(env.pull.deep.tex); } // טבלת החפצים: 43 מ"ב, אחרי ההעלאה לא נחוצה בזיכרון
       env.kinds = null;
       try { rockslide = createRockslide(rockslideEnv(env)); } catch (e) { ctx.warn('המפולת בגבעות לא נבנתה: ' + (e && e.message)); }
       { const f = ctx.params && ctx.params.get ? ctx.params.get('rockslide') : null; if (f === '1' || f === '0') rsForce = f === '1'; }
