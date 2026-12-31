@@ -98,7 +98,7 @@ function makeClassifier(S, info, lod) {
       if (bd) return bd;
       if (inSide(d)) return { to: 'glass', a: { t: info.ds.privacy && d > info.ds.privacy ? 2 : tint } }; // privacy — מהמרחק הזה ואחורה חלונות כהים (looks_a_own.js)
       if (inBlack(d)) return { to: 'shell', a: GLOSS };
-      return { to: 'shell', a: livery === 'bus' ? fixed(C.white) : (tone || (ds.a && S.nu)) && (d < S.k0 - 0.01 || (!S.boxy && d > k3e)) ? paint : pillarCol }; // מחוץ לתא הרצועה בגובה 0 — ובקצה הזנב היא נפתחת למשולש
+      return { to: 'shell', a: livery === 'bus' ? fixed(C.white) : (tone || (ds.a && S.nu)) && (d < S.k0 - 0.01 || (!S.boxy && d > k3e)) ? paint : ds.blackA && d < S.k1 ? GLOSS : pillarCol }; // מחוץ לתא הרצועה בגובה 0 — ובקצה הזנב היא נפתחת למשולש
     }
     // הפינה (15..17): אטם שחור דק מעל החלון, ועמודים / מסילת הגג
     if (i < 18) {
@@ -106,7 +106,7 @@ function makeClassifier(S, info, lod) {
       if (livery === 'bus') return { to: 'shell', a: fixed(C.white) };
       if (kind === 'bus' && i >= 16) return { to: 'shell', a: paint }; // האוטובוס של טורבו: עמודים שחורים ושפת גג צהובה
       if (i >= 16 && d > S.k1 && (d < S.k2 || S.boxy) && roofCol !== paint && !(S.nu && S.nu.archP)) return { to: 'shell', a: roofCol };
-      if (d > S.k0 - 0.01 && (d < k3e || S.boxy)) return { to: 'shell', a: pillarCol };
+      if (d > S.k0 - 0.01 && (d < k3e || S.boxy)) return { to: 'shell', a: ds.blackA && d < S.k1 + 0.05 ? GLOSS : pillarCol }; // blackA — עמוד קדמי שחור (kit85)
       return { to: 'shell', a: paint };
     }
     // המשטח העליון (18..24): שמשה קדמית, גג, שמשה אחורית, מכסה מנוע, תא מטען

@@ -394,7 +394,7 @@ export function carTrim(S, info, B, glows, sf) {
   const headAt = [];
   const nuFace = !!(S.nu && ds.face), round1 = nuFace && LP.head.round; // פנסים עגולים בתוך פאנל כהה: קודם הפאנל
   if (round1) faceFront({ S, info, B, F, LP, patch, disc, A, L_HEAD, L_DRL, ybF, plateFront, headAt });
-  if (ds.noHead) { if (nuFace) faceFront({ S, info, B, F, LP, patch, disc, A, L_HEAD, L_DRL, ybF, plateFront, headAt }); if (nuFace && (feat.has('lip') || SPORTY.has(info.id))) splitter(ybF); } // הפנסים ב-PARTS (looks_c)
+  if (ds.noHead) { if (nuFace) faceFront({ S, info, B, F, LP, patch, disc, A, L_HEAD, L_DRL, ybF, plateFront, headAt }); if (nuFace && (feat.has('lip') || (SPORTY.has(info.id) && !(ds.own && ds.own.nose)))) splitter(ybF); } // own.nose — השפה הקדמית בדגם. הפנסים ב-PARTS (looks_c)
   else if (feat.has('superFront') && !nuFace) superFront();
   else {
     // ---- פנסים ראשיים ----

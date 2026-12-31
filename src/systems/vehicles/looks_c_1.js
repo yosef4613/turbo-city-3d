@@ -22,39 +22,7 @@ const lipR = (h, hw, y0, up, out, nu) => {
   put('paint', (u, v) => { const a = base(u), b = edge(u); return [a[0], lp(a[1], b[1], v), lp(a[2] + 0.002, b[2], v)]; }, nu, 1, 0, h.RW);
 };
 
-// ---- ספורט: קופה 2+2 קטנה עם מנוע מלפנים ----
-const sport = {
-  t: { tyre: 0.25, doors: [[1.52, 2.86, 0.2, 1.2]] },
-  d: { L: 4.27, W: 1.79, H: 1.31, wb: 2.575, of: 0.855, hood: 1.5, ws: 0.66, roof: 0.7, rw: 0.9, nose: 0.64, belt: 0.94, tail: 0.99, gc: 0.12, wd: 0.68 },
-  ds: {
-    tumble: 0.2, fl: 2.2, feat: ['lip'], rim: 'c1ten', hl: 'slim', tl: 'L', noTail: 1, lid: 1, qwin: [2.83, 3.31],
-    nu: {
-      top: [[0, 0.6], [0.14, 0.655], [0.5, 0.765], [0.95, 0.85], [1.5, 0.925, 1], [1.85, 1.125], [2.16, 1.258], [2.44, 1.308], [2.8, 1.278], [3.3, 1.125], [3.76, 0.975, 1], [3.95, 0.968], [4.16, 0.995], [4.27, 1.0]],
-      sh: [[0, 0.58], [0.2, 0.68], [0.55, 0.775], [0.88, 0.81], [1.5, 0.875], [2.4, 0.905], [2.9, 0.935], [3.4, 0.95], [3.76, 0.935], [4.27, 0.925]],
-      wid: [[0, 0.985], [0.86, 1], [1.7, 0.965], [2.4, 0.965], [3.43, 1], [4.27, 0.97]],
-      fr: [[0, 0.09], [0.2, 0.02], [0.42, 0], [0.7, 0.03], [0.9, 0.08], [1, 0.14]], bk: [[0, 0.12], [0.3, 0.03], [0.48, 0], [0.72, 0.025], [0.9, 0.05], [1, 0.12]],
-      zf: 0.62, pf: 2.4, zr: 0.36, pr: 3.3, liftF: 0.03, liftR: 0.1, tuck: 0.08, waist: 0.02, fend: 0.03, hip: 0.035, less: [0, 0, 1], side: { lo: [0.2, 0.34], hi: [0.72, 0.8], a: 0.03, haunch: 0.06 }, rC: 0.085, crown: [0.03, 0.02, 0.02],
-      bow: 0.16, bowR: 0.12, ridge: 0.3, sill: 0.09,
-    },
-    face: { g: { w: 0.3, y: [0.12, 0.58], pts: [[0, 0.8], [0.45, 1], [1, 0.84]], frame: 'gloss', fill: 'mesh', logo: 0 }, duct: { c: [[0.36, 0.13], [0.445, 0.17], [0.4, 0.5], [0.462, 0.62]] }, plate: 0.2 }, back: { bar: 'none', low: 0.2 }, lamp: { hT: [[0, 0.7], [0.5, 0.96], [1, 1.1]], hB: [[0, 0.3], [0.4, 0], [1, 0.3]], hh: 0.11, hx0: 0.43, pr: 0.46 },
-  },
-};
-// פנס אחורי בצורת C (פתוח פנימה) בתוך עדשה כהה, פתח אוורור מאחורי הגלגל הקדמי
-const sportParts = (h) => {
-  const { put, R, SD, lod, LP, S, W } = h, x1 = LP.wAtR(0.8) * (lod ? 0.9 : 0.955), B = [[0.5, 0.79], [0.6, 0.71], [x1, 0.7]], T = [[0.47, 0.862], [0.6, 0.87], [x1, 0.872]];
-  for (const sx of S2) {
-    if (lod) { put('tail', span(R, sx, B, T), lod > 1 ? 1 : 4, 1, 0.03, h.RW); if (lod === 1) put('#14080a', q4(R, sx, [[0.5, 0.745], [0.72, 0.745], [0.48, 0.835], [0.72, 0.835]]), 1, 1, 0.038, h.RW); continue; }
-    put('gloss', span(R, sx, B, T), 8, 3, 0.005, h.RW);
-    put('tailLed', band(R, sx, [[0.5, 0.846], [0.62, 0.853], [x1 - 0.03, 0.856], [x1 - 0.036, 0.722], [0.62, 0.732]], 0.02), 8, 1, 0.011, h.RW);
-    put('tail', q4(R, sx, [[0.6, 0.755], [0.7, 0.75], [0.57, 0.83], [0.7, 0.838]]), 2, 1, 0.009, h.RW, (u, v) => [u, v]);
-    put(sx < 0 ? 'indL' : 'indR', q4(R, sx, [[0.715, 0.8], [x1 - 0.065, 0.803], [0.715, 0.838], [x1 - 0.062, 0.842]]), 1, 1, 0.009, h.RW);
-    put('rev', q4(R, sx, [[0.715, 0.752], [x1 - 0.066, 0.75], [0.715, 0.785], [x1 - 0.065, 0.788]]), 1, 1, 0.009, h.RW);
-    const p = R(sx * 0.7, 0.79); h.flare([p[0], p[1], p[2] + 0.03], h.RW, 0.3, h.LG.tail, h.LIGHT_COLORS[1]);
-  }
-  plate1(h, 0.224);
-  if (lod < 2) lipR(h, 0.66, 0.925, 0.024, 0.014, lod ? 6 : 16);
-  if (lod < 2) for (const sx of S2) put('gloss', (u, v) => SD(1.275 + v * 0.05 + u * lp(0.05, 0.11, v), lp(0.4, 0.63, v), sx), 1, lod ? 1 : 3, 0.005, [sx, 0, 0]);
-};
+// הספורט: looks_c_7.js (הערכה kit85.js)
 
 // ---- קופה עם מנוע מאחור: פנסים עגולים זקופים על כנפיים גבוהות, מכסה נמוך ביניהן, וקו גג אחד רצוף עד הזנב ----
 const rearsport = {
@@ -208,9 +176,9 @@ const roadParts = (h) => {
   put('tailLed', (u, v) => [(u - 0.5) * 0.13, ey - 0.012 + v * 0.032, ez + 0.057], 1, 1, 0, h.RW);
   for (const x of [-0.36, 0.36]) h.box('trim', x, yb + 0.09, R(x, yb + 0.1)[2] - 0.045, 0.012, 0.13, 0.13);
 };
-export const LOOKS = { sport, rearsport, comet, roadster };
+export const LOOKS = { rearsport, comet, roadster };
 export const NEW = {};
-export const PARTS = { sport: sportParts, rearsport: rearParts, comet: cometParts, roadster: roadParts };
+export const PARTS = { rearsport: rearParts, comet: cometParts, roadster: roadParts };
 export const RIMS = (M, FIN) => ({
   c1ten: { ar: 0.74, lip: 0.88, tyre: 'sport', sp: { n: 10, kind: 'single', wH: 0.05, wL: 0.078, dep: 0.26, th: 0.034, st: 2, pw: 1.4 }, face: FIN.gun, side: FIN.gunD, lipF: FIN.mach, cap: FIN.black, ring: FIN.gun, disc: 0.84, lugs: 5, hub: 0.26 }, // עשרה חישורים דקים
   c1twin: { ar: 0.75, lip: 0.89, tyre: 'sport', sp: { n: 5, kind: 'twin', wH: 0.06, wL: 0.066, gap: 0.13, dep: 0.24, th: 0.036, st: 2, pw: 1.3 }, face: FIN.silver, side: FIN.silverD, lipF: FIN.mach, cap: FIN.silver, ring: FIN.mach, disc: 0.88, lugs: 5, hub: 0.3 }, // חמישה זוגות
