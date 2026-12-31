@@ -91,7 +91,7 @@ export function buildLocal({ world, env, atlas }) {
   const mar = (world.poi || []).find((p) => p.id === 'marina');
   if (mar) pylon(mar.x + 30, mar.z + 10, 'island-marina', 6, 4.8);
   // תחנות מוניות — ליד הכיכר, הקניון, בית החולים ותחנת הרכבת/הטרמינל
-  for (const pid of ['city_square', 'mall', 'hospital', 'old_town_market']) {
+  for (const pid of ['city_square', 'mall', 'old_town_market']) { // בית החולים — השלט שלו ב-city/hospital/grounds.js
     const p = (world.poi || []).find((q) => q.id === pid);
     if (p) pylon(p.x + 18, p.z + 12, 'airport-taxi', 3.4, 3.6);
   }

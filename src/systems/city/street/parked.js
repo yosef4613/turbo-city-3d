@@ -12,6 +12,7 @@ import { DRIVE } from '../../../shared/villa_cars.js';
 import { CARS } from './parked_data.js';
 import { LINEUPS } from '../../../shared/dealer.js';
 import { HI, carPart, showPart } from './parked_kinds.js';
+import { hospitalCars } from '../../../shared/hospital_grounds.js';
 import { PARK_PLATES, parkPlate } from '../../vehicles/plates.js';
 
 export const CLS_CAR = 7;
@@ -41,7 +42,7 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
     return top;
   };
   // ברחוב — המקומות המסומנים על הכביש; בחניונים ובחצרות — המקומות מהנתונים (world.spawns.parked)
-  const list = (net.bays || []).map((b) => ({ x: b.x, z: b.z, heading: 0, bay: b })).concat((world.spawns && world.spawns.parked) || [], SERVICE);
+  const list = (net.bays || []).map((b) => ({ x: b.x, z: b.z, heading: 0, bay: b })).concat((world.spawns && world.spawns.parked) || [], SERVICE, hospitalCars(world)); // בסוף, כדי שהמספרים (והצבעים) של כל השאר לא יזוזו
   const slots = [], st = { slots: 0, street: 0, lot: 0, skip: {} };
   const no = (why) => { st.skip[why] = (st.skip[why] || 0) + 1; };
   const FP = net.FP;

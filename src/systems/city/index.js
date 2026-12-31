@@ -1564,6 +1564,7 @@ export default function create() {
       await breathe();
       lm = (await import('./parks/index.js')).withParks(lm, { world, env, ctx }); // הפארקים: שבילים, אגמים, גני שעשועים, טיילת הנהר (r4-gfx-nature)
       await breathe();
+      try { lm = (await import('./hospital/index.js')).withHospital(lm, { world, env, ctx }); } catch (e) { ctx.warn('בית החולים, האנשים בחוץ: ' + (e && e.message)); } // r9-hospital
       try { lm = await (await import('./north/index.js')).withNorth(lm, { world, env, ctx }); } catch (e) { ctx.warn('הצפון לא נבנה: ' + (e && e.message)); } // האגם, המצפה, הכפר והראלי (r8-north)
       await breathe();
       lm = await (await import('../fishing/places/index.js')).withFishingPlaces(lm, { world, env, ctx }); // בריכת הדיג, מזח הדיג, עמדות ומתלי רשתות (r5-fish-look)

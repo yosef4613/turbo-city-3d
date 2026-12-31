@@ -42,6 +42,7 @@ import { addPalm, palmDist, PALM, PALM_POLYS } from '../../shared/palm.js';
 import { PORT } from '../../shared/portstate.js';
 import { addFerry, ferryDeck } from '../../shared/ferry.js';
 import { addMallTrees } from '../../shared/mall_grounds.js';
+import { addHospitalTrees } from '../../shared/hospital_grounds.js';
 import { planParks } from '../../shared/parks.js';
 import { addEdge } from '../../shared/world_edge.js'; // r8-north: קצות העולם
 import { addNorth, inNorth, northKind } from '../../shared/north.js'; // r8-north
@@ -295,7 +296,7 @@ export default function create() {
       validateWorld(world);
       clearSignViews(world); // עצים שהסתירו שלט ודלת של מקום שנכנסים אליו — זזים הצידה (shared/signview.js)
       try { addPalm(world); } catch (e) { ctx.warn('world: אי הדקל לא נוסף — ' + (e && e.message)); } // r4-island
-      try { addMallTrees(world); } catch (e) { ctx.warn('world: העצים סביב הקניון — ' + (e && e.message)); }
+      try { addMallTrees(world); addHospitalTrees(world); } catch (e) { ctx.warn('world: העצים סביב הקניון — ' + (e && e.message)); }
       // גשר המגדלים (r4-bridges): הכביש החדש סביב אגן הנמל — לפני המסכות, אינדקס הכבישים וכל המערכות שקוראות data()
       try { extendWorld(world); } catch (e) { ctx.warn('world: כביש גשר המגדלים לא נוסף — ' + (e && e.message)); }
       try { addNorth(world); addEdge(world, isWater); } catch (e) { ctx.warn('world: הצפון לא נוסף — ' + (e && e.message)); } // r8-north
