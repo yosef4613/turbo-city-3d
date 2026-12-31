@@ -24,7 +24,8 @@ let VQ = 2;
 const SH = { uTcK: { value: 1 } };
 const paintAll = new Set(), glassAll = new Set(), lightsAll = new Set(), crankAll = new Set();
 const shared = {};
-const track = (set, m) => { set.add(m); m.addEventListener('dispose', () => set.delete(m)); };
+let _fresh = true; // נוסף חומר מאז שהעוצמה חולקה לכולם (sharedEnvIntensity)
+const track = (set, m) => { set.add(m); _fresh = true; m.addEventListener('dispose', () => set.delete(m)); };
 
 // החלפה בקוד השיידר — עם אזהרה אם three השתנה (לא מפילים את הציור)
 function rep(src, find, by) {
@@ -1031,12 +1032,14 @@ export function setEnv(env) {
   paintAll.forEach(_setEnvOf);
 }
 // כל פריים (index.js): עוצמת הסביבה של השעה — לפרטים, לזכוכית ולפנסים (הצבע מקבל אותה ישירות), ולמקדם הלילה בשיידר
-let _k = 1;
+let _k = 1, _kSet = -1;
 const _setK = (m) => { m.envMapIntensity = _k; };
 export function sharedEnvIntensity(k) {
   _k = k;
   SH.uTcK.value = k;
   if (shared.detail) shared.detail.envMapIntensity = k;
+  if (!_fresh && Math.abs(k - _kSet) < 0.002) return; // אותה עוצמה ואין חומר חדש: לא עוברים על כל החומרים בכל פריים
+  _fresh = false; _kSet = k;
   crankAll.forEach(_setK);
   glassAll.forEach(_setK);
   lightsAll.forEach(_setK);
