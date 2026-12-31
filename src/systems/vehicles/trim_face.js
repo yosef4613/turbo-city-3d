@@ -104,7 +104,7 @@ export function faceLod(h) {
   for (const q of fc.drl || []) for (const sx of [-1, 1]) patch(B.lights, quadF(F, [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]].map(([x, f]) => [x * W * 0.98, Y(f)]), sx), 1, 1, 0.026, DRL, FW);
   for (const q of (info.ds.back || {}).rl || []) for (const sx of [-1, 1]) patch(B.lights, quadF(R, [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]].map(([x, f]) => [x * W * 0.98, backY(S)(f)]), sx), 1, 1, 0.016, h.L_TAIL, RW);
   // רמה 2: רק הגריל — זה מה שמבדיל דגם מדגם מרחוק
-  if (fc.low) patch(B.shell, (u, v) => F((u - 0.5) * 2 * W * lerp(fc.low.w[0], fc.low.w[1], v), lerp(Y(fc.low.y[0]), Y(fc.low.y[1]), v)), 2, 1, 0.008, bl, FW);
+  if (fc.low) patch(B.shell, (u, v) => F((u - 0.5) * 2 * W * lerp(fc.low.w[0], fc.low.w[1], v), lerp(Y(fc.low.y[0]), Y(fc.low.y[1]), v)), 2, fc.low.nv || 1, info.ds.a ? 0.026 : 0.008, bl, FW);
   if (fc.duct && fc.duct.lamp) for (const sx of [-1, 1]) { const c = fc.duct.c.map(([x, f]) => [x * W * 0.95, Y(f)]); patch(B.lights, quadF(F, c, sx), 1, 1, 0.014, h.L_HEAD, FW, (u, v) => [u, v]); }
   void LG;
 }

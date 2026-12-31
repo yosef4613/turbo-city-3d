@@ -252,7 +252,7 @@ export function glassZones(S, info, lod = 0) {
       if (!SPORTY.has(info.id) && tailEnd - q0 > 0.3) { Z.side.push([q0, tailEnd]); bands.push([fd[1] - 0.025, q0]); }
     }
   }
-  if (S.nu && S.nu.dlo && Z.side.length) { const q = Z.side[Z.side.length - 1], e = S.nu.dlo; if (e > q[0] + 0.08) q[1] = e; else { Z.side.pop(); if (Z.side.length) Z.side[Z.side.length - 1][1] = Math.min(e, Z.side[Z.side.length - 1][1]); } } // r9-cars-a: סוף החלון האחורי
+  if (S.nu && S.nu.dlo && Z.side.length) { const q = Z.side[Z.side.length - 1], e = S.nu.dlo; if (e > q[0] + 0.08) q[1] = e; else { Z.side.pop(); if (Z.side.length) Z.side[Z.side.length - 1][1] = Math.min(e, Z.side[Z.side.length - 1][1]); } for (let k = bands.length - 1; k > 0; k--) if (bands[k][0] >= e - 0.01) bands.splice(k, 1); } // r9-cars-a: סוף החלון האחורי
   // הדלת נפתחת: מה שלפני הקצה הקדמי שלה נשאר בגוף — משולש שחור, או חלון קבוע קטן עם עמוד (מיניוואן)
   if (feat.has('floatRoof') && Z.side.length) bands.push([Z.side[Z.side.length - 1][1], S.boxy ? L - 0.13 : S.k3 + 0.05]); // גג צף: העמוד האחורי שחור
   const P = !lod && kind !== 'bus' ? doorPlan(S, info) : null;
@@ -381,17 +381,17 @@ export function carTrim(S, info, B, glows, sf) {
       const chromeRing = feat.has('chromeBumpers') || hl === 'round';
       const sg = nuFace && HP.round.length > 1 ? 10 : 20; // ארבעה פנסים: פחות צלעות לכל אחד
       for (const sx of [-1, 1]) for (const [x, cy, rr] of HP.round) {
-        const fn = (u, v) => F(sx * (x + (u - 0.5) * 0.03), cy + (v - 0.5) * 0.03);
+        const nd = nuFace && ds.a ? rr * 1.5 : 0.03, fn = (u, v) => F(sx * (x + (u - 0.5) * nd), cy + (v - 0.5) * nd); // r9-cars-a: הנטייה לפי כל שטח הפנס, לא לפי פאה אחת
         const p = F(sx * x, cy);
-        let n = nrmAt(fn, 0.5, 0.5); if (n[2] > 0) n = [-n[0], -n[1], -n[2]];
-        const lift = nuFace ? (round1 && ds.face.g ? 0.024 : 0.012) : 0; // דיסקה ישרה על פח מעוגל: מעט החוצה, שלא תיבלע
+        let n = nuFace && ds.a ? nrmAt(fn, 0, 0, 1) : nrmAt(fn, 0.5, 0.5); if (n[2] > 0) n = [-n[0], -n[1], -n[2]];
+        const lift = (ds.lamp || {}).lift != null ? ds.lamp.lift : nuFace ? (round1 && ds.face.g ? 0.024 : 0.012) : 0; // דיסקה ישרה על פח מעוגל: מעט החוצה, שלא תיבלע
         const at = (o) => [p[0] + n[0] * (o + lift), p[1] + n[1] * (o + lift), p[2] + n[2] * (o + lift)];
         disc(B.detail, at(0.003), n, rr * 1.18, chromeRing ? A.chrome : A.gloss, sg, rr * 0.97); // טבעת (כרום / שחור)
         disc(B.detail, at(0.0025), n, rr * 0.98, A.housing, sg, rr * 0.55); // קערת המחזיר
         disc(B.lights, at(0.006), n, rr * 0.55, L_HEAD, Math.min(16, sg)); // הנורה / עדשה
         disc(B.lights, at(0.005), n, rr * 0.95, L_DRL, sg, rr * 0.86); // טבעת אור יום
         disc(B.glass, at(0.012), n, rr * 1.0, COVER, sg); // כיסוי שקוף
-        if (nuFace) disc(B.lights, at(0.0068), n, rr * 0.8, amberL(sx), Math.min(16, sg), rr * 0.7); // איתות: טבעת ענבר בתוך הפנס
+        if (nuFace && (ds.lamp || {}).ring !== 0) disc(B.lights, at(0.0068), n, rr * 0.8, amberL(sx), Math.min(16, sg), rr * 0.7); // איתות: טבעת ענבר בתוך הפנס
         headAt.push([at(0.03), n]);
       }
       // איתות: נקודה עגולה נפרדת (נתונים) או פס קטן מתחת לפנס החיצוני
@@ -636,7 +636,7 @@ export function carTrim(S, info, B, glows, sf) {
     // פליטה
     if (!info.ev && !big && !(info.tune && info.tune.exhaust)) { // אגזוז של המוסך — mesh_tune.js
       const ey = Math.max(gc + 0.11, ybR + 0.075);
-      const xs = feat.has('centerExhaust') ? [-0.09, -0.03, 0.03, 0.09] : feat.has('quad') ? [-W * 0.38, -W * 0.3, W * 0.3, W * 0.38] : SPORTY.has(info.id) || info.id === 'luxury' ? [-W * 0.34, W * 0.34] : [-W * 0.3];
+      const xs = S.nu && S.nu.ex ? S.nu.ex : feat.has('centerExhaust') ? [-0.09, -0.03, 0.03, 0.09] : feat.has('quad') ? [-W * 0.38, -W * 0.3, W * 0.3, W * 0.38] : SPORTY.has(info.id) || info.id === 'luxury' ? [-W * 0.34, W * 0.34] : [-W * 0.3];
       for (const x of xs) {
         const p = R(x, ey + 0.05);
         B.detail.cyl(x, ey, p[2] - 0.02, 0.038, 0.038, 0.12, 'z', A.chrome, 14, true);
@@ -1111,7 +1111,7 @@ export function lodTrim(S, info, B, glows, level) {
     }
     luxFeat(S, info, B, sf, 1, { patch, fixed, paint, ellipsoid, A });
     const py = S.nu && info.ds.face ? dm.gc + (dm.nose - dm.gc) * (info.ds.face.plate != null ? info.ds.face.plate : 0.3) : LP.plateF != null ? LP.plateF : Math.max(dm.gc + 0.2, Math.min(gy0, hy0) - 0.14);
-    patch(B.lights, (u, v) => F((u - 0.5) * 0.52, py + v * 0.11), 1, 1, S.nu ? 0.024 : 0.01, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, FW, (u, v) => [1 - u, v]);
+    patch(B.lights, (u, v) => { const p = F(info.ds.a ? 0 : (u - 0.5) * 0.52, py + v * 0.11); return info.ds.a ? [(u - 0.5) * 0.52, p[1], p[2]] : p; }, 1, 1, info.ds.a ? 0.066 : S.nu ? 0.024 : 0.01, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, FW, (u, v) => [1 - u, v]);
     if (!info.cabOnly) { const ry = LP.plateR; patch(B.lights, (u, v) => R((u - 0.5) * 0.52, ry + v * 0.11), 1, 1, 0.01, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateR }, RW, (u, v) => [u, v]); }
   }
 }
