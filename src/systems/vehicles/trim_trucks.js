@@ -10,7 +10,8 @@ import { lin, LG } from './geo.js';
 import { decalUV } from './plates.js';
 import { mkInfo } from './specs.js';
 import { makeShape, surf as surfOf } from './body.js';
-import { patch, sideQuad, backQuad, truckPlan, truckChassis, axlesOf, TK, SIDES } from './trim.js';
+import { lampPlan, headShape, tailShape } from './lamps.js';
+import { patch, edgeOf, sideQuad, backQuad, truckPlan, truckChassis, axlesOf, TK, SIDES } from './trim.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const paint = { c: [1, 1, 1], m: 1 }, paintD = { c: [1, 1, 1], m: 1, ao: 0.55 };
@@ -389,53 +390,71 @@ function cargoCar(P, type, x0, y0, zc, pitch, color, level, back, k = 1) { // k 
     for (const x of SIDES) quad(at(x * (h - 0.42), yl, dd), at(x * (h - 0.02), yl, dd), at(x * (h - 0.02), yl + 0.13, dd), at(x * (h - 0.36), yl + 0.1, dd), c, O);
     if (level < 2) quad(at(-h * 0.9, gb, dd), at(h * 0.9, gb, dd), at(h * 0.9, gb + 0.16, dd), at(-h * 0.9, gb + 0.16, dd), F.black, O);
   }
-  const r = q.wd / 2, n = level === 0 ? 10 : level === 1 ? 8 : 6;
+  const r = q.wd / 2, n = level === 0 ? 10 : 8;
   for (const d of [q.of, q.of + q.wb]) for (const s of SIDES) {
     const fan = (R, x, a) => { const c = at(s * x, r, d), p = (k) => { const t = (k / n) * Math.PI * 2 + 0.3; return at(s * x, r + Math.sin(t) * R, d + Math.cos(t) * R); }; for (let k = 0; k < n; k++) { const u = p(k), w = p(k + 1), nx = (u[1] - c[1]) * (w[2] - c[2]) - (u[2] - c[2]) * (w[1] - c[1]); if (nx * s >= 0) P.tri(c, u, w, a); else P.tri(c, w, u, a); } };
     fan(r + (level < 2 ? 0.035 : 0), hw + 0.006, F.black); if (level < 2) fan(r * 0.62, hw + 0.014, F.hub);
     if (level === 0) for (let k = 0; k < 5; k++) { const t = (k / 5) * Math.PI * 2, w = 0.32, v = (R, u) => at(s * (hw + 0.018), r + Math.sin(u) * R, d + Math.cos(u) * R); quad(v(r * 0.18, t - 0.6), v(r * 0.56, t - w * 0.5), v(r * 0.56, t + w * 0.5), v(r * 0.18, t + 0.6), F.dark, O); }
   }
 }
-// r9-cars: המכוניות על המוביל הן הדגמים האמיתיים — אותה צורה של body.js (makeShape), בפחות חתכים ובהצללה רציפה: קשתות גלגלים, שמשות,
-// עמודים ופנסים במקום של הדגם. L0 ו-L1; ברמה הרחוקה — הצללית הפשוטה (cargoCar)
+// r9-cars: המכוניות על המוביל הן הדגמים האמיתיים — אותה צורה של body.js (makeShape) בפחות חתכים ובהצללה רציפה, והפנסים, הגריל והפתח
+// התחתון מאותן תוכניות של הדגם עצמו (lamps.js, ds.face): דגם שמשתנה — משתנה גם כאן. L0 ו-L1; ברמה הרחוקה — הצללית הפשוטה (cargoCar)
 function realCar(P, type, y0, zc, color, level, k) {
-  const info = mkInfo(type), q = info.d, S = makeShape(q, info.ds, info.kind), L = q.L, body = fixed(color), low = { ...body, ao: 0.45 }, near = level === 0;
-  const J = near ? [4, 9, 11, 15, 18, 25] : [4, 11, 15, 18, 25], ra = S.ra;
-  const raw = near ? [0, 0.018, S.recF(q.nose) + 0.02, S.dA - ra, S.dA - ra * 0.6, S.dA, S.dA + ra * 0.6, S.dA + ra, S.k0, S.k1, (S.k1 + S.k2) / 2, S.k2, S.k3, S.dB - ra, S.dB, S.dB + ra, L - S.recR(S.topR) - 0.012, L - 0.018, L]
-    : [0, 0.08, S.dA, S.k0, S.k1, S.k2, S.k3, S.dB, L - 0.03];
-  const st = raw.sort((a, b) => a - b).filter((d, i, l) => d >= 0 && d <= L && (!i || d - l[i - 1] > 0.014 || d === L)), n = st.length, m = J.length;
-  const z = (d) => zc + (d - L / 2) * k, G = st.map((d) => { const p = S.section(d).pts; return J.map((j) => [p[j][0], p[j][1] + y0, z(d) + (S.shift ? S.shift(j, d, p[j][0], p[18][0]) : 0)]); });
+  const info = mkInfo(type), q = info.d, S = makeShape(q, info.ds, info.kind), L = q.L, body = fixed(color), low = { ...body, ao: 0.45 }, near = level === 0, open = (info.ds.feat || []).includes('openTop');
+  const J = near ? [0, 4, 9, 11, 15, 18, 25] : [4, 11, 18, 25], ra = S.ra, pil = lerp(S.k1, S.k2, 0.46); // pil — העמוד האמצעי
+  const au = near ? [-1, -0.86, -0.5, 0, 0.5, 0.86, 1] : [-1, -0.6, 0.6, 1], nose = S.recF(q.nose);
+  const raw = [...au.flatMap((u) => [S.dA + u * ra, S.dB + u * ra]), S.k0, S.k1, S.k2, S.k3, ...(open ? [S.k1 + 0.07] : near ? [pil - 0.04, pil + 0.04] : []),
+    ...(near ? [0, 0.018, nose + 0.02, nose + 0.16, L - 0.006, L, ...[0.4, 0.75, 1].map((q) => L - S.recR(lerp(S.yBumpR, S.topR, q)) - (q === 1 ? 0.01 : 0)), ...(S.boxy ? [0.5, 1].map((q) => L - S.recR(lerp(S.topR, S.Hr, q)) - 0.012) : [])] : [0, nose + 0.03, L - S.recR(S.boxy ? S.Hr : S.topR) - 0.02, L])];
+  const st = raw.sort((a, b) => a - b).filter((d, i, l) => d >= 0 && d <= L && (!i || d - l[i - 1] > (near ? 0.004 : 0.1) || d === L)), n = st.length, m = J.length;
+  const z = (d) => zc + (d - L / 2) * k, G = st.map((d) => {
+    const p = S.section(d).pts, lid = open && d > S.k1 + 0.05 ? p[11][1] + 0.05 : 1e9; // גג פתוח: כיסוי כהה בגובה החלונות
+    return J.map((j) => [p[j][0], Math.min(p[j][1], lid) + y0, z(d) + (S.shift ? S.shift(j, d, p[j][0], p[18][0]) : 0)]);
+  });
   const N = G.map((r, i) => r.map((_, j) => {
-    const a = G[Math.max(0, i - 1)][j], b = G[Math.min(n - 1, i + 1)][j], c = r[Math.max(0, j - 1)], d = r[Math.min(m - 1, j + 1)], u = [d[0] - c[0], d[1] - c[1], d[2] - c[2]], v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const a = G[Math.max(0, i - 1)][j], b = G[Math.min(n - 1, i + 1)][j], c = r[J[j] === 4 ? j : Math.max(0, j - 1)], d = r[Math.min(m - 1, j + 1)], u = [d[0] - c[0], d[1] - c[1], d[2] - c[2]], v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...w);
     if (l < 1e-6) return i < n / 2 ? [0, 0, -1] : [0, 0, 1];
     const s = (w[0] * Math.max(0.01, r[j][0]) + w[1] * (r[j][1] - y0 - q.gc - 0.2)) < 0 ? -1 : 1; return w.map((x) => (x * s) / l);
   }));
   for (let i = 0; i + 1 < n; i++) for (let j = 0; j + 1 < m; j++) {
-    const d = (st[i] + st[i + 1]) / 2, a = J[j], g = d > S.k0 && (d < S.k3 || S.boxy), win = a === 11 ? g && d < (S.boxy ? L - 0.3 : S.k3 - 0.02) : a === 18 && ((d > S.k0 && d < S.k1) || (!S.boxy && d > S.k2 && d < S.k3));
-    const mt = win ? F.glass : body, e = [G[i][j], G[i][j + 1], G[i + 1][j], G[i + 1][j + 1]], ne = [N[i][j], N[i][j + 1], N[i + 1][j], N[i + 1][j + 1]];
+    const d = (st[i] + st[i + 1]) / 2, a = J[j]; if (!a && d > 0.16 && d < L - 0.16) continue; // התחתית — רק מתחת לפגושים
+    const g = d > S.k0 && (d < S.k3 || S.boxy);
+    const win = a === 11 ? g && d < (S.boxy ? L - 0.3 : S.k3 - 0.02) : a === 18 && ((d > S.k0 && d < S.k1) || (!S.boxy && d > S.k2 && d < S.k3));
+    const mt = open && a >= 11 && d > S.k1 && d < S.k3 ? F.black : win ? (near && a === 11 && Math.abs(d - pil) < 0.045 ? F.black : F.glass) : body, e = [G[i][j], G[i][j + 1], G[i + 1][j], G[i + 1][j + 1]], ne = [N[i][j], N[i][j + 1], N[i + 1][j], N[i + 1][j + 1]];
     if (Math.hypot(e[0][0] - e[1][0], e[0][1] - e[1][1]) + Math.hypot(e[2][0] - e[3][0], e[2][1] - e[3][1]) < 1e-4) continue;
-    for (const s of SIDES) for (const o of s > 0 ? [0, 1, 2, 1, 3, 2] : [0, 2, 1, 1, 2, 3]) P.vert(s * e[o][0], e[o][1], e[o][2], s * ne[o][0], ne[o][1], ne[o][2], a === 4 && !(o & 1) ? low : mt);
+    for (const s of SIDES) for (const o of s > 0 ? [0, 1, 2, 1, 3, 2] : [0, 2, 1, 1, 2, 3]) P.vert(s * e[o][0], e[o][1], e[o][2], s * ne[o][0], ne[o][1], ne[o][2], !a || (a === 4 && !(o & 1)) ? low : mt);
   }
-  const r = q.wd / 2, nw = 8, x0 = q.W / 2 - 0.012;
-  for (const d of [q.of, q.of + q.wb]) for (const s of SIDES) for (const [R, x, a] of near ? [[S.ra, x0 - 0.01, F.black], [r * 0.68, x0 + 0.004, F.hub]] : [[S.ra, x0 - 0.01, F.black]]) for (let t = 0; t < nw; t++) {
-    const at = (h) => [s * x, y0 + r + Math.sin((h / nw) * Math.PI * 2) * R, z(d) + Math.cos((h / nw) * Math.PI * 2) * R * k], c = [s * x, y0 + r, z(d)]; if (s > 0) P.tri(c, at(t + 1), at(t), a); else P.tri(c, at(t), at(t + 1), a);
+  // הגלגלים: צמיג עגול בתוך קשת כהה, חישוק בהיר וחמישה מרווחים כהים בין החישורים
+  const r = q.wd / 2, x0 = q.W / 2 - 0.02, nw = near ? 14 : 10, hub = /black|gun/.test(info.ds.rim || '') ? F.aluD : F.hub;
+  const disc = (d, s, R, x, nn, a, t0 = 0, t1 = nn) => { const at = (h) => [s * x, y0 + r + Math.sin((h / nn) * Math.PI * 2) * R, z(d) + Math.cos((h / nn) * Math.PI * 2) * R * k], c = [s * x, y0 + r, z(d)]; for (let h = t0; h < t1; h++) if (s > 0) P.tri(c, at(h + 1), at(h), a); else P.tri(c, at(h), at(h + 1), a); };
+  for (const d of [q.of, q.of + q.wb]) for (const s of SIDES) {
+    if (near) disc(d, s, S.ra * (S.archN > 2.5 ? 1.3 : 1) + 0.07, x0 - 0.06, 10, F.black, 0, 5); // תוך הקשת — רק החצי העליון
+    disc(d, s, r, x0 - (near ? 0.004 : 0), nw, F.rubber); if (!near) continue;
+    disc(d, s, r * 0.69, x0 + 0.004, 12, hub);
+    for (let h = 0; h < 5; h++) { const v = (R, u) => [s * (x0 + 0.01), y0 + r + Math.sin(u) * R, z(d) + Math.cos(u) * R * k], u = (h / 5) * Math.PI * 2 + 0.3, A = v(r * 0.2, u), Q = v(r * 0.6, u - 0.36), E = v(r * 0.6, u + 0.36); if (s > 0) P.tri(A, E, Q, F.black); else P.tri(A, Q, E, F.black); }
   }
-  if (!near) return;
-  const sf = surfOf(S), ht = q.nose - 0.05, rt = Math.min(q.tail, S.topR) - 0.03;
-  for (const s of SIDES) for (const [f, x1, x2, ya, yb, dz, a, w] of [[sf.F, 0.24, 0.4, ht - 0.12, ht, -0.02, F.lampW, [0, 0, -1]], [sf.R, 0.26, 0.42, rt - 0.14, rt, 0.02, F.lampR, [0, 0, 1]]]) patch(P, (u, v) => { const p = f(s * lerp(x1, x2, u) * q.W, lerp(ya, yb, v)); return p && [p[0], p[1] + y0, zc + (p[2] + dz) * k]; }, 1, 1, 0, a, w);
+  // חזית ואחור: פנסים, גריל ופתח תחתון לפי הדגם
+  const sf = surfOf(S), LP = lampPlan(S, info, sf), fc = S.nu ? info.ds.face || {} : {}, Y = (f) => q.gc + (q.nose - q.gc) * f, FF = edgeOf(sf.F, -L / 2), RR = edgeOf(sf.R, L / 2), to = (f) => (x, y) => { const p = f(x, y); return [p[0], p[1] + y0, zc + p[2] * k]; }, fr = to(FF), re = to(RR);
+  const lamps = (H, f, shape, a, w) => { for (const s of SIDES) {
+    if (H.round) for (const [x, cy, R] of H.round.slice(0, near ? 2 : 1)) { const c = f(s * x, cy), nn = near ? 8 : 5, at = (h) => { const p = f(s * x + Math.cos((h / nn) * Math.PI * 2) * R, cy + Math.sin((h / nn) * Math.PI * 2) * R); return [p[0], p[1], Math.abs(p[2] - c[2]) > 0.08 ? c[2] : p[2]]; }, o = (p) => [p[0], p[1], p[2] + w[2] * 0.022]; for (let h = 0; h < nn; h++) if (w[2] < 0) P.tri(o(c), o(at(h + 1)), o(at(h)), a); else P.tri(o(c), o(at(h)), o(at(h + 1)), a); }
+    else patch(P, (u, v) => f(s * lerp(H.x0, H.x1, u), shape(H, u, v)), near ? 3 : 1, 1, near ? 0.014 : 0.02, a, w);
+  } };
+  lamps(LP.head, fr, headShape, F.lampW, FW); lamps(LP.tail, re, tailShape, F.lampR, [0, 0, 1]);
+  if (LP.grille.w) patch(P, (u, v) => fr((u - 0.5) * 2 * LP.grille.w * (LP.grille.pts ? lerp(LP.grille.pts[0][1], 1, v) : 1), lerp(LP.grille.y0, LP.grille.y1, v)), near ? 4 : 2, 1, 0.012, F.black, FW);
+  if (near && fc.low) patch(P, (u, v) => fr((u - 0.5) * 2 * q.W * lerp(fc.low.w[0], fc.low.w[1], v), lerp(Y(fc.low.y[0]), Y(fc.low.y[1]), v)), 4, 1, 0.012, F.black, FW);
 }
-// הפריסה: הקומה התחתונה (מעל השלדה), העליונה (מעל הקבינה) והמכוניות — [דגם, קומה, מרכז z, צבע, הפוכה]
+// הפריסה: הקומה התחתונה (מעל השלדה), העליונה (מעל הקבינה) והמכוניות — [דגם, קומה, מרכז z, צבע]. בכל מוביל ארבעה דגמים אחרים; למטה — רק
+// נמוכות (עד 1.47 מ', מתחת לקורות). המקום לאורך נגזר מהאורך של הדגם, כך שהוא נשאר נכון גם כשהדגם משתנה
+const LOADS = [[['hothatch', '#e9ecee'], ['hatch', '#F5B700'], ['evsuv', '#2F7FD1'], ['minisuv', '#1F8A70']], [['polo', '#C8312B'], ['roadster', '#e9ecee'], ['midsuv', '#2468b4'], ['crossover', '#1F8A70']]];
 function carrierPlan(info) {
-  const p = truckPlan(info), L = info.d.L, a = p.z0 + 0.12, b = L / 2 - 0.12;
-  return { ...p, lo: 0.94, hi: 2.52, a, b, front: -L / 2 + 0.62, cars: [
-    ['hatch', 0, a + 0.05 + 1.93, '#c8312b'], ['polo', 0, b - 0.09 - 1.963, '#e9ecee'],
-    ['sedan', 1, -L / 2 + 0.75 + 2.4, '#2468b4'], ['crossover', 1, b - 2.25 - 0.02, '#e0a01c'],
-  ] };
+  const p = truckPlan(info), L = info.d.L, a = p.z0 + 0.12, b = L / 2 - 0.12, len = (t) => mkInfo(t).d.L;
+  const row = (up, [f, r], z0, z1) => { const k = Math.min(up ? 1 : 0.98, (z1 - z0 - 0.08) / (len(f[0]) + len(r[0]))); return [[f[0], up, z0 + (len(f[0]) * k) / 2, f[1], k], [r[0], up, z1 - (len(r[0]) * k) / 2, r[1], k]]; };
+  const C = LOADS[info.ds.frame === 2 ? 1 : 0];
+  return { ...p, lo: 0.94, hi: 2.52, a, b, front: -L / 2 + 0.62, cars: [...row(0, C.slice(0, 2), a - 0.06, b - 0.03), ...row(1, C.slice(2), -L / 2 + 0.72, b - 0.02)] };
 }
 function carrierCars(info, P, level) {
   const q = carrierPlan(info);
-  for (const [t, up, z, c, back] of q.cars) if (level < 2) realCar(P, t, up ? q.hi + 0.02 : q.lo + 0.02, z, c, level, up ? 1 : 0.965); else cargoCar(P, t, 0, up ? q.hi + 0.02 : q.lo + 0.02, z, 0, c, level, back, up ? 1 : 0.965);
+  for (const [t, up, z, c, k] of q.cars) if (level < 2) realCar(P, t, up ? q.hi + 0.02 : q.lo + 0.02, z, c, level, k); else cargoCar(P, t, 0, up ? q.hi + 0.02 : q.lo + 0.02, z, 0, c, level, false, k);
 }
 export function carrierBody(info, B, glows, tailLight, cars) {
   const q = carrierPlan(info), { z0, z1, W, r, a, b, lo, hi } = q, D = B.detail, P = B.shell, len = b - a, zm = (a + b) / 2, ax = axlesOf(info);
@@ -516,7 +535,7 @@ function frame2(q, info, B, level) {
     }
     // קורת הצד העליונה: עמוקה, עם חורים
     P.box(sx * (W / 2 - 0.03), hi - 0.17, (a + b) / 2, 0.05, 0.12, b - a, paint);
-    if (level < 2) for (let k = 0, n = full ? 13 : 7; k < n; k++) { const z = lerp(a + 0.35, b - 0.35, k / (n - 1)); sideQuad(P, sx * (W / 2 - (full ? 0.001 : -0.008)), z - 0.15, z + 0.15, hi - 0.2, hi - 0.135, G, 0.05); }
+    if (level < 2) for (let k = 0, n = full ? 13 : 5; k < n; k++) { const z = lerp(a + 0.35, b - 0.35, k / (n - 1)); sideQuad(P, sx * (W / 2 - (full ? 0.001 : -0.008)), z - 0.15, z + 0.15, hi - 0.2, hi - 0.135, G, 0.05); }
     // לוח צד חלק עם שפה כהה ושלט
     P.box(sx * (W / 2 - 0.05), 0.58, (ga + gb) / 2, 0.05, 0.44, gb - ga, paint); P.box(sx * (W / 2 - 0.05), 0.33, (ga + gb) / 2, 0.056, 0.07, gb - ga, F.black);
     if (level < 2) patch(B.lights, (u, v) => [sx * (W / 2 - 0.015), 0.385 + v * 0.4, (ga + gb) / 2 + (u - 0.5) * 0.8], 1, 1, 0.001, SIGN, [sx, 0, 0], (u, v) => decalUV('turbo', sx > 0 ? 1 - u : u, v));
