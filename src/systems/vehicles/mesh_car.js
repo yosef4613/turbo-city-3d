@@ -35,6 +35,7 @@ const fixed = (c, extra) => ({ c: typeof c === 'string' ? lin(c) : c, m: 0, ...(
 // שחור מבריק (עמודים, אטמים) — בחומר הצבע (לכה), כך שהוא נפתח עם הדלת ונראה כמו "פסנתר"
 const GLOSS = fixed(C.gloss);
 
+const GAPC = fixed('#060708');
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---------- סיווג הפאות של הלופט ----------
@@ -61,14 +62,17 @@ function makeClassifier(S, info, lod) {
     }
     return null;
   }
-  const open = feat.has('openTop');
+  const open = feat.has('openTop'), k3e = S.k3 + (ds.a && S.nu ? 0.004 : 0.02); // r9-cars-a: העמוד נגמר בדיוק בשפת השמשה
   return function cls(d, i, ym, xm, right) {
+    if (S.gap && d > S.gap[0] && d < S.gap[1]) return { to: 'shell', a: GAPC }; // טנדר: החריץ בין הקבינה לארגז
     // ג׳יפ פתוח: בלי גג, עמודים וחלונות צד מאחורי השמשה הקדמית — הדפנות נגמרות בקו החלונות
     // (רודסטר/קבריולט — רק התא פתוח; מכסה תא המטען והכתפיים שלו נשארים)
     if (open && i >= 11 && (i < 18 ? d > S.k0 + 0.03 : d > S.k1 + 0.02) && (S.boxy || d < S.k3 - 0.02)) return { skip: true };
     // תחתית ותוך הקשתות
     // (הדופן התחתונה של הפגושים — החזית והאחור עצמם — בצבע הרכב, לא תחתית שחורה)
-    if (i < 2 && !info.cabOnly && kind === 'car' && (d < 0.075 || (S.nu && S.nu.bk && (d > L - S.nu.bk[0][1] || (d > S.AX[S.AX.length - 1] + S.ra && ym > S.gc + 0.14))))) return { to: 'shell', a: feat.has('cladding') ? fixed(C.clad) : paint };
+    if (i < 4 && S.nu && S.nu.mid && (d < 0.075 || d > L - 0.12)) return { to: 'shell', a: paint }; // r9-cars-a: קו האמצע בקצוות — בלי משולש כהה
+    if (i < 2 && S.nu && S.nu.smooth && (d < 0.075 || d > L - 0.2)) return { to: 'shell', a: ym < S.gc + (S.nu.sill || (feat.has('cladding') ? 0.15 : 0.075)) ? fixed(C.clad) : paint }; // r9-cars-a: גם תחתית הזנב — בלי פס שחור באמצע
+    if (i < 2 && !info.cabOnly && kind === 'car' && (d < 0.075 || (ds.a && d > L - 0.09) || (S.nu && S.nu.bk && (d > L - S.nu.bk[0][1] || (d > S.AX[S.AX.length - 1] + S.ra && ym > S.gc + 0.14))))) return { to: 'shell', a: feat.has('cladding') ? fixed(C.clad) : paint };
     if (i < 2) return { to: lowL ? 'shell' : 'detail', a: under };
     // סף / חיפוי פלסטיק שחור (רכבי שטח)
     if (i < 4) {
@@ -89,15 +93,15 @@ function makeClassifier(S, info, lod) {
       if (bd) return bd;
       if (inSide(d)) return { to: 'glass', a: { t: tint } };
       if (inBlack(d)) return { to: 'shell', a: GLOSS };
-      return { to: 'shell', a: livery === 'bus' ? fixed(C.white) : tone && (d < S.k0 - 0.01 || (!S.boxy && d > S.k3 + 0.02)) ? paint : pillarCol }; // מחוץ לתא הרצועה בגובה 0 — ובקצה הזנב היא נפתחת למשולש
+      return { to: 'shell', a: livery === 'bus' ? fixed(C.white) : (tone || (ds.a && S.nu)) && (d < S.k0 - 0.01 || (!S.boxy && d > k3e)) ? paint : pillarCol }; // מחוץ לתא הרצועה בגובה 0 — ובקצה הזנב היא נפתחת למשולש
     }
     // הפינה (15..17): אטם שחור דק מעל החלון, ועמודים / מסילת הגג
     if (i < 18) {
       if (Z.any && i === 15 && !(S.nu && S.nu.rail) && !(S.nu && S.nu.winTop && ym > S.nu.winTop + 0.03) && (inSide(d) || (kind === 'car' && inBlack(d)))) return { to: 'shell', a: GLOSS };
       if (livery === 'bus') return { to: 'shell', a: fixed(C.white) };
       if (kind === 'bus' && i >= 16) return { to: 'shell', a: paint }; // האוטובוס של טורבו: עמודים שחורים ושפת גג צהובה
-      if (i >= 16 && d > S.k1 && (d < S.k2 || S.boxy) && roofCol !== paint) return { to: 'shell', a: roofCol };
-      if (d > S.k0 - 0.01 && (d < S.k3 + 0.02 || S.boxy)) return { to: 'shell', a: pillarCol };
+      if (i >= 16 && d > S.k1 && (d < S.k2 || S.boxy) && roofCol !== paint && !(S.nu && S.nu.archP)) return { to: 'shell', a: roofCol };
+      if (d > S.k0 - 0.01 && (d < k3e || S.boxy)) return { to: 'shell', a: pillarCol };
       return { to: 'shell', a: paint };
     }
     // המשטח העליון (18..24): שמשה קדמית, גג, שמשה אחורית, מכסה מנוע, תא מטען
@@ -107,6 +111,7 @@ function makeClassifier(S, info, lod) {
       return { to: 'glass', a: { t: tint } };
     }
     if (rw && d > rw[0] && d < rw[1]) {
+      if (ds.a && ym < S.ytop(rw[1]) - 0.012) return { to: 'shell', a: paint }; // r9-cars-a: הדופן שמתחת לשמשה, לא המסגרת שלה
       if (i === 18 || d < rw[0] + 0.03 || d > rw[1] - 0.04) return { to: 'shell', a: GLOSS };
       return { to: 'glass', a: { t: tint } };
     }
@@ -118,9 +123,9 @@ function makeClassifier(S, info, lod) {
       return { to: 'shell', a: roofCol };
     }
     // ארגז פתוח (הטנדר של סבא, L0): בלי המשטח העליון — הדפנות, הרצפה והמטען ב-trim.js
-    if ((feat.has('oldCargo') || feat.has('bed')) && !lowL && d > S.k3 + 0.04 && d < L - 0.07) return { skip: true };
+    if ((feat.has('oldCargo') || feat.has('bed')) && !lowL && d > S.bed0 && d < S.bed1) return { skip: true };
     // (רק המשטח העליון של הארגז — לא הדלת האחורית הזקופה, שהשורות העליונות "נחתכות" אליה בסוף)
-    if ((feat.has('tonneau') || feat.has('oldCargo') || feat.has('bed')) && d > S.k3 + 0.05 && ym > dm.tail - 0.035) {
+    if ((feat.has('tonneau') || feat.has('oldCargo') || feat.has('bed')) && d > S.k3 + 0.05 && ym > dm.tail - 0.035 && !(S.gap && d > S.bed1)) {
       if (feat.has('oldCargo')) return { to: lowL ? 'shell' : 'detail', a: lowL ? fixed(C.wood) : { c: C.wood, mr: [0, 0.8] } };
       return { to: lowL ? 'shell' : 'detail', a: lowL ? fixed(C.tonneau) : { c: C.tonneau, mr: [0, 0.7] } };
     }

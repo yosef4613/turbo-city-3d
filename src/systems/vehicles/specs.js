@@ -9,6 +9,7 @@ import { applyBodies, applyFleet } from './specs_body.js';
 import { applyLooksC } from './looks_c.js';
 import { applyA } from './looks_a.js';
 import { applyB } from './looks_b.js';
+import { TUK } from './looks_a_mpv.js';
 import { AIR, AIR_ALIAS } from './air/types.js';
 export const PALETTE = {
   red: '#C8312B', blue: '#2F7FD1', pearl: '#F1F1EE', black: '#15181C', silver: '#AEB4BA', yellow: '#F5B700',
@@ -554,6 +555,7 @@ applyLooksC(T); // r9-cars-c: ספורט, יוקרה ומיוחדים — דגם
   });
 }
 applyFleet(T); // r9-cars: הקבינות ודגמי הצי
+Object.assign(T, TUK); // טוק־טוק (r9-cars-a): form 'tuk', הגאומטריה — looks_a_tuk.js
 applyA(T); // r9-cars-a: פרטיים, משפחתיים, טנדרים ומוניות — כל דגם לפי רכב אחד (looks_a.js)
 applyB(T); // r9-cars-b: מסחריות, משאיות, גררים, אמבולנסים וכבאיות — כל דגם לפי רכב אמיתי אחד
 export const FLEET = Object.keys(T).filter((k) => T[k].livery === 'turbo');

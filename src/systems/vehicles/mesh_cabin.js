@@ -780,7 +780,7 @@ function lining(K, opt) {
   // מבפנים רואים דרכו את הכביש כמו דרך השמשה
   const POST = S.big ? 0.075 : 0.06;
   const rl = []; // תחנות [d, הנקודה הפנימית]
-  const dc0 = S.k1 - 0.025, dc1 = S.boxy ? dEnd + 0.02 : Math.min(S.k2 + 0.03, dEnd);
+  const dc0 = S.k1 - 0.025, dc1 = S.gap ? S.k2 - 0.01 : S.boxy ? dEnd + 0.02 : Math.min(S.k2 + 0.03, dEnd);
   const nW = S.big ? 3 : 2;
   for (const k of S.big ? [0, 0.25, 0.62, 1] : [0, 0.62, 1]) { const d = S.k0 + 0.01 + (dc0 - S.k0 - 0.01) * k, o = ry(d, 15), q = ry(d, 19), l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1, k1 = Math.min(1, POST / l); rl.push([d, [o[0] + (q[0] - o[0]) * k1, o[1] + (q[1] - o[1]) * k1]]); }
   if (!open) {

@@ -75,7 +75,7 @@ export function faceRear(h) {
   const { S, info, B, R, LP, patch, A, ybR, rpy, feat, wAtR } = h, W = S.W, D = B.detail, bk = info.ds.back || {}, clad = feat.has('cladding');
   const lo = bk.low != null ? bk.low : clad ? 0.22 : 0.15, y0 = ybR + 0.004, dy = Math.min(lo, rpy - 0.035 - y0);
   if (!feat.has('diffuser')) {
-    patch(D, (u, v) => R((u - 0.5) * 2 * W * lerp(0.36, 0.31, v), lerp(y0, y0 + dy, v)), 10, 2, 0.006, A.trim, RW);
+    patch(D, (u, v) => R((u - 0.5) * 2 * W * lerp(0.36, 0.31, v), lerp(y0, y0 + dy, v)), S.nu.smooth ? 14 : 10, S.nu.smooth ? 3 : 2, S.nu.smooth ? 0.01 : 0.006, A.trim, RW);
     if (bk.skid) patch(D, (u, v) => R((u - 0.5) * 2 * W * 0.24, y0 + 0.012 + v * dy * 0.6), 4, 1, 0.011, A.silver, RW);
   }
   // מסגרת הלוחית ופס מעליה (כרום / שחור מבריק), וקו הפגוש
@@ -84,7 +84,7 @@ export function faceRear(h) {
   for (const q of bk.rl || []) for (const sx of [-1, 1]) { const Yb = backY(S), c = [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]].map(([x, f]) => [Math.min(x * W, wAtR(Yb(f)) * 0.98), Yb(f)]); patch(B.lights, quadF(R, c, sx), 2, 2, 0.012, h.L_TAIL, RW, (u, v) => [u, v]); }
   if (bk.panel) { const Yb = backY(S), [w, f0, f1] = bk.panel; patch(D, (u, v) => R((u - 0.5) * 2 * w * W, lerp(Yb(f0), Yb(f1), v)), 10, 1, 0.004, A.gloss, RW); }
   const ys = rpy + (bk.seam != null ? bk.seam : -0.045), xs = wAtR(ys) * 0.94;
-  patch(D, (u, v) => R((u - 0.5) * 2 * xs, ys + (v - 0.5) * 0.009), 16, 1, 0.002, A.gloss, RW);
+  if (bk.seam !== false) patch(D, (u, v) => R((u - 0.5) * 2 * xs, ys + (v - 0.5) * 0.009), 16, 1, 0.002, A.gloss, RW);
 }
 // מראה: קליפה מעוגלת אחת בצבע הרכב, זכוכית אחורה ורגל דקה
 export function faceMirror(h, sx) {
@@ -99,12 +99,12 @@ export function faceMirror(h, sx) {
 /** רמת הביניים: גריל בצורתו, מסגרת, ופתח תחתון */
 export function faceLod(h) {
   const { S, info, B, F, R, LP, patch, fixed } = h, fc = info.ds.face || {}, g = fc.g, W = S.W, Y = faceY(info.d), GP = LP.grille, bl = fixed('#0b0c0e');
-  if (g) { const gx = grilleX(GP), nv = g.pts && g.pts.length > 2 ? 2 : 1; if (g.frame === 'chrome' || g.frame === 'silver') patch(B.shell, (u, v) => F(gx(u, v) * 1.06, lerp(GP.y0 - 0.018, GP.y1 + 0.018, v)), 2, nv, 0.006, fixed('#c9ced3'), FW); patch(B.shell, (u, v) => F(gx(u, v), lerp(GP.y0, GP.y1, v)), 2, nv, 0.03, bl, FW); }
+  if (g) { const gx = grilleX(GP), nv = g.pts && g.pts.length > 2 ? 2 : 1; if (g.frame === 'chrome' || g.frame === 'silver') patch(B.shell, (u, v) => F(gx(u, v) * 1.06, lerp(GP.y0 - 0.018, GP.y1 + 0.018, v)), 2, nv, 0.006, fixed('#c9ced3'), FW); patch(B.shell, (u, v) => F(gx(u, v), lerp(GP.y0, GP.y1, v)), S.nu.smooth && !h.far ? 4 : 2, S.nu.smooth ? 1 : nv, S.nu.smooth && h.far ? 0.06 : 0.03, bl, FW); }
   if (h.far) return;
   for (const q of fc.drl || []) for (const sx of [-1, 1]) patch(B.lights, quadF(F, [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]].map(([x, f]) => [x * W * 0.98, Y(f)]), sx), 1, 1, 0.026, DRL, FW);
   for (const q of (info.ds.back || {}).rl || []) for (const sx of [-1, 1]) patch(B.lights, quadF(R, [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]].map(([x, f]) => [x * W * 0.98, backY(S)(f)]), sx), 1, 1, 0.016, h.L_TAIL, RW);
   // רמה 2: רק הגריל — זה מה שמבדיל דגם מדגם מרחוק
-  if (fc.low) patch(B.shell, (u, v) => F((u - 0.5) * 2 * W * lerp(fc.low.w[0], fc.low.w[1], v), lerp(Y(fc.low.y[0]), Y(fc.low.y[1]), v)), 2, 1, 0.008, bl, FW);
+  if (fc.low) patch(B.shell, (u, v) => F((u - 0.5) * 2 * W * lerp(fc.low.w[0], fc.low.w[1], v), lerp(Y(fc.low.y[0]), Y(fc.low.y[1]), v)), 2, fc.low.nv || 1, info.ds.a ? 0.026 : 0.008, bl, FW);
   if (fc.duct && fc.duct.lamp) for (const sx of [-1, 1]) { const c = fc.duct.c.map(([x, f]) => [x * W * 0.95, Y(f)]); patch(B.lights, quadF(F, c, sx), 1, 1, 0.014, h.L_HEAD, FW, (u, v) => [u, v]); }
   void LG;
 }

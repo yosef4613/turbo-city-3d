@@ -16,6 +16,8 @@ fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(D, 'node_modules'));
 fs.writeFileSync(path.join(D, 'package.json'), '{"type":"module"}');
 const mf = path.join(D, 'src/systems/vehicles/mesh_moto.js');
 fs.writeFileSync(mf, fs.readFileSync(mf, 'utf8').replace(/rider\((B\.shell|P), \{/g, "rider($1, globalThis.__R = {"));
+const tf = path.join(D, 'src/systems/vehicles/looks_a_tuk.js'); // הטוק־טוק — בקובץ משלו
+fs.writeFileSync(tf, fs.readFileSync(tf, 'utf8').replace('const who = {', 'const who = globalThis.__R = {'));
 // גובה הגג מעל כל נקודה בתא (sp.roof, פנימי) — לבדיקת הראש
 const cf = path.join(D, 'src/systems/vehicles/mesh_cabin.js');
 fs.writeFileSync(cf, fs.readFileSync(cf, 'utf8').replace('CABIN_RIG.set(info.id, {', 'CABIN_RIG.set(info.id, { roof: sp.roof, open, Lc: L, driverTop: rig.sh[1] + CROWN, driverD: rig.sh[2] + L / 2 - 0.02,'));
