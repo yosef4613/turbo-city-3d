@@ -345,7 +345,7 @@ const G6 = {
     d: { L: 5, W: 2.04, H: 2.1, wb: 2.98, of: 0.82, hood: 0.86, ws: 0.2, roof: 1.8, rw: 0.08, nose: 1.265, belt: 1.42, tail: 1.42, gc: 0.5, floor: 1.2, wd: 0.86 },
     ds: { ownMirror: 1, mir: 0, cut: 2.99, hl: 'rect', gr: 'none', rim: 'g6uni', tumble: 0.05, doors: 4, xb: 'g6uni', door: { y0: 0.68 },
       bands: [[1.32, 1.4, '#f4f6f8', 0, -1.12, 0.5], [1.32, 1.4, '#f4f6f8', 0, 0.6, 9]], decals: [['maint', 1.77, 0.86, 0.64, 0.16]], rearDoors: { kind: 'gate', x: 0.98, y0: 1.2, y1: 1.6 } },
-    nu: { hp: 1.25, rE: 0.07, rake: 0.05, zf: 0.3, pf: 3.4, zr: 0.1, pr: 5, liftF: 0.02, liftR: 0, tuck: 0.03, waist: 0.012, side: { lo: [0.3, 0.3], hi: [0.84, 0.84], a: 0.01, haunch: 0 }, kick: 0, rC: 0.085, arcF: 0.03, arcR: 0.01, fast: 1, bow: 0.1, dome: 0.02, ridge: 0.3, archN: 2.8, sill: 0.1, bl: [[0.86, 1.31], [1.02, 1.33], [1.3, 1.42], [5, 1.42]], st: [1.3] },
+    nu: { hp: 1.25, rE: 0.07, rake: 0.05, zf: 0.3, pf: 3.4, zr: 0.1, pr: 5, liftF: 0.02, liftR: 0, tuck: 0.03, waist: 0.012, side: { lo: [0.3, 0.3], hi: [0.84, 0.84], a: 0.01, haunch: 0 }, kick: 0, rC: 0.085, arcF: 0.03, arcR: 0.01, fast: 1, bow: 0.1, dome: 0.02, ridge: 0.3, archN: 2.8, sill: 0.1, bl: [[0.86, 1.31], [1.02, 1.33], [1.3, 1.42], [5, 1.42]], st: [1.3], gap2: 0.07 },
     face: { g: { w: 0.37, y: [0.62, 0.92], pts: [[0, 0.95], [1, 1]], frame: 'gloss', fw: 0.03, fill: 'bars', bar: 'silver', n: 3, t: 0.026, logo: 0 }, plate: 0.3 },
     back: { bar: 'none' },
     lamp: { hT: [[0, 0.9], [0.14, 1], [0.86, 1], [1, 0.9]], hB: [[0, 0.1], [0.14, 0], [0.86, 0], [1, 0.1]], ht: 0.87, hh: 0.21, hx0: 0.6, hx1: 0.93, tT: [[0, 1], [1, 1]], tB: [[0, 0], [1, 0]], tt: 1.0, th: 0.14, tx0: 0.6, tx1: 0.94, pr: 0.86 },
