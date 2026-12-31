@@ -159,7 +159,7 @@ export const CITY_A = {
   micro: {
     d: { L: 2.7, W: 1.66, H: 1.55, wb: 1.87, of: 0.42, hood: 0.58, ws: 0.6, roof: 1.24, rw: 0.19, nose: 0.8, belt: 0.975, tail: 1.0, gc: 0.15, wd: 0.6 },
     doors: [[1.1, 2.2]],
-    ds: { tumble: 0.13, rim: 'a_micro', doors: 2, door: { c1: 1.86 }, feat: ['roofBlack', 'blackPillars'], noHead: 1, noTail: 1, noThird: 1, noPipe: 1, ownMirror: 1, tailgate: 1, own: { flange: 1, handle: 1, back: 1, seams: 1 }, hatch: { y: 0.6, x: 0.485 },
+    ds: { tumble: 0.13, rim: 'a_micro', doors: 2, door: { c1: 1.86 }, feat: ['roofBlack', 'blackPillars'], noHead: 1, noTail: 1, noThird: 1, noPipe: 1, ownMirror: 1, mir: 0, tailgate: 1, own: { flange: 1, handle: 1, back: 1, seams: 1 }, hatch: { y: 0.6, x: 0.485 },
       bands: [[0, 0.318, '#0b0c0e', 0, -0.56, 1.4], [0.655, 0.985, '#0b0c0e', 0, 0.511, 1.235], [0.318, 0.655, '#0b0c0e', 0, 0.486, 0.94]] }, // הכלוב השחור בשיידר — נקי בכל מרחק
     nu: {
       top: [[0, 0.73], [0.06, 0.8], [0.25, 0.915], [0.58, 1.02, 1], [0.92, 1.3], [1.2, 1.47], [1.5, 1.54], [1.8, 1.55], [2.15, 1.52], [2.42, 1.465, 1], [2.6, 1.0, 1], [2.7, 0.95]],
