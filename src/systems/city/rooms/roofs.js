@@ -32,6 +32,16 @@ function dishBowl(g) {
   g.box(0, -0.12, F - 0.06, 0.2, 0.3, 0.24, 0, col('#39424a'), IN); g.box(0, -0.075, F + 0.12, 0.13, 0.1, 0.15, 0, col('#d8402c'), IN); g.box(0, -0.2, 0.14, 0.32, 0.26, 0.4, 0, arm, IN);
 }
 const clamp255 = (v) => Math.max(0, Math.min(255, v));
+// מטוס נייר מקופל: כנפיים מורמות ל-V (כ-20°), חריץ פתוח באמצע, וגוף מקופל מתחת. כל צד בגוון אחר, כדי שהקפל ייראה מאחור
+function paperPlane(g) {
+  const IN = [K.INDOOR, 0, 3, 0], nose = [0, 0, -0.34], keel = [0, -0.1, 0.22], f = [[0, 0], [1, 0], [1, 1]], two = (a, b, c, n, top, under) => { g.tri(a, b, c, n, col(top), ...f, IN); g.tri(a, c, b, n.map((q) => -q), col(under), ...f, IN); };
+  for (const k of [-1, 1]) {
+    const root = [k * 0.03, 0.02, 0.24], mid = [k * 0.14, 0.061, 0.25], tip = [k * 0.26, 0.106, 0.25], up = [-k * 0.34, 0.94, 0], R = k > 0, wing = (a, b, c, t, u) => (R ? two(a, c, b, up, t, u) : two(a, b, c, up, t, u));
+    wing(nose, mid, root, R ? '#ffffff' : '#dfe4e8', '#c3cacf'); wing(nose, tip, mid, R ? '#f1f2ee' : '#cfd6db', '#b7bfc5'); // קפל לאורך כל כנף
+    g.beam(...root, ...tip, 0.007, col('#8f9aa2'), IN); g.beam(...root, ...keel, 0.007, col('#8f9aa2'), IN);
+    if (R) two(nose, keel, root, [1, 0.2, 0], '#c9cfd3', '#98a2a9'); else two(nose, root, keel, [-1, 0.2, 0], '#aab3b9', '#98a2a9');
+  }
+}
 const KINDS = ['pigeons', 'garden', 'lounge', 'dish'], NAME = { pigeons: 'גג היונים', garden: 'הגינה שעל הגג', lounge: 'גג ההפסקות', dish: 'גג הצלחת' };
 
 export function roofDeck(bid, { world, env, ctx }) {
@@ -81,7 +91,7 @@ export function roofDeck(bid, { world, env, ctx }) {
       st.D = D;
       if (kind === 'pigeons') for (let i = 0; i < 8; i++) { const c = col(['#8d97a3', '#e9e6de', '#6d7681', '#b9a48c'][i % 4]), me = mesh((g) => { g.box(0, -0.05, 0, 0.09, 0.2, 0.09, 0, c, IN); g.box(0, 0.0, -0.13, 0.06, 0.07, 0.07, 0, col('#4a6a72'), IN); g.box(0, 0.02, -0.18, 0.02, 0.04, 0.02, 0, col('#e0a03c'), IN); g.box(0, -0.03, 0.16, 0.07, 0.14, 0.02, 0, c, IN); }), wing = [-1, 1].map((k) => { const w = mesh((g) => g.box(k * 0.11, 0, 0, 0.2, 0.13, 0.015, 0, c, IN)); w.removeFromParent(); me.add(w); return w; }); st.birds.push({ me, wing, s: FX - 1.3 + (i % 5) * 0.62, t: i < 4 ? 3.1 : 1.3 + (i % 3) * 0.35, y: i < 4 ? 1.42 : 0.12, k: i }); }
       if (kind === 'dish') { st.me = mesh(dishBowl); const [x, z] = W(FX, 3.0); st.me.position.set(x, Y + 1.75, z); }
-      st.pl = mesh((g) => { const w = col('#fbfaf4'), s = col('#d5d9dc'), nose = [0, 0, -0.3]; for (const k of [-1, 1]) { const A = [k * 0.02, 0.02, 0.24], B = [k * 0.24, 0.05, 0.24]; g.tri(...(k > 0 ? [nose, A, B] : [nose, B, A]), [0, 1, 0], w, [0, 0], [1, 0], [1, 1], IN); g.tri(...(k > 0 ? [nose, B, A] : [nose, A, B]), [0, -1, 0], s, [0, 0], [1, 0], [1, 1], IN); const Q = [0, -0.1, 0.24]; g.tri(...(k > 0 ? [nose, Q, A] : [nose, A, Q]), [k, 0, 0], s, [0, 0], [1, 0], [1, 1], IN); } }); st.pl.visible = false; st.pl.scale.setScalar(1.6);
+      st.pl = mesh(paperPlane); st.pl.visible = false; st.pl.scale.setScalar(1.6);
     },
     step(D, dt) {
       if (st.wet > 0) st.wet -= dt; if (st.fly > 0) st.fly -= dt;
@@ -92,7 +102,7 @@ export function roofDeck(bid, { world, env, ctx }) {
     frame(D) {
       const t = D.t; if (st.me) st.me.rotation.set(0.5, -(out + st.dish), 0, 'YXZ');
       for (const b of st.birds) { const on = st.fly > 0, q = on ? Math.min(1, (9 - st.fly) / 1.4, st.fly / 1.4) : 0, a = t * 1.1 + b.k * 0.42, [hx, hz] = W(b.s, b.t), [ox, oz] = W(0, -6), r = 9 + (b.k % 3) * 1.4, k = q * q * (3 - 2 * q), fx = ox + Math.cos(a) * r, fz = oz + Math.sin(a) * r, fy = Y + 4 + Math.sin(t * 0.9 + b.k) * 1.2; b.me.position.set(hx + (fx - hx) * k, Y + b.y + (fy - Y - b.y) * k + (on ? 0 : Math.max(0, Math.sin(t * 5 + b.k * 2)) * 0.012), hz + (fz - hz) * k); b.me.rotation.set(0, on ? -(a + Math.PI) : b.k * 1.7 + Math.sin(t * 0.4 + b.k) * 0.5, 0); b.wing.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (k > 0.02 ? Math.sin(t * 22 + b.k) * 0.9 : -1.35); }); }
-      const p = st.plane, me = st.pl; if (!me) return; me.visible = !!p; if (!p) return; me.position.set(p.x, p.y, p.z); me.rotation.set(-0.05, -p.h, -(p.b || 0), 'YXZ'); const s = Math.sin(p.h), c = -Math.cos(p.h); D.call('render', 'setCameraOverride', { x: p.x - s * 2.7, y: p.y + 0.75, z: p.z - c * 2.7, lx: p.x + s * 6, ly: p.y - 0.5, lz: p.z + c * 6, fov: 62 });
+      const p = st.plane, me = st.pl; if (!me) return; me.visible = !!p; if (!p) return; me.position.set(p.x, p.y, p.z); me.rotation.set(-0.05, -p.h, -(p.b || 0), 'YXZ'); const s = Math.sin(p.h), c = -Math.cos(p.h); D.call('render', 'setCameraOverride', { x: p.x - s * 2.7, y: p.y + 0.42, z: p.z - c * 2.7, lx: p.x + s * 6, ly: p.y - 0.5, lz: p.z + c * 6, fov: 62 });
     },
     close(D) { if (st.plane) { D.call('render', 'setCameraOverride', null); D.call('player', 'setControlEnabled', true); } st.plane = null; for (const me of own) { me.removeFromParent(); ctx.api('render').remove(me); me.geometry.dispose(); } own.length = 0; st.birds = []; st.me = st.pl = null; },
   };
