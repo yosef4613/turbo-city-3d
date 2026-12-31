@@ -10,9 +10,9 @@ import { SITE, SPINE, LOTS, HLANES, HBLOCKS, GATE_BUS, GATE_VAN, GATE_TRUCK, ROA
 const WHITE = col('#eceeed'), GREY = col('#a9afb3'), FRAME = col('#26292c'), WOOD = col('#a98452'), YEL = col('#f5b700');
 const VAN = { cargovan: 1, longvan: 1, citivan: 1, turbo_bus: 1 };
 /** הכלי במקום q: הפריט ברשת החונים, ומרחוק (מעבר לטווח הציור שלו) צורה פשוטה באריח, שמוסתרת בתוך הדגם מקרוב */
-export function heavyCar(q, list, { env, slab, C, PM, quadOut }) {
+export function heavyCar(q, list, { env, slab, shade, C, PM, quadOut }) {
   const van = !!VAN[q.type] || q.type === 'workpickup', c = CARS[q.type]; if (!c) return; q.half = c.L / 2;
-  list.push({ lot: true, near: q.fr ? 2.2 : q.bk || !q.full ? 5 : 9, cut: (van ? 14 : 9) * (q.full && !q.fr && !q.bk ? 2.2 : 1), off: !q.full, type: q.type, hex: q.hex, x: q.x, y: q.y, z: q.z, h: q.h, got: (it, set) => { q.item = it; q.set = set; } });
+  list.push({ lot: true, near: q.fr ? 2.2 : q.bk || !q.full ? 5 : 9, cut: (van ? 14 : 9) * (!q.full || q.fr ? 1 : q.bk ? 1.6 : 2.6), off: !q.full, type: q.type, hex: q.hex, x: q.x, y: q.y, z: q.z, h: q.h, got: (it, set) => { q.item = it; q.set = set; } });
   if (!q.full) return;
   const f = Math.round(Math.sin(q.h)), g = env.geo(q.x, q.z, 'marks'), y = SITE.y, hex = col(q.hex), L = c.L / 2, W = c.W, H = c.H;
   const bx = (u0, u1, w, y0, y1, k, top = true, fr = q.fr, bk = q.bk) => slab(g, P, u0, u1, w, y0, y1, k, top, fr, bk), P = (u, w, h) => [q.x + f * u, y + h, q.z + f * w];
@@ -24,7 +24,7 @@ export function heavyCar(q, list, { env, slab, C, PM, quadOut }) {
   // מהחתכים של הדגם (parked_data.js): מדבקת ברקוד על השמשה, או ניילון על המכסה
   { const T = c.sec, n = q.lane * 5 + q.ord * 3, zAt = (h) => { for (let i = 0; i + 1 < T.length && T[i][0] < 0; i++) if (T[i][4] <= h && T[i + 1][4] > h) return T[i][0] + ((T[i + 1][0] - T[i][0]) * (h - T[i][4])) / (T[i + 1][4] - T[i][4]); return null; };
     if (n % 4 === 1) { const h0 = H * 0.7, h1 = h0 + 0.24, za = zAt(h0), zb = zAt(h1); if (za != null && zb != null) { const s0 = q.ord % 2 ? 1 : -1, Q = (w0, w1, a, b, o, k) => { const u = (t) => -(za + (zb - za) * t) + o, y2 = (t) => h0 + (h1 - h0) * t + o * 0.6; quadOut(g, P(u(a), s0 * w0, y2(a)), P(u(a), s0 * w1, y2(a)), P(u(b), s0 * w1, y2(b)), P(u(b), s0 * w0, y2(b)), k, [q.x, y, q.z]); }; Q(0.32, 0.66, 0, 1, 0.045, C.white); for (const w of [0.38, 0.46, 0.51, 0.58]) Q(w, w + 0.03, 0.35, 0.9, 0.055, C.black); } }
-    else if (van && n % 7 < 2) { const hood = T.filter((k) => k[0] < 0 && k[4] < H * 0.62); let prev = null; for (let i = 1; i < hood.length; i++) { const k = hood[i]; if (k[0] < -L + 0.3) continue; const w = Math.min(k[7], W / 2) * 0.7, r = [P(-k[0], -w, k[4] + 0.05), P(-k[0], w, k[4] + 0.05)]; if (prev) quadOut(g, prev[0], r[0], r[1], prev[1], i % 2 ? C.film : C.filmD, [q.x, y, q.z]); prev = r; } } }
+    else if (van && n % 7 < 2) shade(g, P, c, q); }
   if (/bus$/.test(q.type) && c.L > 9) { bx(-L + 0.25, L - 0.25, W - 0.3, 0.4, 1.08, hex, false); bx(-L + 0.3, L - 0.3, W - 0.28, 1.08, H - 0.3, C.black, false); bx(-L + 0.25, L - 0.4, W - 0.3, H - 0.3, H - 0.12, q.type === 'bus' ? WHITE : YEL); front(L - 0.238, 0.5, 0.86, 0.5); return; }
   if (VAN[q.type]) { const y1 = H * 0.44, win = q.type === 'turbo_bus' ? C.black : hex; bx(-L + 0.25, L - 0.6, W - 0.4, 0.35, y1, hex); cab(L - c.L * 0.19, -L + 0.3, L - c.L * 0.19 - 0.8, -L + 0.36, y1, H * 0.93, W * 0.41, W * 0.35, win); front(L - 0.588, 0.6, y1 - 0.05, 0.42); return; }
   if (q.type === 'workpickup') { bx(-L + 0.25, L - 0.25, W - 0.34, 0.35, H * 0.52, hex); cab(L * 0.42, -L * 0.18, L * 0.12, -L * 0.12, H * 0.52, H * 0.93, W * 0.4, W * 0.31, C.black); front(L - 0.238, 0.52, H * 0.48, 0.42); return; }

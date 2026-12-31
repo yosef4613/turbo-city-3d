@@ -36,7 +36,7 @@ for (const L of LOTS) for (const side of ['west', 'east']) {
     for (const [hex, k] of r[1]) for (let j = 0; j < k; j++, lane++, nth++) {
       const row = []; for (let u = 0, i = 0; ; i++) { const t = types.length > 1 ? types[i] : types[0]; if (!t) break; const l = M[t][0], gap = types.length > 1 ? 0.5 : Math.min(0.42, Math.max(0.08, (deep % l) / Math.max(1, Math.floor(deep / l)))); if (u + l > deep + 0.01) break; row.push([t, u + l / 2]); u += l + gap; }
       const cz = z + step / 2, far = load && nth >= total - load[3], n = row.length; HLANES.push({ types, lot: L.id, block: q.id, lane, z: cz, step, x0, x1: x0 + deep, full: !far });
-      row.forEach(([type, u], i) => HSLOTS.push({ i: 0, lot: L.id, block: q.id, lane, ord: i, x: west ? x0 + deep - u : x0 + u, z: cz, h: far ? out + Math.PI : out, a: SPINE.x, type, hex, full: !far || i === n - 1 })); // i 0 — צמוד לשדרה
+      row.forEach(([type, u], i) => HSLOTS.push({ i: 0, lot: L.id, block: q.id, lane, ord: i, x: west ? x0 + deep - u : x0 + u, z: cz, h: far ? out + Math.PI : out, a: SPINE.x, type, hex: i && hex === W && L.id !== 'trucks' && (lane * 2 + i) % 3 === 0 ? [G, S, D][(lane + i) % 3] : hex, /* מאחורי השורה החזיתית: אחד מכל שלושה אפור, כסף או כחול כהה */ full: !far || i === n - 1 })); // i 0 — צמוד לשדרה
       z += step;
     } }
   HBLOCKS.push({ lot: L.id, id: q.id, x0, x1: x0 + deep, z0: first, z1: z, west });
