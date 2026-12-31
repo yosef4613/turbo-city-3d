@@ -15,12 +15,12 @@ export const PUZ = {
 export function spots(R) {
   return [
     { id: 'panel', a: PANEL.a, b: PANEL.b, y: PANEL.y, r: 1.5, text: (G) => (st(G).set ? 'להפעיל את הברזים' : 'להתקין את גלגלי הברז'), sub: (G) => (st(G).set || haveAll(G) ? '' : `חסרים ${[JAR, LADDER, BUCKET].filter((s) => !G.has(valveId(s))).length} מתוך 3`), when: (G) => G.solved('gate') && !G.solved('water'), run(G) { const s = st(G); if (!s.set) { const miss = [JAR, LADDER, BUCKET].filter((q) => !G.has(valveId(q))); if (miss.length) { G.say(`על הלוח שלושה סימנים: כד, סולם ודלי. חסר לי ${miss.length === 1 ? 'גלגל הברז של ה' + SIG[miss[0]].n : 'גלגלי ברז'}.`, 'יוסף'); return; } s.set = 7; for (const q of [JAR, LADDER, BUCKET]) G.take(valveId(q)); G.sfx('gear'); G.note('הברזים בבור: כד ממלא את הבריכה הצדדית עד 12. סולם מחבר בין הבריכה לבור עד ששניהם שווים. דלי מרוקן את הבור. מעל 9 הבור גולש. הקו הלבן הוא 7½.'); } focus(G, R); } },
-    { id: 'jettyLook', a: -27.2, b: -16.2, y: JETTY.y + 0.6, r: 1.2, dy: 1.4, text: 'להסתכל על הרציף', when: (G) => !G.solved('water'), run: (G) => G.say('רציף עץ שנגמר באוויר, שבעה מטרים מעל הרצפה. מישהו בנה אותו למים גבוהים יותר.', 'יוסף') },
+    { id: 'jettyLook', a: -27.2, b: -16.2, y: JETTY.y + 0.6, r: 1.2, dy: 1.4, text: 'להסתכל על הרציף', when: (G) => G.solved('gate') && !G.solved('water'), run: (G) => G.say('רציף עץ שנגמר באוויר, שבעה מטרים מעל הרצפה. מישהו בנה אותו למים גבוהים יותר.', 'יוסף') },
     { id: 'raft', a: -27.2, b: -22.3, y: JETTY.y, r: 1.7, text: 'לשוט אל הדלת', when: (G) => G.solved('water'), run: (G) => ride(G, R, 1) },
     { id: 'raftBack', a: 2.9, b: -24.2, y: W0, r: 1.1, text: 'לשוט חזרה', when: (G) => G.solved('water'), run: (G) => ride(G, R, 0) },
     { id: 'landSeal', a: 3, b: -26.0, y: W0, r: 1.1, pri: 0.6, text: 'לקחת את החותם מהמדף', when: (G) => G.solved('water') && !G.S.seen.landSeal && !G.has('seal' + BUCKET), run(G) { G.S.seen.landSeal = 1; giveSeal(G, BUCKET, 'חותם נחושת: דלי.'); } },
     { id: 'poolDoor', a: 3.2, b: -25.2, y: W0, r: 1.0, pri: 0.2, text: 'להיכנס בפתח', when: (G) => G.solved('water'), run: () => R.pass(PASS.poolIn) },
-    { id: 'poolDoorBack', a: 6.9, b: -25, y: W0, r: 1.2, text: 'לחזור אל הבור', run: () => R.pass(PASS.poolOut) },
+    { id: 'poolDoorBack', a: 6.9, b: -25, y: W0, r: 1.2, text: 'לחזור אל הבור', when: (G) => G.solved('water'), run: () => R.pass(PASS.poolOut) },
   ];
 }
 function focus(G, R) {
@@ -55,8 +55,11 @@ export function build(R, K) {
   // הרפסודה, המים ואלומות הירח
   h.raft = K.mv(-24.2, F + 0.5, RAFT.b, [1, 0], (p) => { for (let i = 0; i < 8; i++) p.rod([-1.1 + i * 0.315, 0.08, -1.7], [-1.1 + i * 0.315, 0.08, 1.7], 0.14, i % 2 ? '#8a6038' : '#7a5230'); for (const z of [-1.3, 0, 1.3]) p.box(0, 0.2, z, 2.6, 0.09, 0.2, W.woodD); p.box(-1.1, 0.2, 1.5, 0.08, 1.5, 0.08, W.woodD).lantern(-1.1, 1.7, 1.5); p.rod([1.15, 0.3, 1.2], [1.3, 2.1, 0.5], 0.03, W.woodD); }, 0.42); h.raftHalo = K.halo([[0, 0, 0, 3.4]]); { const p = h.raftHalo.children[0]; p.position.set(-1.1, 1.8, 1.5); h.raftHalo.removeFromParent(); h.raft.add(h.raftHalo); }
   h.rope = K.mv(J.a1 + 0.1, J.y + 0.9, RAFT.b + 1.15, [1, 0], (p) => p.rod([0, 0, 0], [0, 0, -(LEDGE.a0 - J.a1)], 0.014, W.rope), 0.12);
-  h.water = K.sheet([[C.a0 - 0.6, 0, C.b0 - 0.8], [C.a0 - 0.6, 0, C.b1 + 0.8], [C.a1 + 0.8, 0, C.b1 + 0.8], [C.a1 + 0.8, 0, C.b0 - 0.8]], { op: 0.9, color: '#e8fffb', order: 2, pool: true, uv: 9 });
-  for (const [a, b] of C.shafts) K.beam(a, Y - 1, b, F + 0.6, 1.1, 2.3, 0.075); h.moons = C.shafts.map(([a, b]) => { const g = K.halo([[a, 0, b, 5]]); g.children[0].material.color.set('#9ec4ff'); return g; });
+  h.water = K.sheet([[C.a0 - 0.6, 0, C.b0 - 0.8], [C.a0 - 0.6, 0, C.b1 + 0.8], [C.a1 + 0.8, 0, C.b1 + 0.8], [C.a1 + 0.8, 0, C.b0 - 0.8]], { op: 0.8, order: 2, pool: true, uv: 11 });
+  h.shine = K.sheet([[C.a0 - 0.6, 0.02, C.b0 - 0.8], [C.a0 - 0.6, 0.02, C.b1 + 0.8], [C.a1 + 0.8, 0.02, C.b1 + 0.8], [C.a1 + 0.8, 0.02, C.b0 - 0.8]], { op: 0.22, order: 3, pool: true, uv: 6.3, add: true });
+  // השתקפות הפנסים: כל פנס גם מתחת לפני המים, מתוח לגובה
+  h.refl = [[am - 0.7, J.y + 1.3, J.b0 + 0.6], [3.2, W0 + 2.9, -23.2], [3.2, W0 + 2.9, -26.8]].map(([a, y, b]) => { const g = K.halo([[a, 0, b, 1]]); g.userData.y = y; g.children[0].scale.set(1.5, 5.5, 1); g.children[0].renderOrder = 4; return g; });
+  for (const [a, b] of C.shafts) K.beam(a, Y - 1, b, F + 0.6, 1.15, 2.6, 0.32); h.moons = C.shafts.map(([a, b]) => { const g = K.halo([[a, 0, b, 5]]); g.children[0].material.color.set('#9ec4ff'); g.children[0].scale.set(4.2, 1.2, 1); return g; });
   o.done('pool'); let ding = 0;
   R.settle = async () => { const t0 = performance.now(); while (!G.dead && Math.abs(h.level - st(G).main) > 0.02 && performance.now() - t0 < 20000) await new Promise((r) => setTimeout(r, 30)); };
   const setRaft = () => { const y = levelY(h.level); K.place(h.raft, h.level > 7 ? h.raftA : -24.2, y + 0.02 + Math.sin(ding * 1.1) * 0.03, RAFT.b); h.raft.rotation.z = Math.sin(ding * 0.8) * 0.012; };
@@ -64,7 +67,7 @@ export function build(R, K) {
     sync() { const s = st(G); h.valves.forEach((m) => { m.visible = !!s.set; }); h.landSeal.visible = !G.S.seen.landSeal && !G.has('seal' + BUCKET); R.D.flood.set(s.main); h.rope.visible = !!G.solved('water'); },
     snap() { const s = st(G); h.level = s.main; h.raftA = s.raft ? RAFT.a1 : RAFT.a0; },
     step(_, dt) {
-      ding += dt; const s = st(G), k = toward(h.level, s.main, dt * (R.quick ? 60 : 1.75)); if (k !== h.level) h.valves.forEach((m, i) => { m.rotation.z += dt * (i + 1); }); h.level = k; h.water.position.y = levelY(h.level); h.water.visible = h.level > 0.12; h.moons.forEach((m) => { m.children[0].position.y = levelY(h.level) + 0.3; });
+      ding += dt; const s = st(G), k = toward(h.level, s.main, dt * (R.quick ? 60 : 1.75)); if (k !== h.level) h.valves.forEach((m, i) => { m.rotation.z += dt * (i + 1); }); h.level = k; h.water.position.y = levelY(h.level); h.water.visible = h.shine.visible = h.level > 0.12; h.shine.position.y = h.water.position.y; h.refl.forEach((g) => { g.visible = h.level > 6; g.children[0].position.y = 2 * h.water.position.y - g.userData.y; });  h.moons.forEach((m) => { m.children[0].position.y = levelY(h.level) + 0.3; });
       if (h.ride) { const q = h.ride; q.t += dt; const u = Math.min(1, q.t / q.dur), e = u * u * (3 - 2 * u); h.raftA = q.from + (q.to - q.from) * e; R.put({ a: h.raftA - q.dir * 0.2, b: RAFT.b + 0.2, y: JETTY.y, d: [q.dir, 0] }); if (u >= 1) h.ride = null; } setRaft();
     },
   };

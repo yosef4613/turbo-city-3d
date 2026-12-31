@@ -8,7 +8,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const DIST = av[0] && !av[0].startsWith('--') ? path.resolve(av[0]) : process.env.TC3D_DIST || path.join(ROOT, 'dist'), from = ORDER.indexOf(opt('from', 'gate')), to = ORDER.indexOf(opt('to', 'seals')), mode = opt('mode', 'hard'), SH = opt('shots'); if (SH) fs.mkdirSync(SH, { recursive: true });
 let bad = 0; const ok = (n, c, d = '') => { if (!c) { bad++; if (n !== 'ריצה' && !has('all')) { console.log('✗ ' + n + ' — ' + d); throw new Error('נעצר בכישלון הראשון'); } } console.log(`${c ? '✓' : '✗'} ${n}${d ? ' — ' + d : ''}`); return !!c; }, errs = [];
 const server = await serve(DIST, 0), browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); page.setDefaultTimeout(180000);
+const page = await browser.newPage({ viewport: { width: 1366, height: 768 } }); page.setDefaultTimeout(180000);
 page.on('pageerror', (e) => errs.push(e.stack.slice(0, 700))); page.on('console', (m) => { const t = m.text(); if (m.type() === 'error' || /סוד המבצר/.test(t)) errs.push(t.slice(0, 900)); });
 await page.goto(server.url + '?test&keys&nosave&nomenu&rstill&quality=low&rq=low&tod=12'); await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state));
 await page.evaluate(() => {

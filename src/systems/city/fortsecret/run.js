@@ -17,15 +17,15 @@ import * as palace from './palace.js';
 const PARTS = [top, water, works, deep, palace], TOD = 22.4, START = { a: 14, b: -43.3, y: Y, d: [0, 1] };
 export function createRun({ ctx, env, lm, call, mem, onEnd }) {
   const quick = !!ctx.test && !ctx.params.has('kslow'), wait = (ms) => new Promise((r) => setTimeout(r, quick ? Math.min(ms, 30) : ms)), P = {};
-  let G = null, kit = null, vol = null, over = false, faults = 0, back = null, wx = 'clear', frozen0 = false, scene = null, moving = false, cam = null, sweep = null, skipF = 0, objT = '', hintKey = '', posT = 0, B = [], L = { a: 0, b: 0, y: 0, h: 0 }, t = 0, meshes = {};
+  let G = null, kit = null, vol = null, over = false, faults = 0, back = null, wx = 'clear', frozen0 = false, scene = null, moving = false, cam = null, sweep = null, skipF = 0, objT = '', hintKey = '', posT = 0, B = [], L = { a: 0, b: 0, y: 0, h: 0 }, t = 0, meshes = {}, Z = {};
   const pos = () => { const p = ctx.api('player'); return p.positionInto ? p.positionInto(P) || P : p.position(); };
   const local = () => { const p = pos(), q = fortL(p.x, p.z); L.a = q[0]; L.b = q[1]; L.y = p.y; L.h = p.heading || 0; return L; };
   const put = (s) => { const p = fortW(s.a, s.b); call('player', 'teleport', p[0], p[1], s.h != null ? s.h : fortHeading(s.d[0], s.d[1]), s.y); local(); };
   const host = {
     fast: quick, audio: { context: () => { try { return ctx.api('audio').context(); } catch { return null; } }, volume: () => (ctx.settings.get('volumeMaster') ?? 0.8) * (ctx.settings.get('volumeSfx') ?? 0.8) },
     free: () => !over && !scene && !moving && G && !G.busy && call('core', 'mode') === 'play' && !call('ui', 'isOpen'),
-    save() { if (G) { G.S.zone = host.zone(); mem.S = G.S; } }, fail: (e) => fault(e), toast: (x) => call('ui', 'toast', x, { icon: 'book', ms: 1800 }), objective(x) { if (x !== objT) { objT = x; call('ui', 'showObjective', x || ''); } },
-    lock(on) { call('player', 'setControlEnabled', !on && !scene && !moving); }, camera(c, l) { cam = c ? camOf(c, l) : null; if (!cam) call('render', 'setCameraOverride', null); }, hideMe(on) { call('player', 'setHidden', !!on); const m = call('player', 'puppetMesh'); if (m && m.isObject3D) m.visible = !on; },
+    save() { if (G) { G.S.zone = host.zone(); mem.S = G.S; } }, auto() { if (!ctx.test) setTimeout(() => { if (!over) call('core', 'save', 'auto'); }, 1500); }, fail: (e) => fault(e), toast: (x) => call('ui', 'toast', x, { icon: 'book', ms: 1800 }), objective(x) { if (x !== objT) { objT = x; call('ui', 'showObjective', x || ''); } },
+    lock(on) { call('player', 'setControlEnabled', !on && !scene && !moving); }, camera(c, l) { cam = c ? camOf(c, l) : null; if (cam && Math.hypot(cam.lx - cam.x, cam.lz - cam.z) > 0.2) { const p = pos(); call('player', 'teleport', p.x, p.z, Math.atan2(cam.lx - cam.x, -(cam.lz - cam.z)), p.y); } /* המפה הקטנה פונה לאותו כיוון כמו המצלמה */ if (!cam) call('render', 'setCameraOverride', null); }, hideMe(on) { call('player', 'setHidden', !!on); const m = call('player', 'puppetMesh'); if (m && m.isObject3D) m.visible = !on; },
     zone: () => zoneAt(L.a, L.b, L.y), near(list) { const z = host.zone(), f = (p) => (p.zone === z ? 0 : 500) + (p.at ? Math.hypot(p.at[0] - L.a, p.at[1] - L.b) : 0); return list.slice().sort((x, y) => f(x) - f(y))[0]; },
     sync() { if (G && !over) for (const q of B) if (q.sync) { try { q.sync(G); } catch (e) { fault(e); } } }, quit: () => end('quit'), unstick() { put(PARTS_SAFE()); },
   };
@@ -42,9 +42,9 @@ export function createRun({ ctx, env, lm, call, mem, onEnd }) {
     frozen0 = ctx.clock.frozen; ctx.clock.view(TOD); ctx.clock.frozen = true; wx = mem.wx = call('render', 'weather') || 'clear'; call('render', 'setWeather', 'clear', 0);
     put(START); lm.fortress.load(); const t0 = performance.now(); while (!lm.fortress.near() && performance.now() - t0 < 25000) await new Promise((r) => setTimeout(r, 60)); if (over) return; if (!lm.fortress.near()) throw new Error('המבצר הקרוב לא נטען');
     vol = secretVolume(); addVolume(vol.v); self.D = vol.D; kit = createKit(env); self.kit = kit;
-    for (const m of PARTS) { B.push(m.build(self, kit)); await wait(20); if (over) return; }
+    for (const [i, m] of PARTS.entries()) { kit.into(['top', 'pool', 'works', 'works', 'palace'][i]); B.push(m.build(self, kit)); await wait(20); if (over) return; }
     lm.fortress.near().group.traverse((m) => { if (/^fortress-(main|cistern|signs|people)$/.test(m.name)) meshes[m.name.slice(9)] = m; });
-    call('render', 'add', kit.root); const r = ctx.api('render'); try { if (r.prewarm) await Promise.race([r.prewarm(kit.root), new Promise((q) => setTimeout(q, 5000))]); } catch { /* ייבנה בציור הראשון */ } if (over) return;
+    kit.into('end'); for (const g of kit.root.children) Z[g.name.slice(14)] = g; call('render', 'add', kit.root); const r = ctx.api('render'); try { if (r.prewarm) await Promise.race([r.prewarm(kit.root), new Promise((q) => setTimeout(q, 5000))]); } catch { /* ייבנה בציור הראשון */ } if (over) return;
     host.sync(); for (const q of B) if (q.snap) q.snap(G); put(S.pos || START); await wait(500); if (over) return;
     if (fresh) { await intro(); if (over) return; } G.shown = true; G.hud(); call('player', 'setControlEnabled', true); G.ui.shade(false);
   }
@@ -65,7 +65,7 @@ export function createRun({ ctx, env, lm, call, mem, onEnd }) {
   function step(dt) {
     if (over || !G) return; t += dt; if (ctx.input.pressed('action')) skipF = 1; if (Math.abs(ctx.clock.tod - TOD) > 0.01) ctx.clock.view(TOD); ctx.clock.frozen = true; local();
     if (kit) kit.waterStep(dt); if (vol) for (const q of B) if (q.step) q.step(G, dt, t); if (scene) { apply(dt); call('player', 'setControlEnabled', false); }
-    if (!G.shown) return; if (!scene && !moving) {
+    document.body.classList.toggle('fs-map', !!call('ui', 'isOpen')); if (!G.shown) return; if (!scene && !moving) {
       const d = Math.hypot(L.a - 10, L.b); if (d > 128 || L.y < Y - 60) { put(G.solved('gate') ? top.SAFE : START); G.say('הלילה עוד לא נגמר. המבצר מחכה.'); }
       if (G.ui.open) { call('player', 'setControlEnabled', false); prompt(null); } else spotStep(dt);
       if ((posT -= dt) <= 0 && !G.ui.open) { posT = 1; G.S.pos = { a: +L.a.toFixed(2), b: +L.b.toFixed(2), y: +L.y.toFixed(2), h: +L.h.toFixed(2) }; }
@@ -76,7 +76,7 @@ export function createRun({ ctx, env, lm, call, mem, onEnd }) {
     if (G.busy || call('player', 'mode') !== 'foot') { prompt(null); return; } let b = null, bd = 1e9; for (const s of G.spots()) { const d = Math.hypot(s.a - L.a, s.b - L.b); if (Math.abs((s.y ?? Y) - L.y) < (s.dy || 1.6) && d < (s.r || 1.6) && d - (s.pri || 0) < bd) { b = s; bd = d - (s.pri || 0); } }
     self.spot = b ? b.id : null; if (!b) { prompt(null); return; } prompt({ keys: ['F'], text: G.val(b.text), sub: G.val(b.sub) || '' }); if (ctx.input.pressed('action')) { ctx.input.consume('action'); prompt(null); G.run(b); }
   }
-  function frame() { if (over || !G) return; if (cam && !scene) call('render', 'setCameraOverride', cam); G.frame(); const z = scene === 'finale' ? 0 : host.zone(); if (meshes.main) { if (z === 2) meshes.main.visible = false; if (z === 1) meshes.cistern.visible = true; } for (const q of B) if (q.frame) q.frame(z, !!scene); }
+  function frame() { if (over || !G) return; if (cam && !scene) call('render', 'setCameraOverride', cam); G.frame(); const z = scene === 'finale' ? 0 : host.zone(); if (meshes.main) { if (z === 2) meshes.main.visible = false; if (z === 1) meshes.cistern.visible = true; } if (Z.top) { const f = scene === 'finale'; Z.top.visible = f || z === 0 || z === 3; Z.pool.visible = z < 2 && !f; Z.works.visible = z === 2; Z.palace.visible = f || z === 3 || z === 0; } if (kit) kit.face(call('render', 'camera')); for (const q of B) if (q.frame) q.frame(z, !!scene); }
   function fault(e) { ctx.warn('סוד המבצר: ' + ((e && e.stack) || e)); self.err = (e && e.stack) || String(e); if (++faults >= 3) end('fail'); }
 
   const self = { ctx, call, lm, mem, env, start, step, frame, fault, end, line, skip, wait, quick, cine, pass, put, local: () => L, host, pos, camOf, G: null, D: null, kit: null, spot: null, scene: () => scene, moving: () => moving, setMoving: (v) => { moving = v; }, home: () => back, setTod: (h) => ctx.clock.view(h), parts: () => B, goto: (s) => put(s) };
@@ -87,7 +87,7 @@ export function createRun({ ctx, env, lm, call, mem, onEnd }) {
     T(() => { if (G) G.dispose(); host.hideMe(false); }); for (const q of B) T(() => q.dispose && q.dispose()); T(() => { if (kit) { call('render', 'remove', kit.root); kit.dispose(); } }); T(() => addVolume(fortVolume())); T(() => { ESC.on = ''; });
     T(() => { ctx.clock.view(null); ctx.clock.frozen = frozen0; }); T(() => { if (mem.wx && why !== 'load') { call('render', 'setWeather', wx, 0); delete mem.wx; } if (why !== 'load') delete mem.back; }); T(() => { call('render', 'setCameraOverride', null); call('ui', 'prompt', null); if (objT) call('ui', 'showObjective', ''); });
     T(() => { if (meshes.main) meshes.main.visible = true; }); T(() => { call('player', 'setControlEnabled', true); if (back && why !== 'load') call('player', 'teleport', back.x, back.z, back.h, back.y); });
-    if (why === 'quit') call('ui', 'toast', 'הלילה נשמר. ממשיכים דרך "חדרי בריחה"', { icon: 'info', ms: 4200 }); if (why === 'fail') call('ui', 'toast', 'משהו השתבש, וחזרת לעיר. ההתקדמות נשמרה', { icon: 'info', ms: 4200 }); G = self.G = null; onEnd(why); ctx.emit('escape:end', { id: 'fort', why });
+    if (!ctx.test && (why === 'quit' || why === 'done')) call('core', 'save', 'auto'); if (why === 'quit') call('ui', 'toast', 'הלילה נשמר. ממשיכים דרך "חדרי בריחה"', { icon: 'info', ms: 4200 }); if (why === 'fail') call('ui', 'toast', 'משהו השתבש, וחזרת לעיר. ההתקדמות נשמרה', { icon: 'info', ms: 4200 }); G = self.G = null; onEnd(why); ctx.emit('escape:end', { id: 'fort', why });
   }
   void FORT; return self;
 }

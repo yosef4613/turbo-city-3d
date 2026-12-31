@@ -11,7 +11,7 @@ export const SIG = [
   { n: 'דלי', d: 'M20 36H80L70 90H30ZM27 36a23 23 0 0 1 46 0' },
   { n: 'פטיש', d: 'M18 16H64V42H18ZM64 22L84 29 64 36M41 42V92' },
   { n: 'סולם', d: 'M32 8V92M68 8V92M32 26H68M32 50H68M32 74H68' },
-  { n: 'גלגל', d: 'M50 10a40 40 0 1 0 .1 0M50 38a12 12 0 1 0 .1 0M50 10V38M50 62V90M10 50H38M62 50H90M22 22L41 41M59 59L78 78M78 22L59 41M41 59L22 78' },
+  { n: 'גלגל', d: 'M50 10a40 40 0 1 0 .1 0M50 38a12 12 0 1 0 .1 0M50 10V38M50 62V90M60 44L85 30M40 56L15 70M40 44L15 30M60 56L85 70' },
   { n: 'מפתח', d: 'M50 8a17 17 0 1 0 .1 0M50 42V92M50 74H70M50 88H70' },
   { n: 'כד', d: 'M36 10H64M42 10V26C16 40 18 72 38 90H62C82 72 84 40 58 26V10M36 32C20 24 14 36 24 46M64 32C80 24 86 36 76 46' },
 ];
@@ -19,7 +19,7 @@ export const [ARCH, BUCKET, HAMMER, LADDER, WHEEL, KEY, JAR] = [0, 1, 2, 3, 4, 5
 
 // ---------- 1. השער ----------
 export const STONES = [{ s: LADDER, w: 1 }, { s: BUCKET, w: 2 }, { s: HAMMER, w: 3 }, { s: ARCH, w: 5 }, { s: JAR, w: 8 }], GATE_W = 12, HOOKS = 3;
-export const SCALES = [[[BUCKET, BUCKET], [HAMMER, LADDER]], [[ARCH], [BUCKET, HAMMER]], [[WHEEL, LADDER], [ARCH, HAMMER]], [[JAR, LADDER], [WHEEL, BUCKET]], [['gate'], [WHEEL, ARCH]]];
+export const SCALES = [[[BUCKET], [LADDER, LADDER]], [[BUCKET, BUCKET], [HAMMER, LADDER]], [[ARCH], [BUCKET, HAMMER]], [[WHEEL, LADDER], [ARCH, HAMMER]], [[JAR, LADDER], [WHEEL, BUCKET]], [['gate'], [WHEEL, ARCH]]];
 
 // ---------- 2. התוכנית: 9 שברים. tile = איזה שבר עכשיו במקום, rot = רבעי סיבוב ----------
 export const PLAN0 = { tile: [4, 7, 0, 8, 2, 5, 3, 6, 1], rot: [1, 3, 2, 0, 2, 1, 3, 1, 2] };
@@ -91,7 +91,7 @@ export const HOLES = [[3480, 409, 'המבצר'], [207, 2050, 'המגדלור'], 
 export const PEGS = [{ t: 'אני עומד מעל כולם, ומכאן יוצאים כל החבלים', h: 0 }, { t: 'האור שמחכה לאוניות', h: 1 }, { t: 'ארבע פנים, ואותה שעה', h: 2 }, { t: 'הענן נוגע בי, והמים רוקדים לרגליי', h: 3 }];
 
 // ---------- 12. מים לשלושה: מחלק 0 שמאלה · 1 חצי · 2 ימינה ----------
-export const SPLIT = [[1, 2], ['A', 3], [3, 'C'], ['A', 4], ['B', 'C']], NEED = { A: 6, B: 3, C: 7 }, SPLIT0 = [0, 0, 2, 0, 0];
+export const SPLIT = [[1, 2], ['A', 3], [3, 'C'], ['A', 4], ['B', 'C']], NEED = { A: 4, B: 6, C: 6 }, SPLIT0 = [2, 0, 2, 0, 0];
 export function flows(st) { const f = [16, 0, 0, 0, 0], o = { A: 0, B: 0, C: 0 }, e = []; for (let i = 0; i < 5; i++) { const v = f[i], p = [[v, 0], [v / 2, v / 2], [0, v]][st[i]]; SPLIT[i].forEach((t, j) => { e.push([i, j, p[j]]); if (typeof t === 'number') f[t] += p[j]; else o[t] += p[j]; }); } return { f, o, e }; }
 export const flowOk = (st) => { const { o } = flows(st); return o.A === NEED.A && o.B === NEED.B && o.C === NEED.C; };
 

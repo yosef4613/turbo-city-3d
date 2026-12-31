@@ -7,7 +7,7 @@ import { MODES, SIG, TOTAL, NAME, ZONES } from './data.js';
 export { esc };
 const THEME = `.fs-on .kpr-hud,.fs-on .kpr-say,.fs-on .kpr-ops{background:rgba(38,26,16,.93);border-color:#3fb6b0}.fs-on .kpr-box{background:#2b1e13;border-top-color:#3fb6b0}.fs-on .kpr-hud .pp i{border-color:#3fb6b0}.fs-on .kpr-hud .pp i.on{background:#3fb6b0}
 .fs-on .kpr button{background:#4a3421}.fs-on .kpr button:hover{background:#654830}.fs-on .kpr button.gold{background:#3fb6b0;border-color:#a8ece6;color:#10221f}.fs-on .kpr button.on{background:#3fb6b0;color:#10221f}.fs-on .kpr-box h2 span{background:#4a3421}.fs-on .kpr .muted,.fs-on .kpr-foot{color:#d9c4a4}.fs-on .kpr-hints li{background:#3b2a1a}.fs-on .kpr-done{background:#3fb6b0;color:#10221f}
-.fs-on .kpr button svg{display:block;margin:auto}.fs-grid{display:grid;gap:8px;justify-content:center;margin:8px auto;direction:ltr}.fs-grid button{padding:4px}.fs-tablet{background:#d9b98a;color:#3a2413;border-radius:10px;padding:8px 18px;margin:8px 0;font-weight:700;box-shadow:inset 0 0 0 3px #a97b4a}.fs-tablet p{margin:5px 0}`;
+.fs-map .kpr-hud,.fs-map .kpr-say{visibility:hidden}.fs-on .kpr button svg{display:block;margin:auto}.fs-grid{display:grid;gap:8px;justify-content:center;margin:8px auto;direction:ltr}.fs-grid button{padding:4px}.fs-tablet{background:#d9b98a;color:#3a2413;border-radius:10px;padding:8px 18px;margin:8px 0;font-weight:700;box-shadow:inset 0 0 0 3px #a97b4a}.fs-tablet p{margin:5px 0}`;
 export const sigSvg = (s, size = 40, col = 'currentColor') => `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><path d="${SIG[s].d}" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 export const freshState = (mode) => ({ v: 1, mode, t: 0, solved: {}, bag: [], ls: {}, hint: {}, third: 0, eased: false, notes: [], marks: [], pos: null, seen: {}, done: false });
 
@@ -48,7 +48,7 @@ export function createEngine({ S, PUZ, ITEMS, spots, host }) {
   function note(t) { if (S.notes.includes(t)) return; S.notes.push(t); save(); host.toast('נרשם בפנקס (T)'); }
   function give(i, text) { if (!S.bag.includes(i)) S.bag.push(i); snd.sfx('pick'); save(); host.sync(); hud(); if (text !== false) say(text || `נכנס לתיק: ${ITEMS[i].name}`); }
   const take = (i) => { S.bag = S.bag.filter((x) => x !== i); save(); host.sync(); hud(); }, has = (i) => S.bag.includes(i);
-  async function solve(id) { if (dead || S.solved[id]) return; S.solved[id] = 1; save(); snd.sfx('solve'); ui.stamp(); G.busy++; try { await sleep(1200); if (dead) return; const p = PUZ[id]; if (!p.keep) ui.closeAll(); host.sync(); hud(); if (p.after) await p.after(G); } catch (e) { host.fail(e); } finally { G.busy--; if (!dead) { save(); host.sync(); hud(); } } }
+  async function solve(id) { if (dead || S.solved[id]) return; S.solved[id] = 1; save(); host.auto(); snd.sfx('solve'); ui.stamp(); G.busy++; try { await sleep(1200); if (dead) return; const p = PUZ[id]; if (!p.keep) ui.closeAll(); host.sync(); hud(); if (p.after) await p.after(G); } catch (e) { host.fail(e); } finally { G.busy--; if (!dead) { save(); host.sync(); hud(); } } }
 
   // ---------- הפנקס ----------
   const fmt = (s) => { s = Math.max(0, Math.round(s)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
@@ -72,7 +72,7 @@ export function createEngine({ S, PUZ, ITEMS, spots, host }) {
     close: () => ui.closeAll(), wrong(t) { snd.sfx('error'); if (ui.modal) ui.modal.shake(); if (t) say(t); }, get focus() { return focus; }, spots: ctxSpots, val: (t) => (typeof t === 'function' ? guard(() => t(G)) : t), stars: () => Math.max(1, 3 - S.third),
     run(s) { if (dead || G.busy || ui.open) return; guard(() => s.run(G)); host.sync(); hud(); save(); },
     step(dt) { if (dead) return; if (!S.done) S.t += dt; if (ui.ops) ui.ops.draw(); if ((hudT -= dt) <= 0) { hudT = 1; hud(); } }, frame() { ui.frame(); },
-    dispose() { if (dead) return; if (clean) { try { clean(); } catch { /* */ } } dead = true; for (const t of wait) clearTimeout(t.id); wait.clear(); ui.dispose(); snd.dispose(); st.remove(); document.body.classList.remove('fs-on'); }, get dead() { return dead; },
+    dispose() { if (dead) return; if (clean) { try { clean(); } catch { /* */ } } dead = true; for (const t of wait) clearTimeout(t.id); wait.clear(); ui.dispose(); snd.dispose(); st.remove(); document.body.classList.remove('fs-on', 'fs-map'); }, get dead() { return dead; },
   };
   return G;
 }

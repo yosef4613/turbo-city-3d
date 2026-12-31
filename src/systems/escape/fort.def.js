@@ -14,8 +14,13 @@ export default {
   id: 'fort', order: 4, name: 'סוד המבצר', kick: 'לילה במבצר הצוק',
   text: 'מתחת למבצר יש מפעל מים שאף אחד לא הצליח לפתוח. מהשער, דרך הבור, אל חדרים שלא מופיעים במפה.',
   stats: ['13 חידות', '4 אזורים', '7 סימנים נסתרים', 'כ-70 דקות'], diff: 3, color: ['#3a2413', '#5fd0c8'], place: { id: 'fortress', near: 'מבצר הצוק' }, poster,
+  side: { // משימת צד (missions/sidestories/escape.js). העוזר מחכה למטה, בתחילת שביל הנחש, ליד הכביש: ד"ר אלקנה עצמו נשאר ליד החפירה, עם "הכד מהארמון" ומשימות פרק 9
+    at: { x: 3531.6, z: 481, h: 0.9 }, off: [2.4, 1.2], pay: 4000,
+    who: { name: 'נפתלי, העוזר של ד"ר אלקנה', look: { id: 'fort-helper', height: 1.76, age: 24, build: { width: 0.96, belly: 0.05, shoulders: 1 }, skin: '#d2a07c', hair: { style: 'short', color: '#3a2a1c' }, beard: { style: 'short', color: '#4a3524' }, glasses: { style: 'round', color: '#3a3226' }, outfit: { top: 'vest', shirt: '#efe6cf', main: '#8a6f45', trousers: '#5b5140', trim: '#c9a64a', shoes: '#4a3320' }, accessories: ['kippah'], anim: { posture: 0, energy: 0.8, gesture: 'lively' } } },
+    lines: ['יש משהו מתחת למבצר, ואף אחד לא הצליח לפתוח אותו.', 'מנחם המהנדס נעל ואמר: מי שיבין את המבצר יפתח אותו. תרצה לנסות?'], back: 'חזרת! המבצר מחכה בדיוק כמו שהשארת אותו.', sms: 'שלום, כאן נפתלי מהמבצר. ד"ר אלקנה מחפש מישהו שאוהב חידות קשות. אני ליד שביל הנחש.',
+  },
   modes: [{ id: 'hard', name: 'קשה', text: 'שלושה רמזים לכל חידה. השלישי מוריד כוכב' }, { id: 'vhard', name: 'קשה מאוד', text: 'בלי רמזים. למי שכבר סיים את האחרים' }],
-  state(ctx, saved) { const k = fort(ctx), m = saved || (k && k.mem()) || {}, s = m.S, n = s ? Object.keys(s.solved || {}).length : 0; return { run: s && !s.done ? { label: `${ZONES[s.zone || 0]} · ${n} מתוך ${TOTAL} נפתרו`, k: n / TOTAL } : null, best: m.best || null, wins: m.wins || 0 }; },
+  state(ctx, saved) { const k = fort(ctx), m = saved || (k && k.mem()) || {}, s = m.S, n = s ? Object.keys(s.solved || {}).length : 0; return { run: s && !s.done ? { label: `${ZONES[s.zone || 0]} · ${n} מתוך ${TOTAL} נפתרו`, k: n / TOTAL, n, of: TOTAL } : null, best: m.best || null, wins: m.wins || 0 }; },
   shut: gate,
   async start(ctx, o = {}) { const why = gate(ctx); if (why) return why; const k = fort(ctx); if (!k) return 'המבצר עוד נטען. עוד רגע'; return (await k.start({ fresh: !!o.fresh, mode: o.mode })) || 'הכניסה לא הצליחה. אפשר לנסות שוב'; },
 };
