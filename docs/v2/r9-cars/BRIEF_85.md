@@ -56,3 +56,10 @@
 - משאיות: truck, lighttruck, semi, semi_turbo, tanker, tanker_turbo, carrier, carrier_empty, carrier_turbo: תאי נהג מודרניים ושונים זה מזה; המכוניות על המוביל בדגמים האמיתיים ולא בדגם הרחוק.
 - טורבו: turbo_light, turbo_flatbed, turbo_van, turbo_pickup, turbo_bus, turbo_citybus, turbo_ambulance, turbo_taxi: ב-turbo_citybus אותו תיקון כמו bus; ב-turbo_taxi קו הפנס.
 - דו־גלגלי: scooter, courier, atv: לוח שעונים, מושב, בולמים ושרשרת עם יותר פרטים.
+
+## מצב (31.12, ‏18:05 UTC)
+הסטיישן כבר ב-9 (באתר, 3.5.1). נשארו 94: ‏31 בציון 7 ו-63 בציון 8. החלוקה לפי הקבצים, כדי שלא יהיו התנגשויות:
+- **171 (r9-cars-a, ‏looks_a_*):** compact, sedan, sedan3, ev, hothatch, micro, allroad, jogger, mpv, grandmpv, taximpv, minipickup, workpickup.
+- **172 (r9-cars-b, ‏looks_b*):** citivan, cargovan, longvan, bus, conttruck, conttruck_turbo, tow, turbo_tow.
+- **173 (r9-cars-c, ‏looks_c*):** sport, comet, superspider, evsport, evsuv, coupesuv, minisuv, midsuv, grandsuv, sportsuv.
+כל צ'אט מראה קודם שלושה דגמים ומקבל ציון, ורק אז ממשיך. אחרי 31 אלה, קבוצה ג לפי אותה חלוקת קבצים.
