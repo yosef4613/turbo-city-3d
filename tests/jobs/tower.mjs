@@ -31,6 +31,7 @@ try {
     };
     window.__state = () => ({ cam: T.api('player').cameraMode(), ctl: T.api('player').controlEnabled(), wx: T.api('render').weather(), atc: T.api('traffic').transit().atc.on(), left: window.__leftovers(['tower-gate', 'tower-cab'], '.tc-tw') });
   });
+  const seen = [];
   for (const mode of modes) {
     const r = await page.evaluate(async (mode) => {
       const T = window.__TC3D, M = T.api('missions'), EC = T.api('economy'), C = window.__career('tower');
@@ -41,7 +42,8 @@ try {
         const c = window.__towerBot(C.debug(), 'good'); if (c) out.cmds.push(c);
         T.step(60);
         const P = T.api('traffic').transit().atc.live().filter((q) => !['gone', 'parked', 'docking'].includes(q.phase));
-        for (let a = 0; a < P.length; a++) for (let b = 0; b < a; b++) min = Math.min(min, Math.hypot(P[a].x - P[b].x, P[a].z - P[b].z, (P[a].y - P[b].y) * 4));
+        for (const q of P) if (q.phase === 'taxi_in' || q.phase === 'rollout') (out.types ||= {})[q.type] = 1;
+        for (let a = 0; a < P.length; a++) for (let b = 0; b < a; b++) { const d = Math.hypot(P[a].x - P[b].x, P[a].z - P[b].z, (P[a].y - P[b].y) * 4); if (d < min) { min = d; out.who = [i, ...[P[a], P[b]].map((q) => `${q.type} ${q.phase} ${Math.round(q.x)},${Math.round(q.z)}`)].join(' · '); } }
         if (i === 40) { T.render(); out.wxMid = T.api('render').weather(); out.cards = document.querySelectorAll('.tc-tw .c').length; }
         if (i % 12 === 0) await new Promise((q) => setTimeout(q, 0));
       }
@@ -55,11 +57,13 @@ try {
     console.log('  ' + mode, JSON.stringify(r));
     ok(`${mode}: נכנסים בהליכה, המצלמה במגדל והשליטה נעולה`, r.up && r.up.walked && r.up.cam === 'cut' && !r.up.ctl, JSON.stringify(r.up));
     ok(`${mode}: המשמרת הושלמה בלי אירוע, ושולם`, r.ev && r.ev.near === 0 && r.ev.flights >= 4 && r.paid > 0, r.ev ? `${r.sec} שנ׳ · ${r.ev.good} אישורים · ₪${r.paid}` : JSON.stringify(r.stuck));
-    ok(`${mode}: אף מטוס לא התקרב למטוס אחר בתנועה`, r.min > 38, r.min + ' מ׳');
+    seen.push(...Object.keys(r.types || {}));
+    ok(`${mode}: אף מטוס לא התקרב למטוס אחר בתנועה`, r.min > 38, `${r.min} מ׳ — ${r.who}`);
     ok(`${mode}: הכול חזר — מצלמה, שליטה, מזג אוויר, שדה`, r.after && r.after.cam !== 'cut' && r.after.ctl && !r.after.atc && !r.after.left.length && r.after.wx === r.wx0, JSON.stringify(r.after));
     if (mode === 'special') ok('special: ערפל, רכב על המסלול ומטוס בעדיפות', r.wxMid === 'fog' && r.cmds.some((c) => /truck/.test(c)) && r.cmds.some((c) => /around/.test(c)), r.cmds.join(' '));
     await page.evaluate(() => { for (let i = 0; i < 20; i++) window.__TC3D.step(60); });
   }
+  if (modes.length > 1) ok('r9-planes: במשמרות נוחתים גם הדגמים החדשים (שתי קומות, אזורי ארבעה מנועים)', seen.includes('AC-LG-01') && seen.includes('AC-QJ-01'), [...new Set(seen)].join(' '));
   const k = await page.evaluate(async () => {
     const T = window.__TC3D, M = T.api('missions'), C = window.__career('tower'), I = T.input, out = {};
     const tap = (a) => { I.hold(a); T.step(1); I.release(a); T.step(1); };

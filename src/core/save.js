@@ -87,6 +87,7 @@ export function createSaveManager({ storage, systems, clock, bus }) {
     for (const get of [() => A('city').terminal(), () => A('city').mall(), () => A('city').skytower(), () => A('growth').interior()]) t(() => { const I = get(); if (I && I.inside && I.inside()) I.exit(); });
     t(() => { const C = A('city').cablecar(); if (C && C.riding()) C.abort('load'); });
     t(() => { const K = A('city').funpark(); if (K && K.riding()) K.abort('load'); });
+    t(() => { const S = A('sky'); if (S.busy && S.busy()) S.abort('load'); });
     t(() => { if (A('npc').conversing()) A('npc').converse(null); });
     t(() => A('economy').endPreview());
   }

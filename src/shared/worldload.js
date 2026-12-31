@@ -2,6 +2,7 @@
 // fetchJson(name) → Promise<object>. בדפדפן: name => fetch(base + name).then(r => r.json())
 import { addPalm } from './palm.js';
 import { addMallTrees } from './mall_grounds.js';
+import { addHospitalTrees } from './hospital_grounds.js';
 export function mergeWorldPart(world, part) {
   const walk = (dst, src) => {
     for (const k of Object.keys(src)) {
@@ -12,7 +13,7 @@ export function mergeWorldPart(world, part) {
     }
   };
   walk(world, part.data || {});
-  if (part.part === part.of) { addPalm(world); addMallTrees(world); } // אי הדקל והגשר האדום (r4-island), והעצים שסביב הקניון — אחרי החלק האחרון
+  if (part.part === part.of) { addPalm(world); addMallTrees(world); addHospitalTrees(world); } // אי הדקל והגשר האדום (r4-island), והעצים שסביב הקניון — אחרי החלק האחרון
   return world;
 }
 export async function loadWorld(fetchJson) {

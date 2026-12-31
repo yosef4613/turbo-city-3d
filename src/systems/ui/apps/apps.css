@@ -74,7 +74,7 @@
 .tcui .bz-reason { color: var(--tc-warn); }
 .tcui .bz-reason.soft { color: var(--tc-mut); }
 /* הלשוניות: שלי / עסקים / דירות / משרדים / חברות */
-.tcui .bz-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, auto)); gap: 4px; margin: 8px 0; position: sticky; top: -1px; z-index: 2; }
+.tcui .bz-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, auto)); gap: 4px; margin: 8px 0; position: sticky; top: -1px; z-index: 2; }
 .tcui .bz-tab { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px 5px; border-radius: 11px; border: 1px solid var(--ui-edge); background: var(--tc-panel, #16202b); color: var(--tc-mut); font: 600 max(12.5px, var(--tc-min)) var(--tc-font); cursor: pointer; min-width: 0; }
 .tcui .bz-tab small { font-size: max(11px, var(--tc-min)); opacity: 0.8; }
 .tcui .bz-tab.on { background: var(--tc-gold); border-color: var(--tc-gold); color: #17130a; }
@@ -86,7 +86,7 @@
 .tcui .bz-rank-t b { font-size: var(--tc-fs-md); font-weight: 700; color: var(--tc-gold); }
 .tcui .bz-rank-t small { font-size: var(--tc-fs-xs); color: var(--tc-mut); }
 .tcui .bz-rank .meter { height: 5px; }
-.tcui .bz-lock { display: flex; align-items: center; gap: 7px; margin: 12px 2px 7px; font-size: var(--tc-fs-sm); font-weight: 600; color: var(--tc-mut); line-height: 1.4; }
+.tcui .bz-lock { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; margin: 12px 2px 7px; font-size: var(--tc-fs-sm); font-weight: 600; color: var(--tc-mut); line-height: 1.4; }
 .tcui .bz-lock .ico { flex: none; }
 /* אירוע בעסק */
 .tcui .bz-ev { margin: 2px 0 8px; padding: 11px 12px; display: flex; flex-direction: column; gap: 7px; border-color: color-mix(in srgb, var(--tc-gold) 60%, transparent); }
@@ -218,6 +218,7 @@
 .tcui .bz-offer .ico { flex: none; }
 .tcui .bz-offer .bz-gain { color: var(--tc-ok); }
 .tcui .bz-offer .bz-gain .num { font-weight: 700; }
+.tcui .bz-offer .bz-why { display: flex; align-items: center; gap: 5px; color: var(--tc-warn); font-weight: 700; }
 .tcui .bz-offer-p { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 84px; }
 .tcui .bz-offer-p b { font: 800 var(--tc-fs-lg) var(--tc-font-num); color: var(--tc-gold); }
 .tcui .bz-offer-p s { font-size: var(--tc-fs-xs); color: var(--tc-mut); }
@@ -253,3 +254,13 @@
 .tcui .wt-row b { min-width: 70px; } .tcui .wt-row .wt-w { flex: 1; font-size: var(--tc-fs-sm); line-height: 1.3; } .tcui .wt-row .wt-t { white-space: nowrap; }
 .tcui .wt-row.focus, .tcui .wt-day.focus { box-shadow: inset 0 0 0 1px rgba(255, 224, 138, 0.55); }
 .tcui .ph-hero .wx { cursor: pointer; }
+/* r9-homes: כרטיס של בית לגור בו */
+.tcui .bz-home { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.tcui .bz-home.own { border-color: var(--tc-ok); }
+.tcui .bz-home-pic { width: 66px; height: 48px; flex: none; }
+.tcui .bz-home-top { grid-column: 1 / -1; column-span: all; white-space: normal; } .tcui .bz-home-top span { white-space: normal; }
+
+/* סוגי העסקים בלשונית "עסקים" (r9-shops) */
+.tcui .bz-kinds { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 8px; }
+.tcui .bz-kind { padding: 4px 9px; border-radius: 999px; border: 1px solid var(--ui-line, rgba(255,255,255,.16)); background: var(--ui-hi); color: var(--tc-ink); font-size: max(12px, var(--tc-min)); cursor: pointer; }
+.tcui .bz-kind.on { background: var(--tc-blue); border-color: var(--tc-blue); color: #fff; }

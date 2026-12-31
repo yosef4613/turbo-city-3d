@@ -26,12 +26,12 @@ try {
   await page.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'tests/jobs/helpers.js'), 'utf8') });
   const ids = await page.evaluate(() => {
     const T = window.__TC3D, A = (i) => T.api(i);
-    window.__jobs.prepare(); for (const l of ['LIC-02', 'LIC-03', 'LIC-05', 'LIC-06', 'LIC-07']) A('missions').license.grant(l, 'history');
+    window.__jobs.prepare(); if (A('missions').start('m49', { force: true })) A('missions').complete(); /* נהג קטר */ T.step(60); for (const l of ['LIC-02', 'LIC-03', 'LIC-05', 'LIC-06', 'LIC-07']) A('missions').license.grant(l, 'history');
     T.setTime(11); T.step(120); T.save('clean');
     const kids = () => { const s = A('render').scene(), out = []; for (const c of s.children) out.push(c.name || c.type); return out; };
     window.L = {
       look() { for (let i = 0; i < 4; i++) { T.step(6); T.render(); } const r = A('render').renderer().info.render; return { calls: r.calls, tris: r.triangles }; },
-      kids, hud: () => [...document.querySelectorAll('.tc-bus,.tc-wh,.tc-crr,.tc-tw,.tc-lic')].filter((e) => e.offsetWidth > 0 && getComputedStyle(e).display !== 'none' && +getComputedStyle(e).opacity > 0).map((e) => e.className),
+      kids, hud: () => [...document.querySelectorAll('.tc-bus,.tc-wh,.tc-crr,.tc-tw,.tc-loco,.tc-lic')].filter((e) => e.offsetWidth > 0 && getComputedStyle(e).display !== 'none' && +getComputedStyle(e).opacity > 0).map((e) => e.className),
     };
     return A('missions').careers().map((c) => c.id);
   });
@@ -43,10 +43,11 @@ try {
       window.__jobs.enterRole(); for (let i = 0; i < 24; i++) { T.step(30); T.render(); await sleep(20); }
       // מגדל הפיקוח: נכנסים באמת למשמרת (המצלמה במגדל והמכ"ם על המסך)
       if (id === 'tower') for (let k = 0; k < 3 && M.active() && M.active().target; k++) { const g = M.active().target; if (P.vehicle()) { P.exit(); T.step(60); } P.teleport(g.x, g.z, 0); for (let i = 0; i < 10; i++) { T.step(20); T.render(); await sleep(30); } }
+      if (id === 'loco') { if (P.vehicle()) { P.exit(); T.step(60); } for (let k = 0; k < 3; k++) { const g = M.active() && M.active().target; if (!g) break; P.teleport(g.x, g.z, 0); T.step(20); T.input.tap('action'); T.step(20); } }
       o.act = !!M.active(); o.obj = o.act ? M.active().objective : null; o.mid = L.look(); o.extra = L.kids().filter((x) => !k0.includes(x)); o.hudMid = L.hud();
       T.save('mid');
       o.load = T.load('clean'); for (let i = 0; i < 12; i++) { T.step(20); T.render(); await sleep(15); }
-      const p = P.position(); o.after = { act: !!M.active(), ctl: P.controlEnabled(), left: L.kids().filter((x) => !k0.includes(x) && !/^vehicle|^npc|Group|Mesh/.test(x)), hud: L.hud(), d: Math.round(Math.hypot(p.x - p0.x, p.z - p0.z)), open: A('ui').isOpen() };
+      const p = P.position(); o.after = { act: !!M.active(), ctl: P.controlEnabled(), left: L.kids().filter((x) => !k0.includes(x) && !/^vehicle|^npc|^ch4-sea|Group|Mesh/.test(x)), hud: L.hud(), d: Math.round(Math.hypot(p.x - p0.x, p.z - p0.z)), open: A('ui').isOpen() };
       o.end = L.look();
       // שמירה מאמצע המשמרת: נטענת, בלי עבודה תקועה
       o.loadMid = T.load('mid'); for (let i = 0; i < 12; i++) { T.step(20); T.render(); await sleep(10); }

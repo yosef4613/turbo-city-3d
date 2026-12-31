@@ -83,6 +83,7 @@ export function fortVolume() {
       const e = l.a1, s = Math.sign(l.a1 - l.a0), h = l.h1; // רחבת הפנייה
       v.floor(R(Math.min(e, e + s * tn), l.b - w, Math.max(e, e + s * tn), u.b + w), h);
       v.wall(e + s * tn, l.b - w, e + s * tn, u.b + w, h, 1, 0.16, h, false); v.wall(e, l.b - w, e + s * tn, l.b - w, h, 1, 0.16, h, false); v.wall(e, u.b + w, e + s * tn, u.b + w, h, 1.4, 0.16, h, false);
+      v.wall(e, l.b + w, e, u.b - w, h, 1.1, 0.16, h, false); // בין שני הקטעים, בפנים הפנייה: מי שחתך את הפינה בריצה נפל אל תוך הסלע, בלי דרך החוצה (m51)
     }
   });
   const g = GATE, last = P.legs[P.legs.length - 1];

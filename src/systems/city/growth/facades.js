@@ -54,7 +54,7 @@ export function tower(k, fr, o) {
   k.sign(fr, lm, V1 + 4.5, y0 + 3.95, 13, 1.65, art.brand('מטה צוות טורבו'), 0, [0.5, 0.42], 768);
   // שלט הגג, משני הצדדים, על שלד
   for (let i = 0; i < 5; i++) { const u = um - 6 + i * 5; k.box(fr, u, V1 - 1.2, y0 + HH, 0.3, 0.3, 6.2, Y.steel); k.beam(fr, u, V1 - 1.4, y0 + HH + 5, u, V1 - 4, y0 + HH, 0.2, Y.steel); }
-  k.box(fr, um + 4, V1 - 1, y0 + HH + 1.6, 25, 0.35, 4.9, Y.navy); k.sign(fr, um + 4, V1 - 0.8, y0 + HH + 1.8, 24.6, 4.5, art.brand('צוות טורבו'), 0, [0.55, 0.38], 768); k.sign(fr, um + 4, V1 - 1.2, y0 + HH + 1.8, 24.6, 4.5, art.brand('צוות טורבו'), Math.PI, [0.55, 0.38], 768);
+  k.box(fr, um + 4, V1 - 1, y0 + HH + 1.6, 25, 0.35, 4.9, Y.navy); k.sign(fr, um + 4, V1 - 0.8, y0 + HH + 1.8, 24.6, 4.5, art.brand('צוות טורבו · מוסך ושירות', '', { full: true }), 0, [0.55, 0.38], 1024); k.sign(fr, um + 4, V1 - 1.2, y0 + HH + 1.8, 24.6, 4.5, art.brand('צוות טורבו · מוסך ושירות', '', { full: true }), Math.PI, [0.55, 0.38], 1024);
   rooftop(k, fr, [[U0 + 3, V0 + 3], [U0 + 3, V0 + 7], [U1 - 3, V0 + 3]], y0 + HH);
   k.solid(fr, 'tower', U0, V0, U1, VG, HH + 2, yb); k.solid(fr, 'tower-core', U0 - 0.6, VG, UC, V1 + 1.6, HH + 2, yb); k.solid(fr, 'tower-side', U1 - 0.5, VG, U1, V1, HH + 2, yb);
 }

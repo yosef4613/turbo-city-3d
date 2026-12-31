@@ -16,8 +16,11 @@ import { truckSigns, liveryBands, carTrim, truckBack, truckBackLod, lodTrim, doo
 import { buildMoto } from './mesh_moto.js';
 import { buildTractor } from './mesh_tractor.js';
 import { heavyCab, cabGaps } from './trim_trucks.js';
+import { extraB, backB } from './looks_b_2.js';
 import { tuneParts } from './mesh_tune.js';
 import { finishDoors, hingesOf } from './mesh_doors.js';
+import { finishTrunk } from './mesh_trunk.js';
+import { trunkInfo } from './trunk_plan.js';
 import { LAMP_LOOK } from './tune.js';
 
 export { buildWheel, LG, LIGHT_COLORS, surf, roundRectShape, frontDoor };
@@ -34,6 +37,7 @@ const fixed = (c, extra) => ({ c: typeof c === 'string' ? lin(c) : c, m: 0, ...(
 // שחור מבריק (עמודים, אטמים) — בחומר הצבע (לכה), כך שהוא נפתח עם הדלת ונראה כמו "פסנתר"
 const GLOSS = fixed(C.gloss);
 
+const GAPC = fixed('#060708');
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---------- סיווג הפאות של הלופט ----------
@@ -60,14 +64,20 @@ function makeClassifier(S, info, lod) {
     }
     return null;
   }
-  const open = feat.has('openTop');
+  const open = feat.has('openTop'), k3e = S.k3 + (ds.a && S.nu ? 0.004 : 0.02); // r9-cars-a: העמוד נגמר בדיוק בשפת השמשה
   return function cls(d, i, ym, xm, right) {
+    if (S.gap && d > S.gap[0] && d < S.gap[1]) return { to: 'shell', a: GAPC }; // טנדר: החריץ בין הקבינה לארגז
+    if (ds.cut && d > ds.cut) return { skip: true }; // looks_b.js: מכאן ואחורה — מרכב משלו (EXTRA.car)
     // ג׳יפ פתוח: בלי גג, עמודים וחלונות צד מאחורי השמשה הקדמית — הדפנות נגמרות בקו החלונות
     // (רודסטר/קבריולט — רק התא פתוח; מכסה תא המטען והכתפיים שלו נשארים)
+    const low = S.boxy && kind === 'car' && d > L - 0.2 && ym < dm.belt - 0.01; // הדופן האחורית מתחת לחלון: פח בצבע הרכב, גם כשהגג אחר או איננו
+    if (low && i >= 11) return { to: 'shell', a: paint };
     if (open && i >= 11 && (i < 18 ? d > S.k0 + 0.03 : d > S.k1 + 0.02) && (S.boxy || d < S.k3 - 0.02)) return { skip: true };
     // תחתית ותוך הקשתות
     // (הדופן התחתונה של הפגושים — החזית והאחור עצמם — בצבע הרכב, לא תחתית שחורה)
-    if (i < 2 && !info.cabOnly && kind === 'car' && d < 0.075) return { to: 'shell', a: feat.has('cladding') ? fixed(C.clad) : paint };
+    if (i < 4 && S.nu && S.nu.mid && (d < 0.075 || d > L - 0.12)) return { to: 'shell', a: paint }; // r9-cars-a: קו האמצע בקצוות — בלי משולש כהה
+    if (i < 2 && S.nu && S.nu.smooth && (d < 0.075 || d > L - 0.2)) return { to: 'shell', a: ym < S.gc + (S.nu.sill || (feat.has('cladding') ? 0.15 : 0.075)) ? fixed(C.clad) : paint }; // r9-cars-a: גם תחתית הזנב — בלי פס שחור באמצע
+    if (i < 2 && !info.cabOnly && kind === 'car' && (d < 0.075 || (ds.a && d > L - 0.09) || (S.nu && S.nu.bk && (d > L - S.nu.bk[0][1] || (d > S.AX[S.AX.length - 1] + S.ra && ym > S.gc + 0.14))))) return { to: 'shell', a: feat.has('cladding') ? fixed(C.clad) : paint };
     if (i < 2) return { to: lowL ? 'shell' : 'detail', a: under };
     // סף / חיפוי פלסטיק שחור (רכבי שטח)
     if (i < 4) {
@@ -88,15 +98,15 @@ function makeClassifier(S, info, lod) {
       if (bd) return bd;
       if (inSide(d)) return { to: 'glass', a: { t: tint } };
       if (inBlack(d)) return { to: 'shell', a: GLOSS };
-      return { to: 'shell', a: livery === 'bus' ? fixed(C.white) : tone && (d < S.k0 - 0.01 || (!S.boxy && d > S.k3 + 0.02)) ? paint : pillarCol }; // מחוץ לתא הרצועה בגובה 0 — ובקצה הזנב היא נפתחת למשולש
+      return { to: 'shell', a: livery === 'bus' ? fixed(C.white) : (tone || (ds.a && S.nu)) && (d < S.k0 - 0.01 || (!S.boxy && d > k3e)) ? paint : pillarCol }; // מחוץ לתא הרצועה בגובה 0 — ובקצה הזנב היא נפתחת למשולש
     }
     // הפינה (15..17): אטם שחור דק מעל החלון, ועמודים / מסילת הגג
     if (i < 18) {
-      if (Z.any && i === 15 && (inSide(d) || (kind === 'car' && inBlack(d)))) return { to: 'shell', a: GLOSS };
+      if (Z.any && i === 15 && !(S.nu && S.nu.rail) && !(S.nu && S.nu.winTop && ym > S.nu.winTop + 0.03) && (inSide(d) || (kind === 'car' && inBlack(d)))) return { to: 'shell', a: GLOSS };
       if (livery === 'bus') return { to: 'shell', a: fixed(C.white) };
       if (kind === 'bus' && i >= 16) return { to: 'shell', a: paint }; // האוטובוס של טורבו: עמודים שחורים ושפת גג צהובה
-      if (i >= 16 && d > S.k1 && (d < S.k2 || S.boxy) && roofCol !== paint) return { to: 'shell', a: roofCol };
-      if (d > S.k0 - 0.01 && (d < S.k3 + 0.02 || S.boxy)) return { to: 'shell', a: pillarCol };
+      if (i >= 16 && d > S.k1 && (d < S.k2 || S.boxy) && roofCol !== paint && !(S.nu && S.nu.archP)) return { to: 'shell', a: roofCol };
+      if (d > S.k0 - 0.01 && (d < k3e || S.boxy)) return { to: 'shell', a: pillarCol };
       return { to: 'shell', a: paint };
     }
     // המשטח העליון (18..24): שמשה קדמית, גג, שמשה אחורית, מכסה מנוע, תא מטען
@@ -106,6 +116,7 @@ function makeClassifier(S, info, lod) {
       return { to: 'glass', a: { t: tint } };
     }
     if (rw && d > rw[0] && d < rw[1]) {
+      if (ds.a && ym < S.ytop(rw[1]) - 0.012) return { to: 'shell', a: paint }; // r9-cars-a: הדופן שמתחת לשמשה, לא המסגרת שלה
       if (i === 18 || d < rw[0] + 0.03 || d > rw[1] - 0.04) return { to: 'shell', a: GLOSS };
       return { to: 'glass', a: { t: tint } };
     }
@@ -117,9 +128,9 @@ function makeClassifier(S, info, lod) {
       return { to: 'shell', a: roofCol };
     }
     // ארגז פתוח (הטנדר של סבא, L0): בלי המשטח העליון — הדפנות, הרצפה והמטען ב-trim.js
-    if ((feat.has('oldCargo') || feat.has('bed')) && !lowL && d > S.k3 + 0.04 && d < L - 0.07) return { skip: true };
+    if ((feat.has('oldCargo') || feat.has('bed')) && !lowL && d > S.bed0 && d < S.bed1) return { skip: true };
     // (רק המשטח העליון של הארגז — לא הדלת האחורית הזקופה, שהשורות העליונות "נחתכות" אליה בסוף)
-    if ((feat.has('tonneau') || feat.has('oldCargo') || feat.has('bed')) && d > S.k3 + 0.05 && ym > dm.tail - 0.035) {
+    if ((feat.has('tonneau') || feat.has('oldCargo') || feat.has('bed')) && d > S.k3 + 0.05 && ym > dm.tail - 0.035 && !(S.gap && d > S.bed1)) {
       if (feat.has('oldCargo')) return { to: lowL ? 'shell' : 'detail', a: lowL ? fixed(C.wood) : { c: C.wood, mr: [0, 0.8] } };
       return { to: lowL ? 'shell' : 'detail', a: lowL ? fixed(C.tonneau) : { c: C.tonneau, mr: [0, 0.7] } };
     }
@@ -138,9 +149,10 @@ function skin(S, info, B, lod, extraSt) {
   const AOF = (y, i, d) => {
     // הסתרה אפויה: למטה כהה יותר, בתוך הקשתות
     if (i < 2) return y < S.gc + 0.05 ? 0.35 : 0.7;
-    let ao = 0.62 + 0.38 * smooth(S.gc, S.gc + 0.42, y);
+    const k0 = S.nu && S.nu.hard ? 0.86 : 0.62; // פח שטוח — הצללה עדינה, בלי קו מדומה באמצע הדלת
+    let ao = k0 + (1 - k0) * smooth(S.gc, S.gc + 0.42, y);
     const af = S.archFac(d);
-    if (af > 0 && i < 7) ao *= 1 - 0.28 * af * (1 - smooth(S.r * 1.6, S.r * 2.4, y));
+    if (af > 0 && i < 7 && k0 < 0.8) ao *= 1 - 0.28 * af * (1 - smooth(S.r * 1.6, S.r * 2.4, y));
     return ao;
   };
   const ORD_R = [0, 1, 2, 1, 3, 2], ORD_L = [0, 2, 1, 1, 2, 3];
@@ -152,7 +164,7 @@ function skin(S, info, B, lod, extraSt) {
     if (c.skip) return;
     const tgt = c.to === 'glass' ? B.glass : c.to === 'detail' ? B.detail : B.shell;
     let a = c.a || {};
-    if (fd && i0 >= 2 && i0 <= 15 && tgt !== B.detail && inDoor(d)) {
+    if (fd && i0 >= 2 && i0 <= (S.nu && S.nu.winTop ? 14 : 15) && tgt !== B.detail && inDoor(d)) {
       // מטמון של עותק עם g (הדלת) — בלי הקצאה לכל פאה
       let m = doorA.get(a); if (!m) { m = { ...a, g: 8 }; doorA.set(a, m); }
       a = m;
@@ -265,8 +277,9 @@ const TRIM = { patch, edgeOf };
 // הקבינה של משאית — צורה משלה; התיבה / המשטח בנפרד (trim.js)
 function cabOf(info) {
   const dm = info.d, cabL = dm.hood + dm.ws + dm.roof + 0.1, cH = dm.cabH || dm.H; // קבינה נמוכה מהרכב: מעליה גג גבוה / מסיט רוח (trim_trucks.js)
-  const cd = { ...dm, H: cH, L: cabL, trunk: 0.05, rw: 0.02, tail: cH - 0.1, wb: 50 }, cds = { ...info.ds, zr: Math.min(0.08, 0.15 / cabL), pr: 6 };
-  return { Sc: makeShape(cd, cds, info.kind), cab: { ...info, d: cd, ds: cds, doors: null, cabOnly: true }, cabL };
+  const pad = dm.pad || 0; // pad — פגוש ארוך לפני הקבינה (looks_b.js)
+  const cd = { ...dm, W: dm.cabW || dm.W, of: dm.of - pad, seat: dm.seat && dm.seat - pad, H: cH, L: cabL, trunk: 0.05, rw: 0.02, tail: cH - 0.1, wb: 50 }, cds = { ...info.ds, zr: Math.min(0.08, 0.15 / cabL), pr: 6 };
+  return { Sc: makeShape(cd, cds, info.kind), cab: { ...info, d: cd, ds: cds, doors: null, cabOnly: true }, cabL, pad };
 }
 function buildLevel(info, level) {
   const B = builders(level);
@@ -275,39 +288,44 @@ function buildLevel(info, level) {
   let S, hinge = null;
   if (info.kind === 'truck') {
     // קבינה בלבד בלופט; התיבה/המשטח בנפרד (trim.js)
-    const { Sc, cab, cabL } = cabOf(info);
+    const { Sc, cab, cabL, pad } = cabOf(info);
     const full = makeShape(dm, ds, info.kind);
-    const offZ = (cabL - dm.L) / 2;
+    const offZ = (cabL - dm.L) / 2 + pad;
     const sub = builders(Math.max(1, level));
     const g0 = glows.length;
     const lay = level ? null : doorPlan(Sc, cab);
     skin(Sc, cab, sub, level, [...(dm.cabWin ? [dm.cabWin] : []), ...(lay ? lay.list.flatMap((q) => [q.c0, q.c1]) : [])]);
     if (ds.cab) heavyCab(Sc, cab, sub, glows, surf(Sc), level);
-    if (level === 0) { carTrim(Sc, cab, sub, glows, surf(Sc), 0); const nTrim = nowAt(sub), K = buildCabin(Sc, cab, sub); tuneParts(Sc, cab, sub, glows, surf(Sc), TRIM); finishDoors(Sc, cab, sub, nTrim, K); } else lodTrim(Sc, cab, sub, glows, level);
+    if (level === 0) { carTrim(Sc, cab, sub, glows, surf(Sc), 0); extraB('cab', Sc, cab, sub, glows, 0); const nTrim = nowAt(sub), K = buildCabin(Sc, cab, sub); tuneParts(Sc, cab, sub, glows, surf(Sc), TRIM); finishDoors(Sc, cab, sub, nTrim, K); } else { lodTrim(Sc, cab, sub, glows, level); extraB('cab', Sc, cab, sub, glows, level); }
     for (const k of Object.keys(sub)) sub[k].translate(0, 0, offZ);
     for (let i = g0; i < glows.length; i++) glows[i].p[2] += offZ;
     if (glows.ex) for (const e of glows.ex) e[2] += offZ;
     for (const k of Object.keys(sub)) { B[k].append(sub[k]); sub[k].release(); }
     S = full;
-    hinge = hingesOf(Sc, cab, dm.L / 2);
-    if (level === 0) truckBack(S, info, B, glows); else truckBackLod(info, B, glows, level);
+    hinge = hingesOf(Sc, cab, dm.L / 2 - pad);
+    if (hinge) hinge.t = trunkInfo(full, info);
+    if (backB(S, info, B, glows, level)) void 0; else if (level === 0) truckBack(S, info, B, glows); else truckBackLod(info, B, glows, level);
+    extraB('body', S, info, B, glows, level);
     const n0 = B.lights.n;
     truckSigns(info, B, level);
     if (lay) for (let i = n0; i < B.lights.n; i += 3) { // הסמל שעל דלת הקבינה נפתח איתה
-      const p = B.lights._pos, d = (p[i * 3 + 2] + p[i * 3 + 5] + p[i * 3 + 8]) / 3 + dm.L / 2, y = (p[i * 3 + 1] + p[i * 3 + 4] + p[i * 3 + 7]) / 3;
+      const p = B.lights._pos, d = (p[i * 3 + 2] + p[i * 3 + 5] + p[i * 3 + 8]) / 3 + dm.L / 2 - pad, y = (p[i * 3 + 1] + p[i * 3 + 4] + p[i * 3 + 7]) / 3;
       if (d > lay.front.c0 && d < lay.front.c1 && y > lay.y0 && y < dm.belt) for (let j = 0; j < 3; j++) B.lights._grp[i + j] += p[i * 3] < 0 ? 100 : 200;
     }
+    if (level === 0) finishTrunk(full, info, B, null);
   } else {
     S = makeShape(dm, ds, info.kind);
     const lay = doorLayout(S, info, level);
     skin(S, info, B, level, lay.stations);
     if (level === 0) {
       carTrim(S, info, B, glows, surf(S), 0);
+      extraB('car', S, info, B, glows, 0);
       const nTrim = nowAt(B);
       const K = buildCabin(S, info, B);
       tuneParts(S, info, B, glows, surf(S), TRIM);
       finishDoors(S, info, B, nTrim, K);
-    } else lodTrim(S, info, B, glows, level);
+      K.from = nTrim.detail; finishTrunk(S, info, B, K);
+    } else { lodTrim(S, info, B, glows, level); extraB('car', S, info, B, glows, level); }
   }
   const r = dm.wd / 2;
   const wx = dm.W / 2 - info.tw / 2 - 0.02 + (ds.pt || 0.3) * 0.02;
@@ -331,16 +349,16 @@ function motoLook(info, seat) {
   return { seat: [0, s[0], s[1]], gapsSide: [], gapsTop: [], arches: [[info.zF, info.r + 0.03], [info.zR, info.r + 0.03]], L: info.len, W: info.w, H: info.h, belt: info.d.belt, gc: info.d.gc };
 }
 
-const cabLines = (info) => { const { Sc, cab } = cabOf(info); return boxGaps(doorPlan(Sc, cab), (d) => d - info.d.L / 2, info.d.belt); };
+const cabLines = (info) => { const { Sc, cab, pad } = cabOf(info); return boxGaps(doorPlan(Sc, cab), (d) => d + pad - info.d.L / 2, info.d.belt); };
 
 // נתוני המראה לחומרים (geo.js LOOK): מושב הנהג (כמו seat() ב-index.js), הקשתות, מרווחי הפחים
 function lookData(S, info, door) {
   const dm = info.d, L = info.len;
-  const d = door ? (door[0] + door[1]) / 2 + 0.1 : info.kind === 'car' ? dm.hood + dm.ws * 0.6 + 0.5 : 1.0;
+  const d = door ? (door[0] + door[1]) / 2 + 0.1 : info.kind === 'car' ? dm.hood + dm.ws * 0.6 + 0.5 : dm.seat || 1.0;
   const big = info.kind !== 'car' || info.h > 2.2;
   const seat = [-info.w * 0.22, big ? Math.max(0.6, dm.gc + 0.75) : dm.gc + 0.1, d - L / 2];
-  const lay = info.kind === 'truck' ? { gapsSide: info.ds.cab ? cabGaps(info) : cabLines(info), gapsTop: [] } : doorLayout(S, info);
-  return { seat, gapsSide: lay.gapsSide, gapsTop: lay.gapsTop, arches: [[S.dA - L / 2, S.ra], [S.dB - L / 2, S.ra]], L, W: info.w, H: info.h, belt: dm.belt, gc: dm.gc, bands: liveryBands(S, info) };
+  const lay = info.kind === 'truck' ? { gapsSide: info.ds.cab && dm.hood < 0.5 && !((info.ds.doors || 2) >= 4) ? cabGaps(info) : cabLines(info), gapsTop: [] } : doorLayout(S, info);
+  return { seat, gapsSide: lay.gapsSide, gapsTop: lay.gapsTop, arches: S.AX.map((d) => [d - L / 2, S.ra]), L, W: info.w, H: info.h, belt: dm.belt, gc: dm.gc, bands: liveryBands(S, info) };
 }
 
 // רשת הפנסים + UV (הלוחיות לוקחות את התא שלהן מהאטלס)

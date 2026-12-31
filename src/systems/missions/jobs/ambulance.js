@@ -160,10 +160,22 @@ function erSign(E, st, pt) {
   st.vis.sign = g;
 }
 
+// הדלתות האחוריות של האמבולנס (vehicles.setDoor 'trunk'): פתוחות כל עוד החובשים מעלים או מוציאים את האלונקה
+function rearDoors(E, st, dt) {
+  const V = E.api('vehicles'), vid = E.pos().vid, want = vid && (st.phase === 'load' || (st.phase === 'unload' && (st.ut || 0) < 2.6)) ? 1 : 0;
+  if (want && st.wingVid !== vid) { shutRear(E, st); st.wingVid = vid; }
+  if (!st.wingVid || st.wing === want || !V.setDoor) return;
+  st.wing = want > (st.wing || 0) ? Math.min(1, (st.wing || 0) + dt / 0.5) : Math.max(0, st.wing - dt / 0.5);
+  V.setDoor(st.wingVid, 'trunk', ease(st.wing));
+}
+// כמה האלונקה גבוהה יותר בתוך הרכב: על רצפת התא, והרגליים מקופלות
+function bedLift(E) { const V = E.api('vehicles'), t = V.trunkOf && V.trunkOf(E.pos().vid); return t ? Math.max(0, t.floor - 0.22) : 0; }
+function shutRear(E, st) { if (st.wingVid && st.wing) { try { E.api('vehicles').setDoor(st.wingVid, 'trunk', 0); } catch { /* */ } } st.wing = 0; st.wingVid = null; }
 // הצבה של האלונקה, הפצוע (עליה או על הקרקע) והחובשים לפי מצב האנימציה
 function poseScene(E, st, dt) {
   const vis = st.vis;
   if (!vis) return;
+  rearDoors(E, st, dt);
   const P = vis.patient;
   for (const m of vis.medics) if (m) m.update(dt);
   if (P) P.update(dt);
@@ -178,7 +190,7 @@ function poseScene(E, st, dt) {
   }
   const S = vis.stretcher;
   S.visible = sc.show !== false;
-  const y = groundY(E, sc.x, sc.z);
+  const y = groundY(E, sc.x, sc.z) + (sc.up || 0) * bedLift(E); // עולה אל רצפת האמבולנס
   S.position.set(sc.x, y, sc.z);
   setYaw(S, sc.h);
   if (P) {
@@ -215,7 +227,7 @@ function inAmbulance(E, st, vis, P) {
   st.ambVid = vid;
   const sp = V.spec(v.type) || { len: 6, h: 2.6 };
   const seat = V.seat(vid, 'passenger');
-  const floor = clamp(seat ? seat.y - 0.05 : 0.7, 0.35, 1.0);
+  const T = V.trunkOf && V.trunkOf(vid), floor = T ? T.floor : clamp(seat ? seat.y - 0.05 : 0.7, 0.35, 1.0);
   const lz = (sp.len || 6) / 2 - 1.45, lx = 0.18;
   o.updateMatrixWorld();
   _m4.copy(o.matrixWorld);
@@ -313,7 +325,7 @@ export const ambulance = {
       if (t < t1) st.scene = { ...lerp2(pt.A, B, ease(t / t1)), h: hAB, moveH: hAB, walking: true, patient: 'ground' };
       else if ((t -= t1) < t2) st.scene = { ...B, h: st.lie.heading, kneel: true, patient: 'lift', k: ease((t - t2 * 0.45) / (t2 * 0.55)) };
       else if ((t -= t2) < t3) st.scene = { ...lerp2(B, pt.A, ease(t / t3)), h: hAB + Math.PI, moveH: hAB + Math.PI, walking: true, patient: 'stretcher' };
-      else if ((t -= t3) < t4) st.scene = { ...lerp2(pt.A, pt.IN, ease(t / t4)), h: pt.h, walking: false, patient: 'stretcher', medics: t < t4 * 0.6 };
+      else if ((t -= t3) < t4) st.scene = { ...lerp2(pt.A, pt.IN, ease(t / t4)), h: pt.h, walking: false, patient: 'stretcher', medics: t < t4 * 0.6, up: ease(clamp(t / (t4 * 0.35), 0, 1)) };
       else {
         st.scene = null; st.phase = 'transport'; st.t0 = M.t;
         st.prev = null;
@@ -358,7 +370,7 @@ export const ambulance = {
       const t1 = 1.0, t2 = clamp(dD / (st.mid ? 2.1 : 1.3), 1, st.mid ? 16 : 10), t3 = 0.8;
       const hD = way.length > 2 ? headingOf(door.x - way[way.length - 2].x, door.z - way[way.length - 2].z) : headingOf(door.x - pt.A.x, door.z - pt.A.z);
       let t = st.ut;
-      if (t < t1) st.scene = { ...lerp2(pt.IN, pt.A, ease(t / t1)), h: pt.h, walking: false, patient: 'stretcher', medics: t > t1 * 0.4 };
+      if (t < t1) st.scene = { ...lerp2(pt.IN, pt.A, ease(t / t1)), h: pt.h, walking: false, patient: 'stretcher', medics: t > t1 * 0.4, up: ease(clamp((t1 - t) / (t1 * 0.35), 0, 1)) };
       else if ((t -= t1) < t2) {
         let w = ease(t / t2) * dD, i = 1; while (i < way.length - 1 && w > D(way[i - 1], way[i])) { w -= D(way[i - 1], way[i]); i++; }
         const a = way[i - 1], b = way[i], h = headingOf(b.x - a.x, b.z - a.z);
@@ -453,6 +465,7 @@ export const ambulance = {
   },
   timeLeft(M, s, st) { return st.phase === 'transport' ? Math.max(0, st.T - (M.t - st.t0)) : null; },
   exit(M, s, st, E) {
+    shutRear(E, st);
     st.ended = true;
     ambulance.siren(E, false);
     if (st.fx) removeFx(st.fx);

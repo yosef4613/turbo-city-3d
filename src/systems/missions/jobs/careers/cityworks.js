@@ -186,7 +186,7 @@ function lamp(R) {
         act() { const t = R.cur; if (t.k >= 0) return false; t.k = 0; R.P.setAction('reach'); t.old = bulbM(false); t.nw = bulbM(true); R.root.add(t.old, t.nw); t.nw.visible = false; E.play('click');
           const head = { x: l.hx, y: l.hy - 0.06, z: l.hz }, bs = { x: B.x + 0.25, y: B.y + 0.75, z: B.z + 0.1 };
           t.old.position.set(head.x, head.y, head.z);
-          R.after(0.7, () => glide(R, t.old, head, bs, 0.7, () => { t.nw.visible = true; glide(R, t.nw, bs, head, 0.8, () => { C.lampOn(l.id, true); l.fixed = true; E.play('click'); R.drop(t.nw); E.notify('ויהי אור! הפנס דולק', { kind: 'ok' }); }); })); return true; },
+          R.after(0.7, () => glide(R, t.old, head, bs, 0.7, () => { t.nw.visible = true; glide(R, t.nw, bs, head, 0.8, () => { C.lampOn(l.id, true); l.fixed = true; E.play('click'); R.drop(t.nw); E.notify('יש אור! הפנס דולק', { kind: 'ok' }); }); })); return true; },
         tick(dt) { const t = R.cur; if (t.k >= 0) t.k += dt; E.lockMark(true); return t.k > 3.4; }, done() { R.P.setAction(null, { prop: null }); R.drop(this.old); } },
       lift('lower', -1, 'החזק S — הורד את הסל'),
       { id: 'out', at: null, tick: () => { const v = E.vehicle(R.vid(TRUCK)), q = v ? ahead(v, v.heading, -4.7) : null; out(); if (q) { try { R.P.teleport(q.x, q.z, v.heading); } catch { /* */ } } k = 0; return true; } },

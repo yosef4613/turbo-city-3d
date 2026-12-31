@@ -8,6 +8,7 @@ import { registerProps, makeProp } from './props.js';
 import { npcOf, player, carPoint, specOf, D, clamp, headingOf, fwdX, fwdZ, cine } from './ch1_kit.js';
 import { addPerson, dropPerson } from './ch1_people.js';
 import { roomsOf, inside } from './ch1_rooms.js';
+import { trunkPointOf, trunkStand, shutTrunk, carSlotFor } from '../jobs/delivery.js';
 
 registerProps({
   suitcase: () => {
@@ -39,7 +40,7 @@ const forgot = {
     st.vid = E.pos().vid || M.lastCar || null;
     st.p = makeProp((s.prop && s.prop.kind) || 'suitcase', {});
     const V = E.api('vehicles'), obj = st.vid && V.object3d && V.object3d(st.vid), sp = specOf(E, st.vid);
-    if (obj) { obj.add(st.p.group); st.p.group.position.set(0, ((sp.d && sp.d.belt) || 0.85) - 0.1, (sp.len || 4.8) / 2 - 0.8); }
+    if (obj) { const q = V.trunkOf && V.trunkOf(st.vid) && carSlotFor(E, st.vid, 0, 1, { size: st.p.size }); obj.add(st.p.group); if (q) { st.p.group.position.set(q.x, q.y, q.z); st.p.group.scale.setScalar(q.s || 1); } else st.p.group.position.set(0, ((sp.d && sp.d.belt) || 0.85) - 0.1, (sp.len || 4.8) / 2 - 0.8); }
     const N = npcOf(E), me = E.pos();
     st.who = s.who || 'rider_client';
     st.door = E.place(s.run || 'airport_terminal', 'foot') || me;
@@ -67,6 +68,7 @@ const forgot = {
     st.t += dt;
     if (st.ph === 'see') { if (st.t > 0.6) { st.ph = st.phase = 'trunk'; st.req = { foot: true }; E.play('notify'); M.dirty = true; } return null; }
     const p = E.pos(), sp = forgot.spot(st, E);
+    if (st.ph === 'trunk' && st.vid) trunkPointOf(E, st.vid); // המכסה נפתח כשמתקרבים
     if (st.ph === 'done') return st.t > 1.6 ? 'done' : null;
     if (st.ph === 'give') { if (st.t > 0.7) { player(E).setAction(null, { prop: null }); forgot.toHim(st, E); st.ph = st.phase = 'done'; st.t = 0; const N = npcOf(E); if (N && N.gesture) N.gesture(st.who, 'thanks', 1.5); } return null; }
     const n = sp ? D(p, sp) < 2 : true;
@@ -78,10 +80,10 @@ const forgot = {
     st.p.group.position.set(0, 0, 0);
     st.hfx = addFx({ frame() { const N = npcOf(E), g = N && N.get(st.who); if (!g) return; const h = g.heading; st.held.position.set(g.x + Math.cos(h) * 0.32, groundY(E, g.x, g.z) + 0.32, g.z + Math.sin(h) * 0.32); st.held.rotation.y = -h; } });
   },
-  spot(st, E) { if (st.ph === 'trunk') return st.vid ? carPoint(E, st.vid, 0, -(specOf(E, st.vid).len || 4.8) / 2 - 0.8) : null; return st.ph === 'run' ? st.g : null; },
+  spot(st, E) { if (st.ph === 'trunk') return st.vid ? trunkStand(E, st.vid) : null; return st.ph === 'run' ? st.g : null; },
   interact(M, s, st, E) {
     if (!st.near) return false;
-    if (st.ph === 'trunk') { st.p.group.removeFromParent(); st.p.group.rotation.set(0, 0, 0); player(E).setAction('carrySmall', { prop: st.p.group, dy: -0.62, ry: Math.PI / 2 }); E.play('pickup'); st.ph = st.phase = 'run'; st.near = false; M.dirty = true; return true; }
+    if (st.ph === 'trunk') { shutTrunk(E, st.vid); st.p.group.removeFromParent(); st.p.group.scale.setScalar(1); st.p.group.rotation.set(0, 0, 0); player(E).setAction('carrySmall', { prop: st.p.group, dy: -0.62, ry: Math.PI / 2 }); E.play('pickup'); st.ph = st.phase = 'run'; st.near = false; M.dirty = true; return true; }
     if (st.ph === 'run') {
       // עומדים זה מול זה, במרחק הושטת יד (גם אם רצנו ממש לתוכו)
       const p = E.pos(), d = D(p, st.g), a = d > 0.25 ? headingOf(p.x - st.g.x, p.z - st.g.z) : headingOf(st.g.x - st.end.x, st.g.z - st.end.z);

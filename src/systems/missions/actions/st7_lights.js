@@ -27,6 +27,26 @@ const CARS = [
 const HAND = [0, 1, 6]; // את אלה מכוון השחקן. האחרים כבר ראו איך, ונדלקים אחד אחרי השני
 const slot = (c, extra = 0) => { const a = OUT + c.a, r = c.r + extra, x = SITE.x + Math.cos(a) * r, z = SITE.z + Math.sin(a) * r; return { x, z, h: headingOf(SITE.x - x, SITE.z - z) }; };
 
+// מי שאין לו רכב מאיר מהים (r9): יאכטה, סירת דיג והגלגל הענק. מאותתים להם (F), והם עונים בזה אחר זה. off — מאיפה יוצא האור, מעל המקום
+const WHEEL = { x: 880, z: 1452, y: 40, r: 33.4, ang: 0.08 }, SEACAM = { x: 772, y: 5.6, z: 1578, lx: 853, ly: 29, lz: 1473, fov: 56 };
+const SEA = [{ t: 'boat_y46', x: 789, z: 1540, h: 0.9, up: 4.4, say: 's_yacht' }, { t: 'boat_f1100', x: 822, z: 1546, h: 2.2, up: 3.2, say: 's_fish' }, { wheel: true, x: WHEEL.x, z: WHEEL.z, up: WHEEL.y, say: 's_wheel' }];
+function seaside(k) { // נבנה רק לזמן השוט: שתי סירות, שלוש אלומות, ונורות הגלגל בקריאת ציור אחת
+  const { V } = k, G = k.add(new THREE.Group()), L = [], ids = [], H = { x: SITE.x - WHEEL.x, z: SITE.z - WHEEL.z }, D = Math.hypot(H.x, H.z);
+  SEA.forEach((q, i) => {
+    let v = null; if (q.t) { try { v = V.spawn(q.t, { x: q.x, z: q.z, heading: q.h }, { driver: 'none' }); if (v) { V.setLights(v, true); ids.push(v); } } catch { /* */ } }
+    const s = shaft(i === 2 ? 0xffe2a0 : 0xf4f8ff, 0), m = s.material.map, g = glow(i === 2 ? 0xffd890 : 0xffffff, i === 2 ? 64 : 10, 0); s.userData.set({ x: q.x, y: q.up, z: q.z }, { x: q.x + H.x / D * 520, y: q.up + 105 + i * 12, z: q.z + H.z / D * 520 }, i === 2 ? 30 : 15); m.flipY = false; m.needsUpdate = true; /* כאן בהיר ליד המקור ונמוג למרחק */ g.position.set(q.x, q.up, q.z); G.add(s, g); L.push({ s, g, v, q, on: 0, want: 0 });
+  });
+  const n = 72, P = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, c = Math.cos(a) * WHEEL.r; P[i * 3] = WHEEL.x - 2.6 - c * Math.sin(WHEEL.ang); P[i * 3 + 1] = WHEEL.y + Math.sin(a) * WHEEL.r; P[i * 3 + 2] = WHEEL.z + c * Math.cos(WHEEL.ang); }
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(P, 3)); const pm = new THREE.PointsMaterial({ map: L[0].g.material.map, color: 0xffd27a, size: 7, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), bulbs = new THREE.Points(pg, pm); bulbs.frustumCulled = false; bulbs.renderOrder = 6; G.add(bulbs);
+  let t = 0; const S = {
+    lit(i, now) { L[i].want = 1; if (now) L[i].on = 1; },
+    tick(dt) { t += dt; L.forEach((o, i) => { o.on = Math.min(o.want, o.on + dt / 0.7); const e = o.on * (0.92 + 0.08 * Math.sin(t * 5 + i)); o.s.material.opacity = e * 0.42; o.g.material.opacity = e * (i === 2 ? 0.7 : 1); if (i === 2) pm.opacity = Math.max(e, 0); }); },
+    dispose() { for (const o of L) for (const u of [...o.s.userData.own, ...o.g.userData.own]) u.dispose(); pg.dispose(); pm.dispose(); G.removeFromParent(); for (const v of ids.splice(0)) if (k.vehicle(v)) V.despawn(v); S.dead = true; },
+  };
+  k.onDispose(() => { if (!S.dead) S.dispose(); }); return S;
+}
+const ahead = (E, on) => { try { E.api('city').focus(on ? SEACAM.x + 90 : null, on ? SEACAM.z - 60 : null); } catch { /* */ } }; // הפרטים ליד החוף נבנים מראש, לפני שהמצלמה קופצת לשם
+
 function fleet(k) { // הרכבים שכבר עומדים על הגבעה
   const { V } = k, vids = [];
   const F = {
@@ -54,7 +74,7 @@ function fogBank(k, y) {
 function carsStage(k) {
   const { E, st } = k, T = tools(k);
   let booted = false, mode = 'intro', n = 0, F = null, yB = 0, yaw = 0, pit = 0, t = 0, idle = 0, power = 0, arr = 0, out = null, core = null, hot = 0, last = 9, pocket = null, mist = null;
-  const rays = [];
+  let sea = null, sn = 0, west = []; const rays = [];
   const lens = () => ({ x: SITE.x, y: yB + LENS_Y, z: SITE.z });
   function boot() {
     booted = true; NIGHT(E); mute(true); yB = siteY(); F = fleet(k); crowd(k); E.weather('fog'); clear(); k.lock(true); k.cinema(true); T.fade(true, 1);
@@ -63,7 +83,7 @@ function carsStage(k) {
     out.userData.set(lens(), { x: SITE.x + DX * 700, y: yB + LENS_Y - 34, z: SITE.z + DZ * 700 }, 34);
     const d = st.stgData; n = d ? clamp(d.n | 0, 0, CARS.length - 1) : 0; for (let i = 0; i < n; i++) { F.put(i); beam(i); lock(i); } power = n / CARS.length;
     st.phase = 'car' + n; k.after(0.5, () => T.fade(false, 500));
-    if (d) { T.mark('take'); arrive(); } else { mode = 'intro'; T.say('take', () => arrive()); }
+    if (d) { T.mark('take'); if (d.sea != null) resumeSea(d); else arrive(); } else { mode = 'intro'; T.say('take', () => arrive()); }
   }
   // הרכב שבא איתו יוסף עומד עכשיו בשורה; מה שחנה על הגבעה עובר לכביש
   function clear() { try { const l = k.V.get(k.P.lastVehicle && k.P.lastVehicle()); if (l && l.kind === 'car') { CARS[6].t = l.type; CARS[6].c = l.color || CARS[6].c; } for (const v of k.V.list().filter((o) => o.kind !== 'boat' && o.kind !== 'air' && Math.hypot(o.x - SITE.x, o.z - SITE.z) < 34)) k.V.respawnNear(v.id, { x: v.x, z: v.z }); } catch { /* */ } }
@@ -83,8 +103,15 @@ function carsStage(k) {
   }
   function all() {
     mode = 'all'; T.topLine(null); k.dirty(); st.phase = 'all';
-    T.say('all', () => { mode = 'done1'; t = 0; });
+    ahead(E, true); T.say('all', () => { mode = 'turn'; sn = 0; st.phase = 'sea0'; T.say('sea', toSea); });
     k.after(4.2, () => { const z = k.get('zeev'); if (z) { pocket = k.add(shaft(0xfff2d4, 0.5)); pocket.userData.set({ x: z.x, y: z.y + 1.2, z: z.z }, lens(), 0.25); if (k.N) k.N.point('zeev', true); } k.sound('click'); });
+  }
+  // ---------- האורות מהים ----------
+  function resumeSea(d) { for (; n < CARS.length; n++) { F.put(n); beam(n); lock(n); } sn = clamp(d.sea | 0, 0, SEA.length); ahead(E, true); st.phase = 'sea' + sn; mode = 'turn'; k.after(1.2, toSea); }
+  function toSea() { T.mark('sea'); T.blink(() => { sea = seaside(k); for (let i = 0; i < sn; i++) sea.lit(i, true); mode = 'sea'; t = 0; T.hold(SEACAM); k.dirty(); if (sn >= SEA.length) t = 9; }, 420); }
+  function answer() { if (mode !== 'sea' || sn >= SEA.length || t < 0.5) return; const i = sn++; t = 0; st.phase = 'sea' + sn; sea.lit(i); k.sound(i === 2 ? 'ding' : 'click'); T.say(SEA[i].say); if (sn >= SEA.length) T.topLine(null); k.dirty(); }
+  function home() { // חזרה אל הגבעה: שלוש אלומות נכנסות לעדשה מהמערב
+    mode = 'back'; T.blink(() => { sea.dispose(); sea = null; ahead(E, false); const L = lens(), a0 = Math.atan2(WHEEL.z - SITE.z, WHEEL.x - SITE.x); west = [-0.05, 0.045, 0].map((e, i) => { const w = k.add(shaft(i === 2 ? 0xffe2a0 : 0xf4f8ff, 0)); w.userData.set({ x: SITE.x, y: L.y, z: SITE.z }, { x: SITE.x + Math.cos(a0 + e) * 420, y: L.y - 20 + i * 6, z: SITE.z + Math.sin(a0 + e) * 420 }, i === 2 ? 9 : 5); return w; }); mode = 'done1'; t = 0; T.say('sea_end'); }, 420);
   }
   return {
     tick(dt) {
@@ -93,7 +120,9 @@ function carsStage(k) {
       power = lerp(power, clamp(n / CARS.length + (pocket ? 0.12 : 0), 0, 1.1), dt * 2.5); hot = Math.max(0, hot - dt);
       core.material.opacity = clamp(power * 1.3 + hot * 0.5); core.scale.setScalar(2.5 + power * 7 + hot * 3); out.material.opacity = power * 0.42;
       const L = lens(), wide = () => { const a = OUT + 0.75, r = 37; return { x: SITE.x + Math.cos(a) * r, y: yB + 7.5, z: SITE.z + Math.sin(a) * r, lx: SITE.x, ly: yB + 6.6, lz: SITE.z, fov: 54 }; };
-      if (mode === 'intro' || mode === 'all' || mode === 'done1') { T.hold(mode === 'intro' ? { ...wide(), fov: 50 } : wide()); if (mode === 'done1' && (t > 2.2)) return 'done'; return 'hold'; }
+      if (mode === 'sea') { sea.tick(dt); T.hold({ ...SEACAM, y: SEACAM.y + 0.12 * Math.sin(k.t * 0.8) }); if (sn < SEA.length) { T.topLine(`F — אותת אל הים · ${sn} מתוך ${SEA.length}`); if (t > 9) answer(); } else if (t > 2.4 && !k.busy()) home(); return 'hold'; }
+      if (mode === 'back') { if (sea) sea.tick(dt); return 'hold'; }
+      if (mode === 'intro' || mode === 'all' || mode === 'turn' || mode === 'done1') { for (const [i, w] of west.entries()) w.material.opacity = Math.min(1, t / 1.2) * (i === 2 ? 0.3 : 0.24); if (west.length) core.scale.multiplyScalar(1.35); T.hold(mode === 'intro' ? { ...wide(), fov: 50 } : wide()); if (mode === 'done1' && t > 2.6 && !k.busy()) return 'done'; return 'hold'; }
       const i = Math.min(n, CARS.length - 1), j = mode === 'ok' ? n - 1 : i, c = CARS[j], q = slot(c), g = k.ground(q.x, q.z);
       const [bk, side, up] = c.cam || [11.5, 2.6, 4.4], B = { x: q.x - fx(q.h) * bk + Math.cos(q.h) * side, y: g + up, z: q.z - fz(q.h) * bk + Math.sin(q.h) * side }; T.hold({ ...B, lx: lerp(q.x, L.x, 0.75), ly: lerp(g + 1, L.y, 0.52), lz: lerp(q.z, L.z, 0.75), fov: 58 });
       if (mode === 'in') {
@@ -113,13 +142,13 @@ function carsStage(k) {
       }
       return 'hold';
     },
-    interact() { if (mode !== 'aim') return mode === 'in' || mode === 'ok' || mode === 'auto'; if (rays[n].on) shut(); else if (!k.busy()) T.say('miss', null, 12); return true; },
+    interact() { if (mode === 'sea') { answer(); return true; } if (mode !== 'aim') return mode === 'in' || mode === 'ok' || mode === 'auto'; if (rays[n].on) shut(); else if (!k.busy()) T.say('miss', null, 12); return true; },
     target: () => null,
-    objective: () => (mode === 'aim' ? 'כוון את הפנסים אל העדשה, ונעל עם F' : mode === 'intro' ? 'הרכבים בדרך אל הגבעה' : mode === 'auto' ? 'כולם מאירים אל העדשה' : `האלומה מתחזקת · ${n} מתוך ${CARS.length}`),
-    save: () => (mode === 'intro' ? null : { n: Math.min(n, CARS.length - 1) }),
-    load(d) { if (!booted) return; n = clamp(d.n | 0, 0, CARS.length - 1); F.drop(); for (const r of rays.splice(0)) { r.s.removeFromParent(); r.g.removeFromParent(); } for (let i = 0; i < n; i++) { F.put(i); beam(i); lock(i); } T.mark('take'); arrive(); },
-    exit() { mute(false); if (k.N) k.N.point('zeev', false); },
-    debug: () => ({ mode, n, yaw, pit, on: !!(rays[n] && rays[n].on) }),
+    objective: () => (mode === 'sea' && sn < SEA.length ? 'F — אותת אל הים' : /^(turn|sea|back)$/.test(mode) ? `גם הים מאיר · ${sn} מתוך ${SEA.length}` : mode === 'aim' ? 'כוון את הפנסים אל העדשה, ונעל עם F' : mode === 'intro' ? 'הרכבים בדרך אל הגבעה' : mode === 'auto' ? 'כולם מאירים אל העדשה' : `האלומה מתחזקת · ${n} מתוך ${CARS.length}`),
+    save: () => (mode === 'intro' ? null : /^(turn|sea|back|done1)$/.test(mode) ? { n: CARS.length - 1, sea: sn } : { n: Math.min(n, CARS.length - 1) }),
+    load(d) { if (!booted) return; if (d.sea != null && /^(turn|sea|back|done1)$/.test(mode)) return; n = clamp(d.n | 0, 0, CARS.length - 1); F.drop(); for (const r of rays.splice(0)) { r.s.removeFromParent(); r.g.removeFromParent(); } for (let i = 0; i < n; i++) { F.put(i); beam(i); lock(i); } T.mark('take'); if (d.sea != null) resumeSea(d); else arrive(); },
+    exit() { mute(false); ahead(E, false); if (k.N) k.N.point('zeev', false); },
+    debug: () => ({ mode, n, sn, yaw, pit, on: !!(rays[n] && rays[n].on) }),
   };
   function hit(y, p) { return Math.abs(y) < 0.05 && Math.abs(p) < 0.05; }
 }

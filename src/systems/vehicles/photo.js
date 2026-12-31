@@ -6,7 +6,7 @@
 // const P = ctx.api('vehicles').photo();
 //   P.warm()                                              — מקמפל את החומרים ברקע (לקרוא כשמתקרבים; גם פתיחת המסך קוראת)
 //   P.shot({ type, color, custom? }, canvas) → Promise    — תמונה לכרטיס; מהמטמון — מיד
-//   P.turn({ type, color, custom? }, canvas)              — מסתובב לאט, עד turn(null). color משתנה → אותו רכב נצבע
+//   P.turn({ type, color, custom? }, canvas)              — מסתובב לאט, עד turn(null). canvas.dataset.free (0–1) — החלק השמאלי הפנוי, והרכב במרכזו. color משתנה → אותו רכב נצבע
 //   P.drop()                                              — המסך נסגר: מה שעוד לא צולם מתבטל, והזיכרון משתחרר (התמונות נשארות)
 import * as THREE from 'three';
 import { mkInfo, resolveType, baseOf } from './specs.js';
@@ -219,13 +219,14 @@ function create(ctx) {
   function draw(r, car, yaw, cv, wide, view) {
     const s = stage(), gl = r.domElement, pr = r.getPixelRatio(), asp = cv.width / cv.height, t0 = performance.now();
     let w = Math.min(gl.width, cv.width * 2), h = Math.round(w / asp); if (h > gl.height) { h = gl.height; w = Math.round(h * asp); } w = Math.floor(w);
-    if (view) aimView(car, view, asp); else aim(car, yaw, asp, wide);
+    const free = wide && !view ? +cv.dataset.free || 1 : 1; // החלק השמאלי של התמונה שלא מכוסה ברשימה (ui/shop): הרכב כולו נכנס בו, במרכזו
+    if (view) aimView(car, view, asp); else aim(car, yaw, asp * free, wide); if (free < 1) s.cam.setViewOffset(cv.width * free, cv.height, 0, 0, cv.width, cv.height);
     const back = enter(r, s, car);
     try {
       r.setViewport(0, 0, w / pr, h / pr); r.setScissor(0, 0, w / pr, h / pr); r.setScissorTest(true);
       r.render(s.scene, s.cam);
       const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(gl, 0, gl.height - h, w, h, 0, 0, cv.width, cv.height);
-    } finally { back(); }
+    } finally { back(); if (free < 1) s.cam.clearViewOffset(); }
     stats.ms = Math.round((performance.now() - t0) * 10) / 10;
   }
   const frame = (fn) => new Promise((res) => R().offscreen((r) => { try { fn(r); res(true); } catch (e) { ctx.warn('צילום רכב: ' + (e && e.message)); res(false); } }));

@@ -32,11 +32,12 @@ async function open(extra = '') {
     window.K = {
       go(x, z, h = 0) { T.api('player').teleport(x, z, h); T.api('render').setCameraOverride({ x, y: 30, z: z + 40, lx: x, ly: 0, lz: z, fov: 55 }); },
       run(sec) { for (let i = 0; i < sec; i++) T.stepOnly(60); T.step(2); },
-      types() { const o = {}; for (const v of T.api('vehicles').list()) if (v.driver === 'ai') o[v.type] = (o[v.type] || 0) + 1; return o; },
+      // האוטובוסים — רק של הקווים. מהרציפים של התחנה המרכזית (depots/live.js) יוצאים גם אוטובוסים של חברות אחרות, והם לא של co_bus
+      types() { const o = {}, add = (t) => { o[t] = (o[t] || 0) + 1; }; for (const v of T.api('vehicles').list()) if (v.driver === 'ai' && v.type !== 'bus' && v.type !== 'turbo_citybus') add(v.type); for (const b of T.state().traffic.transit.buses) if (b.type) add(b.type); return o; },
       brand() { const F = globalThis.__airportFleet; return F ? F.debug().rows.filter((r) => r.brand).map((r) => r.id) : null; },
       board() { return T.state().traffic.transit.airport.flights.arr.concat(T.state().traffic.transit.airport.flights.dep).filter((f) => f.name === 'טורבו אוויר').length; },
       port() { const m = T.api('render').scene().getObjectByName('economy-port-mark'); return m ? { vis: m.visible, tris: m.geometry.attributes.position.count / 3 } : null; },
-      programs: () => T.api('render').renderer().info.programs.length,
+      programs: () => T.api('render').renderer().info.programs.filter((p) => !/^sky-/.test(p.name)).length, // בלי ספינת האוויר: היא נטענת ברקע באותו זמן
       circuit() { const g = T.api('render').scene().getObjectByName('transit'); for (const o of g.children) if (o.userData.strobe && o.userData.info && o.userData.info.id === 'AC-TP-01' && o.children[0]) { const c = o.children[0].geometry.attributes.color; let y = 0; for (let i = 0; i < c.count; i++) if (c.getX(i) > 0.8 && c.getY(i) > 0.4 && c.getY(i) < 0.55 && c.getZ(i) < 0.05) y++; return Math.round((100 * y) / c.count); } return null; },
     };
   });

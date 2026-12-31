@@ -1,6 +1,8 @@
 // מותגי החנויות של המשחק הקודם שאין להם לוגו וקטורי ב-quarry (G7_BRANDS, 058_D3_C3_D4_p470.js — "סימן קנבס פשוט"):
 // מכולת הפינה, קיוסק האגם, ביסטרו המגדלים, קיוסק התחנה. הצבעים, השמות והסימנים — כמו בקוד הישן (g7Logo + g7Mark),
 // מצוירים בקוד (בלי תמונות), בתיבה של 26 יחידות סביב (0,0) — אותו סגנון של הסמלים הישנים.
+import { MORE } from './shops_more.js';
+import { drawMark, hasMark } from './shops_marks.js';
 export const EXTRA = {
   corner: { id: 'corner', name: 'מכולת הפינה', kind: 'מכולת', type: 'grocery', group: 'city', src: 'g7', mark: 'awning', colors: { deep: '#b8322a', accent: '#f6ecd4', light: '#fff8ea' }, parts: {} },
   lakek: { id: 'lakek', name: 'קיוסק האגם', kind: 'קיוסק', type: 'kiosk', group: 'city', src: 'g7', mark: 'wave', colors: { deep: '#1b6fae', accent: '#ffffff', light: '#ffffff' }, box: '#4aa8e8', parts: {} },
@@ -15,6 +17,7 @@ export const EXTRA = {
   hats: { id: 'hats', name: 'כובעי הדר', kind: 'חנות כובעים', type: 'hats', group: 'city', src: 'r5', mark: 'hat', colors: { deep: '#3d2347', accent: '#f0cf8e', light: '#fff3d8' }, parts: {} },
   bags: { id: 'bags', name: 'ארוז ומוכן', kind: 'תיקים ומזוודות', type: 'bags', group: 'city', src: 'r5', mark: 'case', colors: { deep: '#b04a12', accent: '#ffe9c4', light: '#fff8ea' }, parts: {} },
   homeware: { id: 'homeware', name: 'בית יפה', kind: 'כלי בית', type: 'homeware', group: 'city', src: 'r5', mark: 'potheart', colors: { deep: '#2c4a52', accent: '#f2d9a8', light: '#fff6e0' }, parts: {} },
+  ...Object.fromEntries(Object.values(MORE).filter((b) => !b.quarry).map((b) => [b.id, b])), // r9-shops
   safari: { id: 'safari', name: 'ספארי טורבו', kind: 'פארק חיות', type: 'park', group: 'city', src: 'r8', mark: 'paw', colors: { deep: '#4a2e12', accent: '#f4b52c', light: '#f6e9c8' }, parts: {} }, // r8-safari
 };
 
@@ -71,6 +74,8 @@ function mark(g, m, col) {
 export function drawExtraLogo(g, id, x, y, s) {
   const b = EXTRA[id];
   if (!b) return false;
+  if (hasMark(id)) return drawMark(g, id, b.colors, x, y, s);
+  if (b.src === 'r9') return false; // לוגו מלא (brands.js · fullLogo)
   g.save();
   g.translate(x + s / 2, y + s / 2);
   g.fillStyle = b.box || b.colors.deep; rr(g, -s / 2, -s / 2, s, s, s * 0.22); g.fill();

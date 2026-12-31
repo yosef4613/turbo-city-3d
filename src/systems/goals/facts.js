@@ -17,6 +17,7 @@ export function createFacts(call, state, album = () => null) {
   const ups = () => once('ups', () => call('economy', 'upgrades') || {});
   const home = () => once('home', () => call('home', 'levels') || {});
   const fish = () => once('fish', () => call('fishing', 'journal') || null);
+  const sky = () => once('sky', () => { const q = call('sky', 'info'); return q && q.n ? q : { n: {}, medals: {} }; });
   const farm = () => once('farm', () => (call('farm', 'info') || {}).n || {});
   const chapter = (c) => { const L = list().filter((q) => q.chapter === c && /^m\d+$/.test(q.id)); return L.filter((q) => done().has(q.id)).length; };
   const fishStat = (id) => { const j = fish(), a = j && (j.achievements || []).find((q) => q.id === id); return a ? a.have : 0; };
@@ -33,6 +34,8 @@ export function createFacts(call, state, album = () => null) {
     harvested: () => farm().harvested || 0, machine: () => farm().machine || 0, farmSum: () => farm().earned || 0,
     // הגלגל בפארק הטיילת (r8-park): נשמר אצל הפארק
     wheelTop: () => { const K = call('city', 'funpark'), q = K && K.save && K.save(); return q && q.peak ? 1 : 0; },
+    // השמיים (r9-sky)
+    skyJumps: () => sky().n.jumps || 0, skySoft: () => sky().n.soft || 0, skyRoof: () => sky().n.roof || 0, skyFlights: () => sky().n.flights || 0, skyTours: () => sky().n.tours || 0, skyHelm: () => sky().n.helm || 0, skyGold: () => Object.values(sky().medals || {}).filter((m) => m === 3).length,
     // עסקים, בית, רכבים
     biz: () => biz().filter((b) => b.owned).length, money: () => call('economy', 'money') || 0, growth: () => call('growth', 'stage') || 1,
     homeExt: () => home().ext || 1, homeInt: () => home().int || 1, homeBoth: () => Math.min(home().ext || 1, home().int || 1), homeThings: () => belongings.list('home').length,

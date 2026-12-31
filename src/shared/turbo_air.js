@@ -3,7 +3,7 @@
 // הכול בקנבס. כל מטוס נותן "מפה" משלו אל הטקסטורה שלו, והציור כאן במטרים ובחלקי הגוף — ולכן אין כאן פיקסלים.
 //   u — לאורך הגוף, 0 באף ו-1 בזנב. v — סביב הגוף, 0 בשדרה, 0.25 צד שמאל, 0.5 בטן, 0.75 צד ימין.
 //   s — לאורך מיתר הסנפיר, 0 מקדימה ו-1 מאחור. h — גובה הסנפיר, 0 בשורש ו-1 בקצה.
-import { TURBO, turboMark, turboText } from './turbo_mark.js';
+import { TURBO, turboLong, turboEmblem, turboWord, turboPlate, turboText } from './turbo_mark.js';
 
 export const AIR_NAME = 'טורבו אוויר';
 export const AIR = { body: TURBO.yellow, dark: TURBO.dark, red: TURBO.red, white: TURBO.white, bright: TURBO.bright, belly: '#1d2026' };
@@ -40,9 +40,8 @@ export function paintHull(g, m) {
   fill(AIR.belly, 0);
   for (const k of [0, 1]) {
     // "טורבו" גדול מעל החלונות ומתחתם, ו"אוויר" קטן אחריו (הקריאה מימין לשמאל: בצד ימין האף מימין, בצד שמאל — הזנב)
-    side(k, 0.335, k ? 0.752 : 0.248, () => { turboText(g, 'טורבו', 0, 0.1, 2.5, 8.4, AIR.dark, 1.5); });
+    side(k, 0.335, k ? 0.752 : 0.248, () => { turboPlate(g, -4.3, -1.42, 8.6, 2.84); turboLong(g, -4.05, -1.27, 8.1, 2.54); });
     side(k, k ? 0.505 : 0.165, k ? 0.812 : 0.188, () => { turboText(g, 'אוויר', 0, 0, 1.15, 3.3, AIR.dark, 1.3); });
-    side(k, k ? 0.135 : 0.522, k ? 0.752 : 0.248, () => { turboMark(g, 0, 0, 0.95, AIR.dark, AIR.dark); });
   }
 }
 
@@ -54,14 +53,17 @@ export function paintFin(g, { T, at, box }) {
   poly(AIR.red, [[-0.2, -0.1], [-0.2, 0.04], [1.2, 0.2], [1.2, 0.06]]);
   poly(AIR.white, [[-0.2, 0.07], [-0.2, 0.1], [1.2, 0.26], [1.2, 0.23]]);
   poly(AIR.body, [[-0.2, 0.93], [1.2, 0.79], [1.2, 1.2], [-0.2, 1.2]]);
-  at(0.56, 0.52, () => turboMark(g, 0, 0, 1.42, AIR.bright, AIR.white));
+  at(0.56, 0.52, () => turboEmblem(g, 0, 0, 1.62));
 }
 
 /** הלוגו לשלט או לדלפק: הסמל, ולידו השם. בתוך (x, y, w, h), על הרקע שכבר צויר. dark — על רקע כהה */
 export function airLogo(g, x, y, w, h, { dark = true, sub = '' } = {}) {
   const r = Math.min(h * 0.36, w * 0.13), cx = x + w - r * 1.45, cy = y + h / 2, ink = dark ? AIR.white : AIR.dark;
-  turboMark(g, cx, cy, r, dark ? AIR.bright : AIR.dark, ink);
+  turboEmblem(g, cx, cy, r * 1.2);
   const tw = w - r * 3.3;
-  turboText(g, AIR_NAME, x + r * 0.35 + tw / 2, cy - (sub ? h * 0.1 : 0) + h * 0.02, Math.min(h * 0.5, r * 1.5), tw, ink, 1);
+  { // המילה מהלוגו, ו"אוויר" לידה: שתיהן יחד ממורכזות ברוחב שנשאר
+    const H = Math.min(h * 0.62, r * 1.7, tw / 3.75), a = H * 2.37, b = H * 1.32, x0 = x + r * 0.35 + (tw - a - b) / 2, y0 = cy - (sub ? h * 0.1 : 0);
+    turboWord(g, x0 + b, y0 - H / 2, a, H, dark ? null : ink); turboText(g, 'אוויר', x0 + b / 2, y0 + H * 0.06, H * 0.62, b * 0.88, ink);
+  }
   if (sub) { g.save(); g.font = `500 ${h * 0.17}px Heebo, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillStyle = dark ? AIR.bright : AIR.dark; g.fillText(sub, x + r * 0.35 + tw / 2, cy + h * 0.27); g.restore(); }
 }

@@ -12,6 +12,8 @@ const THEMES = {
   hotel: { gold: '#d0a044', gold2: '#a87a2a', navy: '#1d2c52', ivory: '#efe4cf', wood: '#6b3f22', wood2: '#8f5a34', dark: '#4a2a18', slot: '#a56a3c', rug: '#7e1f2c', trim: '#c9a24e', base: '#8a5a3c', edge: '#6e4a34', chair: '#a8322c', sofa: '#1f5a50', mat: '#2a4a44', panel: ['#25602f', '#1f4f3a'], lift: '#5a3526' },
   hotel2: { gold: '#c98f5a', gold2: '#8f5f36', navy: '#26242e', ivory: '#ece6da', wood: '#3a3540', wood2: '#4c4656', dark: '#24212b', slot: '#7a7088', rug: '#2f6b66', trim: '#d9b48a', base: '#4c4656', edge: '#4a4552', chair: '#d08a2e', sofa: '#4a3560', mat: '#3a3648', panel: ['#2f6b66', '#285a57'], lift: '#33303c' },
   seahotel: { gold: '#d9c79a', gold2: '#a9976a', navy: '#1f6a8c', ivory: '#f4f6f2', wood: '#4f8fa3', wood2: '#a9d0d8', dark: '#2f6f86', slot: '#e8efee', rug: '#8cc8d4', trim: '#f2ead2', base: '#6fb0be', edge: '#7fb4c0', chair: '#ef8f6a', sofa: '#3f8fa8', mat: '#e3d3a6', panel: ['#f4f6f2', '#e6f0f0'], lift: '#3f7f95', sea: true },
+  gan: { gold: '#c9b06a', gold2: '#8f7a3c', navy: '#1f4a34', ivory: '#eef2e0', wood: '#8a6a42', wood2: '#a98a5c', dark: '#3a4a2a', slot: '#b99a6a', rug: '#4f8a4a', trim: '#d8cf9a', base: '#7a8a5a', edge: '#5f7040', chair: '#d9823a', sofa: '#3f7a4a', mat: '#3a5a34', panel: ['#3f7a3a', '#2f5f34'], lift: '#4f6a3a' },
+  maayan: { gold: '#b9c4cc', gold2: '#7f8e98', navy: '#1a4a6a', ivory: '#eef4f7', wood: '#4a5f70', wood2: '#6f8798', dark: '#24394a', slot: '#a9bcc8', rug: '#2f8fa8', trim: '#d5e2e8', base: '#5f7a8c', edge: '#4a6476', chair: '#2f6fa8', sofa: '#1f7f8a', mat: '#24506a', panel: ['#2f7f94', '#24687c'], lift: '#3a5568' },
 };
 let GOLD, GOLD2, NAVY, IVORY, WD, T = null;
 /** צדף מניפה על הקיר: פונה ל-‎-z (24 משולשים) */

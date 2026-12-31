@@ -421,7 +421,7 @@ function createFreight({ ctx, R, group, farReg, skin }) {
     const grp = new THREE.Group(); grp.add(m); grp.userData.farParts = live ? q.empty() : q.far; return grp;
   }
   const meshes = units.map((u) => { const m = u.k === 'loco' ? locoMesh(u.L) : wagonMesh(u.L, u.i); m.name = 'freight-' + u.k + (u.i ?? ''); m.userData.farAll = true; group.add(m); farReg(m); return m; });
-  const hz = createHazard(ctx, P);
+  const hz = createHazard(ctx, P, () => man.on); // הנהג עצמו לא מכשול
   const T = { s: stopS(A, 2), v: 0, dir: 1, dwell: 0.01, wait: 0, at: A, trips: 0, moved: 0 }; // מתחילה בנמל, בטעינה
   let ctl = null;
   const aligned = (i) => !!T.at && T.v === 0 && Math.abs(T.s - stopS(T.at, i)) < 0.05;
@@ -429,7 +429,45 @@ function createFreight({ ctx, R, group, farReg, skin }) {
     ctx.emit('transit:departed', { kind: 'freight', line: 'freight', stop: T.at.id });
     T.dir = T.at === A ? 1 : -1; T.at = null; T.wait = 0;
   }
+  // ---------- נהיגה (r9, m49 "נהג ליום אחד" ועבודת הקטר): השחקן קובע גז ובלם; הבלימה לפני רכב על המסילה נשארת אוטומטית ----------
+  // v — מהירות עם סימן (‎+ אל שדה התעופה). עצירה כשהקרון שהעגורן מחכה לו מתחתיו (עד tol מ') — "ננעלים": T.at נקבע, והעגורן האמיתי עובד
+  const DR = { vmax: 14, acc: 0.72, rev: 0.5, vrev: 3, brk: 1.25, roll: 0.03 };
+  const man = { on: false, thr: 0, brk: 0, v: 0, gap: 1e9, assist: false, want: -1, tol: 1.1, bump: 0, geo: null, geo0: null, dock: null };
+  const sLo = len + 2, sHi = P.L - 2;
+  function manual(dt, focus) {
+    const busy = !!(T.at && ctl && ctl.busy && ctl.busy(T.at === A));
+    man.busy = busy; man.bump = 0;
+    if (T.at) { T.wait += dt; man.want = ctl ? ctl.station(T.at === A, T.wait) : -1; if (busy || !man.thr) { man.v = T.v = 0; return; } man.last = T.at; T.at = null; T.wait = 0; }
+    let v = man.v; const thr = busy ? 0 : man.thr;
+    if (thr > 0) v += DR.acc * thr * (v < 0 ? 1.6 : Math.max(0, 1 - v / DR.vmax)) * dt;
+    else if (thr < 0) v += DR.rev * thr * (v > 0 ? 0 : Math.max(0, 1 + v / DR.vrev)) * dt;
+    const drag = (DR.roll + man.brk * DR.brk) * dt; v = Math.abs(v) <= drag ? 0 : v - Math.sign(v) * drag;
+    const dir = v !== 0 ? Math.sign(v) : thr < 0 ? -1 : 1; T.v = Math.abs(v); T.dir = dir;
+    man.gap = hz.gap(T, dir > 0 ? T.s : T.s - len, dir, 0, focus, dt);
+    const safe = Math.sqrt(2 * 1.6 * Math.max(0, man.gap - 5)); man.assist = Math.abs(v) > safe; // משהו על המסילה: הקטר בולם לבד, גם אם הנהג לא
+    if (man.assist) v = dir * Math.max(safe, Math.abs(v) - 3.4 * dt);
+    let s = T.s + v * dt; if (s < sLo || s > sHi) { man.bump = Math.abs(v); s = Math.max(sLo, Math.min(sHi, s)); v = 0; }
+    // כמעט עומדים, והקרון הנכון כמעט במקום: המצמדים מתיישרים לאט עד המקום המדויק של העגורן
+    if (man.dock && Math.abs(v) < 0.16 && thr === 0) { const d = man.dock.s - s, ad = Math.abs(d); if (ad < man.tol) { v = 0; const q = Math.min(ad, 0.4 * dt); s += Math.sign(d) * q; if (ad <= q + 1e-4) { s = man.dock.s; T.at = man.dock.t; T.wait = 0; ctx.emit('loco:docked', { at: T.at.id, i: man.dock.i }); } } }
+    T.moved += Math.abs(s - T.s); T.s = s; man.v = v; T.v = Math.abs(v);
+  }
+  const drive = {
+    len, P, A, B, sLo, sHi, vmax: DR.vmax, terms: { port: A, air: B },
+    on: () => man.on,
+    /** לוקחים את הקטר. at: 'port' | 'air' | מספר (הקצה הקדמי, s) · i — הקרון שעומד מתחת לעגורן */
+    take(at, i = 0) { if (!man.geo) { man.geo0 = meshes[0].children[0].geometry; man.geo = buildFreightLoco({ driver: false }).geo; } meshes[0].children[0].geometry = man.geo; man.on = true; man.thr = man.brk = man.v = 0; man.dock = null; if (at !== undefined) drive.put(at, i); return true; },
+    /** מחזירים לאוטומט: עומדת במסוף — ממשיכה משם; באמצע הדרך — ממשיכה אל שדה התעופה */
+    free() { if (!man.on) return; man.on = false; man.dock = null; meshes[0].children[0].geometry = man.geo0; T.v = 0; if (!T.at) T.dir = T.s > (stopS(A) + stopS(B)) / 2 && T.s > stopS(B) + 1 ? -1 : 1; },
+    put(at, i = 0) { const t = at === 'port' ? A : at === 'air' ? B : null; T.at = t; T.wait = 0; T.v = man.v = 0; T.s = t ? stopS(t, i) : Math.max(sLo, Math.min(sHi, at)); },
+    set(thr, brk) { man.thr = thr; man.brk = brk; },
+    /** לאן לכוון: קרון i מתחת לעגורן של המסוף. tol — כמה מ' סולחים */
+    dock(id, i, tol = 1.1) { const t = id === 'port' ? A : id === 'air' ? B : null; man.dock = t ? { t, i, s: stopS(t, i) } : null; man.tol = tol; return man.dock ? man.dock.s : 0; },
+    fill(n = 4) { if (ctl && ctl.fill) ctl.fill(n); }, want: () => man.want,
+    state: () => ({ s: T.s, v: man.v, kmh: Math.abs(man.v) * 3.6, at: T.at ? T.at.id : null, busy: !!man.busy, gap: man.gap, assist: man.assist, bump: man.bump, off: man.dock ? man.dock.s - T.s : null }),
+    loco: () => meshes[0], point: (s, o = {}) => P.at(s, o),
+  };
   function update(dt, focus) {
+    if (man.on) { manual(dt, focus); return; }
     if (T.at) {
       T.wait += dt;
       const k = ctl ? ctl.station(T.at === A, T.wait) : T.wait < FR.dwell ? 0 : -1;
@@ -471,6 +509,7 @@ function createFreight({ ctx, R, group, farReg, skin }) {
   function near(x, z, r, out) {
     for (let k = 0; k < meshes.length; k++) {
       const p = meshes[k].position;
+      if (man.on && k === 0 && (p.x - x) ** 2 + (p.z - z) ** 2 < 49) continue; // מי שיושב בתא
       if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) out.push({ x: p.x, y: p.y + 0.2, z: p.z, heading: -meshes[k].rotation.y, len: units[k].L, w: 2.9, h: 3.9, side: T.v > 0.5, v: T.at ? 0 : T.v * T.dir });
     }
   }
@@ -483,7 +522,7 @@ function createFreight({ ctx, R, group, farReg, skin }) {
   }
   const side = (t) => { const q = P.at(t.s, {}); return Math.sign(q.tx * (t.stack || 1)) || 1; }; // הצד (z) של הערימה מהמסילה
   return {
-    update, place, near, T, path: P, aligned, wagonMatrix, head: () => meshes[0].position,
+    drive, update, place, near, T, path: P, aligned, wagonMatrix, head: () => meshes[0].position,
     wagonPos: (i) => { const q = P.at(T.s - units[i + 1].off, {}); return { x: q.x, y: q.y + FR.deck, z: q.z }; },
     terms: [A, B].map((t) => ({ id: t.id, x: P.at(t.s, {}).x, z: P.at(t.s, {}).z, y: t.y, side: side(t) })),
     at: () => (T.at ? T.at.id : null),

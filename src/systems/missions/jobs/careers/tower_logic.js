@@ -5,7 +5,7 @@
 
 const ON_RWY = new Set(['rollout', 'lineup', 'roll', 'rotate']);
 const AXIS = new Set(['pushback', 'start', 'taxi_out', 'taxi_in']);
-const WIDE = 'AC-MW-01';
+const WIDE = 'AC-MW-01', GIANT = 'AC-LG-01', QUAD = 'AC-QJ-01';
 
 export function createShift({ atc, cfg, v, rng, say, onTruck }) {
   const L = atc.layout, T = L.taxi, RW = L.runway, GAP = v.fog ? cfg.gapFog : cfg.gap, DEP = v.fog ? cfg.depFog : cfg.dep;
@@ -25,7 +25,7 @@ export function createShift({ atc, cfg, v, rng, say, onTruck }) {
   function occupies(q) {
     if (q.phase === 'rollout') return Math.max(3, (T.x1 - q.nx) / 34 + 12);
     if (q.phase === 'taxi_in' && q.nz > RW.z - RW.w / 2 - 4) return 6;
-    if (q.phase === 'gatewait') return 16; // היציאה מהמסלול תפוסה
+    if (q.phase === 'gatewait') return judgeAxisIn(q, q.stand).ok ? 16 : 45; // היציאה מהמסלול תפוסה
     if (q.phase === 'lineup') return 40;
     if (q.phase === 'roll') return Math.max(6, 34 - q.t);
     if (q.phase === 'rotate') return 5;
@@ -70,12 +70,12 @@ export function createShift({ atc, cfg, v, rng, say, onTruck }) {
       if (q === p || !AXIS.has(q.phase) || Math.abs(q.nz - T.z) > 30) continue;
       const d = p.nx - q.nx;
       if (d > 0 && d < 150 && (q.phase === 'pushback' || q.phase === 'start')) return { ok: false, why: `${nameOf(q)} עומד על הציר לפניו` };
-      if (d < 0 && d > -150 && q.phase === 'taxi_in' && q.stand && q.stand.x < p.nx) return { ok: false, why: `${nameOf(q)} על אותו ציר` };
+      if (d < 0 && d > -150 && q.phase === 'taxi_in' && q.v > 0.5 && q.stand && q.stand.x < p.nx) return { ok: false, why: `${nameOf(q)} על אותו ציר` };
     }
     return { ok: true, why: 'הציר פנוי עד קו ההמתנה' };
   }
   function judgeAxisIn(p, s) {
-    for (const q of atc.live()) if (q !== p && (q.phase === 'pushback' || q.phase === 'start') && q.nx > s.x - 60) return { ok: false, why: `${nameOf(q)} חוסם את הציר` };
+    for (const q of atc.live()) if (q !== p && (q.phase === 'undock' || q.phase === 'pushback' || q.phase === 'start') && q.nx > s.x - 60) return { ok: false, why: `${nameOf(q)} חוסם את הציר` };
     return { ok: true, why: 'הציר פנוי' };
   }
   const judge = (it) => {
@@ -91,7 +91,7 @@ export function createShift({ atc, cfg, v, rng, say, onTruck }) {
   // ---------- הבקשות ----------
   function gateOptions(p) {
     // שער אחד נכון (פנוי ובגודל מתאים), אחד תפוס, ואחד בגודל לא מתאים / חניון מטען
-    const good = p.stand, all = L.stands, wide = p.type === WIDE, out = [{ s: good, good: true }];
+    const good = p.stand, all = L.stands, wide = p.info.cls === 'E', out = [{ s: good, good: true }];
     const busy = all.filter((s) => s !== good && !s.cargo && !atc.standFree(s) && s.types.includes(p.type));
     const bad = wide ? all.filter((s) => s !== good && !s.cargo && !s.types.includes(p.type)) : all.filter((s) => s !== good && s.cargo);
     const pick = (a) => a[Math.floor(rng() * a.length)];
@@ -177,7 +177,9 @@ export function createShift({ atc, cfg, v, rng, say, onTruck }) {
     if (q.kind === 'truck') { S.truck = { on: true, told: false, t: S.t }; atc.block(true); add({ id: 'TR', phase: 'truck', info: { cls: 'C' }, ok: {} }, { kind: 'truck', name: 'רכב תחזוקה', air: '', city: '' }); return true; }
     if (q.kind === 'arr') {
       const order = rng() < 0.5 ? ['AC-NB-01', 'AC-TP-01', 'AC-RJ-01', WIDE] : ['AC-RJ-01', 'AC-NB-01', 'AC-TP-01', WIDE];
-      if (rng() < 0.45) order.unshift(WIDE);
+      // r9-planes: גם הדגמים החדשים — הענק בשתי קומות (אחד בשדה) ברחבים, והאזורי עם ארבעת המנועים
+      if (rng() < 0.45) order.unshift(WIDE); const n = script.indexOf(q), has = (t) => atc.live().some((o) => o.type === t && o.phase !== 'gone');
+      if (n % 3 === 1 && !has(GIANT)) order.unshift(GIANT); else if (n % 3 === 2) order.unshift(QUAD);
       for (const type of order) {
         if (!atc.freeStands(type).length) continue;
         const p = atc.arrive(type, 1000); if (!p) continue;

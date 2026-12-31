@@ -6,6 +6,7 @@
 //   פריים (idle.run) ולא מרוקן את התור, ו-ctx.sync=false (city/world/hud מתנהגים כמו בלולאה האמיתית). כך כלי הזרימה
 //   רואים את הקפיצות שהמשחק באמת רואה. בלי &budget — ctx.sync=true, כמו קודם (בדיקות דטרמיניסטיות).
 // ?diag — מצב אבחון (לוח בפינה, בדיקת ביצועים, דוח להעתקה — src/core/diag.js) · ?diag&last — הדוח השמור האחרון
+import { loadLogo } from '../shared/turbo_logo.js';
 import '../ui/theme.css';
 import { createBus } from './bus.js';
 import { createClock } from './clock.js';
@@ -190,6 +191,7 @@ async function boot() {
 
   loading.set(0.02, 'טוען נתונים…');
   const tData = performance.now();
+  const logoArt = loadLogo(); // נטען במקביל לנתונים
   await data.ready();
   setBootData(data.version());
   // הקבצים שהעלייה הקודמת טענה (מתעדכן לבד בכל עלייה); בפעם הראשונה — הרשימה הקבועה (רק רמז: קובץ חסר — מדלגים, חדש — נטען כרגיל)
@@ -203,6 +205,7 @@ async function boot() {
   const last = willLoad && !params.has('nomenu') && !storage.get('opening.boot', null) ? latestSave(storage, (s) => saves.has(s)) : null;
   if (last) loading.offer({ place: last.place, onPick: (v) => { engine.goOn = v; } });
   for (const f of BOOT_CODE) f(fresh).catch(() => {});
+  await logoArt; // הלוגו המצויר של טורבו: השלטים והרכבים מציירים אותו פעם אחת, בזמן שהמערכות עולות
   const dataMs = performance.now() - tData;
   await systems.initAll((p, d, to, ms) => loading.set(P1 + p * (P2 - P1), d ? `טוען: ${d.name}…` : 'כמעט מוכן…', d ? P1 + to * (P2 - P1) : 0, ms), prof.sys);
 

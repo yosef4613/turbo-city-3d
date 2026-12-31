@@ -4,10 +4,11 @@
 // העבירות נשלחות באירועים האמיתיים (traffic:hit, vehicle:collision) — כאילו traffic ו-vehicles דיווחו.
 // הנהג האוטומטי משתמש באותו נהג של הניידות (driver.js). רק במצב בדיקה. בלי תנועה — התסריט לא תלוי בפריסה שלה.
 import { headingOf, wrapAngle, clamp } from '../../core/util.js';
-import { fleeRoute, newPilot, followPath, steerTo } from './driver.js';
+import { fleeRoute, lanePath, newPilot, followPath, steerTo } from './driver.js';
 
 export function createScenario({ ctx, api, net, units, heliState }) {
   const A = (id) => ctx.api(id);
+  const ESC = window.__ESC || null; // tests/police/escape_rate.mjs: { starts: [[x, z]…], level } — מדידת בריחה מכמה נקודות
   const log = [];
   let phase = 'setup', pt = 0, t = 0;
   let pilot = newPilot();
@@ -71,11 +72,12 @@ export function createScenario({ ctx, api, net, units, heliState }) {
       const cx = 2000 - v.x, cz = 2000 - v.z;
       if (Math.hypot(cx, cz) > 1500) away = headingOf(cx, cz);
       pilot.path = fleeRoute(net, v.x, v.z, v.heading, away, 450, phase === 'escape' ? 1.4 : 0.7);
+      if (ESC && pilot.path) pilot.path = lanePath(pilot.path, 1.2, 8);
       pilot.pi = 0;
       pilot.pathT = t;
       goal = pilot.path ? { x: pilot.path[pilot.path.length - 1][0], z: pilot.path[pilot.path.length - 1][1] } : { x: v.x, z: v.z };
     }
-    const look = clamp(8 + Math.abs(v.speed) * 0.45, 8, 28);
+    const look = ESC ? clamp(6 + Math.abs(v.speed) * 0.4, 7, 18) : clamp(8 + Math.abs(v.speed) * 0.45, 8, 28);
     // תאוטה "של נהג": 6.5 מ"ש² (הפיזיקה האמיתית לא תמיד בולמת חזק יותר במהירות גבוהה)
     const f = followPath(pilot, v, look, corner, 5.5) || { x: goal.x, z: goal.z, cap: null };
     // מחסום לפנים: מאטים ומכוונים למעבר הצר שהוא משאיר (כמו שחקן — לא נכנסים בו ב-130 קמ"ש)
@@ -118,12 +120,37 @@ export function createScenario({ ctx, api, net, units, heliState }) {
     return best ? { u: best, d: bd } : null;
   }
 
+  // מדידה נקייה: 5 כוכבים מכמה נקודות התחלה; תקוע במשהו קבוע בלי ניידת ליד — חוזר לכביש
+  const CR = ESC ? (ESC.runs = []) : []; let copT = -99; on('vehicle:collision', (e) => { if (e.vid === A('player').vehicle() && e.otherVid && units.has(e.otherVid) && e.impulse !== 9) copT = t; }); let ck = -1, cr = null, cs = 0, setUp = false;
+  function cleanRun(dt, P) {
+    const L = ESC.starts; if (!setUp) { setup(); setUp = true; }
+    const near = () => { const d = []; for (const u of units.values()) if (u.role !== 'leave' && u.role !== 'block') d.push(Math.hypot(u.cur.x - P.x, u.cur.z - P.z)); return d.sort((x, y) => x - y); };
+    if (!cr || (cr.res && pt > 4)) {
+      ck++; if (ck >= L.length) { ESC.done = true; return; }
+      const n = net.nearestNode(L[ck][0], L[ck][1], 300), l = n.links[0], pts = l.edge.a === n.id ? l.edge.pts : [...l.edge.pts].reverse(), h = headingOf(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]);
+      api.clear && api.clear('test'); const vid = A('player').vehicle(); if (vid && A('vehicles').repair) A('vehicles').repair(vid);
+      A('player').teleport(n.x + Math.sin(h) * 4, n.z - Math.cos(h) * 4, h); pilot = newPilot(); busted = escaped = null; cs = 0; pt = 0; phase = 'hold5'; api.setWanted(ESC.level || 5, 'test');
+      CR.push(cr = { k: ck, res: null, sec: 0, crash: 0, n: 0, us: 0, seen: 0, d2: 0, low: 5, ph: 'hold' }); return;
+    }
+    if (cr.res) { drive(P, dt, 10); return; }
+    const hold = cr.ph === 'hold';
+    drive(P, dt, hold ? 18 : 30, hold ? 10 : 9, false);
+    if (hold && pt > 15) { cr.ph = 'run'; phase = 'escape'; pt = 0; }
+    const d = near(), lv = api.wanted();
+    if (!hold) { cr.n++; let k = 0; for (const u of units.values()) if (u.sees) k++; cr.us += k; if (k) cr.seen++; cr.d2 += Math.min(400, d.length > 1 ? d[1] : 400); if (lv && lv < cr.low) cr.low = lv; }
+    if (Math.abs(P.speed) < 1.5) cs += dt; else cs = 0;
+    if (cs > 1.2 && t - copT > 3) { cs = 0; cr.crash++; const r = net.nearestRoad(P.x, P.z, 80); if (r) { const e = r.edge.pts, i = Math.max(1, r.i || 1), h = headingOf(e[i][0] - e[i - 1][0], e[i][1] - e[i - 1][1]); A('player').teleport(r.x, r.z, h); pilot = newPilot(); } }
+    const end = (x) => { cr.res = x; cr.sec = Math.round(pt); pt = 0; phase = 'calm2'; };
+    if (busted) end(hold ? 'נעצר מוקדם' : 'נעצר'); else if (escaped) end('ברח'); else if (!hold && lv === 0 && pt > 1) end('ברח'); else if (pt > 200) end('נגמר');
+  }
+
   return {
     update(dt, P) {
       t += dt;
       pt += dt;
       if (!P) return;
       maxUnits = Math.max(maxUnits, api.units());
+      if (ESC) { cleanRun(dt, P); return; }
       switch (phase) {
         case 'setup':
           setup();
