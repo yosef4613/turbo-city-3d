@@ -18,7 +18,7 @@ export function openCatalog(A, { phone = false, onBuy, onTrial } = {}) {
     cats: [['heli', 'מסוקים', 'מסוק'], ['plane', 'מטוסים', 'מטוס']],
     ...(phone ? { buyWord: 'לסמן את האולם במפה', buy: () => { A.call('ui', 'closeCarHall'); phone(); return false; } } : {
       buy: (v, l) => (got = A.buy(v.id, full(l))),
-      onBuy: (v) => { A.toast(`"${v.name}" שלך! הוא בהאנגר שלך, מקום ${got.bay}: יוצאים בדלת שבקצה האולם אל הרחבה, ופונים שמאלה`, 'trophy', 6500); if (onBuy) onBuy(got); return true; },
+      onBuy: (v) => { A.toast(A.whereNew(v.id, got), 'trophy', 6500); if (onBuy) onBuy(got); return true; },
       more: [{ key: 'KeyT', cap: 'T', label: 'טיסת ניסיון עם אורי, חינם', run: (v, l) => { if (!A.ready(v.id)) return { reason: 'הכלי בטיפול. אפשר לנסות עוד מעט' }; const r = A.trial(v.id, full(l)); if (r.ok && onTrial) onTrial(); return r.ok ? true : r; } }],
     }),
   }) === true;

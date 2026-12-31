@@ -58,7 +58,7 @@ export function eagle(g, cx, cy, r, c) {
   g.beginPath(); g.moveTo(cx, cy - r * 0.42); g.quadraticCurveTo(cx - r * 0.35, cy - r * 0.75, cx - r * 0.7, cy - r * 0.45); g.quadraticCurveTo(cx - r * 0.38, cy - r * 0.5, cx, cy - r * 0.3); g.quadraticCurveTo(cx + r * 0.38, cy - r * 0.5, cx + r * 0.7, cy - r * 0.45); g.quadraticCurveTo(cx + r * 0.35, cy - r * 0.75, cx, cy - r * 0.42); g.fill();
   g.beginPath(); g.arc(cx, cy - r * 0.5, r * 0.08, 0, TAU); g.fill(); g.restore();
 }
-function rose(g, cx, cy, r, c) { g.save(); g.strokeStyle = c; g.fillStyle = c; g.lineWidth = r * 0.05; g.beginPath(); g.arc(cx, cy, r * 0.62, 0, TAU); g.stroke(); for (let i = 0; i < 8; i++) { const a = i * TAU / 8 - Math.PI / 2, L = i % 2 ? r * 0.55 : r; for (const s of [1, -1]) { g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); g.lineTo(cx + Math.cos(a + s * 0.4) * L * 0.28, cy + Math.sin(a + s * 0.4) * L * 0.28); g.closePath(); if (s > 0) g.fill(); else g.stroke(); } } T(g, 'צ', cx, cy - r * 1.25, r * 0.42, { color: c, weight: 800 }); g.restore(); }
+function rose(g, cx, cy, r, c) { g.save(); g.strokeStyle = c; g.fillStyle = c; g.lineWidth = r * 0.05; g.beginPath(); g.arc(cx, cy, r * 0.62, 0, TAU); g.stroke(); for (let i = 0; i < 8; i++) { const a = i * TAU / 8 - Math.PI / 2, L = r; for (const s of [1, -1]) { g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); g.lineTo(cx + Math.cos(a + s * 0.4) * L * 0.28, cy + Math.sin(a + s * 0.4) * L * 0.28); g.closePath(); if (s > 0) g.fill(); else g.stroke(); } } T(g, 'צ', cx, cy - r * 1.25, r * 0.42, { color: c, weight: 800 }); g.restore(); }
 
 // ---------- שלטים ----------
 // שלט ראש השורה: שני נושאים, חץ לכל צד. state: {left, right, lit?: נושא דולק}

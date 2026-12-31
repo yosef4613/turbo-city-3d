@@ -565,8 +565,8 @@
 .tcui .fullmap .cross { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none; opacity: 0; transition: opacity 200ms; }
 .tcui .fullmap.kb .cross { opacity: 0.8; }
 .tcui .fullmap .cross::before, .tcui .fullmap .cross::after { content: ''; position: absolute; background: var(--tc-ink); box-shadow: 0 0 4px rgba(0, 0, 0, 0.8); }
-.tcui .fullmap .cross::before { left: 12px; top: 0; width: 2px; height: 26px; }
-.tcui .fullmap .cross::after { top: 12px; left: 0; height: 2px; width: 26px; }
+.tcui .fullmap .cross::before { inset: 0; border: 2px solid var(--tc-ink); border-radius: 50%; background: none; }
+.tcui .fullmap .cross::after { left: 11px; top: 11px; width: 4px; height: 4px; border-radius: 50%; }
 
 /* ===== תפריטים: פתיחה, הפסקה, הגדרות ===== */
 .tcui .menu { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 300ms var(--tc-ease); }

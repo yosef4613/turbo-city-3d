@@ -426,7 +426,7 @@ const vehicleCatalog = (R) => R.call('economy', 'vehicles') || [];
 function myModel(R) {
   const vid = R.call('player', 'vehicle'), v = vid && R.call('vehicles', 'get', vid);
   if (v && v.type) return v.type;
-  const own = (R.call('economy', 'ownedVehicles') || []).filter((o) => !o.boat && o.type); return own.length ? own[own.length - 1].type : 'oldpickup';
+  const own = (R.call('economy', 'ownedVehicles') || []).filter((o) => !o.boat && o.type); return own.length ? own[own.length - 1].type : 'pickup_old';
 }
 const SOUNDS = { turntable: 'clank', shift: 'clank', paper: 'click', coin: 'coin', eat: 'place' };
 const VIEWS = {

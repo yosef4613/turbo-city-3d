@@ -8,7 +8,7 @@
 import { Geo, col, mixCol, hash1, rngOf } from './geo.js';
 import { K } from './materials.js';
 import { LAMP_SODIUM } from './lamps.js';
-import { brandFor, brandMeta } from './brands.js';
+import { brandFor, brandMeta, isRich } from './brands.js';
 import { typeOfBrand, T as SHOP_T } from './street/types.js'; // (r4-gfx-streets) סוג החזית לפי מה שהחנות מוכרת
 import { drain } from '../../shared/slice.js';
 import { hypot2, hypot3 } from '../../shared/hypot.js';
@@ -805,7 +805,9 @@ function buildOne(b, env) {
     if (L > 6) {
       const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L, nx = uz, nz = -ux;
       const ly = y0 + (store ? 4.95 : 3.3);
-      const ts = L > 20 ? [0.15, 0.85] : [ROLL(b.id, 7) < 0.5 ? 0.18 : 0.82];
+      // בחנות — בין קצה השלט לקצה הקיר (רוחב השלט: props.js), ולא לפני הלוגו או השם (3.5.1)
+      const sw = Math.min(L - 0.35, Math.min(L * 0.72, 6) + 1.1), e = store ? Math.min(0.18, (L - sw) / 4 / L) : 0.18;
+      const ts = L > 20 ? [0.15, 0.85] : [ROLL(b.id, 7) < 0.5 ? e : 1 - e];
       lantern = ts.map((t) => {
         const lx = a[0] + (c[0] - a[0]) * t + nx * 0.55, lz = a[1] + (c[1] - a[1]) * t + nz * 0.55;
         env.spots.push([lx + nx * 0.4, lz + nz * 0.4, 9.5, 0xffb35c, 1, LAMP_SODIUM, ly - env.H(lx, lz) + 0.1]);
@@ -1203,7 +1205,8 @@ function details(g, info, env) {
   if (shop && streetWall >= 0 && b.style !== 'tower' && b.style !== 'glass') {
     const a = ring[streetWall], c = ring[(streetWall + 1) % n];
     const L = edgeLen(a, c);
-    if (L > 5 && r() < 0.75) {
+    // חזית אבן עם לוח לוגו: בלי סוכך. הוא יושב בדיוק בגובה הלוח (3.45–4.3 מ') וחתך את תחתית הלוגו, ומקרוב גם את השם (3.5.1)
+    if (L > 5 && r() < 0.75 && !(b.style === 'stone' && isRich(brandFor(b.id)))) {
       const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
       const nx = uz, nz = -ux;
       const AW = ['#1F8A70', '#C8312B', '#2F5873', '#C98E4B', '#6E1F2B', '#E9DFC8', '#2AA6B8'];

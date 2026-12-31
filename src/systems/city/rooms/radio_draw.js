@@ -251,7 +251,7 @@ const panel = (x, z, o = {}) => ({ x, z, w: 1.3, d: 0.22, power: 0.8, range: 3.4
 export function roomStyles() {
   const oakDado = m('slats', '#99683c'), base = m('veneer', '#5c3820'), white = m('plaster', '#ddd8ca');
   return {
-    lobby: { floor: m('terrazzo', '#aaa393', { gloss: 0.18 }), wall: m('plaster', '#d6cdb8'), dado: oakDado, dadoH: 1.1, rail: OAKL, base, ceil: white, light: 1.08, lamps: [...pools('lobby'), panel(-0.5, -1.6), panel(5.6, -1.6), panel(11.6, -1.6), panel(3.4, -6.8), panel(10, -6.8)] },
+    lobby: { floor: m('terrazzo', '#aaa393', { gloss: 0.18 }), wall: m('plaster', '#d9a866'), walls: { e: m('plaster', '#2f6674') }, dado: oakDado, dadoH: 1.1, rail: OAKL, base, ceil: m('wood', '#b98a5c'), light: 1.12, lamps: [...pools('lobby'), panel(-0.5, -1.6), panel(5.6, -1.6), panel(11.6, -1.6), panel(3.4, -6.8), panel(10, -6.8)] },
     booth: { floor: m('carpet', '#587683'), wall: m('plaster', '#b9cace'), dado: m('slats', '#4f8791'), dadoH: 1.1, rail: OAKL, base: m('veneer', '#235f6e'), ceil: white, light: 1.08, lamps: [...pools('booth'), panel(-6, -2.6), panel(-6, -6.6), panel(-12, -6.8)] },
     studio: { floor: m('wood', '#99683c', { gloss: 0.16 }), wall: m('plaster', '#4f828e'), dado: m('slats', '#7d5030'), dadoH: 1.15, rail: GOLD, base, ceil: m('plaster', '#a89576'), walls: { n: m('plaster', '#8a5a36') }, light: 1.14, lamps: [...pools('studio'), panel(-3.6, -11, { color: '#ffe2ae' }), panel(3.6, -11, { color: '#ffe2ae' })] },
     tech: { floor: m('carpet', '#5b6d79'), wall: m('plaster', '#9fb4bc'), dado: m('slats', '#678590'), dadoH: 1.1, base: m('flat', '#38464e'), ceil: m('plaster', '#cbd0cf'), light: 1.14, lamps: [...pools('tech'), panel(-9, -11.4), panel(-9, -16)] },

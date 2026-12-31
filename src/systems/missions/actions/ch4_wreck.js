@@ -112,21 +112,21 @@ function* mastSteps() {
   const tilt = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.1, 0, -0.17));
   const T = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(tilt).toArray();
   G.rod(T(0, -5, 0), T(0, 9.2, 0), 0.3, 0.15, wood, 9);
-  G.rod(T(-3.1, 5.6, 0.18), T(3.1, 6.25, 0.18), 0.12, 0.09, wood, 7); // קורה רוחבית
-  G.rod(T(-1.6, 7.7, 0.12), T(1.5, 7.55, 0.12), 0.07, 0.06, wood, 6);
+  const gy = (x) => 4.9 - x * 0.8; // המנור: קורה אחת, רק בצד אחד, ונטויה חזק למעלה (אין קורה שחוצה את התורן)
+  G.rod(T(0, gy(0), 0.18), T(-3.1, gy(-3.1), 0.18), 0.13, 0.08, wood, 7);
   G.add(new THREE.CylinderGeometry(0.75, 0.6, 0.2, 10), { p: T(0, 7.0, 0), r: [0.1, 0, -0.17] }, wood); // הסלסלה של הצופה
   for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU; G.rod(T(Math.cos(a) * 0.68, 7.05, Math.sin(a) * 0.68), T(Math.cos(a) * 0.78, 7.6, Math.sin(a) * 0.78), 0.035, 0.03, wood, 4); yield; }
   yield;
   // שארית המפרש: רצועות בד קרועות
   const cv = C('#b9ae93'), cv2 = C('#7d745f');
-  for (let i = 0; i < 9; i++) {
-    const x0 = -2.9 + i * 0.6, x1 = x0 + 0.55, L = 0.7 + 2.3 * hash(i, 3) * (i < 6 ? 1 : 0.4), y0 = 5.62 + (x0 + 3.1) * 0.105, y1 = 5.62 + (x1 + 3.1) * 0.105, bz = 0.34 + 0.3 * hash(i, 9);
+  for (let i = 0; i < 5; i++) {
+    const x0 = -2.9 + i * 0.55, x1 = x0 + 0.5, L = 0.7 + 2.3 * hash(i, 3), y0 = gy(x0), y1 = gy(x1), bz = 0.34 + 0.3 * hash(i, 9);
     G.quad(T(x0, y0, 0.2), T(x1, y1, 0.2), T(x1 - 0.08, y1 - L * 0.55, bz), T(x0 + 0.05, y0 - L * 0.6, bz), [cv, cv, cv2, cv2]);
     G.tri(T(x0 + 0.05, y0 - L * 0.6, bz), T(x1 - 0.08, y1 - L * 0.55, bz), T(x0 + 0.2, y0 - L, bz * 0.6), [cv2, cv2, mul(cv2, 0.7)]);
   }
   yield;
   const rope = C('#4b4234');
-  G.rod(T(-3.0, 5.6, 0.18), T(0, 8.8, 0), 0.025, 0.025, rope, 4); G.rod(T(3.0, 6.2, 0.18), T(0, 8.8, 0), 0.025, 0.025, rope, 4);
+  G.rod(T(-3.0, gy(-3), 0.18), T(0, 8.8, 0), 0.025, 0.025, rope, 4);
   G.rod(T(0, 8.4, 0), [3.4, -0.6, 2.4], 0.025, 0.025, rope, 4); G.rod(T(0, 8.4, 0), [2.6, -0.6, -3.2], 0.025, 0.025, rope, 4);
   yield;
   // ראש התורן: שבשבת בצורת נשר
@@ -134,11 +134,11 @@ function* mastSteps() {
   G.add(ball(0.17, 8, 6), { p: T(0, 9.35, 0), s: [1, 1, 1.5] }, br); G.add(cone(0.06, 0.2, 5), { p: T(0, 9.42, -0.33), r: [-1.6, 0, 0] }, C('#d8b25a'));
   for (const s of [-1, 1]) G.tri(T(0, 9.42, 0.08), T(s * 0.75, 9.85, 0.26), T(0, 9.3, 0.3), br);
   yield;
-  // שני שחפים על הקורה
+  // שני שחפים על המנור
   const wh = C('#eef0ee'), gr = C('#8b949b'), yl = C('#e8a531');
-  for (const [x, h] of [[-2.2, 0.4], [2.35, -0.7]]) {
+  for (const [x, h] of [[-2.35, 0.4], [-3.0, -0.7]]) {
     yield;
-    const q = T(x, 5.98 + (x + 3.1) * 0.105, 0.18), m = new THREE.Matrix4().makeRotationY(h).setPosition(...q);
+    const q = T(x, gy(x) + 0.2, 0.18), m = new THREE.Matrix4().makeRotationY(h).setPosition(...q);
     G.add(ball(0.13, 8, 6), { m, p: [0, 0.02, 0], s: [0.8, 0.8, 1.6] }, (px, py, pz, nx, ny) => (ny > 0.15 ? gr : wh)); G.add(ball(0.075, 7, 6), { m, p: [0, 0.17, -0.14] }, wh); G.add(cone(0.022, 0.1, 4), { m, p: [0, 0.16, -0.24], r: [-1.57, 0, 0] }, yl);
   }
   yield;
@@ -546,9 +546,9 @@ function shipGeo() {
   // תורן ראשי (עולה אל פני הים), תורן קדמי שבור ומוט החרטום
   const mz = 3.0;
   G.rod([0, 1, mz], [0.25, 19.5, mz + 0.4], 0.32, 0.2, (x, y, z) => mul(mix(w1, gn, 0.4 * noise2(y, x * 5)), 0.9), 9);
-  G.rod([-3.3, 10.6, mz], [3.5, 10.2, mz], 0.13, 0.11, w1, 7);
-  const cv = C('#a8a58d'); for (let i = 0; i < 9; i++) { const x = -3.1 + i * 0.7, l = 1 + 3.4 * hash(i, 5, 2), z = mz + 0.15 + 0.5 * hash(i, 8); G.quad([x, 10.5, mz + 0.1], [x + 0.62, 10.45, mz + 0.1], [x + 0.5, 10.4 - l * 0.8, z], [x + 0.06, 10.4 - l, z], [cv, cv, mul(cv, 0.6), mul(cv, 0.55)]); }
-  const fz = -8.0, fd = deckY(zu(fz)); G.rod([0, 1.5, fz], [0.1, fd + 1.7, fz], 0.3, 0.27, w1, 8); G.rod([0.6, fd + 1.4, fz + 0.2], [9.5, 0.7, fz + 3.6], 0.26, 0.14, mul(w1, 0.9), 8); G.rod([5.2, 4.6, fz + 0.4], [7.2, 1.6, fz + 4.8], 0.1, 0.08, w1, 6);
+  const gy = (x) => 9.6 - x * 0.8; G.rod([0, gy(0), mz], [-3.3, gy(-3.3), mz], 0.14, 0.1, w1, 7); // המנור: רק בצד אחד, נטוי למעלה
+  const cv = C('#a8a58d'); for (let i = 0; i < 5; i++) { const x = -3.1 + i * 0.6, l = 1 + 3.4 * hash(i, 5, 2), z = mz + 0.15 + 0.5 * hash(i, 8), y = gy(x); G.quad([x, y, mz + 0.1], [x + 0.55, y - 0.44, mz + 0.1], [x + 0.45, y - 0.4 - l * 0.8, z], [x + 0.06, y - 0.1 - l, z], [cv, cv, mul(cv, 0.6), mul(cv, 0.55)]); }
+  const fz = -8.0, fd = deckY(zu(fz)); G.rod([0, 1.5, fz], [0.1, fd + 1.7, fz], 0.3, 0.27, w1, 8); G.rod([0.6, fd + 1.4, fz + 0.2], [9.5, 0.7, fz + 3.6], 0.26, 0.14, mul(w1, 0.9), 8);
   G.rod([0, deckY(1) + 0.1, uz(1) + 1.6], [0, deckY(1) + 2.3, uz(1) - 4.6], 0.2, 0.09, w1, 8);
   const rp = C('#5a5140'); G.rod([0.2, 17.5, mz + 0.4], [0, deckY(1) + 2.2, uz(1) - 4.3], 0.03, 0.03, rp, 4); for (const s of [-1, 1]) for (const d of [0.4, 1.3, 2.2]) G.rod([0.15, 13.5, mz + 0.3], [s * hullW(zu(mz - d)), deckY(zu(mz - d)) + 0.7, mz - d + 1.3], 0.03, 0.03, rp, 4);
   eagle(G);

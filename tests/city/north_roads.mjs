@@ -43,6 +43,8 @@ if (!part || part === 'main') {
   for (const [d, rev] of DIR) for (const type of ['sedan', 'jeep', 'truck']) await drive(`דרך הצפון, ${d}, ${type}`, line(MAIN, 1.7, rev), { type, v: type === 'truck' ? 13 : 16 });
   for (const [d, rev] of DIR) { for (const v of [8, 23]) await drive(`דרך הצפון, ${d}, sedan ב-${Math.round(v * 3.6)} קמ"ש`, line(MAIN, 1.7, rev), { v }); await drive(`דרך הצפון, ${d}, הנתיב השני`, line(MAIN, -1.7, rev), {}); }
 }
+// השער של כפר הנשר סגור עד סוף m38 (st8_world.js); כאן בודקים את הדרכים עצמן, כמו אחרי הסיפור
+if (!part || part === 'roads') await page.evaluate(() => { const T = window.__TC3D; for (const f of ['north_road', 'north_open', 'village_lit']) T.api('missions').setFlag(f, true); T.step(120); });
 if (!part || part === 'roads') for (const r of NROADS) { if (['fields', 'forest', 'village'].includes(r.id)) continue; const P = r.id === 'west' || r.id === 'climb' ? r.pts.slice(5, -4) : r.pts; for (const [d, rev] of [['הלוך', false], ['חזור', true]]) await drive(`${r.name} (${r.id}), ${d}`, line(P, r.cls === 'dirt' ? 0.5 : 1.7, rev), { type: r.cls === 'dirt' ? 'jeep' : 'sedan', v: r.id === 'climb' ? 12 : 14 }); }
 if (!part || part === 'traffic') for (const v of [16, 12, 20, 14, 18]) for (const [d, rev] of DIR) await drive(`עם תנועה וניידות, ${d}, עד ${Math.round(v * 3.6)} קמ"ש`, line(MAIN, 1.7, rev), { traffic: true, v });
 const er = await page.evaluate(() => JSON.stringify(window.__TC3D.errors())); ok('בלי שגיאות', !errs.length && er === '{}', errs.join(' | ') + ' ' + er.slice(0, 300));

@@ -9,7 +9,10 @@ import { planeTwin, planeJet } from './models_shop_plane.js';
 import { cockpitKit, dialMaterial } from './cockpit_air.js';
 import { PLANES9 } from './models_r9_planes.js'; // r9-planes: מטוס ים וקנארד
 import { HELIS9 } from './models_r9_helis.js';   // r9-planes: אמבולנס, כיבוי, חילוץ, תובלה ומשטרה
-const R9 = { ...PLANES9, ...HELIS9 }, col9 = (k) => Object.fromEntries(Object.entries(R9).filter(([, m]) => m[k]).map(([id, m]) => [id, m[k]]));
+import { PROPS10 } from './models_r10_prop.js'; // r10-planes: הדגמים המודרניים (גם במקום דרור, חץ וברק הישנים)
+import { JETS10 } from './models_r10_jet.js';
+import { HELIS10 } from './models_r10_heli.js';
+const R9 = { ...PLANES9, ...HELIS9, ...PROPS10, ...JETS10, ...HELIS10 }, col9 = (k) => Object.fromEntries(Object.entries(R9).filter(([, m]) => m[k]).map(([id, m]) => [id, m[k]]));
 
 // eye — מעט מאחורי הראש (כמו ב-SEATS), שהמסכים של הלוח ייכנסו לתמונה
 // seat.y — הרצפה שמתחת לטייס (השורש של הדמות בישיבה), לא הכרית: הכרית חצי מטר מעליה
@@ -23,7 +26,7 @@ export const SEATS_SHOP = {
 
 const MAKE = { heli_tour: heliTour, heli_exec: heliExec, plane_twin: planeTwin, plane_jet: planeJet, ...col9('make') };
 const HEX = {
-  dark: '#1e2226', seal: '#0d0f11', line: '#454b51', metal: '#8f979d', chrome: '#c4cacf', rubber: '#141618', skid: '#3a4046', exh: '#54483f', boot: '#17191b',
+  dark: '#1e2226', seal: '#0d0f11', line: '#939ba1', metal: '#8f979d', chrome: '#c4cacf', rubber: '#141618', skid: '#3a4046', exh: '#54483f', boot: '#17191b',
   lining: '#6a6c6d', floor: '#2a2d30', panel: '#16181a', sky: '#3f8fd0', ground: '#8a5a2c', gauge: '#4fd08a', leather: '#7a5a3c', cream: '#cfc4ae', blade: '#26292c', tip: '#f0c22c', accent: '#ffffff', blur: '#14171a', blurTip: '#c9a63a',
 };
 for (const m of Object.values(R9)) Object.assign(HEX, m.hex || {}); // תגי צבע נוספים של דגם (שם ייחודי: 'r9…')

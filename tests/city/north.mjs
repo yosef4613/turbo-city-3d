@@ -99,7 +99,7 @@ if (has('shop')) {
   }, { a: h0.road, b: h0.door }); ok('נכנסים למכולת בהליכה', !!go.inn, JSON.stringify(go));
   if (go.inn) {
     const at = await page.evaluate(async () => { const T = window.__TC3D, I = T.api('city').inside(), a = I.actions().find((q) => q.id === 'shop'), w = () => new Promise((r) => setTimeout(r, 40)); for (let i = 0; i < 26 && !document.querySelector('.tcui .sh-buy'); i++) { const t = i * 2.4, d = (a.r || 1.5) * 0.9 * Math.sqrt(i / 26); try { if (I.walkTo(a.x + Math.cos(t) * d, a.z + Math.sin(t) * d, 0) === false) continue; } catch { continue; } T.step(4); T.input.tap('action'); T.step(8); await w(); } return { m: T.api('economy').money(), open: !!document.querySelector('.tcui .sh-buy') }; });
-    if (at.open) await page.locator('.tcui .sh-buy').first().click({ timeout: 8000 }).catch(() => {});
+    if (at.open) { await page.setViewportSize({ width: 1280, height: 720 }); await page.waitForTimeout(600); await page.locator('.tcui .sh-buy').first().click({ timeout: 8000 }).catch(() => {}); } // ב-480×270 הכרטיסים מכסים את הכפתור
     const m2 = await page.evaluate(() => { const T = window.__TC3D; T.step(10); return T.api('economy').money(); }); ok('קונים במכולת והכסף יורד', at.open && m2 < at.m, JSON.stringify({ ...at, m2 }));
     const out = await page.evaluate(async () => { const T = window.__TC3D, I = T.api('city').inside(); T.api('ui').closeChoice && T.api('ui').closeChoice(); T.step(5); await I.exit(); for (let i = 0; i < 25 && I.inside(); i++) { T.step(6); await new Promise((r) => setTimeout(r, 40)); } const p = T.api('player').position(); return { inn: I.inside(), at: [Math.round(p.x), Math.round(p.z), Math.round(p.y * 10) / 10] }; }); ok('יוצאים אל הכפר', !out.inn && out.at[1] < -700, JSON.stringify(out));
   }

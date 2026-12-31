@@ -41,7 +41,7 @@ export function specRows(id, catalog) {
 }
 /** mine — מזהה הדגם של השחקן (vehicles.get(player.vehicle()).type); אין רכב → הטנדר הישן של זאב */
 export function compare(id, mine, catalog) {
-  const a = specOf(id, catalog), b = specOf(mine, catalog) || specOf('oldpickup', catalog);
+  const a = specOf(id, catalog), b = specOf(mine, catalog) || specOf('pickup_old', catalog);
   const row = (key, label, va, vb, show, better) => ({ key, label, a: show(va), b: show(vb), win: Math.abs(va - vb) < 1e-9 ? 0 : (va > vb) === (better > 0) ? 1 : -1 });
   const rows = [
     row('kmh', SPEC.vmax, a.kmh, b.kmh, (v) => `${v} ${SPEC.kmh}`, 1),

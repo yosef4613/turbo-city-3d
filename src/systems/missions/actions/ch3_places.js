@@ -56,8 +56,7 @@ function drawRoseStone(q, W, H) {
       q.beginPath(); q.moveTo(c, c); q.lineTo(c + Math.cos(a + s * 0.5) * wd, c + Math.sin(a + s * 0.5) * wd); q.lineTo(c + x * L, c + y * L); q.closePath(); q.fill();
     }
   };
-  for (let i = 0; i < 4; i++) ray((i * TAU) / 4 + TAU / 8, r * 0.58, r * 0.2);
-  for (let i = 0; i < 4; i++) ray((i * TAU) / 4, r * 0.88, r * 0.24);
+  for (let i = 0; i < 8; i++) ray((i * TAU) / 8, r * 0.74, r * 0.2); // שמונה קרניים שוות (ארבע ארוכות נראו מרחוק כמו צלב)
   // החץ: צפון־מערב (שמאל למעלה), ארוך וכהה עם ראש
   const a = -Math.PI * 0.75;
   ray(a, r * 0.8, r * 0.3, true);

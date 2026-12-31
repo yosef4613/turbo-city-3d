@@ -5,7 +5,7 @@
 
 const ON_RWY = new Set(['rollout', 'lineup', 'roll', 'rotate']);
 const AXIS = new Set(['pushback', 'start', 'taxi_out', 'taxi_in']);
-const WIDE = 'AC-MW-01', GIANT = 'AC-LG-01', QUAD = 'AC-QJ-01';
+const WIDE = 'AC-MW-01', GIANT = 'AC-XG-01', SMALL = 'AC-QJ-01';
 
 export function createShift({ atc, cfg, v, rng, say, onTruck }) {
   const L = atc.layout, T = L.taxi, RW = L.runway, GAP = v.fog ? cfg.gapFog : cfg.gap, DEP = v.fog ? cfg.depFog : cfg.dep;
@@ -177,9 +177,9 @@ export function createShift({ atc, cfg, v, rng, say, onTruck }) {
     if (q.kind === 'truck') { S.truck = { on: true, told: false, t: S.t }; atc.block(true); add({ id: 'TR', phase: 'truck', info: { cls: 'C' }, ok: {} }, { kind: 'truck', name: 'רכב תחזוקה', air: '', city: '' }); return true; }
     if (q.kind === 'arr') {
       const order = rng() < 0.5 ? ['AC-NB-01', 'AC-TP-01', 'AC-RJ-01', WIDE] : ['AC-RJ-01', 'AC-NB-01', 'AC-TP-01', WIDE];
-      // r9-planes: גם הדגמים החדשים — הענק בשתי קומות (אחד בשדה) ברחבים, והאזורי עם ארבעת המנועים
+      // r9-planes: גם הדגמים החדשים — הענק עם הכנף המתקפלת (אחד בשדה) ברחבים, וצר־הגוף הקטן
       if (rng() < 0.45) order.unshift(WIDE); const n = script.indexOf(q), has = (t) => atc.live().some((o) => o.type === t && o.phase !== 'gone');
-      if (n % 3 === 1 && !has(GIANT)) order.unshift(GIANT); else if (n % 3 === 2) order.unshift(QUAD);
+      if (n % 3 === 1 && !has(GIANT)) order.unshift(GIANT); else if (n % 3 === 2) order.unshift(SMALL);
       for (const type of order) {
         if (!atc.freeStands(type).length) continue;
         const p = atc.arrive(type, 1000); if (!p) continue;

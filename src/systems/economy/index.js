@@ -96,7 +96,7 @@ export default function create() {
   const carById = (id) => cfg.vehicles.list.find((v) => v.id === id) || null;
   function resolveType(model) {
     const types = call('vehicles', 'types') || [];
-    const cands = [model.id, model.q, ...(model.types || [])].filter(Boolean);
+    const cands = [model.type, model.id, model.q, ...(model.types || [])].filter(Boolean);
     for (const c of cands) if (types.includes(c)) return c;
     for (const c of cands) if (TYPE_FALLBACK[c] && types.includes(TYPE_FALLBACK[c])) return TYPE_FALLBACK[c];
     return cands[0];
