@@ -12,7 +12,7 @@ const SEEDS = [7, 21, 34, 58, 90];
 const PITCH = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
 /** הסימנים מתוך המנגינה עצמה: התחלות של תווים שנופלות על פעמה. גובה התו קובע את המקש, וסוף כל חלק — שיא */
-export function chartOf(spec, dense = 1) {
+export function chartOf(spec, dense = 1, lastOnly = false) {
   const out = []; let last = -9;
   spec.cues.forEach((c, ci) => {
     const beat = 60 / c.bpm, notes = []; let b = 0; for (const w of c.mel.s.split(/\s+/)) { const [n, d] = w.split(':'); if (n !== 'r') notes.push({ b, d: +d, p: (PITCH[n[0]] || 0) + (n[1] === '#' ? 1 : 0) + 12 * +n.replace(/\D/g, '') }); b += +d; }
@@ -22,9 +22,10 @@ export function chartOf(spec, dense = 1) {
       if (lvl === 0 ? on !== 0 : lvl === 1 ? on % 2 !== 0 : false) continue; if (t - last < (lvl > 2 ? 0.66 : 0.95)) continue;
       out.push({ t, i: q.p <= lo ? 0 : q.p >= hi ? 2 : 1, hold: q.d >= 2 }); last = t;
     }
-    if (out.length) { const e = out[out.length - 1]; if (e.t > c.t0) e.i = 3; }
+    if (out.length && !lastOnly) { const e = out[out.length - 1]; if (e.t > c.t0) e.i = 3; }
   });
   for (let k = 2; k < out.length; k++) if (out[k].i === out[k - 1].i && out[k].i === out[k - 2].i) out[k].i = (out[k].i + 1) % 3; // לא שלוש פעמים אותו מקש
+  if (lastOnly) for (const e of out.slice(-3)) e.i = 3; // במשימה: המקש האחרון רק בסוף, כשאומרים
   return out;
 }
 
@@ -59,7 +60,7 @@ export function createKeys({ ctx, show, G0 }) {
   /** o: { seed, len, dense, chart (false — בלי סימנים), onHit(i, מצב), onEnd(סיכום), camera, chain } */
   function start(o = {}) {
     if (S) stop(true); const len = o.len || 64, spec = makeSong('classic', o.seed || SEEDS[count++ % SEEDS.length], len + 1), t0 = now() + 0.05; desk(true); show.live(spec, t0);
-    S = { o, t0, len, chart: o.chart === false ? [] : chartOf(spec, o.dense || 1), down: [], hitT: [], hit: 0, close: 0, off: 0, miss: 0, row: 0, best: 0, dry: 0, heat: 0.3 }; hud(true); if (o.camera !== false) { api('player').setControlEnabled(false); camOn = true; } return S;
+    S = { o, t0, len, chart: o.chart === false ? [] : chartOf(spec, o.dense || 1, o.last), down: [], hitT: [], hit: 0, close: 0, off: 0, miss: 0, row: 0, best: 0, dry: 0, heat: 0.3 }; hud(true); if (o.camera !== false) { api('player').setControlEnabled(false); camOn = true; } return S;
   }
   function stop(quiet) { if (!S) return; const R = { hit: S.hit, close: S.close, miss: S.miss, total: S.chart.length, best: S.best }, o = S.o; hud(false); S = null; show.live(null); if (camOn) { camOn = false; const P = api('player'); P.cameraCut(null); if (!o.keepLock) P.setControlEnabled(true); } if (!quiet && o.onEnd) o.onEnd(R); }
   function press(i) {
@@ -70,7 +71,7 @@ export function createKeys({ ctx, show, G0 }) {
     if (S.o.onHit) S.o.onHit(i, how, S);
   }
   // המצלמה: רגע מאחורי יוסף, ואז עולה מעל הדקלים ורואה באלכסון את כל האגם — שורת המים, הקשתות, הטבעת והקהל
-  const mix = (a, b, k) => a + (b - a) * k, sm = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); }, VW = [[1.8, SKY.view[1] + 4.6, 2.9, 0, 40, 5, 54], [29, SKY.view[1] + 3, 17, -3, 27, 9, 58], [20, SKY.view[1] + 13, 25, -2, 25, 11, 58]];
+  const mix = (a, b, k) => a + (b - a) * k, sm = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); }, VW = [[1.8, SKY.view[1] + 4.6, 2.9, 0, 40, 5, 54], [4.5, SKY.view[1] + 20, 9.5, 0, 30, 11.5, 54], [0, SKY.view[1] + 11, 17, 0, 30, 8.5, 58]];
   function view(t, len) { const k = sm((t - 2.2) / 3.6), q = sm((t - 6) / (len - 10)), c = VW[0].map((v, i) => mix(v, mix(VW[1][i], VW[2][i], q), k)), a = toWorld(c[0], c[1]), l = toWorld(c[3], c[4]), y = G0(a[0], a[1]), e = show.power() / 900; return { x: a[0], y: y + c[2], z: a[1], lx: l[0], ly: y + c[5] + Math.min(1, e) * 5, lz: l[1], fov: c[6] }; }
   function step() {
     const I = ctx.input, M = api('missions');

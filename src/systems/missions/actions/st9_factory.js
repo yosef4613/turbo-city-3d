@@ -4,7 +4,7 @@
 // הכול בחדר האמיתי (city/rooms/choco.js · אולם השוקולד). בלי כישלון של המשימה: תחנה שנפלה מתחילה מחדש, ואחרי פעמיים — לאט יותר.
 import * as THREE from 'three';
 import { clamp, rand } from './ch56_kit.js';
-import { tools, seen } from './st7_kit.js';
+import { tools, seen, crew as walkers, pic } from './st9_kit.js';
 import { showMeter } from './ch34_kit.js';
 import { paintedGeo } from '../jobs/careers/crowd.js';
 
@@ -30,7 +30,7 @@ function lineStage(k) {
   { const d = st.stgData; if (d) { n = clamp(d.n | 0, 0, 3); heap = want = d.heap | 0; fails = d.f || {}; } }
   const rnd = rand(4613), phase = (p) => { mode = p; st.phase = p === 'walk' ? 'w' + n : p; k.dirty(); };
   const down = (a) => !!(E.input && E.input.down(a)), tap = (a) => !!(E.input && E.input.pressed(a));
-  const here = () => !!R && RM.inside() && RM.building() === 'choco';
+  const here = () => !!R && RM.inside() && RM.building() === 'choco'; let W9 = null, later = '';
 
   // ---------- מה שנוסף לאולם ----------
   function build() {
@@ -64,11 +64,12 @@ function lineStage(k) {
   const NEED = { tilt: 12, pour: 8, catch: 18 }, MISS = { tilt: 5, pour: 5, catch: 7 };
   function open(id) {
     const f = fails[id] || 0, slow = f >= 2 ? 0.62 : f === 1 ? 0.85 : 1; g = { id, t: 0, hit: 0, miss: 0, v: slow, slow, list: [], next: 0.5, x: HEAP.x, tl: 0, side: 0, pour: 0, jet: 0, count: 1.2 }; R.locked = true; R.goal = null; T.hint([], null);
-    R.ch.own = id === 'pour'; if (id === 'pour') for (let i = 0; i < 4; i++) R.props['drip' + i].scale.y = 0.02; G.box.position.y = id === 'catch' ? 0.02 : -5; R.move(HIDE[id], 0); R.shot(cam[id][0], cam[id][1], 1e6); phase('play'); try { E.api('ui').closeBrief(); } catch { /* */ } if (!k.busy()) T.say(id);
+    R.ch.own = id === 'pour'; if (id === 'pour') for (let i = 0; i < 4; i++) R.props['drip' + i].scale.y = 0.02; G.box.position.y = id === 'catch' ? 0.02 : -5; R.move(HIDE[id], 0); R.shot(cam[id][0], cam[id][1], 1e6); phase('play'); try { E.api('ui').closeBrief(); } catch { /* */ } later = { pour: 'moulds' }[id] || id;
   }
   function good(x, y, z) { g.hit++; R.sfx('ding', { volume: 0.35, rate: 0.9 + g.hit * 0.03 }); g.v = g.slow * (1 + (g.hit / NEED[g.id]) * 1.15); void x; void y; void z; }
-  function miss() { g.miss++; spill(6 + g.miss * 2); R.sfx('pop', { volume: 0.5 }); if (g.miss === 2 && !k.busy()) T.say('levi' + (n + 1)); }
+  function miss() { g.miss++; spill(6 + g.miss * 2); R.sfx('pop', { volume: 0.5 }); }
   function play(dt) {
+    if (later && !k.busy()) { T.say(later); later = ''; }
     g.t += dt; const items = []; if ((g.count -= dt) > 0) { meter(); flyStep(dt, []); return; }
     if (g.id === 'tilt') {
       // הקוביות באות אל המצלמה: כהות לארגז הימני, חלב לשמאלי (ימין על המסך = ‎-z). A/D או החצים
@@ -88,12 +89,12 @@ function lineStage(k) {
       for (const q of g.list) items.push({ x: q.x, y: q.y, z: CZ, col: q.col, r: q.y * 3 });
     }
     flyStep(dt, items); meter();
-    if (g.hit >= NEED[g.id]) win(); else if (g.miss >= MISS[g.id]) { fails[g.id] = (fails[g.id] || 0) + 1; R.sfx('whoosh', { volume: 0.5 }); spill(24); const id = g.id; close(); phase('walk'); if (!k.busy()) T.say('again', null, 6); T.blink(() => { if (here()) { R.move({ ...WALK[id], yaw: Math.PI }, 0); open(id); } }); }
+    if (g.hit >= NEED[g.id]) win(); else if (g.miss >= MISS[g.id]) { fails[g.id] = (fails[g.id] || 0) + 1; R.sfx('whoosh', { volume: 0.5 }); spill(24); const id = g.id; close(); phase('walk'); if (!k.busy()) T.say('spill'); k.note(fails[id] >= 2 ? 'עוד פעם, והפעם הקו לאט יותר' : 'עוד פעם, מאותה תחנה'); T.blink(() => { if (here()) { R.move({ ...WALK[id], yaw: Math.PI }, 0); open(id); } }); }
   }
   const LABEL = { tilt: 'קוביות בארגז הנכון', pour: 'תבניות מלאות', catch: 'קוביות באריזה' }, KEYS = { tilt: '→ ← להטות: כהות מימין, חלב משמאל', pour: 'F — כשהתבנית מתחת לפיה', catch: '→ ← להזיז את הארגז' };
   const meter = () => showMeter('line9', { label: `${LABEL[g.id]} · ${g.hit} מתוך ${NEED[g.id]}`, k: g.hit / NEED[g.id], color: g.miss >= MISS[g.id] - 2 ? '#f2b33a' : '#5cc87a', hint: `${KEYS[g.id]} · על הרצפה ${g.miss} מתוך ${MISS[g.id]}` });
   function close() { showMeter('line9', null); g = null; if (here()) { R.ch.own = false; R.shot({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 0); R.locked = false; for (const m of [...G.molds, ...G.fill]) m.position.y = -5; G.jet.visible = false; G.box.position.y = -5; } }
-  function win() { const id = g.id; R.sfx('cheer', { volume: 0.4 }); close(); n++; rush = [0.45, 0.7, 1, 1][n]; spill([0, 60, 70, 90][n]); phase('walk'); T.say('done_' + id); goal(); }
+  function win() { const id = g.id; R.sfx('cheer', { volume: 0.4 }); close(); n++; rush = [0.45, 0.7, 1, 1][n]; spill([0, 60, 70, 90][n]); phase('walk'); void id; T.say(n === 1 ? 'faster' : 'spill'); goal(); }
 
   // ---------- לאן הולכים ----------
   const next = () => (n < 3 ? STATIONS[n] : 'plug');
@@ -102,6 +103,7 @@ function lineStage(k) {
     if (act) R.removeAction(act); act = 'm46_' + id + n; k.roomAction(R, { id: act, room: 'hall', at: [at.x, at.z], r: 1.7, first: true, text: { tilt: 'להשתלט על הפס', pour: 'להשתלט על היציקה', catch: 'לתפוס את מה שנופל', plug: 'למשוך את המתג הראשי' }[id], when: () => mode === 'walk' && !k.busy2, run: () => (id === 'plug' ? plug() : open(id)) }); k.dirty();
   }
   function entered(r) {
+    if (W9) W9.hide();
     if (R && R !== r) for (const o of own.splice(0)) o.dispose(); R = r; own = []; fly.length = 0; crew = []; build();
     for (const id of ['cast', 'dip', 'mill']) r.removeAction(id); const lv = r.people.get('master'); master = lv || null; if (lv) lv.d.lines = null;
     for (const [id, x, z] of [['elyakim', 0.4, -10.9], ['yoni', 1.5, -11.3]]) r.addPerson({ id: 'c_' + id, char: id, room: 'hall', at: [x, z, 0] }).then((P) => { if (P) crew.push(P); });
@@ -109,22 +111,23 @@ function lineStage(k) {
   }
   // ---------- הסוף ----------
   function plug() {
-    phase('plug'); R.locked = true; R.goal = null; R.shot({ x: WALK.plug.x + 1.9, y: 1.9, z: -9.6, fov: 52 }, { x: WALK.plug.x, y: 1.5, z: -7.3 }, 1e6); u = 0.001; k.after(0.9, () => { R.sfx('clank', { volume: 0.9 }); rush = -1; R.ch.fast = 0; });
+    phase('plug'); R.locked = true; R.goal = null; k.cinema(true); R.shot({ x: WALK.plug.x + 1.9, y: 1.9, z: -9.6, fov: 52 }, { x: WALK.plug.x, y: 1.5, z: -7.3 }, 1e6); u = 0.001; k.after(0.9, () => { R.sfx('clank', { volume: 0.9 }); rush = -1; R.ch.fast = 0; });
     k.after(2.2, () => { if (!here()) return; spill(120); if (master) { R.people.place(master, { x: HEAP.x, z: HEAP.z, yaw: 0 }, 'stand'); master.y = 0.16; } crew.forEach((P, i) => P.stand({ x: HEAP.x - 1.9 + i * 3.6, z: HEAP.z - 3.1, yaw: Math.PI * (i ? 1.1 : 0.9) })); R.move({ x: HEAP.x + 0.4, z: HEAP.z - 3.3, yaw: Math.PI }, 0); R.shot({ x: HEAP.x + 0.2, y: 2.3, z: HEAP.z - 6.3, fov: 50 }, { x: HEAP.x, y: 1.2, z: HEAP.z }, 1e6); });
-    k.after(4.4, () => k.dialogue(T.lines('heap'), { cam: false, lock: false, then: taste }));
+    k.after(4.4, () => k.dialogue(T.lines('stop'), { cam: false, lock: false, then: taste }));
   }
   function taste() { // הטעימה הראשונה של אליקים
     const P = crew.find((q) => q.id === 'c_elyakim' || (q.d && q.d.char === 'elyakim')); if (P) { P.look({ x: HEAP.x - 1.9, z: HEAP.z - 9 }); P.stand({ x: HEAP.x - 1.9, z: HEAP.z - 3.1, yaw: 0 }); }
     const bar = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.045, 0.075), new THREE.MeshLambertMaterial({ color: DARK })); own.push(bar.geometry, bar.material); if (P) { bar.traverse((o) => o.layers.set(RM.layer)); P.give(bar); P.gesture('thanks', 3); }
     R.shot({ x: HEAP.x - 2.05, y: 1.32, z: HEAP.z - 4.75, fov: 36 }, { x: HEAP.x - 1.9, y: 1.12, z: HEAP.z - 3.1 }, 1e6);
-    k.after(1.4, () => k.dialogue(T.lines('taste'), { cam: false, lock: false, then: () => { phase('end'); T.blink(() => { if (here()) { R.locked = false; R.shot({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 0); } mode = 'done'; }); } }));
+    const P9 = pic(k, 'm46'); k.after(3.2, () => P9.color());
+    k.after(1.4, () => k.dialogue(T.lines('reveal').concat(T.lines('end')), { cam: false, lock: false, then: () => { phase('end'); T.blink(() => { k.cinema(false); if (here()) { R.locked = false; R.shot({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 0); } mode = 'done'; }); } }));
   }
   return {
     reopen: true, // הנתונים שנשמרו מגיעים אחרי שהבמה נפתחה
-    enter() { const off = RM && RM.onEnter ? RM.onEnter('choco', entered) : null; k.onDispose(() => { if (typeof off === 'function') off(); showMeter('line9', null); if (here()) { R.ch.rush = 0; R.ch.own = false; R.locked = false; R.goal = null; R.shot({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 0); if (G) { G.visible = false; } } for (const o of own.splice(0)) o.dispose(); if (HP) HP.dispose(); if (FL) FL.dispose(); }); phase('go'); },
+    enter() { const off = RM && RM.onEnter ? RM.onEnter('choco', entered) : null; k.onDispose(() => { if (typeof off === 'function') off(); showMeter('line9', null); if (here()) { R.ch.rush = 0; R.ch.own = false; R.locked = false; R.goal = null; R.shot({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 0); if (G) { G.visible = false; } } for (const o of own.splice(0)) o.dispose(); if (HP) HP.dispose(); if (FL) FL.dispose(); }); phase('go'); W9 = walkers(k); },
     tick(dt) {
       if (mode === 'done' || !door) return 'done';
-      if (!here()) { if (R) { R = null; if (g) close(); } if (mode !== 'go') { phase('go'); } return 'hold'; }
+      if (!here()) { if (R) { R = null; W9.show('elyakim'); W9.show('yoni'); if (g) close(); } if (mode !== 'go') { phase('go'); } return 'hold'; }
       if (R.ch) R.ch.rush += clamp(rush - R.ch.rush, -dt * (rush < 0 ? 3 : 0.7), dt * 0.7);
       if (mode === 'play' && g) play(dt); else if (G) { if (mode === 'walk' && (sayT += dt) > 0.5 && heap === want && n < 3 && want < 70 + n * 90) { sayT = 0; want++; } flyStep(dt, []); }
       if (u > 0 && u < 1) { u = Math.min(1, u + dt / 0.5); G.lever.rotation.x = -0.35 - Math.max(0, u) * 1.9; }
