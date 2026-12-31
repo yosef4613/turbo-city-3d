@@ -5,13 +5,13 @@ import * as THREE from 'three';
 import { animalMaterial, put4, ATTRS } from '../animals/material.js';
 import * as A1 from '../animals/farm.js';
 import * as A2 from '../animals/farm_more.js';
-import { DOG_LOOKS } from '../animals/pet.js';
+import { DOG_LOOKS, BREED, breedOf } from '../animals/pet.js';
 
 const LOOKS = { ...A1.LOOKS, ...A2.MORE_LOOKS, dog: DOG_LOOKS };
 // [מרחק, גובה המבט, הזווית, ראש] לכל דגם
-const VIEW = { dog: [3.1, 0.42, 0.8, 0], cow: [6.6, 0.86, 0.85, 0.12], sheep: [3.2, 0.5, 0.8, 0], goat: [3.0, 0.56, 0.8, 0], horse: [7.0, 1.12, 0.95, 0.1], donkey: [5.4, 0.86, 0.85, 0.05], hen: [1.45, 0.25, 0.75, 0], rooster: [1.7, 0.31, 0.8, 0], duck: [1.75, 0.28, 0.8, 0], cart: [8.4, 0.95, 0.7, 0] };
+const VIEW = { dog: [3.1, 0.42, 0.8, 0], cow: [6.6, 0.86, 0.85, 0.12], sheep: [3.2, 0.5, 0.8, 0], goat: [3.0, 0.56, 0.8, 0], horse: [7.0, 1.12, 0.95, 0.1], draft: [7.4, 1.18, 0.95, 0.1], donkey: [5.4, 0.86, 0.85, 0.05], hen: [1.45, 0.25, 0.75, 0], rooster: [1.7, 0.31, 0.8, 0], duck: [1.75, 0.28, 0.8, 0], cart: [8.4, 0.95, 0.7, 0] };
 
-/** o: { call, geoOf(kind) — הגאומטריה הקיימת, cart() → { geo, mat }, warn } */
+/** o: { call, geoOf(kind, look) — הגאומטריה הקיימת, cart() → { geo, mat }, warn } */
 export function createHerdPhoto({ call, geoOf, cart, warn }) {
   let S = null; const pics = new Map(), wait = new Map();
   function stage() {
@@ -25,15 +25,15 @@ export function createHerdPhoto({ call, geoOf, cart, warn }) {
   }
   function model(kind, look) { // גאומטריה קלה: אותם מאגרי קודקודים, ומופע אחד משלה
     if (kind === 'cart') { const c = cart(), m = new THREE.Mesh(c.geo, c.mat); return { m, done() {} }; }
-    const g0 = geoOf(kind), g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(g0.attributes)) if (!ATTRS.includes(n)) g.setAttribute(n, a); g.setIndex(g0.index);
+    const g0 = geoOf(kind, look), g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(g0.attributes)) if (!ATTRS.includes(n)) g.setAttribute(n, a); g.setIndex(g0.index);
     for (const a of ATTRS) g.setAttribute(a, new THREE.InstancedBufferAttribute(new Float32Array(4), 4));
     A1.setLook(g.attributes, 0, LOOKS[kind][look % LOOKS[kind].length], 0.5); put4(g.attributes.iA, 0, 0.6, 0.02, 0, 0.5); put4(g.attributes.iB, 0, VIEW[kind][3], 0.25, 0, 0);
     const m = new THREE.InstancedMesh(g, stage().mat, 1); m.setMatrixAt(0, new THREE.Matrix4()); return { m, done() { for (const n of Object.keys(g.attributes)) if (!ATTRS.includes(n)) g.deleteAttribute(n); g.setIndex(null); g.dispose(); m.dispose(); } };
   }
   function shoot(r, kind, look) {
-    const s = stage(), V = VIEW[kind], M = model(kind, look), out = document.createElement('canvas'), gl = r.domElement, pr = r.getPixelRatio(), vp = new THREE.Vector4(), sc = new THREE.Vector4(); out.width = 480; out.height = 360; r.getViewport(vp); r.getScissor(sc);
+    const s = stage(), V = VIEW[kind], M = model(kind, look), dogK = kind === 'dog' && breedOf(look) ? BREED[breedOf(look)][0] : 1, out = document.createElement('canvas'), gl = r.domElement, pr = r.getPixelRatio(), vp = new THREE.Vector4(), sc = new THREE.Vector4(); out.width = 480; out.height = 360; r.getViewport(vp); r.getScissor(sc);
     const o = { tm: r.toneMapping, ex: r.toneMappingExposure, ac: r.autoClear, rt: r.getRenderTarget(), st: r.getScissorTest(), sm: r.shadowMap.autoUpdate, sn: r.shadowMap.needsUpdate };
-    M.m.frustumCulled = false; M.m.rotation.y = kind === 'cart' ? 2.3 : V[2]; s.scene.add(M.m); const k = V[0]; s.shade.scale.set(k * 0.55, k * 0.4, 1); s.cam.position.set(0, V[1] + k * 0.16, k); s.cam.lookAt(0, V[1], 0); s.cam.updateMatrixWorld();
+    M.m.frustumCulled = false; M.m.rotation.y = kind === 'cart' ? 2.3 : V[2]; s.scene.add(M.m); const k = V[0] * Math.max(0.72, dogK); s.shade.scale.set(k * 0.55, k * 0.4, 1); s.cam.position.set(0, V[1] + k * 0.16, k); s.cam.lookAt(0, V[1] * dogK, 0); s.cam.updateMatrixWorld();
     let w = Math.min(gl.width, 480), h = Math.round(w * 0.75); if (h > gl.height) { h = gl.height; w = Math.floor(h / 0.75); }
     try {
       r.toneMapping = THREE.NoToneMapping; r.toneMappingExposure = 1; r.autoClear = true; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = false; r.setRenderTarget(null); r.setViewport(0, 0, w / pr, h / pr); r.setScissor(0, 0, w / pr, h / pr); r.setScissorTest(true); r.render(s.scene, s.cam);

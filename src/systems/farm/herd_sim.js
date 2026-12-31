@@ -17,11 +17,13 @@ export const KINDS = {
   sheep: { make: A1.sheep, v: 0.55, st: 0.13, hz: 5, dn: 1.15, rk: -0.15, R: 0.4, far: 130, pen: 'sheep', max: 8, sh: 0.45, rest: 1 },
   goat: { make: A1.goat, v: 0.7, st: 0.13, hz: 6, dn: 1.1, rk: -0.2, R: 0.35, far: 120, pen: 'sheep', max: 6, sh: 0.4, rest: 1 },
   horse: { make: A1.horse, v: 0.95, st: 0.3, hz: 3.8, dn: 1.38, rk: 0.6, R: 0.65, far: 230, pen: 'horses', max: 4, sh: 0.7 },
+  draft: { make: A1.draft, v: 0.8, st: 0.3, hz: 3.4, dn: 1.38, rk: 0.6, R: 0.78, far: 230, pen: 'horses', max: 2, sh: 0.82 }, // סוס עבודה (3.5)
   donkey: { make: A2.donkey, v: 0.75, st: 0.2, hz: 4.4, dn: 1.3, rk: 0.15, R: 0.5, far: 190, pen: 'horses', max: 4, sh: 0.55 },
   hen: { make: A1.hen, v: 0.4, st: 0.035, hz: 9, dn: 1.25, rk: 1.1, R: 0.16, far: 48, pen: 'hens', max: 14, sh: 0.17, peck: 1 },
   rooster: { make: A1.rooster, v: 0.35, st: 0.04, hz: 8, dn: 1.1, rk: 1, R: 0.18, far: 18, pen: 'hens', max: 1, sh: 0.2, peck: 1 },
   duck: { make: A2.duck, v: 0.35, st: 0.04, hz: 8, dn: 0.9, rk: 0.9, R: 0.2, far: 60, pen: 'ducks', max: 8, sh: 0.2, peck: 1 },
 };
+const K_PACK = { horse: 1, draft: 1, donkey: 1 }, BIG = { cow: 1, horse: 1, draft: 1 };
 export const KIND_IDS = Object.keys(KINDS);
 // מכאן (מ', כפול איכות) — הדגם הדליל, ומכאן — הרשת המשותפת של הרחוקים
 const LOWD = 21, FARD = 34, SLOWD = 40, ONE = [1, 1, 1];
@@ -61,10 +63,10 @@ export function createHerdSim({ ground, sound = () => {} }) {
   let stale = true; // מישהו נוסף, הוסר או הוצב: הציור נבנה מחדש
   function relook(k) { stale = true; let i = 0; for (const a of list) if (a.k === k) A1.setLook(G[k].at, i++, lookOf(a), a.f); G[k].at.iC.needsUpdate = true; }
   function nightSpots() { // לכל אחת מקום קבוע
-    const n = {}; for (const a of list) { const i = (n[a.k] = (n[a.k] || 0) + 1) - 1;
+    const n = {}; for (const a of list) { const nk = a.k === 'draft' ? 'horse' : a.k, i = (n[nk] = (n[nk] || 0) + 1) - 1;
       if (a.k === 'cow') { const w = (C.shed[2] - C.shed[0]) / 6; a.nu = C.shed[0] + (i + 0.5) * w; a.nv = C.shed[1] + 3.4; a.nh = Math.PI + (a.f - 0.5) * 0.5; a.gu = a.nu; a.gv = C.shed[1] - 2; }
       else if (a.k === 'sheep' || a.k === 'goat') { const j = a.k === 'sheep' ? i : 8 + i; a.nu = S.shed[0] + 1.6 + (j % 2) * 2.3; a.nv = S.shed[1] + 1.6 + Math.floor(j / 2) * 2.2; a.nh = -Math.PI / 2 + (a.f - 0.5) * 1.4; a.gu = S.shed[0] - 1.4; a.gv = a.nv; }
-      else if (a.k === 'horse' || a.k === 'donkey') { const w = (O.shed[2] - O.shed[0]) / STALLS, j = a.k === 'horse' ? i : STALLS - 1 - i; a.nu = O.shed[0] + (j + 0.5) * w; a.nv = O.shed[1] + (a.k === 'horse' ? 4.7 : 4.9); a.nh = Math.PI; a.gu = a.nu; a.gv = O.shed[1] - 1.6; }
+      else if (K_PACK[a.k]) { const w = (O.shed[2] - O.shed[0]) / STALLS, j = a.k !== 'donkey' ? i : STALLS - 1 - i; a.nu = O.shed[0] + (j + 0.5) * w; a.nv = O.shed[1] + (a.k !== 'donkey' ? 4.7 : 4.9); a.nh = Math.PI; a.gu = a.nu; a.gv = O.shed[1] - 1.6; }
       else if (a.k === 'duck') { a.nu = D.hut[0] - 1.7 - (i % 4) * 0.55; a.nv = D.hut[1] - 0.6 + Math.floor(i / 4) * 0.7 + (i % 2) * 0.25; a.nh = a.f * 6; a.gu = a.nu; a.gv = a.nv; }
       else { a.nu = RX[1] + 0.3; a.nv = RX[2]; a.nh = Math.PI / 2; a.gu = RX[0] - 0.4; a.gv = RX[2]; } }
   }
@@ -108,7 +110,7 @@ export function createHerdSim({ ground, sound = () => {} }) {
     if (h < 0.24 && pen !== 'ducks') { // אל האבוס או השוקת
       const w = a.want ? a.want === 'water' : rnd() < 0.35; a.want = null; const P = PENS[pen], ring = pen === 'hens';
       if (ring) { const [cu, cv] = w ? P.trough : P.feeder, q = rnd() * TAU, r = 0.62; go(a, cu + Math.cos(q) * r, cv + Math.sin(q) * r, RACK, Math.atan2(-Math.cos(q), -Math.sin(q))); return; }
-      const [cu, cv] = w ? P.trough : P.rack, reach = { cow: 1.75, horse: 1.6, donkey: 1.35, sheep: 0.95, goat: 0.95 }[a.k], L = slots(cu, cv + 0.5 + reach * a.size, a.k === 'cow' || a.k === 'horse' ? 2 : 3, a.k === 'cow' || a.k === 'horse' ? 1.7 : 1.15), i0 = Math.floor(rnd() * L.length);
+      const [cu, cv] = w ? P.trough : P.rack, reach = { cow: 1.75, horse: 1.6, draft: 1.72, donkey: 1.35, sheep: 0.95, goat: 0.95 }[a.k], L = slots(cu, cv + 0.5 + reach * a.size, BIG[a.k] ? 2 : 3, BIG[a.k] ? 1.7 : 1.15), i0 = Math.floor(rnd() * L.length);
       for (let i = 0; i < L.length; i++) { const j = (i + i0) % L.length, id = PENSNO[pen] * 20 + (w ? 10 : 0) + j; if (!taken(id)) { a.slot = id; go(a, L[j][0], L[j][1], RACK, Math.PI); return; } }
     }
     if (h < 0.36 && a.K.rest) { a.st = REST; a.t = 18 + rnd() * 30; return; }
@@ -194,7 +196,7 @@ export function createHerdSim({ ground, sound = () => {} }) {
       const a = list[i], g = G[a.k], K = a.K; if (a.hide) continue; const j = g.n++; if (!g.on || !(g.far ? redo : g.fresh)) continue;
       const x = a.wx, z = a.wz, d = a.wd, nib = K.peck ? 0.35 + 0.65 * Math.max(0, Math.sin(t * 4.2 + a.f * 30)) : 0.94 + 0.06 * Math.sin(t * 3 + a.f * 30), at = g.far ? fat : g.at, q = g.far ? nf++ : j;
       if (q >= 28) continue;
-      put4(at.iA, q, a.ph, a.amp, a.k === 'horse' ? 0 : a.m, a.f); put4(at.iB, q, a.eat * (a.dn || 0) * nib + (1 - a.eat) * a.hx, a.hy * (1 - a.eat * 0.8), K.peck ? 0.03 : 0.05, 0);
+      put4(at.iA, q, a.ph, a.amp, a.k === 'horse' || a.k === 'draft' ? 0 : a.m, a.f); put4(at.iB, q, a.eat * (a.dn || 0) * nib + (1 - a.eat) * a.hx, a.hy * (1 - a.eat * 0.8), K.peck ? 0.03 : 0.05, 0);
       // סיבוב סביב הציר האנכי בלבד: המטריצה ישר, בלי קווטרניון
       const w = a.shorn ? 0.83 : 1, bob = a.wet ? Math.sin(t * 1.7 + a.f * 20) * 0.012 : 0, S = g.far ? g.size : ONE, h = a.h + F.a, sn = Math.sin(h), cs = Math.cos(h), sx = a.size * w * S[0], sz = a.size * S[2], r = (g.far ? farMesh : g.m).instanceMatrix.array, o = q * 16;
       r[o] = cs * sx; r[o + 1] = 0; r[o + 2] = -sn * sx; r[o + 3] = 0; r[o + 4] = 0; r[o + 5] = a.size * (a.shorn ? 0.95 : 1) * S[1]; r[o + 6] = 0; r[o + 7] = 0; r[o + 8] = sn * sz; r[o + 9] = 0; r[o + 10] = cs * sz; r[o + 11] = 0; r[o + 12] = x; r[o + 13] = a.y + bob; r[o + 14] = z; r[o + 15] = 1;

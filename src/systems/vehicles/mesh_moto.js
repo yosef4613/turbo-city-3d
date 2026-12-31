@@ -524,8 +524,8 @@ function scooter(X) {
 export const SADDLE = { y: 1.6, z: 0.02 };
 function horse(X) {
   const { B, lod } = X, P = B.shell, D = lod === 2 ? P : B.detail, n = lod === 2 ? 6 : 14, LEA = fx('#5a3520', [0, 0.5]), LEAD = fx('#3a2114', [0, 0.55]), WHITE = fx('#f1ead8', [0, 0.8]);
-  // חתך הגוף בנקודה z (כמו הטבלה של הסוס): מרכז, חצי גובה וחצי רוחב
-  const T = [[-0.42, 1.165, 0.3, 0.235], [-0.2, 1.145, 0.31, 0.275], [0.1, 1.15, 0.302, 0.287], [0.43, 1.19, 0.3, 0.275]], at = (z) => { let i = 0; while (i < T.length - 2 && z > T[i + 1][0]) i++; const a = T[i], b = T[i + 1], t = Math.max(0, Math.min(1, (z - a[0]) / (b[0] - a[0]))); return [1, 2, 3].map((k) => a[k] + (b[k] - a[k]) * t); };
+  // חתך הגוף בנקודה z (כמו BACK ב-animals/horse.js, עם הכתף): מרכז, חצי גובה וחצי רוחב
+  const T = [[-0.42, 1.185, 0.312, 0.262], [-0.28, 1.155, 0.316, 0.283], [-0.1, 1.14, 0.309, 0.291], [0.1, 1.155, 0.292, 0.279], [0.28, 1.185, 0.277, 0.264], [0.45, 1.205, 0.296, 0.276]], at = (z) => { let i = 0; while (i < T.length - 2 && z > T[i + 1][0]) i++; const a = T[i], b = T[i + 1], t = Math.max(0, Math.min(1, (z - a[0]) / (b[0] - a[0]))); return [1, 2, 3].map((k) => a[k] + (b[k] - a[k]) * t); };
   const on = (z, a, r) => { const [y, h, w] = at(z); return [Math.sin(a) * (w + r), y + Math.cos(a) * (h + r), z]; };
   const wrap = (G, z0, z1, a1, r, m, k = 4) => { const N = k; for (let i = 0; i < N; i++) for (let j = 0; j < n; j++) { const u = z0 + ((z1 - z0) * i) / N, v = z0 + ((z1 - z0) * (i + 1)) / N, a = -a1 + (2 * a1 * j) / n, b = -a1 + (2 * a1 * (j + 1)) / n; G.quad(on(u, a, r), on(v, a, r), on(v, b, r), on(u, b, r), m); } };
   wrap(P, -0.36, 0.42, 1.5, 0.018, paint); wrap(P, -0.4, -0.36, 1.5, 0.019, WHITE, 1); wrap(P, 0.42, 0.46, 1.5, 0.019, WHITE, 1); // השמיכה והשוליים
