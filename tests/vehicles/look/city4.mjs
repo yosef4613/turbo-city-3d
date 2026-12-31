@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // r9-cars-a (3.6): לוח של שמונה זוויות לכל דגם, במשחק עצמו, ברחוב ביום: חזית ישרה, 36°, 62°, צד מלא, 118°, 146°, אחור ישר, ומלמעלה. 1600×2000. עם --drive 1 גם שורה מ-10 מטר בנסיעה.
-// TC3D_DIST=<בנייה> node tests/vehicles/look/city4.mjs --m a,b [--out docs/v2/r9-cars-a/85] [--c '#24476B'] [--tod 11] [--q high] [--jq 84]
+// TC3D_DIST=<בנייה> node tests/vehicles/look/city4.mjs --m a,b [--out docs/v2/r9-cars-a/85] [--c '#24476B'] [--tod 11] [--q high] [--jq 84] [--az '146,10;180,5' — רק הזוויות האלה]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +9,7 @@ import { serve } from '../../../tools/serve.mjs';
 import { mkInfo } from '../../../src/systems/vehicles/specs.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), argv = process.argv.slice(2), arg = (k, d) => (argv.includes('--' + k) ? argv[argv.indexOf('--' + k) + 1] : d);
 const OUT = path.resolve(arg('out', path.join(ROOT, 'docs/v2/r9-cars-a/85'))), list = arg('m', 'sedan').split(','), W = 800, H = 500; fs.mkdirSync(OUT, { recursive: true });
-const COLOR = { sedan: '#24476B', hothatch: '#2F7FD1', mpv: '#F1F1EE', compact: '#6E1F2B', sedan3: '#F1F1EE', ev: '#C8312B', micro: '#E06A1A', allroad: '#1F8A70', jogger: '#AEB4BA', grandmpv: '#4A4F55', minipickup: '#2F7FD1', workpickup: '#AEB4BA' };
+const COLOR = { sedan: '#24476B', hothatch: '#2F7FD1', mpv: '#F1F1EE', compact: '#7FB2E5', sedan3: '#F1F1EE', ev: '#C8312B', micro: '#E06A1A', allroad: '#1F8A70', jogger: '#AEB4BA', grandmpv: '#4A4F55', minipickup: '#2F7FD1', workpickup: '#AEB4BA' };
 const server = await serve(process.env.TC3D_DIST ? path.resolve(process.env.TC3D_DIST) : path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const p = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 }), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.setDefaultTimeout(300000);
@@ -22,10 +22,10 @@ const S = await p.evaluate(async () => {
   for (let i = 0; i < 40; i++) { T.step(20); await new Promise((r) => setTimeout(r, 60)); }
   T.api('traffic').clearArea(n.x, n.z, 200); const h = n.heading || 0; return { x: n.x + Math.cos(h) * 2.6, z: n.z + Math.sin(h) * 2.6, h };
 });
-const sp = await browser.newPage({ viewport: { width: W * 2, height: H * (+arg('drive', 0) ? 5 : 4) } });
+const sp = await browser.newPage({ viewport: { width: W * 2, height: H * (arg('az', '') ? Math.ceil(arg('az').split(';').length / 2) : +arg('drive', 0) ? 5 : 4) } });
 for (const t of list) {
   const i = mkInfo(t), cells = [];
-  for (const [az, el, far] of [[0, 3], [36, 9], [62, 6], [90, 3], [118, 8], [146, 10], [180, 5], [35, 38], ...(+arg('drive', 0) ? [[150, 14, 10], [32, 12, 10]] : [])]) { // השלישי בזוג: 10 מטר מהרכב, בנסיעה
+  for (const [az, el, far] of arg('az', '') ? arg('az').split(';').map((v) => v.split(',').map(Number)) : [[0, 3], [36, 9], [62, 6], [90, 3], [118, 8], [146, 10], [180, 5], [35, 38], ...(+arg('drive', 0) ? [[150, 14, 10], [32, 12, 10]] : [])]) { // השלישי בזוג: 10 מטר מהרכב, בנסיעה
     await p.evaluate(async ([t, c, S, g, az, el, far]) => {
       const T = window.__TC3D, V = T.api('vehicles'), R = T.api('render'), P = T.api('player');
       for (const v of V.list()) V.despawn(v.id);

@@ -12,16 +12,75 @@ function rail(h, d0, d1, o) {
     for (const f of o.feet || []) { const p = P(f, up / 2); B.detail.box(p[0], p[1], p[2], (o.w || 0.022) * 1.7, up, o.fl || 0.16, A[o.fm] || A.black); }
   }
 }
-// צווארון בצבע הרכב סביב פנס עגול: מהטבעת אל הפח המעוגל, כדי שהפנס לא ירחף בפינה
-function lampCollar(h) {
-  if (h.lod) return;
-  const { B, F, LP, patch, paint, FW } = h;
-  for (const [p, n, r] of LP.head.at || []) {
-    const l = Math.hypot(n[0], n[2]) || 1, ux = [-n[2] / l, 0, n[0] / l], uy = [n[1] * ux[2], n[2] * ux[0] - n[0] * ux[2], -n[1] * ux[0]], k = 0.026;
-    patch(B.shell, (u, v) => {
-      const t = u * Math.PI * 2, c = Math.cos(t), q = Math.sin(t), e = r * 1.17, a = [0, 1, 2].map((i) => p[i] + n[i] * k + (ux[i] * c + uy[i] * q) * e);
-      const g = F(p[0] + (a[0] - p[0]) * 1.22, p[1] + (a[1] - p[1]) * 1.22); return [0, 1, 2].map((i) => a[i] + (g[i] - a[i]) * v);
-    }, 18, 1, 0, paint, FW);
+// פנס עגול בתוך הפח (taximpv): הכנף עולה בשיפוע חלק אל טבעת, ובתוכה קערה שקועה, טבעת אור יום, מקרן וכיפת זכוכית. c — [x, y], r — רדיוס העדשה
+function roundLamp(K, c, r) {
+  const { near, lod, B, patch, disc, lin, SX, lerp, LG } = K, p0 = K.full(c);
+  for (const s of SX) {
+    const P = K.snap(p0, s), n = [s * 0.4, 0.13, -0.907], ux = [n[2], 0, -n[0]].map((x) => x / Math.hypot(n[0], n[2])), uy = [n[1] * ux[2], n[2] * ux[0] - n[0] * ux[2], -n[1] * ux[0]];
+    const on = (t, e) => { const q = [0, 1, 2].map((i) => P[i] + (ux[i] * Math.cos(t) + uy[i] * Math.sin(t)) * e), g = K.snap([s * q[0], q[1], q[2] + K.hL], s); return [q, g.reduce((m, x, i) => m + (x - P[i]) * n[i], 0)]; }; // הנקודה במישור הפנס, וגובה הפח שם
+    let K0 = 0; for (let i = 0; i < 12; i++) K0 = Math.max(K0, on((i / 12) * Math.PI * 2, r * 1.05)[1]);
+    K0 += near ? 0.022 : 0.012 + K.up;
+    const at = (t, e, k) => [0, 1, 2].map((i) => P[i] + (ux[i] * Math.cos(t) + uy[i] * Math.sin(t)) * e + n[i] * (K0 + k)), mid = (k) => P.map((x, i) => x + n[i] * (K0 + k));
+    if (!near) { disc(B.shell, mid(0), n, r * 1.16, K.fixed('#b9bfc5'), lod === 2 ? 6 : 10); disc(B.lights, mid(0.006), n, r * 0.95, K.LAMP.head, lod === 2 ? 6 : 10); continue; }
+    const ring = (b, m, q, N = 16) => patch(b, (u, v) => { const [e, k] = q[Math.round(v * (q.length - 1))]; return at(u * Math.PI * 2, r * e, k); }, N, q.length - 1, 0, m, n);
+    patch(B.shell, (u, v) => { const t = u * Math.PI * 2, e = r * lerp(1.12, 1.95, v), h = on(t, e)[1], q = v * v * (3 - 2 * v); return at(t, e, lerp(0, h - K0 + 0.0015, q)); }, 20, 3, 0, K.paint, n);
+    ring(B.detail, { c: lin('#c3c9ce'), mr: [0.9, 0.2] }, [[1.13, -0.002], [1.09, 0.008], [1.01, 0.003]]);
+    ring(B.detail, { c: lin('#15171a'), mr: [0.4, 0.3] }, [[1.01, 0.003], [0.94, -0.016]]);
+    disc(B.lights, mid(-0.0155), n, r * 0.95, K.LAMP.drl, 16, r * 0.79);
+    disc(B.detail, mid(-0.017), n, r * 0.8, { c: lin('#1b1e22'), mr: [0.7, 0.2] }, 18);
+    disc(B.detail, mid(-0.012), n, r * 0.56, { c: lin('#a9b0b6'), mr: [0.95, 0.15] }, 16, r * 0.42); disc(B.lights, mid(-0.013), n, r * 0.43, K.LAMP.head, 14);
+    patch(B.glass, (u, v) => at(u * Math.PI * 2, r * lerp(0.04, 1.02, v), 0.003 + 0.016 * (1 - v * v)), 12, 2, 0, { t: 0 }, n);
+    K.glows.push({ p: mid(0.03), n: K.nF, size: 0.42, g: LG.head, col: '#fff3dc' });
+  }
+}
+function cab(h) {
+  const K = fine(h), { near, lin, S, B, SX, patch, lerp } = K, one = 1, nF = () => K.nF, nR = () => K.nR;
+  if (h.lod === 1) { const d = (S.k1 + S.k2) / 2; B.lights.box(0, S.ytop(d) + 0.11, h.z(d), 0.42, 0.16, 0.16, { c: lin('#f5c400'), mr: [0, 0.3], g: K.LG.aux }); } // שלט המונית גם ברמה הבינונית
+  // ---- חזית ----
+  roundLamp(K, [0.665, 0.775], 0.098);
+  K.well([[-0.27, 0.5], [0, 0.492], [0.27, 0.5]], [[-0.335, 0.8], [-0.29, 0.852], [-0.16, 0.878], [0, 0.886], [0.16, 0.878], [0.29, 0.852], [0.335, 0.8]], { one, sl: [[[-0.27, 0.5], [0, 0.492], [0.27, 0.5]], [[-0.328, 0.862], [0, 0.888], [0.328, 0.862]]], slats: 6, st: [0.0075, 0.011], sm: 'silver', so: 0.012, rim: 0.05, out: 0.036, inn: 0.012, frame: 'chrome', fr: [0.008, 0.014], want: nF });
+  K.well([[-0.5, 0.265], [0, 0.257], [0.5, 0.265]], [[-0.44, 0.45], [0, 0.457], [0.44, 0.45]], { one, slats: 3, gap: 0.31, st: [0.006, 0.008], so: 0.009, rim: 0.03, out: 0.02, want: nF });
+  K.well([[0.6, 0.31], [0.79, 0.325, 0.16]], [[0.58, 0.43], [0.8, 0.445, 0.16]], { rim: 0.02, out: 0.014, inn: 0.008, far: 1, n: [4, 2], want: K.n1 });
+  if (near) { K.ruled('amber', [[0.615, 0.395], [0.775, 0.408, 0.14]], [[0.613, 0.415], [0.777, 0.428, 0.14]], { n: [4, 1], off: 0.008, want: K.n1 }); for (const s of SX) { const p = K.snap(K.full([0.68, 0.357]), s), n = K.n1(s), q = (k) => p.map((x, i) => x + n[i] * k); K.disc(B.detail, q(0.008), n, 0.028, { c: lin('#a9b0b6'), mr: [0.9, 0.2] }, 12); K.disc(B.lights, q(0.011), n, 0.021, K.LAMP.head, 12); } }
+  // ---- צד: כנפיים נפוחות מעל הגלגלים (הקו הנפרד של המונית הקלאסית), קפל תחתון, סף ----
+  if (near) for (const da of S.AX) for (const s of SX) {
+    const at = (u, r, k) => { const a = lerp(-0.06, 1.06, u) * Math.PI, p = K.SD(da - Math.cos(a) * r, Math.max(S.gc + 0.07, S.r + Math.sin(a) * r), s); return [p[0] + s * k, p[1], p[2]]; }, r0 = S.ra + 0.016, f = (u) => Math.min(1, u * 5, (1 - u) * 5);
+    patch(B.shell, (u, v) => at(u, lerp(r0, S.ra + 0.105, v), lerp(0.006, 0.02, v) * f(u) + 0.001), 13, 1, 0, K.paint, K.side(s));
+    patch(B.shell, (u, v) => at(u, lerp(S.ra + 0.105, S.ra + 0.118, v), lerp(0.02 * f(u) + 0.001, 0.001, v)), 13, 1, 0, K.shade(0.35), K.side(s));
+  }
+  K.fold([[null, 0.42, 1.42], [null, 0.42, 2.4], [null, 0.43, 3.36]], 0.06, 0.09, { out: 0.012, n: 8 });
+  K.ruled('trim', [[null, 0.18, 1.32], [null, 0.18, 3.38]], [[null, 0.268, 1.32], [null, 0.268, 3.38]], { off: 0.007, far: 1, n: [6, 1] });
+  K.line('silver', [[null, 0.276, 1.34], [null, 0.276, 3.36]], 0.012, { off: 0.018, n: 6, want: K.side });
+  // דלת הזזה: תעלה כהה מהדלת האחורית עד הזנב ובה מוט, ושתי ידיות משני צדי עמוד האמצע
+  const D = (S._doors && S._doors.list) || [], c1 = D[0] ? D[0].c1 : 2.3, e1 = D[1] ? D[1].c1 : 3.55;
+  K.ruled('#08090a', [[null, 0.9, e1 + 0.03], [null, 0.903, 4.62]], [[null, 0.932, e1 + 0.03], [null, 0.935, 4.62]], { n: [6, 1], off: 0.006, far: 1 });
+  K.lip('silver', [[null, 0.911, e1 + 0.05], [null, 0.914, 4.58]], [0.004, 0.005], { off: 0.007, seg: 4, want: K.side });
+  if (near) for (const [d, code] of D[1] ? [[c1 - 0.13, 1], [c1 + 0.14, 4]] : [[c1 - 0.13, 1]]) for (const s of SX) {
+    const from = h.nowAt(B), P = [-0.085, 0, 0.085].map((e) => { const p = K.SD(d + e, 0.885, s); return [p[0] + s * (e ? 0.012 : 0.03), p[1], p[2]]; });
+    patch(B.shell, (u, v) => K.SD(d + (u - 0.5) * 0.12, 0.885 + (v - 0.5) * 0.058, s), 2, 1, 0.004, K.shade(0.5), K.side(s));
+    B.detail.sweep(P, P.map(() => [0.011, 0.013, 3]), h.A.black, { seg: 5, ref: K.UP, cap0: 'flat', cap1: 'flat' }); h.markDoor(B, from, code + (s > 0 ? 1 : 0));
+  }
+  K.mirror(1.4, 1.1, { m: 'black', gap: 0.04, w: 0.17, h: 0.085, seg: 8 });
+  // מסגרות החלונות: פס כהה למטה ולמעלה, וקו סאטן דק מתחתיו
+  const R0 = 1.3, R1 = 4.36, dd = Array.from({ length: 9 }, (_, i) => lerp(R0, R1, i / 8)), row = (i, k) => dd.map((d) => { const p = S.section(d).pts[i]; return [null, p[1] + k, d]; });
+  K.line('trim', row(11, 0.008), 0.03, { off: 0.006, n: 10, want: K.side }); K.line('trim', row(15, -0.004).slice(1), 0.03, { off: 0.006, n: 9, want: K.side });
+  K.line('silver', row(10, -0.012), 0.008, { off: 0.007, n: 10, want: K.side });
+  // ---- אחור ----
+  const inn = [[0.72, 0.7], [0.715, 0.86], [0.705, 1.02], [0.69, 1.15]], outr = [[null, 0.7, 4.76], [null, 0.86, 4.74], [null, 1.02, 4.71], [null, 1.15, 4.66]];
+  K.taillamp(inn, outr, { n: [6, 2], rev: [[[0.742, 0.73], [0.812, 0.732, 4.78]], [[0.742, 0.79], [0.812, 0.792, 4.78]]], amber: [[[0.738, 0.815], [0.81, 0.817, 4.775]], [[0.736, 0.88], [0.81, 0.882, 4.77]]],
+    led: [[[[0.735, 0.92], [0.715, 1.12], [0.76, 1.125], [null, 1.12, 4.7], [null, 0.92, 4.755], [0.79, 0.91], [0.735, 0.92]], 0.014]] });
+  if (near) K.lip('gloss', [[0.722, 0.93], [0.718, 0.7], [0.735, 0.688], [0.8, 0.688, 4.79], [null, 0.69, 4.75]], [0.006, 0.012], { at: 'R', seg: 5, off: 0.004, want: K.n2, ref: [0, 0, 1] });
+  if (!near) K.ruled('#17191b', [[-0.68, 0.24], [0, 0.235], [0.68, 0.24]], [[-0.66, 0.36], [0, 0.36], [0.66, 0.36]], { at: 'R', one, n: [6, 1], off: 0.012, far: 2, want: nR });
+  // שמשה אחורית כהה עם פינות נקיות, ופנס בלימה בראשה
+  K.ruled('gloss', [[-0.68, 1.29], [-0.635, 1.225], [0, 1.188], [0.635, 1.225], [0.68, 1.29]], [[-0.59, 1.62], [-0.565, 1.655], [0, 1.672], [0.565, 1.655], [0.59, 1.62]], { at: 'R', one, n: [12, 2], off: 0.012, far: 2, want: nR });
+  if (near) K.ruled('led', [[-0.19, 1.636], [0.19, 1.636]], [[-0.19, 1.654], [0.19, 1.654]], { at: 'R', one, n: [4, 1], off: 0.017, want: nR });
+  K.plateWell('R', 0.64);
+  if (near) {
+    K.ruled('gloss', [[-0.3, 0.8], [0.3, 0.8]], [[-0.31, 0.838], [0.31, 0.838]], { at: 'R', one, n: [4, 1], off: 0.01, want: nR });
+    K.lip('chrome', [[-0.3, 0.842], [0, 0.844], [0.3, 0.842]], [0.006, 0.009], { at: 'R', one, seg: 5, off: 0.012, want: nR });
+    K.line('#0b0c0e', [[0.655, 0.527], [0.8, 0.533], [null, 0.54, 4.74], [null, 0.55, 4.6], [null, 0.56, 4.35]], 0.008, { at: 'R', n: 8, off: 0.004, want: K.n2 });
+    K.well([[-0.66, 0.255], [0.66, 0.255]], [[-0.6, 0.375], [0.6, 0.375]], { one, at: 'R', m: 'trim', rim: 0.02, out: 0.02, off: 0.014, n: [16, 2], want: nR });
+    K.ruled('tail', [[0.7, 0.41], [0.8, 0.41]], [[0.7, 0.432], [0.8, 0.432]], { at: 'R', n: [3, 1], off: 0.006 });
   }
 }
 function allroad(h) {
@@ -190,29 +249,18 @@ export const WAGON_A = {
   // המונית הלונדונית החשמלית: גג גבוה ומעוגל, קבינה זקופה, פנסים עגולים, גריל זקוף, כנף מצוירת בקו נפרד
   taximpv: {
     d: { L: 4.86, W: 1.87, H: 1.85, wb: 2.98, of: 0.86, hood: 1.2, ws: 0.64, roof: 2.68, rw: 0.2, nose: 1.0, belt: 1.14, tail: 1.16, gc: 0.17, wd: 0.7 },
-    ds: { tumble: 0.12, rim: 'a_taximpv', feat: ['taxiSign'] },
+    ds: { tumble: 0.12, rim: 'a_taximpv', feat: ['taxiSign'], noHead: 1, noTail: 1, noThird: 1, ownMirror: 1, noPipe: 1, own: { flange: 1, handle: 1, back: 1 } },
     nu: {
       top: [[0, 0.93], [0.06, 1.02], [0.3, 1.1], [0.7, 1.175], [1.2, 1.235, 1], [1.52, 1.545], [1.84, 1.745], [2.25, 1.825], [2.8, 1.85], [3.6, 1.835], [4.2, 1.77], [4.52, 1.69, 1], [4.72, 1.25, 1], [4.86, 1.21]],
       sh: [[0, 0.9], [0.3, 1.0], [0.75, 1.085], [1.2, 1.115], [2.4, 1.13], [3.6, 1.15], [4.4, 1.17], [4.72, 1.15], [4.86, 1.1]],
-      fr: [[0.17, 0.08], [0.28, 0.01], [0.42, 0], [0.7, 0.01], [0.93, 0.025], [1.0, 0.09]],
+      fr: [[0.17, 0.09], [0.26, 0.02], [0.4, 0], [0.62, 0.006], [0.8, 0.025], [0.92, 0.06], [1.0, 0.12]],
       rr: [[0.22, 0.08], [0.36, 0.01], [0.5, 0], [0.66, 0.01, 1], [0.9, 0.035], [1.1, 0.07], [1.2, 0.12]],
-      zf: 0.46, pf: 3, zr: 0.24, pr: 3.2, rE: 0.1, rake: 0.03, liftF: 0.03, liftR: 0.05, tuck: 0.06, waist: 0.035, rC: 0.115, bow: 0.14, bowR: 0.01, ridge: 0.3, dlo: 4.36, mid: 1, hip: 0.02, fend: 0.03,
+      zf: 0.57, pf: 2.6, zr: 0.24, pr: 3.2, smooth: 1, fit: 1, hoodCut: 0.05, crease: 0.4, less: [17, 0, 0], gap0: 0.042, gap1: 0.07, rE: 0.1, rake: 0.03, liftF: 0.03, liftR: 0.05, tuck: 0.06, waist: 0.035, rC: 0.115, bow: 0.14, bowR: 0.01, ridge: 0.1, dlo: 4.36, mid: 1, hip: 0.02, fend: 0.03,
       side: { lo: [0.2, 0.2], hi: [0.8, 0.8], a: 0.02, haunch: 0 },
     },
-    hl: 'round',
-    lamp: { hc: [0.33], hr: 0.105, hf: 0.79, tT: [[0, 1], [1, 0.97]], tB: [[0, 0.05], [1, 0]], th: 0.42, tx0: 0.375, tf: 1.02 },
-    face: {
-      g: { w: 0.17, y: [0.4, 0.895], pts: [[0, 0.82], [0.5, 0.91], [1, 1]], frame: 'chrome', fw: 0.024, fill: 'vert', n: 9, rib: 'silver', t: 0.012, logo: 0 },
-      low: { y: [0.09, 0.27], w: [0.34, 0.3], n: 2 }, plate: 0.22,
-    },
-    front: [{ at: [0.38, 0.36], r: 0.04, r0: 0.03, m: 'chrome', off: 0.022, seg: 10 }, { at: [0.38, 0.36], r: 0.03, m: 'drl', off: 0.024, seg: 10 }],
-    // הכנפיים מצוירות בקו נפרד, כמו במונית הקלאסית: קשת מהפנס ועד הדלת, וקשת מהדלת האחורית אל הזנב
-    side: [
-      { lo: [[0.2, 0.8], [0.3, 0.86], [0.45, 0.9], [0.65, 0.92], [0.86, 0.918], [1.02, 0.89], [1.14, 0.84], [1.24, 0.76]], hi: [[0.2, 0.815], [0.297, 0.873], [0.447, 0.914], [0.65, 0.934], [0.862, 0.932], [1.027, 0.903], [1.15, 0.852], [1.252, 0.768]], m: 'gloss', n: [14, 1], off: 0.004 },
-      { lo: [[3.72, 0.905], [3.92, 0.925], [4.12, 0.915], [4.3, 0.87], [4.43, 0.8], [4.52, 0.71]], hi: [[3.72, 0.919], [3.92, 0.939], [4.125, 0.929], [4.308, 0.882], [4.441, 0.81], [4.533, 0.717]], m: 'gloss', n: [10, 1], off: 0.004 },
-    ],
-    back: { bw: 0.22 }, boot: { w: 0.35 },
-    draw: lampCollar,
+    lamp: { hf: 0.9, tf: 1.0, pr: 0.64 }, face: { logo: 0, plate: 0.2 },
+    back: { rib: 'none', low: 0.02 }, boot: { w: 0.35, y: 0.36 },
+    draw: cab,
   },
 };
 // חישוקים: אותם שדות כמו ST ב-mesh_wheel.js, FIN — הגימורים שם. השם: a_<דגם>
