@@ -89,7 +89,7 @@ export function withRooms(lm, { world, env, ctx }) {
   async function enter(id, o = {}) {
     if (state !== 'out' && strayed()) abandon();
     if (state !== 'out') return false;
-    if (lm.keeper) id = lm.keeper.swap(id); // בלילה של "שומר האור" המגדלור הוא rooms/keepernight.js
+    if (lm.keeper) { const k = lm.keeper.swap(id); if (k !== id) { id = k; o = { ...o, storey: undefined }; } } /* הקומה נקבעת לפי החדר: שם יש יותר קומות */ // בלילה של "שומר האור" המגדלור הוא rooms/keepernight.js
     const pl = places.find((p) => p.id === id); if (!pl) return false;
     if (!o.force && hunted(pl)) { toast('לא עכשיו — המשטרה מחפשת אותך', 'badge'); return false; }
     const door = pl.doors.find((d) => d.id === o.door) || pl.doors[0], to = o.room || o.at ? { room: o.room, at: o.at, yaw: o.yaw, storey: o.storey } : { ...(door.to || {}), fromDoor: door.id };

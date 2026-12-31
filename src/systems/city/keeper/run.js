@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { ESC } from '../../../shared/escape_state.js';
 import { createEngine, freshState, MODES, SHELL, FLOOR } from './engine.js';
 import { createOutside } from './outside.js';
+import { createDeck } from './floors/f5_deck.js';
 import { live } from './live.js';
 import { LEVELS } from './levels/index.js';
 import { AT } from './levels/l1_island.js';
@@ -11,9 +12,9 @@ import { ARRIVE, STOREY, TOWER } from './plan.js';
 import { PEOPLE } from './people.js';
 import { finale } from './finale.js';
 
-const TOD = 22.2, HOME = [207, 2050], NATI = 'keeper_nati';
+const TOD = 22.2, HOME = [207, 2050], NATI = 'keeper_nati', DECK = 'lighthouse_deck';
 export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
-  let G = null, out = null, over = false, faults = 0, R = null, where = 'none', back = null, wx = 'clear', wasFrozen = false, scene = null, free = 0, moving = false, objT = '';
+  let G = null, out = null, deck = null, over = false, faults = 0, R = null, where = 'none', back = null, wx = 'clear', wasFrozen = false, scene = null, free = 0, moving = false, objT = '';
   const wait = (ms) => new Promise((r) => setTimeout(r, ctx.sync ?? ctx.test ? Math.min(ms, 30) : ms)), P = {}, pos = () => { const p = ctx.api('player'); return p.positionInto ? p.positionInto(P) || P : p.position(); };
   const host = {
     fast: !!ctx.test, audio: { context: () => { try { return ctx.api('audio').context(); } catch { return null; } }, volume: () => (ctx.settings.get('volumeMaster') ?? 0.8) * (ctx.settings.get('volumeSfx') ?? 0.8) },
@@ -23,7 +24,7 @@ export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
     lock(on) { if (R) { R.locked = on || !!(G && (G.ui.open)); } else if (out) call('player', 'setControlEnabled', !on && !scene); },
     camera(cam, look) { if (R) { if (cam) { const y = R.plan.storeys[R.storey()].y; R.shot({ ...cam, y: cam.y + y }, { ...look, y: look.y + y }, 1e9); } else R.shot(null, null, 0); } else out.camera(cam, look); },
     hideMe(on) { call('player', 'setHidden', !!on); const m = call('player', 'puppetMesh'); if (m && m.isObject3D) m.visible = !on; }, // בצילום קרוב יוסף לא עומד מול המצלמה
-    project(s) { const c = call('render', 'camera'); if (!c) return null; const v = R ? (() => { if (s.storey != null && s.storey !== R.storey()) return null; const w = R.world3(s.at[0], (s.y ?? 1.3), s.at[1], R.storey()); return new THREE.Vector3(w.x, w.y, w.z); })() : new THREE.Vector3(s.at[0], env.H(s.at[0], s.at[1]) + (s.y ?? 1.4), s.at[1]); if (!v) return null; v.project(c); return v.z > 1 || Math.abs(v.x) > 0.97 || Math.abs(v.y) > 0.95 ? null : [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]; },
+    project(s) { const c = call('render', 'camera'); if (!c) return null; const v = R ? (() => { if (s.storey != null && s.storey !== R.storey()) return null; const w = R.world3(s.at[0], (s.y ?? 1.3), s.at[1], R.storey()); return new THREE.Vector3(w.x, w.y, w.z); })() : new THREE.Vector3(s.at[0], (deck ? deck.Y : env.H(s.at[0], s.at[1])) + (s.y ?? 1.4), s.at[1]); if (!v) return null; v.project(c); return v.z > 1 || Math.abs(v.x) > 0.97 || Math.abs(v.y) > 0.95 ? null : [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]; },
     go, quit: () => end('quit'), opened(n) { if (n === 1) G.say('הדלת נפתחה. זלמן השאיר בפנים עוד הפתעות.'); else if (R) G.say('השער של המדרגות נפתח. אפשר לעלות.'); }, cave() {},
     async secret() { mem.allShells = 1; await G.dialog(`<div style="text-align:center">${SHELL('#ffcf4a', '#8f6721', 110)}</div><p>זה הצדף שזלמן הסתיר כשהיה ילד. מהיום האור של המגדלור יכול להיות זהוב, בכל לילה: בחדר הפנס יש מתג.</p><div class="row"><button type="button" class="gold" data-v="ok">יפה!</button></div>`, { title: 'הסוד של זלמן', id: 'secret' }); },
   };
@@ -56,7 +57,7 @@ export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
 
   // ---------- מעברים ----------
   async function go(n, quiet) {
-    if (moving || over) return; moving = true; G.closeWindow(); G.closeFocus();
+    if (moving || over) return; moving = true; G.closeWindow(); G.closeFocus(); if (where === 'deck') offDeck();
     try {
       if (n === 1) { if (R) { R.exit(R.doorId); R = null; await wait(300); } call('player', 'teleport', AT.start[0], AT.start[1], Math.PI * 1.5); out.show(true); G.enter(1); G.ui.shade(false); }
       else if (n === 0) { if (R) { R.exit(R.doorId); R = null; await wait(300); } await lm.rooms.enter('keepercave', { force: true }); G.ui.shade(false); }
@@ -64,11 +65,19 @@ export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
     } finally { moving = false; } void quiet;
   }
 
+  // המרפסת של חדר הפנס (rooms/lighthouse.deck.js): יוצאים מהחדר אל העולם, 28 מ' מעל הצוק, והקומה נשארת 5. חוזרים בפעולה "לחזור אל הפנס" של המרפסת
+  async function toDeck() {
+    if (moving || over || !R || !lm.decks) return; moving = true; G.closeWindow(); G.closeFocus();
+    try { G.ui.shade(true); await wait(450); if (over || !R) return; R.exit(R.doorId); R = null; if (!lm.decks.open(DECK)) { where = 'out'; G.enter(1); return; } where = 'deck'; deck = createDeck({ env, call, ctx, G, D: lm.decks.def(DECK).dims }); G.C(5).sync(); G.hud(); await wait(250); } catch (e) { fault(e); } finally { moving = false; if (G) G.ui.shade(false); }
+  }
+  function offDeck() { if (deck) { deck.dispose(); deck = null; } if (where === 'deck') where = 'out'; if (lm.decks && lm.decks.active()) lm.decks.close(); }
+
   // ---------- כל צעד ----------
   function step(dt) {
     if (over || !G) return; if (ctx.input.pressed('action')) free = 1;
     if (Math.abs(ctx.clock.tod - TOD) > 0.01) ctx.clock.view(TOD); ctx.clock.frozen = true; const RM = lm.rooms, st = RM.state();
-    if (R && (st !== 'in' || RM.R() !== R)) { R = null; where = 'out'; out.show(true); if (G.S.lv !== 1 && !moving) G.enter(1); nati(); }
+    if (R && (st === 'out' || (st === 'in' && RM.R() !== R))) { R = null; where = 'out'; out.show(true); if (G.S.lv !== 1 && !moving) G.enter(1); nati(); }
+    if (where === 'deck' && !moving) { if (lm.decks.active() === DECK) { if (G.ui.open) { call('player', 'setControlEnabled', false); call('ui', 'prompt', null); } deck.step(dt, pos(), !G.ui.open && !scene); } else if (st === 'out') { offDeck(); G.enter(1); nati(); } }
     if (out && out.live) out.live(dt); if (scene || moving) { call('ui', 'prompt', null); if (scene) call('player', 'setControlEnabled', false); }
     if (where === 'out' && st === 'out' && !scene && !moving) {
       if (G.ui.open) { call('player', 'setControlEnabled', false); call('ui', 'prompt', null); } else out.step(dt, pos());
@@ -81,10 +90,10 @@ export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
 
   // ---------- החדרים מודיעים ----------
   const self = {
-    get G() { return G; }, THREE, call, ctx, step, frame, fault, end, go, start, where: () => (R ? R.B.id + ':' + R.room() : where), out: () => out, hall, get R() { return R; }, scene: () => scene, skip, wait,
+    get G() { return G; }, THREE, call, ctx, step, frame, fault, end, go, start, toDeck, where: () => (R ? R.B.id + ':' + R.room() : where), out: () => out, hall, get R() { return R; }, scene: () => scene, skip, wait,
     /** true או למה הדלת סגורה */
     door: () => (scene || moving ? 'רגע' : G && G.done(1) ? true : 'נעול במנעול מספרים'),
-    entered(r) { R = r; where = 'in'; R.locked = false; if (out) out.show(false); call('ui', 'prompt', null); },
+    entered(r) { offDeck(); R = r; where = 'in'; R.locked = false; if (out) out.show(false); call('ui', 'prompt', null); },
     left(r) { if (R === r) { R = null; where = 'out'; if (out && !over) out.show(true); } },
     enterLevel(n) { if (G && !over && G.S.lv !== n) G.enter(n); else if (G && !G.S.seen[n]) G.enter(n); },
     async light() { if (scene || !G.S.ready) return; const S = G.S; const v = S.gold.length < 10 || S.secret ? await G.dialog(`<p>העדשה מכוונת והמבער בוער. אספת ${S.gold.length} מתוך 10 צדפי זהב.</p>${S.gold.length < 10 ? '<p class="muted">אפשר גם לחזור לחפש את הצדפים שנשארו, ואז להדליק.</p>' : ''}<div class="row"><button type="button" class="gold" data-v="go">להדליק את האור</button><button type="button" data-v="no">עוד רגע</button></div>`, { title: 'המגדלור מוכן', id: 'light' }) : await G.dialog('<p>כל עשרת הצדפים אצלך, ובחוף מחכה מערה פתוחה. אפשר לבקר בה לפני שמדליקים.</p><div class="row"><button type="button" class="gold" data-v="go">להדליק את האור</button><button type="button" data-v="cave">קודם למערה</button></div>', { title: 'המגדלור מוכן', id: 'light' }); if (v === 'cave') go(0); if (v !== 'go') return; scene = 'finale'; try { await finale({ self, G, ctx, call, env, lm, mem, world, R, setScene: (s) => { scene = s; }, dropRoom: () => { R = null; } }); } catch (e) { fault(e); } finally { if (!over) end('done'); } },
@@ -93,7 +102,7 @@ export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
   // ---------- הסוף: מכל מצב, פעם אחת, והכול חוזר ----------
   function end(why) {
     if (over) return; over = true; host.save(); if (why === 'load') delete live.run; const inRoom = R || (cur() && /^keeper/.test(cur())); scene = null; const T = (f) => { try { f(); } catch (e) { ctx.warn('שומר האור, יציאה: ' + (e && e.message)); } };
-    T(() => { if (G) G.dispose(); host.hideMe(false); }); T(() => { ESC.on = ''; ESC.dark = false; ESC.gold = !!mem.gold; }); T(() => { if (inRoom && why !== 'load') lm.rooms.exit(); }); T(() => { if (lm.decks && lm.decks.active()) lm.decks.close(); }); T(() => { if (out) out.dispose(); }); T(() => { ctx.api('npc').despawn(NATI); });
+    T(() => { if (G) G.dispose(); host.hideMe(false); }); T(() => { ESC.on = ''; ESC.dark = false; ESC.gold = !!mem.gold; }); T(() => { if (inRoom && why !== 'load') lm.rooms.exit(); }); T(offDeck); T(() => { if (out) out.dispose(); }); T(() => { ctx.api('npc').despawn(NATI); });
     T(() => { ctx.clock.view(null); ctx.clock.frozen = wasFrozen; }); T(() => { if (mem.wx && why !== 'load') { call('render', 'setWeather', wx, 0); delete mem.wx; } if (why !== 'load') delete mem.back; }); T(() => { call('render', 'setCameraOverride', null); call('ui', 'prompt', null); if (objT) call('ui', 'showObjective', ''); });
     live.run = null; T(() => { call('player', 'setControlEnabled', true); if (back && why !== 'load') { const go2 = () => { call('player', 'teleport', back.x, back.z, back.h); }; go2(); if (inRoom) setTimeout(() => { if (!ESC.on) go2(); }, 120); } });
     if (why === 'quit' && G) call('ui', 'toast', 'הלילה נשמר. ממשיכים דרך "חדרי בריחה"', { icon: 'info', ms: 4200 }); if (why === 'fail') call('ui', 'toast', 'משהו השתבש, וחזרת לעיר. הלילה נשמר', { icon: 'info', ms: 4200 }); G = null; onEnd(why); ctx.emit('escape:end', { id: 'keeper', why });
