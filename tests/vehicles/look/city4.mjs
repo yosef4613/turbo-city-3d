@@ -9,7 +9,7 @@ import { serve } from '../../../tools/serve.mjs';
 import { mkInfo } from '../../../src/systems/vehicles/specs.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), argv = process.argv.slice(2), arg = (k, d) => (argv.includes('--' + k) ? argv[argv.indexOf('--' + k) + 1] : d);
 const OUT = path.resolve(arg('out', path.join(ROOT, 'docs/v2/r9-cars-a/85'))), list = arg('m', 'sedan').split(','), W = 800, H = 500; fs.mkdirSync(OUT, { recursive: true });
-const COLOR = { sedan: '#24476B', hothatch: '#2F7FD1', mpv: '#F1F1EE', compact: '#6E1F2B', sedan3: '#F1F1EE', ev: '#C8312B', micro: '#E06A1A', allroad: '#1F8A70', jogger: '#AEB4BA', grandmpv: '#4A4F55', minipickup: '#2F7FD1', workpickup: '#AEB4BA' };
+const COLOR = { sedan: '#24476B', hothatch: '#2F7FD1', mpv: '#F1F1EE', compact: '#7FB2E5', sedan3: '#F1F1EE', ev: '#C8312B', micro: '#E06A1A', allroad: '#1F8A70', jogger: '#AEB4BA', grandmpv: '#4A4F55', minipickup: '#2F7FD1', workpickup: '#AEB4BA' };
 const server = await serve(process.env.TC3D_DIST ? path.resolve(process.env.TC3D_DIST) : path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const p = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 }), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.setDefaultTimeout(300000);
