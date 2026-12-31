@@ -120,6 +120,9 @@ const PEOPLE = {
   boy: { id: 'lh-boy', height: 1.32, age: 10, build: { width: 0.92, belly: 0.05, shoulders: 0.9 }, skin: '#dcae8c', hair: { style: 'curly', color: '#5a3a24' }, beard: { style: 'none', color: '#5a3a24' }, glasses: { style: 'round', color: '#2a2a2a' }, face: { jaw: 0.9, nose: 'round', cheeks: 0.6, wrinkles: 0 }, outfit: { top: 'shirt_sweater', shirt: '#f1f0eb', main: '#c8792c', trousers: '#2f3540', trim: '#2e86c1', shoes: '#1c1512' }, accessories: ['kippah'], anim: { posture: 0.1, energy: 0.8, gesture: 'lively' } },
 };
 
+// הכלים של המגדלור — גם לקומות של "שומר האור" (rooms/keepernight.js)
+const goldSwitch = (R) => { const k = R.api('city').keeper; return !!R.lh.lit && !!k && !!k() && k().canGold(); };
+export const LH = { octagon, face, spiral, hatch, gear, ring, bar, rodz, lantern, hangLamp, hung, can, torchProp, glowProp, glows: () => GLOW.length, mesh, C, M, CZ, OCT, IRON, DARKI, BRASS, NEWB, COPPER, GREEN, RED, WOOD, WOODD, STONED, BLACK, ROPE, WHITE, FIRE, WINDOW };
 export default {
   id: 'lighthouse', style: 'wood',
   storeys: [
@@ -221,6 +224,7 @@ export default {
       G.cyl(0, 0, 0, 0.98, 0.9, 0.16, IRON, 24); G.cyl(0, 0.16, 0, 0.42, 0.3, 0.5, fr, 16); for (let i = 0; i < 8; i++) { const a = (i * PI) / 4; G.rod([Math.sin(a) * 0.78, 0.14, -Math.cos(a) * 0.78], [Math.sin(a) * 0.7, 0.72, -Math.cos(a) * 0.7], 0.035, BRASS, 6); } G.cyl(0, 0.68, 0, 0.98, 1.02, 0.12, IRON, 24, { bottom: true }); G.at(0, 0, 0, 0);
       K.solid(0, CZ, 1.75, 1.75, 0, 1.4, { a: 0.7 }); K.solid(0, CZ, 1.75, 1.75, PI / 4, 1.4, { noShadow: true });
       K.prop('lens', [0, CZ, 0], lensFrame, { y: 1.85 }); K.prop('glassOff', [0, CZ, 0], (g) => lensGlass(g, false), { y: 1.85 }); K.prop('glassOn', [0, CZ, 0], (g) => lensGlass(g, true), { y: 1.85 });
+      K.prop('goldPost', [-1.95, -1.75, -0.7], (g) => { const y = m('flat', '#ffc23a', { glow: 0.55 }); g.cyl(0, 0, 0, 0.17, 0.13, 0.07, IRON, 14); g.cyl(0, 0.07, 0, 0.045, 0.045, 0.86, BRASS, 10); g.cyl(0, 0.93, 0, 0.13, 0.17, 0.05, NEWB, 14); for (let i = -3; i <= 3; i++) g.rod([0, 0.99, 0], [Math.sin(i * 0.36) * 0.2, 0.99 + Math.cos(i * 0.36) * 0.22, 0], 0.034, y, 7); g.ball(0, 1.0, 0, 0.06, 0.045, 0.05, NEWB, 10, 6); }); // "שומר האור": מתג האור הזהוב, עומד כאן רק אחרי כל הצדפים
       { K.prop('cloth', [face(HL, 45, 0.24, 0.1).x, face(HL, 45, 0.24, 0.1).z, 0.6], (g) => { g.box(0, 0, 0, 0.24, 0.03, 0.2, m('fabric', '#e8d8a8'), { bev: 0.01, bottom: true }); g.box(0.03, 0.03, 0.02, 0.16, 0.03, 0.13, m('fabric', '#d9c48a'), { bev: 0.01 }); }, { y: 0.62 }); }
       K.put(face(HL, 45, 0.24, 0.1), 1.0, 0.4, 0.62, (g) => { g.box(0, 0, 0, 1.0, 0.6, 0.38, WOOD, { bev: 0.02, front: m('drawers', '#8a5c34', { scale: 0.45 }) }); can(g, 0.32, 0.6, 0.02, BRASS, 1.1); g.cyl(-0.34, 0.6, 0, 0.1, 0.08, 0.02, WHITE, 12); });
       { const p = face(HL, 270, 0.1); K.put(p, 0, 0, 0, (g) => g.box(0, 0.98, 0.01, 1.12, 0.62, 0.05, WOODD, { bottom: true, ao: 1 })); const q = K.pt(p, 0, -0.03); K.screen({ id: 'nights', x: q.x, z: q.z, y: 1.02, w: 1.04, h: 0.54, yaw: p.yaw, px: 256, fps: 0.4, draw: nights }); }
@@ -257,6 +261,7 @@ export default {
     { id: 'polish', room: 'lamp', at: [1.6, -6.1], r: 0.95, text: 'להבריק את העדשה', run: (R) => { const s = R.lh, c = R.props.cloth; if (s.busyC) return null; s.busyC = true; const h = { x: c.position.x, y: c.position.y, z: c.position.z }; R.slide(c, { x: 0.85, y: 1.6, z: -5.35 }, 0.5, () => tween(s, 2.2, (k) => { const a = 0.785 + Math.sin(k * 12) * 0.35; c.position.set(Math.sin(a) * 1.13, 1.75 + Math.sin(k * 7) * 0.35, CZ - Math.cos(a) * 1.13); }, () => R.slide(c, h, 0.6, () => { s.busyC = false; }))); return 'הטבעות מבריקות. רואים בהן שמונה יוספים קטנים'; } },
     { id: 'deck', room: 'lamp', at: [0, -7.65], r: 0.95, text: 'הדלת אל המרפסת', run: (R) => R.menu('הדלת אל המרפסת', [{ label: 'לצאת אל המרפסת', run: () => { const c = R.ctx; R.exit('main'); c.api('city').decks().open('lighthouse_deck'); } }, { label: 'לבדוק קודם את הרוח', run: () => { R.sfx('whoosh'); return 'רוח מהים. כדאי להחזיק את הכיפה'; } }]) },
     { id: 'spinLens', room: 'lamp', at: [-1.7, -5.3], r: 0.9, text: 'לדחוף את העדשה', when: (R) => !R.lh.busyC, run: (R) => { R.lh.push = 2.6; R.sfx('clank', { volume: 0.25 }); return R.lh.lit ? 'היא מסתובבת לבד. אבל נעים לעזור' : 'חצי טון של זכוכית, וזזה באצבע אחת'; } },
+    { id: 'gold', room: 'lamp', at: [-1.6, -2.35], r: 0.85, text: (R) => (R.api('city').keeper().gold() ? 'מתג הצדף: אור רגיל' : 'מתג הצדף: אור זהוב'), when: goldSwitch, run: (R) => { const k = R.api('city').keeper(), on = k.gold(!k.gold()); R.sfx('clank', { volume: 0.4 }); return on ? 'האור נצבע בזהב. רואים אותו עד הנמל' : 'האור חזר לצבע הרגיל'; } }, // אחרי "שומר האור" עם כל הצדפים
     { id: 'down2', room: 'lamp', at: [1.35, -2.65], r: 0.85, text: 'לרדת לחדר השעון', run: (R) => R.travel({ x: 1.1, z: -3.6, yaw: -0.2 }, 1, 'יורדים…') },
   ],
   anchors: {
@@ -304,7 +309,7 @@ export default {
     s.camBox.off = Math.cos(R.st.yaw) < 0.2 || R.st.z > -0.8; R.mech.gear(q.gear); R.mech.cell(q.cell ? 1 : 0); R.mech.lever(q.lit ? 1 : 0); R.mech.lamp(q.lit); if (q.lit) s.v = s.w = 0.35; if (q.empty) R.mech.people(false);
   },
   step(R, dt) {
-    const s = R.lh; if (!s) return; const P = R.props;
+    const s = R.lh; if (!s) return; const P = R.props; if (P.goldPost) P.goldPost.visible = goldSwitch(R);
     for (let i = s.tw.length - 1; i >= 0; i--) { const q = s.tw[i]; q.t += dt; const k = Math.min(1, q.t / q.sec); q.fn(k * k * (3 - 2 * k)); if (k >= 1) { s.tw.splice(i, 1); if (q.done) q.done(); } }
     s.v += (s.w - s.v) * Math.min(1, dt * 1.6); let v = s.v; if (s.hand > 0) { s.hand -= dt; v += 0.75 * Math.min(1, s.hand * 1.5); }
     s.A += v * dt; if (s.gear) s.T = s.A; let c = s.gear ? v : 0; if (s.handC > 0) { s.handC -= dt; c += 0.7 * Math.min(1, s.handC * 1.5); } s.C += c * dt;

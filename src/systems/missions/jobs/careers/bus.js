@@ -717,6 +717,7 @@ function drawBus(E, s, st, dt) {
 }
 
 export default {
+  also: [{ x: 1998, z: 1100, r: 9, name: 'סדרן העבודה', sub: 'להתחיל משמרת בקו' }], // חניון האוטובוסים (shared/depots.js)
   id: 'bus', name: 'נהג אוטובוס', after: 'm07', lic: 'LIC-05', giver: 'rivi', icon: 'car', color: '#2aa6b8',
   desc: 'קווים אמיתיים, תחנות, דלתות ולוח זמנים. צמוד למדרכה ובלי בלימות.',
   depot: { x: 1998.6, z: 1834, r: 14, name: 'מסוף האוטובוסים', sub: 'להתחיל קו' },

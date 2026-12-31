@@ -4,6 +4,7 @@
 //           tower (קומות) · bench (סדנה) · vitrine (ויטרינה) · dock (ים ודיג) · tech · kids · talk (שיחה)
 // מקום חדש: שורה ב-PLACES (לפי מזהה המבנה או המותג), או ui.choice(…, { place: { name, sub, brand, layout, set, c: [כהה, הדגשה, בהיר] } }).
 import { brandInfo } from '../../city/shops.js';
+import { MORE } from '../../city/shops_more.js';
 
 const T = (layout, o = {}) => ({ layout, ...o });
 // [כהה, הדגשה, בהיר] — רק למי שאין מותג, או כשהמותג צריך עזרה
@@ -31,6 +32,16 @@ const PLACES = {
   funpark: T('kids', { set: 'blue', sub: 'פארק הטיילת', c: ['#1e3a70', '#f5b51e', '#f7eedb'] }),
   safari: T('market', { set: 'grass', sub: 'ספארי טורבו', c: ['#4a2e12', '#f4b52c', '#f6e9c8'], tex: 'crate' }),
 };
+// חנויות r9-shops: מבנה, במה ומרקם; הכותרת היא הסיסמה של החנות והצבעים שלה. חנות "אחות" (like) — המבנה של הוותיקה, בצבעים ובמרקם משלה
+const MORE_LOOK = {
+  yarkan: 'market grass crate', katzav: 'market white tiles', tavlin: 'market wood stripes', pitzuh: 'market wood kraft', gvina: 'vitrine white tiles', kliya: 'vitrine wood kraft', pitot: 'market wood flour', zayit: 'vitrine planks barrel', dvash: 'vitrine wood stripes', mazon: 'menu linen',
+  falafel: 'menu white checker', shawarma: 'menu slate', pizza: 'menu wood checker', hummus: 'menu planks kraft', mitzim: 'menu white candy', salatim: 'menu white leaves', konditor: 'vitrine marble candy', marak: 'menu wood stripes',
+  halifa: 'catalog velvet', hultza: 'catalog white', banim: 'catalog blue', hayat: 'bench linen', mahbesa: 'menu white tiles', sandlar: 'bench wood', shaon: 'vitrine velvet', kesef: 'vitrine velvet', sfarim: 'vitrine wood pages', stam: 'vitrine linen pages', et: 'vitrine marble pages', nerot: 'vitrine dark', matanot: 'kids white',
+  rahitim: 'catalog planks', mizron: 'catalog linen', shatiah: 'catalog wood', teura: 'vitrine dark', hashmal: 'tech white', tzeva: 'bench white', misgeret: 'vitrine linen', kadar: 'bench planks', mishtala: 'market grass leaves', binyan: 'bench steel hazard', manul: 'bench steel', zgagit: 'vitrine ice',
+  ofnaim: 'catalog steel', tzmig: 'bench dark hazard', avizar: 'bench dark', shtifa: 'menu ice waves', rental: 'board dark', hayot: 'kids grass', tzlil: 'vitrine wood', tzilum: 'vitrine slate', kubia: 'kids planks', mahane: 'catalog grass', degem: 'kids white', mahshev: 'tech dark', tikun: 'tech steel', alektro: 'tech slate', misrad: 'market white', hetek: 'bench white news',
+  nesiot: 'board blue', tivuch: 'desk linen', bituah: 'civic white', shinaim: 'clinic white', rimon: ' planks stripes', kolbo: ' steel tiles', shefa: ' white crate', kumkum: ' linen leaves', simta: ' slate', mapheh: 'menu marble kraft', kemah: ' planks flour', beitmir: ' marble', hadas: ' linen leaves', misparaim: ' steel pole', kikar: ' marble pole', gahelet: ' slate', savta: ' wood checker', shleg: ' ice candy', nitzan: ' white leaves', dagat: ' ice waves', tzaad: 'kids blue', bahir: ' marble', seferdaf: ' linen news', tzatzua: ' blue', shaar: ' steel airmail', terminalcafe: ' blue airmail', sela: ' slate', gan: ' grass', maayan: ' ice', orhim: ' planks',
+};
+for (const [id, b] of Object.entries(MORE)) if (!PLACES[id] || b.full) { const [l, set, tex] = (MORE_LOOK[id] || '').split(' '), base = PLACES[b.like]; PLACES[id] = T(l || (base ? base.layout : 'vitrine'), { set: set || (base && base.set), tex, sub: b.slogan }); }
 const AIRLINES = { sunbeak: ['#7a3a08', '#f7a51c'], aurelia: ['#3a2a5a', '#d8b24a'], skyline: ['#123a6a', '#4fb0f0'], coral: ['#0f5a5a', '#ff7f5c'], tidewind: ['#0f3a5a', '#3fc0d0'], zebrano: ['#17181b', '#f4f4f0'], mirage: ['#5a2a4a', '#e8b0c8'], confetti: ['#4a1f6a', '#ff5fa0'] };
 const ROOM_ALIAS = { hotel: 'sailhotel', market: 'marketroom', marina: 'marinaclub' };
 

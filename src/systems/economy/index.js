@@ -84,6 +84,7 @@ export default function create() {
   const jobXp = () => { let xp = 0; for (const s of Object.values(jobs)) xp += s.xp || 0; return xp; };
   // נעילת נכס (model.js assetLock). story — קנייה מהסיפור או מבדיקה (buyBusiness): בלי התנאי של משימה 2
   const lockOf = (a, story) => assetLock(cfg, a, { ready: story || isUnlocked(cfg.businesses.firstNeed.unlock), chapter: cur(), xp: jobXp() });
+  const priceOff = (p, off) => (off > 0 ? Math.round((p * (1 - Math.min(0.08, off))) / 10) * 10 : p);
   function lockReason(unlock, ch, price) {
     if (unlock && !isUnlocked(unlock)) return UNLOCK_TEXT[unlock] || 'עוד לא נפתח';
     if (ch && cur() < ch) return `נפתח בפרק ${ch}`;
@@ -332,15 +333,18 @@ export default function create() {
     vehicleCatalog,
     ownedVehicles,
     // opts (סוכנות הרכב): {pose — איפה הרכב מחכה, color — הצבע שעמד בתצוגה}
+    // off — הנחה (עד 8%): מגרש היבוא (r9-import)
+    vehiclePrice(id, off = 0) { const m = carById(id); return m ? priceOff(m.price, off) : null; },
     buyVehicle(id, opts = {}) {
       const m = carById(id);
       if (!m || m.owned || ownedCars.has(id)) return false;
-      if (lockReason('garage', m.chapter, m.price)) return false;
-      change(-m.price, 'vehicle:' + id, 'vehicle');
+      const price = priceOff(m.price, opts.off);
+      if (lockReason('garage', m.chapter, price)) return false;
+      change(-price, 'vehicle:' + id, 'vehicle');
       ownedCars.add(id);
       if (/^#[0-9a-f]{6}$/i.test(opts.color || '')) carPaint[id] = opts.color;
       const vid = spawnOwned(id, opts.pose);
-      ctx.emit('garage:vehicle', { id, type: resolveType(m), price: m.price, vid: vid || undefined });
+      ctx.emit('garage:vehicle', { id, type: resolveType(m), price, vid: vid || undefined });
       return true;
     },
     // הוצאת רכב שבבעלותך מהמוסך (הוא מחכה בחניה). enter — השחקן נכנס אליו: רק ליד המוסך או ליד הרכב עצמו, וכשעומדים
@@ -636,7 +640,7 @@ export default function create() {
     save() {
       return {
         v: 1, money, unlocked: [...unlockedSet], up: { ...up }, cars: [...ownedCars],
-        biz: hold.save(), ms: hold.reached(), live: live.save(),
+        biz: hold.save(), ms: hold.reached(), casa: hold.casa.save(), live: live.save(),
         jobs: Object.fromEntries(Object.entries(jobs).map(([k, s]) => [k, { xp: Math.round(s.xp), count: s.count, earned: Math.round(s.earned) }])),
         done: [...done], chapter, hist: hist.slice(-20), stats,
         style: style.save(), fuel: fuel.save(),
@@ -649,6 +653,7 @@ export default function create() {
       if (Array.isArray(s.unlocked)) { unlockedSet.clear(); for (const f of s.unlocked) unlockedSet.add(f); }
       if (s.up) for (const p of PARTS) up[p] = Math.max(0, Math.min(MAX_LEVEL, Math.round(s.up[p] || 0)));
       if (Array.isArray(s.cars)) { ownedCars.clear(); for (const id of s.cars) ownedCars.add(id); }
+      hold.casa.load(s.casa); // שמירה ישנה — בלי בתים
       if (s.biz) { hold.load(s.biz, s.ms); live.load(s.live); signsDirty = true; }
       if (s.jobs) for (const k of Object.keys(jobs)) jobs[k] = { xp: 0, count: 0, earned: 0 };
       if (s.jobs) for (const [k, x] of Object.entries(s.jobs)) jobs[k] = { xp: x.xp || 0, count: x.count || 0, earned: x.earned || 0 };

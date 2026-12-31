@@ -205,7 +205,7 @@ export function skin(grid, { wrap = true, tag = 'paint', ctr, capA = false, capB
   }
   if (s < 0) for (const r of V) for (const v of r) { v[3] *= -1; v[4] *= -1; v[5] *= -1; }
   // קוטב (כל החתך בנקודה אחת): הנורמל לאורך הציר
-  for (const [i, k] of [[0, 1], [M - 1, M - 2]]) if (hypot(...sub(grid[i][0], grid[i][N >> 1])) < 1e-3) { const d = nrm(sub(C[i], C[k])); for (const v of V[i]) { v[3] = d[0]; v[4] = d[1]; v[5] = d[2]; } }
+  for (const [i, k] of [[0, 1], [M - 1, M - 2]]) if (hypot(...sub(grid[i][0], grid[i][N >> 1])) < 1e-3) { let d = sub(C[i], C[k]); if (hypot(...d) < 1e-6) d = sub(grid[i][0], C[i]); d = nrm(d); for (const v of V[i]) { v[3] = d[0]; v[4] = d[1]; v[5] = d[2]; } }
   for (let i = 0; i < M - 1; i++) for (let j = 0; j < (wrap ? N : N - 1); j++) { const q = (j + 1) % N; o.quad(V[i][j], V[i][q], V[i + 1][q], V[i + 1][j], tag); }
   for (const [on, i, k] of [[capA, 0, 1], [capB, M - 1, M - 2]]) if (on) {
     const d = nrm(sub(C[i], C[k])), c = [...C[i], ...d]; for (let j = 0; j < (wrap ? N : N - 1); j++) o.tri(c, [...grid[i][j], ...d], [...grid[i][(j + 1) % N], ...d], on === true ? tag : on);

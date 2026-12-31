@@ -90,7 +90,7 @@ export default function create() {
   function specOf(type) {
     if (specCache.has(type)) return specCache.get(type);
     const s = V().spec(type);
-    const sp = s && Number.isFinite(s.len) ? { len: s.len, w: s.w, h: s.h, wb: s.wb || s.len * 0.6, kind: s.kind === 'bus' ? 'bus' : s.kind === 'truck' ? 'truck' : 'car' } : null;
+    const sp = s && Number.isFinite(s.len) ? { own: !!s.ownPaint, len: s.len, w: s.w, h: s.h, wb: s.wb || s.len * 0.6, kind: s.kind === 'bus' ? 'bus' : s.kind === 'truck' ? 'truck' : 'car' } : null;
     if (sp) specCache.set(type, sp);
     return sp;
   }
@@ -253,6 +253,7 @@ export default function create() {
     if (lane.bridge || deckLift(p.x, p.z) > 0.8) return null;
     const heading = Math.atan2(p.tx, -p.tz);
     let color = opts.own ? null : opts.color ?? pickColor();
+    if (!opts.own && opts.color == null && sp.own) color = null; // ספורט, יוקרה ומיוחדים: צבע מהרשימה של הדגם (specs.js · ownPaint)
     if (co) color = null; // r4-gfx-inside2: הצי של טורבו — own: הצבע של הדגם עצמו
     const vid = V().spawn(type, { x: p.x, z: p.z, heading: heading < 0 ? heading + Math.PI * 2 : heading }, { driver: 'ai', color });
     if (!vid) return null;
@@ -1189,7 +1190,7 @@ export default function create() {
       if (!vid) return null;
       if (V().get(vid) && V().get(vid).driver !== 'ai') V().setDriver(vid, 'ai');
       const lane = hit ? hit.lane : net.lanes[net.slots[0].lane];
-      const a = newAgent(vid, t, sp, lane, hit ? hit.s : 0, { owner: 'mission', behavior, aggressive: behavior !== 'cruise', color: opts.color });
+      const a = newAgent(vid, t, sp, lane, hit ? hit.s : 0, { owner: opts.owner === 'traffic' ? 'traffic' : 'mission', behavior, aggressive: behavior !== 'cruise', color: opts.color });
       a.x = pose.x; a.z = pose.z; a.h = h;
       // מסלול: עוברים דרך כל הנקודות לפי הסדר (משימות מעקב / מירוץ) — היעד הנוכחי מכוון את הבחירה בכל צומת
       if (Array.isArray(opts.route) && opts.route.length) {
@@ -1364,7 +1365,7 @@ export default function create() {
     frame(alpha, real) {
       // השכבה הרחוקה (farcars.js, קריאת ציור אחת): רכבים רחוקים במקום הרכב המלא (אחרי frame של vehicles — היא קודמת
       // לנו בסדר המערכות), ובתוך transit.frame — קרונות ואוניות רחוקים; end סוגר את הפריים
-      if (farCars) { farCars.begin(); farCars.cars(agents); if (transit && transit.port) farCars.cars(transit.port.yardCars()); }
+      if (farCars) { farCars.begin(); farCars.cars(agents); if (transit && transit.port) farCars.cars(transit.port.yardCars()); const D = ctx.api('depots'), run = D && D.drawn ? D.drawn() : null; if (run && run.length) farCars.cars(run); /* אוטובוס או משאית שיוצאים מהחניון */ }
       if (heads) heads.frame(focus, real);
       if (fire) fire.frame();
       if (transit) transit.frame(alpha, real, focus);

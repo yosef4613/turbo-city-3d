@@ -66,7 +66,7 @@ ok('שלג בגבעות רק סביב החורף', year.filter((y) => y.snow > 0
 const f = await ev(() => { // התחזית מתקיימת: שואלים מראש, ואז מגיעים לשם
   const T = window.__TC3D, R = T.api('render'), C = T.api('core'); C.setTime(9, 17); T.stepOnly(4 * 60 * 0 + 4);
   const F = R.forecast(24), miss = [];
-  for (const q of F.slice(2)) { if ((q.day - 1) % 7 >= 5) continue; C.setTime(q.hour + 1, q.day); T.stepOnly(3); if (R.weather() !== q.kind) miss.push([q, R.weather()]); }
+  for (const q of F.slice(2)) { C.setTime(q.hour + 1, q.day); T.stepOnly(3); if (R.weather() !== q.kind) miss.push([q, R.weather()]); }
   return { n: F.length, miss };
 });
 ok('התחזית מתקיימת בפועל', f.n === 24 && f.miss.length === 0, JSON.stringify(f.miss.slice(0, 3)));
@@ -89,6 +89,10 @@ const hs = await ev(() => { // holdSnow: שלג מלא בצפון גם בקיץ,
   R.holdSnow(1, 2); T.stepOnly(60); T.step(1); o.half = at()[0]; T.stepOnly(70); T.step(1); o.full = at()[0]; o.prog = R.renderer().info.programs.length - p; return o;
 });
 ok('holdSnow: מלא בצפון גם בקיץ, מעבר רך, לא בעיר, הדרגתי ומשתחרר', hs.off.every((v) => !v) && hs.on[0] === 1 && hs.on[1] > 0.3 && hs.on[1] < 0.7 && hs.on[2] === 0 && hs.free.every((v) => !v) && hs.half > 0.3 && hs.half < 0.7 && hs.full === 1 && hs.prog === 0, JSON.stringify(hs));
+// השלג של הסיפור (m39–m42): ההודעה על תחילת עונה מחכה עד שהוא נגמר, גם אחרי שמירה וטעינה, ונאמרת פעם אחת
+{ const r = await ev(async () => { const T = window.__TC3D, C = T.api('core'), R = T.api('render'), n = () => T.events(400).filter((e) => e.type === 'season:changed').map((e) => e.payload.id), o = {}; const go = (d) => { C.setTime(12, d); T.stepOnly(4); };
+  R.setSeason(null); go(6); const a = n().length; R.holdSnow(1); T.stepOnly(2); go(8); go(9); o.during = n().length - a; await T.save('sea'); await T.load('sea'); T.stepOnly(4); o.loaded = n().length - a; R.holdSnow(null); T.stepOnly(4); o.after = n().slice(a); go(10); o.count = n().length - a; go(13); go(15); o.plain = n().at(-1); return o; });
+  ok('בזמן השלג של הסיפור אין "מתחיל הקיץ"; אחריו — פעם אחת', r.during === 0 && r.loaded === 0 && r.count === 1 && r.after.at(-1) === 'summer' && r.plain === 'autumn', JSON.stringify(r)); }
 { const A = createWeatherState(3); A.S.hold = A.S.holdK = 1; const B = createWeatherState(3); B.load(JSON.parse(JSON.stringify(A.save()))); const D = createWeatherState(3); D.load({ kind: 'clear', wet: 0 }); ok('holdSnow נשמר ונטען; שמירה ישנה — בלי', B.S.holdK === 1 && D.S.holdK === 0); }
 
 const app = await ev(async () => {

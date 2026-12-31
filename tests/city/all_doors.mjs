@@ -125,10 +125,11 @@ async function goal(g) {
       if (kind === 'רכב') { const V = A('vehicles'), id = V.spawn('sport', { x: at.x + at.nx * 2.7 - at.nz * 0.4, z: at.z + at.nz * 2.7 + at.nx * 0.4, heading: Math.atan2(-at.nz, -at.nx) + 0.5 }); T.stepOnly(20); P.enter(id, true); T.stepOnly(40); P.exit(true); T.stepOnly(90); }
       if (kind === 'כוכב') { A('police').setWanted(1, 'test'); T.stepOnly(6); }
       const q = G.info(g.id); if (!q) return { bad: 'אין דלת' }; G.cur = q; const p = P.position(); P.teleport(p.x, p.z, Math.atan2(at.x - p.x, -(at.z - p.z)), undefined); T.stepOnly(4);
-      const a = M.active() || {}; return { say: a.objective, step: a.stepId, t: a.target ? +Math.hypot(a.target.x - at.x, a.target.z - at.z).toFixed(1) : null, wanted: A('police').wanted(), front: G.rel() };
+      const a = M.active() || {}; return { say: a.objective, step: a.stepId, load: /^(deliver|collect)$/.test(a.type) && /^(pick|load|unload|place)$/.test(a.phase || ''), t: a.target ? +Math.hypot(a.target.x - at.x, a.target.z - at.z).toFixed(1) : null, wanted: A('police').wanted(), front: G.rel() };
     }, [g, kind]);
     tr(kind + ' ' + JSON.stringify(d)); if (d.bad) { log.push(kind + ': ' + d.bad); break; } if (kind === 'רגיל') say = `"${d.say}"`; if (kind === 'כוכב' && !d.wanted) say += ' (המשטרה כבויה בשלב הזה, אין כוכב)';
     let r = null; await key('KeyW', async () => { for (let i = 0; i < 4 && !(r && r.in); i++) { r = await ev(() => window.__G.walkIn(150)); /* הרכב הסיט אותו הצדה: פונים שוב אל הדלת, כמו שחקן */ if (!r.in) await ev(() => { const T = window.__TC3D, P = T.api('player'), p = P.position(), d = window.__G.cur; P.teleport(p.x, p.z, Math.atan2(d.x - p.x, -(d.z - p.z))); T.stepOnly(2); }); } });
+    if (!r.in && d.load && !(d.t != null && d.t < 1.6)) { await ev(() => { const T = window.__TC3D; T.api('missions').abort(true); T.stepOnly(20); }); continue; } // מעמיסים ליד הדלת, והחפץ בחוץ: היא לא מגיבה בכוונה (walkdoor.js · doorWork)
     if (!r.in) { log.push(`${kind}: לא נכנסים${r.locked ? ' (' + r.locked + ')' : ''} ${JSON.stringify({ r: [r.d, r.s], מ: d.front, יעד: d.t, say: d.say })}`); await ev(() => { const T = window.__TC3D; T.api('missions').abort(true); T.stepOnly(20); }); continue; }
     tr('went'); const inn = await wait(() => { const C = window.__TC3D.api('city'); return !!window.__G.live() || C.rooms().inside() || window.__TC3D.api('growth').interior().state() === 'in' || window.__TC3D.api('home').info().inside; }); if (!inn) log.push(kind + ': חצינו את הסף ולא נכנסנו'); tr('in ' + inn);
     await ev(() => { const T = window.__TC3D; T.api('missions').abort(true); T.stepOnly(20); }); tr('abort'); await reset(); tr('reset');
@@ -151,7 +152,7 @@ try {
   if (SET === 'rooms' || SET === 'places' || SET === 'lobbies') {
     const all = await ev(() => window.__TC3D.doorsAll().filter((d) => d.side === 'enter').map((d) => ({ id: d.id, name: d.name })));
     const L = cut(all.filter((d) => /^rooms:lobby_/.test(d.id) === (SET === 'lobbies') && /^(rooms:)/.test(d.id) === (SET !== 'places') && !/^(shop-|garage-|player_home|baylight-top)/.test(d.id)));
-    if (has('list')) console.log(L.map((d) => d.id + ' ' + d.name).join('\n')); else for (const q of L) await door(q);
+    if (has('list')) console.log(L.map((d) => d.id + ' ' + d.name).join('\n')); else for (const q of L) await (q.id === 'rooms:airship:main' ? closed(q, /כרטיס/, 'בלי כרטיס') : door(q)); // רוח טורבו: בלי כרטיס סגורה בכוונה (airship.place.js), וכתוב איפה קונים
   } else if (SET === 'shops') {
     const L = cut(await ev(() => window.__TC3D.api('city').inside().doors().map((d) => ({ id: 'shop-' + d.bid, name: d.name, x: d.x + d.nx * 1.2, z: d.z + d.nz * 1.2 }))));
     if (has('list')) console.log(L.length); else for (let i = 0; i < L.length; i++) await door(L[i], '', i);

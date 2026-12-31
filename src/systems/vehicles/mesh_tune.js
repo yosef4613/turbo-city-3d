@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { lin, LG, LIGHT_COLORS } from './geo.js';
 import { bodyOf } from './tune.js';
+import { nowAt } from './trim.js';
+import { onTrunk } from './mesh_trunk.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, UP = [0, 1, 0], DN = [0, -1, 0], FW = [0, 0, -1], RW = [0, 0, 1], SX = [-1, 1];
 const D3 = (c, m, r) => ({ c: lin(c), mr: [m, r] });
@@ -35,7 +37,7 @@ export function tuneParts(S, info, B, glows, sf, h) {
 
   // ================= ספוילר =================
   if (body === 'truck') { if (st.spoiler) deflector(); } else if (st.spoiler === 'bar') sportBar();
-  else if (st.spoiler) { if (body === 'hatch' || body === 'van') roofEdge(); else deckWing(); }
+  else if (st.spoiler) { const n0 = nowAt(B); if (body === 'hatch' || body === 'van') roofEdge(); else deckWing(); onTrunk(B, n0, S, info); }
 
   // קצה הגג (האצ׳בק, סטיישן, רכב שטח, ואן): ממשיך את הגג מעל השמשה האחורית
   function roofEdge() {
@@ -60,7 +62,7 @@ export function tuneParts(S, info, B, glows, sf, h) {
   }
   // על מכסה תא המטען (סדאן, קופה, קבריולט) או על הזנב המשופע
   function deckWing() {
-    const k = st.spoiler, d1 = L - S.recTopR - 0.045, hw = Math.min(W * 0.43, S.section(d1).pts[19][0] * 0.97);
+    const k = st.spoiler, d1 = L - S.recTopR - (S.nu ? 0.14 : 0.045), hw = Math.min(W * 0.43, S.section(d1).pts[19][0] * 0.97);
     if (k === 'lip' || k === 'duck') {
       const len = k === 'lip' ? 0.13 : 0.24, H = k === 'lip' ? 0.032 : 0.078, d0 = Math.max(S.k3 + 0.02 < d1 - 0.08 ? S.k3 + 0.02 : 0, d1 - len), nu = 14;
       const up = (u) => H * (1 - Math.pow(Math.abs(u - 0.5) * 2, 6) * 0.9) + 0.004, top = (u) => { const p = T(d1, (u - 0.5) * 2 * hw); return p && [p[0], p[1] + up(u), p[2] + 0.05]; };
@@ -75,10 +77,10 @@ export function tuneParts(S, info, B, glows, sf, h) {
     if (gt) D.sweep(xs.map((s) => [s * w, y + 0.05, zc + ch * 0.95]), xs.map(() => [0.045, 0.008, 2.4]), CARB, { seg: 8, ref: [0, -0.5, 1], cap0: 'flat', cap1: 'flat' }); // מדף אחורי נטוי
     for (const s of SX) {
       if (gt) D.cbox(s * w, y - 0.01, zc + 0.02, 0.012, 0.19, 0.4, 0.004, BLK); else P.cbox(s * w, y - 0.035, zc + 0.005, 0.016, 0.1, 0.25, 0.006, paint);
-      const xf = s * (gt ? 0.36 : 0.44), q = T(Math.min(dc + 0.02, d1), xf); // העמוד: מהמכסה אל הלהב, נטוי מעט קדימה
-      const p0 = [xf, q[1] - 0.02, z(Math.min(dc + 0.03, d1))], p1 = [xf, y - 0.008, zc];
+      const df = S.nu ? Math.min(dc, d1) : 9, xf = s * Math.min(gt ? 0.36 : 0.44, S.nu ? S.section(df).pts[19][0] * 0.82 : 9), q = T(Math.min(dc + 0.02, d1, df), xf); // העמוד: מהמכסה אל הלהב, נטוי מעט קדימה
+      const p0 = [xf, q[1] - 0.02, S.nu ? q[2] : z(Math.min(dc + 0.03, d1))], p1 = [xf, y - 0.008, zc];
       D.sweep([p0, [xf, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2 + 0.012], p1], [[0.075, 0.011, 3], [0.05, 0.01, 3], [0.055, 0.01, 3]], BLK, { seg: 8, ref: [0, 0, 1] });
-      patch(D, (u, v) => { const p = T(Math.min(dc - 0.05 + 0.14 * u, d1 + 0.03), xf + (v - 0.5) * 0.07); return p; }, 2, 1, 0.006, BLK, UP); // בסיס על הפח
+      patch(D, (u, v) => { const p = T(Math.min(dc - 0.05 + 0.14 * u, d1 + 0.03, S.nu ? df - 0.05 + 0.1 * u : 9), xf + (v - 0.5) * 0.07); return p; }, 2, 1, 0.006, BLK, UP); // בסיס על הפח
     }
   }
   // קשת ספורט בארגז הטנדר

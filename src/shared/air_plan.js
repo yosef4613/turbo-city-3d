@@ -15,3 +15,5 @@ export const AIR = {
   school: { x: 2318, z: 3456, h: 0 }, // איפה המדריך מחכה בחוץ
 };
 export const poiOf = (k) => (k === 'hangar' ? { x: (AIR.hangar.x0 + AIR.hangar.x1) / 2, z: AIR.hangar.z1 + 8 } : { x: AIR.doorN.x, z: AIR.doorN.z - 6 });
+/** r9-planes: המשטחים של מסוקי העבודה, במזרח השדה (air/work.js מטיס מהם; world/masks.js מרצף מתחתם, כדי שלא יצמחו שם שיחים) */
+export const WORK_PADS = { fire: { x: 2642, z: 3452, r: 8.5, hex: '#f0b323' }, cargo: { x: 2692, z: 3454, r: 11, hex: '#4fa9d6' }, rescue: { x: 2743, z: 3450, r: 8.5, hex: '#e8641e' } };

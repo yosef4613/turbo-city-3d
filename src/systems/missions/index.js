@@ -4,6 +4,7 @@
 // "הצוות מדבר" (ריבי, שמואל, שוקי, חני, אסתי ומלכי בין המשימות) — crew_chatter.js עם data/story/crew_chatter.json.
 // מקשים: G — התחלת משימה ליד נקודת ההתחלה / מענה לשיחה / "נסה שוב" / דילוג על המתנה · F — פעולה במשימה, דילוג על שורה (E — כניסה/יציאה מרכב, כמו במשחק הקודם).
 // (G עוד לא במפת המקשים של הליבה — מאזינים לו כאן, וגם לפעולה הווירטואלית 'mission' של __TC3D.input.)
+import { ESC } from '../../shared/escape_state.js';
 import { loadStory } from './story.js';
 import { createEngine } from './engine.js';
 import { setTaxiInput } from './jobs/taxi.js';
@@ -11,10 +12,10 @@ import { createMarkers3d } from './markers3d.js';
 import { frameJobs } from './jobs/fx.js'; // הציור של הגרר והאמבולנס (אחרי vehicles, לפני הציור)
 import { createBuyHint } from './buy_hint.js';
 import { loadSideCode } from './sidestories/lazy.js';
-import { loadStages } from './actions/stage.js';
+import { loadStages, loadStages9 } from './actions/stage.js';
 import { createFishLines } from './fish_lines.js'; // הדיג בסיפור: שיחות לילה של נחום, והדגים לאי (m23)
-import { createNextDay } from './next_day.js'; // השיחה מכפר הנשר, יום אחרי פרק 8
-import { createShabbat } from './shabbat.js'; // השעון לא נכנס לשבת: כרטיס וממשיכים במוצאי שבת
+import { createNextDay } from './next_day.js';
+import { createMap9 } from './map9.js'; import { createWallMap } from './wall_map.js'; import { createSmall9 } from './small9.js'; // השיחה מכפר הנשר, יום אחרי פרק 8
 import { createHomeLines } from './home_lines.js'; // שורה לכל עליית רמה בבית + ניקוי אחרי טעינה
 import { createLicenses } from './licenses/index.js'; // הרישיונות (r5-careers)
 import { createDesk } from './jobs/desk.js'; // לוח העבודות: מקומות, משימה מיוחדת, תוספת רישיון
@@ -27,7 +28,7 @@ const CREW_EVS = ['job:completed', 'mission:completed', 'mission:failed', 'activ
 
 export default function create() {
   let ctx = null;
-  let eng = null, fishLines = null, nextDay = null, shabbat = null;
+  let eng = null, fishLines = null, nextDay, map9 = null, wall9 = null, small9 = null;
   let marks = null;
   let gKey = false;
   let keyTarget = null;
@@ -84,7 +85,7 @@ export default function create() {
       setRoadData(await ctx.data.json('story/road.json').catch(() => null)); // מה קורה בדרך (actions/ch1_road.js)
       lic = createLicenses(ctx);
       { const CM = await import('./jobs/careers/index.js'), list = await CM.loadCareers(ctx); acts.careers = { list, make: CM.careerJob, tools: CM.TOOLS, owned: lic.owned }; }
-      if (ctx.test) await loadStages(); // בבדיקות הצעדים סינכרוניים — הבמות של פרקים 5–6 טעונות מראש; במשחק — בעצלות (stage.js)
+      if (ctx.test) await loadStages().then(loadStages9); // בבדיקות הצעדים סינכרוניים — הבמות של פרקים 5–6 טעונות מראש; במשחק — בעצלות (stage.js)
       eng = createEngine(ctx, story, acts);
       // הקוד של סיפורי הצד — ברקע, אחרי שהמשחק עלה (בבדיקות — מיד)
       { const e0 = eng, go = () => loadSideCode(ctx).then(() => e0.sidesReady()).catch((e) => ctx.warn('סיפורי הצד:', e && e.message)); if (ctx.test) await go(); else ctx.on('core:ready', () => setTimeout(go, 1500)); }
@@ -102,9 +103,9 @@ export default function create() {
       ctx.on('ui:choice', (e) => soft('בחירה', () => eng.choice(e)));
       hint = createBuyHint(ctx, ctx.params.has('hintgap') ? { gap: Number(ctx.params.get('hintgap')) || 0, same: 0 } : {});
       for (const type of ['activity:collected', 'mission:completed', 'job:completed']) ctx.on(type, (e) => hint.on(type, e || {}));
-      shabbat = createShabbat(ctx, () => !eng.free());
       createHomeLines(ctx, eng, await ctx.data.json('story/missions_home.json').catch(() => null));
       fishLines = createFishLines(ctx, eng, await ctx.data.json('story/fish_lines.json').catch(() => null));
+      map9 = createMap9(ctx, eng); wall9 = createWallMap(ctx, map9.api, eng); small9 = createSmall9(ctx, map9.api, eng);
       nextDay = createNextDay(ctx, eng, await ctx.data.json('story/missions_ch8.json').catch(() => null));
       for (const type of CREW_EVS) ctx.on(type, (e) => eng.crewEvent(type, e || {}));
       ctx.on('core:system-fallback', (e) => { if (e.id === 'render') addToScene(); });
@@ -129,14 +130,14 @@ export default function create() {
       soft('רמזים', () => hint && hint.update(dt));
       soft('עבודות מיוחדות', () => desk && desk.update(dt));
       soft('מרכז הרישוי', () => lic && lic.center && lic.center.update(dt));
-      soft('שבת', () => shabbat && shabbat.tick(dt));
       soft('דיג', () => fishLines && fishLines.tick(dt));
       soft('כפר הנשר', () => nextDay && nextDay.tick(dt));
+      soft('המפה של אליקים', () => { if (map9) map9.tick(dt); if (wall9) wall9.tick(dt); if (small9) small9.tick(dt); });
       soft('תפאורה', () => worldTick(dt));
     },
     frame(alpha, real) {
       if (!eng || !marks) return;
-      marks.root.visible = !(ctx.engine && ctx.engine.still); // מצב צילום: בלי סמני משימה בתמונה
+      marks.root.visible = !(ctx.engine && ctx.engine.still) && !ESC.on; // מצב צילום: בלי סמני משימה בתמונה
       frameT += Math.min(real || 0.016, 0.1);
       const cam = ctx.api('render').camera();
       const cp = cam && cam.position ? cam.position : (ctx.api('player').position() || { x: 0, y: 0, z: 0 });
@@ -166,7 +167,7 @@ export default function create() {
   };
   // ה-api זמין מהרגע הראשון (בדיקת החוזה), והפונקציות האמיתיות נכנסות בסוף init
   const api = {};
-  for (const n of ['list', 'available', 'active', 'start', 'advance', 'complete', 'fail', 'abort', 'trigger', 'register', 'isDone', 'progress', 'flag', 'setFlag', 'jobs', 'startJob', 'brief']) {
+  for (const n of ['list', 'available', 'active', 'start', 'advance', 'complete', 'fail', 'abort', 'trigger', 'register', 'isDone', 'progress', 'flag', 'setFlag', 'groupOpen', 'pickStory', 'jobs', 'startJob', 'brief']) {
     api[n] = () => (n === 'list' || n === 'available' || n === 'jobs' ? [] : n === 'progress' ? { chapter: 0, done: [], flags: {} } : n === 'active' || n === 'brief' ? null : false);
   }
   sys.api = api;

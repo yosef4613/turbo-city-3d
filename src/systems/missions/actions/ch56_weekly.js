@@ -1,14 +1,14 @@
-// פרחי שמיים מחוץ למשימה (r8-pirchei): ההזמנה והכרזות לפני ערב הפתיחה, וההופעה החוזרת אחריו — כל מוצאי שבת בכיכר, בכל פעם שיר אחר.
+// פרחי שמיים מחוץ למשימה (r8-pirchei): ההזמנה והכרזות לפני ערב הפתיחה, וההופעה החוזרת אחריו — כל יום חמישי בערב בכיכר, בכל פעם שיר אחר.
 // נקרא מ-ch56_ambient.js בכל צעד. ההופעה עצמה — ch56_show.js; הבמה — ch56_festival_set.js.
-// מתי: יום השבת של לוח המשחק, אחרי צאתה, 19:40–23:40. לא בשבת ולא בערב שבת.
+// מתי: יום חמישי של לוח המשחק (shared/shabbat.js), 19:40–23:40.
 import * as THREE from 'three';
-import { isShabbat, dayLabel } from '../../../shared/shabbat.js';
+import { weekday } from '../../../shared/shabbat.js';
 import { fest, SQ, SPOTS } from './ch56_festival_set.js';
 import { FIRE_AT } from './ch56_show.js';
 import { groundY, fx, fz, dist } from './ch56_kit.js';
 
-/** מוצאי שבת, בשעות של ההופעה (במשחק אין חגים ואין תאריך — רק יום השבוע) */
-export const concertNight = (day, tod) => tod >= 19.6 && tod < 23.7 && dayLabel(day, tod) === 'מוצאי שבת' && !isShabbat(day, tod);
+/** יום חמישי, בשעות של ההופעה (במשחק אין חגים ואין תאריך — רק יום השבוע) */
+export const concertNight = (day, tod) => tod >= 19.6 && tod < 23.7 && weekday(day) === 4;
 const START = 20.25, LAST = 23.2, NEAR = 70, SONG = 96; // מאיזו שעה מתחילים כשיוסף בכיכר · אחרי LAST כבר לא מתחילים · אורך השיר בהופעה
 const W = { n: 0, told: 0, held: 0, news: 0, invited: false, ph: null, t: 0, cheer: 0, fw: false, vol: -1, title: '' };
 
@@ -29,8 +29,8 @@ export function weeklyStep(E, dt, info) {
   const night = info.done('m29') && concertNight(day, tod);
   if (night && W.told !== day) {
     W.told = day; W.news = day; W.title = ''; W.ph = null;
-    tell(E, 'mordechai', 'שבוע טוב! הערב פרחי שמיים שוב בכיכר העיר. מתחילים כשהכיכר מתמלאת, ויש שיר חדש.');
-    ticker(E, 'שבוע טוב! הערב, פרחי שמיים בכיכר העיר, בניצוח מרדכי');
+    tell(E, 'mordechai', 'הערב פרחי שמיים שוב בכיכר העיר. מתחילים כשהכיכר מתמלאת, ויש שיר חדש.');
+    ticker(E, 'הערב, פרחי שמיים בכיכר העיר, בניצוח מרדכי');
   }
   const d = dist(E.pos(), { x: SQ.cx, z: SQ.cz });
   // משימה התחילה, או שהלילה נגמר והשחקן התרחק — הכיכר מתפנה

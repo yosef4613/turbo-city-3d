@@ -5,6 +5,8 @@ const QUIET = 20, FROM = 8.5, TO = 19;
 export function createNextDay(ctx, eng, data) {
   const lines = data && data.nextDay && data.nextDay.lines; if (!lines || !lines.length) return null;
   let quiet = 0, acc = 0;
+  // פרק 9 (m43) פותח בשיחה הזאת עצמה. מי שכבר שמע אותה (שמירה מ-3.3) — m43 מתחילה מההמשך
+  const m43 = eng._debug && eng._debug.defOf('m43'), ids = new Set(lines.map((l) => l.id)); if (m43 && m43.intro) { let cut = null; return { tick() { const S = eng.api; if (cut || S.isDone('m43') || !S.flag('ch8_called')) return; cut = true; m43.intro = { ...m43.intro, lines: m43.intro.lines.filter((l) => !ids.has(l.id)) }; } }; }
   return {
     tick(dt) {
       if ((acc += dt) < 1) return; const d = acc; acc = 0;

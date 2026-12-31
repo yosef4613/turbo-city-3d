@@ -124,15 +124,13 @@ try {
     out.runs.push(runGig('menashe_mincha'));
     rankUp('delivery', 3);
     out.runs.push(runGig('captain_meal'));
-    // בית הכנסת הגדול (r4-synagogue): ספסלים — לא בשבת; ההסעה — רק בערב
+    // בית הכנסת הגדול (r4-synagogue): ספסלים; ההסעה — רק בערב
     const C = T.api('core');
-    C.setTime(11, 7, true); T.step(80); out.shabbatBenches = st('shul_benches').open;
-    C.setTime(11, 9); T.step(80);
+        C.setTime(11, 9); T.step(80);
     out.runs.push(runGig('shul_benches'));
     rankUp('taxi', 3);
     C.setTime(11, 9); T.step(80); out.elderNoon = st('elder_maariv').open;
-    C.setTime(17.5, 13); T.step(80); out.elderFriday = st('elder_maariv').open;
-    C.setTime(17.5, 9); T.step(80);
+        C.setTime(17.5, 9); T.step(80);
     out.runs.push(runGig('elder_maariv'));
     out.final = status();
     return out;
@@ -147,7 +145,7 @@ try {
   ok('בכרטיס ההוראות של משימת צד — הסיכום והכלל של המטען', fb && fb.brief && /ספרי קודש/.test(fb.brief.note) && /מרדכי/.test(fb.brief.summary), fb && fb.brief && (fb.brief.summary + ' | ' + fb.brief.note));
   const mn = r.runs.find((o) => o.id === 'menashe_mincha');
   ok('במונית של משימת צד — בקשת הנוסע בכרטיס', mn && mn.brief && /בעדינות/.test(mn.brief.note), mn && mn.brief && mn.brief.note);
-  ok('אל בית הכנסת הגדול: לא בשבת (וגם לא ביום שישי לפנות ערב), וההסעה — רק בערב', r.shabbatBenches === false && r.elderFriday === false && r.elderNoon === false, JSON.stringify([r.shabbatBenches, r.elderFriday, r.elderNoon]));
+  ok('אל בית הכנסת הגדול: ההסעה — רק בערב', r.elderNoon === false, JSON.stringify(r.elderNoon));
   ok('בסוף — כולן הושלמו', r.final.length === 8 && r.final.every((g) => g.done), JSON.stringify(r.final.map((g) => g.id + ':' + g.done)));
   const se = await page.evaluate(() => Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.map((x) => x.error).join('; ')));
   ok('בלי שגיאות', !se.length && !errors.filter((e) => !/favicon|requestfailed/.test(e)).length, se.concat(errors).slice(0, 4).join(' | '));

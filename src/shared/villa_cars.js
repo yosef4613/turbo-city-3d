@@ -9,22 +9,23 @@ import { villaValues } from './villa_value.js';
 
 /** הדגמים לפי דרגת הבית, מהזול ליקר; [אורך, רוחב] — כמו ב-vehicles/specs.js (הבדיקה משווה) */
 export const CAR_SIZE = {
-  ev: [4.72, 1.85], roadster: [4.2, 1.8], evsuv: [4.64, 1.89], coupesuv: [4.75, 1.92], exec: [4.94, 1.87],
-  sportsedan: [4.79, 1.9], sport: [4.47, 1.94], luxsuv: [4.93, 1.98],
-  luxury: [5.15, 1.92], gt: [4.85, 1.9], cabrio: [4.77, 1.92],
-  wedge: [4.78, 2], midengine: [4.54, 1.93], comet: [4.8, 1.98],
+  ev: [4.72, 1.85], roadster: [4.5, 1.9], evsuv: [4.64, 1.89], coupesuv: [4.75, 1.92], exec: [5, 1.9],
+  sportsedan: [4.96, 1.97], sport: [4.27, 1.79], luxsuv: [4.93, 1.98],
+  luxury: [5.36, 1.95], gt: [4.8, 1.96], cabrio: [4.85, 1.9],
+  wedge: [4.78, 2], midengine: [4.54, 1.93], comet: [4.42, 1.84],
   rearsport: [4.52, 1.88], evsport: [4.96, 1.97], sportsuv: [5.11, 2.02], grandcoupe: [5.27, 1.96], grandsuv: [5.34, 2.03], flagship: [5.76, 2.02],
   superv8: [4.61, 1.98], superspider: [4.57, 1.96], superv12: [4.95, 2.08], hyperev: [4.75, 2.03],
+  cyber: [5.68, 2.03], vision: [4.95, 1.99], celest: [5.52, 2.04], // r9-cars-c
 };
 export const TIER_CARS = [null,
   ['ev', 'roadster', 'evsuv', 'coupesuv', 'exec'],
   ['sportsedan', 'sport', 'luxsuv'],
   ['luxury', 'rearsport', 'gt', 'cabrio'],
-  ['wedge', 'evsport', 'sportsuv', 'grandcoupe', 'midengine'],
+  ['wedge', 'evsport', 'sportsuv', 'grandcoupe', 'cyber', 'midengine', 'vision'],
   ['superv8', 'superspider', 'comet', 'superv12', 'hyperev'],
 ];
 /** הרכב השני והשלישי בארמון */
-export const PALACE_2 = ['flagship', 'grandsuv', 'grandcoupe'], PALACE_3 = ['sportsuv', 'superspider', 'rearsport', 'superv8'];
+export const PALACE_2 = ['flagship', 'grandsuv', 'grandcoupe'], PALACE_3 = ['celest', 'sportsuv', 'superspider', 'rearsport', 'superv8'];
 
 /** הרכבים שלפני מלון הדקל: [מזרחה/מערבה מהכניסה (מ'), דגם] */
 export const HOTEL_CARS = [[17.2, 'flagship'], [23.4, 'superv8'], [-17.2, 'grandcoupe'], [-23.4, 'superspider']];

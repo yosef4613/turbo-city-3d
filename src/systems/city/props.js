@@ -2,6 +2,7 @@
 // (אטלס קנבס, מאירים בלילה), ספסלים, פחים, ברזי כיבוי ותמרורי עצור — וכולם נשברים (city:prop-broken).
 // סבב 4 (מהירות 45): כל התפאורה הקרובה (פנסים, רמזורים, ספסלים, פחים, ברזים, תמרורים) — רשת "שליפה" אחת (pull.js):
 // קריאת ציור אחת + אחת במעבר הצל (רק הפנסים והרמזורים הקרובים), במקום 13 + 5.
+import { BLADES, FLIP } from './shops_blades.js';
 import { flightView as FV } from '../../shared/flight_view.js';
 import { registerOwnerSigns } from '../economy/owner_sign.js';
 import * as THREE from 'three';
@@ -336,8 +337,8 @@ export function buildProps(world, net, signalHeads, env, mats) {
   const ownerSigns = registerOwnerSigns(board, env.H);
 
   // ---------- שלטי החנויות ----------
-  let signAtlas = null;
-  const signs = env.signs;
+  let signAtlas = null, artCell = null; // artCell — התא של שלטי החנויות בגיליון (brands/art.js)
+  const signs = env.signs, bladeSpots = [], flip = new Set(FLIP); // bladeSpots — איפה שלט ניצב היה עומד בכל חנות (tools/shop_blades.mjs בוחר מהם)
   if (signs.length) {
     const ids = [...new Set(signs.map((s) => s.brand))];
     signAtlas = env.makeSignAtlas(ids);
@@ -349,38 +350,38 @@ export function buildProps(world, net, signalHeads, env, mats) {
       const nx = uz, nz = -ux; // החוצה (טבעת חיובית)
       const mx = (s.a[0] + s.c[0]) / 2 + nx * 0.16, mz = (s.a[1] + s.c[1]) / 2 + nz * 0.16;
       // מבט מבחוץ: הצופה מסתכל בכיוון −n; ימינו = rot(−n) = (nz, −nx) = (−ux, −uz)·(−1)… = −u. לכן שמאל־לימין = מ-+u ל-−u
-      const w = s.w, h = s.h;
-      const A = [mx + ux * w / 2, s.y, mz + uz * w / 2], B = [mx - ux * w / 2, s.y, mz - uz * w / 2];
-      const C2 = [B[0], s.y + h, B[2]], D = [A[0], s.y + h, A[2]];
-      const [u0, v0, u1, v1] = signAtlas.uv(s.brand);
-      pos.push(...A, ...B, ...C2, ...A, ...C2, ...D);
-      uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
-      for (let k = 0; k < 6; k++) nrm.push(nx, 0, nz);
-      // גרסה 2: מדבקת הלוגו על חלון הראווה (תא "id#d" באותו אטלס — בלי קריאת ציור נוספת), בצד של הדלת
-      if (s.y0 != null) {
-        const ds = s.style === 'stone' ? 0.62 : 0.72, dy = s.y0 + (s.style === 'stone' ? 1.55 : 1.3);
-        const off = Math.min(w * 0.3, 2.2);
-        const qx = mx - nx * 0.12 + ux * off, qz = mz - nz * 0.12 + uz * off; // 0.16 של השלט פחות 0.12 — 4 ס"מ מהזכוכית
-        const P1 = [qx + ux * ds / 2, dy, qz + uz * ds / 2], P2 = [qx - ux * ds / 2, dy, qz - uz * ds / 2];
-        const P3 = [P2[0], dy + ds, P2[2]], P4 = [P1[0], dy + ds, P1[2]];
-        const [d0, e0, d1, e1] = signAtlas.uv(s.brand + '#d');
-        pos.push(...P1, ...P2, ...P3, ...P1, ...P3, ...P4);
-        uv.push(d0, e0, d1, e0, d1, e1, d0, e0, d1, e1, d0, e1);
-        for (let k = 0; k < 6; k++) nrm.push(nx, 0, nz);
-      }
-      // ארגז השלט (עובי)
-      const g = env.geo(mx, mz, 'walls');
-      // (r4-gfx-streets: הארגז היה 2 ס"מ לפני פני השלט — כל שלטי החנויות נראו קופסה שחורה)
-      g.box(mx - nx * 0.13, s.y - 0.06, mz - nz * 0.13, w + 0.12, 0.2, h + 0.12, Math.atan2(uz, ux), col('#26292C'), [K.PLAIN, 0, 3, 0]);
+      const h = s.h, rot = Math.atan2(uz, ux), rich = signAtlas.rich(s.brand), stone = s.style === 'stone';
+      // לוח הלוגו 3:2: בקצה הימני של השלט, בולט ממנו מעט. בחזית צרה הוא לוקח חלק מאורך השלט (והשלט מתארך עד קצה הקיר)
+      let w = s.w, ph = 0, pw = 0; if (rich) { w = Math.min(Lw - 0.35, s.w + 1.1); pw = Math.min(stone ? 2.25 : 2.4, w * 0.44); ph = pw / 1.5; }
+      const quad = (id, o, off, y, qw, qh) => { // off — לאורך הקיר (חיובי = שמאלה בעיני הצופה), o — כמה לפני פני השלט
+        const qx = mx + nx * o + ux * off, qz = mz + nz * o + uz * off, A = [qx + ux * qw / 2, y, qz + uz * qw / 2], B = [qx - ux * qw / 2, y, qz - uz * qw / 2], [u0, v0, u1, v1] = signAtlas.uv(id);
+        pos.push(...A, ...B, B[0], y + qh, B[2], ...A, B[0], y + qh, B[2], A[0], y + qh, A[2]); uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1); for (let k = 0; k < 6; k++) nrm.push(nx, 0, nz);
+      };
+      const fl = flip.has(s.bid) ? -1 : 1; // עמוד מול הלוח — הלוח בקצה השני
+      if (rich) { quad(s.brand, 0, fl * pw / 2, s.y, w - pw, h); } else quad(s.brand, 0, 0, s.y, w, h);
+      const g = env.geo(mx, mz, 'walls'), side = -fl * (w - pw) / 2, py = stone ? s.y + h + 0.06 - ph : s.y - 0.34 + Math.max(0, (1.6 - ph) / 2);
+      if (rich) { quad(s.brand + '#p', 0.12, side, py, pw, ph); g.box(mx - nx * 0.02 + ux * side, py - 0.05, mz - nz * 0.02 + uz * side, pw + 0.1, 0.22, ph + 0.1, rot, col('#1c1f22'), [K.PLAIN, 0, 3, 0]); }
+      // שלט דו־צדדי שניצב לקיר, כדי שרואים את הלוגו מהרכב: רק ברחוב ראשי ובמקום פנוי (shops_blades.js). תחתיתו 3 מ' ויותר מעל המדרכה;
+      // מחוץ לרוחב הסוכך (buildings.js: 85% מהקיר, עד 12 מ'), וראשו מתחת למרפסות (4.4 מ')
+      { const wr = Math.min(Lw - 0.35, s.w + 1.1), e = Math.min(Lw / 2 - 0.08, Math.max(wr / 2, Math.min(Lw * 0.85, 12) / 2) + 0.16), bw = stone ? 1.7 : 1.56, bh = stone ? 1.13 : 1.04, by = (s.y0 != null ? s.y0 : s.y - 3.4) + (stone ? 3.05 : 3.14), at = (sd) => [mx + ux * e * sd + nx * (0.1 + bw / 2), mz + uz * e * sd + nz * (0.1 + bw / 2)], sd = rich && BLADES[s.bid];
+        bladeSpots.push({ bid: s.bid, y: by, n: [nx, nz], l: at(1), r: at(-1), p: [mx - ux * wr * 0.28, mz - uz * wr * 0.28], q: [mx + ux * wr * 0.28, mz + uz * wr * 0.28] });
+        if (sd) { const [bx, bz] = at(sd), [u0, v0, u1, v1] = signAtlas.uv(s.brand + '#p'), G = env.geo(bx, bz, 'walls');
+          for (const f of [1, -1]) { const ox = bx + ux * f * 0.065, oz = bz + uz * f * 0.065, hx = nx * f * bw / 2, hz = nz * f * bw / 2, A = [ox - hx, by, oz - hz], B = [ox + hx, by, oz + hz]; // f=1 — הפנים שפונות ל-u; משמאל לימין בעיני מי שמביט בהן
+            pos.push(...A, ...B, B[0], by + bh, B[2], ...A, B[0], by + bh, B[2], A[0], by + bh, A[2]); uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1); for (let k = 0; k < 6; k++) nrm.push(ux * f, 0, uz * f); }
+          G.box(bx, by - 0.04, bz, 0.1, bw + 0.08, bh + 0.08, rot, col('#1c1f22'), [K.PLAIN, 0, 3, 0]); G.box(bx - nx * 0.08, by + bh + 0.06, bz - nz * 0.08, 0.05, bw + 0.16, 0.04, rot, col('#1c1f22'), [K.PLAIN, 0, 3, 0]); } }
+      // גרסה 2: מדבקת הלוגו על חלון הראווה (אותו אטלס — בלי קריאת ציור נוספת), בצד של הדלת; 0.16 של השלט פחות 0.12 — 4 ס"מ מהזכוכית
+      if (s.y0 != null) { const off = Math.min(s.w * 0.3, 2.2); if (rich) quad(s.brand + '#p', -0.12, off, s.y0 + (stone ? 1.5 : 1.25), stone ? 1.0 : 1.14, stone ? 0.667 : 0.76); else { const ds = stone ? 0.62 : 0.72; quad(s.brand + '#d', -0.12, off, s.y0 + (stone ? 1.55 : 1.3), ds, ds); } }
+      // ארגז השלט (עובי). (r4-gfx-streets: הארגז היה 2 ס"מ לפני פני השלט — כל שלטי החנויות נראו קופסה שחורה)
+      g.box(mx - nx * 0.13, s.y - 0.06, mz - nz * 0.13, w + 0.12, 0.2, h + 0.12, rot, col('#26292C'), [K.PLAIN, 0, 3, 0]);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     fixWinding(geo);
-    const cell = atlasCell(signAtlas);
+    const cell = artCell = atlasCell(signAtlas);
     board.cells[cell].keep = true;
-    board.add(cell, geo, 0, 0, 0, 0, [0, 0.95]);
+    board.add(cell, geo, 0, 0, 0, 0, [0.4, 0.55]); // ביום — הארה קלה: החזיתות בצל, והאותיות נראו אפורות
   }
 
   // כל השלטים הסטטיים (בנייני ציון, חוצות, חנויות) — רשת אחת
@@ -583,7 +584,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     setLampQuality(slots, far) { lampSlots = Math.max(0, Math.min(LAMP_SLOTS, slots | 0)); U.uLampGrid.value.w = far || 0; lastNight = -1; },
     lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
     group, breakProp, step, hits, solidsNear, frame, near, view, parked, bikeRacks,
-    breakables, signalHeads, bbAtlas, signAtlas, signBoard: board, material: propMat, paintSigns, signTex: () => board.tex,
+    breakables, signalHeads, bbAtlas, signAtlas, artCell, bladeSpots, signBoard: board, material: propMat, paintSigns, signTex: () => board.tex,
     furniture, doorMoves, tuckProp, propStands: (id) => { const b = breakablesById.get(id); return !b || !b.broken; },
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),
     pull: () => ({ PC: set.PC, kinds: set.kinds.length, rows: set.rows, items: set.n, cap: set.cap, count: set.count, shadow: set.shadowCount }),

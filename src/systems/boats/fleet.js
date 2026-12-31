@@ -11,29 +11,32 @@ const MAX = 24, SHOWN = 800; // מ' מהמזח: מעבר לזה הסירות ל�
 const LEVELS = [[10, 0.0025, 0.5], [36, 0.013, 0.8], [260, 0.032, 1.1], [Infinity, 0.11, 1.6]];
 const lin = (hex, c = new THREE.Color()) => { c.set(hex); return [c.r, c.g, c.b]; };
 
-// הסירה → מערכים מקומיים: מקום, נורמל, צבע, מבריק
+// הסירה → מערכים מקומיים: מקום, נורמל, צבע, מבריק. במערכים בגודל קבוע: ברשימות שגדלות סירה אחת הקצתה עד 20 מ"ב
 function flat(G, hull) {
-  const out = { p: [], n: [], c: [], keep: Infinity }, H = lin(hull), GL = lin('#31444f');
+  const H = lin(hull), GL = lin('#31444f'), size = (g) => (g ? (g.index ? g.index.count : g.attributes.position.count) * 3 : 0), total = size(G.shell) + size(G.detail) + size(G.glass) + (G.sail ? size(G.sail.geo) : 0);
+  const out = { p: new Float64Array(total), n: new Float64Array(total), c: new Float64Array(total), keep: Infinity }, tmp = [0, 0, 0]; let o = 0;
   const add = (g, colOf) => {
     if (!g) return;
     const P = g.attributes.position, N = g.attributes.normal, I = g.index, cnt = I ? I.count : P.count;
-    for (let k = 0; k < cnt; k++) { const i = I ? I.getX(k) : k; out.p.push(P.getX(i), P.getY(i), P.getZ(i)); out.n.push(N.getX(i), N.getY(i), N.getZ(i)); const c = colOf(i); out.c.push(c[0], c[1], c[2]); }
+    for (let k = 0; k < cnt; k++, o += 3) { const i = I ? I.getX(k) : k; out.p[o] = P.getX(i); out.p[o + 1] = P.getY(i); out.p[o + 2] = P.getZ(i); out.n[o] = N.getX(i); out.n[o + 1] = N.getY(i); out.n[o + 2] = N.getZ(i); const c = colOf(i); out.c[o] = c[0]; out.c[o + 1] = c[1]; out.c[o + 2] = c[2]; }
   };
-  const S = G.shell, ap = S && S.attributes.aPaint, ao = S && S.attributes.aAO, tmp = [0, 0, 0];
-  add(S, (i) => { const m = ap ? ap.getW(i) : 1, o = ao ? ao.getX(i) : 1; for (let k = 0; k < 3; k++) { const b = ap ? ap.getComponent(i, k) : 1; tmp[k] = b * (1 + (H[k] - 1) * m) * o; } return tmp; });
+  const S = G.shell, ap = S && S.attributes.aPaint, ao = S && S.attributes.aAO;
+  add(S, (i) => { const m = ap ? ap.getW(i) : 1, q = ao ? ao.getX(i) : 1; for (let k = 0; k < 3; k++) { const b = ap ? ap.getComponent(i, k) : 1; tmp[k] = b * (1 + (H[k] - 1) * m) * q; } return tmp; });
   add(G.detail, (i) => { const c = G.detail.attributes.color; tmp[0] = c.getX(i); tmp[1] = c.getY(i); tmp[2] = c.getZ(i); return tmp; });
   add(G.glass, () => GL);
-  if (G.sail) { const n0 = out.keep = out.p.length, // המפרש — תמיד שלם
-      c = G.sail.geo.attributes.color, q = G.sail.pivot; add(G.sail.geo, (i) => { tmp[0] = c.getX(i); tmp[1] = c.getY(i); tmp[2] = c.getZ(i); return tmp; }); for (let k = n0; k < out.p.length; k++) out.p[k] += q[(k - n0) % 3]; }
+  if (G.sail) { const n0 = out.keep = o, // המפרש — תמיד שלם
+      c = G.sail.geo.attributes.color, q = G.sail.pivot; add(G.sail.geo, (i) => { tmp[0] = c.getX(i); tmp[1] = c.getY(i); tmp[2] = c.getZ(i); return tmp; }); for (let k = n0; k < o; k++) out.p[k] += q[(k - n0) % 3]; }
   return out;
 }
 function thin(f, min, post) {
-  const o = { p: [], n: [], c: [] }, P = f.p;
-  for (let k = 0; k < P.length; k += 9) {
+  const P = f.p, on = new Uint8Array(P.length / 9); let n = 0;
+  for (let k = 0, t = 0; k < P.length; k += 9, t++) {
     const ux = P[k + 3] - P[k], uy = P[k + 4] - P[k + 1], uz = P[k + 5] - P[k + 2], wx = P[k + 6] - P[k], wy = P[k + 7] - P[k + 1], wz = P[k + 8] - P[k + 2];
     if (k < f.keep && Math.max(Math.abs(uy), Math.abs(wy), Math.abs(uy - wy)) < post && Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) / 2 < min) continue;
-    for (let q = 0; q < 9; q++) { o.p.push(P[k + q]); o.n.push(f.n[k + q]); o.c.push(f.c[k + q]); }
+    on[t] = 1; n += 9;
   }
+  const o = { p: new Float32Array(n), n: new Float32Array(n), c: new Float32Array(n) };
+  for (let t = 0, d = 0; t < on.length; t++) if (on[t]) for (let k = t * 9, e = k + 9; k < e; k++, d++) { o.p[d] = P[k]; o.n[d] = f.n[k]; o.c[d] = f.c[k]; }
   return o;
 }
 
@@ -65,7 +68,7 @@ vec3 boatTurn(vec3 v, float h, float pitch, float roll) {
   const near = new THREE.Mesh(blank(), mat); near.name = 'boats-fleet'; near.castShadow = near.receiveShadow = true; near.matrixAutoUpdate = false; near.visible = false;
   const root = new THREE.Group(); root.name = 'boats-fleet-root'; root.add(near);
   const slots = []; // {key, sig, lod: [מערכים לכל רמה], at: [[תחילה, כמה] לכל רמה], hidden, lv: הרמה עכשיו (‎-1 — לא מצוירת)}
-  let dirty = false, shape = true;
+  let dirty = false, shape = true, job = null; // job — הסירה שנבנית עכשיו
   // הצל: חומר עומק רגיל לא מכיר את הסיבוב — מכינים אחד עם אותו שינוי
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); depth.onBeforeCompile = (sh) => { mat.onBeforeCompile(sh); }; depth.customProgramCacheKey = () => 'boats-fleet-depth';
   near.customDepthMaterial = depth;
@@ -117,13 +120,15 @@ vec3 boatTurn(vec3 v, float h, float pitch, float roll) {
         const sig = u.color + JSON.stringify(u.custom);
         if (i >= 0 && slots[i].sig === sig) { if (slots[i].hidden !== !!u.hidden) { slots[i].hidden = !!u.hidden; shape = true; } continue; }
         if (made && !all) continue;
-        const G = call('vehicles', 'boatGeo', u.mdl.vtype, u.custom);
-        if (!G) continue;
+        // סירה חדשה — בשלוש קריאות: הדגם, הפירוק למשולשים, ורמות הפירוט (הכול יחד — 8–18 מ"ש בפריים אחד בנסיעה). צבע חדש לסירה שכבר כאן, והכנה מראש — מיד
+        const whole = all || i >= 0;
+        if (!job || job.key !== u.key || job.sig !== sig) { const G = call('vehicles', 'boatGeo', u.mdl.vtype, u.custom); if (!G) continue; job = { key: u.key, sig, G, f: null }; if (!whole) { made++; continue; } }
+        if (!job.f) { job.f = flat(job.G, u.color); if (!whole) { made++; continue; } }
         made++;
-        if (i < 0) { i = slots.findIndex((q) => !q); if (i < 0) i = slots.length; if (i >= MAX) continue; }
-        const f = flat(G, u.color), p = berthPose(u.berth, u.mdl.len);
+        if (i < 0) { i = slots.findIndex((q) => !q); if (i < 0) i = slots.length; if (i >= MAX) { job = null; continue; } }
+        const f = job.f, p = berthPose(u.berth, u.mdl.len);
         slots[i] = { key: u.key, sig, lod: LEVELS.map(([, m, e]) => thin(f, m, e)), at: null, lv: 0, hidden: !!u.hidden, x: p.x, z: p.z, h: p.heading, L: u.mdl.len, B: u.mdl.beam, ph: u.berth.n * 1.7 + (u.berth.side > 0 ? 3 : 0) };
-        dirty = true;
+        dirty = true; job = null;
       }
       return { ready: units.every((u) => slots.some((q) => q && q.key === u.key)), made };
     },

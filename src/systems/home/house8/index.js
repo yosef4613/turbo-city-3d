@@ -200,7 +200,7 @@ export function createHouse8(env) {
     const arrived = isNear && !wasNear;
     wasNear = isNear;
     if (!isNear && !force) return;
-    const owned = (call('economy', 'ownedVehicles') || []).filter((v) => !v.boat);
+    const homes = call('city', 'homes'), owned = (call('economy', 'ownedVehicles') || []).filter((v) => !v.boat && !(homes && homes.holds(v.id))); // רכב שחונה בבית אחר שלך (city/homes) נשאר שם
     const myVid = call('player', 'vehicle');
     const stalls = layout.stalls;
     let si = 0;

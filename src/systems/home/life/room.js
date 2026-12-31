@@ -9,11 +9,8 @@ import * as D from './dishes.js';
 import { ING } from '../../../shared/pantry.js';
 
 const TABLE = /^table/;
-/** יום חול / שישי מהבוקר (הבית מסודר והשולחן ערוך) / סמוך לשקיעה (הנרות דולקים). השעון עצמו לא נכנס לשבת (core/clock.js) */
-export function shabbatStage(day, tod) {
-  const d = (((Math.floor(day || 1) - 1) % 7) + 7) % 7;
-  return d === 5 ? (tod >= 17 ? 'lit' : tod >= 10 ? 'set' : 'week') : d === 6 && tod < 19.5 ? 'lit' : 'week';
-}
+/** השולחן: תמיד יום חול (בלוח של המשחק אין שישי ושבת — shared/shabbat.js) */
+export const shabbatStage = () => 'week';
 const at = (B, s, fn, dy = 0) => { B.at(s.x, s.y + dy, s.z, s.ry); fn(); B.pop(); };
 const b0 = (B, w, h, d, x, y0, z, c, k, ry = 0) => B.box(w, h, d, x, y0 + h / 2, z, c, k, ry, { bottom: true });
 

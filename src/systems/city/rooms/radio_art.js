@@ -155,15 +155,13 @@ export function clockFace(g, w, h, s = {}) {
 /* ---------- לוחות ---------- */
 export function schedule(g, w, h) {
   base(g, w, h, 1024, 570); box(g, 0, 0, 1024, 570, '#f7f0df'); box(g, 0, 0, 1024, 74, C.teal); txt(g, WEEK.title, 996, 39, 40, C.gold, { a: 'right', b: 800 }); waves(g, 60, 37, 11, 2, C.sky, 5); dot(g, 60, 37, 6, C.gold);
-  const X = (d) => 934 - (d + 1) * 128, col = { news: '#ffd98a', talk: '#a9dcef', seg: '#ffc2a8' }, y0 = 122, rh = 57;
-  WEEK.days.forEach((d, i) => { if (i < 6) txt(g, d, X(i) + 64, 99, 25, C.ink, { b: 800 }); }); txt(g, WEEK.days[6], 77, 99, 25, C.ink, { b: 800 });
+  const CW = 183, X = (d) => 934 - (d + 1) * CW, col = { news: '#ffd98a', talk: '#a9dcef', seg: '#ffc2a8' }, y0 = 122, rh = 57;
+  WEEK.days.forEach((d, i) => txt(g, d, X(i) + CW / 2, 99, 25, C.ink, { b: 800 }));
   WEEK.rows.forEach((r, k) => {
     const y = y0 + k * rh; txt(g, r.at, 978, y + 27, 24, C.teal, { b: 800, dir: 'ltr' });
-    const cell = (d0, d1, s, c) => { const x = X(d1); box(g, x + 4, y + 3, (d1 - d0 + 1) * 128 - 8, rh - 7, c, 8); para(g, s, x + ((d1 - d0 + 1) * 128) / 2, y + rh / 2, (d1 - d0 + 1) * 128 - 16, rh - 9, d1 > d0 ? 25 : 21, C.ink, { b: 600, lh: 1.08 }); };
-    if (r.all) { cell(0, r.friday === undefined ? 5 : 4, r.all, col[r.kind]); if (r.friday) cell(5, 5, r.friday, '#e6d9f5'); } else r.days.forEach((s, d) => cell(d, d, s, col[r.kind]));
+    const cell = (d0, d1, s, c) => { const x = X(d1); box(g, x + 4, y + 3, (d1 - d0 + 1) * CW - 8, rh - 7, c, 8); para(g, s, x + ((d1 - d0 + 1) * CW) / 2, y + rh / 2, (d1 - d0 + 1) * CW - 16, rh - 9, d1 > d0 ? 25 : 21, C.ink, { b: 600, lh: 1.08 }); };
+    if (r.all) cell(0, 4, r.all, col[r.kind]); else r.days.forEach((s, d) => cell(d, d, s, col[r.kind]));
   });
-  g.fillStyle = grad(g, y0, 520, '#294a6a', '#14283d'); rr(g, 16, y0 + 3, 122, 392, 12); g.fill(); g.save(); g.translate(96, 321); g.rotate(Math.PI / 2); txt(g, WEEK.shabbat, 0, 0, 58, C.gold, { b: 800 }); txt(g, WEEK.shabbatSub, 0, 50, 24, '#cfe0ee', { b: 500 }); g.restore();
-  for (const [x, y] of [[36, 146], [120, 150], [40, 496], [116, 500], [30, 170]]) dot(g, x, y, 2.5, C.gold);
   txt(g, WEEK.foot, 512, 546, 23, '#7a5a34', { max: 980, b: 600 }); g.restore();
 }
 /** לוח מחיק: state.ideas = מזהים */

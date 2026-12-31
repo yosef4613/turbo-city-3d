@@ -79,6 +79,7 @@ export function missionBrief(def, opt = {}) {
   if (B.where) out.places = [].concat(B.where);
   if (B.vehicles) { out.vehicles = B.vehicles.slice(); out.driving = true; }
   if (B.keys) out.keys = B.keys;
+  if (B.time) out.time = String(B.time); // מה מגביל את הזמן, כשאין שעון (m44: היאכטה נסחפת)
   // משימות צד: ההצעה (quote) כבר יודעת את הזמן
   if (!out.timeSec && def.quote && num(def.quote.timeLimit)) out.timeSec = num(def.quote.timeLimit);
   return out;

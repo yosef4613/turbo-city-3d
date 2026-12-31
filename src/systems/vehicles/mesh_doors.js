@@ -5,20 +5,21 @@
 import { lin } from './geo.js';
 import { surf } from './body.js';
 import { doorPlan } from './trim.js';
+import { trunkInfo } from './trunk_plan.js';
 
 const KEYS = [['pos', 3], ['nor', 3], ['uv', 2], ['col', 3], ['msk', 1], ['mr', 2], ['grp', 1], ['ao', 1], ['tint', 1]];
-const N = 17, GRP = 14; // המקום של grp ברשומה
+const N = 17; export const GRP = 14; // המקום של grp ברשומה
 const EPS = 2e-4;
 
-function read(B, i) {
+export function read(B, i) {
   const r = new Float64Array(N); let o = 0;
   for (const [k, w] of KEYS) { const a = B['_' + k]; for (let j = 0; j < w; j++) r[o++] = a[i * w + j]; }
   return r;
 }
-function write(B, i, r) { let o = 0; for (const [k, w] of KEYS) { const a = B['_' + k]; for (let j = 0; j < w; j++) a[i * w + j] = r[o++]; } }
+export function write(B, i, r) { let o = 0; for (const [k, w] of KEYS) { const a = B['_' + k]; for (let j = 0; j < w; j++) a[i * w + j] = r[o++]; } }
 const mix = (a, b, t) => { const r = new Float64Array(N); for (let i = 0; i < N; i++) r[i] = i === GRP ? a[i] : a[i] + (b[i] - a[i]) * t; return r; };
 // חיתוך מצולע במישור: [בפנים, בחוץ]
-function split(P, f) {
+export function split(P, f) {
   const v = P.map(f);
   if (v.every((x) => x > -EPS)) return [P, null];
   if (v.every((x) => x < EPS)) return [null, P];
@@ -78,14 +79,14 @@ function cutRange(B, from, to, list, half, want, mark, clear) {
 /** הצירים לשיידר, והידית / הקצוות לתנועה של הדמויות: [z, x] לציר; at — [z הקצה הקדמי, z הקצה האחורי, גובה הידית, z הידית, x הידית] */
 export function hingesOf(S, info, h = S.L / 2) {
   const P = doorPlan(S, info);
-  if (!P) return null;
+  if (!P) return null; // t — תא המטען (trunk_plan.js); במשאית — mesh_car.js, לפי הרכב השלם
   const sf = surf(S), dm = info.d, yH = dm.belt - (dm.H > 2.2 ? 0.2 : 0.085);
   const one = (q) => {
     let x = 0; for (let k = 0; k <= 6; k++) x = Math.max(x, sf.sideX(q.c0, q.y0 + (dm.belt - q.y0) * (k / 6)));
     const d = q.c1 - 0.2;
     return { z: q.c0 - h, x: x + 0.004, z1: q.c1 - h, hy: yH, hz: d - h, hx: sf.sideX(d, yH) + 0.02 };
   };
-  return { f: one(P.front), r: P.rear ? one(P.rear) : null };
+  return { f: one(P.front), r: P.rear ? one(P.rear) : null, t: info.cabOnly ? null : trunkInfo(S, info, h) };
 }
 
 const INK = { c: lin('#0b0c0e'), m: 0 }, RUB = { c: lin('#141518'), m: 0 }, STEEL = { c: lin('#a9b0b6'), m: 0 }, STEP = { c: lin('#24272b'), m: 0 };
@@ -94,8 +95,9 @@ export function finishDoors(S, info, B, nTrim, K) {
   const P = doorPlan(S, info);
   if (!P) return;
   const sf = surf(S), h = S.L / 2, dm = info.d, list = P.list;
-  const row = (d, i) => { const [a, b, t] = S.tableAt(d); return [a.pts[i][0] + (b.pts[i][0] - a.pts[i][0]) * t, a.pts[i][1] + (b.pts[i][1] - a.pts[i][1]) * t]; };
-  const onSide = (x, y, d) => d > P.front.c0 - 0.5 && d < S.L - 0.2 && y > P.y0 - 0.1 && y < row(d, 16)[1] - 0.004 && x > sf.sideX(d, y) - 0.03 && x < sf.sideX(d, y) + 0.05;
+  const row = (d, i) => { const [a, b, t] = S.tableAt(d); if (i === 16 && S.nu && S.nu.winTop && S.nu.lip) { const p = row(d, 15); return [p[0], p[1] + 0.035]; } return [a.pts[i][0] + (b.pts[i][0] - a.pts[i][0]) * t, a.pts[i][1] + (b.pts[i][1] - a.pts[i][1]) * t]; };
+  // רכב פתוח מ-looks_c: עמוד השמשה מעל הדלת נשאר בגוף
+  const onSide = (x, y, d) => d > P.front.c0 - 0.5 && d < S.L - 0.2 && y > P.y0 - 0.1 && y < row(d, S.nu && S.nu.top && P.open ? 11 : S.nu && S.nu.winTop ? 15 : 16)[1] - 0.004 && x > sf.sideX(d, y) - 0.03 && x < sf.sideX(d, y) + 0.05;
   const far = (code, g) => g + 100 * code, own = (code) => code, all = () => true;
   const nD = B.detail.n;
   cutRange(B.shell, 0, nTrim.shell, list, h, onSide, own, 8);

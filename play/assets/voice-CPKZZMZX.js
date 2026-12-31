@@ -1,0 +1,1 @@
+function e(e,t,n,r){if(!n)return;let i=`sky.`+r;e(`audio`,`recorded`,i)&&!e(`audio`,`speaking`)?e(`audio`,`say`,t,n,{lineId:i}):e(`ui`,`subtitle`,t,n,1900+n.length*55)}export{e as t};

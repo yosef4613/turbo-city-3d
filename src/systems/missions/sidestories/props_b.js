@@ -195,10 +195,10 @@ registerProp('container_big', (o = {}) => {
   f.box(W, 0.16, L, 0, 0.08, 0, '#2b2f33').box(0.07, H - 0.2, L, -W / 2 + 0.035, H / 2 + 0.05, 0, col).box(0.07, H - 0.2, L, W / 2 - 0.035, H / 2 + 0.05, 0, col).box(W, 0.07, L, 0, H - 0.035, 0, col).box(W, H - 0.2, 0.07, 0, H / 2 + 0.05, -L / 2 + 0.035, col).box(W - 0.14, 0.03, L - 0.1, 0, 0.18, 0, '#8a6a45');
   for (let z = -L / 2 + 0.25; z < L / 2 - 0.1; z += 0.3) for (const x of [-W / 2 - 0.015, W / 2 + 0.015]) f.box(0.04, H - 0.4, 0.14, x, H / 2 + 0.02, z, dk);
   for (const x of [-W / 2 + 0.07, W / 2 - 0.07]) for (const z of [-L / 2 + 0.07, L / 2 - 0.07]) f.box(0.16, H, 0.16, x, H / 2, z, '#3a1c17');
-  const fb = forge(); for (let i = 0; i < 20; i++) bikeInto(fb, (i % 2 ? 0.52 : -0.52), 0.2 + Math.floor(i / 10) * 0.86, L / 2 - 1.1 - (i % 10 >> 1) * 0.72, Math.PI / 2 + (i % 3 - 1) * 0.05);
+  // 20 האופניים (~25 מ"ש) נבנים רק כשהמכולה נפתחת: כמה בכל צעד בזמן שהמנעול נופל, ולכל המאוחר כשהדלת זזה
+  let fb = forge(), nb = 0, bikes = null; const load = (n) => { if (bikes) return; for (const e = Math.min(20, nb + n); nb < e; nb++) { const i = nb; bikeInto(fb, (i % 2 ? 0.52 : -0.52), 0.2 + Math.floor(i / 10) * 0.86, L / 2 - 1.1 - (i % 10 >> 1) * 0.72, Math.PI / 2 + (i % 3 - 1) * 0.05); } if (nb === 20) { bikes = fb.mesh(); fb = null; bikes.visible = false; p.group.add(bikes); } };
   f.box(2.1, 0.04, 4.2, 0, 1.03, 0.2, '#a9865a');
   const p = wrap(f.mesh(), [W, H, L], { heavy: true, hand: 1.25, reach: L / 2 + 0.5, inside: { x: 0, y: 1.1, z: L / 2 - 1 }, focus: { x: 0, y: 1.3, z: L / 2 } });
-  const bikes = fb.mesh(); p.group.add(bikes); // מאחורי דלתות סגורות לא מציירים אותם (23 אלף משולשים, ועוד פעם בצל)
   const num = board(1.0, 0.42, 384, (g, w, h) => { g.fillStyle = col; g.fillRect(0, 0, w, h); text(g, o.number || '118', w / 2, h / 2, 130, '#fff4dc', 900, 'ltr'); });
   const doors = [-1, 1].map((sd) => {
     const d = new THREE.Group(), q = forge().box(W / 2 - 0.03, H - 0.28, 0.07, (-sd * W) / 4, 0, 0, col);
@@ -216,7 +216,7 @@ registerProp('container_big', (o = {}) => {
   p.open = (k) => {
     const a = Math.min(1, k / 0.3), b = Math.max(0, (k - 0.35) / 0.65), one = !(k > 0) && !!shut.parent; shut.visible = one; for (const m of parts) m.visible = !one;
     lock.position.y = 1.2 - 1.12 * a * a; lock.rotation.z = a * 1.3;
-    doors[0].rotation.y = -b * 1.9; doors[1].rotation.y = b * 1.9; bikes.visible = b > 0;
+    doors[0].rotation.y = -b * 1.9; doors[1].rotation.y = b * 1.9; if (k > 0) load(b > 0 ? 20 : 2); if (bikes) bikes.visible = b > 0; // מאחורי דלתות סגורות לא מציירים אותם (23 אלף משולשים, ועוד פעם בצל)
   };
   p.open(o.opened ? 1 : 0);
   return p;

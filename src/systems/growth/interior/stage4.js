@@ -4,6 +4,7 @@
 // התאים: 1 תיקון ושדרוגים (מתקן הרמה, רכב מורם 1.6 מ') · 2 שירות (בור) · 3 קבלת רכב גרור · 4 מנוע וגיר (מנוף מנועים, ריתוך) · 5 אבחון ממוחשב · 6 ליטוש וניקיון
 // · 7 צמיגים וחישוקים · 8 מבחן כוח (דינמומטר) · 9 תא צבע (סגור, זכוכית). מאחור: מחסן חלקים עם מדפים ומלגזה, קיר כלים, חדר צמיגים. קבלה, לקוחות, קפה, קיר "לוח עבודות".
 // הפריסה המלאה: data/garage/interiors.json, docs/v2/garage_interiors/LAYOUTS.md. כל הדמויות גברים/ילד אחד.
+import { turboSign } from '../../../shared/turbo_mark.js';
 import { FACE } from './kit.js';
 import {
   C, at, THREE, mbox, solid, foldAll, sofa, chair, officeChair, table, desk, counter, plant, clock, noticeBoard, lockerRow, showerStall, basin, pillar, gateFrame, bayLabel, drain,
@@ -276,10 +277,7 @@ export function* build(K, opt = {}) { // yield — נשימה בין חלק לח
   yield;
   // קיר הקבלה: לוחות עץ אנכיים, לוגו גדול ופס אור
   { const u = unit(K, 55.2, HZ1, Math.PI), n = 46; u.box(0, 0, 0.04, 21.6, 0.06, 5.2, '#4a2f1c', 'wood'); for (let k = 0; k < n; k++) u.box(-10.7 + k * 0.4755, 0.1, 0.09, 0.2, 0.05, 5.0, k % 7 === 3 ? '#8a5a34' : '#77492a', 'wood'); u.box(0, 5.2, 0.12, 21.6, 0.2, 0.06, '#ffe9bd', 'glow'); u.box(-0.3, 1.28, 0.16, 9.3, 0.06, 3.3, '#0a141d', 'paint'); }
-  K.sign(55.5, 1.33, HZ1 - 0.24, 9, 3.2, (g, w, h) => {
-    g.fillStyle = '#0a141d'; g.fillRect(0, 0, w, h); g.fillStyle = C.turbo; g.fillRect(0, h * 0.82, w, h * 0.18); g.fillStyle = C.yel; g.fillRect(0, h * 0.78, w, h * 0.04);
-    g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = C.yel; g.font = `900 ${h * 0.46}px Arial`; g.fillText('טורבו', w / 2, h * 0.38); g.fillStyle = '#eaf2f8'; g.font = `700 ${h * 0.12}px Arial`; g.fillText('מוסך · שירות · חילוץ · צוות', w / 2, h * 0.66);
-  }, FACE.door, [0.7, 0.8], 1024);
+  K.sign(55.5, 1.33, HZ1 - 0.24, 9, 3.2, (g, w, h) => turboSign(g, w, h, { sub: 'מוסך · שירות · חילוץ · צוות', full: true }), FACE.door, [0.7, 0.8], 1024);
   yield;
   // לוח מפתחות: ארון עץ עם תאים ומפתחות תלויים
   { const u = unit(K, 47.3, HZ1 - 0.16, Math.PI); u.box(0, 1.0, 0, 3.2, 0.14, 1.6, '#5a3a22', 'wood'); u.box(0, 1.06, 0.06, 3.0, 0.04, 1.48, '#23344a', 'fabric'); for (let r = 0; r < 4; r++) { u.box(0, 1.38 + r * 0.35, 0.09, 3.0, 0.03, 0.02, '#c9a24a', 'gold'); for (let k = 0; k < 12; k++) { if ((k * 5 + r * 3) % 7 === 0) continue; const X = -1.38 + k * 0.25; u.box(X, 1.25 + r * 0.35, 0.095, 0.05, 0.012, 0.07, ['#1b1d20', '#2f7fe0', '#c8312b', C.yel][(k + r) % 4], 'rubber'); u.box(X, 1.18 + r * 0.35, 0.095, 0.02, 0.008, 0.08, '#d5dade', 'chrome'); } } }

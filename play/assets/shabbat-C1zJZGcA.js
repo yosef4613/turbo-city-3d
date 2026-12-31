@@ -1,0 +1,1 @@
+var e=[`ראשון`,`שני`,`שלישי`,`רביעי`,`חמישי`],t=e=>((Math.floor(e||1)-1)%5+5)%5,n=n=>`יום `+e[t(n)],r=()=>!1,i=(e,t)=>({day:e,tod:t});export{t as i,r as n,i as r,n as t};

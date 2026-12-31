@@ -82,11 +82,12 @@ export const SETS = [
   { id: 'white', name: 'חולצה לבנה, מכנסיים כהים', shirt: 'shirt-white', trousers: 'tr-dark' },
   ...[['blue', 'חולצה תכלת, מכנסיים כחולים', '#9dbfe0', '#1f2c47', '#2a1c14'], ['navy', 'חולצת עבודה כחולה', '#2c4a78', '#2b2d31', '#15110e'], ['turbo', 'חולצת צוות טורבו', '#f5b700', '#22262d', '#15110e'],
     ['green', 'חולצה ירוקה, מכנסי חאקי', '#3f6b52', '#8a7a5c', '#4a3322'], ['gray', 'חולצה אפורה, מכנסיים שחורים', '#8f969e', '#17191d', '#15110e']].map(([id, name, a, b, belt]) => {
-    const [sn, tn] = name.includes(',') ? name.split(', ') : [name, 'מכנסי עבודה כהים']; ITEMS.push({ ...it('home-' + id + '-s', 'shirt', 'home', sn, 0, { outfit: { shirt: a } }), home: true }, { ...it('home-' + id + '-t', 'trousers', 'home', tn + (id === 'turbo' ? ' (טורבו)' : ''), 0, { outfit: { trousers: b, belt } }), home: true });
+    const [sn, tn] = name.includes(',') ? name.split(', ') : [name, 'מכנסי עבודה כהים']; ITEMS.push({ ...it('home-' + id + '-s', 'shirt', 'home', sn, 0, { outfit: { shirt: a, ...(id === 'turbo' ? { emblem: 1 } : {}) } }), home: true }, { ...it('home-' + id + '-t', 'trousers', 'home', tn + (id === 'turbo' ? ' (טורבו)' : ''), 0, { outfit: { trousers: b, belt } }), home: true });
     return { id, name, shirt: 'home-' + id + '-s', trousers: 'home-' + id + '-t' };
   }),
 ];
-const SOLD_ALSO = { hats: new Set(['hat-black', 'hat-grey', 'cap-blue', 'kippah-black', 'kippah-navy', 'kippah-large']) };
+const SOLD_ALSO = { hats: new Set(['hat-black', 'hat-grey', 'cap-blue', 'kippah-black', 'kippah-navy', 'kippah-large']),
+  halifa: new Set(['suit-black', 'suit-navy', 'suit-grey', 'vest-black', 'vest-wine', 'coat-blue', 'coat-olive', 'tr-dark', 'tr-black', 'tr-navy', 'tie-blue', 'tie-wine', 'tie-silver']), hultza: new Set(['shirt-white', 'shirt-sky', 'shirt-cream', 'shirt-blue', 'shirt-grey', 'shirt-green', 'tie-blue', 'tie-wine', 'tie-silver']) }; // r9-shops: חליפות וחולצות
 const SERVICE = new Set(['haircut', 'steam']); // נעשה במקום: לא נכנס לארון
 export const BY_ID = new Map(ITEMS.map((x) => [x.id, x]));
 export const BASE = { shirt: 'shirt-white', trousers: 'tr-dark', kippah: 'kippah-black', shoes: 'shoes-black', hair: 'hair-short', beard: 'beard-short' };

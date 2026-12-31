@@ -9,6 +9,7 @@ import { createFleet } from './fleet.js';
 import { createOps } from './ops.js';
 import { loadRows } from './fleet_rows.js';
 import { createGround } from './ground/index.js';
+import { createNoseLoad } from './bigload.js';
 
 /** משחק חדש מתחיל ליד הרחבה (core/main.js): השורות הגמורות של אטלס הצי (עם הלוגואים) מצוירות ב-Worker מתחילת העלייה */
 let early = null;
@@ -23,14 +24,14 @@ export function hasField(world) { try { return !!airportLayout(world); } catch {
 // rowsP — ההבטחה שלהן, אם עוד לא הגיעו
 export function withAirport(transit, { ctx, world, root, pre = null, finals = null, rowsP = null, co = null }) {
   if (!transit) return transit;
-  let fleet = null, ops = null, layout = null, ground = null;
+  let fleet = null, ops = null, layout = null, ground = null, nose = null;
   try {
     layout = airportLayout(world);
     if (!layout) return transit;
     fleet = createFleet({ ctx, root, layout, pre, finals, rowsP });
     // שירותי הקרקע (סבב קרקע חי לכל מטוס בעמדה) — אם נכשלים, השדה ממשיך בלעדיהם
     try { ground = createGround({ ctx, root, layout }); } catch (e) { ctx.warn('שירותי הקרקע לא נבנו: ' + (e && e.message)); ground = null; }
-    ops = createOps({ ctx, layout, fleet, emit: (type, p) => ctx.emit(type, p), ground: ground ? ground.sim : null });
+    ops = createOps({ ctx, layout, fleet, emit: (type, p) => ctx.emit(type, p), ground: ground ? ground.sim : null, nose: (nose = createNoseLoad({ ctx, root, layout })) });
   } catch (e) {
     ctx.warn('שדה התעופה לא נבנה: ' + (e && e.message));
     try { if (fleet) fleet.dispose(); } catch { /* מתעלמים */ }
@@ -130,7 +131,7 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
     return { ...c, planes, ground: groundJob, atc: ops.atc }; // atc — המשמרת במגדל הפיקוח (r5-careers)
   };
   out.snapshot = function () { return { ...transit.snapshot(), airport: ops.snapshot(), airportDraw: fleet.stats(), groundDraw: ground ? ground.stats() : null }; };
-  out.dispose = function () { try { ops.dispose(); fleet.dispose(); if (ground) ground.dispose(); } catch { /* מתעלמים */ } transit.dispose(); };
+  out.dispose = function () { try { ops.dispose(); fleet.dispose(); if (nose) nose.dispose(); if (ground) ground.dispose(); } catch { /* מתעלמים */ } transit.dispose(); };
   out.airport = { layout, ops, fleet, ground };
   return out;
 }

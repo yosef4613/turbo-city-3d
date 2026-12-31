@@ -69,7 +69,7 @@ export function createRoadside({ ctx, call, lines, info }) {
 
   // ---------- הכלים של ההפתעות ----------
   function kit(sh, path, q) {
-    const r = rigs.get(sh.id), once = new Set(), bag = [], L = path && runLengths(path), K = sh.scale || 1, O = { x: 0, z: 0, h: 0 }; if (q) { O.x = q.x; O.z = q.z; O.h = q.h; }
+    const r = rigs.get(sh.id), once = new Set(), bag = []; let L = path && runLengths(path); const K = sh.scale || 1, O = { x: 0, z: 0, h: 0 }; if (q) { O.x = q.x; O.z = q.z; O.h = q.h; }
     const S = {
       E, q, rig: r, side: q ? q.side : 1, mem: mem(sh.id), p: P, near: 999, y0: q ? groundY(E, q.x, q.z) : 0, world: world(), night, rain, hushed: false,
       once(k, ok = true) { if (!ok || once.has(k)) return false; once.add(k); return true; },
@@ -93,13 +93,15 @@ export function createRoadside({ ctx, call, lines, info }) {
       solid(a, R, h) { const C = ctx.api('city'), b = C.addSolid && C.addSolid({ minX: a.x - R, maxX: a.x + R, minZ: a.z - R, maxZ: a.z + R, y0: groundY(E, a.x, a.z), y1: groundY(E, a.x, a.z) + h }); return () => { if (b) C.removeSolid(b); }; },
       /** רכב שנוסע לפני השחקן בקצב נוח עד שראו אותו, ואז נוסע לדרכו */
       car(type, o) {
+        // המסלול לאתר ההפתעה (560 מ') קצר מדי לרכב שמלווה את השחקן ואז מתרחק ממנו: הרכב הגיע לסופו ונעמד באמצע הנתיב (r8-north)
+        { const far = route(1700); if (far) { const fl = runLengths(far); if (fl[fl.length - 1] > L[L.length - 1]) { path = far; L = fl; } } }
         let s0 = 0, W = null, c = null; for (let m = 150; m < 226 && !W; m += 8) { const a = along(path, L, m), w = roadAt(E, a.x, a.z), b = along(path, L, m - 60); if (!w || w.bridge || m > L[L.length - 1] - 210 || Math.cos(a.heading - b.heading) < 0.94) continue; const x = a.x + Math.cos(a.heading) * w.lane, z = a.z + Math.sin(a.heading) * w.lane; if (!V().nearest(x, z, 10)) { W = w; s0 = m; } }
         if (!W) return null; c = roadCar(E, type, path, s0, W.lane, o); if (!c) return null; bag.push(() => { const v = V().get(c.vid); if (v && P.vid !== c.vid) c.dispose(); });
         let seen = 0, wrap = 0; const M = { v: c.v, away: false, object: () => V().object3d(c.vid),
           go(dt) {
             const v = c.get(); if (!v) { M.away = true; return; } M.v = v; const near = hyp(v.x - P.x, v.z - P.z), al = S.ahead(v), w = roadAt(E, v.x, v.z) || W; if (near < 55 && al > 0) seen += dt;
             if ((wrap -= dt) < 0) { wrap = 0.6; const ob = M.object(); if (ob) for (const k of ob.children) if (k.name === 'brands-wrap') k.visible = false; }
-            if (seen > 15 || c.end || (al < 0 && near > 30)) M.leave = true; const target = M.leave ? 23 : near > 60 ? 4.5 : near > 32 ? o.speed : Math.max(o.speed, Math.min(12, Math.abs(P.speed) - 1)); c.drive(dt, target, w.lane); if (M.leave && near > 150) M.away = true;
+            if (seen > 15 || c.end || (al < 0 && near > 30)) M.leave = true; const stopHere = c.total - c.s < 60, target = M.leave ? 23 : near > 60 ? 4.5 : near > 32 ? o.speed : Math.max(o.speed, Math.min(12, Math.abs(P.speed) - 1)); c.drive(dt, target, stopHere ? Math.max(w.lane, w.hw - 0.9) : w.lane); if (M.leave && near > 150) M.away = true;
           } }; return M;
       },
       follow(o) { r.root.position.copy(o.position); r.root.quaternion.copy(o.quaternion); },

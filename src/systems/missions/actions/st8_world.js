@@ -256,7 +256,7 @@ function stovesIn(W) {
   const m = B.mesh({ r: 0.85, shadow: false }); W.G.add(m); W.own.push(...m.userData.own); W.tent = m; const c = (r, f) => { const p = loc(o, r, f); return [p.x, p.z]; }; W.boxes([c(-2.3, -1.2), c(2.3, -1.2), c(2.3, -0.3), c(-2.3, -0.3)], y, 1.1);
 }
 function giftsIn(W) {
-  if (W.gifts) return; const L = ctx.api('missions').flag('ch8_gifts'); W.gifts = []; (Array.isArray(L) ? L : []).slice(0, 3).forEach((q, i) => { const a = 2.35 + i * 0.62, x = VILLAGE.x + Math.sin(a) * 8.6, z = VILLAGE.z - Math.cos(a) * 8.6, g = makeGood(q.kind, 2); g.position.set(x, groundY(W.E, x, z), z); g.rotation.y = Math.PI - a; W.G.add(g); W.gifts.push(g); W.own.push({ dispose: () => g.userData.dispose() }); W.boxes([[x - 0.8, z - 0.8], [x + 0.8, z - 0.8], [x + 0.8, z + 0.8], [x - 0.8, z + 0.8]], groundY(W.E, x, z), 0.8); });
+  if (W.gifts) return; const L = ctx.api('missions').flag('ch8_gifts'); W.gifts = []; (Array.isArray(L) ? L : []).filter((q) => !q.fetch).slice(0, 3).forEach((q, i) => { const a = 2.35 + i * 0.62, x = VILLAGE.x + Math.sin(a) * 8.6, z = VILLAGE.z - Math.cos(a) * 8.6, g = makeGood(q.kind, 2); g.position.set(x, groundY(W.E, x, z), z); g.rotation.y = Math.PI - a; W.G.add(g); W.gifts.push(g); W.own.push({ dispose: () => g.userData.dispose() }); W.boxes([[x - 0.8, z - 0.8], [x + 0.8, z - 0.8], [x + 0.8, z + 0.8], [x - 0.8, z + 0.8]], groundY(W.E, x, z), 0.8); });
 }
 export const bridge = (on) => { if (W) { if (on) bridgeOn(W); else bridgeOff(W); } };
 export function hold(k) { if (!W) return null; W.held = k; k.onDispose(() => { if (W && W.held === k) { W.held = null; state(false); } }); return W; }

@@ -17,6 +17,7 @@ import { buildPath } from '../routes.js';
 import { pointAlong, polyLength, progressOn } from '../roadnet.js';
 import { registerMark } from './world.js';
 import { condOk } from './cond.js';
+import { weekday } from '../../../shared/shabbat.js';
 import { REAL, D, clamp, lerp, headingOf, fwdX, fwdZ, createCam, sideShot, lockPlayer, sfx, npcPath, showMeter } from '../actions/ch34_kit.js';
 import { makeProp, canvasTex, plane, text } from '../actions/props.js';
 import './props_b.js';
@@ -512,11 +513,11 @@ export const HANDLERS = { ss_fly, ss_room, ss_bus, ss_people, ss_busride, ss_esc
 // השעה מתקדמת עם הסיפור: מוקדם מהשעה הזאת — קופצים אליה, מאוחר — לא נוגעים
 const dusk = (h) => ({ enter(M, s, st, E) { const c = api(E, 'core'); if (c && c.setTime && E.tod() < h) c.setTime(h); } });
 
-// הסיפור קורה ביום שישי: בתחילתו הלוח מתקדם אל יום שישי הקרוב (יום 1 = ראשון), באותה שעה
-const friday = { enter(M, s, st, E) { const c = api(E, 'core'), n = c && c.time ? c.time() : null; if (!n || !c.setTime) return; const k = (5 - ((n.day - 1) % 7) + 7) % 7; if (k) c.setTime(n.tod, n.day + k); } };
+// הסיפור קורה ביום חמישי: בתחילתו הלוח מתקדם אל יום חמישי הקרוב (shared/shabbat.js), באותה שעה
+const thursday = { enter(M, s, st, E) { const c = api(E, 'core'), n = c && c.time ? c.time() : null; if (!n || !c.setTime) return; const k = 4 - weekday(n.day); if (k) c.setTime(n.tod, n.day + k); } };
 
 export const HOOKS = {
-  'ss_gemach.tow': friday,
+  'ss_gemach.tow': thursday,
   'ss_gemach.keys': { enter(M, s, st, E) { const vid = M.vehicles.gemach_van; if (vid && E.vehicle(vid) && s.van) V(E).teleport(vid, { x: s.van.x, z: s.van.z, heading: s.van.h }); } },
   'ss_station.sit': dusk(17.7),
   // המדבקה הגדולה של גדעון על הרכב האדום

@@ -39,6 +39,7 @@ export function createMenus(U) {
       if (has) confirm('משחק חדש?', 'המשחק השמור יימחק ותתחילו מההתחלה — מהטרמינל בשדה התעופה.', 'כן, מההתחלה', () => U.menuNewGame());
       else U.menuNewGame();
     }, has ? '' : 'primary'));
+    items.push(btn('חדרי בריחה', () => { const saved = ['auto', 'slot1', 'slot2', 'slot3'].some((q) => U.api('core', 'hasSave', q)); U.escapeHall({ title: true, saved, resume: () => { if (!U.titleAction('continue')) U.menuContinue(); }, onClose: () => { if (M.screen === 'title') nav.setScope(scrTitle, true); } }); }));
     items.push(btn('הגדרות', () => go('settings')));
     ttlMenu.replaceChildren(...items);
   }
@@ -62,6 +63,7 @@ export function createMenus(U) {
         btn('מפת העיר', () => U.menuMap(), '', h('span', { class: 'k', text: 'M' })),
         btn('הגדרות', () => go('settings')),
         btn('שמירה', () => { const ok = U.doSave('auto'); U.toast(ok ? 'המשחק נשמר' : 'השמירה נכשלה', { kind: ok ? 'ok' : 'warn', icon: 'save' }); buildPause(); }),
+        btn('חדרי בריחה', () => U.escapeHall()),
         btn('מצב צילום', () => U.menuPhoto(), '', h('span', { class: 'k', text: 'O' })),
         btn('תפריט ראשי', () => U.menuTitle()))),
     pzCards); // המקשים — בשורה הקבועה (help/), לא פעמיים

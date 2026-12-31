@@ -422,10 +422,10 @@ const CASES = {
     let txt = ''; const ok = await B.waitFor(() => { const g = M.guide(); txt = (g.hint || g.where || '') + ' ' + document.querySelector('.tcui').textContent.match(/סע אחרי הרכב האפור[^F]{0,60}|$/)[0]; return /סע אחרי הרכב האפור/.test(txt); }, 150, 60);
     const q = M.guide().point; out.push(['עומדים: רמז על המסך', ok, txt.slice(0, 90)], ['והכיוון אל האפור', !!q && q.label === 'הרכב האפור']); return out;
   }),
-  // החלטות 30.12: h2 נשארת באותו ערב ולא נכנסת לשבת · g3: ריבי מדברת מול המגרש הריק · הסירה של גדעון שחורה · נסים: לכל היותר 8 דגים
+  // החלטות 30.12: h2 נשארת באותו ערב · g3: ריבי מדברת מול המגרש הריק · הסירה של גדעון שחורה · נסים: לכל היותר 8 דגים
   eve_day: async (h) => h.ev(async () => {
     const { M, T } = B, out = (B.rows = []), C = T.api('core');
-    for (const [name, day, tod, max] of [['יום שישי, 15:00', 6, 15, 17]]) { // הבית גדל פעם אחת בכל דף: הקשה מבין המקרים
+    for (const [name, day, tod, max] of [['היום השישי, 15:00', 6, 15, 24]]) { // הבית גדל פעם אחת בכל דף: הקשה מבין המקרים
       await B.clean(); await B.begin('h2', 1); B.P.teleport(3372, 807, 0); C.setTime(tod, day); await B.waitFor(() => (M.active() || {}).phase === 'film', 30); await B.waitFor(() => (M.active() || {}).stepId === 'h2.s3', 40, 6); const b = C.time(), at = (M.active() || {}).stepId;
       out.push([`h2: ${name} — אותו יום, רק קדימה`, at === 'h2.s3' && b.day === day && b.tod >= tod + 1.3 && b.tod <= max, `יום ${b.day} ${b.label} ${at}`]);
     } return out;

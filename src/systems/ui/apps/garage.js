@@ -3,6 +3,7 @@
 // לרכב המסתובב מול המוסך) והטלפון מתכווץ ל"כרטיס תצוגה" נמוך (data-mode='preview') — קנה / ביטול, וחצים לפריט הבא.
 // ליד המוסך (garageView().open), כשפותחים ב-F או מהטלפון — "מסך המוסך": פאנל רחב בצד ימין (data-mode='garage') עם זאב.
 // הנתונים כולם מ-economy (garageView, הקטלוגים). עדכון ה-DOM רק באירועים (garage:* / money:changed), לא בכל פריים.
+import { logoEl } from '../../../shared/turbo_mark.js';
 import './garage.css';
 import { takeCar } from './take_car.js';
 import { carShot, dropShots } from './car_shot.js';
@@ -147,12 +148,12 @@ export default function createGarage(K) {
       return h('div', { class: 'gr-hero' },
         h('div', { class: 'top' },
           avatarEl(zeev, 58, { glow: true }),
-          h('div', { class: 'tt' }, h('small', { text: placeText() }), h('b', { text: 'המוסך של טורבו' })),
+          h('div', { class: 'tt' }, h('small', { text: placeText() }), h('b', { text: 'המוסך של טורבו' })), logoEl('emblem', 46),
           h('button', { class: 'gr-x tc-interactive', title: 'סגירה', data: { nav: '1', id: 'g_close' }, on: { click: () => K.close() } }, iconEl('close', 18, tok['tc-ink'], 'ico', 2.4))),
         h('div', { class: 'say' }, h('b', { text: (zeev && zeev.short) || 'זאב' }), h('span', { text: zeevLine(gv) })),
         h('div', { class: 'wallet' }, iconEl('coin', 18, tok['tc-gold'], 'ico', 2), h('span', { text: 'בחשבון' }), money(gv.money)));
     }
-    return h('div', { class: 'gr-zeev' }, avatarEl(zeev, 34), h('span', { class: 'z', text: zeevLine(gv) }), money(gv.money));
+    return h('div', { class: 'gr-zeev' }, avatarEl(zeev, 34), h('span', { class: 'z', text: zeevLine(gv) }), logoEl('emblem', 30), money(gv.money));
   }
   function carCard(gv, wide) {
     const v = gv.vehicle;

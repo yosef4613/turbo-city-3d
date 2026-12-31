@@ -54,3 +54,11 @@ export function ring8(n = 64, off = 0) {
   return o;
 }
 export const near8 = (x, z, r = 0) => Math.abs(x - 1450) < 260 + r && Math.abs(z + 850) < 180 + r;
+/** דרך ל-GPS אל הכפר (tail) וממנו (head), לאורך WAY.nesher — רשת הכבישים נגמרת ב-EDGE. רק אחרי שהדרך במפה (MAP8). כמו farmWay */
+export function villageWay(p, t) {
+  if (!MAP8.open) return null; const N = WAY.nesher, in8 = (q) => near8(q.x, q.z) && q.x < EDGE.x, vil = (q) => Math.hypot(q.x - VILLAGE.x, q.z - VILLAGE.z) < VILLAGE.r + 12, inT = in8(t), inP = in8(p); if (!inT && !inP) return null;
+  const on = (q) => { let b = null, bd = 1e9; for (let i = 0; i < N.length - 1; i++) { const [ax, az] = N[i], dx = N[i + 1][0] - ax, dz = N[i + 1][1] - az, u = Math.max(0, Math.min(1, ((q.x - ax) * dx + (q.z - az) * dz) / (dx * dx + dz * dz))), x = ax + dx * u, z = az + dz * u, d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; b = { i, at: [x, z], s: i + u }; } } return b; };
+  const T = inT ? on(t) : null, P = inP ? on(p) : null, end = [t.x, t.z], me = [p.x, p.z], start = { x: N[0][0], z: N[0][1] };
+  if (T && P) { if (vil(p) && vil(t)) return { tail: [end] }; return { tail: P.s <= T.s ? [P.at, ...N.slice(P.i + 1, T.i + 1), T.at, end] : [P.at, ...N.slice(T.i + 1, P.i + 1).reverse(), T.at, end] }; }
+  return T ? { via: start, tail: [...N.slice(1, T.i + 1), T.at, end] } : { from: start, head: [me, P.at, ...N.slice(0, P.i + 1).reverse()] };
+}

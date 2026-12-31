@@ -1,0 +1,50 @@
+{
+  "id": "balloon", "name": "החייט שלא טס", "giver": "ss_neria", "summary": "סבא של נריה תפר את כל הכדורים בשדה, ואף פעם לא עלה באחד מהם.",
+  "cast": {
+    "ss_neria": { "name": "נריה", "role": "ילד משדה הכדורים", "voice": "Leda", "style": "ילד בן תשע, נלהב, מדבר מהר", "gameVoice": { "pitch": 285, "range": 7, "rate": 6.1, "wave": "triangle", "vibrato": 0.1, "pattern": "up" },
+      "look": { "height": 1.31, "age": 9, "build": { "width": 0.93, "belly": 0 }, "skin": "#ddb08c", "hair": { "style": "short", "color": "#4a3220" }, "outfit": { "top": "shirt", "shirt": "#f07a1a", "main": "#2f3b4a", "trousers": "#2f3b4a" }, "accessories": ["kippah", "peyot"], "anim": { "posture": 0.05, "energy": 0.95, "gesture": "calm" } } },
+    "ss_zusha": { "name": "סבא זושא", "role": "חייט הכדורים", "voice": "Charon", "style": "סבא בן שבעים ושמונה, קול חם ונמוך, מדבר לאט, הומור שקט", "gameVoice": { "pitch": 112, "range": 6, "rate": 4.5, "wave": "triangle", "vibrato": 0.2, "pattern": "flat" },
+      "look": { "height": 1.7, "age": 78, "build": { "width": 0.98, "belly": 0.2 }, "skin": "#d9ab88", "hair": { "style": "short", "color": "#e8e4da" }, "beard": { "style": "full", "color": "#efece4" }, "outfit": { "top": "vest", "shirt": "#f5f1e6", "main": "#5a3a26", "trousers": "#3a3f47" }, "accessories": ["kippah"], "anim": { "posture": 0.3, "energy": 0.35, "gesture": "calm" } } }
+  },
+  "police": false,
+  "start": { "after": ["m05"], "at": { "x": 1656, "z": 274, "h": 3.14, "label": "שדה הכדורים" }, "hours": [7, 17], "hook": { "char": "ss_neria", "shout": { "id": "ss_balloon.01", "char": "ss_neria", "text": "אדוני! אתה יודע לשכנע אנשים? דחוף!" } } },
+  "intro": { "kind": "scene", "lines": [
+    { "id": "ss_balloon.02", "char": "yosef", "text": "תלוי את מי." },
+    { "id": "ss_balloon.03", "char": "ss_neria", "text": "את סבא שלי. הוא תפר את כל הכדורים כאן. ארבעים שנה! והוא אף פעם לא עלה." },
+    { "id": "ss_balloon.04", "char": "yosef", "text": "אולי הוא לא אוהב גובה." },
+    { "id": "ss_balloon.05", "char": "ss_neria", "text": "הוא אומר שהוא עסוק. ארבעים שנה הוא עסוק!" } ] },
+  "steps": [
+    { "id": "box", "type": "take", "hint": "הבא את קופסת החוטים מהדשא", "at": { "x": 1650, "z": 262, "h": 0, "label": "קופסת החוטים" }, "prop": { "kind": "box", "label": "קופסת החוטים" }, "spot": "ground", "keep": false, "lines": [
+      { "id": "ss_balloon.06", "char": "yosef", "text": "חוטים בכל צבע. ובתחתית כרטיס טיסה, מלפני ארבעים שנה. לא מנוקב." } ] },
+    { "id": "walk", "type": "drive_to", "onFoot": true, "hint": "גש אל סבא זושא, ליד הסל", "at": { "x": 1637, "z": 226, "h": 5.4, "label": "סבא זושא" }, "radius": 3 },
+    { "id": "talk", "type": "talk", "foot": true, "hint": "דבר עם סבא זושא", "kind": "scene", "lines": [
+      { "id": "ss_balloon.07", "char": "ss_zusha", "text": "אה, הקופסה שלי. תודה. נריה שלח אותך, נכון? הוא שולח מישהו כל שבוע." },
+      { "id": "ss_balloon.08", "char": "yosef", "text": "מצאתי בפנים כרטיס." },
+      { "id": "ss_balloon.09", "char": "ss_zusha", "text": "קניתי אותו ביום שתפרתי את הכדור הראשון. ואז חשבתי: ואם פספסתי תפר אחד? מאז אני בודק." } ] },
+    { "id": "pick", "type": "choice", "hint": "החלט מה לומר לסבא זושא", "q": "מה אומרים לו?", "flag": "how", "options": [
+      { "id": "try", "label": "\"אני אטוס בכדור שתפרת. תסתכל עליי\"", "lines": [
+        { "id": "ss_balloon.10", "char": "yosef", "text": "אני עולה עכשיו. בכדור שלך. אם פספסת תפר, אני הראשון שיידע." },
+        { "id": "ss_balloon.11", "char": "ss_zusha", "text": "אתה לא עוזר לי לישון, בחור." } ] },
+      { "id": "eyes", "label": "\"מה לבדוק שם למעלה?\"", "lines": [
+        { "id": "ss_balloon.12", "char": "yosef", "text": "אתה העיניים, אני הרגליים. מה בודקים?" },
+        { "id": "ss_balloon.13", "char": "ss_zusha", "text": "התפר הזהוב, ליד הכתר. אם הוא ישר גם למעלה, תגיד לי. רק תגיד לי." } ] } ] },
+    { "id": "fly", "type": "sky_fly", "hint": "טוס בכדור של סבא זושא", "objective": "עלה לסל וטוס מעל 60 מטר", "high": 60, "riding": "רווח — עד 60 מטר, ואז לנחות", "down": "נוחתים: לעזוב את המבער, ו-E לרדת" },
+    { "id": "back", "type": "drive_to", "onFoot": true, "hint": "חזור אל סבא זושא", "at": { "x": 1637, "z": 226, "h": 5.4, "label": "סבא זושא" }, "radius": 4 },
+    { "id": "end", "type": "talk", "foot": true, "hint": "ספר לסבא זושא", "kind": "scene", "lines": [
+      { "id": "ss_balloon.14", "char": "ss_zusha", "text": "נו?", "if": "how=try" },
+      { "id": "ss_balloon.15", "char": "yosef", "text": "אף תפר לא זז. ורואים משם את הבית שלך.", "if": "how=try" },
+      { "id": "ss_balloon.16", "char": "ss_zusha", "text": "ראיתי אותך מלמטה. בפעם הראשונה לא הסתכלתי על התפרים. הסתכלתי עליך.", "if": "how=try" },
+      { "id": "ss_balloon.17", "char": "yosef", "text": "התפר הזהוב ישר כמו סרגל. עד הכתר.", "if": "how=eyes" },
+      { "id": "ss_balloon.18", "char": "ss_zusha", "text": "ארבעים שנה אני שואל את עצמי, ואף אחד לא עלה לבדוק. תודה, בחור.", "if": "how=eyes" },
+      { "id": "ss_balloon.19", "char": "ss_neria", "text": "סבא, אז מחר בבוקר? שנינו?" },
+      { "id": "ss_balloon.20", "char": "ss_zusha", "text": "מחר בבוקר. תביא סוודר. ואת הכרטיס, הוא עוד בתוקף." } ] }
+  ],
+  "reward": { "money": 450 },
+  "world": [
+    { "npc": "ss_neria", "at": { "x": 1656, "z": 274, "h": 3.14 }, "if": "!done", "steps": ["box", "end"] },
+    { "npc": "ss_zusha", "at": { "x": 1638.6, "z": 224.6, "h": 4.2 }, "steps": ["box", "end"] },
+    { "npc": "ss_zusha", "at": { "x": 1667.5, "z": 275, "h": 3.3 }, "if": ["done", "how=try"], "gesture": "wave", "say": [ { "id": "ss_balloon.21", "char": "ss_zusha", "text": "עליתי שבע פעמים מאז. נריה סופר. אני עדיין מביא חוט ומחט, רק ליתר ביטחון." } ] },
+    { "npc": "ss_zusha", "at": { "x": 1667.5, "z": 275, "h": 3.3 }, "if": ["done", "how=eyes"], "say": [ { "id": "ss_balloon.22", "char": "ss_zusha", "text": "בדקתי בעצמי. התפר באמת ישר. אמרת אמת, בחור." } ] },
+    { "npc": "ss_neria", "at": { "x": 1669.2, "z": 275.6, "h": 3.3 }, "if": "done", "say": [ { "id": "ss_balloon.23", "char": "ss_neria", "text": "סבא מחזיק לי את היד למעלה. הוא אומר שזה בשבילי." } ] }
+  ]
+}

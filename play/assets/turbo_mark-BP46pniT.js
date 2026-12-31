@@ -1,0 +1,1 @@
+import"./turbo_logo-llBRPZ9c.js";const e={yellow:`#F5B700`,bright:`#ffc21a`,dark:`#14161a`,red:`#e8402a`,white:`#ffffff`};export{e as t};

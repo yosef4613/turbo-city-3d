@@ -1,0 +1,133 @@
+{
+ "chapter": 9,
+ "version": 1,
+ "note": "פרק 9 (docs/v2/r9-ch9_kit.md), מכונה 134: m51, m52. הבמות: actions/st9_mirrors.js, actions/st9_eagle.js.",
+ "missions": [
+  {
+   "id": "m51",
+   "police": false,
+   "chapter": 9,
+   "order": 9,
+   "name": "המקום שהמים ישנים בו",
+   "giver": "elyakim",
+   "summary": "בדף יש מדרגות שיורדות אל עיגול כחול. במבצר הצוק יש בור מים, ובתוכו חושך. פעם ביום השמש יודעת להיכנס אליו, אם עוזרים לה.",
+   "brief": { "vehicles": ["ברגל, בשביל הנחש"] },
+   "start": {"after": ["m43"], "group": "map9", "at": {"x": 3531.6, "z": 481, "label": "שביל הנחש"}, "time": "dawn", "clock": 0.05, "weather": "clear"},
+   "steps": [
+    {
+     "id": "m51.s1",
+     "type": "show",
+     "stage": "m51_climb",
+     "hint": "עלה אל המבצר לפני שהשמש עולה",
+     "at": {"x": 3531.6, "z": 481, "label": "שביל הנחש"},
+     "quiet": true,
+     "help": "שביל הנחש מתפתל עד השער. Shift — ריצה."
+    },
+    {
+     "id": "m51.s2",
+     "type": "show",
+     "stage": "m51_light",
+     "hint": "העבר את קרן השמש במראות עד המים",
+     "at": {"x": 3574.3, "z": 354.3, "label": "הפתח של הבור"},
+     "quiet": true,
+     "help": "F ליד מראה — מתחילים לסובב. החצים מזיזים את הקרן, ו-F נועל כשהיא במקום.",
+     "lines": [
+      {"id": "m51.01", "char": "elkana", "text": "הקדמתם! מצוין. השמש לא מחכה לאף אחד, והיא נכנסת לבור פעם אחת ביום."},
+      {"id": "m51.02", "char": "elyakim", "text": "מדרגות שיורדות אל עיגול כחול."},
+      {"id": "m51.03", "char": "elkana", "text": "בור המים! תשעים מדרגות. ולמטה חושך, תמיד."},
+      {"id": "m51.04", "char": "yoni", "text": "אז איך רואים שהוא כחול?"},
+      {"id": "m51.05", "char": "elkana", "text": "לא רואים. עד היום."}
+     ],
+     "talk": {
+      "mirrors": {"kind": "scene", "lines": [{"id": "m51.06", "char": "elkana", "text": "שלוש מראות נחושת. ככה האירו פעם, בלי טיפה אחת של שמן."}]},
+      "miss": {"kind": "scene", "lines": [{"id": "m51.07", "char": "elkana", "text": "היא על הקיר. עוד קצת. לאט, היא לא בורחת."}]},
+      "first": {"kind": "scene", "lines": [{"id": "m51.08", "char": "yoni", "text": "היא קפצה! האור קפץ!"}]},
+      "hurry": {"kind": "scene", "lines": [{"id": "m51.09", "char": "elkana", "text": "השמש זזה. אל תמהר. אבל גם אל תדבר."}]},
+      "lit": {"kind": "scene", "lines": [{"id": "m51.10", "char": "yoni", "text": "הבור… דולק."}]},
+      "reveal": {"kind": "scene", "lines": [{"id": "m51.11", "char": "elyakim", "text": "יוסף. יש פה שם."}, {"id": "m51.12", "char": "elyakim", "text": "זה השם שלי."}, {"id": "m51.13", "char": "elkana", "text": "שלושים שנה אני חופר פה. אף פעם לא ראיתי את הקיר הזה מואר."}, {"id": "m51.14", "char": "yosef", "text": "הוא היה פה."}]},
+      "end": {"kind": "scene", "lines": [{"id": "m51.15", "char": "elyakim", "text": "הוא צייר מתחת לשם גם נשר. והנשר בתוך גלים."}, {"id": "m51.16", "char": "yoni", "text": "נשרים לא שוחים."}, {"id": "m51.17", "char": "yosef", "text": "אז צריך לשאול את נחום."}]}
+     }
+    }
+   ],
+   "reward": {"money": 3600},
+   "done": [
+    {"do": "msg", "after": 6, "lines": [{"id": "m51.18", "char": "elyakim", "text": "סבא, מצאתי את השם שלנו. הוא היה בתוך ההר."}, {"id": "m51.19", "char": "shimon", "text": "…תשאיר אותו שם. ותגיד לו שלום."}]}
+   ]
+  },
+  {
+   "id": "m52",
+   "police": false,
+   "chapter": 9,
+   "order": 10,
+   "name": "הנשר שבמים",
+   "giver": "elyakim",
+   "summary": "מתחת לשם שעל הקיר המייסד צייר נשר, ומעליו דגים. \"כוכב הצפון\" הביאה פעם אבן לכיכר, והאבן לא הגיעה.",
+   "brief": { "vehicles": ["הסירה של נחום, ואחר כך מסוק"] },
+   "start": {"after": ["m43", "m51"], "group": "map9", "at": {"x": 985.4, "z": 1180.7, "label": "נחום, במרינה"}, "time": "morning", "clock": 0.08, "weather": "clear"},
+   "steps": [
+    {
+     "id": "m52.s1",
+     "type": "show",
+     "stage": "m52_meet",
+     "hint": "דבר עם נחום במרינה",
+     "at": {"x": 985.4, "z": 1180.7, "label": "נחום, במרינה"},
+     "quiet": true,
+     "lines": [
+      {"id": "m52.01", "char": "elyakim", "text": "ציפור גדולה, ומעליה דגים."},
+      {"id": "m52.02", "char": "nahum", "text": "\"כוכב הצפון\" הביאה פעם אבן לכיכר. האבן לא הגיעה. גם \"כוכב הצפון\" לא."},
+      {"id": "m52.03", "char": "yosef", "text": "איזו אבן?"},
+      {"id": "m52.04", "char": "nahum", "text": "אמרו שהיא נשר. חשבתי שזה סתם סיפור של מלחים."},
+      {"id": "m52.05", "char": "yoni", "text": "אצלנו זה תמיד יוצא נכון."}
+     ]
+    },
+    {
+     "id": "m52.s2",
+     "type": "show",
+     "stage": "m52_dive",
+     "hint": "הרם את הנשר מקרקעית הים",
+     "at": {"x": 700, "z": 2050, "label": "השונית"},
+     "quiet": true,
+     "help": "בסירה: עוצרים מעל השונית. במים: W — קדימה, A ו-D — פונים, Space — למעלה, F — קושרים. בכריות: כל חץ שולח אוויר לצד שלו.",
+     "talk": {
+      "dive": {"kind": "scene", "lines": [{"id": "m52.06", "char": "elyakim", "text": "מה רואים?", "note": "בטלפון"}, {"id": "m52.07", "char": "yosef", "text": "כלום. …עכשיו הכול."}]},
+      "found": {"kind": "scene", "lines": [{"id": "m52.08", "char": "yosef", "text": "הוא פה. שוכב על הצד, ומסתכל למעלה."}]},
+      "lift": {"kind": "scene", "lines": [{"id": "m52.09", "char": "nahum", "text": "לאט. מי שעולה מהר, מתהפך.", "note": "בטלפון"}]},
+      "tilt": {"kind": "scene", "lines": [{"id": "m52.10", "char": "nahum", "text": "הוא נוטה! תן אוויר לצד השני!", "note": "בטלפון"}]},
+      "surface": {"kind": "scene", "lines": [{"id": "m52.11", "char": "yoni", "text": "ציפור! מהים! יוצאים לו מים מהאוזן!"}]}
+     }
+    },
+    {
+     "id": "m52.s3",
+     "type": "show",
+     "stage": "m52_fly",
+     "hint": "הטס את הנשר אל כיכר העיר",
+     "at": {"x": 1961, "z": 1698, "label": "כיכר העיר"},
+     "quiet": true,
+     "help": "W ו-S — קדימה ובלימה, A ו-D — פונים, Shift — עולים, רווח — יורדים. לאט: הנשר מתנדנד על החבל.",
+     "talk": {
+      "fly": {"kind": "scene", "lines": [{"id": "m52.12", "char": "shmuel", "text": "אני טס עם נשר. חיכיתי כל החיים להגיד את זה."}]},
+      "sway": {"kind": "scene", "lines": [{"id": "m52.13", "char": "shmuel", "text": "הוא מתנדנד. תאט. הוא לא רגיל לעוף."}]},
+      "place": {"kind": "scene", "lines": [{"id": "m52.14", "char": "shabtai", "text": "חמש מעלות ימינה. שתיים. עצור.", "note": "בטלפון"}]},
+      "crooked": {"kind": "scene", "lines": [{"id": "m52.15", "char": "shabtai", "text": "ככה הוא מסתכל על בית קפה. שוב.", "note": "בטלפון"}]}
+     }
+    },
+    {
+     "id": "m52.s4",
+     "type": "show",
+     "stage": "m52_square",
+     "hint": "הנשר עומד בכיכר",
+     "at": {"x": 1961, "z": 1698, "label": "כיכר העיר"},
+     "quiet": true,
+     "talk": {
+      "reveal": {"kind": "scene", "lines": [{"id": "m52.16", "char": "elyakim", "text": "לאן הוא מסתכל?"}, {"id": "m52.17", "char": "shabtai", "text": "צפונה."}, {"id": "m52.18", "char": "elyakim", "text": "…אלינו."}]},
+      "end": {"kind": "scene", "lines": [{"id": "m52.19", "char": "yosef", "text": "המייסד הזמין אותו לפני מאה שנה, כדי שיצביע עליכם."}, {"id": "m52.20", "char": "elyakim", "text": "לקח לו זמן."}, {"id": "m52.21", "char": "mordechai", "text": "טורבו סיטי, בכיכר עומדת מהיום ציפור מאבן, והיא מסתכלת צפונה. אל תעמדו לה בדרך.", "note": "בשידור"}]}
+     }
+    }
+   ],
+   "reward": {"money": 5200},
+   "done": [
+    {"do": "msg", "after": 6, "lines": [{"id": "m52.22", "char": "elyakim", "text": "סבא, יש בעיר נשר שמסתכל עליך."}, {"id": "m52.23", "char": "shimon", "text": "אני רואה אותו."}, {"id": "m52.24", "char": "elyakim", "text": "אי אפשר לראות אותו מהכפר."}, {"id": "m52.25", "char": "shimon", "text": "אני אומר לך שאני רואה אותו."}]}
+   ]
+  }
+ ]
+}

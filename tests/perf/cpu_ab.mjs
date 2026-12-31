@@ -7,16 +7,17 @@
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
 const av = process.argv.slice(2), arg = (k, d) => (av.includes(k) ? av[av.indexOf(k) + 1] : d);
-const B = av.filter((a) => /^[^-].*=/.test(a)).map((a) => a.split('=')), Q = arg('--q', 'low'), ROUNDS = +arg('--rounds', 10), SEC = +arg('--sec', 8), K = +arg('--k', 3), TH = +arg('--th', 25), PROF = av.includes('--prof');
+const B = av.filter((a) => /^[^-].*=/.test(a)).map((a) => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)]), Q = arg('--q', 'low'), ROUNDS = +arg('--rounds', 10), SEC = +arg('--sec', 8), K = +arg('--k', 3), TH = +arg('--th', 25), PROF = av.includes('--prof');
 const ROUTE = arg('--route', 'city_square,old_town_market,mall,hospital,city_square').split(',');
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--js-flags=--expose-gc'] });
 const P = [];
-for (const [name, dir] of B) {
+for (const [name, dir0] of B) {
+  const [dir, own = ''] = dir0.split('@'); // תיקייה@off=sky — פרמטרים לכתובת של הבנייה הזאת בלבד
   const srv = await serve(dir, 0), page = await browser.newPage({ viewport: { width: 640, height: 360 } }); page.setDefaultTimeout(900000);
   await page.addInitScript(() => { const G = WebGL2RenderingContext.prototype; for (const n of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'clear', 'blitFramebuffer']) G[n] = function () {};
     const ge = G.getExtension; G.getExtension = function (n) { const e = ge.call(this, n); if (e && n === 'WEBGL_multi_draw' && !e.__off) { e.__off = 1; for (const k in Object.getPrototypeOf(e)) if (/^multiDraw/.test(k)) e[k] = function () {}; } return e; }; });
   const errs = []; page.on('pageerror', (e) => errs.push(e.message));
-  const t0 = Date.now(); await page.goto(`${srv.url}?test&realidle&nomenu&nosave&rsoft=0&rq=${Q}&tod=12&seed=3`); await page.waitForFunction(() => document.body.dataset.state === 'ready');
+  const t0 = Date.now(); await page.goto(`${srv.url}?test&realidle&nomenu&nosave&rsoft=0&rq=${Q}&tod=12&seed=${arg('--seed', 3)}${own ? '&' + own : ''}`); await page.waitForFunction(() => document.body.dataset.state === 'ready');
   const load = (Date.now() - t0) / 1000;
   await page.evaluate(({ ROUTE, K }) => {
     const T = window.__TC3D, A = (i) => T.api(i), Pl = A('player'), V = A('vehicles'), C = A('city'), W = A('world'), pts = [];
@@ -36,7 +37,8 @@ for (const [name, dir] of B) {
   console.log(`${name}: נטען ב-${load.toFixed(1)} שנ'`);
 }
 for (const p of P) await p.page.evaluate(() => window.__ab(6)); // חימום
-for (let r = 0; r < ROUNDS; r++) for (const p of r % 2 ? [...P].reverse() : P) {
+// הסדר מסתובב בכל סבב. (עד 3.5 הוא התהפך, והבנייה שבקצה רצה פעמיים ברצף ויצאה מהירה יותר)
+for (let r = 0; r < ROUNDS; r++) for (const p of P.map((_, i) => P[(i + r) % P.length])) {
   await p.page.bringToFront();
   if (PROF) { await p.cdp.send('Profiler.enable'); await p.cdp.send('Profiler.setSamplingInterval', { interval: 400 }); await p.cdp.send('Profiler.start'); }
   const q = await p.page.evaluate((s) => window.__ab(s), SEC);
