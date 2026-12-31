@@ -13,7 +13,7 @@ const door = (id, x, z, w, color) => ({ id, at: [x, z], w, h: 2.4, kind: 'double
 export default (place) => {
   let G = null; const act = (id, room, x, z, r, text, o = {}) => ({ id, room, at: [x, z], r, first: true, text, ...o });
   return {
-    id: 'recipe', style: 'lobby', ambience: null, world: place.world,
+    id: 'recipe', style: 'lobby', ambience: null, camRoom: true, world: place.world,
     storeys: [{ id: 'g', y: 0, h: 3.8, rooms: [
       { id: 'shop', name: 'חנות המפעל', r: [-6, -7, 6, 0], h: 3.8, floor: m('marble', '#d9c3a0'), wall: wall('#c99a62'), dado: m('veneer', '#3d2012'), dadoH: 1.2, rail: GOLD, base: DKW, ceil: m('panel', '#5a3018'), lamps: [-4, -1.4, 1.2, 3.9].map((x) => ({ x, z: -2.7, w: 0.34, d: 0.34, y: 2.6, round: true, color: '#ffd99a', power: 2.6, range: 6.5 })), windows: [{ side: 's', a: 0.7, b: 4.1, y0: 0.6, y1: 2.8 }, { side: 's', a: 7.9, b: 11.3, y0: 0.6, y1: 2.8 }] },
       { id: 'hall', name: 'אולם השוקולד', r: [-16, -24, 10, -7], h: 5.4, floor: tile('#c79b68'), wall: wall('#e9cf9f'), dado: tile('#7a3f1c'), dadoH: 1.6, rail: GOLD, base: null, ceil: m('wood', '#8a5a34'), lamps: lamps([-12.4, -6.6, -0.8, 5], [-11.6, -18.6], 4.3), windows: [{ side: 'w', n: 3, y0: 2.4, y1: 4.4 }] },
@@ -31,7 +31,7 @@ export default (place) => {
       for (const [id, key, x, z] of LOCKS) R.addAction(act('lock_' + id, null, x, z, 1.25, 'הדלת נעולה', { first: false, any: true, sub: G.lockText(key), when: () => !!G && G.free() && !G.S.solved[key], run: () => { G.knock(); } }));
       G.begin();
     },
-    step(R, dt) { if (G) G.step(dt); },
+    step(R, dt) { if (G) G.step(dt); }, frame() { if (G) G.frame(); },
     stop(R) { if (G) { const q = G; G = null; q.stop(); } R.choco = null; },
   };
 };

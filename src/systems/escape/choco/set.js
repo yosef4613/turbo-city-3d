@@ -7,6 +7,7 @@ import { PI, CUBE, SHAPES, TABLE, MOLDS, PEEK, NET, WRAPS, ROW, CLAW, TAPS, HOP,
 
 const flat = (c, gloss = 0.45) => m('flat', c, { gloss });
 export const CH = flat('#4e2611', 0.75), CH2 = flat('#6d3a1c', 0.7), MILK = flat('#a5673a', 0.5), WHT = flat('#f3e3c0', 0.4), GOLD = m('metal', '#d6a043', { gloss: 0.9 }), DKW = m('veneer', '#3d2012', { gloss: 0.4 }), COP = m('metal', '#c8753c', { gloss: 0.85 }), RED = flat('#c23a2c'), CREAM = flat('#f6ead0'), EYE = flat('#ffffff', 0.8), PUP = flat('#1c0f08', 0.9), GLOW = m('flat', '#ffe9a8', { glow: 1 });
+const WET = flat('#6a3012', 1);
 const COLS = ['#d0342a', '#f2b705', '#2a62c8'].map((c) => flat(c, 0.55));
 
 /** עיניים וחיוך על דופן ‎-z של קובייה: s — חצי הצלע, y — מרכז הפנים */
@@ -35,7 +36,7 @@ export function hall(K, R, place) {
   // עקבות שוקולד: מהדלת, בין הפס לשולחן, ועד הפינה שמאחורי הארגזים
   K.prop('prints', [0, 0, 0], (g) => {
     const P = [[2.9, -7.9], [3.7, -9.4], [3.6, -11.2], [2, -11.5], [-10.8, -11.4], [-11.7, -10.4], [-11.75, -8.4], [PEEK[0], PEEK[1]]]; let side = 1, left = 0.3;
-    for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], [bx, bz] = P[i], L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L; let q = left; for (; q < L; q += 0.56) { side = -side; const x = ax + dx * q - dz * side * 0.12, z = az + dz * q + dx * side * 0.12; for (const [u, r] of [[0.07, 0.075], [0.0, 0.062], [-0.12, 0.055]]) g.cyl(x + dx * u, 0.006, z + dz * u, r, r, 0.008, CH, 10); } left = q - L; }
+    for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], [bx, bz] = P[i], L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L; let q = left; for (; q < L; q += 0.72) { side = -side; const x = ax + dx * q - dz * side * 0.17, z = az + dz * q + dx * side * 0.17; for (const [u, r] of [[0.11, 0.115], [0.0, 0.093], [-0.18, 0.083]]) g.cyl(x + dx * u, 0.006, z + dz * u, r, r, 0.012, WET, 12); } left = q - L; }
   });
   // שולחן התבניות, והמכבש שמעליו
   K.put([TABLE.x, TABLE.z, 0], 4.3, 1.15, 0.95, (g) => {
@@ -44,6 +45,7 @@ export function hall(K, R, place) {
     for (const s of [-1, 1]) { g.box(s * 2.02, 0.9, 0.42, 0.14, 2.1, 0.14, RED, { bev: 0.02 }); } g.box(0, 2.95, 0.42, 4.3, 0.2, 0.24, RED, { bev: 0.03, bottom: true }); g.box(0, 3.15, 0.42, 1.4, 0.45, 0.6, RED, { bev: 0.06 });
   });
   TABLE.xs.forEach((x, i) => { K.put([TABLE.x + x, TABLE.z, 0], 0, 0, 0, (g) => bar3(g, SHAPES[i], 0.93, CREAM)); });
+  K.prop('pick', [TABLE.x, TABLE.z, 0], (g) => { const c = m('flat', '#2fe06a', { glow: 1 }); for (const q of [-1, 1]) { g.box(0, 0, q * 0.4, 1.02, 0.06, 0.08, c); g.box(q * 0.47, 0, 0, 0.08, 0.06, 0.86, c); } }, { y: 0.92 });
   K.prop('press', [TABLE.x, TABLE.z, 0], (g) => { g.box(0, 0, 0, 3.9, 0.16, 0.85, C.steel, { bev: 0.03, bottom: true }); g.cyl(0, 0.16, 0.2, 0.13, 0.13, 1.2, C.steel, 14); }, { y: 2.3 });
   for (const [k, [x, z]] of Object.entries(MOLDS)) { stool(K, x, z); K.prop('mold_' + k, [x, z, 0], (g) => { g.box(0, 0, 0, 0.82, 0.05, 0.62, COP, { bev: 0.012, bottom: true }); bar3(g, k, 0.05, C.steel); for (const s of [-1, 1]) g.box(s * 0.44, 0.01, 0, 0.09, 0.03, 0.24, C.dark, { bottom: true }); }, { y: 0.63 }); }
   SHAPES.forEach((k, i) => K.prop('choc_' + k, [TABLE.x + TABLE.xs[i], TABLE.z, 0], (g) => bar3(g, k, 0, [CH, MILK, CH2, WHT][i]), { y: 0.95 }));
@@ -51,6 +53,14 @@ export function hall(K, R, place) {
   K.sign({ x: -12.4, z: -23.88, y: 2.5, w: 1.7, h: 0.42, yaw: PI, text: 'הצינורות', bg: '#7a3f1c', fg: '#f6dcae' });
   smiles(K, 'hall');
 }
+
+// פוסטר של המפעל: שני משולשים, מצויר בקוד. kind — car / bean / cube / milk
+const poster = (K, x, z, yaw, kind, title, bg, o = {}) => K.sign({ x, z, y: o.y ?? 1.55, w: o.w || 1.35, h: o.h || 1.7, yaw, key: 'post-' + kind + title, px: 300, draw: (g, w, h) => {
+  fill(g, w, h, bg); g.strokeStyle = '#d6a043'; g.lineWidth = w * 0.03; g.strokeRect(w * 0.04, h * 0.03, w * 0.92, h * 0.94); const X = w / 2, Y = h * 0.42, r = w * 0.27, rr = (a, b, c, d, q, col) => { g.fillStyle = col; g.beginPath(); g.roundRect(a, b, c, d, q); g.fill(); }, dot = (a, b, q, col) => { g.fillStyle = col; g.beginPath(); g.arc(a, b, q, 0, 7); g.fill(); };
+  if (kind === 'cube') { rr(X - r, Y - r, r * 2, r * 2, r * 0.3, '#6d3a1c'); for (const s of [-1, 1]) { dot(X + s * r * 0.4, Y - r * 0.05, r * 0.24, '#fff'); dot(X + s * r * 0.36, Y, r * 0.12, '#1c0f08'); } g.strokeStyle = '#1c0f08'; g.lineWidth = r * 0.1; g.beginPath(); g.arc(X, Y + r * 0.2, r * 0.36, 0.3, 2.84); g.stroke(); }
+  if (kind === 'car') { rr(X - r * 1.25, Y - r * 0.1, r * 2.5, r * 0.6, r * 0.2, '#6d3a1c'); rr(X - r * 0.7, Y - r * 0.6, r * 1.35, r * 0.7, r * 0.25, '#8a4c27'); for (const s of [-1, 1]) { dot(X + s * r * 0.75, Y + r * 0.52, r * 0.32, '#2a1208'); dot(X + s * r * 0.75, Y + r * 0.52, r * 0.13, '#d6a043'); } }
+  if (kind === 'bean') for (const [a, b, t] of [[-0.55, -0.35, 0.5], [0.5, -0.15, -0.4], [-0.1, 0.6, 1.1]]) { g.save(); g.translate(X + a * r, Y + b * r); g.rotate(t); g.fillStyle = '#7d4526'; g.beginPath(); g.ellipse(0, 0, r * 0.7, r * 0.42, 0, 0, 7); g.fill(); g.strokeStyle = '#3a1c0c'; g.lineWidth = r * 0.07; g.beginPath(); g.moveTo(-r * 0.6, 0); g.quadraticCurveTo(0, r * 0.2, r * 0.6, 0); g.stroke(); g.restore(); }
+  txt(g, title, X, h * 0.82, h * 0.1, '#fff3d6', 'center', 900, w * 0.84); } });
 
 // ---------- האריזה ----------
 const arrow = (g, y, mt, k = 1) => { g.box(-0.1 * k, y, 0, 0.42 * k, 0.03, 0.15 * k, mt); for (let i = 0; i < 6; i++) { const q = i / 6; g.box((0.12 + q * 0.24) * k, y, 0, 0.045 * k, 0.03, (0.44 * (1 - q)) * k, mt); } }; // מצביע אל ‎+x
@@ -87,6 +97,7 @@ export function pack(K) {
   CLAW.items.forEach(([k, x]) => K.prop('it_' + k, [x, CLAW.z, 0], it[k], { y: 0.68 }));
   K.sign({ x: 17, z: -8.12, y: 2.75, w: 5.2, h: 0.66, yaw: 0, text: 'אריזה · לסובב חצים, לא להתווכח עם המסוע', bg: '#33170b', fg: '#f6dcae' });
   K.sign({ x: CLAW.x, z: CLAW.z + 0.87, y: 0.34, w: 2.6, h: 0.32, yaw: PI, text: 'תופסים? לוקחים!', bg: '#a62a22', fg: '#ffe9a8' });
+  poster(K, 10.12, -14.0, PI / 2, 'cube', 'עוטפים עם חיוך', '#7a2a20'); poster(K, 10.12, -17.2, PI / 2, 'car', 'משלוח מהיר', '#274a7a'); poster(K, 10.12, -20.4, PI / 2, 'bean', 'פולים טריים', '#2f6a48');
   smiles(K, 'pack');
 }
 
@@ -160,6 +171,8 @@ export function boiler(K) {
   for (const [x, z, c] of [[1.2, -35.5, RED], [1.2, -37.0, flat('#1d3a78')], [18.6, -26.2, flat('#1f5b3f')]]) K.put([x, z, 0], 1.2, 1.1, 1.3, (g) => { for (let k = 0; k < 4; k++) giftBox(g, (k % 2 ? 0.3 : -0.3), k > 1 ? 0.6 : 0, k % 2 ? 0.1 : -0.1, 0.56, 0.58, 0.8, c); });
   K.prop('gcube', [B.x, fz + 0.6, PI], (g) => { g.box(0, 0, 0, 1.1, 1.1, 1.1, m('metal', '#ffc94a', { gloss: 1 }), { bev: 0.12, bottom: true }); face(g, 0.55, 0.56); }, { y: 0 });
   K.prop('bits', [B.x, fz + 1.2, 0], (g) => { for (let i = 0; i < 60; i++) { const a = i * 2.4, q = 0.4 + (i % 11) * 0.42; g.box(Math.cos(a) * q, Math.sin(i * 1.7) * 1.8, Math.sin(a) * q * 0.8, 0.13, 0.08, 0.1, [CH, MILK, WHT, GOLD, CH2][i % 5], { bottom: true }); } }, { y: 3 });
+  for (const [z, k, t, c] of [[-26.6, 'bean', 'קודם טוחנים', '#7a2a20'], [-34.6, 'cube', 'ואז מחייכים', '#274a7a'], [-38.6, 'car', 'ואז נוסעים', '#2f6a48']]) poster(K, 0.12, z, PI / 2, k, t, c, { w: 2, h: 2.5, y: 2.5 });
+  K.put([0, 0, 0], 0, 0, 0, (g) => { for (const y of [6.9, 7.5]) { g.rod([0.35, y, -24.4], [0.35, y, -43.6], 0.13, COP, 10); g.rod([19.65, y, -24.4], [19.65, y, -43.6], 0.13, GOLD, 10); } });
   smiles(K, 'boiler');
 }
 

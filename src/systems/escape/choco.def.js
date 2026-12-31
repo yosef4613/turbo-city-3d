@@ -14,7 +14,7 @@ export default {
   text: 'המכונה של סבא נרדמה לפני ארבעים שנה, והמתכון התפזר בכל המפעל. מוצאים אותו, ומעירים אותה.',
   stats: ['10 חידות קצרות', '7 קוביות מחייכות', 'כ-20 דקות'], diff: 1, color: ['#4b2412', '#ffb648'],
   place: { id: 'choco', near: 'מפעל השוקולד' },
-  photo: { place: PLACE, cam: { x: 0.9, y: 1.75, z: -0.55, fov: 58 }, look: { x: 3.5, y: 0.95, z: -3.4 }, day: 1, prep(W) { for (const Q of W.ST) for (const q of Q.props) { q.me.visible = !/^(choc_|puff|jet|water|bub|flood|ck|bridge|gcube|bits|lamp|hintArrow)/.test(q.id); if (q.id === 'cube') q.me.rotation.y = Math.PI + 0.55; } } }, // הקובייה מסתכלת למצלמה; בכניסה הכול חוזר למקום
+  photo: { place: PLACE, cam: { x: 0.9, y: 1.75, z: -0.55, fov: 58 }, look: { x: 3.5, y: 0.95, z: -3.4 }, day: 1, prep(W) { for (const Q of W.ST) for (const q of Q.props) { q.me.visible = !/^(choc_|puff|jet|water|bub|flood|ck|bridge|gcube|bits|lamp|pick|hintArrow)/.test(q.id); if (q.id === 'cube') q.me.rotation.y = Math.PI + 0.55; } } }, // הקובייה מסתכלת למצלמה; בכניסה הכול חוזר למקום
   poster,
   state(ctx, saved) {
     const RM = roomsApi(ctx), m = saved || (RM && RM.mem(PLACE)) || {}, r = m.run, n = r ? Object.keys(r.solved || {}).length : 0;
@@ -22,7 +22,7 @@ export default {
   },
   shut: gate,
   side: { // משימת צד: לוי השוקולטייר מחכה ליד הדלת של המפעל
-    off: [3.4, -0.4],
+    off: [3.9, -1.9],
     who: { name: 'לוי השוקולטייר', look: { height: 1.76, age: 52, build: { width: 1.04, belly: 0.42 }, skin: '#e0b48f', hair: { style: 'short', color: '#4a3a2c' }, beard: { style: 'full', color: '#5a4633' }, outfit: { top: 'shirt', shirt: '#fbfbf8', main: '#fbfbf8', trousers: '#3a404b', trim: '#c8372d' }, accessories: ['kippah'], anim: { posture: 0.08, energy: 0.8, gesture: 'lively' } } },
     lines: ['סבא שלי בנה מכונת שוקולד ענקית. לפני ארבעים שנה היא נרדמה, ומאז היא נוחרת.', 'בלי המתכון של סבא היא לא תתעורר. והמתכון? שמונה חתיכות, בכל המפעל. תעזור לי לחפש?'],
     back: 'חזרת! היא עוד נוחרת. ממשיכים מאיפה שעצרת.', sms: 'כאן לוי ממפעל השוקולד. איבדתי מתכון ומצאתי מכונה שנוחרת. אתה קרוב, נכון?',
