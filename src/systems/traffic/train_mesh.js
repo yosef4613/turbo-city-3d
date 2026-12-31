@@ -28,14 +28,26 @@ const UV = {
   ...CELL,
 };
 
-let ready = null; // הפיקסלים מהפתיחה הקודמת (core/boot_cache.js), לציור הבא בלבד
+let ready = null; // הפיקסלים שה-Worker צייר (trainAtlasPixels), מהטעינה הזאת או מהפתיחה הקודמת — לציור הבא בלבד
 export const primeTrainAtlas = (px) => { ready = px; };
 export function createTrainAtlas(names, o = {}) {
-  const cv = document.createElement('canvas'); cv.width = AW; cv.height = N;
-  const em = document.createElement('canvas'); em.width = AW / 2; em.height = N / 2;
-  const g = cv.getContext('2d'), e = em.getContext('2d');
-  const old = ready; ready = null;
-  if (old && old.g && old.e && old.g.length === AW * N * 4 && old.e.length === AW * N) { g.putImageData(new ImageData(old.g, AW, N), 0, 0); e.putImageData(new ImageData(old.e, AW / 2, N / 2), 0, 0); e.scale(0.5, 0.5); return atlasOf(cv, em, g, e); }
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, old = ready; ready = null;
+  if (old && old.g && old.e && old.g.length === AW * N * 4 && old.e.length === AW * N) {
+    const cv = mk(AW, N), em = mk(AW / 2, N / 2), g = cv.getContext('2d'), e = em.getContext('2d');
+    g.putImageData(new ImageData(old.g, AW, N), 0, 0); e.putImageData(new ImageData(old.e, AW / 2, N / 2), 0, 0); e.scale(0.5, 0.5);
+    return atlasOf(cv, em, g, e);
+  }
+  const { cv, em, g, e } = drawAtlas(names, o.paint, mk);
+  return atlasOf(cv, em, g, e);
+}
+/** אותו ציור ב-Worker (core/interior_jobs.js · 'train.atlas'), כפיקסלים; null — אין OffscreenCanvas, והחוט הראשי מצייר */
+export function trainAtlasPixels(names, paint) {
+  if (typeof OffscreenCanvas === 'undefined') return null;
+  const { g, e } = drawAtlas(names, paint, (w, h) => new OffscreenCanvas(w, h));
+  return { g: g.getImageData(0, 0, AW, N).data, e: e.getImageData(0, 0, AW / 2, N / 2).data };
+}
+function drawAtlas(names, paint, mk) {
+  const cv = mk(AW, N), em = mk(AW / 2, N / 2), g = cv.getContext('2d'), e = em.getContext('2d');
   e.scale(0.5, 0.5);
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, AW, N);
   e.fillStyle = '#000000'; e.fillRect(0, 0, AW, N);
@@ -171,9 +183,8 @@ export function createTrainAtlas(names, o = {}) {
   g.clearRect(1280, 512, 128, 128); g.save(); g.beginPath(); g.rect(1280, 512, 128, 128); g.clip(); g.fillStyle = '#cfe2ee';
   for (const [x, w] of [[22, 2], [40, 5], [50, 2], [84, 1.5], [104, 3]]) { g.beginPath(); g.moveTo(1280 + x + 34, 512); g.lineTo(1280 + x + 34 + w, 512); g.lineTo(1280 + x + w - 20, 640); g.lineTo(1280 + x - 20, 640); g.fill(); }
   g.restore();
-  for (const p of o.paint || []) p(g, e);
-  if (o.keep) o.keep({ g: g.getImageData(0, 0, AW, N).data, e: e.getImageData(0, 0, AW / 2, N / 2).data });
-  return atlasOf(cv, em, g, e);
+  for (const p of paint || []) p(g, e);
+  return { cv, em, g, e };
 }
 function atlasOf(cv, em, g, e) {
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;

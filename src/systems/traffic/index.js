@@ -17,7 +17,6 @@ import { createFire } from './fire.js';
 import { createFarCars } from './farcars.js';
 import { takePrebuilt } from '../../core/prebuild.js';
 import { takeEarly } from '../../core/early.js';
-import { cached } from '../../core/boot_cache.js';
 import { primeTrainAtlas } from './train_mesh.js';
 import { sliced, breathe } from '../../shared/slice.js';
 
@@ -1273,7 +1272,7 @@ export default function create() {
       // השורות עוד לא מוכנות (מחשב עמוס) — לא עומדים ומחכים: הצי עולה בלי הלוגואים, ו-fleet.preload מחכה להן ב-prewarm
       const finals = rowsP ? await Promise.race([rowsP, new Promise((r) => { setTimeout(r, 30, null); })]) : null;
       farCars = createFarCars({ ctx, root, isSiren: (t) => SIREN_TYPES.has(t) });
-      primeTrainAtlas(await cached('train.atlas'));
+      primeTrainAtlas(await takePrebuilt('train.atlas'));
       transit = await sliced(createTransitSteps({ ctx, cfg, net, world, root, drv, spawnAt, dropAgent, nearestLane, clearAt, dijkstra, adopt: (vid, type, lane, s, opts) => newAgent(vid, type, specOf(type) || FALLBACK_DIMS, lane, s, opts), agents, byVid, visible, now: () => simT, idm, far: farCars, co: co_, field: airport.hasField(world) }));
       await breathe();
       transit = airport.withAirport(transit, { ctx, world, root, pre: preFleet, finals, rowsP, co: co_ }); // שדה התעופה החי (סבב 3)

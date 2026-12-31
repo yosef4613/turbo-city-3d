@@ -79,6 +79,11 @@ export const JOBS = {
   // רשת הכבישים של העיר והגאומטריה שלה (~1 שנ' מעבד) — מתחיל ב-world, כשהנתונים מוכנים, ומחכה ל-init של city
   'city.roads': async (a) => (await import('../systems/city/roads_job.js')).roadsNow(a),
   'city.roads.load': async () => { await import('../systems/city/roads_job.js'); return null; }, // הקוד מוכן עוד לפני שהנתונים הגיעו
+  // בעלייה: האטלס של הרכבות (traffic/train_mesh.js) — הציור לקח ~0.25 שנ' בחוט הראשי. names — שלטי היעד
+  'train.atlas': async ({ names }) => {
+    const [{ trainAtlasPixels }, a, b, c] = await Promise.all([import('../systems/traffic/train_mesh.js'), import('../systems/traffic/train_ic.js'), import('../systems/traffic/train_steam.js'), import('../systems/traffic/train_freight.js')]);
+    return trainAtlasPixels(names, [a.paint, b.paint, c.paint]);
+  },
   'airport.fleet': async () => (await import('../systems/traffic/airport/fleet_job.js')).buildFleetData(),
   // שורה גמורה (עם הלוגו) של אטלס הצי — עבודה לכל שורה, כדי לא לעכב עבודות אחרות בתור. בחוט הראשי — null (fleet_rows.js)
   'airport.row': async ({ r }) => (await import('../systems/traffic/airport/fleet_rows.js')).buildRow(r),

@@ -29,9 +29,11 @@ function slim(v) {
 self.onmessage = async (e) => {
   const { id, job, args, keep } = e.data;
   try {
+    if (job === 'boot.net') { const { storeNet } = await import('./boot_net.js'); self.postMessage({ id, ok: true, v: await storeNet(args), ms: 0 }); return; }
     const f = JOBS[job];
     if (!f) throw new Error('עבודה לא מוכרת: ' + job);
     const t0 = performance.now();
+    if (keep && job === 'city.roads') { try { store({ ...keep, name: 'net.args' }, { world: args.world, districts: args.districts }, 0); } catch { /* */ } } // לרשת הנתיבים (boot_net.js)
     const { v, tr } = pack(await f(args));
     if (keep) { try { store(keep, v, id); } catch { /* אין מקום או חסום: בפתיחה הבאה מחשבים */ } }
     self.postMessage({ id, ok: true, v, ms: performance.now() - t0 }, tr);

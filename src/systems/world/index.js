@@ -20,7 +20,8 @@ import { polyIndex, roadIndex, pointGrid } from './query.js';
 import { createGroundMaterial } from './ground_material.js';
 import { startPrebuild, takePrebuilt } from '../../core/prebuild.js';
 import { early, fillWhile } from '../../core/early.js';
-import { buildNetSteps, bareNet, relinkLanes } from '../traffic/lanes.js';
+import { signNames } from '../../shared/train_names.js';
+import { buildNetSteps, relinkLanes } from '../traffic/lanes.js';
 import { cached, keepCached } from '../../core/boot_cache.js';
 import { roadsArgs } from '../../shared/roads_args.js';
 import { createTerrainTiles } from './terrain_tiles.js';
@@ -318,7 +319,7 @@ export default function create() {
       if (world && world.roads && Array.isArray(world.poi) && !world.poi.some((p) => p.id === 'cruise_terminal')) world.poi.push({ id: 'cruise_terminal', kind: 'place', name: 'מסוף הנוסעים', x: 936, z: CRUISE_QUAY.gate.z, heading: -1.571, radius: 14, building: null });
       if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
       basePois = pois;
-      if (world && world.roads) startPrebuild({ 'city.roads': roadsArgs(world) }); // העיר תצטרך אותם מיד אחרינו; נתוני העולם כבר סופיים
+      if (world && world.roads) startPrebuild({ 'city.roads': roadsArgs(world), ...(world.rail ? { 'train.atlas': { names: signNames(world.rail) } } : null) }); // העיר תצטרך אותם מיד אחרינו; נתוני העולם כבר סופיים
       if (world) {
         masks = await sliced(buildMasksSteps(world, await loadMasks(ctx, world))); // הרסטר מוכן מהבנייה (baked.js); בלעדיו — מחושב כאן, בחתיכות (r4-load)
         // בלי צמחייה (סבב 4): שדה התעופה של city ומגרש הבית — לפני בניית הצמחייה (שיחים, דשא, והסרת עצים)
@@ -360,9 +361,7 @@ export default function create() {
         const old = relinkLanes(await cached('traffic.net'), world);
         early('traffic.net', (function* () {
           if (old) return old;
-          const net = yield* buildNetSteps(world, { district: (x, z) => { const d = district(x, z); return d ? d.id : null; } });
-          keepCached('traffic.net', bareNet(net, world));
-          return net;
+          return yield* buildNetSteps(world, { district: (x, z) => { const d = district(x, z); return d ? d.id : null; } }); // נשמר אחר כך ב-Worker (core/boot_net.js)
         })());
       }
       material = createGroundMaterial(masks, await fillWhile(takePrebuilt('world.ground'))); // הפיקסלים של הטקסטורות — מה-Worker

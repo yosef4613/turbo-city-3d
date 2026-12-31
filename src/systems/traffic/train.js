@@ -10,7 +10,7 @@ import { citySight } from '../../shared/city_sight.js';
 import { RAIL, railPath } from '../../shared/rail.js';
 import { stationPlan, PLAT_UP, IN, OUT } from '../../shared/railstation.js';
 import { createTrainAtlas, DOOR_W } from './train_mesh.js';
-import { keepCached } from '../../core/boot_cache.js';
+import { signNames, shortStation as short } from '../../shared/train_names.js';
 import { paint as paintIC } from './train_ic.js';
 import { paint as paintSteam } from './train_steam.js';
 import { paint as paintFreight, buildFreightLoco, buildFlat, buildTank } from './train_freight.js';
@@ -35,7 +35,6 @@ const LOOKS = [
 
 export function createTrains({ ctx, cfg, world, group, farReg }) {
   const R = world.rail, P = railPath(R), H = (x, z) => ctx.api('world').heightAt(x, z);
-  const short = (n) => n.replace(/^תחנת /, '').replace(' — ', ' · ');
   const stations = (R.stations || []).map((st) => ({ id: st.id, name: st.name, short: short(st.name).replace(' · שדה התעופה', ''), s: st.s, x: st.x, z: st.z, y: st.y, exit: st.exit || null, plan: stationPlan(P, st, H, world) })).sort((a, b) => a.s - b.s);
   if (!stations.length) return null;
   const NSt = stations.length;
@@ -59,7 +58,7 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
   const runTime = (q, s0, s1, dir) => { const i = Math.floor(P.wrap(s0) / DS), j = Math.floor(P.wrap(s1) / DS), T = q.t[NS], d = dir > 0 ? q.t[j] - q.t[i] : q.t[i] - q.t[j]; return d < 0 ? d + T : d; };
 
   // ---- האטלס, והרכבות עצמן ----
-  const atlas = createTrainAtlas(stations.map((st) => short(st.name)), { paint: [paintIC, paintSteam, paintFreight], keep: (px) => keepCached('train.atlas', px) });
+  const atlas = createTrainAtlas(signNames(R), { paint: [paintIC, paintSteam, paintFreight] });
   let nightN = 0, nightV = -1, board = null;
   function night() { if (nightN++ % 30) return; const Rn = ctx.api('render'), n = Rn && Rn.isNight && Rn.isNight() ? 1 : 0; if (n !== nightV) { nightV = n; atlas.night(n); if (board) board.night(n); } }
   const stopsAt = (kind, i) => { const L = KINDS[kind].stops; return !L || L.includes(stations[i].id); };

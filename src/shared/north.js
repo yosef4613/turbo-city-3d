@@ -316,11 +316,14 @@ const rnd = (n) => { let x = Math.imul((n | 0) ^ 0x51ed270b, 0x85ebca6b); x ^= x
 /** 1 — ליד דרך (עד ~26 מ'), 0 — רחוק */
 function roadSide(x, z) { for (const d of [9, 18, 26]) for (let k = 0; k < 6; k++) { const q = northKind(x + Math.cos(k * 1.047 + d) * d, z + Math.sin(k * 1.047 + d) * d); if (q === 1 || q === 2) return d < 26 ? 1 : 0.5; } return 0; }
 /** צפיפות היער בנקודה, 0..1 */
-export function forestAt(x, z) {
+export function forestAt(x, z, r = -1) { // r — שואלים רק אם r ≤ הצפיפות: חיפוש הדרכים (היקר) רץ רק כשהוא קובע. מחזיר 0 או 1
   const n = NS(x / 210 + 3, z / 210) * 0.5 + 0.5, m = NS(x / 70, z / 70 + 9) * 0.5 + 0.5;
   let f = sm(-215, -300, z) * (0.45 + 0.75 * n) * (0.55 + 0.6 * m);
-  f = Math.max(f, 0.72 * sm(-235, -300, z) * roadSide(x, z)); // לאורך הדרכים היער צפוף: נוסעים בתוך יער
-  f *= 1 - 0.75 * sm(-760, -900, z) * sm(1900, 2100, x); // על הרכס — דליל, סלעים
+  const road = 0.72 * sm(-235, -300, z), ridge = 1 - 0.75 * sm(-760, -900, z) * sm(1900, 2100, x); // על הרכס — דליל, סלעים
+  if (r >= 0) { if (r > Math.min(1, Math.max(f, road) * ridge)) return 0; if (r <= Math.min(1, f * ridge)) return 1; }
+  f = Math.max(f, road * roadSide(x, z)); // לאורך הדרכים היער צפוף: נוסעים בתוך יער
+  f *= ridge;
+  if (r >= 0) return r > Math.min(1, f) ? 0 : 1;
   return Math.min(1, f);
 }
 /** שטח שלא שותלים בו: דרכים (עם שוליים), רחבות, בתים, מים, קו הראייה מהמצפה */
@@ -338,7 +341,7 @@ function plantTrees() {
   const out = [], ST = 12.4;
   for (let j = 0; j * ST < 990; j++) for (let i = 0; i * ST < 1990; i++) {
     const q = i * 4099 + j * 7, x = NORTH.x0 + 5 + (i + rnd(q)) * ST, z = NORTH.z0 + 5 + (j + rnd(q + 1)) * ST;
-    if (z > -8 || x > NORTH.x1 - 4 || rnd(q + 2) > forestAt(x, z) || blocked(x, z)) continue;
+    if (z > -8 || x > NORTH.x1 - 4 || !forestAt(x, z, rnd(q + 2)) || blocked(x, z)) continue;
     const t = rnd(q + 3), wet = lakeEdge(x, z) < 45;
     out.push([r1(x), r1(z), wet ? (t < 0.6 ? 'plane' : 'pine') : t < 0.72 ? 'pine' : t < 0.9 ? 'oak' : 'cypress']);
   }

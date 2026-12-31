@@ -15,6 +15,7 @@ export const offloadStats = { jobs: 0, main: 0, ms: 0, last: null, slow: null, s
 async function onMain(job, args) {
   offloadStats.main++;
   const { JOBS } = await import('./interior_jobs.js');
+  if (!JOBS[job]) return null; // עבודה של ה-Worker בלבד (boot.net)
   return JOBS[job](args);
 }
 function fail(why) {
