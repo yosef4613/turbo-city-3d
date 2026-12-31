@@ -9,6 +9,7 @@ import { batch } from './ch6_deed.js';
 import { makeProp, registerProp } from './props.js';
 import { logAction } from './real.js';
 import { farmHerd } from '../../animals/farm.js';
+import { gazelle } from '../../animals/wild2.js';
 import { tools, lerp, smooth, seen } from './st7_kit.js';
 import { persist } from './ch56_lighthouse.js';
 import { thickFog } from './ch8_kit.js';
@@ -94,7 +95,7 @@ function stonesStage(k) {
   const next = () => STONES[n];
   function begin() {
     S = sheet(); k.onDispose(() => S.off()); morning(E); fogOn(k); for (let i = 0; i < n; i++) S.mark('stone', STONES[i].x, STONES[i].z); const p = E.pos(), s1 = Math.min(onLine('nesher', p.x, p.z).s, 1e9); if (n > 1 || s1 > 20) for (let q = 0; q < s1; q += 6) { const o = pointOn('nesher', q); S.at(o.x, o.z); } for (const id of seenDead) { const q = STONES.find((o) => o.id === id); if (q) S.mark('x', q.at[0], q.at[1]); }
-    const y = groundY(E, DEER.x, DEER.z); deer = farmHerd('gazelle', [{ x: dk.m ? DEER.out[0] : DEER.x, z: dk.m ? DEER.out[1] : DEER.z, y, yaw: Math.PI - DEER.h, r: 0.01 }], { seed: 4, ground: (x, z) => groundY(E, x, z) }); deer.mesh.name = 'm37-deer'; k.group().add(deer.mesh); k.onDispose(() => deer.dispose()); if (dk.m) { dk.x = DEER.out[0]; dk.z = DEER.out[1]; S.mark('deer', DEER.x, DEER.z); }
+    const y = groundY(E, DEER.x, DEER.z); deer = farmHerd('gazelle', [{ x: dk.m ? DEER.out[0] : DEER.x, z: dk.m ? DEER.out[1] : DEER.z, y, yaw: Math.PI - DEER.h, r: 0.01 }], { seed: 4, make: gazelle, ground: (x, z) => groundY(E, x, z) }); deer.mesh.name = 'm37-deer'; k.group().add(deer.mesh); k.onDispose(() => deer.dispose()); if (dk.m) { dk.x = DEER.out[0]; dk.z = DEER.out[1]; S.mark('deer', DEER.x, DEER.z); }
     if (!clean) { const W = N8.get(), q = STONES[2], w = W.stones[q.id], B = batch(), G = ['#5f8a3a', '#4d7530', '#77a04a']; for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 0.12 + ((i * 37) % 10) * 0.045, u = 1.35 + ((i * 53) % 100) / 100 * 1.05; B.sph(G[i % 3], 0.5, 0.34, 0.5, Math.cos(a) * r, u, Math.sin(a) * r + 0.05, a); } const m = B.mesh({ r: 0.95 }); m.position.set(q.x, w.y, q.z); m.rotation.y = -w.h; k.add(m); k.onDispose(() => { for (const o of m.userData.own) o.dispose(); }); moss = m; hf = k.holdF({ at: { x: q.x + 0.9, z: q.z + 1.1 }, r: 3.1, sec: 2.6, label: 'נקה את הטחב', pose: 'work', onProgress: (u) => { moss.scale.setScalar(1 - 0.55 * u); moss.position.y = w.y - u * 0.9; moss.rotation.y = -w.h + u * 2; }, onDone() { clean = true; moss.visible = false; k.sound('place'); logAction(k.M, k.s, E, 'open', 'moss'); found(); } }); }
     T.say('start');
   }

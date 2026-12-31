@@ -102,7 +102,7 @@ try {
     // ---------- 3. שמירות מגרסאות קודמות ----------
     const dir = path.join(HERE, 'fixtures');
     for (const f of fs.readdirSync(dir).sort()) {
-      const x = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+      const x = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); if (!x.expect.profile) continue; // v330_north — הבדיקה שלה ב-north33.mjs
       const o = await g.ev((raw) => { localStorage['tc3d.save.old'] = raw; const r = __TC3D.load('old'); __S.steps(20); const v = __S.A('player').vehicle(); return { r, p: __S.profile(), w: __S.where(), c: v && __S.A('vehicles').saveState(v).color }; }, x.raw);
       // רק מה שהגרסה הישנה הכירה (מערכות ודגלים שנוספו אחריה — אין מה להשוות)
       const E = x.expect, old = Object.fromEntries(Object.entries(E.profile).filter(([, v]) => v != null && !(Array.isArray(v) && v.every((q) => q == null))));
