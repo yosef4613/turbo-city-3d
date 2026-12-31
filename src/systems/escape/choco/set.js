@@ -40,13 +40,13 @@ export function hall(K, R, place) {
   // שולחן התבניות, והמכבש שמעליו
   K.put([TABLE.x, TABLE.z, 0], 4.3, 1.15, 0.95, (g) => {
     g.box(0, 0, 0, 4.1, 0.84, 1.0, DKW, { front: m('slats', '#5a3018'), back: m('slats', '#5a3018') }); g.box(0, 0.84, 0, 4.3, 0.07, 1.15, m('marble', '#e9dcc6'), { bottom: true, bev: 0.015 });
-    TABLE.slots.forEach((x) => { g.box(x, 0.91, 0, 0.9, 0.02, 0.72, C.steel, { bev: 0.005 }); g.box(x, 0.925, 0, 0.84, 0.008, 0.66, flat('#2a1208')); });
+    TABLE.xs.forEach((x) => { g.box(x, 0.91, 0, 0.9, 0.02, 0.72, C.steel, { bev: 0.005 }); g.box(x, 0.925, 0, 0.84, 0.008, 0.66, flat('#2a1208')); });
     for (const s of [-1, 1]) { g.box(s * 2.02, 0.9, 0.42, 0.14, 2.1, 0.14, RED, { bev: 0.02 }); } g.box(0, 2.95, 0.42, 4.3, 0.2, 0.24, RED, { bev: 0.03, bottom: true }); g.box(0, 3.15, 0.42, 1.4, 0.45, 0.6, RED, { bev: 0.06 });
   });
-  TABLE.slots.forEach((x, i) => { K.put([TABLE.x + x, TABLE.z, 0], 0, 0, 0, (g) => bar3(g, SHAPES[i], 0.93, CREAM)); });
+  TABLE.xs.forEach((x, i) => { K.put([TABLE.x + x, TABLE.z, 0], 0, 0, 0, (g) => bar3(g, SHAPES[i], 0.93, CREAM)); });
   K.prop('press', [TABLE.x, TABLE.z, 0], (g) => { g.box(0, 0, 0, 3.9, 0.16, 0.85, C.steel, { bev: 0.03, bottom: true }); g.cyl(0, 0.16, 0.2, 0.13, 0.13, 1.2, C.steel, 14); }, { y: 2.3 });
   for (const [k, [x, z]] of Object.entries(MOLDS)) { stool(K, x, z); K.prop('mold_' + k, [x, z, 0], (g) => { g.box(0, 0, 0, 0.82, 0.05, 0.62, COP, { bev: 0.012, bottom: true }); bar3(g, k, 0.05, C.steel); for (const s of [-1, 1]) g.box(s * 0.44, 0.01, 0, 0.09, 0.03, 0.24, C.dark, { bottom: true }); }, { y: 0.63 }); }
-  SHAPES.forEach((k, i) => K.prop('choc_' + k, [TABLE.x + TABLE.slots[i], TABLE.z, 0], (g) => bar3(g, k, 0, [CH, MILK, CH2, WHT][i]), { y: 0.95 }));
+  SHAPES.forEach((k, i) => K.prop('choc_' + k, [TABLE.x + TABLE.xs[i], TABLE.z, 0], (g) => bar3(g, k, 0, [CH, MILK, CH2, WHT][i]), { y: 0.95 }));
   K.sign({ x: 9.88, z: -11.6, y: 2.55, w: 1.5, h: 0.42, yaw: -PI / 2, text: 'האריזה', bg: '#a62a22', fg: '#f6dcae' });
   K.sign({ x: -12.4, z: -23.88, y: 2.5, w: 1.7, h: 0.42, yaw: PI, text: 'הצינורות', bg: '#7a3f1c', fg: '#f6dcae' });
   smiles(K, 'hall');

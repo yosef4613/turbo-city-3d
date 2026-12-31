@@ -2,17 +2,17 @@
 // המצב S נשמר בזיכרון המבנה (R.mem.run), ולכן כל שמירה של המשחק שומרת גם אותו. sync() מציב את כל החפצים לפי S, ולכן טעינה באמצע חוזרת בדיוק לשם.
 import { ESC } from '../../../shared/escape_state.js';
 import { clamp, ease, lerp } from '../../city/rooms/make_parts.js';
-import { PI, CUBE, SHAPES, SHAPE_NAME, TABLE, MOLDS, PEEK, KID, NET, WRAPS, ROW, CLAW, TAPS, HOP, BOIL, FOOD, NEED, FEATHER, CUBES, PUZZLES, PIECES, ENTRY, LOCKS } from './data.js';
+import { PI, CUBE, SHAPES, SHAPE_NAME, TABLE, MOLDS, PEEK, KID, NET, WRAPS, ROW, CLAW, TAPS, HOP, BOIL, FOOD, NEED, FEATHER, CUBES, PUZZLES, PIECES, ENTRY, LOCKS, lineId } from './data.js';
 import { createHud } from './hud.js';
 import { createSound } from './sound.js';
 
-export const fresh = () => ({ v: 1, t: 0, room: 'shop', solved: {}, found: [], hints: 0, cube: 0, slots: [], dir: NET.init.slice(), wrap: 0, fed: [], tick: 0, inside: true });
+export const fresh = () => ({ v: 1, t: 0, room: 'shop', solved: {}, found: [], hints: 0, cube: 0, placed: [], dir: NET.init.slice(), wrap: 0, fed: [], tick: 0, inside: true });
 
 const GOAL = { cube: 'לסובב את הקובייה אל הדלת', steps: 'לעקוב אחרי עקבות השוקולד', molds: 'להניח כל תבנית בשקע שלה', belts: 'להעביר את הקופסה אל השער הירוק', wrap: 'להשלים את הצבעים בשורה', claw: 'לתפוס את הגליל עם הכוכב', taps: 'לפתוח את הברז של המשפך', hop: 'לקפוץ על העוגיות לפי השלט', feed: 'לתת לדוד את מה שבמתכון', tickle: 'לדגדג לדוד באף' };
 const HINT = {
   cube: ['לקובייה יש פנים. לאן היא מסתכלת עכשיו?', 'היא רוצה לראות את הדלת. דוחפים אותה עם F.', 'שתי דחיפות, והיא מסתכלת ישר על הדלת.'],
   steps: ['מישהו דרך בשוקולד. תראה את הרצפה.', 'העקבות עוברות ליד הפס, עד סוף האולם.', 'הן נגמרות ליד הארגזים האדומים והכחולים, בפינה. תציץ מאחוריהם.'],
-  molds: ['ארבע תבניות עומדות באולם, על דוכנים עם אור.', 'כל שקע בשולחן מצויר בצורה אחרת. קח תבנית, וחפש את הצורה שלה.', 'משמאל לימין: מכונית, פול, מפתח שוודי, קוביות.'],
+  molds: ['ארבע תבניות עומדות באולם, על דוכנים עם אור.', 'מביאים אותן אל השולחן שמתחת למסגרת האדומה. בכל שקע מצוירת צורה.', 'משמאל לימין: מכונית, פול, מפתח שוודי, קוביות.'],
   belts: ['הקופסה נוסעת לאן שהחץ מצביע. תסתכל איפה היא טועה.', 'השער הירוק נמצא רחוק, בצד ימין. מתחילים מהחץ האדום.', 'אדום: פנימה. צהוב: ימינה. כחול: פנימה. ירוק: ימינה.'],
   wrap: ['הצבעים בשורה חוזרים על עצמם. מתחילים מימין.', 'אדום, צהוב, כחול, ושוב אדום, צהוב, כחול.', 'חסרים: צהוב, אחריו צהוב, ואחריו כחול.'],
   claw: ['הגליל עם הכוכב נמצא בצד ימין של התא.', 'עומדים עם הזרוע בדיוק מעליו, ואז F.', 'הוא הרביעי משמאל, בין הקופסה הסגולה לסוכרייה הוורודה.'],
@@ -22,6 +22,7 @@ const HINT = {
   tickle: ['השורה האחרונה במתכון: לדגדג באף.', 'הנוצה הוורודה עומדת מימין לדוד.', 'לקחת את הנוצה, לעמוד מולו, ו-F שלוש פעמים.'],
 };
 HINT.hop[2] = 'הסדר: ' + HOP.seq.map((c) => WRAPS[c][0]).join(', ') + '.';
+const LEFT = ['', 'שקע אחד', 'שני שקעים', 'שלושה שקעים'];
 const SHE = ['אדומה', 'צהובה', 'כחולה'];
 const FOUND = { cube: 'הקובייה קורצת, הדלת עולה, וחתיכה ראשונה של המתכון נופלת לך ליד.', molds: 'קנאק! ארבעה שוקולדים, וחתיכת מתכון שנדבקה לתבנית.', belts: 'הקופסה הגיעה! בפנים: חתיכת מתכון, ולא קופסה בתוך קופסה.', wrap: 'השורה שלמה. בתוך החבילה האחרונה מחכה חתיכה.', claw: 'יש! הגליל נפתח, והחתיכה השישית אצלך.', taps: 'השוקולד זורם! חתיכה שביעית צפה החוצה מהצינור.', hop: 'חמש עוגיות ברצף, ואף גרב רטובה. החתיכה האחרונה אצלך!', feed: 'שלוש נורות ירוקות. הוא אכל הכול, ועוד ישן.' };
 const TAPSAY = { shower: 'המקלחת נפתחה על הברווז. הוא מרוצה. זה לא הברז.', horn: 'טוווווט! גם הדוד קפץ מתוך שינה. זה לא הברז.', bubbles: 'בועות סבון. יפה, אבל אי אפשר לאכול אותן. זה לא הברז.' };
@@ -31,7 +32,7 @@ const KIDAT = { steps: [-11.6, -9.4], molds: [4.5, -12.2], belts: [11.6, -10.4],
 export function createGame(R, S, place) {
   void place; const { call, props } = R, st = R.st, snd = createSound(call), tw = [], T = { ready: false, mode: '', busy: 0, idle: 0, hint: -1, said: 0, carry: null, t: 0, par: null, spin: [0, 0, 0, 0], sn: 0, tilt: 0, awake: !!S.done, kid: 0, look: 0 }, offs = [], boxes = {};
   const P = (id) => props[id], show = (id, on) => { const o = P(id); if (o) o.hidden = !on; }, ok = (k) => !!S.solved[k], pieces = () => PUZZLES.slice(0, PIECES).filter(ok).length, next = () => PUZZLES.find((k) => !ok(k)) || null;
-  const sub = (text, who = null, ms) => call('ui', 'subtitle', who, text, ms || Math.max(3200, text.length * 74));
+  const sub = (text, who = null, ms) => { const id = who && who !== 'רמז' && lineId(who, text); return id && call('audio', 'recorded', id) ? call('audio', 'say', who, text, { lineId: id }) : call('ui', 'subtitle', who, text, ms || Math.max(3200, text.length * 74)); };
   /** תנועה: f(0..1) במשך sec שניות, ואז done */
   const anim = (sec, f, done) => { tw.push({ t: 0, sec, f, done }); f(0); };
   const later = (sec, f) => tw.push({ t: 0, sec, f: () => {}, done: f });
@@ -42,7 +43,7 @@ export function createGame(R, S, place) {
   // ---------- מה רואים לפי המצב ----------
   function sync() {
     P('cube').rotation.y = PI - (S.cube * PI) / 2; P('gate').position.y = ok('cube') ? 2.75 : 0; show('gate', !ok('cube')); show('prints', ok('cube') && !ok('steps'));
-    SHAPES.forEach((k, i) => { const m = P('mold_' + k), on = S.slots.includes(k); show('mold_' + k, !ok('molds')); if (on) m.position.set(TABLE.x + TABLE.slots[i], 0.94, TABLE.z); show('choc_' + k, ok('molds')); });
+    SHAPES.forEach((k, i) => { const m = P('mold_' + k), on = S.placed.includes(k); show('mold_' + k, !ok('molds')); if (on) m.position.set(TABLE.x + TABLE.xs[i], 0.94, TABLE.z); show('choc_' + k, ok('molds')); });
     NET.nodes.forEach((_, i) => { T.spin[i] = S.dir[i] * PI / 2; P('turn' + i).rotation.y = P('knob' + i).rotation.y = T.spin[i]; }); show('puff', false);
     ROW.open.forEach((x, i) => { show('bare' + x, S.wrap <= i); show('pk' + x, S.wrap > i); });
     show('it_star', !ok('claw')); show('jet', ok('taps')); show('water', false); show('flood', ok('taps')); for (let i = 0; i < 6; i++) show('bub' + i, false); HOP.rows.forEach((q, r) => q.forEach((_, l) => show(`ck${r}${l}`, ok('taps')))); show('bridge', ok('hop'));
@@ -66,7 +67,7 @@ export function createGame(R, S, place) {
   }
 
   // ---------- רמזים: H תמיד, ולבד אחרי 40 שניות בלי התקדמות ----------
-  const target = () => { const k = next(), c = T.carry; return { cube: [CUBE.x, CUBE.z, 1.95], steps: [PEEK[0], PEEK[1], 1.4], molds: () => { if (c) return [TABLE.x + TABLE.slots[SHAPES.indexOf(c)], TABLE.z, 1.5]; const q = SHAPES.find((s) => !S.slots.includes(s)); return [...MOLDS[q], 1.4]; }, belts: () => { const i = Math.max(0, S.dir.findIndex((d, j) => d !== NET.want[j])); return [...NET.desk[i], 1.5]; }, wrap: () => [...ROW.rolls[ROW.seq[ROW.open[Math.min(2, S.wrap)]]], 1.5], claw: [CLAW.stand[0], CLAW.stand[1], 1.3], taps: [TAPS.x[TAPS.map.indexOf('funnel')], -35.2, 1.8], hop: [HOP.start[0], HOP.start[1], 1.6], feed: () => { if (c) return [BOIL.mouth[0], BOIL.mouth[1], 2.1]; const f = FOOD.find(([q]) => NEED.includes(q) && !S.fed.includes(q)); return [f[1], f[2], 1.8]; }, tickle: () => (c ? [BOIL.mouth[0], BOIL.mouth[1], 2.2] : [FEATHER[0], FEATHER[1], 3.0]) }[k]; };
+  const target = () => { const k = next(), c = T.carry; return { cube: [CUBE.x, CUBE.z, 1.95], steps: [PEEK[0], PEEK[1], 1.4], molds: () => { if (c) return [TABLE.x, TABLE.z + 1.3, 1.5]; const q = SHAPES.find((s) => !S.placed.includes(s)); return [...MOLDS[q], 1.4]; }, belts: () => { const i = Math.max(0, S.dir.findIndex((d, j) => d !== NET.want[j])); return [...NET.desk[i], 1.5]; }, wrap: () => [...ROW.rolls[ROW.seq[ROW.open[Math.min(2, S.wrap)]]], 1.5], claw: [CLAW.stand[0], CLAW.stand[1], 1.3], taps: [TAPS.x[TAPS.map.indexOf('funnel')], -35.2, 1.8], hop: [HOP.start[0], HOP.start[1], 1.6], feed: () => { if (c) return [BOIL.mouth[0], BOIL.mouth[1], 2.1]; const f = FOOD.find(([q]) => NEED.includes(q) && !S.fed.includes(q)); return [f[1], f[2], 1.8]; }, tickle: () => (c ? [BOIL.mouth[0], BOIL.mouth[1], 2.2] : [FEATHER[0], FEATHER[1], 3.0]) }[k]; };
   let arrowOn = null; function show2(v) { arrowOn = v; }
   function hint(asked) {
     const k = next(); if (!k || S.done || T.mode === 'end') return; T.hint = Math.min(2, T.hint + 1); T.idle = 0; if (asked) S.hints++; snd.sfx('hint'); sub(HINT[k][T.hint], ok('steps') ? 'נחי' : 'רמז', 6200); hud.hint(T.hint + 1); if (T.hint >= 1) show2(k);
@@ -80,8 +81,8 @@ export function createGame(R, S, place) {
     const L = [], on = (k, f) => () => free() && next() === k && (!f || f());
     L.push(act('cube', 'shop', CUBE.x, CUBE.z, 1.9, 'לדחוף את הקובייה', { when: on('cube'), run: push }));
     L.push(act('peek', 'hall', PEEK[0], PEEK[1], 1.3, 'להציץ מאחורי הארגזים', { when: on('steps'), run: peek }));
-    for (const k of SHAPES) L.push(act('take_' + k, 'hall', ...MOLDS[k], 1.35, 'לקחת את התבנית', { sub: SHAPE_NAME[k], when: on('molds', () => !T.carry && !S.slots.includes(k)), run: () => take(k, 'mold_' + k) }));
-    SHAPES.forEach((k, i) => L.push(act('slot' + i, 'hall', TABLE.x + TABLE.slots[i], TABLE.z + 1.0, 0.62, 'להניח כאן', { sub: () => 'ביד: ' + (SHAPE_NAME[T.carry] || ''), when: on('molds', () => !!T.carry && !S.slots.includes(k)), run: () => put(i) })));
+    for (const k of SHAPES) L.push(act('take_' + k, 'hall', ...MOLDS[k], 1.35, 'לקחת את התבנית', { sub: SHAPE_NAME[k], when: on('molds', () => !T.carry && !S.placed.includes(k)), run: () => take(k, 'mold_' + k) }));
+    L.push(act('table', 'hall', TABLE.x, TABLE.z, 3.1, () => (T.carry ? 'להניח בשולחן' : S.placed.length ? `עוד ${LEFT[4 - S.placed.length]}` : 'ארבעה שקעים ריקים'), { sub: () => (T.carry ? 'ביד: ' + SHAPE_NAME[T.carry] : 'התבניות עומדות על דוכנים באולם'), when: on('molds'), run: () => (T.carry ? tableOn() : sub('הצורות שמחכות בשולחן: ' + SHAPES.filter((k) => !S.placed.includes(k)).map((k) => SHAPE_NAME[k]).join(', ') + '.')) }));
     NET.desk.forEach(([x, z], i) => L.push(act('desk' + i, 'pack', x, z + 0.55, 1.0, 'לסובב את החצים', { sub: 'ולראות לאן הקופסה נוסעת', when: on('belts'), run: beltsOn })));
     ROW.rolls.forEach(([x, z], c) => L.push(act('roll' + c, 'pack', x, z + 0.75, 0.85, 'לעטוף בנייר ' + WRAPS[c][0], { when: on('wrap'), run: () => wrap(c) })));
     L.push(act('claw', 'pack', CLAW.stand[0], CLAW.stand[1], 1.5, 'להפעיל את הזרוע', { when: on('claw'), run: clawOn }));
@@ -94,11 +95,10 @@ export function createGame(R, S, place) {
     L.push(act('nose', 'boiler', BOIL.mouth[0], BOIL.mouth[1], 1.9, () => ['לדגדג באף', 'לדגדג עוד', 'עוד פעם אחת!'][S.tick] || 'לדגדג', { when: on('tickle', () => T.carry === 'feather'), run: tickle }));
     L.push(act('cocoa', 'boiler', BOIL.mouth[0], BOIL.mouth[1], 2.2, 'לבקש כוס שוקו', { sub: 'הדוד ער, וזה על חשבונו', when: () => T.ready && !T.mode && S.done, run: () => { snd.sfx('gulp'); sub('הנה. חם, מתוק, ועם קצת נחירה בסוף.', 'הדוד הגדול'); } }));
     CUBES.forEach(([room, x, z, , name], i) => L.push(act('smile' + i, room, x, z, 1.05, 'קובייה מחייכת!', { sub: 'להרים אותה', when: () => T.ready && !T.mode && !T.busy && !S.found.includes(i), run: () => find(i, name) })));
-    L.push(act('table', 'hall', TABLE.x, TABLE.z + 1.1, 2.0, 'ארבעה שקעים ריקים', { first: false, sub: 'צריך להביא לכאן את התבניות', when: on('molds', () => !T.carry), run: () => sub('מכונית, פול, מפתח שוודי, קוביות. התבניות עומדות על דוכנים באולם.') }));
     return L;
   }
   function find(i, name) { S.found.push(i); T.idle = 0; const o = P('sm' + i), y = o.position.y; snd.sfx('gold'); anim(0.9, (k) => { o.position.y = y + Math.sin(k * PI) * 1.1; o.rotation.y += 0.25; o.scale.setScalar(k > 0.7 ? Math.max(0.05, (1 - k) / 0.3) : 1); }, () => { show('sm' + i, false); o.scale.setScalar(1); }); sub(CUBES[i][5], name); draw(); hud.cube(); if (S.found.length === CUBES.length) later(3.6, () => sub('זהו, כולן כאן. שבע קוביות, אפס פירורים.', 'נחי')); }
-  function take(k, id) { T.carry = k; R.carry(id); snd.sfx('pick'); T.idle = 0; if (SHAPE_NAME[k]) sub(SHAPE_NAME[k] + '. ולאיזה שקע?'); draw(); }
+  function take(k, id) { T.carry = k; R.carry(id); snd.sfx('pick'); T.idle = 0; if (SHAPE_NAME[k]) sub(SHAPE_NAME[k] + '. מביאים לשולחן שמתחת למסגרת האדומה.'); draw(); }
   function drop(x, y, z) { const o = R.carry(null); T.carry = null; if (o) { o.position.set(x, y, z); o.rotation.set(0, 0, 0); } return o; }
 
   // 1. הקובייה
@@ -106,12 +106,16 @@ export function createGame(R, S, place) {
   // 2. העקבות
   function peek() {
     lock(3.2); const p = R.people.get('kid'); snd.sfx('boo'); if (p) { R.people.place(p, KID, 'stand'); R.shot({ x: -12.55, y: 1.5, z: -7.45, fov: 50 }, { x: -14.7, y: 1.0, z: -7.78 }, 3.2, () => {}); p.anim.wave(true); later(2.2, () => p.anim.wave(false)); }
-    sub('בּוּ! מצאת אותי! חיפשתי את המתכון, ומצאתי שוקולד על הנעל.', 'נחי', 3600); later(3.4, () => { show('prints', false); solve('steps'); sub('וגם חתיכת מתכון! קח. אני בא איתך, אני יודע איפה הכול. כמעט.', 'נחי', 5200); });
+    sub('בּוּ! מצאת אותי! חיפשתי את המתכון, ומצאתי שוקולד על הנעל.', 'נחי', 3600); later(3.4, () => { show('prints', false); solve('steps'); sub('וגם חתיכת מתכון! קח. אני בא איתך, אני יודע איפה הכול. כמעט.', 'נחי', 5200); later(5.6, () => sub('ואם תראה בפינה קובייה קטנה עם פרצוף, תרים אותה. יש שבע כאלה, והן מתחבאות.', 'נחי', 5600)); });
   }
   // 3. התבניות
+  function tableOn() { T.sel = T.sel ?? 1; R.move({ x: TABLE.x - 3.1, z: TABLE.z + 1.5, yaw: 1.2 }); const k = T.carry; R.carry(null); T.carry = k; mode('table', { x: TABLE.x, y: 2.75, z: TABLE.z + 2.25, fov: 60 }, { x: TABLE.x, y: 0.85, z: TABLE.z - 0.1 }); snd.sfx('click'); tableAt(true); }
+  function tableAt(now) { const o = P('mold_' + T.carry), x0 = now ? TABLE.x + TABLE.xs[T.sel] : o.position.x, x1 = TABLE.x + TABLE.xs[T.sel]; o.rotation.set(0, 0, 0); const c = T.carry; anim(now ? 0 : 0.18, (k) => { if (T.carry === c) o.position.set(lerp(x0, x1, ease(k)), 1.2, TABLE.z + 0.98); }); }
+  function tableOff() { unmode(); if (T.carry) R.carry('mold_' + T.carry); }
   function put(i) {
-    const k = T.carry, good = SHAPES[i] === k; if (!good) { snd.sfx('no'); lock(0.5); sub(`${SHAPE_NAME[k]} לא נכנס לשקע הזה. תסתכל על הציור שבתוכו.`); return; }
-    drop(TABLE.x + TABLE.slots[i], 0.94, TABLE.z); S.slots.push(k); snd.sfx('fit'); T.idle = 0; if (S.slots.length < 4) { sub(['נכנס בדיוק. עוד שלוש.', 'יפה. עוד שתיים.', 'עוד אחת אחרונה!'][S.slots.length - 1]); return; }
+    const k = T.carry, good = SHAPES[i] === k, o = P('mold_' + k); if (!k || T.busy) return; if (!good) { snd.sfx('no'); lock(0.55); anim(0.5, (q) => { o.position.x = TABLE.x + TABLE.xs[i] + Math.sin(q * PI * 6) * 0.07; }); sub(S.placed.includes(SHAPES[i]) ? 'השקע הזה כבר מלא.' : `${SHAPE_NAME[k]}? כאן מצוירת צורה אחרת.`); return; }
+    if (S.placed.length < 3) unmode(); else { T.mode = ''; R.locked = false; draw(); }
+    drop(); o.position.set(TABLE.x + TABLE.xs[i], 0.94, TABLE.z); S.placed.push(k); snd.sfx('fit'); T.idle = 0; if (S.placed.length < 4) { sub(['נכנס בדיוק. עוד שלוש.', 'יפה. עוד שתיים.', 'עוד אחת אחרונה!'][S.placed.length - 1]); return; }
     lock(3.4); R.shot({ x: TABLE.x + 0.6, y: 2.25, z: TABLE.z + 3.3, fov: 58 }, { x: TABLE.x, y: 1.35, z: TABLE.z }, 3.4, () => {}); const pr = P('press'); snd.sfx('steam');
     anim(0.7, (q) => { pr.position.y = lerp(2.3, 1.04, ease(q)); }, () => { snd.sfx('press'); SHAPES.forEach((s) => { show('mold_' + s, false); show('choc_' + s, true); }); anim(0.8, (q) => { pr.position.y = lerp(1.04, 2.3, ease(q)); SHAPES.forEach((s, j) => { const o = P('choc_' + s); o.position.y = 0.95 + Math.max(0, Math.sin(clamp(q * 1.6 - j * 0.15) * PI)) * 0.55; }); }, () => solve('molds')); });
   }
@@ -195,10 +199,11 @@ export function createGame(R, S, place) {
   }
   // ---------- מקשים ----------
   function press(k) { // לחיצה על כפתור במסך
-    if (T.mode === 'hop') { if (k === 'left') hop(0); if (k === 'up') hop(1); if (k === 'right') hop(2); } if (T.mode === 'claw') { if (k === 'left' || k === 'right') { T.hold = k === 'left' ? -1 : 1; later(0.16, () => { T.hold = 0; }); } if (k === 'action') clawDrop(); } if (T.mode === 'belts' && /^[1-4]$/.test(k) && !ok('belts')) turn(+k - 1); if (k === 'out') leaveMode(); }
-  function leaveMode() { if (T.mode === 'belts') unmode(); else if (T.mode === 'claw' && !T.drop) unmode(); else if (T.mode === 'hop' && !T.hopping) { R.move({ x: HOP.start[0] - 0.4, z: HOP.start[1], yaw: PI / 2 }); st.y = 0; unmode(); } }
+    if (T.mode === 'hop') { if (k === 'left') hop(0); if (k === 'up') hop(1); if (k === 'right') hop(2); } if (T.mode === 'claw') { if (k === 'left' || k === 'right') { T.hold = k === 'left' ? -1 : 1; later(0.16, () => { T.hold = 0; }); } if (k === 'action') clawDrop(); } if (T.mode === 'table') { if (k === 'left' || k === 'right') { T.sel = clamp(T.sel + (k === 'left' ? -1 : 1), 0, 3); snd.sfx('tick'); tableAt(); T.idle = 0; } if (k === 'action') put(T.sel); } if (T.mode === 'belts' && /^[1-4]$/.test(k) && !ok('belts')) turn(+k - 1); if (k === 'out') leaveMode(); }
+  function leaveMode() { if (T.mode === 'table') { if (!T.busy) tableOff(); } else if (T.mode === 'belts') unmode(); else if (T.mode === 'claw' && !T.drop) unmode(); else if (T.mode === 'hop' && !T.hopping) { R.move({ x: HOP.start[0] - 0.4, z: HOP.start[1], yaw: PI / 2 }); st.y = 0; unmode(); } }
   function keys(code, e) {
     if (!T.ready || (e && (e.ctrlKey || e.metaKey))) return false; if (hud.key(code, e)) return true; if (T.mode === 'end') return code !== 'Escape'; if (e && e.repeat) return !!T.mode && /^(KeyE|Escape)$/.test(code);
+    if (T.mode === 'table') { const d = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', KeyF: 'action', Enter: 'action', Space: 'action' }[code]; if (d) { press(d); return true; } }
     if (T.mode === 'hop') { const d = { ArrowLeft: 'left', KeyA: 'left', ArrowUp: 'up', KeyW: 'up', ArrowRight: 'right', KeyD: 'right' }[code]; if (d) { press(d); return true; } } // לא דרך input: החץ למעלה פותח את הטלפון
     if (T.mode && code === 'ArrowUp') return true; if (code === 'KeyH') { hint(true); return true; } { const d = /^(?:Digit|Numpad)([1-4])$/.exec(code); if (d && T.mode === 'belts') { press(d[1]); return true; } } if (T.mode && (code === 'KeyE' || code === 'Escape')) { leaveMode(); return true; } return false;
   }

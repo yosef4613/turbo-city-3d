@@ -2,7 +2,7 @@
 export const PI = Math.PI;
 export const CUBE = { x: 3.9, z: -2.5, turns: 2 };                               // כמה דחיפות עד שהיא מסתכלת על הדלת
 export const SHAPES = ['car', 'bean', 'key', 'cubes'], SHAPE_NAME = { car: 'המכונית', bean: 'פול הקקאו', key: 'המפתח השוודי', cubes: 'הקוביות' };
-export const TABLE = { x: 1.6, z: -13.7, slots: [-1.5, -0.5, 0.5, 1.5] };          // השקעים, משמאל לימין: לפי SHAPES
+export const TABLE = { x: 1.6, z: -13.7, xs: [-1.5, -0.5, 0.5, 1.5] };          // השקעים, משמאל לימין: לפי SHAPES
 export const MOLDS = { bean: [-6.2, -12.7], car: [7.2, -11.4], cubes: [-2.4, -18.4], key: [6.9, -17.6] };
 export const PEEK = [-12.0, -7.75], KID = { x: -14.7, z: -7.75, yaw: PI / 2 };
 // המסוע: 0 ימינה (מזרח), 1 פנימה (צפון), 2 שמאלה, 3 החוצה. כל לחיצה מסובבת צעד אחד
@@ -36,3 +36,6 @@ export const ROOM_OF = { cube: 'shop', steps: 'hall', molds: 'hall', belts: 'pac
 export const ENTRY = { shop: { x: 0, z: -1.9, yaw: 0 }, hall: { x: 3.0, z: -8.4, yaw: -0.4 }, pack: { x: 11.3, z: -9.6, yaw: 1.2 }, pipes: { x: -14.4, z: -25.6, yaw: 0.5 }, boiler: { x: 1.6, z: -30, yaw: 0.9 } };
 // החותמת על דלת האולם ועל הדלתות הנעולות
 export const LOCKS = [['toPack', 'molds', 10, -9.6], ['toPipes', 'claw', -14.4, -24], ['toBoiler', 'hop', 0, -30]];
+// המזהה של שורה מדוברת: דובר + חתימה של הטקסט. הרשימה להקלטה: docs/v2/r9-escape-easy.md (node tests/escape/choco_lines.mjs)
+const WHO = { 'נחי': 'kid', 'לוי השוקולטייר': 'levi', 'הדוד הגדול': 'dud' };
+export const lineId = (who, text) => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0; return `choco.${WHO[who] || 'cube'}.${h.toString(36)}`; };

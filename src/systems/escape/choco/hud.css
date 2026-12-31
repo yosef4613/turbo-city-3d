@@ -20,7 +20,7 @@
 .cx-key.out { background: #fdf0d2; margin-inline-start: 18px; }
 .cx-key:active { transform: translateY(2px); }
 .cx.mode .cx-pad { direction: ltr; } .cx.mode .cx-key { direction: rtl; }
-.tcui.cx-on .minimap, .tcui.cx-on .district { visibility: hidden; }
+.tcui.cx-on .hud-tl, .tcui.cx-on:not(.cx-end) .hud-tr, .tcui.cx-on .minimap, .tcui.cx-on .district { visibility: hidden; }
 .tcui.cx-mode .helpl { visibility: hidden; }
 .tcui.cx-mode .subs { bottom: 112px; }
 .tcui.screened .cx, .tcui.hall .cx { display: none; }
