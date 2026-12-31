@@ -90,7 +90,7 @@ if (run('a')) {
     if (!chars.has(l.char)) badChar.push(l.id + ':' + l.char);
     if (!queue.has(l.id)) badLine.push(l.id);
   }
-  ok('42 משימות בשמונה פרקים', n === 42 && chapters.length === 8, `${n} משימות`);
+  ok('42 משימות בשמונה פרקים, ומשימות פרק 9', n >= 42 && n <= 56 && chapters.length === 9, `${n} משימות`);
   ok('כל סוגי השלבים מוכרים למנוע', !badType.length, badType.join(', '));
   ok('כל הפעולות מוכרות (msg/call/radio/money/unlock/set_flag)', !badAct.length, badAct.join(', '));
   ok('כל סוגי קבוצות השורות מוכרים', !badKind.length, badKind.join(', '));
