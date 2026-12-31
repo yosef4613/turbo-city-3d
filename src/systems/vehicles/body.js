@@ -371,7 +371,7 @@ export function stations(S, lod, extra = []) {
   for (const k of ks) if (k > 0.02 && k < L - 0.02) { list.push(k); if (!lod) for (const d of [k - 0.035, k + 0.035]) if (!extra.some((e) => Math.abs(e - d) < 0.03)) list.push(d); }
   const au = lod === 2 ? [-1, 0, 1] : lod === 1 ? [-1, -0.6, 0, 0.6, 1] : [-1.012, -0.985, -0.9, -0.76, -0.56, -0.3, 0, 0.3, 0.56, 0.76, 0.9, 0.985, 1.012];
   for (const da of [S.dA, S.dB]) for (const u of au) list.push(da + u * S.ra);
-  if (S.nu && S.nu.st) extra = [...extra, ...S.nu.st.filter((e) => lod < 2 || S.nu.st2)]; // תחנות לקו גג / חלונות חופשי
+  if (S.nu && S.nu.st) extra = [...extra, ...S.nu.st.filter((e, k) => !lod || S.nu.st2 || (lod < 2 && k < (S.nu.st1 != null ? S.nu.st1 : 99)))]; // תחנות לקו גג / חלונות חופשי
   for (const e of extra) list.push(e);
   const out = [];
   const minGap = lod === 2 ? (S.nu ? 0.13 : 0.06) : lod === 1 ? 0.045 : 0.014;
