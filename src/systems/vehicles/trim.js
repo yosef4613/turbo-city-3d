@@ -203,7 +203,7 @@ function cabDoors(S, info) {
   const dm = info.d;
   if (info.kind === 'bus') { const q = { code: 1, c0: 0.2, c1: 1.3, y0: dm.gc + 0.2, arc: null, only: -1 }; return { list: [q], front: q, rear: null, y0: q.y0, open: false }; }
   if (!info.cabOnly) return null;
-  const dv = info.ds.door || {}, y0 = dv.y0 || dm.wd + 0.13, c0 = dv.c0 || (info.ds.cab ? 0.2 : S.k0 + 0.03), end = S.L - 0.16, crew = (info.ds.doors || 2) >= 4, m = (S.k0 + 0.06 + end) / 2;
+  const dv = info.ds.door || {}, y0 = dv.y0 || dm.wd + 0.13, c0 = dv.c0 || (info.ds.cab && S.k0 < 0.5 ? 0.2 : S.k0 + 0.03), end = S.L - 0.16, crew = (info.ds.doors || 2) >= 4, m = (S.k0 + 0.06 + end) / 2;
   const full = end + 0.03, c1 = crew ? dv.c1 || m : dv.c1 ? dv.c1 : dm.cabWin ? dm.cabWin + 0.03 : full - c0 > 1.35 ? Math.min(full, Math.max(cabSeatD(info) + 0.46, c0 + 1.05)) : full;
   const list = [{ code: 1, c0, c1, y0, arc: null }];
   if (crew) list.push({ code: 1 + DOOR_REAR, c0: dv.c2 || c1, c1: dv.c3 || end + 0.03, y0, arc: null });
@@ -299,6 +299,7 @@ export function doorLayout(S, info, lod = 0) {
     st.push(f.c0, f.c1); if (q) st.push(q.c0, q.c1);
     // הדלת הקדמית: קצה קדמי, קצה אחורי ותחתית; האחורית — עוקפת את הקשת
     gapsSide.push([z(f.c0), f.y0, z(f.c0), yTop], [z(f.c1), f.y0, z(f.c1), yTop]);
+    if (S.nu && S.nu.winTop && !info.ds.xb && !q && L - f.c1 > 2.2) { const a = f.c1 + 0.06, b = f.c1 + 1.02, t = S.nu.winTop + 0.06; gapsSide.push([z(a), f.y0, z(a), t], [z(b), Math.max(f.y0, S.yb(b) + 0.03), z(b), t], [z(a), t, z(b), t]); } // דלת הזזה
     if (q && q.c0 - f.c1 > 0.05) gapsSide.push([z(q.c0), q.y0, z(q.c0), yTop], [z(q.c0), q.y0, z(q.arc ? q.arc.out[0][0] : q.c1), q.y0], [z(f.c0), f.y0, z(f.c1), f.y0]);
     else gapsSide.push([z(f.c0), f.y0, z(q ? (q.arc ? q.arc.out[0][0] : q.c1) : f.c1), f.y0]);
     if (q) {
@@ -889,6 +890,16 @@ function extraFeat(S, info, B, glows, sf, h) {
     patch(B.shell, (u, v) => [(u - 0.5) * w8, y + 0.015 * v - 0.02 * v * v, z(d - 0.12 + 0.3 * v)], 8, 2, 0, fixed('#0b0c0e'), UP);
     for (const sx of [-1, 1]) B.shell.box(sx * w8 / 2, y - 0.01, z(d + 0.06), 0.02, 0.05, 0.3, fixed('#0b0c0e'));
   }
+  if (S.nu && !info.ds.xb && info.livery === 'ambulance' && info.kind === 'car') for (const sx of [-1, 1]) { // חלון אטום קטן מאחור
+    const f = (e) => (u, v) => SD(L * 0.9 + (u - 0.5) * (0.56 + e), dm.belt + 0.3 - e / 2 + v * (0.42 + e), sx);
+    patch(B.detail, f(0.06), 3, 2, 0.004, A.gloss, [sx, 0, 0]); patch(B.glass, f(0), 3, 2, 0.008, { t: 2 }, [sx, 0, 0]);
+  }
+  if (S.nu && S.nu.winTop && !info.ds.xb && !info.cabOnly && info.livery !== 'svc' && (info.livery !== 'turbo' || feat.has('vanBox'))) for (const sx of [-1, 1]) { // ואן: פס מגן לאורך הצד, ומסילה לדלת ההזזה
+    const P = doorPlan(S, info), c1 = P ? P.front.c1 : 2, a1 = S.dB - S.ra - 0.08;
+    patch(B.detail, (u, v) => SD(lerp(P ? P.front.c1 + 0.03 : 2, a1, u), dm.gc + 0.3 + v * 0.07, sx), 5, 1, 0.009, A.trim, [sx, 0, 0]);
+    if (P) { const from = nowAt(B); patch(B.detail, (u, v) => SD(lerp(P.front.c0 + 0.03, c1 - 0.03, u), dm.gc + 0.3 + v * 0.07, sx), 3, 1, 0.009, A.trim, [sx, 0, 0]); markDoor(B, from, sx < 0 ? 1 : 2); }
+    if (feat.has('vanBox') && info.livery !== 'turbo' && L - c1 > 2.2) patch(B.detail, (u, v) => SD(lerp(c1 + 1.05, Math.min(L - 0.3, c1 + 2.3), u), dm.belt - 0.03 + v * 0.028, sx), 6, 1, 0.006, A.black, [sx, 0, 0]);
+  }
   if (feat.has('visor')) { // מצחייה מעל השמשה האחורית, בצבע הרכב
     const d = S.boxy ? L - 0.1 : S.k2 - 0.02, len = S.boxy ? 0.2 : 0.24, w8 = S.section(Math.min(d, L - 0.25)).pts[18][0] * 1.0, y0 = S.ytop(d - 0.06);
     const at = (u, v, o) => { const x = (u - 0.5) * 2 * w8, q = Math.abs(u - 0.5) * 2, p = T(d - 0.06, x * 0.97); return p && [x, Math.min(p[1], y0) + 0.006 - o - v * 0.02, z(d - 0.06 + (len + 0.06) * v * (1 - 0.25 * q * q))]; };
@@ -979,7 +990,7 @@ function decals(S, info, B, sf, coarse) {
     else if (info.id === 'turbo_bus') put('turbo', L * 0.6, dm.gc + 0.22, 1.16, b - dm.gc - 0.4);
     else if (info.id === 'turbo_taxi') { put('turbo', mid + 0.1, b - 0.6, 0.76, 0.38); put('taxi', (fd[1] + S.dB - S.ra) / 2 + 0.1, b - 0.46, 0.5, 0.13); }
     else if (info.id === 'turbo_ambulance') put('turbo', L * 0.865, b + 0.22, 1.12, 0.56);
-    else put('turbo', L * 0.64, b - 0.42, 1.9, 0.95);
+    else put('turbo', L * (S.nu ? 0.69 : 0.64), b - (S.nu ? 0.14 : 0.42), S.nu ? 1.6 : 1.9, S.nu ? 0.8 : 0.95);
   }
   if (lv === 'turbo' && info.kind === 'bus') {
     // האוטובוס העירוני: לוגו ענק מעל החלונות (עטיפה מלאה). בצד הדלתות — בין הדלת הקדמית לאמצעית; בצד הנהג — ארוך יותר; ומאחור
@@ -1055,7 +1066,7 @@ function liveries(S, info, B, sf, coarse) {
   decals(S, info, B, sf, coarse);
   // r3-car-types: ואן משלוחים (פס כתום וסמל חבילה), ואן שירות (פס צהוב־שחור "שברון"), טנדר תחזוקה (פסים מחזירי אור)
   if (lv === 'deliv') {
-    const dc = (S.k1 + L) / 2 + 0.2, y0 = belt + 0.2, s2 = 0.62;
+    const dc = (S.k1 + L) / 2 + 0.2, y0 = belt + (S.nu ? 0.07 : 0.2), s2 = 0.62;
     for (const sx of [-1, 1]) {
       const at = (u, v, e = 0) => SD(dc + (u - 0.5) * (s2 + e), y0 + v * (s2 * 0.82 + e) - e / 2, sx);
       patch(B.shell, (u, v) => at(u, v), coarse ? 1 : 3, coarse ? 1 : 3, coarse ? 0.006 : 0.003, fixed('#c8913f'), [sx, 0, 0]);
@@ -1149,7 +1160,7 @@ export function truckSigns(info, B, level) {
     // גרר: שלט על ארגז הכלים שמאחורי הגלגל, ועל דלת הקבינה
     const { zr, r } = truckPlan(info), a = zr + r + 0.2, sp = Math.max(0.6, z1 - 0.25 - a), w = Math.min(0.78, sp * 0.86);
     side('turbo', a + sp / 2, dm.gc + 0.43, w, w * 0.5, dm.W * 0.4 + 0.226);
-    side('turbo', z0 - 0.82, dm.belt - 0.66, 0.84, 0.42, dm.W / 2 + 0.012);
+    if (dm.hood > 0.5 && info.ds.nu) side('turbo', z0 - 0.48, dm.belt - 0.38, 0.6, 0.3, dm.W / 2 + 0.012); else side('turbo', z0 - 0.82, dm.belt - 0.66, 0.84, 0.42, dm.W / 2 + 0.012);
   }
   void level;
 }
