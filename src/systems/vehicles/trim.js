@@ -731,7 +731,7 @@ export function carTrim(S, info, B, glows, sf) {
   if (S.k1 - S.k0 > 0.15) {
     const d = S.k0 + 0.03;
     for (const [x0, x1] of [[-W * 0.36, -0.02], [W * 0.06, W * 0.4]]) {
-      patch(B.detail, (u, v) => { const x = lerp(x0, x1, u); const dd = d + 0.03 * Math.abs(u - 0.15) + v * 0.016; return T(dd, x); }, 6, 1, 0.012, A.gloss, UP);
+      patch(B.detail, (u, v) => { const x = lerp(x0, x1, u); const dd = d + 0.03 * Math.abs(u - 0.15) + v * (ds.cab && ds.cab.own ? 0.006 : 0.016); return T(dd, x); }, 6, 1, 0.012, A.gloss, UP);
     }
   }
 
@@ -1151,7 +1151,7 @@ export function truckSigns(info, B, level) {
   const side = (name, zc, y0, w, h, x) => { for (const sx of [-1, 1]) patch(B.lights, (u, v) => [sx * x, y0 + v * h, zc + (u - 0.5) * w], 1, 1, 0.001, at, [sx, 0, 0], (u, v) => decalUV(name, sx > 0 ? 1 - u : u, v)); };
   if (isHeavy(info) || feat.has('skeletal')) {
     // על הדלת, ובראש התורן — גדול על הגג הגבוה (המכלית: על המכל, trim_trucks.js)
-    side('turbo', ((dm.cabWin || 1.4) + 0.2) / 2 - L / 2 + 0.05, dm.belt - 0.46, 0.64, 0.32, dm.W / 2 + 0.014);
+    side('turbo', ((dm.cabWin || 1.4) + 0.2) / 2 - L / 2 + 0.05, info.ds.signY || dm.belt - 0.46, 0.64, 0.32, dm.W / 2 + 0.014);
     if (feat.has('tractor')) side('turbo', dm.hood + dm.ws + dm.roof - 0.82 - L / 2, dm.cabH + 0.12, 1.3, 0.65, dm.W * 0.466 + 0.02);
   } else if (feat.has('cargoBox')) {
     const { top, fb: bot } = truckPlan(info), h = Math.min((top - bot) * 0.8, (z1 - z0) * 0.46), w = h * 2, yc = (top + bot) / 2 - h / 2;
@@ -1333,7 +1333,9 @@ function cargoBody(p, info, B, glows, tailLight) {
   const amb = info.livery === 'ambulance', lift = info.ds.feat.includes('tailLift');
   truckChassis(p, info, B, { guards: !amb, lift });
   if (!amb) sideMarkers(B, glows, W / 2 + 0.012, fb + 0.05, [0, 1, 2, 3].map((k) => lerp(z0 + 0.35, z1 - 0.35, k / 3)));
-  P.cbox(0, yc, zm, W, h, len, amb ? 0.09 : 0.035, TK.box, { bot: TK.boxLo });
+  const sl = info.ds.slabs ? 0.06 : 0; // slabs — הדלתות האחוריות הן לוחות נפרדים (looks_b.js), עם חריץ ביניהם
+  P.cbox(0, yc, zm - sl / 2, W, h, len - sl, amb ? 0.09 : 0.035, TK.box, { bot: TK.boxLo });
+  if (sl) for (const sx of SIDES) P.cbox(sx * (W / 4 - 0.012), yc + 0.02, z1 - sl / 2, W / 2 - 0.036, h - 0.17, sl, 0.008, TK.box);
   if (amb) {
     // פס אדום רחב ופס צהוב־ירקרק מתחתיו, חלונות כהים, קו הדלת הצדדית, תאי ציוד וחלונות בדלתות האחוריות
     const red = fixed('#d3242b'), hi = fixed('#d9e021'), ink = fixed('#8d9499');
