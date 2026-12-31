@@ -130,7 +130,7 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
     const hex = p.color || c.col[ci];
     const k = kindFor(t), pn = Math.floor(hash1(id * 61 + 29) * PARK_PLATES), tint = col(hex);
     tint[2] += pn * 2; // מספר הלוחית, ארוז בצבע המופע (pull.js)
-    const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: p.type ? -1 : hash1(id * 53 + 11), plate: parkPlate(pn), item: set.add(k, M, tint, CLS_CAR, true), on: true, vid: null, gone: false, held: false, bay: p.bay ? p.bay.q.e.id : null, villa: p.villa ?? null, k: p.k || 0 };
+    const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: p.type ? -1 : hash1(id * 53 + 11), plate: parkPlate(pn), item: set.add(k, M, tint, CLS_CAR, true), on: true, vid: null, gone: false, held: false, bay: p.bay ? p.bay.q.e.id : null, villa: p.villa ?? null, place: p.place || null, k: p.k || 0 };
     slots.push(s); taken.push(s);
     { const k = Math.floor(x / 8) * 100003 + Math.floor(z / 8), l = lotG.get(k); if (l) l.push(s); else lotG.set(k, [s]); }
     if (p.bay) st.street++; else st.lot++;
@@ -291,8 +291,8 @@ function runtime(slots, set, env, daily = []) {
       return n;
     },
     // (r8-life) אירוע ברחוב: המקום מתפנה עד שמחזירים אותו (hold false). מקום שכבר יש בו רכב אמיתי — false
-    hold(s, on) {
-      if (!on) { if (s.held) { s.held = false; s.gone = true; } return true; }
+    hold(s, on, now) { // now — חוזר מיד, גם ליד השחקן (אוטובוס שחנה כאן לעיניו: systems/depots)
+      if (!on) { if (s.held) { s.held = false; s.gone = true; if (now) { s.gone = false; show(s, true); } } return true; }
       if (s.vid || s.tv || s.r >= 2) return false; // tv = רכב שהשחקן השאיר כאן (left.js)
       s.held = true; show(s, false); return true;
     },

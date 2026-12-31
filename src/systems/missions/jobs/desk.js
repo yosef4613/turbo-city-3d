@@ -63,6 +63,8 @@ export function createDesk(ctx, eng, lic, careers) {
       if (!d || !Number.isFinite(d.x)) continue;
       placed.add(c.id);
       ui().addPlace({ id: 'career:' + c.id, name: d.name || c.name, sub: d.sub || 'להתחיל משמרת', x: d.x, z: d.z, r: d.r || 14, when: () => !eng().api.active(), open: () => start(c.id) });
+      // (r9-depots) נקודת התחלה נוספת לאותה עבודה: חניון האוטובוסים, חניון המשאיות
+      for (const [i, a] of (c.also || []).entries()) ui().addPlace({ id: `career:${c.id}:${i + 2}`, name: a.name || c.name, sub: a.sub || 'להתחיל משמרת', x: a.x, z: a.z, r: a.r || 12, when: () => !eng().api.active(), open: () => start(c.id) });
     }
   }
 
