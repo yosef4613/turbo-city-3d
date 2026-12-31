@@ -18,12 +18,13 @@
 //                      החרטום צריך להיות צמוד לקו top (כ-1 ס"מ מתחתיו), אחרת המכסה מתרומם שם.
 //          hoodCut     מרחק קו המכסה מקצה החרטום (מ') — הקו עוקב אחרי העיגול. archP: 1 — גג כהה / זכוכית, אבל הקשת הצדדית בצבע הגוף
 //          face.logo: 0 — בלי עיגול כשאין גריל (g).
-//  side / front / rear / top — צורות על הפח: { lo: [נקודות], hi: [נקודות], m, n: [לאורך, לגובה], off, lod, one }
+//  side / front / rear / top — צורות על הפח: { lo: [נקודות], hi: [נקודות], m, n: [לאורך, לגובה], off, offL (תוספת מרחוק), lod, one, idx }
 //          side: [d, y] במטרים · top: [x, d] במטרים · front / rear: [x חלק מהרוחב, y חלק מהגובה (0 תחתית, 1 שפת המכסה / קו הזנב)]
+//          idx: 1 — הנקודות של lo ו-hi מותאמות אחת לאחת (טבעות), ולא לפי האורך.
 //          או טבעת / עיגול: { at: [x, y], r, r0, m }.  one: 1 — רק פעם אחת (באמצע), בלי שיקוף. lod — הרמה הרחוקה ביותר שבה זה מצויר (0–2).
 //          m: paint · gloss · black · trim · chrome · silver · grille · head · drl · tail · led · amber · glass · '#rrggbb'
 //  boot — מכסה תא המטען, משטח נפרד עם קו ציר (ברירת מחדל אוטומטית): d — הציר (מ' מהחרטום), w — חצי רוחב מאחור (חלק מהרוחב), y — השפה התחתונה
-//          (0–1), t — הראש של קווי הצד (0–1; למשל שפת הפנס התחתונה), gate: 1 — דלת ארגז של טנדר (ציר למטה, בגובה y). נשמר ב-info.ds.boot, כדי שמי שמניע את המכסה ידע איפה הציר.
+//          (0–1), t (או y1) — הראש של קווי הצד (0–1; למשל שפת הפנס התחתונה), gate: 1 — דלת ארגז של טנדר (ציר למטה, בגובה y). נשמר ב-info.ds.boot, כדי שמי שמניע את המכסה ידע איפה הציר.
 //  draw(h) — ציור מיוחד בקוד (קופסאות, מסילות, כנפיים): h = כל הכלים של trim.js ובנוסף z(d), put(kind, shape), lod.
 import { curve } from './body.js';
 import { lin, LG } from './geo.js';
@@ -56,7 +57,7 @@ export function applyA(T) {
 const FW = [0, 0, -1], RW = [0, 0, 1], UP = [0, 1, 0];
 const DRL = { c: [1, 1, 1], mr: [0, 0.3], g: LG.head }, LED = { c: lin('#e0242c'), mr: [0, 0.22], g: LG.tail };
 // נקודה על קו שבור לפי u (לפי האורך)
-const along = (P) => { const s = [0]; for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) + 1e-6); const L = s[s.length - 1], X = P.map((p, i) => [s[i] / L, p[0]]), Y = P.map((p, i) => [s[i] / L, p[1]]); return (u) => [curve(X, u), curve(Y, u)]; };
+const along = (P, idx) => { const s = [0]; for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) + 1e-6); if (idx) P.forEach((p, i) => { s[i] = i; }); const L = s[s.length - 1], X = P.map((p, i) => [s[i] / L, p[0]]), Y = P.map((p, i) => [s[i] / L, p[1]]); return (u) => [curve(X, u), curve(Y, u)]; };
 /** הצורות החופשיות של הדגם. lod 0 — קרוב (carTrim), 1/2 — רחוק (lodTrim) */
 export function drawA(S, info, B, lod, h) {
   const a = LOOKS_A[info.id]; if (!a || !S.nu || info.cabOnly) return;
@@ -76,12 +77,13 @@ export function drawA(S, info, B, lod, h) {
     for (const s of q.one ? [1] : [1, -1]) {
       const want = kind === 'front' ? FW : kind === 'rear' ? RW : kind === 'side' ? [s, 0, 0] : UP, [b, m, uv] = mat(q.m || 'gloss', s), off = q.off || 0.006;
       if (q.at) { const p = at(q.at[0], q.at[1], s); if (p) disc(b, [p[0] + want[0] * off, p[1] + want[1] * off, p[2] + want[2] * off], want, q.r, m, q.seg || (lod ? 8 : 18), q.r0 || 0); continue; }
-      const lo = along(q.lo), hi = along(q.hi), n = q.n || [4, 1];
-      patch(b, (u, v) => { const p = lo(u), g = hi(u); return at(lerp(p[0], g[0], v), lerp(p[1], g[1], v), s); }, lod ? Math.max(1, Math.round(n[0] / 2)) : n[0], lod ? 1 : n[1], off + (lod ? 0.01 : 0), m, want, uv ? (u, v) => [u, v] : null);
+      const lo = along(q.lo, q.idx), hi = along(q.hi, q.idx), n = q.n || [4, 1];
+      patch(b, (u, v) => { const p = lo(u), g = hi(u); return at(lerp(p[0], g[0], v), lerp(p[1], g[1], v), s); }, lod ? Math.max(1, Math.round(n[0] / 2)) : n[0], lod ? 1 : n[1], off + (lod ? q.offL || 0.01 : 0), m, want, uv ? (u, v) => [u, v] : null);
     }
   };
   for (const k of ['side', 'front', 'rear', 'top']) for (const q of a[k] || []) put(k, q);
   if (!lod && info.ds.boot) bootLines(S, info, B, h, yR);
+  if (S.gap && lod) { const g = S.gap, y0 = S.yb(g[0]) + 0.02, y1 = S.ySh(g[0]) - 0.01; put('side', { lo: [[g[0], y0], [g[1] + 0.01, y0]], hi: [[g[0], y1], [g[1] + 0.01, y1]], m: '#060708', n: [1, 1], lod: 2, off: 0.022 }); } // החריץ שבין הקבינה לארגז, מרחוק
   if (a.draw) a.draw({ ...h, S, info, B, lod, put, W, L: S.L, z: (d) => d - S.L / 2, yF, yR, lin, LG, lerp, FW, RW, UP });
 }
 

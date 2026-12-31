@@ -34,6 +34,7 @@ const fixed = (c, extra) => ({ c: typeof c === 'string' ? lin(c) : c, m: 0, ...(
 // שחור מבריק (עמודים, אטמים) — בחומר הצבע (לכה), כך שהוא נפתח עם הדלת ונראה כמו "פסנתר"
 const GLOSS = fixed(C.gloss);
 
+const GAPC = fixed('#060708');
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---------- סיווג הפאות של הלופט ----------
@@ -62,6 +63,7 @@ function makeClassifier(S, info, lod) {
   }
   const open = feat.has('openTop'), k3e = S.k3 + (ds.a && S.nu ? 0.004 : 0.02); // r9-cars-a: העמוד נגמר בדיוק בשפת השמשה
   return function cls(d, i, ym, xm, right) {
+    if (S.gap && d > S.gap[0] && d < S.gap[1]) return { to: 'shell', a: GAPC }; // טנדר: החריץ בין הקבינה לארגז
     // ג׳יפ פתוח: בלי גג, עמודים וחלונות צד מאחורי השמשה הקדמית — הדפנות נגמרות בקו החלונות
     // (רודסטר/קבריולט — רק התא פתוח; מכסה תא המטען והכתפיים שלו נשארים)
     if (open && i >= 11 && (i < 18 ? d > S.k0 + 0.03 : d > S.k1 + 0.02) && (S.boxy || d < S.k3 - 0.02)) return { skip: true };
@@ -119,9 +121,9 @@ function makeClassifier(S, info, lod) {
       return { to: 'shell', a: roofCol };
     }
     // ארגז פתוח (הטנדר של סבא, L0): בלי המשטח העליון — הדפנות, הרצפה והמטען ב-trim.js
-    if ((feat.has('oldCargo') || feat.has('bed')) && !lowL && d > S.k3 + 0.04 && d < L - 0.07) return { skip: true };
+    if ((feat.has('oldCargo') || feat.has('bed')) && !lowL && d > S.bed0 && d < S.bed1) return { skip: true };
     // (רק המשטח העליון של הארגז — לא הדלת האחורית הזקופה, שהשורות העליונות "נחתכות" אליה בסוף)
-    if ((feat.has('tonneau') || feat.has('oldCargo') || feat.has('bed')) && d > S.k3 + 0.05 && ym > dm.tail - 0.035) {
+    if ((feat.has('tonneau') || feat.has('oldCargo') || feat.has('bed')) && d > S.k3 + 0.05 && ym > dm.tail - 0.035 && !(S.gap && d > S.bed1)) {
       if (feat.has('oldCargo')) return { to: lowL ? 'shell' : 'detail', a: lowL ? fixed(C.wood) : { c: C.wood, mr: [0, 0.8] } };
       return { to: lowL ? 'shell' : 'detail', a: lowL ? fixed(C.tonneau) : { c: C.tonneau, mr: [0, 0.7] } };
     }

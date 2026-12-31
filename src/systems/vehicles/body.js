@@ -78,6 +78,8 @@ export function makeShape(dm, ds, kind) {
   const tuck = nv('tuck', big ? 0.014 : lerp(0.04, 0.014, flat));
   const rr0 = big ? 0.05 : 0.045;
 
+  // r9-cars-a: טנדר — nu.gap [תחילה, סוף, גובה התחתית]: חריץ אמיתי בין הקבינה לארגז (רק ברמה הקרובה; רחוק יותר — פס כהה, looks_a.js)
+  const slot = isCar && nu && nu.gap || null, GAPW = 0.009;
   // ---- מבט מלמעלה: עיגול החרטום/הזנב ----
   // עיגול הפינות במבט מלמעלה: במכוניות אמיתיות רדיוס הפינה ~0.25–0.45 מ' — לכן חלק מ-zf/zr של המחצבה
   const zfL = nu ? Math.min(nu.zf, dA - ra + 0.12) : Math.max(0.04, ds.zf * L * (isCar ? 0.62 : 1)), zrL = nu && nu.zr ? Math.min(nu.zr, L - dB - ra + 0.14) : Math.max(0.04, ds.zr * L * (isCar ? 0.55 : 1)); // העיגול נגמר לפני הגלגל — הצמיג לא בולט מהגוף
@@ -348,6 +350,10 @@ export function makeShape(dm, ds, kind) {
       for (let k = 0; k < NS; k++) pts[k][1] = Math.max(lo, Math.min(hi, pts[k][1]));
     }
     for (let k = 0; k < NS; k++) pts[k][0] *= taperY(d, pts[k][1]);
+    if (slot && d > slot[0] - 1e-6 && d < slot[1] + 1e-6) { // טנדר: חריץ בין הקבינה לארגז — הפח נכנס פנימה ויורד
+      const k = clamp01(Math.min(d - slot[0], slot[1] - d) / GAPW);
+      for (let i = 0; i < NS; i++) { if (i > 1) pts[i][0] = Math.max(0, pts[i][0] - 0.055 * k * Math.min(1, pts[i][0] / 0.3)); pts[i][1] = Math.min(pts[i][1], lerp(yc + 0.05, slot[2], k)); }
+    }
     return { pts, g, bh, hw: hw * taperY(d, yS), yt: ycen, yb: yB, yShoulder: yS, yE };
   }
 
@@ -384,6 +390,7 @@ export function makeShape(dm, ds, kind) {
   return {
     L, W, H, r, dA, dB, k0, k1, k2, k3, Hr, deck: tail, boxy, ra, rC, tanA, gc, belt, nose, tail, big, isCar,
     section, ytop: yC, ySh, yb, taper, taperY, archFac, recF, recR, tableAt, setStations, rowS, recTopF, recTopR, zfL, zrL,
+    gap: slot, bed0: slot ? slot[1] + 0.05 : k3 + 0.04, bed1: slot ? L - Math.max(0.07, recR(tail) + 0.055) : L - 0.07, // הארגז הפתוח: מאיפה עד איפה
     topR, yBumpF, yBumpR, flatR, archN, nu, shift, shiftTop, ybase, corners: nu ? [...(nu.top || []), ...(nu.sh || [])].filter((p) => p[2]).map((p) => p[0]) : [], few: !!(ds.cab && ds.cab.fire),
   };
 }
@@ -393,43 +400,47 @@ export function stations(S, lod, extra = []) {
   const L = S.L, list = [], nuEnds = new Set();
   const n = lod === 2 ? (S.nu ? 2 : S.few ? 5 : 10) : lod === 1 ? (S.corners.length ? -1 : 0) + Math.round(S.nu ? 3 + L * 0.8 : 12 + L * 1.4 - (S.few ? 4 : 0)) : Math.round((S.nu ? 11 : S.few ? 10 : 14) + L * (S.nu ? 0.9 : 2.4));
   // L0: תחנה אחידה שצמודה לקו דלת או חלון — מיותרת (כל תחנה היא ~95 משולשים)
-  for (let i = 0; i <= n; i++) { const d = (i / n) * L; if (lod || !i || i === n || !extra.some((e) => Math.abs(e - d) < 0.13)) list.push(d); }
+  for (let i = 0; i <= n; i++) { const d = (i / n) * L; if (lod || !i || i === n || !extra.some((e) => Math.abs(e - d) < 0.13)) if (!S.gap || d < S.gap[1] || d > L - 0.3) list.push(d); } // ארגז: דופן ישרה, בלי תחנות אחידות
   const fr = lod === 2 ? [0.14, 0.45] : lod === 1 ? [0.05, 0.2, 0.5] : S.nu ? [0.006, 0.024, 0.07, 0.14, 0.26, 0.46, 0.7] : [0.01, 0.045, 0.12, 0.26, 0.5];
   if (S.nu && lod) { // הגוף החדש מרחוק: הקצוות מהנקודות שקובעות את הצללית — קצה הפגוש, תחתיתו, שפת המכסה ואמצע העיגול
-    const a = S.recF(S.nose), b = S.recR(S.topR), E = [0.012, ...(lod === 1 ? [0.2 * S.zfL] : []), 0.05, a + 0.015, 0.55 * S.zfL], G = [0.012, 0.055, b + 0.012, Math.max(b + 0.1, 0.5 * S.zrL)];
+    const a = S.recF(S.nose), b = S.recR(S.topR), E = [0.012, ...(lod === 1 ? [0.2 * S.zfL] : []), ...(lod === 2 && S.gap ? [] : [0.05]), a + 0.015, ...(lod === 2 && S.gap ? [] : [0.55 * S.zfL])], G = [0.012, 0.055, b + 0.012, Math.max(b + 0.1, 0.5 * S.zrL)];
     if (S.boxy) G.push(S.recR(S.Hr - 0.02) + 0.01);
     for (const d of E) { nuEnds.add(d); list.push(d); } for (const d of G) { nuEnds.add(L - d); list.push(L - d); }
   } else fr.forEach((u, k) => {
     list.push(u * S.zfL, L - u * S.zrL);
   });
   const ks = [S.k0, S.k1, S.k2, S.k3];
-  for (const k of ks) if (k > 0.02 && k < L - 0.02) { list.push(k); if (!lod) for (const d of [k - 0.035, k + 0.035]) if (!extra.some((e) => Math.abs(e - d) < 0.03)) list.push(d); }
+  for (const k of ks) if (k > 0.02 && k < L - 0.02) { list.push(k); if (!lod && !(S.gap && k >= S.k2)) for (const d of [k - 0.035, k + 0.035]) if (!extra.some((e) => Math.abs(e - d) < 0.03)) list.push(d); }
   const au = lod === 2 ? [-1, 0, 1] : lod === 1 ? [-1, -0.6, 0, 0.6, 1] : [-1.012, -0.985, -0.9, -0.76, -0.56, -0.3, 0, 0.3, 0.56, 0.76, 0.9, 0.985, 1.012];
   for (const da of [S.dA, S.dB]) for (const u of au) list.push(da + u * S.ra);
-  for (const e of extra) list.push(e);
+  for (const e of extra) if (!(lod && S.gap && (e >= S.bed0 || (lod === 2 && e < S.k0 + 0.1)))) list.push(e);
+  if (S.gap && !lod) for (const e of [S.gap[0], S.gap[0] + 0.009, S.gap[1] - 0.009, S.gap[1]]) list.push(e);
   if (lod < 2) for (const e of S.corners || []) list.push(e);
   const out = [];
-  const minGap = lod === 2 ? (S.nu ? S.nu.gap2 || 0.13 : 0.06) : lod === 1 ? (S.nu && S.nu.gap1) || 0.045 : 0.014;
+  const minGap = lod === 2 ? (S.nu ? S.nu.gap2 || 0.13 : 0.06) : lod === 1 ? (S.nu && S.nu.gap1) || 0.045 : S.gap ? 0.028 : 0.014;
   // תחנות הקשת קודמות לתחנות האחידות (L0): שפת הקשת עגולה ונקייה
   const inArch = (d) => !lod && [S.dA, S.dB].some((da) => Math.abs(Math.abs(d - da) - S.ra) < S.ra * 0.35 || Math.abs(d - da) < S.ra);
   const keep = new Set(lod ? [] : [S.dA, S.dB].flatMap((da) => au.map((u) => da + u * S.ra)));
   if (!lod) for (const e of extra) keep.add(e);
+  if (!lod && S.gap) for (const e of [S.gap[0], S.gap[0] + 0.009, S.gap[1] - 0.009, S.gap[1]]) keep.add(e);
   // גב זקוף (ואן, רכב שטח): תחנה לכל כ-20 ס"מ גובה של הדופן האחורית — אחרת היא נבנית ממשולשים ארוכים עם כתמי הצללה
   const backs = new Set();
   // החזית והאחור של כל רכב (L0): תחנה לכל ~גובה שווה של הדופן, כך שההצללה רציפה (בלי "קפלים" מתחת לשמשה האחורית)
   if (!lod) for (let i = 1; i <= 5; i++) {
     const t = i / 5;
-    for (const e of [S.recF(S.yBumpF + (S.nose - S.yBumpF) * t), L - S.recR(S.yBumpR + (S.topR - S.yBumpR) * t)].slice(S.nu && i === 5 ? 1 : 0)) { backs.add(e); list.push(e); }
+    for (const e of [S.recF(S.yBumpF + (S.nose - S.yBumpF) * t), L - S.recR(S.yBumpR + (S.topR - S.yBumpR) * t)].slice(S.nu && i === 5 ? 1 : 0, S.gap ? 1 : 2)) { backs.add(e); list.push(e); }
   }
-  if (!lod && S.nu) for (const o of [0.002, 0.012, 0.032, 0.07, 0.13]) { const e = S.recF(S.nose) + o; backs.add(e); list.push(e); } // שפת מכסה המנוע: עיגול נקי במבט מלמעלה
+  if (S.gap && S.nu.rr && !lod) for (const p of S.nu.rr) { const e = L - p[1]; backs.add(e); list.push(e); } // הפגוש האחורי: מדרגה חדה
+  if (!lod && S.nu) for (const o of S.gap ? [0.004, 0.032, 0.1] : [0.002, 0.012, 0.032, 0.07, 0.13]) { const e = S.recF(S.nose) + o; backs.add(e); list.push(e); } // שפת מכסה המנוע: עיגול נקי במבט מלמעלה
   // רמות רחוקות: החזית והאחור נבנים מהפגוש ומשפת המכסה (ולא מתחנות אקראיות) — הצללית נשארת של הדגם
   if (lod && !S.nu) for (const e of [S.recF(S.yBumpF + (S.nose - S.yBumpF) * 0.75), S.recF(S.nose) + 0.004, L - S.recR(S.yBumpR + (S.topR - S.yBumpR) * 0.75), L - S.recR(S.topR) - 0.004]) { backs.add(e); list.push(e); }
   if (S.boxy && lod < 2 && !(lod && S.nu)) { const n = lod ? 3 : 7; for (let i = 1; i <= n; i++) { const e = L - S.recR(S.topR + ((S.Hr - S.topR) * i) / n); backs.add(e); list.push(e); } }
   list.sort((a, b) => a - b);
   for (const d of list) {
     if (d < 0 || d > L) continue;
+    if (S.gap && d > S.gap[0] - 0.012 && d < S.gap[1] + 0.012 && !(!lod && [S.gap[0], S.gap[0] + 0.009, S.gap[1] - 0.009, S.gap[1]].includes(d))) continue;
     if (!lod && !keep.has(d) && inArch(d) && [S.dA, S.dB].some((da) => Math.abs(d - da) < S.ra * 1.05)) continue;
-    if (!out.length || d - out[out.length - 1] > (nuEnds.has(d) ? 0.008 : backs.has(d) ? 0.002 : keep.has(d) ? 0.007 : minGap)) out.push(d);
+    if (!out.length || d - out[out.length - 1] > (nuEnds.has(d) ? 0.008 : backs.has(d) ? (S.gap ? 0.0045 : 0.002) : keep.has(d) ? 0.007 : minGap)) out.push(d);
   }
   if (out[0] > 0) out.unshift(0);
   if (out[out.length - 1] < L) out.push(L);
