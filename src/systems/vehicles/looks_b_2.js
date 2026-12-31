@@ -72,7 +72,7 @@ function g5chev(T, at, x0, x1, y0, y1, w, a) {
 // העדשות — הפס הקדמי: אדום בצד הנהג, כחול בצד הנוסע, ובאמצע לבן אטום
 function g5pod(h, prof, xe, sweep, n, body) {
   const { B, z, sf, level } = h, P = B.shell, L = B.lights;
-  const at = (t, k) => { const q = Math.abs(t) ** 2.6, d = prof[k][0] + sweep * q, x = t * xe, yb = sf.T(prof[k][0], x)[1]; return [x, k === 0 || k === 3 ? Math.min(prof[k][1], yb + 0.02) - (k === 3 ? 0.012 : 0.02) : prof[k][1] - 0.05 * q, z(d)]; };
+  const at = (t, k) => { const q = Math.abs(t) ** 2.6, d = prof[k][0] + sweep * q, x = t * xe, yb = sf.T(prof[k][0], x)[1]; return [x, k === 0 || k === 3 ? Math.min(prof[k][1], yb + 0.02) - (k === 3 ? 0.012 + 0.06 * q : 0.02) : prof[k][1] - 0.05 * q, z(d)]; };
   const strip = (T, t0, t1, k, m, a, w) => g5patch(T, (u, v) => { const t = g5mix(t0, t1, u), p = at(t, k), q = at(t, k + 1); return [p[0], g5mix(p[1], q[1], v), g5mix(p[2], q[2], v)]; }, m, 1, 0, a, w); // נורמלים חלקים
   if (!level) strip(P, -1, 1, 0, n, g5C.ink, [0, -1, 0]);
   strip(P, -1, 1, 2, n, body, [0, 1, 0]);
@@ -123,7 +123,7 @@ function g5vanBack(h, o) {
   }
   const p = R(0.12, o.hd); g5rear(h, D, 0.03, 0.27, o.hd - 0.05, o.hd + 0.05, 0.006, g5C.gloss); D.cbox(0.15, o.hd + 0.01, p[2] + 0.024, 0.17, 0.026, 0.02, 0.008, g5C.chrome);
   // מדרגה אחורית
-  const q = R(0, 0.47); D.cbox(0, 0.4, q[2] + 0.0, 1.62, 0.13, 0.13, 0.02, g5C.trim); D.box(0, 0.468, q[2] + 0.005, 1.5, 0.01, 0.1, g5C.tread);
+  const q = R(0, 0.47); q[2] -= 0.02; D.cbox(0, 0.4, q[2] + 0.0, 1.62, 0.13, 0.13, 0.02, g5C.trim); D.box(0, 0.468, q[2] + 0.005, 1.5, 0.01, 0.1, g5C.tread);
   for (const s of G5S) B.detail.box(s * 0.7, 0.4, q[2] + 0.066, 0.16, 0.05, 0.004, g5C.refl);
 }
 // מהבהבים בגריל
@@ -257,7 +257,7 @@ function g5cab(h) {
     for (let k = 0; k + 1 < prof.length; k++) g5patch(P, (u, v) => { const a = pt(u, k), b = pt(u, k + 1); return [0, 1, 2].map((i) => g5mix(a[i], b[i], v)); }, n, 1, 0, paint, k === 3 ? [0, -1, 0] : [s, 0.4, 0]);
     // פגוש: שני גושי כרום, ובאמצע שקע ללוחית
     if (far) { if (near) P.box(s * 0.68, 0.6, front - 0.03, 0.86, 0.3, 0.2, g5C.alu); } else {
-      D.cbox(s * 0.7, 0.6, front - 0.02, 0.84, 0.3, 0.24, 0.04, g5C.chrome); D.cbox(s * 1.09, 0.6, front + 0.13, 0.12, 0.29, 0.28, 0.03, g5C.chrome, { ry: s * -0.35 });
+      D.cbox(s * 0.74, 0.6, front - 0.02, 0.8, 0.3, 0.24, 0.04, g5C.chrome); D.cbox(s * 1.09, 0.6, front + 0.13, 0.12, 0.29, 0.28, 0.03, g5C.chrome, { ry: s * -0.35 });
       D.box(s * 0.72, 0.6, front - 0.141, 0.3, 0.11, 0.006, g5C.void); B.lights.box(s * 0.72, 0.6, front - 0.146, 0.24, 0.075, 0.008, { c: g5lin('#d4dce2'), mr: [0.1, 0.12], g: g5LG.head });
       D.box(s * 0.4, 0.42, front + 0.0, 0.05, 0.1, 0.12, g5C.trim);
       // מדרגת צד

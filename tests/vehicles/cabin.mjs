@@ -38,7 +38,7 @@ for (const t of TYPES) {
   c.off();
   if (d.geometry !== G.detail || grp.children.length !== 1) B.back.push(t);
   const s = lookOf(t).seat, big = i.kind !== 'car' || i.h > 2.2;
-  const e = cabinEye(i, { x: s[0], y: Math.min(s[1] + (big ? 1.2 : 1.05), i.h - 0.12), z: s[2] + 0.1 + ((i.base || t) === 'tow' ? 0.5 : (i.base || t) === 'boxamb' ? 0.95 : 0) }, G.detail); // tow, boxamb: cabSeatD ב-specs.js — 1.5 ו-1.95 מ' מהחרטום
+  const e = cabinEye(i, { x: s[0], y: Math.min(s[1] + (big ? 1.2 : 1.05), i.h - 0.12), z: s[2] + 0.1 + (i.d.seat ? i.d.seat - 1 : (i.base || t) === 'tow' ? 0.5 : (i.base || t) === 'boxamb' ? 0.95 : 0) }, G.detail); // tow, boxamb: cabSeatD ב-specs.js — 1.5 ו-1.95 מ' מהחרטום
   if (e.y > i.h - 0.1 || e.z - C.z < 0.36) B.eye.push(`${t} ${(e.z - C.z).toFixed(2)}`);
 }
 ok(`${n} דגמים: צבעים תקינים`, B.nan);
