@@ -9,6 +9,7 @@
 // שלט חוצות או פריט אחר. בלי התנגשות: כל פריט נשבר (city:prop-broken), כך שרכב לא נתקע.
 import { palmXZ, PALM_AXIS } from '../../../shared/palm.js';
 import { DEPOT_MOUTHS } from '../../../shared/depots.js';
+import { openingAt } from '../../../shared/openings.js';
 import { col, hash1, standY } from '../geo.js';
 import { CURB_H } from '../roads.js';
 import { KINDS, partsOf } from './furniture_kinds.js';
@@ -134,6 +135,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
   // נקודה פנויה לעיגול ברדיוס r. gap — רווח מפריטים אחרים; pass — לא לבדוק את פס ההליכה (רחבות)
   const freePt = (x, z, r, gap, pass) => {
     if (occ.hit(x, z, r, gap)) return false;
+    if (openingAt(x, z, r + 0.4)) return false;
     for (const p of pois.at(x, z)) if ((p.x - x) ** 2 + (p.z - z) ** 2 < 25) return false;
     for (const s of segs.at(x, z)) {
       const t = ((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2;
