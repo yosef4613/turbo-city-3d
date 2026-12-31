@@ -56,6 +56,10 @@ const ROOM_LOOK = [
   [/^aircargo$/, ['transport', 'fun'], 'plane', 'blue'],
   [/^power$/, ['city', 'fun'], 'gear', 'gold'],
   [/^community$/, ['fun', 'city'], 'home', 'orange'],
+  [/^university$/, ['city', 'fun'], 'book', 'red'],
+  [/^court$/, ['city'], 'civic', 'gold'],
+  [/^plant$/, ['fuel', 'fun'], 'gear', 'orange'],
+  [/^rental$/, ['fuel', 'transport'], 'car', 'teal'],
 ];
 // חנויות הרחוב: לפי סוג החדר (city/inside/rooms)
 const SHOP_LOOK = {
@@ -105,6 +109,7 @@ const TAGS = [
   [/^funpark$/, 'שעשועים לונה פארק גלגל ענק ענקי מתקנים קרוסלה רכבת הרים מתנגשות מגדל נפילה מזח'], [/^safari$/, 'חיות גן חיות אריה אריות פיל פילים גירפה גירפות זברה קרנף ג׳יפ'],
   [/^dive$/, 'צלילה לצלול צולל שונית אלמוגים מתחת למים שנורקל אונייה טבועה'], [/^north_/, 'צפון יער אגם כפר טבע טיול'], [/^north_rally$/, 'מירוץ מרוץ עפר שטח'], [/^north_lookout$/, 'תצפית נוף הר טלסקופ'],
   [/^room_aquarium$/, 'דגים ים כרישים צבים מנהרה'], [/^room_library$/, 'ספרים לקרוא'], [/^room_choco$/, 'שוקולד ממתקים מפעל'], [/^room_icefactory$/, 'גלידה מפעל'], [/^room_printhouse$/, 'דפוס עיתון הדפסה'], [/^room_pitstop$/, 'צמיגים מוסך מירוץ'],
+  [/^room_university$/, 'אוניברסיטה מעבדה ניסוי טלסקופ כוכבים חידון לימודים'], [/^room_court$/, 'משפט שופט קנס דוח ערעור'], [/^room_plant$/, 'נפט דלק מפעל מכלית זיקוק'], [/^room_rental$/, 'לשכור רכב השכרה לשעה'],
   [/^room_busstation$/, 'אוטובוס אוטובוסים תחנה'], [/^room_carpentry$/, 'נגר עץ רהיטים'], [/^room_power$/, 'חשמל טורבינה'], [/^room_squaretower$/, 'חלונות מגדל'], [/^room_community$/, 'חוגים מתנס'], [/^room_bakery$/, 'לחם חלות מאפים'], [/^farm$/, 'סוסים פרות חיות טרקטור'],
 ];
 const tagsOf = (id) => TAGS.filter((t) => t[0].test(id)).map((t) => t[1]).join(' ');
@@ -138,6 +143,9 @@ export function collect(U) {
         mine: props.some((q) => q.place === p.id && A('economy', 'own', q.econ || q.id)) || own.some((b) => b.walkin === p.id), shut: p.shut || '' });
     }
   }
+
+  // הקומות שמעל הלובי והגגות (r9-inside): אחד מכל סוג; נכנסים בלובי ועולים במעלית
+  for (const q of (rooms && rooms.showcase && rooms.showcase()) || []) push({ id: 'up_' + q.key, group: 'up_' + q.key, src: 'rooms', ref: q.lobby, name: q.name, note: 'במעלית, מהלובי', tags: 'קומה מעלית משרד דירה שכן גג נוף', cat: q.kind === 'flat' ? ['homes', 'fun'] : ['city', 'fun'], icon: q.kind === 'flat' ? 'home' : q.kind === 'roof' ? 'eye' : 'briefcase', tone: q.kind === 'flat' ? 'green' : q.kind === 'roof' ? 'blue' : 'steel', x: q.x, z: q.z, nx: q.out[0], nz: q.out[1], shut: wanted ? 'המשטרה מחפשת אותך' : '' });
 
   const inside = A('city', 'inside');
   if (inside && inside.open) {

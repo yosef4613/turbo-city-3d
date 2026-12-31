@@ -22,6 +22,7 @@ export function createBook(ctx) {
   };
   const on = (kind) => (e) => { if (!e || !(e.level > 0)) return; const f = B.add(kind, e.level, Math.max(0, e.fine || 0)); if (f.left > 0) { try { ctx.api('ui').toast(`יתרת הקנס — ${nf(f.left)} — מחכה בעמדת הקנסות במטה המשטרה`, { icon: 'badge', ms: 5200 }); } catch { /* */ } } };
   ctx.on('police:busted', on('busted')); ctx.on('police:warned', on('warned'));
+  ctx.on('court:won', (e) => { if (!e || !e.full) return; const f = B.open().pop(); if (f) { f.full -= f.left; f.left = 0; } }); // הערעור התקבל במלואו (court.js): גם היתרה של אותו קנס נמחקת
   return B;
 }
 

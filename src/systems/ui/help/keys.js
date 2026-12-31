@@ -132,7 +132,7 @@ export function barFor(s) {
       add('W A S D', 'הליכה — גם פנימה והחוצה, דרך הדלת'); add('F', 'פעולה: לישון, מדרגות, מקרר…', true);
       break;
     case 'room':
-      add('W A S D', 'הליכה'); add('Shift', 'ריצה'); if (s.place) add('F', s.place, true); add('הדלת', 'יוצאים בהליכה');
+      add('W A S D', 'הליכה'); add('Shift', 'ריצה'); if (s.place) add('F', s.place, true); if (s.aloft) add('המעלית', 'ללובי ולרחוב'); else add('הדלת', 'יוצאים בהליכה');
       break;
     case 'card':
       add('Enter', 'הבנתי — סגירת הכרטיס', true); add('W A S D', 'אפשר כבר לנסוע');
