@@ -15,6 +15,7 @@ import { BIKE_COLORS, bikePart } from './parked_kinds.js';
 import { T, typeOfBrand } from './types.js';
 import { inStrip, shopDoors, BIG } from './door_clear.js';
 import { mallFurniture } from '../../../shared/mall_grounds.js';
+import { hospitalFurniture } from '../../../shared/hospital_grounds.js';
 
 const CLS_BUS = 5, CLS_SMALL = 6;
 const WALK = 0.65;          // חצי רוחב פס ההליכה
@@ -395,7 +396,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
 
   // ---------- 5. רחבות סמטה שנשארו ריקות: מול תחנת הכיבוי, ובתחנת הרכבת של העיר העתיקה ----------
   // [סוג, x, z, לאן הפנים x, z]. put מוותר לבד על מקום תפוס (כביש, קיר, דלת, עמוד)
-  for (const [k, x, z, fx, fz] of [...mallFurniture(world), ...SPOTS]) { const l = Math.hypot(fx, fz) || 1; put(k, x, z, fx / l, fz / l, { pass: true, gap: 0.25, key: 'sp' + Math.round(x) + '_' + Math.round(z) }); }
+  for (const [k, x, z, fx, fz] of [...mallFurniture(world), ...SPOTS, ...hospitalFurniture(world)]) { const l = Math.hypot(fx, fz) || 1; put(k, x, z, fx / l, fz / l, { pass: true, gap: 0.25, key: 'sp' + Math.round(x) + '_' + Math.round(z) }); }
 
   // (r6-bikes) אי הדקל: אין לו תפריט ריהוט משלו — מתקני אופניים לאורך הגזע, ליד המרינה והמלון. בכל מקום: המרחק הראשון
   // מציר הגזע שפנוי (לא כביש, לא קיר), בצד המזרחי ואם אין — במערבי

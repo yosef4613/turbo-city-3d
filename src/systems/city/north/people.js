@@ -16,8 +16,8 @@ function look(p, i) {
   }
   return L;
 }
-export function createPeople(list, env) {
-  const P = list.map((p, i) => ({ x: p.x, z: p.z, y: p.y ?? env.H(p.x, p.z) + 0.02, yaw: Math.PI - p.h, L: look(p, i), sit: !!p.sit, pose: p.pose || 0, hidden: false, ph: i, amp: 0 })), S = createStanders(P, 'north-people');
+export function createPeople(list, env, label = 'north-people') {
+  const P = list.map((p, i) => ({ x: p.x, z: p.z, y: p.y ?? env.H(p.x, p.z) + 0.02, yaw: Math.PI - p.h, L: look(p, i), sit: !!p.sit, pose: p.pose || 0, hidden: false, ph: i, amp: 0 })), S = createStanders(P, label);
   const walks = list.map((p) => { if (!p.walk) return null; const s = [0]; for (let i = 1; i < p.walk.length; i++) s.push(s[i - 1] + Math.hypot(p.walk[i][0] - p.walk[i - 1][0], p.walk[i][1] - p.walk[i - 1][1])); return { P: p.walk, s, d: p.at || 0, dir: 1, L: s[s.length - 1] }; });
   return {
     group: S.group, count: S.count, list: P,

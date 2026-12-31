@@ -771,13 +771,13 @@
    ]
   },
   {"id": "note", "prop": {"kind": "ss_desk", "note": true}, "room": "hospital", "in": "lobby", "at": [4.0, -2.65, -1.5708], "if": ["done", "way=desk"]},
-  {"id": "seat", "prop": {"kind": "ss_seat"}, "at": {"x": 2643.6, "z": 1272.9, "h": 0}, "if": ["done", "way=desk"], "solid": [2.1, 0.55]},
-  {"id": "game", "prop": {"kind": "ss_chess", "lay": true}, "at": {"x": 2643.6, "z": 1272.88, "h": 0}, "up": 0.465, "if": ["done", "way=desk"]},
-  {"id": "cups", "prop": {"kind": "ss_tea"}, "at": {"x": 2643.6, "z": 1272.35, "h": 0}, "if": ["done", "way=desk"]},
+  {"id": "seat", "prop": {"kind": "ss_seat"}, "at": {"x": 2668.1, "z": 1272.9, "h": 0}, "if": ["done", "way=desk"], "solid": [2.1, 0.55]},
+  {"id": "game", "prop": {"kind": "ss_chess", "lay": true}, "at": {"x": 2668.1, "z": 1272.88, "h": 0}, "up": 0.465, "if": ["done", "way=desk"]},
+  {"id": "cups", "prop": {"kind": "ss_tea"}, "at": {"x": 2668.1, "z": 1272.35, "h": 0}, "if": ["done", "way=desk"]},
   {
    "id": "kalman",
    "npc": "ss_kalman",
-   "at": {"x": 2642.88, "z": 1272.87, "h": 0.35},
+   "at": {"x": 2667.38, "z": 1272.87, "h": 0.35},
    "pose": "sit",
    "if": ["done", "way=desk"],
    "gesture": "shake",
@@ -790,7 +790,7 @@
   {
    "id": "fishel",
    "npc": "ss_fogel",
-   "at": {"x": 2644.32, "z": 1272.87, "h": -0.35},
+   "at": {"x": 2668.82, "z": 1272.87, "h": -0.35},
    "pose": "sit",
    "if": ["done", "way=desk"],
    "gesture": "point",
