@@ -34,7 +34,7 @@ export function createSale(ctx) {
   ctx.on('core:ready', () => { call('ui', 'addPlace', { id: 'import:desk', name: 'מגרש היבוא', sub: `רכבים חדשים, ${Math.round(OFF * 100)}% פחות מהסוכנות`, x: DESK.x - 1, z: DESK.z, r: 2.6, shy: true, when: foot, open: all }); call('ui', 'addPlace', at); });
   let t = 0, shown = null;
   return {
-    open: all, one, car, price,
+    open: all, one, car, price, types: () => [...new Set(YARD.slots.filter((q) => q.on && car(q.type)).map((q) => q.type))],
     /** הרכב הקרוב לשחקן ברגל — פעם ב-0.2 שנ' */
     step(dt, pl) {
       if ((t += dt) < 0.2) return; t = 0; near = null;

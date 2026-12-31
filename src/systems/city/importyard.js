@@ -114,7 +114,7 @@ export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M })
   for (const b of BLOCKS) { const L2 = LANES.filter((q) => q.block === b.id); for (let i = 0, j; i < L2.length; i = j) { j = i + 1; if (!L2[i].full) continue; while (j < L2.length && L2[j].full && L2[j].z - L2[j - 1].z < b.step * 1.3) j++; /* מעבר ההליכה נשאר פתוח */ solid(L2[i].x0, L2[i].x1, L2[i].z - 0.95, L2[j - 1].z + 0.95, 1.5, 'cars' + b.z + b.side + i); } }
   const whole = new Set(LANES.filter((q) => q.full).map((q) => q.block + q.lane));
   for (const q of YARD.slots) {
-    list.push({ lot: true, near: 5, cut: 9, off: !q.full, type: q.type, hex: q.hex, x: q.x, y, z: q.z, h: q.h, got: (it, set) => { q.item = it; YARD.set = set; } });
+    list.push({ lot: true, near: q.block ? 5 : 1, cut: q.block ? 9 : 2, off: !q.full, type: q.type, hex: q.hex, x: q.x, y, z: q.z, h: q.h, got: (it, set) => { q.item = it; YARD.set = set; } });
     if (!q.full) continue;
     const c = CARS[q.type]; if (!c) continue;
     const fx = Math.round(Math.sin(q.h)), fz = -Math.round(Math.cos(q.h)), dx = fx ? c.L : c.W, dz = fx ? c.W : c.L; // החזית; והרוחב לאורך x ו-z
