@@ -623,7 +623,7 @@ export function carTrim(S, info, B, glows, sf) {
     }
     for (const sx of [-1, 1]) rear(sx * W * 0.36, sx * W * 0.43, by1 + 0.02, by1 + 0.045, 0.007, A.refl, 1, 1);
     // טנדר: פגוש מדרגה מתחת לדלת האחורית, וידית באמצע הדלת
-    if (S.flatR && !feat.has('chromeBumpers')) {
+    if (S.flatR && !feat.has('chromeBumpers') && !ds.noTail) {
       const pr = R(0, gc + 0.36);
       B.detail.rbox(0, gc + 0.33, pr[2] + 0.06, W * 0.94, 0.17, 0.17, 0.035, A.metalD, 2);
       B.detail.box(0, gc + 0.42, pr[2] + 0.13, W * 0.5, 0.012, 0.05, A.black);
@@ -727,7 +727,7 @@ export function carTrim(S, info, B, glows, sf) {
       if (top > bot + 0.1) B.detail.box(x, (top + bot) / 2, da - L / 2, 0.02, top - bot, S.ra * 2, A.under);
     }
   }
-  if (kind === 'car' && !info.cabOnly) archLips(S, info, B, sf);
+  if (kind === 'car' && !info.cabOnly && !(S.nu && S.nu.trap)) archLips(S, info, B, sf); // trap — השפות ב-PARTS
   // מגבים על בסיס השמשה
   if (S.k1 - S.k0 > 0.15) {
     const d = S.k0 + 0.03;

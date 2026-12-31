@@ -32,6 +32,7 @@ const SIDE = {
 // hp — עקמומיות מכסה המנוע (1 ישר, 2 עולה מהר ומשתטח) · rE/rake — עיגול שפת המכסה ונטיית החזית · zf,pf / zr,pr — עיגול הפינות מלמעלה ·
 // liftF/liftR — כמה התחתית עולה בקצוות · tuck — כתף (כמה הדופן נכנסת מתחת לחלונות) · waist — כמה הדלתות נסוגות בין הקשתות · side — קווי הצד ·
 // kick — עליית קו החלונות · rC — עיגול הגג · arcF/arcFt, arcR/arcRt — ירידת הגג לפנים ולאחור, והחלק שבו היא קורית · fast — שיפוע התחלתי של השמשה האחורית ·
+// batter — הדופן נוטה פנימה כלפי מטה · trap — קשת טרפז (רוחב הראש, חלק מהרדיוס) · rail — מסילת פח מעל החלונות (r9-cars-c)
 // bow/bowR — השמשות קמורות במבט מלמעלה · lean — העמוד האחורי נוטה · dome — גב המכסה מורם · winTop — גובה ראש החלון (ואן: מעליו קיר)
 const curve = (P, x) => { if (x <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (x <= P[i][0]) return lerp(P[i - 1][1], P[i][1], (x - P[i - 1][0]) / (P[i][0] - P[i - 1][0])); return P[P.length - 1][1]; };
 export { curve };
@@ -233,7 +234,7 @@ export function makeShape(dm, ds, kind) {
     let y = ybase(d);
     for (const da of AX) {
       const q = Math.abs(d - da);
-      if (q < ra) y = Math.max(y, r + (archN === 2 ? Math.sqrt(ra * ra - q * q) : ra * Math.pow(1 - Math.pow(q / ra, archN), 1 / archN)));
+      if (q < ra) y = Math.max(y, nu && nu.trap ? r + ra * Math.min(1, (1 - q / ra) / (1 - nu.trap)) : r + (archN === 2 ? Math.sqrt(ra * ra - q * q) : ra * Math.pow(1 - Math.pow(q / ra, archN), 1 / archN)));
     }
     return y;
   }
@@ -261,7 +262,7 @@ export function makeShape(dm, ds, kind) {
     const rr = Math.max(0.008, Math.min(rr0, (yS - yB) * 0.22));
     // רצועת החלונות: מקו החלונות עד שפת הגג (מתחת למרכז העליון בגובה הקשת + הפינה)
     const crown = d > k1 && (d < k2 || boxy) ? crownRoof : d < k0 ? crownHood : crownDeck;
-    const yEr = Math.max(yS, yc - crown - rC * 0.75), yE = nu && nu.winTop ? Math.min(yEr, Math.max(yS, nu.winTop)) : yEr;
+    const yEr = Math.max(yS, yc - crown - rC * 0.75), wt = nu && (nu.rail ? yEr - nu.rail : nu.winTop), yE = wt ? Math.min(yEr, Math.max(yS, wt)) : yEr; // rail — מסילת פח מעל החלונות, לאורך הגג
     const bh = yE - yS;
     const g = smooth(0.0, 0.05, bh);
     const ledge = ledgeW * g;
@@ -281,6 +282,7 @@ export function makeShape(dm, ds, kind) {
       if (s <= lo) { const q = clamp01(s / lo); x = hwB + (hw - 0.002 - hwB) * (0.25 * q + 0.75 * (1 - (1 - q) * (1 - q))); }
       else if (s <= hi) { const q = (s - lo) / (hi - lo); x = hw - 0.002 * (1 - q) - SY.a * Math.sin(Math.PI * Math.pow(q, 0.8)); }
       else { const q = clamp01((s - hi) / (1 - hi)); x = hw - (hw - hwS) * (0.8 * q + 0.2 * q * q); }
+      if (nu && nu.batter) x -= nu.batter * (1 - Math.min(1, Math.max(0, s) / hi)); // r9-cars-c: דופן שטוחה שנוטה פנימה כלפי מטה
       return x + fl * Math.sin(Math.PI * Math.min(1, Math.max(0, s) * 1.6));
     };
     const y4 = Math.min(yB + rr, yS - 0.012);
@@ -313,7 +315,7 @@ export function makeShape(dm, ds, kind) {
       const t = k / 3, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t;
       pts[15 + k] = [a * P0[0] + b * C[0] + c * P2[0], a * P0[1] + b * C[1] + c * P2[1]];
     }
-    if (nu && nu.winTop) { // ואן: קיר מעל החלון, ורק בראשו הפינה המעוגלת
+    if (wt) { // ואן: קיר מעל החלון, ורק בראשו הפינה המעוגלת
       const xt = Math.max(0, xE - (yEr - yE) * tanA), yt2 = yEr + rC * 0.72;
       pts[16] = [xt, yEr]; pts[17] = [Math.max(0, xt - rC * 0.32), yEr + rC * 0.5]; P2[0] = Math.max(0, xt - rC); P2[1] = yt2; pts[18] = [P2[0], yt2];
     }
