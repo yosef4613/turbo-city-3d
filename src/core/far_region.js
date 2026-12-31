@@ -10,6 +10,12 @@
 import { runSteps } from './interior_loader.js';
 
 const EVERY = 30, JUMP = 60, SLICE = 4, FAST = 14, LOAD = 40; // צעדים בין בדיקות · מ' · מ"ש לפריים: רגיל, כשכבר אמורים לראות, במסך הטעינה
+/** קבוצה שלא נראית יוצאת מהסצנה לגמרי (three עובר על כל עצם שבסצנה, גם מוסתר: סריקה בכל מעבר ציור, ומטריצות), וחוזרת לאותו מקום.
+ *  מהמסך של הטעינה לא מוציאים כלום — שם השיידרים מתקמפלים לפי מה שבסצנה */
+const homes = new WeakMap();
+export function inScene(ctx, o, on) {
+  if (on) { const p = homes.get(o); if (p && !o.parent) p.add(o); } else if (o.parent && !ctx.sync && ctx.engine && ctx.engine.ready) { homes.set(o, o.parent); o.parent.remove(o); }
+}
 /** שם השלב הנוכחי בבנייה — לדוח הצעדים הארוכים (__TC3D.regions()) */
 export const stepMark = { at: '' };
 const all = new Set(), P = { x: 0, y: 0, z: 0 };
