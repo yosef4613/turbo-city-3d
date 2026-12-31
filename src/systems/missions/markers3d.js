@@ -305,7 +305,7 @@ export function createMarkers3d(heightAt) {
         icon.scale.setScalar(Math.min(s, 6));
       }
     };
-    for (const s of vis.starts) placeBeacon(s.x, s.z, s.color, s.kind === 'story' ? 3.2 : 2.6, s.kind === 'story' ? 70 : 45, { icon: true, label: s.title });
+    for (const s of vis.starts) placeBeacon(s.x, s.z, s.color, s.kind === 'story' ? 3.2 : 2.6, s.kind === 'story' ? 70 : 45, { icon: true, label: vis.quiet ? '' : s.title });
     if (vis.target && !vis.target.checkpoint) placeBeacon(vis.target.x, vis.target.z, vis.target.vehicle ? '#7fd3ff' : '#f2c14e', Math.min(14, Math.max(2.2, vis.target.radius * 0.6)), 60, { icon: !vis.target.vehicle });
     for (const it of vis.items) placeBeacon(it.x, it.z, '#f2c14e', 2.2, 35, { icon: true });
     for (const r of vis.ramps) {

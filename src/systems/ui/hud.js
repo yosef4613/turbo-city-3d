@@ -309,9 +309,13 @@ export function createHud(U) {
     banner.replaceChildren(...[k ? h('div', { class: 'k', text: k }) : null, h('div', { class: 't', text: t || '' }), h('div', { class: 'rule' }), s ? (s instanceof Node ? h('div', { class: 's' }, s) : h('div', { class: 's', text: s })) : null].filter(Boolean));
     void banner.offsetWidth;
     banner.classList.add('on');
+    bannerEnd = performance.now() + ms;
   }
 
-  const hideBanner = () => banner.classList.remove('on');
+  let bannerEnd = 0; // עד מתי הכרזה על המסך (r9-play34)
+  const hideBanner = () => { bannerEnd = 0; banner.classList.remove('on'); };
+  /** יש עכשיו כרזה באמצע המסך? הכיתוב שמעל נקודת ההתחלה מחכה שתיגמר (missions/index.js) */
+  const bannerOn = () => performance.now() < bannerEnd && banner.classList.contains('on');
 
   // r7-hud: כרזת עליית דרגה — לוח זכוכית כהה (קריא ביום ובלילה) עם מדליה, קרני אור מסתובבות ושם הדרגה בזהב
   let rankHeld = null;
@@ -320,6 +324,7 @@ export function createHud(U) {
     if (U.calm && U.calm()) { rankHeld = { rank, name, max }; return; } // דברי הסיום של הסיפור — הכרזה אחריהם
     banner.className = 'banner rank';
     banner.style.setProperty('--bd', '3.8s');
+    bannerEnd = performance.now() + 3800;
     banner.replaceChildren(h('i', { class: 'burst' }), h('div', { class: 'rk-plate' },
       h('div', { class: 'rk-medal' }, h('b', { text: String(rank) })),
       h('div', { class: 'rk-txt' },
@@ -559,7 +564,7 @@ export function createHud(U) {
 
   return {
     root, status, toast, setMoney, setWanted, setSearching, showObjective, hideObjective, setObjHint, setObjTime, setClock, showDistrict,
-    setRadio, setListening, setSong, setTicker, stationCard, pumpToasts, showBanner, hideBanner, rankBanner, pumpRank, showNotif, setHandsfree, frame,
+    setRadio, setListening, setSong, setTicker, stationCard, pumpToasts, showBanner, hideBanner, bannerOn, rankBanner, pumpRank, showNotif, setHandsfree, frame,
     setSearch(a) { S.search = a; },
     setPrompt,
     get state() { return S; },

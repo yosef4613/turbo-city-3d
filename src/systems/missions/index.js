@@ -145,7 +145,7 @@ export default function create() {
       const cam = ctx.api('render').camera();
       const cp = cam && cam.position ? cam.position : (ctx.api('player').position() || { x: 0, y: 0, z: 0 });
       const t0 = performance.now();
-      soft('סימונים', () => { let vis = eng.visuals(), cine = false; try { cine = !!ctx.api('ui').isCine(); } catch { /* */ } if (cine && ((vis.pages && vis.pages.length) || (vis.sparks && vis.sparks.length))) vis = { ...vis, pages: [], sparks: [] }; /* דף יומן בוהק באמצע סצנה מושך את העין (m42) */ visRamps = vis.ramps.length; marks.update(vis, cp, frameT, !!ctx.api('render').isNight()); });
+      soft('סימונים', () => { let vis = eng.visuals(), cine = false; try { const U = ctx.api('ui'); cine = !!U.isCine(); if (vis.starts.length && U.bannerOn && U.bannerOn()) vis = { ...vis, quiet: true }; /* הכיתוב "המפתחות" עלה על "המשימה הושלמה" */ } catch { /* */ } if (cine && ((vis.pages && vis.pages.length) || (vis.sparks && vis.sparks.length))) vis = { ...vis, pages: [], sparks: [] }; /* דף יומן בוהק באמצע סצנה מושך את העין (m42) */ visRamps = vis.ramps.length; marks.update(vis, cp, frameT, !!ctx.api('render').isNight()); });
       const ms = performance.now() - t0;
       if (ms > markMax) markMax = ms;
       soft('ציור', () => frameJobs(real));

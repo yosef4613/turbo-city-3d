@@ -25,6 +25,9 @@ const G_NAME = { welcome: 'open' }; // שם בחוזה → שם ב-npc.gesture (
 const PUSH = { wide: 0.09, two: 0.065, over: 0.05, close: 0.032, prop: 0.07, pan: 0.03, follow: 0 }; // מ"ש — דחיפה איטית
 const EYE = 1.64;
 
+// קירות שמשימה בנתה בעצמה (העמודים של פתח המוסך) — העיר לא מכירה אותם, והמצלמה נכנסה מאחוריהם. {x, z, h, hw, hl, top}
+export const SCENE_WALLS = new Set();
+
 export function lineDuration(line) {
   if (line && Number.isFinite(line.ms) && line.ms > 0) return line.ms / 1000;
   return Math.max(MIN_LINE, 0.075 * String((line && line.text) || '').length + 0.4);
@@ -52,6 +55,7 @@ export function createScenes(host) {
       const sp = V.spec(v.type) || {};
       out.push({ vid: v.id, x: v.x, z: v.z, s: Math.sin(v.heading), c: Math.cos(v.heading), hw: (sp.w || 1.9) / 2, hl: (sp.len || 4.6) / 2, top: (Number.isFinite(v.y) ? v.y : ground(v.x, v.z)) + (sp.h || 1.5) });
     }
+    for (const w of SCENE_WALLS) if (Math.hypot(w.x - S.ox, w.z - S.oz) < 30) out.push({ vid: null, x: w.x, z: w.z, s: Math.sin(w.h), c: Math.cos(w.h), hw: w.hw, hl: w.hl, top: w.top });
   }
   function carAt(x, z, y, m) {
     for (const c of S.cars) {
@@ -642,7 +646,7 @@ export function createScenes(host) {
         for (let k = 1; k < 7; k++) {
           const f = k / 7.5, v = carAt(c.x + dx * f, c.z + dz * f, c.y + (u.y - c.y) * f, 0);
           // הרכב של יוסף: מותר לראות דרכו את יוסף; מי שעומד ליד — לא מאחורי הגג
-          if (v && (v.vid !== S.inCar || (id !== 'yosef' && c.y + (u.y - c.y) * f < v.top - 0.3))) { s -= id === main ? 12 : 5; break; }
+          if (v && (v.vid !== S.inCar || (id !== 'yosef' && !u.car && c.y + (u.y - c.y) * f < v.top - 0.3))) { s -= id === main ? 12 : 5; break; }
         }
         // רכב שמסתיר את הגוף (שוט רחב מעל גג של מכונית) — עדיף זווית אחרת
         if ((kind === 'wide' || kind === 'two') && !u.car) for (let k = 1; k < 7; k++) {
@@ -720,6 +724,8 @@ export function createScenes(host) {
       // צפוף מלפנים — מבעד לחלון שבצד
       if (v) for (const m of [-1, 1]) for (const o of [1.25, 1.55]) { setCam(CT, mx, ay - 0.08, mz, h + m * o, v.hw + 1.7, ay + 0.12, one ? 30 : 44); keep(rate(CT, spk, 'cabin') - 2.5); }
       for (const o of [0.3, -0.3, 0.55, -0.55, 0.1]) { setCam(CT, mx, ay - 0.1, mz, h + o * (one ? 1 : 0.8), L, ay + 0.42, one ? 17 : 27); keep(rate(CT, spk, 'cabin') - Math.abs(o) * 0.5); }
+      // מלפנים אין מקום (עוצרים מול קיר): שלושה רבעים מבחוץ — רואים את הרכב ואת מי שיושב בו, ולא רק דלת
+      if (v) for (const m of [-1, 1]) for (const o of [0.85, 1.05]) { setCam(CT, mx, ay - 0.3, mz, h + m * o, v.hl + 2.2, ay + 0.6, one ? 30 : 36); keep(rate(CT, spk, 'cabin') - 1.5); }
     } else if (kind === 'two') {
       const f = 34, mx = (ax + bx) / 2, mz = (az + bz) / 2, my = Math.min(ay, by) * 0.5 + Math.max(ay, by) * 0.5;
       const L = clamp((D / 2 + 0.72) / hv(f), 2.4, 7);
