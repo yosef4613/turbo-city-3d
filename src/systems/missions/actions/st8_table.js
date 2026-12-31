@@ -49,8 +49,8 @@ function build(k) {
 }
 
 function tableStage(k) {
-  // מי שמדבר חייב לשבת ליד השולחן: אחרי המעבר מהצפון מנשה חזר לפעמים לכיכר, והמצלמה הלכה אחריו
-  const seated = (skip) => { for (const id in WHO) { if (id === skip) continue; const g = k.get(id); if (!g || dist(g, WHO[id]) > 4) k.npc(id, { ...WHO[id], y: y + 0.08 }, { keep: true, state: 'sit' }); } };
+  // מי שמדבר חייב לשבת ליד השולחן: מי שעוד צמוד למעקב או לרכב ממשימה קודמת מוחזר לשם בכל פריים, והמצלמה הלכה אחריו
+  const seated = (skip) => { for (const id in WHO) { if (id === skip) continue; const g = k.get(id); if (!g || dist(g, WHO[id]) > 4) { if (k.N) { if (k.N.riding(id)) k.N.unride(id); k.N.follow(id, null); } k.npc(id, { ...WHO[id], y: y + 0.08 }, { keep: true, state: 'sit' }); } } };
   const view = (a, b, u, lu, fov) => { const p = at(...a), q = at(...b); return { x: p.x, y: y + u, z: p.z, lx: q.x, ly: y + lu, lz: q.z, fov }; }; // מעל השולחן, מול מי שמדבר
   const { E, s, st } = k, T = tools(k), D = st.stgData; let mode = 'go', n = D ? D.n | 0 : 0, held = null, y = 0, chairs = [], ghost = null, paper = null, bell = null, t = 0;
   const HOME = { ...at(-10.2, -1.2), h: Math.PI / 2 }, spotOf = (i) => { const f = FREE[i]; return { ...at(f.r, f.s * 1.18), h: f.s > 0 ? Math.PI : 0 }; }, standOf = (i) => at(FREE[i].r, FREE[i].s * 2.05);
@@ -72,6 +72,7 @@ function tableStage(k) {
     reopen: true, tick(dt) {
       t += dt; if (mode === 'go') begin(); if (mode === 'load') { if (t > 0.8) set(); return 'hold'; } if (ghost) { const i = n; ghost.visible = mode === 'take' && !!held; if (ghost.visible) { const q = spotOf(i); ghost.position.set(q.x, y + 0.12, q.z); ghost.material.opacity = 0.55 + 0.35 * Math.sin(t * 5); } }
       if (mode === 'take') { noCard(k, dt); const p = E.pos(), q = held ? standOf(n) : STACK, near = dist(p, q) < 2.3; T.hint(near ? ['F'] : [], near ? (held ? 'הנח את הכיסא' : 'קח כיסא') : null, `${n} מתוך 3`); }
+      if (mode === 'intro' || mode === 'take' || mode === 'talk') seated(mode === 'talk' ? 'mayor' : null);
       if (mode === 'end' && t > 1.8) return 'done'; return 'hold';
     },
     interact() {

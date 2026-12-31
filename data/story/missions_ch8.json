@@ -485,7 +485,7 @@
      "char": "nahum",
      "after": 8,
      "remind": 90,
-     "cut": {"at": {"x": 1475, "z": -730, "label": "הדרך הישנה"}, "time": "morning", "car": true}
+     "cut": {"at": {"x": 1692, "z": -723, "label": "כפר האגם"}, "time": "morning", "car": true}
     }
    },
    "intro": {
