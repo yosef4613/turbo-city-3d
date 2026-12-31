@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // פרק 9, המשימות של 134 (m51, m52) — במקשים, מתוך מה שהבמה חושפת (__st7). אותו מבנה כמו ch9_135.mjs.
 //   TC3D_DIST=<בנייה> node tests/missions/ch9_134.mjs [--only=m51] [--shots=dir] [--bad] [--load]
-//   --bad — טועים בכוונה · --load — שומרים וטוענים בכל שלב פנימי
+//   --step=2 — מהשלב השלישי · --bad — טועים בכוונה · --load — שומרים וטוענים בכל שלב פנימי
 import { openGame } from './human/human.mjs';
 import fs from 'node:fs';
 const opt = (n, d) => { const a = process.argv.find((x) => x.startsWith(`--${n}=`)); return a ? a.slice(n.length + 3) : d; }, has = (n) => process.argv.includes('--' + n);
@@ -10,7 +10,7 @@ const h = await openGame({ params: '&nomenu&nosave', quiet: true, shots: SH }); 
 const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); return c; };
 await h.ev(() => window.__TC3D.api('missions').map9 && 1);
 const CH = JSON.parse(fs.readFileSync(new URL('../../data/story/chapters.json', import.meta.url), 'utf8')).chapters;
-const st = () => h.ev(() => { const T = window.__TC3D, M = T.api('missions'), a = M.active(), p = T.api('player').position(), g = window.__st7; return { a: a && { id: a.id, step: a.stepId, obj: a.objective, target: a.target, phase: a.phase }, done: M.map9 ? [...M.map9.done()] : [], p: { x: p.x, z: p.z, vid: p.vid || null }, d: a && g && g.debug ? g.debug() : null, line: (document.querySelector('.tc-sub,.subtitle,.subs') || {}).textContent || '' }; });
+const st = () => h.ev(() => { const T = window.__TC3D, M = T.api('missions'), a = M.active(), p = T.api('player').position(), g = window.__st7; return { a: a && { id: a.id, step: a.stepId, obj: a.objective, target: a.target, phase: a.phase }, done: M.map9 ? [...M.map9.done()] : [], p: { x: p.x, y: p.y, z: p.z, vid: p.vid || null }, d: a && g && g.debug ? g.debug() : null, line: (document.querySelector('.tc-sub,.subtitle,.subs') || {}).textContent || '' }; });
 const saveLoad = () => h.ev(async () => { const T = window.__TC3D, a = T.api('missions').active(); await T.save('ch9t'); await T.load('ch9t'); T.stepOnly(90); let b = T.api('missions').active(); if (!b && a) { T.api('missions').start(a.id, { force: true }); T.stepOnly(60); b = T.api('missions').active(); } return [a && a.stepId, b && b.stepId]; });
 const key = async (k, on) => h.ev(([k, on]) => { const H = window.__H; on ? H.hold(k) : H.release(k); }, [k, on]);
 const finishAll = (ids) => h.ev((ids) => { const S = window.__TC3D.api('missions'); if (S.active()) S.abort(true); for (const id of ids) if (!S.isDone(id)) { S.start(id, { force: true, cut: true }); window.__H.step(3); if (S.complete) S.complete(id); window.__H.step(2); } }, ids);
@@ -31,27 +31,28 @@ const heli = (o) => h.ev((o) => { const T = window.__TC3D, H = window.__H, V = T
 const PLAY = {
   async m51(s, x) {
     const d = s.d; if (!d) return 20;
-    if (d.mode === 'climb') { await walk(Math.hypot(d.end.x - s.p.x, d.end.z - s.p.z) < 14 ? d.end : d.next, 2); return 4; }
+    if (d.mode === 'climb') { await walk(Math.hypot(d.end.x - s.p.x, d.end.z - s.p.z) < 14 ? d.end : d.next, 0.9); return 4; }
     if (d.mode === 'walk') { const W = d.way.concat([d.stand]), D = (q) => Math.hypot(q.x - s.p.x, q.z - s.p.z, ((q.y ?? s.p.y) - s.p.y) * 2); if (D(d.stand) < 2) { await h.tap('action'); return 20; } let b = 0; W.slice(0, -1).forEach((q, i) => { if (D(q) < D(W[b])) b = i; }); let e = 0; W.slice(0, -1).forEach((q, i) => { if (Math.hypot(q.x - d.stand.x, q.z - d.stand.z, (q.y - d.stand.y) * 2) < Math.hypot(W[e].x - d.stand.x, W[e].z - d.stand.z, (W[e].y - d.stand.y) * 2)) e = i; }); await walk(b >= e ? d.stand : W[Math.min(e, b + 1)], 1.1); return 4; }
     if (d.mode === 'aim') { if (BAD && (x.miss = (x.miss || 0) + 1) < 3) { await aim({}); await h.tap('action'); return 30; } if (d.on) { await aim({}); await h.tap('action'); return 20; } await aim({ right: d.yaw < -0.02, left: d.yaw > 0.02, up: d.pit < -0.02, down: d.pit > 0.02 }); return 4; }
     await aim({}); return 20;
   },
   async m52(s, x) {
     const d = s.d; if (!d) return 20; const W = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-    if (d.mode === 'go') { await walk(s.a.target || { x: 964, z: 1191 }, 2.5); return 4; }
+    if (d.mode === 'go') { await walk(s.a.target || { x: 943, z: 1197 }, 2.5); return 4; }
     if (d.mode === 'sail') { await h.ev((S) => { const T = window.__TC3D, H = window.__H, V = T.api('vehicles'); for (let i = 0; i < 60; i++) { const v = V.get(T.api('player').vehicle()); if (!v) break; const D = Math.hypot(S.x - v.x, S.z - v.z), a = Math.atan2(S.x - v.x, -(S.z - v.z)) - v.heading, e = Math.atan2(Math.sin(a), Math.cos(a)); for (const [k, on] of [['up', v.speed < (D < 45 ? 4 : 12)], ['down', D < 30 && v.speed > 3], ['right', e > 0.08], ['left', e < -0.08]]) (on ? H.hold(k) : H.release(k)); H.step(6); } for (const k of ['up', 'down', 'left', 'right']) H.release(k); }, d.stop); return 4; }
     if (d.mode === 'ready') { await h.tap('action'); return 20; }
     if (d.mode === 'swim') { const near = d.near >= 0; if (near) { await aim({}); await key('action', true); return 12; } await key('action', false); const g = d.goal, dx = g.x - d.p.x, dz = g.z - d.p.z, D = Math.hypot(dx, dz), e = W(Math.atan2(dx, -dz) - d.yaw), ax = d.p.x - d.eagle.x, az = d.p.z - d.eagle.z; /* מקיפים את הנשר */ let ee = e; if (Math.hypot(ax, az) < 2.6 && D > 1.6) ee = W(Math.atan2(dx, -dz) + (x.side || (x.side = e > 0 ? 1 : -1)) * 0.9 - d.yaw); else x.side = 0; await aim({ up: Math.abs(ee) < 0.7 && D > 0.4, right: ee > 0.08, left: ee < -0.08, handbrake: g.y > d.p.y + 0.3 }); return 5; }
     if (d.mode === 'air') { await aim({}); const bad = BAD && (x.bad = (x.bad || 0) + 1) < 14; const sum = d.A.reduce((a, b) => a + b, 0), wx = (d.A[1] - d.A[0]), wz = (d.A[3] - d.A[2]); if (bad) { await aim({ right: true }); await h.step(8); await aim({}); return 10; } if (Math.abs(wx) > 0.12 || Math.abs(wz) > 0.12 || sum < 2.9) { const k = Math.abs(wx) >= Math.abs(wz) && Math.abs(wx) > 0.12 ? (wx > 0 ? 'up' : 'down') : Math.abs(wz) > 0.12 ? (wz > 0 ? 'left' : 'right') : ['up', 'down', 'left', 'right'][d.A.indexOf(Math.min(...d.A))]; await aim({ [k]: true }); await h.step(6); await aim({}); return 14; } return 14; }
-    if (d.mode === 'fly' && d.s) { await heli({ x: d.square.x, z: d.square.z, y: Math.max(75, d.top + 60), v: BAD && !x.fast ? 1 : 0.62, near: 85 }); x.fast = 1; return 2; }
+    if (d.mode === 'fly' && d.s) { const G = d.gate || { ...d.square, y: 92 }; await heli({ x: G.x, z: G.z, y: G.y, v: BAD && !x.fast ? 1 : 0.62, near: 85 }); x.fast = 1; return 2; }
     if (d.mode === 'place' && d.s) { await heli({ x: d.square.x, z: d.square.z, L: d.L, top: d.top, tw: d.tw, low: d.top + d.EH + d.ROPE, place: 1 }); return 2; }
+    if (d.mode === 'up' && !x.up) { x.up = 1; await aim({}); await h.step(100); await h.shot('up2'); }
     await aim({}); return 20;
   },
 };
 for (const id of ONLY) {
   const all = CH[8].missions, i = all.indexOf(id), x = {}; await finishAll(all.slice(0, i).filter((q) => q !== 'm56'));
   await saveLoad(); // מרוקן את תור הדיבור של כל המשימות שהושלמו בבת אחת
-  await h.ev((id) => { const S = window.__TC3D.api('missions'); if (S.active()) S.abort(true); S.start(id, { force: true, cut: true }); }, id); await h.step(20);
+  await h.ev(([id, from]) => { const S = window.__TC3D.api('missions'); if (S.active()) S.abort(true); S.start(id, { force: true, cut: true, ...(from ? { from } : {}) }); }, [id, +opt('step', 0)]); await h.step(20);
   let last = '', still = 0, n = 0, t0 = await h.ev(() => window.__TC3D.state().tick), seen = [];
   for (; n < 2600; n++) {
     let s = await st(); if (!s.a || s.a.id !== id) break;
@@ -59,7 +60,7 @@ for (const id of ONLY) {
     // הולכים או קופצים אל היעד
     const t = s.a && s.a.target; if (t && Number.isFinite(t.x) && !s.p.vid && s.d && /^(go)$/.test(s.d.mode)) { const D = Math.hypot(t.x - s.p.x, t.z - s.p.z); if (D > 60) { await h.ev((t) => window.__TC3D.api('player').teleport(t.x, t.z, 0), t); await h.step(30); } else if (D > 3) { await h.ev((t) => window.__TC3D.api('player').teleport(t.x + 1, t.z + 1, 0), t); await h.step(10); } }
     const k = s.a ? await PLAY[id](s, x) : 1; await h.step(k); still += k; if (still > 60 * 220) { ok(`${id}: ${last} לא נתקע`, false, JSON.stringify(s.d)); break; }
-    if (SH && n % 25 === 0 && s.d) await h.shot('t');
+    if (SH && n % (+opt('every', 25)) === 0 && s.d) await h.shot('t');
   }
   await key('action', false); const s = await st(), t1 = await h.ev(() => window.__TC3D.state().tick);
   ok(`${id} הושלמה`, s.done.includes(id), `${Math.round((t1 - t0) / 60)} שנ' · ${seen.length} מצבים`);

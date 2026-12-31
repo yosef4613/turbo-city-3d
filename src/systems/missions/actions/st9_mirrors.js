@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import { FORT, PATH, legH, CISTERN, fortW, fortHeading } from '../../../shared/fortress.js';
 import { sketch } from '../../../shared/map9.js';
 import { batch, board } from './ch6_deed.js';
-import { tools, seen, pic, dist, clamp, smooth, lerp, glow, shaft, LOOKS } from './st9_kit.js';
+import { tools, seen, pic, dist, smooth, lerp, glow, shaft, LOOKS } from './st9_kit.js';
+const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v); // זה של fx.js בלי ברירות מחדל
 
 const Y = FORT.top, F = CISTERN.y, ST = CISTERN.stair, WY = F + 0.42, KIDS = ['yoni', 'elyakim'], ELK = 'fort_elkana';
 const at = (a, b, y = Y) => { const p = fortW(a, b); return { x: p[0], y, z: p[1] }; };
@@ -23,7 +24,7 @@ function route(pts) { // [{x,y,z}] → מקום לפי מרחק, והמרחק ה
     near(p, from, span = 40) { let best = from, bd = 1e9; for (let s = Math.max(0, from - 12); s <= Math.min(len, from + span); s += 1) { const q = this.pos(s), d = Math.hypot(q.x - p.x, (q.y - p.y) * 2.2, q.z - p.z); if (d < bd) { bd = d; best = s; } } return bd < 9 ? best : from; } };
 }
 const TOP = [[12, -26], [2, -12], [-22, -9], [-38, -9.6], [-46.2, -11]].map(([a, b]) => at(a, b));
-const UPWAY = (() => { const o = []; PATH.legs.forEach((l, i) => { const s = Math.sign(l.a1 - l.a0); for (let j = 0; j <= 6; j++) { const a = l.a0 + ((l.a1 - l.a0) * j) / 6; o.push(at(a, l.b + 0.3, legH(i, a))); } if (i + 1 < PATH.legs.length) { o.push(at(l.a1 + s * 1.7, l.b + 0.4, l.h1)); o.push(at(l.a1 + s * 1.7, PATH.legs[i + 1].b, l.h1)); } }); return o.concat([at(13.6, -42)], TOP); })();
+const UPWAY = (() => { const o = []; PATH.legs.forEach((l, i) => { const s = Math.sign(l.a1 - l.a0); for (let j = 0; j <= 6; j++) { const a = l.a0 + ((l.a1 - l.a0) * j) / 6; o.push(at(a, l.b - 0.2, legH(i, a))); } if (i + 1 < PATH.legs.length) { o.push(at(l.a1 + s * 2.1, l.b - 0.2, l.h1)); o.push(at(l.a1 + s * 2.1, PATH.legs[i + 1].b, l.h1)); } }); return o.concat([at(13.6, -42)], TOP); })();
 const step = (a) => Y - (a - ST.a0) * ((Y - F) / (ST.a1 - ST.a0));
 const DOWN = [at(-46.2, -14.2), at(-44, ST.b - 0.3), at(-30, ST.b - 0.3, step(-30)), at(-14, ST.b - 0.3, F), at(-11, -15.6, F), at(-4, -16.2, F), at(1.4, -16.4, F), at(3, -18.2, F), at(3, -22.6, F)];
 /** הולכים לאורך מסלול, לפני יוסף או אחריו: off — מטרים ממנו. נעצרים כשהוא נעצר, ובסוף עומדים ב-end */
@@ -36,7 +37,7 @@ function escort(k, R, L) {
     stop() { if (k.N) for (const w of W) k.N.follow(w.id, null); },
   };
 }
-const tod = (E, h) => { if (Math.abs(E.tod() - h) > 0.04) { try { E.api('core').setTime(h); } catch { /* */ } } };
+const tod = (E, h) => { const q = E.tod(); if (q < h - 0.04 || q > h + 0.7) /* השעון לא חוזר אחורה מול העיניים */ { try { E.api('core').setTime(h); } catch { /* */ } } };
 
 // ================= העלייה =================
 function climbStage(k) {
@@ -54,7 +55,7 @@ function climbStage(k) {
     },
     target() { const p = E.pos(); if (p.vid || afar()) return { x: foot.x, z: foot.z, radius: 10, label: 'שביל הנחש' }; const q = R.pos(Math.max(G ? G.me() : 0, 0) + 24); return best > R.len - 70 ? { x: end.x, z: end.z, radius: 4, label: 'ד"ר אלקנה' } : { x: q.x, z: q.z, radius: 5, label: 'למעלה' }; },
     objective: () => (E.pos().vid || afar() ? 'סע אל שביל הנחש, למרגלות המבצר' : 'עלה בשביל לפני שהשמש עולה'),
-    save: () => ({ s: Math.round(best) }), exit() { st.req = undefined; if (G) G.stop(); }, debug: () => ({ mode: afar() ? 'go' : 'climb', s: G && G.me(), len: R.len, next: R.pos((G ? G.me() : 0) + 9), end }),
+    save: () => ({ s: Math.round(best) }), exit() { st.req = undefined; if (G) G.stop(); }, debug: () => ({ mode: afar() ? 'go' : 'climb', s: G && G.me(), len: R.len, next: R.pos((G ? G.me() : 0) + 4), end }),
   };
 }
 
@@ -70,7 +71,7 @@ const SUN = v3(-44.95, -12.95, Y + 1.85).add(new THREE.Vector3(60, 9, 14)); // �
 const TOL = 0.05;
 
 function lightStage(k) {
-  const { E, s, st } = k, T = tools(k), c = {}, G = new THREE.Group(), R = route(DOWN), rays = []; let n = 0, mode = 'talk', t = 0, yaw = 0, pit = 0, idle = 0, drift = 0, esc = null, P = null, veil = null, dark = 0, wall = null, pool = null, bounce = null, spark = null, lit = 0, booted = false;
+  const { E, s, st } = k, T = tools(k), c = {}, G = new THREE.Group(), R = route(DOWN), rays = []; let n = 0, mode = 'talk', t = 0, yaw = 0, pit = 0, idle = 0, drift = 0, esc = null, P = null, veil = null, dark = 0, wall = null, pool = null, bounce = null, spark = null, halo = null, lit = 0, booted = false;
   const go = (m) => { mode = m; t = 0; st.phase = m + n; k.dirty(); };
 
   function build() {
@@ -82,7 +83,7 @@ function lightStage(k) {
     });
     const legs = B.mesh({ r: 0.9 }); G.add(legs); k.onDispose(() => { for (const q of legs.userData.own) q.dispose(); });
     const add = (o, f) => { o.renderOrder = f || 12; o.frustumCulled = false; G.add(o); k.onDispose(() => { for (const q of o.userData.own || []) q.dispose(); }); return o; };
-    c.sun = add(shaft(0xffd9a0, 0)); c.sun.userData.set(SUN, M[0].p, 0.5); bounce = add(shaft(0xcfeaff, 0)); bounce.userData.set(HIT, WALL, 1.5); spark = add(glow(0xe8f6ff, 4.2, 0)); spark.position.copy(HIT);
+    c.sun = add(shaft(0xffd9a0, 0)); c.sun.userData.set(SUN, M[0].p, 0.5); bounce = add(shaft(0xcfeaff, 0)); bounce.userData.set(HIT, WALL, 1.5); spark = add(glow(0xe8f6ff, 4.2, 0)); spark.position.copy(HIT); halo = add(glow(0xfff0c8, 5.2, 0), 1); halo.position.copy(v3(-29.0, -25, F + 2.3));
     // האור שהמים מפזרים, והקיר עם השם
     pool = [[-24, 7], [-14, 11], [-4, 7]].map(([a, w]) => { const g = add(glow(0x4fb6e8, w * 1.9, 0)); g.position.copy(v3(a, -25, WY + 0.6)); g.scale.y *= 0.42; return g; });
     wall = board(3.1, 1.95, (g, w, h) => {
@@ -90,15 +91,15 @@ function lightStage(k) {
       sketch(g, 'm52', w / 2 - h * 0.31, h * 0.38, h * 0.6, { ink: '#4a2f18' });
     }, 512); wall.position.copy(v3(-29.2, -25, F + 2.35)); { const h = fortHeading(1, 0); wall.rotation.y = Math.PI - h; } wall.material.transparent = true; wall.material.opacity = 0.16; wall.renderOrder = 2; add(wall, 2);
     veil = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8), new THREE.MeshBasicMaterial({ color: 0x03060b, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false })); veil.userData.own = [veil.geometry, veil.material]; add(veil, 10); veil.visible = false;
-    k.onFrame(() => { const cam = E.api('render').camera(); if (!cam || !veil) return; veil.position.copy(cam.position); const deep = clamp((Y - 3 - cam.position.y) / 7), o = 0.8 * deep * (1 - lit) * dark; veil.material.opacity = o; veil.visible = o > 0.01; });
+    k.onFrame(() => { const cam = E.api('render').camera(); if (!cam || !veil) return; veil.position.copy(cam.position); const deep = clamp((Y - 3 - cam.position.y) / 7), o = 0.38 * deep * (1 - lit) * dark; veil.material.opacity = o; veil.visible = o > 0.01; });
   }
   // הכיוון של הקרן ממראה i, עם היסט
   const D = new THREE.Vector3(), Q = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3();
   function dir(i, y, p) { D.copy(M[i].to).sub(M[i].p); const len = D.length(); D.multiplyScalar(1 / len); S.crossVectors(D, UP).normalize(); D.applyAxisAngle(UP, -y).applyAxisAngle(S, p); return len; }
   const hitNow = () => Math.abs(yaw + c.dy) < TOL * c.ease && Math.abs(pit + c.dp) < TOL * c.ease;
-  function put(i, y, p, op) { const len = dir(i, y, p), r = rays[i]; Q.copy(M[i].p).addScaledVector(D, len); if (Q.y < (i ? F : Y - 22) + 0.1) { const u = (M[i].p.y - F - 0.1) / Math.max(1e-3, M[i].p.y - Q.y); Q.lerpVectors(M[i].p, Q, clamp(u)); } r.ray.userData.set(M[i].p, Q, 0.42); r.ray.material.opacity = op; r.end.position.copy(Q); r.end.material.opacity = op * 1.4; r.hot.material.opacity = Math.min(1, op * 1.6);
+  function put(i, y, p, op) { const len = dir(i, y, p), r = rays[i]; Q.copy(M[i].p).addScaledVector(D, len); if (Q.y < (i ? F : Y - 22) + 0.1) { const u = (M[i].p.y - F - 0.1) / Math.max(1e-3, M[i].p.y - Q.y); Q.lerpVectors(M[i].p, Q, clamp(u)); } r.ray.userData.set(M[i].p, Q, 0.3); r.ray.material.opacity = op; r.end.position.copy(Q); r.end.material.opacity = op * 1.4; r.hot.material.opacity = Math.min(1, op * 1.6);
     const inn = (i ? M[i - 1].p : SUN), nrm = D.clone().add(S.copy(inn).sub(M[i].p).normalize()).normalize(); r.g.lookAt(M[i].p.clone().add(nrm)); }
-  function show() { c.sun.material.opacity = n || mode !== 'talk' ? 0.34 : 0.2; for (let i = 0; i < n; i++) put(i, 0, 0, 0.5); for (let i = n; i < 3; i++) { if (i === n && mode === 'aim') continue; const r = rays[i]; r.ray.material.opacity = r.end.material.opacity = 0; r.hot.material.opacity = i === n ? 0.55 + 0.3 * Math.sin(k.t * 4) : 0; dir(i, M[i].yaw, M[i].pit); r.g.lookAt(M[i].p.clone().add(D)); } }
+  function show() { c.sun.material.opacity = 0.13; for (let i = 0; i < n; i++) put(i, 0, 0, 0.32); for (let i = n; i < 3; i++) { if (i === n && mode === 'aim') continue; const r = rays[i]; r.ray.material.opacity = r.end.material.opacity = 0; r.hot.material.opacity = i === n ? 0.55 + 0.3 * Math.sin(k.t * 4) : 0; dir(i, M[i].yaw, M[i].pit); r.g.lookAt(M[i].p.clone().add(D)); } }
 
   function boot() {
     booted = true; build(); P = pic(k, 'm51'); tod(E, 6); const d = st.stgData; n = d ? clamp(d.n | 0, 0, 3) : 0; dark = 1;
@@ -126,7 +127,7 @@ function lightStage(k) {
       if (mode === 'aim') {
         const m = M[n], ax = T.axis('x'), ay = T.axis('y'); idle = ax || ay ? Math.min(idle, 18) : idle + dt; c.ease = 1 + clamp((t - 20) / 30) * 0.8; if (n === 2) { drift += dt; c.dy = 0.15 * Math.sin(drift * 0.55) * (1 - clamp((t - 30) / 30) * 0.7); c.dp = 0.03 * Math.sin(drift * 0.8 + 1); }
         yaw = clamp(yaw + ax * 0.32 * dt, -0.75, 0.75); pit = clamp(pit + ay * 0.2 * dt, -0.36, 0.36); if (idle > 20) { const e = dt * 0.5; yaw = lerp(yaw, -c.dy, e); pit = lerp(pit, -c.dp, e); }
-        const ok = hitNow(); put(n, yaw + c.dy, pit + c.dp, ok ? 0.55 : 0.36); if (ok) rays[n].end.material.opacity = 1; const nx = rays[n + 1]; if (nx) nx.hot.material.opacity = ok ? 1 : 0.15;
+        const ok = hitNow(); put(n, yaw + c.dy, pit + c.dp, ok ? 0.42 : 0.28); if (ok) rays[n].end.material.opacity = 1; const nx = rays[n + 1]; if (nx) nx.hot.material.opacity = ok ? 1 : 0.15;
         T.hold({ x: m.cam.x, y: m.cam.y, z: m.cam.z, lx: m.look.x, ly: m.look.y, lz: m.look.z, fov: m.fov }); T.topLine(ok ? (n === 2 ? 'הקרן במים · F נועל' : 'הקרן על המראה הבאה · F נועל') : `חצים: סובב את המראה ${n === 2 ? 'אל המים' : 'אל המראה הבאה'} · ${n + 1} מתוך 3`); if (idle > 34 && ok) lockIt();
       }
       if (mode === 'lit') {
@@ -137,12 +138,12 @@ function lightStage(k) {
     },
     interact() { if (mode === 'aim') { if (hitNow()) lockIt(); else { k.sound('tick'); if (!k.busy()) T.say('miss', null, 14); } return true; } if (mode !== 'walk' || n > 2) return false; const p = E.pos(), q = M[n].stand; if (dist(p, q) > 2.3 || Math.abs((p.y ?? q.y) - q.y) > 1.8) return false; grab(); return true; },
     target: () => (mode === 'walk' ? { x: M[n].stand.x, z: M[n].stand.z, radius: 1.9, label: ['המראה הראשונה', 'המראה השנייה, למטה', 'המראה השלישית, מעבר לבריכה'][n] } : null),
-    objective() { if (mode === 'walk') { const p = E.pos(), q = M[n].stand; return dist(p, q) < 2.3 && Math.abs((p.y ?? q.y) - q.y) < 1.8 ? 'F — סובב את המראה' : ['גש אל המראה שליד הפתח', 'רד אחרי הקרן אל המראה השנייה', 'לך אל המראה השלישית, מעבר לבריכה'][n]; } return mode === 'aim' ? (n === 2 ? 'כוון את הקרן אל המים' : 'כוון את הקרן אל המראה הבאה') : mode === 'talk' ? 'הקשב לד"ר אלקנה' : 'הבור מואר'; },
+    objective() { if (mode === 'walk') { const p = E.pos(), q = M[n].stand; return dist(p, q) < 2.3 && Math.abs((p.y ?? q.y) - q.y) < 1.8 ? 'F — סובב את המראה' : ['גש אל המראה שליד הפתח', 'רד אחרי הקרן אל המראה השנייה', 'לך אל המראה השלישית, מעבר לבריכה'][n]; } return mode === 'aim' ? (n === 2 ? 'כוון את הקרן אל המים' : 'כוון את הקרן אל המראה הבאה') : mode === 'talk' ? 'הקשב לד"ר אלקנה' : mode === 'jump' ? 'הקרן קפצה אל המראה הבאה' : 'הבור מואר'; },
     save: () => (mode === 'talk' ? null : { n }),
     exit() { T.hint([], null); T.topLine(null); if (esc) esc.stop(); if (k.N) for (const id of [...KIDS, ELK]) k.N.follow(id, null); const g = k.get(ELK); if (mode === 'done' || (g && dist(g, E.pos()) > 25)) deskAgain(); },
     debug: () => ({ mode, n, yaw: +(yaw + (c.dy || 0)).toFixed(3), pit: +(pit + (c.dp || 0)).toFixed(3), on: mode === 'aim' && hitNow(), stand: n < 3 ? M[n].stand : null, lit, way: DOWN, s: esc && esc.me() }),
   };
   function deskAgain() { k.npc(ELK, { ...at(26.4, 22.6), h: fortHeading(1, -0.9) }, { keep: true, look: LOOK }); } // חוזר אל שולחן החפירה (city/fortress/near.js)
-  function glowAll(e) { if (!bounce) return; bounce.material.opacity = 0.34 * lit * e; spark.material.opacity = lit * e; pool.forEach((g, i) => { g.material.opacity = 0.4 * lit * (0.8 + 0.2 * Math.sin(k.t * 1.7 + i * 2)); }); wall.material.opacity = 0.16 + 0.84 * lit; }
+  function glowAll(e) { if (!bounce) return; bounce.material.opacity = 0.13 * lit * e; halo.material.opacity = 0.5 * lit * e; spark.material.opacity = lit * e; pool.forEach((g, i) => { g.material.opacity = 0.4 * lit * (0.8 + 0.2 * Math.sin(k.t * 1.7 + i * 2)); }); wall.material.opacity = 0.16 + 0.84 * lit; }
 }
 export const STAGES = { m51_climb: seen(climbStage), m51_light: seen(lightStage) };
