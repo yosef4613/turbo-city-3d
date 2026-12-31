@@ -39,7 +39,7 @@ export function lampPlan(S, info, sf) {
   const gc = dm.gc, nose = dm.nose, belt = dm.belt, tail = dm.tail;
   // הרוחב הזמין בחזית / באחור (לפני הקשת) בגובה y
   const wAtF = (y) => { let m = 0; for (let d = 0.02; d < S.dA - S.ra * 0.85; d += 0.03) m = Math.max(m, sf.sideX(d, y)); return m; };
-  const wAtR = (y) => { let m = 0; for (let d = L - 0.02; d > S.dB + S.ra * 0.85; d -= 0.03) m = Math.max(m, sf.sideX(d, y)); return m; };
+  const wAtR = (y) => { let m = 0; for (let d = L - 0.02; d > S.dB + S.ra * 0.85; d -= 0.03) m = Math.max(m, sf.sideX(d, y)); if (m < W * 0.25) for (const e of [0.08, 0.14, 0.2]) m = Math.max(m, sf.sideX(L - e, y)); return m; }; // הגלגל כמעט בקצה (micro): מודדים גם מעל הקשת
   const P = { wAtF, wAtR, big };
 
   // ---------------- החזית ----------------

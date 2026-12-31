@@ -382,7 +382,7 @@ export function carTrim(S, info, B, glows, sf) {
   const ybF = S.section(Math.min(0.12, S.dA * 0.3)).yb, ybR = S.section(Math.max(L - 0.12, S.AX[S.AX.length - 1] + (L - S.AX[S.AX.length - 1]) * 0.7)).yb;
   // הרוחב הזמין בחזית (לפני הקשת) בגובה y
   const wAtF = (y) => { let m = 0; for (let d = 0.02; d < S.dA - S.ra * 0.85; d += 0.03) m = Math.max(m, sf.sideX(d, y)); return m; };
-  const wAtR = (y) => { let m = 0; for (let d = L - 0.02; d > S.AX[S.AX.length - 1] + S.ra * 0.85; d -= 0.03) m = Math.max(m, sf.sideX(d, y)); return m; };
+  const wAtR = (y) => { let m = 0; for (let d = L - 0.02; d > S.AX[S.AX.length - 1] + S.ra * 0.85; d -= 0.03) m = Math.max(m, sf.sideX(d, y)); if (m < W * 0.25) for (const e of [0.08, 0.14, 0.2]) m = Math.max(m, sf.sideX(L - e, y)); return m; }; // הגלגל כמעט בקצה (micro): מודדים גם מעל הקשת
 
   // ================= החזית =================
   // תוכנית הפנסים (lamps.js): אותם מספרים לכל רמות הפירוט — הגובה, הרוחב, המיקום והסגנון לפי הנתונים של הדגם
@@ -1080,7 +1080,7 @@ function archLips(S, info, B, sf) {
     // u → נקודה וכיוון החוצה (d, y): ישר למטה — חצי עיגול — ישר למטה
     const legF = S.nu ? S.ybase(Math.max(0.02, da - ra)) + 0.03 : bot, legR = S.nu ? S.ybase(Math.min(S.L - 0.02, da + ra)) + 0.03 : bot; // הרגליים נגמרות בתחתית הפח, לא תלויות מתחתיו
     const at = (u, off) => {
-      const q = u * len;
+      const q = S.L - da - ra < 0.06 ? Math.min(u * len, st + arc * 0.86) : u * len; // הקשת נגמרת בקצה הרכב (micro): אין פח מתחתיה, והרגל האחורית נפלה לאמצע
       if (S.archN === 8) { const e = ra + off, k = 0.4142 * e, V = [[-e, null, legF], [-e, k], [-k, e], [k, e], [e, k], [e, null, legR]], s = Math.min(4.999, u * 5), i = Math.floor(s), [a0, b0] = [V[i], V[i + 1]].map((p) => [da + p[0], p[1] == null ? p[2] : S.r + p[1]]); return [lerp(a0[0], b0[0], s - i), lerp(a0[1], b0[1], s - i)]; } // טרפז
       if (S.nu && q < st) return [da - ra - off, lerp(legF, S.r, q / st)];
       if (S.nu && q > st + arc) return [da + ra + off, lerp(S.r, legR, (q - st - arc) / st)];
