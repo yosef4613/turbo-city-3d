@@ -184,7 +184,8 @@ export function matches(U, r, q) {
   const words = norm(q).split(/\s+/).filter(Boolean);
   if (!words.length) return 1;
   const name = norm(r.name);
-  if (words.every((w) => name.includes(w))) return 2; // בשם — ראשון ברשימה
+  const own = norm([r.name, r.tags, tagsOf(r.id)].join(' ')).split(/[^\p{L}\d]+/u); if (words.every((w) => w.length > 2 && own.includes(w))) return 3; // מילה שלמה: "גלגל" הוא הגלגל הענק, ורק אחריו "שני גלגלים"
+  if (words.every((w) => name.includes(w))) return 2; // בשם — לפני רובע וקטגוריה
   const hay = name + ' ' + norm([districtOf(U, r), ...catsOf(r).map((c) => CAT_NAME[c]), r.note, r.outdoor, r.tags, tagsOf(r.id)].join(' '));
   return words.every((w) => hay.includes(w)) ? 1 : 0;
 }
