@@ -104,7 +104,6 @@ function celest(h) {
     if (near) { band(h, sx < 0 ? 'indL' : 'indR', r, [[0.75, 0.52], [0.62, 0.505]], 0.018, 0.012, RW, 3); band(h, 'rev', r, [[0.56, 0.5], [0.46, 0.49]], 0.018, 0.012, RW, 2); }
     { const p = r(0.845, 0.72); h.flare([p[0], p[1], p[2] + 0.03], RW, 0.34, h.LG.tail, h.LIGHT_COLORS[1]); }
     // החלק השני של הפנס האחורי: L על הדופן, לפני הגלגל האחורי
-    if (lod < 2) { const q = S.dB - S.ra - 0.09; band(h, 'tailLed', sd, [[q - 0.34, 0.245], [q, 0.245], [q + 0.012, 0.5]], 0.016, lod ? 0.014 : 0.006, [sx, 0, 0], near ? 3 : 1); }
     if (near) {
       band(h, 'silver', sd, Array.from({ length: 13 }, (_, i) => { const d = lerp(S.k0 - 0.02, S.k3 - 0.12, i / 12); return [d, S.ySh(d) - 0.012]; }), 0.012, 0.005, [sx, 0, 0]); // פס מתכת אחד לאורך כל החלונות
       band(h, 'gloss', sd, [[S.dA + S.ra + 0.05, 0.235], [S.dB - S.ra - 0.46, 0.235]], 0.014, 0.004, [sx, 0, 0], 8);
