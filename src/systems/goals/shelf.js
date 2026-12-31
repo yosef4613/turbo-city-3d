@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { createInside, INSIDE, S } from '../home/inside.js';
 import { K } from '../home/geom.js';
-import { cup, empty } from './cups.js';
+import { cup, cupFine, empty } from './cups.js';
 
 const STEP = 0.128, TIER_H = 0.3, LOW = 0.86, HIGH = 1.2, DEPTH = 0.17, REACH = 1.45, WOOD = 0x6b4326, DARK = 0x432716;
 export function createShelf({ ctx, call, cups, dayText }) {
@@ -38,14 +38,18 @@ export function createShelf({ ctx, call, cups, dayText }) {
   const around = () => slots.filter((s) => s.g.on && s.f === open.f && Math.hypot(s.X - open.X, s.Z - open.Z) < 5);
   // יוסף זז הצידה מהארון, כדי שהמצלמה תעמוד בינו לבין הגביעים
   function aside(s) { const w = call('home', 'walker'); if (!w) return; for (const [d, u] of [[1.75, 0.5], [1.75, -0.5], [1.75, 0], [1.4, 1.0], [1.4, -1.0], [1.1, 1.2], [1.1, -1.2], [2.2, 0]]) { const q = from(s, u, 0, s.front + d); if (!w.free(q.x, q.z, s.f)) continue; call('home', 'walkTo', q.x, q.z, Math.atan2(-s.nx, s.nz), s.f); return; } }
+  // הארון מאחורי הגביע מוחשך, כדי שיראו רק אותו
+  let veil = null;
+  function shade(s) { unshade(); const g = new THREE.PlaneGeometry(6, 4), n = g.attributes.position.count, c = new Float32Array(n * 4); for (let i = 0; i < n; i++) { c[i * 4] = 0.03; c[i * 4 + 1] = 0.05; c[i * 4 + 2] = 0.08; c[i * 4 + 3] = 0.62; } g.setAttribute('color', new THREE.BufferAttribute(c, 4)); veil = new THREE.Mesh(g, INSIDE().glass); veil.name = 'goal-veil'; veil.renderOrder = 5; veil.userData.shadow = false; veil.position.copy(from(s, 0, 0.1, s.front + 0.015)); veil.rotation.y = Math.atan2(s.nx, s.nz); call('render', 'add', veil); }
+  function unshade() { if (veil) { call('render', 'remove', veil); veil.geometry.dispose(); veil = null; } }
   const won = (c = open ? open.c : null) => slots.filter((s) => s.g.on && (c == null || s.c === c));
   // הסדר של החצים: שורה אחרי שורה, מימין לשמאל
   function pick(s) {
     open = s; ease = 0; if (big) { call('render', 'remove', big); big.geometry.dispose(); big = null; }
-    const B = createInside(4000); cup(B, s.g.tier, s.g.top); big = new THREE.Mesh(B.build(), INSIDE().mat); big.name = 'goal-shelf'; big.userData.shadow = false; const p = from(s, 0, 0.02, s.front + 0.1 * s.k); big.position.copy(p); big.scale.setScalar(s.k); big.rotation.y = Math.atan2(s.nx, s.nz); call('render', 'add', big);
+    const B = createInside(60000); cupFine(B, s.g.tier, s.g.top); big = new THREE.Mesh(B.build(), INSIDE().mat); big.name = 'goal-shelf'; big.userData.shadow = false; const p = from(s, 0, 0.02, s.front + 0.1 * s.k); big.position.copy(p); big.scale.setScalar(s.k); big.rotation.y = Math.atan2(s.nx, s.nz); call('render', 'add', big); shade(s);
     const L = around(), i = L.indexOf(s); call('ui', 'goalSheet', { art: s.g.art, tier: s.g.tier, t: s.g.name, s: s.g.desc, day: dayText(s.g.day), n: i + 1, of: L.length });
   }
-  function close() { if (!open) return; open = null; if (big) { call('render', 'remove', big); big.geometry.dispose(); big = null; } call('ui', 'goalSheet', null); told = ''; }
+  function close() { if (!open) return; open = null; unshade(); if (big) { call('render', 'remove', big); big.geometry.dispose(); big = null; } call('ui', 'goalSheet', null); told = ''; }
   function start(u) {
     const L = won(0); if (!L.length) { call('ui', 'toast', 'המדף מחכה. הגביע הראשון — בטלפון, ב"הישגים"', { kind: 'info', icon: 'medal', ms: 4200 }); return; }
     // יוסף צעד אחורה, כדי שהמצלמה תעמוד בינו לבין המדף

@@ -1,6 +1,6 @@
 // הבית מספר מה עשית (r9-myhome): התמונות שהשחקן צילם במסגרות שעל הקירות, והגביעים שהרוויח בארונות.
 // הנתונים אצל goals (האלבום וההישגים); כאן — איפה זה בבית, ומה קורה ב-F. הבית עצמו נבנה ב-house8/interior8.js.
-import { photoArt } from './photos.js';
+import { photoArt, sceneArt } from './photos.js';
 import { createPlace } from './place.js';
 import { createPost } from './post.js';
 import { createAqua } from './aqua.js';
@@ -51,7 +51,8 @@ export function createMine({ ctx, call, say, hint, levels }) {
     for (const q of own) { if (!was.has(q.u) || q.s) continue; const p = piece(q.p); if (!p) continue; let ok = null; for (const G of I.plan) { ok = place.findSpot(p, [I.entry.x - I.site.x0, I.entry.z - I.site.z0 - 3], G); if (ok) { const [f, x, y, a, h] = ok, v = a === 'E' || a === 'W', w = v ? p.d : p.w, d = v ? p.w : p.d; T.put[q.u] = h ? [f, x, y, a, h] : [f, x, y, a]; G.items.push({ k: p.k, key: 'u' + q.u, p: p.id, u: q.u, x0: x - w / 2, x1: x + w / 2, y0: y - d / 2, y1: y + d / 2, face: a, h: p.h, top: p.top, wall: p.wall, y: h, room: -1 }); n++; break; } } }
     if (!n) return false; rev++; env.redeco(); say(n === 1 ? 'הרהיט שלך כבר עומד בבית החדש' : `${n} הרהיטים שלך כבר עומדים בבית החדש`, 'home', 4200); return true;
   }
-  function open(title, cards, mode = 'full', shut = null) { menu = { id: 'home8-mine:' + ++menuN, cards, shut }; call('ui', 'choice', menu.id, title, cards.map((c, i) => ({ id: i, label: c.item.name, item: c.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: mode, place: HOME_PLACE }); }
+  function open(title, cards, mode = 'full', shut = null, wide = false) { // wide — התמונה הגדולה לכל הגובה בצד אחד, והכרטיסים בצד השני
+    menu = { id: 'home8-mine:' + ++menuN, cards, shut }; call('ui', 'choice', menu.id, title, cards.map((c, i) => ({ id: i, label: c.item.name, item: c.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: mode, place: wide ? { ...HOME_PLACE, layout: 'vitrine' } : HOME_PLACE }); }
   // ---------- המשרד: נטען כשנכנסים לבית שיש בו שולחן ----------
   let office = null, hist = {}; const today = () => Math.floor(nowH() / 24) + 1;
   ctx.on('money:changed', (e) => { if (!e || !(e.delta > 0) || /^(business:sell|test)/.test(e.reason || '')) return; const d = today(), q = hist[d] || (hist[d] = [0, 0]); q[/^business:/.test(e.reason || '') ? 1 : 0] += e.delta; for (const k of Object.keys(hist)) if (k < d - 7) delete hist[k]; if (office) office.refresh(); });
@@ -80,9 +81,9 @@ export function createMine({ ctx, call, say, hint, levels }) {
     await A.pics.load(); if (!I) return;
     const L = A.photos(), H = A.hung(), now = H[slot] || '';
     if (!L.length) { say('עוד לא צילמת. פותחים את המצלמה בטלפון, מצלמים בעיר, והתמונה מחכה כאן', 'image', 4600); return; }
-    const cards = L.slice(0, 60).map((p) => { const at = H.indexOf(p.id); return { id: p.id, item: { name: (p.subj && p.subj[0] && p.subj[0].name) || p.place || 'צילום מהעיר', note: [p.subj && p.subj[0] ? p.place : '', p.day ? `יום ${p.day}` : ''].filter(Boolean).join(' · '), verb: 'לתלות כאן', art: photoArt(A, p), ...(p.id === now ? { state: 'תלויה כאן' } : at >= 0 ? { state: 'תלויה ' + (names[at] || 'בבית'), verb: 'להעביר לכאן' } : null) } }; });
-    if (now) cards.push({ id: '', item: { name: 'להחזיר את הנוף', note: 'התמונה נשארת בגלריה', verb: 'להוריד', art: { none: true } } });
-    open('איזו תמונה תולים ' + (names[slot] || 'כאן') + '?', cards.map((c) => ({ item: c.item, run: () => hang(slot, c.id) })));
+    const cards = L.slice(0, 60).map((p) => { const at = H.indexOf(p.id); return { id: p.id, item: { name: (p.subj && p.subj[0] && p.subj[0].name) || p.place || 'צילום מהעיר', note: [p.subj && p.subj[0] ? p.place : '', p.day ? `יום ${p.day}` : ''].filter(Boolean).join(' · '), verb: 'לתלות כאן', art: photoArt(A, p, list()[slot]), ...(p.id === now ? { state: 'תלויה כאן' } : at >= 0 ? { state: 'תלויה ' + (names[at] || 'בבית'), verb: 'להעביר לכאן' } : null) } }; });
+    if (now) cards.push({ id: '', item: { name: 'להחזיר את הנוף', note: 'התמונה נשארת בגלריה', verb: 'להוריד', art: sceneArt(list()[slot]) } });
+    open('איזו תמונה תולים ' + (names[slot] || 'כאן') + '?', cards.map((c) => ({ item: c.item, run: () => hang(slot, c.id) })), 'full', null, true);
   }
   function hang(slot, id) {
     const A = album(), q = list()[slot]; if (!A || !q) return false;
@@ -138,7 +139,7 @@ export function createMine({ ctx, call, say, hint, levels }) {
     trophy: (a) => !!call('goals', 'openCups', O[0] + a.cx, O[1] + a.cz, a.f),
     onChoice(e) { if (!menu || !e || e.id !== menu.id) return false; const m = menu, c = m.cards[e.choice]; menu = null; if (c && c.run && (I || c.out)) c.run(); else if (c && c.item.no) say(c.item.no, 'info', 2200); else if (m.shut) m.shut(); return true; },
     hang, choose,
-    save: () => ({ names, fk, own: own.map((q) => ({ ...q })), at: JSON.parse(JSON.stringify(at)), un, aqua: aqua.save(), days: days.save(), hist: JSON.parse(JSON.stringify(hist)) }),
+    save: () => ({ names, fk, own: own.map((q) => ({ ...q })), at: (() => { const o = JSON.parse(JSON.stringify(at)), k = place.swap, S = o[lk()]; if (k && S) S.gone = S.gone.filter((x) => x !== k); return o; })(), un, aqua: aqua.save(), days: days.save(), hist: JSON.parse(JSON.stringify(hist)) }),
     load(s) {
       const q = s && typeof s === 'object' ? s : {}; names = Array.isArray(q.names) ? q.names.filter((x) => typeof x === 'string').slice(0, MAX_FRAMES) : []; menu = null; queue = []; fk = q.fk && typeof q.fk.l === 'string' && Array.isArray(q.fk.k) ? { l: q.fk.l, k: q.fk.k.map(String) } : { l: '', k: [] }; hid.clear(); rev++;
       own = (Array.isArray(q.own) ? q.own : []).filter((x) => x && typeof x.u === 'string' && piece(x.p)).map((x) => ({ u: x.u, p: x.p, s: x.s === 'way' || x.s === 'door' ? x.s : '', ...(Number.isFinite(x.t) ? { t: x.t } : null) })); un = Math.max(Number(q.un) || 0, ...own.map((x) => Number(x.u.slice(1)) || 0));

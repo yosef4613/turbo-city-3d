@@ -10,11 +10,16 @@ const stand = (B, poly, t, c, k) => { B.tilt(0, 0, 0, PI / 2, 'x'); B.prism(poly
 // מתכת מלוטשת: גוון לכל פאה לפי הכיוון שלה — פס בהיר, פס כהה והבהקה, כמו השתקפות של חדר (החומר של הפנים בלי אורות חיים)
 const mixC = (a, b, k) => { const f = (q) => Math.round(((a >> q) & 255) * (1 - k) + ((b >> q) & 255) * k); return (f(16) << 16) | (f(8) << 8) | f(0); };
 const tone = (c, nx, ny, nz) => { const a = Math.atan2(nx, nz), band = 0.5 + 0.5 * Math.cos(a * 3 - 0.9), up = 0.5 + 0.5 * ny, k = 0.62 * band + 0.38 * up; return k < 0.5 ? mixC(c, mixC(c, 0x1a120a, 0.72), (0.5 - k) * 1.7) : mixC(c, 0xffffff, Math.min(0.85, (k - 0.5) * (k > 0.86 ? 2 : 1.1))); };
+let FINE = false; // הגביע שמחזיקים מקרוב: פרופיל חלק והרבה צלעות
+const smooth = (P) => { const o = [P[0]]; for (let i = 0; i + 1 < P.length; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)], l = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), n = l < 0.007 ? 1 : 5; for (let k = 1; k <= n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t, f = (q) => 0.5 * (2 * p1[q] + (p2[q] - p0[q]) * t + (2 * p0[q] - 5 * p1[q] + 4 * p2[q] - p3[q]) * t2 + (3 * p1[q] - p0[q] - 3 * p2[q] + p3[q]) * t3); o.push(n === 1 ? p2 : [Math.max(0, f(0)), f(1)]); } } return o; };
+// מקרוב: אותן פסים, מעבר חד יותר, ושני הבהקים דקים
+const shiny = (c, n) => { const a = Math.atan2(n[0], n[2]), k = tone(c, n[0], n[1], n[2]), g = (at, w) => Math.exp(-(((a - at) / w) ** 2)), d = 0.5 + 0.5 * Math.cos(a * 3 - 0.9); return mixC(mixC(k, 0x1a120a, 0.34 * (1 - d) ** 2), 0xffffff, Math.min(1, 0.95 * g(0.62, 0.075) + 0.6 * g(-0.85, 0.05))); };
 function polish(B, x, y, z, prof, seg, c) {
+  if (FINE) { seg = 72; prof = smooth(prof); }
   for (let i = 0; i + 1 < prof.length; i++) {
     const [r0, h0] = prof[i], [r1, h1] = prof[i + 1], dr = r1 - r0, dh = h1 - h0, l = Math.hypot(dr, dh); if (l < 1e-6) continue; const nr = dh / l, ny = -dr / l;
     for (let s = 0; s < seg; s++) {
-      const a = (s / seg) * PI * 2, b = ((s + 1) / seg) * PI * 2, m = (a + b) / 2, n = [Math.sin(m) * nr, ny, Math.cos(m) * nr], q = tone(c, n[0], n[1], n[2]), P = (r, h, w) => [x + Math.sin(w) * r, y + h, z + Math.cos(w) * r], A = P(r0, h0, a), A2 = P(r0, h0, b), C = P(r1, h1, b), D = P(r1, h1, a);
+      const a = (s / seg) * PI * 2, b = ((s + 1) / seg) * PI * 2, m = (a + b) / 2, n = [Math.sin(m) * nr, ny, Math.cos(m) * nr], q = FINE ? shiny(c, n) : tone(c, n[0], n[1], n[2]), P = (r, h, w) => [x + Math.sin(w) * r, y + h, z + Math.cos(w) * r], A = P(r0, h0, a), A2 = P(r0, h0, b), C = P(r1, h1, b), D = P(r1, h1, a);
       if (r0 > 1e-4) B.tri(A, A2, C, n, q, S.paint); if (r1 > 1e-4) B.tri(A, C, D, n, q, S.paint);
     }
   }
@@ -43,6 +48,7 @@ const FIG = {
 };
 export const TOPS = Object.keys(FIG);
 
+export function cupFine(B, tier, top) { FINE = true; try { cup(B, tier, top); } finally { FINE = false; } }
 export function cup(B, tier, top) {
   const c = COL[tier] || COL[1], m = K.metal, fig = FIG[top] || FIG.star, s = 1 + (tier - 1) * 0.07;
   if (top === 'loco') { B.box(0.12, 0.022, 0.066, 0, 0.011, 0, 0x5a3620, S.wood); B.box(0.05, 0.01, 0.003, 0, 0.011, 0.0342, COL[3], m); for (const z of [-0.02, 0.02]) B.box(0.116, 0.003, 0.003, 0, 0.0235, z, 0xb4bfc8, m); B.at(0, 0.025, 0); fig(B, tier > 2 ? COL[3] : 0x2f6a4c, m); B.pop(); return; }
@@ -55,7 +61,7 @@ export function cup(B, tier, top) {
   // כסף וזהב: גביע עם ידיות, מכסה, והדמות עליו
   const h = 0.03, y = tier > 2 ? 0.024 : 0.018;
   polish(B, 0, h, 0, [[0.027 * s, 0], [0.027 * s, 0.006], [0.009, 0.016], [0.008, 0.016 + y], [0.017, 0.024 + y], [0.028 * s, 0.032 + y], [0.0355 * s, 0.046 + y], [0.0395 * s, 0.064 + y], [0.041 * s, 0.084 + y], [0.044 * s, 0.09 + y], [0.044 * s, 0.094 + y], [0.02, 0.102 + y], [0.013, 0.108 + y], [0, 0.108 + y]], 24, c);
-  for (const e of [-1, 1]) { let p = [e * 0.038 * s, h + 0.082 + y, 0]; for (const [x, v] of [[0.056, 0.086], [0.064, 0.072], [0.058, 0.056], [0.034, 0.046]]) { const q = [e * x * s, h + v + y, 0]; B.rod(p, q, 0.0036, c, m, 6); p = q; } }
+  for (const e of [-1, 1]) { let p = [e * 0.038 * s, h + 0.082 + y, 0]; for (const [x, v] of [[0.056, 0.086], [0.064, 0.072], [0.058, 0.056], [0.034, 0.046]]) { const q = [e * x * s, h + v + y, 0]; B.rod(p, q, 0.0036, c, m, FINE ? 14 : 6, FINE); p = q; } }
   if (tier > 2) for (let i = 0; i < 9; i++) { const a = PI * 0.12 + (i / 8) * PI * 0.76; B.ball(0.0042, Math.cos(a) * 0.0405, h + 0.062 + y, Math.sin(a) * 0.0405, 0xfff2c4, m, 6, 3); }
   B.at(0, h + 0.108 + y, 0); fig(B, c, m); B.pop();
 }

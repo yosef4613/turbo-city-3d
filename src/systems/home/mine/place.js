@@ -164,14 +164,15 @@ export function createPlace({ ctx, call, say, hint, sfx, store }) {
 
   // ההנחיה: מה ביד, ומה המקשים עושים עכשיו
   function tell() {
-    let o; if (warn) o = { keys: ['✕'], text: warn.text, sub: 'חצים או גרירה — להזיז · E — חזרה' }; else if (mode === 'pick') { const s = P().items.find((q) => q.key === sel); o = s ? { keys: ['F'], text: 'להרים: ' + nameOf(s), sub: 'חצים או עכבר — רהיט אחר · E — סיימתי' } : { keys: ['E'], text: 'סיימתי', sub: 'אין כאן רהיט שאפשר להזיז' }; } else if (cur) o = bad ? { keys: ['✕'], text: bad, sub: cur.wall ? 'חצים — לאורך הקיר, ולקיר הבא' : 'חצים או גרירה — להזיז · רווח — לסובב' } : { keys: ['F'], text: 'להעמיד כאן: ' + nameOf(cur), sub: cur.wall ? 'חצים — לאורך הקיר ולגובה · E — חזרה' : cur.k === 'rug' || cur.top ? 'חצים או גרירה — להזיז · רווח — לסובב · E — חזרה' : 'חצים או גרירה — להזיז · רווח — לסובב · X — למחסן · E — חזרה' };
+    let o; if (warn) o = { keys: ['✕'], text: warn.text, sub: 'חצים או גרירה — להזיז · E — חזרה' }; else if (mode === 'pick') { const s = P().items.find((q) => q.key === sel); o = s ? { keys: ['F'], text: 'להרים: ' + nameOf(s), sub: 'חצים או עכבר — רהיט אחר · E — סיימתי' } : { keys: ['E'], text: 'סיימתי', sub: 'אין כאן רהיט שאפשר להזיז' }; } else if (cur) o = bad ? { keys: ['✕'], text: bad, sub: cur.wall ? 'חצים — לאורך הקיר, ולקיר הבא' : 'חצים או גרירה — להזיז · רווח — לסובב' } : { keys: ['F'], text: 'להעמיד כאן: ' + nameOf(cur) + (cur.p ? ` · ₪${piece(cur.p).price.toLocaleString('he-IL')}` : ''), sub: cur.wall ? 'חצים — לאורך הקיר ולגובה · E — חזרה' : cur.k === 'rug' || cur.top ? 'חצים או גרירה — להזיז · רווח — לסובב · E — חזרה' : 'חצים או גרירה — להזיז · רווח — לסובב · X — למחסן · E — חזרה' };
     const k = o ? o.text + o.sub : ''; if (k !== told) { told = k; hint(o); }
   }
 
   const api = {
     enter(i, w, e) { I = i; W = w; env = e; if (on && mode === 'hold' && cur) { /* הבית התחלף מתחת לרהיט שביד */ check(); } },
     leave() { if (on) { const c = cur; if (c) { store.show(c.key); if (c.swap) store.back(c.swap); } store.loose = false; onEnd = null; busy = false; close(); } drop(); I = W = env = null; },
-    get on() { return on; }, get busy() { return busy; }, hold, findSpot,
+    /** מה שפונה זמנית כדי לפנות מקום לרהיט שביד — לא נשמר */
+    get swap() { return on && cur && cur.swap ? cur.swap : null; }, get on() { return on; }, get busy() { return busy; }, hold, findSpot,
     /** לסדר: לבחור רהיט שכבר עומד */
     edit(end = null) { if (!I) return false; onEnd = end; open('pick'); const n = nearest(me()); sel = n ? n.key : null; return true; },
     step(dt, input) {
@@ -194,7 +195,7 @@ export function createPlace({ ctx, call, say, hint, sfx, store }) {
       if (!on || !I) return false; T += dt; const f = F(), q = cur || P().items.find((e) => e.key === sel), y0 = floorY(); let t;
       if (q && q.wall && cur) { // מול הקיר
         const n = DIR[cur.a], r = roomOf(P().rooms, cur.x + n[0] * 0.3, cur.y + n[1] * 0.3), deep = r ? (n[0] ? r.x1 - r.x0 - r.mW - r.mE : r.y1 - r.y0 - r.mN - r.mS) : 3, d = Math.min(3.1, deep - 0.25); env.near(true); t = [...world(cur.x + n[0] * d, y0 + 1.62, cur.y + n[1] * d), ...world(cur.x, y0 + cur.hy * 0.85 + 0.2, cur.y), 62];
-      } else { const m = q ? (cur ? [cur.x, cur.y] : mid(q)) : me(), r = roomOf(P().rooms, m[0], m[1]), k = r ? 0.55 : 0, cx = r ? (r.x0 + r.x1) / 2 : m[0], cy = r ? (r.y0 + r.y1) / 2 : m[1], x = m[0] * (1 - k) + cx * k, y = m[1] * (1 - k) + cy * k, H = r ? Math.max(6.2, Math.min(9, Math.max(r.x1 - r.x0, (r.y1 - r.y0) * 1.5) * 1.25)) : 7; env.near(false); t = [...world(x, y0 + H, y + H * 0.36), ...world(x, y0 + 0.2, y + 0.25), 48]; }
+      } else { const m = q ? (cur ? [cur.x, cur.y] : mid(q)) : me(), r = roomOf(P().rooms, m[0], m[1]), k = r ? 0.55 : 0, cx = r ? (r.x0 + r.x1) / 2 : m[0], cy = r ? (r.y0 + r.y1) / 2 : m[1], x = m[0] * (1 - k) + cx * k, y = m[1] * (1 - k) + cy * k, H = r ? Math.max(6.2, Math.min(9, Math.max(r.x1 - r.x0, (r.y1 - r.y0) * 1.5) * 1.25)) : 7; env.near(false); t = [...world(x, y0 + H, y + H * 0.415), ...world(x, y0 + 0.2, y + 0.25 + H * 0.055), 48]; }
       const s = cam ? 1 - Math.exp(-dt * 7) : 1; cam = cam || t.slice(); for (let i = 0; i < 7; i++) cam[i] += (t[i] - cam[i]) * s; call('render', 'setCameraOverride', { x: cam[0], y: cam[1], z: cam[2], lx: cam[3], ly: cam[4], lz: cam[5], fov: cam[6] });
       if (pad && pad[0]) { const g = 1 + 0.006 * Math.sin(T * 6); for (const m of pad) { m.scale.x = g; } } return f + 1;
     },

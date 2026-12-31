@@ -578,6 +578,7 @@ export function createHouse8(env) {
     { const q = mine.days.near(); if (q) { best = { ...q, keys: [AK()] }; bd = q.d; } } // צינור או נתיך
     if (!best) { const q = mine.near(); if (q) best = { ...q, keys: [AK()] }; } // תמונה על הקיר שמסתכלים בה
     if (best && best.act === 'aqua') { const q = mine.aqua.label(best); if (q) best = { ...best, label: q.text, sub: q.sub }; }
+    if (best && best.act === 'trophy' && !best.sub) { const q = (call('goals', 'nearest', 1) || [])[0]; if (q) best = { ...best, sub: `הבא: ״${q.name}״. ${q.todo || q.desc || ''}` }; } // איזה גביע חסר, ואיך משיגים
     const key = best ? best.act + ':' + (best.k || '') + ':' + best.label : '';
     if (key !== actKey) { actKey = key; hint(best ? { keys: best.keys, text: best.label, sub: best.act === 'sleep' ? 'והמשחק נשמר' : best.sub || '' } : null); }
     actNow = best;

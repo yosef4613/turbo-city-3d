@@ -60,7 +60,7 @@ export function createDays({ ctx, call, say, hint, sfx, nowH, mine, levels, open
       for (const [z, n] of [[0.221, 1], [-0.222, -1]]) { const P = [[-0.13, 1.05, z], [0.13, 1.05, z], [0, 1.17, z]]; if (n < 0) P.reverse(); B.quad(P[0], P[1], P[2], P[2], [0, 0, n], n > 0 ? 0x3a82b0 : d, K.lacquer); }
       B.box(0.09, 0.016, 0.018, 0, 1.225, 0.232, 0xd9a441, K.metal); B.box(0.13, 0.055, 0.006, 0, 1.13, 0.224, 0xf4ecd8, K.plain); B.box(0.09, 0.008, 0.007, 0, 1.14, 0.225, 0x3a3f44, K.plain); B.box(0.07, 0.008, 0.007, 0, 1.122, 0.225, 0x3a3f44, K.plain);
       if (mail) { B.box(0.01, 0.2, 0.016, 0.134, 1.26, 0.05, 0xc8342a, K.lacquer); B.box(0.01, 0.055, 0.085, 0.134, 1.335, 0.085, 0xe04832, K.lacquer); B.box(0.16, 0.1, 0.008, 0.01, 1.27, 0.226, 0xfbf6e6, K.plain, 0.08); B.box(0.022, 0.026, 0.009, -0.05, 1.3, 0.228, 0xc8502e, K.plain, 0.08); if (mail > 1) B.box(0.15, 0.09, 0.008, -0.025, 1.255, 0.236, 0xf0d9a8, K.plain, -0.1); } else B.box(0.01, 0.016, 0.2, 0.134, 1.17, -0.03, 0xc8342a, K.lacquer);
-      if (S0.nest >= 3) { for (let i = 0; i < 26; i++) { const a = i * 0.9, r = 0.075 + 0.022 * hash(i), y = 1.325 + 0.03 * hash(i + 5); B.rod([Math.cos(a) * r, y, -0.06 + Math.sin(a) * r], [Math.cos(a + 0.9) * r, y + 0.015 * (hash(i + 9) - 0.3), -0.06 + Math.sin(a + 0.9) * r], 0.006, i % 3 ? 0x9a7040 : 0xc09858, K.wood, 4); } if (S0.nest === 3) for (const [x, z] of [[-0.02, -0.07], [0.022, -0.05], [0, -0.03]]) B.cyl(0.016, 0.03, x, 1.35, z, 0xbfe0e4, K.lacquer, 7, true, 0.008); }
+      if (S0.nest >= 3) { for (let i = 0; i < 26; i++) { const a = i * 0.9, r = 0.075 + 0.022 * hash(i), y = 1.325 + 0.03 * hash(i + 5); B.rod([Math.cos(a) * r, y, -0.06 + Math.sin(a) * r], [Math.cos(a + 0.9) * r, y + 0.015 * (hash(i + 9) - 0.3), -0.06 + Math.sin(a + 0.9) * r], 0.006, i % 3 ? 0x9a7040 : 0xc09858, K.wood, 4); } }
     }, 'home-mailbox'); const y = L.ground(boxAt[0] - o.x, boxAt[1] - o.z); box.position.set(boxAt[0] - o.x, y, boxAt[1] - o.z); L.group.add(box);
     const n = !light() ? 0 : S0.nest >= 4 ? 4 : S0.nest >= 2 ? 2 : S0.nest === 1 || (S0.ev && S0.ev.k === 'bird') ? 1 : 0; for (let i = 0; i < n; i++) { const small = i > 1, m = birdMesh(small ? 0.55 : 1, i); L.group.add(m); bird.push({ m, i, y0: y + (small ? 1.335 : 1.314), x: small ? (i - 2.5) * 0.05 : 0, z: small ? -0.06 : i ? -0.17 : 0.12, a: i ? 2.4 : 0.5, t: i * 1.3, fly: 0 }); }
   }
@@ -79,7 +79,7 @@ export function createDays({ ctx, call, say, hint, sfx, nowH, mine, levels, open
   function crumbs() {
     closeUp(ctx.sync ? 0.5 : 4.4);
     call('player', 'setAction', 'give'); setTimeout(() => call('player', 'setAction', null), 1300); for (const b of bird) b.fly = 4; S0.nest = Math.min(4, S0.nest + 1); done(); setTimeout(redraw, ctx.sync ? 0 : 4100); if (pantry) pantry.cheer(1); sfx('chirp', 0.4);
-    say(['', 'היא אכלה מהיד. נראה שהיא תחזור', 'הפעם היא הביאה חבר', 'הם בונים קן על תיבת הדואר שלך!', 'שני גוזלים בקעו. הבית מלא'][S0.nest], 'home', 3800); ctx.emit('home:bird', { n: S0.nest });
+    say(['', 'היא אכלה מהיד. נראה שהיא תחזור', 'הפעם היא הביאה חבר', 'הם בונים קן על תיבת הדואר שלך!', 'עוד שתי ציפורים קטנות מצאו כאן בית'][S0.nest], 'home', 3800); ctx.emit('home:bird', { n: S0.nest });
   }
 
   // ---------- השכן ----------
