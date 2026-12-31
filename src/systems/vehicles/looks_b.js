@@ -318,7 +318,7 @@ const G6 = {
   // כבאית סולם: קופסה חשמלית אחת — קבינה ומרכב באותו קו גג, חזית זקופה עם מסכה שחורה, רצפה נמוכה, הדלת לפני הגלגל
   firetruck: {
     d: { L: 9, W: 2.5, H: 3.14, wb: 4.5, of: 1.95, hood: 0.2, ws: 0.22, roof: 3.06, rw: 0.02, nose: 1.24, belt: 1.64, tail: 1.4, gc: 0.24, wd: 0.98, box: 2.84, cabH: 2.84, seat: 1.02 },
-    ds: { cab: null, ownMirror: 1, hl: 'slim', gr: 'none', rim: 'g6turb', tumble: 0.005, doors: 4, dual: true, cut: 3.53, xb: 'g6rt', door: { c0: 0.3, y0: 0.5, c1: 1.3, c2: 2.57, c3: 3.42 }, glass: [[0.16, 1.265], [1.345, 2.5], [2.605, 3.37]],
+    ds: { cab: null, own: { wipers: 1 }, ownMirror: 1, hl: 'slim', gr: 'none', rim: 'g6turb', tumble: 0.005, doors: 4, dual: true, cut: 3.53, xb: 'g6rt', door: { c0: 0.3, y0: 0.5, c1: 1.3, c2: 2.57, c3: 3.42 }, glass: [[0.16, 1.265], [1.345, 2.5], [2.605, 3.37]],
       sign: [2.4, 2.345, 1.16, 0.29], bands: [[-1, 0.44, '#16181b'], [1.14, 1.3, '#f1f1ee', 0, -4.2, 4.42], [1.335, 1.375, '#e6e22c', 0, -4.2, 4.42]],
       rearDoors: { kind: 'roll', x: 0.66, y0: 0.98, y1: 2.3 } },
     nu: { cab: 1, hp: 1, rE: 0.05, rake: 0.015, zf: 0.37, pf: 2.7, zr: 0.04, pr: 8, liftF: 0.05, liftR: 0, tuck: 0.012, waist: 0, side: { lo: [0.2, 0.2], hi: [0.92, 0.92], a: 0.002, haunch: 0 }, kick: 0, rC: 0.12, arcF: 0.09, arcFt: 0.14, arcR: 0, bow: 0.1, winTop: 2.46, lip: 1,

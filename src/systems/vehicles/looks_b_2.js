@@ -2421,6 +2421,7 @@ function g6arch(B, x, sx, zc, cy, R, y0, y1, at, seg) {
   const n = [sx, 0, 0], P = (t) => [x, Math.max(y0, cy + Math.sin(t) * R), zc - Math.cos(t) * R];
   for (let i = 0; i < seg; i++) { const a = P((i / seg) * Math.PI), b = P(((i + 1) / seg) * Math.PI); g6q(B, a, b, [x, y1, b[2]], [x, y1, a[2]], n, at); }
 }
+const g6tri = (B, [a, b, c], n, at) => { const u = b.map((q, i) => q - a[i]), v = c.map((q, i) => q - a[i]), w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; if (Math.hypot(...w) < 1e-5) return; for (const p of w[0] * n[0] + w[1] * n[1] + w[2] * n[2] < 0 ? [a, c, b] : [a, b, c]) B.vert(p[0], p[1], p[2], n[0], n[1], n[2], at); };
 function g6ring(B, X, sx, zc, cy, R0, R1, yLo, out, at, seg, lip) {
   const pt = (t, R, o, k) => { const c = Math.cos(t), q = Math.sin(t), y = Math.max(yLo, cy + q * R), z = zc - c * R; return [sx * (X(zc - c * (R1 + 0.02), Math.max(cy + q * (R1 + 0.02), yLo)) + o - k), y, z]; }; // הרוחב נדגם מחוץ לקשת
   const S0 = -0.2, S1 = Math.PI + 0.2;
@@ -2528,7 +2529,9 @@ function g6rtCab(h) {
   // המסכה: העמודים הקדמיים שחורים — השמשה וחלון הדלת נראים כזכוכית אחת; ופס כהה שממשיך את פס האור של המרכב
   const row = (d, k, o) => { const q = S.section(d).pts, i = Math.min(24, Math.floor(k)), t = k - i, x = g6mix(q[i][0], q[i + 1][0], t), yy = g6mix(q[i][1], q[i + 1][1], t); return [x + o, yy + o * 0.4, z(d) - o]; };
   for (const s of G6S) {
-    if (level < 2) g6T.patch(full ? B.shell : D, (u, v) => { const q = row(g6mix(S.k0 - 0.03, S.k1 + 0.02, u), 11 + v * 7.4, 0.004); return [s * q[0], q[1], q[2]]; }, full ? 5 : 2, full ? 7 : 2, 0, g6f('#0a0b0d'), [s, 0, -1]);
+    const pil = (u, v) => { const q = row(g6mix(S.k0 - 0.03, S.k1 + 0.02, u), 11 + v * 7.4, full ? 0.004 : 0.012); return [s * q[0], q[1], q[2]]; };
+    if (full) g6T.patch(B.shell, pil, 5, 7, 0, g6f('#0a0b0d'), [s, 0, -1]);
+    else if (level === 1) for (const [u, v] of [[0, 0], [0.5, 0], [0, 0.5], [0.5, 0.5]]) { const q = [pil(u, v), pil(u + 0.5, v), pil(u + 0.5, v + 0.5), pil(u, v + 0.5)]; for (const t of [[0, 1, 2], [0, 2, 3]]) g6tri(D, t.map((k) => q[k]), [s * 0.8, 0, -0.6], g6f('#0a0b0d')); } // נורמל אחיד: בקצה התחתון הרשת מתכווצת לנקודה
     if (level < 2) g6T.patch(D, (u, v) => { const q = sf.S(g6mix(0.5, S.L - 0.03, u), 2.655 + v * 0.07, s); return [q[0] + s * 0.008, q[1], q[2]]; }, full ? 6 : 2, 1, 0, bl, [s, 0, 0]);
     if (level < 2) for (const [a, b] of [[0.62, 1.3], [2.1, 3.2]]) g6T.patch(B.lights, (u, v) => { const q = sf.S(g6mix(a, b, u), 2.67 + v * 0.04, s); return [q[0] + s * 0.013, q[1], q[2]]; }, 1, 1, 0, G6L.aux, [s, 0, 0]);
     // מראות של אוטובוס: זרוע מראש העמוד, תלויה לפני הפינה
@@ -2614,6 +2617,7 @@ function g6usCab(h) {
   }
   const X = (zz, yy) => sf.sideX(Math.max(0.05, Math.min(S.L - 0.05, zz + S.L / 2)), Math.max(yy, S.gc + 0.12));
   for (const s of G6S) {
+  g3wipers(h, (x, k) => sf.F(x, 1.4 + k * 0.22), [[-0.95, -0.12, 0.45], [0.02, 0.86, 0.45]]);
     if (level < 2) g6ring(D, X, s, z(S.dA), S.r, S.ra - 0.012, S.ra + 0.06, S.gc + 0.02, 0.026, chrome, full ? 14 : 4, full);
     // מראות כרום גדולות על זרועות
     const mx = s * 1.4, mz = z(0.22), my = 2.02, from = g6T.nowAt(B);
