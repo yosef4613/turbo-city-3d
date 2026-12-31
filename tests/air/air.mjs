@@ -163,7 +163,7 @@ if (on('six')) {
     return out;
   });
   for (const [t, o] of Object.entries(r)) ok(`${t}: ממריא, טס ונוחת`, o && o.ok, JSON.stringify(o));
-  for (const k of ['heli', 'plane']) { const q = Object.entries(r).filter(([t, o]) => o && t.startsWith(k)).map(([, o]) => o); ok(`${k}: כל כלי מרגיש אחרת`, q.length === 3 && new Set(q.map((o) => o.max)).size === 3 && new Set(q.map((o) => o.turn.toFixed(2))).size === 3); }
+  for (const k of ['heli', 'plane']) { const q = Object.entries(r).filter(([t, o]) => o && t.startsWith(k)).map(([, o]) => o); ok(`${k}: כל כלי מרגיש אחרת`, q.length >= 3 && new Set(q.map((o) => o.max)).size === q.length && new Set(q.map((o) => o.turn.toFixed(2))).size === q.length); }
   ok('בלי שגיאות (ששת הכלים)', g.errors.length === 0, g.errors.slice(0, 2).join(' | ')); await g.page.close();
 }
 if (on('mission')) {
