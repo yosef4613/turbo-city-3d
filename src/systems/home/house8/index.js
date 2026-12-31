@@ -169,6 +169,7 @@ export function createHouse8(env) {
     for (const p of blockW) for (const q of p) r = Math.max(r, Math.hypot(q[0], q[1]));
     farR2 = (r + 14) ** 2;
     life.yard.attach({ layout, built, group, mat, toW, Y0, ground }); // הגינה והבריכה
+    mine.post.attach({ layout, group, mat, toW, ground, door: doorOutW, drive: cfg.drive, right: !inBlocked(doorOutW.x + 1.75, doorOutW.z, 0.3), enter: () => enter() });
     ctx.emit('home8:built', { ext: n, near: stats.near, far: stats.far });
   }
 
@@ -317,7 +318,7 @@ export function createHouse8(env) {
     return { data, rooms, rings };
   }
   // סידור הבית תוך כדי ביקור: הפנים נבנה מחדש ב-Worker ומתחלף בפריים אחד; יוסף נשאר איפה שהוא. הבחירה האחרונה מנצחת
-  let decoSeq = 0;
+  let decoSeq = 0; const mineEnv = () => ({ group, toW, Y0, redeco, near(on) { near.visible = on; if (leaf) leaf.group.visible = on; }, hide(on) { if (view) view.testHide(on); } });
   async function redeco() {
     if (!inside || !I) { LOAD.invalidate(); return false; }
     const my = ++decoSeq, s = layout.main, hb = built.bases[s.b], own = ownHome(), fish = !!call('fishing', 'hasTrophy'), deco = life.deco(), my1 = mine.data();
@@ -327,7 +328,7 @@ export function createHouse8(env) {
     V.rooms.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); V.g.remove(V.rooms); for (const q of V.rings) if (q) { V.g.remove(q.mesh); q.dispose(); }
     Object.assign(V, assemble(data, V.g)); I = V.data; inner = V.rooms; marks = V.rings;
     mountInside(I.bake, group, I.ceil); walker = createWalker8(I); walker.place(st.x, st.z, Math.min(st.f, I.nf - 1), st.yaw); view.release(); view = makeView();
-    life.redo(I, walker); mine.enter(I, walker); actKey = ''; actNow = null; LOAD.rekey(); ctx.emit('home:deco', { deco });
+    life.redo(I, walker); mine.enter(I, walker, mineEnv(), true); actKey = ''; actNow = null; LOAD.rekey(); ctx.emit('home:deco', { deco });
     return true;
   }
   function* buildIn(S) {
@@ -353,7 +354,7 @@ export function createHouse8(env) {
     group.add(innerG);
     mountInside(I.bake, group, I.ceil); // interior_surf
     walker = createWalker8(I);
-    life.enter(I, walker, null, { group, toW, Y0, passTime, redeco }); mine.enter(I, walker);
+    life.enter(I, walker, null, { group, toW, Y0, passTime, redeco, cards: () => mine.cards() }); mine.enter(I, walker, mineEnv());
   }
   // מציירים את הקומה של ההולך, ועוד קומה רק כשהמדרגות אליה קרובות (רואים אותה מבעד לפתח)
   function showFloors(st) {
@@ -537,6 +538,7 @@ export function createHouse8(env) {
 
   function updateInside(dt, input) {
     if (view) view.step(); // C — מאחור ↔ גוף ראשון
+    mine.tick(dt); if (mine.place.on) { if (actKey) { actKey = ''; actNow = null; } mine.place.step(dt, input); return; }
     life.always(dt); if (leaf && doorOut) leaf.set(Math.max(doorOut.amount, life.door()), true); // אורחים: הדלת נפתחת להם
     const fwd = (input.down('up') ? 1 : 0) - (input.down('down') ? 1 : 0);
     const turnKeys = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
@@ -784,7 +786,7 @@ export function createHouse8(env) {
     // ---- בכל צעד (כשהשחקן לא בבית השכן) ----
     update(dt, input, quiet) {
       if (!group) return;
-      life.tick(dt);
+      life.tick(dt); mine.post.tick(dt, inside);
       if (peekS) {
         peekS.t += dt;
         if (peekS.t > PEEK_S || (peekS.t > 0.15 && (input.pressed('action') || input.pressed('use')))) endPeek();
@@ -819,6 +821,7 @@ export function createHouse8(env) {
       const dDoor = Math.hypot(p.x - doorOutW.x, p.z - doorOutW.z);
       if (hold && (holdT -= dt) <= 0) hold = ''; // holdDoor בלי קריאה חוזרת — נפתחת לבד
       pose.x = p.x; pose.z = p.z; pose.foot = mode === 'foot';
+      if (mine.post.step(p, mode === 'foot', input)) { if (busy || inside) return; if (hintKey) hintKey = ''; if (leaf) leaf.set(doorIn.amount); doorIn.step(dt, pose); return; } // ארגזים ליד הדלת
       if (life.yard.step(dt, p, mode === 'foot' && doorIn.amount < 0.05, input)) { if (life.yard.busy()) return; if (hintKey) hintKey = ''; if (leaf) leaf.set(doorIn.amount); doorIn.step(dt, pose); return; } // גינה, עצי פרי, בריכה
       doorIn.step(dt, pose);
       if (busy || inside) return;
@@ -857,6 +860,7 @@ export function createHouse8(env) {
         showFloors(st); // interior_surf
         life.frame(real || 1 / 60, wst, inner.children.map((q) => q.visible)); // לפני המצלמה: האוכל קובע איפה יושבים
         if (view) view.frame(wst, real || 1 / 60);
+        { const pf = mine.frame(real || 1 / 60); if (pf) { inner.children.forEach((L, f) => { L.visible = f === pf - 1; }); if (marks) for (const q of marks) if (q) q.mesh.visible = false; return; } } // מצב ההעמדה: הבית מלמעלה
         if (marks) marks.forEach((q, f) => { if (!q) return; q.mesh.visible = f === st.f && !st.climb; if (q.mesh.visible) q.update(HOME_UNIFORMS.uTime.value, actNow && actNow.k ? I.actions.find((a) => a.f === f && a.k === actNow.k && a.x === actNow.x && a.z === actNow.z) : null); });
         return;
       }

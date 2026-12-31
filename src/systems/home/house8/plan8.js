@@ -384,8 +384,9 @@ export function reach(G) {
   return { start: st, rooms: [...lost].map((r) => r.he), lost, can };
 }
 
+const OWN = { guitar: 'לנגן בגיטרה', train: 'להסתכל ברכבת', 'arm-rock': 'לשבת — כיסא הנדנדה' };
 export function label(it, f) {
   if (!it || !it.act) return '';
   if (it.k === 'stairs') return it.up && it.down ? 'מדרגות — למעלה / למטה' : it.up ? 'לעלות לקומה ' + ((f | 0) + 2) : 'לרדת לקומה ' + (f | 0);
-  return KL[it.k] || it.act;
+  return OWN[it.p] || KL[it.k] || it.act;
 }

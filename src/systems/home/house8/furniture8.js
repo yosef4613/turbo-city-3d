@@ -8,6 +8,8 @@ import { addFurniture } from '../furniture.js';
 import { S, SURF, hex, mul, mix, rnd } from '../inside.js';
 import * as Pr from '../props.js';
 import { cup as winCup, empty as winEmpty } from '../../goals/cups.js'; // הגביעים שהשחקן הרוויח
+import { drawPiece } from '../mine/pieces.js'; // מה שקנו בחנויות העיר
+import { piece } from '../../../shared/furnish.js';
 import * as Kp from './keep8.js'; // מה שיוסף קנה בחנות כלי הבית
 
 const SB = { bottom: true }, SBN = { bottom: true, nz: true }, SN = { nz: true };
@@ -188,6 +190,7 @@ export function placeItem(B, it, P, y, toL, t, X = {}) {
   const cab = (opt = {}, ww = w) => FL(KS.frontK, 'cabinet', { color: KS.front, top: KS.top, topK: KS.topK, handle: KS.handle, ...opt }, ww);
   const woodCab = (opt = {}) => FL(SURF.wood, 'cabinet', { color: wood, top: mul(wood, 0.9), handle: metal, ...opt, topK: opt.top > 0xd00000 ? K.marble : K.wood });
   const sofaMix = mix(fab, 0xf1e6d0, 0.25);
+  if (it.p) { const L = drawPiece(B, piece(it.p)); if (L) lamp(L[0], L[1], L[2], 0.55, 3.6); B.pop(); return; }
   if (kp.prizes) Kp.prizes(B, kp.prizes, w, it.k === 'cabinet' ? h : h + 0.005, d, it.k === 'cabinet'); // הפרסים מפארק הטיילת
   switch (it.k) {
     case 'cot1': case 'cot2': case 'cot3':

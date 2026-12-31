@@ -27,7 +27,7 @@ const WANT = {
 /** gens — gen() של כל הקומות, own — מזהים מ-HOME, gone(it, f) — פריט שלא יצויר. מחזיר { on: Map(רהיט → {סוג: true}), clock, bread, spots } */
 export function planKeep(gens, own, gone) {
   const kinds = new Set((own || []).map(kindOf).filter(Boolean)), on = new Map(), all = [];
-  gens.forEach((g, f) => { for (const it of g.items) if (!gone(it, f)) all.push(Object.assign(it, { f })); });
+  gens.forEach((g, f) => { for (const it of g.items) if (!gone(it, f) && !it.p) all.push(Object.assign(it, { f })); });
   const P = { on, clock: kinds.has('clock'), bread: false, fridge: null, spots: [] }; // spots — איפה כל פריט עומד (לבדיקות ולצילום)
   for (const kind of kinds) {
     if (!WANT[kind]) continue;

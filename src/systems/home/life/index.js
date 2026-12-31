@@ -264,6 +264,7 @@ export function createHomeLife({ ctx, call, api, say, hint }) {
     const L = guests.friends();
     open('לוח הבית', [
       { item: { name: 'לסדר את הבית', note: 'צבעים, ספה, שטיח וסידור', verb: 'להתחיל', art: { kind: 'deco', c: 'plan', v: 1 } }, run: () => decoMenu() },
+      ...(env && env.cards ? env.cards() : []),
       { item: { name: 'להזמין חבר', note: L.length ? 'הוא יבוא תוך רגע' : 'עוד אין את מי. הסיפור יכיר לך חברים', verb: 'להזמין', art: { kind: 'chair' }, no: L.length ? '' : 'עוד אין את מי להזמין' }, run: L.length ? () => inviteMenu() : null },
       { item: { name: 'לשדרג את הבית', note: 'גודל, מוסך ועיצוב', verb: 'לפתוח', art: { kind: 'store' } }, run: () => call('ui', 'openPhone', 'house') },
     ]);

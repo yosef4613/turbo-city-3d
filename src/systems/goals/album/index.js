@@ -118,7 +118,7 @@ export function createAlbum({ ctx, call, state, changed }) {
     // ---------- הגלריה ----------
     photos: () => pics.list(gid()), fav: (id, v) => pics.patch(id, { fav: !!v }),
     async del(id) { for (const k of Object.keys(A().pg)) if (A().pg[k][1] === id) A().pg[k][1] = ''; const i = A().hung.indexOf(id); if (i >= 0) { A().hung[i] = ''; ctx.emit('album:hung', {}); } await pics.del(id); changed('photo'); },
-    hung: () => A().hung.slice(), hang(slot, id) { const H = A().hung, was = H[slot] || ''; while (H.length <= slot) H.push(''); for (let i = 0; i < H.length; i++) if (id && H[i] === id) H[i] = ''; H[slot] = id || ''; if (was && was !== id && !H.includes(was)) pics.patch(was, { hung: false }); if (id) pics.patch(id, { hung: true }); ctx.emit('album:hung', { slot, id }); return true; },
+    hung: () => A().hung.slice(), /** כל המסגרות בבת אחת (הבית זז: home/mine) */ rehang(L) { A().hung = L.slice(0, 24); ctx.emit('album:hung', {}); }, hang(slot, id) { const H = A().hung, was = H[slot] || ''; while (H.length <= slot) H.push(''); for (let i = 0; i < H.length; i++) if (id && H[i] === id) H[i] = ''; H[slot] = id || ''; if (was && was !== id && !H.includes(was)) pics.patch(was, { hung: false }); if (id) pics.patch(id, { hung: true }); ctx.emit('album:hung', { slot, id }); return true; },
     dispose: () => pics.dispose(),
   };
   return api;

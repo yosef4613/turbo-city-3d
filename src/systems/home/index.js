@@ -162,6 +162,7 @@ export default function create() {
       buyLevel: (kind) => (house8 ? house8.buy(kind) : false),
       holdDoor: (why) => { if (house8 && house8.holdDoor) house8.holdDoor(why); }, // הדלת סגורה בחצי השנייה הקרובה (קוראים בכל צעד)
       grant: (kind, level) => (house8 ? house8.grant(kind, level) : false), // בלי תשלום, רק כלפי מעלה (הסיפור)
+      myStuff: () => (house8 ? house8.mine.stuff() : []), // בטלפון, ב"הדברים שלי"
       mine: () => (house8 ? house8.mine : null), frames: () => (house8 ? house8.frames() : null), frameNames: () => (house8 ? house8.frameNames() : []), cupPlaces: () => (house8 ? house8.cupPlaces() : null), // התמונות והגביעים (goals/walls.js, shelf.js)
       fishWall: () => (house8 ? house8.fishWall() : null), // קיר שיאי הדיג (fishing/life/trophy.js)
       peek: (kind, n) => (house8 ? house8.peek(kind, n) : false),
