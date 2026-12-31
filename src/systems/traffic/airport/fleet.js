@@ -33,7 +33,7 @@ import { paintTurboRow } from './turbo_livery.js';
 const CARGO_TYPES = { 'AC-CG-01': 1, 'AC-HC-01': 1, 'AC-TB-01': 1 };
 const ROWS = TABLE.length, ATLAS_H = ROWS * RH;
 // D_LOAD — הלוגואים נטענים רק כשמתקרבים לרחבה (היה 3000 — כמעט כל העיר, ולכן הטעינה התחילה אצל כל שחקן אחרי 5 שנ׳)
-const D_FULL = 210, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, D_GEAR_FULL = 140, HYST = 15, D_LOAD = 900, D_BOOT = 450; // D_BOOT — מתחילים ממש ליד הרחבה (city/airport/index.js)
+const D_FULL = 175, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, D_GEAR_FULL = 140, HYST = 15, D_LOAD = 900, D_BOOT = 450; // D_BOOT — מתחילים ממש ליד הרחבה (city/airport/index.js)
 
 // ---------- השיידר של הצי: הפרטים מצוירים לפי aDet (planes_q.js) — חדים מקרוב, ומרחוק מתמזגים לממוצע (בלי הבהוב) ----------
 // קו ברוחב w (מטרים) במרחק d ממנו; px — גודל פיקסל באותן יחידות: קו דק מפיקסל — חלש יותר, לא נעלם ומופיע
@@ -127,7 +127,7 @@ const DET_LIGHT = `
 // האף הנפתח (planes_q.js: אורך הנורמל 2 — האף, 3 — הכבש). aLiv = השורה באטלס + חצי מהפתיחה (0..0.5); בשאר המטוסים הנורמל באורך 1 והכול כרגיל
 const OPEN_NORMAL = `vec3 objectNormal = normal;
   float tcLen = dot( normal, normal ), tcOp = fract( aLiv ) * 2.0, tcA = 0.0; vec2 tcP = vec2( 0.0 );
-  if ( tcLen > 2.0 ) { if ( tcLen < 6.0 ) { tcA = tcOp * 1.42; tcP = uVis.xy; } else { tcA = -tcOp * 1.85; tcP = uVis.zw; }
+  if ( tcLen > 2.0 ) { if ( tcLen < 6.0 ) { tcA = tcOp * 1.86; tcP = uVis.xy; } else { tcA = -tcOp * 1.85; tcP = uVis.zw; }
     float c = cos( tcA ), s = sin( tcA ); objectNormal = vec3( normal.x, normal.y * c - normal.z * s, normal.y * s + normal.z * c ); }`;
 const OPEN_POS = `vec3 transformed = vec3( position );
   if ( tcLen > 2.0 ) { vec2 q = transformed.yz - tcP; if ( tcLen > 6.0 ) q *= mix( 1.0, 2.381, tcOp );

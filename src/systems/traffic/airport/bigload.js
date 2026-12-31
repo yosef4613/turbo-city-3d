@@ -8,7 +8,7 @@ const V_ROAD = 7, V_RAMP = 2.4, SEE = 420, LEN = 8.8, RAMP0 = -1.96, RAMP1 = 7.1
 
 export function createNoseLoad({ ctx, root, layout }) {
   const gY = layout.ground + 0.07, lane = layout.apron.z0 - 14, x0 = layout.terminal.x0 - 285; // נקודת המוצא: מאחורי ההאנגר
-  const group = new THREE.Group(); group.name = 'airport-nose-load'; root.add(group);
+  const group = new THREE.Group(); group.name = 'airport-nose-load'; group.visible = false; root.add(group);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1 });
   const mk = (g) => { const m = new THREE.InstancedMesh(g, mat, 1); m.count = 1; m.visible = false; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.userData.tcShadowSet = true; m.matrixAutoUpdate = false; group.add(m); return m; };
   const truck = mk(truckGeo()), box = mk(boxGeo());
@@ -50,7 +50,7 @@ export function createNoseLoad({ ctx, root, layout }) {
   function frame() {
     let on = T.st !== 'idle';
     if (on) { try { const c = ctx.api('render').camera(); on = Math.hypot(c.position.x - T.x, c.position.z - T.z) < SEE; } catch { /* בלי מצלמה */ } }
-    truck.visible = on; box.visible = on && T.load;
+    group.visible = on; truck.visible = on; box.visible = on && T.load;
     if (!on) return;
     e.set(T.pitch, -T.h, 0, 'YXZ'); m4.compose(ps.set(T.x, gY + T.y, T.z), qt.setFromEuler(e), one);
     truck.setMatrixAt(0, m4); truck.instanceMatrix.needsUpdate = true; if (T.load) { box.setMatrixAt(0, m4); box.instanceMatrix.needsUpdate = true; }

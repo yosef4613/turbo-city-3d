@@ -15,7 +15,7 @@ try {
     const name = opt('name', o.id) + (shows.length > 1 ? '_' + (o.id || n) : ''), c = CAM(+opt('L', o.L || 14), o.air || 0);
     const cams = opt('cam') ? opt('cam').split(';').map((s, i) => { const [p, t, f] = s.split(':'); return ['c' + i, [p.split(',').map(Number), t.split(',').map(Number), +f || 40]]; }) : opt('cams', 'front,side,rear').split(',').map((k) => [k, c[k]]);
     await page.evaluate(([p, t, f]) => window.cam(p, t, f), cams[0][1]); const s = await page.evaluate((q) => window.show(q), o); console.log(o.id, JSON.stringify(s));
-    if (opt('eval')) console.log('eval', JSON.stringify(await page.evaluate(opt('eval'))));
+    if (av.includes('--sil')) await page.evaluate(() => window.sil(true)); if (opt('eval')) console.log('eval', JSON.stringify(await page.evaluate(opt('eval'))));
     for (const [k, q] of cams) { const r = await page.evaluate(([p, t, f]) => { window.cam(p, t, f); window.snap(); return window.snap(); }, q); const file = path.join(out, `${name}_${k}.jpg`); fs.writeFileSync(file, Buffer.from(r.url.split(',')[1], 'base64')); console.log(file, r.tris, r.calls); }
   }
 } finally { await browser.close(); await server.close(); }

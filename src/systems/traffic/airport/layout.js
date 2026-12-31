@@ -8,9 +8,9 @@
 export const PLANE_INFO = {
   'AC-NB-01': { cls: 'C', L: 37.24, noseZ: -6.33, mainZ: 13.57, span: 34.6, H: 11.76, fw: 4.0, fh: 4.0, zb: 1.65, door: 0.116, he: 'צר־גוף (A320)', vr: 70, vapp: 68, acc: 2.6, dec: 2.6 },
   'AC-MW-01': { cls: 'E', L: 62.81, noseZ: -10.68, mainZ: 23.02, span: 60.12, H: 17.02, fw: 5.77, fh: 5.97, zb: 1.95, door: 0.109, he: 'רחב־גוף (787‑9)', vr: 76, vapp: 72, acc: 2.85, dec: 2.5 },
-  'AC-RJ-01': { cls: 'C', L: 31.2, noseZ: -5.3, mainZ: 11.01, span: 25.24, H: 9.86, fw: 3.01, fh: 3.35, zb: 1.15, door: 0.109, he: 'סילון אזורי (E175)', vr: 66, vapp: 64, acc: 2.7, dec: 2.7 },
+  'AC-RJ-01': { cls: 'C', L: 36.24, noseZ: -6.16, mainZ: 12.64, span: 28.72, H: 10.57, fw: 3.01, fh: 3.35, zb: 1.2, door: 0.1, he: 'סילון אזורי (E190)', vr: 67, vapp: 65, acc: 2.7, dec: 2.7 },
   'AC-TP-01': { cls: 'C', L: 26.77, noseZ: -4.55, mainZ: 8.66, span: 27.05, H: 7.65, fw: 2.8, fh: 2.8, zb: 0.95, door: 0.123, he: 'טורבו־פרופ (ATR 72)', vr: 55, vapp: 57, acc: 2.1, dec: 2.4 },
-  'AC-CG-01': { cls: 'E', L: 54.26, noseZ: -9.22, mainZ: 20.09, span: 47.57, H: 15.85, fw: 5.03, fh: 5.03, zb: 1.6, door: 0.12, he: 'מטען (767F)', vr: 74, vapp: 70, acc: 2.7, dec: 2.4 },
+  'AC-CG-01': { cls: 'E', L: 61.2, noseZ: -10.4, mainZ: 22.13, span: 51.66, H: 17.6, fw: 6.02, fh: 6.02, zb: 2.0, door: 0.115, he: 'מטען, שלושה מנועים (MD‑11)', vr: 78, vapp: 74, acc: 2.7, dec: 2.4 },
   // r9-planes: שתי קומות, מטען כבד, אזורי ארבעה מנועים, מטען קטן עם שתי קורות
   'AC-LG-01': { cls: 'E', L: 70.66, noseZ: -12.01, mainZ: 25.79, span: 63.4, H: 19.41, fw: 6.5, fh: 6.5, zb: 2.45, door: 0.121, he: 'שתי קומות (747)', vr: 82, vapp: 76, acc: 2.6, dec: 2.5 },
   'AC-HC-01': { cls: 'F', L: 67.13, noseZ: -11.41, mainZ: 24.4, span: 73.3, H: 21.08, fw: 7.1, fh: 8.0, zb: 1.35, door: 0.14, he: 'מטען כבד (An‑124)', vr: 76, vapp: 70, acc: 2.4, dec: 2.4, visor: true },

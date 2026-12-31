@@ -30,5 +30,6 @@ window.show = async (o) => {
   return cur ? count(cur) : null;
 };
 window.cam = (p, t, f = 40) => { cam.position.set(...p); cam.fov = f; cam.updateProjectionMatrix(); cam.lookAt(...t); };
+window.sil = (on) => { scene.overrideMaterial = on ? new THREE.MeshBasicMaterial({ color: '#000' }) : null; scene.background.set(on ? '#fff' : '#a9c6dc'); floor.visible = !on; };
 window.snap = () => { if (fleet) { fleet.frame(cam.position, 0, 1.02); } R.render(scene, cam); return { url: R.domElement.toDataURL('image/jpeg', 0.88), ...count(cur) }; };
 window.viewReady = true;

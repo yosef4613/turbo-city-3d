@@ -12,9 +12,9 @@ import { PLANE_INFO, doorLocal } from '../layout.js';
 const EXTRA = {
   'AC-NB-01': { wc: 6.4, sw: 9, tc: 1.5, eng: 0.34, ed: 2.2, gx: 3.8, wz: 2.1, dih: 6, rear: 0.88, dwell: 400, belt: true },
   'AC-MW-01': { wc: 9.6, sw: 14.5, tc: 1.9, eng: 0.32, ed: 2.9, gx: 4.9, wz: 2.6, dih: 6, rear: 0.86, dwell: 470, belt: true },
-  'AC-RJ-01': { wc: 4.7, sw: 5.6, tc: 1.25, eng: 0.34, ed: 1.5, gx: 2.6, wz: 1.55, dih: 5, rear: 0.87, dwell: 340, belt: false },
+  'AC-RJ-01': { wc: 5.2, sw: 6.4, tc: 1.3, eng: 0.34, ed: 1.75, gx: 2.97, wz: 1.6, dih: 5, rear: 0.87, dwell: 340, belt: false },
   'AC-TP-01': { wc: 2.6, sw: 0.5, tc: 1.7, eng: 0.27, ed: 4.0, gx: 2.05, wz: 4.1, dih: 1.2, rear: 0.86, dwell: 340, belt: false, high: true },
-  'AC-CG-01': { wc: 8.6, sw: 12, tc: 2.0, eng: 0.34, ed: 2.9, gx: 4.65, wz: 2.4, dih: 6, rear: 0, dwell: 440, belt: true, cargo: true },
+  'AC-CG-01': { wc: 10.2, sw: 14.6, tc: 2.1, eng: 0.335, ed: 2.7, gx: 5.3, wz: 2.7, dih: 6, rear: 0, dwell: 440, belt: true, cargo: true },
   // r9-planes. tailUp — כמה מטרים של הזנב גבוהים מעל הכלים ; nose — מטען דרך האף (bigload.js): בלי מסוע ועגלות
   'AC-LG-01': { wc: 12.2, sw: 18.5, tc: 2.3, eng: 0.65, ed: 2.75, gx: 5.5, wz: 3.35, dih: 7, rear: 0.84, dwell: 500, belt: true, tailUp: 7, small: true },
   'AC-HC-01': { wc: 11.4, sw: 12.5, tc: 3.4, eng: 0.31, ed: 2.9, gx: 3.35, wz: 7.6, dih: -3.2, rear: 0, dwell: 460, belt: false, cargo: true, high: true, nose: true, tailUp: 9 },
