@@ -139,7 +139,7 @@ export function finishDoors(S, info, B, nTrim, K) {
     if (!P.open) {
       const Z = K && K.zones ? K.zones.side.filter(([u, v]) => v > a + 0.02 && u < b - 0.02) : [], g0 = Z.length ? Math.max(a, Z[0][0]) : a, g1 = Z.length ? Math.min(b, Z[Z.length - 1][1]) : b;
       const ds = [a]; for (const d of [S.k1]) if (d > ds[ds.length - 1] + 0.03 && d < b - 0.01) ds.push(d); ds.push(b);
-      const R = (d, i, t) => { const p = row(d, i); return V(p[0] - t, p[1], d); };
+      const R = (d, i, t) => { const p = i === 16 && info.ds.glass && S.nu && S.nu.winTop ? row(d, 15).map((q, k) => q + 0.035 * k) : row(d, i); return V(p[0] - t, p[1], d); }; // looks_b.js: מסגרת דקה גם כשיש קיר מעל החלון
       for (let i = 1; i < ds.length; i++) {
         const u = ds[i - 1], v = ds[i];
         q4(R(u, 15, T), R(v, 15, T), R(v, 16, T), R(u, 16, T), INK, [-s, 0, 0]);

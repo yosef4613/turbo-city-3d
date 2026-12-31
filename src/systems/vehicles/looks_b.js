@@ -53,15 +53,27 @@ const G5 = {
 const G6 = {
   // כבאית סולם: קופסה חשמלית אחת — קבינה ומרכב באותו קו גג, חזית זקופה עם מסכה שחורה, רצפה נמוכה, הדלת לפני הגלגל
   firetruck: {
-    d: { L: 9, W: 2.5, H: 3.14, wb: 4.5, of: 1.95, hood: 0.1, ws: 0.26, roof: 3.12, rw: 0.02, nose: 1.24, belt: 1.64, tail: 1.4, gc: 0.24, wd: 0.98, box: 2.84, cabH: 2.84, seat: 1.02 },
-    ds: { cab: null, hl: 'slim', gr: 'none', rim: 'g6turb', tumble: 0.005, doors: 4, dual: true, xb: 'g6rt', door: { c0: 0.3, y0: 0.5, c1: 1.3, c2: 2.57, c3: 3.42 }, glass: [[0.16, 1.265], [1.345, 2.5], [2.605, 3.37]],
+    d: { L: 9, W: 2.5, H: 3.14, wb: 4.5, of: 1.95, hood: 0.2, ws: 0.22, roof: 3.06, rw: 0.02, nose: 1.24, belt: 1.64, tail: 1.4, gc: 0.24, wd: 0.98, box: 2.84, cabH: 2.84, seat: 1.02 },
+    ds: { cab: null, mir: 0, hl: 'slim', gr: 'none', rim: 'g6turb', tumble: 0.005, doors: 4, dual: true, cut: 3.53, xb: 'g6rt', door: { c0: 0.3, y0: 0.5, c1: 1.3, c2: 2.57, c3: 3.42 }, glass: [[0.16, 1.265], [1.345, 2.5], [2.605, 3.37]],
       sign: [2.4, 2.345, 1.16, 0.29], bands: [[-1, 0.44, '#16181b'], [1.14, 1.3, '#f1f1ee', 0, -4.2, 4.42], [1.335, 1.375, '#e6e22c', 0, -4.2, 4.42]],
       rearDoors: { kind: 'roll', x: 0.66, y0: 0.98, y1: 2.3 } },
-    nu: { hp: 1, rE: 0.05, rake: 0.03, zf: 0.46, pf: 2.7, zr: 0.04, pr: 8, liftF: 0.05, liftR: 0, tuck: 0.012, waist: 0, side: { lo: [0.2, 0.2], hi: [0.92, 0.92], a: 0.002, haunch: 0 }, kick: 0, rC: 0.12, arcF: 0.09, arcFt: 0.14, arcR: 0, bow: 0.12, winTop: 2.46,
-      bl: [[0.1, 1.28], [0.34, 1.34], [1.0, 1.6], [1.27, 1.66], [4, 1.66]], st: [0.6, 1.0] },
-    face: { g: { w: 0.44, y: [0.78, 0.985], pts: [[0, 1], [1, 1.02]], frame: 'none', fill: 'solid', logo: 0 }, low: { y: [0.12, 0.34], w: [0.33, 0.36], n: 2, frame: 'none' }, drl: [[0.44, 0.44, 0.465, 0.46, 0.44, 0.74, 0.465, 0.74]], plate: 0.4 },
+    nu: { cab: 1, hp: 1, rE: 0.05, rake: 0.015, zf: 0.37, pf: 2.7, zr: 0.04, pr: 8, liftF: 0.05, liftR: 0, tuck: 0.012, waist: 0, side: { lo: [0.2, 0.2], hi: [0.92, 0.92], a: 0.002, haunch: 0 }, kick: 0, rC: 0.12, arcF: 0.09, arcFt: 0.14, arcR: 0, bow: 0.1, winTop: 2.46,
+      bl: [[0.1, 1.28], [0.34, 1.34], [1.0, 1.6], [1.27, 1.66], [4, 1.66]], st: [0.7] },
+    face: { g: { w: 0.468, y: [0.77, 0.88], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0 }, low: { y: [0.12, 0.34], w: [0.33, 0.36], n: 2, frame: 'none' }, drl: [[0.44, 0.44, 0.465, 0.46, 0.44, 0.74, 0.465, 0.74]], plate: 0.4 },
     lamp: { hT: [[0, 1], [1, 1.05]], hB: [[0, 0.1], [0.6, 0], [1, -0.35]], ht: 1.02, hh: 0.085, hx0: 0.62 },
     drop: ['beacon'],
+  },
+  // כבאית מים אמריקאית: פגוש פלדה ארוך, גריל כרום, קבינה זקופה בשני גוונים עם גג מוגבה מאחור, פאנל משאבה, מרכב נמוך עם ארגז צינורות פתוח
+  pumper: {
+    d: { L: 9.1, W: 2.5, H: 3.3, wb: 4.5, of: 2.25, pad: 0.5, hood: 0.18, ws: 0.3, roof: 2.78, rw: 0.02, nose: 1.56, belt: 1.7, tail: 1.4, gc: 0.3, wd: 1.0, box: 2.5, cabH: 3.02, seat: 1.5 },
+    ds: { cab: null, mir: 0, hl: 'quad', gr: 'none', rim: 'g6us', tumble: 0.012, doors: 4, dual: true, cut: 3.3, xb: 'g6us', door: { c0: 0.15, y0: 0.58, c1: 1.16, c2: 2.36, c3: 3.2 }, glass: [[0.16, 1.11], [2.44, 3.13]],
+      sign: [2.6, 2.1, 1.3, 0.325], bands: [[1.18, 1.4, '#f1f1ee'], [1.43, 1.47, '#e6e22c'], [1.11, 1.15, '#e6e22c']],
+      rearDoors: { kind: 'roll', x: 0.5, y0: 1.0, y1: 1.78 } },
+    nu: { cab: 1, hp: 1, rE: 0.03, rake: 0.01, zf: 0.17, pf: 3.4, zr: 0.04, pr: 8, liftF: 0, liftR: 0, tuck: 0.02, waist: 0, side: { lo: [0.2, 0.2], hi: [0.9, 0.9], a: 0.003, haunch: 0 }, kick: 0, rC: 0.1, arcR: 0, bow: 0.04, winTop: 2.38,
+      top: [[0.48, 2.66], [0.8, 2.72], [1.24, 2.73], [1.52, 3.0], [1.9, 3.02], [4, 3.02]], st: [1.24, 1.52], st2: 1 },
+    face: { g: { w: 0.2, y: [0.45, 0.86], pts: [[0, 1], [1, 1]], frame: 'chrome', fw: 0.05, fill: 'vert', bar: 'chrome', n: 9, t: 0.026, logo: 0 }, plate: 0.1 },
+    lamp: { hc: [1.035, 0.825], hr: 0.09, hy: 1.03 },
+    drop: ['beacon'], add: ['whiteRoof'],
   },
 };
 
@@ -80,6 +92,7 @@ export const rimsB = (FIN) => ({ // eslint-disable-line no-unused-vars
   // קבוצה 5
 
   // קבוצה 6
+  g6us: { ar: 0.62, lip: 0.68, tyre: 'truck', cover: 'truck', paint: FIN.chrome, lipF: FIN.chrome, lugs: 10 }, // כבאית אמריקאית: אלומיניום מלוטש
   g6turb: { ar: 0.64, lip: 0.7, tyre: 'truck', sp: { n: 10, kind: 'single', wH: 0.1, wL: 0.17, dep: 0.1, th: 0.04, st: 1, pw: 1.2 }, face: FIN.silver, side: FIN.graphD, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.7, lugs: 10, hub: 0.44 }, // כבאית חשמלית: עשר כנפיים רחבות
 
 });
