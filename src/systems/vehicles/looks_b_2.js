@@ -1678,7 +1678,9 @@ const G4DEF = [[0.72, 2.58, 2.66, 0.8], [0.9, 2.6, 2.88, 0.94], [1.15, 2.6, 3.1,
 function g4fe(h) {
   const { S, B, sf, level, z, W } = h, T = level ? B.shell : B.detail, P = B.shell, full = !level;
   g4roof(P, full ? G4DEF : G4DEF.filter((_, i) => i % 2 || !i), z, full ? 16 : level === 1 ? 8 : 6, 0.62);
-  g4cowl(h, 0.84, g4paint, 0.06);
+  g4cowl(h, 1.0, g4paint, 0.06, 0.085, 0);
+  // פינות השמשה התחתונות: משולש כהה שמיישר אותן עד לעמוד, במקום הקשת של הגוף
+  if (level < 2) for (const s of [-1, 1]) g4patch(P, (u, v) => sf.F(s * g4mix(g4mix(0.62, 0.89, v), g4mix(1.0, 0.922, v), u), g4mix(1.586, 1.99, v)), full ? 3 : 1, full ? 4 : 1, full ? 0.02 : 0.024, G4C.glassy, [0, 0.2, -1]);
   if (level < 2) {
     // הלוח הסגור: קו שקוע מסביב, ופס כהה דק עם אור לכל הרוחב
     g4front(h, T, -0.84, 0.84, 1.1, 1.18, full ? 0.006 : 0.012, G4C.glassy, full ? 8 : 3);
