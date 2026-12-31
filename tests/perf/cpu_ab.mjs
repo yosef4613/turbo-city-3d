@@ -17,7 +17,7 @@ for (const [name, dir0] of B) {
   await page.addInitScript(() => { const G = WebGL2RenderingContext.prototype; for (const n of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'clear', 'blitFramebuffer']) G[n] = function () {};
     const ge = G.getExtension; G.getExtension = function (n) { const e = ge.call(this, n); if (e && n === 'WEBGL_multi_draw' && !e.__off) { e.__off = 1; for (const k in Object.getPrototypeOf(e)) if (/^multiDraw/.test(k)) e[k] = function () {}; } return e; }; });
   const errs = []; page.on('pageerror', (e) => errs.push(e.message));
-  const t0 = Date.now(); await page.goto(`${srv.url}?test&realidle&nomenu&nosave&rsoft=0&rq=${Q}&tod=12&seed=3${own ? '&' + own : ''}`); await page.waitForFunction(() => document.body.dataset.state === 'ready');
+  const t0 = Date.now(); await page.goto(`${srv.url}?test&realidle&nomenu&nosave&rsoft=0&rq=${Q}&tod=12&seed=${arg('--seed', 3)}${own ? '&' + own : ''}`); await page.waitForFunction(() => document.body.dataset.state === 'ready');
   const load = (Date.now() - t0) / 1000;
   await page.evaluate(({ ROUTE, K }) => {
     const T = window.__TC3D, A = (i) => T.api(i), Pl = A('player'), V = A('vehicles'), C = A('city'), W = A('world'), pts = [];
