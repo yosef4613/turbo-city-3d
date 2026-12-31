@@ -22,7 +22,7 @@ try {
   await ev(() => {
     window.Y = {
       T: window.__TC3D,
-      slots: () => window.__TC3D.api('city').parkedSlots().filter((s) => s.yard),
+      slots: () => window.__TC3D.api('city').parkedSlots().filter((s) => s.yard === 'growth'),
       stage: async (n) => { window.__TC3D.api('growth').setStage(n); for (let i = 0; i < 6; i++) { window.__TC3D.step(10); await new Promise((r) => setTimeout(r, 60)); } return window.__TC3D.api('growth').site(); },
       foot: () => { const P = window.__TC3D.api('player'); if (P.vehicle()) { P.exit(); window.__TC3D.step(90); } },
     };

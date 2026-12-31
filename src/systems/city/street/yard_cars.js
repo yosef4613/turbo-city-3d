@@ -20,7 +20,7 @@ export function createYard({ set, env, kindFor, basis, park }) {
     const Y = (u, w) => env.H(x + fx * u - fz * w, z + fz * u + fx * w);
     return basis(x, y, z, fx, (Y(1.6, 0) - Y(-1.6, 0)) / 3.2, fz, (Y(0, 0.8) - Y(0, -0.8)) / 1.6);
   }
-  function make(c) {
+  function make(c, owner) {
     const D = CARS[c.type];
     if (!D) return null;
     const flat = !!c.flat, y = c.y ?? env.H(c.x, c.z) + 0.1, pn = Math.floor(hash1(Math.round(c.x * 7 + c.z * 13)) * PARK_PLATES), tint = col(c.color);
@@ -28,7 +28,7 @@ export function createYard({ set, env, kindFor, basis, park }) {
     const k = kindFor(c.type), M = pose(c.x, y, c.z, c.heading, flat), cls = c.move ? CLS_MOVE : CLS_YARD, i = pool.pop();
     const item = i != null ? (set.reuse(i, k, M, tint, cls, !flat), i) : set.add(k, M, tint, cls, !flat);
     const q = { item, slot: null, lx: c.x, lz: c.z };
-    if (c.drive) park.add(q.slot = { id: 'yard' + item, x: c.x, z: c.z, h: c.heading, type: c.type, hex: c.color, L: D.L / 2, W: D.W / 2, d: 'yard', r: -1, plate: parkPlate(pn), item, on: true, vid: null, gone: false, held: false, bay: null, villa: null, k: 0, yard: true });
+    if (c.drive) park.add(q.slot = { id: 'yard' + item, x: c.x, z: c.z, h: c.heading, type: c.type, hex: c.color, L: D.L / 2, W: D.W / 2, d: 'yard', r: -1, plate: parkPlate(pn), item, on: true, vid: null, gone: false, held: false, bay: null, villa: null, k: 0, yard: owner });
     /** מזיז רכב תצוגה (מתקן, במה, כלי שיוצא מהשער) */
     q.move = (x, yy, z, h) => {
       set.setMatrix(item, pose(x, yy, z, h, flat).elements);
@@ -50,6 +50,6 @@ export function createYard({ set, env, kindFor, basis, park }) {
     }
     for (const q of cars.values()) if (q) { if (q.slot) park.remove(q.slot, V); set.setOff(q.item, true); pool.push(q.item); }
     owners.set(id, next);
-    return list.map((c, i) => { let q = next.get(out[i]); if (!q) next.set(out[i], q = make(c)); return q; });
+    return list.map((c, i) => { let q = next.get(out[i]); if (!q) next.set(out[i], q = make(c, id)); return q; });
   };
 }
