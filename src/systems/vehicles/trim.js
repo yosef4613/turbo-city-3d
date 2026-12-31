@@ -955,7 +955,9 @@ export function liveryBands(S, info) {
 // כיתוב על הדלתות / הצד — תא באטלס הלוחיות, ברשת הפנסים (בלי חומר ובלי קריאת ציור)
 function decals(S, info, B, sf, coarse) {
   const dm = info.d, b = dm.belt, lv = info.livery, L = S.L, fd = frontDoor(S, info);
+  const mk = info.ds.marks || {}; // r9-cars-a: מקום הכיתוב לפי הדלתות של הדגם — { שם: [d, y] }
   const put = (name, dc, y0, w, h) => {
+    if (mk[name]) [dc, y0] = mk[name];
     for (const sx of [-1, 1]) patch(B.lights, (u, v) => sf.S(dc + (u - 0.5) * w, y0 + v * h, sx), coarse ? 2 : 8, coarse ? 1 : 2, coarse ? 0.012 : 0.005, { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, [sx, 0, 0], (u, v) => decalUV(name, sx > 0 ? 1 - u : u, v));
   };
   const mid = fd ? (fd[0] + fd[1]) / 2 : 1;
@@ -1099,7 +1101,7 @@ export function lodTrim(S, info, B, glows, level) {
     else patch(B.lights, (u, v) => F(sx * lerp(HP.x0, HP.x1, u), headShape(HP, u, v)), round ? (info.ds.a ? 4 : 6) : n, 1, S.nu && S.nu.mid ? 0.045 : S.nu && S.nu.smooth ? 0.03 : round ? 0.02 : 0.012, L_HEAD, FW, (u, v) => [u, v]); // חרטום עגול: בלי זה הפח בולט דרך הפנס
     if (!info.cabOnly) {
       if (TP.round) for (const [x, cy, r] of TP.round) patch(B.lights, (u, v) => R(sx * (x + (u - 0.5) * 1.7 * r), cy + (v - 0.5) * 1.7 * r), 1, 1, 0.008, L_TAIL, RW);
-      else patch(B.lights, (u, v) => R(sx * lerp(TP.x0, S.nu && S.nu.smooth ? Math.min(TP.x1, W * 0.44) : TP.x1, u), tailShape(TP, u, v)), n, 1, S.nu && S.nu.mid ? (level === 2 ? 0.06 : 0.035) : S.nu && S.nu.smooth ? 0.035 : 0.012, L_TAIL, RW, (u, v) => [u, v]);
+      else patch(B.lights, (u, v) => R(sx * lerp(TP.x0, S.nu && S.nu.smooth ? Math.min(TP.x1, W * 0.44) : info.ds.a && !(S.nu && (S.nu.mid || S.gap)) ? TP.x1 * 0.93 : TP.x1, u), tailShape(TP, u, v)), n, 1, S.nu && S.nu.mid ? (level === 2 ? 0.06 : 0.035) : S.nu && S.nu.smooth ? 0.035 : info.ds.a ? 0.03 : 0.012, L_TAIL, RW, (u, v) => [u, v]);
     }
     if (level === 1 && !info.cabOnly && info.kind !== 'bus') {
       const md = mirrorD(S, info), p = [sx * S.section(md).hw, dm.belt + 0.04, md - L / 2];
