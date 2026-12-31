@@ -130,36 +130,36 @@ export function createStaticCull({ root, occ, defer = null }) {
     for (let t = 0; t < nT; t++) {
       const x = P.getX(t * 3), z = P.getZ(t * 3), k = roam && t * 3 >= roam[0] && t * 3 < roam[1] ? 'roam' : Math.floor(x / 100) * 4096 + Math.floor(z / 100);
       let c = map.get(k);
-      if (!c) map.set(k, (c = { t: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity }));
+      if (!c) map.set(k, (c = { t: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity, y: -Infinity }));
       c.t.push(t);
-      for (let v = 0; v < 3; v++) { const a = P.getX(t * 3 + v), b = P.getZ(t * 3 + v); if (a < c.x0) c.x0 = a; if (a > c.x1) c.x1 = a; if (b < c.z0) c.z0 = b; if (b > c.z1) c.z1 = b; }
+      for (let v = 0; v < 3; v++) { const a = P.getX(t * 3 + v), b = P.getZ(t * 3 + v); if (a < c.x0) c.x0 = a; if (a > c.x1) c.x1 = a; if (b < c.z0) c.z0 = b; if (b > c.z1) c.z1 = b; c.y = Math.max(c.y, P.getY(t * 3 + v)); }
     }
     const cells = [...map].map(([key, c]) => {
       const i = new Uint32Array(c.t.length * 3); c.t.forEach((t, k) => { i[k * 3] = t * 3; i[k * 3 + 1] = t * 3 + 1; i[k * 3 + 2] = t * 3 + 2; });
-      return { i, roam: key === 'roam', x: (c.x0 + c.x1) / 2, z: (c.z0 + c.z1) / 2, r: Math.hypot(c.x1 - c.x0, c.z1 - c.z0) / 2 + 1 };
+      return { i, b: [c.x0 - PAD, c.x1 + PAD, c.z0 - PAD, c.z1 + PAD, c.y + PAD], roam: key === 'roam', x: (c.x0 + c.x1) / 2, z: (c.z0 + c.z1) / 2, r: Math.hypot(c.x1 - c.x0, c.z1 - c.z0) / 2 + 1 };
     });
     const full = P.count > 65535 ? new Uint32Array(P.count) : new Uint16Array(P.count);
     for (let i = 0; i < full.length; i++) full[i] = i;
     const attr = new THREE.BufferAttribute(full, 1);
     attr.setUsage(THREE.DynamicDrawUsage);
     o.geometry.setIndex(attr);
-    spread.push({ o, attr, cells, n: P.count, slack: createViewSlack(), all: true });
+    spread.push({ o, attr, cells, n: P.count, slack: createViewSlack(), all: true, near: [], drawn: 0, off: false });
   }
   function fillSpread(s, camera) {
     const a = s.attr.array;
     let n = 0;
     if (!camera) { if (s.all) return; for (; n < s.n; n++) a[n] = n; s.all = true; s.slack.s.x = 1e9; } else {
       if (!s.slack.stale(camera)) return;
-      s.slack.take(camera);
+      s.slack.take(camera); s.near.length = 0;
       const e = camera.matrixWorld.elements, D = FV.on ? SPREAD_D[0] + (SPREAD_D[1] - SPREAD_D[0]) * FV.k : Infinity;
       for (let k = 0; k < s.cells.length; k++) { const c = s.cells[k]; if (!c.roam && s.slack.out(c.x, c.z, c.r)) continue;
-        if (FV.on && !c.roam && (c.x - e[12]) ** 2 + (c.z - e[14]) ** 2 + FV.alt * FV.alt > (D + c.r) ** 2) continue; a.set(c.i, n); n += c.i.length; }
+        if (FV.on && !c.roam && (c.x - e[12]) ** 2 + (c.z - e[14]) ** 2 + FV.alt * FV.alt > (D + c.r) ** 2) continue; a.set(c.i, n); n += c.i.length; s.near.push(c); }
       s.all = false;
     }
     s.o.geometry.setDrawRange(0, n);
     s.attr.clearUpdateRanges();
     if (n) { s.attr.addUpdateRange(0, n); s.attr.needsUpdate = true; }
-    if (n) s.o.layers.enable(0); else s.o.layers.disable(0);
+    s.drawn = n; s.off = !n; if (n) s.o.layers.enable(0); else s.o.layers.disable(0);
   }
   function farOff(e, camera) {
     const b = e.cells.b, m = camera.matrixWorld.elements;
@@ -190,7 +190,14 @@ export function createStaticCull({ root, occ, defer = null }) {
           if (!defer) while (build()); else { scanning = true; defer((deadline) => { const more = build(deadline); scanning = more; return more; }); }
         }
       }
-      for (let i = 0; i < spread.length; i++) fillSpread(spread[i], camera);
+      for (let i = 0; i < spread.length; i++) {
+        const s = spread[i]; fillSpread(s, camera);
+        // r8-fast: כל השלטים שבטריז מאחורי בניינים — בלי קריאה. התא שנראה בפעם הקודמת עובר לראש, כך שלרוב מספיקה בדיקה אחת
+        if (!s.drawn) continue;
+        let off = active;
+        for (let k = 0; off && k < s.near.length; k++) { const c = s.near[k], b = c.b; if (c.roam || occ.seen(b[0], b[1], b[2], b[3], b[4])) { off = false; s.near[k] = s.near[0]; s.near[0] = c; } }
+        if (off !== s.off) { s.off = off; if (off) hide(s.o); else s.o.layers.enable(0); }
+      }
       for (let i = list.length - 1; i >= 0; i--) {
         const e = list[i], o = e.o;
         // הוסרה, זזה או שהגאומטריה שלה השתנתה — כבר לא סטטית: יוצאת מהרשימה, גלויה

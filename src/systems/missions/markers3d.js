@@ -207,7 +207,7 @@ export function createMarkers3d(heightAt) {
     const iconM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, toneMapped: false });
     const icon = new THREE.Mesh(iconGeo, iconM);
     beam.renderOrder = core.renderOrder = ring.renderOrder = pool.renderOrder = 5;
-    beam.frustumCulled = core.frustumCulled = ring.frustumCulled = pool.frustumCulled = false;
+    // (r8-fast: הקנה מידה במטריצה ולא בשיידר, אז three חותכת לפי התמונה: קודם עמוד שמאחורי המצלמה נשלח לכרטיס)
     const labelM = new THREE.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false });
     const label = new THREE.Sprite(labelM);
     label.renderOrder = 8;
