@@ -67,6 +67,7 @@ function makeClassifier(S, info, lod) {
     if (open && i >= 11 && (i < 18 ? d > S.k0 + 0.03 : d > S.k1 + 0.02) && (S.boxy || d < S.k3 - 0.02)) return { skip: true };
     // תחתית ותוך הקשתות
     // (הדופן התחתונה של הפגושים — החזית והאחור עצמם — בצבע הרכב, לא תחתית שחורה)
+    if (i < 2 && S.nu && S.nu.smooth && (d < 0.075 || d > L - 0.2)) return { to: 'shell', a: ym < S.gc + (S.nu.sill || (feat.has('cladding') ? 0.15 : 0.075)) ? fixed(C.clad) : paint }; // r9-cars-a: גם תחתית הזנב — בלי פס שחור באמצע
     if (i < 2 && !info.cabOnly && kind === 'car' && d < 0.075) return { to: 'shell', a: feat.has('cladding') ? fixed(C.clad) : paint };
     if (i < 2) return { to: lowL ? 'shell' : 'detail', a: under };
     // סף / חיפוי פלסטיק שחור (רכבי שטח)
@@ -95,7 +96,7 @@ function makeClassifier(S, info, lod) {
       if (Z.any && i === 15 && !(S.nu && S.nu.winTop && ym > S.nu.winTop + 0.03) && (inSide(d) || (kind === 'car' && inBlack(d)))) return { to: 'shell', a: GLOSS };
       if (livery === 'bus') return { to: 'shell', a: fixed(C.white) };
       if (kind === 'bus' && i >= 16) return { to: 'shell', a: paint }; // האוטובוס של טורבו: עמודים שחורים ושפת גג צהובה
-      if (i >= 16 && d > S.k1 && (d < S.k2 || S.boxy) && roofCol !== paint) return { to: 'shell', a: roofCol };
+      if (i >= 16 && d > S.k1 && (d < S.k2 || S.boxy) && roofCol !== paint && !(S.nu && S.nu.archP)) return { to: 'shell', a: roofCol };
       if (d > S.k0 - 0.01 && (d < S.k3 + 0.02 || S.boxy)) return { to: 'shell', a: pillarCol };
       return { to: 'shell', a: paint };
     }
