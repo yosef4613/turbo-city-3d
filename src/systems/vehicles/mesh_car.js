@@ -323,7 +323,7 @@ function buildLevel(info, level) {
       const nTrim = nowAt(B);
       const K = buildCabin(S, info, B);
       tuneParts(S, info, B, glows, surf(S), TRIM);
-      K.tune = B.detail.n; finishDoors(S, info, B, nTrim, K);
+      finishDoors(S, info, B, nTrim, K);
       K.from = nTrim.detail; finishTrunk(S, info, B, K);
     } else { lodTrim(S, info, B, glows, level); extraB('car', S, info, B, glows, level); }
   }
