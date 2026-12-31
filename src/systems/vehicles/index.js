@@ -26,6 +26,7 @@
 import { inLiveStack, STACK_POLY } from '../port/plan.js';
 import * as THREE from 'three';
 import { tractorWheel, EXHAUST } from './mesh_tractor.js';
+import { tukSeats } from './looks_a_tuk.js';
 import { TYPES, mkInfo, cabSeatD, resolveType, baseOf, PRIVATE, SERVICE, BOATS, FISHING_BOATS, BIKES, catOf } from './specs.js';
 import { buildCar, buildWheel, buildGlow, LG, setL1Job } from './mesh_car.js';
 import { offload } from '../../core/interior_offload.js';
@@ -390,7 +391,7 @@ export default function create() {
       // כי מטריצות המופעים זזות כל פריים ו-computeBoundingSphere מחושב רק פעם אחת
       wheels.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, info.r, 0), Math.hypot(info.len / 2, info.w / 2) + info.r + 0.3);
       wheels.frustumCulled = true;
-      if (info.form === 'bike') wheels.count = 2; // דו־גלגלי: שני גלגלים על הציר (הפיזיקה — 4 במסלול רחב)
+      if (info.form === 'bike' || info.form === 'tuk') wheels.count = info.form === 'tuk' ? 3 : 2; // דו־גלגלי: שני גלגלים על הציר (הפיזיקה — 4 במסלול רחב)
       grp.add(wheels);
     }
     // להבת ניטרו (קריאת ציור אחת, רק כשהניטרו פועל)
@@ -1054,6 +1055,7 @@ export default function create() {
       if (info.form) {
         const out = [S0('driver', d, null)];
         if (info.form === 'bike' && info.seats >= 2) out.push({ id: 'pillion', x: 0, y: d.y + 0.06, z: d.z + 0.42, door: null });
+        if (info.form === 'tuk') out.push(...tukSeats(info, d));
         return out;
       }
       if (info.kind === 'boat' || info.kind === 'air') { const p = api.seat(id, 'passenger'); return [S0('driver', d, null), S0('front', p, null)]; }
@@ -1805,7 +1807,7 @@ export default function create() {
         for (let i = 0; i < v.wheels.length; i++) { const w = v.wheels[i]; sig += (w.spin * 13 - w.sLen) * (i + 1); }
         if (sig !== vis.wheelSig) for (let i = 0; i < v.wheels.length; i++) {
           const w = v.wheels[i];
-          if (form === 'bike' && w.left) continue;
+          if (w.left && (form === 'bike' || (form === 'tuk' && w.front))) continue; // טוק־טוק: גלגל קדמי אחד באמצע
           const y = v.info.r + v.ph.susp - v.ph.comp0 - w.sLen;
           if (form === 'tractor') { vis.wheels.setMatrixAt(j++, tractorWheel(_m, w, y, v)); continue; } // קדמי קטן, אחורי גדול
           const steer = w.front ? -v.steer : 0;
@@ -1813,7 +1815,7 @@ export default function create() {
           _m.makeRotationFromEuler(_e);
           _m2.makeRotationX(w.left ? w.spin : -w.spin);
           _m.multiply(_m2);
-          _m.setPosition(form === 'bike' ? 0 : form === 'atv' ? (w.left ? -hw : hw) : w.lx, y, w.lz + v.ph.comZ);
+          _m.setPosition(form === 'bike' ? 0 : form === 'tuk' ? (w.front ? 0 : w.left ? -v.info.ds.wx : v.info.ds.wx) : form === 'atv' ? (w.left ? -hw : hw) : w.lx, y, w.lz + v.ph.comZ);
           if (v.info.tandem && !w.front) { // שני הסרנים האחוריים: הגלגל הפיזיקלי באמצע ביניהם
             _m.elements[14] -= v.info.tandem / 2; vis.wheels.setMatrixAt(j++, _m); _m.elements[14] += v.info.tandem;
           }

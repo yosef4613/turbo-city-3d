@@ -96,3 +96,11 @@ export const MPV_RIMS = (FIN) => ({
   a_mpv: { ar: 0.73, lip: 0.85, tyre: 'road', sp: { n: 6, kind: 'twin', wH: 0.1, wL: 0.07, gap: 0.22, dep: 0.1, th: 0.034, st: 1, pw: 1.2 }, face: FIN.mach, side: FIN.black, lipF: FIN.black, cap: FIN.black, ring: FIN.black, disc: 0.8, lugs: 5, hub: 0.36, hubF: FIN.black },
   a_grandmpv: { ar: 0.72, lip: 0.84, tyre: 'road', sp: { n: 6, kind: 'single', wH: 0.13, wL: 0.24, dep: 0.16, th: 0.038, st: 1, pw: 1.3 }, face: FIN.gun, side: FIN.black, bev: FIN.mach, lipF: FIN.mach, cap: FIN.black, ring: FIN.black, disc: 0.82, lugs: 5, hub: 0.34 },
 });
+// הטוק־טוק: הרשומה לטבלת הדגמים (specs.js). כאן ולא ב-looks_a_tuk.js — הגאומטריה מייבאת את three, והטבלה נטענת גם בלעדיו
+export const TUK = {
+  tuk: {
+    q: 'TB-TK-01', name: 'טוק־טוק חשמלי "טוקטורבו"', cat: 'moto', kind: 'car', form: 'tuk', seats: 3, mass: 450, power: 12, vmax: 15, drive: 'rwd', mu: 1.05, gears: 1, ev: true, colors: ['#F5B700', '#1F8A70', '#2F7FD1', '#C8312B', '#E06A1A', '#F1F1EE'],
+    d: { L: 2.75, W: 1.34, H: 1.84, wb: 1.94, of: 0.36, wd: 0.46, gc: 0.2, nose: 1.0, belt: 0.86, tail: 1.0, hood: 0.4, ws: 0.3, roof: 1.6, rw: 0, trunk: 0.3 }, tyre: 0.12, pTrack: 1.22,
+    ds: { rim: 'moto', bk: 'tuk', wx: 0.55, feat: [] },
+  },
+};

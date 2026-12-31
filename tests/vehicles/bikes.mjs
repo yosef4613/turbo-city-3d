@@ -2,7 +2,7 @@
 // r3-car-types — דו־גלגליים וטרקטורון במגרש הניסוי (?test=vehicles): לכל אחד —
 //   · נוסע (מאיץ מעל 25 קמ"ש; הקטנוע — מעל 20), פונה ולא מתהפך
 //   · אופנוע/קטנוע נוטה לכיוון הפנייה (הגוף "נשכב" לצד של מרכז הסיבוב), וחוזר לזקוף בנסיעה ישרה
-//   · שני גלגלים בתמונה (טרקטורון — 4), המושב (seat) על האוכף באמצע, בלי שגיאות
+//   · שני גלגלים בתמונה (טרקטורון — 4, טוק־טוק — 3), המושב (seat) על האוכף באמצע, בלי שגיאות
 //   · הרוכב מוצג כשיש נהג ומוסתר כשהכלי חונה ריק (uOcc)
 // שימוש: node tests/vehicles/bikes.mjs [--no-build]
 import path from 'node:path';
@@ -29,7 +29,7 @@ try {
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.goto(server.url + '?test=vehicles&seed=3&tod=12');
   await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 90000 });
-  const BIKES = ['bicycle', 'scooter', 'courier', 'motorbike', 'policebike', 'atv'];
+  const BIKES = ['bicycle', 'scooter', 'courier', 'motorbike', 'policebike', 'atv', 'tuk'];
   const res = await page.evaluate(async (BIKES) => {
     const T = window.__TC3D, V = T.api('vehicles'), R = T.api('render');
     for (const v of V.list()) if (v.driver === 'none') V.despawn(v.id);
@@ -88,14 +88,14 @@ try {
   }, BIKES);
   for (const t of BIKES) {
     const r = res[t];
-    const two = t !== 'atv';
+    const two = t !== 'atv' && t !== 'tuk', nW = t === 'tuk' ? 3 : two ? 2 : 4; // טוק־טוק: שלושה גלגלים, ולא נוטה
     ok(`${t}: נוסע`, r.kmh > (t === 'bicycle' ? 12 : t === 'scooter' || t === 'courier' ? 20 : 25), `${r.kmh} קמ"ש, בפנייה ${r.kmhTurn}`);
     ok(`${t}: לא מתהפך בפנייה ואחריה`, r.upAfter > 0.8 && r.minUp > 0.6, `up ${r.upAfter.toFixed(2)}`);
     if (two) {
       ok(`${t}: נוטה לכיוון הפנייה`, Math.abs(r.maxLean) > 0.12 && Math.sign(r.maxLean) === Math.sign(r.centerRight), `נטייה ${r.maxLean.toFixed(2)}, מרכז ${r.centerRight > 0 ? 'מימין' : 'משמאל'}`);
       ok(`${t}: זקוף בנסיעה ישרה`, Math.abs(r.leanStraight) < 0.06 && Math.abs(r.leanAfter) < 0.1, `${r.leanStraight.toFixed(3)} / ${r.leanAfter.toFixed(3)}`);
     }
-    ok(`${t}: ${two ? 'שני' : 'ארבעה'} גלגלים בתמונה`, r.wheels === (two ? 2 : 4), String(r.wheels));
+    ok(`${t}: ${two ? 'שני' : t === 'tuk' ? 'שלושה' : 'ארבעה'} גלגלים בתמונה`, r.wheels === nW, String(r.wheels));
     ok(`${t}: המושב על האוכף, באמצע`, r.seat && r.seat.x === 0 && r.seat.y > 0.2 && r.seat.y < 0.9 && Math.abs(r.seat.z) < 0.6, JSON.stringify(r.seat));
     ok(`${t}: רוכב כשיש נהג, מוסתר כשחונה ריק`, r.occAi === 1 && r.occNone === 0, `${r.occAi}/${r.occNone}`);
   }

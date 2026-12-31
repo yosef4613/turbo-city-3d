@@ -66,7 +66,7 @@ export const WINDOW = [
 ];
 const REST = [
   [['comet', '#4fb8e6'], ['wagon', '#6E1F2B'], ['luxury', '#23272C'], ['sport', '#C8312B'], ['gt', '#8a949c'], ['bicycle', '#2AA6B8'], ['scooter', '#C8312B'], ['motorbike', '#2F7FD1']],
-  [['cabrio', '#6E1F2B'], ['evhatch', '#2AA6B8'], ['wedge', '#ff6d10'], ['exec', '#4A4F55'], ['roadster', '#1F8A70'], ['bicycle', '#C8312B'], ['scooter', '#F1E3C0'], ['atv', '#C8312B']],
+  [['cabrio', '#6E1F2B'], ['evhatch', '#2AA6B8'], ['wedge', '#ff6d10'], ['exec', '#4A4F55'], ['roadster', '#1F8A70'], ['bicycle', '#C8312B'], ['scooter', '#F1E3C0'], ['tuk', '#F5B700']],
   [['superv8', '#C4161C'], ['midsuv', '#2F4A3E'], ['limo', '#15181C'], ['muscle', '#F5B700'], ['coupesuv', '#2F7FD1'], ['bicycle', '#F5B700'], ['scooter', '#2F7FD1'], ['motorbike', '#C8312B']],
   [['midengine', '#E06A1A'], ['liftback', '#2F7FD1'], ['grandcoupe', '#1C2A40'], ['rearsport', '#E3B21C'], ['sportsedan', '#1F8A70'], ['bicycle', '#1F8A70'], ['scooter', '#4A4F55'], ['atv', '#F5B700']],
 ];
