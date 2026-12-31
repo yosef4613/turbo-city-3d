@@ -64,10 +64,10 @@ function g4steps(h, d0, d1, y0, y1, n, a = G4C.tread) {
   const { sf, z, level } = h, T = level ? h.B.shell : h.B.detail;
   if (level > 1) return;
   for (const s of [-1, 1]) {
-    g4patch(T, (u, v) => sf.S(g4mix(d0, d1, u), g4mix(y0, y1, v), s), level ? 1 : 4, level ? 1 : 3, level ? 0.014 : 0.007, G4C.void, [s, 0, 0]);
+    g4patch(T, (u, v) => sf.S(g4mix(d0, d1, u), g4mix(y0, y1, v), s), level ? 1 : 4, level ? 1 : 3, level ? 0.035 : 0.007, G4C.void, [s, 0, 0]);
     for (let k = 0; k < (level ? 1 : n); k++) {
       const y = g4mix(y0 + 0.04, y1 - 0.12, n > 1 ? k / (n - 1) : 0.5), x = sf.sideX((d0 + d1) / 2, y);
-      if (level) g4patch(T, (u, v) => { const p = sf.S(g4mix(d0, d1, u), y + (v - 0.5) * 0.06, s); return [p[0] + s * 0.02, p[1], p[2]]; }, 1, 1, 0.01, a, [s, 0, 0]); else T.box(s * (x - 0.03), y, z((d0 + d1) / 2), 0.15, 0.045, d1 - d0 - 0.03, a);
+      if (level) g4patch(T, (u, v) => { const p = sf.S(g4mix(d0, d1, u), y + (v - 0.5) * 0.06, s); return [p[0] + s * 0.035, p[1], p[2]]; }, 1, 1, 0.01, a, [s, 0, 0]); else T.box(s * (x - 0.03), y, z((d0 + d1) / 2), 0.15, 0.045, d1 - d0 - 0.03, a);
     }
   }
 }
@@ -96,7 +96,7 @@ function g4mirrors(h, d, H, arms, o = {}) {
   const { sf, z, level, W, B } = h, xm = W / 2 + (o.x || 0.14), zm = z(d - (o.fwd || 0.05)), a = o.a || G4C.blk, P = B.shell, D = B.detail;
   for (const s of [-1, 1]) {
     if (level) { const y0 = Math.min(...H.map((q) => q[0] - q[1] / 2)), y1 = Math.max(...H.map((q) => q[0] + q[1] / 2)); P.box(s * xm, (y0 + y1) / 2, zm, H[0][2], y1 - y0, 0.12, a); continue; }
-    for (const y of arms) { const xb = sf.sideX(d + 0.08, y); D.sweep([[s * (xb - 0.05), y, zm + 0.16], [s * (xb + 0.05), y, zm + 0.07], [s * xm, y, zm]], o.arm || 0.018, G4C.blk, { seg: 5 }); }
+    for (const y of arms) { let q = d + 0.1; while (q < d + 0.6 && sf.sideX(q, y) < W * 0.43) q += 0.03; const xb = sf.sideX(q, y); D.sweep([[s * (xb - 0.04), y, z(q)], [s * (xb + 0.06), y, z(q) - 0.06], [s * xm, y, zm]], o.arm || 0.018, G4C.blk, { seg: 5 }); }
     for (const [y, hh, w, dp] of H) {
       (a.m ? P : D).cbox(s * xm, y, zm, w, hh, dp, o.r || 0.035, a, { ry: s * 0.1 });
       const c = Math.cos(0.1), q0 = Math.sin(s * 0.1), k = dp / 2 + 0.0015, q = (x, yy) => [s * xm + x * c + k * q0, yy, zm - x * q0 + k * c], e = 0.022;
@@ -140,6 +140,7 @@ function g4arocs(h) {
   const cs = full ? [0.12, 0.16, 0.22, 0.32] : [0.16, 0.32], q = (y) => g4line(h, y, full ? [0.75, 0.95, 1.08] : [0.75, 1.08], cs);
   g4band(T, q(0.46), 0.32, 0.585, [0.07, 0.085], G4C.iron, { ends: 1, bot: G4C.blk });
   if (level < 2) { g4band(T, q(0.92), 0.88, 0.96, 0.075, G4C.iron, { ends: 1, bot: G4C.blk }); for (const s of [-1, 1]) { const p = sf.F(0.76, 0.74); T.box(s * 0.755, 0.735, p[2] - 0.03, 0.045, 0.32, 0.07, G4C.iron); } }
+  if (level) B.lights.box(0, 3.02, z(0.62), 1.34, 0.1, 0.22, G4AMB); // גשר האורות מרחוק (מקרוב — trim.js · beaconAmber)
   // מגן שמש
   if (level < 2) g4band(T, g4line(h, 2.72, full ? [0, 0.4, 0.75, 1.0, 1.1] : [0, 0.7, 1.08]), 2.6, 2.76, [0.2, 0.05], G4C.blk, { ends: 1 });
   g4mirrors(h, S.k0 + 0.12, [[2.18, 0.5, 0.24, 0.13], [1.76, 0.26, 0.24, 0.13]], [2.36, 1.72]);
@@ -233,7 +234,7 @@ function g4fm(h) {
 function g4xg(h) {
   const { S, B, sf, level, z, W } = h, T = level ? B.shell : B.detail, P = B.shell, full = !level;
   const cs = full ? [0.05, 0.1, 0.18, 0.6] : [0.1, 0.6];
-  g4cowl(h, 1.08, g4paint, 0.045, 0.07, 0);
+  g4cowl(h, 0.97, g4paint, 0.045, 0.05, 0);
   g4band(P, g4line(h, 0.4, full ? [0, 0.6, 1.1] : [0, 1.1], cs), 0.3, 0.5, [0.045, 0.06], G4C.plast, { ends: 1 });
   if (level < 2) {
     // קורת כרום רחבה מעל הגריל ופס אור לכל הרוחב
@@ -276,7 +277,7 @@ const G4DEF = [[0.72, 2.58, 2.66, 0.8], [0.9, 2.6, 2.88, 0.94], [1.15, 2.6, 3.1,
 function g4fe(h) {
   const { S, B, sf, level, z, W } = h, T = level ? B.shell : B.detail, P = B.shell, full = !level;
   g4roof(P, full ? G4DEF : G4DEF.filter((_, i) => i % 2 || !i), z, full ? 16 : level === 1 ? 8 : 6, 0.62);
-  g4cowl(h, 0.98, g4paint, 0.06);
+  g4cowl(h, 0.84, g4paint, 0.06);
   if (level < 2) {
     // הלוח הסגור: קו שקוע מסביב, ופס כהה דק עם אור לכל הרוחב
     g4front(h, T, -0.84, 0.84, 1.1, 1.18, full ? 0.006 : 0.012, G4C.glassy, full ? 8 : 3);
@@ -285,7 +286,7 @@ function g4fe(h) {
   }
   if (full) for (const y of [0.78, 1.36]) g4front(h, T, -0.72, 0.72, y, y + 0.012, 0.004, G4C.void, 8); // תפרי הלוח
   const cs = full ? [0.1, 0.2, 0.4, 0.56] : [0.2, 0.56];
-  g4band(T, g4line(h, 0.4, full ? [0, 0.45, 0.85] : [0, 0.9], cs), 0.25, 0.44, [0.02, 0.045], G4C.plast, { ends: 1 });
+  g4band(T, g4line(h, 0.4, full ? [0, 0.45, 0.85] : [0, 0.9], cs), 0.25, 0.44, full ? [0.02, 0.045] : [0.045, 0.06], G4C.plast, { ends: 1 });
   g4mirrors(h, S.k0 + 0.14, [[2.0, 0.46, 0.2, 0.15]], [2.16], { a: G4C.glassy, r: 0.06, arm: 0.024 });
   g4arch(h, 0.045, 0.02);
   g4handle(h, 1.2);
