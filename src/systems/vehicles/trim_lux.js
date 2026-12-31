@@ -1,5 +1,6 @@
 // הפרטים של דגמי היוקרה והעל (r6-luxury, specs_lux.js): אותו צינור, אותם חומרים ואותן רשתות כמו trim.js — לא קריאת ציור ולא שיידר.
 // נבנים בכל רמה שרואים מקרוב (L0 ו-L1): הדגם החונה (L1) לא משנה צורה כשהוא הופך לרכב אמיתי.
+import { onTrunk } from './mesh_trunk.js';
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /** h: { patch, fixed, paint, ellipsoid, A } מ-trim.js; lod — 0 מלא, 1 ביניים */
@@ -29,10 +30,12 @@ export function luxFeat(S, info, B, sf, lod, h) {
   }
   // שפת זנב ("זנב ברווז"): עולה מהמכסה עצמו ועוקבת אחרי הרוחב שלו
   if (feat.has('ducktail')) {
+    const n0 = { shell: B.shell.n };
     const d1 = L - S.recTopR - 0.045, d0 = d1 - 0.26, hw = Math.min(W * 0.43, S.section(d1).pts[19][0] * 0.97), nu = lo ? 4 : 12;
     const up = (u) => 0.05 * (1 - Math.pow(Math.abs(u - 0.5) * 2, 6)) + 0.004, top = (u) => { const p = T(d1, (u - 0.5) * 2 * hw); return p && [p[0], p[1] + up(u), p[2] + 0.045]; };
     patch(B.shell, (u, v) => { const p = T(d0, (u - 0.5) * 2 * hw * 0.96), q = top(u); return p && q ? [lerp(p[0], q[0], v), lerp(p[1] + 0.003, q[1], v * v), lerp(p[2], q[2], v)] : null; }, nu, lo ? 2 : 4, 0, paint, UP);
     patch(B.shell, (u, v) => { const p = T(d1 + 0.02, (u - 0.5) * 2 * hw), q = top(u); return p && q ? [q[0], lerp(p[1] - 0.012, q[1], v), lerp(p[2], q[2], v)] : null; }, nu, 1, 0, paint, [0, 0, 1]);
+    if (!lo) onTrunk(B, n0, S, info);
   }
   // כונס אוויר על הגג: תעלה נמוכה ורחבה עם פתח כהה מלפנים, שנמסה אל המכסה האחורי
   if (feat.has('roofScoop')) {

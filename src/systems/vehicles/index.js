@@ -18,7 +18,8 @@
 //   מתחלפות), ומודל ההגה של המקלדת (חד באיטי, יציב במהיר). בלי keys — סמנטיקה של נהג מחשב גם ברכב של השחקן:
 //   רוורס רק עם reverse: 1, בלם הוא תמיד בלם, וגבול ההגה הקבוע ש-traffic/police מחשבים לפיו.
 // doors(vid) → [{role:'driver'|'passenger', x,y,z, heading}] — נקודות העמידה ליד הדלתות בעולם (driver = שמאל).
-// setDoor(vid, 'left'|'right'|'rearL'|'rearR', 0..1) → bool — פתיחת דלת (אנימציה בשיידר; false — אין דלת כזאת). מי שפותח — סוגר (0).
+// openTrunk(vid, {free}) → 0..1 או null — תא המטען נפתח ונשאר פתוח כל עוד השחקן לידו ברגל; closeTrunk(vid, שניות) — נסגר. trunkOf(vid) — המידות (trunk_plan.js).
+// setDoor(vid, 'left'|'right'|'rearL'|'rearR'|'trunk', 0..1) → bool — פתיחת דלת (אנימציה בשיידר; false — אין דלת כזאת). מי שפותח — סוגר (0).
 // seat(vid, 'driver'|'passenger') → {x,y,z, eye:{x,y,z}} — המושב ונקודת העין במערכת המקומית של object3d(vid)
 //   (x ימינה, y למעלה מהקרקע, z אחורה; החרטום ב-‎-len/2).
 // setColor(vid, '#rrggbb'|number) — צבע המרכב (המוסך, קניית רכב). setSiren/setLights כמו בחוזה.
@@ -34,6 +35,7 @@ import { buildBoat } from './mesh_boat.js';
 import { lookOf, LOOK } from './geo.js';
 import { deser } from './geo_unpack.js';
 import { carPhoto } from './photo.js';
+import { trunkLimit } from './trunk_plan.js';
 import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS, setVehicleQuality, tuneLook, bindDoors, moveDoors, DOOR_MAX, DOOR_MAX_R } from './materials.js';
 import { tuneOf, styled, fitsOf } from './tune.js';
 import { createLiftShow } from './lift_show.js';
@@ -595,6 +597,28 @@ export default function create() {
     return true;
   }
 
+  // ---------- תא המטען (r8-trunk) ----------
+  // מי שמעמיס מבקש openTrunk בכל צעד. המכסה נפתח ב-0.6 שנ', נשאר פתוח בין ארגז לארגז, ונסגר: closeTrunk (החפץ האחרון), 6 מ' ממנו,
+  // 25 שנ' בלי בקשה, או כשנכנסים לנהוג. לא נשמר: אחרי טעינה השלב מבקש שוב.
+  const trunks = new Map(), TRUNK_SEC = 0.6, TRUNK_FAR = 6, _tp = { x: 0, y: 0, z: 0 };
+  const trunkInfoOf = (v) => { if (!v || v.info.form || v.info.kind === 'boat' || v.info.kind === 'air') return null; const G = geoCache.get(v.type) || geomsFor(v.type, true); return (G.hinge && G.hinge.t) || null; };
+  function tickTrunks(dt) {
+    for (const [id, q] of trunks) {
+      const v = list.get(id);
+      if (!v) { trunks.delete(id); continue; }
+      const P = ctx.api('player'), p = P && P.positionInto ? P.positionInto(_tp) || _tp : P && P.position ? P.position() : null, back = v.info.len / 2, moving = Math.abs(v.speed || 0) > 0.5, drv = v.driver !== 'none';
+      q.idle += dt; if (q.shut > 0 && (q.shut -= dt) <= 0) q.want = 0;
+      const lx = p ? p.x - v.x : 99, lz = p ? p.z - v.z : 99, far = Math.hypot(lx + Math.sin(v.heading) * back, lz - Math.cos(v.heading) * back);
+      if (q.want && (drv || moving || far > TRUNK_FAR || q.idle > 25)) q.want = 0;
+      const to = q.want ? q.max : 0, was = q.k;
+      q.k = to > q.k ? Math.min(to, q.k + dt / TRUNK_SEC) : Math.max(to, q.k - dt / (drv || moving ? 0.2 : TRUNK_SEC));
+      if (was === 0 && q.k > 0) ctx.emit('vehicle:door', { vid: id, open: true, trunk: true });
+      if (was > 0 && q.k === 0) { ctx.emit('vehicle:door', { vid: id, open: false, trunk: true }); }
+      if (q.k !== was) api.setDoor(id, 'trunk', q.k * q.k * (3 - 2 * q.k) || 0);
+      if (!q.k && !q.want) trunks.delete(id);
+    }
+  }
+
   function setDriver(id, driver) {
     const v = list.get(id);
     if (!v) return;
@@ -983,13 +1007,24 @@ export default function create() {
     setDoor(id, side, amount) {
       const v = list.get(id);
       if (!v || !v.vis || v.info.form || v.info.kind === 'boat' || v.info.kind === 'air') return false;
-      const k = side === 'right' || side === 'rearL' || side === 'rearR' ? side : 'left', G = geoCache.get(v.type) || geomsFor(v.type, true);
-      if (!G.hinge || ((k === 'rearL' || k === 'rearR') && !G.hinge.r) || (k !== 'left' && v.info.kind === 'bus')) return false;
-      v.doors = v.doors || { left: 0, right: 0, rearL: 0, rearR: 0 };
+      const k = side === 'right' || side === 'rearL' || side === 'rearR' || side === 'trunk' ? side : 'left', G = geoCache.get(v.type) || geomsFor(v.type, true);
+      if (!G.hinge || ((k === 'rearL' || k === 'rearR') && !G.hinge.r) || (k === 'trunk' && !G.hinge.t) || (k !== 'left' && v.info.kind === 'bus')) return false;
+      v.doors = v.doors || { left: 0, right: 0, rearL: 0, rearR: 0, trunk: 0 };
       v.doors[k] = Math.max(0, Math.min(1, Number(amount) || 0));
       moveDoors(v.vis.paint, v.vis.detail, v.doors);
       return true;
     },
+    trunkOf: (id) => trunkInfoOf(list.get(id)),
+    trunkAt: (id) => { const q = trunks.get(id); return q ? q.k : 0; },
+    openTrunk(id, o = {}) {
+      const v = list.get(id), t = trunkInfoOf(v); if (!t) return null;
+      let q = trunks.get(id);
+      if (v.driver !== 'none' || Math.abs(v.speed || 0) > 0.5) return q ? q.k : 0;
+      if (!q) { const max = trunkLimit(t, o.free == null ? 99 : o.free); if (max < 0.12) return 0; trunks.set(id, (q = { k: 0, want: 0, max, idle: 0, shut: 0 })); }
+      q.want = 1; q.idle = 0; q.shut = 0;
+      return q.k;
+    },
+    closeTrunk(id, wait = 0.5) { const q = trunks.get(id); if (q) q.shut = Math.max(0.01, wait); return !!q; },
     // הדלת של הדגם (מקומי, לצד ימין): z/x הציר, z1 הקצה, hx/hy/hz הידית, max הזווית המלאה. null — אין דלת נפתחת
     doorAt(id, side = 'left') {
       const v = list.get(id); if (!v || v.info.form || v.info.kind === 'boat' || v.info.kind === 'air') return null;
@@ -1398,6 +1433,7 @@ export default function create() {
   function update(dt) {
     const t0 = performance.now();
     simT += dt;
+    if (trunks.size) tickTrunks(dt);
     ground.begin();
     stepNo++;
     packVL();
