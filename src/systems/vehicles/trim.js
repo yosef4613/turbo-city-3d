@@ -231,7 +231,8 @@ export function glassZones(S, info, lod = 0) {
     if (L - 0.3 > p0 + 0.2) Z.side.push([p0, L - 0.3]);
   } else if (info.cabOnly) {
     const end = L - 0.16;
-    if ((ds.doors || 2) >= 4) { const m = (start + end) / 2; Z.side.push([start, m - 0.04], [m + 0.04, end]); bands.push([m - 0.04, m + 0.04]); }
+    if (ds.glass) ds.glass.forEach(([a, b], i) => { Z.side.push([a, b]); if (i) bands.push([ds.glass[i - 1][1], a]); }); // looks_b.js: חלונות הקבינה לפי הדגם
+    else if ((ds.doors || 2) >= 4) { const m = (start + end) / 2; Z.side.push([start, m - 0.04], [m + 0.04, end]); bands.push([m - 0.04, m + 0.04]); }
     else if (dm.cabWin) { Z.side.push([start, dm.cabWin]); if (end - dm.cabWin < 0.3) bands.push([dm.cabWin, end]); }
     else { const c1 = doorPlan(S, info).front.c1; if (end - c1 > 0.2) { Z.side.push([start, c1 - 0.03], [c1 + 0.05, end]); bands.push([c1 - 0.03, c1 + 0.05]); } else Z.side.push([start, end]); } // קבינה ארוכה: עמוד מאחורי הדלת
   } else if (kind === 'car') {
@@ -844,7 +845,7 @@ function extraFeat(S, info, B, glows, sf, h) {
   const z = (d) => d - L / 2;
   const edge = (d) => S.section(d).pts[18];
   let rollD = null, rollY0 = 0;
-  if (feat.has('bed')) {
+  if (feat.has('bed') && !info.ds.cut) {
     // ארגז פתוח: דפנות פנימיות בצבע הרכב, רצפת "ציפוי ארגז" שחורה עם צלעות, דופן הקבינה והדלת האחורית מבפנים, כיסויי השפה
     const b0 = S.k3 + 0.04, b1 = L - 0.07, fy = dm.floor || 0.85;
     const liner = { c: lin('#1b1d20'), mr: [0, 0.9] };
@@ -1128,7 +1129,7 @@ export function truckSigns(info, B, level) {
   if (lv === 'fire' || (lv === 'ambulance' && info.kind === 'truck')) {
     const { z0, z1, W, fb, top } = truckPlan(info), zm = (z0 + z1) / 2, B2 = B.shell;
     const sign = (name, zc, y0, w, h) => { for (const sx of [-1, 1]) patch(B.lights, (u, v) => [sx * (W / 2 + 0.012), y0 + v * h, zc + (u - 0.5) * w], 1, 1, 0.001, { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, [sx, 0, 0], (u, v) => decalUV(name, sx > 0 ? 1 - u : u, v)); };
-    if (lv === 'fire') { sign('fire', zm, top - 0.43, 1.52, 0.38); return; }
+    if (lv === 'fire') { const q = info.ds.sign || [zm, top - 0.43, 1.52, 0.38]; sign('fire', ...q); return; } // ds.sign (looks_b.js): [z, y תחתון, רוחב, גובה]
     for (const sx of [-1, 1]) magenDavid(B2, (x, y) => [sx * (W / 2 + 0.012), fb + 1.32 + y, lerp(z0, z1, 0.785) + x], 0.4, 0.001, [sx, 0, 0]);
     sign('ambulance', lerp(z0, z1, 0.36), fb + 0.8, 1.2, 0.3);
     return;
@@ -1166,7 +1167,7 @@ const paintD = { c: [1, 1, 1], m: 1, ao: 0.6 };
 export const SIDES = [-1, 1];
 // הגבהים המשותפים ל-L0 ולרמות הרחוקות
 export function truckPlan(info) {
-  const dm = info.d, L = dm.L, r = dm.wd / 2, cabL = dm.hood + dm.ws + dm.roof + 0.1;
+  const dm = info.d, L = dm.L, r = dm.wd / 2, cabL = (dm.pad || 0) + dm.hood + dm.ws + dm.roof + 0.1;
   const fb = Math.max(dm.gc + 0.62, r * 2 + 0.1); // תחתית התיבה — מעל הגלגלים
   return { z0: cabL - L / 2 + 0.08, z1: L / 2 - 0.02, W: dm.W, r, zr: info.zR, fb, top: dm.box || 3.2, frameY: dm.gc + 0.45 };
 }
