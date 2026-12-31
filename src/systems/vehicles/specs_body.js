@@ -69,6 +69,19 @@ export const FRONT = {
   blades: { face: { low: { y: [0.14, 0.46], w: [0.19, 0.12], n: 2 }, duct: { c: [[0.22, 0.14], [0.45, 0.16], [0.3, 0.52], [0.455, 0.66]] }, plate: 0.42 }, lamp: { hT: [[0, 0.5], [0.5, 0.86], [1, 1.25]], hB: [[0, 0.36], [0.5, 0.3], [0.62, 0], [1, 0.62]], hh: 0.12, hx0: 0.44, hf: 0.96 } },
   slash: { face: { low: { y: [0.1, 0.52], w: [0.34, 0.27], n: 2 }, duct: { c: [[0.385, 0.2], [0.455, 0.24], [0.36, 0.6], [0.455, 0.72]], drl: 1 }, plate: 0.34 }, lamp: { hT: [[0, 0.62], [1, 1.1]], hB: [[0, 0.4], [0.6, 0.3], [1, 0.6]], hh: 0.12, hx0: 0.3, hf: 0.95 } },
   orbit: { face: { g: { w: 0.44, y: [0.82, 0.9], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0.5 }, low: { y: [0.12, 0.6], w: [0.17, 0.22], n: 2 }, duct: { c: [[0.24, 0.14], [0.44, 0.16], [0.29, 0.6], [0.45, 0.6]] }, plate: 0.36 }, lamp: { ...L.block, hh: 0.045, hx0: 0.26, hf: 0.91 } },
+  // ---- משאיות ----
+  eLight: { face: { g: { w: 0.4, y: [0.62, 0.74], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0.5 }, low: { y: [0.12, 0.34], w: [0.34, 0.36], n: 1 }, plate: 0.36 }, lamp: { hT: [[0, 1], [1, 1.1]], hB: [[0, 0.3], [0.4, 0], [1, 0]], hh: 0.2, hx0: 0.6, hf: 0.56 } },
+  cityTruck: { face: { g: { w: 0.33, y: [0.5, 0.84], pts: trap, frame: 'gloss', fill: 'bars', bar: 'silver', n: 2, t: 0.03, logo: 0.8 }, plate: 0.27 }, lamp: { hT: [[0, 0.7], [1, 1]], hB: [[0, 0], [1, 0.1]], hh: 0.24, hx0: 0.66, hf: 0.5 } },
+  nosed: { face: { g: { w: 0.27, y: [0.42, 0.92], pts: [[0, 1], [0.8, 1], [1, 0.9]], frame: 'chrome', fw: 0.03, fill: 'bars', bar: 'chrome', n: 4, t: 0.018, logo: 0.9 }, low: { y: [0.1, 0.26], w: [0.36, 0.36] }, plate: 0.3 }, lamp: { ...L.block, hh: 0.2, hx0: 0.68, hf: 0.86 } },
+  heavy: { face: { g: { w: 0.37, y: [0.42, 0.92], pts: [[0, 0.8], [0.3, 1], [1, 0.95]], frame: 'gloss', fill: 'bars', bar: 'silver', n: 3, t: 0.05, logo: 0.62 }, plate: 0.22 }, lamp: { hT: [[0, 1], [1, 1]], hB: [[0, 0.4], [0.4, 0], [1, 0.1]], hh: 0.22, hx0: 0.82, hf: 0.34 } },
+  pumper: { face: { g: { w: 0.24, y: [0.4, 0.72], pts: [[0, 1], [1, 1]], frame: 'chrome', fw: 0.035, fill: 'bars', bar: 'chrome', n: 5, t: 0.02, logo: 0 }, plate: 0.3 }, hl: 'quad', lamp: { hcW: [0.42, 0.33], hr: 0.075, hf: 0.6 } },
+  master: { face: { g: { w: 0.36, y: [0.58, 0.74], pts: [[0, 0.92], [1, 1]], frame: 'none', fill: 'solid', logo: 0.5 }, low: { y: [0.14, 0.42], w: [0.34, 0.3], n: 2 }, drl: [[0.36, 0.44, 0.4, 0.44, 0.39, 0.62, 0.43, 0.62]], plate: 0.42 }, lamp: { hT: [[0, 0.8], [1, 1.1]], hB: [[0, 0.2], [0.5, 0], [1, 0.4]], hh: 0.2, hx0: 0.64 } },
+  sprint: { face: { g: { w: 0.29, y: [0.44, 0.76], pts: [[0, 0.8], [0.6, 1], [1, 0.96]], frame: 'silver', fill: 'bars', bar: 'silver', n: 2, t: 0.03, logo: 0.55 }, low: { y: [0.12, 0.3], w: [0.34, 0.32], n: 1 }, plate: 0.3 }, lamp: { hT: [[0, 0.55], [0.5, 0.86], [1, 1.2]], hB: [[0, 0], [0.7, 0.1], [1, 0.62]], hh: 0.34, hx0: 0.62 } },
+  capsule: { face: { g: { w: 0.44, y: [0.46, 0.9], pts: [[0, 0.96], [1, 1]], frame: 'none', fill: 'solid', logo: 0 }, low: { y: [0.12, 0.26], w: [0.34, 0.34] }, plate: 0.3 }, hl: 'round', lamp: { hcW: [0.37], hr: 0.12, hf: 0.68 } }, // מסכה כהה ושני פנסים עגולים גדולים
+  porter: { face: { g: { w: 0.3, y: [0.74, 0.82], pts: [[0, 1], [1, 1]], frame: 'chrome', fw: 0.012, fill: 'solid', logo: 0.5 }, low: { y: [0.14, 0.52], w: [0.38, 0.32], n: 4 }, plate: 0.4 }, lamp: { ...L.hook, hh: 0.2, hx0: 0.6 } },
+  custom: { face: { g: { w: 0.31, y: [0.42, 0.74], pts: hex, frame: 'silver', fill: 'mesh', logo: 0.6 }, low: { y: [0.1, 0.26], w: [0.28, 0.3] }, duct: { c: DUCT(0.36, 0.45, 0.14, 0.36, 0.02), fog: 1 }, plate: 0.26 }, lamp: { ...L.swept, hh: 0.2, hx0: 0.58 } },
+  transit: { face: { g: { w: 0.35, y: [0.4, 0.72], pts: [[0, 0.78], [0.45, 1], [1, 0.92]], frame: 'chrome', fill: 'bars', bar: 'chrome', n: 3, t: 0.022, logo: 0 }, low: { y: [0.1, 0.24], w: [0.3, 0.33] }, plate: 0.24 }, lamp: { hT: [[0, 0.7], [1, 1.15]], hB: [[0, 0], [0.8, 0], [1, 0.3]], hh: 0.3, hx0: 0.72 } },
+  minibus: { face: { g: { w: 0.36, y: [0.5, 0.62], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0.5 }, low: { y: [0.12, 0.3], w: [0.34, 0.38], n: 1 }, drl: [[0.3, 0.7, 0.44, 0.74, 0.3, 0.74, 0.45, 0.79]], plate: 0.36 }, lamp: { ...L.eye, hh: 0.2, hx0: 0.72, hf: 0.64 } },
   gface: { face: { g: { w: 0.215, y: [0.52, 0.86], pts: [[0, 0.9], [0.5, 1], [1, 1]], frame: 'gloss', fill: 'bars', bar: 'silver', n: 3, t: 0.026, logo: 0.5 }, low: { y: [0.1, 0.26], w: [0.3, 0.3] }, skid: 1, plate: 0.3 }, hl: 'round', lamp: { hcW: [0.35], hr: 0.115, hf: 0.7 } },
   roundbar: { face: { g: { w: 0.45, y: [0.5, 0.86], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0.5 }, drl: [[0.08, 0.66, 0.44, 0.66, 0.08, 0.7, 0.44, 0.7]], low: { y: [0.14, 0.3], w: [0.28, 0.32], n: 1 }, skid: 1, plate: 0.3 }, hl: 'round', lamp: { hcW: [0.355], hr: 0.1, hf: 0.68 } }, // עגולים שהפס חוצה
   heritage: { face: { g: { w: 0.29, y: [0.5, 0.9], pts: [[0, 0.94], [1, 1]], frame: 'silver', fill: 'bars', bar: 'silver', n: 2, t: 0.05, logo: 0.5 }, low: { y: [0.16, 0.36], w: [0.3, 0.34], n: 1 }, duct: { c: DUCT(0.36, 0.44, 0.2, 0.36, 0), fog: 1 }, skid: 1, plate: 0.33 }, lamp: { hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0]], hh: 0.17, hx0: 0.62 } },
@@ -157,22 +170,45 @@ const LOOKS = {
   maint: ['pick', 'work', 'tall', { hood: 1.42, ws: 0.6, roof: 1.44, rw: 0.1, nose: 1.08, belt: 1.2, tail: 1.18 }],
   minipickup: ['pick', 'split', 'tall', { hood: 1.2, ws: 0.6, roof: 1.06, rw: 0.1, nose: 0.98, belt: 1.1, tail: 1.1 }, { lamp: { th: 0.34 } }],
   // ---- ואנים והצלה ----
-  citivan: ['van', 'van', null, { hood: 0.94, ws: 0.72, roof: 3.05, rw: 0, nose: 0.94, belt: 1.09, tail: 1.06 }, { nu: { arcF: 0.12, winTop: 1.68 }, face: { g: { w: 0.24 } }, lamp: { hh: 0.22, hx0: 0.5 } }],
-  cargovan: ['van', 'van', null, { hood: 1.0, ws: 0.76, roof: 3.55, rw: 0, nose: 1.08, belt: 1.24, tail: 1.2 }, { nu: { arcF: 0.24, winTop: 1.93 } }],
-  longvan: ['van', 'van', null, { hood: 1.02, ws: 0.76, roof: 4.0, rw: 0, nose: 1.1, belt: 1.26, tail: 1.2 }, { nu: { arcF: 0.38, arcFt: 0.18, winTop: 1.95 }, face: { g: { y: [0.42, 0.8], w: 0.27, pts: hex, fill: 'bars', n: 4, frame: 'silver' } }, lamp: { hh: 0.36 } }],
-  delivan: ['van', 'van', null, { hood: 0.74, ws: 0.5, roof: 4.08, rw: 0, nose: 1.14, belt: 1.26, tail: 1.2 }, { nu: { arcF: 0.16, arcFt: 0.1, winTop: 2.0, zf: 0.34, pf: 3.6, rake: 0.02, bow: 0.12 }, face: { g: { y: [0.66, 0.8], w: 0.38, frame: 'none', fill: 'solid' }, low: { y: [0.2, 0.52], w: [0.38, 0.36], n: 4 } }, lamp: { ...L.block, hh: 0.2, hx0: 0.68 } }],
-  servicevan: ['van', 'van', null, { hood: 0.94, ws: 0.72, roof: 3.16, rw: 0, nose: 1.02, belt: 1.17, tail: 1.14 }, { nu: { arcF: 0.2, winTop: 1.82 }, face: { g: { y: [0.5, 0.8], w: 0.26, pts: shield, frame: 'chrome', n: 3 } } }],
-  ambulance: ['van', 'van', null, { hood: 1.04, ws: 0.82, roof: 4.42, rw: 0, nose: 1.12, belt: 1.3, tail: 1.2 }, { nu: { arcF: 0.5, arcFt: 0.15, winTop: 2.02 }, face: { g: { y: [0.44, 0.8], w: 0.32, pts: hex, frame: 'chrome', n: 4 } }, lamp: { hh: 0.32, hx0: 0.68 } }],
+  citivan: ['van', 'van', null, { hood: 0.94, ws: 0.78, roof: 3.0, rw: 0, nose: 0.94, belt: 1.12, tail: 1.08 }, { nu: { arcF: 0.12, winTop: 1.68, zf: 0.58, pf: 2.4, kick: 0.02 }, face: { g: { w: 0.24 } }, lamp: { hh: 0.22, hx0: 0.5 }, rim: 'twin7' }],
+  cargovan: ['van', 'master', null, { hood: 0.96, ws: 0.92, roof: 3.42, rw: 0, nose: 1.04, belt: 1.27, tail: 1.22 }, { nu: { arcF: 0.3, arcFt: 0.22, winTop: 1.9, zf: 0.62, pf: 2.3, rake: 0.08, rC: 0.13 } }],
+  longvan: ['van', 'sprint', null, { hood: 1.04, ws: 0.78, roof: 3.98, rw: 0, nose: 1.1, belt: 1.29, tail: 1.2 }, { nu: { arcF: 0.42, arcFt: 0.12, winTop: 1.94, kick: 0.05 } }],
+  delivan: ['van', 'capsule', null, { hood: 0.62, ws: 0.44, roof: 4.26, rw: 0, nose: 1.12, belt: 1.31, tail: 1.2 }, { nu: { hp: 1.4, arcF: 0.12, arcFt: 0.08, winTop: 1.98, zf: 0.42, pf: 3, rake: 0.02, rC: 0.16, bow: 0.16 }, rim: 'blade5' }],
+  servicevan: ['van', 'porter', null, { hood: 1.0, ws: 0.8, roof: 3.02, rw: 0, nose: 1.02, belt: 1.18, tail: 1.14 }, { nu: { arcF: 0.14, winTop: 1.78, zf: 0.44, pf: 3.2 }, rim: 'alloy' }],
+  ambulance: ['van', 'sprint', null, { hood: 1.04, ws: 0.82, roof: 4.42, rw: 0, nose: 1.12, belt: 1.34, tail: 1.2 }, { nu: { arcF: 0.62, arcFt: 0.13, winTop: 2.0 } }],
   // ---- יוקרה ----
   exec: ['formal', 'kidney', 'cee', { hood: 1.5, ws: 0.76, roof: 1.3, rw: 0.78, nose: 0.8, belt: 0.97, tail: 1.06 }],
   luxury: ['formal', 'star', 'boom', { hood: 1.62, ws: 0.74, roof: 1.52, rw: 0.74, nose: 0.82, belt: 0.98, tail: 1.07 }, { nu: { kick: 0.02, side: S2 }, lamp: { th: 0.26 } }],
 };
-// כבאיות: קבינה של משאית כיבוי (שמשה כמעט זקופה, גג נמוך מהמרכב, מראות גדולות ומדרגות — trim_trucks.js heavyCab), ולא חזית של ואן
-const FIRE = { d: { hood: 0.18, ws: 0.29, nose: 1.4, belt: 1.56, tail: 1.4, cabH: 2.78 }, ds: { hl: 'rect', gr: 'slit', cab: { visor: true, fire: true } } };
+const CAB = (x = {}) => ({ cab: 1, hp: 1.2, rE: 0.05, rake: 0.02, zf: 0.2, pf: 4.5, liftF: 0.02, tuck: 0.03, waist: 0, side: { lo: [0.3, 0.3], hi: [0.86, 0.86], a: 0.008, haunch: 0 }, kick: 0, rC: 0.09, arcF: 0.03, arcFt: 0.3, arcR: 0, bow: 0.1, ...x });
+// קבינות: d — מידות הקבינה (hood + ws + roof קבוע: המרכב מתחיל באותו מקום), nu — קו החלון, face — חזית משלה
+const CABS = {
+  lighttruck: { d: { hood: 0.17, ws: 0.4, nose: 1.32, belt: 1.66, cabH: 2.44 }, nu: { winTop: 2.14, tuck: 0.05, rC: 0.12 }, front: 'eLight' },
+  turbo_light: { d: { hood: 0.17, ws: 0.36, nose: 1.34, belt: 1.67, cabH: 2.46 }, nu: { winTop: 2.16 }, front: 'cityTruck' },
+  tow: { d: { hood: 0.86, ws: 0.44, nose: 1.28, belt: 1.61, cabH: 2.36 }, nu: { winTop: 2.06, hp: 2.6, zf: 0.34, pf: 3.6, rE: 0.1, dome: 0.03, ridge: 0.3 }, front: 'nosed' },
+  turbo_tow: { d: { hood: 0.86, ws: 0.44, nose: 1.28, belt: 1.61, cabH: 2.36 }, nu: { winTop: 2.06, hp: 2.6, zf: 0.34, pf: 3.6, rE: 0.1, dome: 0.03, ridge: 0.3 }, front: 'nosed' },
+  boxamb: { d: { hood: 1.0, ws: 0.52, nose: 1.28, belt: 1.55, cabH: 2.4 }, nu: { winTop: 2.1, hp: 2.4, zf: 0.36, pf: 3.2, rE: 0.1, dome: 0.04, ridge: 0.34 }, front: 'nosed' },
+  heavytow: { d: { hood: 0.17, ws: 0.34, nose: 1.5, belt: 1.84, cabH: 2.86 }, nu: { winTop: 2.52 }, front: 'heavy' },
+  turbo_heavytow: { d: { hood: 0.17, ws: 0.34, nose: 1.5, belt: 1.84, cabH: 2.86 }, nu: { winTop: 2.52 }, front: 'heavy' },
+  turbo_flatbed: { d: { hood: 0.17, ws: 0.38, nose: 1.44, belt: 1.8, cabH: 2.78 }, nu: { winTop: 2.44, rC: 0.12, zf: 0.28 }, front: 'cityTruck' },
+  firetruck: { d: { hood: 0.18, ws: 0.32, nose: 1.46, belt: 1.83, cabH: 2.78 }, nu: { winTop: 2.4 }, fire: 1 },
+  pumper: { d: { hood: 0.16, ws: 0.2, nose: 1.46, belt: 1.83, cabH: 2.72 }, nu: { winTop: 2.42, zf: 0.12, pf: 7, rC: 0.06, bow: 0.02 }, fire: 1, front: 'pumper' },
+};
+const FLEET = {
+  turbo_van: ['van', 'custom', null, { hood: 1.16, ws: 0.64, roof: 3.52, rw: 0, nose: 1.1, belt: 1.24, tail: 1.2 }, { nu: { arcF: 0.12, arcFt: 0.1, arcR: 0.1, arcRt: 0.5, winTop: 1.86, zf: 0.5, pf: 3, rake: 0.04, hp: 2.2, rC: 0.14 } }],
+  turbo_bus: ['van', 'minibus', null, { hood: 0.42, ws: 0.44, roof: 4.94, rw: 0, nose: 1.02, belt: 1.12, tail: 1.1 }, { nu: { hp: 1.2, rE: 0.08, rake: 0.02, zf: 0.34, pf: 3.4, arcF: 0.1, arcFt: 0.1, winTop: 2.06, bow: 0.14 }, rim: 'bus', doors: [[3.62, 4.52, 0.4, 2], [2.5, 3.56, 0.4, 2]] }],
+  turbo_ambulance: ['van', 'transit', null, { hood: 0.9, ws: 1.0, roof: 4.38, rw: 0, nose: 1.02, belt: 1.32, tail: 1.2 }, { nu: { arcF: 0.6, arcFt: 0.34, arcR: 0.06, arcRt: 0.7, winTop: 2.0, zf: 0.44, pf: 3.2 } }],
+};
+const cabLook = (T) => { for (const [id, c] of Object.entries(CABS)) if (T[id]) {
+  const t = T[id], d = { ...t.d, ...c.d }, f = c.front ? FRONT[c.front] : null, lamp = f ? { ...f.lamp } : t.ds.lamp; d.roof = Math.round((t.d.hood + t.d.ws + t.d.roof - d.hood - d.ws) * 1000) / 1000; d.tail = Math.min(t.d.tail, d.belt);
+  if (f) { if (lamp.hcW) { lamp.hc = lamp.hcW.map((q) => q * d.W); lamp.hy = d.gc + (d.nose - d.gc) * lamp.hf; } else { lamp.ht = d.gc + (d.nose - d.gc) * lamp.hf; } }
+  T[id] = { ...t, d, ds: { ...t.ds, nu: CAB(c.nu), ...(c.fire ? { hl: 'rect', gr: 'slit' } : {}), ...(f ? { face: f.face, hl: f.hl || 'slim', lamp } : {}), ...(id === 'boxamb' ? {} : { cab: { visor: !!c.fire, ...(c.fire ? { fire: true } : {}) } }) } };
+} };
 const merge = (a, b) => { const o = { ...a }; for (const [k, v] of Object.entries(b || {})) o[k] = v && typeof v === 'object' && !Array.isArray(v) && o[k] ? merge(o[k], v) : v; return o; };
-export function applyBodies(T) {
-  for (const id of ['firetruck', 'pumper']) { const t = T[id], d = { ...t.d, ...FIRE.d }; d.roof = Math.round((t.d.hood + t.d.ws + t.d.roof - d.hood - d.ws) * 1000) / 1000; T[id] = { ...t, d, ds: { ...t.ds, ...FIRE.ds } }; }
-  for (const [id, [body, front, back, d, x = {}]] of Object.entries(LOOKS)) {
+/** אחרי צי טורבו: הקבינות, והדגמים של הצי שיש להם מראה משלהם */
+export function applyFleet(T) { cabLook(T); applyBodies(T, FLEET); }
+export function applyBodies(T, list = LOOKS) {
+  for (const [id, [body, front, back, d, x = {}]] of Object.entries(list)) {
     const t = T[id], nd = { ...t.d }, W = t.d.W, f = FRONT[front], b = BACK[back] || {}, ft = x.drop ? (t.ds.feat || []).filter((q) => !x.drop.includes(q)) : (t.ds.feat || []).map((q) => (q === 'spoiler' ? 'ducktail' : q)); // הלוח השטוח בלט מעבר לזנב המעוגל
     for (const k of V) if (d[k] != null) nd[k] = d[k];
     nd.trunk = Math.round((nd.L - nd.hood - nd.ws - nd.roof - nd.rw) * 1000) / 1000;
@@ -183,6 +219,6 @@ export function applyBodies(T) {
     if (b.nobar) lamp.bar = 0;
     if (lamp.tcW) lamp.tc = lamp.tcW.map((q) => q * W);
     if (lamp.hx0) lamp.hx0 *= W / 1.85; if (lamp.tx0) lamp.tx0 *= W / 1.85;
-    T[id] = { ...t, d: nd, ds: { ...t.ds, ...(x.rim ? { rim: x.rim } : {}), feat: [...new Set([...(ft || []), ...(x.add || [])])], hl: f.hl || (front === 'evbar' ? 'line' : 'slim'), tl: b.tl || t.ds.tl, nu: merge(BODY[body], x.nu), face: merge(f.face, x.face), back: merge(b.back, x.back), lamp } };
+    T[id] = { ...t, d: nd, ...(x.doors ? { doors: x.doors } : {}), ds: { ...t.ds, ...(x.rim ? { rim: x.rim } : {}), feat: [...new Set([...(ft || []), ...(x.add || [])])], hl: f.hl || (front === 'evbar' ? 'line' : 'slim'), tl: b.tl || t.ds.tl, nu: merge(BODY[body], x.nu), face: merge(f.face, x.face), back: merge(b.back, x.back), lamp } };
   }
 }
