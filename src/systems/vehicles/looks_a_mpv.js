@@ -135,14 +135,15 @@ function grandmpv(h) {
   if (lod < 2) K.ruled(near ? SATIN : 'silver', [[-0.9, 0.44], [-0.84, 0.255], [-0.5, 0.235], [0.5, 0.235], [0.84, 0.255], [0.9, 0.44]], [[-0.84, 0.47], [-0.735, 0.31], [-0.5, 0.285], [0.5, 0.285], [0.735, 0.31], [0.84, 0.47]], { one, idx: 1, n: [20, 1], off: 0.012, far: 1, want: () => K.nF });
   K.plateWell('F', 0.485);
   // ---- צד: קו כתף, קפל תחתון, דלת הזזה, לוח כסוף ----
-  K.fold([[null, 0.9, 0.36], [null, 0.94, 1.6], [null, 0.955, 2.6], [null, 0.965, 3.7], [null, 0.975, 4.9]], 0.07, 0.03, { out: 0.013, n: 9, f0: 3, f1: 4 });
-  K.fold([[null, 0.45, 1.5], [null, 0.455, 2.4], [null, 0.475, 3.54]], 0.05, 0.05, { out: 0.013, n: 8, f1: 6 });
+  K.fold([[null, 0.9, 0.36], [null, 0.94, 1.6], [null, 0.955, 2.6], [null, 0.965, 3.7], [null, 0.975, 4.9]], 0.07, 0.03, { out: 0.013, n: 8, f0: 3, f1: 4 });
+  K.fold([[null, 0.45, 1.5], [null, 0.455, 2.4], [null, 0.475, 3.54]], 0.05, 0.05, { out: 0.013, n: 7, f1: 6 });
   const D = S._doors, r1 = D ? D.rear.c1 : 3.84, r0 = D ? D.rear.c0 : 2.48;
   K.handle(r0 - 0.17, 1.02, 1, { w: 0.19 }); K.handle(r0 + 0.17, 1.022, 4, { w: 0.19 });
   K.ruled('#08090a', [[null, 1.042, r1 + 0.02], [null, 1.046, 4.92]], [[null, 1.074, r1 + 0.02], [null, 1.076, 4.92]], { n: [6, 1], off: 0.016, far: 1, want: K.side });
   if (near) K.line(SATIN, [[null, 1.057, r1 + 0.04], [null, 1.06, 4.9]], 0.007, { n: 6, off: 0.021, want: K.side });
   K.line('silver', [[null, 0.345, 1.42], [null, 0.35, 3.5]], 0.012, { n: 6, off: 0.012, want: K.side, far: 1 });
   K.mirror(1.68, 1.13, { w: 0.18, h: 0.085, gap: 0.045 });
+  if (near) for (const s of SX) patch(B.detail, (u, v) => { const t = lerp(0.04, 0.96, u) * Math.PI, r = lerp(S.r + 0.008, S.ra + 0.012, v); return [s * 0.865, S.r + Math.sin(t) * r, z(S.dB - Math.cos(t) * r)]; }, 8, 1, 0, h.A.under, K.side(s)); // בתוך הקשת האחורית: ציפוי כהה, שלא יציצו חלקי פנים
   // לוח העמוד האחורי: משופע, עם חריצים
   const ys = (d) => S.ySh(d) + 0.012, yt = (d) => S.section(d).pts[15][1] + 0.01, pan = (m, a, b, o) => K.ruled(m, [[null, ys(a[0]), a[0]], [null, ys(a[1]), a[1]]], [[null, yt(b[0]), b[0]], [null, yt(b[1]), b[1]]], { n: [2, 4], idx: 1, want: K.side, ...o });
   pan(near ? SATIN : 'silver', [3.66, 3.9], [3.86, 4.13], { off: near ? 0.008 : 0.012, far: 2 });
@@ -152,7 +153,7 @@ function grandmpv(h) {
   if (!near) K.ruled(h.L_TAIL, tLo, tHi, { at: 'R', n: [lod === 2 ? 20 : 14, 1], off: lod === 2 ? 0.03 : 0.03, far: 2, uv: 1, want: K.n2 }); else K.taillamp(tLo, tHi, { n: [12, 3], cover: 0, rev: [[[0.79, 0.76], [0.865, 0.75]], [[0.79, 0.8], [0.865, 0.795]]], amber: [[[0.79, 0.82], [0.865, 0.815]], [[0.79, 0.86], [0.865, 0.86]]] });
   K.ruled('gloss', X7(0.6, 1.032), X7(0.6, 1.098), { at: 'R', one, n: [12, 1], off: 0.01, far: 1, want: () => K.nR }); K.ruled('led', X7(0.75, 1.066), X7(0.75, 1.082), { at: 'R', one, n: [14, 1], off: near ? 0.024 : 0.03, far: 2, want: () => K.nR });
   if (near) for (const [a, b, m] of [[[[0.8, 0.88], [0.822, 0.878]], [[0.8, 1.066], [0.822, 1.066]], [1, 3]], [[[0.845, 0.88], [0.865, 0.878]], [[0.845, 1.066], [0.865, 1.066]], [1, 3]]]) K.ruled('led', a, b, { at: 'R', n: m, off: 0.021, want: K.n2 });
-  K.plateWell('R', 0.72); if (near) K.ruled('paint', X7(0.84, 0.4), X7(0.84, 0.494), { at: 'R', one, n: [12, 1], off: 0.005, want: () => K.nR });
+  K.plateWell('R', 0.715, { w: 0.296, h: 0.13, e: 0.03 }); if (near) K.ruled('paint', X7(0.84, 0.4), X7(0.84, 0.494), { at: 'R', one, n: [12, 1], off: 0.005, want: () => K.nR });
   K.ruled('gloss', X7(0.79, 1.135), [[-0.77, 1.31], [-0.71, 1.25], [0, 1.235], [0.71, 1.25], [0.77, 1.31]], { at: 'R', one, n: [14, 1], off: near ? 0.007 : 0.014, far: 1, want: () => K.nR });
   K.ruled('gloss', [[0.6, 1.2], [0.655, 1.4], [0.69, 1.655]], [[0.785, 1.2], [0.768, 1.4], [0.735, 1.665]], { at: 'R', n: [4, 1], off: near ? 0.0075 : 0.014, far: 1, want: () => K.nR });
   if (near) {
