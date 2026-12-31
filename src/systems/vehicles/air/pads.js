@@ -4,6 +4,7 @@
 // רישום נוסף (מכונה 75 — האנגר, מנחת קנוי): air.registerPad({...}). מנחת שמשתנה בזמן המשחק (הבית) — at(ctx) → הרשומה או null.
 import { airportLayout } from '../../city/airport/layout.js';
 import { SKYPAD, skypadY } from '../../city/skytower/layout.js';
+import { hospitalLayout } from '../../city/hospital/layout.js';
 import { ROOF as HOTEL_ROOF } from '../../city/rooms/hotel.deck.js';
 
 const E90 = Math.PI / 2;
@@ -26,14 +27,8 @@ export function createPads(ctx) {
       add({ id: 'runway_09', name: 'המסלול — מזרחה', kind: 'runway', x: L.runway.x0 + 70, z: L.runway.z, y: gy, r: L.runway.w / 2, heading: E90, len: L.runway.x1 - L.runway.x0 });
       add({ id: 'runway_27', name: 'המסלול — מערבה', kind: 'runway', x: L.runway.x1 - 70, z: L.runway.z, y: gy, r: L.runway.w / 2, heading: -E90, len: L.runway.x1 - L.runway.x0 });
     }
-    const b = (w.buildings || []).find((q) => q.poi === 'hospital');
-    if (b) {
-      // המרכז כמו בציור העיגול (landmarks.js: מרכז הכובד של הטבעת); הגובה — הגג האמיתי, נמדד בקרן בפעם הראשונה
-      let a = 0, x = 0, z = 0;
-      for (let i = 0, n = b.poly.length; i < n; i++) { const p = b.poly[i], q = b.poly[(i + 1) % n], c = p[0] * q[1] - q[0] * p[1]; a += c; x += (p[0] + q[0]) * c; z += (p[1] + q[1]) * c; }
-      x /= 3 * a; z /= 3 * a;
-      add({ id: 'hospital', name: 'מנחת בית החולים', x, z, y: null, r: 9, heading: 0, high: true, deck: 'hospital_roof', roofOf: b });
-    }
+    const HL = hospitalLayout(w, (x, z) => W.heightAt(x, z)); // הגג, המנחת והמרפסת — מקור אחד (city/hospital/layout.js)
+    if (HL) add({ id: 'hospital', name: 'מנחת בית החולים', x: HL.pad.x, z: HL.pad.z, y: HL.pad.y, r: HL.pad.r, heading: -E90, high: true, deck: 'hospital_roof' });
     add({ id: 'sky_tower', name: 'מנחת מגדל הרקיע', x: SKYPAD.x, z: SKYPAD.z, y: skypadY((x, z) => W.heightAt(x, z)), r: SKYPAD.r - 1.5, heading: SKYPAD.heading, high: true, deck: 'skytower_pad' });
     add({ id: 'sail_hotel', name: 'מנחת מלון המפרש', x: HOTEL_ROOF.x, z: HOTEL_ROOF.z, y: HOTEL_ROOF.y, r: 9, heading: E90, high: true, deck: 'hotel_roof' });
     add({
@@ -50,14 +45,8 @@ export function createPads(ctx) {
     let o = out.get(id);
     if (!o) out.set(id, o = { id, name: p.name, kind: p.kind, x: 0, y: 0, z: 0, r: p.r, heading: p.heading, high: p.high, deck: p.deck, len: p.len || 0 });
     if (p.at) { const q = p.at(); if (!q) return null; o.x = q.x; o.y = q.y; o.z = q.z; o.r = q.r || p.r; if (Number.isFinite(q.heading)) o.heading = q.heading; return o; }
-    if (p.y == null) p.y = roofY(p);
     o.x = p.x; o.y = p.y; o.z = p.z;
     return o;
-  }
-  function roofY(p) {
-    const C = ctx.api('city'), W = ctx.api('world'), g = W.heightAt(p.x, p.z) || 0;
-    const h = C.raycast ? C.raycast({ x: p.x, y: g + 300, z: p.z }, { x: 0, y: -1, z: 0 }, 299) : null;
-    return h ? h.point.y : p.roofOf ? g + (p.roofOf.h || 30) : g;
   }
   function all() { build(); const r = []; for (const id of list.keys()) { const p = get(id); if (p) r.push(p); } return r; }
   // המנחת שמתחת לנקודה (בגובה y — עד 3 מ' מתחת / מעל המשטח), או null
