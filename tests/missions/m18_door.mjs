@@ -27,6 +27,10 @@ for (const [d, s, hd] of [[3, 0, 0], [3.5, 1.5, 0.6], [2.6, 0.8, 1.57], [5, 2, 0
   if (!s) ok('בתוך הרכב ההוראה אומרת לצאת', /^צא מהרכב \(E\)/.test(await h.ev(() => window.__D.say())), await h.ev(() => window.__D.say()));
   await h.ev(() => { const T = window.__TC3D; T.api('player').exit(true); T.stepOnly(90); window.__D.face(); }); await go(`רכב ספורט ${d} מ' מהדלת`);
 }
+// הרכב עצר בדיוק על הסמן, צמוד לפתח, ויורדים ממנו רגיל (E, עם התנועה): יוסף בין הרכב לקיר, הולך אל הפתח ונכנס
+for (const hd of [-2.99, 0.15, 1.57]) {
+  await h.ev((hd) => { window.__D.start(); const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), g = T.api('missions').active().target; for (const v of V.list()) if (/^(sport|sedan)$/.test(v.type) && v.id !== P.vehicle() && Math.hypot(v.x - g.x, v.z - g.z) < 14) V.despawn(v.id); window.__D.foot(12, 0); const id = V.spawn('sedan', { x: g.x, z: g.z, heading: hd }); T.stepOnly(30); P.enter(id, true); T.stepOnly(30); P.exit(); T.stepOnly(110); window.__D.face(); }, hd); await go(`הרכב בדיוק על הסמן, בכיוון ${hd}`);
+}
 // (r8-walk-b) מלווה באמצע הפתח, גשם, רכב זר שחוסם אחרי טעינת שמירה, הכתובית, התריס, ו-F אחרי 8 שנ'
 await h.ev(() => { window.__D.start(); const T = window.__TC3D, Q = window.__D.at(1.2, 0), N = T.api('city').npcs ? T.api('city').npcs() : T.api('npc'); if (N && N.spawn) N.spawn('yoni', { x: Q[0], z: Q[1], heading: Q[2] }); window.__D.foot(6, 0); }); await go('מלווה עומד באמצע הפתח');
 await h.ev(() => { window.__D.start(); window.__TC3D.api('render').setWeather('rain'); window.__D.foot(6, 1.9); }); await go('בגשם');
