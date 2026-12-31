@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mkInfo } from '../src/systems/vehicles/specs.js';
+import { mkInfo, ownPaint } from '../src/systems/vehicles/specs.js';
 import { buildCar } from '../src/systems/vehicles/mesh_car.js';
 import { CAR_SIZE } from '../src/shared/villa_cars.js';
 import { depotCars } from '../src/shared/depots.js';
@@ -16,6 +16,8 @@ const TYPES = ['sedan', 'hatch', 'polo', 'crossover', 'suv', 'minivan', 'pickup'
   ...new Set(depotCars().map((q) => q.type)),
   // הרכבים של אי הדקל (shared/villa_cars.js)
   ...Object.keys(CAR_SIZE)].filter((t, i, a) => a.indexOf(t) === i);
+// הצבעים של החונים הרגילים: כמו ברחוב — רוב לבן, כסוף, אפור ושחור (specs.js · ownPaint; אותו יחס כמו data/traffic/config.json)
+const STREET = ['#F1F1EE', '#AEB4BA', '#4A4F55', '#15181C', '#F1F1EE', '#2F7FD1', '#AEB4BA', '#F1F1EE', '#4A4F55', '#C8312B', '#15181C', '#7C848C', '#F1F1EE', '#AEB4BA', '#24476B', '#4A4F55'];
 const r = (v) => Math.round(v * 1000) / 1000;
 const out = {};
 for (const t of TYPES) {
@@ -24,7 +26,7 @@ for (const t of TYPES) {
   const o = { children: [mesh(G.shell), mesh(G.glass), mesh(G.detail), mesh(G.lights)] };
   const S = _debugSilhouette(o, { len: i.len, wid: i.w, hgt: i.h, wb: i.wb, kind: i.kind });
   const wh = (G.wheels || []).map((w) => (Array.isArray(w) ? w : [w.x, w.y, w.z])).slice(0, 4);
-  out[t] = { L: i.len, W: i.w, H: i.h, wb: i.wb, r: i.r, col: i.colors, sec: S.sec.map((q) => q.map(r)), wh: wh.map((w) => w.map(r)) };
+  out[t] = { L: i.len, W: i.w, H: i.h, wb: i.wb, r: i.r, col: ownPaint(t) ? i.colors : STREET, sec: S.sec.map((q) => q.map(r)), wh: wh.map((w) => w.map(r)) };
   console.log(t, S.tris, 'משולשים בצללית;', S.sec.length, 'חתכים; גלגלים', JSON.stringify(out[t].wh));
 }
 const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/systems/city/street/parked_data.js');
