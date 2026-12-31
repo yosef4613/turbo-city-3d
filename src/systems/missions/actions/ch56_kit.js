@@ -373,6 +373,15 @@ export function createKit(M, s, st, E) {
     if (sh === 'wide' || !who || (i === 0 && c.o.wide)) { if (c.o.wide) P.cameraCut({ fov: 46, ...c.o.wide, duration: 3, then: 'hold' }); return; }
     closeUp(sh === 'yosef' ? 'yosef' : who, c);
   }
+  // גובה העיניים של הדמות כמו שהיא מצוירת (עצם הראש): ברחבת המוסך ועל מדרכה הציור גבוה מקרקע המשחק, והמסגרת חתכה את הכיפה
+  function eyeOf(who) {
+    const sc = k.group().parent, g = sc && sc.getObjectByName(who === 'yosef' ? 'yosef-root' : 'npc-' + who); let b = null;
+    if (g) g.traverse((o) => { if (!b && o.isBone && o.name === 'head') b = o; });
+    if (!b) return null;
+    b.updateWorldMatrix(true, false);
+    const y = b.matrixWorld.elements[13] + 0.09, h = headAt(who);
+    return h && Math.abs(y - h.y) < 0.7 ? y : null;
+  }
   // תקריב על הדובר, מעל הכתף של מי שהוא מדבר איתו; הצד — לפי הצילום הכללי (לא חוצים את הקו)
   function closeUp(who, c) {
     const a = headAt(who);
@@ -380,9 +389,7 @@ export function createKit(M, s, st, E) {
     const o = headAt(who === 'yosef' ? (c.last && c.last !== 'yosef' ? c.last : [...npcs.keys()][0]) : 'yosef') || { x: a.x + fx(a.h), z: a.z + fz(a.h), y: a.y };
     let dx = o.x - a.x, dz = o.z - a.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
     const w = c.o.wide, side = w && ((w.x - a.x) * -dz + (w.z - a.z) * dx) < 0 ? -1 : 1;
-    // הראש המצויר: על מדרכה הדמות מצוירת גבוה יותר מקרקע המשחק (city.standLift), והעיניים בגובה 1.69 — בלי זה המסגרת חתכה את הכיפה
-    const base = a.y - (who === 'yosef' ? 1.62 : 1.6); let up = 0.07; try { if (Math.abs(base - groundY(E, a.x, a.z)) < 0.05) up += E.api('city').standLift(a.x, a.z) || 0; } catch { /* */ }
-    a.y += up;
+    a.y = eyeOf(who) ?? a.y + 0.07;
     const D = 1.75, off = 0.62 * side;
     const c1 = { x: a.x + dx * D - dz * off, y: a.y + 0.05, z: a.z + dz * D + dx * off, lx: a.x, ly: a.y - 0.1, lz: a.z, fov: 38 };
     P.cameraCut({ ...c1, duration: 3, then: 'hold' });

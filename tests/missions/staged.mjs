@@ -9,6 +9,8 @@ import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
 import { ROOT } from './world_node.mjs';
 const arg = (k, d = '') => (process.argv.find((a) => a.startsWith(`--${k}=`)) || `--${k}=${d}`).slice(k.length + 3);
+// שוטים שבכוונה אינם על הדובר: התקריב על השטר שיוסף קורא, הכיכר המלאה, ויוסף במרפסת המגדלור (כפיל בגובה, השחקן למטה)
+const ART = ['m25.04', 'm29.04', 'm30.21'];
 const STEPS = { m05: ['m05.s6'], m25: ['m25.s2', 'm25.s4'], m29: ['m29.s2', 'm29.s3'], m30: ['m30.s2', 'm30.s3'], g5: ['g5.s2', 'g5.s3', 'g5.s4', 'g5.s5'] };
 const ids = arg('ids', Object.keys(STEPS).join()).split(','), only = arg('steps').split(',').filter(Boolean);
 const SHOTS = path.resolve(process.env.TC3D_SHOTS || path.join(os.tmpdir(), 'tc3d_shots', 'staged')); fs.mkdirSync(SHOTS, { recursive: true });
@@ -75,7 +77,7 @@ for (const id of ids) {
   await page.evaluate(solver); await page.evaluate(PAGE, only.length ? only : STEPS[id] || []);
   const r = await page.evaluate(async ([id, from]) => { if (from != null) window.__TC3D.api('missions').start(id, { force: true, from }); const r = await window.__solveMission(id, { noStart: from != null, maxTicks: 60 * 1500, patience: 120 }); return { ok: r.ok, why: r.why, forced: r.forced, steps: r.steps, log: window.__stg.log }; }, [id, id === 'm05' ? 6 : null]); // m05: מהמסירה לאלון; הפותר לא מחכה לטעינת האולפן
   console.log(`— ${id}: ${r.log.length} צילומים`); ok(`${id}: המשימה נגמרה`, r.ok && !errs.length, [r.why, ...r.forced, ...errs.slice(0, 2)].filter(Boolean).join(' | ').slice(0, 400));
-  for (const o of r.log) { ok(`${o.step} ${o.id} ${o.char} (${o.at} שנ')`, !o.bad.length, `${o.bad.join(' · ') || (o.voice ? 'קול בלבד' : 'תקין')}${o.dist ? ' · ' + o.dist + " מ'" : ''}${o.cine ? '' : ' · בלי מצב סצנה'}`); if (o.bad.length || process.argv.includes('--full')) console.log('    ' + JSON.stringify({ cam: o.cam, fov: o.fov, sub: o.sub, near: o.near }).slice(0, 700)); }
+  for (const o of r.log) { if (ART.includes(o.id)) o.bad = o.bad.filter((b) => !/מחוץ לתמונה|רחוק/.test(b)); ok(`${o.step} ${o.id} ${o.char} (${o.at} שנ')`, !o.bad.length, `${o.bad.join(' · ') || (o.voice ? 'קול בלבד' : 'תקין')}${o.dist ? ' · ' + o.dist + " מ'" : ''}${o.cine ? '' : ' · בלי מצב סצנה'}`); if (o.bad.length || process.argv.includes('--full')) console.log('    ' + JSON.stringify({ cam: o.cam, fov: o.fov, sub: o.sub, near: o.near }).slice(0, 700)); }
   await page.close();
 }
 await browser.close(); console.log(`${n - bad}/${n} עברו · צילומים: ${SHOTS}`); process.exit(bad ? 1 : 0);
