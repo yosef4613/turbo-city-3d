@@ -208,7 +208,7 @@ function blister(h, d, top, a, b) {
   }, n, m, h.lod ? 0.006 : 0.0015, [sx, 0.2, 0]);
 }
 // צינור פליטה בצד ימין (הזוג של הצינור הרגיל)
-function pipe(h, x) { const y0 = h.S.section(h.L - 0.12).yb, y = Math.max(h.S.gc + 0.11, y0 + 0.075), p = h.R(x, y + 0.05); h.cyl('chrome', x, y, p[2] - 0.02, 0.038, 0.038, 0.12, 'z', 14, true); h.cyl('black', x, y, p[2] - 0.026, 0.03, 0.03, 0.11, 'z', 12); }
+function pipe(h, x) { const y0 = h.S.section(h.L - 0.12).yb, y = Math.max(h.S.gc + 0.11, y0 + 0.075), p = h.R(x, y + 0.05); h.cyl('chrome', x, y, p[2] - 0.02, 0.038, 0.038, 0.12, 'z', 14, true); h.cyl('black', x, y, p[2] - 0.026, 0.03, 0.03, 0.11, 'z', 12); h.disc('chrome', [x, y, p[2] + 0.0405], h.RW, 0.038, 12, 0.03); h.disc('#26282a', [x, y, p[2] + 0.0409], h.RW, 0.031, 12, 0.023); h.disc('#020202', [x, y, p[2] + 0.0413], h.RW, 0.024, 12); }
 // הכיפוף ההפוך: פח בצבע הרכב שסוגר את הפינה התחתונה של החלון האחורי
 function kink(h, d0, d1, up) {
   for (const sx of SX) h.put('paint', (u, v) => { const s = h.S.section(lerp(d0, d1, u)), y0 = s.yShoulder - 0.004, y1 = lerp(y0 + 0.004, s.yE + 0.01, Math.pow(u, up)); return h.SD(lerp(d0, d1, u), lerp(y0, y1, v), sx); }, h.lod ? 2 : 5, h.lod ? 1 : 2, 0.006, [sx, 0, 0]);

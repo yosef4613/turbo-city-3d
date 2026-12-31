@@ -12,6 +12,7 @@ import * as c3 from './looks_c_3.js';
 import * as c4 from './looks_c_4.js';
 import * as c5 from './looks_c_5.js';
 import * as c6 from './looks_c_6.js';
+import { FIX, drawFix } from './looks_c_fix.js';
 const ALL = [c1, c2, c3, c4, c5, c6];
 const PARTS = Object.assign({}, ...ALL.map((c) => c.PARTS));
 /** מחיל את המראה על הטבלה של specs.js (אחרי applyBodies) */
@@ -23,8 +24,10 @@ export function applyLooksC(T) {
       T[id] = { ...t, ...q.t, d, ds: { ...t.ds, ...q.ds } };
     }
   }
+  for (const [id, o] of Object.entries(FIX)) if (T[id]) { const ds = { ...T[id].ds }; if (o.tips) ds.tips = 1; if (o.pr) ds.lamp = { ...ds.lamp, pr: o.pr }; if (o.oval && ds.face) ds.face = { ...ds.face, logo: 0, ...(ds.face.g ? { g: { ...ds.face.g, logo: 0 } } : {}) }; T[id] = { ...T[id], ds }; } // looks_c_fix.js
 }
 /** הפרטים של הדגם, או null */
-export const partsOf = (info) => PARTS[info.base || info.id] || null;
+const WITH = Object.fromEntries(Object.keys(FIX).map((id) => [id, (h) => { if (PARTS[id]) PARTS[id](h); drawFix(h); }]));
+export const partsOf = (info) => WITH[info.base || info.id] || PARTS[info.base || info.id] || null;
 /** החישוקים של כל הדגמים */
 export const rimsC = (M, FIN) => Object.assign({}, ...ALL.map((c) => (c.RIMS ? c.RIMS(M, FIN) : {})));

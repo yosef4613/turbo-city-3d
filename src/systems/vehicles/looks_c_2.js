@@ -56,6 +56,7 @@ function pipe(h, x, y, r, seg, o = {}) {
   const p = h.R(x, y), z = p[2] + (o.out || 0);
   if (h.lod) { h.disc(o.m || 'chrome', [x, y, z + 0.02], h.RW, r, 5); return; }
   h.cyl(o.m || 'chrome', x, y, z - 0.03, r, r, 0.12, 'z', seg, true); h.cyl('black', x, y, z - 0.034, r * 0.86, r * 0.86, 0.115, 'z', seg, false);
+  h.disc(o.m || 'chrome', [x, y, z + 0.0305], h.RW, r, seg, r * 0.8); h.disc('#26282a', [x, y, z + 0.0309], h.RW, r * 0.81, seg, r * 0.62); h.disc('#020202', [x, y, z + 0.0313], h.RW, r * 0.63, seg); // טבעת מלאה, דופן פנימית ופתח
   if (!h.lod) (h.glows.ex || (h.glows.ex = [])).push([x, y, z + 0.04, o.k || 0.75]);
 }
 const glowR = (h, x, y, s = 0.3) => { for (const sx of SX) { const p = h.R(sx * x, y); h.flare([p[0], p[1], p[2] + 0.03], h.RW, s, h.LG.tail, h.LIGHT_COLORS[1]); } };

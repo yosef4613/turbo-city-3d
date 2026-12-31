@@ -668,6 +668,7 @@ export function carTrim(S, info, B, glows, sf) {
         const p = R(x, ey1 + 0.05);
         B.detail.cyl(x, ey1, p[2] - 0.02, er, er, 0.12, 'z', A.chrome, 14, true);
         B.detail.cyl(x, ey1, p[2] - 0.026, er - 0.008, er - 0.008, 0.11, 'z', A.black, 12, false);
+        if (ds.tips) for (const [r1, r0, m, e] of [[1, 0.8, A.chrome, 0], [0.81, 0.62, { c: lin('#26282a'), mr: [0, 0.6] }, 0.0004], [0.63, 0, { c: lin('#020202'), mr: [0, 0.6] }, 0.0008]]) disc(B.detail, [x, ey1, p[2] + 0.0405 + e], RW, er * r1, m, 12, er * r0); // tips — קצה מלא: טבעת, דופן פנימית ופתח
         (glows.ex || (glows.ex = [])).push([x, ey1, p[2] + 0.03, xs.length > 2 ? 0.75 : 1]);
       }
     }
@@ -765,7 +766,7 @@ export function carTrim(S, info, B, glows, sf) {
 
   liveries(S, info, B, sf, false);
   extraFeat(S, info, B, glows, sf, { F, R, SD, T, FW, RW, UP });
-  const PX = partsOf(info); if (PX) PX(partKit(0, { S, info, B, F, R, SD, T, LP, flare, glows, ex: (p) => (glows.ex || (glows.ex = [])).push(p) }));
+  const PX = partsOf(info); if (PX) PX(partKit(0, { raw: { nowAt, markDoor, patch, disc, A, fixed, paint, glows }, S, info, B, F, R, SD, T, LP, flare, glows, ex: (p) => (glows.ex || (glows.ex = [])).push(p) }));
   drawA(S, info, B, 0, { onLid: lidOf(B, S, info, 0), nowAt, markDoor, F, R, SD, T, patch, disc, ellipsoid, A, fixed, paint, L_HEAD, L_DRL, L_TAIL, glows, LP, wAtF, wAtR }); // r9-cars-a
   luxFeat(S, info, B, sf, 0, { patch, fixed, paint, ellipsoid, A, sf: { T, SD } });
 
@@ -1192,7 +1193,7 @@ export function lodTrim(S, info, B, glows, level) {
       B.shell.box(p[0] + sx * 0.1, p[1] + 0.05, p[2] + 0.05, 0.18, 0.1, 0.08, paint);
     }
   }
-  const PX = partsOf(info); if (PX) PX(partKit(level, { S, info, B, F, R, SD: sf.S, T: sf.T, LP, flare: () => {}, glows: {} }));
+  const PX = partsOf(info); if (PX) PX(partKit(level, { raw: { patch, disc, A, fixed, paint, glows }, S, info, B, F, R, SD: sf.S, T: sf.T, LP, flare: () => {}, glows: {} }));
   drawA(S, info, B, level, { F, R, SD: sf.S, T: sf.T, patch, disc, ellipsoid, A, fixed, paint, L_HEAD, L_DRL, L_TAIL, glows, LP }); // r9-cars-a
   if (level === 2 && (info.ds.feat || []).includes('taxiSign')) { const d = (S.k1 + S.k2) / 2; B.lights.box(0, S.ytop(d) + 0.1, d - L / 2, 0.44, 0.19, 0.18, { c: C.sign, mr: [0, 0.3], g: LG.aux }); } // שלט המונית גם מרחוק
   if (level === 2 && S.nu && info.ds.face) faceLod({ S, info, B, F, R, LP, patch, fixed, L_DRL, L_TAIL, L_HEAD, far: true });
