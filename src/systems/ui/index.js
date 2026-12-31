@@ -30,6 +30,7 @@ import { createPlaces } from './places.js';
 import { starText, missionBanner, bustedText } from './police_msg.js';
 import { createNews } from './news.js';
 import { createPhoto, indoors } from './photo.js';
+import { callCar } from './apps/take_car.js';
 import { createCamera } from './camera.js';
 
 const TOKENS = ['tc-bg', 'tc-ink', 'tc-mut', 'tc-gold', 'tc-blue', 'tc-ok', 'tc-warn', 'tc-red', 'tc-font', 'tc-font-num', 'ui-police-blue', 'ui-map-gps', 'ui-turq',
@@ -444,7 +445,7 @@ export default function create() {
     const g = st.gift; if (!g || performance.now() < g.at || st.lastMode !== 'play' || st.cine || st.call || isOpen() || menus.choiceOpen || calm() || safe('audio', 'speaking')) return;
     if (!g.pic) { const v = (safe('economy', 'ownedVehicles') || []).find((q) => q.id === 'story:' + g.k); if (!v) { st.gift = null; return; } g.v = v; g.pic = carShot(U, v, 'gift'); g.till = performance.now() + 9000; return; }
     if (!g.pic.classList.contains('ready') && performance.now() < g.till) return; // מחכים לצילום, לא יותר מ-9 שנ'
-    st.gift = null; hud.showBanner({ k: 'שלך מעכשיו', t: g.v.name, s: h('span', { class: 'gift' }, g.pic.classList.contains('ready') ? g.pic : null, g.v.boat ? 'מחכה במעגן' : 'מחכה במוסך של טורבו'), kind: 'gold', ms: 5600 });
+    st.gift = null; hud.showBanner({ k: 'שלך מעכשיו', t: g.v.name, s: h('span', { class: 'gift' }, g.pic.classList.contains('ready') ? g.pic : null, g.v.boat ? 'מחכה במעגן' : 'T — והוא מגיע אליך, בכל מקום'), kind: 'gold', ms: 5600 });
   }
   // הישג: כרטיס קטן עם ציור; זהב, או הסיכום לשחקן קיים — שלט באמצע
   function goalCard({ art, tier = 1, big, k, t, s: sub }) {
@@ -529,6 +530,8 @@ export default function create() {
     // מצב צילום: כל המקשים שלו (ui/photo.js). O פותח אותו מהמשחק
     if (U.photo && U.photo.on) { if (U.photo.key(code, e)) e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (code === 'KeyO' && !e.repeat && !e.ctrlKey && !e.metaKey && st.lastMode === 'play' && !isOpen() && !menus.choiceOpen) { if (U.photo.open()) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
+    // T (r9-mygarage): הרכב שלי מגיע אליי, בכל מקום
+    if (code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && st.lastMode === 'play' && !ESC.on && !isOpen() && !menus.choiceOpen && !st.keys) { callCar(U); e.preventDefault(); return; }
     // מצלמת הטלפון: צילום, זום וחזרה; ההליכה ממשיכה למשחק
     if (U.camera && U.camera.on) { if (U.camera.key(code, e)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
     // במפה, הקלדה היא חיפוש — לפני העזרה ולפני מקשי המשחק

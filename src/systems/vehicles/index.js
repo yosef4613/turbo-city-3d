@@ -557,7 +557,7 @@ export default function create() {
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
       _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5, easyT: 0.5, _slow: false, _fine: false, _sk: 0, _s0: null, _s1: null, _ux: 0.5, _uz: 0.5, _lh: 0.5, _lean: 0.5, _lt: 0.5,
       kin: null, lockWhy: null, keen: true, mud: 0.5, washed: false, splashT: 0.5, // mud: ‎-1 — עוד לא נמדד (כמו 1)
-      hoist: 0, _wind: 0, _up: 0.05, _upT: -1.5, _upX: 0.5, _upZ: 0.5, _upRev: 0, _cabEye: null, _cabEyeT: null,
+      hoist: 0, flashT: -1.5, _wind: 0, _up: 0.05, _upT: -1.5, _upX: 0.5, _upZ: 0.5, _upRev: 0, _cabEye: null, _cabEyeT: null,
     };
     v._lh = hd; v._lean = 0; v._lt = simT;
     v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0; v._skipDt = 0; v.easyT = -1; v._ux = 0; v._uz = 0; v.cap = 0; v.mud = -1; v.splashT = 0;
@@ -849,6 +849,9 @@ export default function create() {
     lockWhy: (id) => { const v = list.get(id); return (v && v.locked && v.lockWhy) || ''; },
     isLocked: (id) => { const v = list.get(id); return !!(v && v.locked); },
     setSpeedCap(id, v) { const q = list.get(id); if (q) q.cap = v > 0 ? Number(v) : 0; return !!q; },
+    flash(id, sec = 2) { const v = list.get(id); if (v) { v.flashT = realT + sec; } return !!v; }, // r9-mygarage: ארבעה איתותים יחד לכמה שניות (הרכב שהזמנת הגיע)
+    /** r9-mygarage: הדגם עם החלקים שלו מוכן לציור? אם לא — נבנה עכשיו ב-Worker (הזמנת רכב: שלא יגיע ברמה הרחוקה) */
+    prep(type, c) { const id = resolveType(type); if (!id || ctx.sync) return true; const t = c ? tuneOf(mkInfo(id), c) : null, a = nearReady(id), b = !t || !t.gkey || customReady(mkInfo(id), t); return a && b; },
     setWorkLights(id, on) { const v = list.get(id); if (v) v.work = !!on; return !!v; },
     // רק ב-?test (tests/player/unstuck.mjs): _testPose(vid, {dy, roll}) — הזזה אנכית (dy, מטרים) והיפוך סביב ציר האורך (roll, מעלות)
     _testPose(id, o = {}) {
@@ -1883,7 +1886,7 @@ export default function create() {
       L[LG.tail] = v.destroyed ? 0 : brake ? 1.25 : on ? 0.4 : 0;
       L[LG.rev] = v.gear < 0 && !v.destroyed ? 1 : 0;
       const blink = (realT * 1.6) % 1 < 0.5 ? 1 : 0;
-      const hazard = v.damage >= 0.85 && !v.destroyed;
+      const hazard = (v.damage >= 0.85 || v.flashT > realT) && !v.destroyed;
       const st = v.controls.steer || 0;
       L[LG.indL] = (hazard || (v.driver === 'ai' && st < -0.35 && Math.abs(v.speed) < 9)) ? blink : 0;
       L[LG.indR] = (hazard || (v.driver === 'ai' && st > 0.35 && Math.abs(v.speed) < 9)) ? blink : 0;
