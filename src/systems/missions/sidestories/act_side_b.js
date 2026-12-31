@@ -125,9 +125,10 @@ function seatIn(E, vid, ids, driver) {
     if (!N.get(id)) N.spawn(id, { x: v0.x, z: v0.z, heading: v0.heading });
     N.follow(id, () => { const v = V(E).get(vid); if (!v) return null; const c = Math.cos(v.heading), q = Math.sin(v.heading); return { x: v.x + x * c - z * q, y: v.y + 0.42, z: v.z + x * q + z * c, heading: v.heading, state: 'sit' }; });
   };
-  ids.forEach((id, i) => put(id, SEATS[i % SEATS.length][0], SEATS[i % SEATS.length][1]));
+  ids.forEach((id, i) => id && put(id, SEATS[i % SEATS.length][0], SEATS[i % SEATS.length][1]));
   if (driver) put(driver, -0.7, -4.6);
 }
+const talksNow = (M, E) => { const N = npcs(E); return E.busy(M) || !!(N && N.conversing && N.conversing()); };
 function standUp(E, ids) { const N = npcs(E); if (N) for (const id of ids) if (N.get(id)) { N.follow(id, null); N.despawn(id); } }
 const sayAlong = (M, s, st, E, k) => { // sayAt: לפי חלק מהדרך (0–1), או לפי הדרך שנסעו — כשהכביש עוקף ומתרחק קודם מהיעד
   const L = s.sayAt || [];
@@ -240,10 +241,13 @@ const ss_busride = {
     if (!b) busAt(M, E, E.shoulder(E.place(s.from || s.at, 'road'), 0));
     st.vid = M.vehicles[BUS];
     const v = E.vehicle(st.vid) || p; st.d0 = Math.max(60, D(v, st.to));
-    seatIn(E, st.vid, s.riders || [], null);
+    // מי שעומד עכשיו ומדבר עם יוסף בפתיח עולה לאוטובוס רק בסוף השיחה (קודם הוא קפץ לספסל, והמצלמה צילמה את דופן האוטובוס)
+    const N = npcs(E); st.late = N && talksNow(M, E) ? (s.riders || []).filter((id) => N.get(id)) : [];
+    seatIn(E, st.vid, (s.riders || []).map((id) => (st.late.includes(id) ? null : id)), null);
   },
   tick(M, s, st, E, dt) {
     const p = E.pos();
+    if (st.late.length && (!talksNow(M, E) || p.vid === st.vid)) { const L = st.late; st.late = []; seatIn(E, st.vid, (s.riders || []).map((id) => (L.includes(id) ? id : null)), null); }
     if (!E.vehicle(st.vid)) { delete M.vehicles[BUS]; ss_busride.enter(M, s, st, E); return null; }
     if (p.vid !== st.vid) {
       const b = E.vehicle(st.vid);
