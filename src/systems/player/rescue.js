@@ -388,6 +388,7 @@ export function createRescue({ exitNow }) {
     try { const C = A('city').cablecar && A('city').cablecar(); if (C && C.riding && C.riding()) return 'cablecar'; } catch { /* */ } // נוסעים ברכבל (r3-cablecar): נסיעה של ~3 דקות, השליטה נעולה בכוונה
     try { const K = A('city').funpark && A('city').funpark(); if (K && K.riding()) return 'cablecar'; } catch { /* */ } // על מתקן בפארק (r8-park)
     try { const R = A('city').rooms && A('city').rooms(); if (R && R.state && R.state() !== 'out') return 'rooms'; } catch { /* */ } // בתוך מבנה (ערכת החדרים): יוסף שבחוץ נעול בכוונה, אחרת הוא הולך שם במקביל
+    try { const D = A('city').decks && A('city').decks(); if (D && D.locks && D.locks()) return 'rooms'; } catch { /* */ } // על גג או מרפסת: מביטים במשקפת, או עפים אחרי מטוס הנייר (r9-inside)
     return null;
   }
   function lockCheck(step) {

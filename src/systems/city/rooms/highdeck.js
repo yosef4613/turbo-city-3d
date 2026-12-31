@@ -11,6 +11,8 @@ import * as THREE from 'three';
 import { Geo, col } from '../geo.js';
 import { K } from '../materials.js';
 
+import { roofDeck } from './roofs.js';
+
 const DEFS = import.meta.glob('./*.deck.js', { eager: true });
 
 export function withHighDecks(lm, { world, env, ctx }) {
@@ -26,7 +28,7 @@ export function withHighDecks(lm, { world, env, ctx }) {
     toast: (t, icon = 'info', ms = 3800) => call('ui', 'toast', t, { icon, ms }),
     menu(title, options) { menu = { id: 'deck:' + ++menuN, options }; call('ui', 'choice', menu.id, title, options.map((o, i) => ({ id: i, label: o.label, item: o.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'auto' }); },
     pay(n) { if (call('economy', 'spend', n, 'deck:' + (cur && cur.id)) === false) { D.toast(`אין מספיק כסף — ₪${n}`, 'coin'); return false; } return true; },
-    scope(o) { sc = { x: o.x, y: o.y, z: o.z, yaw0: o.yaw, yaw: o.yaw, pitch: o.pitch ?? -0.12 }; call('player', 'setControlEnabled', false); hint({ keys: ['←', '→', '↑', '↓'], text: 'משקפת — לכוון', sub: 'F — לסיים' }); },
+    scope(o) { sc = { x: o.x, y: o.y, z: o.z, yaw0: o.yaw, yaw: o.yaw, pitch: o.pitch ?? -0.12, fov: o.fov || 16 }; call('player', 'setControlEnabled', false); hint({ keys: ['←', '→', '↑', '↓'], text: o.fov ? 'להסתכל סביב' : 'משקפת — לכוון', sub: 'F — לסיים' }); },
     leave(x, z, heading = 0) { close(); call('player', 'teleport', x, z, heading); },
     room(id, o) { close(); return lm.rooms ? lm.rooms.enter(id, { force: true, keep: true, ...o }) : false; },
   };
@@ -34,7 +36,7 @@ export function withHighDecks(lm, { world, env, ctx }) {
 
   ctx.on('player:enter-vehicle', () => { if (cur) close(); }); // r5-fly: עולים למסוק שעל המנחת
   function open(id, o = {}) {
-    const d = defs.get(id); if (!d || cur) return false;
+    const d = defs.get(id) || (/^roof_\d+$/.test(id) ? roofDeck(+id.slice(5), { world, env, ctx }) : null); if (!d || cur) return false; // roof_<בניין> — גג של בניין רגיל, נוצר כשעולים אליו
     if (call('player', 'mode') === 'drive') call('player', 'exit');
     cur = d; fresh = 2; D.t = 0;
     const vr = d.variant ? d.variant() : 0; if (d._geo && d._vr !== vr) { d._geo.dispose(); d._geo = null; } d._vr = vr; // variant() — מה שמשתנה בין ביקורים (המסוק של המלון)
@@ -49,7 +51,7 @@ export function withHighDecks(lm, { world, env, ctx }) {
   function close() {
     if (!cur) return false; const d = cur; endScope(); hint(null); if (menu) { call('ui', 'closeChoice', menu.id); menu = null; }
     if (d.close) { try { d.close(D); } catch { /* */ } }
-    if (mesh) { call('render', 'remove', mesh); mesh = null; }
+    if (mesh) { call('render', 'remove', mesh); mesh = null; if (d.once && d._geo) { d._geo.dispose(); d._geo = null; } }
     cur = null; call('player', 'setPlatform', null); ctx.emit('decks:close', { id: d.id }); return true;
   }
   function endScope() { if (!sc) return; sc = null; call('render', 'setCameraOverride', null); call('player', 'setControlEnabled', true); hint(null); }
@@ -68,16 +70,17 @@ export function withHighDecks(lm, { world, env, ctx }) {
         sc.pitch = Math.max(-0.7, Math.min(0.2, sc.pitch + ((I.down('up') ? 1 : 0) - (I.down('down') ? 1 : 0)) * 0.4 * dt));
         if (I.pressed('action') || I.pressed('use')) { I.consume('action'); I.consume('use'); endScope(); } return;
       }
-      if (menu || fresh > 0) { fresh--; hint(null); return; }
+      if (menu || fresh > 0 || (cur.busy && cur.busy())) { fresh--; hint(null); return; }
       const a = near(); if (!a) { hint(null); return; }
-      hint({ keys: ['F'], text: typeof a.text === 'function' ? a.text(D) : a.text, sub: a.sub || '' });
+      hint({ keys: ['F'], text: typeof a.text === 'function' ? a.text(D) : a.text, sub: typeof a.sub === 'function' ? a.sub(D) : a.sub || '' });
       if (I.pressed('action')) { I.consume('action'); run(a); }
     } catch (e) { ctx.warn('מרפסת: ' + (e && e.message)); }
   };
   lm.frame = function (...a) {
     if (pf) pf.apply(lm, a);
-    if (sc) { const c = Math.cos(sc.pitch); call('render', 'setCameraOverride', { x: sc.x, y: sc.y, z: sc.z, lx: sc.x + Math.sin(sc.yaw) * c * 10, ly: sc.y + Math.sin(sc.pitch) * 10, lz: sc.z - Math.cos(sc.yaw) * c * 10, fov: 16 }); }
+    if (cur && cur.frame && !sc) { try { cur.frame(D); } catch (e) { if (!cur.err) { cur.err = 1; ctx.warn('מרפסת: ' + (e && e.message)); } } }
+    if (sc) { const c = Math.cos(sc.pitch); call('render', 'setCameraOverride', { x: sc.x, y: sc.y, z: sc.z, lx: sc.x + Math.sin(sc.yaw) * c * 10, ly: sc.y + Math.sin(sc.pitch) * 10, lz: sc.z - Math.cos(sc.yaw) * c * 10, fov: sc.fov }); }
   };
-  lm.decks = { open, close, active: () => (cur ? cur.id : null), list: () => [...defs.keys()], def: (id) => defs.get(id) || null, actions: () => (cur ? (cur.actions || []).map((a) => ({ id: a.id, x: a.x, z: a.z })) : []), run: (id) => { const a = cur && (cur.actions || []).find((q) => q.id === id); if (!a) return false; run(a); return true; }, scoping: () => !!sc };
+  lm.decks = { open, close, active: () => (cur ? cur.id : null), name: () => (cur ? cur.name : ''), list: () => [...defs.keys()], def: (id) => defs.get(id) || null, actions: () => (cur ? (cur.actions || []).map((a) => ({ id: a.id, x: a.x, z: a.z })) : []), run: (id) => { const a = cur && (cur.actions || []).find((q) => q.id === id); if (!a) return false; run(a); return true; }, scoping: () => !!sc, locks: () => !!sc || !!(cur && cur.busy && cur.busy()) };
   return lm.decks;
 }
