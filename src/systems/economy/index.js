@@ -84,6 +84,7 @@ export default function create() {
   const jobXp = () => { let xp = 0; for (const s of Object.values(jobs)) xp += s.xp || 0; return xp; };
   // נעילת נכס (model.js assetLock). story — קנייה מהסיפור או מבדיקה (buyBusiness): בלי התנאי של משימה 2
   const lockOf = (a, story) => assetLock(cfg, a, { ready: story || isUnlocked(cfg.businesses.firstNeed.unlock), chapter: cur(), xp: jobXp() });
+  const priceOff = (p, off) => (off > 0 ? Math.round((p * (1 - Math.min(0.08, off))) / 10) * 10 : p);
   function lockReason(unlock, ch, price) {
     if (unlock && !isUnlocked(unlock)) return UNLOCK_TEXT[unlock] || 'עוד לא נפתח';
     if (ch && cur() < ch) return `נפתח בפרק ${ch}`;
@@ -332,15 +333,18 @@ export default function create() {
     vehicleCatalog,
     ownedVehicles,
     // opts (סוכנות הרכב): {pose — איפה הרכב מחכה, color — הצבע שעמד בתצוגה}
+    // off — הנחה (עד 8%): מגרש היבוא (r9-import)
+    vehiclePrice(id, off = 0) { const m = carById(id); return m ? priceOff(m.price, off) : null; },
     buyVehicle(id, opts = {}) {
       const m = carById(id);
       if (!m || m.owned || ownedCars.has(id)) return false;
-      if (lockReason('garage', m.chapter, m.price)) return false;
-      change(-m.price, 'vehicle:' + id, 'vehicle');
+      const price = priceOff(m.price, opts.off);
+      if (lockReason('garage', m.chapter, price)) return false;
+      change(-price, 'vehicle:' + id, 'vehicle');
       ownedCars.add(id);
       if (/^#[0-9a-f]{6}$/i.test(opts.color || '')) carPaint[id] = opts.color;
       const vid = spawnOwned(id, opts.pose);
-      ctx.emit('garage:vehicle', { id, type: resolveType(m), price: m.price, vid: vid || undefined });
+      ctx.emit('garage:vehicle', { id, type: resolveType(m), price, vid: vid || undefined });
       return true;
     },
     // הוצאת רכב שבבעלותך מהמוסך (הוא מחכה בחניה). enter — השחקן נכנס אליו: רק ליד המוסך או ליד הרכב עצמו, וכשעומדים

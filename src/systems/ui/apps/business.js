@@ -5,8 +5,9 @@
 // עסק עם כמה סניפים: במסך שלו שתי בחירות — הסניף הקרוב, או כל הרשת — ורשימת הסניפים במסך 'bizbranches' (לפי המרחק: קנייה, ניווט ומכירה).
 // ה-DOM נבנה רק באירוע (business:* / money:changed / clock:hour → refresh), לא בכל פריים.
 import './apps.css';
-import { loadLogos, logoEl } from './brands.js';
+import { setMoving, loadLogos, logoEl } from './brands.js';
 import { nearestRoad } from '../mapdata.js';
+import { SHOP_GROUPS, groupOf } from '../../city/shop_groups.js';
 
 const FEE = 0.1; // העמלה על איסוף מרחוק (econ.json: businesses.remoteFee)
 const NEAR_R = 45; // ליד העסק — בלי עמלה (econ.json: businesses.collectRadius)
@@ -22,6 +23,7 @@ export default function create(K) {
   const many = (b) => b.total > 1;
   const brandVars = (b) => { const c = b.colors || {}; return { '--bd': c.deep || tok['tc-bg'], '--ba': c.accent || tok['tc-gold'], '--bl': c.light || tok['tc-ink'] }; };
   const logo = (b, w, hh, cls) => logoEl(b.brand || b.id, w, hh, b.colors, b.name, cls, ':' + b.id);
+  setMoving(() => U.api('player', 'mode') !== 'foot' && Math.abs((U.api('player', 'position') || {}).speed || 0) > 0.6);
   const ensureLogos = () => loadLogos(() => { if (onView()) K.rerender(); });
   // "דירת גג — שדרת המערב 12": השם לחוד והכתובת לחוד
   const short = (b) => b.name.split(' — ')[0];
@@ -31,6 +33,7 @@ export default function create(K) {
   const abtn = (parts, on, cls, icon) => { const b = btn('', on, cls, icon); b.querySelector('span').replaceChildren(...parts); return b; };
   const TABS = [['own', 'שלי'], ['biz', 'עסקים'], ['apt', 'דירות'], ['office', 'משרדים'], ['company', 'חברות'], ['home', 'בתים']]; // בתים — לגור בהם (shared/homes.js): לא נספרים בנכסים
   let tab = null; // הלשונית הפתוחה (נשמרת עד סגירת הדף)
+  let kind = 'all'; // סוג העסקים שמוצג בלשונית "עסקים" (city/shop_groups.js)
   let lastView = null; // איזה מסך שלי צויר אחרון (לשחזור המקום ברשימה רק בחזרה מפרטי עסק)
 
   // ליד העסק? (אז האיסוף מלא, בלי עמלה)
@@ -92,7 +95,7 @@ export default function create(K) {
     return [h('div', { class: 'bz-offers' }, offer(near.bid, 'pin', 'הסניף הקרוב', placeOf(near).street + ' · ' + far(near.d), one),
       all.n > 1 ? offer('all', 'shop', b.have ? 'כל מה שנשאר — ' + all.n + ' סניפים' : 'כל הרשת — ' + all.n + ' סניפים', '10% הנחה על הכול ביחד', all) : null)];
   }
-  const share = (b) => h('div', { class: 'ph-card bz-share' }, h('div', { class: 'bz-box-h' }, h('b', {}, b.full ? 'בעל הרשת — כל ' + b.total + ' הסניפים שלך' : ['יש לך ', num(b.have), ' מתוך ', num(b.total), ' סניפים']), b.full ? h('small', { text: 'קופה אחת לכולם' }) : null),
+  const share = (b) => h('div', { class: 'ph-card bz-share' }, h('div', { class: 'bz-box-h' }, h('b', {}, b.full ? 'בעל הרשת — כל ' + b.total + ' הסניפים שלך' : ['יש לך ', num(b.have), ' מתוך ', num(b.total), ' סניפים']), b.extra ? h('small', { text: 'ועוד הכנסה של ' + b.extra + ' סניפים ותיקים' }) : b.full ? h('small', { text: 'קופה אחת לכולם' }) : null),
     h('div', { class: 'meter' }, h('i', { style: { width: Math.round((b.have / b.total) * 100) + '%' } })));
   let show = 'sale'; // הלשונית ברשימת הסניפים: 'sale' / 'own'
   function branchView(v) {
@@ -267,7 +270,9 @@ export default function create(K) {
       return h('button', { class: 'bz-tab tc-interactive' + (tab === id ? ' on' : ''), data: { nav: '1', id: 'tab_' + id, tab: id }, on: { click: () => { tab = id; keepScroll = 0; K.rerender(); } } }, h('span', { text: name }), h('small', {}, num(cnt)));
     }))];
     if (tab === 'home') { keepScroll = 0; lastView = 'business'; return out.concat(homesView()); }
-    const show = tab === 'own' ? own : all.filter((b) => b.group === tab).sort((a, b) => (b.owned - a.owned) || (b.available - a.available) || (a.chapter - b.chapter) || (a.price - b.price));
+    const inKind = (b) => tab !== 'biz' || kind === 'all' || (groupOf(b.brand) || {}).id === kind;
+    if (tab === 'biz') out.push(h('div', { class: 'bz-kinds' }, ...[{ id: 'all', name: 'הכול' }, ...SHOP_GROUPS.filter((g) => all.some((b) => b.group === 'biz' && g.brands.includes(b.brand)))].map((g) => h('button', { class: 'bz-kind tc-interactive' + (kind === g.id ? ' on' : ''), data: { nav: '1', id: 'kind_' + g.id, kind: g.id }, text: g.name, on: { click: () => { kind = g.id; keepScroll = 0; K.rerender(); } } }))));
+    const show = tab === 'own' ? own : all.filter((b) => b.group === tab && inKind(b)).sort((a, b) => (b.owned - a.owned) || (b.available - a.available) || (a.chapter - b.chapter) || (a.price - b.price));
     if (!show.length) out.push(empty('shop', 'עוד אין לך נכסים. הראשון עולה פחות מ-₪500, ומחזיר את עצמו תוך שעה אמיתית.'));
     let lock = 0;
     for (const b of show) {

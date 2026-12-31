@@ -4,7 +4,9 @@
 // השחקן עלה לרכב באמצע — הוא שלו, והמקום נשאר ריק עד שמתרחקים.
 import { createStanders } from '../peds/standers.js';
 import { makeLook } from '../peds/sim.js';
-import { BUSES, STATION, TRUCKS, bayU, stW } from '../../shared/depots.js';
+import { buildBarriers } from '../city/airport/landside/barrier.js';
+import { createWash } from './wash.js';
+import { BUSES, GATE_ARMS, STATION, TRUCKS, bayU, stW } from '../../shared/depots.js';
 
 const TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), cl = (v, a, b) => (v < a ? a : v > b ? b : v), D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const g = (u, v) => stW(u, v), GZ = BUSES.gate.z, TX = TRUCKS.gate.x;
@@ -33,6 +35,24 @@ function smooth(P) {
   o.push(P[P.length - 1]); return o;
 }
 
+// בלי פרסומת על הדופן (city/brands/wraps.js): מה שנראה בחניה הוא מה שנוסע
+const plain = (V, vid) => { const o = vid && V.object3d ? V.object3d(vid) : null; if (o) o.userData.noWrap = true; return vid; };
+
+/** המחסומים: נפתחים כשרכב נע (או השחקן, גם ברגל) מתקרב לצד שלהם, ונסגרים כשהוא התרחק */
+function createGates(ctx, call) {
+  let mat = null; const L = GATE_ARMS.map((q) => { const B = buildBarriers(q.arms.map((a) => ({ ...a, y: call('world', 'heightAt', a.x, a.z) + 1.18 })), { len: q.len, mat }); mat = B.mat; B.group.name = 'depot-barriers'; B.group.visible = false; call('render', 'add', B.group); return { q, B, want: [false, false] }; }); let t = 0;
+  // הזרוע פונה לנתיב שלה: פתוחה למי שבנתיב הזה, עד 14 מ' (ועוד קצת במהירות) לפני ועד 7 מ' אחרי שעבר
+  const hit = (a, x, z, sp) => { const s = Math.sin(a.yaw), c = Math.cos(a.yaw), v = (x - a.x) * s + (z - a.z) * c, u = Math.abs((x - a.x) * c - (z - a.z) * s); return v > -1.2 && v < 7.5 && u < 11 + Math.min(12, sp * 0.9); };
+  return {
+    mat, state: () => L.map((g) => ({ id: g.q.id, open: g.B.state() })),
+    update(dt) {
+      if ((t -= dt) <= 0) { t = 0.15; const p = call('player', 'position'), inV = !!call('player', 'vehicle'); let list = null; for (const g of L) { const d = p ? Math.hypot(p.x - g.q.x, p.z - g.q.z) : 1e9; g.B.group.visible = d < 210; if (d > 230) { g.want.fill(false); continue; } list = list || call('vehicles', 'list') || []; g.q.arms.forEach((a, i) => { let on = !inV && hit(a, p.x, p.z, 0) && d < 12; for (let k = 0; k < list.length && !on; k++) { const v = list[k]; on = (Math.abs(v.speed) > 0.4 || v.driver === 'player') && hit(a, v.x, v.z, Math.abs(v.speed)); } g.want[i] = on; }); } }
+      for (const g of L) g.B.update(dt, 0, 0, g.want);
+    },
+    dispose() { for (const g of L) { call('render', 'remove', g.B.group); for (const m of g.B.group.children) { m.geometry.dispose(); m.dispose(); } } if (mat) mat.dispose(); },
+  };
+}
+
 export function createLive(ctx) {
   const V = () => ctx.api('vehicles'), C = () => ctx.api('city'), call = (id, fn, ...a) => { const A = ctx.api(id); return A && typeof A[fn] === 'function' ? A[fn](...a) : undefined; };
   const rng = ctx.rng ? ctx.rng('depots') : { next: Math.random }, rnd = (a, b) => a + (b - a) * rng.next(), runs = [], empty = {}; let next = 6, folk = null, time = 0, last = null, off = false;
@@ -42,7 +62,7 @@ export function createLive(ctx) {
     const S = SITES[id], legs = S[dir](slot).map((l) => ({ d: l.d, p: smooth(l.p) })), sp = V().spec(slot.type) || {}, wb = sp.wb || (sp.d && sp.d.wb) || slot.L * 1.05, h0 = dir === 'out' ? slot.h : Math.atan2(legs[0].p[2][0] - legs[0].p[0][0], -(legs[0].p[2][1] - legs[0].p[0][1]));
     const x = legs[0].p[0][0], z = legs[0].p[0][1]; if (V().list().some((v) => Math.hypot(v.x - x, v.z - z) < slot.L + 5 && v.id !== slot.vid) && dir === 'in') return false;
     if (dir === 'out') { if (slot.vid || !slot.on || !C().parkedHold(slot, true)) return false; }
-    const vid = V().spawn(slot.type, { x, z, heading: h0 }, { driver: 'none', color: slot.hex, plate: slot.plate }); if (!vid) { if (dir === 'out') C().parkedHold(slot, false); return false; }
+    const vid = V().spawn(slot.type, { x, z, heading: h0 }, { driver: 'none', color: slot.hex, plate: slot.plate }); plain(V(), vid); if (!vid) { if (dir === 'out') C().parkedHold(slot, false); return false; }
     if (V().setLocked) V().setLocked(vid, true, 'האוטובוס בנסיעה'); if (dir === 'in') empty[id].splice(empty[id].indexOf(slot), 1);
     runs.push({ id, slot, dir, vid, legs, k: 0, i: 0, x, z, h: h0, v: 0, wb, t: 0, wait: dir === 'out' ? 1.4 : 0, stuck: 0, half: slot.L }); return true;
   }
@@ -55,7 +75,7 @@ export function createLive(ctx) {
   function end(r, how) {
     const i = runs.indexOf(r); if (i >= 0) runs.splice(i, 1); const E = empty[r.id] || (empty[r.id] = []);
     if (how === 'taken') { E.push(r.slot); return; } // השחקן לקח
-    if (how === 'road') { const v = V().get(r.vid); V().despawn(r.vid); if (v) call('traffic', 'spawnAi', r.slot.type, { x: v.x, z: v.z, heading: v.heading }, { color: r.slot.hex, behavior: 'cruise' }); E.push(r.slot); return; }
+    if (how === 'road') { const v = V().get(r.vid); V().despawn(r.vid); if (v) plain(V(), call('traffic', 'spawnAi', r.slot.type, { x: v.x, z: v.z, heading: v.heading }, { color: r.slot.hex, behavior: 'cruise' })); E.push(r.slot); return; }
     V().despawn(r.vid); if (how === 'parked') C().parkedHold(r.slot, false, true); else if (r.dir === 'out') C().parkedHold(r.slot, false); else E.push(r.slot);
   }
   function step(r, dt, list, pos) {
@@ -72,7 +92,7 @@ export function createLive(ctx) {
     const dx = P[j][0] - ax, dz = P[j][1] - az, ld = Math.max(0.6, Math.hypot(dx, dz)), al = wrap(Math.atan2(dx, -dz) - r.h - (d < 0 ? Math.PI : 0)), kap = cl((2 * Math.sin(al)) / ld, -0.93 / r.wb, 0.93 / r.wb), st = Math.atan(kap * r.wb);
     const stop = blocked(r, list, pos); r.stuck = stop ? r.stuck + dt : 0; const want = stop ? 0 : Math.min(d < 0 ? 1.9 : 6.4 - 4.4 * Math.min(1, Math.abs(st) / 0.55), stall ? 0.45 + Math.max(0, left) * 0.55 : 9);
     r.v += cl(want - r.v, -3.4 * dt, 1.3 * dt); const m = r.v * d * dt; r.h = wrap(r.h + Math.abs(m) * kap); ax += Math.sin(r.h) * m; az -= Math.cos(r.h) * m; r.x = ax + Math.sin(r.h) * rear; r.z = az - Math.cos(r.h) * rear;
-    V().carry(r.vid, { x: r.x, z: r.z, heading: (r.h + TAU) % TAU, speed: r.v * d }, dt); if (r.stuck > 40 || r.t > 150) end(r, 'gone');
+    V().carry(r.vid, { x: r.x, z: r.z, heading: (r.h + TAU) % TAU, speed: r.v * d }, dt); if (r.stuck > 40 || r.t > 150) { const q = call('player', 'position'); if (r.t > 600 || !q || Math.hypot(q.x - r.x, q.z - r.z) > 90) end(r, 'gone'); } // חסמו לו את הדרך: מחכה, ולא נעלם לעיני השחקן
   }
   function send(id, dir, pos = null) {
     const E = empty[id] || (empty[id] = []), L = dir === 'in' ? E.filter((s) => !s.vid) : slotsOf(id).filter((s) => s.on && !s.vid && !held(s) && (!pos || Math.hypot(s.x - pos.x, s.z - pos.z) > 9)); if (!L.length) return false; return begin(id, L[Math.floor(rng.next() * L.length)], dir);
@@ -87,16 +107,18 @@ export function createLive(ctx) {
     add(13.4, 5.9, Math.PI + 0.2); add(12.4, 6.1, Math.PI - 0.3); add(32.6, 5.9, Math.PI); // מסתכלים בלוח
     folk = createStanders(L, 'depot-people'); folk.n = L.length; call('render', 'add', folk.group);
   }
+  const gates = createGates(ctx, call), wash = createWash(ctx, gates.mat);
   return {
+    gates: () => gates.state(), washing: () => wash.state(),
     runs: () => runs.map((r) => ({ site: r.id, dir: r.dir, vid: r.vid, x: r.x, z: r.z, h: r.h, v: r.v, k: r.k, i: r.i, n: r.legs[r.k].p.length, stuck: r.stuck, sx: r.slot.x, sz: r.slot.z })), send, people: () => (folk ? folk.n : 0), clear,
     update(dt, site) {
-      time += dt; if (site !== last) { if (last && !site && !runs.length) clear(); last = site; next = Math.min(next, 5); }
+      time += dt; gates.update(dt); wash.update(dt); if (site !== last) { if (last && !site && !runs.length) clear(); last = site; next = Math.min(next, 5); }
       if (runs.length) { const list = V().list(), p = call('player', 'position'), foot = p && !call('player', 'vehicle') ? p : null; for (const r of runs.slice()) step(r, dt, list, foot); }
       if (!site || off) return; if (site === STATION.id && !folk) people();
       if ((next -= dt) <= 0) { const p = call('player', 'position'), S = SITES[site], mine = runs.filter((r) => r.id === site), E = empty[site] || (empty[site] = []); next = rnd(...S.every); if (mine.length) { next = 6; return; }
         const dir = E.length && (E.length > 1 || rng.next() < 0.6) ? 'in' : 'out', f = SITES[site].in({ x: 0, z: 0, h: 0, L: 6 })[0].p[0]; if (dir === 'in' && p && Math.hypot(p.x - f[0], p.z - f[1]) < 45) { next = 8; return; } send(site, dir, p); }
     },
-    frame() { if (!folk) return; const cam = call('render', 'camera'), near = last === STATION.id && cam && cam.layers.isEnabled(0); folk.group.visible = !!near; if (near) folk.frame(call('render', 'isNight') ? 1 : 0, time % 1000, cam.position); },
-    dispose() { clear(); if (folk) { call('render', 'remove', folk.group); folk.dispose(); } },
+    frame() { wash.frame(); if (!folk) return; const cam = call('render', 'camera'), near = last === STATION.id && cam && cam.layers.isEnabled(0); folk.group.visible = !!near; if (near) folk.frame(call('render', 'isNight') ? 1 : 0, time % 1000, cam.position); },
+    dispose() { clear(); gates.dispose(); wash.dispose(); if (folk) { call('render', 'remove', folk.group); folk.dispose(); } },
   };
 }

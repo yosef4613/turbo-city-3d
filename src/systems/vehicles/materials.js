@@ -206,7 +206,7 @@ uniform vec4 uDoorR;
 vec4 tcDoor(float k) { // (cos, sin, x הציר, z הציר)
   if (k < 0.5 || abs(k - 3.0) < 0.5) return vec4(1.0, 0.0, 0.0, 0.0);
   if (k > 5.5) {
-    if (k < 6.5) return vec4(1.0, 0.0, 0.0, 0.0);
+    if (k < 6.5 || k > 8.5) return vec4(1.0, 0.0, 0.0, 0.0);
     float st = k < 7.5 ? -1.0 : 1.0;
     return vec4(cos(uTrunk.z * st), sin(uTrunk.z * st), st * uTrunk.y, uTrunk.x);
   }
@@ -429,9 +429,10 @@ const PAINT_BASE = /* glsl */`
 	// לכלוך כביש: פס תחתון + התזה מאחורי הגלגלים; אבק על המשטחים העליונים כשהרכב שחוק
 	float tcLow = 1.0 - smoothstep( 0.02, 0.5, vOP.y - uLook.x + ( tcNz - 0.5 ) * 0.2 );
 	float tcSpray = max( max( tcArch( uArch[ 0 ], vOP ), tcArch( uArch[ 1 ], vOP ) ), max( tcArch( uArch[ 2 ], vOP ), tcArch( uArch[ 3 ], vOP ) ) );
-	float tcAmt = 0.1 + 0.9 * tcW;
-	float tcDirt = smoothstep( 0.1, 0.75, max( tcLow, tcSpray ) * tcAmt * 1.4 + ( tcNz - 0.5 ) * 0.55 * tcAmt ) * uLook.w * ( 1.0 - tcOcc );
-	float tcTop = smoothstep( 0.45, 0.9, tcN0.y ) * tcW * ( 0.25 + 0.3 * tcN1 ) * uLook.w * ( 1.0 - tcOcc );
+	// uLook.w (r9-depots): 0 — אחרי שטיפה, 1 — רגיל, מעל 1 — אבק דרכים שהצטבר בנסיעה (vehicles.wash)
+	float tcMud = min( uLook.w, 1.0 ), tcAmt = 0.1 + 0.9 * max( tcW, max( uLook.w - 1.0, 0.0 ) );
+	float tcDirt = smoothstep( 0.1, 0.75, max( tcLow, tcSpray ) * tcAmt * 1.4 + ( tcNz - 0.5 ) * 0.55 * tcAmt ) * tcMud * ( 1.0 - tcOcc );
+	float tcTop = smoothstep( 0.45, 0.9, tcN0.y ) * tcW * ( 0.25 + 0.3 * tcN1 ) * tcMud * ( 1.0 - tcOcc );
 	// מכות: אזור משופשף, שריטות, צבע יסוד וברזל חשוף במרכז
 	float tcDz = smoothstep( 0.12, 0.55, vDent + ( tcN2 - 0.5 ) * 0.25 ) * ( 1.0 - tcOcc );
 	float tcPr = smoothstep( 0.55, 0.82, vDent + ( tcN1 - 0.5 ) * 0.3 ) * ( 1.0 - tcOcc );
@@ -747,7 +748,8 @@ export function glassMaterial(env) {
 // כאן רק: גומי (מתכתיות 0, חספוס ≥ 0.86, כהה) לא שחור לגמרי, ותא הנוסעים (aGrp = 1) — סגור: מעט אור סביבה ובלי מראה.
 // (r6-bikes) uCrank = (זווית הדוושות, y ו-z של ציר הארכובה, פועל). aGrp 5 — הארכובה (מסתובבת), 6/7 — דוושה ימנית/שמאלית
 // (זזה במעגל ונשארת אופקית). לכל הרכבים חוץ מאופניים w=0 — ואותה תוכנית שיידר לכולם.
-const DETAIL_VS_PARS = DOOR_FN + 'attribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\nuniform vec4 uCrank;\n';
+// קוד 9 — הדפנות והרצפה של תא המטען: vLit = 1 כשהתא פתוח, ואז בלילה הן מוארות מהנורה שבתא (בלי מקור אור נוסף בסצנה)
+const DETAIL_VS_PARS = DOOR_FN + 'varying float vLit;\nattribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\nuniform vec4 uCrank;\n';
 const GRP_DOOR = 'floor(aGrp * 0.01 + 0.001)', GRP_OF = 'aGrp - 100.0 * ' + GRP_DOOR;
 const CRANK_N = /* glsl */`
 	if (uCrank.w > 0.5 && aGrp > 4.5 && aGrp < 5.5) {
@@ -768,7 +770,7 @@ const CRANK_P = /* glsl */`
 	}
 `;
 const NO_CRANK = { value: new THREE.Vector4(0, 0, 0, 0) };
-const DETAIL_FS_PARS = 'varying vec2 vMR;\nvarying float vGrp;\n';
+const DETAIL_FS_PARS = 'varying float vLit;\nvarying vec2 vMR;\nvarying float vGrp;\n';
 const DETAIL_COLOR = /* glsl */`
 	float tcInt = step( 0.5, vGrp ) * step( vGrp, 1.5 );
 	float tcRub = step( vMR.x, 0.05 ) * step( 0.86, vMR.y ) * step( max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), 0.05 );
@@ -798,13 +800,16 @@ const DETAIL_ENV = /* glsl */`
 function makeDetail(env, crank, door = SHUT) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMap: env || null });
   m.onBeforeCompile = edited('detail', (sh) => Object.assign(sh.uniforms, SH, { uCrank: crank, uDoor: door.uDoor, uDoorR: door.uDoorR, uTrunk: door.uTrunk }), (sh) => {
-    sh.vertexShader = `#define TC_VQ ${VQ}\n` + DETAIL_VS_PARS + rep(rep(sh.vertexShader, '#include <beginnormal_vertex>', doorN(GRP_DOOR) + CRANK_N), '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = ' + GRP_OF + ';' + DOOR_P + CRANK_P);
+    sh.vertexShader = `#define TC_VQ ${VQ}\n` + DETAIL_VS_PARS + rep(rep(sh.vertexShader, '#include <beginnormal_vertex>', doorN(GRP_DOOR) + CRANK_N), '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = ' + GRP_OF + '; vLit = step( 8.5, ' + GRP_DOOR + ' ) * smoothstep( 0.05, 0.6, abs( uTrunk.z ) );' + DOOR_P + CRANK_P);
     let fs = sh.fragmentShader;
     fs = parsAt(fs, TC_DIRECT);
     fs = rep(fs, '#include <color_fragment>', '#include <color_fragment>' + DETAIL_COLOR);
     fs = rep(fs, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = tcRgh;');
     fs = rep(fs, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = tcMet;');
     fs = rep(fs, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + DETAIL_ENV);
+    fs = rep(fs, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.86, 0.66 ) * ( 0.2 / ( 0.2 + dot( diffuseColor.rgb, vec3( 0.333 ) ) ) * vLit * tcNight() );');
+    // בתוך התא אין שמיים: בלי הגוון הכחול של אור הסביבה — השטיח אפור פחם
+    fs = rep(fs, '#include <opaque_fragment>', ' { vec3 lw = vec3( 0.2126, 0.7152, 0.0722 ); outgoingLight = mix( outgoingLight, diffuseColor.rgb * ( 1.3 * dot( outgoingLight, lw ) / max( dot( diffuseColor.rgb, lw ), 1e-3 ) ), 0.9 * vLit ); }\n#include <opaque_fragment>');
     sh.fragmentShader = `#define TC_VQ ${VQ}\n` + DETAIL_FS_PARS + fs;
   });
   m.customProgramCacheKey = () => 'tc3d-detail-q' + VQ;

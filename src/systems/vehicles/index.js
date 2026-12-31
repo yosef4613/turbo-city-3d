@@ -607,7 +607,7 @@ export default function create() {
     for (const [id, q] of trunks) {
       const v = list.get(id);
       if (!v) { trunks.delete(id); continue; }
-      const P = ctx.api('player'), p = P && P.positionInto ? P.positionInto(_tp) || _tp : P && P.position ? P.position() : null, back = v.info.len / 2, moving = Math.abs(v.speed || 0) > 0.5, drv = v.driver !== 'none';
+      const P = ctx.api('player'), p = P && P.positionInto ? P.positionInto(_tp) || _tp : P && P.position ? P.position() : null, back = (v.info.len / 2) * (v.info.ds && v.info.ds.frunk ? -1 : 1), moving = Math.abs(v.speed || 0) > 0.5, drv = v.driver !== 'none';
       q.idle += dt; if (q.shut > 0 && (q.shut -= dt) <= 0) q.want = 0;
       const o = originOf(v, _v), lx = p ? p.x - o.x : 99, lz = p ? p.z - o.z : 99, far = Math.hypot(lx + Math.sin(v.heading) * back, lz - Math.cos(v.heading) * back);
       if (q.want && (drv || moving || far > TRUNK_FAR || q.idle > 25)) q.want = 0;
@@ -658,7 +658,7 @@ export default function create() {
     spec(type) {
       const info = mkInfo(type);
       if (!info) return null;
-      return { colors: info.colors, ownPaint: ownPaint(type), hitch: info.hitch || null, tandem: info.tandem || 0, draft: info.b ? info.b.draft : undefined, len: info.len, w: info.w, h: info.h, wb: info.wb, mass: info.mass, vmax: info.vmax, seats: info.seats, kind: info.kind, name: info.name, power: info.power, drive: info.drive, bed: info.tow ? { gc: info.d.gc, w: info.d.W, head: info.d.hood + info.d.ws + info.d.roof + 0.1 - info.d.L / 2 } : undefined, group: PRIVATE.includes(info.id) ? 'private' : SERVICE.includes(info.id) ? 'service' : BOATS.includes(baseOf(info.id)) ? 'boat' : 'other', form: info.form || null, cat: catOf(info.id), base: info.base || null };
+      return { frunk: !!(info.ds && info.ds.frunk), colors: info.colors, ownPaint: ownPaint(type), hitch: info.hitch || null, tandem: info.tandem || 0, draft: info.b ? info.b.draft : undefined, len: info.len, w: info.w, h: info.h, wb: info.wb, mass: info.mass, vmax: info.vmax, seats: info.seats, kind: info.kind, name: info.name, power: info.power, drive: info.drive, bed: info.tow ? { gc: info.d.gc, w: info.d.W, head: info.d.hood + info.d.ws + info.d.roof + 0.1 - info.d.L / 2 } : undefined, group: PRIVATE.includes(info.id) ? 'private' : SERVICE.includes(info.id) ? 'service' : BOATS.includes(baseOf(info.id)) ? 'boat' : 'other', form: info.form || null, cat: catOf(info.id), base: info.base || null };
     },
     liftShow: (o) => createLiftShow({ ...o, gc: (mkInfo(resolveType(o.type) || o.type) || { d: {} }).d.gc }), // מתקן ההרמה והמכונאי של ההתקנה (lift_show.js)
     // r8-tuning: customFits(type) — מה המוסך יכול להתקין על הדגם (tune.js · fitsOf), או null
@@ -878,6 +878,9 @@ export default function create() {
       ctx.emit('vehicle:damaged', { vid: id, damage: 0 });
       return true;
     },
+    // wash(vid) → bool: הלכלוך של הדרך יורד מהצבע (המכות נשארות), וחוזר לאט בנסיעה · dirt(vid) — 0 נקי, 1 רגיל, עד 1.35 (r9-depots)
+    wash(id) { const v = list.get(id); if (!v || v.ph.boat) return false; v.mud = 0; v.washed = true; return true; },
+    dirt: (id) => { const v = list.get(id); return v ? v.mud ?? 1 : null; },
     // saveState(vid) → {type,x,z,heading,damage,color,livery,plate}|null — כל מה שהשמירה צריכה כדי להקים את הרכב מחדש (player)
     saveState(id) {
       const v = list.get(id);
@@ -1500,7 +1503,7 @@ export default function create() {
       if (!v) continue;
       if (v.sleep || v.kin || v.tier === 'towed' || v._coast || v._rest || v.info.kind === 'air') continue;
       collideStatic(v, statics, E, staticExtra(v));
-      if (v.driver === 'player') { if (v.ph.boat) hitShips(v); else hitTrains(v); }
+      if (v.driver === 'player') { if (v.ph.boat) hitShips(v); else { hitTrains(v); if (v.speed) { const m = v.mud ?? 1; v.mud = Math.min(1.35, m + (Math.abs(v.speed) * dt) / (m < 1 ? 4000 : 20000)); } } }
       if (v.tier === 'full') v.heading = headingOfQ(v.q);
       else if (v._sk === 1) { readSlow(v, v._s1 || (v._s1 = new Float64Array(8))); showSlow(v, 1); }
     }
@@ -1839,6 +1842,7 @@ export default function create() {
       if (vis.paint.envMapIntensity !== eI) vis.paint.envMapIntensity = eI;
       const wear = Math.max(0, v.damage - 0.3) * (v.destroyed ? 2 : 1), uw = vis.paint.userData.U.uWear;
       if (uw.value !== wear) uw.value = wear;
+      if (v.mud != null) { const L = vis.paint.userData.U.uLook.value; if (L.w > 0 || v.washed) { const q = Math.round(v.mud * 40) / 40; if (L.w !== q) L.w = q; } }
       if (v.destroyed && !vis.burnt) { vis.paint.color.set('#2a2624'); vis.burnt = true; }
       // גלגלים — r6-cpu: רחוק מ-150 מ' (כמה פיקסלים על המסך) מספיק כל פריים שלישי
       if (vis.wheels && d < 260 && (d < 150 || (frameNo + numOf(v)) % 3 === 0) && (!cam || d < 15 || inView(vis.grp.position, v.info))) {

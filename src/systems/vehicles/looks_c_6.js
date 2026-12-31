@@ -5,7 +5,7 @@ export const NEW = {
   celest: {
     q: 'VH-LX-61', name: 'סלון־על חשמלי "שחקים"', cat: 'lux', kind: 'car', seats: 4, mass: 2900, power: 480, vmax: 70, drive: 'awd', mu: 1.22, gears: 1, ev: true, colors: ['#5E7C93', '#23262A', '#7A1F2B', '#C9CED2', '#2F4A3E', '#B08D57'],
     d: { L: 5.52, W: 2.04, H: 1.45, wb: 3.3, of: 0.95, hood: 1.8, ws: 0.95, roof: 0.62, rw: 1.75, trunk: 0.4, nose: 0.82, belt: 0.98, tail: 1.0, gc: 0.13, wd: 0.79 }, tyre: 0.29,
-    ds: {
+    ds: { tailgate: 1,
       zf: 0.1, pf: 3.6, zr: 0.1, pr: 3, fl: 1.2, hl: 'slim', gr: 'none', tl: 'line', doors: 4, tumble: 0.22, rim: 'celest', noHead: 1, noTail: 1, feat: ['glassRoof', 'roofBlack', 'blackPillars'],
       nu: {
         zf: 0.5, pf: 3, zr: 0.62, pr: 2.7, liftF: 0.03, liftR: 0.1, tuck: 0.09, waist: 0.034, side: { lo: [0.2, 0.3], hi: [0.74, 0.8], a: 0.03, haunch: 0.06 }, rC: 0.085, bow: 0.16, bowR: 0.1, ridge: 0.2, sill: 0.09, kick: 0,
@@ -38,7 +38,7 @@ export const NEW = {
     q: 'VH-OF-61', name: 'באגי חוף "גלשן"', cat: 'suv', kind: 'car', seats: 2, mass: 650, power: 75, vmax: 39, drive: 'rwd', mu: 1.1, gears: 4, colors: ['#E0561A', '#1E7FB8', '#7A2FA0', '#2E9E57', '#D9A520', '#B3202A'],
     d: { L: 3.3, W: 1.75, H: 1.42, wb: 2.03, of: 0.62, hood: 0.98, ws: 0.17, roof: 0.93, rw: 0.08, trunk: 1.14, nose: 0.74, belt: 0.72, tail: 0.86, gc: 0.27, wd: 0.7 }, tyre: 0.29,
     doors: [[1.4, 2.08, 0.4, 0.8]],
-    ds: { nofit: ['spoiler', 'roof', 'skirt', 'bumper', 'exhaust'],
+    ds: { noTrunk: 1, nofit: ['spoiler', 'roof', 'skirt', 'bumper', 'exhaust'],
       zf: 0.1, pf: 2.4, zr: 0.1, pr: 2.6, fl: 0.6, hl: 'round', gr: 'none', tl: 'round', doors: 2, tumble: 0.04, rim: 'buggy', noHead: 1, noTail: 1, bare: 1, noGap: 1, feat: ['openTop'],
       nu: {
         zf: 0.38, pf: 2.2, zr: 0.4, pr: 2.6, liftF: 0.1, liftR: 0.1, tuck: 0.05, waist: 0.06, side: { lo: [0.2, 0.2], hi: [0.7, 0.7], a: -0.02, haunch: 0 }, rC: 0.07, bow: 0, ridge: 0.42, sill: 0.02,
@@ -115,13 +115,13 @@ function celest(h) {
   // שפת הזנב: להב דק וחד
   const n = near ? 14 : 4, xm = 0.79, zT = (x) => R(x, S.topR - 0.05)[2], yT = (x, o) => T(zT(x) - o + L / 2, x)[1], y0 = [yT(0, 0.2), yT(xm, 0.2)], y1 = [yT(0, 0.05), yT(xm, 0.05)];
   const tip = (u, v) => { const q = Math.abs(u - 0.5) * 2, x = (u - 0.5) * 2 * xm, k = q * q * q, e = 1 - k * k, zz = zT(x); return [x, lerp(lerp(y0[0], y0[1], k) + 0.001, lerp(y1[0] + 0.026, y1[1] + 0.003, k), v), lerp(zz - 0.2, zz + 0.05 * e, v)]; };
-  if (lod < 2) { h.put('paint', tip, n, 2, 0, UP); h.put('gloss', (u, v) => { const p = tip(u, 1); return [p[0], p[1] - v * 0.03, p[2] - v * 0.03]; }, n, 1, 0, [0, -0.5, 1]); }
+  if (lod < 2) h.onLid(() => { h.put('paint', tip, n, 2, 0, UP); if (near) h.put('paint', (u, v) => { const p = tip(u, v); return [p[0], p[1] - 0.004, p[2]]; }, 7, 1, 0, [0, -1, 0]); h.put('gloss', (u, v) => { const p = tip(u, 1); return [p[0], p[1] - v * 0.03, p[2] - v * 0.03]; }, n, 1, 0, [0, -0.5, 1]); });
 }
 
 /** פנס עבודה: בית שחור ועדשה שפונה לכיוון n (‎-1 קדימה) */
 function work(h, x, y, zz, w, t, n = -1, round = 0) {
   const a = { c: h.lin('#e9eef2'), mr: [0, 0.2], g: h.LG.aux };
-  if (round) h.cyl('black', x, y, zz, w / 2, w / 2, 0.09, 'z', h.lod ? 6 : 12); else h.box('black', x, y, zz, w, t, 0.08);
+  if (round) h.cyl('black', x, y, zz, w / 2, w / 2, 0.09, 'z', h.lod ? 6 : 8); else h.box('black', x, y, zz, w, t, 0.08);
   const zf = zz + n * 0.047;
   if (round) { h.disc('chrome', [x, y, zf - n * 0.002], [0, 0, n], w / 2, h.lod ? 6 : 12, w * 0.42); h.disc('drl', [x, y, zf], [0, 0, n], w * 0.42, h.lod ? 6 : 12); }
   else h.patch(h.B.lights, (u, v) => [x + (u - 0.5) * w * 0.88, y + (v - 0.5) * t * 0.7, zf], 1, 1, 0.001, a, [0, 0, n]);
@@ -200,7 +200,7 @@ function monster(h) {
   const { S, F, R, SD, T, z, L, FW, RW, UP, lod } = h, near = !lod, far = lod === 2, ax = S.AX, r = S.r, sg = near ? 5 : 4;
   const pipe = (P, q = 0.042, m = CAGE) => tube(h, m, P.map(([x, y, d]) => [x, y, z(d)]), q, sg);
   // סרנים, תיבות הילוכים וגל הינע
-  for (const da of ax) { h.cyl('metalD', 0, r, z(da), 0.1, 0.1, 1.74, 'x', near ? 12 : 5); if (!far) { h.ellipsoid('metalD', [0, r, z(da)], 0.26, 0.24, 0.27, [0, 0, 0], near ? 12 : 6, near ? 6 : 4); } if (near) { h.cyl('steel', 0, r, z(da + (da < 2 ? -0.26 : 0.26)), 0.14, 0.14, 0.05, 'z', 14); for (const sx of SX) h.cyl('steel', sx * 0.8, r, z(da), 0.17, 0.17, 0.08, 'x', 14); } }
+  for (const da of ax) { h.cyl('metalD', 0, r, z(da), 0.1, 0.1, 1.74, 'x', near ? 12 : 5); if (!far) { h.ellipsoid('metalD', [0, r, z(da)], 0.26, 0.24, 0.27, [0, 0, 0], near ? 8 : 6, near ? 5 : 4); } if (near) { h.cyl('steel', 0, r, z(da + (da < 2 ? -0.26 : 0.26)), 0.14, 0.14, 0.05, 'z', 10); for (const sx of SX) h.cyl('steel', sx * 0.8, r, z(da), 0.17, 0.17, 0.08, 'x', 10); } }
   tube(h, near ? 'steel' : '#8d9499', [[0, 0.86, z(ax[0] + 0.2)], [0, 1.08, z(2.15)], [0, 1.08, z(2.95)], [0, 0.86, z(ax[1] - 0.2)]], 0.05, sg);
   if (!far) h.box('black', 0, 1.2, z(2.5), 0.46, 0.34, 0.8);
   // שלדת צינורות: קורה תחתונה ועליונה בכל צד, עמודים ואלכסונים
@@ -217,7 +217,7 @@ function monster(h) {
       if (!far || q === m) coilover(h, [sx * 0.6, r + 0.08, z(da + q * 0.12)], [sx * 0.46, 1.62, z(da + q * 0.46)], near);
     }
   }
-  if (near) for (const d of D) for (const [x, y] of [[xl, lo(d)], [xu, yu]]) pipe([[-x, y, d], [x, y, d]], 0.032);
+  if (near) for (const d of D) for (const [x, y] of d === 1.75 || d === 3.5 ? [[xl, lo(d)], [xu, yu]] : [[xu, yu]]) pipe([[-x, y, d], [x, y, d]], 0.032);
   // פגושי צינור
   for (const [d, e] of far ? [] : [[0.12, 0.02], [5.18, 5.28]]) { pipe([[-0.86, 1.62, d], [-0.8, 1.36, e], [0.8, 1.36, e], [0.86, 1.62, d]], 0.05); if (near) for (const sx of SX) pipe([[sx * 0.3, 1.36, e], [sx * 0.3, 1.6, d]], 0.035); }
   if (!far) h.box('silver', 0, 1.24, z(0.2), 0.8, 0.3, 0.02, 0, 0.75);

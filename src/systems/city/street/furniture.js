@@ -8,6 +8,7 @@
 // סביב אמצע המדרכה — שם הולכי הרגל), לא בתוך בניין/מבנה, לא מול מקום במפה (POI, ‏5 מ'), ולא חופף לפנס, רמזור, תמרור, עץ,
 // שלט חוצות או פריט אחר. בלי התנגשות: כל פריט נשבר (city:prop-broken), כך שרכב לא נתקע.
 import { palmXZ, PALM_AXIS } from '../../../shared/palm.js';
+import { DEPOT_MOUTHS } from '../../../shared/depots.js';
 import { col, hash1, standY } from '../geo.js';
 import { CURB_H } from '../roads.js';
 import { KINDS, partsOf } from './furniture_kinds.js';
@@ -80,6 +81,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
   for (const id of ['city_square', 'mall', 'hospital', 'old_town_market']) { const p = (world.poi || []).find((q) => q.id === id); if (p) occupy(p.x + 18, p.z + 12, 1.6); } // עמודי "מוניות" (brands/local.js)
   // מקומות שהסיפור צריך פנויים (פרקים 1–2): פתח המוסך והקופה המכוסה, הכניסה לקניון, מטה המשטרה, האולם של גדעון
   for (const [x, z, r] of [[1419, 2184, 5], [1412, 2183, 4], [1404, 2183, 3.5], [2268, 1169, 5], [2281, 1172, 3], [2402.6, 1866.5, 3.5], [2426.7, 1730.5, 7]]) occupy(x, z, r);
+  for (const [x, z, r] of DEPOT_MOUTHS) occupy(x, z, r); // הכניסות לרכב של החניונים והרציפים (r9-depots)
   const blds = new Hash(24);
   for (const b of world.buildings || []) {
     if (!b.poly || b.poly.length < 3) continue;

@@ -6,6 +6,7 @@
 import { nearestRoad } from './mapdata.js';
 import { HOTEL } from '../city/rooms/hotel_plan.js';
 import { BUILD, farmW } from '../../shared/farm.js';
+import { groupOf } from '../city/shop_groups.js';
 
 export const CATS = [
   ['all', 'הכול'], ['shops', 'חנויות'], ['food', 'אוכל'], ['homes', 'בתים ווילות'], ['hotels', 'מלונות'],
@@ -67,9 +68,11 @@ const SHOP_LOOK = {
   bakery: [['food', 'shops'], 'shop', 'orange'], grocery: [['food', 'shops'], 'shop', 'green'], fish: [['food', 'shops'], 'fish', 'teal'], cellar: [['food', 'shops'], 'shop', 'sand'],
   cafe: [['food'], 'shop', 'orange'], restaurant: [['food'], 'shop', 'red'], icecream: [['food'], 'shop', 'pink'],
   hotel: [['hotels'], 'bed', 'sand'], garage: [['fuel'], 'wrench', 'gold'], fuelshop: [['fuel'], 'fuel', 'gold'],
-  bank: [['city'], 'coin', 'green'], post: [['city'], 'msg', 'red'], taxi: [['transport'], 'car', 'gold'],
+  greengrocer: [['food', 'shops'], 'shop', 'green'], bank: [['city'], 'coin', 'green'], post: [['city'], 'msg', 'red'], taxi: [['transport'], 'car', 'gold'],
 };
 const SHOP_DEFAULT = [['shops'], 'shop', 'pink'];
+// ולפי הקבוצה (city/shop_groups.js), כשלחדר אין שורה למעלה
+const GROUP_CAT = { market: ['food', 'shops'], fresh: ['food', 'shops'], fish: ['food', 'shops'], spice: ['food', 'shops'], bakery: ['food', 'shops'], cafe: ['food'], rest: ['food'], fast: ['food'], ice: ['food'], auto: ['fuel', 'shops'], hotel: ['hotels'], office: ['city'], bank: ['city'], post: ['city'] };
 
 // ===== מקומות עם דלת משלהם (לא בשני הרישומים למעלה) =====
 // כל פונקציה מחזירה רשומה, רשימה, או כלום (המקום לא קיים במשחק הזה / עוד לא נבנה)
@@ -106,6 +109,7 @@ const SPECIAL = [
     { id: 'sky_mast', name: 'ספינת האוויר "רוח טורבו"', note: 'סיבוב מעל העיר, רצפת זכוכית', cat: ['fun', 'transport'], icon: 'plane', tone: 'gold', outdoor: 'עולים במעלית שבמגדל', x: 917, z: 1860 },
     { id: 'sky_field', name: 'שדה הכדורים הפורחים', note: 'שיט מודרך, מירוץ, כדור משלך', cat: ['fun'], icon: 'plane', tone: 'orange', outdoor: 'ניגשים לביתן', x: 1662, z: 268 },
     { id: 'sky_school', name: 'בית הספר לצניחה', note: 'קורס קצר חינם', cat: ['fun', 'transport'], icon: 'plane', tone: 'blue', outdoor: 'ניגשים לדוכן', x: 2334, z: 3452 }] : null,
+  (A) => A('world', 'poi', 'import_lot') && { id: 'import_lot', name: 'מגרש היבוא', note: 'רכבים חדשים, ישר מהאונייה', cat: ['shops'], icon: 'car', tone: 'blue', outdoor: 'נכנסים בשער', x: 1393, z: 2856, nx: 0, nz: -1 }, // r9-import
   // המבצר: ברכב מגיעים לתחתית שביל הנחש; הפנים (בור המים והארמון) — ברגל משם
   (A) => { const F = A('city', 'fortress'); const d = F && F.spot('foot'); return at(d) && { id: 'fortress', name: 'מבצר הצוק', note: 'עולים ברגל', cat: ['fun'], icon: 'fortress', tone: 'sand', x: d.x, z: d.z }; },
   // הרכבל: פתח אולם התחנה (31.3 מ' לאורך הציר), ולא הנקודה שלפניו — שם עובר בתחנה העליונה מעקה של מרפסת התצפית
@@ -114,7 +118,7 @@ const SPECIAL = [
 
 // מילים שמחפשים ואינן בשם (r8-play): המקום נמצא גם לפיהן
 const TAGS = [
-  [/^funpark$/, 'שעשועים לונה פארק גלגל ענק ענקי מתקנים קרוסלה רכבת הרים מתנגשות מגדל נפילה מזח'], [/^safari$/, 'חיות גן חיות אריה אריות פיל פילים גירפה גירפות זברה קרנף ג׳יפ'],
+  [/^import_lot$/, 'רכבים חדשים יבוא נמל אונייה מכוניות קנייה הנחה מגרש'], [/^funpark$/, 'שעשועים לונה פארק גלגל ענק ענקי מתקנים קרוסלה רכבת הרים מתנגשות מגדל נפילה מזח'], [/^safari$/, 'חיות גן חיות אריה אריות פיל פילים גירפה גירפות זברה קרנף ג׳יפ'],
   [/^dive$/, 'צלילה לצלול צולל שונית אלמוגים מתחת למים שנורקל אונייה טבועה'], [/^north_/, 'צפון יער אגם כפר טבע טיול'], [/^north_rally$/, 'מירוץ מרוץ עפר שטח'], [/^north_lookout$/, 'תצפית נוף הר טלסקופ'],
   [/^sky_mast$/, 'צפלין ספינת אוויר טיסה נוף מצנח'], [/^sky_field$/, 'כדור פורח בלון כדורים טיסה'], [/^sky_school$/, 'צניחה מצנח צנחן קפיצה'],
   [/^room_aquarium$/, 'דגים ים כרישים צבים מנהרה'], [/^room_library$/, 'ספרים לקרוא'], [/^room_choco$/, 'שוקולד ממתקים מפעל'], [/^room_icefactory$/, 'גלידה מפעל'], [/^room_printhouse$/, 'דפוס עיתון הדפסה'], [/^room_pitstop$/, 'צמיגים מוסך מירוץ'],
@@ -165,9 +169,9 @@ export function collect(U) {
     const M = out.find((r) => r.id === 'mall'); // sign — מה ששלך במקום שלא כולו שלך: גם הוא מסומן במפה
     if (M) { M.mine = !!A('economy', 'own', 'mall'); M.sign = M.mine ? 'שלך' : inMall ? (inMall === 1 ? 'סניף אחד שלך' : inMall + ' סניפים שלך') : ''; }
     for (const d of inside.open()) {
-      const L = SHOP_LOOK[d.room] || SHOP_DEFAULT;
+      const G = groupOf(d.brand), L = SHOP_LOOK[d.room] || (G ? [GROUP_CAT[G.id] || ['shops'], G.icon, G.tone] : SHOP_DEFAULT);
       // הסף: כמו ב-city/inside (0.35 מ' לפני השלט)
-      push({ id: 'shop_' + d.bid, group: 'shop_' + d.brand, brand: d.brand, src: 'shop', ref: d.bid, name: d.name, cat: L[0], icon: L[1], tone: L[2],
+      push({ id: 'shop_' + d.bid, group: 'shop_' + d.brand, brand: d.brand, kind: G, tags: G ? G.name + ' ' + (d.kind || '') : '', src: 'shop', ref: d.bid, name: d.name, cat: L[0], icon: L[1], tone: L[2],
         x: d.x - d.nx * 0.35, z: d.z - d.nz * 0.35, nx: d.nx, nz: d.nz, mine: mine.has(d.bid), shut: wanted ? 'המשטרה מחפשת אותך' : '' });
     }
   }
@@ -200,7 +204,8 @@ export function matches(U, r, q) {
   const words = norm(q).split(/\s+/).filter(Boolean);
   if (!words.length) return 1;
   const name = norm(r.name);
-  if (words.every((w) => name.includes(w))) return 2; // בשם — ראשון ברשימה
+  const own = norm([r.name, r.tags, tagsOf(r.id)].join(' ')).split(/[^\p{L}\d]+/u); if (words.every((w) => w.length > 2 && own.includes(w))) return 3; // מילה שלמה: "גלגל" הוא הגלגל הענק, ורק אחריו "שני גלגלים"
+  if (words.every((w) => name.includes(w))) return 2; // בשם — לפני רובע וקטגוריה
   const hay = name + ' ' + norm([districtOf(U, r), ...catsOf(r).map((c) => CAT_NAME[c]), r.note, r.outdoor, r.tags, tagsOf(r.id)].join(' '));
   return words.every((w) => hay.includes(w)) ? 1 : 0;
 }

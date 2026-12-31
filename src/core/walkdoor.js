@@ -43,15 +43,28 @@ export function arrive(at, out, side = 'enter', dist = DOOR.ARRIVE) {
 export const POLICE_SHUT = 'סגור — המשטרה מחפשת אותך';
 const ask = (ctx, id, fn, ...a) => { try { const s = ctx.api(id); return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
 let asking = false, goalT = null, goalTick = NaN, goalMs = -1e9;
+// מעמיסים או פורקים עכשיו (r8-trunk; missions/engine.js קובע בכל צעד): דלתות שבחוץ לא מגיבות ולא מזמינות להיכנס — מי שעם ארגז ביד
+// ליד תחנת הכיבוי נבלע פנימה. חוץ מהמבנה שהמשימה שולחת אליו: היעד בפתח עצמו, או מעבר לסף שלו.
+let working = false;
+export const doorWork = (on) => { working = !!on; };
+const workShut = (ctx, d) => {
+  if (!working) return false;
+  const t = goalPoint(ctx); if (!t || !Number.isFinite(t.x)) return true;
+  const ax = t.x - d.x, az = t.z - d.z, f = ax * d.nx + az * d.nz, side = Math.abs(-ax * d.nz + az * d.nx);
+  return !(Math.hypot(f, Math.max(0, side - d.w)) < 1.6 || (f < -0.3 && f > -25 && side < 12));
+};
 /** המשימה הפעילה שולחת עכשיו אל אחת הנקודות האלה ([{x, z}]) */
 export function doorGoal(ctx, spots) {
+  const t = goalPoint(ctx);
+  return !!t && Number.isFinite(t.x) && spots.some((d) => Math.hypot(d.x - t.x, d.z - t.z) < DOOR.GOAL_R);
+}
+function goalPoint(ctx) {
   // המשימה עצמה שואלת לפעמים "הדלת נעולה?" (rooms.places → shut) כדי לקבוע את היעד. בלי asking השאלות קוראות זו לזו בלי סוף, והמשחק קופא.
   // המטמון: חישוב אחד לכל הדלתות באותו צעד (ולכל היותר 50 מ"ש, כשהשעון עומד)
-  if (asking) return false;
+  if (asking) return null;
   const now = nowMs(), tick = ctx.clock ? ctx.clock.t : now;
   if (tick !== goalTick || now - goalMs > 50 || now < goalMs) { goalT = null; asking = true; try { const a = ask(ctx, 'missions', 'active'); goalT = (a && a.target) || null; } finally { asking = false; goalTick = tick; goalMs = now; } }
-  const t = goalT;
-  return !!t && Number.isFinite(t.x) && spots.some((d) => Math.hypot(d.x - t.x, d.z - t.z) < DOOR.GOAL_R);
+  return goalT;
 }
 /** '' — פתוח; אחרת למה סגור: המשטרה מחפשת, וזה לא היעד של המשימה */
 export const policeShut = (ctx, spots) => ((ask(ctx, 'police', 'wanted') || 0) > 0 && !doorGoal(ctx, spots) ? POLICE_SHUT : '');
@@ -200,6 +213,7 @@ export function walkDoor(ctx, o) {
     if (gap > DOOR.PRELOAD_R) { idle(dt); armed = true; return; }
     if (clear) { try { clear(dt, p, gap); } catch { /* הדלת עובדת גם בלי זה */ } }
     if (!loaded) { loaded = true; if (o.preload) { try { o.preload(); } catch (e) { ctx.warn && ctx.warn('דלת ' + o.id + ': ' + (e && e.message)); } } }
+    if (spot && working && gap < DOOR.STUCK_GOAL_R + 1 && workShut(ctx, spot)) { idle(dt); return; }
     // הופיע כאן בבת אחת (קפיצה, טעינה, או מעבר בדלת): אין חצייה. מיד אחרי מעבר — הדלת דרוכה רק אחרי 1.5 מ'
     if (!Number.isFinite(px) || Math.hypot(p.x - px, p.z - pz) > DOOR.JUMP) { armed = gap >= DOOR.REARM_R || (nowMs() - lastGo > 2000 && d > 0.3); pd = d; since = 0; }
     px = p.x; pz = p.z;

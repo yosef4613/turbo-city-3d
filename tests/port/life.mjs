@@ -55,7 +55,7 @@ ok(forkGap > 12, `מלגזות רחוקות זו מזו (${forkGap.toFixed(1)} �
 ok(dupPal === 0 && moves.every((n) => n > 8), `משטחים: אף אחד לא נעלם או מוכפל, ${moves.join('/')} הרמות והנחות`);
 ok(inLane.length === 0, `עובדים אף פעם לא בנתיב או על מסילת מנוף החצר ${JSON.stringify(inLane.slice(0, 4))}`);
 ok(jump === 0, `עובדים לא קופצים (${jump})`);
-ok(life.men.length >= 12 && life.men.length <= 18, `${life.men.length} עובדים`);
+ok(life.men.length >= 12 && life.men.length <= 21, `${life.men.length} עובדים (מהם 3 במגרש היבוא)`);
 ok(BOOTHS.every((b) => laneD(b.x, b.z) > 4.4) && GATES.every((g) => ARM.z(g) < g.z - 3), 'הביתנים והעמודים מצפון לנתיב, מחוץ לו');
 // המגרש של משמרת המלגזה של השחקן (missions/jobs/port.js FORK.bounds) והמנוף של m27 — פנויים
 const free = [[1248, 1286.5, 2684, 2766], [1274, 1288, 2790, 2803]], inFree = (x, z, r) => free.some(([a, b, c, d]) => x + r > a && x - r < b && z + r > c && z - r < d);

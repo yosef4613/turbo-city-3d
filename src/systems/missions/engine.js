@@ -3,7 +3,7 @@
 // כללי חוויה: משימה לא מתחילה מעצמה · עד משימת סיפור אחת + 4 משימות צד זמינות · בלי הצפת הודעות (comms) ·
 // מקום נגיש בלבד (places.js מצמיד לכביש) · הסיפור לא נשבר (כל משימה ניתנת לחידוש מנקודת הביקורת).
 import { ESC } from '../../shared/escape_state.js';
-import { cueOn } from '../../core/walkdoor.js';
+import { cueOn, doorWork } from '../../core/walkdoor.js';
 import { HANDLERS, requirement, riders, fmtTime } from './steps.js';
 import { REAL, realEnd, realState, sceneHands, leftSave, leftLoad } from './actions/real.js';
 import { KIT } from './actions/kit.js';
@@ -1835,6 +1835,16 @@ export function createEngine(ctx, story, acts) {
   // מצב הסיפור לתפאורה של פרקים 5–6 (near — כבר בסוף פרק 4: הקוד נטען מראש)
   const ambInfo = { get active() { return M ? { id: M.id, index: M.index, step: M.step ? M.step.id : null } : null; }, done: (id) => done.has(id), flag: (n) => flags[n], get near() { return done.has('m19') || (!!M && M.id >= 'm20' && M.id <= 'm30'); } };
   // ---------- צעד ----------
+  // מעמיסים, פורקים או סוחבים חפץ עכשיו: דלתות של מבנים שליד העבודה לא מגיבות (core/walkdoor.js · doorWork)
+  const LOAD_TYPE = /^(deliver|collect|g_load|g_haul|dlv_load|dlv_hand)$/, LOAD_PH = /^(pick|load|unload|place|walk|carry|trunk|take|give)$/;
+  function loadingNow(p) {
+    if (!M || !M.step || !M.st || M.introWait || p.vid) return false;
+    const c = REAL.cur(), hand = !!(c && c.hand), kit = hand && c.hand.kit, on = LOAD_TYPE.test(M.step.type) && LOAD_PH.test(M.st.phase || '');
+    if (!on && !hand) return false;
+    const q = currentTarget();
+    if (kit && !on) return !!q; // שלב של ערכת הפעולות בלי סימון: אולי צריך להיכנס עם החפץ
+    return hand || !q || Math.hypot(q.x - p.x, q.z - p.z) < 30;
+  }
   function update(dt, gPressed) {
     if (ESC.on) return; // בתוך חדר בריחה הסיפור מחכה: בלי שיחות, בלי הצעות, והזמנים לא מתקדמים
     const t0 = performance.now();
@@ -1864,7 +1874,8 @@ export function createEngine(ctx, story, acts) {
         tickMission(dt);
         lateHold(dt);
       }
-    } catch (err) { stepCrash(err); }
+      doorWork(loadingNow(p));
+    } catch (err) { doorWork(false); stepCrash(err); }
     // כל חלק לבד (part): שגיאה באחד לא עוצרת את השאר, ובוודאי לא מעבירה את כל המשימות לגיבוי (core/systems.js: שגיאה אחת ב-update = גיבוי לתמיד)
     part('משטרה', () => { if (policeSync) { policeSync = false; if (!policeOff && done.has('m03')) api('police').setEnabled(true); } });
     part('עבודות', () => side.tick(dt, p));

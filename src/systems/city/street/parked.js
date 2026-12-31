@@ -152,7 +152,9 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
   for (const s of env.showCars || []) {
     if (s.lot) {
       const c = CARS[s.type], k = c && kindFor(s.type), Y = (u, w) => env.H(s.x + Math.sin(s.h) * u + Math.cos(s.h) * w, s.z - Math.cos(s.h) * u + Math.sin(s.h) * w);
-      if (c) set.add(k, basis(s.x, s.y, s.z, Math.sin(s.h), (Y(1.4, 0) - Y(-1.4, 0)) / 2.8, -Math.cos(s.h), (Y(0, 0.8) - Y(0, -0.8)) / 1.6), col(s.hex), CLS_CAR, true);
+      if (!c) continue;
+      const it = set.add(k, basis(s.x, s.y, s.z, Math.sin(s.h), (Y(1.4, 0) - Y(-1.4, 0)) / 2.8, -Math.cos(s.h), (Y(0, 0.8) - Y(0, -0.8)) / 1.6), col(s.hex), s.mover ? 2 : CLS_CAR, s.near ? 'near' : true); // במגרש צפוף: צל אמיתי רק ממש ליד, והכתם שמתחת לרכב — בקרקע
+      if (s.near) set.near[it] = s.near; if (s.off) set.setOff(it, true); if (s.got) s.got(it, set); // מגרש היבוא: מקום ריק, ורכב שנוסע (mover)
       continue;
     }
     const id = s.type + s.hex, k = kindOf('show:' + id, () => showPart(s.type, s.hex, true, P));
@@ -200,6 +202,7 @@ function runtime(slots, set, env, daily = []) {
     if (live.length >= MAX_LIVE) { const o = live.find((q) => !q.moved && q.idle > 2); if (o) back(V, o); }
     const vid = V.spawn(s.type, { x: s.x, z: s.z, heading: s.h }, { driver: 'none', color: s.hex, plate: s.plate });
     if (!vid) return;
+    if (s.place) { const o = V.object3d && V.object3d(vid); if (o) o.userData.noWrap = true; } // (r9-depots) בצבע של התפאורה, בלי פרסומת שמופיעה פתאום
     s.vid = vid; s.look = look; s.locked = false; if (look) lock(V, s, true);
     s.moved = false; s.idle = 0; s.p0 = null; s.still = 0; show(s, false); live.push(s);
   }

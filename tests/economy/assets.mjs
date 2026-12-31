@@ -15,7 +15,7 @@ const ok = (name, cond, info = '') => { if (!cond) bad++; console.log(`${cond ? 
 
 // ---------- בלי דפדפן ----------
 const n = (g) => ASSETS.filter((a) => a.group === g).length;
-ok('36 עסקים, 8 דירות, 4 משרדים, 5 חברות', [n('biz'), n('apt'), n('office'), n('company')].join() === '36,8,4,5');
+ok('121 עסקים, 8 דירות, 4 משרדים, 5 חברות', [n('biz'), n('apt'), n('office'), n('company')].join() === '121,8,4,5');
 ok('מזהים ייחודיים', new Set(ASSETS.map((a) => a.id)).size === ASSETS.length);
 ok('10 המזהים הוותיקים קיימים', ['icecream', 'cafe', 'antenna', 'fishing', 'table', 'market', 'books', 'fuel', 'hotel', 'mall'].every((id) => ASSETS.some((a) => a.id === id)));
 const pb = ASSETS.map((a) => priceOf(cfg, a) / a.income);

@@ -2,7 +2,7 @@
 // decode(job) → Promise<ImageBitmap | canvas> בגודל job.w × job.h.
 import { texture } from '../../../../quarry/brands/rects.js';
 import { drawFine } from '../../../../quarry/brands/tcb.js';
-import { render } from './paint.js';
+import { render, renderCell } from './paint.js';
 
 let W = null, seq = 0, inflight = 0;
 const waits = new Map();
@@ -22,6 +22,7 @@ function worker() {
 }
 const mkMain = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; };
 function mainThread(job) {
+  if (job.kind === 'cell') return renderCell(job, { drawFine, mk: mkMain });
   const c = mkMain(job.w, job.h);
   render(c.getContext('2d'), job, { texture, drawFine, mk: mkMain });
   return c;

@@ -8,7 +8,7 @@ import { registerProps, makeProp } from './props.js';
 import { npcOf, player, carPoint, specOf, D, clamp, fwdX, fwdZ, openHood, headingOf } from './ch1_kit.js';
 import { addPerson, dropPerson } from './ch1_people.js';
 import { createDriver } from '../driver.js';
-import { trunkPointOf, shutTrunk } from '../jobs/delivery.js';
+import { trunkPointOf, trunkStand, shutTrunk } from '../jobs/delivery.js';
 import { runLengths, progressOn } from '../roadnet.js';
 
 const RIM = new THREE.TorusGeometry(0.27, 0.022, 6, 18), RIM2 = new THREE.TorusGeometry(0.08, 0.018, 5, 10);
@@ -62,7 +62,7 @@ const wheelchair = {
   },
   goal(s, st, E) {
     if (st.ph === 'grab') return { x: st.pose.x - fwdX(st.pose.h) * 0.75, z: st.pose.z - fwdZ(st.pose.h) * 0.75 };
-    if (st.ph === 'trunk') return carPoint(E, st.vid, 0, -(specOf(E, st.vid).len || 4.8) / 2 - 0.8);
+    if (st.ph === 'trunk') return trunkStand(E, st.vid);
     if (st.ph === 'push') return s.mode === 'out' ? { x: s.at.x, z: s.at.z } : carPoint(E, st.vid, (specOf(E, st.vid).w || 1.9) / 2 + 1.3, 0.2);
     return null;
   },

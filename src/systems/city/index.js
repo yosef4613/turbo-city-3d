@@ -153,6 +153,7 @@ export default function create() {
   let forceLod = -1; // ?citylod=0|1|2|3 — רמת פירוט קבועה לכל האריחים (להשוואת צילומים)
   let stats = { initMs: 0, tris: 0, layer: {} };
   let brandsP = null; // טעינת קבצי המותגים (prewarm ממתין לה)
+  let artNear = null; // לוגואים עשירים לפי הסביבה (brands/art.js)
   let buildP = null;  // אריזת האריחים ב-Worker (packTiles)
   const vlist = []; // vehicles.listInto — הרשומות נשמרות בין הקריאות
   let cheapManual = false; // setCheap נקרא — ברירת המחדל לפי האיכות לא דורסת
@@ -683,6 +684,7 @@ export default function create() {
     propStands: (id) => (props && props.propStands ? props.propStands(id) : true),
     // (r7-roads) לבדיקות: כל שכבת הפרטים של העיר (במשחק היא נבנית רק ליד המצלמה) — [{ p, count }] לכל תא
     detailScan: () => [...dsets[500].values()].map((c) => { const g = new Geo(); for (const fn of c.jobs) fn(g); return { p: g.p, count: g.count }; }),
+    artLogos: () => (artNear ? artNear.stats() : null), // לוגואים עשירים: כמה נטענו (בדיקות)
     shops() {
       const face = new Map();
       for (const s of signs) {
@@ -1510,7 +1512,7 @@ export default function create() {
       // (r4-load) הבנייה בחתיכות (shared/slice.js) — מסך הטעינה זז בין השלבים; אותו סדר ואותה תוצאה
       await breathe();
       // הלוגואים מתחילים להיטען ולהיצייר (ב-Worker) כבר עכשיו, במקביל לבנייה; השלטים עצמם — בסוף (paintSigns)
-      const logosP = brands.loadFiles(['city_0.js', 'city_1.js', 'city_2.js', 'city_3.js', 'city_4.js', 'city_5.js'])
+      const logosP = brands.loadFiles(['city_0.js', 'city_1.js', 'city_2.js', 'city_3.js', 'city_4.js', 'city_5.js', 'street.js'])
         .then(() => sliced(brands.wantLogos(new Set([...brands.shopMap().values()].map((r) => r.brand)), new Set(((world.props && world.props.billboards) || []).map(brands.brandForBillboard)))));
       logosP.catch(() => {});
       if (ctx.engine && ctx.engine.fresh) import('./airport/signs.js').then((m) => m.earlyAirportLogos()).catch(() => {});
@@ -1648,7 +1650,9 @@ export default function create() {
           const gl = ctx.api('render').renderer();
           for (const tex of [props.signTex(), ...env.primes]) if (gl && tex) await sliced(textureSteps(gl, tex, { rows: 128 }), 20);
           brands.releaseLogos();
-          if (props.signBoard) props.signBoard.release(gl); // r4-stall-gc: כל התאים סופיים והגיליון בכרטיס — הקנבס משתחרר
+          if (props.signBoard) props.signBoard.release(gl);
+          if (props.artCell != null) { artNear = (await import('./brands/art.js')).createArt({ brands, board: props.signBoard, atlas: props.signAtlas, cell: props.artCell, ctx }); await artNear.prewarm(); } // לוגואים עשירים, לפי הסביבה
+          // r4-stall-gc: כל התאים סופיים והגיליון בכרטיס — הקנבס משתחרר
         }).catch((e) => ctx.warn('השלטים לא צוירו', e && e.message));
       // (r3-skytower) סמלי הקבוצות לא נטענים — האצטדיון הוחלף בהיכל התערוכות
     },
@@ -1685,6 +1689,7 @@ export default function create() {
       if (fb) return;
       tick++;
       props.step(dt); GRID.step(dt);
+      if (artNear) artNear.step(dt);
       if (surface && tick % 6 === 0) {
         const P = ctx.api('player'), q = P && P.position && P.position();
         if (q && Number.isFinite(q.x)) surface.follow(q.x, q.z);
