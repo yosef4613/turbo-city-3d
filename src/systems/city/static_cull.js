@@ -97,6 +97,8 @@ export function createStaticCull({ root, occ, defer = null }) {
     }
     return true;
   }
+  // יצאה מהסצנה (far_region.js · inScene): גלויה כשתחזור, ונאספת שוב
+  const drop = (o) => { o.layers.enable(0); seen.delete(o); };
   const isIdentity = (e) => e[0] === 1 && e[5] === 1 && e[10] === 1 && e[12] === 0 && e[13] === 0 && e[14] === 0 && e[1] === 0 && e[2] === 0 && e[4] === 0 && e[6] === 0 && e[8] === 0 && e[9] === 0;
   // רשת אחת בכל פעם (בזמן הפנוי); רשת גדולה — מעבר הקודקודים מתחלק לפי deadline. true — יש עוד
   let cur = null; // הרשת שבאמצע
@@ -201,7 +203,7 @@ export function createStaticCull({ root, occ, defer = null }) {
       for (let i = list.length - 1; i >= 0; i--) {
         const e = list[i], o = e.o;
         // הוסרה, זזה או שהגאומטריה שלה השתנתה — כבר לא סטטית: יוצאת מהרשימה, גלויה
-        if (!o.parent || o.geometry !== e.g || e.g.attributes.position.version !== e.ver || ((i + tick) % 8 === 0 && moved(e))) { o.layers.enable(0); list.splice(i, 1); continue; }
+        if (!o.parent || o.geometry !== e.g || e.g.attributes.position.version !== e.ver || ((i + tick) % 8 === 0 && moved(e))) { if (o.parent) o.layers.enable(0); else drop(o); list.splice(i, 1); continue; }
         if (!o.visible) continue;
         const off = (active && occ.hidden(e.cells)) || (low && e.small && FV.k > 0.5 && farOff(e, camera));
         if (off !== e.off) { e.off = off; if (off) hide(o); else o.layers.enable(0); }
@@ -209,13 +211,13 @@ export function createStaticCull({ root, occ, defer = null }) {
       const cm = camera.matrixWorld.elements, air = low && FV.k > 0.5; // קטן מדי ממרחק הטיסה — רק ב-low
       for (let i = tiny.length - 1; i >= 0; i--) {
         const e = tiny[i];
-        if (!e.o.parent) { tiny.splice(i, 1); continue; }
+        if (!e.o.parent) { drop(e.o); tiny.splice(i, 1); continue; }
         const D = e.d + e.r, off = air && (e.x - cm[12]) ** 2 + (e.y - cm[13]) ** 2 + (e.z - cm[14]) ** 2 > D * D;
         if (off !== e.off) { e.off = off; if (off) hide(e.o); else e.o.layers.enable(0); }
       }
       for (let i = movers.length - 1; i >= 0; i--) {
         const e = movers[i], o = e.o;
-        if (!o.parent) { movers.splice(i, 1); continue; }
+        if (!o.parent) { drop(o); movers.splice(i, 1); continue; }
         if (!o.visible || (!e.off && active && (i + tick) % 4 !== 0)) continue; // נראה — בודקים אם הוסתר פעם ב-4 פריימים; מוסתר — בכל פריים
         const off = active && moverHidden(e);
         if (off !== e.off) { e.off = off; if (off) hide(o); else o.layers.enable(0); }
