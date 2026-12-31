@@ -172,7 +172,9 @@
 | תנועה, משטרה, רכבים | traffic ‏17 · behave ‏11 · rail ‏13 · police ‏30 · fair ‏29 · player ‏25 · exit_spots ‏27 · car_doors ‏13 · fire ‏31 · fire_game ‏1 ו-2 · fire_road · city/road ‏38 · no_push · displaced |
 | טיסה, ים, נמל | air/shop ‏87 · airport ‏21 · boats ‏49 · recover ‏4 · port ‏46 · cycle ‏10 · shifts ‏83 · ferry ‏33 |
 | חווה וכלכלה | farm ‏35 · herd ‏13 · herd_cart ‏7 ו-17 · herd_kitchen ‏5 · ride 5 ‏10 · economy ‏53 · exploits ‏24 · economy/walkin |
-| מפה וממשק | map_color ‏16 · map_list ‏38 · map_owned ‏7 · map_tiles_node · phone_place ‏9 · apps · stuff ‏54 · shop ‏31 · hud ‏18 · help ‏29 |
+| מפה וממשק | map_color ‏16 · map_list ‏38 · map_owned ‏7 · map_tiles_node · phone_place ‏9 · apps · stuff ‏54 · shop ‏31 · hud ‏18 · help ‏29 · all_menus ‏164 |
+| מבפנים, מטרות, סאונד | inside2/walkin ‏34 · inside/own ‏17 · inside/biz ‏48 · chain ‏34 ו-10 · goals ‏33 · goals/home ‏16 · audio ‏43 |
+| עוד | patrol_stand ‏5 · car_nav ‏28 · tune ‏10 · dry · island · phone_gps |
 
 `missions/scenes` ‏153/154: ב-crowd5 (קהל מלאכותי) יוני עמד 69 פריימים על הקו של מרדכי. ב-3.3, עם 721460b8, סצנות הקהל עוברות (25/25).
 
