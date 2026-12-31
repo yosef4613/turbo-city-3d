@@ -161,7 +161,7 @@ function loadStage(k) {
     items.forEach((it, n) => {
       if (it.who === 'yosef') return; const q = n - i, done = q < 0 || (q === 0 && mode === 'place'), p = done ? rel(YARD, -4.2 - (n % 2) * 0.8, -4.8 + n * 1.15) : q < 5 ? rel(YARD, -1.75, slotF(q) + 0.2) : null, id = nid(it.who); if (!p) return;
       const g = k.get(id), key = Math.round(p.x * 4) + ',' + Math.round(p.z * 4); if (at.get(id) === key && g) return; at.set(id, key);
-      if (first || !g) k.npc(id, { x: p.x, z: p.z, h: YARD.h + (done ? Math.PI / 2 : Math.PI / 2) }, { keep: true, look: LOOK8[it.who] }); else k.walk(id, done ? [rel(YARD, -3.0, slotF(0) + 1.5), p] : [p], { h: YARD.h + Math.PI / 2 });
+      if (first || !g) k.npc(id, { x: p.x, z: p.z, h: YARD.h + (done ? Math.PI / 2 : Math.PI / 2) }, { keep: true, look: LOOK8[it.who] }); else k.walk(id, done ? [rel(YARD, -3.0, slotF(0) + 1.5), rel(YARD, -3.0, -4.8 + n * 1.15), p] : [p] /* לאורך המשאית ואז הצידה, ולא דרך מי שכבר עומד */, { h: YARD.h + Math.PI / 2, again: true });
     });
   }
   function crowdIn() { const C = k.crowd(34); if (C.list.length) return; for (let n = 0; n < 26; n++) { const f = -14 + (n % 13) * 1.35 + Math.sin(n * 7.1) * 0.4, r = -5.8 - Math.floor(n / 13) * 1.5 - Math.abs(Math.sin(n * 3.3)) * 0.6, p = rel(YARD, r, f); C.add({ x: p.x, z: p.z, h: YARD.h + Math.PI / 2 }); } C.face = { x: YARD.x, z: YARD.z }; }
@@ -219,7 +219,7 @@ function loadStage(k) {
   };
   function finish() {
     T.hint([], null); if (!level(items, placed)) { T.say('tilt', null, 12); mode = 'fix'; k.dirty(); return; }
-    mode = 'end'; t = 0; st.phase = 'end'; flagIt(); k.sound('cheer'); k.crowd().cheer = 1; cheerT = 4; X.npc('yoni', 2.5, 0.3, 0.5); /* לידינו, ולא בתוך מי שבא עם הדבר שלו */ k.dirty(); k.after(1.2, () => k.dialogue(T.lines('end'), { wide: X.cam(9.5, 8.5, 3.4, 0, -0.5, 2.0, 48), then: () => { t = 1; } })); t = -1e9;
+    mode = 'end'; t = 0; H.off(); st.phase = 'end'; flagIt(); k.sound('cheer'); k.crowd().cheer = 1; cheerT = 4; X.npc('yoni', 2.5, 0.3, 0.5); /* לידינו, ולא בתוך מי שבא עם הדבר שלו */ k.dirty(); k.after(1.2, () => k.dialogue(T.lines('end'), { wide: X.cam(9.5, 8.5, 3.4, 0, -0.5, 2.0, 48), then: () => { t = 1; } })); t = -1e9;
   }
 }
 export const STAGES = { m41_market: seen(marketStage), m41_load: seen(loadStage) };

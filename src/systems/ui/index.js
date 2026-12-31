@@ -39,6 +39,7 @@ const STATION_DEFAULT = { kol_turbo: { freq: '101.7', color: '#f2a33a' }, classi
 const UNLOCK_NAME = { garage: 'המוסך של טורבו', garage_upgrades: 'השדרוגים במוסך', garage_save: 'השמירה במוסך', phone_app: 'אפליקציית הצוות' };
 const FAST_KMH = 50; // מעל זה — שיחה נכנסת בדיבורית, בלי להרים את הטלפון
 
+const FAR_NOTE = /בטלפון|בקשר|בשידור|ברדיו|ברמקול/;
 export default function create() {
   let ctx = null;
   let root = null;
@@ -48,7 +49,7 @@ export default function create() {
   const listeners = [];
   const st = {
     gps: null, missionTarget: null, gpsCheck: 0, district: null, weather: 'clear', mapPause: false, mapFromPause: false,
-    chars: [], charIdx: new Map(), stations: new Map(), chapters: [], lineKinds: new Map(), lineNames: new Map(), messages: [],
+    chars: [], charIdx: new Map(), stations: new Map(), chapters: [], lineKinds: new Map(), lineSrc: new Map(), lineNames: new Map(), messages: [],
     call: null, subId: null, subTimer: null, subHold: null, subPx: 0, k: 1, fps: { n: 0, t: 0, v: 0 }, upTap: 0, objective: null, domAge: 1, built: false,
     lastMode: 'play', hudMode: 'on', notifHold: [], perf: { avg: 0, max: 0 }, storyNext: null, storyHead: null,
     extPrompt: null, // ui.prompt של מערכת אחרת (דלת הבית, הטרמינל) — גובר על ההנחיה של תפריט המקום (places.js)
@@ -573,7 +574,7 @@ export default function create() {
       if (!o || typeof o !== 'object') return;
       if (Array.isArray(o)) { for (const x of o) walk(x, kind); return; }
       const k = o.kind || (o.do && ['call', 'msg', 'radio'].includes(o.do) ? o.do : null) || kind;
-      if (Array.isArray(o.lines)) for (const l of o.lines) if (l && l.id) st.lineKinds.set(l.id, k || 'scene');
+      if (Array.isArray(o.lines)) for (const l of o.lines) if (l && l.id) { st.lineKinds.set(l.id, k || 'scene'); const q = l.note && FAR_NOTE.exec(l.note); if (q) st.lineSrc.set(l.id, q[0]); } // מי שלא כאן: "בטלפון" ליד השם, גם באמצע סצנה
       for (const v of Object.values(o)) if (v && typeof v === 'object') walk(v, k);
     };
     await Promise.all(files.map(async (f) => {
@@ -655,9 +656,9 @@ export default function create() {
       const ms = Math.round((e.duration || 3) * 1000);
       if (kind === 'msg') { phoneMessage(e.who, e.text); return; }
       st.subId = e.id;
-      if (kind === 'radio') { hud.setTicker(e.text, nameOf(e.who)); subtitle(e.who, e.text, ms + 400, 'ברדיו'); return; }
+      if (kind === 'radio') { hud.setTicker(e.text, nameOf(e.who)); subtitle(e.who, e.text, ms + 400, st.lineSrc.get(e.lineId) || 'ברדיו'); return; }
       if (kind === 'call') { if (st.call && e.lineId && st.lastCallLine === e.lineId) { st.subId = e.id; callLive(); return; } st.lastCallLine = e.lineId || null; callLine(e.who, e.text, ms); callLive(); callSub(e.who, e.text, ms + 400); return; }
-      subtitle(e.who, e.text, ms + 400);
+      subtitle(e.who, e.text, ms + 400, st.lineSrc.get(e.lineId));
     });
     on('audio:voice-end', (e) => {
       if (st.call) { clearTimeout(st.call.endT); st.call.endT = setTimeout(endCall, 1600); }
@@ -784,7 +785,7 @@ export default function create() {
   // ===== ה-api לפי החוזה =====
   const api = {
     toast(text, opts = {}) { if (hud) hud.toast(text, opts); if (menus) menus.shopSay(text); }, // במסך הקנייה — גם בשורה שלמטה
-    subtitle(who, text, ms = 3000) { subtitle(who, text, ms); },
+    subtitle(who, text, ms = 3000, src) { subtitle(who, text, ms, src); },
     showObjective(text) { st.objective = text || null; if (hud) { if (text) hudObjective(text); else objFallback(); } },
     hideObjective() { st.objective = null; objFallback(); },
     // "הבא בסיפור" — מוצג כשאין מטרה של משימה (missions/engine.js, syncStoryNext)

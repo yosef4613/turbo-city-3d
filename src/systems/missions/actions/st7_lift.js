@@ -198,7 +198,7 @@ function liftStage(k) {
       if (!booted) boot();
       sea(k, c, dt); spray.tick(dt); scoped(E, M, 'davit', () => createRig(davitGeo(), 'davit')).ensure(E, vid);
       if ((k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); }
-      if (mode === 'talk') onDeck([-3.4, 2.7, 5.2], [0.2, 1.4, 0.6], 48, 1);
+      if (mode === 'talk') onDeck([-2.9, 2.6, -3.4], [0.1, 1.75, 0.7], 46, 1); // מלפנים: רואים את הפנים של שניהם
       if (under) {
         const w = wave();
         if (mode === 'lift') lift(dt);
@@ -272,7 +272,8 @@ function openStage(k) {
       crate.g.position.set(q.x, q.y, q.z); crate.g.rotation.y = -HEAD - Math.PI / 2; crate.open(smooth(op)); const u = smooth(up); crate.lens.position.y = 0.0 + u * 0.46; crate.lens.rotation.y = t * 0.25; crate.inn.position.y = -u * 0.12; crate.lens.userData.glow(0.12 * u);
       gl.position.set(q.x, q.y + 1.1, q.z); gl.material.opacity = 0.28 * u;
       const z = last === 'm34.22' ? 0.9 : last === 'm34.23' || last === 'm34.24' || last === 'm34.25' ? 0 : smooth(clamp((t - 1.5) / 4)) * 0.75, a = onBoat(E, vid, lerp(-2.6, -1.35, z), lerp(3.0, 2.75, z), lerp(5.6, 4.0, z)), l = onBoat(E, vid, 0.1, lerp(1.85, 1.95, z), lerp(1.0, 1.5, z));
-      T.hold({ ...a, lx: l.x, ly: l.y, lz: l.z, fov: lerp(50, 42, z) });
+      const who = last === 'm34.22' || last === 'm34.24' ? [[3.4, 2.8, 2.5], [0.95, 2.4, 0.85]] : last === 'm34.23' || last === 'm34.25' ? [[-2.6, 3.35, 3.1], [0.02, 2.4, 0.3]] : null; // הפתק והשיחה: הפנים של מי שמדבר, ולא מאחורי העדשה
+      if (who) { const c1 = onBoat(E, vid, ...who[0]), c2 = onBoat(E, vid, ...who[1]); T.hold({ ...c1, lx: c2.x, ly: c2.y, lz: c2.z, fov: 40 }); } else T.hold({ ...a, lx: l.x, ly: l.y, lz: l.z, fov: lerp(50, 42, z) });
       if ((k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); }
       return done ? 'done' : 'hold';
     },

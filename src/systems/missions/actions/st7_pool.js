@@ -118,7 +118,7 @@ const wideOf = (X) => X.cam(4.6, -3.0, 2.3, -0.6, 1.4, 0.8, 52);
 
 function meetStage(k) {
   const { s } = k; let done = false;
-  const X = base(k, { tod: 18.2, begin() { X.S.set('table'); X.S.wet.visible = false; X.cast({ gideon: [3.4, -0.6, -1.9], yoni: [-1.5, -2.0, 1.4], shabtai: [-0.4, -2.5, 1.2], zeev: [0.9, -2.9, 1.0] }); const p = rel(X.S.Y, 2.4, -2.4); X.T.stand({ x: p.x, z: p.z, h: X.S.Y.h - 1.9 }); k.dialogue(s.lines, { wide: X.cam(2.0, -6.4, 2.0, 0.7, -1.2, 1.2, 50), shots: { 'm33.03': 'wide', 'm33.05': 'wide', 'm33.09': X.cam(4.2, -5.6, 2.6, 0.2, 0.6, 0.5, 52) }, onLine(id) { if (id === 'm33.09') k.after(1.1, show); }, then: () => { show(); done = true; } }); } });
+  const X = base(k, { tod: 18.2, begin() { X.S.set('table'); X.S.wet.visible = false; X.cast({ gideon: [3.4, -0.6, -1.9], yoni: [-1.9, -2.7, 1.4], shabtai: [-0.4, -2.5, 1.2], zeev: [0.9, -2.9, 1.0] }); const p = rel(X.S.Y, 2.4, -2.4); X.T.stand({ x: p.x, z: p.z, h: X.S.Y.h - 1.9 }); k.dialogue(s.lines, { wide: X.cam(2.0, -6.4, 2.0, 0.7, -1.2, 1.2, 50), shots: { 'm33.03': 'wide', 'm33.05': 'wide', 'm33.09': X.cam(4.2, -5.6, 2.6, 0.2, 0.6, 0.5, 52) }, onLine(id) { if (id === 'm33.09') k.after(1.1, show); }, then: () => { show(); done = true; } }); } });
   function show() { if (X.S.wet.visible) return; X.S.wet.visible = true; X.S.pop = 0; k.sound('splashSmall'); }
   return { tick: () => { X.arrive(); return done ? 'done' : 'hold'; }, target: X.target, objective: () => (X.on ? 'אצל זאב' : 'סע אל זאב, לסדנה הישנה'), exit() { k.st.req = undefined; }, debug: () => ({ mode: X.on ? 'talk' : 'go' }) };
 }
@@ -239,13 +239,13 @@ function pageStage(k) {
     X.S.set('sea'); X.S.where = 'page'; X.S.boat.visible = false; X.S.want = [0, 0]; X.S.kettleTable(); X.S.steam = 1;
     X.cast({ gideon: [TABLE.r + 1.75, TABLE.f + 0.75, -1.9], shabtai: [TABLE.r - 1.5, TABLE.f + 0.5, 1.3], yoni: [TABLE.r - 0.55, TABLE.f + 1.35, 2.6], zeev: [TABLE.r + 2.6, TABLE.f + 2.0, -2.2] });
     const p = P(); X.T.stand({ x: p.x, z: p.z, h: X.S.Y.h + Math.PI }); mode = 'say';
-    k.dialogue(X.T.lines('stuck'), { wide: X.cam(TABLE.r + 3.2, TABLE.f + 3.3, 1.9, TABLE.r + 0.2, TABLE.f, 1.0, 46), then() {
+    k.dialogue(X.T.lines('stuck'), { shots: { 'm33.16': 'close' }, wide: X.cam(TABLE.r + 3.2, TABLE.f + 3.3, 1.9, TABLE.r + 0.2, TABLE.f, 1.0, 46), then() {
       mode = 'hold'; const b = X.S.book, kp = X.S.kettle.position; b.group.position.set(kp.x, kp.y + 0.62, kp.z); b.group.rotation.set(0.35, -X.S.Y.h + Math.PI, 0); k.lock(false);
       hold = k.holdF({ at: P(), r: 2.6, sec: 4.2, label: 'פתח את הדף מעל האדים', pose: 'work', onProgress: (u) => { b.open(smooth(u)); T0(); }, onDone: read }); k.dirty();
     } });
   } });
   const T0 = () => { const c = X.cam(TABLE.r + 0.2, TABLE.f + 1.15, 2.05, TABLE.r + 0.62, TABLE.f, 1.5, 44); X.T.hold(c); };
-  function read() { mode = 'read'; k.sound('place'); logAction(k.M, s, E, 'open', 'barak_book'); k.after(0.5, () => k.dialogue(X.T.lines('read'), { wide: X.cam(TABLE.r + 3.4, TABLE.f + 2.6, 1.8, TABLE.r + 1.0, TABLE.f + 0.4, 1.2, 40), then: () => { mode = 'done'; } })); }
+  function read() { mode = 'read'; k.sound('place'); logAction(k.M, s, E, 'open', 'barak_book'); k.after(0.5, () => k.dialogue(X.T.lines('read'), { shots: { 'm33.18': 'close' }, wide: X.cam(TABLE.r + 3.4, TABLE.f + 2.6, 1.8, TABLE.r + 1.0, TABLE.f + 0.4, 1.2, 40), then: () => { mode = 'done'; } })); }
   return {
     tick: () => { if (!X.arrive()) return 'hold'; return mode === 'done' ? 'done' : 'hold'; },
     interact: () => !!hold && !hold.done && hold.press(),
@@ -260,7 +260,7 @@ function darkStage(k) {
   const { st } = k; let mode = 'go', B = null, tries = 0, t = 0, off = false, after = 0;
   const X = base(k, { tod: 20, setup() { X.S.set('sea'); }, begin() { tries = st.stgData ? st.stgData.tries | 0 : 0; X.S.set('sea'); crewAround(k, X); B = sailing(k, X, {}); if (st.stgData && st.stgData.ok) { B.reset(); B.r = 0.9; B.f = -0.6; off = true; X.S.deep = [1, 1, 1]; X.S.want = [0, 0]; X.S.veil = 0; safe(); return; } start(2.6); X.T.say('go'); } });
   function start(w) { off = false; after = 0; t = 0; X.S.want = [1, 0]; X.S.veil = 1; X.S.hatOn = false; X.S.deep = [0, 0, 0]; B.reset(); B.on = false; mode = 'ready'; st.phase = 'sail'; k.after(w, () => { B.on = true; mode = 'sail'; k.dirty(); }); }
-  function safe() { mode = 'safe'; st.phase = 'talk'; B.on = false; X.T.hint([], null); k.sound('cheer'); if (k.N) k.N.wave('yoni', true); k.dirty(); k.after(1.6, () => { if (k.N) k.N.wave('yoni', false); X.S.hatOn = false; B.free = true; k.ashore(X.T.lines('safe')); k.dialogue(X.T.lines('safe'), { wide: wideOf(X), shots: { 'm33.21': 'wide', 'm33.22': 'wide', 'm33.23': face('gideon', 1.7, 0.55, 40), 'm33.24': face('gideon', 1.5, -0.4, 34), 'm33.25': face('zeev', 1.9, 0.5, 42), 'm33.26': face('yoni', 1.9, 0.5, 42), 'm33.27': face('gideon', 2.3, 0.7, 44, 0.42) }, onLine(id) { front(); if (id === 'm33.27') tea(); }, then: () => { mode = 'done'; } }); }); }
+  function safe() { mode = 'safe'; st.phase = 'talk'; B.on = false; X.T.hint([], null); k.sound('cheer'); if (k.N) k.N.wave('yoni', true); k.dirty(); k.after(1.6, () => { if (k.N) k.N.wave('yoni', false); X.S.hatOn = false; B.free = true; k.ashore(X.T.lines('safe')); k.dialogue(X.T.lines('safe'), { wide: wideOf(X), shots: { 'm33.21': 'wide', 'm33.22': 'wide', 'm33.23': face('gideon', 1.7, 0.55, 40), 'm33.24': face('gideon', 1.6, -0.4, 37), 'm33.25': face('zeev', 1.9, 0.5, 42), 'm33.26': face('yoni', 1.9, 0.5, 42), 'm33.27': face('gideon', 2.3, 0.7, 44, 0.42) }, onLine(id) { front(); if (id === 'm33.27') tea(); }, then: () => { mode = 'done'; } }); }); }
   // כולם נשארים עם הפנים אל הבריכה: מי שפונה אל הדובר מסתובב, והמצלמה רואה את הגב שלו
   function front() { const c = X.S.inP(0, 0, 0); for (const id of ['gideon', 'zeev', 'yoni']) { const g = k.get(id); if (g) k.N.lookAt(id, c.x, (g.y ?? k.ground(g.x, g.z)) + 1.5, c.z); } }
   // הרגע של גדעון: הפנים שלו, ולא גב של סירת צעצוע. ואז הכוס שהגישו לו

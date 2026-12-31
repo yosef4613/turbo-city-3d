@@ -131,6 +131,7 @@ export function createKit(M, s, st, E) {
   const P = E.api('player'), V = E.api('vehicles');
   const offs = [], late = [], ticks = [], frames = [];
   let stayOn = null; // { id, at, R, data, tick } — k.linger
+  const again = new Map();
   const npcs = new Map(); // id → {keep}
   const vids = new Set();
   const timers = [];
@@ -206,12 +207,16 @@ export function createKit(M, s, st, E) {
       const go = () => { const p = w.pts[0]; if (p) N.walkTo(id, p.x, p.z); };
       if (!N || !N.get(id)) { w.done = true; if (o.then) o.then(); return w; }
       go();
+      if (o.again) again.set(id, w);
       const f = () => {
         if (w.done) return;
+        if (o.again && again.get(id) !== w) { w.done = true; return; } // הליכה חדשה של אותה דמות מחליפה את הקודמת
         const g = N.get(id);
         if (!g) { w.done = true; if (o.then) o.then(); return; }
         const p = w.pts[0];
         w.t += 1 / 60;
+        // again: מי שנעצר באמצע (פנה לדבר) ממשיך אל המקום שלו, ולא נשאר לעמוד בדרך
+        if (o.again && p && g.state !== 'walk' && w.t > 0.5 && dist(g, p) > 0.6 && (w.n = (w.n || 0) + 1) < 40) { w.t = 0; go(); return; }
         if (!p || dist(g, p) < 0.4 || (g.state !== 'walk' && w.t > 0.5)) { w.pts.shift(); w.t = 0; if (w.pts.length) go(); else { w.done = true; if (Number.isFinite(o.h)) N.spawn(id, { x: g.x, z: g.z, y: g.y, heading: o.h }); if (o.then) o.then(); } }
       };
       ticks.push(f);
@@ -278,7 +283,7 @@ export function createKit(M, s, st, E) {
     busy: () => E.busy(M),
     // הדיבור לאורך הדרך — לא כאן: data/story/road.json (ch1_road.js), מקור אחד לכל שלב
     // שיחה בתמונה עם כמה דוברים: cast — דמויות שכבר הועמדו (k.npc). מי שמדבר זז, כולם מסתכלים עליו, והמצלמה עוברת אליו.
-    // shots: { '<מזהה שורה>': {x,y,z,lx,ly,lz,fov} | 'wide' | 'yosef' | 'hold' } · onLine(id, who) · wide: צילום כללי · lock (ברירת מחדל true)
+    // shots: { '<מזהה שורה>': {x,y,z,lx,ly,lz,fov} | 'wide' | 'yosef' | 'close' (תקריב על הדובר) | 'hold' } · onLine(id, who) · wide: צילום כללי · lock (ברירת מחדל true)
     // נגמר: then(). F מדלג על שורה (המנוע)
     dialogue(lines, o = {}) {
       ashore(lines);
@@ -372,6 +377,7 @@ export function createKit(M, s, st, E) {
     if (c.o.cam === false) return;
     const sh = c.o.shots && c.o.shots[l.id];
     if (sh === 'hold') return;
+    if (sh === 'close' && who) { closeUp(who, c); return; } // גם בשורה הראשונה, שבדרך כלל כללית
     if (sh && typeof sh === 'object') { P.cameraCut({ fov: 44, ...sh, duration: 3, then: 'hold' }); return; }
     if (sh === 'wide' || !who || (i === 0 && c.o.wide)) { if (c.o.wide) P.cameraCut({ fov: 46, ...c.o.wide, duration: 3, then: 'hold' }); return; }
     closeUp(sh === 'yosef' ? 'yosef' : who, c);

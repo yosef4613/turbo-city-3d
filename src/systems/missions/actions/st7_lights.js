@@ -190,14 +190,14 @@ function endStage(k) {
     F = fleet(k); for (let i = 0; i < CARS.length; i++) F.put(i, 6);
     const a = 0.6, P = (r, q) => { const x = SITE.x + Math.cos(a + q) * r, z = SITE.z + Math.sin(a + q) * r; return { x, z }; }, c = P(8.2, 0.1), who = (r, q) => { const p = P(r, q); return { ...p, h: headingOf(c.x - p.x + 0.01, c.z - p.z) }; };
     T.stand(who(6.4, 0.34)); k.npc('gideon', who(7.0, 0.1)); k.npc('zeev', who(6.7, -0.16)); k.npc('mayor', who(9.4, 0.36)); k.npc('ch7_ins', who(9.9, 0.18), { look: 'man' }); k.npc('yoni', who(10.1, -0.02)); k.npc('nahum', who(9.5, -0.2));
-    const g = k.ground(c.x, c.z), w = P(17.5, -0.05); view = { x: w.x, y: g + 2.1, z: w.z, lx: SITE.x + Math.cos(a) * 3, ly: g + 4.6, lz: SITE.z + Math.sin(a) * 3, fov: 50 };
+    const g = k.ground(c.x, c.z), w = P(17.5, -0.05); view = { x: w.x, y: g + 2.1, z: w.z, lx: SITE.x + Math.cos(a) * 3, ly: g + 3.2, lz: SITE.z + Math.sin(a) * 3, fov: 50 }; // הקבוצה מעל הכתובית, והמגדל מאחוריה
     const pa = 1.02, pl = { x: SITE.x + Math.cos(pa) * 5.7, y: siteY() + 2.0, z: SITE.z + Math.sin(pa) * 5.7, lx: SITE.x + Math.cos(pa) * 3.95, ly: siteY() + 1.93, lz: SITE.z + Math.sin(pa) * 3.95, fov: 44 };
     T.hold(view); k.after(0.9, () => T.fade(false, 700));
     k.after(1.4, () => { for (const q of [0, 0.35, 0.6, 1.1]) k.after(q, () => k.sound('horn')); });
-    k.after(2.8, () => k.dialogue(s.lines, { alias: { client: 'ch7_ins' }, wide: view, holdCam: true, shots: { 'm36.27': 'wide', 'm36.28': pl, 'm36.29': pl }, then: north }));
+    k.after(2.8, () => k.dialogue(s.lines, { alias: { client: 'ch7_ins' }, wide: view, holdCam: true, shots: { 'm36.28': pl, 'm36.29': pl }, then: north }));
   }
   function north() {
-    mode = 'turn'; k.dirty(); st.phase = 'north'; k.dialogue(T.lines('call'), { holdCam: true, wide: view, then() { T.blink(() => {
+    mode = 'turn'; k.dirty(); st.phase = 'north'; k.dialogue(T.lines('call'), { holdCam: true, wide: view, shots: { 'm36.31': 'close' }, then() { T.blink(() => {
       mode = 'scope'; t = 0; b = k.add(glow(0xffe2a0, 26, 0)); bb = k.add(glow(0xffd080, 90, 0)); b.position.set(NORTH.x, NORTH.y, NORTH.z); bb.position.copy(b.position);
       // צללית הרכס: האור מציץ בדיוק מעליו
       const sh = new THREE.Shape(); sh.moveTo(-600, -900); for (let i = 0; i <= 48; i++) { const x = -600 + i * 25, d = Math.abs(x) / 600; sh.lineTo(x, -7 + 46 * Math.min(1, d * 1.7) + 7 * Math.sin(i * 1.7) * Math.min(1, d * 6) + 4 * Math.sin(i * 4.1) * Math.min(1, d * 6)); } sh.lineTo(600, -900);

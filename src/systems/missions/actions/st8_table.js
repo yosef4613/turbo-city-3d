@@ -57,7 +57,7 @@ function tableStage(k) {
   function set() {
     build(k); for (let i = 0; i < 3; i++) { const c = makeProp('chair8', {}); k.add(c.group); k.onDispose(() => c.dispose()); chairs.push(c); if (i < n) put(i); else { c.group.position.set(STACK.x - i * 0.62, y + 0.08, STACK.z); c.group.rotation.y = -Math.PI / 2; } }
     k.P.teleport(HOME.x, HOME.z, HOME.h); ghost = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.8, depthWrite: false })); ghost.userData.free = true; k.add(ghost); k.npc('gideon', { ...at(6.6, 3.0), y: y + 0.08, h: -2.4 }, { keep: true }); k.warmFaces(true); k.lightYosef(true);
-    if (n) { mode = 'take'; T.fade(false, 600); k.dirty(); return; } mode = 'intro'; k.lock(true); k.cinema(true); const a = at(-14.5, 10.5), b = at(1.5, -0.5); T.hold({ x: a.x, y: y + 5.0, z: a.z, lx: b.x, ly: y + 1.2, lz: b.z, fov: 50 }); T.fade(false, 900); k.after(1.2, () => T.say('chairs', () => { k.lock(false); k.cinema(false); k.cam(null); mode = 'take'; k.dirty(); }));
+    if (n) { mode = 'take'; T.fade(false, 600); k.dirty(); return; } mode = 'intro'; k.lock(true); k.cinema(true); const a = at(-14.5, 10.5), b = at(1.5, -0.5); T.hold({ x: a.x, y: y + 5.0, z: a.z, lx: b.x, ly: y + 1.2, lz: b.z, fov: 50 }); T.fade(false, 900); k.after(1.6, () => k.dialogue(T.lines('chairs'), { holdCam: true, shots: { 'm42.33': 'close', 'm42.34': 'close' }, then: () => { k.lock(false); k.cinema(false); k.cam(null); mode = 'take'; k.dirty(); } }));
   }
   function put(i) { const q = spotOf(i), c = chairs[i].group; c.removeFromParent(); k.add(c); c.position.set(q.x, y + 0.08, q.z); c.rotation.set(0, -q.h, 0); }
   function letter() {
