@@ -3,15 +3,21 @@
 import { JOBS } from './interior_jobs.js';
 import { pack } from './interior_pack.js';
 
-let dbP = null;
-const open = (name) => dbP || (dbP = new Promise((ok) => { const r = indexedDB.open(name, 1); r.onupgradeneeded = () => { r.result.createObjectStore('k'); }; r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); ok(r.result); }; r.onerror = r.onblocked = () => ok(null); }).catch(() => null));
-async function store(k, v, id) {
-  const db = await open(k.db);
-  if (!db) return;
-  const t = db.transaction('k', 'readwrite');
-  t.onerror = (e) => e.preventDefault();
-  t.oncomplete = t.onabort = () => self.postMessage({ stored: id }); // עד אז ה-Worker לא נסגר (interior_offload.js)
-  t.objectStore('k').put({ code: k.code, data: k.data, value: slim(v) }, k.name);
+let dbP = null, dbNow = null;
+const open = (name) => dbP || (dbP = new Promise((ok) => { const r = indexedDB.open(name, 1); r.onupgradeneeded = () => { r.result.createObjectStore('k'); }; r.onsuccess = () => { r.result.onversionchange = () => { dbNow = null; r.result.close(); }; ok(dbNow = r.result); }; r.onerror = r.onblocked = () => ok(null); }).catch(() => null));
+// לא מחכים למסד: אם הוא עוד נפתח (או לא עונה בכלל), התוצאה מועתקת, יוצאת לחוט הראשי מיד, ונשמרת כשהוא ייפתח
+function store(k, v, id) {
+  const put = (db, value) => {
+    if (!db) { self.postMessage({ stored: id }); return; }
+    const t = db.transaction('k', 'readwrite');
+    t.onerror = (e) => e.preventDefault();
+    t.oncomplete = t.onabort = () => self.postMessage({ stored: id }); // עד אז ה-Worker לא נסגר (interior_offload.js)
+    t.objectStore('k').put({ code: k.code, data: k.data, value }, k.name);
+  };
+  const p = open(k.db);
+  if (dbNow) { put(dbNow, slim(v)); return; }
+  const copy = structuredClone(slim(v));
+  p.then((db) => put(db, copy)).catch(() => {});
 }
 // הגאומטריה של הכבישים יושבת במערכים עם מקום לגדול (city/geo.js): שומרים רק את מה שמלא
 function slim(v) {
@@ -27,7 +33,7 @@ self.onmessage = async (e) => {
     if (!f) throw new Error('עבודה לא מוכרת: ' + job);
     const t0 = performance.now();
     const { v, tr } = pack(await f(args));
-    if (keep) { try { await store(keep, v, id); } catch { /* אין מקום או חסום: בפתיחה הבאה מחשבים */ } }
+    if (keep) { try { store(keep, v, id); } catch { /* אין מקום או חסום: בפתיחה הבאה מחשבים */ } }
     self.postMessage({ id, ok: true, v, ms: performance.now() - t0 }, tr);
   } catch (err) {
     self.postMessage({ id, ok: false, error: String((err && err.message) || err) });
