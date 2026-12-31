@@ -427,8 +427,9 @@ export function createFerry(E) {
   function missionCheck(f) {
     const M = api('missions'), a = M && M.active ? M.active() : null, on = !!(a && a.id === 'm23');
     m23 = on;
+    const out = on && a.stepId === 'm23.s2' && a.phase === 'basin'; // הסירה יוצאת עכשיו מהמרינה (גם בניסיון חוזר): המעבורת לא חוסמת את הדרך, גם אם רואים אותה
     const seen = (x, z) => Math.hypot(f.x - x, f.z - z) < 160 || (Math.hypot(f.x - x, f.z - z) < 900 && E.visible(x, z));
-    if (on && !sh.hide && !aboard && !seen(sh.x, sh.z)) { farStep(0); for (const c of cars) if (c.st !== 'free') drop(c); sh.hide = true; sh.phases[sh.ph].kind === 'move' && (sh.s = 0); setWalls(null); PORT.ferry = null; } else if (!on && sh.hide && !seen(DOCKS.A.x, DOCKS.A.z)) { sh.hide = false; sh.ph = 3; sh.s = 0; sh.t = 0; sh.v = sh.vs = 0; sh.x = DOCKS.A.x; sh.z = DOCKS.A.z; sh.h = DOCKS.A.h; dock = null; }
+    if (on && !sh.hide && !aboard && (out || !seen(sh.x, sh.z))) { farStep(0); for (const c of cars) if (c.st !== 'free') drop(c); sh.hide = true; sh.phases[sh.ph].kind === 'move' && (sh.s = 0); setWalls(null); PORT.ferry = null; } else if (!on && sh.hide && !seen(DOCKS.A.x, DOCKS.A.z)) { sh.hide = false; sh.ph = 3; sh.s = 0; sh.t = 0; sh.v = sh.vs = 0; sh.x = DOCKS.A.x; sh.z = DOCKS.A.z; sh.h = DOCKS.A.h; dock = null; }
   }
 
   // ---------- ציור: הרמפות והמחסומים (בשכבה המשותפת — בלי קריאות ציור) ----------

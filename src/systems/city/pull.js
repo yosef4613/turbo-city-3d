@@ -243,7 +243,7 @@ export class PullSet {
       if (cost < best) { best = cost; PC = pc; }
     }
     const packed = packKinds(this.kinds, PC);
-    this.PC = PC; this.lay = packed.lay; this.rows = packed.rows;
+    this.PC = PC; this.lay = packed.lay; this.rows = packed.rows; this.tex = packed.tex; // לא משתנה אחרי הבנייה: props.js מוציא את העותק מהזיכרון אחרי ההעלאה (render.keepTexture)
     this.cap = Math.max(1, this._capacity()) + this.spare;
     const texU = { value: packed.tex };
     const surf = new Set(); // סוגי המשטח שבאמת קיימים בחפצים (aPar.x)

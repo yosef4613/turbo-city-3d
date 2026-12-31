@@ -284,7 +284,7 @@ if (needBrowser) {
         out.money = EC.money();
         out.progress = M.progress();
         const av = M.available();
-        out.availKinds = av.map((a) => a.kind);
+        out.availKinds = av.map((a) => (String(a.id).startsWith('esc_') ? 'room' : a.kind)); // חדרי הבריחה: סמן קבוע לכל חדר, מחוץ למכסת הסיפורים
         out.jobs = M.jobs().filter((j) => j.available).map((j) => j.id);
         out.state = T.state().missions;
         return out;
@@ -308,7 +308,7 @@ if (needBrowser) {
       ok('סוף פרק 1: chapter_done = 1, כל הפתיחות', r.chapterDone === 1 && !r.unlocks.length, 'חסר: ' + r.unlocks.join(','));
       ok('הכסף: 500 + 100 + 150 + 200 + 250 + 600 = 1,800', r.money === 1800, String(r.money));
       // סיפורי צד ('side') — מכסה נפרדת במנוע (OPEN_MAX = 4), מעבר לעבודות ולמירוצים
-      ok('עד משימת סיפור אחת + 4 צד זמינות', r.availKinds.filter((k) => k === 'story').length <= 1 && r.availKinds.filter((k) => k !== 'story' && k !== 'side').length <= 4 && r.availKinds.filter((k) => k === 'side').length <= 4, r.availKinds.join(','));
+      ok('עד משימת סיפור אחת + 4 עבודות + 2 סיפורי צד + 4 חדרי בריחה', r.availKinds.filter((k) => k === 'story').length <= 1 && r.availKinds.filter((k) => k !== 'story' && k !== 'side' && k !== 'room').length <= 4 && r.availKinds.filter((k) => k === 'side').length <= 2 && r.availKinds.filter((k) => k === 'room').length <= 4, r.availKinds.join(','));
       ok('עבודות פתוחות: משלוחים, מונית, גרירה', ['delivery', 'taxi', 'tow'].every((j) => r.jobs.includes(j)), r.jobs.join(','));
       ok('בלי הצפה: תור ההודעות קצר', r.state.comms <= 12, String(r.state.comms));
       const se = await sysErrors(page);
