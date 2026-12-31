@@ -111,7 +111,7 @@ export default function create() {
       N.frame(nf, real);
     },
     save() { return { inside: false, house8: house8 ? house8.save() : null }; },
-    load(s) { if (s && s.house8 && house8) house8.load(s.house8); else if (house8) house8.life.load(null); },
+    load(s) { if (s && s.house8 && house8) house8.load(s.house8); else if (house8) { house8.life.load(null); house8.mine.load(null); } },
     snapshot() {
       const st = N ? N.walker() : null, s = N ? N.stats() : null;
       return {
@@ -162,6 +162,7 @@ export default function create() {
       buyLevel: (kind) => (house8 ? house8.buy(kind) : false),
       holdDoor: (why) => { if (house8 && house8.holdDoor) house8.holdDoor(why); }, // הדלת סגורה בחצי השנייה הקרובה (קוראים בכל צעד)
       grant: (kind, level) => (house8 ? house8.grant(kind, level) : false), // בלי תשלום, רק כלפי מעלה (הסיפור)
+      mine: () => (house8 ? house8.mine : null), frames: () => (house8 ? house8.frames() : null), frameNames: () => (house8 ? house8.frameNames() : []), cupPlaces: () => (house8 ? house8.cupPlaces() : null), // התמונות והגביעים (goals/walls.js, shelf.js)
       fishWall: () => (house8 ? house8.fishWall() : null), // קיר שיאי הדיג (fishing/life/trophy.js)
       peek: (kind, n) => (house8 ? house8.peek(kind, n) : false),
       endPeek: () => (house8 ? house8.endPeek() : false),
