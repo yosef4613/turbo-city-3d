@@ -8,6 +8,8 @@ import { lampPlan } from './lamps.js';
 
 const RAD = Math.PI / 180;
 export const TRUNK = 6;
+// ציר מעט מעל הפח (הכי גבוה לרוחב המכסה): השפה של המכסה הנפתח מתרחקת מהשמשה ולא נכנסת בה
+const pivotY = (S, d, x) => Math.max(S.ytop(d), ...S.section(d).pts.filter((p) => p[0] <= x + 0.02).map((p) => p[1])) + 0.018;
 const quietSurf = { sideX: () => 1 }; // lampPlan צריך רוחב רק לפנסים; כאן רק הגובה של הלוחית
 
 /** d — מהחרטום, y — גובה. d0 הקצה הקדמי של הפתח, yL השפה התחתונה, xb חצי הרוחב, floor הרצפה, dW הדופן הקדמית של התא, yC התקרה */
@@ -28,7 +30,7 @@ function make(S, info) {
     q.yTop = S.ytop(L - 0.2) - 0.13; q.van = feat.has('vanBox');
     q.floor = q.yL - 0.012; q.dW = q.van ? null : L - 0.62; q.ceil = q.van ? q.yTop + 0.05 : null; if (!q.van) q.side = Math.max(dm.belt - 0.03, q.floor + 0.45);
     slant(S, q, dm.belt + 0.02, L - 0.3);
-    q.ax = { z: L - Math.max(rTop, 0.02) - 0.004, p: q.xb, a: 108 * RAD, mode: 1 };
+    q.ax = { z: L - Math.max(rTop, 0.02) - 0.004, p: q.xb - (q.van ? Math.max(0, q.xb - edgeX(q, q.yTop)) / 2 : 0), a: 108 * RAD, mode: 1 }; // דופן נוטה: הציר באמצע הנטייה
   } else if (b === 'pickup') {
     q.kind = 'down'; q.d0 = L - 0.075; q.yL = feat.has('tonneau') ? Math.min(0.76, dm.tail - 0.42) : dm.floor || (feat.has('oldCargo') ? 0.78 : 0.85); q.xb = W / 2 - 0.1;
     q.cover = feat.has('tonneau'); q.floor = q.yL; q.dW = S.k3 + 0.12;
@@ -43,14 +45,14 @@ function make(S, info) {
     q.kind = 'hatch'; q.d0 = S.boxy ? L - rTop - 0.1 : S.k2 - 0.03; q.yL = plate - 0.035; q.xb = W / 2 - 0.15;
     q.floor = q.yL - 0.015; q.dW = L - 0.8; q.side = dm.belt - 0.03; q.back = S.boxy;
     slant(S, q, dm.belt + 0.02, q.d0);
-    q.ax = { z: q.d0, p: S.ytop(q.d0) - 0.02, a: 80 * RAD, mode: 0 };
+    q.ax = { z: q.d0, p: pivotY(S, q.d0, q.slant ? 0.4 : q.xb) + 0.022, a: 80 * RAD, mode: 0 };
   } else {
     q.kind = 'lid'; q.d0 = Math.max(S.k3 + 0.035, L - 1.02); q.yL = plate - 0.035;
     const edge = Math.min(...[0, 0.5, 1].map((t) => S.section(q.d0 + (L - S.recTopR - 0.12 - q.d0) * t).pts[18][0]));
     q.xb = Math.min(W / 2 - 0.17, edge - 0.02);
     q.floor = Math.max(dm.gc + 0.15, q.yL - 0.2); q.dW = Math.max(L - 1.12, S.k3 - 0.3);
     q.ceil = Math.min(S.ytop(q.d0), dm.tail + 0.05) - 0.075;
-    q.ax = { z: q.d0, p: S.ytop(q.d0) - 0.03, a: 70 * RAD, mode: 0 };
+    q.ax = { z: q.d0, p: pivotY(S, q.d0, q.xb), a: 70 * RAD, mode: 0 };
   }
   // הפנים צרים מהפתח ליד הגלגלים (בתי גלגלים): עד כאן
   q.hump = { x: W / 2 - info.tw - 0.075, y: S.r * 2 + 0.07, d0: S.dB - S.ra, d1: S.dB + S.ra };
@@ -60,7 +62,7 @@ function make(S, info) {
 function front(S, info) {
   const f = info.ds.frunk, dm = info.d, d0 = f.d0 || S.recF(dm.nose - 0.02) + 0.09, d1 = f.d1 || S.k0 - 0.1, xIn = S.W / 2 - info.tw - 0.13; // הגלגלים הקדמיים מסתובבים
   const xAt = (d) => f.w[0] + ((f.w[1] - f.w[0]) * (d - d0)) / (d1 - d0), y0 = S.ytop(d0), y1 = S.ytop(d1);
-  return { L: S.L, W: S.W, kind: 'lid', front: true, d0, d1, xAt, xb: Math.max(...f.w), xIn, y0, y1, yL: y0 - 0.05, floor: f.fl || dm.gc + 0.13, dW: d0 + 0.07, ax: { z: d1, p: y1 - 0.02, a: -62 * RAD, mode: 0 } };
+  return { L: S.L, W: S.W, kind: 'lid', front: true, d0, d1, xAt, xb: Math.max(...f.w), xIn, y0, y1, yL: y0 - 0.05, floor: f.fl || dm.gc + 0.13, dW: d0 + 0.07, ax: { z: d1, p: pivotY(S, d1, f.w[1]), a: -62 * RAD, mode: 0 } };
 }
 // מעל קו החלונות הדופן נוטה פנימה: הקו עובר בין השמשה האחורית לחלונות הצד
 function slant(S, q, yB, d) {

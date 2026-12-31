@@ -961,8 +961,8 @@ function extraFeat(S, info, B, glows, sf, h) {
     if (feat.has('vanBox') && info.livery !== 'turbo' && L - c1 > 2.2) patch(B.detail, (u, v) => SD(lerp(c1 + 1.05, Math.min(L - 0.3, c1 + 2.3), u), dm.belt - 0.03 + v * 0.028, sx), 6, 1, 0.006, A.black, [sx, 0, 0]);
   }
   if (feat.has('visor')) { // מצחייה מעל השמשה האחורית, בצבע הרכב
-    const d = S.boxy ? L - 0.1 : S.k2 - 0.02, len = S.boxy ? 0.2 : 0.24, w8 = S.section(Math.min(d, L - 0.25)).pts[18][0] * 1.0, y0 = S.ytop(d - 0.06), n0 = nowAt(B);
-    const at = (u, v, o) => { const x = (u - 0.5) * 2 * w8, q = Math.abs(u - 0.5) * 2, p = T(d - 0.06, x * 0.97); return p && [x, Math.min(p[1], y0) + 0.006 - o - v * 0.02, z(d - 0.06 + (len + 0.06) * v * (1 - 0.25 * q * q))]; };
+    const d = S.boxy ? L - 0.1 : S.k2 - 0.02, len = S.boxy ? 0.2 : 0.24, w8 = S.section(Math.min(d, L - 0.25)).pts[18][0] * 1.0, y0 = S.ytop(d - 0.06), n0 = nowAt(B), hg = trunkPlan(S, info), a0 = hg && hg.kind === 'hatch' ? Math.max(d - 0.06, hg.d0 + 0.004) : d - 0.06; // לא לפני הציר: אחרת הקצה שלה נכנס בגג כשהדלת עולה
+    const at = (u, v, o) => { const x = (u - 0.5) * 2 * w8, q = Math.abs(u - 0.5) * 2, p = T(a0, x * 0.97); return p && [x, Math.min(p[1], y0) + 0.006 - o - v * 0.02, z(a0 + (d + len - a0) * v * (1 - 0.25 * q * q))]; };
     patch(B.shell, (u, v) => at(u, v, 0), 6, 1, 0, feat.has('roofBlack') ? fixed('#0b0c0e') : paint, UP);
     patch(B.shell, (u, v) => { const a = at(u, 1, 0); return a && [a[0], a[1] - v * 0.035, a[2] - v * 0.02]; }, 6, 1, 0, fixed('#0b0c0e'), [0, 0, 1]);
     onTrunk(B, n0, S, info);

@@ -548,8 +548,8 @@ const X3 = {
         for (let k = 0; k < 4; k++) { const zz = g3l(z0 + 0.35, z1 - 0.35, k / 3); B.lights.box(sx * (X + 0.014), fb + 0.045, zz, 0.018, 0.04, 0.1, G3L.aux); h.glows.push({ p: [sx * (X + 0.04), fb + 0.045, zz], n: [sx, 0, 0], size: 0.2, g: LG.aux, col: '#ffa020' }); }
       }
       // המסגרת האחורית השחורה, ובתוכה שתי דלתות: כל אחת קופסה משלה, עם צירים, מוט נעילה וידית
-      D.cbox(0, yc, z1 - 0.045, X * 2 + 0.012, hh + 0.012, 0.07, 0.03, TK.frame);
-      D.box(0, (dy0 + dy1) / 2, z1 - 0.007, dw * 2 + 0.02, dy1 - dy0 + 0.02, 0.01, G3M.void);
+      for (const sx of SIDES) D.cbox(sx * (X - 0.032), yc, z1 - 0.045, 0.076, hh + 0.012, 0.07, 0.02, TK.frame); // מסגרת מארבעה קורות: מאחורי הדלתות — חלל הקופסה
+      for (const [a, b] of [[fb - 0.006, dy0 + 0.004], [dy1 - 0.004, top + 0.006]]) D.cbox(0, (a + b) / 2, z1 - 0.045, X * 2 - 0.1, b - a, 0.07, 0.02, TK.frame);
       for (const sx of SIDES) {
         P.cbox(sx * (dw / 2 + 0.004), (dy0 + dy1) / 2, z1 + 0.006, dw - 0.014, dy1 - dy0, 0.032, 0.012, TK.box);
         const xr = sx * 0.77; D.cyl(xr, (dy0 + dy1) / 2, zd + 0.024, 0.014, 0.014, dy1 - dy0 - 0.04, 'y', TK.alu, 7);

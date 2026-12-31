@@ -5,7 +5,7 @@ import { surf } from './body.js';
 import { read, write } from './mesh_doors.js';
 import { TRUNK } from './trunk_plan.js';
 
-const PAINT = { c: [1, 1, 1], m: 1 }, RUB = { c: lin('#141518'), mr: [0, 0.8] }, WALL = { c: lin('#25282c'), mr: [0, 0.95] }, FLOOR = { c: lin('#3a3e44'), mr: [0, 0.95] };
+const PAINT = { c: [1, 1, 1], m: 1 }, RUB = { c: lin('#141518'), mr: [0, 0.8] }, WALL = { c: lin('#35322e'), mr: [0, 0.95], g: 900 }, FLOOR = { c: lin('#45413b'), mr: [0, 0.95], g: 900 }, LAMP = { c: lin('#f4efe4'), mr: [0, 0.4], g: 900 }; // 900 — מואר בלילה (materials.js, קוד 9)
 const AO = 15, lerp = (a, b, t) => a + (b - a) * t;
 
 /** cut — החותך של mesh_trunk.js */
@@ -33,7 +33,7 @@ export function finishFront(S, q, B, K, cut) {
   const top = ring.map(([x, d]) => [x, sf.topY(d, Math.abs(x)), z(d)]), n = ring.length, cz = z((q.d0 + q.d1) / 2);
   const face = (T, a, b, c, d, at, w, g, ao = 1) => { // w — הכיוון שאליו הפאה פונה
     const u = [0, 1, 2].map((k) => c[k] - a[k]), v = [0, 1, 2].map((k) => d[k] - b[k]); let m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...m); if (l < 1e-7) return;
-    const f = m[0] * w[0] + m[1] * w[1] + m[2] * w[2] < 0 ? -1 : 1; m = m.map((x) => (x / l) * f); const A = { ...at, g: T === D ? 100 * g : g };
+    const f = m[0] * w[0] + m[1] * w[1] + m[2] * w[2] < 0 ? -1 : 1; m = m.map((x) => (x / l) * f); const A = { ...at, g: T === D ? (at.g || 0) + 100 * g : g };
     for (const p of f > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]) T.vert(p[0], p[1], p[2], m[0], m[1], m[2], A, p[2] * 6, p[1] * 6, ao);
   };
   // הטבעות: שפת הפח · 4.5 ס"מ מתחתיה · המדף פנימה, בין הגלגלים · הרצפה
@@ -49,5 +49,6 @@ export function finishFront(S, q, B, K, cut) {
   }
   const s = (x, y, d) => [x, y, d], x1 = Math.min(q.xIn, q.xAt(q.d1) * 0.94), x0 = Math.min(q.xIn, q.xAt(q.d0) * 0.94);
   face(D, s(-x0, q.floor, zi0), s(x0, q.floor, zi0), s(x1, q.floor, zi1), s(-x1, q.floor, zi1), FLOOR, [0, 1, 0], 0);
-  face(D, s(-x0 * 0.8, q.floor + 0.004, zi0 + 0.07), s(x0 * 0.8, q.floor + 0.004, zi0 + 0.07), s(x1 * 0.8, q.floor + 0.004, zi1 - 0.06), s(-x1 * 0.8, q.floor + 0.004, zi1 - 0.06), { c: lin('#4b5057'), mr: [0, 0.95] }, [0, 1, 0], 0); // שטיח
+  face(D, s(-x0 * 0.8, q.floor + 0.004, zi0 + 0.07), s(x0 * 0.8, q.floor + 0.004, zi0 + 0.07), s(x1 * 0.8, q.floor + 0.004, zi1 - 0.06), s(-x1 * 0.8, q.floor + 0.004, zi1 - 0.06), { c: lin('#544f48'), mr: [0, 0.95], g: 900 }, [0, 1, 0], 0); // שטיח
+  const yl = shelf - 0.05; face(D, s(-0.05, yl, zi1 - 0.006), s(0.05, yl, zi1 - 0.006), s(0.05, yl + 0.025, zi1 - 0.006), s(-0.05, yl + 0.025, zi1 - 0.006), LAMP, [0, 0, -1], 0); // נורה
 }
