@@ -1,23 +1,26 @@
 // בעלי החיים — הולכי על ארבע: בונה אחד (quad) לפי טבלת חתכים, והחתול והכלב של העיר. תנוחה A — עומד/הולך, B — יושב.
 // הטבלאות: [z, y, חצי עובי במישור הצד, חצי רוחב, x].
-import { Body, RIG, FIX, COAT, ss, hash, hex, faceZ } from './kit.js';
+import { Body, RIG, FIX, COAT, ss, hash, hex, faceZ, isThin } from './kit.js';
+import { sculpt } from './sculpt.js';
 
 /**
  * S: { body, bodyB, neck, neckB, head, dHead, fore, foreB, hind, hindB, tail, tailB, tailHintB, piv, coat(u, d, p, חלק) → [פסים, לבן, הצללה],
+ *      sculpt — (r8-herd) { k, muscles, ao, … }: שרירים ומפרקים, ומיזוג חלק בין החלקים (sculpt.js),
  *      paw — צבע הכף (קבוע) או null, wag — מהירות הזנב, lick — היסט הכף בליקוק, extra(m, hd) — אוזניים, עיניים, חוטם… }
  */
 export function quad(S, name) {
   const m = new Body(), coat = (part) => (u, d, p) => [...S.coat(u, d, p, part), COAT];
   const cap = (T) => { const a = T[0], b = T[T.length - 1], e = (s, d) => [s[0] + d, s[1], 0.001, 0.001, s[4] || 0], o = T.slice(); if (Math.max(a[2], a[3]) > 0.03) o.unshift(e(a, -0.004)); if (Math.max(b[2], b[3]) > 0.03) o.push(e(b, 0.004)); return o; }, A0 = cap(S.body), same = A0.length === S.body.length; // (r8-safari) בלי חור בקצה הגוף
-  m.loft(A0, { n: S.nBody || 14, B: same ? S.bodyB : S.bodyB && cap(S.bodyB), col: coat('body'), bump: S.bump });
-  m.loft(S.neck, { n: S.nNeck || 12, B: S.neckB, col: coat('neck'), piv: S.piv, rig: (u) => [RIG.head, ss(-0.1, 0.9, u), 0, 0], bump: S.neckBump });
+  const parts = [], part = (name, A, B, fn) => { const s = m.n; fn(); parts.push({ name, s, e: m.n, A, B: B || A, ...(S.sculpt && S.sculpt.part && S.sculpt.part[name]) }); };
+  part('body', A0, same ? S.bodyB : S.bodyB && cap(S.bodyB), () => m.loft(A0, { n: S.nBody || 14, B: same ? S.bodyB : S.bodyB && cap(S.bodyB), col: coat('body'), bump: S.bump }));
+  part('neck', S.neck, S.neckB, () => m.loft(S.neck, { n: S.nNeck || 12, B: S.neckB, col: coat('neck'), piv: S.piv, rig: (u) => [RIG.head, ss(-0.1, 0.9, u), 0, 0], bump: S.neckBump }));
   const d = S.dHead, hd = { piv: S.piv, rig: () => [RIG.head, 1, 0, 0], dB: d }, sh = (T) => T.map((s) => [s[0] + d[2], s[1] + d[1], s[2], s[3], (s[4] || 0) + d[0]]);
   hd.sh = sh;
-  if (S.head) m.loft(S.head, { n: S.nHead || 12, B: sh(S.head), piv: S.piv, rig: hd.rig, col: coat('head'), sq: S.headSq || 0 });
-  const leg = (A, B, part, off) => {
+  if (S.head) part('head', S.head, sh(S.head), () => m.loft(S.head, { n: S.nHead || 12, B: sh(S.head), piv: S.piv, rig: hd.rig, col: coat('head'), sq: S.headSq || 0 }));
+  const leg = (A, B, kind, off) => {
     if (S.hoof) { const q = A.length - (S.hoofN || 3), dup = (T) => [...T.slice(0, q), T[q], ...T.slice(q)]; B = dup(B); A = dup(A); } // גבול חד בין הפרווה לפרסה
     const top = A[0][1], rig = (u, i) => [RIG.leg, Math.min(1, Math.max(0, (top - A[i][1]) / top)), off, S.lift ?? 0.85];
-    m.loft(A, { n: S.nLeg || 8, mirror: true, B, offM: Math.PI, rig, col: (u, q, p, i) => (S.hoof && i >= A.length - (S.hoofN || 3) ? [...S.hoof, FIX] : [...S.coat(u, q, p, part), COAT]) });
+    part(kind, A, B, () => m.loft(A, { n: S.nLeg || 8, mirror: true, B, offM: Math.PI, rig, col: (u, q, p, i) => (S.hoof && i >= A.length - (S.hoofN || 3) ? [...S.hoof, FIX] : [...S.coat(u, q, p, kind), COAT]) }));
   };
   if (S.lick) { // הכף הימנית בליקוק: רגל נפרדת עם היסט
     const A = S.fore, top = A[0][1], w = (i) => Math.min(1, Math.max(0, (top - A[i][1]) / top)), at = (s) => (T) => T.map((q) => [q[0], q[1], q[2], q[3], q[4] * s]);
@@ -26,6 +29,7 @@ export function quad(S, name) {
   } else leg(S.fore, S.foreB, 'fore', 0);
   leg(S.hind, S.hindB, 'hind', S.gait ?? Math.PI * 0.75);
   if (S.tail) m.loft(S.tail, { n: S.nTail || 7, B: S.tailB, hintB: S.tailHintB, rig: (u) => [RIG.tail, u, S.wag || 2.2, 0], col: coat('tail') });
+  if (S.sculpt && !isThin()) sculpt(m, parts, S.sculpt);
   S.extra(m, hd, coat);
   return m.build(name);
 }
