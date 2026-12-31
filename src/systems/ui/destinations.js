@@ -144,6 +144,9 @@ export function collect(U) {
     }
   }
 
+  // הקומות שמעל הלובי והגגות (r9-inside): אחד מכל סוג; נכנסים בלובי ועולים במעלית
+  for (const q of (rooms && rooms.showcase && rooms.showcase()) || []) push({ id: 'up_' + q.key, group: 'up_' + q.key, src: 'rooms', ref: q.lobby, name: q.name, note: 'במעלית, מהלובי', tags: 'קומה מעלית משרד דירה שכן גג נוף', cat: q.kind === 'flat' ? ['homes', 'fun'] : ['city', 'fun'], icon: q.kind === 'flat' ? 'home' : q.kind === 'roof' ? 'eye' : 'briefcase', tone: q.kind === 'flat' ? 'green' : q.kind === 'roof' ? 'blue' : 'steel', x: q.x, z: q.z, nx: q.out[0], nz: q.out[1], shut: wanted ? 'המשטרה מחפשת אותך' : '' });
+
   const inside = A('city', 'inside');
   if (inside && inside.open) {
     const mine = new Set(); let inMall = 0; // הבניינים של הסניפים שלך; ובתוך הקניון (bid 'mall') — כמה

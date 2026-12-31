@@ -6,7 +6,7 @@ import { roofPlan } from './roofs.js';
 const NAME = { bank: 'בנק המפרץ — סניף המגדל', office: 'לובי המשרדים', stairs: 'בניין מגורים' };
 const ROW = { bank: ['כספומט', 'דלפק', 'טרקלין'], office: ['קבלה', 'שלט הקומות', 'מעליות'], stairs: ['תיבות דואר', 'לוח הוועד', 'מדרגות'] };
 export default ({ env, world, H }) => {
-  const height = (bid) => ((world.buildings || []).find((b) => b.id === bid) || {}).h || 0;
+  let hs = null; const height = (bid) => (hs ||= new Map((world.buildings || []).map((b) => [b.id, b.h || 0]))).get(bid) || 0;
   const near = (d) => (env.signs || []).some((s) => { const x = (s.a[0] + s.c[0]) / 2 - d.x, z = (s.a[1] + s.c[1]) / 2 - d.z; return x * x + z * z < 196; });
   return (env.doorways || []).filter((d) => !near(d)).map((d) => { let F, P; const pl = {
     id: 'lobby_' + d.bid, file: 'lobby', memId: 'lobby', light: true, secret: true, type: d.kind, look: d.bid % 4, bid: d.bid,

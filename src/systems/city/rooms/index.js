@@ -181,6 +181,13 @@ export function withRooms(lm, { world, env, ctx }) {
     has: (id) => places.some((p) => p.id === id),
     places: () => places.map((p) => ({ id: p.id, name: p.name, light: !!p.light, x: p.x, z: p.z, secret: !!(p.secret || (p.locked && p.locked(ctx))), shut: shutWhy(p), at: p.at || null, doors: p.doors.map((d) => ({ id: d.id, x: d.ox, z: d.oz, heading: d.heading, sill: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, hidden: !!d.hidden })) })),
     door: (id, door) => { const p = places.find((q) => q.id === id); if (!p) return null; const d = p.doors.find((q) => q.id === door) || p.doors[0]; return { id: d.id, x: d.ox, z: d.oz, heading: d.heading, wx: d.wx, wz: d.wz, nx: d.nx, nz: d.nz }; },
+    /** לרשימה "לאן נוסעים?": קומה אחת מכל סוג, וגג אחד — הקרובים לכיכר העיר. [{key, lobby, floor, name, x, z, out}] */
+    showcase() {
+      if (lm.show) return lm.show; const c = help.poi('city_square') || { x: 1961, z: 1721 }, L = places.filter((p) => p.floors).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z)), out = [], seen = new Set();
+      const put = (key, p, name, kind) => { seen.add(key); const d = p.doors[0]; out.push({ key, lobby: p.id, kind, name, x: d.lx, z: d.lz, out: [d.nx, d.nz] }); };
+      for (const p of L) { let used = false; for (const f of p.floors()) if (!used && !seen.has(f.kind)) { put(f.kind, p, `${f.type === 'flat' ? (f.note || f.name) + ', דירת ' + f.name : f.name} — קומה ${f.floor}`, f.type); used = true; } if (!used && !seen.has('roof') && p.type !== 'bank' && p.roof()) put('roof', p, 'גג פתוח מעל העיר', 'roof'); if (seen.size >= 12) break; }
+      return (lm.show = out);
+    },
     /** enter('hospital', {door, room, at: [x, z], yaw, storey}) */
     ride, /** הלובי של בניין (upstairs.js): הקומות שלו והגג */ lobby: (bid) => places.find((p) => p.id === 'lobby_' + bid) || null, up: (id) => find(id), enter, exit: (door) => (T ? T.close(door || (T.R.doorId)) : false),
     /** כל הדלתות הרשומות בעולם: [{x, z, building, door, name}] */
