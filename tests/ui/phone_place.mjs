@@ -40,7 +40,7 @@ try {
     await key('KeyP');
     if ((await S()).open) noClose.push(name);
     if (s0.place) {
-      menus++; if (name.startsWith('עסק: ')) street.push(name);
+      menus++; if (String(s0.place).startsWith('biz:') && s0.place !== 'biz:safari') street.push(`${name} (${s0.place})`); // המוסך של טורבו מגיע 40 מ׳, גם אל חנות שכנה; הספארי — מקום פתוח, קונים בשער
       await key('KeyF');
       const s2 = await S();
       const isPhone = s2.open === 'phone';

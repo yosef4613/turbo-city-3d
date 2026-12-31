@@ -96,7 +96,7 @@ const openKinds = () => ev(() => { for (let i = 0; i < 80; i++) { const b = docu
 ok('לכל מקום ברשימה יש מזהה ברישום (יש פנים)', items.every((p) => p.known), `${items.filter((p) => p.known).length}/${items.length}` + (items.some((p) => !p.known) ? ' · חסרים: ' + items.filter((p) => !p.known).map((p) => p.id).join(',') : ''));
 ok('כל המבנים של city.rooms() ברשימה', await ev(() => { const l = window.__TC3D.api('ui').places(); return window.__TC3D.api('city').rooms().places().filter((p) => !p.light /* לובי משותף — לא ברשימה, בכוונה */).every((p) => l.some((q) => q.ref === p.id || q.id === p.id)); }));
 ok('שורה אחת לכל סוג חנות ושורה לכל מקום אחר, והסניפים מקופלים', s.kinds.length === HEADS.length && HEADS.length > 10 && s.rows.length === groups.size - under, `${s.kinds.length} סוגים ו-${s.rows.length} מקומות (${groups.size} שמות, ${items.length} דלתות)`);
-ok('אין מותג עם יותר מעשרה סניפים ברשימה', [...groups].every((g) => { const l = items.filter((p) => p.group === g && p.src === 'shop'); return l.length <= 10; }));
+ok('אין מותג עם יותר מעשרים סניפים, ורק אחד מעל שישה־עשר', [...groups].every((g) => { const l = items.filter((p) => p.group === g && p.src === 'shop'); return l.length <= 20; }) && [...groups].filter((g) => items.filter((p) => p.group === g && p.src === 'shop').length > 16).length <= 1);
 const dOrder = await ev(() => [...document.querySelectorAll('.tcui .places .pl-row .pl-d')].map((e) => { const t = e.textContent, v = parseFloat(t.replace(/,/g, '')); return /ק"מ/.test(t) ? v * 1000 : v; }));
 ok('ממוין לפי קרבה', dOrder.every((v, i) => !i || v >= dOrder[i - 1] - 100), dOrder.slice(0, 6).join(', '));
 

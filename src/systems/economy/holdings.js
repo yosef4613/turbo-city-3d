@@ -8,8 +8,10 @@ import { priceOf, incomeOf, upgradeOf, candidatesOf, tillAfter, branchValue, bra
 
 // עסק שהוחלף בין גרסאות — מי שקנה אותו לפני v2.0.4 מקבל את החדש ולא מאבד את הכסף
 const RENAMED = { cinema: 'books' };
+// רשתות שגדלו מאז גרסה 3.3: כמה סניפים היו להן אז. מי שהחזיק את כולם נשאר בעל כל הרשת. שמירה חדשה זוכרת את המספר בעצמה (n)
+const THEN = { bakery: 10 };
 const BANKS = new Set(['bay', 'sela']); // בכל בנק בעיר קונים נכסים
-const fresh = () => ({ owned: false, till: 0, earned: 0, lv: 1, w: null, br: [], x: 0 }); // x — סניפים ותיקים (r9-shops): הרשת קטנה בין גרסאות, וההכנסה והערך שלהם נשארו אצל הבעלים
+const fresh = () => ({ owned: false, till: 0, earned: 0, lv: 1, w: null, br: [], x: 0, whole: false }); // x — סניפים ותיקים (r9-shops): הרשת קטנה בין גרסאות, וההכנסה והערך שלהם נשארו אצל הבעלים
 export const MALL = 'mall'; // המזהה של הסניף שבקניון
 
 export function createHoldings({ ctx, cfg, call, money, change, lockReason, lockOf }) {
@@ -69,10 +71,10 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
     for (const a of list) {
       const s = biz[a.id];
       if (!s.owned) continue;
-      const lost = s.br.filter((b) => !branch(a, b)).length;
-      if (!lost) continue;
-      const add = missing(a).slice(0, lost).map((q) => q.bid); // מי שהיו לו לפחות כמו כל הסניפים שיש היום — בעל כל הרשת
-      s.br = s.br.filter((b) => branch(a, b)).concat(add); s.x += lost - add.length; moved++; // מה שאין לו מקום ברחוב ממשיך להכניס, ונמכר עם העסק
+      const lost = s.br.filter((b) => !branch(a, b)).length, whole = s.whole; s.whole = false;
+      if (!lost && !(whole && missing(a).length)) continue;
+      const add = missing(a).slice(0, whole ? undefined : lost).map((q) => q.bid); // מי שהיו לו לפחות כמו כל הסניפים שיש היום — בעל כל הרשת
+      s.br = s.br.filter((b) => branch(a, b)).concat(add); s.x += Math.max(0, lost - add.length); moved++; // מה שאין לו מקום ברחוב ממשיך להכניס, ונמכר עם העסק
     }
     ownedAll = null;
     if (moved) call('ui', 'toast', 'הרחובות סודרו מחדש: הסניפים שלך במקומות חדשים, וההכנסה נשארה כמו שהייתה', { icon: 'shop', ms: 9000 });
@@ -312,7 +314,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
       const R = C.collectRadius ** 2;
       for (const q of ownedList()) if (biz[q.id].till >= 1 && (p.x - q.x) ** 2 + (p.z - q.z) ** 2 <= R) collectOne(q.id, false);
     },
-    save: () => Object.fromEntries(Object.entries(biz).filter(([, s]) => s.owned || s.earned).map(([k, s]) => [k, { owned: s.owned, till: Math.floor(s.till), earned: Math.round(s.earned), ...(s.lv > 1 ? { lv: s.lv } : {}), ...(s.w ? { w: s.w } : {}), ...(s.owned && !(s.br.length === 1 && s.br[0] === home(by.get(k))) ? { br: s.br.slice() } : {}), ...(s.owned && s.x ? { x: s.x } : {}) }])),
+    save: () => Object.fromEntries(Object.entries(biz).filter(([, s]) => s.owned || s.earned).map(([k, s]) => [k, { owned: s.owned, till: Math.floor(s.till), earned: Math.round(s.earned), ...(s.lv > 1 ? { lv: s.lv } : {}), ...(s.w ? { w: s.w } : {}), ...(s.owned && !(s.br.length === 1 && s.br[0] === home(by.get(k))) ? { br: s.br.slice() } : {}), ...(s.owned && s.x ? { x: s.x } : {}), ...(s.owned && live && total(by.get(k)) > 1 ? { n: total(by.get(k)) } : {}) }])),
     // שמירה ישנה (10 עסקים, בלי lv ו-w) — אותם מזהים, והשאר ריק. בלי br — הסניף הראשי הוא שלך
     reached: () => reached,
     load(b, ms) {
@@ -324,6 +326,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
         s.owned = !!x.owned; s.till = Math.max(0, Number(x.till) || 0); s.earned = Math.max(0, Number(x.earned) || 0);
         if (s.owned) s.br = Array.isArray(x.br) && x.br.length ? [...new Set(x.br.filter((q) => Number.isFinite(q) || typeof q === 'string'))] : [home(a)];
         if (s.owned) s.x = Math.max(0, Math.min(99, Math.round(x.x) || 0));
+        { const was = Number(x.n) || THEN[a.id] || 0; s.whole = s.owned && was > 1 && s.br.length >= was; } // היה בעל כל הרשת כשנשמר
         s.lv = Math.max(1, Math.min(C.levels, Math.round(x.lv) || 1));
         s.w = s.owned && candidatesOf(cfg, a).some((c) => c.id === x.w) ? x.w : null;
       }

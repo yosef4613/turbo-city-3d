@@ -21,7 +21,7 @@ for (const [name, buy] of CASES) {
   const lose = [], full = []; let moved = 0, extra = 0;
   for (const a of chains) {
     const A = world(THEN); A.H.ready(); buy(A.H, a.id, A.H.api.branches(a.id)); A.H.api.upgradeBusiness(a.id); A.H.api.hire(a.id, 'fast'); A.H.accrue(5);
-    const was = A.get(a.id), save = JSON.parse(JSON.stringify(A.H.save())); delete save[a.id].x; // בגרסה הישנה אין x
+    const was = A.get(a.id), save = JSON.parse(JSON.stringify(A.H.save())); delete save[a.id].x; delete save[a.id].n; // בגרסה הישנה אין x ו-n
     const B = world(NOW); B.H.load(save, 1); B.H.ready(); const now = B.get(a.id);
     if (now.income < was.income || now.sell < was.sell || now.till < was.till || now.level !== was.level || now.worker !== was.worker || !now.owned) lose.push(`${a.id} ${was.income}→${now.income}`);
     if (now.have + now.extra < was.have) lose.push(a.id + ' סניפים'); if (name === 'כל הרשת' && !now.full) full.push(a.id); if (was.have >= now.total && !now.full) full.push(a.id + '*');
@@ -34,6 +34,9 @@ for (const [name, buy] of CASES) {
   ok(`${name}: שום הכנסה, ערך, קופה, רמה או עובד לא אבדו (${chains.length} רשתות)`, !lose.length, lose.join(', ') || `${extra} סניפים ותיקים ממשיכים להכניס, ${moved} הודעות`);
   ok(`${name}: בעל כל הרשת נשאר בעל כל הרשת`, !full.length, full.join(', '));
 }
+{ // רשת שגדלה בין גרסאות: בעל הכול מקבל גם את החדשים; מי שחסר לו סניף אחד — לא
+  const a = ASSETS.find((q) => q.id === 'cafe'), few = NOW.filter((q) => q.brand !== 'cafe' || q.bid === a.bid || q.bid % 2), go = (skip) => { const A = world(few); A.H.ready(); A.H.api.buyBusiness('cafe', 'all'); if (skip) A.H.api.sellBusiness('cafe', A.H.api.branches('cafe').at(-1).bid); const n = A.get('cafe').have, B = world(NOW); B.H.load(JSON.parse(JSON.stringify(A.H.save())), 1); B.H.ready(); return [n, B.get('cafe')]; };
+  const [n0, f0] = go(false), [n1, f1] = go(true); ok('רשת שגדלה: בעל הכול נשאר בעל הכול, ומי שחסר לו סניף לא מקבל מתנה', f0.full && f0.have > n0 && !f1.full && f1.have === n1, `${n0}→${f0.have}, ${n1}→${f1.have}`); }
 { const Z = world([]); Z.H.load({ cafe: { owned: true, br: [355, 1, 2], till: 5 } }, 1); Z.H.ready(); ok('העיר לא עלתה: לא נוגעים בסניפים', Z.H.save().cafe.br.length === 3); }
 { const N = world(NOW); N.H.ready(); const R9 = ASSETS.filter((a) => a.src === 'R9'), t = R9.map((a) => [a.id, N.H.api.branches(a.id)]); ok('כל עסק חדש נקנה: הסניף הראשי הוא דלת של המותג', R9.length >= 45 && t.every(([id, L]) => { const a = R9.find((q) => q.id === id), d = map.get(a.bid); return L.length >= 2 && d && d.brand === a.brand && new Set(L.map((q) => q.bid)).size === L.length; }), `${R9.length} עסקים, ${t.reduce((n, [, L]) => n + L.length, 0)} סניפים`);
   const d = N.H.api.branchDeal('falafel', 'all'); N.H.api.buyBusiness('falafel', 'all'); const f = N.get('falafel'); ok('קונים רשת חדשה שלמה: חוזרת תוך 54–81 דקות', f.full && [54, 68, 81].includes(Math.round(d.price / f.income)), `₪${d.price}, ₪${f.income} לשעה`); }
