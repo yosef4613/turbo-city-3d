@@ -13,8 +13,9 @@ const near = (x, z) => { const o = [], i = Math.floor(x / 12), j = Math.floor(z 
 // מהרכב: לפחות מכיוון אחד אין עץ בין הכביש לשלט, 24 מ' לאורך המדרכה
 const seen = ([x, z], n) => [1, -1].some((d) => ![0, 12, 24].flatMap((k) => near(x - n[1] * d * k, z + n[0] * d * k)).some((q) => { if (q[0] !== 'tree') return false; const X = q[1] - x, Z = q[2] - z, al = (-X * n[1] + Z * n[0]) * d, o = X * n[0] + Z * n[1]; return al > 1 && al < 24 && o > -1 && o < 8; }));
 const free = ([x, z]) => near(x, z).every((q) => Math.hypot(q[1] - x, q[2] - z) > R[q[0]]), main = (r) => r && r[0] < 16 && (r[1] === 'avenue' || /^(שדרות|דרך|טיילת)/.test(r[2] || ''));
+const NO = new Set([342, 453, 1553, 1554]); // נפסלו בעין: גגון הכניסה של מגדל המטה, עמוד של שלט רחוב; ו-1553 ו-1554 — השלט אצל השכנה, 1555
 const B = {}, put = [], why = { road: 0, busy: 0, next: 0 };
-for (const q of D.spots.sort((a, c) => a.bid - c.bid)) { if (!main(q.road)) { why.road++; continue; } if (put.some((o) => Math.hypot(o.l[0] - q.l[0], o.l[1] - q.l[1]) < 48)) { why.next++; continue; } const ok = (c) => free(c) && seen(c, q.n), sd = ok(q.l) ? 1 : ok(q.r) ? -1 : 0; if (!sd) { why.busy++; continue; } B[q.bid] = sd; put.push(q); }
+for (const q of D.spots.sort((a, c) => a.bid - c.bid)) { if (NO.has(q.bid)) { why.busy++; continue; } if (!main(q.road)) { why.road++; continue; } if (put.some((o) => Math.hypot(o.l[0] - q.l[0], o.l[1] - q.l[1]) < 48)) { why.next++; continue; } const ok = (c) => free(c) && seen(c, q.n), sd = ok(q.l) ? 1 : ok(q.r) ? -1 : 0; if (!sd) { why.busy++; continue; } B[q.bid] = sd; put.push(q); }
 // עמוד או גזע מול מרכז הלוח (עד 9 מ' מהקיר), והקצה השני פנוי
 const hidden = (c, n) => near(c[0] + n[0] * 5, c[1] + n[1] * 5).some((q) => /^(lamp|signal|tree|stop)$/.test(q[0]) && ((X, Z) => { const o = X * n[0] + Z * n[1], a = Math.abs(-X * n[1] + Z * n[0]); return o > 0.5 && o < 9 && a < 0.9; })(q[1] - c[0], q[2] - c[1]));
 const F = D.spots.filter((q) => hidden(q.p, q.n) && !hidden(q.q, q.n)).map((q) => q.bid);

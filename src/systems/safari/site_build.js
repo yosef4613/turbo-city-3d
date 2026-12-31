@@ -305,12 +305,15 @@ export function* buildDeck(k, S) {
 }
 
 // ---------- שלטי האזורים ----------
+const LOGO_AT = [-10, 72.4];
 export function* buildSigns(k, S) {
   const n = LOOP.length, at = Object.fromEntries(['giraffe', 'zebra', 'ostrich', 'elephant', 'hippo', 'rhino', 'camel', 'ibex', 'monkey', 'gazelle'].map((q) => [q, (loopAt(...herdAt(q)).i + n - (q === 'gazelle' ? 11 : 7)) % n])); at.lion = 94; k.use('detail'); // קצת לפני שמגיעים לעדר
   for (const [kind, i0] of Object.entries(at)) { // בצד של החיה, מול הנוסע
     const i = i0, a = LOOP[(i + n - 1) % n], b = LOOP[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), du = (b[0] - a[0]) / l, dv = (b[1] - a[1]) / l, H = HERDS[kind][0], s = (H.u - LOOP[i][0]) * -dv + (H.v - LOOP[i][1]) * du > 0 ? 1 : -1, o = ROAD_W * 0.5 + 2.3, u = LOOP[i][0] - dv * o * s, v = LOOP[i][1] + du * o * s, y = k.HL(u, v), face = Math.atan2(-du, -dv) + s * 0.35;
     for (const e of [-0.72, 0.72]) k.cyl(u + Math.cos(face) * e, v - Math.sin(face) * e, y - 0.3, 0.07, 0.06, 2.5, 5, BARK, P0, { smooth: true });
     S.put(S.cell(300, 250, S.art.zone(kind, NAMES[kind]), 300), u + Math.sin(face) * 0.08, v + Math.cos(face) * 0.08, y + 0.95, 1.7, 1.42, face, [0.12, 0.9]); k.box(u, v, y + 0.92, 1.78, 0.07, 1.48, '#5a3f20', P0, { bottom: true }, -face); }
+  // לוח הלוגו לפני הקופה, מצד שמאל של הנכנסים (r9-shops)
+  { const p = LOGO_AT, h = k.HL(...p); for (const e of [-1.75, 1.75]) k.box(p[0] + e, p[1], h - 0.2, 0.18, 0.18, 4.1, BARK); k.box(p[0], p[1], h + 1.24, 3.5, 0.1, 2.44, '#5a3f20', P0, { bottom: true }); S.logo = S.cell(384, 256, S.art.logo(() => S.logoImg), 384); S.put(S.logo, p[0], p[1] - 0.07, h + 1.3, 3.36, 2.24, 'n', [0.3, 0.8]); k.solid('logo', p[0] - 1.9, p[1] - 0.15, p[0] + 1.9, p[1] + 0.15, 3.9); }
   yield; const w = S.cell(640, 200, S.art.warn, 640), g = LION_GATES[0]; { const u = g.u[0] + 0.24, v = g.v[0], y = k.HL(u, v); S.put(w, u, v, y + 4.85, 4.8, 1.5, 'e', [0.14, 0.9]); k.on('detail', () => k.box(u - 0.14, v, y + 4.8, 0.12, 5, 1.6, '#4f5c4c', P0, { bottom: true })); }
   yield;
 }

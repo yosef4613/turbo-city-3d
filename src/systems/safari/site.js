@@ -34,9 +34,16 @@ export function createSite(ctx) {
     const m = new THREE.Mesh(geo, mat); m.name = 'safari-' + name; m.castShadow = cast; m.receiveShadow = recv; m.matrixAutoUpdate = false; m.updateMatrix(); m.userData.tcShadowSet = true; if (!cast) m.userData.shadow = false;
     group.add(m); if (RANGE[name]) { lod.push({ m, r: RANGE[name][0], d: RANGE[name][1], r2: RANGE[name][2], rs: RANGE[name][3] || null, name, on: false }); m.visible = false; } return m;
   }
+  // הלוגו העשיר (quarry/brands/data/art_safari.js) מצויר ב-Worker; אם הגיע אחרי שהגיליון נבנה — מציירים שוב רק את התא שלו
+  async function artLogo(S) {
+    try {
+      const [br, de] = await Promise.all([import('../city/brands.js'), import('../city/brands/decode.js')]); if (!(await br.loadArt('safari')) || dead) return;
+      S.logoImg = await de.decode({ kind: 'tcb', part: br.artPart('safari'), w: 384, h: 256 }); const R = A('render'); if (!dead && signs && S.logo != null) board.redraw(S.logo, R && R.renderer ? R.renderer() : null);
+    } catch { /* נשאר לוח העץ עם השם */ }
+  }
   function* steps() {
     if (!MATS) MATS = makeMaterials();
-    const k = createKit(H, FR), cards = [[], [], []]; board = new SignBoard(); const S = signKit(board, FR); S.art = art; k.g = k.walls; yield;
+    const k = createKit(H, FR), cards = [[], [], []]; board = new SignBoard(); const S = signKit(board, FR); S.art = art; k.g = k.walls; artLogo(S); yield;
     stepMark.at = 'Ground'; yield* B.buildGround(k); stepMark.at = 'Fences'; yield* B.buildFences(k); stepMark.at = 'Rocks'; yield* B.buildRocks(k); stepMark.at = 'Gate'; yield* B.buildGate(k, S); stepMark.at = 'Booth'; yield* B.buildBooth(k, S); stepMark.at = 'Yard'; yield* B.buildYard(k, S, cards); stepMark.at = 'Kiosk'; yield* B.buildKiosk(k, S);
     k.inner = new Geo(32768); stepMark.at = 'Clinic'; yield* B.buildClinic(k, S); stepMark.at = 'Deck'; yield* B.buildDeck(k, S); stepMark.at = 'Signs'; yield* B.buildSigns(k, S); stepMark.at = 'Trees'; yield* B.buildTrees(k, cards); stepMark.at = 'Scatter'; yield* B.buildScatter(k, cards); yield;
     stepMark.at = 'tufts';

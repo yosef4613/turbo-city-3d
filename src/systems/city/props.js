@@ -361,13 +361,14 @@ export function buildProps(world, net, signalHeads, env, mats) {
       if (rich) { quad(s.brand, 0, fl * pw / 2, s.y, w - pw, h); } else quad(s.brand, 0, 0, s.y, w, h);
       const g = env.geo(mx, mz, 'walls'), side = -fl * (w - pw) / 2, py = stone ? s.y + h + 0.06 - ph : s.y - 0.34 + Math.max(0, (1.6 - ph) / 2);
       if (rich) { quad(s.brand + '#p', 0.12, side, py, pw, ph); g.box(mx - nx * 0.02 + ux * side, py - 0.05, mz - nz * 0.02 + uz * side, pw + 0.1, 0.22, ph + 0.1, rot, col('#1c1f22'), [K.PLAIN, 0, 3, 0]); }
-      // שלט דו־צדדי שניצב לקיר, כדי שרואים את הלוגו מהרכב: רק ברחוב ראשי ובמקום פנוי (shops_blades.js). תחתיתו 3 מ' ויותר מעל המדרכה
-      { const wr = Math.min(Lw - 0.35, s.w + 1.1), e = wr / 2 + 0.1, bw = 1.7, bh = 1.13, by = (s.y0 != null ? s.y0 : s.y - 3.4) + (stone ? 3.05 : 3.2), at = (sd) => [mx + ux * e * sd + nx * (0.1 + bw / 2), mz + uz * e * sd + nz * (0.1 + bw / 2)], sd = rich && BLADES[s.bid];
+      // שלט דו־צדדי שניצב לקיר, כדי שרואים את הלוגו מהרכב: רק ברחוב ראשי ובמקום פנוי (shops_blades.js). תחתיתו 3 מ' ויותר מעל המדרכה;
+      // מחוץ לרוחב הסוכך (buildings.js: 85% מהקיר, עד 12 מ'), וראשו מתחת למרפסות (4.4 מ')
+      { const wr = Math.min(Lw - 0.35, s.w + 1.1), e = Math.min(Lw / 2 - 0.08, Math.max(wr / 2, Math.min(Lw * 0.85, 12) / 2) + 0.16), bw = stone ? 1.7 : 1.56, bh = stone ? 1.13 : 1.04, by = (s.y0 != null ? s.y0 : s.y - 3.4) + (stone ? 3.05 : 3.14), at = (sd) => [mx + ux * e * sd + nx * (0.1 + bw / 2), mz + uz * e * sd + nz * (0.1 + bw / 2)], sd = rich && BLADES[s.bid];
         bladeSpots.push({ bid: s.bid, y: by, n: [nx, nz], l: at(1), r: at(-1), p: [mx - ux * wr * 0.28, mz - uz * wr * 0.28], q: [mx + ux * wr * 0.28, mz + uz * wr * 0.28] });
         if (sd) { const [bx, bz] = at(sd), [u0, v0, u1, v1] = signAtlas.uv(s.brand + '#p'), G = env.geo(bx, bz, 'walls');
           for (const f of [1, -1]) { const ox = bx + ux * f * 0.065, oz = bz + uz * f * 0.065, hx = nx * f * bw / 2, hz = nz * f * bw / 2, A = [ox - hx, by, oz - hz], B = [ox + hx, by, oz + hz]; // f=1 — הפנים שפונות ל-u; משמאל לימין בעיני מי שמביט בהן
             pos.push(...A, ...B, B[0], by + bh, B[2], ...A, B[0], by + bh, B[2], A[0], by + bh, A[2]); uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1); for (let k = 0; k < 6; k++) nrm.push(ux * f, 0, uz * f); }
-          G.box(bx, by - 0.04, bz, 0.1, bw + 0.08, bh + 0.08, rot, col('#1c1f22'), [K.PLAIN, 0, 3, 0]); G.box(bx - nx * 0.08, by + bh + 0.1, bz - nz * 0.08, 0.05, bw + 0.16, 0.05, rot, col('#1c1f22'), [K.PLAIN, 0, 3, 0]); } }
+          G.box(bx, by - 0.04, bz, 0.1, bw + 0.08, bh + 0.08, rot, col('#1c1f22'), [K.PLAIN, 0, 3, 0]); G.box(bx - nx * 0.08, by + bh + 0.06, bz - nz * 0.08, 0.05, bw + 0.16, 0.04, rot, col('#1c1f22'), [K.PLAIN, 0, 3, 0]); } }
       // גרסה 2: מדבקת הלוגו על חלון הראווה (אותו אטלס — בלי קריאת ציור נוספת), בצד של הדלת; 0.16 של השלט פחות 0.12 — 4 ס"מ מהזכוכית
       if (s.y0 != null) { const off = Math.min(s.w * 0.3, 2.2); if (rich) quad(s.brand + '#p', -0.12, off, s.y0 + (stone ? 1.5 : 1.25), stone ? 1.0 : 1.14, stone ? 0.667 : 0.76); else { const ds = stone ? 0.62 : 0.72; quad(s.brand + '#d', -0.12, off, s.y0 + (stone ? 1.55 : 1.3), ds, ds); } }
       // ארגז השלט (עובי). (r4-gfx-streets: הארגז היה 2 ס"מ לפני פני השלט — כל שלטי החנויות נראו קופסה שחורה)
