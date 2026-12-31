@@ -190,7 +190,7 @@ function coilover(h, a, b, near) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), at = (t) => [0, 1, 2].map((i) => lerp(a[i], b[i], t)), ax = [0, 1, 2].map((i) => (b[i] - a[i]) / L);
   tube(h, near ? 'chrome' : '#c9ced3', [a, at(0.5)], 0.028, near ? 6 : 3); tube(h, '#1a1c1f', [at(0.48), b], 0.052, near ? 8 : 4);
   if (!near) return;
-  const u = [1 - ax[0] * ax[0], -ax[0] * ax[1], -ax[0] * ax[2]], l = Math.hypot(...u), U = u.map((x) => x / l), V = [ax[1] * U[2] - ax[2] * U[1], ax[2] * U[0] - ax[0] * U[2], ax[0] * U[1] - ax[1] * U[0]], n = 34, P = [];
+  const u = [1 - ax[0] * ax[0], -ax[0] * ax[1], -ax[0] * ax[2]], l = Math.hypot(...u), U = u.map((x) => x / l), V = [ax[1] * U[2] - ax[2] * U[1], ax[2] * U[0] - ax[0] * U[2], ax[0] * U[1] - ax[1] * U[0]], n = 28, P = [];
   for (let k = 0; k <= n; k++) { const t = (k / n) * 5.2 * Math.PI * 2, p = at(0.1 + 0.68 * (k / n)); P.push([0, 1, 2].map((i) => p[i] + (U[i] * Math.cos(t) + V[i] * Math.sin(t)) * 0.078)); }
   h.sweep('#d3202a', P, P.map(() => 0.013), { seg: 4 });
   for (const t of [0.09, 0.79]) { const p = at(t); tube(h, 'silver', [p, p.map((x, i) => x + ax[i] * 0.02)], 0.096, 10); }
@@ -198,7 +198,7 @@ function coilover(h, a, b, near) {
 
 function monster(h) {
   const { S, F, R, SD, T, z, L, FW, RW, UP, lod } = h, near = !lod, far = lod === 2, ax = S.AX, r = S.r, sg = near ? 5 : 4;
-  const pipe = (P, q = 0.042, m = CAGE) => tube(h, m, P.map(([x, y, d]) => [x, y, z(d)]), q, sg);
+  const pipe = (P, q = 0.042, m = CAGE) => tube(h, m, P.map(([x, y, d]) => [x, y, z(d)]), q, q < 0.036 ? 4 : sg); // צינור דק — ארבע צלעות (תקרת המשולשים של trunk.mjs)
   // סרנים, תיבות הילוכים וגל הינע
   for (const da of ax) { h.cyl('metalD', 0, r, z(da), 0.1, 0.1, 1.74, 'x', near ? 12 : 5); if (!far) { h.ellipsoid('metalD', [0, r, z(da)], 0.26, 0.24, 0.27, [0, 0, 0], near ? 12 : 6, near ? 6 : 4); } if (near) { h.cyl('steel', 0, r, z(da + (da < 2 ? -0.26 : 0.26)), 0.14, 0.14, 0.05, 'z', 14); for (const sx of SX) h.cyl('steel', sx * 0.8, r, z(da), 0.17, 0.17, 0.08, 'x', 14); } }
   tube(h, near ? 'steel' : '#8d9499', [[0, 0.86, z(ax[0] + 0.2)], [0, 1.08, z(2.15)], [0, 1.08, z(2.95)], [0, 0.86, z(ax[1] - 0.2)]], 0.05, sg);
