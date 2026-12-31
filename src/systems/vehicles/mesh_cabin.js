@@ -785,7 +785,8 @@ function lining(K, opt) {
   for (const k of S.big ? [0, 0.25, 0.62, 1] : [0, 0.62, 1]) { const d = S.k0 + 0.01 + (dc0 - S.k0 - 0.01) * k, o = ry(d, 15), q = ry(d, 19), l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1, k1 = Math.min(1, POST / l); rl.push([d, [o[0] + (q[0] - o[0]) * k1, o[1] + (q[1] - o[1]) * k1]]); }
   if (!open) {
     const nR = bus ? 5 : Math.max(2, Math.min(3, Math.round((dc1 - dc0) / 0.8)));
-    for (let i = 1; i <= nR; i++) { const d = dc0 + ((dc1 - dc0) * i) / nR; const p = pt(d, 18); rl.push([d, [p[0] - 0.045, p[1] - 0.03]]); }
+    const aF = S.nu ? S.nu.arcFt || 0.3 : 0, RT = S.nu ? [aF * 0.35, aF, (1 + aF) / 2, 1] : Array.from({ length: nR }, (_, i) => (i + 1) / nR); // גג מקושת (r9-cars): התקרה עוקבת אחרי הקשת — מיתר ישר עבר מתחת לעין הנהג
+    for (const t of RT) { const d = dc0 + (dc1 - dc0) * t; const p = pt(d, 18); rl.push([d, [p[0] - 0.045, p[1] - 0.03]]); }
     if (!S.boxy) for (const k of [0.5, 0.96]) { const d = S.k2 + (S.k3 - S.k2) * k; const q = ry(d, 19); rl.push([d, [q[0] - (k < 0.6 ? 0.1 : 0.06), q[1] - 0.004]]); }
   }
   const crease = nW; // מכאן הנקודה הפנימית היא קצה התקרה
