@@ -173,8 +173,7 @@ export function createStaticCull({ root, occ, defer = null }) {
 
   return {
     // מאחורי מסך הטעינה (city.prewarm): מה שכבר בנוי — מיד, ולא בפריימים הראשונים של המשחק. מה שנטען אחר כך — ב-update
-    // אחרי הכניסה (3.3.1): הרשימה נבנית בפרוסות של העבודה הדחויה; עד אז מה שעוד לא ברשימה פשוט מצויר. בלי defer (בדיקות) — מיד
-    prime() { scan(); if (!defer) { while (build()); return; } scanning = true; defer((deadline) => { const more = build(deadline); scanning = more; return more; }); },
+    prime() { scan(); while (build()); },
     // enabled — ההסתרה פועלת; active — האופק חושב לפריים הזה (occ.begin)
     update(camera, enabled, active, low = true) {
       if (!enabled) {

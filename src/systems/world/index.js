@@ -20,7 +20,7 @@ import { polyIndex, roadIndex, pointGrid } from './query.js';
 import { createGroundMaterial } from './ground_material.js';
 import { startPrebuild, takePrebuilt } from '../../core/prebuild.js';
 import { early, fillWhile } from '../../core/early.js';
-import { buildNetSteps, relinkLanes } from '../traffic/lanes.js';
+import { buildNetSteps, bareNet, relinkLanes } from '../traffic/lanes.js';
 import { cached, keepCached } from '../../core/boot_cache.js';
 import { roadsArgs } from '../../shared/roads_args.js';
 import { createTerrainTiles } from './terrain_tiles.js';
@@ -360,7 +360,9 @@ export default function create() {
         const old = relinkLanes(await cached('traffic.net'), world);
         early('traffic.net', (function* () {
           if (old) return old;
-          return yield* buildNetSteps(world, { district: (x, z) => { const d = district(x, z); return d ? d.id : null; } }); // נשמר אחר כך ב-Worker (core/boot_net.js)
+          const net = yield* buildNetSteps(world, { district: (x, z) => { const d = district(x, z); return d ? d.id : null; } });
+          keepCached('traffic.net', bareNet(net, world));
+          return net;
         })());
       }
       material = createGroundMaterial(masks, await fillWhile(takePrebuilt('world.ground'))); // הפיקסלים של הטקסטורות — מה-Worker

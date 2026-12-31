@@ -30,7 +30,6 @@ import { seeThrough } from '../../shared/see_through.js';
 import { takePrebuilt } from '../../core/prebuild.js';
 import { early, fillWhile, takeEarly } from '../../core/early.js';
 import { cached } from '../../core/boot_cache.js';
-import { signNames } from '../../shared/train_names.js';
 import { goodsTexSteps } from './street/goods_tex.js';
 import { RAW as CAR_RAW } from './street/parked_kinds.js';
 import { createLeft } from './street/left.js';
@@ -1451,8 +1450,6 @@ export default function create() {
       hFn = (ctx.status('world') === 'ok' && ctx.api('world').heightFn && ctx.api('world').heightFn()) || null;
       mats = makeMaterials(true);
       if (!U.uGoodsTex.value) early('city.goods', goodsTexSteps(await cached('city.goods')));
-      // האטלס של הרכבות (~0.25 שנ' ציור): גם הוא בזמן ההמתנה לכבישים; traffic לוקח אותו (takeEarly)
-      if (world.rail && world.rail.version === 2) try { const [m, q] = await Promise.all([import('../traffic/train_mesh.js'), import('../traffic/train_paints.js')]); early('train.atlas', m.atlasSteps(signNames(world.rail), q.PAINTS, await cached('train.atlas'))); } catch { /* הרכבות יציירו בעצמן */ }
       const keep = (t) => { if (t && ctx.api('render').keepTexture) ctx.api('render').keepTexture(t); };
       keep(U.uGndTex.value); // 8 ו-10 מ"ב — אחרי ההעלאה לא נחוצים בזיכרון
       startPacker();
@@ -1643,7 +1640,7 @@ export default function create() {
     async prewarm() {
       if (fb) return null;
       const t0 = performance.now();
-      if (statics) { if (ctx.sync ?? ctx.test) statics.prime(); else { const off = ctx.on('core:ready', () => { off(); statics.prime(); }); } } // static_cull.js
+      if (statics) statics.prime(); // static_cull.js
       const jobs = [];
       // כל האריחים לכרטיס כבר עכשיו (קודם: 2–4 מ"ב באמצע נסיעה, בפעם הראשונה שרואים אריח), ואז המערכים יוצאים מהזיכרון
       // לפני מסך הפתיחה — רק מה שליד השחקן (NEAR_UP); השאר אחריו, רשת בכל כמה פריימים: בתפריט מהר, ובמשחק לאט (uploadRest)

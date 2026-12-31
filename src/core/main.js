@@ -26,9 +26,8 @@ import { latestSave } from '../ui/opening/slots.js';
 import { showVersion } from '../ui/version.js';
 import { createBlackbox } from './blackbox.js';
 import { startPrebuild } from './prebuild.js';
-import { offload } from './interior_offload.js';
 import { settleRegions, stepRegions } from './far_region.js';
-import { openBootCache, setBootData, bootCacheOk, bootCacheHas, netToKeep } from './boot_cache.js';
+import { openBootCache, setBootData, bootCacheOk, bootCacheHas } from './boot_cache.js';
 import { YOSEF } from '../systems/player/character.js';
 
 const params = new URLSearchParams(location.search);
@@ -294,7 +293,6 @@ async function boot() {
   loop.step(0); // פריים ראשון מיד
   loading.done();
   document.body.dataset.state = 'ready';
-  if (netToKeep()) setTimeout(() => { const k = netToKeep(); if (k) offload('boot.net', k).catch(() => {}); }, TEST ? 500 : 10000); // פעם אחת לכל גרסה, אחרי שהמשחק התייצב
   bus.emit('core:ready', { systems: systems.statuses(), test: TEST, seed: SEED });
 }
 

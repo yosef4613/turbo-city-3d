@@ -61,6 +61,4 @@ export function keepCached(name, value) {
 export const bootCacheHas = () => on && have;
 const kindOf = (name) => JOBS[name] || (name.startsWith('airport.row#') ? 1 : 0);
 export const jobSlot = (name) => (on && kindOf(name) ? { wait: have, put: { db: DB, name, code, data: kindOf(name) === 2 ? dataV : '*' } } : null);
-/** אחרי הכניסה: רשת הנתיבים חסרה במטמון? מה לשלוח ל-Worker שיבנה וישמור אותה, או null */
-export const netToKeep = () => (on && dbNow && !bootCacheStats.hit.includes('traffic.net') ? { db: DB, code, data: dataV } : null);
 export function bootCacheOk(good = true) { try { if (code) localStorage.removeItem(FLAG); if (on && good && dbNow) localStorage.setItem(HAVE, code); else localStorage.removeItem(HAVE); } catch { /* */ } reads.clear(); }
