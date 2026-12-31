@@ -10,7 +10,7 @@ const hyp = Math.hypot, PI = Math.PI, TAU = PI * 2;
 const CAP = { low: 20, medium: 30, high: 42 }, NEAR = 84, FAR = 118;
 const h1 = (n) => { let t = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b); t ^= t >>> 13; t = Math.imul(t, 0xc2b2ae35); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; };
 const GOODS = new Set(['crates', 'sacks', 'flowers', 'books', 'news', 'aboard', 'aboardSale']); // מה שנכנס פנימה בלילה
-const FOOD = new Set([T.CAFE, T.RESTAURANT, T.ICECREAM, T.BAKERY]), NO_KEEPER = new Set([T.BANK, T.HOTEL, T.GENERIC, T.GARAGE, T.TAXI, T.POST]);
+const FOOD = new Set([T.CAFE, T.RESTAURANT, T.ICECREAM, T.JUICE, T.BAKERY]), NO_KEEPER = new Set([T.BANK, T.HOTEL, T.GENERIC, T.GARAGE, T.TAXI, T.POST]);
 
 export function createStreet({ ctx, call, cast, solid }) {
   const rnd = ctx.rng('life-street').next, sites = [], grid = new Map(), C = 60, on = new Map();
