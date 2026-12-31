@@ -29,7 +29,7 @@ const saf = (k) => { try { return k.E.api('safari'); } catch { return null; } };
 
 function leadStage(k) {
   const { E, st, V, P } = k, T = tools(k);
-  let booted = false, sit = 0, truck = null, H = null, el = [], lions = [], mode = 'go', s = S0, cp = 0, fear = 0, crumbs = [], t = 0, spray = null, ey = [], calf = null, tap = 0, dark = null, bolt = 0, S = null, off = 0, hornT = 0, warm = 0, darkBar = 0, lampT = 0, last = 0, yTrail = null;
+  let booted = false, sit = 0, truck = null, H = null, el = [], lions = [], mode = 'go', s = S0, cp = 0, fear = 0, crumbs = [], t = 0, spray = null, ey = [], calf = null, tap = 0, dark = null, bolt = 0, S = null, off = 0, hornT = 0, warm = 0, darkBar = 0, lampT = 0, last = 0, yTrail = null, jam = 0, was0 = null;
   function boot() {
     S = saf(k); H = S && S.herds && S.herds(); if (!H || !S.ready()) return false; booted = true; readFails(k, st.stgData); night(E); noYoni(E, k.M); S.holdGates(true); k.onDispose(() => S.holdGates(false)); spray = createSpray(E, 70); k.onDispose(() => spray.dispose());
     el = H.by.elephant.filter((a) => !a.extra).slice(0, N5); lions = H.by.lion.filter((a) => !a.extra).slice(0, 5); k.onDispose(free); for (let i = 0; i < N5 + lions.length; i++) ey.push(eyes(k, glow, i < N5 ? 0xffc873 : 0xb8ff9a, i < N5 ? 0.34 : 0.26));
@@ -99,7 +99,10 @@ function leadStage(k) {
       if (sit > 0) { sit -= dt; if (p.vid !== truck) { if (Math.floor(sit * 2) !== Math.floor((sit + dt) * 2)) into(); return 'hold'; } } // אחרי טעינה או "נסה שוב": יושבים במכלית
       if (p.vid !== truck) { if (mode === 'dark') return 'hold'; if ((off += dt) > 6 && dist(p, V.get(truck)) > 45) { off = 0; T.blink(into); } st.req = { role: 'water_tanker' }; herd(dt, V.get(truck), false); return 'hold'; } st.req = null; off = 0;
       if (bolt > 0) { bolt -= dt; if (bolt <= 0) return lose(k, 'scared'); return 'hold'; }
-      const v = V.get(truck), kmh = Math.abs(v.speed || 0) * 3.6; shine(p); { let b = last, bd = 1e9; for (let i = Math.max(0, last - 3); i < Math.min(PATH.length, last + 14); i++) { const d = dist(PATH[i], p); if (d < bd) { bd = d; b = i; } } last = b; s = Math.max(s, LEN[b]); if (LEN[b] < s - 30) s = LEN[b]; }
+      const v = V.get(truck), kmh = Math.abs(v.speed || 0) * 3.6;
+      // מכלית שנתקעה בגדר בסיבוב חוזרת לאמצע השביל, באותו מקום. בלי זה ה"הצלה" הרגילה (rescue.js) החזירה אותה 100 מ' אחורה לכביש, הפוכה, מול הפילים
+      if (mode === 'lead' && sit <= 0) { const push = E.input && (E.input.down('up') || E.input.down('down')); jam = push && kmh < 0.8 && !calf && fear < 0.62 ? jam + dt : 0; if (was0 && dist(p, was0) > 20) { was0 = null; jam = 0; onPath(); return 'hold'; } if (jam > 2.4) { jam = -3; T.blink(() => { was0 = null; onPath(); }, 250); } was0 = was0 || { x: 0, z: 0 }; was0.x = p.x; was0.z = p.z; } else { was0 = null; jam = 0; }
+      shine(p); { let b = last, bd = 1e9; for (let i = Math.max(0, last - 3); i < Math.min(PATH.length, last + 14); i++) { const d = dist(PATH[i], p); if (d < bd) { bd = d; b = i; } } last = b; s = Math.max(s, LEN[b]); if (LEN[b] < s - 30) s = LEN[b]; }
       if (mode === 'dark') { stepDark(dt); herd(dt, v, true); if (fear >= 1) { scare(); } return 'hold'; }
       mirror(dt, v, kmh); herd(dt, v, kmh > 2); const first = el[0], gap = dist(first, p), slow = ez ? 21 : 16;
       // הברז: טפטוף קטן מאחור כל הדרך, ומים ממש כשפותחים
@@ -135,6 +138,7 @@ function leadStage(k) {
     const put = (u, v, col, r, o, y = 0.1) => { const q = W(u, v), m = k.add(pool(col, r, 0)); m.position.set(q.x, k.ground(q.x, q.z) + y, q.z); let a = 0; k.onTick((dt) => { a = Math.min(1, a + dt / 1.2); m.material.opacity = o * a * (0.92 + 0.08 * Math.sin(k.t * 1.7 + u)); }); };
     put(HOLE.u, HOLE.v, 0x9db8ea, 7, 0.5, 0.35); put(HOLE.u + 1.5, HOLE.v - 1, 0xdfe9ff, 2.6, 0.55, 0.4); for (let i = 0; i < 4; i++) put(HOLE.u - 9 + i * 6, HOLE.v + 9.5, 0xffdfae, 6, 0.42);
   }
+  function onPath() { if (mode !== 'lead' || !truck || !V.get(truck)) return; const q = at(s + 1); V.teleport(truck, { x: q.x, z: q.z, heading: q.h }); k.dirty(); }
   function scare() { if (bolt > 0) return; bolt = 2.6; meter(null); k.cinema(false); k.lock(false); k.cam(null); try { V.setLights(truck, null); E.api('audio').play('elephant', { x: el[0].x, z: el[0].z, volume: 1 }); } catch { /* */ } T.say('noise', null, 6); const v = V.get(truck); el.forEach((a, i) => { const h = headingOf(a.x - v.x, a.z - v.z) + (i - 2) * 0.35; a.goal = { x: a.x + fx(h) * 16, z: a.z + fz(h) * 16, v: 4.2, r: 1 }; }); }
   function tick0() { return false; }
 }
