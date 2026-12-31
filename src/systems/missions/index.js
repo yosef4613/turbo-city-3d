@@ -11,9 +11,10 @@ import { createMarkers3d } from './markers3d.js';
 import { frameJobs } from './jobs/fx.js'; // הציור של הגרר והאמבולנס (אחרי vehicles, לפני הציור)
 import { createBuyHint } from './buy_hint.js';
 import { loadSideCode } from './sidestories/lazy.js';
-import { loadStages } from './actions/stage.js';
+import { loadStages, loadStages9 } from './actions/stage.js';
 import { createFishLines } from './fish_lines.js'; // הדיג בסיפור: שיחות לילה של נחום, והדגים לאי (m23)
-import { createNextDay } from './next_day.js'; // השיחה מכפר הנשר, יום אחרי פרק 8
+import { createNextDay } from './next_day.js';
+import { createMap9 } from './map9.js'; // השיחה מכפר הנשר, יום אחרי פרק 8
 import { createShabbat } from './shabbat.js'; // השעון לא נכנס לשבת: כרטיס וממשיכים במוצאי שבת
 import { createHomeLines } from './home_lines.js'; // שורה לכל עליית רמה בבית + ניקוי אחרי טעינה
 import { createLicenses } from './licenses/index.js'; // הרישיונות (r5-careers)
@@ -27,7 +28,7 @@ const CREW_EVS = ['job:completed', 'mission:completed', 'mission:failed', 'activ
 
 export default function create() {
   let ctx = null;
-  let eng = null, fishLines = null, nextDay = null, shabbat = null;
+  let eng = null, fishLines = null, nextDay, map9 = null, shabbat = null;
   let marks = null;
   let gKey = false;
   let keyTarget = null;
@@ -84,7 +85,7 @@ export default function create() {
       setRoadData(await ctx.data.json('story/road.json').catch(() => null)); // מה קורה בדרך (actions/ch1_road.js)
       lic = createLicenses(ctx);
       { const CM = await import('./jobs/careers/index.js'), list = await CM.loadCareers(ctx); acts.careers = { list, make: CM.careerJob, tools: CM.TOOLS, owned: lic.owned }; }
-      if (ctx.test) await loadStages(); // בבדיקות הצעדים סינכרוניים — הבמות של פרקים 5–6 טעונות מראש; במשחק — בעצלות (stage.js)
+      if (ctx.test) await loadStages().then(loadStages9); // בבדיקות הצעדים סינכרוניים — הבמות של פרקים 5–6 טעונות מראש; במשחק — בעצלות (stage.js)
       eng = createEngine(ctx, story, acts);
       // הקוד של סיפורי הצד — ברקע, אחרי שהמשחק עלה (בבדיקות — מיד)
       { const e0 = eng, go = () => loadSideCode(ctx).then(() => e0.sidesReady()).catch((e) => ctx.warn('סיפורי הצד:', e && e.message)); if (ctx.test) await go(); else ctx.on('core:ready', () => setTimeout(go, 1500)); }
@@ -105,6 +106,7 @@ export default function create() {
       shabbat = createShabbat(ctx, () => !eng.free());
       createHomeLines(ctx, eng, await ctx.data.json('story/missions_home.json').catch(() => null));
       fishLines = createFishLines(ctx, eng, await ctx.data.json('story/fish_lines.json').catch(() => null));
+      map9 = createMap9(ctx, eng);
       nextDay = createNextDay(ctx, eng, await ctx.data.json('story/missions_ch8.json').catch(() => null));
       for (const type of CREW_EVS) ctx.on(type, (e) => eng.crewEvent(type, e || {}));
       ctx.on('core:system-fallback', (e) => { if (e.id === 'render') addToScene(); });
@@ -132,6 +134,7 @@ export default function create() {
       soft('שבת', () => shabbat && shabbat.tick(dt));
       soft('דיג', () => fishLines && fishLines.tick(dt));
       soft('כפר הנשר', () => nextDay && nextDay.tick(dt));
+      soft('המפה של אליקים', () => map9 && map9.tick(dt));
       soft('תפאורה', () => worldTick(dt));
     },
     frame(alpha, real) {
@@ -166,7 +169,7 @@ export default function create() {
   };
   // ה-api זמין מהרגע הראשון (בדיקת החוזה), והפונקציות האמיתיות נכנסות בסוף init
   const api = {};
-  for (const n of ['list', 'available', 'active', 'start', 'advance', 'complete', 'fail', 'abort', 'trigger', 'register', 'isDone', 'progress', 'flag', 'setFlag', 'jobs', 'startJob', 'brief']) {
+  for (const n of ['list', 'available', 'active', 'start', 'advance', 'complete', 'fail', 'abort', 'trigger', 'register', 'isDone', 'progress', 'flag', 'setFlag', 'groupOpen', 'pickStory', 'jobs', 'startJob', 'brief']) {
     api[n] = () => (n === 'list' || n === 'available' || n === 'jobs' ? [] : n === 'progress' ? { chapter: 0, done: [], flags: {} } : n === 'active' || n === 'brief' ? null : false);
   }
   sys.api = api;

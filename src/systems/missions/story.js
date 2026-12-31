@@ -89,6 +89,9 @@ export async function loadStory(data) {
       const file = String(ch.file || '').replace(/^data\//, '');
       const j = file ? await data.json(file) : null;
       const byId = new Map(((j && j.missions) || []).map((m) => [m.id, m]));
+      // פרק שנכתב בכמה קבצים (פרק 9): files — הנוספים. קובץ או משימה שעוד לא קיימים — מדלגים, ומי שחיכה להם לא נתקע
+      for (const f of ch.files || []) { const q = await data.json(String(f).replace(/^data\//, '')).catch(() => null); for (const m of (q && q.missions) || []) byId.set(m.id, m); }
+      if (ch.files) for (const m of byId.values()) if (m.start && m.start.after) m.start.after = m.start.after.filter((id) => byId.has(id) || !(ch.missions || []).includes(id));
       for (const mid of ch.missions || []) {
         const m = byId.get(mid);
         if (!m) continue;
