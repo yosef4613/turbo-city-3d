@@ -234,8 +234,6 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     S.t += dt; S.T += dt; if (S.msgT > 0) S.msgT -= dt;
     // F: held — לחוץ מלפני השלב הזה (לא נחשב עד שעוזבים)
     const raw = inp.down('action'); if (!raw) S.held = false;
-    // וכשכתוב "להחזיק" (הטלה, גלגול) וממשיכים להחזיק חצי שנייה — מתחילים. קודם מי שלא עזב את ה-F שפתח את הדיג ראה מד שלא זז
-    S.heldT = raw && S.held && ((S.phase === 'aim' && !S.menu && S.bait) || S.phase === 'fight') ? (S.heldT || 0) + dt : 0; if (S.heldT > 0.5) S.held = false;
     const F = raw && !S.held, press = F && !S.prev; S.prev = F;
     const tap = press || (inp.pressed('action') && !raw && !S.held);
     if (inp.pressed('use') && S.phase !== 'fight' && S.phase !== 'land') { inp.consume('use'); if (S.phase === 'show') { S.then = 'quit'; putAway(); } else { stop(); return; } } // דג ביד: קודם הוא נכנס לצידנית, ואז מסיימים

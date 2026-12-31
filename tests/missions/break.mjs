@@ -278,6 +278,15 @@ const CASES = {
       let ok = false; for (let k = 0; k < 40 && !ok; k++) { T.step(5); ok = !HOLD.test(obj()) && /%|נתקע/.test(obj()); }
       out.push([`${sid}: ${name}`, (HOLD.test(at) || id === 'm08') && ok, JSON.stringify([at, obj()])]); T.input.release('action'); T.step(5);
     }
+    // F שייך לתפריט שהיה פתוח: גם אחרי שהוא נסגר הפעולה לא מתחילה לבד; לחיצה חדשה כן
+    const ready = async () => { await B.begin('m02', 3); for (let k = 0; k < 900 && !HOLD.test(obj()); k++) { await B.solve({ onlyStep: 'm02.s4', guard: 1 }); if (k % 5 === 0) await B.wait(3); } T.input.clear(); T.step(5); };
+    await ready(); const U = T.api('ui'), io = U.isOpen, q = { ...P.position() }; P.teleport(q.x + 14, q.z, 0); T.step(20); U.isOpen = () => 'choice'; T.input.hold('action'); T.step(30); U.isOpen = io; P.teleport(q.x, q.z, q.heading); T.step(90);
+    const after = obj(); T.input.release('action'); T.step(5); T.input.hold('action'); T.step(20); const again = obj(); T.input.release('action'); T.step(5);
+    out.push(['F שנשאר לחוץ מתפריט לא מתחיל פעולה', HOLD.test(after) && /%/.test(again), JSON.stringify([after, again])]);
+    // F שגמר פעולה אחת: את ההוראה הבאה רואים לפחות חצי שנייה לפני שהיא מתחילה
+    await B.begin('m08', 3); for (let k = 0; k < 900 && (M.active() || {}).phase !== 'work'; k++) { await B.solve({ onlyStep: 'm08.s4', guard: 1 }); if (k % 5 === 0) await B.wait(3); }
+    T.input.clear(); T.input.hold('action'); let shown = 0, went = false; for (let k = 0; k < 400 && !went; k++) { T.step(2); if (/^F — החזק: הנמך/.test(obj())) shown += 2; went = /מנמיך/.test(obj()); } T.input.release('action'); T.step(5);
+    out.push(['F שכבר עשה פעולה: ההוראה הבאה נראית חצי שנייה', went && shown >= 30 && shown <= 60, `${shown} צעדים · ${(M.active() || {}).phase} · ${obj()}`]);
     return out;
   }),
   // כל חפץ רשום פעם אחת. קודם הטלסקופ של סיפורי הצד דרס את הטלסקופ של הבית (h1.s11): השלב נפל, והסצנה נעלמה
