@@ -20,7 +20,7 @@ export default (pl) => house(pl, {
       { id: 'master', name: SLEEP, r: [2.2, -12.5, 8.7, -3.6], floor: m('carpet', '#e4dccb'), wall: PL, dado: null, base: OAK, light: 1.2, walls: { w: SAGE }, windows: [{ side: 'e', a: 1.2, b: 7.6, y0: 0.3, y1: 2.6 }], lamps: [lit(5.4, -8, 1.2, 3.6), spot(3, -4.4), spot(7.8, -4.4), spot(7.8, -11.6), spot(3, -11.6)] },
       { id: 'kids', name: 'חדר הילדים', r: [-8.7, -8, -2.2, -3.6], floor: HB, wall: m('plaster', '#f3e3bd'), dado: null, base: OAK, light: 1.2, windows: [{ side: 'w', a: 1, b: 3.4, y0: 0.7, y1: 2.4 }, { side: 's', a: 2, b: 4.6, y0: 0.8, y1: 2.4 }], lamps: [lit(-5.4, -5.8, 1.2, 3.4), spot(-3, -7.4)] },
       { id: 'wash', name: 'חדר המים', r: [-8.7, -12.5, -2.2, -8], floor: m('marble', '#e9e2d4'), wall: m('tile', '#eef2ec'), dado: null, base: m('marble', '#cfc4ad'), light: 1.2, windows: [{ side: 'n', a: 2, b: 4.6, y0: 0.9, y1: 2.3 }], lamps: [lit(-5.4, -10.4, 1.1), spot(-3.2, -9), spot(-7.8, -9)] },
-    ], doors: [{ at: [2.2, -8], w: 1.1, h: 2.2, color: '#b98756' }, { at: [-2.2, -11.4], w: 1.1, h: 2.2, color: '#b98756' }, { at: [-2.2, -4.15], w: 1.1, h: 2.2, color: '#b98756' }] },
+    ], doors: [{ at: [2.2, -5.45], w: 1.1, h: 2.2, color: '#b98756' }, { at: [-2.2, -11.4], w: 1.1, h: 2.2, color: '#b98756' }, { at: [-2.2, -4.15], w: 1.1, h: 2.2, color: '#b98756' }] },
   ],
   furnish: {
     hall(K) {
