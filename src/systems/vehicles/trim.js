@@ -1685,7 +1685,8 @@ export function truckBackLod(info, B, glows, level) {
         const zg = z0 + len * 0.16, yb = fb + 0.32, yt = fb + (top - fb) * 0.7, sk = (yt - yb) * 0.55;
         sideQuad(P, x, zg + len * 0.12, zg + len * 0.5, yb, yt, TK.gfx, sk); sideQuad(P, x, zg + len * 0.54, zg + len * 0.6, yb, yt, paint, sk); sideQuad(P, x, zg + len * 0.05, zg + len * 0.08, yb, yt, fixed('#e8912a'), sk);
         }
-        if (near && sx > 0) { backQuad(P, z1 + 0.006, -0.012, 0.012, fb + 0.1, top - 0.06, dark); for (const k of [-0.33, -0.1, 0.1, 0.33]) backQuad(P, z1 + 0.008, W * k - 0.014, W * k + 0.014, fb + 0.1, top - 0.06, alu); }
+        if (near && sx > 0 && info.ds.rollLod) for (const k of [0.2, 0.36, 0.52, 0.68, 0.84]) backQuad(P, z1 + 0.006, -W * 0.45, W * 0.45, lerp(fb, top, k) - 0.008, lerp(fb, top, k) + 0.008, alu); // תריס גלילה — שלבים לרוחב
+        else if (near && sx > 0) { backQuad(P, z1 + 0.006, -0.012, 0.012, fb + 0.1, top - 0.06, dark); for (const k of [-0.33, -0.1, 0.1, 0.33]) backQuad(P, z1 + 0.008, W * k - 0.014, W * k + 0.014, fb + 0.1, top - 0.06, alu); }
         if (near) { P.box(x, fb + 0.045, zm, 0.02, 0.11, len, alu); P.box(x, top - 0.03, zm, 0.02, 0.06, len, alu); }
       }
     }

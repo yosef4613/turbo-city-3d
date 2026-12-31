@@ -151,22 +151,22 @@ const G3 = {
   lighttruck: {
     top: { tyre: 0.27 },
     d: { L: 6.95, W: 2.28, H: 2.55, cabH: 2.43, cabWin: 1.27, wb: 3.92, of: 1.13, hood: 0.28, ws: 0.22, roof: 1.2, rw: 0.02, nose: 1.4, belt: 1.62, tail: 1.3, gc: 0.25, wd: 0.85, seat: 1.02 },
-    ds: { cab: null, rim: 'g3six', dual: true, hl: 'rect', tumble: 0.05, xb: 'g3elec', own: { mirror: 1 }, door: { c0: 0.32, c1: 1.34, y0: 0.99 }, rearDoors: { kind: 'gate', x: 1.06, y0: 1.23, y1: 1.65 }, bands: [[0, 0.5, '#1a1c1f', 0]] },
+    ds: { cab: null, rim: 'g3six', dual: true, hl: 'rect', tumble: 0.05, xb: 'g3elec', own: { mirror: 1, wipers: 1 }, door: { c0: 0.32, c1: 1.34, y0: 0.99 }, rearDoors: { kind: 'gate', x: 1.06, y0: 1.23, y1: 1.65 }, bands: [[0, 0.5, '#1a1c1f', 0]] },
     nu: g3cab({ zf: 0.38, pf: 3, tuck: 0.05, bl: [[0.28, 1.46], [0.5, 1.48], [0.84, 1.6], [1.27, 1.62], [1.8, 1.62]], st: [0.5, 0.84], winTop: 2.1, rC: 0.1 }),
-    face: { g: { w: 0.29, y: [0.55, 0.72], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0.5 }, low: { y: [0.12, 0.3], w: [0.31, 0.28], n: 2 }, plate: 0.34 },
+    face: { g: { w: 0.29, y: [0.55, 0.72], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0 }, low: { y: [0.12, 0.3], w: [0.31, 0.28], n: 2 }, plate: 0.34 },
     lamp: { hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0]], ht: 1.07, hh: 0.13, hx0: 0.7 },
   },
   turbo_light: {
     like: 'lighttruck',
     d: { L: 7.2, H: 2.9, box: 2.9, wb: 4.1 },
-    ds: { rim: 'g3ring', xb: 'g3box', boxDoors: 1, own: { mirror: 1, sign: 1 }, bands: [[0, 0.55, '#15171b', 0], [1.27, 1.33, '#15171b', 0, -99, -1.7]], rearDoors: { kind: 'barn', x: 1.09, y0: 1.07, y1: 2.81 } },
+    ds: { rim: 'g3ring', xb: 'g3box', boxDoors: 1, own: { mirror: 1, sign: 1, wipers: 1 }, bands: [[0, 0.55, '#15171b', 0], [1.27, 1.33, '#15171b', 0, -99, -1.7]], rearDoors: { kind: 'barn', x: 1.09, y0: 1.07, y1: 2.81 } },
   },
   turbo_flatbed: {
     top: { tyre: 0.28 },
     d: { L: 8.9, W: 2.4, H: 2.88, cabH: 2.5, cabWin: 1.36, wb: 5.0, of: 1.2, hood: 0.28, ws: 0.3, roof: 1.26, rw: 0.02, nose: 1.42, belt: 1.68, tail: 1.24, gc: 0.28, wd: 0.88, seat: 1.1 },
-    ds: { cab: null, rim: 'g3bus', dual: true, hl: 'rect', tumble: 0.06, xb: 'g3long', own: { mirror: 1, sign: 1, beacon: 1 }, door: { c0: 0.32, c1: 1.43, y0: 1.02 }, bands: [[0, 0.6, '#15171b', 0, -99, -2.5]] },
+    ds: { cab: null, rim: 'g3bus', dual: true, hl: 'rect', tumble: 0.06, xb: 'g3long', own: { mirror: 1, sign: 1, beacon: 1, wipers: 1 }, door: { c0: 0.32, c1: 1.43, y0: 1.02 }, bands: [[0, 0.6, '#15171b', 0, -99, -2.5]] },
     nu: g3cab({ zf: 0.42, pf: 2.7, rake: 0.05, tuck: 0.055, bl: [[0.28, 1.5], [0.42, 1.51], [0.7, 1.64], [1.4, 1.68], [1.95, 1.68]], st: [0.42, 0.7], winTop: 2.18, rC: 0.1, arcF: 0.05, arcFt: 0.35, bow: 0.15 }),
-    face: { g: { w: 0.3, y: [0.42, 0.66], pts: [[0, 0.72], [0.5, 1], [1, 0.96]], frame: 'chrome', fill: 'bars', bar: 'metalD', n: 3, logo: 0.6 }, low: { y: [0.1, 0.24], w: [0.3, 0.33], n: 2 }, plate: 0.28 },
+    face: { g: { w: 0.3, y: [0.42, 0.66], pts: [[0, 0.72], [0.5, 1], [1, 0.96]], frame: 'chrome', fill: 'bars', bar: 'metalD', n: 3, logo: 0 }, low: { y: [0.1, 0.24], w: [0.3, 0.33], n: 2 }, plate: 0.28 },
     lamp: { hT: [[0, 0.62], [0.5, 0.86], [1, 1.12]], hB: [[0, 0.1], [0.4, 0], [1, 0.34]], ht: 1.08, hh: 0.32, hx0: 0.76 },
   },
   // גרר קל: שלדה של ואן מסחרי — מכסה מנוע קצר, שמשה משופעת, פגוש פלסטיק אפור וקבינה צרה מהמשטח; מאחור משטח חילוץ נמוך שמתחדד אל הזנב
@@ -224,7 +224,7 @@ const G4 = {
   // משאית חלוקה בינונית: קבינה מלבנית חדה בלי מסיט, גריל שחור רחב ש"מחייך", פנסים אופקיים בפגוש
   truck: {
     d: { W: 2.42, H: 3.2, box: 3.2, cabH: 2.74, hood: 0.17, ws: 0.27, roof: 1.444, nose: 1.5, belt: 1.7, cabWin: 1.36 },
-    ds: { xb: 'tgl', rim: 'g4tgl', brand: 1, dual: 1, slabs: 1, cab: { own: 1 }, door: { c0: 0.29, c1: 1.39, y0: 1.08, yt: 2.4 }, bands: [[0.1, 0.5, '#23262a', 0, -99, -2.02]], rearDoors: { kind: 'barn', x: 1.17, y0: 1.17, y1: 3.12 } },
+    ds: { rollLod: 1, xb: 'tgl', rim: 'g4tgl', brand: 1, dual: 1, slabs: 1, cab: { own: 1 }, door: { c0: 0.29, c1: 1.39, y0: 1.08, yt: 2.4 }, bands: [[0.1, 0.5, '#23262a', 0, -99, -2.02]], rearDoors: { kind: 'barn', x: 1.17, y0: 1.17, y1: 3.12 } },
     nu: { fewB: 1, hp: 2, rE: 0.045, rake: 0.02, zf: 0.17, pf: 3.6, liftF: 0.01, tuck: 0.018, waist: 0, side: { lo: [0.34, 0.34], hi: [0.88, 0.88], a: 0.014, haunch: 0 }, kick: 0, rC: 0.07, bow: 0.03, winTop: 2.26, sill: 0.02, bl: [[0, 1.51], [0.26, 1.52], [0.42, 1.64], [1.36, 1.7], [1.98, 1.7]], top: [[0.44, 2.6], [0.56, 2.7], [1.0, 2.74], [1.98, 2.73]] },
     face: { g: { w: 0.42, y: [0.5, 0.9], pts: [[0, 0.7], [0.3, 0.88], [0.6, 0.97], [1, 1]], frame: 'gloss', fw: 0.02, fill: 'bars', bar: 'gloss', n: 3, t: 0.02, logo: 0 }, low: { y: [0.1, 0.26], w: [0.24, 0.24] }, plate: 0.33 },
     lamp: { hx0: 0.68, hx1: 1.12, ht: 0.86, hh: 0.2, hT: [[0, 0.86], [1, 1]], hB: [[0, 0], [0.8, 0], [1, 0.25]] },
