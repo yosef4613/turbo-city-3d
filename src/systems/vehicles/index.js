@@ -1020,7 +1020,7 @@ export default function create() {
       const big = info.kind !== 'car' || info.h > 2.2;
       const y = big ? Math.max(0.6, info.d.gc + 0.75) : info.d.gc + 0.1;
       const z = d - L / 2;
-      const eyeY = Math.min(y + (big ? 1.2 : 1.05), info.h - 0.12);
+      const eyeY = Math.min(y + (big ? 1.2 : 1.05) + Math.max(0, (info.ds.sit || 0.42) - 0.42), info.h - 0.12); // ds.sit — מושב גבוה (looks_b.js), כמו mesh_cabin.js
       return { x: sx * info.w * 0.22, y, z, eye: { x: sx * info.w * 0.22, y: eyeY, z: z + 0.1 } };
     },
     // (r6-bikes) הדוושות של האופניים — לרגלי הרוכב (player): זווית, ציר הארכובה (מקומי), רגל על הקרקע 0..1
