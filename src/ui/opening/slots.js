@@ -4,6 +4,15 @@
 export const SLOTS = ['slot1', 'slot2', 'slot3'];
 const KEY = 'opening.slots';
 
+/** השמירה ש"המשך" יטען, עוד לפני שהמערכות עלו (מסך הטעינה): { slot, place, chapter } או null. אותו כלל כמו latest() */
+export function latestSave(storage, has) {
+  const M = storage.get(KEY, null) || {};
+  let best = null, bt = -1;
+  for (const s of SLOTS) { const t = (M[s] && M[s].at) || 0; if (has(s) && t > bt) { bt = t; best = s; } }
+  if (!best) return has('auto') ? { slot: 'auto', place: '', chapter: 0 } : null;
+  return { slot: best, place: (M[best] && M[best].place) || '', chapter: (M[best] && M[best].chapter) || 0 };
+}
+
 export function createSlots(U) {
   const ctx = U.ctx;
   let chapters = [];

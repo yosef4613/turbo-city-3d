@@ -42,6 +42,20 @@ export function createLoading(root) {
       }
       if (msg && text) msg.textContent = text;
     },
+    // "המשך" כבר עכשיו: מי שבוחר נכנס ישר לשמירה כשהטעינה נגמרת, בלי לעצור בתפריט. בלי בחירה הכול כמו קודם. onPick(true/false)
+    offer({ place = '', onPick }) {
+      if (!root || !msg || finished) return;
+      const box = document.createElement('div'), go = document.createElement('button'), no = document.createElement('button');
+      box.className = 'ld-go'; go.type = no.type = 'button'; go.className = 'ld-cont'; no.className = 'ld-cancel'; no.textContent = 'ביטול';
+      let on = false;
+      const draw = () => {
+        go.textContent = on ? 'ממשיך כשהטעינה מסתיימת' : place ? 'המשך: ' + place : 'המשך את המשחק השמור';
+        go.setAttribute('aria-pressed', String(on)); box.classList.toggle('on', on); no.hidden = !on;
+      };
+      const pick = (v) => { if (finished || v === on) return; on = v; draw(); (on ? no : go).focus({ preventScroll: true }); onPick(on); };
+      go.addEventListener('click', () => pick(true)); no.addEventListener('click', () => pick(false));
+      draw(); box.append(go, no); msg.after(box);
+    },
     done() {
       if (!root) return;
       finished = true;

@@ -158,6 +158,7 @@ export function attachOpening(U) {
     if (e.open && (e.screen === 'title' || e.screen === 'settings') && U.api('core', 'mode') === 'menu') {
       S.mode = 'menu';
       if (bootNewGame()) return;
+      if (ctx.engine.goOn) { ctx.engine.goOn = false; setTimeout(continueGame, 0); return; } // בחרו "המשך" במסך הטעינה
       if (e.screen === 'title') title.start();
     }
     if (!e.open) title.stop({ restore: S.live });
