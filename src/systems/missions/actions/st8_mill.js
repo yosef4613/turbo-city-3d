@@ -39,7 +39,7 @@ function meetStage(k) {
       const W = world(k), p = E.pos(); if (W) sim(dt); if (!k.ev && dist(p, GATE) < 260) { k.ev = true; evening(E, 19.05); }
       if (mode === 'go') {
         if (dist(p, GATE) < 90 && !k.get('elyakim')) { k.npc('elyakim', KID, { keep: true }); L = lamp(k); k.npc('yoni', { ...loc(GATE, 6.3, 7.4), h: GATE.h + 2.4 }, { keep: true }); k.npc('shabtai', { ...loc(GATE, 8.4, 8.2), h: GATE.h + 2.9 }, { keep: true }); }
-        st.req = p.vid && dist(p, MEET) < 20 && p.kmh < 30 ? { foot: true } : null; if (!W || p.vid || dist(p, MEET) > 5 || k.busy()) return 'hold'; st.req = undefined; clearCars(k, loc(GATE, 7.5, 7.5), 9, { ...loc(GATE, -1.4, 17), h: GATE.h + Math.PI }); T.stand({ ...MEET, h: headingOf(KID.x - MEET.x, KID.z - MEET.z) }); mode = 'talk'; if (L) L.up = 1; k.warmFaces(true); k.lightYosef(true);
+        st.req = p.vid && dist(p, MEET) < 20 && p.kmh < 30 ? { foot: true } : null; if (!W || p.vid || dist(p, MEET) > 5 || k.busy()) return 'hold'; st.req = undefined; clearCars(k, loc(GATE, 7.5, 7.5), 9, { ...loc(GATE, -1.4, 17), h: GATE.h + Math.PI }); clearCars(k, loc(GATE, 4.6, 12.2), 8, { ...loc(GATE, -1.4, 25), h: GATE.h + Math.PI }); /* שם עומדת המצלמה */ T.stand({ ...MEET, h: headingOf(KID.x - MEET.x, KID.z - MEET.z) }); mode = 'talk'; if (L) L.up = 1; k.warmFaces(true); k.lightYosef(true);
         k.dialogue(s.lines, { wide: cam(4.6, 12.2, 1.9, 8.6, 5.4, 1.05, 44), then: () => { mode = 'done'; } });
       }
       return mode === 'done' ? 'done' : 'hold';

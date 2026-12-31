@@ -34,12 +34,20 @@ function crew(k, b, o = {}) {
 const sea = (k, c, dt) => { c.sea = (c.sea ?? 1) + dt; if (c.sea > 0.5) { c.sea = 0; seaTick(k.E.api); } };
 const diveOf = (k) => scoped(k.E, k.M, 'dive', () => createDive(k.E));
 
+// הסירה מחכה בתחילת הרציף, במקום הפנוי הראשון: קודם הלכו 90 מ' לאורך הרציף בלי שקורה כלום
+function berth(E) {
+  const D = marinaDock(E), W = E.api('world'), R = E.api('traffic'); if (!D.sz || !W.deckAt) return D;
+  const zd = D.z + D.sz * (D.edge + 0.8); let end = D.x; for (let x = D.x; x < D.x + 90; x += 0.5) if (W.deckAt(x, zd) != null) end = x;
+  for (let x = end - 9; x > D.x + 8; x -= 3) { let ok = true; for (const a of [-5, 0, 5]) for (const b of [-1.6, 1.6]) if (!W.isWater(x + a, D.z + b) || W.heightAt(x + a, D.z + b) > -1.1 || W.deckAt(x + a, D.z + b) != null) ok = false; if (ok && W.deckAt(x, zd) != null && !(R.boatAt && R.boatAt(x, D.z, 5)) && !E.api('vehicles').list().some((v) => v.kind === 'boat' && Math.hypot(v.x - x, v.z - D.z) < 10)) return { ...D, x }; }
+  return D;
+}
+
 // ================= ההפלגה =================
 function sailStage(k) {
   const { E, M, st } = k, T = tools(k), c = {};
   let mode = 'pier', n = 0, booted = false, dock = null, bt = 0, vid = null, t0 = 0;
   function boot() {
-    booted = true; dock = marinaDock(E); noYoni(E, M);
+    booted = true; dock = berth(E); noYoni(E, M);
     const d = st.stgData; if (d) n = clamp(d.n | 0, 0, WAY.length - 1);
     vid = getBoat(k, d ? null : dock);
     if (d) { board(n ? WAY[n - 1] : dock); T.mark('aboard'); return; }
@@ -70,7 +78,7 @@ function sailStage(k) {
         if (p.vid !== vid && k.t - t0 > 2.5) { if (!boatOf(k)) vid = getBoat(k, n ? WAY[n - 1] : dock); if (!p.vid) board(null); }
         const q = WAY[n], last = n === WAY.length - 1;
         if (dist(p, WRECK) < 1000) { const D = diveOf(k); bt += dt; if (!D.ready && bt > 0.25) { bt = 0; D.buildStep(); } else if (D.ready && !D.hot) { D.hot = true; heat(E, D); } }
-        if (n === 2 && dist(p, q) < 420) T.say('mid');
+        if (n === 1 && dist(p, q) < 330 && !k.busy()) T.say('row'); if (n === 2 && dist(p, q) < 430 && !k.busy()) T.say('mid'); if (last && dist(p, q) < 420 && !k.busy()) T.say('mast');
         if (p.vid === vid && dist(p, q) < (last ? 24 : 60)) { if (last) { if (p.kmh < 30 || dist(p, q) < 12) return 'done'; } else { n++; st.phase = 'sail' + n; k.sound('ding'); k.dirty(); } }
       }
       return 'hold';

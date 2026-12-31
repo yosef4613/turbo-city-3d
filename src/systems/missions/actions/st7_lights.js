@@ -19,10 +19,12 @@ const CARS = [
   { t: 'ambulance', c: '#ffffff', a: 0.314, r: 23, y: 0.3, p: -0.12, w: 0 },
   { t: 'shuki_coupe', alt: 'sport', c: '#e6402e', a: 0.475, r: 22.5, y: -0.36, p: 0.1, w: 0, say: 'c1' },
   { t: 'police', a: 0.635, r: 23, y: 0.42, p: -0.16, w: 0.006, say: 'c2' },
-  { t: 'truck', c: '#3f8f4f', a: 0.796, r: 24, y: -0.4, p: 0.14, w: 0.018, say: 'c3' },
-  { t: 'firetruck', a: 0.956, r: 24.5, y: 0.46, p: -0.18, w: 0.014 },
-  { t: 'gideon_gt', alt: 'sport', c: '#111111', a: 1.117, r: 22, y: -0.5, p: 0.2, w: 0.01, say: 'c4' },
+  { t: 'truck', c: '#3f8f4f', a: 0.956, r: 24, y: -0.4, p: 0.14, w: 0.018, say: 'c3' },
+  { t: 'firetruck', a: 1.117, r: 24.5, y: 0.46, p: -0.18, w: 0.014 },
+  { t: 'gideon_gt', alt: 'sport', c: '#111111', a: 1.29, r: 22, cam: [5, 8, 4.6], y: -0.5, p: 0.2, w: 0.01, say: 'c4' },
+  { t: 'minivan', mine: true, c: '#2f6fd0', a: 0.796, r: 22.8, y: 0.42, p: -0.14, w: 0, say: 'mine' }, // הרכב של יוסף, אחרון: נשאר לו רווח באמצע השורה
 ];
+const HAND = [0, 1, 6]; // את אלה מכוון השחקן. האחרים כבר ראו איך, ונדלקים אחד אחרי השני
 const slot = (c, extra = 0) => { const a = OUT + c.a, r = c.r + extra, x = SITE.x + Math.cos(a) * r, z = SITE.z + Math.sin(a) * r; return { x, z, h: headingOf(SITE.x - x, SITE.z - z) }; };
 
 function fleet(k) { // הרכבים שכבר עומדים על הגבעה
@@ -42,21 +44,29 @@ function crowd(k, all) { // מי שעומד על הגבעה
   return at;
 }
 
+// ערפל על הגבעה: כמה ענני אד רכים שזזים לאט בין הרכבים למגדל. מזג האוויר לבדו נראה רק ממרחק
+function fogBank(k, y) {
+  const P = [[1.5, 17, 1.6, 17], [0.55, 14, 3.2, 20], [0.95, 9, 6.5, 18], [0.1, 13, 5, 19], [-0.9, 16, 4, 22], [2.3, 15, 3, 20]], L = P.map(([a, r, h, s]) => { const g = k.add(glow(0x8f9cb8, s, 0)); g.material.blending = THREE.NormalBlending; g.scale.set(s * 1.7, s * 0.6, 1); return { g, a: OUT + a, r, h }; });
+  let t = 0; return (dt) => { t += dt; L.forEach((m, i) => { const a = m.a + Math.sin(t * 0.05 + i * 1.7) * 0.22; m.g.position.set(SITE.x + Math.cos(a) * m.r, y + m.h + Math.sin(t * 0.13 + i) * 0.5, SITE.z + Math.sin(a) * m.r); m.g.material.opacity = Math.min(1, t / 3) * (0.3 + 0.07 * Math.sin(t * 0.21 + i * 2)); }); };
+}
+
 // ================= הפנסים =================
 function carsStage(k) {
   const { E, st } = k, T = tools(k);
-  let booted = false, mode = 'intro', n = 0, F = null, yB = 0, yaw = 0, pit = 0, t = 0, idle = 0, power = 0, arr = 0, out = null, core = null, hot = 0, last = 9, pocket = null;
+  let booted = false, mode = 'intro', n = 0, F = null, yB = 0, yaw = 0, pit = 0, t = 0, idle = 0, power = 0, arr = 0, out = null, core = null, hot = 0, last = 9, pocket = null, mist = null;
   const rays = [];
   const lens = () => ({ x: SITE.x, y: yB + LENS_Y, z: SITE.z });
   function boot() {
-    booted = true; NIGHT(E); mute(true); yB = siteY(); F = fleet(k); crowd(k); k.lock(true); k.cinema(true); T.fade(true, 1);
+    booted = true; NIGHT(E); mute(true); yB = siteY(); F = fleet(k); crowd(k); E.weather('fog'); clear(); k.lock(true); k.cinema(true); T.fade(true, 1);
     const me = { x: SITE.x + Math.cos(OUT + 1.65) * 9, z: SITE.z + Math.sin(OUT + 1.65) * 9 }; T.stand({ ...me, h: headingOf(SITE.x - me.x, SITE.z - me.z) });
-    core = k.add(glow(0xfff0c8, 5, 0)); core.position.set(SITE.x, yB + LENS_Y, SITE.z); core.material.depthTest = false; out = k.add(shaft(0xffe9b8, 0));
+    core = k.add(glow(0xfff0c8, 5, 0)); core.position.set(SITE.x, yB + LENS_Y, SITE.z); core.material.depthTest = false; mist = fogBank(k, yB); out = k.add(shaft(0xffe9b8, 0));
     out.userData.set(lens(), { x: SITE.x + DX * 700, y: yB + LENS_Y - 34, z: SITE.z + DZ * 700 }, 34);
     const d = st.stgData; n = d ? clamp(d.n | 0, 0, CARS.length - 1) : 0; for (let i = 0; i < n; i++) { F.put(i); beam(i); lock(i); } power = n / CARS.length;
     st.phase = 'car' + n; k.after(0.5, () => T.fade(false, 500));
     if (d) { T.mark('take'); arrive(); } else { mode = 'intro'; T.say('take', () => arrive()); }
   }
+  // הרכב שבא איתו יוסף עומד עכשיו בשורה; מה שחנה על הגבעה עובר לכביש
+  function clear() { try { const l = k.V.get(k.P.lastVehicle && k.P.lastVehicle()); if (l && l.kind === 'car') { CARS[6].t = l.type; CARS[6].c = l.color || CARS[6].c; } for (const v of k.V.list().filter((o) => o.kind !== 'boat' && o.kind !== 'air' && Math.hypot(o.x - SITE.x, o.z - SITE.z) < 34)) k.V.respawnNear(v.id, { x: v.x, z: v.z }); } catch { /* */ } }
   function beam(i) { const s1 = k.add(shaft(0xfff2d4, 0)), g = k.add(glow(0xfff6e0, 1.6, 0)); g.position.set(0, -50, 0); rays[i] = { s: s1, g, yaw: 0, pit: 0, end: null }; }
   function lock(i) { const r = rays[i]; r.yaw = r.pit = 0; r.ok = true; place(i, 0, 0, 0.3); }
   // האלומה יוצאת מהחזית של הרכב ופוגעת בעדשה (או עוברת לידה)
@@ -69,7 +79,7 @@ function carsStage(k) {
     mode = 'in'; arr = 0; yaw = CARS[n].y; pit = CARS[n].p; idle = 0; last = 9; F.put(n, 12); beam(n); k.sound('engine'); if (CARS[n].say) k.after(0.5, () => T.say(CARS[n] ? CARS[n].say : '')); k.dirty();
   }
   function shut() {
-    k.sound('ding'); lock(n); n++; st.phase = 'car' + n; hot = 1; mode = 'ok'; T.topLine(null); k.dirty(); k.after(1.5, arrive);
+    k.sound('ding'); lock(n); n++; st.phase = 'car' + n; hot = 1; mode = 'ok'; T.topLine(null); k.dirty(); k.after(HAND.includes(n) && HAND.includes(n - 1) ? 1.5 : 0.9, arrive);
   }
   function all() {
     mode = 'all'; T.topLine(null); k.dirty(); st.phase = 'all';
@@ -79,15 +89,18 @@ function carsStage(k) {
   return {
     tick(dt) {
       if (!booted) boot();
-      t += dt; if ((k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); }
+      t += dt; mist(dt); if ((k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); }
       power = lerp(power, clamp(n / CARS.length + (pocket ? 0.12 : 0), 0, 1.1), dt * 2.5); hot = Math.max(0, hot - dt);
       core.material.opacity = clamp(power * 1.3 + hot * 0.5); core.scale.setScalar(2.5 + power * 7 + hot * 3); out.material.opacity = power * 0.42;
       const L = lens(), wide = () => { const a = OUT + 0.75, r = 37; return { x: SITE.x + Math.cos(a) * r, y: yB + 7.5, z: SITE.z + Math.sin(a) * r, lx: SITE.x, ly: yB + 6.6, lz: SITE.z, fov: 54 }; };
       if (mode === 'intro' || mode === 'all' || mode === 'done1') { T.hold(mode === 'intro' ? { ...wide(), fov: 50 } : wide()); if (mode === 'done1' && (t > 2.2)) return 'done'; return 'hold'; }
       const i = Math.min(n, CARS.length - 1), j = mode === 'ok' ? n - 1 : i, c = CARS[j], q = slot(c), g = k.ground(q.x, q.z);
-      const side = 2.6, B = { x: q.x - fx(q.h) * 11.5 + Math.cos(q.h) * side, y: g + 4.4, z: q.z - fz(q.h) * 11.5 + Math.sin(q.h) * side }; T.hold({ ...B, lx: lerp(q.x, L.x, 0.75), ly: lerp(g + 1, L.y, 0.52), lz: lerp(q.z, L.z, 0.75), fov: 58 });
+      const [bk, side, up] = c.cam || [11.5, 2.6, 4.4], B = { x: q.x - fx(q.h) * bk + Math.cos(q.h) * side, y: g + up, z: q.z - fz(q.h) * bk + Math.sin(q.h) * side }; T.hold({ ...B, lx: lerp(q.x, L.x, 0.75), ly: lerp(g + 1, L.y, 0.52), lz: lerp(q.z, L.z, 0.75), fov: 58 });
       if (mode === 'in') {
-        arr = Math.min(1, arr + dt / 1.5); const e = smooth(arr), p = slot(c, 12 * (1 - e)); if (F.vids[n]) k.V.teleport(F.vids[n], { x: p.x, z: p.z, heading: p.h + yaw * e }); if (arr >= 1) { mode = 'aim'; if (F.vids[n]) k.V.setControls(F.vids[n], { brake: 1, handbrake: 1 }); k.dirty(); }
+        arr = Math.min(1, arr + dt / 1.5); const e = smooth(arr), p = slot(c, 12 * (1 - e)); if (F.vids[n]) k.V.teleport(F.vids[n], { x: p.x, z: p.z, heading: p.h + yaw * e }); if (arr >= 1) { mode = HAND.includes(n) ? 'aim' : 'auto'; t = 0; if (F.vids[n]) k.V.setControls(F.vids[n], { brake: 1, handbrake: 1 }); k.dirty(); }
+      } else if (mode === 'auto') { // מכוון לבד, אחרי שמי שנוהג בו אמר מה שיש לו
+        const u = smooth(clamp((t - 0.25) / 0.9)); yaw = c.y * (1 - u); pit = c.p * (1 - u); place(n, yaw, pit, u > 0.95 ? 0.42 : 0.26); if (F.vids[n]) k.V.teleport(F.vids[n], { x: q.x, z: q.z, heading: q.h + yaw });
+        core.material.opacity = Math.max(core.material.opacity, 0.3 + u * 0.5); if (u >= 1 && (!k.busy() || t > 5)) { yaw = pit = 0; shut(); }
       } else if (mode === 'aim') {
         const ax = T.axis('x'), ay = T.axis('y'); idle = ax || ay ? Math.min(idle, 20) : idle + dt;
         yaw = clamp(yaw + ax * 0.3 * dt, -0.7, 0.7); pit = clamp(pit + ay * 0.2 * dt, -0.3, 0.34);
@@ -100,9 +113,9 @@ function carsStage(k) {
       }
       return 'hold';
     },
-    interact() { if (mode !== 'aim') return mode === 'in' || mode === 'ok'; if (rays[n].on) shut(); else if (!k.busy()) T.say('miss', null, 12); return true; },
+    interact() { if (mode !== 'aim') return mode === 'in' || mode === 'ok' || mode === 'auto'; if (rays[n].on) shut(); else if (!k.busy()) T.say('miss', null, 12); return true; },
     target: () => null,
-    objective: () => (mode === 'aim' ? 'כוון את הפנסים אל העדשה, ונעל עם F' : mode === 'intro' ? 'הרכבים בדרך אל הגבעה' : `האלומה מתחזקת · ${n} מתוך ${CARS.length}`),
+    objective: () => (mode === 'aim' ? 'כוון את הפנסים אל העדשה, ונעל עם F' : mode === 'intro' ? 'הרכבים בדרך אל הגבעה' : mode === 'auto' ? 'כולם מאירים אל העדשה' : `האלומה מתחזקת · ${n} מתוך ${CARS.length}`),
     save: () => (mode === 'intro' ? null : { n: Math.min(n, CARS.length - 1) }),
     load(d) { if (!booted) return; n = clamp(d.n | 0, 0, CARS.length - 1); F.drop(); for (const r of rays.splice(0)) { r.s.removeFromParent(); r.g.removeFromParent(); } for (let i = 0; i < n; i++) { F.put(i); beam(i); lock(i); } T.mark('take'); arrive(); },
     exit() { mute(false); if (k.N) k.N.point('zeev', false); },

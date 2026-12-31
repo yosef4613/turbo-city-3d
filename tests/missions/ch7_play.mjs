@@ -57,7 +57,7 @@ async function saveLoad() {
   return r;
 }
 // הצעד הבא במשחקון, לפי המצב שהבמה חושפת
-let nScope = 0;
+let nScope = 0, far2 = false; const K_LONG = () => has('long'); // --long: ב-m35 בוחרים את הדרך הארוכה והשקטה
 async function play(s, bad) {
   const d = s.d;
   if (s.a.step === 'm31.s2' && d && d.mode === 'aim') {
@@ -87,10 +87,13 @@ async function play(s, bad) {
   }
   if (s.a.step === 'm34.s3' && d && d.mode === 'lift') { const w = d.wave; await set({ action: bad ? true : !(w.on || w.soon) }); await run(6); return true; }
   // --- m35: מסוק עם מטען ---
-  if (s.a.step === 'm35.s2' && d && d.s && /hook|fly|place/.test(d.mode)) {
-    const q = d.s, L = d.L, to = d.mode === 'hook' ? d.cradle : d.site, dx = to.x - (d.mode === 'place' ? q.x : q.x), dz = to.z - q.z, D = Math.hypot(dx, dz), o = {};
-    if (d.mode === 'fly' && D > 600 && !has('drive')) { await ev(([t, y]) => { const T = window.__TC3D, v = T.api('player').vehicle(), p = T.api('player').position(), a = Math.atan2(t.x - p.x, -(t.z - p.z)); T.api('vehicles').teleport(v, { x: t.x - Math.sin(a) * 520, z: t.z + Math.cos(a) * 520, heading: a, y }); }, [to, d.top + 45]); await run(20); return true; }
-    const wantY = d.mode === 'hook' ? d.cradle.y + d.LH + 7 : d.mode === 'fly' ? (D > 700 ? 60 : d.top + d.LH + d.ROPE + 12) : d.top + d.LH + d.ROPE + (D < 2.5 && L.a < 0.12 ? 0.4 : 5);
+  const longWay = !!K_LONG(); if (d && d.road === 'long' && d.s && Math.hypot(d.s.x - d.way.long2.x, d.s.z - d.way.long2.z) < 65) far2 = true;
+  if (s.a.step === 'm35.s2' && d && d.mode === 'cut') { await set({}); await run(10); return true; }
+  if (s.a.step === 'm35.s2' && d && d.gust > 0 && d.gust < 5.8 && !bad) { const v = await ev((id) => { const v = window.__TC3D.api('vehicles').get(id); return v ? v.speed : 0; }, d.s.vid); await set({ down: v > 1.5, up: v < -1.5 }); await run(4); return true; }
+  if (s.a.step === 'm35.s2' && d && d.s && /hook|fly|hill|place/.test(d.mode)) {
+    const q = d.s, L = d.L, to = d.mode === 'hook' ? d.cradle : d.mode === 'hill' && (d.road !== 'short') && !(d.road === 'long' && Math.hypot(q.x - d.way.long2.x, q.z - d.way.long2.z) < 65) && !far2 ? (!d.road ? (longWay ? d.way.long : d.way.short) : d.way.long2) : d.site, dx = to.x - (d.mode === 'place' ? q.x : q.x), dz = to.z - q.z, D = Math.hypot(dx, dz), o = {};
+    if (0) { await ev(([t, y]) => { const T = window.__TC3D, v = T.api('player').vehicle(), p = T.api('player').position(), a = Math.atan2(t.x - p.x, -(t.z - p.z)); T.api('vehicles').teleport(v, { x: t.x - Math.sin(a) * 520, z: t.z + Math.cos(a) * 520, heading: a, y }); }, [to, d.top + 45]); await run(20); return true; }
+    const wantY = d.mode === 'hook' ? d.cradle.y + d.LH + 7 : d.mode === 'fly' ? 60 : d.mode === 'hill' ? Math.max(q.y - q.agl + 32, d.top + d.LH + d.ROPE + 12 - D * 0.12) : d.top + d.LH + d.ROPE + (D < 2.5 && L.a < 0.12 ? 0.4 : 5);
     const h = Math.atan2(dx, -dz), e = D > 5 ? wrap(h - q.heading) : 0, v = q.kmh / 3.6, f = Math.sin(q.heading) * dx - Math.cos(q.heading) * dz, want = Math.max(-3, Math.min(bad ? 30 : 16, f * 0.22));
     o.right = e > 0.06; o.left = e < -0.06; const vf = await ev((id) => { const v = window.__TC3D.api('vehicles').get(id); return v ? v.speed : 0; }, q.vid);
     if (Math.abs(e) < 0.7 || D < 5) { o.up = vf < want - 0.3; o.down = vf > want + 0.5; } o.boost = q.y < wantY - 0.6 && q.vs < 3.5; o.handbrake = q.y > wantY + 0.7 && q.vs > -(q.y - wantY > 8 ? 4 : 1.2); void v;

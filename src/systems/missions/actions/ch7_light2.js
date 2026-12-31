@@ -88,7 +88,7 @@ function light(on) {
     const m = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, fog: false })); m.renderOrder = 5;
     L2 = new THREE.Group(); L2.name = 'light2-beam'; L2.add(s, m); L2.position.set(SITE.x, siteY() + TOP + 1.1, SITE.z); L2.userData = { s, m, own: [t, s.material, bg, m.material] };
     ctx.api('render').add(L2);
-    fxo = addFx({ frame(dt) { if (!L2 || !L2.visible) return; m.rotation.y += dt * 0.35; const k = ctx.api('render').camera(), d = k ? k.position.distanceTo(L2.position) : 500; s.scale.setScalar(10 + d * 0.024); m.visible = d < 1500; } });
+    fxo = addFx({ frame(dt) { if (!L2 || !L2.visible) return; m.rotation.y += dt * 0.35; const k = ctx.api('render').camera(), d = k ? k.position.distanceTo(L2.position) : 500; s.scale.setScalar(10 + d * 0.024); m.visible = d < 1500; m.material.opacity = 0.16 + 0.84 * Math.max(0, Math.min(1, (d - 25) / 260)); /* מקרוב היא נראתה כמו צינור לבן */ } });
   }
   L2.visible = true;
 }

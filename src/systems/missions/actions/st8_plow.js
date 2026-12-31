@@ -11,7 +11,7 @@ import { logAction } from './real.js';
 import { tools, glow, lerp, NIGHT, seen } from './st7_kit.js';
 import { BRIDGE } from '../../../shared/north8.js';
 import { nroad } from '../../../shared/north.js';
-import { N8, hold, sim, bridge, noCard } from './st8_world.js';
+import { N8, hold, sim, bridge, noCard, clearCars } from './st8_world.js';
 import { snow } from './st8_drop.js';
 import { RL, S_BR, at } from './st8_convoy.js';
 
@@ -54,6 +54,7 @@ function redCar(k) { // מתוך הערמה השנייה מציץ גג אדום
 function spray(k) { const N = 70, geo = new THREE.IcosahedronGeometry(0.16, 0), M = new THREE.MeshStandardMaterial({ color: 0xf2f6fb, roughness: 1, emissive: 0x2a3444 }), I = new THREE.InstancedMesh(geo, M, N), L = [...Array(N)].map(() => ({ t: 9 })), o = new THREE.Object3D(); let c = 0; I.frustumCulled = false; I.castShadow = false; k.add(I); k.onDispose(() => { geo.dispose(); M.dispose(); I.dispose(); }); k.onFrame((dt) => { L.forEach((q, i) => { q.t += dt; if (q.t < 1) { q.vy -= 9 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; o.position.set(q.x, q.y, q.z); o.scale.setScalar(q.s * (1 - q.t * 0.6)); } else o.scale.setScalar(0); o.rotation.set(q.t * 5, i, 0); o.updateMatrix(); I.setMatrixAt(i, o.matrix); }); I.instanceMatrix.needsUpdate = true; }); return (x, y, z, h, n, f = 1) => { for (let i = 0; i < n; i++) { const q = L[c++ % N], s = Math.random() < 0.75 ? 1 : -1, a = h + s * (0.7 + Math.random() * 0.6), v = (2 + Math.random() * 3.4) * f; Object.assign(q, { t: 0, x: x + Math.cos(h) * (Math.random() * 2.6 - 1.3), y: y + 0.25, z: z + Math.sin(h) * (Math.random() * 2.6 - 1.3), vx: Math.sin(a) * v, vz: -Math.cos(a) * v, vy: 1.6 + Math.random() * 2.2 * f, s: 0.6 + Math.random() * 1.5 }); } }; }
 
 // ---------- הגרר עם הכף ----------
+const NAME = '"הכפית"'; // לפי הרכב עצמו ולא לפי הסוג: מי שעלה על המשאית מ-m41 נסע עד הסוף והמשימה לא זזה
 function truck(k, pose) { const { M, E, V } = k; let vid = M.vehicles[ROLE]; if (vid && V.get(vid)) return vid; vid = E.spawnNpc(M, ROLE, { x: pose.x, z: pose.z, heading: pose.heading }, { driver: 'none' }); if (vid) M.vehicles[ROLE] = vid; return vid; }
 function blade(k, vid) { // הכף של הטרקטור, מחוברת לפגוש. down 0..1
   const B = batch(), L = (k.V.spec((k.V.get(vid) || {}).type) || { len: 9.5 }).len / 2, own = [], g = new THREE.Group(), Q = { down: 0, k: 0 }; for (let i = 0; i < 6; i++) { const a = -0.75 + i * 0.3; B.box(i === 0 ? '#2b2f34' : i % 2 ? '#e8b21e' : '#dba512', 3.5, 0.22, 0.06, 0, 0.12 + i * 0.19, -Math.cos(a) * 0.42 + 0.42, 0, a * 0.8); } for (const s of [-1, 1]) { B.box('#c8402e', 0.07, 0.95, 0.3, s * 1.76, 0.5, 0.12); B.box('#3a3f45', 0.12, 0.14, 1.1, s * 0.8, 0.45, 0.75); B.cyl('#e8b21e', 0.05, 0.9, 0.05, s * 1.7, 1.5, 0.05); B.box('#ffb347', 0.12, 0.12, 0.12, s * 1.7, 1.98, 0.05); } B.box('#3a3f45', 2.0, 0.2, 0.2, 0, 0.6, 1.2);
@@ -67,8 +68,8 @@ function truckStage(k) {
     reopen: true, tick(dt) {
       W = world(k); t += dt; const p = E.pos(), d = dist(p, P0); winter(k); if (W) sim(dt);
       if (d < 150 && !k.up) { k.up = true; vid = truck(k, P0); if (vid) blade(k, vid); persist('m42-snow', k, snowRoad); k.npc('shabtai', { ...side(at(S0 - 3), -3.0), h: P0.heading - 1.4 }, { keep: true }); k.npc('yoni', { ...side(at(S0 - 1), -3.4), h: P0.heading - 1.9 }, { keep: true }); }
-      if (mode === 'go') { st.req = p.vid && p.vid !== vid && d < 26 && p.kmh < 30 ? { foot: true } : null; if (!k.up || p.vid || dist(p, HERE) > 7 || k.busy()) return 'hold'; mode = 'talk'; st.req = undefined; T.stand({ x: HERE.x - 0.6, z: HERE.z, h: headingOf(P0.x - HERE.x, P0.z - HERE.z) }); const y = groundY(E, HERE.x, HERE.z), a = side(at(S0 + 7.5), -8.5), b = side(at(S0 + 1), -1.5); k.dialogue(s.lines, { wide: { x: a.x, y: y + 2.2, z: a.z, lx: b.x, ly: y + 1.3, lz: b.z, fov: 50 }, then: () => { mode = 'in'; k.dirty(); } }); }
-      if (mode === 'in') { st.req = { role: ROLE }; if (p.vid === vid) return 'done'; }
+      if (mode === 'go') { st.req = p.vid && p.vid !== vid && d < 26 && p.kmh < 30 ? { foot: true } : null; if (!k.up || p.vid || dist(p, HERE) > 7 || k.busy()) return 'hold'; mode = 'talk'; st.req = undefined; clearCars(k, P0, 11, { ...side(at(S0 - 16), 3.4), h: P0.heading }, vid); /* E ליד המפלסת נכנס למפלסת, ולא לרכב שחנה לידה */ T.stand({ x: HERE.x - 0.6, z: HERE.z, h: headingOf(P0.x - HERE.x, P0.z - HERE.z) }); const y = groundY(E, HERE.x, HERE.z), a = side(at(S0 + 7.5), -8.5), b = side(at(S0 + 1), -1.5); k.dialogue(s.lines, { wide: { x: a.x, y: y + 2.2, z: a.z, lx: b.x, ly: y + 1.3, lz: b.z, fov: 50 }, then: () => { mode = 'in'; k.dirty(); } }); }
+      if (mode === 'in') { st.req = { vid, name: NAME }; if (p.vid === vid) return 'done'; }
       return 'hold';
     },
     target: () => (mode === 'go' ? { x: HERE.x, z: HERE.z, radius: E.pos().vid ? 16 : 5, label: '"הכפית"' } : null), objective: () => (mode === 'go' ? 'סע אל שבתאי ויוני, בתחילת הדרך' : 'עלה על המפלסת (E)'), save: () => null, exit() { st.req = undefined; }, debug: () => ({ mode, vid, here: HERE }),
@@ -83,7 +84,7 @@ function plowStage(k) {
   function rail(x, z, near) { let bs = near, bd = 1e9; for (let s = Math.max(0, near - 16); s <= Math.min(RL, near + 16); s += 0.5) { const q = at(s), d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; bs = s; } } const q = at(bs); return { s: bs, l: (x - q.x) * Math.cos(q.heading) + (z - q.z) * Math.sin(q.heading), d: bd, h: q.heading }; }
   return {
     reopen: true, tick(dt) {
-      W = world(k); winter(k); if (!W) return 'hold'; W.wantOpen = 1; if (mode === 'go') begin(); sim(dt); t += dt; hitT -= dt; noCard(k, dt); const p = E.pos(), v = V.get(vid); if (!v) { vid = truck(k, at(best)); return 'hold'; } st.req = p.vid === vid ? null : { role: ROLE };
+      W = world(k); winter(k); if (!W) return 'hold'; W.wantOpen = 1; if (mode === 'go') begin(); sim(dt); t += dt; hitT -= dt; noCard(k, dt); const p = E.pos(), v = V.get(vid); if (!v) { vid = truck(k, at(best)); return 'hold'; } st.req = p.vid === vid ? null : { vid, name: NAME };
       const f = front(v), sp = v.speed || 0, q = rail(f.x, f.z, last ? last.s : best), kmh = Math.abs(sp) * 3.6; B.down = down ? 1 : 0;
       if (p.vid === vid) {
         const on = down && q.d < 5.5;
@@ -125,7 +126,7 @@ function lampsStage(k) {
       W = world(k); winter(k); if (!W) return 'hold'; if (mode === 'go') begin(); sim(dt); if (mode === 'in') return 'hold'; t += dt; const p = E.pos(), v = V.get(vid); if (!v) return 'hold'; noCard(k, dt);
       if (mode === 'show' && (k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); }
       if (mode === 'drive' || mode === 'show') {
-        st.req = p.vid === vid ? null : { role: ROLE }; const me = own(v); best = Math.max(best, Math.min(me, best + 12)); flash = Math.max(0, flash - dt); let lead = me;
+        st.req = p.vid === vid ? null : { vid, name: NAME }; const me = own(v); best = Math.max(best, Math.min(me, best + 12)); flash = Math.max(0, flash - dt); let lead = me;
         cars.forEach((c, i) => { const want = lead - (i ? 9.5 : 12.5), max = flash > 0 ? 13 : 8.2, room = want - c.s, sp = clamp(room * 0.9, 0, max); c.sp = lerp(c.sp, sp, Math.min(1, dt * 2)); c.s += c.sp * dt; const q = REV(Math.min(c.s, RL)); V.carry(c.v, { x: q.x, z: q.z, heading: q.heading, speed: c.sp }, dt); const o = V.get(c.v), y = o ? o.y : 13; c.g.position.set(q.x, y + 1.95, q.z); c.d.position.copy(c.g.position); lead = c.s; });
         const gap = cars[0] ? me - cars[0].s : 0; lost = lerp(lost, gap > 40 ? 1 : 0, Math.min(1, dt * 1.6)); for (const c of cars) { const w = 0.86 + 0.14 * Math.sin(t * 9 + c.s); c.g.material.opacity = 0.9 * w * (1 - lost * 0.85); c.d.material.opacity = 1 - lost * 0.8; } mine.position.set(v.x - Math.sin(v.heading) * 5, v.y + 1.4, v.z + Math.cos(v.heading) * 5); mine.material.opacity = flash > 0 && Math.sin(t * 16) > 0 ? 1 : 0.35; mine.scale.setScalar(flash > 0 ? 4 : 1.8);
         W.loadBy = true; W.load = [v, ...cars.map((c) => V.get(c.v))].filter((o) => o && Math.abs(o.x - BRIDGE.x) < 5).map((o) => ({ x: o.x, z: o.z, m: 0.12 }));

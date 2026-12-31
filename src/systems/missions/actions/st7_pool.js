@@ -137,7 +137,7 @@ function buildStage(k) {
   const dest = () => (step === 1 ? X.S.inP(ISLE.r, ISLE.f, WY + 0.25) : X.S.inP(MUGS[step - 3].r, MUGS[step - 3].f, WY - 0.12));
   const ring = k.add(glow(0x7dffb0, 0.7, 0));
   const X = base(k, { tod: 18.4, begin() {
-    X.S.wet.visible = true;
+    X.S.wet.visible = true; try { for (const v of k.V.list().filter((o) => o.kind !== 'boat' && o.kind !== 'air' && o.id !== E.pos().vid && dist(o, X.S.Y) < 11)) k.V.respawnNear(v.id, { x: v.x, z: v.z }); } catch { /* */ } // רכב בחצר סגר את המעבר סביב הבריכה
     const d = st.stgData; step = d ? clamp(d.step | 0, 0, 6) : 0; if (step === 1) step = 0; if (step === 3) step = 2;
     X.S.set('table'); X.cast({ gideon: [3.6, 3.6, -2.2], yoni: [-1.2, 4.6, Math.PI], zeev: [-4.0, 0.4, 1.4], shabtai: [-4.2, -1.4, 1.2] });
     if (step > 1) X.S.kettleSea(); for (let i = 0; i < step - 3; i++) X.S.mugSea(i); st.phase = 'b' + step;
@@ -147,6 +147,7 @@ function buildStage(k) {
   return {
     tick(dt) {
       if (!X.arrive()) return 'hold';
+      st.req = E.pos().vid && step < 6 ? { foot: true } : null;
       if (fly) { fly.u = Math.min(1, fly.u + dt / 0.7); const e = smooth(fly.u); fly.o.position.lerpVectors(fly.a, fly.b, e); fly.o.position.y += Math.sin(e * Math.PI) * 0.45; if (fly.u >= 1) { const f = fly; fly = null; f.then(); } }
       const pl = !fly && (step === 1 || (step > 2 && step < 6)); blinkT += dt; ring.material.opacity = pl ? 0.45 + 0.4 * Math.sin(blinkT * 5) : 0; if (pl) { ring.position.copy(dest()); ring.position.y += 0.2; }
       if (step >= 6 && !fly) { wait += dt; if (wait > 0.8 && !k.busy()) return 'done'; }
@@ -187,8 +188,9 @@ function sailing(k, X, o) {
     const S = X.S, q = S.boat; q.position.copy(S.inP(B.r, B.f, WY - 0.012 + Math.sin(B.t * 3.1) * 0.006)); q.rotation.set(Math.sin(B.t * 2.3) * 0.04, -(S.Y.h + B.h), B.tilt + Math.sin(B.t * 2.9) * 0.05, 'YXZ');
     ch += wrap(B.h - ch) * Math.min(1, dt * 3); cr = lerp(cr, B.r, Math.min(1, dt * 7)); cf = lerp(cf, B.f, Math.min(1, dt * 7));
     // המצלמה נמוכה, מאחורי הירכתיים: מה שהקפטן רואה
-    const D = 1.12, r = cr - Math.sin(ch) * D, f = cf - Math.cos(ch) * D, a = S.inP(r, f, WY + 0.66), l = S.inP(cr + Math.sin(ch) * 1.5, cf + Math.cos(ch) * 1.5, WY + (o.look ?? 0.3)); T.hold({ x: a.x, y: a.y, z: a.z, lx: l.x, ly: l.y, lz: l.z, fov: o.fov || 50 });
+    const D = 1.12, r = cr - Math.sin(ch) * D, f = cf - Math.cos(ch) * D, a = S.inP(r, f, WY + 0.66), l = S.inP(cr + Math.sin(ch) * 1.5, cf + Math.cos(ch) * 1.5, WY + (o.look ?? 0.3)); if (!B.free) T.hold({ x: a.x, y: a.y, z: a.z, lx: l.x, ly: l.y, lz: l.z, fov: o.fov || 50 });
   }
+  // B.free — בשיחה המצלמה כבר לא שלנו
   // מחזיר: null · 'mug' (אינדקס ב-B.hit) · 'isle' · 'edge'
   B.step = (dt, c = {}) => {
     B.t += dt;
@@ -227,7 +229,7 @@ function oneStage(k) {
     exit() { X.T.hint([], null); k.st.req = undefined; if (X.S) { X.S.veil = 0; X.S.deep = [1, 1, 1]; } },
     debug: () => ({ mode, b: B && { r: B.r, f: B.f, h: B.h, v: B.v } }),
   };
-  function crash() { mode = 'crash'; st.phase = 'talk'; B.on = false; B.v = 0; B.tilt = 0.45; X.S.deep = [1, 1, 1]; X.T.hint([], null); k.sound('clank'); k.sound('splashSmall'); if (k.N) k.N.wave('yoni', true); k.dirty(); k.after(1.5, () => { if (k.N) k.N.wave('yoni', false); k.dialogue(X.T.lines('hit'), { wide: wideOf(X), then: () => { mode = 'done'; } }); }); }
+  function crash() { mode = 'crash'; st.phase = 'talk'; B.on = false; B.v = 0; B.tilt = 0.45; X.S.deep = [1, 1, 1]; X.T.hint([], null); k.sound('clank'); k.sound('splashSmall'); if (k.N) k.N.wave('yoni', true); k.dirty(); k.after(1.5, () => { if (k.N) k.N.wave('yoni', false); B.free = true; k.dialogue(X.T.lines('hit'), { wide: wideOf(X), then: () => { mode = 'done'; } }); }); }
 }
 
 function pageStage(k) {
@@ -258,7 +260,10 @@ function darkStage(k) {
   const { st } = k; let mode = 'go', B = null, tries = 0, t = 0, off = false, after = 0;
   const X = base(k, { tod: 20, setup() { X.S.set('sea'); }, begin() { tries = st.stgData ? st.stgData.tries | 0 : 0; X.S.set('sea'); crewAround(k, X); B = sailing(k, X, {}); if (st.stgData && st.stgData.ok) { B.reset(); B.r = 0.9; B.f = -0.6; off = true; X.S.deep = [1, 1, 1]; X.S.want = [0, 0]; X.S.veil = 0; safe(); return; } start(2.6); X.T.say('go'); } });
   function start(w) { off = false; after = 0; t = 0; X.S.want = [1, 0]; X.S.veil = 1; X.S.hatOn = false; X.S.deep = [0, 0, 0]; B.reset(); B.on = false; mode = 'ready'; st.phase = 'sail'; k.after(w, () => { B.on = true; mode = 'sail'; k.dirty(); }); }
-  function safe() { mode = 'safe'; st.phase = 'talk'; B.on = false; X.T.hint([], null); k.sound('cheer'); if (k.N) k.N.wave('yoni', true); k.dirty(); k.after(1.6, () => { if (k.N) k.N.wave('yoni', false); X.S.hatOn = false; k.dialogue(X.T.lines('safe'), { wide: wideOf(X), then: () => { mode = 'done'; } }); }); }
+  function safe() { mode = 'safe'; st.phase = 'talk'; B.on = false; X.T.hint([], null); k.sound('cheer'); if (k.N) k.N.wave('yoni', true); k.dirty(); k.after(1.6, () => { if (k.N) k.N.wave('yoni', false); X.S.hatOn = false; B.free = true; k.dialogue(X.T.lines('safe'), { wide: wideOf(X), shots: { 'm33.21': 'wide', 'm33.22': 'wide', 'm33.23': face('gideon', 1.7, 0.55, 40), 'm33.24': face('gideon', 1.5, -0.4, 34), 'm33.25': face('zeev', 1.9, 0.5, 42), 'm33.26': face('yoni', 1.9, 0.5, 42), 'm33.27': face('gideon', 2.3, 0.7, 44, 0.42) }, onLine(id) { if (id === 'm33.27') tea(); }, then: () => { mode = 'done'; } }); }); }
+  // הרגע של גדעון: הפנים שלו, ולא גב של סירת צעצוע. ואז הכוס שהגישו לו
+  function face(id, d, side, fov, low = 0) { const g = k.get(id); if (!g) return 'wide'; const h = g.heading || 0, y = g.y ?? k.ground(g.x, g.z), u = id === 'yoni' ? 1.5 : 1.62; return { x: g.x + Math.sin(h) * d + Math.cos(h) * side, y: y + u + 0.03 - low * 0.6, z: g.z - Math.cos(h) * d + Math.sin(h) * side, lx: g.x, ly: y + u - 0.1 - low, lz: g.z, fov }; }
+  function tea() { try { const c = X.S.mugs[0].clone(); c.scale.setScalar(0.45); c.position.set(0, -0.09, 0.02); c.rotation.set(0, 0, 0); c.visible = true; k.N.hold('gideon', c); k.onDispose(() => { try { k.N.hold('gideon', null); } catch { /* */ } }); } catch { /* */ } }
   return {
     tick(dt) {
       if (!X.arrive()) return 'hold';

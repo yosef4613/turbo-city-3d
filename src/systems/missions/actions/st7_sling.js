@@ -39,12 +39,28 @@ function slingStage(k) {
     vid = air.spawn(TYPE, at ? { x: at.x, z: at.z, heading: at.h, alt: at.alt, y: at.y } : { x: PAD.x, z: PAD.z, heading: PAD.h }, { color: '#e06a1a' });
     if (vid) k.onDispose(() => { if (k.vehicle(vid) && E.pos().vid !== vid) k.V.despawn(vid); });
   }
-  const PH = { hook: 'hook', fly: 'fly', place: 'place' };
+  // ---------- הדרך: משבי רוח, ושתי דרכים אל הגבעה ----------
+  // משב: מזהירים, ואז רוח מהצד. מי שעצר — הוא עובר. מי שממשיך בכל הכוח — העדשה מתנדנדת חזק
+  const DIR = headingOf(SITE.x - CRADLE.x, SITE.z - CRADLE.z), FAR = 640, on = (back, side) => ({ x: SITE.x - fx(DIR) * back + Math.cos(DIR) * side, z: SITE.z - fz(DIR) * back + Math.sin(DIR) * side });
+  const HILL0 = () => ({ ...on(FAR, 40), h: DIR, y: Math.max(k.ground(on(FAR, 40).x, on(FAR, 40).z) + 60, siteY() - 40) });
+  const WAYS = { short: { ...on(400, 0), name: 'בין הגבעות: קצר, ורוח' }, long: { ...on(430, 190), name: 'מסביב: ארוך, ושקט' }, long2: { ...on(170, 215), name: 'מסביב' } };
+  let G = null, road = '', gi = 0, r2 = false, rings = null;
+  function blow(dt, s) {
+    if (!G) return; G.t += dt; const e = G.t - 3;
+    if (e > 0 && e < 2.6) { const f = Math.sin((e / 2.6) * Math.PI) * G.k * (s.kmh > 20 ? 2.5 : 0.75), c = Math.cos(DIR), z = Math.sin(DIR); L.vx += c * f * dt; L.vz += z * f * dt; G.max = Math.max(G.max, L.a * 57.3); if (!G.w) { G.w = true; k.sound('whoosh'); } }
+    if (e > 3.4) { const m = G.max; G = null; if (m > 21) say('woke'); else say('calm'); }
+  }
+  const gust = (kk) => { G = { t: 0, k: kk, max: 0 }; k.sound('ding'); if (!T.said('gust')) T.say('gust'); };
+  function toHill() { // הקטע הישר מעל העיר קצר: משם קופצים אל רגלי הגבעה
+    mode = 'cut'; showMeter('load', null); T.fade(true, 450); k.after(0.6, () => { mode = 'hill'; st.phase = 'hill'; cm = null; road = ''; gi = 0; G = null; pin = { at: HILL0(), t: 0 }; pin.at.alt = Math.max(8, pin.at.y - k.ground(pin.at.x, pin.at.z)); hang(pin.at); k.after(1.4, () => T.say('fork')); k.dirty(); });
+  }
+  const PH = { hook: 'hook', fly: 'fly', hill: 'hill', place: 'place' };
   function resume(m) { // טעינה או אחרי התרסקות: באוויר, במקום הנכון, עם המטען
     mode = PH[m] || 'hook'; st.phase = mode; cm = null; k.cam(null); T.mark('hook'); lost = 0; t0 = k.t;
     const to = { x: SITE.x - CRADLE.x, z: SITE.z - CRADLE.z }, h = headingOf(to.x, to.z), D = Math.hypot(to.x, to.z);
     let at = null;
     if (mode === 'fly') at = { x: CRADLE.x + fx(h) * 20, z: CRADLE.z + fz(h) * 20, h, y: yB + 30 };
+    if (mode === 'hill') { at = HILL0(); road = ''; gi = 0; G = null; }
     if (mode === 'place') at = { x: SITE.x - fx(h) * 75, z: SITE.z - fz(h) * 75, h, y: top + LH + ROPE + 16 };
     void D; if (at) at.alt = Math.max(8, at.y - k.ground(at.x, at.z)); const w = at || PAD; if (E.pos().vid) k.P.exit(true); spawn(at); k.P.teleport(w.x + 2.6, w.z, w.h); pin = { at, t: 0 }; T.fade(true, 1); if (vid) air.enter(vid);
     if (mode !== 'hook') { hang(at); T.mark('on'); }
@@ -79,6 +95,11 @@ function slingStage(k) {
     T.hold({ x: c.x, y: cm.y, z: c.z, lx: lerp(s.x, l.x, 0.6) + fx(cm.h) * f, ly: lerp(s.y, l.y, near ? 0.6 : 0.5), lz: lerp(s.z, l.z, 0.6) + fz(cm.h) * f, fov: near ? 60 : 64 });
   }
   const say = (id, sec) => { if (!k.busy()) T.say(id, null, sec); };
+  // המד מופיע רק כשהעדשה באמת מתנדנדת, או כשבא משב
+  function swingBar(deg, s) {
+    if (deg < 9 && !(G && G.t > 2.4) && s.agl >= 22) { if (k._sb) { k._sb = false; showMeter('load', null); } return; } k._sb = true;
+    showMeter('load', { label: 'העדשה מתנדנדת', k: clamp(deg / 45), color: deg > 30 ? '#e5533d' : deg > 16 ? '#f2b33a' : '#5cc87a', hint: G && G.t < 5.8 ? (s.kmh > 20 ? 'S — עצור!' : 'ככה. במקום') : deg > 26 ? 'S — תאט, ותן לה להירגע' : s.agl < 22 ? 'Shift — תעלה, שלא תיגע בכלום' : '' });
+  }
   function done() {
     mode = 'set'; st.phase = 'set'; T.hint([], null); showMeter('load', null); k.sound('clank'); T.say('stop'); line.visible = false; lens.position.set(SITE.x, top, SITE.z); lens.rotation.set(0, 0, 0); ringG.material.opacity = 0; spot.material.opacity = 0; k.dirty();
     k.lock(true); const y = top + 1; T.hold({ x: SITE.x - 13, y: y + 3.4, z: SITE.z + 12, lx: SITE.x, ly: y + 1.4, lz: SITE.z, fov: 50 });
@@ -115,14 +136,26 @@ function slingStage(k) {
         return 'hold';
       }
       // --- טסים עם המטען ---
+      if (mode === 'cut') { draw(pend(dt, 1)); return 'hold'; }
       const near = mode === 'place', D = Math.hypot(s.x - SITE.x, s.z - SITE.z);
       const h = pend(dt, near ? clamp(0.35 + placeT / 60) : 0); draw(h); chase(s, dt, near);
       const deg = L.a * 57.3;
       if (mode === 'fly') {
         if (deg > 26) { if ((swingT += dt) > 0.4) say('swing', 20); } else swingT = 0;
-        const q = dist(s, CRADLE); if (q > 420) say('shuki'); if (q > 1250) say('malki');
-        const col = deg > 30 ? '#e5533d' : deg > 16 ? '#f2b33a' : '#5cc87a'; showMeter('load', { label: 'העדשה מתנדנדת', k: clamp(deg / 45), color: col, hint: deg > 26 ? 'S — תאט, ותן לה להירגע' : s.agl < 22 ? 'Shift — תעלה, שלא תיגע בכלום' : '' });
+        const q = dist(s, CRADLE); if (q > 150 && !k.g1) { k.g1 = true; gust(15); } blow(dt, s); if (q > 330 && !G) say('shuki'); if (q > 560 && !G) { toHill(); return 'hold'; }
+        swingBar(deg, s);
         ringG.material.opacity = D < 700 ? 0.6 + 0.3 * Math.sin(k.t * 4) : 0;
+        return 'hold';
+      }
+      if (mode === 'hill') {
+        if (deg > 26) { if ((swingT += dt) > 0.4) say('swing', 20); } else swingT = 0;
+        const al = FAR - ((SITE.x - s.x) * fx(DIR) + (SITE.z - s.z) * fz(DIR)), sd = (s.x - SITE.x) * Math.cos(DIR) + (s.z - SITE.z) * Math.sin(DIR); // כמה התקדמנו, וכמה הצידה
+        if (!road && al > 205) { road = sd > 95 ? 'long' : 'short'; r2 = false; T.say(road); k.dirty(); }
+        if (road === 'short') { if (gi === 0 && al > 235) { gi = 1; gust(17); } if (gi === 1 && al > 400 && !G) { gi = 2; gust(19); } }
+        if (road === 'long' && !r2 && dist(s, WAYS.long2) < 60) { r2 = true; k.sound('ding'); k.dirty(); }
+        blow(dt, s); if (D < 360 && !G) say('malki'); swingBar(deg, s); ringG.material.opacity = 0.6 + 0.3 * Math.sin(k.t * 4);
+        if (!rings) { rings = ['short', 'long'].map((id) => { const g = k.add(glow(id === 'long' ? 0x8fd8ff : 0xffb35a, 26, 0)); g.position.set(WAYS[id].x, Math.max(k.ground(WAYS[id].x, WAYS[id].z) + 34, s.y), WAYS[id].z); return g; }); }
+        for (const g of rings) g.material.opacity = road ? 0 : 0.55 + 0.25 * Math.sin(k.t * 3);
         if (D < 110) { mode = 'place'; st.phase = 'place'; placeT = 0; T.say('near'); k.npc('zeev', { x: SITE.x - 7.5, z: SITE.z + 6.5, h: headingOf(7.5, -6.5) }); if (k.N) k.N.wave('zeev', true); k.dirty(); }
         return 'hold';
       }
@@ -132,17 +165,18 @@ function slingStage(k) {
       const f = -(lx * fx(s.heading) + lz * fz(s.heading)), r = -(lx * Math.cos(s.heading) + lz * Math.sin(s.heading));
       dgl = dd >= tol ? (Math.abs(f) > Math.abs(r) ? `${f > 0 ? 'קדימה' : 'אחורה'} ${Math.abs(f).toFixed(0)} מ׳` : `${r > 0 ? 'ימינה' : 'שמאלה'} ${Math.abs(r).toFixed(0)} מ׳`) : hh > 1.5 ? `רווח — להוריד ${hh.toFixed(0)} מ׳` : 'תחזיק ככה';
       okT = clamp(okT + (ok ? dt / 0.7 : -dt), 0, 1); showMeter('load', { label: 'מניחים על הטבעת', k: dd < tol ? clamp(1 - hh / 14) : clamp(1 - dd / 60) * 0.5, color: dd < tol ? '#5cc87a' : '#f2b33a', hint: dgl });
-      if (D > 260) { mode = 'fly'; k.dirty(); }
+      if (D > 260) { mode = 'hill'; st.phase = 'hill'; k.dirty(); }
       if (okT >= 1) done();
       return 'hold';
     },
     interact() { if (mode !== 'go' || E.pos().vid || !vid || dist(E.pos(), PAD) > 6) return false; return air.enter(vid) === true; },
-    target() { if (!booted) return undefined; if (mode === 'go') return { x: PAD.x, z: PAD.z, radius: 3, label: 'המסוק' }; if (mode === 'hook') return { x: CRADLE.x, z: CRADLE.z, radius: 4, label: 'העדשה' }; if (mode === 'fly' || mode === 'place') return { x: SITE.x, z: SITE.z, y: top, radius: 12, label: 'האור השני' }; return null; },
-    objective: () => (mode === 'go' ? (E.pos().vid ? 'צא מהרכב (E), ולך אל המסוק' : 'עלה למסוק (E)') : mode === 'hook' ? 'רחף מעל העדשה עד שהחבל מתחבר' : mode === 'fly' ? 'הטס את העדשה אל הגבעה, לאט' : mode === 'place' ? 'הנח את העדשה על הטבעת שבראש המגדל' : 'העדשה במקום'),
+    target() { if (!booted) return undefined; if (mode === 'go') return { x: PAD.x, z: PAD.z, radius: 3, label: 'המסוק' }; if (mode === 'hook') return { x: CRADLE.x, z: CRADLE.z, radius: 4, label: 'העדשה' }; if (mode === 'hill' && !road) return { ...WAYS.short, radius: 14, label: WAYS.short.name }; if (mode === 'hill' && road === 'long' && !r2) return { ...WAYS.long2, radius: 14, label: WAYS.long2.name }; if (mode === 'fly' || mode === 'hill' || mode === 'cut' || mode === 'place') return { x: SITE.x, z: SITE.z, y: top, radius: 12, label: 'האור השני' }; return null; },
+    extra: () => (mode === 'hill' && !road ? [{ x: WAYS.long.x, z: WAYS.long.z, label: WAYS.long.name }] : []),
+    objective: () => (mode === 'cut' ? 'הטס את העדשה אל הגבעה, לאט' : G && G.t < 5.8 ? (G.t < 3 ? 'בא משב רוח! S — עצור' : 'המשב עובר. החזק במקום') : mode === 'hill' ? (road ? 'הטס את העדשה אל הגבעה, לאט' : 'בחר דרך אל הגבעה') : mode === 'go' ? (E.pos().vid ? 'צא מהרכב (E), ולך אל המסוק' : 'עלה למסוק (E)') : mode === 'hook' ? 'רחף מעל העדשה עד שהחבל מתחבר' : mode === 'fly' ? 'הטס את העדשה אל הגבעה, לאט' : mode === 'place' ? 'הנח את העדשה על הטבעת שבראש המגדל' : 'העדשה במקום'),
     save: () => (PH[mode] ? { m: mode } : mode === 'set' ? { m: 'place' } : null),
     load(d) { if (booted && d.m) resume(d.m); },
     exit() { showMeter('load', null); st.req = undefined; T.hint([], null); if (vid && E.pos().vid === vid) { k.P.exit(true); k.P.teleport(SITE.x + 9.5, SITE.z + 7, headingOf(-9.5, -7)); if (mode === 'done') k.V.despawn(vid); } },
-    debug: () => ({ mode, L: { x: L.x, y: L.y, z: L.z, a: L.a }, s: S(), top, site: SITE, cradle: { ...CRADLE, y: yB }, ROPE, LH, hint: dgl }),
+    debug: () => ({ mode, road, gust: G ? +G.t.toFixed(1) : 0, way: WAYS, L: { x: L.x, y: L.y, z: L.z, a: L.a }, s: S(), top, site: SITE, cradle: { ...CRADLE, y: yB }, ROPE, LH, hint: dgl }),
   };
 }
 
