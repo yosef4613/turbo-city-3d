@@ -42,7 +42,7 @@ export default (place) => {
     actions: [
       { id: 'desk', room: 'hall', at: [3.2, -10.7], r: 2.0, first: true, text: () => (rent.info() ? 'לבדוק את ההשכרה' : 'לשכור רכב'), sub: () => (rent.info() ? rent.info().name : 'לפי שעות, והפיקדון חוזר'), run: fleet },
       ...L.map((s, i) => ({ id: 'car' + i, room: 'hall', at: [s.at[0], s.at[1]], r: s.info.len / 2 + 1.6, text: 'לשכור את הרכב הזה', sub: () => { const f = rent.fleet().find((q) => q.type === s.type); return f ? `${f.name} · ₪${f.rate} לשעה` : ''; }, run: (R) => { if (rent.info()) return fleet(R); const f = rent.fleet().find((q) => q.type === s.type); if (f) hours(R, { ...f, color: s.color }); } })),
-      { id: 'keys', room: 'hall', at: [0.2, -7.2], r: 1.2, text: 'לנוח ולשתות קפה', run: (R) => { R.sit({ x: 0.2, z: -5.95, yaw: PI, sit: true }); return 'קפה על חשבון הבית, על שולחן מצמיג אמיתי.'; } },
+      { id: 'keys', room: 'hall', at: [0.2, -4.5], r: 1.8, text: 'לנוח ולשתות קפה', run: (R) => { R.sit({ x: 0.2, z: -5.95, yaw: PI, sit: true }); return 'קפה על חשבון הבית, על שולחן מצמיג אמיתי.'; } },
     ],
     start(R) { R.rt = {}; hider(R)('key', true); },
     step(R, dt) { sheetStep(R, false); const b = R.props.brush; if (b) b.rotation.y += dt * 2.6; },
