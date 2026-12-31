@@ -1878,7 +1878,7 @@ export default function create() {
       if (closeCab) { cabNear = cam.near; cam.near = Math.min(cam.near, CAB_NEAR); } else { if (cam.near === CAB_NEAR) cam.near = cabNear; cabNear = null; }
       cam.updateProjectionMatrix();
     }
-    updateSpot(spotV);
+    updateSpot(spotV && spotV.lightsMode === false ? null : spotV); // m45: פנסים כבויים — גם האלומה
     fx.smoke.update(dtR, _cam);
     fx.fire.update(dtR, null);
   }

@@ -49261,6 +49261,906 @@
    "status": "skip",
    "prio": 9,
    "src": "data/story/missions_ch9_e.json"
+  },
+  {
+   "key": "m44.01",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "עץ ששוכב בתוך הים. מי מצייר עץ בתוך הים?",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.02",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "בכפר צחקו על זה מאה שנה. סבא אומר שהמייסד היה עייף באותו יום.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.03",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "הלו? המוסך? היאכטה שלי יצאה לטיול. בלעדיי.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.04",
+   "char": "yosef",
+   "voice": "Iapetus",
+   "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated",
+   "text": "מי עליה?",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.05",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "אף אחד. יש עליה עוגה.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.06",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "היא הולכת אל הסלעים של פנס המפרץ. היא הולכת לאט, אבל היא בטוחה בעצמה.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.07",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "אין בה אף אחד! והיא נוהגת יותר טוב ממני!",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.08",
+   "char": "yosef",
+   "voice": "Iapetus",
+   "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated",
+   "text": "אליקים, קח את ההגה. ישר.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.09",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "מה זה ישר בים?",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.10",
+   "char": "yosef",
+   "voice": "Iapetus",
+   "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated",
+   "text": "אל היאכטה.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.11",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "אתה לא הולך לקפוץ. נכון שאתה לא הולך לקפוץ?",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.12",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "הוא קפץ.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.13",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "הוא רטוב. אבל הוא מנופף.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.14",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "יוסף! האבנים מתקרבות, והן לא זזות הצידה!",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.15",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "רק בלי שריטות! היא חדשה!",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.18",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "יוסף, תסתכל על המפה פה. על הקו של האי.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.19",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "זה גזע. ואלה ענפים. זה… עץ ששוכב בתוך הים!",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.20",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "הוא לא היה עייף.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.21",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "אף שריטה! רגע. מי אכל מהעוגה?",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.22",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "היה גל.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.16",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "עוד קצת שמאלה. לא, השמאלה שלי. השמאלה השני.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.17",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "שמעתי את זה בבטן.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.23",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "סבא, האי הוא עץ. תגיד לכולם להפסיק לצחוק.",
+   "status": "skip",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m44.24",
+   "char": "shimon",
+   "voice": "Algenib",
+   "style": "a stubborn dry-humoured village elder of seventy five, low gravelly voice, short sentences, warmth hidden deep",
+   "text": "אני לא צחקתי. חייכתי.",
+   "status": "skip",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.01",
+   "char": "safari_vet",
+   "voice": "Achird",
+   "style": "a calm kind veterinarian in his forties, gentle, a little tired and smiling",
+   "text": "טוב שבאתם. עמוד חשמל נפל, המשאבה עומדת, והפילים יצאו לחפש מים לבד.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.02",
+   "char": "yosef",
+   "voice": "Iapetus",
+   "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated",
+   "text": "כמה הם?",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.03",
+   "char": "safari_vet",
+   "voice": "Achird",
+   "style": "a calm kind veterinarian in his forties, gentle, a little tired and smiling",
+   "text": "שישה. הקטנה נחשבת חצי, אבל היא שותה כמו שניים.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.04",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "זה לא הציור שלי. שלי זה סוס, והצוואר שלו יצא מהדף.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.05",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "אולי הוא התחיל נמוך מדי.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.06",
+   "char": "safari_vet",
+   "voice": "Achird",
+   "style": "a calm kind veterinarian in his forties, gentle, a little tired and smiling",
+   "text": "בלי צופר, בלי גז, אור נמוך. הם ילכו אחרי המים. ופיל לא שוכח מי הבהיל אותו.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.07",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "יוסף. הם הולכים אחרינו. הם ממש הולכים אחרינו.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.08",
+   "char": "yosef",
+   "voice": "Iapetus",
+   "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated",
+   "text": "זה הרעיון.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.09",
+   "char": "safari_vet",
+   "voice": "Achird",
+   "style": "a calm kind veterinarian in his forties, gentle, a little tired and smiling",
+   "text": "הם נעצרו. תחכה להם.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.10",
+   "char": "safari_vet",
+   "voice": "Achird",
+   "style": "a calm kind veterinarian in his forties, gentle, a little tired and smiling",
+   "text": "הבהלת אותם. תכבה מנוע, ותן להם לנשום.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.11",
+   "char": "safari_vet",
+   "voice": "Achird",
+   "style": "a calm kind veterinarian in his forties, gentle, a little tired and smiling",
+   "text": "עכשיו ליד האריות. תכבה מנוע, תן לרכב להתגלגל, ואל תדברו.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.12",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "אני לא מדבר.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.13",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "אתה מדבר.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.14",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "הקטנה נשארה מאחור!",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.15",
+   "char": "safari_vet",
+   "voice": "Achird",
+   "style": "a calm kind veterinarian in his forties, gentle, a little tired and smiling",
+   "text": "תחכו לה. אמא שלה כבר מחכה.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.16",
+   "char": "safari_vet",
+   "voice": "Achird",
+   "style": "a calm kind veterinarian in his forties, gentle, a little tired and smiling",
+   "text": "שישה. ספרתי פעמיים. גם הם ספרו אתכם.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.17",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "יוסף… הסוס.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.18",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "הוא באמת לא נכנס בדף.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.19",
+   "char": "yosef",
+   "voice": "Iapetus",
+   "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated",
+   "text": "זו ג׳ירפה.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.20",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "המייסד לא ידע איך קוראים לה. מלח סיפר לו, והוא האמין.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.21",
+   "char": "safari_vet",
+   "voice": "Achird",
+   "style": "a calm kind veterinarian in his forties, gentle, a little tired and smiling",
+   "text": "היא באה כל בוקר לראות מי בא. היום באתם אתם.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.22",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "סבא, פיל הלך אחרי בחושך ולא עשה רעש. אני כן.",
+   "status": "skip",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m45.23",
+   "char": "shimon",
+   "voice": "Algenib",
+   "style": "a stubborn dry-humoured village elder of seventy five, low gravelly voice, short sentences, warmth hidden deep",
+   "text": "תסגור חלון.",
+   "status": "skip",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.01",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "שני סולמות, וקרש ביניהם.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.02",
+   "char": "yosef",
+   "voice": "Iapetus",
+   "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated",
+   "text": "תסתכל למעלה.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.03",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "אני מעדיף לא.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.04",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "שלום? פה העגלה של החלונות. אנחנו תלויים מתחת לגשר, והמנוע הלך לאכול.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.05",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "תגיד להם על הדלי.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.06",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "ונפל לנו הדלי.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.18",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "שני סולמות, וקרש.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.19",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "עמדתי עליו. עמדתי באמצע!",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.20",
+   "char": "yosef",
+   "voice": "Iapetus",
+   "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated",
+   "text": "ואיך היה?",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.21",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "ישר.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.22",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "נשאר חלון אחד מלוכלך. אני יודע איזה, ואני לא אומר.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.07",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "הרצפה שקופה.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.08",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "הרצפה מה?",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.09",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "אל תסתכל למטה. תבחר מקום ישר לפניך, ותלך אליו. ככה אני הולך בלילה.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.10",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "קיבלנו את החבל. קשרתי פעמיים.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.11",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "ואני קשרתי פעם שלישית. אני מכיר אותו.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.12",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "הדגל מתרומם. רוח!",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.13",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "הדגל ירד. עכשיו!",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.14",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "אנחנו מתנדנדים! לייזר שר!",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.15",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "אני לא שר! אני צועק במנגינה!",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.16",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "אני רואה את הנעליים שלכם! הימנית צריכה ניגוב!",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.17",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "אדמה! טוב, זכוכית.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.23",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "סבא, הלכתי על זכוכית, ומתחתיי נסעו אוטובוסים.",
+   "status": "skip",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m47.24",
+   "char": "shimon",
+   "voice": "Algenib",
+   "style": "a stubborn dry-humoured village elder of seventy five, low gravelly voice, short sentences, warmth hidden deep",
+   "text": "שלא יהיה לך הרגל.",
+   "status": "skip",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.01",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "עץ נפל על הגדר, ופחם יצא.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.02",
+   "char": "yosef",
+   "voice": "Iapetus",
+   "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated",
+   "text": "פחם?",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.03",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "הסוס השחור. הוא לא רע. הוא רק מהיר.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.04",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "רכב עם ארבע רגליים! זה הציור!",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.05",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "ואיפה שמים לו דלק?",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.06",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "מקדימה.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.07",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "קחו את ערמונית. היא מכירה אותו, והיא לא מתרשמת ממנו.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.08",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "אני רואה אותו מהגדר! הוא רץ כאילו מישהו קרא לו!",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.09",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "אם הוא נעלם, תסתכל על הציפורים. הן עפות ממנו.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.10",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "הוא קפץ! שניהם קפצו! אני לא ציירתי מספיק מהר!",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.15",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "הוא לא ברח. הוא הלך לראות.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.16",
+   "char": "yosef",
+   "voice": "Iapetus",
+   "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated",
+   "text": "גם אתה.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.17",
+   "char": "yoni",
+   "voice": "Fenrir",
+   "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright",
+   "text": "ארבע רגליים, אוכל, וגם צופר! הוא צפר עליי!",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.11",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "עכשיו לרדת, וברגל. מי שרץ אליו, רודף אחריו עד הערב.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.12",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "הוא הרים ראש. תעצור. תסתכל על משהו אחר.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.13",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "האוזניים קדימה? זה טוב. התפוח על היד, והיד פתוחה.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.14",
+   "char": "yosef",
+   "voice": "Iapetus",
+   "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated",
+   "text": "שלום, פחם.",
+   "status": "todo",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.18",
+   "char": "elyakim",
+   "voice": "Leda",
+   "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement",
+   "text": "סבא, היה פה סוס שהלך הביתה, רק בכיוון הלא נכון.",
+   "status": "skip",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m48.19",
+   "char": "shimon",
+   "voice": "Algenib",
+   "style": "a stubborn dry-humoured village elder of seventy five, low gravelly voice, short sentences, warmth hidden deep",
+   "text": "יש גם אנשים כאלה.",
+   "status": "skip",
+   "prio": 9,
+   "src": "data/story/missions_ch9_d.json"
   }
  ]
 }
