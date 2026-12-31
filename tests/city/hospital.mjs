@@ -17,7 +17,7 @@ if (on('roof')) {
     ok('בתוך המבנה, ליד המעלית', await wait(page, () => C.rooms().building() === 'hospital'), JSON.stringify(await inRoom()));
     await page.evaluate(() => T.step(40)); await page.keyboard.press('KeyF'); await page.evaluate(() => T.step(10)); await page.waitForTimeout(600);
     if (!k) await shot(page, 'lift_menu');
-    await choose(2); // 1 — הקומה השנייה, 2 — הגג
+    await choose(3); // 1 — קומה 1, 2 — קומה 2, 3 — הגג (תמיד אחרון)
     const up = await wait(page, () => C.decks().active() === 'hospital_roof'); const s = await inRoom(); ok('עומדים על הגג האמיתי', up && s.p.y > 30 && !s.b, JSON.stringify(s));
     await page.evaluate(() => T.step(60)); if (!k) await shot(page, 'roof_arrive');
     await page.keyboard.press('KeyF'); await page.evaluate(() => T.step(10)); await page.waitForTimeout(500);
