@@ -2,9 +2,10 @@
 // המטרה: שש שמשות מלוכלכות. יוסף מקציף, מגבנה יורדת, והעיר מתגלה. שכר על כל שמשה, ובכל יום לכלוך חדש (הציפורים לא נחות).
 import { m } from './kit_mat.js';
 import { liftDoor } from './kit_lift.js';
+import { createPanes } from './window_wash.js';
 import { PI, C, txt, fill, hider, ease, clamp, lerp } from './make_parts.js';
 
-const GRN = m('marble', '#0f4d45', { gloss: 0.8 }), GRND = m('marble', '#0a332e', { gloss: 0.7 }), GOLD = m('metal', '#cda26a', { gloss: 0.9 }), CREAM = m('marble', '#efe3cf', { gloss: 0.7 }), FOAM = m('flat', '#f7fbff', { gloss: 0.3 }), MUD = [m('flat', '#6a5638'), m('flat', '#8a7450'), m('flat', '#e9e6da'), m('flat', '#54492f')], LIT = m('flat', '#ffe08a', { glow: 1 }), ORG = m('flat', '#f07a24', { gloss: 0.3 }), WATER = m('flat', '#5fb8dc', { gloss: 0.8 });
+const GRN = m('marble', '#0f4d45', { gloss: 0.8 }), GRND = m('marble', '#0a332e', { gloss: 0.7 }), GOLD = m('metal', '#cda26a', { gloss: 0.9 }), CREAM = m('marble', '#efe3cf', { gloss: 0.7 }), FOAM = m('flat', '#f7fbff', { gloss: 0.3 }), LIT = m('flat', '#ffe08a', { glow: 1 }), ORG = m('flat', '#f07a24', { gloss: 0.3 }), WATER = m('flat', '#5fb8dc', { gloss: 0.8 });
 const UP = 8, N = 6, PW = 2.5, PX = (i) => -6.25 + i * PW, PZ = -9.86, PAY = 12;
 const DIST = [['downtown', 'מרכז העסקים'], ['oldtown', 'העיר העתיקה'], ['marina', 'המרינה והטיילת'], ['port_airport', 'הנמל ושדה התעופה'], ['suburbs', 'הפרברים'], ['hills', 'הגבעות']];
 
@@ -37,11 +38,7 @@ function sky(K) {
   G.at(0, 0, 0, 0); G.box(0, 0.002, -8.7, 15.4, 0.03, 1.7, m('metal', '#8f979d', { gloss: 0.4 })); G.box(0, 0.03, -7.86, 15.4, 0.025, 0.08, m('hazard', '#ffffff'));
   for (let i = 0; i <= N; i++) G.box(-7.5 + i * PW, 0, PZ - 0.04, 0.12, 3.6, 0.12, GRND); G.box(0, 0, PZ - 0.04, 15, 0.5, 0.12, GRND); G.box(0, 3.3, PZ - 0.04, 15, 0.3, 0.14, GRND, { bottom: true });
   for (const x of [-7.2, 7.2]) { G.rod([x, 1.1, -8.2], [x, 4, -8.2], 0.018, C.dark, 5); G.cyl(x, 3.5, -8.2, 0.16, 0.16, 0.1, ORG, 14, { bottom: true }); G.box(x, 0, -8.2, 0.07, 1.1, 0.07, ORG); }
-  // הלכלוך, הקצף והמגב — לכל שמשה
-  for (let i = 0; i < N; i++) {
-    K.prop('mud' + i, [PX(i), PZ + 0.05, PI], (g) => { for (let k = 0; k < 34; k++) { const x = (((k * 37 + i * 11) % 100) / 100 - 0.5) * 2.1, y = 0.65 + ((k * 61 + i * 23) % 100) / 100 * 2.5, r = 0.05 + ((k * 17 + i) % 9) / 50; g.ball(x, y, 0, r * 1.25, r * (k % 3 ? 0.9 : 1.6), 0.012, MUD[(k + i) % 4], 9, 4); if (k % 5 === 0) g.rod([x, y, 0], [x + 0.01, y - 0.35, 0], 0.018, MUD[(k + i) % 4], 4); } });
-    K.prop('foam' + i, [PX(i), PZ + 0.07, PI], (g) => { for (let k = 0; k < 46; k++) { const x = (((k * 29) % 100) / 100 - 0.5) * 2.15, y = 0.62 + ((k * 53) % 100) / 100 * 2.55, r = 0.1 + ((k * 13) % 7) / 50; g.ball(x, y, 0, r, r, 0.03, FOAM, 8, 4); } });
-  }
+  // המגב (הלכלוך והקצף — window_wash.js)
   K.prop('wiper', [0, PZ + 0.12, PI], (g) => { g.box(0, 0, 0, 2.2, 0.06, 0.05, C.rubber, { bottom: true }); g.box(0, 0.06, 0, 2.2, 0.05, 0.03, C.brass, { bottom: true }); g.rod([0, 0.08, -0.02], [0, -0.55, -0.5], 0.02, ORG, 6); });
   // חדר הציוד מאחור: דליים, חבלים, אפודים, לוח שכר
   for (const [x, z, c] of [[-6.2, -6.4, '#f07a24'], [-5.6, -6.1, '#35a7e0'], [5.4, -6.6, '#f07a24']]) K.put([x, z, 0], 0.4, 0.4, 0.45, (g) => { g.cyl(0, 0, 0, 0.13, 0.18, 0.34, m('flat', c, { gloss: 0.4 }), 14, { top: WATER }); for (let k = 0; k < 5; k++) g.ball(Math.cos(k * 1.3) * 0.08, 0.35, Math.sin(k * 1.3) * 0.08, 0.06, 0.045, 0.06, FOAM, 7, 4); });
@@ -76,12 +73,17 @@ export default (place) => ({
   start(R) {
     const hide = hider(R), P = R.props, day = (R.ctx.clock && R.ctx.clock.day) || 1; if (R.mem.day !== day) { R.mem.day = day; R.mem.clean = []; }
     const S = (R.sq = { sel: -1, clean: R.mem.clean || (R.mem.clean = []), job: null, hide, show: () => DIST.forEach((_, i) => hide('lit' + i, i !== S.sel)) }); S.show(); hide('wiper', true);
-    for (let i = 0; i < N; i++) { hide('foam' + i, true); hide('mud' + i, S.clean.includes(i)); P['mud' + i].scale.set(1, 1, 1); P['mud' + i].position.y = 0; }
-    S.wash = (i) => { S.job = { i, t: 0, st: 0 }; hide('foam' + i, false); P['foam' + i].scale.set(1, 0.02, 1); R.sfx('splash', { volume: 0.4 }); R.shot({ x: PX(i) + 1.6, y: UP + 1.9, z: PZ + 3.6, fov: 54 }, { x: PX(i), y: UP + 1.7, z: PZ }, 3.8, () => { S.job = null; hide('wiper', true); hide('foam' + i, true); S.clean.push(i); R.earn(PAY, 'window'); R.redraw('sqTv'); R.sfx('ding'); if (S.clean.length === N) { R.sfx('cheer', { volume: 0.4 }); R.earn(30, 'window'); R.say('boss', 'שש משש! עוד 30 שקל, ותסתכל על הנוף. הוא שלך היום.', 5.5); R.emit('tower:clean', {}); } }); };
+    void P; S.panes = createPanes(R, N, (i) => ({ x: PX(i), y: 1.9, z: PZ + 0.06, storey: 1 }), PW - 0.14, 2.8); for (const i of S.clean) S.panes.dirt(i, 0, 0);
+    S.wash = (i) => { S.job = { i, t: 0, st: 0 }; const side = i > 2 ? -1.6 : 1.6; /* הצד שבתוך החדר: בשמשה האחרונה המצלמה יצאה דרך הקיר */ R.sfx('splash', { volume: 0.4 }); R.shot({ x: PX(i) + side, y: UP + 1.9, z: PZ + 3.6, fov: 54 }, { x: PX(i), y: UP + 1.7, z: PZ }, 3.8, () => { S.job = null; hide('wiper', true); S.panes.foam(i, 0, 0); S.panes.dirt(i, 0, 0); S.clean.push(i); R.earn(PAY, 'window'); R.redraw('sqTv'); R.sfx('ding'); if (S.clean.length === N) { R.sfx('cheer', { volume: 0.4 }); R.earn(30, 'window'); R.say('boss', 'שש משש! עוד 30 שקל, ותסתכל על הנוף. הוא שלך היום.', 5.5); R.emit('tower:clean', {}); } }); };
   },
   step(R, dt) {
     const S = R.sq, P = R.props, t = R.t(); if (!S || !P.wiper) return; P.pin.position.y = 1.3 + Math.abs(Math.sin(t * 2.4)) * 0.07;
-    const J = S.job; if (!J) return; J.t += dt; const f = P['foam' + J.i], u = P['mud' + J.i];
-    if (J.t < 1.2) { const k = ease(clamp(J.t / 1.1)); f.scale.y = Math.max(0.02, k); f.position.y = (1 - k) * 3.2; } else { if (!J.st) { J.st = 1; S.hide('mud' + J.i, true); S.hide('wiper', false); R.sfx('reel', { volume: 0.3 }); } const k = ease(clamp((J.t - 1.3) / 2.1)), y = lerp(3.25, 0.55, k); P.wiper.position.set(PX(J.i) + Math.sin(k * 14) * 0.05, y, PZ + 0.12); f.scale.y = Math.max(0.01, (y - 0.5) / 2.8); f.position.y = 0.6 * (1 - f.scale.y); } void u;
+    const J = S.job; if (!J || !S.panes) return; J.t += dt;
+    if (J.t < 1.2) S.panes.foam(J.i, 1 - ease(clamp(J.t / 1.1)), 1); // מקציפים מלמעלה למטה
+    else { // המגב יורד: מעליו נקי, מתחתיו עוד קצף ולכלוך
+      if (!J.st) { J.st = 1; S.hide('wiper', false); R.sfx('reel', { volume: 0.3 }); }
+      const k = ease(clamp((J.t - 1.3) / 2.1)), y = lerp(3.25, 0.52, k), v = clamp((y - 0.5) / 2.8); P.wiper.position.set(PX(J.i) + Math.sin(k * 14) * 0.05, y, PZ + 0.12); S.panes.foam(J.i, 0, v); S.panes.dirt(J.i, 0, v);
+    }
   },
+  stop(R) { const S = R.sq; if (S && S.panes) { S.panes.dispose(); S.panes = null; } },
 });

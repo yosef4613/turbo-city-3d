@@ -1114,7 +1114,7 @@ export function createScenes(host) {
 
   // מסך של סרט (data-hud='cine'): בלי שעונים, מפה וכרטיסים; כתוביות נשארות. ui/index.js מאזין ל-scene:cine
   let cineOn = false;
-  function cine(on) { if (cineOn !== on) { cineOn = on; emit('scene:cine', { on }); } }
+  function cine(on) { if (cineOn !== on || on) { cineOn = on; emit('scene:cine', { on }); } }
   // שגיאה באמצע: השחקן אף פעם לא נשאר נעול — הכול חוזר, והמשימה ממשיכה
   function crash(err) {
     const c = S, p = CP;

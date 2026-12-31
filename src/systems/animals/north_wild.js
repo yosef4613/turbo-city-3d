@@ -2,6 +2,7 @@
 // (חוצות את שמי העיר ונחות באגם), ובלילה — ינשוף, שועל, קיפוד וגחליליות. כל מין — קריאת ציור אחת, ולכל היותר MAX_DRAWS מינים יחד.
 // החומר — sharedMaterial (בלי תוכנית שיידר נוספת). בעיר לא מצויר כלום, חוץ מהלהקה הנודדת בדקות שהיא עוברת.
 // אף חיה לא נפגעת: מי שעל הקרקע בורח מרכב לפני שהוא מגיע, ואם הוא כבר ליד — קופץ הצדה ממסלולו.
+import { inScene } from '../../core/far_region.js';
 import * as THREE from 'three';
 import { gazelle, sharedMaterial, setLook } from './farm.js';
 import { ibex, fox as foxShape, eagle, stork, hoopoe, owl, hedgehog, firefly } from './north_models.js';
@@ -126,7 +127,9 @@ export function createWild(ctx) {
     M4.compose(P.set(x, y, z), Q.setFromEuler(E.set(pit, yaw, roll, 'YXZ')), S.set(s, s, s)); M4.toArray(m.instanceMatrix.array, i * 16); const at = m.userData.at; put4(at[0], i, ph % 628.3185, amp, mix, f); put4(at[1], i, hp, hy, tail, ex);
     if (k !== 'firefly' && d < 220 && shown.length < 40) shown.push({ kind: k, x, y, z });
   };
+  let quiet = false;
   function frame() {
+    if (!flock.on) { const c = R.camera(), e = c && c.matrixWorld.elements; if (e && !(e[14] < 700 && inNorth(e[12], e[14], 700))) { if (quiet) { inScene(ctx, group, false); return; } quiet = true; } else quiet = false; } else quiet = false; inScene(ctx, group, true); // רחוק מהצפון ואין להקה בשמיים: פעם אחת מכבים, ומשם כלום
     for (const k of KINDS) { n[k] = 0; near[k] = 1e9; } shown.length = 0; const c = R.camera(); if (!on || !c || !(c.layers.mask & 1)) { for (const k of KINDS) mesh[k].visible = false; return; }
     const e = c.matrixWorld.elements; cam.x = e[12]; cam.y = e[13]; cam.z = e[14]; const tod = ctx.clock.tod, night = tod > 20.2 || tod < 5.7, day = tod > 7.5 && tod < 18.3, mig = update.sn === 'spring' || update.sn === 'autumn';
     if (flock.on) { // ראש חץ: החוט הראשי מתקדם, הזרועות מאחור; גלישה עם נפנופים איטיים

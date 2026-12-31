@@ -21,6 +21,10 @@ const FAR_D = [[SMALL, SMALL_D], [/^(slide-doors|rooms-entrance|home-door|home-n
 const farD = (n) => { for (const [re, d] of FAR_D) if (re.test(n)) return d; return 0; };
 const PAD = 1.5; // מ' סביב הרשת
 const MOVERS = /^(traffic|transit|airport)/, MOVER_TRI = 700, MAX_INST = 24;
+// r8-fast: קבוצות קטנות של מופעים שהבעלים שלהן לא חותכים לפי התמונה (גלגלי המטוסים, כלי הרחבה, אנשי הנמל והטרמינל, כנפי דלתות): כשכל
+// המופעים מחוץ לתמונה או מאחורי בניינים — אין קריאה. עד 60 מופעים, ולא מה שהשיידר שלו מזיז קודקודים ממקומם
+const GROUPS = /^(airport-(fleet|ground)|landside-people|port-men|terminal-front-doors|slide-doors)/, GROUP_TRI = 12, GROUP_INST = 60;
+const grouped = (o) => { for (let p = o, i = 0; p && i < 4; p = p.parent, i++) if (GROUPS.test(p.name)) return true; return false; };
 // r8-fast: עומדים במקום, אבל בקבוצות של מערכות אחרות: המוסך הישן, דוכני הדיג, מקומות של הסיפור, המזחים, והסירות של המרינה
 const STILL = /^(growth|fish-stand-|spot-|world)/, STILL_MESH = /^(growth-(walls|signs)-|piers-breakwater$|marina-(far|boats)$)/;
 
@@ -35,6 +39,7 @@ export function createStaticCull({ root, occ, defer = null }) {
       if (!o.isMesh || seen.has(o) || SKIP.test(o.name)) return;
       if (farD(o.name) && (o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position || (o.material && o.material.isShaderMaterial) || (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 < MIN_TRI)) { addTiny(o); seen.add(o); return; }
       const g = o.geometry, P = g && g.attributes.position;
+      if (P && o.isInstancedMesh && (o.layers.mask & 1) && !o.material.isShaderMaterial && grouped(o)) { seen.add(o); movers.push({ o, off: false, at: 0, max: grouped(o) ? GROUP_INST : MAX_INST }); return; }
       if (!P || P.isInterleavedBufferAttribute || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh || Array.isArray(o.material)) { seen.add(o); return; }
       if (!(o.layers.mask & 1) || (o.material && o.material.isShaderMaterial)) { seen.add(o); return; }
       seen.add(o);
@@ -54,8 +59,8 @@ export function createStaticCull({ root, occ, defer = null }) {
       const g = o.geometry, P = g && g.attributes.position;
       if (!P || Array.isArray(o.material) || (o.material && o.material.isShaderMaterial)) return;
       seen.add(o);
-      if ((g.index ? g.index.count : P.count) / 3 < MOVER_TRI || (o.isInstancedMesh && o.instanceMatrix.count > 200)) return;
-      movers.push({ o, off: false });
+      if (!(o.isInstancedMesh && (g.index ? g.index.count : P.count) / 3 >= GROUP_TRI && grouped(o)) && ((g.index ? g.index.count : P.count) / 3 < MOVER_TRI || (o.isInstancedMesh && o.instanceMatrix.count > 200))) return;
+      movers.push({ o, off: false, at: 0, max: grouped(o) ? GROUP_INST : MAX_INST });
     });
   }
   // פרט קטן שלא נכנס לרשימה הסטטית (מעט משולשים, מופעים, שיידר משלו): רק הכדור שלו בעולם
@@ -66,27 +71,35 @@ export function createStaticCull({ root, occ, defer = null }) {
     o.updateWorldMatrix(true, false); q.applyMatrix4(o.matrixWorld);
     if (q.radius > 0 && q.radius < 400) tiny.push({ o, x: q.center.x, y: q.center.y, z: q.center.z, r: q.radius, d: farD(o.name), off: false });
   }
-  const _s = new THREE.Sphere(), _m = new THREE.Matrix4();
-  // כל המופעים של עצם נע מוסתרים (הכדור החוסם של הגאומטריה, בעולם)
-  function moverHidden(o) {
-    const g = o.geometry, n = o.isInstancedMesh ? o.count : 1;
-    if (!n || n > MAX_INST) return false;
-    if (!g.boundingSphere) g.computeBoundingSphere();
-    if (!o.isInstancedMesh) {
-      const e = o.matrixWorld.elements, b = g.boundingSphere, p = b.center;
-      const x = e[0] * p.x + e[4] * p.y + e[8] * p.z + e[12], y = e[1] * p.x + e[5] * p.y + e[9] * p.z + e[13], z = e[2] * p.x + e[6] * p.y + e[10] * p.z + e[14];
-      const r = b.radius * Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10])) + 0.5;
-      return !occ.seen(x - r, x + r, z - r, z + r, y + r);
-    }
-    for (let i = 0; i < n; i++) {
-      _s.copy(g.boundingSphere);
-      if (o.isInstancedMesh) { o.getMatrixAt(i, _m); _s.applyMatrix4(_m); }
-      _s.applyMatrix4(o.matrixWorld);
-      const c = _s.center, r = _s.radius + 0.5;
-      if (occ.seen(c.x - r, c.x + r, c.z - r, c.z + r, c.y + r)) return false;
+  // התיבה של הגאומטריה (חצאי רוחב ומרכז), מהקודקודים עצמם: יש מי שכותב כדור חוסם ענק כדי ש-three לא תחתוך. תיבה ולא כדור:
+  // מטוס של 63 מ' גבוה 17 מ', ולא 33
+  const boxes = new WeakMap(), _b3 = new THREE.Box3(), _m = new THREE.Matrix4();
+  function boxOf(g) {
+    const P = g.attributes.position; let b = boxes.get(g);
+    if (!b || b[6] !== P.version) { _b3.setFromBufferAttribute(P); b = [(_b3.min.x + _b3.max.x) / 2, (_b3.min.y + _b3.max.y) / 2, (_b3.min.z + _b3.max.z) / 2, (_b3.max.x - _b3.min.x) / 2, (_b3.max.y - _b3.min.y) / 2, (_b3.max.z - _b3.min.z) / 2, P.version]; boxes.set(g, b); }
+    return b;
+  }
+  function boxSeen(b, e) {
+    const x = e[0] * b[0] + e[4] * b[1] + e[8] * b[2] + e[12], y = e[1] * b[0] + e[5] * b[1] + e[9] * b[2] + e[13], z = e[2] * b[0] + e[6] * b[1] + e[10] * b[2] + e[14];
+    const rx = Math.abs(e[0]) * b[3] + Math.abs(e[4]) * b[4] + Math.abs(e[8]) * b[5] + 1, ry = Math.abs(e[1]) * b[3] + Math.abs(e[5]) * b[4] + Math.abs(e[9]) * b[5] + 0.5, rz = Math.abs(e[2]) * b[3] + Math.abs(e[6]) * b[4] + Math.abs(e[10]) * b[5] + 1;
+    return occ.seen(x - rx, x + rx, z - rz, z + rz, y + ry);
+  }
+  // כל המופעים של עצם נע מוסתרים. at — המופע שנראה בפעם הקודמת, נבדק ראשון
+  function moverHidden(e) {
+    const o = e.o, n = o.isInstancedMesh ? o.count : 1;
+    if (!n || n > (e.max || MAX_INST)) return false;
+    const b = boxOf(o.geometry);
+    if (!o.isInstancedMesh) return !boxSeen(b, o.matrixWorld.elements);
+    const flat = isIdentity(o.matrixWorld.elements), at = e.at < n ? e.at : 0;
+    for (let k = 0; k < n; k++) {
+      const i = (at + k) % n; o.getMatrixAt(i, _m); if (!flat) _m.premultiply(o.matrixWorld);
+      if (boxSeen(b, _m.elements)) { e.at = i; return false; }
     }
     return true;
   }
+  // יצאה מהסצנה (far_region.js · inScene): גלויה כשתחזור, ונאספת שוב
+  const drop = (o) => { o.layers.enable(0); seen.delete(o); };
+  const isIdentity = (e) => e[0] === 1 && e[5] === 1 && e[10] === 1 && e[12] === 0 && e[13] === 0 && e[14] === 0 && e[1] === 0 && e[2] === 0 && e[4] === 0 && e[6] === 0 && e[8] === 0 && e[9] === 0;
   // רשת אחת בכל פעם (בזמן הפנוי); רשת גדולה — מעבר הקודקודים מתחלק לפי deadline. true — יש עוד
   let cur = null; // הרשת שבאמצע
   function build(deadline = Infinity) {
@@ -115,40 +128,40 @@ export function createStaticCull({ root, occ, defer = null }) {
   }
   // רשת לא מאונדקסת שפזורה על העיר: המשולשים לפי תאים, ואינדקס דינמי של התאים שבתמונה
   function addSpread(o) {
-    const P = o.geometry.attributes.position, nT = P.count / 3, map = new Map();
+    const P = o.geometry.attributes.position, nT = P.count / 3, map = new Map(), roam = o.userData.roam; // roam — קודקודים שעוברים ממקום למקום (שלטי "בבעלות טורבו"): תמיד באינדקס
     for (let t = 0; t < nT; t++) {
-      const x = P.getX(t * 3), z = P.getZ(t * 3), k = Math.floor(x / 100) * 4096 + Math.floor(z / 100);
+      const x = P.getX(t * 3), z = P.getZ(t * 3), k = roam && t * 3 >= roam[0] && t * 3 < roam[1] ? 'roam' : Math.floor(x / 100) * 4096 + Math.floor(z / 100);
       let c = map.get(k);
-      if (!c) map.set(k, (c = { t: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity }));
+      if (!c) map.set(k, (c = { t: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity, y: -Infinity }));
       c.t.push(t);
-      for (let v = 0; v < 3; v++) { const a = P.getX(t * 3 + v), b = P.getZ(t * 3 + v); if (a < c.x0) c.x0 = a; if (a > c.x1) c.x1 = a; if (b < c.z0) c.z0 = b; if (b > c.z1) c.z1 = b; }
+      for (let v = 0; v < 3; v++) { const a = P.getX(t * 3 + v), b = P.getZ(t * 3 + v); if (a < c.x0) c.x0 = a; if (a > c.x1) c.x1 = a; if (b < c.z0) c.z0 = b; if (b > c.z1) c.z1 = b; c.y = Math.max(c.y, P.getY(t * 3 + v)); }
     }
-    const cells = [...map.values()].map((c) => {
+    const cells = [...map].map(([key, c]) => {
       const i = new Uint32Array(c.t.length * 3); c.t.forEach((t, k) => { i[k * 3] = t * 3; i[k * 3 + 1] = t * 3 + 1; i[k * 3 + 2] = t * 3 + 2; });
-      return { i, x: (c.x0 + c.x1) / 2, z: (c.z0 + c.z1) / 2, r: Math.hypot(c.x1 - c.x0, c.z1 - c.z0) / 2 + 1 };
+      return { i, b: [c.x0 - PAD, c.x1 + PAD, c.z0 - PAD, c.z1 + PAD, c.y + PAD], roam: key === 'roam', x: (c.x0 + c.x1) / 2, z: (c.z0 + c.z1) / 2, r: Math.hypot(c.x1 - c.x0, c.z1 - c.z0) / 2 + 1 };
     });
     const full = P.count > 65535 ? new Uint32Array(P.count) : new Uint16Array(P.count);
     for (let i = 0; i < full.length; i++) full[i] = i;
     const attr = new THREE.BufferAttribute(full, 1);
     attr.setUsage(THREE.DynamicDrawUsage);
     o.geometry.setIndex(attr);
-    spread.push({ o, attr, cells, n: P.count, slack: createViewSlack(), all: true });
+    spread.push({ o, attr, cells, n: P.count, slack: createViewSlack(), all: true, near: [], drawn: 0, off: false });
   }
   function fillSpread(s, camera) {
     const a = s.attr.array;
     let n = 0;
     if (!camera) { if (s.all) return; for (; n < s.n; n++) a[n] = n; s.all = true; s.slack.s.x = 1e9; } else {
       if (!s.slack.stale(camera)) return;
-      s.slack.take(camera);
+      s.slack.take(camera); s.near.length = 0;
       const e = camera.matrixWorld.elements, D = FV.on ? SPREAD_D[0] + (SPREAD_D[1] - SPREAD_D[0]) * FV.k : Infinity;
-      for (let k = 0; k < s.cells.length; k++) { const c = s.cells[k]; if (s.slack.out(c.x, c.z, c.r)) continue;
-        if (FV.on && (c.x - e[12]) ** 2 + (c.z - e[14]) ** 2 + FV.alt * FV.alt > (D + c.r) ** 2) continue; a.set(c.i, n); n += c.i.length; }
+      for (let k = 0; k < s.cells.length; k++) { const c = s.cells[k]; if (!c.roam && s.slack.out(c.x, c.z, c.r)) continue;
+        if (FV.on && !c.roam && (c.x - e[12]) ** 2 + (c.z - e[14]) ** 2 + FV.alt * FV.alt > (D + c.r) ** 2) continue; a.set(c.i, n); n += c.i.length; s.near.push(c); }
       s.all = false;
     }
     s.o.geometry.setDrawRange(0, n);
     s.attr.clearUpdateRanges();
     if (n) { s.attr.addUpdateRange(0, n); s.attr.needsUpdate = true; }
-    if (n) s.o.layers.enable(0); else s.o.layers.disable(0);
+    s.drawn = n; s.off = !n; if (n) s.o.layers.enable(0); else s.o.layers.disable(0);
   }
   function farOff(e, camera) {
     const b = e.cells.b, m = camera.matrixWorld.elements;
@@ -179,11 +192,18 @@ export function createStaticCull({ root, occ, defer = null }) {
           if (!defer) while (build()); else { scanning = true; defer((deadline) => { const more = build(deadline); scanning = more; return more; }); }
         }
       }
-      for (let i = 0; i < spread.length; i++) fillSpread(spread[i], camera);
+      for (let i = 0; i < spread.length; i++) {
+        const s = spread[i]; fillSpread(s, camera);
+        // r8-fast: כל השלטים שבטריז מאחורי בניינים — בלי קריאה. התא שנראה בפעם הקודמת עובר לראש, כך שלרוב מספיקה בדיקה אחת
+        if (!s.drawn) continue;
+        let off = active;
+        for (let k = 0; off && k < s.near.length; k++) { const c = s.near[k], b = c.b; if (c.roam || occ.seen(b[0], b[1], b[2], b[3], b[4])) { off = false; s.near[k] = s.near[0]; s.near[0] = c; } }
+        if (off !== s.off) { s.off = off; if (off) hide(s.o); else s.o.layers.enable(0); }
+      }
       for (let i = list.length - 1; i >= 0; i--) {
         const e = list[i], o = e.o;
         // הוסרה, זזה או שהגאומטריה שלה השתנתה — כבר לא סטטית: יוצאת מהרשימה, גלויה
-        if (!o.parent || o.geometry !== e.g || e.g.attributes.position.version !== e.ver || ((i + tick) % 8 === 0 && moved(e))) { o.layers.enable(0); list.splice(i, 1); continue; }
+        if (!o.parent || o.geometry !== e.g || e.g.attributes.position.version !== e.ver || ((i + tick) % 8 === 0 && moved(e))) { if (o.parent) o.layers.enable(0); else drop(o); list.splice(i, 1); continue; }
         if (!o.visible) continue;
         const off = (active && occ.hidden(e.cells)) || (low && e.small && FV.k > 0.5 && farOff(e, camera));
         if (off !== e.off) { e.off = off; if (off) hide(o); else o.layers.enable(0); }
@@ -191,15 +211,15 @@ export function createStaticCull({ root, occ, defer = null }) {
       const cm = camera.matrixWorld.elements, air = low && FV.k > 0.5; // קטן מדי ממרחק הטיסה — רק ב-low
       for (let i = tiny.length - 1; i >= 0; i--) {
         const e = tiny[i];
-        if (!e.o.parent) { tiny.splice(i, 1); continue; }
+        if (!e.o.parent) { drop(e.o); tiny.splice(i, 1); continue; }
         const D = e.d + e.r, off = air && (e.x - cm[12]) ** 2 + (e.y - cm[13]) ** 2 + (e.z - cm[14]) ** 2 > D * D;
         if (off !== e.off) { e.off = off; if (off) hide(e.o); else e.o.layers.enable(0); }
       }
       for (let i = movers.length - 1; i >= 0; i--) {
         const e = movers[i], o = e.o;
-        if (!o.parent) { movers.splice(i, 1); continue; }
+        if (!o.parent) { drop(o); movers.splice(i, 1); continue; }
         if (!o.visible || (!e.off && active && (i + tick) % 4 !== 0)) continue; // נראה — בודקים אם הוסתר פעם ב-4 פריימים; מוסתר — בכל פריים
-        const off = active && moverHidden(o);
+        const off = active && moverHidden(e);
         if (off !== e.off) { e.off = off; if (off) hide(o); else o.layers.enable(0); }
       }
     },

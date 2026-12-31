@@ -26,8 +26,12 @@ export function createSurface(ctx) {
     species = sp; const Q = lifeSites({ world, plan: planParks(world), spots, SEA_Y, depthAt });
     sites = Q.sites; turtles = Q.turtles;
     for (let i = 0; i < FISH; i++) M.top(i, 0, 0); for (let i = 0; i < TURTLES; i++) { M.paint(T0 + i, '#3a3a1e', '#5d6b52', 1, 1); M.top(T0 + i, 0, 0); } for (let i = 0; i < FX; i++) M.top(X0 + i, 0, 0);
-    call('render', 'add', M.mesh); const pr = call('render', 'prepare', M.mesh); if (pr && pr.catch) pr.catch(() => {}); // השיידר מתקמפל במסך הטעינה
+    if (ctx.sync) show();
   }
+  // הרשת והשיידר: רק כשמתקרבים למים שיש בהם דגים (MESH_R), והידור ברקע — הרבה לפני שרואים אותם
+  let shown = false; const MESH_R = 420;
+  function show() { shown = true; const add = () => { if (!gone) call('render', 'add', M.mesh); }, pr = call('render', 'prepare', M.mesh); if (ctx.sync || !pr || !pr.then) add(); else pr.then(add, add); }
+  const nearWater = (c) => sites.some((s) => Math.hypot(s.x - c.x, s.z - c.z) < MESH_R) || turtles.some((s) => Math.hypot(s.x - c.x, s.z - c.z) < MESH_R);
   // המינים של העמדה היום (גם למפה, ליומן ולבדיקות)
   function speciesAt(s) { if (s.day !== ctx.clock.day) { s.day = ctx.clock.day; const rows = weightsAt(species, s.water, s.zone), used = []; s.rows = []; for (let k = 0; k < s.n; k++) { const r = pickSpecies(rows, `${s.id}:${s.day}`, k, used); if (r) { used.push(r.id); s.rows.push(r); } } } return s.rows; }
   const surf = (g) => (g.s.water === 'pond' ? g.s.y : g.s.y + (call('render', 'surfaceAt', g.cx, g.cz, g.dep) || 0));
@@ -54,7 +58,7 @@ export function createSurface(ctx) {
 
   function eye() { const c = call('render', 'camera'); return c ? c.position : null; }
   function scan() {
-    const p = call('player', 'position'), c = eye(), vid = call('player', 'vehicle'); if (!p || !c) return;
+    const p = call('player', 'position'), c = eye(), vid = call('player', 'vehicle'); if (!p || !c) return; if (!shown) { if (!nearWater(c)) return; show(); }
     const tm = vid ? call('vehicles', 'telemetry', vid) : null, boat = !!tm && tm.kind === 'boat', fast = !!vid && !boat && Math.abs(p.speed || 0) > 12.5;
     const max = !on || hold || fast ? 0 : vid && !boat ? 34 : NEAR; // ברכב — רק ממש ליד המים; מהר — כלום
     for (const g of G) if (g.s) { g.far = Math.hypot(g.s.x - c.x, g.s.z - c.z); if (g.far > (max ? max + FAR - NEAR : 0)) sleep(g); }

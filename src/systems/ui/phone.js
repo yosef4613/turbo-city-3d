@@ -76,6 +76,7 @@ export function createPhone(U) {
   const tiles = new Map();
   function tile(a) { const k = a.id + '@' + (window.devicePixelRatio || 1); let e = tiles.get(k); if (!e) tiles.set(k, (e = tileEl(a, 47))); return e; }
 
+
   // ===== ניתוב =====
   function show(view, { push = true } = {}) {
     if (push && P.app !== view.app) P.stack.push(P.viewArgs || { app: P.app });
@@ -85,7 +86,7 @@ export function createPhone(U) {
     U.emit('ui:phone-app', { app: view.app });
   }
   // מסך רחב (טאבלט) לאפליקציות עם הרבה כרטיסים: המוסך, הנכסים, הבית, הדברים שלי. בנסיעה נשאר טלפון צר, שרואים את הכביש
-  const WIDE = new Set(['garage', 'growth', 'business', 'bizinfo', 'house', 'stuff', 'stuffcat', 'fish', 'team', 'flights', 'news', 'goals', 'gallery', 'galbum', 'gphoto', 'ghang']);
+  const WIDE = new Set(['garage', 'growth', 'business', 'bizinfo', 'bizbranches', 'house', 'stuff', 'stuffcat', 'fish', 'team', 'flights', 'news', 'goals', 'gallery', 'galbum', 'gphoto', 'ghang']);
   const isWide = () => root.classList.contains('tab');
   function shape(app) { root.dataset.app = app; const p = U.playerPose && U.playerPose(); root.classList.toggle('tab', P.big || WIDE.has(app) && !(p && Math.abs(p.kmh || 0) > 8 && !isWide())); }
   function setBig(on, quiet) {
@@ -281,9 +282,9 @@ export function createPhone(U) {
       const route = U.gpsRoute();
       const s = 0.42;
       const cam = { x: pose.x, z: pose.z, s, rot: 0, cx: W / 2, cy: H / 2, w: W, h: H };
-      if (U.map) {
-        drawBase(cvx.g, U.map, cam, U.pal, { dpr: cvx.dpr });
-        if (route) drawRoute(cvx.g, cam, route.pts, route.mission ? U.pal.gpsMission : U.pal.gps, { dpr: cvx.dpr, width: 5 });
+      const paint = () => {
+        drawBase(cvx.g, U.map, cam, U.pal, { dpr: cvx.dpr, tiles: U.tiles });
+        if (route) drawRoute(cvx.g, cam, route.pts, route.mission ? U.pal.gpsMission : U.pal.gps, { dpr: cvx.dpr, width: 5, halo: U.pal.halo });
         const g = cvx.g;
         g.setTransform(cvx.dpr, 0, 0, cvx.dpr, 0, 0);
         for (const p of U.map.pois) { if (!p.icon) continue; const [x, y] = toScreen(cam, p.x, p.z); if (x > -10 && y > -10 && x < W + 10 && y < H + 10) U.hud.poiDot(g, x, y, p, 9); }
@@ -293,7 +294,9 @@ export function createPhone(U) {
         g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 5); g.lineTo(-8, 9); g.closePath(); g.fill();
         g.shadowBlur = 0; g.strokeStyle = tok['tc-blue']; g.lineWidth = 1.6; g.stroke();
         g.restore();
-      }
+        P.mapWait = cam.miss ? { rev: U.tiles ? U.tiles.rev : 0, paint, c: cvx.c } : null; // r8-map: חסרו משבצות — ציור חוזר כשיגיעו
+      };
+      if (U.map) paint();
       const dest = (id, label, icon) => {
         const p = U.poi(id);
         if (!p) return null;
@@ -360,7 +363,7 @@ export function createPhone(U) {
         r._act = () => {
           if (!next) return;
           if (U.api('economy', 'buyUpgrade', part)) { U.toast('שודרג: ' + PART_NAME[part] + ' ' + (cur + 1), { kind: 'ok', icon: 'upgrades' }); refresh(); }
-          else U.toast(U.api('economy', 'whyNot', b.id) || 'אי אפשר לקנות עכשיו', { kind: 'warn' });
+          else U.toast(next.reason || 'אי אפשר לקנות עכשיו', { kind: 'warn' });
         };
         r.addEventListener('click', r._act);
         r.style.cursor = 'pointer';
@@ -406,6 +409,7 @@ export function createPhone(U) {
       for (const b of list) {
         out.push(item('b_' + b.id, iconEl('shop', 28, b.owned ? tok['tc-ok'] : tok['tc-gold']), b.name, (b.owned ? 'שלך · ' : 'מחיר ' + fmtMoney(b.price) + ' · ') + 'הכנסה ' + fmtMoney(b.income) + ' לשעה', b.owned ? h('span', { class: 'pill ok', text: 'שלך' }) : h('span', { class: 'pill gold', text: 'קנה' }), () => {
           if (b.owned) { const p = U.poi(b.poi); if (p) U.setGps({ x: p.x, z: p.z }, { user: true, label: b.name }); return; }
+          if (b.available && !U.sureBuy('biz:' + b.id, b.price)) return;
           if ((U.api('economy', 'buy', b.id) || {}).ok) { U.toast('קנית את ' + b.name + '!', { kind: 'ok' }); refresh(); }
           else U.toast(U.api('economy', 'whyNot', b.id) || 'אי אפשר לקנות עכשיו', { kind: 'warn' });
         }));
@@ -592,6 +596,7 @@ export function createPhone(U) {
   function tick() {
     hookAll('onTick', P.open);
     if (!P.open) return;
+    if (P.mapWait && U.tiles && U.tiles.rev !== P.mapWait.rev) { if (P.mapWait.c.isConnected) P.mapWait.paint(); else P.mapWait = null; }
     const now = U.time().label;
     if (timeEl.textContent !== now) {
       timeEl.textContent = now;

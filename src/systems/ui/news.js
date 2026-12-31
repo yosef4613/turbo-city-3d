@@ -3,7 +3,7 @@
 //   שורה: { d: יום, t: 'HH:MM', k: סוג, h: כותרת, s: שורה אחת, x?: מפתח — שורה חדשה באותו מפתח מחליפה את הישנה (מזג אוויר, אותה אונייה) }
 //   news.due(can) — המבזק הגדול שמחכה, כשמותר להציג (ui/index.js שואל 10 פעמים בשנייה, ורק כשיש מבזק מחכה)
 const MAX = 30, WAIT = 150000; // מבזק שלא הייתה לו הזדמנות 2.5 דקות — נשאר ברשימה בלבד
-export const KINDS = { story: ['הסיפור', 'missions'], race: ['מירוצים', 'flag'], fish: ['דיג', 'fish'], biz: ['עסקים', 'shop'], port: ['הנמל', 'anchor'], feast: ['חגים', 'flower'], weather: ['מזג האוויר', 'eye'], police: ['משטרה', 'badge'], home: ['הבית', 'home'] };
+export const KINDS = { story: ['הסיפור', 'missions'], race: ['מירוצים', 'flag'], fish: ['דיג', 'fish'], biz: ['עסקים', 'shop'], port: ['הנמל', 'anchor'], feast: ['חגים', 'flower'], weather: ['מזג האוויר', 'eye'], police: ['משטרה', 'badge'], fire: ['כבאות', 'fire'], home: ['הבית', 'home'] };
 const nis = (n) => '₪' + new Intl.NumberFormat('he-IL').format(Math.round(n || 0));
 /** 83.4 → "1:23.4" */
 export const lap = (s) => { const n = Math.round(s * 10) / 10, m = Math.floor(n / 60); return `\u200e${m}:${(n - m * 60).toFixed(1).padStart(4, '0')}`; };
@@ -49,8 +49,9 @@ export function createNews({ api, on, clock, names, changed }) {
   on('fishing:landed', (e) => { if (e && e.record && e.size >= 2) add('fish', `${e.size >= 3 ? 'דג שיא' : 'דג גדול'}: ${species(e.id)}`, `${e.len} ס"מ, ${e.kg >= 1 ? e.kg + ' ק"ג' : Math.round(e.kg * 1000) + ' גרם'}. הגדול ביותר שתפסת מהמין הזה`, { big: e.size >= 3 }); });
   on('fishing:contest', (e) => { if (e) add('fish', e.place === 1 ? 'ניצחת בתחרות הדיג השבועית' : `תחרות הדיג: ${e.name} במקום הראשון`, `הדג המנצח: ${e.kg} ק"ג${e.place > 1 ? ` · סיימת במקום ${e.place}` : ''}`, { big: e.place === 1 }); });
   on('fishing:prize', (e) => { if (e && e.kind === 'dayfish') add('fish', `דג היום נתפס: ${e.name}`, e.money ? `הפרס: ${nis(e.money)}` : ''); });
-  on('business:bought', (e) => { const b = e && biz(e.id); if (b) add('biz', `${b.name} עבר לידי צוות טורבו`, `המחיר: ${nis(e.price || b.price)} · הכנסה ${nis(b.income)} לשעה`); });
-  on('business:sold', (e) => { const b = e && biz(e.id); if (b) add('biz', `${b.name} נמכר`, `צוות טורבו קיבל ${nis(e.price)}`); });
+  on('business:bought', (e) => { const b = e && biz(e.id); if (!b) return; const price = `המחיר: ${nis(e.price || b.price)} · הכנסה ${nis(b.income)} לשעה`;
+    if (b.full) add('biz', `כל הרשת של ${b.name} בידי צוות טורבו`, `${b.total} סניפים · ${price}`, { big: true }); else if (e.n > 1 || e.more) add('biz', `${b.name}: עוד ${e.n > 1 ? e.n + ' סניפים' : 'סניף'} לצוות טורבו`, `${b.have} מתוך ${b.total} · ${price}`); else add('biz', `${b.name} עבר לידי צוות טורבו`, b.total > 1 ? `סניף אחד מתוך ${b.total} · ${price}` : price); });
+  on('business:sold', (e) => { const b = e && biz(e.id); if (b) add('biz', e.left ? `${b.name}: סניף נמכר` : `${b.name} נמכר`, `צוות טורבו קיבל ${nis(e.price)}`); });
   on('business:upgraded', (e) => { const b = e && biz(e.id); if (b) add('biz', `${b.name} שודרג לרמה ${e.level}`, `ההשקעה: ${nis(e.price)}`); });
   on('business:milestone', (e) => { if (e) add('biz', `צוות טורבו: ${e.title}`, `${e.n === 1 ? 'הנכס הראשון' : e.n + ' נכסים'} בעיר${e.bonus ? ` · בונוס ${nis(e.bonus)}` : ''}`, { big: true }); });
   on('garage:vehicle', (e) => { const g = api('economy', 'garageView'), v = e && g && (g.vehicles || []).find((q) => q.id === e.id); if (v && e.price > 0) add('biz', `כלי חדש לצוות טורבו: ${v.name}`, `המחיר: ${nis(e.price)}`); });
@@ -59,10 +60,19 @@ export function createNews({ api, on, clock, names, changed }) {
   on('home:upgraded', (e) => { if (e && !e.grant && e.price > 0) add('home', e.kind === 'ext' ? `הבית של יוסף גדל לרמה ${e.level}` : `עיצוב חדש בבית של יוסף: רמה ${e.level}`, `ההשקעה: ${nis(e.price)}`); });
   on('port:ship', (e) => { if (e) add('port', `${SHIP[e.kind] || 'האונייה'} "${e.name}" עגנה בנמל`, e.kind === 'container' ? 'העגורנים מתחילים לפרוק' : 'הפריקה התחילה', { x: 'ship:' + e.name }); });
   on('weather:changed', (e) => { const k = e && e.kind, w = WEATHER[k]; if (!w || (k === 'clear' && !/rain|storm/.test(e.prev || ''))) return; add('weather', w[0], w[1], { x: 'weather', big: k === 'storm' || k === 'snow' }); });
+  on('choir:concert', (e) => { if (e) add('story', 'פרחי שמיים מילאו שוב את כיכר העיר', e.seen && e.title ? `השיר של הערב: ${e.title} · בניצוח מרדכי` : 'מאות תושבים שרו יחד, בניצוח מרדכי'); });
   on('season:changed', (e) => { const q = e && SEASON[e.id]; if (q) add('weather', q[0], q[1], { x: 'season', big: true }); });
   on('feast:changed', (e) => { const f = e && (e.shmita ? ['ט״ו בשבט מתקרב', 'שולחנות פירות בפארק העיר ובכיכר, ודוכני פירות בשוק', 'ט״ו בשבט בעיר: פירות בכל פינה'] : FEAST[e.id]); if (f) add('feast', e.during ? f[2] : f[0], e.during ? '' : f[1], { x: 'feast', big: !e.during }); });
   on('police:escaped', (e) => { if (!e || (e.prev || 0) >= 2) add('police', 'המרדף נגמר בלי מעצר', 'המשטרה איבדה את הרכב. הכבישים פתוחים'); });
   on('police:busted', (e) => { add('police', 'נהג נעצר אחרי מרדף', e && e.fine ? `הקנס: ${nis(e.fine)}` : ''); });
+  // שריפה (traffic/fire.js): שלוש ידיעות — פרצה, הכבאים בפעולה, כובתה ומה הייתה הסיבה
+  on('scene:event', (e) => {
+    if (!e || e.kind !== 'fire') return;
+    const at = e.street ? (/^(רחוב|סמטת|סמטה|שדרת|שדרות|דרך|כביש|כיכר|טיילת)/.test(e.street) ? 'ב' + e.street : `ב"${e.street}"`) : 'בעיר', area = e.area ? ` · ${e.area}` : '';
+    if (e.state === 'start') add('fire', `פרצה שריפה ${at}`, `הכבאית כבר בדרך. נא לפנות לה את הנתיב${area}`, { big: true });
+    else if (e.state === 'fighting') add('fire', `הכבאים בפעולה ${at}`, `צוות הכיבוי מתח צינור ומכבה. אין נפגעים${area}`);
+    else if (e.state === 'out') add('fire', `השריפה ${at} כובתה`, `הסיבה: ${e.cause}${e.helped ? '. יוסף מצוות טורבו עזר לכבאים לחבר את הברז' : '. אין נפגעים'}`, { big: true });
+  });
   on('ui:newgame', () => { S.rows = []; S.best = {}; S.unread = 0; S.big = null; changed(); });
 
   return {

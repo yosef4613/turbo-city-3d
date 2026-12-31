@@ -5,9 +5,10 @@
 // api(id) — ה-api של מערכת · events(n) — האירועים האחרונים · errors() — שגיאות לפי מערכת
 // save(slot) / load(slot) · setTime(hours) · render() — פריים בלי סימולציה · contract() — פונקציות api חסרות
 // flow() / flowReset() — מדד הזרימה (אחוזונים של זמן הפריים) · idle() — העבודה הדחויה (core/idle.js)
+import { regionStats } from './far_region.js';
 import { checkContracts } from './contracts.js';
 import { interiorSnapshot } from './interior_loader.js';
-import { doorList } from './walkdoor.js';
+import { doorList, doorsAll } from './walkdoor.js';
 
 export function exposeTestApi({ loop, systems, bus, clock, input, saves, settings, engine, timings = null }) {
   const state = () => ({
@@ -67,6 +68,8 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
     initHeap: () => (systems.initHeap ? systems.initHeap() : {}),
     // המקומות שנכנסים אליהם (core/interior_loader.js): מצב, צעדים, הצעד הארוך, זמן לכל שלב
     interiors: () => interiorSnapshot(),
+    doorsAll: () => doorsAll(), // כל הדלתות, גם היציאות שבפנים: { id, side, x, z, nx, nz, w, vis, went, p, amount, locked }
+    regions: () => regionStats(), // האזורים הרחוקים (core/far_region.js): מה נבנה, מתי וכמה עלה
     doors: () => doorList(), // דלתות הכניסה שבחוץ: [{ x, z, nx, nz, w }]
     // מדידת זמן לכל מערכת (כלי הביצועים tests/perf/cpu.mjs): timing(true) ואז takeTiming() — מצטבר מאז הקריאה הקודמת
     timing: (on = true) => systems.setTiming(on),

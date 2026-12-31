@@ -58,7 +58,7 @@ try {
   const pick = async (getMenu, re) => {
     const m = await ev(getMenu); const i = m ? m.options.findIndex((o) => new RegExp(re).test(o)) : -1;
     if (i < 0) return null;
-    if (i < 9) await page.keyboard.press('Digit' + (i + 1));
+    if (i < 9) { await page.keyboard.press('Digit' + (i + 1)); if (await ev(() => window.__TC3D.state().ui.digitPicks)) { await tick(2); await page.keyboard.press('KeyF'); } } // מספר בוחר, F קונה
     else { const c = page.locator(`.tcui .sh-card[data-opt="${i}"]`); if (!(await c.evaluate((e) => e.classList.contains('focus')))) await c.click(); await c.click(); } // מהמוצר העשירי — בעכבר
     await tick(4);
     return m.options[i];
@@ -111,7 +111,7 @@ try {
   await page.setViewportSize({ width: 1366, height: 768 }); await tick();
 
   // ===== 2. קניון: חנות הדיג (פיתיון ורישיון) ובגד =====
-  await ev(() => { window.__TC3D.api('economy').add(2000000, 'test'); window.__TC3D.step(5); });
+  await ev(() => { window.__TC3D.api('economy').add(2000000, 'test'); window.__TC3D.emit('story:chapter', { chapter: 6 }); window.__TC3D.step(5); });
   const enterMall = () => ev(async () => { const T = window.__TC3D, m = T.api('city').mall(); if (!m.inside()) await m.enter(); for (let i = 0; i < 400 && !m.inside(); i++) { T.step(2); await new Promise((r) => setTimeout(r, 20)); } T.step(10); return m.inside(); });
   ok('נכנסו לקניון', await enterMall());
   const MALL = () => window.__TC3D.api('city').mall().menu();
@@ -165,6 +165,7 @@ try {
   await openCat('biz'); await click('[data-id="st_more"]');
   ok('"עסקים למכירה" — אל אפליקציית הנכסים', (await app()) === 'business');
   // קונים ישר מהטלפון, גם רחוק מהעסק (בקשת הבעלים, 30.12)
+  await ev(() => { window.__TC3D.api('economy').unlock('garage'); window.__TC3D.step(5); }); // קונים נכס רק אחרי משימה 2
   const biz = await ev(() => { const E = window.__TC3D.api('economy'), b = E.businesses().filter((x) => !x.owned && x.available && x.group === 'biz').sort((p, q) => p.price - q.price)[0]; return b && { id: b.id, x: b.door ? b.door[0] : b.x, z: b.door ? b.door[1] : b.z, name: b.name }; });
   ok('רחוק מהעסק', !(await ev((id) => window.__TC3D.api('economy').canBuyHere(id), biz.id)), JSON.stringify(biz));
   await ev((id) => { const e = document.querySelector(`.tcui [data-id="${id}"]`) || document.querySelector(`.tcui [data-id$="${id}"]`); if (e) e.scrollIntoView({ block: 'center' }); }, biz.id);

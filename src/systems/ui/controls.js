@@ -101,10 +101,12 @@ export function settingsSections(U) {
     const q = seg([['auto', 'אוטומטית'], ['high', 'גבוהה'], ['medium', 'בינונית'], ['low', 'נמוכה']], S.get('quality') || 'auto', (v) => set('quality', v));
     const fps = toggle(!!S.get('showFps'), (v) => set('showFps', v));
     const mz = slider(S.get('minimapZoom') || 1, { min: 0.6, max: 1.6, step: 0.1, fmt: (v) => '×' + v.toFixed(1), onChange: (v) => set('minimapZoom', v) });
+    const ms = seg([['color', 'צבעונית'], ['dark', 'כהה']], S.get('mapStyle') === 'dark' ? 'dark' : 'color', (v) => set('mapStyle', v));
     return [
       h('h3', { text: 'גרפיקה' }), h('p', { text: 'מומלץ: אוטומטית — המשחק מתאים את האיכות והרזולוציה לקצב. בחירה ידנית (גבוהה/בינונית) עלולה להיות איטית מאוד במחשב חלש.' }),
       row('איכות', 'צללים, אפקטים, מרחק ציור', [q.el], (d) => q.nudge(-d)),
       row('מונה פריימים', null, [fps.el], null, () => fps.flip()),
+      row('המפה', 'צבעונית — העיר כמו שהיא מלמעלה', [ms.el], (d) => ms.nudge(-d)),
       row('זום המיני־מפה', null, [mz.el, mz.val], (d) => mz.nudge(d)),
     ];
   };

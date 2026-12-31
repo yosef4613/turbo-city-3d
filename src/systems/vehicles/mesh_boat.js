@@ -26,7 +26,7 @@ export function buildBoat(info, custom = null) {
     if (y) { for (const g of [G.shell, G.glass, G.detail, G.lights]) if (g) g.translate(0, y, 0); for (const q of G.glows) q.p = [q.p[0], q.p[1] + y, q.p[2]]; if (G.sail) G.sail.pivot = [G.sail.pivot[0], G.sail.pivot[1] + y, G.sail.pivot[2]]; }
     return G;
   }
-  const lv = custom && custom.stripe ? { ...info.b.lv, stripe: custom.stripe } : info.b.lv;
+  const lv = custom && (custom.stripe || custom.gel) ? { ...info.b.lv, stripe: custom.stripe || info.b.lv.stripe, gel: custom.gel } : info.b.lv;
   if (!info.b.as) return buildBase(info, lv);
   if (!AS.has(info.b.as)) AS.set(info.b.as, mkInfo(info.b.as));
   const base = AS.get(info.b.as), B0 = base.b, k = [info.b.B / B0.B, info.b.fb / B0.fb, info.b.L / B0.L];

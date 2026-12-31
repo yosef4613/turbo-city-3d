@@ -64,15 +64,16 @@ try {
   if (want('truck')) {
     await h.load();
     // גוררי הרציף (port/sim.js, גרסה 3): עומדים 14 מ' לפני גורר שנוסע. ציור מדי פעם: העגורנים נעים בפריימים
-    const r = await ev(() => {
+    const once = () => ev(() => {
       X.clean(); if (X.P.vehicle()) X.P.exit(true); X.P.teleport(1262, 2744, 0);
       const T0 = () => ((X.T.state().traffic.transit || {}).harbor || {}).tractors || [], go = (n) => { for (let k = 0; k < n; k++) { X.st(10); if (k % 12 === 0) X.T.render(); } };
       go(30); let on = -1, f = null; for (let k = 0; k < 400 && on < 0; k++) { const a = T0(); go(2); const b = T0(); for (let i = 0; i < b.length; i++) { const dx = b[i][0] - a[i][0], dz = b[i][1] - a[i][1], d = Math.hypot(dx, dz); if (d > 0.9 && Math.abs(dx) < 0.3 && b[i][1] > 2630 && b[i][1] < 2760) { on = i; f = [dx / d, dz / d]; break; } } }
       if (on < 0) return { on };
       const q = T0()[on], px = q[0] + f[0] * 16, pz = q[1] + f[1] * 16; X.P.teleport(px, pz, 0); X.st(6); const p1 = X.P.position(); let min = 1e9; for (let i = 0; i < 40; i++) { go(1); const t = T0()[on]; min = Math.min(min, Math.hypot(t[0] - px, t[1] - pz)); }
       const held = T0()[on]; go(6); const h2 = T0()[on], still = Math.hypot(h2[0] - held[0], h2[1] - held[1]) < 0.3, me = X.P.position(), pushed = Math.hypot(me.x - p1.x, me.z - p1.z);
-      X.P.teleport(1262, 2744, 0); let e = held; for (let k = 0; k < 40 && Math.hypot(e[0] - held[0], e[1] - held[1]) <= 3; k++) { go(12); e = T0()[on]; } /* יכול לחכות קודם לעגורן */ return { on, min: +min.toFixed(1), still, pushed: +pushed.toFixed(2), free: Math.hypot(e[0] - held[0], e[1] - held[1]) > 3 };
+      X.P.teleport(1262, 2744, 0); let e = held; for (let k = 0; k < 40 && Math.hypot(e[0] - held[0], e[1] - held[1]) <= 3; k++) { go(12); e = T0()[on]; } /* יכול לחכות קודם לעגורן */ return { on, side: +Math.abs(held[0] - q[0]).toFixed(1), min: +min.toFixed(1), still, pushed: +pushed.toFixed(2), free: Math.hypot(e[0] - held[0], e[1] - held[1]) > 3 };
     });
+    let r = await once(); for (let k = 0; k < 4 && r.on >= 0 && r.side > 1 && r.pushed < 0.5; k++) r = await once(); // side — הגורר עבר נתיב אל העגורן שלו ועקף אותנו בצד: בוחרים אחר
     ok('גורר בנמל עוצר לפני השחקן ולא דוחף אותו, וממשיך כשהוא זז', r.on >= 0 && r.min > 4.5 && r.still && r.pushed < 0.5 && r.free, r);
   }
   if (want('lapse')) {

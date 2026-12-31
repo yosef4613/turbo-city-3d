@@ -265,7 +265,7 @@ export function buildExtras({ world, env, ctx, safe }) {
         W.rim.visible = on; W.cabins.visible = on && d < 1200 && !W.ride.near; // near — הקפסולות המפורטות מצוירות בפארק
         if (W.lit !== W.ride.lights) { W.lit = W.ride.lights; W.rim.geometry.setDrawRange(0, W.lit ? W.nBase : Infinity); }
         // סיבוב אחד ב-5 דקות. מרחוק — רק כשהשפה זזה יותר משליש פיקסל בערך
-        if (on) { const base = (t / 300) * Math.PI * 2; if (W.ride.own) { W.th = W.ride.th; W.off = W.th - base; } else W.ride.th = W.th = base + (W.off || 0); if (!(Math.abs(W.th - W.drawn) * W.r < d * 3e-4)) { W.drawn = W.th; W.set(W.th); } }
+        if (on) { const base = (t / 300) * Math.PI * 2; if (W.ride.own) { W.th = W.ride.show ?? W.ride.th; W.off = W.th - base; } else W.ride.th = W.th = base + (W.off || 0); if (!(Math.abs(W.th - W.drawn) * W.r < d * 3e-4)) { W.drawn = W.th; W.set(W.th); } }
       }
       if (parts.hotel) parts.hotel.frame(night, t, cam);
     },

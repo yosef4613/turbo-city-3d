@@ -69,7 +69,7 @@ const CASES = [
     build: ['engine', 'bolt', 'bolt', 'bolt', 'brakes', 'install'],
     stops: [
       { step: 'm08.s1', phase: 'load', wait: 90, shot: 'm08_engine_kit_heavy', check: (r) => (r.pose !== 'carryHeavy' ? 'לא סחיבה כבדה: ' + r.pose : '') },
-      { step: 'm08.s4', phase: 'work', wait: 130, hold: 100, shot: 'm08_install_with_shabtai', check: (r) => (r.pose !== 'pull' ? 'התנוחה לא עבודה: ' + r.pose : !/מנמיך את המנוע… \d+%/.test(r.objective) ? 'אין התקדמות: ' + r.objective : '') },
+      { step: 'm08.s4', phase: 'work', wait: 130, hold: 100, key: true /* F לחוץ באמת: לחיצה אחת בזמן ההרכבה רק מדלגת עליה */, shot: 'm08_install_with_shabtai', check: (r) => (r.pose !== 'pull' ? 'התנוחה לא עבודה: ' + r.pose : !/מנמיך את המנוע… \d+%/.test(r.objective) ? 'אין התקדמות: ' + r.objective : '') },
     ],
   },
   {
@@ -258,13 +258,13 @@ try {
         const at = M.active();
         const last = (T.events(1)[0] || { seq: 0 }).seq; // אירועים בזמן ההמתנה/הלחיצה — הפותר לא רואה אותם
         if (S.go && at && at.target) { T.api('player').teleport(at.target.x, at.target.z, T.api('player').position().heading); T.step(10); }
-        if (S.hold) { if (S.wait) T.step(S.wait); M.trigger('interact'); T.step(S.hold); } else T.step(S.wait || 20);
-        const st = M.realState();
+        if (S.hold) { if (S.wait) T.step(S.wait); if (S.key) T.input.hold('action'); else M.trigger('interact'); T.step(S.hold); } else T.step(S.wait || 20);
+        const st = M.realState(); if (S.key) T.input.release('action');
         st.phase = at && at.phase;
         st.objective = (M.active() || {}).objective || '';
         const acts = (res.acts || []).concat(T.events(300).filter((e) => e.seq > last && e.type === 'mission:action').map((e) => ({ seq: e.seq, ...e.payload })));
         return { solved: res.ok, steps: res.steps, forced: res.forced || [], at: at && at.stepId + '|' + (at.phase || ''), state: st, log: st.log || [], acts };
-      }, { id: C.id, S: { phase: S.phase, step: S.step, hold: S.hold, wait: S.wait, go: S.go } });
+      }, { id: C.id, S: { phase: S.phase, step: S.step, hold: S.hold, wait: S.wait, go: S.go, key: S.key } });
       keys.push(...(r.steps || []));
       acts.push(...r.acts);
       forcedStops.push(...r.forced);

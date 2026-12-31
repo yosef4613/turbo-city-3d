@@ -1013,6 +1013,7 @@ export default function createRender() {
       return true;
     },
     keepGeometry: (g) => (keep ? keep.geometry(g) : g),
+    stashGeometry: (g) => (keep ? keep.stash(g) : null), // רחוק: למחסן בלי להעלות. מחזיר פונקציה שמחזירה (Promise)
     keepTexture: (t) => (keep ? keep.texture(t) : t),
     keepStats: () => (keep ? keep.stats() : null),
     add(obj) {

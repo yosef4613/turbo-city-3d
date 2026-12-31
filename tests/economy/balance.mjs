@@ -3,12 +3,14 @@
 // ומחשב כמה דקות משחק עד כל שדרוג, עסק ורכב. ‎--write‎ — כותב את התוצאה לשדה balance ב-data/economy/econ.json.
 // ההנחות (בתוך התוצאה, שדה assumptions): משך כל משימה, זמן הצד בין משימות, שכר העבודות לפי model.js, איסוף הקופות.
 // ‎--full‎ — "כל המשחק": גם חמשת שלבי המוסך (data/garage/growth.json) ו-8 רמות הבית (חוץ ופנים, house8/levels.js), עד שהכול נקנה.
+// ‎--chains‎ — שחקן שמשקיע כל שקל בסניפים, מוקדם ככל האפשר (רשתות, holdings.js): כמה הוא מכניס, ומתי נגמר לו מה לקנות.
 // בודק את היעדים: שדרוג ראשון ≈ 10 דק׳, מכונית־על ראשונה בפרק 3, כל השדרוגים עד סוף הסיפור.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ASSETS } from '../../src/systems/economy/assets.js';
-import { quoteJob, rankOf, priceOf } from '../../src/systems/economy/model.js';
+import { quoteJob, rankOf, priceOf, chainPrice } from '../../src/systems/economy/model.js';
+import { buildShopMap } from '../../src/systems/city/shops.js';
 import { PRICES as HOME } from '../../src/systems/home/house8/levels.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -83,6 +85,16 @@ if (FULL) PATH.splice(0, PATH.length,
   'engine1', 'car:scooter', 'brakes1', 'biz:icecream', 'biz:cafe', 'grip1', 'biz:antenna', 'engine2', 'nitro1', 'biz:fishing', 'growth:2', 'grip2', 'brakes2',
   'home:ext2', 'car:sport', 'biz:table', 'biz:market', 'biz:books', 'growth:3', 'engine3', 'biz:fuel', 'home:int2', 'nitro2', 'biz:hotel', 'growth:4',
   'grip3', 'brakes3', 'car:wedge', 'biz:mall', 'nitro3', 'home:ext3', 'growth:5', 'home:int3', 'car:comet', 'home:ext4', 'home:int4', 'home:ext5', 'home:int5', 'home:ext6', 'home:int6', 'home:ext7', 'home:int7', 'home:ext8', 'home:int8');
+const CHAINS = process.argv.includes('--chains');
+// הסניפים: הדלתות של המותג בעיר (city/shops.js). בלי החנות שבקניון ובלי דלתות שנחסמו — הפרש של סניף או שניים
+const left = new Map(), all = new Map();
+if (CHAINS) {
+  const J = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/world', f), 'utf8')), W = J('world.json');
+  for (const p of W.parts || []) W.buildings.push(...(J(p).data.buildings || [])); // העולם מחולק לקבצים
+  const n = new Map(); for (const r of buildShopMap(W).values()) n.set(r.brand, (n.get(r.brand) || 0) + 1);
+  for (const a of ASSETS) if (a.group === 'biz' && a.bid != null && a.id !== 'fuel' && n.get(a.brand) > 1) { all.set(a.id, n.get(a.brand)); left.set(a.id, n.get(a.brand)); }
+}
+const chainLog = [];
 if (FULL) PATH.push(...ASSETS.map((a) => 'biz:' + a.id).filter((k) => !PATH.includes(k))); // וכל 50 הנכסים
 if (FULL) for (const [k, before] of [['shachaf', 'home:ext4'], ['ruach', 'home:ext5'], ['dror', 'home:ext6'], ['ayit', 'home:ext7'], ['keter', 'home:ext8'], ['barak', null]]) { const i = before ? PATH.indexOf(before) : PATH.length; PATH.splice(i, 0, 'air:' + k); }
 
@@ -100,7 +112,22 @@ const growOpen = (g) => (!g.after || done.has(g.after)) && rankOf(S.xp, cfg.jobs
 const isOpen = (it) => (it.kind !== 'growth' || growOpen(it.g)) && (it.unlock === 'garage' ? S.unlocked.has('garage') : S.unlocked.has(it.unlock)) && S.chapter >= (it.chapter || 1)
   && (it.kind !== 'upgrade' || S.up[it.part] === it.level - 1);
 
+/** קונה כל סניף שיש עליו כסף: קודם רשת שלמה (הזולה ביותר ליחס), אחר כך סניף בודד עם ההחזר הקצר */
+function buyChains() {
+  const one = { lv: 1, w: null }, open = ASSETS.filter((a) => left.get(a.id) > 0 && S.chapter >= a.chapter && S.unlocked.has('garage'));
+  for (;;) {
+    let best = null;
+    for (const a of open) {
+      const n = left.get(a.id); if (!n) continue;
+      for (const [k, price] of [[n, chainPrice(cfg, a, one, n)], [1, priceOf(cfg, a)]]) { const back = price / (a.income * k); if (S.money - cfg.reserve >= price && (!best || back < best.back)) best = { a, k, price, back }; }
+    }
+    if (!best) return;
+    S.money -= best.price; S.spent += best.price; S.income += best.a.income * best.k; left.set(best.a.id, left.get(best.a.id) - best.k);
+    if (!left.get(best.a.id)) chainLog.push([best.a.name, Math.round(S.t), S.chapter]);
+  }
+}
 function tryBuy() {
+  if (CHAINS) buyChains();
   for (;;) {
     while (pathIdx < PATH.length && bought[PATH[pathIdx]] != null) pathIdx++;
     const it = byKey.get(PATH[pathIdx]);
@@ -115,6 +142,7 @@ function tryBuy() {
   for (const it of byKey.values()) if (afford[it.key] == null && (it.kind !== 'upgrade' ? true : true) && (it.unlock === 'garage' ? S.unlocked.has('garage') : S.unlocked.has(it.unlock)) && S.chapter >= it.chapter && S.money >= it.price) afford[it.key] = Math.round(S.t);
 }
 
+const snap = {}; // תחילת כל פרק: [דקה, סניפים, הכנסה לשעה, כסף]
 function minute(kind) {
   // עסקים
   const biz = S.income * COLLECT_EFF;
@@ -155,7 +183,7 @@ for (const m of missions) {
     for (let l = 1; l <= S.up[p]; l++) if (bought[p + l] == null) { bought[p + l] = Math.round(S.t); gifted.add(p + l); }
   }
   missionAt[m.id] = Math.round(S.t); done.add(m.id);
-  if (m.last && m.chapter < 6) { S.chapter = m.chapter + 1; chapterStart[S.chapter] = Math.round(S.t); }
+  if (m.last && m.chapter < 6) { S.chapter = m.chapter + 1; chapterStart[S.chapter] = Math.round(S.t); if (CHAINS) snap[S.chapter] = [Math.round(S.t), [...all].reduce((a, [k, n]) => a + n - left.get(k), 0), Math.round(S.income), Math.round(S.money)]; }
   tryBuy();
   const sideMin = Math.round(m.dur * SIDE_RATIO[m.chapter]);
   for (let i = 0; i < sideMin; i++) minute('side');
@@ -204,6 +232,12 @@ console.log(`שדרוג ראשון: ${goals.firstUpgradeMin} דק׳ ${goals.firs
 console.log('סה"כ:', JSON.stringify(balance.totals));
 for (const r of rows) console.log(`${String(r.min ?? '—').padStart(4)} דק׳  פרק ${r.chapter ?? '—'}  ${r.gift ? '★' : r.path ? '●' : '○'}  ₪${String(r.price).padStart(6)}  ${r.name}`);
 
+if (CHAINS) {
+  const sum = (m) => [...m.values()].reduce((a, b) => a + b, 0);
+  console.log(`\nרשתות: ${all.size} עסקים, ${sum(all)} סניפים. בסוף הסיפור (${storyEnd} דק׳) נשארו ${sum(left)} סניפים, ההכנסה ₪${Math.round(S.income)} לשעה`);
+  for (const [n, t, c] of chainLog) console.log(`  ${String(t).padStart(4)} דק׳ · פרק ${c} · כל הרשת של ${n}`);
+  for (const [c, r] of Object.entries(snap)) console.log(`  תחילת פרק ${c} (${r[0]} דק׳): ${r[1]} סניפים, ₪${r[2]} לשעה, ₪${r[3]} ביד`);
+}
 if (FULL) {
   const M = (k) => (bought[k] != null ? bought[k] : '—');
   console.log(`\nכל המשחק (${storyEnd} דק׳ סיפור): רכב שני ${M('car:scooter')} · עסק ראשון ${M('biz:icecream')} · מוסך 2/3/4/5: ${[2, 3, 4, 5].map((n) => M('growth:' + n)).join('/')} · בית חוץ 2–8: ${[2, 3, 4, 5, 6, 7, 8].map((n) => M('home:ext' + n)).join('/')} · פנים 8: ${M('home:int8')} · הכנסה בסוף לדקה: ${Math.round(S.income * COLLECT_EFF)} עסקים + ${growth[S.stage - 1].income} מוסך`);

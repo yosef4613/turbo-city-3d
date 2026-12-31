@@ -92,7 +92,7 @@ export function createPlay({ ctx, call, herds, site, P, night, photo }) {
   ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const m = menu, c = m.cards[e.choice]; menu = null; if (c && c.run() !== 'close' && m.again && !menu) m.again(); });
 
   const vet = createVet({ ctx, call, herds, site, P, prompt, toast, sound, S });
-  function openVet() { const a = Object.entries(VET), cards = a.map(([id, q]) => ({ run: () => { if (S.vet[id]) { toast('זה כבר מסודר, תודה!', 'info'); return; } call('missions', 'start', id, { force: true }); return 'close'; } })); menu = { id: 'safari-vet:' + ++nMenu, cards }; call('ui', 'choice', menu.id, 'במה לעזור לד"ר ברק?', a.map(([id, q], i) => ({ id: i, label: S.vet[id] ? `${q.menu} ✓` : `${q.menu} · ${fmtMoney(q.pay)}` })).concat([{ id: -1, label: 'אחר כך' }]), {}); }
+  function openVet() { const a = Object.entries(VET), cards = a.map(([id, q]) => ({ run: () => { if (S.vet[id]) { toast('זה כבר מסודר, תודה!', 'info'); return; } call('missions', 'start', id, { force: true }); return 'close'; } })); menu = { id: 'safari-vet:' + ++nMenu, cards }; call('ui', 'choice', menu.id, 'במה לעזור לד"ר ברק?', a.map(([id, q], i) => ({ id: i, label: S.vet[id] ? `${q.menu} ✓` : `${q.menu} · ${fmtMoney(q.pay)}`, item: S.vet[id] ? undefined : { name: q.menu, price: q.pay, gain: true, verb: 'לעזור' } /* שכר, לא מחיר */ })).concat([{ id: -1, label: 'לא עכשיו' }]), {}); }
 
   // ---------- מה יש כאן ----------
   function find() {

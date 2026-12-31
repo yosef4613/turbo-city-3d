@@ -41,15 +41,23 @@ export const RESTART_TEXT = 'G — להתחיל את השלב מחדש';
 //      say(text | '', loud) — מציג ('' מוחק), emit(type, e) }
 export function createGoals(h, o = {}) {
   const FIRST = o.first || T0, LOUD = o.loud || T0;
-  let key = '', best = Infinity, t = 0, next = FIRST, n = 0, offer = false, on = false, step = '', first = '';
+  let key = '', best = Infinity, t = 0, next = FIRST, n = 0, offer = false, on = false, step = '', first = '', obj = '';
   const clear = () => { if (on) { on = false; h.say('', false); } };
   const reset = (k) => { key = k; best = Infinity; t = 0; next = FIRST; n = 0; offer = false; clear(); };
+  const textOf = (i) => {
+    // קודם ההסבר של השלב, ובפעם השנייה גם לאן; אם אין הסבר — לאן ומה לוחצים
+    // help של השלב כתוב על תחילתו ("קח את הארגז"); בשלב פנימי מאוחר יותר קודם מה שנכון עכשיו
+    const auto = autoHelp(i), mine = i.need ? '' : i.own || (i.key.split('|')[2] === first ? i.step.help : auto ? '' : i.step.help) || '', w = n % 2 === 0 && mine && i.where && !mine.includes(i.where) ? i.where : '';
+    return [mine || auto, w, offer ? RESTART_TEXT : ''].filter(Boolean).join(' · ');
+  };
   return {
     tick(dt) {
       const i = h.info();
       if (!i) { if (key) reset(''); return; }
       if (i.step.id !== step) { step = i.step.id; first = i.key.split('|')[2]; }
       if (i.key !== key) reset(i.key);
+      if (on && i.objective !== obj && /\d+\/\d+/.test(i.objective || '')) h.say(textOf(i), n >= 2); // המונה התקדם (m27: "2/4"): הרמז על המסך מתעדכן איתו
+      obj = i.objective;
       const g = i.at || i.target, p = i.pos;
       if (g) {
         const d = Math.hypot(g.x - p.x, g.z - p.z), closer = p.room ? 3 : p.vid ? 12 : 5;
@@ -62,10 +70,7 @@ export function createGoals(h, o = {}) {
       t = 0; next = n ? AGAIN : LOUD; n++;
       best = Infinity; // הסתובבו ורחקו — התקרבות מהמקום הנוכחי שוב נספרת
       offer = n >= OFFER && !!(h.canRestart && h.canRestart());
-      // קודם ההסבר של השלב, ובפעם השנייה גם לאן; אם אין הסבר — לאן ומה לוחצים
-      // help של השלב כתוב על תחילתו ("קח את הארגז"); בשלב פנימי מאוחר יותר קודם מה שנכון עכשיו
-      const auto = autoHelp(i), mine = i.need ? '' : i.own || (i.key.split('|')[2] === first ? i.step.help : auto ? '' : i.step.help) || '', w = n % 2 === 0 && mine && i.where && !mine.includes(i.where) ? i.where : '';
-      const text = [mine || auto, w, offer ? RESTART_TEXT : ''].filter(Boolean).join(' · ');
+      const text = textOf(i);
       if (text) { on = true; h.say(text, n >= 2); h.emit('mission:hint', { stepId: i.step.id, n, text, loud: n >= 2 }); }
     },
     offer: () => offer,

@@ -36,6 +36,7 @@ import { createDemo } from './demo.js';
 import { createShows } from './shows.js';
 import { createPlanes } from './planes.js';
 import { createChoir, createYtMemo } from './choir.js';
+import { createShowPlayer } from './show_player.js';
 import { createFlash } from './flash.js';
 import { createStream } from './stream.js';
 import { createKolTurbo } from './kolturbo.js';
@@ -70,6 +71,7 @@ export default function create() {
   let lastCall = -1e9, planeSrc = null, planeLook = -1e9, progressRead = false;
   let station = 'kol_turbo', stationList = FB_STATIONS.map((s) => ({ ...s, titles: [] })), hostEvery = [1, 3];
   let composerList = FB_COMPOSERS.map((s) => ({ ...s, titles: [] }));   // התחנות של המלחין (radio.js): קול טורבו, והגיבויים klasi→classic, simcha
+  let concert = false, showP = null, showBuf;                                               // הופעה בכיכר (r8-pirchei): הרדיו שותק, הנגן של ההופעה, והקובץ (undefined — עוד לא נבדק)
   let head = false, lisKey = '', lastOn = 'kol_turbo';                                       // האוזניות של יוסף (נשמר); lisKey — המצב האחרון ששלחנו ב-radio:listening
   let mode = 'play', driving = false, room = false, hornDown = false, weather = 'clear', wanted = 0, frameAcc = 0, lisAcc = 0, activeAcc = 0;
   let hostCount = 0, hostNext = 2, lastTalk = -99, nextHandle = 1, pumpTimer = null, demoMode = false, unlockTried = false;
@@ -173,6 +175,7 @@ export default function create() {
   function applyLoad(level) { if (!A) return; const [v, e] = LOAD[level]; A.S.setMax(v); if (cars) cars.setMax(e); }
   function applyVolumes() {
     for (const c of ytAll()) c.applyVolume();
+    if (showP) showP.applyVolume();
     if (stream) stream.applyVolume();
     if (!A) return;
     for (const [k, ch] of Object.entries(VOL_KEYS)) { const v = ctx.settings.get(k); if (Number.isFinite(+v)) A.bus.set(ch, +v); }
@@ -295,9 +298,17 @@ export default function create() {
     on('vehicle:landed', (e) => { const v = V().get(e.vid); const p = { v: Math.min(1.4, 0.35 + (+e.airtime || 0) * 0.6) }; if (envBox.env && e.vid === envBox.env.playerVid) ui('land', p, 4); else if (v) sfxAt('land', p, v.x, v.z); });
     on('vehicle:destroyed', (e) => { const v = V().get(e.vid); if (v) sfxAt('boom', { v: 1 }, v.x, v.z, { ref: 30, max: 500, prio: 5, echo: 0.3 }); });
     on('vehicle:in-water', (e) => { const v = V().get(e.vid); if (v) sfxAt('splashBig', { v: 1 }, v.x, v.z, { prio: 4 }); });
-    on('player:enter-vehicle', (e) => { if (e && SOFT.test(e.type)) return; ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.8 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.55 }); setDriving(true); });
-    on('player:exit-vehicle', (e) => { const v = e && V().get(e.vid); if (v && SOFT.test(v.type)) { setDriving(false); return; } ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.7 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.5 }); setDriving(false); });
+    on('vehicle:door', (e) => ui(e.open ? 'doorOpen' : 'doorClose', { v: 0.8 }, 3)); // הדלת של יוסף — בדיוק כשהיא נפתחת ונטרקת
+    on('player:enter-vehicle', (e) => { if (e && SOFT.test(e.type)) return; if (e && e.anim) { setDriving(true); return; } ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.8 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.55 }); setDriving(true); });
+    on('player:exit-vehicle', (e) => { const v = e && V().get(e.vid); if (v && SOFT.test(v.type)) { setDriving(false); return; } if (e && e.anim) { setDriving(false); return; } ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.7 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.5 }); setDriving(false); });
     on('money:changed', (e) => { if (e.reason === 'load' || !e.delta) return; ui(e.delta > 0 ? 'coin' : 'spend', { v: 0.8 }, 4); });
+    // שריפה בעיר (traffic/fire.js): מרדכי אומר משפט ברדיו. מוקלט — במבזק; עוד לא הוקלט — אותו משפט בטקסט הרץ של הרדיו
+    on('scene:event', (e) => {
+      if (!e || e.kind !== 'fire' || (e.state !== 'start' && e.state !== 'out') || !host) return;
+      const cat = 'fire_' + e.state;
+      if (host.pick(cat, (k) => !!(voices && voices.isRecorded(k)))) { news(cat, true); return; }
+      const l = host.pick(cat, null); if (l) ctx.emit('radio:ticker', { text: 'מרדכי: ' + l.text, station, kind: 'news', lineId: l.key });
+    });
     on('mission:started', (e) => { ui('missionStart', { v: 0.8 }, 5); if (voices && e.id) voices.prefetch(String(e.id) + '.'); });
     on('mission:step', (e) => { if (e.index > 0) ui('ding', { v: 0.5 }, 4); });
     on('mission:completed', () => ui('missionPass', { v: 0.9 }, 5));
@@ -334,7 +345,7 @@ export default function create() {
     on('traffic:hit', (e) => { if (Number.isFinite(e.x)) sfxAt('crashLight', { v: 0.7 }, e.x, e.z); });
     on('city:prop-broken', (e) => { if (Number.isFinite(e.x)) sfxAt('clank', { v: 0.8 }, e.x, e.z); });
     on('transit:arrived', (e) => { if (Number.isFinite(e.x)) sfxAt(e.type === 'steam' ? 'steamWhistle' : e.kind === 'freight' ? 'dieselHorn' : e.kind === 'train' ? 'trainHorn' : 'airBrake', { v: e.kind === 'train' ? 0.45 : 0.7 }, e.x, e.z, { ref: 20, max: 250, prio: 2 }); });
-    on('core:mode', (e) => { mode = e.mode || 'play'; applyMode(); if (radio) radio.setActive(radioLive()); syncSources(); ktNow(); });
+    on('core:mode', (e) => { mode = e.mode || 'play'; if (showP) showP.env(mode !== 'play' || document.hidden); applyMode(); if (radio) radio.setActive(radioLive()); syncSources(); ktNow(); });
     on('core:ready', () => setTimeout(() => { booted = true; syncSources(); }, 0));
     on('audio:voice-start', (e) => {
       const c = ytOn(), d = +e.duration || 0; if (c) c.voiceStart(e.id, d); if (flash) flash.voiceStart(e.id, d);
@@ -382,7 +393,7 @@ export default function create() {
     return driving;
   }
   /* הרדיו נשמע לשחקן: ברכב (או בחדר עם רמקול), או באוזניות — בכל מקום */
-  const listening = () => head || inCar();
+  const listening = () => !concert && (head || inCar());
   // (r6-bikes) על אופניים: בלי רדיו ובלי דלתות
   function onBike() {
     try { const vid = P().vehicle ? P().vehicle() : null, v = vid ? V().get(vid) : null; return !!v && SOFT.test(v.type); } catch (e) { return false; }
@@ -548,7 +559,7 @@ export default function create() {
   }
 
   /* הרדיו נשמע: ברכב, באוזניות, ברצף הבדיקה, ובקטע מצולם (סרט הפתיחה — המוזיקה של הסרט) */
-  const radioOn = () => driving || room || head || demoMode || mode === 'cutscene';
+  const radioOn = () => !concert && (driving || room || head || demoMode || mode === 'cutscene');
   /* המלחין נשמע: כמו radioOn, חוץ מ"קול טורבו" במצב פודקאסטים (שם — kolturbo.js) */
   const radioLive = () => radioOn() && !(kt && kt.mutes());
   /* "קול טורבו" נשמעת: ברכב או באוזניות, במצב משחק, התחנה הנוכחית */
@@ -612,8 +623,12 @@ export default function create() {
     /** לולאה במקום שזז או משתנה (מנופי הנמל): המיקום ו-mo (0..1, כמה המנוע עובד) מתעדכנים במקום, בלי הקצאה */
     tune(handle, x, y, z, mo) { const L = loops.get(handle); if (!L) return false; if (L.o.pos) { L.o.pos.x = x; L.o.pos.y = y; L.o.pos.z = z; } L.p.mo = mo; return true; },
     stop(handle) { loops.delete(handle); },
-    /** צליל מתמשך שזז (רכבת): מקום, עוצמה ומהירות ms לידית שכבר מתנגנת. false — הידית לא קיימת (צריך play מחדש) */
-    move(handle, o) { const L = loops.get(handle); if (!L) return false; if (L.o.pos && Number.isFinite(o.x)) { L.o.pos.x = o.x; L.o.pos.y = o.y; L.o.pos.z = o.z; } if (o.volume != null) L.p.v = o.volume; if (o.ms != null) L.p.ms = o.ms; return true; },
+    /** צליל מתמשך שזז (רכבת, הצפירה של הכבאית): מקום, עוצמה ומהירות ms לידית שכבר מתנגנת — או רק x, y, z. false — הידית לא קיימת (צריך play מחדש) */
+    move(handle, o, y, z) {
+      const L = loops.get(handle); if (!L) return false;
+      if (typeof o === 'number') { if (L.o.pos) { L.o.pos.x = o; L.o.pos.y = y; L.o.pos.z = z; } return true; }
+      if (L.o.pos && Number.isFinite(o.x)) { L.o.pos.x = o.x; L.o.pos.y = o.y; L.o.pos.z = o.z; } if (o.volume != null) L.p.v = o.volume; if (o.ms != null) L.p.ms = o.ms; return true;
+    },
     /** מקום שקט: רעשי העיר (רכבים, רוח, ציפורים) יורדים ל-k (0..1) ברכות; 1 — חזרה. לא נוגע בשיחות, בממשק וברדיו */
     quiet(k) { quietK = Math.max(0, Math.min(1, Number.isFinite(+k) ? +k : 1)); if (A && mode === 'play') subLevels(); return quietK; },
     /** מוזיקה כלית של מקום בעולם (מופע המזרקות של מגדל הרקיע, r3-skytower): spec של makeSong (המלחין התזמורתי — בלי שירה),
@@ -633,9 +648,31 @@ export default function create() {
       api.stopMusic(key);
       const g = A.ac.createGain(), s = A.ac.createBufferSource(); g.gain.value = Math.max(0, Math.min(1, +o.volume || 0)); g.connect(A.bus.bus.music);
       s.buffer = buffer; s.connect(g); s.start(A.ac.currentTime + Math.max(0, +o.at || 0), Math.max(0, +o.offset || 0));
-      placed.set(key, { g, player: { stop: () => s.stop() } });
+      placed.set(key, { g, player: { stop: () => s.stop() }, t0: A.ac.currentTime + Math.max(0, +o.at || 0) - Math.max(0, +o.offset || 0) });
       return key;
     },
+    /** ההופעה של פרחי שמיים (missions/actions/ch56_show.js): true — הרדיו והאוזניות שותקים עד הסוף; false — חוזרים */
+    concert(on) { on = !!on; if (on === concert) return; concert = on; listenChanged('concert'); },
+    /** הנגן הגלוי של ההופעה ("שידור חי מהכיכר") — מופע אחד. בלי יוטיוב בבדיקות, אלא אם ‎&yt=1‎ */
+    showPlayer() {
+      if (!showP) showP = createShowPlayer({ memo: ytMemo || createYtMemo(ctx.storage), test: !!ctx.test && !ctx.params.has('yt'), parent: () => (ctx.el && ctx.el.hud) || document.body, volume: musicVol, warn });
+      return showP;
+    },
+    /** קובץ שמע של המקהלה, אם הבעלים שלח ברשות: data/radio/choir_show.bin (mp3 / m4a / ogg בשם הזה), או בחלקים choir_show_0.bin, _1.bin… → AudioBuffer או null. פעם אחת, ונשמר רק עד dropShowFile */
+    showFile() {
+      if (showBuf === undefined) showBuf = (async () => {
+        const L = ctx.data.list ? await Promise.resolve(ctx.data.ready && ctx.data.ready()).then(() => ctx.data.list('radio/choir_show')) : [];
+        if (!L.length || !A) return null;
+        const num = (f) => +((f.match(/_(\d+)\.bin$/) || [])[1] || 0), P2 = await Promise.all(L.slice().sort((a, b) => num(a) - num(b)).map((f) => fetch('./data/' + f).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(f))))));
+        const all = new Uint8Array(P2.reduce((n, b) => n + b.byteLength, 0)); let at = 0; for (const b of P2) { all.set(new Uint8Array(b), at); at += b.byteLength; }
+        return A.ac.decodeAudioData(all.buffer);
+      })().catch((e) => { warn(e); return null; });
+      return showBuf;
+    },
+    dropShowFile() { showBuf = undefined; },
+    showData: () => ctx.data.json('radio/choir.json'),
+    /** באיזו שנייה נמצא החוצץ של placeBuffer (NaN — לא מתנגן) */
+    bufferTime(key) { const p = placed.get(key); return p && p.t0 != null && A && A.ac.state === 'running' ? A.ac.currentTime - p.t0 : NaN; },
     musicVolume(key, v) { const p = placed.get(key); if (p && A) p.g.gain.setTargetAtTime(Math.max(0, Math.min(1, +v || 0)), A.ac.currentTime, 0.25); },
     stopMusic(key) {
       const p = placed.get(key); if (!p) return;
@@ -867,7 +904,7 @@ export default function create() {
       if (!ctx.test || ctx.params.has('kt')) initKt(showsD, ktSongs, recorded);
       const u = () => unlock();
       for (const t of ['pointerdown', 'pointerup', 'keydown', 'touchstart', 'touchend']) { window.addEventListener(t, u, { capture: true, passive: true }); domL.push([window, t, u]); }
-      const vis = () => { const c = ytOn(); if (c) c.setHidden(document.hidden); choirEnv(); if (!A) return; if (document.hidden) A.ac.suspend().catch(() => {}); else health.wake(); };
+      const vis = () => { const c = ytOn(); if (c) c.setHidden(document.hidden); if (showP) showP.env(mode !== 'play' || document.hidden); choirEnv(); if (!A) return; if (document.hidden) A.ac.suspend().catch(() => {}); else health.wake(); };
       document.addEventListener('visibilitychange', vis, true); domL.push([document, 'visibilitychange', vis]);
       if (demoMode) demo = createDemo({ get A() { return A; }, get cars() { return cars; }, get radio() { return radio; }, get shows() { return shows; }, get planes() { return planes; }, api, emit: (t, p) => ctx.emit(t, p), on: (t, f) => ctx.on(t, f), params: ctx.params, envBox });
       perf.t0 = performance.now();

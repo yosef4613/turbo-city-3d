@@ -4,6 +4,7 @@
 // מה מתחלף: הסתרה מאחורי בניינים, ציוני דרך ושלטים (city: occlusion, static_cull), תפאורה לפי טריז הראייה (גם
 // בצל — המפה מצוירת מחדש בכל פעם; הצמחייה מסוננת ב-world/vegetation.js ולא נבדקת כאן), רשת המים והסדר שלה. ‏--only occl|water — רק אחד מהם; --only noise — אותו ציור פעמיים (הרעש של הכלי עצמו).
 // node tests/perf/gpu/low_check.mjs [--n 200] [--seed 1] [--tod 12] [--size 1280x720] [--q high — בלי ההשתקפות במים: היא מתעדכנת לסירוגין] [--out dir] ‏· TC3D_DIST — בנייה אחרת
+// ‏--box x0,z0,x1,z1 — רק באזור הזה (הנמל ושדה התעופה: 1000,2500,2300,3600).
 // הנקודות: אקראיות (זרע קבוע) על כבישי העיר, בגובה של מצלמת מרדף (1.6–9 מ'), וחלק מגבוה (עד 45 מ'); כיוון, הטיה ושדה ראייה אקראיים.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,14 +29,14 @@ const TOL = 6; // פיקסל בודד — סדק בתפר בין שני קירו
 let over = 0, bad = 0, maxBad = 0, c0 = 0, c1 = 0, t0 = 0, t1 = 0, ms = 0, worst = [];
 const BATCH = 10;
 for (let b = 0; b < N; b += BATCH) {
-  const rs = await page.evaluate(({ b, n, SEED, want, only }) => {
+  const rs = await page.evaluate(({ b, n, SEED, want, only, BOX }) => {
     const T = window.__TC3D, R = T.api('render'), W = T.api('world'), C = T.api('city'), step = T.stepOnly || T.step;
     const ren = R.renderer(), gl = ren.getContext(), sc = R.scene(), cam = R.camera(), root = sc.children.find((o) => o.name === 'city'), O = root.userData.occl;
     const w = ren.domElement.width, h = ren.domElement.height;
     let s = (SEED * 7919 + b * 104729) >>> 0; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
     const out = [];
     for (let i = 0; i < n; i++) {
-      let p = null; for (let k = 0; k < 60 && !p; k++) p = C.nearestRoad(200 + rnd() * 3600, 200 + rnd() * 3600, 60);
+      let p = null; for (let k = 0; k < 60 && !p; k++) p = C.nearestRoad(BOX[0] + rnd() * (BOX[2] - BOX[0]), BOX[1] + rnd() * (BOX[3] - BOX[1]), 60);
       if (!p) continue;
       const high = rnd() < 0.15, y = Math.max(0, W.raycastGround(p.x, p.z)) + (high ? 10 + rnd() * 35 : 1.6 + rnd() * rnd() * 7.4);
       const a = rnd() * 6.2832, dy = (rnd() - 0.6) * (high ? 40 : 25), x = p.x + (rnd() - 0.5) * 10, z = p.z + (rnd() - 0.5) * 10, fov = 50 + rnd() * 28;
@@ -59,7 +60,7 @@ for (let b = 0; b < N; b += BATCH) {
       out.push(rec);
     }
     return { out, st: O.stats };
-  }, { b, n: Math.min(BATCH, N - b), SEED, want: !!OUT, only: ONLY });
+  }, { b, n: Math.min(BATCH, N - b), SEED, want: !!OUT, only: ONLY, BOX: arg('--box', '200,200,3800,3800').split(',').map(Number) });
   for (const r of rs.out) {
     c0 += r.c0; c1 += r.c1; t0 += r.t0; t1 += r.t1; ms++;
     if (r.d) { bad++; if (r.d > TOL) over++; maxBad = Math.max(maxBad, r.d); worst.push(r); if (OUT) { const n = `bad_${ms}`; for (const k of ['a', 'b']) fs.writeFileSync(path.join(OUT, `${n}_${k}.png`), Buffer.from(r[k + '0'].split(',')[1], 'base64')); } delete r.a0; delete r.b0; console.log('שונה', ms, JSON.stringify(r)); }

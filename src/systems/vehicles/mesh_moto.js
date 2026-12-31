@@ -223,7 +223,7 @@ export function buildMoto(info, level = 0) {
     for (const [z, front] of [[zF, true], [zR, false]]) for (const sx of SX) wheels.push({ x: sx * wx, y: r, z, r, front, left: sx < 0 });
   } else for (const [z, front] of [[zF, true], [zR, false]]) wheels.push({ x: 0, y: r, z, r, front, left: false });
   const seat = bk === 'scooter' ? scooter(X) : bk === 'bicycle' ? bicycle(X) : bk === 'atv' ? atv(X) : bk === 'horse' ? horse(X) : motorcycle(X); // [y, z] — הישבן של הרוכב
-  if (info.tune && !lod) tuneMoto(X, seat, { sheet, tube });
+  if (info.tune && !lod && bk !== 'horse') tuneMoto(X, seat, { sheet, tube });
   return {
     shell: B.shell.build('paint'), glass: B.glass.build('plain'), detail: B.detail.build('detail'), lights: lightsOf(B.lights),
     glows, wheels, S: null, door: null, flame: null, seat,

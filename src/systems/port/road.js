@@ -163,6 +163,7 @@ export function createRoad(E, sim, opts) {
   const isRoad = (t) => t.mode === 'go' || t.mode === 'back';
 
   // ---------- צעד ----------
+  let room = 0; // רווח נוסף מאחורי השחקן בזמן שהוא מתיישר מתחת למנוף: עברו את הסימון — ויש לאן לחזור (קודם המשאית שמאחור נעצרה על הסימון עצמו, והמשמרת אבדה)
   let pushed = 0; // כמה פעמים שוחררה נעילה בכניסה
   function gapAhead(t) { // בחצר: משאיות אחרות, השחקן, ורכבים אמיתיים על הדרך
     const fx = Math.sin(t.h), fz = -Math.cos(t.h);
@@ -177,7 +178,7 @@ export function createRoad(E, sim, opts) {
       if (o < 2.2 && cs) for (let i = 0; i < cs.length; i++) { const c = cs[i], d = c.s - (c.len || 4.8) / 2 - me - t.front; if (d > -2 && d < g && !mine(c, t)) g = d; }
     }
     const pl = opts.playerAt();
-    if (pl) { const dx = pl.x - t.x, dz = pl.z - t.z, al = dx * fx + dz * fz, la = Math.abs(-dx * fz + dz * fx); if (al > 0 && al < 26 && la < 2.6) g = Math.min(g, al - t.front - 1.8 - (pl.half || 0)); }
+    if (pl) { const dx = pl.x - t.x, dz = pl.z - t.z, al = dx * fx + dz * fz, la = Math.abs(-dx * fz + dz * fx); if (al > 0 && al < 26 && la < 2.6) g = Math.min(g, al - t.front - 1.8 - (pl.half || 0) - (t.leg.kind === 'port' ? room : 0)); }
     return g;
   }
   // הכביש שאליו משתלבים (או שחוצים) פנוי?
@@ -380,7 +381,6 @@ export function createRoad(E, sim, opts) {
       link(t);
     }
     if (idle) for (const d of drops.live) if ((d.x - focus.x) ** 2 + (d.z - focus.z) ** 2 < 160000) { idle = false; break; }
-    if (idle) for (const r of rigs.list) if (!r.own || (r.x - focus.x) ** 2 + (r.z - focus.z) ** 2 < 78400) { idle = false; break; } // ראש תורן של השחקן או של התנועה, או פריקה שרואים
     idleK = close ? 8 : 16;
     rigs.step();
     for (const d of flat) { if (d.leg.bay && d.leg.bay.t >= 0) bay(d.leg.bay, dt1); const q = d.leg.st; if (q && (q.t >= 0 || q.x == null || q.pile.length > 1)) stacker(d.leg, dt1, focus); } // עומדת בלי עבודה — כבר במקומה
@@ -436,7 +436,7 @@ export function createRoad(E, sim, opts) {
   }
 
   return {
-    step, acc, trucks, dests, rigs, drops, legs: all, bays, homes, opp: () => (port ? port.opp.lane : null), pushed: () => pushed,
+    step, setRoom: (m) => { room = m; }, acc, trucks, dests, rigs, drops, legs: all, bays, homes, opp: () => (port ? port.opp.lane : null), pushed: () => pushed,
     yardCars() { yc.length = 0; for (const t of trucks) if (t.vid && !t.agent) yc.push(t); return yc; }, port: () => port,
     ready: () => ready, laneAt,
     onDrop(a) { const t = a.haul; if (t && t.agent === a) { let g = null; try { g = V().get(t.vid); } catch { /* */ } if (g && g.driver === 'player') { a.haul = null; lost(t); return; } t.agent = null; t.vid = null; t.cool = 3; } a.haul = null; },

@@ -20,12 +20,15 @@ export function createLive({ ctx, cfg, call, money, change, hold }) {
   let carry = null;           // הארגז שביד
   let work = 0, choiceId = null, placeKey = '';
   let list = [], menKey = '', shown = false, greetAt = new Map(), clock = 0;
+  const stand = new Map(); // עסק → איפה העובד עומד ואיך הוא נראה (מחשבים שוב רק כשהסניף הקרוב מתחלף)
   const fmt = new Intl.NumberFormat('he-IL');
   const nis = (n) => '₪' + fmt.format(Math.round(n));
   const absHour = () => (ctx.clock.day - 1) * 24 + Math.floor(ctx.clock.tod);
   const toast = (t, kind = 'info', icon = 'shop', ms = 5200) => call('ui', 'toast', t, { kind, icon, ms });
   const rand = () => { seed = (Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 13), 0x297a2d39); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; };
-  const income = (id) => hold.income(hold.by.get(id));
+  const income = (id) => hold.unit(hold.by.get(id)); // הכנסה של סניף אחד: האירוע קורה בסניף, לא ברשת כולה
+  /** הדלת של הסניף שבו האירוע */
+  const evDoor = () => hold.doorOf(ev.id, ev.bid);
   /** התשלום על אירוע: סכום קבוע ועוד כמה שעות הכנסה — כדי שגם במכולת קטנה ישתלם לעצור */
   const worth = (id, r) => Math.round((r.base + r.income * income(id)) / 10) * 10;
   const foot = () => call('player', 'mode') === 'foot';
@@ -55,8 +58,8 @@ export function createLive({ ctx, cfg, call, money, change, hold }) {
   function show() {
     hide();
     if (!ev) return;
-    const a = hold.by.get(ev.id);
-    V = { meshes: [], key: ev.id + ev.kind };
+    const a = { ...hold.by.get(ev.id), door: evDoor() };
+    V = { meshes: [], key: ev.id + ev.kind, door: a.door };
     const add = (m) => { V.meshes.push(m); call('render', 'add', m); return m; };
     if (ev.kind === 'delivery') {
       V.pile = pick(a, [[4.8, 1.6], [-4.8, 1.6], [4.6, 0.2], [-4.6, 0.2], [2.6, 0]]);
@@ -98,37 +101,46 @@ export function createLive({ ctx, cfg, call, money, change, hold }) {
   }
   const hash = (s) => { let h = 5; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return (h % 9000) + 1; };
   function people(force) {
-    const W = open() ? hold.list.filter((a) => hold.biz[a.id].w && hold.biz[a.id].owned) : [];
-    const key = W.map((a) => a.id + hold.biz[a.id].w).join() + (V && V.man ? '|' + ev.id + ev.t0 : '');
+    // לכל עסק עובד אחד ברחוב: ליד הסניף שלך הקרוב לשחקן
+    const W = [], p = open() && call('player', 'position');
+    if (p) for (const a of hold.list) if (hold.biz[a.id].w && hold.biz[a.id].owned) { const q = hold.nearestOwned(a.id, p); if (q) W.push({ id: a.id, bid: q.bid, door: [q.x, q.z, q.nx, q.nz] }); }
+    const key = W.map((a) => a.id + '@' + a.bid + hold.biz[a.id].w).join() + (V && V.man ? '|' + ev.id + ev.t0 : '');
     if (key === menKey && !force) return;
     menKey = key;
     list.length = 0;
-    for (const a of W) { const q = pick(a, [[2.75, 0.1], [-2.75, 0.1], [2.2, 0.4]]); list.push({ ...q, id: a.id, look: look(hash(a.id + hold.biz[a.id].w), true) }); }
+    for (const a of W) {
+      const k = a.id + '@' + a.bid, w = hold.biz[a.id].w, old = stand.get(a.id);
+      if (!old || old.k !== k || old.w !== w) stand.set(a.id, { k, w, q: { ...pick(a, [[2.75, 0.1], [-2.75, 0.1], [2.2, 0.4]]), id: a.id, look: old && old.w === w ? old.q.look : look(hash(a.id + w), true) } });
+      list.push(stand.get(a.id).q);
+    }
     if (V && V.man) list.push({ ...V.man, look: look(hash(ev.id + ev.t0), false) });
     call('peds', 'setGuests', list);
   }
 
   // ---------- האירוע ----------
   function choose() {
-    const own = hold.list.filter((a) => a.group === 'biz' && hold.biz[a.id].owned && D.shops[a.id]);
-    if (!own.length) return null;
     const p = call('player', 'position') || { x: 0, z: 0 };
-    const w = own.map((a) => (Math.hypot(a.door[0] - p.x, a.door[1] - p.z) < 450 ? 3 : 1));
+    const own = hold.list.filter((a) => a.group === 'biz' && hold.biz[a.id].owned && D.shops[a.id] && hold.nearestOwned(a.id, p));
+    if (!own.length) return null;
+    const at = own.map((a) => hold.nearestOwned(a.id, p)); // בסניף שלך הקרוב לשחקן
+    const w = at.map((q) => (Math.hypot(q.x - p.x, q.z - p.z) < 450 ? 3 : 1));
     let r = rand() * w.reduce((x, y) => x + y, 0), i = 0;
     while (i < own.length - 1 && (r -= w[i]) > 0) i++;
     const id = own[i].id, wk = hold.biz[id].w;
     const k = { delivery: 1, fault: wk === 'careful' ? D.careful : 1, customer: wk === 'kind' ? 1.8 : 1 };
     r = rand() * (k.delivery + k.fault + k.customer);
-    return { id, kind: r < k.delivery ? 'delivery' : r < k.delivery + k.fault ? 'fault' : 'customer' };
+    return { id, bid: at[i].bid, kind: r < k.delivery ? 'delivery' : r < k.delivery + k.fault ? 'fault' : 'customer' };
   }
   const TEXT = {
     delivery: (id) => `הגיעו ${D.shops[id].goods} ומחכים על המדרכה. צריך להכניס אותם`,
-    fault: (id) => `${D.shops[id].fault[0]}. עד התיקון נכנסת רק חצי מההכנסה`,
+    fault: (id) => `${D.shops[id].fault[0]}. עד התיקון נכנסת רק חצי מההכנסה${hold.have(hold.by.get(id)) > 1 ? ' של הסניף הזה' : ''}`,
     customer: () => 'לקוח גדול מחכה לך ליד הדלת ורוצה לסגור איתך מחיר',
   };
-  function start(id, kind) {
+  function start(id, kind, bid) {
     if (ev) finish(null);
-    ev = { id, kind, t0: absHour(), left: kind === 'delivery' ? D.delivery.crates : 0 };
+    if (bid == null || !hold.mine(id, bid)) bid = (hold.nearestOwned(id, call('player', 'position') || { x: 0, z: 0 }) || {}).bid;
+    if (bid == null) return false; // רק הסניף שבקניון: אין מדרכה לפני הדלת
+    ev = { id, bid, kind, t0: absHour(), left: kind === 'delivery' ? D.delivery.crates : 0 };
     show();
     toast(`${hold.by.get(id).name}: ${TEXT[kind](id)}`, 'warn', kind === 'fault' ? 'wrench' : 'shop', 7000);
     ctx.emit('business:event', { id, kind });
@@ -245,7 +257,7 @@ export function createLive({ ctx, cfg, call, money, change, hold }) {
   const technician = () => Math.max(10, Math.round((income(ev.id) * D.fault.technician) / 10) * 10);
   const api = {
     /** האירוע הפעיל: {id, kind, name, text, x, z, slow, technician?} או null */
-    businessEvent: () => (ev ? { id: ev.id, kind: ev.kind, name: hold.by.get(ev.id).name, text: TEXT[ev.kind](ev.id), x: hold.by.get(ev.id).door[0], z: hold.by.get(ev.id).door[1], left: ev.left, technician: ev.kind === 'fault' ? technician() : null } : null),
+    businessEvent: () => (ev ? { id: ev.id, kind: ev.kind, name: hold.by.get(ev.id).name, text: TEXT[ev.kind](ev.id), x: evDoor()[0], z: evDoor()[1], bid: ev.bid, left: ev.left, technician: ev.kind === 'fault' ? technician() : null } : null),
     /** טכנאי מהטלפון: מתקן מרחוק תמורת 3 שעות הכנסה */
     callTechnician() {
       if (!ev || ev.kind !== 'fault' || money() < technician()) return false;
@@ -256,19 +268,19 @@ export function createLive({ ctx, cfg, call, money, change, hold }) {
       return true;
     },
     /** לבדיקות ולסיפור: להתחיל אירוע בעסק שבבעלותך */
-    startBusinessEvent: (id, kind) => (D && TEXT[kind] && D.shops[id] && hold.api.own(id) ? start(id, kind) : false),
+    startBusinessEvent: (id, kind, bid) => (D && TEXT[kind] && D.shops[id] && hold.api.own(id) ? start(id, kind, bid) : false),
   };
 
   return {
     api,
-    async init() { D = await ctx.data.json('economy/events.json'); hold.setSlow((id) => (D && ev && ev.id === id && ev.kind !== 'customer' ? D.slow : 1)); },
+    async init() { D = await ctx.data.json('economy/events.json'); hold.setSlow((id) => (D && ev && ev.id === id && ev.kind !== 'customer' ? 1 - (1 - D.slow) / Math.max(1, hold.have(hold.by.get(id))) : 1)); }, // התקלה עוצרת סניף אחד
     hour() {
       if (!D) return;
       const h = absHour();
       for (const b of back.filter((x) => x.at <= h)) if (hold.api.own(b.id)) { const n = worth(b.id, D.customer.gift.back); hold.toTill(b.id, n); toast(`${hold.by.get(b.id).name}: הלקוח הגדול חזר וקנה שוב · ${nis(n)} בקופה`, 'ok', 'person'); }
       back = back.filter((x) => x.at > h);
       if (ev) {
-        if (!hold.api.own(ev.id)) finish(null);
+        if (!hold.mine(ev.id, ev.bid)) finish(null);
         else if (h - ev.t0 >= D.expireHours && !carry && !(work > 0)) {
           const n = hold.by.get(ev.id).name, k = ev.kind;
           finish(null);
@@ -279,9 +291,9 @@ export function createLive({ ctx, cfg, call, money, change, hold }) {
       if (gap > 0) gap--;
       if (gap > 0 || !open() || busy()) return;
       const c = choose();
-      if (c) start(c.id, c.kind);
+      if (c) start(c.id, c.kind, c.bid);
     },
-    changed() { if (ev && !hold.api.own(ev.id)) finish(null); if (D) people(); },
+    changed() { if (ev && !hold.mine(ev.id, ev.bid)) finish(null); if (D) people(); },
     /** פעם ברבע שנייה */
     slowStep() {
       if (!D) return;
@@ -306,7 +318,7 @@ export function createLive({ ctx, cfg, call, money, change, hold }) {
       if (!V || !V.fx) return;
       clock = ctx.clock.t;
       {
-        const m = V.fx, [, , nx, nz] = hold.by.get(ev.id).door, c = Math.cos(V.wall.h), s = Math.sin(V.wall.h);
+        const m = V.fx, [, , nx, nz] = V.door, c = Math.cos(V.wall.h), s = Math.sin(V.wall.h);
         if (V.fxKind === 'box') { m.position.set(V.wall.x + nx * 0.1, V.fxY + 1.82, V.wall.z + nz * 0.1); m.visible = Math.sin(clock * 7) > 0; }
         else { const k = (clock * 1.7) % 1; m.position.set(V.wall.x + 0.42 * c - 0.12 * s, V.fxY + 1.4 - 1.1 * k * k, V.wall.z + 0.42 * s + 0.12 * c); }
         m.rotation.y = -V.wall.h;
@@ -321,7 +333,8 @@ export function createLive({ ctx, cfg, call, money, change, hold }) {
       if (Number.isFinite(s.seed)) seed = s.seed >>> 0;
       if (Array.isArray(s.back)) back = s.back.filter((b) => b && hold.by.has(b.id) && Number.isFinite(b.at));
       const e = s.ev;
-      if (D && e && D.shops[e.id] && TEXT[e.kind] && hold.api.own(e.id)) ev = { id: e.id, kind: e.kind, t0: Number(e.t0) || absHour(), left: e.kind === 'delivery' ? Math.max(1, Math.min(D.delivery.crates, e.left | 0)) : 0 };
+      if (D && e && D.shops[e.id] && TEXT[e.kind] && hold.api.own(e.id)) ev = { id: e.id, bid: hold.mine(e.id, e.bid) ? e.bid : (hold.nearestOwned(e.id, { x: 0, z: 0 }) || {}).bid, kind: e.kind, t0: Number(e.t0) || absHour(), left: e.kind === 'delivery' ? Math.max(1, Math.min(D.delivery.crates, e.left | 0)) : 0 };
+      if (ev && ev.bid == null) ev = null;
       show(); people(true);
     },
     info: () => ({ ev: ev ? ev.id + ':' + ev.kind + ':' + ev.left : null, choice: choiceId, gap, people: list.length, shown, carry: !!carry, work: work > 0, spot: V ? V.pile && !carry ? V.pile : V.drop || V.spot || V.man : null }),

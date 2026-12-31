@@ -515,7 +515,9 @@ B.ribbon = () => {
 // kind — שם הבנאי; opts — לפי הבנאי (label, brand, shape, size, fragile, text...)
 Object.assign(B, KIT_PROPS);
 // חפצים של פרק (actions/ch<N>*.js): registerProps({ wrench: (o) => ({group, size, height, dispose}) })
-export function registerProps(o) { Object.assign(B, o); }
+// שני חפצים באותו שם: השני היה דורס את הראשון בשקט, ורק אחרי שהקוד שלו נטען (הטלסקופ של h1.s11 מול זה של סיפורי הצד). הראשון נשאר, והשגיאה נראית בבדיקות
+function reg(kind, fn) { if (B[kind] && B[kind] !== fn) { console.error(`[missions] חפץ בשם "${kind}" כבר רשום — צריך שם אחר`); return; } B[kind] = fn; }
+export function registerProps(o) { for (const k of Object.keys(o)) reg(k, o[k]); }
 export function makeProp(kind, opts = {}) {
   const fn = B[kind] || B.parcel;
   const p = fn({ ...opts, kind: opts.kind || kind });
@@ -538,4 +540,4 @@ export function makeProp(kind, opts = {}) {
 }
 export const PROP_KINDS = Object.keys(B);
 // חפצים של פרק (ch<N>_props.js): registerProp('kind', (opts) => ({ group, size, height, dispose })) — ואז הם עובדים בכל סוגי השלבים
-export const registerProp = (kind, fn) => { B[kind] = fn; };
+export const registerProp = reg;

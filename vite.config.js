@@ -3,6 +3,7 @@
 //   וקוד המשחק בקובץ משלו. tools/check_build.mjs נכשל אם משהו עובר את הגבול.
 // - התיקייה data/ (נתוני העולם, הסיפור, הקולות המקודדים) לא נארזת ב-JS: בפיתוח היא מוגשת מהמאגר,
 //   ובבנייה מועתקת ל-dist/data, עם data/manifest.json שמונע בקשות לקבצים שאינם קיימים (בלי 404 בקונסול).
+import { createHash } from 'node:crypto';
 import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -54,13 +55,14 @@ function dataPlugin() {
       });
     },
     generateBundle() {
-      const files = listData();
+      const files = listData(), sum = createHash('sha1'); // v — טביעת הנתונים: תוצאות שנשמרות בין פתיחות (core/boot_cache.js) מתחלפות כשהם משתנים
       for (const f of files) {
-        this.emitFile({ type: 'asset', fileName: 'data/' + f, source: scrubJson(f, fs.readFileSync(path.join(DATA, f))) });
+        const raw = fs.readFileSync(path.join(DATA, f)); sum.update(f).update(raw);
+        this.emitFile({ type: 'asset', fileName: 'data/' + f, source: scrubJson(f, raw) });
       }
       // מחושב מנתוני העולם בכל בנייה (tools/bake_world.mjs), כדי שהמשחק לא יחשב בכל עלייה
       for (const { file, source } of bakeWorld(DATA)) { this.emitFile({ type: 'asset', fileName: 'data/' + file, source }); files.push(file); }
-      this.emitFile({ type: 'asset', fileName: 'data/manifest.json', source: JSON.stringify({ files }) });
+      this.emitFile({ type: 'asset', fileName: 'data/manifest.json', source: JSON.stringify({ v: sum.digest('hex').slice(0, 12), files }) });
     },
   };
 }

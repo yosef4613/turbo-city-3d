@@ -28,7 +28,7 @@ try {
     const tabs = await G.ev(() => [...document.querySelectorAll('.set-nav [data-tab]')].map((e) => e.dataset.tab)); for (const t of tabs) { await G.page.locator(`.set-nav [data-tab="${t}"]`).click(); await both('הגדרות ' + t, '.tcui .menu'); }
     await G.key('KeyE', 6); ok('E חוזר להפסקה', (await ui()).menu === 'pause'); await G.key('KeyE', 6); await G.wait(150); ok('E שוב חוזר למשחק', !(await ui()).menu && (await G.ev(() => window.__TC3D.api('core').mode())) === 'play');
     await G.key('F1', 6); await both('F1', '.tcui .helpscr'); await G.key('Escape', 6); await G.wait(250); ok('Esc סוגר את F1', await G.ev(() => !document.querySelector('.helpscr.on')));
-    await G.key('KeyM', 8); ok('M פותח מפה', (await ui()).open === 'map'); await both('מפה'); await G.key('Escape', 6); ok('Esc סוגר את המפה', !(await ui()).open); ok('אין שגיאות (מסכים)', !G.errors.length, list(G.errors)); await G.page.close();
+    await G.key('KeyM', 8); ok('M פותח מפה', (await ui()).open === 'map'); await G.wait(700); /* העיגול נעלם בהדרגה */ await both('מפה'); await G.key('Escape', 6); ok('Esc סוגר את המפה', !(await ui()).open); ok('אין שגיאות (מסכים)', !G.errors.length, list(G.errors)); await G.page.close();
   }
   if (want('phone')) {
     const G = await open(L), ui = () => G.ev(() => { const u = window.__TC3D.state().ui; return { open: u.open, app: u.phoneApp }; });

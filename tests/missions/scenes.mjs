@@ -23,7 +23,7 @@ const SIDE3 = ['118.open', '118.sale', 'air.healA', 'air.healB', 'bus5.stop', 'b
 const want = (k) => !storyIds.length && !sideIds.length && (!only.length || only.includes(k));
 const shots = !argv.includes('--no-shots');
 const DIST = path.resolve(arg('dist') || process.env.TC3D_DIST || path.join(ROOT, 'dist'));
-if (!arg('dist')) {
+if (!arg('dist') && !argv.includes('--no-build')) {
   const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'warn'], { cwd: ROOT, stdio: 'inherit' });
   if (b.status !== 0) { console.error('הבנייה נכשלה'); process.exit(1); }
 }

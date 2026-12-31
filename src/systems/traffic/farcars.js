@@ -367,7 +367,7 @@ function* silhouetteGen(o, a, dbg = null) {
     const P = lg.attributes.position, G = lg.attributes.aGrp;
     for (let i = 0; i < P.count; i++) {
       if ((i & 255) === 255) yield;
-      const g = Math.round(G.getX(i)), z = P.getZ(i);
+      const g = Math.round(G.getX(i) % 100), z = P.getZ(i);
       if (!(g === 0 && z < 0) && !(g === 1 && z > 0)) continue;
       const x = Math.abs(P.getX(i)), y = P.getY(i), e = lb[g];
       if (x < e[0]) e[0] = x; if (x > e[1]) e[1] = x; if (y < e[2]) e[2] = y; if (y > e[3]) e[3] = y;
@@ -536,7 +536,7 @@ export function createFarCars({ ctx, root, isSiren }) {
     U.uTail.value = on ? 1.1 : 0;
     U.uWin.value = night ? 1.6 : 0.04;
     used = 0;
-    if (cam && low) {
+    if (cam) {
       cam.updateMatrixWorld();
       _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
       _fr.setFromProjectionMatrix(_pm, cam.coordinateSystem, cam.reversedDepth);
@@ -570,6 +570,9 @@ export function createFarCars({ ctx, root, isSiren }) {
         }
         continue;
       }
+      // רחוק ומחוץ לתמונה: לא נכתב לשכבה בכלל (מטריצה, צבע והעלאה לכרטיס), ובכל האיכויות. כשהוא נכנס לתמונה — באותו פריים
+      _sph.center.set(p.x, p.y + a.hgt * 0.5, p.z); _sph.radius = a.len * 0.5 + CULL_PAD;
+      if (geoOf.has(a.type) && !_fr.intersectsSphere(_sph)) { o.visible = false; continue; }
       let gid = geoOf.get(a.type);
       // צללית שעוד לא מוכנה: נבנית במנות בעבודה הדחויה (prepare; r2-perf1 — לא בתוך הפריים) ועד אז הרכב נשאר מלא.
       // בלי ctx.defer — כאן, אחת בכל פריים לכל היותר

@@ -71,7 +71,7 @@ try {
   ok('שמירה וטעינה: הרכבים והכסף נשארים', sv.a === sv.b && sv.m === sv.m2, sv);
   // ---------- נסיעת מבחן ----------
   await ev(async () => { if (H.P.mode() === 'drive') H.P.exit(); H.T.step(40); await H.R.enter('dealer', { force: true }); H.T.step(10); });
-  const m2 = await ev(() => H.E.money()); await at(10.9, -5.2); const nr = await ev(() => H.R.near()); await ev(() => H.T.input.tap('action')); await wait(500); await press('Digit2'); for (let i = 0; i < 12; i++) { await wait(150); await ev(() => H.T.step(12)); }
+  const m2 = await ev(() => H.E.money()); await at(10.9, -5.2); const nr = await ev(() => H.R.near()); await ev(() => H.T.input.tap('action')); await wait(500); await press('Digit2'); await press('KeyF'); for (let i = 0; i < 12; i++) { await wait(150); await ev(() => H.T.step(12)); }
   const t1 = await ev(() => ({ ...H.st(), v: H.P.vehicle() && H.V.get(H.P.vehicle()).type })); ok('נסיעת מבחן: יושבים ברכב בחוץ, בלי תשלום', t1.mode === 'drive' && t1.room === 'out' && t1.money === m2, { nr, t1 });
   // שומרים באמצע נסיעת מבחן (או סוגרים את הדף): אחרי הטעינה — ברגל ליד הדלת, בלי רכב הסוכנות
   const mid = await ev(() => { H.T.save('testdrive'); const d = JSON.parse(localStorage['tc3d.save.testdrive']).systems.player; return { d, still: H.P.mode() }; });

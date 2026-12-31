@@ -17,6 +17,7 @@ async function pump() {
 self.onmessage = async (ev) => {
   const d = ev.data;
   if (d.put) { for (const [id, buf] of d.put) { M.set(id, { buf, z: false }); Q.push(id); } pump(); }
+  if (d.take) { for (const id of d.take) { const e = M.get(id); M.delete(id); let buf = null; if (e) { try { buf = e.z ? await unzip(e.buf) : e.buf; } catch { buf = null; } } self.postMessage({ id, buf }, buf ? [buf] : []); } self.postMessage({ took: d.key }); }
   if (d.drop) for (const id of d.drop) M.delete(id);
   if (d.get) {
     Q.length = 0;

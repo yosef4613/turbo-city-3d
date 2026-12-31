@@ -20,7 +20,7 @@ const d = await ev(async () => { const R = window.__AQ.R, F = H.T.api('fishing')
 ok('תורמים דג מהצידנית, וגם מין של "תפוס ושחרר"', d.opts.length === 2 && d.c[0] - d.c[1] === 1 && d.st === 2 && d.paid === 240 && d.again === 'string', JSON.stringify(d));
 const sv = await ev(async () => { H.RM.exit ? H.RM.exit() : 0; await H.until(() => !H.RM.inside(), 60); const o = H.T.api('city').rooms().mem('aquarium'); return { mem: Object.keys(o.donated || {}), pup: H.P.puppetOn(), ctl: H.P.controlEnabled() }; });
 ok('התרומות נשמרות אחרי היציאה, והשליטה חוזרת', sv.mem.length === 2 && !sv.pup && sv.ctl, JSON.stringify(sv));
-const b = await ev(() => { const E = H.T.api('economy'), g = () => E.businesses().find((q) => q.id === 'co_aqua'), x = g(); H.T.emit('story:chapter', { chapter: 6 }); E.add(500000, 'test');  const r = E.buyBusiness('co_aqua', { force: true }); return { price: x && x.price, walkin: x && x.walkin, r, owned: g().owned, av: x.available, reason: x.reason }; });
+const b = await ev(() => { const E = H.T.api('economy'), g = () => E.businesses().find((q) => q.id === 'co_aqua'), x = g(); E.unlock('garage'); /* כמו אחרי משימה 2 */ H.T.emit('story:chapter', { chapter: 6 }); E.add(500000, 'test');  const r = E.buyBusiness('co_aqua'); return { price: x && x.price, walkin: x && x.walkin, r, owned: g().owned, av: g().available, reason: g().reason, why: E.whyNot('co_aqua'), m: E.money() }; });
 ok('נכס לקנייה', b.price > 0 && b.walkin === 'aquarium' && b.owned, JSON.stringify(b));
 ok('בלי שגיאות', !errors.length, errors.slice(0, 3).join(' | '));
 await browser.close(); server.close(); console.log(bad ? `נכשלו ${bad}` : 'הכול עבר'); process.exit(bad ? 1 : 0);
