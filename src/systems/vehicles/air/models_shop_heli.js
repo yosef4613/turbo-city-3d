@@ -13,7 +13,9 @@ export function blade(r0, R, c, th, tag, tipTag, { tw = 0.16, droop = 0.02, swee
 }
 export function ringDisc(r0, r1, seg, ax, at, tag, cone = 0) { return lathe([[r1, cone], [r0, 0]], { ax, at, seg, tag }); }
 
-export function heliTour() {
+/** v — גרסה (מסוק המשטרה, models_r9_heli_big.js): { paint(f, H) במקום הפסים, from: תגי הצבע שקווי הדלתות עוברים עליהם } */
+export function heliTour(v) {
+  const ln = v ? { from: v.from } : {};
   const H = new Part();
   const f = body([
     [-3.3, 0.99, 2.12, 0.56, 1.22, 2.2], [-2.2, 1.05, 2.32, 0.54, 1.27, 2.3], [-0.8, 1.07, 2.42, 0.54, 1.32, 2.5], [0.4, 1.01, 2.43, 0.6, 1.38, 2.5],
@@ -28,13 +30,15 @@ export function heliTour() {
   f.cut([[-0.028, 0.9], [0.028, 0.9], [0.028, 2.6], [-0.028, 2.6]], FRONT, 'paint', { from: ['glass'], ok: (c) => c[2] < -1.3 });
   H.add(f.lining(-3.4, 1.0));
   // הפס: עולה מתחת לתא, גולש לקורת הזנב
+  if (v) v.paint(f, H); else {
   const flow = [[-3.32, 0.84], [-2.4, 0.76], [-1.2, 0.77], [-0.2, 0.88], [0.7, 1.14], [1.5, 1.6], [2.3, 1.98], [3.4, 2.1], [4.8, 2.12], [6.2, 2.12]];
   const fl = flowing(flow, 22, [0.06, 0.12, 0.2, 0.28, 0.36, 0.4, 0.3, 0.2, 0.17, 0.16]); f.line(fl.pts, fl.w, SIDE, 'accent');
   const f2 = flowing([[-0.4, 0.67], [0.7, 0.86], [1.6, 1.32], [2.4, 1.74], [3.4, 1.93]], 12, [0.02, 0.06, 0.07, 0.05, 0.02]); f.line(f2.pts, f2.w, SIDE, 'accent');
+  }
   // זכוכית: שמשה ענקית שעוטפת את החרטום, חלונות סנטר, דלתות עם חלון כמעט מלא
   const door1 = round([[-2.46, 0.7], [-1.3, 0.66], [-1.3, 2.3], [-1.74, 2.3], [-2.47, 1.04]], 0.1, 3), door2 = round([[-1.24, 0.66], [0.12, 0.72], [0.12, 2.3], [-1.24, 2.3]], 0.1, 3);
-  f.line(door1, 0.014, SIDE, 'line', { closed: true }); f.line(door2, 0.014, SIDE, 'line', { closed: true });
-  f.line([[1.35, 0], [1.35, 3]], 0.012, SIDE); f.line([[2.95, 1.5], [2.95, 2.6]], 0.02, SIDE); f.line([[5.9, 1.5], [5.9, 2.6]], 0.014, SIDE);
+  f.line(door1, 0.014, SIDE, 'line', { closed: true, ...ln }); f.line(door2, 0.014, SIDE, 'line', { closed: true, ...ln });
+  f.line([[1.35, 0], [1.35, 3]], 0.012, SIDE, 'line', ln); f.line([[2.95, 1.5], [2.95, 2.6]], 0.02, SIDE, 'line', ln); f.line([[5.9, 1.5], [5.9, 2.6]], 0.014, SIDE, 'line', ln);
   // עמוד אמצע דק בשמשה
   H.add(f.simplify()); H.add(f.wall(0.98, -1));
   // תא: רצפה, לוח מחוונים, מושבים
