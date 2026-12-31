@@ -114,6 +114,7 @@ export default function createPlayer() {
   // r4-inside-towers: "מרפסת" גבוהה בעולם האמיתי (גג המלון, מרפסת המגדלור, גשר התאומים): כל עוד היא פעילה, יוסף עומד רק עליה.
   // { ground(x, z) → גובה או null (מחוץ למרפסת — נעצרים בקצה, כמו בשפת המים) } — rooms/highdeck.js
   let platform = null, platY = null;
+  let aloft = null; // r9-sky: יוסף במצנח, בסל או בספינת האוויר — המקום שלו נקבע במערכת sky, והוא לא הולך ולא נופל
   let testHole = null; // רק ב-?test (tests/player/unstuck.mjs): "בור" בקרקע — מדמה נפילה מתחת לשטח
   // (r4-bridges) y — גובה הרגליים של מי ששואל: סיפון שגבוה מהן ביותר מ-2.2 מ' הוא "תקרה" — עומדים על מה שמתחתיו (קודם: קפיצה אל הגשר)
   // (r4-fortress) yIn — הגובה לבחירת הרצפה במקום עם כמה מפלסים (המצלמה: הגובה שלה, לא של השחקן); בלי גובה — מפלס הכניסה
@@ -469,6 +470,7 @@ export default function createPlayer() {
     const Va = V(), old = vid, r = Va.air.canExit(old);
     if (!r.ok) {
       pendingExit = false;
+      if (ctx.api('sky').tryJump(old)) return true; // r9-sky: מצנח על הגב — קופצים
       if (simT - airToastT > 1.5) { airToastT = simT; ctx.api('ui').toast(r.why, { kind: 'warn', ms: 2600 }); }
       ctx.emit('player:exit-blocked', { vid: old, reason: 'air' });
       return false;
@@ -558,6 +560,7 @@ export default function createPlayer() {
   function teleport(x, z, heading = 0, y = undefined) { // y — המפלס (רק במקום עם כמה מפלסים)
     stg.go = false;
     guided = null;
+    if (aloft) { aloft = null; ctx.emit('sky:cut', {}); } // r9-sky: מישהו העביר אותו (מפה, משימה) באמצע האוויר — המצנח, הסל או הספינה משתחררים
     if ((state === 'drive' || state === 'enter') && vid) {
       if (state === 'enter') { state = 'drive'; approach = null; setDoor(V(), vid, 0); }
       V().teleport(vid, { x, z, heading });
@@ -672,7 +675,8 @@ export default function createPlayer() {
 
   // ---------- api ----------
   const api = {
-    mode: () => (state === 'drive' || state === 'enter' ? 'drive' : 'foot'),
+    // 'sky' (r9-sky) — במצנח, בסל, בספינת האוויר או על גג אחרי נחיתה: לא 'foot', אחרת דלתות, רכבות וחיות שמתחתיו מגיבות אליו
+    mode: () => (state === 'drive' || state === 'enter' ? 'drive' : aloft || (platform && platform.sky) ? 'sky' : 'foot'),
     position,
     positionInto: (o) => (o ? positionInto(o) : null),
     vehicle: () => (state === 'drive' || state === 'enter' ? vid : null),
@@ -691,6 +695,14 @@ export default function createPlayer() {
     },
     setPlatform(p) { platform = p || null; platY = null; return !!platform; },
     platform: () => !!platform,
+    /** r9-sky: באוויר בלי כלי רכב. o — אובייקט חי {x, y, z, heading, speed, safe() → {x, z, heading}} שהמערכת מעדכנת; null — חזרה להליכה (מהמקום של teleport) */
+    setAloft(o) { aloft = o || null; if (aloft) { if (state !== 'foot') dropVehicle(false); foot.grounded = true; foot.vy = 0; foot.speed = 0; foot.slide = null; guided = null; } else { foot.y = ground(foot.x, foot.z); foot.grounded = true; savePrev(foot); } return !!aloft; },
+    aloft: () => !!aloft,
+    /** יוצאים מכלי טיס באוויר (קפיצה): הכלי נשאר באוויר, והקורא ממשיך ב-setAloft */
+    leaveAir() { const old = vid, v = old && V().get(old); if (!v || !isAir(v) || state !== 'drive') return null; dropVehicle(false); lastVid = null; const i = mine.indexOf(old); if (i >= 0) mine.splice(i, 1); return old; },
+    /** אפשר לעמוד כאן? (לא מים, לא בתוך בניין) */
+    canStand: (x, z) => !rescue.badSpot(x, z) && !env.water(x, z),
+    roadSpot: (x, z) => rescue.roadSpot(x, z, true),
     exit: () => exit(),
     // הסירה קרובה מספיק ליבשה או למזח כדי לרדת ממנה (E). מתעדכן פעם ב-0.25 שנ'
     canLand() { const v = vid && V().get(vid); if (!v || !isBoat(v)) return true; if (!(Math.abs(simT - landT) < 0.25)) { landT = simT; landOk = !!landNear(v); } return landOk; },
@@ -1299,7 +1311,8 @@ export default function createPlayer() {
         const ctl = controlEnabled && !guided
           ? { fwd: inp.axis('y'), side: inp.axis('x'), run: inp.down('boost'), jump: inp.pressed('handbrake') }
           : {};
-        const r = guided ? NO_STEP : stg.go && !controlEnabled ? stageWalk(dt) : stepFoot(foot, dt, ctl, env, cam.yaw);
+        if (aloft) { savePrev(foot); foot.x = aloft.x; foot.y = aloft.y; foot.z = aloft.z; foot.heading = aloft.heading; foot.speed = 0; }
+        const r = aloft || guided ? NO_STEP : stg.go && !controlEnabled ? stageWalk(dt) : stepFoot(foot, dt, ctl, env, cam.yaw);
         stageGaze(dt);
         if (r.jumped) ctx.emit('player:jump', {});
         // המצלמה נגררת בעדינות אל כיוון ההליכה (כשהעכבר לא זז)
@@ -1386,6 +1399,7 @@ export default function createPlayer() {
     },
     save() {
       const p = position();
+      if (aloft) { const o = aloft.safe ? aloft.safe() : safePose(p.x, p.z, p.heading, true); p.x = o.x; p.z = o.z; p.heading = o.heading || 0; p.y = o.y ?? ground(o.x, o.z); } // r9-sky: שמירה באוויר — על הקרקע
       { const q = state === 'foot' && volumeAt(p.x, p.z), o = q && q.field && q.field.safe ? q.field.safe() : null; if (o) { p.x = o.x; p.z = o.z; p.heading = o.heading; p.y = ground(o.x, o.z); } } // r7-trains: שמירה בתוך רכבת
       { const C = ctx.api('city').cablecar, c = C && C(), o = c && c.saveSpot && c.saveSpot(); if (o) { p.x = o.x; p.z = o.z; p.heading = o.heading; p.y = ground(o.x, o.z); } } // שמירה בקרון: התחנה שממנה יצאו, והכרטיס נשמר (cableTicket)
       const tool = (id) => !!(id && V().isTool && V().isTool(id)); // המלגזה של משמרת בנמל לא נשמרת
@@ -1397,7 +1411,7 @@ export default function createPlayer() {
       const st = near && (v || Math.hypot(near.x - p.x, near.z - p.z) < 300) && V().saveState ? V().saveState(near.id) : null;
       const kept = (id) => { const C = ctx.api('city'); return !!(C && C.leftHas && C.leftHas(id)); }; // כלי שנלקח ברחוב — city/street/left.js
       const cars = V().saveState ? mine.filter((id) => id !== (near && near.id) && !kept(id)).map((id) => V().get(id)).filter((q) => q && q.driver === 'none' && !q.towedBy && Math.hypot(q.x - p.x, q.z - p.z) < 300).map((q) => V().saveState(q.id)).filter(Boolean) : [];
-      return { mode: tool(vid) ? 'foot' : api.mode(), x: p.x, y: p.y, z: p.z, heading: p.heading, vtype: v ? v.type : null, cam: camIdx, car: st || null, ...(cars.length ? { cars } : null), wear: wardrobe.save(), own: bag ? bag.save(st ? near.id : null) : null };
+      return { mode: tool(vid) || api.mode() === 'sky' ? 'foot' : api.mode(), x: p.x, y: p.y, z: p.z, heading: p.heading, vtype: v ? v.type : null, cam: camIdx, car: st || null, ...(cars.length ? { cars } : null), wear: wardrobe.save(), own: bag ? bag.save(st ? near.id : null) : null };
     },
     load(s) {
       if (!s) return;
@@ -1406,7 +1420,7 @@ export default function createPlayer() {
       foot.pace = 1;
       controlEnabled = true; // CH2-C01: שמירה נטענת — השליטה חוזרת (גם אם נטענה באמצע רצף שנעל אותה)
       if (Number.isInteger(s.cam)) camIdx = clamp(s.cam, 0, DRIVE_MODES.length - 1);
-      cut = null; hiddenBy = false; crewed = false; fly = null;
+      cut = null; hiddenBy = false; crewed = false; fly = null; aloft = null;
       api.puppet(null); api.setAction(null);
       // הרכב שלפני הטעינה (המיניוואן של ההתחלה, או מה שנהגו בו עכשיו) — לא חלק מהשמירה: מפנים אותו.
       // קודם הוא נשאר אצל השחקן: אחרי רענון כל רכב — גם ספורט, גם סירה בים — הפך למיניוואן

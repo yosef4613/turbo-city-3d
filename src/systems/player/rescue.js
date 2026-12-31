@@ -526,7 +526,7 @@ export function createRescue({ exitNow }) {
       setHint(null); stuckT = 0;
       const p = P.positionInto ? P.positionInto(_p) : P.position();
       if (underCheck(p.x, p.y, p.z, step, false)) { toRoad('underground'); return; }
-      wet = !riding() && W.isWater(p.x, p.z) && W.heightAt(p.x, p.z) < lvl(W, p.x, p.z) - 0.45 && p.y < lvl(W, p.x, p.z) + 0.2;
+      wet = !riding() && !(P.aloft && P.aloft()) && W.isWater(p.x, p.z) && W.heightAt(p.x, p.z) < lvl(W, p.x, p.z) - 0.45 && p.y < lvl(W, p.x, p.z) + 0.2;
       // ברגל בתוך בניין: הולכים ולא זזים, בעומק הקופסה — 3 שנ'
       const inp = ctx.input;
       const walking = inp.down('up') || inp.down('down') || inp.down('left') || inp.down('right');

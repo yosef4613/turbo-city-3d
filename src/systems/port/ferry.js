@@ -155,7 +155,7 @@ export function createFerry(E) {
   function readPlayer() {
     const p = P(), q = p && (p.positionInto ? p.positionInto(pp) : p.position());
     pl.ok = !!(q && Number.isFinite(q.x)); if (!pl.ok) return;
-    pl.x = q.x; pl.z = q.z; pl.y = q.y || 0; pl.foot = p.mode() !== 'drive'; pl.vid = p.vehicle(); pl.v = Math.abs(q.speed || 0);
+    pl.x = q.x; pl.z = q.z; pl.y = q.y || 0; pl.foot = p.mode() === 'foot'; pl.vid = p.vehicle(); pl.v = Math.abs(q.speed || 0);
     worldToDeck(st, pl.x, pl.z, _l); pl.lx = _l.x; pl.lz = _l.z; vz = Math.abs(pl.lz - lz0) < 2 ? (pl.lz - lz0) * 60 : 0; lz0 = pl.lz;
   }
   let jammed = 0;

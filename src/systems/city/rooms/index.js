@@ -164,7 +164,7 @@ export function withRooms(lm, { world, env, ctx }) {
   }
   const viewHooks = [], VIEWS = createViews(ctx, (f) => viewHooks.push(f));
   const ps = lm.step, pf = lm.frame; let lt = performance.now();
-  lm.step = function (dt) { if (ps) ps.call(lm, dt); try { if (state === 'entering' && strayed()) { ctx.warn('חדרים: יוסף כבר לא ליד הדלת של ' + cur.pl.id + ' — הכניסה בוטלה'); cancelEntry(); } if (state === 'out') { for (const t of ticks) t.tick(dt); stepOut(dt); } else if (state === 'in' && T) { const q = outAt(); if (q && Math.hypot(q.x - anchorP.x, q.z - anchorP.z) > 6) abandon(); else T.step(dt); } } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — צעד: ' + e.message); } } };
+  lm.step = function (dt) { if (ps) ps.call(lm, dt); try { if (state === 'entering' && strayed()) { ctx.warn('חדרים: יוסף כבר לא ליד הדלת של ' + cur.pl.id + ' — הכניסה בוטלה'); cancelEntry(); } if (state === 'out') { for (const t of ticks) t.tick(dt); stepOut(dt); } else if (state === 'in' && T) { const q = cur.pl.roam ? null : outAt(); /* roam — ספינת האוויר: יוסף זז איתה, והמערכת sky מוציאה אותו */ if (q && Math.hypot(q.x - anchorP.x, q.z - anchorP.z) > 6) abandon(); else T.step(dt); } } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — צעד: ' + e.message); } } };
   lm.frame = function (...a) { if (pf) pf.apply(lm, a); for (const f of viewHooks) f(); if (state === 'out') for (const t of ticks) if (t.paint) t.paint(); const n = performance.now(), dt = Math.min(0.1, Math.max(0.001, (n - lt) / 1000)); lt = n; if (state === 'in' && T) { try { T.frame(dt); } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — פריים: ' + e.message); } } } };
 
   // הפצוע שהגיע באמבולנס — נזכר, ושוכב במיון כשנכנסים (hospital.js · start)
@@ -190,6 +190,8 @@ export function withRooms(lm, { world, env, ctx }) {
       return (lm.show = out);
     },
     /** enter('hospital', {door, room, at: [x, z], yaw, storey}) */
+    /** יוצאים מיד, בלי להזיז את יוסף (קפיצה מספינת האוויר, sky/ship) */
+    drop: () => abandon(),
     ride, /** הלובי של בניין (upstairs.js): הקומות שלו והגג */ lobby: (bid) => places.find((p) => p.id === 'lobby_' + bid) || null, up: (id) => find(id), enter, exit: (door) => (T ? T.close(door || (T.R.doorId)) : false),
     /** כל הדלתות הרשומות בעולם: [{x, z, building, door, name}] */
     doors: () => places.flatMap((p) => p.doors.map((d) => ({ x: d.wx, z: d.wz, building: p.id, door: d.id, name: p.name }))),

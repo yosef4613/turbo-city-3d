@@ -129,6 +129,7 @@ export function createAir(host) {
   // ---------- צעד ----------
   function stepOne(v, dt) {
     const A = v.A; gearOf(v);
+    if (A.home) { homeStep(v, dt); return; }
     // תקלה בטיסה לא מפילה את כל מערכת הרכבים לגיבוי
     try { flight.update(v, dt); } catch (e) { if (errs++ < 3) { ctx.warn('טיסה: ' + (e && (e.stack || e.message))); if (host.ctx.test) console.error('טיסה', e); } v.vel.set(0, 0, 0); return; }
     v.rpm = Math.round(A.spool * (v.info.air === 'heli' ? 2500 : 900 + 1700 * A.thr)); v.load = A.load; v.throttle = A.thr;
@@ -136,11 +137,30 @@ export function createAir(host) {
     if (v.driver === 'player' && ((A.wetT > 1.5) || (v.destroyed && (A.ground ? A.deadT > 2.4 && A.airT === 0 : A.deadT > 8)))) recover(v.id);
   }
   let errs = 0;
+  // r9-sky: הטייס קפץ במצנח — הכלי טס לבד בחזרה למנחת. מטפס, פונה וטס; כשהוא רחוק מהעין (או מעל המנחת) הוא כבר עומד שם
+  function goHome(vid) {
+    const v = recOf(vid); if (!v) return null;
+    const kind = v.info.air; let p = v.A.from && pads.get(v.A.from); if (p && ((kind === 'heli') !== (p.kind === 'heli') || (occupant(p.id) && occupant(p.id) !== vid))) p = null;
+    if (!p) { let bd = Infinity; for (const q of pads.all()) { if ((kind === 'heli') !== (q.kind === 'heli')) continue; const oc = occupant(q.id); if (oc && oc !== vid) continue; const d = Math.hypot(q.x - v.p.x, q.z - v.p.z); if (d < bd) { bd = d; p = q; } } }
+    if (!p) return null;
+    v.A.home = { id: p.id, x: p.x, y: p.y, z: p.z, h: p.heading, t: 0 }; v.A.ground = false; host.wake(v);
+    return { id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, h: p.heading };
+  }
+  function homeStep(v, dt) {
+    const A = v.A, H = A.home, P = api0('player'), q = P && P.positionInto ? P.positionInto(_ph) : null;
+    if (v.driver === 'player') { A.home = null; return; }
+    H.t += dt; const dx = H.x - v.p.x, dz = H.z - v.p.z, d = Math.hypot(dx, dz), far = !q || Math.hypot(q.x - v.p.x, q.z - v.p.z) > 420;
+    if (d < 30 || (far && H.t > 3) || H.t > 40) { A.home = null; recover(v.id, H.id); A.spool = 0; return; }
+    const heli = v.info.air === 'heli', turn = Math.atan2(Math.sin(Math.atan2(dx, -dz) - A.yaw), Math.cos(Math.atan2(dx, -dz) - A.yaw)), r = Math.max(-0.7, Math.min(0.7, turn)); A.spool = 1;
+    A.yaw += r * dt; const sp = Math.min(v.ph.vmax * 0.8, Math.max(A.vf, heli ? 0 : v.ph.feel.vStall + 12) + 7 * dt); A.vf = sp; A.vs = Math.min(7, v.p.y < 560 ? 7 : 0);
+    v.vel.set(Math.sin(A.yaw) * sp, A.vs, -Math.cos(A.yaw) * sp); v.p.addScaledVector(v.vel, dt); A.roll += (-r * 0.5 - A.roll) * Math.min(1, dt * 2); A.pitch += ((heli ? -0.16 : 0.12) - A.pitch) * Math.min(1, dt * 2); A.agl = 200; A.thr = 0.8; A.load = 0.7; v.speed = sp; v.air = true; v.onGround = false; flight.orient(v);
+  }
+  const _ph = {};
   const _pp = {};
   function update(dt) {
     // מצב הגובה לשאר המערכות (shared/flight_view.js)
     const fv = recOf(current());
-    if (fv) { const h = W().heightAt(fv.p.x, fv.p.z); setFlightView(fv, W().isWater(fv.p.x, fv.p.z) ? Math.max(h, W().waterLevel() || 0) : h); } else if (flightView.on) setFlightView(null);
+    if (fv) { const h = W().heightAt(fv.p.x, fv.p.z); setFlightView(fv, W().isWater(fv.p.x, fv.p.z) ? Math.max(h, W().waterLevel() || 0) : h); } else if (flightView.on && !flightView.sky) setFlightView(null);
     // F על הקרקע — מצב קל / אמיתי
     const inp = host.ctx.input, me = inp && inp.pressed('action') ? recOf(current()) : null;
     const ui0 = me && api0('ui'); // r8-free: בזמן שמישהו מדבר F הוא "המשפט הבא". קודם הוא גם העביר את השחקן החדש למצב אמיתי
@@ -257,6 +277,8 @@ export function createAir(host) {
     setLook, look: (vid) => { const v = recOf(vid); return v ? { ...v.look, color: v.color } : null; }, prepare: (types) => prepareShop(types), ready: (types) => shopReady(types),
     spawn, enter, canEnter, canExit, exitSpot, current, state, mode, setMode, recover,
     exit() { const id = current(); if (!id) return { ok: false, why: '' }; const r = canExit(id); if (!r.ok) return r; const s = exitSpot(id); return { ok: !!api0('player').exit(), pad: s && s.pad }; },
+    /** r9-sky: המשטח שמתחת לנקודה → out {y, kind: ground|deck|roof|pad|water, water} */
+    floor: (x, z, y, out = {}) => floor(x, z, y, out), goHome,
     setGate(fn) { gate = typeof fn === 'function' ? fn : null; },
     setClub(on) { club = !!on; if (!club) for (const k of Object.keys(clubIds)) { const v = clubIds[k] && host.list.get(clubIds[k]); if (v && v.driver === 'none') host.despawn(v.id); clubIds[k] = null; } return club; },
   };

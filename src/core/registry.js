@@ -45,6 +45,7 @@ import lifePrimary, { fallback as lifeFallback } from '../systems/life/index.js'
 import mooredPrimary, { fallback as mooredFallback } from '../systems/boats/moored.js';
 import fishingPrimary from '../systems/fishing/index.js';
 import fishingFallback from '../systems/fishing/fallback.js';
+import skyPrimary, { fallback as skyFallback } from '../systems/sky/index.js';
 import goalsPrimary from '../systems/goals/index.js';
 import goalsFallback from '../systems/goals/fallback.js';
 import sealifePrimary, { fallback as sealifeFallback } from '../systems/sealife/index.js';
@@ -70,6 +71,7 @@ export const REGISTRY = [
   { id: 'peds', name: 'הולכי רגל', needs: ['city', 'player'], primary: pedsPrimary, fallback: pedsFallback }, // r3-pedestrians
   { id: 'animals', name: 'בעלי חיים', needs: ['city', 'player', 'peds'], primary: animalsPrimary, fallback: animalsFallback }, // r7-animals
   { id: 'air', name: 'טורבו אוויר', needs: ['player', 'economy'], primary: airPrimary, fallback: airFallback }, // r5-air-shop
+  { id: 'sky', name: 'השמיים', needs: ['vehicles', 'player', 'economy', 'ui', 'air'], primary: skyPrimary, fallback: skyFallback }, // r9-sky — מצנחים, כדורים פורחים וספינת אוויר
   { id: 'boats', name: 'חנות הסירות והמעגן', needs: ['vehicles', 'player', 'economy'], primary: boatsPrimary, fallback: boatsFallback }, // r5-boats
   { id: 'life', name: 'החיים ברחוב', needs: ['city', 'player', 'peds', 'ui'], primary: lifePrimary, fallback: lifeFallback }, // r8-life
   { id: 'fishing', name: 'הדיג', needs: ['world', 'player', 'economy', 'ui'], primary: fishingPrimary, fallback: fishingFallback }, // r5-fish-core
