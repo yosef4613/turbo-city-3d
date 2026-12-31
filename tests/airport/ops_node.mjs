@@ -7,12 +7,12 @@ const { airportLayout, PLANE_INFO } = await I('layout.js'), { createOps } = awai
 const D = path.join(ROOT, 'data/world/'), w = JSON.parse(fs.readFileSync(D + 'world.json', 'utf8')); for (const f of w.parts) { const d = JSON.parse(fs.readFileSync(D + f, 'utf8')).data; for (const k in d) if (Array.isArray(d[k])) w[k] = (w[k] || []).concat(d[k]); }
 const L = airportLayout(w), mul = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 let bad = 0; const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
-const seen = {}, moves = [], hits = new Set(); let gaps = [], both = 0, stuck = 0, trucks = 0;
+const seen = {}, moves = [], hits = new Set(); let gaps = [], both = 0, stuck = 0, trucks = 0, twins = 0;
 for (let seed = 1; seed <= opt('seeds', 6); seed++) {
   let n = 0; const F = { add: () => ++n, remove() {}, set() {}, liveries: () => ['aurelia:0', 'sunbeak:0', 'zebrano:0', 'coral:0', 'tidewind:1', 'skyline:0', 'crateway:0', 'boxline:0', 'mirage:0', 'confetti:0', 'swiftpak:0', 'pelicarga:0'] };
   const nose = createNoseSim(L), ops = createOps({ ctx: { rng: () => mul(seed) }, layout: L, fleet: F, emit() {}, ground: createGroundSim({ layout: L, rng: mul(seed + 50), emit() {} }), nose }), ph = {}, since = {}; let last = 0, dt = 1 / 20;
   for (let t = 0; t < opt('min', 40) * 60; t += dt) {
-    ops.update(dt); if (Math.round(t / dt) % 10) continue; const P = ops.atc.live(); let on = 0;
+    ops.update(dt); if (Math.round(t / dt) % 10) continue; const P = ops.atc.live(); let on = 0; if (n > 0 && Math.round(t / dt) % 200 === 0) for (const a of P) for (const b of P) if (a.id < b.id && a.type === b.type && String(a.livery) === String(b.livery) && a.stand && b.stand && Math.hypot(a.stand.x - b.stand.x, a.stand.zNose - b.stand.zNose) < 90) twins++;
     for (const p of P) {
       if (ph[p.id] !== p.phase) { if (av.includes('--trace')) console.log(Math.round(t), p.id, p.type, p.phase); if ((p.phase === 'climb' && !p.around) || p.phase === 'rollout') { const k = p.phase === 'climb' ? 'dep' : 'arr'; (seen[p.type] = seen[p.type] || { arr: 0, dep: 0 })[k]++; gaps.push(t - last); last = t; moves.push(k); } ph[p.id] = p.phase; since[p.id] = t; }
       if (['pushback', 'taxi_out', 'taxi_in', 'hold', 'lineup'].includes(p.phase) && t - since[p.id] > 420) stuck++;
@@ -29,5 +29,5 @@ for (let seed = 1; seed <= opt('seeds', 6); seed++) {
 }
 ok('כל הסוגים נחתו והמריאו', Object.keys(PLANE_INFO).every((t) => seen[t] && seen[t].arr && seen[t].dep), JSON.stringify(seen));
 gaps.sort((a, b) => a - b); ok('בין תנועה לתנועה: חציון עד 4 דק׳, ומקסימום עד 7', gaps[gaps.length >> 1] <= 240 && gaps[gaps.length - 1] <= 420, `${Math.round(gaps[gaps.length >> 1])} / ${Math.round(gaps[gaps.length - 1])} שנ׳, ${moves.length} תנועות`);
-ok('אף מטוס לא תקוע', !stuck, String(stuck)); ok('אין שניים על המסלול', !both, String(both)); ok('מטוסים לא נכנסים זה בזה', !hits.size, [...hits].slice(0, 6).join(' | ')); ok('משאיות נכנסו למטען הכבד וחזרו', trucks > 0, String(trucks));
+ok('אף מטוס לא תקוע', !stuck, String(stuck)); ok('אין שני מטוסים זהים (סוג וצבעים) בעמדות שכנות', !twins, String(twins)); ok('אין שניים על המסלול', !both, String(both)); ok('מטוסים לא נכנסים זה בזה', !hits.size, [...hits].slice(0, 6).join(' | ')); ok('משאיות נכנסו למטען הכבד וחזרו', trucks > 0, String(trucks));
 process.exitCode = bad ? 1 : 0;

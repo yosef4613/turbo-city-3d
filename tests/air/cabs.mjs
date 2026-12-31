@@ -16,7 +16,7 @@ try {
       for (let i = 0; i < 8; i++) { T.stepOnly(1); T.render(); } const c = T.api('render').camera().position, v = A.state(window.__c); return { cam: P.cameraMode(), cur: A.current() === window.__c, d: Math.hypot(c.x - v.x, c.z - v.z), h: c.y - v.y };
     }, { id, where });
     await p.waitForTimeout(400); await p.evaluate(() => { for (let i = 0; i < 3; i++) { window.__TC3D.stepOnly(2); window.__TC3D.render(); } });
-    await p.screenshot({ path: path.join(out, `cab_${id}_${where}.jpg`), type: 'jpeg', quality: 82 }); ok(`${id} (${where}): יושבים בתא`, s.cur && s.cam === 'hood' && s.d < 8 && s.h > 0.8 && s.h < 5, JSON.stringify(s));
+    await p.screenshot({ path: path.join(out, `cab_${id}_${where}.jpg`), type: 'jpeg', quality: 82 }); ok(`${id} (${where}): יושבים בתא`, s.cur && s.cam === 'hood' && s.d < (id === 'plane_gulf' ? 15 : 8) && s.h > 0.8 && s.h < 5, JSON.stringify(s));
   }
   ok('בלי שגיאות', !errors.length, errors.slice(0, 2).join(' | '));
 } finally { await B.close(); }

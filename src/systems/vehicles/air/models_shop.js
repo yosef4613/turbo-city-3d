@@ -26,7 +26,7 @@ export const SEATS_SHOP = {
 
 const MAKE = { heli_tour: heliTour, heli_exec: heliExec, plane_twin: planeTwin, plane_jet: planeJet, ...col9('make') };
 const HEX = {
-  dark: '#1e2226', seal: '#0d0f11', line: '#454b51', metal: '#8f979d', chrome: '#c4cacf', rubber: '#141618', skid: '#3a4046', exh: '#54483f', boot: '#17191b',
+  dark: '#1e2226', seal: '#0d0f11', line: '#939ba1', metal: '#8f979d', chrome: '#c4cacf', rubber: '#141618', skid: '#3a4046', exh: '#54483f', boot: '#17191b',
   lining: '#6a6c6d', floor: '#2a2d30', panel: '#16181a', sky: '#3f8fd0', ground: '#8a5a2c', gauge: '#4fd08a', leather: '#7a5a3c', cream: '#cfc4ae', blade: '#26292c', tip: '#f0c22c', accent: '#ffffff', blur: '#14171a', blurTip: '#c9a63a',
 };
 for (const m of Object.values(R9)) Object.assign(HEX, m.hex || {}); // תגי צבע נוספים של דגם (שם ייחודי: 'r9…')

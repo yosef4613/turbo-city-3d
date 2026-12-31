@@ -79,10 +79,12 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   function liveryFor(s, type, k) {
     const ls = fleet.liveries ? fleet.liveries() : [];
     const pick = (air) => { const id = ls.find((x) => String(x).split(':')[0] === air); return id || air + ':0'; };
-    if (CARGO.has(type) || (s && s.cargo)) return pick(CARGO_AIRLINES[k % CARGO_AIRLINES.length]);
+    // לא שני מטוסים זהים בשדה: אם כבר יש כזה מאותו סוג ובאותם צבעים — החברה הבאה ברשימה
+    const any = (A) => { for (let i = 0; i < A.length; i++) { const id = pick(A[(k + i) % A.length]); if (!planes.some((p) => p.type === type && String(p.livery) === String(id))) return id; } return pick(A[k % A.length]); };
+    if (CARGO.has(type) || (s && s.cargo)) return any(CARGO_AIRLINES);
     if (s && s.airline) return pick(s.airline);
     if (home && !planes.some((p) => String(p.livery).split(':')[0] === home)) return pick(home); // r5-econ: תמיד יש מטוס של טורבו בשדה
-    return pick(PASSENGER_AIRLINES[k % PASSENGER_AIRLINES.length]);
+    return any(PASSENGER_AIRLINES);
   }
   function cargoLivery() { const ls = fleet.liveries ? fleet.liveries() : []; const i = ls.findIndex((x) => /crateway|boxline|swiftpak|pelicarga/.test(String(x))); return i >= 0 ? i : 0; }
 
