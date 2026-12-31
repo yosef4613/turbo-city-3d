@@ -46,7 +46,7 @@ for (let i = 0; i < 12; i++) await G.ev(() => window.__TC3D.step(10)); const hud
 const ride = await G.ev(async () => {
   const T = window.__TC3D, K = T.api('city').funpark(), R = K.all.find((q) => q.id === 'coaster'), P = T.api('player'); P.teleport(R.at.x, R.at.z, 0, R.at.y); T.stepOnly(20); K.guest('coaster'); let water = 0, bar = '', n = 0;
   T.on('player:rescued', () => water++); for (let i = 0; i < 90 && !K.riding(); i++) T.stepOnly(60); const on = K.riding();
-  for (; n < 60 && K.riding(); n++) { T.step(60); if (/היית במים/.test(document.querySelector('.tcui').textContent)) water++; if (n === 12) bar = [...document.querySelectorAll('.tcui .keycap')].filter((e) => { const r = e.getBoundingClientRect(); if (!r.width) return false; for (let q = e; q; q = q.parentElement) { const c = getComputedStyle(q); if (c.visibility === 'hidden' || c.opacity < 0.1) return false; } return true; }).map((e) => e.parentElement.textContent).join(' '), window.__pr = !!document.querySelector('.tcui .actprompt.on'); }
+  for (; n < 60 && K.riding(); n++) { T.step(60); if (/היית במים/.test(document.querySelector('.tcui').textContent)) water++; if (n === 12) bar = (document.querySelector('.kline.on') || {}).textContent || '', window.__pr = !!document.querySelector('.tcui .actprompt.on'); }
   return { on, water, bar, sec: n, prompt: window.__pr };
 });
 ok('עולים על סופת הים', ride.on, ride.sec + ' שנ\''); ok('מעל הים אין "היית במים"', !ride.water, ride.water); ok('בזמן הנסיעה אין הנחיות הליכה', /לסיים ולרדת/.test(ride.bar) && !/ריצה|כניסה לרכב/.test(ride.bar), ride.bar.slice(0, 120)); ok('וההנחיה הגדולה ירדה מהנוף', !ride.prompt);

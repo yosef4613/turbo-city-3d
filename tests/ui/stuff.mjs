@@ -111,7 +111,7 @@ try {
   await page.setViewportSize({ width: 1366, height: 768 }); await tick();
 
   // ===== 2. קניון: חנות הדיג (פיתיון ורישיון) ובגד =====
-  await ev(() => { window.__TC3D.api('economy').add(2000000, 'test'); window.__TC3D.step(5); });
+  await ev(() => { window.__TC3D.api('economy').add(2000000, 'test'); window.__TC3D.emit('story:chapter', { chapter: 6 }); window.__TC3D.step(5); });
   const enterMall = () => ev(async () => { const T = window.__TC3D, m = T.api('city').mall(); if (!m.inside()) await m.enter(); for (let i = 0; i < 400 && !m.inside(); i++) { T.step(2); await new Promise((r) => setTimeout(r, 20)); } T.step(10); return m.inside(); });
   ok('נכנסו לקניון', await enterMall());
   const MALL = () => window.__TC3D.api('city').mall().menu();
