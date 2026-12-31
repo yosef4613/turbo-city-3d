@@ -9,7 +9,7 @@ import { createViews } from './kit_view.js';
 
 const BIZ = Object.values(import.meta.glob('./biz_props.js', { eager: true }))[0] || null; // הדירות והמשרדים למכירה — רק כשמערכת הנכסים קיימת
 const PLACES = import.meta.glob('./*.place.js', { eager: true });
-const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js', '!./shuls_crowd.js']);
+const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js', '!./express_*.js', '!./shuls_crowd.js']);
 
 export function withRooms(lm, { world, env, ctx }) {
   // הפתח השקוף של דלת, מבחוץ (המידות של entrance.js / entrance_civic.js): רוחב, גובה, מרחק מהקיר. null — אין מה לראות דרכה
@@ -99,7 +99,7 @@ export function withRooms(lm, { world, env, ctx }) {
     if (!o.keep) call('player', 'teleport', door.ox ?? door.x, door.oz ?? door.z, door.heading || 0, door.land ? door.y : undefined); call('player', 'setControlEnabled', false);
     const ov = veil = transition(pl, o.sub || pl.sub || 'נכנסים…');
     try {
-      await new Promise((r) => setTimeout(r, 150)); const sy = Number.isFinite(door.y) ? door.y : env.H(door.ox ?? door.x, door.oz ?? door.z); if (!pl.live) await SEE.street({ x: door.lx, y: sy, z: door.lz, nx: door.nx, nz: door.nz, photoAt: door.photoAt }); const shot = pl.views ? await VIEWS.shoot(pl).catch((e) => { ctx.warn('חדרים — הנוף: ' + (e && e.message)); return null; }) : null; call('render', 'setInterior', 8); // מאחורי ההחשכה מפסיקים לצייר את העיר: כל הזמן הולך לבנייה (kit_run.js: ROOMS_LAYER)
+      await new Promise((r) => setTimeout(r, 150)); const sy = Number.isFinite(door.y) ? door.y : env.H(door.ox ?? door.x, door.oz ?? door.z); if (!pl.live && !pl.noStreet) await SEE.street({ x: door.lx, y: sy, z: door.lz, nx: door.nx, nz: door.nz, photoAt: door.photoAt }); const shot = pl.views ? await VIEWS.shoot(pl).catch((e) => { ctx.warn('חדרים — הנוף: ' + (e && e.message)); return null; }) : null; call('render', 'setInterior', 8); // מאחורי ההחשכה מפסיקים לצייר את העיר: כל הזמן הולך לבנייה (kit_run.js: ROOMS_LAYER)
       await arrive(Promise.all([loadKit(), MODS[pl.file]()])); // קובץ שנתקע ברשת לא נועל את יוסף מאחורי ההחשכה
       if (opening) await opening; if (my !== gen) return false;
       const m = prepare(pl); m.fast = true; const [run, W] = await Promise.all([loadKit(), m.p]); if (my !== gen) return false; VIEWS.apply(W, shot);
@@ -185,6 +185,11 @@ export function withRooms(lm, { world, env, ctx }) {
     hold(id, door, sec = 6) { const p = places.find((q) => q.id === id), d = p && p.doors.find((q) => q.id === door); if (d) { held.push({ d, t: sec }); held.sort((a, b) => a.t - b.t); } return !!d; },
     /** למשימות: onEnter('hospital' או '*', (R) => {…}) — רץ אחרי כל כניסה; מחזיר פונקציה שמבטלת. R — docs/v2/rooms_kit.md */
     onEnter(building, fn) { const h = { building, fn }; hooks.push(h); if (state === 'in' && (building === '*' || cur.pl.id === building)) fn(T.R, {}); return () => { const i = hooks.indexOf(h); if (i >= 0) hooks.splice(i, 1); }; },
+    /** צילום של מבנה סגור לתפריט (חדרי בריחה): picture('express', { cam: {x, y, z, fov}, look, storey?, prep?(W) }, canvas, alive) → Promise<bool>. המבנה נבנה ברקע, מצולם פעם אחת ומשתחרר בכניסה למבנה אחר */
+    async picture(id, v, cv, alive = () => true) {
+      const pl = places.find((p) => p.id === id); if (!pl || state !== 'out') return false; const m = prepare(pl); m.fast = true; const [run, W] = await Promise.all([loadKit(), m.p]); if (!alive() || m.dead || state !== 'out') return false;
+      const R = A('render'); return run.shootClosed({ ctx, W, pl, v, alive: () => alive() && made === m && state === 'out', grab: () => { const src = R.canvas(), a = cv.width / cv.height, w = Math.min(src.width, src.height * a), h = w / a, g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, (src.width - w) / 2, (src.height - h) / 2, w, h, 0, 0, cv.width, cv.height); return true; } });
+    },
     views: () => VIEWS, bizLevel: (n) => (BIZ ? BIZ.forceLevel(n) : null), bizProps: () => (BIZ ? BIZ.PROPS.map((p) => ({ ...p, bid: BIZ.BUILDINGS.find((b) => b.id === p.place).bid })) : []), R: () => (T ? T.R : null), mem: (id) => mem[id] || null,
     // לבדיקות
     doorOpen: (id, door) => { const p = places.find((q) => q.id === id), d = p && p.doors.find((q) => q.id === door); return d && d.wd ? d.wd.amount || 0 : 0; },

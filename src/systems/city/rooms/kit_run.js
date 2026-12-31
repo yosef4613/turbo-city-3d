@@ -79,6 +79,17 @@ export async function lookIn({ ctx, W, pl, SEE, alive, view }) {
       clean() { for (const Q of ST) Q.g.visible = true; } });
   }
 }
+/** צילום של מבנה שלא נמצאים בו (מסך חדרי הבריחה): המבנה נכנס לסצנה לפריים אחד. B.photo(W) → רשתות נוספות (הנוף בחלונות) */
+export async function shootClosed({ ctx, W, pl, v, alive, grab }) {
+  const { plan, U, root, ST } = W, S0 = plan.storeys[v.storey || 0], extra = W.B.photo ? await W.B.photo(W) : null; root.position.set(pl.x, pl.y, pl.z); if (extra) root.add(extra.obj);
+  root.traverse((o) => { o.layers.set(ROOMS_LAYER); if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; } }); root.updateMatrixWorld(true); const free = () => { if (extra) { extra.obj.removeFromParent(); extra.dispose(); } };
+  if (!(await runSteps(warmSteps(ctx, root, { layer: ROOMS_LAYER }), { stop: () => !alive() }))) { free(); return false; }
+  const c = v.cam, l = v.look; let was = null;
+  const ok = await ctx.api('render').bake({ objs: [root], layer: ROOMS_LAYER, inside: true, alive, pose: { x: pl.x + c.x, y: pl.y + S0.y + c.y, z: pl.z + c.z, lx: pl.x + l.x, ly: pl.y + S0.y + l.y, lz: pl.z + l.z, fov: c.fov || 62, near: 0.06 }, grab,
+    before() { was = OCC_UNIFORMS.uOccR.value; OCC_UNIFORMS.uOccR.value = 0; U.uBInv.value.copy(root.matrixWorld).invert(); U.uCamL.value.set(c.x, S0.y + c.y, c.z); U.uDay.value = v.day ?? 0; U.uAlarm.value = 0; U.uPow.value = 1; U.uExp.value = 1; for (const Q of ST) Q.g.visible = Q.S === S0; if (v.prep) v.prep(W); },
+    after() { OCC_UNIFORMS.uOccR.value = was; for (const Q of ST) Q.g.visible = true; } });
+  free(); return ok;
+}
 /** ctx, W — מה ש-prepareBuilding החזיר, pl — רשומת המקום (index.js), origin {x,y,z}, to — {room|at, yaw, storey}, mem — זיכרון המבנה (נשמר), onExit(doorId) */
 export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progress, onExit }) {
   const A = (id) => { try { return ctx.api(id); } catch { return null; } };
