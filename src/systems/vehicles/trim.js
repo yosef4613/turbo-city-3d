@@ -1078,7 +1078,7 @@ function decals(S, info, B, sf, coarse) {
 // הדגמים) או חיפוי פלסטיק רחב (רכבי שטח). הגובה על הפח נדגם מחוץ לקשת, ולכן אין חורים ושברים בשפה.
 function archLips(S, info, B, sf) {
   const clad = new Set(info.ds.feat || []).has('cladding');
-  const w = clad ? (S.nu && S.nu.clad) || 0.07 : 0.026, out = clad ? 0.02 : 0.009, ra = S.ra, bot = S.gc + 0.035, st = Math.max(0.02, S.r - bot);
+  const thin = !!(info.ds.own && info.ds.own.lip), w = clad ? (S.nu && S.nu.clad) || 0.07 : thin ? 0.014 : 0.026, out = clad ? 0.02 : thin ? 0.004 : 0.009, ra = S.ra, bot = S.gc + 0.035, st = Math.max(0.02, S.r - bot);
   const a = clad ? { c: lin('#1a1c1f'), mr: [0, 0.72] } : paint;
   const arc = Math.PI * ra, len = arc + 2 * st, nu = clad ? 20 : S.archN === 8 ? 15 : 16;
   for (const da of S.AX) for (const sx of [-1, 1]) {
@@ -1096,12 +1096,13 @@ function archLips(S, info, B, sf) {
       return [da - Math.cos(th) * (ra + off), S.r + Math.sin(th) * (ra + off)];
     };
     const X = (u, o = w + 0.012) => { let [d, y] = at(u, o); if (S.gap && d > S.gap[0] - 0.02 && d < S.gap[1] + 0.02) d = S.gap[0] - 0.025; return sf.S(d, Math.min(y, S.ySh(d) - 0.015), sx)[0] * sx; }, wide = clad && S.nu && S.nu.clad; // wide: חיפוי רחב — השפה החיצונית נדגמת במקומה, והפח המעוגל לא פורץ דרכה
+    if (thin) patch(B.detail, (u, v) => { const [d, y] = at(u, -0.004); return [sx * (X(u) - (v ? 0.004 : 0.1)), y, d - S.L / 2]; }, 12, 1, 0, A.under, [sx, 0, 0]); // looks_a_own.js: שפה דקה, ומתחתיה שחור
     patch(clad ? B.detail : B.shell, (u, v) => {
-      const k = Math.round(v * 2), x = X(u);
+      const k = thin ? 1 + Math.round(v) : Math.round(v * 2), x = X(u);
       const [d, y] = at(u, k === 2 ? w : -0.006);
       if (wide && k) { const q = X(u, w), m = Math.max(q, X(u, w * 0.5), X(u, 0.02)); return [sx * (k === 1 ? m + out * 0.7 : q + 0.004), y, d - S.L / 2]; }
       return [sx * (k === 0 ? x - 0.08 : k === 1 ? x + out : x + 0.0015), y, d - S.L / 2];
-    }, nu, 2, 0, a, [sx, 0, 0]);
+    }, thin ? 14 : nu, thin ? 1 : 2, 0, a, [sx, 0, 0]);
   }
 }
 

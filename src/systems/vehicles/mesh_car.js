@@ -96,7 +96,7 @@ function makeClassifier(S, info, lod) {
     if (i < 15) {
       const bd = busDoorAt(d, ym, right);
       if (bd) return bd;
-      if (inSide(d)) return { to: 'glass', a: { t: tint } };
+      if (inSide(d)) return { to: 'glass', a: { t: info.ds.privacy && d > info.ds.privacy ? 2 : tint } }; // privacy — מהמרחק הזה ואחורה חלונות כהים (looks_a_own.js)
       if (inBlack(d)) return { to: 'shell', a: GLOSS };
       return { to: 'shell', a: livery === 'bus' ? fixed(C.white) : (tone || (ds.a && S.nu)) && (d < S.k0 - 0.01 || (!S.boxy && d > k3e)) ? paint : pillarCol }; // מחוץ לתא הרצועה בגובה 0 — ובקצה הזנב היא נפתחת למשולש
     }
