@@ -4,7 +4,7 @@
 // "הצוות מדבר" (ריבי, שמואל, שוקי, חני, אסתי ומלכי בין המשימות) — crew_chatter.js עם data/story/crew_chatter.json.
 // מקשים: G — התחלת משימה ליד נקודת ההתחלה / מענה לשיחה / "נסה שוב" / דילוג על המתנה · F — פעולה במשימה, דילוג על שורה (E — כניסה/יציאה מרכב, כמו במשחק הקודם).
 // (G עוד לא במפת המקשים של הליבה — מאזינים לו כאן, וגם לפעולה הווירטואלית 'mission' של __TC3D.input.)
-import { ESC } from '../../shared/escape_rooms.js';
+import { ESC } from '../../shared/escape_state.js';
 import { loadStory } from './story.js';
 import { createEngine } from './engine.js';
 import { setTaxiInput } from './jobs/taxi.js';

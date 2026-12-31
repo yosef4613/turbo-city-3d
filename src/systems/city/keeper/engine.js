@@ -43,7 +43,7 @@ export function createEngine({ S, LEVELS, host }) {
       take(i) { S.inv = S.inv.filter((x) => x !== i); save(); c.sync(); hud(); },
       say: (t, o) => { say(t, o); }, note(text) { if (!S.notes.some((n) => n.text === text)) { S.notes.push({ lv: L.n, text }); save(); host.toast('נרשם בפנקס (T)'); } },
       progress(k, t) { S.prog[id(k)] = t; save(); }, open: (k) => openPuzzle(PUZ[id(k)]), solved: (k) => !!S.solved[id(k)], solve: (k) => solve(PUZ[id(k)]), done: () => done(L),
-      view(o) { snd.sfx('paper'); if (o.note) c.note(o.note); ui.window({ id: 'view', title: o.title, html: o.html || `<svg viewBox="${o.viewBox || '0 0 800 500'}" style="width:100%;max-height:60vh;display:block">${o.svg}</svg>`, foot: '<div class="kpr-foot"><span>נשמר בפנקס (T)</span><button type="button" class="gold" data-close>הבנתי</button></div>', onClose: () => host.lock(false) }); host.lock(true); },
+      view(o) { snd.sfx('paper'); if (o.note) c.note(o.note); ui.window({ id: 'view', title: o.title, html: o.html || `<svg viewBox="${o.viewBox || '0 0 800 500'}" style="width:100%;max-height:60vh;display:block">${o.svg}</svg>`, foot: '<div class="kpr-foot"><span>נשמר בפנקס (T)</span><button type="button" class="gold" data-close>הבנתי</button></div>', onClose: () => { host.lock(false); if (o.then) guard(o.then); } }); host.lock(true); },
       focus: (spec) => openFocus(L, spec), unfocus: () => closeFocus(), get focused() { return focus; },
       sfx: (n, a) => snd.sfx(n, a), tone: snd.tone, hiss: snd.hiss, sleep, save, sync: () => { if (L.sync) guard(() => L.sync(c)); if (ui.ops) ui.ops.draw(); }, gold: () => S.gold.length, wrong(t) { snd.sfx('error'); if (ui.modal) ui.modal.shake(); if (t) say(t); },
       G: null,
@@ -76,9 +76,9 @@ export function createEngine({ S, LEVELS, host }) {
   }
   const closeWindow = () => { if (ui.modal) ui.modal.close(true); };
   function openFocus(L, spec) {
-    closeWindow(); focus = spec; host.lock(true); host.camera(spec.cam, spec.look);
+    closeWindow(); focus = spec; host.lock(true); host.camera(spec.cam, spec.look); host.hideMe(true);
     const p = spec.puzzle && PUZ[L.id + '.' + spec.puzzle];
-    ui.panel({ ...spec, press: (id) => guard(() => spec.press(id)), hint: p ? () => { if (!S.solved[p.id]) { ui.window({ id: 'hint', title: p.title, tag: TAG[p.kind], html: '<p>רמזים לחידה הזאת:</p>', foot: footOf(p), onClick: (b) => { if (b.dataset.hint != null) hint(p); }, onClose: () => {} }); } } : null, onClose: () => { focus = null; host.camera(null); host.lock(false); if (spec.onClose) guard(spec.onClose); C(L).sync(); hud(); } });
+    ui.panel({ ...spec, press: (id) => guard(() => spec.press(id)), hint: p ? () => { if (!S.solved[p.id]) { ui.window({ id: 'hint', title: p.title, tag: TAG[p.kind], html: '<p>רמזים לחידה הזאת:</p>', foot: footOf(p), onClick: (b) => { if (b.dataset.hint != null) hint(p); }, onClose: () => {} }); } } : null, onClose: () => { focus = null; host.camera(null); host.hideMe(false); host.lock(false); if (spec.onClose) guard(spec.onClose); C(L).sync(); hud(); } });
   }
   const closeFocus = () => { if (ui.ops) ui.ops.close(true); };
   async function solve(p) {

@@ -4,7 +4,7 @@
 // הגאומטריה ממוזגת לאריחים של 500×500 מ' — חומר אחד לבניינים, אחד לכבישים, אחד לסימונים (מעט קריאות ציור).
 // שכבת הפרטים (מרפסות, דודי שמש, סוככים) נבנית רק לאריחים קרובים למצלמה ונעלמת ברחוקים.
 import { flightView as FV } from '../../shared/flight_view.js';
-import { ESC } from '../../shared/escape_rooms.js';
+import { ESC } from '../../shared/escape_state.js';
 import { colBox } from '../../shared/boxes.js';
 import * as THREE from 'three';
 import { PADS, padLift, slabLift } from '../../shared/pads.js';

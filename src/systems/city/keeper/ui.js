@@ -1,17 +1,16 @@
 // "שומר האור" (r9-keeper) — המסך: שורת מצב קטנה, משפטים, חלון חידה, לוח הפעלה תחתון (כשהמצלמה קרובה לחפץ), וסימון המקומות.
 // הכול עובד גם במקלדת בלבד: חצים — לעבור בין כפתורים · F או Enter — ללחוץ · 1–9 — ישר לכפתור (בלוח התחתון) · E או Esc — לסגור.
-import { ESC } from '../../../shared/escape_rooms.js';
+import { ESC } from '../../../shared/escape_state.js';
 const FN = 'Rubik,Assistant,Heebo,"Arial Hebrew",Arial,sans-serif';
 const CSS = `
 .kpr,.kpr *{box-sizing:border-box}
 .kpr{font-family:${FN};direction:rtl;color:#fff}
-.kpr-hud{position:fixed;top:74px;left:50%;transform:translateX(-50%);z-index:44;display:flex;align-items:center;gap:14px;background:rgba(12,30,42,.88);border-radius:14px;padding:7px 16px;font-size:17px;font-weight:700;box-shadow:0 6px 22px rgba(0,0,0,.4);border-bottom:4px solid #f0b43c;white-space:nowrap}
+.kpr-hud{position:fixed;top:92px;left:50%;transform:translateX(-50%);z-index:44;display:flex;align-items:center;gap:14px;background:rgba(12,30,42,.88);border-radius:14px;padding:7px 16px;font-size:17px;font-weight:700;box-shadow:0 6px 22px rgba(0,0,0,.4);border-bottom:4px solid #f0b43c;white-space:nowrap}
 .kpr-hud small{font-size:15px;color:#ffe58a;font-weight:700}.kpr-hud .pp{display:inline-flex;gap:4px;direction:rtl}.kpr-hud .pp i{width:13px;height:13px;border-radius:50%;border:2px solid #f0b43c;display:block}.kpr-hud .pp i.on{background:#f0b43c}.kpr-hud .pp i.b{border-radius:3px;transform:rotate(45deg);width:11px;height:11px;margin:1px 3px}
 .kpr-hud kbd,.kpr-foot kbd{font:800 14px ${FN};background:rgba(255,255,255,.18);border-radius:6px;padding:2px 8px;margin-inline-start:2px}
 .kpr-bag{display:inline-flex;gap:5px}.kpr-bag svg{width:32px;height:32px;background:rgba(255,255,255,.1);border-radius:8px;padding:2px}
-.kpr-say{position:fixed;left:50%;bottom:120px;transform:translate(-50%,12px);z-index:56;max-width:min(860px,calc(100vw - 60px));background:rgba(12,30,42,.94);border-radius:14px;padding:12px 22px;font-size:21px;font-weight:600;line-height:1.45;text-align:center;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;border-inline-start:6px solid #f0b43c}
+.kpr-say{position:fixed;left:50%;top:146px;transform:translate(-50%,-10px);z-index:56;max-width:min(860px,calc(100vw - 60px));background:rgba(12,30,42,.94);border-radius:14px;padding:12px 22px;font-size:21px;font-weight:600;line-height:1.45;text-align:center;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;border-inline-start:6px solid #f0b43c}
 .kpr-say.on{opacity:1;transform:translate(-50%,0)}.kpr-say b{color:#ffe58a;display:block;font-size:17px}
-.kpr-say.up{bottom:250px}
 .kpr-veil{position:fixed;inset:0;z-index:54;background:rgba(3,9,14,.55);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .18s}
 .kpr-veil.on{opacity:1}
 .kpr-box{width:min(900px,calc(100vw - 40px));max-height:calc(100vh - 40px);overflow:auto;background:#10283a;border-radius:18px;border-top:7px solid #f0b43c;box-shadow:0 20px 60px rgba(0,0,0,.6);padding:16px 24px 18px;font-size:19px;line-height:1.5}
@@ -36,7 +35,7 @@ const CSS = `
 .kpr-shade{position:fixed;inset:0;z-index:52;background:#04090d;opacity:0;transition:opacity .5s;pointer-events:none;display:flex;align-items:center;justify-content:center;text-align:center;font:800 32px/1.5 ${FN};color:#ffe9b0;direction:rtl;padding:0 10vw}
 .kpr-shade.on{opacity:1}
 .kpr table.grid{border-collapse:collapse;margin:8px auto;direction:ltr}.kpr table.grid td{border:1px solid #4d7488;width:44px;height:44px;text-align:center;padding:0}
-@media (max-height:640px){.kpr-box{font-size:17px;padding:12px 18px}.kpr-say{font-size:18px;bottom:96px}}`;
+@media (max-height:640px){.kpr-box{font-size:17px;padding:12px 18px}.kpr-say{font-size:18px}}`;
 export const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const el = (cls, html, tag = 'div') => { const e = document.createElement(tag); e.className = 'kpr ' + cls; if (html != null) e.innerHTML = html; return e; };
 
@@ -76,12 +75,12 @@ export function createUi({ onKey, sfx }) {
   const U = {
     get open() { return !!(modal || ops); }, get modal() { return modal; }, get ops() { return ops; },
     hud(html) { hud.style.display = html ? '' : 'none'; if (html !== hudKey) { hudKey = html; hud.innerHTML = html || ''; } },
-    say(text, who, long) { if (!text) return; say.innerHTML = (who ? `<b>${esc(who)}</b>` : '') + esc(text); say.classList.toggle('up', !!ops); say.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => say.classList.remove('on'), Math.max(3800, text.length * 78) + (long ? 3000 : 0)); U.last = text; },
+    say(text, who, long) { if (!text) return; say.innerHTML = (who ? `<b>${esc(who)}</b>` : '') + esc(text); say.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => say.classList.remove('on'), Math.max(3800, text.length * 78) + (long ? 3000 : 0)); U.last = text; },
     hush() { clearTimeout(sayT); say.classList.remove('on'); },
     stamp(t = 'נפתר!') { done.textContent = t; done.classList.add('on'); clearTimeout(doneT); doneT = setTimeout(() => done.classList.remove('on'), 1250); },
     /** חלון: {title, tag, html, foot, stay (בלי סגירה), onClose, onClick(button, body)} → {body, foot, close, shake} */
     window(o) {
-      if (modal) modal.close(true); U.hush();
+      if (modal) modal.close(true); U.hush(); done.classList.remove('on');
       const root = el('kpr-veil', ''), box = document.createElement('div'); box.className = 'kpr-box'; box.dataset.keeper = o.id || 'window';
       box.innerHTML = `<h2>${esc(o.title || '')}${o.tag ? `<span>${esc(o.tag)}</span>` : ''}</h2><div class="bd"></div><div class="ft"></div>`; root.append(box); add(root);
       const body = box.querySelector('.bd'), foot = box.querySelector('.ft'); body.innerHTML = o.html || ''; foot.innerHTML = o.foot || '';
@@ -91,9 +90,9 @@ export function createUi({ onKey, sfx }) {
     },
     /** לוח תחתון כשהמצלמה קרובה לחפץ: {title, status() → טקסט, buttons() → [{id, label, on?}], press(id), onClose, stay} */
     panel(o) {
-      if (ops) ops.close(true); const root = el('kpr-ops', '<div class="h"><b></b><span></span></div><div class="b"></div><div class="kpr-foot"><span>◄ ► לבחור · F ללחוץ · 1–9 ישר לכפתור</span><span>T רמז · E לחזור</span></div>'); add(root);
+      if (ops) ops.close(true); done.classList.remove('on'); const root = el('kpr-ops', '<div class="h"><b></b><span></span></div><div class="b"></div><div class="kpr-foot"><span>◄ ► לבחור · F ללחוץ · 1–9 ישר לכפתור</span><span>T רמז · E לחזור</span></div>'); add(root);
       root.querySelector('b').textContent = o.title; const st = root.querySelector('.h span'), row = root.querySelector('.b'); let last = '';
-      const P = ops = { root, hint: o.hint, stay: false, close(quiet) { if (ops !== P) return; ops = null; root.classList.remove('on'); live.delete(root); setTimeout(() => root.remove(), 220); say.classList.remove('up'); if (o.onClose) o.onClose(!!quiet); },
+      const P = ops = { root, hint: o.hint, stay: false, close(quiet) { if (ops !== P) return; ops = null; root.classList.remove('on'); live.delete(root); setTimeout(() => root.remove(), 220); if (o.onClose) o.onClose(!!quiet); },
         draw() { if (ops !== P) return; const s = o.status ? o.status() || '' : ''; if (st.textContent !== s) st.textContent = s; const L = o.buttons(), k = JSON.stringify(L); if (k === last) return; last = k; const sel = row.querySelector('.sel'), id = sel && sel.dataset.id; row.innerHTML = L.map((b, i) => `<button type="button" data-id="${esc(b.id)}" class="${b.on ? 'on' : ''}"${b.off ? ' disabled' : ''}><i>${i + 1}</i>${esc(b.label)}</button>`).join(''); const n = [...row.children].find((b) => b.dataset.id === id && !b.disabled) || row.querySelector('button:not([disabled])'); if (n) select(row, n); } };
       row.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) { b.blur(); o.press(b.dataset.id); P.draw(); } });
       P.draw(); void root.offsetWidth; root.classList.add('on'); return P;

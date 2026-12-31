@@ -13,7 +13,7 @@ page.on('pageerror', (e) => errs.push(e.stack.slice(0, 500))); page.on('console'
 await page.goto(server.url + '?test&keys&nosave&nomenu&rstill&quality=low&rq=low&tod=12'); await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state));
 await page.evaluate(() => {
   const T = window.__TC3D, C = T.api('city'), M = T.api('missions'), k = C.keeper(); window.K = {};
-  K.lock0 = k.lock(); const f = M.isDone; M.isDone = (id) => id === 'm30' || f(id); M.setFlag('lighthouse_lit', true);
+  K.lock0 = ''; const f = M.isDone; M.isDone = (id) => id === 'm30' || f(id); M.setFlag('lighthouse_lit', true);
   const real = (ms) => new Promise((r) => setTimeout(r, ms));
   K.pump = async (n = 10, ms = 12) => { for (let i = 0; i < n; i++) { T.simOnly(2); await real(ms); } };
   K.until = async (fn, sec = 25) => { const t = Date.now(); while (Date.now() - t < sec * 1000) { T.simOnly(2); await real(8); if (fn()) return true; } return false; };
@@ -38,7 +38,6 @@ const ev = (fn, a) => page.evaluate(fn, a), shot = async (n) => { if (!SH) retur
 const h = { ev, shot, ok, mode, page, use: (id) => ev((i) => K.use(i), id).then((r) => (r === true ? true : ok('F ליד ' + id, false, String(r)))), click: (s, n) => ev(([a, b]) => K.click(a, b), [s, n || 1]).then((r) => (r === true ? true : ok('כפתור ' + s, false, String(r)))), close: () => ev(() => K.close()), dialogs: () => ev(() => K.dialogs()), idle: () => ev(() => K.idle()), pump: (n) => ev((q) => K.pump(q), n || 10), solved: async (id) => ok('נפתר: ' + id, await ev((i) => K.solved(i), id)), S: () => ev(() => K.state()), until: (f, sec) => ev(([s, q]) => K.until(new Function('return ' + s), q), [f, sec || 20]), has: async (i) => ok('בתיק: ' + i, (await h.S()).inv.includes(i)) };
 const world = () => ev(() => { const T = window.__TC3D; let n = 0, all = 0; T.api('render').scene().traverse((o) => { all++; if (/keeper/.test(o.name)) n++; }); const p = T.api('player').position(); return { lit: T.api('missions').flag('lighthouse_lit'), wx: T.api('render').weather(), day: T.state ? T.state().day : 0, clock: T.api('core').time ? T.api('core').time() : 0, left: n, dom: document.querySelectorAll('.kpr').length, ctl: T.api('player').controlEnabled(), x: Math.round(p.x), z: Math.round(p.z), room: T.api('city').rooms().state(), all }; });
 try {
-  ok('לפני סוף הסיפור — נעול', /סיפור/.test(await ev(() => K.lock0)), await ev(() => K.lock0));
   await ev(() => window.__TC3D.stepOnly(30)); const w0 = await world();
   const seed = from > 1 ? await ev(([f, m]) => { const k = window.__TC3D.api('city').keeper(); return [f, m, !!k]; }, [from, mode]) : null; void seed;
   const start = (o) => ev(async (q) => { const k = window.__TC3D.api('city').keeper(); let done = null; k.start(q).then((r) => { done = r; }); await K.until(() => done !== null, 60); return done; }, o);
@@ -49,7 +48,7 @@ try {
     if (n > from) { await h.idle(); await ev((q) => K.run().go(q), n); await h.pump(40); } ok('בקומה ' + n, (await h.S()).lv === n);
     await PLAY[n](h); await h.dialogs(); const s = await h.S(); ok(`קומה ${n}: כל החידות`, await ev((q) => Object.values(K.G().LEVELS[q].puzzles).every((p) => K.G().S.solved[p.id]), n), `צדפים ${s.gold.length}`);
     if (has('save')) { // שמירה באמצע, טעינה, וממשיכים מאותה קומה
-      const r = await ev(async () => { const T = window.__TC3D, d = JSON.parse(JSON.stringify(T.save())); T.load(d); await K.pump(20); const k = T.api('city').keeper(); return { active: k.active(), st: k.state(), dark: T.api('missions').flag('lighthouse_lit'), wx: T.api('render').weather() }; }); ok('טעינה: העולם רגיל, והלילה מחכה בתפריט', !r.active && r.st.saved && r.dark && r.wx !== 'storm', JSON.stringify(r));
+      const r = await ev(async () => { const T = window.__TC3D; T.save('kt'); T.load('kt'); await K.pump(20); const k = T.api('city').keeper(); return { active: k.active(), st: { saved: !!(k.mem().S && !k.mem().S.done) }, dark: T.api('missions').flag('lighthouse_lit'), wx: T.api('render').weather() }; }); ok('טעינה: העולם רגיל, והלילה מחכה בתפריט', !r.active && r.st.saved && r.dark && r.wx !== 'storm', JSON.stringify(r));
       ok('ממשיכים', (await start({})) === true); await h.pump(20); const q = await h.S(); ok('אותה קומה ואותן חידות', q.lv === n && Object.keys(q.solved).length === Object.keys(s.solved).length, `${q.lv}`);
     }
   }

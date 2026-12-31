@@ -120,6 +120,8 @@ const PEOPLE = {
   boy: { id: 'lh-boy', height: 1.32, age: 10, build: { width: 0.92, belly: 0.05, shoulders: 0.9 }, skin: '#dcae8c', hair: { style: 'curly', color: '#5a3a24' }, beard: { style: 'none', color: '#5a3a24' }, glasses: { style: 'round', color: '#2a2a2a' }, face: { jaw: 0.9, nose: 'round', cheeks: 0.6, wrinkles: 0 }, outfit: { top: 'shirt_sweater', shirt: '#f1f0eb', main: '#c8792c', trousers: '#2f3540', trim: '#2e86c1', shoes: '#1c1512' }, accessories: ['kippah'], anim: { posture: 0.1, energy: 0.8, gesture: 'lively' } },
 };
 
+// הכלים של המגדלור — גם לקומות של "שומר האור" (rooms/keepernight.js)
+export const LH = { octagon, face, spiral, hatch, gear, ring, bar, rodz, lantern, hangLamp, hung, can, torchProp, mesh, C, M, CZ, OCT, IRON, DARKI, BRASS, NEWB, COPPER, GREEN, RED, WOOD, WOODD, STONED, BLACK, ROPE, WHITE, FIRE, WINDOW };
 export default {
   id: 'lighthouse', style: 'wood',
   storeys: [
