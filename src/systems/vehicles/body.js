@@ -55,12 +55,14 @@ export function spline(P) {
 export const pchip = spline;
 const sideStyle = (ds, flat, big) => SIDE[ds.side] || (big || flat > 0.5 ? SIDE.flat : (ds.pf || 3) < 2.7 ? SIDE.wedge : (ds.fl || 0.7) > 0.8 ? SIDE.muscle : SIDE.straight);
 
+// קווים מפורשים (own) שנמדדו במידה אחת: ברכב שעוצב מחדש הם נמתחים איתו
+const stretch = (nu, l, h) => (Math.abs(l - 1) + Math.abs(h - 1) < 1e-6 ? nu : { ...nu, dlo: nu.dlo * l, top: nu.top.map(([d, y, c]) => [d * l, y * h, c]), sh: nu.sh.map(([d, y, c]) => [d * l, y * h, c]), wid: nu.wid.map(([d, w, c]) => [d * l, w, c]), fr: nu.fr.map(([y, d]) => [y * h, d * l]), rr: nu.rr.map(([y, d]) => [y * h, d * l]) });
 export function makeShape(dm, ds, kind) {
   const L = dm.L, W = dm.W, H = dm.H, r = dm.wd / 2;
   const dA = dm.of, dB = dm.of + dm.wb;
   const k0 = dm.hood, k1 = k0 + dm.ws, k2 = k1 + dm.roof, k3 = k2 + dm.rw;
   const boxy = dm.rw < 0.06;
-  const isCar = kind === 'car', nu = ds.nu || null; // קבינות של משאיות מקבלות nu כמו מכוניות (cab — חלון צד עם מסגרת ושמשה מעל לוח חזית)
+  const isCar = kind === 'car', nu = ds.nu && ds.own && ds.own.L ? stretch(ds.nu, L / ds.own.L, H / ds.own.H) : ds.nu || null; // קבינות של משאיות מקבלות nu כמו מכוניות (cab — חלון צד עם מסגרת ושמשה מעל לוח חזית)
   const nv = (k, d) => (nu && nu[k] != null ? nu[k] : d);
   const big = !isCar || (H > 2.2 && !(nu && nu.small));
   const AX = nu && nu.ax ? nu.ax : [dA, dB], topP = nu && nu.top && nu.top[0][0] < Math.min(0.35, k0) ? pchip(nu.top) : null, shP = nu && nu.sh ? pchip(nu.sh) : null, widP = nu && nu.wid ? pchip(nu.wid) : null; // r9-cars-c: קווים מפורשים
@@ -345,7 +347,7 @@ export function makeShape(dm, ds, kind) {
     const ycen = Math.max(yc, yTop1 - 0.06);
     for (let k = 0; k < 7; k++) {
       const u = UU[k];
-      pts[19 + k] = [P2[0] * (1 - u), yTop1 + (ycen - yTop1) * (nu && d < k0 && nu.ridge ? smooth(nu.ridge, nu.ridge + 0.34, u) : 1 - (1 - u) * (1 - u))];
+      pts[19 + k] = [P2[0] * (1 - u), yTop1 + (ycen - yTop1) * (nu && d < k0 && nu.ridge ? smooth(nu.ridge, nu.ridge + (nu.ridgeW || 0.34), u) : 1 - (1 - u) * (1 - u))];
     }
     pts[25][0] = 0;
     // החזית והאחור: חיתוך הגובה לפי הנסיגה, ואז עיגול במבט מלמעלה — לפי הגובה
@@ -528,7 +530,8 @@ export function loft(S, st, lod, emit) {
   // עוצמת הקו: מלאה לאורך הצד, דועכת אל החרטום והזנב
   const crease = new Map();
   if (S.isCar) for (const r of CREASE) { const j = idx.indexOf(r); if (j > 0) crease.set(j, true); }
-  const cK = (s) => smooth(S.zfL * 0.1, S.zfL * 0.6, st[s]) * smooth(S.zrL * 0.1, S.zrL * 0.6, S.L - st[s]);
+  const cKn = S.nu && S.nu.crease != null ? S.nu.crease : 1; // crease — חדות קווי הצד (0 — עגול לגמרי)
+  const cK = (s) => cKn * smooth(S.zfL * 0.1, S.zfL * 0.6, st[s]) * smooth(S.zrL * 0.1, S.zrL * 0.6, S.L - st[s]);
   for (const j of crease.keys()) for (let s = 0; s < nSt; s++) {
     const k = cK(s), o = (s * M + j) * 3, gN = NN[1];
     for (const H of [LOW, UPP]) {
