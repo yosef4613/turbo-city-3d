@@ -30,7 +30,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   const standBusy = new Map(); // stand.id → plane
   const bridgeLog = [];
   const emitB = (e) => { bridgeLog.push({ stand: e.stand, dock: e.dock, instant: !!e.instant, door: { x: r1(e.door.x), y: r1(e.door.y), z: r1(e.door.z) } }); if (bridgeLog.length > 40) bridgeLog.shift(); emit('airport:bridge', e); };
-  let simT = 0, nextSlot = 140, nextKind = 'arr', serial = 0;
+  const FIRST = 190;   // הנחיתה הראשונה: הגורר של היוצא הראשון נשלח כבר בפתיחה, וההמראה באה זמן קצר אחריה
+  let simT = 0, nextSlot = FIRST, nextKind = 'arr', serial = 0;
   const stats = { landings: 0, takeoffs: 0, maxVr: 0, holds: 0 };
   const nLiv = Math.max(1, (fleet.liveries && fleet.liveries().length) || LIVERIES);
   // לוח הטיסות (FIDS) — מהטיסות האמיתיות; נשלח כ-'airport:flights' כל 2 שנ׳ (הטרמינל, השלט בחזית, הטלפון)
@@ -183,8 +184,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
 
   // ---------- תזמון ----------
   // התזמון לפי הזמן על המסלול: כל 2–3.5 דקות תנועה, לסירוגין נחיתה/המראה. כל תנועה מתחילה מוקדם ככמה שהיא צריכה
-  // (גישה מ-9 ק"מ ≈ 125 שנ׳; המראה: שרוול, דחיפה, הנעה, הסעה ותאוצה ≈ 275 שנ׳). אי־התאמות קטנות — ההמתנה לפני המסלול פותרת.
-  const LEAD = { arr: 125, dep: 275 };
+  // (גישה מ-9 ק"מ ≈ 125 שנ׳; המראה: שרוול, דחיפה, הנעה, הסעה ותאוצה ≈ 290 שנ׳). אי־התאמות קטנות — ההמתנה לפני המסלול פותרת.
+  const LEAD = { arr: 125, dep: 300 };
   // שירותי הקרקע (ground/): מטוס יוצא רק כשהסבב בעמדה גמור; הגורר נשלח ~150 שנ׳ לפני (כדי שיגיע ויתחבר בזמן)
   // r9-planes: הגורר ליוצא הבא נשלח עוד לפני שהנחיתה שלפניו מתחילה (TUG_EARLY). קודם חיכו לו אחריה כ-100 שנ׳, והמסלול עמד ריק מעל 4 דקות
   const TUG_LEAD = 150, TUG_EARLY = 60;
@@ -207,6 +208,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       const c = pickDep(); if (c) { preCand = c; ground.requestPush(c); }
     }
     if (simT < nextSlot - LEAD[nextKind]) return;
+    // r9-planes: היוצא כמעט בקו ההמתנה — הנחיתה מתחילה קצת אחריו (עד דקה וחצי), ולא משאירה אותו לחכות סבב שלם
+    if (nextKind === 'arr' && simT < nextSlot - LEAD.arr + 90 && planes.some((q) => q.phase === 'taxi_out' && q.path && holdS(q.path) - q.s > 25 * TAXI_V)) return;
     const tryDep = () => {
       const cand = preCand && preCand.phase === 'parked' ? preCand : pickDep();
       preCand = null;
