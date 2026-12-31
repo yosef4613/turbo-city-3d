@@ -1,0 +1,14 @@
+#!/usr/bin/env node
+// שום דבר לא עומד בפתח שרכב עובר בו (r9-depots): עמודי שלטים, פנסים, תמרורים, עצים, ספסלים, פחים, עציצים, שלטי חוצות ומכוניות חונות מול כל
+// הפתחים ב-src/shared/openings.js. לא נבדק: מה שמצויר כחלק מהפתח עצמו (ביתן, גדר, השלט שלו). TC3D_DIST=<בנייה> node tests/city/openings.mjs --no-build
+import path from 'node:path'; import { chromium } from 'playwright'; import { serve } from '../../tools/serve.mjs'; import { OPENINGS, besideOpening, openingAt } from '../../src/shared/openings.js';
+let bad = 0; const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
+ok('מי שמוזז הצידה באמת מחוץ לפתח', OPENINGS.every((o) => { for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const u = (o.a * i) / 4, v = (o.b * j) / 4, q = besideOpening(o.x + u * o.c - v * o.s, o.z + u * o.s + v * o.c, 1.2), p = openingAt(q[0], q[1], 0.5); if (p && p.id === o.id) return false; } return true; }));
+const server = await serve(path.resolve(process.env.TC3D_DIST || 'dist'), 0), browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 320, height: 200 } }), errors = []; page.on('pageerror', (e) => errors.push(e.message));
+await page.goto(server.url + '?test&rq=low&tod=11'); await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 400000 });
+const all = await page.evaluate(() => { const C = window.__TC3D.api('city'), S = C.streetItems(), L = []; for (const b of S.items) for (const p of b.poles && b.poles.length && Array.isArray(b.poles[0]) ? b.poles : [[b.x, b.z]]) L.push([b.kind, p[0], p[1], b.r || 0.2]); for (const t of S.trees) L.push(['עץ', t[0], t[1], 0.4]); for (const t of S.billboards) L.push(['שלט חוצות', t[0], t[1], 1]); for (const p of S.namePoles) L.push(['שלט רחוב ' + (p.s1 || ''), p.x, p.z, 0.1]); for (const s of C.parkedSlots()) if (!s.gone) L.push(['רכב חונה ' + s.type, s.x, s.z, s.W]); return L; });
+const kinds = {}; for (const q of all) { const k = q[0].split(' ')[0]; kinds[k] = (kinds[k] || 0) + 1; } console.log('נבדקו', all.length, JSON.stringify(kinds));
+ok('יש מה לבדוק: עצים, שלטי רחוב, ריהוט', (kinds['עץ'] || 0) > 500 && (kinds['שלט'] || 0) > 50 && all.length > 3000);
+for (const o of OPENINGS) { const H = all.filter((q) => { const dx = q[1] - o.x, dz = q[2] - o.z; return Math.abs(dx * o.c + dz * o.s) < o.a + q[3] && Math.abs(dz * o.c - dx * o.s) < o.b + q[3]; }); ok('פנוי: ' + o.name, !H.length, H.map((q) => `${q[0]} (${q[1].toFixed(1)}, ${q[2].toFixed(1)})`).join(' · ')); }
+ok('בלי שגיאות', !errors.length, errors.slice(0, 2).join(' | ')); await browser.close(); server.close(); console.log(bad ? `נכשלו ${bad}` : 'הכול עבר'); process.exit(bad ? 1 : 0);

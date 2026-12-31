@@ -30,6 +30,7 @@ for (const full of [false, true]) {
   R.fill('cows', 'food'); R.tick(EMPTY_SEC * 0.5); ok('האבוס מתרוקן עם הזמן', Math.abs(R.S.pens.cows.food - 0.5) < 0.01);
   const s = R.save(), Q = createHerdRules(); Q.load(JSON.parse(JSON.stringify(s))); ok('שמירה וטעינה', JSON.stringify(Q.save()) === JSON.stringify(s)); for (const junk of [null, {}, { list: 'x' }, { list: [['pig', 0, 1], ['cow', -4], ['cow', 99, 5], 7, ['hen', 0, 'x']] }]) { Q.load(junk); if (!(Q.of('cow').length >= 3 && Q.of('hen').length >= 6 && Q.S.list.every((a) => Number.isFinite(a.t)))) ok('שמירה פגומה', false, JSON.stringify(junk)); } ok('שמירה ישנה או פגומה: כל החיות של ההתחלה קיימות', true);
   let n = 0; while (Q.add('sheep')) n++; ok('קונים עד המקסימום', Q.of('sheep').length === ANIMALS.sheep.max && n === ANIMALS.sheep.max - ANIMALS.sheep.start && new Set(Q.S.list.map((a) => a.id)).size === Q.S.list.length);
+  { const Z = createHerdRules(), h = Z.of('horse').length; let d = 0; while (Z.add('draft')) d++; const a = Z.of('draft')[0]; a.look = 2; a.nm = 'ענק'; const W = createHerdRules(); W.load(JSON.parse(JSON.stringify(Z.save()))); const b = W.of('draft')[0]; ok('סוס עבודה: עד שניים, ארבעה תאים לכל הסוסים, צבע ושם נשמרים', d === 2 && h === 2 && !Z.add('horse') && W.of('draft').length === 2 && b.look === 2 && b.nm === 'ענק', `${h}+${d}`); }
   ok('כל מה שמחכה לטיפול', R.todo().every((q) => q.pen && q.what && q.n > 0) && R.todo().some((q) => q.what === 'eggs')); }
 ok('בלי חזיר', !KIND_IDS.some((k) => /pig|hog/.test(k)) && Object.keys(PENS).length === 5);
 process.exit(bad ? 1 : 0);

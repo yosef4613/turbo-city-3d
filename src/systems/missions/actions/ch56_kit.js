@@ -145,6 +145,7 @@ export function createKit(M, s, st, E) {
   const P = E.api('player'), V = E.api('vehicles');
   const offs = [], late = [], ticks = [], frames = [];
   let stayOn = null; // { id, at, R, data, tick } — k.linger
+  const again = new Map();
   const npcs = new Map(); // id → {keep}
   const vids = new Set();
   const timers = [];
@@ -206,9 +207,10 @@ export function createKit(M, s, st, E) {
       const lk = typeof o.look === 'string' ? LOOKS[o.look] : o.look;
       const g = N.get(id);
       if (!g || o.force !== false) N.spawn(id, { x: at.x, z: at.z, y: at.y, heading: at.h ?? at.heading ?? 0, look: lk, state: o.state });
-      npcs.set(id, { keep: !!o.keep });
+      npcs.set(id, { keep: !!o.keep, at: { x: at.x, z: at.z, y: at.y, heading: at.h ?? at.heading ?? 0 }, look: lk });
       return N.get(id);
     },
+    ashore, // לפני שמחשבים צילום לפי המקום של הדמות
     keep(id) { const n = npcs.get(id); if (n) n.keep = true; },
     gone(id) { npcs.delete(id); if (N) N.despawn(id); },
     get: (id) => (N ? N.get(id) : null),
@@ -219,12 +221,16 @@ export function createKit(M, s, st, E) {
       const go = () => { const p = w.pts[0]; if (p) N.walkTo(id, p.x, p.z); };
       if (!N || !N.get(id)) { w.done = true; if (o.then) o.then(); return w; }
       go();
+      if (o.again) again.set(id, w);
       const f = () => {
         if (w.done) return;
+        if (o.again && again.get(id) !== w) { w.done = true; return; } // הליכה חדשה של אותה דמות מחליפה את הקודמת
         const g = N.get(id);
         if (!g) { w.done = true; if (o.then) o.then(); return; }
         const p = w.pts[0];
         w.t += 1 / 60;
+        // again: מי שנעצר באמצע (פנה לדבר) ממשיך אל המקום שלו, ולא נשאר לעמוד בדרך
+        if (o.again && p && g.state !== 'walk' && w.t > 0.5 && dist(g, p) > 0.6 && (w.n = (w.n || 0) + 1) < 40) { w.t = 0; go(); return; }
         if (!p || dist(g, p) < 0.4 || (g.state !== 'walk' && w.t > 0.5)) { w.pts.shift(); w.t = 0; if (w.pts.length) go(); else { w.done = true; if (Number.isFinite(o.h)) N.spawn(id, { x: g.x, z: g.z, y: g.y, heading: o.h }); if (o.then) o.then(); } }
       };
       ticks.push(f);
@@ -295,9 +301,10 @@ export function createKit(M, s, st, E) {
     busy: () => E.busy(M),
     // הדיבור לאורך הדרך — לא כאן: data/story/road.json (ch1_road.js), מקור אחד לכל שלב
     // שיחה בתמונה עם כמה דוברים: cast — דמויות שכבר הועמדו (k.npc). מי שמדבר זז, כולם מסתכלים עליו, והמצלמה עוברת אליו.
-    // shots: { '<מזהה שורה>': {x,y,z,lx,ly,lz,fov} | 'wide' | 'yosef' | 'hold' } · onLine(id, who) · wide: צילום כללי · lock (ברירת מחדל true)
+    // shots: { '<מזהה שורה>': {x,y,z,lx,ly,lz,fov} | 'wide' | 'yosef' | 'close' (תקריב על הדובר) | 'hold' } · onLine(id, who) · wide: צילום כללי · lock (ברירת מחדל true)
     // נגמר: then(). F מדלג על שורה (המנוע)
     dialogue(lines, o = {}) {
+      ashore(lines);
       const c = { lines, o, done: false, who: null, i: -1 };
       talk = c;
       if (o.lock !== false) k.lock(true);
@@ -325,11 +332,13 @@ export function createKit(M, s, st, E) {
       for (let i = 0; i < timers.length; i++) if (t >= timers[i].at) { const f = timers.splice(i--, 1)[0].f; f(); if (dead) return; }
       for (const f of ticks.slice()) { f(dt); if (dead) return; }
       if (locked && t > clr) { clr = t + 0.2; clearPeds(); }
+      // שורה שעוד לא הוקלטה (כתובית בלבד): אין לה audio:voice-start — לוקחים אותה מהתור, כדי שהמצלמה והדמויות יגיבו גם אליה
+      if (talk) { const c = E.speaking && E.speaking(); if (c && c.id !== talk.seen) { talk.seen = c.id; const i = talk.lines.findIndex((l) => l.id === c.id); if (i > talk.i) onLine(talk.lines[i], i); } }
       if (talk && talk.who && N) shootTick();
     },
     event(type, e) {
       if (!talk || !e) return;
-      if (type === 'audio:voice-start') { const i = talk.lines.findIndex((l) => l.id === e.lineId); if (i >= 0) onLine(talk.lines[i], i); }
+      if (type === 'audio:voice-start') { const i = talk.lines.findIndex((l) => l.id === e.lineId); if (i >= 0 && i !== talk.i) onLine(talk.lines[i], i); }
       if (type === 'audio:voice-end' && talk.who && N && N.get(talk.who)) N.talk(talk.who, false);
     },
     dispose() {
@@ -366,7 +375,7 @@ export function createKit(M, s, st, E) {
       LEFT.set(S.id, L);
     },
   };
-  function endTalk() { const c = talk; talk = null; if (c && c.who && N && N.get(c.who)) N.talk(c.who, false); }
+  function endTalk() { const c = talk; talk = null; if (P.gaze) P.gaze(null); if (c && c.who && N && N.get(c.who)) N.talk(c.who, false); }
   function headAt(who) {
     if (who === 'yosef') { const p = E.pos(); return { x: p.x, y: (p.y || groundY(E, p.x, p.z)) + 1.62, z: p.z, h: p.heading }; }
     const g = N && N.get(who);
@@ -383,10 +392,13 @@ export function createKit(M, s, st, E) {
     const hd = who && headAt(who);
     if (hd && N) for (const id of npcs.keys()) if (id !== who && N.get(id)) N.lookAt(id, hd.x, hd.y, hd.z);
     if (who && who !== 'yosef') { const y = headAt(c.last && c.last !== who ? c.last : 'yosef') || headAt('yosef'); N.lookAt(who, y.x, y.y, y.z); }
+    // יוסף מסתובב אל מי שמדבר, וכשהוא מדבר — אל מי שדיבר לפניו (קודם עמד כמו שהוצב, ודיבר לפעמים עם הגב למצלמה)
+    if (hd && locked && P.gaze && !E.pos().vid && !(P.puppetOn && P.puppetOn())) { const q = who === 'yosef' ? headAt(c.last && c.last !== who ? c.last : [...npcs.keys()][0]) : hd; if (q && Math.hypot(q.x - E.pos().x, q.z - E.pos().z) > 0.4) P.gaze(q.x, q.y, q.z); }
     if (c.o.onLine) c.o.onLine(l.id, who, i);
     if (c.o.cam === false) return;
     const sh = c.o.shots && c.o.shots[l.id];
     if (sh === 'hold') return;
+    if (sh === 'close' && who) { closeUp(who, c); return; } // גם בשורה הראשונה, שבדרך כלל כללית
     if (sh && typeof sh === 'object') { P.cameraCut({ fov: 44, ...sh, duration: 3, then: 'hold' }); return; }
     if (sh === 'wide' || !who || (i === 0 && c.o.wide)) { if (c.o.wide) P.cameraCut({ fov: 46, ...c.o.wide, duration: 3, then: 'hold' }); return; }
     closeUp(sh === 'yosef' ? 'yosef' : who, c);
@@ -400,17 +412,34 @@ export function createKit(M, s, st, E) {
     const y = b.matrixWorld.elements[13] + 0.09, h = headAt(who);
     return h && Math.abs(y - h.y) < 0.7 ? y : null;
   }
-  // תקריב על הדובר, מעל הכתף של מי שהוא מדבר איתו; הצד — לפי הצילום הכללי (לא חוצים את הקו)
+  // תקריב על הדובר, מעל הכתף של מי שהוא מביט בו (הדובר הקודם, ואם אין — יוסף); הצד — לפי הצילום הכללי (לא חוצים את הקו).
+  // מישהו עומד באמצע או צמוד לעדשה — זווית אחרת, ורק אם אין ברירה הצד השני
   function closeUp(who, c) {
     const a = headAt(who);
     if (!a) return;
-    const o = headAt(who === 'yosef' ? (c.last && c.last !== 'yosef' ? c.last : [...npcs.keys()][0]) : 'yosef') || { x: a.x + fx(a.h), z: a.z + fz(a.h), y: a.y };
+    const other = c.last && c.last !== who ? c.last : who === 'yosef' ? [...npcs.keys()][0] : 'yosef';
+    const o = headAt(other) || { x: a.x + fx(a.h), z: a.z + fz(a.h), y: a.y };
+    a.y = eyeOf(who) ?? a.y + 0.07;
     let dx = o.x - a.x, dz = o.z - a.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
     const w = c.o.wide, side = w && ((w.x - a.x) * -dz + (w.z - a.z) * dx) < 0 ? -1 : 1;
-    a.y = eyeOf(who) ?? a.y + 0.07;
-    const D = 1.75, off = 0.62 * side;
-    const c1 = { x: a.x + dx * D - dz * off, y: a.y + 0.05, z: a.z + dz * D + dx * off, lx: a.x, ly: a.y - 0.1, lz: a.z, fov: 38 };
-    P.cameraCut({ ...c1, duration: 3, then: 'hold' });
+    const heads = ['yosef', ...npcs.keys()].filter((id) => id !== who).map(headAt).filter(Boolean);
+    let best = null, bs = 1e9;
+    for (const [D, off, cost] of [[1.75, 0.62, 0], [1.6, 0.95, 0.5], [1.4, 1.25, 1], [1.95, 0.35, 1.2], [1.75, -0.62, 2], [1.5, -1.1, 2.4]]) {
+      const x = a.x + dx * D - dz * off * side, z = a.z + dz * D + dx * off * side, vx = a.x - x, vz = a.z - z, F = Math.hypot(vx, vz) || 1; let s = cost;
+      for (const h of heads) {
+        const hx = h.x - x, hz = h.z - z, k = (hx * vx + hz * vz) / F, side2 = Math.abs(hx * vz - hz * vx) / F;
+        if (k > 0.1 && k < F - 0.3 && side2 < 0.32) s += 8; else if (Math.hypot(hx, hz) < 0.55 && k > -0.1) s += 5;
+      }
+      const g = groundY(E, x, z); if (Number.isFinite(g) && a.y < g + 0.4) s += 6;
+      try { const r = E.api('city').raycast({ x: a.x, y: a.y, z: a.z }, { x: -vx / F, y: 0, z: -vz / F }, F); if (r && r.point) s += 7; } catch { /* */ }
+      if (s < bs - 0.01) { bs = s; best = { x, z }; }
+    }
+    P.cameraCut({ x: best.x, y: a.y + 0.05, z: best.z, lx: a.x, ly: a.y - 0.1, lz: a.z, fov: 38, duration: 3, then: 'hold' });
+  }
+  // יוני "החבר לדרך" לפעמים חוזר לרכב רגע לפני הצילום, ואז רואים אותו מדבר דרך השמשה. מי שהבמה העמידה ומדבר עכשיו — עומד במקומו
+  function ashore(lines) {
+    if (!N || !N.riding || E.pos().vid) return;
+    for (const id of new Set(lines.map((l) => l.char))) { const q = npcs.get(id); if (q && q.at && N.riding(id)) { if (N.unride) N.unride(id); N.spawn(id, { ...q.at, look: q.look }); } }
   }
   function shootTick() { /* מקום להרחבה: תנועת מצלמה עדינה */ }
   // עוברי אורח לא נכנסים לשיחה: לא בין המצלמה לדובר ולא אל תוך השולחן (הקהל של הבמה — k.crowd — לא מושפע)

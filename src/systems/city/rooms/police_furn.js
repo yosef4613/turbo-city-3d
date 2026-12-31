@@ -1,6 +1,7 @@
 // מטה המשטרה — חפצים מיוחדים (גאומטריה): ניידת, אופנוע, מעלית רכב, עמדת קנסות, דלפקי מבצעים, שולחן העיר, סורגים, לוקר פתוח, אקווריום,
 // שולחן צומת מיני, רמזור, מכונת קפה, מכונת צילום. כל פונקציה מקבלת g (RoomGeo) ומציירת במרחב מקומי: הפנים אל ‎-z, y מהרצפה.
 import { m } from './kit_mat.js';
+import { roomCar } from '../street/real_car.js';
 
 export const NAVY = '#1f3f74', INK = m('flat', '#14181d', { gloss: 0.3 }), DARK = m('flat', '#262c33'), STEEL = m('metal', '#c9d0d6', { gloss: 0.7 }), CHROME = m('metal', '#e8ecef', { gloss: 0.9 }), WHITE = m('flat', '#f3f5f6', { gloss: 0.35 }), OAK = m('veneer', '#a87546', { gloss: 0.25 }), WAL = m('veneer', '#8a6040', { gloss: 0.3 }), BRASS = m('metal', '#d0a24a', { gloss: 0.8 });
 export const RUB = m('flat', '#1c1f22', { gloss: 0.08 }), GLASS = m('flat', '#1b2a38', { gloss: 1 }), SCR = m('screen', '#ffffff', { glow: 0.8 }), CYAN = m('flat', '#59c8ff', { glow: 1 }), WARM = m('flat', '#ffe2a6', { glow: 1 }), BLUE = m('flat', '#2f8dff', { glow: 1 }), RED = m('flat', '#ff3b2e', { glow: 1 });
@@ -25,36 +26,8 @@ export function hull(g, a, y0, b, y1, mats, x = 0) { // a,b = [hw, z0, z1]; mats
   if (mats.f) Q(g, A[0], A[1], B[1], B[0], [0, 0.3, -1], mats.f); if (mats.r) Q(g, A[2], A[3], B[3], B[2], [0, 0.3, 1], mats.r); if (mats.s) { Q(g, A[1], A[2], B[2], B[1], [1, 0.2, 0], mats.s); Q(g, A[3], A[0], B[0], B[3], [-1, 0.2, 0], mats.s); } if (mats.t) Q(g, B[0], B[1], B[2], B[3], [0, 1, 0], mats.t);
 }
 
-// ---------- ניידת (4.7×1.86 מ') ----------
-const PROF = [[-2.34, 0.52, 0.80], [-2.27, 0.69, 0.86], [-1.98, 0.79, 0.905], [-1.42, 0.86, 0.925], [-0.92, 0.915, 0.93], [0.2, 0.93, 0.93], [1.5, 0.95, 0.925], [2.12, 0.94, 0.90], [2.3, 0.86, 0.87], [2.36, 0.62, 0.84]];
-export function patrolCar(g, o = {}) {
-  const W = m('flat', o.color || '#f1f4f7', { gloss: 0.75 }), B = m('flat', '#1f4fa8', { gloss: 0.6 }), sill = m('flat', '#23282e', { gloss: 0.15 });
-  for (let i = 0; i < PROF.length - 1; i++) {
-    const [z0, y0, h0] = PROF[i], [z1, y1, h1] = PROF[i + 1];
-    for (const s of [-1, 1]) {
-      Q(g, [s * (h0 - 0.02), 0.2, z0], [s * (h1 - 0.02), 0.2, z1], [s * h1, 0.33, z1], [s * h0, 0.33, z0], [s, 0, 0], sill, 0.7);
-      const m0 = Math.min(0.62, y0 - 0.09), m1 = Math.min(0.62, y1 - 0.09);
-      Q(g, [s * h0, 0.33, z0], [s * h1, 0.33, z1], [s * (h1 + 0.012), m1, z1], [s * (h0 + 0.012), m0, z0], [s, 0, 0], W, [0.82, 0.82, 1, 1]);
-      Q(g, [s * (h0 + 0.012), m0, z0], [s * (h1 + 0.012), m1, z1], [s * (h1 - 0.015), y1 - 0.05, z1], [s * (h0 - 0.015), y0 - 0.05, z0], [s, 0.2, 0], W);
-      Q(g, [s * (h0 - 0.015), y0 - 0.05, z0], [s * (h1 - 0.015), y1 - 0.05, z1], [s * (h1 - 0.1), y1, z1], [s * (h0 - 0.1), y0, z0], [s * 0.6, 1, 0], W, 1, 1.05);
-      if (i > 1 && i < 7) Q(g, [s * (h0 + 0.017), 0.45, z0], [s * (h1 + 0.017), 0.45, z1], [s * (h1 + 0.021), 0.6, z1], [s * (h0 + 0.021), 0.6, z0], [s, 0, 0], B);
-    }
-    Q(g, [-h0 + 0.1, y0, z0], [h0 - 0.1, y0, z0], [h1 - 0.1, y1, z1], [-h1 + 0.1, y1, z1], [0, 1, i < 2 ? -0.4 : 0], i === 3 ? B : W, 1, i === 3 ? 1 : 1.02);
-  }
-  const n = PROF.length - 1; Q(g, [-0.78, 0.2, -2.33], [0.78, 0.2, -2.33], [0.8, 0.52, -2.34], [-0.8, 0.52, -2.34], [0, 0, -1], sill, 0.85); Q(g, [-0.82, 0.2, 2.35], [0.82, 0.2, 2.35], [0.84, 0.62, PROF[n][0]], [-0.84, 0.62, PROF[n][0]], [0, 0, 1], W, 0.9);
-  // תא הנוסעים: זכוכית כהה, עמודים וגג
-  hull(g, [0.80, -0.98, 1.86], 0.9, [0.635, -0.2, 1.22], 1.4, { f: GLASS, r: GLASS, s: GLASS });
-  for (const s of [-1, 1]) { const col = (z0, z1, w0, w1) => Q(g, [s * 0.808, 0.9, z0], [s * 0.808, 0.9, z0 + w0], [s * 0.645, 1.405, z1 + w1], [s * 0.645, 1.405, z1], [s, 0.3, 0], W); col(-0.98, -0.2, 0.1, 0.07); col(0.34, 0.42, 0.09, 0.07); col(1.5, 0.98, 0.36, 0.24); }
-  g.box(0, 1.385, 0.51, 1.29, 0.075, 1.46, W, { bev: 0.05 });
-  // פס האורות
-  g.box(0, 1.46, 0.2, 1.12, 0.035, 0.2, INK); for (const s of [-1, 1]) g.box(s * 0.36, 1.495, 0.2, 0.38, 0.09, 0.2, m('flat', s < 0 ? '#1f5fd0' : '#c22a22', { gloss: 0.9, glow: 0.25 }), { bev: 0.025 }); g.box(0, 1.495, 0.2, 0.26, 0.06, 0.16, WHITE, { bev: 0.02 });
-  // פנסים, גריל, לוחיות, מראות, ידיות
-  for (const s of [-1, 1]) { g.box(s * 0.62, 0.53, -2.27, 0.36, 0.13, 0.14, m('flat', '#f7fbff', { gloss: 1, glow: 0.55 }), { bev: 0.02 }); g.box(s * 0.68, 0.7, 2.27, 0.32, 0.13, 0.12, m('flat', '#b3201a', { gloss: 0.9, glow: 0.3 }), { bev: 0.02 }); g.box(s * 0.99, 0.93, -0.62, 0.17, 0.12, 0.09, W, { bev: 0.03, bottom: true }); for (const z of [0.12, 1.05]) g.box(s * 0.945, 0.74, z, 0.015, 0.025, 0.15, CHROME); }
-  g.box(0, 0.42, -2.35, 0.86, 0.18, 0.05, INK); for (let i = 0; i < 3; i++) g.box(0, 0.45 + i * 0.05, -2.38, 0.8, 0.012, 0.012, CHROME); g.box(0, 0.3, -2.37, 0.5, 0.1, 0.02, m('flat', '#f2c318')); g.box(0, 0.45, 2.37, 0.5, 0.11, 0.02, m('flat', '#f2c318')); g.box(0, 0.24, -2.34, 1.5, 0.05, 0.12, INK);
-  // גלגלים
-  for (const z of [-1.45, 1.42]) for (const s of [-1, 1]) { disc(g, s * 0.943, 0.36, z, 0.4, s, INK, 16, 0.2); g.rod([s * 0.74, 0.33, z], [s * 0.95, 0.33, z], 0.33, RUB, 16); disc(g, s * 0.951, 0.33, z, 0.33, s, RUB, 16); disc(g, s * 0.957, 0.33, z, 0.22, s, STEEL, 12); disc(g, s * 0.961, 0.33, z, 0.13, s, DARK, 10); disc(g, s * 0.965, 0.33, z, 0.06, s, CHROME, 8); }
-  g.box(0, 0.16, 0, 1.5, 0.12, 4.2, INK, { ao: 0.6 });
-}
+// ---------- ניידת: הדגם שנוסע בעיר (street/real_car.js) ----------
+export function patrolCar(g, o = {}) { roomCar(g, o.type || 'police', o.color || '#f1f4f7', {}, m('flat', '#ffffff')); }
 export const carDecals = (K, p, no, draw) => { // כיתוב על ניידת עומדת (K.sign): דלתות ומכסה מנוע
   for (const s of [-1, 1]) { const q = K.pt(p, s * 0.957, 0.42, s * Math.PI / 2); K.sign({ x: q.x, z: q.z, y: 0.61, w: 1.15, h: 0.2, yaw: q.yaw, key: 'car-police', px: 192, draw: draw('משטרה', '#f1f4f7', '#1f4fa8') }); }
   const f = K.pt(p, 0, -2.385, 0), b = K.pt(p, 0, 2.385, Math.PI); for (const [q, y] of [[f, 0.305], [b, 0.455]]) K.sign({ x: q.x, z: q.z, y, w: 0.46, h: 0.1, yaw: q.yaw, key: 'plate' + no, px: 128, draw: draw(no, '#f2c318', '#151515') });

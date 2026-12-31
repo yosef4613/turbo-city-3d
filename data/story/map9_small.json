@@ -1,0 +1,16 @@
+{
+ "_": "פרק 9: הציורים הקטנים של יוני. מגיעים ברגל אל הדלת, והמקום נכנס למפה (systems/missions/small9.js). המקומות: shared/map9.js · SMALL",
+ "small": {
+  "museum": { "kind": "radio", "lines": [{ "id": "map9.museum", "char": "yoni", "text": "ציירתי את המוזיאון. הכדור שמרים שיערות יצא לי קצת קירח.", "note": "בטלפון" }] },
+  "expo": { "kind": "radio", "lines": [{ "id": "map9.expo", "char": "yoni", "text": "היכל התערוכות! יש בו הכול, אז ציירתי קצת מהכול.", "note": "בטלפון" }] },
+  "library": { "kind": "radio", "lines": [{ "id": "map9.library", "char": "yoni", "text": "ששש. ציירתי את הספרייה בעיפרון שקט.", "note": "בטלפון" }] },
+  "lookout": { "kind": "radio", "lines": [{ "id": "map9.lookout", "char": "yoni", "text": "ממצפה הרכס רואים שני צדדים. ציירתי צד אחד, ואת השני השארתי לאליקים.", "note": "בטלפון" }] },
+  "community": { "kind": "radio", "lines": [{ "id": "map9.community", "char": "yoni", "text": "המתנ״ס נכנס למפה. החוג לציור ביקש שאלמד אותם. אמרתי שאני עסוק.", "note": "בטלפון" }] },
+  "metal": { "kind": "radio", "lines": [{ "id": "map9.metal", "char": "yoni", "text": "במפעל המתכת הניצוצות יפים. הצהוב שלי נגמר על הניצוצות.", "note": "בטלפון" }] },
+  "ice": { "kind": "radio", "lines": [{ "id": "map9.ice", "char": "yoni", "text": "מפעל הגלידה! בדקתי שלושה טעמים, בשביל המפה.", "note": "בטלפון" }] },
+  "baylight": { "kind": "radio", "lines": [{ "id": "map9.baylight", "char": "yoni", "text": "פנס המפרץ. את האור לא ציירתי. השארתי שם נייר לבן, וזה יצא הכי מואר.", "note": "בטלפון" }] },
+  "tech": { "kind": "radio", "lines": [{ "id": "map9.tech", "char": "yoni", "text": "באופק טכנולוגיות הציעו לי מחשב שמצייר לבד. שאלתי אותו מה הוא רואה, והוא שתק.", "note": "בטלפון" }] },
+  "summit": { "kind": "radio", "lines": [{ "id": "map9.summit", "char": "yoni", "text": "קפה הפסגה בפנים. אליקים אומר שמפה בלי מקום לשבת בו היא רק חצי מפה.", "note": "בטלפון" }] }
+ },
+ "all": { "kind": "radio", "lines": [{ "id": "map9.all", "char": "yoni", "text": "זהו. אין במפה מקום ריק. …רגע, יש לי עוד דף.", "note": "בטלפון" }] }
+}

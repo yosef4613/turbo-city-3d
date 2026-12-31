@@ -313,8 +313,8 @@ export default function create() {
     on('mission:step', (e) => { if (e.index > 0) ui('ding', { v: 0.5 }, 4); });
     on('mission:completed', () => ui('missionPass', { v: 0.9 }, 5));
     on('mission:failed', () => ui('missionFail', { v: 0.9 }, 5));
-    on('story:chapter', (e) => { const c = +e.chapter || 0; if (c > 1) { const fresh = shows.chapterDone(c - 1); news('chapter_' + (c - 1), true, fresh ? c - 1 : 0); } ui('level', { v: 0.8 }, 5); });
-    on('story:flag', (e) => { if ((e.name === 'ending' || e.name === 'game_complete' || e.name === 'story_complete') && e.value) { const fresh = shows.chapterDone(6); news('chapter_6', true, fresh ? 6 : 0); } });
+    on('story:chapter', (e) => { const c = +e.chapter || 0; if (c > 1 && c < 7) { /* סוף פרק 6 כבר סופר ב-story_complete */ const fresh = shows.chapterDone(c - 1); news('chapter_' + (c - 1), true, fresh ? c - 1 : 0); } ui('level', { v: 0.8 }, 5); });
+    on('story:flag', (e) => { if (e.name === 'north_call' && e.value) news('chapter_7', true, 0); /* סוף פרק 7 */ if ((e.name === 'ending' || e.name === 'game_complete' || e.name === 'story_complete') && e.value) { const fresh = shows.chapterDone(6); news('chapter_6', true, fresh ? 6 : 0); } });
     // צמיחת המוסך (מכונה 28 — growth:*): מבזק על כל שלב, על תחילת הבנייה, ועל העקיפה של מגה־מוטורס (data/radio/mordechai.json — growth_*)
     on('growth:building', () => news('growth_building', false));
     on('growth:stage', (e) => { const n = +(e && e.stage) || 0; if (n >= 2) news('growth_' + n, true); });
@@ -685,6 +685,7 @@ export default function create() {
     /** מצב הקשר השמע: 'none' (עוד לא נוצר), 'suspended' / 'running' / 'closed', או 'unavailable' (אין WebAudio) */
     /** הקופסה השחורה (core/blackbox_audio.js): הקשר השמע עצמו, או null */
     context: () => (A ? A.ac : null),
+    sfxOut: () => (A ? A.bus.bus.sfx : null), // ערוץ האפקטים: מי שמסנתז צלילים משלו (חדרי הבריחה) עובר באותה עוצמה
     /** רדיו בחדר (אולפן קול טורבו — מכונה 63): true — התחנה נשמעת גם ברגל, כמו מרמקול; false ביציאה מהמבנה */
     roomRadio(on) {
       on = !!on; if (on === room) return;

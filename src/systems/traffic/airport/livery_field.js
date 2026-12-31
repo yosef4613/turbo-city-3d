@@ -72,8 +72,8 @@ function fieldAt(q, u, a, co) {
       if (!e) { c = q.s; if (co < -0.4) c = q.u; if ((z > 0.18 && z < 0.215) || (z > 0.61 && z < 0.65)) c = q.b; }
       else { if (u < 0.19 + 0.035 * co) c = q.s; if (z > 0.4 && z < 0.47) c = q.s; if (z > 0.49 && z < 0.515) c = q.t; if (co < -0.65) c = q.u; }
       break;
-    case 'pelicarga':
-      if (!e) { if (co < -0.16) c = q.u; if (co > -0.13 && co < -0.045) c = q.s; if (u < 0.045) c = q.s; }
+    case 'pelicarga': // r9-planes: הפס מתחת לשם החברה (הירוק שלו והירוק של השם היו נבלעים זה בזה)
+      if (!e) { if (co < -0.4) c = q.u; if (co > -0.37 && co < -0.285) c = q.s; if (u < 0.045) c = q.s; }
       else { c = q.t; cut = 0.59 - 0.3 * Math.sin(PI * u); if (co > cut || co < -0.65) c = q.u; if (Math.abs(co - cut) < 0.06) c = q.m; }
       break;
   }
@@ -106,6 +106,19 @@ export function rowPixels(id, W, H) {
       const c = fieldAt(q, clamp(x / (W - 1), 0, 1), ang, co);
       if (c !== last) { last = c; lp = rgba.get(c); if (lp === undefined) rgba.set(c, (lp = pack(c))); }
       px[k++] = lp;
+    }
+  }
+  // שולי הפסים חלקים: פיקסל שלידו צבע אחר — ממוצע של 9 דגימות בתוכו (קודם: מדרגות, שראו מקרוב על הגוף)
+  const src = px.slice(), rgb = new Map();
+  const cof = (c) => { let v = rgb.get(c); if (!v) { const n = parseInt(c.slice(1), 16); rgb.set(c, (v = [n >> 16 & 255, n >> 8 & 255, n & 255])); } return v; };
+  for (let y = 0; y < H; y++) {
+    const A = [-1, 0, 1].map((d) => { const a = TAU * mod(unrowV(clamp((y + d / 3) / (H - 1), 0, 1))); return [a, Math.cos(a)]; });
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x, c0 = src[i];
+      if ((x === 0 || src[i - 1] === c0) && (x === W - 1 || src[i + 1] === c0) && (y === 0 || src[i - W] === c0) && (y === H - 1 || src[i + W] === c0)) continue;
+      let r = 0, g = 0, b = 0;
+      for (const [a, co] of A) for (let d = -1; d <= 1; d++) { const q3 = cof(fieldAt(q, clamp((x + d / 3) / (W - 1), 0, 1), a, co)); r += q3[0] * q3[0]; g += q3[1] * q3[1]; b += q3[2] * q3[2]; }
+      out[i * 4] = Math.sqrt(r / 9); out[i * 4 + 1] = Math.sqrt(g / 9); out[i * 4 + 2] = Math.sqrt(b / 9);
     }
   }
   return out;

@@ -74,7 +74,7 @@ const cars = await page.evaluate(() => {
     for (const sd of [1, -1]) { P.teleport(s.x + Math.cos(s.h) * side * sd, s.z + Math.sin(s.h) * side * sd, s.h); T.step(8); if ((vid = s.vid)) break; }
     q.real = vid ? V.saveState(vid) : null;
     if (vid) { const g = V.get(vid); q.off = Math.hypot(g.x - s.x, g.z - s.z); q.on = s.on; q.locked = V.isLocked(vid);
-      T.api('render').scene().traverse((o) => { if (o.name === 'vehicle-' + vid) { const m = [0, 0, 0]; let rd = 0; for (const ch of o.children) { const A = ch.geometry.attributes; if (ch.isInstancedMesh || !A.position || (!A.aPaint && !A.aGrp)) continue; const body = !!A.aPaint; /* המידות — של הגוף: וו גרירה ומפלט הם פרטים */ for (let i = 0; i < A.position.count; i++) { if (A.aPaint && A.aDoor && A.aDoor.getX(i) > 2.5) continue; if (body) for (let k = 0; k < 3; k++) m[k] = Math.max(m[k], Math.abs([A.position.getX(i), A.position.getY(i), A.position.getZ(i)][k])); if (A.aGrp && !A.aPaint && Math.round(A.aGrp.getX(i)) === 10) rd++; } } q.rbb = m; q.rdec = rd; } }); }
+      T.api('render').scene().traverse((o) => { if (o.name === 'vehicle-' + vid) { const m = [0, 0, 0], F = [0, 0, 0]; let rd = 0; for (const ch of o.children) { const A = ch.geometry.attributes; if (ch.isInstancedMesh || !A.position || (!A.aPaint && !A.aGrp)) continue; const body = !!A.aPaint; /* המידות — של הגוף: וו גרירה ומפלט הם פרטים */ for (let i = 0; i < A.position.count; i++) { if (A.aPaint && A.aDoor && A.aDoor.getX(i) > 2.5) continue; for (let k = 0; k < 3; k++) F[k] = Math.max(F[k], Math.abs([A.position.getX(i), A.position.getY(i), A.position.getZ(i)][k])); if (body) for (let k = 0; k < 3; k++) m[k] = Math.max(m[k], Math.abs([A.position.getX(i), A.position.getY(i), A.position.getZ(i)][k])); if (A.aGrp && !A.aPaint && Math.round(A.aGrp.getX(i)) === 10) rd++; } } q.rbb = m; q.rfull = F; q.rdec = rd; } }); }
     out.push(q);
   }
   return out;
@@ -85,7 +85,7 @@ const say = (l) => (l.length ? l.map((q) => q.type + ' ' + JSON.stringify(q)).sl
 { const b = bad((q) => q.real && q.drawnColor && q.real.color === q.hex); ok('כלי חונה: אותו צבע', !b.length, say(b)); }
 { const b = bad((q) => q.real && q.pl >= 12 && q.real.plate === q.plate && cellOf(q.real.plate) === q.drawnPlate); ok('כלי חונה: אותו מספר על הלוחית', !b.length, say(b)); }
 { const b = bad((q) => (q.dec > 0) === (q.rdec > 0)); ok('כלי חונה: כיתובים ולוגו — יש בחונה אם ורק אם יש באמיתי', !b.length, say(b)); }
-{ const b = bad((q) => q.rbb && Math.abs(q.bb[0] - q.rbb[0]) < 0.24 /* המראות */ && Math.abs(q.bb[1] - q.rbb[1]) < 0.2 && Math.abs(q.bb[2] - q.rbb[2]) < 0.12); ok('כלי חונה: אותן מידות', !b.length, say(b)); }
+{ /* בין הפח לבין הרכב כולו, עם המראות, שלט המונית ופנס הגג */ const TOL = [0.24, 0.2, 0.12], b = bad((q) => q.rbb && TOL.every((t, k) => q.bb[k] > q.rbb[k] - t && q.bb[k] < Math.max(q.rbb[k] + t, q.rfull[k] + 0.03))); ok('כלי חונה: אותן מידות', !b.length, say(b)); }
 
 // ---------- סירות קשורות ----------
 const boats = await page.evaluate(() => {

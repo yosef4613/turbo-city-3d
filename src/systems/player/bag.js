@@ -59,7 +59,7 @@ export function createBag({ ctx, group }) {
   /** השחקן ליד החלק האחורי של הרכב (סירה ודו־גלגלי — ליד הכלי) */
   function atTrunk(v, x, z) {
     const s = infoOf(v); if (!s) return false;
-    const c = Math.cos(v.heading), n = Math.sin(v.heading), dx = x - v.x, dz = z - v.z, lx = dx * c + dz * n, lz = -dx * n + dz * c, any = s.kind !== 'car' || s.form;
+    const c = Math.cos(v.heading), n = Math.sin(v.heading), dx = x - v.x, dz = z - v.z, lx = dx * c + dz * n, lz = (-dx * n + dz * c) * (s.frunk ? -1 : 1), any = s.kind !== 'car' || s.form;
     if (any && s.kind !== 'truck') return Math.abs(lx) < s.w / 2 + 1.1 && Math.abs(lz) < s.len / 2 + 1.1;
     return Math.hypot(Math.max(0, Math.abs(lx) - s.w / 2 + 0.2), lz - Math.max(lz < s.len / 2 + 0.75 ? Math.min(lz, s.len / 2 + 0.75) : s.len / 2 + 0.75, s.len / 2 - 0.15)) < REACH;
   }

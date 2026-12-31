@@ -5,10 +5,25 @@
 import { col, Geo } from '../../city/geo.js';
 import { mkInfo } from '../../vehicles/specs.js';
 import { buildCar, buildWheel } from '../../vehicles/mesh_car.js';
+import { liveryBands } from '../../vehicles/trim.js';
+import { LG } from '../../vehicles/geo.js';
+import { PLATE_COLS, PLATE_ROWS } from '../../vehicles/plates.js';
+import { beacon, trim } from '../../city/street/parked_kinds.js';
+import { CARS } from '../../city/street/parked_data.js';
+import { K } from '../../city/materials.js';
+import { Fb } from '../../city/street/furniture_kinds.js';
 import { SURF, markBox, markKind } from '../../../shared/interior_surf.js';
 
 const LAMP = [[0.95, 0.93, 0.86], [0.5, 0.02, 0.02], [0.8, 0.8, 0.8], [0.7, 0.3, 0.03], [0.7, 0.3, 0.03], [0.75, 0.03, 0.03], [0.05, 0.13, 0.8], [0.75, 0.42, 0.05], [0.85, 0.85, 0.8], [0.8, 0.62, 0.05]];
 const P0 = [0, 0, 0, 0];
+const PLATE = col('#F2C21B');
+// (r9-realcars) פסי הצי, חריצי הדלתות, הידיות ושלט המונית — אותם פרטים של הרכבים החונים (city/street/parked_kinds.js), פעם אחת לדגם
+const TRIM = new Map();
+function trimOf(type, info, M) {
+  let t = TRIM.get(type);
+  if (t === undefined) { t = new Geo(600); const b = new Fb(t); if (CARS[type]) trim(b, type, info, M, true); else beacon(b, info, M.S); TRIM.set(type, t); }
+  return t;
+}
 
 // סוגי הרכב של הערכה → דגם אמיתי. בלי kind — לפי הצבע (קבוע לאותו צבע), כדי שהרכבים במוסך לא יהיו זהים
 const PLAIN = ['sedan', 'hatch', 'suv', 'sedan', 'minivan', 'hatch'];
@@ -23,6 +38,29 @@ export function carType(color, o = {}) {
 }
 export function carInfo(type) { return mkInfo(type) || mkInfo('sedan'); }
 
+// הפסים של ניידת, אמבולנס, מונית ורכבי שירות: ברכב הנוסע הם בשיידר; כאן — חיתוך של משולשי הצבע לפי הגובה, צמוד לדופן
+function bands(M, info, tri) {
+  if (!M.S) return;
+  const A = M.shell.attributes, P = A.position.array, N = A.normal.array, C = A.aPaint.array, L = liveryBands(M.S, info).filter((b) => !b.mode);
+  const clip = (poly, ax, v, up) => { const o = []; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], ia = up ? a[ax] >= v : a[ax] <= v, ib = up ? b[ax] >= v : b[ax] <= v; if (ia) o.push(a); if (ia !== ib) { const t = (v - a[ax]) / (b[ax] - a[ax]); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]); } } return o; };
+  for (const B of L) { const k = col(B.c);
+    for (let i = 0; i < A.position.count; i += 3) {
+      if (C[i * 4 + 3] < 0.5 || Math.abs(N[i * 3]) < 0.6) continue;
+      const n = [N[i * 3], N[i * 3 + 1], N[i * 3 + 2]]; let g = [0, 1, 2].map((j) => [P[(i + j) * 3], P[(i + j) * 3 + 1], P[(i + j) * 3 + 2]]);
+      g = clip(clip(clip(clip(g, 1, B.y0, true), 1, B.y1, false), 2, B.z0, true), 2, B.z1, false);
+      if (g.length < 3) continue; g = g.map((q) => [q[0] + n[0] * 0.006, q[1], q[2]]);
+      for (let j = 1; j + 1 < g.length; j++) tri(g[0], g[j], g[j + 1], n, k);
+    }
+  }
+}
+// הרכב כרשימת קודקודים {n, p, no, c (ליניארי), k (SURF)} — לערכות פנים אחרות (city/street/real_car.js)
+const SOUP = new Map();
+export function carSoup(type, color, o = {}) {
+  const key = type + color + (o.hood ? 'h' : ''); let s = SOUP.get(key);
+  if (!s) { const G = new Geo(12000); addCar(G, type, color, o); const n = G.count, k = new Uint8Array(n); for (let i = 0; i < n; i++) k[i] = G.q[i * 4]; s = { n, p: G.p.slice(0, n * 3), no: G.n.slice(0, n * 3), c: G.c.slice(0, n * 3), k }; SOUP.set(key, s); if (SOUP.size > 6) SOUP.delete(SOUP.keys().next().value); }
+  return s;
+}
+
 export function addCar(G, type, color, { x = 0, y = 0, z = 0, yaw = 0, s = 1, lod = 1, hood = false, map = null, decals = null } = {}) {
   const info = carInfo(type), M = buildCar(info, lod), body = col(color), c = Math.cos(yaw) * s, sn = Math.sin(yaw) * s, c1 = Math.cos(yaw), s1 = Math.sin(yaw);
   const g0 = G.count;
@@ -34,11 +72,14 @@ export function addCar(G, type, color, { x = 0, y = 0, z = 0, yaw = 0, s = 1, lo
     const A = M.shell.attributes, P = A.position.array, N = A.normal.array, C = A.aPaint.array, O = A.aAO && A.aAO.array, n = A.position.count;
     for (let i = 0; i < n; i++) { const m = C[i * 4 + 3] > 0.5, o = O ? 0.35 + 0.65 * O[i] : 1; const r = m ? body[0] : C[i * 4], g = m ? body[1] : C[i * 4 + 1], b = m ? body[2] : C[i * 4 + 2]; put(P, N, i, r * o, g * o, b * o, m ? SURF.carpaint : r + g + b > 1.2 ? SURF.chrome : SURF.rubber); }
   }
-  { const A = M.glass.attributes, P = A.position.array, N = A.normal.array, T = A.aTint && A.aTint.array, n = A.position.count; for (let i = 0; i < n; i++) { const lens = T && T[i] < 0.5; put(P, N, i, lens ? 0.6 : 0.022, lens ? 0.62 : 0.032, lens ? 0.62 : 0.042, SURF.glass); } }
-  if (M.lights) { const A = M.lights.attributes, P = A.position.array, N = A.normal.array, Gq = A.aGrp.array.map((g) => g % 100), n = A.position.count; for (let i = 0; i < n; i++) {
-    // קבוצה 10 — כיתוב מאטלס הלוחיות (הלוגו של טורבו): לא צבע אלא טקסטורה — נאסף ל-decals {P, N, UV}, ובלעדיו מדולג
-    if (Gq[i] > 9.5) { if (decals) { const px = P[i * 3], py = P[i * 3 + 1], pz = P[i * 3 + 2], nx = N[i * 3], nz = N[i * 3 + 2]; decals.P.push(x + px * c + pz * sn, y + py * s, z - px * sn + pz * c); decals.N.push(nx * c1 + nz * s1, N[i * 3 + 1], -nx * s1 + nz * c1); decals.UV.push(A.uv.getX(i), A.uv.getY(i)); } continue; }
+  { const A = M.glass.attributes, P = A.position.array, N = A.normal.array, T = A.aTint && A.aTint.array, n = A.position.count; for (let i = 0; i < n; i++) { const lens = T && T[i] < 0.5, k = Math.max(0, Math.min(1, (P[i * 3 + 1] / info.h - 0.55) / 0.42)); put(P, N, i, lens ? 0.6 : 0.03 + 0.07 * k, lens ? 0.62 : 0.045 + 0.1 * k, lens ? 0.62 : 0.06 + 0.13 * k, SURF.glass); } }
+  if (M.lights) { const A = M.lights.attributes, P = A.position.array, N = A.normal.array, Gq = A.aGrp.array.map((g) => g % 100), pn = Math.floor(Math.abs(x * 7.3 + z * 3.1)) % 40, n = A.position.count; for (let i = 0; i < n; i++) {
+    // כיתוב (קבוצה 10) ולוחיות — טקסטורה מאטלס הלוחיות, לא צבע: נאספים ל-decals {P, N, UV}. בלי decals — הלוחית צהובה חלקה, והכיתוב מדולג
+    const pl = Math.round(Gq[i]) === LG.plateF || Math.round(Gq[i]) === LG.plateR;
+    if (Gq[i] > 9.5 || pl) { if (decals && A.uv) { const px = P[i * 3], py = P[i * 3 + 1], pz = P[i * 3 + 2], nx = N[i * 3], nz = N[i * 3 + 2]; decals.P.push(x + px * c + pz * sn, y + py * s, z - px * sn + pz * c); decals.N.push(nx * c1 + nz * s1, N[i * 3 + 1], -nx * s1 + nz * c1); decals.UV.push(A.uv.getX(i) + (pl ? (pn % PLATE_COLS) / PLATE_COLS : 0), A.uv.getY(i) - (pl ? Math.floor(pn / PLATE_COLS) / PLATE_ROWS : 0)); } else if (pl) put(P, N, i, PLATE[0], PLATE[1], PLATE[2], SURF.paint); continue; }
     const q = LAMP[Math.round(Gq[i])] || LAMP[0]; put(P, N, i, q[0], q[1], q[2], SURF.glass); } }
+  { const t = lod === 1 && trimOf(type, info, M); if (t) for (let i = 0; i < t.count; i++) { const a = i * 3, m = t.q[i * 4] === K.CARPAINT; put(t.p, t.n, i, t.c[a] * (m ? body[0] : 1), t.c[a + 1] * (m ? body[1] : 1), t.c[a + 2] * (m ? body[2] : 1), m ? SURF.carpaint : SURF.paint); } }
+  if (lod === 1 && !type.startsWith('turbo')) bands(M, info, (p, q, r, n, k) => { for (const v of [p, q, r]) put(v, n, 0, k[0], k[1], k[2], SURF.paint); });
   { const W = buildWheel(info.r, info.tw, info.ds.rim || (info.kind !== 'car' ? 'truck' : 'alloy'), Math.max(1, lod), info), A = W.attributes, P = A.position.array, N = A.normal.array, C = A.color.array, R = A.aMR.array, n = W.index ? W.index.count : A.position.count, X = W.index && W.index.array;
     for (const w of M.wheels || []) for (let q = 0; q < n; q++) { const i = X ? X[q] : q; put(P, N, i, C[i * 3], C[i * 3 + 1], C[i * 3 + 2], R[i * 2] > 0.4 ? SURF.metal : SURF.rubber, w.x, w.y, w.z, w.left ? -1 : 1); } }
   if (hood) openHood(G, info, M, color, { x, y, z, yaw, s });

@@ -6,6 +6,7 @@
 //   פריים (idle.run) ולא מרוקן את התור, ו-ctx.sync=false (city/world/hud מתנהגים כמו בלולאה האמיתית). כך כלי הזרימה
 //   רואים את הקפיצות שהמשחק באמת רואה. בלי &budget — ctx.sync=true, כמו קודם (בדיקות דטרמיניסטיות).
 // ?diag — מצב אבחון (לוח בפינה, בדיקת ביצועים, דוח להעתקה — src/core/diag.js) · ?diag&last — הדוח השמור האחרון
+import { loadLogo } from '../shared/turbo_logo.js';
 import '../ui/theme.css';
 import { createBus } from './bus.js';
 import { createClock } from './clock.js';
@@ -22,6 +23,7 @@ import { createSaveManager } from './save.js';
 import { REGISTRY } from './registry.js';
 import { exposeTestApi } from './testapi.js';
 import { createLoading } from '../ui/loading.js';
+import { latestSave } from '../ui/opening/slots.js';
 import { showVersion } from '../ui/version.js';
 import { createBlackbox } from './blackbox.js';
 import { startPrebuild } from './prebuild.js';
@@ -94,7 +96,7 @@ const BOOT_FILES = [
   'baked/world_masks.json', 'world/world.json', 'world/world_1.json', 'world/world_2.json', 'garage/growth.json', 'home/home.json', 'home/house8.json', 'farm/farm.json',
   'traffic/config.json', 'economy/econ.json', 'economy/tuning.json', 'economy/events.json', 'police/config.json', 'radio/stations.json', 'radio/mordechai.json', 'radio/shows.json',
   'story/chapters.json', 'story/characters.json', 'story/side.json', 'story/missions_growth.json', 'story/crew_chatter.json', 'story/npc_looks.json',
-  ...[1, 2, 3, 4, 5, 6].map((i) => `story/missions_ch${i}.json`), 'voices/index.json',
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `story/missions_ch${i}.json`), 'voices/index.json',
   'activities/races.json', 'activities/stunts.json', 'activities/journal.json', 'activities/places.json', 'jobs/delivery.json', 'jobs/gigs.json',
 ];
 
@@ -120,7 +122,7 @@ async function boot() {
   // marks — תמיד במשחק (הקופסה השחורה), וב-?test&budget: מקטעי זמן בתוך מערכות (שם → מ"ש מצטבר; כלי הנסיעה מאפס בכל פריים) — כדי לדעת מה בתוך
   // המערכת גרם לקפיצה. מערכות: `const M = ctx.engine.marks; if (M) M.add('city.x', ms)` (מחוץ למצב המדידה — null).
   // הערכים במערך קבוע (בלי הקצאות — אחרת המדידה עצמה מנפחת את איסוף הזבל)
-  const engine = { paused: false, film: false, still: false, save: null, ready: false, startAt: null, idle, drawMs: 0, busyMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: !SYNC || REALIDLE ? createMarks() : null, blackbox: null };
+  const engine = { goOn: false, paused: false, film: false, still: false, save: null, ready: false, startAt: null, idle, drawMs: 0, busyMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: !SYNC || REALIDLE ? createMarks() : null, blackbox: null };
 
   const makeCtx = (entry, { api, status }) => {
     // הביטול — גם מהרשימה של המערכת, אחרת מאזין זמני (כל שלב של משימה, כל כניסה למבנה) נשאר שם לנצח עם כל מה שהוא מחזיק
@@ -189,6 +191,7 @@ async function boot() {
 
   loading.set(0.02, 'טוען נתונים…');
   const tData = performance.now();
+  const logoArt = loadLogo(); // נטען במקביל לנתונים
   await data.ready();
   setBootData(data.version());
   // הקבצים שהעלייה הקודמת טענה (מתעדכן לבד בכל עלייה); בפעם הראשונה — הרשימה הקבועה (רק רמז: קובץ חסר — מדלגים, חדש — נטען כרגיל)
@@ -198,7 +201,11 @@ async function boot() {
   // r8-light: עד שהשמירה נטענת השחקן "עומד" במקום ההתחלתי, ליד הטרמינל. מי ששואל בטעינה מה קרוב אליו (לוגואי שדה התעופה, ‏~12 מ"ב) — מהשמירה
   const willLoad = PERSIST && !params.has('nosave') && saves.has('auto');
   engine.startAt = willLoad ? saves.where('auto') : null;
+  // "המשך" במסך הטעינה (ui/loading.js); הבחירה מתבצעת כשהתפריט נפתח (ui/opening/index.js). לא כשהדף נטען מחדש בשביל משחק חדש
+  const last = willLoad && !params.has('nomenu') && !storage.get('opening.boot', null) ? latestSave(storage, (s) => saves.has(s)) : null;
+  if (last) loading.offer({ place: last.place, onPick: (v) => { engine.goOn = v; } });
   for (const f of BOOT_CODE) f(fresh).catch(() => {});
+  await logoArt; // הלוגו המצויר של טורבו: השלטים והרכבים מציירים אותו פעם אחת, בזמן שהמערכות עולות
   const dataMs = performance.now() - tData;
   await systems.initAll((p, d, to, ms) => loading.set(P1 + p * (P2 - P1), d ? `טוען: ${d.name}…` : 'כמעט מוכן…', d ? P1 + to * (P2 - P1) : 0, ms), prof.sys);
 

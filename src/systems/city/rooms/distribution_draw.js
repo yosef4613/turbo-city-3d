@@ -1,5 +1,6 @@
 // מרכז ההפצה — הציורים (מסכים, שלטים, תוויות) והגאומטריה המיוחדת: מסוע, ספירלה, כלובים, מדפים, טנדר.
 import { m } from './kit_mat.js';
+import { roomCar } from '../street/real_car.js';
 export const PI = Math.PI, F = '"Rubik","Assistant","Heebo","Arial Hebrew",Arial,sans-serif';
 export const DEEP = '#36091d', ORG = '#de6715', SAND = '#f0d4ab';
 export const BLK = m('flat', '#17191c', { gloss: 0.3 }), RUB = m('flat', '#24272b', { gloss: 0.12 }), STEEL = m('metal', '#c3c9ce', { gloss: 0.7 }), IRON = m('metal', '#4b545c', { gloss: 0.4 }), OR = m('metal', '#de6715', { gloss: 0.35 }), WINE = m('metal', '#6a1a34', { gloss: 0.35 }), WHITE = m('flat', '#f4f1ea'), WOOD = m('veneer', '#c39a63'), HAZ = m('hazard', '#ffffff'), LAMP = m('flat', '#fff2d0', { glow: 1 }), GREEN = m('flat', '#54e08a', { glow: 1 }), REDL = m('flat', '#ff4a35', { glow: 1 }), GLASS = m('flat', '#22323e', { gloss: 0.95 });
@@ -75,16 +76,13 @@ export function pallets(g, bays, lv, o = {}) {
 }
 
 // ---------- הטנדר: x — לאורך, האף ב-‎+x, הדלתות האחוריות פתוחות ----------
+/** ואן החלוקה שליד הרציף (הדגם האמיתי; החזית ל-‎+x), עם פס כתום */
 export function van(g) {
-  const B = m('flat', '#f3efe6', { gloss: 0.5 }), O = m('flat', ORG, { gloss: 0.5 }), IN = m('flat', '#c9cfd3');
-  g.box(0.2, 0.32, 0, 6.2, 0.34, 1.9, BLK, { bottom: true }); g.box(-1.0, 0.62, 0, 4.0, 0.06, 2.0, WOOD);
-  for (const s of [-1, 1]) { g.box(-1.0, 0.62, s * 1.0, 4.0, 1.95, 0.05, B); g.box(-1.0, 0.68, s * 0.97, 3.96, 1.86, 0.02, IN); g.box(-1.0, 0.72, s * 1.03, 4.02, 0.22, 0.02, O); }
-  g.box(-1.0, 2.52, 0, 4.02, 0.08, 2.06, B, { bottom: true, bev: 0.03 }); g.box(1.0, 0.62, 0, 0.06, 1.95, 2.0, IN); g.box(-1.0, 2.5, 0, 3.4, 0.03, 0.12, LAMP, { bottom: true });
-  for (const s of [-1, 1]) { g.box(-3.02, 0.64, s * 1.5, 0.06, 1.9, 0.98, B); g.box(-3.06, 1.2, s * 1.5, 0.02, 0.5, 0.6, O); g.box(-3.02, 0.72, s * 0.96, 0.05, 0.24, 0.1, REDL); }
-  g.box(2.1, 0.6, 0, 2.1, 0.75, 2.0, B, { bev: 0.05 }); g.box(1.75, 1.35, 0, 1.4, 0.95, 1.94, B, { bev: 0.16 }); g.box(1.8, 1.42, 0, 1.1, 0.6, 1.98, GLASS); g.box(2.47, 1.36, 0, 0.05, 0.72, 1.74, GLASS); g.box(2.8, 1.33, 0, 0.7, 0.08, 1.9, B, { bev: 0.04 });
-  g.box(3.17, 0.62, 0, 0.04, 0.34, 1.2, BLK); g.box(3.2, 0.38, 0, 0.16, 0.24, 2.0, IRON, { bev: 0.03 }); for (const s of [-1, 1]) { g.box(3.17, 0.86, s * 0.78, 0.05, 0.22, 0.34, LAMP); g.box(2.3, 1.45, s * 1.12, 0.1, 0.32, 0.18, BLK, { bottom: true }); g.box(2.0, 0.98, s * 1.012, 0.2, 0.04, 0.02, IRON, { bottom: true }); }
-  for (const x of [-1.9, 2.15]) for (const s of [-1, 1]) wheel(g, x, 0.4, s * 0.9, 0.4, 0.28);
-  for (let i = 0; i < 9; i++) carton(g, 0.6 - Math.floor(i / 3) * 0.62, 0.68 + (i % 3 === 2 ? 0.62 : 0), i % 3 === 0 ? -0.55 : i % 3 === 1 ? 0.5 : 0, 0.56, 0.6, 0.78, i, i % 2 ? '#de6715' : '#efe4cb');
+  const { ox, oz, yaw, oy } = g, O = m('flat', ORG, { gloss: 0.5 });
+  g.at(ox, oz, yaw + Math.PI / 2, oy); roomCar(g, 'cargovan', '#f3efe6', {}, m('flat', '#ffffff')); for (const s of [-1, 1]) g.box(s * 1.0, 1.12, 0.75, 0.02, 0.2, 3.2, O); g.at(ox, oz, yaw, oy);
+  // הדלתות האחוריות פתוחות אל הגלגלות, והתא מלא
+  g.box(-2.765, 0.62, 0, 0.02, 1.5, 1.6, BLK); for (const s of [-1, 1]) g.box(-2.8, 0.6, s * 1.22, 0.06, 1.55, 0.78, m('flat', '#f3efe6', { gloss: 0.5 }), { bottom: true });
+  for (let i = 0; i < 5; i++) carton(g, -2.72, 0.64 + (i >> 1) * 0.5, i === 4 ? 0 : i % 2 ? 0.4 : -0.4, 0.3, 0.5, 0.7, i, i % 2 ? '#de6715' : '#efe4cb');
 }
 
 // ---------- ציורים ----------

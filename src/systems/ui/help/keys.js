@@ -1,3 +1,4 @@
+import { ESC } from '../../../shared/escape_state.js';
 // כל המקשים של המשחק, במקום אחד: מסך F1, לשונית "מקשים" בהגדרות, שורת המקשים הקבועה וכרטיס ההוראות של המשימה.
 // המקשים עצמם — לפי src/core/input.js (ACTIONS) ולפי המקשים שמערכות מאזינות להם ישירות (G — missions, J ו-F1 — כאן).
 // מהמשחק הקודם: הרמז הקבוע בתחתית (‎#help‎ — "WASD נהיגה/הליכה · Shift ריצה · …"), טבלת המקשים בהגדרות (TCSET.KEYS)
@@ -23,6 +24,15 @@ export const KEY_GROUPS = [
     ['כניסה, ויציאה אחרי נחיתה', ['E'], ['Enter']],
     ['מצב קל / מצב אמיתי (על הקרקע)', ['F']],
     ['מצלמה: מאחור, רחוק, קרוב, תא הטייס', ['C']],
+  ]],
+  ['מצנח, כדור פורח וספינת אוויר', 'plane', [
+    ['לקפוץ ממסוק, ממטוס, מסל הכדור או ממרפסת קפיצה', ['E', 'F']],
+    ['בנפילה: לצלול / להאט · פנייה', ['W', 'S', 'A', 'D']],
+    ['לפתוח את המצנח (נפתח לבד אם שוכחים)', ['F']],
+    ['במצנח: לבלום לפני הנחיתה', ['S']],
+    ['בכדור פורח: מבער — לעלות', ['רווח']],
+    ['בכדור פורח: לרדת מהר', ['S']],
+    ['בכדור פורח: לחזור לשדה · במשלוח: לשחרר את הארגז', ['F']],
   ]],
   ['ברגל', 'person', [
     ['הליכה', ['W', 'A', 'S', 'D'], ['חצים']],
@@ -167,11 +177,11 @@ export function barFor(s) {
         id = 'car';
         if (s.place) add('F', s.place, true);
         if (s.boat) { id = 'boat'; add('W S', 'קדימה, ואחורה', !s.place); add('A D', 'הגה'); add('Shift', 'מהירות מלאה'); add('E', off); add('C', 'מצלמה'); add('M', 'מפה'); break; }
-        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (!s.tractor) add('Shift', boost); add('E', off); if (s.horse) add('רווח', 'קפיצה'); else if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
+        if (!ESC.on) add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (!s.tractor) add('Shift', boost); add('E', off); if (s.horse) add('רווח', 'קפיצה'); else if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
       } else {
         id = 'foot';
         if (s.place) add('F', s.place, true);
-        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (s.aboard) add('E', s.aboard, true); add('Shift', 'ריצה'); if (s.phones) add('R', 'רדיו'); if (!s.place) add('רווח', 'קפיצה');
+        if (!ESC.on) add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (s.aboard) add('E', s.aboard, true); add('Shift', 'ריצה'); if (s.phones) add('R', 'רדיו'); if (!s.place) add('רווח', 'קפיצה');
       }
     }
   }

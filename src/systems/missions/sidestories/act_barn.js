@@ -13,7 +13,7 @@ import { REAL as K, KEY } from '../actions/real.js';
 import { here } from '../actions/kit.js';
 import { createSpot } from '../actions/world_spot.js';
 import { addFx, removeFx, groundY, box, cyl, mat, padMesh, tiltModel, ease } from '../jobs/fx.js';
-import { BARN, parts, pullTarp, maker, vmat, SOLIDS, DOOR_SHUT, DOOR_OPEN } from './barn_build.js';
+import { BARN, parts, pullTarp, maker, vmat, SOLIDS, DOOR_SHUT, DOOR_OPEN, beamMat } from './barn_build.js';
 
 const S = 'ss_barn', EL = 'ss_elazar', AR = 'ss_arie', ROLE = 'taxi_one', TYPE = 'oldtaxi';
 const DUSTY = '#a8925e', CLEAN = '#F0AE17';
@@ -104,6 +104,8 @@ function dress(vid) {
   taxiLook();
 }
 function undress() {
+  if (TX.lid) { try { CTX.api('vehicles').setDoor(TX.vid, 'trunk', 0); } catch { /* */ } }
+  TX.lid = 0;
   const o = TX.o; TX.o = null; TX.vid = null;
   if (!o) return;
   o.g.removeFromParent(); own(o.g)(); o.signTex.dispose(); o.signM.dispose(); o.sg.dispose(); o.dm.dispose(); o.dt.dispose(); o.face.geometry.dispose(); o.par.dispose(); o.bat.dispose();
@@ -121,7 +123,9 @@ function taxiFrame(dt) {
   const o = TX.o, V = CTX.api('vehicles'), grp = TX.vid && V.object3d(TX.vid);
   if (!o || !grp || o.g.parent !== grp) { undress(); removeFx(FX); fxOn = false; return; }
   const a = free() ? 0 : 1.75; o.fl.rotation.x += (a - o.fl.rotation.x) * Math.min(1, dt * 6);
-  for (const [l, k, m] of [[o.trunk, TX.trunk, 1.15], [o.hood, TX.hood, -1.0]]) { l.G.visible = k > 0.01; l.p.rotation.x = -ease(k) * m; }
+  const real = V.trunkOf && V.trunkOf(TX.vid); // תא המטען של הרכב עצמו נפתח, והחבילה על הרצפה שלו
+  if (real) { if (TX.lid !== TX.trunk) { TX.lid = TX.trunk; V.setDoor(TX.vid, 'trunk', ease(TX.trunk)); } o.par.group.position.set(-0.1, real.floor + 0.005, real.z1 - 0.35); }
+  for (const [l, k, m] of real ? [[o.hood, TX.hood, -1.0]] : [[o.trunk, TX.trunk, 1.15], [o.hood, TX.hood, -1.0]]) { l.G.visible = k > 0.01; l.p.rotation.x = -ease(k) * m; }
   o.par.group.visible = TX.parcel && TX.trunk > 0.25; o.bat.group.visible = TX.battery && TX.hood > 0.1;
   if (TX.flat > 0.01) tiltModel(grp, 0.03 * TX.flat, -0.012 * TX.flat);
   if (TX.polish != null) { _ca.set(DUSTY).lerp(_cb.set(CLEAN), ease(TX.polish)); V.setColor(TX.vid, '#' + _ca.getHexString()); TX.color = ''; }
@@ -164,6 +168,7 @@ function playerPos() { const P = CTX.api('player'); P.positionInto ? P.positionI
 export const WORLD = {
   init(ctx) {
     CTX = ctx;
+    { const g = new THREE.PlaneGeometry(0.01, 0.01), w = new THREE.Mesh(g, beamMat()), R = ctx.api('render'); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12), 3)); g.deleteAttribute('normal'); g.deleteAttribute('uv'); /* כמו הקרניים עצמן: התכונות הן חלק מהתוכנית */ w.name = 'barn-beams-warm'; w.visible = false; w.castShadow = false; w.userData.tcShadowSet = true; if (R && R.add) R.add(w); } // השיידר מתקמפל במסך הטעינה
     spot = createSpot(ctx, { key: 'barn', x: BARN.x, z: BARN.z, near: 360, far: 480, liveR: 110, parts: [(o) => { setup(o); parts[0](o); }, ...parts.slice(1)], live: barnLive });
   },
   tick() { spot.tick(); const v = taxiVid(); if (v) { dress(v); taxiLook(); } else if (TX.o) undress(); tidy(); },

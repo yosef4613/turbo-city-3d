@@ -156,8 +156,9 @@ export function createDriver(env) {
     from = from || L[c.from];
     // כבאית עם צפירה מתקרבת לצומת הזה מרחוב אחר: מי שעוד יכול לעצור נותן לה לעבור (hot נכתב ב-control של הכבאית)
     if (hot.a && step - hot.step < 5 && c.node === hot.node && !a.halt && from.group !== hot.group && c.node >= 0 && dEnd > (a.v * a.v) / (2 * 3.2) + 0.5) { a.jrr = 'junction'; return false; }
-    // רמזור
-    if (from.sig && !a.ignoreSig) {
+    // רמזור. קטע קצרצר בין שני חלקים של אותו צומת, והרכב כבר בתוכו: מפנים את הצומת גם באדום (עדיין רק כשהדרך פנויה).
+    // קודם הוא עמד באמצע וחיכה לאור, מי שמולו עשה אותו דבר, ושניהם חסמו זה את זה דקות
+    if (from.sig && !a.ignoreSig && !(from.L < 4 && (a.lane === from || a.lane.kind === 'conn'))) {
       const sg = net.signals[from.sig.s];
       const st = sigState(sg, from.sig.phase, env.now());
       if (st === 'red') { a.jrr = 'signal'; return false; }
@@ -827,7 +828,7 @@ export function createDriver(env) {
     scanAhead(a);
     if (a.ovCreep) v0 = Math.min(v0, 2.6);
     let acc = idm(v, v0, lead.gap, v - lead.v, p);
-    if (lead.who) { a.reason = lead.kind === 'gate' ? 'signal' : lead.kind === 'pseudo' ? (lead.who.zeb ? 'ped' : 'player') : 'leader'; a.blockAgent = lead.kind === 'pseudo' || lead.kind === 'gate' ? null : lead.who; }
+    if (lead.who) { a.reason = lead.kind === 'gate' ? 'signal' : lead.kind === 'pseudo' && !lead.who.by ? (lead.who.zeb ? 'ped' : 'player') : 'leader'; a.blockAgent = lead.kind === 'gate' ? null : lead.kind === 'pseudo' ? lead.who.by || null : lead.who; }
     // השחקן בא מולי בנתיב שלי (נגד הכיוון): צופרים ונצמדים ימינה (index)
     if (a.reason === 'player' && lead.v < -2.5 && lead.gap < 55) a.oncT = 1;
     // צומת: עצירה לפני קו העצירה עד שמקבלים הזמנה

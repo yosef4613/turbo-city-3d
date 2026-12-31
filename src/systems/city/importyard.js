@@ -1,0 +1,127 @@
+// מגרש היבוא (r9-import) — מה שעומד: אספלט וכביש גישה, שורות ומספרים, גדר ושערים, ביתן, דלפק מכירה, עמודי תאורה, שלטים, והרכבים.
+// נקרא מ-portquay.js. הכול באריחי העיר ובגיליון השלטים — 0 קריאות ציור. הרכבים — אותם דגמים ואותן שלוש רמות של הרכבים החונים
+// (street/parked.js, דרך env.showCars), ולכן עיצוב חדש של דגם נכנס לכאן לבד. מרחוק (מעבר לטווח הציור שלהם) — שתי קופסאות לכל רכב,
+// שמוסתרות בתוך הדגם. הפריסה — shared/importlot.js; מה שזז — port/imports.js.
+import * as THREE from 'three';
+import { col, mixCol } from './geo.js';
+import { K } from './materials.js';
+import { FONT } from './brands.js';
+import { LAMP_LED } from './lamps.js';
+import { addDry } from '../../shared/dry.js';
+import { CARS } from './street/parked_data.js';
+import { LOT, ROAD_N, GATE_N, GATE_S, BOOTH, DESK, COLS, BANDS, STEP, PERS, ROWS, STAGE, SLOTS, RAMP } from '../../shared/importlot.js';
+import { YARD } from '../../shared/portstate.js';
+
+/** o: כלי העזר של portquay.js — flat, rect, arrow, top (הגובה המצויר), lift (רישום משטח מעל הקרקע) */
+export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M }) {
+  const PM = [K.PLAIN, 0, 3, 0], LAMP = [K.LAMP, 0, 3, 0], CONC = [K.CONCRETE, 0, 3, 0], ASPH = [K.ASPHALT, 0, 3, 0], GLS = [K.GLASS, 7613, 3.4, 1];
+  const C = { white: col('#eef0ee'), off: col('#d5d9d9'), blue: col('#1f6fb0'), navy: col('#173f6b'), yellow: col('#f0b818'), black: col('#1d1f21'), steel: col('#8c9298'), dark: col('#33383c'), red: col('#c8312b'), lamp: col('#fff2d6'), cool: col('#f4f8ff'), glass: col('#7fb2c4'), conc: col('#b4afa5'), concD: col('#8f8b83'), film: col('#e9eef0'), filmD: col('#cfd8dc'), wood: col('#a97f4d'), under: col('#1c1e20') };
+  const L = LOT, Y = L.y, asph = [col('#4a4d50'), col('#474a4d'), col('#4d5053')], my = Y + M;
+  const solid = (minX, maxX, minZ, maxZ, h, id) => env.addCollider({ minX, maxX, minZ, maxZ, h, id: 'import-' + id, y0: Y - 0.3, y1: Y + h }, null);
+  const mark = (xa, xb, za, zb, c = C.white, y = my) => { for (let z = za; z < zb - 0.01; z += 30) { const e = Math.min(zb, z + 30); rect(env.geo((xa + xb) / 2, (z + e) / 2, 'marks'), xa, xb, z, e, y, c); } };
+
+  // ---------- הקרקע: משבצות של 14 מ' עם גוונים קלים, ושפת בטון ----------
+  for (let x = L.x0; x < L.x1; x += 14) for (let z = L.z0, i = 0; z < L.z1; z += 14, i++) { const b = Math.min(L.x1, x + 14), e = Math.min(L.z1, z + 14); rect(env.geo((x + b) / 2, (z + e) / 2, 'ground'), x, b, z, e, Y, asph[(i * 2 + Math.round(x / 14)) % 3], ASPH); }
+  lift([[L.x0, L.z0], [L.x1, L.z0], [L.x1, L.z1], [L.x0, L.z1]], 0.07);
+  for (const [a, b, c, d] of [[L.x0 - 0.3, L.x1 + 0.3, L.z0 - 0.3, L.z0], [L.x0 - 0.3, L.x1 + 0.3, L.z1, L.z1 + 0.3], [L.x0 - 0.3, L.x0, L.z0, L.z1], [L.x1, L.x1 + 0.3, L.z0, L.z1]]) env.geo((a + b) / 2, (c + d) / 2, 'walls').box((a + b) / 2, Y - 0.6, (c + d) / 2, b - a, d - c, 0.62, 0, C.conc, CONC);
+  // כביש הגישה: מהאספלט של דרך הנמל, מעל המדרכה המונמכת, ועד השער
+  { const R = ROAD_N, zs = []; for (let z = R.z0; z < R.z1; z += z < 2814 ? 0.75 : 4) zs.push(z); zs.push(R.z1 + 0.05);
+    const yy = zs.map((z) => { let y = -1e9; for (const x of [R.x0, (R.x0 + R.x1) / 2, R.x1]) for (let d = z < 2814 && z > R.z0 ? -0.8 : 0; d <= (z < 2814 && z > R.z0 ? 0.8 : 0); d += 0.1) y = Math.max(y, top(x, z + d)); /* אבן השפה צרה: דוגמים צפוף, שלא תבלוט */ return z > R.z1 - 1 ? Y : y; });
+    for (let i = 0; i + 1 < zs.length; i++) {
+      const za = zs[i], zb = zs[i + 1], f = (x, z) => (Math.abs(z - za) < 1e-6 ? yy[i] : yy[i + 1]), g = env.geo((R.x0 + R.x1) / 2, (za + zb) / 2, 'ground'), m = env.geo((R.x0 + R.x1) / 2, (za + zb) / 2, 'marks'), fm = (x, z) => f(x, z) + M;
+      flat(g, [[R.x0, za], [R.x1, za], [R.x1, zb], [R.x0, zb]], f, asph[i % 3], ASPH);
+      for (const [a, b] of [[R.x0 + 0.15, R.x0 + 0.3], [R.x1 - 0.3, R.x1 - 0.15]]) flat(m, [[a, za], [b, za], [b, zb], [a, zb]], fm, C.white);
+      if (za > 2813 && i % 2) flat(m, [[1392.93, za], [1393.07, za], [1393.07, zb], [1392.93, zb]], fm, C.white);
+      for (const x of [R.x0, R.x1]) g.quadAuto([x, yy[i] - 0.4, za], [x, yy[i + 1] - 0.4, zb], [x, yy[i + 1], zb], [x, yy[i], za], C.concD, CONC);
+      lift([[R.x0, za], [R.x1, za], [R.x1, zb], [R.x0, zb]], Math.max(0.07, (yy[i] + yy[i + 1]) / 2 - env.H(1393, (za + zb) / 2)));
+    }
+  }
+
+  // ---------- הסימונים: מקומות, מספרי שורות, חיצים במעברים ----------
+  COLS.forEach((c, k) => BANDS.forEach((z0, b) => {
+    const s = c.h > 0 ? 1 : -1, back = c.x - s * 2.62, front = c.x + s * 2.5, xa = Math.min(back, front), xb = Math.max(back, front);
+    for (let n = 0; n <= PERS[b]; n++) mark(xa, xb, z0 - STEP / 2 + n * STEP - 0.05, z0 - STEP / 2 + n * STEP + 0.05);
+    digits(k * 2 + b + 1, c.x + s * 4.1, z0 - STEP * 1.35, 1.5);
+  }));
+  for (const r of ROWS) { const n = r.cars.reduce((q, c) => q + c[1].reduce((k, e) => k + e[1], 0), 0), e = r.h ? 1 : -1; for (let i = 0; i <= n; i++) mark(r.x + (i - 0.5) * r.step - 0.05, r.x + (i - 0.5) * r.step + 0.05, r.z - 2.6, r.z + 2.6); digits(r.row, r.x - r.step / 2 - 1.1, r.z + e * 1.6, 1.5); }
+  function digits(num, x, z, h) { // ספרות שבע־מקטעים על האספלט, נקראות מהצפון
+    const SEG = [0b1110111, 0b0100100, 0b1011101, 0b1101101, 0b0101110, 0b1101011, 0b1111011, 0b0100101, 0b1111111, 0b1101111], w = h * 0.5, t = h * 0.13, s = String(num), g = env.geo(x, z, 'marks');
+    [...s].forEach((ch, i) => { const cx = x + (s.length > 1 ? (i ? -1 : 1) * w * 0.68 : 0), q = SEG[+ch], bar = (x0, x1, a, b) => rect(g, cx - x1, cx - x0, z - b, z - a, my + 0.002, C.yellow); /* מי שבא מהשער מביט דרומה: ימין שלו — מערב */
+      if (q & 1) bar(-w / 2, w / 2, -h / 2, -h / 2 + t); if (q & 2) bar(-w / 2, -w / 2 + t, -h / 2, 0); if (q & 4) bar(w / 2 - t, w / 2, -h / 2, 0); if (q & 8) bar(-w / 2, w / 2, -t / 2, t / 2); if (q & 16) bar(-w / 2, -w / 2 + t, 0, h / 2); if (q & 32) bar(w / 2 - t, w / 2, 0, h / 2); if (q & 64) bar(-w / 2, w / 2, h / 2 - t, h / 2); });
+  }
+  for (const x of [1393.2, 1410.3, 1427.3]) for (const z of [2890, 2925, 2960, 2990]) arrow(x, z, x === 1410.3 ? 1 : -1, 'z', my);
+  mark(GATE_N.x - 4, GATE_N.x + 4, L.z0 + 1, L.z0 + 1.35); mark(GATE_S.x - 3.4, GATE_S.x + 3.4, L.z1 - 1.4, L.z1 - 1.05);
+  for (let x = 1404; x < 1442; x += 6) mark(x, x + 3, 3008.9, 3009.05, C.yellow);
+
+  // ---------- הגדר: עמודים, לוח תחתון ושלושה מוטות. פתוחה בשני השערים ----------
+  const fence = (ax, az, bx, bz, id) => {
+    const len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len / 20)), alongX = Math.abs(bx - ax) > Math.abs(bz - az);
+    for (let i = 0; i < n; i++) {
+      const x0 = ax + ((bx - ax) * i) / n, z0 = az + ((bz - az) * i) / n, x1 = ax + ((bx - ax) * (i + 1)) / n, z1 = az + ((bz - az) * (i + 1)) / n, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, l = len / n, g = env.geo(cx, cz, 'marks'); // שכבה שלא מטילה צל: מוטות דקים וקופסאות שמוסתרות
+      const bar = (y, h, t, c, o) => g.box(cx, Y + y, cz, alongX ? l : t, alongX ? t : l, h, 0, c, PM, o);
+      bar(0, 0.32, 0.12, C.conc); for (const y of [0.75, 1.2, 1.65]) bar(y, 0.035, 0.035, C.steel, { bottom: true }); bar(2.1, 0.06, 0.06, C.blue, { bottom: true });
+      const k = Math.max(1, Math.round(l / 5)); for (let j = 0; j < k + (i === n - 1 ? 1 : 0); j++) g.box(x0 + ((x1 - x0) * j) / k, Y, z0 + ((z1 - z0) * j) / k, 0.09, 0.09, 2.2, 0, C.blue, PM);
+    }
+    solid(Math.min(ax, bx) - 0.12, Math.max(ax, bx) + 0.12, Math.min(az, bz) - 0.12, Math.max(az, bz) + 0.12, 2.2, id);
+  };
+  const a = GATE_N, s = GATE_S, x0 = L.x0 + 0.15, x1 = L.x1 - 0.15, z0 = L.z0 + 0.15, z1 = L.z1 - 0.15;
+  fence(a.x + a.hw + 0.4, z0, x1, z0, 'fence-n'); fence(x1, z0, x1, z1, 'fence-e'); fence(s.x + s.hw, z1, x1, z1, 'fence-s'); fence(x0, z0, x0, z1, 'fence-w');
+
+  // ---------- השער: שני עמודים, קורה ושלט גדול; שער הזזה פתוח ----------
+  const rtl = (c, t, x, y, size, color, w = 900, maxW = 9e9) => { c.direction = 'rtl'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = color; let q = size; do { c.font = `${w} ${q}px ${FONT}`; q -= 2; } while (q > 12 && c.measureText(t).width > maxW); c.fillText(t, x, y); };
+  const cell = (w, h, draw, maxW) => (board ? board.cell(w, h, draw, maxW) : null), plate = (c, w, h, x, y, z, yaw, em = [0.12, 0.95]) => { if (board && c) board.add(c, new THREE.PlaneGeometry(w, h), x, y, z, yaw, em); };
+  const main = cell(1024, 208, (c, W, H) => { c.fillStyle = '#173f6b'; c.fillRect(0, 0, W, H); c.fillStyle = '#f0b818'; c.fillRect(0, H - 16, W, 16); rtl(c, 'מגרש היבוא', W / 2, 78, 118, '#ffffff', 900, W - 60); rtl(c, 'רכבים חדשים, ישר מהאונייה', W / 2, 158, 50, '#ffd24a', 700, W - 60); }, 1024);
+  { const g = env.geo(a.x, L.z0, 'walls'); for (const e of [-1, 1]) { const x = a.x + e * (a.hw + 0.35) + (e < 0 ? 0.6 : 0); g.box(x, Y - 0.2, z0, 0.42, 0.42, 6.1, 0, C.navy, PM); g.box(x, Y, z0, 0.6, 0.6, 0.9, 0, C.yellow, PM); solid(x - 0.3, x + 0.3, z0 - 0.3, z0 + 0.3, 6, 'post' + e); }
+    g.box(a.x + 0.3, Y + 4.75, z0, 9.1, 0.3, 1.5, 0, C.navy, PM, { bottom: true }); for (const e of [-3, 0, 3]) g.box(a.x + 0.3 + e, Y + 4.66, z0, 1.4, 0.24, 0.08, 0, C.cool, LAMP, { bottom: true });
+    plate(main, 8.8, 1.46, a.x + 0.3, Y + 5.5, z0 - 0.17, Math.PI); plate(main, 8.8, 1.46, a.x + 0.3, Y + 5.5, z0 + 0.17, 0);
+    for (const y of [0.25, 1.0, 1.75]) g.box(a.x + a.hw + 5, Y + y, z0 + 0.3, 8.4, 0.07, 0.09, 0, C.yellow, PM, { bottom: true }); for (let i = 0; i < 7; i++) g.box(a.x + a.hw + 0.9 + i * 1.38, Y + 0.12, z0 + 0.3, 0.06, 0.05, 1.8, 0, C.yellow, PM); }
+  { const g = env.geo(s.x, L.z1, 'walls'), t = cell(640, 160, (c, W, H) => { c.fillStyle = '#c8312b'; c.fillRect(0, 0, W, H); rtl(c, 'כניסה מהרציף', W / 2, H / 2 + 5, 92, '#ffffff', 900, W - 40); }, 512);
+    for (const e of [-1, 1]) { const x = s.x + e * s.hw; g.box(x, Y - 0.2, z1, 0.3, 0.3, 4.6, 0, C.navy, PM); solid(x - 0.2, x + 0.2, z1 - 0.2, z1 + 0.2, 4, 'post-s' + e); } g.box(s.x, Y + 3.7, z1, s.hw * 2, 0.2, 0.75, 0, C.navy, PM, { bottom: true }); plate(t, 3, 0.75, s.x, Y + 4.08, z1 + 0.12, 0); }
+
+  // ---------- הביתן והדלפק: בניין קטן עם חלונות, סככה ושלט "קונים כאן" ----------
+  { const { x, z } = BOOTH, g = env.geo(x, z, 'walls'), w = 4.6, d = 3.4;
+    g.box(x, Y - 0.1, z, w + 0.6, d + 0.6, 0.25, 0, C.concD, CONC); g.box(x, Y + 0.15, z, w, d, 1.0, 0, C.white, PM, { noTop: true }); g.box(x, Y + 0.95, z, w + 0.05, d + 0.05, 0.16, 0, C.blue, PM); g.box(x, Y + 1.15, z, w - 0.1, d - 0.1, 1.15, 0, C.glass, GLS, { noTop: true });
+    for (const e of [-1, 1]) for (const f of [-1, 1]) g.box(x + e * (w / 2 - 0.09), Y + 1.1, z + f * (d / 2 - 0.09), 0.18, 0.18, 1.3, 0, C.white, PM); g.box(x, Y + 2.3, z, w + 1.2, d + 1.0, 0.22, 0, C.navy, PM, { bottom: true, topCol: C.off });
+    g.box(x + 1.2, Y + 2.52, z - 0.5, 0.9, 0.7, 0.5, 0, C.off, PM); addDry('import-booth', [[x - w / 2 - 0.6, z - d / 2 - 0.5], [x + w / 2 + 0.6, z - d / 2 - 0.5], [x + w / 2 + 0.6, z + d / 2 + 0.5], [x - w / 2 - 0.6, z + d / 2 + 0.5]], Y - 1, Y + 2.3);
+    solid(x - w / 2, x + w / 2, z - d / 2, z + d / 2, 2.6, 'booth');
+    const t = cell(640, 160, (c, W, H) => { c.fillStyle = '#f0b818'; c.fillRect(0, 0, W, H); rtl(c, 'קונים כאן', W / 2, H / 2 + 5, 100, '#1d1f21', 900, W - 40); }, 512); plate(t, 2.8, 0.7, x, Y + 2.9, z + d / 2 + 0.56, 0);
+    g.box(x, Y + 2.52, z + d / 2 + 0.45, 3, 0.12, 0.74, 0, C.navy, PM);
+    const q = DESK; g.box(q.x - 1.4, Y, z + d / 2 + 0.62, 2.6, 0.55, 1.02, 0, C.blue, PM, { topCol: C.wood }); solid(q.x - 2.7, q.x - 0.1, z + d / 2 + 0.3, z + d / 2 + 0.95, 1.1, 'desk');
+    if (env.spots) env.spots.push([x, z + 3, 11, 0xfff2d6, 0.9, LAMP_LED, 2.8]); }
+
+  // ---------- עמודי תאורה: 18 מ', ארבעה זרקורים — באמצע הגב אל גב, מחוץ לכל נתיב ----------
+  for (const x of [1401.8, 1435.8]) for (const z of [2878.4, 2940.6, 3002.2]) {
+    const g = env.geo(x, z, 'walls'), h = 18; g.cyl(x, Y - 0.1, z, 0.42, 0.36, 0.8, 8, C.yellow, PM); g.cyl(x, Y + 0.6, z, 0.2, 0.1, h - 0.6, 6, C.off, PM, { noTop: true }); g.box(x, Y + h - 0.1, z, 2.6, 0.16, 0.16, 0, C.steel, PM, { bottom: true });
+    for (const e of [-1.1, -0.4, 0.4, 1.1]) g.box(x + e, Y + h - 0.42, z, 0.5, 0.34, 0.3, 0, C.cool, LAMP, { bottom: true, topCol: C.dark, topPar: PM });
+    solid(x - 0.42, x + 0.42, z - 0.42, z + 0.42, 3, 'mast' + Math.round(x + z)); if (env.spots) env.spots.push([x, z, 34, 0xf4f8ff, 0.8, 0, h]);
+  }
+
+  // ---------- הרכבים ----------
+  const list = env.showCars = env.showCars || [], y = Y + 0.01;
+  YARD.slots = SLOTS.map((q) => ({ ...q, y, on: q.full, item: -1, box: null })); YARD.movers = new Map(); YARD.set = null;
+  for (const q of YARD.slots) {
+    list.push({ lot: true, near: 2.6, off: !q.full, type: q.type, hex: q.hex, x: q.x, y, z: q.z, h: q.h, got: (it, set) => { q.item = it; YARD.set = set; } });
+    if (!q.full) continue;
+    const c = CARS[q.type]; if (!c) continue;
+    const fx = Math.round(Math.sin(q.h)), fz = -Math.round(Math.cos(q.h)), dx = fx ? c.L : c.W, dz = fx ? c.W : c.L; // החזית; והרוחב לאורך x ו-z
+    solid(q.x - dx / 2, q.x + dx / 2, q.z - dz / 2, q.z + dz / 2, 1.5, 'car' + q.i);
+    const g = env.geo(q.x, q.z, 'marks'), P = (u, w, h) => [q.x + fx * u - fz * w, y + h, q.z + fz * u + fx * w], hex = col(q.hex), S = c.sec; // u — קדימה, w — ימינה
+    rect(g, q.x - dx / 2 - 0.12, q.x + dx / 2 + 0.12, q.z - dz / 2 - 0.1, q.z + dz / 2 + 0.22, my - 0.006, C.under, ASPH); // הכתם הכהה מתחת לרכב
+    // מרחוק: גוף ותא, קטנים מהדגם מכל צד
+    const bx = (u, l, w, yy, h, c0, o) => g.box(q.x + fx * u, y + yy, q.z + fz * u, fx ? l : w, fx ? w : l, h, 0, c0, PM, o);
+    bx(0, c.L - 0.5, c.W - 0.34, 0.3, c.H * 0.36, hex, { noTop: false }); bx(-0.25, c.L * 0.4, c.W - 0.62, 0.3 + c.H * 0.36, c.H * 0.3, C.black, { topCol: mixCol(hex, C.black, 0.15) });
+    // הפלסטיק המגן: יריעה לבנה על מכסה המנוע, לפי הגובה של הדגם, ורצועה על הדלתות
+    const hood = S.filter((k) => k[4] < c.H * 0.86 && k[0] < 0), n = hood.length; let prev = null;
+    for (let i = 1; i < n; i++) { const k = hood[i], w = Math.min(k[5], c.W / 2) * 0.84, r = [P(-k[0], -w, k[4] + 0.03), P(-k[0], w, k[4] + 0.03)]; if (prev) g.quadAuto(prev[0], r[0], r[1], prev[1], i % 2 ? C.film : C.filmD, PM); if (prev) g.quadAuto(prev[1], r[1], r[0], prev[0], C.film, PM); prev = r; }
+  }
+  // הרכב שנוסע מהאונייה: אחד לכל דגם שיש לו מקום ריק (port/imports.js מזיז אותו)
+  for (const type of new Set(YARD.slots.filter((q) => !q.full).map((q) => q.type))) list.push({ lot: true, mover: true, off: true, type, hex: '#F1F1EE', x: RAMP.x1, y, z: RAMP.z, h: 0, got: (it, set) => { YARD.movers.set(type, it); YARD.set = set; } });
+
+  // ---------- הבמה שליד דרך הנמל: שלושה רכבי תצוגה, שלט, ותאורה ----------
+  { const T = STAGE, x0 = T.x - T.w / 2, x1 = T.x + T.w / 2, z0 = T.z - T.d / 2, z1 = T.z + T.d / 2; let g0 = -1e9, g1 = 1e9; for (const x of [x0, T.x, x1]) for (const z of [z0, T.z, z1]) { const t = top(x, z); g0 = Math.max(g0, t); g1 = Math.min(g1, t); }
+    const y1 = g0 + T.h, g = env.geo(T.x, T.z, 'walls'); g.box(T.x, g1 - 0.3, T.z, T.w, T.d, y1 - g1 + 0.3, 0, C.navy, PM, { topCol: C.off }); g.box(T.x, y1 - 0.13, z0 - 0.03, T.w - 0.3, 0.07, 0.08, 0, C.cool, LAMP); // פס אור בחזית
+    T.cars.forEach(([type, hex], i) => list.push({ lot: true, type, hex, x: T.x + (i - 1) * T.step, y: y1 + 0.01, z: T.z + 0.1, h: T.turn }));
+    for (const e of [-1, 1]) { g.box(T.x + e * 4.3, y1, z1 - 0.3, 0.2, 0.2, 3.7, 0, C.navy, PM); g.box(T.x + e * 2.4, y1 + 3.72, z1 - 0.62, 0.9, 0.5, 0.1, 0, C.cool, LAMP, { bottom: true, topCol: C.dark, topPar: PM }); }
+    g.box(T.x, y1 + 2.2, z1 - 0.3, 8.9, 0.16, 1.5, 0, C.navy, PM, { bottom: true }); plate(main, 8.8, 1.46, T.x, y1 + 2.95, z1 - 0.39, Math.PI);
+    env.addCollider({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, h: 2.4, id: 'import-stage', y0: g1 - 0.3, y1: y1 + 1.5 }, null); if (env.spots) env.spots.push([T.x, T.z - 1, 13, 0xfff2d6, 1, LAMP_LED, 3.6]); }
+}

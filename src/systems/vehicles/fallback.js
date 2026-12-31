@@ -160,6 +160,7 @@ export default function createVehiclesFallback() {
       v.prev = { x: v.x, z: v.z, heading: v.heading };
     },
     repair(id) { const v = list.get(id); if (v) v.damage = 0; return !!v; },
+    wash: (id) => list.has(id), dirt: (id) => (list.has(id) ? 1 : null),
     // כמו במערכת המלאה (סבב 4): מקדם נזק, ו"גרר" — מתוקן על הכביש הקרוב
     setDamageMul(id, k) { const v = list.get(id); if (!v || !Number.isFinite(Number(k))) return false; v.damageMul = Math.max(0, Math.min(5, Number(k))); return true; },
     respawnNear(id, at) {

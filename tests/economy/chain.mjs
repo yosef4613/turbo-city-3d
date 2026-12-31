@@ -64,7 +64,7 @@ try {
     const cafe = H.E.branches('cafe'), t = performance.now(); for (let i = 0; i < 500; i++) H.E.businesses();
     return { n, doors: doors.filter((d) => d.brand === 'cafe').length, cafe: cafe.length, mall: cafe.some((q) => q.mall), main: cafe[0].main && cafe[0].bid === H.b('cafe').building, ids: new Set(cafe.map((q) => q.bid)).size, ms: (performance.now() - t) / 500 };
   });
-  ok('הסניפים: הדלתות של המותג בעיר ועוד החנות שבקניון, בלי כפילויות', r0.cafe === r0.doors + 1 && r0.mall && r0.main && r0.ids === r0.cafe && r0.cafe > 30, r0);
+  ok('הסניפים: הדלתות של המותג בעיר ועוד החנות שבקניון, בלי כפילויות, ולא יותר מעשרים', r0.cafe === r0.doors + 1 && r0.mall && r0.main && r0.ids === r0.cafe && r0.cafe >= 6 && r0.cafe <= 20, r0);
   ok('עסקים של סניף אחד, דירות, משרדים וחברות: בלי רשת (לקיוסק ולקפה של האגם יש סניף גם בצפון)', r0.n.lakek === 2 && r0.n.lakec === 2 && ['hotel', 'farmshop', 'mall', 'fuel', 'apt_w12a', 'off_hq5', 'co_taxi'].every((id) => r0.n[id] === 1), r0.n);
   ok('businesses() נשאר זול', r0.ms < 0.3, r0.ms.toFixed(3) + ' מ"ש');
 

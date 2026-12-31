@@ -80,8 +80,8 @@ export function createClock(bus, { tod = 17, day = 1, scale = 1 } = {}) {
     set frozen(v) { c.frozen = !!v; },
     // "17:05"
     label() {
-      const h = Math.floor(c.tod);
-      const mm = Math.floor((c.tod - h) * 60);
+      const v = shown ?? c.tod, h = Math.floor(v); // מה שרואים בשמיים (view)
+      const mm = Math.floor((v - h) * 60);
       return String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
     },
     save: () => ({ t: c.t, tod: c.tod, day: c.day, scale: c.scale }),

@@ -4,6 +4,9 @@
 import * as THREE from 'three';
 import { canvasTex, text, plane } from '../actions/props.js';
 
+// חומר קרני האור: אחד קבוע, ונכנס לסצנה מוסתר כבר בטעינה (act_barn · WORLD.init) — אחרת השיידר התקמפל בכניסה למתבן
+let BEAM = null;
+export const beamMat = () => BEAM || (BEAM = Object.assign(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), { name: 'barn-beams' }));
 export const BARN = { x: 1612, z: 264.5, w: 11, d: 15, wall: 3.9, door: 2.1, doorH: 3.4 };
 const H = BARN.w / 2, D = BARN.d, WH = BARN.wall;
 // קו הגג (גג אסם שבור): חצי רוחב → גובה
@@ -223,7 +226,7 @@ export const parts = [
     // הילת המנורה
     { const x = -1.6, y = 2.92, z = 3.9; for (const a of [0, 1.05, 2.1]) { const c = Math.cos(a), s = Math.sin(a); quad([x - c * 0.16, y, z - s * 0.16], [x + c * 0.16, y, z + s * 0.16], [x + c * 0.85, 0.7, z + s * 0.85], [x - c * 0.85, 0.7, z - s * 0.85], 0.1); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-    const mt = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }); o.own.push(mt);
+    const mt = beamMat();
     o.beams = new THREE.Mesh(g, mt); o.beams.position.y = o.y0; o.beams.renderOrder = 3; o.beams.castShadow = false; o.beams.userData.tcShadowSet = true; o.root.add(o.beams);
     // השלט שמעל הדלת
     const tex = canvasTex(768, 150, (q, w, h) => { q.fillStyle = '#e9dfc4'; q.fillRect(0, 0, w, h); q.strokeStyle = '#6b3a28'; q.lineWidth = 9; q.strokeRect(9, 9, w - 18, h - 18); text(q, 'משק מנחם · עגבניות', w / 2, h / 2 + 4, 80, '#5b2417', 900); });

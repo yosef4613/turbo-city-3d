@@ -1,11 +1,15 @@
 // הדגמים של "טורבו אוויר": עיט (heli_tour), כתר (heli_exec), דרור (plane_twin), ברק (plane_jet).
 // הגאומטריה נבנית פעם אחת לסוג (מערכים שמורים) ומשוכפלת לכל כלי. קריאות ציור: צבע גוף, פרטים (פס/כהה/מתכת/פנים — צבע לקודקוד), זכוכית, לוגו, פנסים,
 // ועוד שני רוטורים/מדחפים — או דיסק מטושטש אחד במהירות מלאה. בסך הכול עד 7.
+import { turboLong, turboPlate, turboEmblem } from '../../../shared/turbo_logo.js';
 import * as THREE from 'three';
 import { Part, SIDE, bake, geom, ball } from './models_shop_kit.js';
 import { heliTour, heliExec } from './models_shop_heli.js';
 import { planeTwin, planeJet } from './models_shop_plane.js';
 import { cockpitKit, dialMaterial } from './cockpit_air.js';
+import { PLANES9 } from './models_r9_planes.js'; // r9-planes: מטוס ים וקנארד
+import { HELIS9 } from './models_r9_helis.js';   // r9-planes: אמבולנס, כיבוי, חילוץ, תובלה ומשטרה
+const R9 = { ...PLANES9, ...HELIS9 }, col9 = (k) => Object.fromEntries(Object.entries(R9).filter(([, m]) => m[k]).map(([id, m]) => [id, m[k]]));
 
 // eye — מעט מאחורי הראש (כמו ב-SEATS), שהמסכים של הלוח ייכנסו לתמונה
 // seat.y — הרצפה שמתחת לטייס (השורש של הדמות בישיבה), לא הכרית: הכרית חצי מטר מעליה
@@ -14,13 +18,15 @@ export const SEATS_SHOP = {
   heli_exec: { seat: { x: 0.52, y: 0.8, z: -2.78 }, eye: { x: 0.52, y: 2.02, z: -2.44 }, door: { x: 2.0, z: -2.8 } },
   plane_twin: { seat: { x: -0.27, y: 0.52, z: -0.72 }, eye: { x: -0.27, y: 1.74, z: -0.56 }, door: { x: -1.25, z: 1.15 } },
   plane_jet: { seat: { x: -0.35, y: 0.74, z: -3.0 }, eye: { x: -0.35, y: 1.96, z: -2.68 }, door: { x: -1.7, z: -2.5 } },
+  ...col9('seat'),
 };
 
-const MAKE = { heli_tour: heliTour, heli_exec: heliExec, plane_twin: planeTwin, plane_jet: planeJet };
+const MAKE = { heli_tour: heliTour, heli_exec: heliExec, plane_twin: planeTwin, plane_jet: planeJet, ...col9('make') };
 const HEX = {
   dark: '#1e2226', seal: '#0d0f11', line: '#454b51', metal: '#8f979d', chrome: '#c4cacf', rubber: '#141618', skid: '#3a4046', exh: '#54483f', boot: '#17191b',
   lining: '#6a6c6d', floor: '#2a2d30', panel: '#16181a', sky: '#3f8fd0', ground: '#8a5a2c', gauge: '#4fd08a', leather: '#7a5a3c', cream: '#cfc4ae', blade: '#26292c', tip: '#f0c22c', accent: '#ffffff', blur: '#14171a', blurTip: '#c9a63a',
 };
+for (const m of Object.values(R9)) Object.assign(HEX, m.hex || {}); // תגי צבע נוספים של דגם (שם ייחודי: 'r9…')
 const COL = {}; for (const k of Object.keys(HEX)) COL[k] = new THREE.Color(HEX[k]);
 const colorOf = (t) => COL[t] || COL.dark;
 // פנסים: כבוי / דולק
@@ -36,6 +42,7 @@ const DIALS = {
   heli_tour: { dials: dialsAt(1.21, -2.478, 0.2, two(-0.21, 0.21, 0.2)) }, heli_exec: { dials: dialsAt(1.44, -3.555, 0.2, three(0.5, 0.38, 0.22)) },
   plane_twin: { dials: dialsAt(1.35, -1.6, 0.15, two(-0.24, 0.2, 0.17), true), stick: { kind: 'yoke', p: [-0.27, 1.27, -1.62] } },
   plane_jet: { dials: dialsAt(1.55, -3.728, 0.2, three(0.38, 0.31, 0.19), true), stick: { kind: 'yoke', p: [-0.35, 1.44, -3.75], dx: 0.7 } },
+  ...col9('dials'),
 };
 const dashKits = {};
 const cache = {};
@@ -44,6 +51,8 @@ function data(id) {
   const m = MAKE[id](), D = {};
   D.paint = bake(m.hull, (t) => t === 'paint'); D.glass = bake(m.hull, (t) => t === 'glass'); D.detail = bake(m.hull, (t) => t !== 'paint' && t !== 'glass', colorOf);
   D.rotors = m.rotors.map((r) => ({ ...r, part: null, geo: bake(r.part, () => true, colorOf) })); D.blur = bake(m.blur, () => true, colorOf);
+  // r9-planes: כן נסע מתקפל — רשת אחת; כל רגל היא טווח קודקודים שמסתובב סביב הציר שלה (in — גם כניסה פנימה אל הגוף)
+  if (m.gear) { const G = { pos: [], nor: [], col: [], idx: [], acc: [], uv: null, legs: [] }; for (const l of m.gear) { const b = bake(l.part, () => true, colorOf), o = G.pos.length / 3; G.pos.push(...b.pos); G.nor.push(...b.nor); G.col.push(...b.col); for (const i of b.idx) G.idx.push(i + o); G.legs.push({ a: o, b: G.pos.length / 3, at: l.at, x: l.ax === 'x', ang: l.ang, in: l.in || 0 }); } D.gear = { ...G, pos: new Float32Array(G.pos), nor: new Float32Array(G.nor), col: new Float32Array(G.col), idx: new Uint16Array(G.idx) }; }
   // הלוגו: טלאי דק שנחתך מפני הסנפיר עצמו, כך שהוא יושב עליו בדיוק משני הצדדים ובכיוון קריאה נכון
   const L = m.logo, k = [[L.z - L.w / 2, L.y - L.h / 2], [L.z + L.w / 2, L.y - L.h / 2], [L.z + L.w / 2, L.y + L.h / 2], [L.z - L.w / 2, L.y + L.h / 2]], pc = new Part().add(m.fin).cut(k, SIDE, 'logo'), lp = new Part();
   for (const t of pc.t) if (t.tag === 'logo') lp.tri(...[t.a, t.b, t.c].map((v) => [v[0] + Math.sign(v[3]) * 0.006, ...v.slice(1)]), 'logo');
@@ -66,15 +75,9 @@ export function drawLogo(cv, kind, aspect) {
   // הקנבס 256×128 נמתח על טלאי ביחס אחר — מתקנים כאן כדי שהציור לא יתעוות
   g.save(); g.translate(W / 2, H / 2); g.scale(W / H / aspect, 1);
   if (kind === 'turbo') {
-    let px = 100; const f = () => { g.font = `900 ${px}px "Heebo", "Rubik", "Arial Black", Arial, sans-serif`; }; f();
-    g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    const w = g.measureText('טורבו').width, room = H * aspect * 0.86; if (w > room) { px *= room / w; f(); }
-    g.lineWidth = px * 0.2; g.strokeStyle = '#14181c'; g.strokeText('טורבו', 0, 2); g.fillStyle = '#F5B700'; g.fillText('טורבו', 0, 2);
+    const a = H * aspect; turboPlate(g, -a * 0.49, -H * 0.49, a * 0.98, H * 0.98); turboLong(g, -a * 0.45, -H * 0.43, a * 0.9, H * 0.86);
   } else {
-    const R = H * 0.46; g.fillStyle = '#12293A'; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
-    g.strokeStyle = '#F5B700'; g.lineWidth = R * 0.12; g.beginPath(); g.arc(0, 0, R * 0.92, 0, 7); g.stroke();
-    g.fillStyle = '#F5B700'; for (let i = 0; i < 3; i++) { g.save(); g.rotate(i / 3 * Math.PI * 2); g.beginPath(); g.moveTo(-R * 0.05, 0); g.bezierCurveTo(-R * 0.26, -R * 0.3, -R * 0.2, -R * 0.68, R * 0.02, -R * 0.74); g.bezierCurveTo(R * 0.17, -R * 0.62, R * 0.14, -R * 0.3, R * 0.06, 0); g.fill(); g.restore(); }
-    g.beginPath(); g.arc(0, 0, R * 0.16, 0, 7); g.fill(); g.fillStyle = '#12293A'; g.beginPath(); g.arc(0, 0, R * 0.07, 0, 7); g.fill();
+    turboEmblem(g, 0, 0, Math.min(H, H * aspect) * 0.48);
   }
   g.restore();
 }
@@ -84,10 +87,17 @@ export function buildShop(info, look = {}) {
   const D = data(info.id), group = new THREE.Group(), own = [], keep = (o) => { own.push(o); return o; };
   const paint = keep(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3, metalness: 0.12 }));
   const detailM = keep(new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.42, metalness: 0.18 }));
-  const glassM = keep(new THREE.MeshStandardMaterial({ color: '#0f1c24', roughness: 0.06, metalness: 0.35, transparent: true, opacity: info.id === 'heli_tour' ? 0.55 : 0.72 }));
+  const glassM = keep(new THREE.MeshStandardMaterial({ color: '#0f1c24', roughness: 0.06, metalness: 0.35, transparent: true, opacity: (R9[info.id] || {}).glass ?? (info.id === 'heli_tour' ? 0.55 : 0.72) }));
   const mesh = (d, m, name, cast, p = group) => { const o = new THREE.Mesh(keep(geom(d)), m); o.name = name; o.castShadow = cast; o.receiveShadow = name !== 'glass'; p.add(o); return o; };
   mesh(D.paint, paint, 'paint', true); const detail = mesh(D.detail, detailM, 'detail', true), glass = mesh(D.glass, glassM, 'glass', false); glass.renderOrder = 2;
   const rot = D.rotors.map((r, i) => { const o = mesh(r.geo, detailM, 'rotor' + i, true); o.position.set(...r.at); if (r.off) o.rotation[r.ax] = r.off; return o; });
+  // r9-planes: קיפול הגלגלים. k — 1 בחוץ, 0 בפנים (ואז הרשת לא מצוירת בכלל)
+  const gear = D.gear ? mesh(D.gear, detailM, 'gear', true) : null; let gearK = 1, gearSet = false;
+  function fold(k) {
+    if (!gear || k === gearK) return; gearK = k; gear.visible = k > 0.01; const P = gear.geometry.attributes.position, N = gear.geometry.attributes.normal, p = D.gear.pos, n = D.gear.nor, e = 1 - k;
+    for (const l of D.gear.legs) { const c = Math.cos(l.ang * e), s = Math.sin(l.ang * e), u = l.x ? 1 : 0, w = l.x ? 2 : 1; for (let i = l.a * 3; i < l.b * 3; i += 3) { const a = p[i + u] - l.at[u], b = p[i + w] - l.at[w], f = n[i + u], g = n[i + w]; P.array[i] = p[i] + l.in * e; P.array[i + 1] = p[i + 1]; P.array[i + 2] = p[i + 2]; P.array[i + u] = l.at[u] + a * c - b * s + (u ? 0 : l.in * e); P.array[i + w] = l.at[w] + a * s + b * c; N.array[i + u] = f * c - g * s; N.array[i + w] = f * s + g * c; } }
+    P.needsUpdate = N.needsUpdate = true;
+  }
   const blurM = keep(new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.9, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }));
   const blur = mesh(D.blur, blurM, 'blur', false); blur.visible = false; blur.userData.blur = true; blur.renderOrder = 3; blur.receiveShadow = false;
   // הלוגו
@@ -122,9 +132,10 @@ export function buildShop(info, look = {}) {
       D.rotors.forEach((r, i) => { rot[i].rotation[r.ax] = (rot[i].rotation[r.ax] + (i ? -1 : 1) * u * (r.rate + (r.thr || 0) * thr) * (s.dt || 0)) % (Math.PI * 2); });
       const b = u > 0.62; if (blur.visible !== b) { blur.visible = b; for (const o of rot) o.visible = !b; }
       if (dash && inside) dash.update(steer(s));
+      if (gear && s.gear != null) { const d = (s.dt || 0) / 1.7; fold(gearSet ? Math.max(gearK - d, Math.min(gearK + d, s.gear)) : s.gear); gearSet = true; }
       const f = !!s.far; if (f !== farOn) { farOn = f; lp.array.set(f ? D.lamps.far : near); lp.needsUpdate = true; }
     },
-    lights: lit,
+    lights: lit, gear: gear ? (k) => { fold(k); gearSet = true; } : null, // r9-planes: מיד (כלי שמופיע כבר על המים)
     cockpit(on) {
       inside = !!on;
       if (inside && !dash) { const K = dashKits[info.id] || (dashKits[info.id] = cockpitKit(DIALS[info.id])); dash = K.make(); dashMesh = new THREE.Mesh(dash.g, dialMaterial()); dashMesh.name = 'dash'; dashMesh.castShadow = dashMesh.receiveShadow = false; group.add(dashMesh); }

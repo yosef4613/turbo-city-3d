@@ -25,7 +25,7 @@ import { createNav } from '../nav.js';
 import { iconEl } from '../icons.js';
 import { takeCar } from '../apps/take_car.js';
 
-const SMALL = new Set(['micro', 'polo', 'hatch', 'compact', 'evhatch', 'hothatch']);
+const SMALL = new Set(['micro', 'polo', 'hatch', 'compact', 'evhatch', 'hothatch', 'tuk']); // הטוק־טוק: שלושה גלגלים, לא דו־גלגלי
 /** הסוג של רכב — לסינון ולתווית */
 export function carCat(v) {
   if (v.cat) return v.cat;

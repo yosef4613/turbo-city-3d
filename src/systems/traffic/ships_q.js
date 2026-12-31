@@ -14,6 +14,7 @@ import { createGB } from './geo.js';
 import { CARGO_BRANDS, TRIM_WIN } from './ships_atlas.js';
 import { shipSize } from '../port/sizes.js';
 import { buildCarFerry } from '../port/ferry_mesh.js';
+import { YACHTS, buildYachtQ } from './ships_yacht_q.js';
 
 export { createShipAtlas, CARGO_BRANDS } from './ships_atlas.js';
 
@@ -285,16 +286,17 @@ const LV = {
   fire: { hull: '#d3201c', stripe: '#f6d02c', sup: '#fbfbf6', deck: '#7d868a', boot: '#2a2f35', funnel: '#d3201c' },
   mega: { hull: '#16294a', stripe: '#d8b26a', sup: '#fdfdfb', deck: '#cfa46c', boot: '#7a2a24', funnel: '#fdfdfb' },
 };
-const SLOOP = [{ hull: '#fbfbf8', stripe: '#1f6fb0', sail: '#ffffff', jib: '#f7f8f8', band: '#1f6fb0' }, { hull: '#1d3f6e', stripe: '#f2f2ee', sail: '#fdf6e6', jib: '#e23b2e', band: '#e23b2e' }, { hull: '#f6f3ea', stripe: '#e8872a', sail: '#ffffff', jib: '#f6b42c', band: '#1f9a8a' }];
+const SLOOP = [{ boot: '#23394f', hull: '#fbfbf8', stripe: '#1f6fb0', sail: '#ffffff', jib: '#f7f8f8', band: '#1f6fb0' }, { boot: '#8a2f28', hull: '#1d3f6e', stripe: '#f2f2ee', sail: '#fdf6e6', jib: '#e23b2e', band: '#e23b2e' }, { boot: '#1f5f58', hull: '#f6f3ea', stripe: '#e8872a', sail: '#ffffff', jib: '#f6b42c', band: '#1f9a8a' }];
 // kind: container | tanker | cruise | ferry | roro | trawl | fish | tug | pilot | tour, והקטנות (SMALL)
 // מחזיר { merged — הרשת הקרובה, body + glass — הרחוקה, L, B, fb }
 export function buildShipQ(kind, name, atlas, liv = 0) {
   if (SMALL.has(kind)) return smallBoat(kind, liv, atlas);
   const sb = createSB(atlas);
+  if (kind === 'sloop') return buildYachtQ(sb, kind, liv, atlas, lift, SLOOP[liv % 3]); // המפרשית של המפרץ — ships_yacht_q.js
   if (kind === 'carferry') return buildCarFerry(sb, atlas, name); // המעבורת לאי
   const D = shipSize(kind), type = BOAT_T[D.type] ? D.type : 'motor';
   const T = BOAT_T[type];
-  const lv = Object.assign({}, LV[kind] || (kind === 'sloop' ? { ...SLOOP[liv % 3], sup: '#ffffff', deck: '#d9b98a', boot: '#23394f' } : T.lv[liv % T.lv.length]));
+  const lv = Object.assign({}, LV[kind] || T.lv[liv % T.lv.length]);
   lv.hull = lift(lv.hull);
   const { L, B, fb } = D;
   const sup = lv.sup || '#f2f2ee', funnel = lv.funnel || lv.stripe || '#c43b2f', dark = '#2a2f35', grey = '#aeb6b9';
@@ -308,10 +310,10 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
   const slash = (cols) => (c, x, y, w, h) => { cols.forEach(([k, a, b]) => { for (const m of [0, 1]) { const X = (t) => x + w * (m ? 1 - t : t); c.fillStyle = k; c.beginPath(); c.moveTo(X(a), y); c.lineTo(X(b), y); c.lineTo(X(b - 0.05), y + h); c.lineTo(X(a - 0.05), y + h); c.fill(); } }); }; // פסים אלכסוניים (סימטרי — שני הצדדים)
   const art = { container: big('BOXLINE', 4.4, '#ffffff'), feeder: big('CRATEWAY', 3.0, '#ffffff', 0.5), bulk: big('GRANO', 3.3, '#f2efe2', 0.52), police: slash([['#1c4fb0', 0.2, 0.3], ['#e23b2e', 0.31, 0.325]]), fire: slash([['#f6d02c', 0.24, 0.29], ['#ffffff', 0.3, 0.32]]), roro: null, cruise: (c, x, y, w, h) => { const q = [['#1f6fb0', 0.60], ['#f4b62c', 0.70], ['#2f9fd6', 0.76]]; q.forEach(([k, t], i) => { c.fillStyle = k; c.beginPath(); c.moveTo(x, y + h * t); for (let i2 = 0; i2 <= 40; i2++) c.lineTo(x + (w * i2) / 40, y + h * (t + Math.sin((i2 / 40) * Math.PI * 2 + 0.6) * 0.1)); for (let i2 = 40; i2 >= 0; i2--) c.lineTo(x + (w * i2) / 40, y + h * (t + (i === 0 ? 0.075 : 0.035) + Math.sin((i2 / 40) * Math.PI * 2 + 0.6) * 0.1)); c.fill(); }); } }[kind];
   const after = kind === 'cruise' ? (...a) => { ports(0.3, 2.6, 2.4)(...a); } : null;
-  const uv = atlas.hull(kind + liv, !!BIG[kind], { L, fb, hull: lv.hull, stripe: lv.stripe || lv.hull, boot: lift(lv.boot || '#7a2a24'), bootH: Math.max(bootH, fb * 0.12), stripeH, art, after, rust: kind === 'cruise' || kind === 'mega' || kind === 'sloop' || kind === 'police' ? 0.12 : kind === 'fire' ? 0.3 : kind === 'ferry' || kind === 'pilot' ? 0.4 : kind === 'tanker' ? 1.3 : 1 });
+  const uv = atlas.hull(kind + liv, !!BIG[kind], { L, fb, hull: lv.hull, stripe: lv.stripe || lv.hull, boot: lift(lv.boot || '#7a2a24'), bootH: Math.max(bootH, fb * 0.12), stripeH, art, after, rust: kind === 'cruise' || kind === 'mega' || kind === 'police' ? 0.12 : kind === 'fire' ? 0.3 : kind === 'ferry' || kind === 'pilot' ? 0.4 : kind === 'tanker' ? 1.3 : 1 });
   const hullOpt = {
     container: { rake: 7.5, flare: 0.5, bulb: 1.9, bulwark: 1.5, rail: 1, sheer: 2.6 }, feeder: { rake: 4.5, flare: 0.45, bulb: 1.3, bulwark: 1.5, rail: 1, sheer: 3 }, bulk: { rake: 3.5, flare: 0.3, bulb: 1.4, bulwark: 1.1, rail: 1, sheer: 1.8 },
-    police: { rake: 2.2, flare: 0.5, bulwark: 0.3, sheer: 0.8 }, fire: { rake: 1.6, flare: 0.4, bulwark: 0.95, sheer: 1.3 }, sloop: { rake: 2.4, flare: 0.35, sheer: 0.45 }, mega: { rake: 5, flare: 0.5, bulwark: 0.7, sheer: 1.6 }, tanker: { rake: 5.5, flare: 0.4, bulb: 1.8, bulwark: 1.3, rail: 1 },
+    police: { rake: 2.2, flare: 0.5, bulwark: 0.3, sheer: 0.8 }, fire: { rake: 1.6, flare: 0.4, bulwark: 0.95, sheer: 1.3 }, mega: { rake: 5, flare: 0.5, bulwark: 0.7, sheer: 1.6 }, tanker: { rake: 5.5, flare: 0.4, bulb: 1.8, bulwark: 1.3, rail: 1 },
     cruise: { rake: 12, flare: 0.55, bulb: 1.8, bulwark: 1.3, rail: 1, sheer: 1.8 }, roro: { rake: 5, flare: 0.4, bulb: 1.7, bulwark: 1.2 },
     ferry: { rake: 2.2, flare: 0.3, bulwark: 0.9, rail: 1 }, trawl: { rake: 2.6, flare: 0.5, bulwark: 1.1, rail: 1, sheer: 1.6 }, fish: { rake: 1.0, flare: 0.5, bulwark: 0.45, sheer: 0.6 },
     tug: { rake: 1.2, flare: 0.35, bulwark: 1.0, sheer: 1.3 }, pilot: { rake: 1.7, flare: 0.5, bulwark: 0.4 }, tour: { rake: 3, flare: 0.5, bulwark: 0.9, rail: 1 },
@@ -582,27 +584,6 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
     const mh = mast(zc + 2.2, y1 + 0.2, 3.1, { lamp: false }); sb.lamp(0, mh + 0.2, zc + 2.2, 0.45, LU.white);
     flagAt(fb + 2.4, L / 2 - 0.7, 1.05); nav(zc - 2.6, y1 + 1.2, ww * 0.42, 0.45);
     names(-L / 2 + L * 0.23, H.deckY(-L / 2 + L * 0.23) * 0.62, 0.7);
-  } else if (kind === 'sloop') {
-    // מפרשית בהפלגה: מפרש ראשי וחלוץ נפוחים לצד הרוח (‎−X), תא נמוך, תורן וחבלים
-    const S = SLOOP[liv % 3], zm = -L * 0.09, hm = 18, yb = fb + 1.75, lee = -1;
-    sb.box(0, fb, -L * 0.02, B * 0.52, 0.62, L * 0.36, '#ffffff', { tx: 0.25, tz: 0.4, ao: 0.8, top: '#f2f0e8' });
-    sb.near(() => { for (const sd of [1, -1]) sb.box(sd * B * 0.225, fb + 0.2, -L * 0.02, 0.08, 0.26, L * 0.25, '#22303c', { no: 'tfk' }); });
-    sb.box(0, fb + 0.03, L * 0.31, B * 0.5, 0.12, L * 0.24, '#8a5f38', { ao: 0.6 }); for (const sd of [1, -1]) sb.box(sd * B * 0.3, fb, L * 0.31, 0.45, 0.42, L * 0.24, '#ffffff', { ao: 0.7 });
-    sb.near(() => { sb.cyl(0, fb + 0.95, L * 0.37, 0.55, 0.05, 'z', '#dfe5e8', 10); sb.box(0, fb, L * 0.35, 0.22, 0.9, 0.22, '#ffffff'); });
-    sb.cyl(0, fb + hm / 2, zm, 0.1, hm, 'y', '#eef0ee', 6, 0.06, false);
-    const tip = [0, fb + hm, zm], tack = [0, H.deckY(-L * 0.46) + 0.35, -L * 0.46];
-    // יריעה בין שלוש נקודות: מקומרת לצד הרוח; פס צבע לרוחב
-    const sail = (A, Bp, C, belly, col, bandC, n = 7, m = 4) => { // A למטה בקדמה, Bp למטה מאחור, C למעלה
-      const P = (i, j) => { const t = i / n, u = j / m, w = 1 - t, r = 0.1 * Math.sin(t * Math.PI) * u; const p = [0, 1, 2].map((q) => A[q] * w + C[q] * t + (Bp[q] - A[q]) * w * u + (Bp[q] - A[q]) * r); p[0] += lee * belly * Math.sin(Math.PI * Math.min(1, u * 0.9 + 0.05)) * (0.35 + Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.2)) * 0.65) * (w * 0.8 + 0.2); return p; };
-      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const q = [P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j)], c = bandC && (i === 1 || i === 2) ? bandC : col, k = 0.93 + 0.07 * ((i + j) % 2); sb.f4(q, [1, 0, 0], { c, s: [k, k, 1, 1] }); sb.f4(q, [-1, 0, 0], { c, s: [0.9, 0.9, 0.95, 0.95] }); }
-    };
-    const clew = [lee * 1.9, yb + 0.1, zm + L * 0.42];
-    sb.beam([0, yb, zm], [clew[0], yb - 0.05, clew[2] + 0.15], 0.17, '#eef0ee');
-    sail([lee * 0.1, yb + 0.2, zm + 0.12], clew, [0, fb + hm - 0.5, zm + 0.1], 0.75, S.sail, S.band);
-    sail(tack, [lee * 1.75, fb + 1.1, zm + 1.2], [0, fb + hm * 0.9, zm - 0.25], 1.05, S.jib, null, 7, 4);
-    sb.near(() => { sb.beam([0, fb + 0.3, L * 0.48], tip, 0.035, '#cfd6d8'); for (const sd of [1, -1]) { sb.beam([sd * B * 0.45, fb, zm + 0.2], [sd * 0.75, fb + hm * 0.55, zm], 0.035, '#cfd6d8'); sb.beam([sd * 0.75, fb + hm * 0.55, zm], tip, 0.035, '#cfd6d8'); } sb.beam([-0.75, fb + hm * 0.55, zm], [0.75, fb + hm * 0.55, zm], 0.06, '#eef0ee'); });
-    for (let i = 0; i < 5; i++) { const z0 = -L * 0.46 + i * L * 0.18, z1 = z0 + L * 0.18; for (const sd of [1, -1]) sb.rail([sd * H.halfW(z0) * 0.95, H.deckY(z0), z0], [sd * H.halfW(z1) * 0.95, H.deckY(z1), z1], 0.6); }
-    flagAt(fb + 1.3, L / 2 - 0.3, 0.7); nav(-L * 0.2, fb + 0.5, B * 0.42, 0.26); sb.lamp(0, fb + hm + 0.2, zm, 0.4, LU.white);
   } else if (kind === 'mega') {
     // יאכטת פאר: גוף כחול כהה ארוך, שלוש קומות לבנות משופעות עם פסי זכוכית כהים, מנחת מסוקים בחרטום ובריכה מאחור
     const tier = (zf, zk, w, y, h, lean) => { const len = zk - zf, zc = (zf + zk) / 2; sb.box(0, y, zc, w, h, len, sup, { no: 't', tf: lean, ao: 0.85 }); for (const sd of [1, -1]) sb.f4([[sd * (w / 2 + 0.05), y + h * 0.32, zf + lean * 0.32 + 0.5], [sd * (w / 2 + 0.05), y + h * 0.32, zk - 1.1], [sd * (w / 2 + 0.05), y + h * 0.82, zk - 2.1], [sd * (w / 2 + 0.05), y + h * 0.82, zf + lean * 0.82 + 0.5]], [sd, 0, 0], { c: '#1b2a38', glass: true, uv: sb.rect(atlas.winRect) }); sb.f4([[-w * 0.44, y + h * 0.3, zf + lean * 0.3 - 0.05], [w * 0.44, y + h * 0.3, zf + lean * 0.3 - 0.05], [w * 0.42, y + h * 0.86, zf + lean * 0.86 - 0.05], [-w * 0.42, y + h * 0.86, zf + lean * 0.86 - 0.05]], [0, 0.3, -1], { c: '#1b2a38', glass: true, uv: sb.rect(atlas.winRect) }); sb.slab(0, y + h - 0.02, zc + 0.9, w + 0.7, len + 1.4 - lean * 0.6, '#ffffff', '#cfa46c', 0.2); };
@@ -844,6 +825,7 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
 // בלי אטלס: צבעי קודקודים (body) וזכוכית נפרדת (glass) — שני החומרים המתנדנדים של המרינה. ~250–550 משולשים לסירה.
 // עם אטלס — גם רשת קרובה אחת (merged) לסירה שמפליגה לבד (transit.js); בלי — רק body+glass למרינה
 function smallBoat(t, liv, atlas = null) {
+  if (YACHTS[t]) return buildYachtQ(createSB(atlas), t, liv, atlas, lift); // קרוזר ושתי היאכטות — ships_yacht_q.js
   const sb = createSB(atlas), T = BOAT_T[t], lv = T.lv[liv % T.lv.length];
   const L = T.real[0], B = T.real[1], fb = T.fb, S = T.shape, bl = L * S.bow;
   const hull = lift(lv.hull), seat = lum(lv.stripe) > 0.6 ? '#c43b2f' : lift(lv.stripe), white = '#f7f8f6', cream = '#efe6d3', chrome = '#dfe5e8', teak = '#c79a62';
@@ -864,7 +846,7 @@ function smallBoat(t, liv, atlas = null) {
     for (let k = 0; k < 5; k++) sb.f4([pt(xs[i], lev[k](ha), sd), pt(xs[i + 1], lev[k](hb), sd), pt(xs[i + 1], lev[k + 1](hb), sd), pt(xs[i], lev[k + 1](ha), sd)], [sd, 0, 0], { c: cs[k], n: [na, nb, nb, na], s: k === 1 ? [0.72, 0.72, 0.92, 0.92] : null });
   }
   { const h = fb; for (let k = 0; k < 5; k++) sb.f4([pt(-L / 2, lev[k](h), -1), pt(-L / 2, lev[k](h), 1), pt(-L / 2, lev[k + 1](h), 1), pt(-L / 2, lev[k + 1](h), -1)], [0, 0, 1], { c: cs[k], s: [0.85, 0.85, 1, 1] }); }
-  const closed = t === 'cruiser' || t === 'yacht' || t === 'yachtL' || t === 'sail' || t === 'jetski';
+  const closed = t === 'sail' || t === 'jetski';
   const x0 = -L * 0.45, x1 = closed ? (t === 'sail' ? -L * 0.12 : -L * 0.24) : t === 'rent' ? L * 0.3 : t === 'console' ? L * 0.33 : L * 0.1; // התא הפתוח
   const rim = Math.min(0.24, B * 0.09), yF = Math.max(0.12, fb * 0.36);
   // הסיפון: מהתא קדימה (מקומר), ושפה לבנה סביב התא
@@ -957,16 +939,6 @@ function smallBoat(t, liv, atlas = null) {
     sb.box(0, fb, L * 0.12, B * 0.4, 0.34, L * 0.46, '#2a2f35', { tx: 0.08, tz: 0.12, top: '#3d464e' }); sb.box(0, fb, -L * 0.16, B * 0.52, 0.42, L * 0.3, hull, { tx: 0.12, tf: 0.5, tz: 0.05 });
     sb.beam([-0.4, fb + 0.62, -L * 0.1], [0.4, fb + 0.62, -L * 0.1], 0.07, '#1d1f22'); sb.beam([0, fb + 0.4, -L * 0.14], [0, fb + 0.64, -L * 0.1], 0.09, '#1d1f22');
     g2([[-0.22, fb + 0.4, -L * 0.2], [0.22, fb + 0.4, -L * 0.2], [0.16, fb + 0.68, -L * 0.14], [-0.16, fb + 0.68, -L * 0.14]], [0, 0.3, -1]);
-  } else {
-    // קרוזר ויאכטות: תא נמוך ומשופע עם חלונות לכל האורך, גשר עליון, קשת מכ"ם, משטח שיזוף ופלטפורמת רחצה
-    const lvls = t === 'yachtL' ? 3 : t === 'yacht' ? 2 : 1, k = L / 14;
-    let y = fb, zf = -L * 0.2, zk = L * 0.24;
-    for (let i = 0; i < lvls; i++) { y = cabin(zf, zk, B * (0.76 - i * 0.12), y, 0.55 * Math.min(1.4, k), 0.72 * Math.min(1.4, k), { tf: 1.5 * Math.min(1.3, k), roof: 1.08, post: [0.33, 0.66] }); zf += L * 0.075; zk -= L * 0.02; }
-    screen(-zf - L * 0.03, B * 0.24, y, 0.35, 0.8, 0.8); sb.box(0, y, zf + L * 0.1, B * 0.4, 0.4, 0.6, seat, { ao: 0.7 });
-    for (const sd of [1, -1]) sb.beam([sd * B * 0.28, y - 0.1, zk - L * 0.02], [sd * B * 0.24, y + 1.1, zk - L * 0.05], 0.16, white); sb.box(0, y + 1.05, zk - L * 0.05, B * 0.52, 0.14, 0.45, white, { bot: true });
-    sb.cyl(0, y + 1.32, zk - L * 0.05, 0.3, 0.22, 'y', '#ffffff', 8, 0.24); sb.beam([0, y + 1.3, zk - L * 0.05], [0, y + 2.3, zk - L * 0.04], 0.04, chrome);
-    sb.box(0, fb + S.sheer * 0.2 + 0.05, -L * 0.29, B * 0.42, 0.14, L * 0.11, seat, { tx: 0.08, tz: 0.12 });
-    sb.box(0, 0.25, L / 2 + 0.35, B * 0.74, 0.12, 0.9, teak, { bot: true }); bench(-x0 - 0.3, B * 0.6); bowRail(-0.05, 0.75, 6);
   }
   const G = sb.build();
   return { merged: atlas ? G.merged : null, body: G.body, glass: G.glass, L, B, fb };
@@ -979,7 +951,7 @@ function farBoat(t, liv) {
   const step = Math.max(1, Math.floor(o.length / 8));
   const poly = []; for (let i = 0; i < o.length; i += step) poly.push([o[i][1], -o[i][0]]);
   g.prism(poly, -0.2, T.fb, lift(lv.hull), t === 'sail' || t.startsWith('yacht') || t === 'cruiser' ? lv.deck : '#f4f4ef');
-  if (t === 'sail') { g.box(0, T.fb + T.real[2] / 2, -L * 0.1, 0.13, T.real[2], 0.13, '#eef0ee', { noBottom: true }); g.box(0, T.fb + 0.9, L * 0.12, 0.3, 0.3, L * 0.4, '#2f5f96', { noBottom: true }); } else if (T.real[0] > 7) { g.box(0, T.fb + 0.4, L * 0.02, B * 0.72, 0.8, L * 0.42, '#f7f8f6', { noBottom: true }); g.box(0, T.fb + 1.1, L * 0.03, B * 0.68, 0.6, L * 0.38, '#31424f', { noBottom: true, taperZ: 0.15, top: '#f7f8f6' }); } else { g.box(0, T.fb + 0.02, L * 0.17, B * 0.66, 0.06, L * 0.5, lv.deck, { noBottom: true }); g.box(0, T.fb + 0.3, -L * 0.08, B * 0.7, 0.5, 0.3, '#31424f', { noBottom: true }); }
+  if (t === 'sail') { g.box(0, T.fb + T.real[2] / 2, -L * 0.1, 0.13, T.real[2], 0.13, '#eef0ee', { noBottom: true }); g.box(0, T.fb + 0.9, L * 0.12, 0.3, 0.3, L * 0.4, '#2f5f96', { noBottom: true }); } else if (T.real[0] > 7) { g.box(0, T.fb + 0.4, L * 0.02, B * 0.72, 0.8, L * 0.42, '#f7f8f6', { noBottom: true }); g.box(0, T.fb + 1.1, L * 0.03, B * 0.68, 0.6, L * 0.38, '#31424f', { noBottom: true, taperZ: YACHTS[t] ? 0.9 : 0.15, top: '#f7f8f6' }); } else { g.box(0, T.fb + 0.02, L * 0.17, B * 0.66, 0.06, L * 0.5, lv.deck, { noBottom: true }); g.box(0, T.fb + 0.3, -L * 0.08, B * 0.7, 0.5, 0.3, '#31424f', { noBottom: true }); }
   return g.build();
 }
 

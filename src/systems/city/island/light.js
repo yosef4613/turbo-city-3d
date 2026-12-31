@@ -445,7 +445,7 @@ export function createLight({ ctx, sw, mats }) {
       S.near = d < 60;
       if (S.up && d > R.R + 2) setUp(false); // קפיצה במפה, טעינה
       if (!S.near) return;
-      p.foot = call('player', 'mode') !== 'drive';
+      p.foot = call('player', 'mode') === 'foot';
       if (S.up) D.up.step(dt, p); else D.down.step(dt, p);
     },
     frame(night, t, cp, lit = true) { // lit — רק אחרי שהמגדלור הישן נדלק בסוף הסיפור

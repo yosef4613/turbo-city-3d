@@ -3,6 +3,7 @@
 // (משימה בסיפור, דרגת הצוות, עבודות, כסף) וכפתור "השקע" (growth.invest). בסוף — כל חמשת השלבים: תאים, שטח, גובה, והסטטוס.
 // כפתור "נווט" למוסך / לסניף. ה-DOM נבנה רק באירוע (growth:* / money:changed / job:completed / mission:completed / clock:hour).
 import './apps.css';
+import { logoEl } from '../../../shared/turbo_mark.js';
 
 export default function create(K) {
   const { U, tok, h, num, fmtMoney, iconEl, sec, empty, btn } = K;
@@ -38,7 +39,7 @@ export default function create(K) {
     const out = [];
     const ix = I.index || { turbo: 0, mega: 100 };
     const max = Math.max(ix.turbo, ix.mega, 130);
-    const head = h('div', { class: 'ph-card gr-vs' },
+    const head = h('div', { class: 'ph-card gr-vs' }, css(logoEl('full', 176, 114), { margin: '0 auto 8px' }),
       css(h('div', { text: ix.passed ? 'צוות טורבו גדול יותר ממגה־מוטורס!' : 'טורבו מול מגה־מוטורס' }), { fontWeight: '800', marginBottom: '8px', color: ix.passed ? tok['tc-gold'] : tok['tc-ink'] }),
       bar('צוות טורבו', ix.turbo, max, tok['tc-gold']),
       bar('מגה־מוטורס', ix.mega, max, '#c8312b'));

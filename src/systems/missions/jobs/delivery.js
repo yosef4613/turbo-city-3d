@@ -15,10 +15,12 @@ import { prebuildNpc, takeNpc } from '../../player/npc/pool.js';
 import { createNpcAnim } from '../../player/npc/anim.js';
 import { heb } from '../places.js';
 import { expectedPay } from './common.js';
+import { addFx, removeFx } from './fx.js';
 import { PHOTO_HANDLERS } from './photo.js'; // הצילומים למרדכי — נרשמים יחד עם שלבי המשלוח (steps.js: ...DELIVERY_HANDLERS)
 import { SHUL, GAP_V, closedNow, walkY, sOf } from '../../city/synagogue/rides.js';
 import { toWorld as shulPt, headingOf as shulH } from '../../city/synagogue/layout.js';
 import { CAR_DIMS } from '../../../shared/car_dims.js';
+import { trunkSweep } from '../../vehicles/trunk_plan.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -664,6 +666,8 @@ export function carSlotFor(E, vid, k, total, spec) {
   const sp = v && V.spec ? V.spec(v.type) : null;
   const info = sp || { len: 4.5, w: 1.8, h: 1.5, kind: 'car', seats: 5 };
   const L = info.len, W = info.w;
+  const T = V.trunkOf ? V.trunkOf(vid) : null;
+  if (T) return trunkSlot(T, k, total, spec.size || [0.4, 0.3, 0.3]);
   const dd = (CAR_DIMS[v && v.type]) || null;
   const col = k % 2, row = Math.floor(k / 2);
   const sx = total > 1 ? (col ? 1 : -1) * W * 0.18 : 0;
@@ -684,14 +688,79 @@ export function carSlotFor(E, vid, k, total, spec) {
   return { x: sx, y, z };
 }
 // נקודת הגישה לתא המטען (בעולם): מאחורי הרכב; לטנדר — ליד הדופן האחורית
-export function trunkPointOf(E, vid) {
+// חפץ על רצפת התא: שני טורים, ומהדלת פנימה; אין מקום — שכבה שנייה. s — קנה מידה, כשהחפץ גבוה מהתא
+function trunkSlot(t, k, total, size) {
+  if (t.aisle) { const [a, b] = t.aisle, q = trunkSlot({ ...t, aisle: null, hw: (b - a) / 2 }, k, total, size); q.x += (a + b) / 2; return q; } // אמבולנס: בין הספסל לארון
+  const [w, h, d] = size, room = t.top - t.floor - 0.03, deep = t.z1 - t.z0 - 0.04;
+  const s = Math.max(0.5, Math.min(1, room / Math.max(0.05, h), deep / Math.max(0.05, d), (t.hw * 2) / Math.max(0.05, w)));
+  const W = w * s, H = h * s, L = d * s, cols = total > 1 && t.hw * 2 > W * 2 + 0.05 ? 2 : 1, rows = Math.max(1, Math.min(4, Math.floor((deep + 0.04) / (L + 0.05)))), n = cols * rows, i = k % n, layer = Math.floor(k / n);
+  const x = cols > 1 ? (i % 2 ? 1 : -1) * Math.min(t.hw - W / 2, W / 2 + 0.08) : 0;
+  const back = 0.05 + L / 2 + Math.floor(i / cols) * (L + 0.05);
+  return { x, y: t.floor + 0.006 + Math.min(layer * H, Math.max(0, room - H)), z: t.front ? t.z0 + back : t.z1 - back, s }; // תא קדמי: מהחרטום פנימה
+}
+// המטען נכנס לתא: הקבוצה על הרכב, במקומה, ומחליקה לשם מהידיים (רק ציור; המקום הסופי נקבע מיד)
+const _wp = new THREE.Vector3(), GLIDE = 0.35;
+export function stow(group, obj, sl, ry = 0) {
+  const seen = group.parent && group.visible !== false; if (seen) group.getWorldPosition(_wp);
+  group.removeFromParent(); obj.add(group);
+  group.position.set(sl.x, sl.y, sl.z); group.rotation.set(0, ry, 0); group.scale.setScalar(sl.s || 1);
+  if (!seen) return;
+  obj.updateWorldMatrix(true, false); obj.worldToLocal(_wp);
+  if (_wp.distanceTo(group.position) > 4) return;
+  glide(group, _wp.clone());
+}
+/** מהתא לידיים: הנקודה שהיה בה (בעולם) — ומשם אל המקום שהשחקן מחזיק בו */
+export function unstow(group, from) { group.scale.setScalar(1); if (from && group.parent) { group.parent.updateWorldMatrix(true, false); const p = group.parent.worldToLocal(from.clone()); if (p.distanceTo(group.position) < 4) glide(group, p); } }
+function glide(group, from) {
+  const home = group.parent, last = new THREE.Vector3(NaN), to = group.position.clone(); let t = 0;
+  const fx = addFx({ frame(dt) {
+    if (group.parent !== home) { removeFx(fx); return; }
+    if (!last.equals(group.position)) to.copy(group.position); // מי שמחזיק אותו הזיז אותו
+    t += dt; const e = Math.min(1, t / GLIDE), k = e * e * (3 - 2 * e);
+    group.position.lerpVectors(from, to, k); group.position.y += Math.sin(Math.PI * k) * 0.12; last.copy(group.position);
+    if (e >= 1) { group.position.copy(to); removeFx(fx); }
+  } });
+}
+// השחקן ברגל ליד הרכב (בשלב של העמסה או פריקה): המכסה נפתח, ועד הקיר שמאחור — לא דרכו
+function liftTrunk(E, vid, v, L, t) {
+  const V = E.api('vehicles'), p = E.pos(); if (!V.openTrunk || p.vid) return;
+  const sg = t.front ? -1 : 1, fx = fwdX(v.heading) * sg, fz = fwdZ(v.heading) * sg, d = Math.hypot(p.x - v.x + fx * L / 2, p.z - v.z + fz * L / 2), open = V.trunkAt(vid) > 0;
+  if (d > (open ? 6 : 4.2)) return;
+  V.openTrunk(vid, open ? {} : { free: freeBehind(E, vid, v, L, t) });
+}
+function freeBehind(E, vid, v, L, t) {
+  if (t.front) return 99; // המכסה הקדמי עולה מעל הרכב ולא בולט
+  const V = E.api('vehicles'), C = E.api('city'), fx = fwdX(v.heading), fz = fwdZ(v.heading), rx = Math.cos(v.heading), rz = Math.sin(v.heading), y0 = Number.isFinite(v.y) ? v.y : groundY(E, v.x, v.z); let m = 99;
+  if (C && C.raycast) for (const y of [t.lip + 0.15, Math.max(1.3, t.p || 0) + 0.2]) for (const s of [-1, 0, 1]) {
+    const x = v.x - fx * (L / 2 - 0.3) + rx * s * t.hw, z = v.z - fz * (L / 2 - 0.3) + rz * s * t.hw, h = C.raycast({ x, y: y0 + y, z }, { x: -fx, y: 0, z: -fz }, 2.4);
+    if (h && h.distance > 0.3) m = Math.min(m, h.distance - 0.3);
+  }
+  const o = V.nearest && V.nearest(v.x - fx * (L / 2 + 1), v.z - fz * (L / 2 + 1), 5, (q) => q.id !== vid), ov = o && V.get(o);
+  if (ov) { const sp = V.spec(ov.type) || {}, a = Math.abs(Math.cos(ov.heading - v.heading)), b = Math.abs(Math.sin(ov.heading - v.heading)), dx = ov.x - v.x, dz = ov.z - v.z, back = -(dx * fx + dz * fz), side = Math.abs(dx * rx + dz * rz), l = sp.len || 4.5, w = sp.w || 1.8; if (back > 0 && side < t.hw + (w * a + l * b) / 2) m = Math.min(m, Math.max(0, back - L / 2 - (l * a + w * b) / 2)); }
+  return Math.max(0, m - 0.06);
+}
+/** החפץ האחרון נכנס או יצא: המכסה נסגר */
+export function shutTrunk(E, vid, wait = 0.6) { const V = E.api('vehicles'); if (V && V.closeTrunk) V.closeTrunk(vid, wait); }
+/** near — צמוד לרכב, כמו פעם (קיר קרוב מאחור) */
+export function trunkPointOf(E, vid, near = false) {
   const V = E.api('vehicles');
   const v = V.get(vid);
   if (!v) return null;
   const sp = V.spec ? V.spec(v.type) : null;
-  const L = sp ? sp.len : 4.5;
-  const back = L / 2 + 0.75;
+  const L = sp ? sp.len : 4.5, t = V.trunkOf ? V.trunkOf(vid) : null;
+  if (t) liftTrunk(E, vid, v, L, t);
+  // המכסה עובר בדרך למעלה (או יורד): עומדים קצת רחוק יותר ממה שהוא בולט
+  return trunkSpot(v, L, t, near);
+}
+function trunkSpot(v, L, t, near) {
+  const back = L / 2 + (near || !t ? 0.75 : Math.max(0.75, Math.min(1.6, trunkSweep(t) + 0.3)));
+  if (t && t.front) return { x: v.x + fwdX(v.heading) * back, z: v.z + fwdZ(v.heading) * back, heading: wrap(v.heading + Math.PI), side: 'hood' }; // המנוע מאחור: התא מקדימה
   return { x: v.x - fwdX(v.heading) * back, z: v.z - fwdZ(v.heading) * back, heading: v.heading };
+}
+/** רק הנקודה, בלי לפתוח: איפה עומדים ליד התא (מאחור, או מקדימה כשהמנוע מאחור) */
+export function trunkStand(E, vid) {
+  const V = E.api('vehicles'), v = V.get(vid); if (!v) return null;
+  const sp = V.spec ? V.spec(v.type) : null; return trunkSpot(v, sp ? sp.len : 4.5, V.trunkOf ? V.trunkOf(vid) : null, false);
 }
 
 
@@ -940,11 +1009,11 @@ export function createDelivery(E, cfg, jobDef, state) {
     const k = run.parcels.filter((q) => q.state === 'car').length;
     const total = run.parcels.length;
     const s = carSlot(vid, k, total, p);
+    const at = p.mesh.group.parent ? p.mesh.group.getWorldPosition(new THREE.Vector3()) : null;
     letGo(p);
     if (obj) {
-      obj.add(p.mesh.group);
-      p.mesh.group.position.set(s.x, s.y, s.z);
-      p.mesh.group.rotation.set(0, (k % 2 ? 0.12 : -0.08), 0);
+      if (at) { run.root.add(p.mesh.group); run.root.updateWorldMatrix(true, false); p.mesh.group.position.copy(run.root.worldToLocal(at)); }
+      stow(p.mesh.group, obj, s, k % 2 ? 0.12 : -0.08);
       p.inObj = true;
     } else {
       run.root.add(p.mesh.group); // בלי מודל לרכב (גיבוי): צמוד לרכב בכל צעד
@@ -958,6 +1027,8 @@ export function createDelivery(E, cfg, jobDef, state) {
   }
   // החבילה בידיים של יוסף (player.setAction — תנוחת סחיבה, כמו בפעולות של הסיפור): ארגז בשתי ידיים, כבד — נמוך, קטן — ביד אחת
   function holdParcel(run, p) {
+    const from = p.state === 'car' ? p.mesh.group.getWorldPosition(new THREE.Vector3()) : null;
+    p.mesh.group.scale.setScalar(1);
     p.mesh.group.removeFromParent();
     p.mesh.group.rotation.set(0, 0, 0);
     p.state = 'carry';
@@ -968,6 +1039,7 @@ export function createDelivery(E, cfg, jobDef, state) {
     p.inHands = !!(P && P.setAction);
     if (p.inHands) P.setAction(kind, { prop: p.mesh.group, dz: -Math.max(0, sz[2] / 2 - 0.13) });
     else { run.root.add(p.mesh.group); placeCarry(run); }
+    if (from) unstow(p.mesh.group, from);
   }
   // מוציאים מהידיים (ומההורה הקודם) — לפני שמניחים ברכב / מוסרים / מוחקים
   function letGo(p) {
@@ -1373,6 +1445,7 @@ export function createDelivery(E, cfg, jobDef, state) {
         run.carry = null;
         attachToCar(run, c, run.vid);
         const left = run.parcels.filter((q) => q.state === 'shop').length;
+        if (!left) shutTrunk(E, run.vid);
         E.notify(fmt(T.loaded, { parcel: c.name, left: left ? `עוד ${left}` : '' }).replace(/ · $/, ''));
         M.dirty = true;
         return true;
@@ -1500,7 +1573,7 @@ export function createDelivery(E, cfg, jobDef, state) {
       const run = runOf(M);
       if (!run) return false;
       const u = H.dlv_hand.sub(run, s);
-      if (u.phase === 'take') { holdParcel(run, u.parcel); M.dirty = true; return true; }
+      if (u.phase === 'take') { holdParcel(run, u.parcel); shutTrunk(E, u.parcel.vid || run.vid); M.dirty = true; return true; }
       if (u.phase === 'give') {
         const p = u.parcel;
         run.carry = null;

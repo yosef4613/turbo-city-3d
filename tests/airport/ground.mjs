@@ -29,7 +29,7 @@ const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); co
   for (const p of w.parts || []) merge(w, JSON.parse(fs.readFileSync(D + p, 'utf8')).data);
   const L = airportLayout(w);
   const mul = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const CASES = [['G1', 'AC-NB-01'], ['G3', 'AC-MW-01'], ['G2', 'AC-RJ-01'], ['R2', 'AC-TP-01'], ['R1', 'AC-RJ-01'], ['K1', 'AC-CG-01']];
+  const CASES = [['G1', 'AC-NB-01'], ['G3', 'AC-MW-01'], ['G2', 'AC-RJ-01'], ['R2', 'AC-TP-01'], ['K1', 'AC-CG-01'], ['G3', 'AC-LG-01'], ['R2', 'AC-QJ-01'], ['R3', 'AC-TB-01'], ['K1', 'AC-HC-01']];
   for (const [sid, type] of CASES) {
     const s = L.stands.find((q) => q.id === sid);
     const evs = [];
@@ -72,7 +72,7 @@ const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); co
     p.phase = 'undock'; for (let k = 0; k < 10 * 30; k++) tick();
     // הדחיפה כמו ב-ops.js (pushPath): הראשיים לאחור עד ציר ההסעה ופנייה מזרחה; האף בכיוון ההפוך לתנועה
     p.phase = 'pushback'; let tugGap = 0;
-    const PP = filletPath([[p.x, p.z], [p.x, L.taxi.z], [s.x + 44, L.taxi.z]], 34, 1.5), _q = {};
+    const PP = filletPath([[p.x, p.z], [p.x, I.span > 50 ? L.taxi.zH : L.taxi.z], [s.x + 44, I.span > 50 ? L.taxi.zH : L.taxi.z]], 34, 1.5), _q = {};
     for (let ss = 0; ss <= PP[PP.length - 1].s; ss += 1.5 * dt) {
       sampleAt(PP, ss, _q); p.x = _q.x; p.z = _q.z; p.heading = (_q.h + Math.PI) % (2 * Math.PI);
       p.nx = p.x + Math.sin(p.heading) * I.mainZ; p.nz = p.z - Math.cos(p.heading) * I.mainZ; tick();
@@ -83,17 +83,17 @@ const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); co
     p.phase = 'taxi_out'; p.y = L.ground + 50; // התרחק (כבר לא על הרחבה)
     let back = null;
     for (let k = 0; k < 260 * 30 && back === null; k++) { tick(); if (sim.debug().vehicles.length === 0) back = Math.round(t); }
-    const remote = !s.bridge, belt = ['AC-NB-01', 'AC-MW-01', 'AC-CG-01'].includes(type);
-    const need = ['train', 'fuel', ...(belt ? ['belt'] : []), ...(type !== 'AC-CG-01' ? ['cater'] : []), ...(remote ? ['gpu'] : []), ...(remote && type !== 'AC-CG-01' ? ['stairs', 'bus'] : [])];
+    const remote = !s.bridge, belt = !!S.E.belt, cargo = !!S.E.cargo, nose = !!S.E.nose;
+    const need = [...(nose ? [] : ['train']), 'fuel', ...(belt ? ['belt'] : []), ...(!cargo ? ['cater'] : []), ...(remote ? ['gpu'] : []), ...(remote && !cargo ? ['stairs', 'bus'] : [])];
     const missing = need.filter((k) => !seen.work.has(k));
     const tag = `${sid} ${I.he}`;
     ok(`${tag}: כל השירותים הגיעו ועבדו`, missing.length === 0, `עבדו: ${[...seen.work].join(', ')}${missing.length ? ' · חסרים: ' + missing.join(', ') : ''}`);
-    ok(`${tag}: המזוודות ירדו ועלו (n+n)`, st.bags && st.bags[0] === st.bags[2] && st.bags[1] === st.bags[2] && st.bags[2] >= 14, JSON.stringify(st.bags));
+    if (!nose) ok(`${tag}: המזוודות ירדו ועלו (n+n)`, st.bags && st.bags[0] === st.bags[2] && st.bags[1] === st.bags[2] && st.bags[2] >= 14, JSON.stringify(st.bags));
     ok(`${tag}: מכוון (מנפנף ועוצר), ${st.items || 0} סדים וקונוסים`, seen.marshalWave > 0 && seen.marshalStop > 0 && seen.items >= 9, `wave ${seen.marshalWave}, stop ${seen.marshalStop}, items ${seen.items}`);
     if (belt) ok(`${tag}: המסוע הורם לבטן`, seen.ramp >= 0.99, String(seen.ramp));
-    if (type !== 'AC-CG-01') ok(`${tag}: תא הקייטרינג עלה לסף הדלת`, seen.lift >= 0.99, String(seen.lift));
+    if (!cargo) ok(`${tag}: תא הקייטרינג עלה לסף הדלת`, seen.lift >= 0.99, String(seen.lift));
     ok(`${tag}: צינור הדלק חובר לכנף`, seen.hose >= 0.99, String(seen.hose));
-    if (remote && type !== 'AC-CG-01') ok(`${tag}: מדרגות ואוטובוס, נוסעים ירדו ועלו`, seen.stairs >= 0.99 && seen.pax > 0 && snap.stats.paxDown > 0 && snap.stats.paxUp > 0, `down ${snap.stats.paxDown}, up ${snap.stats.paxUp}`);
+    if (remote && !cargo) ok(`${tag}: מדרגות ואוטובוס, נוסעים ירדו ועלו`, seen.stairs >= 0.99 && seen.pax > 0 && snap.stats.paxDown > 0 && snap.stats.paxUp > 0, `down ${snap.stats.paxDown}, up ${snap.stats.paxUp}`);
     ok(`${tag}: מוכן לדחיפה בזמן (עמידה ${S.dwell} שנ׳ ± 120)`, readyAt !== null && readyAt - 42 <= S.dwell + 120, `מוכן אחרי ${readyAt} שנ׳`);
     ok(`${tag}: הגורר הגיע והתחבר, הסדים נאספו (≤ 150 שנ׳)`, hooked !== null && hooked <= 150, `${hooked} שנ׳`);
     ok(`${tag}: בדחיפה הגורר צמוד לגלגל האף`, tugGap < 0.05, tugGap.toFixed(3));
@@ -127,7 +127,7 @@ if (!NODE_ONLY) {
     const { page, errors } = await open('?test&seed=3&tod=9');
     const has = await page.evaluate(() => { const g = window.__TC3D.api('render').scene().getObjectByName('airport-ground'); return !!(g && g.userData.ground); });
     ok('שירותי הקרקע נבנו (airport-ground בסצנה)', has);
-    const MIN = FAST ? 11 : 16;
+    const MIN = FAST ? 12 : 17; // r9-planes: דקה נוספת — הנחיתה הראשונה מאוחרת ב-50 שנ׳, והסבב שלה צריך להיגמר בתוך החלון
     const rec = await page.evaluate(async (min) => {
       const T = window.__TC3D, G = T.api('render').scene().getObjectByName('airport-ground').userData.ground;
       const out = { moves: [], viol: [], kinds: {}, marshal: 0, undockReady: [], maxVeh: 0, carts: 0, bagsOnBelt: 0, fids: { rows: 0, bad: [], st: {}, pairs: 0, pairBad: [] } };

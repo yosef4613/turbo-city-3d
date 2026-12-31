@@ -90,7 +90,7 @@ export default function create() {
   function specOf(type) {
     if (specCache.has(type)) return specCache.get(type);
     const s = V().spec(type);
-    const sp = s && Number.isFinite(s.len) ? { len: s.len, w: s.w, h: s.h, wb: s.wb || s.len * 0.6, kind: s.kind === 'bus' ? 'bus' : s.kind === 'truck' ? 'truck' : 'car' } : null;
+    const sp = s && Number.isFinite(s.len) ? { own: !!s.ownPaint, len: s.len, w: s.w, h: s.h, wb: s.wb || s.len * 0.6, kind: s.kind === 'bus' ? 'bus' : s.kind === 'truck' ? 'truck' : 'car' } : null;
     if (sp) specCache.set(type, sp);
     return sp;
   }
@@ -253,6 +253,7 @@ export default function create() {
     if (lane.bridge || deckLift(p.x, p.z) > 0.8) return null;
     const heading = Math.atan2(p.tx, -p.tz);
     let color = opts.own ? null : opts.color ?? pickColor();
+    if (!opts.own && opts.color == null && sp.own) color = null; // ספורט, יוקרה ומיוחדים: צבע מהרשימה של הדגם (specs.js · ownPaint)
     if (co) color = null; // r4-gfx-inside2: הצי של טורבו — own: הצבע של הדגם עצמו
     const vid = V().spawn(type, { x: p.x, z: p.z, heading: heading < 0 ? heading + Math.PI * 2 : heading }, { driver: 'ai', color });
     if (!vid) return null;
@@ -348,7 +349,7 @@ export default function create() {
       const e = pseudos[i];
       drv.laneRemove(e.lane, e);
       if (e.lane.holders) { const i = e.lane.holders.indexOf(e); if (i >= 0) e.lane.holders.splice(i, 1); }
-      pseudoPool.push(e);
+      e.by = null; pseudoPool.push(e);
     }
     pseudos.length = 0;
   }
@@ -358,11 +359,12 @@ export default function create() {
   // מכשול: רשומה בכל נתיב שהוא נוגע בו. cache — לרכב חונה: אותן רשומות בלי הטלה מחדש
   const EMPTY = [];
   let predicting = false; // הרשומה היא תחזית (איפה שהשחקן יהיה), לא המקום שלו עכשיו
+  let obBy = null; // רכב התנועה שהמכשול הוא הוא עצמו (עומד בנתיב של אחרים): מי שמאחוריו מחכה לו, לא לשחקן
   function pushPseudo(ref, ln, s, lat, len, w, v, along) {
     const e = pseudoPool.pop() || { holds: EMPTY, path: EMPTY };
     e.pseudo = true; e.ref = ref; e.mine = (ref && ref.towed) || null; e.lane = ln; e.s = s; e.len = len; e.wid = w; e.lat = lat;
     e.v = v; e.vAlong = along; e.p = cfg.idm.car; e.acc = 0; e.d = lat;
-    e.zeb = false; e.soft = predicting;
+    e.zeb = false; e.soft = predicting; e.by = obBy;
     drv.laneAdd(ln, e);
     // מי שנוסע בצומת תופס את המחבר שלו (כמו רכב מחשב). מי שעומד — חוסם רק את המסלולים שבאמת עוברים דרכו (כל אחד מהם
     // מקבל רשומה משלו), אחרת אדם אחד שעומד בצומת עוצר גם את מי שעובר רחוק ממנו
@@ -474,7 +476,7 @@ export default function create() {
         const ln = E[k];
         const e = pseudoPool.pop() || { holds: EMPTY, path: EMPTY };
         e.pseudo = true; e.ref = X; e.mine = null; e.lane = ln; e.s = E[k + 1]; e.len = 3.4; e.wid = 3; e.lat = 0;
-        e.v = 0; e.vAlong = 0; e.p = cfg.idm.car; e.acc = 0; e.d = 0; e.zeb = true; e.soft = !hard;
+        e.v = 0; e.vAlong = 0; e.p = cfg.idm.car; e.acc = 0; e.d = 0; e.zeb = true; e.by = null; e.soft = !hard;
         drv.laneAdd(ln, e);
         ln.pedStep = stepNo; if (hard) ln.pedHard = stepNo;
         pseudos.push(e);
@@ -574,7 +576,7 @@ export default function create() {
       const ov = a.overtake;
       // רכב תנועה שהוסט בתאונה ועומד מחוץ לנתיב שלו: מכשול בכל נתיב שהוא באמת חוסם (r8-play). קודם היה רשום רק בנתיב המקורי,
       // ומי שבא ממול נכנס בו ודחף אותו לאחור, יחד עם מי שעמד לידו (המונית ש"גררה את יוסף ברוורס")
-      if (a.offT > 0.5) { obsAt(a.offRef, a.x, a.z, a.h, a.v, a.len, a.wid, null, 0, 2); continue; }
+      if (a.offT > 0.5) { obBy = a; obsAt(a.offRef, a.x, a.z, a.h, a.v, a.len, a.wid, null, 0, 2); obBy = null; continue; }
       if (!ov || a.lat > -0.8) continue;
       project(ov.opp, a.x, a.z, null, po);
       if (po.s < -a.len || po.s > ov.opp.L + a.len) continue;
@@ -1188,7 +1190,7 @@ export default function create() {
       if (!vid) return null;
       if (V().get(vid) && V().get(vid).driver !== 'ai') V().setDriver(vid, 'ai');
       const lane = hit ? hit.lane : net.lanes[net.slots[0].lane];
-      const a = newAgent(vid, t, sp, lane, hit ? hit.s : 0, { owner: 'mission', behavior, aggressive: behavior !== 'cruise', color: opts.color });
+      const a = newAgent(vid, t, sp, lane, hit ? hit.s : 0, { owner: opts.owner === 'traffic' ? 'traffic' : 'mission', behavior, aggressive: behavior !== 'cruise', color: opts.color });
       a.x = pose.x; a.z = pose.z; a.h = h;
       // מסלול: עוברים דרך כל הנקודות לפי הסדר (משימות מעקב / מירוץ) — היעד הנוכחי מכוון את הבחירה בכל צומת
       if (Array.isArray(opts.route) && opts.route.length) {
@@ -1210,6 +1212,8 @@ export default function create() {
       V().setControls(vid, { brake: 1 });
       dropAgent(a, false);
     },
+    wakeFeed: (...a) => { if (transit && transit.wakeFeed) transit.wakeFeed(...a); },
+    shipAway: (kind) => (transit && transit.shipAway ? transit.shipAway(kind) : null), // m31
     harbourShut(names, on) { if (transit && transit.shut) transit.shut(names, on); }, // סערה: המעבורת וסירות הדייגים לא יוצאות
     fleet: () => (transit && transit.fleet ? transit.fleet() : []), // האוניות והמעבורת עצמן ({kind, x, z, L}; לקריאה בלבד) — הסקיפר נותן להן זכות קדימה
     transit: () => (transit ? transit.counts() : { buses: 0, trains: 0, planes: 0, ships: 0 }),
@@ -1361,7 +1365,7 @@ export default function create() {
     frame(alpha, real) {
       // השכבה הרחוקה (farcars.js, קריאת ציור אחת): רכבים רחוקים במקום הרכב המלא (אחרי frame של vehicles — היא קודמת
       // לנו בסדר המערכות), ובתוך transit.frame — קרונות ואוניות רחוקים; end סוגר את הפריים
-      if (farCars) { farCars.begin(); farCars.cars(agents); if (transit && transit.port) farCars.cars(transit.port.yardCars()); }
+      if (farCars) { farCars.begin(); farCars.cars(agents); if (transit && transit.port) farCars.cars(transit.port.yardCars()); const D = ctx.api('depots'), run = D && D.drawn ? D.drawn() : null; if (run && run.length) farCars.cars(run); /* אוטובוס או משאית שיוצאים מהחניון */ }
       if (heads) heads.frame(focus, real);
       if (fire) fire.frame();
       if (transit) transit.frame(alpha, real, focus);

@@ -83,7 +83,8 @@ try {
     ok('בשיא: 8 ניידות (כולל מחסום)', r.peakUnits >= 8, `${r.peakUnits}`);
     ok('מסוק משטרה ב-3+', r.heli);
     ok('מחסום ב-4+', r.rb);
-    ok('בריחה מ-5 כוכבים (police:escaped, כוכב אחרי כוכב)', sc.escaped && sc.escaped.prev === 5 && log.some((l) => /5 → 4 \(lost\)/.test(l)), JSON.stringify(sc.escaped));
+    // הבריחה עצמה נבדקת ב-escape_rate.mjs --gate (24 נקודות, שיעור בטווח): זרע אחד כאן היה הטלת מטבע
+    console.log('   בריחה מ-5 כוכבים בזרע הזה: ' + (sc.escaped && sc.escaped.prev === 5 ? 'ברח' : 'נעצר'));
     ok('נתפסת: police:busted עם קנס', sc.busted && sc.busted.fine > 0 && r.ev.includes('police:busted'), JSON.stringify(sc.busted));
     const hd = r.hq ? Math.hypot(r.pl.x - r.hq.x, r.pl.z - r.hq.z) : -1;
     ok('אחרי המעצר — ליד מטה המשטרה', hd >= 0 && hd < 160, `${Math.round(hd)} מ'`);

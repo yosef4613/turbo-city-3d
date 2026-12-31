@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import * as M from './mesh.js';
 import { TR } from './trailer.js';
-import { ROWS, BAYS, BAY_Z, BAY_D, TIERS, RTG, RTG_ZONE, LANE_OUT, BOX_H, bayZ } from './plan.js';
+import { ROWS, BAYS, BAY_Z, BAY_D, TIERS, RTG, RTG_ZONE, LANE_OUT, BOX_H, bayZ, at } from './plan.js';
 import { TRAILER_Y } from './sim.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -37,6 +37,7 @@ const rim = (w, l, t = 0.16, h = 0.04) => [[t, h, l, -w / 2, 0, 0, '#fff'], [t, 
 const arrow = (z, s = 1) => [[0.22 * s, 0.04, 2 * s, 0, 0, z + 0.4 * s, '#fff'], [0.22 * s, 0.04, 1.2 * s, -0.36 * s, 0, z - 0.62 * s, '#fff', -0.72], [0.22 * s, 0.04, 1.2 * s, 0.36 * s, 0, z - 0.62 * s, '#fff', 0.72]];
 const SHAPES = {
   padTruck: { g: () => boxesGeo([...rim(3.3, 9.4), ...arrow(0, 1.2)]) },
+  padCar: { g: () => boxesGeo([...rim(2.3, 5.1, 0.14), ...arrow(0, 0.8)]) }, // מגרש היבוא (r9-import)
   padPallet: { g: () => boxesGeo([...rim(1.5, 1.7, 0.12), ...arrow(-0.05, 0.42)]) },
   frame12: { g: () => boxesGeo(rim(2.52, 12.27, 0.14, 0.1)) },
   frame6: { g: () => boxesGeo(rim(2.52, 6.14, 0.14, 0.1)) },
@@ -465,6 +466,8 @@ export function createShift({ ctx, sim, road, groundAt }) {
   }
 
   return {
+    /** איפה מוביל הרכבים עומד ליד יעד (road.js DESTS) — למשמרת "משלוח לסוכנות" */
+    curb(id) { const l = ((road.legs && road.legs.get('cars')) || []).find((d) => d.D.id === id), o = { x: 0, z: 0, h: 0 }; return l ? at(l.leg.R, l.leg.sStop, o) : null; },
     sim, haul, crane, marks, scan, countable, bestSts,
     nearRtg: (z) => sim.rtg.reduce((b, c, i) => (Math.abs(c.a - z) < Math.abs(sim.rtg[b].a - z) ? i : b), 0), // מנוף החצר הקרוב
     ready: () => road.ready(),

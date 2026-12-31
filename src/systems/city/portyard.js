@@ -7,7 +7,6 @@ import { K } from './materials.js';
 import { FONT } from './brands.js';
 import { LAMP_LED } from './lamps.js';
 import { addDry } from '../../shared/dry.js';
-import { parkedCar } from './growth/yard.js';
 import { GATES, SOUTH } from '../port/plan.js';
 import { BOOTHS, ARM, RUNS, PALLET_X, LIGHT } from '../port/life_sim.js';
 
@@ -124,8 +123,7 @@ export function buildPortYard({ env, board, y0, M, drive, rect, arrow }) {
     const xa = 1274.2, xb = 1283.8, z0 = 2997.2, st = 2.75, cols = ['#c8312b', '#e9ecec', '#1f5fa8', '#30363c', '#f0b818', '#8e979f', '#2aa6b8', '#e2661a', '#e9ecec', '#1f8a70'], kinds = ['sedan', 'suv', 'hatch', 'minivan', 'sedan', 'hatch', 'suv', 'sedan', 'minivan', 'suv'];
     for (let i = 0; i < 10; i++) {
       const r = i % 2, x = r ? xb : xa, z = z0 + (i >> 1) * st + 0.4;
-      parkedCar(env.geo(x, z, 'walls'), kinds[i], cols[i], x, Y, z, r ? Math.PI / 2 : -Math.PI / 2);
-      solid(x - 2.25, x + 2.25, z - 0.9, z + 0.9, 1.45, 'newcar' + i);
+      (env.realCars = env.realCars || []).push({ x, z, heading: r ? -Math.PI / 2 : Math.PI / 2, type: kinds[i], color: cols[i], y: Y + 0.03, flat: true, drive: true }); // הדגמים האמיתיים (street/yard_cars.js)
     }
     for (let i = 0; i <= 5; i++) for (const x of [xa, xb]) line(x - 2.6, x + 2.6, z0 - 1 + i * st + 0.05, 0.1, C.white);
     const x0b = 1271.3, x1b = 1286.7, zb = z0 + 5 * st - 0.2; // גדר שרשרת נמוכה, פתוחה מצפון

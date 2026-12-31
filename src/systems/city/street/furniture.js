@@ -8,6 +8,8 @@
 // סביב אמצע המדרכה — שם הולכי הרגל), לא בתוך בניין/מבנה, לא מול מקום במפה (POI, ‏5 מ'), ולא חופף לפנס, רמזור, תמרור, עץ,
 // שלט חוצות או פריט אחר. בלי התנגשות: כל פריט נשבר (city:prop-broken), כך שרכב לא נתקע.
 import { palmXZ, PALM_AXIS } from '../../../shared/palm.js';
+import { DEPOT_MOUTHS } from '../../../shared/depots.js';
+import { openingAt } from '../../../shared/openings.js';
 import { col, hash1, standY } from '../geo.js';
 import { CURB_H } from '../roads.js';
 import { KINDS, partsOf } from './furniture_kinds.js';
@@ -15,6 +17,7 @@ import { BIKE_COLORS, bikePart } from './parked_kinds.js';
 import { T, typeOfBrand } from './types.js';
 import { inStrip, shopDoors, BIG } from './door_clear.js';
 import { mallFurniture } from '../../../shared/mall_grounds.js';
+import { hospitalFurniture } from '../../../shared/hospital_grounds.js';
 
 const CLS_BUS = 5, CLS_SMALL = 6;
 const WALK = 0.65;          // חצי רוחב פס ההליכה
@@ -79,6 +82,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
   for (const id of ['city_square', 'mall', 'hospital', 'old_town_market']) { const p = (world.poi || []).find((q) => q.id === id); if (p) occupy(p.x + 18, p.z + 12, 1.6); } // עמודי "מוניות" (brands/local.js)
   // מקומות שהסיפור צריך פנויים (פרקים 1–2): פתח המוסך והקופה המכוסה, הכניסה לקניון, מטה המשטרה, האולם של גדעון
   for (const [x, z, r] of [[1419, 2184, 5], [1412, 2183, 4], [1404, 2183, 3.5], [2268, 1169, 5], [2281, 1172, 3], [2402.6, 1866.5, 3.5], [2426.7, 1730.5, 7]]) occupy(x, z, r);
+  for (const [x, z, r] of DEPOT_MOUTHS) occupy(x, z, r); // הכניסות לרכב של החניונים והרציפים (r9-depots)
   const blds = new Hash(24);
   for (const b of world.buildings || []) {
     if (!b.poly || b.poly.length < 3) continue;
@@ -131,6 +135,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
   // נקודה פנויה לעיגול ברדיוס r. gap — רווח מפריטים אחרים; pass — לא לבדוק את פס ההליכה (רחבות)
   const freePt = (x, z, r, gap, pass) => {
     if (occ.hit(x, z, r, gap)) return false;
+    if (openingAt(x, z, r + 0.4)) return false;
     for (const p of pois.at(x, z)) if ((p.x - x) ** 2 + (p.z - z) ** 2 < 25) return false;
     for (const s of segs.at(x, z)) {
       const t = ((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2;
@@ -395,7 +400,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
 
   // ---------- 5. רחבות סמטה שנשארו ריקות: מול תחנת הכיבוי, ובתחנת הרכבת של העיר העתיקה ----------
   // [סוג, x, z, לאן הפנים x, z]. put מוותר לבד על מקום תפוס (כביש, קיר, דלת, עמוד)
-  for (const [k, x, z, fx, fz] of [...mallFurniture(world), ...SPOTS]) { const l = Math.hypot(fx, fz) || 1; put(k, x, z, fx / l, fz / l, { pass: true, gap: 0.25, key: 'sp' + Math.round(x) + '_' + Math.round(z) }); }
+  for (const [k, x, z, fx, fz] of [...mallFurniture(world), ...SPOTS, ...hospitalFurniture(world)]) { const l = Math.hypot(fx, fz) || 1; put(k, x, z, fx / l, fz / l, { pass: true, gap: 0.25, key: 'sp' + Math.round(x) + '_' + Math.round(z) }); }
 
   // (r6-bikes) אי הדקל: אין לו תפריט ריהוט משלו — מתקני אופניים לאורך הגזע, ליד המרינה והמלון. בכל מקום: המרחק הראשון
   // מציר הגזע שפנוי (לא כביש, לא קיר), בצד המזרחי ואם אין — במערבי

@@ -24,11 +24,12 @@ const grp = (t) => {
   const i = mkInfo(t), k = i.vmax * 3.6;
   if (i.form) return k < 30 ? 'cycle' : k < 80 ? 'slow' : 'moto';
   if ((i.kind === 'bus' || i.kind === 'truck') && k < 120) return 'big';
+  if (i.kind === 'car' && k < 108) return 'mild'; // רכב ישן שלא מגיע ל-100 (מונית מספר 1 — 76 קמ"ש): נבדק מ-60
   if (i.kind === 'truck' || i.mass > 3000 || i.mu <= 1.02) return 'heavy';
   if (i.mu >= 1.28) return 'sporty';
   return 'car';
 };
-const SPEED = { car: 100, sporty: 100, heavy: 100, big: 80, moto: 100, slow: 45, cycle: 18 }; // קמ"ש — ממנה בולמים ובה הסלאלום (כבדים: 70)
+const SPEED = { car: 100, sporty: 100, heavy: 100, big: 80, mild: 60, moto: 100, slow: 45, cycle: 18 }; // קמ"ש — ממנה בולמים ובה הסלאלום (כבדים: 70)
 const SLALOM = { ...SPEED, big: 70 };
 // בדיקות המהירות הבינונית (גלישה, הגה מלא, דריפט, קפיצה) — מה שהדגם מגיע אליו
 const cap = (t, k) => Math.min(k, Math.round(mkInfo(t).vmax * 3.6 * 0.8));
@@ -37,17 +38,17 @@ const turnOf = (t) => mkInfo(t).wb; // רדיוס הסיבוב תלוי בבסי
 // ---- היעדים (מטרים, שניות, מעלות) ----
 const T = {
   // בלם יד בקו ישר: "100→0 בתוך ~35–40 מ'" לרכב רגיל; מכוניות־על (יותר אחיזה) קצר יותר; כבדים — מ-80 קמ"ש
-  hb: { car: [33, 41], sporty: [28, 35], heavy: [36, 46], big: [24, 34], moto: [30, 37], slow: [6, 9], cycle: [0.8, 2] },
+  hb: { car: [33, 41], mild: [12, 18], sporty: [28, 35], heavy: [36, 46], big: [24, 34], moto: [30, 37], slow: [6, 9], cycle: [0.8, 2] },
   // בלם רגיל (ABS): חזק מבלם היד
-  brk: { car: [28, 36], sporty: [26, 32], heavy: [34, 43], big: [22, 31], moto: [26, 32], slow: [5.5, 8], cycle: [0.8, 2] },
+  brk: { car: [28, 36], mild: [10, 16], sporty: [26, 32], heavy: [34, 43], big: [22, 31], moto: [26, 32], slow: [5.5, 8], cycle: [0.8, 2] },
   // גלישה מ-50 קמ"ש בלי גז ובלי בלם — עד עצירה מלאה (בלי "רחיפה")
-  coast: { car: [4.5, 9, 60], sporty: [4.5, 8.5, 55], heavy: [6, 12, 80], big: [6, 12, 80], moto: [4.5, 9, 60], slow: [4.5, 9, 60], cycle: [1.5, 4, 10] },
+  coast: { car: [4.5, 9, 60], mild: [4.5, 10, 65], sporty: [4.5, 8.5, 55], heavy: [6, 12, 80], big: [6, 12, 80], moto: [4.5, 9, 60], slow: [4.5, 9, 60], cycle: [1.5, 4, 10] },
   // רדיוס סיבוב ב-15 קמ"ש, ביחס לבסיס הגלגלים (מיקרו 1.9 מ' ולימוזינה 6.2 מ' — לא אותו מספר במטרים)
   turn: { car: [1.5, 1.75], long: [1.2, 1.75], two: [1.55, 2] },
 };
 
 const rows = [];
-for (const t of LAND) {
+for (const t of LAND.filter((q) => q !== 'horse')) { // הסוס הולך לפי חוקים משלו (בלי בלמים ומנוע)
   const g = grp(t);
   const sp = SPEED[g];
   const r = { t, g, big: makeCar(t).ph.big };
@@ -145,7 +146,7 @@ for (const r of rows) {
   ok(`סלאלום ${SLALOM[g]} קמ"ש יציב (${t})`, sl.maxB < slB && sl.endH < (cyc ? 20 : 10) && sl.minUp > 0.9, `החלקה מרבית ${sl.maxB.toFixed(1)}° (< ${slB}), סטיית כיוון בסוף ${sl.endH.toFixed(1)}°, up ${sl.minUp.toFixed(2)}`);
   // (לפי האחיזה של הדגם: רכבי שטח וטנדרים — פחות)
   const s6 = r.s60, latMin = g === 'big' ? 0.65 : g === 'heavy' || g === 'slow' ? 0.83 * mkInfo(t).mu : cyc ? 0.5 : Math.min(1.0, 0.88 * mkInfo(t).mu), v6 = cap(t, 60);
-  ok(`הגה מלא ב-${v6} קמ"ש (${t})`, s6.lat >= latMin && s6.maxB < (cyc ? 20 : 8) && s6.end > (cyc ? 0.55 : two ? 0.72 : 0.8) * v6 && s6.minUp > 0.9, `${s6.lat.toFixed(2)}g (≥ ${latMin.toFixed(2)}), החלקה ${s6.maxB.toFixed(1)}°, מהירות בסוף ${s6.end.toFixed(0)} קמ"ש`);
+  ok(`הגה מלא ב-${v6} קמ"ש (${t})`, s6.lat >= latMin && s6.maxB < (cyc ? 20 : 8) && s6.end > (cyc ? 0.55 : two || g === 'mild' ? 0.72 : 0.8) * v6 && s6.minUp > 0.9, `${s6.lat.toFixed(2)}g (≥ ${latMin.toFixed(2)}), החלקה ${s6.maxB.toFixed(1)}°, מהירות בסוף ${s6.end.toFixed(0)} קמ"ש`);
   const dr = r.drift;
   if (r.big) ok(`בלם יד בכבד — בלי דריפט (${t})`, dr.maxB < 20 && dr.minUp > 0.9, `החלקה מרבית ${dr.maxB.toFixed(0)}°`);
   else if (two) ok(`בלם יד + הגה בדו־גלגלי/טרקטורון: בלי סחרור, מתיישר (${t})`, dr.maxB < 45 && dr.turned < 200 && dr.rec >= 0 && dr.rec <= 2 && dr.minUp > 0.9, `זווית מרבית ${dr.maxB.toFixed(0)}°, הסתובב ${dr.turned.toFixed(0)}° ב-2 שנ׳, התיישר תוך ${dr.rec.toFixed(2)} שנ׳`);

@@ -84,6 +84,7 @@ export function createHelp(U, env) {
     else if (e.open === 'phone') { s.ctx = 'phone'; s.place = !!e.placeOpen || e.wide; }
     else if (e.choice) s.ctx = 'choice';
     else if (api('home', 'inside')) s.ctx = 'home';
+    else if (api('sky', 'keys')) { s.ctx = 'ride'; s.ride = api('sky', 'keys'); } // r9-sky: מצנח, כדור פורח, ספינת אוויר
     else if (api('city', 'funpark')?.riding()) { s.ctx = 'ride'; s.ride = api('city', 'funpark').keys(); } // על מתקן בפארק הטיילת: אין הליכה ואין רכב
     else if (api('farm', 'riding')) s.ctx = 'cart'; // העגלה של החווה (r8-herd)
     else if (inRoom()) { s.ctx = 'room'; s.place = U.placeNear ? U.placeNear() : null; s.aloft = aloft(); } // r4-inside-civic: בתוך מבנה אין רכב להיכנס אליו
@@ -303,7 +304,7 @@ export function createHelp(U, env) {
       if (code === 'Space') {
         closeCard('key');
         const p = U.playerPose ? U.playerPose() : null;
-        return !(p && Math.abs(p.kmh || 0) > 5); // בנסיעה — הרווח ממשיך גם לבלם היד
+        return !((p && Math.abs(p.kmh || 0) > 5) || (U.airNow && U.airNow())); // בנסיעה — הרווח ממשיך גם לבלם היד, ובאוויר — לירידה
       }
     }
     return false;

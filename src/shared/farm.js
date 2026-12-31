@@ -103,3 +103,8 @@ const quad = (u0, v0, u1, v1) => [farmW(u0, v0), farmW(u1, v0), farmW(u1, v1), f
 // בלי עצים, שיחים ותפאורת שדות (world/masks): כל החווה, מעבר לגדר ב-1.5 מ', והכניסה מהדרך
 export const farmKeepOut = () => [quad(BOUNDS.u0 - 1.5, BOUNDS.v0 - 0.5, BOUNDS.u1 + 1.5, BOUNDS.v1 + 1.5), quad(-6, 3, 6, 14), quad(-133, 7, -123, 14)];
 export const inFarm = (x, z, pad = 0) => { const [u, v] = farmL(x, z); return u > BOUNDS.u0 - pad && u < BOUNDS.u1 + pad && v > BOUNDS.v0 - pad && v < BOUNDS.v1 + pad; };
+/** דרך ל-GPS אל יעד בתוך החווה: הכביש שליד השער, השער, השביל האמצעי, היעד. קודם המסלול נגמר בכביש שמדרום, מאחורי הגדר. null — היעד לא בחווה */
+export function farmWay(p, t) {
+  if (!inFarm(t.x, t.z)) return null; const v = farmL(t.x, t.z)[1], tail = [farmW(0, v), [t.x, t.z]];
+  return inFarm(p.x, p.z) ? { tail } : { via: { x: FARM.x, z: FARM.z }, tail: [farmW(0, GATE.v), ...tail] };
+}

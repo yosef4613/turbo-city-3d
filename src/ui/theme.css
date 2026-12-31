@@ -69,3 +69,11 @@ html, body {
 #loading .ld-bar > i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: 100% 50%; will-change: transform; background: linear-gradient(90deg, var(--tc-blue), var(--tc-gold)); transition: transform 0.25s var(--tc-ease); }
 #loading .ld-msg { font-size: var(--tc-fs-sm); color: var(--tc-mut); min-height: 1.4em; }
 #loading.ld-err .ld-msg { color: var(--tc-red); }
+#loading .ld-go { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; }
+#loading .ld-go button { font: inherit; font-size: var(--tc-fs-md); min-height: 44px; padding: 0 22px; border-radius: 10px; border: 1px solid #ffffff2e; background: #ffffff12; color: var(--tc-ink); cursor: pointer; max-width: 70vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#loading .ld-go button:hover { background: #ffffff22; }
+#loading .ld-go button:focus-visible { outline: 2px solid var(--tc-gold); outline-offset: 2px; }
+#loading .ld-go .ld-cancel { color: var(--tc-mut); padding: 0 16px; }
+#loading .ld-go.on .ld-cont { border-color: var(--tc-gold); color: var(--tc-gold); background: transparent; cursor: default; }
+#loading.ld-err .ld-go { display: none; }
+@media (max-height: 760px) { #loading:has(.ld-go) { gap: 10px; } #loading:has(.ld-go) .ld-sub { display: none; } } /* מסך נמוך: מקום לכפתור, בלי שהלוגו והטיפים ייחתכו */
