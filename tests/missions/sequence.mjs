@@ -35,7 +35,7 @@ const r = await page.evaluate(() => {
     // המוסך עבר (שלב 4): המשימה מובילה למקום החדש, לא לזה שנשמר בתחילת הריצה
     if (/^g[45]$/.test(n.id)) { const q = T.api('world').poi('garage_turbo'); (out.garage ||= []).push([n.id, Math.round(q.x), Math.round(q.z), n.x == null ? 0 : Math.round(Math.hypot(n.x - q.x, n.z - q.z))]); } // g4 ו-g5 מתחילות בטלפון — אין סמן התחלה, ובודקים את המקום עצמו
     if (!M.start(n.id)) { out.stuck = { ...n, start: false }; break; }
-    T.step(3); M.complete(); T.step(3);
+    T.step(3); M.complete(); T.step(3); T.api('police').clear('test'); // m18 נותנת שני כוכבים והבריחה מהם היא השלב הראשון שלה; כאן מדלגים עליו, ומי שעומד במקום נתפס ב-m20
     if (!M.isDone(n.id)) { out.stuck = { ...n, done: false }; break; }
     out.seq.push([n.id, /^g\d/.test(n.id) ? G.stage() : g]); // g2–g5 מביאות את השלב בעצמן (שלב grow): בסוף המשימה הוא פתוח
     if (n.id === 'm30') out.flag = !!M.flag('story_complete');
