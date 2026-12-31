@@ -105,7 +105,7 @@ function gears(c) {
   const s = c.st, tr = TRAIN[c.mode], k = missing(c), h = c.h; if (c.solved('gears')) return c.say(c.solved('wind') ? 'כל גלגל מסובב את הבא. הקטנים ממהרים, הגדולים לא.' : 'השיניים נפגשות. עכשיו צריך כוח: המשקולת.');
   c.note(`במנגנון, המרחקים בין הצירים מהמנוע ליציאה: ${tr.d.join(', ')}. מנוע: רדיוס 1.5. יציאה: רדיוס 1. שיניים נפגשות כשהמרחק = רדיוס + רדיוס.`); if (k.length) return c.say(`על המנגנון ${tr.ans.length} פינים ריקים. ${k.length === 1 ? 'חסר עוד גלגל אחד' : `חסרים ${k.length} גלגלים`}. הם נפלו איפשהו בחדר.`);
   h.train = true; seq(c); c.sync(); let done = false; const own = tr.avail.filter((q) => c.has(GK[q].item));
-  c.focus({ title: 'רכבת הגלגלים', puzzle: 'gears', ...h.pose.gears, onClose: () => { h.train = false; },
+  c.focus({ title: 'רכבת הגלגלים', low: true, puzzle: 'gears', ...h.pose.gears, onClose: () => { h.train = false; },
     status: () => { const g = gaps(tr, s.seq); if (done || trainOk(tr, s.seq)) return 'כל השיניים נפגשות!'; const b = g.findIndex((v) => v !== null && v !== 0); return b >= 0 ? (g[b] > 0 ? 'יש רווח. השיניים לא מגיעות זו לזו' : 'צפוף מדי. הגלגלים עולים זה על זה') : 'המרחק בין פינים = רדיוס ועוד רדיוס. לוחצים כדי להחליף גלגל'; },
     buttons: () => s.seq.map((q, i) => ({ id: String(i), label: `פין ${i + 1}: ${q ? `${GK[q].name} (${GK[q].r})` : 'ריק'}`, on: !!q })),
     press(id) { if (done) return; s.seq = cycle(s.seq, +id, own); c.sfx('gear'); c.save(); c.sync(); if (trainOk(tr, s.seq)) { done = true; c.sfx('chime'); c.sleep(900).then(() => c.solve('gears')); } } });
@@ -113,7 +113,7 @@ function gears(c) {
 function wind(c) {
   const s = c.st, h = c.h; if (c.solved('wind') || s.running) return c.say('המשקולת יורדת לאט לאט, וכל המנגנון עובד בזכותה.');
   if (!c.solved('oil')) { c.sfx('creak'); return c.say('התוף חורק ולא זז. משהו במנגנון יבש. חפש מיסב בלי שמן.'); } if (!c.solved('gears')) { c.sfx('locked'); return c.say('התוף מחובר למנגנון, ובמנגנון חסרים גלגלים. קודם הם.'); }
-  let msg = ''; c.focus({ title: 'תוף המשקולת', puzzle: 'wind', ...h.pose.wind, status: () => msg || `המשקולת על ${s.wind | 0} מתוך ${WIND}`,
+  let msg = ''; c.focus({ title: 'תוף המשקולת', low: true, puzzle: 'wind', ...h.pose.wind, status: () => msg || `המשקולת על ${s.wind | 0} מתוך ${WIND}`,
     buttons: () => [{ id: 'pawl', label: s.pawl ? 'נצרה: נעולה' : 'נצרה: פתוחה', on: !!s.pawl }, { id: 'crank', label: 'לסובב את הארכובה' }, { id: 'brake', label: s.running ? 'בלם: משוחרר' : 'בלם', on: !!s.running }, { id: 'sign', label: 'לקרוא את השלט' }],
     press(id) {
       if (s.running) return; msg = '';

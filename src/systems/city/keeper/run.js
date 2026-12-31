@@ -72,9 +72,9 @@ export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
   // המרפסת של חדר הפנס (rooms/lighthouse.deck.js): יוצאים מהחדר אל העולם, 28 מ' מעל הצוק, והקומה נשארת 5. חוזרים בפעולה "לחזור אל הפנס" של המרפסת
   async function toDeck() {
     if (moving || over || !R || !lm.decks) return; moving = true; G.closeWindow(); G.closeFocus();
-    try { G.ui.shade(true); await wait(450); if (over || !R) return; R.exit(R.doorId); R = null; if (!lm.decks.open(DECK)) { where = 'out'; G.enter(1); return; } where = 'deck'; near = 1; sea.at(1); sea.step(0, ctx.clock.t); deck = createDeck({ env, call, ctx, G, D: lm.decks.def(DECK).dims, sea }); G.C(5).sync(); G.hud(); await wait(250); } catch (e) { fault(e); } finally { moving = false; if (G) G.ui.shade(false); }
+    try { G.ui.shade(true); await wait(450); if (over || !R) return; R.exit(R.doorId); R = null; if (!lm.decks.open(DECK)) { where = 'out'; G.enter(1); return; } where = 'deck'; G.ui.deck = true; near = 1; sea.at(1); sea.step(0, ctx.clock.t); deck = createDeck({ env, call, ctx, G, D: lm.decks.def(DECK).dims, sea }); G.C(5).sync(); G.hud(); await wait(250); } catch (e) { fault(e); } finally { moving = false; if (G) G.ui.shade(false); }
   }
-  function offDeck() { if (deck) { deck.dispose(); deck = null; } if (where === 'deck') where = 'out'; if (lm.decks && lm.decks.active()) lm.decks.close(); }
+  function offDeck() { if (G) G.ui.deck = false; if (deck) { deck.dispose(); deck = null; } if (where === 'deck') where = 'out'; if (lm.decks && lm.decks.active()) lm.decks.close(); }
 
   // ---------- כל צעד ----------
   function step(dt) {

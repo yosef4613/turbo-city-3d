@@ -10,7 +10,7 @@ const CSS = `
 .kpr-hud kbd,.kpr-foot kbd{font:800 14px ${FN};background:rgba(255,255,255,.18);border-radius:6px;padding:2px 8px;margin-inline-start:2px}
 .kpr-bag{display:inline-flex;gap:5px}.kpr-bag svg{width:32px;height:32px;background:rgba(255,255,255,.1);border-radius:8px;padding:2px}
 .kpr-say{position:fixed;left:50%;top:146px;transform:translate(-50%,-10px);z-index:56;max-width:min(860px,calc(100vw - 60px));background:rgba(12,30,42,.94);border-radius:14px;padding:12px 22px;font-size:21px;font-weight:600;line-height:1.45;text-align:center;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;border-inline-start:6px solid #f0b43c}
-.kpr-say.on{opacity:1;transform:translate(-50%,0)}.kpr-say b{color:#ffe58a;display:block;font-size:17px}
+.kpr-say.low{top:auto}.kpr-say.on{opacity:1;transform:translate(-50%,0)}.kpr-say b{color:#ffe58a;display:block;font-size:17px}
 .kpr-veil{position:fixed;inset:0;z-index:54;background:rgba(3,9,14,.55);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .18s}
 .kpr-veil.on{opacity:1}
 .kpr-box{width:min(900px,calc(100vw - 40px));max-height:calc(100vh - 40px);overflow:auto;background:#10283a;border-radius:18px;border-top:7px solid #f0b43c;box-shadow:0 20px 60px rgba(0,0,0,.6);padding:16px 24px 18px;font-size:19px;line-height:1.5}
@@ -75,7 +75,9 @@ export function createUi({ onKey, sfx }) {
   const U = {
     get open() { return !!(modal || ops); }, get modal() { return modal; }, get ops() { return ops; },
     hud(html) { hud.style.display = html ? '' : 'none'; if (html !== hudKey) { hudKey = html; hud.innerHTML = html || ''; } },
-    say(text, who, long) { if (!text) return; say.innerHTML = (who ? `<b>${esc(who)}</b>` : '') + esc(text); say.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => say.classList.remove('on'), Math.max(3800, text.length * 78) + (long ? 3000 : 0)); U.last = text; },
+    /** low — ההודעה למטה: כשהדבר החשוב נמצא למעלה (גלגלים, תוף), ובמרפסת */
+    low: false, deck: false,
+    say(text, who, long) { if (!text) return; const lo = U.low || U.deck, pan = lo && document.querySelector('.kpr-ops.on'); say.classList.toggle('low', lo); say.style.bottom = lo ? `${pan ? Math.round(innerHeight - pan.getBoundingClientRect().top) + 12 : 176}px` : ''; say.innerHTML = (who ? `<b>${esc(who)}</b>` : '') + esc(text); say.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => say.classList.remove('on'), Math.max(3800, text.length * 78) + (long ? 3000 : 0)); U.last = text; },
     hush() { clearTimeout(sayT); say.classList.remove('on'); },
     stamp(t = 'נפתר!') { done.textContent = t; done.classList.add('on'); clearTimeout(doneT); doneT = setTimeout(() => done.classList.remove('on'), 1250); },
     /** חלון: {title, tag, html, foot, stay (בלי סגירה), onClose, onClick(button, body)} → {body, foot, close, shake} */
