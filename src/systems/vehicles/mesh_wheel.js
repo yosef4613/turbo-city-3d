@@ -12,6 +12,7 @@
 // tractor — גלגל חקלאי דו־צדדי עם שברונים (makeTractor).
 // צמיג צר (≤ 0.18 מ', לא אופניים) = אופנוע/קטנוע → גלגל דו־צדדי: פרופיל עגול, חישוק ודיסקי בלם משני הצדדים.
 // הקליפר לא כאן: הוא לא מסתובב עם הגלגל. calipers(B, info, style) מוסיף אותו לרשת הפרטים (הנייחת) של הרכב.
+import { rimsC } from './looks_c.js';
 import { GeoBuilder, lin } from './geo.js';
 
 const TAU = Math.PI * 2;
@@ -123,6 +124,7 @@ function specOf(sty) {
   specs.set(sty, q);
   return q;
 }
+Object.assign(ST, rimsC(M, FIN)); // r9-cars-c
 const ALIAS = { turbine: 'aero', mesh: 'multi', classic: 'steel' };
 // הצמיגים: te — קצה הסוליה (חלק מחצי הרוחב), gx/gw — מיקום החריצים ההיקפיים וחצי רוחבם, sq — כתף מרובעת, lugs — גושי שטח בכתף,
 // text — כיתוב בדופן (0 בלי, 1 אפור, 2 לבן)
