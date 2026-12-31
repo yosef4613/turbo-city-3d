@@ -31,6 +31,7 @@ function make(S, info) {
     q.floor = q.yL - 0.012; q.dW = q.van ? null : L - 0.62; q.ceil = q.van ? q.yTop + 0.05 : null; if (!q.van) q.side = Math.max(dm.belt - 0.03, q.floor + 0.45);
     const cutR = info.ds.rearDoors && info.ds.rearDoors.cut; if (!cutR) slant(S, q, dm.belt + 0.02, L - 0.3);
     q.ax = { z: L - Math.max(rTop, 0.02, (cutR && info.ds.rearDoors.dp - 0.02) || 0) - 0.004, p: q.xb - (q.van ? Math.max(0, q.xb - edgeX(q, q.yTop)) / 2 : 0), a: 108 * RAD, mode: 1 }; // דופן נוטה: הציר באמצע הנטייה
+    if (cutR && info.ds.rearDoors.kind === 'roll') { q.kind = 'roll'; q.ax = { z: L - 0.03, p: q.yTop + 0.03, a: q.yTop - q.yL, mode: 2 }; } // דלת גלילה אמיתית בוואן (רק עם cut)
   } else if (b === 'pickup') {
     q.kind = 'down'; q.d0 = L - 0.075; q.yL = feat.has('tonneau') ? Math.min(0.76, dm.tail - 0.42) : dm.floor || (feat.has('oldCargo') ? 0.78 : 0.85); q.xb = W / 2 - 0.1;
     q.cover = feat.has('tonneau'); q.floor = q.yL; q.dW = S.k3 + 0.12;
