@@ -1,0 +1,19 @@
+#!/usr/bin/env node
+// "סוד המבצר" — לכל חידה תשובה אחת בלבד: חיפוש מלא על כל האפשרויות, בלי דפדפן. node tests/escape/fort_logic.mjs
+import * as D from '../../src/systems/city/fortsecret/data.js';
+let bad = 0; const ok = (n, c, d = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${d !== '' ? ' — ' + d : ''}`); };
+const perms = (a) => (a.length < 2 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [x, ...p]))), S = (n) => D.SIG[n].n;
+{ const W = { [D.WHEEL]: 7, gate: D.GATE_W }; for (const q of D.STONES) W[q.s] = q.w; const sum = (l) => l.reduce((s, k) => s + W[k], 0); ok('1 השער: המאזניים נכונים', D.SCALES.every(([l, r]) => sum(l) === sum(r)));
+  const r = []; for (let m = 0; m < 32; m++) { const q = D.STONES.filter((_, i) => (m >> i) & 1); if (q.length === D.HOOKS && q.reduce((s, x) => s + x.w, 0) === D.GATE_W) r.push(q.map((x) => S(x.s)).join('+')); } ok('1 השער', r.length === 1, r.join(' | ')); }
+{ const r = perms([0, 1, 2, 3, 4, 5, 6, 7]).filter(D.storesSolved); ok('3 המחסנים', r.length === 1, r.map((h) => h.map((g) => D.GOODS[g]).join(' ')).join(' | ')); ok('3 החדר הריק', r[0].indexOf(7) + 1 === D.EMPTY_ROOM);
+  for (let k = 0; k < D.storeRules.length; k++) { const n = perms([0, 1, 2, 3, 4, 5, 6, 7]).filter((h) => { const p = []; h.forEach((g, i) => { p[g] = i + 1; }); return D.storeRules.every((q, i) => i === k || q.f(p)); }).length; if (k !== 5) ok(`3 בלי משפט ${k + 1} יש יותר`, n > 1, n); /* משפט 6 הוא עזרה, לא תנאי */ } }
+{ let n = 0; for (let k = 0; k < 243; k++) { const x = [0, 1, 2, 3, 4].map((i) => 1 + (Math.floor(k / 3 ** i) % 3)); if (x.reduce((a, b) => a + b) === D.FIRE_SUM && x.every((_, i) => i === D.BROKEN || x[(i + 4) % 5] + x[(i + 1) % 5] === D.plaque(i))) n++; } ok('4 המגדלים', n === 1, n); }
+{ let L = [[{ main: 0, side: 0 }, '']], found = null, seen = new Set(), depth = 0; while (!found && depth++ < 12) { const N = []; for (const [s, p] of L) for (const v of D.VALVES) { const q = D.valve(s, v.act), k = q.main + ',' + q.side; if (q.main === D.TARGET) found = found || p + v.name; if (!seen.has(k)) { seen.add(k); N.push([q, p + v.name + ' ']); } } L = N; } ok('5 הבור: הדרך הקצרה', found && found.trim().split(' ').length === 6, found); }
+{ const r = []; const rec = (s, u) => { if (s.length === D.ARCH_N) { if (!D.archCheck(s)) r.push(s.slice()); return; } for (let k = 0; k < 8; k++) if (!((u >> k) & 1)) { s.push(k); rec(s, u | (1 << k)); s.pop(); } }; rec([], 0); ok('6 הקשת', r.length === 1, JSON.stringify(r)); }
+ok('7 השולחן', JSON.stringify([2, 4, 6].map((d) => D.RELIEF[d])) === JSON.stringify(D.SUN_CODE), D.SUN_CODE.map(S).join());
+ok('8 ההד: צינור אחד בלבד לא מתאים', D.PIPES.filter((l, i) => D.echoOf(i) * D.STEP !== l).length === 1 && D.PIPES.every((_, i) => Number.isInteger(D.echoOf(i))), D.PIPES.map((_, i) => D.echoOf(i)).join());
+{ let s = D.clock0(); s = { ...D.clockFlip(D.clockFlip(s, 0), 1), open: true }; for (const f of [0, 1, 1, null]) { s = D.clockRun(s, D.clockNext(s)); if (f != null) s = D.clockFlip(s, f); } ok('9 תשע מידות', s.tank === D.NINE, s.tank); }
+{ const r = []; let near = 0; for (const a of D.GEARS) for (const b of D.GEARS) for (const c of D.GEARS) for (const d of D.GEARS) if (new Set([a, b, c, d]).size === 4) { if (a + b === D.D1 && c + d === D.D2) near++; if (!D.gearCheck([a, b, c, d])) r.push([a, b, c, d].join()); } ok('10 הגלגלים', r.length === 1 && r[0].includes('24'), `${r.join(' | ')} (מתוך ${near} שנוגעים)`); }
+{ const r = []; for (let k = 0; k < 243; k++) { const st = [0, 1, 2, 3, 4].map((i) => Math.floor(k / 3 ** i) % 3); if (D.flowOk(st)) r.push(st.join('')); } ok('12 התעלות', r.length === 1, r.join()); }
+{ const r = perms(D.ORDER).filter(D.orderOk); ok('13 החותמות: סדר אחד', r.length === 1 && r[0].join() === D.ORDER.join(), r.map((o) => o.map(S).join(' ')).join(' | ')); }
+console.log(bad ? `נכשלו ${bad}` : 'הכול עבר'); process.exit(bad ? 1 : 0);

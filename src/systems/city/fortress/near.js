@@ -8,6 +8,7 @@ import { signGeometry, signMaterial } from '../signs.js';
 import { Mesher, OUT, IN } from '../mesher.js';
 import { makePedMeshes, pedBody, putPed, PED_ATTRS as AT, F } from '../../peds/mesh.js';
 import { PED_CROWDS } from '../../../shared/ped_crowds.js';
+import { ESC } from '../../../shared/escape_state.js';
 import { ACTIONS } from '../../../core/input.js';
 import { FORT, fortFrame, fortW, fortL, PATH, legH, PALACE, KEEP, CISTERN, SHADE, fortHeading, groundAt, spotW } from '../../../shared/fortress.js';
 import { buildOutside, buildCistern, C } from './build.js';
@@ -158,7 +159,7 @@ export async function createNear({ ctx, env, world, rock }) {
     if (npcs === 1) {
     call('npc', 'spawn', 'fort_guide', { x: guide[0], z: guide[1], y: Y, heading: fortHeading(-3.4, -3.2), state: 'stand', look: body({ name: 'מתן', outfit: { top: 'vest', shirt: '#efe6cf', main: '#4f6b52', trousers: '#5b5140', trim: '#c9a64a', shoes: '#4a3320' }, accessories: ['kippah', 'badge', 'watch'] }) });
     } else call('npc', 'spawn', 'fort_elkana', { x: elk[0], z: elk[1], y: Y, heading: fortHeading(1, -0.9), state: 'stand', look: body({ name: 'ד"ר אלקנה', age: 58, height: 1.74, build: { width: 1.03, belly: 0.3, shoulders: 1 }, hair: { style: 'receding', color: '#b9b6b0' }, beard: { style: 'full', color: '#c4c1bb' }, glasses: { style: 'round', color: '#5a4a2a' }, outfit: { top: 'shirt', shirt: '#d9c79c', main: '#d9c79c', trousers: '#6b5b43', trim: '#6b5b43', shoes: '#4a3320' }, anim: { posture: 0.2, energy: 0.6, gesture: 'lively' } }) });
-    if (npcs === 1) call('ui', 'addPlace', { id: 'fort_guide', name: 'המדריך של המבצר', sub: 'לשמוע הסבר קצר', x: guide[0], z: guide[1], r: 3.2, when: () => tour < 0 && Math.abs(pos.y - Y) < 1.5 && call('player', 'mode') === 'foot' && !call('missions', 'active'), open: () => { tour = 0; tourT = 0; return true; } });
+    if (npcs === 1) call('ui', 'addPlace', { id: 'fort_guide', name: 'המדריך של המבצר', sub: 'לשמוע הסבר קצר', x: guide[0], z: guide[1], r: 3.2, when: () => !ESC.on && tour < 0 && Math.abs(pos.y - Y) < 1.5 && call('player', 'mode') === 'foot' && !call('missions', 'active'), open: () => { tour = 0; tourT = 0; return true; } });
   }
   let tour = -1, tourT = 0; const pos = { x: 0, y: 0, z: 0 };
   const key4 = new THREE.Vector3();
