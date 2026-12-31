@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { luxFeat } from './trim_lux.js';
 import { partsOf } from './looks_c.js';
+import { drawA } from './looks_a.js';
 import { cabSeatD } from './specs.js';
 import { lin, LG, LIGHT_COLORS } from './geo.js';
 import { surf as surfFull } from './body.js';
@@ -253,6 +254,7 @@ export function glassZones(S, info, lod = 0) {
       else if (ds.qwin !== 0 && !SPORTY.has(info.id) && tailEnd - q0 > 0.3) { Z.side.push([q0, tailEnd]); bands.push([fd[1] - 0.025, q0]); }
     }
   }
+  if (S.nu && S.nu.dlo && Z.side.length) { const q = Z.side[Z.side.length - 1], e = S.nu.dlo; if (e > q[0] + 0.08) q[1] = e; else { Z.side.pop(); if (Z.side.length) Z.side[Z.side.length - 1][1] = Math.min(e, Z.side[Z.side.length - 1][1]); } } // r9-cars-a: סוף החלון האחורי
   // הדלת נפתחת: מה שלפני הקצה הקדמי שלה נשאר בגוף — משולש שחור, או חלון קבוע קטן עם עמוד (מיניוואן)
   if (feat.has('floatRoof') && Z.side.length) bands.push([Z.side[Z.side.length - 1][1], S.boxy ? L - 0.13 : S.k3 + 0.05]); // גג צף: העמוד האחורי שחור
   const P = !lod && kind !== 'bus' ? doorPlan(S, info) : null;
@@ -413,8 +415,8 @@ export function carTrim(S, info, B, glows, sf) {
         const lampF = (e) => (u, v) => { const x = lerp(a0 - e, a1 + e, u); const y = headShape(HP, uu(u), v) + (v - 0.5) * 2 * e; return F(x, y); };
         const part = (u0, u1, v0, v1) => (u, v) => { const ur = lerp(u0, u1, u); return F(X(ur), headShape(HP, ur, lerp(v0, v1, v))); };
         // r4-gfx: פנס אחד שלם — בית כהה, פס אור יום, קערות ועדשות — מצויר בשיידר לפי ה-UV (עם עומק), על משטח צמוד לפח
-        patch(B.detail, lampF(0.013), 12, 3, 0.003, A.gloss, FW); // אטם שחור מסביב
-        patch(B.lights, lampF(0), 12, 3, 0.0065, L_HEAD, FW, (u, v) => [uu(u), v]);
+        patch(B.detail, lampF(0.013), ds.a ? 9 : 12, ds.a ? 2 : 3, 0.003, A.gloss, FW); // אטם שחור מסביב
+        patch(B.lights, lampF(0), ds.a ? 9 : 12, ds.a ? 2 : 3, 0.0065, L_HEAD, FW, (u, v) => [uu(u), v]);
         patch(B.lights, part(0.72, 0.965, 0.1, 0.2), 4, 1, 0.009, amberL(sx), FW); // איתות: פס דק בתחתית
         for (const u of lampW > 0.3 ? [0.34, 0.66] : [0.5]) {
           const p = F(X(u), headShape(HP, u, 0.42));
@@ -578,8 +580,8 @@ export function carTrim(S, info, B, glows, sf) {
         const lampF = (e) => (u, v) => R(lerp(a0 - e, a1 + e, u), tailShape(TP, uu(u), v) + (v - 0.5) * 2 * e);
         const part = (u0, u1, v0, v1) => (u, v) => { const ur = lerp(u0, u1, u); return R(X(ur), tailShape(TP, ur, lerp(v0, v1, v))); };
         // r4-gfx: עדשה אחת — מוליך אור לאורך המתאר, מנסרות ועומק בשיידר; רוורס ואיתות כפסים נפרדים
-        patch(B.detail, lampF(0.007), 10, 3, 0.003, A.gloss, RW);
-        patch(B.lights, lampF(0), 10, 3, 0.0065, L_TAIL, RW, (u, v) => [uu(u), v]);
+        patch(B.detail, lampF(0.007), ds.a ? 8 : 10, ds.a ? 2 : 3, 0.003, A.gloss, RW);
+        patch(B.lights, lampF(0), ds.a ? 8 : 10, ds.a ? 2 : 3, 0.0065, L_TAIL, RW, (u, v) => [uu(u), v]);
         if (tl === 'vert') {
           patch(B.lights, part(0.2, 0.8, 0.1, 0.24), 3, 1, 0.009, L_REV, RW);
           patch(B.lights, part(0.2, 0.8, 0.3, 0.46), 3, 1, 0.009, amberL(sx), RW);
@@ -740,6 +742,7 @@ export function carTrim(S, info, B, glows, sf) {
   liveries(S, info, B, sf, false);
   extraFeat(S, info, B, glows, sf, { F, R, SD, T, FW, RW, UP });
   const PX = partsOf(info); if (PX) PX(partKit(0, { S, info, B, F, R, SD, T, LP, flare }));
+  drawA(S, info, B, 0, { F, R, SD, T, patch, disc, ellipsoid, A, fixed, paint, L_HEAD, L_DRL, L_TAIL, glows, LP, wAtF, wAtR }); // r9-cars-a
   luxFeat(S, info, B, sf, 0, { patch, fixed, paint, ellipsoid, A, sf: { T, SD } });
 
   // ================= הגג ופריטים מיוחדים =================
@@ -1128,7 +1131,7 @@ export function lodTrim(S, info, B, glows, level) {
       const a = (u - 0.5) * 2, b = (v - 0.5) * 2, k = round ? 1.05 : 0.85;
       return F(sx * (x + a * k * r * (round ? Math.sqrt(1 - b * b / 2) : 1)), cy + b * k * r * (round ? Math.sqrt(1 - a * a / 2) : 1));
     }, round ? 3 : 1, round ? 3 : 1, S.nu ? 0.03 : round ? 0.022 : 0.008, { ...L_DRL, mr: [0.4, 0.1] }, FW);
-    else patch(B.lights, (u, v) => F(sx * lerp(HP.x0, HP.x1, u), headShape(HP, u, v)), round ? 6 : n, 1, round ? 0.02 : 0.012, L_HEAD, FW, (u, v) => [u, v]); // חרטום עגול: בלי זה הפח בולט דרך הפנס
+    else patch(B.lights, (u, v) => F(sx * lerp(HP.x0, HP.x1, u), headShape(HP, u, v)), round ? (info.ds.a ? 4 : 6) : n, 1, round ? 0.02 : 0.012, L_HEAD, FW, (u, v) => [u, v]); // חרטום עגול: בלי זה הפח בולט דרך הפנס
     if (!info.cabOnly && !noT) {
       if (TP.round) for (const [x, cy, r] of TP.round) patch(B.lights, (u, v) => R(sx * (x + (u - 0.5) * 1.7 * r), cy + (v - 0.5) * 1.7 * r), 1, 1, 0.008, L_TAIL, RW);
       else patch(B.lights, (u, v) => R(sx * lerp(TP.x0, TP.x1, u), tailShape(TP, u, v)), n, 1, 0.012, L_TAIL, RW, (u, v) => [u, v]);
@@ -1139,6 +1142,7 @@ export function lodTrim(S, info, B, glows, level) {
     }
   }
   const PX = partsOf(info); if (PX) PX(partKit(level, { S, info, B, F, R, SD: sf.S, T: sf.T, LP, flare: () => {} }));
+  drawA(S, info, B, level, { F, R, SD: sf.S, T: sf.T, patch, disc, ellipsoid, A, fixed, paint, L_HEAD, L_DRL, L_TAIL, glows, LP }); // r9-cars-a
   if (level === 2 && S.nu && info.ds.face) faceLod({ S, info, B, F, R, LP, patch, fixed, L_DRL, L_TAIL, L_HEAD, far: true });
   if (level === 1) {
     // גריל ופתח תחתון כהים, לוחיות
