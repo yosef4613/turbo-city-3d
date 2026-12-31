@@ -26,7 +26,9 @@ import { STORY_TYPES as BASE_TYPES } from '../../src/systems/missions/steps.js';
 const CH_DIR = path.join(ROOT, 'src/systems/missions/actions');
 // קובץ פרק שמייבא JSON (ch8_kit.js): Vite עושה את זה לבד, ול-Node צריך להגיד
 registerHooks({ load: (url, c, next) => (url.endsWith('.json') ? { format: 'module', shortCircuit: true, source: 'export default ' + fs.readFileSync(new URL(url), 'utf8') } : next(url, c)) });
-const STORY_TYPES = [...BASE_TYPES];
+const STORY_TYPES = [...BASE_TYPES, 'room']; // room — sidestories/act_room.js
+// פרק 9: מקומות שבכוונה אינם על כביש. רק השלבים האלה, לפי שם; כל האחרים נבדקים כרגיל
+const ON_WATER = new Set(['m44.s1', 'm44.s2']), OFF_ROAD = new Set(['m45.s2', 'm48.s1', 'm48.s2']);
 for (const f of fs.readdirSync(CH_DIR).filter((x) => /^ch\d.*\.js$/.test(x) && x !== 'ch34_kit.js')) STORY_TYPES.push(...Object.keys((await import(path.join(CH_DIR, f))).HANDLERS || {}));
 const FOOT_ACT = new Set(['take', 'put', 'cable', 'give', 'open', 'search', 'peek', 'show']); // פעולות שניגשים אליהן ברגל — גם כניסה לבניין ברחבה (הקניון)
 
@@ -70,9 +72,9 @@ if (run('a')) {
           const q = resolvePlace(pl, env, mode);
           if (!q) { badPlace.push(s.id + ' לא נפתרה'); continue; }
           const wet = env.isWater(q.x, q.z);
-          if (boat ? !wet : wet) badPlace.push(`${s.id} ${pl.label || ''} (${q.x},${q.z}) ${wet ? 'במים' : 'ביבשה'}`);
+          if (boat || ON_WATER.has(s.id) ? !wet : wet) badPlace.push(`${s.id} ${pl.label || ''} (${q.x},${q.z}) ${wet ? 'במים' : 'ביבשה'}`);
           const field = q.x > 2280 && q.x < 2640 && q.z > 3400 && q.z < 3520; // רחבות המטוסים: שטח פתוח בלי כבישים
-          if (!boat && !field && !near8(q.x, q.z)) { /* כפר הנשר: הדרך אליו נסתרת, ולכן לא ברשת הכבישים (shared/north8.js) */ const r = env.net.nearest(q.x, q.z, { maxDist: FOOT_ACT.has(s.type) ? 60 : 30 }); if (!r) badPlace.push(`${s.id} ${pl.label || ''} רחוק מכביש`); }
+          if (!boat && !ON_WATER.has(s.id) && !OFF_ROAD.has(s.id) && !field && !near8(q.x, q.z)) { /* כפר הנשר: הדרך אליו נסתרת, ולכן לא ברשת הכבישים (shared/north8.js) */ const r = env.net.nearest(q.x, q.z, { maxDist: FOOT_ACT.has(s.type) ? 60 : 30 }); if (!r) badPlace.push(`${s.id} ${pl.label || ''} רחוק מכביש`); }
           if (pl.near) { const a = env.poi(pl.near); if (a && Math.hypot(a.x - q.x, a.z - q.z) > 650) badPlace.push(`${s.id} ${pl.label || ''} רחוק מ-${pl.near}`); }
         }
       }
