@@ -36,21 +36,22 @@ function fences(k) {
 }
 /** סוס של החווה לרכיבה: זה שבחצר, או סוס שכבר בחוץ */
 const MARE = 'ערמונית';
-function steed(k) { const H = k.E.api('farm').herd && k.E.api('farm').herd(); if (!H) return null; const a = H.sim.list.find((q) => q.k === 'horse' && !q.hide); if (a) { const q = f(a.u, a.v); return { a, x: q.x, z: q.z, name: MARE }; } for (const [vid, o] of H.steeds.outs) { const v = k.vehicle(vid); if (v) return { vid, x: v.x, z: v.z, name: MARE }; } return null; }
+// mine — הסוס שכבר רכבו עליו במשימה: מי שירד באמצע הדהרה חוזר אליו, ולא לסוס השני שבחצר
+function steed(k, mine) { const H = k.E.api('farm').herd && k.E.api('farm').herd(); if (!H) return null; const m = mine && k.vehicle(mine); if (m) return { vid: mine, x: m.x, z: m.z, name: MARE }; const a = H.sim.list.find((q) => q.k === 'horse' && !q.hide); if (a) { const q = f(a.u, a.v); return { a, x: q.x, z: q.z, name: MARE }; } for (const [vid, o] of H.steeds.outs) { const v = k.vehicle(vid); if (v) return { vid, x: v.x, z: v.z, name: MARE }; } return null; }
 
 // "ערמונית" (מהדיאלוג): הסוס של החווה שרוכבים עליו נקרא כך רק בזמן המשימה
 function mare(k) { const H = k.E.api('farm').herd && k.E.api('farm').herd(); if (!H) return; const L = H.rules.S.list.filter((a) => a.kind === 'horse').map((a) => { const o = H.sim.byId.get(a.id), was = [a, a.nm, o, o && o.name]; a.nm = MARE; if (o) o.name = MARE; return was; }); k.onDispose(() => { for (const [a, nm, o, n] of L) { a.nm = nm; if (nm === undefined) delete a.nm; if (o) o.name = n; } }); }
 
 // ================= הדהרה =================
 function chaseStage(k) {
-  const { E, st, V, P } = k, T = tools(k); let booted = false, B = null, mode = 'go', s = 18, t = 0, lostT = 0, hopT = -1, dust = null, cp = 0, off = 0, stuck = 0, graze = 0, jumped = 0, fk = 0, bumpT = 0, ride = null, tick = 0;
+  const { E, st, V, P } = k, T = tools(k); let booted = false, B = null, mode = 'go', s = 18, t = 0, lostT = 0, hopT = -1, dust = null, cp = 0, off = 0, stuck = 0, graze = 0, jumped = 0, fk = 0, bumpT = 0, ride = null, tick = 0, mine = null;
   function boot() {
     booted = true; const d = st.stgData; readFails(k, d); day(E); noYoni(E, k.M); fences(k); mare(k); dust = createSpray(E, 60, true); k.onDispose(() => dust.dispose()); cp = d ? clamp(d.s || 0, 0, TOTAL - 60) : 0; s = d && d.on ? cp + 34 : 8; const q = at(s); B = beast(k, BLACK, { x: q.x, z: q.z, h: q.h, k: 0.96 }); B.eat = 1;
     people(); if (d && d.on) { mount(at(Math.max(0, cp)), true); start(); } else { mode = 'go'; st.phase = 'go'; }
   }
   function people() { const g = f(-4.8, 160), h = f(-4.9, 157.6), i = f(-5.2, 162.2); k.npc('m48_farmer', { ...g, h: 1.6 }, { look: 'worker' }); k.npc('elyakim', { ...h, h: 1.7 }, { keep: true }); k.npc('yoni', { ...i, h: 1.4 }, { keep: true }); }
   // סוס רתום מתחת ליוסף, בנקודה (טעינה, "נסה שוב")
-  function mount(p, tp) { let v = horseOf(k); if (!v) { const q = steed(k); if (!q) return false; if (E.pos().vid) P.exit(true); if (q.vid) P.enter(q.vid, true); else { const H = E.api('farm').herd(), rec = H.rules.S.list.find((r) => r.id === q.a.id); if (rec) H.steeds.mount(rec); } v = horseOf(k); } if (v && tp) V.teleport(v, { x: p.x, z: p.z, heading: p.h }); return !!v; }
+  function mount(p, tp) { let v = horseOf(k); if (!v) { const q = steed(k, mine); if (!q) return false; if (E.pos().vid) P.exit(true); if (q.vid) P.enter(q.vid, true); else { const H = E.api('farm').herd(), rec = H.rules.S.list.find((r) => r.id === q.a.id); if (rec) H.steeds.mount(rec); } v = horseOf(k); } if (v && tp) V.teleport(v, { x: p.x, z: p.z, heading: p.h }); return !!v; }
   function start() { mode = 'chase'; st.phase = 'run' + Math.floor(cp / 90); st.req = null; k.after(5, () => T.say('see')); try { E.api('ui').closeBrief(); } catch { /* */ } k.dirty(); }
   function runaway(dt, p) {
     const me = sNear(p), gap = s - me, d = dist(B, p), top = easy(k) ? 8.6 : 10.4; let want;
@@ -63,8 +64,8 @@ function chaseStage(k) {
   return {
     reopen: true,
     tick(dt) {
-      if (!booted) boot(); t += dt; dust.tick(dt); const p = E.pos(), r = runaway(dt, p), hv = horseOf(k);
-      if (mode === 'go') { const q = steed(k); ride = q; if (hv) { start(); if (dist(p, at(0)) > 5) k.after(0.9, () => { const v = horseOf(k); if (v) T.blink(() => { const c = at(15), q = at(s = Math.max(s, 40)); V.teleport(v, { x: c.x, z: c.z, heading: c.h }); Object.assign(B, { x: q.x, z: q.z, h: q.h, y: null }); }); }); } return 'hold'; } // מהחצר — ישר אל מחוץ לשער, כשפחם לפניך
+      if (!booted) boot(); t += dt; dust.tick(dt); const p = E.pos(), r = runaway(dt, p), hv = horseOf(k); if (hv) mine = hv;
+      if (mode === 'go') { const q = steed(k); ride = q; /* E ליד הסוסה מעלה עליה תמיד: ליד האבוס או בזמן דיבור, החווה הציעה משהו אחר ובלעה את המקש */ if (!hv && q && !p.vid && dist(p, q) < 2.6 && E.input && E.input.pressed('use')) { E.input.consume('use'); mount(p, false); return 'hold'; } if (hv) { start(); if (dist(p, at(0)) > 5) k.after(0.9, () => { const v = horseOf(k); if (v) T.blink(() => { const c = at(15), q = at(s = Math.max(s, 40)); V.teleport(v, { x: c.x, z: c.z, heading: c.h }); Object.assign(B, { x: q.x, z: q.z, h: q.h, y: null }); }); }); } return 'hold'; } // מהחצר — ישר אל מחוץ לשער, כשפחם לפניך
       if (!hv) { off += dt; meter(null); if (off > 20 && r.d > 200) { off = 0; T.blink(() => mount(at(Math.max(0, r.me)), true)); } return 'hold'; } off = 0;
       const v = V.get(hv), kmh = Math.abs(v.speed || 0) * 3.6; if (kmh > 26 && ++tick % 9 === 0) dust.burst(p.x - fx(p.heading), k.ground(p.x, p.z) + 0.12, p.z - fz(p.heading), 1, 0.4);
       const nx = FENCES.find((g) => g.s > r.me - 2 && g.s - r.me < 26); if (nx && !k['f' + nx.j]) { k['f' + nx.j] = 1; }
@@ -75,7 +76,7 @@ function chaseStage(k) {
       if (s >= TOTAL - 4 && r.me > TOTAL - 34) { meter(null); return won(k); } return 'hold';
     },
     event(type) { if (type === 'horse:jump' && FENCES.some((g) => Math.hypot(g.x - E.pos().x, g.z - E.pos().z) < 12)) { jumped++; k.after(1.1, () => T.say('jump')); } },
-    target() { if (!booted) { const q = f(3, 166); return { x: q.x, z: q.z, radius: 6, label: 'האורווה' }; } if (mode === 'go') { if (dist(E.pos(), f(3, 164)) > 30 || !ride) { const q = f(3, 164); return { x: q.x, z: q.z, radius: 4, label: 'האורווה' }; } const p = E.pos(), [pu, pv] = farmL(p.x, p.z), gu = PENS.horses.gate[1], v0 = PENS.horses.v0; if (pv < v0 + 1) { const near = Math.abs(pu - gu) < 0.9 && pv > v0 - 3; return { ...f(gu, near ? v0 + 2.2 : v0 - 1.8), radius: 0.7, label: 'שער החצר' }; } return { x: ride.x, z: ride.z, radius: 1.8, label: ride.name }; } if (!horseOf(k)) { const q = steed(k); return q ? { x: q.x, z: q.z, radius: 2, label: q.name } : null; } return { x: B.x, z: B.z, radius: 6, label: 'פחם' }; },
+    target() { if (!booted) { const q = f(3, 166); return { x: q.x, z: q.z, radius: 6, label: 'האורווה' }; } if (mode === 'go') { if (dist(E.pos(), f(3, 164)) > 30 || !ride) { const q = f(3, 164); return { x: q.x, z: q.z, radius: 4, label: 'האורווה' }; } const p = E.pos(), [pu, pv] = farmL(p.x, p.z), gu = PENS.horses.gate[1], v0 = PENS.horses.v0; if (pv < v0 + 1) { const near = Math.abs(pu - gu) < 0.9 && pv > v0 - 3; return { ...f(gu, near ? v0 + 2.2 : v0 - 1.8), radius: 0.7, label: 'שער החצר' }; } return { x: ride.x, z: ride.z, radius: 1.8, label: ride.name }; } if (!horseOf(k)) { const q = steed(k, mine); return q ? { x: q.x, z: q.z, radius: 2, label: q.name } : null; } return { x: B.x, z: B.z, radius: 6, label: 'פחם' }; },
     objective: () => (mode === 'go' ? (E.pos().vid ? 'סע אל האורווה, ורד מהרכב' : ride && dist(E.pos(), ride) < 4 ? `E — עלה על ${ride.name}` : `לך אל ${ride ? ride.name : 'האורווה'}, ועלה עליה (E)`) : !horseOf(k) ? 'עלה בחזרה על ערמונית (E)' : 'דהר אחרי פחם'),
     help: () => 'W ו-Shift — דהירה. רווח — קפיצה מעל גדר, קצת לפני שמגיעים אליה.',
     save: () => keepFails(k, { on: mode === 'chase' ? 1 : 0, s: cp }),
