@@ -43,7 +43,7 @@ function convert(info, color, lod) {
   { // הגוף: aPaint.a = 1 → צבע הרכב, 0 → צבע הקודקוד. aDoor = 3 — הנהג: בתצוגה הרכב ריק
     const g = G.shell, A = g.attributes, P = A.aPaint, D = A.aDoor, AO = A.aAO;
     eachTri(g, (a, b, c) => {
-      const d = D.getX(a); if (d > 2.5) return;
+      const d = D.getX(a); if (d === 3) return;
       const o = at(Math.round(d));
       for (const i of [a, b, c]) { const k = P.getW(i); push(o, A.position, A.normal, i, [P.getX(i) * (1 - k) + paint[0] * k, P.getY(i) * (1 - k) + paint[1] * k, P.getZ(i) * (1 - k) + paint[2] * k], 200, AO.getX(i) || 1); }
     });
@@ -59,12 +59,12 @@ function convert(info, color, lod) {
   for (const [g, lights] of [[G.detail, false], [G.lights, true]]) {
     const A = g.attributes;
     eachTri(g, (a, b, c) => {
-      const grp = Math.round(A.aGrp.getX(a));
+      const code = Math.floor(A.aGrp.getX(a) / 100), grp = Math.round(A.aGrp.getX(a) % 100), to = at(code); // הדיפון, המראה והידית — עם הדלת (mesh_doors.js)
       if (!near && !lights && grp === 1) return; // תא הנוסעים מוסתר מאחורי זכוכית אטומה
       for (const i of [a, b, c]) {
         const plate = lights && (grp === 8 || grp === 9), rgb = plate ? PLATE : [A.color.getX(i), A.color.getY(i), A.color.getZ(i)];
         const metal = A.aMR.getX(i), rough = A.aMR.getY(i);
-        push(parts.body, A.position, A.normal, i, rgb, Math.round(255 * (1 - rough) * (0.4 + 0.6 * metal)), 1);
+        push(to, A.position, A.normal, i, rgb, Math.round(255 * (1 - rough) * (0.4 + 0.6 * metal)), 1);
       }
     });
   }
@@ -74,8 +74,7 @@ function convert(info, color, lod) {
       for (const i of [a, b, c]) push(parts.body, A.position, A.normal, i, [A.color.getX(i), A.color.getY(i), A.color.getZ(i)], Math.round(255 * (1 - A.aMR.getY(i)) * (0.4 + 0.6 * A.aMR.getX(i))), 1, w);
     });
   }
-  // הציר של הדלתות הקדמיות — אותו חישוב כמו ב-showroom/car.js (uDoor)
-  const hinge = near && G.door ? { z: G.door[0] - info.len / 2, x: G.S.section(G.door[0]).pts[9][0], max: 1.15 } : null;
+  const hinge = near && G.hinge ? { z: G.hinge.f.z, x: G.hinge.f.x, max: 1.12 } : null; // הציר של הדלתות הקדמיות
   return { parts, hinge };
 }
 function linear(hex) {

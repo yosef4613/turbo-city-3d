@@ -1967,7 +1967,7 @@
 {"key":"g3.r4","char":"yoni","voice":"Fenrir","text":"אה.","status":"done","prio":9,"src":"data/story/road.json"},
 {"key":"g3.r5","char":"rivi","voice":"Leda","text":"הארגזים אצלך? יופי. אל תפתח אותם בדרך. יוני, אני מדברת אליך.","status":"done","prio":9,"src":"data/story/road.json"},
 {"key":"g3.r6","char":"yoni","voice":"Fenrir","text":"רק הצצתי!","status":"done","prio":9,"src":"data/story/road.json"},
-{"key":"g3.r7","char":"rivi","voice":"Leda","text":"האמבולנס של שמואל כבר חונה ליד הסניף. אין שם עדיין סניף. הוא חונה ליד הרעיון.","status":"done","prio":9,"src":"data/story/road.json"},
+{"key":"g3.r7","char":"rivi","voice":"Leda","text":"האמבולנס של שמואל כבר חונה ליד הסניף. אין שם עדיין סניף. הוא חונה ליד הרעיון.","status":"done","prio":9,"src":"data/story/missions_growth.json"},
 {"key":"g3.r61","char":"shuki","voice":"Sadachbia","text":"סניף! עם חניה? אני צריך חניה ארוכה. לא בשביל הרכב, בשביל הבלימה.","status":"done","prio":9,"src":"data/story/road.json"},
 {"key":"g3.r62","char":"yosef","voice":"Iapetus","text":"יש ארבעה תאים.","status":"done","prio":9,"src":"data/story/road.json"},
 {"key":"g3.r63","char":"shuki","voice":"Sadachbia","text":"אז אני צריך את כולם.","status":"done","prio":9,"src":"data/story/road.json"},

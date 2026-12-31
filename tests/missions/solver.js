@@ -52,6 +52,7 @@ window.__solveMission = function solveMission(id, opts) {
     if (opts.untilStep && !opts.untilPhase && a.stepId === opts.untilStep && !a.need && !a.intro) { out.ok = true; out.at = a; pull(); out.acts = seen.filter((e) => e.type === 'mission:action').map((e) => ({ seq: e.seq, ...e.payload })); return out; }
     if (opts.onlyStep && a.stepId !== opts.onlyStep) { out.why = 'השלב נגמר'; return out; } // guard.mjs: לא ממשיכים לשלב הבא
     const key = a.stepId + '|' + (a.phase || '') + '|' + (a.need || '') + (a.intro ? '|intro' : '');
+    { const line = key + ' · ' + a.objective + (P.vehicle() ? ' · ברכב' : ' · ברגל'), H = window.__solveHist = window.__solveHist || []; if (H[H.length - 1] !== line) { H.push(line); if (H.length > 8) H.shift(); } } // למה נתקעו: מה היה לפני
     if (key !== last) {
       out.steps.push(key);
       last = key;
@@ -68,7 +69,7 @@ window.__solveMission = function solveMission(id, opts) {
     } else same++;
     if (same > (opts.patience || 400)) {
       out.forced.push(key);
-      { const p = P.position(), cars = V.list().filter((v) => Math.hypot(v.x - p.x, v.z - p.z) < 14).map((v) => [v.id, v.type, v.driver, +v.x.toFixed(1), +v.z.toFixed(1), +v.heading.toFixed(2)]); (out.stuckAt = out.stuckAt || []).push({ key, objective: a.objective, target: a.target, me: [+p.x.toFixed(1), +p.z.toFixed(1), p.y != null ? +p.y.toFixed(2) : null, P.mode()], cars }); } // למה נתקעו
+      { const p = P.position(), cars = V.list().filter((v) => Math.hypot(v.x - p.x, v.z - p.z) < 14).map((v) => [v.id, v.type, v.driver, +v.x.toFixed(1), +v.z.toFixed(1), +v.heading.toFixed(2)]); (out.stuckAt = out.stuckAt || []).push({ key, hist: window.__solveHist.slice(), objective: a.objective, target: a.target, me: [+p.x.toFixed(1), +p.z.toFixed(1), p.y != null ? +p.y.toFixed(2) : null, P.mode()], cars }); } // למה נתקעו
       M.trigger('force');
       same = 0;
       continue;
@@ -98,14 +99,15 @@ window.__solveMission = function solveMission(id, opts) {
     // הפותר מחזיר אז Promise (מי שקורא — await). בפנים: למשרד, ולהנחה של התיק אצל אלון — הפעולה 'evidence'
     { const RM = !opts.noRoom && T.api('city') && T.api('city').rooms && T.api('city').rooms();
       if (RM && RM.door && RM.where) {
-        const want = id !== 'm18' ? null : /היכנס למחסן|למשרד של יעקב/.test(a.objective) && RM.door('port') ? 'port' : /למשרד של אלון|למטה עם התיק|לקומה 2, לאלון/.test(a.objective) && RM.door('police') ? 'police' : null;
+        const want = id !== 'm18' ? null : /היכנס למחסן|[לה]משרד של יעקב/.test(a.objective) && RM.door('port') ? 'port' : /למשרד של אלון|למטה עם התיק|לקומה 2, לאלון/.test(a.objective) && RM.door('police') ? 'police' : null;
         if (want && !RM.inside()) {
           if (P.vehicle()) { P.exit(); T.step(20); }
           return (async () => {
-            RM.enter(want);
-            for (let i = 0; i < 450 && !RM.inside(); i++) { await new Promise((r) => setTimeout(r, 200)); T.step(3); }
+            const from = RM.state(), t0 = performance.now(); let got = '…', nn = 0; Promise.resolve(RM.enter(want)).then((v) => { got = v; }, (e) => { got = String(e); });
+            for (let i = 0; i < 450 && !RM.inside(); i++) { await new Promise((r) => setTimeout(r, 200)); T.step(3); nn = i; }
+            if (!RM.inside()) (window.__solveHist = window.__solveHist || []).push(`הכניסה ל-${want} לא הצליחה: לפני ${from}, החזירה ${got}, עכשיו ${RM.state()}, ${nn} סיבובים, ${Math.round(performance.now() - t0)} מ"ש, משטרה ${T.api('police').wanted()}, ${JSON.stringify(RM.error ? RM.error() : '')}`);
             const r = await window.__solveMission(id, { ...opts, noStart: true, sinceSeq: seq, noRoom: !RM.inside() });
-            r.steps = out.steps.concat(r.steps); r.forced = out.forced.concat(r.forced);
+            r.steps = out.steps.concat(r.steps); r.forced = out.forced.concat(r.forced); if (out.stuckAt) r.stuckAt = out.stuckAt.concat(r.stuckAt || []);
             return r;
           })();
         }
@@ -128,7 +130,7 @@ window.__solveMission = function solveMission(id, opts) {
             return (async () => {
               await new Promise((r) => setTimeout(r, 250)); T.step(5);
               const r = await window.__solveMission(id, { ...opts, noStart: true, sinceSeq: seq, waited: (opts.waited || 0) + 1 });
-              r.steps = out.steps.concat(r.steps); r.forced = out.forced.concat(r.forced);
+              r.steps = out.steps.concat(r.steps); r.forced = out.forced.concat(r.forced); if (out.stuckAt) r.stuckAt = out.stuckAt.concat(r.stuckAt || []);
               return r;
             })();
           }
@@ -142,7 +144,7 @@ window.__solveMission = function solveMission(id, opts) {
               RM.enter(pl.id);
               for (let i = 0; i < 450 && !RM.inside(); i++) { await new Promise((r) => setTimeout(r, 200)); T.step(3); }
               const r = await window.__solveMission(id, { ...opts, noStart: true, sinceSeq: seq, entered: (opts.entered || '') + key + ';' });
-              r.steps = out.steps.concat(r.steps); r.forced = out.forced.concat(r.forced);
+              r.steps = out.steps.concat(r.steps); r.forced = out.forced.concat(r.forced); if (out.stuckAt) r.stuckAt = out.stuckAt.concat(r.stuckAt || []);
               return r;
             })();
           }

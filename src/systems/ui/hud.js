@@ -225,7 +225,7 @@ export function createHud(U) {
     let t = '';
     if (g && g.mission && Number.isFinite(g.x)) {
       const d = Math.hypot(g.x - S.x, g.z - S.z);
-      t = d >= 1000 ? (Math.round(d / 100) / 10).toFixed(1) + '|ק"מ' : Math.max(10, Math.round(d / 10) * 10) + "|מ'";
+      t = d >= 1000 ? (Math.round(d / 100) / 10).toFixed(1) + '|ק"מ' : (d < 20 ? Math.max(1, Math.round(d)) : Math.round(d / 10) * 10) + "|מ'"; // כמו החץ (pointer.js): קודם היה כתוב "10 מ'" ובחץ 14, וגם במרחק מטר
     }
     if (t !== distTxt) {
       distTxt = t;

@@ -42,7 +42,7 @@ export const levelOf = (ctx, id) => { if (force != null) return force; const E =
 const nis = (n) => '₪' + Math.round(n || 0).toLocaleString('he-IL');
 export const LV = ['כמו שקיבלת', 'אחרי שיפוץ', 'יוקרה'];
 const seenText = { id: '', t: -1, v: '' }; // ההנחיה נקראת בכל צעד ליד הנקודה — מחשבים פעמיים בשנייה
-export const dealText = (ctx, id) => { const now = performance.now(); if (seenText.id === id && now - seenText.t < 500) return seenText.v; seenText.id = id; seenText.t = now; const b = bizOf(ctx, id); return seenText.v = !b ? 'פרטים על הנכס' : b.owned ? 'לנהל את הנכס' : `למכירה — ${nis(b.price)}`; };
+export const dealText = (ctx, id) => { const now = performance.now(); if (seenText.id === id && now - seenText.t < 500) return seenText.v; seenText.id = id; seenText.t = now; const b = bizOf(ctx, id); return seenText.v = !b ? 'פרטים על הנכס' : b.owned ? 'לנהל את הנכס' : `${b.lock ? 'למכירה, עוד נעול' : /^off/.test(id) ? 'לקנות את הקומה' : 'לקנות את הדירה'} — ${nis(b.price)}`; };
 /** מחזיר {title, opts: [{label, run}]} או טקסט (למה אי אפשר). o: {name, toast(t, icon), confirm(title, opts), changed(sub) — אחרי קנייה, שדרוג או מכירה} */
 export function dealOptions(ctx, id, o) {
   const E = eco(ctx), b = bizOf(ctx, id), opts = [], no = (why) => { o.toast(why || 'לא הצליח', 'coin'); };

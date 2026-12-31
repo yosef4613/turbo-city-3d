@@ -116,9 +116,7 @@ export default function create(K) {
   }
 
   function summary(all) {
-    const own = all.filter((b) => b.owned);
-    const inc = own.reduce((a, b) => a + (b.income || 0), 0);
-    const waiting = own.reduce((a, b) => a + (b.till || 0), 0);
+    const { list: own, rate: inc, waiting } = U.api('economy', 'holdings') || { list: [], rate: 0, waiting: 0 }; // אותו מקור כמו כרטיס הכסף
     const netAll = own.reduce((a, b) => a + net(b), 0);
     const stat = (label, val, cls) => h('div', { class: 'bz-stat' + (cls ? ' ' + cls : '') }, h('small', { text: label }), h('b', {}, val));
     const all10 = h('bdi', { dir: 'ltr', class: 'num', text: own.length + '/' + all.length });

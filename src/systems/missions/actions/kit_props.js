@@ -157,11 +157,6 @@ export const KIT_PROPS = {
     const bolts = part(L); bolts.position.z = 0.11; bolts.visible = false; g.add(bolts);
     return { group: g, size: [1.0, 1.5, 0.62], height: 1.5, reach: 0.72, hand: 1.08, socket: { x: 0, y: 0.77, z: 0.12 }, open(k) { bolts.visible = k > 0; bolts.position.z = 0.11 * (1 - k); }, dispose: none };
   },
-  wrench: () => {
-    const g = new THREE.Group(), c = '#c4c9cd';
-    g.add(part([[['b', 0.035, 0.018, 0.24], c, [0, 0, -0.02]], [['b', 0.03, 0.024, 0.08], c, [-0.028, 0, -0.17], [0, 0.4, 0]], [['b', 0.03, 0.024, 0.08], c, [0.028, 0, -0.17], [0, -0.4, 0]], [['b', 0.044, 0.026, 0.1], '#c0261c', [0, 0, 0.07]]]));
-    return { group: g, size: [0.09, 0.03, 0.34], height: 0.03, dispose: none };
-  },
   // ---- מחסה, וסימון על הרצפה ----
   cover: () => {
     const wd = '#a07a49', dk = '#7f5f37', L = [];

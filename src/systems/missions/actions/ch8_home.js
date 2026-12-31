@@ -13,7 +13,7 @@ import { helicopter } from '../../home/house8/parts.js';
 import { createBuilder } from '../../home/geom.js';
 import {
   clamp, lerp, smooth, D, headingOf, wrap, KEY, player, house, spot, me, inside, putYosef, lock, guide, hop, fit, stage, byTable, overlay,
-  room, roomCam, setTod, slowClock, houseDark, thickFog, house8Mesh, lot, gY, tableOf, homeApi, REAL, CFG, toLight, balconyOf, balconySeg,
+  room, roomCam, setTod, eveSpan, slowClock, houseDark, thickFog, house8Mesh, lot, gY, tableOf, homeApi, REAL, CFG, toLight, balconyOf, balconySeg,
 } from './ch8_kit.js';
 
 const EYE = 1.62;
@@ -449,7 +449,7 @@ const home_film = {
       S.on('hidden', () => { try { player(E).setHidden(false); } catch { /* */ } });
       for (const p of REAL.rt(E).placed) p.group.visible = p.kind === 'fuse_box' ? false : p.group.visible;
       st.site = site(E, S, true); st.site.mute = false;
-      st.tod0 = s.tod ? s.tod[0] : C.time().tod; st.tod1 = s.tod ? s.tod[1] : st.tod0 + 0.4;
+      { const q = !s.tod ? [C.time().tod, C.time().tod + 0.4] : s.sameDay ? eveSpan(C.time(), s.tod) : s.tod; st.tod0 = q[0]; st.tod1 = q[1]; }
       if (s.tod) setTod(E, st.tod0);
       if (s.night) nightLamps(E, S);
       st.shot = 0; E.api('ui').fade(false, 420);
