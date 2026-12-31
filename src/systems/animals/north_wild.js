@@ -4,7 +4,8 @@
 // אף חיה לא נפגעת: מי שעל הקרקע בורח מרכב לפני שהוא מגיע, ואם הוא כבר ליד — קופץ הצדה ממסלולו.
 import { inScene } from '../../core/far_region.js';
 import * as THREE from 'three';
-import { gazelle, sharedMaterial, setLook } from './farm.js';
+import { sharedMaterial, setLook } from './farm.js';
+import { gazelle } from './wild2.js';
 import { ibex, fox as foxShape, eagle, stork, hoopoe, owl, hedgehog, firefly } from './north_models.js';
 import { animalMesh, put4, pack, ATTRS } from './material.js';
 import { hash } from './kit.js';
