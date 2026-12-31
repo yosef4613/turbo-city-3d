@@ -28,7 +28,7 @@ const S = await p.evaluate(async (at) => {
 const R = Math.PI / 180, conv = await browser.newPage();
 for (const t of arg('m', '').split(',')) {
   const i = mkInfo(t), g = { len: i.len, w: i.w, h: i.h }, shots = [];
-  for (const [az, el, fit] of [[0, 3, 1], [36, 9, 1], [62, 6, 1], [90, 3, 0.97], [118, 8, 1], [146, 10, 1], [180, 5, 1], [35, 38, 1.05], ['drive']]) {
+  for (const [az, el, fit] of [[0, 3, 1], [36, 9, 1], [i.kind === 'bus' ? -62 : 62, 6, 1], [90, 3, 0.97], [118, 8, 1], [146, 10, 1], [180, 5, 1], [35, 38, 1.05], ['drive']]) {
     await p.evaluate(async ([t, c, S, g, az, el, fit]) => {
       const T = window.__TC3D, V = T.api('vehicles'), R = T.api('render'), P = T.api('player'), f = [Math.sin(S.h), -Math.cos(S.h)], r = [-f[1], f[0]];
       const wait = () => new Promise((q) => setTimeout(q, 50)), y = (x, z) => T.api('world').raycastGround(x, z);
