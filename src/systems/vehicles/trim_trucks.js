@@ -462,11 +462,19 @@ function realCar(P, type, y0, zc, color, level, k) {
     disc(d, s, r * 0.69, x0 + 0.004, 12, hub);
     for (let h = 0; h < 5; h++) { const v = (R, u) => [s * (x0 + 0.01), y0 + r + Math.sin(u) * R, z(d) + Math.cos(u) * R * k], u = (h / 5) * Math.PI * 2 + 0.3, A = v(r * 0.2, u), Q = v(r * 0.6, u - 0.36), E = v(r * 0.6, u + 0.36); if (s > 0) P.tri(A, E, Q, F.black); else P.tri(A, Q, E, F.black); }
   }
+  if (near) { // כמו ברכב עצמו: קווי הדלתות, ידיות, מראות
+    const f = surfOf(S), Sd = (d, y, s) => { const p = f.S(d, y, s); return [p[0], p[1] + y0, zc + p[2] * k]; }, b0 = S.k0 + (S.k1 - S.k0) * 0.42, b1 = S.dA + q.wb * 0.52, b2 = Math.min(S.k3 - 0.1, S.dB - ra * 0.2), yl = q.gc + 0.2;
+    for (const s of SIDES) {
+      for (const [d, ya] of [[b0, yl], [b1, yl], [b2, Math.min(q.belt - 0.15, r + ra + 0.12)]]) patch(P, (u, v) => Sd(d + (u - 0.5) * 0.014, lerp(ya, S.ySh(d) - 0.015, v), s), 1, 2, 0.004, F.black, [s, 0, 0]);
+      for (const d of [b1 - 0.17, b2 - 0.17]) patch(P, (u, v) => Sd(d + (u - 0.5) * 0.17, q.belt - 0.13 + v * 0.028, s), 1, 1, 0.01, F.black, [s, 0, 0]);
+      const m = Sd(b0 + 0.12, q.belt + 0.03, s); P.box(m[0] + s * 0.07, m[1] + 0.03, m[2], 0.15, 0.1, 0.07, body);
+    }
+  }
   // חזית ואחור: פנסים, גריל ופתח תחתון לפי הדגם
   const sf = surfOf(S), LP = lampPlan(S, info, sf), fc = S.nu ? info.ds.face || {} : {}, Y = (f) => q.gc + (q.nose - q.gc) * f, FF = edgeOf(sf.F, -L / 2), RR = edgeOf(sf.R, L / 2), to = (f) => (x, y) => { const p = f(x, y); return [p[0], p[1] + y0, zc + p[2] * k]; }, fr = to(FF), re = to(RR);
   const lamps = (H, f, shape, a, w) => { for (const s of SIDES) {
     if (H.round) for (const [x, cy, R] of H.round.slice(0, near ? 2 : 1)) { const c = f(s * x, cy), nn = near ? 8 : 5, at = (h) => { const p = f(s * x + Math.cos((h / nn) * Math.PI * 2) * R, cy + Math.sin((h / nn) * Math.PI * 2) * R); return [p[0], p[1], Math.abs(p[2] - c[2]) > 0.08 ? c[2] : p[2]]; }, o = (p) => [p[0], p[1], p[2] + w[2] * 0.022]; for (let h = 0; h < nn; h++) if (w[2] < 0) P.tri(o(c), o(at(h + 1)), o(at(h)), a); else P.tri(o(c), o(at(h)), o(at(h + 1)), a); }
-    else patch(P, (u, v) => f(s * lerp(H.x0, H.x1, u), shape(H, u, v)), near ? 3 : 1, 1, near ? 0.014 : 0.02, a, w);
+    else patch(P, (u, v) => f(s * lerp(H.x0, H.x1, u), shape(H, u, v)), near ? 3 : 1, 1, near ? 0.026 : 0.02, a, w);
   } };
   lamps(LP.head, fr, headShape, F.lampW, FW); lamps(LP.tail, re, tailShape, F.lampR, [0, 0, 1]);
   if (LP.grille.w) patch(P, (u, v) => fr((u - 0.5) * 2 * LP.grille.w * (LP.grille.pts ? lerp(LP.grille.pts[0][1], 1, v) : 1), lerp(LP.grille.y0, LP.grille.y1, v)), near ? 4 : 2, 1, 0.012, F.black, FW);
@@ -495,11 +503,11 @@ export function carrierBody(info, B, glows, tailLight, cars) {
     const l = zb - za, c = (za + zb) / 2;
     for (const sx of SIDES) {
       P.cbox(sx * (W / 2 - 0.05), y - 0.05, c, 0.1, 0.17, l, 0.018, paint, { bot: paintD });
-      D.cbox(sx * 0.7, y - 0.012, c, 0.56, 0.03, l - 0.04, 0.006, M.checker, { bot: M.checkerD });
+      D.box(sx * 0.7, y - 0.012, c, 0.56, 0.03, l - 0.04, M.checker);
       for (const e of SIDES) D.box(sx * 0.7 + e * 0.27, y + 0.015, c, 0.025, 0.05, l - 0.04, TK.aluD);
-      for (let k = 0, n = Math.round(l / 0.5); k < n; k++) { const zq = za + 0.2 + (k * (l - 0.4)) / (n - 1), xq = sx * 0.7, yq = y + 0.0065; D.quad([xq - 0.18, yq, zq + 0.065], [xq + 0.18, yq, zq + 0.065], [xq + 0.18, yq, zq - 0.065], [xq - 0.18, yq, zq - 0.065], M.void); } // חור — רק הפאה שרואים
+      for (let k = 0, n = Math.round(l / 0.6); k < n; k++) { const zq = za + 0.2 + (k * (l - 0.4)) / (n - 1), xq = sx * 0.7, yq = y + 0.0065; D.quad([xq - 0.18, yq, zq + 0.065], [xq + 0.18, yq, zq + 0.065], [xq + 0.18, yq, zq - 0.065], [xq - 0.18, yq, zq - 0.065], M.void); } // חור — רק הפאה שרואים
     }
-    for (let k = 0, n = Math.max(3, Math.round(l / 1.35)); k <= n; k++) D.box(0, y - 0.07, lerp(za + 0.08, zb - 0.08, k / n), W - 0.2, 0.08, 0.08, TK.frame);
+    for (let k = 0, n = Math.max(3, Math.round(l / 1.8)); k <= n; k++) D.box(0, y - 0.07, lerp(za + 0.08, zb - 0.08, k / n), W - 0.2, 0.08, 0.08, TK.frame);
   };
   deck(lo, a, b); deck(hi, q.front, b);
   for (const sx of SIDES) { // פסי סימון אדום־לבן על קורת הצד
@@ -518,26 +526,26 @@ export function carrierBody(info, B, glows, tailLight, cars) {
     for (const [z, k] of [[zc - 0.18, -1], [zc + 0.18, 1]]) {
       const p0 = [sx * (X + 0.005), lo + 0.02, z], p2 = [sx * (X + 0.005), hi - 0.12, z + k * 0.95], p1 = p0.map((v, i) => lerp(v, p2[i], 0.52));
       D.sweep([p0, p1], [0.052, 0.052], M.hydro, { seg: 9, cap0: 'flat', cap1: 'flat' }); D.sweep([p1, p2], [0.028, 0.028], M.chrome, { seg: 8 });
-      D.cbox(p2[0], p2[1], p2[2], 0.09, 0.12, 0.12, 0.02, TK.frame);
+      D.box(p2[0], p2[1], p2[2], 0.09, 0.12, 0.12, TK.frame);
     }
     // תומך הקומה העליונה מעל הקבינה
     P.sweep([[sx * X, hi - 0.55, zf - 0.02], [sx * X, hi - 0.1, q.front + 0.9]], [[0.035, 0.05, 4], [0.035, 0.05, 4]], paint, { seg: 6 });
     }
     // מעקה בטיחות דק לאורך הקומה העליונה
-    for (let k = 0; k <= 6; k++) D.box(sx * (W / 2 - 0.03), hi + 0.23, lerp(q.front + 0.1, b - 0.1, k / 6), 0.022, 0.42, 0.022, TK.alu);
+    for (let k = 0; k <= 4; k++) D.box(sx * (W / 2 - 0.03), hi + 0.23, lerp(q.front + 0.1, b - 0.1, k / 4), 0.022, 0.42, 0.022, TK.alu);
     for (const y of [0.24, 0.43]) D.box(sx * (W / 2 - 0.03), hi + y, (q.front + b) / 2, 0.016, 0.016, b - q.front - 0.2, TK.alu);
     // רצועות קשירה צהובות ליד הגלגלים של הקומה התחתונה
-    D.cbox(sx * (W / 2 - 0.17), 0.62, zc, 0.3, 0.36, 0.9, 0.02, TK.frame, { bot: TK.frameD }); // ארגז שרשראות
+    D.box(sx * (W / 2 - 0.17), 0.62, zc, 0.3, 0.36, 0.9, TK.frame); // ארגז שרשראות
     // רמפות מקופלות זקופות בקצה
-    D.cbox(sx * 0.7, lo + 0.52, b + 0.06, 0.5, 1.06, 0.05, 0.012, TK.slatD, { rx: 0.07 });
+    D.box(sx * 0.7, lo + 0.52, b + 0.06, 0.5, 1.06, 0.05, TK.slatD, 0, 0.07);
     for (let k = 0; k < 7; k++) D.box(sx * 0.7, lo + 0.08 + k * 0.145, b + 0.115 - k * 0.0102 + 0.0, 0.46, 0.05, 0.02, TK.slat, 0, 0.07);
     D.sweep([[sx * 1.0, lo + 0.05, b + 0.07], [sx * 1.0, lo + 0.75, b - 0.02]], [0.03, 0.03], M.chrome, { seg: 7 });
-    D.cbox(sx * 0.7, lo + 0.0, b + 0.05, 0.6, 0.08, 0.12, 0.02, TK.frame);
+    D.box(sx * 0.7, lo, b + 0.05, 0.6, 0.08, 0.12, TK.frame);
   }
   // קורה אחורית עליונה ולוח בקרה
-  D.cbox(0, hi - 0.06, b - 0.03, W - 0.12, 0.1, 0.06, 0.012, TK.yellow);
+  D.box(0, hi - 0.06, b - 0.03, W - 0.12, 0.1, 0.06, TK.yellow);
   for (let k = 0; k < 10; k++) backQuad(D, b + 0.002, lerp(-W * 0.46, W * 0.46, k / 10), lerp(-W * 0.46, W * 0.46, (k + 0.5) / 10), hi - 0.1, hi - 0.02, TK.frameD);
-  D.cbox(X - 0.02, lo - 0.28, ax[1] + r + 0.32, 0.12, 0.22, 0.3, 0.015, TK.alu);
+  D.box(X - 0.02, lo - 0.28, ax[1] + r + 0.32, 0.12, 0.22, 0.3, TK.alu);
   for (let k = 0; k < 4; k++) D.cyl(X + 0.05, lo - 0.24, ax[1] + r + 0.22 + k * 0.065, 0.01, 0.01, 0.08, 'x', k % 2 ? M.red : M.black, 5);
   if (cars) carrierCars(info, P, 0);
   haulSign(B, q, F2 ? 0.13 : 0);
@@ -546,8 +554,8 @@ export function carrierBody(info, B, glows, tailLight, cars) {
   for (const sx of SIDES) { B.lights.cbox(sx * (W / 2 - 0.1), hi - 0.05, b + 0.012, 0.1, 0.06, 0.03, 0.008, { c: lin('#b3141c'), mr: [0.02, 0.26], g: LG.tail }); glows.push({ p: [sx * (W / 2 - 0.1), hi - 0.05, b + 0.05], n: [0, 0, 1], size: 0.24, g: LG.tail, col: '#ff1a12' }); }
 }
 // לוח "הובלת רכב" בחזית הקומה העליונה, מעל השמשה
-function haulSign(B, q, up = 0) {
-  B.shell.box(0, q.hi - 0.03 + up, q.front - 0.02, 1.34, 0.3, 0.03, F.black);
+function haulSign(B, q, up = 0, far = 0) {
+  if (far) patch(B.shell, (u, v) => [(u - 0.5) * 1.34, q.hi - 0.18 + up + v * 0.3, q.front - 0.025], 1, 1, 0, F.black, FW); else B.shell.box(0, q.hi - 0.03 + up, q.front - 0.02, 1.34, 0.3, 0.03, F.black);
   patch(B.lights, (u, v) => [(u - 0.5) * 1.28, q.hi - 0.17 + up + v * 0.28, q.front - 0.04], 1, 1, 0.001, SIGN, FW, (u, v) => decalUV('haul', 1 - u, v));
 }
 // המרכב של מובילית טורבו: קשת צינור אחת שעולה מאחורי הקבינה ונמשכת מעליה, שלושה עמודים נטויים לאחור בגרפיט עם בוכנה צמודה,
@@ -585,10 +593,10 @@ function carrierLod(info, B, level, cars) {
     const X = W / 2 - 0.06, bar = (z, za, a2) => P.sweep([[sx * X, lo, z], [sx * X, hi - 0.1, za]], [[0.04, 0.055, 4], [0.04, 0.055, 4]], a2, { seg: 4 });
     if (near) { bar(zf + 0.1, zf + 1.15, paint); bar(zr - 0.1, zr - 1.15, paint); const c = lerp(zf, zr, 0.5); bar(c - 0.18, c - 1.13, F.alu); bar(c + 0.18, c + 1.13, F.alu); }
     }
-    if (near) { P.box(sx * (W / 2 - 0.03), hi + 0.43, (q.front + b) / 2, 0.025, 0.025, b - q.front - 0.2, F.alu); }
+    if (near && F2) { P.box(sx * (W / 2 - 0.03), hi + 0.43, (q.front + b) / 2, 0.025, 0.025, b - q.front - 0.2, F.alu); }
     P.box(sx * 0.7, lo + 0.52, b + 0.06, 0.5, 1.06, 0.05, F.aluD);
   }
-  if (near) haulSign(B, q, F2 ? 0.13 : 0);
+  if (near) haulSign(B, q, F2 ? 0.13 : 0, 1);
   if (cars) carrierCars(info, P, near ? 1 : 2);
 }
 

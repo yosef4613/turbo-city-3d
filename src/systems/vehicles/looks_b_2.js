@@ -1951,18 +1951,24 @@ const g4crane = (work) => (h) => {
 // ---- פס אלכסוני, פנסי V, מראות דקות בצבע, מסיטי רוח בפינות, חצאית צד ----
 function g4fm(h) {
   const { S, B, sf, level, z, W } = h, T = level ? B.shell : B.detail, P = B.shell, full = !level;
-  // פס דק אלכסוני על הגריל, מפינה לפינה
-  if (level < 2) g4patch(T, (u, v) => sf.F(g4mix(-0.74, 0.74, u), g4mix(0.72, 1.18, u) + (v - 0.5) * 0.045), full ? 6 : 2, 1, full ? 0.042 : 0.04, G4C.chrome, [0, 0, -1]);
-  g4cowl(h, 0.98, g4paint, 0.06);
+  // הגריל: שלבים עמוקים בגובה משתנה, ומסגרת בצבע שבולטת מעליו ומצדיו
+  if (level < 2) {
+    for (const [y, w] of full ? [[0.735, 0.69], [0.835, 0.74], [0.935, 0.78], [1.035, 0.77], [1.135, 0.76]] : [[0.78, 0.72], [1.06, 0.76]]) g4band(T, g4line(h, y, full ? [0, w * 0.55, w] : [0, w]), y - 0.026, y + 0.026, full ? [0.022, 0.05] : 0.05, G4C.plast, { top: G4C.steel, bot: G4C.void, ends: full ? 1 : 0 });
+    if (full) g4band(P, g4line(h, 1.24, [0, 0.45, 0.8]), 1.215, 1.262, [0.05, 0.03], g4paint, { ends: 1, bot: G4C.void });
+  }
+  g4cowl(h, 1.0, g4paint, 0.06, 0.09, 0);
+  g4shield(h, 1.54, 2.24, 0.015);
   // פס מתחת לשמשה: חריץ כהה
   if (full) g4front(h, T, -0.86, 0.86, 1.305, 1.345, 0.006, G4C.blk, 8);
   // "V" של אור: שני פסים שנפגשים בקצה החיצוני
   if (level < 2) for (const s of [-1, 1]) for (const [xa, ya, xb, yb] of [[0.83, 1.02, 1.12, 1.165], [0.95, 0.74, 1.13, 0.98]]) g4patch(B.lights, (u, v) => sf.F(s * g4mix(xa, xb, u), g4mix(ya, yb, u) + (v - 0.5) * 0.034), full ? 3 : 1, 1, full ? 0.012 : 0.026, G4DRL, [0, 0, -1]);
   // פגוש: מדף בולט בצבע ושפה כהה
-  const cs = full ? [0.1, 0.18, 0.3, 0.46, 0.62] : [0.2, 0.6];
+  const cs = full ? [0.1, 0.18, 0.3, 0.46, 0.62] : [0.6];
   g4band(P, g4line(h, 0.5, full ? [0, 0.35, 0.7, 0.95] : [0, 0.9], cs), 0.5, 0.63, [0.05, 0.03], g4paint, { bot: G4C.blk, ends: 1 });
   if (level < 2) g4band(T, g4line(h, 0.3, full ? [0, 0.5, 0.85] : [0, 0.9], full ? [0.12, 0.3, 0.62] : cs), 0.2, 0.31, [0.02, 0.05], G4C.plast, { ends: 1 });
   if (full) for (const s of [-1, 1]) { const p = sf.F(s * 0.86, 0.4); B.detail.cyl(p[0], 0.4, p[2] - 0.01, 0.06, 0.05, 0.03, 'z', G4C.blk, 8); B.lights.cyl(p[0], 0.4, p[2] - 0.028, 0.045, 0.045, 0.01, 'z', { ...G4LAMP, c: g4lin('#cfd6dc') }, 8); }
+  if (full) for (const y of [0.4, 0.46]) g4band(T, g4line(h, y, [0.31, 0.58]), y - 0.009, y + 0.009, [0.03, 0.02], G4C.iron, { ends: 1 });
+  g4plate(h, 0.408);
   g4mirrors(h, S.k0 + 0.16, [[1.94, 0.44, 0.2, 0.15]], [2.1], { a: g4paint, r: 0.06, arm: 0.024 });
   g4steps(h, 0.36, S.dA - S.ra - 0.05, 0.32, 0.9, 2, G4C.iron);
   g4arch(h, 0.05, 0.022);
@@ -1983,6 +1989,12 @@ function g4xg(h) {
     g4band(T, g4line(h, 1.25, full ? [0, 0.6, 1.0] : [0, 1.0]), 1.225, 1.275, [0.03, 0.03], G4C.chrome, { ends: 1 });
     for (const s of [-1, 1]) g4patch(B.lights, (u, v) => sf.F(s * g4mix(0.68, 1.16, u), g4mix(0.875, 0.9, v)), full ? 3 : 1, 1, full ? 0.012 : 0.026, G4DRL, [0, 0, -1]);
     g4band(T, g4line(h, 2.24, full ? [0, 0.6, 1.0, 1.12] : [0, 1.1]), 2.15, 2.3, [0.14, 0.05], G4C.glassy, { ends: 1 });
+    if (full) { // להבים אנכיים בולטים במסגרת, גבה מעל הפנסים ופנסי ערפל
+      for (let k = 0; k < 9; k++) { const x = -0.52 + k * 0.13, p = sf.F(x, 0.92); T.box(x, 0.925, p[2] - 0.026, 0.024, 0.52, 0.036, G4C.steel); }
+      for (const [y0, y1] of [[0.628, 0.655], [1.19, 1.218]]) g4band(T, g4line(h, y0, [0, 0.35, 0.65]), y0, y1, [0.055, 0.055], G4C.glassy, { ends: 1 });
+      for (const s of [-1, 1]) { g4band(T, g4line(h, 0.92, [0.622, 0.65]), 0.655, 1.19, 0.055, G4C.glassy, { ends: 1, one: s, lip: 0 }); g4band(T, g4line(h, 0.85, [0.68, 0.95, 1.15]), 0.845, 0.868, [0.055, 0.04], G4C.blk, { ends: 1, one: s }); g4band(T, g4line(h, 0.66, [0.68, 0.95, 1.15]), 0.644, 0.664, [0.035, 0.05], G4C.blk, { ends: 1, one: s }); }
+      g4fog(h, 0.93, 1.08, 0.535, 0.625); g4plate(h, 0.518, 0.04);
+    }
     // לוח כהה בין הפנס לפגוש
     for (const s of [-1, 1]) g4patch(T, (u, v) => sf.F(s * g4mix(0.7, 1.12, u), g4mix(0.52, 0.64, v)), full ? 2 : 1, 1, full ? 0.006 : 0.014, G4C.blk, [0, 0, -1]);
   }
@@ -2020,12 +2032,7 @@ function g4fe(h) {
   const { S, B, sf, level, z, W } = h, T = level ? B.shell : B.detail, P = B.shell, full = !level;
   g4roof(P, full ? G4DEF : G4DEF.filter((_, i) => i % 2 || !i), z, full ? 16 : level === 1 ? 8 : 6, 0.62);
   g4cowl(h, 1.0, g4paint, 0.06, 0.09, 0);
-  // השמשה: פינות תחתונות ישרות עם עיגול קטן, ועמוד בצבע ברוחב אחיד מהגג ועד האדן
-  if (level < 2) for (const s of [-1, 1]) {
-    const Y = full ? [1.48, 1.585, 1.595, 1.61, 1.64, 1.68, 1.95, 2.2, 2.42] : [1.48, 1.6, 2.0, 2.42], xi = (y) => 0.985 + Math.max(0, y - 2.1) * 0.05 - (y < 1.68 ? 0.09 * (1 - Math.sqrt(1 - Math.min(1, (1.68 - y) / 0.095) ** 2)) : 0);
-    g4patch(P, (u, v) => { const y = g4mix(full ? 1.593 : 1.6, 2.4, v); return sf.F(s * g4mix(g4mix(full ? 0.62 : 0.3, 0.95, Math.min(1, v * 2)), xi(y) + (y > 1.68 ? 0.004 : 0), u), y); }, full ? 2 : 1, full ? 5 : 3, full ? 0.017 : 0.045, G4C.glassy, [0, 0.2, -1]);
-    g4patch(P, (u, v) => { const y = Y[Math.round(v * (Y.length - 1))]; return sf.F(s * g4mix(xi(y), 1.125 - Math.max(0, y - 2.2) * 0.15, u), y); }, full ? 3 : 2, Y.length - 1, full ? 0.024 : 0.055, g4paint, [s * 0.4, 0, -1]);
-  }
+  g4shield(h, 1.6, 2.42);
   if (level < 2) {
     // הלוח הסגור: קו שקוע מסביב, ופס כהה דק עם אור לכל הרוחב
     g4front(h, T, -0.84, 0.84, 1.1, 1.18, full ? 0.006 : 0.012, G4C.glassy, full ? 8 : 3);
@@ -2414,6 +2421,7 @@ const g6q = (B, a, b, c, d, n, at) => {
   const f = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2];
   if (f < 0) B.quad(a, d, c, b, at); else B.quad(a, b, c, d, at);
 };
+const g6tri = (B, [a, b, c], n, at) => { const u = b.map((q, i) => q - a[i]), v = c.map((q, i) => q - a[i]), w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; if (Math.hypot(...w) < 1e-5) return; for (const p of w[0] * n[0] + w[1] * n[1] + w[2] * n[2] < 0 ? [a, c, b] : [a, b, c]) B.vert(p[0], p[1], p[2], n[0], n[1], n[2], at); };
 // קופסה עם חמש פאות או פחות: skip — אותיות של פאות מיותרות (l r t b f n: שמאל ימין למעלה למטה חזית אחור)
 const g6box = (B, x0, x1, y0, y1, z0, z1, at, skip = '') => {
   const q = (k, a, b, c, d, n) => { if (!skip.includes(k)) g6q(B, a, b, c, d, n, at); };
@@ -2458,7 +2466,6 @@ function g6arch(B, x, sx, zc, cy, R, y0, y1, at, seg) {
   const n = [sx, 0, 0], P = (t) => [x, Math.max(y0, cy + Math.sin(t) * R), zc - Math.cos(t) * R];
   for (let i = 0; i < seg; i++) { const a = P((i / seg) * Math.PI), b = P(((i + 1) / seg) * Math.PI); g6q(B, a, b, [x, y1, b[2]], [x, y1, a[2]], n, at); }
 }
-const g6tri = (B, [a, b, c], n, at) => { const u = b.map((q, i) => q - a[i]), v = c.map((q, i) => q - a[i]), w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; if (Math.hypot(...w) < 1e-5) return; for (const p of w[0] * n[0] + w[1] * n[1] + w[2] * n[2] < 0 ? [a, c, b] : [a, b, c]) B.vert(p[0], p[1], p[2], n[0], n[1], n[2], at); };
 function g6ring(B, X, sx, zc, cy, R0, R1, yLo, out, at, seg, lip) {
   const pt = (t, R, o, k) => { const c = Math.cos(t), q = Math.sin(t), y = Math.max(yLo, cy + q * R), z = zc - c * R; return [sx * (X(zc - c * (R1 + 0.02), Math.max(cy + q * (R1 + 0.02), yLo)) + o - k), y, z]; }; // הרוחב נדגם מחוץ לקשת
   const S0 = -0.2, S1 = Math.PI + 0.2;
@@ -2610,6 +2617,7 @@ function g6rtCab(h) {
   }
   // מסגרת הלוחית
   { const q = (x, y) => sf.F(x, y)[2]; for (const [x0, x1, y0, y1] of [[-0.3, 0.3, 0.788, 0.806], [-0.3, 0.3, 0.638, 0.654], [-0.3, -0.28, 0.654, 0.788], [0.28, 0.3, 0.654, 0.788]]) g6box(D, x0, x1, y0, y1, q((x0 + x1) / 2, 0.66) - 0.04, q(0.3, 0.66) + 0.02, G6M.black, 'n'); }
+  g3wipers(h, (x, k) => sf.F(x, 1.4 + k * 0.22), [[-0.95, -0.12, 0.45], [0.02, 0.86, 0.45]]);
   // השלט על המסכה, ושני הבזקים קטנים מתחת לפנסים
   g6T.patch(B.lights, (u, v) => { const x = (u - 0.5) * 1.0; return [x, 1.09 + v * 0.23, zf6(x) - 0.022 + v * 0.01]; }, 8, 1, 0, { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, FW, (u, v) => g6D('fire', 1 - u, v));
   // סף ומדרגה תחתונה מוארת בצבע צהוב מתחת לכל דלת
@@ -2654,7 +2662,6 @@ function g6usCab(h) {
   }
   const X = (zz, yy) => sf.sideX(Math.max(0.05, Math.min(S.L - 0.05, zz + S.L / 2)), Math.max(yy, S.gc + 0.12));
   for (const s of G6S) {
-  g3wipers(h, (x, k) => sf.F(x, 1.4 + k * 0.22), [[-0.95, -0.12, 0.45], [0.02, 0.86, 0.45]]);
     if (level < 2) g6ring(D, X, s, z(S.dA), S.r, S.ra - 0.012, S.ra + 0.06, S.gc + 0.02, 0.026, chrome, full ? 14 : 4, full);
     // מראות כרום גדולות על זרועות
     const mx = s * 1.4, mz = z(0.22), my = 2.02, from = g6T.nowAt(B);
