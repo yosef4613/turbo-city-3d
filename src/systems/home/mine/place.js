@@ -12,7 +12,7 @@ const SPEED = 2.1, STICK = 0.38, YAW = { S: 0, N: Math.PI, E: Math.PI / 2, W: -M
 const NEED = new Set(['sleep', 'fridge', 'cook', 'eat', 'wash', 'work', 'wear', 'study', 'house']); // לאלה תמיד צריך להגיע. מול ספה או עציץ מותר להעמיד
 const SWAP = { sofa: /^sofa/, rug: /^rug$/, coffee: /^coffee$/, cabinet: /^cabinet$/, books: /^books$/ }; // חדש במקום הישן מאותו סוג
 // באיזה חדר רהיט חדש מופיע קודם
-const LIKE = { sofa: ['living', 'lounge'], arm: ['living', 'lounge', 'library'], coffee: ['living', 'lounge'], rug: ['living', 'lounge'], lamp: ['living', 'lounge', 'office'], cabinet: ['living', 'dining', 'lounge'], books: ['office', 'library', 'living'], chand2: ['living', 'dining'], chess: ['living', 'lounge', 'game'], guitar: ['living', 'lounge'], minis: ['hobby', 'game', 'lounge', 'living'], plant: ['living', 'entry'], bench: ['entry', 'hall'], 'rug-runner': ['hall', 'entry'], frame: ['living', 'entry'], mirror2: ['entry', 'hall'] };
+const LIKE = { aqua: ['living', 'lounge', 'hall', 'library'], sofa: ['living', 'lounge'], arm: ['living', 'lounge', 'library'], coffee: ['living', 'lounge'], rug: ['living', 'lounge'], lamp: ['living', 'lounge', 'office'], cabinet: ['living', 'dining', 'lounge'], books: ['office', 'library', 'living'], chand2: ['living', 'dining'], chess: ['living', 'lounge', 'game'], guitar: ['living', 'lounge'], minis: ['hobby', 'game', 'lounge', 'living'], plant: ['living', 'entry'], bench: ['entry', 'hall'], 'rug-runner': ['hall', 'entry'], frame: ['living', 'entry'], mirror2: ['entry', 'hall'] };
 /** env: { group, toW, Y0, near(on) — קירות החוץ והגג, redeco() → Promise, floors(f) — איזו קומה מציירים } */
 export function createPlace({ ctx, call, say, hint, sfx, store }) {
   let I = null, W = null, env = null, on = false, mode = '', cur = null, ghost = null, pad = null, cam = null, bad = null, sel = null, warn = null, told = '', T = 0, cd = 0, keys = [], drag = null, busy = false, onEnd = null;
@@ -71,6 +71,12 @@ export function createPlace({ ctx, call, say, hint, sfx, store }) {
     for (const r of L) {
       const cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
       if (p.k === 'lamp' || p.k === 'arm') { const q = softSpot(G, r, p, ok, free); if (q) return [G.f, ...q]; continue; }
+      if (p.snap && p.h > 1.1) { // רהיט גבוה: קודם קטע קיר בלי חלון
+        for (const q of (G.walls || []).filter((e) => e.room === r.i).sort((a, b) => Math.hypot(b.x1 - b.x0, b.y1 - b.y0) - Math.hypot(a.x1 - a.x0, a.y1 - a.y0))) {
+          const n = DIR[q.a], len = Math.hypot(q.x1 - q.x0, q.y1 - q.y0), side = (len - p.w) / 2; if (side < 0) continue;
+          for (const u of [0, 0.35, -0.35, 0.7, -0.7, 1, -1]) { const x = (q.x0 + q.x1) / 2 + ((q.x1 - q.x0) / len) * u * side + n[0] * (p.d / 2 + 0.02), y = (q.y0 + q.y1) / 2 + ((q.y1 - q.y0) / len) * u * side + n[1] * (p.d / 2 + 0.02); if (ok(x, y, q.a) && free(x, y, q.a)) return [G.f, x, y, q.a]; }
+        }
+      }
       if (p.snap || p.k === 'plant' || p.k === 'guitar') for (const a of ['S', 'W', 'E', 'N']) { const v = a === 'E' || a === 'W', D2 = p.d / 2 + 0.02, W2 = p.w / 2, lo = v ? r.y0 + r.mN + W2 + 0.03 : r.x0 + r.mW + W2 + 0.03, hi = v ? r.y1 - r.mS - W2 - 0.03 : r.x1 - r.mE - W2 - 0.03, n = Math.floor((hi - lo) / 0.15), line = a === 'S' ? r.y0 + r.mN + D2 : a === 'N' ? r.y1 - r.mS - D2 : a === 'E' ? r.x0 + r.mW + D2 : r.x1 - r.mE - D2; for (let i = 0; i <= n; i++) { const u = lo + (i % 2 ? n - (i >> 1) : i >> 1) * 0.15; if (v ? ok(line, u, a) && free(line, u, a) : ok(u, line, a) && free(u, line, a)) return v ? [G.f, line, u, a] : [G.f, u, line, a]; } }
       for (let k = 0; k < 14; k++) for (let i = 0; i < 12; i++) { const x = cx + Math.cos(i * 0.5236) * k * 0.2, y = cy + Math.sin(i * 0.5236) * k * 0.2; for (const a of p.w === p.d ? ['S'] : ['S', 'E']) if (ok(x, y, a) && free(x, y, a)) return [G.f, x, y, a]; }
     }

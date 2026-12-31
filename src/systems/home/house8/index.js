@@ -523,6 +523,7 @@ export function createHouse8(env) {
     ctx.emit('home:action', { act: a.act, k: a.k });
     if (a.mine) { hint(null); mine.act(a); return; }
     if (life.act(a)) { hint(null); return; }
+    if (a.act === 'aqua') { if (mine.aqua.look(a)) { hint(null); actKey = ''; actNow = null; } return; }
     if (a.act === 'trophy' && mine.trophy(a)) { hint(null); actKey = ''; return; }
     if (a.act === 'sleep') { call('ui', 'choice', 'home8-door', 'לישון — ' + levelOf(int).inside.split(' — ')[0], sleepOpts(), { shop: 'side' }); ctx.emit('home:door-menu', { ext, int, spot: true }); return; }
     if (a.act === 'work' || a.act === 'read') { call('ui', 'openPhone', 'team'); return; }
@@ -539,6 +540,7 @@ export function createHouse8(env) {
   function updateInside(dt, input) {
     if (view) view.step(); // C — מאחור ↔ גוף ראשון
     mine.tick(dt); if (mine.place.on) { if (actKey) { actKey = ''; actNow = null; } mine.place.step(dt, input); return; }
+    if (mine.aqua.on) { if (actKey) { actKey = ''; actNow = null; } mine.aqua.step(dt, input); return; }
     life.always(dt); if (leaf && doorOut) leaf.set(Math.max(doorOut.amount, life.door()), true); // אורחים: הדלת נפתחת להם
     const fwd = (input.down('up') ? 1 : 0) - (input.down('down') ? 1 : 0);
     const turnKeys = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
@@ -568,6 +570,7 @@ export function createHouse8(env) {
     }
     { const q = life.near(); if (q && q.d < bd) { best = { ...q, keys: [AK()] }; bd = q.d; } } // אורח, דפיקה בדלת, טלפון
     if (!best) { const q = mine.near(); if (q) best = { ...q, keys: [AK()] }; } // תמונה על הקיר שמסתכלים בה
+    if (best && best.act === 'aqua') { const q = mine.aqua.label(best); if (q) best = { ...best, label: q.text, sub: q.sub }; }
     const key = best ? best.act + ':' + (best.k || '') + ':' + best.label : '';
     if (key !== actKey) { actKey = key; hint(best ? { keys: best.keys, text: best.label, sub: best.act === 'sleep' ? 'והמשחק נשמר' : best.sub || '' } : null); }
     actNow = best;

@@ -290,7 +290,10 @@ export default function create() {
     // ציוד
     gear: gearApi, gearData: () => gear, ownedItem, shopItem, shopSort,
     // צידנית, יומן, מכירה
-    creel: () => G.creel.map((r) => ({ ...r, name: eng.species(r.id).name })), sell, quote, take, marketNote, price: (v) => payOf(gear.pay, v),
+    creel: () => G.creel.map((r) => ({ ...r, name: eng.species(r.id).name })),
+    // לאקווריום שבבית (home/mine/aqua.js): דג אחד יוצא מהצידנית לפי המקום בה, בלי תשלום, או חוזר אליה
+    pick: (i) => { const r = G.creel.splice(i, 1)[0]; return r ? { ...r, name: eng.species(r.id).name } : null; },
+    keep: (r) => { if (!r || !eng.species(r.id) || G.creel.length >= CREEL_MAX * (own('cooler') ? 2 : 1)) return false; const { name, ...q } = r; void name; G.creel.push(q); return true; }, sell, quote, take, marketNote, price: (v) => payOf(gear.pay, v),
     // slow(spot) — פי כמה ההמתנה ארוכה כי דגו כאן הרבה (1 — רגיל); seaWait — קצב הנשיכות בים
     slow: (s) => (rest && s ? rest.slow(restKey(s), ctx.clock.t) : 1), seaWait: () => gear.pay.seaWait,
     log: () => ({ species: Object.fromEntries(Object.entries(G.n).map(([id, n]) => [id, { n, best: G.rec[id] ? { ...G.rec[id] } : null }])), total: G.total, lost: G.lost, released: G.freed, sold: G.sold, earned: G.earned, granted: G.granted, water: { ...G.water }, best: G.best ? { ...G.best } : null }),

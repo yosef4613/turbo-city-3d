@@ -3,6 +3,7 @@
 import { photoArt } from './photos.js';
 import { createPlace } from './place.js';
 import { createPost } from './post.js';
+import { createAqua } from './aqua.js';
 import { MOVABLE } from './layout.js';
 import { piece, pieceByName } from '../../../shared/furnish.js';
 import { belongings, byName } from '../../../shared/belongings.js';
@@ -49,6 +50,7 @@ export function createMine({ ctx, call, say, hint, levels }) {
     if (!n) return false; rev++; env.redeco(); say(n === 1 ? 'הרהיט שלך כבר עומד בבית החדש' : `${n} הרהיטים שלך כבר עומדים בבית החדש`, 'home', 4200); return true;
   }
   function open(title, cards, mode = 'full', shut = null) { menu = { id: 'home8-mine:' + ++menuN, cards, shut }; call('ui', 'choice', menu.id, title, cards.map((c, i) => ({ id: i, label: c.item.name, item: c.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: mode, place: HOME_PLACE }); }
+  const aqua = createAqua({ ctx, call, say, hint, sfx, open, day: () => Math.floor(nowH() / 24) + 1 });
   const pieceCard = (p) => ({ name: p.name, say: p.say, art: { kind: 'piece', p: p.id } });
   function mineMenu() {
     const L = stored(), S = slot(), way = own.filter((q) => q.s === 'way'), cards = [{ item: { name: 'להזיז ולסדר', note: 'גם מה שבא עם הבית', say: 'רואים את החדר מלמעלה, מרימים רהיט ומעמידים איפה שרוצים.', verb: 'להתחיל', art: { kind: 'deco', c: 'plan', v: 1 } }, run: () => place.edit() }];
@@ -102,13 +104,14 @@ export function createMine({ ctx, call, say, hint, levels }) {
     unbox() { const L = own.filter((q) => q.s === 'door'); for (const q of L) q.s = ''; queue = L.map((q) => q.u); rev++; late = 0.9; return L.length; },
     /** בכל צעד בפנים */
     tick(dt) { if (moved) { moved = false; moveIn(); } if (late > 0 && (late -= dt) <= 0 && !place.on) { const n = store.next(); if (n) place.hold(n.u, n.p); } },
-    frame: (dt) => (I ? place.frame(dt) : 0),
+    aqua,
+    frame(dt) { if (!I) return 0; aqua.frame(dt); return place.frame(dt); },
     enter(i, w, e, again = false) {
-      I = i; W = w; env = e; place.enter(I, W, env);
+      I = i; W = w; env = e; place.enter(I, W, env); aqua.enter(I, W, env);
       for (const k of I.lost || []) { const S = slot(); if (S.put[k]) { delete S.put[k]; if (!again) say(`${piece((own.find((q) => q.u === k) || {}).p)?.name || 'רהיט'} לא נכנס כאן. הוא מחכה במחסן`, 'home', 4200); } delete S.moved[k]; }
       if (!again) moved = true;
        L0 = (I.frames || []).filter(reach).slice(0, MAX_FRAMES); names = naming(list()); keepPhotos(); },
-    leave() { place.leave(); hid.clear(); if (menu) { const m = menu; menu = null; call('ui', 'closeChoice', m.id); } I = W = env = null; L0 = []; call('player', 'cameraCut', null); },
+    leave() { place.leave(); aqua.leave(); hid.clear(); if (menu) { const m = menu; menu = null; call('ui', 'closeChoice', m.id); } I = W = env = null; L0 = []; call('player', 'cameraCut', null); },
     // ---- לתמונות ולגביעים (goals) ----
     frames(o, y) { O = o; Y0 = y; return I ? list().map((q) => ({ ...q, x: o[0] + q.x, y: y + q.y, z: o[1] + q.z })) : null; },
     names: () => names.slice(),
@@ -129,11 +132,11 @@ export function createMine({ ctx, call, say, hint, levels }) {
     trophy: (a) => !!call('goals', 'openCups', O[0] + a.cx, O[1] + a.cz, a.f),
     onChoice(e) { if (!menu || !e || e.id !== menu.id) return false; const m = menu, c = m.cards[e.choice]; menu = null; if (c && c.run && I) c.run(); else if (c && c.item.no) say(c.item.no, 'info', 2200); else if (m.shut) m.shut(); return true; },
     hang, choose,
-    save: () => ({ names, fk, own: own.map((q) => ({ ...q })), at: JSON.parse(JSON.stringify(at)), un }),
+    save: () => ({ names, fk, own: own.map((q) => ({ ...q })), at: JSON.parse(JSON.stringify(at)), un, aqua: aqua.save() }),
     load(s) {
       const q = s && typeof s === 'object' ? s : {}; names = Array.isArray(q.names) ? q.names.filter((x) => typeof x === 'string').slice(0, MAX_FRAMES) : []; menu = null; queue = []; fk = q.fk && typeof q.fk.l === 'string' && Array.isArray(q.fk.k) ? { l: q.fk.l, k: q.fk.k.map(String) } : { l: '', k: [] }; hid.clear(); rev++;
       own = (Array.isArray(q.own) ? q.own : []).filter((x) => x && typeof x.u === 'string' && piece(x.p)).map((x) => ({ u: x.u, p: x.p, s: x.s === 'way' || x.s === 'door' ? x.s : '', ...(Number.isFinite(x.t) ? { t: x.t } : null) })); un = Math.max(Number(q.un) || 0, ...own.map((x) => Number(x.u.slice(1)) || 0));
-      at = {}; const ok = (v) => Array.isArray(v) && v.length >= 4 && [0, 1, 2].every((i) => Number.isFinite(v[i])) && /^[SNEW]$/.test(v[3]), pick = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([, v]) => ok(v)));
+      aqua.load(q.aqua); at = {}; const ok = (v) => Array.isArray(v) && v.length >= 4 && [0, 1, 2].every((i) => Number.isFinite(v[i])) && /^[SNEW]$/.test(v[3]), pick = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([, v]) => ok(v)));
       for (const [k, v] of Object.entries(q.at && typeof q.at === 'object' ? q.at : {})) if (/^[1-8]:[1-8]$/.test(k) && v) at[k] = { put: pick(v.put), moved: pick(v.moved), gone: Array.isArray(v.gone) ? v.gone.filter((x) => typeof x === 'string') : [] };
     },
     info: () => ({ menu: menu ? menu.cards.map((c) => c.item.name) : null, menuId: menu ? menu.id : null, frames: list().length, own: own.map((q) => ({ ...q })), at: at[lk()] || null, place: place.info(), names: names.slice() }),
