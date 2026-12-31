@@ -72,8 +72,8 @@ export function buildTractor(info, level = 0) {
   for (const sx of SX) {
     side(sx, 0.14, 0.97, 1.02, 1.205, BAND, 0.004, 0.05);
     side(sx, 0.14, 0.97, 1.205, 1.235, YEL, 0.005, 0.01); side(sx, 0.14, 0.97, 0.99, 1.02, YEL, 0.005, 0.01);
-    if (lod < 2) { // הכיתוב: רק האזור של המילה מתוך השלט הגדול של האטלס (plates.js · TURBO_WORD)
-      const zc = -0.78, w = 0.44, X = (z) => hood((z - z0) / (z1 - z0)).w + 0.008, at = { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, y0 = 1.028, y1 = 1.197;
+    if (lod < 2) { // הכיתוב: רק האזור של המילה מתוך השלט הגדול של האטלס (TURBO_WORD ב-plates.js)
+      const zc = -0.78, w = 0.39, X = (z) => hood((z - z0) / (z1 - z0)).w + 0.008, at = { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, y0 = 1.028, y1 = 1.197;
       const q = (u, v) => { const k = decalUV('turbo', TURBO_WORD[0] + TURBO_WORD[2] * (sx > 0 ? 1 - u : u), TURBO_WORD[1] + TURBO_WORD[3] * v); const z = zc + (u - 0.5) * w; return [[sx * X(z), lerp(y0, y1, v) + (hood((z - z0) / (z1 - z0)).y1 - 1.42) * 0.7, z], k]; };
       const C = [q(0, 0), q(1, 0), q(1, 1), q(0, 1)], O = sx > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3];
       for (const i of O) L.vert(C[i][0][0], C[i][0][1], C[i][0][2], sx, 0, 0, at, C[i][1][0], C[i][1][1]);

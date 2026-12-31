@@ -6,6 +6,7 @@
 // סבב 4 (wt-landmarks): לכל בניין ציון צללית משלו (אגפים, מגדל, כניסה עם גגון מואר, כרכוב, ציוד גג) וחומר קיר משלו —
 // הכול באותה גאומטריה של האריח (env.geo), בלי קריאות ציור. קופסת ההתנגשות נשארה בדיוק כמו שהייתה: כל בליטה מחוץ לקו
 // הבניין היא עד 1.5 מ' מהקיר או מעל 3 מ' מהקרקע, והגגונים מתקצרים לבד לפני הכביש (reach).
+import { turboLong, turboPlate } from '../../shared/turbo_logo.js';
 import * as THREE from 'three';
 import { Geo, col, mixCol, hash1, rngOf, onRoad } from './geo.js';
 import { drain } from '../../shared/slice.js';
@@ -248,14 +249,7 @@ export function* buildLandmarksSteps(world, env) {
     // פס כחול טורבו לאורך החזית
     info.g.box((a[0] + c[0]) / 2 + uz * 0.08, info.y0 + 5.2, (a[1] + c[1]) / 2 - ux * 0.08, L, 0.12, 0.5, Math.atan2(uz, ux), col('#62C8F4'), [K.GLOW, 0, 3, 0]);
     const tex = tt('טורבו', { w: 1024, h: 256, draw: (g, w, h) => {
-      g.clearRect(0, 0, w, h);
-      g.fillStyle = '#0a141d'; roundRect(g, 6, 6, w - 12, h - 12, 28); g.fill();
-      g.strokeStyle = '#62C8F4'; g.lineWidth = 10; roundRect(g, 14, 14, w - 28, h - 28, 22); g.stroke();
-      g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.font = `900 170px ${FONT}`;
-      const grd = g.createLinearGradient(0, 40, 0, 220); grd.addColorStop(0, '#FFF2B8'); grd.addColorStop(1, '#F5B700');
-      g.fillStyle = grd; g.shadowColor = '#F5B700'; g.shadowBlur = 18;
-      g.fillText('טורבו', w / 2, h / 2 + 8);
+      g.clearRect(0, 0, w, h); turboPlate(g, 4, 4, w - 8, h - 8); turboLong(g, 24, 18, w - 48, h - 36);
     } });
     roofSign(info, 9, 2.25, tex);
     // בית מלאכה: גג שיניים (אור צפוני), מגדלון משרד עם דלת, גגון ארוך מעל שערי הגלילה, אומנות וארובת פליטה

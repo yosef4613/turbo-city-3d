@@ -82,7 +82,7 @@ export const SETS = [
   { id: 'white', name: 'חולצה לבנה, מכנסיים כהים', shirt: 'shirt-white', trousers: 'tr-dark' },
   ...[['blue', 'חולצה תכלת, מכנסיים כחולים', '#9dbfe0', '#1f2c47', '#2a1c14'], ['navy', 'חולצת עבודה כחולה', '#2c4a78', '#2b2d31', '#15110e'], ['turbo', 'חולצת צוות טורבו', '#f5b700', '#22262d', '#15110e'],
     ['green', 'חולצה ירוקה, מכנסי חאקי', '#3f6b52', '#8a7a5c', '#4a3322'], ['gray', 'חולצה אפורה, מכנסיים שחורים', '#8f969e', '#17191d', '#15110e']].map(([id, name, a, b, belt]) => {
-    const [sn, tn] = name.includes(',') ? name.split(', ') : [name, 'מכנסי עבודה כהים']; ITEMS.push({ ...it('home-' + id + '-s', 'shirt', 'home', sn, 0, { outfit: { shirt: a } }), home: true }, { ...it('home-' + id + '-t', 'trousers', 'home', tn + (id === 'turbo' ? ' (טורבו)' : ''), 0, { outfit: { trousers: b, belt } }), home: true });
+    const [sn, tn] = name.includes(',') ? name.split(', ') : [name, 'מכנסי עבודה כהים']; ITEMS.push({ ...it('home-' + id + '-s', 'shirt', 'home', sn, 0, { outfit: { shirt: a, ...(id === 'turbo' ? { emblem: 1 } : {}) } }), home: true }, { ...it('home-' + id + '-t', 'trousers', 'home', tn + (id === 'turbo' ? ' (טורבו)' : ''), 0, { outfit: { trousers: b, belt } }), home: true });
     return { id, name, shirt: 'home-' + id + '-s', trousers: 'home-' + id + '-t' };
   }),
 ];

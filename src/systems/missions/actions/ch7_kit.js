@@ -1,6 +1,7 @@
 // ערכת הבימוי של משימות המוסך g2–g5 (מכונה 60): מצלמה, סצנה עם כמה דמויות, כלי רכב של טורבו עם הלוגו, שיירה, ציור זול
 // (גאומטריה אחת לכל קבוצה, חומר משותף אחד), קהל, וניקוי. סוגי השלבים עצמם — ch7_garage.js.
 // כללים: הכול לפי זמן המשחק (dt); מה שנוצר נמחק — של שלב ב-exit, של משימה כשהיא נגמרת ויוסף התרחק; בלי אורות חיים ובלי קובצי תמונה.
+import { turboSign } from '../../../shared/turbo_mark.js';
 import * as THREE from 'three';
 import { REAL } from './real.js';
 import { ACTIONS } from '../../../core/input.js';
@@ -123,15 +124,7 @@ let LOGO = null, MEGA = null, PANEL = null;
 function logo(mega) {
   if (mega) { if (!MEGA) { const q = plate(4, 1.5, (g, W, H) => { g.fillStyle = '#12418f'; g.fillRect(0, 0, W, H); g.fillStyle = '#ffffff'; g.fillRect(0, H * 0.86, W, H * 0.05); txt(g, 'מגה־מוטורס', W / 2, H * 0.42, H * 0.42, '#ffffff'); txt(g, 'הכי גדול. הכי חדש. הכי מגה.', W / 2, H * 0.73, H * 0.13, '#bcd4ff', 700); }, { px: 768, glow: 0.2 }); MEGA = { mat: q.material, geo: q.geometry }; } return MEGA; }
   if (LOGO) return LOGO;
-  const q = plate(4, 1.2, (g, W, H) => {
-    g.fillStyle = '#0d2238'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#62c8f4'; g.fillRect(0, H * 0.9, W, H * 0.1); g.fillRect(0, 0, W, H * 0.05);
-    txt(g, 'צוות טורבו', W * 0.57, H * 0.4, H * 0.5, '#f5b700');
-    txt(g, 'גרירה · הצלה · משלוחים', W * 0.57, H * 0.76, H * 0.17, '#ffffff', 700);
-    // הסמל: ברק בתוך עיגול
-    const x = W * 0.12, y = H * 0.47, r = H * 0.34; g.fillStyle = '#f5b700'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-    g.fillStyle = '#0d2238'; g.beginPath(); g.moveTo(x + r * 0.25, y - r * 0.75); g.lineTo(x - r * 0.45, y + r * 0.12); g.lineTo(x - r * 0.02, y + r * 0.12); g.lineTo(x - r * 0.25, y + r * 0.75); g.lineTo(x + r * 0.45, y - r * 0.12); g.lineTo(x + r * 0.02, y - r * 0.12); g.closePath(); g.fill();
-  }, { px: 768, glow: 0.28 });
+  const q = plate(4, 1.2, (g, W, H) => turboSign(g, W, H, { sub: 'גרירה · הצלה · משלוחים' }), { px: 768, glow: 0.28 });
   LOGO = { mat: q.material, geo: q.geometry };
   LOGO.mat.polygonOffset = true; LOGO.mat.polygonOffsetFactor = -2;
   return LOGO;

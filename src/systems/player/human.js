@@ -2,6 +2,7 @@
 // גוף: לופטים עם פרופורציות אמיתיות (כתפיים משופעות שהשרוול יוצא מהן, מותן, אגן, מכנס עם נפילה על הנעל), מיפוי לטקסטורת הקפלים
 // המשותפת (cloth_tex.js), בגדים כשכבות אמיתיות (ז'קט פתוח עם דש, אפודה, סרבל, מדים), צווארון מתקפל, ידיים עם חמש עצמות אצבע.
 // הראש — head.js. האביזרים — npc/acc.js. מרחב הדמות: Y למעלה, מבט אל ‎-Z, ימין = ‎+X, הקרקע ב-0.
+import { BOLT_PTS } from '../../shared/turbo_logo.js';
 import * as THREE from 'three';
 import { DIM, JOINT, PARENT, BONES, FACE_BONES, HAND_BONES, ALL_BONES, B } from './rig.js';
 import {
@@ -418,6 +419,11 @@ function* buildGeometry(L, F, q) {
     for (let k = 0; k < pts.length; k++) i.push(0, 1 + k, 1 + ((k + 1) % pts.length));
     fixFacing(p, i, [0, 0, -1]); bld.add({ p, i, mat: MAT_GLOSS, rough, color: col, w: [[B.chest, 1]] });
   };
+  if (O.emblem && !q.far) { // הסמל של טורבו על חולצת הצוות (מול תג הזהב)
+    const x = 0.082, y = 1.3, disc = (r) => Array.from({ length: 12 }, (_, k) => [Math.cos(k * 0.5236) * r, Math.sin(k * 0.5236) * r]);
+    fan(disc(0.033), x, y, 0.0032, lin('#15161a'), 0.4); fan(disc(0.03), x, y, 0.0042, lin('#d6d9de'), 0.25); fan(disc(0.0245), x, y, 0.005, lin('#e07f0a'), 0.3);
+    fan(BOLT_PTS.map(([a, b]) => [-a * 0.031, b * 0.031]), x, y, 0.006, lin('#fff6c8'), 0.3);
+  }
   if (O.crewBadge > 0 && !q.far && top === 'shirt') {
     const bx = -0.082, by = 1.3, sh = (k) => [[-0.029, 0.031], [0, 0.038], [0.029, 0.031], [0.029, -0.004], [0.018, -0.026], [0, -0.038], [-0.018, -0.026], [-0.029, -0.004]].map(([x, y]) => [x * k, y * k]);
     fan(sh(1.12), bx, by, 0.0032, lin('#1c2f55'), 0.4); fan(sh(0.94), bx, by, 0.0046, lin('#f0b21c'), 0.22); fan(sh(0.72), bx, by, 0.0052, lin('#ffd257'), 0.2);

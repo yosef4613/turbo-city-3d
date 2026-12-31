@@ -3,7 +3,7 @@
 // מסגרת שחורה בולטת, פס כחול משמאל עם דגל קטן ו-IL.
 // כל רכב מקבל תא אחר דרך uniform בחומר הפנסים שלו (הלוחית היא חלק מרשת הפנסים — בלי קריאת ציור נוספת).
 import * as THREE from 'three';
-import { turboMark, turboText } from '../../shared/turbo_mark.js';
+import { LOGO, turboLogo, turboLong, turboText } from '../../shared/turbo_mark.js';
 
 // 16 שורות של לוחיות וכיתובים, מתחתיהן 4 שורות לשני שלטים גדולים (512×256) של צי טורבו, עוד 4 לשלטי האוטובוס העירוני, ו-8 לעסקי העיר
 const BRAND_ROWS = 8;
@@ -163,28 +163,24 @@ function drawDecal(g, ox, oy, [text, bg, ink]) {
   g.direction = 'ltr';
 }
 
-// הלוגו של צוות טורבו: ברק בתוך מד סיבובים, והשם באותיות נטויות עם פסי מהירות
-// איפה המילה "טורבו" בתוך התא 'turbo' (חלקים מהתא: שמאל, תחתית, רוחב, גובה). מי שמחליף את הלוגו מעדכן גם כאן — הטרקטור לוקח רק את המילה
-export const TURBO_WORD = [0.07, 0.36, 0.615, 0.46];
+// הלוגו של צוות טורבו (shared/turbo_logo.js) על לוח כהה. TURBO_WORD — איפה המילה לבדה בתוך התא הצדדי [שמאל, תחתית, רוחב, גובה],
+// חלקים של התא: משם הטרקטור גוזר אותה (mesh_tractor.js). מי שמזיז את הציור בתא מעדכן גם אותה
+const TBOX = [30, 4, 452, 248], TK = Math.min(TBOX[2] / LOGO.full[2], TBOX[3] / LOGO.full[3]);
+export const TURBO_WORD = [(TBOX[0] + (TBOX[2] - LOGO.full[2] * TK) / 2 + (LOGO.word[0] - LOGO.full[0]) * TK) / 512, 1 - (TBOX[1] + (LOGO.word[1] + LOGO.word[3] - LOGO.full[1]) * TK) / 256, (LOGO.word[2] * TK) / 512, (LOGO.word[3] * TK) / 256];
 function drawTurbo(g, ox, oy, rear) {
   const w = 512, h = 256;
   g.save();
   g.beginPath(); g.rect(ox, oy, w, h); g.clip();
   g.fillStyle = '#14161a'; g.fillRect(ox, oy, w, h);
-  // פס אלכסוני צהוב בפינה
-  g.fillStyle = '#ffc21a';
-  g.beginPath(); g.moveTo(ox, oy + h); g.lineTo(ox + 96, oy + h); g.lineTo(ox, oy + h - 96); g.fill();
-  g.beginPath(); g.moveTo(ox + w, oy); g.lineTo(ox + w - 96, oy); g.lineTo(ox + w, oy + 96); g.fill();
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
-  const big = (t, x, y, px, maxW, c) => turboText(g, t, x, y, px, maxW, c);
   if (rear) {
-    turboMark(g, ox + w / 2, oy + 74, 52);
-    big('טורבו', ox + w / 2, oy + 164, 82, 400, '#ffc21a');
-    big('תיקון · גרירה · משלוחים', ox + w / 2, oy + 224, 32, 400, '#ffffff');
+    turboLogo(g, ox + 24, oy + 4, w - 48, 200);
+    turboText(g, 'תיקון · גרירה · משלוחים', ox + w / 2, oy + 228, 34, 420, '#ffffff');
   } else {
-    turboMark(g, ox + w - 88, oy + 112, 60);
-    big('טורבו', ox + 190, oy + 104, 128, 280, '#ffc21a');
-    big('צוות טורבו · שירות', ox + 214, oy + 206, 46, 330, '#ffffff');
+    // פס אלכסוני צהוב בפינה
+    g.fillStyle = '#ffc21a';
+    g.beginPath(); g.moveTo(ox, oy + h); g.lineTo(ox + 52, oy + h); g.lineTo(ox, oy + h - 52); g.fill();
+    g.beginPath(); g.moveTo(ox + w, oy); g.lineTo(ox + w - 52, oy); g.lineTo(ox + w, oy + 52); g.fill();
+    turboLogo(g, ox + TBOX[0], oy + TBOX[1], TBOX[2], TBOX[3]);
   }
   g.restore();
 }
@@ -238,16 +234,12 @@ function drawBusSign(g, ox, oy, w, rear) {
   g.save();
   g.beginPath(); g.rect(ox, oy, w, h); g.clip();
   g.fillStyle = '#14161a'; g.fillRect(ox, oy, w, h);
-  const big = (t, x, y, px, maxW, c) => turboText(g, t, x, y, px, maxW, c, 1.25);
-  if (rear) {
-    turboMark(g, ox + w / 2, oy + 78, 56);
-    big('טורבו', ox + w / 2, oy + 194, 96, 290, '#ffc21a');
-  } else {
+  if (rear) turboLogo(g, ox + 8, oy + 20, w - 16, h - 40);
+  else {
     g.fillStyle = '#ffc21a';
     for (const [x, d] of [[0, 34], [48, 16], [78, 8]]) { g.beginPath(); g.moveTo(ox + x, oy + h); g.lineTo(ox + x + d, oy + h); g.lineTo(ox + x + d + 70, oy); g.lineTo(ox + x + 70, oy); g.fill(); }
-    turboMark(g, ox + w - 112, oy + 128, 84);
-    big('טורבו', ox + 330, oy + 104, 168, 340, '#ffc21a');
-    big('אוטובוסי העיר', ox + 312, oy + 214, 50, 330, '#ffffff');
+    turboLong(g, ox + 150, oy + 8, w - 166, 176);
+    turboText(g, 'אוטובוסי העיר', ox + 400, oy + 220, 50, 360, '#ffffff');
   }
   g.restore();
 }

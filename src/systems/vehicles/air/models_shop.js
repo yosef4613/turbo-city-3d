@@ -1,6 +1,7 @@
 // הדגמים של "טורבו אוויר": עיט (heli_tour), כתר (heli_exec), דרור (plane_twin), ברק (plane_jet).
 // הגאומטריה נבנית פעם אחת לסוג (מערכים שמורים) ומשוכפלת לכל כלי. קריאות ציור: צבע גוף, פרטים (פס/כהה/מתכת/פנים — צבע לקודקוד), זכוכית, לוגו, פנסים,
 // ועוד שני רוטורים/מדחפים — או דיסק מטושטש אחד במהירות מלאה. בסך הכול עד 7.
+import { turboLong, turboPlate, turboEmblem } from '../../../shared/turbo_logo.js';
 import * as THREE from 'three';
 import { Part, SIDE, bake, geom, ball } from './models_shop_kit.js';
 import { heliTour, heliExec } from './models_shop_heli.js';
@@ -74,15 +75,9 @@ export function drawLogo(cv, kind, aspect) {
   // הקנבס 256×128 נמתח על טלאי ביחס אחר — מתקנים כאן כדי שהציור לא יתעוות
   g.save(); g.translate(W / 2, H / 2); g.scale(W / H / aspect, 1);
   if (kind === 'turbo') {
-    let px = 100; const f = () => { g.font = `900 ${px}px "Heebo", "Rubik", "Arial Black", Arial, sans-serif`; }; f();
-    g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    const w = g.measureText('טורבו').width, room = H * aspect * 0.86; if (w > room) { px *= room / w; f(); }
-    g.lineWidth = px * 0.2; g.strokeStyle = '#14181c'; g.strokeText('טורבו', 0, 2); g.fillStyle = '#F5B700'; g.fillText('טורבו', 0, 2);
+    const a = H * aspect; turboPlate(g, -a * 0.49, -H * 0.49, a * 0.98, H * 0.98); turboLong(g, -a * 0.45, -H * 0.43, a * 0.9, H * 0.86);
   } else {
-    const R = H * 0.46; g.fillStyle = '#12293A'; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
-    g.strokeStyle = '#F5B700'; g.lineWidth = R * 0.12; g.beginPath(); g.arc(0, 0, R * 0.92, 0, 7); g.stroke();
-    g.fillStyle = '#F5B700'; for (let i = 0; i < 3; i++) { g.save(); g.rotate(i / 3 * Math.PI * 2); g.beginPath(); g.moveTo(-R * 0.05, 0); g.bezierCurveTo(-R * 0.26, -R * 0.3, -R * 0.2, -R * 0.68, R * 0.02, -R * 0.74); g.bezierCurveTo(R * 0.17, -R * 0.62, R * 0.14, -R * 0.3, R * 0.06, 0); g.fill(); g.restore(); }
-    g.beginPath(); g.arc(0, 0, R * 0.16, 0, 7); g.fill(); g.fillStyle = '#12293A'; g.beginPath(); g.arc(0, 0, R * 0.07, 0, 7); g.fill();
+    turboEmblem(g, 0, 0, Math.min(H, H * aspect) * 0.48);
   }
   g.restore();
 }

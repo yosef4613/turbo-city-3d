@@ -1,7 +1,7 @@
 // ספינת האוויר מבחוץ ומגדל העגינה (r9-sky): גוף אחד (קריאת ציור), שלט הלוגו משני הצדדים (קריאה), והמדחפים. רחוק — גוף דל יותר.
 import * as THREE from 'three';
 import { Geo, C, mesh, cloth } from '../kit.js';
-import { turboMark, turboText } from '../../../shared/turbo_mark.js';
+import { TURBO, turboLong, turboPlate, turboText } from '../../../shared/turbo_mark.js';
 import { BALLOON as B, CAB, MAST, DOCK, NAME } from './plan.js';
 
 const W = [0.93, 0.93, 0.9], NV = C('#12293A'), GD = C('#F5B700'), LG = C('#c3ccd0'), GL = C('#2a4a60'), RD = C('#D9362B'), BE = C('#2f6a9c');
@@ -21,7 +21,7 @@ export function shipGeo(hi) {
 }
 /** לוח הלוגו: מונח על המעטפת, משני הצדדים (האותיות תמיד לקריאה) */
 function logoGeo() { const P = [], N = [], U = [], I = [], n = 20, m = 8; for (const s of [-1, 1]) { const b = P.length / 3; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const t = 0.2 + 0.44 * (i / n), a = Math.PI / 2 + (j / m - 0.5) * 1.02, r = hull(t) + 0.07; P.push(s * Math.sin(a) * r, B.y - Math.cos(a) * r, -B.len / 2 + t * B.len); N.push(s * Math.sin(a), -Math.cos(a), 0); U.push(s < 0 ? i / n : 1 - i / n, j / m); if (i < n && j < m) { const q = b + i * (m + 1) + j, w = q + m + 1; if (s < 0) I.push(q, w, q + 1, w, w + 1, q + 1); else I.push(q, q + 1, w, q + 1, w + 1, w); } } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g; }
-function logoTex() { const c = document.createElement('canvas'); c.width = 1024; c.height = 288; const g = c.getContext('2d'); g.fillStyle = '#f4f4ee'; g.fillRect(0, 0, 1024, 288); g.fillStyle = '#F5B700'; g.fillRect(0, 262, 1024, 12); g.fillRect(0, 14, 1024, 12); turboMark(g, 850, 144, 92, '#F5B700', '#12293A'); turboText(g, 'טורבו', 420, 118, 168, 640, '#12293A', 1.4); turboText(g, 'העיר מלמעלה', 420, 222, 50, 520, '#D9362B', 1.2); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+function logoTex() { const c = document.createElement('canvas'); c.width = 1024; c.height = 288; const g = c.getContext('2d'); g.fillStyle = '#f4f4ee'; g.fillRect(0, 0, 1024, 288); g.fillStyle = '#F5B700'; g.fillRect(0, 262, 1024, 12); g.fillRect(0, 14, 1024, 12); turboPlate(g, 40, 34, 944, 220); turboLong(g, 344, 44, 620, 200); turboText(g, 'העיר מלמעלה', 196, 146, 52, 264, TURBO.white, 1.1); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 export function createShip() {
   const root = new THREE.Group(); root.name = 'sky-airship'; const hi = mesh(shipGeo(true), 'sky-airship-hull'), lo = mesh(shipGeo(false), 'sky-airship-far'), tex = logoTex(), lm = new THREE.MeshLambertMaterial({ map: tex, emissiveMap: tex, emissive: 0x000000 }), logo = mesh(logoGeo(), 'sky-airship-logo', lm); lm.name = 'sky-logo';
   const G = new Geo(); for (let i = 0; i < 4; i++) G.add(new THREE.BoxGeometry(0.26, 1.9, 0.05), { p: [0, 0, 0] }, C('#30363b')); G.p.length = 0; G.n.length = 0; G.c.length = 0; G.i.length = 0; for (const s of [-1, 1]) for (const z of [-5, 9]) { for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; G.add(new THREE.BoxGeometry(0.3, 3.7, 0.06), { p: [s * 8, 2.6, z + 1.9], r: [0, 0, a] }, C('#39434a')); } } const props = mesh(G.build(), 'sky-airship-props'); void props; root.add(hi, lo, logo, props); lo.visible = false;

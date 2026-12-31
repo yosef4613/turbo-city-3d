@@ -2,6 +2,7 @@
 // · המידות: ראש הפס y=0, החזית ב-‎−Z, הקורה עד ±L/2; המצמד בולט 0.45 מ' אל הרווח (gap 0.9) ונפגש שם עם המצמד של השכן.
 // · האטלס: REGION.freight ‏(512×512). רוב האריחים אפורים — הצבע מהקודקודים; השלטים והאף מצוירים בצבע.
 // · הלכלוך: AO בקודקודים (כהה למטה) ופסי נזילה מצוירים. החלונות — חורים אמיתיים (alphaTest) עם נהג בפנים.
+import { turboEmblem } from '../../shared/turbo_logo.js';
 import { FONT, REGION, inset, CELL, builder, sitter } from './train_kit.js';
 
 const [OX, OY] = REGION.freight, T = (x, y, w, h, p = 2) => inset(OX + x, OY + y, w, h, p);
@@ -72,7 +73,7 @@ export function paint(g, e) {
   rect(g, '#101417', 256, 352, 128, 80); g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.roundRect(263, 359, 114, 66, 9); g.fill(); g.restore();
   g.save(); g.beginPath(); g.roundRect(263, 359, 114, 66, 9); g.clip(); poly(g, '#a9cbdc', [362, 359], [377, 359], [377, 362], [349, 412], [334, 412]); poly(g, '#bcd9e6', [352, 359], [356, 359], [331, 404], [327, 404]); rect(g, '#33444f', 263, 359, 114, 7); g.restore();
   // הסמל של "טורבו", תיבת ציוד, השם על המכולה, הקיר הפנימי של התא, לוח פלדה מלוכלך
-  rect(g, OR, 0, 432, 80, 80); g.fillStyle = CR; g.beginPath(); g.arc(40, 472, 36, 0, 7); g.fill(); g.fillStyle = CH; g.beginPath(); g.arc(40, 472, 31, 0, 7); g.fill(); poly(g, YE, [47, 443], [21, 476], [37, 476], [31, 501], [59, 465], [43, 465]);
+  rect(g, OR, 0, 432, 80, 80); turboEmblem(g, 40, 472, 37);
   rect(g, '#a8a8a8', 80, 432, 96, 80); for (const [x, y, w, h] of [[84, 436, 40, 72], [128, 436, 44, 33], [128, 473, 44, 35]]) { rect(g, '#5b5b5b', x, y, w, h); rect(g, '#d0d0d0', x, y, w - 1.5, h - 1.5); rect(g, '#b0b0b0', x + 2, y + 2, w - 5, h - 5); } for (let i = 0; i < 6; i++) rect(g, '#4a4a4a', 90, 444 + i * 7, 28, 3.4); rect(g, '#e8c53a', 134, 442, 12, 10); rect(g, '#f4f4f4', 152, 480, 14, 9); grime(80, 432, 96, 80, 8, 0.4);
   g.clearRect(176, 432, 208, 48); txt(g, 'טורבו ליין', 280, 458, 46, '#fbf6ea', 200);
   rect(g, '#5a6268', 384, 432, 64, 64); rect(g, '#2b3136', 390, 440, 22, 40); rect(g, '#8d969c', 418, 440, 24, 16); rect(e, '#5e4526', 384, 432, 64, 64); rect(e, '#2a1c0e', 390, 440, 22, 40);

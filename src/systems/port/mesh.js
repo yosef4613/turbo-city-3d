@@ -3,6 +3,7 @@
 // המשותפת (BatchedMesh אחד). ראשית על הקרקע, חזית ‎-Z, ‏+X ימינה, מטרים.
 // geometry.userData.lamps (רשות) — גאומטריה קטנה של הפנסים בלבד, 4 מ"מ לפני הפנס המצויר, למי שרוצה לצייר אותם מוארים בלילה.
 // מידות שהציור צריך: RTG_DIM, SPREADER_TOP, TRAILER_DECK, CONT_DECK, STACKER_PIVOT.
+import { turboEmblem, turboWord } from '../../shared/turbo_logo.js';
 import * as THREE from 'three';
 import { CARGO_BRANDS } from '../traffic/ships_atlas.js';
 
@@ -443,10 +444,8 @@ export function createNumbers(max = 96) {
     wipe(x, y, 512, 128);
     if (i) { g.fillStyle = '#ffffff'; g.fillRect(x + 5, y + 5, 118, 118); }
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'ltr';
-    if (img) { const k = Math.min(106 / img.w, 106 / img.h), w = img.w * k, h = img.h * k; g.drawImage(img.bmp, x + 64 - w / 2, y + 64 - h / 2, w, h); } else if (!i) { // הסמל של טורבו: עיגול כהה, טבעת צהובה ו-T נטויה עם פסי מהירות
-      const X = x + 64, Y = y + 64; g.fillStyle = b.c; g.beginPath(); g.arc(X, Y, 59, 0, 7); g.fill(); g.strokeStyle = '#f5b700'; g.lineWidth = 7; g.beginPath(); g.arc(X, Y, 53, 0, 7); g.stroke();
-      g.fillStyle = '#ffffff'; g.beginPath(); for (const [a, c] of [[-22, -30], [36, -30], [32, -14], [15, -14], [4, 34], [-14, 34], [-3, -14], [-26, -14]]) g.lineTo(X + a, Y + c); g.fill();
-      g.fillStyle = '#f5b700'; for (let k = 0; k < 3; k++) g.fillRect(X - 38 + k * 3, Y - 4 + k * 13, 20 - k * 3, 6);
+    if (img) { const k = Math.min(106 / img.w, 106 / img.h), w = img.w * k, h = img.h * k; g.drawImage(img.bmp, x + 64 - w / 2, y + 64 - h / 2, w, h); } else if (!i) { // טורבו: הסמל, והמילה בלבן (הדיו צובע אותה)
+      turboEmblem(g, x + 64, y + 64, 60); turboWord(g, x + 134, y + 4, 372, 84, '#ffffff'); g.fillStyle = '#ffffff'; g.font = `800 34px ${FONT}`; g.direction = 'rtl'; g.fillText('מטענים', x + 320, y + 107, 366); g.direction = 'ltr'; return;
     } else {
       g.fillStyle = b.c; g.fillRect(x + 13, y + 13, 102, 102); g.fillStyle = '#ffffff'; g.font = `900 84px ${FONT}`; g.fillText(b.en[0], x + 64, y + 70);
     }
