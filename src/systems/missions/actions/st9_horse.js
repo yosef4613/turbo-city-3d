@@ -8,7 +8,7 @@ import { pic } from './st9_kit.js';
 import { tools, smooth, seen } from './st7_kit.js';
 import { createSpray, noYoni } from './ch4_wreck.js';
 import { clamp, dist, headingOf, wrap, fx, fz, easy, lose, won, keepFails, readFails, meter, hour, beast } from './st9_dkit.js';
-import { farmH, farmW, PENS } from '../../../shared/farm.js';
+import { farmH, farmL, farmW, PENS } from '../../../shared/farm.js';
 import { lakeEdge } from '../../../shared/north.js';
 
 const BLACK = ['#17151a', 0, '#0a090b', 0.35];
@@ -28,7 +28,7 @@ function fences(k) {
   const V = k.V, w = mat('#8d6a45', { r: 0.95, m: 0 }), w2 = mat('#a88457', { r: 0.95, m: 0 }), ids = [];
   FENCES.forEach((q, n) => {
     const rx = Math.cos(q.h), rz = Math.sin(q.h), g = new THREE.Group(), half = 13, log = n === 1; k.add(g);
-    if (log) { const L = cyl(0.42, 0.34, 17, w), y = k.ground(q.x, q.z); L.rotation.set(0, -q.h, Math.PI / 2 - 0.02, 'YXZ'); L.position.set(q.x, y + 0.4, q.z); g.add(L); for (let i = 0; i < 7; i++) { const b = cyl(0.07, 0.02, 1.5 + (i % 3) * 0.5, w), r = -7 + i * 2.3; b.position.set(q.x + rx * r, y + 0.95, q.z + rz * r); b.rotation.set(0.5 * (i % 2 ? 1 : -1), 0, 0.35); g.add(b); } }
+    if (log) { const L = cyl(0.38, 17, w), y = k.ground(q.x, q.z); L.rotation.set(0, -q.h, Math.PI / 2 - 0.02, 'YXZ'); L.position.set(q.x, y + 0.4, q.z); g.add(L); for (let i = 0; i < 7; i++) { const b = cyl(0.045, 1.5 + (i % 3) * 0.5, w), r = -7 + i * 2.3; b.position.set(q.x + rx * r, y + 0.95, q.z + rz * r); b.rotation.set(0.5 * (i % 2 ? 1 : -1), 0, 0.35); g.add(b); } }
     else for (let i = 0; i < 10; i++) { const r0 = -half + i * 2.6, r1 = r0 + 2.6, a = { x: q.x + rx * r0, z: q.z + rz * r0 }, b = { x: q.x + rx * r1, z: q.z + rz * r1 }, ya = k.ground(a.x, a.z), yb = k.ground(b.x, b.z), post = box(0.14, 1.25, 0.14, w); post.position.set(a.x, ya + 0.6, a.z); g.add(post); for (const y of [0.5, 0.98]) { const L = Math.hypot(2.6, yb - ya), o = box(L, 0.12, 0.06, w2); o.position.set((a.x + b.x) / 2, (ya + yb) / 2 + y, (a.z + b.z) / 2); o.rotation.set(0, -q.h, Math.atan2(yb - ya, 2.6), 'YXZ'); g.add(o); } }
     const hw = log ? 8 : half, d = log ? 0.4 : 0.12, id = 'm48-fence-' + n, P = [[-hw, -d], [hw, -d], [hw, d], [-hw, d]].map(([a, b]) => [q.x + rx * a + Math.sin(q.h) * b, q.z + rz * a - Math.cos(q.h) * b]); try { V.addStatic(P, k.ground(q.x, q.z) + 1.0, id, k.ground(q.x, q.z) - 0.5); ids.push(id); } catch { /* */ }
   });
@@ -75,7 +75,7 @@ function chaseStage(k) {
       if (s >= TOTAL - 4 && r.me > TOTAL - 34) { meter(null); return won(k); } return 'hold';
     },
     event(type) { if (type === 'horse:jump' && FENCES.some((g) => Math.hypot(g.x - E.pos().x, g.z - E.pos().z) < 12)) { jumped++; k.after(1.1, () => T.say('jump')); } },
-    target() { if (!booted) { const q = f(3, 166); return { x: q.x, z: q.z, radius: 6, label: 'האורווה' }; } if (mode === 'go') { if (dist(E.pos(), f(3, 164)) > 30 || !ride) { const q = f(3, 164); return { x: q.x, z: q.z, radius: 4, label: 'האורווה' }; } const g = f(PENS.horses.gate[1], PENS.horses.v0 - 1); return E.pos().z < f(0, PENS.horses.v0).z - 1 && dist(E.pos(), g) > 3 ? { ...g, radius: 2.2, label: 'שער החצר' } : { x: ride.x, z: ride.z, radius: 1.8, label: ride.name }; } if (!horseOf(k)) { const q = steed(k); return q ? { x: q.x, z: q.z, radius: 2, label: q.name } : null; } return { x: B.x, z: B.z, radius: 6, label: 'פחם' }; },
+    target() { if (!booted) { const q = f(3, 166); return { x: q.x, z: q.z, radius: 6, label: 'האורווה' }; } if (mode === 'go') { if (dist(E.pos(), f(3, 164)) > 30 || !ride) { const q = f(3, 164); return { x: q.x, z: q.z, radius: 4, label: 'האורווה' }; } const p = E.pos(), [pu, pv] = farmL(p.x, p.z), gu = PENS.horses.gate[1], v0 = PENS.horses.v0; if (pv < v0 + 1) { const near = Math.abs(pu - gu) < 0.9 && pv > v0 - 3; return { ...f(gu, near ? v0 + 2.2 : v0 - 1.8), radius: 0.7, label: 'שער החצר' }; } return { x: ride.x, z: ride.z, radius: 1.8, label: ride.name }; } if (!horseOf(k)) { const q = steed(k); return q ? { x: q.x, z: q.z, radius: 2, label: q.name } : null; } return { x: B.x, z: B.z, radius: 6, label: 'פחם' }; },
     objective: () => (mode === 'go' ? (E.pos().vid ? 'סע אל האורווה, ורד מהרכב' : ride && dist(E.pos(), ride) < 4 ? `E — עלה על ${ride.name}` : `לך אל ${ride ? ride.name : 'האורווה'}, ועלה עליה (E)`) : !horseOf(k) ? 'עלה בחזרה על ערמונית (E)' : 'דהר אחרי פחם'),
     help: () => 'W ו-Shift — דהירה. רווח — קפיצה מעל גדר, קצת לפני שמגיעים אליה.',
     save: () => keepFails(k, { on: mode === 'chase' ? 1 : 0, s: cp }),
@@ -89,7 +89,7 @@ function calmStage(k) {
   const { E, s, st, V, P } = k, T = tools(k); let booted = false, B = null, mode = 'off', t = 0, trust = 0, wary = 0, up = 0, gz = 3.2, ph = 'eat', shied = 0, run = null, apple = null, last = null, sp = 0, w0 = 0, end = false, lead = null;
   const spots = [LAKE9, { x: 1628, z: -326 }, { x: 1664, z: -320 }, { x: 1640, z: -325 }];
   function boot() {
-    booted = true; const d = st.stgData; readFails(k, d); day(E); noYoni(E, k.M); const q = spots[0]; B = beast(k, BLACK, { x: q.x, z: q.z, h: headingOf(1640 - q.x, -440 - q.z), k: 0.96 }); trust = 0; const p = E.pos(); if (dist(p, q) > 90 || (d && d.on)) { if (p.vid) P.exit(true); P.teleport(1674, -290, headingOf(q.x - 1674, q.z + 290)); } mode = E.pos().vid ? 'off' : 'near'; st.phase = mode; apple = new THREE.Group(); const a = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), mat('#c8321f', { r: 0.45, m: 0 })); a.userData.free = false; const l = cyl(0.006, 0.006, 0.04, mat('#5a3b20', { r: 0.9, m: 0 })); l.position.y = 0.06; apple.add(a, l); apple.visible = false; k.add(apple);
+    booted = true; const d = st.stgData; readFails(k, d); day(E); noYoni(E, k.M); const q = spots[0]; B = beast(k, BLACK, { x: q.x, z: q.z, h: headingOf(1640 - q.x, -440 - q.z), k: 0.96 }); trust = 0; const p = E.pos(); if (dist(p, q) > 90 || (d && d.on)) { if (p.vid) P.exit(true); P.teleport(1674, -290, headingOf(q.x - 1674, q.z + 290)); } mode = E.pos().vid ? 'off' : 'near'; st.phase = mode; apple = new THREE.Group(); const a = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), mat('#c8321f', { r: 0.45, m: 0 })); a.userData.free = false; const l = cyl(0.006, 0.04, mat('#5a3b20', { r: 0.9, m: 0 })); l.position.y = 0.06; apple.add(a, l); apple.visible = false; k.add(apple);
   }
   function shy(why) { shied++; ph = 'run'; up = 0; wary = 0; const p = E.pos(); let best = spots[1], bd = -1; for (const q of spots) { const d = dist(q, p); if (d > bd && dist(q, B) > 6) { bd = d; best = q; } } run = best; try { E.api('audio').play('neigh', { x: B.x, z: B.z, volume: 0.7 }); } catch { /* */ } T.say('scared', null, 7); void why; k.dirty(); }
   function hand() { // התפוח: יוסף מושיט, הסוס מתקרב לבד צעד אחד, ואוכל מהיד

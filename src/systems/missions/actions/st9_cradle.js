@@ -22,20 +22,24 @@ function bridgeStage(k) {
     A.W = (q, r, y = 0) => ({ x: A.x + A.ux * q - A.uz * r, y: A.y + y, z: A.z + A.uz * q + A.ux * r }); A.S = headingOf(-A.uz, A.ux); // דרומה, החוצה
   }
   function open() {
-    if (D().active() === 'twins_bridge') { boot(); return; } booted = 1; T.fade(true, 1); const R = city.rooms && city.rooms(); if (R && R.inside && R.inside()) R.exit(); if (E.pos().vid) P.exit(true);
+    if (D().active() === 'twins_bridge') { boot(); return; } booted = 1; T.fade(true, 1); if (E.pos().vid) P.exit(true); leave(0);
+  }
+  // הפנים עוד נטענים או פתוחים — מחכים, יוצאים, ורק אז עולים לגשר
+  function leave(n) {
+    const R = city.rooms && city.rooms(), q = R && R.state ? R.state() : 'out'; if (q !== 'out' && n < 200) { if (q === 'in') R.exit(); k.after(0.15, () => leave(n + 1)); return; }
     k.after(0.25, () => { D().open('twins_bridge', { spot: 'west' }); k.after(0.2, () => { boot(); T.fade(false, 600); }); });
   }
   const M = () => ({ steel: mat('#c9d2d8', { r: 0.4, m: 0.5 }), dark: mat('#39424b', { r: 0.6, m: 0.3 }), blue: mat('#2f6fae', { r: 0.6, m: 0.1 }), yel: mat('#f2b01e', { r: 0.6, m: 0 }), wood: mat('#9a7346', { r: 0.9, m: 0 }), rope: mat('#d9c08a', { r: 0.95, m: 0 }) });
   function line(m, r = 0.022) { const q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 5), m); q.userData.free = false; q.frustumCulled = false; const a = new THREE.Vector3(), b = new THREE.Vector3(), U = new THREE.Vector3(0, 1, 0); q.set = (u, v) => { a.set(u.x, u.y, u.z); b.set(v.x, v.y, v.z); const L = a.distanceTo(b) || 0.01; q.position.copy(a).add(b).multiplyScalar(0.5); q.scale.set(1, L, 1); b.sub(a).multiplyScalar(1 / L); q.quaternion.setFromUnitVectors(U, b); }; k.add(q); k.onDispose(() => q.geometry.dispose()); return q; }
   function boot() {
-    booted = 2; frame(); D().quiet(true); k.onDispose(() => D().quiet(false)); const m = M(), d = st.stgData; readFails(k, d); const ez = easy(k); G = createGusts(ez ? { calm: [6.5, 8.5], warn: 2.2, blow: 2, seed: 7 } : { calm: [4.4, 6.4], warn: 1.5, blow: 2.6, seed: 3 + (d && d.f | 0) });
+    booted = 2; try { E.api('ui').closeChoice(); } catch { /* */ } frame(); D().quiet(true); k.onDispose(() => D().quiet(false)); const m = M(), d = st.stgData; readFails(k, d); const ez = easy(k); G = createGusts(ez ? { calm: [6.5, 8.5], warn: 2.2, blow: 2, seed: 7 } : { calm: [4.4, 6.4], warn: 1.5, blow: 2.6, seed: 3 + (d && d.f | 0) });
     // העגלה: רצפה, מעקה, גלגלות, דלי ומגב
     C = new THREE.Group(); const add = (o, x, y, z) => { o.position.set(x, y, z); C.add(o); return o; }; add(box(3.4, 0.12, 1.0, m.steel), 0, 0, 0);
     for (const z of [-0.5, 0.5]) { for (const y of [0.55, 1.05]) add(box(3.4, 0.05, 0.05, y > 1 ? m.yel : m.steel), 0, y, z); add(box(3.4, 0.24, 0.03, m.blue), 0, 0.16, z); for (const x of [-1.67, 0, 1.67]) add(box(0.05, 1.05, 0.05, m.steel), x, 0.55, z); }
-    for (const x of [-1.67, 1.67]) { add(box(0.05, 0.05, 1.0, m.yel), x, 1.05, 0); add(box(0.08, 2.0, 0.08, m.dark), x, 1.0, 0); add(cyl(0.12, 0.12, 0.1, m.dark), x, 2.0, 0); } const pail = cyl(0.17, 0.13, 0.3, m.blue); add(pail, 0.25, 0.21, 0.18); add(box(0.5, 0.04, 0.04, m.dark), -0.2, 0.1, -0.3); C.rotation.order = 'YXZ'; k.add(C);
+    for (const x of [-1.67, 1.67]) { add(box(0.05, 0.05, 1.0, m.yel), x, 1.05, 0); add(box(0.08, 2.0, 0.08, m.dark), x, 1.0, 0); add(cyl(0.12, 0.1, m.dark), x, 2.0, 0); } const pail = cyl(0.15, 0.3, m.blue); add(pail, 0.25, 0.21, 0.18); add(box(0.5, 0.04, 0.04, m.dark), -0.2, 0.1, -0.3); C.rotation.order = 'YXZ'; k.add(C);
     cables = [line(m.dark, 0.018), line(m.dark, 0.018)]; rope = line(m.rope, 0.026);
     // הכננת: תוף וידית על הרצפה, וזרוע שיוצאת מהחלון
-    winch = new THREE.Group(); const w = (o, x, y, z) => { o.position.set(x, y, z); winch.add(o); return o; }; w(box(0.9, 0.1, 0.8, m.dark), 0, 0.05, 0); for (const x of [-0.36, 0.36]) w(box(0.08, 0.8, 0.5, m.yel), x, 0.45, 0); const drum = w(cyl(0.2, 0.2, 0.62, m.rope), 0, 0.62, 0); drum.rotation.z = Math.PI / 2; handle = new THREE.Group(); handle.position.set(0.44, 0.62, 0); const h1 = box(0.05, 0.42, 0.05, m.steel); h1.position.y = 0.2; const h2 = cyl(0.03, 0.03, 0.24, m.wood); h2.rotation.z = Math.PI / 2; h2.position.set(0.12, 0.4, 0); handle.add(h1, h2); winch.add(handle);
+    winch = new THREE.Group(); const w = (o, x, y, z) => { o.position.set(x, y, z); winch.add(o); return o; }; w(box(0.9, 0.1, 0.8, m.dark), 0, 0.05, 0); for (const x of [-0.36, 0.36]) w(box(0.08, 0.8, 0.5, m.yel), x, 0.45, 0); const drum = w(cyl(0.2, 0.62, m.rope), 0, 0.62, 0); drum.rotation.z = Math.PI / 2; handle = new THREE.Group(); handle.position.set(0.44, 0.62, 0); const h1 = box(0.05, 0.42, 0.05, m.steel); h1.position.y = 0.2; const h2 = cyl(0.03, 0.24, m.wood); h2.rotation.z = Math.PI / 2; h2.position.set(0.12, 0.4, 0); handle.add(h1, h2); winch.add(handle);
     const o = A.W(0, 1.05); winch.position.set(o.x, o.y, o.z); winch.rotation.y = -Math.atan2(A.uz, A.ux); k.add(winch); const arm = box(0.12, 0.12, 3.2, m.yel), q = A.W(0, 2.35, 2.35); arm.position.set(q.x, q.y, q.z); arm.rotation.y = winch.rotation.y; k.add(arm); const leg = box(0.1, 2.3, 0.1, m.yel), l = A.W(0, 0.95, 1.15); leg.position.set(l.x, l.y, l.z); leg.rotation.y = winch.rotation.y; k.add(leg);
     for (const id of ['gedalia', 'leizer']) { const v = cr(id === 'gedalia' ? -0.8 : 0.95, 0.1, 0.06); k.npc(id, { x: v.x, z: v.z, y: v.y, h: A.S + Math.PI }, { look: LOOKS9[id] }); follow(id); }
     { const a = A.W(-2.7, 1.15), b = A.W(-7.2, 0.4); k.npc('elyakim', { x: a.x, z: a.z, y: a.y, h: A.S }, { keep: true }); k.npc('yoni', { x: b.x, z: b.z, y: b.y, h: A.S + 1.6 }, { keep: true }); }

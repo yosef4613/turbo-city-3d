@@ -13,15 +13,15 @@ const ONLY = opt('only', 'm44,m45,m47,m48').split(','), STEP0 = +opt('step', 0),
 const ok = (n, c, i = '') => { res.push(!!c); console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
 const server = await serve(DIST, 0), browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const SMALL = { width: 192, height: 108 }, BIG = { width: 1280, height: 720 }, page = await browser.newPage({ viewport: SMALL }), errors = [];
-page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 400)); else if (/במה|נכש|stage/.test(m.text())) { console.log('   ⚠', m.text().slice(0, 500)); errors.push(m.text().slice(0, 200)); } }); page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 400)); else if (/במה|נכש|stage|שגיאה/.test(m.text())) { console.log('   ⚠', m.text().slice(0, 500)); errors.push(m.text().slice(0, 200)); } }); page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 await page.goto(server.url + `?test&rstill&nosave&flow&q=${opt('quality', 'low')}`); await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 240000 });
-await page.evaluate(() => { const T = window.__TC3D, I = T.input, held = {}; window.__k = { set(o) { for (const a of ['left', 'right', 'up', 'down', 'action', 'boost', 'handbrake', 'horn']) { const v = !!o[a]; if (!!held[a] !== v) { held[a] = v; v ? I.hold(a) : I.release(a); } } }, run(n) { for (let i = 0; i < n; i += 5) T.stepOnly(5); }, tap(a) { I.tap(a); T.stepOnly(2); } }; });
+await page.evaluate(() => { const T = window.__TC3D, I = T.input, held = {}; window.__k = { set(o) { for (const a of ['left', 'right', 'up', 'down', 'action', 'boost', 'handbrake', 'horn']) { const v = !!o[a]; if (!!held[a] !== v) { held[a] = v; v ? I.hold(a) : I.release(a); } } }, run(n) { for (let i = 0; i < n; i += 20) { T.simOnly(Math.min(20, n - i)); T.render(); } }, tap(a) { I.tap(a); T.stepOnly(2); } }; });
 const ev = (f, a) => page.evaluate(f, a);
 const st = () => ev(() => { const T = window.__TC3D, M = T.api('missions'), a = M.active(), p = T.api('player').position(), g = window.__st7; return { a: a && { id: a.id, step: a.stepId, phase: a.phase || '', obj: a.objective, target: a.target, intro: !!a.intro }, p: { x: p.x, z: p.z, y: p.y, h: p.heading, kmh: p.kmh || 0 }, vid: T.api('player').vehicle(), d: g && g.debug ? g.debug() : null, tod: T.api('core').time(), sim: (T.clock && T.clock.t) || (T.sim && T.sim()) || 0 }; });
 let nS = 0;
 async function shot(name) {
   if (!has('shots')) return; await page.setViewportSize(BIG);
-  await ev(() => new Promise((r) => requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); window.__TC3D.render(); window.__TC3D.render(); requestAnimationFrame(r); })));
+  await ev(() => new Promise((r) => requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); window.__TC3D.step(6); window.__TC3D.render(); requestAnimationFrame(r); })));
   try { await page.screenshot({ path: path.join(OUT, `${name}_${String(++nS).padStart(2, '0')}.jpg`), type: 'jpeg', quality: 80, timeout: 90000 }); } catch (e) { console.log('צילום נכשל', e.message.split('\n')[0]); } await page.setViewportSize(SMALL);
 }
 const io = { ev, st, shot, set: (o) => ev((o) => window.__k.set(o), o), run: (n) => ev((n) => window.__k.run(n), n), tap: (a) => ev((a) => window.__k.tap(a), a), bad: false, has };

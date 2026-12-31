@@ -3,7 +3,7 @@
 export const steer = (io, t, vmax, n = 30, o = {}) => io.ev(([t, vmax, n, o]) => {
   const T = window.__TC3D, A = T.api('player'); let d = 1e9;
   for (let i = 0; i < n; i++) { const p = A.position(), a = Math.atan2(t.x - p.x, -(t.z - p.z)) - p.heading, e = Math.atan2(Math.sin(a), Math.cos(a)); d = Math.hypot(t.x - p.x, t.z - p.z); const k = p.kmh || 0, v = Math.min(vmax, o.stop ? 2 + d * (o.stopK || 1.1) : vmax) * (Math.abs(e) > 0.9 ? 0.5 : 1);
-    window.__k.set({ up: k < v, down: k > v + (o.over || 4), right: e > 0.06, left: e < -0.06, boost: !!o.boost, handbrake: !!o.jump }); T.stepOnly(3); if (o.r && d < o.r) break; }
+    window.__k.set({ up: k < v, down: k > v + (o.over || 4), right: e > 0.06, left: e < -0.06, boost: !!o.boost, handbrake: !!o.jump }); T.simOnly(3); if (i % 6 === 5) T.render(); if (o.r && d < o.r) break; }
   window.__k.set({}); return d; }, [t, vmax, n, o]);
 export const walk = (io, t, r = 1, o = {}) => io.ev(([t, r, o]) => { const T = window.__TC3D, P = T.api('player'), cam = T.api('render').camera(); let d = 0, still = 0, last = null;
   for (let i = 0; i < (o.n || 200); i++) { const p = P.position(), dx = t.x - p.x, dz = t.z - p.z; d = Math.hypot(dx, dz); if (d < r) break; const e = cam.matrixWorld.elements, yaw = Math.atan2(-e[8], e[10]), a = Math.atan2(dx, -dz) - yaw + (still > 20 ? (still % 160 < 80 ? 1.2 : -1.2) : 0);
@@ -66,7 +66,7 @@ const m47 = { at: [1640, 1268], async play(s, io) {
 const m48 = { at: [1878, 236], async play(s, io) {
   const d = s.d; if (!d) return false;
   if (s.a.step === 'm48.s1') {
-    if (d.mode === 'go') { if (!d.ride) { await io.run(30); return true; } const D = await walk(io, s.a.target || d.ride, 1.4, { n: 140 }); if (Math.hypot(s.p.x - d.ride.x, s.p.z - d.ride.z) < 3 || (globalThis.g48 = (globalThis.g48 || 0) + 1) > 14) { await io.tap('use'); await io.run(20); if (!(await io.st()).vid) await io.ev((id) => { const H = window.__TC3D.api('farm').herd(); H.steeds.mount(H.rules.S.list.find((q) => q.id === id)); }, d.ride.id); } void D; return true; }
+    if (d.mode === 'go') { if (!d.ride) { await io.run(30); return true; } const D = await walk(io, s.a.target || d.ride, 0.6, { n: 25 }); if (Math.hypot(s.p.x - d.ride.x, s.p.z - d.ride.z) < 3 || (globalThis.g48 = (globalThis.g48 || 0) + 1) > 60) { await io.tap('use'); await io.run(20); if (!(await io.st()).vid) await io.ev((id) => { const H = window.__TC3D.api('farm').herd(); H.steeds.mount(H.rules.S.list.find((q) => q.id === id)); }, d.ride.id); } void D; return true; }
     if (!s.vid) { await io.tap('use'); await io.run(30); return true; } if (io.bad) { await io.run(120); return true; }
     const F = d.fences.find((q) => q - d.me > 0 && q - d.me < 7.5); await steer(io, s.p.x > 1896 && s.p.z > 252 ? (s.p.z > 262.5 ? (Math.abs(s.p.x - 1910.3) < 1.6 ? { x: 1910.1, z: 259 } : { x: 1910.6, z: 267 }) : { x: 1892, z: 261.7 }) : d.next, 60, F ? 3 : 10, { boost: true, jump: !!F }); if (F) await once(io, 'm48_jump' + Math.round(F)); else if (d.gap < 40) await once(io, 'm48_run' + Math.floor(d.me / 100)); return true;
   }

@@ -44,8 +44,8 @@ function leadStage(k) {
   // עמוד החשמל שנפל על הדרך הקצרה, עם שני פנסי אזהרה; ומכסה אור מאחורי המכלית
   let warn = [], tail = null, beam = null;
   function props() {
-    const g = new THREE.Group(), w = mat('#6b4d33', { r: 0.95, m: 0 }), p = W(18, 107), y = k.ground(p.x, p.z), pole = cyl(0.17, 0.13, 11, w); pole.rotation.z = Math.PI / 2 - 0.05; pole.position.set(0, 0.35, 0); const arm = box(0.14, 0.14, 2.2, w); arm.position.set(-4.4, 0.62, 0); g.add(pole, arm);
-    for (const x of [-3.4, 3.2]) { const c = cyl(0.03, 0.24, 0.62, mat('#e8641b', { r: 0.7, m: 0 })); c.position.set(x, 0.31, -2.4); g.add(c); } g.position.set(p.x, y, p.z); g.rotation.y = -0.55; k.add(g);
+    const g = new THREE.Group(), w = mat('#6b4d33', { r: 0.95, m: 0 }), p = W(18, 107), y = k.ground(p.x, p.z), pole = cyl(0.15, 11, w); pole.rotation.z = Math.PI / 2 - 0.05; pole.position.set(0, 0.35, 0); const arm = box(0.14, 0.14, 2.2, w); arm.position.set(-4.4, 0.62, 0); g.add(pole, arm);
+    for (const x of [-3.4, 3.2]) { const c = cyl(0.135, 0.62, mat('#e8641b', { r: 0.7, m: 0 })); c.position.set(x, 0.31, -2.4); g.add(c); } g.position.set(p.x, y, p.z); g.rotation.y = -0.55; k.add(g);
     for (const x of [-3.4, 3.2]) { const q = k.add(glow(0xff8a2a, 1.6, 0.9)); q.position.set(p.x + x, y + 0.9, p.z - 2.4); warn.push(q); }
     tail = k.add(pool(0xffd9a0, 5.5, 0)); beam = k.add(pool(0xffe9c0, 2.6, 0));
     k.npc('safari_vet', { ...W(-8.6, -93), h: 1.6 }, { look: 'medic' });
@@ -54,7 +54,7 @@ function leadStage(k) {
   function drive() { mode = 'lead'; st.phase = 'c' + cp; st.req = null; crew(k, truck, ['elyakim']); if (k.N) { if (!k.N.get('yoni')) k.npc('yoni', { x: el[N5 - 1].x, z: el[N5 - 1].z, h: 0 }, { keep: true }); yTrail = { ...crumb(GAP + N5 * STEP + 6), h: at(s).h, v: 0 }; k.N.follow('yoni', () => ({ x: yTrail.x, z: yTrail.z, heading: yTrail.h, state: yTrail.v > 0.2 ? 'walk' : 'stand', speed: yTrail.v })); } T.say('follow'); k.dirty(); }
   // עומדים — מסתכלים אחורה: העדר מגיע בתוך האור. נוסעים — המצלמה הרגילה
   let back = 0, peek = 5; function mirror(dt, v, kmh) {
-    peek = Math.max(0, peek - dt); const want = mode === 'lead' && (peek > 0 || (kmh < 1.5 && !(E.input && (E.input.down('up') || E.input.down('down'))))); back = want ? back + dt : 0; if (back > (peek > 0 ? 0.05 : 0.9)) { k.bk = true; const h = v.heading, g = k.ground(v.x, v.z), r = k.t * 0.02; T.hold({ x: v.x + fx(h) * 6.4 - Math.cos(h) * (4.3 + Math.sin(r)), y: g + 2.6, z: v.z + fz(h) * 6.4 - Math.sin(h) * (4.3 + Math.sin(r)), lx: v.x - fx(h) * 14, ly: g + 1.7, lz: v.z - fz(h) * 14, fov: 52 }); } else if (k.bk) { k.bk = false; k.cam(null); }
+    peek = Math.max(0, peek - dt); const want = mode === 'lead' && (peek > 0 || (kmh < 1.5 && !(E.input && (E.input.down('up') || E.input.down('down'))))); back = want ? back + dt : 0; if (back > (peek > 0 ? 0.05 : 0.9)) { k.bk = true; const h = v.heading, g = k.ground(v.x, v.z), r = k.t * 0.02; T.hold({ x: v.x + fx(h) * 6.4 - Math.cos(h) * (5.6 + Math.sin(r)), y: g + 3, z: v.z + fz(h) * 6.4 - Math.sin(h) * (5.6 + Math.sin(r)), lx: v.x - fx(h) * 14 - Math.cos(h) * 1.2, ly: g + 1.7, lz: v.z - fz(h) * 14, fov: 52 }); } else if (k.bk) { k.bk = false; k.cam(null); }
   }
   // --- העדר ---
   function herd(dt, p, moving) {
@@ -72,12 +72,12 @@ function leadStage(k) {
   }
   // --- אצל האריות: מנוע ופנסים כבויים, המכלית מתגלגלת לבד לאט, והעדר אחריה. האריות משני הצדדים מסתובבים ומסתכלים ---
   function dim() {
-    dark = { t: 0, s0: s, drv: createDriver(PATH.map((q) => [q.x, q.z]), { speed: 1.9, startS: s }) }; mode = 'dark'; st.phase = 'dark'; T.say('lions'); k.lock(true); V.setLights(truck, false); k.sound('click');
+    dark = { t: 0, s0: s, drv: createDriver(PATH.map((q) => [q.x, q.z]), { speed: 1.9, startS: s }) }; mode = 'dark'; st.phase = 'dark'; T.say('lions'); k.lock(true); k.cinema(true); V.setLights(truck, false); k.sound('click');
     lions.forEach((a, i) => { const c = at(s + 9 + i * 6.5), side = (i % 2 ? 1 : -1) * (7.2 + (i % 3)), x = c.x + Math.cos(c.h) * side, z = c.z + Math.sin(c.h) * side; Object.assign(a, { x, z, dirty: true, B: i === 1 ? 1 : 0, wantB: i === 1 ? 1 : 0, yaw: Math.PI - (c.h - (side > 0 ? Math.PI / 2 : -Math.PI / 2)) }); a.goal = { x, z, r: 1, B: i === 1 }; });
     { const a = lions[4], c = at(s + 24), q = { x: c.x + Math.cos(c.h) * 13, z: c.z + Math.sin(c.h) * 13 }; if (a) { Object.assign(a, { x: q.x, z: q.z, B: 0, wantB: 0 }); a.goal = { x: c.x - Math.cos(c.h) * 11, z: c.z - Math.sin(c.h) * 11, v: 1.35, r: 0.8 }; } } k.dirty();
   }
   function shotDark() { // קודם אחורה, אל עיני הפילים; באמצע קדימה, אל האריות; ושוב אחורה
-    const v = V.get(truck), h = v.heading, g = k.ground(v.x, v.z), S1 = dark.t > 5.4 && dark.t < 12.5; if (S1) T.hold({ x: v.x - fx(h) * 1.5 - Math.cos(h) * 3.4, y: g + 2.9, z: v.z - fz(h) * 1.5 - Math.sin(h) * 3.4, lx: v.x + fx(h) * 17, ly: g + 0.9, lz: v.z + fz(h) * 17, fov: 54 }); else T.hold({ x: v.x + fx(h) * 7 + Math.cos(h) * 4.2, y: g + 2.4, z: v.z + fz(h) * 7 + Math.sin(h) * 4.2, lx: v.x - fx(h) * 13, ly: g + 1.9, lz: v.z - fz(h) * 13, fov: 50 });
+    const v = V.get(truck), h = v.heading, g = k.ground(v.x, v.z), S1 = dark.t > 5.4 && dark.t < 12.5; if (S1) T.hold({ x: v.x - fx(h) * 1.5 - Math.cos(h) * 3.4, y: g + 2.9, z: v.z - fz(h) * 1.5 - Math.sin(h) * 3.4, lx: v.x + fx(h) * 17, ly: g + 0.9, lz: v.z + fz(h) * 17, fov: 54 }); else T.hold({ x: v.x + fx(h) * 7 + Math.cos(h) * 5.8, y: g + 2.9, z: v.z + fz(h) * 7 + Math.sin(h) * 5.8, lx: v.x - fx(h) * 14 + Math.cos(h) * 1.6, ly: g + 1.8, lz: v.z - fz(h) * 14 + Math.sin(h) * 1.6, fov: 48 });
   }
   function stepDark(dt) {
     dark.t += dt; const I = E.input, v = V.get(truck), noisy = I && (I.down('up') || I.down('horn') || I.down('boost')), total = 17; if (noisy && !dark.done) fear = clamp(fear + dt * (easy(k) ? 0.16 : 0.34)); else fear = clamp(fear - dt * 0.04);
@@ -85,7 +85,7 @@ function leadStage(k) {
     if (dark.t > 0.8) shotDark(); if (dark.t > 6 && !dark.roar) { dark.roar = true; try { E.api('audio').play('roar', { volume: 0.32 }); } catch { /* */ } }
     meter({ label: fear > 0.3 ? 'הם שומעים אותך' : 'בשקט. לא נוגעים בכלום', k: fear > 0.3 ? fear : clamp(dark.t / total), color: fear > 0.3 ? '#e5533d' : '#7f9fd0', hint: '' }); if (dark.t > total && !dark.done && !k.busy()) { dark.done = true; k.dirty(); }
   }
-  function wake() { mode = 'lead'; back = 0; cp = 3; st.phase = 'after'; k.lock(false); k.cam(null); V.setLights(truck, null); dark.off = true; meter(null); k.sound('ding'); for (const a of lions) if (a.goal) { a.goal.x = a.x; a.goal.z = a.z; } k.after(6, () => { for (const a of lions) a.goal = null; }); k.dirty(); }
+  function wake() { mode = 'lead'; back = 0; cp = 3; st.phase = 'after'; k.cinema(false); k.lock(false); k.cam(null); V.setLights(truck, null); dark.off = true; meter(null); k.sound('ding'); for (const a of lions) if (a.goal) { a.goal.x = a.x; a.goal.z = a.z; } k.after(6, () => { for (const a of lions) a.goal = null; }); k.dirty(); }
   return {
     reopen: true,
     tick(dt) {
@@ -122,7 +122,7 @@ function leadStage(k) {
     exit() { meter(null); T.hint([], null); st.req = undefined; if (truck) { try { V.setLights(truck, null); } catch { /* */ } } if (k.N && k.N.get('yoni')) k.N.follow('yoni', null); if (mode === 'home' || mode === 'done') { if (E.pos().vid === truck) P.exit(true); } },
     debug: () => ({ mode, s: Math.round(s), total: Math.round(TOTAL), fear: +fear.toFixed(2), cp, calf: !!calf, ready: !!k.ready && !dark, dk: dark ? (dark.done ? 2 : 1) : 0, gap: el[0] && truck && V.get(truck) ? Math.round(dist(el[0], V.get(truck))) : 0, truck, next: at(Math.min(TOTAL, s + 13)), easy: easy(k) }),
   };
-  function scare() { if (bolt > 0) return; bolt = 2.6; meter(null); k.lock(false); k.cam(null); try { V.setLights(truck, null); E.api('audio').play('elephant', { x: el[0].x, z: el[0].z, volume: 1 }); } catch { /* */ } T.say('noise', null, 6); const v = V.get(truck); el.forEach((a, i) => { const h = headingOf(a.x - v.x, a.z - v.z) + (i - 2) * 0.35; a.goal = { x: a.x + fx(h) * 16, z: a.z + fz(h) * 16, v: 4.2, r: 1 }; }); }
+  function scare() { if (bolt > 0) return; bolt = 2.6; meter(null); k.cinema(false); k.lock(false); k.cam(null); try { V.setLights(truck, null); E.api('audio').play('elephant', { x: el[0].x, z: el[0].z, volume: 1 }); } catch { /* */ } T.say('noise', null, 6); const v = V.get(truck); el.forEach((a, i) => { const h = headingOf(a.x - v.x, a.z - v.z) + (i - 2) * 0.35; a.goal = { x: a.x + fx(h) * 16, z: a.z + fz(h) * 16, v: 4.2, r: 1 }; }); }
   function tick0() { return false; }
 }
 
