@@ -176,7 +176,7 @@ export async function openGame(o = {}) {
   // מחכים עד שמפתח המצב משתנה
   h.waitChange = async (max = 60 * 60) => {
     const k0 = await ev(() => window.__H.key()); let n = 0;
-    while (n < max) { await h.step(30); n += 30; if (h.scenePics && n % 210 === 0) await h.shot('mid_' + k0.replace(/\|+/g, '_')); if ((await ev(() => window.__H.key())) !== k0) return n; }
+    while (n < max) { await h.step(30); n += 30; if (h.scenePics && n % (h.pics || 210) === 0) await h.shot('mid_' + k0.replace(/\|+/g, '_')); if ((await ev(() => window.__H.key())) !== k0) return n; }
     return n;
   };
   h.save = () => ev(() => window.__TC3D.save('test'));

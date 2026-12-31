@@ -4,7 +4,7 @@ import { nroad } from '../../../src/shared/north.js';
 import '../../../src/shared/terrain.js';
 export async function makeMoves(h, { has = () => false } = {}) {
 const ev = h.ev, console = { log: (...q) => h.log(...q) }, help = (t) => h.note('עזרתי לשחקן: ' + t);
-const install = () => ev(() => { const H = window.__H, T = window.__TC3D; if (window.__k) return; const keys = ['left', 'right', 'up', 'down', 'action', 'boost', 'handbrake']; window.__k = { set(o) { for (const a of keys) o[a] ? H.hold(a) : H.release(a); }, run(n) { for (let i = 0; i < n; i += 5) H.step(5); }, tap(a) { H.tap(a, 3); } }; });
+const install = () => ev(() => { const H = window.__H, T = window.__TC3D; if (window.__k) return; const keys = ['left', 'right', 'up', 'down', 'action', 'boost', 'handbrake']; let kn = 0; window.__k = { set(o) { if (++kn % 40 === 0) H.off(); for (const a of keys) o[a] ? H.hold(a) : H.release(a); }, run(n) { for (let i = 0; i < n; i += 5) H.step(5); }, tap(a) { H.tap(a, 3); } }; });
 let acc = 0; const run = async (n) => { await ev((n) => window.__k.run(n), n); if ((acc += n) >= 60) { acc = 0; await h.pull(); } };
 const set = (o) => ev((o) => window.__k.set(o), o), tap = async (a) => { await ev((a) => window.__k.tap(a), a); await h.pull(); }, shot = (n) => h.shot(n);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -17,7 +17,7 @@ async function walk(t, r = 1) {
       const q = P.position(); if (last && Math.hypot(q.x - last.x, q.z - last.z) < 0.02) still += 4; else still = Math.max(0, still - 1); last = q; }
     window.__k.set({}); return d; }, [t, r]);
 }
-let nScope = 0;
+let nScope = 0, far2 = false;
 async function play7(s, bad) {
   const d = s.d;
   if (s.a.step === 'm31.s2' && d && d.mode === 'aim') {
@@ -39,20 +39,20 @@ async function play7(s, bad) {
     const e = wrap(h - b.h); await set({ ...o, right: e > 0.06, left: e < -0.06 }); await run(3); return true;
   }
   // --- m34: סירה וכננת ---
-  if (s.a.step === 'm34.s2' && d && d.mode === 'sail' && s.vid) { // כמו מי שרואה את החוף ומקיף אותו; ליד התורן עוצרים
-    const w = d.way, D = Math.hypot(w.x - s.p.x, w.z - s.p.z);
-    // מלון המפרש יושב על המים ב-(784,1700), והקו אל הנקודה עובר דרכו: מקיפים אותו, כמו מי שרואה מגדל לפניו
-    if (d.n === 0) { if (s.p.z < 1545) await h.driveTo({ x: 775, z: 1560 }, { stopShort: 4, speed: 14, max: 60 * 60 }); else await h.driveTo(w, { pts: [[s.p.x, s.p.z], [705, 1630], [712, 1690]], stopShort: 2, speed: 12, max: 60 * 40 }); return true; }
-    if (d.n === 1 && s.p.z < 1850) { await h.driveTo(w, { pts: [[s.p.x, s.p.z], ...(s.p.z < 1720 ? [[690, 1650], [684, 1720]] : []), [690, 1790], [w.x, w.z]], stopShort: 25, speed: 13, max: 60 * 90 }); return true; }
-    if (D > 45) { await h.driveTo(w, { stopShort: 25, speed: 15, max: 60 * 60 }); return true; }
+  if (s.a.step === 'm34.s2' && d && d.mode === 'sail' && s.vid) { // ישר לפי החץ, כמו שחקן שסומך עליו
+    const w = d.way, D = Math.hypot(w.x - s.p.x, w.z - s.p.z), last = d.n === (d.last ?? 3) || /התורן|הנשר/.test(w.label || '');
+    if (D > 45) { await h.driveTo(w, { pts: [[s.p.x, s.p.z], [w.x, w.z]], stopShort: 25, speed: 15, max: 60 * 45 }); return true; }
     const v = await ev(() => { const T = window.__TC3D, v = T.api('vehicles').get(T.api('player').vehicle()); return v && { h: v.heading, s: v.speed }; }); if (!v) return false;
-    const e = wrap(Math.atan2(w.x - s.p.x, -(w.z - s.p.z)) - v.h); await set({ up: v.s < 5, down: d.n === 2 && D < 30 && v.s > 3, right: e > 0.08, left: e < -0.08 }); await run(6); return true;
+    const e = wrap(Math.atan2(w.x - s.p.x, -(w.z - s.p.z)) - v.h); await set({ up: v.s < (last ? 5 : 10), down: last && D < 30 && v.s > 3, right: e > 0.08, left: e < -0.08 }); await run(6); return true;
   }
   if (s.a.step === 'm34.s3' && d && d.mode === 'lift') { const w = d.wave; await set({ action: bad ? true : !(w.on || w.soon) }); await run(6); return true; }
   // --- m35: מסוק עם מטען ---
-  if (s.a.step === 'm35.s2' && d && d.s && /hook|fly|place/.test(d.mode)) {
-    const q = d.s, L = d.L, to = d.mode === 'hook' ? d.cradle : d.site, dx = to.x - (d.mode === 'place' ? q.x : q.x), dz = to.z - q.z, D = Math.hypot(dx, dz), o = {};
-    const wantY = d.mode === 'hook' ? d.cradle.y + d.LH + 7 : d.mode === 'fly' ? (D > 700 ? 60 : d.top + d.LH + d.ROPE + 12) : d.top + d.LH + d.ROPE + (D < 2.5 && L.a < 0.12 ? 0.4 : 5);
+  const longWay = has('long'); if (d && d.road === 'long' && d.s && Math.hypot(d.s.x - d.way.long2.x, d.s.z - d.way.long2.z) < 65) far2 = true;
+  if (s.a.step === 'm35.s2' && d && d.mode === 'cut') { await set({}); await run(10); return true; }
+  if (s.a.step === 'm35.s2' && d && d.gust > 0 && d.gust < 5.8 && !bad) { const v = await ev((id) => { const v = window.__TC3D.api('vehicles').get(id); return v ? v.speed : 0; }, d.s.vid); await set({ down: v > 1.5, up: v < -1.5 }); await run(4); return true; }
+  if (s.a.step === 'm35.s2' && d && d.s && /hook|fly|hill|place/.test(d.mode)) {
+    const q = d.s, L = d.L, to = d.mode === 'hook' ? d.cradle : d.mode === 'hill' && (d.road !== 'short') && !(d.road === 'long' && Math.hypot(q.x - d.way.long2.x, q.z - d.way.long2.z) < 65) && !far2 ? (!d.road ? (longWay ? d.way.long : d.way.short) : d.way.long2) : d.site, dx = to.x - (d.mode === 'place' ? q.x : q.x), dz = to.z - q.z, D = Math.hypot(dx, dz), o = {};
+    const wantY = d.mode === 'hook' ? d.cradle.y + d.LH + 7 : d.mode === 'fly' ? 60 : d.mode === 'hill' ? Math.max(q.y - q.agl + 32, d.top + d.LH + d.ROPE + 12 - D * 0.12) : d.top + d.LH + d.ROPE + (D < 2.5 && L.a < 0.12 ? 0.4 : 5);
     const h = Math.atan2(dx, -dz), e = D > 5 ? wrap(h - q.heading) : 0, v = q.kmh / 3.6, f = Math.sin(q.heading) * dx - Math.cos(q.heading) * dz, want = Math.max(-3, Math.min(bad ? 30 : 16, f * 0.22));
     o.right = e > 0.06; o.left = e < -0.06; const vf = await ev((id) => { const v = window.__TC3D.api('vehicles').get(id); return v ? v.speed : 0; }, q.vid);
     if (Math.abs(e) < 0.7 || D < 5) { o.up = vf < want - 0.3; o.down = vf > want + 0.5; } o.boost = q.y < wantY - 0.6 && q.vs < 3.5; o.handbrake = q.y > wantY + 0.7 && q.vs > -(q.y - wantY > 8 ? 4 : 1.2); void v;

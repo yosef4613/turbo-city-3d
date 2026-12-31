@@ -8,24 +8,22 @@ import { makeMoves } from './ch78_moves.mjs';
 const av = process.argv, has = (k) => av.includes('--' + k), arg = (k, d) => (av.find((a) => a.startsWith('--' + k + '=')) || '').slice(k.length + 3) || d, t0 = Date.now();
 const h = await openGame({ dist: arg('dist'), shots: arg('shots', null), params: '&flow' }), keep = arg('keep', '');
 h.scenePics = !has('nopics');
-const mv = await makeMoves(h), num = (id) => +id.slice(1);
+const mv = await makeMoves(h, { has }), num = (id) => +id.slice(1);
 let from = num(arg('from', 'm31')); const upto = num(arg('upto', 'm42'));
 const sysErr = () => h.ev(() => Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.map((x) => x.phase + ' ' + x.error).join('; ')));
 const seenErr = new Set(), errs = async (id) => { for (const e of await sysErr().catch(() => [])) if (!seenErr.has(e)) { seenErr.add(e); h.note(`${id}: שגיאת מערכת — ${e}`); } };
 const act0 = h.act; let badN = 0, lastMode = '';
 h.act = async (s, a, same) => {
   const k0 = await h.ev(() => window.__H.key()); let used = false, t = 0;
+  if (/^m42/.test(a.stepId) && a.need && s.vid) { await h.exitCar(); return; } if (/^m42/.test(a.stepId) && a.need) { await act0(s, a, same); return; } // "חזור אל הכפית"
   for (let i = 0; i < 400; i++) {
     const bad = has('clumsy') && badN < 25; const r = await mv.act(bad); if (!r) break; used = true; if (bad) badN++;
     const q = await mv.st(), m = q.d && q.d.mode; if (m && a.stepId + m !== lastMode) { lastMode = a.stepId + m; h.log('      ▸ ' + m + ' "' + (q.a ? q.a.obj : '') + '" ' + JSON.stringify(q.d).slice(0, 120)); await h.shot(a.stepId + '_' + m); } else if (++t % 70 === 0) await h.shot(a.stepId + '_mid');
     if ((await h.ev(() => window.__H.key())) !== k0) break;
   }
   if (!used && await h.ev(() => [...document.querySelectorAll('*')].some((e) => !e.children.length && /הרכב תקוע/.test(e.textContent) && e.checkVisibility && e.checkVisibility({ checkOpacity: true })))) { h.log('      R — הרכב תקוע, חוזרים לכביש'); await h.tap('radio'); await h.step(90); }
-  if (!used && a.stepId === 'm33.s2' && s.vid) { await h.exitCar(); return; } // "F — הנח" לא עובד מתוך רכב, והמשחק לא אומר לצאת
-  // הסימון "הכניסה לרציף" נמצא מעבר לפס מים; עולים על הרציף מהשורש שלו
-  if (!used && a.stepId === 'm34.s2' && !s.vid && a.target && a.target.label === 'הכניסה לרציף' && s.p.x > 935 && s.p.x < 962) { await h.walkTo({ x: 938, z: 1185.4 }, { near: 1, max: 900 }); }
-  // המשימה מתחילה על הטיילת, ומעקה מפריד בינה לבין הכביש שעליו עובר קו הניווט: נוסעים ישר על הטיילת
-  if (!used && /^m3[45]\.s1$/.test(a.stepId) && s.vid && a.target && s.p.z > 1210 && s.p.x < 1080) { await h.driveTo(a.target, { pts: [[s.p.x, s.p.z], [1058, 1300], [1046, 1220], [a.target.x, a.target.z]], max: 60 * 40 }); return; }
+  
+  if (!used && /^צא מהרכב/.test(a.objective || '') && s.vid) { await h.exitCar(); return; }
   if (!used && /^עלה ל.*\(E\)/.test(a.objective || '') && a.target) { if (s.vid) await h.exitCar(); const v = await h.ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 8), a.target); if (v) await h.enterCar(v); return; }
   if (!used && a.target && s.vid && s.v.kind !== 'boat' && !a.need && Math.hypot(a.target.x - s.p.x, a.target.z - s.p.z) > (a.target.radius || 10)) { const r = await h.driveTo(a.target, { stopShort: 3, max: 60 * 45 }); if (r.ticks > 30) return; }
   if (!used) await act0(s, a, same);
@@ -46,6 +44,7 @@ for (let n = from; n <= upto; n++) {
   h.log(`   גשר אל ${id}: ${w / 60} שנ׳, ${s.a ? 'פעילה ' + s.a.id : 'לא התחילה לבד'}`);
   const running = !!(s.a && s.a.id === id);
   const onStep = async (hh, s, k) => {
+    h.pics = /^m33.s5.talk|^m42.s5|^m36.s2/.test(k) ? 90 : 210;
     steps++; if (!s.a || s.a.intro) return false;
     if (has('stars')) { await h.ev(() => window.__TC3D.api('police').setWanted(2, 'test')); await h.step(30); }
     if (has('saves') && !saved.has(s.a.stepId + (s.a.phase || ''))) { saved.add(s.a.stepId + (s.a.phase || '')); const dbg = () => h.ev(() => { try { return JSON.stringify(window.__st7.debug()).slice(0, 130); } catch { return ''; } }), d0 = await dbg(); const b = await h.status(), fresh = steps % 2 === 0; await h.reload(fresh); await mv.install(); let c = await h.status(); if (!c.a) { await h.tap('mission'); await h.step(60); c = await h.status(); }
@@ -63,6 +62,7 @@ for (let n = from; n <= upto; n++) {
   try { out.push(await h.play(id, { running, force: !running, from: force || undefined, onStep, patience: 90, maxFails: 4 })); } catch (e) { h.note(`${id}: חריגה ${e.stack.slice(0, 300)}`); break; }
   await errs(id);
   if (!out.at(-1).ok) h.note(`${id}: הושלמה בפקודה, לא במקשים`);
+  h.log('   ★ ' + await h.ev(() => { const T = window.__TC3D, c = T.api('economy').career(); return `דרגה ${c.rank} ${c.name} · ${c.xp}`; }) + ' · ' + id);
   if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.writeFileSync(`${keep}/${id}.json`, JSON.stringify({ next: n + 1, id, data: await h.dump() })); }
 }
 console.log('\n===== סיכום =====');
