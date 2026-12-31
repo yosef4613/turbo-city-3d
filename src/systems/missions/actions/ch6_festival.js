@@ -91,6 +91,7 @@ function m29Mingle(k) {
     cur = q; phase = 'talk'; vol(0.1);
     k.npc(q.id, q.at, { force: false, keep: true });
     const say = () => k.dialogue(lines(s, q.line), { then: () => {
+      k.cinema(false); // שמואל: הקולנוע נפתח לפני השיחה, ולכן היא לא סוגרת אותו לבד
       q.done = true; phase = 'walk'; cur = null; k.dirty(); vol(0.3);
       if (N) N.wave(q.id, true);
       k.after(1.6, () => { if (N && N.get(q.id)) N.wave(q.id, false); });
