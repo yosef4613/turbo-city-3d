@@ -39,7 +39,7 @@
   "_missionGrace": "משימה שמתחילה עם כוכבים: כמה שניות עד שהניידות יוצאות לדרך",
   "missionGrace": 10,
   "dispatch": 10,
-  "still": { "after": 12, "near": 100, "min": 80, "max": 200 },
+  "still": { "after": 12, "near": 100, "card": 30, "min": 80, "max": 200 },
   "hideFactor": 0.35,
   "checkRadius": 35,
   "checkTime": 25,

@@ -61,6 +61,9 @@ export default function create() {
   // הכוכבים נשמרים, והמרדף ממשיך כשיוצאים. { wait: [{x, z, heading}…] } או null
   // בתוך גדר שדה התעופה, על הקרקע: הניידות נעצרות בכביש שבחוץ, והשחקן יודע שזה הכלל
   const airside = (P) => { const A = AIR.airside; return P.x > A.x0 && P.x < A.x1 && P.z > A.z0 && P.z < A.z1 && (P.y ?? 0) < AIR.G + 6; };
+  let nearTold = false; // פעם אחת בכל מרדף
+  const nearSay = () => { if (nearTold) return; nearTold = true; A('ui').toast('ניידת מתקרבת — להתרחק או להסתתר', { ms: 4200, kind: 'warn', icon: 'badge' }); };
+  let read = null, readAt = 0, cardT = 0;
   let stillT = 0; // מתי השחקן עמד לאחרונה בלי שניידת קרובה
   let fieldT = 0, fieldTold = false;
   let ward = null;
@@ -378,14 +381,18 @@ export default function create() {
     // עומד על הכביש, גלוי, ואף ניידת לא הגיעה (עיקוף ארוך או תקועה בפינה): עובר אורח מדווח, והכי פחות מועילה מופיעה מעבר לפינה.
     // בלי זה הן הסתובבו במרחק 300 מ' עד ש"ברחת" בעמידה. מי שמתחבא מחוץ לכביש, או כוכבים שהמשימה עצמה הזעיקה — כרגיל
     if (level === 0 || ward || Math.abs(P.speed) > 2 || airside(P) || t < graceUntil || api.missionWanted?.() || !A('city').onRoad(P.x, P.z)) stillT = t;
-    else if (t - stillT > C.still.after) {
+    else if ((read = A('ui').reading?.() || null) === 'busy' || (read && cardT < C.still.card)) { // קורא הוראה, מדבר או בטלפון: השעון עומד (כרטיס הוראות פתוח — עד C.still.card שנ')
+      const d = Math.min(1, t - readAt); if (read === 'card') cardT += d; stillT += d;
+    } else if (t - stillT > C.still.after) {
       const L = active.filter((u) => u.role !== 'leave').sort((a, b) => dist(b, P) - dist(a, P));
       if (L.length && !L.some((u) => dist(u, P) < C.still.near)) {
         stillT = t;
         const u = L.find((q) => !playerSees(P, q.cur.x, q.cur.z)), s = u && findSpawn(P, { min: C.still.min, max: C.still.max, noFront: true, strict: true }) || u && findSpawn(P, { min: C.still.min + 40, max: C.still.max + 80, strict: true });
-        if (s) { relocate(u, s); markSeen(P); evade = 0; informedUntil = Math.max(informedUntil, t + C.dispatch); } // בלי ניידת קרובה — הבריחה ממשיכה להיספר, לא מתחילים שוב
+        if (s) { relocate(u, s); markSeen(P); evade = 0; informedUntil = Math.max(informedUntil, t + C.dispatch); nearSay(); } // בלי ניידת קרובה — הבריחה ממשיכה להיספר, לא מתחילים שוב
       }
     }
+    readAt = t; if (level === 0) { cardT = 0; nearTold = false; }
+    else if (!nearTold && !ward && !airside(P) && Math.abs(P.speed) < 3 && active.some((u) => u.role !== 'leave' && dist(u, P) < C.still.near + 40)) nearSay();
     // מחסומים ב-4+
     if (enabled && level > 0 && !ward && blocks.length / 2 < lv('roadblocks') && units.size + 2 <= C.maxUnits && t - lastRbT >= C.roadblock.every && t - (lastSeen ? lastSeen.t : -99) < 2) {
       // לא הצליח (הכול בטווח הראייה / אין דרך ישרה) — מנסים שוב בעוד 3 שנ׳
