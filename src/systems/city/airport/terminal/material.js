@@ -203,7 +203,7 @@ export function createTermMats() {
   const up = createSurfUniforms(), low = createSurfUniforms();
   for (const u of [up, low]) { u.uLampC.value.setRGB(1, 0.905, 0.765); u.uAmbG.value.setRGB(0.36, 0.34, 0.315); } // אור לבן־חם של אולם גדול
   const basic = () => { const m = new THREE.MeshBasicMaterial({ color: 0xffffff }); m.fog = false; return m; };
-  const glassMat = new THREE.MeshBasicMaterial({ color: 0xbfdbe6, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }); glassMat.fog = false;
+  const glassMat = new THREE.MeshBasicMaterial({ color: 0xbfdbe6, transparent: true, opacity: 0.085, depthWrite: false, side: THREE.DoubleSide }); glassMat.fog = false;
   glassMat.forceSinglePass = true; // צבע ושקיפות אחידים בלי כתיבת עומק: הסדר לא משנה, ומעבר אחד במקום שניים (אחורי ואז קדמי) נותן אותה תמונה
   return { U: { up, low }, mat: createSurfMaterial(up), matLow: createSurfMaterial(low), glassMat, signMat: basic(), boardMat: basic(), arrSignMat: basic(), beltMat: basic() };
 }
@@ -217,7 +217,8 @@ export function bakeMap(b) {
 }
 /** בכל כניסה: המפה והמיקום של הבניין → החומרים */
 export function bindTerm(U, bake, group) {
-  applyBake(U.up, bake, { ceil: 11.4 }); applyBake(U.low, bake, { ceil: 5.6 });
+  applyBake(U.up, bake, { ceil: 11.4 }); U.up.uYard.value.set(65, 130, 1.5); U.up.uBkF.value.z = 52; // קו החלונות הדרומי: משתקף ברצפה המלוטשת
+  applyBake(U.low, bake, { ceil: 5.6 });
   group.updateMatrixWorld(true);
   U.up.uInv.value.copy(group.matrixWorld).invert(); U.low.uInv.value.copy(U.up.uInv.value);
 }
@@ -420,6 +421,51 @@ export function fixtures(B) {
         }
       }
     },
+    // שרך (kind 0: עלים צרים מקושתים) / צמח עלים רחבים (kind 1): כל עלה — שלושה קטעים מקופלים לאורך האמצע. בלי עציץ
+    fern(x, y, z, s = 1, seed = 0, kind = 0) {
+      const rnd = (i) => { const q = Math.sin(i * 12.9898 + seed * 37.7) * 43758.5; return q - Math.floor(q); }, N = kind ? 9 : 11;
+      for (let i = 0; i < N; i++) {
+        const a = i * 2.4 + rnd(i) * 0.5, L = (kind ? 0.5 : 0.62) * (0.75 + rnd(i + 20) * 0.5) * s, up = (kind ? 1.15 : 0.95) * (0.65 + rnd(i + 40) * 0.6), ca = Math.cos(a), sa = Math.sin(a), G = kind ? ['#1d4522', '#285428', '#173a1e'][i % 3] : ['#244d24', '#365f2e', '#1d4020'][i % 3];
+        const P = [0, 0.4, 0.75, 1].map((t) => [x + ca * L * t, y + s * up * (t * 1.25 - t * t * (kind ? 0.7 : 1.0)), z + sa * L * t]), W = (kind ? [0.02, 0.13, 0.11, 0.008] : [0.02, 0.07, 0.055, 0.006]).map((w) => w * s);
+        for (let q = 0; q < 3; q++) for (const e of [-1, 1]) {
+          const p = P[q], r = P[q + 1], o0 = [p[0] - sa * e * W[q], p[1] + W[q] * 0.35, p[2] + ca * e * W[q]], o1 = [r[0] - sa * e * W[q + 1], r[1] + W[q + 1] * 0.35, r[2] + ca * e * W[q + 1]], n = [ca * -0.4 + sa * e * 0.35, 0.82, sa * -0.4 - ca * e * 0.35];
+          if (e > 0) B.quad(p, r, o1, o0, n, G, S.leaf, { both: true, flat: true, size: 0.5 }); else B.quad(o0, o1, r, p, n, G, S.leaf, { both: true, flat: true, size: 0.5 });
+        }
+      }
+    },
+    // מכונת שתייה / חטיפים: גוף צבעוני, חלון מואר עם שורות מוצרים, לוח מקשים ופתח. pal — צבעי המוצרים
+    vending(x, z, yaw, { body = '#1f4f86', pal = ['#c2333a', '#2e9e3e', '#e8b92b', '#2f7fbf'], pw = 0.09, y = 0 } = {}) {
+      B.at(x, y, z, yaw, () => {
+        B.box(-0.52, 0.06, -0.42, 0.52, 1.95, 0.36, body, S.carpaint, { ao: 0.9 }); B.box(-0.48, 0, -0.38, 0.48, 0.06, 0.32, '#17181a', S.metal);
+        B.box(-0.46, 0.62, 0.36, 0.2, 1.84, 0.37, '#f4ead2', S.glow, { ao: 0, skip: 'n' });
+        B.quiet(() => { for (let i = 0; i < 5; i++) { B.box(-0.45, 0.63 + i * 0.24, 0.37, 0.19, 0.645 + i * 0.24, 0.44, '#8d959b', S.metal, { bot: true }); B.box(-0.43, 0.645 + i * 0.24, 0.375, 0.17, 0.815 + i * 0.24, 0.43, pal[i % pal.length], S.packs, { g: pw, skip: 'nb' }); } });
+        for (const e of [-0.48, 0.2]) B.box(e - 0.02, 0.6, 0.36, e + 0.02, 1.88, 0.46, '#22262b', S.metal, { ao: 0 }); B.box(-0.5, 1.84, 0.36, 0.22, 1.9, 0.46, '#22262b', S.metal, { ao: 0, bot: true }); B.box(-0.5, 0.58, 0.36, 0.22, 0.62, 0.46, '#22262b', S.metal, { ao: 0 });
+        B.box(-0.4, 0.2, 0.36, 0.14, 0.46, 0.375, '#0c0d0f', S.rubber, { ao: 0 }); B.box(0.28, 1.1, 0.36, 0.46, 1.5, 0.375, '#15181c', S.glass, { ao: 0 }); B.box(0.3, 1.38, 0.375, 0.44, 1.47, 0.38, '#7be08f', S.glow, { ao: 0 }); B.box(0.31, 0.98, 0.36, 0.43, 1.03, 0.38, '#c9ced3', S.chrome, { ao: 0 });
+      });
+    },
+    // ספה: בסיס, מושבים וגב מרופדים, משענות, רגלי עץ. החזית ‎+z
+    sofa(x, z, yaw, w = 2.2, c = '#3f5a5f') {
+      B.at(x, 0, z, yaw, () => {
+        const W = w / 2, n = Math.max(1, Math.round((w - 0.4) / 0.75)), q = (w - 0.4) / n;
+        B.box(-W, 0.12, -0.42, W, 0.32, 0.42, c, S.fabric, { bot: true, ao: 0.8 }); B.box(-W, 0.32, -0.45, W, 0.84, -0.22, c, S.fabric, { ao: 0, lean: -0.05 });
+        for (let i = 0; i < n; i++) { const X = -W + 0.2 + i * q; B.box(X + 0.01, 0.32, -0.24, X + q - 0.01, 0.46, 0.44, c, S.fabric, { ao: 0 }); B.box(X + 0.03, 0.46, -0.26, X + q - 0.03, 0.8, -0.12, c, S.fabric, { ao: 0, lean: -0.05 }); }
+        for (const e of [-1, 1]) { B.box(e * (W - 0.1) - 0.1, 0.12, -0.43, e * (W - 0.1) + 0.1, 0.62, 0.43, c, S.fabric, { ao: 0 }); for (const ez of [-0.34, 0.34]) B.bx(e * (W - 0.12), 0, ez, 0.05, 0.12, 0.05, '#8a5a34', S.wood); }
+      });
+    },
+    // דוכן פרחים: מדרגות עץ עם דליים, זרים בכל הצבעים
+    flowers(x, z, yaw) {
+      B.at(x, 0, z, yaw, () => {
+        const K = ['#d8433f', '#f2c43a', '#f4f0e6', '#c25a9a', '#e8823a', '#7a5ac2'];
+        for (let r = 0; r < 3; r++) B.box(-1.5, 0, -0.75 + r * 0.42, 1.5, 0.78 - r * 0.28, -0.33 + r * 0.42, '#8a6242', S.planks, { ao: r === 2 ? 0.9 : 0 });
+        B.quiet(() => { for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) { const X = -1.24 + i * 0.5, Y = 0.78 - r * 0.28, Z = -0.54 + r * 0.42, c = K[(i * 2 + r) % 6]; B.lathe(X, Y, Z, [[0.09, 0], [0.13, 0.24], [0.11, 0.24, '#2c4a2a', S.leaf], [0, 0.25]], 8, '#aeb7bd', S.metal, { ao: 0 }); for (let q = 0; q < 7; q++) { const a = q * 2.4, R = q ? 0.12 : 0; B.ball(X + Math.cos(a) * R, Y + 0.42 + (q % 3) * 0.04, Z + Math.sin(a) * R, 0.062, c, S.fabric, 6); } B.lathe(X, Y + 0.24, Z, [[0.05, 0], [0.16, 0.16]], 7, '#2f5f2c', S.leaf, { ao: 0 }); } });
+        for (const e of [-1.5, 1.5]) B.beam([e, 0, -0.7], [e, 2.5, -0.7], 0.06, '#5d3f28', S.wood);
+        for (let i = 0; i < 6; i++) B.quad([-1.6 + i * 0.534, 2.25, 0.75], [-1.066 + i * 0.534, 2.25, 0.75], [-1.066 + i * 0.534, 2.55, -0.75], [-1.6 + i * 0.534, 2.55, -0.75], [0, 0.98, 0.2], i % 2 ? '#efe6d2' : '#3f8a5a', S.fabric, { both: true, flat: true });
+      });
+    },
+    // מנורה תלויה: כבל ואהיל. top — גובה התקרה
+    pendant(x, y, z, top, c = '#1f2226', r = 0.26) { B.beam([x, y + r, z], [x, top, z], 0.016, DARK, S.metal); B.lathe(x, y, z, [[0, 0.03, '#ffe2ae', S.glow], [r * 0.86, 0.03, '#ffe2ae', S.glow], [r, 0, c], [r * 0.7, r * 0.7, c], [0.05, r, c], [0, r * 1.02, c]], 14, c, S.carpaint, { ao: 0 }); },
+    // מתקן מים קרים
+    cooler(x, z, yaw) { B.at(x, 0, z, yaw, () => { B.box(-0.17, 0, -0.17, 0.17, 1.0, 0.17, '#dfe3e5', S.carpaint, { ao: 0.9 }); B.box(-0.11, 0.62, 0.17, 0.11, 0.86, 0.175, '#2a2e33', S.rubber, { ao: 0 }); for (const [e, c] of [[-0.05, '#2f7fbf'], [0.05, '#c2333a']]) B.bx(e, 0.78, 0.19, 0.03, 0.05, 0.04, c, S.paint); B.lathe(0, 1.0, 0, [[0.06, 0], [0.14, 0.08], [0.14, 0.38], [0, 0.42]], 12, '#7fb8d8', S.glass, { ao: 0 }); }); },
     // עמדת מיחזור: שלושה פתחים צבעוניים
     bin(x, z, yaw = 0) {
       B.at(x, 0, z, yaw, () => {
