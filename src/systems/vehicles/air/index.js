@@ -141,7 +141,7 @@ export function createAir(host) {
   function goHome(vid) {
     const v = recOf(vid); if (!v) return null;
     const kind = v.info.air; let p = v.A.from && pads.get(v.A.from); if (p && ((kind === 'heli') !== (p.kind === 'heli') || (occupant(p.id) && occupant(p.id) !== vid))) p = null;
-    if (!p) { let bd = Infinity; for (const q of pads.all()) { if ((kind === 'heli') !== (q.kind === 'heli')) continue; const oc = occupant(q.id); if (oc && oc !== vid) continue; const d = Math.hypot(q.x - v.p.x, q.z - v.p.z); if (d < bd) { bd = d; p = q; } } }
+    if (!p) { let bd = Infinity; for (const q of pads.all()) { if ((kind === 'heli') !== (q.kind === 'heli') || /^hill_/.test(q.id) !== (AIR[v.type].lic === 'BASE')) continue; const oc = occupant(q.id); if (oc && oc !== vid) continue; const d = Math.hypot(q.x - v.p.x, q.z - v.p.z); if (d < bd) { bd = d; p = q; } } }
     if (!p) return null;
     v.A.home = { id: p.id, x: p.x, y: p.y, z: p.z, h: p.heading, t: 0 }; v.A.ground = false; host.wake(v);
     return { id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, h: p.heading };
@@ -247,7 +247,7 @@ export function createAir(host) {
     if (p && (kind === 'plane') === (p.kind === 'heli')) p = null;
     if (p && p.kind === 'sea' && !v.info.amph) p = null;
     if (p && occupant(p.id) && occupant(p.id) !== vid) p = null;
-    if (!p) { let bd = Infinity; for (const q of pads.all()) { if (q.kind === 'sea' && !v.info.amph) continue; if ((kind === 'heli') !== (q.kind === 'heli')) continue; const oc = occupant(q.id); if (oc && oc !== vid) continue; const d = Math.hypot(q.x - v.p.x, q.z - v.p.z); if (d < bd) { bd = d; p = q; } } }
+    if (!p) { let bd = Infinity; for (const q of pads.all()) { if (q.kind === 'sea' && !v.info.amph) continue; if ((kind === 'heli') !== (q.kind === 'heli')) continue; if (/^hill_/.test(q.id) !== (AIR[v.type].lic === 'BASE')) continue; /* r9-base: כלי הבסיס חוזרים לבסיס, והשאר לשדה התעופה */ const oc = occupant(q.id); if (oc && oc !== vid) continue; const d = Math.hypot(q.x - v.p.x, q.z - v.p.z); if (d < bd) { bd = d; p = q; } } }
     if (!p) return null;
     const U = api0('ui'), go = () => {
       if (!host.list.has(vid)) return;

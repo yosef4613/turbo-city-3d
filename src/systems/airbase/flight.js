@@ -12,7 +12,7 @@ const LOOP = { x: 1950, z: 1650, r: 1180, y: 520 }; // המסלול של המב�
 
 export function createFlight({ ctx, call, A, H }) {
   const add = (o) => call('render', 'add', o), rem = (o) => { if (o && o.parent) o.parent.remove(o); }; let rings = null, ses = null, mates = null, t = 0; const cp = new THREE.Vector3(), root = new THREE.Group(); root.name = 'airbase-air';
-  const actor = (num) => { const a = A('vehicles').air; return a.actor('plane_strike', { num, gear: 0, color: ['#5b5e5f', '#64665f', '#4d5863'][num % 3] }); };
+  const actor = (num) => { const a = A('vehicles').air; return a.actor('plane_strike', { num, gear: 0, color: ['#65625a', '#6e6a5f', '#5a5b55'][num % 3] }); };
   function steps() { return PATH.map((p, i) => { const q = PATH[Math.max(0, i - 1)], n = PATH[Math.min(PATH.length - 1, i + 1)]; return { k: 'ring', x: p[0], z: p[1], y: Math.max(0, H(p[0], p[1])) + p[2], r: RAD, h: Math.atan2(n[0] - q[0], -(n[1] - q[1])) }; }); }
   const dropMates = () => { if (mates) for (const m of mates) m.a.dispose(); mates = null; };
   function stop() { if (rings) { rings.dispose(); rings = null; } dropMates(); ses = null; call('ui', 'removeMarker', 'airbase:ring'); }

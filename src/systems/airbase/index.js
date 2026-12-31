@@ -10,7 +10,7 @@ import { createPlay } from './play.js';
 const BUILD_R = 1000, SHOW_R = 650, LIVE_R = 380, CARS_R = 330, E90 = Math.PI / 2;
 // הכלים: [מפתח, סוג, אפשרויות]. מה שהשחקן לקח ועזב רחוק חוזר למקומו כשהוא מתרחק
 const FLEET = [
-  ['jet', 'plane_strike', { num: '07' }], ['jet2', 'plane_strike', { num: '12', canopy: 0, color: '#64665f' }], ['jet3', 'plane_strike', { num: '15', canopy: 1 }], ['jet4', 'plane_strike', { num: '21', canopy: 0, color: '#4d5863' }], ['tank', 'army_tank', {}], ['tank2', 'army_tank', {}], ['tank3', 'army_tank', {}],
+  ['jet', 'plane_strike', { num: '07' }], ['jet2', 'plane_strike', { num: '12', canopy: 0, color: '#6e6a5f' }], ['jet3', 'plane_strike', { num: '15', canopy: 1 }], ['jet4', 'plane_strike', { num: '21', canopy: 0, color: '#5a5b55' }], ['tank', 'army_tank', {}], ['tank2', 'army_tank', {}], ['tank3', 'army_tank', {}],
   ['apc', 'army_apc', {}], ['truck', 'army_truck', {}], ['jeep', 'army_jeep', {}], ['heli', 'heli_army', {}],
 ];
 const SPOT = { ...PARK, tank2: { x: 1080.3, z: 140, h: Math.PI }, tank3: { x: 1098.6, z: 140, h: Math.PI } };

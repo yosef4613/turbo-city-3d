@@ -17,7 +17,7 @@ export function mergeCraft(group, lit = 0) {
       const j = v0 + i; _p.fromBufferAttribute(A.position, i).applyMatrix4(_m); _v.fromBufferAttribute(A.normal, i).applyMatrix3(_n).normalize(); P[j * 3] = _p.x; P[j * 3 + 1] = _p.y; P[j * 3 + 2] = _p.z; N[j * 3] = _v.x; N[j * 3 + 1] = _v.y; N[j * 3 + 2] = _v.z;
       let r = c ? c.r : 1, g = c ? c.g : 1, b = c ? c.b : 1, met = m.metalness || 0, rough = m.roughness ?? 0.5;
       if (glass) { r = 0.012; g = 0.017; b = 0.022; met = 0; rough = 0.08; } else {
-        if (A.aPaint) { const w = A.aPaint.getW(i), ao = A.aAO ? A.aAO.getX(i) : 1; r = (A.aPaint.getX(i) * (1 - w) + r * w) * ao; g = (A.aPaint.getY(i) * (1 - w) + g * w) * ao; b = (A.aPaint.getZ(i) * (1 - w) + b * w) * ao; met = 0; rough = 0.28; } else if (A.color) { r *= A.color.getX(i); g *= A.color.getY(i); b *= A.color.getZ(i); }
+        if (A.aPaint) { const w = A.aPaint.getW(i), ao = A.aAO ? A.aAO.getX(i) : 1; r = (A.aPaint.getX(i) * (1 - w) + r * w) * ao; g = (A.aPaint.getY(i) * (1 - w) + g * w) * ao; b = (A.aPaint.getZ(i) * (1 - w) + b * w) * ao; met = 0; rough = m.roughness > 0.5 ? 0.85 : 0.28; } else if (A.color) { r *= A.color.getX(i); g *= A.color.getY(i); b *= A.color.getZ(i); }
         if (A.aMR) { met = A.aMR.getX(i); rough = A.aMR.getY(i); }
         r *= k; g *= k; b *= k;
       }
