@@ -32,7 +32,7 @@ export function createTiles({ onTile, log = () => {} }) {
     const w = world, P = w.props || {}, cut = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
     const slim = (b) => ({ id: b.id, poly: b.poly, h: b.h, style: b.style, poi: b.poi });
     parts = [
-      () => ({ t: 'part', data: { water: w.water, districts: w.districts, areas: w.areas, poi: w.poi, rail: w.rail, cablecar: w.cablecar, mapArt: w.mapArt, bigbridges: !!w.bigbridges, paths: { ships: (w.paths && w.paths.ships) || [] } } }),
+      () => ({ t: 'part', data: { water: w.water, districts: w.districts, areas: w.areas, poi: w.poi, rail: w.rail, cablecar: w.cablecar, mapArt: w.mapArt, bigbridges: !!w.bigbridges, north: !!w.north, paths: { ships: (w.paths && w.paths.ships) || [] } } }),
       () => ({ t: 'part', data: { props: { trees: P.trees || [], lamps: P.lamps || [] } } }),
       () => ({ t: 'part', data: { roads: w.roads } }),
       ...cut(w.buildings || [], 1200).map((a) => () => ({ t: 'part', data: { buildings: a.map(slim) } })),
