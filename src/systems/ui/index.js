@@ -22,6 +22,7 @@ import { createSure } from './sure.js';
 import { createNewPlaces } from './newplaces.js';
 import { collect } from './destinations.js';
 import { farmWay } from '../../shared/farm.js';
+import { villageWay } from '../../shared/north8.js';
 import { carShot } from './apps/car_shot.js';
 import { createMenus } from './menus.js';
 import { createHelp } from './help/index.js';
@@ -133,9 +134,9 @@ export default function create() {
     const via = target.via || null; // הנקודה בכביש שלפני הדלת (destinations.js): המסלול נגמר שם, והיעד נשאר הדלת
     if (Array.isArray(target.pts) && target.pts.length > 1) r = { pts: target.pts, len: target.pts.reduce((l, q, i, A) => l + (i ? Math.hypot(q[0] - A[i - 1][0], q[1] - A[i - 1][1]) : 0), 0) }; // קו מוכן (מירוץ)
     else if (U.gpsEngine) {
-      const fw = farmWay(p, target);
-      try { r = fw && !fw.via ? { pts: [[p.x, p.z]] } : U.gpsEngine.route(p, (fw && fw.via) || via || target); } catch { r = null; }
-      if (fw && r && !r.straight) { r = { pts: r.pts.concat(fw.tail) }; r.len = U.gpsEngine.length(r.pts); }
+      const fw = farmWay(p, target) || villageWay(p, target), inside = fw && fw.tail && !fw.via;
+      try { r = inside ? { pts: [[p.x, p.z]] } : U.gpsEngine.route((fw && fw.from) || p, (fw && fw.via) || via || target); } catch { r = null; }
+      if (fw && r && !r.straight) { r = { pts: [...(fw.head || []), ...r.pts, ...(fw.tail || [])] }; r.len = U.gpsEngine.length(r.pts); }
     }
     if (!r) r = { pts: [[p.x, p.z], [target.x, target.z]], len: Math.hypot(target.x - p.x, target.z - p.z), straight: true };
     st.gps = { x: target.x, z: target.z, via, user: !!opts.user, mission: !!opts.mission, label: opts.label || target.label || null, pts: r.pts, len: r.len, straight: !!r.straight };
@@ -734,6 +735,7 @@ export default function create() {
       if (e && e.id === st.subId) { clearTimeout(st.subTimer); st.subTimer = setTimeout(subOff, 500); }
     });
     on('mission:started', (e) => {
+      if (st.calmTo) st.calmTo = 1; // המשיכו לשחק: מה שחיכה מופיע
       const again = !!(e && e.retry); // "נסה שוב": ישר לפעולה — הכרטיס והכותרת כיסו את המפה הקטנה ואת הכביש באמצע מרדף (m13, m30). J פותח את הכרטיס
       if (help && !again && !(e && e.resumed)) help.missionStarted(e && e.id); // המשך אחרי טעינה: השחקן כבר באמצע, והכרטיס כיסה את החץ, המפה והכתוביות (m24). J פותח אותו
       menus.closeChoice('mission'); // "לנסות שוב?" של משימה קודמת — כבר לא רלוונטי (R5-03)
@@ -759,6 +761,7 @@ export default function create() {
       endMission();
       if (e && e.quiet) return; // הסיפור ממשיך ישר למשימה הבאה — בלי שלט באמצע (missions/flow.js, chain)
       const money = e && e.reward && (e.reward.money || (typeof e.reward === 'number' ? e.reward : 0));
+      if (e && e.chapterEnd) { const ms = e.chapterEnd.next ? 30000 : 60000; st.calmTo = Math.max(st.calmTo || 0, performance.now() + ms); st.calmSaid = st.calmTo - 9000; } // רגע של שקט אחרי סוף פרק
       const end = e && e.chapterEnd, pay = money ? '+₪' + new Intl.NumberFormat('he-IL').format(money) : ''; // סוף פרק: אומרים שהוא נגמר, ומה הפרק הבא (r8-ch8)
       if (end) { hud.showBanner({ k: `סוף פרק ${end.num}`, t: end.name, s: h('span', {}, pay ? h('span', {}, 'פרס: ', h('bdi', { class: 'num', dir: 'ltr', text: pay }), end.next ? ' · ' : '') : null, end.next ? `הבא: פרק ${end.next.num} — ${end.next.name}` : null), kind: 'gold', ms: 6800 }); return; }
       hud.showBanner({ k: 'צוות טורבו', t: 'המשימה הושלמה', s: money ? h('span', {}, 'פרס: ', h('bdi', { class: 'num', dir: 'ltr', text: '+₪' + new Intl.NumberFormat('he-IL').format(money) })) : null, kind: 'gold', ms: 4200 });
@@ -768,6 +771,7 @@ export default function create() {
       const job = /^(job|race|photo|gig):/.test(String((e && e.id) || ''));
       if (/^license:/.test(String((e && e.id) || ''))) return; // מבחן רישוי: כרטיס התוצאה של מרכז הרישוי אומר הכול
       // ביטול ביד (G פעמיים) — לא כישלון. ההסבר ("אפשר לחזור…") בהודעה של missions
+      if (e && e.loaded) return; // טעינה באמצע משימה: היא ממשיכה
       if (e && (e.code === 'abort' || e.reason === 'abort')) { hud.showBanner({ k: 'צוות טורבו', t: job ? 'העבודה בוטלה' : 'המשימה הופסקה', kind: 'calm', ms: 2600 }); return; }
       const why = e && /[א-ת]/.test(e.reason || '') ? e.reason : 'אפשר לנסות שוב'; // סיבה בלי תרגום (מזהה באנגלית) לא מוצגת
       hud.showBanner({ k: 'צוות טורבו', t: job ? 'העבודה נכשלה' : 'המשימה נכשלה', s: why, kind: 'fail', ms: 3800 });
