@@ -132,7 +132,7 @@ export function airportLayout(world) {
   runway.end = runway.x1;
   const zFace = T.z1;
   const terminal = { x0: T.x0, x1: T.x1, zFace, h: term.h || 18 };
-  const taxi = { zH: zFace + 113, z: zFace + 94, x0: runway.x0 + 90, x1: runway.x1 - 85, w: 23 };   // 3522: 94 מ' מהחזית. zH — קו לרחבי־הגוף (מוטה מעל 50): רחוק מהזנבות שבשערים, וקצה הכנף עדיין לפני המסלול
+  const taxi = { zH: zFace + 113, z: zFace + 94, x0: runway.x0 + 90, x1: runway.x1 - 85, w: 23 };   // 3522: 94 מ' מהחזית. zH — קו לגדולים (מוטה מעל 30): רחוק מהזנבות שבשערים, וקצה הכנף עדיין לפני המסלול
   const apron = { x0: 1480, x1: 2236, z0: zFace, z1: taxi.z - taxi.w / 2 };
   // ---- החניות ----
   const stands = [];
@@ -154,7 +154,7 @@ export function airportLayout(world) {
   });
   // חניות מרוחקות: אזוריות מזרחית לטרמינל, מטען מערבית (ליד ההאנגרים)
   for (let i = 0; i < 3; i++) stands.push({ id: 'R' + (i + 1), name: 'חנייה ' + (21 + i), gate: null, airline: null, x: T.x1 + 26 + i * 36, zNose: zFace + 10, cls: 'C', types: ['AC-TP-01', 'AC-RJ-01', 'AC-QJ-01', 'AC-TB-01'], bridge: null });
-  for (let i = 0; i < 2; i++) stands.push({ id: 'K' + (i + 1), name: 'מטען ' + (i + 1), gate: null, airline: null, cargo: true, x: T.x0 - 140 + i * 66, zNose: zFace + 12, cls: 'E', types: i ? ['AC-CG-01', 'AC-TB-01'] : ['AC-HC-01', 'AC-CG-01'], bridge: null });   // K1 — גם למטען הכבד: רחב, ולפניו דרך המשאיות (paved)
+  for (let i = 0; i < 2; i++) stands.push({ id: 'K' + (i + 1), name: 'מטען ' + (i + 1), gate: null, airline: null, cargo: true, x: T.x0 - 140 + i * 66, zNose: zFace + (i ? 12 : 7), cls: 'E', types: i ? ['AC-CG-01', 'AC-TB-01'] : ['AC-HC-01', 'AC-CG-01'], bridge: null });   // K1 — גם למטען הכבד: רחב, ולפניו דרך המשאיות (paved)
   // ---- קווי ההסעה ----
   const lines = [];
   const xW = taxi.x0, xE = taxi.x1;

@@ -72,7 +72,7 @@ const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); co
     p.phase = 'undock'; for (let k = 0; k < 10 * 30; k++) tick();
     // הדחיפה כמו ב-ops.js (pushPath): הראשיים לאחור עד ציר ההסעה ופנייה מזרחה; האף בכיוון ההפוך לתנועה
     p.phase = 'pushback'; let tugGap = 0;
-    const PP = filletPath([[p.x, p.z], [p.x, I.span > 50 ? L.taxi.zH : L.taxi.z], [s.x + 44, I.span > 50 ? L.taxi.zH : L.taxi.z]], 34, 1.5), _q = {};
+    const PP = filletPath([[p.x, p.z], [p.x, I.span > 30 ? L.taxi.zH : L.taxi.z], [s.x + 44, I.span > 30 ? L.taxi.zH : L.taxi.z]], 34, 1.5), _q = {};
     for (let ss = 0; ss <= PP[PP.length - 1].s; ss += 1.5 * dt) {
       sampleAt(PP, ss, _q); p.x = _q.x; p.z = _q.z; p.heading = (_q.h + Math.PI) % (2 * Math.PI);
       p.nx = p.x + Math.sin(p.heading) * I.mainZ; p.nz = p.z - Math.cos(p.heading) * I.mainZ; tick();

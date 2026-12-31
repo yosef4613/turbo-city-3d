@@ -87,7 +87,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
 
   // ---------- מסלולים ----------
   const T = L.taxi, RW = L.runway;
-  const tz = (p) => (p.info.span > 50 ? T.zH : T.z);  // הקו על ציר ההסעה: רחבי הגוף — הדרומי
+  const tz = (p) => (p.info.span > 30 ? T.zH : T.z);  // הקו על ציר ההסעה: הגדולים — הדרומי, רחוק מהזנבות שבשערים
   const holdZ = RW.z - RW.w / 2 - 26;               // קו ההמתנה בקישור המערבי
   function pushPath(p) {                              // נתיב הראשיים בדחיפה (בכיוון התנועה — אחורה)
     const R = 34, s = p.stand;
@@ -230,7 +230,9 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   // הנחיתה הבאה נבחרת מראש (סוג, עמדה, חברה) — כדי שתופיע בלוח הנחיתות לפני שהמטוס מופיע בגישה
   let planArr = null, planSerial = 0;
   function pickArr() {
-    const types = ['AC-NB-01', 'AC-LG-01', 'AC-RJ-01', 'AC-TP-01', 'AC-MW-01', 'AC-HC-01', 'AC-QJ-01', 'AC-NB-01', 'AC-CG-01', 'AC-TB-01'];
+    const all = ['AC-NB-01', 'AC-LG-01', 'AC-RJ-01', 'AC-TP-01', 'AC-MW-01', 'AC-NB-01', 'AC-HC-01', 'AC-NB-01', 'AC-CG-01', 'AC-QJ-01', 'AC-TB-01'];
+    // גיוון: רוב הפעמים נוחת דגם שאין כרגע בשדה (אם יש לו עמדה)
+    const away = all.filter((t) => !planes.some((p) => p.type === t && p.phase !== 'gone') && freeStands(t).some((q) => t === 'AC-NB-01' ? q.cls === 'C' : true)), types = rand() < 0.65 && away.length ? away : all;
     const start = Math.floor(rand() * types.length);
     for (let k = 0; k < types.length; k++) {
       const type = types[(start + k) % types.length];
@@ -570,7 +572,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     for (const p of planes) if (p.phase === 'approach' || p.phase === 'flare') { p.phase = 'approach'; p.x = RW.tdz - 9000; p.y = rY + 9000 * GLIDE; p.gear = 0; noseFromMains(p); }
   }
   function frame() {
-    if (nose) nose.frame();
+    if (nose && nose.frame) nose.frame();
     for (const p of planes) {
       fleet.set(p.h, { x: p.x, y: p.y, z: p.z, heading: p.heading, pitch: p.pitch, roll: p.roll, gear: p.gear, open: p.open, lights: p.lights, visible: !(hold && HOT.has(p.phase)), v: p.v });
     }

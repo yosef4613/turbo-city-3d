@@ -30,6 +30,7 @@ import { flightView, setFlightView } from '../../../shared/flight_view.js';
 import { prepareShop, shopReady } from './models_shop.js'; // r5-air-shop
 import { createAirHud } from './hud.js';
 import { createShadow } from './shadow.js';
+import { createActor } from './actor.js'; // r9-planes
 
 const KMH = 3.6;
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -243,6 +244,8 @@ export function createAir(host) {
     registerPad: (p) => pads.add(p), removePad: (id) => pads.remove(id),
     occupant,
     clearPad(id) { const v = recOf(occupant(id)); if (!v || v.driver !== 'none') return false; host.despawn(v.id); return true; },
+    /** מסוק עבודה שעף לבד (air/work.js): אותו דגם, בלי פיזיקה */
+    actor: (type, look) => (AIR[type] ? createActor({ root: host.root, info: mkInfo(type), look }) : null),
     setLook, look: (vid) => { const v = recOf(vid); return v ? { ...v.look, color: v.color } : null; }, prepare: (types) => prepareShop(types), ready: (types) => shopReady(types),
     spawn, enter, canEnter, canExit, exitSpot, current, state, mode, setMode, recover,
     exit() { const id = current(); if (!id) return { ok: false, why: '' }; const r = canExit(id); if (!r.ok) return r; const s = exitSpot(id); return { ok: !!api0('player').exit(), pad: s && s.pad }; },
