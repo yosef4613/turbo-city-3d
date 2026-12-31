@@ -85,7 +85,7 @@ export function derive(info, upg = {}) {
   const horse = info.id === 'horse', pedal = !boat && (info.id === 'bicycle' || horse); // סוס (r8-herd): כמו אופניים, חזק יותר, וקופץ
   const CdA = pedal ? 0.6 : Math.max(0.2, (P * eta - Crr * m * G * vmax) / (0.5 * RHO * vmax ** 3));
   const ev = !!info.ev;
-  const ckind = ev ? 'ev' : big || info.id === 'pickup' || info.id === 'jeep' ? 'diesel' : 'petrol';
+  const ckind = ev ? 'ev' : big || (info.base || info.id) === 'pickup' || info.id === 'jeep' ? 'diesel' : 'petrol';
   const redline = ev ? 16000 : big ? 2600 : ckind === 'diesel' ? 4600 : info.id === 'oldpickup' ? 5000 : sporty ? (m < 1700 && info.power > 450 ? 8600 : 7600) : 6600;
   const idle = big ? 650 : 850;
   const tc = torqueCurve(ckind);
@@ -101,7 +101,7 @@ export function derive(info, upg = {}) {
   const ratios = [];
   for (let i = 0; i < N; i++) ratios.push(N === 1 ? Rtop : R1 * Math.pow(Rtop / R1, i / (N - 1)));
   const wf = info.drive === 'fwd' ? 0.6 : sporty && info.drive !== 'fwd' ? 0.46 : big ? 0.42 : 0.53; // חלק המשקל על הסרן הקדמי
-  const susp = boat ? 0 : info.form === 'tractor' ? 0.2 : big ? 0.34 : sporty ? 0.2 : info.id === 'jeep' || info.id === 'pickup' || info.id === 'oldpickup' ? 0.32 : 0.26;
+  const susp = boat ? 0 : info.form === 'tractor' ? 0.2 : big ? 0.34 : sporty ? 0.2 : info.id === 'jeep' || (info.base || info.id) === 'pickup' || info.id === 'oldpickup' ? 0.32 : 0.26;
   const comp0 = susp * 0.36;
   const H = info.h, L = info.len, W = info.w;
   // דו־גלגלי / טרקטורון (r3-car-types): H כולל את הרוכב — מרכז הכובד נמוך (המנוע והשלדה), כדי שהמודל של 4 הגלגלים לא יתהפך

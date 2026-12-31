@@ -134,6 +134,15 @@ window.__ch1 = (() => {
       const v = A('vehicles').list().filter((o) => o.id !== pv && o.driver === 'none').sort((p, q) => Math.hypot(p.x - t.x, p.z - t.z) - Math.hypot(q.x - t.x, q.z - t.z))[0];
       if (v && Math.hypot(v.x - t.x, v.z - t.z) < 6) { enterVid(v.id); const w = waitFor(() => key() !== k0, 10, 10); return { why: 'enter', ok: w.ok }; }
     }
+    // הוראה עם מקש ("F — החזק: פתח את מכסה המנוע", "R — הדלק את הרדיו"): לוחצים כמו שחקן; "החזק" — עד שהשלב מתקדם
+    const kq = /^([A-Z]) — (החזק)?/.exec(a.objective || '');
+    if (kq) {
+      const f = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'Key' + kq[1], key: kq[1].toLowerCase(), bubbles: true }));
+      for (let i = 0; i < 6; i++) {
+        f('keydown'); if (kq[2]) waitFor(() => key() !== k0, 8, 5); else T.step(6); f('keyup');
+        if (waitFor(() => key() !== k0, kq[2] ? 0.5 : 4, 10).ok) return { why: 'key', ok: true };
+      }
+    }
     toTarget();
     const w = waitFor(() => key() !== k0, 20, 10);
     return { why: 'target', ok: w.ok, sec: w.sec };
