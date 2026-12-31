@@ -1,7 +1,7 @@
 // פרק 9, "המפה של אליקים ויוני": מה כבר התגלה, הדף של המייסד שבו בוחרים ציור, והציורים הקטנים של יוני. הציור עצמו — shared/map9.js.
 // המצב נגזר מהמשימות שהושלמו, ולכן אין מה לשמור חוץ משני דגלים: map9_pick (הציור שנבחר) ו-map9_small ({museum: 1, …}).
 //   api: missions.map9 — done() → Set · small() → Set · open() → מזהים · page(canvas) · map(canvas) · choose() — פותח את הדף · draw('museum')
-import { PICS, SMALL, picOf, drawPage, drawMap } from '../../shared/map9.js';
+import { PICS, SMALL, MAP_ASPECT, picOf, drawPage, drawMap } from '../../shared/map9.js';
 const FIRST = 'm43', LAST = 'm56', ASK = 'map9:pick', NEAR = 150;
 
 export function createMap9(ctx, eng) {
@@ -30,6 +30,9 @@ export function createMap9(ctx, eng) {
     /** ציור קטן (SMALL) נכנס למפה. משימה מצטיירת לבד כשהיא מושלמת */
     draw(id) { if (!SMALL.some((q) => q.id === id) || small().has(id)) return false; S.setFlag('map9_small', { ...(S.flag('map9_small') || {}), [id]: 1 }); ctx.emit('map9:drawn', { id }); return true; } };
   eng.api.map9 = api;
+  // לטלפון (ui/apps/map9.js)
+  eng.api.map9Info = () => (on() ? { on: true, aspect: MAP_ASPECT, map: api.map, done: done().size, total: PICS.length, small: small().size, smallTotal: SMALL.length, open: open(), left: SMALL.filter((q) => !small().has(q.id)) } : { on: false });
+  eng.api.map9Choose = () => choose();
   return { api, tick(dt) {
     if ((acc += dt) < 0.5) return; const d = acc; acc = 0;
     if (el && !(ctx.api('ui').choiceOpen && ctx.api('ui').choiceOpen())) hide(); // החלון נסגר בדרך אחרת
