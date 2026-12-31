@@ -187,7 +187,7 @@ export function createMenus(U) {
   }
   // במסך עם מחירים מספר רק בוחר, ו-F קונה. בלי מחירים (מעלית, שיחה, כן או לא) מספר עונה מיד
   const digitPicks = () => !CH.keep && !/^missions:/.test(String(CH.id)) && CH.opts.some((o) => !/^(כן|לא)(\s|$|,)/.test(o.label) && priced(o));
-  const priced = (o) => (o.item && o.item.price != null) || parse(o.label).price != null;
+  const priced = (o) => !(o.item && o.item.gain) && !/^(למכור|למסור)/.test(o.label) && ((o.item && o.item.price != null) || parse(o.label).price != null); // מה שמשלמים עליו; שכר ומכירה הם לא קנייה
   function answer(i) {
     if (CH.id == null) return;
     const o = CH.opts[i];
