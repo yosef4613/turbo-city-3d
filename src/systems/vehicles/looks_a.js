@@ -17,7 +17,7 @@
 //          smooth: 1   קצוות נקיים: חרטום וזנב עגולים בלי קפל V באמצע, תחתית הזנב בצבע הגוף, ופנסים / לוחית מורמים ברמות הרחוקות. קו הכתף ליד
 //                      החרטום צריך להיות צמוד לקו top (כ-1 ס"מ מתחתיו), אחרת המכסה מתרומם שם.
 //          hoodCut     מרחק קו המכסה מקצה החרטום (מ') — הקו עוקב אחרי העיגול. archP: 1 — גג כהה / זכוכית, אבל הקשת הצדדית בצבע הגוף
-//          face.logo: 0 — בלי עיגול כשאין גריל (g).
+//          face.g.rib / back.rib / lamp.rib — הפס (bar בקוד הציור). face.logo: 0 — בלי עיגול כשאין גריל (g).
 //  side / front / rear / top — צורות על הפח: { lo: [נקודות], hi: [נקודות], m, n: [לאורך, לגובה], off, offL (תוספת מרחוק), lod, one, idx }
 //          side: [d, y] במטרים · top: [x, d] במטרים · front / rear: [x חלק מהרוחב, y חלק מהגובה (0 תחתית, 1 שפת המכסה / קו הזנב)]
 //          idx: 1 — הנקודות של lo ו-hi מותאמות אחת לאחת (טבעות), ולא לפי האורך.
@@ -38,18 +38,20 @@ import { PICK_A } from './looks_a_pick.js';
 export const LOOKS_A = { ...CITY_A, ...SEDAN_A, ...CAB_A, ...WAGON_A, ...MPV_A, ...PICK_A };
 
 const lerp = (a, b, t) => a + (b - a) * t, r3 = (x) => Math.round(x * 1000) / 1000;
+// בקבצי הדגמים פס הגריל / פס האור נקרא rib; ב-trim_face.js וב-lamps.js שמו bar
+const ribs = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k === 'rib' ? 'bar' : k, ribs(v)])) : o);
 /** מוסיף לטבלת הדגמים את הצורות החדשות (specs.js, אחרי applyBodies ואחרי צי טורבו) */
 export function applyA(T) {
   for (const [id, a] of Object.entries(LOOKS_A)) {
     const t = T[id]; if (!t) continue;
     const d = { ...t.d, ...a.d }, W = d.W;
     d.trunk = r3(d.L - d.hood - d.ws - d.roof - d.rw);
-    const lamp = { ...(a.lamp || {}) }, hF = (f) => d.gc + (d.nose - d.gc) * f, hR = (f) => d.gc + (Math.min(d.tail, d.belt + 0.04) - d.gc) * f;
+    const lamp = { ...ribs(a.lamp || {}) }, hF = (f) => d.gc + (d.nose - d.gc) * f, hR = (f) => d.gc + (Math.min(d.tail, d.belt + 0.04) - d.gc) * f;
     // פנסים: x — חלק מהרוחב (hx0, hx1, tx0, tx1, hc, tc), גובה — חלק מהגובה (hf: שפה עליונה או מרכז העיגול, tf: כנ"ל מאחור); hh, th, hr, tr — מטרים
     for (const k of ['hx0', 'hx1', 'tx0', 'tx1']) if (lamp[k] != null) lamp[k] = r3(lamp[k] * W);
     if (lamp.hc) { lamp.hc = lamp.hc.map((q) => r3(q * W)); lamp.hs = 'round'; lamp.hy = hF(lamp.hf); } else { lamp.hs = a.hl || 'slim'; if (lamp.hf != null) lamp.ht = hF(lamp.hf); }
     if (lamp.tc) { lamp.tc = lamp.tc.map((q) => r3(q * W)); lamp.ts = 'round'; lamp.ty = hR(lamp.tf); } else { lamp.ts = a.tl || 'L'; if (lamp.tf != null) lamp.tt = hR(lamp.tf); }
-    const ds = { ...t.ds, ...a.ds, a: 1, hl: lamp.hs, tl: lamp.ts, nu: a.nu, face: a.face || {}, back: a.back || {}, lamp, boot: { d: d.rw < 0.06 || d.trunk < 0.45 ? d.hood + d.ws + d.roof - 0.02 : r3(d.L - d.trunk + 0.03), w: 0.36, y: 0.5, gate: 0, ...(a.boot || {}) } };
+    const ds = { ...t.ds, ...a.ds, a: 1, hl: lamp.hs, tl: lamp.ts, nu: a.nu, face: ribs(a.face || {}), back: ribs(a.back || {}), lamp, boot: { d: d.rw < 0.06 || d.trunk < 0.45 ? d.hood + d.ws + d.roof - 0.02 : r3(d.L - d.trunk + 0.03), w: 0.36, y: 0.5, gate: 0, ...(a.boot || {}) } };
     T[id] = { ...t, ...(a.name ? { name: a.name } : {}), ...(a.colors ? { colors: a.colors } : {}), ...(a.tyre ? { tyre: a.tyre } : {}), doors: a.doors || undefined, d, ds };
   }
 }
