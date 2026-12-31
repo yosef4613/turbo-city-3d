@@ -115,7 +115,10 @@ try {
           }
           G.step(30); return { a };
         }
-        if (a.type === 'fish_catch') { for (const [fid, water] of [['FS-LK-01', 'pond'], ['FS-SE-03', 'shore'], ['FS-SE-05', 'sea']]) G.api('fishing').land({ id: fid, name: fid, size: 1, len: 50, kg: 2.5, value: 50, keep: true }, { water }); G.step(60); return { a }; }
+// r9-trawler: עבודה אמיתית בחלקה (עומדים ליד השלט ועובדים ביד), והפלגה — דרך האירועים (ההפלגה עצמה נבדקת ב-tests/fishing/trawl.mjs)
+        if (a.type === 'farm_work') { const F = G.api('farm'), q = a.target && F.plots().slice().sort((x, y) => Math.hypot(x.x - a.target.x, x.z - a.target.z) - Math.hypot(y.x - a.target.x, y.z - a.target.z))[0]; if (q) { if (G.api('player').mode() !== 'foot') G.api('player').exit(); G.api('player').teleport(q.x, q.z, 0); G.step(40); const c = F.plot(q.id); if (c.need === 'sow') F.sow(q.id, 'tomato'); else if (c.need) F.work(q.id, c.need); for (let i = 0; i < 60; i++) { G.step(30); const b = G.api('missions').active(); if (!b || b.type !== 'farm_work' || !F.plot(q.id).op) break; } } return { a }; }
+        if (a.type === 'trawl_trip' || a.type === 'trawl_sell') { G.emit(a.type === 'trawl_trip' ? 'fishing:trawl' : 'fishing:trawl-sold', { kg: 400, trips: 1 }); G.step(200); return { a }; }
+                if (a.type === 'fish_catch') { for (const [fid, water, spot] of [['FS-LK-01', 'pond', 'north_1'], ['FS-SE-03', 'shore', null], ['FS-SE-05', 'sea', null]]) G.api('fishing').land({ id: fid, name: fid, size: 1, len: 50, kg: 2.5, value: 50, keep: true }, { water, spot }); G.step(60); return { a }; }
         if (a.need === 'foot') { if (P.vehicle()) P.exit(); G.step(50); return { a }; }
         if (a.need === 'vehicle' || a.need === 'role') { const v = a.needVid && V.get(a.needVid); if (v && P.vehicle() && P.vehicle() !== a.needVid) { P.exit(true); G.step(90); } if (v) { P.teleport(v.x + 1.4, v.z, v.heading); G.step(2); P.enter(a.needVid); G.step(120); } else G.step(20); return { a }; }
         if (/עלה לאוטובוס/.test(a.objective)) { const q = a.target; if (P.vehicle()) { P.exit(true); G.step(60); } P.teleport(q.x - 4, q.z, 0); G.step(4); M.trigger('interact'); G.step(300); return { a }; }

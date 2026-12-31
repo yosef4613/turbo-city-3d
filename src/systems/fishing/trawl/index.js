@@ -174,7 +174,7 @@ export async function createTrawl(ctx, core) {
   const SHOT = { helm: shipShot(), aft: local([-1.35, 7.3, -1.2], [0.45, 0.9, 13.5], 64), wire: local([-2.3, 6.6, 0.4], [0.75, 1.0, 13.5], 64), bag: local([-0.7, 4.3, 0.9], [0.35, 3.6, 9.6], 70), pour: local([-1.0, 4.4, 2.9], [0.4, 2.1, 7.2], 64), sort: local([-0.35, 4.25, 5.2], [-2.62, 2.5, 4.5], 56) };
   function shot() { const ph = S.ph; let s = null; if (ph === 'sail' || ph === 'home') s = S.cap ? null : SHOT.helm; else if (ph === 'tow') s = S.cap && deck.S.view.idle < 0 ? null : S.cap ? null : SHOT.helm; else if (ph === 'shoot' || ph === 'doors' || ph === 'net') s = SHOT.aft; else if (ph === 'wire' || ph === 'haul') s = SHOT.wire; else if (ph === 'bag' || ph === 'open') s = SHOT.bag; else if (ph === 'pour') s = SHOT.pour; else if (ph === 'sort') s = SHOT.sort; else if (ph === 'cast' && !S.cap) s = SHOT.helm; if (deck.S.shot !== s) { deck.S.shot = s; if (s === SHOT.helm) { deck.S.off = wrap(B.pose.h - deck.S.view.yaw); } } if (s === SHOT.helm && deck.S.view.idle > 2.2) deck.S.off += wrap(B.pose.h - deck.S.yaw) * 0.02; }
   function aboard(dt) {
-    S.t += dt; const p = B.pose, open = call('ui', 'isOpen') || S.asking, cam = S.cap; talkStep(dt); hands(); shot(); if (S.ph === 'off') return;
+    S.t += dt; const p = B.pose, open = call('ui', 'isOpen') || S.asking, cam = S.cap; talkStep(dt); hands(); shot(); if (S.ph === 'off') { deck.step(dt, false); return; }
     if (!S.storm && storm() && ['sail', 'ask'].includes(S.ph)) { S.storm = true; home(); }
     const kn = Math.abs(p.v) * KN; let dn = false; ui.show(!open);
     switch (S.ph) {

@@ -84,7 +84,7 @@ export function createCrew(ctx, B, book, voiced) {
   function leave(at) { if (!S.on) return; S.on = false; S.hop = null; S.shot = null; job(null); P().puppet(null); P().setAloft(null); P().cameraCut(null); P().setControlEnabled(true); if (at) P().teleport(at.x, at.z, at.h); }
   /** walk — מותר ללכת · fixed — עמדה קבועה (STAND) */
   function step(dt, walk) {
-    if (!S.on) return; P().viewInto(S.view); if (S.hop) { hopStep(dt); camStep(dt); return; }
+    if (!S.on) return; P().viewInto(S.view); if (S.hop) { hopStep(dt); if (S.on) camStep(dt); return; }
     const I = ctx.input; if (S.fixed) { const f = S.fixed, dx = f.x - S.x, dz = f.z - S.z, d = Math.hypot(dx, dz); if (d > 6) { S.x = f.x; S.z = f.z; } if (d > 0.05) { const v = Math.min(2.4, d * 5 + 0.2); S.x += (dx / d) * Math.min(d, v * dt); S.z += (dz / d) * Math.min(d, v * dt); S.speed = v; S.h += wrap(Math.atan2(dx, -dz) - S.h) * Math.min(1, dt * 8); } else { S.speed = 0; S.h += wrap(f.h - S.h) * Math.min(1, dt * 7); } S.run = 0; } else {
       const ax = walk ? I.axis('x') : 0, ay = walk ? I.axis('y') : 0, m = Math.min(1, Math.hypot(ax, ay)); if (m > 0.05) { const a = Math.atan2(ax, ay) + S.yaw - B.pose.h, run = I.down('boost'), v = (run ? 3.4 : 1.9) * m; S.h += wrap(a - S.h) * Math.min(1, dt * 10); const x0 = S.x, z0 = S.z, q = { x: S.x + Math.sin(a) * v * dt, z: S.z - Math.cos(a) * v * dt }; keepOn(q, B.gateOpen); S.x = q.x; S.z = q.z; S.speed = Math.min(v, Math.hypot(S.x - x0, S.z - z0) / Math.max(dt, 1e-4)); S.run = run ? 1 : 0; } else { S.speed = damp(S.speed, 0, 14, dt); if (S.speed < 0.05) S.speed = 0; } }
     S.y = damp(S.y, floorAt(S.x, S.z), 16, dt); body(dt); camStep(dt);

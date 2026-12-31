@@ -11,10 +11,12 @@ import { TRAWL_BERTH, NETPIER, NETMARKET } from '../../../shared/trawl.js';
 const NAME = { plow: 'לחרוש', sow: 'לזרוע', water: 'להשקות', harvest: 'לקצור' }, NEXT = { plow: 'sow', sow: 'water' };
 const farm = (E) => E.api('farm');
 function pick(s, E) { const F = farm(E); if (!F || !F.plots) return null; const L = F.plots(), ok = (p) => p.need === s.kind && (!s.crop || s.kind !== 'sow' || (F.plot(p.id).choices || []).includes(s.crop)) && !(s.by === 'tractor' && p.gh); return (s.plots || []).map((id) => L.find((p) => p.id === id)).find((p) => p && ok(p)) || L.find((p) => ok(p) && (s.kind === 'harvest' || p.kind === 'beds') && !p.gh) || L.find(ok) || null; }
+// הזרעים והשדות הבשלים: פעם אחת, כשהחווה כבר נטענה (גם אחרי טעינת שמירה)
+function supply(s, st, E) { const F = farm(E), I = !st.gave && F && F.info && F.info(); if (!I || !(I.crops || []).length) return; st.gave = true; if (s.seeds && s.crop && !((I.seeds || {})[s.crop] > 0)) F.giveSeeds(s.crop, s.seeds); if (s.ripe) F.ripen(s.ripe); }
 const farm_work = {
   events: () => ['farm:done', 'farm:harvested'],
-  enter(M, s, st, E) { const F = farm(E); st.n = 0; st.done = false; if (s.seeds && s.crop && F && F.giveSeeds && !((F.info().seeds || {})[s.crop] > 0)) F.giveSeeds(s.crop, s.seeds); if (s.ripe && F && F.ripen) F.ripen(s.ripe); const p = pick(s, E); st.plot = p ? p.id : null; },
-  tick(M, s, st, E) { if (st.done) return 'done'; const F = farm(E), p = st.plot && F && F.plot(st.plot); if (!p || (p.need !== s.kind && !p.op)) { const q = pick(s, E); if (q) { st.plot = q.id; E.stepChanged(M); } else if (!p || p.need === NEXT[s.kind] || p.phase === 'growing' || s.kind === 'harvest') return 'done'; } return null; },
+  enter(M, s, st, E) { const F = farm(E); st.n = 0; st.done = false; st.gave = false; supply(s, st, E); const p = pick(s, E); st.plot = p ? p.id : null; },
+  tick(M, s, st, E) { if (st.done) return 'done'; supply(s, st, E); if (!st.gave) return null; const F = farm(E), p = st.plot && F && F.plot(st.plot); if (!p || (p.need !== s.kind && !p.op)) { const q = pick(s, E); if (q) { st.plot = q.id; E.stepChanged(M); } else if (!p || p.need === NEXT[s.kind] || p.phase === 'growing' || s.kind === 'harvest') return 'done'; } return null; },
   event(M, s, st, E, type, e) { if (!e || (type === 'farm:harvested' ? 'harvest' : e.kind) !== s.kind || e.plot === 'A6-APPLE') return; st.n++; if (st.n >= (s.count || 1)) st.done = true; else st.plot = null; E.stepChanged(M); },
   target(M, s, st, E) { const p = st.plot && farm(E) && farm(E).plot(st.plot); return p ? { x: p.x, z: p.z, radius: 6, label: p.name } : null; },
   objective(M, s, st) { return (s.count || 1) > 1 ? `${s.objective} (${st.n}/${s.count})` : s.objective; },
