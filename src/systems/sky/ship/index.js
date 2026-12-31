@@ -1,7 +1,7 @@
 // ספינת האוויר (r9-sky): מזיזה את "רוח טורבו" במסלול שלה, מציירת אותה מהרחוב, מוכרת כרטיס, ומחברת את הפנים (city/rooms/airship.js) לעולם:
 // יוסף "נע" איתה (player.setAloft) כדי שהעיר שמתחת תיטען, ודלת הקפיצה מוציאה אותו למצנח.
 import { S, DOCK, MAST, FARE, NAME, CAB, step, pose, reset, recall, docked, left, toWorld } from './plan.js';
-import { createShip, mastGeo } from './mesh.js';
+import { createShip, mastGeo, mastSteps } from './mesh.js';
 import { mesh, fx, fz, ils } from '../kit.js';
 import { setSkyView } from '../../../shared/flight_view.js';
 
@@ -11,9 +11,12 @@ export function createAirship({ ctx, call, store, holy, toast, ask, pay, blocked
   let ship = null, made = null, mast = null, mastLo = null, n4 = 0, acc = 0, slow = false, t = 0, carry = false, drop = null, hidden = false, gy = 2; reset();
   const top = (x, z) => { Q.x = x; Q.z = z; const q = call('city', 'raycast', Q, U, 640), g = call('world', 'heightAt', x, z); return Math.max(q ? q.point.y : -99, Number.isFinite(g) ? g : 0); };
   // חלק אחד בכל צעד: הדגם, ההידור, התורן, והתורן הרחוק (יחד — עד 21 מ"ש בפריים אחד). יוסף עליה — הכול מיד
-  function build() { if (ship) { if (!mast) buildMast(); else if (!mastLo) buildFar(); return; } if (!made) { made = createShip(); if (!S.aboard) return; } ship = made; call('render', 'add', ship.root); call('render', 'prepare', ship.root); if (S.aboard) { buildMast(); buildFar(); } }
-  function buildMast() { gy = call('world', 'heightAt', MAST.x, MAST.z) || 0; mast = mesh(mastGeo(gy), 'sky-mast'); mast.position.set(MAST.x, gy, MAST.z); mast.visible = false; call('render', 'add', mast); }
-  function buildFar() { mastLo = mesh(mastGeo(gy, true), 'sky-mast-far'); mastLo.position.copy(mast.position); mastLo.visible = false; call('render', 'add', mastLo); }
+  function build() { if (ship) { const g = some(!!mast); if (g) { if (!mast) buildMast(g); else buildFar(g); } return; } if (!made) { made = createShip(); if (!S.aboard) return; } ship = made; call('render', 'add', ship.root); call('render', 'prepare', ship.root); if (S.aboard) { buildMast(); buildFar(); } }
+  const ground = () => call('world', 'heightAt', MAST.x, MAST.z) || 0;
+  let gen = null; // עד 2 מ"ש בצעד; מחזיר את הגאומטריה כשהיא גמורה
+  function some(lo) { gen = gen || mastSteps(lo ? gy : ground(), lo); const t = performance.now(); let r = gen.next(); while (!r.done && performance.now() - t < 2) r = gen.next(); if (!r.done) return null; gen = null; return r.value; }
+  function buildMast(g) { gen = null; gy = ground(); mast = mesh(g || mastGeo(gy), 'sky-mast'); mast.position.set(MAST.x, gy, MAST.z); mast.visible = false; call('render', 'add', mast); }
+  function buildFar(g) { gen = null; mastLo = mesh(g || mastGeo(gy, true), 'sky-mast-far'); mastLo.position.copy(mast.position); mastLo.visible = false; call('render', 'add', mastLo); }
   const live = { x: 0, y: 0, z: 0, heading: 0, safe: () => ({ x: MAST.x + 7, z: MAST.z + 3, heading: 1.57 }) }, view = {};
   function drive(on) { if (on === carry) return; carry = on; if (on) { const D = call('city', 'decks'); if (D && D.active()) D.close(); tick(); P().setAloft(live); } else { P().setAloft(null); setSkyView(null); P().teleport(DOCK.x - CAB.door.x + 3.4, MAST.z, 0, MAST.top); } }
   function tick() { live.x = S.x; live.y = S.y; live.z = S.z; live.heading = S.h; Object.assign(view, { x: S.x, y: S.y, z: S.z, vx: fx(S.h) * S.v, vy: S.vy, vz: fz(S.h) * S.v, agl: S.y - (S.top > 0 ? S.top : 0) }); setSkyView(view, call('world', 'heightAt', S.x, S.z) || 0); }
