@@ -76,9 +76,9 @@ export function createEngine({ S, LEVELS, host }) {
   }
   const closeWindow = () => { if (ui.modal) ui.modal.close(true); };
   function openFocus(L, spec) {
-    closeWindow(); focus = spec; host.lock(true); host.camera(spec.cam, spec.look); host.hideMe(true);
+    closeWindow(); focus = spec; ui.low = !!spec.low; host.lock(true); host.camera(spec.cam, spec.look); host.hideMe(true);
     const p = spec.puzzle && PUZ[L.id + '.' + spec.puzzle];
-    ui.panel({ ...spec, press: (id) => guard(() => spec.press(id)), hint: p ? () => { if (!S.solved[p.id]) { ui.window({ id: 'hint', title: p.title, tag: TAG[p.kind], html: '<p>רמזים לחידה הזאת:</p>', foot: footOf(p), onClick: (b) => { if (b.dataset.hint != null) hint(p); }, onClose: () => {} }); } } : null, onClose: () => { focus = null; host.camera(null); host.hideMe(false); host.lock(false); if (spec.onClose) guard(spec.onClose); C(L).sync(); hud(); } });
+    ui.panel({ ...spec, press: (id) => guard(() => spec.press(id)), hint: p ? () => { if (!S.solved[p.id]) { ui.window({ id: 'hint', title: p.title, tag: TAG[p.kind], html: '<p>רמזים לחידה הזאת:</p>', foot: footOf(p), onClick: (b) => { if (b.dataset.hint != null) hint(p); }, onClose: () => {} }); } } : null, onClose: () => { focus = null; ui.low = false; host.camera(null); host.hideMe(false); host.lock(false); if (spec.onClose) guard(spec.onClose); C(L).sync(); hud(); } });
   }
   const closeFocus = () => { if (ui.ops) ui.ops.close(true); };
   async function solve(p) {
