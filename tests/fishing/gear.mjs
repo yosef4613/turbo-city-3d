@@ -2,7 +2,7 @@
 // לכל ציוד שנמכר יש תפקיד: רשת הרמה, משקל דגים, אפוד דייג — וההשפעה כתובה בחנות לפני הקנייה.
 // TC3D_DIST=<בנייה> node tests/fishing/gear.mjs [תיקיית צילומים]
 import { launch, open } from './kit.mjs';
-const out = process.argv[2], t0 = Date.now(), L = await launch(), g = await open(L, out ? { w: 1280, h: 720 } : {}), ev = (fn, a) => g.page.evaluate(fn, a); let fail = 0;
+const out = process.argv.slice(2).find((a) => !a.startsWith('--')), t0 = Date.now(), L = await launch(), g = await open(L, out ? { w: 1280, h: 720 } : {}), ev = (fn, a) => g.page.evaluate(fn, a); let fail = 0;
 const ok = (n, c, i = '') => { console.log(`${c ? '✓' : '✗'} ${n}${i !== '' ? ' — ' + i : ''}`); if (!c) fail++; };
 const I = (f, ...a) => ev(([k, x]) => { const q = window.__TC3D.api('city').inside(); return typeof q[k] === 'function' ? q[k](...x) : null; }, [f, a]);
 const money = () => ev(() => window.__TC3D.api('economy').money());
