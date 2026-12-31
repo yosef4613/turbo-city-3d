@@ -4,6 +4,7 @@
 // הגאומטריה ממוזגת לאריחים של 500×500 מ' — חומר אחד לבניינים, אחד לכבישים, אחד לסימונים (מעט קריאות ציור).
 // שכבת הפרטים (מרפסות, דודי שמש, סוככים) נבנית רק לאריחים קרובים למצלמה ונעלמת ברחוקים.
 import { flightView as FV } from '../../shared/flight_view.js';
+import { ESC } from '../../shared/escape_state.js';
 import { colBox } from '../../shared/boxes.js';
 import * as THREE from 'three';
 import { PADS, padLift, slabLift } from '../../shared/pads.js';
@@ -114,8 +115,9 @@ export default function create() {
   let graph = { nodes: [], edges: [], classes: {} };
   let net = null;
   let props = null;
-  let lhT = -9, lhOn = false, lhTest; // lhTest: undefined — עוד לא נבדק · null — מחכה לדגל · זמן — מהבהב · false — נגמר (או נטען כבר דלוק)
+  let lhGold = false, lhT = -9, lhOn = false, lhTest; // lhTest: undefined — עוד לא נבדק · null — מחכה לדגל · זמן — מהבהב · false — נגמר (או נטען כבר דלוק)
   const lighthouseLit = () => {
+    if (ESC.dark) return false; // רק בלילה של "שומר האור" (keeper/): הדגל של הסיפור לא משתנה
     try {
       const m = ctx.status('missions') === 'ok' ? ctx.api('missions') : null;
       if (m && typeof m.flag === 'function' && m.flag('lighthouse_lit')) return true;
@@ -476,6 +478,8 @@ export default function create() {
     rooms: () => (lm && lm.rooms) || null,
     // מרפסות גבוהות בעולם האמיתי (rooms/highdeck.js): open(id, {spot}), close(), active(), list()
     decks: () => (lm && lm.decks) || null,
+    /** "שומר האור" (r9-keeper): start({mode}) · stop() · state() · lock() · gold(on) */
+    keeper: () => (lm && lm.keeper) || null,
     roadGraph: () => (fb ? fb.api.roadGraph() : graph),
     nearestRoad(x, z, maxDist = 200) {
       if (fb) return fb.api.nearestRoad(x, z, maxDist);
@@ -1541,7 +1545,8 @@ export default function create() {
       await breathe();
       try { (await import('./rooms/index.js')).withRooms(lm, { world, env, ctx }); if (roomsSave && lm.rooms) lm.rooms.load(roomsSave); } catch (e) { ctx.warn('החדרים (פנים המבנים) לא נבנו: ' + (e && e.message)); } // r4-inside-kit
       await breathe();
-      try { (await import('./rooms/highdeck.js')).withHighDecks(lm, { world, env, ctx }); } catch (e) { ctx.warn('המרפסות הגבוהות לא נבנו: ' + (e && e.message)); } // גג המלון, מרפסת המגדלור, גשר התאומים
+      try { (await import('./rooms/highdeck.js')).withHighDecks(lm, { world, env, ctx }); } catch (e) { ctx.warn('המרפסות הגבוהות לא נבנו: ' + (e && e.message)); }
+      try { if (lm.rooms) (await import('./keeper/stub.js')).withKeeper(lm, { world, env, ctx }); } catch (e) { ctx.warn('שומר האור לא נרשם: ' + (e && e.message)); } // r9-keeper: חדר בריחה במגדלור // גג המלון, מרפסת המגדלור, גשר התאומים
       await breathe();
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
       await breathe();
@@ -1733,6 +1738,7 @@ export default function create() {
       if (lm && lm.frame) {
         // אלומת המגדלור — רק אחרי ההדלקה בסוף הסיפור (m30.s3 / lighthouse_on), לא בכל לילה מתחילת המשחק (m28.08 "לא עכשיו")
         if (!(Math.abs(ctx.clock.t - lhT) < (lhOn === 'flicker' ? 0.1 : 1))) { lhT = ctx.clock.t; lhOn = lighthouseLit(); }
+        if (ESC.gold !== lhGold) { lhGold = ESC.gold; if (lm.lightTint) lm.lightTint(lhGold ? 0xffb01e : 0xfff4c2); }
         lm.frame(night, ctx.clock.t, cp, lhOn === 'flicker' ? Math.sin(ctx.clock.t * 23) + Math.sin(ctx.clock.t * 7.3) > 0.3 : lhOn);
         if (M) M.add('city.landmarks', performance.now() - tm);
       }

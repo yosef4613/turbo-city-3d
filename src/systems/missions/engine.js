@@ -2,6 +2,7 @@
 // רכבי המשימה (נוצרים מחדש אם נעלמו), פעולות (SCHEMA: msg/call/radio/money/unlock/set_flag), שמירה.
 // כללי חוויה: משימה לא מתחילה מעצמה · עד משימת סיפור אחת + 4 משימות צד זמינות · בלי הצפת הודעות (comms) ·
 // מקום נגיש בלבד (places.js מצמיד לכביש) · הסיפור לא נשבר (כל משימה ניתנת לחידוש מנקודת הביקורת).
+import { ESC } from '../../shared/escape_state.js';
 import { cueOn } from '../../core/walkdoor.js';
 import { HANDLERS, requirement, riders, fmtTime } from './steps.js';
 import { REAL, realEnd, realState, sceneHands, leftSave, leftLoad } from './actions/real.js';
@@ -1821,6 +1822,7 @@ export function createEngine(ctx, story, acts) {
   const ambInfo = { get active() { return M ? { id: M.id, index: M.index, step: M.step ? M.step.id : null } : null; }, done: (id) => done.has(id), flag: (n) => flags[n], get near() { return done.has('m19') || (!!M && M.id >= 'm20' && M.id <= 'm30'); } };
   // ---------- צעד ----------
   function update(dt, gPressed) {
+    if (ESC.on) return; // בתוך חדר בריחה הסיפור מחכה: בלי שיחות, בלי הצעות, והזמנים לא מתקדמים
     const t0 = performance.now();
     t += dt;
     { // "start.clock": 0.5 — השעון זז לאט יותר בזמן משימה, כדי שהיום לא ייגמר באמצע הסיפור (פרק 1 מתחיל בבוקר ונגמר בערב)

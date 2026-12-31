@@ -4,6 +4,7 @@
 // "הצוות מדבר" (ריבי, שמואל, שוקי, חני, אסתי ומלכי בין המשימות) — crew_chatter.js עם data/story/crew_chatter.json.
 // מקשים: G — התחלת משימה ליד נקודת ההתחלה / מענה לשיחה / "נסה שוב" / דילוג על המתנה · F — פעולה במשימה, דילוג על שורה (E — כניסה/יציאה מרכב, כמו במשחק הקודם).
 // (G עוד לא במפת המקשים של הליבה — מאזינים לו כאן, וגם לפעולה הווירטואלית 'mission' של __TC3D.input.)
+import { ESC } from '../../shared/escape_state.js';
 import { loadStory } from './story.js';
 import { createEngine } from './engine.js';
 import { setTaxiInput } from './jobs/taxi.js';
@@ -136,7 +137,7 @@ export default function create() {
     },
     frame(alpha, real) {
       if (!eng || !marks) return;
-      marks.root.visible = !(ctx.engine && ctx.engine.still); // מצב צילום: בלי סמני משימה בתמונה
+      marks.root.visible = !(ctx.engine && ctx.engine.still) && !ESC.on; // מצב צילום: בלי סמני משימה בתמונה
       frameT += Math.min(real || 0.016, 0.1);
       const cam = ctx.api('render').camera();
       const cp = cam && cam.position ? cam.position : (ctx.api('player').position() || { x: 0, y: 0, z: 0 });
