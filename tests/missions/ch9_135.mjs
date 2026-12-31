@@ -4,10 +4,10 @@
 //   --bad — טועים בכוונה · --load — שומרים וטוענים בכל שלב פנימי
 import { openGame } from './human/human.mjs';
 import fs from 'node:fs';
-import { seq, seqStart, seqSave } from './ch9_seq_io.mjs';
+import { seq, seqParams, seqStart, seqSave } from './ch9_seq_io.mjs';
 const opt = (n, d) => { const a = process.argv.find((x) => x.startsWith(`--${n}=`)); return a ? a.slice(n.length + 3) : d; }, has = (n) => process.argv.includes('--' + n);
 const SH = opt('shots', null), ONLY = opt('only', 'm43').split(','), BAD = has('bad'), LOAD = has('load');
-const h = await openGame({ params: '&nomenu&nosave', quiet: true, shots: SH }); let bad = 0; const broke = []; h.page.on('console', (m) => { if (/במה|חיבור משימה|חדרים —/.test(m.text())) { broke.push(m.text()); console.log('   !!', m.text().slice(0, 600)); } });
+const h = await openGame({ params: '&nomenu&nosave' + seqParams, quiet: true, shots: SH }); let bad = 0; const broke = []; h.page.on('console', (m) => { if (/במה|חיבור משימה|חדרים —/.test(m.text())) { broke.push(m.text()); console.log('   !!', m.text().slice(0, 600)); } });
 const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); return c; };
 await h.ev(() => window.__TC3D.api('missions').map9 && 1);
 const CH = JSON.parse(fs.readFileSync(new URL('../../data/story/chapters.json', import.meta.url), 'utf8')).chapters;
