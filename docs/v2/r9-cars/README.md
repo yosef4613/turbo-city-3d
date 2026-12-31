@@ -24,8 +24,12 @@
 | 7.5 | wagon, allroad, liftback, sedan3, compact, hothatch, midsuv, offroader, policesuv, minivan, mpv, taximpv, evsuv, citivan, delivan, turbo_bus, wedge, superv12, superv8, midengine, hyperev, sport, pickup, workpickup, maint, minipickup, turbo_taxi, turbo_pickup, limo |
 | 7 | polo, ev, evhatch, hatch, rearsport |
 
+## הסבב השני (גיוון)
+- **רכבי שטח (3, 3b):** עשרה דגמים, ולכל אחד גוף, חזית, אחור, קשתות וחישוק משלו. מבחן הצללית: `node tests/vehicles/look/silhouettes.mjs`. הזוג הכי דומה (luxsuv ו-sportsuv) חופף ב-91%.
+- **ואנים, אמבולנסים וקבינות קלות (5, 5b, 6):** גובה חלון הצד חלקי גובה הדלת ירד מ-72–81% ל-40–45% בקבינות (כתוב על הלוח). מסגרת, פס מגן, קווי דלת הזזה ומסילה. אמבולנס רגיל ואמבולנס טורבו עדיין דומים בצללית (98%): אותן מידות התנגשות, והחזית והצבע שונים.
+
 ## תמונות
-1–6: לפני ואחרי, כל הדגמים באותו צבע ומאותה זווית · 7: אותו רחוב במשחק, ביום ובלילה, ב-low · 8: פנסים בלילה · 9: דלתות פתוחות.
+1–6: לפני ואחרי · 7: אותו רחוב במשחק, ביום ובלילה, ב-low · 8: פנסים בלילה · 9: דלתות פתוחות.
 
 ## לבדוק שוב
 - `node tests/vehicles/look/geo_same.mjs <מאגר הבסיס>`: אילו דגמים השתנו, שהמידות והנהיגה לא זזו, ושאין יותר משולשים מקודם באף רמה.

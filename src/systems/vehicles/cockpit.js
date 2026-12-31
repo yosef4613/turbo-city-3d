@@ -30,8 +30,8 @@ export function cabinEye(info, eye, geo) {
       if (!big) z = Math.max(eye.z, Math.min(z, (S.boxy ? S.L - 0.14 : S.k3 - 0.04) - 0.15 - S.L / 2));
       const sf = surf(S), d = z + S.L / 2;
       if (!(info.ds.feat || []).includes('openTop')) y = Math.min(y, Math.min(sf.topY(d, Math.abs(eye.x)), sf.topY(d - 0.12, Math.abs(eye.x))) - (S.nu ? 0.145 : 0.11));
-      if (S.nu && S.nu.winTop) y = Math.min(y, S.nu.winTop - 0.11); // ואן: העין מתחת לראש השמשה (מעליה — המצח של הגג), אחרת רואים רק את הכביש שלפני הפגוש
     }
+    if (info.ds.nu && info.ds.nu.winTop) y = Math.min(y, info.ds.nu.winTop - 0.11); // ואן וקבינה: מתחת לראש השמשה
     e = { x: eye.x, y, z };
     if (v) eyes.set(info.id, e);
   }

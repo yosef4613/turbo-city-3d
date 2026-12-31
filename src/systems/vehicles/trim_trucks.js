@@ -97,7 +97,7 @@ export function heavyCab(Sc, info, B, glows, sf, level) {
     else if (!cab.fire) P.box(xm, (yt + yb) / 2 + 0.03, zm, 0.22, (yt - yb) * 0.9, 0.1, F.black);
     // מדרגות לפני הגלגל: שקע כהה ושני מדרכים
     const a = 0.24, b = Sc.dA - Sc.ra - 0.045, y0 = Sc.gc + 0.07, y1 = Sc.r * 2 + 0.06;
-    if (b - a > 0.25 && level < 2) {
+    if (b - a > 0.25 && level < 2 && Sc.k0 < 0.5) {
       const T = full ? D : P;
       patch(T, (u, v) => sf.S(lerp(a, b, u), lerp(y0, y1, v), sx), full ? 6 : 3, full ? 4 : 2, full ? 0.006 : 0.012, full ? M.void : F.black, [sx, 0, 0]);
       const n = full ? 3 : 2;
