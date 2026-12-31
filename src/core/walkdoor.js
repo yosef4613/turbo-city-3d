@@ -89,6 +89,7 @@ export function clearShift(d, v, sp, free, deep) {
   for (let k = 0.5; k <= CLEAR.MAX; k += 0.5) for (const s of [-k, k]) { const b = boxOf(v, s, sp); if (!blocksDoor(d, b, deep) && free(b, s)) return s; }
   return null;
 }
+const OUT = 1.5; // היציאה מהרכב נמשכת 1.42 שנ' (player/seat.js · EXIT.done) — עד אז יוסף עוד צמוד לרכב, והיה מתגלגל איתו
 function clearer(ctx, spot) {
   let t = 0, foot = 0, stuck = 0, sx = NaN, sz = NaN, roll = null;
   const walking = () => { try { return !!ctx.input && WALK.some((k) => ctx.input.down(k)); } catch { return false; } };
@@ -100,7 +101,7 @@ function clearer(ctx, spot) {
     }
     if (gap > CLEAR.FAR) { foot = stuck = 0; return; }
     stuck = walking() && Math.hypot(p.x - sx, p.z - sz) < 0.4 * dt ? stuck + dt : Math.max(0, stuck - dt * 2); sx = p.x; sz = p.z; // הולך ולא זז
-    foot = gap > CLEAR.NEAR ? 0 : foot + dt; const pushing = stuck > CLEAR.STUCK; if ((t += dt) < 0.4 || (foot < 0.9 && !pushing)) return; t = 0;
+    foot = gap > CLEAR.NEAR ? 0 : foot + dt; const pushing = stuck > CLEAR.STUCK; if ((t += dt) < 0.4 || (foot < OUT && (gap <= CLEAR.NEAR || !pushing))) return; t = 0; // קרוב: גם מי שלוחץ W — קודם מסיים לצאת מהרכב
     const V = ctx.api('vehicles'), all = (V.list() || []).filter((v) => Math.hypot(v.x - spot.x, v.z - spot.z) < 22);
     let mine = left; try { mine = left || ctx.api('player').lastVehicle(); } catch { /* */ }
     for (const v of all) { // רכב אחר שחוסם (גם אחרי טעינת שמירה) — רק כשיוסף באמת תקוע

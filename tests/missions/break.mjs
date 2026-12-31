@@ -297,6 +297,17 @@ const CASES = {
     if (a.target) { V.teleport(v, { x: a.target.x, z: a.target.z, heading: 0 }); T.step(60); const b = M.active(); out.push(['ליד המזח: אפשר לרדת', P.canLand() && /^רד מהסירה/.test(b.objective), J([b.objective])]); P.exit(); T.step(90); out.push(['ויורדים', P.mode() === 'foot', P.mode()]); }
     return out;
   }),
+  // מי שכבר מחזיק F כשההוראה "החזק F" מופיעה — הפעולה מתחילה. קודם לא זז כלום עד ששחררו ולחצו שוב (m08.s4: המנוף, m01.s5: הרכבה)
+  hold_early: async (h) => h.ev(async () => {
+    const { M, P, T } = B, out = (B.rows = []);
+    for (const [id, i, name, ph, end] of [['m08', 3, 'm08.s4: המנוע יורד', 'work', /שחרר על/], ['m21', 2, 'm21.s3: הגנרטור מחובר', 'install', /האור/]]) {
+      await B.begin(id, i); const sid = M.active().stepId; for (let k = 0; k < 400 && (M.active() || {}).phase !== ph; k++) { await B.solve({ onlyStep: sid, guard: 1 }); if (k % 5 === 0) await B.wait(3); }
+      T.input.clear(); const p = { ...P.position() }; if (id === 'm21') { P.teleport(p.x + 9, p.z, 0); T.step(20); } T.input.hold('action'); T.step(20); if (id === 'm21') P.teleport(p.x, p.z, p.heading); const seen = []; let done = false;
+      for (let k = 0; k < 160 && !done; k++) { T.step(5); const a = M.active() || {}; if (/%/.test(a.objective || '')) seen.push(a.objective); done = end.test(a.objective || ''); }
+      T.input.release('action'); T.step(10); const a = M.active() || {}; out.push([name, done, JSON.stringify([a.stepId, a.phase, a.objective, seen.slice(-1)[0] || ''])]);
+    }
+    return out;
+  }),
   // כל חפץ רשום פעם אחת. קודם הטלסקופ של סיפורי הצד דרס את הטלסקופ של הבית (h1.s11): השלב נפל, והסצנה נעלמה
   props_once: async (h) => {
     const n0 = h.errors.length; await h.fresh(); await h.ev(() => B.run(3, 20)); const dup = h.errors.slice(n0).filter((x) => /כבר רשום/.test(x));

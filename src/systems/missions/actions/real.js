@@ -794,10 +794,16 @@ function holdStart(M, s, st, E) {
   M.dirty = true;
   return true;
 }
+let spent = false, early = 0; // early — כמה זמן F לחוץ בלי שהפעולה התחילה (לחיצה קצרה של "הנח" לא מתחילה את ההתקנה)
 function holdTick(M, s, st, E, dt, near, o) {
   st.holdReady = near;
   if (!near) { if (st.holding) holdEnd(st, E); return false; }
-  if (st.holding && !st.auto && !(E.actionDown && E.actionDown())) holdEnd(st, E);
+  const down = !!(E.actionDown && E.actionDown());
+  if (!down) spent = false;
+  early = down && !st.holding ? early + dt : 0;
+  if (st.holding && !st.auto && !down) holdEnd(st, E);
+  // F כבר לחוץ כשהפעולה נפתחת (הגיע למקום כשהוא מחזיק, או החזיק בזמן הדיבור) — מתחילים. קודם כתוב היה "החזק F" ושום דבר לא זז עד ששחררו ולחצו שוב
+  if (early > 0.25 && !spent) holdStart(M, s, st, E);
   if (!st.holding) { showBar(st.prog > 0 ? { label: o.label, k: st.prog / o.seconds, hint: `החזק ${KEY()} כדי להמשיך` } : null); return false; }
   if (!st.posed) {
     st.posed = true;
@@ -827,6 +833,7 @@ function holdTick(M, s, st, E, dt, near, o) {
   return false;
 }
 function holdEnd(st, E, finished) {
+  if (finished) spent = true; // ההחזקה הזאת גמרה פעולה — הפעולה הבאה מחכה ללחיצה חדשה
   if (st.posed) {
     st.posed = false;
     setPose(E, null, { prop: null });
