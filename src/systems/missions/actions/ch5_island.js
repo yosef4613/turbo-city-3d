@@ -796,7 +796,7 @@ function seaStage(k) {
       const a = courseOf(v), ok = Math.abs(a.err) <= COURSE, to = toBuoy() ? 'המצוף המואר' : 'האי';
       if (dD < 60 || (!crest && dD < 130)) hud.hide();
       else hud.draw({ n, err: a.err, from: a.from, ok, med: st.med, big: st.phase === 'rogue',
-        text: engine && engine.on ? 'המנוע כבוי — F, פעמיים!' : flashT > 0 ? flash : !ok ? `פנה ${a.err > 0 ? 'שמאלה' : 'ימינה'} — אל ${to}` : !crest ? `ישר אל ${to}` : n === 7 ? 'עכשיו — גז!' : st.phase === 'rogue' ? 'גל ענק — הכיוון טוב, תחזיק' : 'הכיוון טוב — גז בשבע' });
+        text: engine && engine.on ? 'המנוע כבוי — F, פעמיים!' : flashT > 0 ? flash : !ok ? `פנה ${a.err > 0 ? 'שמאלה' : 'ימינה'} — אל ${to}` : !crest ? `ישר אל ${to}` : n === 7 ? 'עכשיו — גז!' : Math.abs(a.err) > 20 ? `קצת ${a.err > 0 ? 'שמאלה' : 'ימינה'} — אל ${to}` : st.phase === 'rogue' ? 'גל ענק — הכיוון טוב, תחזיק' : 'הכיוון טוב — גז בשבע' });
       // הגעה: לצד המזח, לאט
       if (dD < 13 && p.kmh < 13) { slow += dt; if (slow > 0.4) { goes = 0; return 'done'; } } else slow = 0;
       return 'hold';
