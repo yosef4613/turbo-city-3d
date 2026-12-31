@@ -2,7 +2,7 @@
 // כל השאר (הערכה, והקובץ של כל מבנה) נטען רק בכניסה הראשונה. להוספת מבנה: docs/v2/rooms_kit.md — קובץ ‎<שם>.place.js וקובץ ‎<שם>.js.
 import { showOverlay } from '../../../core/interior_overlay.js';
 import { drawEntrance, createLeaves } from './entrance.js';
-import { walkDoor, policeShut, doorGoal } from '../../../core/walkdoor.js';
+import { walkDoor, policeShut, doorGoal, sweepDoors } from '../../../core/walkdoor.js';
 import { seeThrough } from '../../../shared/see_through.js';
 import { driving, arrive, enterSay } from '../../../core/interior_loader.js';
 import { createViews } from './kit_view.js';
@@ -141,7 +141,7 @@ export function withRooms(lm, { world, env, ctx }) {
   const heavy = places.filter((p) => !p.light); // נבנים מראש מרחוק
   const close = []; let scanN = 0, scanX = 1e9, scanZ = 0;
   function stepOut(dt) {
-    const P = A('player'), p = P && (P.positionInto ? P.positionInto(_p) : P.position && P.position()); if (!p) return; pose.x = p.x; pose.z = p.z; pose.y = Number.isFinite(p.y) ? p.y : undefined; pose.heading = p.heading || 0; pose.mode = call('player', 'mode'); pose.foot = pose.mode === 'foot';
+    const P = A('player'), p = P && (P.positionInto ? P.positionInto(_p) : P.position && P.position()); if (!p) return; pose.x = p.x; pose.z = p.z; pose.y = Number.isFinite(p.y) ? p.y : undefined; pose.heading = p.heading || 0; pose.mode = call('player', 'mode'); pose.foot = pose.mode === 'foot'; sweepDoors(p);
     // הרשימה הקרובה בלבד (פעם ב-30 צעדים, או אחרי 8 מ'): יש כ-600 מבנים, ורובם לובי קל שצריך רק עד 40 מ' (הדלת עצמה מגיבה עד 25)
     if (--scanN <= 0 || Math.abs(p.x - scanX) + Math.abs(p.z - scanZ) > 8) { scanN = 30; scanX = p.x; scanZ = p.z; const was = close.splice(0); for (const pl of places) { const r = pl.light ? 40 : 180; if (Math.abs(pl.x - p.x) < r && Math.abs(pl.z - p.z) < r) close.push(pl); } for (const pl of was) if (!close.includes(pl)) for (const d of pl.doors) if (d.wd) d.wd.step(1, null); /* התרחקו או קפצו: הדלת נסגרת והכתובית יורדת */ }
     for (const pl of close) { if (!warmed && !SYNC && !pl.light && Math.abs(pl.x - p.x) < 150 && Math.abs(pl.z - p.z) < 150) warmAtlas(); for (const d of pl.doors) if (d.wd) { d.wd.step(dt, pose); if (state !== 'out') return; if (pl.light && d.wd.amount > 0.05 && !SYNC) preload(pl); /* מקום קל נבנה רק כשהדלת נפתחת */ } }
