@@ -853,6 +853,7 @@ export default function create() {
     isOpen,
     /** השחקן קורא או מדבר: חלון, תפריט, טלפון, שיחה או כתובית → 'busy' · כרטיס הוראות פתוח → 'card' · אחרת null */
     reading: () => (!hud ? null : isOpen() || menus.choiceOpen || st.call || st.cine || (subEl && subEl.classList.contains('on')) ? 'busy' : root.querySelector('.mbrief.on') ? 'card' : null),
+    inCall: () => !!st.call, // שיחה על המסך: isOpen() אומר 'phone', אבל השחקן ממשיך לשחק
     choiceOpen: () => !!(menus && menus.choiceOpen),
     choice(id, question, options, o) { if (menus) showChoice(id, question, options, o); },
     // סגירת חלון בחירה לפי id (missions — כשההצעה פגה). בלי id — כל חלון פתוח. גם בחירה שמחכה בתור
