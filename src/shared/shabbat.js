@@ -38,5 +38,5 @@ export function restCard(day) {
   while (cal.rest(last + 1)) last++;
   const f = cal.feastRest(int(day) + 1) || cal.feastRest(last), sub = f && cal.feastRest(last) ? 'ממשיכים במוצאי החג' : 'ממשיכים במוצאי שבת';
   if (f === 'kippur') return { title: cal.text(int(day) + 1, 12), sub: 'ממשיכים בערב שאחרי' };
-  return { title: HELLO[f || 'shabbat'], sub: cal.absOf(last + 1) - cal.absOf(last) > 8 ? sub + ', כעבור כמה שבועות' : sub };
+  return { title: HELLO[f || 'shabbat'], sub };
 }

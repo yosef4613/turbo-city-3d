@@ -29,7 +29,7 @@ function follow(k, S) {
   [['lighttruck', '#2f6fb0'], ['sport', '#e6402e']].forEach(([type, color], i) => { const role = i ? 'shuki_coupe' : 'works_truck', s = Math.max(0, where(P) - 15 - i * 13), q = at(s), vid = E.spawnNpc(k.M, role, { x: q.x, z: q.z, heading: q.heading }, { driver: 'ai' }); void type; void color; if (vid) S.cars.push({ vid, drv: createDriver(ROAD, { speed: 9, startS: s }), gap: 15 + i * 12 }); });
   k.onTick((dt) => { const me = where(E.pos()); for (const c of S.cars) { const v = V.get(c.vid); if (!v) continue; const s = c.drv.progress(), room = me - s - c.gap, out = c.drv.control(v, dt, clamp(room * 0.6, 0, 11)); if (room < 1) { out.controls.throttle = 0; out.controls.brake = 0.8; } V.setControls(c.vid, out.controls); if (out.teleport && room > 6) V.teleport(c.vid, out.teleport); } });
 }
-const inTruck = (k, vid) => k.E.pos().vid === vid;
+const inTruck = (k, vid) => k.E.pos().vid === vid && (!k.P.seated || k.P.seated()); // יושב, ולא בדרך אל הדלת
 function yoni(k, vid) { if (!k.N) return; if (!k.get('yoni')) { const p = k.E.pos(); k.npc('yoni', { x: p.x + 2, z: p.z, h: 0 }, { keep: true }); } if (k.y8 !== vid) { if (k.N.board('yoni', { vid, seat: 'front', instant: true, priority: 1 })) k.y8 = vid; } }
 // משאית של המשימה: st.req מפנה אליה, גם אחרי טעינה
 function myTruck(k, pose) { const vid = truckAt(k, pose); if (vid) loaded(k, vid); k.st.req = { role: TRUCK }; return vid; }

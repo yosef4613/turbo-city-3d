@@ -1,7 +1,7 @@
 // לוח השנה של המשחק: איזה תאריך עברי יש היום, איזה חג מתקרב, ומתי שבת וחג. מקום אחד לכל המשחק; החישוב עצמו — hebcal.js.
 //
 // יום משחק → תאריך (החלטת המתאם, 30.12): כל עונה במשחק היא 7 ימים, מראשון עד שבת (אביב, קיץ, סתיו, חורף; shared/season.js), וכל עונה
-//   מקבלת שבוע אמיתי אחד מהלוח העברי — שבוע שיש בו חג וההכנות שלו. יום השבוע והתאריך תמיד מתאימים. בין שבוע לשבוע התאריך קופץ קדימה.
+//   מקבלת שבוע אמיתי אחד מהלוח העברי — שבוע שיש בו חג וההכנות שלו. יום השבוע והתאריך תמיד מתאימים. בין שבוע לשבוע התאריך קופץ קדימה, בחצות שבין מוצאי שבת לראשון.
 //   המיפוי תלוי רק במספר היום: אין מה לשמור, ומה שמחר יהיה מחר ידוע כבר היום (התחזית נשענת על זה).
 //   אביב: פסח, ל"ג בעומר, שבועות · קיץ: שבוע רגיל · סתיו: סוכות, ראש השנה, סוכות · חורף: חנוכה, פורים, ט"ו בשבט — וחוזר חלילה כל 3 שנים.
 // בתאריך האמיתי (real, מההגדרות): מתחילים בתאריך של היום וממשיכים יום אחרי יום; בכל טעינה חוזרים לתאריך של היום.
@@ -73,7 +73,8 @@ export function createCalendar() {
   const S = { a: 1, abs: 0, off: 0, real: false };
   const int = (d) => Math.min(60000, Math.max(1, Math.floor(Number.isFinite(d) ? d : 1)));
   const absOf = (day) => { const d = int(day); if (S.real) return S.abs + d - S.a; const w = Math.floor((d - 1) / 7); return week(w).sun + ((d - 1) % 7); };
-  const eve = (day, tod) => absOf(int(day) + (tod >= SUNSET ? 1 : 0));
+  // אחרי השקיעה — התאריך שאחרי של אותו יום, ולא התאריך של יום המשחק הבא: במוצאי השבת האחרונה של עונה הוא כבר שבוע אחר בלוח
+  const eve = (day, tod) => absOf(day) + (tod >= SUNSET ? 1 : 0);
 
   const api = {
     dow: (day) => (((int(day) - 1 + S.off) % 7) + 7) % 7,
@@ -95,7 +96,7 @@ export function createCalendar() {
     coming(day, tod) {
       const e = eve(day, tod), d0 = int(day) + (tod >= SUNSET ? 1 : 0);
       if (S.real) { const y = fromAbs(e).y; return FEASTS.map((f) => { let m = f.at(y); if (m + f.after < e) m = f.at(y + 1); return { id: f.id, name: f.name, abs: m, text: dateText(m), days: Math.max(0, m - e), now: e >= m - f.before && e <= m + f.after }; }).sort((a, b) => a.abs - b.abs); }
-      const w0 = Math.floor((d0 - 1) / 7), cur = feastOf(e), out = [];
+      const w0 = Math.floor((int(day) - 1) / 7), cur = feastOf(e), out = [];
       for (let i = w0; i < w0 + 14 && out.length < FEASTS.length; i++) {
         const w = week(i); if (!w.id || out.some((o) => o.id === w.id)) continue;
         const f = FEAST[w.id], y = fromAbs(w.sun + 3).y, m = [f.at(y), f.at(y + 1)].sort((a, b) => Math.abs(a - w.sun) - Math.abs(b - w.sun))[0];

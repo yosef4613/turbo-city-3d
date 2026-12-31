@@ -86,7 +86,8 @@ function plowStage(k) {
     reopen: true, tick(dt) {
       W = world(k); winter(k); if (!W) return 'hold'; W.wantOpen = 1; if (mode === 'go') begin(); sim(dt); t += dt; hitT -= dt; noCard(k, dt); const p = E.pos(), v = V.get(vid); if (!v) { vid = truck(k, at(best)); return 'hold'; } st.req = p.vid === vid ? null : { vid, name: NAME };
       const f = front(v), sp = v.speed || 0, q = rail(f.x, f.z, last ? last.s : best), kmh = Math.abs(sp) * 3.6; B.down = down ? 1 : 0;
-      if (p.vid === vid) {
+      const sits = p.vid === vid && (!k.P.seated || k.P.seated()); if (sits !== k.sits) { k.sits = sits; k.dirty(); }
+      if (sits) {
         const on = down && q.d < 5.5;
         if (on && last && sp > 0.4) { const a = Math.min(last.s, q.s), b = Math.max(last.s, q.s); let n = 0; for (let s = Math.floor(a); s <= Math.ceil(b); s++) { const r = S.at(s); if (r && S.row(r.p, r.i, clamp(q.l, -2, 2))) n++; } if (n) { fly(f.x, groundY(E, f.x, f.z), f.z, v.heading, Math.min(9, 3 + (kmh / 8) | 0)); if ((k._sn = (k._sn || 0) - dt * 10) <= 0) { k._sn = 1.2; k.sound('step'); } } S.flush(); }
         const r = S.at(q.s), fresh = r && !r.p.done[Math.min(r.p.n, r.i + 2)]; dry = !down && fresh && q.d < 6 && kmh > 5 ? dry + dt : Math.max(0, dry - dt); if (dry > 1.2) { dry = -6; T.say('up', null, 20); }
@@ -100,9 +101,9 @@ function plowStage(k) {
       } else T.hint([], null);
       return 'hold';
     },
-    interact() { if (E.pos().vid !== vid) return false; down = !down; k.sound('clank'); if (down) T.say('down'); k.dirty(); return true; },
+    interact() { if (E.pos().vid !== vid || !k.sits) return false; down = !down; k.sound('clank'); if (down) T.say('down'); k.dirty(); return true; },
     target: () => { if (E.pos().vid !== vid) return null; const n = L && L.find((m) => m.n); return n ? { x: n.q.x, z: n.q.z, radius: 4, label: 'ערמת שלג' } : { x: at(RL).x, z: at(RL).z, radius: 8, label: 'הכפר' }; },
-    objective: () => (!down ? 'F — הורד את הכף' : 'פלס את הדרך אל הכפר'), save: () => (mode === 'go' ? D || null : { s: Math.max(S0, Math.min(best, L ? Math.min(...L.filter((m) => m.n).map((m) => m.s - 12), 1e9) : 1e9)), down }), exit() { T.hint([], null); st.req = undefined; if (W) { W.loadBy = false; W.load = []; } },
+    objective: () => (!k.sits ? 'היכנס ל"הכפית"' : !down ? 'F — הורד את הכף' : 'פלס את הדרך אל הכפר'), save: () => (mode === 'go' ? D || null : { s: Math.max(S0, Math.min(best, L ? Math.min(...L.filter((m) => m.n).map((m) => m.s - 12), 1e9) : 1e9)), down }), exit() { T.hint([], null); st.req = undefined; if (W) { W.loadBy = false; W.load = []; } },
     debug: () => ({ mode, down, s: +(last ? last.s : 0).toFixed(1), best: +best.toFixed(1), block: +block.toFixed(1), mounds: L && L.map((m) => m.n), vid, clear: S && S.clear, total: S && S.total }),
   };
 }

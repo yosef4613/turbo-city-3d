@@ -48,9 +48,27 @@ const ok = (n, c, i = '') => { if (c) pass++; else bad++; console.log(`${c ? '�
   const got = []; const c = createClock({ emit: (t) => { if (t === 'clock:shabbat') got.push(restCard(c.day).title + ' / ' + restCard(c.day).sub); } }, { tod: 17 }); let inside = 0, late = 0;
   for (let i = 0; i < 24 * 60 * 200; i++) { c.advance(1); if (isShabbat(c.day, c.tod)) inside++; if (c.gate) c.pass(); if (isShabbat(c.day, c.tod)) late++; }
   ok('השעון לא נכנס לשבת ולחג, 200 ימים', !inside && !late, `כרטיסים: ${got.length}`);
-  ok('הכרטיסים', ['שבת שלום / ממשיכים במוצאי שבת, כעבור כמה שבועות', 'חג שמח / ממשיכים במוצאי החג'].every((x) => got.includes(x)), [...new Set(got)].join(' · '));
+  ok('הכרטיסים', ['שבת שלום / ממשיכים במוצאי שבת', 'חג שמח / ממשיכים במוצאי החג'].every((x) => got.includes(x)), [...new Set(got)].join(' · '));
   ok('יום הכיפורים — רק התאריך', got.includes('י׳ בתשרי / ממשיכים בערב שאחרי') || got.some((x) => /^י׳ בתשרי/.test(x)));
   let out = 0; for (let d = 1; d <= 120; d++) for (let t = 0; t < 24; t += 0.5) { const q = outOfShabbat(d, t); if (isShabbat(q.day, q.tod) || q.day < d) out++; } ok('כל שעה מוכתבת יוצאת אחרי החג', !out);
+}
+// ---------- מוצאי שבת וסוף עונה: הערב ממשיך את התאריך של אותו יום, והקפיצה בין השבועות רק בחצות ----------
+{
+  cal.reset(); const N = 28 * 48, off = [], fs2 = [], jump = [], list = []; let sat = 0, ends = 0;
+  for (let day = 1; day <= N; day++) {
+    const a = cal.absOf(day), end = day % 7 === 0;
+    for (const tod of [18, 19.6, 21, 23.99]) if (cal.eve(day, tod) !== a + 1 || cal.date(day, tod).text !== dateText(a + 1)) off.push([day, tod, cal.text(day, tod)]);
+    if (cal.eve(day, 0) !== a || cal.eve(day, 17.99) !== a) off.push([day, 'יום', cal.text(day, 12)]);
+    if (cal.dow(day) === 6) { sat++; if (dayLabel(day, 19.6) !== 'מוצאי שבת' || isShabbat(day, 19.6)) off.push([day, 'תווית']); }
+    if (end) { // מוצאי השבת האחרונה של העונה: לא קישוטים של החג הבא, ולא תאריך שלו; החג הבא ברשימה, קרוב, ולפי הסדר
+      ends++; const d = cal.feast(day, 12), n = cal.feast(day, 21), next = cal.feast(day + 1, 12);
+      if (n && next && n.key === next.key && !(d && d.key === n.key)) fs2.push([day, n.id]);
+      const L = cal.coming(day, 21); if (L.length !== 8 || L.some((x, i) => x.days < 0 || (i && x.days < L[i - 1].days))) list.push([day, L.map((x) => x.id + x.days).join()]);
+      for (const f of FEASTS) { const j = cal.dayOf(f.id, day, 21), q = j && cal.feast(j, 21); if (n && n.id === f.id ? j : !j || j <= day || !q || q.id !== f.id) list.push(['קפיצה', day, f.id, j]); }
+    } else if (cal.eve(day, 23.99) !== cal.eve(day + 1, 0)) jump.push(day); // בתוך השבוע אין קפיצה בחצות
+  }
+  ok(`אחרי השקיעה: מחר בלוח, בכל ${N} הימים, ${sat} מוצאי שבת ו-${ends} סופי עונה`, sat === N / 7 && !off.length, JSON.stringify(off.slice(0, 3)));
+  ok('במוצאי סוף העונה לא מקושט החג של העונה הבאה', !fs2.length, JSON.stringify(fs2.slice(0, 3))); ok('בתוך העונה התאריך לא קופץ בחצות', !jump.length, JSON.stringify(jump.slice(0, 3))); ok('רשימת החגים תקינה גם במוצאי סוף העונה', !list.length, JSON.stringify(list.slice(0, 2)));
 }
 // ---------- קפיצה לחג, התאריך של היום, ושמירה ----------
 {
