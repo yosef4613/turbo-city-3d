@@ -22,3 +22,6 @@ export const ROOM = {
 };
 export const STAIR2 = { r: [6.5, -11, 8.5, -3], dir: 'n', rise: FL.cabins - FL.prom }; // מהטיילת לתאים
 export const STAIR3 = { r: [2.5, -24.5, 4.1, -18.7], dir: 's', rise: FL.sun - FL.bridge }; // מהגשר לסיפון העליון
+
+/** רב החובל — גם על הרציף, במשימה m53 */
+export const LOOK = { id: 'cruise-captain', height: 1.8, age: 60, skin: '#cf9f80', build: { width: 1.05, belly: 0.3, shoulders: 1.06 }, hair: { style: 'short', color: '#d9d6cf' }, beard: { style: 'full', color: '#e6e3dc', length: 0.9 }, glasses: null, face: { jaw: 1.02, nose: 'straight', cheeks: 0.55, wrinkles: 0.55 }, outfit: { top: 'captain_jacket', shirt: '#ffffff', main: '#f2f1ec', trousers: '#f2f1ec', trim: '#d6b25a', shoes: '#f0efe9' }, accessories: ['captain_hat'], anim: { posture: 0.02, energy: 0.35, gesture: 'calm' } };
