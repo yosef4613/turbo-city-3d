@@ -38,7 +38,7 @@ export function createSale(ctx) {
     /** הרכב הקרוב לשחקן ברגל — פעם ב-0.2 שנ' */
     step(dt, pl) {
       if ((t += dt) < 0.2) return; t = 0; near = null;
-      if (!pl || pl.half || pl.x < 1388 || pl.x > 1448 || pl.z < 2874 || pl.z > 3066) return;
+      if (!pl || pl.half || pl.x < 1370 || pl.x > 1448 || pl.z < 2857 || pl.z > 3066) return;
       let b = 9.6; for (const q of YARD.slots) { if (!q.on) continue; const d = Math.max(0, Math.abs(q.x - pl.x) - 1.6) ** 2 + (q.z - pl.z) ** 2; if (d < b) { b = d; near = q; } }
       if (!near || near === shown) return; const c = car(near.type); if (!c) { near = null; return; } shown = near; at.x = near.x; at.z = near.z; at.name = `${c.name} · ${nis(price(c))}`; call('ui', 'addPlace', at);
     },
