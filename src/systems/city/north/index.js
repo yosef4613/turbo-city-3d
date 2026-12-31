@@ -1,6 +1,7 @@
 // הצפון בעיר (r8-north): המבנים הקבועים (build.js), פני האגם (water.js), והמשקפות של מצפה הרכס.
 // מחוץ לצפון: האגם מוסתר לפי מרחק, והשאר באריחי העיר — אפס עלות בכיכר.
 import { LAKE, LOOK } from '../../../shared/north.js';
+import { inScene } from '../../../core/far_region.js';
 import { isWater } from '../../../shared/terrain.js';
 
 const LAKE_R = 1500; // מ' — מהמצפה ומהדרך רואים את האגם מרחוק
@@ -39,7 +40,7 @@ export async function withNorth(lm, { world, env, ctx }) {
   lm.frame = function (night, t, cam, ...rest) {
     if (pf) pf.call(lm, night, t, cam, ...rest);
     if (cam) lake.visible = Math.hypot(cam.x - LAKE.x, cam.z - LAKE.z) < LAKE_R && cam.z < 420;
-    near = !!cam && cam.z < -200 && (Math.hypot(cam.x - PC[0], cam.z - PC[1]) < 330 || Math.hypot(cam.x - PC[2], cam.z - PC[3]) < 480); folk.group.visible = near; if (near) folk.frame(night, t, cam);
+    near = !!cam && cam.z < -200 && (Math.hypot(cam.x - PC[0], cam.z - PC[1]) < 330 || Math.hypot(cam.x - PC[2], cam.z - PC[3]) < 480); folk.group.visible = near; inScene(ctx, folk.group, near); inScene(ctx, lake, lake.visible); if (near) folk.frame(night, t, cam);
     if (sc) { const c = Math.cos(sc.pitch); call('render', 'setCameraOverride', { x: sc.x, y: sc.y, z: sc.z, lx: sc.x + Math.sin(sc.yaw) * c * 10, ly: sc.y + Math.sin(sc.pitch) * 10, lz: sc.z - Math.cos(sc.yaw) * c * 10, fov: 17 }); }
   };
   lm.north = { info: () => ({ ...stat, lake: lake.visible, tris: lake.geometry.attributes.position.count / 3, scope: !!sc, people: folk.count() }), look: (i = 0) => look(LOOK.scopes[i]), end };

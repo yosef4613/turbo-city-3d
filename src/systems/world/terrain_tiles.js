@@ -337,6 +337,7 @@ export function createTerrainTiles({ material, masks, test, log, occluder = () =
     // low: הגרסה הדלילה + מקום לאריחים המפורטים — רשת אחת, אותו מערך "הסתרה"; רק אחת מהשתיים גלויה
     lowMesh = buildLow(thinParts);
     far.visible = !lowMode; lowMesh.visible = lowMode;
+    placeTiles();
     if (!site) group.add((site = buildSiteGround(lowMode ? farMat : material, road, NA)));
     // מעכשיו: אריח ברמה 2 — בתוך far (ב-low: בחלק הדליל של lowMesh — initShow כבר הסתיר)
     if (!lowMode) for (const t of tiles) { t.cur = -1; showMid(t, 2); }
@@ -468,9 +469,12 @@ export function createTerrainTiles({ material, masks, test, log, occluder = () =
       }
     }
   }
+  // ב-low האריח עצמו לא מצויר לעולם (lowMesh מצייר את כולם): כל האריחים יוצאים מהסצנה, ו-three לא סורק אותם בכל מעבר
+  function placeTiles() { const out = lowMode && !!lowMesh && !test; for (const t of tiles) if (out) group.remove(t.mesh); else if (!t.mesh.parent) group.add(t.mesh); }
   function switchMode(low) {
     lowMode = low;
     if (!far) return;
+    placeTiles();
     far.visible = !low; lowMesh.visible = low;
     if (site) site.material = low ? farMat : material;
     // מעבר בין low לשאר: כל האריחים מוצגים מחדש במצב החדש (לפי התקציב, הקרוב קודם); התאים של low מתפנים
