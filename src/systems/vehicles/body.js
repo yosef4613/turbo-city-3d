@@ -55,12 +55,14 @@ export function spline(P) {
 export const pchip = spline;
 const sideStyle = (ds, flat, big) => SIDE[ds.side] || (big || flat > 0.5 ? SIDE.flat : (ds.pf || 3) < 2.7 ? SIDE.wedge : (ds.fl || 0.7) > 0.8 ? SIDE.muscle : SIDE.straight);
 
+// קווים מפורשים (own) שנמדדו במידה אחת: ברכב שעוצב מחדש הם נמתחים איתו
+const stretch = (nu, l, h) => (Math.abs(l - 1) + Math.abs(h - 1) < 1e-6 ? nu : { ...nu, dlo: nu.dlo * l, top: nu.top.map(([d, y, c]) => [d * l, y * h, c]), sh: nu.sh.map(([d, y, c]) => [d * l, y * h, c]), wid: nu.wid.map(([d, w, c]) => [d * l, w, c]), fr: nu.fr.map(([y, d]) => [y * h, d * l]), rr: nu.rr.map(([y, d]) => [y * h, d * l]) });
 export function makeShape(dm, ds, kind) {
   const L = dm.L, W = dm.W, H = dm.H, r = dm.wd / 2;
   const dA = dm.of, dB = dm.of + dm.wb;
   const k0 = dm.hood, k1 = k0 + dm.ws, k2 = k1 + dm.roof, k3 = k2 + dm.rw;
   const boxy = dm.rw < 0.06;
-  const isCar = kind === 'car', nu = ds.nu || null; // קבינות של משאיות מקבלות nu כמו מכוניות (cab — חלון צד עם מסגרת ושמשה מעל לוח חזית)
+  const isCar = kind === 'car', nu = ds.nu && ds.own && ds.own.L ? stretch(ds.nu, L / ds.own.L, H / ds.own.H) : ds.nu || null; // קבינות של משאיות מקבלות nu כמו מכוניות (cab — חלון צד עם מסגרת ושמשה מעל לוח חזית)
   const nv = (k, d) => (nu && nu[k] != null ? nu[k] : d);
   const big = !isCar || (H > 2.2 && !(nu && nu.small));
   const AX = nu && nu.ax ? nu.ax : [dA, dB], topP = nu && nu.top && nu.top[0][0] < Math.min(0.35, k0) ? pchip(nu.top) : null, shP = nu && nu.sh ? pchip(nu.sh) : null, widP = nu && nu.wid ? pchip(nu.wid) : null; // r9-cars-c: קווים מפורשים

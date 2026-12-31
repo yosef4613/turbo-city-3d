@@ -24,7 +24,7 @@ const K = {
   seamR: [[0.635, 1.038, 4.243], [0.667, 0.872, 4.333], [0.628, 0.749, 4.362], [0.624, 0.652, 4.39], [0.607, 0.594, 4.427], [0.601, 0.538, 4.447]],
   // שפת הפגוש השחור, מאמצע האחור אל קשת הגלגל
   bs: [[0.784, 0.851, 4.165], [0.781, 0.772, 4.163], [0.785, 0.71, 4.144], [0.809, 0.682, 4.041], [0.842, 0.655, 3.907], [0.868, 0.635, 3.8]],
-  bump: [[-0.02, 0.537, 4.524], [0.322, 0.534, 4.503], [0.601, 0.535, 4.447], [0.692, 0.526, 4.387], [0.725, 0.505, 4.351], [0.751, 0.469, 4.295], [0.768, 0.417, 4.242], [0.776, 0.391, 4.198], [0.788, 0.378, 4.141], [0.83, 0.362, 4.0], [0.86, 0.347, 3.9]],
+  bump: [[-0.06, 0.537, 4.524], [0.322, 0.534, 4.503], [0.601, 0.535, 4.447], [0.692, 0.526, 4.387], [0.725, 0.505, 4.351], [0.751, 0.469, 4.295], [0.768, 0.417, 4.242], [0.776, 0.391, 4.198], [0.788, 0.378, 4.141], [0.83, 0.362, 4.0], [0.86, 0.347, 3.9]],
 };
 
 export const OWN_A = {
@@ -34,7 +34,7 @@ export const OWN_A = {
     colors: ['#F1F1EE', '#AEB4BA', '#4A4F55', '#15181C', '#2F7FD1'],
     ds: {
       tumble: 0.175, rim: 'a_wagon', feat: [], tailgate: 1, hatch: { y: 0.535, x: 0.625, ym: 0.88, m: -0.2 }, door: { line: [[3.05, 0.335], [3.45, 0.95]] },
-      privacy: 2.45, noHead: 1, noTail: 1, noThird: 1, noPipe: 1, ownMirror: 1, own: { seams: 1, handle: 1, back: 1, plate: 1, lip: 1 },
+      privacy: 2.45, noHead: 1, noTail: 1, noThird: 1, noPipe: 1, ownMirror: 1, own: { L: 4.556, H: 1.465, seams: 1, handle: 1, back: 1, plate: 1, lip: 1 },
       bands: [[0, 0.262, '#17191b', 0, -1.5, 1.6], [0, 0.34, '#17191b', 0, 1.6, 9]],
     },
     nu: {
@@ -43,7 +43,7 @@ export const OWN_A = {
       fr: [[0.2, 0.05], [0.26, 0], [0.34, 0.004], [0.5, 0.01], [0.6, 0.022], [0.71, 0.036], [0.775, 0.062]],
       rr: [[0.2, 0.09], [0.29, 0.03], [0.42, 0], [0.53, 0.03], [0.8, 0.13], [0.93, 0.143], [1.02, 0.17]],
       wid: [[0, 0.98], [0.6, 0.985], [1.1, 1], [3.55, 1], [3.86, 0.945], [4.08, 0.89], [4.34, 0.82], [4.556, 0.76]],
-      zf: 0.66, pf: 2.55, zr: 0.25, pr: 3, liftF: 0.022, liftR: 0.1, tuck: 0.09, waist: 0.012, rC: 0.07, bow: 0.16, bowR: 0.11, ridge: 0.3, ridgeW: 0.16, dlo: 3.93, mid: 1, fit: 1, gap1: 0.075, gap2: 0.17,
+      zf: 0.66, pf: 2.55, zr: 0.25, pr: 3, liftF: 0.022, liftR: 0.12, tuck: 0.09, waist: 0.012, rC: 0.07, bow: 0.16, bowR: 0.11, ridge: 0.3, ridgeW: 0.16, dlo: 3.93, mid: 1, fit: 1, gap1: 0.075, gap2: 0.17,
       side: { lo: [0.15, 0.22], hi: [0.8, 0.84], a: 0.012, haunch: 0.0 }, crease: 0.3, smooth: 1, less: [9, 0, 0],
     },
     lamp: { hf: 0.92, tf: 1.0, pr: 0.765 },
@@ -53,18 +53,21 @@ export const OWN_A = {
 };
 
 function own(h) {
-  const { markDoor, nowAt, B, S, info, F, R, SD, T, W, z, A, fixed, paint, patch, disc, lod, lin, LG } = h, near = !lod, hL = S.L / 2;
+  const { markDoor, nowAt, B, S, info, W, A, fixed, paint, patch, disc, lod, lin, LG } = h, near = !lod, hL = S.L / 2;
+  // כל המידות כאן מוחלטות; ברכב שעוצב מחדש (מידות אחרות) הן נמתחות איתו
+  const base = info.ds.own, kl = S.L / base.L, kh = info.d.H / base.H, F = (x, y) => h.F(x, y * kh), R = (x, y) => h.R(x, y * kh), SD = (d, y, sx) => h.SD(d * kl, y * kh, sx), T = (d, x) => h.T(d * kl, x), z = (d) => h.z(d * kl), topAt = (d) => S.ytop(d * kl);
   const LAMP = { head: { c: lin('#f7f2e6'), mr: [0.2, 0.22], g: LG.head }, tail: { c: lin('#b3141c'), mr: [0.02, 0.26], g: LG.tail }, stop: { c: lin('#d8262e'), mr: [0, 0.22], g: LG.tail }, rev: { c: lin('#ecebea'), mr: [0.2, 0.15], g: LG.rev } };
   const amber = (sx) => ({ c: lin('#e08a1a'), mr: [0.1, 0.2], g: sx < 0 ? LG.indL : LG.indR });
   const FAR = { gloss: '#0a0b0d', black: '#101214', trim: '#17191b', grille: '#08090a', chrome: '#c9ced3', silver: '#c9ced3', lens: '#aeb4b8', reflector: '#aeb4b8' };
+  const REF = { c: lin('#5d574c'), mr: [0, 0.55] }, CLEAR = { c: lin('#a8a5a0'), mr: [0.1, 0.18] };
   const LENS = { c: lin('#b9b7ad'), mr: [0.05, 0.3] };
   const mat = (m) => { if (typeof m !== 'string') return [B.lights, m]; if (m === 'paint') return [B.shell, paint]; if (m === 'glass') return [B.glass, { t: 2 }]; if (LAMP[m]) return [B.lights, LAMP[m]]; if (m[0] === '#') return [B.shell, fixed(m)]; return near ? [B.detail, m === 'lens' ? LENS : A[m]] : [B.shell, fixed(FAR[m] || '#101214')]; };
   const up = lod === 2 ? 0.03 : lod ? 0.014 : 0; // מרחוק הרשת גסה: מעט יותר החוצה
   // הנקודה הכי קרובה על הפח: מהצד, מלפנים או מאחור
   const snap = (p, sx) => {
-    const zz = p[2] - hL, c = [SD(p[2], p[1], sx), (p[2] < 2 ? F : R)(sx * p[0], p[1])]; let b = null, m = 1e9;
+    const zz = p[2] * kl - hL, c = [SD(p[2], p[1], sx), (p[2] < 2 ? F : R)(sx * p[0], p[1])]; let b = null, m = 1e9;
     for (const q of c) if (q) { const e = Math.hypot(q[0] - sx * p[0], q[2] - zz); if (e < m) { m = e; b = q; } }
-    return b || [sx * p[0], p[1], zz];
+    return b || [sx * p[0], p[1] * kh, zz];
   };
   const ruled = (m, lo, hi, nu, nv, off, sx, want, uvf = null) => { const a = run(lo), b = run(hi), [t, at] = mat(m); return patch(t, (u, v) => { const p = a(u), q = b(u); return snap([0, 1, 2].map((k) => lerp(p[k], q[k], v)), sx); }, nu, nv, off + up, at, want, uvf); };
   const line = (m, P, w, nu, off, sx, want) => { const a = run(P), [t, at] = mat(m); patch(t, (u, v) => { const p = a(u), q = a(Math.min(1, u + 0.02)), r = a(Math.max(0, u - 0.02)), dy = q[1] - r[1], dh = Math.hypot(q[0] - r[0], q[2] - r[2]), l = Math.hypot(dy, dh) || 1, s = (v - 0.5) * w; return snap([p[0], p[1] + (s * dh) / l, p[2] + ((q[2] - r[2] >= 0 ? -1 : 1) * s * dy) / l], sx); }, nu, 1, off + up, at, want); };
@@ -89,12 +92,12 @@ function own(h) {
     front('gloss', q(0), near ? 7 : 2, near ? 3 : 1, 0.004);
     if (near) for (const k of [0.16, 0.32, 0.48, 0.64, 0.8]) front('satin', (u, v) => { const y = lerp(0.31, 0.545, k), xi = lerp(0.305, 0.335, k), xo = lerp(0.556, 0.36, k); return [sx * lerp(xi, xo, u), y + (v - 0.5) * 0.009]; }, 4, 1, 0.011);
     // פנס ערפל עגול בתוך שקע כהה
-    if (lod < 2) { const f = (rx, ry, m, off, n) => { const [t, a] = mat(m); patch(t, (u, v) => { const q = -Math.cos(u * Math.PI), y = (v * 2 - 1) * Math.sqrt(Math.max(0.004, 1 - q * q)); return snap([0.752 + q * rx * 0.62, 0.411 + y * ry, 0.272 + q * rx * 0.78], sx); }, n, 1, off + up, a, n1(sx)); }; f(0.07, 0.049, 'gloss', 0.004, near ? 10 : 4); if (near) { f(0.036, 0.034, '#4a5056', 0.01, 8); f(0.016, 0.015, 'head', 0.014, 6); } }
+    if (lod < 2) { const f = (rx, ry, m, off, n) => { const [t, a] = mat(m); patch(t, (u, v) => { const q = -Math.cos(u * Math.PI), y = (v * 2 - 1) * Math.sqrt(Math.max(0.004, 1 - q * q)); return snap([0.752 + q * rx * 0.62, 0.411 + y * ry, 0.272 + q * rx * 0.78], sx); }, n, 1, off + up, a, n1(sx)); }; f(0.07, 0.049, 'gloss', 0.004, near ? 10 : 4); if (near) { f(0.036, 0.034, '#4a5056', 0.01, 8); f(0.02, 0.019, '#8b9094', 0.014, 6); } }
     // חריץ דק בשפה התחתונה
   }
   if (near) { // שפה לבנה בולטת בתחתית ומעליה חריץ, ושני עמודים מעוגלים בין הפתחים; תפר מכסה המנוע מהסבכה אל הפנס
     front('gloss', (u, v) => [(u - 0.5) * 2 * 0.2, 0.264 + v * 0.013], 6, 1, 0.006);
-    const lip = [-0.42, -0.2, 0, 0.2, 0.42].map((x) => { const p = F(x, 0.243); return [p[0], p[1], p[2] - 0.004]; }); B.shell.sweep(lip, lip.map((_, i) => [0.013, i % 4 ? 0.022 : 0.008, 3]), paint, { seg: 6, ref: [0, 1, 0] });
+    const lip = [-0.5, -0.24, 0, 0.24, 0.5].map((x) => { const p = F(x, 0.243); return [p[0], p[1], p[2] + (Math.abs(x) > 0.4 ? 0.012 : -0.004)]; }); B.shell.sweep(lip, lip.map((_, i) => [i % 4 ? 0.013 : 0.004, i % 4 ? 0.022 : 0.006, 3]), paint, { seg: 6, ref: [0, 1, 0] });
     for (const sx of SX) {
       const q = [[0.232, 0.3], [0.253, 0.44], [0.292, 0.57]].map(([x, y]) => { const p = F(sx * x, y); return [p[0], p[1], p[2] + 0.004]; }); B.shell.sweep(q, [[0.02, 0.016, 3], [0.019, 0.017, 3], [0.024, 0.012, 3]], paint, { seg: 6, ref: [1, 0, 0] });
       front('gloss', (u, v) => [sx * lerp(0.375, 0.452, u), lerp(0.726, 0.713, u) + v * 0.005], 2, 1, 0.004);
@@ -108,7 +111,7 @@ function own(h) {
     { const [t, a] = mat('gloss'), P = run(K.headLo); patch(t, (u, v) => { const p = P(u); return snap([p[0], p[1] - lerp(0.0085 * Math.min(1, 6 * u, 6 * (1 - u)) + 0.001, -0.003, v), p[2]], sx); }, 11, 1, 0.007, a, n); } ruled('lens', K.headLo, K.headHi, 11, 2, 0.008, sx, n);
     
     // שכבות, מלמטה למעלה: בית כהה לנורה הראשית ולאיתות, שפה בהירה מעליהם, להב כרום ביניהם, ונורות
-    ruled('#66675d', K.hMainLo, K.hMainHi, 6, 2, 0.03, sx, n); ruled('#3f423e', K.hDipLo, K.hDipHi, 3, 1, 0.024, sx, n);
+    ruled(REF, K.hMainLo, K.hMainHi, 6, 2, 0.03, sx, n); ruled(REF, K.hDipLo, K.hDipHi, 3, 1, 0.024, sx, n);
     ruled('#d3d8da', K.hStripLo, K.hStripHi, 6, 1, 0.022, sx, n); ruled('#e8edec', K.hWedLo, K.hWedHi, 5, 1, 0.028, sx, n);
     ruled({ ...amber(sx), c: lin('#cdb491') }, K.hAmbLo, K.hAmbHi, 3, 1, 0.013, sx, n); line('#34373a', [[0.798, 0.815, 0.41], [0.815, 0.78, 0.365], [0.811, 0.742, 0.338]], 0.006, 3, 0.032, sx, n);
     const lampAt = (c, r, m, off, seg) => { const p = snap(c, sx), [t, a] = mat(m), q = [n[0], 0.05, n[2]], l = Math.hypot(...q); disc(t, p.map((x, i) => x + (q[i] / l) * off), q, r, a, seg); };
@@ -116,7 +119,7 @@ function own(h) {
     const p = snap(K_MAIN, sx); h.glows.push({ p: [p[0] + n[0] * 0.03, p[1], p[2] + n[2] * 0.03], n: nF, size: 0.4, g: LG.head, col: '#fff3dc' });
   }
   if (near) for (const sx of SX) line('gloss', [[0.852, 0.752, 0.46], [0.88, 0.677, 0.565], [0.886, 0.6, 0.65]], 0.005, 5, 0.003, sx, side(sx)); // תפר הפגוש אל הקשת
-  if (near) for (const sx of SX) { const [t, a] = mat('gloss'), P = run([[0.826, 0.856, 0.615], [0.829, 0.878, 0.79], [0.815, 0.905, 0.985]]); patch(t, (u, v) => { const p = P(u), x = sx * (p[0] - 0.02 + (v - 0.5) * 0.006); return T(p[2], x); }, 8, 1, 0.007, a, [0, 1, 0]); } // קו מכסה המנוע, מהפנס אל השמשה
+  if (near) for (const sx of SX) line('#54575b', [[0.826, 0.862, 0.615], [0.845, 0.885, 0.79], [0.835, 0.908, 0.985]], 0.005, 6, 0.006, sx, side(sx)); // קו מכסה המנוע, מהפנס אל השמשה
 
   // ---------- חלונות הצד: הקצה האחורי נסגר בקשת ----------
   const arc = [[0.77, 1.092, 3.7], [0.738, 1.112, 3.86], [0.729, 1.124, 3.95], [0.712, 1.145, 3.985], [0.705, 1.17, 3.99], [0.701, 1.195, 3.976], [0.698, 1.24, 3.92], [0.692, 1.296, 3.832], [0.691, 1.325, 3.76], [0.695, 1.35, 3.6], [0.68, 1.375, 3.3], [0.64, 1.388, 2.73], [0.628, 1.382, 2.3], [0.63, 1.345, 1.97]];
@@ -125,19 +128,21 @@ function own(h) {
     const [t, a] = mat('paint'), p0 = arc.map((p) => p), q0 = out, L0 = run2(p0), H0 = run2(q0);
     patch(t, (u, v) => { const p = L0(u), q = H0(u); return SD(lerp(p[2], q[2], v), lerp(p[1], q[1], v), sx); }, near ? 14 : lod === 1 ? 6 : 3, near ? 2 : 1, 0.005 + up, a, side(sx));
     if (lod < 2) { const [g, b] = mat('gloss'), t0 = [[3.915, 1.12], [3.95, 1.128], [3.985, 1.148], [3.99, 1.17], [3.976, 1.195], [3.94, 1.225], [3.915, 1.25]], Q = run(t0.map(([d, y]) => [0, y, d])); patch(g, (u, v) => { const q = Q(u); return SD(lerp(3.915, q[2], v), q[1], sx); }, near ? 6 : 3, 1, 0.003 + up, b, side(sx)); } // קצה החלון
-    if (near) { const [g, b] = mat('gloss'); patch(g, (u, v) => { const w0 = lerp(0.07, 1, u), p = L0(w0), q = H0(w0), l = Math.hypot(q[2] - p[2], q[1] - p[1]) || 1, w = -0.02 * v; return SD(p[2] + ((q[2] - p[2]) / l) * w, p[1] + ((q[1] - p[1]) / l) * w, sx); }, 13, 1, 0.0045, b, side(sx)); }
+    if (near) { const [g, b] = mat('trim'); patch(g, (u, v) => { const w0 = lerp(0.07, 1, u), p = L0(w0), q = H0(w0), l = Math.hypot(q[2] - p[2], q[1] - p[1]) || 1, w = -0.02 * v; return SD(p[2] + ((q[2] - p[2]) / l) * w, p[1] + ((q[1] - p[1]) / l) * w, sx); }, 12, 1, 0.0055, b, side(sx)); }
   }
+  // עמודים שחורים בין החלונות (נחתכים בקו הדלתות ונפתחים איתן)
+  if (lod < 2) for (const sx of SX) { const [t, a] = mat('trim'); for (const [b0, b1, t0, t1, y0, yT] of [[2.395, 2.495, 2.4, 2.49, 0.985, 1.372], [3.4, 3.475, 3.545, 3.6, 1.064, 1.345]]) patch(t, (u, v) => SD(lerp(lerp(b0, t0, v), lerp(b1, t1, v), u), lerp(y0, yT, v), sx), 1, near ? 3 : 1, 0.011 + up, a, side(sx)); }
   // ---------- אחור ----------
   const lid = h.onLid || ((f) => f());
   lid(() => {
     // השמשה הרחבה: זכוכית כהה עד הצדדים, ומסגרת
     const gT2 = 1.35, side2 = (v) => lerp(0.61, 0.512, v);
-    const edge = [[0, 1.036, 4.414], [0.371, 1.038, 4.358], [0.467, 1.062, 4.334], [0.565, 1.1, 4.267], [0.638, 1.142, 4.15]], top = [[0, 1.35, 4.23], [0.2, 1.35, 4.22], [0.36, 1.348, 4.2], [0.48, 1.342, 4.05], [0.585, 1.326, 3.955]];
+    const edge = [[0, 1.036, 4.414], [0.371, 1.038, 4.358], [0.467, 1.062, 4.334], [0.55, 1.092, 4.28], [0.572, 1.13, 4.235]], top = [[0, 1.35, 4.23], [0.2, 1.35, 4.22], [0.36, 1.348, 4.2], [0.46, 1.342, 4.06], [0.53, 1.31, 4.0]];
     const E = run2(edge), P = run2(top), [t, a] = mat('gloss'); void gT2; void side2;
-    patch(t, (u, v) => { const w = Math.abs(u - 0.5) * 2, sx = u < 0.5 ? -1 : 1, p = E(w), q = P(w), bulge = Math.sin(Math.PI * v) * 0.012 * w, x = lerp(p[0], q[0], v) + bulge, y = lerp(p[1], q[1], v); return w > 0.72 ? snap([x, y, lerp(p[2], q[2], v)], sx) : R(sx * x, y); }, near ? 14 : 4, near ? 4 : 1, 0.012 + up, a, nR);
+    patch(t, (u, v) => { const w = Math.abs(u - 0.5) * 2, sx = u < 0.5 ? -1 : 1, p = E(w), q = P(w), bulge = Math.sin(Math.PI * v) * 0.004 * w, x = lerp(p[0], q[0], v) + bulge, y = lerp(p[1], q[1], v); return w > 0.72 ? snap([x, y, lerp(p[2], q[2], v)], sx) : R(sx * x, y); }, near ? 12 : 4, near ? 3 : 1, 0.012 + up, a, nR);
     if (!near) return;
     // ספוילר הגג בצבע הרכב, ובו פנס הבלימה השלישי
-    const sp = (u) => (u - 0.5) * 2, X = 0.565, top3 = (x) => 1.418 - 0.045 * Math.abs(x / X) ** 3, zE = (x) => 4.2 - 0.19 * (x / X) ** 2, D0 = 3.9, TX = (x) => T(D0, Math.max(-0.52, Math.min(0.52, x)));
+    const sp = (u) => (u - 0.5) * 2, X = 0.565, top3 = (x) => 1.418 * kh - 0.045 * Math.abs(x / X) ** 3, zE = (x) => 4.2 - 0.19 * (x / X) ** 2, D0 = 3.9, TX = (x) => T(D0, Math.max(-0.52, Math.min(0.52, x)));
     const [ps, pa] = mat('paint');
     patch(ps, (u, v) => { const x = sp(u) * X, a0 = TX(x), y = top3(x); return [x, lerp(a0[1] + 0.004, y, v * v), lerp(z(D0), z(zE(x)), v)]; }, 10, 3, 0, pa, [0, 1, 0]);
     patch(ps, (u, v) => { const x = sp(u) * X, y = top3(x); return [x, lerp(y, y - 0.05, v), z(zE(x)) - v * 0.008]; }, 12, 1, 0, pa, nR);
@@ -146,30 +151,31 @@ function own(h) {
     patch(B.detail, (u, v) => { const x = sp(u) * lerp(0.178, 0.168, v), y = lerp(1.35, 1.402, v); return [x, y + 0.006 * (1 - (2 * u - 1) ** 6), z(zE(x)) + 0.006 - v * 0.004]; }, 6, 1, 0, A.gloss, nR);
     patch(B.lights, (u, v) => { const x = sp(u) * 0.14, y = lerp(1.37, 1.396, v); return [x, y, z(zE(x)) + 0.0085]; }, 6, 1, 0, LAMP.stop, nR);
     // אנטנה קטנה בקצה הגג, ומגב
-    { const c = [0, S.ytop(3.92) + 0.022, z(3.93)]; B.detail.sweep([[0, c[1] - 0.028, c[2] - 0.03], [0, c[1] - 0.004, c[2] + 0.02], [0, c[1] + 0.028, c[2] + 0.045]], [[0.02, 0.045, 3], [0.014, 0.028, 3], [0.004, 0.006, 3]], A.black, { seg: 6, ref: [0, 0, 1] }); }
+    { const c = [0, topAt(3.92) + 0.022, z(3.93)]; B.detail.sweep([[0, c[1] - 0.028, c[2] - 0.03], [0, c[1] - 0.004, c[2] + 0.02], [0, c[1] + 0.028, c[2] + 0.045]], [[0.02, 0.045, 3], [0.014, 0.028, 3], [0.004, 0.006, 3]], A.black, { seg: 6, ref: [0, 0, 1] }); }
     const w0 = R(0.01, 1.08), w1 = R(0.35, 1.098); B.detail.sweep([[w0[0], w0[1], w0[2] + 0.03], [0.14, 1.103, R(0.14, 1.103)[2] + 0.03], [w1[0], w1[1], w1[2] + 0.02]], [[0.018, 0.012, 3], [0.013, 0.01, 3], [0.006, 0.006, 3]], A.black, { seg: 6 });
     // סמל וקו עדין מעליה
+    { const P = (x, y) => [x, y * kh, z(4.442 - (y - 0.765) * 0.041)], q = (x0, x1, y0, y1) => patch(B.detail, (u, v) => P(lerp(x0, x1, u), lerp(y0, y1, v)), 1, 1, 0, A.black, nR); q(-0.276, 0.276, 0.752, 0.766); q(-0.276, 0.276, 0.874, 0.888); q(-0.276, -0.259, 0.766, 0.874); q(0.259, 0.276, 0.766, 0.874); }
     oval(R, 0.932, 0.08, 0.032, 0.008, 12);
     rear('paint', (u, v) => [(u - 0.5) * 0.62, lerp(0.97, 1.036, v)], 6, 1, 0.008); rear('#b9bcc0', (u, v) => [(u - 0.5) * 2 * 0.4, 0.99 + v * 0.005], 8, 1, 0.011);
   });
   // פנס אחורי: אדום מסביב, פס בהיר באמצע
   const WI = [[0.452, 0.957, 4.373], [0.548, 0.994, 4.336], [0.621, 1.006, 4.28]], WIb = [[0.452, 0.953, 4.373], [0.548, 0.958, 4.336], [0.636, 0.964, 4.302]], WO = [[0.632, 1.011, 4.269], [0.701, 1.026, 4.216], [0.765, 1.012, 4.105]], WOb = [[0.658, 0.962, 4.292], [0.74, 0.968, 4.211], [0.77, 0.985, 4.13]];
-  const TLa = [[0.46, 0.945, 4.37], [0.66, 0.95, 4.3], [0.745, 0.955, 4.215], [0.772, 0.948, 4.14]], TLb = [[0.47, 0.88, 4.39], [0.667, 0.882, 4.333], [0.737, 0.876, 4.243], [0.77, 0.872, 4.16]];
+  const TLa = [[0.392, 0.904, 4.4], [0.46, 0.94, 4.37], [0.66, 0.95, 4.3], [0.745, 0.955, 4.215], [0.786, 0.95, 4.11]], TLb = [[0.39, 0.898, 4.4], [0.465, 0.874, 4.394], [0.667, 0.877, 4.333], [0.74, 0.871, 4.239], [0.786, 0.866, 4.12]];
   for (const sx of SX) {
     const n = n2(sx);
     ruled('tail', K.tailLo, K.tailHi, near ? 12 : lod === 1 ? 6 : 3, near ? 2 : 1, 0.014, sx, n);
-    if (lod < 2) { ruled(near ? '#d9dcdb' : 'rev', WIb, WI, near ? 5 : 1, 1, 0.02, sx, n); ruled(near ? '#d9dcdb' : 'rev', WOb, WO, near ? 5 : 1, 1, 0.02, sx, n); }
+    if (lod < 2) { ruled(near ? CLEAR : 'rev', WIb, WI, near ? 5 : 1, 1, 0.02, sx, n); ruled(near ? CLEAR : 'rev', WOb, WO, near ? 5 : 1, 1, 0.02, sx, n); }
     if (near) {
-      const bulb = (c0, r, m, n) => { const c = snap(c0, sx), [t, a] = mat(m); disc(t, [c[0] + n[0] * 0.036, c[1], c[2] + n[2] * 0.036], n, r, a, 8); }; bulb([0.735, 0.992, 4.17], 0.015, amber(sx), [sx * 0.85, 0.1, 0.5]); bulb([0.55, 0.975, 4.33], 0.014, 'rev', n);
-      ruled('#8d0f16', TLb, TLa, 9, 1, 0.026, sx, n); // החדר התחתון, כהה יותר
+      const bulb = (c0, r, m, n, o = 0.036) => { const c = snap(c0, sx), [t, a] = mat(m); disc(t, [c[0] + n[0] * o, c[1], c[2] + n[2] * o], n, r, a, 8); }; bulb([0.735, 0.992, 4.17], 0.024, amber(sx), [sx * 0.85, 0.1, 0.5], 0.027); bulb([0.55, 0.975, 4.33], 0.026, 'rev', n);
+      ruled({ c: lin('#9c0f17'), mr: [0.05, 0.2], g: LG.tail }, TLb, TLa, 10, 1, 0.026, sx, n); // החדר התחתון, כהה יותר
       line('gloss', K.seamR.slice(0, 2), 0.008, 3, 0.031, sx, n);
       { const Q = run(K.seamR.slice(1)); rear('#5b5f63', (u, v) => { const p = Q(u); return [sx * (p[0] + (v - 0.5) * 0.006), p[1]]; }, 6, 1, 0.006); } line('#9a9da1', K.bs, 0.005, 7, 0.004, sx, side(sx));
       const p = snap([0.7, 0.94, 4.25], sx); h.glows.push({ p: [p[0] + sx * 0.02, p[1], p[2] + 0.03], n: nR, size: 0.32, g: LG.tail, col: '#ff2a20' });
     }
     // פגוש תחתון שחור, לא צבוע, ובו מחזיר אור נמוך
-    const top0 = near ? K.bump : [[-0.12, 0.537, 4.52], ...K.bump.slice(1)], bot = top0.map(([x, , d]) => [Math.min(x, 0.84), Math.max(S.yb(Math.min(d, 4.45)) + 0.01, 0.25), d]);
-    ruled('trim', bot, top0, near ? 11 : lod === 1 ? 6 : 4, near ? 3 : 1, near ? 0.012 : 0.05, sx, n);
-    if (near) { ruled({ c: lin('#a3141a'), mr: [0.2, 0.25], g: 0, refl: 1 }.refl ? '#c4161e' : 'tail', [[0.64, 0.352, 4.45], [0.728, 0.336, 4.33]], [[0.63, 0.393, 4.465], [0.69, 0.388, 4.41], [0.731, 0.346, 4.335]], 3, 1, 0.024, sx, n); }
+    const top0 = near ? K.bump : [[-0.12, 0.537, 4.52], ...K.bump.slice(1)], bot = top0.map(([x, , d]) => [Math.min(x, 0.84), Math.max(S.yb(Math.min(d, 4.5)) - 0.012, 0.25), d]);
+    ruled('trim', bot, top0, near ? 11 : lod === 1 ? 6 : 4, near ? 3 : 1, near ? 0.026 : 0.05, sx, n);
+    if (near) { ruled({ c: lin('#a3141a'), mr: [0.2, 0.25], g: 0, refl: 1 }.refl ? '#c4161e' : 'tail', [[0.64, 0.352, 4.45], [0.728, 0.336, 4.33]], [[0.63, 0.393, 4.465], [0.69, 0.388, 4.41], [0.731, 0.346, 4.335]], 2, 1, 0.052, sx, n); }
     // סף שחור בין הגלגלים: עולה מעט לאחור
     { const [t, a] = mat('trim'); patch(t, (u, v) => { const d = lerp(1.27, 3.15, u); return SD(d, lerp(S.yb(d) + 0.006, lerp(0.247, 0.335, u), v), sx); }, near ? 8 : 2, 1, 0.005 + up, a, side(sx)); }
     if (!near) continue;
@@ -192,7 +198,7 @@ function own(h) {
     }
     // מסילת גג שחורה: מוט רציף שנוגע בגג בשני הקצוות
     {
-      const Pd = [1.98, 2.1, 2.4, 2.9, 3.4, 3.8, 3.945], lift = [0, 0.014, 0.029, 0.031, 0.029, 0.019, 0], q = Pd.map((d, i) => { const s = S.section(d).pts[18]; return [sx * (s[0] - 0.015), s[1] + lift[i], z(d)]; });
+      const Pd = [1.98, 2.1, 2.4, 2.9, 3.4, 3.8, 3.945], lift = [0, 0.014, 0.029, 0.031, 0.029, 0.019, 0], q = Pd.map((d, i) => { const s = S.section(d * kl).pts[18]; return [sx * (s[0] - 0.015), s[1] + lift[i], z(d)]; });
       B.detail.sweep(q, q.map(() => [0.017, 0.014, 3]), A.black, { seg: 6 });
     }
   }
