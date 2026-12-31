@@ -12,6 +12,8 @@ export const AIR = {
   // ארבעה מקומות בהאנגר, האף דרומה; pull — לאן הגורר מוציא את הכלי
   bays: [0, 1, 2, 3].map((i) => ({ id: 'B' + (i + 1), x: 2369.5 + i * 15, z: 3425, h: Math.PI, pull: { x: 2369.5 + i * 15, z: 3464, h: Math.PI } })),
   pads: [{ id: 'P1', x: 2301, z: 3474, r: 8.5 }, { id: 'P2', x: 2330, z: 3474, r: 8.5 }],
+  // r10-planes: סילון המנהלים הגדול לא נכנס להאנגר — עמדה משלו מזרחה משם, בין ההאנגר הישן לציר ההסעה, האף אל הציר
+  big: { x: 2478, z: 3483, h: Math.PI, box: { x0: 2457, x1: 2499, z0: 3460.5, z1: 3511 } },
   school: { x: 2318, z: 3456, h: 0 }, // איפה המדריך מחכה בחוץ
 };
 export const poiOf = (k) => (k === 'hangar' ? { x: (AIR.hangar.x0 + AIR.hangar.x1) / 2, z: AIR.hangar.z1 + 8 } : { x: AIR.doorN.x, z: AIR.doorN.z - 6 });

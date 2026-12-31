@@ -9,7 +9,10 @@ import { planeTwin, planeJet } from './models_shop_plane.js';
 import { cockpitKit, dialMaterial } from './cockpit_air.js';
 import { PLANES9 } from './models_r9_planes.js'; // r9-planes: מטוס ים וקנארד
 import { HELIS9 } from './models_r9_helis.js';   // r9-planes: אמבולנס, כיבוי, חילוץ, תובלה ומשטרה
-const R9 = { ...PLANES9, ...HELIS9 }, col9 = (k) => Object.fromEntries(Object.entries(R9).filter(([, m]) => m[k]).map(([id, m]) => [id, m[k]]));
+import { PROPS10 } from './models_r10_prop.js'; // r10-planes: הדגמים המודרניים (גם במקום דרור, חץ וברק הישנים)
+import { JETS10 } from './models_r10_jet.js';
+import { HELIS10 } from './models_r10_heli.js';
+const R9 = { ...PLANES9, ...HELIS9, ...PROPS10, ...JETS10, ...HELIS10 }, col9 = (k) => Object.fromEntries(Object.entries(R9).filter(([, m]) => m[k]).map(([id, m]) => [id, m[k]]));
 
 // eye — מעט מאחורי הראש (כמו ב-SEATS), שהמסכים של הלוח ייכנסו לתמונה
 // seat.y — הרצפה שמתחת לטייס (השורש של הדמות בישיבה), לא הכרית: הכרית חצי מטר מעליה
