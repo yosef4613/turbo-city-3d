@@ -43,7 +43,7 @@ const m45 = { at: [3868, 2528], async play(s, io) {
   if (d.mode === 'home') { await io.run(60); await once(io, 'm45_home' + (hornN++ % 6)); return true; }
   if (d.mode !== 'lead') return false; if (!s.vid) { await io.tap('use'); await io.run(60); return true; }
   if (io.bad) { await io.set({ horn: true }); await io.run(40); await io.set({}); return true; }
-  if (d.fear > 0.6) { await io.set({ down: s.p.kmh > 1 }); await io.run(40); await io.set({}); if (s.p.kmh < 2) await io.tap('action'); await io.run(60); return true; }
+  if (d.fear > 0.6) { await io.set({ down: s.p.kmh > 1 }); await io.run(s.p.kmh > 6 ? 20 : 8); await io.set({}); /* לא לוחצים עד רוורס: המכלית נסעה אל הפילים */ if (s.p.kmh > 2) return true; if (s.p.kmh < 2) await io.tap('action'); await io.run(60); return true; }
   if (d.calf || d.gap > 34) { await io.set({ down: s.p.kmh > 3 }); await io.run(20); await io.set({}); if (d.calf) await once(io, 'm45_calf'); return true; }
   if (/אריות|מנוע/.test(s.a.obj)) { if (d.ready) { await io.tap('action'); await io.run(10); return true; } await io.set({ down: s.p.kmh > 1 }); await io.run(10); await io.set({}); return true; }
   await steer(io, d.next, 13, 22, { over: 2 }); if (d.s % 90 < 12) await once(io, 'm45_road' + Math.floor(d.s / 90)); return true;

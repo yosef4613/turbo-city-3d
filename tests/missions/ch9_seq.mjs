@@ -12,6 +12,6 @@ for (let i = at; i < ids.length; i++) {
   const id = ids[i]; if (!fs.existsSync(path.join(HERE, WHO[id] + '.mjs'))) { console.log(`· ${id} — עוד אין לה בדיקה, מדלגים`); continue; }
   const prev = ids.slice(0, i).reverse().find((q) => fs.existsSync(path.join(DIR, q + '.json'))) || 'm42', out = path.join(DIR, id + '.json'); fs.rmSync(out, { force: true }); const t = Date.now();
   const r = run(WHO[id], ['--only=' + id, '--dist=' + DIST, '--max=1400'], { TC3D_SEQ_IN: path.join(DIR, prev + '.json'), TC3D_SEQ_OUT: out }), ok = r.status === 0 && fs.existsSync(out), says = (r.stdout.match(/ברצף: .*/) || [''])[0];
-  console.log(`${ok ? '✓' : '✗'} ${id} — ${says} · ${Math.round((Date.now() - t) / 1000)} שנ'`); if (!ok) { bad++; console.log(r.stdout.split('\n').filter((l) => /✗|!!|⚠/.test(l)).slice(0, 6).join('\n'), r.stderr.slice(-300)); if (!fs.existsSync(out)) break; }
+  console.log(`${ok ? '✓' : '✗'} ${id} — ${says} · ${Math.round((Date.now() - t) / 1000)} שנ'`); if (!ok) { bad++; console.log(r.stdout.split('\n').filter((l) => /✗|!!|⚠/.test(l)).slice(0, 6).join('\n'), r.stderr.slice(-300)); fs.rmSync(out, { force: true }); break; }
 }
 console.log(bad ? `✗ ${bad} נכשלו` : 'הפרק שוחק ברצף, מהתחלה ועד הסוף'); process.exit(bad ? 1 : 0);

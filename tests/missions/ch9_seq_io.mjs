@@ -12,7 +12,7 @@ export async function seqStart(ev, id) {
     for (let i = 0; i < 40 && !S.available().some((a) => a.id === id); i++) { T.stepOnly(120); await wait(30); }
     const av = S.available().filter((a) => /^m\d/.test(a.id)).map((a) => a.id), a = S.available().find((q) => q.id === id), t = T.api('core').time ? T.api('core').time() : {};
     if (!a) return { av, ok: false }; if (S.pickStory) S.pickStory(id); if (Number.isFinite(a.x)) { const P = T.api('player'); if (P.mode() === 'drive') P.exit(true); P.teleport(a.x + 3, a.z + 3, 0); T.stepOnly(60); }
-    const ok = S.start(id); T.stepOnly(20); return { av, ok: ok !== false && !!S.active() && S.active().id === id, day: t.day, tod: t.tod };
+    if (!S.active()) S.start(id); T.stepOnly(20); /* מי שעומד ליד הדמות — המשימה כבר התחילה לבד */ return { av, ok: !!S.active() && S.active().id === id, day: t.day, tod: t.tod };
   }, [raw, id]);
   console.log(`   ברצף: מוצעות ${r.av.join(', ')} · יום ${r.day}, ${Number(r.tod || 0).toFixed(1)}`); if (!r.ok) { console.log(`✗ ${id} לא מוצעת או לא התחילה`); process.exit(3); } return true;
 }

@@ -145,7 +145,7 @@ export function createHud(U) {
     kmh: 0, kmhS: 0, rpm: 0, gear: 'N', nitro: 0, nitroOn: false, vmax: 200, inCar: true,
     heading: 0, headS: 0, x: 2000, z: 2000, scale: 0.6,
     offAt: { x: 0, z: 0, s: 0.6 }, offAge: 99, spAge: 99, domAge: 99, mmAge: 99,
-    search: null, toastQ: [], toastLive: [], toastShown: 0, objTimer: null,
+    search: null, toastQ: [], notifQ: [], pumpT: 0, toastLive: [], toastShown: 0, objTimer: null,
   };
 
   // ===== כסף, כוכבים — ב-hud/status.js =====
@@ -163,32 +163,35 @@ export function createHud(U) {
       const qi = S.toastQ.findIndex((x) => x.kind === 'info');
       if (qi >= 0) { S.toastQ[qi] = t; S.toastMerged = (S.toastMerged || 0) + 1; return; }
     }
-    S.toastQ.push(t);
+    if (t.kind === 'warn' && inMission()) { S.toastQ.unshift(t); const r = S.toastLive.find((q) => !q.out && q.kind !== 'warn'); if (r) r.end(); } else S.toastQ.push(t); // אזהרה באמצע משימה לא מחכה בתור
     pumpToasts();
   }
+  const inMission = () => { const a = U.api('missions', 'active'); return !!(a && a.id); }, notifUp = () => notif.classList.contains('on');
   function pumpToasts() {
     if ((U.cine && U.cine()) || (U.calm && U.calm())) return; // באמצע סצנה (ובדברי הסיום) — ההודעות מחכות לסופה (setHudMode קורא שוב)
-    const max = U.busy && U.busy() ? 1 : 3;
+    if (inMission() && notifUp()) { if (!S.pumpT) S.pumpT = setTimeout(() => { S.pumpT = 0; pumpToasts(); }, 400); return; }
+    const max = (U.busy && U.busy()) || inMission() ? 1 : 3; // במשימה — אחת בכל פעם, והודעת הטלפון לא מעליה
     while (S.toastLive.length < max && S.toastQ.length) {
       const t = S.toastQ.shift();
       const col = t.kind === 'ok' ? tok['tc-ok'] : t.kind === 'warn' ? tok['tc-warn'] : tok['tc-blue'];
       const span = h('span', { text: t.text });
       const el = h('div', { class: 'toast glass ' + t.kind }, iconEl(t.icon || TOAST_ICON[t.kind] || 'msg', 18, col), span);
       toasts.append(el);
-      const rec = { el, span, kind: t.kind, out: false };
+      const rec = { el, span, kind: t.kind, out: false, end: null };
       S.toastLive.push(rec);
       S.toastShown++;
       // כשיש תור — מקצרים קצת את הזמן, אבל לא פחות מ-1.6 שניות
       const ms = S.toastQ.length > 2 ? Math.max(1600, t.ms * 0.6) : t.ms;
-      setTimeout(() => {
-        rec.out = true;
+      rec.end = () => {
+        if (rec.out) return; rec.out = true;
         el.classList.add('out');
         setTimeout(() => {
           el.remove();
           S.toastLive.splice(S.toastLive.indexOf(rec), 1);
-          pumpToasts();
+          pumpToasts(); if (!S.toastLive.length && S.notifQ.length) showNotif(...S.notifQ.shift());
         }, 260);
-      }, ms);
+      };
+      setTimeout(rec.end, ms);
     }
   }
 
@@ -330,10 +333,11 @@ export function createHud(U) {
   // ===== התראת טלפון =====
   let notifTimer = null;
   function showNotif(ch, name, text, label) {
+    if (inMission() && S.toastLive.length) { S.notifQ.push([ch, name, text, label]); return; }
     notif.replaceChildren(ch && ch.pic ? h('div', { class: 'avatar' }, ch.pic) : avatarEl(ch, 42), h('div', { class: 'who' }, h('span', { text: name }), h('small', { text: label || 'הודעה' })), h('div', { class: 'txt', text }));
     notif.classList.add('on');
     clearTimeout(notifTimer);
-    notifTimer = setTimeout(() => notif.classList.remove('on'), 4600);
+    notifTimer = setTimeout(() => { notif.classList.remove('on'); if (S.notifQ.length && !S.toastLive.length && !S.toastQ.length) setTimeout(() => { if (S.notifQ.length) showNotif(...S.notifQ.shift()); }, 300); }, 4600);
   }
   function setHandsfree(ch, name, secs) {
     if (!ch) { handsfree.classList.remove('on'); return; }

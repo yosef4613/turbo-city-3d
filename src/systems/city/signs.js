@@ -213,6 +213,15 @@ export class SignBoard {
     this.tex.mipmapsAutoUpdate = true; // המיפמפים נבנים בכרטיס, אחרי התא
     try { r.copyTextureToTexture(src, this.tex, null, new THREE.Vector2(c.x, this.H - c.y - c.ph), 0, 0); } finally { this.tex.mipmapsAutoUpdate = auto; }
   }
+  /** מלבן R בתוך תא (ביחידות הציור שלו) → פיקסלים בטקסטורה, מלמעלה */
+  texRect(i, R) { const c = this.cells[i], sx = c.pw / c.w, sy = c.ph / c.h; return { W, H: this.H, x: c.x + R[0] * sx, y: c.y + R[1] * sy, w: R[2] * sx, h: R[3] * sy }; }
+  /** פיקסלים מוכנים מה-Worker (brands/art.js) אל כל רמות ההקטנה של מלבן קטן — בלי קנבס ובלי בניית מיפמפים לכל הגיליון */
+  pasteLevels(levels, r) {
+    if (!this.live(r)) return false; const T = this.tex, auto = T.mipmapsAutoUpdate, gen = T.generateMipmaps, gl = r.getContext(), at = new THREE.Vector2();
+    r.state.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL); T.mipmapsAutoUpdate = false; T.generateMipmaps = false;
+    try { for (const l of levels) r.copyTextureToTexture(new THREE.DataTexture(l.data, l.w, l.h), T, null, at.set(l.x, Math.max(1, this.H >> l.k) - l.y - l.h), 0, l.k); } finally { T.mipmapsAutoUpdate = auto; T.generateMipmaps = gen; }
+    return true;
+  }
   // הקנבס של הגיליון לא נחוץ אחרי שהוא בכרטיס (עשרות מ"ב בזיכרון הרגיל): משתחרר אחרי ההעלאה הבאה. redraw ממשיך לעבוד, תא תא
   release(renderer = null) {
     if (!this.canvas) return;

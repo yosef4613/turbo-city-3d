@@ -81,7 +81,7 @@ function catchStage(k) {
       const d = D();
       // הסחיפה: הזרם והרוח, עם סיבוב איטי. מהרגע שיוצאים לים
       if (mode !== 'go' && mode !== 'clear') {
-        const want = mode === 'leap' ? 0.12 : mode === 'start' ? (ez ? 0.7 : 1.15) : (ez ? 0.4 : 0.72); Y.v += clamp(want - Y.v, -dt, 0.3 * dt); const u = headingOf(LIGHT.x - Y.x, LIGHT.z - Y.z); Y.x += fx(u) * Y.v * dt; Y.z += fz(u) * Y.v * dt; Y.h = wrap(Y.h + (0.035 * Math.sin(t * 0.4) + (mode === 'start' ? clamp(wrap(u - Y.h), -1, 1) * 0.05 : 0)) * dt);
+        const want = mode === 'leap' ? 0.12 : mode === 'start' ? (ez ? 0.7 : 1.15) : (ez ? 0.4 : 0.72) * (small && V.get(small) && dist(V.get(small), Y) < 32 ? 0.45 : 1); /* ליד היאכטה יש זמן: היא נסחפת לאט */ Y.v += clamp(want - Y.v, -dt, 0.3 * dt); const u = headingOf(LIGHT.x - Y.x, LIGHT.z - Y.z); Y.x += fx(u) * Y.v * dt; Y.z += fz(u) * Y.v * dt; Y.h = wrap(Y.h + (0.035 * Math.sin(t * 0.4) + (mode === 'start' ? clamp(wrap(u - Y.h), -1, 1) * 0.05 : 0)) * dt);
       }
       if (mode !== 'clear') V.moor(big, { x: Y.x, z: Y.z, heading: Y.h, v: 0 });
       rocks.material.opacity = d < 95 && mode !== 'go' ? 0.35 + 0.3 * Math.sin(t * 6) : 0;
@@ -89,9 +89,9 @@ function catchStage(k) {
       if (mode === 'go') { st.req = { role: 'boat_motor' }; if (p.vid === small) aboard(); return 'hold'; }
       if (mode === 'chase') {
         if (p.vid !== small) { if (!p.vid && (missT += dt) > 2.5) { missT = 0; T.blink(() => { put(Y.x + 40, Y.z - 18); mates(k, small); }); } return 'hold'; } missT = 0;
-        const b = V.get(small), q = local(Y, b.x, b.z), gap = Math.abs(q.r) - YB / 2 - 1.15, dd = dist(b, Y), sp = Math.abs(b.speed || 0), ok = Math.abs(q.f) < 6.5 && gap < (ez ? 4.4 : 3.2) && sp < 5;
+        const b = V.get(small), q = local(Y, b.x, b.z), gap = Math.abs(q.r) - YB / 2 - 1.15, dd = dist(b, Y), sp = Math.abs(b.speed || 0), held = near > 0.12, ok = Math.abs(q.f) < (held ? 9 : 7) && gap < (ez ? 5 : held ? 4.8 : 3.6) && sp < (held ? 7 : 5.5); // מי שכבר נצמד מקבל מרווח: סטייה קטנה לא מוחקת
         if (dd < 130) T.say('chase'); if (dd < 34) T.say('near'); ring.position.set(Y.x + Math.cos(Y.h) * (Math.sign(q.r) || 1) * 4.6, 0.35, Y.z + Math.sin(Y.h) * (Math.sign(q.r) || 1) * 4.6); ring.material.opacity = dd < 120 ? 0.45 + 0.25 * Math.sin(t * 5) : 0; ring.material.color.set(ok ? 0x8dffb0 : 0xffd98a);
-        const was = near; near = clamp(near + (ok ? dt / 0.9 : -dt * 0.8)); if (near >= 1 && was < 1) { T.say('jump'); k.sound('ding'); k.dirty(); }
+        const was = near; near = clamp(near + (ok ? dt / 0.9 : -dt * 0.28)); if (near >= 1 && was < 1) { T.say('jump'); k.sound('ding'); k.dirty(); }
         meter(dd < 60 ? { label: near >= 1 ? 'עכשיו! לקפוץ' : 'להיצמד אל הדופן', k: near, color: near >= 1 ? '#5cc87a' : '#f2b33a', hint: gap >= 3.2 || Math.abs(q.f) >= 6.5 ? `הדופן במרחק ${Math.max(1, Math.round(Math.max(gap, Math.abs(q.f) - 6)))} מ׳` : sp >= 5 ? 'S — להאט' : near < 1 ? 'ככה. להישאר צמודים' : 'F' } : { label: 'הסלעים של פנס המפרץ', k: clamp(1 - (d - HIT) / 145), color: d < 90 ? '#e5533d' : '#f2b33a', hint: `היאכטה במרחק ${Math.round(d - HIT)} מ׳ מהם` });
         if (near < 0.35 && was >= 0.35) k.dirty(); return 'hold';
       }

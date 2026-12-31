@@ -4,7 +4,7 @@
 //   פלט: { key, bmp } או { key, error }
 import { texture } from '../../../../quarry/brands/rects.js';
 import { drawFine } from '../../../../quarry/brands/tcb.js';
-import { render } from './paint.js';
+import { render, renderCell } from './paint.js';
 
 // קנבסים קבועים לפי גודל (בזיכרון הרגיל), ולא חדש לכל ציור: יצירת קנבס דו־ממדי ב-Worker (וגם transferToImageBitmap, שמרוקן אותו)
 // ממתינה לתשובה מהחוט הראשי — ובעלייה הוא עסוק בבניית העיר. נמדד (96 לוגואים, חוט ראשי בחתיכות של 70 מ"ש): 15.2 שנ' ← 3.6
@@ -35,6 +35,7 @@ async function run() {
   while (Q.length) {
     const job = Q.shift();
     try {
+      if (job.kind === 'cell') { const r = renderCell(job, { drawFine, mk: (w, h, t) => pooled(w, h, t || 'o') }); self.postMessage({ key: job.key, bmp: r }, r.levels.map((l) => l.data.buffer)); continue; }
       const out = pooled(job.w, job.h, 'o');
       render(out.getContext('2d'), job, { texture, drawFine, mk });
       const bmp = await createImageBitmap(out);
