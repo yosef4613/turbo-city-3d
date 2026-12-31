@@ -366,7 +366,7 @@ export function createKit(M, s, st, E) {
       LEFT.set(S.id, L);
     },
   };
-  function endTalk() { const c = talk; talk = null; if (c && c.who && N && N.get(c.who)) N.talk(c.who, false); }
+  function endTalk() { const c = talk; talk = null; if (P.gaze) P.gaze(null); if (c && c.who && N && N.get(c.who)) N.talk(c.who, false); }
   function headAt(who) {
     if (who === 'yosef') { const p = E.pos(); return { x: p.x, y: (p.y || groundY(E, p.x, p.z)) + 1.62, z: p.z, h: p.heading }; }
     const g = N && N.get(who);
@@ -383,6 +383,8 @@ export function createKit(M, s, st, E) {
     const hd = who && headAt(who);
     if (hd && N) for (const id of npcs.keys()) if (id !== who && N.get(id)) N.lookAt(id, hd.x, hd.y, hd.z);
     if (who && who !== 'yosef') { const y = headAt(c.last && c.last !== who ? c.last : 'yosef') || headAt('yosef'); N.lookAt(who, y.x, y.y, y.z); }
+    // יוסף מסתובב אל מי שמדבר, וכשהוא מדבר — אל מי שדיבר לפניו (קודם עמד כמו שהוצב, ודיבר לפעמים עם הגב למצלמה)
+    if (hd && locked && P.gaze && !E.pos().vid && !(P.puppetOn && P.puppetOn())) { const q = who === 'yosef' ? headAt(c.last && c.last !== who ? c.last : [...npcs.keys()][0]) : hd; if (q && Math.hypot(q.x - E.pos().x, q.z - E.pos().z) > 0.4) P.gaze(q.x, q.y, q.z); }
     if (c.o.onLine) c.o.onLine(l.id, who, i);
     if (c.o.cam === false) return;
     const sh = c.o.shots && c.o.shots[l.id];
@@ -400,17 +402,29 @@ export function createKit(M, s, st, E) {
     const y = b.matrixWorld.elements[13] + 0.09, h = headAt(who);
     return h && Math.abs(y - h.y) < 0.7 ? y : null;
   }
-  // תקריב על הדובר, מעל הכתף של מי שהוא מדבר איתו; הצד — לפי הצילום הכללי (לא חוצים את הקו)
+  // תקריב על הדובר, מעל הכתף של מי שהוא מביט בו (הדובר הקודם, ואם אין — יוסף); הצד — לפי הצילום הכללי (לא חוצים את הקו).
+  // מישהו עומד באמצע או צמוד לעדשה — זווית אחרת, ורק אם אין ברירה הצד השני
   function closeUp(who, c) {
     const a = headAt(who);
     if (!a) return;
-    const o = headAt(who === 'yosef' ? (c.last && c.last !== 'yosef' ? c.last : [...npcs.keys()][0]) : 'yosef') || { x: a.x + fx(a.h), z: a.z + fz(a.h), y: a.y };
+    const other = c.last && c.last !== who ? c.last : who === 'yosef' ? [...npcs.keys()][0] : 'yosef';
+    const o = headAt(other) || { x: a.x + fx(a.h), z: a.z + fz(a.h), y: a.y };
+    a.y = eyeOf(who) ?? a.y + 0.07;
     let dx = o.x - a.x, dz = o.z - a.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
     const w = c.o.wide, side = w && ((w.x - a.x) * -dz + (w.z - a.z) * dx) < 0 ? -1 : 1;
-    a.y = eyeOf(who) ?? a.y + 0.07;
-    const D = 1.75, off = 0.62 * side;
-    const c1 = { x: a.x + dx * D - dz * off, y: a.y + 0.05, z: a.z + dz * D + dx * off, lx: a.x, ly: a.y - 0.1, lz: a.z, fov: 38 };
-    P.cameraCut({ ...c1, duration: 3, then: 'hold' });
+    const heads = ['yosef', ...npcs.keys()].filter((id) => id !== who).map(headAt).filter(Boolean);
+    let best = null, bs = 1e9;
+    for (const [D, off, cost] of [[1.75, 0.62, 0], [1.6, 0.95, 0.5], [1.4, 1.25, 1], [1.95, 0.35, 1.2], [1.75, -0.62, 2], [1.5, -1.1, 2.4]]) {
+      const x = a.x + dx * D - dz * off * side, z = a.z + dz * D + dx * off * side, vx = a.x - x, vz = a.z - z, F = Math.hypot(vx, vz) || 1; let s = cost;
+      for (const h of heads) {
+        const hx = h.x - x, hz = h.z - z, k = (hx * vx + hz * vz) / F, side2 = Math.abs(hx * vz - hz * vx) / F;
+        if (k > 0.1 && k < F - 0.3 && side2 < 0.32) s += 8; else if (Math.hypot(hx, hz) < 0.55 && k > -0.1) s += 5;
+      }
+      const g = groundY(E, x, z); if (Number.isFinite(g) && a.y < g + 0.4) s += 6;
+      try { const r = E.api('city').raycast({ x: a.x, y: a.y, z: a.z }, { x: -vx / F, y: 0, z: -vz / F }, F); if (r && r.point) s += 7; } catch { /* */ }
+      if (s < bs - 0.01) { bs = s; best = { x, z }; }
+    }
+    P.cameraCut({ x: best.x, y: a.y + 0.05, z: best.z, lx: a.x, ly: a.y - 0.1, lz: a.z, fov: 38, duration: 3, then: 'hold' });
   }
   function shootTick() { /* מקום להרחבה: תנועת מצלמה עדינה */ }
   // עוברי אורח לא נכנסים לשיחה: לא בין המצלמה לדובר ולא אל תוך השולחן (הקהל של הבמה — k.crowd — לא מושפע)
