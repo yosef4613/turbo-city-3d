@@ -638,11 +638,11 @@ export function carTrim(S, info, B, glows, sf) {
     if (!info.ev && !big && !(info.tune && info.tune.exhaust)) { // אגזוז של המוסך — mesh_tune.js
       const ey = Math.max(gc + 0.11, ybR + 0.075);
       const xs = feat.has('centerExhaust') ? [-0.09, -0.03, 0.03, 0.09] : feat.has('quad') ? [-W * 0.38, -W * 0.3, W * 0.3, W * 0.38] : SPORTY.has(info.id) || info.id === 'luxury' ? [-W * 0.34, W * 0.34] : [-W * 0.3];
-      for (const x of xs) {
-        const p = R(x, ey + 0.05);
-        B.detail.cyl(x, ey, p[2] - 0.02, 0.038, 0.038, 0.12, 'z', A.chrome, 14, true);
-        B.detail.cyl(x, ey, p[2] - 0.026, 0.03, 0.03, 0.11, 'z', A.black, 12, false);
-        (glows.ex || (glows.ex = [])).push([x, ey, p[2] + 0.03, xs.length > 2 ? 0.75 : 1]);
+      for (const [x, ey1, er] of ds.ex || xs.map((x) => [x, ey, 0.038])) { // ds.ex — [[x, y, רדיוס]…]: פליטה במקום אחר (looks_c)
+        const p = R(x, ey1 + 0.05);
+        B.detail.cyl(x, ey1, p[2] - 0.02, er, er, 0.12, 'z', A.chrome, 14, true);
+        B.detail.cyl(x, ey1, p[2] - 0.026, er - 0.008, er - 0.008, 0.11, 'z', A.black, 12, false);
+        (glows.ex || (glows.ex = [])).push([x, ey1, p[2] + 0.03, xs.length > 2 ? 0.75 : 1]);
       }
     }
     // שמשה אחורית על הדופן האחורית (רכב "קופסה": שטח, מיניוואן, ג'יפ, ואן) — זכוכית כהה ומסגרת

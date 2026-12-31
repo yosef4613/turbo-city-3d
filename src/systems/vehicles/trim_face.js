@@ -41,7 +41,7 @@ export function faceFront(h) {
     }
     if (g.wing) for (const sx of [-1, 1]) patch(D, (u, q) => F(sx * lerp(GP.w * curve(GP.pts, 0.9) + 0.02, LP.head.x0 + 0.05, u), lerp(GP.y1 - 0.01, LP.head.yb + 0.01, u) + (q - 0.5) * 0.02), 3, 1, 0.012, mat[g.frame] || A.gloss, FW); // קו שממשיך מהגריל אל הפנס
     if (g.logo !== 0) { const p = F(0, lerp(GP.y0, GP.y1, g.logo || 0.55)); disc(D, [p[0], p[1], p[2] - 0.016], FW, 0.04, A.chrome, 14, 0.026); }
-  } else { const p = F(0, info.d.nose - 0.075); disc(D, [p[0], p[1], p[2] - 0.006], FW, 0.036, A.chrome, 14, 0.024); }
+  } else if (fc.logo !== 0) { const p = F(0, info.d.nose - 0.075); disc(D, [p[0], p[1], p[2] - 0.006], FW, 0.036, A.chrome, 14, 0.024); }
   // ---- פתח תחתון (טרפז אחד נקי) ----
   const lo = fc.low;
   if (lo) {

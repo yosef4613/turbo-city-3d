@@ -125,7 +125,7 @@ export function makeShape(dm, ds, kind) {
     // ההפוך של recF בענף העליון (חיפוש בינארי — הפונקציה עולה)
     if (d >= recF(nose)) hi = above > 0 ? nose + (d - recF(nose)) / above : 1e9;
     else { let a = yBumpF, b = nose; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (recF(m) <= d) a = m; else b = m; } hi = a; }
-    if (frP) { if (d >= frP(0)) lo = -1; else { let a = gc, b = yBumpF; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (recF(m) <= d) b = m; else a = m; } lo = b; } }
+    if (frP) { if (d >= frP(0)) lo = -1; else { let a = gc, b = yBumpF; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (recF(m) <= d) b = m; else a = m; } lo = a; } }
     else if (d >= recBotF) lo = -1; else lo = yBumpF - Math.sqrt(Math.max(0, d) / recBotF) * (yBumpF - gc);
     return [lo, hi];
   }
@@ -136,7 +136,7 @@ export function makeShape(dm, ds, kind) {
     const rTop = recR(topR);
     if (q >= rTop) hi = topR + (q - rTop) / k;
     else { let a = yBumpR, b = topR; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (recR(m) <= q) a = m; else b = m; } hi = a; }
-    if (bkP) { if (q >= bkP(0)) lo = -1; else { let a = gc, b = yBumpR; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (recR(m) <= q) b = m; else a = m; } lo = b; } }
+    if (bkP) { if (q >= bkP(0)) lo = -1; else { let a = gc, b = yBumpR; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (recR(m) <= q) b = m; else a = m; } lo = a; } } // a ולא b: הרוחב שם 0 בדיוק, בלי חריץ שחור באמצע
     else if (q >= recBotR) lo = -1; else lo = yBumpR - Math.sqrt(Math.max(0, q) / recBotR) * (yBumpR - gc);
     return [lo, hi];
   }
