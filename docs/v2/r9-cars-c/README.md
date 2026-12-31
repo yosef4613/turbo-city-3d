@@ -49,7 +49,7 @@
 
 ## בדיקות
 - `check_c.mjs`: מידות, משולשים בכל רמה (לא יותר מהבסיס) וקו ציר לתא המטען. עבר ב-24 הדגמים.
-- `silhouettes.mjs`: הזוג הכי דומה 89.9% (wedge ו-superv12; הגבול 95%).
+- `silhouettes.mjs`: הזוג הכי דומה 89.5% (wedge ו-superv12; הגבול 95%).
 - `geo_same.mjs`: כל הדגמים האחרים זהים לבסיס (נבדק אחרי איחוד קבוצות 1, 2, 3 ו-6).
 - `car_doors`, `drive_rigs`, `island_cars --node`, `check_build` ו-`handling` (24 הדגמים): עברו. `tune` נבדק בשלושה חלקים: כל החלקים נבנים ולא מרחפים.
 - במשחק: `smoke` 25, `vehicles` 64 ו-`dealer` עברו. יוסף נכנס ל-cyber, monster, sixsix, buggy, celest, superspider ו-cabrio ונסע בהם.
