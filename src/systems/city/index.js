@@ -137,6 +137,7 @@ export default function create() {
   let lm = null;
   let civicDoors = null; // r4-inside-civic: הכניסות של המבנים הציבוריים
   let insideSave = null; // מה שנקנה בעסקים (city/inside)
+  let homesSave = null; // r9-homes
   let roomsSave = null; // פנים המבנים (rooms): השמירה, אם נטענה לפני שנבנו
   let SEE = null;
   let terminalSave = null; // הטרמינל: מה שנקנה בחנויות שלו (אם נטען לפני שנבנה)
@@ -474,6 +475,7 @@ export default function create() {
     inside: () => (lm && lm.inside) || null,
     // הפנים של שאר המבנים (city/rooms — r4-inside-kit): places(), enter(id, {door, room}), onEnter(id, fn) …; docs/v2/rooms_kit.md
     rooms: () => (lm && lm.rooms) || null,
+    homes: () => (lm && lm.homes) || null, // r9-homes: הבתים שקונים כדי לגור בהם (homes/index.js)
     // מרפסות גבוהות בעולם האמיתי (rooms/highdeck.js): open(id, {spot}), close(), active(), list()
     decks: () => (lm && lm.decks) || null,
     roadGraph: () => (fb ? fb.api.roadGraph() : graph),
@@ -1537,6 +1539,7 @@ export default function create() {
       try { (await import('./rooms/index.js')).withRooms(lm, { world, env, ctx }); if (roomsSave && lm.rooms) lm.rooms.load(roomsSave); } catch (e) { ctx.warn('החדרים (פנים המבנים) לא נבנו: ' + (e && e.message)); } // r4-inside-kit
       await breathe();
       try { (await import('./rooms/highdeck.js')).withHighDecks(lm, { world, env, ctx }); } catch (e) { ctx.warn('המרפסות הגבוהות לא נבנו: ' + (e && e.message)); } // גג המלון, מרפסת המגדלור, גשר התאומים
+      try { (await import('./homes/index.js')).withHomes(lm, { env, ctx }); if (homesSave && lm.homes) lm.homes.load(homesSave); } catch (e) { ctx.warn('הבתים למכירה לא נבנו: ' + (e && e.message)); } // r9-homes
       await breathe();
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
       await breathe();
@@ -1732,8 +1735,8 @@ export default function create() {
         if (M) M.add('city.landmarks', performance.now() - tm);
       }
     },
-    save: () => ({ ...(lm && lm.cablecar && lm.cablecar.cableTicket() ? { cable: lm.cablecar.cableTicket() } : {}), ...(left ? { left: left.save() } : leftSave ? { left: leftSave } : {}), ...(props ? { broken: props.save() } : {}), ...(lm?.airport?.terminal?.save ? { terminal: lm.airport.terminal.save() } : terminalSave ? { terminal: terminalSave } : {}), ...(lm && lm.mall ? { mall: lm.mall.save() } : {}), ...(lm && lm.funpark ? { funpark: lm.funpark.save() } : parkSave ? { funpark: parkSave } : {}), ...(lm && lm.rooms ? { rooms: lm.rooms.save() } : roomsSave ? { rooms: roomsSave } : {}), ...(lm && lm.inside ? { inside: lm.inside.save() } : insideSave ? { inside: insideSave } : {}) }),
-    load(slice) { if (lm && lm.cablecar) lm.cablecar.restoreTicket(slice && slice.cable); if (lm && lm.funpark) lm.funpark.load(slice && slice.funpark); else parkSave = (slice && slice.funpark) || null; { const l = (slice && slice.left) || []; if (left) left.load(l); else leftSave = l; } if (props && slice && slice.broken) props.restore(slice.broken); if (lm?.airport?.terminal?.load) lm.airport.terminal.load(slice && slice.terminal); else terminalSave = (slice && slice.terminal) || null; if (lm && lm.mall) lm.mall.load((slice && slice.mall) || { bag: [] }); else mallSave = (slice && slice.mall) || null; /* שמירה בלי תיק — בלי הקניות של המשחק הקודם */ if (lm && lm.rooms) lm.rooms.load((slice && slice.rooms) || {}); else roomsSave = (slice && slice.rooms) || null; if (lm && lm.inside) lm.inside.load((slice && slice.inside) || { bag: [] }); else insideSave = (slice && slice.inside) || null; },
+    save: () => ({ ...(lm && lm.cablecar && lm.cablecar.cableTicket() ? { cable: lm.cablecar.cableTicket() } : {}), ...(left ? { left: left.save() } : leftSave ? { left: leftSave } : {}), ...(props ? { broken: props.save() } : {}), ...(lm?.airport?.terminal?.save ? { terminal: lm.airport.terminal.save() } : terminalSave ? { terminal: terminalSave } : {}), ...(lm && lm.mall ? { mall: lm.mall.save() } : {}), ...(lm && lm.funpark ? { funpark: lm.funpark.save() } : parkSave ? { funpark: parkSave } : {}), ...(lm && lm.homes ? { homes: lm.homes.save() } : homesSave ? { homes: homesSave } : {}), ...(lm && lm.rooms ? { rooms: lm.rooms.save() } : roomsSave ? { rooms: roomsSave } : {}), ...(lm && lm.inside ? { inside: lm.inside.save() } : insideSave ? { inside: insideSave } : {}) }),
+    load(slice) { if (lm && lm.cablecar) lm.cablecar.restoreTicket(slice && slice.cable); if (lm && lm.funpark) lm.funpark.load(slice && slice.funpark); else parkSave = (slice && slice.funpark) || null; { const l = (slice && slice.left) || []; if (left) left.load(l); else leftSave = l; } if (props && slice && slice.broken) props.restore(slice.broken); if (lm?.airport?.terminal?.load) lm.airport.terminal.load(slice && slice.terminal); else terminalSave = (slice && slice.terminal) || null; if (lm && lm.mall) lm.mall.load((slice && slice.mall) || { bag: [] }); else mallSave = (slice && slice.mall) || null; /* שמירה בלי תיק — בלי הקניות של המשחק הקודם */ if (lm && lm.homes) lm.homes.load((slice && slice.homes) || null); else homesSave = (slice && slice.homes) || null; if (lm && lm.rooms) lm.rooms.load((slice && slice.rooms) || {}); else roomsSave = (slice && slice.rooms) || null; if (lm && lm.inside) lm.inside.load((slice && slice.inside) || { bag: [] }); else insideSave = (slice && slice.inside) || null; },
     snapshot() {
       if (fb) return { ...fb.snapshot(), mode: 'fallback-grid' };
       const c = props.count();

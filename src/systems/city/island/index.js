@@ -8,6 +8,7 @@ import { deckLine, bridgeColliders, bridgeLights } from './bridge.js';
 import { buildFar } from './far.js';
 import { dockDecks, lotFrame, frameXZ } from './decks.js';
 import { villaLooks, gateOf } from './villaspec.js';
+import { OPEN_LOTS } from '../../../shared/homes.js'; // r9-homes
 import { createLight, lightColliders, lightFar, lightSign } from './light.js';
 import { resortColliders, hotelFar, marinaFar, resortSigns, hotelLeaves, HOTEL_DOOR } from './resort.js';
 import { rampDecks } from './ramp.js';
@@ -40,7 +41,7 @@ export function withIsland(lm, { world, env: cityEnv, ctx }) {
       let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
       for (const [x, z] of ring) { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, z); d = Math.max(d, z); }
       env.addCollider({ minX: a, maxX: c, minZ: b, maxZ: d, h: 6.5, y0: PALM.Y, y1: PALM.Y + 6.5, id: 'palm:v' + v.id }, ring);
-      { // שער הגינה הסגור (villas.js · yard): עוצר את מי שהולך אל הדלת
+      if (!OPEN_LOTS.has(v.id)) { // שער הגינה הסגור (villas.js · yard): עוצר את מי שהולך אל הדלת
         const G = gateOf(looks[v.id], v.tip), F = lotFrame(v, looks[v.id].flip), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => frameXZ(F, G.u + i * (G.w + 0.3), G.v + j * 0.12)), xs = q.map((w) => w[0]), zs = q.map((w) => w[1]);
         env.addCollider({ minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs), h: 1.15, y0: PALM.Y - 0.3, y1: PALM.Y + 1.15, id: 'palm:g' + v.id, exact: true, whole: true }, q);
       }
