@@ -770,7 +770,44 @@ export default function create() {
       packer.onerror = () => { packReady = false; };
     } catch { packer = null; }
   }
+  const packOpt = () => ({ small: SMALL_TRI, thin: THIN, thinG: THIN_G, lamp: K.LAMP, glow: K.GLOW, mark: K.MARK, cell: SH_CELL });
+  const tileData = (t) => { const o = {}; for (const L of LAYERS) { const g = t[L]; o[L] = g && g.count ? { p: g.p, n: g.n, c: g.c, f: g.f, q: g.q, count: g.count } : null; t[L] = null; } return o; };
+  const jobTr = (job) => { const tr = []; for (const t of [...job.A, ...job.B]) for (const L of LAYERS) if (t[L]) tr.push(...transfers({ ...t[L], count: 0 })); return tr; };
+  // אריחים שנבנים אחרי הטעינה (north/late.js): אותה אריזה, אותן רמות פירוט ואותו צל כמו אריחי העיר, כל אריח במאגר משלו.
+  // finish — מחולל: אריח אחד בכל פעם נארז ב-Worker ועולה לכרטיס
+  const lateWait = new Map(); let lateId = 0;
+  function lateTiles() {
+    const mine = new Map();
+    return {
+      geo(x, z, layer) {
+        const k = tileKey(x, z); let t = mine.get(k);
+        if (!t) mine.set(k, (t = { key: 'late-' + k, late: true, i: Math.floor(x / TILE), j: Math.floor(z / TILE), cx: (Math.floor(x / TILE) + 0.5) * TILE, cz: (Math.floor(z / TILE) + 0.5) * TILE, hx: TILE / 2, hz: TILE / 2, walls: null, ground: null, marks: null, base: null, meshes: [] }));
+        return t[layer] || (t[layer] = new Geo());
+      },
+      *finish() {
+        for (const t of mine.values()) {
+          const job = { A: [tileData(t)], B: [], opt: packOpt() }, id = 'late' + ++lateId;
+          const out = packer && surface ? yield new Promise((r) => { lateWait.set(id, r); packer.postMessage({ id, job }, jobTr(job)); }) : packPair(job); if (!out) { ctx.warn('אריח של הצפון לא נארז'); continue; } yield;
+          const sh = new Map(); placePair({ A: t, B: null }, out, sh); for (const m of t.meshes) m.visible = false; tileList.pop(); yield; // עד שעלה — לא ברשימה
+          const gl = ctx.api('render').renderer(); for (const m of t.meshes) { if (gl) uploadGeometry(gl, m.geometry); yield; }
+          for (const m of t.meshes) m.visible = true; tiles.set(t.key, t); tileList.push(t); if (t.wm) t.wm.castShadow = !shadow.on;
+          shadow.cells.push(...shadowCells(sh)); shadow.cx = 1e9; yield;
+        }
+      },
+    };
+  }
+  const shadowCells = (m) => [...m.values()].map((c) => {
+    // תא שנחצה בין שני אריחים — החלקים מאוחדים למערך אחד
+    let pos = c.parts[0];
+    if (c.parts.length > 1) { pos = new Float32Array(c.parts.reduce((x, q) => x + q.length, 0)); let o = 0; for (const q of c.parts) { pos.set(q, o); o += q.length; } }
+    return { x0: c.x0, x1: c.x1, z0: c.z0, z1: c.z1, y0: c.y0, y1: c.y1, pos };
+  });
+  // תאי פרטים שכבר נבנו לפני שהגיעו אליהם פרטים נוספים — נבנים מחדש
+  function detailDirty(list) {
+    for (const [x, z] of list) for (const sz of [250, 500]) { const c = dcellOf(dsets[sz], sz, x, z); if (!c.detail && !c.pg) continue; if (c.detail && !c.detail.dummy) { root.remove(c.detail); c.detail.geometry.dispose(); } c.detail = null; c.dc = null; c.pg = null; c.pj = 0; c.pb = null; }
+  }
   async function packTiles() {
+    const opt = packOpt();
     if (ctx.params && ctx.params.get && ctx.params.get('occl') === '0') occOn = false;
     occ = createOcclusion({ H }); // עד finish — לא פעיל (הכול נראה)
     Object.defineProperty(root.userData, 'occl', { value: { get stats() { return { ...occ.stats(), ...(statics ? statics.stats() : {}) }; }, get active() { return occOn && occ.active; }, seen: occ.seen, tiles: tileList, set(on) { occOn = !!on; } }, enumerable: false }); // לבדיקות (low_check, audit)
@@ -786,7 +823,6 @@ export default function create() {
       byPair.set(pk, p);
     }
     const nearTris = (t) => (cnt(t.bld, t.walls) + cnt(t.ground, t.base, t.marks)) / 3;
-    const opt = { small: SMALL_TRI, thin: THIN, thinG: THIN_G, lamp: K.LAMP, glow: K.GLOW, mark: K.MARK, cell: SH_CELL };
     const jobs = [];
     for (const pr of byPair.values()) {
       const list = [pr.A, pr.B].filter(Boolean);
@@ -802,7 +838,7 @@ export default function create() {
           pr.B = null;
         }
       }
-      const data = (t) => { const o = {}; for (const L of LAYERS) { const g = t[L]; o[L] = g && g.count ? { p: g.p, n: g.n, c: g.c, f: g.f, q: g.q, count: g.count } : null; t[L] = null; } return o; };
+      const data = tileData;
       const D = list.map(data);
       jobs.push([pr, { A: merged ? D : pr.A ? [D[0]] : [], B: pr.B ? [D[D.length - 1]] : [], opt }]);
     }
@@ -830,7 +866,7 @@ export default function create() {
     if (packer && packReady) {
       // האורז נשאר: הוא שומר את הרצפות ועונה מה מצויר מתחת לרגליים (surface.js)
       const w = packer, sf = (surface = createSurface(w));
-      w.onmessage = (e) => { if (e.data && e.data.surf) { stats.surfTris = e.data.tris; sf.got(e.data); } };
+      w.onmessage = (e) => { const lw = e.data && lateWait.get(e.data.id); if (lw) { lateWait.delete(e.data.id); lw(e.data.out || (e.data.job ? packPair(e.data.job) : null)); return; } if (e.data && e.data.surf) { stats.surfTris = e.data.tris; sf.got(e.data); } };
       w.onerror = () => { surface = null; };
     } else if (packer) { packer.terminate(); packer = null; }
     const one = {};
@@ -850,16 +886,7 @@ export default function create() {
     }
     occ.finish();
     stats.tris = Math.round(tris);
-    shadow.cells = [...shCells.values()].map((c) => {
-      // תא שנחצה בין שני אריחים — החלקים מאוחדים למערך אחד
-      let pos = c.parts[0];
-      if (c.parts.length > 1) {
-        pos = new Float32Array(c.parts.reduce((x, q) => x + q.length, 0));
-        let o = 0;
-        for (const q of c.parts) { pos.set(q, o); o += q.length; }
-      }
-      return { x0: c.x0, x1: c.x1, z0: c.z0, z1: c.z1, y0: c.y0, y1: c.y1, pos };
-    });
+    shadow.cells = shadowCells(shCells);
     shadow.tris = shadow.cells.reduce((a, c) => a + c.pos.length / 9, 0);
     setShadowMode(shadow.on);
   }
@@ -1440,7 +1467,7 @@ export default function create() {
       const aquarium = await import('./rooms/aquarium_exterior.js').catch((e) => { ctx.warn('האקווריום לא נטען: ' + (e && e.message)); return null; }); // r8-reef
       const env = {
         H, geo, district: districtAt, roadDist,
-        detail: addDetail,
+        detail: addDetail, detailDirty, lateTiles, root,
         addCollider, addColliderTris, railEnds: [], // קצוות פתוחים של מעקות (bridges.js, gores)
         deckAt: (x, z) => api.heightOnRoad(x, z), // (r7-roads) גובה סיפון הגשר בנקודה — geo.js → standY
         // יש כאן מבנה שאינו בניין (קופסת התנגשות; לבניינים — המצולע שלהם) בגובה הקרקע ברדיוס r — להצבת ריהוט הרחוב (street/furniture.js)

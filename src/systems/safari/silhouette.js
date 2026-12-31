@@ -6,10 +6,15 @@ import { WILD } from '../animals/wild_table.js';
 const SHAPE = new Map();
 function shape(kind) {
   let q = SHAPE.get(kind); if (q) return q;
-  const g = farShape(WILD[kind].make), P = g.attributes.position.array, I = g.index.array; let z0 = 9, z1 = -9, y1 = 0;
-  for (let i = 0; i < P.length; i += 3) { z0 = Math.min(z0, P[i + 2]); z1 = Math.max(z1, P[i + 2]); y1 = Math.max(y1, P[i + 1]); }
-  q = { P: P.slice(), I: Array.from(I), z0, z1, y1 }; g.dispose(); SHAPE.set(kind, q); return q;
+  const g = farShape(WILD[kind].make); q = measure(g.attributes.position.array, g.index.array); g.dispose(); SHAPE.set(kind, q); return q;
 }
+function measure(P, I) {
+  let z0 = 9, z1 = -9, y1 = 0;
+  for (let i = 0; i < P.length; i += 3) { z0 = Math.min(z0, P[i + 2]); z1 = Math.max(z1, P[i + 2]); y1 = Math.max(y1, P[i + 1]); }
+  return { P: P.slice(), I: I.slice(), z0, z1, y1 };
+}
+/** הדגם הדק כבר נבנה (herds.js, ב-Worker) — לא בונים אותו שוב בשביל הצללית */
+export function prime(kind, g) { if (!SHAPE.has(kind)) SHAPE.set(kind, measure(g.attributes.position.array, g.index.array)); }
 /** מצייר את הצללית בתוך התיבה, עומדת על התחתית; flip — מביטה שמאלה */
 export function beast(g, kind, x, y, w, h, color, flip = false) {
   const { P, I, z0, z1, y1 } = shape(kind), s = Math.min(w / (z1 - z0), h / y1), ox = x + (w - (z1 - z0) * s) / 2, X = (i) => (flip ? ox + (z1 - P[i * 3 + 2]) * s : ox + (P[i * 3 + 2] - z0) * s), Y = (i) => y + h - P[i * 3 + 1] * s;

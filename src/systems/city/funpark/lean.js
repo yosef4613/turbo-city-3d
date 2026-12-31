@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 
 /** אינדקס למרובעים של Geo ‏(a b c a c d): שישה קודקודים ← ארבעה */
-export function quadIndex(geo) {
+export function quadIndex(geo) { const it = quadIndexSteps(geo); let r = it.next(); while (!r.done) r = it.next(); return r.value; }
+export function* quadIndexSteps(geo) {
   const P = geo.attributes.position.array, N = geo.attributes.normal.array, Q = geo.attributes.aPar.array, n = P.length / 3, I = new Uint32Array(n);
   const same = (a, b) => { for (let k = 0; k < 3; k++) if (P[a * 3 + k] !== P[b * 3 + k] || N[a * 3 + k] !== N[b * 3 + k]) return false; return Q[a * 4] === Q[b * 4] && Q[a * 4 + 1] === Q[b * 4 + 1]; };
   for (let i = 0; i < n; i++) I[i] = i;
-  for (let i = 0; i + 5 < n;) if (same(i, i + 3) && same(i + 2, i + 4)) { I[i + 3] = i; I[i + 4] = i + 2; i += 6; } else i += 3;
+  for (let i = 0, k = 0; i + 5 < n;) { if (++k % 6000 === 0) yield; if (same(i, i + 3) && same(i + 2, i + 4)) { I[i + 3] = i; I[i + 4] = i + 2; i += 6; } else i += 3; }
   return I;
 }
 /** הרשת הגדולה של מה שעומד. מטילי הצל ראשונים באינדקס, והצל מצייר רק אותם: משולשים של 0.12 מ״ר ומעלה (פחות מזה — הצל דק מפיקסל), בלי נורות */

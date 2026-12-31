@@ -7,7 +7,7 @@ import { createSite } from './site.js';
 import { createHerds, KINDS } from './herds.js';
 import { createPlay } from './play.js';
 import { createPhotos } from './photo.js';
-import { createRegion } from '../../core/far_region.js';
+import { createRegion, stepMark } from '../../core/far_region.js';
 import { warmSteps } from '../../core/interior_loader.js';
 import { farShape } from '../animals/kit.js';
 import { WILD } from '../animals/wild_table.js';
@@ -30,10 +30,10 @@ export default function create() {
     dist = Math.hypot(Math.max(BOUNDS.u0 - P.u, 0, P.u - BOUNDS.u1), Math.max(BOUNDS.v0 - P.v, 0, P.v - BOUNDS.v1)); return true;
   }
   function* build() {
-    yield* herds.build(); yield* site.build();
-    const V = A('vehicles'); if (V && V.addStatic) { let n = 0; for (const s of site.statics) { V.addStatic(s.pts, s.h, s.id, s.base || 0); if (++n % 40 === 0) yield; } }
-    herds.setWater(site.y, heightAt(...safW(...CLINIC.bed)) + 0.86); yield;
-    if (!ctx.sync) { yield* warmSteps(ctx, site.group); yield* warmSteps(ctx, herds.group); site.release(); herds.fresh(); yield; } // בזמן משחק: רשת אחר רשת ורצועה אחר רצועה
+    yield* herds.build(!!ctx.sync); yield* site.build();
+    stepMark.at = 'statics'; const V = A('vehicles'); if (V && V.addStatic) { let n = 0; for (const s of site.statics) { V.addStatic(s.pts, s.h, s.id, s.base || 0); if (++n % 40 === 0) yield; } }
+    stepMark.at = 'setWater'; yield* herds.waterSteps(site.y, heightAt(...safW(...CLINIC.bed)) + 0.86); yield;
+    stepMark.at = 'upload'; if (!ctx.sync) { yield* warmSteps(ctx, site.group); yield* warmSteps(ctx, herds.group); site.release(); herds.fresh(); yield; } // בזמן משחק: רשת אחר רשת ורצועה אחר רצועה
   }
   function mount() {
     call('render', 'add', site.group); call('render', 'add', herds.group); site.show(); on = true; if (ctx.sync) { site.warmUp(); herds.warmUp(); }

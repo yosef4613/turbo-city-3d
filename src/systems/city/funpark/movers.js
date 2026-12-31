@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { Geo } from '../geo.js';
 import { leanFacade } from '../materials.js';
-import { quadIndex } from './lean.js';
+import { quadIndexSteps } from './lean.js';
 
 export const MAX_BONES = 160;
 export function moverMaterial(tex) {
@@ -61,14 +61,15 @@ export function createMovers() {
     /** כל החלקים, חלק אחרי חלק (yield), ואז הרשת — finish. הבנאי משתחרר */
     *build(...end) {
       g = new Geo(4096); for (const [n, draw] of draws) { for (let i = 0; i < n; i++) { const a = g.count; draw(g, i); bones.push([a, g.count]); if (i % 4 === 3) yield; } yield; }
-      draws = null; tris = g.count / 3; yield; M.finish(...end); g = null; return mesh;
+      draws = null; tris = g.count / 3; yield; yield* M.finish(...end); g = null; return mesh;
     },
     /** last — השם של החלקים שיושבים בסוף האינדקס, ו-trim(true) לא שולח אותם לכרטיס */
-    finish(center, radius, last) {
-      const geo = g.build(true, false), at = new Float32Array(g.count);
+    *finish(center, radius, last) {
+      const it = g.buildSteps(); let q = it.next(); while (!q.done) { yield; q = it.next(); }
+      const geo = q.value, at = new Float32Array(g.count); yield;
       bones.forEach(([a, b], k) => at.fill(k, a, b));
       geo.setAttribute('aBone', new THREE.BufferAttribute(at, 1));
-      const I = quadIndex(geo), [f, n] = names.get(last) || [0, 0], a = n ? bones[f][0] : 0, b = n ? bones[f + n - 1][1] : 0, J = new Uint32Array(I.length);
+      const I = yield* quadIndexSteps(geo); yield; const [f, n] = names.get(last) || [0, 0], a = n ? bones[f][0] : 0, b = n ? bones[f + n - 1][1] : 0, J = new Uint32Array(I.length);
       J.set(I.subarray(0, a), 0); J.set(I.subarray(b), a); J.set(I.subarray(a, b), I.length - (b - a)); geo.setIndex(new THREE.BufferAttribute(J, 1)); full = I.length; lean = full - (b - a);
       geo.boundingSphere = new THREE.Sphere(center, radius); geo.boundingBox = new THREE.Box3().setFromCenterAndSize(center, new THREE.Vector3(radius * 2, radius * 2, radius * 2));
       mesh = new THREE.Mesh(geo, moverMaterial(tex)); mesh.name = 'funpark-movers'; mesh.matrixAutoUpdate = false;

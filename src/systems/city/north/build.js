@@ -1,11 +1,13 @@
 // הצפון — הגאומטריה הקבועה (r8-north): הרציף והחניה באגם, שביל ההליכה, המצפה, כיכר הכפר, מתחם הזינוק של הראלי והשלטים.
-// הכול דרך env.geo / env.signBoard — מתאחד לאריחי העיר ולגיליון השלטים: אפס קריאות ציור נוספות, ומי שלא בצפון לא מצייר כלום.
+// הכול דרך env.geo / env.signBoard — אריחי עיר וגיליון שלטים. במשחק הבנייה רצה פעמיים (late.js): בטעינה (env.lay) רק מה שהעולם צריך —
+// התנגשות, דקים, פנסים ואנשים, בלי גאומטריה; והגאומטריה עצמה — בצעדים, כשמתקרבים. בבדיקות סינכרוניות — פעם אחת, הכול.
 // המידות והמקומות: src/shared/north.js. צורות העזר — של הפארקים (parks/prims.js).
 import * as THREE from 'three';
 import { K } from '../materials.js';
 import { FONT } from '../brands.js';
 import { LAMP_SODIUM } from '../lamps.js';
 import { PL, LAMP, C, mul, quadC, triOut, slab, blob, tube } from '../parks/prims.js';
+import { stepMark } from '../../../core/far_region.js';
 import { dressVillage } from './village.js';
 import { dressRally } from './rallysite.js';
 import { LAKE, NPIER, TRAIL, TRAIL_W, NROADS, nroad, pad, HOUSES, shopFront, lakeEdge, rallyGates, NORTH_HUB, trailBenches, LOOK } from '../../../shared/north.js';
@@ -14,7 +16,9 @@ const TAU = Math.PI * 2;
 const GRAVEL = [K.DIRT, 0, 3, 0], PAVE = [K.PAVERS, 0, 3, 0], STONE = [K.STONE, 0, 3, 0];
 const rng = (s) => { let a = s >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
-export function buildNorthStatic(env) {
+/** מיד, בלי צעדים */
+export function buildNorthStatic(env) { const it = northSteps(env); let r = it.next(); while (!r.done) r = it.next(); return r.value; }
+export function* northSteps(env) {
   const H = env.H, W = (x, z) => env.geo(x, z, 'walls'), G = (x, z) => env.geo(x, z, 'ground');
   const stat = { boxes: 0, decks: 0, signs: 0 };
   // rail — גם רכבים נעצרים
@@ -57,10 +61,10 @@ export function buildNorthStatic(env) {
     env.spots.push([x, z, 9, 0xffb35c, 0.6, LAMP_SODIUM, y + 2.8 - H(x, z)]); collide(x, z, 0.12, 0.12, y, 2.8);
   };
   // רצועת עפר או ריצוף לאורך קו, עם שוליים שיורדים אל הקרקע
-  function ribbon(P, hw, c0, c1, par, lift = 0.07, y = null) {
+  function ribbon(P, hw, c0, c1, par, lift = 0.07, y = null, from = 0, to = 1e9) {
     const n = P.length, N = P.map((_, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; });
     const at = (i, o, up) => { const x = P[i][0] + N[i][0] * o, z = P[i][1] + N[i][1] * o; return [x, (y ?? H(x, z)) + up, z]; }, cs = mul(c1, 0.9);
-    for (let i = 0; i + 1 < n; i++) {
+    for (let i = from; i + 1 < n && i < to; i++) {
       const g = G(P[i][0], P[i][1]), j = i + 1, k = 0.94 + 0.12 * ((i * 7) % 5) / 5, a = mul(c0, k), b = mul(c1, k);
       for (const s of [-1, 1]) {
         quadC(g, at(i, 0, lift + 0.012), at(j, 0, lift + 0.012), at(j, hw * s, lift), at(i, hw * s, lift), a, a, b, b, par);
@@ -79,7 +83,7 @@ export function buildNorthStatic(env) {
   }
 
   // ================= האגם =================
-  ribbon(TRAIL, TRAIL_W, C('#C9A272'), C('#A9824F'), GRAVEL);
+  if (!env.lay) for (let i = 0; i + 1 < TRAIL.length; i += 12) { ribbon(TRAIL, TRAIL_W, C('#C9A272'), C('#A9824F'), GRAVEL, 0.07, null, i, i + 12); yield; }
   for (const b of trailBenches()) bench(b.x, b.z, b.h);
   { // החניה: רחבת חצץ, גזעים שמסמנים את המקומות, ושלט
     const p = pad('parking'), y = H(p.x, p.z) + 0.09; ribbon([[1826, -452], [1846, -453], [1855.6, -453.5]], 4.2, C('#C3AD86'), C('#B79F76'), GRAVEL, 0.085); // הכניסה מהדרך
@@ -91,6 +95,8 @@ export function buildNorthStatic(env) {
     sign(NPIER.x0 + 4, NPIER.z - 3.4, Math.PI / 2, 2, 1.25, 0.9, board('הרציף', ['דגי האגם: אמנון, קרפיון, פורל', 'עמדת דיג בקצה', 'משתכשכים? רק ליד החוף'], '#1f6075'));
     for (const [x, z] of [[p.x - 11.5, p.z + 8], [p.x - 6, p.z - 12.4]]) lamp(x, z);
   }
+  yield;
+  stepMark.at = 'north pier';
   { // הרציף: קרשים, עמודים, מעקה בצדדים וראש רחב
     const q = NPIER, y = q.y, g = W(q.x1, q.z), r = rng(77), xe = q.x1, hx0 = xe, hx1 = xe - q.headD;
     const yF = H(q.x0 + 0.6, q.z) + 0.04;
@@ -120,6 +126,8 @@ export function buildNorthStatic(env) {
     lamp(q.x0 + 1.2, q.z - q.hw - 0.5);
     { const x = hx1 + 0.35, z = q.z - q.headHW + 0.3; g.cyl(x, y, z, 0.05, 0.05, 1.7, 5, iron, PL, { noTop: true }); g.cyl(x, y + 1.7, z, 0.12, 0.16, 0.26, 6, C('#FFD9A0'), LAMP); env.spots.push([x, z, 8, 0xffb35c, 0.6, LAMP_SODIUM, y + 1.8 - H(x, z)]); }
   }
+  yield;
+  stepMark.at = 'north rocks';
   { // סלעים על קו המים
     const r = rng(4021);
     for (let i = 0; i < 90; i++) {
@@ -129,6 +137,8 @@ export function buildNorthStatic(env) {
     }
   }
 
+  yield;
+  stepMark.at = 'north lookout';
   // ================= המצפה =================
   {
     const p = LOOK, y = H(p.x, p.z) + 0.12, g = W(p.x, p.z), P = (t, r) => [p.x + Math.cos(t) * r, p.z + Math.sin(t) * r];
@@ -158,6 +168,8 @@ export function buildNorthStatic(env) {
     lamp(p.x - 8.8, p.z - 1.5, y); lamp(p.x + 8.8, p.z - 1.5, y);
   }
 
+  yield;
+  stepMark.at = 'north square';
   // ================= הכפר =================
   {
     const v = pad('square'), y = H(v.x, v.z) + 0.47, g = W(v.x, v.z); // מעל הדשא של אי הכיכר (city/roads.js)
@@ -172,12 +184,16 @@ export function buildNorthStatic(env) {
     { const P = nroad('climb').pts, i = 8, a = P[i - 1], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l; sign(P[i][0] - tz * 6, P[i][1] + tx * 6, Math.atan2(-tx, tz), 2.8, 0.75, 1.5, guide([['מצפה הרכס', 'up']]), { post: iron }); }
   }
 
+  yield;
+  stepMark.at = 'north doors';
   // שבילי ריצוף אל הדלתות: מהדרך או מהכיכר אל החזית של החנויות
   for (const h of HOUSES) {
     if (!h.shop) continue; const f = shopFront(h);
     ribbon([f.door, [(f.door[0] + f.road[0]) / 2, (f.door[1] + f.road[1]) / 2], f.road], 1.7, C('#E6D6B2'), C('#CDB88C'), PAVE, 0.09);
   }
 
+  yield;
+  stepMark.at = 'north rally';
   // ================= הראלי =================
   {
     const gt = rallyGates(), s = gt[0], y = H(s.x, s.z), g = W(s.x, s.z), rx = Math.cos(s.heading), rz = Math.sin(s.heading), red = C('#D23B2E'), white = C('#F4F1E6'), D = 5.6;
@@ -204,6 +220,7 @@ export function buildNorthStatic(env) {
     const arrows = env.signBoard.cell(300, 150, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#d0311f'; for (let i = 0; i < 3; i++) { const x = 20 + i * 95; c.beginPath(); c.moveTo(x, 12); c.lineTo(x + 40, 12); c.lineTo(x + 85, h / 2); c.lineTo(x + 40, h - 12); c.lineTo(x, h - 12); c.lineTo(x + 45, h / 2); c.fill(); } });
     let last = -99; stat.arrows = 0;
     for (const id of ['rallyA', 'rallyB', 'rallyC']) {
+      yield;
       const P = nroad(id).pts;
       for (let i = 5; i + 5 < P.length; i++) {
         const a = Math.atan2(P[i][0] - P[i - 5][0], -(P[i][1] - P[i - 5][1])), b = Math.atan2(P[i + 5][0] - P[i][0], -(P[i + 5][1] - P[i][1])); let t = Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -218,6 +235,8 @@ export function buildNorthStatic(env) {
     }
   }
 
+  yield;
+  stepMark.at = 'north road signs';
   // ================= שילוט בדרך =================
   sign(NORTH_HUB[0] + 14, NORTH_HUB[1] - 9, -Math.PI / 2 - 0.1, 3.3, 1.75, 1.7, guide([['אגם הצפון', 'up'], ['כפר האגם', 'up'], ['ראלי היער', 'up']]), { post: iron });
   { const P = nroad('fields').pts, i = P.length - 9, a = P[i - 1], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l; sign(P[i][0] - tz * 6.6, P[i][1] + tx * 6.6, Math.atan2(-tx, tz), 3.2, 1.2, 1.7, guide([['אגם וכפר', 'up'], ['ראלי היער', 'right']]), { post: iron }); }
@@ -226,7 +245,7 @@ export function buildNorthStatic(env) {
   // fine — פרטים קטנים: שכבת הפרטים של העיר (env.detail), נבנית רק מקרוב; עבודה אחת לכל 30 מ'
   const cells = new Map(), fine = (x, z, fn) => { const k = Math.floor(x / 30) + ',' + Math.floor(z / 30), c = cells.get(k); if (c) c.l.push(fn); else cells.set(k, { x, z, l: [fn] }); };
   const kit = { W, G, H, fine, collide, sign, board, bench, lamp, ribbon, disc, rng, stat };
-  stat.people = [...dressVillage(env, kit), ...dressRally(env, kit)];
+  yield; stat.people = [...(yield* dressVillage(env, kit)), ...(yield* dressRally(env, kit))]; yield;
   for (const c of cells.values()) env.detail(c.x, c.z, (g) => { for (const fn of c.l) fn(g); }); stat.fine = cells.size;
   return stat;
 }

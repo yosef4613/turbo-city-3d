@@ -10,6 +10,8 @@
 import { runSteps } from './interior_loader.js';
 
 const EVERY = 30, JUMP = 60, SLICE = 4, FAST = 14, LOAD = 40; // צעדים בין בדיקות · מ' · מ"ש לפריים: רגיל, כשכבר אמורים לראות, במסך הטעינה
+/** שם השלב הנוכחי בבנייה — לדוח הצעדים הארוכים (__TC3D.regions()) */
+export const stepMark = { at: '' };
 const all = new Set(), P = { x: 0, y: 0, z: 0 };
 let tick = 0, lx = 1e9, lz = 1e9;
 
@@ -26,7 +28,7 @@ export function createRegion(ctx, o) {
     want(by = 'want') {
       if (st.state !== 'none' || gone) return wait; st.state = 'building'; st.by = by; const t0 = performance.now();
       const pace = () => (!ctx.engine.ready ? { ms: LOAD, frame: false } : { ms: R.gap < o.show ? FAST : SLICE, frame: true });
-      wait = runSteps(o.build(), { pace, stop: () => gone, on: (d) => { st.ms += d; st.steps++; if (d > st.worst) { st.worst = d; st.worstAt = st.steps; } if (d > 8) (st.slow || (st.slow = [])).push([st.steps, Math.round(d)]); } })
+      wait = runSteps(o.build(), { pace, stop: () => gone, on: (d) => { st.ms += d; st.steps++; if (d > st.worst) { st.worst = d; st.worstAt = st.steps; } if (d > 4) (st.slow || (st.slow = [])).push([st.steps, Math.round(d), stepMark.at]); } })
         .then((ok) => { if (ok) finish(t0); }, (e) => { st.state = 'failed'; ctx.warn('אזור ' + o.id + ': ' + (e && e.message)); });
       return wait;
     },
