@@ -1,5 +1,6 @@
 // תא המטען הנפתח (r8-trunk): הפח, השמשה, הלוחית והפנסים שעל המכסה נחתכים בקו של trunk_plan.js ומסומנים לו — בדיוק כמו הדלתות
 // (mesh_doors.js), ולמכסה נוספים צד פנימי ושפות. לתא עצמו: רצפה שטוחה, דפנות, בתי גלגלים וקיר קדמי, כהים. אותן רשתות, רק ברמה הקרובה.
+import { ambulanceBay, isAmbulance, AMB_WALL, AMB_FLOOR } from './mesh_ambulance.js';
 import { lin } from './geo.js';
 import { surf } from './body.js';
 import { read, write, split, GRP } from './mesh_doors.js';
@@ -106,7 +107,7 @@ export function finishTrunk(S, info, B, K) {
   const inward = (a, b, t) => { let ny = -(b[2] - a[2]), nd = b[1] - a[1]; const l = Math.hypot(ny, nd) || 1; ny /= l; nd /= l; if (nd < 0 || (Math.abs(nd) < 0.1 && ny < 0)) { ny = -ny; nd = -nd; } return [-ny * t, -nd * t]; };
   const P3 = (s, p, o = [0, 0]) => [s * p[0], p[1] + o[0], z(p[2] + o[1])];
   const codeOf = (s) => (q.kind === 'wings' ? (s < 0 ? 7 : 8) : TRUNK);
-  const wall = q.truck ? BOX : WALL, floorA = q.truck ? BOXF : FLOOR;
+  const amb = isAmbulance(info) && q.kind === 'wings', wall = amb ? AMB_WALL : q.truck ? BOX : WALL, floorA = amb ? AMB_FLOOR : q.truck ? BOXF : FLOOR;
   for (const s of [-1, 1]) for (let i = 1; i < line.length; i++) {
     const a = line[i - 1], b = line[i], o = inward(a, b, 0.024), g = inward(a, b, 0.045);
     if (q.kind !== 'roll') face(M, P3(s, a), P3(s, b), P3(s, b, o), P3(s, a, o), PAINT, [s, 0, 0], codeOf(s), 0.6);
@@ -195,6 +196,7 @@ export function finishTrunk(S, info, B, K) {
   { const yk = q.slant ? Math.min(q.slant.y, top) : top, x1 = edgeX(q, top); face(D, [-q.xb, fl, z(dW)], [q.xb, fl, z(dW)], [q.xb, yk, z(dW)], [-q.xb, yk, z(dW)], shadeOf(wall, 0.55), [0, 0, 1]); if (top > yk + 0.02) face(D, [-q.xb, yk, z(dW)], [q.xb, yk, z(dW)], [x1, top, z(dW)], [-x1, top, z(dW)], shadeOf(wall, 0.55), [0, 0, 1]); }
   if (q.ceil != null) { const x1 = edgeX(q, top) + 0.002, e = q.kind === 'lid' ? q.d0 : q.kind === 'down' ? inn : q.d0 - 0.008; if (e > dW + 0.02) face(D, [-x1, top, z(dW)], [x1, top, z(dW)], [x1, top, z(e)], [-x1, top, z(e)], shadeOf(wall, 0.6), [0, -1, 0]); }
   if (q.kind === 'lid') { const l = line[line.length - 1]; face(D, [-l[0], top, z(q.d0)], [l[0], top, z(q.d0)], [l[0], l[1] - 0.045, z(q.d0)], [-l[0], l[1] - 0.045, z(q.d0)], shadeOf(wall, 0.7), [0, 0, 1]); }
+  if (amb) ambulanceBay({ face, D, lights: B.lights, q, dW, inn, fl, top, z, edgeX });
 }
 /** כל מה שנבנה מאז from שייך למכסה (ספוילר, גלגל רזרבי): זז איתו שלם ולא נחתך */
 export function onTrunk(B, from, S, info) {

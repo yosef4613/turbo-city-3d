@@ -690,6 +690,7 @@ export function carSlotFor(E, vid, k, total, spec) {
 // נקודת הגישה לתא המטען (בעולם): מאחורי הרכב; לטנדר — ליד הדופן האחורית
 // חפץ על רצפת התא: שני טורים, ומהדלת פנימה; אין מקום — שכבה שנייה. s — קנה מידה, כשהחפץ גבוה מהתא
 function trunkSlot(t, k, total, size) {
+  if (t.aisle) { const [a, b] = t.aisle, q = trunkSlot({ ...t, aisle: null, hw: (b - a) / 2 }, k, total, size); q.x += (a + b) / 2; return q; } // אמבולנס: בין הספסל לארון
   const [w, h, d] = size, room = t.top - t.floor - 0.03, deep = t.z1 - t.z0 - 0.04;
   const s = Math.max(0.5, Math.min(1, room / Math.max(0.05, h), deep / Math.max(0.05, d), (t.hw * 2) / Math.max(0.05, w)));
   const W = w * s, H = h * s, L = d * s, cols = total > 1 && t.hw * 2 > W * 2 + 0.05 ? 2 : 1, rows = Math.max(1, Math.min(4, Math.floor((deep + 0.04) / (L + 0.05)))), n = cols * rows, i = k % n, layer = Math.floor(k / n);

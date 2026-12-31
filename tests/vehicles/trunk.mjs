@@ -9,7 +9,7 @@ let bad = 0; const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '�
 const KEYS = ['shell', 'glass', 'detail', 'lights'];
 function* each(G) {
   for (const k of KEYS) {
-    const A = G[k].attributes, P = A.position.array, D = k === 'shell' || k === 'glass' ? A.aDoor.array : A.aGrp.array.map((g) => Math.floor(g / 100 + 1e-3));
+    const A = G[k].attributes, P = A.position.array, D = k === 'shell' || k === 'glass' ? A.aDoor.array : A.aGrp.array.map((g) => Math.floor(g / 100 + 1e-3) % 9); // 9 — חלל התא: לא זז
     for (let i = 0; i < D.length; i += 3) {
       const p = [0, 1, 2].map((j) => [P[(i + j) * 3], P[(i + j) * 3 + 1], P[(i + j) * 3 + 2]]), u = p[1].map((x, q) => x - p[0][q]), v = p[2].map((x, q) => x - p[0][q]);
       const c = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...c);

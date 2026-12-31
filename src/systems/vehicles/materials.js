@@ -206,7 +206,7 @@ uniform vec4 uDoorR;
 vec4 tcDoor(float k) { // (cos, sin, x הציר, z הציר)
   if (k < 0.5 || abs(k - 3.0) < 0.5) return vec4(1.0, 0.0, 0.0, 0.0);
   if (k > 5.5) {
-    if (k < 6.5) return vec4(1.0, 0.0, 0.0, 0.0);
+    if (k < 6.5 || k > 8.5) return vec4(1.0, 0.0, 0.0, 0.0);
     float st = k < 7.5 ? -1.0 : 1.0;
     return vec4(cos(uTrunk.z * st), sin(uTrunk.z * st), st * uTrunk.y, uTrunk.x);
   }
@@ -748,7 +748,8 @@ export function glassMaterial(env) {
 // כאן רק: גומי (מתכתיות 0, חספוס ≥ 0.86, כהה) לא שחור לגמרי, ותא הנוסעים (aGrp = 1) — סגור: מעט אור סביבה ובלי מראה.
 // (r6-bikes) uCrank = (זווית הדוושות, y ו-z של ציר הארכובה, פועל). aGrp 5 — הארכובה (מסתובבת), 6/7 — דוושה ימנית/שמאלית
 // (זזה במעגל ונשארת אופקית). לכל הרכבים חוץ מאופניים w=0 — ואותה תוכנית שיידר לכולם.
-const DETAIL_VS_PARS = DOOR_FN + 'attribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\nuniform vec4 uCrank;\n';
+// קוד 9 — הדפנות והרצפה של תא המטען: vLit = 1 כשהתא פתוח, ואז בלילה הן מוארות מהנורה שבתא (בלי מקור אור נוסף בסצנה)
+const DETAIL_VS_PARS = DOOR_FN + 'varying float vLit;\nattribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\nuniform vec4 uCrank;\n';
 const GRP_DOOR = 'floor(aGrp * 0.01 + 0.001)', GRP_OF = 'aGrp - 100.0 * ' + GRP_DOOR;
 const CRANK_N = /* glsl */`
 	if (uCrank.w > 0.5 && aGrp > 4.5 && aGrp < 5.5) {
@@ -769,7 +770,7 @@ const CRANK_P = /* glsl */`
 	}
 `;
 const NO_CRANK = { value: new THREE.Vector4(0, 0, 0, 0) };
-const DETAIL_FS_PARS = 'varying vec2 vMR;\nvarying float vGrp;\n';
+const DETAIL_FS_PARS = 'varying float vLit;\nvarying vec2 vMR;\nvarying float vGrp;\n';
 const DETAIL_COLOR = /* glsl */`
 	float tcInt = step( 0.5, vGrp ) * step( vGrp, 1.5 );
 	float tcRub = step( vMR.x, 0.05 ) * step( 0.86, vMR.y ) * step( max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), 0.05 );
@@ -799,13 +800,16 @@ const DETAIL_ENV = /* glsl */`
 function makeDetail(env, crank, door = SHUT) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMap: env || null });
   m.onBeforeCompile = edited('detail', (sh) => Object.assign(sh.uniforms, SH, { uCrank: crank, uDoor: door.uDoor, uDoorR: door.uDoorR, uTrunk: door.uTrunk }), (sh) => {
-    sh.vertexShader = `#define TC_VQ ${VQ}\n` + DETAIL_VS_PARS + rep(rep(sh.vertexShader, '#include <beginnormal_vertex>', doorN(GRP_DOOR) + CRANK_N), '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = ' + GRP_OF + ';' + DOOR_P + CRANK_P);
+    sh.vertexShader = `#define TC_VQ ${VQ}\n` + DETAIL_VS_PARS + rep(rep(sh.vertexShader, '#include <beginnormal_vertex>', doorN(GRP_DOOR) + CRANK_N), '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = ' + GRP_OF + '; vLit = step( 8.5, ' + GRP_DOOR + ' ) * smoothstep( 0.05, 0.6, abs( uTrunk.z ) );' + DOOR_P + CRANK_P);
     let fs = sh.fragmentShader;
     fs = parsAt(fs, TC_DIRECT);
     fs = rep(fs, '#include <color_fragment>', '#include <color_fragment>' + DETAIL_COLOR);
     fs = rep(fs, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = tcRgh;');
     fs = rep(fs, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = tcMet;');
     fs = rep(fs, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + DETAIL_ENV);
+    fs = rep(fs, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.86, 0.66 ) * ( 0.2 / ( 0.2 + dot( diffuseColor.rgb, vec3( 0.333 ) ) ) * vLit * tcNight() );');
+    // בתוך התא אין שמיים: בלי הגוון הכחול של אור הסביבה — השטיח אפור פחם
+    fs = rep(fs, '#include <opaque_fragment>', ' { vec3 lw = vec3( 0.2126, 0.7152, 0.0722 ); outgoingLight = mix( outgoingLight, diffuseColor.rgb * ( 1.3 * dot( outgoingLight, lw ) / max( dot( diffuseColor.rgb, lw ), 1e-3 ) ), 0.9 * vLit ); }\n#include <opaque_fragment>');
     sh.fragmentShader = `#define TC_VQ ${VQ}\n` + DETAIL_FS_PARS + fs;
   });
   m.customProgramCacheKey = () => 'tc3d-detail-q' + VQ;
@@ -830,7 +834,7 @@ const LIGHT_COLOR = /* glsl */`
 	vec2 tcPIn = vec2( 4.0 / 256.0, 4.0 / 64.0 );
 	vec3 tcPt = texture2D( uPlateTex, uPlate.xy + ( tcPIn + clamp( vPUv, 0.0, 1.0 ) * ( 1.0 - 2.0 * tcPIn ) ) * uPlate.zw ).rgb;
 	vec3 tcSg = texture2D( uAtlas, vPUv + ( vGrp > 10.5 ? uBrand : vec2( 0.0 ) ) ).rgb; // קבוצה 10 — כיתוב (UV מוחלט), 11 — שלט העסק של הרכב הזה (plates.js · brandShift)
-	if ( vGrp > 9.5 ) tcPt = tcSg;
+	if ( vGrp > 9.5 ) tcPt = vGrp > 11.5 ? vec3( 0.95 ) : tcSg; // 12 — נורת התקרה בתא האמבולנס (mesh_ambulance.js)
 	int tcGi = int( vGrp + 0.5 );
 	// גודל הפיקסל במטרים, והמידות של הפנס מה-UV (אם יש: u לרוחב, v לגובה, 0..1) — מהנגזרות
 	vec3 tcDpx = dFdx( vOP ), tcDpy = dFdy( vOP );
@@ -946,7 +950,8 @@ const LIGHT_EMIT = /* glsl */`
 		vec3 lc = uLC[ tcGi ] * ( I * mix( tcElemLo < 0.0 ? tcElem : tcElemLo, tcElem, smoothstep( 0.3, 0.9, I ) ) );
 		// ליבה כמעט לבנה (bloom) והצבע סביבה; כבוי — רק העדשה
 		totalEmissiveRadiance += lc + vec3( max( lc.r, max( lc.g, lc.b ) ) ) * ( ( tcGi == 1 ? 0.07 : 0.24 ) * smoothstep( 0.6, 1.2, I ) ); // בלם — נשאר אדום, לא "נשרף" ללבן
-	} else if ( tcGi >= 9 ) totalEmissiveRadiance += diffuseColor.rgb * ( 0.55 * smoothstep( 0.5, 1.0, uL[ 0 ] ) );
+	} else if ( tcGi == 12 ) totalEmissiveRadiance += vec3( 1.5, 1.46, 1.36 );
+	else if ( tcGi >= 9 ) totalEmissiveRadiance += diffuseColor.rgb * ( 0.55 * smoothstep( 0.5, 1.0, uL[ 0 ] ) );
 `;
 const LIGHT_ENV = /* glsl */`
 	#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )

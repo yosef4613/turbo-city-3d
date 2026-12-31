@@ -26,7 +26,7 @@ function make(S, info) {
     q.yTop = S.ytop(L - 0.2) - 0.13; q.van = feat.has('vanBox');
     q.floor = q.yL - 0.012; q.dW = q.van ? null : L - 0.62; q.ceil = q.van ? q.yTop + 0.05 : null; if (!q.van) q.side = Math.max(dm.belt - 0.03, q.floor + 0.45);
     slant(S, q, dm.belt + 0.02, L - 0.3);
-    q.ax = { z: L - Math.max(rTop, 0.02) - 0.004, p: q.xb, a: 108 * RAD, mode: 1 };
+    q.ax = { z: L - Math.max(rTop, 0.02) - 0.004, p: q.xb - (q.van ? Math.max(0, q.xb - edgeX(q, q.yTop)) / 2 : 0), a: 108 * RAD, mode: 1 }; // דופן נוטה: הציר באמצע הנטייה
   } else if (b === 'pickup') {
     q.kind = 'down'; q.d0 = L - 0.075; q.yL = feat.has('tonneau') ? Math.min(0.76, dm.tail - 0.42) : dm.floor || (feat.has('oldCargo') ? 0.78 : 0.85); q.xb = W / 2 - 0.1;
     q.cover = feat.has('tonneau'); q.floor = q.yL; q.dW = S.k3 + 0.12;
@@ -71,6 +71,8 @@ function truck(info, feat) {
   }
   return null;
 }
+/** לאמבולנס טורבו אין livery משלו — הוא בצבעי הצי */
+export const isAmbulance = (info) => info.livery === 'ambulance' || info.id === 'turbo_ambulance';
 export const edgeX = (q, y) => (q.slant ? Math.min(q.xb, q.xb + (y - q.slant.y) * q.slant.m) : q.xb);
 
 /** מה שהמשחק צריך (עובר עם hinge מה-Worker): הציר, איפה מניחים, כמה בולט בפתיחה. z — מקומי, אחורה מהמרכז */
@@ -82,7 +84,7 @@ export function trunkInfo(S, info, h = S.L / 2) {
   const rim = Math.max(q.yL, q.yTop != null ? q.yTop : q.kind === 'down' ? info.d.tail : q.yL);
   return {
     kind: q.kind, z: q.ax.z - h, p: q.ax.p, a: q.ax.a, mode: q.ax.mode, floor: q.floor, lip: q.yL, top, z0: front - h, z1: back - h,
-    hw: Math.min(q.xb, q.hump && q.floor < q.hump.y ? Math.max(q.xb - 0.25, q.hump.x) : q.xb) - 0.03, L: q.L,
+    hw: Math.min(q.xb, q.hump && q.floor < q.hump.y ? Math.max(q.xb - 0.25, q.hump.x) : q.xb) - 0.03, L: q.L, ...(isAmbulance(info) && { aisle: [-0.38, 0.6] }), // הרצפה הפנויה בין הספסל לארון (mesh_ambulance.js)
     pts: q.kind === 'roll' ? [] : q.kind === 'wings' ? [[q.xb, 0]] : q.kind === 'down' ? [[0, rim - q.yL]] : [[q.L - q.d0, q.yL - q.ax.p], [q.L - S.recTopR - q.d0, Math.min(info.d.tail, S.topR) - q.ax.p]],
   };
 }
