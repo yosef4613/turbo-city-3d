@@ -85,6 +85,13 @@ async function play(s, bad) {
     const v = await ev(() => { const T = window.__TC3D, v = T.api('vehicles').get(T.api('player').vehicle()); return v && { h: v.heading, s: v.speed }; }); if (!v) return false;
     const e = wrap(Math.atan2(w.x - s.p.x, -(w.z - s.p.z)) - v.h); await set({ up: v.s < (D < 60 ? 6 : 16), down: d.n === 2 && D < 30 && v.s > 3, right: e > 0.08, left: e < -0.08 }); await run(6); return true;
   }
+  // הצלילה: שוחים אל הפתח ואל צד הארגז (d.goal — היעד הבא), מחזיקים F, ובסוף שתי משיכות
+  if (s.a.step === 'm34.s2b' && d && d.mode === 'swim' && d.p && d.goal) {
+    if (d.done[0] && d.done[1]) { await set({}); if (d.tug < 2) await tap('action'); await run(20); return true; }
+    if (d.near >= 0) { await set({ action: true }); await run(10); return true; }
+    const g = d.goal, dx = g.x - d.p.x, dz = g.z - d.p.z, D = Math.hypot(dx, dz), e = wrap(Math.atan2(dx, -dz) - d.yaw);
+    await set({ up: Math.abs(e) < 0.6 && D > 0.5, right: e > 0.08, left: e < -0.08, handbrake: g.y > d.p.y + 0.4 || (!d.inside && D > 3.2 && d.p.y < g.y + 1.6) }); await run(4); return true;
+  }
   if (s.a.step === 'm34.s3' && d && d.mode === 'lift') { const w = d.wave; await set({ action: bad ? true : !(w.on || w.soon) }); await run(6); return true; }
   // --- m35: מסוק עם מטען ---
   const longWay = !!K_LONG(); if (d && d.road === 'long' && d.s && Math.hypot(d.s.x - d.way.long2.x, d.s.z - d.way.long2.z) < 65) far2 = true;
@@ -134,7 +141,7 @@ async function mission(id, i) {
     }
     if (s.d && s.d.mode === 'scope' && !s.d.lit && has('shots') && nScope < 1) { await run(2); continue; } else if (s.d && s.d.mode === 'scope' && nScope < 1) { nScope++; await run(6); await shot('scope_lit'); }
     const bad = has('bad') && badN < 3 && same < (s.a.step === 'm36.s2' ? 6 : 260);
-    if (has('idle') && s.d && /aim|look|mine|sail|lift|steer/.test(s.d.mode) && (idleBy[s.a.step] = (idleBy[s.a.step] || 0) + 1) < 75) { await set({}); await run(60); continue; }
+    if (has('idle') && s.d && /aim|look|mine|sail|lift|steer|swim|ready/.test(s.d.mode) && (idleBy[s.a.step] = (idleBy[s.a.step] || 0) + 1) < 75) { await set({}); await run(60); continue; }
     if (await play(s, bad)) continue;
     await set({});
     if (/^F — החזק/.test(s.a.obj)) { await set({ action: true }); await run(30); continue; }

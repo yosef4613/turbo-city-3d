@@ -50161,6 +50161,366 @@
    "status": "skip",
    "prio": 9,
    "src": "data/story/missions_ch9_d.json"
+  },
+  {
+   "key": "m34.34",
+   "char": "nahum",
+   "voice": "Enceladus",
+   "style": "a seasoned old harbour captain in his sixties, deep and relaxed, salty humour, calm like still water",
+   "text": "הארגז בבטן האונייה. הכננת חזקה, אבל היא לא יודעת לקשור.",
+   "status": "todo",
+   "prio": 7,
+   "src": "data/story/missions_ch7.json"
+  },
+  {
+   "key": "m34.35",
+   "char": "gideon",
+   "voice": "Umbriel",
+   "style": "a smooth, confident businessman in his forties, polished and charming, slightly smug, always polite",
+   "text": "קח חליפת צלילה. אני נשאר בשלי.",
+   "status": "todo",
+   "prio": 7,
+   "src": "data/story/missions_ch7.json"
+  },
+  {
+   "key": "m34.36",
+   "char": "yosef",
+   "voice": "Iapetus",
+   "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated",
+   "text": "אתה בטוח? היא נראית יקרה.",
+   "status": "todo",
+   "prio": 7,
+   "src": "data/story/missions_ch7.json"
+  },
+  {
+   "key": "m34.37",
+   "char": "gideon",
+   "voice": "Umbriel",
+   "style": "a smooth, confident businessman in his forties, polished and charming, slightly smug, always polite",
+   "text": "בגלל זה אני נשאר למעלה.",
+   "status": "todo",
+   "prio": 7,
+   "src": "data/story/missions_ch7.json"
+  },
+  {
+   "key": "m34.38",
+   "char": "nahum",
+   "voice": "Enceladus",
+   "style": "a seasoned old harbour captain in his sixties, deep and relaxed, salty humour, calm like still water",
+   "text": "רואה את הפנס של הצוללן? שם הפתח.",
+   "status": "todo",
+   "prio": 7,
+   "src": "data/story/missions_ch7.json"
+  },
+  {
+   "key": "m34.39",
+   "char": "nahum",
+   "voice": "Enceladus",
+   "style": "a seasoned old harbour captain in his sixties, deep and relaxed, salty humour, calm like still water",
+   "text": "שתי רצועות, אחת מכל צד. קשר של דייגים, לא קשר של נעליים.",
+   "status": "todo",
+   "prio": 7,
+   "src": "data/story/missions_ch7.json"
+  },
+  {
+   "key": "m34.40",
+   "char": "gideon",
+   "voice": "Umbriel",
+   "style": "a smooth, confident businessman in his forties, polished and charming, slightly smug, always polite",
+   "text": "אחת! נחום, הוא קושר יותר טוב ממני.",
+   "status": "todo",
+   "prio": 7,
+   "src": "data/story/missions_ch7.json"
+  },
+  {
+   "key": "m34.41",
+   "char": "nahum",
+   "voice": "Enceladus",
+   "style": "a seasoned old harbour captain in his sixties, deep and relaxed, salty humour, calm like still water",
+   "text": "כולם קושרים יותר טוב ממך.",
+   "status": "todo",
+   "prio": 7,
+   "src": "data/story/missions_ch7.json"
+  },
+  {
+   "key": "m34.42",
+   "char": "nahum",
+   "voice": "Enceladus",
+   "style": "a seasoned old harbour captain in his sixties, deep and relaxed, salty humour, calm like still water",
+   "text": "מחזיק? תן שתי משיכות בחבל, ואני יודע.",
+   "status": "todo",
+   "prio": 7,
+   "src": "data/story/missions_ch7.json"
+  },
+  {
+   "key": "m36.38",
+   "char": "rivi",
+   "voice": "Leda",
+   "style": "a sharp, organised operations manager in her thirties, crisp and quick, dry humour, unimpressed but secretly proud",
+   "text": "רגע. ההודעה הגיעה גם למי שאין לו רכב. תאותתו אל הים.",
+   "status": "todo",
+   "prio": 7,
+   "src": "data/story/missions_ch7.json"
+  },
+  {
+   "key": "m36.39",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "כאן היאכטה. הזרקור שלנו היה לקישוט. עד הלילה.",
+   "status": "todo",
+   "prio": 7,
+   "src": "data/story/missions_ch7.json"
+  },
+  {
+   "key": "m36.40",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "כאן סירת הדיג. הדגים מתלוננים על האור. אנחנו לא.",
+   "status": "todo",
+   "prio": 7,
+   "src": "data/story/missions_ch7.json"
+  },
+  {
+   "key": "m36.41",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "הגלגל דולק, כל הנורות! הלילה לא עולים עליו. הלילה הוא פנס.",
+   "status": "todo",
+   "prio": 7,
+   "src": "data/story/missions_ch7.json"
+  },
+  {
+   "key": "m36.42",
+   "char": "shabtai",
+   "voice": "Alnilam",
+   "style": "a precise engineer in his forties, measured and thoughtful, every word counted, calm confidence",
+   "text": "לזה לא היה לי חישוב.",
+   "status": "todo",
+   "prio": 7,
+   "src": "data/story/missions_ch7.json"
+  },
+  {
+   "key": "m41.53",
+   "char": "yaakov",
+   "voice": "Zubenelgenubi",
+   "style": "a port shift manager in his fifties, casual and knowing, speaks low like sharing a secret, friendly",
+   "text": "רגע! עוד ארבעה רוצים לתת, ואין להם איך להביא. המשק, הטיילת, אי הדקל והרכבת.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.54",
+   "char": "yosef",
+   "voice": "Iapetus",
+   "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated",
+   "text": "ארבעה? המשאית תתפוצץ.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.55",
+   "char": "yaakov",
+   "voice": "Zubenelgenubi",
+   "style": "a port shift manager in his fifties, casual and knowing, speaks low like sharing a secret, friendly",
+   "text": "יש מקום לעוד שניים. מדדתי. אתה בוחר, ואני לא אחראי.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.56",
+   "char": "yosef",
+   "voice": "Iapetus",
+   "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated",
+   "text": "אז למה מדדת?",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.57",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "חציר לפרות שלהם, ושמיכות לאנשים. לא להתבלבל.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.58",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "ותגיד להם שהחציר טרי. גם השמיכות.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.59",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "לכפר הנשר? קח חכה. דג אחד שלך, ואני מוסיף עוד חמישה.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.60",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "ברח. גם הוא לא אוהב שלג. עוד פעם!",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.61",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "הדג שלך למעלה. שיראו שגם אתה עבדת.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.62",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "עשרים וארבע כוסות תה, מהיאכטה. תוריד כשהארגז מעל הסימון, ולא מעל המים. כוסות לא יודעות לשחות.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.63",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "עוד לא! תן לו להתנדנד עוד פעם.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.64",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "נחת! אף כוס לא נשברה. הקשבתי.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.65",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "הרכבת הביאה ארבע חבילות. אחת לכפר הנשר, והשאר רק נשמעות ככה. תקרא טוב.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.66",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "זה בית קפה. גם הם מחכים, אבל בישיבה.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.67",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "נמר. שם לא מחכים לך. שם רודפים.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.68",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "כמעט! אות אחת, והחבילה הייתה נוסעת לדרום.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.69",
+   "char": "client",
+   "voice": "Schedar",
+   "style": "an ordinary friendly city resident, natural and lively, everyday tone",
+   "text": "זו היא. תחתום פה. ופה. סתם, מספיק פעם אחת.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.70",
+   "char": "yaakov",
+   "voice": "Zubenelgenubi",
+   "style": "a port shift manager in his fifties, casual and knowing, speaks low like sharing a secret, friendly",
+   "text": "שניים! תחזור לשוק מהר, לפני שמישהו ייתן עוד משהו.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.71",
+   "char": "shabtai",
+   "voice": "Alnilam",
+   "style": "a precise engineer in his forties, measured and thoughtful, every word counted, calm confidence",
+   "text": "חציר ושמיכות. סוף־סוף משהו שנופל בשקט.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.72",
+   "char": "yaakov",
+   "voice": "Zubenelgenubi",
+   "style": "a port shift manager in his fifties, casual and knowing, speaks low like sharing a secret, friendly",
+   "text": "הדגים. רשמתי אותם בתור נוסעים.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.73",
+   "char": "shabtai",
+   "voice": "Alnilam",
+   "style": "a precise engineer in his forties, measured and thoughtful, every word counted, calm confidence",
+   "text": "כוסות. תניח אותן כמו שהיית רוצה שיניחו אותך.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
+  },
+  {
+   "key": "m41.74",
+   "char": "yaakov",
+   "voice": "Zubenelgenubi",
+   "style": "a port shift manager in his fifties, casual and knowing, speaks low like sharing a secret, friendly",
+   "text": "כתוב עליה \"לא לפתוח\". אני לא פותח. אני רק שואל.",
+   "status": "todo",
+   "prio": 8,
+   "src": "data/story/missions_ch8.json"
   }
  ]
 }
