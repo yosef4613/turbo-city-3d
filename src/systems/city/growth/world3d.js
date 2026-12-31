@@ -14,46 +14,22 @@ import { Geo, col, mixCol } from '../geo.js';
 import { K, makeMaterials } from '../materials.js';
 import { signGeometry, signMaterial } from '../signs.js';
 import { StepBoard } from './board.js';
-import { plateAtlas } from '../../vehicles/plates.js';
 import { wall, flatPoly } from '../buildings.js';
 import { liftArms } from './props3d.js';
 import { Crew } from './crew.js';
 import * as art from './art.js';
 import * as yard from './yard.js';
 import { tower, office, fastBack, showroom } from './facades.js';
-import { addCar, carInfo } from '../../growth/interior/cars.js';
-import { SURF } from '../../../shared/interior_surf.js';
+import { carInfo } from '../../growth/interior/cars.js';
 import { fleetModel, own } from '../../growth/fleet.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
 const C = { gold: '#F5B700', sky: '#62C8F4', navy: '#0a141d', blue: '#1f4f7a', white: '#F4F1EA', steel: '#9aa4ab', dark: '#2a3036', concrete: '#a9aaa5', asphalt: '#3b3f44' };
 const P0 = [K.PLAIN, 0, 3, 0];
 const G = [K.GLOW, 0, 3, 0];
-// r4-gfx-inside2: הצי של טורבו — כלי הצי בחניה: הדגמים האמיתיים (lod 2) בחומר החזיתות, לוגו על הדופן
+// (r9-realcars) כל הרכבים כאן — הצי, האורחים, מה שעל המתקנים ועל הבמות — הם פריטים של התפאורה (city/street/yard_cars.js)
 const TURBO = '#F5B700', TURBO_N = 0xF5B700;
 const paintOf = (type) => (own(type) ? carInfo(type).colors[0] : TURBO); // בדגמי turbo_* — הצבע של הדגם
-const carKind = (kind) => (kind === SURF.glow ? K.GLOW : kind === SURF.carpaint ? K.CARPAINT : kind === SURF.glass ? K.CARGLASS : K.PLAIN);
-// השמשות של כלי הצי: בלי השתקפויות (low) הן כתם שחור — שמיים בחלק העליון, כהה למטה, אפוי בקודקודים
-function skyGlass(g, from) {
-  const own = (i) => g.q[i * 4] === K.CARGLASS && g.c[i * 3 + 2] < 0.2;
-  let lo = 1e9, hi = -1e9; for (let i = from; i < g.count; i++) if (own(i)) { const y = g.p[i * 3 + 1]; if (y < lo) lo = y; if (y > hi) hi = y; }
-  for (let i = from; i < g.count; i++) if (own(i)) { const t = (g.p[i * 3 + 1] - lo) / (hi - lo || 1), a = i * 3; g.p[a] += g.n[a] * 0.035; g.p[a + 1] += g.n[a + 1] * 0.02; g.p[a + 2] += g.n[a + 2] * 0.035; g.c[a] = 0.025 + 0.07 * t; g.c[a + 1] = 0.045 + 0.13 * t; g.c[a + 2] = 0.07 + 0.2 * t; }
-}
-// בדגמי turbo_* הלוגו הוא כיתוב מאטלס הלוחיות של הרכבים — רשת נוספת אחת לכל חניה, בלי לשחרר את האטלס המשותף
-function decalMesh(d) {
-  if (!d || !d.P.length) return null;
-  if (!MATS.decal) MATS.decal = signMaterial(plateAtlas());
-  const EM = new Float32Array((d.P.length / 3) * 2);
-  for (let i = 0; i < EM.length; i += 2) { EM[i] = 0.12; EM[i + 1] = 0.5; }
-  const m = new THREE.Mesh(signGeometry(d.P, d.N, d.UV, EM), MATS.decal);
-  m.userData.shadow = false;
-  return m;
-}
-// הלוגו שלנו על הדופן (לדגמים הרגילים), לפי דגם: [x הדופן, גובה המרכז, z (לאורך; החזית ב-‎-z), רוחב, גובה]
-const LOGO = {
-  truck: [1.29, 2.45, 1.05, 3.9, 1.3], tow: [1.19, 1.62, -2.3, 1.15, 0.46], pickup: [0.95, 0.82, 0.05, 1.0, 0.36],
-  servicevan: [0.99, 1.55, 1.15, 1.9, 0.66], ambulance: [1.14, 1.95, 1.7, 2.5, 0.85], longvan: [1.04, 1.7, 1.2, 2.4, 0.8],
-};
 const SPEED = 4.5; // מ'/שנ' ביציאה מהחניה
 let MATS = null;
 
@@ -171,24 +147,19 @@ export function createGrowthWorld(ctx) {
       person(o) { k.crew.add(o); },
       // חלק נע: אובייקט three + פונקציית עדכון
       moving(obj, fn) { group.add(obj); anim.push({ obj, fn }); return obj; },
-      // כלי צי חונה: כל הכלים של אותו אתר מתמזגים לרשת אחת
-      lots: {}, decals: {}, departs: [],
-      park(site, fr, u, v, heading, kind, y, big = false) {
-        const type = fleetModel(ctx, kind), [x, z] = fr.p(u, v), yy = y != null ? y : H(x, z) + 0.07; // פני הרחבה (pad), שלא יכסו את צל המגע
-        const g = k.lots[site] || (k.lots[site] = new Geo(16384));
-        const r0 = addCar(g, type, paintOf(type), { x, y: yy, z, yaw: -heading, lod: big ? 1 : 2, map: carKind, decals: k.decals[site] || (k.decals[site] = { P: [], N: [], UV: [] }) });
-        skyGlass(g, r0.start);
-        const L = LOGO[type]; // לדגמי turbo_* יש לוגו משלהם
-        if (L) for (const side of [1, -1]) {
-          const c = Math.cos(-heading), sn = Math.sin(-heading), px = side * L[0];
-          if (k.logo == null) k.logo = board.cell(384, 128, signDraw('טורבו', { size: 92, frame: '#F5B700' }), 512);
-          put(board.add(k.logo, new THREE.PlaneGeometry(L[3], L[4]), x + px * c + L[2] * sn, yy + L[1], z - px * sn + L[2] * c, -heading + (side * Math.PI) / 2, [0.2, 0.6]));
-        }
-        { const I = carInfo(type), c = Math.cos(-heading), s = Math.sin(-heading), q = (a, b) => [x + a * c + b * s, yy + 0.045, z - a * s + b * c], a = I.w / 2 + 0.12, b = I.len / 2 + 0.05; g.quad(q(-a, -b), q(-a, b), q(a, b), q(a, -b), [0, 1, 0], [0.012, 0.012, 0.013], [0, 0], [0, 0], [0, 0], [0, 0], P0); }
-        const info = carInfo(type), h = heading - fr.h, al = Math.abs(Math.cos(h)), hw = (al > 0.5 ? info.w : info.len) / 2, hl = (al > 0.5 ? info.len : info.w) / 2;
-        k.solid(fr, 'fleet-' + site + '-' + statics.length, u - hw, v - hl, u + hw, v + hl, info.h, yy);
-        k.shadowBox(fr, u, v, hw * 2, hl * 2, info.h * 0.96, yy);
-        (parked[site] || (parked[site] = [])).push({ x, z, heading, type });
+      lots: {}, departs: [], cars: [],
+      // רכב אמיתי במסגרת מקומית. o: y (ברירת מחדל — על הרחבה), drive — אפשר להיכנס אליו ולנהוג, flat — על רצפה ישרה, own — של טורבו
+      // הידית (move / show / hold) נכנסת ל-h כשהעיר קיבלה את הרשימה (mountCars)
+      car(fr, u, v, heading, type, color, o = {}) {
+        // ‎+0.035: צל המגע (2.5 ס"מ מעל תחתית הגלגלים) מעל הרצפה והסימון
+        const [x, z] = fr.p(u, v), c = { x, z, heading: wrap(heading), type, color, y: (o.y ?? H(x, z) + 0.07) + 0.035, drive: !!o.drive, flat: !!o.flat, move: !!o.move, own: !!o.own, h: null };
+        k.cars.push(c); return c;
+      },
+      // כלי צי חונה. drive: false — חלק מתצוגה (המשאית של המובילית)
+      park(site, fr, u, v, heading, kind, y, drive = true) {
+        const type = fleetModel(ctx, kind), info = carInfo(type), c = k.car(fr, u, v, heading, type, paintOf(type), { y, drive, own: true, flat: y != null });
+        if (!drive) { const al = Math.abs(Math.cos(heading - fr.h)) > 0.5, hw = (al ? info.w : info.len) / 2, hl = (al ? info.len : info.w) / 2; k.solid(fr, 'fleet-' + site + '-' + statics.length, u - hw, v - hl, u + hw, v + hl, info.h, c.y); }
+        (parked[site] || (parked[site] = [])).push({ x: c.x, z: c.z, heading, type });
       },
     };
     const parked = info.fleet = {};
@@ -310,14 +281,14 @@ export function createGrowthWorld(ctx) {
     // התאים: תא 1 — מתקן הרמה עם רכב מורם (או הטנדר של סבא במוזיאון); תא 2 — רכב על הרצפה עם מכסה מנוע פתוח; תא 3 — ריק (גרירה)
     const u1 = U0 + bw * 0.5, u2 = U0 + bw * 1.5, vv = (V1 + VB) / 2;
     if (museum) {
-      { const [x, z] = fr.p(u1, vv); k.solid(fr, 'annex-van', u1 - 1, vv - 2.6, u1 + 1, vv + 2.6, 1.7, y0); k.detail('annex', () => addCar(k.geo, 'oldpickup', '#2f6fb0', { x, y: y0, z, yaw: -fr.h, lod: 2, map: carKind })); }
+      { k.solid(fr, 'annex-van', u1 - 1, vv - 2.6, u1 + 1, vv + 2.6, 1.7, y0); k.car(fr, u1, vv, fr.h, 'oldpickup', '#2f6fb0', { y: y0, flat: true }); }
       // חבל תצוגה סביב הטנדר
       for (const [du, dv] of [[-2.2, -3.2], [2.2, -3.2], [-2.2, 3.2], [2.2, 3.2]]) k.cyl(fr, u1 + du * 0.95, vv + dv * 0.95, y0, 0.05, 0.05, 0.95, 6, '#d9a55a');
       k.box(fr, u1, vv + 3.05, y0 + 0.8, 4.2, 0.05, 0.05, '#8a1c1c'); k.box(fr, u1, vv - 3.05, y0 + 0.8, 4.2, 0.05, 0.05, '#8a1c1c');
       addMechanics(k, fr, [[u2 - 1.6, vv + 0.4, 0.4, '#3f5a78']], y0);
     } else {
       addLift(k, fr, u1, vv, y0, '#2f6fb0', 1.6, { slot: true, type: 'oldpickup' }); // הטנדר הישן של זאב, כמו בסוף משימה g2
-      { const [x, z] = fr.p(u2, vv); k.solid(fr, 'annex-car', u2 - 1, vv - 2.4, u2 + 1, vv + 2.4, 1.6, y0); k.detail('annex', () => yard.parkedCar(k.geo, 'suv', '#2f7fd1', x, y0, z, -fr.h)); }
+      { k.solid(fr, 'annex-car', u2 - 1, vv - 2.4, u2 + 1, vv + 2.4, 1.6, y0); k.car(fr, u2, vv, fr.h, 'suv', '#2f7fd1', { y: y0, flat: true }); }
       addMechanics(k, fr, [[u1 + 1.5, vv - 0.6, -1.2, '#2d5f8a'], [u2, vv + 2.6, Math.PI, '#2d5f8a']], y0);
     }
     // קיר כלים על הקיר האחורי של התא (לוח מחורר + כלים)
@@ -340,19 +311,19 @@ export function createGrowthWorld(ctx) {
   function addLift(k, fr, u, v, y0, carColor, H0 = 1.6, { slot = false, type = null } = {}) {
     const kind = type || ['sedan', 'hatch', 'crossover', 'minivan'][k.anim.length % 4];
     if (!slot) for (const s of [-1, 1]) { k.box(fr, u + s * 1.45, v, y0, 0.32, 0.5, 3.6, '#d9b52c'); k.box(fr, u + s * 1.45, v, y0 + 3.6, 0.42, 0.6, 0.12, '#3a3f44'); }
-    // הזרועות והרכב שעליהן — רשת אחת שעולה ויורדת
+    // הזרועות — רשת שעולה ויורדת, והרכב שעליהן — פריט תצוגה שזז איתן
     const g = new Geo(2048); liftArms(g);
-    if (slot) addCar(g, kind, carColor, { x: 0, y: 0.16, z: 0, yaw: 0, lod: 1, map: carKind }); else yard.parkedCar(g, kind, carColor, 0, 0.16, 0, 0);
+    const car = k.car(fr, u, v, fr.h, kind, carColor, { y: y0 + 0.16, flat: true });
     const moving = new THREE.Mesh(g.build(), MATS.facade); moving.userData.shadow = false; // בתוך האולם — בלי צל
     placeIn(moving, fr, u, v, y0, Math.PI);
     const id = 'lift' + k.statics.length; k.solid(fr, id, u - 1.65, v - 2.3, u + 1.65, v + 2.3, 3.6, y0);
     const baseY = moving.position.y;
-    k.moving(moving, (T) => { const c = ((slot ? T - liftT0 + 5 : T) % 28) / 28; const up = c < 0.12 ? c / 0.12 : c < 0.8 ? 1 : c < 0.92 ? 1 - (c - 0.8) / 0.12 : 0; moving.position.y = baseY + up * H0; });
+    k.moving(moving, (T) => { const c = ((slot ? T - liftT0 + 5 : T) % 28) / 28; const up = c < 0.12 ? c / 0.12 : c < 0.8 ? 1 : c < 0.92 ? 1 - (c - 0.8) / 0.12 : 0; const y = baseY + up * H0; if (y !== moving.position.y || !car.h0) { moving.position.y = y; if (car.h) { car.h0 = car.h; car.h.move(car.x, y + 0.16, car.z, car.heading); } } });
     if (slot) {
       const pg = new Geo(256); for (const s of [-1, 1]) { pg.box(s * 1.45, 0, 0, 0.32, 0.5, 3.6, 0, col('#d9b52c'), P0); pg.box(s * 1.45, 3.6, 0, 0.42, 0.6, 0.12, 0, col('#3a3f44'), P0); pg.box(s * 1.45, 1.1, -0.36, 0.36, 0.2, 0.7, 0, col('#c8312b'), P0); pg.box(s * 1.45, 1.6, -0.48, 0.1, 0.05, 0.1, 0, col('#4cd17b'), P0); }
       pg.box(0, 3.72, 0, 2.9, 0.24, 0.1, 0, col('#3a3f44'), P0); // כמו המתקן שמרכיבים (ch7_garage.js · BUILD.lift)
       const posts = new THREE.Mesh(pg.build(), MATS.facade); posts.userData.shadow = false; posts.userData.liftPosts = true; placeIn(posts, fr, u, v, y0, Math.PI); k.moving(posts, () => {});
-      k.liftSlot = { objs: [moving, posts], st: k.statics[k.statics.length - 1] };
+      k.liftSlot = { objs: [moving, posts], car, st: k.statics[k.statics.length - 1] };
     }
     k.info.parts.push('lift');
   }
@@ -450,7 +421,7 @@ export function createGrowthWorld(ctx) {
       // מסגרת אור סביב הפתח, וחץ צבוע פנימה — כאן נכנסים
       if (b.kind !== 'paint') { for (const e of [-1, 1]) k.box(fr, um + e * (DW / 2 + 0.02), V1 + 0.06, y0 + 0.05, 0.16, 0.2, DH - 0.1, yard.Y.gold, yard.IN); yard.entry(k, fr, um, V1, y0, 0, 3, { sign: false, off: 2.6 }); }
       if (b.kind === 'lift') addLift(k, fr, um, vv, y0, b.color || '#c8312b', 1.7);
-      else if (b.kind === 'car') { const [x, z] = fr.p(um, vv); k.solid(fr, o.id + '-car' + i, um - 1, vv - 2.4, um + 1, vv + 2.4, 1.5, y0); k.detail(o.lot, () => yard.parkedCar(k.geo, ['suv', 'minivan', 'sedan', 'pickup'][i % 4], b.color || '#2f7fd1', x, y0, z, -fr.h)); }
+      else if (b.kind === 'car') { k.solid(fr, o.id + '-car' + i, um - 1, vv - 2.4, um + 1, vv + 2.4, 1.5, y0); k.car(fr, um, vv, fr.h, ['suv', 'minivan', 'sedan', 'pickup'][i % 4], b.color || '#2f7fd1', { y: y0, flat: true }); }
       else if (b.kind === 'paint') {
         // תא הצבע: תא סגור עם דלתות זכוכית ותאורה ירוקה, ארובות על הגג
         k.box(fr, um, vv, y0, DW - 0.4, 11, 4.8, '#e9eef1', P0);
@@ -575,7 +546,7 @@ export function createGrowthWorld(ctx) {
     ];
     k.info.parkCompound = [];
     k.detail('compound', () => SLOTS.forEach(([u, vv, a, kind], n) => {
-      const h = wrap(fr.h + a); k.park('compound', fr, u, vv, h, kind, undefined, a > 0 && vv > 30); // הקרובים לשער — בפירוט מלא
+      const h = wrap(fr.h + a); k.park('compound', fr, u, vv, h, kind);
       const [x, z] = fr.p(u, vv); k.info.parkCompound.push({ x, z, heading: h });
       if (a) k.ground(fr, u + 6.6, vv, 1.5, 1.1, art.word(String(n + 1), '#ffd34a'), 96, 0);
     }));
@@ -752,11 +723,11 @@ export function createGrowthWorld(ctx) {
     showroom(k, fr, { ...o, y0, yb: q.lo - 0.5 });
     // הבמה המסתובבת עם מכונית הדגל (הדגם האמיתי) + ארבע מכוניות על במות נמוכות
     const sg = new Geo(8192); sg.cyl(0, 0, 0, 4.2, 4.2, 0.3, 28, col('#1d2833'), P0); sg.cyl(0, 0.3, 0, 4.25, 4.25, 0.04, 28, col('#e9edf0'), yard.IN, { topPar: yard.IN }); sg.cyl(0, 0.12, 0, 4.3, 4.3, 0.1, 28, col(C.gold), G, { noTop: true });
-    addCar(sg, 'sport', '#c8312b', { y: 0.34, lod: 2, map: carKind });
     const stage = new THREE.Mesh(sg.build(), MATS.facade); stage.userData.shadow = false;
     placeIn(stage, fr, um, vm, y0 + 0.12, 0);
-    k.moving(stage, (T) => { stage.rotation.y = fr.rotY + T * 0.35; });
-    k.detail('compound', () => { [[-13, 5, 'suv', '#f5b700'], [13, 5, 'sedan', '#2f7fd1'], [-13, -5.5, 'crossover', '#e9edf0'], [13, -5.5, 'pickup', '#15181c']].forEach(([du, dv, t, c]) => { const [x, z] = fr.p(um + du, vm + dv); k.box(fr, um + du, vm + dv, y0 + 0.1, 3.4, 6, 0.16, '#262f38', P0, { topPar: yard.IN, topCol: col('#8d979e') }); yard.parkedCar(k.geo, t, c, x, y0 + 0.27, z, -(fr.h + (du > 0 ? -0.5 : 0.5))); }); });
+    const star = k.car(fr, um, vm, fr.h, 'sport', '#c8312b', { y: y0 + 0.46, flat: true });
+    k.moving(stage, (T) => { stage.rotation.y = fr.rotY + T * 0.35; if (star.h) star.h.move(star.x, star.y, star.z, wrap(-stage.rotation.y)); });
+    k.detail('compound', () => { [[-13, 5, 'suv', '#f5b700'], [13, 5, 'sedan', '#2f7fd1'], [-13, -5.5, 'crossover', '#e9edf0'], [13, -5.5, 'pickup', '#15181c']].forEach(([du, dv, t, c]) => { k.box(fr, um + du, vm + dv, y0 + 0.1, 3.4, 6, 0.16, '#262f38', P0, { topPar: yard.IN, topCol: col('#8d979e') }); k.car(fr, um + du, vm + dv, fr.h + (du > 0 ? -0.5 : 0.5), t, c, { y: y0 + 0.27, flat: true }); }); });
     k.info.parts.push('showroom');
   }
   // שלט החוצות של טורבו מול כביש הטבעת — פרסומת מצוירת משני הצדדים, תאורה מלמעלה
@@ -786,48 +757,19 @@ export function createGrowthWorld(ctx) {
     const x = r.x + Math.cos(h) * 2.2, z = r.z + Math.sin(h) * 2.2;
     return [{ x, z, heading: h }, { x: x + Math.sin(h) * 9, z: z - Math.cos(h) * 9, heading: h }];
   }
-  // הכלי שיוצא: רשת אחת לאתר (+ רשת לוגו), ממוחזרת בכל יציאה
-  function makeDepart(d, k, group) {
-    const type = fleetModel(ctx, d.kind), info = carInfo(type);
-    const g = new Geo(9000), dec = { P: [], N: [], UV: [] };
-    addCar(g, type, paintOf(type), { lod: 2, map: carKind, decals: dec }); skyGlass(g, 0);
-    const raw = g.build();
-    const car = new THREE.Mesh(raw, MATS.facade);
-    const dm = decalMesh(dec);
-    car.name = 'growth-depart'; car.castShadow = true; car.receiveShadow = true;
-    const [x, z] = d.fr.p(d.u, d.v), pts = [{ x, z }];
+  // הכלי שיוצא: בחניה — כלי צי רגיל (home, אפשר לקחת אותו); בנסיעה אל הכביש — פריט תצוגה שזז (car)
+  function makeDepart(d, k) {
+    const type = fleetModel(ctx, d.kind), info = carInfo(type), [x, z] = d.fr.p(d.u, d.v), pts = [{ x, z }];
     for (const [u, v] of d.via) { const [px, pz] = d.fr.p(u, v); pts.push({ x: px, z: pz }); }
     const out = roadOut(pts[pts.length - 1], d.fr);
-    if (!out.length) { raw.dispose(); return null; }
+    if (!out.length) return null;
     pts.push(...out);
     const acc = [0];
     for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
-    const hw = info.w / 2, hl = info.len / 2;
-    const st = { id: 'growth:fleet-depart-' + d.site, pts: [d.fr.p(d.u - hw, d.v + hl), d.fr.p(d.u + hw, d.v + hl), d.fr.p(d.u + hw, d.v - hl), d.fr.p(d.u - hw, d.v - hl)], h: info.h, base: H(x, z) };
-    k.statics.push(st);
-    if (dm) car.add(dm);
-    group.add(car);
-    const e = { d, type, info, car, logo: LOGO[type], sign: null, pts, acc, len: acc[acc.length - 1], heading0: wrap(d.fr.h), endH: out[out.length - 1].heading, st, state: 'parked', t: 8 + Math.random() * 12, s: 0, v: 0, blocked: false, check: 0 };
-    place(e, x, z, e.heading0);
-    return e;
+    const home = k.car(d.fr, d.u, d.v, d.fr.h, type, paintOf(type), { drive: true, own: true }), car = k.car(d.fr, d.u, d.v, d.fr.h, type, paintOf(type), { move: true });
+    return { d, type, info, car, home, pts, acc, len: acc[acc.length - 1], heading0: wrap(d.fr.h), endH: out[out.length - 1].heading, state: 'parked', t: 8 + Math.random() * 12, s: 0, v: 0, blocked: false, check: 0 };
   }
-  // הלוגו של הכלי היוצא — אחרי שהאטלס נבנה: שני מישורים עם אותו תא
-  function departLogo(e, board, cell, material) {
-    if (!e.logo || cell == null || !material) return;
-    const c = board.cells[cell], L = e.logo, W = board.canvas.width, Ht = board.H;
-    const P = [], N = [], UV = [], EM = [];
-    const u0 = c.x / W, u1 = (c.x + c.pw) / W, v0 = 1 - (c.y + c.ph) / Ht, v1 = 1 - c.y / Ht;
-    for (const side of [1, -1]) {
-      const g = new THREE.PlaneGeometry(L[3], L[4]).toNonIndexed(), p = g.attributes.position, uv = g.attributes.uv;
-      g.rotateY((side * Math.PI) / 2); g.translate(side * L[0], L[1], L[2]);
-      for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i), p.getZ(i)); N.push(side, 0, 0); UV.push(uv.getX(i) ? u1 : u0, uv.getY(i) ? v1 : v0); EM.push(0.2, 0.6); }
-      g.dispose();
-    }
-    e.sign = new THREE.Mesh(signGeometry(P, N, UV, EM), material);
-    e.sign.userData.shadow = false;
-    e.car.add(e.sign);
-  }
-  function place(e, x, z, heading) { e.car.position.set(x, H(x, z), z); e.car.rotation.y = -heading; }
+  function place(e, x, z, heading) { if (e.car.h) e.car.h.move(x, H(x, z) + 0.05, z, heading); }
   // נקודה על המסלול במרחק s
   function along(e, s, out) {
     const a = e.acc, p = e.pts;
@@ -862,12 +804,13 @@ export function createGrowthWorld(ctx) {
     for (const e of built.departs) {
       const home = e.pts[0], far = Math.hypot(home.x - px, home.z - pz);
       if (e.state === 'parked') {
-        e.car.visible = far < 420;
+        if (!e.car.h || !e.home.h) continue;
         if (far < 25 || far > 220 || gone.length >= 2) continue;
         if ((e.t -= dt) > 0) continue;
         if (inWay(home.x, home.z, 0, 0)) { e.t = 3; continue; }
-        e.state = 'driving'; e.s = 0; e.v = 0; e.check = 0; e.st.off = true;
-        if (V && V.removeStatic) V.removeStatic(e.st.id);
+        if (!e.home.h.hold(true)) { e.t = 15; continue; } // השחקן לקח את הכלי הזה
+        e.state = 'driving'; e.s = 0; e.v = 0; e.check = 0;
+        place(e, home.x, home.z, e.heading0); e.car.h.show(true);
       } else if (e.state === 'driving') {
         if ((e.check -= dt) <= 0) {
           e.check = 0.2;
@@ -883,7 +826,7 @@ export function createGrowthWorld(ctx) {
         if (e.s >= e.len) {
           const vid = T && T.spawnAi ? T.spawnAi(e.type, { x: _a.x, z: _a.z, heading: e.endH }, { behavior: 'cruise', color: own(e.type) ? undefined : TURBO_N }) : null;
           if (vid) gone.push(vid);
-          e.car.visible = false; e.state = 'gone'; e.t = 20 + Math.random() * 20;
+          e.car.h.show(false); e.state = 'gone'; e.t = 20 + Math.random() * 20;
         }
       } else if ((e.t -= dt) <= 0) {
         // חוזר לחניה כשלא רואים את המקום (או כשהשחקן רחוק)
@@ -894,9 +837,8 @@ export function createGrowthWorld(ctx) {
           if (d < 25 || (ax * fwd.x + az * fwd.z) / d > 0.4) { e.t = 2; continue; }
         }
         if (inWay(home.x, home.z, 0, 0)) { e.t = 3; continue; }
-        place(e, home.x, home.z, e.heading0);
-        e.car.visible = true; e.state = 'parked'; e.t = 20 + Math.random() * 20; e.st.off = false;
-        if (V && V.addStatic) V.addStatic(e.st.pts, e.st.h, e.st.id, e.st.base);
+        if (!fleetHeld) e.home.h.hold(false);
+        e.state = 'parked'; e.t = 20 + Math.random() * 20;
       }
     }
   }
@@ -947,7 +889,7 @@ export function createGrowthWorld(ctx) {
     // רשתות: לכל אתר — קירות, קרקע, פרטים (עם כלי הצי), לוגואים, זכוכית, שלטים, עובדים, ומטילי הצל הפשוטים של הפרטים
     const FLEET_OF = { old: 'annex', branch: 'branch', lot: 'compound' }, sites = [];
     yield;
-    const departs = k.departs.map((d) => makeDepart(d, k, group)).filter(Boolean);
+    const departs = k.departs.map((d) => makeDepart(d, k)).filter(Boolean);
     yield;
     yield* k.board.paint();
     const all = k.board.items.length ? k.board.finish('growth-signs') : null, signs = all ? { material: all.material } : null;
@@ -962,7 +904,6 @@ export function createGrowthWorld(ctx) {
       if (lot) mesh(lot.build(), MATS.facade, 'growth-fleet', near, false);
       yield;
       if (S.shadow) mesh(S.shadow.build(), shadowMat(), 'growth-shadow', near, true, false);
-      { const d = decalMesh(k.decals[FLEET_OF[name]]); if (d) { group.add(d); near.push(d); } }
       if (S.glass.length) { const P = [], N = []; for (const q of S.glass) { const [a, b, c, e] = q, n = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(new THREE.Vector3(e[0] - a[0], e[1] - a[1], e[2] - a[2])).normalize(); for (const p of [a, b, c, a, c, e]) { P.push(...p); N.push(n.x, n.y, n.z); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); mesh(g, glassMat(), 'growth-glass', near, false).renderOrder = 2; }
       if (all) { const g = signsOf(all, k.board, name); if (g) mesh(g, all.material, 'growth-signs', far, false); }
       yield;
@@ -970,11 +911,7 @@ export function createGrowthWorld(ctx) {
       sites.push({ name, x: S.x, z: S.z, far, near, crew: S.crew, vis: true, visFar: true });
     }
     if (all) all.geometry.dispose();
-    if (signs) for (const e of departs) departLogo(e, k.board, k.logo, signs.material);
-    const fleetTris = {};
-    for (const site in k.lots) fleetTris[site] = Math.round(k.lots[site].count / 3);
-    for (const e of departs) fleetTris[e.d.site] = (fleetTris[e.d.site] || 0) + e.car.geometry.attributes.position.count / 3;
-    return { group, key: keyOf(v), statics: k.statics, anim: k.anim, liftSlot: k.liftSlot || null, departs, signs, sites, info: { ...k.info, fleetTris, stage: v.stage, build: bs, statics: k.statics.length, tris: Math.round(tris), crew: sites.reduce((n, q) => n + q.crew.list.length, 0), signAtlas: k.board.H || 0 } };
+    return { group, key: keyOf(v), statics: k.statics, anim: k.anim, cars: k.cars, liftSlot: k.liftSlot || null, departs, signs, sites, info: { ...k.info, cars: k.cars.length, drive: k.cars.filter((c) => c.drive).length, stage: v.stage, build: bs, statics: k.statics.length, tris: Math.round(tris), crew: sites.reduce((n, q) => n + q.crew.list.length, 0), signAtlas: k.board.H || 0 } };
   }
 
   const camPos = new THREE.Vector3(), fwd = new THREE.Vector3();
@@ -993,12 +930,27 @@ export function createGrowthWorld(ctx) {
     const V = A('vehicles');
     if (V && V.addStatic) for (const s of b.statics) V.addStatic(s.pts, s.h, s.id, s.base);
     root.add(b.group);
+    mountCars();
     if (liftHeld) liftApply();
   }
+  // הרכבים עוברים לתפאורה של העיר; כשהעיר עוד לא מוכנה — מנסים שוב (frame)
+  let fleetHeld = false, carsWait = 0;
+  function mountCars() {
+    if (!built || built.carsOn || --carsWait > 0) return;
+    const C2 = A('city'), L = C2 && C2.yardCars ? C2.yardCars(built.cars) : null;
+    if (!L) { carsWait = 15; return; }
+    built.cars.forEach((c, i) => { c.h = L[i]; c.h0 = null; if (c.move && c.h) c.h.show(false); });
+    built.carsOn = true;
+    if (liftHeld) liftCar();
+    if (fleetHeld) holdFleet(true);
+  }
+  function liftCar() { const L = built && built.liftSlot; if (L && L.car.h) L.car.h.show(!liftHeld); }
+  function holdFleet(on) { fleetHeld = on; if (built) for (const c of built.cars) if (c.own && c.drive && c.h && !built.departs.some((e) => e.home === c && e.state !== 'parked')) c.h.hold(on); }
   // גם הקיר השקוף של המתקן יורד, כדי שאפשר יהיה ללכת בתא הריק
   function liftApply() {
     const L = built && built.liftSlot, V = A('vehicles'); if (!L) return;
     for (const o of L.objs) { o.userData.hold = liftHeld; o.visible = !liftHeld; }
+    liftCar();
     if (L.st.off === liftHeld) return; L.st.off = liftHeld;
     if (liftHeld) { if (V && V.removeStatic) V.removeStatic(L.st.id); } else if (V && V.addStatic) V.addStatic(L.st.pts, L.st.h, L.st.id, L.st.base);
   }
@@ -1015,6 +967,7 @@ export function createGrowthWorld(ctx) {
     frame(dt) {
       if (job) advance(BUILD_MS);
       if (!built) return;
+      if (!built.carsOn) mountCars();
       t += dt;
       const cam = A('render') && A('render').camera ? A('render').camera() : null;
       if (!cam) { for (const a of built.anim) a.fn(t); return; }
@@ -1032,6 +985,8 @@ export function createGrowthWorld(ctx) {
     fleetStep(dt) { if (built && built.departs.length) stepDeparts(dt); },
     info: () => (built ? { ...built.info, moving: built.anim.length, departs: built.departs.map((e) => ({ site: e.d.site, state: e.state, s: Math.round(e.s), len: Math.round(e.len), blocked: e.blocked })) } : null),
     root: () => root,
+    // כלי הצי החונים מפנים את המקום לצי האמיתי של משימה (ch7_fleet.js)
+    holdFleet: (on) => holdFleet(!!on),
     // on — מסתירים את המתקן של האולם החדש (עמודים, זרועות, רכב); off — הוא עומד שם שוב, והרכב עליו למעלה
     holdLift(on) { on = !!on; if (on === liftHeld) return; liftHeld = on; if (!on) liftT0 = t; liftApply(); },
     liftSlot: () => { const L = built && built.liftSlot; return L ? { held: liftHeld, shown: L.objs.some((o) => o.visible), solid: !L.st.off } : null; },
@@ -1050,6 +1005,6 @@ export function createGrowthWorld(ctx) {
       }
       return false;
     },
-    dispose() { job = null; clear(); const R = A('render'); if (addedRoot && R && R.remove) R.remove(root); addedRoot = false; },
+    dispose() { job = null; clear(); { const c = A('city'); if (c && c.yardCars) c.yardCars([]); } const R = A('render'); if (addedRoot && R && R.remove) R.remove(root); addedRoot = false; },
   };
 }
