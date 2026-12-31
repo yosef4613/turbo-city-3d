@@ -13,9 +13,10 @@ function poster(g, w, h) { // מגדלור בסערה, עד שהצילום מו�
 export default {
   id: 'keeper', order: 2, name: 'שומר האור', kick: 'ליל סערה באי',
   text: 'זלמן השומר יצא לים לעזור לדייגים, וספינת הדואר מתקרבת לסלעים. מהחוף ועד ראש המגדלור, קומה אחרי קומה, כדי שיהיה אור.',
-  stats: ['חמש קומות', '15 חידות', '10 צדפי זהב', 'מערה סודית', 'כ-60 דקות'], diff: 2, color: ['#0c2b3c', '#f0b43c'],
+  stats: ['חמש קומות', '15 חידות', '10 צדפי זהב', 'כ-60 דקות'], diff: 2, color: ['#0c2b3c', '#f0b43c'],
   place: { id: 'lighthouse', near: 'המגדלור' },
-  photo: { place: 'keepernight', storey: 1, cam: { x: 1.9, y: 1.95, z: -1.5, fov: 68 }, look: { x: -1.4, y: 1.05, z: -7.4 } }, poster,
+  photo: { place: 'keepernight', storey: 1, cam: { x: 1.9, y: 1.95, z: -1.5, fov: 68 }, look: { x: -1.4, y: 1.05, z: -7.4 },
+    prep(W) { W.U.uLamp.value.setRGB(1.35, 1.0, 0.6); for (const Q of W.ST) for (const q of Q.props) if (/^(shell|jug|clockKey)/.test(q.p.id)) q.me.visible = false; } }, poster, // אור פנסים, ובלי לגלות את הצדפים
   modes: [{ id: 'easy', name: 'קל', text: 'כל הרמזים בחינם, והחידות קצרות יותר' }, { id: 'medium', name: 'בינוני', text: 'מומלץ. הרמז הראשון בכל שלב חינם' }, { id: 'hard', name: 'קשה', text: 'חידות ארוכות ופחות רמזים' }],
   state(ctx, saved) { const k = keeper(ctx), m = saved || (k && k.mem()) || {}, s = m.S, n = s ? Object.keys(s.solved || {}).length : 0; return { run: s && !s.done ? { label: `${NAMES[s.lv] || ''} · ${n} מתוך ${TOTAL} נפתרו`, k: n / TOTAL } : null, best: m.best || null, wins: m.wins || 0 }; },
   shut(ctx) {
