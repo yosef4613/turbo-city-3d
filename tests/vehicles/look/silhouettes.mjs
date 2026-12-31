@@ -35,6 +35,6 @@ const R = await pg.evaluate((cars) => {
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 await pg.screenshot({ path: OUT, type: 'jpeg', quality: 80 }); await b.close();
 const bad = R.filter((r) => r[2] > MAX);
-console.log('הכי דומים: ' + R.slice(0, 8).map(([a, c, v]) => `${a}/${c} ${(v * 100).toFixed(1)}%`).join(' · '));
+console.log('הכי דומים: ' + R.slice(0, +arg("top", 8)).map(([a, c, v]) => `${a}/${c} ${(v * 100).toFixed(1)}%`).join(' · '));
 console.log(bad.length ? `✗ ${bad.length} זוגות מעל ${MAX * 100}%` : `✓ אין שני דגמים עם צללית דומה מ-${MAX * 100}%`);
 process.exit(bad.length ? 1 : 0);
