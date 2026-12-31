@@ -20,6 +20,7 @@ import { Crew } from './crew.js';
 import * as art from './art.js';
 import * as yard from './yard.js';
 import { tower, office, fastBack, showroom } from './facades.js';
+import { doorway } from './doorway.js';
 import { carInfo } from '../../growth/interior/cars.js';
 import { fleetModel, own } from '../../growth/fleet.js';
 
@@ -203,7 +204,7 @@ export function createGrowthWorld(ctx) {
   function buildDoors(k, stage) {
     const fr = oldFrame(), y0 = Math.max(k.hy(fr, 0, 0), k.hy(fr, -22, 0)) + 0.05;
     [-15.8, -6.2].forEach((u, i) => {
-      k.box(fr, u, 0.1, y0 - 0.25, 5.2, 0.1, 4.7, '#20262c'); k.sign(fr, u, 0.17, y0 - 0.05, 4.8, 4.0, art.doorway(i), 0, [0.62, 0.25], 384);
+      k.box(fr, u, 0.1, y0 - 0.25, 5.2, 0.1, 4.7, '#20262c'); k.sign(fr, u, 0.17, y0 - 0.05, 4.8, 4.0, doorway(i), 0, [0.62, 0.25], 640);
       k.box(fr, u, 0.3, y0 + 3.95, 5.0, 0.42, 0.55, '#aeb4ba', [K.LOUVER, 0, 3, 0]);
       for (const e of [-1, 1]) k.box(fr, u + e * 2.52, 0.24, y0 - 0.25, 0.24, 0.36, 4.75, yard.Y.gold, yard.IN); k.box(fr, u, 0.26, y0 + 4.46, 5.28, 0.4, 0.16, yard.Y.gold, yard.IN);
       // שלב 1: מעל הפתח השני תלוי השלט הישן "טורבו" שיוני מנקה (missions/actions/ch1_m02.js) — שלט הכניסה לידו, על הקיר, ולא עליו
