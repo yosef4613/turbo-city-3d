@@ -20,7 +20,8 @@ try {
       await set('KeyW', !g.still && Math.abs(e) < 0.6 && v < sp - 1); await set('KeyS', !g.still && v > sp + 1.5); await set('ShiftLeft', !g.still && y - q.a.alt > 1.2); await set('Space', !g.still && y - q.a.alt < -1.2 && !q.a.ground); if (g.f && d < 9 && i % 5 === 0) { await p.keyboard.down('KeyF'); await p.evaluate(() => window.__ST(2)); await p.keyboard.up('KeyF'); }
     }
     for (const k of [...down]) await set(k, false); const e = await p.evaluate(() => ({ m: window.__TC3D.api('economy').money(), t: window.__TC3D.api('air').jobs().map((j) => j.times), j: window.__TC3D.api('air').jobInfo() }));
-    ok(`${id}: העבודה נגמרה בשכר`, !e.j && e.m - m0 >= 450, `${e.m - m0} · ${phases.join(' → ')}`); await p.evaluate(() => { const T = window.__TC3D; T.api('player').exit(true); T.api('player').teleport(2000, 1700, 0); window.__ST(120); }); ok(`${id}: המסוק חזר לבסיס`, await p.evaluate((v) => !window.__TC3D.api('vehicles').get(v), vid)); ok(`${id}: בלי שגיאות`, !errors.length, errors.slice(0, 2).join(' | ')); await p.close();
+    ok(`${id}: העבודה נגמרה בשכר`, !e.j && e.m - m0 >= 450, `${e.m - m0} · ${phases.join(' → ')}`); const left = await p.evaluate((v) => { const T = window.__TC3D, a = T.api('vehicles').air.state(v); // הכיבוי נגמר באוויר: אין יציאה באמצע טיסה, ולכן קודם נוחתים
+      if (a && !a.ground) { T.api('vehicles').teleport(v, { x: 2310, z: 3462, heading: 0 }); window.__ST(60); } T.api('player').exit(true); window.__ST(60); const on = T.api('player').vehicle(); T.api('player').teleport(2000, 1700, 0); window.__ST(180); return { on, st: T.api('vehicles').air.state(v), me: T.api('player').position() }; }, vid); ok(`${id}: המסוק חזר לבסיס`, await p.evaluate((v) => !window.__TC3D.api('vehicles').get(v), vid), left.on || left.st ? JSON.stringify(left).slice(0, 220) : ''); ok(`${id}: בלי שגיאות`, !errors.length, errors.slice(0, 2).join(' | ')); await p.close();
   }
 } finally { await B.close(); }
 finish();
