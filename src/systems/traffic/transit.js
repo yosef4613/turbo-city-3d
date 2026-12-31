@@ -873,7 +873,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     counts() { cOut.buses = vbus.length; cOut.trains = trains2 ? trains2.count() : train ? 1 : 0; cOut.planes = planeStates(); cOut.ships = ships.length; return cOut; },
     snapshot() {
       return {
-        buses: vbus.map((b) => ({ line: b.line.id, s: Math.round(b.s), real: !!b.agent, dwell: b.dwell > 0 })),
+        buses: vbus.map((b) => ({ line: b.line.id, s: Math.round(b.s), real: !!b.agent, type: b.agent ? b.agent.type : null, dwell: b.dwell > 0 })),
         train: trains2 ? trains2.snapshot()[0] : train ? { s: Math.round(train.s), v: Math.round(train.v * 10) / 10, next: train.stations[train.next] ? train.stations[train.next].id : null } : null,
         trains: trains2 ? trains2.snapshot() : null,
         freight: trains2 ? trains2.freightSnapshot() : null,

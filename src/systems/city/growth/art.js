@@ -67,7 +67,7 @@ export const billboard = memo((n = 0) => (g, w, h) => {
   truck(g, w * 0.03, h * 0.9, w * 0.45);
   const x = w * 0.735, mw = w * 0.47;
   if (n === 0) { turboPlate(g, x - mw / 2, h * 0.04, mw, h * 0.32); turboLong(g, x - mw / 2, h * 0.06, mw, h * 0.28); g.fillStyle = GOLD; g.fillRect(x - mw / 2, h * 0.38, mw, h * 0.2); txt(g, 'המוסך הגדול בעיר', x, h * 0.485, h * 0.15, mw * 0.94, INK); txt(g, 'תיקון · גרירה · משלוחים', x, h * 0.69, h * 0.11, mw, '#10293d', { b: 800 }); }
-  else { txt(g, 'נתקעתם?', x, h * 0.2, h * 0.24, mw, INK, { sk: 0.14 }); turboWord(g, x + mw * 0.02, h * 0.32, mw * 0.46, h * 0.23, '#c41f12'); txt(g, 'בדרך!', x - mw * 0.24, h * 0.44, h * 0.21, mw * 0.46, '#c41f12', { sk: 0.14 }); g.fillStyle = INK; g.fillRect(x - mw / 2, h * 0.58, mw, h * 0.17); txt(g, 'גרירה 24 שעות', x, h * 0.67, h * 0.12, mw * 0.9, GOLD); }
+  else { txt(g, 'נתקעתם?', x, h * 0.2, h * 0.24, mw, INK, { sk: 0.14 }); turboWord(g, x + mw * 0.02, h * 0.32, mw * 0.46, h * 0.23, '#c41f12'); txt(g, 'בדרך!', x - mw * 0.24, h * 0.44, h * 0.21, mw * 0.46, '#c41f12', { sk: 0.14 }); g.fillStyle = INK; g.fillRect(x - mw / 2, h * 0.58, mw, h * 0.17); txt(g, 'גרירה 24/6', x, h * 0.67, h * 0.12, mw * 0.9, GOLD); }
   g.restore();
 });
 // ציור הקיר הגדול של אולם השירות המהיר (הקיר לרחוב): משאית, הלוגו, השירותים
