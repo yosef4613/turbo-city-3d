@@ -74,10 +74,10 @@ export function fine(h) {
    *  o: { one: 1 — פתח אחד באמצע (lo/hi מ-x = -.. עד ..), rim: רוחב השפה (0.014), out: בליטה (0.012), m: חומר הפנים, rimM: חומר השפה, slats: n פסים, sm, st: עובי, vert: n, mesh: [שורות, עמודות], inset: כמה הרשת נעצרת לפני השפה (0), far } */
   const mouth = (lo, hi, o = {}) => {
     const n = o.n || [10, 3], far = o.far != null ? o.far : 2; if (lod > far) return;
-    ruled(o.m || 'grille', lo, hi, { n, off: 0.003, far, one: o.one, at: o.at, want: o.want }); if (!near) return;
+    ruled(o.m || 'grille', lo, hi, { n, off: o.off || 0.003, far, one: o.one, at: o.at, want: o.want }); if (!near) return;
     const L0 = lo.map((p) => full(p, o.at)), H0 = hi.map((p) => full(p, o.at)), a = run(L0), b = run(H0), at = (u, v) => { const p = a(u), q = b(u); return [0, 1, 2].map((k) => lerp(p[k], q[k], v)); }, w = o.want || dirOf([...L0, ...H0]), rim = o.rim != null ? o.rim : 0.014, out = o.out != null ? o.out : 0.012;
     // הצללה בראש הפתח: שם הכי עמוק
-    ruled('#030304', at4(at, 0.62), at4(at, 0.99), { n: [n[0], 1], off: 0.005, one: o.one, want: w });
+    ruled('#030304', at4(at, 0.62), at4(at, 0.99), { n: [n[0], 1], off: (o.off || 0.003) + 0.002, one: o.one, want: w });
     for (const s of sides(o)) {
       const [t, am] = mat(o.sm || { c: lin('#2b2e32'), mr: [0.1, 0.55] }, s), d = w(s), th = o.st || 0.011;
       for (let k = 1; k <= (o.slats || 0); k++) { const v0 = k / (o.slats + 1); patch(t, (u, v) => { const p = at(0.02 + u * 0.96, v0); return push(snap([p[0], p[1] + (v - 0.5) * th, p[2]], s), d, 0.008); }, n[0], 1, 0.001, am, d); }
