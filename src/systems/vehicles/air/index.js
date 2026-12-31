@@ -4,7 +4,7 @@
 // ---- החוזה: ctx.api('vehicles').air ----
 // types() → ['heli_light', 'plane_light'] · spec(type) → {id, name, air: 'heli'|'plane', len, w, h, reach, vmax, seats, rent, lic, colors}
 // is(vid | type) → bool
-// pads() → [{id, name, kind: 'heli'|'plane'|'runway', x, y, z, r, heading, high}] · pad(id) → הרשומה או null (למשל home לפני רמה 7)
+// pads() → [{id, name, kind: 'heli'|'plane'|'runway'|'sea', x, y, z, r, heading, high}] · pad(id) → הרשומה או null (למשל home לפני רמה 7)
 // nearestPad(x, z, 'heli'|'plane') · padAt(x, z, y) · registerPad({id, name, kind, x, z, y?, r?, heading?}) · removePad(id)
 // occupant(padId) → vid שעומד על המנחת או null · clearPad(padId) → מפנה כלי טיס בלי טייס
 // spawn(type, padId | {x, z, y?, heading, alt?}, {color?, driver?}) → vid | null (null — המנחת לא קיים או תפוס)
@@ -14,6 +14,7 @@
 // mode() → 'easy' | 'real' · setMode(m) — נשמר בהגדרות (flightMode)
 // setLook(vid, {color, accent, logo}) · look(vid) · prepare(types) → Promise (הדגמים נבנים ב-Worker) · ready(types) — r5-air-shop
 // setGate(fn) — fn({vid, type}) → true | 'סיבה': הרישיון / הבעלות של מכונה 75 (ברירת מחדל: מותר). נבדק ב-E ובכל enter
+// מטוס ים (r9-planes, amph בסוג; water.js): afloat(vid) — עומד או שט על המים · state: amph, gear (1 הגלגלים בחוץ) · canExit — רק כשיש חוף או מזח עד ~6 מ'
 // recover(vid, padId?) → {x, z, heading, pad}: מתוקן ומוצב במנחת (המנחת שממנו יצא, או הקרוב)
 // setClub(on) — מסוק ומטוס של מועדון הטיסה מחכים בשדה (ברירת מחדל: כן; 75 יכולה לכבות)
 // אירועים: 'air:enter' {vid, type} · 'air:exit' {vid, type, pad} · 'air:takeoff' {vid, type, pad} · 'air:land' {vid, type, pad, vs, hard} ·
