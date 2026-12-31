@@ -41,7 +41,7 @@ export function faceFront(h) {
     }
     if (g.wing) for (const sx of [-1, 1]) patch(D, (u, q) => F(sx * lerp(GP.w * curve(GP.pts, 0.9) + 0.02, LP.head.x0 + 0.05, u), lerp(GP.y1 - 0.01, LP.head.yb + 0.01, u) + (q - 0.5) * 0.02), 3, 1, 0.012, mat[g.frame] || A.gloss, FW); // קו שממשיך מהגריל אל הפנס
     if (g.logo !== 0) { const p = F(0, lerp(GP.y0, GP.y1, g.logo || 0.55)); disc(D, [p[0], p[1], p[2] - 0.016], FW, 0.04, A.chrome, 14, 0.026); }
-  } else { const p = F(0, info.d.nose - 0.075); disc(D, [p[0], p[1], p[2] - 0.006], FW, 0.036, A.chrome, 14, 0.024); }
+  } else if (fc.logo !== 0) { const p = F(0, info.d.nose - 0.075); disc(D, [p[0], p[1], p[2] - 0.006], FW, 0.036, A.chrome, 14, 0.024); }
   // ---- פתח תחתון (טרפז אחד נקי) ----
   const lo = fc.low;
   if (lo) {
@@ -84,7 +84,7 @@ export function faceRear(h) {
   for (const q of bk.rl || []) for (const sx of [-1, 1]) { const Yb = backY(S), c = [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]].map(([x, f]) => [Math.min(x * W, wAtR(Yb(f)) * 0.98), Yb(f)]); patch(B.lights, quadF(R, c, sx), 2, 2, 0.012, h.L_TAIL, RW, (u, v) => [u, v]); }
   if (bk.panel) { const Yb = backY(S), [w, f0, f1] = bk.panel; patch(D, (u, v) => R((u - 0.5) * 2 * w * W, lerp(Yb(f0), Yb(f1), v)), 10, 1, 0.004, A.gloss, RW); }
   const ys = rpy + (bk.seam != null ? bk.seam : -0.045), xs = wAtR(ys) * 0.94;
-  patch(D, (u, v) => R((u - 0.5) * 2 * xs, ys + (v - 0.5) * 0.009), 16, 1, 0.002, A.gloss, RW);
+  if (bk.seam !== false) patch(D, (u, v) => R((u - 0.5) * 2 * xs, ys + (v - 0.5) * 0.009), 16, 1, 0.002, A.gloss, RW);
 }
 // מראה: קליפה מעוגלת אחת בצבע הרכב, זכוכית אחורה ורגל דקה
 export function faceMirror(h, sx) {
