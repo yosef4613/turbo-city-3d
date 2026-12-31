@@ -257,19 +257,19 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
     // שורה של פריטים מאותו סוג מהדלת החוצה, לסירוגין משני הצדדים
     const row = (kind, n, v, step) => { const D = KINDS[kind], st = step || D.hl * 2 + 0.35; let k = 0; for (let i = 0; i < 8 && k < n; i++) { const e = (i % 2 ? -1 : 1) * side; if (at(kind, e * (DOOR + D.hl + 0.1 + (i >> 1) * st), v)) k++; } return k; };
     const flank = (kind, v) => { at(kind, DOOR + KINDS[kind].hl + 0.05, v); at(kind, -(DOOR + KINDS[kind].hl + 0.05), v); };
-    const sign = () => { const kind = type === T.CAFE || type === T.RESTAURANT || type === T.ICECREAM ? 'aboard' : 'aboardSale'; const v = Math.min(deep - 0.33, 1.7); for (const e of [side, -side]) { const D = KINDS.aboard; if (v > 0.35 && put(kind, mx + ux * e * (DOOR + 0.5) + nx * v, mz + uz * e * (DOOR + 0.5) + nz * v, ux * e, uz * e, { gap: 0.05 }) && D) return; } };
+    const sign = () => { const kind = type === T.CAFE || type === T.RESTAURANT || type === T.ICECREAM || type === T.JUICE ? 'aboard' : 'aboardSale'; const v = Math.min(deep - 0.33, 1.7); for (const e of [side, -side]) { const D = KINDS.aboard; if (v > 0.35 && put(kind, mx + ux * e * (DOOR + 0.5) + nx * v, mz + uz * e * (DOOR + 0.5) + nz * v, ux * e, uz * e, { gap: 0.05 }) && D) return; } };
     if (type === T.GROCERY || type === T.FISH) { row('crates', deep > 1.1 ? 2 : 0); at('sacks', side * Math.min(L / 2 - 0.3, DOOR + 2.9)); if (RND(seed, 2) < 0.5) sign(); }
-    else if (type === T.CAFE || type === T.RESTAURANT || type === T.ICECREAM) {
+    else if (type === T.CAFE || type === T.RESTAURANT || type === T.ICECREAM || type === T.JUICE) {
       const um = type === T.RESTAURANT ? 'cafeRed' : RND(seed, 3) < 0.6 ? 'cafeTeal' : 'cafeRed';
       // תחת הסוכך — שולחנות צמודים לקיר; ברחבה שלפני המדרכה — שמשיות
-      const wall = row('cafe', deep > 3.6 ? 1 : type === T.ICECREAM ? 1 : 3, 0.62);
+      const wall = row('cafe', deep > 3.6 ? 1 : type === T.ICECREAM || type === T.JUICE ? 1 : 3, 0.62);
       if (deep > 3.6) row(um, 3, 2.75, 2.75);
       if (wall || deep > 1.3) sign();
     } else if (type === T.FLOWERS) { row('flowers', 2); at('pot', -side * (L / 2 - 0.5)); sign(); }
     else if (type === T.BOOKS) { row('books', 2); at('news', side * (DOOR + 2.3)); sign(); }
     else if (type === T.POST) { at('mailbox', side * (DOOR + 0.4)); at('news', -side * (DOOR + 0.6)); }
     else if (type === T.HOTEL || type === T.BANK) { flank(deep > 1.3 ? 'planter' : 'pot'); if (deep > 2) at('planterLong', side * Math.min(L / 2 - 1.1, 3.8)); }
-    else if (type === T.PHARMACY || type === T.BARBER) { flank('pot'); if (RND(seed, 4) < 0.5) sign(); }
+    else if (type === T.PHARMACY || type === T.DENTAL || type === T.BARBER) { flank('pot'); if (RND(seed, 4) < 0.5) sign(); }
     else if (type === T.TOOLS) { at('sacks', side * (DOOR + 0.8)); if (RND(seed, 5) < 0.6) sign(); at('pot', -side * (DOOR + 0.5)); }
     else { const r = RND(seed, 6); if (r < 0.4) flank('pot'); else if (r < 0.7) { at('planterLong', side * (DOOR + 1.15)); sign(); } else { sign(); at('news', -side * (DOOR + 0.6)); } }
   }
