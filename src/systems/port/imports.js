@@ -19,6 +19,9 @@ export function createImports({ ctx, sim, road, roadAt, crossClear }) {
   const ship = () => (PORT.fleet || []).find((q) => q.kind === 'roro') || null;
   const docked = () => { const s = ship(); return !!s && s.phases[s.ph].kind === 'dock' && s.t > 4 && Math.abs(s.x + s.B / 2 - RAMP.x0) < 2.5; };
   const free = () => YARD.slots.filter((q) => !q.on && !held.has(q));
+  // בשורה פגוש לפגוש נכנסים רק מהמעבר: המקום פנוי אם אין איש בינו לבין המעבר, וממלאים מהעומק החוצה
+  let lanes = null; const laneOf = (q) => { if (!lanes) { lanes = new Map(); for (const o of YARD.slots) if (o.block) { const k = o.block + o.lane; if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push(o); } } return lanes.get(q.block + q.lane) || []; };
+  const open = () => { const F = free(), S2 = new Set(F); return F.filter((q) => { return laneOf(q).every((o) => o === q || (o.ord < q.ord ? S2.has(o) : !S2.has(o))); }); };
   const P = { x: 0, z: 0, h: 0 }, Q = { x: 0, z: 0, h: 0 }, m = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
   /** הגובה שעליו נוסעים: הרמפה, המעבר מעל הכביש, והבטון או האספלט (7 ס"מ מעל הקרקע) */
   const yAt = (x, z) => (x < RAMP.x1 && Math.abs(z - RAMP.z) < RAMP.hw + 1 ? (x < RAMP.x0 ? RAMP.y0 : RAMP.y0 + ((LOT.y - RAMP.y0) * (x - RAMP.x0)) / (RAMP.x1 - RAMP.x0)) : x > CROSSING.x0 && x < CROSSING.x1 ? roadAt(x, z) + 0.12 : LOT.y);
@@ -32,7 +35,7 @@ export function createImports({ ctx, sim, road, roadAt, crossClear }) {
   function empty(q) { if (!q.on || q.full) return; q.on = false; if (YARD.set && q.item >= 0) YARD.set.setOff(q.item, true); const C = city(); if (q.box && C && C.removeSolid) C.removeSolid(q.box); q.box = null; }
 
   function launch() {
-    const L = free().filter((q) => YARD.movers.has(q.type)); if (!L.length || !YARD.set) return;
+    const L = open().filter((q) => YARD.movers.has(q.type) && !laneOf(q).some((o) => held.has(o))); /* לא בשורה שהשחקן מביא אליה רכב */ if (!L.length || !YARD.set) return;
     const q = L[Math.floor(rng() * L.length)], R = makeRoute(arrivePath(q), 5); held.add(q);
     S.car = { q, R, s: 0, v: 0, item: YARD.movers.get(q.type) }; S.n++;
     const c = new THREE.Color(q.hex); YARD.set.setTint(S.car.item, c.r, c.g, c.b); pose(S.car); YARD.set.setOff(S.car.item, false);
@@ -59,7 +62,7 @@ export function createImports({ ctx, sim, road, roadAt, crossClear }) {
     const c = S.car;
     if (!S.near) {
       if (c) { YARD.set.setOff(c.item, true); fill(c.q); S.car = null; S.wait = FIRST; }
-      if (d > 520 && (S.scan = (S.scan || 0) + 1) % 60 === 0 && free().length < 12) for (const q of YARD.slots) if (!q.full && q.on) empty(q); // המובילים לקחו, והמגרש מתמלא שוב (הסריקה של כל המקומות — פעם בשנייה)
+      if (d > 520 && (S.scan = (S.scan || 0) + 1) % 60 === 0 && free().length < 13) for (const q of YARD.slots) if (!q.full && q.on) empty(q); // המובילים לקחו, והמגרש מתמלא שוב (הסריקה של כל המקומות — פעם בשנייה)
       return;
     }
     if (!c) { if (S.open < 1 || !YARD.set) return; if ((S.wait -= dt) <= 0) { S.wait = GAP[0] + rng() * (GAP[1] - GAP[0]); launch(); } return; }
@@ -97,9 +100,9 @@ export function createImports({ ctx, sim, road, roadAt, crossClear }) {
 
   const live = YARD.live = {
     sale,
-    docked: () => S.open >= 1, name: rowName, state: () => ({ open: S.open, near: S.near, wait: S.wait, n: S.n, empty: free().length, car: S.car ? { type: S.car.q.type, x: S.car.x, z: S.car.z, y: S.car.y, v: S.car.v, left: S.car.R.L - S.car.s, slot: S.car.q.i } : null }),
+    docked: () => S.open >= 1, name: rowName, state: () => ({ open: S.open, near: S.near, wait: S.wait, n: S.n, empty: free().length, cars: YARD.slots.length - free().length - held.size, car: S.car ? { type: S.car.q.type, x: S.car.x, z: S.car.z, y: S.car.y, h: S.car.h, to: S.car.q.h, v: S.car.v, left: S.car.R.L - S.car.s, slot: S.car.q.i } : null }),
     /** מקומות למשמרת: n מקומות ריקים, כל אחד משורה אחרת. נשמרים עד fill או release */
-    reserve(n, rnd) { const L = free(), out = []; while (out.length < n && L.length) { const k = Math.floor(rnd() * L.length), q = L.splice(k, 1)[0]; if (out.some((o) => o.col === q.col && o.band === q.band) && L.length > n * 3) continue; out.push(q); held.add(q); } return out; },
+    reserve(n, rnd) { const L = open(), out = []; while (out.length < n && L.length) { const q = L.splice(Math.floor(rnd() * L.length), 1)[0]; out.push(q); held.add(q); } return out; },
     release(q) { held.delete(q); }, fill, empty, launch: () => { if (!S.car && YARD.set) launch(); },
     /** המוביל של השחקן: הרכבים שעליו מצוירים כמו על המובילים של העיר, ויורדים אחד אחד ביעד */
     carrier(vid, seed) {
