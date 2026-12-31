@@ -84,6 +84,16 @@
    "color": "#7fb0c8",
    "file": "data/story/missions_ch8.json",
    "missions": ["m37", "m38", "m39", "m40", "m41", "m42"]
+  },
+  {
+   "id": "ch9",
+   "num": 9,
+   "name": "המפה של אליקים ויוני",
+   "summary": "המייסד צייר ארבעה־עשר ציורים בלי מילים, של מה שקיווה שיהיה בעיר. אליקים הביא את הדף. כל ציור חידה, וכל תשובה מקום.",
+   "color": "#d9a441",
+   "file": "data/story/missions_ch9_a.json",
+   "files": ["data/story/missions_ch9_b.json", "data/story/missions_ch9_d.json", "data/story/missions_ch9_e.json"],
+   "missions": ["m43", "m44", "m45", "m46", "m47", "m48", "m49", "m50", "m51", "m52", "m53", "m54", "m55", "m56"]
   }
  ]
 }

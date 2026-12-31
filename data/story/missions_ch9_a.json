@@ -1,0 +1,159 @@
+{
+ "chapter": 9,
+ "version": 1,
+ "note": "פרק 9 (docs/v2/r9-ch9_kit.md), מכונה 135: m43, m53, m55, m56. שאר המשימות: missions_ch9_b/d/e.json. הבמות: actions/st9_*.js.",
+ "missions": [
+  {
+   "id": "m43",
+   "police": false,
+   "chapter": 9,
+   "order": 1,
+   "name": "ארגז על חוט",
+   "giver": "elyakim",
+   "summary": "אליקים יורד לעיר בפעם הראשונה, ובכיס שלו הדף האחרון של המייסד. הדרך הקצרה למטה תלויה על חוט.",
+   "start": {
+    "after": [
+     "m42"
+    ],
+    "delay": 12,
+    "time": "morning",
+    "clock": 0.15,
+    "nextDay": true
+   },
+   "steps": [
+    {
+     "id": "m43.s1",
+     "type": "show",
+     "stage": "m43_meet",
+     "hint": "סע אל אליקים, ליד הרכבל שעל הגבעה",
+     "at": {
+      "x": 3420,
+      "z": 575,
+      "label": "הרכבל"
+     }
+    }
+   ],
+   "reward": {
+    "money": 3600
+   }
+  },
+  {
+   "id": "m53",
+   "police": false,
+   "chapter": 9,
+   "order": 11,
+   "name": "מלון ששוחה",
+   "giver": "elyakim",
+   "summary": "הקברניט של \"כוכב הים\" מזמין את כולם. עשר דקות לפני ההפלגה, אליקים נעלם.",
+   "start": {
+    "after": [
+     "m43"
+    ],
+    "group": "map9",
+    "at": {
+     "x": 912,
+     "z": 2212,
+     "label": "הרציף של כוכב הים"
+    },
+    "time": "evening"
+   },
+   "steps": [
+    {
+     "id": "m53.s1",
+     "type": "drive_to",
+     "at": {
+      "x": 912,
+      "z": 2212,
+      "label": "הרציף"
+     },
+     "radius": 25,
+     "hint": "סע אל הרציף של \"כוכב הים\""
+    }
+   ],
+   "reward": {
+    "money": 3800
+   }
+  },
+  {
+   "id": "m55",
+   "police": false,
+   "chapter": 9,
+   "order": 13,
+   "name": "עוד כיסא",
+   "giver": "yoni",
+   "summary": "סבא שמעון הגיע לעיר, אבל לא נכנס. הוא אומר שאין לו שם מקום קבוע.",
+   "start": {
+    "after": [
+     "m43"
+    ],
+    "group": "map9",
+    "at": {
+     "x": 1213,
+     "z": 2524,
+     "label": "נגריית האלון"
+    },
+    "time": "morning"
+   },
+   "steps": [
+    {
+     "id": "m55.s1",
+     "type": "drive_to",
+     "at": {
+      "x": 1213,
+      "z": 2524,
+      "label": "נגריית האלון"
+     },
+     "radius": 25,
+     "hint": "סע אל נגריית האלון"
+    }
+   ],
+   "reward": {
+    "money": 3200
+   }
+  },
+  {
+   "id": "m56",
+   "police": false,
+   "chapter": 9,
+   "order": 14,
+   "name": "הציור האחרון",
+   "giver": "elyakim",
+   "summary": "נשאר ציור אחד, והוא עיגול ריק. והברווזים חוזרים.",
+   "start": {
+    "after": [
+     "m43",
+     "m44",
+     "m45",
+     "m46",
+     "m47",
+     "m48",
+     "m49",
+     "m50",
+     "m51",
+     "m52",
+     "m53",
+     "m54",
+     "m55"
+    ],
+    "delay": 12,
+    "time": "evening"
+   },
+   "steps": [
+    {
+     "id": "m56.s1",
+     "type": "drive_to",
+     "at": {
+      "x": 1893,
+      "z": 1874,
+      "label": "דפוס אות וצבע"
+     },
+     "radius": 25,
+     "hint": "סע אל הדפוס"
+    }
+   ],
+   "reward": {
+    "money": 9000
+   }
+  }
+ ]
+}
