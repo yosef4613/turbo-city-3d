@@ -73,7 +73,7 @@ export function createCropsDraw(R) {
   const U = { vtx: { value: tex }, time: { value: 0 }, wind: { value: 0.07 } };
   const mat = plantMaterial(U), dmat = depthMaterial(U), H = THREE.DataUtils.toHalfFloat;
   let used = 0;
-  const kinds = new Map(); // 'wheat|4|0' → [שורות]
+  let warmed = false; const kinds = new Map(); // 'wheat|4|0' → [שורות]
   // כותבים צורה לטקסטורה: חתיכות של size קודקודים
   function put(g, size) {
     const rows = [];
@@ -246,7 +246,7 @@ export function createCropsDraw(R) {
       return true;
     },
     // הצורות נבנות מראש, אחת בכל קריאה (עבודה דחויה); מחזיר true כשנשאר עוד
-    warm() { for (const c of R.crops) for (let k = 1; k <= 4; k++) if (!kinds.has(c.id + k)) { shape(c.id, k); return true; } return false; },
+    warm() { if (warmed) return false; for (const c of R.crops) for (let k = 1; k <= 4; k++) if (!kinds.has(c.id + k)) { shape(c.id, k); return true; } warmed = true; return false; }, // אחרי שהכול בנוי — לא בודקים שוב בכל פריים
     dispose() { for (const l of L) { l.m.geometry.dispose(); l.m.dispose(); } soil.m.geometry.dispose(); soil.m.material.map.dispose(); soil.m.material.dispose(); mat.dispose(); dmat.dispose(); tex.dispose(); },
   };
 }

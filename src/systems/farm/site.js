@@ -2,9 +2,10 @@
 // createSite(ctx) → { build(sync), frame(dt, cam), ready, group, statics, doors, setDoor, setApples, setOwned, trees, info, dispose }
 // הפריסה — shared/farm.js. הבנייה בחתיכות (מחולל, עד BUILD_MS לפריים). הכול בקואורדינטות עולם, בחומרים של העיר — בלי תוכניות שיידר חדשות.
 // הרשתות: רחוק (עד 900 מ'): קירות ודלתות, קרקע, שלטים+עלים, זכוכית, רוטור. קרוב (עד 220 מ' מהגבול): עובדים. החיות — herd.js.
-// הפרטים, השערים והחציר של המכלאות (stock) והתפוחים (220 מ'), הפנים (עד 38 מ' מהמבנה) והחממות (60 מ') — בהמשך רשת הקירות, באותה קריאת ציור (segs).
+// הפרטים, השערים והחציר של המכלאות (stock) והתפוחים (220 מ'), הפנים (עד 38 מ' מהמבנה) והחממות (60 מ') — באותה רשת ובאותה קריאת ציור של הקירות (segs).
+// (3.3) בראש הרשת, לפני הקירות, מה שרואים רק מקרוב: תפוחים, הדברים הקטנים שבמכלאות והשערים. מהשער ומהחצר מתחילים לצייר אחריהם.
 import * as THREE from 'three';
-import { BOUNDS, BUILD, FARM as F, ORCHARD, YARD, farmL, farmW } from '../../shared/farm.js';
+import { BOUNDS, BUILD, FARM as F, ORCHARD, PENS, YARD, farmL, farmW } from '../../shared/farm.js';
 import { PADS } from '../../shared/pads.js';
 import { addVolume, createVolume, removeVolume } from '../../shared/volumes.js';
 import { makeMaterials, K, U } from '../city/materials.js';
@@ -23,7 +24,8 @@ import { buildOrchard, cardGeometry, orchardTrees } from './site_life.js';
 const BUILD_MS = 4, FAR = 900, NEAR = 220, INNER = 38;
 // טווחי הציור: [מלבן מקומי, מרחק המצלמה מהמלבן]. הפנים — לפי המרחק מהמבנה עצמו; רחוק יותר — לוח כהה מאחורי הפתחים (stops)
 const box = (b, p = 0) => ({ u0: b.u - b.w / 2 - p, v0: b.v - b.d / 2 - p, u1: b.u + b.w / 2 + p, v1: b.v + b.d / 2 + p });
-const RANGE = { detail: [BOUNDS, NEAR], green: [{ ...box(BUILD.ghW), u1: BUILD.ghE.u + BUILD.ghE.w / 2 }, 60], apples: [BOUNDS, NEAR], stock: [BOUNDS, NEAR], barn: [box(BUILD.barn), INNER], shop: [box(BUILD.shop), INNER], pack: [box(BUILD.pack), INNER] };
+const PENBOX = { u0: PENS.cows.u0, v0: 149, u1: 58, v1: 205 };
+const RANGE = { detail: [BOUNDS, NEAR], green: [{ ...box(BUILD.ghW), u1: BUILD.ghE.u + BUILD.ghE.w / 2 }, 60], apples: [ORCHARD, 100], small: [PENBOX, 90], stock: [PENBOX, 140], barn: [box(BUILD.barn), INNER], shop: [box(BUILD.shop), INNER], pack: [box(BUILD.pack), INNER] };
 let MATS = null, GLASS = null;
 // היריעה: חומר בסיסי שקוף — הזול ביותר, ובתוכנית שיידר שכבר קיימת במשחק. הצבע לפי השעה (frame), כי החומר לא מקבל אור
 export const glassMat = () => GLASS || (GLASS = Object.assign(new THREE.MeshBasicMaterial({ color: 0xe2f0f2, transparent: true, opacity: 0.2, depthWrite: false }), { name: 'farm-glass' }));
@@ -69,10 +71,11 @@ export function createSite(ctx) {
     const m = new THREE.Mesh(geo, mat); m.name = 'farm-' + name; m.castShadow = cast; m.receiveShadow = recv; m.matrixAutoUpdate = false; m.updateMatrix(); m.userData.tcShadowSet = true; if (!cast) m.userData.shadow = false;
     group.add(m); if (RANGE[name]) { lod.push({ m, r: RANGE[name][0], d: RANGE[name][1], name }); m.visible = false; } return m;
   }
+  const seg = (n) => segs.find((s) => s.name === n);
   function* steps() {
     if (!MATS) MATS = makeMaterials();
     const k = createKit(H), cards = [[], [], []]; board = new SignBoard();
-    const S = signKit(board); S.art = art; k.g = k.walls; yield;
+    const S = signKit(board); S.art = art; k.g = k.walls; k.small = new Geo(16384); yield;
     yield* buildPenGround(k); yield* buildGround(k); yield;
     // הפנים — רשת לכל מבנה: מהחצר רואים לכל היותר שניים, והשאר לא נשלח לכרטיס
     const rooms = [], room = function* (id, it) { k.inner = new Geo(32768); const r = yield* it; rooms.push([id, k.inner]); return r; }, cnt = (n) => { info['n_' + n] = [k.walls.count / 3, k.detail.count / 3, k.ground.count / 3]; return n; };
@@ -95,19 +98,19 @@ export function createSite(ctx) {
     const stops = {}; k.g = k.walls; for (const [id, b, h] of [['barn', BUILD.barn, 3.2], ['barn', { ...BUILD.barn, d: 6 }, 8.6], ['shop', BUILD.shop, 3.4], ['pack', BUILD.pack, 4.6]]) { const s0 = k.walls.count; const y = k.HL(b.u, b.v), q = box(b, -0.2), c = '#4a3a2a'; for (const [a, e, n] of [[[q.u0, q.v0], [q.u1, q.v0], [0, 0, -1]], [[q.u1, q.v0], [q.u1, q.v1], [1, 0, 0]], [[q.u1, q.v1], [q.u0, q.v1], [0, 0, 1]], [[q.u0, q.v1], [q.u0, q.v0], [-1, 0, 0]]]) k.face([[a[0], y - 0.4, a[1]], [e[0], y - 0.4, e[1]], [e[0], y + h, e[1]], [a[0], y + h, a[1]]], n, c, NIGHT(1.6)); stops[id] = [stops[id] ? stops[id][0] : s0, k.walls.count]; }
     // r8-fast: כל המבנים, הדלתות והפנים — רשת אחת וקריאת ציור אחת. הסדר מהרחוק לקרוב, וכל פריים מציירים את ההתחלה עד הקרוב ביותר שנראה (segs); בצל רק הקירות
     const y0 = H(...farmW(BARN.U1, BARN.vc)), lg = new Geo(1024); k.g = lg; barnLeaf(k, y0, -1); const n0 = lg.count; barnLeaf(k, y0, 1); info.doors = lg.count / 3; const live = buildStock(k); yield;
-    const byId = Object.fromEntries(rooms), order = [['walls', k.walls], ['doors', lg], ['detail', k.detail], ['stock', live.g], ['apples', orch.geo], ['green', green], ['shop', byId.shop], ['barn', byId.barn], ['pack', byId.pack]];
+    const byId = Object.fromEntries(rooms), order = [['apples', orch.geo], ['small', k.small], ['stock', live.g], ['walls', k.walls], ['doors', lg], ['detail', k.detail], ['green', green], ['shop', byId.shop], ['barn', byId.barn], ['pack', byId.pack]];
     let sum = 0;
-    for (const [n, geo] of order) { info[n] = geo.count / 3; toWorld(geo); yield; sum += geo.count; segs.push({ name: n, end: sum, r: RANGE[n] && RANGE[n][0], d: RANGE[n] ? RANGE[n][1] : 0, on: false, far: !RANGE[n], drawn: !RANGE[n] }); }
+    for (const [n, geo] of order) { info[n] = geo.count / 3; toWorld(geo); yield; const start = sum; sum += geo.count; segs.push({ name: n, start, head: segs.length < 3, end: sum, r: RANGE[n] && RANGE[n][0], d: RANGE[n] ? RANGE[n][1] : 0, on: false, far: !RANGE[n], drawn: !RANGE[n] }); }
     for (const n of ['walls', 'ground']) {
       let g; if (n === 'walls') g = yield* join(order.map((q) => q[1]), sum); else { info[n] = k.ground.count / 3; toWorld(k.ground); yield; const bs = k.ground.buildSteps(); let q = bs.next(); while (!q.done) { yield; q = bs.next(); } g = q.value; }
       const m = mesh(g, n === 'ground' ? MATS.ground : MATS.facade, n, n === 'walls');
       if (n === 'walls') {
-        const at = m.geometry.attributes.position, G = m.geometry; walls = { at, G, end: segs[1].end, stops: {} }; G.setDrawRange(0, walls.end);
-        for (const id in stops) { const [a, b] = stops[id]; walls.stops[id] = { a: a * 3, p: at.array.slice(a * 3, b * 3) }; }
-        m.onBeforeShadow = () => G.setDrawRange(0, segs[0].end); m.onAfterShadow = () => G.setDrawRange(0, walls.end);
-        const a = segs[0].end; leaf = { attr: at, a: a * 3, n: lg.count, n0, w: BARN.dw / 2 + 0.1, p: at.array.slice(a * 3, (a + lg.count) * 3) }; moveDoors();
-        live.attach(at, segs[2].end); api.stock = stock = live;
-        const b = segs[3].end; apples = { at, a: b * 3, p: at.array.slice(b * 3, segs[4].end * 3), stride: orch.stride, n: orch.geo.count };
+        const at = m.geometry.attributes.position, G = m.geometry; const W = seg('walls'); walls = { at, G, start: W.start, end: seg('doors').end, stops: {} }; G.setDrawRange(walls.start, walls.end - walls.start);
+        for (const id in stops) { const [a, b] = stops[id]; walls.stops[id] = { a: (W.start + a) * 3, p: at.array.slice((W.start + a) * 3, (W.start + b) * 3) }; }
+        m.onBeforeShadow = () => G.setDrawRange(W.start, W.end - W.start); m.onAfterShadow = () => G.setDrawRange(walls.start, walls.end - walls.start);
+        const a = W.end; leaf = { attr: at, a: a * 3, n: lg.count, n0, w: BARN.dw / 2 + 0.1, p: at.array.slice(a * 3, (a + lg.count) * 3) }; moveDoors();
+        live.attach(at, seg('stock').start); api.stock = stock = live;
+        const b = seg('apples').start; apples = { at, a: b * 3, p: at.array.slice(b * 3, seg('apples').end * 3), stride: orch.stride, n: orch.geo.count };
       } yield;
     }
     { const P = new Float32Array(k.glass.length * 18), N = new Float32Array(k.glass.length * 18); let o = 0; const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); for (const q of k.glass) { const W = q.map(([u, y, v]) => { const [x, z] = farmW(u, v); return [x, y, z]; }); a.fromArray(W[0]); b.fromArray(W[1]).sub(a); c.fromArray(W[2]).sub(a); b.cross(c).normalize(); for (const i of [0, 1, 2, 0, 2, 3]) { P.set(W[i], o); N[o] = b.x; N[o + 1] = b.y; N[o + 2] = b.z; o += 3; } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); info.glass = P.length / 9; mesh(g, glassMat(), 'glass', false).renderOrder = 2; } yield;
@@ -162,8 +165,8 @@ export function createSite(ctx) {
       const [u, v] = farmL(cp.x, cp.z), d = gap(BOUNDS, u, v), f = d < FAR + (vf ? 20 : 0);
       if (f !== vf) { vf = f; group.visible = f; } if (!f) return;
       for (const l of lod) { const on = gap(l.r, u, v) < l.d + (l.on ? l.d * 0.06 : 0); if (on !== l.on) { l.on = on; l.m.visible = on; } }
-      let end = 0; for (const s of segs) { if (!s.far) s.on = gap(s.r, u, v) < s.d + (s.on ? s.d * 0.06 : 0); if (s.far || s.on) end = s.end; }
-      if (end !== walls.end) { walls.end = end; walls.G.setDrawRange(0, end); for (const s of segs) { const on = s.end <= end; if (on !== s.drawn) { s.drawn = on; if (walls.stops[s.name]) setStop(s.name, !on); if (s.name === 'detail') { near = on; signs.m.geometry.setDrawRange(0, on ? signs.n : signs.leaf); } } } }
+      let end = 0, start = -1; for (const s of segs) { if (!s.far) s.on = gap(s.r, u, v) < s.d + (s.on ? s.d * 0.06 : 0); if (s.head ? s.on : s.far) { if (start < 0) start = s.start; } if (!s.head && (s.far || s.on)) end = s.end; }
+      if (end !== walls.end || start !== walls.start) { walls.end = end; walls.start = start; walls.G.setDrawRange(start, end - start); for (const s of segs) { const on = s.end <= end && s.start >= start; if (on !== s.drawn) { s.drawn = on; if (walls.stops[s.name]) setStop(s.name, !on); if (s.name === 'detail') { near = on; signs.m.geometry.setDrawRange(0, on ? signs.n : signs.leaf); } } } }
       const nt = U.uNight.value; GLASS.color.lerpColors(G_DAY, G_NIGHT, nt); { const on = nt > 0.02 && d < 260; if (pools.visible !== on) pools.visible = on; if (on) POOL.color.setScalar(0.34 * nt); }
       if (rotor) rotor.rotation.z = -t * 0.9 - Math.sin(t * 0.21) * 1.1;
       if (stock) stock.flush(); if (crew) crew.frame(dt, near ? d : 999, cp);
