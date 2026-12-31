@@ -340,7 +340,7 @@ export default function create() {
     site: () => (site && !site.dead ? site : null),
     herd: () => herd,
     // אלבום החיות של מצלמת הטלפון (r8-goals): מי שמצויר עכשיו, עם הרגליים בעולם וגודל במטרים · photoShape(kind) — עותק של הדגם לצללית
-    photoList(x, z, r = 120) { if (!herd || !herd.sim.group.visible) return []; const S = { cow: [1.5, 2.4], sheep: [0.9, 1.1], goat: [0.85, 1], horse: [1.9, 2.2], donkey: [1.5, 1.7], hen: [0.42, 0.4], rooster: [0.55, 0.5], duck: [0.4, 0.45] }; return herd.sim.list.filter((a) => !a.hide).map((a) => { const [wx, wz] = farmW(a.u, a.v); return { kind: a.k, x: wx, y: a.y, z: wz, h: S[a.k][0], w: S[a.k][1] }; }).filter((q) => Math.hypot(q.x - x, q.z - z) < r); },
+    photoList(x, z, r = 120) { if (!herd || !herd.sim.group.visible) return []; const S = { cow: [1.5, 2.4], sheep: [0.9, 1.1], goat: [0.85, 1], horse: [1.9, 2.2], draft: [2.1, 2.4], donkey: [1.5, 1.7], hen: [0.42, 0.4], rooster: [0.55, 0.5], duck: [0.4, 0.45] }; return herd.sim.list.filter((a) => !a.hide).map((a) => { const [wx, wz] = farmW(a.u, a.v); return { kind: a.k, x: wx, y: a.y, z: wz, h: S[a.k][0], w: S[a.k][1] }; }).filter((q) => Math.hypot(q.x - x, q.z - z) < r); },
     photoShape: (kind) => { const g = herd && herd.sim.geo(kind), o = g && new THREE.BufferGeometry(); if (o) { o.setAttribute('position', g.attributes.position.clone()); o.setIndex(g.index.clone()); } return o; },
     riding: () => !!(herd && herd.cart.riding()), // נוסעים עכשיו בעגלה
     herdTodo: () => (herd ? herd.todo() : []), // לאפליקציה: מה מחכה לטיפול

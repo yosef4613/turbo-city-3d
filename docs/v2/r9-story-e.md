@@ -20,4 +20,4 @@
 - `node tests/jobs/loco.mjs --mode=long|express|glass [--bad]`
 - `node tests/r9/fountain_free.mjs` · `node tests/r9/dark_load.mjs` · `node tests/r9/grid.mjs --perf`
 
-![](r9-story-e/m46_heap.jpg) ![](r9-story-e/m49_drive.jpg) ![](r9-story-e/m49_horn.jpg) ![](r9-story-e/m50_play.jpg) ![](r9-story-e/m50_climax.jpg) ![](r9-story-e/m54_dark.jpg) ![](r9-story-e/m54_back.jpg) ![](r9-story-e/job_loco.jpg)
+![](r9-story-e/m46_heap.jpg) ![](r9-story-e/m46_taste.jpg) ![](r9-story-e/m49_drive.jpg) ![](r9-story-e/m49_horn.jpg) ![](r9-story-e/m50_play.jpg) ![](r9-story-e/m50_climax.jpg) ![](r9-story-e/m54_dark.jpg) ![](r9-story-e/m54_back.jpg) ![](r9-story-e/job_loco.jpg)
