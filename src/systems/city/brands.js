@@ -11,7 +11,7 @@ import { hash1 } from './geo.js';
 import { buildShopMap, brandInfo, BANNED } from './shops.js';
 import { drawExtraLogo, EXTRA } from './marks.js';
 import { decode } from './brands/decode.js';
-import { want, blit, settled, release, inTwo, deferred, ready, skipped } from './brands/pre.js';
+import { want, blit, settled, release, inTwo, deferred, ready } from './brands/pre.js';
 
 export const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
 
@@ -156,7 +156,7 @@ export function* wantLogos(signIds, boardIds) {
     yield;
   }
 }
-export { deferred as deferLogos, ready as readyLogos, skipped as skipLogos }; // ציור בשני מעברים תוך כדי המשחק (inside/labels.js)
+export { deferred as deferLogos, ready as readyLogos }; // ציור בשני מעברים תוך כדי המשחק (inside/labels.js)
 export { settled as logosSettled, release as releaseLogos };
 // מדבקת חלון הראווה: לוחית לבנה מעוגלת עם הלוגו (או הסימן הישן) ופס בצבע המותג
 export function drawDecal(g, id, x, y, w, h) {
