@@ -566,12 +566,6 @@ function hbGrid(T, U, V, f, a, off = 0, skip = null, uvf = null) {
     }
   }
 }
-// ספרה מפסים (שלט הקו): [x, y] מהפינה השמאלית התחתונה, w×h, עובי t
-const HBDIG = { 5: 'afgcd' };
-function hbDigit(put, ch, x, y, w, h, t) {
-  const m = y + h / 2, S = { a: [x, y + h - t, x + w, y + h], d: [x, y, x + w, y + t], g: [x, m - t / 2, x + w, m + t / 2], f: [x, m, x + t, y + h - t], b: [x + w - t, m, x + w, y + h - t], e: [x, y + t, x + t, m], c: [x + w - t, y + t, x + w, m] };
-  for (const k of HBDIG[ch]) put(...S[k]);
-}
 function g2busHull(h) {
   const { B, level: lv, info, glows, L, S } = h, P = B.shell, D = lv ? B.shell : B.detail, turbo = info.livery === 'turbo', o = info.ds.hull, M = (c, mr) => (lv ? { c: g2lin(c), m: 0 } : { c: g2lin(c), mr });
   const flat = (c, x) => ({ c: g2lin(c), m: 0, ...x }), PT = { c: [1, 1, 1], m: 1 }, INK = flat('#0a0b0d'), LOW = flat('#1b1d20'), ROOF = turbo ? flat('#15171b') : flat('#eef0ee'), DARKG = flat('#1d2731');
@@ -663,11 +657,11 @@ function g2busHull(h) {
   }
   // ---- הכיתוב: פס כהה עם מספר הקו והיעד. at(x, y) — x מימין לשמאל הצופה ----
   const sign = (f, x0, x1, y0, y1, dir, big = 1) => { // dir: הכיוון של "ימינה" בעיני הצופה
-    const hh = (y1 - y0) * 0.74, ym = (y0 + y1) / 2, wT = hh * 2.75 * big, cx = (x0 + x1) / 2, t0 = cx - wT / 2 - hh * 0.36;
+    const hh = (y1 - y0) * 0.74, ym = (y0 + y1) / 2, wT = hh * 2.75 * big, cx = (x0 + x1) / 2, t0 = cx - wT / 2 - hh * 0.7;
     const q = (T, a, b, c, d, m, uvf, off = 0.006) => hbGrid(T, uvf ? lin2(a, b, 4) : [a, b], [c, d], (x, y) => f(cx + dir * (x - cx), y), m, off, null, uvf);
     hbGrid(D, lin2(x0, x1, big > 1.2 ? 8 : 4), [y0, y1], f, M('#111317', [0, 0.5]), 0.003);
     q(B.lights, t0, t0 + wT, ym - hh / 2, ym + hh / 2, { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, (x, y) => decalUV('turboBus', 0.345 + ((x - t0) / wT) * 0.46, 0.035 + ((y - ym + hh / 2) / hh) * 0.235));
-    hbDigit((a, c, b, d) => q(B.lights, a, b, c, d, { c: g2lin('#ffd98a'), mr: [0, 0.3], g: g2LG.aux }), 5, t0 + wT + hh * 0.3, ym - hh * 0.44, hh * 0.5, hh * 0.88, hh * 0.13);
+{ const a = t0 + wT + hh * 0.28, w = hh * 1.15; q(B.lights, a, a + w, ym - hh * 0.44, ym + hh * 0.44, { c: g2lin('#a8752a'), mr: [0, 0.4], g: 13 }, (x, y) => [(x - a) / w, (y - ym) / (hh * 0.88) + 0.5]); } // מספר הקו — משתנה מרכב לרכב (materials.js · tcLineNo)
   };
   // ---- החזית: פגוש, מסכה שחורה, פנסים שקועים, שמשה קמורה ושלט קו מאחורי הזכוכית ----
   const yM = turbo ? 1.02 : 0.62, FW = [0, 0, -1], fr = (x0, x1, ys, m, off = 0, T = P, nx = 1) => hbGrid(T, lin2(x0, x1, nx), ys, Fx, m, off);
@@ -2316,7 +2310,7 @@ function g7cab(h) {
   const GU = 0.63, GY = [0.68, 1.46], LU = [0.67, 1.42], LY = [0.68, 1.06], full = !lv;
   const U = g7sym([...n3([0, GU], [0, GU, LU[0]], [0, 0.3, GU, LU[0], 0.8, 0.95]), ...CO]), V = n3([0.66, 1.08, 1.72, 2.48, 2.64, 2.67], [0.66, 0.68, 1.06, 1.46, 1.53, 1.72, 1.78, 2.42, 2.48, 2.6, 2.67], [0.66, 0.68, 0.87, 1.06, 1.46, 1.53, 1.72, 1.78, 2.1, 2.42, 2.48, 2.58, 2.64, 2.67]);
   g7cells(B, U, V, F, (u, y) => {
-    const m = Math.abs(u); if (lv === 2) return y > 1.72 && y < 2.48 && m < 1 ? DG : m < GU && y < 1.5 && y < 1.08 ? INK : PT;
+    const m = Math.abs(u); if (lv === 2) return y > 1.72 && y < 2.48 && m < 1 ? DG : m < GU && y < 1.08 ? INK : PT;
     if (m < GU && y > GY[0] && y < GY[1]) return full ? null : INK;
     if (full && m > LU[0] && m < LU[1] && y > LY[0] && y < LY[1]) return null;
     if (y > 1.53 && y < 1.72) return m < 1 ? INK : PT; // המסכה השחורה: מהגריל ועד השמשה
@@ -2363,7 +2357,7 @@ function g7cab(h) {
     }
     if (lv < 2) hbGrid(B.lights, [-0.26, 0.26], [0.455, 0.565], (x, y) => { const p = Fx(0.05, y)[0]; return [[x, y, p[2] - bo + (full ? 0.022 : -0.012)], FW]; }, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, 0, null, (x, y) => [(0.26 - x) / 0.52, (y - 0.455) / 0.11]);
   }
-  if (turbo && lv < 2) hbGrid(B.lights, g7lin(-0.26, 0.26, 4), [1.455, 1.715], F, { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, lv ? 0.022 : 0.012, null, (u, y) => decalUV('turbo', (0.26 - u) / 0.52, (y - 1.455) / 0.26));
+  if (turbo && lv < 2) hbGrid(B.lights, g7lin(-0.26, 0.26, 4), [1.475, 1.695], F, { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, lv ? 0.022 : 0.012, null, (u, y) => decalUV('turbo', 0.1 + ((0.26 - u) / 0.52) * 0.8, 0.1 + ((y - 1.475) / 0.22) * 0.8));
   if (full) {
     if (!turbo) hbGrid(D, g7lin(-1, 1, 8), [1.524, 1.536], F, SIL, 0.004);
     for (const s of [-1, 1]) { const q = (x, y, o) => { const p = Fx(x, y)[0]; return [p[0], p[1], p[2] - o]; }; D.sweep([q(s * 0.52, 1.59, 0), q(s * 0.53, 1.59, 0.045), q(s * 0.8, 1.59, 0.045), q(s * 0.81, 1.59, 0)], [0.012, 0.012, 0.012, 0.012], SIL, { seg: 5, ref: [0, 1, 0] }); } // ידיות לניקוי השמשה
@@ -2429,16 +2423,28 @@ function g7cab(h) {
     }
     B.lights.cbox(xm + s * 0.02, 2.28, zm - (cap ? 0.07 : 0.062), 0.13, 0.025, 0.02, 0.006, { c: lin('#e08a1a'), mr: [0.1, 0.2], g: s < 0 ? LG.indL : LG.indR });
   }
-  if (turbo && lv < 2) for (const s of [-1, 1]) hbGrid(B.lights, [0.55, 1.15], [1.16, 1.46], Sd(s), { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, lv ? 0.014 : 0.005, null, (d, y) => decalUV('turbo', s > 0 ? (1.15 - d) / 0.6 : (d - 0.55) / 0.6, (y - 1.16) / 0.3));
+  if (turbo) for (const s of [-1, 1]) hbGrid(B.lights, [0.55, 1.15], [1.16, 1.46], Sd(s), { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, lv ? 0.014 : 0.005, null, (d, y) => decalUV('turbo', s > 0 ? (1.15 - d) / 0.6 : (d - 0.55) / 0.6, (y - 1.16) / 0.3));
   // ---- הגב והתחתית ----
-  hbGrid(P, n3([-2, 2], [-2, 2], [-2, -1, 0, 1, 2]), n3([0.6, 2.58, 2.67], [0.6, 2.58, 2.67], [0.6, 1.5, 2.48, 2.58, 2.64, 2.67]), R, PT);
+  hbGrid(P, n3([-2, -1, 1, 2], [-2, -1, 1, 2], [-2, -1, 0, 1, 2]), n3([0.6, 2.58, 2.67], [0.6, 2.58, 2.67], [0.6, 1.5, 2.48, 2.58, 2.64, 2.67]), R, PT);
   if (full) for (const y of [1.0, 1.5, 2.0]) hbGrid(P, [-0.9, 0.9], [y, y + 0.05], R, flat('#1d2024'), 0.012);
   P.quad([-1.18, 0.36, z(0.25)], [1.18, 0.36, z(0.25)], [1.18, 0.36, z(dA - ra)], [-1.18, 0.36, z(dA - ra)], flat('#0b0c0d')); P.quad([-0.74, 0.6, z(dA - ra)], [0.74, 0.6, z(dA - ra)], [0.74, 0.6, z(L)], [-0.74, 0.6, z(L)], flat('#0b0c0d'));
 }
 const lerp7 = (a, b, t) => a + (b - a) * t;
 // השלדה: מיכל דלק, מצברים, מיכלי אוויר, מעקי צד, נועלי מכולה ופס פנסים. המכולה יושבת ב-CONT_DECK (systems/port/mesh.js): y ‏1.16, מרכז z ‏1.02, אורך 6.06
+function g7far(h) { // רמות 1–2: קורות פתוחות, מיכלים, כנפי בוץ ופנסים
+  const { B, info, level: lv } = h, { z0, z1, W, r } = truckPlan(info), P = B.shell, turbo = info.livery === 'turbo', near = lv === 1, f = (c) => ({ c: lin(c), m: 0 }), FR = f(turbo ? '#1d2024' : '#3b424a'), DK = f('#0f1113'), BM = turbo ? { c: [1, 1, 1], m: 1 } : f('#7d858c'), ALU = f('#aab1b7'), t = (info.tandem || 0) / 2;
+  for (const s of SIDES) {
+    P.box(s * W * 0.2, 0.88, (z0 + z1) / 2, 0.12, 0.3, z1 - z0 - 0.06, FR); P.box(s * (W / 2 - 0.34), 0.69, z0 + (s < 0 ? 1.25 : 1.0), 0.5, 0.48, s < 0 ? 2.3 : 1.75, s < 0 ? ALU : near ? f('#54595e') : DK);
+    if (near) { P.box(s * (W / 2 - 0.05), 0.55, z0 + 1.7, 0.03, 0.22, 3.1, ALU); for (const z of [info.zR - t, info.zR + t]) { P.box(s * (W / 2 - 0.3), Math.min(1.03, r * 2 + 0.06), z, 0.6, 0.04, r * 1.4, DK); P.box(s * (W / 2 - 0.3), r + 0.05, z + r + 0.1, 0.55, 0.55, 0.03, DK); } }
+    B.lights.quad([s * 0.98 - 0.14, 0.675, z1 + 0.055], [s * 0.98 + 0.14, 0.675, z1 + 0.055], [s * 0.98 + 0.14, 0.785, z1 + 0.055], [s * 0.98 - 0.14, 0.785, z1 + 0.055], { c: lin('#b3141c'), mr: [0.02, 0.26], g: LG.tail });
+    if (near) B.lights.quad([s * 0.74 - 0.08, 0.68, z1 + 0.055], [s * 0.74 + 0.08, 0.68, z1 + 0.055], [s * 0.74 + 0.08, 0.78, z1 + 0.055], [s * 0.74 - 0.08, 0.78, z1 + 0.055], { c: lin('#e08a1a'), mr: [0.1, 0.2], g: s < 0 ? LG.indL : LG.indR });
+  }
+  for (const z of [1.02 - 2.93, 1.02 + 2.93]) P.box(0, 1.075, z, 2.42, 0.15, 0.2, BM); if (near) for (const z of [0.02, 2.02]) P.box(0, 1.075, z, 1.5, 0.15, 0.12, FR);
+  P.box(0, 0.75, z1 - 0.01, 2.36, 0.22, 0.1, DK); backQuad(P, z1 + 0.045, -1.1, 1.1, 0.9, 0.97, f('#c9443e')); if (near) { P.box(0, 0.5, z1 - 0.06, 2.3, 0.13, 0.1, DK); backQuad(P, z1 - 0.005, -1.1, 1.1, 0.455, 0.545, f('#c9443e')); P.box(0, 1.54, z0 + 0.09, 2.1, 0.1, 0.05, f('#e8b51e')); P.box(-0.86, 1.72, z0 - 0.02, 0.3, 1.2, 0.12, DK);
+    hbGrid(B.lights, [-0.26, 0.26], [0.675, 0.785], (a, b) => [[a, b, z1 + 0.055], [0, 0, 1]], { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateR }, 0, null, (a, b) => [(a + 0.26) / 0.52, (b - 0.675) / 0.11]); }
+}
 function g7frame(h) {
-  if (h.level) return false; // רחוק — truckBackLod
+  if (h.level) { g7far(h); return true; }
   const { B, info, glows } = h, p = truckPlan(info), { z0, z1, W } = p, D = B.detail, P = B.shell, turbo = info.livery === 'turbo', zm = (z0 + z1) / 2, len = z1 - z0, Y = 1.16, f1 = (c) => ({ c: lin(c), m: 0 }), M = (c, mr) => ({ c: lin(c), mr });
   const FR = f1(turbo ? '#1d2024' : '#3b424a'), FD = f1('#16191c'), BEAM = turbo ? { c: [1, 1, 1], m: 1 } : f1('#7d858c'), DK = M('#1b1d20', [0, 0.62]), HOLE = M('#050607', [0, 0.85]);
   p.lid = Y - 0.13; truckChassis({ ...p, fb: 0.78 }, info, B, { guards: true, tanks: false });
