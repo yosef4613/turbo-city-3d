@@ -937,7 +937,7 @@ export function createGrowthWorld(ctx) {
   let fleetHeld = false, carsWait = 0;
   function mountCars() {
     if (!built || built.carsOn || --carsWait > 0) return;
-    const C2 = A('city'), L = C2 && C2.yardCars ? C2.yardCars(built.cars) : null;
+    const C2 = A('city'), L = C2 && C2.yardCars ? C2.yardCars('growth', built.cars) : null;
     if (!L) { carsWait = 15; return; }
     built.cars.forEach((c, i) => { c.h = L[i]; c.h0 = null; if (c.move && c.h) c.h.show(false); });
     built.carsOn = true;
@@ -1005,6 +1005,6 @@ export function createGrowthWorld(ctx) {
       }
       return false;
     },
-    dispose() { job = null; clear(); { const c = A('city'); if (c && c.yardCars) c.yardCars([]); } const R = A('render'); if (addedRoot && R && R.remove) R.remove(root); addedRoot = false; },
+    dispose() { job = null; clear(); { const c = A('city'); if (c && c.yardCars) c.yardCars('growth', []); } const R = A('render'); if (addedRoot && R && R.remove) R.remove(root); addedRoot = false; },
   };
 }

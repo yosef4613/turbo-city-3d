@@ -11,7 +11,7 @@ export const FLEET = ['turbo_truck', 'turbo_light', 'turbo_tow', 'turbo_heavytow
 export const BIG = new Set(['turbo_truck', 'turbo_light', 'turbo_tow', 'turbo_heavytow', 'turbo_ambulance', 'turbo_bus']); // הכלים הגדולים: הדגם הבינוני עד 90 מ'
 
 export function createYard({ set, env, kindFor, basis, park }) {
-  let cars = new Map(); // מפתח → { item, slot, ... }
+  const owners = new Map(); // בעל הרשימה ('growth', 'license') → Map: מפתח → { item, slot, ... }
   const pool = [];      // פריטים שהתפנו
   const keyOf = (c) => [c.type, c.color, c.x.toFixed(2), c.z.toFixed(2), c.heading.toFixed(3), c.y == null ? '' : c.y.toFixed(2), c.drive ? 1 : 0, c.move ? 1 : 0].join('|');
   function pose(x, y, z, h, flat) {
@@ -39,8 +39,9 @@ export function createYard({ set, env, kindFor, basis, park }) {
     q.hold = (on) => (q.slot ? park.hold(q.slot, on) : false);
     return q;
   }
-  // הרשימה המלאה של מה שעומד עכשיו. מי שכבר עומד — נשאר (בנייה מחדש של שלב לא נוגעת בו); מי שלא ברשימה — יורד
-  return (list, V = null) => {
+  // הרשימה המלאה של מה שעומד עכשיו אצל id. מי שכבר עומד — נשאר (בנייה מחדש של שלב לא נוגעת בו); מי שלא ברשימה — יורד
+  return (id, list, V = null) => {
+    const cars = owners.get(id) || new Map();
     const next = new Map(), out = [];
     for (const c of list) {
       const k = keyOf(c); let q = next.get(k) || cars.get(k);
@@ -48,7 +49,7 @@ export function createYard({ set, env, kindFor, basis, park }) {
       next.set(k, q || null); out.push(k);
     }
     for (const q of cars.values()) if (q) { if (q.slot) park.remove(q.slot, V); set.setOff(q.item, true); pool.push(q.item); }
-    cars = next;
-    return list.map((c, i) => { let q = cars.get(out[i]); if (!q) cars.set(out[i], q = make(c)); return q; });
+    owners.set(id, next);
+    return list.map((c, i) => { let q = next.get(out[i]); if (!q) next.set(out[i], q = make(c)); return q; });
   };
 }

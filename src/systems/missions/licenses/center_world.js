@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Geo, col } from '../../city/geo.js';
 import { K, makeMaterials } from '../../city/materials.js';
 import { StepBoard } from '../../city/growth/board.js';
-import { tree, hedge, planter, mast, tires, guest, curb } from '../../city/growth/yard.js';
+import { tree, hedge, planter, mast, tires, curb } from '../../city/growth/yard.js';
 import { txt } from '../../city/growth/art.js';
 import { PADS } from '../../../shared/pads.js';
 import { LOT, X, Z, STALLS, RAMP, CURB, STOPLINE, DOCK, TOWBAY, STATION, STRIP, CORRIDOR, CONES_MAX, EXAMINER } from './center_plan.js';
@@ -223,7 +223,8 @@ export function* buildYard(ctx) {
   { const u = 97.8, v = STOPLINE.v + 0.6, y = hy(u, v); k.cyl(fr, u, v, y, 0.05, 0.05, 2.7, 6, '#d9dde0'); const d = (g, w, h) => { g.clearRect(0, 0, w, h); const o = (r, c) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i * Math.PI) / 4; g.lineTo(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r); } g.fill(); }; o(w * 0.52, '#ffffff'); o(w * 0.47, '#c8202a'); txt(g, 'עצור', w / 2, h * 0.53, h * 0.36, w * 0.8, '#ffffff'); }; sign(u, v + 0.06, y + 1.95, 1, 1, d, 0, 256, [0.2, 0.5]); solid('stop', u - 0.1, v - 0.1, u + 0.1, v + 0.1, 3); }
   for (const [u, v] of [[22.4, 56], [59, 57.9], [101, 22], [101, 58], [5, 72], [87, 16.4]]) mast(k, fr, u, v, 9, 2);
   for (const [u, v, n] of [[101.6, 47.5, 4], [102.4, 48.1, 3], [101.8, 49, 5], [5.4, 58, 4], [6.2, 58.4, 3]]) tires(k, fr, u, v, n);
-  guest(k, fr, 67, 6, 0, 'hatch', '#c8312b'); guest(k, fr, 75, 6, Math.PI, 'sedan', '#e9ebec');
+  // (r9-realcars) הרכבים שביניהם חונים במבחן: הדגמים האמיתיים (city/street/yard_cars.js), וקבועים במקום
+  const cars = [[67, 6, 0, 'hatch', '#c8312b'], [75, 6, Math.PI, 'sedan', '#e9ebec']].map(([u, v, heading, type, color]) => { solid('car' + u, u - 0.95, v - 2.4, u + 0.95, v + 2.4, 1.5); return { x: X(u), z: Z(v), heading, type, color, y: hy(u, v) + 0.105 }; });
   yield;
   for (const [u, v, h, s] of [[2.4, 14, 5.5, 1], [6.6, 10.6, 5, 2], [1.4, 30, 5.2, 4], [1.4, 46, 5.8, 5], [1.5, 62, 5, 6], [27.6, 2.4, 4.6, 7], [53, 3.4, 5.2, 8], [53, 11, 4.8, 9]]) tree(k, fr, u, v, h, s);
   hedge(k, fr, 1.4, 4, 8.6, 4, 0.9, 0.9, 1); hedge(k, fr, 24.5, 1.3, 29, 1.3, 0.9, 0.8); hedge(k, fr, 56, 1.1, 82, 1.1, 0.9, 0.8, 1); hedge(k, fr, 6, 77, 100, 77, 0.8, 0.8, 1);
@@ -243,8 +244,8 @@ export function* buildYard(ctx) {
   return {
     group, cones, solids, pads, tris: Math.round((geo.count + gnd.count) / 3),
     decks: [[R.v0, R.v1, ry[0] + 0.06, ry[1]], [R.v1, R.v2, ry[1], ry[1]], [R.v2, R.v3, ry[1], ry[2] + 0.06]].map(([a, b, ya, yb]) => ({ ax: X(R.u), az: Z(a), bx: X(R.u), bz: Z(b), ya, yb, w: R.w })),
-    mount() { for (const p of pads) PADS.add(p); },
-    dispose() { for (const p of pads) PADS.delete(p); group.traverse((o) => { if (o.isMesh) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); if (signs.material.map) signs.material.map.dispose(); signs.material.dispose(); group.removeFromParent(); },
+    mount() { for (const p of pads) PADS.add(p); const C = ctx.api('city'); if (C.yardCars) C.yardCars('license', cars); },
+    dispose() { for (const p of pads) PADS.delete(p); const C = ctx.api('city'); if (C && C.yardCars) C.yardCars('license', []); group.traverse((o) => { if (o.isMesh) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); if (signs.material.map) signs.material.map.dispose(); signs.material.dispose(); group.removeFromParent(); },
   };
 }
 
