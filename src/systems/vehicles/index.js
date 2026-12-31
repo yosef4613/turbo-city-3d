@@ -18,7 +18,7 @@
 //   מתחלפות), ומודל ההגה של המקלדת (חד באיטי, יציב במהיר). בלי keys — סמנטיקה של נהג מחשב גם ברכב של השחקן:
 //   רוורס רק עם reverse: 1, בלם הוא תמיד בלם, וגבול ההגה הקבוע ש-traffic/police מחשבים לפיו.
 // doors(vid) → [{role:'driver'|'passenger', x,y,z, heading}] — נקודות העמידה ליד הדלתות בעולם (driver = שמאל).
-// setDoor(vid, 'left'|'right', 0..1) → bool — פתיחת הדלת הקדמית (אנימציה בשיידר; רק kind 'car'). מי שפותח — סוגר (0).
+// setDoor(vid, 'left'|'right'|'rearL'|'rearR', 0..1) → bool — פתיחת דלת (אנימציה בשיידר; false — אין דלת כזאת). מי שפותח — סוגר (0).
 // seat(vid, 'driver'|'passenger') → {x,y,z, eye:{x,y,z}} — המושב ונקודת העין במערכת המקומית של object3d(vid)
 //   (x ימינה, y למעלה מהקרקע, z אחורה; החרטום ב-‎-len/2).
 // setColor(vid, '#rrggbb'|number) — צבע המרכב (המוסך, קניית רכב). setSiren/setLights כמו בחוזה.
@@ -34,7 +34,7 @@ import { buildBoat } from './mesh_boat.js';
 import { lookOf, LOOK } from './geo.js';
 import { deser } from './geo_unpack.js';
 import { carPhoto } from './photo.js';
-import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS, setVehicleQuality, tuneLook } from './materials.js';
+import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS, setVehicleQuality, tuneLook, bindDoors, moveDoors, DOOR_MAX, DOOR_MAX_R } from './materials.js';
 import { tuneOf, styled, fitsOf } from './tune.js';
 import { createLiftShow } from './lift_show.js';
 import { derive, initDyn, place, stepFull, stepSimple, headingOfQ, waves } from './physics.js';
@@ -63,7 +63,7 @@ const KMH = 3.6;
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _s = new THREE.Vector3(1, 1, 1), _cam = new THREE.Vector3();
-const _qL = new THREE.Quaternion(), Z_AX = new THREE.Vector3(0, 0, 1);
+const _qL = new THREE.Quaternion(), Z_AX = new THREE.Vector3(0, 0, 1), X_AX = new THREE.Vector3(1, 0, 0);
 const LEAN_SIGN = -1;
 const _pm = new THREE.Matrix4(), _frus = new THREE.Frustum(), _sph = new THREE.Sphere();
 // הרכב בתוך חרוט הראייה? (כדור סביבו, עם שוליים — הצל של הגלגלים נופל גם קצת מחוץ לתמונה)
@@ -227,7 +227,7 @@ export default function create() {
     if (D.glowsMore) glows.ex = D.glowsMore;
     const g = {
       shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels,
-      sail: D.sail ? { geo: deser(D.sail.geo), pivot: D.sail.pivot } : null, S: null, door: D.door, doorHx: D.doorHx, flame: deser(D.flame), glowGeo: deser(D.glowGeo),
+      sail: D.sail ? { geo: deser(D.sail.geo), pivot: D.sail.pivot } : null, S: null, door: D.door, hinge: D.hinge, flame: deser(D.flame), glowGeo: deser(D.glowGeo),
     };
     if (info.kind !== 'boat') {
       const wk = wheelKey(info, lod);
@@ -263,7 +263,7 @@ export default function create() {
   const customOf = (c) => {
     if (!c) return null;
     const u = c.up || {}, up = { engine: u.engine | 0, tank: u.tank | 0, fishing: u.fishing | 0, elec: u.elec | 0, design: u.design | 0 };
-    return { stripe: c.stripe || null, up, key: `${c.stripe || ''}:${up.engine}${up.tank}${up.fishing}${up.elec}${up.design}` };
+    return { stripe: c.stripe || null, gel: c.gel || null, up, key: `${c.gel ? c.gel + '/' : ''}${c.stripe || ''}:${up.engine}${up.tank}${up.fishing}${up.elec}${up.design}` };
   };
   // כמו מהמפעל (פס וציוד) — הגאומטריה המשותפת של הדגם, שנבנתה ב-Worker
   const FACTORY = (info) => `${info.b.lv.stripe}:00${info.fish0 | 0}00`;
@@ -298,12 +298,12 @@ export default function create() {
   function customReady(info, c) {
     const id = baseOf(info.id), key = id + '|' + (c.st ? c.gkey : c.key);
     if (customCache.has(key) || ctx.sync || !geoW || geoW.dead || customBad.has(key)) return true;
-    if (!customAsked.has(key)) { customAsked.add(key); geoW.queue.unshift({ type: id, lod: false, key, custom: c.st || { stripe: c.stripe, up: c.up } }); geoW.done = false; geoW.pump(); }
+    if (!customAsked.has(key)) { customAsked.add(key); geoW.queue.unshift({ type: id, lod: false, key, custom: c.st || { stripe: c.stripe, gel: c.gel, up: c.up } }); geoW.done = false; geoW.pump(); }
     return false;
   }
   function adoptCustom(d) {
     const D = d.G, glows = D.glows; if (D.glowsMore) glows.ex = D.glowsMore;
-    if (!customCache.has(d.key)) keepCustom(d.key, { shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels, glowGeo: deser(D.glowGeo), door: D.door, doorHx: D.doorHx, flame: deser(D.flame), wheelGeo: deser(D.wheelGeo), sail: D.sail ? { geo: deser(D.sail.geo), pivot: D.sail.pivot } : null }, mkInfo(d.type));
+    if (!customCache.has(d.key)) keepCustom(d.key, { shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels, glowGeo: deser(D.glowGeo), door: D.door, hinge: D.hinge, flame: deser(D.flame), wheelGeo: deser(D.wheelGeo), sail: D.sail ? { geo: deser(D.sail.geo), pivot: D.sail.pivot } : null }, mkInfo(d.type));
     for (const v of list.values()) if (v.custom && v.vis && geoKey(v) === d.key) { if (v.custom.st) swapGeo(v); else redraw(v); }
   }
   const redraw = (v) => { disposeVisual(v); makeVisual(v); applyFrame(v, 1); };
@@ -374,7 +374,7 @@ export default function create() {
     let sail = null; // מפרש ומנור על ציר התורן — מסתובבים לפי הרוח (r5-boats)
     if (G.sail) { sail = new THREE.Mesh(G.sail.geo, detailMaterial(e)); sail.position.set(...G.sail.pivot); sail.castShadow = sail.receiveShadow = true; grp.add(sail); }
     let wheels = null;
-    if (G.wheelGeo) {
+    if (G.wheelGeo && info.id !== 'horse') {
       wheels = new THREE.InstancedMesh(wheelsOf(v, G, !near0), detailMaterial(e), info.tandem ? 6 : 4); // סרן אחורי כפול: 6 גלגלים, הפיזיקה — 4
       wheels.castShadow = true;
       wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -398,16 +398,11 @@ export default function create() {
       grp.add(flame);
     }
     const glassM = glass.material;
-    if (G.door) {
-      // ציר הדלת הקדמית: z בקצה הקדמי, x — רוחב הצד שם
-      const hz = G.door[0] - info.len / 2;
-      const hx = G.doorHx != null ? G.doorHx : G.S.section(G.door[0]).pts[9][0];
-      paint.userData.U.uDoor.value.set(hz, hx, 0, 0);
-      glassM.userData.U.uDoor.value.set(hz, hx, 0, 0);
-    }
+    bindDoors(G.hinge, paint, glassM, lightM);
     v.vis = { grp, shell, glass, detail, lights, glow, wheels, flame, paint, lightM, glowM, glassM, crank, lod: !near0, dents: [], burnt: false, _acc: 0.5 };
     if (!near0) detail.visible = false;
     if (v.roof) roofOn(v);
+    if (v.doors) moveDoors(paint, detail, v.doors);
     v.vis._acc = 0;
     // r6-cpu: החלקים יושבים בראשית של הקבוצה ולא זזים בתוכה — בלי חישוב מטריצה מקומית בכל פריים (updateMatrixWorld
     // עדיין מכפיל אותם במטריצה של הקבוצה)
@@ -423,6 +418,7 @@ export default function create() {
     if (v.info.kind === 'air') { air.disposeVisual(v); return; }
     if (v.driver === 'player') cockpit.off();
     root.remove(v.vis.grp);
+    if (v.doors) moveDoors(v.vis.paint, v.vis.detail, {}); // מחזיר את החומר למאגר
     if (v.vis.crank) v.vis.detail.material.dispose();
     v.vis.paint.dispose(); v.vis.lightM.dispose(); v.vis.glowM.dispose(); v.vis.glassM.dispose();
     if (v.vis.wheels) v.vis.wheels.dispose();
@@ -469,7 +465,7 @@ export default function create() {
   });
 
   function damage(v, amt) {
-    if (amt <= 0 || v.destroyed) return;
+    if (amt <= 0 || v.destroyed || v.ph.horse) return; // אף חיה לא נפגעת
     amt *= v.damageMul != null ? v.damageMul : 1; // setDamageMul (משימות: 0.3 בהדרכה)
     if (amt <= 0) return;
     const before = v.damage;
@@ -542,7 +538,7 @@ export default function create() {
     const v = {
       id, type, info, driver, color, livery, plate,
       controls: { ...ZERO }, damage: 0, destroyed: false, dents: [], upg: { engine: 0, brakes: 0, grip: 0, nitro: 0 },
-      sleep: false, still: 0, knockT: 0, tier: 'full', forced: null, siren: false, lightsMode: null, heading: 0, speed: 0,
+      sleep: false, still: 0, knockT: 0, tier: 'full', forced: null, siren: false, sirenQuiet: false, lightsMode: null, heading: 0, speed: 0,
       // r6-cpu: כל השדות שנוספו בדרך (בסדר שונה לכל רכב → עשרות "צורות" ב-V8, גישה מגה־מורפית, deopt של stepFull
       // וקופסה לכל מספר — ~30 ק"ב לצעד) — מראש, באותו סדר, ועם ערך מספרי לשדות המספריים
       moor: null, custom: null, // r5-boats: סירה קשורה (moor) · צבע פס ושדרוגים של סירה (setCustom)
@@ -767,7 +763,7 @@ export default function create() {
       const old = v.ph; v.ph = derive(v.info, v.upg); v.ph.comY = old.comY; v.ph.comZ = old.comZ;
       return true;
     },
-    // setCustom(vid, {stripe, up}) — צבע הפס והשדרוגים שרואים על הסירה; null — כמו מהמפעל
+    // setCustom(vid, {stripe, up, gel}) — gel: צבע הגוף במקום לבן (הסירה השחורה של גדעון) · צבע הפס והשדרוגים שרואים על הסירה; null — כמו מהמפעל
     setCustom(id, c) {
       const v = list.get(id);
       if (!v) return false;
@@ -949,7 +945,8 @@ export default function create() {
       const v = list.get(id);
       return v ? telInto(v, {}) : null;
     },
-    setSiren(id, on) { const v = list.get(id); if (v) v.siren = !!on && !!v.info.siren; },
+    /** quiet — האורות מהבהבים בלי צפירה (כבאית שעומדת ליד שריפה) */
+    setSiren(id, on, quiet = false) { const v = list.get(id); if (v) { v.siren = !!on && !!v.info.siren; v.sirenQuiet = !!quiet; } },
     setLights(id, on) { const v = list.get(id); if (v) v.lightsMode = on == null ? null : !!on; },
     // ---- תוספות (מעבר לחוזה; ראו הדיווח) ----
     state(id) { const g = api.get(id); return g ? { ...g, ...api.telemetry(id) } : null; },
@@ -974,12 +971,19 @@ export default function create() {
     // פתיחת דלת קדמית (0..1) — לאנימציית הכניסה/היציאה של player
     setDoor(id, side, amount) {
       const v = list.get(id);
-      if (!v || !v.vis || v.info.kind !== 'car') return false;
-      v.doors = v.doors || { left: 0, right: 0 };
-      v.doors[side === 'right' ? 'right' : 'left'] = Math.max(0, Math.min(1, Number(amount) || 0));
-      const a = 1.12;
-      for (const U of [v.vis.paint.userData.U, v.vis.glassM.userData.U]) { U.uDoor.value.z = v.doors.left * a; U.uDoor.value.w = v.doors.right * a; }
+      if (!v || !v.vis || v.info.form || v.info.kind === 'boat' || v.info.kind === 'air') return false;
+      const k = side === 'right' || side === 'rearL' || side === 'rearR' ? side : 'left', G = geoCache.get(v.type) || geomsFor(v.type, true);
+      if (!G.hinge || ((k === 'rearL' || k === 'rearR') && !G.hinge.r) || (k !== 'left' && v.info.kind === 'bus')) return false;
+      v.doors = v.doors || { left: 0, right: 0, rearL: 0, rearR: 0 };
+      v.doors[k] = Math.max(0, Math.min(1, Number(amount) || 0));
+      moveDoors(v.vis.paint, v.vis.detail, v.doors);
       return true;
+    },
+    // הדלת של הדגם (מקומי, לצד ימין): z/x הציר, z1 הקצה, hx/hy/hz הידית, max הזווית המלאה. null — אין דלת נפתחת
+    doorAt(id, side = 'left') {
+      const v = list.get(id); if (!v || v.info.form || v.info.kind === 'boat' || v.info.kind === 'air') return null;
+      const H = (geoCache.get(v.type) || geomsFor(v.type, true)).hinge, rear = side === 'rearL' || side === 'rearR', q = H && (side === 'left' || v.info.kind !== 'bus') && (rear ? H.r : H.f);
+      return q ? { ...q, max: rear ? DOOR_MAX_R : DOOR_MAX } : null;
     },
     // המושב (במערכת המקומית של object3d: x ימינה, y למעלה מהקרקע, z אחורה) ונקודת העין
     seat(id, which = 'driver') {
@@ -1011,6 +1015,7 @@ export default function create() {
     // (r6-bikes) הדוושות של האופניים — לרגלי הרוכב (player): זווית, ציר הארכובה (מקומי), רגל על הקרקע 0..1
     pedals(id, out = {}) {
       const v = list.get(id);
+      if (v && v.info.id === 'horse') { out.horse = true; out.a = v.crank; out.y = 0; out.z = 0; out.foot = 0; out.on = v.pedaling; out.kmh = Math.abs(v.speed) * 3.6; out.air = !v.onGround; out.vy = v.vel ? v.vel.y : 0; return out; }
       if (!v || v.info.id !== 'bicycle') return null;
       out.a = v.crank; out.y = v.info.r - 0.05; out.z = v.info.zR - 0.43; out.foot = v.footDown; out.on = v.pedaling; out.kmh = Math.abs(v.speed) * 3.6;
       return out;
@@ -1032,7 +1037,9 @@ export default function create() {
       if (!v) return [];
       const info = v.info, d = api.seat(id, 'driver');
       if (!d) return [];
-      const S0 = (k, q, door) => ({ id: k, x: q.x, y: q.y, z: q.z, door });
+      // open — הדלת שנפתחת (setDoor), dz — איפה עומדים לידה (מאחורי הקצה שלה)
+      const F = api.doorAt(id, 'left'), Q = api.doorAt(id, 'rearL'), way = (door, rear) => { const q = rear ? Q : F; return !door || !q ? {} : { open: rear ? (door === 'left' ? 'rearL' : 'rearR') : door, dz: q.z1 + 0.18 }; };
+      const S0 = (k, q, door) => ({ id: k, x: q.x, y: q.y, z: q.z, door, ...way(door, false) });
       if (info.form) {
         const out = [S0('driver', d, null)];
         if (info.form === 'bike' && info.seats >= 2) out.push({ id: 'pillion', x: 0, y: d.y + 0.06, z: d.z + 0.42, door: null });
@@ -1044,8 +1051,8 @@ export default function create() {
       if (info.kind === 'car' && info.seats >= 4 && !info.ds.feat.includes('vanBox') && info.h < 2.2) {
         const rz = d.z + (info.id === 'limo' ? 2.2 : info.len > 4.9 ? 1.0 : info.len < 4.1 ? 0.78 : 0.9);
         const rx = info.w * 0.24;
-        out.push({ id: 'rearL', x: -rx, y: d.y, z: rz, door: 'left' }, { id: 'rearR', x: rx, y: d.y, z: rz, door: 'right' });
-        if (info.seats >= 5 && info.w >= 1.75) out.push({ id: 'rearM', x: 0, y: d.y, z: rz, door: 'right' });
+        out.push({ id: 'rearL', x: -rx, y: d.y, z: rz, door: 'left', ...way('left', !!Q) }, { id: 'rearR', x: rx, y: d.y, z: rz, door: 'right', ...way('right', !!Q) });
+        if (info.seats >= 5 && info.w >= 1.75) out.push({ id: 'rearM', x: 0, y: d.y, z: rz, door: 'right', ...way('right', !!Q) });
       }
       return out;
     },
@@ -1114,7 +1121,7 @@ export default function create() {
     o.nitro = Math.round((v.nitro / v.ph.nitroCap) * 100) / 100; o.nitroOn = !!v.nitroOn; o.onGround = !!v.onGround; o.brake = Math.round(Math.max(0, Math.min(1, v.controls.brake || 0)) * 100) / 100;
     o.speed = v.speed; o.kmh = Math.round(Math.abs(v.speed) * KMH); o.drift = Math.round((v.beta * 180) / Math.PI); o.airborne = !!v.air;
     o.braking = v.controls.brake > 0.1; o.handbrake = !!v.controls.handbrake; o.damage = v.damage; o.inWater = !!v.inWater;
-    o.ev = !!v.info.ev; o.kind = v.info.kind; o.ship = v._shipN > 0; o.lights = lightsOn(v); o.siren = !!v.siren; o.tier = v.sleep ? 'sleep' : v.tier; o.redline = v.ph.redline;
+    o.ev = !!v.info.ev; o.kind = v.info.kind; o.ship = v._shipN > 0; o.lights = lightsOn(v); o.siren = !!v.siren && !v.sirenQuiet; o.tier = v.sleep ? 'sleep' : v.tier; o.redline = v.ph.redline;
     // סבב 4: נטיית המרכב במעלות — pitch חיובי = האף למעלה (עלייה), roll חיובי = הצד הימני גבוה יותר
     o.pitch = Math.round(Math.asin(Math.max(-1, Math.min(1, -2 * (v.q.y * v.q.z - v.q.w * v.q.x)))) * 573) / 10;
     o.roll = Math.round(Math.asin(Math.max(-1, Math.min(1, -2 * (v.q.x * v.q.y - v.q.w * v.q.z)))) * 573) / 10;
@@ -1141,6 +1148,7 @@ export default function create() {
     return autoLights;
   }
   function lightsOn(v) {
+    if (v.ph.horse) return false; // לסוס אין פנסים
     if (v.lightsMode != null) return v.lightsMode;
     return autoLightsNow();
   }
@@ -1711,6 +1719,13 @@ export default function create() {
         }
         _qL.setFromAxisAngle(Z_AX, LEAN_SIGN * v._lean);
         vis.grp.quaternion.multiply(_qL);
+        if (v.ph.horse) { // (r8-herd) הסוס, האוכף והרוכב יחד: נדנוד הדהירה, החזה למעלה בזינוק ולמטה בנחיתה. lift — הצל נשאר על הקרקע
+          const kv = Math.abs(v.speed), ga = Math.max(0, Math.min(1, (kv - 6) / 3)), air = !v.onGround, sn = Math.sin(v.crank), tgt = air ? Math.max(-0.22, Math.min(0.24, v.vel.y * 0.05)) : 0;
+          v._rear = (v._rear || 0) + (tgt - (v._rear || 0)) * Math.min(1, dtR * 9); if (!air) v._gy = vis.grp.position.y;
+          const up = air ? 0 : 0.02 * Math.min(1, kv / 3) * Math.abs(sn) + 0.05 * ga * Math.max(0, sn);
+          vis.grp.userData.lift = up + (air && v._gy !== undefined ? Math.max(0, Math.min(3, vis.grp.position.y - v._gy)) : 0); vis.grp.position.y += up;
+          const ti = vis.grp.userData.tilt = v._rear - (air ? 0 : ga * 0.055 * Math.sin(v.crank + 0.6)); vis.grp.quaternion.multiply(_qL.setFromAxisAngle(X_AX, ti));
+        }
       }
       if (vis.crank) vis.crank.value.x = v.crank;
       // רמת פירוט

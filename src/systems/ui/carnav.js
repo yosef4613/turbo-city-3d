@@ -286,14 +286,15 @@ export function createCarNav(U) {
   // ---- הבסיס: בשלבים, בקנבס אחורי ----
   function startBase() {
     const c = S.jobCam; c.x = S.x + Math.sin(S.h) * 34 / S.s; c.z = S.z - Math.cos(S.h) * 34 / S.s; c.s = S.s; S.jobNight = S.night; S.jobSea = S.sea;
-    S.job = drawBaseSteps(bk.g, U.map, c, S.night ? U.pal : DAY, { dpr: 1, roadScale: 1.15, buildings: false, roads: !S.sea });
+    S.job = drawBaseSteps(bk.g, U.map, c, S.night ? U.pal : DAY, { dpr: 1, roadScale: 1.15, buildings: false, roads: !S.sea, tiles: U.tiles, ahead: 160 });
+    S.jobRev = U.tiles ? U.tiles.rev : 0; S.jobStyle = U.mapStyleRev;
   }
   function stepBase(budget) {
     const t0 = performance.now();
     do {
       if (!S.job.next().done) continue;
       const c = S.jobCam, B = S.base, sw = fr; fr = bk; bk = sw;
-      B.x = c.x; B.z = c.z; B.s = c.s; B.night = S.jobNight; B.sea = S.jobSea; B.map = U.map; S.job = null; S.bases++;
+      B.x = c.x; B.z = c.z; B.s = c.s; B.night = S.jobNight; B.sea = S.jobSea; B.map = U.map; B.miss = c.miss; B.rev = S.jobRev; B.style = S.jobStyle; S.baseAge = 0; S.job = null; S.bases++;
       return;
     } while (!budget || performance.now() - t0 < budget);
   }
@@ -307,13 +308,13 @@ export function createCarNav(U) {
     frame(dt, x, z, h, kmh, wide, first, sea = false) {
       if (!U.map) return false;
       make();
-      S.x = x; S.z = z; S.h = h; S.kmh = kmh; S.age += dt; S.nightAge += dt; S.on = true;
+      S.x = x; S.z = z; S.h = h; S.kmh = kmh; S.age += dt; S.nightAge += dt; S.baseAge = (S.baseAge || 0) + dt; S.on = true;
       if (first || S.nightAge > 1) { S.nightAge = 0; S.night = !!U.time().night; }
       if (first || S.wide !== wide || S.sea !== sea) { if (S.sea !== sea) S.s = sea ? 0.24 : 0.72; S.wide = wide; S.sea = sea; S.streetAge = 9; S.stage = 0; S.age = TICK; }
       const to = (0.74 - 0.3 * Math.min(1, Math.max(0, kmh - 20) / 90)) * (sea ? 0.33 : 1); // במהירות — רואים רחוק יותר
       S.s += (to - S.s) * Math.min(1, dt * 1.2);
       const B = S.base;
-      if (!S.job && (B.map !== U.map || B.night !== S.night || B.sea !== S.sea || Math.abs(S.s / B.s - 1) > 0.14 || Math.hypot(x + Math.sin(h) * 34 / S.s - B.x, z - Math.cos(h) * 34 / S.s - B.z) * S.s > 44)) startBase();
+      if (!S.job && (B.map !== U.map || B.night !== S.night || B.sea !== S.sea || B.style !== U.mapStyleRev || (B.miss && U.tiles && U.tiles.rev !== B.rev && S.baseAge > 0.5) || Math.abs(S.s / B.s - 1) > 0.14 || Math.hypot(x + Math.sin(h) * 34 / S.s - B.x, z - Math.cos(h) * 34 / S.s - B.z) * S.s > 44)) startBase();
       if (first) { // נכנסו למבט: תמונה מלאה מיד (הבסיס — אם יש ישן קרוב, משתמשים בו עד שהחדש מוכן)
         if (Math.hypot(B.x - x, B.z - z) * S.s > 150 || B.sea !== S.sea) B.map = null;
         guide(); if (textDirty()) drawText(); compose(); S.stage = 0; S.age = 0;

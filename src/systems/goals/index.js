@@ -6,6 +6,8 @@
 import { fresh, restore, unlock, row, nearest, openSpecial, specialDone, isGold, golds, percent, SPECIAL_MUL, MAX_RANK } from './rules.js';
 import { createFacts } from './facts.js';
 import { collect } from '../ui/destinations.js';
+import { flightView } from '../../shared/flight_view.js';
+import { PORT } from '../../shared/portstate.js';
 
 const EVERY = 120, SLOW = 1200, STEP = 30; // צעדים של 1/60
 const JOB_ID = { race: 'racing', races: 'racing', towing: 'tow' };
@@ -46,11 +48,12 @@ export default function create() {
     const vid = call('player', 'vehicle') || null;
     if (vid !== last.vid) { last.vid = vid; last.boat = false; if (vid) { const v = call('vehicles', 'get', vid), sp = v && call('vehicles', 'spec', v.type); last.boat = !!(sp && sp.kind === 'boat'); if (v) mark('types', v.type); } last.x = NaN; }
     const d = Math.hypot(q.x - last.x, q.z - last.z); last.x = q.x; last.z = q.z;
-    if (d > 0.05 && d < 60) {
+    const carried = flightView.on || PORT.onFerry || (!vid && d > 9 * STEP / 60); // טיסה, מעבורת, רכבל: לא נסיעה, לא הליכה ולא שיא מהירות
+    if (d > 0.05 && d < 60 && !carried) {
       if (!vid) bump('walkM', d); else if (last.boat) bump('boatM', d);
       else { bump('driveM', d); if (wet()) bump('rainM', d); const t = ctx.clock.tod; if (t >= 1 && t < 4 && Math.abs(q.kmh || 0) > 15) bump('nightSec', STEP / 60); }
     }
-    if (vid && !last.boat) { const k = Math.abs(q.kmh || 0); if (k > (S.n.topKmh || 0) + 1) top('topKmh', Math.floor(k)); }
+    if (vid && !last.boat && !carried) { const k = Math.abs(q.kmh || 0); if (k > (S.n.topKmh || 0) + 1) top('topKmh', Math.floor(k)); }
     if (vid || tick % (STEP * 4)) return;
     for (const s of spots) if (Math.abs(s.x - q.x) < 6 && Math.abs(s.z - q.z) < 6) mark('places', s.g);
     if (S.seen.animals.length < 6) {

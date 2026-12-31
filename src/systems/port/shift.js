@@ -108,8 +108,10 @@ export function createShift({ ctx, sim, road, groundAt }) {
     };
     const stopAt = () => ({ x: LANE_OUT, z: req.z - cz(), h: 0 });
     const destStop = () => {
-      const D = dest.D;
-      return D.kind === 'bay' ? { x: D.x - cz(), z: D.face + DOOR_Z, h: -Math.PI / 2 } : D.kind === 'yard' ? { x: D.x, z: D.z, h: Math.atan2(D.ux, -D.uz) } : { x: D.d1 - DECK.z, z: D.face + DOOR_Z, h: -Math.PI / 2 };
+      const D = dest.D; if (D.kind === 'yard') return { x: D.x, z: D.z, h: Math.atan2(D.ux, -D.uz) };
+      // לאורך המחסן עומדים לשני הכיוונים: ה-GPS מגיע לפעמים מהצד השני, ופנייה לאחור עם משאית ברחוב הזה כמעט בלתי אפשרית
+      const s = Math.sin(t.h) > 0 ? 1 : -1;
+      return { x: D.kind === 'bay' ? D.x + s * cz() : D.d1 + s * DECK.z, z: D.face + DOOR_Z, h: s * Math.PI / 2 };
     };
     const api = {
       t, get box() { return box; }, get dest() { return dest ? dest.D : null; }, get req() { return !!req; }, get loading() { return !!L; },
@@ -119,7 +121,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
         if (req) return box;
         dest = list().find((d) => d.D.id === id) || list()[0];
         if (!dest) return null;
-        req = heavy ? sim.requestRoad('40', 2738) : sim.requestRoad();
+        req = heavy ? sim.requestRoad('40', 2738) : sim.requestRoad(); if (req) road.setRoom(11);
         const f = req && sim.find(req.num);
         box = f ? f.b : null;
         return box;
@@ -140,7 +142,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
           ready: () => !!me.cell || (okAt(q).ok && Math.abs(t.v) < 0.12),
           got(u) {
             if (me.cell) { me.cell.rsv--; sim.place(u, me.cell); return; } // בוטל בדרך — המכולה חזרה לערימה
-            t.cargo = u; u.truck = t; req = null; L = null; sfx('clank', t.x, 2, t.z);
+            t.cargo = u; u.truck = t; req = null; L = null; road.setRoom(0); sfx('clank', t.x, 2, t.z);
           },
         });
       },
@@ -175,7 +177,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
       },
       /** סוף / ביטול בכל מצב: הכול חוזר לפנקס */
       end() {
-        draws.delete(draw);
+        draws.delete(draw); road.setRoom(0);
         if (held) { held = null; try { V().carry(t.vid, null); } catch { /* */ } }
         if (req && !L) req.cancel();
         if (L && !t.cargo) { // המנוף כבר בדרך עם המכולה (או אל המכולה): מניח אותה במקום פנוי בערימה

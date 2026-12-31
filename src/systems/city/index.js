@@ -20,7 +20,7 @@ import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
 import { districtBoxes, districtIn, piersOf, pointInPoly, tileKeyOf } from '../../shared/roads_args.js';
 import { prepareRoadsSteps, buildRoadsSteps, relinkNet, ROAD_LIFT, CURB_H, BANK, BANK_W } from './roads.js';
 import { makeDeckFn, buildBridgesSteps, buildRail } from './bridges.js';
-import { buildBuildingsSteps } from './buildings.js';
+import { buildBuildingsSteps, takeLooks } from './buildings.js';
 import { buildLandmarksSteps } from './landmarks.js';
 import { buildAreasSteps, buildBlocksSteps, surfaceLift } from './areas.js';
 import { buildStreetMarks } from './street/marks.js';
@@ -635,6 +635,7 @@ export default function create() {
       const s = ctx && ctx.api('traffic').signal(nodeId);
       return s === 'red' || s === 'yellow' || s === 'green' ? s : 'green';
     },
+    roofLooks: () => (fb ? null : takeLooks()), // הגגות והקירות כפי שנבנו, פעם אחת — למפה הצבעונית (ui/map)
     buildingCount: () => (fb ? fb.api.buildingCount() : buildingIds.size),
     // גרסה 2 — החנויות של העיר (shops.js): המותג הקבוע של כל בניין, לשלט, לתפריט/לשם ולמפה.
     // shops() → [{ bid, brand, name, kind, place, district, x, z, biz, sign }] · shopAt(x, z, r=40) → החנות הקרובה או null
@@ -651,7 +652,7 @@ export default function create() {
     leftHas: (vid) => !!left && left.list().some((e) => e.vid === vid),
     parkedClear: (pts, r) => (props && props.parked && props.parked.keepClear ? props.parked.keepClear(pts, r) : 0),
     /** השלטים "בבעלות טורבו": אילו נכסים בבעלות (economy). מחזיר כמה שלטים רואים, או null כשאין עיר */
-    ownerSigns: (ids) => (props && props.ownerSigns ? props.ownerSigns(ids) : null),
+    ownerSigns: (ids, more, p) => (props && props.ownerSigns ? props.ownerSigns(ids, more, p) : null),
     parkedSlots: () => (props && props.parked ? props.parked.slots : []),
     parkedHold: (s, on) => (props && props.parked && props.parked.hold ? props.parked.hold(s, on) : false),
     // (r8-life) ריהוט הרחוב כמו שהוצב: [{ kind, x, z, y, ang, id }], ו"האם הוא עוד עומד" (לא נשבר)
@@ -1689,8 +1690,8 @@ export default function create() {
         if (M) M.add('city.landmarks', performance.now() - tm);
       }
     },
-    save: () => ({ ...(left ? { left: left.save() } : leftSave ? { left: leftSave } : {}), ...(props ? { broken: props.save() } : {}), ...(lm?.airport?.terminal?.save ? { terminal: lm.airport.terminal.save() } : terminalSave ? { terminal: terminalSave } : {}), ...(lm && lm.mall ? { mall: lm.mall.save() } : {}), ...(lm && lm.rooms ? { rooms: lm.rooms.save() } : roomsSave ? { rooms: roomsSave } : {}), ...(lm && lm.inside ? { inside: lm.inside.save() } : insideSave ? { inside: insideSave } : {}) }),
-    load(slice) { { const l = (slice && slice.left) || []; if (left) left.load(l); else leftSave = l; } if (props && slice && slice.broken) props.restore(slice.broken); if (lm?.airport?.terminal?.load) lm.airport.terminal.load(slice && slice.terminal); else terminalSave = (slice && slice.terminal) || null; if (lm && lm.mall) lm.mall.load((slice && slice.mall) || { bag: [] }); else mallSave = (slice && slice.mall) || null; /* שמירה בלי תיק — בלי הקניות של המשחק הקודם */ if (lm && lm.rooms) lm.rooms.load((slice && slice.rooms) || {}); else roomsSave = (slice && slice.rooms) || null; if (lm && lm.inside) lm.inside.load((slice && slice.inside) || { bag: [] }); else insideSave = (slice && slice.inside) || null; },
+    save: () => ({ ...(lm && lm.cablecar && lm.cablecar.cableTicket() ? { cable: lm.cablecar.cableTicket() } : {}), ...(left ? { left: left.save() } : leftSave ? { left: leftSave } : {}), ...(props ? { broken: props.save() } : {}), ...(lm?.airport?.terminal?.save ? { terminal: lm.airport.terminal.save() } : terminalSave ? { terminal: terminalSave } : {}), ...(lm && lm.mall ? { mall: lm.mall.save() } : {}), ...(lm && lm.rooms ? { rooms: lm.rooms.save() } : roomsSave ? { rooms: roomsSave } : {}), ...(lm && lm.inside ? { inside: lm.inside.save() } : insideSave ? { inside: insideSave } : {}) }),
+    load(slice) { if (lm && lm.cablecar) lm.cablecar.restoreTicket(slice && slice.cable); { const l = (slice && slice.left) || []; if (left) left.load(l); else leftSave = l; } if (props && slice && slice.broken) props.restore(slice.broken); if (lm?.airport?.terminal?.load) lm.airport.terminal.load(slice && slice.terminal); else terminalSave = (slice && slice.terminal) || null; if (lm && lm.mall) lm.mall.load((slice && slice.mall) || { bag: [] }); else mallSave = (slice && slice.mall) || null; /* שמירה בלי תיק — בלי הקניות של המשחק הקודם */ if (lm && lm.rooms) lm.rooms.load((slice && slice.rooms) || {}); else roomsSave = (slice && slice.rooms) || null; if (lm && lm.inside) lm.inside.load((slice && slice.inside) || { bag: [] }); else insideSave = (slice && slice.inside) || null; },
     snapshot() {
       if (fb) return { ...fb.snapshot(), mode: 'fallback-grid' };
       const c = props.count();

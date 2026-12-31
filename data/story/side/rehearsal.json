@@ -1,0 +1,730 @@
+{
+ "id": "rehearsal",
+ "name": "החזרה הגנרלית",
+ "giver": "ss_pir_solo",
+ "summary": "פרחי שמיים צריכים להגיע לאולפן של מרדכי, והנהג נתקע. נוהגים בעדינות: לא טוב לשיר עם שיהוק.",
+ "cast": {
+  "ss_pir_solo": {
+   "name": "הסולן",
+   "role": "הסולן של פרחי שמיים",
+   "voice": "Leda",
+   "style": "ילד בן אחת־עשרה, קול צלול, מנומס",
+   "gameVoice": {
+    "pitch": 262,
+    "range": 7,
+    "rate": 5.8,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "up"
+   },
+   "look": {
+    "height": 1.38,
+    "age": 11,
+    "build": {
+     "width": 0.92,
+     "belly": 0
+    },
+    "skin": "#e6b896",
+    "hair": {
+     "style": "short",
+     "color": "#3a281a"
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#f6f6f1",
+     "main": "#2a5cb4",
+     "trousers": "#161a2b",
+     "kippahSize": 0.9,
+     "kippahTilt": 0.2
+    },
+    "accessories": [
+     "kippah",
+     "peyot"
+    ],
+    "anim": {
+     "posture": 0.05,
+     "energy": 0.7,
+     "gesture": "lively"
+    },
+    "face": {
+     "smile": 1,
+     "cheeks": 0.75
+    }
+   }
+  },
+  "ss_pir_a": {
+   "name": "הגבוה בשורה",
+   "role": "זמר במקהלה",
+   "voice": "Puck",
+   "style": "ילד בן אחת־עשרה, קול צלול, מנומס",
+   "gameVoice": {
+    "pitch": 232,
+    "range": 7,
+    "rate": 5.8,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "up"
+   },
+   "look": {
+    "height": 1.5,
+    "age": 13,
+    "build": {
+     "width": 0.92,
+     "belly": 0
+    },
+    "skin": "#d9a982",
+    "hair": {
+     "style": "short",
+     "color": "#3a2718"
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#f6f6f1",
+     "main": "#2a5cb4",
+     "trousers": "#161a2b",
+     "kippahSize": 0.9,
+     "kippahTilt": 0.2
+    },
+    "accessories": [
+     "kippah",
+     "peyot"
+    ],
+    "anim": {
+     "posture": 0.05,
+     "energy": 0.7,
+     "gesture": "lively"
+    },
+    "face": {
+     "smile": 1,
+     "cheeks": 0.75
+    }
+   }
+  },
+  "ss_pir_b": {
+   "name": "הקטן בשורה",
+   "role": "זמר במקהלה",
+   "voice": "Leda",
+   "style": "ילד בן אחת־עשרה, קול צלול, מנומס",
+   "gameVoice": {
+    "pitch": 286,
+    "range": 7,
+    "rate": 5.8,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "up"
+   },
+   "look": {
+    "height": 1.27,
+    "age": 9,
+    "build": {
+     "width": 0.92,
+     "belly": 0
+    },
+    "skin": "#edc3a4",
+    "hair": {
+     "style": "short",
+     "color": "#7a5230"
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#f6f6f1",
+     "main": "#2a5cb4",
+     "trousers": "#161a2b",
+     "kippahSize": 0.9,
+     "kippahTilt": 0.2
+    },
+    "accessories": [
+     "kippah",
+     "peyot"
+    ],
+    "anim": {
+     "posture": 0.05,
+     "energy": 0.7,
+     "gesture": "lively"
+    },
+    "face": {
+     "smile": 1,
+     "cheeks": 0.75
+    }
+   }
+  },
+  "ss_pir_c": {
+   "name": "זמר עם משקפיים",
+   "role": "זמר במקהלה",
+   "voice": "Puck",
+   "style": "ילד בן אחת־עשרה, קול צלול, מנומס",
+   "gameVoice": {
+    "pitch": 250,
+    "range": 7,
+    "rate": 5.8,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "up"
+   },
+   "look": {
+    "height": 1.42,
+    "age": 12,
+    "build": {
+     "width": 0.92,
+     "belly": 0
+    },
+    "skin": "#dcae8c",
+    "hair": {
+     "style": "short",
+     "color": "#2f221a"
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#f6f6f1",
+     "main": "#2a5cb4",
+     "trousers": "#161a2b",
+     "kippahSize": 0.9,
+     "kippahTilt": 0.2
+    },
+    "accessories": [
+     "kippah",
+     "peyot"
+    ],
+    "anim": {
+     "posture": 0.05,
+     "energy": 0.7,
+     "gesture": "lively"
+    },
+    "glasses": {
+     "style": "round",
+     "color": "#2a2f3a"
+    },
+    "face": {
+     "smile": 1,
+     "cheeks": 0.75
+    }
+   }
+  },
+  "ss_pir_d": {
+   "name": "זמר בקצה השורה",
+   "role": "זמר במקהלה",
+   "voice": "Puck",
+   "style": "ילד בן אחת־עשרה, קול צלול, מנומס",
+   "gameVoice": {
+    "pitch": 244,
+    "range": 7,
+    "rate": 5.8,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "up"
+   },
+   "look": {
+    "height": 1.4,
+    "age": 12,
+    "build": {
+     "width": 0.92,
+     "belly": 0
+    },
+    "skin": "#c99673",
+    "hair": {
+     "style": "short",
+     "color": "#4a3020"
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#f6f6f1",
+     "main": "#2a5cb4",
+     "trousers": "#161a2b",
+     "kippahSize": 0.9,
+     "kippahTilt": 0.2
+    },
+    "accessories": [
+     "kippah",
+     "peyot"
+    ],
+    "anim": {
+     "posture": 0.05,
+     "energy": 0.7,
+     "gesture": "lively"
+    },
+    "face": {
+     "smile": 1,
+     "cheeks": 0.75
+    }
+   }
+  }
+ },
+ "police": false,
+ "start": {
+  "after": [
+   "m05"
+  ],
+  "at": {
+   "x": 1866,
+   "z": 1864.6,
+   "h": 0,
+   "label": "האוטובוס של המקהלה"
+  },
+  "hours": [
+   9,
+   17
+  ],
+  "clock": 0.4,
+  "hook": {
+   "char": "ss_pir_solo",
+   "shout": {
+    "id": "ss_rehearsal.01",
+    "char": "ss_pir_solo",
+    "text": "סליחה! אתה עם צוות טורבו? הנהג שלנו נתקע, והחזרה מתחילה עוד מעט!"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_rehearsal.02",
+    "char": "yosef",
+    "text": "איזו חזרה?"
+   },
+   {
+    "id": "ss_rehearsal.03",
+    "char": "ss_pir_solo",
+    "text": "פרחי שמיים. חזרה גנרלית אצל מרדכי, באולפן. האוטובוס פה, הילדים פה. רק אין מי שינהג."
+   },
+   {
+    "id": "ss_rehearsal.04",
+    "char": "ss_pir_b",
+    "text": "ואסור לבלום חזק. זה עושה לנו שיהוק באמצע השיר."
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "ride",
+   "type": "ss_busride",
+   "sign": [
+    "פרחי שמיים",
+    "♪"
+   ],
+   "hint": "הסע את המקהלה אל קול טורבו, בעדינות",
+   "label": "האוטובוס של המקהלה",
+   "from": {
+    "x": 1866,
+    "z": 1864.6,
+    "label": "האוטובוס של המקהלה"
+   },
+   "at": "radio_station",
+   "radius": 26,
+   "riders": [
+    "ss_pir_a",
+    "ss_pir_b",
+    "ss_pir_solo",
+    "ss_pir_c",
+    "ss_pir_d"
+   ],
+   "onDamage": {
+    "kind": "scene",
+    "lines": [
+     {
+      "id": "ss_rehearsal.08",
+      "char": "ss_pir_b",
+      "text": "היק!"
+     }
+    ]
+   },
+   "sayAt": [
+    {
+     "at": 0.12,
+     "kind": "scene",
+     "lines": [
+      {
+       "id": "ss_rehearsal.05",
+       "char": "ss_pir_c",
+       "text": "מי־מי־מי. סליחה, זה חימום. אנחנו עושים את זה גם ברמזורים."
+      }
+     ]
+    },
+    {
+     "at": 0.5,
+     "kind": "scene",
+     "lines": [
+      {
+       "id": "ss_rehearsal.06",
+       "char": "yosef",
+       "text": "ומה אתם שרים?"
+      },
+      {
+       "id": "ss_rehearsal.07",
+       "char": "ss_pir_solo",
+       "text": "שיר אחד, כל החודש. מרדכי אומר שכשנפסיק לספור, נתחיל לשיר."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "studio",
+   "type": "room",
+   "room": "radio",
+   "name": "קול טורבו",
+   "hint": "היכנס עם המקהלה לאולפן",
+   "inside": "לך אל האולפן, המקהלה מסתדרת בשורה",
+   "people": [
+    {
+     "char": "ss_pir_a",
+     "room": "studio",
+     "at": [
+      -0.9,
+      -11.15,
+      0
+     ]
+    },
+    {
+     "char": "ss_pir_b",
+     "room": "studio",
+     "at": [
+      0.05,
+      -11.15,
+      0
+     ]
+    },
+    {
+     "char": "ss_pir_solo",
+     "room": "studio",
+     "at": [
+      1.0,
+      -11.6,
+      0
+     ]
+    },
+    {
+     "char": "ss_pir_c",
+     "room": "studio",
+     "at": [
+      1.95,
+      -11.15,
+      0
+     ]
+    },
+    {
+     "char": "ss_pir_d",
+     "room": "studio",
+     "at": [
+      2.9,
+      -11.15,
+      0
+     ]
+    },
+    {
+     "char": "mordechai",
+     "use": "mordechai"
+    }
+   ],
+   "acts": [
+    {
+     "at": [
+      -2.3,
+      -10.9
+     ],
+     "room": "studio",
+     "r": 1.6,
+     "text": "לומר שלום למרדכי",
+     "hint": "היכנס לאולפן של מרדכי",
+     "lines": [
+      {
+       "id": "ss_rehearsal.09",
+       "char": "mordechai",
+       "text": "הגעתם! חמש דקות מוקדם. אצל מקהלה זה נקרא נס."
+      },
+      {
+       "id": "ss_rehearsal.10",
+       "char": "mordechai",
+       "text": "יוסף, תן לי יד. המיקרופונים מכוונים אליי, ואני הרבה יותר גבוה מהם."
+      }
+     ]
+    },
+    {
+     "at": [
+      -0.45,
+      -12.85
+     ],
+     "room": "studio",
+     "r": 1.3,
+     "text": "להוריד את המיקרופון הימני",
+     "hint": "כוון את המיקרופון הימני לגובה הילדים",
+     "sec": 2.6,
+     "doing": "מסובבים את הזרוע",
+     "pose": "turn",
+     "sfx": "clank",
+     "flag": "mic1",
+     "lines": [
+      {
+       "id": "ss_rehearsal.11",
+       "char": "ss_pir_b",
+       "text": "עכשיו הוא בדיוק מול הפה. קודם הוא היה מול הכיפה."
+      }
+     ],
+     "hide": [
+      "mAh"
+     ],
+     "show": [
+      "mAl"
+     ]
+    },
+    {
+     "at": [
+      2.3,
+      -12.85
+     ],
+     "room": "studio",
+     "r": 1.3,
+     "text": "להוריד את המיקרופון השמאלי",
+     "hint": "כוון את המיקרופון השמאלי",
+     "sec": 2.6,
+     "doing": "מסובבים את הזרוע",
+     "pose": "turn",
+     "sfx": "clank",
+     "lines": [
+      {
+       "id": "ss_rehearsal.12",
+       "char": "ss_pir_d",
+       "text": "אחת, שתיים. שומעים אותי בקצה?"
+      }
+     ],
+     "hide": [
+      "mBh"
+     ],
+     "show": [
+      "mBl"
+     ]
+    },
+    {
+     "at": [
+      1.0,
+      -12.6
+     ],
+     "room": "studio",
+     "r": 1.2,
+     "text": "לבחור איפה המיקרופון הראשי",
+     "hint": "בחר איפה עומד המיקרופון הראשי",
+     "choice": {
+      "flag": "mic",
+      "q": "איפה עומד המיקרופון הראשי?",
+      "options": [
+       {
+        "id": "solo",
+        "label": "קרוב לסולן",
+        "lines": [
+         {
+          "id": "ss_rehearsal.13",
+          "char": "mordechai",
+          "text": "קרוב לסולן. יפה. ככה ישמעו כל נשימה שלו."
+         }
+        ]
+       },
+       {
+        "id": "all",
+        "label": "באמצע, לכל השורה",
+        "lines": [
+         {
+          "id": "ss_rehearsal.14",
+          "char": "mordechai",
+          "text": "באמצע, לכולם. יפה. ככה שומעים שורה, לא ילד אחד."
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "at": [
+      -2.3,
+      -12.3
+     ],
+     "room": "studio",
+     "r": 1.5,
+     "text": "להקשיב לחזרה",
+     "hint": "עמוד בצד והקשב לחזרה",
+     "film": "pir_rehearsal",
+     "lines": [
+      {
+       "id": "ss_rehearsal.15",
+       "char": "mordechai",
+       "text": "זהו. את זה אני רוצה לשמוע בכיכר העיר, מול כולם."
+      },
+      {
+       "id": "ss_rehearsal.16",
+       "char": "ss_pir_solo",
+       "text": "מול כולם? כמה זה כולם?"
+      },
+      {
+       "id": "ss_rehearsal.17",
+       "char": "mordechai",
+       "text": "כולם. ואני אעמוד עם הגב אליהם, אז תסתכלו רק עליי."
+      },
+      {
+       "id": "ss_rehearsal.18",
+       "char": "ss_pir_b",
+       "text": "יוסף, תבוא גם אתה? תעמוד מקדימה. ככה נדע שיש מי שיחזיר אותנו."
+      }
+     ],
+     "show": [
+      "mainS",
+      "mainA"
+     ]
+    }
+   ],
+   "props": [
+    {
+     "id": "mAh",
+     "prop": {
+      "kind": "mic_stand",
+      "h": 1.68,
+      "label": "המיקרופון"
+     },
+     "at": [
+      -0.45,
+      -12.25,
+      3.1416
+     ],
+     "y": 0,
+     "room": "studio"
+    },
+    {
+     "id": "mAl",
+     "prop": {
+      "kind": "mic_stand",
+      "h": 1.18,
+      "label": "המיקרופון"
+     },
+     "at": [
+      -0.45,
+      -12.25,
+      3.1416
+     ],
+     "y": 0,
+     "room": "studio",
+     "hidden": true
+    },
+    {
+     "id": "mBh",
+     "prop": {
+      "kind": "mic_stand",
+      "h": 1.68,
+      "label": "המיקרופון"
+     },
+     "at": [
+      2.45,
+      -12.25,
+      3.1416
+     ],
+     "y": 0,
+     "room": "studio"
+    },
+    {
+     "id": "mBl",
+     "prop": {
+      "kind": "mic_stand",
+      "h": 1.18,
+      "label": "המיקרופון"
+     },
+     "at": [
+      2.45,
+      -12.25,
+      3.1416
+     ],
+     "y": 0,
+     "room": "studio",
+     "hidden": true
+    },
+    {
+     "id": "mainS",
+     "prop": {
+      "kind": "mic_stand",
+      "h": 1.16,
+      "label": "המיקרופון"
+     },
+     "at": [
+      1.0,
+      -12.15,
+      3.1416
+     ],
+     "y": 0,
+     "room": "studio",
+     "hidden": true,
+     "if": "mic=solo"
+    },
+    {
+     "id": "mainA",
+     "prop": {
+      "kind": "mic_stand",
+      "h": 1.42,
+      "label": "המיקרופון"
+     },
+     "at": [
+      1.0,
+      -12.75,
+      3.1416
+     ],
+     "y": 0,
+     "room": "studio",
+     "hidden": true,
+     "if": "mic=all"
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 600
+ },
+ "done": [
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
+    {
+     "id": "ss_rehearsal.19",
+     "char": "mordechai",
+     "text": "קיבלתי היום באולפן חזרה גנרלית של פרחי שמיים. אני לא מגלה מתי ההופעה. אני רק אומר: תשמרו ערב פנוי.",
+     "note": "בשידור"
+    }
+   ]
+  }
+ ],
+ "world": [
+  {
+   "id": "signS",
+   "prop": {
+    "kind": "sign_post",
+    "text": "פרחי שמיים",
+    "sub": "שקט. סולן מתאמן."
+   },
+   "at": {
+    "poi": "radio_station",
+    "off": [
+     4,
+     2
+    ]
+   },
+   "if": [
+    "done",
+    "mic=solo"
+   ]
+  },
+  {
+   "id": "signA",
+   "prop": {
+    "kind": "sign_post",
+    "text": "פרחי שמיים",
+    "sub": "שקט. כולם מתאמנים."
+   },
+   "at": {
+    "poi": "radio_station",
+    "off": [
+     4,
+     2
+    ]
+   },
+   "if": [
+    "done",
+    "mic=all"
+   ]
+  }
+ ]
+}

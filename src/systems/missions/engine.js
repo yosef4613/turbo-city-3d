@@ -2,11 +2,12 @@
 // רכבי המשימה (נוצרים מחדש אם נעלמו), פעולות (SCHEMA: msg/call/radio/money/unlock/set_flag), שמירה.
 // כללי חוויה: משימה לא מתחילה מעצמה · עד משימת סיפור אחת + 4 משימות צד זמינות · בלי הצפת הודעות (comms) ·
 // מקום נגיש בלבד (places.js מצמיד לכביש) · הסיפור לא נשבר (כל משימה ניתנת לחידוש מנקודת הביקורת).
+import { cueOn } from '../../core/walkdoor.js';
 import { HANDLERS, requirement, riders, fmtTime } from './steps.js';
 import { REAL, realEnd, realState, sceneHands, leftSave, leftLoad } from './actions/real.js';
 import { KIT } from './actions/kit.js';
 import { dockPose } from './dock.js';
-import { ambientTick, ambientReset, ambientSave, ambientLoad, sceneryReset } from './actions/stage.js'; // התפאורה של פרקים 5–6
+import { ambientTick, ambientReset, ambientSave, ambientLoad, sceneryReset, festInfo, festGuide } from './actions/stage.js'; // התפאורה של פרקים 5–6
 import { ROLES, asGroup, normalizeDef, setStageSource } from './story.js';
 import { resolvePlace, toRoad, heb } from './places.js';
 import { buildPath, buildCourse, alongRoads } from './routes.js';
@@ -222,6 +223,7 @@ export function createEngine(ctx, story, acts) {
     }
     if (!opts.driver || opts.driver === 'none') pose = besideCars(pose, type);
     if (!vid) vid = api('vehicles').spawn(type, pose, { driver: opts.driver || 'none', color: opts.color ?? R.color, livery: R.livery }) || null;
+    if (vid && R.custom) { try { api('vehicles').setCustom(vid, R.custom); } catch { /* צבע הגוף בלבד */ } }
     if (vid) roleLast.set(role, vid);
     return vid;
   }
@@ -627,7 +629,7 @@ export function createEngine(ctx, story, acts) {
     actionDown: () => !!(ctx.input && ctx.input.down && ctx.input.down('action')), // החזקת מקש הפעולה (התקנה)
     axis: (a) => (ctx.input && ctx.input.axis ? ctx.input.axis(a) : 0), // ההגה של השחקן (במות: רכב שמאט במים)
     nf: (n) => nfmt.format(n),
-    tod: () => ctx.clock.tod, clock: () => ctx.clock.t, quality: () => ctx.settings.get('quality'),
+    tod: () => ctx.clock.tod, day: () => ctx.clock.day, clock: () => ctx.clock.t, quality: () => ctx.settings.get('quality'),
     setFlag: (name, v) => setFlag(name, v), flag: (name) => flags[name],
     kit: KIT, // עזרי הפעולות לקובצי הפרקים (actions/ch*.js)
   };
@@ -690,6 +692,7 @@ export function createEngine(ctx, story, acts) {
   // השליטה נעולה (סרטון, סצנה של פרק): אין מה לרמוז. בתוך מבנה השליטה היא של ההולך בפנים — לא נעול. נעילה שנתקעה — player/rescue.js
   const locked = () => { const P = api('player'), ui = api('ui'); return !!(ui.isCine && ui.isCine()) || !!(P.controlEnabled && !P.controlEnabled() && !guard.building()); };
   const guide = createGuide({
+    need: () => { const g = gate(); return g ? g.need : ''; },
     api, E, M: () => M, H: (s) => HANDLERS[s.type] || HANDLERS.drive_to, target: () => currentTarget(), objective: () => currentObjective(), pos: () => pos || readPos(), cur: () => REAL.cur(),
   });
   // ההנחיה של המקש במרכז המסך, והחץ על הדבר הבא: בתוך מבנה — תמיד (שם אין עמוד אור), בחוץ — רק למי שתקוע
@@ -698,7 +701,7 @@ export function createEngine(ctx, story, acts) {
   function guideTick(dt) {
     const ui = api('ui');
     if (!ui.pointer) return;
-    const busy = !M || !M.step || M.introWait || cutting || !!npcConv || director() || (M.st && (M.st.cine || M.st.seq)) || locked();
+    const busy = !M || !M.step || M.introWait || cutting || !!npcConv || director() || (M.st && (M.st.cine || M.st.seq)) || locked() || (ui.isOpen && ui.isOpen() === 'phone'); // הטלפון פתוח: F בוחר בו, ולא "F — קח את המגדש"
     // סצנה מסתירה את ההוראה, חוץ מרגע שבו השחקן צריך לפעול: מקש בתחילת ההוראה ("F — משוך בחוט", "A/D — בחר מזח") או מיני־משחק (צלילה)
     const ph = (M && M.st && M.st.phase) || '', doit = !!(M && M.step && M.obj && !M.introWait && (KEY_FIRST.test(M.obj) || (/^mini/.test(ph) && !/scene|show|end|lost|shake/.test(ph))));
     if (doit !== actShown && typeof document !== 'undefined') { const r = document.querySelector('.tcui'); if (r) { actShown = doit; if (doit) r.dataset.act = '1'; else delete r.dataset.act; } }
@@ -706,7 +709,7 @@ export function createEngine(ctx, story, acts) {
     const room = api('city').rooms ? api('city').rooms() : null;
     if (ui.missionFoot) { const rq = M && M.step && requirement(M.step, M.st); ui.missionFoot(!!M && (!!(rq && rq.foot) || /^mini_/.test((M.st && M.st.phase) || ''))); }
     if (k) ui.missionPrompt({ keys: [k.key], text: k.text, over: !(room && room.inside && room.inside()) });
-    else if (!busy && near && !comms.busy()) ui.missionPrompt({ keys: ['F'], text: 'מה עכשיו? לשאול את ' + (/[a-z]/i.test(comms.charName(near)) ? 'האיש' : comms.charName(near)), small: true });
+    else if (!busy && near && !cueOn() && !comms.busy()) ui.missionPrompt({ keys: ['F'], text: 'מה עכשיו? לשאול את ' + (/[a-z]/i.test(comms.charName(near)) ? 'האיש' : comms.charName(near)), small: true });
     else ui.missionPrompt(null);
     const loud = goals.loud(), inside = !busy && guide.me().room, q = !busy && (loud || inside) ? guide.point() : null;
     if (q || shownPtr) ui.pointer(q ? { ...q, loud } : null);
@@ -994,6 +997,7 @@ export function createEngine(ctx, story, acts) {
     // עבודה חדשה — תמיד מההתחלה, לא מאמצע המשמרת הקודמת
     const want = opts.from ?? (defs.has(def.id) ? resume[def.id] ?? 0 : 0);
     const from = stepFrom(def, def.steps[want] ? want : 0) % def.steps.length;
+    const resumed = !opts.pose && (opts.from != null || resume[def.id] != null); // המשך אחרי טעינה (guard.js) או משימה שהופסקה
     delete resume[def.id];
     retry = null;
     M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false, answered: flow.ringing() };
@@ -1007,7 +1011,7 @@ export function createEngine(ctx, story, acts) {
       const ch = story.chapters.find((c) => c.num === chapter);
       ctx.emit('story:chapter', { chapter, title: ch ? ch.name : '' });
     }
-    ctx.emit('mission:started', { id: def.id, title: def.title, chapter: def.chapter || 0, kind: def.kind, retry: !!opts.pose });
+    ctx.emit('mission:started', { id: def.id, title: def.title, chapter: def.chapter || 0, kind: def.kind, retry: !!opts.pose, resumed });
     prefetchCast(def);
     if (def.kind === 'job' || def.kind === 'race' || def.kind === 'photo') ctx.emit('job:started', { job: def.job || def.kind, id: def.id });
     // "נסה שוב" (r2-unstuck): קודם מזיזים את השחקן לתחילת השלב, ורק אז נכנסים לשלב — נקודת הביקורת החדשה נרשמת שם
@@ -1517,7 +1521,7 @@ export function createEngine(ctx, story, acts) {
     const dist = qd.distance || 0;
     const dmg = (lr.dmg || 0) / 100;
     return api('economy').jobQuote(def.job, {
-      distance: dist, dist, timeLimit: qd.timeLimit || 0, time: qd.timeLimit || 0,
+      distance: dist, dist, timeLimit: qd.payTime || qd.timeLimit || 0, time: qd.payTime || qd.timeLimit || 0,
       timeLeft: lr.timeLeft, damage: dmg, smooth: Math.max(0, Math.min(1, 1 - dmg * 1.5)),
       district: drop ? (api('world').district(drop.x, drop.z) || {}).id || null : null, x: drop ? drop.x : null, z: drop ? drop.z : null,
     });
@@ -1658,13 +1662,16 @@ export function createEngine(ctx, story, acts) {
   // ההנחיה על המסך (checkPrompt) לפי אותו סדר
   const SWAP_S = 4, SOON_S = 12;
   let jobAsk = null; // {id, t, m} — העבודה שמחכה ל-G שוב; m — המשימה שהתחילה במקומה (או null — הסיפור עוד לא התחיל)
-  const callFirst = () => storyAvail.find((a) => !a.at && a.kind === 'story' && !a.resume) || null;
+  let swapped = null; // הסיפור שהוחלף בעבודה ב-G שוב: כשהעבודה נגמרת או מתבטלת, G באותו סמן מחזיר אליו (קודם G פתח שם עבודה אחרי עבודה)
+  const callFirst = () => storyAvail.find((a) => !a.at && a.kind === 'story' && (!a.resume || a.id === swapped)) || null;
   function storySoon() { if (!flowOn) return null; const n = storyNext(); return n && n.state === 'soon' && n.inSec <= SOON_S ? n : null; }
   const startOffer = (o) => start(o.id, o.def && !defs.has(o.id) ? { def: o.def } : {});
+  let gAt = -9; // הלחיצה הקודמת על G: מי שלוחץ מהר שוב ושוב לא מחליף את הסיפור בעבודה בלי לשים לב
   function pressG() {
+    const calm = t - gAt > 0.7; gAt = t;
     if (cutting) return false; // ההחשכה של מעבר בסיפור: עוד רגע המשימה מתחילה
-    if (M && jobAsk && jobAsk.m === M && t - jobAsk.t > 0.5 && t - jobAsk.t < SWAP_S) {
-      const id = jobAsk.id; jobAsk = null;
+    if (M && jobAsk && jobAsk.m === M && calm && t - jobAsk.t < SWAP_S) {
+      const id = jobAsk.id; jobAsk = null; swapped = M.id;
       abort(true); refreshAvailability();
       const o = offers.find((x) => x.id === id);
       return o ? startOffer(o) : false;
@@ -1855,12 +1862,13 @@ export function createEngine(ctx, story, acts) {
   // שגיאה בקוד של שלב אחד לא מפילה את כל המשימות (קודם: גיבוי, וכל הסיפור נעלם עד טעינה מחדש).
   // שלוש שגיאות באותו שלב — מתחילים אותו מחדש; ואם גם אז — הוא נחשב שהושלם. הכול נרשם ומודפס.
   const softErrs = new Map(); // חלק → כמה שגיאות
-  function part(name, fn) { try { return fn(); } catch (err) { const n = (softErrs.get(name) || 0) + 1; softErrs.set(name, n); if (n === 1) console.error(`[missions] שגיאה ב"${name}" — שאר המשימות ממשיכות:`, err); return undefined; } }
+  function part(name, fn) { try { return fn(); } catch (err) { const n = (softErrs.get(name) || 0) + 1; softErrs.set(name, n); if (n === 1 && ctx.noteError) ctx.noteError(name, err); if (n === 1) console.error(`[missions] שגיאה ב"${name}" — שאר המשימות ממשיכות:`, err); return undefined; } }
   const crashes = { m: null, i: -1, n: 0, again: false };
   let testBreak = 0; // לבדיקה בלבד (missions._break): כמה צעדים ייפלו
   function stepCrash(err) {
     const at = M ? M.index : -1;
     if (crashes.m !== M || crashes.i !== at) { crashes.m = M; crashes.i = at; crashes.n = 0; crashes.again = false; }
+    if (crashes.n === 0 && ctx.noteError) ctx.noteError('step ' + (M && M.step ? M.step.id : '—'), err);
     if (crashes.n++ === 0) console.error('[missions] שגיאה בשלב ' + (M && M.step ? M.step.id : '—') + ':', err);
     if (!M || crashes.n < 3) return;
     crashes.n = 0;
@@ -2061,6 +2069,7 @@ export function createEngine(ctx, story, acts) {
     // r8-clear: מה עושים עכשיו ואיפה — למי ששואלים אותו בתוך מבנה (city/rooms/kit_run.js), ולבדיקות
     guide: () => (M && M.step && !M.introWait ? { stepId: M.step.id, objective: currentObjective(), answer: guide.answer(), point: guide.point(), where: guide.where(), near: guide.near() } : null),
     available: () => [...storyAvail, ...offers].map((a) => ({ id: a.id, poi: typeof a.def.start.at === 'string' && !a.resume ? a.def.start.at : null, x: a.at ? a.at.x : null, z: a.at ? a.at.z : null, title: a.def.title, kind: a.kind })),
+    festival: festInfo, // ההופעה בכיכר (r8-pirchei): מה קורה בה עכשיו, או null
     active() {
       if (!M) return null;
       if (!M.step) {
@@ -2088,6 +2097,7 @@ export function createEngine(ctx, story, acts) {
       return out;
     },
     start: (id, opts = {}) => start(id, opts),
+    roadEnv: () => env(), // רשת הכבישים והמים — להפתעות הדרך (life/road.js), בלי לבנות אותה פעמיים
     // תקציר המשימה לכרטיס ההוראות (ui/help): בלי id — המשימה הפעילה. קריאה בלבד
     brief(id) {
       let def = null;
@@ -2231,6 +2241,7 @@ export function createEngine(ctx, story, acts) {
     const p = pos || readPos();
     const out = { starts: [], target: null, next: null, items: [], pages: side.visiblePages(p, 160), sparks: side.visiblePages(p, 650), ramps: side.visibleRamps(p, 260) };
     if (!M) {
+      { const w = festGuide(); if (w) out.starts.push({ ...w, kind: 'side', color: '#ffcf5a' }); } // ערב הופעה: אל הבמה
       for (const a of [...storyAvail, ...offers]) if (a.at && Math.abs(a.at.x - p.x) < 900 && Math.abs(a.at.z - p.z) < 900) {
         out.starts.push({ x: a.at.x, z: a.at.z, title: a.def.title, kind: a.kind, color: a.kind === 'story' ? chapterColor(a.def.chapter) : a.kind === 'race' ? '#f2a33a' : a.kind === 'photo' ? '#f4f4f0' : a.kind === 'side' ? '#c58af0' : '#3ccf8e' });
       }

@@ -116,6 +116,8 @@ export function createDriver(env) {
         const q = c[i], r = q.s - q.len / 2;
         // נצמדים ימינה (index: sqzT): מי שעומד ליד קו האמצע, ויש מקום לעבור לידו — לא תופס את הנתיב
         if (sq && q.pseudo && !q.zeb && q.lat != null && Math.abs(q.v) < 1.5 && 1.2 - q.lat > (q.wid + a.wid) / 2 + 0.15) continue;
+        // הכבאית: כלי שעומד בצד, ויש מקום לעבור לידו — לא תופס את הנתיב
+        if (a && a.halt && q.pseudo && !q.zeb && q.lat != null && Math.abs(q.lat) > (q.wid + a.wid) / 2 + 0.1) continue;
         if (r < free && !me(a, q)) free = r;
       }
     }
@@ -148,9 +150,12 @@ export function createDriver(env) {
     return free;
   }
   const behindMe = (h, a) => !!a && h.lane === a.lane && h.s < a.s;
+  const hot = { a: null, node: -1, group: -1, step: -99 }; // הצומת שהכבאית עומדת להיכנס אליו
   function tryAcquire(a, c, dEnd, from) {
     if (holds(a, c)) return true;
     from = from || L[c.from];
+    // כבאית עם צפירה מתקרבת לצומת הזה מרחוב אחר: מי שעוד יכול לעצור נותן לה לעבור (hot נכתב ב-control של הכבאית)
+    if (hot.a && step - hot.step < 5 && c.node === hot.node && !a.halt && from.group !== hot.group && c.node >= 0 && dEnd > (a.v * a.v) / (2 * 3.2) + 0.5) { a.jrr = 'junction'; return false; }
     // רמזור
     if (from.sig && !a.ignoreSig) {
       const sg = net.signals[from.sig.s];
@@ -159,7 +164,7 @@ export function createDriver(env) {
       if (st === 'yellow' && dEnd > (a.v * a.v) / (2 * 3.2) + 1.0) { a.jrr = 'signal'; return false; }
     }
     // מעבר חצייה על המחבר (קו העצירה לפניו): מישהו חוצה או מחכה לחצות — לא נכנסים לצומת, אלא אם כבר אי אפשר לעצור
-    if (c.pedStep >= step - 1 && dEnd > (a.v * a.v) / (2 * 3.4) + 0.2) { a.jrr = 'ped'; return false; }
+    if ((a.halt ? c.pedHard : c.pedStep) >= step - 1 && dEnd > (a.v * a.v) / (2 * 3.4) + 0.2) { a.jrr = 'ped'; return false; }
     // לא מזמינים צומת לפני הרכב שלפניי בנתיב (שעדיין מחכה): אחרת הוא מחכה לי ואני לו — מעגל
     const fc = from.cars;
     if (fc) for (let i = 0; i < fc.length; i++) {
@@ -391,6 +396,7 @@ export function createDriver(env) {
   }
   // בכיכר: לאן יוצאים (קבוצת היציאה)
   function chooseRingExit(a, R, fromGroup) {
+    if (a.halt && a.halt.D) { let g = null, bd = Infinity; for (const p of R.ports) if (p.type === 'X' && p.conn != null) { const T = L[L[p.conn].to], d = a.halt.D[T.id]; if (d < bd) { bd = d; g = T.group; } } if (g != null) return g; }
     optN = 0;
     for (let pi = 0; pi < R.ports.length; pi++) {
       const p = R.ports[pi];
@@ -410,6 +416,17 @@ export function createDriver(env) {
     }
     return pickWeighted();
   }
+  function haltTurn(a, ln) {
+    const D = a.halt.D; let best = null, bd = Infinity, exit = null;
+    for (let i = 0; i < ln.next.length; i++) {
+      const c = L[ln.next[i]]; if (c.kind !== 'conn' || c.busOnly) continue;
+      if (c.entryRing >= 0) { const P = net.rings[c.entryRing].ports; for (let k = 0; k < P.length; k++) { const q = P[k]; if (q.type !== 'X' || q.conn == null) continue; const T = L[L[q.conn].to], d = 60 + D[T.id]; if (d < bd && T.group !== (ln.group ^ 1)) { bd = d; best = c; exit = T.group; } } } else {
+        const d = c.L + D[c.to] + (c.minR == null || c.minR >= a.wb / 0.55 + 1 ? 0 : c.minR < 6.6 ? 900 : 90) + (c.blocked ? 900 : 0); if (d < bd) { bd = d; best = c; exit = null; }
+      }
+    }
+    if (exit != null) { a.ringFor = best.entryRing; a.ringLaps = 0; a.ringExitG = exit; }
+    return best;
+  }
   function successor(a, ln, depth) {
     if (ln.kind === 'conn') return L[ln.to];
     if (ln.kind === 'ring') {
@@ -420,6 +437,8 @@ export function createDriver(env) {
       if (P.type === 'X' && P.conn != null && a.ringExitG != null && L[L[P.conn].to].group === a.ringExitG) return L[P.conn];
       return cont;
     }
+    // הכבאית (halt.D — המרחק מכל נתיב עד השריפה, fire_spot.js): הפנייה שמהנתיב הזה מגיעה הכי מהר
+    if (a.halt && a.halt.D) { const c = haltTurn(a, ln); if (c) return c; }
     // כביש
     let want;
     if (ln.group === a.lane.group) {
@@ -573,6 +592,7 @@ export function createDriver(env) {
             if (g > 0.9) continue;
           }
           if (c.zeb) {
+            if (c.soft && a.halt) continue; // צפירה: מי שמחכה על השפה מחכה עוד רגע
             // מעבר חצייה: עוצרים לפניו. "רך" (מישהו מחכה / עוד לא הגיע לנתיב שלי) — רק מי שיכול לעצור בנוחות, או שכבר החליט
             const g = rel - c.len / 2 - front;
             if (g < -0.6) continue;
@@ -583,9 +603,9 @@ export function createDriver(env) {
           }
           // איפה שהשחקן יהיה בעוד רגע (רכה): רק מי שעוד יכול לעצור לפני כן. מי שכבר קרוב — ממשיך ומפנה, לא נעמד בדרכו
           if (c.pseudo && c.soft && rel - c.len / 2 - front < (a.v * a.v) / 9 + 1.5) continue;
-          if (c.pseudo && c.lat != null && Math.abs(c.lat - (a.lat || 0)) > (c.wid + a.wid) / 2 + (a.sqzT > 0 ? 0.15 : 0.7)) continue;
+          if (c.pseudo && c.lat != null && Math.abs(c.lat - (a.lat || 0)) > (c.wid + a.wid) / 2 + (a.sqzT > 0 || a.halt ? 0.15 : 0.7)) continue;
           // מאחורי שחקן שעומד משאירים עוד 4.5 מ' — מרחק שממנו אפשר לסטות ולעקוף בלי לגעת בו
-          considerLead(rel - c.len / 2 - front - (c.pseudo && c.ref === 'player' && Math.abs(c.v) < 0.5 && !a.overtake && !(a.sqzT > 0) && !a.tight ? (Math.cos(env.focus.h - a.h) > 0.5 ? 4.5 : FACE_M) : 0), c.vAlong != null ? c.vAlong : c.v, c, c.pseudo ? 'pseudo' : 'car');
+          considerLead(rel - c.len / 2 - front - (c.pseudo && c.ref === 'player' && Math.abs(c.v) < 0.5 && !a.overtake && !(a.sqzT > 0) && !a.tight && !a.halt ? (Math.cos(env.focus.h - a.h) > 0.5 ? 4.5 : FACE_M) : 0), c.vAlong != null ? c.vAlong : c.v, c, c.pseudo ? 'pseudo' : 'car');
           break;
         }
       }
@@ -910,6 +930,14 @@ export function createDriver(env) {
     if (a.reason !== 'junction' && a.reason !== 'signal' && a.reason !== 'space' && a.reason !== 'yield') a.waitT = 0;
     // אוטובוס: עוצר בתחנה
     if (a.bus || a.haul) { const ba = env.hooks.busAcc(a, v, v0, p); if (ba < acc) { acc = ba; if (a.bus) { a.reason = 'dwell'; a.blockAgent = null; } } } // haul — משאית מכולות (systems/port/road.js)
+    if (a.halt && a.ignoreSig) { let b = ln.L - a.s; for (let i = 0; i < a.path.length && b < 60; i++) { const q = a.path[i]; if (q.kind === 'conn') { hot.a = a; hot.node = q.node; hot.group = i ? a.path[i - 1].group : ln.group; hot.step = step; break; } b += q.L; } }
+    // עוצר במקום קבוע ונשאר שם (halt: הכבאית והניידת ליד השריפה)
+    if (a.halt) {
+      let d = 1e9;
+      if (ln.group === a.halt.group && ln.kind === 'road') d = a.halt.s - a.s;
+      else { let b = ln.L - a.s; for (let i = 0; i < a.path.length; i++) { const q = a.path[i]; if (q.group === a.halt.group && q.kind === 'road') { d = b + a.halt.s; break; } b += q.L; } }
+      if (d < horizon + 12) { const ha = d < 0.3 ? -4 : idm(v, v0, d + p.s0 - 0.2, v, p); if (ha < acc) { acc = ha; a.reason = 'dwell'; a.blockAgent = null; } }
+    }
     if (a.behavior === 'follow' && a.goal) { const gdx = a.goal.x - a.x, gdz = a.goal.z - a.z, dg = Math.sqrt(gdx * gdx + gdz * gdz); if (dg < 40) { const ff = idm(v, v0, Math.max(0.1, dg - 14), v, p); if (ff < acc) acc = ff; } }
     if (a.shakenT > 0) acc = Math.min(acc, -4);
     a.acc = acc;
@@ -1006,6 +1034,7 @@ export function createDriver(env) {
     nbScan(ln.ghosts, s, a);
   }
   function preferred(ln, a) {
+    if (a.halt && a.halt.D) { const D = a.halt.D, me = D[ln.id]; return !(ln.left >= 0 && D[ln.left] < me - 12) && !(ln.right >= 0 && D[ln.right] < me - 12); }
     if (a.want == null) return true;
     for (let i = 0; i < ln.next.length; i++) {
       const c = L[ln.next[i]];

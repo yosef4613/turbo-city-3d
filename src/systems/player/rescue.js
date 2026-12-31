@@ -188,7 +188,7 @@ export function createRescue({ exitNow }) {
     dead: 'הסירה הושבתה · R — גרירה ותיקון',
   };
   const isBoat = (vid) => { const V = A('vehicles'), q = V.get(vid), sp = q && V.spec(q.type); return !!sp && sp.kind === 'boat'; };
-  let shipT = 0;
+  let shipT = 0, lingerT = 0;
   // r7: הגיעו למזח והמשימה אומרת "צא מהרכב" — לא שולחים בחזרה למים פתוחים (m23, m20)
   const toLand = () => { try { const a = A('missions').active(); return !!a && a.need === 'foot'; } catch { return false; } };
   function setHint(kind, boat) {
@@ -317,7 +317,7 @@ export function createRescue({ exitNow }) {
     cool = COOLDOWN;
     underT = 0; buildT = 0; stuckT = 0; wetT = 0;
     lastUnstuck = { reason, x: Math.round(x), z: Math.round(z), vid: vid || null };
-    const msg = vid && isBoat(vid) ? MSG_BOAT : MSG[reason];
+    const V = A('vehicles'), msg = vid && isBoat(vid) ? MSG_BOAT : vid && V.isTool && V.isTool(vid) ? 'המלגזה הייתה תקועה — הוזזה למקום פנוי' : MSG[reason];
     if (msg) A('ui').toast(msg, { kind: 'info', ms: 3000 });
     ctx.emit('player:unstuck', lastUnstuck);
   }
@@ -480,7 +480,7 @@ export function createRescue({ exitNow }) {
         const upY = Number.isFinite(tm.upY) ? tm.upY : 1;
         const tilt = Math.abs(tm.roll || 0) > 55 || Math.abs(tm.pitch || 0) > 55 || upY < 0.55;
         const flipped = upY < 0.3 || ((Math.abs(tm.roll || 0) > 70 || Math.abs(tm.pitch || 0) > 70) && Math.abs(v.speed) < 1);
-        const pushing = (inp.down('up') || inp.down('down')) && Math.abs(v.speed) < 0.6;
+        const pushing = (inp.down('up') || inp.down('down')) && Math.abs(v.speed) < 0.6 && v.type !== 'horse'; // סוס מול גדר לא תקוע: מסתובב במקום, הולך אחורה או קופץ
         const stuck = dead || tilt || pushing || (!boat && tm.onGround === false && Math.abs(v.speed) < 0.3);
         stuckT = stuck ? stuckT + step : 0;
         // בתוך בניין (גז בלי תזוזה, המרכז בתוך קופסת בניין) — 3 שנ'
@@ -492,7 +492,10 @@ export function createRescue({ exitNow }) {
         shipT = boat && tm.ship && Math.abs(v.speed) < 2.5 ? shipT + step : 0;
         if (shipT >= 0.75 && !dead && !tilt && !toLand()) setHint('ship', true);
         else if (stuckT >= STUCK_T || (flipped && stuckT >= TILT_HINT)) setHint(dead ? 'dead' : tilt ? 'tilt' : 'stuck', boat);
-        else if (!stuck) setHint(null);
+        else if (!stuck) { // עזבו את הגז כדי ללחוץ R: ההנחיה נשארת עוד 4 שנ' כל עוד לא זזו (קודם נעלמה תוך רבע שנייה, ו-R החליף תחנת רדיו)
+          if (!(hint === 'stuck' && !boat && Math.abs(v.speed) < 0.6 && (lingerT += step) < 4)) setHint(null);
+        }
+        if (stuck) lingerT = 0;
       } else { stuckT = 0; buildT = 0; setHint(null); }
     } else {
       setHint(null); stuckT = 0;
