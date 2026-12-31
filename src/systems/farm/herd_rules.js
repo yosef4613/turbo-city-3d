@@ -2,7 +2,8 @@
 // חיה אף פעם לא מתה, לא חולה ולא נעלמת: מי שלא בא — מוצא תוצרת אחת שמחכה, ומי שהאכיל והשקה מקבל עד פי שלושה. בלי רבייה ובלי שחיטה.
 // השעון — של החווה (rules.js): שנייה אמיתית = שנייה, ושינה מקדמת דקה בשעון כשנייה.
 export const PEN_IDS = ['cows', 'sheep', 'horses', 'hens', 'ducks'];
-export const PEN_OF = { cow: 'cows', sheep: 'sheep', goat: 'sheep', horse: 'horses', donkey: 'horses', hen: 'hens', rooster: 'hens', duck: 'ducks' };
+export const PEN_OF = { cow: 'cows', sheep: 'sheep', goat: 'sheep', horse: 'horses', draft: 'horses', donkey: 'horses', hen: 'hens', rooster: 'hens', duck: 'ducks' };
+export const PULLS = { horse: 5.2, draft: 4.6, donkey: 3.8 }; // מי מושך את העגלה (ומקבל הברשה), ומהירות — מ'/ש'
 export const EMPTY_SEC = 900;     // אבוס או שוקת מלאים מספיקים לרבע שעה
 export const BRUSH_SEC = 900;     // כמה זמן סוס או חמור נשארים מוברשים
 // good — התוצרת · sec — כל כמה זמן · base — בלי טיפול · more — תוספת מלאה למי שאכל ושתה
@@ -12,7 +13,7 @@ export const GIVES = {
 };
 export const ANIMALS = {
   cow: { name: 'פרה', many: 'פרות', price: 900, max: 6, start: 3 }, sheep: { name: 'כבשה', many: 'כבשים', price: 420, max: 8, start: 4 }, goat: { name: 'עז', many: 'עיזים', price: 380, max: 6, start: 3 },
-  horse: { name: 'סוס', many: 'סוסים', price: 1800, max: 4, start: 2 }, donkey: { name: 'חמור', many: 'חמורים', price: 950, max: 4, start: 2 },
+  horse: { name: 'סוס', many: 'סוסים', price: 1800, max: 4, start: 2 }, draft: { name: 'סוס עבודה', many: 'סוסי עבודה', price: 2400, max: 2, start: 0 }, donkey: { name: 'חמור', many: 'חמורים', price: 950, max: 4, start: 2 },
   hen: { name: 'תרנגולת', many: 'תרנגולות', price: 90, max: 14, start: 6 }, rooster: { name: 'תרנגול', many: 'תרנגולים', price: 0, max: 1, start: 1 }, duck: { name: 'ברווז', many: 'ברווזים', price: 110, max: 8, start: 4 },
 };
 export const KIND_LIST = Object.keys(ANIMALS);
@@ -45,7 +46,7 @@ export function createHerdRules() {
   // הצמר חוזר בהדרגה: כבשה נראית גזוזה עד חצי הדרך
   const shorn = (a) => a.kind === 'sheep' && a.t < GIVES.sheep.sec * 0.5 && a.cut === true;
   function fill(pen, what) { const p = S.pens[pen]; if (!p) return false; p[what] = 1; S.n[what === 'food' ? 'fed' : 'watered']++; return true; }
-  const room = (kind) => ANIMALS[kind].max - of(kind).length;
+  const room = (kind) => { const free = ANIMALS[kind].max - of(kind).length; return kind === 'horse' || kind === 'draft' ? Math.max(0, Math.min(free, 4 - of('horse').length - of('draft').length)) : free; }; // ארבעה תאים לסוסים, משני הסוגים
   function add(kind) { if (!ANIMALS[kind] || room(kind) <= 0) return null; const used = new Set(of(kind).map((a) => a.i)); let i = 0; while (used.has(i)) i++; const a = mk(kind, i); S.list.push(a); S.n.bought++; return a; }
   /** מה מחכה לטיפול: [{ pen, what: 'food'|'water'|'eggs'|'milk'|'shear'|'brush', n }] */
   function todo() {
@@ -54,10 +55,10 @@ export function createHerdRules() {
     const m = many((a) => (a.kind === 'cow' || a.kind === 'goat') && ready(a)); if (m) L.push({ pen: many((a) => a.kind === 'cow' && ready(a)) ? 'cows' : 'sheep', what: 'milk', n: m });
     const w = many((a) => a.kind === 'sheep' && ready(a)); if (w) L.push({ pen: 'sheep', what: 'shear', n: w });
     for (const p of PEN_IDS) for (const q of ['food', 'water']) if (!(p === 'ducks' && q === 'water') && S.pens[p][q] < 0.15) L.push({ pen: p, what: q, n: 1 });
-    const b = many((a) => (a.kind === 'horse' || a.kind === 'donkey') && !brushed(a)); if (b) L.push({ pen: 'horses', what: 'brush', n: b });
+    const b = many((a) => PULLS[a.kind] && !brushed(a)); if (b) L.push({ pen: 'horses', what: 'brush', n: b });
     return L;
   }
-  const save = () => ({ v: 1, clock: Math.round(S.clock), cart: S.cart ? 1 : 0, pens: Object.fromEntries(PEN_IDS.map((p) => [p, [Math.round(S.pens[p].food * 1000) / 1000, Math.round(S.pens[p].water * 1000) / 1000]])), list: S.list.map((a) => [a.kind, a.i, Math.round(a.t), Math.round(a.care), a.brush > -1e8 ? Math.round(a.brush) : null, a.cut ? 1 : 0, ...(a.kind === 'horse' ? [Number.isInteger(a.look) ? a.look : null, a.nm || null, a.out ? [Math.round(a.out.x * 10) / 10, Math.round(a.out.z * 10) / 10, Math.round(a.out.h * 100) / 100] : null, a.riding ? 1 : 0] : [])]), n: { ...S.n } });
+  const save = () => ({ v: 1, clock: Math.round(S.clock), cart: S.cart ? 1 : 0, pens: Object.fromEntries(PEN_IDS.map((p) => [p, [Math.round(S.pens[p].food * 1000) / 1000, Math.round(S.pens[p].water * 1000) / 1000]])), list: S.list.map((a) => [a.kind, a.i, Math.round(a.t), Math.round(a.care), a.brush > -1e8 ? Math.round(a.brush) : null, a.cut ? 1 : 0, ...(a.kind === 'horse' || a.kind === 'draft' ? [Number.isInteger(a.look) ? a.look : null, a.nm || null, a.out ? [Math.round(a.out.x * 10) / 10, Math.round(a.out.z * 10) / 10, Math.round(a.out.h * 100) / 100] : null, a.riding ? 1 : 0] : [])]), n: { ...S.n } });
   function load(d) {
     reset(); if (!d || typeof d !== 'object' || !Array.isArray(d.list)) return; // שמירה מלפני החיות — מצב התחלתי
     S.clock = Math.max(0, num(d.clock)); S.cart = !!d.cart; for (const k of Object.keys(S.n)) S.n[k] = Math.max(0, num(d.n && d.n[k]));

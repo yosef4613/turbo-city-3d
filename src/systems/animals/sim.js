@@ -2,14 +2,15 @@
 // הכלל החשוב: אף חיה לא נדרסת. כל חיה בודקת כל 2 צעדים את נקודת הקרבה הגדולה ביותר לכל רכב ב-1.6 השניות הקרובות, ובורחת לפני;
 // ואם בכל זאת רכב כבר עליה (קפיצה במפה, סיבוב פתאומי) — ציפור עולה בבת אחת, וחתול או כלב קופצים מעל.
 import * as THREE from 'three';
-import { pigeon, gull, songbird, farBird } from './birds.js';
+import { pigeon, gull, songbird, beeEater, farBird } from './birds.js';
 import { cat, dog } from './beasts.js';
 import { dolphin, butterfly } from './sea.js';
 import { hoopoe, tortoise } from './park_more.js';
 import { sharedMaterial } from './farm.js';
 import { animalMesh, put4, putCol, ATTRS } from './material.js';
 import { createSites } from './sites.js';
-import { createPet, DOG_LOOKS } from './pet.js';
+import { createPet, DOG_LOOKS, BREED, breedOf } from './pet.js';
+import { BREEDS } from './dogs.js';
 import { hash } from './kit.js';
 import { makeLook } from '../peds/sim.js';
 import { PED_CROWDS } from '../../shared/ped_crowds.js';
@@ -22,8 +23,9 @@ const Q = {
   medium: { pigeon: 34, gull: 18, songbird: 12, cat: 5, dog: 4, flock: 20, butterfly: 9, hoopoe: 4, tortoise: 3, far: 1 },
   high: { pigeon: 44, gull: 22, songbird: 14, cat: 6, dog: 4, flock: 26, butterfly: 12, hoopoe: 6, tortoise: 4, far: 1.2 },
 };
-const FAR = { pigeon: 95, gull: 210, songbird: 60, cat: 75, dog: 85, dolphin: 420, butterfly: 34, hoopoe: 60, tortoise: 48, bird: 260 };
-const MAXN = { pigeon: 44, gull: 22, songbird: 14, cat: 6, dog: 5, dolphin: 9, butterfly: 12, hoopoe: 8, tortoise: 5, bird: 92 };
+const FAR = { pigeon: 95, gull: 210, songbird: 60, cat: 75, dog: 85, dolphin: 420, butterfly: 34, hoopoe: 60, tortoise: 48, bird: 260, terrier: 85, shepherd: 85, corgi: 85, beeeater: 60 };
+const MAXN = { pigeon: 44, gull: 22, songbird: 14, cat: 6, dog: 5, dolphin: 9, butterfly: 12, hoopoe: 8, tortoise: 5, bird: 92, terrier: 3, shepherd: 3, corgi: 3, beeeater: 14 };
+const BEE = 3, BREED_D = 36; // מראה 3 של ציפור קטנה — שרקרק; ומכאן (מ') כל גזע מצויר ברשת של הכלב הרגיל — קריאת ציור אחת לכולם
 const KINDS = Object.keys(FAR);
 const WAKE = 120, SLEEP = 165; // להקה מתעוררת / נרדמת
 // ציפורים: מהירות תעופה, קצב נפנוף, משרעת, רדיוס החוג, גובה, צעד, קצב הליכה, מרחק הבריחה ברגל, גודל
@@ -37,7 +39,7 @@ const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const LOOK = {
   pigeon: [[0.5, 0.5, 0.52, 0], [0.5, 0.5, 0.52, 0], [0.5, 0.5, 0.52, 0], [0.28, 0.3, 0.34, 0.6], [0.95, 0.95, 0.95, 0.93], [0.42, 0.24, 0.15, 0.7]],
   hoopoe: [[1, 1, 1, 0]], tortoise: [[[1, 1, 1, 0], [1, 1, 1, 0]]],
-  gull: [[1, 1, 1, 0]], songbird: [[1, 1, 1, 0], [0.3, 0.33, 0.38, 0.6], [0.65, 0.42, 0.2, 0.5]],
+  gull: [[1, 1, 1, 0]], songbird: [[1, 1, 1, 0], [0.3, 0.33, 0.38, 0.6], [0.65, 0.42, 0.2, 0.5], [1, 1, 1, 0]],
   // [פרווה, פסים, צבע שני, כמה לבן]
   cat: [['#c07a35', 0.5, '#f4efe6', 0.5], ['#7d766a', 0.72, '#f1eee8', 0.42], ['#1d1c1e', 0, '#f5f3ef', 0.6], ['#8e8b86', 0.12, '#f5f3ef', 0.92], ['#d9c3a0', 0.4, '#fbf7ef', 0.75], ['#242225', 0, '#242225', 0.2], ['#e4ded2', 0, '#efeae0', 0.6]].map((l) => [[...lin(l[0]), l[1]], [...lin(l[2]), l[3]]]),
   dog: DOG_LOOKS.map((l) => [[...lin(l[0]), l[1]], [...lin(l[2]), l[3]]]),
@@ -46,6 +48,7 @@ const LOOK = {
 const GROUND = 0, FLY = 1, LAND = 2, SIT = 3, WALK = 4, RUN = 5, LEAP = 6, PERCH = 7;
 // מכאן ציפור מצוירת בדגם הרחוק (אותה רשת לכל המינים וללהקה): [מרחק, גודל, מתיחת הכנפיים, צבע]
 const LOD = { pigeon: [20, 1, 1, null], gull: [42, 1.32, 1.45, [0.95, 0.97, 1]], songbird: [16, 0.46, 1, [0.3, 0.22, 0.14]], hoopoe: [24, 0.8, 1, [0.6, 0.42, 0.28]] };
+const BEE_FAR = [18, 0.55, 1.1, [0.1, 0.34, 0.3]];
 const NAMES = ['ground', 'fly', 'land', 'sit', 'walk', 'run', 'leap', 'perch'];
 
 export function createAnimals(ctx) {
@@ -60,11 +63,12 @@ export function createAnimals(ctx) {
 
   // עיר, עולם או ציור בגרסת הגיבוי: אין להם את מה שהחיות צריכות (גובה מדרכה, דלתות) — בלי חיות, ובלי שגיאה
   const alive = () => ctx.status('city') === 'ok' && ctx.status('world') === 'ok' && ctx.status('render') === 'ok';
+  let ownKey = 'dog';
   const spots = { n: 0, a: new Float32Array(24 * 4) }, SPOT = { pigeon: 0.19, gull: 0.24, songbird: 0.1, cat: 0.34, dog: 0.55, hoopoe: 0.13, tortoise: 0.22 };
   function init() {
     if (!alive()) return false; const w = api('world').data(); if (!w || !w.areas) return false;
     S = createSites(ctx); mat = sharedMaterial(); group = new THREE.Group(); group.name = 'animals';
-    const make = { hoopoe, tortoise, pigeon, gull, songbird, cat, dog, dolphin, butterfly, bird: farBird };
+    const make = { hoopoe, tortoise, pigeon, gull, songbird, cat, dog, dolphin, butterfly, bird: farBird, ...BREEDS, beeeater: beeEater };
     for (const k of KINDS) { const g = make[k](); tris[k] = g.userData.tris; mesh[k] = animalMesh(g, mat, MAXN[k], 'animals-' + k); mesh[k].userData.at = ATTRS.map((a) => g.attributes[a]); group.add(mesh[k]); }
     api('render').add(group); group.userData.contacts = spots; PED_CROWDS.add(group); // כתם צל מתחת לחיה — באותה קריאת ציור של צל המגע (render/contact.js)
     const quality = () => { const q = api('render').quality(); qual = Q[q] ? q : 'low'; cfg = Q[qual]; };
@@ -72,7 +76,7 @@ export function createAnimals(ctx) {
     for (const s of [...S.flocks, ...S.coast]) groups.push({ ...s, on: false, fixed: true, cool: 0, calm: 0, panic: 0 });
     for (const p of S.walks) walkers.push(newWalker(p));
     pet = createPet({ ctx, S, me, mat, group, looks: LOOK.dog, make: (k, x, y, z) => fresh(k, x, y, z, null, SIT), guard, leap, stepLeap, turn, sound, seen, time: () => simT });
-    { const base = group.updateMatrixWorld.bind(group); group.updateMatrixWorld = (f) => { pet.pin(mesh.dog); base(f); }; }
+    { const base = group.updateMatrixWorld.bind(group); group.updateMatrixWorld = (f) => { pet.pin(mesh[ownKey]); base(f); }; }
     api('peds').setWalkers(walkers.map((k) => k.man));
     return true;
   }
@@ -114,7 +118,7 @@ export function createAnimals(ctx) {
       f: h, x: h, y: h, z: h, px: h, py: h, pz: h, yaw: h, pyaw: h, vx: h, vy: h, vz: h, pitch: h, roll: h, t: h, ph: h, amp: h, mix: h, hp: h, hy: h, ex: h, tail: h, tx: h, ty: h, tz: h, wing: h, size: h, hop: h, look2: h, lt: h, sx: h, sy: h, sz: h, up: h, hx: h, hz: h };
     for (const k in a) if (a[k] === h) a[k] = 0;
     a.f = f; a.x = a.px = a.tx = x; a.y = a.py = a.ty = y; a.z = a.pz = a.tz = z; a.yaw = rnd() * TAU; a.t = rnd() * 3; a.ph = f * 60; a.size = 0.94 + 0.14 * f;
-    const L = LOOK[kind]; if (L) a.look = Math.floor(rnd() * L.length); a.pyaw = a.yaw;
+    const L = LOOK[kind]; if (L) a.look = Math.floor(rnd() * L.length); if (kind === 'songbird') { const bee = g && hash(Math.round(g.x) * 3 + Math.round(g.z) * 7) < 0.34; a.look = bee ? BEE : a.look % BEE; } // להקה שלמה מאותו מין a.pyaw = a.yaw;
     return a;
   }
   function add(kind, x, y, z, g, st) { const a = fresh(kind, x, y, z, g, st); agents.push(a); stat.spawned++; return a; }
@@ -434,11 +438,11 @@ export function createAnimals(ctx) {
       const own = pet.agent(); pet.drawnAt(-1);
       for (let i = own ? -1 : 0; i < agents.length; i++) {
         const a = i < 0 ? own : agents[i], k = a.kind, x = a.px + (a.x - a.px) * alpha, y = a.py + (a.y - a.py) * alpha + (a.hop || 0), z = a.pz + (a.z - a.pz) * alpha, d = vis(x, y, z, FAR[k] * cfg.far); a.vis = d >= 0; if (d < 0 && !(i < 0 && pet.riding())) continue;
-        if (d < 38 && spots.n < 24 && !(i < 0 && pet.riding()) && a.st !== FLY && a.st !== LEAP && a.st !== PERCH && a.st !== LAND) { const o = spots.n++ * 4; spots.a[o] = x; spots.a[o + 1] = y - (a.hop || 0); spots.a[o + 2] = z; spots.a[o + 3] = SPOT[k]; }
+        if (d < 38 && spots.n < 24 && !(i < 0 && pet.riding()) && a.st !== FLY && a.st !== LEAP && a.st !== PERCH && a.st !== LAND) { const o = spots.n++ * 4; spots.a[o] = x; spots.a[o + 1] = y - (a.hop || 0); spots.a[o + 2] = z; spots.a[o + 3] = k === 'dog' && breedOf(a.look) ? BREED[breedOf(a.look)][2] : SPOT[k]; }
         let dy = a.yaw - a.pyaw; dy -= Math.round(dy / TAU) * TAU; const B = BIRD[k], L = LOOK[k][a.look], yaw = a.pyaw + dy * alpha;
-        if (B && d > LOD[k][0] * cfg.far) { const F = LOD[k], at = write('bird', x, y, z, yaw, a.pitch, a.roll, a.size * B.size * F[1], 1 + (F[2] - 1) * a.mix); if (!at) continue; const j = n.bird - 1, c = F[3] || L; if (d < near.bird) near.bird = d; put4(at[0], j, a.ph % 628.3185, a.amp, a.mix, a.f); put4(at[1], j, 0, 0, 0, a.wing); putCol(at[2], j, c[0], c[1], c[2], F[3] ? 0.85 : 0.8); continue; }
-        const at = write(k, x, y, z, yaw, a.pitch, a.roll, a.size * (B ? B.size : k === 'cat' ? 1.1 : k === 'tortoise' ? 1.3 : 1)); if (!at) continue; const j = n[k] - 1; if (d < near[k]) near[k] = Math.max(0, d); if (i < 0) pet.drawnAt(j);
-        put4(at[0], j, a.ph % 628.3185, a.amp, a.mix, a.f); put4(at[1], j, a.hp, a.hy, a.tail, B ? a.wing : a.ex);
+        if (B && d > LOD[k][0] * cfg.far) { const F = a.look === BEE && k === 'songbird' ? BEE_FAR : LOD[k], at = write('bird', x, y, z, yaw, a.pitch, a.roll, a.size * B.size * F[1], 1 + (F[2] - 1) * a.mix); if (!at) continue; const j = n.bird - 1, c = F[3] || L; if (d < near.bird) near.bird = d; put4(at[0], j, a.ph % 628.3185, a.amp, a.mix, a.f); put4(at[1], j, 0, 0, 0, a.wing); putCol(at[2], j, c[0], c[1], c[2], F[3] ? 0.85 : 0.8); continue; }
+        const br = k === 'dog' ? breedOf(a.look) : null, close = br && (i < 0 || d < BREED_D * cfg.far), q = br ? (close ? br : 'dog') : k === 'songbird' && a.look === BEE ? 'beeeater' : k, at = write(q, x, y, z, yaw, a.pitch, a.roll, a.size * (B ? B.size : k === 'cat' ? 1.1 : k === 'tortoise' ? 1.3 : br && !close ? BREED[br][0] : 1)); if (!at) continue; const j = n[q] - 1; if (d < near[q]) near[q] = Math.max(0, d); if (i < 0) { pet.drawnAt(j); ownKey = q; }
+        put4(at[0], j, a.ph % 628.3185, close ? a.amp * BREED[br][1] : a.amp, a.mix, a.f); put4(at[1], j, a.hp, a.hy, a.tail, B ? a.wing : a.ex);
         if (B) putCol(at[2], j, L[0], L[1], L[2], L[3]); else { const c = L[0], e2 = L[1]; putCol(at[2], j, c[0], c[1], c[2], c[3], e2[0], e2[1], e2[2], e2[3] + (a.f - 0.5) * 0.08); }
       }
       if (day && !wet) { drawFlock(); drawButterflies(); }

@@ -1,6 +1,7 @@
 // הכלב של יוסף (r8-herd): מאמצים אותו בחנות החווה, והוא הולך אחרי יוסף ברגל, רץ ליד אופניים וסוס, יושב ברכב (במושב פנוי), ומחכה
 // ליד הבית, במלונה שלו. הוא מצויר באותה רשת של כלבי העיר (sim.js · kind 'dog'), בלי קריאת ציור נוספת; המלונה — רשת קטנה, רק ליד הבית.
 // אף פעם לא נפגע: אותה הגנה מרכבים כמו לכל החיות (guard). לא נכנס לבניינים: מחכה בחוץ, איפה שיוסף נכנס.
+import { LOOKS as BREED_LOOKS } from './dogs.js';
 import * as THREE from 'three';
 import { Body, FIX, hash, hex } from './kit.js';
 import { animalMesh, put4, putCol, ATTRS } from './material.js';
@@ -9,8 +10,12 @@ import { volumeFloor } from '../../shared/volumes.js';
 
 const TAU = Math.PI * 2, cl = (v, a, b) => (v < a ? a : v > b ? b : v), hyp = (a, b) => Math.sqrt(a * a + b * b);
 // [פרווה, פסים, צבע שני, כמה לבן] — גם לכלבי העיר
-export const DOG_LOOKS = [['#c39a5c', 0, '#ecdcb9', 0.55], ['#2a2422', 0, '#6b4526', 0.5], ['#6a3d20', 0, '#f3eee4', 0.62], ['#e5d9c3', 0, '#ffffff', 0.5]];
-export const PET_LOOKS = ['זהוב', 'שחור וחום', 'חום ולבן', 'שמנת'], PET_NAMES = ['שוקו', 'בוני', 'לאקי', 'נובי', 'טופי', 'רקס', 'ענבר', 'צ׳יף'];
+/** לכל גזע: [גודל כשהוא מצויר מרחוק ברשת של הרטריבר, אורך הצעד, רדיוס כתם הצל, כמה היד יורדת בליטוף] */
+export const BREED = { terrier: [0.62, 0.55, 0.36, 0.2], shepherd: [1.08, 1.1, 0.6, 0], corgi: [0.74, 0.5, 0.42, 0.2] };
+export const breedOf = (look) => (DOG_LOOKS[look] && DOG_LOOKS[look][4]) || null;
+export const DOG_LOOKS = [['#c39a5c', 0, '#ecdcb9', 0.55], ['#2a2422', 0, '#6b4526', 0.5], ['#6a3d20', 0, '#f3eee4', 0.62], ['#e5d9c3', 0, '#ffffff', 0.5],
+  ...Object.entries(BREED_LOOKS).flatMap(([k, L]) => L.map((l) => [...l, k]))]; // (r8-herd, 3.5) [פרווה, 0, צבע שני, כמה, גזע] — בלי גזע: הרטריבר של dog()
+export const PET_LOOKS = ['רטריבר זהוב', 'רטריבר שחור וחום', 'רטריבר חום ולבן', 'רטריבר שמנת', 'טרייר שעיר לבן וחום', 'טרייר שעיר אפור', 'כלב רועים', 'כלב רועים בהיר', 'קורגי כתום', 'קורגי שחור ולבן'], PET_NAMES = ['שוקו', 'בוני', 'לאקי', 'נובי', 'טופי', 'רקס', 'ענבר', 'צ׳יף'];
 const FEED = 20 * 60; // כמה שניות האוכל שבקערה מספיק
 const SEATS = ['rearL', 'rearR', 'rearM', 'front'];
 
@@ -140,7 +145,7 @@ export function createPet({ ctx, S, me, mat, group, looks, make, guard, leap, st
   }
 
   // ---------- F ----------
-  const patPose = (p, e, T) => { const k = e; p.hp += 0.62 * k; p.sp += 0.3 * k; p.hy -= 0.16 * k; p.hdp += 0.12 * k; p.lz += 0.16 * k; p.rz -= 0.1 * k; putHand(p, KR, k, 0.12, 0.62 + 0.03 * Math.sin(T * 9), -0.52 + 0.05 * Math.sin(T * 4.5), 0.2); };
+  const patPose = (p, e, T) => { const k = e; p.hp += 0.62 * k; p.sp += 0.3 * k; p.hy -= 0.16 * k; p.hdp += 0.12 * k; p.lz += 0.16 * k; p.rz -= 0.1 * k; { const dn = (BREED[breedOf(P.look)] || [0, 0, 0, 0])[3]; p.sp += dn * k; p.hp += dn * 0.6 * k; } putHand(p, KR, k, 0.12, 0.62 - (BREED[breedOf(P.look)] || [0, 0, 0, 0])[3] * 0.8 + 0.03 * Math.sin(T * 9), -0.52 + 0.05 * Math.sin(T * 4.5), 0.2); };
   function offer() {
     if (!me.foot || me.v > 0.25 || pat || !a || a.st === 6 || cool > 0) return null; const U = api('ui'); if (U && U.isOpen && U.isOpen()) return null; if (call('player', 'action')) return null;
     const p = call('player', 'position'); if (!p) return null; const h = p.heading || 0, front = (x, z, r, w) => { const dx = x - me.x, dz = z - me.z, d = hyp(dx, dz); return d < r && (dx * Math.sin(h) - dz * Math.cos(h)) > d * w; };
