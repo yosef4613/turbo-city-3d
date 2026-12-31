@@ -62,7 +62,7 @@ export function createImports({ ctx, sim, road, roadAt, crossClear }) {
     const c = S.car;
     if (!S.near) {
       if (c) { YARD.set.setOff(c.item, true); fill(c.q); S.car = null; S.wait = FIRST; }
-      if (d > 520 && free().length < 13) for (const q of YARD.slots) if (!q.full && q.on) empty(q); // המובילים לקחו, והמגרש מתמלא שוב
+      if (d > 520 && (S.scan = (S.scan || 0) + 1) % 60 === 0 && free().length < 13) for (const q of YARD.slots) if (!q.full && q.on) empty(q); // המובילים לקחו, והמגרש מתמלא שוב (הסריקה של כל המקומות — פעם בשנייה)
       return;
     }
     if (!c) { if (S.open < 1 || !YARD.set) return; if ((S.wait -= dt) <= 0) { S.wait = GAP[0] + rng() * (GAP[1] - GAP[0]); launch(); } return; }

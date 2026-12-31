@@ -73,28 +73,39 @@ export function createStaticCull({ root, occ, defer = null }) {
   }
   // התיבה של הגאומטריה (חצאי רוחב ומרכז), מהקודקודים עצמם: יש מי שכותב כדור חוסם ענק כדי ש-three לא תחתוך. תיבה ולא כדור:
   // מטוס של 63 מ' גבוה 17 מ', ולא 33
-  const boxes = new WeakMap(), _b3 = new THREE.Box3(), _m = new THREE.Matrix4();
+  const _b1 = new Float64Array(5), boxes = new WeakMap(), _b3 = new THREE.Box3(), _m = new THREE.Matrix4();
   function boxOf(g) {
     const P = g.attributes.position; let b = boxes.get(g);
     if (!b || b[6] !== P.version) { _b3.setFromBufferAttribute(P); b = [(_b3.min.x + _b3.max.x) / 2, (_b3.min.y + _b3.max.y) / 2, (_b3.min.z + _b3.max.z) / 2, (_b3.max.x - _b3.min.x) / 2, (_b3.max.y - _b3.min.y) / 2, (_b3.max.z - _b3.min.z) / 2, P.version]; boxes.set(g, b); }
     return b;
   }
-  function boxSeen(b, e) {
+  function boxInto(b, e, S, j) {
     const x = e[0] * b[0] + e[4] * b[1] + e[8] * b[2] + e[12], y = e[1] * b[0] + e[5] * b[1] + e[9] * b[2] + e[13], z = e[2] * b[0] + e[6] * b[1] + e[10] * b[2] + e[14];
     const rx = Math.abs(e[0]) * b[3] + Math.abs(e[4]) * b[4] + Math.abs(e[8]) * b[5] + 1, ry = Math.abs(e[1]) * b[3] + Math.abs(e[5]) * b[4] + Math.abs(e[9]) * b[5] + 0.5, rz = Math.abs(e[2]) * b[3] + Math.abs(e[6]) * b[4] + Math.abs(e[10]) * b[5] + 1;
-    return occ.seen(x - rx, x + rx, z - rz, z + rz, y + ry);
+    S[j] = x - rx; S[j + 1] = x + rx; S[j + 2] = z - rz; S[j + 3] = z + rz; S[j + 4] = y + ry;
   }
-  // כל המופעים של עצם נע מוסתרים. at — המופע שנראה בפעם הקודמת, נבדק ראשון
+  // התיבות בעולם של כל המופעים (5 מספרים לכל אחד: x0 x1 z0 z1 y) ותיבה אחת שמכילה את כולן. מחושבות שוב רק כשהמטריצות השתנו
+  function instBoxes(e, b, n) {
+    const o = e.o, W = o.matrixWorld.elements, v = o.instanceMatrix.version; let q = e.q;
+    if (q && q.v === v && q.n === n && q.b === b && q.im === o.instanceMatrix) { let same = true; for (let i = 0; i < 16; i++) if (q.W[i] !== W[i]) { same = false; break; } if (same) return q; }
+    if (!q) q = e.q = { v: 0, n: 0, b: null, im: null, W: new Float64Array(16), S: new Float64Array(0), A: new Float64Array(5) };
+    q.v = v; q.n = n; q.b = b; q.im = o.instanceMatrix; q.W.set(W); if (q.S.length < n * 5) q.S = new Float64Array(n * 5);
+    const S = q.S, A = q.A, flat = isIdentity(W); A[0] = A[2] = Infinity; A[1] = A[3] = A[4] = -Infinity;
+    for (let i = 0, j = 0; i < n; i++, j += 5) {
+      o.getMatrixAt(i, _m); if (!flat) _m.premultiply(o.matrixWorld); boxInto(b, _m.elements, S, j);
+      if (S[j] < A[0]) A[0] = S[j]; if (S[j + 1] > A[1]) A[1] = S[j + 1]; if (S[j + 2] < A[2]) A[2] = S[j + 2]; if (S[j + 3] > A[3]) A[3] = S[j + 3]; if (S[j + 4] > A[4]) A[4] = S[j + 4];
+    }
+    return q;
+  }
+  // כל המופעים של עצם נע מוסתרים. at — המופע שנראה בפעם הקודמת, נבדק ראשון. התיבה הגדולה מוסתרת — כולם מוסתרים
   function moverHidden(e) {
     const o = e.o, n = o.isInstancedMesh ? o.count : 1;
     if (!n || n > (e.max || MAX_INST)) return false;
     const b = boxOf(o.geometry);
-    if (!o.isInstancedMesh) return !boxSeen(b, o.matrixWorld.elements);
-    const flat = isIdentity(o.matrixWorld.elements), at = e.at < n ? e.at : 0;
-    for (let k = 0; k < n; k++) {
-      const i = (at + k) % n; o.getMatrixAt(i, _m); if (!flat) _m.premultiply(o.matrixWorld);
-      if (boxSeen(b, _m.elements)) { e.at = i; return false; }
-    }
+    if (!o.isInstancedMesh) { boxInto(b, o.matrixWorld.elements, _b1, 0); return !occ.seen(_b1[0], _b1[1], _b1[2], _b1[3], _b1[4]); }
+    const q = instBoxes(e, b, n), S = q.S, A = q.A, at = e.at < n ? e.at : 0;
+    if (n > 1 && !occ.seen(A[0], A[1], A[2], A[3], A[4])) return true;
+    for (let k = 0; k < n; k++) { const i = (at + k) % n, j = i * 5; if (occ.seen(S[j], S[j + 1], S[j + 2], S[j + 3], S[j + 4])) { e.at = i; return false; } }
     return true;
   }
   // יצאה מהסצנה (far_region.js · inScene): גלויה כשתחזור, ונאספת שוב

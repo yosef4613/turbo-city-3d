@@ -41,7 +41,7 @@ export function createWork({ ctx, call, api }) {
     built = true;
     for (const id of Object.keys(TYPE)) {
       const p = id === 'medevac' ? null : PADS[id], H = newHeli(p ? p.x : 0, G + 0.16, p ? p.z : 0, Math.PI);
-      list.push({ id, type: TYPE[id], H, pad: p ? { x: p.x, y: G + 0.16, z: p.z, h: Math.PI } : null, plan: [], i: 0, t: 0, next: { medevac: 45, cargo: 20, rescue: 90, fire: 3 }[id], n: 0, actor: null, hang: 0, skip: 0, owed: 0, hid: false, prev: { ...H } });
+      list.push({ id, type: TYPE[id], H, pad: p ? { x: p.x, y: G + 0.16, z: p.z, h: Math.PI } : null, plan: [], i: 0, t: 0, next: { medevac: 45, cargo: 20, rescue: 90, fire: 3 }[id], n: 0, actor: null, hang: 0, span: 1, left: 0, hid: false, prev: { ...H } });
     }
     import('./work_fx.js').then((m) => { fx = { m, box: m.container(), sl: m.slings(), rope: m.cable(0.035), man: m.man(), hose: m.cable(0.11, '#1d2124') }; const S = call('render', 'scene'); for (const k of ['box', 'sl', 'rope', 'man', 'hose']) S.add(fx[k]); pads = m.padsMesh(Object.values(PADS).map((p) => ({ ...p, y: G + 0.08 }))); pads.castShadow = false; S.add(pads); });
   }
@@ -59,7 +59,7 @@ export function createWork({ ctx, call, api }) {
   };
   function dropAt(w) { const f = fire(), S = f ? f.spots9().filter((q) => q.heat > 0.02) : []; if (!S.length) return null; let x = 0, z = 0, y = -1e9; for (const s of S) { x += s.x; z += s.z; y = Math.max(y, s.y); } x /= S.length; z /= S.length; return { x, z, y: Math.max(roof(x, z), y) + 19 }; }
 
-  function begin(w, plan) { w.plan = plan; w.i = 0; w.t = 0; w.mode = 'work'; w.n++; }
+  function begin(w, plan) { w.force = false; w.plan = plan; w.i = 0; w.t = 0; w.mode = 'work'; w.n++; }
   function stepOne(w, dt) {
     const H = w.H; Object.assign(w.prev, H); w.t += dt;
     if (!w.pad) { const a = A(), p = a && a.pad('hospital'); if (!p) return; w.pad = { x: p.x, y: p.y, z: p.z, h: p.heading || 0 }; Object.assign(H, { x: p.x, y: p.y, z: p.z, h: w.pad.h }); }
@@ -67,7 +67,7 @@ export function createWork({ ctx, call, api }) {
       rest(H, dt, w.warm > 0); if (w.warm > 0) { if (H.spool > 0.95 && (w.warm -= dt) <= 0) { w.warm = 0; const p = PLAN[w.id].call(w, w); if (p) begin(w, p); else w.next = 40; } return; }
       if (held.has(w.type) || off()) return;
       w.next -= dt; if (w.next > 0) return;
-      if (w.id === 'fire') { const f = fire(); if (!f || !f.spots9().some((q) => q.heat > 0.25)) { w.next = 2; return; } } else if (list.filter((q) => q.plan.length || q.warm > 0).length >= 2) { w.next = 12; return; }
+      if (w.id === 'fire') { const f = fire(); if (!f || !f.spots9().some((q) => q.heat > 0.25)) { w.next = 2; return; } } else if (!w.force && list.filter((q) => q.plan.length || q.warm > 0).length >= (lite ? 1 : 2)) { w.next = 12; return; }
       if (w.id === 'cargo' && !w.port) { w.port = open(PORT[0], PORT[1], 7, 120); w.yard = open(YARD[0], YARD[1], 7, 60); if (load.where === 'port' && w.port) Object.assign(load, w.port, { h: 0 }); if (!w.port || !w.yard) { w.next = 1e9; return; } }
       w.warm = 1.5; return;
     }
@@ -94,23 +94,27 @@ export function createWork({ ctx, call, api }) {
   function playerNear(p, r) { const v = call('player', 'vehicle'), a = v && A(), s = a && a.is(v) ? a.state(v) : null; return !!s && Math.hypot(s.x - p.x, s.z - p.z) < r; }
   // השחקן בעבודת אוויר שיעדה המנחת הזה (רופא, דם) — הקריאה פעם בשנייה
   let bt = -9, bv = false; function bound(p) { if (t - bt < 1) return bv; bt = t; const j = call('air', 'jobInfo'), q = j && [j.from, j.to].some((o) => o && Math.hypot(o.x - p.x, o.z - p.z) < 15); return (bv = !!q); }
+  // ב-low וב-medium: מסוק עבודה אחד באוויר לכל היותר, ומעבר ל-SEE_AIR הוא לא מצויר. מסוק הכיבוי תמיד כרגיל
+  const SEE_AIR = 600, light = () => { const q = call('render', 'quality'); return q === 'low' || q === 'medium'; }; let lite = false;
+  const seeOf = (w) => (lite && w.id !== 'fire' ? SEE_AIR : 1500);
+  // כמה צעדים בבת אחת: מסוק שחונה ולא מצויר — 10; באמצע קטע שיוט, רחוק מהמצלמה — 4, וכשהוא לא מצויר — 12. קרוב, ובכל פעולה אחרת — כל צעד
   function every(w) {
-    if (!eye.on || !w.pad) return 1; const H = w.H, d = Math.hypot(H.x - eye.x, H.z - eye.z);
+    if (!eye.on || !w.pad || (w.id === 'cargo' && load.on)) return 1; const H = w.H, d = Math.hypot(H.x - eye.x, H.z - eye.z);
     if (!w.plan.length) return !(w.warm > 0) && H.spool === 0 && d > SEE_REST + 220 ? 10 : 1;
-    const s = w.plan[w.i]; return s && s.k === 'go' && d > 1600 && Math.hypot(s.x - H.x, s.z - H.z) > 150 ? 3 : 1;
+    const s = w.plan[w.i]; return s && s.k === 'go' && d > 250 && Math.hypot(s.x - H.x, s.z - H.z) > 150 ? (d > seeOf(w) + 60 ? 12 : 4) : 1;
   }
   function update(dt0) {
     let dt = dt0; t += dt; if (!built) { if (A() && call('world', 'heightAt', 2000, 2000) != null) setup(); return; }
     for (const w of list) {
       if (held.has(w.type)) { if (w.plan.length || w.warm) reset(w); continue; }
-      // רחוק מהמצלמה (לא נראה ולא נשמע): מסוק שחונה — צעד אחד לכל עשרה, ומסוק באמצע קטע שיוט — אחד לשלושה, עם כל הזמן שהצטבר
-      const wait = every(w); if (wait > 1 && ++w.skip < wait) { w.owed += dt0; continue; }
-      dt = dt0 + w.owed; w.owed = 0; w.skip = 0;
+      // רחוק: צעד אחד ארוך במקום כמה (every), קדימה בזמן, והציור עובר בין שתי הנקודות לאט (span, left) — התנועה חלקה ובלי פיגור
+      if (w.left > 0) { w.left--; continue; }
+      w.span = every(w); w.left = w.span - 1; dt = dt0 * w.span;
       if (w.id === 'medevac' && w.pad && !w.plan.length && !(w.warm > 0) && (playerNear(w.pad, 380) || bound(w.pad)) && !off()) { const s = open(CALLS[1][0], CALLS[1][1], 9); if (s) begin(w, PLAN.medevac.call(w, w) || home(w)); } // מפנה את המנחת לשחקן שמגיע
       stepOne(w, dt); if (w.id === 'cargo') swing(w, dt);
     }
   }
-  function reset(w) { w.plan = []; w.warm = 0; w.next = 60; w.carry = w.open = w.suck = false; w.hang = 0; if (w.pad) Object.assign(w.H, newHeli(w.pad.x, w.pad.y, w.pad.z, w.pad.h)); if (w.id === 'cargo' && load.on) { load.on = false; load.where = 'yard'; if (w.yard) Object.assign(load, w.yard); } }
+  function reset(w) { w.span = 1; w.left = 0; w.plan = []; w.warm = 0; w.next = 60; w.carry = w.open = w.suck = false; w.hang = 0; if (w.pad) Object.assign(w.H, newHeli(w.pad.x, w.pad.y, w.pad.z, w.pad.h)); if (w.id === 'cargo' && load.on) { load.on = false; load.where = 'yard'; if (w.yard) Object.assign(load, w.yard); } }
   // המכולה מתנדנדת אחרי המסוק (מטוטלת מרוסנת)
   function swing(w, dt) { if (!load.on) { load.vx = load.vz = 0; return; } const H = w.H, L = ROPE + 6.4, kx = (H.x - load.x) * 9.8 / L, kz = (H.z - load.z) * 9.8 / L; load.vx += (kx - (load.vx - H.vx) * 0.55) * dt; load.vz += (kz - (load.vz - H.vz) * 0.55) * dt; load.x += load.vx * dt; load.z += load.vz * dt; const dx = load.x - H.x, dz = load.z - H.z, d = Math.min(L * 0.6, Math.hypot(dx, dz)); load.y = Math.max(env.ground(load.x, load.z), H.y - Math.sqrt(L * L - d * d)); let dh = H.h - load.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); load.h += dh * Math.min(1, dt * 0.6); }
 
@@ -118,15 +122,15 @@ export function createWork({ ctx, call, api }) {
   const P = {}; let snd = null, ft = 0;
   const lerpA = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
   function frame(alpha, real) {
-    if (!built || !fx) return; const cam = call('render', 'camera'); if (!cam) return; const E = cam.matrixWorld.elements, cx = E[12], cy = E[13], cz = E[14], night = call('render', 'isNight') ? 1 : 0; ft += real; buildT -= real; eye.on = true; eye.x = cx; eye.z = cz;
+    if (!built || !fx) return; const cam = call('render', 'camera'); if (!cam) return; const E = cam.matrixWorld.elements, cx = E[12], cy = E[13], cz = E[14], night = call('render', 'isNight') ? 1 : 0; ft += real; buildT -= real; eye.on = true; eye.x = cx; eye.z = cz; lite = light();
     pads.visible = Math.hypot(cx - 2690, cz - 3450) < 560; let nd = 1e9, nw = null, dtr = Math.min(0.1, real), seenLoad = false, hose = false, man = false, rope = false;
     for (const w of list) {
-      if (!w.pad) continue; const H = w.H, q = w.prev, k = alpha; P.x = q.x + (H.x - q.x) * k; P.y = q.y + (H.y - q.y) * k; P.z = q.z + (H.z - q.z) * k; P.h = lerpA(q.h, H.h, k); P.pitch = H.pitch; P.roll = H.roll; P.spool = H.spool; P.v = H.v;
-      const d = Math.hypot(P.x - cx, P.y - cy, P.z - cz), rests = !w.plan.length && !(w.warm > 0); if (!w.actor && d < (rests ? SEE_REST + 200 : 1500)) { const a = A(); w.actor = a && a.actor(w.type, LOOK[w.id]); }
-      const far = rests && d > SEE_REST + 200; if (w.actor && !(far && w.hid)) { w.hid = far; P.low = d < 1600 && H.y - env.ground(H.x, H.z) < 40; w.actor.set(P, dtr, { d, night, t: ft, show: !held.has(w.type) && (!rests || d < SEE_REST), may: buildT <= 0 }); if (w.actor.ready() && !w.made) { w.made = true; buildT = 0.6; } }
+      if (!w.pad) continue; const H = w.H, q = w.prev, k = (w.span - 1 - w.left + alpha) / w.span; P.x = q.x + (H.x - q.x) * k; P.y = q.y + (H.y - q.y) * k; P.z = q.z + (H.z - q.z) * k; P.h = lerpA(q.h, H.h, k); P.pitch = H.pitch; P.roll = H.roll; P.spool = H.spool; P.v = H.v;
+      const d = Math.hypot(P.x - cx, P.y - cy, P.z - cz), rests = !w.plan.length && !(w.warm > 0); if (!w.actor && d < (rests ? SEE_REST + 200 : seeOf(w))) { const a = A(); w.actor = a && a.actor(w.type, LOOK[w.id]); }
+      const far = rests ? d > SEE_REST + 200 : d > seeOf(w) + 20 || (lite && w.id !== 'fire' && d > 60 && aside(E, P.x - cx, P.y - cy, P.z - cz, d)); if (w.actor && !(far && w.hid)) { w.hid = far; P.low = d < 1600 && H.y - env.ground(H.x, H.z) < 40; w.actor.set(P, dtr, { d, night, t: ft, show: !held.has(w.type) && !far && (!rests || d < SEE_REST), may: buildT <= 0 }); if (w.actor.ready() && !w.made) { w.made = true; buildT = 0.6; } }
       if (d < nd && H.spool > 0.2 && !held.has(w.type)) { nd = d; nw = w; }
-      const vis = w.actor && w.actor.ready() && d < 700 && !held.has(w.type);
-      if (w.id === 'cargo' && w.port) { seenLoad = Math.hypot(load.x - cx, load.z - cz) < 800; if (load.on && vis) { rope = true; hang(fx.rope, P.x, P.y + 0.6, P.z, load.x, load.y + 6.4, load.z); fx.sl.position.set(load.x, load.y + 6.4, load.z); fx.sl.rotation.y = -load.h; } }
+      const vis = w.actor && w.actor.ready() && d < Math.min(700, seeOf(w) + 20) && !held.has(w.type);
+      if (w.id === 'cargo' && w.port) { seenLoad = Math.hypot(load.x - cx, load.z - cz) < 800 && !(load.on && d > seeOf(w) + 20); if (load.on && vis) { rope = true; hang(fx.rope, P.x, P.y + 0.6, P.z, load.x, load.y + 6.4, load.z); fx.sl.position.set(load.x, load.y + 6.4, load.z); fx.sl.rotation.y = -load.h; } }
       if (w.id === 'fire' && w.suck && vis) { hose = true; const f = Math.sin(P.h), g = -Math.cos(P.h); fx.hose.position.set(P.x + f * 0.4, P.y + 0.3, P.z + g * 0.4); fx.hose.scale.set(1, Math.max(0.1, Math.min(1, w.t)) * (P.y - level() + 0.7), 1); }
       if (w.id === 'rescue' && w.hang > 0.2 && vis) { man = true; const o = SIDE(P, 1.75, -0.2), y = P.y + 2.6, sw = Math.sin(ft * 1.1) * 0.02 * w.hang; hang(fx.rope, o.x, y, o.z, o.x + sw, y - w.hang, o.z + sw); rope = true; fx.man.position.set(o.x + sw, y - w.hang, o.z + sw); fx.man.rotation.y = -P.h + Math.sin(ft * 0.4) * 0.8; }
     }
@@ -134,6 +138,8 @@ export function createWork({ ctx, call, api }) {
     // הרעש: המסוק הקרוב בלבד
     if (nw && nd < 420) { const v = Math.min(1, nw.H.spool) * 0.85; if (!snd) snd = call('audio', 'play', 'heli', { loop: true, x: nw.H.x, y: nw.H.y, z: nw.H.z, volume: v, ref: 26, max: 430 }) || null; else call('audio', 'move', snd, nw.H.x, nw.H.y, nw.H.z); } else if (snd) { call('audio', 'stop', snd); snd = null; }
   }
+  // הרבה מחוץ לתמונה (מעל 63 מעלות מכיוון המבט): לא מצויר ולא מונפש
+  const aside = (E, x, y, z, d) => -(E[8] * x + E[9] * y + E[10] * z) < 0.45 * d;
   const SIDE = (p, x, z) => { const c = Math.cos(p.h), s = Math.sin(p.h); return { x: p.x + x * c - z * s, z: p.z + x * s + z * c }; };
   function hang(m, x0, y0, z0, x1, y1, z1) { const dx = x1 - x0, dy = y0 - y1, dz = z1 - z0, L = Math.hypot(dx, dy, dz); m.position.set(x0, y0, z0); m.scale.set(1, L, 1); m.rotation.set(Math.atan2(-dz, dy), 0, Math.atan2(dx, Math.hypot(dy, dz))); }
   const LOOK = { medevac: { logo: 'none' }, fire: { logo: 'none' }, rescue: { logo: 'none' }, cargo: { logo: 'turbo' } };
@@ -142,7 +148,7 @@ export function createWork({ ctx, call, api }) {
     // לצילומים (tests/air/work_shots.mjs)
     open9: () => list.some((w) => w.open), ready9: (id) => { const w = list.find((q) => q.id === id); return !!(w && fx && w.actor && w.actor.ready()); }, pose9: (id) => ({ ...list.find((q) => q.id === id).H }),
     hold(type, on) { if (on) held.add(type); else held.delete(type); },
-    send(id) { const w = list.find((q) => q.id === id); if (!w || w.plan.length) return false; w.next = 0; return true; },
+    send(id) { const w = list.find((q) => q.id === id); if (!w || w.plan.length) return false; w.next = 0; w.force = true; return true; },
     state: () => list.map((w) => ({ id: w.id, mode: w.plan.length ? (w.plan[w.i] || {}).k || 'end' : w.warm > 0 ? 'warm' : 'rest', i: w.i, n: w.n, x: Math.round(w.H.x), y: Math.round(w.H.y * 10) / 10, z: Math.round(w.H.z), v: Math.round(w.H.v), tank: w.tank || 0, load: w.id === 'cargo' ? load.where || 'air' : undefined })),
     reset() { for (const w of list) reset(w); }, dispose() { if (snd) call('audio', 'stop', snd); for (const w of list) if (w.actor) w.actor.dispose(); if (fx) for (const m of [fx.box, fx.sl, fx.rope, fx.man, fx.hose, pads]) { m.removeFromParent(); m.geometry.dispose(); } },
   };
