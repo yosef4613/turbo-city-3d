@@ -64,7 +64,7 @@ CATALOG.hotel2 = CATALOG.hotel; CATALOG.seahotel = { ...CATALOG.hotel, room: 'se
 CATALOG.marina = CATALOG.boatrental;
 void COFFEE;
 // ---- r9-shops: רשתות נוספות מאותו סוג (likes.js), והחנויות החדשות — עד שהקובץ שלהן נטען (more/) יש כאן רק שם וחדר ----
-for (const b of Object.values(MORE)) if (b.like) { const { wear, items, say } = LIKES[b.id]; CATALOG[b.id] = { ...CATALOG[b.like], name: b.name, like: b.like, ...(items ? { items } : {}), ...(say ? { say } : {}), ...(wear === null ? { wear: undefined } : {}) }; } else CATALOG[b.id] = { room: 'm_' + b.id, name: b.name, more: true, win: b.win, items: [] };
+for (const b of Object.values(MORE)) if (b.like) { const { wear, items, say, own } = LIKES[b.id]; CATALOG[b.id] = { ...CATALOG[b.like], name: b.name, ...(own ? { room: 'm_' + b.id, more: true, win: b.win } : { like: b.like }), ...(items ? { items } : {}), ...(say ? { say } : {}), ...(wear === null ? { wear: undefined } : {}) }; } else CATALOG[b.id] = { room: 'm_' + b.id, name: b.name, more: true, win: b.win, items: [] };
 let moreP = null;
 /** טוען את הפנים של החנויות החדשות (פעם אחת) ורושם אותם בקטלוג וב-ROOMS */
 export const loadMore = () => moreP || (moreP = import('./more/index.js').then(({ SHOPS }) => { for (const id in SHOPS) { const { room, ...e } = SHOPS[id]; Object.assign(CATALOG[id], e, { more: false }); ROOMS[room.id] = room; } return true; }).catch((e) => { moreP = null; throw e; }));

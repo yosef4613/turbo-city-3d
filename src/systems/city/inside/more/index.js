@@ -3,4 +3,5 @@ import food from './food.js';
 import wear from './wear.js';
 import home from './home.js';
 import city from './city.js';
-export const SHOPS = { ...food, ...wear, ...home, ...city };
+import cafes from './cafes.js';
+export const SHOPS = { ...food, ...wear, ...home, ...city, ...cafes };

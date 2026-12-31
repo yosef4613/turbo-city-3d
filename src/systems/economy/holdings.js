@@ -1,4 +1,4 @@
-// הנכסים שקונים: 33 עסקים, 8 דירות, 4 קומות משרדים ו-4 חברות (assets.js) — קנייה ומכירה, קופה, רמות ועובד.
+// הנכסים שקונים: 120 עסקים, 8 דירות, 4 קומות משרדים ו-5 חברות (assets.js) — קנייה ומכירה, קופה, רמות ועובד.
 // קונים מכל מקום: בעסק עצמו, בכל סניף שלו, בבנק המפרץ או ישר מהטלפון (בקשת הבעלים, 30.12). מהמשחק הקודם (074v_econ.js): econTill / econCollect — קופה עם תקרה; econSell — 75%.
 // כל עסק הוא רשת: הסניפים הם הדלתות של אותו מותג בעיר (city.inside) והחנות שבקניון. קונים סניף אחד או את כל מה שנשאר (10% הנחה).
 // קופה, רמה ועובד — אחד לכל העסק, והמחיר והתוספת לפי מספר הסניפים. s.br — הבניינים שלך; 'mall' — הסניף שבקניון (בקשת הבעלים, 30.12).
@@ -131,7 +131,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
   }
 
   const owned = () => list.reduce((n, a) => n + (biz[a.id].owned ? 1 : 0), 0);
-  // אבן דרך: תואר ומענק (1, 5, 10, 20, 33 וכל 49 הנכסים)
+  // אבן דרך: תואר ומענק (econ.json · milestones)
   function milestone() {
     const M = C.milestones;
     while (reached < M.length && owned() >= M[reached].n) {
@@ -167,7 +167,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
 
   const api = {
     // --- החוזה למכונות אחרות (docs/v2/r5-econ.md) ---
-    /** כל 49 הנכסים (או קבוצה אחת: 'biz' / 'apt' / 'office' / 'company'), עם המצב שלהם */
+    /** כל 137 הנכסים (או קבוצה אחת: 'biz' / 'apt' / 'office' / 'company'), עם המצב שלהם */
     businesses(group) {
       const out = [];
       for (const a of list) {

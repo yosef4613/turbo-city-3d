@@ -61,7 +61,7 @@ const S = () => ev(() => {
   const T = window.__TC3D, ui = T.api('ui'), q = document.querySelector('.tcui .places .pl-q'), g = ui.gps();
   return {
     map: document.querySelector('.tcui .fullmap').classList.contains('on'), mode: T.api('core').mode(), typing: document.activeElement === q, q: q.value,
-    rows: [...document.querySelectorAll('.tcui .places .pl-row')].map((e) => e.dataset.id), sel: document.querySelector('.tcui .places .pl-row.sel')?.dataset.id || null,
+    rows: [...document.querySelectorAll('.tcui .places .pl-row:not(.pl-kind)')].map((e) => e.dataset.id), kinds: [...document.querySelectorAll('.tcui .places .pl-kind')].map((e) => e.dataset.kind), sel: document.querySelector('.tcui .places .pl-row.sel')?.dataset.id || null,
     gps: g && { x: g.x, z: g.z, label: g.label, user: g.user }, open: T.state().ui.open,
   };
 });
@@ -89,9 +89,14 @@ await shot('01_open_1366');
 const items = await registry();
 const byId = new Map(items.map((p) => [p.id, p]));
 const groups = new Set(items.map((p) => p.group));
+// r9-shops: סוג שיש בו כמה שמות (בתי קפה, מכולות…) — כותרת אחת, והשמות והסניפים מתחתיה
+const byKind = new Map(); for (const p of items) if (p.kind) { if (!byKind.has(p.kind.id)) byKind.set(p.kind.id, new Set()); byKind.get(p.kind.id).add(p.group); }
+const HEADS = [...byKind].filter(([, g]) => g.size > 1), under = HEADS.reduce((n, [, g]) => n + g.size, 0);
+const openKinds = () => ev(() => { for (let i = 0; i < 80; i++) { const b = document.querySelector('.tcui .places .pl-kind[aria-expanded="false"]'); if (!b) return; b.click(); } });
 ok('לכל מקום ברשימה יש מזהה ברישום (יש פנים)', items.every((p) => p.known), `${items.filter((p) => p.known).length}/${items.length}` + (items.some((p) => !p.known) ? ' · חסרים: ' + items.filter((p) => !p.known).map((p) => p.id).join(',') : ''));
 ok('כל המבנים של city.rooms() ברשימה', await ev(() => { const l = window.__TC3D.api('ui').places(); return window.__TC3D.api('city').rooms().places().filter((p) => !p.light /* לובי משותף — לא ברשימה, בכוונה */).every((p) => l.some((q) => q.ref === p.id || q.id === p.id)); }));
-ok('שורה אחת לכל חנות (מותג), ושאר הסניפים מקופלים', s.rows.length === groups.size, `${s.rows.length} שורות ל-${groups.size} מקומות (${items.length} דלתות)`);
+ok('שורה אחת לכל סוג חנות ושורה לכל מקום אחר, והסניפים מקופלים', s.kinds.length === HEADS.length && HEADS.length > 10 && s.rows.length === groups.size - under, `${s.kinds.length} סוגים ו-${s.rows.length} מקומות (${groups.size} שמות, ${items.length} דלתות)`);
+ok('אין מותג עם יותר מעשרה סניפים ברשימה', [...groups].every((g) => { const l = items.filter((p) => p.group === g && p.src === 'shop'); return l.length <= 10; }));
 const dOrder = await ev(() => [...document.querySelectorAll('.tcui .places .pl-row .pl-d')].map((e) => { const t = e.textContent, v = parseFloat(t.replace(/,/g, '')); return /ק"מ/.test(t) ? v * 1000 : v; }));
 ok('ממוין לפי קרבה', dOrder.every((v, i) => !i || v >= dOrder[i - 1] - 100), dOrder.slice(0, 6).join(', '));
 
@@ -100,7 +105,7 @@ const CAT_IDS = ['shops', 'food', 'homes', 'hotels', 'city', 'fun', 'transport',
 const perCat = {};
 for (const c of CAT_IDS) {
   await click(`.tcui .places .pl-cat[data-cat="${c}"]`);
-  s = await S();
+  await openKinds(); s = await S();
   const good = s.rows.length > 0 && s.rows.every((id) => byId.get(id).cat.includes(c) || (c === 'mine' && byId.get(id).mine));
   perCat[c] = items.filter((p) => p.cat.includes(c) || (c === 'mine' && p.mine));
   ok(`קטגוריה ${c}: רק מקומות שלה`, good, `${s.rows.length} שורות, ${perCat[c].length} דלתות`);
@@ -108,6 +113,7 @@ for (const c of CAT_IDS) {
 await click('.tcui .places .pl-cat[data-cat="all"]');
 
 // ===== כל שורה: לחיצה אמיתית → יעד אל הדלת, ומסלול בכבישים =====
+await openKinds();
 for (const g of await ev(() => [...document.querySelectorAll('.tcui .places .pl-more')].map((e) => e.dataset.group))) await ev((k) => document.querySelector(`.tcui .places .pl-more[data-group="${k}"]`).click(), g);
 s = await S();
 ok('פתיחת הסניפים: כל הדלתות ברשימה', s.rows.length === items.length, `${s.rows.length}/${items.length}`);

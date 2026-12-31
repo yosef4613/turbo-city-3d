@@ -1,4 +1,4 @@
-// הנכסים לקנייה — המקור היחיד לרשימה: 35 עסקים, 8 דירות, 4 קומות משרדים (47), ועוד 5 חברות גדולות.
+// הנכסים לקנייה — המקור היחיד לרשימה: 120 עסקים (35 הוותיקים, ו-85 מ-city/shops_more.js), 8 דירות, 4 קומות משרדים, ועוד 5 חברות גדולות.
 // מי קורא מכאן: economy/index.js (הקנייה והקופה), city/shops.js (איזה בניין שייך לאיזה עסק), tests/economy/balance.mjs.
 // המקור במשחק הקודם: 074v_econ.js ECON_PROPS ו-074v_places.js (src — המזהה הישן; NEW — חדש). הטבלה והסטיות: docs/v2/r5-econ.md.
 // id — קבוע לתמיד (נשמר בשמירות) · group — biz / apt / office / company · brand — הלוגו · chapter — הפרק שפותח את הקנייה
@@ -7,7 +7,7 @@
 import { MORE_BIZ } from '../city/shops_more.js';
 import { MAIN } from '../city/shops_plan.js';
 export const ASSETS = [
-  // ---- 35 עסקים (שני האחרונים — חנות התוצרת של החווה והספארי: אין להם בניין בעיר, bid: null) ----
+  // ---- 35 העסקים הוותיקים (שני האחרונים — חנות התוצרת של החווה והספארי: אין להם בניין בעיר, bid: null) ----
   { id: 'corner', src: 'NEW', group: 'biz', brand: 'corner', name: 'מכולת הפינה', kind: 'קטן', type: 'מכולת', chapter: 1, income: 9, bid: 2201, door: [1450.89, 2180.16, -0.15, -0.99], colors: { deep: '#b8322a', accent: '#f6ecd4', light: '#fff8ea' }, slogan: 'הכול במרחק של פינה', note: 'ממש ליד המוסך של טורבו' },
   { id: 'icecream', src: 'C2-ICECREAM', group: 'biz', brand: 'icecream', name: 'גלידת הכפר', kind: 'קטן', type: 'דוכן גלידה', chapter: 1, income: 8, bid: 608, door: [951.77, 1626.3, -0.03, 1], colors: { deep: '#8f1e30', accent: '#f4c7a0', light: '#fbeccf' }, slogan: 'גלידה מחלב טרי', note: 'דוכן על הטיילת' },
   { id: 'cafe', src: 'C2-CAFE', group: 'biz', brand: 'cafe', name: 'קפה טורבו', kind: 'קטן', type: 'בית קפה', chapter: 1, income: 11, bid: 355, door: [1944.76, 1670.1, 0.06, 1], colors: { deep: '#2a140a', accent: '#d99a4e', light: '#f3e6c8' }, slogan: 'הקפה של העיר', note: 'בית הקפה בכיכר העיר' },
