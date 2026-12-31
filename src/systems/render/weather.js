@@ -35,7 +35,7 @@ const WEIGHTS = {
 const SNOW_DAY = 0.2; // הסיכוי לבוקר מושלג בעיר, ליום חורף
 
 export function createWeatherState(seed = 1) {
-  const S = { kind: 'clear', from: { ...PRESETS.clear }, cur: { ...PRESETS.clear }, t: 1, dur: 20, wet: 0, dust: 0, hold: 0, holdK: 0, holdSec: 0, manualUntil: -1 };
+  const S = { kind: 'clear', from: { ...PRESETS.clear }, cur: { ...PRESETS.clear }, t: 1, dur: 20, wet: 0, dust: 0, hold: 0, holdK: 0, holdSec: 0, seaWait: null, manualUntil: -1 };
   const hash = (i) => {
     let h = Math.imul((seed >>> 0) ^ Math.imul(i + 1, 2654435761), 1597334677);
     h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909);
@@ -87,12 +87,12 @@ export function createWeatherState(seed = 1) {
     slot: (absHours) => planned(Math.floor(absHours / 3)),
     /** התחזית: n משבצות של 3 שעות מהשעה absHours — [{ day, hour, kind }]. זה הלוח עצמו, ולכן התחזית מתקיימת (אלא אם משימה קובעת אחרת) */
     forecast(absHours, n = 8) { const i0 = Math.floor(absHours / 3), out = []; for (let k = 0; k < n; k++) { const h = (i0 + k) * 3; out.push({ day: Math.floor(h / 24) + 1, hour: h % 24, kind: planned(i0 + k) }); } return out; },
-    save: () => ({ kind: S.kind, wet: Math.round(S.wet * 1000) / 1000, dust: Math.round(S.dust * 1000) / 1000, manualUntil: S.manualUntil, byMission: S.byMission ? 1 : 0, hold: S.hold }),
+    save: () => ({ kind: S.kind, wet: Math.round(S.wet * 1000) / 1000, dust: Math.round(S.dust * 1000) / 1000, manualUntil: S.manualUntil, byMission: S.byMission ? 1 : 0, hold: S.hold, ...(S.seaWait ? { seaWait: S.seaWait } : {}) }),
     load(o) {
       if (!o || !KINDS.includes(o.kind)) return;
       S.kind = o.kind; S.cur = { ...PRESETS[o.kind] }; S.from = { ...S.cur }; S.t = 1;
       S.wet = Math.min(1, Math.max(0, +o.wet || 0));
-      S.byMission = !!o.byMission; S.hold = S.holdK = Math.min(1, Math.max(0, +o.hold || 0));
+      S.byMission = !!o.byMission; S.hold = S.holdK = Math.min(1, Math.max(0, +o.hold || 0)); S.seaWait = typeof o.seaWait === 'string' ? o.seaWait : null;
       S.dust = Math.min(1, Math.max(0, +o.dust || 0));
       S.manualUntil = Number.isFinite(o.manualUntil) ? o.manualUntil : -1;
     },
