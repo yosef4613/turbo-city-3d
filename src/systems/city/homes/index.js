@@ -144,7 +144,8 @@ export function withHomes(lm, { env, ctx }) {
     try {
       // טעינה ברגל, בלי משימה: קמים בבית הראשי. מי ששמר בנסיעה או באמצע משימה — ממשיך משם
       if (wake > 0 && --wake === 0 && own(main) && call('player', 'mode') === 'foot' && !call('missions', 'active')) api.wakeUp();
-      door(p); yardActs(p, dt);
+      if (leafOf || tick % 10 === 0) door(p); // רחוק מכל בית: חיפוש פעם ב-10 צעדים (הדלת מופיעה מ-70 מ')
+      yardActs(p, dt);
       if (tick++ % 30) return;
       if (sig === null || tick % 120 === 1) signs();
       for (const h of HOMES) { if (!own(h.id) || Math.abs(h.door.wx - p.x) > NEAR || Math.abs(h.door.wz - p.z) > NEAR) continue; park(h, p); harbor(h); }
