@@ -343,7 +343,7 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
     sb.near(() => { sb.slab(0, yb + 3, zb + 0.2, wid * 1.02, lb + 0.7, '#e9ecea', '#8d9a9c'); });
     return { top: yb + 3.2, y: yb, z: zb, wing: wings / 2 };
   };
-  // תורן עם מוט רוחב, מכ"ם, כיפת לוויין ופנס
+  // תורן: כיפת מכ"ם עגולה בראש העמוד (שום קורה לא חוצה אותו — מרחוק זה נראה כמו צלב), זרועות V לאנטנות ופנס
   const mast = (z, y0, h, o2 = {}) => {
     const w = o2.w || Math.max(0.22, h * 0.055);
     sb.box(0, y0, z, w * 2, h, w * 2, '#f0f1ee', { tx: w * 0.55, tz: w * 0.55 });
@@ -351,12 +351,12 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
       const arm = Math.min(B * 0.45, h * 0.8);
       // שתי זרועות אלכסוניות (V) לאנטנות — לא קורה רוחבית
       for (const sd of [1, -1]) sb.beam([0, y0 + h * 0.48, z], [sd * arm * 0.46, y0 + h * 0.7, z], w * 0.6, '#e4e7e5');
-      sb.box(0, y0 + h * 0.8, z - w * 1.4, arm * 0.55, 0.28, 0.32, '#ffffff', { bot: true }); // סורק מכ"ם
       if (h > 3) for (const sd of [1, -1]) sb.beam([sd * w * 3.4, y0, z + w * 3.4], [0, y0 + h * 0.75, z], w * 0.7, '#e4e7e5');
       for (const sd of [1, -1]) sb.beam([sd * arm * 0.46, y0 + h * 0.7, z], [sd * arm * 0.46, y0 + h * 0.95, z], 0.06, '#dfe3e3');
     });
-    if (o2.lamp !== false) sb.lamp(0, y0 + h + 0.25, z, o2.s || clamp(h * 0.12, 0.45, 0.95), LU.white);
-    return y0 + h;
+    const rd = clamp(h * 0.105, 0.3, 0.8); sb.cyl(0, y0 + h - rd * 0.35, z, rd, rd * 1.1, 'y', '#f7f8f8', 8, rd * 0.94, true); sb.cyl(0, y0 + h + rd * 0.5, z, rd * 0.94, rd * 0.6, 'y', '#ffffff', 8, rd * 0.35); // כיפת המכ"ם בראש, גם מרחוק
+    if (o2.lamp !== false) sb.lamp(0, y0 + h + rd + 0.3, z, o2.s || clamp(h * 0.12, 0.45, 0.95), LU.white);
+    return y0 + h + rd * 0.8;
   };
   const dome = (x, y, z, r) => sb.near(() => { sb.cyl(x, y + r * 0.55, z, r, r * 1.1, 'y', '#f7f8f8', 8, r * 0.92, false); sb.cyl(x, y + r * 1.4, z, r * 0.92, r * 0.6, 'y', '#ffffff', 8, r * 0.35); });
   // ארובה: גוף משופע, פס כהה למעלה, הסמל של המשחק משני הצדדים, וצינורות פליטה
@@ -932,7 +932,7 @@ function smallBoat(t, liv, atlas = null) {
     sb.beam([0, yc + 0.62, zm], [0, yc + 0.55, L * 0.36], 0.07, '#eef0ee'); sb.cyl(0, yc + 0.8, (zm + L * 0.33) / 2, 0.17, L * 0.33 - zm, 'z', lum(lv.stripe) > 0.6 ? cover : lift(lv.stripe), 6, 0.1);
     const tip = [0, h * 0.97, zm]; sb.beam([0, fb + S.sheer, -L * 0.48], tip, 0.09, '#f4f2ea'); sb.beam([0, fb, L * 0.48], tip, 0.02, chrome);
     for (const sd of [1, -1]) { sb.beam([sd * B * 0.44, fb, zm + 0.15], [sd * B * 0.2, h * 0.6, zm], 0.02, chrome); sb.beam([sd * B * 0.2, h * 0.6, zm], tip, 0.02, chrome); }
-    sb.beam([-B * 0.2, h * 0.6, zm], [B * 0.2, h * 0.6, zm], 0.04, '#eef0ee');
+    for (const sd of [1, -1]) sb.beam([0, h * 0.5, zm], [sd * B * 0.2, h * 0.6, zm], 0.04, '#eef0ee'); // זרועות נטויות למעלה (V), לא מוט רוחב
     for (const sd of [1, -1]) sb.box(sd * (at(-L * 0.28)[0] - rim - 0.16), yF, L * 0.28, 0.32, 0.34, L * 0.26, white, { ao: 0.6, top: teak });
     sb.beam([0, fb + 0.1, L * 0.44], [0, fb + 0.45, L * 0.26], 0.05, teak); bowRail(0.32, 0.45, 2);
   } else if (t === 'jetski') {

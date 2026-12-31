@@ -4,7 +4,7 @@
 import path from 'node:path'; import fs from 'node:fs';
 import { start, ok, finish, SHOTS, argv } from './lib.mjs';
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : argv[i + 1]; }, out = opt('out', SHOTS), q = opt('q', 'low'); fs.mkdirSync(out, { recursive: true });
-const IDS = opt('only', 'heli_medevac,heli_fire,heli_rescue,heli_cargo,plane_sea,plane_canard').split(','), B = await start();
+const IDS = opt('only', 'heli_medevac,heli_fire,heli_rescue,heli_cargo,plane_sea,plane_twin,plane_canard,plane_jet,plane_gulf,heli_vip').split(','), B = await start();
 try {
   const { page: p, errors } = await B.open(`?test&keys&nosave&nomenu&seed=7&quality=${q}&rq=${q}&tod=11`, { width: 1280, height: 720 });
   await p.evaluate(async (ids) => { const T = window.__TC3D, A = T.api('vehicles').air; T.api('air'); A.setGate(null); await A.prepare(ids); if (T.api('player').mode() === 'drive') T.api('player').exit(true); T.stepOnly(20); }, IDS);

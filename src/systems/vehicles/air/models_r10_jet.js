@@ -22,7 +22,7 @@ function nacelle(X, Y, Z, R, L, seg, fz) {
   e.add(lathe([[0.3 * R, 0.86 * L], [0.27 * R, 0.96 * L], [0.12 * R, 1.045 * L], [0.001, 1.07 * L]], { at: [X, Y, Z], seg: Math.round(seg * 0.6), tag: 'exh' }));
   return e;
 }
-const spinner = (R) => { const p = lathe([[0.001, -0.4 * R], [0.09 * R, -0.33 * R], [0.17 * R, -0.18 * R], [0.225 * R, 0.02 * R]], { seg: 12, tag: 'dark' }); return p.line(Array.from({ length: 6 }, (_, i) => { const a = i * 0.67, r = R * (0.03 + i * 0.03); return [r * cos(a), r * sin(a)]; }), 0.028 * R, FRONT, 'chrome', { from: ['dark'] }); };
+const spinner = (R, plain) => { const p = lathe([[0.001, -0.4 * R], [0.09 * R, -0.33 * R], [0.17 * R, -0.18 * R], [0.225 * R, 0.02 * R]], { seg: 12, tag: 'dark' }); return plain ? p : p.line(Array.from({ length: 6 }, (_, i) => { const a = i * 0.67, r = R * (0.03 + i * 0.03); return [r * cos(a), r * sin(a)]; }), 0.028 * R, FRONT, 'chrome', { from: ['dark'] }); };
 /** מניפה עם להבים רחבים ומפותלים */
 function fan(R, n) {
   const p = spinner(R / 0.72), st = [[0.28, 0.62, 0.5], [0.62, 0.86, 0.9], [0.985, 1.12, 0.5]];
@@ -62,7 +62,7 @@ export function planeGulf() {
   f.line([[-15.2, 2.9], [-14.12, 3.72]], 0.036, SIDE, 'seal', { from: ['glass'] }); f.line([[-14.42, 2.9], [-13.9, 3.6]], 0.036, SIDE, 'seal', { from: ['glass'] });
   const wz = Array.from({ length: 10 }, (_, i) => -10.62 + i * 1.4);
   for (const z of wz) f.win(oval(z, 2.94, 0.37, 0.25, 16), SIDE, { w: 0.045 });
-  H.add(f.lining(-15.7, -13.2)).add(f.lining(-13.2, 3.3, 0.02, 'r10wall'));
+  H.add(f.lining(-16.3, -13.2)).add(f.lining(-13.2, 3.3, 0.02, 'r10wall'));
   // צבע: פס רחב שנולד בחרטום, זורם מתחת לחלונות ומטפס אל הזנב
   swoosh(f, [[-17.2, 2.2], [-15, 2.12], [-12, 2.1], [-7, 2.12], [-2, 2.2], [3, 2.42], [7, 2.8], [10.5, 3.24], [14.7, 3.5]], [0.02, 0.07, 0.1, 0.13, 0.18, 0.28, 0.4, 0.4, 0.2], 30, -0.09, 0.05);
   const L = (p, w = 0.014, o) => f.line(p, w, SIDE, 'line', o);
@@ -121,7 +121,7 @@ export function planeGulf() {
   // כן נסע: זוגות גלגלים, מתקפלים אל הבטן ואל החרטום
   const ng = leg({ z: -12.6, r: 0.29, w: 0.17, dx: 0.17, top: 1.5, tz: 0.12, k: 0.9, seg: 12, brace: [0, 1.42, -11.75] }); for (const s of [-1, 1]) ng.add(box(0.025, 0.42, 1.25, s * 0.3, 1.2, -12.25, 'r10door', { tl: 1.06 })); ng.add(box(0.16, 0.1, 0.07, 0, 0.98, -12.68, 'chrome'));
   const mg = (s) => leg({ x: s * 2.25, z: 1.55, r: 0.45, w: 0.27, dx: 0.27, top: 1.62, tz: 0.05, k: 1.35, seg: 12, brace: [s * 1.35, 1.45, 1.6] }).add(box(0.03, 0.78, 0.9, s * 2.42, 1.2, 1.6, 'r10door', { tl: 1.15 }));
-  const fz = Z + fk * Ln, fr = 0.722 * R, blur = new Part(); for (const s of [-1, 1]) blur.add(ringDisc(0.27 * R, fr, 28, 'z', [s * X, Y, fz - 0.03], 'blur')).add(spinner(R).move(s * X, Y, fz));
+  const fz = Z + fk * Ln, fr = 0.722 * R, blur = new Part(); for (const s of [-1, 1]) blur.add(ringDisc(0.27 * R, fr, 28, 'z', [s * X, Y, fz - 0.03], 'blur')).add(spinner(R, true).move(s * X, Y, fz));
   return {
     hull: H, blur, fin, logo: { z: 12.84, y: 6.05, w: 2.0, h: 1.06 },
     rotors: [{ part: fan(fr, 16), at: [X, Y, fz], ax: 'z', rate: 40, thr: 60 }, { part: fan(fr, 16), at: [-X, Y, fz], ax: 'z', rate: 40, thr: 60 }],
@@ -142,7 +142,7 @@ export function planeLight() {
   f.win(round([[-4.92, 1.8], [-4.16, 1.8], [-4.2, 1.98], [-4.66, 2.3]], [0.06, 0.12, 0.12, 0.08], 4), SIDE, { w: 0.028 });
   f.cut([[-0.024, 1.7], [0.024, 1.7], [0.024, 2.8], [-0.024, 2.8]], FRONT, 'seal', { from: ['glass'], ok: (c) => c[2] < -4.4 });
   for (let i = 0; i < 6; i++) { const z = -2.42 + i * 0.68; f.win(round([[z - 0.185, 1.76], [z + 0.185, 1.76], [z + 0.185, 2.2], [z - 0.185, 2.2]], 0.15, 4), SIDE, { w: 0.032 }); }
-  H.add(f.lining(-6.25, -3.92)).add(f.lining(-3.92, 1.65, 0.02, 'r10wall'));
+  H.add(f.lining(-6.7, -3.92)).add(f.lining(-3.92, 1.65, 0.02, 'r10wall'));
   swoosh(f, [[-7.6, 1.34], [-6, 1.3], [-3.6, 1.3], [-1, 1.36], [1.4, 1.52], [3.2, 1.8], [4.8, 2.06], [6.15, 2.14]], [0.02, 0.06, 0.09, 0.13, 0.21, 0.27, 0.22, 0.1], 24, -0.065, 0.04);
   const L = (p, w = 0.012, o) => f.line(p, w, SIDE, 'line', o);
   L(round([[-3.78, 0.98], [-3.02, 0.98], [-3.02, 2.3], [-3.78, 2.3]], 0.14, 4), 0.018, { closed: true, side: -1 });
@@ -170,7 +170,7 @@ export function planeLight() {
   // מנועים צמודים לגוף
   const X = 1.36, Y = 2.12, Z = 1.72, R = 0.46, Ln = 2.6, fk = 0.13;
   const e = nacelle(X, Y, Z, R, Ln, 22, fk); e.line([[Z + 0.32 * Ln, Y + 0.02], [Z + 0.6 * Ln, Y + 0.02]], 0.06, SIDE, 'accent'); e.simplify(0.007, 0.005);
-  e.add(wing([{ p: [0.4, 2.14, 2.05], c: 2.0, th: 0.09 }, { p: [1.05, 2.13, 2.2], c: 1.75, th: 0.09 }], { n: 6, cam: 0, tip: false })); H.add(e.both());
+  e.add(wing([{ p: [0.4, 2.14, 2.05], c: 2.0, th: 0.09 }, { p: [1.0, 2.13, 2.4], c: 1.55, th: 0.09 }], { n: 6, cam: 0, tip: false })); H.add(e.both());
   // זנב T עם סנפיר גב מעוגל
   const fin = wing([{ p: [0, 2.24, 2.2], c: 3.9, th: 0.02, up: UPX }, { p: [0, 2.6, 3.42], c: 2.66, th: 0.04, up: UPX }, { p: [0, 2.86, 3.98], c: 2.2, th: 0.075, up: UPX }, { p: [0, 3.3, 4.42], c: 1.86, th: 0.095, up: UPX }, { p: [0, 4.42, 5.3], c: 1.24, th: 0.1, up: UPX }], { n: 9, cam: 0, tip: false });
   fin.line([[5.42, 2.2], [6.2, 4.5]], 0.013, SIDE); fin.cut([[2, 2.1], [7, 2.1], [7, 3.0], [5, 2.7], [2, 2.34]], SIDE, 'accent'); fin.line([[3.4, 2.62], [5, 2.79], [6.6, 3.08]], [0.01, 0.035, 0.035], SIDE, 'accent'); H.add(fin.simplify(0.004, 0.003));
@@ -185,7 +185,7 @@ export function planeLight() {
   H.add(blade([[[0, 2.5, -3.1], 0.28, 0.14], [[0, 2.73, -2.93], 0.15, 0.12]])).add(blade([[[0, 2.5, 0.6], 0.28, 0.14], [[0, 2.73, 0.77], 0.15, 0.12]])).add(blade([[[0, 0.74, -3.4], 0.26, 0.14], [[0, 0.54, -3.26], 0.14, 0.12]]));
   const ng = leg({ z: -5.5, r: 0.2, w: 0.14, top: 0.95, tz: 0.06, k: 0.6, seg: 12, brace: [0, 0.86, -5.05] }); for (const s of [-1, 1]) ng.add(box(0.018, 0.24, 0.68, s * 0.17, 0.68, -5.3, 'r10door', { tl: 1.06 }));
   const mg = (s) => leg({ x: s * 1.42, z: 0.62, r: 0.28, w: 0.2, top: 0.95, tz: 0.03, k: 0.75, seg: 13, brace: [s * 0.95, 0.86, 0.65] }).add(box(0.02, 0.42, 0.5, s * 1.55, 0.7, 0.64, 'r10door', { tl: 1.15 }));
-  const fz = Z + fk * Ln, fr = 0.722 * R, blur = new Part(); for (const s of [-1, 1]) blur.add(ringDisc(0.27 * R, fr, 22, 'z', [s * X, Y, fz - 0.02], 'blur')).add(spinner(R).move(s * X, Y, fz));
+  const fz = Z + fk * Ln, fr = 0.722 * R, blur = new Part(); for (const s of [-1, 1]) blur.add(ringDisc(0.27 * R, fr, 22, 'z', [s * X, Y, fz - 0.02], 'blur')).add(spinner(R, true).move(s * X, Y, fz));
   return {
     hull: H, blur, fin, logo: { z: 5.52, y: 3.62, w: 1.0, h: 0.54 },
     rotors: [{ part: fan(fr, 14), at: [X, Y, fz], ax: 'z', rate: 40, thr: 60 }, { part: fan(fr, 14), at: [-X, Y, fz], ax: 'z', rate: 40, thr: 60 }],
