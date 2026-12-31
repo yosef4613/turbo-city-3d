@@ -19,13 +19,14 @@ await new Promise((r) => srv.listen(0, r));
 const URL0 = `http://localhost:${srv.address().port}/` + (arg('--rq') ? '?rq=' + arg('--rq') : ''), dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'tc3d-load-')), save = arg('--save') ? JSON.parse(fs.readFileSync(arg('--save'), 'utf8')) : null;
 let bad = 0;
 for (let run = 0; run <= +arg('--warm', 2); run++) {
-  const br = await chromium.launchPersistentContext(dir, { viewport: { width: 640, height: 360 }, args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] }), page = br.pages()[0] || (await br.newPage()), errs = []; page.on('pageerror', (e) => errs.push(e.message));
+  const br = await chromium.launchPersistentContext(dir, { viewport: { width: 640, height: 360 }, args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--js-flags=--expose-gc'] }), page = br.pages()[0] || (await br.newPage()), errs = []; page.on('pageerror', (e) => errs.push(e.message));
   await page.addInitScript((s) => {
     const P = WebGL2RenderingContext.prototype; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) P[k] = function () {};
     if (s && !localStorage.getItem('__seed')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); localStorage.setItem('__seed', '1'); }
     window.__LT = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true });
     window.__BAR = []; const t = setInterval(() => { const b = document.querySelector('.ld-bar i'); if (!b) return; const w = (new DOMMatrix(getComputedStyle(b).transform).a).toFixed(2), L = window.__BAR; if (!L.length || L[L.length - 1][1] !== w) L.push([performance.now(), w, document.querySelector('.ld-msg')?.textContent]); if (document.body.dataset.state === 'ready') { window.__READY = performance.now(); clearInterval(t); } }, 16);
   }, save);
+  if (a.includes('--bare')) await page.addInitScript(() => { delete window.DecompressionStream; window.__BARE = 1; }); // בלי הלוגו החי של מסך הטעינה — כמה הוא עולה
   if (+arg('--rate', 1) > 1) { const c = await br.newCDPSession(page); await c.send('Emulation.setCPUThrottlingRate', { rate: +arg('--rate', 1) }); }
   sent = 0; await page.goto(URL0, { waitUntil: 'commit' });
   await page.waitForFunction(() => window.__READY && [...document.querySelectorAll('button')].some((b) => /משחק חדש/.test(b.textContent) && b.offsetParent !== null), null, { timeout: 240000, polling: 50 });
@@ -34,7 +35,7 @@ for (let run = 0; run <= +arg('--warm', 2); run++) {
     const k = Object.keys(localStorage).find((q) => /loadprof/.test(q)), p = JSON.parse(localStorage.getItem(k)), B = window.__BAR, q = p.data ? p : p.v || p; let stuck = 0, at = '';
     for (let i = 0; i < B.length; i++) { const d = (B[i + 1] ? B[i + 1][0] : window.__READY) - B[i][0]; if (d > stuck) { stuck = d; at = B[i][1] + ' ' + B[i][2]; } }
     const L = window.__LT.filter((e) => e[0] > window.__READY + 200);
-    return { ready: window.__READY, first: B[0] && B[0][0], data: q.data, sys: q.sys, prewarm: q.prewarm, settle: q.settle, stuck, at, late: L.length, lateMax: Math.max(0, ...L.map((e) => e[1])), heap: performance.memory.usedJSHeapSize / 1e6 };
+    return { ready: window.__READY, first: B[0] && B[0][0], data: q.data, sys: q.sys, prewarm: q.prewarm, settle: q.settle, stuck, at, late: L.length, lateMax: Math.max(0, ...L.map((e) => e[1])), heap: (window.gc && window.gc(), performance.memory.usedJSHeapSize) / 1e6 };
   });
   const S = Object.entries(r.sys).sort((x, y) => y[1] - x[1]), row = { label: arg('--label', path.basename(dist)), run: run ? 'warm' : 'cold', save: !!save, rate: +arg('--rate', 1), mb, ...r, errs };
   console.log(`${row.label} ${row.run} · עד התפריט ${(r.ready / 1000).toFixed(2)} שנ' · עד הקוד ${Math.round(r.ready - r.data - r.prewarm - r.settle - S.reduce((s, x) => s + x[1], 0))} · נתונים ${r.data} · מערכות ${S.reduce((s, x) => s + x[1], 0)} · הכנה ${r.prewarm} · התייצבות ${r.settle} · ${mb.toFixed(1)} מ"ב · הפס עמד ${Math.round(r.stuck)} (${r.at}) · עצירות אחרי ${r.late}, עד ${Math.round(r.lateMax)} · ערימה ${Math.round(r.heap)}`);
