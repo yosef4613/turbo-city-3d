@@ -53,12 +53,12 @@ export function crew(k, { on = ['elyakim', 'yoni'], now = false, gap = 1.7 } = {
 }
 /** הדף של הציור שבודקים, קטן בפינה (כמו הדף של יוני ב-m37). → { color() — יוני צובע אותו, gone() } */
 export function pic(k, id) {
-  if (typeof document === 'undefined') return { color() {}, gone() {} };
+  if (typeof document === 'undefined') return { color() {}, show() {}, gone() {} };
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 300; let col = 0;
   c.style.cssText = 'position:fixed;right:18px;bottom:74px;width:132px;height:132px;z-index:0;transform:rotate(-2.4deg);border-radius:3px;box-shadow:0 8px 24px #0008;pointer-events:none';
   const draw = () => { g.fillStyle = '#f3e7c8'; g.fillRect(0, 0, 300, 300); sketch(g, id, 34, 30, 232, { color: !!col }); };
   draw(); (document.querySelector('.tcui') || document.body).prepend(c);
-  const gone = () => c.remove(); k.onDispose(gone); return { color() { col = 1; draw(); }, gone };
+  const gone = () => c.remove(); k.onDispose(gone); return { color() { col = 1; draw(); }, show(on) { c.style.display = on ? '' : 'none'; }, gone };
 }
 /** קצר, ארוך, קצר — ב-F. o: { label, color, press(ארוך), release(), done() } → f(dt) בכל צעד; f.state(). אחרי שתי טעויות הקצב סלחן */
 const BEAT = [0, 1, 0];

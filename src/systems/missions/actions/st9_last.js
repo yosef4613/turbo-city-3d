@@ -86,13 +86,13 @@ function towerStage(k) {
     let t = 0; city9 = (dt) => { t += dt; for (let i = 0; i < N; i++) { const b = t > ph[i][0] * 0.7 ? on(t + ph[i][0]) : 0; for (let j = 0; j < 3; j++) c[i * 3 + j] = ph[i][1][j] * b; } geo.attributes.color.needsUpdate = true; };
   }
   // הזרוע הדרום־מערבית של הקומה: d — מהמרכז אל הזכוכית, s — ימינה
-  const YAW = -2.144, w = (d, s) => [Math.sin(YAW) * d + Math.cos(YAW) * s, -Math.cos(YAW) * d + Math.sin(YAW) * s], W = [w(8.3, -0.2), w(9.2, 0.75), w(8.5, 1.7), w(7.9, -1.5)]; // יוסף, אליקים, יוני, שמעון
+  const YAW = -2.144, w = (d, s) => [Math.sin(YAW) * d + Math.cos(YAW) * s, -Math.cos(YAW) * d + Math.sin(YAW) * s], W = [w(8.9, -0.1), w(9.4, 0.85), w(8.9, 1.9), w(9.0, -1.2)]; // יוסף, אליקים, יוני, שמעון — מעבר לעציץ שבאמצע הזרוע
   function up() {
     daylight(k, 20.6); try { E.api('world').setWeather && E.api('world').setWeather('clear'); } catch { /* */ } C.hide(); SHIP.berth(400, true); SK.enter('deck'); mode = 'lift';
   }
   function deck() {
     mode = 'talk'; st.phase = 'deck'; SK.in().walkTo(...W[0], YAW); const put = (id, q, h) => { const a = at(q[0], q[1]); k.npc(id, { x: a.x, y: a.y, z: a.z, h }, { force: true }); }; put('elyakim', W[1], YAW - 0.2); put('yoni', W[2], YAW - 0.4); put('shimon', W[3], YAW + 0.3);
-    const cam = (d, s, y, d2, s2, ly, fov) => { const a = at(...w(d, s), y), b = at(...w(d2, s2), ly); return { x: a.x, y: a.y, z: a.z, lx: b.x, ly: b.y, lz: b.z, fov }; }, back = cam(6.3, 2.3, 1.85, 10.4, -0.9, 1.4, 60), side = cam(10.9, -1.5, 1.6, 8.3, 0.5, 1.35, 56);
+    const cam = (d, s, y, d2, s2, ly, fov) => { const a = at(...w(d, s), y), b = at(...w(d2, s2), ly); return { x: a.x, y: a.y, z: a.z, lx: b.x, ly: b.y, lz: b.z, fov }; }, back = cam(5.9, 3.4, 1.9, 10, -0.2, 1.4, 58), side = cam(11.0, -2.6, 1.6, 8.8, 0.5, 1.35, 56);
     k.D = { back, side }; k.lock(true); k.cinema(true); k.P.cameraCut({ ...back, duration: 1, then: 'hold', hard: true });
     k.after(1.2, () => k.dialogue(L('tower'), { shots: { 'm56.09': side, 'm56.10': 'hold', 'm56.11': back }, cine: false, lock: false, holdCam: true, then: () => { mode = 'send'; k.pose('look'); k.P.cameraCut({ ...back, duration: 1, then: 'hold', hard: true }); beat = rhythm(k, T, { label: 'הפנס של אליקים', color: '#ffd35a', press: (long) => { flash.visible = true; void long; }, release: () => { flash.visible = false; }, done: () => { flash.visible = false; k.pose(null); k.after(1.6, answers); mode = 'answer'; } }); } }));
     const f = at(...w(10.0, 0.9), 1.2); const flash = glow(0xfff0c0, 2.6, 0.95); flash.position.set(f.x, f.y, f.z); flash.visible = false; k.add(flash);
@@ -159,7 +159,7 @@ function homeStage(k) {
   function talk() {
     mode = 'talk'; const y = S.y - 1.62, at = (r, f, h) => ({ ...L(r, f), h }); T.stand({ ...L(-0.2, H.d / 2 + 2.5), h: H.a + Math.PI - 0.5 }); k.npc('elyakim', at(S.x + 0.75, H.d / 2 + 1.0, H.a + Math.PI - 0.7)); k.npc('yoni', at(S.x - 0.95, H.d / 2 + 1.35, H.a + Math.PI + 0.6)); k.npc('shimon', at(S.x - 1.0, H.d / 2 + 2.6, H.a + Math.PI + 0.35));
     const v = (a, b, fov) => { const p = L(a[0], H.d / 2 + a[1]), q = L(b[0], H.d / 2 + b[1]); return { x: p.x, y: y + a[2], z: p.z, lx: q.x, ly: y + b[2], lz: q.z, fov }; }, wide = v([2.6, 4.9, 1.75], [S.x + 0.5, 0.6, 1.3], 48), close = v([S.x + 0.02, 1.35, 1.98], [S.x + 0.1, 0.1, 1.94], 40), all = v([1.2, 9.5, 2.3], [S.x + 0.8, 0, 1.6], 50), t = k.s.talk;
-    k.warmFaces(true); k.lightYosef(true); k.dialogue([...t.house.lines, ...t.reveal.lines, ...t.end.lines], { wide, shots: { 'm56.23': 'wide', 'm56.26': close, 'm56.27': 'hold', 'm56.28': wide, 'm56.29': close, 'm56.33': all }, onLine(id) { if (id === 'm56.25') { drawOn = true; } if (id === 'm56.27') P.color(); if (id === 'm56.33') k.sound('towerChime'); }, then: () => k.after(1.5, () => { mode = 'done'; }) });
+    k.warmFaces(true); k.lightYosef(true); k.dialogue([...t.house.lines, ...t.reveal.lines, ...t.end.lines], { wide, shots: { 'm56.23': 'wide', 'm56.26': close, 'm56.27': 'hold', 'm56.28': wide, 'm56.29': close, 'm56.33': all }, onLine(id) { if (id === 'm56.25') { drawOn = true; } if (id === 'm56.26') P.show(false); if (id === 'm56.27') P.color(); if (id === 'm56.33') k.sound('towerChime'); }, then: () => k.after(1.5, () => { P.gone(); k.linger('m56_home', L(0, H.d / 2 + 2), 70, { tick: (dt) => { if (W && W.held === k) sim(dt); } }); mode = 'done'; }) }); // נשארים ליד הדלת עד שיוסף מתרחק
   }
   return {
     reopen: true, tick(dt) {

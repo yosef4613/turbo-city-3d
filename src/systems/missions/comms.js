@@ -291,11 +291,13 @@ export function createComms(env) {
   function dropTails() {
     for (const g of queue.slice()) if (g.tail && !(cur && cur.g === g)) { g.tail = false; g.rest = g.rest.filter((l) => l.keep); if (!g.rest.length) finishGroup(g); }
   }
+  let hushTo = 0, hushId = ''; // אחרי סוף פרק: שיחות והודעות חדשות מחכות (hush), חוץ ממה ששייך למשימה שנגמרה
   const othersTalk = () => { const A = env.api('audio'); return !!(A && typeof A.speaking === 'function' && A.speaking()); };
   function advance() {
     if (queue.length > 1 && queue[0].tail && queue.some((q) => !q.travel && !q.urgent && q.kind !== 'ticker')) dropTails();
     const g = nextGroupUp();
     if (!g) return;
+    if (t < hushTo && !g.started && (g.kind === 'call' || g.kind === 'msg') && g.owner !== hushId) return;
     if (newCall(g) && t - onLine.t < CALL_GAP) return; // השיחה הקודמת עוד על המסך
     if (!g.travel || g.arrivedAt != null) { begin(g, g.rest.shift()); return; }
     const tr = g.travel;
@@ -348,6 +350,8 @@ export function createComms(env) {
   return {
     play,
     notify,
+    hushed: () => t < hushTo,
+    hush(sec, id) { hushTo = sec > 0 ? t + sec : 0; hushId = id || ''; },
     // מיידי — לספירה לאחור של מירוץ וכדומה (לא נכנס לתור)
     flash(text, ms = 900, kind = 'info') { env.api('ui').toast(text, { ms, kind }); },
     playTravel,
