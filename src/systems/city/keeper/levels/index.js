@@ -2,4 +2,5 @@
 import island from './l1_island.js';
 import quarters from './l2_quarters.js';
 import charts from './l3_charts.js';
-export const LEVELS = { 1: island, 2: quarters, 3: charts };
+import lantern from './l5_lantern.js';
+export const LEVELS = { 1: island, 2: quarters, 3: charts, 5: lantern };
