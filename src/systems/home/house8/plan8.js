@@ -31,7 +31,7 @@ export const K = {
 export const KL = {
   wardrobe: 'להתלבש — הארון', mirror: 'להתלבש — המראה', shoes: 'להתלבש — הנעליים', shoewall: 'להתלבש — קיר הנעליים', vanity: 'להתלבש — השידה', fridge: 'המקרר', pantry: 'המזווה',
   stove: 'לבשל', island: 'לבשל — האי', table2: 'לאכול', table4: 'לאכול', table6: 'לאכול', table8: 'לאכול', table10: 'לאכול', snack: 'לאכול — הבר', sofa: 'לשבת', sofa3: 'לשבת',
-  arm: 'לשבת — הכורסה', fire: 'להתחמם ליד האח', desk: 'המחשב — עבודות', books: 'יומן המשימות', trophy: 'ארון הגביעים', vitrine: 'להסתכל בוויטרינה', shelf: 'להסתכל במדף',
+  arm: 'לשבת — הכורסה', fire: 'להתחמם ליד האח', desk: 'המחשב — המשרד שלי', books: 'יומן המשימות', trophy: 'ארון הגביעים', vitrine: 'להסתכל בוויטרינה', shelf: 'להסתכל במדף',
   cabinet: 'המזנון', tools: 'הציוד — ארון הכלים', rods: 'הציוד — החכות', pingpong: 'לשחק פינג־פונג', cue: 'לשחק ביליארד', foosball: 'לשחק כדורגל שולחן', chess: 'לשחק שחמט',
   piano: 'לנגן בפסנתר', tread: 'להתאמן — הליכון', bench: 'להתאמן — ספסל', weights: 'להתאמן — משקולות', minis: 'להסתכל בדגמים', tub: 'אמבטיה', rain: 'להתרענן', basin: 'לשטוף פנים',
   chairs2: 'המרפסת — הנוף', panel: 'לוח הבית', mat: 'לצאת', turntable: 'הסטודיו — עיצוב הרכב', ddesk: 'הסטודיו — עיצוב הבית', swatch: 'הסטודיו — עיצוב הבית',
@@ -384,7 +384,7 @@ export function reach(G) {
   return { start: st, rooms: [...lost].map((r) => r.he), lost, can };
 }
 
-const OWN = { aqua: 'האקווריום שלך', 'aqua-wall': 'קיר המים שלך', guitar: 'לנגן בגיטרה', train: 'להסתכל ברכבת', 'arm-rock': 'לשבת — כיסא הנדנדה' };
+const OWN = { 'desk-work': 'המשרד שלי', aqua: 'האקווריום שלך', 'aqua-wall': 'קיר המים שלך', guitar: 'לנגן בגיטרה', train: 'להסתכל ברכבת', 'arm-rock': 'לשבת — כיסא הנדנדה' };
 export function label(it, f) {
   if (!it || !it.act) return '';
   if (it.k === 'stairs') return it.up && it.down ? 'מדרגות — למעלה / למטה' : it.up ? 'לעלות לקומה ' + ((f | 0) + 2) : 'לרדת לקומה ' + (f | 0);
