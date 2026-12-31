@@ -44,7 +44,7 @@ export function innerTyres(D, info, r, seg = 14) {
 
 // ---------- הקבינה ----------
 // הגג: חצאי סופר־אליפסות לאורך הקבינה, מעל התקרה בלבד (פתוח מלמטה — מבפנים לא רואים אותו; רק החלק שבולט לפני השמשה, עד dIn, סגור)
-function roofCap(P, R, z, seg, dIn) {
+export function roofCap(P, R, z, seg, dIn) {
   const G = R.map(([d, y0, y1, hw]) => { const r = []; for (let j = 0; j <= seg; j++) { const t = (j / seg) * Math.PI, c = Math.cos(t), s = Math.sin(t); r.push([Math.sign(c) * Math.abs(c) ** 0.42 * hw, y0 + (y1 - y0) * Math.max(0, s) ** 0.5, z(d)]); } return r; });
   const n = G.length, N = G.map((r, i) => r.map((_, j) => {
     const a = G[Math.max(0, i - 1)][j], b = G[Math.min(n - 1, i + 1)][j], c = r[Math.max(0, j - 1)], d = r[Math.min(seg, j + 1)], u = [d[0] - c[0], d[1] - c[1], d[2] - c[2]], v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];

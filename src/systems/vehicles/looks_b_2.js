@@ -7,6 +7,7 @@
 import { surf } from './body.js';
 import { lin as g4lin, LG as G4LG } from './geo.js'; // קבוצה 4
 import { patch as g4patch } from './trim.js'; // קבוצה 4
+import { roofCap as g4roof } from './trim_trucks.js'; // קבוצה 4
 
 // ==== עזרים משותפים ====
 
@@ -111,6 +112,12 @@ function g4tooth(P, x, y0, y1, zf, w0, w1, d0, d1, a) {
 }
 // לוחית על החזית: מלבן [x0, x1] × [y0, y1] שצמוד לפח
 const g4front = (h, P, x0, x1, y0, y1, off, a, nu = 4, nv = 1) => g4patch(P, (u, v) => h.sf.F(g4mix(x0, x1, u), g4mix(y0, y1, v)), nu, nv, off, a, [0, 0, -1]);
+// אדן השמשה: פס נקי בין החזית לתחתית השמשה, מכסה את הקפל שביניהן. dy — כמה לרדת על החזית, up — כמה לעלות על השמשה
+function g4cowl(h, w, a, dy = 0.07, up = 0.07, rise = 0.05) {
+  const { S, sf, level } = h, T = level ? h.B.shell : a.m ? h.B.shell : h.B.detail, y0 = S.nose - dy, y2 = S.nose + up;
+  if (level) return;
+  g4patch(T, (u, v) => { const x = (u - 0.5) * 2 * w, p = sf.F(x, y0), q = sf.F(x, y2 + rise * Math.pow(Math.abs(x) / w, 2)), k = Math.round(v * 2); return k === 0 ? [x, y0, p[2] - 0.006] : k === 1 ? [x, S.nose - 0.004, p[2] - 0.004] : [x, q[1], q[2] - 0.012]; }, level ? 4 : 10, 2, 0, a, [0, 0.3, -1]);
+}
 const g4flare = (h, x, y, z, size, g, col, n = [0, 0, -1], omni) => h.glows.push({ p: [x, y, z], n, size, g, col, omni });
 
 // ---- ארוקס: שלוש צלעות עמוקות עם "שיני" כף, פגוש פלדה בשלושה חלקים, מגן שמש, מראות גדולות, מדרגות פתוחות ----
@@ -121,6 +128,7 @@ function g4arocs(h) {
     const X = xs.map((x) => (x / 0.82) * w), l = g4line(h, y, X), dy = X.map((x) => -0.05 + 0.05 * Math.min(1, x / 0.42));
     g4band(P, l, dy.map((q) => y - 0.035 + q), dy.map((q) => y + 0.05 + q), [0.03, 0.075], g4paint, { bot: G4C.void, ends: 1 });
   }
+  g4cowl(h, 1.02, g4paint, 0.07, 0.07, 0);
   // פגוש פלדה: חלק אמצעי בולט, שיניים מעליו, ושתי פינות שעוטפות את הפנסים
   const cx = full ? [0, 0.35, 0.68] : [0, 0.68];
   g4band(T, g4line(h, 0.72, cx), 0.6, 0.86, [0.1, 0.085], G4C.steel, { ends: 1, bot: G4C.blk });
@@ -153,6 +161,7 @@ function g4arocsT(h) {
     const X = (full ? [0, 0.3, 0.6, 1] : [0, 1]).map((k) => k * w), dy = X.map((x) => 0.05 * Math.min(1, x / 0.6)); // הלהבים עולים לצדדים
     g4band(T, g4line(h, y, X), dy.map((q) => y - 0.02 + q), dy.map((q) => y + 0.02 + q), [0.02, 0.045], G4C.chrome, { ends: full ? 1 : 0, lip: full ? 1 : 0 });
   }
+  g4cowl(h, 0.98, g4paint);
   // מגן צינורות נמוך עם ארבעה פנסי עזר
   if (full) {
     const f = (x, y, o) => { const p = sf.F(x, y); return [p[0], y, p[2] - o]; };
@@ -175,7 +184,7 @@ function g4arocsT(h) {
   g4steps(h, 0.4, S.dA - S.ra - 0.05, 0.36, 1.0, 3, G4C.steel);
   g4arch(h, 0.05, 0.02);
   g4handle(h, 1.2, G4C.chrome);
-  g4rail(h, 1.47, 1.25, 2.25);
+  g4rail(h, 1.47, 1.58, 2.3);
   // תא השינה: חלון קטן במסגרת, ולוח צד אווירודינמי
   if (level < 2) for (const s of [-1, 1]) {
     const f = (e) => (u, v) => sf.S(g4mix(1.68 - e, 2.24 + e, u) + v * 0.05, g4mix(1.98 - e, 2.36 + e, v), s);
@@ -200,7 +209,8 @@ function g4boomLights(h) {
 function g4fm(h) {
   const { S, B, sf, level, z, W } = h, T = level ? B.shell : B.detail, P = B.shell, full = !level;
   // פס דק אלכסוני על הגריל, מפינה לפינה
-  if (level < 2) g4patch(T, (u, v) => sf.F(g4mix(-0.74, 0.74, u), g4mix(0.72, 1.18, u) + (v - 0.5) * 0.045), full ? 6 : 2, 1, full ? 0.03 : 0.04, G4C.chrome, [0, 0, -1]);
+  if (level < 2) g4patch(T, (u, v) => sf.F(g4mix(-0.74, 0.74, u), g4mix(0.72, 1.18, u) + (v - 0.5) * 0.045), full ? 6 : 2, 1, full ? 0.042 : 0.04, G4C.chrome, [0, 0, -1]);
+  g4cowl(h, 0.98, g4paint, 0.06);
   // פס מתחת לשמשה: חריץ כהה
   if (full) g4front(h, T, -0.86, 0.86, 1.305, 1.345, 0.006, G4C.blk, 8);
   // "V" של אור: שני פסים שנפגשים בקצה החיצוני
@@ -223,6 +233,7 @@ function g4fm(h) {
 function g4xg(h) {
   const { S, B, sf, level, z, W } = h, T = level ? B.shell : B.detail, P = B.shell, full = !level;
   const cs = full ? [0.05, 0.1, 0.18, 0.6] : [0.1, 0.6];
+  g4cowl(h, 1.08, g4paint, 0.045, 0.07, 0);
   g4band(P, g4line(h, 0.4, full ? [0, 0.6, 1.1] : [0, 1.1], cs), 0.3, 0.5, [0.045, 0.06], G4C.plast, { ends: 1 });
   if (level < 2) {
     // קורת כרום רחבה מעל הגריל ופס אור לכל הרוחב
@@ -238,7 +249,59 @@ function g4xg(h) {
   g4handle(h, 1.2, G4C.blk);
   g4rail(h, 1.47, 1.1, 2.2);
 }
+// ---- מאן TGL: "חיוך" כסוף בתחתית הגריל, פגוש פלסטיק מלבני עם פנסים אופקיים, מראות על זרועות צינור ----
+function g4tgl(h) {
+  const { S, B, sf, level, z, W } = h, T = level ? B.shell : B.detail, full = !level;
+  g4cowl(h, 1.02, g4paint, 0.07, 0.07, 0);
+  const k = 0.42 * W, X = (full ? [0, 0.35, 0.62, 0.84, 0.985] : [0, 0.6, 0.98]).map((q) => q * k), up = X.map((x) => 0.24 * Math.pow(x / k, 3.2));
+  if (level < 2) {
+    g4band(T, g4line(h, 0.92, X), up.map((q) => 0.885 + q), up.map((q) => 0.935 + q), [0.035, 0.03], G4C.steel, { ends: full ? 1 : 0, lip: full ? 1 : 0 }); // החיוך
+    g4band(T, g4line(h, 1.4, full ? [0, 0.6, 1.0] : [0, 1.0]), 1.385, 1.42, 0.03, G4C.chrome, { ends: full ? 1 : 0, lip: full ? 1 : 0 });
+    g4band(T, g4line(h, 2.52, full ? [0, 0.55, 0.95, 1.06] : [0, 1.04]), 2.44, 2.56, [0.15, 0.04], G4C.blk, { ends: 1 });
+  }
+  // פגוש: שפה עליונה מעל הפנסים, וגוש תחתון בולט
+  const cs = full ? [0.07, 0.13, 0.3] : [0.12, 0.3];
+  g4band(T, g4line(h, 0.52, full ? [0, 0.62, 0.95, 1.08] : [0, 1.05], cs), 0.5, 0.63, [0.055, 0.04], G4C.plast, { ends: 1 });
+  if (full) for (const s of [-1, 1]) for (const [x, y] of [[0.93, 0.42]]) { const p = sf.F(s * x, y); B.lights.box(p[0], y, p[2] - 0.008, 0.16, 0.07, 0.02, { ...G4LAMP, c: g4lin('#cfd6dc') }); }
+  g4mirrors(h, S.k0 + 0.14, [[2.06, 0.42, 0.22, 0.12], [1.7, 0.2, 0.22, 0.12]], [2.2, 1.68], { r: 0.02 });
+  g4steps(h, 0.3, S.dA - S.ra - 0.03, 0.34, 1.02, 2, G4C.steel);
+  g4arch(h, 0.045, 0.02);
+  g4handle(h, 1.2);
+  g4rail(h, 1.47, 1.2, 2.2, G4C.blk);
+  // פתחי אוורור על הדופן האחורית של הקבינה
+  if (full) for (const s of [-1, 1]) for (let i = 0; i < 4; i++) g4patch(T, (u, v) => sf.S(g4mix(1.6, 1.88, u), 1.86 + i * 0.07 + v * 0.034, s), 1, 1, 0.006, G4C.blk, [s, 0, 0]);
+}
+// ---- וולוו FE חשמלית: לוח חזית סגור, פס אור בין פנסי ה-V, מסיט רוח מעוגל על הגג וכנפיים לצדו ----
+const G4DEF = [[0.72, 2.58, 2.66, 0.8], [0.9, 2.6, 2.88, 0.94], [1.15, 2.6, 3.1, 1.04], [1.45, 2.6, 3.26, 1.1], [1.75, 2.6, 3.34, 1.13], [1.96, 2.6, 3.36, 1.14]];
+function g4fe(h) {
+  const { S, B, sf, level, z, W } = h, T = level ? B.shell : B.detail, P = B.shell, full = !level;
+  g4roof(P, full ? G4DEF : G4DEF.filter((_, i) => i % 2 || !i), z, full ? 16 : level === 1 ? 8 : 6, 0.62);
+  g4cowl(h, 0.98, g4paint, 0.06);
+  if (level < 2) {
+    // הלוח הסגור: קו שקוע מסביב, ופס כהה דק עם אור לכל הרוחב
+    g4front(h, T, -0.84, 0.84, 1.1, 1.18, full ? 0.006 : 0.012, G4C.glassy, full ? 8 : 3);
+    g4front(h, B.lights, -0.82, 0.82, 1.132, 1.15, full ? 0.011 : 0.024, G4DRL, full ? 8 : 3);
+    for (const s of [-1, 1]) for (const [xa, ya, xb, yb] of [[0.88, 0.95, 1.12, 1.085], [0.99, 0.79, 1.12, 0.92]]) g4patch(B.lights, (u, v) => sf.F(s * g4mix(xa, xb, u), g4mix(ya, yb, u) + (v - 0.5) * 0.03), full ? 3 : 1, 1, full ? 0.012 : 0.026, G4DRL, [0, 0, -1]);
+  }
+  if (full) for (const y of [0.78, 1.36]) g4front(h, T, -0.72, 0.72, y, y + 0.012, 0.004, G4C.void, 8); // תפרי הלוח
+  const cs = full ? [0.1, 0.2, 0.4, 0.56] : [0.2, 0.56];
+  g4band(T, g4line(h, 0.4, full ? [0, 0.45, 0.85] : [0, 0.9], cs), 0.25, 0.44, [0.02, 0.045], G4C.plast, { ends: 1 });
+  g4mirrors(h, S.k0 + 0.14, [[2.0, 0.46, 0.2, 0.15]], [2.16], { a: G4C.glassy, r: 0.06, arm: 0.024 });
+  g4arch(h, 0.045, 0.02);
+  g4handle(h, 1.2);
+  if (level < 2) for (const s of [-1, 1]) g4patch(T, (u, v) => sf.S(g4mix(1.5, 1.92, u), g4mix(1.74, 2.24, v), s), 1, 1, full ? 0.006 : 0.014, G4C.glassy, [s, 0, 0]); // זכוכית מדומה מאחורי הדלת
+}
+// לוחות צד חלקים בין הגלגלים (המערכת של הרכב השלם)
+function g4skirts(h) {
+  const { B, level, info, W, L } = h, d = info.d, a = d.hood + d.ws + d.roof + 0.24 - L / 2, b = info.zR - info.r - 0.16, y1 = 0.98;
+  for (const s of [-1, 1]) {
+    B.shell.box(s * (W / 2 - 0.035), (0.42 + y1) / 2, (a + b) / 2, 0.05, y1 - 0.42, b - a, g4paint);
+    if (level < 2) { B.shell.box(s * (W / 2 - 0.035), 0.36, (a + b) / 2, 0.056, 0.12, b - a, G4C.blk); B.shell.box(s * (W / 2 - 0.008), 0.83, (a + b) / 2, 0.006, 0.05, b - a - 0.1, G4C.blk); }
+  }
+}
 const X4 = {
+  tgl: { cab: g4tgl },
+  fe: { cab: g4fe, body: g4skirts },
   arocs: { cab: g4arocs },
   arocsT: { cab: g4arocsT, body: g4boomLights },
   fm: { cab: g4fm },

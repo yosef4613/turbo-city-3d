@@ -1332,7 +1332,9 @@ function cargoBody(p, info, B, glows, tailLight) {
   const amb = info.livery === 'ambulance', lift = info.ds.feat.includes('tailLift');
   truckChassis(p, info, B, { guards: !amb, lift });
   if (!amb) sideMarkers(B, glows, W / 2 + 0.012, fb + 0.05, [0, 1, 2, 3].map((k) => lerp(z0 + 0.35, z1 - 0.35, k / 3)));
-  P.cbox(0, yc, zm, W, h, len, amb ? 0.09 : 0.035, TK.box, { bot: TK.boxLo });
+  const sl = info.ds.slabs ? 0.06 : 0; // slabs — הדלתות האחוריות הן לוחות נפרדים (looks_b.js), עם חריץ ביניהם
+  P.cbox(0, yc, zm - sl / 2, W, h, len - sl, amb ? 0.09 : 0.035, TK.box, { bot: TK.boxLo });
+  if (sl) for (const sx of SIDES) P.cbox(sx * (W / 4 - 0.012), yc + 0.02, z1 - sl / 2, W / 2 - 0.036, h - 0.17, sl, 0.008, TK.box);
   if (amb) {
     // פס אדום רחב ופס צהוב־ירקרק מתחתיו, חלונות כהים, קו הדלת הצדדית, תאי ציוד וחלונות בדלתות האחוריות
     const red = fixed('#d3242b'), hi = fixed('#d9e021'), ink = fixed('#8d9499');

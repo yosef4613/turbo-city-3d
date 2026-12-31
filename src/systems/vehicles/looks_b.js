@@ -41,7 +41,7 @@ const G4 = {
   // גרר כבד — מרצדס ארוקס: קבינה גבוהה וזוויתית, שמשה זקופה, גריל "שיניים", פנסים נמוכים בפגוש פלדה בשלושה חלקים
   heavytow: {
     d: { H: 2.96, cabH: 2.96, hood: 0.2, ws: 0.24, roof: 2.04, nose: 1.64, belt: 1.76, cabWin: 1.4 },
-    ds: { xb: 'arocs', rim: 'g4aro', cab: { own: 1 }, door: { c0: 0.31, c1: 1.43, y0: 1.08, yt: 2.56 } },
+    ds: { xb: 'arocs', rim: 'g4aro', dual: 1, cab: { own: 1 }, door: { c0: 0.31, c1: 1.43, y0: 1.08, yt: 2.56 } },
     nu: { hp: 2, rE: 0.05, rake: 0.03, zf: 0.2, pf: 3.4, liftF: 0.02, fewB: 1, tuck: 0.02, waist: 0, side: FLATS, kick: 0, rC: 0.075, bow: 0.03, winTop: 2.42, sill: 0.02, bl: [[0, 1.65], [0.26, 1.66], [0.5, 1.72], [1.4, 1.74], [2.58, 1.74]], top: [[0.44, 2.86], [0.62, 2.95], [1.6, 2.96], [2.58, 2.93]] },
     face: { g: { w: 0.37, y: [0.5, 0.93], pts: [[0, 0.86], [0.5, 1], [1, 1]], frame: 'gloss', fw: 0.02, fill: 'solid', logo: 0 }, plate: 0.1 },
     lamp: { hx0: 0.8, hx1: 1.17, ht: 0.86, hh: 0.24, hT: [[0, 1], [1, 1]], hB: [[0, 0.42], [0.45, 0.42], [0.55, 0], [1, 0]] },
@@ -50,7 +50,7 @@ const G4 = {
   turbo_heavytow: {
     drop: ['beaconAmber'], // גשר האורות שלו — על ראש הגג (looks_b_2.js)
     d: { H: 3.34, cabH: 3.34, hood: 0.2, ws: 0.26, roof: 2.02, nose: 1.58, belt: 1.76, cabWin: 1.36 },
-    ds: { xb: 'arocsT', rim: 'g4act', cab: { own: 1 }, door: { c0: 0.31, c1: 1.39, y0: 1.08, yt: 2.5 }, bands: [[0.1, 0.6, '#15171b'], [2.62, 2.8, '#15171b', 0, -99, 99], [2.84, 2.875, '#f1f1ee', 0, -99, 99]] },
+    ds: { xb: 'arocsT', rim: 'g4act', dual: 1, cab: { own: 1 }, door: { c0: 0.31, c1: 1.39, y0: 1.08, yt: 2.5 }, bands: [[0.1, 0.6, '#15171b'], [2.62, 2.8, '#15171b', 0, -99, 99], [2.84, 2.875, '#f1f1ee', 0, -99, 99]] },
     nu: { fewB: 1, hp: 2, rE: 0.07, rake: 0.04, zf: 0.34, pf: 2.8, liftF: 0.02, tuck: 0.03, waist: 0, side: { lo: [0.34, 0.34], hi: [0.8, 0.8], a: 0.016, haunch: 0 }, kick: 0, rC: 0.13, bow: 0.05, winTop: 2.36, sill: 0.02, bl: [[0, 1.6], [0.26, 1.61], [0.75, 1.63], [0.95, 1.75], [2.58, 1.75]], top: [[0.46, 2.72], [0.62, 2.95], [0.95, 3.2], [1.35, 3.32], [2.0, 3.34], [2.58, 3.28]], st: [0.62, 1.35] },
     face: { g: { w: 0.3, y: [0.3, 0.9], pts: [[0, 0.8], [0.4, 1], [1, 0.94]], frame: 'gloss', fill: 'solid', logo: 0 }, drl: [[0.36, 0.43, 0.385, 0.4, 0.4, 0.86, 0.425, 0.88]], plate: 0.12 },
     lamp: { hx0: 0.86, hx1: 1.19, ht: 1.24, hh: 0.5, hT: [[0, 0.72], [1, 1]], hB: [[0, 0], [1, 0.3]] },
@@ -58,18 +58,34 @@ const G4 = {
   // מובילית — וולוו (קבינה נמוכה): פינות מעוגלות, שמשה גדולה משופעת, גג שיורד קדימה, פנסי V, גריל עם פס אלכסוני דק
   carrier: {
     d: { hood: 0.22, ws: 0.36, roof: 1.17, nose: 1.44, belt: 1.6, cabWin: 1.34, cabH: 2.4 },
-    ds: { xb: 'fm', rim: 'g4vol', cab: { own: 1 }, door: { c0: 0.33, c1: 1.37, y0: 0.98, yt: 2.27 } },
+    ds: { xb: 'fm', rim: 'g4vol', dual: 1, cab: { own: 1 }, door: { c0: 0.33, c1: 1.37, y0: 0.98, yt: 2.27 } },
     nu: { fewB: 1, hp: 1.6, rE: 0.1, rake: 0.05, zf: 0.42, pf: 2.6, liftF: 0.05, tuck: 0.035, waist: 0, side: { lo: [0.26, 0.26], hi: [0.76, 0.76], a: 0.02, haunch: 0 }, kick: 0, rC: 0.13, bow: 0.07, winTop: 2.16, sill: 0.03, bl: [[0, 1.46], [0.28, 1.5], [0.7, 1.56], [1.4, 1.61], [1.85, 1.62]], top: [[0.58, 2.27], [0.8, 2.36], [1.2, 2.4], [1.85, 2.38]] },
     face: { g: { w: 0.33, y: [0.36, 0.82], pts: [[0, 0.9], [0.5, 1], [1, 0.92]], frame: 'gloss', fw: 0.02, fill: 'mesh', logo: 0 }, low: { y: [0.1, 0.24], w: [0.24, 0.27] }, drl: [], plate: 0.14 },
     lamp: { hx0: 0.8, hx1: 1.16, ht: 1.2, hh: 0.52, hT: [[0, 0.62], [1, 1]], hB: [[0, 0.3], [0.45, 0], [1, 0.42]] },
+  },
+  // משאית חלוקה בינונית — מאן TGL: קבינה מלבנית חדה בלי מסיט, גריל שחור רחב ש"מחייך", פנסים אופקיים בפגוש
+  truck: {
+    d: { W: 2.42, cabH: 2.74, hood: 0.17, ws: 0.27, roof: 1.444, nose: 1.5, belt: 1.7, cabWin: 1.36 },
+    ds: { xb: 'tgl', rim: 'g4tgl', dual: 1, slabs: 1, cab: { own: 1 }, door: { c0: 0.29, c1: 1.39, y0: 1.08, yt: 2.4 }, bands: [[0.1, 0.5, '#23262a', 0, -99, -2.02]], rearDoors: { kind: 'barn', x: 1.17, y0: 1.17, y1: 3.32 } },
+    nu: { fewB: 1, hp: 2, rE: 0.045, rake: 0.02, zf: 0.17, pf: 3.6, liftF: 0.01, tuck: 0.018, waist: 0, side: { lo: [0.34, 0.34], hi: [0.88, 0.88], a: 0.014, haunch: 0 }, kick: 0, rC: 0.07, bow: 0.03, winTop: 2.26, sill: 0.02, bl: [[0, 1.51], [0.26, 1.52], [0.42, 1.64], [1.36, 1.7], [1.98, 1.7]], top: [[0.44, 2.6], [0.56, 2.7], [1.0, 2.74], [1.98, 2.73]] },
+    face: { g: { w: 0.42, y: [0.5, 0.9], pts: [[0, 0.7], [0.3, 0.88], [0.6, 0.97], [1, 1]], frame: 'gloss', fw: 0.02, fill: 'bars', bar: 'gloss', n: 3, t: 0.02, logo: 0 }, low: { y: [0.1, 0.26], w: [0.24, 0.24] }, plate: 0.33 },
+    lamp: { hx0: 0.68, hx1: 1.12, ht: 0.86, hh: 0.2, hT: [[0, 0.86], [1, 1]], hB: [[0, 0], [0.8, 0], [1, 0.25]] },
+  },
+  // משאית טורבו — וולוו FE חשמלית: חזית סגורה ונקייה, פנסי V קטנים עם פס אור ביניהם, מסיט רוח מעוגל ולוחות צד
+  turbo_truck: {
+    d: { cabH: 2.68, hood: 0.22, ws: 0.34, roof: 1.324, nose: 1.5, belt: 1.68, cabWin: 1.36 },
+    ds: { xb: 'fe', rim: 'g4fe', dual: 1, slabs: 1, cab: { own: 1 }, door: { c0: 0.33, c1: 1.39, y0: 1.08, yt: 2.38 }, bands: [[0.1, 0.56, '#15171b']], decals: [['turbo', 0.98, 1.14, 0.66, 0.33]], rearDoors: { kind: 'barn', x: 1.21, y0: 1.17, y1: 3.32 } },
+    nu: { fewB: 1, hp: 1.6, rE: 0.12, rake: 0.05, zf: 0.44, pf: 2.5, liftF: 0.05, tuck: 0.04, waist: 0, side: { lo: [0.24, 0.24], hi: [0.74, 0.74], a: 0.022, haunch: 0 }, kick: 0, rC: 0.14, bow: 0.07, winTop: 2.24, sill: 0.02, bl: [[0, 1.52], [0.28, 1.55], [0.6, 1.6], [1.36, 1.68], [1.98, 1.69]], top: [[0.56, 2.48], [0.8, 2.62], [1.1, 2.67], [1.98, 2.68]] },
+    face: { g: { w: 0.29, y: [0.18, 0.34], pts: [[0, 0.9], [1, 1]], frame: 'none', fill: 'solid', logo: 0 }, plate: 0.215 },
+    lamp: { hx0: 0.86, hx1: 1.17, ht: 1.12, hh: 0.36, hT: [[0, 0.5], [1, 1]], hB: [[0, 0.2], [0.4, 0], [1, 0.4]] },
   },
   carrier_empty: { like: 'carrier', d: { H: 2.95 } },
   // מובילית טורבו — דאף XG: חזית מלבנית חדה, שמשה ענקית, גריל אנכי גדול, פנסים אופקיים וקו חלון נמוך בקדמת הדלת
   carrier_turbo: {
     d: { hood: 0.14, ws: 0.2, roof: 1.41, nose: 1.32, belt: 1.62, cabWin: 1.36, cabH: 2.42 },
-    ds: { xb: 'xg', rim: 'g4daf', frame: 2, signY: 0.92, cab: { own: 1 }, door: { c0: 0.26, c1: 1.39, y0: 0.98, yt: 2.3 }, bands: [[0.1, 0.5, '#15171b'], [0.54, 0.575, '#f1f1ee']] },
+    ds: { xb: 'xg', rim: 'g4daf', dual: 1, frame: 2, signY: 0.92, cab: { own: 1 }, door: { c0: 0.26, c1: 1.39, y0: 0.98, yt: 2.3 }, bands: [[0.1, 0.5, '#15171b'], [0.54, 0.575, '#f1f1ee']] },
     nu: { fewB: 1, hp: 2, rE: 0.035, rake: 0.015, zf: 0.13, pf: 4, liftF: 0.01, tuck: 0.016, waist: 0, side: { lo: [0.2, 0.2], hi: [0.9, 0.9], a: 0.006, haunch: 0 }, kick: 0, rC: 0.06, bow: 0.02, winTop: 2.2, sill: 0.02, bl: [[0, 1.33], [0.6, 1.36], [0.78, 1.6], [1.85, 1.62]], top: [[0.34, 2.36], [0.44, 2.41], [1.85, 2.42]], st: [0.6, 0.78] },
-    face: { g: { w: 0.25, y: [0.24, 0.9], pts: [[0, 0.86], [0.3, 1], [1, 1]], frame: 'chrome', fw: 0.02, fill: 'vert', bar: 'chrome', n: 11, t: 0.022, logo: 0 }, plate: 0.09 },
+    face: { g: { w: 0.25, y: [0.37, 0.9], pts: [[0, 0.98], [1, 1]], frame: 'gloss', fw: 0.03, fill: 'vert', bar: 'silver', n: 9, t: 0.026, logo: 0 }, plate: 0.257 },
     lamp: { hx0: 0.7, hx1: 1.17, ht: 0.84, hh: 0.17, hT: [[0, 0.8], [1, 1]], hB: [[0, 0.25], [0.3, 0], [1, 0]] },
   },
 };
@@ -101,6 +117,8 @@ export const rimsB = (FIN) => ({ // eslint-disable-line no-unused-vars
   // קבוצה 4
   g4aro: { ar: 0.62, lip: 0.66, tyre: 'truck', cover: 'truck', lipF: FIN.gun, paint: FIN.gun, lugs: 10 },
   g4act: { ar: 0.64, lip: 0.72, tyre: 'truck', sp: { n: 10, kind: 'single', wH: 0.1, wL: 0.13, dep: 0.1, th: 0.05, st: 1, pw: 1 }, face: FIN.mach, side: FIN.graphD, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.6, lugs: 10, hub: 0.5 },
+  g4tgl: { ar: 0.6, lip: 0.64, tyre: 'truck', cover: 'truck', lipF: FIN.silver, paint: FIN.silver, lugs: 8 },
+  g4fe: { ar: 0.68, lip: 0.72, tyre: 'truck', cover: 'aero', lipF: FIN.aeroL, lugs: 10 },
   g4vol: { ar: 0.66, lip: 0.7, tyre: 'truck', cover: 'bus', lipF: FIN.truck, lugs: 10 },
   g4daf: { ar: 0.62, lip: 0.72, tyre: 'truck', sp: { n: 8, kind: 'single', wH: 0.16, wL: 0.2, dep: 0.12, th: 0.05, st: 1, pw: 1 }, face: FIN.black, side: FIN.black, lipF: FIN.mach, cap: FIN.silver, ring: FIN.mach, disc: 0.6, lugs: 10, hub: 0.46 },
 
