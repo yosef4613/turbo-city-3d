@@ -608,7 +608,24 @@ export default function create() {
       }
     }
   }
-  function avoidFor(u, v) {
+  // סיור רגוע: מי נוסע לפנינו באותו נתיב — נוסעים אחריו ולא עוקפים אל מול התנועה (בדרך צרה הניידת והרכב שבא מולה נתקעו חזיתית, r8-north).
+  // רכב שעומד יותר מ-6 שניות — מותר לעקוף, רק כשהנתיב הנגדי פנוי ל-50 מ'. מחזיר את המהירות המותרת; u.pass — עוקפים עכשיו
+  function tailCap(u, v, dt) {
+    const fx = Math.sin(v.heading), fz = -Math.cos(v.heading), rx = -fz, rz = fx; let cap = Infinity, still = false, free = true, by = false;
+    for (const o of others) {
+      const dx = o.x - v.x, dz = o.z - v.z, al = dx * fx + dz * fz, si = dx * rx + dz * rz, c = Math.cos(o.h - v.heading);
+      if (al > -7 && al < 9 && Math.abs(si) < 4.2 && c > 0.5) by = true;  // לידנו — עוד לא עברנו אותו
+      if (al < 1 || al > 50) continue;
+      if (si < -1.8 && si > -6 && c < 0.3) free = false;                 // בא מולנו בנתיב הנגדי
+      if (Math.abs(si) > 1.9 || c < 0.5 || al > 34) continue;
+      const lead = Math.max(0, o.v * c), gap = al - 7.5; if (lead < 0.6 && gap < 8) still = true;
+      cap = Math.min(cap, Math.max(0, lead + gap * 0.45));
+    }
+    u.tailT = still ? (u.tailT || 0) + dt : Math.max(0, (u.tailT || 0) - dt * 2);
+    u.pass = u.pass ? by : cap < Infinity && u.tailT > 6 && free;
+    return u.pass ? 4 : cap;
+  }
+  function avoidFor(u, v, calm = false) {
     const fx = Math.sin(v.heading), fz = -Math.cos(v.heading);
     const rx = Math.cos(v.heading), rz = Math.sin(v.heading);
     let brake = 0, steer = 0;
@@ -632,6 +649,7 @@ export default function create() {
       if (along < 1 || along > look) continue;
       const side = dx * rx + dz * rz;
       if (Math.abs(side) > 3.4) continue;
+      if (calm && !u.pass && Math.cos(o.h - v.heading) > 0.5) continue; // בסיור: אחרי מי שנוסע לפנינו (tailCap), בלי לסטות ממנו
       const k = 1 - along / look;
       steer += (side > 0 ? -1 : 1) * (0.25 + 0.45 * k) * (sp > 3 ? 1 : 0.5);
       const closing = sp - Math.max(0, o.v * Math.cos(o.h - v.heading));
@@ -703,7 +721,9 @@ export default function create() {
         if (f.last && f.endDist < (wet ? 40 : 12) && (wet || !chasing)) vT = Math.min(vT, f.endDist);
       }
     }
-    let av = avoidFor(u, v);
+    const calm = !chasing && (u.role === 'patrol' || u.role === 'leave');
+    if (calm) { const c = tailCap(u, v, dt); if (c < vT) { vT = c; if (c < 6) u.progT = t; } }
+    let av = avoidFor(u, v, calm);
     // לא נכנסים בשחקן מאחור (רק PIT מכוון נוגע בו, ובעדינות): בלימה לפי מהירות ההתקרבות
     if (P.mode === 'drive') {
       const fx = Math.sin(v.heading), fz = -Math.cos(v.heading);
