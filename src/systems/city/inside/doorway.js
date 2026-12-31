@@ -2,18 +2,34 @@
 // הכול מצויר בקוד על קנבס אחד: הצצה פנימה לפי סוג החנות, משקוף, ושתי כנפי זכוכית שקופות עם ידיות. חומר אחד = תוכנית שיידר אחת.
 import * as THREE from 'three';
 import { nightFactor } from './material.js';
+import { drawGoods } from '../street/goods.js';
+import { T } from '../street/types.js';
 
-const FW = 256, CH = 320, COLS = 4, ROWS = 6; // אטלס 4×6: 21 הצצות פנימה לפי סוג החנות, והתא האחרון — הכנף
+const FW = 256, CH = 320, COLS = 5, ROWS = 8, S = 0.75; // אטלס 5×8, כל תא 192×240 (960×1920 — כמו קודם): הצצות פנימה לפי סוג החנות, והתא האחרון — הכנף
 const KINDS = ['shelves', 'bread', 'ice', 'tables', 'books', 'clothes', 'shoes', 'flowers', 'desk', 'cases', 'bottles', 'toys', 'barber', 'garage', 'fish', 'hats', 'bags', 'home', 'kiosk', 'super', 'deck'];
 // סוג החדר (inside/rooms) → ציור. מה שלא כאן — מדפי מכולת
 const VIEW = { bakery: 'bread', icecream: 'ice', cafe: 'tables', restaurant: 'tables', books: 'books', clothes: 'clothes', shoes: 'shoes', flowers: 'flowers', bank: 'desk', post: 'desk', hotel: 'desk', taxi: 'desk', phones: 'cases', gadgets: 'cases', optics: 'cases', judaica: 'cases', cellar: 'bottles', pharmacy: 'bottles', toys: 'toys', barber: 'barber', garage: 'garage', fish: 'fish', hats: 'hats', bags: 'bags', homeware: 'home',
   market: 'flowers', farmmarket: 'shelves', kiosk: 'kiosk', supermarket: 'super', lakecafe: 'deck', coastcafe: 'deck', diner: 'tables', bistro: 'tables', boats: 'fish', hostel: 'desk', seahotel: 'desk' };
 // r9-shops: לפי חלון הראווה של החנות (street/types.js)
 for (const [w, k] of Object.entries({ GROCERY: 'shelves', FISH: 'fish', SPICE: 'bottles', CAFE: 'tables', BAKERY: 'bread', GRILL: 'tables', RESTAURANT: 'tables', ICECREAM: 'ice', CLOTHES: 'clothes', TAILOR: 'clothes', LAUNDRY: 'cases', SHOES: 'shoes', WATCH: 'cases', JUDAICA: 'cases', BOOKS: 'books', GIFTS: 'toys', FURN: 'home', LIGHT: 'home', TECH: 'cases', TOOLS: 'garage', HOME: 'home', FLOWERS: 'flowers', BUILD: 'garage', BIKES: 'garage', GARAGE: 'garage', OFFICE: 'desk', PETS: 'fish', MUSIC: 'toys', TOYS: 'toys', BAGS: 'bags', PHONES: 'cases', PHARMACY: 'bottles' })) VIEW['win:' + w] = k;
+// סוגים שהציור שלהם הוא חלון הראווה עצמו (street/goods.js), ולכן הדלת תמיד מתאימה לחלון. סוג חלון חדש בלי ציור דלת משלו נכנס לכאן לבד
+const WIN = Object.keys(T).filter((w) => w !== 'GENERIC' && (!VIEW['win:' + w] || ['SPICE', 'LAUNDRY', 'WATCH', 'GIFTS', 'LIGHT', 'TOOLS', 'BUILD', 'BIKES', 'PETS', 'MUSIC'].includes(w)) && !['POST', 'HOTEL', 'BANK', 'BARBER', 'HATS', 'SEA', 'WINE', 'TAXI'].includes(w));
+for (const w of WIN) { VIEW['win:' + w] = 'win:' + w; KINDS.push('win:' + w); }
+Object.assign(VIEW, { 'win:HOTEL': 'desk', 'win:BANK': 'desk', 'win:POST': 'desk', 'win:TAXI': 'desk', 'win:BARBER': 'barber', 'win:HATS': 'hats', 'win:SEA': 'fish', 'win:WINE': 'bottles' });
 const PAL = ['#c8452f', '#2f78a8', '#e8ae36', '#4c9150', '#7f4f97', '#f3ead6', '#d9742e'];
 const WALLS = { shelves: ['#fdf0d2', '#efd29c'], bread: ['#ffe9bf', '#e9b56c'], ice: ['#fdeef2', '#c9ecec'], tables: ['#f6d9a8', '#b9764a'], books: ['#ecd3a4', '#a67444'], clothes: ['#f1ede4', '#c9c2b4'], shoes: ['#f7efe0', '#d7b98f'], flowers: ['#eef7df', '#b7d79c'], desk: ['#e9f0f4', '#a9c0cf'], cases: ['#eaf3fa', '#b4cfe3'], bottles: ['#eef6ee', '#bcd6c4'], toys: ['#fff1b8', '#f7c65c'], barber: ['#eaf4f4', '#a9d0d2'], garage: ['#cfd4d8', '#8f989f'], fish: ['#e3f4fa', '#8fc8dc'], hats: ['#fbedd0', '#d9b886'], bags: ['#eef4f4', '#9fc0c6'], home: ['#f4f2e2', '#c2d2bd'], kiosk: ['#fdf3d6', '#8fd0c8'], super: ['#fbfaf2', '#dfe8d8'], deck: ['#cfe9ee', '#5fa3b4'] };
 const FLOORS = { ice: '#e6d6cc', desk: '#c9c4b8', cases: '#cfd3d6', bottles: '#cfd3cc', garage: '#80868b', fish: '#b9c6ca', barber: '#c5c9c8', flowers: '#c8b795', clothes: '#a98a68', super: '#d9d3c4', deck: '#b98a5a' };
+// הקיר האחורי של החלון, הרצפה, והתצוגה של החלון על דלפק באמצע
+let GC = null;
+function windowView(g, w) {
+  if (!GC) { GC = document.createElement('canvas'); GC.width = GC.height = 256; }
+  const q = GC.getContext('2d'), layer = (l, ...r) => { q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, 256, 256); drawGoods(q, T[w], l); g.drawImage(GC, ...r); };
+  g.imageSmoothingQuality = 'high'; g.fillStyle = '#c9b79c'; g.fillRect(0, 0, FW, CH); layer(0, 48, 0, 160, 256, 0, 0, FW, 262);
+  const f = g.createLinearGradient(0, 262, 0, CH); f.addColorStop(0, '#8d7a62'); f.addColorStop(1, '#c4ae8c'); g.fillStyle = f; g.fillRect(0, 262, FW, CH - 262);
+  layer(1, 0, 90, 256, 166, 14, 150, FW - 28, 156);
+}
 function inside(g, k) {
+  if (k.startsWith('win:')) { windowView(g, k.slice(4)); trim(g); return; }
   const R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, O = (c, x, y, a, b = a) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); }, P = (c, ...q) => { g.fillStyle = c; g.beginPath(); q.forEach((v, i) => (i ? g.lineTo(v[0], v[1]) : g.moveTo(v[0], v[1]))); g.fill(); };
   const [w0, w1] = WALLS[k], fl = FLOORS[k] || '#c08f5a'; let q = g.createLinearGradient(0, 0, 0, 226); q.addColorStop(0, w0); q.addColorStop(1, w1); R(q, 0, 0, FW, 226);
   R(fl, 0, 226, FW, 94); g.strokeStyle = 'rgba(0,0,0,.13)'; g.lineWidth = 2; for (let i = -4; i <= 4; i++) { g.beginPath(); g.moveTo(128 + i * 26, 226); g.lineTo(128 + i * 58, 320); g.stroke(); } for (const y of [240, 264]) { g.beginPath(); g.moveTo(0, y); g.lineTo(FW, y); g.stroke(); }
@@ -40,13 +56,17 @@ function inside(g, k) {
   if (k === 'kiosk') { for (let r = 0; r < 3; r++) { const y = 112 + r * 27; shelf(58, y + 20, 140); for (let i = 0; i < 12; i++) R(PAL[(i * 2 + r) % 7], 62 + i * 11.3, y + 3 + (i % 2) * 2, 8, 17 - (i % 2) * 2); } for (let i = 0; i < 10; i++) { R(i % 2 ? '#fffaf0' : '#e2482d', 28 + i * 20, 82, 20, 22); O(i % 2 ? '#fffaf0' : '#e2482d', 38 + i * 20, 104, 10, 7); } R('#17706f', 74, 58, 108, 24); R('#ffffff', 90, 67, 76, 6); counter(206, '#2aa198', '#e3bd84', 26, 204); for (let i = 0; i < 12; i++) R('rgba(0,0,0,.18)', 40 + i * 16, 216, 3, 56); O('#e2482d', 128, 246, 19); O('#fffaf0', 128, 246, 11); O('#2aa198', 128, 246, 9); R('#ff8fae', 52, 172, 34, 36); R('#e9eef0', 56, 190, 26, 16); P('#dfa256', [190, 180], [214, 180], [202, 214]); O('#ffb3c6', 195, 174, 10); O('#8a5636', 209, 174, 10); O('#fff6e2', 202, 162, 10); }
   if (k === 'super') { for (const [x0, x1, y0, y1] of [[14, 74, 70, 246], [182, 242, 70, 246]]) { R('#f4f1e8', x0, y0, x1 - x0, y1 - y0); for (let r = 0; r < 5; r++) { const y = y0 + 6 + r * 34; for (let i = 0; i < 5; i++) R(PAL[(i * 2 + r + x0) % 7], x0 + 3 + i * 11.4, y, 9.5, 24); R('#d2352b', x0, y + 25, x1 - x0, 4); } } R('#cfe6f2', 86, 118, 84, 74); for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) R(PAL[(i + r * 2) % 7], 89 + i * 9, 122 + r * 23, 7, 17); R('#1c5f9c', 86, 104, 84, 14); for (const [x, c] of [[92, '#2f8a4c'], [164, '#c8321c']]) { R('#5b646b', x, 50, 2, 26); R(c, x - 26, 76, 54, 20); R('#ffffff', x - 17, 83, 36, 5); } counter(222, '#2f7a4c', '#23262b', 82, 92); for (let i = 0; i < 6; i++) O(['#d8332a', '#f0b81e', '#3f8f3a'][i % 3], 96 + i * 13, 221, 6, 5); }
   if (k === 'deck') { P('#5f9a70', [0, 150], [60, 118], [130, 146], [200, 112], [256, 146], [256, 176], [0, 176]); R('#2f8fa6', 0, 168, FW, 58); for (let i = 0; i < 9; i++) R('rgba(255,255,255,.45)', (i * 61) % 240, 176 + (i * 17) % 46, 22, 2); for (const x of [20, 86, 164, 230]) R('#f4ead2', x, 60, 6, 166); R('#f4ead2', 0, 214, FW, 7); P('#c8452f', [40, 78], [216, 78], [192, 106], [64, 106]); R('#f4ead2', 44, 82, 168, 6); R('#8a5a30', 80, 40, 2, 40); R('#8a5a30', 174, 40, 2, 40); for (const x of [30, 226]) { R('#33291f', x - 9, 96, 18, 26); O('#ffd98a', x, 109, 7, 10); } O('rgba(0,0,0,.25)', 128, 300, 80, 9); R('#a8703c', 62, 236, 132, 11); R('#8a5830', 46, 262, 164, 9); for (const x of [78, 172]) R('#7a4c28', x, 246, 9, 52); O('#ffffff', 108, 233, 13, 4); O('#f2cf3a', 150, 228, 6, 9); }
+  trim(g);
+}
+function trim(g) {
+  const R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   // מנורות
   for (const x of [58, 128, 198]) { const w = g.createRadialGradient(x, 44, 2, x, 44, 44); w.addColorStop(0, 'rgba(255,253,235,1)'); w.addColorStop(0.25, 'rgba(255,244,205,.75)'); w.addColorStop(1, 'rgba(255,238,190,0)'); g.fillStyle = w; g.fillRect(x - 44, 0, 88, 88); }
   // המשקוף
   R('#23282d', 0, 0, 12, CH); R('#23282d', FW - 12, 0, 12, CH); R('#23282d', 0, 0, FW, 16); R('#c79a45', 12, 16, FW - 24, 3); R('#3a4046', 12, CH - 7, FW - 24, 7);
 }
 function paint() {
-  const cv = document.createElement('canvas'); cv.width = FW * COLS; cv.height = CH * ROWS; const g = cv.getContext('2d');
+  const cv = document.createElement('canvas'); cv.width = FW * COLS * S; cv.height = CH * ROWS * S; const g = cv.getContext('2d'); g.scale(S, S);
   const cell = (i, f) => { g.save(); g.translate((i % COLS) * FW, Math.floor(i / COLS) * CH); g.beginPath(); g.rect(0, 0, FW, CH); g.clip(); f(); g.restore(); };
   KINDS.forEach((k, i) => cell(i, () => inside(g, k)));
   // הכנף: זכוכית שקופה עם ברק אלכסוני, מסגרת וידית אנכית
