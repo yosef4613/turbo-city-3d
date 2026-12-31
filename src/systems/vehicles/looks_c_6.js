@@ -3,7 +3,7 @@ export const LOOKS = {};
 export const NEW = {
   // סלון חשמלי ארוך ונמוך עם קו גג אחד עד הזנב (קדילאק סלסטיק)
   celest: {
-    q: 'VH-LX-61', name: 'סלון־על חשמלי "שחקים"', cat: 'lux', kind: 'car', seats: 4, mass: 2900, power: 480, vmax: 70, drive: 'awd', mu: 1.24, gears: 1, ev: true, colors: ['#5E7C93', '#23262A', '#7A1F2B', '#C9CED2', '#2F4A3E', '#B08D57'],
+    q: 'VH-LX-61', name: 'סלון־על חשמלי "שחקים"', cat: 'lux', kind: 'car', seats: 4, mass: 2900, power: 480, vmax: 70, drive: 'awd', mu: 1.22, gears: 1, ev: true, colors: ['#5E7C93', '#23262A', '#7A1F2B', '#C9CED2', '#2F4A3E', '#B08D57'],
     d: { L: 5.52, W: 2.04, H: 1.45, wb: 3.3, of: 0.95, hood: 1.8, ws: 0.95, roof: 0.62, rw: 1.75, trunk: 0.4, nose: 0.82, belt: 0.98, tail: 1.0, gc: 0.13, wd: 0.79 }, tyre: 0.29,
     ds: {
       zf: 0.1, pf: 3.6, zr: 0.1, pr: 3, fl: 1.2, hl: 'slim', gr: 'none', tl: 'line', doors: 4, tumble: 0.22, rim: 'celest', noHead: 1, noTail: 1, feat: ['glassRoof', 'roofBlack', 'blackPillars'],
@@ -18,7 +18,7 @@ export const NEW = {
   },
   // טנדר שטח עם שלושה סרנים (מרצדס G בגרסת 6×6)
   sixsix: {
-    q: 'VH-PK-66', name: 'טנדר שש־על־שש "לווייתן"', cat: 'pickup', kind: 'car', seats: 4, mass: 3850, power: 400, vmax: 44.5, drive: 'awd', mu: 1.06, gears: 7, tandem: 1.1, com: 0.92, colors: ['#E9E7E0', '#23262A', '#5C6B4A', '#C9B27A', '#8A2A22', '#4A5F78'],
+    q: 'VH-PK-66', name: 'טנדר שש־על־שש "לווייתן"', cat: 'pickup', kind: 'car', seats: 4, mass: 3000, power: 400, vmax: 44.5, drive: 'awd', mu: 1.04, gears: 7, tandem: 1.1, com: 0.92, colors: ['#E9E7E0', '#23262A', '#5C6B4A', '#C9B27A', '#8A2A22', '#4A5F78'],
     d: { L: 5.87, W: 2.1, H: 2.2, wb: 3.62, of: 0.8, hood: 1.33, ws: 0.26, roof: 1.98, rw: 0.08, trunk: 2.22, nose: 1.36, belt: 1.45, tail: 1.42, gc: 0.46, wd: 0.94, floor: 1.12 }, tyre: 0.32,
     doors: [[3.16, 4.17, 0.6, 2.1], [2.42, 3.13, 0.6, 2.1]],
     ds: {
@@ -52,7 +52,7 @@ export const NEW = {
   },
   // משאית מפלצת: גוף של טנדר גדול גבוה מעל צמיגי ענק, על שלדת צינורות
   monster: {
-    q: 'VH-MT-61', name: 'מפלצת גלגלים "גוליית"', cat: 'pickup', kind: 'car', seats: 2, mass: 4500, power: 900, vmax: 32, drive: 'awd', mu: 1.08, gears: 3, com: 1.0, colors: ['#1B3FA0', '#15181C', '#5FA02C', '#6A34C4', '#C8262B', '#E06A1A'],
+    q: 'VH-MT-61', name: 'מפלצת גלגלים "גוליית"', cat: 'pickup', kind: 'car', seats: 2, mass: 4500, power: 700, vmax: 32, drive: 'awd', mu: 1.0, gears: 3, com: 1.25, colors: ['#1B3FA0', '#15181C', '#5FA02C', '#6A34C4', '#C8262B', '#E06A1A'],
     d: { L: 5.3, W: 3.1, H: 3.0, wb: 3.25, of: 1.0, hood: 1.5, ws: 0.56, roof: 0.86, rw: 0.1, trunk: 2.28, nose: 2.28, belt: 2.42, tail: 2.4, gc: 0.9, wd: 1.64, floor: 2.0 }, tyre: 0.7,
     doors: [[2.42, 3.4, 1.6, 3.0]],
     ds: {
