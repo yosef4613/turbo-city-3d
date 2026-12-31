@@ -15,6 +15,7 @@ import { ATLAS, ATLAS_H, CELL as TILE, drawAtlas } from './street/furniture_kind
 import { DECAL_H, DECAL_Y, plateAtlas } from '../vehicles/plates.js';
 import { buildPart } from './street/kinds_job.js';
 import { buildParked } from './street/parked.js';
+import { LAMP_CELL } from './street/parked_kinds.js';
 import { lampModern, lampClassic, signalPole, lampModernFar, lampClassicFar, signalFar } from './street/poles.js';
 import { buildFurniture } from './street/furniture.js';
 import { clearDoors } from './street/door_clear.js';
@@ -34,9 +35,17 @@ function propAtlas() {
   // (r8-bikes) הלוחיות והכיתובים של כלי הרכב האמיתיים, בחצי גודל — כלי חונה נושא אותם גם לפני שלוקחים אותו (parked_kinds.js: PLATE0, decal)
   const P = plateAtlas().image;
   g.drawImage(P, 0, 0, 1024, 512, 0, 512, 512, 256); g.drawImage(P, 0, DECAL_Y, 1024, DECAL_H, 0, 768, 512, DECAL_H / 2);
+  lampCells(g);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+// פנס קדמי ופנס אחורי של כלי חונה (parked_kinds.js · LAMP_CELL): u=1 — הקצה החיצוני של הרכב
+function lampCells(g) {
+  const { y, h, head, tail } = LAMP_CELL; { const [x, w] = head, b = g.createLinearGradient(0, y, 0, y + h); b.addColorStop(0, '#15171b'); b.addColorStop(1, '#3a3e45'); g.fillStyle = b; g.fillRect(x, y, w, h);
+    for (const u of [0.3, 0.64]) { const cx = x + w * u, cy = y + h * 0.6, r = h * 0.3; g.save(); g.translate(cx, cy); g.scale(1.45, 1); for (const [k, c] of [[1.0, '#a9b0b8'], [0.84, '#343a42'], [0.6, '#0c0f13']]) { g.fillStyle = c; g.beginPath(); g.arc(0, 0, r * k, 0, 7); g.fill(); } g.restore(); }
+    g.fillStyle = '#f2f5f8'; g.fillRect(x + 3, y + 3, w - 6, 3.4); g.fillRect(x + w - 8, y + 3, 5, h * 0.62); }
+  { const [x, w] = tail, b = g.createLinearGradient(0, y, 0, y + h); b.addColorStop(0, '#6d0f0c'); b.addColorStop(1, '#3f0807'); g.fillStyle = b; g.fillRect(x, y, w, h); g.fillStyle = '#e0281d'; g.fillRect(x + 6, y + 6, w - 12, 5); g.fillRect(x + w - 14, y + 6, 7, h - 13); g.fillStyle = '#d9dde0'; g.fillRect(x + 12, y + h - 12, w * 0.24, 6); g.fillStyle = '#c96a12'; g.fillRect(x + w * 0.42, y + h - 12, w * 0.24, 6); }
 }
 
 // (r7-roads) פנס לא עומד בתוך רמזור, פנס אחר או גזע: זז לאורך המדרכה; אין לאן — לא נבנה (המספור נשאר, בגלל השמירה)
@@ -570,6 +579,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   const slack = createViewSlack({ move: 14 });
   let viewMode = false;
   function view(camera, on) {
+    { const e = camera.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; set.fx = -e[8] / l; set.fz = -e[10] / l; } // לאן מביטים (pull.js: הדגם המלא במגרש היבוא)
     if (on !== viewMode) { viewMode = on; set.dirty = true; if (!on) set.refresh(camera.position.x, camera.position.z); }
     if (on) { set.tiers(camera.position.x, camera.position.z); set.refresh(camera.position.x, camera.position.z, slack, camera); }
   }

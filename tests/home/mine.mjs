@@ -1,0 +1,39 @@
+#!/usr/bin/env node
+// הבית מספר מה עשית (home/mine): בכל 64 הצירופים של רמת חוץ ורמת פנים — המסגרות על קיר שאפשר לעמוד מולו, והגביעים בארונות או על מדף.
+// ואז כמו שחקן: תמונה מהגלריה למסגרת ב-F, ארון ריק עד שמנצחים, גביע מקרוב. node tests/home/mine.mjs [--part=a|b] · TC3D_DIST
+import { launch, open } from '../ui/lib/menus_kit.mjs';
+const PART = (process.argv.find((a) => a.startsWith('--part=')) || '').slice(7), on = (p) => !PART || PART === p;
+let bad = 0; const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i !== '' ? ' — ' + i : ''}`); };
+const L = await launch();
+try {
+  if (on('a')) {
+    const G = await open(L, { q: '&goals', size: { width: 400, height: 240 } });
+    const R = await G.ev(async () => { const T = window.__TC3D, H = T.api('home'), o = []; await T.api('goals').loadShelf();
+      for (let e = 1; e <= 8; e++) for (let i = 1; i <= 8; i++) { if (H.inside()) H.exit(); H.setLevels(e, i); T.stepOnly(2); H.enter(); T.stepOnly(2); const F = H.frames(), P = H.cupPlaces(), W = H.walker(), s = P.shelf;
+        const front = (q, a, b) => { for (let d = a; d <= b; d += 0.05) if (W.free(q.x + q.nx * (d + (q.front || 0)), q.z + q.nz * (d + (q.front || 0)), q.f)) return true; return false; }, wall = (q) => !W.free(q.x - q.nx * 0.05, q.z - q.nz * 0.05, q.f);
+        const hits = F.filter((q, k) => F.some((p, m) => m < k && p.f === q.f && p.nx === q.nx && p.nz === q.nz && Math.hypot(p.x - q.x, p.z - q.z) < (p.w + q.w) / 2 && Math.abs((p.x - q.x) * q.nx + (p.z - q.z) * q.nz) < 0.3)).length;
+        o.push({ k: e + '/' + i, n: F.length, wall: F.every(wall), front: F.every((q) => front(q, 0.4, 2.4)), hits, cups: P.cabinets.length ? P.cabinets.every((q) => front(q, 0.3, 1.8)) : !!s && s.w >= 0.6 && wall(s) && front(s, 0.7, s.high ? 2 : 1.3) && !F.some((q) => q.f === s.f && Math.abs((q.x - s.x) * s.nx + (q.z - s.z) * s.nz) < 0.3 && q.nx === s.nx && Math.hypot(q.x - s.x, q.z - s.z) < (q.w + s.w) / 2), slots: T.api('goals').shelf().slots.length }); } return o; });
+    const no = (f) => R.filter((q) => !f(q)).map((q) => q.k).join(' '); ok('64 צירופים', R.length === 64); ok('בכל בית לפחות שתי מסגרות', !no((q) => q.n >= 2), no((q) => q.n >= 2)); ok('כל מסגרת על קיר, ואפשר לעמוד מולה', !no((q) => q.wall && q.front), no((q) => q.wall && q.front)); ok('מסגרות לא זו על זו', !no((q) => !q.hits), no((q) => !q.hits));
+    ok('הגביעים: בארון או על מדף, על קיר ועם מקום לעמוד', !no((q) => q.cups && q.slots >= 12), no((q) => q.cups && q.slots >= 12)); await G.page.close();
+  }
+  if (on('b')) {
+    const G = await open(L, { q: '&goals', size: { width: 1100, height: 620 } }), A = (f, a) => G.ev(f, a);
+    await A(async () => { const T = window.__TC3D, H = T.api('home'); await T.api('goals').loadShelf(); T.api('home').setLevels(4, 4); H.enter(); T.stepOnly(20); });
+    await A(() => { const u = window.__TC3D.api('ui'), t0 = u.toast; window.tt = []; u.toast = (...a) => { window.tt.push(a[0]); return t0(...a); }; });
+    const goCab = (f = 0) => A((f) => { const T = window.__TC3D, H = T.api('home'), a = H.interior().actions.find((q) => q.act === 'trophy' && q.f === f); H.walkTo(a.x, a.z, 0, a.f); T.stepOnly(6); }, f); await goCab();
+    ok('ארון הגביעים מתחיל ריק', (await A(() => window.__TC3D.api('goals').shelf().slots.filter((q) => q.on).length)) <= 1); await G.key('KeyF', 8); ok('F ליד ארון ריק אומר מה יביא את הגביע הראשון', /לגביע הראשון/.test(await A(() => window.tt.join())) && !(await A(() => window.__TC3D.api('goals').cupOpen())));
+    await A(() => { const T = window.__TC3D, g = T.api('goals'), M = T.api('missions'), t0 = M.tally; M.racesWon = () => [{ id: 'a', name: 'סיבוב השוק', time: 92 }]; M.tally = () => ({ ...t0(), races: 1 }); g.bump('driveM', 120000); for (let i = 0; i < 45; i++) T.emit('rooms:enter', { building: 'q' + i }); g.bump('airSec', 3); g.check(); const H = T.api('home'); H.exit(); T.stepOnly(10); H.enter(); T.stepOnly(20); });
+    const won = await A(() => window.__TC3D.api('goals').shelf().places.filter((q) => q.on)); ok('מה שהרווחת עומד בארונות, גם המירוץ', won.length >= 4 && won.some((q) => q.id === 'won-a'), won.map((q) => q.id).join()); await goCab(1); await G.key('KeyF', 10);
+    const o = await A(() => window.__TC3D.api('goals').shelf().open); ok('F: הגביע מקרוב, עם הסיפור שלו', !!o && /הרווחת|ניצחת/.test(await A(() => (document.querySelector('.gl-sheet') || {}).textContent || '')), o); ok('בלי הנחיה כפולה על המסך', !/ארון הגביעים/.test((await G.prompt()) || '')); await G.key('ArrowLeft', 8); { const n = await A(() => { const s = window.__TC3D.api('goals').shelf(), o = s.places.find((q) => q.id === s.open); return [s.open, s.places.filter((q) => q.on && q.f === o.f && Math.hypot(q.x - o.x, q.z - o.z) < 5).length]; }); ok('חץ: גביע אחר, אם יש עוד בחדר', n[1] < 2 || n[0] !== o, n.join()); } await G.key('KeyE', 8); ok('E חוזר', !(await A(() => window.__TC3D.api('goals').cupOpen())));
+    // תמונה למסגרת
+    const face = (i) => A((i) => { const T = window.__TC3D, H = T.api('home'), q = H.frames()[i]; for (const d of [1.6, 1.3, 1.9, 1.0, 2.2]) if (H.walker().free(q.x + q.nx * d, q.z + q.nz * d, q.f)) { H.walkTo(q.x + q.nx * d, q.z + q.nz * d, Math.atan2(-q.nx, q.nz), q.f); break; } T.stepOnly(6); const a = H.interior().actions.filter((e) => e.f === q.f && Math.hypot(e.x - H.walker().x, e.z - H.walker().z) < 0.75); return a.length; }, i);
+    let at = 0; for (let i = 0; i < 6; i++) if (!(await face(i))) { at = i; break; } await G.step(3); ok('מול תמונה: F לתלות תמונה שלך', /לתלות תמונה שלך/.test((await G.prompt()) || ''), await G.prompt());
+    await G.key('KeyF', 6); await G.wait(300); ok('בלי צילומים: הסבר איך מצלמים', /עוד לא צילמת/.test(await A(() => document.body.innerText)));
+    const ids = await A(async () => { const A2 = window.__TC3D.api('goals').album(), o = []; for (let k = 0; k < 3; k++) { const c = document.createElement('canvas'); c.width = 960; c.height = 540; const x = c.getContext('2d'); x.fillStyle = `hsl(${k * 90} 60% 55%)`; x.fillRect(0, 0, 960, 540); o.push((await A2.add(c, { x: 0, y: 0, w: 960, h: 540 }, [], { place: 'מקום ' + (k + 1), day: 1, tod: 12 })).id); await new Promise((r) => setTimeout(r, 4)); } return o; });
+    await G.key('KeyF', 6); await G.wait(700); const m = await A(() => window.__TC3D.api('home').mine().info()); ok('נפתח מסך הבחירה עם שלוש התמונות', m.menu && m.menu.length === 3, JSON.stringify(m.menu)); await G.key('KeyF', 6); await G.wait(900); const h1 = await A(() => window.__TC3D.api('goals').album().hung());
+    ok('F תולה את התמונה במסגרת הזאת', h1[at] && ids.includes(h1[at]) && (await A(() => window.__TC3D.api('goals').hungNow().length)) === 1, JSON.stringify(h1)); await A(() => { window.__TC3D.api('player').cameraCut(null); window.__TC3D.stepOnly(10); });
+    const p = await A(async () => { const T = window.__TC3D, H = T.api('home'); H.exit(); T.stepOnly(6); const a = T.api('render').renderer().info.memory.textures; H.setLevels(7, 7); T.stepOnly(4); H.enter(); T.stepOnly(10); await new Promise((r) => setTimeout(r, 700)); const n = T.api('goals').hungNow().length, names = H.frameNames().length; H.exit(); T.stepOnly(6); let left = 0; T.api('render').scene().traverse((o) => { if (o.name === 'goal-photo') left++; }); return { n, names, left, a, later: H.frameNames().length }; }); ok('עברנו לבית גדול: התמונה עברה איתנו', p.n === 1 && p.names >= 6, JSON.stringify(p)); ok('ביציאה הכול משתחרר, ושמות המסגרות נשארים לטלפון', p.left === 0 && p.later === p.names);
+    const e = Object.keys(await A(() => window.__TC3D.errors())); ok('אין שגיאות', !G.errors.length && !e.length, G.errors.concat(e).slice(0, 3).join(' | '));
+  }
+} catch (e) { ok('הבדיקה רצה עד הסוף', false, String(e.stack || e).slice(0, 600)); }
+await L.close(); console.log(bad ? `נכשלו ${bad}` : 'הכול עבר.'); process.exit(bad ? 1 : 0);

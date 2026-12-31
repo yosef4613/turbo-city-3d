@@ -8,7 +8,7 @@ import { AIR } from '../../shared/air_plan.js';
 import './ui.css';
 import { createPointer } from './pointer.js';
 import { h, readTokens, clamp, fmtMoney } from './dom.js';
-import { buildMap, POI_STYLE, COLOR_PAL, COLOR_NIGHT } from './mapdata.js';
+import { buildMap, drawBase, POI_STYLE, COLOR_PAL, COLOR_NIGHT } from './mapdata.js';
 import { createTiles } from './map/tiles.js';
 import { dayLabel } from '../../shared/shabbat.js';
 import { createGps } from './gps.js';
@@ -796,7 +796,11 @@ export default function create() {
     on('player:district', (e) => { st.district = e.name; hud.showDistrict(e.name); });
     // ליד המוסך — בלי הודעה ובלי פתיחה אוטומטית: ההנחיה הקטנה "F — המוסך של טורבו" (places.js) מספיקה (בקשת הבעלים 13.12)
     on('player:poi-enter', (e) => {
-      if (e.poi === 'player_home') hud.toast('הבית שלך — הדלת בסוף השביל, ליד החניה · הולכים פנימה דרך הדלת', { kind: 'info', icon: 'home', ms: 4200 });
+      if (e.poi !== 'player_home' && e.poi !== 'neighbor_home') return;
+      // שני הבתים באותו רחוב, והשבילים שלהם צמודים: ההודעה היא על זה שקרוב יותר (מי שבא אל השכן קיבל "הבית שלך", והלך לדלת הלא נכונה)
+      const p = safe('player', 'position'), L = safe('home', 'pois') || [], d = (id) => { const q = L.find((o) => o.id === id); return p && q ? Math.hypot(q.x - p.x, q.z - p.z) : Infinity; };
+      const other = e.poi === 'player_home' ? 'neighbor_home' : 'player_home'; if (d(other) < d(e.poi)) return;
+      hud.toast(e.poi === 'player_home' ? 'הבית שלך — הדלת בסוף השביל, ליד החניה · הולכים פנימה דרך הדלת' : 'בית השכן — יורדים במדרגות שליד החניה, והדלת משמאל · הולכים פנימה', { kind: 'info', icon: 'home', ms: 5200 });
     });
     on('home:ready', () => addHomePoi());
     on('fishing:ready', () => addFishPois());
@@ -888,6 +892,8 @@ export default function create() {
       return phone.open(app);
     },
     closePhone() { return phone ? phone.close() : false; },
+    /** בסיס המפה על קנבס אחר (מסך המחשב בבית: home/mine/office.js). cam: {x, z, s, rot, cx, cy, w, h} */
+    paintMap(g, cam, dpr = 1) { if (!U.map) return false; drawBase(g, U.map, cam, U.pal, { dpr, roadScale: 0.9, tiles: U.tiles }); return true; },
     openMap() { return fullmap ? openMap(false) : false; },
     news: () => U && U.news, // "חדשות טורבו" (news.js): rows(), best(), save(), load()
     closeMap() { return fullmap ? closeMap() : false; },

@@ -38,7 +38,7 @@
     },
     {
      "id": "h1.s3", "type": "home_hold", "hint": "אין חשמל. מצא את ארון החשמל", "stand": "panelStand", "where": "ארון החשמל ליד הדלת", "label": "מחליפים נתיך", "seconds": 3.2, "sound": "click",
-     "lines": [{"id": "h1.11", "char": "yoni", "text": "לשאול את הבורג… עבד! יש אור!"}]
+     "lines": [{"id": "h1.11", "char": "yoni", "text": "דיברתי עם הבורג, והוא הקשיב. יש אור בבית!"}]
     },
     {
      "id": "h1.s4", "type": "home_put", "hint": "הכנס את המזרן הביתה",

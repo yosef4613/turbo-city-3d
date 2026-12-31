@@ -8,6 +8,7 @@ import { makeRoute, at } from './plan.js';
 import { mk } from './mesh.js';
 import { spinWheel } from './trailer_mesh.js';
 import { CARS } from '../city/street/parked_data.js';
+import { NO_PLATE } from '../../shared/importheavy.js';
 import { createSale } from './import_sale.js';
 
 const NEAR = 330, V_MAX = 6.4, ACC = 1.6, BRAKE = 3.2, FIRST = 9, GAP = [65, 110], LEN = 4.8;
@@ -18,6 +19,7 @@ export function createImports({ ctx, sim, road, roadAt, crossClear }) {
   const city = () => { try { return ctx.api('city'); } catch { return null; } };
   const ship = () => (PORT.fleet || []).find((q) => q.kind === 'roro') || null;
   const docked = () => { const s = ship(); return !!s && s.phases[s.ph].kind === 'dock' && s.t > 4 && Math.abs(s.x + s.B / 2 - RAMP.x0) < 2.5; };
+  const main = (q) => !q.lot; // מגרש הרכבים; האחרים — מסחריות, משאיות ואוטובוסים (shared/importheavy.js)
   const free = () => YARD.slots.filter((q) => !q.on && !held.has(q));
   // בשורה פגוש לפגוש נכנסים רק מהמעבר: המקום פנוי אם אין איש בינו לבין המעבר, וממלאים מהעומק החוצה
   let lanes = null; const laneOf = (q) => { if (!lanes) { lanes = new Map(); for (const o of YARD.slots) if (o.block) { const k = o.block + o.lane; if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push(o); } } return lanes.get(q.block + q.lane) || []; };
@@ -28,17 +30,18 @@ export function createImports({ ctx, sim, road, roadAt, crossClear }) {
 
   /** רכב עומד במקום q: הפריט ברשת התפאורה, וקיר */
   function fill(q) {
-    if (q.on) return; q.on = true; held.delete(q); const hx = 2.4, hz = 0.95, C = city();
+    if (q.on) return; q.on = true; held.delete(q); const D = q.lot && CARS[q.type], hx = D ? D.L / 2 : 2.4, hz = D ? D.W / 2 : 0.95, C = city();
     if (YARD.set && q.item >= 0) YARD.set.setOff(q.item, false);
     if (C && C.addSolid) q.box = C.addSolid({ minX: q.x - hx, maxX: q.x + hx, minZ: q.z - hz, maxZ: q.z + hz, y0: LOT.y - 0.3, y1: LOT.y + 1.5 });
   }
   function empty(q) { if (!q.on || q.full) return; q.on = false; if (YARD.set && q.item >= 0) YARD.set.setOff(q.item, true); const C = city(); if (q.box && C && C.removeSolid) C.removeSolid(q.box); q.box = null; }
 
-  function launch() {
-    const L = open().filter((q) => YARD.movers.has(q.type) && !laneOf(q).some((o) => held.has(o))); /* לא בשורה שהשחקן מביא אליה רכב */ if (!L.length || !YARD.set) return;
-    const q = L[Math.floor(rng() * L.length)], R = makeRoute(arrivePath(q), 5); held.add(q);
+  function launch(lot) {
+    const L = open().filter((q) => (!lot || q.lot === lot) && YARD.movers.has(q.type) && !laneOf(q).some((o) => held.has(o))); /* לא בשורה שהשחקן מביא אליה רכב */ if (!L.length || !YARD.set) return;
+    const H = L.filter((o) => o.lot), T = H.length && (H.length === L.length || rng() < 0.35) ? H : L.filter(main); // כל רכב שלישי — ואן או משאית קטנה
+    const q = T[Math.floor(rng() * T.length)], R = makeRoute(arrivePath(q), 5); held.add(q);
     S.car = { q, R, s: 0, v: 0, item: YARD.movers.get(q.type) }; S.n++;
-    const c = new THREE.Color(q.hex); YARD.set.setTint(S.car.item, c.r, c.g, c.b); pose(S.car); YARD.set.setOff(S.car.item, false);
+    const c = new THREE.Color(q.hex); YARD.set.setTint(S.car.item, c.r, c.g, c.b + NO_PLATE * 2); pose(S.car); YARD.set.setOff(S.car.item, false);
   }
   function pose(c) {
     at(c.R, c.s, P); at(c.R, Math.max(0, c.s - 1.4), Q); const bx = Q.x, bz = Q.z; at(c.R, Math.min(c.R.L, c.s + 1.4), Q);
@@ -62,7 +65,7 @@ export function createImports({ ctx, sim, road, roadAt, crossClear }) {
     const c = S.car;
     if (!S.near) {
       if (c) { YARD.set.setOff(c.item, true); fill(c.q); S.car = null; S.wait = FIRST; }
-      if (d > 520 && (S.scan = (S.scan || 0) + 1) % 60 === 0 && free().length < 13) for (const q of YARD.slots) if (!q.full && q.on) empty(q); // המובילים לקחו, והמגרש מתמלא שוב (הסריקה של כל המקומות — פעם בשנייה)
+      if (d > 520 && (S.scan = (S.scan || 0) + 1) % 60 === 0 && free().filter(main).length < 13) for (const q of YARD.slots) if (!q.full && q.on) empty(q); // המובילים לקחו, והמגרש מתמלא שוב (הסריקה של כל המקומות — פעם בשנייה)
       return;
     }
     if (!c) { if (S.open < 1 || !YARD.set) return; if ((S.wait -= dt) <= 0) { S.wait = GAP[0] + rng() * (GAP[1] - GAP[0]); launch(); } return; }
@@ -100,10 +103,10 @@ export function createImports({ ctx, sim, road, roadAt, crossClear }) {
 
   const live = YARD.live = {
     sale,
-    docked: () => S.open >= 1, name: rowName, state: () => ({ open: S.open, near: S.near, wait: S.wait, n: S.n, empty: free().length, cars: YARD.slots.length - free().length - held.size, car: S.car ? { type: S.car.q.type, x: S.car.x, z: S.car.z, y: S.car.y, h: S.car.h, to: S.car.q.h, v: S.car.v, left: S.car.R.L - S.car.s, slot: S.car.q.i } : null }),
+    docked: () => S.open >= 1, name: rowName, state: () => ({ open: S.open, near: S.near, wait: S.wait, n: S.n, free: free().length, empty: free().filter(main).length, cars: YARD.slots.filter((q) => q.on && main(q)).length, lots: YARD.slots.reduce((o, q) => { if (q.lot && q.on) o[q.lot] = (o[q.lot] || 0) + 1; return o; }, {}), car: S.car ? { type: S.car.q.type, x: S.car.x, z: S.car.z, y: S.car.y, h: S.car.h, to: S.car.q.h, v: S.car.v, left: S.car.R.L - S.car.s, slot: S.car.q.i } : null }),
     /** מקומות למשמרת: n מקומות ריקים, כל אחד משורה אחרת. נשמרים עד fill או release */
-    reserve(n, rnd) { const L = open(), out = []; while (out.length < n && L.length) { const q = L.splice(Math.floor(rnd() * L.length), 1)[0]; out.push(q); held.add(q); } return out; },
-    release(q) { held.delete(q); }, fill, empty, launch: () => { if (!S.car && YARD.set) launch(); },
+    reserve(n, rnd) { const L = open().filter(main), out = []; while (out.length < n && L.length) { const q = L.splice(Math.floor(rnd() * L.length), 1)[0]; out.push(q); held.add(q); } return out; },
+    release(q) { held.delete(q); }, fill, empty, launch: (lot) => { if (!S.car && YARD.set) launch(lot); },
     /** המוביל של השחקן: הרכבים שעליו מצוירים כמו על המובילים של העיר, ויורדים אחד אחד ביעד */
     carrier(vid, seed) {
       const V = ctx.api('vehicles'), r = road.rigs.add(vid, 'carrier_empty'), sp = V.spec('carrier_empty') || {}, t = { x: 0, z: 0, h: 0, front: (sp.len || 9) / 2, back: (sp.len || 9) / 2, cars: 4, trips: seed };

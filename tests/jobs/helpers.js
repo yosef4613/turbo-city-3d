@@ -57,8 +57,16 @@
       }
       return false;
     },
-    startJob(job) {
+    // truck — העבודה בכלי אחר (למשל turbo_tow): מגיעים אליה כשיושבים בו, והמשימה מקבלת אותו כמו אצל שחקן
+    startJob(job, truck) {
       const M = A('missions');
+      if (truck) {
+        const P = A('player'), V = A('vehicles'), p = P.position(), n = A('city').nearestRoad(p.x, p.z, 300);
+        if (P.vehicle()) P.exit(true);
+        const id = V.spawn(truck, { x: n.x, z: n.z, heading: n.heading || 0 }, { driver: 'none' });
+        P.teleport(n.x + 2, n.z, n.heading || 0); T().step(2); P.enter(id); for (let k = 0; k < 60 && P.vehicle() !== id; k++) T().step(6);
+        if (P.vehicle() !== id) return { ok: false, why: 'truck' };
+      }
       if (!M.startJob(job)) return { ok: false, why: 'startJob' };
       if (!H.enterRole()) return { ok: false, why: 'role' };
       return { ok: true };

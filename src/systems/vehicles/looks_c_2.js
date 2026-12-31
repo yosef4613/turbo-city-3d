@@ -56,6 +56,7 @@ function pipe(h, x, y, r, seg, o = {}) {
   const p = h.R(x, y), z = p[2] + (o.out || 0);
   if (h.lod) { h.disc(o.m || 'chrome', [x, y, z + 0.02], h.RW, r, 5); return; }
   h.cyl(o.m || 'chrome', x, y, z - 0.03, r, r, 0.12, 'z', seg, true); h.cyl('black', x, y, z - 0.034, r * 0.86, r * 0.86, 0.115, 'z', seg, false);
+  h.disc(o.m || 'chrome', [x, y, z + 0.0305], h.RW, r, seg, r * 0.8); h.disc('#26282a', [x, y, z + 0.0309], h.RW, r * 0.81, seg, r * 0.62); h.disc('#020202', [x, y, z + 0.0313], h.RW, r * 0.63, seg); // טבעת מלאה, דופן פנימית ופתח
   if (!h.lod) (h.glows.ex || (h.glows.ex = [])).push([x, y, z + 0.04, o.k || 0.75]);
 }
 const glowR = (h, x, y, s = 0.3) => { for (const sx of SX) { const p = h.R(sx * x, y); h.flare([p[0], p[1], p[2] + 0.03], h.RW, s, h.LG.tail, h.LIGHT_COLORS[1]); } };
@@ -72,7 +73,7 @@ export const LOOKS = {
         sh: [[0, 0.38], [0.175, 0.435], [1.4, 0.81], [2.835, 0.85], [3.3, 0.885], [4.62, 0.865], [4.78, 0.85]],
         fr: [[0, 0.2], [0.4, 0], [0.75, 0.02], [1, 0.16]], bk: [[0, 0.36], [0.45, 0.16], [0.8, 0], [1, 0.043]], bumpF: 0.4, bumpR: 0.8,
         need: 0.012, zf: 0.5, pf: 3, zr: 0.22, pr: 3.6, liftF: 0.02, liftR: 0.05, tuck: 0.07, waist: 0.03, side: { lo: [0.2, 0.3], hi: [0.72, 0.8], a: 0.03, haunch: 0 },
-        rC: 0.045, crown: [0.012, 0.01, 0.01], bow: 0.12, bowR: 0.04, ridge: 0.05, archN: 8, hard: 1, ledge: 0.02, less: [4, 6, 1], stx: [0.94, 1.26, 3.64, 3.96],
+        rC: 0.045, crown: [0.012, 0.01, 0.01], bow: 0.12, bowR: 0.04, ridge: 0.05, archN: 8, hard: 1, soft: 24, ledge: 0.02, less: [4, 6, 1], stx: [0.94, 1.26, 3.64, 3.96],
       },
       face: { duct: { c: [[0.17, 0.12], [0.43, 0.12], [0.13, 0.5], [0.465, 0.55]] }, plate: 0.16 }, back: { low: 0.05, bar: 'none' },
       lamp: { ht: 0.437, hh: 0.05, hx0: 0.5, hx1: 0.93, hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0]], tt: 0.83, th: 0.1, tx0: 0.4, tx1: 0.9, bar: 0, pr: 0.5 },
@@ -89,7 +90,7 @@ export const LOOKS = {
         sh: [[0, 0.4], [0.21, 0.455], [0.7, 0.66], [1.3, 0.815], [2.4, 0.835, 1], [3.22, 0.965, 1], [3.8, 1.02], [4.45, 0.95], [4.95, 0.93]],
         fr: [[0, 0.14], [0.35, 0], [0.7, 0.07], [1, 0.2]], bk: [[0, 0.5], [0.4, 0.3], [0.86, 0], [1, 0.045]], bumpF: 0.35, bumpR: 0.86,
         need: 0.03, zf: 0.6, pf: 2.6, zr: 0.26, pr: 3, liftF: 0.02, liftR: 0.16, tuck: 0.09, waist: 0.055, side: { lo: [0.14, 0.5], hi: [0.62, 0.86], a: 0.06, haunch: 0 },
-        rC: 0.055, crown: [0.015, -0.02, 0], bow: 0.18, bowR: 0.05, ridge: 0.05, hard: 1, less: [5, 6, 1],
+        rC: 0.055, crown: [0.015, -0.02, 0], bow: 0.18, bowR: 0.05, ridge: 0.05, hard: 1, soft: 26, less: [5, 6, 1],
       },
       face: { plate: 0.16 }, back: { low: 0.05, bar: 'none' },
       lamp: { ht: 0.47, hh: 0.05, hx0: 0.5, hx1: 0.93, hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0]], tt: 0.9, th: 0.1, tx0: 0.4, tx1: 0.9, bar: 0, pr: 0.42 },

@@ -510,7 +510,7 @@ export function* buildLandmarksSteps(world, env) {
     const C = ['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A', '#AEB4BA', '#F5B700', '#6E1F2B', '#2AA6B8', '#4A4F55', '#E9DFC8', '#3E6E8E'];
     const list = [];
     for (const b of world.buildings || []) {
-      if (b.style !== 'containers') continue;
+      if (b.style !== 'containers' || b.gone) continue; // gone — הערימה פינתה מקום למגרש היבוא (shared/importheavy.js)
       const ring = normRing(b.poly);
       { const c = centroid(ring); if (inLiveYard(c[0], c[1])) continue; } // כאן עומדת הערימה החיה (systems/port)
       // הציר הארוך

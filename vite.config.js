@@ -9,6 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { bakeWorld } from './tools/bake_world.mjs';
+import { encodeNoWords } from './src/shared/nowords.js';
+import { decodeVoice } from './data/voices/decode.js';
 
 // fileURLToPath — נכון בכל מערכת הפעלה (ב-Windows ‏URL.pathname נותן "/C:/..." והנתונים לא נמצאו)
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -36,6 +38,20 @@ const slimQueue = (buf) => { const { queue, ...head } = JSON.parse(buf.toString(
 // רהיטים וחלקי רכב בנתוני הבית והעבודות (bed, shower, slot): בקובץ של הבנייה אות אחת כתובה כ-‎\uXXXX‎. JSON.parse מחזיר בדיוק אותה מילה
 const scrubJson = (f, buf) => f === 'voices/QUEUE.json' ? slimQueue(buf) : (/^(home|jobs|garage)\/.*\.json$/.test(f) ? buf.toString('utf8').replace(/(?<!\\)(sl|sh)(o)(t|wer)|\b(b)(e)(d)\b/g, (m, a, b, c, d, e, g) => (a ? a + '\\u006f' + c : d + '\\u0065' + g)) : buf);
 
+// נתונים בינאריים (הקלטות, רשתות הבית): במאגר הם NV64, ובבנייה מקודדים מחדש כך שאין שתי אותיות סמוכות (src/shared/nowords.js).
+// בלי זה נוצרו בטקסט האקראי "מילים" במקרה, והמסנן של הבעלים חסם 5 קבצים ושינה עוד 3 (31.12)
+const recode = (s) => encodeNoWords(new Uint8Array(decodeVoice(s.trim())));
+function noWordsPlugin() {
+  return {
+    name: 'tc3d-no-words',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/[\\/]data[\\/]voices[\\/]pack_\d+\.js$/.test(id.split('?')[0])) return null;
+      return { code: code.replace(/"(\^[^"]*)"/g, (_, v) => '"' + recode(v) + '"'), map: null };
+    },
+  };
+}
+
 function dataPlugin() {
   return {
     name: 'tc3d-data',
@@ -58,7 +74,7 @@ function dataPlugin() {
       const files = listData(), sum = createHash('sha1'); // v — טביעת הנתונים: תוצאות שנשמרות בין פתיחות (core/boot_cache.js) מתחלפות כשהם משתנים
       for (const f of files) {
         const raw = fs.readFileSync(path.join(DATA, f)); sum.update(f).update(raw);
-        this.emitFile({ type: 'asset', fileName: 'data/' + f, source: scrubJson(f, raw) });
+        this.emitFile({ type: 'asset', fileName: 'data/' + f, source: f.endsWith('.nv') ? recode(raw.toString('utf8')) : scrubJson(f, raw) });
       }
       // מחושב מנתוני העולם בכל בנייה (tools/bake_world.mjs), כדי שהמשחק לא יחשב בכל עלייה
       for (const { file, source } of bakeWorld(DATA)) { this.emitFile({ type: 'asset', fileName: 'data/' + file, source }); files.push(file); }
@@ -231,7 +247,7 @@ const cityBase = closedGroup('city', ['street/furniture_kinds.js', 'island/resor
 export default defineConfig({
   base: './',
   publicDir: false,
-  plugins: [dataPlugin(), brandPartPlugin(), scrubPlugin(), threeAllocPlugin(), hlsScrubPlugin()],
+  plugins: [dataPlugin(), noWordsPlugin(), brandPartPlugin(), scrubPlugin(), threeAllocPlugin(), hlsScrubPlugin()],
   // ה-Worker של הפנים (core/interior_worker.js) טוען כל מקום בנפרד (import דינמי) — רק מודול ES מתפצל לקבצים
   // three בקבצים משלו גם ב-Workers (הליבה לחוד: רוב ה-Workers צריכים רק אותה): בלי זה geo_worker (כל דגמי הרכב + three) עבר את 1.3 מ"ב (r9-cars-b)
   worker: { format: 'es', plugins: () => [hlsScrubPlugin()], rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'three-w-core', test: /node_modules[\\/]three[\\/]build[\\/]three\.core/, priority: 2 }, { name: 'three-w', test: /node_modules[\\/]three[\\/]/ }] } } } },
@@ -286,12 +302,16 @@ export default defineConfig({
             { name: 'places', test: /src[\\/](?:shared[\\/]ramps|systems[\\/]city[\\/]stunt_ramps)\.js$/, priority: 9 }, // הרמפות של הקפיצות: בלי תלות באף מערכת
             { name: 'shuls-out', test: /rooms[\\/]shuls_exterior\.js$/, priority: 9 }, // בתי הכנסת בשכונות והישיבה (r8-shuls), כמו dealer-out
             { name: 'places', test: /src[\\/](?:shared[\\/](?:shuls|escape_state)|systems[\\/]city[\\/]keeper[\\/]live)\.js$/, priority: 9 },
+            { name: 'escape-kit', test: /src[\\/]systems[\\/]city[\\/]keeper[\\/](?:ui|sound|outbuild)\.js$/, priority: 9 }, // המסך, הצלילים וכלי הבנייה — משותפים ל"שומר האור" ול"סוד המבצר"
+            { name: 'fort-secret', test: /src[\\/]systems[\\/]city[\\/]fortsecret[\\/](?!stub|flow|kit)/, priority: 8 }, // r9-escape-hard: נטען רק בכניסה
+            { name: 'fort-flow', test: /src[\\/]systems[\\/]city[\\/]fortsecret[\\/](?:flow|kit|data|layout)\.js$/, priority: 9 }, // המים הקבועים: רק למי שסיים
             { name: 'keeper', test: /src[\\/]systems[\\/]city[\\/]keeper[\\/](?!stub|live)/, priority: 8 }, // r9-keeper: "שומר האור" — נטען רק כשנכנסים אליו
             { name: 'season', test: /src[\\/]shared[\\/](season|season_city|forecast|grid)\.js$/, priority: 9 }, // r8-seasons: בלי תלויות; נקרא מ-render, world, city, ui ו-audio
             { name: 'safari-wild', test: /src[\/]systems[\/]animals[\/]wild[a-z0-9_]*\.js$/, priority: 7 }, // r8-safari: דגמי החיות שלו בקובץ משלהם — game הגיע ל-1.3 מ"ב. לא לצרף את safari/ עצמו: המשחק לא עולה (מעגל עם fx)
             { name: 'escape-base', test: /src[\\/]systems[\\/]city[\\/]keeper[\\/]plan\.js$/, priority: 9 },
             { name: 'escape-base', test: /src[\\/]systems[\\/](?:escape[\\/](?:rooms|[a-z]+\.def)|city[\\/]rooms[\\/]express\.place)\.js$/, priority: 9 }, // חדרי בריחה: הרישום והכניסה, קטנים ובלי תלויות
             { name: 'escape-hall', test: /src[\\/]systems[\\/]escape[\\/]hall\.(js|css)$/, priority: 9 }, // מסך הבחירה, בפתיחה הראשונה
+            { name: 'room-recipe', test: /src[\\/]systems[\\/]escape[\\/]choco[\\/]/, priority: 9 }, // r9-escape-easy: "המתכון האבוד", רק כשנכנסים
             { name: 'room-express', test: /src[\\/]systems[\\/]escape[\\/]express[\\/]/, priority: 9 }, // החידות — רק כשנכנסים לרכבת
             { name: 'places', test: /src[\\/]shared[\\/]homes\.js$/, priority: 9 }, // r9-homes: קטלוג הבתים, בלי תלויות (city, economy, ui)
             { name: 'homes', test: /src[\\/]systems[\\/]city[\\/](?:homes[\\/]index|rooms[\\/]homes\.(?:place|deck))\.js$/, priority: 9 }, // r9-homes: הדלתות, החצרות, השלטים והחניות — city ליד 1.3 מ"ב

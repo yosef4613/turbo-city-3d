@@ -15,10 +15,12 @@
 //                                                         // mem — הזיכרון מתוך השמירה, כשמסתכלים ממסך הפתיחה לפני שהמשחק נטען
 //     shut(ctx) → '' | 'למה סגור עכשיו',                  // בלי — הכלל הכללי (gate)
 //     start(ctx, { fresh, mode }) → Promise<true | 'הסיבה'>, // fresh — להתחיל מההתחלה; אחרת ממשיכים מאיפה שעצרו
+//     side: { after?, at?, off?, who, lines, back, sms, pay }, // החדר כמשימת צד: סמן במפה, דמות שמזמינה, הזמנה בטלפון וסיום. כל השדות: missions/sidestories/escape.js
+//                                                         // state().run.n / .of — כמה חידות נפתרו מתוך כמה (לרשימה בטלפון) · state().paid — כמה שולם בפועל בסיום הראשון
 //   };
 
-const DEFS = import.meta.glob('./*.def.js', { eager: true });
-export const ESCAPE_ROOMS = Object.values(DEFS).map((q) => q.default).filter(Boolean).sort((a, b) => (a.order || 9) - (b.order || 9));
+let DEFS = {}; try { DEFS = import.meta.glob('./*.def.js', { eager: true }); } catch { /* בדיקות Node */ }
+export const ESCAPE_ROOMS = Object.values(DEFS).map((q) => q.default).filter(Boolean).sort((a, b) => (a.diff || 9) - (b.diff || 9) || (a.order || 9) - (b.order || 9));
 export const escapeRoom = (id) => ESCAPE_ROOMS.find((r) => r.id === id) || null;
 
 const call = (ctx, id, fn, ...a) => { try { const s = ctx.api(id); return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };

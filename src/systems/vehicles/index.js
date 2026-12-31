@@ -14,6 +14,7 @@
 //   damage 0..1, inWater, ev, kind, tier ('full'|'simple'|'sleep'), redline,
 //   pitch, roll — נטיית המרכב במעלות (סבב 4; pitch חיובי = האף למעלה) }
 // state(vid) → get(vid) + telemetry(vid) במיזוג (תמונת מצב אחת לממשק/לקול).
+// foot: 1 — בלם הרגל (רווח אצל השחקן): בולם ישר לשני הכיוונים, ואף פעם לא נכנס לרוורס
 // setControls(vid, {..., keys}) — סבב 4: keys: 1 = הקלט מהמקלדת של השחקן (player כותב אותו): S בעמידה = רוורס (והדוושות
 //   מתחלפות), ומודל ההגה של המקלדת (חד באיטי, יציב במהיר). בלי keys — סמנטיקה של נהג מחשב גם ברכב של השחקן:
 //   רוורס רק עם reverse: 1, בלם הוא תמיד בלם, וגבול ההגה הקבוע ש-traffic/police מחשבים לפיו.
@@ -55,7 +56,7 @@ import { createAir } from './air/index.js'; // r5-fly: מסוק ומטוס קל 
 import { GARAGE_RIMS } from './mesh_wheel.js';
 import { placeList, STICKERS, STICKER_CATS, drawSticker, stickerAspect, byId as stickerById } from './stickers.js';
 const _rc = new THREE.Color();
-const ZERO = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, reverse: 0, keys: 0 };
+const ZERO = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, reverse: 0, keys: 0, foot: 0 };
 const FULL_N = 8;
 const FULL_R = 320;
 // קצב נמוך (r8-bikes, אותו עיקרון כמו בנמל): רכב תנועה רגיל שמעל SLOW.R מ' מהשחקן, או מחוץ לתמונה ומעל SLOW.RB — מחושב 10 פעמים בשנייה
@@ -117,7 +118,7 @@ export default function create() {
     const q = (f) => (k ? a[Math.min(k - 1, Math.floor(k * f))] : 0);
     return { ms: Math.round(q(0.5) * 1000) / 1000, p90: Math.round(q(0.9) * 1000) / 1000, max: Math.round((k ? a[k - 1] : 0) * 1000) / 1000 };
   }
-  let spot = null, spotTarget = null;
+  let spot = null, spotTarget = null, loan = null;
   const boxCache = new Map();
   let colorRng = null;
   const reAdd = (e) => { if (e.id === 'render') { const R = ctx.api('render'); R.add(root); env = null; } };
@@ -726,7 +727,7 @@ export default function create() {
       // r6-cpu: שדה־שדה (במקום Object.assign(controls, ZERO, c)) — אותה תוצאה לשדות של החוזה, בלי מעבר על המפתחות
       const k = v.controls;
       k.throttle = c.throttle || 0; k.brake = c.brake || 0; k.steer = c.steer || 0; k.handbrake = c.handbrake || 0;
-      k.boost = c.boost || 0; k.reverse = c.reverse || 0; k.keys = c.keys || 0;
+      k.boost = c.boost || 0; k.reverse = c.reverse || 0; k.keys = c.keys || 0; k.foot = c.foot || 0;
       if (v.sleep && (c.throttle > 0 || Math.abs(c.steer || 0) > 0 || c.boost || c.reverse)) wake(v);
     },
     setDriver,
@@ -858,6 +859,8 @@ export default function create() {
     lockWhy: (id) => { const v = list.get(id); return (v && v.locked && v.lockWhy) || ''; },
     isLocked: (id) => { const v = list.get(id); return !!(v && v.locked); },
     setSpeedCap(id, v) { const q = list.get(id); if (q) q.cap = v > 0 ? Number(v) : 0; return !!q; },
+    /** r9-trawler: הזרקור היחיד של המשחק, כשיוסף לא נוהג. o — אובייקט חי {k עוצמה, x, y, z, tx, ty, tz, angle}; null — מחזירים */
+    lendSpot(o) { loan = o || null; },
     flash(id, sec = 2) { const v = list.get(id); if (v) { v.flashT = realT + sec; } return !!v; }, // r9-mygarage: ארבעה איתותים יחד לכמה שניות (הרכב שהזמנת הגיע)
     /** r9-mygarage: הדגם עם החלקים שלו מוכן לציור? אם לא — נבנה עכשיו ב-Worker (הזמנת רכב: שלא יגיע ברמה הרחוקה) */
     prep(type, c) { const id = resolveType(type); if (!id || ctx.sync) return true; const t = c ? tuneOf(mkInfo(id), c) : null, a = nearReady(id), b = !t || !t.gkey || customReady(mkInfo(id), t); return a && b; },
@@ -895,6 +898,8 @@ export default function create() {
     },
     // wash(vid) → bool: הלכלוך של הדרך יורד מהצבע (המכות נשארות), וחוזר לאט בנסיעה · dirt(vid) — 0 נקי, 1 רגיל, עד 1.35 (r9-depots)
     wash(id) { const v = list.get(id); if (!v || v.ph.boat) return false; v.mud = 0; v.washed = true; return true; },
+    // soil(vid, 0–1) — כמה לכלוך עכשיו (רחיצה בהדרגה: home/mine/yardcars.js)
+    soil(id, k) { const v = list.get(id); if (!v || v.ph.boat || !Number.isFinite(k)) return false; v.mud = Math.max(0, Math.min(1.35, k)); return true; },
     dirt: (id) => { const v = list.get(id); return v ? (v.mud < 0 ? 1 : v.mud) : null; },
     // saveState(vid) → {type,x,z,heading,damage,color,livery,plate}|null — כל מה שהשמירה צריכה כדי להקים את הרכב מחדש (player)
     saveState(id) {
@@ -1190,9 +1195,9 @@ export default function create() {
 
   function telInto(v, o) {
     o.rpm = Math.round(v.rpm); o.gear = v.gear; o.load = Math.round(v.load * 100) / 100; o.slip = Math.round(skidOf(v) * 100) / 100; o.slipMs = Math.round(v.slip * 100) / 100;
-    o.nitro = Math.round((v.nitro / v.ph.nitroCap) * 100) / 100; o.nitroOn = !!v.nitroOn; o.onGround = !!v.onGround; o.brake = Math.round(Math.max(0, Math.min(1, v.controls.brake || 0)) * 100) / 100;
+    o.nitro = Math.round((v.nitro / v.ph.nitroCap) * 100) / 100; o.nitroOn = !!v.nitroOn; o.onGround = !!v.onGround; o.brake = Math.round(Math.max(0, Math.min(1, v.controls.foot || v.controls.brake || 0)) * 100) / 100;
     o.speed = v.speed; o.kmh = Math.round(Math.abs(v.speed) * KMH); o.drift = Math.round((v.beta * 180) / Math.PI); o.airborne = !!v.air;
-    o.braking = v.controls.brake > 0.1; o.handbrake = !!v.controls.handbrake; o.damage = v.damage; o.inWater = !!v.inWater;
+    o.braking = v.controls.brake > 0.1 || !!v.controls.foot; o.brakeLight = brakeLit(v); o.handbrake = !!v.controls.handbrake; o.damage = v.damage; o.inWater = !!v.inWater;
     o.ev = !!v.info.ev; o.kind = v.info.kind; o.ship = v._shipN > 0; o.lights = lightsOn(v); o.siren = !!v.siren && !v.sirenQuiet; o.tier = v.sleep ? 'sleep' : v.tier; o.redline = v.ph.redline;
     // סבב 4: נטיית המרכב במעלות — pitch חיובי = האף למעלה (עלייה), roll חיובי = הצד הימני גבוה יותר
     o.pitch = Math.round(Math.asin(Math.max(-1, Math.min(1, -2 * (v.q.y * v.q.z - v.q.w * v.q.x)))) * 573) / 10;
@@ -1218,6 +1223,15 @@ export default function create() {
     const w = R && R.weather();
     autoLights = !!(R && (R.isNight() || w === 'fog' || w === 'storm' || w === 'rain' || w === 'snow'));
     return autoLights;
+  }
+  // אורות הבלם: בלם הרגל (רווח), בלם היד (S בנסיעה), וברוורס — W, שעוצר את הנסיעה לאחור (אצל השחקן הדוושות מתחלפות, physics.js).
+  // handbrake בלי keys ובעמידה = רכב מוחזק (שיחה, תסריט) ולא בלימה; במסוק, בסירה ובסוס handbrake הוא לא בלם
+  function brakeLit(v) {
+    const c = v.controls;
+    if (v.destroyed || v.driver === 'none') return false;
+    if (c.foot) return true;
+    if (c.handbrake && v.info.kind !== 'boat' && v.info.kind !== 'air' && (c.keys || Math.abs(v.speed) > 0.5)) return true;
+    return (v.dir < 0 && v.driver === 'player' && c.keys ? c.throttle : c.brake) > 0.1;
   }
   function lightsOn(v) {
     if (v.ph.horse) return false; // לסוס אין פנסים
@@ -1297,6 +1311,8 @@ export default function create() {
   const RAMP = 3.1, _tw = { p: new THREE.Vector3(), c: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion() };
   const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0);
   // האורך הגדול ביותר שנכנס: רגיל — 6 מ'. גרר עם משטח ארוך (turbo_flatbed, ‏6.3 מ' מהכננת ועד הקצה) נושא גם אמבולנס, עד 6.6 מ'
+  // BED_NOSE — מהתחלת המשטח ועד חזית הרכב הטעון (לפי האורך הרשום). פגושים בולטים עד 15 ס"מ ממנו, ולכן נשאר רווח של 10 ס"מ לפחות מהכננת ומהארגזים
+  const BED_NOSE = 0.86;
   const bedMax = (t) => { const d = t.info.d, room = d.L - (d.hood + d.ws + d.roof + 0.1 + 0.62); return room >= 6.2 ? Math.min(6.6, room + 0.3) : 6; };
   const towEndZ = (t, v) => t.info.len / 2 + RAMP + v.info.wb / 2 + 0.25; // המרכז של הרכב כשהוא עוד כולו על הקרקע, מאחורי הרמפות
   // מלבן פנוי? hw, hl — חצי רוחב וחצי אורך. קירות, מעקות, עצים, רכבים אחרים, מים ומדרגה בקרקע
@@ -1321,7 +1337,7 @@ export default function create() {
   // כמה הגרר צריך להתקדם כדי שהרכב ירד על קרקע פנויה (api.towRoom). המשטח יוצא מתחת לרכב, ולכן לא יותר מאורך ההחלקה (ועוד מה שרכב ארוך בולט מאחור)
   function towRoom(t, v) {
     const o = originOf(t, new THREE.Vector3()), h = t.heading, fx = Math.sin(h), fz = -Math.cos(h), half = t.info.len / 2, d = t.info.d;
-    const end = towEndZ(t, v), tail = end + v.info.len / 2 + 0.3, zs = d.hood + d.ws + d.roof + 0.1 - half + 0.62 + v.info.len / 2, max = end - zs + Math.max(0, zs + v.info.len / 2 - half - 0.5); // רכב ארוך בולט מהמשטח: הגרר מתקדם גם את הבליטה
+    const end = towEndZ(t, v), tail = end + v.info.len / 2 + 0.3, zs = d.hood + d.ws + d.roof + 0.1 - half + BED_NOSE + (d.bedNose || 0) + v.info.len / 2, max = end - zs + Math.max(0, zs + v.info.len / 2 - half - 0.5); // רכב ארוך בולט מהמשטח: הגרר מתקדם גם את הבליטה
     const back = (r) => { const m = (half + tail) / 2 - r; return boxFree(o.x - fx * m, o.z - fz * m, h, v.info.w / 2 + 0.15, (tail - half) / 2, o.y, t, v); };
     if (back(0)) return 0;
     for (let r = 0.5; r < max + 0.5; r += 0.5) {
@@ -1339,7 +1355,7 @@ export default function create() {
   }
   function stepTow(t, v) {
     const d = t.info.d, deckY = d.gc + 1.02, half = d.L / 2;
-    const zs = d.hood + d.ws + d.roof + 0.1 - half + 0.62 + v.info.len / 2; // החזית — מאחורי מגן הראש והכננת
+    const zs = d.hood + d.ws + d.roof + 0.1 - half + BED_NOSE + (d.bedNose || 0) + v.info.len / 2; // החזית — מאחורי מגן הראש והכננת
     const k = t.towK == null ? 1 : t.towK, wb = v.info.wb;
     let x = 0, y = deckY, z = zs, pitch = 0;
     if (k < 1) {
@@ -1901,7 +1917,7 @@ export default function create() {
       const L = vis.lightM.userData.U.uL.value;
       // רכב חונה בלי נהג — הפנסים כבויים גם בגשם/בלילה (אלא אם הודלקו במפורש); אחרת גם "נהג" מופיע בו (look.js)
       const on = v.driver === 'none' ? v.lightsMode === true : lightsOn(v);
-      const brake = !v.destroyed && v.driver !== 'none' && v.controls.brake > 0.1 && (v.dir > 0 || v.driver !== 'player');
+      const brake = brakeLit(v);
       L[LG.head] = v.destroyed ? 0 : on ? 1.15 : v.driver !== 'none' ? 0.18 : 0;
       L[LG.tail] = v.destroyed ? 0 : brake ? 1.25 : on ? 0.4 : 0;
       L[LG.rev] = v.gear < 0 && !v.destroyed ? 1 : 0;
@@ -1977,7 +1993,11 @@ export default function create() {
   function updateSpot(v) {
     if (!spot) return;
     // הפנס תמיד "גלוי" (בעוצמה 0 כשכבוי): מספר האורות קבוע — אחרת כל החומרים המוארים עוברים קומפילציה מחדש
-    if (!v) { spot.intensity = 0; return; }
+    if (!v) { // יוסף לא ברכב: הזרקור פנוי, ואפשר להשאיל אותו (api.lendSpot) — פנסי הסיפון של ספינת הדיג
+      if (loan && loan.k > 0) { spot.position.set(loan.x, loan.y, loan.z); spotTarget.position.set(loan.tx, loan.ty, loan.tz); spotTarget.updateMatrixWorld(); spot.angle = loan.angle; spot.intensity = loan.k; } else { spot.intensity = 0; spot.angle = 0.62; }
+      return;
+    }
+    spot.angle = 0.62;
     const g = v.vis.grp;
     g.updateMatrixWorld();
     const L = v.info.len;

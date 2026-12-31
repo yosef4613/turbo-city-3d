@@ -1,26 +1,30 @@
-// התמונות שתלית בבית (מהגלריה בטלפון): עד שלוש מסגרות על הקירות. איפה — data/home/photo_frames.json, לכל רמת פנים (tests/goals/shelf_spots.mjs --frames).
-// המסגרות נבנות בכניסה לבית, בחומר של הפנים; התמונה עצמה — טקסטורה אחת לכל מסגרת, ומשתחררת ביציאה. מסגרת בלי תמונה לא מוצגת.
+// התמונות שתלית בבית: המסגרות עצמן הן של הבית (home.frames — house8/interior8.js מוצא להן מקום בכל גודל בית), וכאן מכסים אותן בתמונות שלך.
+// כל התמונות של הביקור באטלס אחד וברשת אחת לקומה: ציור אחד, ומשתחרר ביציאה. מסגרת בלי תמונה — הנוף המצויר נשאר.
 import * as THREE from 'three';
-import { createInside, INSIDE } from '../home/inside.js';
-import { K } from '../home/geom.js';
+import { cover } from '../home/mine/photos.js';
 
-const W = 0.8, H = 0.45, B = 0.032, Y = 1.6, TW = 768;
-const ROOM = { living: 'בסלון', entry: 'בכניסה', hall: 'במסדרון', lounge: 'בפינת הישיבה', office: 'בחדר העבודה', library: 'בספרייה', dining: 'בפינת האוכל', master: 'בחדר השינה', trophy: 'בחדר הגביעים', game: 'בחדר המשחקים', hobby: 'בחדר התחביבים', display: 'באולם התצוגה', kids: 'בחדר הילדים', guest: 'בחדר האורחים', kitchen: 'במטבח' };
-export function createWalls({ ctx, call, cfg, album }) {
-  let on = false, list = [], ver = 0;
-  const spots = () => { const L = call('home', 'levels'); return (L && cfg.levels[L.int]) || []; };
-  function hide() { on = false; ver++; for (const m of list) { call('render', 'remove', m.g); m.frame.geometry.dispose(); m.pic.geometry.dispose(); if (m.pic.material.map) m.pic.material.map.dispose(); m.pic.material.dispose(); } list = []; }
+const CW = 680, CH = 432, COLS = 3;
+export function createWalls({ ctx, call, album }) {
+  let on = false, meshes = [], mat = null, ids = [], ver = 0;
+  function drop(M, m) { for (const q of M) { call('render', 'remove', q); q.geometry.dispose(); } if (m) { if (m.map) m.map.dispose(); m.dispose(); } }
+  function hide() { on = false; ver++; drop(meshes, mat); meshes = []; mat = null; ids = []; }
   async function show() {
-    hide(); on = true; const my = ver, A = album(), w = call('home', 'walker'), S = spots(), hung = A ? A.hung() : []; if (!A || !w || !w.floorY) return;
-    for (let i = 0; i < S.length; i++) {
-      if (!hung[i]) continue; const blob = await A.pics.blob(hung[i], 'full'); if (!blob || my !== ver) { if (my !== ver) return; continue; }
-      let bmp = null; try { bmp = await createImageBitmap(blob); } catch { continue; } if (my !== ver) return;
-      const c = document.createElement('canvas'), s = S[i]; c.width = TW; c.height = Math.round((TW * H) / W); const q = Math.max(c.width / bmp.width, c.height / bmp.height), dw = bmp.width * q, dh = bmp.height * q; c.getContext('2d').drawImage(bmp, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh); bmp.close();
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-      const F = createInside(2000); for (const e of [-1, 1]) { F.box(W + B * 2, B, 0.03, 0, e * (H / 2 + B / 2), 0.015, 0x3a2413, K.wood); F.box(B, H, 0.03, e * (W / 2 + B / 2), 0, 0.015, 0x3a2413, K.wood); }
-      const frame = new THREE.Mesh(F.build(), INSIDE().mat), pic = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: t, color: 0xe6e2da, toneMapped: false, fog: false })), g = new THREE.Group(); frame.userData.shadow = pic.userData.shadow = false; frame.name = pic.name = 'goal-photo'; pic.position.z = 0.012; g.add(frame, pic);
-      g.position.set(s.x, (w.floorY[s.f] || 0) + Y, s.z); g.rotation.y = Math.atan2(s.nx, s.nz); g.updateMatrixWorld(true); list.push({ g, frame, pic, id: hung[i] }); call('render', 'add', g);
+    on = true; const my = ++ver, A = album(), F = call('home', 'frames') || [], hung = A ? A.hung() : []; if (!A || !F.length) { hide(); return; }
+    const L = F.map((q, i) => ({ q, id: hung[i] })).filter((e) => e.id); await A.pics.load();
+    if (!L.length) { if (my === ver) { hide(); on = true; } return; }
+    const rows = Math.ceil(L.length / COLS), c = document.createElement('canvas'); c.width = CW * Math.min(COLS, L.length); c.height = CH * rows; const g = c.getContext('2d'), G = new Map(), got = [];
+    for (let i = 0; i < L.length; i++) {
+      const { q, id } = L[i], blob = await A.pics.blob(id, 'full'); if (my !== ver) return; if (!blob) continue; let bmp = null; try { bmp = await createImageBitmap(blob); } catch { continue; } if (my !== ver) { bmp.close(); return; }
+      // לכל מסגרת הפרופורציה שלה בתוך התא, כדי שהתמונה לא תימתח
+      const px = (i % COLS) * CW, py = Math.floor(i / COLS) * CH, k = Math.min(CW / q.w, CH / q.h), w = Math.round(q.w * k), h = Math.round(q.h * k); cover(g, bmp, px, py, w, h); bmp.close();
+      const u0 = (px + 1) / c.width, u1 = (px + w - 1) / c.width, v1 = 1 - (py + 1) / c.height, v0 = 1 - (py + h - 1) / c.height, ax = q.nz * q.w / 2, az = -q.nx * q.w / 2, y0 = q.y - q.h / 2, y1 = q.y + q.h / 2;
+      if (!G.has(q.f)) G.set(q.f, { p: [], uv: [], ix: [] }); const B = G.get(q.f), n = B.p.length / 3; B.p.push(q.x - ax, y0, q.z - az, q.x + ax, y0, q.z + az, q.x + ax, y1, q.z + az, q.x - ax, y1, q.z - az); B.uv.push(u0, v0, u1, v0, u1, v1, u0, v1); B.ix.push(n, n + 1, n + 2, n, n + 2, n + 3); got.push(id);
     }
+    if (!got.length) return;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.MeshBasicMaterial({ map: t, color: 0xe6e2da, toneMapped: false, fog: false }), M = [];
+    for (const B of G.values()) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2)); geo.setIndex(B.ix); geo.computeBoundingSphere(); const q = new THREE.Mesh(geo, m); q.name = 'goal-photo'; q.userData.shadow = false; M.push(q); }
+    // קודם החדשות, ואז הישנות יורדות: בלי הבהוב כשמחליפים
+    const was = meshes, wm = mat; for (const q of M) call('render', 'add', q); meshes = M; mat = m; ids = got; drop(was, wm);
   }
-  return { show, hide, get on() { return on; }, shown: () => list.map((m) => m.id), names: () => { const n = {}; return spots().map((s) => { const r = ROOM[s.room] || 'בבית'; n[r] = (n[r] || 0) + 1; return n[r] > 1 ? `${r} · ${n[r]}` : r; }); } };
+  return { show, hide, get on() { return on; }, shown: () => ids.slice() };
 }

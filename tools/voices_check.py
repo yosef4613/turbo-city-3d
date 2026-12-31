@@ -50,10 +50,12 @@ def check_signal(a, text):
     if speech < -45 or not len(v): return ['אין דיבור'], {}
     first, last = v[0], v[-1]
     dur = (last - first + 1) * FR / SR
-    cps = len(text) / dur
+    # הקצב נמדד על הדיבור עצמו: הפסקה טבעית בין משפטים לא נספרת, וספרה נשמעת כמילה שלמה. במילה בודדת ("לא.") הטווח רחב יותר
+    said = len(re.sub(r'\d', 'ארבע', text)); brk = len(re.findall(r'[.!?…,:—]+(?=\s)', text))
+    cps = said / max(.2, dur - .4 * brk); lo, hi = (2.2, 24) if said <= 16 else (CPS_MIN - 1, CPS_MAX)
     gap = max([0] + [int(d) - 1 for d in np.diff(v)]) * FR / SR
     lead, trail = first * FR / SR, max(0.0, (len(a) - (last + 1) * FR) / SR)
-    if not CPS_MIN <= cps <= CPS_MAX: reasons.append('קצב %.1f תווים בשנייה (מותר %g–%g)' % (cps, CPS_MIN, CPS_MAX))
+    if not lo <= cps <= hi: reasons.append('קצב %.1f תווים בשנייה (מותר %g–%g)' % (cps, lo, hi))
     if gap > MAX_GAP: reasons.append('שקט של %.2f שנ׳ באמצע' % gap)
     if lead > MAX_EDGE: reasons.append('שקט של %.2f שנ׳ בהתחלה' % lead)
     if trail > MAX_EDGE: reasons.append('שקט של %.2f שנ׳ בסוף' % trail)
@@ -64,9 +66,9 @@ def check_signal(a, text):
     return reasons, {'dur': round(len(a) / SR, 2), 'cps': round(cps, 1), 'gap': round(gap, 2), 'lead': round(lead, 2), 'trail': round(trail, 2), 'tail_db': round(float(t80 - speech), 1)}
 
 # ---------- תמלול והשוואה ----------
-def transcribe(path, mime='audio/wav', think=None):
+def transcribe(path, mime='audio/wav', think=None, digits=False):
     body = {'contents': [{'parts': [
-        {'text': 'תמלל מילה במילה את ההקלטה בעברית, בדיוק כפי שנשמעת, בלי לתקן ובלי להשלים. מספרים כתוב במילים. החזר רק את התמלול.'},
+        {'text': 'תמלל מילה במילה את ההקלטה בעברית, בדיוק כפי שנשמעת, בלי לתקן ובלי להשלים. מספרים כתוב %s. החזר רק את התמלול.' % ('בספרות' if digits else 'במילים')},
         {'inline_data': {'mime_type': mime, 'data': base64.b64encode(open(path, 'rb').read()).decode()}}]}],
         'generationConfig': {'temperature': 0, **({'thinkingConfig': {'thinkingLevel': think}} if think else {})}}
     for k in range(4):
@@ -114,7 +116,7 @@ def check_file(path, text, asr=True, raw=None):
     if asr and not reasons:                            # לא מתמללים מה שכבר נפסל
         mime = 'audio/ogg' if path.endswith('.ogg') else 'audio/wav'
         for think in ('low', None):                    # קודם תמלול זול; רק מה שנפל נבדק שוב בתמלול המלא
-            hyp = transcribe(path, mime, think); bad = []
+            hyp = transcribe(path, mime, think, bool(re.search(r'\d', text))); bad = []
             e = wer(text, hyp); info.update(heard=hyp, wer=round(e, 3))
             if e > MAX_WER: bad.append('פער %.0f%% במילים, נשמע: %s' % (e * 100, hyp))
             r, h = words(text), words(hyp)

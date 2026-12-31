@@ -52,7 +52,7 @@ function tiles(d, w, h, n) {
 const { chromium } = await import('playwright'), br = await chromium.launch(), pg = await br.newPage(), PV = arg('preview'), names = [], rows = [];
 for (const f of fs.readdirSync(SRC).filter((q) => /\.(png|jpe?g|webp)$/i.test(q)).sort()) {
   const ids = f.replace(/\.\w+$/, '').split(',').map((q) => q.trim()), mime = /png$/i.test(f) ? 'png' : /webp$/i.test(f) ? 'webp' : 'jpeg', url = `data:image/${mime};base64,${fs.readFileSync(path.join(SRC, f)).toString('base64')}`;
-  const bad = ids.filter((id) => !MORE[id] && !EXTRA[id] && !BRANDS[id] && !/^turbo/.test(id)); if (bad.length || (ids.length !== 1 && ids.length !== 4)) { console.log(`✗ ${f}: ${bad.length ? 'מזהה לא מוכר — ' + bad : 'צריך מזהה אחד או ארבעה'}`); process.exitCode = 1; continue; }
+  const bad = ids.filter((id) => !MORE[id] && !EXTRA[id] && !BRANDS[id] && !/^(turbo|co_|apt$|balloons$)/.test(id)); if (bad.length || (ids.length !== 1 && ids.length !== 4)) { console.log(`✗ ${f}: ${bad.length ? 'מזהה לא מוכר — ' + bad : 'צריך מזהה אחד או ארבעה'}`); process.exitCode = 1; continue; }
   const [w, h, b0] = await pg.evaluate(async (u) => { const im = (window.im = new Image()); im.src = u; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let t = ''; for (let i = 0; i < d.length; i += 8192) t += String.fromCharCode(...d.subarray(i, i + 8192)); return [im.width, im.height, btoa(t)]; }, url);
   const T = tiles(Buffer.from(b0, 'base64'), w, h, ids.length);
   for (const [n, id] of ids.entries()) {

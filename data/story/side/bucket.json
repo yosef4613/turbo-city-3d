@@ -1,0 +1,399 @@
+{
+ "id": "bucket",
+ "name": "הדלי של בניה",
+ "giver": "ss_achiezer",
+ "summary": "אחיעזר הבטיח לבן שלו דג. אחרי שלוש שעות יש להם דלי, והוא ריק.",
+ "cast": {
+  "ss_achiezer": {
+   "name": "אחיעזר",
+   "short": "אחיעזר",
+   "role": "אבא על החוף",
+   "color": "#2f7a9c",
+   "voice": "Orus",
+   "style": "a tired loving father in his thirties, whispers his panic so his son won't hear",
+   "gameVoice": {
+    "pitch": 128,
+    "range": 7,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.77,
+    "age": 36,
+    "build": {
+     "width": 1.0,
+     "belly": 0.1,
+     "shoulders": 1
+    },
+    "skin": "#cc9a78",
+    "hair": {
+     "style": "short",
+     "color": "#3a2a1c"
+    },
+    "brows": {
+     "thick": 0.8,
+     "color": "#3a2a1c"
+    },
+    "glasses": null,
+    "face": {
+     "jaw": 1,
+     "nose": "straight",
+     "cheeks": 0.5,
+     "wrinkles": 0
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#f4f1e8",
+     "main": "#2a2d33",
+     "trousers": "#2a2d33",
+     "trim": "#c9a25a",
+     "shoes": "#2a1e16"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.05,
+     "energy": 0.6,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "short",
+     "color": "#3a2a1c"
+    }
+   }
+  },
+  "ss_bnaya": {
+   "name": "בניה",
+   "short": "בניה",
+   "role": "ילד על החוף",
+   "color": "#e2b32c",
+   "voice": "Leda",
+   "style": "a six year old boy with endless faith in his father, soft and full of wonder",
+   "gameVoice": {
+    "pitch": 300,
+    "range": 7,
+    "rate": 5.6,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.16,
+    "age": 6,
+    "build": {
+     "width": 0.9,
+     "belly": 0,
+     "shoulders": 1
+    },
+    "skin": "#e8bd98",
+    "hair": {
+     "style": "short",
+     "color": "#9a6a3a"
+    },
+    "brows": {
+     "thick": 0.8,
+     "color": "#9a6a3a"
+    },
+    "glasses": null,
+    "face": {
+     "jaw": 1,
+     "nose": "straight",
+     "cheeks": 0.5,
+     "wrinkles": 0
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#f3c969",
+     "main": "#2f343c",
+     "trousers": "#2f4a63",
+     "trim": "#c9a25a",
+     "shoes": "#2a1e16"
+    },
+    "accessories": [
+     "kippah",
+     "peyot"
+    ],
+    "anim": {
+     "posture": 0.05,
+     "energy": 1,
+     "gesture": "calm"
+    }
+   }
+  }
+ },
+ "start": {
+  "after": [
+   "m03"
+  ],
+  "at": {
+   "x": 884.6,
+   "z": 1599.5,
+   "h": -1.2,
+   "label": "אחיעזר"
+  },
+  "hours": [
+   7,
+   19
+  ],
+  "hook": {
+   "char": "ss_achiezer",
+   "shout": {
+    "id": "ss_bucket.00",
+    "char": "ss_achiezer",
+    "text": "פססט! אדוני! בשקט, שהילד לא ישמע!"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_bucket.01",
+    "char": "ss_achiezer",
+    "text": "אמרתי לבן שלי שאני דייג."
+   },
+   {
+    "id": "ss_bucket.02",
+    "char": "yosef",
+    "text": "ואתה דייג?"
+   },
+   {
+    "id": "ss_bucket.03",
+    "char": "ss_achiezer",
+    "text": "אני רואה חשבון. החכה הפוכה, נכון?"
+   },
+   {
+    "id": "ss_bucket.04",
+    "char": "yosef",
+    "text": "החכה בסדר. אתה עומד הפוך."
+   },
+   {
+    "id": "ss_bucket.05",
+    "char": "ss_achiezer",
+    "text": "הוא מחכה שלוש שעות. הוא קרא לדלי בשם. תעזור לי, בלי שיראה."
+   }
+  ]
+ },
+ "outro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_bucket.15",
+    "char": "ss_bnaya",
+    "text": "אבא, מחר תהיה טייס?"
+   },
+   {
+    "id": "ss_bucket.16",
+    "char": "ss_achiezer",
+    "text": "מחר אני רואה חשבון."
+   },
+   {
+    "id": "ss_bucket.17",
+    "char": "ss_bnaya",
+    "text": "וואו. רואה חשבון."
+   }
+  ]
+ },
+ "reward": {
+  "money": 250
+ },
+ "world": [
+  {
+   "npc": "ss_achiezer",
+   "at": {
+    "x": 884.6,
+    "z": 1599.5,
+    "h": -1.2,
+    "label": "אחיעזר"
+   },
+   "steps": [
+    "s1",
+    "s5"
+   ]
+  },
+  {
+   "npc": "ss_bnaya",
+   "at": {
+    "x": 882.8,
+    "z": 1601.0,
+    "h": -1.5
+   },
+   "steps": [
+    "s1",
+    "s5"
+   ]
+  },
+  {
+   "npc": "ss_bnaya",
+   "at": {
+    "x": 882.8,
+    "z": 1601.0,
+    "h": -1.5
+   },
+   "if": "done",
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_bucket.18",
+     "char": "ss_bnaya",
+     "text": "זה הדלי שלי. קוראים לו דוד."
+    },
+    {
+     "id": "ss_bucket.19",
+     "char": "ss_bnaya",
+     "text": "אבא שלי הכי דייג. הוא גם יודע לחלק במאה."
+    }
+   ]
+  },
+  {
+   "npc": "ss_achiezer",
+   "at": {
+    "x": 884.6,
+    "z": 1599.5,
+    "h": -1.2,
+    "label": "אחיעזר"
+   },
+   "if": "done",
+   "say": [
+    {
+     "id": "ss_bucket.20",
+     "char": "ss_achiezer",
+     "text": "יש לי עכשיו שני מקצועות. באחד מהם אני טוב."
+    }
+   ]
+  },
+  {
+   "prop": {
+    "kind": "sign",
+    "text": "פינת הדיג של אבא ובניה",
+    "w": 1.7
+   },
+   "at": {
+    "x": 886.4,
+    "z": 1602.0,
+    "h": -1.4
+   },
+   "up": 0.95,
+   "if": "done"
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "type": "fish_catch",
+   "water": "shore",
+   "count": 1,
+   "hint": "תפוס דג מהחוף או ממזח הדיג"
+  },
+  {
+   "id": "s2",
+   "type": "drive_to",
+   "hint": "הבא את הדג אל אחיעזר",
+   "at": {
+    "x": 884.6,
+    "z": 1599.5,
+    "h": -1.2,
+    "label": "אחיעזר"
+   },
+   "radius": 7,
+   "onFoot": true
+  },
+  {
+   "id": "s3",
+   "type": "talk",
+   "hint": "דבר עם אחיעזר ועם בניה",
+   "lines": [
+    {
+     "id": "ss_bucket.06",
+     "char": "ss_bnaya",
+     "text": "אבא! האיש הזה תפס דג!"
+    },
+    {
+     "id": "ss_bucket.07",
+     "char": "ss_achiezer",
+     "text": "כן. זאת אומרת, אנחנו... הוא..."
+    },
+    {
+     "id": "ss_bucket.08",
+     "char": "ss_bnaya",
+     "text": "אתה לימדת אותו, נכון?"
+    },
+    {
+     "id": "ss_bucket.09",
+     "char": "yosef",
+     "text": "הוא אמר לי את הדבר הכי חשוב."
+    },
+    {
+     "id": "ss_bucket.10",
+     "char": "ss_bnaya",
+     "text": "מה?"
+    },
+    {
+     "id": "ss_bucket.11",
+     "char": "yosef",
+     "text": "לא ללכת הביתה באמצע."
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "type": "choice",
+   "flag": "fish",
+   "q": "בניה מחזיק את הדלי. מה עושים עם הדג?",
+   "objective": "החלט מה עושים עם הדג",
+   "options": [
+    {
+     "id": "free",
+     "label": "שבניה ישחרר אותו לים",
+     "lines": [
+      {
+       "id": "ss_bucket.12",
+       "char": "ss_bnaya",
+       "text": "לך לאבא שלך, דג. הוא בטח מחפש אותך שלוש שעות."
+      }
+     ]
+    },
+    {
+     "id": "teach",
+     "label": "ללמד את אבא לתפוס אחד בעצמו",
+     "lines": [
+      {
+       "id": "ss_bucket.13",
+       "char": "ss_achiezer",
+       "text": "רגע, משהו מושך! זה מושך! בניה, זה אמיתי!"
+      },
+      {
+       "id": "ss_bucket.14",
+       "char": "ss_bnaya",
+       "text": "ידעתי. אמרתי לדלי שאתה יודע."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "type": "install",
+   "hint": "עזור להם בקו המים",
+   "at": {
+    "x": 878.6,
+    "z": 1597.4,
+    "h": -1.57,
+    "label": "קו המים"
+   },
+   "where": "קו המים",
+   "seconds": 4,
+   "label": "יחד, בקו המים",
+   "pose": "work",
+   "helper": [
+    "ss_bnaya"
+   ],
+   "curb": false
+  }
+ ]
+}

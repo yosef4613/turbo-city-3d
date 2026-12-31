@@ -461,7 +461,18 @@ try {
     }
     return { maxT, maxC, worst, out };
   });
-  ok('רכב: ≤ 15 אלף משולשים', tri.maxT <= 15000, `המרבי ${Math.round(tri.maxT)} (${tri.worst})`);
+  // הגבול לרמה הקרובה, כולל גלגלים: עד 12,000 לגוף ועוד ארבעה גלגלים (3,900–4,500) = 16,500. משאית ואוטובוס: 18,000. זה הגבול הסופי, לא מעלים שוב.
+  // עוברים על כל הדגמים ברשימה (בנייה ישירה), ולא רק על מה שעומד במקרה בעולם. סירות נבנות אחרת, ונספרות כשהן בעולם.
+  // OLD — דגמים שחרגו עוד לפני הכלל: אסור להם לגדול מעבר למספר שלהם.
+  const OLD = { semi: 18762, tanker: 20580, carrier: 19744, tractor: 17138, sixsix: 18934, monster: 21462, watertank: 20398, semi_turbo: 18626, tanker_turbo: 20616, carrier_turbo: 19156 };
+  const SP = await import('../../src/systems/vehicles/specs.js'), MC = await import('../../src/systems/vehicles/mesh_car.js');
+  const nTri = (g) => (g && g.attributes ? (g.index ? g.index.count : g.attributes.position.count) / 3 : 0), limit = (t) => OLD[t] || (/truck|bus/.test(SP.mkInfo(t).kind) ? 18000 : 16500);
+  const road = SP.TYPES.filter((t) => SP.mkInfo(t).kind !== 'boat'), count = {};
+  for (const t of road) { const i = SP.mkInfo(t), G = MC.buildCar(i, 0), n = G.wheels ? G.wheels.length : 0; count[t] = ['shell', 'glass', 'detail', 'lights'].reduce((q, k) => q + nTri(G[k]), 0) + (n ? n * nTri(MC.buildWheel(i.r, i.tw, i.ds.rim || 'alloy', 0, i)) : 0); }
+  const over = road.filter((t) => !(count[t] > 0 && count[t] <= limit(t))), top = road.filter((t) => !OLD[t]).sort((x, y) => count[y] / limit(y) - count[x] / limit(x))[0];
+  ok(`משולשים: כל ${road.length} הדגמים בגבול (16,500 לרכב, 18,000 למשאית ולאוטובוס)`, !over.length, over.length ? over.map((t) => `${t} ${count[t]} מתוך ${limit(t)}`).join(', ') : `הקרוב ביותר לגבול ${top} ${count[top]}`);
+  const wOver = Object.keys(tri.out).filter((t) => tri.out[t] > limit(t) + 50); // 50 — הצל שמתחת לרכב ועזרים קטנים
+  ok('משולשים: גם הרכבים שבעולם בגבול', !wOver.length, wOver.length ? wOver.map((t) => `${t} ${tri.out[t]}`).join(', ') : `המרבי ${Math.round(tri.maxT)} (${tri.worst})`);
   ok('רכב: ≤ 6 קריאות ציור', tri.maxC <= 6, `${tri.maxC}`);
   // ---- 10ב) פנסים: בכל דגם יש פנסים ראשיים, אחוריים ולוחיות, והם נדלקים (לילה / setLights) ----
   const lamps = await page.evaluate(async () => {

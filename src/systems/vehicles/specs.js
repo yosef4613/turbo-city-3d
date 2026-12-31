@@ -427,7 +427,7 @@ const W2 = {
   policebike: {
     q: 'W17-PM', name: 'אופנוע משטרה', cat: 'moto', kind: 'car', form: 'bike', seats: 1, mass: 260, power: 70, vmax: 50, drive: 'rwd', mu: 1.15, gears: 6, colors: [P.pearl], livery: 'police', siren: true,
     d: { L: 2.3, W: 0.95, H: 1.62, wb: 1.5, of: 0.36, wd: 0.64, gc: 0.15, nose: 1.1, belt: 0.85, tail: 0.9, hood: 0.55, ws: 0.25, roof: 0.9, rw: 0, trunk: 0.35 }, tyre: 0.17, pTrack: 1.15,
-    ds: { rim: 'sport', bk: 'tourer', feat: ['beacon'] },
+    ds: { rim: 'sport', bk: 'tourer', fair: 'keel', feat: ['beacon'] },
   },
   // אופניים (W17-BK, 600 ₪ בישן, בלי רישיון; מהירות מרבית לשחקן 22 קמ"ש — capKmh; צבע ‎#1f9aa6)
   bicycle: {
@@ -537,8 +537,8 @@ applyLooksC(T); // r9-cars-c: ספורט, יוקרה ומיוחדים — דגם
   T.pickup_old = {
     ...T.pickup, base: 'pickup', cat: 'service', q: 'TB-PK-00', name: 'הטנדר הישן של זאב', colors: ['#2f6fb0'], tyre: 0.27, livery: undefined,
     d: { L: 5.33, W: 1.86, H: 1.82, wb: 3.08, of: 0.918, hood: 1.52, ws: 0.4, roof: 1.55, rw: 0.099, trunk: 1.761, nose: 1.08, belt: 1.22, tail: 1.18, gc: 0.23, wd: 0.78, floor: 0.88 },
-    ds: { zf: 0.05, pf: 3.6, zr: 0.025, pr: 7, fl: 1.2, hl: 'round', gr: 'ribs', tl: 'round', doors: 4, tumble: 0.06, rim: 'steel', feat: ['tonneau', 'chromeBumpers', 'worn'],
-      lamp: { hc: [0.67], hy: 0.86, hr: 0.12, lift: 0.035, ind: [0.67, 0.65, 0.042], tc: [0.8], ty: 0.98, tr: 0.062, gw: 0.52, gy0: 0.62, gy1: 0.98, pf: 0.325 } },
+    ds: { zf: 0.05, pf: 3.6, zr: 0.025, pr: 7, fl: 1.2, hl: 'round', gr: 'none', hoodD: 0.24, tips: 1, tl: 'round', doors: 4, tumble: 0.06, rim: 'steel', feat: ['tonneau', 'chromeBumpers', 'worn'],
+      lamp: { hc: [0.67], hy: 0.86, hr: 0.12, lift: 0.035, ind: [0.67, 0.65, 0.042], tc: [0.8], ty: 0.98, tr: 0.062, gw: 0.52, gy0: 0.62, gy1: 0.98, pf: 0.475 } },
   };
   const mk = (base, q, name, cat, x = {}) => ({ ...T[base], base, q, name, cat, colors: [Y], livery: 'turbo', ...x });
   Object.assign(T, {
@@ -717,6 +717,7 @@ export function mkInfo(type) {
     info.zF = d.of - d.L / 2; // הסרן הקדמי (z מקומי; החרטום ב-‎-L/2)
     info.zR = d.of + d.wb - d.L / 2;
     info.track = d.W - info.tw - 0.05;
+    if (t.ds && t.ds.out) info.track += t.ds.out; // out — הגלגלים בולטים אל מתחת לקשתות מורחבות
     if (t.pTrack) info.track = t.pTrack; // דו־גלגלי / טרקטורון: מסלול פיזיקלי רחב (יציבות); הגלגלים בתמונה — לפי הצורה
   }
   cache.set(id, info);

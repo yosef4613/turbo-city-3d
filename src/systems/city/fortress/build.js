@@ -253,7 +253,8 @@ export function* buildCistern() {
     yield;
     // התקרה עם שני הפירים
     const as = [Q.a0, ...Q.shafts.flatMap(([a]) => [a - Q.shaftR, a + Q.shaftR]), Q.a1];
-    for (let i = 0; i + 1 < as.length; i++) { const s = i % 2 ? Q.shafts[(i - 1) / 2] : null; if (!s) q.bottom(as[i], Q.b0, as[i + 1], Q.b1, top, C.cave, { kind: K.ROCK, pat: 1 }); else { q.bottom(as[i], Q.b0, as[i + 1], s[1] - Q.shaftR, top, C.cave, { kind: K.ROCK, pat: 1 }); q.bottom(as[i], s[1] + Q.shaftR, as[i + 1], Q.b1, top, C.cave, { kind: K.ROCK, pat: 1 }); } }
+    as[0] -= 1.1; as[as.length - 1] += 1.1; const cb0 = Q.b0 - 1.1, cb1 = Q.b1 + 1.1; // מעבר לקו הקירות: הקיר גלי, ובלי זה נשארו סדקים של שמיים בינו לבין התקרה
+    for (let i = 0; i + 1 < as.length; i++) { const s = i % 2 ? Q.shafts[(i - 1) / 2] : null; if (!s) q.bottom(as[i], cb0, as[i + 1], cb1, top, C.cave, { kind: K.ROCK, pat: 1 }); else { q.bottom(as[i], cb0, as[i + 1], s[1] - Q.shaftR, top, C.cave, { kind: K.ROCK, pat: 1 }); q.bottom(as[i], s[1] + Q.shaftR, as[i + 1], cb1, top, C.cave, { kind: K.ROCK, pat: 1 }); } }
     for (const [a, b] of Q.shafts) { const r = Q.shaftR, o = { light: (x, y) => 0.55 + 0.75 * ((y - top) / (Y - top)), tess: 0, shade: 0 }; q.wall(a - r, b - r, a + r, b - r, top, Y, C.wallL, { ...o, out: [0, 0, 1] }); q.wall(a - r, b + r, a + r, b + r, top, Y, C.wallL, { ...o, out: [0, 0, -1] }); q.wall(a - r, b - r, a - r, b + r, top, Y, C.wallL, { ...o, out: [1, 0, 0] }); q.wall(a + r, b - r, a + r, b + r, top, Y, C.wallL, { ...o, out: [-1, 0, 0] }); }
     for (const [a, y, b] of lamps.slice(0, 5)) { q.box(a - 0.13, y - 0.2, b - 0.13, a + 0.13, y + 0.16, b + 0.13, C.lamp, { kind: K.FINE, light: 2, tess: 0, shade: 0, skip: '+y' }); }
     q.quad([-30, sh(-30) - 0.3, st.b - st.w], [st.a1, F, st.b - st.w], [st.a1, F, st.b - st.w], [-30, F, st.b - st.w], C.cave, { out: [0, 0, -1] });

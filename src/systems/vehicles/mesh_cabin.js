@@ -781,7 +781,7 @@ function lining(K, opt) {
   // מבפנים רואים דרכו את הכביש כמו דרך השמשה
   const POST = S.big ? 0.075 : 0.06;
   const rl = []; // תחנות [d, הנקודה הפנימית]
-  const dc0 = S.k1 - 0.025, dc1 = S.gap ? S.k2 - 0.01 : S.boxy ? dEnd + 0.02 : Math.min(S.k2 + 0.03, dEnd);
+  const dc0 = S.k1 - 0.025, dc1 = zones.bandsR ? dEnd - 0.25 : S.gap ? S.k2 - 0.01 : S.boxy ? dEnd + 0.02 : Math.min(S.k2 + 0.03, dEnd);
   const nW = S.big ? 3 : 2;
   for (const k of S.big ? [0, 0.25, 0.62, 1] : [0, 0.62, 1]) { const d = S.k0 + 0.01 + (dc0 - S.k0 - 0.01) * k, o = ry(d, 15), q = ry(d, 19), l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1, k1 = Math.min(1, POST / l); rl.push([d, [o[0] + (q[0] - o[0]) * k1, o[1] + (q[1] - o[1]) * k1]]); }
   if (!open) {
@@ -795,10 +795,10 @@ function lining(K, opt) {
     sheet(B, [rl.map(([d]) => { const p = ry(d, 15); return [s * p[0], p[1] - (d > S.k2 + 0.05 && !S.boxy ? 0.04 : 0.016), z(d)]; }), rl.map(([d, q]) => [s * q[0], q[1], z(d)])], Rf, (m) => [-s, -0.6, 0], 0.5);
     // עמודים בין החלונות: מראש הדלת אל המסילה
     if (open) continue;
-    const bands = zones.bands.filter(([a, b]) => b > a && a > S.k0 + 0.05 && b < dEnd + 0.02).concat(S.big ? [[S.k0 + 0.03, S.k0 + 0.07]] : []);
+    const bands = ((s > 0 && zones.bandsR) || zones.bands).filter(([a, b]) => b > a && a > S.k0 + 0.05 && b < dEnd + 0.02).concat(S.big ? [[S.k0 + 0.03, S.k0 + 0.07]] : []);
     const lastE = zones.side.length ? zones.side[zones.side.length - 1][1] : S.k1;
     if (bus && s > 0) for (const [a, b] of zones.busDoors) bands.push([a, a + 0.05], [b - 0.05, b], [(a + b) / 2 - 0.02, (a + b) / 2 + 0.02]);
-    const tailC = S.boxy ? [lastE, dEnd + 0.03] : [lastE, S.k3 - 0.02];
+    const tailC = zones.bandsR ? [lastE, dEnd - 0.3] : S.boxy ? [lastE, dEnd + 0.03] : [lastE, S.k3 - 0.02];
     if (tailC[1] > tailC[0] + 0.03) { if (S.boxy || tailC[1] - tailC[0] < 0.2) bands.push(tailC); else {
       // נקודות השבירה — כמו תחנות המסילה, כדי שלא יישאר חריץ ביניהן
       const cut = [tailC[0], ...[S.k2 + 0.03, S.k2 + (S.k3 - S.k2) * 0.5].filter((d) => d > tailC[0] + 0.12 && d < tailC[1] - 0.05), tailC[1]];

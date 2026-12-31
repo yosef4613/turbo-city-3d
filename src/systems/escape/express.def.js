@@ -21,9 +21,14 @@ export default {
   modes: [{ id: 'family', name: 'משפחתי', text: 'כל הרמזים חינם, והחידות קלות יותר' }, { id: 'normal', name: 'רגיל', text: 'הרמז הראשון בכל חידה חינם, השאר במטבעות' }],
   state(ctx, saved) {
     const RM = roomsApi(ctx), m = saved || (RM && RM.mem(PLACE)) || {}, r = m.run, n = r ? Object.keys(r.solved || {}).length : 0;
-    return { run: r && !r.done ? { label: `${r.car ? 'קרון ' + r.car + ' · ' : ''}${CAR_NAMES[r.car] || ''} · ${n} מתוך 25 נפתרו`, k: n / 25 } : null, best: m.best || null, wins: m.wins || 0 };
+    return { run: r && !r.done ? { label: `${r.car ? 'קרון ' + r.car + ' · ' : ''}${CAR_NAMES[r.car] || ''} · ${n} מתוך 25 נפתרו`, k: n / 25, n, of: 25 } : null, best: m.best || null, wins: m.wins || 0, paid: m.paid || 0 };
   },
   shut: gate,
+  side: { // משימת צד: הסדרן על הרציף הסגור (rooms/station.js · oldcond)
+    who: { name: 'הכרטיסן הזקן', inside: 'station_center', person: 'oldcond' },
+    lines: [{ id: 'room.station.oldcond.0', text: 'אקספרס חצות, הרכבת האחרונה. אתמול היא יצאה בלי נהג, ואני נשארתי על הרציף עם הכובע ביד.' }, { id: 'room.station.oldcond.2', text: 'אני כבר לא רץ בין קרונות. אתה נראה לי בחור שמסתדר עם חידות. ניגש לשער?' }],
+    back: 'הרכבת שלך עוד מחכה. בדיוק באותו קרון.', sms: 'בתחנת המרכז יש רציף סגור, ורכבת אחת שיצאה בלי נהג. בוא תראה.',
+  },
   async start(ctx, o = {}) {
     const why = gate(ctx); if (why) return why; const RM = roomsApi(ctx), m = RM.mem(PLACE); if (!m) return 'הרכבת עוד לא ברציף';
     if (o.fresh || !m.run || m.run.done) { m.run = null; m.newMode = o.mode || 'normal'; }

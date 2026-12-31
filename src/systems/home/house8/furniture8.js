@@ -7,6 +7,9 @@ import { K } from '../geom.js';
 import { addFurniture } from '../furniture.js';
 import { S, SURF, hex, mul, mix, rnd } from '../inside.js';
 import * as Pr from '../props.js';
+import { cup as winCup, empty as winEmpty } from '../../goals/cups.js'; // הגביעים שהשחקן הרוויח
+import { drawPiece } from '../mine/pieces.js'; // מה שקנו בחנויות העיר
+import { piece } from '../../../shared/furnish.js';
 import * as Kp from './keep8.js'; // מה שיוסף קנה בחנות כלי הבית
 
 const SB = { bottom: true }, SBN = { bottom: true, nz: true }, SN = { nz: true };
@@ -71,20 +74,16 @@ function fireplace(B, w, d, h, t, rich, dark, acc, seed) { // אח: מסגרת �
   const yy = h + 0.07; b0(B, 0.2, 0.26, 0.1, 0, yy, 0.02, dark, K.wood, SB); B.at(0, yy + 0.15, 0.071, 0); Pr.wallClock(B, 0.075, Pr.GOLD, K.metal); B.pop();
   for (const s of [-1, 1]) { Pr.candlestick(B, s * w * 0.26, yy, 0.02, 0.26, rich ? Pr.GOLD : Pr.SILVER); Pr.vase(B, s * w * 0.42, yy, 0.02, 0.2, rich ? 0x23306a : acc, { gold: rich, branch: 3, seed: seed + s }); }
 }
-function cases(B, it, w, d, hh, t, low, wood, dark, fab, acc, seed) { // גביעים, ויטרינה של דגמים, מדף
-  const n = Math.max(2, Math.floor(hh / 0.42)), glass = it.k !== 'shelf', tk = 0.03, m = Math.max(2, Math.floor(w / 0.34));
+function cases(B, it, w, d, hh, t, low, wood, dark, fab, acc, seed, cups = null) { // גביעים, ויטרינה של דגמים, מדף
+  const n = it.k === 'trophy' ? 4 : Math.max(2, Math.floor(hh / 0.42)), glass = it.k !== 'shelf', tk = 0.03, m = Math.max(2, Math.floor(w / 0.34));
   if (!low) b0(B, w, hh, 0.02, 0, 0, -d / 2 + 0.01, it.k === 'trophy' ? mix(fab, 0x101018, 0.35) : mul(wood, 0.8), it.k === 'trophy' ? K.fabric : K.wood, SBN);
   for (const s of [-1, 1]) b0(B, tk, hh, d, s * (w / 2 - tk / 2), 0, 0, wood, K.wood, low ? SB : SBN);
   b0(B, w + 0.03, 0.04, d + 0.03, 0, hh, 0, dark, K.wood, low ? null : SN); b0(B, w - tk * 2, 0.08, d - 0.03, 0, 0, 0, dark, K.wood, SB);
   for (let r = 0; r < n; r++) {
     const yy = 0.08 + ((hh - 0.08) * r) / n; if (r) b0(B, w - tk * 2, 0.02, d - 0.03, 0, yy - 0.02, 0, glass ? 0xcfe2e8 : mul(wood, 1.12), glass ? K.glass : K.wood);
-    for (let c = 0; c < m; c++) {
+    for (let c = 0; c < (it.k === 'trophy' ? 0 : m); c++) {
       const px = -w / 2 + 0.17 + (c * (w - 0.34)) / Math.max(1, m - 1), q = (r * 3 + c + seed) % 6;
-      if (it.k === 'trophy') {
-        const s = 0.75 + ((r + c) % 3) * 0.14, g = (r + c) % 4 === 3 ? Pr.SILVER : Pr.GOLD; b0(B, 0.1 * s, 0.04, 0.1 * s, px, yy, 0, 0x2a1c14, K.marble, SB);
-        B.lathe(px, yy + 0.04, 0, [[0.035 * s, 0], [0.011 * s, 0.035 * s], [0.055 * s, 0.12 * s], [0.07 * s, 0.22 * s], [0, 0.14 * s]], 8, g, K.metal);
-        for (const e of [-1, 1]) { const A = [px + e * 0.066 * s, yy + 0.04 + 0.2 * s, 0], M = [px + e * 0.1 * s, yy + 0.04 + 0.16 * s, 0], Z = [px + e * 0.055 * s, yy + 0.04 + 0.12 * s, 0]; B.rod(A, M, 0.006, g, K.metal, 3); B.rod(M, Z, 0.006, g, K.metal, 3); }
-      } else if (it.k === 'vitrine') Pr.toyCar(B, px, yy, 0, 0.35, TOYC[(r * 2 + c) % 6], 1);
+      if (it.k === 'vitrine') Pr.toyCar(B, px, yy, 0, 0.35, TOYC[(r * 2 + c) % 6], 1);
       else if (q === 0) Pr.vase(B, px, yy, 0, 0.2, acc, {});
       else if (q === 1) Pr.booksRow(B, px - 0.13, px + 0.14, yy, d / 2 - 0.05, 0.3, 0.18, seed + r + c);
       else if (q === 2) b0(B, 0.22, 0.17, d * 0.66, px, yy, 0, 0xb08a5a, S.card, SB);
@@ -95,6 +94,7 @@ function cases(B, it, w, d, hh, t, low, wood, dark, fab, acc, seed) { // גבי�
     if (glass) b0(B, w - 0.1, 0.01, 0.015, 0, yy + (hh - 0.08) / n - 0.035, d / 2 - 0.04, 0xffecc8, K.lamp);
   }
   if (glass) { const N = w > 1.2 ? 2 : 1, cw = (w - tk * 2) / N; for (let i = 0; i < N; i++) B.pane(cw - 0.01, hh - 0.1, -w / 2 + tk + (i + 0.5) * cw, hh / 2 + 0.04, d / 2 - 0.006, 0.08, 0.2); }
+  if (cups) for (const q of cups.at) { const g = cups.wins[q.i]; B.push(new THREE.Matrix4().makeScale(q.k, q.k, q.k).setPosition(q.x, q.y, -0.02)); if (g.on) winCup(B, g.t, g.p); else winEmpty(B); B.pop(); } // רק מה שהרווחת באמת; מקום ריק — כן כהה
   if (low) { B.at(-w * 0.28, hh + 0.04, 0); Pr.plant(B, 0.42, 0.2, { seed, kind: 1 }); B.pop(); Pr.fruitBowl(B, w * 0.22, hh + 0.04, 0, 1); }
 }
 function toyShelf(B, w, d, h, seed) { // כוננית צעצועים: תאים עם קופסאות צבעוניות, ספרים, מכונית, קוביות, ורכבת עץ למעלה
@@ -190,6 +190,7 @@ export function placeItem(B, it, P, y, toL, t, X = {}) {
   const cab = (opt = {}, ww = w) => FL(KS.frontK, 'cabinet', { color: KS.front, top: KS.top, topK: KS.topK, handle: KS.handle, ...opt }, ww);
   const woodCab = (opt = {}) => FL(SURF.wood, 'cabinet', { color: wood, top: mul(wood, 0.9), handle: metal, ...opt, topK: opt.top > 0xd00000 ? K.marble : K.wood });
   const sofaMix = mix(fab, 0xf1e6d0, 0.25);
+  if (it.p) { const L = drawPiece(B, piece(it.p)); if (L) lamp(L[0], L[1], L[2], 0.55, 3.6); B.pop(); return; }
   if (kp.prizes) Kp.prizes(B, kp.prizes, w, it.k === 'cabinet' ? h : h + 0.005, d, it.k === 'cabinet'); // הפרסים מפארק הטיילת
   switch (it.k) {
     case 'cot1': case 'cot2': case 'cot3':
@@ -255,7 +256,7 @@ export function placeItem(B, it, P, y, toL, t, X = {}) {
       b0(B, 0.56, 0.35, 0.02, 0, y1 + 0.1, zs + 0.16, 0x1c1f22, S.carpaint); B.plate(-0.26, 0.26, y1 + 0.12, y1 + 0.43, zs + 0.1715, 0x2f6a94, S.glow); for (let i = 0; i < 4; i++) B.plate(-0.22, -0.02 + (i % 2) * 0.1, y1 + 0.36 - i * 0.055, y1 + 0.385 - i * 0.055, zs + 0.174, 0xbfe0f0, S.glow); b0(B, 0.05, 0.1, 0.03, 0, y1, zs + 0.15, 0x2a2d2f, K.metal); b0(B, 0.2, 0.01, 0.14, 0, y1, zs + 0.17, 0x2a2d2f, K.metal);
       b0(B, 0.4, 0.016, 0.13, 0, y1, 0.08, 0x2a2d2f, S.rubber, SB); if (kp.lamp) Kp.lamp(B, w / 2 - 0.17, y1, -0.14, 0.95); else Pr.tableLamp(B, w / 2 - 0.16, y1, -0.14, rich ? Pr.GOLD : acc, 0.95); lamp(w / 2 - 0.16, y1 + 0.3, 0, 0.3, 2.4); b0(B, 0.21, 0.004, 0.29, -w / 2 + 0.2, y1, 0.04, 0xfbfaf6, K.plain, SB, 0.15); b0(B, 0.2, 0.05, 0.15, -w / 2 + 0.17, y1, -0.2, 0x6d3a2a, S.leather, SB); Pr.mug(B, 0.3, y1, 0.1, 0xf4f1ea); break;
     }
-    case 'trophy': case 'vitrine': case 'shelf': cases(B, it, w, d, X.low ? 0.95 : h, t, !!X.low, wood, dark, fab, acc, seed); if (it.k !== 'shelf') lamp(0, 1.4, d / 2 + 0.2, 0.25, 2); break;
+    case 'trophy': case 'vitrine': case 'shelf': cases(B, it, w, d, X.low ? 0.95 : h, t, !!X.low, wood, dark, fab, acc, seed, X.cups); if (it.k !== 'shelf') lamp(0, 1.4, d / 2 + 0.2, 0.25, 2); break;
     case 'tools': toolBench(B, w, d, h); break;
     case 'rods': b0(B, w, 0.1, d, 0, 0, 0, wood, K.wood, SB); b0(B, w, 0.05, 0.05, 0, 1.0, -d / 2 + 0.03, wood, K.wood); for (let i = 0; i < 4; i++) { const px = -w / 2 + 0.14 + i * 0.2; B.rod([px, 0.1, 0], [px - 0.03, h, -0.08], 0.009, [0x2a4a6a, 0x6a2a2a, 0x2a5a3a, 0x3a3f44][i], S.carpaint, 5); B.rod([px, 0.12, 0.002], [px - 0.004, 0.42, -0.012], 0.016, 0xa5794a, K.wood, 6); B.ball(0.03, px + 0.01, 0.48, 0.03, CHROME, K.metal, 7, 4); } break;
     case 'pingpong': b0(B, w, 0.035, d, 0, 0.74, 0, 0x2a6a54, S.carpaint); for (const s of [-1, 0, 1]) b0(B, s ? 0.02 : 0.008, 0.002, d, s * (w / 2 - 0.01), 0.775, 0, 0xf6f5f0, K.plain, SB); for (const s of [-1, 1]) b0(B, w, 0.002, 0.02, 0, 0.775, s * (d / 2 - 0.01), 0xf6f5f0, K.plain, SB); b0(B, w + 0.1, 0.14, 0.008, 0, 0.785, 0, 0xdfe6ea, K.fabric); b0(B, w + 0.1, 0.012, 0.012, 0, 0.92, 0, 0xffffff, K.plain); for (const sx of [-1, 1]) for (const sz of [-1, 1]) b0(B, 0.045, 0.74, 0.045, sx * (w / 2 - 0.12), 0, sz * (d / 2 - 0.3), 0x3a3f44, K.metal, SB); for (const s of [-1, 1]) { B.lathe(s * 0.3, 0.777, s * 0.8, [[0.075, 0], [0.075, 0.012], [0, 0.012]], 10, s < 0 ? 0xb5342a : 0x24262a, K.fabric); b0(B, 0.025, 0.014, 0.09, s * 0.3, 0.777, s * 0.8 + 0.11, 0xc79a62, K.wood, SB); } B.ball(0.02, 0.1, 0.795, 0.5, 0xf6f0e0, S.carpaint, 6, 4); break;

@@ -10,12 +10,16 @@ import { LAMP_LED } from './lamps.js';
 import { addDry } from '../../shared/dry.js';
 import { CARS } from './street/parked_data.js';
 import { LOT, WEST, ROAD_N, GATE_N, GATE_S, GATE_W, BOOTH, DESK, AISLES, BLOCKS, LANES, ROW, STAGE, SLOTS, RAMP } from '../../shared/importlot.js';
+import { HSLOTS, SITE, GATE_VAN } from '../../shared/importheavy.js';
+import { buildImportHeavy, heavyCar } from './importheavy.js';
 import { YARD } from '../../shared/portstate.js';
 
 /** o: כלי העזר של portquay.js — flat, rect, arrow, top (הגובה המצויר), lift (רישום משטח מעל הקרקע) */
 export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M }) {
   const PM = [K.PLAIN, 0, 3, 0], LAMP = [K.LAMP, 0, 3, 0], CONC = [K.CONCRETE, 0, 3, 0], ASPH = [K.ASPHALT, 0, 3, 0], GLS = [K.GLASS, 7613, 3.4, 1];
-  const C = { white: col('#eef0ee'), off: col('#d5d9d9'), blue: col('#1f6fb0'), navy: col('#173f6b'), yellow: col('#f0b818'), black: col('#1d1f21'), steel: col('#8c9298'), dark: col('#33383c'), red: col('#c8312b'), lamp: col('#fff2d6'), cool: col('#f4f8ff'), glass: col('#7fb2c4'), conc: col('#b4afa5'), concD: col('#8f8b83'), film: col('#e9eef0'), filmD: col('#cfd8dc'), wood: col('#a97f4d'), under: col('#1c1e20') };
+  const C = { white: col('#eef0ee'), off: col('#d5d9d9'), blue: col('#1f6fb0'), navy: col('#173f6b'), yellow: col('#f0b818'), black: col('#1d1f21'), steel: col('#8c9298'), dark: col('#33383c'), red: col('#c8312b'), lamp: col('#fff2d6'), cool: col('#f4f8ff'), glass: col('#7fb2c4'), conc: col('#b4afa5'), concD: col('#8f8b83'), film: col('#e9eef0'), filmD: col('#cfd8dc'), wood: col('#a97f4d'), under: col('#1c1e20'), lens: col('#c9d0d6'), shade: col('#8f989f'), tyre: col('#17191b') };
+  // הצל שמתחת לכלי: כהה באמצע ונמוג אל האספלט בשפה (צבע קודקוד) — בלי מסגרת חדה
+  const softShade = (g, x, z, hx, hz, yy) => { const a = [0.009, 0.01, 0.011], b = asph[0], e = 0.55, i = 0.02, R = (d) => [[x - hx - d, z - hz - d], [x + hx + d, z - hz - d], [x + hx + d, z + hz + d], [x - hx - d, z + hz + d]], I = R(-i), O = R(e), V = ([X, Z], k) => g.v(X, yy, Z, 0, 1, 0, k[0], k[1], k[2], 0, 0, ...ASPH); V(I[0], a); V(I[2], a); V(I[1], a); V(I[0], a); V(I[3], a); V(I[2], a); for (let j = 0; j < 4; j++) { const n = (j + 1) % 4; V(O[j], b); V(I[j], a); V(I[n], a); V(O[j], b); V(I[n], a); V(O[n], b); } };
   const L = LOT, Y = L.y, asph = [col('#4a4d50'), col('#474a4d'), col('#4d5053')], my = Y + M;
   const solid = (minX, maxX, minZ, maxZ, h, id) => env.addCollider({ minX, maxX, minZ, maxZ, h, id: 'import-' + id, y0: Y - 0.3, y1: Y + h }, null);
   const mark = (xa, xb, za, zb, c = C.white, y = my) => { for (let z = za; z < zb - 0.01; z += 30) { const e = Math.min(zb, z + 30); rect(env.geo((xa + xb) / 2, (z + e) / 2, 'marks'), xa, xb, z, e, y, c); } };
@@ -55,9 +59,9 @@ export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M })
     plate(letters.get(b.id), 1.1, 1.1, px, Y + 3.6, pz - 0.05, Math.PI); plate(letters.get(b.id), 1.1, 1.1, px, Y + 3.6, pz + 0.05, 0); solid(px - 0.1, px + 0.1, pz - 0.1, pz + 0.1, 3, 'sign-' + b.z + b.side);
   }
   for (let i = 0; i <= ROW.cars.length; i++) { const x = ROW.x + (i - 0.5) * ROW.step; mark(x - 0.05, x + 0.05, ROW.z - 2.6, ROW.z + 2.6); }
-  function digits(num, x, z, h) { // ספרות שבע־מקטעים על האספלט, נקראות מהצפון
+  function digits(num, x, z, h, dy = my) { // ספרות שבע־מקטעים על האספלט, נקראות מהצפון
     const SEG = [0b1110111, 0b0100100, 0b1011101, 0b1101101, 0b0101110, 0b1101011, 0b1111011, 0b0100101, 0b1111111, 0b1101111], w = h * 0.5, t = h * 0.13, s = String(num), g = env.geo(x, z, 'marks');
-    [...s].forEach((ch, i) => { const cx = x + (s.length > 1 ? (i ? -1 : 1) * w * 0.68 : 0), q = SEG[+ch], bar = (x0, x1, a, b) => rect(g, cx - x1, cx - x0, z - b, z - a, my + 0.002, C.yellow); /* מי שבא מהשער מביט דרומה: ימין שלו — מערב */
+    [...s].forEach((ch, i) => { const cx = x + (s.length > 1 ? (i ? -1 : 1) * w * 0.68 : 0), q = SEG[+ch], bar = (x0, x1, a, b) => rect(g, cx - x1, cx - x0, z - b, z - a, dy + 0.002, C.yellow); /* מי שבא מהשער מביט דרומה: ימין שלו — מערב */
       if (q & 1) bar(-w / 2, w / 2, -h / 2, -h / 2 + t); if (q & 2) bar(-w / 2, -w / 2 + t, -h / 2, 0); if (q & 4) bar(w / 2 - t, w / 2, -h / 2, 0); if (q & 8) bar(-w / 2, w / 2, -t / 2, t / 2); if (q & 16) bar(-w / 2, -w / 2 + t, 0, h / 2); if (q & 32) bar(w / 2 - t, w / 2, 0, h / 2); if (q & 64) bar(-w / 2, w / 2, h / 2 - t, h / 2); });
   }
   for (const x of [AISLES.main, AISLES.mid]) for (const z of [2890, 2910, 2940, 2962, 2988, 3010, 3042]) arrow(x, z, x === AISLES.mid ? 1 : -1, 'z', my);
@@ -77,7 +81,7 @@ export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M })
     solid(Math.min(ax, bx) - 0.12, Math.max(ax, bx) + 0.12, Math.min(az, bz) - 0.12, Math.max(az, bz) + 0.12, 2.2, id);
   };
   const a = GATE_N, w = GATE_W, x0 = L.x0 + 0.15, x1 = L.x1 - 0.15, z0 = L.z0 + 0.15, z1 = L.z1 - 0.15;
-  fence(a.x + a.hw + 0.4, z0, x1, z0, 'fence-n'); fence(x1, z0, x1, z1, 'fence-e'); fence(GATE_S.x + GATE_S.hw, z1, x1, z1, 'fence-s'); { const u = WEST.x0 + 0.15; fence(u, z0, x0, z0, 'fence-n2'); fence(u, z0, u, WEST.z1 - 0.15, 'fence-w'); fence(u, WEST.z1 - 0.15, x0, WEST.z1 - 0.15, 'fence-s2'); } fence(x0, w.z + w.hw, x0, z1, 'fence-w2');
+  fence(a.x + a.hw + 0.4, z0, x1, z0, 'fence-n'); fence(x1, z0, x1, z1, 'fence-e'); fence(GATE_S.x + GATE_S.hw, z1, x1, z1, 'fence-s'); { const u = WEST.x0 + 0.15; fence(u, z0, x0, z0, 'fence-n2'); fence(u, z0, u, GATE_VAN.z - GATE_VAN.hw, 'fence-w'); fence(u, GATE_VAN.z + GATE_VAN.hw, u, WEST.z1 - 0.15, 'fence-w3'); /* המעבר אל המסחריות */ fence(u, WEST.z1 - 0.15, x0, WEST.z1 - 0.15, 'fence-s2'); } fence(x0, w.z + w.hw, x0, z1, 'fence-w2');
 
   // ---------- השער: שני עמודים, קורה ושלט גדול; שער הזזה פתוח ----------
   const main = cell(1024, 208, (c, W, H) => { c.fillStyle = '#173f6b'; c.fillRect(0, 0, W, H); c.fillStyle = '#f0b818'; c.fillRect(0, H - 16, W, 16); rtl(c, 'מגרש היבוא', W / 2, 78, 118, '#ffffff', 900, W - 60); rtl(c, 'רכבים חדשים, ישר מהאונייה', W / 2, 158, 50, '#ffd24a', 700, W - 60); }, 1024);
@@ -105,7 +109,7 @@ export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M })
     if (env.spots) env.spots.push([x, z + 3, 11, 0xfff2d6, 0.9, LAMP_LED, 2.8]); }
 
   // ---------- עמודי תאורה: 18 מ', ארבעה זרקורים — באמצע הגב אל גב, מחוץ לכל נתיב ----------
-  for (const [x, z] of [1406, 1434.6].flatMap((x) => [2877.2, 2924.4, 2973.6, 3021.8, 3064.6].map((z) => [x, z])).concat([[1380, 2925.2], [1380, 2974.6]])) {
+  for (const [x, z] of [1406, 1434.6].flatMap((x) => [2877.2, 2924.4, 2973.6, 3021.8, 3064.6].map((z) => [x, z])).concat([[1372.3, GATE_VAN.z + GATE_VAN.hw + 0.4], [1380, 2974.6]])) {
     const g = env.geo(x, z, 'walls'), h = 18; g.cyl(x, Y - 0.1, z, 0.42, 0.36, 0.8, 8, C.yellow, PM); g.cyl(x, Y + 0.6, z, 0.2, 0.1, h - 0.6, 6, C.off, PM, { noTop: true }); g.box(x, Y + h - 0.1, z, 2.6, 0.16, 0.16, 0, C.steel, PM, { bottom: true });
     for (const e of [-1.1, -0.4, 0.4, 1.1]) g.box(x + e, Y + h - 0.42, z, 0.5, 0.34, 0.3, 0, C.cool, LAMP, { bottom: true, topCol: C.dark, topPar: PM });
     solid(x - 0.42, x + 0.42, z - 0.42, z + 0.42, 3, 'mast' + Math.round(x + z)); if (env.spots) env.spots.push([x, z, 34, 0xf4f8ff, 0.8, 0, h]);
@@ -115,30 +119,43 @@ export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M })
   // מרובע שפונה החוצה ממרכז הרכב
   function quadOut(g, a, b, c, d, color, m) { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], out = n[0] * (a[0] + c[0] - 2 * m[0]) + n[1] * (a[1] + c[1] - 2 * m[1]) + n[2] * (a[2] + c[2] - 2 * m[2]) > 0; if (out) g.quadAuto(a, b, c, d, color, PM); else g.quadAuto(a, d, c, b, color, PM); }
   const list = env.showCars = env.showCars || [], y = Y + 0.01;
-  YARD.slots = SLOTS.map((q) => ({ ...q, y: q.x < L.x0 ? y + M : y, on: q.full, item: -1, box: null })); YARD.movers = new Map(); YARD.set = null;
+  YARD.slots = SLOTS.map((q) => ({ ...q, y: q.x < L.x0 ? y + M : y, on: q.full, item: -1, box: null })).concat(HSLOTS.map((q, i) => ({ ...q, i: SLOTS.length + i, y: SITE.y + 0.01, on: q.full, item: -1, box: null }))); YARD.movers = new Map(); YARD.set = null;
   // קירות: שורות מלאות ורצופות — קיר אחד לכל הגוש. בגוש שממנו מעמיסים — קיר לכל רכב
   for (const b of BLOCKS) { const L2 = LANES.filter((q) => q.block === b.id); for (let i = 0, j; i < L2.length; i = j) { j = i + 1; if (!L2[i].full) continue; while (j < L2.length && L2[j].full && L2[j].z - L2[j - 1].z < b.step * 1.3) j++; /* מעבר ההליכה נשאר פתוח */ solid(L2[i].x0, L2[i].x1, L2[i].z - 0.95, L2[j - 1].z + 0.95, 1.5, 'cars' + b.z + b.side + i); } }
   const whole = new Set(LANES.filter((q) => q.full).map((q) => q.block + q.lane));
+  // מי שהחזית שלו (fr) או הגב שלו (bk) חשופים: רק הקצוות של כל שורה פגוש לפגוש. לאחרים לא בונים את מה שאיש לא רואה. וצל אחד לכל שורה
+  { const L2 = new Map(); for (const q of YARD.slots) { q.fr = q.bk = !q.block; if (q.full && q.block && CARS[q.type]) { const k = q.block + q.lane; if (!L2.has(k)) L2.set(k, []); L2.get(k).push(q); } }
+    for (const l of L2.values()) { l.sort((a, b) => a.x - b.x); const a = l[0], b = l[l.length - 1], xa = a.x - CARS[a.type].L / 2, xb = b.x + CARS[b.type].L / 2, W2 = Math.max(...l.map((q) => CARS[q.type].W)) / 2; if (a.h > 0) { b.fr = true; a.bk = true; } else { a.fr = true; b.bk = true; } for (let x = xa, n = Math.max(1, Math.round((xb - xa) / 30)), i = 0; i < n; i++) { const w = (xb - xa) / n / 2; softShade(env.geo(x + w * (2 * i + 1), a.z, 'marks'), x + w * (2 * i + 1), a.z, w, W2, a.lot ? a.y - 0.002 : my - 0.006 + (a.y - y)); } } }
+  // קופסה לאורך הכלי בלי תחתית: דפנות, גג (top), ורק הקצוות שמבקשים
+  const slab = (g, P, u0, u1, w, y0, y1, k, top, f, b) => { const h = w / 2, m = P((u0 + u1) / 2, 0, (y0 + y1) / 2); for (const s of [-h, h]) quadOut(g, P(u0, s, y0), P(u1, s, y0), P(u1, s, y1), P(u0, s, y1), k, m); if (top) quadOut(g, P(u0, -h, y1), P(u1, -h, y1), P(u1, h, y1), P(u0, h, y1), k, m); if (f) quadOut(g, P(u1, -h, y0), P(u1, h, y0), P(u1, h, y1), P(u1, -h, y1), k, m); if (b) quadOut(g, P(u0, -h, y0), P(u0, h, y0), P(u0, h, y1), P(u0, -h, y1), k, m); };
+  // סוכך כסוף בתוך השמשה: לוח צמוד לזכוכית, קטן ממנה מכל צד, לפי הקו של הדגם (parked_data.js)
+  const shade = (g, P, c, q) => {
+    const T = c.sec, H = c.H, low = T.filter((k) => k[0] < 0 && k[4] < H * 0.7).reduce((m, k) => Math.max(m, k[4]), 0) || H * 0.55, zAt = (h) => { for (let i = 0; i + 1 < T.length && T[i][0] < 0; i++) if (T[i][4] <= h && T[i + 1][4] > h) return T[i][0] + ((T[i + 1][0] - T[i][0]) * (h - T[i][4])) / (T[i + 1][4] - T[i][4]); return null; };
+    const h0 = low + (H * 0.92 - low) * 0.22, h1 = low + (H * 0.92 - low) * 0.8, za = zAt(h0), zb = zAt(h1); if (za == null || zb == null) return; const w = c.W * 0.31, w2 = c.W * 0.27, o = 0.035;
+    quadOut(g, P(-za + o, -w, h0 + o), P(-za + o, w, h0 + o), P(-zb + o, w2, h1 + o), P(-zb + o, -w2, h1 + o), C.shade, P(-0.5, 0, 0.5));
+  };
   for (const q of YARD.slots) {
-    list.push({ lot: true, near: q.block ? 6 : 1, cut: q.block ? 15 : 2, off: !q.full, type: q.type, hex: q.hex, x: q.x, y: q.y, z: q.z, h: q.h, got: (it, set) => { q.item = it; YARD.set = set; } });
+    if (q.lot) { heavyCar(q, list, { env, slab, shade, C, PM, quadOut }); continue; }
+    list.push({ lot: true, near: q.block ? (q.fr ? 3 : q.full ? 9 : 6) : 1, cut: q.block ? (q.full && !q.fr && !q.bk ? 30 : 15) : 2, off: !q.full, type: q.type, hex: q.hex, x: q.x, y: q.y, z: q.z, h: q.h, got: (it, set) => { q.item = it; YARD.set = set; } });
     if (!q.full) continue;
     const c = CARS[q.type]; if (!c) continue;
     const fx = Math.round(Math.sin(q.h)), fz = -Math.round(Math.cos(q.h)), dx = fx ? c.L : c.W, dz = fx ? c.W : c.L; // החזית; והרוחב לאורך x ו-z
     if (!q.block || !whole.has(q.block + q.lane)) solid(q.x - dx / 2, q.x + dx / 2, q.z - dz / 2, q.z + dz / 2, 1.5, 'car' + q.i);
     const g = env.geo(q.x, q.z, 'marks'), P = (u, w, h) => [q.x + fx * u - fz * w, y + h, q.z + fz * u + fx * w], hex = col(q.hex), S = c.sec; // u — קדימה, w — ימינה
-    rect(g, q.x - dx / 2 - 0.12, q.x + dx / 2 + 0.12, q.z - dz / 2 - 0.1, q.z + dz / 2 + 0.22, my - 0.006 + (q.y - y), C.under, ASPH); // הכתם הכהה מתחת לרכב
+    if (!q.block) softShade(g, q.x, q.z, dx / 2, dz / 2, my - 0.006 + (q.y - y)); // הכתם הכהה מתחת לרכב
     // מרחוק: גוף ותא, קטנים מהדגם מכל צד
-    const bx = (u, l, w, yy, h, c0, o) => g.box(q.x + fx * u, y + yy, q.z + fz * u, fx ? l : w, fx ? w : l, h, 0, c0, PM, o);
-    bx(0, c.L - 0.5, c.W - 0.34, 0.3, c.H * 0.36, hex, { noTop: false }); { // התא: חלונות כהים משופעים וגג בצבע הרכב
-      const y0 = 0.3 + c.H * 0.36, y1 = c.H * 0.93, a0 = c.L * 0.2, a1 = -c.L * 0.4, b0 = c.L * 0.02, b1 = -c.L * 0.3, w0 = c.W * 0.4, w1 = c.W * 0.31, lo = [P(a0, -w0, y0), P(a0, w0, y0), P(a1, w0, y0), P(a1, -w0, y0)], up = [P(b0, -w1, y1), P(b0, w1, y1), P(b1, w1, y1), P(b1, -w1, y1)], mid = P(-0.2, 0, y0);
+    const bx = (u, l, w, yy, h, c0, o, sw = 0) => g.box(q.x + fx * u - fz * sw, y + yy, q.z + fz * u + fx * sw, fx ? l : w, fx ? w : l, h, 0, c0, PM, o);
+    slab(g, P, -c.L / 2 + 0.475, c.L / 2 - 0.475, c.W - 0.42, 0.3, 0.3 + c.H * 0.34, hex, true, q.fr, q.bk); /* הפינות נסוגות, שלא יבצבצו מעל הפנסים של הדגם המלא */ { // התא: חלונות כהים משופעים וגג בצבע הרכב
+      const y0 = 0.3 + c.H * 0.34, y1 = c.H * 0.93, a0 = c.L * 0.2, a1 = -c.L * 0.4, b0 = c.L * 0.02, b1 = -c.L * 0.3, w0 = c.W * 0.4, w1 = c.W * 0.31, lo = [P(a0, -w0, y0), P(a0, w0, y0), P(a1, w0, y0), P(a1, -w0, y0)], up = [P(b0, -w1, y1), P(b0, w1, y1), P(b1, w1, y1), P(b1, -w1, y1)], mid = P(-0.2, 0, y0);
       for (let k = 0; k < 4; k++) { const n = (k + 1) % 4; quadOut(g, lo[k], lo[n], up[n], up[k], C.black, mid); } quadOut(g, up[0], up[1], up[2], up[3], hex, mid);
     }
+    if (q.fr) { const zf = Math.abs(c.wh[0][2]), F = (w0, w1, y0, y1, k) => quadOut(g, P(c.L / 2 - 0.46, w0, y0), P(c.L / 2 - 0.46, w1, y0), P(c.L / 2 - 0.46, w1, y1), P(c.L / 2 - 0.46, w0, y1), k, [q.x, y, q.z]); // מרחוק: גריל, פנסים, צמיגים קדמיים ותחתית כהה
+      F(-0.42, 0.42, 0.42, 0.62, C.black); for (const s of [-1, 1]) { F(s * 0.5, s * (c.W * 0.5 - 0.24), 0.56, 0.68, C.lens); bx(zf, 0.5, 0.2, 0.02, 0.5, C.tyre, { noTop: true }, s * (c.W / 2 - 0.2)); } bx(0, c.L - 1.0, c.W * 0.58, 0.1, 0.24, C.under, { noTop: true }); }
     if ((q.i * 7 + q.lane * 3) % 5 > 2) { // בחלק מהרכבים רק מדבקה על המכסה
       const k = S.find((e) => e[4] < c.H * 0.86 && e[0] > -c.L / 2 + c.L * 0.14) || S[1], yy = k[4] + 0.035, u = -k[0]; g.quadAuto(P(u - 0.2, 0.62, yy), P(u + 0.2, 0.62, yy), P(u + 0.2, 0.1, yy), P(u - 0.2, 0.1, yy), C.film, PM); continue;
     }
-    // הפלסטיק המגן: יריעה לבנה על מכסה המנוע, לפי הגובה של הדגם, ורצועה על הדלתות
-    const hood = S.filter((k) => k[4] < c.H * 0.86 && k[0] < 0), n = hood.length; let prev = null;
-    for (let i = 1; i < n; i++) { const k = hood[i], w = Math.min(k[5], c.W / 2) * 0.84, r = [P(-k[0], -w, k[4] + 0.03), P(-k[0], w, k[4] + 0.03)]; if (prev) g.quadAuto(prev[0], r[0], r[1], prev[1], i % 2 ? C.film : C.filmD, PM); if (prev) g.quadAuto(prev[1], r[1], r[0], prev[0], C.film, PM); prev = r; }
+    if ((q.i * 7 + q.lane * 3) % 5 === 2) continue;
+    shade(g, P, c, q);
   }
   // המוביל שעומד ליד גוש ההעמסה, עמוס
   { const x = 1402.6, z = 3062.6, c = CARS.carrier; list.push({ lot: true, type: 'carrier', hex: '#1f5fa8', x, y, z, h: Math.PI / 2 }); solid(x - c.L / 2, x + c.L / 2, z - c.W / 2, z + c.W / 2, 3.4, 'carrier'); }
@@ -152,4 +169,5 @@ export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M })
     for (const e of [-1, 1]) { g.box(T.x + e * 4.3, y1, z1 - 0.3, 0.2, 0.2, 3.7, 0, C.navy, PM); g.box(T.x + e * 2.4, y1 + 3.72, z1 - 0.62, 0.9, 0.5, 0.1, 0, C.cool, LAMP, { bottom: true, topCol: C.dark, topPar: PM }); }
     g.box(T.x, y1 + 2.2, z1 - 0.3, 8.9, 0.16, 1.5, 0, C.navy, PM, { bottom: true }); plate(main, 8.8, 1.46, T.x, y1 + 2.95, z1 - 0.39, Math.PI);
     env.addCollider({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, h: 2.4, id: 'import-stage', y0: g1 - 0.3, y1: y1 + 1.5 }, null); if (env.spots) env.spots.push([T.x, T.z - 1, 13, 0xfff2d6, 1, LAMP_LED, 3.6]); }
+  buildImportHeavy({ env, board, rect, arrow, top, flat, lift, M, mark, digits, fence, solid, cell, plate, rtl, C, PM, LAMP, CONC, ASPH, GLS, asph });
 }

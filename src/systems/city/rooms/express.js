@@ -127,7 +127,7 @@ async function create(R, world, S, gone) {
     });
   }
   function prizes() {
-    const mem = R.mem, e = S.end, first = !mem.wins, L = []; mem.wins = (mem.wins || 0) + 1; const sum = (first ? 2000 : 600) + e.stars * 300 + e.gold * 50; R.earn(sum, 'express'); L.push(`₪${sum.toLocaleString('he-IL')} מהנהלת הרכבת`);
+    const mem = R.mem, e = S.end, first = !mem.wins, L = []; mem.wins = (mem.wins || 0) + 1; const sum = (first ? 2000 : 600) + e.stars * 300 + e.gold * 50; R.earn(sum, 'express'); if (first) mem.paid = sum; L.push(`₪${sum.toLocaleString('he-IL')} מהנהלת הרכבת`);
     if (!mem.pass) { mem.pass = true; L.push('כרטיס זהב: מהיום כל נסיעה ברכבת העירונית חינם'); } if (first) L.push('דגם של הקטר, על המדף בבית'); if (e.gold >= 5 && !mem.goldLoco) { mem.goldLoco = true; L.push('ולידו דגם מוזהב, על חמישה כרטיסי זהב ויותר'); } if (!mem.best || e.t < mem.best.t || e.stars > mem.best.stars) mem.best = { t: mem.best ? Math.min(mem.best.t, e.t) : e.t, stars: Math.max(e.stars, mem.best ? mem.best.stars : 0), gold: Math.max(e.gold, (mem.best && mem.best.gold) || 0) };
     call('goals', 'bump', 'expressWins', 1); if (e.gold >= 5) call('goals', 'bump', 'expressGold', 1); R.emit('escape:done', { room: 'express', ...e }); return L;
   }
