@@ -13,6 +13,7 @@ import { buildMoto } from '../../vehicles/mesh_moto.js';
 import { liveryBands } from '../../vehicles/trim.js';
 import { LG } from '../../vehicles/geo.js';
 import { DECAL_Y, PLATE_PX, decalUV } from '../../vehicles/plates.js';
+import { heavyFar } from '../depots/heavy_far.js';
 
 const PAINT = [K.CARPAINT, 0, 3, 0], GLASS = [K.CARGLASS, 0, 3, 0], PL = [K.PLAIN, 0, 3, 0];
 const g3 = (v) => [v, v, v];
@@ -22,6 +23,8 @@ const DARK = g3(0.012), RUB = g3(0.014), HUB = g3(0.34), PLATE = col('#F2C21B'),
 export const PLF = 77;
 const PF = [PLF, 0], PX = 2, plateUV = (u, v) => [(PX + u * (128 - PX * 2)) / 512, 1 - (512 + 32 - 1 - v * 30) / ATLAS_H];
 const plateCellUV = [...plateUV(0, 0), ...plateUV(1, 1)], decal = (u, v) => [u, 1 - (768 + ((1 - v) * PLATE_PX - DECAL_Y) / 2) / ATLAS_H];
+// שלטי האוטובוס העירוני (ארבע השורות התחתונות אצל vehicles) לא נכנסו לאטלס של התפאורה: במקומם הלוגו הגדול של טורבו, מצד ומאחור
+const busDecal = (u, v) => { const x = u * 1024, y = (v * PLATE_PX) / 256, rear = x > 704; return decal(...decalUV(rear ? 'turboRear' : 'turbo', rear ? (x - 707) / 314 : (x - 3) / 698, (y - 0.012) / 0.976)); };
 
 // חתכים נקיים: חלון אמיתי רק בתא הנוסעים; near — כל החתכים, far — רק נקודות השבירה
 function sections(c, tol) {
@@ -40,6 +43,7 @@ function sections(c, tol) {
 }
 
 function car(b, type, near, wheels = false) {
+  if (!near && FAR_HEAVY.has(type)) return heavyFar(b, type, CARS[type], sections(CARS[type], 0.07), (n) => [...decal(...decalUV(n, 0, 0)), ...decal(...decalUV(n, 1, 1))]);
   const c = CARS[type], S = sections(c, near ? 0.03 : 0.07), turbo = type.startsWith('turbo'), tn = mkInfo(type).ds.tone, tone = tn ? col(tn) : null; // tone — הגוון השני (מכסה, גג ותא מטען)
   const L2 = c.L / 2, sill = S[0].b + 0.16, W1 = g3(1), W8 = g3(0.72);
   const v = (s, x, y, z) => [s * x, y, z];
@@ -110,6 +114,8 @@ function car(b, type, near, wheels = false) {
 // (r6-luxury) רכבי היוקרה והספורט — מרמת הביניים (גריל, להב, כנף, תריסי מנוע, חישוקים מלאים): מסתכלים עליהם מקרוב, והם הופכים לרכב אמיתי
 // (r9-depots) הכבדים שבחניונים: בלי רמה 'hi' (הרבה קודקודים, ומ-5.5 מ' הם ממילא רכב אמיתי)
 export const HEAVY = new Set(['semi', 'tanker', 'truck', 'conttruck', 'lighttruck', 'turbo_truck', 'carrier', 'tow', 'bus', 'turbo_citybus', 'turbo_bus', 'longvan']);
+// ומרחוק — דגם רחוק משלהם (depots/heavy_far.js): פס חלונות, גלגלים, ארגז. המיניבוסים — הצללית הרגילה, יש לה חלונות
+const FAR_HEAVY = new Set([...HEAVY].filter((t) => t !== 'turbo_bus' && t !== 'longvan'));
 export const HI = new Set(Object.keys(CAR_SIZE).filter((t) => t !== 'ev'));
 function model(b, type, near = HI.has(type)) {
   const hi = near,  c = CARS[type], info = mkInfo(type), G = buildCar(info, hi ? 1 : true), g = b.g, L2 = c.L / 2, turbo = type.startsWith('turbo');
@@ -121,6 +127,7 @@ function model(b, type, near = HI.has(type)) {
       const i = I ? I.getX(k) : k, q = tint(A, i, P, N);
       p[0] = P.getX(i); p[1] = P.getY(i); p[2] = P.getZ(i); nr[0] = N.getX(i); nr[1] = N.getY(i); nr[2] = N.getZ(i);
       if (at) { if (at.flip) { p[0] = -p[0]; p[2] = -p[2]; nr[0] = -nr[0]; nr[2] = -nr[2]; } p[0] += at.x; p[1] += at.y; p[2] += at.z; }
+      if (q.out) p[2] += q.out;
       const m = q.par || par; f[0] = q.uv && q.pl ? PLF : 0; if (q.uv) { b._w(); b.uv.push(q.uv); } g._pv(p, f, nr[0], nr[1], nr[2], q[0], q[1], q[2], m[0], m[1], m[2], m[3]);
     }
     b._w();
@@ -129,13 +136,14 @@ function model(b, type, near = HI.has(type)) {
   put(G.shell, PAINT, (A, i) => { const a = A.aAO ? A.aAO.getX(i) : 1, w = A.aPaint.getW(i) > 0.5; q[0] = (w ? 1 : A.aPaint.getX(i)) * a; q[1] = (w ? 1 : A.aPaint.getY(i)) * a; q[2] = (w ? 1 : A.aPaint.getZ(i)) * a; q.par = w ? PAINT : PL; return q; });
   if (G.glass) put(G.glass, GLASS, () => { q[0] = GL[0]; q[1] = GL[1]; q[2] = GL[2]; q.par = GLASS; return q; });
   const white = [1, 1, 1];
-  if (G.lights) put(G.lights, PL, (A, i) => {
-    const k = Math.round(A.aGrp.getX(i)), pl = k === LG.plateF || k === LG.plateR, U = hi && A.uv && (pl || k === 10) ? A.uv : null;
-    q.pl = pl; q.uv = U ? (pl ? plateUV(U.getX(i), U.getY(i)) : decal(U.getX(i), U.getY(i))) : null;
+  if (G.lights) put(G.lights, PL, (A, i, P, N) => {
+    const k = Math.round(A.aGrp.getX(i)), pl = k === LG.plateF || k === LG.plateR, U = A.uv && (hi ? pl || k === 10 : k === 10 && HEAVY.has(type)) ? A.uv : null; // הכבדים: הכיתובים כבר ברמה הזאת
+    q.pl = pl; q.uv = U ? (pl ? plateUV(U.getX(i), U.getY(i)) : (type === 'turbo_citybus' ? busDecal : decal)(U.getX(i), U.getY(i))) : null;
     const t = U ? white : pl ? PLATE : k === 10 ? (turbo ? DARK : g3(0.6)) : null;
+    q.out = U && type === 'turbo_citybus' && U.getX(i) > 0.6875 && N.getZ(i) > 0.5 ? 0.1 : 0; // שלט הגב: מלבן אחד על דופן מעוגלת — מורחק ממנה
     q[0] = t ? t[0] : A.color.getX(i); q[1] = t ? t[1] : A.color.getY(i); q[2] = t ? t[2] : A.color.getZ(i); q.par = PL; return q;
   });
-  q.uv = null; q.pl = false;
+  q.uv = null; q.pl = false; q.out = 0;
   const W = buildWheel(info.r, info.tw, info.ds.rim || 'alloy', hi ? 1 : true, info);
   for (const w of G.wheels) put(W, PL, (A, i) => { q[0] = A.color.getX(i); q[1] = A.color.getY(i); q[2] = A.color.getZ(i); q.par = PL; return q; }, { x: w.x, y: w.y, z: w.z, flip: w.left });
   if (turbo && G.S) for (const B of liveryBands(G.S, info)) { // פסי הצי: רצועות על הדופן, בחתכים של הגוף
