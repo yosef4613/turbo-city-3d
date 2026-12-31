@@ -123,6 +123,8 @@ function car(b, type, near, wheels = false) {
 // הגרסה הקרובה: הרשתות של הדגם האמיתי, מועתקות לרשת התפאורה (צבע הגוף — מהמופע; פסי הצבע של צי טורבו — כאן, כי אצל vehicles
 // הם בשיידר; הכיתובים והלוגו מגיעים מהאטלס שלהם ולכן מוחלפים בלוח כהה / צהוב)
 // (r6-luxury) רכבי היוקרה והספורט — מרמת הביניים (גריל, להב, כנף, תריסי מנוע, חישוקים מלאים): מסתכלים עליהם מקרוב, והם הופכים לרכב אמיתי
+// (r9-depots) הכבדים שבחניונים: בלי רמה 'hi' (הרבה קודקודים, ומ-5.5 מ' הם ממילא רכב אמיתי)
+export const HEAVY = new Set(['semi', 'tanker', 'truck', 'conttruck', 'lighttruck', 'carrier', 'tow', 'bus', 'turbo_citybus', 'longvan']); // בלי משאית ואוטובוס טורבו: בחצרות המוסך (yard_cars.js) רואים אותם מקרוב
 export const HI = new Set(Object.keys(CAR_SIZE).filter((t) => t !== 'ev'));
 // פס האורות שעל הגג (ניידת, אמבולנס, גרר, כבאית): בדגם הנוסע הוא רק ברמה הקרובה ביותר (vehicles/trim.js, beacon) — אותו מקום ואותן מידות
 export function beacon(b, info, S) {
@@ -161,7 +163,6 @@ export function trim(b, type, info, G, hi) {
     b.box(0, y, z, 0.5, 0.05, 0.2, DARK, 'fblrt'); b.box(0, y + 0.05, z, 0.42, 0.14, 0.16, k, 'fblrt');
     if (hi) for (const e of [-1, 1]) b.q([-e * 0.18, y + 0.065, z + e * 0.082], [e * 0.18, y + 0.065, z + e * 0.082], [e * 0.18, y + 0.175, z + e * 0.082], [-e * 0.18, y + 0.175, z + e * 0.082], [0, 0, e], white, cell);
   }
-  if (hi && type === 'firetruck') b.q([-0.26, 0.955, 4.755], [0.26, 0.955, 4.755], [0.26, 1.075, 4.755], [-0.26, 1.075, 4.755], [0, 0, 1], white, plateCellUV, PL, [PF, PF, PF, PF]); // ברמה 1 של משאית אין לוחית אחורית
   if (!hi) for (const e of [-1, 1]) {
     const Q = (x, y0, y1, dz, k, pl) => b.q([-x * e, y0, e * (L2 + dz)], [x * e, y0, e * (L2 + dz)], [x * e, y1, e * (L2 + dz)], [-x * e, y1, e * (L2 + dz)], [0, 0, e], k, pl ? plateCellUV : null, PL, pl ? [PF, PF, PF, PF] : null);
     const yp = sill + 0.1; Q(0.27, yp, yp + 0.12, 0.016, white, true); Q(c.W * 0.33, sill - 0.09, sill + 0.03, 0.004, DARK);

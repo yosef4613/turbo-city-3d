@@ -3,6 +3,7 @@
 // המפה נבנית מ-world.data() (mapdata.js) וה-GPS — ngraph.path על world.roads (gps.js).
 // רק המערכת הזו נוגעת ב-DOM של ה-HUD. מקשים: P/Tab טלפון · M מפה · Esc הפסקה (core) · בתוך חלון: חצים, Enter, Backspace.
 // עזרה (help/): שורת מקשים קבועה לפי המצב · F1 — כל המקשים וההוראות (עוצר את המשחק) · כרטיס הוראות בתחילת משימה · J — הכרטיס שוב.
+import { ESC } from '../../shared/escape_state.js';
 import { AIR } from '../../shared/air_plan.js';
 import './ui.css';
 import { createPointer } from './pointer.js';
@@ -352,7 +353,7 @@ export default function create() {
   function onMode(e) {
     // מעבר בין תפריט / סרט / משחק: מקש שנלחץ בתפריט (או שה-keyup שלו הלך לאיבוד) לא נשאר "לחוץ" במשחק (R5-01)
     if (st.lastMode && st.lastMode !== e.mode) { try { ctx.input.clearKeys?.(); } catch { /* */ } }
-    st.lastMode = e.mode; if (hall && hall.isOpen && e.mode !== 'play' && e.mode !== 'pause' && e.mode !== 'paused') hall.close(); if (tune && tune.isOpen && e.mode !== 'play' && e.mode !== 'pause' && e.mode !== 'paused') tune.close();
+    st.lastMode = e.mode; if (st.screen && e.mode !== 'play' && e.mode !== 'pause' && e.mode !== 'paused' && e.mode !== 'menu') st.screen.close(); if (hall && hall.isOpen && e.mode !== 'play' && e.mode !== 'pause' && e.mode !== 'paused') hall.close(); if (tune && tune.isOpen && e.mode !== 'play' && e.mode !== 'pause' && e.mode !== 'paused') tune.close();
     if (e.mode === 'menu') {
       closeMap(true); phone.close();
       menus.open('title');
@@ -505,7 +506,7 @@ export default function create() {
     tiles.pump(idle, open);
     if (idle && !open && !mapWarm && tiles.state === 'on') mapWarm = fullmap.warm(performance.now() + 2);
   }
-  const isOpen = () => (menus && menus.isOpen ? 'menu' : (hall && hall.isOpen) || (tune && tune.isOpen) ? 'hall' : fullmap && fullmap.isOpen ? 'map' : U && U.camera && U.camera.on ? 'camera' : phone && phone.isOpen ? 'phone' : null);
+  const isOpen = () => (st.screen ? 'hall' : menus && menus.isOpen ? 'menu' : (hall && hall.isOpen) || (tune && tune.isOpen) ? 'hall' : fullmap && fullmap.isOpen ? 'map' : U && U.camera && U.camera.on ? 'camera' : phone && phone.isOpen ? 'phone' : null);
 
   // ===== מקלדת (הממשק בלבד; חיצים/Enter/Esc בתוך חלון פתוח לא מגיעים למשחק) =====
   const SWALLOW = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter', 'Backspace']);
@@ -514,7 +515,10 @@ export default function create() {
     const code = e.code;
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (ESC.key && !isOpen()) { ESC.key(e); if (e.defaultPrevented) return; } // חידה פתוחה בחדר בריחה: החצים, F ו-Esc שלה
     if (code === 'F1' && document.documentElement.classList.contains('diving') && !isOpen()) return; // r8-reef: בצלילה F1 מראה את מקשי הצלילה (sealife/dive)
+    if (e._pass) return; // מקש שמסך של מקום העביר בעצמו לשדה שבתוכו
+    if (st.screen) { if (st.screen.key ? st.screen.key(code, e) : false) e.preventDefault(); e.stopImmediatePropagation(); return; } // מסך של מקום (ui.screen): כל המקשים שלו
     if (U.warp && U.warp.isOpen()) return; // F4 (src/ui/warp.js) מטפל במקשים לבד כל עוד הרשימה פתוחה
     // מצב צילום: כל המקשים שלו (ui/photo.js). O פותח אותו מהמשחק
     if (U.photo && U.photo.on) { if (U.photo.key(code, e)) e.preventDefault(); e.stopImmediatePropagation(); return; }
@@ -526,7 +530,8 @@ export default function create() {
     let used = false;
     if (tune && tune.isOpen && !menus.isOpen) { if (tune.key(code, e)) { e.preventDefault(); e.stopImmediatePropagation(); } return; } // מסך השדרוגים
     if (hall && hall.isOpen && !menus.isOpen) { if (hall.key(code, e)) { e.preventDefault(); e.stopImmediatePropagation(); } return; } // מסך הרכבים מכסה הכול
-    if (help && help.key(e)) used = true;
+    if (st.keys && !isOpen() && !menus.choiceOpen && st.lastMode === 'play' && st.keys(code, e)) used = true; // מקום שיש לו מקשים משלו (onKeys)
+    else if (help && help.key(e)) used = true;
     // חלון בחירה פתוח מתחת להפסקה / למפה / לטלפון: Enter והחצים שייכים לחלון שלמעלה, לא לתשובה שלא רואים (המספרים — גם כשהטלפון פתוח)
     else if (menus.choiceOpen && !menus.isOpen && !fullmap.isOpen && (!phone.isOpen || (!menus.shop && !SWALLOW.has(code))) && menus.choiceKey(code, e)) used = true;
     else if (menus.isOpen) {
@@ -625,7 +630,7 @@ export default function create() {
   async function loadLineKinds() {
     // איזו שורה היא שיחת טלפון / שידור / הודעה — מתוך קובצי הסיפור (kind של הקבוצה, או do של הפעולה)
     const files = ['story/side.json'];
-    for (const c of st.chapters) if (c.file) files.push(String(c.file).replace(/^data\//, ''));
+    for (const c of st.chapters) for (const f of [c.file, ...(c.files || [])]) if (f) files.push(String(f).replace(/^data\//, ''));
     if (st.chapters.length === 0) for (let i = 1; i <= 6; i++) files.push(`story/missions_ch${i}.json`);
     const walk = (o, kind) => {
       if (!o || typeof o !== 'object') return;
@@ -785,7 +790,7 @@ export default function create() {
     on('growth:poi', () => { try { syncGrowthPois(); } catch (e) { /* */ } });
     on('weather:changed', (e) => { st.weather = e.kind || 'clear'; });
     on('vehicle:nitro', (e) => { if (e.vid === safe('player', 'vehicle')) U.nitroOn = !!e.on; });
-    for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'business:bought']) on(t, () => phone.refresh());
+    for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'business:bought', 'homes:bought', 'homes:sold', 'homes:main']) on(t, () => phone.refresh());
     // הכנסה מעסק — הבזק עדין בארנק (מטבע מבריק + הסכום הצף עם שם העסק), בלי הודעה בתור (r7-hud)
     on('business:income', (e) => { const b = (safe('economy', 'businesses') || []).find((x) => x.id === e.id); hud.status.income(b ? b.name : '', e.amount || 0); hud.status.markAssets(); });
     for (const t of ['funpark:bought', 'business:bought', 'business:sold', 'business:upgraded', 'business:hired']) on(t, () => hud.status.markAssets());
@@ -862,7 +867,7 @@ export default function create() {
     callWith(id, name, out) { st.callOut = !!out; const k = st.call && st.call.caller; if (k && (k.id !== 'client' || k.name !== resolveChar('client').name) && (k.id === 'client' || k.id !== id) && k.name !== name) endCall(); const c = resolveChar(id) || (name ? { ...resolveChar('client'), name, short: name, role: '' } : null); st.callPeer = c ? { c, t: performance.now() } : null; }, // שיחה שיוסף מדבר בה ראשון: עם מי
     lineName(id, name) { if (!id || !name) return; if (st.lineNames.size > 60) st.lineNames.clear(); st.lineNames.set(id, String(name)); },
     // args — למסך פנימי: openPhone('bizinfo', { id, title }) פותח את הנכס, ו"חזרה" חוזרת לרשימה
-    openPhone(app, args) {
+    openPhone(app, args) { if (app === 'escape' && U && U.escapeHall) { U.escapeHall(); return; } // מסך מלא, לא אפליקציה
       if (!phone || menus.isOpen) return false;
       if (fullmap.isOpen) closeMap();
       if ((app === 'bizinfo' || app === 'bizbranches') && args && args.id) { phone.open('business'); phone.openApp('bizinfo', args); if (app !== 'bizinfo') phone.openApp(app, args); return true; }
@@ -922,6 +927,23 @@ export default function create() {
       if (menus.choiceOpen && (id == null || menus.choiceId === id)) did = menus.closeChoice('api') || did;
       return did;
     },
+    /** מסך מלא של מערכת אחרת (חדרי בריחה): screen({ el, key(code, e) → true אם טופל, onClose, see: true — רואים את העולם מאחוריו }) → { close } או null.
+     *  נפתח גם מעל מסך הפתיחה וההפסקה. כל המקשים מגיעים רק אליו, והעכבר משתחרר */
+    screen(o) {
+      if (!root || !o || !o.el) return null; if (st.screen) st.screen.close();
+      if (phone.isOpen) phone.close(); if (fullmap.isOpen) closeMap(); if (menus.choiceOpen) menus.closeChoice('hall');
+      try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ }
+      o.el.classList.add('uiscreen'); root.append(o.el); root.classList.toggle('screened', !o.see); if (!o.see && st.lastMode === 'play') safe('render', 'hideWorld', true);
+      const S = { key: o.key, close() { if (st.screen !== S) return; st.screen = null; o.el.remove(); root.classList.remove('screened'); safe('render', 'hideWorld', false); for (const a of ['action', 'use', 'pause', 'up', 'down', 'left', 'right']) { ctx.input.consume(a); if (ctx.input.hush) ctx.input.hush(a); } if (o.onClose) o.onClose(); } };
+      st.screen = S; return S;
+    },
+    screenOpen: () => !!st.screen,
+    /** מקשים של מקום, רק כשאין שום חלון פתוח: onKeys((code, e) => true אם טופל) · onKeys(null) */
+    onKeys(fn) { st.keys = fn || null; },
+    /** אלמנט של מקום על שכבת המשחק (מתחת לתפריטים): layer(el) → פונקציה שמסירה */
+    layer(el) { if (!root) return () => {}; root.insertBefore(el, root.firstChild ? root.firstChild.nextSibling : null); return () => el.remove(); },
+    /** חדרי בריחה (systems/escape): escapeHall({ pick? }) — הקוד נטען בפתיחה הראשונה. → Promise<bool> */
+    escapeHall(o) { return U && U.escapeHall ? U.escapeHall(o) : Promise.resolve(false); },
     /** מסך הרכבים, מכל מקום: carHall({ place, title, filter, onBuy, … }) — כל האפשרויות בראש ui/shop/carhall.js. true — נפתח */
     carHall(o) { if (!hall || st.lastMode !== 'play') return false; if (phone.isOpen) phone.close(); if (fullmap.isOpen) closeMap(); if (menus.choiceOpen) menus.closeChoice('hall'); return hall.open(o || {}); },
     /** מסך השדרוגים של המוסך: tuneHall({ tab }) — ui/shop/tunehall.js. true — נפתח */
@@ -929,7 +951,7 @@ export default function create() {
     closeTuneHall() { return tune ? tune.close() : false; },
     // r8-goals: רגע פנוי להודעה (אותם תנאים כמו המבזק של החדשות), הדרגה בראש המסך, וכרטיס "הישג חדש" עם ציור
     talking: () => !!(subEl && subEl.classList.contains('on')), // כתובית על המסך
-    quiet: () => !!hud && st.lastMode === 'play' && !st.cine && !st.call && !isOpen() && !menus.choiceOpen && !calm() && !safe('missions', 'active') && !safe('audio', 'speaking') && !(subEl && subEl.classList.contains('on')),
+    quiet: () => !!hud && st.lastMode === 'play' && !safe('sky', 'busy') && !st.cine && !st.call && !isOpen() && !menus.choiceOpen && !calm() && !safe('missions', 'active') && !safe('audio', 'speaking') && !(subEl && subEl.classList.contains('on')),
     refreshCareer() { if (hud) hud.status.markCareer(); },
     goalSheet(o) { if (hud) goalSheet(o); },
     /** מצב הצילום (photo.js): open, close, on, shoot … */
@@ -1047,6 +1069,8 @@ export default function create() {
         storyNext: st.storyNext, storyHead: st.storyHead, hud: st.hudMode,
       }));
       U.help = help;
+      U.screen = (o) => api.screen(o); U.playing = () => st.lastMode === 'play' && !st.cine; // חדרי בריחה
+      U.escapeHall = async (o = {}) => { if (!U.escape) U.escape = (await import('../escape/hall.js')).createEscapeHall(U, ctx); return U.escape.open(o); };
       places = createPlaces(U, {
         phone,
         applyPrompt,
@@ -1105,7 +1129,7 @@ export default function create() {
       const inp = ctx.input;
       const mode = st.lastMode;
       if (st.escUse && !--st.escUse) inp.setVirtual('use', false); // Esc שיצא מלוח של מקום
-      if ((hall && hall.isOpen) || (tune && tune.isOpen) || (U.photo && U.photo.on) || (U.camera && U.camera.on)) return;
+      if (st.screen || (hall && hall.isOpen) || (tune && tune.isOpen) || (U.photo && U.photo.on) || (U.camera && U.camera.on)) return;
       if (inp.pressed('phone') && !menus.isOpen && !fullmap.isOpen && mode !== 'cutscene') { if (!phone.isOpen) phone.open(); else if (!(places && places.keyPhone())) phone.close(); }
       if (inp.pressed('map') && !menus.isOpen && mode !== 'cutscene' && mode !== 'menu') { if (fullmap.isOpen) closeMap(); else openMap(false); }
       // F — תפריט המקום שלידו (אחרי missions: פעולה במשימה כבר קיבלה את F אם הייתה לה)

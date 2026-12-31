@@ -41,7 +41,7 @@ export function gearParts(g) {
     parts.push({ leg, lv, kind: 'strut', local: new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), q, new THREE.Vector3(rx, len, rz)) });
   };
   legs.forEach((l, li) => {
-    const mine = g.tyres.filter((t) => Math.abs(t.x - l.x) < 1.2 && Math.abs(t.z - l.z) < 2.2);
+    const mine = g.tyres.filter((t) => Math.abs(t.x - l.x) < 1.2 && Math.abs(t.z - l.z) < 3.4);
     const zs = [...new Set(mine.map((t) => Math.round(t.z * 100) / 100))];
     const H = l.top - l.bot, r = l.r, sg = Math.sign(l.x) || 1, ty = mine[0].y - l.top, R = mine[0].r;
     // הרגל: צילינדר עבה למעלה ובוכנה דקה עד הסרן
@@ -67,14 +67,14 @@ export function gearParts(g) {
 
 /** הגאומטריות היחידה: צמיג (גליל לאורך x, רוחב 1, רדיוס 1, כתפיים מעוגלות וחישוק), רגל (גליל לאורך y, גובה 1, רדיוס 1), מדחף (6 להבים, רדיוס 1, ציר z) */
 export function unitGeos() {
-  const SG = 12, tp = [], tn = [], tc = [], ti = [];
+  const SG = 15, tp = [], tn = [], tc = [], ti = [];
   // הפרופיל מצד אחד לשני: [x, r, נורמל x, נורמל r, צבע]
   const HUB = 0.4, RIM = 0.16, RUB = 0.022;
-  const half = [[0.3, 0, 1, 0, HUB], [0.4, 0.5, 0.95, -0.3, HUB], [0.44, 0.56, 1, 0, RIM], [0.46, 0.57, 1, 0, RUB], [0.47, 0.84, 0.92, 0.4, RUB * 1.5], [0.32, 1, 0.3, 0.95, RUB]];
+  const half = [[0.38, 0, 1, 0, HUB], [0.3, 0.24, 1, 0.2, HUB * 0.8], [0.3, 0.38, 1, 0, -1], [0.38, 0.5, 0.95, -0.3, HUB], [0.44, 0.56, 1, 0, RIM], [0.46, 0.57, 1, 0, RUB], [0.47, 0.84, 0.92, 0.4, RUB * 1.5], [0.32, 1, 0.3, 0.95, RUB]];
   const prof = [...half, ...half.slice().reverse().map(([x, r, nx, nr, c]) => [-x, r, -nx, nr, c])];
-  prof.forEach(([x, r, nx, nr, c]) => { for (let j = 0; j <= SG; j++) { const a = (j / SG) * Math.PI * 2, C = Math.cos(a), S = Math.sin(a); tp.push(x, r * C, r * S); tn.push(nx, nr * C, nr * S); tc.push(c, c, c); } });
+  prof.forEach(([x, r, nx, nr, c]) => { for (let j = 0; j <= SG; j++) { const a = (j / SG) * Math.PI * 2, C = Math.cos(a), S = Math.sin(a); tp.push(x, r * C, r * S); tn.push(nx, nr * C, nr * S); const q = c < 0 ? (j % 3 === 1 ? 0.02 : HUB * 0.8) : c; tc.push(q, q, q); } });   // ‎-1 — טבעת החורים בחישוק
   for (let i = 0; i + 1 < prof.length; i++) {
-    if (i === 2 || i === prof.length - 4) continue;   // מעבר הצבע חישוק/צמיג — בלי משולשים
+    if (i === 4 || i === prof.length - 6) continue;   // מעבר הצבע חישוק/צמיג — בלי משולשים
     for (let j = 0; j < SG; j++) { const A = i * (SG + 1) + j, B = A + 1, C = A + SG + 1, D = C + 1; if (prof[i][1] > 0) ti.push(A, B, D); if (prof[i + 1][1] > 0) ti.push(A, D, C); }
   }
   const tyre = new THREE.BufferGeometry();

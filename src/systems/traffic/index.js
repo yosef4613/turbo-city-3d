@@ -90,7 +90,7 @@ export default function create() {
   function specOf(type) {
     if (specCache.has(type)) return specCache.get(type);
     const s = V().spec(type);
-    const sp = s && Number.isFinite(s.len) ? { len: s.len, w: s.w, h: s.h, wb: s.wb || s.len * 0.6, kind: s.kind === 'bus' ? 'bus' : s.kind === 'truck' ? 'truck' : 'car' } : null;
+    const sp = s && Number.isFinite(s.len) ? { own: !!s.ownPaint, len: s.len, w: s.w, h: s.h, wb: s.wb || s.len * 0.6, kind: s.kind === 'bus' ? 'bus' : s.kind === 'truck' ? 'truck' : 'car' } : null;
     if (sp) specCache.set(type, sp);
     return sp;
   }
@@ -253,6 +253,7 @@ export default function create() {
     if (lane.bridge || deckLift(p.x, p.z) > 0.8) return null;
     const heading = Math.atan2(p.tx, -p.tz);
     let color = opts.own ? null : opts.color ?? pickColor();
+    if (!opts.own && opts.color == null && sp.own) color = null; // ספורט, יוקרה ומיוחדים: צבע מהרשימה של הדגם (specs.js · ownPaint)
     if (co) color = null; // r4-gfx-inside2: הצי של טורבו — own: הצבע של הדגם עצמו
     const vid = V().spawn(type, { x: p.x, z: p.z, heading: heading < 0 ? heading + Math.PI * 2 : heading }, { driver: 'ai', color });
     if (!vid) return null;

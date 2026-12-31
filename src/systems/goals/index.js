@@ -77,7 +77,7 @@ export default function create() {
     ctx.on('album:photo', () => { dirty = true; }); ctx.on('album:done', () => { dirty = true; }); ctx.on('fishing:landed', () => { if (album) ctx.defer(() => album.prizes().forEach((w) => call('ui', 'toast', `השלמת אלבום: ${w.name}${w.n ? ` · +₪${w.n.toLocaleString('he-IL')}` : ''}`, { kind: 'ok', icon: 'image', ms: 6000 })), { key: 'goals.albumFish' }); });
     for (const t of DIRTY) ctx.on(t, () => { dirty = true; });
     ctx.on('player:district', (e) => { if (e && e.id) mark('districts', e.id); });
-    ctx.on('rooms:enter', (e) => e && mark('places', 'room_' + e.building));
+    ctx.on('rooms:enter', (e) => e && !/^keeper/.test(e.building) && mark('places', 'room_' + e.building));
     ctx.on('inside:entered', (e) => e && mark('places', 'shop_' + e.brand));
     for (const [t, g] of [['mall:entered', 'mall'], ['terminal:entered', 'terminal'], ['skytower:entered', 'skytower'], ['farm:visited', 'farm']]) ctx.on(t, () => mark('places', g));
     ctx.on('growth:interior', (e) => { if (e && e.inside) mark('places', 'garage_' + e.place); });

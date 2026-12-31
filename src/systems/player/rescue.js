@@ -387,7 +387,9 @@ export function createRescue({ exitNow }) {
     try { if (A('fishing').shiftActive && A('fishing').shiftActive()) return 'mission'; } catch { /* */ } // משמרת מיון / תיקון רשת (fishing/life)
     try { const C = A('city').cablecar && A('city').cablecar(); if (C && C.riding && C.riding()) return 'cablecar'; } catch { /* */ } // נוסעים ברכבל (r3-cablecar): נסיעה של ~3 דקות, השליטה נעולה בכוונה
     try { const K = A('city').funpark && A('city').funpark(); if (K && K.riding()) return 'cablecar'; } catch { /* */ } // על מתקן בפארק (r8-park)
+    try { const K = A('city').keeper && A('city').keeper(); if (K && K.active()) return 'rooms'; } catch { /* */ } // "שומר האור": חידה פתוחה או קטע מצולם
     try { const R = A('city').rooms && A('city').rooms(); if (R && R.state && R.state() !== 'out') return 'rooms'; } catch { /* */ } // בתוך מבנה (ערכת החדרים): יוסף שבחוץ נעול בכוונה, אחרת הוא הולך שם במקביל
+    try { const D = A('city').decks && A('city').decks(); if (D && D.locks && D.locks()) return 'rooms'; } catch { /* */ } // על גג או מרפסת: מביטים במשקפת, או עפים אחרי מטוס הנייר (r9-inside)
     return null;
   }
   function lockCheck(step) {
@@ -524,7 +526,7 @@ export function createRescue({ exitNow }) {
       setHint(null); stuckT = 0;
       const p = P.positionInto ? P.positionInto(_p) : P.position();
       if (underCheck(p.x, p.y, p.z, step, false)) { toRoad('underground'); return; }
-      wet = !riding() && W.isWater(p.x, p.z) && W.heightAt(p.x, p.z) < lvl(W, p.x, p.z) - 0.45 && p.y < lvl(W, p.x, p.z) + 0.2;
+      wet = !riding() && !(P.aloft && P.aloft()) && W.isWater(p.x, p.z) && W.heightAt(p.x, p.z) < lvl(W, p.x, p.z) - 0.45 && p.y < lvl(W, p.x, p.z) + 0.2;
       // ברגל בתוך בניין: הולכים ולא זזים, בעומק הקופסה — 3 שנ'
       const inp = ctx.input;
       const walking = inp.down('up') || inp.down('down') || inp.down('left') || inp.down('right');

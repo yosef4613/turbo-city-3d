@@ -12,7 +12,7 @@ const town = (x, z) => E(([x, z]) => { const r = __F.A('city').nearestRoad(x, z,
 if (part !== 2) {
   // אימוץ במסך הגדול של חנות החווה
   await E(() => { __F.go(22, 25.5); __TC3D.step(20); __F.A('economy').add(5000, 'test'); }); await key(page, 'KeyF'); await page.waitForTimeout(700); await clickShop(page, step, 'כלב'); await page.waitForTimeout(400); await E(() => { for (let i = 0; i < 8; i++) __TC3D.render(); });
-  let c = await shop(page); ok('מאמצים כלב בחנות החווה ובוחרים איך הוא נראה', !!c && c.title === 'איזה כלב?' && c.items.length === 4, c && c.items.map((q) => q.name).join()); if (dir) await page.screenshot({ path: path.join(dir, 'choose.png') });
+  let c = await shop(page); ok('מאמצים כלב בחנות החווה ובוחרים איך הוא נראה', !!c && c.title === 'איזה כלב?' && c.items.length === 10, c && c.items.map((q) => q.name).join()); if (dir) await page.screenshot({ path: path.join(dir, 'choose.png') });
   await key(page, 'KeyF'); await page.waitForTimeout(300); c = await shop(page); ok('ואז שם', !!c && /איך קוראים/.test(c.title)); const nm = c.cur; await key(page, 'KeyF'); await step(page, 40);
   let p = await pet(); ok('הכלב איתנו', p.own && p.name === nm && p.mode === 'with' && p.d < 12, JSON.stringify(p));
   // ברחוב: הולך ורץ אחרי יוסף, ומתיישב כשעומדים

@@ -1,0 +1,5 @@
+// הדמויות של הלילה: נתי וסבא זלמן — אותם מראות כמו במגדלור (rooms/lighthouse.js), עם מעיל גשם.
+export const PEOPLE = {
+  boy: { id: 'lh-boy-rain', height: 1.32, age: 10, build: { width: 0.92, belly: 0.05, shoulders: 0.9 }, skin: '#dcae8c', hair: { style: 'curly', color: '#5a3a24' }, beard: { style: 'none', color: '#5a3a24' }, glasses: { style: 'round', color: '#2a2a2a' }, face: { jaw: 0.9, nose: 'round', cheeks: 0.6, wrinkles: 0 }, outfit: { top: 'shirt_sweater', shirt: '#f1f0eb', main: '#e8b62c', trousers: '#2f3540', trim: '#2e86c1', shoes: '#1c1512' }, accessories: ['kippah'], anim: { posture: 0.1, energy: 0.8, gesture: 'lively' } },
+  keeper: { id: 'lh-keeper-rain', height: 1.71, age: 74, build: { width: 1.05, belly: 0.4, shoulders: 1.0 }, skin: '#c08a66', hair: { style: 'short', color: '#e6e2d8' }, beard: { style: 'full', color: '#efece4' }, glasses: null, face: { jaw: 1.0, nose: 'big', cheeks: 0.6, wrinkles: 0.85 }, outfit: { top: 'shirt_sweater', shirt: '#e8dfc8', main: '#d9a21e', trousers: '#3b3a36', trim: '#c9a24a', shoes: '#2a1d14' }, accessories: ['kippah', 'scarf'], anim: { posture: 0.4, energy: 0.35, gesture: 'storyteller' } },
+};

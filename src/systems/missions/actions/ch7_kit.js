@@ -130,7 +130,7 @@ function logo(mega) {
   return LOGO;
 }
 // איפה הלוגו בכל סוג רכב: [רוחב, גובה המרכז מעל הקרקע, z (אחורה +)]
-const DECAL = { truck: [4.6, 2.35, 1.15], tow: [1.25, 1.38, -1.85], ambulance: [2.7, 1.95, 0.95], servicevan: [2.2, 1.35, 0.6], van: [2.2, 1.35, 0.6], minivan: [1.7, 0.86, 0.1], pickup: [1.7, 0.86, -0.35], taxi: [1.7, 0.74, 0.1], maint: [1.6, 1.1, 0.4] };
+const DECAL = { truck: [4.6, 2.35, 1.15], tow: [1.25, 1.38, -1.85], ambulance: [2.7, 1.95, 0.95], servicevan: [2.2, 1.45, 0.95], van: [2.2, 1.35, 0.6], minivan: [1.7, 0.86, 0.1], pickup: [1.7, 0.86, -0.35], taxi: [1.7, 0.74, 0.1], maint: [1.6, 1.1, 0.4] };
 // mega — המשאית של מגה־מוטורס
 export function putLogo(E, vid, mega = false) {
   const v = V(E).get(vid), o = v && V(E).object3d(vid);

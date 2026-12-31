@@ -246,7 +246,7 @@ export const HOOKS = {
 
 // ---------- בתוך בית החולים: הדברים של הסיפור הם מוצקים, והקרוסלה שעל המדף מנגנת ----------
 let ctx = null, sub = null, tuneT = 0;
-const SEAT = { x: 2643.6, z: 1272.9 }; // הספסל שבחוץ (world בקובץ הסיפור)
+const SEAT = { x: 2668.1, z: 1272.9 }; // הספסל שבחוץ (world בקובץ הסיפור)
 const DESK = { x: 4.0, z: -2.65, hw: 0.36, hd: 0.9, top: 0.8 }, BENCH = { x: -6.55, z: -18.75, hw: 0.36, hd: 1.18, top: 0.8 }, SHELF = { x: -4.1, z: -15.85, hw: 0.88, hd: 0.22, top: 1.1 };
 export const WORLD = {
   init(c) { ctx = c; registerTune(); },

@@ -5,6 +5,9 @@ export { LOGO, turboLogo, turboLong, turboEmblem, turboWord, turboPlate, BOLT_PT
 export const TURBO = { yellow: '#F5B700', bright: '#ffc21a', dark: '#14161a', red: '#e8402a', white: '#ffffff' };
 export const TURBO_FONT = '"Arial Black", Heebo, Arial, "Liberation Sans", "DejaVu Sans", sans-serif';
 
+/** השם הקודם של הסמל — לענפים שעוד קוראים לו. בקוד חדש: turboEmblem */
+export const turboMark = (g, cx, cy, r) => turboEmblem(g, cx, cy, r * 1.12);
+
 /** טקסט עברי נטוי ממורכז, מתוח לרוחב maxW (עד kMax פי הרוחב הטבעי) */
 export function turboText(g, t, x, y, px, maxW, color, kMax = 1) {
   g.save();

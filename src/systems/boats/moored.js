@@ -188,6 +188,8 @@ export default function create() {
     boat: (x, z, y = 0) => { const s = near(x, z, y); return s ? { id: s.id, type: s.type, name: nameOf(s.type) } : null; },
     list: () => MOOR.list().map((s) => ({ id: s.id, type: s.type, x: s.x, z: s.z, heading: s.h, L: s.L, B: s.B, on: s.on, color: s.color, stripe: s.stripe, name: nameOf(s.type) })),
     taken: () => [...away],
+    /** משימה מפנה מקום (m44: היאכטה של הווילה נסחפה). הוא מתמלא לבד כשהשחקן רחוק, כמו כל מקום שהתפנה */
+    vacate(id) { const q = MOOR.get(id); if (q) show(q, false); else away.add(id); return true; },
   };
   return {
     id: 'moored', needs: ['vehicles', 'player', 'traffic'],

@@ -23,8 +23,7 @@ import { fuelSite, buildFuelSite } from './rooms/fuel_exterior.js'; // הרחב�
 import { LAMP_LED, LAMP_SODIUM } from './lamps.js';
 import { addDry } from '../../shared/dry.js';
 import { buildPortQuay, inLiveYard, LIVE_YARD } from './portquay.js'; // הרציף, הנתיבים והערימה החיה (r5-port)
-import { hospitalLayout } from './hospital/layout.js';
-import { buildHospitalRoof, roofScopes } from './hospital/roof.js';
+import { buildHospital } from './hospital/building.js';
 import { buildStuntRamps } from './stunt_ramps.js';
 
 const PL = [K.PLAIN, 0, 3, 0], LV = [K.LOUVER, 1, 3, 0], LAMPP = [K.LAMP, 0, 3, 0], GLOWP = [K.GLOW, 0, 3, 0];
@@ -61,7 +60,7 @@ export function* buildLandmarksSteps(world, env) {
     const g = env.geo(cx, cz, 'walls');
     let gMin = Infinity, gMax = -Infinity;
     for (const p of ring) { const h = env.H(p[0], p[1]); gMin = Math.min(gMin, h); gMax = Math.max(gMax, h); }
-    const y0 = gMax + 0.05, yb = gMin - 0.6;
+    const y0 = o.y0 ?? gMax + 0.05, yb = Math.min(gMin, y0) - 0.6; // o.y0 — רצפה קבועה (אגפים של בניין אחד על מדרון)
     const top = y0 + (o.h || b.h) - (o.parapet === 0 ? 0 : 0.9);
     const base = col(o.color);
     let streetWall = -1, best = Infinity;
@@ -315,6 +314,9 @@ export function* buildLandmarksSteps(world, env) {
   safe('dealer', () => { if (env.dealer && byPoi.get('car_dealer')) { env.dealer.buildDealer(world, { env, board, group, wall, bump, mass, pane, upQ, at3 }); done.add('dealer'); } });
   yield;
   safe('aquarium', () => { if (env.aquarium && byPoi.get('aquarium')) { env.aquarium.buildAquarium(world, { env, board, wall, bump, mass, pane, upQ, at3 }); done.add('aquarium'); } }); // r8-reef
+
+  yield;
+  safe('depots', () => { if (env.depots && byPoi.get('bus_depot')) { env.depots.buildDepots(world, { env, board, wall, bump, mass, pane, upQ, at3 }); done.add('depots'); } }); // r9-depots
 
   // ---------- בתי הכנסת בשכונות והישיבה (r8-shuls) ----------
   yield;
@@ -683,43 +685,7 @@ export function* buildLandmarksSteps(world, env) {
   yield;
   safe('hospital', () => {
     const b = byPoi.get('hospital'); if (!b) return;
-    const info = block(b, { color: WHITE, kind: K.RIBBON, flH: 3.6, bay: 3.2, ex: 2, h: b.h, cornice: { out: 0.6, h: 1.5, color: '#2C7F92' }, lobby: { h: 4.6, bay: 2.6, kind: K.CURTAIN, ex: 20, color: '#8FB4C8' } });
-    const tex = tt('', { w: 1024, h: 256, draw: (g, w, h) => {
-      g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
-      // סמל: קו דופק אדום
-      g.strokeStyle = '#C8312B'; g.lineWidth = 14; g.lineJoin = 'round'; g.beginPath();
-      g.moveTo(w - 225, 130); g.lineTo(w - 170, 130); g.lineTo(w - 145, 70); g.lineTo(w - 115, 190); g.lineTo(w - 90, 110); g.lineTo(w - 25, 110); g.stroke();
-      g.direction = 'rtl'; g.textAlign = 'right'; g.textBaseline = 'middle';
-      g.fillStyle = '#1F3F8A';
-      // הגופן מתכווץ עד שכל השם נכנס (קודם נחתך: "העירו")
-      let fs = 96; do { g.font = `800 ${fs}px ${FONT}`; fs -= 4; } while (fs > 40 && g.measureText('בית החולים העירוני').width > w - 290);
-      g.fillText('בית החולים העירוני', w - 260, h / 2 + 4);
-    } });
-    wallSign(info, info.streetWall, 30, 7.5, info.top - 9, tex);
-    // הגג: מנחת, בית מעלית, גינה ומרפסת תצפית בצד המערבי, מול מרכז העיר (city/hospital)
-    const HL = hospitalLayout(world, env.H), RF = HL.roof, rect = (x0, x1, z0, z1, y0, y1) => env.addCollider({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, h: y1 - y0, id: b.id, y0, y1 }, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
-    buildHospitalRoof(info.g, HL, roofScopes(HL, world));
-    board.add(cellOf(helipadTexture()), new THREE.CircleGeometry(HL.pad.r, 32).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), HL.pad.x, RF.y + 0.03, HL.pad.z, 0, [0, 0]);
-    rect(HL.x0, RF.x1, RF.z0, RF.z1, RF.y - 1, RF.y); rect(HL.lift.x - HL.lift.w / 2, HL.lift.x + HL.lift.w / 2, HL.lift.z - HL.lift.d / 2, HL.lift.z + HL.lift.d / 2, RF.y, RF.y + 3.85);
-    // בית חולים: אגפי אשפוז שבולטים מעל קומת הקרקע, פירי מעליות מזכוכית, מגדל טכני, כניסת מיון רחבה וכניסה ראשית
-    const F = frameOf(info), n = info.ring.length, T = info.roofTop, Y = info.y0, L = F.L;
-    const teal = '#2C7F92', WG = [K.PUNCHED, b.id + 20, 3.6, 170 + 3.75], GL = [K.CURTAIN, b.id + 30, 3.6, 22];
-    for (const e of [-1, 1]) mass(F, e > 0 ? 17.5 : -L / 2 - 0.75, e > 0 ? L / 2 + 0.75 : -17.5, -11, 2.4, Y + 4.6, Y + 34.2, '#E3EAEA', WG, { bay: 3.2, cap: teal, out: 0.3, ch: 1.1, bot: [PL, '#8E9496'] });
-    portal(F, 0, 14, 5, teal, { D: 6, cool: 1, lamp: '#F4F8FF', pool: 16 });
-    for (const k of [1, 3]) {
-      const S = frameOf(info, (info.streetWall + k) % n), w = S.L / 2;
-      for (const e of [-1, 1]) {
-        bump(S, e > 0 ? w - 32 : -w + 6, e > 0 ? w - 6 : -w + 32, 0, 2.4, Y + 4.6, T + 0.7, '#E3EAEA', WG, { bay: 3.2, bot: [PL, '#8E9496'], top: '#C9C3B8' });
-        bump(S, e * 18 - 3, e * 18 + 3, 0, 1.3, Y, T + 4, '#7FB7C8', GL, { bay: 1.6, top: teal });
-      }
-      if (k === 3) { // הצד של נקודת בית החולים (צפון): חדר מיון — גגון אדום ארוך לאמבולנסים
-        portal(S, 0, 20, 4.4, WHITE, { D: 8, canopy: '#C8312B', cool: 1, lamp: '#F4F8FF', pool: 20 });
-        for (const e of [-9, 9]) { const p = S.P(e, 6.4), q = S.P(e, 0.1); info.g.beam(p[0], Y + 4.9, p[1], q[0], Y + 9.4, q[1], 0.16, col('#D8DCDF'), PL); }
-      }
-    }
-    { const S = frameOf(info, (info.streetWall + 2) % n); bump(S, -11, 11, 0, 2.4, Y + 4.6, T - 1.6, '#E3EAEA', WG, { bay: 3.2, bot: [PL, '#8E9496'], top: '#C9C3B8' }); }
-    mass(F, -14, 14, -58, -44, T - 1, T + 5, '#E3EAEA', [K.RIBBON, 3, 3.8, 1], { cap: teal, out: 0.5, ch: 1.1 });
-    gear(F, 20, -32, 14, 20, T - 1, 3.4, '#B5B1AA'); gear(F, -22, -36, 10, 16, T - 1, 2.6, '#8F9396'); gear(F, 0, -51, 12, 8, T + 5.5, 2, '#8F9396');
+    buildHospital(b, { env, world, block, mass, bump, portal, canopy, frameOf, gear, pane, board, helipad: () => cellOf(helipadTexture()) }); // ארבעה אגפים, הגג והפיתוח שבחוץ (city/hospital)
     done.add('hospital');
   });
 
@@ -1001,6 +967,7 @@ export function* buildLandmarksSteps(world, env) {
     onBrands() { if (anim.mallSign) anim.mallSign.redraw(); },
     // (היה: הסתרת המסכים של האצטדיון — הוחלף בהיכל התערוכות; נשאר לתאימות)
     hideBoards() { let n = 0; for (const b of anim.boards || []) if (!b.hidden) { board.hide(b); n++; } return n; },
+    lightTint(c) { if (anim.beams) { anim.beams.mat.color.set(c); anim.beams.glow.material.color.set(c); } }, // אור זהוב ("שומר האור"): צבע בלבד
     frame(night, t, cam, lit = false) { // lit — מ-lighthouseLit (city/index.js); מי שעוטף את frame מעביר את כל הפרמטרים
       const tq = MK ? performance.now() : 0;
       const cx = cam ? cam.x : 2000, cz = cam ? cam.z : 2000;

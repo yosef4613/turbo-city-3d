@@ -15,6 +15,11 @@ const BY = {
   bakery: ['oven', 'bread'], icecream: ['icecream', 'seats'], stationk: ['coffee', 'lamps'], lakek: ['icecream', 'seats'], flowers: ['plants', 'lamps'], books: ['shelf', 'toys'], judaica: ['shelf', 'lamps'],
   antenna: ['antenna', 'lamps'], tools: ['bench', 'tools'], toys: ['swing', 'toys'], homeware: ['blankets', 'lamps'], dept: ['blankets', 'seats'], hotel: ['blankets', 'seats'], mall: ['swing', 'blankets'], fuel: ['generator', 'tools'],
 };
+// m41.s1b (r9): שניים מארבעה שהשחקן מביא בעצמו (st8_fetch.js). בדגל ch8_gifts הם מסומנים fetch — שמירות שנעשו לפני שנוספו פשוט באות בלעדיהם
+export const FETCH = {
+  hay: { name: 'חציר ושמיכות מהמשק', w: 1, m: 3, line: 'f_hay' }, fish: { name: 'ארגז דגים בקרח', w: 1, m: 2, line: 'f_fish' },
+  cups: { name: 'ארגז הכוסות מהיאכטה', w: 1, m: 2, line: 'f_cups' }, parcel: { name: 'החבילה מהרכבת', w: 1, m: 3, line: 'f_parcel' },
+};
 export const GARAGE = { id: 'garage', name: 'המוסך', two: ['generator', 'tools'] };
 export const offerOf = (biz) => ({ id: biz.id, name: biz.name, two: BY[biz.id] || ['blankets', 'lamps'] });
 
@@ -30,7 +35,8 @@ const TOWN = [
 // gifts: [{kind, from}] — עד 3. הסדר: מהכבד לקל, והעוגה תמיד אחרונה
 export function itemsFor(gifts) {
   const L = TOWN.map((t) => ({ ...t }));
-  (gifts || []).slice(0, 3).forEach((g, i) => { const d = G[g.kind] || G.generator; L.push({ id: 'gift' + i, kind: g.kind, name: d.name, w: d.w, m: d.m, who: 'yosef', gift: true, from: g.from, line: i ? null : 'gift' }); });
+  (gifts || []).filter((g) => !g.fetch).slice(0, 3).forEach((g, i) => { const d = G[g.kind] || G.generator; L.push({ id: 'gift' + i, kind: g.kind, name: d.name, w: d.w, m: d.m, who: 'yosef', gift: true, from: g.from, line: i ? null : 'gift' }); });
+  (gifts || []).filter((g) => g.fetch && FETCH[g.kind]).slice(0, 2).forEach((g) => { const d = FETCH[g.kind]; L.push({ id: g.kind, name: d.name, w: d.w, m: d.m, who: 'yosef', line: d.line }); });
   return L.map((q, i) => ({ ...q, _i: i })).sort((a, b) => b.m - a.m || a._i - b._i).map(({ _i, ...q }) => q);
 }
 

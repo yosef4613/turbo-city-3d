@@ -652,3 +652,5 @@
 .tcui:not([data-blur="on"]) * { backdrop-filter: none !important; }
 .tcui:not([data-blur="on"]) .glass { background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 40%), var(--ui-glass-2); }
 .tcui:not([data-blur="on"]) .sub { background: rgba(5, 11, 17, 0.8); }
+/* מסך של מערכת אחרת מעל הכול (ui.screen): חדרי בריחה */
+.tcui .uiscreen { position: absolute; inset: 0; z-index: 60; pointer-events: auto; }

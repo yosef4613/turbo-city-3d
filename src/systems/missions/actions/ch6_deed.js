@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createCrowd, rel, dist, wrap, clamp, ease, groundY, headingOf, missionNow, rand, LOOKS } from './ch56_kit.js';
 import { addFx, removeFx, sceneGroup, mat, box, cyl } from '../jobs/fx.js';
-import { carSlotFor, trunkPointOf } from '../jobs/delivery.js';
+import { carSlotFor, trunkPointOf, shutTrunk } from '../jobs/delivery.js';
 import { makeProp } from './props.js';
 import { logAction, noTrunk } from './real.js';
 import { createDriver } from '../driver.js';
@@ -854,7 +854,7 @@ function cargoSync(E, force) {
   for (const [kind, m] of CARGO.have) {
     m.visible = true; o.add(m); m.rotation.set(0, 0, 0); m.scale.setScalar(1);
     if (kind === 'chassis') m.position.set(0, sp.h + 0.03, 0.1);
-    else { const s = carSlotFor(E, vid, small[kind], 4, { size: [0.4, 0.4, 0.3] }); m.position.set(kind === 'wheels' ? 0 : s.x, s.y, s.z); if (kind === 'wheels') m.scale.setScalar(0.8); }
+    else { const s = carSlotFor(E, vid, small[kind], 4, { size: [0.4, 0.4, 0.3] }); m.position.set(kind === 'wheels' ? 0 : s.x, s.y, s.z); m.scale.setScalar(kind === 'wheels' ? Math.min(0.8, s.s || 1) : s.s || 1); }
   }
 }
 // הרכב שלי כשאני ברגל: האחרון שנהגתי בו, או הקרוב
@@ -868,7 +868,7 @@ function myCar(k) {
 function toTrunk(k, group, name, pose, done) {
   const H = { on: false, start() { H.on = true; k.pose(pose, { prop: group }); k.dirty(); }, pt() { const v = myCar(k); return v ? trunkPointOf(k.E, v) : null; },
     near() { const v = k.vehicle(myCar(k)), sp = v && k.V.spec(v.type), p = k.pos(); if (!v) return false; const dx = p.x - v.x, dz = p.z - v.z, f = dx * fwdX(v.heading) + dz * fwdZ(v.heading), r = dx * Math.cos(v.heading) + dz * Math.sin(v.heading); return Math.abs(f) < sp.len / 2 + 1.5 && Math.abs(r) < sp.w / 2 + 1.3 && f < 0.5; },
-    finish() { if (!H.on) return; H.on = false; k.pose(null, { prop: null }); k.sound('doorClose'); done(); k.dirty(); },
+    finish() { if (!H.on) return; H.on = false; k.pose(null, { prop: null }); if (!(k.pos().vid)) shutTrunk(k.E, myCar(k)); else k.sound('doorClose'); done(); k.dirty(); },
     press() { if (!H.on || !H.near()) return false; H.finish(); return true; },
     tick() { if (H.on && k.pos().vid) H.finish(); },
     target() { const p = H.pt(); return !p || H.near() ? null : { x: p.x, z: p.z, radius: 1.3, label: 'תא המטען' }; },
@@ -1587,4 +1587,4 @@ export const STAGES = {
   m27_fuel: m27Fuel, m27_turbo: m27Turbo, m27_wheels: m27Wheels, m27_chassis: m27Chassis, m27_home: m27Home, m27_build: m27Build, m27_lesson: m27Lesson,
 };
 // כלי הציור של הבמות — גם לפרק 7 (st7_*.js)
-export { batch, board, words, twoSided, hum };
+export { batch, board, words, twoSided, hum, toTrunk, myCar };

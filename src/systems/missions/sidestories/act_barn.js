@@ -104,6 +104,8 @@ function dress(vid) {
   taxiLook();
 }
 function undress() {
+  if (TX.lid) { try { CTX.api('vehicles').setDoor(TX.vid, 'trunk', 0); } catch { /* */ } }
+  TX.lid = 0;
   const o = TX.o; TX.o = null; TX.vid = null;
   if (!o) return;
   o.g.removeFromParent(); own(o.g)(); o.signTex.dispose(); o.signM.dispose(); o.sg.dispose(); o.dm.dispose(); o.dt.dispose(); o.face.geometry.dispose(); o.par.dispose(); o.bat.dispose();
@@ -121,7 +123,9 @@ function taxiFrame(dt) {
   const o = TX.o, V = CTX.api('vehicles'), grp = TX.vid && V.object3d(TX.vid);
   if (!o || !grp || o.g.parent !== grp) { undress(); removeFx(FX); fxOn = false; return; }
   const a = free() ? 0 : 1.75; o.fl.rotation.x += (a - o.fl.rotation.x) * Math.min(1, dt * 6);
-  for (const [l, k, m] of [[o.trunk, TX.trunk, 1.15], [o.hood, TX.hood, -1.0]]) { l.G.visible = k > 0.01; l.p.rotation.x = -ease(k) * m; }
+  const real = V.trunkOf && V.trunkOf(TX.vid); // תא המטען של הרכב עצמו נפתח, והחבילה על הרצפה שלו
+  if (real) { if (TX.lid !== TX.trunk) { TX.lid = TX.trunk; V.setDoor(TX.vid, 'trunk', ease(TX.trunk)); } o.par.group.position.set(-0.1, real.floor + 0.005, real.z1 - 0.35); }
+  for (const [l, k, m] of real ? [[o.hood, TX.hood, -1.0]] : [[o.trunk, TX.trunk, 1.15], [o.hood, TX.hood, -1.0]]) { l.G.visible = k > 0.01; l.p.rotation.x = -ease(k) * m; }
   o.par.group.visible = TX.parcel && TX.trunk > 0.25; o.bat.group.visible = TX.battery && TX.hood > 0.1;
   if (TX.flat > 0.01) tiltModel(grp, 0.03 * TX.flat, -0.012 * TX.flat);
   if (TX.polish != null) { _ca.set(DUSTY).lerp(_cb.set(CLEAN), ease(TX.polish)); V.setColor(TX.vid, '#' + _ca.getHexString()); TX.color = ''; }

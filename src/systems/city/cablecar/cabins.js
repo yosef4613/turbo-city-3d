@@ -228,7 +228,8 @@ export function createCabins({ plan, root }) {
       const p = poses[i];
       const sw = Math.sin(t * 0.9 + i * 1.7), sw2 = Math.sin(t * 0.53 + i * 0.9);
       const slow = p.speed < 2 ? 0.25 : 1;
-      E.set(0.012 * sw2 * slow, -p.heading, 0.016 * sw * slow);
+      const w = state.sway && i === state.riderCabin ? state.sway : null;
+      E.set(0.012 * sw2 * slow + (w ? w.x : 0), -p.heading, 0.016 * sw * slow + (w ? w.z : 0));
       Q.setFromEuler(E);
       V.set(p.x, p.y, p.z);
       M.compose(V, Q, S1);

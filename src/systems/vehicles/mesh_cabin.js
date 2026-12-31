@@ -19,6 +19,7 @@ import { cabSeatD } from './specs.js';
 import { lin, LG } from './geo.js';
 import { surf } from './mesh_car.js';
 import { glassZones, doorPlan, markDoor } from './trim.js';
+import { trunkPlan } from './trunk_plan.js';
 
 export const CABIN_RIG = new Map();
 // סימוני aGrp בתוך התא (כולם בין 0.5 ל-1.5 — "פנים" בחומר הפרטים)
@@ -47,7 +48,7 @@ const PALS = {
 };
 const PAL_OF = {
   luxury: 'lux', limo: 'lux', gt: 'lux', luxsuv: 'light', exec: 'tan', cabrio: 'tan', ev: 'light', evsuv: 'light', evhatch: 'light', sport: 'sport', wedge: 'sport', comet: 'sport', midengine: 'sport',
-  rearsport: 'sport', superv8: 'sport', superv12: 'sport', superspider: 'tan', hyperev: 'sport', evsport: 'light', sportsuv: 'sport', grandcoupe: 'tan', grandsuv: 'light', flagship: 'lux',
+  rearsport: 'sport', superv8: 'sport', superv12: 'sport', superspider: 'tan', hyperev: 'sport', cyber: 'light', vision: 'sport', monster: 'work', sixsix: 'tan', buggy: 'sport', celest: 'light', evsport: 'light', sportsuv: 'sport', grandcoupe: 'tan', grandsuv: 'light', flagship: 'lux',
   muscle: 'sport', roadster: 'sport', hothatch: 'sport', sportsedan: 'sport', oldpickup: 'old', bus: 'bus', truck: 'work', firetruck: 'work', pumper: 'work', lighttruck: 'work', heavytow: 'work', tow: 'work',
   ambulance: 'work', boxamb: 'work', cargovan: 'work', delivan: 'work', servicevan: 'work', longvan: 'work', maint: 'work', workpickup: 'work', pickup: 'work', police: 'blue', policesuv: 'blue', taxi: 'def', taximpv: 'def',
   sedan: 'tan', suv: 'def', jeepopen: 'tan', jeep: 'tan',
@@ -200,8 +201,8 @@ function makeRig(S, info, sp) {
   const bus = info.kind === 'bus';
   const ySeat = big ? Math.max(0.6, dm.gc + 0.75) : dm.gc + 0.1; // הרצפה מתחת לנהג (כמו index.js)
   const dS = seatStation(S, info);
-  const xs = -dm.W * 0.22;
-  let hipY = ySeat + 0.42, rec = big ? 0.14 : 0.36;
+  const xs = -(dm.cabW ? info.w : dm.W) * 0.22; // קבינה צרה מהמרכב: המושב כמו seat() ב-index.js
+  let hipY = ySeat + (info.ds.sit || 0.42), rec = big ? 0.14 : 0.36;
   const hipD = dS + 0.02;
   const minHip = ySeat + (big ? 0.34 : 0.08);
   // המשענת לא עוברת את הקיר האחורי של התא (טנדר: הספסל צמוד לגב הקבינה) — תקרה להטיה
@@ -780,12 +781,13 @@ function lining(K, opt) {
   // מבפנים רואים דרכו את הכביש כמו דרך השמשה
   const POST = S.big ? 0.075 : 0.06;
   const rl = []; // תחנות [d, הנקודה הפנימית]
-  const dc0 = S.k1 - 0.025, dc1 = S.boxy ? dEnd + 0.02 : Math.min(S.k2 + 0.03, dEnd);
+  const dc0 = S.k1 - 0.025, dc1 = S.gap ? S.k2 - 0.01 : S.boxy ? dEnd + 0.02 : Math.min(S.k2 + 0.03, dEnd);
   const nW = S.big ? 3 : 2;
   for (const k of S.big ? [0, 0.25, 0.62, 1] : [0, 0.62, 1]) { const d = S.k0 + 0.01 + (dc0 - S.k0 - 0.01) * k, o = ry(d, 15), q = ry(d, 19), l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1, k1 = Math.min(1, POST / l); rl.push([d, [o[0] + (q[0] - o[0]) * k1, o[1] + (q[1] - o[1]) * k1]]); }
   if (!open) {
     const nR = bus ? 5 : Math.max(2, Math.min(3, Math.round((dc1 - dc0) / 0.8)));
-    for (let i = 1; i <= nR; i++) { const d = dc0 + ((dc1 - dc0) * i) / nR; const p = pt(d, 18); rl.push([d, [p[0] - 0.045, p[1] - 0.03]]); }
+    const aF = S.nu ? S.nu.arcFt || 0.3 : 0, RT = S.nu ? [aF * 0.35, aF, (1 + aF) / 2, 1] : Array.from({ length: nR }, (_, i) => (i + 1) / nR); // גג מקושת (r9-cars): התקרה עוקבת אחרי הקשת — מיתר ישר עבר מתחת לעין הנהג
+    for (const t of RT) { const d = dc0 + (dc1 - dc0) * t; const p = pt(d, 18); rl.push([d, [p[0] - 0.045, p[1] - 0.03]]); }
     if (!S.boxy) for (const k of [0.5, 0.96]) { const d = S.k2 + (S.k3 - S.k2) * k; const q = ry(d, 19); rl.push([d, [q[0] - (k < 0.6 ? 0.1 : 0.06), q[1] - 0.004]]); }
   }
   const crease = nW; // מכאן הנקודה הפנימית היא קצה התקרה
@@ -825,12 +827,13 @@ function lining(K, opt) {
   // הקיר האחורי (מאחורי המושבים / בתא המטען / גב הקבינה); בגג קופסה — גם מסגרת החלון האחורי
   let yb = opt.backTop != null ? opt.backTop : dm.belt;
   const xb = Math.max(0.2, Math.min(inX(dEnd, Math.min(yb, dm.belt) - 0.1), inX(dEnd, yb), inX(dEnd, yFl + 0.1)) + 0.03);
+  const b0 = B.n;
   if (K.wall || K.full) {
-    const p = pt(dEnd, 15), xt = p[0] - 0.02, y = p[1] - 0.01, W0 = Math.max(xb, pt(dEnd, 11)[0] - 0.02), q = (x, y1) => [x, y1, z(dEnd)];
+    const p = pt(dEnd, 15), xt = p[0] - 0.02, y = p[1] - 0.01, W0 = Math.max(xb, pt(dEnd, 11)[0] - 0.02), kT = info.ds.ownRear ? (pt(dEnd, 18)[0] - 0.12) / xt : 0.93, q = (x, y1) => [x, y1, z(dEnd)];
     const xl = Math.abs(flo[1][st.length - 1][0]) + 0.01;
     quad(B, q(-xl, yFl), q(xl, yFl), q(W0, dm.belt), q(-W0, dm.belt), Tr, [0, 0, -1]);
     quad(B, q(-W0, dm.belt), q(W0, dm.belt), q(xt, y), q(-xt, y), Tr, [0, 0, -1]);
-    quad(B, q(-xt, y), q(xt, y), q(xt * 0.93, yb + 0.02), q(-xt * 0.93, yb + 0.02), Tr, [0, 0, -1]);
+    quad(B, q(-xt, y), q(xt, y), q(xt * kT, yb + 0.02), q(-xt * kT, yb + 0.02), Tr, [0, 0, -1]);
   } else quad(B, [-xb, yFl, z(dEnd)], [xb, yFl, z(dEnd)], [xb, yb, z(dEnd)], [-xb, yb, z(dEnd)], Tr, [0, 0, -1]);
   if (!S.boxy && !open && S.k3 - S.k2 < 0.2) {
     // חלון אחורי זקוף (טנדר): לוח מתחתיו ופס מעליו
@@ -845,6 +848,7 @@ function lining(K, opt) {
       for (const s of [-1, 1]) quad(B, [s * gx, yb, z(dEnd)], [s * xb, yb, z(dEnd)], [s * xt, gy1, z(dEnd)], [s * gx, gy1, z(dEnd)], Rf, [0, 0, -1]);
     }
   }
+  K.back = [b0, B.n];
 }
 
 // הדיפון של הדלת: רמקול, כיס, ידית משיכה ופס קישוט. d — לאורך, y — גובה; הכול על הלוח עצמו (cardX). s — הצד
@@ -1088,15 +1092,16 @@ export function buildCabin(S, info, B) {
   const boxy = boxyOf(info);
   // סוף התא: גג "קופסה" — עד הזנב; אחרת — סוף השמשה האחורית. משאית/אמבולנס — מחיצה מאחורי השורה הקדמית
   let dEnd = cabinEnd(S, info), wall = false;
+  const tk = trunkPlan(S, info); // תא המטען נפתח: ואן — מחיצה מאחורי המושבים, והשאר תא מטען אמיתי (mesh_trunk.js)
   const nSeat0 = D.n, nShell0 = B.shell.n, nLight0 = B.lights.n;
   const open = feat.has('openTop');
   if (info.cabOnly) wall = true; // קבינה: עד הקיר האחורי שלה (החלונות נמשכים עד אליו)
-  else if (truckish && dEnd > rig.hipD + 0.6) { dEnd = rig.hipD + 0.42; wall = true; }
+  else if ((truckish || (tk && tk.van)) && dEnd > rig.hipD + 0.6) { dEnd = rig.hipD + 0.42; wall = true; }
   sp.rearOpen = (d) => dEnd - d > 0.7;
   const K = {
     B: D, G: B.lights, sp, S, info, pal, rig, L, z: (d) => d - L / 2, yFl, dEnd, wall, open, ev: !!info.ev, lite: id === 'wagon' || id === 'comet' || id === 'micro' || id === 'luxury', taxi: feat.has('taxiSign'), zones: glassZones(S, info), occ: [], noAO: [], gain: open ? 1.3 : GAIN, gainIn: open ? 2 : GAIN_IN, warm: !open,
     id, dFire: Math.max(0.06, S.k0 - 0.02), yGlass: (d, x) => Math.min(sp.sf.topY(d, 0), sp.sf.topY(d, x)),
-    yEye: Math.min(rig.ySeat + (rig.big ? 1.2 : 1.05), dm.H - 0.12), rear: null,
+    yEye: Math.min(rig.ySeat + (rig.big ? 1.2 : 1.05) + Math.max(0, (info.ds.sit || 0.42) - 0.42), dm.H - 0.12), rear: null,
   };
   // השורה הקדמית: הנהג והנוסע (בטנדר הישן — ספסל ויניל אחד לכל הרוחב, בלי משענות ראש)
   if (id === 'oldpickup') bench(K, rig.hipD, rig.hipY, rig.rec, sp.side(rig.hipD, dm.belt - 0.1) - 0.08, 0);
@@ -1110,7 +1115,7 @@ export function buildCabin(S, info, B) {
   if (!bus && id !== 'oldpickup' && !truckish) consoleC(K, dash);
   // שורות אחוריות (מכוניות עם יותר משני מושבים)
   let backTop = dm.belt;
-  if (!bus && !truckish && (info.seats || 4) > 2) {
+  if (!bus && !truckish && (info.seats || 4) > 2 && !info.ds.ownRear) { // ownRear: ואן מטען (looks_b.js) — בלי ספסל בתא המטען
     // מקום הספסל: 88 ס"מ מאחורי הנהג, או קדימה יותר (ופחות נטוי) כדי שהגב ומשענות הראש לא יעברו את הקיר האחורי
     let recR = 0.42, dR = rig.hipD + 0.88;
     for (let k = 0; k < 12 && backRear(dR, recR) > dEnd - 0.03; k++) {
@@ -1120,11 +1125,11 @@ export function buildCabin(S, info, B) {
     if (backRear(dR, recR) <= dEnd - 0.02) {
       const hw = sp.side(dR, dm.belt - 0.1) - 0.08;
       const hipR = Math.max(rig.hipY, rig.ySeat + 0.36);
-      K.rear = { hipD: dR };
+      K.rear = { hipD: dR, back: backRear(dR, recR, 0.5, -0.16) };
       bench(K, dR, hipR, recR, hw, K.id === 'police' || K.id === 'policesuv' ? 0 : 2);
       // שורה שלישית
       const d3 = dR + 0.82;
-      if ((info.seats || 0) >= 7 && backRear(d3, 0.36) <= dEnd - 0.03) bench(K, d3, hipR + 0.02, 0.36, hw - 0.04, 2);
+      if ((info.seats || 0) >= 7 && backRear(d3, 0.36) <= dEnd - (tk ? 0.45 : 0.03)) { bench(K, d3, hipR + 0.02, 0.36, hw - 0.04, 2); K.rear.back = backRear(d3, 0.36, 0.5, -0.16); } // אחרת השורה מקופלת: שם תא המטען
     }
   }
   if (info.cabOnly && dEnd > rig.hipD + 1.35) {
@@ -1157,8 +1162,9 @@ export function buildCabin(S, info, B) {
       const xa = sp.side(d0, yS) - 0.05, xb = sp.side(d1, yS) - 0.05;
       // והשפה עולה אל תחתית הזכוכית (אחרת רואים מתחתיה דרך הפח)
       const d2 = S.k3 - 0.06, xc = Math.min(xb, S.section(d2).pts[15][0] - 0.01), yc = (x) => sp.sf.topY(d2, x) - 0.006;
+      const s0 = D.n;
       sheet(D, [[[-xa, yS, K.z(d0)], [0, yS, K.z(d0)], [xa, yS, K.z(d0)]], [[-xb, yS, K.z(d1 - 0.02)], [0, yS, K.z(d1 - 0.02)], [xb, yS, K.z(d1 - 0.02)]], [[-xc, yc(xc), K.z(d2)], [0, yc(0), K.z(d2)], [xc, yc(xc), K.z(d2)]]], M(pal.trim, 0, 0.85), [0, 1, -0.2], 0.5);
-      backTop = yS;
+      K.shelf = [s0, D.n]; backTop = yS;
     }
   }
   const roofT = Math.min(sp.sf.topY(dEnd, 0), dm.H) - 0.04;

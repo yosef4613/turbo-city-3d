@@ -6,10 +6,11 @@ import { col, mixCol } from '../geo.js';
 import { K } from '../materials.js';
 import { addMooring, addPier } from '../../../shared/moorings.js'; // r6-moored
 import { PALM } from '../../../shared/palm.js';
-import { villaLooks, gateOf, ENTR } from './villaspec.js';
+import { villaLooks, gateOf, ENTR, FOUNT } from './villaspec.js';
 import { VILLA_BOATS } from '../../../shared/villa_boats.js'; // r7-villas
 import { boatSpec } from './boatspec.js';
 import { DRIVE } from '../../../shared/villa_cars.js';
+import { OPEN_LOTS } from '../../../shared/homes.js';
 import { TERR, TERR_TIP, DOCK, LIP, lotFrame, frameXZ, dockLine } from './decks.js';
 
 const PI = Math.PI, SEA = 0.25 - PALM.Y; // פני המים במסגרת המגרש
@@ -98,7 +99,7 @@ class Pen {
     const fh = (y1 - y0) / 0.8, H = (a, y) => { const t = 0.105 + ((n - 0.21) * (a - a0)) / (a1 - a0); return [fwd ? t : n - t, 0.05 * fh + (y - y0)]; };
     const pt = (a, y) => (sea ? [a, y, q] : [q, y, a]);
     const par = [K.VILLA, seed, fh, 0], S = [[a0, y0], [a1, y0]];
-    if (arch) { const r = (a1 - a0) / 2, c = (a0 + a1) / 2, yc = y1 - r; for (let i = 0; i <= 4; i++) { const t = (i / 4) * PI; S.push([c + Math.cos(t) * r, yc + Math.sin(t) * r]); } } else S.push([a1, y1], [a0, y1]);
+    if (arch) { const r = (a1 - a0) / 2, c = (a0 + a1) / 2, yc = y1 - r; for (let i = 0; i <= 8; i++) { const t = (i / 8) * PI; S.push([c + Math.cos(t) * r, yc + Math.sin(t) * r]); } } else S.push([a1, y1], [a0, y1]);
     this.poly(S.map((p) => pt(p[0], p[1])), N, n > 1 ? PIER : C.dark, par, S.map((p) => H(p[0], p[1])));
   }
   // לוח צבוע על קיר (דלת, תריס, חיפוי)
@@ -181,6 +182,32 @@ const ZF = [0, 0];
 // ---------- דגמי הווילות ----------
 const EM = 0.3; // אור גינה על הקירות בלילה (בבסיס)
 const shutters = (p, side, at, a0, a1, y0, y1, c, w = 0.42) => { p.panel(side, at, a0 - w - 0.03, a0 - 0.03, y0, y1, c, P0, 0, 0.06); p.panel(side, at, a1 + 0.03, a1 + w + 0.03, y0, y1, c, P0, 0, 0.06); };
+// מעקה עמודונים מ-(u0,v0) אל (u1,v1): פס תחתון, פס עליון ועמודונים; urn — כדור על עמוד הפינה
+function rail(p, u0, v0, u1, v1, y, h = 0.85) {
+  const U = Math.abs(u1 - u0) > Math.abs(v1 - v0), L = U ? Math.abs(u1 - u0) : Math.abs(v1 - v0), a = Math.min(u0, u1), b = Math.max(u0, u1), c = Math.min(v0, v1), d = Math.max(v0, v1), n = Math.max(2, Math.round(L / 0.42));
+  const bar = (q, y0, y1) => p.box(U ? a : a - q, U ? b : b + q, U ? c - q : c, U ? d + q : d, y0, y1, C.white, { f: 'rsletb', lo: 0.9 });
+  bar(0.09, y, y + 0.1); bar(0.12, y + h - 0.12, y + h);
+  for (let i = 1; i < n; i++) { const t = i / n; p.prism(a + (b - a) * t, c + (d - c) * t, 0.075, 0.055, y + 0.1, y + h - 0.12, 4, C.white, { lo: 0.86 }); }
+}
+function urn(p, u, v, y) { p.box(u - 0.2, u + 0.2, v - 0.2, v + 0.2, y - 0.95, y + 0.06, C.white, { f: 'rslet', lo: 0.9 }); p.prism(u, v, 0.12, 0.24, y + 0.06, y + 0.3, 6, C.trav, { cap: C.trav }); p.bush(u, v, 0.27, 0.36, C.hedgeL, y + 0.26); }
+// דקל: גזע מתעקל מעט וכפות מתקפלות, נראות משני הצדדים
+function palmTree(p, u, v, h, q) {
+  const lean = 0.25 * q, tr = col('#9A7B55'); p.prism(u, v, 0.24, 0.16, -0.1, h * 0.5, 6, tr, { lo: 0.7 }); p.prism(u + lean * 0.3, v, 0.16, 0.13, h * 0.48, h, 6, tr, { lo: 0.95 });
+  const U = u + lean * 0.3, n = 9;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 2 * PI + q, R = 2.15 + (i % 3) * 0.2, c = Math.cos(a), s = Math.sin(a), at = (r, w, y) => [U + c * r - s * w, h + y, v + s * r + c * w], K1 = i % 2 ? C.hedge : C.hedgeL, K2 = mul(K1, 0.6);
+    for (const k of [-1, 1]) for (const n1 of [1, -1]) { const A = at(0, 0, 0), B = at(R * 0.5, 0, 0.42), D = at(R * 0.45, 0.36 * k, 0.12), E = at(R, 0, -0.55); p.poly([A, B, D], [0, n1, 0], n1 > 0 ? K1 : K2); p.poly([B, E, D], [c * 0.3 * n1, n1, s * 0.3 * n1], n1 > 0 ? K1 : K2); }
+  }
+}
+// מזרקה עגולה בחזית הארמון: בריכה, שתי קערות וסילונים. המקום — FOUNT (villaspec.js), וההתנגשות ב-index.js
+function fountain(p) {
+  const v = FOUNT.v, n = 14, ring = (r, y) => Array.from({ length: n }, (_, i) => [Math.cos((i / n) * 2 * PI) * r, y, v + Math.sin((i / n) * 2 * PI) * r]);
+  p.prism(0, v, FOUNT.r, FOUNT.r, 0, 0.5, n, C.white, { cap: C.white, lo: 0.8 }); p.poly(ring(FOUNT.r - 0.2, 0.525), [0, 1, 0], C.pool, lit(1.0));
+  p.prism(0, v, 0.3, 0.18, 0.5, 1.25, 8, C.white); p.prism(0, v, 0.2, 0.62, 1.2, 1.48, 12, C.white, { cap: C.poolL }); p.prism(0, v, 0.13, 0.1, 1.48, 2.05, 6, C.white); p.prism(0, v, 0.1, 0.34, 2.0, 2.2, 10, C.white, { cap: C.poolL });
+  p.prism(0, v, 0.07, 0, 2.2, 2.95, 5, C.poolL, { lo: 1 });
+  const W = col('#D6F4F6');
+  for (const [r0, y0, r1, y1, k, m] of [[0.62, 1.48, 0.88, 0.53, 8, 0.07], [0.34, 2.2, 0.5, 1.49, 6, 0.05]]) for (let i = 0; i < k; i++) { const a = ((i + 0.5) / k) * 2 * PI, c = Math.cos(a), s = Math.sin(a), q = (r, w, y) => [c * r - s * w, y, v + s * r + c * w]; for (const g of [1, -1]) p.poly([q(r0, -m, y0), q(r0, m, y0), q((r0 + r1) / 2 + 0.06, m, y0 - (y0 - y1) * 0.35), q(r1, m, y1), q(r1, -m, y1), q((r0 + r1) / 2 + 0.06, -m, y0 - (y0 - y1) * 0.35)], [c * g, 0.2 * g, s * g], W); }
+}
 // דלת כניסה סגורה: מסגרת בהירה, כנף קרשים וידית, ופנס קיר שמאיר בלילה; arch — ראש חצי עגול
 const door = (p, at, u, w, h, c, arch = false) => {
   const fr = (r, y1, col0, off) => { const S = [[u - r, 0], [u + r, 0]]; if (arch) for (let i = 0; i <= 4; i++) { const t = (i / 4) * PI; S.push([u + Math.cos(t) * r, y1 - r + Math.sin(t) * r]); } else S.push([u + r, y1], [u - r, y1]); p.poly(S.map((q) => [q[0], q[1], at - off]), [0, 0, -1], col0, off > 0.05 ? RIB : P0, S.map((q) => [q[0] * 3, 1])); };
@@ -273,10 +300,10 @@ const MODELS = [
     p.glass('e', 6, 0.9, 2.1, 0.9, 2.3, 1, 1);
     // המגדלון: גוף, חגורה, חלונות סביב וגג מחודד
     p.prism(3.6, -1.2, 2, 2, -0.2, 8.1, 8, w, { lo: 0.84 });
-    p.prism(3.6, -1.2, 2.5, 0, 8.05, 10.6, 8, t, { par: TILE, sharp: true, under: C.under, lo: 0.9 });
+    p.prism(3.6, -1.2, 2.5, 0, 8.05, 9.35, 8, t, { par: TILE, sharp: true, under: C.under, lo: 0.9 });
     const R = 2 * Math.cos(PI / 8);
-    for (const [s, at, c, on] of [['r', -1.2 - R, 3.6, 1], ['e', 3.6 + R, -1.2, 1], ['l', 3.6 - R, -1.2, 0], ['s', -1.2 + R, 3.6, 1]]) p.glass(s, at, c - 0.5, c + 0.5, 6.35, 7.75, 1, on, true);
-    p.glass('r', -1.2 - R, 3.1, 4.1, 3, 5, 1, 1, true);
+    for (const [s, at, c, on] of [['r', -1.2 - R, 3.6, 1], ['e', 3.6 + R, -1.2, 1], ['l', 3.6 - R, -1.2, 0], ['s', -1.2 + R, 3.6, 1]]) p.glass(s, at, c - 0.62, c + 0.62, 6.2, 7.6, 1, on);
+    p.glass('r', -1.2 - R, 2.95, 4.25, 3.1, 4.9, 1, 1);
     // כניסה עם גגון רעפים על שני עמודים
     p.box(-3.2, 0, -3.7, -2.3, 2.65, 2.85, C.white, { f: 'rleb' });
     p.poly([[-3.4, 2.85, -3.9], [0.2, 2.85, -3.9], [0.2, 3.6, -2.3], [-3.4, 3.6, -2.3]], [0, 1, -1], t, TILE, [[0, 0], [3.6, 0], [3.6, 1.8], [0, 1.8]]);
@@ -342,35 +369,52 @@ const MODELS = [
     p.glass('r', -2.7, -4.6, -0.6, 3.6, 5.4, 2, 1); p.glass('r', -2.7, 0.4, 2.8, 4.5, 5.4, 1, 0);
     p.glass('l', -5, -1.6, 1.4, 3.5, 5.6, 1, 1); p.glass('e', 5.3, -1.2, 1.2, 0.9, 2.5, 1, 1); p.glass('e', 3.4, -1.4, 1.2, 3.6, 5.6, 1, 0);
   },
-  // 6 — קצה הענף: ארמון עם אגפים, אכסדרה אל הים; סגנון 0 — רעפים ומגדלון, 1 — מודרני
+  // 6 — קצה הענף: ארמון עם אגפים, אכסדרה אל הים; סגנון 0 — ארמון על הים (r9-homes: אכסדרת עמודים, מרפסת רחבה, מעקות וגג נמוך), 1 — מודרני
   function palace(p, L) {
     const w = L.wall, t = L.roof, M = L.style === 1;
+    const win = (side, at, a, b, y0, y1, n, on) => { if (!M) p.panel(side, at, a - 0.16, b + 0.16, y0 - 0.16, y1 + 0.18, C.trav, P0, 0, 0.02); p.glass(side, at, a, b, y0, y1, n, on); };
     p.box(-4.2, 4.2, -4, 3.6, -0.2, 7, w, { f: 'rsle', em: 0.4 });
     for (const s of [-1, 1]) {
-      const a = s < 0 ? -8.2 : 4.2, b = s < 0 ? -4.2 : 8.2;
+      const a = s < 0 ? -8.2 : 4.2, b = s < 0 ? -4.2 : 8.2, o = s < 0 ? 'l' : 'e';
       p.box(a, b, -3, 3, -0.2, 3.8, w, { f: s < 0 ? 'rsl' : 'rse', em: 0.4 });
-      if (M) p.box(a - (s < 0 ? 0.25 : 0), b + (s < 0 ? 0 : 0.25), -3.25, 4, 3.8, 4.1, C.white, { f: 'rsletb', top: L.roof, bot: C.wood }); else p.hip(a, b, -3, 3, 3.8, 1.5, t, 0.45);
-      p.glass('s', 3, a + 0.4, b - 0.4, 0.1, 3, 2, 1); p.glass(s < 0 ? 'l' : 'e', s * 8.2, -1.2, 1.2, 0.8, 2.9, 1, s > 0); p.glass(s < 0 ? 'l' : 'e', s * 4.2, -1, 1, 5.2, 6.5, 1, 1);
-      for (const u of [-1, 1]) p.glass('r', -3, (a + b) / 2 + u - 0.45, (a + b) / 2 + u + 0.45, 0.8, 2.9, 1, u > 0, !M);
+      if (M) p.box(a - (s < 0 ? 0.25 : 0), b + (s < 0 ? 0 : 0.25), -3.25, 4, 3.8, 4.1, C.white, { f: 'rsletb', top: L.roof, bot: C.wood });
+      else { // האגף: כרכוב, מרפסת גג ומעקה עמודונים
+        const c = a - (s < 0 ? 0.3 : 0), d = b + (s < 0 ? 0 : 0.3), e = s * 8.35;
+        p.box(c, d, -3.3, 3.3, 3.8, 4.06, C.white, { f: 'rsletb', top: C.trav, bot: C.under });
+        rail(p, c + 0.12, -3.15, d - 0.12, -3.15, 4.06); rail(p, c + 0.12, 3.15, d - 0.12, 3.15, 4.06); rail(p, e, -3.15, e, 3.15, 4.06);
+        for (const v of [-3.15, 3.15]) urn(p, e, v, 5);
+      }
+      p.glass('s', 3, a + 0.4, b - 0.4, 0.1, 3, 2, 1); p.glass(o, s * 8.2, -1.2, 1.2, 0.8, 2.9, 1, s > 0); p.glass(o, s * 4.2, -1, 1, 5.2, 6.5, 1, 1);
+      if (M) for (const u of [-1, 1]) p.glass('r', -3, (a + b) / 2 + u - 0.45, (a + b) / 2 + u + 0.45, 0.8, 2.9, 1, u > 0); else win('r', -3, (a + b) / 2 - 1.3, (a + b) / 2 + 1.3, 0.75, 2.95, 2, s > 0);
     }
     if (M) { p.box(-5.2, 5.2, -4.6, 5, 7, 7.28, C.white, { f: 'rsletb', top: L.roof, bot: C.wood }); p.box(-1.7, -0.9, -4.5, 2, -0.2, 8.2, L.acc, { f: 'rslet', em: 0.5 }); } else {
-      p.hip(-4.2, 4.2, -4, 3.6, 7, 2.1, t, 0.6);
-      p.box(-0.9, 0.9, -1.1, 0.7, 8.4, 10.2, w, { f: 'rsle', lo: 0.95 }); p.hip(-0.9, 0.9, -1.1, 0.7, 10.2, 0.9, t, 0.3);
-      for (const s of ['r', 's']) p.glass(s, s === 'r' ? -1.1 : 0.7, -0.5, 0.5, 9.05, 10, 1, 1, true);
+      // כרכוב כפול, מעקה סביב הגג וגג רעפים נמוך מאחוריו
+      p.box(-4.4, 4.4, -4.2, 3.8, 6.72, 6.9, C.trav, { f: 'rsleb' });
+      p.box(-4.75, 4.75, -4.55, 4.15, 6.95, 7.25, C.white, { f: 'rsletb', top: C.trav, bot: C.under });
+      for (const v of [-4.38, 3.98]) rail(p, -4.58, v, 4.58, v, 7.25); for (const u of [-4.58, 4.58]) { rail(p, u, -4.38, u, 3.98, 7.25); for (const v of [-4.38, 3.98]) urn(p, u, v, 8.2); }
+      p.hip(-3.1, 3.1, -2.9, 2.5, 7.5, 1.05, t, 0.35, 'rsle');
     }
     // האכסדרה: עמודים, גג־מרפסת ומעקה
     p.box(-4.6, 4.6, 3.6, 5.45, 3.6, 3.9, C.white, { f: 'sletb', top: C.trav });
     for (let i = 0; i < 5; i++) p.prism(-4.2 + i * 2.1, 5.05, 0.2, 0.17, 0, 3.6, 6, C.white, { lo: 0.88 });
-    p.wall(-4.6, 5.4, 4.6, 5.4, 3.9, 4.8, [0, 0, 1], M ? C.rail : C.white, { lo: 0.86 }); p.wall(-4.6, 5.4, 4.6, 5.4, 3.9, 4.8, [0, 0, -1], C.cream);
+    if (M) { p.wall(-4.6, 5.4, 4.6, 5.4, 3.9, 4.8, [0, 0, 1], C.rail, { lo: 0.86 }); p.wall(-4.6, 5.4, 4.6, 5.4, 3.9, 4.8, [0, 0, -1], C.cream); }
+    else { rail(p, -4.5, 5.33, 4.5, 5.33, 3.9); for (const u of [-4.5, 4.5]) rail(p, u, 3.6, u, 5.33, 3.9); }
     p.glass('s', 3.6, -3.9, 3.9, 0.1, 3.3, 3, 1);
-    if (M) p.glass('s', 3.6, -3.9, 3.9, 4, 6.8, 3, 1); else for (const a of [-2.7, 0, 2.7]) p.glass('s', 3.6, a - 0.85, a + 0.85, 4, 6.5, 1, 1, true);
-    // הכניסה: שני עמודים גבוהים וגמלון (או גגון דק)
-    const y = M ? 3.4 : 5;
-    for (const u of [-1.9, 1.9]) p.prism(u + (M ? 0.6 : 0), -5.1, 0.22, 0.19, 0, y, 6, C.white, { lo: 0.88 });
-    if (M) p.box(-0.9, 2.9, -5.4, -4, y, y + 0.22, C.white, { f: 'rletb' }); else p.gable(-2.2, 2.2, -5.4, -4, y, 1.1, t, w, 'v', 0.15);
+    p.glass('s', 3.6, -3.9, 3.9, 4, M ? 6.8 : 6.4, 3, 1);
+    // הכניסה: אכסדרת עמודים ומעליה מרפסת רחבה (או גגון דק)
+    if (M) { for (const u of [-1.3, 2.5]) p.prism(u, -5.1, 0.22, 0.19, 0, 3.4, 6, C.white, { lo: 0.88 }); p.box(-0.9, 2.9, -5.4, -4, 3.4, 3.62, C.white, { f: 'rletb' }); } else {
+      for (const u of [-4, -1.75, 1.75, 4]) {
+        p.box(u - 0.32, u + 0.32, -5.77, -5.13, -0.1, 0.32, C.trav, { f: 'rslet' });
+        p.prism(u, -5.45, 0.24, 0.2, 0.32, 3.22, 10, C.white, { lo: 0.9 });
+        p.box(u - 0.3, u + 0.3, -5.75, -5.15, 3.2, 3.45, C.white, { f: 'rsleb' });
+      }
+      p.box(-4.5, 4.5, -5.95, -4, 3.45, 3.8, C.white, { f: 'rletb', top: C.trav, bot: C.under, em: 0.5 });
+      rail(p, -4.36, -5.82, 4.36, -5.82, 3.8); for (const u of [-4.36, 4.36]) { rail(p, u, -5.82, u, -4, 3.8); urn(p, u, -5.82, 4.75); }
+      p.flat(-4.4, 4.4, -5.9, -4, 0.08, C.trav);
+    }
     door(p, -4, M ? 1 : 0, 1.7, 2.9, C.wood);
-    if (!M) p.glass('r', -4, -0.7, 0.7, 3.5, 4.9, 1, 1);
-    for (const a of [-3.1, 3.1]) p.glass('r', -4, a - 0.5, a + 0.5, 4.3, 6.1, 1, 1, !M);
+    if (M) for (const a of [-3.1, 3.1]) p.glass('r', -4, a - 0.5, a + 0.5, 4.3, 6.1, 1, 1);
+    else { win('r', -4, -1.15, 1.15, 3.95, 6.3, 2, 1); for (const a of [-2.95, 2.95]) win('r', -4, a - 0.8, a + 0.8, 3.95, 6.3, 1, 1); for (const a of [-2.95, 2.95]) win('r', -4, a - 0.75, a + 0.75, 0.75, 2.8, 1, a > 0); }
   },
 ];
 // הכניסה של כל דגם (u), והקצה האחורי של הבית
@@ -441,10 +485,13 @@ function yard(p, v, L, hasDock, tip) {
   for (const [a, b] of [...gaps, [E, E]]) { if (a - u > 1.2) { if (wallFront) { p.box(u, Math.min(a, E), H0, H0 + 0.3, -0.1, 0.75, C.white, { f: 'rlet', lo: 0.85, em: 0.35 }); } else p.hedge(u, Math.min(a, E), H0, H0 + 0.6, 1.05); } u = Math.max(u, b); }
   for (const s of [-1, 1]) { const q = eu + s * (gw + 0.14), z = H0 + 0.25; p.box(q - 0.18, q + 0.18, z - 0.18, z + 0.18, -0.1, 1.35, wallFront ? L.acc : L.wall, { f: 'rle' }); p.prism(q, z, 0.3, 0, 1.35, 1.68, 4, C.lamp, { par: LAMP, lo: 1, sharp: true, }); }
   // שער הגינה: שתי כנפי עץ סגורות, קורה ומנעול
-  { const G = gateOf(L, tip), z = G.v, wd = L.modern ? L.acc : C.wood; p.box(G.u - G.w - 0.02, G.u - 0.015, z - 0.04, z + 0.04, 0.14, 1.12, wd, { f: 'rst', lo: 0.8 }); p.box(G.u + 0.015, G.u + G.w + 0.02, z - 0.04, z + 0.04, 0.14, 1.12, wd, { f: 'rst', lo: 0.8 }); p.panel('r', z - 0.04, G.u - G.w, G.u + G.w, 0.82, 0.92, mul(wd, 0.7), P0, 0, 0.012); p.panel('r', z - 0.04, G.u - 0.09, G.u + 0.09, 0.6, 0.78, C.sun, P0, 0, 0.03); }
+  // בית שקונים (shared/homes.js): השער פתוח, שתי הכנפיים צמודות לשביל
+  if (OPEN_LOTS.has(v.id)) { const G = gateOf(L, tip), z = G.v, wd = L.modern ? L.acc : C.wood; for (const s of [-1, 1]) { const u = G.u + s * (G.w - 0.02); p.box(u - 0.04, u + 0.04, z, z + G.w - 0.05, 0.14, 1.12, wd, { f: 'rslet', lo: 0.8 }); } }
+  else { const G = gateOf(L, tip), z = G.v, wd = L.modern ? L.acc : C.wood; p.box(G.u - G.w - 0.02, G.u - 0.015, z - 0.04, z + 0.04, 0.14, 1.12, wd, { f: 'rst', lo: 0.8 }); p.box(G.u + 0.015, G.u + G.w + 0.02, z - 0.04, z + 0.04, 0.14, 1.12, wd, { f: 'rst', lo: 0.8 }); p.panel('r', z - 0.04, G.u - G.w, G.u + G.w, 0.82, 0.92, mul(wd, 0.7), P0, 0, 0.012); p.panel('r', z - 0.04, G.u - 0.09, G.u + 0.09, 0.6, 0.78, C.sun, P0, 0, 0.03); }
   // צמחים: ברושים (סגנון קלאסי) או שיחים מעוגלים, ובוגנוויליה על הקיר
   const e2 = tip ? 7.6 : 5.9;
-  if (!L.modern) { for (const q of tip ? [-7.4, 7.4, -5.6, 5.6] : [-e2, eu + 1.75]) p.prism(q, tip ? -4 : -3.75, 0.42, 0, 0, 3.6 + L.r(q | 0) * 0.8, 4, C.cyp, { lo: 0.75 }); } else p.bush(-e2 + 0.5, -4.1, 0.75, 1.3, C.hedgeL);
+  if (tip && !L.modern) { for (const [q, z, h] of [[-9.9, -4.4, 6.6], [9.9, -4.4, 6.9], [-6.1, -5.1, 5.3], [6.1, -5.1, 5.0]]) palmTree(p, q, z, h, q < 0 ? 1 : -1); fountain(p); for (const q of [-7.4, 7.4]) p.bush(q, -4, 0.7, 0.95, q < 0 ? C.pink : C.pinkL); }
+  else if (!L.modern) { for (const q of [-e2, eu + 1.75]) p.prism(q, -3.75, 0.42, 0, 0, 3.6 + L.r(q | 0) * 0.8, 4, C.cyp, { lo: 0.75 }); } else p.bush(-e2 + 0.5, -4.1, 0.75, 1.3, C.hedgeL);
   if (L.r(17) < 0.6) p.bush(-T.u - 0.35, T.v0 + 0.5, 0.75, 1.15, L.r(14) < 0.6 ? C.pink : C.hedge, 0.05);
   if (L.r(15) < 0.2) p.bush(eu - 1.6, tip ? -5.2 : -4.15, 0.6, 1.05, L.r(16) < 0.5 ? C.pinkL : C.hedgeL);
 }

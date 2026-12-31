@@ -29,7 +29,9 @@ export function back() {
 /** השחקן על האונייה: בפעם הבאה שהיא יוצאת — הפלגה קצרה ולא הים הפתוח */
 export function aboard(on) { const s = ship(); if (s) s.tour = !!on; }
 /** מפליגים בעוד sec שניות */
-export function depart(sec = CALL) { const s = ship(); if (!s || phase(s).kind !== 'dock') return false; phase(s).t = Math.min(phase(s).t, s.t + Math.max(sec, 14)); phase(s).hold = 150; return true; }
+export function depart(sec = CALL, hold = 150) { const s = ship(); if (!s || phase(s).kind !== 'dock') return false; phase(s).t = Math.min(phase(s).t, s.t + Math.max(sec, 14)); phase(s).hold = hold; return true; }
+/** משימה (m53): האונייה ברציף, ומחכה עוד sec שניות לפחות. הייתה בים — עוגנת עכשיו (קוראים רק כשהשחקן רחוק) */
+export function berth(sec = 240, force) { const s = ship(); if (!s) return false; if (phase(s).kind !== 'dock') { if (!force) return false; s.ph = 1; s.s = s.t = s.v = s.vs = s.off = s.psi = s.rud = 0; } phase(s).t = Math.max(phase(s).t, s.t + sec); return true; }
 /** חוזרים מיד לרציף: האונייה כמעט צמודה, והעגינה נגמרת מול העיניים */
 export function skip() { const s = ship(); if (!s || !phase(s).tour) return false; const L = phase(s).path.L; s.s = Math.max(s.s, L - 9); s.v = s.vs = 0.8; s.off = s.psi = s.rud = 0; return true; }
 /** ההגה: ‎-1 (שמאלה) … 1 (ימינה) */

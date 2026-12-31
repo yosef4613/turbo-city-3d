@@ -11,8 +11,10 @@ import { BAY_L, BAY_W } from '../../../shared/parking.js';
 import { DRIVE } from '../../../shared/villa_cars.js';
 import { CARS } from './parked_data.js';
 import { LINEUPS } from '../../../shared/dealer.js';
-import { HI, carPart, showPart } from './parked_kinds.js';
+import { HEAVY, HI, carPart, showPart } from './parked_kinds.js';
 import { BIG, FLEET, createYard } from './yard_cars.js';
+import { hospitalCars } from '../../../shared/hospital_grounds.js';
+import { trailerPart } from '../depots/trailers.js';
 import { PARK_PLATES, parkPlate } from '../../vehicles/plates.js';
 
 export const CLS_CAR = 7;
@@ -36,13 +38,13 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
   const kindFor = (t) => {
     const mid = kindOf('parked:' + t, () => carPart(t, true, P)), hi = HI.has(t);
     if (set.lod[mid] == null) set.setLod(mid, kindOf('parked-far:' + t, () => carPart(t, false, P)), hi ? 24 : BIG.has(t) ? 90 : 36, hi);
-    if (hi) return mid;
+    if (hi || HEAVY.has(t)) return mid;
     const top = kindOf('parked-hi:' + t, () => carPart(t, 'hi', P));
     if (set.lod[top] == null) set.setLod(top, mid, 10, true);
     return top;
   };
   // ברחוב — המקומות המסומנים על הכביש; בחניונים ובחצרות — המקומות מהנתונים (world.spawns.parked)
-  const list = (net.bays || []).map((b) => ({ x: b.x, z: b.z, heading: 0, bay: b })).concat((world.spawns && world.spawns.parked) || [], SERVICE);
+  const list = (net.bays || []).map((b) => ({ x: b.x, z: b.z, heading: 0, bay: b })).concat((world.spawns && world.spawns.parked) || [], SERVICE, hospitalCars(world)); // בסוף, כדי שהמספרים (והצבעים) של כל השאר לא יזוזו
   const slots = [], st = { slots: 0, street: 0, lot: 0, skip: {} };
   const no = (why) => { st.skip[why] = (st.skip[why] || 0) + 1; };
   const FP = net.FP;
@@ -76,7 +78,7 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
   const taken = [];
   list.forEach((p, id) => {
     const d = env.district(p.x, p.z);
-    if (d === 'port_airport') return no('שדה התעופה (מצייר בעצמו)');
+    if (d === 'port_airport' && !p.place) return no('שדה התעופה (מצייר בעצמו)');
     let best = null, bd = 1e9;
     for (const [q, i] of grid.get(Math.floor(p.x / C) * 100003 + Math.floor(p.z / C)) || []) {
       const a = q.draw[i], b = q.draw[i + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
@@ -127,10 +129,10 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
       }
       ci = best;
     }
-    const hex = c.col[ci];
+    const hex = p.color || c.col[ci];
     const k = kindFor(t), pn = Math.floor(hash1(id * 61 + 29) * PARK_PLATES), tint = col(hex);
     tint[2] += pn * 2; // מספר הלוחית, ארוז בצבע המופע (pull.js)
-    const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: p.type ? -1 : hash1(id * 53 + 11), plate: parkPlate(pn), item: set.add(k, M, tint, CLS_CAR, true), on: true, vid: null, gone: false, held: false, bay: p.bay ? p.bay.q.e.id : null, villa: p.villa ?? null, k: p.k || 0 };
+    const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: p.type ? -1 : hash1(id * 53 + 11), plate: parkPlate(pn), item: set.add(k, M, tint, CLS_CAR, true), on: true, vid: null, gone: false, held: false, bay: p.bay ? p.bay.q.e.id : null, villa: p.villa ?? null, place: p.place || null, k: p.k || 0 };
     slots.push(s); taken.push(s);
     { const k = Math.floor(x / 8) * 100003 + Math.floor(z / 8), l = lotG.get(k); if (l) l.push(s); else lotG.set(k, [s]); }
     if (p.bay) st.street++; else st.lot++;
@@ -138,6 +140,12 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
   st.slots = slots.length;
   for (const t of FLEET) kindFor(t); // הצי של טורבו — הסוגים חייבים להירשם לפני finish; הרכבים עצמם מגיעים עם שלבי המוסך
   set.spare = 1500;
+  // (r9-depots) הנגררים שמאחורי ראשי התורן בחניון המשאיות: תפאורה עם אותן רמות פירוט, צבע הארגז מהמופע
+  for (const q of (world.spawns && world.spawns.trailers) || []) {
+    const mid = kindOf('trailer:' + q.body, () => trailerPart(q.body, true, P)); if (set.lod[mid] == null) set.setLod(mid, kindOf('trailer-far:' + q.body, () => trailerPart(q.body, false, P)), 45);
+    const fx = Math.sin(q.heading), fz = -Math.cos(q.heading), Y = (u) => env.H(q.x + fx * u, q.z + fz * u);
+    set.add(mid, basis(q.x, Y(-5) + 0.1, q.z, fx, (Y(0) - Y(-10)) / 10, fz, 0), col(q.color), CLS_CAR, true);
+  }
   // רכבי התצוגה שמאחורי חלונות הראווה (landmarks.js: vitrine) — תפאורה בלבד: לא נפגעים ולא נכנסים אליהם
   // day — תצוגה שמתחלפת כל יום (סוכנות הרכב): רק של היום מוצגת. lot — עומד בחוץ למכירה: הדגם של הרחוב, באור היום ועם צל
   const daily = [];
@@ -237,7 +245,7 @@ function runtime(slots, set, env, daily = []) {
       if (Math.abs(v.speed) < 0.6 || (v.x - pos.x) ** 2 + (v.z - pos.z) ** 2 > 14400) continue;
       // ארבע נקודות לאורך הדרך של ~0.4 שניות הקרובות, עם חצי רוחב הרכב ומרווח להחלקה
       const S = Math.sin(v.heading) * Math.sign(v.speed), Co = -Math.cos(v.heading) * Math.sign(v.speed), far = 2.4 + Math.abs(v.speed) * 0.4;
-      around(v.x + S * far * 0.5, v.z + Co * far * 0.5, far * 0.5 + 4, (s) => {
+      around(v.x + S * far * 0.5, v.z + Co * far * 0.5, far * 0.5 + 7, (s) => {
         if (!s.on && !s.vid) return;
         for (let k = 0; k <= 4; k++) { const e = -1.6 + ((far + 1.6) * k) / 4; if (rectD(s, v.x + S * e, v.z + Co * e) < 1.3) { s.hot = tick; activate(V, s); return; } }
       });
@@ -245,7 +253,7 @@ function runtime(slots, set, env, daily = []) {
     if (foot) {
       // LOOK_N הקרובים (מי שכבר מוחלף — קודם, עם מרווח, בלי הלוך ושוב). הדגם המלא עוד נבנה ב-Worker — מחכים לו, בלי להראות בינתיים את הרחוק
       near.length = 0;
-      around(pos.x, pos.z, LOOK + 5, (s) => { if ((s.on && !s.vid) || (s.vid && s.look && !s.moved)) { s.fd = rectD(s, pos.x, pos.z); if (s.fd < (s.vid ? LOOK + 2 : LOOK)) near.push(s); } });
+      around(pos.x, pos.z, LOOK + 7, (s) => { if ((s.on && !s.vid) || (s.vid && s.look && !s.moved)) { s.fd = rectD(s, pos.x, pos.z); if (s.fd < (s.vid ? LOOK + 2 : LOOK)) near.push(s); } });
       near.sort(nearer);
       for (let i = 0; i < near.length; i++) {
         const s = near[i];
@@ -259,7 +267,7 @@ function runtime(slots, set, env, daily = []) {
       for (let n = 0; n < vlist.length; n++) {
         const v = vlist[n];
         if ((v.x - pos.x) ** 2 + (v.z - pos.z) ** 2 > 40000 || Math.abs(v.speed) > 1 || (v.driver === 'player' && FV.alt > 4)) continue;
-        around(v.x, v.z, 6, (s) => { if (s.on && !s.vid && rectD(s, v.x, v.z) < 0.7) { show(s, false); s.gone = true; } });
+        around(v.x, v.z, 7, (s) => { if (s.on && !s.vid && rectD(s, v.x, v.z) < 0.7) { show(s, false); s.gone = true; } });
       }
       for (let i = live.length - 1; i >= 0; i--) {
         const s = live[i], g = V.get(s.vid);
@@ -297,8 +305,8 @@ function runtime(slots, set, env, daily = []) {
       return n;
     },
     // (r8-life) אירוע ברחוב: המקום מתפנה עד שמחזירים אותו (hold false). מקום שכבר יש בו רכב אמיתי — false
-    hold(s, on) {
-      if (!on) { if (s.held) { s.held = false; s.gone = true; } return true; }
+    hold(s, on, now) { // now — חוזר מיד, גם ליד השחקן (אוטובוס שחנה כאן לעיניו: systems/depots)
+      if (!on) { if (s.held) { s.held = false; s.gone = true; if (now) { s.gone = false; show(s, true); } } return true; }
       if (s.vid || s.tv || s.r >= 2) return false; // tv = רכב שהשחקן השאיר כאן (left.js)
       s.held = true; show(s, false); return true;
     },

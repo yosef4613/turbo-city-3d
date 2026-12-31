@@ -28,7 +28,7 @@ const CH_DIR = path.join(ROOT, 'src/systems/missions/actions');
 registerHooks({ load: (url, c, next) => (url.endsWith('.json') ? { format: 'module', shortCircuit: true, source: 'export default ' + fs.readFileSync(new URL(url), 'utf8') } : next(url, c)) });
 const STORY_TYPES = [...BASE_TYPES];
 for (const f of fs.readdirSync(CH_DIR).filter((x) => /^ch\d.*\.js$/.test(x) && x !== 'ch34_kit.js')) STORY_TYPES.push(...Object.keys((await import(path.join(CH_DIR, f))).HANDLERS || {}));
-const FOOT_ACT = new Set(['take', 'put', 'cable', 'give', 'open', 'search', 'peek']); // פעולות שניגשים אליהן ברגל — גם כניסה לבניין ברחבה (הקניון)
+const FOOT_ACT = new Set(['take', 'put', 'cable', 'give', 'open', 'search', 'peek', 'show']); // פעולות שניגשים אליהן ברגל — גם כניסה לבניין ברחבה (הקניון)
 
 const argv = process.argv.slice(2);
 const ONLY = (argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
@@ -48,11 +48,12 @@ if (run('a')) {
   const side = readJson('data/story/side.json');
   const ACTIONS = new Set(['say', 'msg', 'call', 'radio', 'money', 'unlock', 'set_flag']);
   const KINDS = new Set(['call', 'msg', 'radio', 'scene']);
-  let n = 0, badType = [], badAct = [], badChar = [], badLine = [], badPoi = [], badPlace = [], badKind = [];
+  let n = 0, n9 = 0, badType = [], badAct = [], badChar = [], badLine = [], badPoi = [], badPlace = [], badKind = [];
   const ids = new Set();
   for (const ch of chapters) {
-    const j = readJson(ch.file);
-    for (const m of j.missions) {
+    // פרק שנכתב בכמה קבצים (files): קובץ שעוד לא קיים — מדלגים, כמו story.js
+    const all = [ch.file, ...(ch.files || [])].flatMap((f) => { try { return readJson(f).missions; } catch (e) { if (f === ch.file || fs.existsSync(path.join(ROOT, f))) throw e; return []; } }); if (ch.num === 9) n9 = all.length;
+    for (const m of all) {
       n++;
       ids.add(m.id);
       for (const a of m.start.after || []) if (!ch || !a.match(/^m\d\d$/)) badType.push(m.id + ' after ' + a);
@@ -90,7 +91,7 @@ if (run('a')) {
     if (!chars.has(l.char)) badChar.push(l.id + ':' + l.char);
     if (!queue.has(l.id)) badLine.push(l.id);
   }
-  ok('42 משימות בשמונה פרקים', n === 42 && chapters.length === 8, `${n} משימות`);
+  { const listed = chapters.flatMap((c) => c.missions), gone = listed.filter((id) => !ids.has(id)), odd = [...ids].filter((id) => !listed.includes(id)); ok('56 משימות בתשעה פרקים: פרקים 1–8 שלמים (42), ובפרק 9 רק מה שברשימה', chapters.length === 9 && listed.length === 56 && n - n9 === 42 && !odd.length && gone.every((id) => +id.slice(1) >= 43), `${n} כתובות${gone.length ? ' · עוד לא כתובות: ' + gone.join(', ') : ''}${odd.length ? ' · לא ברשימה: ' + odd.join(', ') : ''}`); }
   ok('כל סוגי השלבים מוכרים למנוע', !badType.length, badType.join(', '));
   ok('כל הפעולות מוכרות (msg/call/radio/money/unlock/set_flag)', !badAct.length, badAct.join(', '));
   ok('כל סוגי קבוצות השורות מוכרים', !badKind.length, badKind.join(', '));
@@ -146,7 +147,7 @@ if (needBrowser) {
       const st0 = await page.evaluate(() => window.__TC3D.statuses().missions);
       ok('המערכת המלאה עלתה (ok)', st0 === 'ok', st0);
       let ids = await page.evaluate(() => window.__TC3D.api('missions').list().filter((m) => m.kind === 'story').map((m) => m.id));
-      ok('list() — 42 משימות סיפור', ids.length === 42, ids.length + '');
+      { const want = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story/chapters.json'), 'utf8')).chapters.reduce((n, c) => n + [c.file, ...(c.files || [])].reduce((a, f) => { try { return a + JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')).missions.length; } catch { return a; } }, 0), 0); ok('list() — כל משימות הסיפור שבנתונים', ids.length === want, `${ids.length} / ${want}`); }
       ids = ids.filter((id) => id <= 'm30'); // פרק 7 הוא משחקונים במקשים: tests/missions/ch7_play.mjs
       const IDS = (argv.find((a) => a.startsWith('--ids=')) || '').slice(6).split(',').filter(Boolean);
       if (IDS.length) ids = IDS;

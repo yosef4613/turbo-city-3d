@@ -670,6 +670,33 @@
      }
     },
     {
+     "id": "m41.s1b",
+     "type": "show",
+     "stage": "m41_fetch",
+     "events": ["ui:choice", "fishing:landed", "fishing:lost", "fishing:stop"],
+     "hint": "הבא שני דברים מתוך ארבעה",
+     "at": {"x": 1333, "z": 1849, "label": "המשאית לצפון"},
+     "quiet": true,
+     "help": "ארבעה בעיר ביקשו לתת, ויש מקום לשניים. בחר לאן לנסוע, קח את הדבר, ושים אותו ברכב. ליד הדרך עומד טנדר, אם אין לך רכב.",
+     "talk": {
+      "ask": {"kind": "scene", "lines": [{"id": "m41.53", "char": "yaakov", "text": "רגע! עוד ארבעה רוצים לתת, ואין להם איך להביא. המשק, הטיילת, אי הדקל והרכבת."}, {"id": "m41.54", "char": "yosef", "text": "ארבעה? המשאית תתפוצץ."}, {"id": "m41.55", "char": "yaakov", "text": "יש מקום לעוד שניים. מדדתי. אתה בוחר, ואני לא אחראי."}, {"id": "m41.56", "char": "yosef", "text": "אז למה מדדת?"}]},
+      "hay_in": {"kind": "scene", "lines": [{"id": "m41.57", "char": "client", "text": "חציר לפרות שלהם, ושמיכות לאנשים. לא להתבלבל.", "name": "חיים מהמשק"}]},
+      "hay_out": {"kind": "scene", "lines": [{"id": "m41.58", "char": "client", "text": "ותגיד להם שהחציר טרי. גם השמיכות.", "name": "חיים מהמשק"}]},
+      "fish_in": {"kind": "scene", "lines": [{"id": "m41.59", "char": "client", "text": "לכפר הנשר? קח חכה. דג אחד שלך, ואני מוסיף עוד חמישה.", "name": "הדייג"}]},
+      "fish_lost": {"kind": "scene", "lines": [{"id": "m41.60", "char": "client", "text": "ברח. גם הוא לא אוהב שלג. עוד פעם!", "name": "הדייג"}]},
+      "fish_out": {"kind": "scene", "lines": [{"id": "m41.61", "char": "client", "text": "הדג שלך למעלה. שיראו שגם אתה עבדת.", "name": "הדייג"}]},
+      "cups_in": {"kind": "scene", "lines": [{"id": "m41.62", "char": "client", "text": "עשרים וארבע כוסות תה, מהיאכטה. תוריד כשהארגז מעל הסימון, ולא מעל המים. כוסות לא יודעות לשחות.", "name": "השייט"}]},
+      "cups_miss": {"kind": "scene", "lines": [{"id": "m41.63", "char": "client", "text": "עוד לא! תן לו להתנדנד עוד פעם.", "name": "השייט"}]},
+      "cups_out": {"kind": "scene", "lines": [{"id": "m41.64", "char": "client", "text": "נחת! אף כוס לא נשברה. הקשבתי.", "name": "השייט"}]},
+      "parcel_in": {"kind": "scene", "lines": [{"id": "m41.65", "char": "client", "text": "הרכבת הביאה ארבע חבילות. אחת לכפר הנשר, והשאר רק נשמעות ככה. תקרא טוב.", "name": "פקיד המסוף"}]},
+      "bad_cafe": {"kind": "scene", "lines": [{"id": "m41.66", "char": "client", "text": "זה בית קפה. גם הם מחכים, אבל בישיבה.", "name": "פקיד המסוף"}]},
+      "bad_tiger": {"kind": "scene", "lines": [{"id": "m41.67", "char": "client", "text": "נמר. שם לא מחכים לך. שם רודפים.", "name": "פקיד המסוף"}]},
+      "bad_bridge": {"kind": "scene", "lines": [{"id": "m41.68", "char": "client", "text": "כמעט! אות אחת, והחבילה הייתה נוסעת לדרום.", "name": "פקיד המסוף"}]},
+      "parcel_out": {"kind": "scene", "lines": [{"id": "m41.69", "char": "client", "text": "זו היא. תחתום פה. ופה. סתם, מספיק פעם אחת.", "name": "פקיד המסוף"}]},
+      "both": {"kind": "radio", "lines": [{"id": "m41.70", "char": "yaakov", "text": "שניים! תחזור לשוק מהר, לפני שמישהו ייתן עוד משהו.", "note": "בטלפון"}]}
+     }
+    },
+    {
      "id": "m41.s2",
      "type": "show",
      "stage": "m41_load",
@@ -694,6 +721,10 @@
       "no_heavy": {"kind": "scene", "lines": [{"id": "m41.21", "char": "shabtai", "text": "זה כבד יותר ממה שמתחתיו. חישבתי. מה שלמטה יצטער."}]},
       "no_gap": {"kind": "scene", "lines": [{"id": "m41.22", "char": "yaakov", "text": "זה עומד על רגל אחת. גם אני, אבל אני רגיל."}]},
       "no_high": {"kind": "scene", "lines": [{"id": "m41.23", "char": "yaakov", "text": "יותר גבוה מזה, וזה כבר בניין. צריך אישור."}]},
+      "f_hay": {"kind": "scene", "lines": [{"id": "m41.71", "char": "shabtai", "text": "חציר ושמיכות. סוף־סוף משהו שנופל בשקט."}]},
+      "f_fish": {"kind": "scene", "lines": [{"id": "m41.72", "char": "yaakov", "text": "הדגים. רשמתי אותם בתור נוסעים."}]},
+      "f_cups": {"kind": "scene", "lines": [{"id": "m41.73", "char": "shabtai", "text": "כוסות. תניח אותן כמו שהיית רוצה שיניחו אותך."}]},
+      "f_parcel": {"kind": "scene", "lines": [{"id": "m41.74", "char": "yaakov", "text": "כתוב עליה \"לא לפתוח\". אני לא פותח. אני רק שואל."}]},
       "tilt": {"kind": "scene", "lines": [{"id": "m41.24", "char": "shabtai", "text": "הבועה ברחה. ככה, כשתגיע לגשר, המשאית תמשיך לאגם."}]},
       "end": {
        "kind": "scene",

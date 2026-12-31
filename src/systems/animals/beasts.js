@@ -1,23 +1,27 @@
 // בעלי החיים — הולכי על ארבע: בונה אחד (quad) לפי טבלת חתכים, והחתול והכלב של העיר. תנוחה A — עומד/הולך, B — יושב.
 // הטבלאות: [z, y, חצי עובי במישור הצד, חצי רוחב, x].
-import { Body, RIG, FIX, COAT, ss, hash, hex, faceZ } from './kit.js';
+import { Body, RIG, FIX, COAT, ss, hash, hex, faceZ, isThin } from './kit.js';
+import { sculpt } from './sculpt.js';
 
 /**
  * S: { body, bodyB, neck, neckB, head, dHead, fore, foreB, hind, hindB, tail, tailB, tailHintB, piv, coat(u, d, p, חלק) → [פסים, לבן, הצללה],
+ *      headShape — חתך הראש (heads.js),
+ *      sculpt — (r8-herd) { k, muscles, ao, … }: שרירים ומפרקים, ומיזוג חלק בין החלקים (sculpt.js),
  *      paw — צבע הכף (קבוע) או null, wag — מהירות הזנב, lick — היסט הכף בליקוק, extra(m, hd) — אוזניים, עיניים, חוטם… }
  */
 export function quad(S, name) {
   const m = new Body(), coat = (part) => (u, d, p) => [...S.coat(u, d, p, part), COAT];
   const cap = (T) => { const a = T[0], b = T[T.length - 1], e = (s, d) => [s[0] + d, s[1], 0.001, 0.001, s[4] || 0], o = T.slice(); if (Math.max(a[2], a[3]) > 0.03) o.unshift(e(a, -0.004)); if (Math.max(b[2], b[3]) > 0.03) o.push(e(b, 0.004)); return o; }, A0 = cap(S.body), same = A0.length === S.body.length; // (r8-safari) בלי חור בקצה הגוף
-  m.loft(A0, { n: S.nBody || 14, B: same ? S.bodyB : S.bodyB && cap(S.bodyB), col: coat('body'), bump: S.bump });
-  m.loft(S.neck, { n: S.nNeck || 12, B: S.neckB, col: coat('neck'), piv: S.piv, rig: (u) => [RIG.head, ss(-0.1, 0.9, u), 0, 0], bump: S.neckBump });
+  const parts = [], part = (name, A, B, fn) => { const s = m.n; fn(); parts.push({ name, s, e: m.n, A, B: B || A, ...(S.sculpt && S.sculpt.part && S.sculpt.part[name]) }); };
+  part('body', A0, same ? S.bodyB : S.bodyB && cap(S.bodyB), () => m.loft(A0, { n: S.nBody || 14, B: same ? S.bodyB : S.bodyB && cap(S.bodyB), col: coat('body'), bump: S.bump }));
+  part('neck', S.neck, S.neckB, () => m.loft(S.neck, { n: S.nNeck || 12, B: S.neckB, col: coat('neck'), piv: S.piv, rig: (u) => [RIG.head, ss(-0.1, 0.9, u), 0, 0], bump: S.neckBump }));
   const d = S.dHead, hd = { piv: S.piv, rig: () => [RIG.head, 1, 0, 0], dB: d }, sh = (T) => T.map((s) => [s[0] + d[2], s[1] + d[1], s[2], s[3], (s[4] || 0) + d[0]]);
   hd.sh = sh;
-  if (S.head) m.loft(S.head, { n: S.nHead || 12, B: sh(S.head), piv: S.piv, rig: hd.rig, col: coat('head'), sq: S.headSq || 0 });
-  const leg = (A, B, part, off) => {
+  if (S.head) part('head', S.head, sh(S.head), () => m.loft(S.head, { n: S.nHead || 12, B: sh(S.head), piv: S.piv, rig: hd.rig, col: coat('head'), sq: S.headSq || 0, shape: S.headShape }));
+  const leg = (A, B, kind, off) => {
     if (S.hoof) { const q = A.length - (S.hoofN || 3), dup = (T) => [...T.slice(0, q), T[q], ...T.slice(q)]; B = dup(B); A = dup(A); } // גבול חד בין הפרווה לפרסה
     const top = A[0][1], rig = (u, i) => [RIG.leg, Math.min(1, Math.max(0, (top - A[i][1]) / top)), off, S.lift ?? 0.85];
-    m.loft(A, { n: S.nLeg || 8, mirror: true, B, offM: Math.PI, rig, col: (u, q, p, i) => (S.hoof && i >= A.length - (S.hoofN || 3) ? [...S.hoof, FIX] : [...S.coat(u, q, p, part), COAT]) });
+    part(kind, A, B, () => m.loft(A, { n: S.nLeg || 8, mirror: true, B, offM: Math.PI, rig, col: (u, q, p, i) => (S.hoof && i >= A.length - (S.hoofN || 3) ? [...S.hoof, FIX] : [...S.coat(u, q, p, kind), COAT]) }));
   };
   if (S.lick) { // הכף הימנית בליקוק: רגל נפרדת עם היסט
     const A = S.fore, top = A[0][1], w = (i) => Math.min(1, Math.max(0, (top - A[i][1]) / top)), at = (s) => (T) => T.map((q) => [q[0], q[1], q[2], q[3], q[4] * s]);
@@ -26,6 +30,7 @@ export function quad(S, name) {
   } else leg(S.fore, S.foreB, 'fore', 0);
   leg(S.hind, S.hindB, 'hind', S.gait ?? Math.PI * 0.75);
   if (S.tail) m.loft(S.tail, { n: S.nTail || 7, B: S.tailB, hintB: S.tailHintB, rig: (u) => [RIG.tail, u, S.wag || 2.2, 0], col: coat('tail') });
+  if (S.sculpt && !isThin()) sculpt(m, parts, S.sculpt);
   S.extra(m, hd, coat);
   return m.build(name);
 }
@@ -79,15 +84,17 @@ export function cat() { // גובה הכתף 0.25 מ', אורך הגוף 0.46 מ
   }, 'cat');
 }
 
+/** o.breed (r8-herd 3.5): ‏{ tables(T) — משנה את הטבלאות, dy — כמה הראש והקולר יורדים, k — קנה מידה, coat, ears(m, hd, coat), extra(m, hd, coat), sculpt } — dogs.js */
 export function dog(o = {}) { // כלב בית בינוני (רטריבר): גובה הכתף 0.54 מ'. o.farm — כלב חווה: אוזניים מורמות וזנב שעיר
   const farm = !!o.farm, dark = hex('#1a1614'), tail = farm ? 1.7 : 1.25;
   const HEAD = [[0.33, 0.655, 0.015, 0.015], [0.338, 0.657, 0.052, 0.05], [0.365, 0.662, 0.075, 0.0705], [0.4, 0.662, 0.078, 0.073], [0.435, 0.652, 0.069, 0.064], [0.463, 0.637, 0.053, 0.05], [0.49, 0.626, 0.0425, 0.0405], [0.525, 0.619, 0.0375, 0.0365], [0.558, 0.614, 0.033, 0.0325], [0.577, 0.611, 0.0225, 0.0235], [0.583, 0.61, 0.004, 0.005]];
   const T = (l) => l.map((s) => [s[0], s[1], s[2] * tail, s[3] * tail, s[4] || 0]);
-  return quad({
+  const br = o.breed || null, dy = br ? br.dy || 0 : 0;
+  const S = {
     body: [[-0.345, 0.515, 0.022, 0.022], [-0.33, 0.51, 0.068, 0.058], [-0.29, 0.498, 0.107, 0.086], [-0.21, 0.488, 0.115, 0.098], [-0.1, 0.478, 0.112, 0.102], [0.02, 0.466, 0.124, 0.108], [0.13, 0.463, 0.136, 0.106], [0.215, 0.48, 0.126, 0.094], [0.262, 0.507, 0.092, 0.074], [0.284, 0.53, 0.05, 0.045]],
     bodyB: [[-0.285, 0.1, 0.03, 0.035], [-0.28, 0.115, 0.085, 0.08], [-0.25, 0.155, 0.128, 0.112], [-0.195, 0.23, 0.142, 0.122], [-0.13, 0.31, 0.136, 0.118], [-0.06, 0.385, 0.136, 0.113], [0.0, 0.45, 0.134, 0.106], [0.04, 0.505, 0.118, 0.094], [0.066, 0.55, 0.09, 0.076], [0.082, 0.582, 0.052, 0.048]],
-    neck: [[0.185, 0.51, 0.112, 0.082], [0.245, 0.555, 0.09, 0.071], [0.3, 0.6, 0.077, 0.066], [0.34, 0.638, 0.056, 0.055]],
-    neckB: [[0.008, 0.51, 0.112, 0.087], [0.05, 0.575, 0.091, 0.073], [0.088, 0.635, 0.077, 0.066], [0.114, 0.69, 0.056, 0.055]],
+    neck: [[0.185, 0.505, 0.1, 0.08], [0.245, 0.555, 0.09, 0.071], [0.3, 0.6, 0.075, 0.065], [0.34, 0.638, 0.049, 0.048], [0.37, 0.662, 0.022, 0.022]],
+    neckB: [[0.008, 0.51, 0.099, 0.085], [0.05, 0.575, 0.091, 0.073], [0.088, 0.635, 0.077, 0.066], [0.114, 0.69, 0.049, 0.048], [0.144, 0.714, 0.022, 0.022]],
     head: HEAD, dHead: [0, 0.055, -0.225], piv: [0.55, 0.22, 0.56, 0.035], nHead: 14,
     fore: [[0.195, 0.525, 0.036, 0.012, 0.052], [0.2, 0.47, 0.074, 0.032, 0.063], [0.198, 0.37, 0.058, 0.036, 0.07], [0.182, 0.285, 0.039, 0.03, 0.07], [0.182, 0.18, 0.028, 0.0245, 0.069], [0.186, 0.085, 0.0245, 0.023, 0.068], [0.198, 0.044, 0.031, 0.0285, 0.068], [0.216, 0.02, 0.04, 0.0325, 0.068], [0.221, 0.002, 0.033, 0.027, 0.068]],
     foreB: [[0.0, 0.525, 0.036, 0.012, 0.052], [0.015, 0.47, 0.08, 0.034, 0.063], [0.045, 0.375, 0.06, 0.038, 0.07], [0.06, 0.288, 0.04, 0.031, 0.068], [0.075, 0.18, 0.028, 0.0245, 0.064], [0.084, 0.085, 0.0245, 0.023, 0.062], [0.097, 0.044, 0.031, 0.0285, 0.061], [0.115, 0.02, 0.04, 0.0325, 0.061], [0.12, 0.002, 0.033, 0.027, 0.061]],
@@ -106,21 +113,26 @@ export function dog(o = {}) { // כלב בית בינוני (רטריבר): גו
       return [0, farm ? ss(0.4, 0.6, u) : 0.3 * ss(0.5, 0.9, u), s];
     },
     extra: (m, hd, coat) => {
-      if (farm) ear(m, hd, [0.052, 0.715, 0.375], [0.082, 0.79, 0.4], 0.03, 0.014, hex('#6d4b45'), coat, { curl: 0.05, droop: 0.03 });
+      const HEAD = S.head, H0 = br ? br.face || [0, 0, 1] : null, fc = (z, y) => (br ? [z + H0[0] * ss(0.4, 0.58, z), y - dy + H0[1] * ss(0.4, 0.58, z)] : [z, y]); // נקודה בפנים אחרי שינוי הצורה
+      if (br) br.ears(m, hd, coat, fc); else if (farm) ear(m, hd, [0.052, 0.715, 0.375], [0.082, 0.79, 0.4], 0.03, 0.014, hex('#6d4b45'), coat, { curl: 0.05, droop: 0.03 });
       else { // אוזן שמוטה: דש רחב שנופל על הלחי
         const E = [[0.375, 0.715, 0.02, 0.01, 0.05], [0.378, 0.705, 0.04, 0.0135, 0.071], [0.385, 0.67, 0.047, 0.0115, 0.0815], [0.394, 0.63, 0.043, 0.009, 0.0825], [0.402, 0.595, 0.028, 0.007, 0.0795], [0.405, 0.58, 0.003, 0.002, 0.0785]];
         m.loft(E, { n: 9, mirror: true, piv: hd.piv, rig: hd.rig, B: hd.sh(E), col: coat('ear') });
       }
-      m.blob([0, 0.628, 0.5795], [0.0165, 0.0125, 0.0115], { ...hd, n: 8, col: () => [...dark, FIX] });
-      m.eye([0.0375, 0.676, faceZ(HEAD, 0.0375, 0.676) - 0.003], 0.0145, hex('#5a3216'), { ...hd, fwd: 0.6, pupil: 0.7 });
-      { const S = [[0.45, 0.602, 0.012, 0.03], [0.5, 0.595, 0.013, 0.03], [0.545, 0.592, 0.012, 0.0265], [0.566, 0.593, 0.003, 0.008]]; m.loft(S, { n: 8, piv: hd.piv, rig: hd.rig, B: hd.sh(S), col: () => [0, farm ? 0.8 : 0.3, 0.8, COAT] }); } // לסת תחתונה
-      { const c = hex(farm ? '#7a4a22' : '#b3262a'), ring = (z, y, r, q) => [[z - 0.011, y - 0.007, r, q], [z - 0.008, y - 0.005, r * 1.07, q * 1.07], [z + 0.008, y + 0.007, r * 1.03, q * 1.03], [z + 0.011, y + 0.009, r * 0.96, q * 0.96]]; // קולר
-        m.loft(ring(0.27, 0.575, 0.087, 0.071), { n: 12, B: ring(0.066, 0.6, 0.087, 0.073), piv: hd.piv, rig: () => [RIG.head, 0.35, 0, 0], col: () => [...c, FIX] }); }
+      { const q = fc(0.5795, 0.628), z = br && br.nose || 1; m.blob([0, q[1], q[0]], [0.0165 * z, 0.0125 * z, 0.0115 * z], { ...hd, n: 8, col: () => [...dark, FIX] }); }
+      { const x = (br && br.eyeX) || 0.0375, y = 0.676 - dy + ((br && br.eyeY) || 0); m.eye([x, y, faceZ(HEAD, x, y) - 0.003], (br && br.eyeR) || 0.0145, hex((br && br.eye) || '#5a3216'), { ...hd, fwd: 0.6, pupil: 0.7, ...(br ? { glint: false, pupil: 0.8 } : {}) }); if (br) { const R = br.eyeR || 0.0145; m.blob([x + R * 0.5, y + R * 0.38, faceZ(HEAD, x, y) - 0.003 + R * 0.66], [R * 0.2, R * 0.2, R * 0.2], { ...hd, mirror: true, fine: true, n: 4, k: 4, col: () => [0.95, 0.95, 0.95, FIX] }); } }
+      { const S = [[0.45, 0.602, 0.012, 0.03], [0.5, 0.595, 0.013, 0.03], [0.545, 0.592, 0.012, 0.0265], [0.566, 0.593, 0.003, 0.008]].map((q) => { const e = fc(q[0], q[1]), w = br ? (q[2] < 0.004 ? 0.1 : H0[2]) : 1; return [e[0], e[1], q[2] * w, q[3] * w]; }); m.loft(S, { n: 8, piv: hd.piv, rig: hd.rig, B: hd.sh(S), col: () => [0, br ? br.jaw ?? 0.3 : farm ? 0.8 : 0.3, 0.8, COAT] }); } // לסת תחתונה
+      { const c = hex(br ? br.band || '#b3262a' : farm ? '#7a4a22' : '#b3262a'), ring = (z, y, r, q) => [[z - 0.011, y - 0.007, r, q], [z - 0.008, y - 0.005, r * 1.07, q * 1.07], [z + 0.008, y + 0.007, r * 1.03, q * 1.03], [z + 0.011, y + 0.009, r * 0.96, q * 0.96]]; // קולר
+        const kc = br ? br.collar : [1.14, 0.004, 0.604]; m.loft(ring(0.27, 0.575 - dy, 0.087 * kc[0], 0.071 * kc[0]), { n: 12, B: ring(0.066 + kc[1], kc[2], 0.087 * kc[0], 0.073 * kc[0]), piv: hd.piv, rig: () => [RIG.head, 0.35, 0, 0], col: () => [...c, FIX] }); }
       if (!farm) { // הרצועה אל היד של הבעלים: iB.w = 1 — גלויה, 0 — נאספת לקולר
-        const A = [0, 0.66, 0.26], P = [[0, 0], [0.2, 0.055], [0.42, 0.07], [0.65, 0.055], [0.85, 0.02], [1, 0]].map(([t, q]) => [0.26 + (0.05 - 0.26) * t, 0.655 + (0.86 - 0.655) * t - q * 1.4, 0.0055, 0.0055, 0.03 + (0.44 - 0.03) * t]);
+        const K = br ? br.k : 1, y0 = 0.655 - dy, A = [0, y0 + 0.005, 0.26], P = [[0, 0], [0.2, 0.055], [0.42, 0.07], [0.65, 0.055], [0.85, 0.02], [1, 0]].map(([t, q]) => [0.26 + (0.05 / K - 0.26) * t, y0 + (0.86 / K - y0) * t - (q * 1.4) / K, 0.0055 / K, 0.0055 / K, 0.03 + (0.44 / K - 0.03) * t]);
         m.loft(P, { n: 4, hint: [0, 1, 0], piv: [...A, 0], rig: () => [RIG.leash, 1, 0, 0], col: () => [0.55, 0.1, 0.1, FIX] });
       }
+      if (br) { if (br.extra) br.extra(m, hd, coat, fc); m.scale(br.k); }
     },
-  }, farm ? 'farmdog' : 'dog');
+    sculpt: { k: 0.06, ao: 0.35, aoR: 0.06, part: { head: { k: 0.045 } }, muscles: [[0.1, 0.5, 0.17, 0.08, 0.1, 0.08, 0.009, 0.18], [0.095, 0.47, -0.23, 0.07, 0.12, 0.09, 0.01, 0.18], [0.1, 0.49, -0.09, 0.08, 0.08, 0.06, -0.007, 0.14], [0, 0.35, 0.2, 0.06, 0.08, 0.08, 0.01, 0.1]] }, // (3.5) מיזוג החלקים, כתף וירך
+  };
+  if (br) { br.tables(S); if (br.coat) S.coat = br.coat; S.sculpt = br.sculpt; for (const k of ['nBody', 'nLeg', 'nHead', 'nTail', 'nNeck']) if (br[k]) S[k] = br[k]; }
+  return quad(S, br ? br.name : farm ? 'farmdog' : 'dog');
 }
 export { hash };

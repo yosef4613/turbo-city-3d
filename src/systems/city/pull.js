@@ -1,6 +1,6 @@
 // "שליפת קודקודים" לחפצים קטנים של העיר (סבב 4 · מהירות 45): הרבה סוגי חפצים (גאומטריות שונות) בקריאת ציור אחת.
 // כל הגאומטריות של הסוגים נשמרות בטקסטורת נתונים אחת (RGBA32UI, ארוז), מחולקות ל"חתיכות" של PC קודקודים — שורה לחתיכה.
-// מופע = חתיכה: המטריצה והצבע של החפץ + מספר השורה (aRow). קודקודי ריפוד — אפס (משולש מנוון). כמו הצמחייה (world).
+// מופע = חתיכה: המטריצה והצבע של החפץ + הקודקוד הראשון שלה בטקסטורה (aRow). קודקודי ריפוד — אפס (משולש מנוון). כמו הצמחייה (world).
 // החומר: חומר הבניינים של העיר (mats.facade — אותו מראה בדיוק: סוגי המשטחים, לילה, שלוליות האור) + השליפה, ועוד:
 //   · map — אטלס קטן (לבן + טקסטורות של חפצים, למשל פני תמרור עצור); ה-uv נשמר בקודקוד (ברירת מחדל: הלבן)
 //   · צבע המופע צובע רק קודקודים מסוג LAMP (ראש הפנס: נתרן/LED/כבוי) — השאר בצבע הקודקוד
@@ -21,7 +21,7 @@ vec3 pPos; vec3 pNrm; vec3 pCol; vec2 pUv; vec2 aFac; vec4 aPar;
 `;
 const FETCH = /* glsl */`
 {
-  int pI = gl_VertexID * 2; int pR = int(aRow + 0.5);
+  int pN0 = int(aRow + 0.5) + gl_VertexID, pI = (pN0 & 1023) * 2, pR = pN0 >> 10;
   uvec4 t0 = texelFetch(uPullTex, ivec2(pI, pR), 0), t1 = texelFetch(uPullTex, ivec2(pI + 1, pR), 0);
   pPos = uintBitsToFloat(t0.xyz);
   vec2 pO = unpackSnorm2x16(t0.w); pNrm = vec3(pO, 1.0 - abs(pO.x) - abs(pO.y));
@@ -82,12 +82,13 @@ export function packKinds(kinds, PC) {
     lay.push({ row: rows, n, verts: nv });
     rows += n;
   }
-  const W = PC * 2, data = new Uint32Array(W * rows * 4), F = new Float32Array(data.buffer);
+  // (r9-depots) כתובת רציפה, 1024 קודקודים בשורה: כשכל חתיכה הייתה שורה, הדגמים עברו את גובה הטקסטורה המרבי (8192) ולא צוירו כלל
+  const W = 2048, TH = Math.max(1, Math.ceil((rows * PC) / 1024)), data = new Uint32Array(W * TH * 4), F = new Float32Array(data.buffer);
   kinds.forEach((parts, k) => {
-    let o = lay[k].row * W * 4;
+    let o = lay[k].row * PC * 8;
     for (const p of parts) for (let v = 0; v < p.length; v += 16, o += 8) packVert(p, v, data, F, o);
   });
-  const tex = new THREE.DataTexture(data, W, rows, THREE.RGBAIntegerFormat, THREE.UnsignedIntType);
+  const tex = new THREE.DataTexture(data, W, TH, THREE.RGBAIntegerFormat, THREE.UnsignedIntType);
   tex.internalFormat = 'RGBA32UI';
   tex.minFilter = tex.magFilter = THREE.NearestFilter;
   tex.generateMipmaps = false;
@@ -350,7 +351,7 @@ export class PullSet {
     for (let c = 0; c < lay.n; c++, k++) {
       A.set(M, k * 16);
       C[k * 3] = t[0]; C[k * 3 + 1] = t[1]; C[k * 3 + 2] = t[2];
-      R[k] = lay.row + c;
+      R[k] = (lay.row + c) * this.PC;
     }
     return k;
   }

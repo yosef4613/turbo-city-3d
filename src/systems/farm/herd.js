@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { FARM as F, PENS, farmL, farmW, inFarm } from '../../shared/farm.js';
 import { createHerdSim, KIND_IDS, KINDS } from './herd_sim.js';
-import { createHerdRules, ANIMALS, GIVES, PEN_OF, PEN_IDS } from './herd_rules.js';
+import { createHerdRules, ANIMALS, GIVES, PEN_OF, PEN_IDS, PULLS } from './herd_rules.js';
 import { createHerdPhoto } from './herd_photo.js';
 import { createCart, CART_PRICE } from './herd_cart.js';
 import { createSteeds } from './horse_ride.js';
@@ -12,13 +12,14 @@ import { createParrot } from './parrot.js';
 import { propGeo, POSES, LIVE, HAND } from './herd_props.js';
 import { NESTS } from './site_pens.js';
 import { dog } from '../animals/beasts.js';
-import { PET_LOOKS, PET_NAMES } from '../animals/pet.js';
+import { PET_LOOKS, PET_NAMES, breedOf } from '../animals/pet.js';
+import { BREEDS } from '../animals/dogs.js';
 
 export const NAMES = {
   cow: ['כתומה', 'שוקולד', 'כתמים', 'דובשנית', 'חומה', 'ענבר'], sheep: ['צמרית', 'ענן', 'פתית', 'כרובית', 'לבנה', 'שמיכה', 'קצפת', 'בונבון'], goat: ['קופצנית', 'זקנקן', 'שובבה', 'כוכבית', 'גבינה', 'קרנית'],
-  horse: ['ברק', 'סופה', 'רעם', 'דבש'], donkey: ['פלפל', 'קינמון', 'אגוז', 'אפור'], hen: ['נקודה', 'זהבה', 'פזיזה', 'חומית', 'גרגיר', 'מנומרת', 'ציפי', 'נוצה', 'שקדיה', 'כרבולת', 'פעמונית', 'ביצית', 'קמח', 'תירסית'], rooster: ['השכם'], duck: ['טבולה', 'לבן', 'שלולית', 'אדווה', 'טיפה', 'אגם', 'קשקש', 'נוצץ'],
+  horse: ['ברק', 'סופה', 'רעם', 'דבש'], draft: ['ענק', 'אלון'], donkey: ['פלפל', 'קינמון', 'אגוז', 'אפור'], hen: ['נקודה', 'זהבה', 'פזיזה', 'חומית', 'גרגיר', 'מנומרת', 'ציפי', 'נוצה', 'שקדיה', 'כרבולת', 'פעמונית', 'ביצית', 'קמח', 'תירסית'], rooster: ['השכם'], duck: ['טבולה', 'לבן', 'שלולית', 'אדווה', 'טיפה', 'אגם', 'קשקש', 'נוצץ'],
 };
-const VOICE = { cow: 'moo', sheep: 'baa', goat: 'baa', horse: 'neigh', donkey: 'bray', hen: 'cluck', rooster: 'crow', duck: 'quack' };
+const VOICE = { cow: 'moo', sheep: 'baa', goat: 'baa', horse: 'neigh', draft: 'neigh', donkey: 'bray', hen: 'cluck', rooster: 'crow', duck: 'quack' };
 const DOG_PRICE = 350, WAKE = 160, CAP = { low: 6, medium: 8, high: 9 };
 // מה עושים: משך (שנ'), תנוחה, כלי, חלקיקים, צליל
 const DO = {
@@ -26,7 +27,7 @@ const DO = {
   eggs: { sec: 2.8, pose: 'gather', prop: 'basket', text: 'אוספים ביצים' }, milk: { sec: 4.2, pose: 'milk', prop: 'pail', fx: 'milk', text: 'חולבים' }, shear: { sec: 4.4, pose: 'shear', prop: 'shears', fx: 'wool', text: 'גוזזים' }, brush: { sec: 3.4, pose: 'brush', prop: 'brush', fx: 'plow', text: 'מברישים' },
 };
 // איפה עומדים ליד החיה: לאורך הגוף (קדימה +), וכמה מהמרכז הצידה
-const SIDE = { cow: [-0.42, 0.66], goat: [-0.22, 0.56], sheep: [0, 0.6], horse: [0.05, 0.82], donkey: [0.02, 0.74] }, BACK = { horse: 1.32, donkey: 1.0 };
+const SIDE = { cow: [-0.42, 0.66], goat: [-0.22, 0.56], sheep: [0, 0.6], horse: [0.05, 0.82], draft: [0.05, 0.92], donkey: [0.02, 0.74] }, BACK = { horse: 1.32, draft: 1.42, donkey: 1.0 };
 const PEN_NAME = { cows: 'הפרות', sheep: 'הכבשים והעיזים', horses: 'הסוסים והחמורים', hens: 'התרנגולות', ducks: 'הברווזים' };
 const seg = (u, v, cu, cv, w) => Math.hypot(Math.max(0, Math.abs(u - cu) - w), v - cv);
 
@@ -48,33 +49,33 @@ export function createHerd({ ctx, call, P, site, quality, fx, propMat, bag, good
   const sync = () => { stop(); sim.clear(); for (const a of rules.S.list) if (!a.out) enlist(a); dirty = true; }; // סוס שיצא לרכיבה — horse_ride.js
 
   // ---------- קנייה: חיות ועגלה, עם צילום של הדגם עצמו ----------
-  const ABOUT = { cow: 'רועה באחו ונותנת חלב', sheep: 'צמר לגיזה, והוא גדל שוב', goat: 'חלב עיזים, וקפיצות', horse: 'מושך את העגלה מהר, ואוהב הברשה', donkey: 'שקט וחזק, מושך את העגלה', hen: 'מטילה ביצים בקן', duck: 'שוחה בבריכה ובא לגרגירים' };
+  const ABOUT = { cow: 'רועה באחו ונותנת חלב', sheep: 'צמר לגיזה, והוא גדל שוב', goat: 'חלב עיזים, וקפיצות', horse: 'מושך את העגלה מהר, ואוהב הברשה', draft: 'גדול וחזק, עם רגליים לבנות ושעירות. מושך את העגלה', donkey: 'שקט וחזק, מושך את העגלה', hen: 'מטילה ביצים בקן', duck: 'שוחה בבריכה ובא לגרגירים' };
   function cards(buy) {
     const L = []; for (const k of KIND_IDS) { if (k === 'rooster') continue; const A = ANIMALS[k], n = rules.of(k).length, free = rules.room(k);
       L.push({ item: { name: A.name, group: 'חיות לחווה', price: A.price, count: n, say: ABOUT[k], note: free ? `יש מקום לעוד ${free}` : '', state: free ? undefined : 'המכלאה מלאה', verb: free ? 'לקנות' : 'אין מקום לעוד', art: { draw: (cv) => photo.draw(k, Math.min(n, A.max - 1), cv) } },
-        run: () => { if (!rules.room(k)) { toast('המכלאה מלאה', 'warn'); return; } if (!buy(A.price, 'farm:animal')) return; const a = rules.add(k); enlist(a); dirty = true; toast(`${A.name} בשם ${nameOf(a)} כבר ב${PENS[PEN_OF[k]].name === 'הלול' ? 'לול' : 'מכלאה'}`, 'ok'); ctx.emit('farm:animal', { kind: k, id: a.id }); if (k === 'horse') { dress(a); return 'stay'; } } }); }
+        run: () => { if (!rules.room(k)) { toast('המכלאה מלאה', 'warn'); return; } if (!buy(A.price, 'farm:animal')) return; const a = rules.add(k); enlist(a); dirty = true; toast(`${A.name} בשם ${nameOf(a)} כבר ב${PENS[PEN_OF[k]].name === 'הלול' ? 'לול' : 'מכלאה'}`, 'ok'); ctx.emit('farm:animal', { kind: k, id: a.id }); if (k === 'horse' || k === 'draft') { dress(a); return 'stay'; } } }); }
     const D = call('animals', 'pet'); // הכלב של יוסף (animals/pet.js): הולך איתו, יושב ברכב ומחכה בבית
     if (D) L.push({ item: { name: 'כלב', group: 'כלב לבית', price: DOG_PRICE, say: 'הולך עם יוסף, יושב איתו ברכב, ומחכה במלונה ליד הבית', note: 'כולל מלונה, קערות וקולר', state: D.own ? D.name + ' כבר שלך' : undefined, verb: D.own ? 'כבר אומץ' : 'לאמץ', art: { draw: (cv) => photo.draw('dog', D.own ? D.look : 0, cv) } },
       run: () => { if (call('animals', 'pet').own || !buy(DOG_PRICE, 'farm:dog')) return; call('animals', 'pet', 'adopt'); dressDog(); return 'stay'; } });
-    L.push({ item: { name: 'עגלה', group: 'חיות לחווה', price: CART_PRICE, say: 'רותמים סוס אחד או חמור אחד, ויוצאים לסיבוב בחווה', note: 'עומדת ליד חצר הסוסים', state: cart.C.owned ? 'כבר שלך' : undefined, verb: cart.C.owned ? 'עומדת ליד האורווה' : 'לקנות', art: { draw: (cv) => photo.draw('cart', 0, cv) } },
+    L.push({ item: { name: 'עגלה', group: 'חיות לחווה', price: CART_PRICE, say: 'רותמים חיה אחת — סוס, סוס עבודה או חמור — ויוצאים לסיבוב בחווה', note: 'עומדת ליד חצר הסוסים', state: cart.C.owned ? 'כבר שלך' : undefined, verb: cart.C.owned ? 'עומדת ליד האורווה' : 'לקנות', art: { draw: (cv) => photo.draw('cart', 0, cv) } },
       run: () => { if (cart.C.owned) return; if (!buy(CART_PRICE, 'farm:cart')) return; cart.own(true); rules.S.cart = true; toast('העגלה מחכה ליד חצר הסוסים. F לידה — לרתום', 'ok'); ctx.emit('farm:cart', { what: 'bought' }); } });
     return L;
   }
   // סוס חדש: בוחרים צבע ואז שם, במסך עם תמונות. מי שיוצא בלי לבחור מקבל את מה שמסומן ראשון
-  const COLORS = ['חום', 'זהוב', 'שחור', 'לבן', 'אפור', 'ערמוני'], CALL = ['ברק', 'סופה', 'רעם', 'דבש', 'רוח', 'כוכב', 'שקד', 'נחשול', 'אביב', 'שמש']; let menu = null, mn = 0;
+  const COLORS = { horse: ['חום', 'זהוב', 'שחור', 'לבן', 'אפור', 'ערמוני'], draft: ['חום כהה', 'שחור', 'ערמוני', 'אפור'] }, CALL = ['ברק', 'סופה', 'רעם', 'דבש', 'רוח', 'כוכב', 'שקד', 'נחשול', 'אביב', 'שמש']; let menu = null, mn = 0;
   function dress(a) {
-    menu = { id: 'farm-horse:' + ++mn, run: (i) => { a.look = i; const s = sim.byId.get(a.id); if (s) { s.look = i; sim.relook('horse'); } naming(a); } };
-    call('ui', 'choice', menu.id, 'איזה צבע?', COLORS.map((c, i) => ({ id: i, label: c, item: { name: c, verb: 'לבחור', art: { draw: (cv) => photo.draw('horse', i, cv) } } })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'side' });
+    menu = { id: 'farm-horse:' + ++mn, run: (i) => { a.look = i; const s = sim.byId.get(a.id); if (s) { s.look = i; sim.relook(a.kind); } naming(a); } };
+    call('ui', 'choice', menu.id, 'איזה צבע?', COLORS[a.kind].map((c, i) => ({ id: i, label: c, item: { name: c, verb: 'לבחור', art: { draw: (cv) => photo.draw(a.kind, i, cv) } } })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'side' });
   }
-  let dogGeo = null; // הדגם לכרטיס בחנות
+  const dogGeo = {}; // הדגמים לכרטיסים בחנות, גזע אחד בכל פעם שמצלמים
   function dressDog() {
     menu = { id: 'farm-horse:' + ++mn, run: (i) => { call('animals', 'pet', 'dress', i); menu = { id: 'farm-horse:' + ++mn, run: (j) => { call('animals', 'pet', 'dress', null, PET_NAMES[j]); toast(`${PET_NAMES[j]} בא איתך. F לידו — ללטף`, 'ok'); } }; call('ui', 'choice', menu.id, 'איך קוראים לו?', PET_NAMES.map((c, q) => ({ id: q, label: c, item: { name: c, verb: 'לבחור', art: { draw: (cv) => photo.draw('dog', i, cv) } } })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'side' }); } };
     call('ui', 'choice', menu.id, 'איזה כלב?', PET_LOOKS.map((c, i) => ({ id: i, label: c, item: { name: c, verb: 'לבחור', art: { draw: (cv) => photo.draw('dog', i, cv) } } })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'side' });
   }
   function naming(a) {
-    const used = new Set(rules.of('horse').filter((q) => q !== a).map(nameOf)), L = CALL.filter((q) => !used.has(q)).slice(0, 8);
+    const used = new Set(rules.of('horse').concat(rules.of('draft')).filter((q) => q !== a).map(nameOf)), L = CALL.filter((q) => !used.has(q)).slice(0, 8);
     menu = { id: 'farm-horse:' + ++mn, run: (i) => { a.nm = L[i]; const s = sim.byId.get(a.id); if (s) s.name = a.nm; toast(`${a.nm} מחכה לך באורווה. E לידו — לעלות לרכיבה`, 'ok'); } };
-    call('ui', 'choice', menu.id, 'איך קוראים לו?', L.map((c, i) => ({ id: i, label: c, item: { name: c, verb: 'לבחור', art: { draw: (cv) => photo.draw('horse', lookOf(a), cv) } } })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'side' });
+    call('ui', 'choice', menu.id, 'איך קוראים לו?', L.map((c, i) => ({ id: i, label: c, item: { name: c, verb: 'לבחור', art: { draw: (cv) => photo.draw(a.kind, lookOf(a), cv) } } })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'side' });
   }
   ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const m = menu; menu = null; if (e.choice >= 0) m.run(e.choice); });
   const PLACE = { hens: [12, 149.5], sheep: [31.4, 164], cows: [-34, 149], horses: [18, 169.4], ducks: [33.4, 189] }, WHAT = { eggs: 'ביצים לאסוף', milk: 'מחכות לחליבה', shear: 'מחכות לגז', food: 'האבוס כמעט ריק', water: 'המים כמעט נגמרו', brush: 'מחכים להברשה' };
@@ -97,7 +98,7 @@ export function createHerd({ ctx, call, P, site, quality, fx, propMat, bag, good
     }
     if (feed && S[feed.pen][feed.what] < 0.85) return feed;
     // החיה הקרובה: קודם מי שיש לה מה לתת
-    const act = (s) => { const a = byId(s.id); return a && (GIVES[a.kind] && a.kind !== 'hen' ? rules.ready(a) : (a.kind === 'horse' || a.kind === 'donkey') && !rules.brushed(a)); };
+    const act = (s) => { const a = byId(s.id); return a && (GIVES[a.kind] && a.kind !== 'hen' ? rules.ready(a) : PULLS[a.kind] && !rules.brushed(a)); };
     const h = held && sim.nearest((q) => q.id === held && q.k !== 'hen' && q.k !== 'rooster' && q.k !== 'duck' && act(q), u, v, 2.5); if (h) return { animal: byId(h.id), s: h };
     const s = sim.nearest((q) => q.k !== 'hen' && q.k !== 'rooster' && q.k !== 'duck' && act(q), u, v, 2.3) || sim.nearest(() => true, u, v, 1.9);
     held = s ? s.id : null; if (s) return { animal: byId(s.id), s };
@@ -110,7 +111,7 @@ export function createHerd({ ctx, call, P, site, quality, fx, propMat, bag, good
     if (q.what === 'eggs') { const n = rules.eggs(); return n ? { keys: ['F'], text: 'לאסוף ביצים', sub: `${n} ביצים בקנים`, act: () => start('eggs', q) } : { keys: [], text: 'הקנים ריקים', sub: 'התרנגולות עוד מטילות' }; }
     if (q.what) { const v = rules.S.pens[q.pen][q.what], food = q.what === 'food'; return v < 0.85 ? { keys: ['F'], text: (food ? 'להאכיל את ' : 'להשקות את ') + PEN_NAME[q.pen], sub: `${food ? 'אוכל' : 'מים'}: ${pct(v)} · מי שאכל ושתה נותן יותר`, act: () => start(food ? (q.pen === 'hens' || q.pen === 'ducks' ? 'grain' : 'food') : 'water', q) } : { keys: [], text: food ? 'יש להם מספיק אוכל' : 'יש להם מספיק מים', sub: `${PEN_NAME[q.pen]} · ${pct(v)}` }; }
     const a = q.animal, g = GIVES[a.kind], who = `${ANIMALS[a.kind].name}: ${nameOf(a)}`;
-    if (a.kind === 'horse' || a.kind === 'donkey') return rules.brushed(a) ? (a.kind === 'horse' ? { keys: ['E'], text: 'לעלות על ' + nameOf(a), sub: 'מוברש ומבריק' } : { keys: [], text: who, sub: 'מוברש ומרוצה' }) : { keys: ['F'], text: 'להבריש את ' + nameOf(a), sub: a.kind === 'horse' ? 'או E — לעלות לרכיבה' : 'חמור מוברש מושך את העגלה מהר יותר', act: () => start('brush', q) };
+    if (PULLS[a.kind]) return rules.brushed(a) ? (a.kind === 'horse' ? { keys: ['E'], text: 'לעלות על ' + nameOf(a), sub: 'מוברש ומבריק' } : { keys: [], text: who, sub: 'מוברש ומרוצה' }) : { keys: ['F'], text: 'להבריש את ' + nameOf(a), sub: a.kind === 'horse' ? 'או E — לעלות לרכיבה' : a.kind === 'draft' ? 'סוס מוברש מושך את העגלה מהר יותר' : 'חמור מוברש מושך את העגלה מהר יותר', act: () => start('brush', q) };
     if (!g || a.kind === 'hen') return { keys: [], text: who, sub: a.kind === 'hen' ? 'את הביצים אוספים מהקנים' : a.kind === 'duck' ? 'אוהב גרגירים ליד המים' : 'מעיר את כל החווה בבוקר' };
     if (rules.ready(a)) { const n = rules.units(a); return { keys: ['F'], text: (g.act === 'shear' ? 'לגזוז את ' : 'לחלוב את ') + nameOf(a), sub: `${n} × ${good(g.good).unit}`, act: () => start(g.act, q) }; }
     const p = rules.S.pens[PEN_OF[a.kind]]; return { keys: [], text: who, sub: `${good(g.good).name} בעוד ${rules.left(a)} שנ׳${p.food < 0.05 ? ' · רעבה: תיתן פחות' : p.water < 0.05 ? ' · צמאה: תיתן פחות' : ''}` };
@@ -165,7 +166,7 @@ export function createHerd({ ctx, call, P, site, quality, fx, propMat, bag, good
   let gopen = true, late = 0; const flush = () => { if (late > 0) rules.tick(late); late = 0; };
   let lvT = 1;
   sync();
-  const self = { sim, rules, nameOf, lookOf, back(a) { if (!sim.byId.get(a.id)) enlist(a); dirty = true; } }, photo = createHerdPhoto({ call, geoOf: (k) => (k === 'dog' ? dogGeo || (dogGeo = dog()) : sim.geo(k)), cart: () => ({ geo: cart.geo(), mat: propMat }), warn: (m) => ctx.warn(m) });
+  const self = { sim, rules, nameOf, lookOf, back(a) { if (!sim.byId.get(a.id)) enlist(a); dirty = true; } }, photo = createHerdPhoto({ call, geoOf: (k, look) => { if (k !== 'dog') return sim.geo(k); const b = breedOf(look) || 'dog'; return dogGeo[b] || (dogGeo[b] = (BREEDS[b] || dog)()); }, cart: () => ({ geo: cart.geo(), mat: propMat }), warn: (m) => ctx.warn(m) });
   const cart = createCart({ ctx, call, herd: self, mat: propMat, P, site, prompt, toast, sound, photo });
   const bird = createParrot({ call, P, ground, todo: () => rules.todo(), sound });
   const steeds = createSteeds({ ctx, call, herd: self, P, toast, sound });

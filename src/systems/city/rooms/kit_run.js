@@ -79,6 +79,17 @@ export async function lookIn({ ctx, W, pl, SEE, alive, view }) {
       clean() { for (const Q of ST) Q.g.visible = true; } });
   }
 }
+/** צילום של מבנה שלא נמצאים בו (מסך חדרי הבריחה): המבנה נכנס לסצנה לפריים אחד. B.photo(W) → רשתות נוספות (הנוף בחלונות) */
+export async function shootClosed({ ctx, W, pl, v, alive, grab }) {
+  const { plan, U, root, ST } = W, S0 = plan.storeys[v.storey || 0], extra = W.B.photo ? await W.B.photo(W) : null; root.position.set(pl.x, pl.y, pl.z); if (extra) root.add(extra.obj);
+  root.traverse((o) => { o.layers.set(ROOMS_LAYER); if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; } }); root.updateMatrixWorld(true); const free = () => { if (extra) { extra.obj.removeFromParent(); extra.dispose(); } };
+  if (!(await runSteps(warmSteps(ctx, root, { layer: ROOMS_LAYER }), { stop: () => !alive() }))) { free(); return false; }
+  const c = v.cam, l = v.look; let was = null;
+  const ok = await ctx.api('render').bake({ objs: [root], layer: ROOMS_LAYER, inside: true, alive, pose: { x: pl.x + c.x, y: pl.y + S0.y + c.y, z: pl.z + c.z, lx: pl.x + l.x, ly: pl.y + S0.y + l.y, lz: pl.z + l.z, fov: c.fov || 62, near: 0.06 }, grab,
+    before() { was = OCC_UNIFORMS.uOccR.value; OCC_UNIFORMS.uOccR.value = 0; U.uBInv.value.copy(root.matrixWorld).invert(); U.uCamL.value.set(c.x, S0.y + c.y, c.z); U.uDay.value = v.day ?? 0; U.uAlarm.value = 0; U.uPow.value = 1; U.uExp.value = 1; for (const Q of ST) Q.g.visible = Q.S === S0; if (v.prep) v.prep(W); },
+    after() { OCC_UNIFORMS.uOccR.value = was; for (const Q of ST) Q.g.visible = true; } });
+  free(); return ok;
+}
 /** ctx, W — מה ש-prepareBuilding החזיר, pl — רשומת המקום (index.js), origin {x,y,z}, to — {room|at, yaw, storey}, mem — זיכרון המבנה (נשמר), onExit(doorId) */
 export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progress, onExit }) {
   const A = (id) => { try { return ctx.api(id); } catch { return null; } };
@@ -376,7 +387,9 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   const order = defs.map((d) => ({ d, k: rank(d) })).sort((a, b) => a.k - b.k); const first = order.filter((q) => q.k < 100).slice(0, quality === 'low' ? 6 : 9), rest = order.filter((q) => !first.includes(q));
   progress(0.65); for (const q of first) { try { await people.make(q.d); } catch (e) { ctx.warn('חדרים — דמות: ' + (e && e.message)); } await pause(); } mark('people'); progress(0.85);
   const cam = call('render', 'camera'), savedNear = cam ? cam.near : null;
-  const view = createInteriorView(ctx, { toWorld: live ? (x, y, z, out) => out.set(O.x + x * O.c - z * O.s, O.y + y, O.z + x * O.s + z * O.c) : (x, y, z, out) => out.set(origin.x + x, origin.y + y, origin.z + z), heading: live ? (yaw) => yaw + O.h : undefined, occ: live ? 0.24 : undefined, block: (x, z, y) => walker.camBlocked(x, z, y), ceiling: (x, z) => { const r = walker.roomAt(x, z); return st.onStair ? 99 : plan.storeys[st.si].y + (r ? r.h : 2.9); }, floor: () => st.y - 0.4, layer: ROOMS_LAYER });
+  // B.camRoom (קרונות צרים ומעברים ביניהם): המצלמה נשארת בחדר של יוסף ולא נסוגה דרך פתח הדלת, אחרת רואים את דופנות המעבר משני הצדדים
+  const awayRoom = (x, z) => { const me = walker.roomAt(st.x, st.z), e = 0.14; if (!me) return false; for (const d of [-e, e]) { const q = walker.roomAt(x + d, z); if (!q || q.id !== me.id) return true; } return false; };
+  const view = createInteriorView(ctx, { toWorld: live ? (x, y, z, out) => out.set(O.x + x * O.c - z * O.s, O.y + y, O.z + x * O.s + z * O.c) : (x, y, z, out) => out.set(origin.x + x, origin.y + y, origin.z + z), heading: live ? (yaw) => yaw + O.h : undefined, occ: live ? 0.24 : undefined, block: (x, z, y) => walker.camBlocked(x, z, y) || (B.camRoom && awayRoom(x, z)), ceiling: (x, z) => { const r = walker.roomAt(x, z); return st.onStair ? 99 : plan.storeys[st.si].y + (r ? r.h : 2.9); }, floor: () => st.y - 0.4, layer: ROOMS_LAYER });
   const readyAt = now();
   try { if (B.start) await B.start(R); } catch (e) { ctx.warn('חדרים — התחלה: ' + (e && e.message)); }
   doors(0, true); people.update(1 / 60, st, vis0); visibility(true);

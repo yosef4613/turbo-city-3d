@@ -30,9 +30,10 @@ import { createPatcher } from './tex_patch.js';
 import { setFast, setBusy, drivingFast } from './logo_decode.js';
 import { paintTurboRow } from './turbo_livery.js';
 
+const CARGO_TYPES = { 'AC-CG-01': 1, 'AC-HC-01': 1, 'AC-TB-01': 1 };
 const ROWS = TABLE.length, ATLAS_H = ROWS * RH;
 // D_LOAD — הלוגואים נטענים רק כשמתקרבים לרחבה (היה 3000 — כמעט כל העיר, ולכן הטעינה התחילה אצל כל שחקן אחרי 5 שנ׳)
-const D_FULL = 300, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, D_GEAR_FULL = 140, HYST = 15, D_LOAD = 900, D_BOOT = 450; // D_BOOT — מתחילים ממש ליד הרחבה (city/airport/index.js)
+const D_FULL = 175, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, D_GEAR_FULL = 140, HYST = 15, D_LOAD = 900, D_BOOT = 450; // D_BOOT — מתחילים ממש ליד הרחבה (city/airport/index.js)
 
 // ---------- השיידר של הצי: הפרטים מצוירים לפי aDet (planes_q.js) — חדים מקרוב, ומרחוק מתמזגים לממוצע (בלי הבהוב) ----------
 // קו ברוחב w (מטרים) במרחק d ממנו; px — גודל פיקסל באותן יחידות: קו דק מפיקסל — חלש יותר, לא נעלם ומופיע
@@ -41,7 +42,7 @@ float tcLine( float d, float w, float px ) { return ( 1.0 - smoothstep( w, w + p
 float tcBox( vec2 p, vec2 h, float r ) { vec2 q = abs( p ) - h + r; return length( max( q, 0.0 ) ) + min( max( q.x, q.y ), 0.0 ) - r; }
 `;
 const DET_COLOR = `
-  float tcWin = 0.0, tcLit = 0.0, tcGl = 0.0, tcMet = 0.0, tcLogo = 0.0;
+  float tcWin = 0.0, tcLit = 0.0, tcGl = 0.0, tcMet = 0.0, tcLogo = 0.0, tcIn = 0.0;
   {
     vec2 tcF = fwidth( vDet.xy ) + 1e-5;
     float tcK = vDet.z;
@@ -68,7 +69,14 @@ const DET_COLOR = `
       }
       diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.25 + 0.02, ln * 0.8 );
     } else if ( tcK > 2.5 && tcK < 3.5 ) {   // זכוכית תא הטייס
-      tcGl = 1.0;
+      // שמשה: מסגרת מתכת, אטם שחור, ובפנים — לוח מחוונים ומשענות ראש כהות מאחורי הזכוכית
+      vec2 q = min( vDet.xy, 1.0 - vDet.xy ) * vec2( vDet.w, 1.0 );
+      float e = min( q.x, q.y ), px = max( tcF.x * vDet.w, tcF.y ), rim = 1.0 - smoothstep( 0.045 - 0.5 * px, 0.045 + 0.5 * px, e ), sl = 1.0 - smoothstep( 0.08 - 0.5 * px, 0.08 + 0.5 * px, e );
+      float dash = 1.0 - smoothstep( 0.2, 0.26, vDet.y + 0.03 * sin( vDet.x * 9.0 ) ), hd = 1.0 - smoothstep( 0.0, 0.05, length( ( vDet.xy - vec2( 0.55, 0.42 ) ) * vec2( vDet.w, 1.25 ) ) - 0.2 );
+      diffuseColor.rgb *= 1.0 - 0.75 * max( dash, hd );
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.006 ), sl );
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.19, 0.205, 0.22 ), rim );
+      tcGl = 1.0 - sl; tcMet = rim * 0.8; tcIn = max( dash * 0.75, hd * 0.6 );
     } else if ( tcK > 3.5 && tcK < 4.5 ) {   // כנף ומייצב: מדפים, מאזנות, ספוילרים, סלאטים
       float s = vDet.x, c = vDet.y, m = abs( vDet.w ), top = step( 0.0, vDet.w ), px = tcF.y * m, ps = tcF.x;
       float ln = tcLine( ( c - 0.72 ) * m, 0.016, px ) * step( s, 0.96 );
@@ -89,6 +97,15 @@ const DET_COLOR = `
       float bl = mix( smoothstep( 0.0, 0.75, fract( a ) ) * ( 1.0 - smoothstep( 0.86, 0.98, fract( a ) ) ), 0.42, clamp( px * 1.6, 0.0, 1.0 ) );
       diffuseColor.rgb *= ( 0.18 + 1.9 * bl ) * ( 1.0 - 0.55 * smoothstep( 0.62, 1.0, r ) );
       tcMet = 0.5 * bl;
+    } else if ( tcK > 7.5 && tcK < 8.5 ) {   // מעטפת המנוע: תפר הכונס, דלתות המהפך, הקו התחתון והסגרים
+      float n = vDet.w, a = abs( fract( vDet.y + 0.75 ) - 0.5 ) * 2.0, pa = max( fwidth( a ) * n * 0.6, 1e-4 ), px = tcF.x * n;   // a — ‏0 למטה, 1 למעלה
+      float ln = max( tcLine( ( vDet.x - 0.235 ) * n, 0.012, px ), tcLine( ( vDet.x - 0.56 ) * n, 0.014, px ) );
+      ln = max( ln, step( 0.235, vDet.x ) * max( tcLine( a * n * 0.6, 0.012, pa ), 0.8 * tcLine( ( a - 0.86 ) * n * 0.6, 0.01, pa ) ) );
+      ln = max( ln, step( 0.235, vDet.x ) * step( vDet.x, 0.8 ) * step( a * n, 0.18 ) * tcLine( ( abs( fract( vDet.x * 9.0 ) - 0.5 ) - 0.1 ) * n / 9.0, 0.01, px ) );
+      diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.3 + 0.015, 0.75 * ln );
+    } else if ( tcK > 8.5 ) {   // חרוט המאוורר: ספירלה לבנה
+      float d = abs( fract( vDet.y + vDet.x * 0.85 ) - 0.5 ), w = 0.07 + 0.05 * vDet.x, px = fwidth( vDet.y );
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8 ), ( 1.0 - smoothstep( w, w + max( 0.02, min( px, 0.2 ) ), d ) ) * step( 0.12, vDet.x ) );
     } else if ( tcK > 6.5 ) tcMet = 1.0;
   }
 `;
@@ -102,11 +119,19 @@ const DET_LIGHT = `
     if ( tcGl > 0.5 ) {
       vec3 tcR = inverseTransformDirection( reflect( -normalize( vViewPosition ), normal ), viewMatrix );
       vec3 sky = mix( vec3( 0.10, 0.12, 0.13 ), mix( vec3( 0.52, 0.66, 0.80 ), vec3( 0.12, 0.27, 0.52 ), clamp( tcR.y * 1.3, 0.0, 1.0 ) ), smoothstep( -0.06, 0.05, tcR.y ) );
-      float fr = 0.3 + 0.6 * pow( 1.0 - max( 0.0, dot( normalize( vViewPosition ), normal ) ), 3.0 );
-      totalEmissiveRadiance += sky * fr * day + vec3( 0.075, 0.06, 0.042 ) * uNight;
+      float fr = ( 1.0 - tcIn ) * 0.3 + 0.6 * pow( 1.0 - max( 0.0, dot( normalize( vViewPosition ), normal ) ), 3.0 );
+      totalEmissiveRadiance += sky * fr * day + vec3( 0.075, 0.06, 0.042 ) * uNight * ( 1.0 + 2.0 * tcIn );
     }
   }
 `;
+// האף הנפתח (planes_q.js: אורך הנורמל 2 — האף, 3 — הכבש). aLiv = השורה באטלס + חצי מהפתיחה (0..0.5); בשאר המטוסים הנורמל באורך 1 והכול כרגיל
+const OPEN_NORMAL = `vec3 objectNormal = normal;
+  float tcLen = dot( normal, normal ), tcOp = fract( aLiv ) * 2.0, tcA = 0.0; vec2 tcP = vec2( 0.0 );
+  if ( tcLen > 2.0 ) { if ( tcLen < 6.0 ) { tcA = tcOp * 1.86; tcP = uVis.xy; } else { tcA = -tcOp * 1.85; tcP = uVis.zw; }
+    float c = cos( tcA ), s = sin( tcA ); objectNormal = vec3( normal.x, normal.y * c - normal.z * s, normal.y * s + normal.z * c ); }`;
+const OPEN_POS = `vec3 transformed = vec3( position );
+  if ( tcLen > 2.0 ) { vec2 q = transformed.yz - tcP; if ( tcLen > 6.0 ) q *= mix( 1.0, 2.381, tcOp );
+    float c = cos( tcA ), s = sin( tcA ); transformed.yz = tcP + vec2( q.x * c - q.y * s, q.x * s + q.y * c ); }`;
 // (שער הביצועים) low: מפת הצל מגיעה עד 110 מ' עומק (render/shadows.js) — SH_FAR עם מרווח; בלילה (ירח) — לפי מרחק
 const SH_FAR = 115, SH_NIGHT = 240, SH_PLANE_LEN = 400;
 
@@ -230,13 +255,14 @@ export function createFleet({ ctx, root, layout, pre = null, finals = null, rows
   if (!rowsP) prime();
 
   // ---------- החומרים ----------
-  const uNight = { value: 0 };
+  const uNight = { value: 0 }, uVis = { value: new THREE.Vector4() }; // uVis — ציר האף הנפתח (y, z) וציר הכבש (y, z) של המטען הכבד
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.36, metalness: 0.12 });
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uNight = uNight;
+    sh.uniforms.uNight = uNight; sh.uniforms.uVis = uVis;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aLiv;\nattribute vec4 aDet;\nvarying vec4 vDet;')
-      .replace('#include <uv_vertex>', `#include <uv_vertex>\n  vMapUv = uv.x < 0.0 ? vec2(-1.0) : vec2(uv.x, (aLiv + uv.y) / ${ROWS.toFixed(1)});\n  vDet = aDet;`);
+      .replace('#include <common>', '#include <common>\nattribute float aLiv;\nattribute vec4 aDet;\nuniform vec4 uVis;\nvarying vec4 vDet;')
+      .replace('#include <beginnormal_vertex>', OPEN_NORMAL).replace('#include <begin_vertex>', OPEN_POS)
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\n  vMapUv = uv.x < 0.0 ? vec2(-1.0) : vec2(uv.x, (floor(aLiv) + uv.y) / ${ROWS.toFixed(1)});\n  vDet = aDet;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uNight;\nvarying vec4 vDet;\n' + DET_FNS)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
@@ -249,7 +275,7 @@ ${DET_COLOR}`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix( metalnessFactor, 0.75, tcMet );')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + DET_LIGHT);
   };
-  mat.customProgramCacheKey = () => 'tc-airport-fleet-2';
+  mat.customProgramCacheKey = () => 'tc-airport-fleet-3';
   const gearMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.1 });
   const strutMat = new THREE.MeshStandardMaterial({ color: 0xa7adb3, roughness: 0.35, metalness: 0.6 });
   const propMat = new THREE.MeshStandardMaterial({ color: 0x26292d, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide });
@@ -282,6 +308,7 @@ ${DET_COLOR}`)
     const [full, lod] = (pre && pre.kinds[type]) || kindData(type);
     if (pre) delete pre.kinds[type];
     const gp = gearParts(full.gear);
+    if (full.visor) uVis.value.set(full.visor.y, full.visor.z, full.visor.fy, full.visor.fz - .3);
     k = {
       type, lv: [pool(full.geo, full.tris, 16), pool(lod.geo, lod.tris, 16)],
       gear: gp, props: full.props, anchors: full.anchors, mainZ: (PLANE_INFO[type] || PLANE_INFO['AC-NB-01']).mainZ,
@@ -412,6 +439,7 @@ ${DET_COLOR}`)
     Object.assign(I, ni);
   }
   const pushInst = (I, m4) => { if (I.n >= I.cap) growInst(I); m4.toArray(I.src, I.n++ * 16); };
+  const pushMany = (I, a) => { const n = a.length / 16; while (I.n + n > I.cap) growInst(I); I.src.set(a, I.n * 16); I.n += n; };
 
   // ---------- האורות ----------
   const MAXL = 512;
@@ -467,7 +495,7 @@ void main() {
   const items = new Map();
   let next = 1;
   function rowFor(type, livery) {
-    const cargo = type === 'AC-CG-01';
+    const cargo = !!CARGO_TYPES[type];
     const ok = (r) => TABLE[r].cargo === cargo;
     if (typeof livery === 'string') {
       let r = TABLE.findIndex((e) => e.id === livery);
@@ -554,7 +582,7 @@ void main() {
       const pl = k.lv[lvl];
       if (pl.n >= pl.cap) growPool(pl);
       it.M.toArray(pl.src, pl.n * 16);
-      pl.row[pl.n] = it.row;
+      pl.row[pl.n] = it.row + (p.open ? Math.min(1, p.open) * 0.499 : 0);
       { // הכדור החוסם של הדגם עצמו, במקום ובכיוון של המטוס (+1 מ' מרווח)
         if (!pl.geo.boundingSphere) pl.geo.computeBoundingSphere();
         const bs = pl.geo.boundingSphere, o = pl.n * 4;
@@ -566,7 +594,12 @@ void main() {
       const gr = Math.max(0, Math.min(1, p.gear == null ? 1 : p.gear));
       if (gr > 0.02 && d < D_GEAR) {
         const fold = (1 - gr) * Math.PI * 0.5, gl = d < D_GEAR_FULL ? 0 : 1;   // מעבר ל-140 מ׳ — כן נסע פשוט (gearParts)
-        k.gear.legs.forEach((leg, li) => {
+        // r9-planes: מטוס שלא זז — מטריצות הגלגלים מהפריים הקודם (רוב הצי חונה, ולכל מטוס עד 40 חלקי גלגל)
+        const G = it.wheels || (it.wheels = { gl: -1, gr: -1, spin: NaN, m: new Float32Array(16), t: null, s: null }), Me = it.M.elements;
+        let same = G.gl === gl && G.gr === gr && G.spin === it.spin; for (let i = 0; same && i < 16; i++) if (G.m[i] !== Math.fround(Me[i])) same = false;
+        if (same) { pushMany(tyres, G.t); pushMany(struts, G.s); }
+        const t0 = tyres.n, s0 = struts.n;
+        if (!same) k.gear.legs.forEach((leg, li) => {
           // ציר הקיפול: הראשיים — פנימה (סביב z), האף — קדימה (סביב x)
           if (leg.nose) ax.set(1, 0, 0), qa.setFromAxisAngle(ax, fold);
           else ax.set(0, 0, 1), qa.setFromAxisAngle(ax, leg.x < 0 ? fold : -fold);
@@ -580,6 +613,7 @@ void main() {
             } else pushInst(struts, tmpM.multiplyMatrices(tmpM2, part.local));
           }
         });
+        if (!same) { G.gl = gl; G.gr = gr; G.spin = it.spin; G.m.set(Me); G.t = tyres.src.slice(t0 * 16, tyres.n * 16); G.s = struts.src.slice(s0 * 16, struts.n * 16); }
       }
       // המדחפים: מסתובבים כשהמנועים פועלים (ה-beacon דולק)
       if (k.props.length && d < dLod) {
@@ -659,7 +693,7 @@ void main() {
       const q = it.pose;
       q.x = +p.x || 0; q.y = +p.y || 0; q.z = +p.z || 0;
       q.heading = +p.heading || 0; q.pitch = +p.pitch || 0; q.roll = +p.roll || 0;
-      q.gear = p.gear == null ? 1 : +p.gear; q.lights = p.lights || {}; q.visible = p.visible !== false;
+      q.gear = p.gear == null ? 1 : +p.gear; q.lights = p.lights || {}; q.visible = p.visible !== false; q.open = +p.open || 0;
       // המטריצה: מרכז הגלגלים הראשיים → (רוטציה YXZ) → הרשת (גלגל האף ב-0 — ולכן הזזה של ‎-mainZ)
       tmpE.set(q.pitch, -q.heading, -q.roll, 'YXZ');
       tmpQ.setFromEuler(tmpE);

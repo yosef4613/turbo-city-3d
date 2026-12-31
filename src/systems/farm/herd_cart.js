@@ -6,6 +6,7 @@ import { GeoBuilder, lin } from '../vehicles/geo.js';
 import { KL, KR, putHand, aimHand, fingers } from '../player/animator.js';
 import { FARM as F, BOUNDS, PENS, farmW, farmL } from '../../shared/farm.js';
 import { MODE } from './herd_sim.js';
+import { ANIMALS, PULLS } from './herd_rules.js';
 
 const HORSE = 2.5, PARK = { u: 31.2, v: 172.6, h: Math.PI }, SEAT = { z: -0.12 }, RIDER = { y: 0.89, z: 0.2, h: 0.44 }, WR = 0.62;
 export const CART_PRICE = 650;
@@ -37,7 +38,7 @@ const reins = (p, k, t) => { const a = Math.sin(t * 2.2) * 0.02, hy = p.hy; for 
 
 /** o: { ctx, call, herd, mat, P, site(), prompt, toast, sound, photo } */
 export function createCart({ ctx, call, herd, mat, P, site, prompt, toast, sound, photo }) {
-  const { sim, rules } = herd, geos = { '': cartGeo(), horse: cartGeo(1.46, 0.3), donkey: cartGeo(1.08, 0.235) };
+  const { sim, rules } = herd, geos = { '': cartGeo(), horse: cartGeo(1.46, 0.3), draft: cartGeo(1.59, 0.375), donkey: cartGeo(1.08, 0.235) };
   const base = Object.fromEntries(Object.entries(geos).map(([k, g]) => [k, g.attributes.position.array.slice(0, g.userData.wheelN * 3)])), norm = Object.fromEntries(Object.entries(geos).map(([k, g]) => [k, g.attributes.normal.array.slice(0, g.userData.wheelN * 3)]));
   const mesh = new THREE.Mesh(geos[''], mat); mesh.name = 'farm-cart'; mesh.castShadow = false; mesh.receiveShadow = true; mesh.userData.shadow = false; mesh.userData.tcShadowSet = true; mesh.visible = false; for (const g of Object.values(geos)) { g.computeBoundingSphere(); g.boundingSphere.radius += 0.5; }
   const C = { ...PARK, owned: false, s: 0, steer: 0, spin: 0, y: 0, pitch: 0 };
@@ -52,10 +53,10 @@ export function createCart({ ctx, call, herd, mat, P, site, prompt, toast, sound
 
   // ---------- רותמים ומתירים ----------
   function harness(id) { // מין אחד וחיה אחת בלבד: מי שרתום משתחרר קודם
-    const a = sim.byId.get(id); if (!a || (a.k !== 'horse' && a.k !== 'donkey') || come) return false; if (yoke) release();
+    const a = sim.byId.get(id); if (!a || !PULLS[a.k] || come) return false; if (yoke) release();
     yoke = id; const p = front(HORSE), path = []; const Q = PENS.horses;
     if (sim.inShed(a)) path.push([a.u, Q.shed[1] - 1.6]); if (a.v > Q.v0) path.push([Q.gate[1], Q.v0 + 1.6], [Q.gate[1], Q.v0 - 2.2]); const q = front(HORSE + 3); path.push([q.u, q.v], [p.u, p.v]);
-    a.st = MODE.YOKED; a.slot = -1; come = { a, path, i: 0, t: 0 }; sound(a.k === 'horse' ? 'neigh' : 'bray', { volume: 0.4 }); toast(`${a.name} בדרך אל העגלה`, 'info'); ctx.emit('farm:cart', { what: 'harness', id }); return true;
+    a.st = MODE.YOKED; a.slot = -1; come = { a, path, i: 0, t: 0 }; sound(a.k === 'donkey' ? 'bray' : 'neigh', { volume: 0.4 }); toast(`${a.name} בדרך אל העגלה`, 'info'); ctx.emit('farm:cart', { what: 'harness', id }); return true;
   }
   function arrived() { const a = come.a; come = null; C.s = 0; mesh.geometry = geos[a.k]; shown = a.k; hold(); toast(`${a.name} רתום. F — עולים לעגלה`, 'ok'); }
   function release(msg) { const a = agent(); come = null; yoke = null; mesh.geometry = geos['']; shown = ''; if (a) { a.st = MODE.STAND; sim.home(a.k); sim.place(a); a.sp = 0; if (msg) toast(`${a.name} חזר לחצר`, 'info'); } }
@@ -84,7 +85,7 @@ export function createCart({ ctx, call, herd, mat, P, site, prompt, toast, sound
     if (!C.owned) return; if (ride && call('player', 'mode') !== 'foot') off(true);
     if (come) stepCome(dt);
     if (!ride) { if (yoke && !come && Math.hypot(P.u - C.u, P.v - C.v) > 45) { release(); Object.assign(C, PARK); } hold(); return; }
-    const inp = ctx.input, R = ride; R.t += dt; const a = R.a, fast = rules.brushed(rules.S.list.find((q) => q.id === yoke) || {}), top = (a.k === 'horse' ? 5.2 : 3.8) * (fast ? 1.25 : 1);
+    const inp = ctx.input, R = ride; R.t += dt; const a = R.a, fast = rules.brushed(rules.S.list.find((q) => q.id === yoke) || {}), top = PULLS[a.k] * (fast ? 1.25 : 1);
     const up = inp.down('up') ? 1 : 0, dn = inp.down('down') ? 1 : 0, lr = (inp.down('right') ? 1 : 0) - (inp.down('left') ? 1 : 0), want = R.t < 0.8 ? 0 : up ? top : dn ? (C.s > 0.3 ? 0 : -1) : 0;
     C.s += Math.max(-(dn ? 6 : 2.4) * dt, Math.min(2.2 * dt, want - C.s)); if (Math.abs(C.s) < 0.02 && !want) C.s = 0; C.steer += (lr * 0.62 - C.steer) * Math.min(1, dt * 4);
     if (C.s) { // סיבוב: בכיוון השעון על המסך = h קטֵן (u מזרחה, v דרומה)
@@ -119,7 +120,7 @@ export function createCart({ ctx, call, herd, mat, P, site, prompt, toast, sound
   }
   function pick() {
     const cards = []; if (yoke) cards.push({ label: 'לעלות לעגלה', item: { name: 'לעלות לעגלה', verb: 'לעלות', note: `${agent().name} מושך`, art: { draw: (cv) => photo.draw('cart', 0, cv) } }, run: mount }, { label: 'להתיר', item: { name: 'להתיר את ' + agent().name, verb: 'להתיר', note: 'חוזר לחצר הסוסים', art: { draw: (cv) => photo.draw(agent() ? agent().k : 'horse', agent() ? agent().look : 0, cv) } }, run: () => release(true) });
-    for (const a of rules.S.list) if ((a.kind === 'horse' || a.kind === 'donkey') && a.id !== yoke && !a.out) cards.push({ label: herd.nameOf(a), item: { name: herd.nameOf(a), verb: 'לרתום', note: (a.kind === 'horse' ? 'סוס' : 'חמור') + (rules.brushed(a) ? ' · מוברש ומהיר' : ''), art: { draw: (cv) => photo.draw(a.kind, herd.lookOf(a), cv) } }, run: () => harness(a.id) });
+    for (const a of rules.S.list) if (PULLS[a.kind] && a.id !== yoke && !a.out) cards.push({ label: herd.nameOf(a), item: { name: herd.nameOf(a), verb: 'לרתום', note: ANIMALS[a.kind].name + (rules.brushed(a) ? ' · מוברש ומהיר' : ''), art: { draw: (cv) => photo.draw(a.kind, herd.lookOf(a), cv) } }, run: () => harness(a.id) });
     menu = { id: 'farm-cart:' + ++n, cards }; call('ui', 'choice', menu.id, yoke ? 'העגלה' : 'את מי רותמים לעגלה?', cards.map((c, i) => ({ id: i, label: c.label, item: c.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'side' });
   }
   ctx.on('mission:started', () => { if (ride) off(true); });
