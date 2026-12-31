@@ -503,8 +503,8 @@ export function carTrim(S, info, B, glows, sf) {
     const c = F(0, (y0 + y1) / 2);
     const c0 = F(0, y0), c1 = F(0, y1), mid = (y) => (S.nu ? Math.min(lerp(c0[2], c1[2], (y - y0) / (y1 - y0)), lerp(c0[2], c1[2], 0.5) + 0.006) : c[2]); // חרטום נטוי: הלוחית נוטה איתו
     const fl = (u, v) => { const p = F(lerp(x0, x1, u), lerp(y0, y1, v)), m = mid(p[1]); return p ? [p[0], p[1], m + (p[2] - m) * 0.25] : null; };
-    patch(B.detail, (u, v) => { const p = F(lerp(x0 - 0.014, x1 + 0.014, u), lerp(y0 - 0.012, y1 + 0.012, v)), m = mid(p[1]); return p ? [p[0], p[1], m + (p[2] - m) * 0.25] : null; }, 3, 1, 0.008, A.black, FW);
-    patch(B.lights, fl, 4, 1, 0.014, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, FW, (u, v) => [1 - u, v]);
+    patch(B.detail, (u, v) => { const p = F(lerp(x0 - 0.014, x1 + 0.014, u), lerp(y0 - 0.012, y1 + 0.012, v)), m = mid(p[1]); return p ? [p[0], p[1], m + (p[2] - m) * 0.25] : null; }, 3, 1, S.nu ? 0.02 : 0.008, A.black, FW); // מעל צלעות הגריל
+    patch(B.lights, fl, 4, 1, S.nu ? 0.026 : 0.014, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, FW, (u, v) => [1 - u, v]);
   }
   // מכונית־על: פנסים דקים על פינות המכסה, פתחי אוויר גדולים, שפתון, פתחי מכסה
   function superFront() {

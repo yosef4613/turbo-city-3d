@@ -31,7 +31,7 @@ for (const m of MODELS) for (const v of VIEWS) {
   const span = i.len * Math.abs(Math.sin(a)) + i.w * Math.abs(Math.cos(a)), dep = (i.len / 2) * Math.abs(Math.cos(a)) + (i.w / 2) * Math.abs(Math.sin(a));
   const dist = Math.max(span / 2 / (th * ar), (i.h * 1.35) / 2 / th) * 1.0 + dep * 0.95, y = i.h * 0.45;
   const cam = [-Math.sin(a) * Math.cos(e) * dist, y + Math.sin(e) * dist, -Math.cos(a) * Math.cos(e) * dist, 0, y, 0];
-  await page.evaluate((o) => window.__showroom.set(o), { m, c: COLOR === 'own' ? i.colors[0] : COLOR, lod: LOD, door: +arg('door', 0), cam, frames: 2 });
+  await page.evaluate((o) => window.__showroom.set(o), { m, c: COLOR === 'own' ? i.colors[0] : COLOR, lod: LOD, door: +arg('door', 0), ...(arg('custom', '') ? { custom: JSON.parse(arg('custom', '')) } : {}), cam, frames: 2 });
   const f = path.join(OUT, `${NAME}-${m}-${v}.jpg`);
   await page.screenshot({ path: f, type: 'jpeg', quality: 88 });
   cells.push([f, m + (one ? ' ' + v : '')]);
