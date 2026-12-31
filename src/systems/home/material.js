@@ -179,7 +179,7 @@ if (hk == 1.0) {
   rough = 0.9;
 }
 // שלג (r8-seasons): הדשא, הערוגות, הריצוף והגגות של החצר, כמו הקרקע שמסביב. רק מה שפונה למעלה, ורק חומרים של חוץ
-if (tcSnow.z > 0.004 && (hk == 6.0 || hk == 11.0 || hk == 5.0 || hk == 10.0 || hk == 17.0 || (hk == 15.0 && vBake < 0.01))) {
+if (tcSnow.z > 0.004 && (hk == 6.0 || hk == 11.0 || hk == 5.0 || hk == 10.0 || hk == 17.0 || (hk == 15.0 && vBake < 0.01) || (hk < 2.5 && vLocN.y > 0.9 && vBake < 0.01))) { // hk < 2.5 — גג שטוח ומעקות של אבן וטיח
   float sk = tcSnowK(vHomeW) * smoothstep(0.35, 0.75, vLocN.y) * (hk == 5.0 ? 0.78 : hk == 15.0 ? 0.9 : 1.0);
   float sn = smoothstep(0.26, 0.52, sk + (fb(vHomeW.xz * 0.9) - 0.44) * 0.5);
   base = mix(base, TC_SNOW * (0.92 + 0.16 * vn(vHomeW.xz * 3.0)), sn * 0.96);
