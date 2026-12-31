@@ -2227,18 +2227,138 @@ function g5cab(h) {
   for (const x of [-0.6, -0.2, 0.2, 0.6]) { const q = sf.T(S.k1 + 0.12, x); if (!q) continue; B.lights.box(x, q[1] + 0.014, q[2], 0.12, 0.035, 0.07, { c: g5lin('#e8931c'), mr: [0.05, 0.2], g: g5LG.aux }); }
   glows.push({ p: [0, S.H + 0.05, z(S.k1 + 0.12)], n: [0, 0.3, -1], size: 0.2, g: g5LG.aux, col: '#ffa020' });
 }
+// ==== כלים משותפים לאמבולנסים ולוואנים הבינוניים (על ערכת הוואנים g1): חזית אחת עם פגוש, בית פנסים וגב שחור — הצורה מגיעה מ-o ====
+// o { tY(d) — שפת מכסה המנוע, lc(d), lmin — תחתית הפנס, bY(d) — ראש הפגוש בצד, bot — תחתית, Us, Yv — רשת הפגוש, yT(s) — ראשו, hole(i, j), out(i, j), mat,
+//     lamp: [s פנימי, s…], ld — עד איזה d נחתך הפח מעל lc }
+function g8nose(h, F, o) {
+  const { S, B, glows } = h, DT = B.detail, top = g1top(F, o.tY), D = (s, y = 0.95) => F.dS(s, y), lY = (d) => Math.max(o.lmin, o.lc(d)), ld = o.ld || 0.7;
+  g1clip(h, [[(x, y, d) => 0.95 - d, (x, y) => y - o.bot - 0.05, (x, y, d) => o.bY(d) - 0.014 - y, (x, y, d) => o.tY(d) - y], [(x, y, d) => ld - d, (x, y, d) => o.tY(d) - y, (x, y, d) => y - o.lc(d)], [(x, y) => o.sill - y]]);
+  g1under(h); g1sill(h, F, { y: o.sill + 0.006, b0: o.b0 || 0.215, b1: o.b1 || 0.25, yf: o.bot + 0.02, in: -0.05, X: [0, 0.6, 0.95, 1.15, 1.26] });
+  const W0 = [-1.2, -1.0, -0.8, -0.45, 0, 0.45, 0.8, 1.0, 1.2]; g1lid(h, F, o.tY, W0, o.bot + 0.03, 0.68);
+  g1clip(h, [[(x) => x - 0.6, (x, y, d) => 0.85 - d, (x, y) => o.bot + 0.03 - y]], DT);
+  g1sheet(DT, F, 8, 3, (i, j) => [W0[i], g1lerp(o.bot + 0.03, top(Math.abs(W0[i])) + 0.004, j / 3), -0.065], G1X);
+  const Us = o.Us, NU = Us.length, Yv = o.Yv, M = Yv.length, yT = (s) => (s < o.lamp[0] ? o.yT(s) : Math.min(lY(D(s)), o.bY(D(s))));
+  for (const sx of [-1, 1]) {
+    g1sheet(o.T || DT, F, NU, M, (i, j) => {
+      if (i === NU) { const y = g1lerp(o.bot + 0.03, o.ya || 0.7, j / M); return [sx * F.arch(y, 0.016), y, 0.012]; }
+      const s = Us[i], t = yT(s), y = j === M ? t : i > (o.k || 5) ? g1lerp(o.bot + 0.03 * (i - (o.k || 5)) / 4, t, (Yv[j] - o.bot) / (Math.max(...Yv) - o.bot + 0.12)) : Yv[j];
+      return [sx * s, y, o.out ? o.out(i, j) : i > 6 ? 0.012 : j ? 0.012 : 0.004];
+    }, o.mat || G1PL, { th: 0.06, wall: G1PD, open: 'l', hole: o.hole });
+    // הפנס
+    const sE = F.sD(o.sd[0], o.sd[1]), S1 = [...o.lamp, sE - 0.09, sE], lo = (s) => lY(D(s)) + 0.004, hi = (s) => Math.max(lo(s) + 0.006, top(s) - 0.006), L1 = g1lampBox(h, F, sx, S1, lo, hi, 0.055), E = S1.slice(0, -1), n = E.length - 1;
+    g1sheet(DT, L1, n, 1, (i, j) => [E[i], g1lerp(lo(E[i]), hi(E[i]), j ? 0.22 : 0.02), j ? -0.032 : -0.004], G1S);
+    const [a, b, p, q] = o.lens, len = (s, v) => g1lerp(lo(s), hi(s), g1lerp(p, q, v));
+    patch(B.lights, (u, v) => { const s = g1lerp(a, b, u); return L1(s, len(s, v), -0.034).slice(0, 3); }, 4, 1, 0.001, G1LF, FW1, (u, v) => [u * 0.88, v * 0.75]);
+    if (o.drl) o.drl(L1, sx, lo, hi, S1, sE);
+    const g = F(sx * (a + b) / 2, len((a + b) / 2, 0.5), 0.02); glows.push({ p: g.slice(0, 3), n: FW1, size: 0.55, g: LG.head, col: LIGHT_COLORS[0] });
+  }
+  return { top, lY, D };
+}
+// חלון צד עם פינות מעוגלות: מסגרת שחורה והזכוכית מעליה (T, mat — הרשת והחומר של הזכוכית)
+function g8pane(h, sx, d0, d1, y0, y1, r, T, mat, fw = 0.022) {
+  const M = g1flank(h, sx), box = (a, b, c, e, q, off, t, m) => { const Y = [c, c + q * 0.3, c + q, (c + e) / 2, e - q, e - q * 0.3, e], I = [q, q * 0.3, 0, 0, 0, q * 0.3, q]; g1sheet(t, M, 2, 6, (i, j) => [g1lerp(a + I[j], b - I[j], i / 2), Y[j], off], m); };
+  box(d0 - fw, d1 + fw, y0 - fw, y1 + fw, r + fw, 0.005, h.B.shell, G1K); box(d0, d1, y0, y1, r, 0.0095, T, mat);
+}
+// פנס אחורי בפינה: שכבות [y0, y1, חומר] בתוך בית שחור. s — [פנימי, חיצוני] לאורך ההיקף
+function g8tail(h, R, s, y0, y1, rows, led) {
+  const { B, glows } = h, Y = [y0, y0 + 0.02, (y0 * 2 + y1) / 3, (y0 + y1 * 2) / 3, y1 - 0.02, y1];
+  for (const sx of [-1, 1]) {
+    const G = (u, y, o) => R(sx * g1lerp(s[0], s[1], u), y, o);
+    g1sheet(B.shell, G, 4, 5, (i, j) => [[0, 0.1, 0.5, 0.9, 1][i], Y[j], i % 4 && j % 5 ? 0.022 : -0.002], G1K);
+    for (const [a, b, m] of rows) g1sheet(B.lights, G, 2, b - a > 0.2 ? 2 : 1, (i, j) => [g1lerp(0.14, 0.86, i / 2), g1lerp(a, b, b - a > 0.2 ? j / 2 : j), 0.0265], m === 'amb' ? g1amb(sx) : m, { th: 0.006 });
+    if (led) g1ribbon(B.lights, G, led, led.w || 0.14, 0.0315, G1LED);
+    const p = G(0.5, rows[0][1] - 0.1, 0.06); glows.push({ p: p.slice(0, 3), n: RW1, size: 0.3, g: LG.tail, col: LIGHT_COLORS[1] });
+  }
+}
+// ---- האמבולנס: פנסים שנמתחים אל הכנף, סבכה שחורה עם שני פסים בהירים, פגוש אפור גבוה עם כיסי ערפל, חלונות חלביים מעוגלים, דלת הזזה, מדרגה אחורית ----
+const G8FR = { c: lin('#b4c2c7'), m: 0 }, G8FD = { c: lin('#7f9198'), m: 0 }; // זכוכית חלבית, וגוון כהה יותר לרמות הרחוקות
+function g8amb(h) {
+  const { B, S, L, level, glows } = h, P = B.shell, DT = B.detail, sides = [-1, 1];
+  if (level) { g8ambFar(h); return; }
+  const F = g1wrap(h, -1), R = g1wrap(h, 1), arc = g1arcX(S);
+  const { top } = g8nose(h, F, { tY: (d) => 1.075 + 0.16 * d, lc: (d) => 0.66 + 0.75 * d, lmin: 0.835, bY: (d) => 0.95 - 0.62 * (d - 0.38), bot: 0.27, sill: 0.36, sd: [0.69, 1.16], ya: 0.7,
+    Us: [0, 0.24, 0.44, 0.56, 0.66, 0.95, 1.04, 1.14, 1.25, 1.38], Yv: [0.27, 0.34, 0.46, 0.61], yT: (s) => (s <= 0.44 ? 0.665 : g1lerp(0.665, 0.835, (s - 0.44) / 0.12)), hole: (i, j) => (j === 1 && i < 3) || (i === 4 && (j === 1 || j === 2)),
+    lamp: [0.57, 0.7, 0.84, 0.96, 1.05, 1.14], lens: [0.6, 0.93, 0.2, 0.74],
+    drl: (M, sx, lo, hi, S1, sE) => {
+      g1ribbon(B.lights, M, [[0.59, lo(0.59) + 0.03], [0.59, hi(0.59) - 0.03], [0.62, hi(0.62) - 0.018], [0.84, hi(0.84) - 0.018], [1.05, hi(1.05) - 0.018], [sE - 0.1, hi(sE - 0.1) - 0.018]], 0.02, -0.01, G1W, { th: 0.02 });
+      g1ribbon(B.lights, M, [[0.98, lo(0.98) + 0.03], [1.1, lo(1.1) + 0.026], [sE - 0.12, lo(sE - 0.12) + 0.022]], 0.022, -0.012, g1amb(sx));
+    } });
+  // ---------- הסבכה ----------
+  const ed = (y) => g1lerp(0.39, 0.53, (y - 0.68) / 0.38);
+  for (let k = 0; k < 6; k++) { const y = 0.7 + k * 0.062, w = ed(y); if (k !== 1 && k !== 4) g1sheet(DT, F, 4, 1, (i, j) => [g1lerp(-w, w, i / 4), y - 0.022 + j * 0.034, j ? -0.02 : -0.05], G1R); }
+  for (const y of [0.785, 0.945]) { const w = ed(y); g1sheet(DT, F, 6, 1, (i, j) => [g1lerp(-w, w, i / 6), y - 0.015 + j * 0.03, 0.002], G1S, { th: 0.035, open: 'lr' }); }
+  for (const sx of sides) { const Y = [0.838, 0.92, 1.0, 1.075]; g1sheet(P, F, 1, 3, (i, j) => { const s = i ? 0.56 : ed(Y[j]) + 0.014; return [sx * s, j === 3 ? top(s) - 0.004 : Y[j], 0.003]; }, G1P, { th: 0.05 }); }
+  { const U = [[0.545, 1.06], [0.52, 0.98], [0.47, 0.83], [0.41, 0.69], [0.36, 0.672], [0.18, 0.668]]; g1ribbon(P, F, [...U, [0, 0.668], ...U.slice().reverse().map(([s, y]) => [-s, y])], 0.022, 0.012, G1K, { th: 0.06, open: 'lr' }); }
+  for (const y of [0.375, 0.425]) g1sheet(DT, F, 4, 1, (i, j) => [g1lerp(-0.55, 0.55, i / 4), y - 0.009 + j * 0.018, -0.02], G1R, { th: 0.02, open: 'lr' });
+  for (const sx of sides) { // כיס הערפל
+    g1ribbon(DT, F, [[sx * 0.67, 0.5], [sx * 0.94, 0.53]], 0.03, -0.004, G1PL, { th: 0.04, wall: G1PD });
+    const f = F(sx * 0.8, 0.42, -0.03), n = f.slice(3); g1disc(DT, f, n, 0.045, G1PL, 10, 0.03); g1disc(B.lights, f.map((v, k) => (k < 3 ? v - n[k] * 0.004 : v)), n, 0.031, { c: lin('#c8d0d6'), mr: [0.4, 0.06], g: LG.head }, 10);
+  }
+  g5grille(h, 0.29, 0.865); g5grille(h, 0.4, 0.4);
+  // ---------- הצד ----------
+  for (const sx of sides) {
+    const M = g1flank(h, sx), y0 = 0.6, y1 = 0.7;
+    g1strip(h, sx, [[y0, arc(y0, 2), 2.44], [y1, arc(y1, 2), 2.44]], 1, { off: 0.014 }); g1strip(h, sx, [[y0, 2.455, arc(y0, -1)], [y1, 2.455, arc(y1, -1)]], 2, { off: 0.014 }); g1strip(h, sx, [[y0, arc(y0, 1), 6.05], [y1, arc(y1, 1), 6.05]], 2, { off: 0.014 });
+    g8pane(h, sx, 2.8, 3.62, 1.6, 2.12, 0.07, P, G8FR);
+    g1ribbon(P, M, [[2.81, 1.985], [3.61, 1.985]], 0.012, 0.0125, G1K); // קו חלון האוורור
+    g1handleS(h, sx, 2.27, 1.07, 0.22);
+    g1window(h, sx, [[1.452, 1.86], [1.47, 2.0], [1.52, 2.12], [1.6, 2.195], [1.72, 2.23], [1.95, 2.235], [2.03, 2.215], [2.075, 2.165], [2.095, 2.09]], 2.42);
+    g1sheet(P, M, 2, 2, (i, j) => [[[1.2, 1.27, 1.34], [1.13, 1.3, 1.46], [1.08, 1.3, 1.5]][j][i], [1.33, 1.385, 1.44][j], 0.004], G1K);
+    if (sx > 0) g1slide(h, sx, { d0: 2.62, d1: 3.84, y0: 0.5, yb: 0.5, y1: 2.32, ys: [0.75, 1.0, 1.3, 1.44, 1.55, 1.8, 2.1], sill: 1, rail: [3.87, 5.9, 1.4], handle: [2.78, 1.07] });
+    if (sx > 0) g1seam(h, sx, [[2.62, 2.32], [3.2, 2.32], [3.84, 2.32]], 0.008);
+    g5sideLamp(h, sx, 3.0, 2.64, 0.34, g5sir(sx)); g5sideLamp(h, sx, 4.3, 2.64, 0.26, g5scene); g5sideLamp(h, sx, 5.9, 2.64, 0.34, g5sir(sx));
+    const p = h.sf.S(3.0, 2.64, sx); g5glow(glows, [p[0] + sx * 0.07, 2.64, p[2]], [sx, 0, 0], sx, 0.45);
+  }
+  g1mirrorV(h, { d: 1.56, y: 1.5, w: 0.2, hh: 0.34, dep: 0.15, gap: 0.09, sail: [[1.45, 1.42, 1.7], [1.6, 1.46, 1.63], [1.76, 1.5, 1.57]] });
+  // ---------- האחור ----------
+  const pl = (y) => L / 2 - h.sf.R(0.3, y)[2], y0 = 0.56, y1 = 2.5, x1 = 0.79;
+  const at = g1doors(h, { x: 0, x1, y0, y1, pl: [0.56, 0.7, 0.8, 0.95, 1.4, 1.44, 1.8, 2.1, 2.6].map((y) => [y, pl(y) - 0.005]), sn: 12, hinges: [] }), M = (a, b, o) => [...at(o)(a, b), 0, 0.03, 1];
+  for (const s of sides) {
+    const G = (a, b, q, o, T, m, r) => { const Y = [a[1], a[1] + r * 0.3, a[1] + r, b[1] - r, b[1] - r * 0.3, b[1]], I = [r, r * 0.3, 0, 0, r * 0.3, r]; g1sheet(T, M, 1, 5, (i, j) => [s * (i ? b[0] - I[j] : a[0] + I[j]), Y[j], o], m); };
+    G([0.09, 1.55], [0.7, 2.19], 0, 0.0045, P, G1K, 0.07); G([0.115, 1.575], [0.675, 2.165], 0, 0.009, P, G8FR, 0.05);
+    g1sheet(P, M, 3, 1, (i, j) => [s * g1lerp(0.02, 0.765, i / 3), 1.17 + j * 0.13, 0.009], g5C.red);
+    const p = h.sf.R(s * 0.66, 2.68); DT.cbox(p[0], 2.68, p[2] + 0.004, 0.3, 0.115, 0.05, 0.02, g5C.trim); B.lights.box(p[0], 2.68, p[2] + 0.026, 0.25, 0.072, 0.03, g5sir(s)); g5glow(glows, [p[0], 2.68, p[2] + 0.07], [0, 0, 1], s, 0.5);
+  }
+  g5decal(B.lights, 'ambulance', (u, v, o) => at(o)(u, v), -0.4, 0.4, 2.25, 2.45, 0.009);
+  g1hinges(h, at, x1, [0.78, 2.3], G1D);
+  g1plateBox(h, at, -0.4, h.info.ds.lamp.pr); { const p = at(0)(0.15, 1.08); DT.cbox(0.15, 1.08, p[2] + 0.018, 0.2, 0.045, 0.034, 0.012, G1D); }
+  g8tail(h, R, [0.875, 1.0], 0.98, 1.56, [[1.27, 1.54, G1T], [1.14, 1.255, 'amb'], [1.0, 1.125, G1REV]], [[0.5, 1.29], [0.5, 1.4], [0.5, 1.52]]);
+  g1rearBumper(h, R, [0, 0.45, 0.8, 0.86, 0.97, 1.08, 1.2, 1.33], (s) => (s < 0.82 ? 0.53 : 0.74), (s) => (s < 1.12 ? 0.3 : 0.5), (s) => (s < 0.82 ? 0.13 : s < 0.9 ? 0.08 : 0.034), [0.52, 0.72]);
+  { const p = R(0, 0.53, 0); for (let k = -4; k < 4; k++) g1q4(DT, [[k, 0], [k, 1], [k + 0.62, 1], [k + 0.62, 0]].map(([a, b]) => [(a + 0.19) * 0.18, 0.536, p[2] + 0.02 + b * 0.09]), [0, 1, 0], g5C.tread); }
+  for (const s of sides) g1sheet(DT, R, 1, 1, (i, j) => [s * (i ? 0.76 : 0.56), 0.4 + j * 0.035, 0.135], G1REF);
+}
+// רמה 2: פנס אחורי משני מרובעים — אחור וצד
+function g8farTail(h, x0, y0, y1) {
+  const { sf, L } = h, c = L / 2 - 0.17;
+  for (const s of [-1, 1]) { const a = sf.R(s * x0, y0)[2] + 0.04, b = sf.R(s * x0, y1)[2] + 0.04, q = Math.abs(sf.S(L - 0.17, y0, s)[0]) + 0.02, r = Math.abs(sf.S(L - 0.17, y1, s)[0]) + 0.02; g1q4(h.B.lights, [[s * x0, y0, a], [s * q, y0, a], [s * r, y1, b], [s * x0, y1, b]], RW1, G1T); g1q4(h.B.lights, [[s * q, y0, c], [s * q, y0, a], [s * r, y1, b], [s * r, y1, c]], [s, 0, 0], G1T); }
+}
+function g8ambFar(h) {
+  const { B, L, level, sf } = h, { RR, quad, side, plate, paint, cut, mid, arch } = g1farKit(h), H = level === 1, P = { c: G1PL.c, m: 0 }, K = { c: lin('#0b0c0e'), m: 0 }, top = (x, y, d) => 1.085 + 0.16 * d - y, F5 = (x, y, d) => 0.7 - d, lc = (x, y, d) => y - 0.66 - 0.75 * d;
+  cut(0.3, [0.45, 0.835], [L - 0.14, 0.53]); paint([
+    ...(H ? [[G1W, [F5, (x) => x - 0.56, top, (x, y, d) => y - 1.05 - 0.16 * d, lc]]] : []),
+    [G1FL, [F5, (x) => x - 0.56, top, (x, y) => y - 0.835, lc]],
+    ...(H ? [[G1FS, [F5, (x, y) => y - 0.93, (x, y) => 0.965 - y, (x) => 0.48 - x]]] : []),
+    [G1FK, [F5, (x, y) => y - 0.68, top, (x, y) => 0.4 + 0.36 * (y - 0.68) - x]],
+    ...(H ? [[G1T, [(x, y, d) => d - L + 0.3, (x) => x - 0.87, (x, y) => y - 1.0, (x, y) => 1.56 - y]]] : []),
+  ]);
+  if (!H) g8farTail(h, 0.87, 1.0, 1.56);
+  if (H) { mid(0.69, 0.925); mid(0.97, 1.07); } else mid(0.69, 1.07);
+  arch();
+  for (const s of [-1, 1]) {
+    const p = sf.S(1.56, 1.55, s); g1farMir(h, s, p[0] + s * 0.18, 1.67, p[2] + 0.02, 0.19, 0.33, 0.14, P);
+    if (H) quad(B.shell, side(s), [[2.12, 1.47], [2.42, 1.47], [2.42, 2.1], [2.27, 2.1]], 0.012, G1P, 1, [s, 0, 0]);
+    quad(B.shell, side(s), [[2.8, 1.6], [3.62, 1.6], [3.62, 2.12], [2.8, 2.12]], 0.016, G8FD, 1, [s, 0, 0]);
+    quad(B.shell, RR, [[s * 0.115, 1.575], [s * 0.675, 1.575], [s * 0.675, 2.165], [s * 0.115, 2.165]], H ? 0.03 : 0.06, G8FD, 1, RW1);
+    if (H) { const q = sf.R(s * 0.66, 2.68); B.lights.box(q[0], 2.68, q[2] + 0.02, 0.24, 0.08, 0.05, g5sir(s)); }
+  }
+  if (H) { plate(); for (const x of [0, -0.79, 0.79]) quad(B.shell, RR, [[x - 0.006, 0.56], [x + 0.006, 0.56], [x + 0.006, 2.5], [x - 0.006, 2.5]], 0.024, K, 1, RW1); g1plateR(h, -0.4, 0.01); }
+}
 const X5 = {
   g5sprint: {
     car(h) {
-      const { B, level } = h, P = B.shell;
+      const { level } = h;
       g5pod(h, level === 2 ? [[1.98, 2.44], [1.9, 2.5], [1.96, 2.67], [2.5, 2.85]] : [[1.98, 2.44], [1.9, 2.49], [1.96, 2.67], [2.5, 2.85]], 0.82, level === 2 ? 0.1 : 0.3, level === 2 ? 2 : level ? 4 : 14, g5C.white);
-      for (const s of G5S) if (level < 2 || s) g5frost(h, s, 2.8, 3.62, 1.6, 2.12);
-      g5vanBack(h, { x: 0.81, y0: 0.5, y1: 2.56, w0: 0.13, w1: 0.7, wy0: 1.62, wy1: 2.24, hy: [0.78, 1.5, 2.4], lx: 0.66, ly: 2.72, hd: 1.12 });
-      if (level) return;
-      g5slide(h, 2.62, 3.84, 0.5, 2.3, 1.42, 6.0);
-      for (const s of G5S) { g5sideLamp(h, s, 3.0, 2.64, 0.34, g5sir(s)); g5sideLamp(h, s, 4.3, 2.64, 0.26, g5scene); g5sideLamp(h, s, 5.9, 2.64, 0.34, g5sir(s)); const p = h.sf.S(3.0, 2.64, s); g5glow(h.glows, [p[0] + s * 0.07, 2.64, p[2]], [s, 0, 0], s, 0.45); }
-      for (const s of G5S) { g5rear(h, P, s * 0.07, s * 0.8, 1.17, 1.3, 0.0045, g5C.red, 2, 1); }
-      g5grille(h, 0.33, 0.93); g5grille(h, 0.52, 0.42);
+      g8amb(h);
     },
   },
   g5transit: {
