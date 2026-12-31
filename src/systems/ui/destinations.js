@@ -28,6 +28,7 @@ const ROOM_LOOK = [
   [/^mega$/, ['fuel', 'shops'], 'car', 'red'],
   [/^metal$/, ['fuel'], 'toolbox', 'steel'],
   [/^museum$/, ['fun'], 'civic', 'blue'],
+  [/^aquarium$/, ['fun'], 'fish', 'blue'],
   [/^expo$/, ['fun'], 'expo', 'green'],
   [/^radio$/, ['fun'], 'mic', 'orange'],
   [/^lighthouse$/, ['fun'], 'lighthouse', 'gold'],
@@ -67,14 +68,17 @@ const SHOP_DEFAULT = [['shops'], 'shop', 'pink'];
 
 // ===== מקומות עם דלת משלהם (לא בשני הרישומים למעלה) =====
 // כל פונקציה מחזירה רשומה, רשימה, או כלום (המקום לא קיים במשחק הזה / עוד לא נבנה)
+const DIVE = { x: 603, z: 1975 }; // חוף האי שממנו צוללים
 const at = (d) => d && Number.isFinite(d.x) && Number.isFinite(d.z);
 const SPECIAL = [
   // חוות טורבו (r7-farm): פתח חנות התוצרת, שפונה אל החצר
   (A) => { if (!(A('farm', 'markets') || []).length) return null; const b = BUILD.shop, [x, z] = farmW(b.u, b.v + b.d / 2), [ox, oz] = farmW(b.u, b.v + b.d / 2 + 1); return { id: 'farm', name: 'החווה — חוות טורבו', note: 'חיות, רכיבה על סוסים, שדות וחנות התוצרת', tags: 'סוס פרה כבשה עז תרנגולת ברווז חמור עגלה טרקטור פינת חי', cat: ['fun', 'shops'], icon: 'flower', tone: 'green', x, z, nx: ox - x, nz: oz - z }; },
   // הצפון (r8-north): החנויות של הכפר ושל האגם נכנסות לרשימה לבד (הדלתות שלהן); כאן המקומות בלי דלת
-  (A) => [['north_lake', 'אגם הצפון', 'fish', 'blue', 'רציף דיג ושביל הליכה'], ['north_lookout', 'מצפה הרכס', 'eye', 'green', 'משקפות ונוף'], ['north_rally', 'ראלי היער', 'flag', 'red', 'מסלול עפר נגד השעון']].map(([id, name, icon, tone, outdoor]) => { const p = A('world', 'poi', id); return p && { id, name, cat: ['fun'], icon, tone, outdoor, x: p.x, z: p.z }; }).filter(Boolean),
+  (A) => [['north_village', 'כפר האגם', 'home', 'orange', 'בתים, מכולת וקפה על האגם'], ['north_lake', 'אגם הצפון', 'fish', 'blue', 'רציף דיג ושביל הליכה'], ['north_lookout', 'מצפה הרכס', 'eye', 'green', 'משקפות ונוף'], ['north_rally', 'ראלי היער', 'flag', 'red', 'מסלול עפר נגד השעון']].map(([id, name, icon, tone, outdoor]) => { const p = A('world', 'poi', id); return p && { id, name, cat: ['fun'], icon, tone, outdoor, x: p.x, z: p.z }; }).filter(Boolean),
   // ספארי טורבו (r8-safari): השער הגדול, בסוף דרך הכרמים
   (A) => { const g = A('safari', 'gate'); return at(g) && { id: 'safari', name: 'ספארי טורבו', note: "אריות, פילים וג'ירפות", cat: ['fun'], icon: 'paw', tone: 'orange', outdoor: 'נוסעים בין החיות', x: g.x, z: g.z, nx: 0, nz: -1 }; },
+  // הצלילה (r8-reef): חוף האי, מול השונית (דרומית לנמל הדייגים). אפשר לצלול גם מכל סירה שעומדת במים עמוקים
+  (A) => A('sealife', 'fish') && A('world', 'poi', 'island_harbor') && { id: 'dive', name: 'צלילה לשונית', note: 'גם מסירה שעומדת במים עמוקים', cat: ['fun'], icon: 'anchor', tone: 'teal', outdoor: 'F על קו המים', x: DIVE.x, z: DIVE.z },
   // הבתים: קו הסף שלהם; אם עוד אין — נקודת הדלת שב-POI
   (A, U) => { const sill = A('home', 'sill'); const n = U.ctx.api('home')?.neighbor?.sill(0); return (A('home', 'pois') || []).map((q) => {
     const mine = q.id === 'player_home', s = mine ? sill : n, p = s || q.door;
@@ -96,6 +100,14 @@ const SPECIAL = [
   (A) => { const C = A('city', 'cablecar'); return C && [['top', 'הרכבל — התחנה העליונה'], ['bottom', 'הרכבל — התחנה התחתונה']].map(([k, name]) => { const e = C.platform(k, 31.3, 0), f = C.platform(k, 41, 0); return { id: 'cable_' + k, name, cat: ['transport'], icon: 'cablecar', tone: 'teal', x: e.x, z: e.z, nx: f.x - e.x, nz: f.z - e.z }; }); },
 ];
 
+// מילים שמחפשים ואינן בשם (r8-play): המקום נמצא גם לפיהן
+const TAGS = [
+  [/^funpark$/, 'שעשועים לונה פארק גלגל ענק ענקי מתקנים קרוסלה רכבת הרים מתנגשות מגדל נפילה מזח'], [/^safari$/, 'חיות גן חיות אריה אריות פיל פילים גירפה גירפות זברה קרנף ג׳יפ'],
+  [/^dive$/, 'צלילה לצלול צולל שונית אלמוגים מתחת למים שנורקל אונייה טבועה'], [/^north_/, 'צפון יער אגם כפר טבע טיול'], [/^north_rally$/, 'מירוץ מרוץ עפר שטח'], [/^north_lookout$/, 'תצפית נוף הר טלסקופ'],
+  [/^room_aquarium$/, 'דגים ים כרישים צבים מנהרה'], [/^room_library$/, 'ספרים לקרוא'], [/^room_choco$/, 'שוקולד ממתקים מפעל'], [/^room_icefactory$/, 'גלידה מפעל'], [/^room_printhouse$/, 'דפוס עיתון הדפסה'], [/^room_pitstop$/, 'צמיגים מוסך מירוץ'],
+  [/^room_busstation$/, 'אוטובוס אוטובוסים תחנה'], [/^room_carpentry$/, 'נגר עץ רהיטים'], [/^room_power$/, 'חשמל טורבינה'], [/^room_squaretower$/, 'חלונות מגדל'], [/^room_community$/, 'חוגים מתנס'], [/^room_bakery$/, 'לחם חלות מאפים'], [/^farm$/, 'סוסים פרות חיות טרקטור'],
+];
+const tagsOf = (id) => TAGS.filter((t) => t[0].test(id)).map((t) => t[1]).join(' ');
 const look = (id) => ROOM_LOOK.find((r) => r[0].test(id));
 
 /** כל המקומות: [{id, group, name, cat[], icon, tone, x, z, nx?, nz?, district, mine, sign?, shut, note?, src, ref}] */
@@ -169,7 +181,7 @@ export function matches(U, r, q) {
   if (!words.length) return 1;
   const name = norm(r.name);
   if (words.every((w) => name.includes(w))) return 2; // בשם — ראשון ברשימה
-  const hay = name + ' ' + norm([districtOf(U, r), ...catsOf(r).map((c) => CAT_NAME[c]), r.note, r.tags].join(' '));
+  const hay = name + ' ' + norm([districtOf(U, r), ...catsOf(r).map((c) => CAT_NAME[c]), r.note, r.outdoor, r.tags, tagsOf(r.id)].join(' '));
   return words.every((w) => hay.includes(w)) ? 1 : 0;
 }
 

@@ -11,6 +11,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
+/** מקש מספר; במסך עם מחירים הוא רק בוחר, ואז F קונה */
+const digit = async (page, n) => { await page.keyboard.press('Digit' + n); if (await page.evaluate(() => window.__TC3D.state().ui.digitPicks)) await page.keyboard.press('KeyF'); };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SHOTS = process.argv.includes('--shots');
@@ -195,7 +197,7 @@ try {
     T.step(2); T.input.tap('action'); T.step(2);
     return { w, before: T.api('economy').money(), menu: m.menu(), bag: m.bag().length };
   });
-  await page.keyboard.press('Digit1');
+  await digit(page, 1);
   const b1 = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.step(3); return { after: T.api('economy').money(), bag: H.m().bag(), open: H.choiceOpen(), ev: T.events(20).filter((e) => e.type === 'mall:bought').length }; });
   await page.evaluate(() => { const T = window.__TC3D; T.api('ui').closeChoice(); T.step(2); }); // המסך נשאר פתוח לעוד קניות
   const bought = b1.bag[b1.bag.length - 1] || {};
@@ -235,9 +237,9 @@ try {
   });
   ok('כלבו השדרה: נכנסים בדלת (נפתחת), קופת ביגוד וקופת בית', s6.deptWalk.ok && s6.deptDoor > 0.5 && s6.clothes.ok && s6.home.ok, JSON.stringify({ c: s6.clothes, h: s6.home, w: s6.deptWalk }));
   ok('שיבולת: הולכים עד הקופות — תפריט המצרכים', s6.superWalk.ok && s6.super.ok, JSON.stringify({ s: s6.super, w: s6.superWalk }));
-  await page.keyboard.press('Digit1');
+  await digit(page, 1);
   const eat0 = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.step(3); return { menu: H.m().menu(), bag: H.m().bag() }; });
-  await page.keyboard.press('Digit1');
+  await digit(page, 1);
   const eat1 = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.step(5); return { tod: T.state().tod, seated: H.m().pos().seated }; });
   ok('מתחם המזון: גלידת הכפר — קונים גביע ויושבים לאכול (20 דקות)', s6.foodAct === 'food-icecream' && eat0.menu && eat0.menu.options[0].includes('לשבת') && eat1.seated && Math.abs(eat1.tod - s6.tod0 - 1 / 3) < 0.08, `${s6.tod0.toFixed(2)} → ${eat1.tod.toFixed(2)} · ${JSON.stringify(eat0.menu && eat0.menu.options)}`);
   await page.evaluate(() => { const m = window.__H.m(); m.walkTo(0, 40, Math.PI, -0.12); window.__TC3D.step(40); });

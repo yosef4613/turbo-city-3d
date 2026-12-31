@@ -53,7 +53,7 @@ export function createDive(ctx, store) {
   // ---------- המסך ----------
   const hud = el('divehud'), air = el('dv-air'), airT = el('', 'b'), tube = el('dv-tube'), fill = el('', 'i'), act = el('dv-act dv-hide'), bag = el('dv-bag'), keys = el('dv-keys'), note = el('dv-note'), nb = el('', 'b'), ns = el('', 'span'), last = {};
   airT.textContent = 'אוויר'; tube.append(fill); air.append(airT, tube); note.append(nb, ns); hud.append(air, act, bag, keys, note); ctx.el.hud.appendChild(hud);
-  keys.innerHTML = 'W — לשחות קדימה<br>A / D או העכבר — לפנות<br>Space — למעלה · S — למטה<br>Shift — מהר';
+  keys.innerHTML = 'W — לשחות קדימה<br>A / D או העכבר — לפנות<br>Space — למעלה · S — למטה<br>Shift — מהר<br>E — לסיים ולעלות';
   const M = { sw: 0, ph: 0, amp: 1 }, pose = { pose: divePose(M) }, E3 = new THREE.Euler(0, 0, 0, 'YXZ'), H3 = new THREE.Vector3(), HIP = 0.95;
   const f1 = (e) => { if (e.code === 'F1' && S && S.phase === 'swim') { e.preventDefault(); if (!e.repeat) S.keysT = S.keysT > 0 ? 0 : 8; } }; window.addEventListener('keydown', f1); // בצלילה F1 מראה את המקשים שלה (ui/index.js מוותר עליו)
   const set = (k, v, f) => { if (last[k] !== v) { last[k] = v; f(v); } };
@@ -61,7 +61,7 @@ export function createDive(ctx, store) {
   function paint() {
     set('air', Math.round(cl(S.air / AIR) * 200) / 200, (v) => { fill.style.transform = `scaleX(${v})`; hud.classList.toggle('low', v < 0.25); airT.textContent = v < 0.25 ? 'האוויר נגמר. Space — לעלות לנשום' : 'אוויר'; });
     const b = S.got; set('bag', `${b.shell}|${b.coin}|${store.parts.length}|${store.met.length}|${W.wreck}`, () => { bag.innerHTML = `צדפים <b>${b.shell}</b> · מטבעות <b>${b.coin}</b>${W.wreck || store.parts.length ? `<br>חלקים של "כוכב הצפון" <b>${store.parts.length}</b> מתוך ${PARTS.length}` : ''}<br>חיות שפגשתי <b>${store.met.length}</b> מתוך ${Object.keys(FACTS).length}`; });
-    set('act', S.p.y > -1 ? (S.spot.from === 'boat' ? 'לעלות לסירה' : 'לחזור לחוף') : '', (v) => { act.classList.toggle('dv-hide', !v); act.innerHTML = v ? `<kbd>F</kbd>${v}` : ''; });
+    const back = S.spot.from === 'boat' ? 'לעלות לסירה' : 'לחזור לחוף'; set('act', S.p.y > -1 ? 'F' + back : S.home ? '…עולים' : 'E' + (S.spot.from === 'boat' ? 'לסיים ולעלות לסירה' : 'לסיים ולחזור לחוף'), (v) => { act.classList.remove('dv-hide'); act.innerHTML = v[0] === '…' ? 'עולים למעלה…' : `<kbd>${v[0]}</kbd>${v.slice(1)}`; });
     set('keys', S.keysT > 0, (v) => keys.classList.toggle('dv-hide', !v));
   }
 
@@ -115,7 +115,7 @@ export function createDive(ctx, store) {
     // העכבר מסובב את הצולל; מקשים — A/D
     const dy = wrap(v0.yaw - S.view), dp = v0.pitch - S.vp; S.view = v0.yaw; S.vp = v0.pitch; if (Math.abs(dy) + Math.abs(dp) > 1e-4) S.mouse = 2.5; else S.mouse = Math.max(0, (S.mouse || 0) - dt); P().view(v0.yaw, S.mouse > 0 ? cl(v0.pitch, -0.8, 0.45) : -0.2); S.vp = S.mouse > 0 ? cl(v0.pitch, -0.8, 0.45) : -0.2;
     const turn = (D('right') ? 1 : 0) - (D('left') ? 1 : 0); S.tr = lerp(S.tr || 0, turn, 1 - Math.exp(-6 * dt)); S.yaw = wrap(S.yaw + S.tr * 1.85 * dt + dy); S.aim = S.mouse > 0 ? cl((S.vp + 0.2) * 1.5, -1, 1) : lerp(S.aim || 0, 0, Math.min(1, dt * 1.5));
-    const fw = D('up') ? (fast ? 4.1 : 2.6) : 0, noAir = S.air <= 0, up = noAir ? 2.8 : D('handbrake') ? (fast ? 3 : 2.2) : D('down') ? (fast ? -2.8 : -2) : fw * Math.sin(S.aim); S.idle = fw || up ? 0 : S.idle + dt;
+    const fw = D('up') ? (fast ? 4.1 : 2.6) : 0, noAir = S.air <= 0, up = noAir || S.home ? 2.8 : D('handbrake') ? (fast ? 3 : 2.2) : D('down') ? (fast ? -2.8 : -2) : fw * Math.sin(S.aim); S.idle = fw || up ? 0 : S.idle + dt;
     S.vf = lerp(S.vf, noAir ? 0.4 : fw * Math.cos(S.aim), 1 - Math.exp(-2.6 * dt)); S.vy = lerp(S.vy, up, 1 - Math.exp(-2.8 * dt)); const y0 = p.y;
     p.x += fx(S.yaw) * S.vf * dt; p.z += fz(S.yaw) * S.vf * dt; p.y += S.vy * dt; const ex = Math.hypot(p.x - W.cx, p.z - W.cz); W.collide(p, 0.42); if (ex > RANGE && !(S.edge > t)) { S.edge = t + 14; say('מתרחקים מדי', S.spot.from === 'boat' ? 'הסירה מחכה מאחור' : 'החוף מאחור', 2.6); }
     // אוויר
@@ -128,7 +128,8 @@ export function createDive(ctx, store) {
     H3.set(0, HIP, 0).applyEuler(E3.set(S.pitch, -S.yaw, S.roll, 'YXZ')); P().setAction('custom', pose); P().puppet({ x: p.x - H3.x, y: p.y - H3.y, z: p.z - H3.z, heading: S.yaw, pitch: S.pitch, roll: S.roll, swim: true, speed: 0, layer: LAYER, visible: true });
     for (let i = W.items.length - 1; i >= 0; i--) { const it = W.items[i], dx = it.x - p.x, dz = it.z - p.z; if (dx * dx + dz * dz < 2.1 && Math.abs(it.y - p.y) < 1.55) collect(it); }
     W.tick(dt, t, p, S.day); A.tick(dt, t, p, met, W.bubble); W.sprites(dt, t, p); view(dt); paint(); if (noteT > 0 && (noteT -= dt) <= 0) note.classList.remove('on');
-    if (inp.pressed('action')) { inp.consume('action'); if (p.y > -1) surface(); else say('עולים קודם למעלה', 'Space', 1.8); }
+    if (inp.pressed('action')) { inp.consume('action'); if (p.y > -1) surface(); else S.home = true; }
+    if (inp.pressed('use')) { inp.consume('use'); S.home = true; } if (S.home) { if (D('down')) S.home = false; else if (p.y > -1) surface(); } // E — עולים לבד ויוצאים (S מבטל)
   }
   // מאחורי הצולל ומעט מעליו; לא בתוך הקרקעית ולא בתוך סלע
   function view(dt) {
