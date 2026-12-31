@@ -36,7 +36,7 @@ const TCB = {
   'hospital/logo': () => { const x = 384, y = 188; return [['#0a4742', [blob(x, y, 184, 184)]], ['#083f3b', [blob(216, 268, 52, 74)]], ['#083f3b', [blob(552, 268, 40, 60)]], ['#b08f5e', [circle(x, y, 180), circle(x, y, 160)]], ['#ecdcbb', [circle(x, y, 176), circle(x, y, 166)]], ['#0e5a52', [circle(x, y, 156)]],
     ['#8d7046', [sharp(tri(x, y + 5, 146, 1)), sharp(tri(x, y + 5, 102, 1))]], ['#8d7046', [sharp(tri(x, y + 5, 146, -1)), sharp(tri(x, y + 5, 102, -1))]], ['#ecdcbb', [sharp(tri(x, y, 144, 1)), sharp(tri(x, y, 106, 1))]], ['#ecdcbb', [sharp(tri(x, y, 144, -1)), sharp(tri(x, y, 106, -1))]],
     ['#0a4742', [heart(x, y + 3, 52)]], ['#f4e8cd', [heart(x, y, 46)]], ['#3f9c86', [heart(x, y - 1, 36)]], ['#8fd0b8', [heart(x - 10, y - 10, 15)]]]; },
-  'ems/logo': () => [['#1f98a0', [blob(376, 352, 21, 17)]]],
+  'ems/logo': () => [['#1f98a0', [blob(376, 352, 21, 17)]], ['#f8efdc', [blob(383, 239, 24, 14)]], ['#138a94', [sharp(star6(383, 239, 13.5, 0.58))]]],
   'police/logo': () => [['#0a1c78', [blob(376, 212, 47, 46)]], ['#8a5f1c', [sharp(star6(376, 215, 32, 0.58))]], ['#f0c65a', [sharp(star6(376, 212, 30, 0.58))]]],
   'ferry/logo': () => [['#123f6b', [blob(380, 48, 34, 34)]], ['#8f4a26', [sharp(star6(380, 50, 25, 0.58))]], ['#f3cfa0', [sharp(star6(380, 48, 24, 0.58))]]],
 };

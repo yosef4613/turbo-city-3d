@@ -24,6 +24,8 @@ const FILES = {
   'city_5.js': () => import('../../../quarry/brands/data/city_5.js'),
   'street.js': () => import('../../../quarry/brands/data/street.js'), // r9-shops: 12 לוגואים מלאים של הטרמינל, בגודל של שלט
 };
+// לוגואים שהגיעו כתמונה וקודדו למסלולים (tools/logo_encode.mjs): art_1.js, art_2.js… — נמצאים לבד. בשם 'art' טוענים את כולם; מותג בלי קובץ — הסימן הפשוט
+for (const [f, get] of Object.entries(import.meta.glob('../../../quarry/brands/data/art_*.js'))) FILES[f.slice(f.lastIndexOf('/') + 1)] = get;
 const CRESTS = {
   TRB: () => import('../../../quarry/teams/data/crest_TRB.js'),
   NML: () => import('../../../quarry/teams/data/crest_NML.js'),
@@ -43,6 +45,7 @@ export const hasFull = (id) => FULL.has(id);
 export const hasMore = (id) => !!EXTRA[id] && EXTRA[id].src === 'r9';
 function drawFull(g, id, x, y, w, h) { const c = fullLogo(id); if (!c) return false; const s = Math.min(w / 120, h / 96); g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, x + (w - 120 * s) / 2, y + (h - 96 * s) / 2, 120 * s, 96 * s); g.restore(); return true; }
 export async function loadFiles(names) {
+  if (names.includes('art')) names = names.concat(Object.keys(FILES).filter((n) => /^art_/.test(n)));
   await Promise.all(names.filter((n) => !loaded.has(n) && FILES[n]).map(async (n) => {
     const m = await FILES[n]();
     if (n === 'street.js') { for (const k in m.default) FULL.set(k, m.default[k]); loaded.add(n); return; }
