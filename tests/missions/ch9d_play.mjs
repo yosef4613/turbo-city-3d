@@ -7,7 +7,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
 import { SOLVE } from './ch9d_solve.mjs';
-import { seqStart, seqSave } from './ch9_seq_io.mjs';
+import { seqParams, seqStart, seqSave } from './ch9_seq_io.mjs';
 const argv = process.argv.slice(2), has = (k) => argv.includes('--' + k), opt = (k, d) => { const a = argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const DIST = path.resolve(opt('dist', 'dist')), OUT = path.resolve(opt('out', '/tmp/tc3d_shots/ch9d')); fs.mkdirSync(OUT, { recursive: true });
 const ONLY = opt('only', 'm44,m45,m47,m48').split(','), STEP0 = +opt('step', 0), res = [];
@@ -15,7 +15,7 @@ const ok = (n, c, i = '') => { res.push(!!c); console.log(`${c ? '✓' : '✗'} 
 const server = await serve(DIST, 0), browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const SMALL = { width: 192, height: 108 }, BIG = { width: 1280, height: 720 }, page = await browser.newPage({ viewport: SMALL }), errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 400)); else if (/במה|נכש|stage|שגיאה/.test(m.text())) { console.log('   ⚠', m.text().slice(0, 500)); errors.push(m.text().slice(0, 200)); } }); page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-await page.goto(server.url + `?test&rstill&nosave&flow&q=${opt('quality', 'low')}`); await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 240000 });
+await page.goto(server.url + `?test&rstill&nosave&flow&q=${opt('quality', 'low')}${seqParams}`); await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 240000 });
 if (has('trace')) await page.evaluate(() => { const P = window.__TC3D.api('player'), tp = P.teleport; P.teleport = function (...a) { console.warn('stage-teleport', JSON.stringify(a.slice(0, 2)), new Error().stack.split('\n').slice(2, 5).join(' ')); return tp.apply(this, a); }; });
 await page.evaluate(() => { const T = window.__TC3D, I = T.input, held = {}; window.__k = { set(o) { for (const a of ['left', 'right', 'up', 'down', 'action', 'boost', 'handbrake', 'horn']) { const v = !!o[a]; if (!!held[a] !== v) { held[a] = v; v ? I.hold(a) : I.release(a); } } }, run(n) { for (let i = 0; i < n; i += 20) { T.simOnly(Math.min(20, n - i)); T.render(); } }, tap(a) { I.tap(a); T.stepOnly(2); } }; });
 const ev = (f, a) => page.evaluate(f, a);

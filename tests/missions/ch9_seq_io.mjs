@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 const IN = process.env.TC3D_SEQ_IN, OUT = process.env.TC3D_SEQ_OUT;
 export const seq = !!IN;
+export const seqParams = IN || OUT ? '&persist' : ''; // האחסון האמיתי של הדפדפן, כדי שאפשר יהיה להעביר את השמירה
 /** טוען את השמירה ומתחיל את המשימה בדרך הרגילה: רק אם המשחק באמת מציע אותה. false — לא ברצף */
 export async function seqStart(ev, id) {
   if (!IN) return false; const raw = fs.readFileSync(IN, 'utf8');
