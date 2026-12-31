@@ -41,12 +41,12 @@ const plain = (V, vid) => { const o = vid && V.object3d ? V.object3d(vid) : null
 /** המחסומים: נפתחים כשרכב נע (או השחקן, גם ברגל) מתקרב לצד שלהם, ונסגרים כשהוא התרחק */
 function createGates(ctx, call) {
   let mat = null; const L = GATE_ARMS.map((q) => { const B = buildBarriers(q.arms.map((a) => ({ ...a, y: call('world', 'heightAt', a.x, a.z) + 1.18 })), { len: q.len, mat }); mat = B.mat; B.group.name = 'depot-barriers'; B.group.visible = false; call('render', 'add', B.group); return { q, B, want: [false, false] }; }); let t = 0;
-  // הזרוע פונה לנתיב שלה: פתוחה למי שבנתיב הזה, עד 14 מ' (ועוד קצת במהירות) לפני ועד 7 מ' אחרי שעבר
-  const hit = (a, x, z, sp) => { const s = Math.sin(a.yaw), c = Math.cos(a.yaw), v = (x - a.x) * s + (z - a.z) * c, u = Math.abs((x - a.x) * c - (z - a.z) * s); return v > -1.2 && v < 7.5 && u < 11 + Math.min(12, sp * 0.9); };
+  // הזרוע פונה לנתיב שלה: פתוחה למי שנמצא בנתיב הזה עד 7 מ' ממנה, ומרחוק יותר (לפי המהירות) רק למי שנוסע אליה — לא למי שעובר ברחוב מול השער
+  const hit = (a, x, z, sp, h) => { const s = Math.sin(a.yaw), c = Math.cos(a.yaw), dx = x - a.x, dz = z - a.z, v = dx * s + dz * c, w = dx * c - dz * s, u = Math.abs(w); if (v < -1.2 || v > 7.5) return false; if (u < 7) return true; if (h == null || u > 11 + Math.min(12, Math.abs(sp) * 0.9)) return false; const go = (Math.sin(h) * c + Math.cos(h) * s) * Math.sign(sp); return go * Math.sign(w) < -0.6; };
   return {
     mat, state: () => L.map((g) => ({ id: g.q.id, open: g.B.state() })),
     update(dt) {
-      if ((t -= dt) <= 0) { t = 0.15; const p = call('player', 'position'), inV = !!call('player', 'vehicle'); let list = null; for (const g of L) { const d = p ? Math.hypot(p.x - g.q.x, p.z - g.q.z) : 1e9; g.B.group.visible = d < 210; if (d > 230) { g.want.fill(false); continue; } list = list || call('vehicles', 'list') || []; g.q.arms.forEach((a, i) => { let on = !inV && hit(a, p.x, p.z, 0) && d < 12; for (let k = 0; k < list.length && !on; k++) { const v = list[k]; on = (Math.abs(v.speed) > 0.4 || v.driver === 'player') && hit(a, v.x, v.z, Math.abs(v.speed)); } g.want[i] = on; }); } }
+      if ((t -= dt) <= 0) { t = 0.15; const p = call('player', 'position'), inV = !!call('player', 'vehicle'); let list = null; for (const g of L) { const d = p ? Math.hypot(p.x - g.q.x, p.z - g.q.z) : 1e9; g.B.group.visible = d < 210; if (d > 230) { g.want.fill(false); continue; } list = list || call('vehicles', 'list') || []; g.q.arms.forEach((a, i) => { let on = !inV && hit(a, p.x, p.z, 0); for (let k = 0; k < list.length && !on; k++) { const v = list[k]; on = (Math.abs(v.speed) > 0.4 || v.driver === 'player') && hit(a, v.x, v.z, v.speed, v.heading); } g.want[i] = on; }); } }
       for (const g of L) g.B.update(dt, 0, 0, g.want);
     },
     dispose() { for (const g of L) { call('render', 'remove', g.B.group); for (const m of g.B.group.children) { m.geometry.dispose(); m.dispose(); } } if (mat) mat.dispose(); },
