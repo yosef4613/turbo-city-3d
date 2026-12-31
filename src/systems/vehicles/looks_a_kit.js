@@ -136,8 +136,9 @@ export function fine(h) {
     if (o.amber) ruled('amber', o.amber[0], o.amber[1], { n: [4, 1], off: 0.018, want: w });
     if (o.cover !== 0) ruled('cover', lo, hi, { n, off: 0.024, want: w });
   };
-  /** פנס אחורי: מסגרת שחורה, חדר אדום כהה, מוליכי אור בהירים, איתות ורוורס, וכיסוי. o: { led: [[קו, רוחב]…], amber: [lo, hi], rev: [lo, hi], cells: [[lo, hi, חומר]…], house, far, glow } */
-  const taillamp = (lo, hi, o = {}) => {
+  /** פנס אחורי: מסגרת שחורה, חדר אדום כהה, מוליכי אור בהירים, איתות ורוורס, וכיסוי. o: { led: [[קו, רוחב]…], amber: [lo, hi], rev: [lo, hi], cells: [[lo, hi, חומר]…], house, far, glow, lift: 0 — הרמת כל השכבות (פינה קמורה) } */
+  const taillamp = (lo, hi, o = {}) => { lift = o.lift || 0; taillamp0(lo, hi, o); lift = 0; };
+  const taillamp0 = (lo, hi, o) => {
     const n = o.n || [10, 2], mid = [...lo, ...hi].map((p) => full(p, 'R')), w = dirOf(mid), q = { want: w, at: 'R' }; if (!near) { if (lod === 1) ruled('#0a0a0b', grow(lo, -0.02), grow(hi, 0.014), { ...q, n: [5, 1], off: 0.004, far: 1 }); ruled(h.L_TAIL, lo, hi, { ...q, n: [8, 1], off: 0.012, far: 2, uv: 1 }); for (const [P, wd] of o.led || []) line('led', P, wd * 1.5, { ...q, off: 0.018, far: 1, n: 4 }); return; }
     ruled('#060607', lo, hi, { ...q, n, off: 0.004 }); line('#050506', grow(hi, 0.004), 0.017, { ...q, off: 0.005, n: n[0] }); line('#050506', grow(lo, -0.004), 0.017, { ...q, off: 0.005, n: n[0] });
     ruled(o.house || 'tail', lo, hi, { ...q, n, off: 0.01 });
