@@ -122,7 +122,7 @@ function diveStage(k) {
   }
   // ---------- למעלה: הנשר פורץ מהמים ----------
   function pop() {
-    T.hint([], null); if (gz) { gz.off(); gz = null; } T.blink(() => {
+    T.hint([], null); showMeter('air', null); if (gz) { gz.off(); gz = null; } T.blink(() => {
       surface(); undress(); const q = onBoat(E, vid, 4.6, 0, -1.2); top = new THREE.Group(); const e = makeEagle(true); top.add(e); TIES.forEach((r) => { const b = makeBag(); b.set(1); b.g.position.set(r.p[0] * 1.5, 1.15, r.p[2] * 1.5); top.add(b.g); k.onDispose(() => b.dispose()); }); k.onDispose(() => e.userData.dispose()); top.position.set(q.x, -4, q.z); top.rotation.y = -k.vehicle(vid).heading - 1.9; k.add(top); c.top = q; go('up');
     });
   }
@@ -166,7 +166,7 @@ function flyStage(k) {
     const d = st.stgData; at(d && d.m === 'place' ? 'place' : d && d.m === 'mid' ? 'mid' : 'fly');
   }
   function at(m) { // באוויר, עם הנשר על החבל
-    mode = m === 'place' ? 'place' : 'fly'; st.phase = m; cm = null; k.cam(null); lost = 0; placeT = okT = 0; gi = m === 'fly' ? 0 : m === 'mid' ? 1 : 2; const g0 = GATES[m === 'mid' ? 0 : 1], [x, z] = m === 'fly' ? [FROM.x, FROM.z] : m === 'mid' ? [g0.x, g0.z] : [lerp(SQUARE.x, g0.x, 0.5), lerp(SQUARE.z, g0.z, 0.5)], y = m === 'fly' ? 40 : m === 'mid' ? g0.y : top + EH + ROPE + 26, HD = m === 'fly' ? D0 : headingOf(SQUARE.x - x, SQUARE.z - z), q = { x, z, h: HD, y, alt: Math.max(8, y - Math.max(0, groundY(E, x, z))) };
+    mode = m === 'place' ? 'place' : 'fly'; st.phase = m; cm = null; k.cam(null); lost = 0; placeT = okT = 0; gi = m === 'fly' ? 0 : m === 'mid' ? 1 : 2; const g0 = GATES[m === 'mid' ? 0 : 1], [x, z] = m === 'fly' ? [FROM.x, FROM.z] : m === 'mid' ? [g0.x, g0.z] : [SQUARE.x + 6, SQUARE.z + 38] /* מעל המזרקה: משם הדרך פנויה, בלי מגדל השעון באמצע */, y = m === 'fly' ? 40 : m === 'mid' ? g0.y : top + EH + ROPE + 26, HD = m === 'fly' ? D0 : headingOf(SQUARE.x - x, SQUARE.z - z), q = { x, z, h: HD, y, alt: Math.max(8, y - Math.max(0, groundY(E, x, z))) };
     if (vid && k.vehicle(vid)) { if (E.pos().vid === vid) k.P.exit(true); V.despawn(vid); } T.fade(true, 1); ashore(); st.req = null; vid = air.spawn(TYPE, { x, z, heading: HD, alt: q.alt, y }, { color: '#2f7f9f' }); if (vid) { const v = vid; k.onDispose(() => { if (k.vehicle(v) && E.pos().vid !== v) V.despawn(v); }); }
     k.P.teleport(x + 2.6, z, HD); pin = { at: q, t: 0, up: 0 }; if (vid) air.enter(vid); hang(q); k.dirty();
   }
