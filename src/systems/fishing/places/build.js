@@ -6,6 +6,7 @@ import { FONT } from '../../city/brands.js';
 import { LAMP_SODIUM } from '../../city/lamps.js';
 import { PL, LAMP, C, mul, quadC, triC, triOut, blob, blade, tube } from '../../city/parks/prims.js';
 import { parkRng } from '../../../shared/parks.js';
+import { NETPIER, NETMARKET, netpierDecks } from '../../../shared/trawl.js';
 import { PIER, JETTY, RACKS, SORTING, dirXZ, pondDecks, jettyDecks, fishingSpots } from '../../../shared/fishing_places.js';
 
 const TAU = Math.PI * 2, STONE = [K.STONE, 0, 3, 0], METAL = [K.METAL, 1, 3, 0], EM = [0.05, 0.55];
@@ -190,6 +191,29 @@ export function buildPlaces(plan, env) {
     for (const [s, f] of [[J.hw, 12.5], [-J.hw, 25], [J.hw, 37], [-J.headHW, L + 2], [J.headHW, L + 2]]) { const p = F.at(s, f), q = G(...p); q.cyl(p[0], y, p[1], 0.06, 0.05, 2.75, 6, C('#2F4A46'), PL); q.box(p[0], y + 2.7, p[1], 0.24, 0.24, 0.26, 0, C('#FFD9A0'), LAMP); q.box(p[0], y + 2.96, p[1], 0.34, 0.34, 0.07, 0, C('#2F4A46'), PL, { bottom: true }); env.spots.push([p[0], p[1], 9, 0xffb35c, 0.6, LAMP_SODIUM, y + 2.6 - H(p[0], p[1])]); }
   }
 
+  // ================= רציף הרשת (r9-trawler): מזח עץ ארוך, שספינת הדיג קשורה בצידו. shared/trawl.js =================
+  function netpier() {
+    const J = NETPIER, F = frame(J.x, J.z0, 0), L = J.z0 - J.z1, y = J.y, W = J.hw; // קדימה = צפונה
+    deck(F, 0, J.ramp, W, J.yFoot, y, { step: 0.5 }); deck(F, J.ramp, L, W, y, y, { step: 0.5 }); for (const d of netpierDecks()) if (env.addDeck) env.addDeck(d);
+    for (let f = 6; f < L; f += 5.2) for (const s of [-1, 1]) pile(F, s * (W - 0.12), f, -4.6, y + (f > 28 && s < 0 ? -0.05 : 0.5), 0.15, f % 2 > 1);
+    const rail = (s, f0, f1, n) => { for (let i = 0; i <= n; i++) box(G(...F.at(s, f0)), F, s, f0 + ((f1 - f0) * i) / n, y - 0.15, 0.1, 0.1, 1.12, POST); tube(G(...F.at(s, (f0 + f1) / 2)), P3(F, s, f0, y + 1), P3(F, s, f1, y + 1), 0.05, 6, C('#C29A69')); for (let i = 0; i < n; i++) rope(P3(F, s, f0 + ((f1 - f0) * i) / n, y + 0.58), P3(F, s, f0 + ((f1 - f0) * (i + 1)) / n, y + 0.58), 0.07, 0.016, ROPE, 3); hit(F, s - 0.05, s + 0.05, f0, f1, y - 0.4, 1.5); };
+    rail(W - 0.06, 5, L - 0.2, 20); rail(-W + 0.06, 5, 31.5, 10); for (const [a, b] of [[-W, W]]) { box(G(...F.at(0, L)), F, 0, L - 0.08, y, b - a, 0.14, 0.24, '#C9A25A'); hit(F, a, b, L - 0.12, L + 0.1, y - 0.4, 1.5); }
+    // צד הספינה: שפה נמוכה, בולי קשירה, פגושים וחבלים
+    for (const [a, b] of [[32, J.z0 - J.gap[1]], [J.z0 - J.gap[0], L - 0.4]]) { box(G(...F.at(-W, a)), F, -W + 0.08, (a + b) / 2, y, 0.16, b - a, 0.2, '#C9A25A'); hit(F, -W - 0.05, -W + 0.12, a, b, y - 0.4, 1.4); }
+    for (const f of [34.5, 43.2, 50.5, 57]) { const [x, z] = F.at(-W + 0.4, f), g = G(x, z); g.cyl(x, y, z, 0.13, 0.16, 0.42, 9, C('#2F3A40'), PL); g.cyl(x, y + 0.36, z, 0.22, 0.2, 0.1, 9, C('#2F3A40'), PL); } for (const f of [33.6, 38, 42.4, 49, 54]) { const [x, z] = F.at(-W - 0.12, f); G(x, z).cyl(x, 0.5, z, 0.17, 0.17, 1.35, 8, C('#22282C'), PL); }
+    // שער עם שלט, פנסים, ארגזים, רשתות וחביות
+    const yG = J.yFoot; for (const s of [-1, 1]) { pile(F, s * (W + 0.14), 0.5, 1.2, yG + 3.1, 0.14, true); const p = F.at(s * (W + 0.14), 0.5); collide(p[0] - 0.14, p[0] + 0.14, p[1] - 0.14, p[1] + 0.14, 1.2, 3); } { const g = G(J.x, J.z0); box(g, F, 0, 0.5, yG + 2.72, W * 2 + 0.9, 0.15, 0.17, POST, PL, { bottom: true }); box(g, F, 0, 0.5, yG + 2.1, 3.0, 0.07, 0.56, '#12406E'); }
+    const c = cell('netpier', 512, 96, (x, w, h) => { x.fillStyle = '#12406E'; x.fillRect(0, 0, w, h); x.strokeStyle = '#F3E6C2'; x.lineWidth = 4; x.strokeRect(6, 6, w - 12, h - 12); text(x, 'רציף הרשת', w / 2 + 40, h / 2 + 4, 58, '#FFF3D0'); icon(x, 84, h / 2, 112, ['#2C5A6B', '#E9EEF0', '#ffffff', 0.34, '#8FA9B5']); }); for (const f of [0.44, 0.56]) { const q = F.at(0, f); sign(c, 2.9, 0.54, q[0], yG + 2.38, q[1], f < 0.5 ? F.a + Math.PI : F.a, [0.08, 0.8]); }
+    for (const [s, f] of [[W - 0.05, 9], [W - 0.05, 22], [W - 0.05, 35.5], [W - 0.05, 47.5], [W - 0.05, L - 1]]) { const p = F.at(s, f), q = G(...p); q.cyl(p[0], y, p[1], 0.06, 0.05, 3.1, 6, C('#2F4A46'), PL); q.box(p[0], y + 3.05, p[1], 0.24, 0.24, 0.26, 0, C('#FFD9A0'), LAMP); q.box(p[0], y + 3.31, p[1], 0.34, 0.34, 0.07, 0, C('#2F4A46'), PL, { bottom: true }); env.spots.push([p[0], p[1], 9, 0xffb35c, 0.6, LAMP_SODIUM, y + 2.95 - H(p[0], p[1])]); }
+    [[W - 0.55, 13, '#2F7FD1'], [W - 0.5, 13.7, '#E2B32C'], [W - 0.55, 28.5, '#3E9A5B'], [W - 0.6, 41.6, '#2F7FD1'], [W - 0.55, 42.3, '#C43B2F']].forEach(([s, f, col2], i) => { for (let u = 0; u < 2 + (i % 2); u++) { box(G(...F.at(s, f)), F, s + u * 0.02, f, y + u * 0.29, 0.62, 0.44, 0.26, col2, PL, { topCol: mul(C(col2), 0.5) }); } hit(F, s - 0.32, s + 0.32, f - 0.25, f + 0.25, y - 0.2, 1); });
+    for (const f of [18, 53.5]) { const [x, z] = F.at(W - 0.75, f), g = G(x, z); for (let q = 0; q < 6; q++) blob(g, x + (rnd() - 0.5) * 0.6, y - 0.04 + q * 0.06, z + (rnd() - 0.5) * 1.1, 0.4, 0.2, 0.42, rnd, C(q % 2 ? '#2F7A57' : '#3E9A72'), 6); for (let q = 0; q < 5; q++) blob(g, x + (rnd() - 0.5) * 0.9, y + 0.3, z + (rnd() - 0.5) * 1.3, 0.1, 0.11, 0.1, rnd, C(q % 3 ? '#E8822A' : '#F2E9D2'), 6); hit(F, W - 1.2, W - 0.3, f - 0.65, f + 0.65, y - 0.2, 0.8); }
+    { const [x, z] = F.at(W - 0.7, 58.3); ringAt(G(x, z), x, y + 1.15, z, F, 0.3, 0.065); }
+    // שלט הכוונה בסוף הסמטה, ושביל קרשים עד המזח
+    { const D = frame(463.4, 1800.6, -0.35), g = G(463.4, 1800.6), y0 = H(463.4, 1800.6); for (const s of [-0.9, 0.9]) box(g, D, s, 0, y0 - 0.2, 0.1, 0.1, 2.3, POST); box(g, D, 0, 0, y0 + 1.25, 2.3, 0.08, 0.8, '#12406E'); const c2 = cell('netpier2', 512, 176, (x, w, h) => { x.fillStyle = '#12406E'; x.fillRect(0, 0, w, h); x.strokeStyle = '#F3E6C2'; x.lineWidth = 4; x.strokeRect(6, 6, w - 12, h - 12); text(x, 'רציף הרשת', w / 2, 62, 62, '#FFF3D0'); text(x, 'ספינת הדיג · שוק הדגים', w / 2, 128, 38, '#FFC46A', 700); }); for (const f of [-0.06, 0.06]) { const q = D.at(0, f); sign(c2, 2.26, 0.78, q[0], y0 + 1.65, q[1], f < 0 ? D.a + Math.PI : D.a, [0.08, 0.7]); } }
+    const way = [[462.2, 1799], [459.4, 1792.4], [456.4, 1784.6], [453.4, 1777.4], [452, 1771.2]]; for (let i = 0; i + 1 < way.length; i++) { const [ax, az] = way[i], [bx, bz] = way[i + 1], l = Math.hypot(bx - ax, bz - az), n = Math.round(l / 0.62), a = Math.atan2(bx - ax, -(bz - az)); for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, Q = frame(x, z, a + (rnd() - 0.5) * 0.08); box(G(x, z), Q, (rnd() - 0.5) * 0.12, 0, H(x, z) - 0.05, 1.7, 0.44, 0.1, plank()); } }
+    void NETMARKET;
+  }
+
   // ================= מתלה הרשתות =================
   function rack(R, i) {
     const F = frame(R.x, R.z, R.a), y = H(R.x, R.z), g = G(R.x, R.z), W = R.w, top = 2.25;
@@ -229,6 +253,7 @@ export function buildPlaces(plan, env) {
 
   if (pk) pond(pk.lake);
   jetty();
+  netpier();
   RACKS.forEach(rack);
   sorting();
   // עמדות שעל מזחים קיימים (ובראש מזח הדיג): ציוד ומספר

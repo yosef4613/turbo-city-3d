@@ -116,7 +116,7 @@ export default function create() {
     const q = (f) => (k ? a[Math.min(k - 1, Math.floor(k * f))] : 0);
     return { ms: Math.round(q(0.5) * 1000) / 1000, p90: Math.round(q(0.9) * 1000) / 1000, max: Math.round((k ? a[k - 1] : 0) * 1000) / 1000 };
   }
-  let spot = null, spotTarget = null;
+  let spot = null, spotTarget = null, loan = null;
   const boxCache = new Map();
   let colorRng = null;
   const reAdd = (e) => { if (e.id === 'render') { const R = ctx.api('render'); R.add(root); env = null; } };
@@ -849,6 +849,8 @@ export default function create() {
     lockWhy: (id) => { const v = list.get(id); return (v && v.locked && v.lockWhy) || ''; },
     isLocked: (id) => { const v = list.get(id); return !!(v && v.locked); },
     setSpeedCap(id, v) { const q = list.get(id); if (q) q.cap = v > 0 ? Number(v) : 0; return !!q; },
+    /** r9-trawler: הזרקור היחיד של המשחק, כשיוסף לא נוהג. o — אובייקט חי {k עוצמה, x, y, z, tx, ty, tz, angle}; null — מחזירים */
+    lendSpot(o) { loan = o || null; },
     setWorkLights(id, on) { const v = list.get(id); if (v) v.work = !!on; return !!v; },
     // רק ב-?test (tests/player/unstuck.mjs): _testPose(vid, {dy, roll}) — הזזה אנכית (dy, מטרים) והיפוך סביב ציר האורך (roll, מעלות)
     _testPose(id, o = {}) {
@@ -1952,7 +1954,11 @@ export default function create() {
   function updateSpot(v) {
     if (!spot) return;
     // הפנס תמיד "גלוי" (בעוצמה 0 כשכבוי): מספר האורות קבוע — אחרת כל החומרים המוארים עוברים קומפילציה מחדש
-    if (!v) { spot.intensity = 0; return; }
+    if (!v) { // יוסף לא ברכב: הזרקור פנוי, ואפשר להשאיל אותו (api.lendSpot) — פנסי הסיפון של ספינת הדיג
+      if (loan && loan.k > 0) { spot.position.set(loan.x, loan.y, loan.z); spotTarget.position.set(loan.tx, loan.ty, loan.tz); spotTarget.updateMatrixWorld(); spot.angle = loan.angle; spot.intensity = loan.k; } else { spot.intensity = 0; spot.angle = 0.62; }
+      return;
+    }
+    spot.angle = 0.62;
     const g = v.vis.grp;
     g.updateMatrixWorld();
     const L = v.info.len;

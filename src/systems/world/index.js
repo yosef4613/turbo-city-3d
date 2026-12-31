@@ -43,6 +43,7 @@ import { clearSignViews } from '../../shared/signview.js';
 import { addPalm, palmDist, PALM, PALM_POLYS } from '../../shared/palm.js';
 import { PORT } from '../../shared/portstate.js';
 import { addFerry, ferryDeck } from '../../shared/ferry.js';
+import { addNetpier, netpierKeepOut } from '../../shared/trawl.js';
 import { addMallTrees } from '../../shared/mall_grounds.js';
 import { addHospitalTrees } from '../../shared/hospital_grounds.js';
 import { planParks } from '../../shared/parks.js';
@@ -313,6 +314,7 @@ export default function create() {
         }
       } catch (e) { ctx.warn('world: הרכבל לא נטען — ' + (e && e.message)); }
       addFerry(world); // המעבורת לאי (r5-port)
+      addNetpier(world); // רציף הרשת בנמל הדייגים (r9-trawler)
       // r4-fortress: מגדל השעון בכיכר ומבצר הצוק — מקומות במפה, ב-F4 וב-GPS
       if (world && world.roads && Array.isArray(world.poi)) for (const q of [towerPoi(), ...fortPois(), farmPoi(), safariPoi(), parkPoi(), importPoi()]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
       // r5-boats: חנות הסירות — השער של המזח הצפוני במרינה (boats/berths.js GATE)
@@ -327,6 +329,7 @@ export default function create() {
         // בלי צמחייה (סבב 4): שדה התעופה של city ומגרש הבית — לפני בניית הצמחייה (שיחים, דשא, והסרת עצים)
         for (const poly of airportKeepOut(world)) masks.addKeepOut(poly);
         for (const poly of museumKeepOut(world)) masks.addKeepOut(poly); // (r4-inside-civic) השביל אל המוזיאון
+        for (const poly of netpierKeepOut()) masks.addKeepOut(poly); // (r9-trawler) הגישה לרציף הרשת
         for (const poly of cruiseKeepOut()) masks.addKeepOut(poly); // (r6-cruise) רציף הנוסעים והרחבה שלו
         for (const poly of quayKeepOut()) masks.addKeepOut(poly);
         for (const poly of missionKeepOut()) masks.addKeepOut(poly); // m27: חצר הסדנה והקיצורים

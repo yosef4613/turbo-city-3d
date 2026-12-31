@@ -83,7 +83,7 @@ export default function create() {
 
   const jobXp = () => { let xp = 0; for (const s of Object.values(jobs)) xp += s.xp || 0; return xp; };
   // נעילת נכס (model.js assetLock). story — קנייה מהסיפור או מבדיקה (buyBusiness): בלי התנאי של משימה 2
-  const lockOf = (a, story) => assetLock(cfg, a, { ready: story || isUnlocked(cfg.businesses.firstNeed.unlock), chapter: cur(), xp: jobXp() });
+  const lockOf = (a, story) => (a.trips && !story && (call('fishing', 'trawlTrips') || 0) < a.trips ? `אחרי ${a.trips} הפלגות עם הצוות (עשית ${call('fishing', 'trawlTrips') || 0})` : null) || assetLock(cfg, a, { ready: story || isUnlocked(cfg.businesses.firstNeed.unlock), chapter: cur(), xp: jobXp() });
   const priceOff = (p, off) => (off > 0 ? Math.round((p * (1 - Math.min(0.08, off))) / 10) * 10 : p);
   function lockReason(unlock, ch, price) {
     if (unlock && !isUnlocked(unlock)) return UNLOCK_TEXT[unlock] || 'עוד לא נפתח';
