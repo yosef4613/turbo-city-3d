@@ -58,8 +58,8 @@ const g1handle = (h, at, x, y, w = 0.16, hh = 0.045) => { const p = at(0)(x, y);
 const g1lip = (h, w, y0, y1) => patch(h.B.detail, (u, v) => h.sf.F((u - 0.5) * 2 * w, g1lerp(y0, y1, v)), 10, 1, 0.004, G1D, FW1); // שפת פגוש כהה
 // רמות 1–2: פגוש / פתח תחתון כהה ושמשות אחוריות — מעט רחוק יותר מהפח, שלא ייבלעו ברשת הדלילה. q — [x פנימי, x חיצוני, y0, y1]
 const g1far = (h, w0, w1, y0, y1) => {
-  patch(h.B.shell, (u, v) => h.sf.F((u - 0.5) * 2 * g1lerp(w0, w1, v), g1lerp(y0, y1, v)), 4, 1, h.level === 2 ? 0.055 : 0.022, G1K, FW1);
-  if (h.level === 1) { const y = h.dm.gc + (h.dm.nose - h.dm.gc) * h.info.ds.face.plate, z = h.sf.F(0, y + 0.05)[2] - 0.06; patch(h.B.lights, (u, v) => [(u - 0.5) * 0.52, y + v * 0.11, z], 1, 1, 0, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, FW1, (u, v) => [1 - u, v]); } // הלוחית מעל הפגוש הכהה
+  patch(h.B.shell, (u, v) => h.sf.F((u - 0.5) * 2 * g1lerp(w0, w1, v), g1lerp(y0, y1, v)), 4, 1, h.level === 2 ? 0.055 : 0.034, G1K, FW1);
+  if (h.level === 1) { const y = h.dm.gc + (h.dm.nose - h.dm.gc) * h.info.ds.face.plate, z = h.sf.F(0, y + 0.05)[2] - 0.075; patch(h.B.lights, (u, v) => [(u - 0.5) * 0.52, y + v * 0.11, z], 1, 1, 0, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, FW1, (u, v) => [1 - u, v]); } // הלוחית מעל הפגוש הכהה
 };
 const g1panes1 = (h, Q) => { for (const [a, b, y0, y1] of Q) patch(h.B.shell, (u, v) => h.sf.R(g1lerp(a, b, u), g1lerp(y0, y1, v)), 1, 1, 0.02, G1K, RW1); };
 const g1step = (h, y, hh, dep, w, mat = G1D) => { const p = h.sf.R(0, y); h.B.detail.cbox(0, y, p[2] + dep / 2 - 0.02, w, hh, dep + 0.04, 0.03, mat); };
@@ -75,6 +75,29 @@ function g1mirror(h, m) {
     patch(B.lights, (u, v) => [xc + sx * m.w * (0.05 + u * 0.38), cy - m.hh * 0.08 + v * 0.022, cz - m.dep * 0.5], 1, 1, 0.004, g1amb(sx), FW1);
     markDoor(B, from, sx < 0 ? 1 : 2);
   }
+}
+// פנס אליפסה: בית שחור חלק שבולט מהפח, טבעת אור רציפה, עדשה כהה עם מקרן במרכז ואיתות בצד החיצוני. מישורי — נקי גם על פח מקומר
+function g1oval(h, sx, xc, yc, rx, ry) {
+  const { B, level } = h, F = g1front(h), c = [sx * xc, yc], P = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([a, b]) => F(c[0] + a * rx, c[1] + b * ry)[2]);
+  const gx = (P[1] - P[0]) / 2, gy = (P[3] - P[2]) / 2; let z0 = 9; // המישור: מקביל לפח, ולפני הנקודה הכי בולטת בתוך האליפסה
+  for (let i = 0; i < 12; i++) for (const k of [0, 0.5, 1]) { const a = Math.cos(i / 6 * Math.PI) * k, b = Math.sin(i / 6 * Math.PI) * k; z0 = Math.min(z0, F(c[0] + a * rx, c[1] + b * ry)[2] - gx * a - gy * b); }
+  z0 -= level ? 0.03 : 0.016;
+  let nx = gx / rx, ny = gy / ry; { const l = Math.hypot(nx, ny, 1); nx /= l; ny /= l; } const nz = -Math.sqrt(1 - nx * nx - ny * ny);
+  const N = level === 2 ? 8 : level ? 10 : 24, at = (t, k, o = 0) => { const a = Math.cos(t) * k, b = Math.sin(t) * k; return [c[0] + a * rx, c[1] + b * ry, z0 + gx * a + gy * b - o]; };
+  const tri = (T, a, b, d, m, na, nb, nd) => { const w = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]); for (const [p, n] of w < 0 ? [[a, na], [b, nb], [d, nd]] : [[a, na], [d, nd], [b, nb]]) T.vert(p[0], p[1], p[2], n[0], n[1], n[2], m); };
+  const nr = (t, k) => { const v = [nx + Math.cos(t) * k, ny + Math.sin(t) * k, nz], l = Math.hypot(...v); return v.map((q) => q / l); };
+  const ring = (T, k0, k1, o, m, n0 = 0, n1 = 0, t0 = 0, t1 = Math.PI * 2, n = N) => { for (let i = 0; i < n; i++) { const a = g1lerp(t0, t1, i / n), b = g1lerp(t0, t1, (i + 1) / n), p = at(a, k1, o), q = at(b, k1, o), na = nr(a, n1), nb = nr(b, n1); if (k0) { const r = at(a, k0, o), s = at(b, k0, o); tri(T, r, p, q, m, nr(a, n0), na, nb); tri(T, r, q, s, m, nr(a, n0), nb, nr(b, n0)); } else tri(T, at(0, 0, o), p, q, m, [nx, ny, nz], na, nb); } };
+  const LENS = { c: lin('#10141a'), mr: [0.25, 0.08] };
+  if (level === 2) { ring(B.lights, 0, 1, 0, G1W); ring(B.shell, 0, 0.72, 0.012, G1K, 0, 0, 0, Math.PI * 2, 6); return; }
+  if (level) { ring(B.shell, 0, 1, 0, G1K); ring(B.lights, 0.72, 0.92, 0.012, G1W); return; }
+  for (let i = 0; i < N; i++) { // דופן הבית: מהמישור אל תוך הפח
+    const a = (i / N) * Math.PI * 2, b = ((i + 1) / N) * Math.PI * 2, p = at(a, 1), q = at(b, 1), na = [Math.cos(a), Math.sin(a), 0], nb = [Math.cos(b), Math.sin(b), 0], p1 = [p[0], p[1], p[2] + 0.12], q1 = [q[0], q[1], q[2] + 0.12];
+    for (const [v, n] of [[p, na], [p1, na], [q1, nb], [p, na], [q1, nb], [q, nb]]) B.detail.vert(v[0], v[1], v[2], n[0], n[1], n[2], G1B);
+  }
+  ring(B.detail, 0.9, 1, 0, G1B, 0.1, 0.7); ring(B.lights, 0.8, 0.9, 0.001, G1W); ring(B.detail, 0, 0.8, 0.001, LENS, 0, 0.35);
+  ring(B.lights, 0.6, 0.7, 0.004, g1amb(sx), 0, 0, (sx > 0 ? 0 : Math.PI) - 0.7, (sx > 0 ? 0 : Math.PI) + 0.7, 6);
+  const p = at(Math.PI / 2, 0.12, 0.004), rr = 0.034; // המקרן
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, b = ((i + 1) / 12) * Math.PI * 2, q = (t) => [p[0] + Math.cos(t) * rr, p[1] + Math.sin(t) * rr, p[2] + gx / rx * Math.cos(t) * rr + gy / ry * Math.sin(t) * rr]; tri(B.detail, p, q(a), q(b), { c: lin('#343b44'), mr: [0.7, 0.12] }, [nx, ny, nz], nr(a, 0.3), nr(b, 0.3)); }
 }
 const X1 = {
   citivan: { car(h) {
@@ -126,23 +149,30 @@ const X1 = {
   delivan: { car(h) {
     const { B, level } = h, R = g1rear(h);
     const bar = (nx, o, w = 1.78) => patch(B.lights, (u, v) => R((u - 0.5) * w, 2.14 + v * 0.045), nx, 1, o, G1T, RW1);
-    if (level) { bar(3, 0.05, 1.5); g1far(h, 0.94, 0.98, 0.19, 0.55); if (level === 2) for (const sx of [-1, 1]) patch(B.lights, (u, v) => h.sf.F(sx * (0.65 + (u - 0.5) * (v === 0.5 ? 0.17 : 0.1)), 0.76 + v * 0.36), 1, 2, 0.06, G1W, FW1); return; }
+    for (const sx of [-1, 1]) g1oval(h, sx, 0.69, 0.9, 0.105, 0.195);
+    if (level) { bar(3, 0.05, 1.5); g1far(h, 0.94, 0.98, 0.19, 0.55); return; }
     g1mirror(h, { w: 0.17, hh: 0.34, dep: 0.12, gap: 0.08, up: 0.1, two: 1, mat: G1B, arms: [0.5] });
     // פס אור מסביב לדלת, ודלת גלילה עם שלבים בתוך מסגרת בולטת
     patch(B.shell, (u, v) => R((u - 0.5) * 1.82, 2.12 + v * 0.085), 10, 1, 0.003, G1K, RW1); bar(10, 0.02);
     const zr = (y) => h.L / 2 - 0.004 - 0.034 * (y - 0.8), rx = -Math.atan(0.034), y0 = 0.8, y1 = 2.0, ym = (y0 + y1) / 2, n = 10, SL = { c: lin('#969ca2'), mr: [0.3, 0.45] };
-    for (const s of [-1, 1]) B.shell.box(s * 0.79, ym + 0.02, zr(ym) - 0.035, 0.05, y1 - y0 + 0.09, 0.12, G1P, 0, rx);
-    B.shell.box(0, y1 + 0.04, zr(y1) - 0.035, 1.63, 0.05, 0.12, G1P, 0, rx);
+    for (const s of [-1, 1]) B.shell.box(s * 0.79, ym, zr(ym) - 0.035, 0.055, y1 - y0 + 0.11, 0.12, G1P, 0, rx); // מסגרת סגורה: שני עמודים, משקוף וסף
+    for (const y of [y0 - 0.027, y1 + 0.027]) B.shell.box(0, y, zr(y) - 0.036, 1.53, 0.055, 0.12, G1P, 0, rx);
     for (let k = 0; k < n; k++) { const a = g1lerp(y0, y1, k / n), b = g1lerp(y0, y1, (k + 1) / n), za = zr(a) + 0.012, zb = zr(b) - 0.006, x = 0.763; B.detail.quad([-x, a, za], [x, a, za], [x, b, zb], [-x, b, zb], SL); B.detail.quad([-x, b - 0.014, zb + 0.004], [x, b - 0.014, zb + 0.004], [x, b, zb + 0.004], [-x, b, zb + 0.004], G1D); }
     g1handle(h, () => (x, y) => [x, y, zr(y) + 0.01], 0, 0.87, 0.34, 0.045);
     g1step(h, 0.32, 0.18, 0.1, 1.94);
-    for (const s of [-1, 1]) for (const [w, o, m] of [[0.036, 0.004, { c: G1B.c, mr: [0, 0.3] }], [0.02, 0.012, G1T]]) patch(m === G1T ? B.lights : B.detail, (u, v) => R(s * (g1lerp(0.9, 0.86, v) + (u - 0.5) * 2 * w), g1lerp(1.49, 2.15, v)), 1, 5, o, m, RW1);
-    g1emb(B.shell, g1front(h), FW1, -0.46, 0.46, 0.67, 0.99, 0.012, 0.03, 4, 2, G1P);
-    g1lip(h, 0.9, 0.17, 0.27);
-    for (const sx of [-1, 1]) { // טבעת אור סביב הפנס
-      const c = [sx * 0.6875, 0.94], rx = 0.094, ry = 0.186, F = g1front(h), q = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([a, b]) => F(c[0] + a * rx, c[1] + b * ry)[2]), zc = (q[0] + q[1] + q[2] + q[3]) / 4; // טבעת מישורית: עגולה גם על פח מקומר
-      patch(B.lights, (u, v) => { const t = u * Math.PI * 2, a = Math.cos(t), b = Math.sin(t), x = c[0] + a * rx * (1 + v * 0.15), y = c[1] + b * ry * (1 + v * 0.075); return [x, y, Math.min(F(x, y)[2] - 0.009, zc + (a * (q[1] - q[0]) + b * (q[3] - q[2])) / 2 - 0.012)]; }, 20, 1, 0, G1W, FW1);
+    for (const s of [-1, 1]) for (const [w, o, m] of [[0.036, 0.004, { c: G1B.c, mr: [0, 0.3] }], [0.02, 0.024, G1T]]) patch(m === G1T ? B.lights : B.detail, (u, v) => R(s * (g1lerp(0.9, 0.86, v) + (u - 0.5) * 2 * w), g1lerp(1.49, m === G1T ? 2.17 : 2.13, v)), 1, 5, o, m, RW1);
+    // חזית: מכסה שירות מורם עם תפר סביבו, פס שחור עם מצלמה, ופגוש שחור בולט משני צידי הלוחית עם פתחי אוויר
+    const F = g1front(h), line = (x0, y0, x1, y1) => { const up = Math.abs(y1 - y0) > Math.abs(x1 - x0); patch(B.shell, (u, v) => F(g1lerp(x0, x1, u) + (up ? (v - 0.5) * 0.011 : 0), g1lerp(y0, y1, u) + (up ? 0 : (v - 0.5) * 0.011)), up ? 4 : 8, 1, 0.009, G1K, FW1); };
+    g1emb(B.shell, F, FW1, -0.5, 0.5, 0.65, 1.05, 0.014, 0.022, 4, 2, G1P);
+    line(-0.518, 0.635, 0.518, 0.635); line(-0.518, 1.067, 0.518, 1.067); for (const s of [-1, 1]) line(s * 0.518, 0.63, s * 0.518, 1.072);
+    patch(B.detail, (u, v) => { const x = (u - 0.5) * 0.62; return [x, 0.95 + v * 0.05, F(x, 0.95)[2] - 0.03]; }, 6, 1, 0, G1B, FW1);
+    { const p = F(0, 0.95); B.detail.cbox(0, 0.975, p[2] - 0.03, 0.11, 0.066, 0.05, 0.015, G1B); B.detail.cyl(0, 0.975, p[2] - 0.057, 0.017, 0.017, 0.008, 'z', G1M, 10); }
+    for (const s of [-1, 1]) {
+      g1emb(B.detail, F, FW1, s * 0.3, s * 0.93, 0.2, 0.545, 0.035, 0.028, 4, 2, G1D);
+      patch(B.detail, (u, v) => F(s * g1lerp(0.38, 0.8, u), g1lerp(0.28, 0.44, v)), 3, 1, 0.04, { c: lin('#050607'), mr: [0, 0.8] }, FW1);
+      for (const y of [0.32, 0.36, 0.4]) patch(B.detail, (u, v) => F(s * g1lerp(0.38, 0.8, u), y - 0.006 + v * 0.012), 3, 1, 0.047, G1D, FW1);
     }
+    g1lip(h, 0.9, 0.17, 0.27);
   } },
 };
 

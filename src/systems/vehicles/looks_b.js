@@ -23,7 +23,7 @@ const G1 = {
   citivan: {
     top: { doors: g1c(4.56, [[1.2, 2.36, 0.3, 1.6]]) },
     d: { L: 4.56, W: 1.89, H: 1.88, wb: 2.74, of: 0.89, hood: 0.98, ws: 0.86, roof: 2.72, rw: 0, nose: 0.95, belt: 1.12, tail: 1.1, gc: 0.17 },
-    ds: { xb: 'citivan', ownBack: 1, ownRear: 1, ownMirror: 1, rim: 'g1city', hl: 'slim', tl: 'vert', bands: [[0, 0.3, '#1c1e21', 0]], door: { c1: 2.34, y0: 0.36 }, rearDoors: { kind: 'barn', x: 0.14, w: 0.7, y0: 0.53, y1: 1.66 } },
+    ds: { xb: 'citivan', sit: 0.56, ownBack: 1, ownRear: 1, ownMirror: 1, rim: 'g1city', hl: 'slim', tl: 'vert', bands: [[0, 0.3, '#1c1e21', 0]], door: { c1: 2.34, y0: 0.36 }, rearDoors: { kind: 'barn', x: 0.14, w: 0.7, y0: 0.53, y1: 1.66 } },
     nu: { cab: 1, lip: 1, hp: 1.75, rE: 0.12, rake: 0.05, zf: 0.52, pf: 2.6, zr: 0.13, pr: 4.4, liftF: 0.05, liftR: 0.06, tuck: 0.045, waist: 0.016, side: { lo: [0.2, 0.24], hi: [0.76, 0.86], a: 0.024, haunch: 0 }, rC: 0.1, bow: 0.15, dome: 0.025, ridge: 0.24, winTop: 1.65,
       bl: [[0.98, 1.1], [1.6, 1.125], [2.4, 1.165], [4.56, 1.2]], top: [[1.84, 1.75], [2.1, 1.83], [2.5, 1.875], [3.0, 1.88], [3.8, 1.865], [4.56, 1.84]], st: [2.1, 2.7, 2.38, 3.4, 4.36], st1: 2 },
     face: { g: { w: 0.29, y: [0.8, 0.9], pts: [[0, 0.94], [1, 1]], frame: 'none', fill: 'bars', bar: 'chrome', n: 1, t: 0.03, logo: 0.5 }, low: { y: [0.17, 0.52], w: [0.36, 0.3], n: 3 }, plate: 0.42 },
@@ -57,11 +57,11 @@ const G1 = {
     top: { doors: g1c(5.6, [[1.26, 2.36, 0.4, 2.1]]) },
     d: { L: 5.6, W: 2.12, H: 2.59, wb: 3.68, of: 0.84, hood: 0.4, ws: 0.72, roof: 4.48, rw: 0, nose: 1.22, belt: 1.42, tail: 1.3, gc: 0.15 },
     ds: { xb: 'delivan', tumble: 0.022, ownBack: 1, ownRear: 1, ownMirror: 1, rim: 'g1disc', hl: 'slim', tl: 'vert', bands: [[0, 0.44, '#1c1e21', 0], [0, 0.56, '#1c1e21', 0, -9, -2.36], [0.62, 0.7, '#E06A1A', 0, -1.42]], decals: [['deliv', 3.55, 0.9, 1.25, 0.28]], door: { c1: 2.39, y0: 0.46 }, rearDoors: { kind: 'roll', x: 0, w: 0.77, y0: 0.8, y1: 2 } },
-    nu: { cab: 1, lip: 1, hp: 1.6, rE: 0.15, rake: 0.01, zf: 0.4, pf: 3.2, zr: 0.2, pr: 3.2, liftF: 0.03, liftR: 0.03, tuck: 0.05, waist: 0.006, side: { lo: [0.3, 0.3], hi: [0.86, 0.86], a: 0.006, haunch: 0 }, rC: 0.17, bow: 0.26, dome: 0, ridge: 0.1, winTop: 2.12,
+    nu: { cab: 1, lip: 1, hp: 1.6, rE: 0.15, rake: 0.01, zf: 0.4, pf: 3.2, zr: 0.15, pr: 3.8, liftF: 0.03, liftR: 0.03, tuck: 0.05, waist: 0.006, side: { lo: [0.3, 0.3], hi: [0.86, 0.86], a: 0.006, haunch: 0 }, rC: 0.17, bow: 0.19, bowL: 0.36, dome: 0, ridge: 0.1, winTop: 2.12,
       bl: [[0.4, 1.31], [1.3, 1.42], [5.6, 1.42]], top: [[1.12, 2.268], [1.29, 2.4], [2.39, 2.565], [2.9, 2.59], [3.8, 2.59], [4.6, 2.57], [5.1, 2.51], [5.32, 2.47], [5.48, 2.42], [5.6, 2.34]], st: [5.1, 5.32], st1: 0 },
-    face: { g: { w: 0.1, y: [0.83, 0.862], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0 }, low: { y: [0.06, 0.33], w: [0.458, 0.466], n: 1, frame: 'none' }, plate: 0.15 },
+    face: { g: { w: 0.1, y: [0.752, 0.79], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0 }, low: { y: [0.06, 0.33], w: [0.458, 0.466], n: 0, frame: 'none' }, plate: 0.15 },
     back: { bar: 'none' },
-    lamp: { hT: [[0, 0.6], [0.16, 0.86], [0.5, 1], [0.84, 0.86], [1, 0.6]], hB: [[0, 0.4], [0.16, 0.14], [0.5, 0], [0.84, 0.14], [1, 0.4]], hh: 0.36, ht: 1.12, hx0: 0.6, hx1: 0.775, tT: [[0, 1], [1, 1]], tB: [[0, 0], [1, 0]], th: 0.5, tx0: 0.875, tx1: 0.93, tt: 1.5, pr: 0.62 },
+    lamp: { hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0]], hh: 0.16, ht: 0.98, hx0: 0.655, hx1: 0.725, tT: [[0, 1], [1, 1]], tB: [[0, 0], [1, 0]], th: 0.5, tx0: 0.875, tx1: 0.93, tt: 1.5, pr: 0.62 },
   },
 };
 
