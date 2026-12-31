@@ -240,7 +240,7 @@ if (ONLY.includes('count')) {
 if (ONLY.includes('fork') || ONLY.includes('crane')) {
   const b = await ev(() => { const H = window.__S; const r = H.begin('crane'); H.A('missions').abort(); H.st(10); return r; });
   if (typeof b === 'string') ok(/אין אפשרות/.test(b), 'בדרגה 1 אין מלגזה ומנוף', b);
-  const rk = await ev(() => window.__S.rank(9200));
+  const rk = await ev((pay) => window.__S.rank(pay), +arg('--pay', 9200));
   ok(rk >= 3, 'דרגה 3 בעבודת הנמל', String(rk));
 }
 
@@ -269,7 +269,9 @@ if (ONLY.includes('fork')) {
     };
     H.back = (m) => { const f0 = H.f(); H.until(() => { const f = H.f(); H.keys({ down: 1 }); return Math.hypot(f.x - f0.x, f.z - f0.z) > m; }, 14, 2); stop(); };
   });
-  for (const round of [1, 2]) {
+  // ‎--rounds 8 --pay 60000: אותה משמרת 8 פעמים, בדרגה הגבוהה (4 משטחים), כל פעם מרגע התחלה אחר — האם הכשל אמיתי או נהיגה של סנטימטרים
+  for (let round = 1; round <= +arg('--rounds', 2); round++) {
+    if (process.argv.includes('--rounds')) await ev((k) => { const H = window.__S; if (H.act()) H.A('missions').abort(); H.st(120 + k); }, round);
     const m0 = await ev(() => window.__S.money());
     const b = await ev(() => { const H = window.__S, r = H.begin('fork'), P = H.A('player'), s = H.s(); if (!Array.isArray(r)) return r; P.teleport(s.x - 6, s.z + 3, 0); H.st(5); H.walk(s.x - 1.2, s.z + 1.5, 0.9, 10); H.tap('use'); H.until(() => H.s().inside, 12); H.st(130); return { in: H.s().inside, obj: H.act().objective }; });
     ok(b && b.in, `מלגזה, סיבוב ${round}: עולים עליה ב-E`, JSON.stringify(b));
