@@ -1,4 +1,115 @@
-export const LOOKS = {};
+// r9-cars-c · קבוצה 1: ספורט, קופה עם מנוע מאחור, קופה קטנה עם מנוע באמצע, ורודסטר חשמלי. כל דגם — גוף, פנים, אחור, פנסים וחישוק משלו.
+
+const lp = (a, b, t) => a + (b - a) * t;
+// ---- עזרים לפרטים (כל הקואורדינטות במטרים; sx — צד) ----
+// מרובע חופשי על החזית / האחור: פינות [x, y] — תחתון פנימי, תחתון חיצוני, עליון פנימי, עליון חיצוני
+const q4 = (F, sx, c) => (u, v) => F(sx * lp(lp(c[0][0], c[1][0], u), lp(c[2][0], c[3][0], u), v), lp(lp(c[0][1], c[1][1], u), lp(c[2][1], c[3][1], u), v));
+// צורה בין שני קווים: תחתון ועליון, כל אחד רשימת [x, y] באותו אורך
+const span = (F, sx, B, T) => (u, v) => { const n = B.length - 1, q = Math.min(n - 1e-6, u * n), i = Math.floor(q), t = q - i, a = [lp(B[i][0], B[i + 1][0], t), lp(B[i][1], B[i + 1][1], t)], b = [lp(T[i][0], T[i + 1][0], t), lp(T[i][1], T[i + 1][1], t)]; return F(sx * lp(a[0], b[0], v), lp(a[1], b[1], v)); };
+// פס ברוחב w לאורך קו שבור (מוליך אור), עם פינות מחוברות
+const band = (F, sx, P, w) => { const n = P.length - 1, N = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n, i + 1)], d1 = i ? [p[0] - a[0], p[1] - a[1]] : [b[0] - p[0], b[1] - p[1]], d2 = i < n ? [b[0] - p[0], b[1] - p[1]] : d1, l1 = Math.hypot(...d1), l2 = Math.hypot(...d2), m = [-(d1[1] / l1 + d2[1] / l2), d1[0] / l1 + d2[0] / l2], l = Math.hypot(...m), k = Math.min(1.6, 1 / Math.max(0.2, (m[1] * d1[0] - m[0] * d1[1]) / (l * l1))); return [(m[0] / l) * k, (m[1] / l) * k]; });
+  return (u, v) => { const q = Math.min(n - 1e-6, u * n), i = Math.floor(q), t = q - i, s = (v - 0.5) * w; return F(sx * (lp(P[i][0], P[i + 1][0], t) + s * lp(N[i][0], N[i + 1][0], t)), lp(P[i][1], P[i + 1][1], t) + s * lp(N[i][1], N[i + 1][1], t)); }; };
+const S2 = [-1, 1];
+// רמה 1: הלוחית הקדמית מעל הסבכה (y — התחתית שלה)
+const plate1 = (h, y) => h.lod === 1 && h.patch(h.B.lights, (u, v) => h.F((u - 0.5) * 0.52, y + v * 0.11), 1, 1, 0.045, { c: [1, 1, 1], mr: [0, 0.38], g: h.LG.plateF }, h.FW, (u, v) => [1 - u, v]);
+// שפת זנב בצבע הרכב: מתחילה מאחורי קו המכסה (לא חוצה אותו), עולה, ונשברת חד אל הדופן האחורית. hw — חצי רוחב, y0 — הגובה על הדופן, up — העלייה
+const lipR = (h, hw, y0, up, out, nu) => {
+  const { put, R, T, S, L } = h, d1 = L - Math.max(0.06, S.recTopR) + 0.005, X = (u) => (u - 0.5) * 2 * hw, lift = (u) => up * (1 - Math.pow(Math.abs(u - 0.5) * 2, 4)) + 0.002;
+  const base = (u) => R(X(u), y0), front = (u) => { const b = base(u); return T(Math.min(d1, b[2] + L / 2 - 0.05), X(u)); }, edge = (u) => { const b = base(u), f = front(u); return [b[0], f[1] + lift(u), b[2] + out]; };
+  put('paint', (u, v) => { const a = front(u), b = edge(u); return [a[0], lp(a[1] + 0.002, b[1], v), lp(a[2], b[2], v)]; }, nu, nu > 8 ? 2 : 1, 0, h.UP);
+  put('paint', (u, v) => { const a = base(u), b = edge(u); return [a[0], lp(a[1], b[1], v), lp(a[2] + 0.002, b[2], v)]; }, nu, 1, 0, h.RW);
+};
+
+// ---- ספורט: קופה 2+2 קטנה עם מנוע מלפנים (Toyota GR86) ----
+const sport = {
+  t: { tyre: 0.25, doors: [[1.52, 2.86, 0.2, 1.2]] },
+  d: { L: 4.27, W: 1.79, H: 1.31, wb: 2.575, of: 0.855, hood: 1.5, ws: 0.66, roof: 0.7, rw: 0.9, nose: 0.64, belt: 0.94, tail: 0.99, gc: 0.12, wd: 0.68 },
+  ds: {
+    tumble: 0.2, fl: 2.2, feat: ['lip'], rim: 'c1ten', hl: 'slim', tl: 'L', noTail: 1, lid: 1, qwin: [2.83, 3.31],
+    nu: {
+      top: [[0, 0.6], [0.14, 0.655], [0.5, 0.765], [0.95, 0.85], [1.5, 0.925, 1], [1.85, 1.125], [2.16, 1.258], [2.44, 1.308], [2.8, 1.278], [3.3, 1.125], [3.76, 0.975, 1], [3.95, 0.968], [4.16, 0.995], [4.27, 1.0]],
+      sh: [[0, 0.58], [0.2, 0.68], [0.55, 0.775], [0.88, 0.81], [1.5, 0.875], [2.4, 0.905], [2.9, 0.935], [3.4, 0.95], [3.76, 0.935], [4.27, 0.925]],
+      wid: [[0, 0.985], [0.86, 1], [1.7, 0.965], [2.4, 0.965], [3.43, 1], [4.27, 0.97]],
+      fr: [[0, 0.09], [0.2, 0.02], [0.42, 0], [0.7, 0.03], [0.9, 0.08], [1, 0.14]], bk: [[0, 0.12], [0.3, 0.03], [0.48, 0], [0.72, 0.025], [0.9, 0.05], [1, 0.12]],
+      zf: 0.62, pf: 2.4, zr: 0.36, pr: 3.3, liftF: 0.03, liftR: 0.1, tuck: 0.08, waist: 0.02, fend: 0.03, hip: 0.035, less: [0, 0, 1], side: { lo: [0.2, 0.34], hi: [0.72, 0.8], a: 0.03, haunch: 0.06 }, rC: 0.085, crown: [0.03, 0.02, 0.02],
+      bow: 0.16, bowR: 0.12, ridge: 0.3, sill: 0.09,
+    },
+    face: { g: { w: 0.3, y: [0.12, 0.58], pts: [[0, 0.8], [0.45, 1], [1, 0.84]], frame: 'gloss', fill: 'mesh', logo: 0 }, duct: { c: [[0.36, 0.13], [0.445, 0.17], [0.4, 0.5], [0.462, 0.62]] }, plate: 0.2 }, back: { bar: 'none', low: 0.2 }, lamp: { hT: [[0, 0.7], [0.5, 0.96], [1, 1.1]], hB: [[0, 0.3], [0.4, 0], [1, 0.3]], hh: 0.11, hx0: 0.43, pr: 0.46 },
+  },
+};
+// פנס אחורי בצורת C (פתוח פנימה) בתוך עדשה כהה, פתח אוורור מאחורי הגלגל הקדמי
+const sportParts = (h) => {
+  const { put, R, SD, lod, LP, S, W } = h, x1 = LP.wAtR(0.8) * (lod ? 0.9 : 0.955), B = [[0.5, 0.79], [0.6, 0.71], [x1, 0.7]], T = [[0.47, 0.862], [0.6, 0.87], [x1, 0.872]];
+  for (const sx of S2) {
+    if (lod) { put('tail', span(R, sx, B, T), lod > 1 ? 1 : 4, 1, 0.03, h.RW); if (lod === 1) put('#14080a', q4(R, sx, [[0.5, 0.745], [0.72, 0.745], [0.48, 0.835], [0.72, 0.835]]), 1, 1, 0.038, h.RW); continue; }
+    put('gloss', span(R, sx, B, T), 8, 3, 0.005, h.RW);
+    put('tailLed', band(R, sx, [[0.5, 0.846], [0.62, 0.853], [x1 - 0.03, 0.856], [x1 - 0.036, 0.722], [0.62, 0.732]], 0.02), 8, 1, 0.011, h.RW);
+    put('tail', q4(R, sx, [[0.6, 0.755], [0.7, 0.75], [0.57, 0.83], [0.7, 0.838]]), 2, 1, 0.009, h.RW, (u, v) => [u, v]);
+    put(sx < 0 ? 'indL' : 'indR', q4(R, sx, [[0.715, 0.8], [x1 - 0.065, 0.803], [0.715, 0.838], [x1 - 0.062, 0.842]]), 1, 1, 0.009, h.RW);
+    put('rev', q4(R, sx, [[0.715, 0.752], [x1 - 0.066, 0.75], [0.715, 0.785], [x1 - 0.065, 0.788]]), 1, 1, 0.009, h.RW);
+    const p = R(sx * 0.7, 0.79); h.flare([p[0], p[1], p[2] + 0.03], h.RW, 0.3, h.LG.tail, h.LIGHT_COLORS[1]);
+  }
+  plate1(h, 0.224);
+  if (lod < 2) lipR(h, 0.66, 0.925, 0.024, 0.014, lod ? 6 : 16);
+  if (lod < 2) for (const sx of S2) put('gloss', (u, v) => SD(1.275 + v * 0.05 + u * lp(0.05, 0.11, v), lp(0.4, 0.63, v), sx), 1, lod ? 1 : 3, 0.005, [sx, 0, 0]);
+};
+
+// ---- קופה עם מנוע מאחור (Porsche 911): פנסים עגולים זקופים על כנפיים גבוהות, מכסה נמוך ביניהן, וקו גג אחד רצוף עד הזנב ----
+const rearsport = {
+  t: { tyre: 0.29, doors: [[1.8, 3.1, 0.2, 1.2]] },
+  d: { L: 4.52, W: 1.88, H: 1.3, wb: 2.45, of: 0.96, hood: 1.4, ws: 0.64, roof: 0.66, rw: 0.86, nose: 0.62, belt: 0.88, tail: 0.82, gc: 0.115, wd: 0.7 },
+  ds: {
+    tumble: 0.23, fl: 2.4, feat: ['quad'], rim: 'c1twin', hl: 'round', tl: 'line', noHead: 1, noTail: 1, lid: 1, qwin: [2.79, 3.3],
+    nu: {
+      top: [[0, 0.5], [0.2, 0.63], [0.5, 0.722], [0.95, 0.8], [1.4, 0.885, 1], [1.72, 1.085], [2.02, 1.23], [2.34, 1.297], [2.7, 1.278], [3.1, 1.19], [3.56, 1.04], [3.95, 0.91], [4.25, 0.825], [4.52, 0.74]],
+      sh: [[0, 0.5], [0.16, 0.6], [0.36, 0.71], [0.62, 0.765], [0.95, 0.79], [1.4, 0.85], [2.2, 0.885], [3.0, 0.915], [3.4, 0.92], [3.8, 0.855], [4.2, 0.765], [4.52, 0.67]],
+      wid: [[0, 0.95], [0.96, 0.968], [1.7, 0.93], [2.5, 0.93], [3.41, 1], [4.52, 0.97]],
+      fr: [[0, 0.08], [0.2, 0.02], [0.42, 0], [0.65, 0.04], [0.85, 0.11], [1, 0.2]], bk: [[0, 0.12], [0.3, 0.02], [0.48, 0], [0.7, 0.045], [0.86, 0.1], [1, 0.18]],
+      zf: 0.58, pf: 2.7, zr: 0.62, pr: 2.4, liftF: 0.03, liftR: 0.12, tuck: 0.1, waist: 0.03, side: { lo: [0.22, 0.26], hi: [0.7, 0.74], a: 0.026, haunch: 0.12 }, rC: 0.095, crown: [0.02, 0.02, 0.03], lipL: 0.3,
+      bow: 0.17, bowR: 0.1, less: [1, 2, 1], sill: 0.08,
+    },
+    face: { g: { w: 0.2, y: [0.1, 0.3], pts: [[0, 1], [1, 0.9]], frame: 'none', fill: 'bars', bar: 'satin', n: 1, logo: 0 }, duct: { c: [[0.25, 0.1], [0.435, 0.14], [0.27, 0.36], [0.45, 0.42]] }, drl: [[0.28, 0.45, 0.44, 0.52, 0.28, 0.485, 0.44, 0.56]], plate: 0.4 }, back: { bar: 'none', low: 0.19 }, lamp: { hc: [0.66], hy: 0.66, hr: 0.11, pr: 0.42 },
+  },
+};
+// פנס עגול "עומד": גוף בצבע הרכב שבולט מהכנף, טבעת, קערה כהה, עדשה וארבע נקודות אור. c — המרכז, n — הכיוון, r — הרדיוס
+const frame = (n) => { const l = Math.hypot(...n), w = n.map((x) => x / l), a = Math.hypot(w[2], w[0]), u = [-w[2] / a, 0, w[0] / a], v = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]]; return { w, u, v }; };
+const podLamp = (h, sx, c, n0, r, o = {}) => {
+  const { put, lod } = h, n = [n0[0] * sx, n0[1], n0[2]], { w, u, v } = frame(n), P = (q, t, e) => { const a = Math.cos(t) * q, b = Math.sin(t) * q; return [0, 1, 2].map((k) => c[k] * (k ? 1 : sx) + u[k] * a + v[k] * b + w[k] * e); }, TAU = Math.PI * 2, seg = lod ? 10 : 18;
+  const ring = (m, q0, q1, e0, e1, off, nv = 1) => put(m, (s, t) => P(lp(q0, q1, t), s * TAU, lp(e0, e1, t)), seg, nv, off, w);
+  if (o.pod !== 0) for (let k = 0; k < (lod ? 4 : 6); k++) { const K = lod ? 4 : 6, a0 = (k / K) * TAU, m = P(1, a0 + TAU / K / 2, 0), m0 = P(0, 0, 0), wn = m.map((x, i) => x - m0[i]); put('paint', (s, t) => P(r * lp(1.42, 1.09, Math.sqrt(t)), a0 + (s * TAU) / K, lp(-0.2, 0.004, t * t)), lod ? 1 : 3, lod ? 1 : 3, 0, wn); }
+  if (lod) { h.disc('drl', P(0, 0, 0.03), w, r * 1.02, lod > 1 ? 6 : 10); return; }
+  h.disc('gloss', P(0, 0, 0.004), w, r * 1.1, seg, r * 0.95);
+  h.disc('housing', P(0, 0, 0.004), w, r * 0.97, seg);
+  h.disc('head', P(0, 0, 0.008), w, r * 0.42, 14); h.disc('chrome', P(0, 0, 0.007), w, r * 0.5, 14, r * 0.42);
+  for (let k = 0; k < 4; k++) h.disc('drl', P(r * 0.7, TAU * (k / 4 + 0.125), 0.009), w, r * 0.13, 8);
+  put(sx < 0 ? 'indL' : 'indR', (s, t) => P(r * lp(0.84, 0.92, t), TAU * (0.55 + s * 0.4), 0.008), 8, 1, 0, w);
+  h.patch(h.B.glass, (s, t) => P(r * 0.99 * lp(0.05, 1, t), s * TAU, 0.012 + 0.016 * (1 - t * t)), 14, 2, 0, { t: 0 }, w);
+  h.flare(P(0, 0, 0.04), w, 0.42, h.LG.head, h.LIGHT_COLORS[0]);
+};
+const rearParts = (h) => {
+  const { put, F, R, T, lod, LP, S } = h, x1 = LP.wAtR(0.76) * (lod ? 0.88 : 0.95);
+  for (const sx of S2) { const p = F(sx * 0.672, 0.682); podLamp(h, sx, [0.668, 0.686, p[2] - 0.024], [0.16, 0.48, -1], 0.121); }
+  // סוף החלון האחורי מתחדד לטיפה: פח מעל הפינה העליונה
+  if (lod < 2) for (const sx of S2) put('paint', (u, v) => { const d = lp(2.96, 3.315, u), P = S.section(d).pts, y1 = P[16][1]; return h.SD(d, lp(lp(P[15][1], P[11][1] + 0.012, Math.pow(u, 1.5)), y1, v), sx); }, lod ? 2 : 6, 1, 0.005, [sx, 0, 0]);
+  const Y = (x) => 0.755 + 0.018 * Math.pow(Math.abs(x) / x1, 2);
+  if (!lod) put('gloss', (u, v) => { const x = (u - 0.5) * 2 * x1; return R(x, Y(x) - 0.026 + v * 0.052); }, 16, 1, 0.004, h.RW);
+  put('tailLed', (u, v) => { const x = (u - 0.5) * 2 * x1 * 0.985, k = lod ? 0.026 : 0.009 + 0.009 * Math.pow(Math.abs(u - 0.5) * 2, 3); return R(x, Y(x) + (v - 0.5) * 2 * k); }, lod > 1 ? 4 : lod ? 8 : 18, 1, lod ? 0.025 : 0.009, h.RW);
+  if (lod < 2) { // מכסה המנוע: פתח כהה מתחת לשמשה עם צלעות לאורך
+    const X = (v) => lp(0.5, 0.4, v), D = (v) => lp(3.61, 3.93, v);
+    put('grille', (u, v) => T(D(v), (u - 0.5) * 2 * X(v)), lod ? 2 : 8, lod ? 1 : 3, lod ? 0.012 : 0.005, h.UP);
+    const n = lod ? 0 : 11; for (let k = 0; k <= n && n; k++) put('satin', (u, v) => T(D(v), ((k / n - 0.5) * 2) * X(v) + (u - 0.5) * 0.022), 1, 3, 0.014, h.UP);
+  }
+  if (lod) return;
+  for (const sx of S2) {
+    put(sx < 0 ? 'indL' : 'indR', (u, v) => R(sx * lp(0.6, x1 * 0.94, u), 0.722 + 0.012 * u + v * 0.014), 3, 1, 0.006, h.RW);
+    put('rev', (u, v) => R(sx * lp(0.42, 0.56, u), 0.714 + 0.005 * u + v * 0.014), 2, 1, 0.006, h.RW);
+    const p = R(sx * 0.7, 0.765); h.flare([p[0], p[1], p[2] + 0.03], h.RW, 0.3, h.LG.tail, h.LIGHT_COLORS[1]);
+  }
+};
+export const LOOKS = { sport, rearsport };
 export const NEW = {};
-export const PARTS = {};
-export const RIMS = () => ({});
+export const PARTS = { sport: sportParts, rearsport: rearParts };
+export const RIMS = (M, FIN) => ({
+  c1ten: { ar: 0.74, lip: 0.88, tyre: 'sport', sp: { n: 10, kind: 'single', wH: 0.05, wL: 0.078, dep: 0.26, th: 0.034, st: 2, pw: 1.4 }, face: FIN.gun, side: FIN.gunD, lipF: FIN.mach, cap: FIN.black, ring: FIN.gun, disc: 0.84, lugs: 5, hub: 0.26 }, // עשרה חישורים דקים
+  c1twin: { ar: 0.75, lip: 0.89, tyre: 'sport', sp: { n: 5, kind: 'twin', wH: 0.06, wL: 0.066, gap: 0.13, dep: 0.24, th: 0.036, st: 2, pw: 1.3 }, face: FIN.silver, side: FIN.silverD, lipF: FIN.mach, cap: FIN.silver, ring: FIN.mach, disc: 0.88, lugs: 5, hub: 0.3 }, // חמישה זוגות
+});
