@@ -68,7 +68,7 @@ function makeClassifier(S, info, lod) {
     if (open && i >= 11 && (i < 18 ? d > S.k0 + 0.03 : d > S.k1 + 0.02) && (S.boxy || d < S.k3 - 0.02)) return { skip: true };
     // תחתית ותוך הקשתות
     // (הדופן התחתונה של הפגושים — החזית והאחור עצמם — בצבע הרכב, לא תחתית שחורה)
-    if (i < 2 && !info.cabOnly && kind === 'car' && d < 0.075) return { to: 'shell', a: feat.has('cladding') ? fixed(C.clad) : paint };
+    if (i < 2 && !info.cabOnly && kind === 'car' && (d < 0.075 || (S.nu && S.nu.bk && (d > L - S.nu.bk[0][1] || (d > S.AX[S.AX.length - 1] + S.ra && ym > S.gc + 0.14))))) return { to: 'shell', a: feat.has('cladding') ? fixed(C.clad) : paint };
     if (i < 2) return { to: lowL ? 'shell' : 'detail', a: under };
     // סף / חיפוי פלסטיק שחור (רכבי שטח)
     if (i < 4) {
@@ -93,7 +93,7 @@ function makeClassifier(S, info, lod) {
     }
     // הפינה (15..17): אטם שחור דק מעל החלון, ועמודים / מסילת הגג
     if (i < 18) {
-      if (Z.any && i === 15 && !(S.nu && S.nu.winTop && ym > S.nu.winTop + 0.03) && (inSide(d) || (kind === 'car' && inBlack(d)))) return { to: 'shell', a: GLOSS };
+      if (Z.any && i === 15 && !(S.nu && S.nu.rail) && !(S.nu && S.nu.winTop && ym > S.nu.winTop + 0.03) && (inSide(d) || (kind === 'car' && inBlack(d)))) return { to: 'shell', a: GLOSS };
       if (livery === 'bus') return { to: 'shell', a: fixed(C.white) };
       if (kind === 'bus' && i >= 16) return { to: 'shell', a: paint }; // האוטובוס של טורבו: עמודים שחורים ושפת גג צהובה
       if (i >= 16 && d > S.k1 && (d < S.k2 || S.boxy) && roofCol !== paint) return { to: 'shell', a: roofCol };
@@ -139,9 +139,10 @@ function skin(S, info, B, lod, extraSt) {
   const AOF = (y, i, d) => {
     // הסתרה אפויה: למטה כהה יותר, בתוך הקשתות
     if (i < 2) return y < S.gc + 0.05 ? 0.35 : 0.7;
-    let ao = 0.62 + 0.38 * smooth(S.gc, S.gc + 0.42, y);
+    const k0 = S.nu && S.nu.hard ? 0.86 : 0.62; // פח שטוח — הצללה עדינה, בלי קו מדומה באמצע הדלת
+    let ao = k0 + (1 - k0) * smooth(S.gc, S.gc + 0.42, y);
     const af = S.archFac(d);
-    if (af > 0 && i < 7) ao *= 1 - 0.28 * af * (1 - smooth(S.r * 1.6, S.r * 2.4, y));
+    if (af > 0 && i < 7 && k0 < 0.8) ao *= 1 - 0.28 * af * (1 - smooth(S.r * 1.6, S.r * 2.4, y));
     return ao;
   };
   const ORD_R = [0, 1, 2, 1, 3, 2], ORD_L = [0, 2, 1, 1, 2, 3];
