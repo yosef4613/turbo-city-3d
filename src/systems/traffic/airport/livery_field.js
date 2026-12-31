@@ -72,8 +72,8 @@ function fieldAt(q, u, a, co) {
       if (!e) { c = q.s; if (co < -0.4) c = q.u; if ((z > 0.18 && z < 0.215) || (z > 0.61 && z < 0.65)) c = q.b; }
       else { if (u < 0.19 + 0.035 * co) c = q.s; if (z > 0.4 && z < 0.47) c = q.s; if (z > 0.49 && z < 0.515) c = q.t; if (co < -0.65) c = q.u; }
       break;
-    case 'pelicarga':
-      if (!e) { if (co < -0.16) c = q.u; if (co > -0.13 && co < -0.045) c = q.s; if (u < 0.045) c = q.s; }
+    case 'pelicarga': // r9-planes: הפס מתחת לשם החברה (הירוק שלו והירוק של השם היו נבלעים זה בזה)
+      if (!e) { if (co < -0.4) c = q.u; if (co > -0.37 && co < -0.285) c = q.s; if (u < 0.045) c = q.s; }
       else { c = q.t; cut = 0.59 - 0.3 * Math.sin(PI * u); if (co > cut || co < -0.65) c = q.u; if (Math.abs(co - cut) < 0.06) c = q.m; }
       break;
   }
