@@ -57,7 +57,7 @@ function createGates(ctx, call) {
 
 export function createLive(ctx) {
   const V = () => ctx.api('vehicles'), C = () => ctx.api('city'), call = (id, fn, ...a) => { const A = ctx.api(id); return A && typeof A[fn] === 'function' ? A[fn](...a) : undefined; };
-  const rng = ctx.rng ? ctx.rng('depots') : { next: Math.random }, rnd = (a, b) => a + (b - a) * rng.next(), runs = [], empty = {}; const buf = []; let seenT = 0, next = 6, folk = null, time = 0, last = null, off = false;
+  const rng = ctx.rng ? ctx.rng('depots') : { next: Math.random }, rnd = (a, b) => a + (b - a) * rng.next(), runs = [], far = [] /* הרכבים שבתנועה, לשכבה הרחוקה של traffic/farcars.js */, empty = {}; const buf = []; let seenT = 0, next = 6, folk = null, time = 0, last = null, off = false;
   const slotsOf = (id) => { const S = SITES[id], L = C().parkedSlots ? C().parkedSlots() : []; return L.filter((s) => s.place === id && S.pick(s)); }, held = (s) => Object.values(empty).some((l) => l.includes(s)) || runs.some((r) => r.slot === s);
 
   function begin(id, slot, dir) {
@@ -66,7 +66,7 @@ export function createLive(ctx) {
     if (dir === 'out') { if (slot.vid || !slot.on || !C().parkedHold(slot, true)) return false; }
     const vid = V().spawn(slot.type, { x, z, heading: h0 }, { driver: 'none', color: slot.hex, plate: slot.plate }); plain(V(), vid); if (!vid) { if (dir === 'out') C().parkedHold(slot, false); return false; }
     if (V().setLocked) V().setLocked(vid, true, 'האוטובוס בנסיעה'); if (dir === 'in') empty[id].splice(empty[id].indexOf(slot), 1);
-    runs.push({ id, slot, dir, vid, legs, k: 0, i: 0, x, z, h: h0, v: 0, wb, t: 0, wait: dir === 'out' ? 1.4 : 0, stuck: 0, half: slot.L }); return true;
+    runs.push({ id, slot, dir, vid, legs, k: 0, i: 0, x, z, h: h0, v: 0, wb, t: 0, wait: dir === 'out' ? 1.4 : 0, stuck: 0, half: slot.L }); const hw = sp.w || 2.5; far.push({ vid, type: slot.type, len: sp.len || slot.L * 2, wid: hw, hgt: sp.h || 3, kind: sp.kind === 'bus' ? 'bus' : 'truck', wb, color: slot.hex, far: false, partMask: 0 }); return true;
   }
   const inDir = (r) => r.legs[r.k].d;
   // מי שעומד בדרך: רכבים והשחקן, בתיבה שלפני הרכב (או מאחוריו ברוורס)
@@ -75,9 +75,9 @@ export function createLive(ctx) {
     if (pos && hit(pos.x, pos.z, 0.6)) return true; for (const v of list) if (v.id !== r.vid && Math.abs(v.x - r.x) < 26 && Math.abs(v.z - r.z) < 26 && !(v.driver === 'none' && Math.abs(v.speed) < 0.1 && Math.hypot(v.x - r.slot.x, v.z - r.slot.z) < 2) && hit(v.x, v.z, 0.9)) return true; return false;
   }
   function end(r, how) {
-    const i = runs.indexOf(r); if (i >= 0) runs.splice(i, 1); const E = empty[r.id] || (empty[r.id] = []);
+    const i = runs.indexOf(r); if (i >= 0) runs.splice(i, 1); const f = far.findIndex((q) => q.vid === r.vid); if (f >= 0) far.splice(f, 1); const E = empty[r.id] || (empty[r.id] = []);
     if (how === 'taken') { E.push(r.slot); return; } // השחקן לקח
-    if (how === 'road') { const v = V().get(r.vid); V().despawn(r.vid); if (v) plain(V(), call('traffic', 'spawnAi', r.slot.type, { x: v.x, z: v.z, heading: v.heading }, { color: r.slot.hex, behavior: 'cruise' })); E.push(r.slot); return; }
+    if (how === 'road') { const v = V().get(r.vid); V().despawn(r.vid); if (v) plain(V(), call('traffic', 'spawnAi', r.slot.type, { x: v.x, z: v.z, heading: v.heading }, { color: r.slot.hex, behavior: 'cruise', owner: 'traffic' })); E.push(r.slot); return; }
     V().despawn(r.vid); if (how === 'parked') C().parkedHold(r.slot, false, true); else if (r.dir === 'out') C().parkedHold(r.slot, false); else E.push(r.slot);
   }
   function step(r, dt, list, pos) {
@@ -99,7 +99,7 @@ export function createLive(ctx) {
   function send(id, dir, pos = null) {
     const E = empty[id] || (empty[id] = []), L = dir === 'in' ? E.filter((s) => !s.vid) : slotsOf(id).filter((s) => s.on && !s.vid && !held(s) && (!pos || Math.hypot(s.x - pos.x, s.z - pos.z) > 9)); if (!L.length) return false; return begin(id, L[Math.floor(rng.next() * L.length)], dir);
   }
-  function clear() { for (const r of runs.slice()) { V().despawn(r.vid); C().parkedHold(r.slot, false); } runs.length = 0; for (const k of Object.keys(empty)) { for (const s of empty[k]) C().parkedHold(s, false); empty[k] = []; } }
+  function clear() { for (const r of runs.slice()) { V().despawn(r.vid); C().parkedHold(r.slot, false); } runs.length = far.length = 0; for (const k of Object.keys(empty)) { for (const s of empty[k]) C().parkedHold(s, false); empty[k] = []; } }
 
   // ---------- הנוסעים ברציפים: גברים, בחורים וילדים ----------
   function people() {
@@ -111,7 +111,7 @@ export function createLive(ctx) {
   }
   const gates = createGates(ctx, call), wash = createWash(ctx, gates.mat);
   return {
-    gates: () => gates.state(), washing: () => wash.state(),
+    gates: () => gates.state(), washing: () => wash.state(), drawn: () => far,
     runs: () => runs.map((r) => ({ site: r.id, dir: r.dir, vid: r.vid, x: r.x, z: r.z, h: r.h, v: r.v, k: r.k, i: r.i, n: r.legs[r.k].p.length, stuck: r.stuck, sx: r.slot.x, sz: r.slot.z })), send, people: () => (folk ? folk.n : 0), clear,
     update(dt, site) {
       time += dt; gates.update(dt); wash.update(dt); if (site !== last) { if (last && !site && !runs.length) clear(); last = site; next = Math.min(next, 5); }

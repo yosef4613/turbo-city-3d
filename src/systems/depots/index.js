@@ -8,7 +8,7 @@ export default function create() {
   let ctx = null, live = null, loading = null, t = 0, on = true, site = null;
   const call = (id, fn, ...a) => { const A = ctx.api(id); return A && typeof A[fn] === 'function' ? A[fn](...a) : undefined; };
   const load = () => (loading = loading || import('./live.js').then((m) => (live = m.createLive(ctx))).catch((e) => { loading = null; on = false; ctx.warn('החניונים החיים לא נטענו: ' + (e && (e.stack || e.message))); return null; }));
-  const api = { runs: () => (live ? live.runs() : []), send: async (s, dir) => { await load(); return live ? live.send(s, dir) : false; }, people: () => (live ? live.people() : 0), gates: () => (live ? live.gates() : []), washing: () => (live ? live.washing() : null), setEnabled(k) { on = !!k; if (!on && live) live.clear(); return on; } };
+  const none = [], api = { drawn: () => (live ? live.drawn() : none), runs: () => (live ? live.runs() : []), send: async (s, dir) => { await load(); return live ? live.send(s, dir) : false; }, people: () => (live ? live.people() : 0), gates: () => (live ? live.gates() : []), washing: () => (live ? live.washing() : null), setEnabled(k) { on = !!k; if (!on && live) live.clear(); return on; } };
   return {
     id: 'depots', needs: ['city', 'vehicles', 'player'],
     init(c) { ctx = c; if (ctx.params && ctx.params.get('depots') === '0') on = false; },
@@ -22,4 +22,4 @@ export default function create() {
   };
 }
 /** הגיבוי: חניונים שקטים */
-export function fallback() { return { id: 'depots', needs: [], init() {}, update() {}, save: () => ({}), load() {}, snapshot: () => ({ fallback: true }), api: { runs: () => [], send: async () => false, people: () => 0, gates: () => [], washing: () => null, setEnabled: () => false } }; }
+export function fallback() { return { id: 'depots', needs: [], init() {}, update() {}, save: () => ({}), load() {}, snapshot: () => ({ fallback: true }), api: { drawn: () => [], runs: () => [], send: async () => false, people: () => 0, gates: () => [], washing: () => null, setEnabled: () => false } }; }
