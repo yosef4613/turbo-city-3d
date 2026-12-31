@@ -6,6 +6,7 @@
 import { luxTypes } from './specs_lux.js';
 
 import { applyBodies, applyFleet } from './specs_body.js';
+import { applyLooksC } from './looks_c.js';
 import { AIR, AIR_ALIAS } from './air/types.js';
 export const PALETTE = {
   red: '#C8312B', blue: '#2F7FD1', pearl: '#F1F1EE', black: '#15181C', silver: '#AEB4BA', yellow: '#F5B700',
@@ -519,6 +520,7 @@ const X3 = {
 };
 Object.assign(T, X, W2, X3, luxTypes(P)); // luxTypes — דגמי היוקרה והעל (r6-luxury)
 applyBodies(T); // r9-cars: הגוף, החזית והאחור החדשים — מראה בלבד
+applyLooksC(T); // r9-cars-c: ספורט, יוקרה ומיוחדים — דגם אחרי דגם
 
 // ---- r4-gfx: צי טורבו (בקשת הבעלים: "משאיות עם הלוגו — זו ההצלחה של השחקן") — גופים קיימים, בצהוב ושחור של טורבו ועם הלוגו
 // (trim.js liveryBands / decals, השלטים באטלס של plates.js). אותן מידות ואותה פיזיקה של דגם הבסיס. מי שמציב אותם: growth/fleet.js
