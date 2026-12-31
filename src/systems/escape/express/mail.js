@@ -230,7 +230,7 @@ function mountScale(el, p) {
     const wW = 26, gap = 4, pW = side === 'P' ? 54 : 0, total = pW + ws.length * wW + (side === 'P' && ws.length ? gap : 0);
     let x = -total / 2;
     if (side === 'P') {
-      s += `<g transform="translate(${x.toFixed(1)} ${92 - 42})"><rect x="2" y="2" width="50" height="40" rx="2" fill="url(#m2sK)" stroke="#5a3b1c" stroke-width="1.5"/><path d="M27 2V42M2 22H52" stroke="#4a2c14" stroke-width="2.2"/><rect x="14" y="10" width="26" height="16" fill="#f3e6c6" stroke="#7a5a2a" stroke-width="1"/><text x="27" y="23" text-anchor="middle" font-size="14" font-weight="800" fill="#a82a2a" style="${FD}">${PARCEL}</text></g>`;
+      s += `<g transform="translate(${x.toFixed(1)} ${92 - 42})"><rect x="2" y="2" width="50" height="40" rx="2" fill="url(#m2sK)" stroke="#5a3b1c" stroke-width="1.5"/><path d="M17 2V42M37 2V42" stroke="#4a2c14" stroke-width="2.2"/><rect x="14" y="10" width="26" height="16" fill="#f3e6c6" stroke="#7a5a2a" stroke-width="1"/><text x="27" y="23" text-anchor="middle" font-size="14" font-weight="800" fill="#a82a2a" style="${FD}">${PARCEL}</text></g>`;
       x += pW + (ws.length ? gap : 0);
     }
     ws.forEach(w => { s += wsvg(w, x + wW / 2, 92, true); x += wW; });
