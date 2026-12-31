@@ -123,29 +123,35 @@ export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M })
   // קירות: שורות מלאות ורצופות — קיר אחד לכל הגוש. בגוש שממנו מעמיסים — קיר לכל רכב
   for (const b of BLOCKS) { const L2 = LANES.filter((q) => q.block === b.id); for (let i = 0, j; i < L2.length; i = j) { j = i + 1; if (!L2[i].full) continue; while (j < L2.length && L2[j].full && L2[j].z - L2[j - 1].z < b.step * 1.3) j++; /* מעבר ההליכה נשאר פתוח */ solid(L2[i].x0, L2[i].x1, L2[i].z - 0.95, L2[j - 1].z + 0.95, 1.5, 'cars' + b.z + b.side + i); } }
   const whole = new Set(LANES.filter((q) => q.full).map((q) => q.block + q.lane));
+  // מי שהחזית שלו (fr) או הגב שלו (bk) חשופים: רק הקצוות של כל שורה פגוש לפגוש. לאחרים לא בונים את מה שאיש לא רואה. וצל אחד לכל שורה
+  { const L2 = new Map(); for (const q of YARD.slots) { q.fr = q.bk = !q.block; if (q.full && q.block && CARS[q.type]) { const k = q.block + q.lane; if (!L2.has(k)) L2.set(k, []); L2.get(k).push(q); } }
+    for (const l of L2.values()) { l.sort((a, b) => a.x - b.x); const a = l[0], b = l[l.length - 1], xa = a.x - CARS[a.type].L / 2, xb = b.x + CARS[b.type].L / 2, W2 = Math.max(...l.map((q) => CARS[q.type].W)) / 2; if (a.h > 0) { b.fr = true; a.bk = true; } else { a.fr = true; b.bk = true; } for (let x = xa, n = Math.max(1, Math.round((xb - xa) / 30)), i = 0; i < n; i++) { const w = (xb - xa) / n / 2; softShade(env.geo(x + w * (2 * i + 1), a.z, 'marks'), x + w * (2 * i + 1), a.z, w, W2, a.lot ? a.y - 0.002 : my - 0.006 + (a.y - y)); } } }
+  // קופסה לאורך הכלי בלי תחתית: דפנות, גג (top), ורק הקצוות שמבקשים
+  const slab = (g, P, u0, u1, w, y0, y1, k, top, f, b) => { const h = w / 2, m = P((u0 + u1) / 2, 0, (y0 + y1) / 2); for (const s of [-h, h]) quadOut(g, P(u0, s, y0), P(u1, s, y0), P(u1, s, y1), P(u0, s, y1), k, m); if (top) quadOut(g, P(u0, -h, y1), P(u1, -h, y1), P(u1, h, y1), P(u0, h, y1), k, m); if (f) quadOut(g, P(u1, -h, y0), P(u1, h, y0), P(u1, h, y1), P(u1, -h, y1), k, m); if (b) quadOut(g, P(u0, -h, y0), P(u0, h, y0), P(u0, h, y1), P(u0, -h, y1), k, m); };
   for (const q of YARD.slots) {
-    if (q.lot) { heavyCar(q, list, { env, softShade, C, PM, quadOut }); continue; }
-    list.push({ lot: true, near: q.block ? 6 : 1, cut: q.block ? 15 : 2, off: !q.full, type: q.type, hex: q.hex, x: q.x, y: q.y, z: q.z, h: q.h, got: (it, set) => { q.item = it; YARD.set = set; } });
+    if (q.lot) { heavyCar(q, list, { env, slab, C, PM, quadOut }); continue; }
+    list.push({ lot: true, near: q.block ? (q.fr ? 3 : q.full ? 9 : 6) : 1, cut: q.block ? (q.full && !q.fr && !q.bk ? 30 : 15) : 2, off: !q.full, type: q.type, hex: q.hex, x: q.x, y: q.y, z: q.z, h: q.h, got: (it, set) => { q.item = it; YARD.set = set; } });
     if (!q.full) continue;
     const c = CARS[q.type]; if (!c) continue;
     const fx = Math.round(Math.sin(q.h)), fz = -Math.round(Math.cos(q.h)), dx = fx ? c.L : c.W, dz = fx ? c.W : c.L; // החזית; והרוחב לאורך x ו-z
     if (!q.block || !whole.has(q.block + q.lane)) solid(q.x - dx / 2, q.x + dx / 2, q.z - dz / 2, q.z + dz / 2, 1.5, 'car' + q.i);
     const g = env.geo(q.x, q.z, 'marks'), P = (u, w, h) => [q.x + fx * u - fz * w, y + h, q.z + fz * u + fx * w], hex = col(q.hex), S = c.sec; // u — קדימה, w — ימינה
-    softShade(g, q.x, q.z, dx / 2, dz / 2, my - 0.006 + (q.y - y)); // הכתם הכהה מתחת לרכב
+    if (!q.block) softShade(g, q.x, q.z, dx / 2, dz / 2, my - 0.006 + (q.y - y)); // הכתם הכהה מתחת לרכב
     // מרחוק: גוף ותא, קטנים מהדגם מכל צד
     const bx = (u, l, w, yy, h, c0, o, sw = 0) => g.box(q.x + fx * u - fz * sw, y + yy, q.z + fz * u + fx * sw, fx ? l : w, fx ? w : l, h, 0, c0, PM, o);
-    bx(0, c.L - 0.95, c.W - 0.42, 0.3, c.H * 0.34, hex, /* הפינות נסוגות, שלא יבצבצו מעל הפנסים של הדגם המלא */ { noTop: false }); { // התא: חלונות כהים משופעים וגג בצבע הרכב
+    slab(g, P, -c.L / 2 + 0.475, c.L / 2 - 0.475, c.W - 0.42, 0.3, 0.3 + c.H * 0.34, hex, true, q.fr, q.bk); /* הפינות נסוגות, שלא יבצבצו מעל הפנסים של הדגם המלא */ { // התא: חלונות כהים משופעים וגג בצבע הרכב
       const y0 = 0.3 + c.H * 0.34, y1 = c.H * 0.93, a0 = c.L * 0.2, a1 = -c.L * 0.4, b0 = c.L * 0.02, b1 = -c.L * 0.3, w0 = c.W * 0.4, w1 = c.W * 0.31, lo = [P(a0, -w0, y0), P(a0, w0, y0), P(a1, w0, y0), P(a1, -w0, y0)], up = [P(b0, -w1, y1), P(b0, w1, y1), P(b1, w1, y1), P(b1, -w1, y1)], mid = P(-0.2, 0, y0);
       for (let k = 0; k < 4; k++) { const n = (k + 1) % 4; quadOut(g, lo[k], lo[n], up[n], up[k], C.black, mid); } quadOut(g, up[0], up[1], up[2], up[3], hex, mid);
     }
+    if (q.fr) { const zf = Math.abs(c.wh[0][2]), F = (w0, w1, y0, y1, k) => quadOut(g, P(c.L / 2 - 0.46, w0, y0), P(c.L / 2 - 0.46, w1, y0), P(c.L / 2 - 0.46, w1, y1), P(c.L / 2 - 0.46, w0, y1), k, [q.x, y, q.z]); // מרחוק: גריל, פנסים, צמיגים קדמיים ותחתית כהה
+      F(-0.42, 0.42, 0.42, 0.62, C.black); for (const s of [-1, 1]) { F(s * 0.5, s * (c.W * 0.5 - 0.24), 0.56, 0.68, C.lens); bx(zf, 0.5, 0.2, 0.02, 0.5, C.tyre, { noTop: true }, s * (c.W / 2 - 0.2)); } bx(0, c.L - 1.0, c.W * 0.58, 0.1, 0.24, C.under, { noTop: true }); }
     if ((q.i * 7 + q.lane * 3) % 5 > 2) { // בחלק מהרכבים רק מדבקה על המכסה
       const k = S.find((e) => e[4] < c.H * 0.86 && e[0] > -c.L / 2 + c.L * 0.14) || S[1], yy = k[4] + 0.035, u = -k[0]; g.quadAuto(P(u - 0.2, 0.62, yy), P(u + 0.2, 0.62, yy), P(u + 0.2, 0.1, yy), P(u - 0.2, 0.1, yy), C.film, PM); continue;
     }
-    { const zf = Math.abs(c.wh[0][2]), F = (w0, w1, y0, y1, k) => quadOut(g, P(c.L / 2 - 0.46, w0, y0), P(c.L / 2 - 0.46, w1, y0), P(c.L / 2 - 0.46, w1, y1), P(c.L / 2 - 0.46, w0, y1), k, [q.x, y, q.z]); // מרחוק: גריל, פנסים, צמיגים קדמיים ותחתית כהה
-      F(-0.42, 0.42, 0.42, 0.62, C.black); for (const s of [-1, 1]) { F(s * 0.5, s * (c.W * 0.5 - 0.24), 0.56, 0.68, C.lens); bx(zf, 0.5, 0.2, 0.02, 0.5, C.tyre, { noTop: true }, s * (c.W / 2 - 0.2)); } bx(0, c.L - 1.0, c.W * 0.58, 0.1, 0.24, C.under, { noTop: true }); }
+    if ((q.i * 7 + q.lane * 3) % 5 === 2) continue;
     // הפלסטיק המגן: יריעה לבנה על מכסה המנוע, לפי הגובה של הדגם, ורצועה על הדלתות
     const hood = S.filter((k) => k[4] < c.H * 0.86 && k[0] < 0), n = hood.length; let prev = null;
-    for (let i = 1; i < n; i++) { const k = hood[i]; if (k[0] < -c.L / 2 + 0.5) continue; /* מאחורי הפנסים */ const w = Math.min(k[5], c.W / 2) * 0.66, r = [P(-k[0], -w, k[4] + 0.04), P(-k[0], w, k[4] + 0.04)]; if (prev) g.quadAuto(prev[0], r[0], r[1], prev[1], i % 2 ? C.film : C.filmD, PM); if (prev) g.quadAuto(prev[1], r[1], r[0], prev[0], C.film, PM); prev = r; }
+    for (let i = 1; i < n; i++) { const k = hood[i]; if (k[0] < -c.L / 2 + 0.5) continue; /* מאחורי הפנסים */ const w = Math.min(k[5], c.W / 2) * 0.66, r = [P(-k[0], -w, k[4] + 0.04), P(-k[0], w, k[4] + 0.04)]; if (prev) quadOut(g, prev[0], r[0], r[1], prev[1], i % 2 ? C.film : C.filmD, [q.x, y, q.z]); prev = r; }
   }
   // המוביל שעומד ליד גוש ההעמסה, עמוס
   { const x = 1402.6, z = 3062.6, c = CARS.carrier; list.push({ lot: true, type: 'carrier', hex: '#1f5fa8', x, y, z, h: Math.PI / 2 }); solid(x - c.L / 2, x + c.L / 2, z - c.W / 2, z + c.W / 2, 3.4, 'carrier'); }

@@ -248,6 +248,7 @@ export class PullSet {
     const texU = { value: packed.tex };
     const surf = new Set(); // סוגי המשטח שבאמת קיימים בחפצים (aPar.x)
     for (const parts of this.kinds) surfacesOf(parts, surf);
+    this.kinds.fill(null); // נארזו לטקסטורה; עותק המקור (עשרות מ"ב) כבר לא נחוץ — נשאר רק המספור
     const known = this.deep ? SURF.main : SURF.deep;
     this.extra = [...surf].filter((s) => !known.includes(s));
     if (this.extra.length) console.warn('[city] pull.js: סוגי משטח שלא ב-SURF: ' + this.extra.join(', '));
@@ -313,7 +314,7 @@ export class PullSet {
   _pickVip(cx, cz) {
     const C = this.crowd, V = this.vip, I = this._vi, D = this._vd; let n = 0;
     for (let q = 0; q < C.length; q++) {
-      const i = C[q], dx = this.x[i] - cx, dz = this.z[i] - cz; let d = dx * dx + dz * dz; if (d > 256 || this.off[i]) continue;
+      const i = C[q], dx = this.x[i] - cx, dz = this.z[i] - cz; let d = dx * dx + dz * dz; if (this.near[i] >= 9) d *= 3; /* מאחורי כלי אחר, פגוש לפגוש: קודם השורה שבחזית */ if (d > 256 || this.off[i]) continue;
       if (dx * this.fx + dz * this.fz < -1.5) continue; if (V.has(i)) d *= V.get(i) ? 0.85 : 0.72; // מאחורי המצלמה — לא; ומי שכבר נבחר נשאר, בלי הלוך ושוב
       if (n === VIP && d >= D[n - 1]) continue;
       let k = n < VIP ? n++ : n - 1; while (k > 0 && D[k - 1] > d) { D[k] = D[k - 1]; I[k] = I[k - 1]; k--; } D[k] = d; I[k] = i;
