@@ -181,6 +181,7 @@ smoke ‏24, render ‏38, vehicles ‏64, matrix_walk ‏17, jobs/tow ‏22, jo
 - `stall_drive --tour smooth|a,b,c`, ‏`doors --lines N`, ‏`doors --trace קובץ` (מה הדפדפן עצמו עשה).
 
 - `mem_loop.mjs --n 12 --what in,jobs --ids mall,home --who` — מה נשאר בזיכרון ובכרטיס מסיבוב לסיבוב, ומי יצר אותו.
+- `late.mjs <לפני> <אחרי>` — שתי בניות פתוחות יחד, 6 דקות משחק ליד הכיכר, ואז 48 זוגות. int-35 ‏(aea7ab0e0) מול תיקון האוטובוסים: ‎-4.2%; ‏3.4 מול התיקון: ‎+11.3%.
 - `spot_tree.mjs <לפני> <אחרי> --at x,z,heading` — זמן לכל פונקציה במקום אחד, שתי בניות. ריצה אחת, רועש: מראה מה, לא כמה.
 - `stall_drive --alloc` — מי מקצה בנסיעה, בתקציבי המשחק. `save_cost.mjs` — מחיר של שמירה.
 
