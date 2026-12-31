@@ -7,6 +7,7 @@ import { addFx, removeFx, box, cyl, mat, sceneGroup, groundY } from '../jobs/fx.
 import { registerProps, makeProp, canvasTex, plane, text } from './props.js';
 import { npcOf, player, D, clamp, smooth, headingOf, fwdX, fwdZ, standAt } from './ch1_kit.js';
 import { keyDown } from './ch34_kit.js';
+import { SCENE_WALLS } from '../scenes.js';
 
 registerProps({
   // הקומקום של יוני: אמייל כחול, ידית ואדים קטנים בפייה
@@ -109,6 +110,9 @@ export function garageFront(E) {
   const rust = plane(3.85, 0.88, rustT, { r: 1 }); rust.position.z = 0.046; sg.add(rust);
   G = { f, root, shut, lip, lock, slat, rust, sg, k: 0, want: 0, wipe: 0, E, fx: null, seen: 0, shake: 0, ladder: null, t: 0 };
   G.fx = addFx({ frame: (dt) => frame(dt) });
+  // המצלמה של הסצנות מכירה את שני העמודים
+  G.walls = [-1, 1].map((k) => { const p = doorPoint(k * (W / 2 + 0.25), DEEP / 2); return { x: p.x, z: p.z, h: f.h, hw: 0.25, hl: DEEP / 2, top: root.position.y + H + 1.35 }; });
+  for (const w of G.walls) SCENE_WALLS.add(w);
   setShut(0);
   return G;
 }
@@ -129,7 +133,7 @@ function frame(dt) {
 }
 // משימה 2 קורית כאן: החזית נשארת גם כשהשחקן נסע משם וחוזר (קודם השלב של התריס נגמר לבד, והשיחה התחילה ברחוב)
 const busy = (E) => { const a = E.api('missions').active(); return !!a && a.id === 'm02'; };
-function dispose() { if (!G) return; removeFx(G.fx); G.root.userData.dispose(); G = null; }
+function dispose() { if (!G) return; for (const w of G.walls) SCENE_WALLS.delete(w); removeFx(G.fx); G.root.userData.dispose(); G = null; }
 
 // ---------- התריס ----------
 const shutter = {
