@@ -2133,7 +2133,7 @@ function g5boxBody(h) {
     if (near) F(P, zf, z1 - 0.01, 1.03, 1.08, e, g5C.lime);
     const w0 = z0 + (s > 0 ? 0.36 : 0.44), w1 = w0 + 0.84, wy0 = 1.92, wy1 = 2.42;
     if (far) F(P, w0, w1, wy0, wy1, 0.014, g5C.ink);
-    else { F(P, w0 - 0.035, w1 + 0.035, wy0 - 0.035, wy1 + 0.035, s > 0 ? 0.0265 : 0.005, g5C.grey); const [a, b] = U(w0, w1); g5flat(B.glass, at, a, b, wy0, wy1, s > 0 ? 0.031 : 0.0095, { t: 2 }); }
+    else { const [a, b] = U(w0, w1); g5round(P, at, a - 0.03, b + 0.03, wy0 - 0.03, wy1 + 0.03, 0.1, s > 0 ? 0.0265 : 0.005, g5C.ink); g5round(B.glass, at, a, b, wy0, wy1, 0.075, s > 0 ? 0.031 : 0.0095, { t: 2 }); }
     // מגן דוד וכיתוב
     const [sa, sb] = U(zm(0.4), zm(0.4) + 1.1), sc = s > 0 ? -1 : 1;
     if (near || s > 0 || s < 0) g5star(P, at, sc * zm(0.77), 2.13, 0.36, far ? 0.016 : 0.005);
@@ -2172,7 +2172,7 @@ function g5boxBody(h) {
     const a = s > 0 ? 0.008 : -0.97, b = s > 0 ? 0.97 : -0.008;
     if (!far) {
       g5flat(P, at, a - 0.012, b + 0.012, ry0 - 0.012, ry1 + 0.012, 0.0035, g5C.seam); g5panel(P, at, a, b, ry0, ry1, 0.03, g5C.white);
-      g5flat(P, at, s > 0 ? 0.13 : -0.82, s > 0 ? 0.82 : -0.13, 1.82, 2.44, 0.034, g5C.ink); g5flat(B.glass, at, s > 0 ? 0.16 : -0.79, s > 0 ? 0.79 : -0.16, 1.85, 2.41, 0.038, { t: 2 });
+      g5round(P, at, s > 0 ? 0.13 : -0.82, s > 0 ? 0.82 : -0.13, 1.82, 2.44, 0.1, 0.034, g5C.ink); g5round(B.glass, at, s > 0 ? 0.16 : -0.79, s > 0 ? 0.79 : -0.16, 1.85, 2.41, 0.075, 0.038, { t: 2 });
       g5flat(P, at, a + 0.015, b - 0.015, 0.7, 1.4, 0.034, g5C.lime); g5chev(P, (x, y) => at(x, y, 0.0385), s * 0.023, s * 0.955, 0.7, 1.4, 0.15, g5C.red);
       for (const y of [0.85, 1.6, 2.5]) D.cbox(s * 0.985, y, z1 + 0.024, 0.1, 0.1, 0.05, 0.012, g5C.aluM);
       D.box(s * 0.1, 1.6, z1 + 0.036, 0.09, 0.24, 0.012, g5C.trim); D.box(s * 0.1, 1.6, z1 + 0.05, 0.026, 0.2, 0.02, g5C.chrome);
@@ -2201,25 +2201,15 @@ function g5boxBody(h) {
 // קבינת F‑550: פגוש כרום, כנפיים רחבות מעל הגלגלים, מדרגות צד ומראות גדולות
 function g5cab(h) {
   const { S, B, sf, level, z, W, glows } = h, P = B.shell, D = B.detail, far = level > 0, near = level < 2, paint = { c: [1, 1, 1], m: 1 }, R = S.ra, hw = W / 2, X = 1.185;
-  const front = -S.L / 2;
   for (const s of G5S) {
     // כנף: יוצאת מהפח בקשת רחבה, שפה עבה, וחזרה פנימה
     const n = far ? 5 : 12, prof = far ? [[0.24, 0], [0.0, 1]] : [[0.27, 0], [0.17, 0.6], [0.05, 0.96], [0.0, 1], [-0.02, 0.5]];
     const pt = (u, k) => { const t = Math.PI * (1.06 - 1.12 * u), q = R + prof[k][0], d = S.dA + Math.cos(t) * q, y = Math.max(S.gc + 0.14, S.r + Math.sin(t) * q), x0 = sf.sideX(Math.max(0.12, Math.min(S.L - 0.06, d)), Math.min(y, 1.3)) - 0.006; return [s * g5mix(x0, X, prof[k][1]), y, z(d)]; };
     for (let k = 0; k + 1 < prof.length; k++) g5patch(P, (u, v) => { const a = pt(u, k), b = pt(u, k + 1); return [0, 1, 2].map((i) => g5mix(a[i], b[i], v)); }, n, 1, 0, paint, k === 3 ? [0, -1, 0] : [s, 0.4, 0]);
-    // פגוש: שני גושי כרום, ובאמצע שקע ללוחית
-    if (far) { if (near) P.box(s * 0.68, 0.6, front - 0.03, 0.86, 0.3, 0.2, g5C.alu); } else {
-      D.cbox(s * 0.74, 0.6, front - 0.02, 0.8, 0.3, 0.24, 0.04, g5C.chrome); D.cbox(s * 1.09, 0.6, front + 0.13, 0.12, 0.29, 0.28, 0.03, g5C.chrome, { ry: s * -0.35 });
-      D.box(s * 0.72, 0.6, front - 0.141, 0.3, 0.11, 0.006, g5C.void); B.lights.box(s * 0.72, 0.6, front - 0.146, 0.24, 0.075, 0.008, { c: g5lin('#d4dce2'), mr: [0.1, 0.12], g: g5LG.head });
-      D.box(s * 0.4, 0.42, front + 0.0, 0.05, 0.1, 0.12, g5C.trim);
-      // מדרגת צד
-      D.cbox(s * (hw + 0.03), 0.36, z(2.16), 0.2, 0.05, 1.24, 0.015, g5C.tread); D.box(s * (hw - 0.02), 0.42, z(2.16), 0.06, 0.1, 1.2, g5C.trim);
-      // מראה גרירה גבוהה על שתי זרועות
-    }
   }
+  g5face(h);
   if (far) return;
-  D.box(0, 0.727, front - 0.0, 0.62, 0.045, 0.13, g5C.chrome); D.box(0, 0.475, front - 0.03, 0.62, 0.05, 0.2, g5C.chrome);
-  g5grille(h, 0.3, 1.07);
+  g5grille(h, 0.3, 1.0);
   // פנסי סימון על הגג (חמישה, כמו בטנדר כבד)
   for (const x of [-0.6, -0.2, 0.2, 0.6]) { const q = sf.T(S.k1 + 0.12, x); if (!q) continue; B.lights.box(x, q[1] + 0.014, q[2], 0.12, 0.035, 0.07, { c: g5lin('#e8931c'), mr: [0.05, 0.2], g: g5LG.aux }); }
   glows.push({ p: [0, S.H + 0.05, z(S.k1 + 0.12)], n: [0, 0.3, -1], size: 0.2, g: g5LG.aux, col: '#ffa020' });
@@ -2503,6 +2493,40 @@ function g8tamb(h) {
   { const p = R(0, 0.53, 0); for (let k = -4; k < 4; k++) g1q4(DT, [[k, 0], [k, 1], [k + 0.62, 1], [k + 0.62, 0]].map(([a, b]) => [(a + 0.19) * 0.18, 0.536, p[2] + 0.015 + b * 0.085]), [0, 1, 0], g5C.tread); }
   for (const s of sides) g1sheet(DT, R, 1, 1, (i, j) => [s * (i ? 0.76 : 0.56), 0.4 + j * 0.035, 0.125], G1REF);
 }
+// חזית הקבינה: פנסים בשקע עם שני מקרנים זה מעל זה, פגוש כרום אחד שעוטף את הפינות עם שקע ללוחית וכיסי ערפל, שפה תחתונה, מראות גדולות וחלון דלת מעוגל
+function g5face(h) {
+  const { S, B, level, glows } = h, P = B.shell, D = B.detail, L = B.lights, F = g1wrap(h, -1, 0.05), y0 = 1.0, y1 = 1.41;
+  if (level) {
+    const H = level === 1, Q = (T, s, a, b, c, d, o, m) => g5patch(T, (u, v) => h.sf.F(s * g5mix(a, b, u), g5mix(c, d, v)), H ? 2 : 1, 1, o, m, [0, 0, -1]);
+    for (const s of G5S) {
+      Q(P, s, 0.72, 1.0, y0, y1, 0.02, G1FK); Q(L, s, 0.745, 0.9, 1.06, 1.34, 0.032, { m: 0, ...G1FL }); if (H) { Q(L, s, 0.74, 0.98, 1.36, 1.395, 0.032, { m: 0, ...G1W }); Q(L, s, 0.945, 0.98, 1.05, 1.36, 0.032, { m: 0, ...G1W }); }
+      const p = h.sf.S(1.66, 1.6, s); g1farMir(h, s, p[0] + s * 0.22, 1.7, p[2] + 0.02, 0.19, 0.36, 0.13, { c: G1PL.c, m: 0 });
+      P.box(s * 0.68, 0.6, -S.L / 2 - 0.03, 0.86, 0.3, 0.2, g5C.alu);
+    }
+    if (H) for (const y of [0.93, 1.1, 1.27]) g5patch(P, (u, v) => h.sf.F((u - 0.5) * 1.22, y - 0.02 + v * 0.04), 4, 1, 0.06, { m: 0, ...G1FS }, [0, 0, -1]);
+    return;
+  }
+  const s0 = F.sX(0.72, 1.2), s1 = F.sD(0.25, 1.2), S1 = [0, 0.35, 0.65, 0.85, 1].map((t) => g5mix(s0, s1, t));
+  g1clip(h, [[(x) => x - 0.72, (x, y, d) => 0.25 - d, (x, y) => y1 - y, (x, y) => y - y0]]);
+  for (const s of G5S) {
+    const M = g1lampBox(h, F, s, S1, () => y0, () => y1, 0.075);
+    g5patch(L, (u, v) => M(s0 + 0.035 + u * 0.15, 1.065 + v * 0.28, -0.05).slice(0, 3), 1, 1, 0.001, G1LF, [0, 0, -1], (u, v) => [v * 0.88, u * 0.75]);
+    g1ribbon(D, M, [[s0 + 0.018, 1.045], [s0 + 0.205, 1.045], [s0 + 0.205, 1.365], [s0 + 0.018, 1.365]], 0.014, -0.03, G1S, { closed: 1, th: 0.03 });
+    g1ribbon(L, M, [[s0 + 0.02, 1.388], [s1 - 0.07, 1.388], [s1 - 0.045, 1.36], [s1 - 0.045, 1.08]], 0.026, -0.012, G1W, { th: 0.025 });
+    g1ribbon(L, M, [[s0 + 0.24, 1.03], [s1 - 0.05, 1.03]], 0.028, -0.02, g1amb(s), { th: 0.02 });
+    const p = F(s * (s0 + 0.11), 1.2, 0.02); glows.push({ p: p.slice(0, 3), n: [0, 0, -1], size: 0.6, g: LG.head, col: LIGHT_COLORS[0] });
+    // הפגוש
+    const e = F.sD(0.4, 0.6), Us = [0, 0.36, 0.4, 0.56, 0.84, 0.95, 1.06, g5mix(1.06, e, 0.5), e], Yv = [0.43, 0.49, 0.65, 0.72, 0.755], K = [0.11, 0.14, 0.14, 0.135, 0.1], N = Us.length - 1;
+    g1sheet(D, F, N, 4, (i, j) => [s * Us[i], Yv[j], K[j] * (i < N - 1 ? 1 : i < N ? 0.9 : 0.55)], g5C.chrome, { th: 0.13, open: 'l', wall: g5C.trim, hole: (i, j) => (i === 0 && (j === 1 || j === 2)) || (i === 3 && j === 1) });
+    const f = F(s * 0.7, 0.57, 0.09), n = f.slice(3); g1sheet(D, F, 1, 1, (i, j) => [s * (i ? 0.85 : 0.55), 0.48 + j * 0.18, 0.07], G1X); g1disc(D, f, n, 0.052, G1S, 12, 0.042); g1disc(L, f.map((v, k) => (k < 3 ? v - n[k] * 0.004 : v)), n, 0.043, { c: lin('#c8d0d6'), mr: [0.4, 0.06], g: LG.head }, 12);
+    g1sheet(D, F, 4, 1, (i, j) => [s * [0, 0.4, 0.8, 1.02, 1.16][i], 0.29 + j * 0.15, j ? 0.09 : 0.05], G1PL, { th: 0.05, open: 'l' });
+    D.cbox(s * (h.W / 2 + 0.03), 0.36, h.z(2.16), 0.2, 0.05, 1.24, 0.015, g5C.tread); D.box(s * (h.W / 2 - 0.02), 0.42, h.z(2.16), 0.06, 0.1, 1.2, g5C.trim); // מדרגת צד
+    g1window(h, s, [[1.46, 2.42], [1.475, 2.56], [1.52, 2.66], [1.6, 2.715], [1.72, 2.74], [1.85, 2.74], [1.92, 2.72], [1.965, 2.66], [1.985, 2.57]], 2.83);
+  }
+  g1mirrorV(h, { d: 1.66, y: 1.52, w: 0.2, hh: 0.36, dep: 0.13, gap: 0.12, sail: [[1.45, 1.56, 1.78], [1.58, 1.58, 1.71], [1.7, 1.61, 1.64]] });
+}
+// מלבן עם פינות מעוגלות על מישור
+const g5round = (T, at, u0, u1, v0, v1, r, o, a) => { const Y = [v0, v0 + r * 0.3, v0 + r, v1 - r, v1 - r * 0.3, v1], I = [r, r * 0.3, 0, 0, r * 0.3, r]; for (let k = 1; k < 6; k++) T.quad(at(u0 + I[k - 1], Y[k - 1], o), at(u1 - I[k - 1], Y[k - 1], o), at(u1 - I[k], Y[k], o), at(u0 + I[k], Y[k], o), a); };
 const X5 = {
   g5sprint: {
     car(h) {

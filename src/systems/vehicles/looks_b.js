@@ -303,7 +303,7 @@ const G5 = {
   boxamb: {
     d: { L: 7.3, W: 2.4, H: 3.06, wb: 4.3, of: 1.0, hood: 1.42, ws: 0.62, roof: 0.9, rw: 0.02, nose: 1.48, belt: 1.45, tail: 1.2, gc: 0.24, wd: 0.82, box: 3.04, cabH: 2.19, cabW: 2.12, seat: 2.24 },
     ds: {
-      xb: 'g5box', rim: 'g5alu', dual: 1, sit: 0.24, noSigns: 1, mirH: 0.21, mirX: 0.17, door: { c0: 1.51, c1: 2.86, y0: 0.5 },
+      xb: 'g5box', rim: 'g5alu', dual: 1, sit: 0.24, noSigns: 1, noHead: 1, own: { lip: 1, mirror: 1 }, door: { c0: 1.51, c1: 2.86, y0: 0.5 },
       bands: [[0, 0.44, '#1b1d20'], [1.12, 1.36, '#d3202a'], [1.03, 1.08, '#d9e021']], decals: [],
       rearDoors: { kind: 'barn', x: 0.98, y0: 0.66, y1: 2.72 },
     },
@@ -312,8 +312,7 @@ const G5 = {
       cab: 1, lip: 1, hp: 2.4, rE: 0.06, rake: 0.0, zf: 0.22, pf: 5, zr: 0.06, pr: 7, liftF: 0.02, liftR: 0, tuck: 0.05, waist: 0, side: { lo: [0.3, 0.3], hi: [0.82, 0.82], a: 0.02, haunch: 0 }, kick: 0, rC: 0.085, bow: 0.12, dome: 0.055, ridge: 0.22, lipL: 0.3,
       top: [[2.04, 2.1], [2.2, 2.16], [2.5, 2.19], [3.04, 2.17]], bl: [[1.42, 1.42], [1.75, 1.43], [3.04, 1.44]], winTop: 2.03, st: [2.2],
     },
-    face: { g: { w: 0.3, y: [0.42, 0.97], pts: [[0, 0.94], [1, 1]], frame: 'chrome', fw: 0.03, fill: 'bars', bar: 'chrome', n: 2, t: 0.085, logo: 0.5 }, plate: 0.235,
-      drl: [[0.335, 0.925, 0.485, 0.925, 0.335, 0.965, 0.485, 0.965], [0.46, 0.66, 0.488, 0.66, 0.46, 0.925, 0.488, 0.925], [0.335, 0.62, 0.485, 0.62, 0.335, 0.66, 0.485, 0.66]] },
+    face: { g: { w: 0.3, y: [0.42, 0.97], pts: [[0, 0.94], [1, 1]], frame: 'chrome', fw: 0.03, fill: 'bars', bar: 'chrome', n: 3, t: 0.05, logo: 0 }, plate: 0.235 },
     lamp: { ht: 1.44, hh: 0.4, hx0: 0.7, hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0]] },
   },
 };
