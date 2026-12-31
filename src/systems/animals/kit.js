@@ -21,8 +21,25 @@ const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] 
 
 // (r8-safari) גרסה רחוקה מאותן טבלאות בדיוק: פחות צלעות ופחות חתכים, בלי עיניים. farShape(() => lion()) → גאומטריה קטנה
 let THIN = false;
+export const isThin = () => THIN;
 export function farShape(fn) { THIN = true; try { return fn(); } finally { THIN = false; } }
 const thin = (K) => { const o = []; for (let i = 0; i < K; i++) if (i === 0 || i === K - 1 || (K <= 4 ? false : i % 2 === 0)) o.push(i); if (o.length < 3 && K > 2) o.splice(1, 0, K >> 1); return o; };
+
+// נורמלים חלקים לפי המשולשים; ‏G (r8-herd, sculpt.js) — [נורמל של החלק השכן, משקל]: מיזוג בתפר
+export function normals(P, I, G = null) {
+  const nv = P.length / 3, N = new Float32Array(P.length);
+  for (let t = 0; t < I.length; t += 3) {
+    const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3];
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    for (const q of [a, b, c]) { N[q] += x; N[q + 1] += y; N[q + 2] += z; }
+  }
+  for (let i = 0; i < nv; i++) {
+    const l = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; for (let k = 0; k < 3; k++) N[i * 3 + k] /= l;
+    if (G && G[i * 4 + 3] > 0) { const w = G[i * 4 + 3]; for (let k = 0; k < 3; k++) N[i * 3 + k] += (G[i * 4 + k] - N[i * 3 + k]) * w; const e = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; for (let k = 0; k < 3; k++) N[i * 3 + k] /= e; }
+  }
+  return N;
+}
 
 export class Body {
   constructor() { this.a = []; this.b = []; this.c = []; this.r = []; this.p = []; this.i = []; }
@@ -40,8 +57,8 @@ export class Body {
       const side = norm(cross(hint, T)), up = cross(T, side), out = [];
       for (let j = 0; j < n; j++) {
         const g = (j / n) * TAU, c = Math.cos(g), k = Math.sin(g), sq = o.sq || 0; // sq — חתך מרובע מעט
-        const f = 1 + sq * Math.abs(c * k) * 2;
-        out.push([X(s) + (up[0] * c * s[3] + side[0] * k * s[2]) * f, s[1] + (up[1] * c * s[3] + side[1] * k * s[2]) * f, s[0] + (up[2] * c * s[3] + side[2] * k * s[2]) * f]);
+        const f = 1 + sq * Math.abs(c * k) * 2, h = o.shape ? o.shape(i, c, -k) : null, a = h ? h[0] : c, b = h ? -h[1] : k; // shape — חתך שאינו אליפסה (heads.js)
+        out.push([X(s) + (up[0] * a * s[3] + side[0] * b * s[2]) * f, s[1] + (up[1] * a * s[3] + side[1] * b * s[2]) * f, s[0] + (up[2] * a * s[3] + side[2] * b * s[2]) * f]);
       }
       return out;
     };
@@ -95,21 +112,18 @@ export class Body {
 
   scale(k) { for (const l of [this.a, this.b]) for (let i = 0; i < l.length; i++) l[i] *= k; for (let i = 0; i < this.p.length; i++) this.p[i] *= k; return this; }
 
+  /** (r8-herd) משולשים מוכנים: P ‏[[x, y, z, …]], I; col(נקודה, i) → צבע; בלי תנועה, זהה בשתי התנוחות */
+  mesh(P, I, col) {
+    const b = this.n; P.forEach((p, i) => { this.a.push(p[0], p[1], p[2]); this.b.push(p[0], p[1], p[2]); const c = col(p, i); this.c.push(c[0], c[1], c[2], c[3] ?? FIX); this.r.push(0, 0, 0, 0); this.p.push(0, 0, 0, 0); }); for (const q of I) this.i.push(b + q); return this;
+  }
+
+  /** (r8-herd) כמה קודקודים יש עד עכשיו */
+  get n() { return this.a.length / 3; }
+
   build(name) {
     const nv = this.a.length / 3, g = new THREE.BufferGeometry();
-    const normals = (P) => {
-      const N = new Float32Array(P.length), I = this.i;
-      for (let t = 0; t < I.length; t += 3) {
-        const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3];
-        const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
-        const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
-        for (const q of [a, b, c]) { N[q] += x; N[q + 1] += y; N[q + 2] += z; }
-      }
-      for (let i = 0; i < nv; i++) { const l = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; for (let k = 0; k < 3; k++) N[i * 3 + k] /= l; }
-      return N;
-    };
     // שני הנורמלים (A, B) בקידוד אוקטהדרלי בתכונה אחת — מספר התכונות בשיידר מוגבל ל-16, והמשחק מוסיף משלו
-    const NA = normals(this.a), NB = normals(this.b), oct = new Int16Array(nv * 4), sg = (v) => (v >= 0 ? 1 : -1);
+    const NA = normals(this.a, this.i, this.soft && this.soft.a), NB = normals(this.b, this.i, this.soft && this.soft.b), oct = new Int16Array(nv * 4), sg = (v) => (v >= 0 ? 1 : -1);
     for (let i = 0; i < nv; i++) [NA, NB].forEach((N, k) => { const x = N[i * 3], y = N[i * 3 + 1], z = N[i * 3 + 2], l = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1; let u = x / l, v = y / l; if (z < 0) { const q = (1 - Math.abs(v)) * sg(u); v = (1 - Math.abs(u)) * sg(v); u = q; } oct[i * 4 + k * 2] = Math.round(u * 32767); oct[i * 4 + k * 2 + 1] = Math.round(v * 32767); });
     const f = (l, k) => new THREE.BufferAttribute(new Float32Array(l), k);
     g.setAttribute('position', f(this.a, 3)); g.setAttribute('normal', f(NA, 3));

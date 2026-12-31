@@ -4,6 +4,7 @@
 // aBake — אור פנים אפוי (מנורות התקרה בכל חדר) / זוהר חלון בלילה. uNight — 0 ביום, 1 בלילה.
 import * as THREE from 'three';
 import { patchOccluder, OCC_KEY } from '../../shared/interior_cam.js';
+import { SEASON_U, SEASON_DECL, SNOW_GLSL } from '../../shared/season.js';
 
 export const HOME_UNIFORMS = {
   uNight: { value: 0 },      // 0..1
@@ -19,9 +20,10 @@ varying float vKind;
 varying float vBake;
 varying vec3 vLoc;
 varying vec3 vLocN;
+varying vec3 vHomeW;
 `;
 const VERT_BODY = /* glsl */`
-vKind = aKind; vBake = aBake; vLoc = position; vLocN = normal;
+vKind = aKind; vBake = aBake; vLoc = position; vLocN = normal; vHomeW = (modelMatrix * vec4(position, 1.0)).xyz;
 `;
 
 const FRAG_HEAD = /* glsl */`
@@ -33,6 +35,9 @@ varying float vKind;
 varying float vBake;
 varying vec3 vLoc;
 varying vec3 vLocN;
+varying vec3 vHomeW;
+${SEASON_DECL}
+${SNOW_GLSL}
 float hh(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
@@ -173,6 +178,13 @@ if (hk == 1.0) {
   base *= 0.85 + 0.2 * fb(uv * 0.8) + 0.08 * (vn(uv * 30.0) - 0.5) * (1.0 - far);
   rough = 0.9;
 }
+// שלג (r8-seasons): הדשא, הערוגות, הריצוף והגגות של החצר, כמו הקרקע שמסביב. רק מה שפונה למעלה, ורק חומרים של חוץ
+if (tcSnow.z > 0.004 && (hk == 6.0 || hk == 11.0 || hk == 5.0 || hk == 10.0 || hk == 17.0 || (hk == 15.0 && vBake < 0.01) || (hk < 2.5 && vLocN.y > 0.9 && vBake < 0.01))) { // hk < 2.5 — גג שטוח ומעקות של אבן וטיח
+  float sk = tcSnowK(vHomeW) * smoothstep(0.35, 0.75, vLocN.y) * (hk == 5.0 ? 0.78 : hk == 15.0 ? 0.9 : 1.0);
+  float sn = smoothstep(0.26, 0.52, sk + (fb(vHomeW.xz * 0.9) - 0.44) * 0.5);
+  base = mix(base, TC_SNOW * (0.92 + 0.16 * vn(vHomeW.xz * 3.0)), sn * 0.96);
+  rough = mix(rough, 0.9, sn);
+}
 // אור פנים אפוי (מנורות החדרים) — חם, נוסף לתאורת הסצנה
 if (hk != 9.0 && hk != 12.0) emis += base * vBake * uInterior * vec3(1.0, 0.86, 0.68);
 diffuseColor.rgb = base;
@@ -184,7 +196,7 @@ export function createHomeMaterial({ transparent = false, opacity = 1 } = {}) {
     transparent, opacity, depthWrite: !transparent,
   });
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, HOME_UNIFORMS);
+    Object.assign(sh.uniforms, HOME_UNIFORMS, { tcSea: SEASON_U.tcSea, tcSnow: SEASON_U.tcSnow, tcHold: SEASON_U.tcHold });
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = FRAG_HEAD + sh.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_BODY)
@@ -193,7 +205,7 @@ export function createHomeMaterial({ transparent = false, opacity = 1 } = {}) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;');
     patchOccluder(sh); // r3-interior-cam: מה שבין מצלמת הפנים לשחקן — שקוף
   };
-  mat.customProgramCacheKey = () => 'tc3d-home-1' + OCC_KEY + (transparent ? 't' : '');
+  mat.customProgramCacheKey = () => 'tc3d-home-2' + OCC_KEY + (transparent ? 't' : '');
   return mat;
 }
 

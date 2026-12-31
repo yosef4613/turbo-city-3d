@@ -63,7 +63,7 @@ const CAM_FAR = 12000; // העומק המלא (medium/high): העיר עד הא�
 // למה 1000 מ' ברחוב: בלי occlusion culling, מגובה הרחוב רוב האריחים שבין 1 ל-3 ק"מ מוסתרים בבניינים הקרובים אבל
 // מצוירים (ליד הטרמינל, מבט אל העיר מעבר לשדה: 254 → 110 קריאות; בצילומים מהרחוב — אין הבדל נראה). לגובה —
 // הנוף נפתח (תצפית בגבעות ~3 ק"מ: כל העיר נראית).
-export const VIEW = { near: 1000, far: 3200, fly: 2200, h0: 25, h1: 250, start: 0.7, tauUp: 0.8, tauDown: 2.5, hyst: 120, jump: 60 };
+export const VIEW = { near: 1000, far: 3200, fly: 2200, sky: 1950, h0: 25, h1: 250, start: 0.7, tauUp: 0.8, tauDown: 2.5, hyst: 120, jump: 60 };
 
 // סדר הציור של האטומים (r6-gpu, ‏HD 620 — fill-rate): three ממיין לפי renderOrder ואז לפי מזהה החומר, כך שהשמיים
 // (renderOrder ‎-1000) והמים (‎-10) צוירו ראשונים על כל המסך, והקרקע (חומר ותיק — מזהה נמוך) לפני הבניינים: כל פיקסל
@@ -403,7 +403,7 @@ export default function createRender() {
     const k = clamp01((h - VIEW.h0) / (VIEW.h1 - VIEW.h0));
     // ease-out: מתון ליד h0 (כביש מוגבה לא "נושם"), נפתח מהר למעלה (תצפית בגבעות ~194 מ' → ~3 ק"מ)
     // r5-fly: מכלי טיס — עד VIEW.fly (העיר שמעבר נמזגת לאובך; כל ק"מ נוסף הוא עוד ~20 אריחים)
-    const F = FV.on ? VIEW.far + (VIEW.fly - VIEW.far) * FV.k : VIEW.far;
+    const F = FV.on ? VIEW.far + ((FV.sky ? VIEW.sky + (VIEW.fly - VIEW.sky) * clamp01((h - 250) / 200) : VIEW.fly) - VIEW.far) * FV.k : VIEW.far; // r9-sky: שדה הראייה שם רחב מזה של המסוק, אז הטווח קצר יותר, ומעל 450 מ' הוא מלא
     return Math.min(FV.on ? Infinity : viewMax, viewNear + Math.max(0, F - viewNear) * (1 - (1 - k) * (1 - k)));
   }
   function updateView(dt) {
@@ -1344,8 +1344,10 @@ export default function createRender() {
       wx.step(dt);
       if (seaLast !== ctx.clock.day) { // החלפת עונה (בחצות): הודעה בטלפון, ברדיו ובחדשות. בטעינה ובקפיצה בזמן — בלי הודעה
         const was = seaLast, q = seasonAt(ctx.clock.day, 12); seaLast = ctx.clock.day;
-        if (was != null && ctx.clock.day - was > 0 && ctx.clock.day - was <= 2) { const p = seasonAt(was, 12); if (p.id !== q.id) ctx.emit('season:changed', { id: q.id, name: q.name, prev: p.id }); }
+        if (was != null && ctx.clock.day - was > 0 && ctx.clock.day - was <= 2) { const p = seasonAt(was, 12); if (p.id !== q.id) { if (wx.S.hold > 0) wx.S.seaWait = wx.S.seaWait || p.id; else ctx.emit('season:changed', { id: q.id, name: q.name, prev: p.id }); } }
       }
+      // השלג של הסיפור יורד (פרק 8): "מתחיל הקיץ" מחכה עד שהוא נגמר
+      if (wx.S.seaWait && !(wx.S.hold > 0)) { const q = seasonAt(ctx.clock.day, 12), prev = wx.S.seaWait; wx.S.seaWait = null; if (q.id !== prev) ctx.emit('season:changed', { id: q.id, name: q.name, prev }); }
       // רק כשיש ממה (כביש רטוב, או קשת שדועכת): lightAt בונה את כל טבלת האור מחדש בכל צעד
       if (rainbow > 0 || wx.S.wet > 0.02) { const t = rainbowTarget(wx.S, lightAt(ctx.clock.tod).sun.elevDeg); rainbow += (t - rainbow) * Math.min(1, dt / 3); if (rainbow < 0.003 && t < 0.003) rainbow = 0; } // תצוגה בלבד
       if (autoWeather) {

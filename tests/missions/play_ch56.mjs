@@ -146,6 +146,13 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 await page.goto(server.url + `?test&rstill&nosave&flow&q=${opt('quality', 'low')}`);
 await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
+// --keeper: קודם לילה של "שומר האור" (נכנסים למגדלור ויוצאים באמצע), ואז המשימות — כדי להראות שהן בדיוק כמו קודם
+if (has('keeper')) ok('לפני המשימות: לילה של "שומר האור", ויציאה באמצע', await page.evaluate(async () => {
+  const T = window.__TC3D, C = T.api('city'), k = C.keeper(), pump = async (f, n = 900) => { for (let i = 0; i < n && !f(); i++) { T.simOnly(2); await new Promise((r) => setTimeout(r, 12)); } return f(); }; let d = null;
+  k.start({ mode: 'easy', fresh: true }).then((r) => { d = r; }); await pump(() => d !== null); const G = k.run().G; for (const n in G.LEVELS) for (const q of Object.values(G.LEVELS[n].puzzles)) G.S.solved[q.id] = 1;
+  k.run().go(4); await pump(() => C.rooms().inside()); await pump(() => false, 30); k.stop(); await pump(() => C.rooms().state() === 'out', 200); await pump(() => false, 30); let left = 0; T.api('render').scene().traverse((o) => { if (/keeper/.test(o.name)) left++; });
+  delete k.mem().S; return !left && !k.active() && !T.api('missions').flag('lighthouse_lit') && C.rooms().state() === 'out';
+}));
 await page.addScriptTag({ content: BOT });
 const ev = (fn, a) => page.evaluate(fn, a);
 const run = (n) => ev((n) => window.__p.run(n), n);

@@ -697,8 +697,8 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       const Pl = ctx.api('player');
       if (Pl && Pl.mode && Pl.mode() === 'drive') {
         const vid = Pl.vehicle ? Pl.vehicle() : null;
-        if (vid !== wakeVid) { wakeVid = vid; wakeBoat = null; const g = vid ? ctx.api('vehicles').get(vid) : null; if (g && /boat|yacht/.test(g.type)) { const sp = ctx.api('vehicles').spec(g.type) || {}; wakeBoat = { L: sp.len || 6, B: sp.w || 2.5 }; } }
-        if (wakeBoat) {
+        if (vid !== wakeVid) { wakeVid = vid; wakeBoat = null; const g = vid ? ctx.api('vehicles').get(vid) : null; if (g && /boat|yacht/.test(g.type)) { const sp = ctx.api('vehicles').spec(g.type) || {}; wakeBoat = { L: sp.len || 6, B: sp.w || 2.5 }; } else if (g) { const sp = ctx.api('vehicles').air.spec(g.type); if (sp && sp.amph) wakeBoat = { L: 6.2, B: 1.5, amph: true }; } }
+        if (wakeBoat && (!wakeBoat.amph || ctx.api('vehicles').air.afloat(vid))) { // r9-planes: מטוס ים — רק כשהוא על המים
           const p = Pl.position();
           if (p && Number.isFinite(p.x) && isWater(p.x, p.z)) {
             const dx = p.x - (wakeP.x ?? p.x), dz = p.z - (wakeP.z ?? p.z), d = Math.hypot(dx, dz);
@@ -728,9 +728,9 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   }
   function readBoat(dt) {
     const Pl = ctx.api('player'), vid = Pl && Pl.mode && Pl.mode() === 'drive' && Pl.vehicle ? Pl.vehicle() : null;
-    if (vid !== pb.vid) { pb.vid = vid; const V = ctx.api('vehicles'), g = vid ? V.get(vid) : null, sp = g && V.spec ? V.spec(g.type) : null; pb.boat = !!sp && sp.kind === 'boat'; pb.len = (sp && sp.len) || 6; }
+    if (vid !== pb.vid) { pb.vid = vid; const V = ctx.api('vehicles'), g = vid ? V.get(vid) : null, sp = g && V.spec ? V.spec(g.type) : null; pb.boat = !!sp && sp.kind === 'boat'; pb.sea = g && sp && sp.kind === 'air' ? !!(V.air.spec(g.type) || {}).amph : false; pb.len = (sp && sp.len) || 6; }
     if (vid == null) { readDeck(dt); return; }
-    pb.anch = false; pb.on = pb.boat; if (!pb.on) return;
+    pb.anch = false; pb.on = pb.boat || (pb.sea && ctx.api('vehicles').air.afloat(vid)); if (!pb.on) return;
     const p = Pl.positionInto ? Pl.positionInto(_pb) : Pl.position(); pb.x = p.x; pb.z = p.z;
   }
   function yieldK(sh, v, dt) {
@@ -873,7 +873,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     counts() { cOut.buses = vbus.length; cOut.trains = trains2 ? trains2.count() : train ? 1 : 0; cOut.planes = planeStates(); cOut.ships = ships.length; return cOut; },
     snapshot() {
       return {
-        buses: vbus.map((b) => ({ line: b.line.id, s: Math.round(b.s), real: !!b.agent, dwell: b.dwell > 0 })),
+        buses: vbus.map((b) => ({ line: b.line.id, s: Math.round(b.s), real: !!b.agent, type: b.agent ? b.agent.type : null, dwell: b.dwell > 0 })),
         train: trains2 ? trains2.snapshot()[0] : train ? { s: Math.round(train.s), v: Math.round(train.v * 10) / 10, next: train.stations[train.next] ? train.stations[train.next].id : null } : null,
         trains: trains2 ? trains2.snapshot() : null,
         freight: trains2 ? trains2.freightSnapshot() : null,
@@ -899,6 +899,9 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     fillPlanes() { for (const f of lazy) f(); lazy.length = 0; },
     rail: () => trains2,
     fleet: () => ships,
+    // אונייה מהצי יוצאת מהעולם לזמן מה (משימה m31 מציגה אותה בעצמה): עוברת לשלב 'away' שלה. מחזיר אותה ({obj, L…}) או null
+    wakeFeed(...a) { if (wakes) wakes.feed(...a); }, // שובל לאונייה של משימה (m31)
+    shipAway(kind) { const sh = ships.find((q) => q.kind === kind); if (!sh) return null; const i = sh.phases.findIndex((p) => p.kind === 'away'); if (i >= 0) { sh.ph = i; sh.t = 0; sh.s = 0; } return sh; },
     // סערה (m23): כלי השיט האלה לא יוצאים — לא מצוירים (גם לא בשכבה הרחוקה), לא חוסמים את הסירה ולא משאירים שובל
     shut(names, on) { for (const sh of ships) if (names.includes(sh.name)) { sh.shut = !!on; if (on) sh.obj.visible = false; } },
     // האוניות במרחק ≤ r (מהדופן) — נוספות ל-out: {x,z,heading,len,w,v} — לסירה של השחקן האונייה היא קיר שזז (vehicles hitShips)

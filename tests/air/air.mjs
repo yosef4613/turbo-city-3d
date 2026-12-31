@@ -162,8 +162,10 @@ if (on('six')) {
     }
     return out;
   });
-  for (const [t, o] of Object.entries(r)) ok(`${t}: ממריא, טס ונוחת`, o && o.ok, JSON.stringify(o));
-  for (const k of ['heli', 'plane']) { const q = Object.entries(r).filter(([t, o]) => o && t.startsWith(k)).map(([, o]) => o); ok(`${k}: כל כלי מרגיש אחרת`, q.length === 3 && new Set(q.map((o) => o.max)).size === 3 && new Set(q.map((o) => o.turn.toFixed(2))).size === 3); }
+  for (const [t, o] of Object.entries(r)) ok(`${t}: ממריא, טס ונוחת`, o && o.ok && o.max > 90 && Math.abs(o.turn) > 0.1, JSON.stringify(o)); // r9-planes: מהירות וסיבוב אמיתיים — כלי שנשאר על הקרקע לא עובר
+  // שלושת הכלים הוותיקים מכל סוג: מהירות וסיבוב שונים; ובין כולם (גם r9-planes) אין שניים עם אותו צירוף של תאוצה, מהירות וסיבוב
+  const OLD = { heli: ['heli_light', 'heli_tour', 'heli_exec'], plane: ['plane_light', 'plane_twin', 'plane_jet'] };
+  for (const k of ['heli', 'plane']) { const q = OLD[k].map((t) => r[t]).filter(Boolean), all = Object.entries(r).filter(([t, o]) => o && t.startsWith(k)).map(([, o]) => `${o.acc}/${o.max}/${o.turn.toFixed(2)}`); ok(`${k}: כל כלי מרגיש אחרת`, q.length === 3 && new Set(q.map((o) => o.max)).size === 3 && new Set(q.map((o) => o.turn.toFixed(2))).size === 3 && new Set(all).size === all.length, all.join(' ')); }
   ok('בלי שגיאות (ששת הכלים)', g.errors.length === 0, g.errors.slice(0, 2).join(' | ')); await g.page.close();
 }
 if (on('mission')) {

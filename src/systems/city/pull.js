@@ -1,6 +1,6 @@
 // "שליפת קודקודים" לחפצים קטנים של העיר (סבב 4 · מהירות 45): הרבה סוגי חפצים (גאומטריות שונות) בקריאת ציור אחת.
 // כל הגאומטריות של הסוגים נשמרות בטקסטורת נתונים אחת (RGBA32UI, ארוז), מחולקות ל"חתיכות" של PC קודקודים — שורה לחתיכה.
-// מופע = חתיכה: המטריצה והצבע של החפץ + מספר השורה (aRow). קודקודי ריפוד — אפס (משולש מנוון). כמו הצמחייה (world).
+// מופע = חתיכה: המטריצה והצבע של החפץ + הקודקוד הראשון שלה בטקסטורה (aRow). קודקודי ריפוד — אפס (משולש מנוון). כמו הצמחייה (world).
 // החומר: חומר הבניינים של העיר (mats.facade — אותו מראה בדיוק: סוגי המשטחים, לילה, שלוליות האור) + השליפה, ועוד:
 //   · map — אטלס קטן (לבן + טקסטורות של חפצים, למשל פני תמרור עצור); ה-uv נשמר בקודקוד (ברירת מחדל: הלבן)
 //   · צבע המופע צובע רק קודקודים מסוג LAMP (ראש הפנס: נתרן/LED/כבוי) — השאר בצבע הקודקוד
@@ -21,7 +21,7 @@ vec3 pPos; vec3 pNrm; vec3 pCol; vec2 pUv; vec2 aFac; vec4 aPar;
 `;
 const FETCH = /* glsl */`
 {
-  int pI = gl_VertexID * 2; int pR = int(aRow + 0.5);
+  int pN0 = int(aRow + 0.5) + gl_VertexID, pI = (pN0 & 1023) * 2, pR = pN0 >> 10;
   uvec4 t0 = texelFetch(uPullTex, ivec2(pI, pR), 0), t1 = texelFetch(uPullTex, ivec2(pI + 1, pR), 0);
   pPos = uintBitsToFloat(t0.xyz);
   vec2 pO = unpackSnorm2x16(t0.w); pNrm = vec3(pO, 1.0 - abs(pO.x) - abs(pO.y));
@@ -82,12 +82,13 @@ export function packKinds(kinds, PC) {
     lay.push({ row: rows, n, verts: nv });
     rows += n;
   }
-  const W = PC * 2, data = new Uint32Array(W * rows * 4), F = new Float32Array(data.buffer);
+  // (r9-depots) כתובת רציפה, 1024 קודקודים בשורה: כשכל חתיכה הייתה שורה, הדגמים עברו את גובה הטקסטורה המרבי (8192) ולא צוירו כלל
+  const W = 2048, TH = Math.max(1, Math.ceil((rows * PC) / 1024)), data = new Uint32Array(W * TH * 4), F = new Float32Array(data.buffer);
   kinds.forEach((parts, k) => {
-    let o = lay[k].row * W * 4;
+    let o = lay[k].row * PC * 8;
     for (const p of parts) for (let v = 0; v < p.length; v += 16, o += 8) packVert(p, v, data, F, o);
   });
-  const tex = new THREE.DataTexture(data, W, rows, THREE.RGBAIntegerFormat, THREE.UnsignedIntType);
+  const tex = new THREE.DataTexture(data, W, TH, THREE.RGBAIntegerFormat, THREE.UnsignedIntType);
   tex.internalFormat = 'RGBA32UI';
   tex.minFilter = tex.magFilter = THREE.NearestFilter;
   tex.generateMipmaps = false;
@@ -191,18 +192,19 @@ const _white = (() => { let t = null; return () => { if (!t) { t = new THREE.Dat
 // (r4-gfx-streets) עם ריהוט הרחוב יש ~15 אלף פריטים: ה-refresh עובר רק על תאי הרשת (GC מ') שבטווח — לא על כל העיר; הפריטים
 // הנעים (מחלקות 2–4: עגורנים, שרוולים) — ברשימה נפרדת. הקיבולת של הרשת — החסם העליון של מה שיכול להיות בטווח, לא הסכום.
 const GC = 64;
-const RCAP = [520, 320, 0, 0, 0, 260, 90, 200]; // הרדיוס הגדול ביותר של כל מחלקה (props.js frame, איכות high); 0 — תמיד ברשימה
+const RCAP = [520, 320, 0, 0, 0, 260, 90, 200, 430]; // הרדיוס הגדול ביותר של כל מחלקה (props.js frame, איכות high); 0 — תמיד ברשימה
 // סוגים עם חלונות (תחנות אוטובוס, השרוולים בשדה — ~50 פריטים מתוך 15 אלף) — ברשת נפרדת (deep): חישוב החדרים שמאחורי הזכוכית הוא
 // 80% מהשיידר הרזה (facade_lean.js), וכך כל השאר לא מחכים לו. אותו חומר, אותם פריטים, עוד קריאת ציור אחת כשהם בטווח
 const surfacesOf = (parts, out = new Set()) => { for (const p of parts) for (let o = 11; o < p.length; o += 16) out.add(Math.floor(p[o] + 0.5)); return out; };
 export class PullSet {
   constructor(deep = false) {
+    this.spare = 0; // חתיכות למה שנוסף אחרי finish
     this.deep = deep ? null : new PullSet(true); this.toDeep = []; this.deepItem = []; // סוג / פריט כאן → שם
     this.kinds = []; this.kindKey = new Map();
     this.n = 0; this.kind = []; this.M = []; this.tint = []; this.cls = []; this.sh = []; this.x = []; this.z = []; this.slot = [];
     this.mesh = null; this.row = null; this.lay = null; this.cap = 0; this.PC = 0;
     this.cx = 1e9; this.cz = 1e9; this.dirty = true; this.count = 0; this.shadowCount = 0;
-    this.radii = [500, 300, 1500, 1500, 1500, 260, 90, 200]; this.grid = null; this.gridN = -1; this.free = []; this.cand = []; this.placed = []; this.lod = []; this.act = []; this.lodR = []; this.off = []; this.shadowR = 120; this.fine = []; this.watch = []; this.tick = 0;
+    this.radii = [500, 300, 1500, 1500, 1500, 260, 90, 200, 430]; this.grid = null; this.gridN = -1; this.free = []; this.cand = []; this.placed = []; this.lod = []; this.act = []; this.lodR = []; this.off = []; this.near = []; this.shadowR = 120; this.fine = []; this.watch = []; this.tick = 0;
   }
   // סוג לפי מפתח: mk() → [part, ...] (partOf) — נבנה פעם אחת
   kindOf(key, mk) {
@@ -222,6 +224,12 @@ export class PullSet {
     if (this.toDeep[kind] != null) this.deepItem[i] = this.deep.add(this.toDeep[kind], e, tint, cls, shadow);
     return i;
   }
+  // (r9-realcars) פריט שכבר לא צריך (setOff) מקבל סוג, מקום וצבע חדשים — גם אחרי finish, כל עוד הסוג נרשם לפניו (חצרות מוסך טורבו, שגדלות באמצע המשחק)
+  reuse(i, kind, M, tint, cls, shadow) {
+    const e = Float32Array.from(M.elements || M);
+    this.kind[i] = kind; this.M[i] = e; this.tint[i] = [tint[0], tint[1], tint[2]]; this.cls[i] = cls; this.sh[i] = shadow ? 1 : 0; this.x[i] = e[12]; this.z[i] = e[14]; this.off[i] = false;
+    this.gridN = -1; this.dirty = true;
+  }
   // אחרי כל הרישום: PC (קודקודים לחתיכה) שממזער את הריפוד, הטקסטורה, החומר והרשת
   finish(base, map, name) {
     if (this.mesh) return this.mesh;
@@ -236,7 +244,7 @@ export class PullSet {
     }
     const packed = packKinds(this.kinds, PC);
     this.PC = PC; this.lay = packed.lay; this.rows = packed.rows;
-    this.cap = Math.max(1, this._capacity());
+    this.cap = Math.max(1, this._capacity()) + this.spare;
     const texU = { value: packed.tex };
     const surf = new Set(); // סוגי המשטח שבאמת קיימים בחפצים (aPar.x)
     for (const parts of this.kinds) surfacesOf(parts, surf);
@@ -299,7 +307,8 @@ export class PullSet {
   // (r4-gfx-streets) גרסה פשוטה לסוג, מ-lodR מ' והלאה (פנסים ורמזורים: מ-90 מ' הטבעות והכובעים קטנים מפיקסל)
   // fine — הדגם המלא של כלי חונה: המעבר לפי המקום המדויק של המצלמה (tiers), ולא לפי מרכז הרשימה (שמפגר עד 30 מ')
   setLod(kind, far, r = 90, fine = false) { this.lod[kind] = far; this.lodR[kind] = r * r; if (fine) this.fine[kind] = true; }
-  _tier(i, d2) { let k = this.kind[i]; while (this.lod[k] != null && d2 > this.lodR[k]) k = this.lod[k]; return k; }
+  // near[i] — פריט במגרש צפוף (עשרות רכבים צמודים, r9-import): הרמות המפורטות רק מקרוב יותר (המרחק בריבוע מוכפל), וגם טווח הציור קצר יותר
+  _tier(i, d2) { let k = this.kind[i]; if (this.near[i]) d2 *= this.near[i]; while (this.lod[k] != null && d2 > this.lodR[k]) k = this.lod[k]; return k; }
   // (r8-bikes) פעם ב-8 פריימים: כלי חונה קרוב שהרמה שלו כבר לא מתאימה למרחק (עם מרווח של ~6%) — הרשימה נבנית שוב (0.2–0.4 מ"ש)
   tiers(cx, cz) {
     if (this.dirty || ++this.tick % 8) return;
@@ -343,7 +352,7 @@ export class PullSet {
     for (let c = 0; c < lay.n; c++, k++) {
       A.set(M, k * 16);
       C[k * 3] = t[0]; C[k * 3 + 1] = t[1]; C[k * 3 + 2] = t[2];
-      R[k] = lay.row + c;
+      R[k] = (lay.row + c) * this.PC;
     }
     return k;
   }
@@ -367,7 +376,7 @@ export class PullSet {
       const l = this.grid.get(gx * 4096 + gz);
       if (l) for (let q = 0; q < l.length; q++) if (!this.off[l[q]]) L.push(l[q]);
     }
-    for (let q = 0; q < this.free.length; q++) L.push(this.free[q]);
+    for (let q = 0; q < this.free.length; q++) if (!this.off[this.free[q]]) L.push(this.free[q]);
     let k = 0;
     for (let q = 0; q < L.length; q++) {
       const i = L[q];
@@ -382,7 +391,7 @@ export class PullSet {
       if (this.slot[i] >= 0) continue;
       const R = this.radii[this.cls[i]], dx = this.x[i] - cx, dz = this.z[i] - cz;
       const d2 = dx * dx + dz * dz;
-      if (d2 > R * R) continue;
+      if (d2 > R * R || (this.near[i] && d2 * this.near[i] > R * R)) continue;
       if (slack && slack.out(this.x[i], this.z[i], this.cls[i] >= 2 ? 60 : 12)) continue; // cls 2+ — חלקי עגורנים ושרוולים (ארוכים)
       k = this._put(i, k, d2); P.push(i);
     }

@@ -112,6 +112,8 @@ export function createGroundSim({ layout, rng, emit }) {
         if (inPlaneBox(p, v.x + fx * 6, v.z + fz * 6, 1)) { block = true; if (v.blocked > 3) backOff = true; break; }
         continue;
       }
+      // r9-planes: מטוס שנדחף לאחור — עוצרים לפני השטח שהזנב יגיע אליו בשניות הקרובות (מי שכבר עובר שם — ממשיך ויוצא)
+      if (p.phase === 'pushback' && !inPlaneBox(p, v.x, v.z, 2, TAIL) && (inPlaneBox(p, v.x + fx * 7, v.z + fz * 7, 2, TAIL) || inPlaneBox(p, v.x + fx * 14, v.z + fz * 14, 2, TAIL))) { block = true; break; }
       if (inPlaneBox(p, v.x + fx * 7, v.z + fz * 7, 5) || inPlaneBox(p, v.x + fx * 14, v.z + fz * 14, 5)) { block = true; break; }
     }
     if (!block && v.blocked < 8) for (const o of vehicles) {
@@ -132,16 +134,33 @@ export function createGroundSim({ layout, rng, emit }) {
       else { v.state = 'arrived'; v.v = 0; const f = v.then; v.then = null; if (f) f(v); }
     }
   }
-  function inPlaneBox(p, x, z, m) {
+  const TAIL = 14;
+  function inPlaneBox(p, x, z, m, tail = 0) {
     const S = shapeOf(p.type), ch = Math.cos(p.heading), sh = Math.sin(p.heading);
     const dx = x - p.nx, dz = z - p.nz, lx = dx * ch + dz * sh, lz = -dx * sh + dz * ch;
-    return Math.abs(lx) < S.H + m && lz > S.nz - m && lz < S.nz + S.L + m;
+    return Math.abs(lx) < S.H + m && lz > S.nz - m && lz < S.nz + S.L + m + tail;
+  }
+  // r9-planes: האם המטוס, עד סוף הדחיפה, עובר ממש ליד הכלי — לפי הגוף, הכנף והזנב האמיתיים ולא לפי המלבן הרחב.
+  // כלי שנסוג עד תחילת הדרך שלו ועומד בפינת המלבן, מחוץ לכל אלה: המטוס ממשיך ראשון. בלי זה שניהם מחכים זה לזה לנצח
+  const _w = {};
+  function sweeps(p, v) {
+    if (p.phase !== 'pushback' || !p.path) return true;
+    const S = shapeOf(p.type), end = p.path[p.path.length - 1].s, m = (VEH[v.kind] || VEH.tug).L * (v.scale || 1) / 2 + 1.5;
+    for (let k = p.s; ; k = Math.min(end, k + 1.5)) {
+      const q = sampleAt(p.path, k, _w), h = q.h + Math.PI, ch = Math.cos(h), sh = Math.sin(h), dx = v.x - (q.x + sh * p.info.mainZ), dz = v.z - (q.z - ch * p.info.mainZ);
+      const lx = Math.abs(dx * ch + dz * sh), lz = -dx * sh + dz * ch;
+      if (lx < S.R + m && lz > S.nz - m && lz < S.nz + S.L + m) return true;
+      if (lx < S.H + m) { const w = Math.min(lx, S.H); if (lz > S.LE(w) - m && lz < S.TE(w) + m) return true; }
+      if (lx < S.H * 0.45 + m && lz > S.nz + S.L * 0.78 && lz < S.nz + S.L + m) return true;
+      if (k >= end) return false;
+    }
   }
   /** ops: האם הדרך של המטוס פנויה מכלים (לדחיפה ולכניסה לעמדה) — כלי בתוך המלבן שלו (חוץ מהגורר שלו) עוצר אותו */
   function clearFor(p) {
     for (const v of vehicles) {
       if (v.state === 'gone' || v.state === 'work' || v.state === 'hooked') continue;
       if (v.kind === 'push' && v.ta && v.ta.plane === p) continue;
+      if (v.state === 'drive' && v.v < 0.05 && v.blocked > 20 && !sweeps(p, v)) continue;
       if (inPlaneBox(p, v.x, v.z, 1.5)) return false;
     }
     return true;
@@ -361,6 +380,8 @@ export function createGroundSim({ layout, rng, emit }) {
     }
     for (const ta of tas.values()) stepTA(ta, dt);
     for (const v of vehicles) {
+      // r9-planes: המטוס שלו הוסר באמצע דחיפה (תחילת משמרת במגדל) — הגורר לא נשאר על הציר וחוסם את כולם
+      if (v.kind === 'push' && (v.state === 'push' || v.state === 'hooked' || v.state === 'pivot') && v.ta && v.ta.plane.phase === 'gone') { v.state = 'gone'; continue; }
       if (v.state === 'drive' || v.state === 'leave') { if (v.legs.length && v.state !== 'gone') stepDrive(v, dt, planes); }
       else if (v.state === 'work') stepWork(v, dt);
       else if (v.state === 'push') stepPush(v, dt);
@@ -814,7 +835,7 @@ export function createGroundSim({ layout, rng, emit }) {
             const dx = x - p.nx, dz = z - p.nz, lx = dx * ch + dz * sh, lz = -dx * sh + dz * ch;
             let hit = null;
             if (Math.abs(lx) < S.R - 0.05 && lz > S.nz + 0.3 && lz < S.nz + S.L - 0.5) hit = 'גוף';
-            else if (TALL[v.kind] && Math.abs(lx) > S.R && Math.abs(lx) < S.H && lz > S.LE(lx) + 0.2 && lz < S.TE(lx) - 0.2 && !S.E.high) hit = 'כנף';
+            else if (TALL[v.kind] && Math.abs(lx) > S.R && Math.abs(lx) < S.H && lz > S.LE(lx) + 0.2 && lz < S.TE(lx) - 0.2 && !S.E.high && S.wingY(lx) < 4.5) hit = 'כנף';
             if (hit) { bad.push({ v: v.kind + ':' + (v.name || ''), state: v.state, plane: p.id, phase: p.phase, hit, x: r1(x), z: r1(z) }); break; }
           }
         }

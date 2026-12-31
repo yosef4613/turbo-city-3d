@@ -146,6 +146,7 @@ export function worldInit(ctx, list = CHAPTER_WORLDS) {
 export function worldTick(dt, list = CHAPTER_WORLDS) {
   for (let i = 0; i < list.length; i++) {
     const w = list[i];
+    if (w.on && w.W.step) { try { w.W.step(dt); } catch (e) { off(w, 'step', e); } } // בכל צעד (r8-ch8: הרכבים של כפר הנשר)
     if (!w.on || (w.t += dt) < 0.5) continue;
     const step = w.t;
     w.t = 0;

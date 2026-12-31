@@ -32,7 +32,7 @@ const world = await loadWorld((n) => JSON.parse(fs.readFileSync(path.join(ROOT, 
 const Q = JSON.parse(fs.readFileSync(QP, 'utf8')), byKey = new Map(Q.queue.map((q) => [q.key, q])), add = [], changed = [], skip = [];
 for (const f of files) {
   const out = fs.readdirSync(tmp).find((n) => n === f + '.js' || n === f + '.mjs'), mod = await import(pathToFileURL(path.join(tmp, out)).href);
-  const place = { id: f, file: './' + f + '.js', name: f, ctx: { api: () => null, clock: { day: 1 }, on() {}, emit() {} }, world, doors: [{ id: 'main' }], views: [], logo: () => false };
+  const place = { id: f, ...(f === 'station' ? { st: 'st_center' } : {}) /* הכרטיסן הזקן עומד רק במרכז */, file: './' + f + '.js', name: f, ctx: { api: () => null, clock: { day: 1 }, on() {}, emit() {} }, world, doors: [{ id: 'main' }], views: [], logo: () => false };
   const def = typeof mod.default === 'function' ? mod.default(place) : mod.default;
   const people = typeof def.people === 'function' ? def.people({ level: 0 }) : def.people || [];
   const used = {};

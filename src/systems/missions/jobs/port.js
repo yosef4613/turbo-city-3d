@@ -6,7 +6,8 @@
 //   crane — מנוף (דרגה 3): עולים בסולם לתא ומפעילים את מנוף החצר או את עגורן הרציף, עם אותן עבודות שהתור שלו היה עושה.
 // במשחק הקודם: ACT_JOB_LIST ‏(ACT-PORT-1..5) ב-040 — ספירה, מלגזה, קנס 30 ושלוש טעויות; ECON_PRO: ‏240 לדקה.
 // מפתיח ועד סוף: כל יציאה (סיום, כישלון, ביטול, טעינה) עוברת ב-exit, שמחזיר את המנוף לאוטומט ואת המכולות לפנקס.
-import { PORT } from '../../../shared/portstate.js';
+import { PORT, YARD } from '../../../shared/portstate.js';
+import { RAMP, LOT, GATE_N, DEALER_STOP, rowName } from '../../../shared/importlot.js';
 import { COLORS, GATE_IN, GATE_OUT } from '../../port/plan.js';
 import { addFx, removeFx, clamp, sceneGroup } from './fx.js';
 import { expectedPay } from './common.js';
@@ -14,17 +15,19 @@ import { listPanel, cranePanel, hidePanel } from './port_hud.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const LTR = (s) => '\u2066' + String(s).replace(/ /g, '\u00a0') + '\u2069'; // מספר מכולה: משמאל לימין, בלי לישבר בין שורות
-export const PORT_KINDS = ['haul', 'count', 'fork', 'crane', 'heavy'];
-const NAME = { heavy: 'הובלה כבדה', haul: 'הובלה', count: 'ספירת מכולות', fork: 'מלגזה', crane: 'מנוף' };
-const OPT = { heavy: 'הובלה כבדה — ראש תורן ומכולת 40 רגל', haul: 'הובלה — משאית מכולות אל העיר', count: 'ספירה — למצוא מכולות לפי המספר', fork: 'מלגזה — להעביר משטחים', crane: 'מנוף — להפעיל מהתא' };
+export const PORT_KINDS = ['haul', 'count', 'cars', 'dealer', 'fork', 'crane', 'heavy'];
+const NAME = { cars: 'רכבים מהאונייה', dealer: 'משלוח לסוכנות', heavy: 'הובלה כבדה', haul: 'הובלה', count: 'ספירת מכולות', fork: 'מלגזה', crane: 'מנוף' };
+const OPT = { cars: 'רכבים מהאונייה — להוריד רכבים חדשים אל השורות, בלי שריטה', dealer: 'משלוח לסוכנות — מוביל עמוס ממגרש היבוא', heavy: 'הובלה כבדה — ראש תורן ומכולת 40 רגל', haul: 'הובלה — משאית מכולות אל העיר', count: 'ספירה — למצוא מכולות לפי המספר', fork: 'מלגזה — להעביר משטחים', crane: 'מנוף — להפעיל מהתא' };
 const WHAT = {
+  cars: 'רכבים חדשים יורדים מ"גלי הכרמל". לוקחים אחד מהרמפה, עוברים את רחוב הרציף, ומחנים במקום המסומן בשורה שלו, החזית אל המעבר. ההסעה מחזירה אתכם לרכב הבא. כל שריטה יורדת מהשכר.',
+  dealer: 'מוביל רכבים עמוס מחכה במגרש היבוא. נוהגים בו לאט אל סוכנות הרכב, עוצרים לצד המגרש שלה, והרכבים יורדים אחד אחד.',
   heavy: 'נוהגים בראש תורן עם נגרר ארוך: פונים רחב, כי הנגרר חותך את הפינה. עוצרים ישר בנתיב ההעמסה, מקבלים מכולת 40 רגל, ופורקים לאורך המרכז הלוגיסטי, מול הדלת הרחבה.',
   haul: 'עולים על משאית המכולות, עוצרים בנתיב ההעמסה, ומנוף החצר מעמיס את המכולה שבהזמנה. מביאים אותה ליעד, פורקים, ומחזירים את המשאית לשער.',
   count: 'מקבלים רשימת מספרים ומחפשים כל מכולה בערימה לפי המספר שמצויר עליה. F מול המכולה — לספור. טעות — קנס, שלוש טעויות — סוף המשמרת.',
   fork: 'נוהגים במלגזה: השיניים נכנסות לפתחים של המשטח, F מרים, ו-F מניח על הסימון הצהוב. כל המשטחים — והמשמרת הסתיימה.',
   crane: 'עולים בסולם לתא של המנוף: חיצים מזיזים, Shift מעלה, רווח מוריד, ו-F נועל או משחרר כשהתופסן יושב על המכולה. שלוש הרמות.',
 };
-const RANK = { heavy: 4, haul: 1, count: 1, fork: 2, crane: 3 };
+const RANK = { cars: 1, dealer: 2, heavy: 4, haul: 1, count: 1, fork: 2, crane: 3 };
 const COLOR_HE = ['אדומה', 'כחולה', 'ירוקה', 'כתומה', 'צהובה', 'בורדו', 'טורקיז', 'אפורה', 'שמנת', 'כחול כהה', 'לבנה'];
 const FINE = 30, STRIKES = 3, LIFTS = 3;
 const TIME = { count: 330, fork: 330, crane: 480 };
@@ -410,7 +413,73 @@ const crane = {
   },
   debug: (st) => ({ ...st.C.snapshot(), kind: 'crane', craneKind: st.C.kind, sub: st.sub, n: st.n, goal: st.goal, view: st.view, ladder: st.C.ladder(), state: st.C.state() }),
 };
-const KIND = { haul, heavy: haul, count, fork, crane };
+
+// ---------- מגרש היבוא (r9-import): רכבים מהאונייה אל השורות, ומוביל עמוס לסוכנות ----------
+const okAt = (v, q, lat, lon, ang) => { const dx = v.x - q.x, dz = v.z - q.z, fx = Math.sin(q.h), fz = -Math.cos(q.h), da = Math.atan2(Math.sin(v.heading - q.h), Math.cos(v.heading - q.h)); return { d: Math.hypot(dx, dz), al: dx * fx + dz * fz, la: -dx * fz + dz * fx, da, ok: Math.abs(-dx * fz + dz * fx) < lat && Math.abs(dx * fx + dz * fz) < lon && Math.abs(da) < ang }; };
+const CARS_N = 3, SCRATCH = 0.03, SCRATCH_FINE = 60;
+const cars = {
+  start(M, s, st, E) {
+    const r = E.rng(); st.slots = YARD.live.reserve(CARS_N, () => r.next()); st.n = 0; st.bad = 0; st.T = 120 * st.slots.length; st.slack = 90; st.dist = 520 * st.slots.length; st.sub = 'walk';
+    st.unmark = PORT.shift.marks('padCar', () => { const q = st.slots[st.n]; return q && st.sub === 'drive' ? [{ x: q.x, z: q.z, h: q.h, ok: !!st.fit }] : []; });
+    cars.next(M, st, E);
+  },
+  /** הרכב הבא מחכה בתחתית הרמפה, החזית אל הרציף */
+  next(M, st, E) {
+    const q = st.slots[st.n], V = E.api('vehicles'); if (!q) return;
+    st.vid = V.spawn(q.type, { x: RAMP.x1 + 3.6, z: RAMP.z, heading: Math.PI / 2 }, { driver: 'none', color: q.hex }); st.fit = false; st.hint = '';
+    if (st.vid) { M.npcs.push(st.vid); M.vehicles.import_car = st.vid; }
+  },
+  tick(M, s, st, E, dt) {
+    if (st.sub === 'swap') { st.w += dt; return st.n >= st.slots.length && st.w > 1.1 ? 'done' : null; }
+    const v = E.vehicle(st.vid), p = E.pos(), q = st.slots[st.n]; if (!v) return { fail: 'vehicle' }; if (!q) return 'done';
+    const inside = p.vid === st.vid; if (inside !== st.inside) { st.inside = inside; if (inside) { st.sub = 'drive'; closeCard(E); } E.stepChanged(M); }
+    if (!inside) return null;
+    const a = okAt(v, q, 0.55, 0.9, 0.2), stop = Math.abs(v.speed || 0) < 0.25, hint = a.ok ? (stop ? 'ok' : 'stop') : a.d < 7 ? (Math.abs(Math.abs(a.da) - Math.PI) < 0.5 ? 'flip' : Math.abs(a.da) > 0.2 ? 'turn' : Math.abs(a.la) > 0.55 ? 'side' : a.al > 0 ? 'back' : 'fwd') : '';
+    if (hint !== st.hint) { st.hint = hint; st.fit = a.ok; E.stepChanged(M); }
+    st.still = a.ok && stop ? (st.still || 0) + dt : 0; if (st.still > 0.5) cars.park(M, st, E, v, q);
+    return null;
+  },
+  park(M, st, E, v, q) {
+    const hurt = (Number(v.damage) || 0) > SCRATCH; if (hurt) { st.bad++; try { E.api('economy').spend(SCRATCH_FINE, 'port:fine'); } catch { /* */ } }
+    E.play(hurt ? 'bump' : 'ding'); E.notify(hurt ? `יש שריטה · קנס ₪${SCRATCH_FINE} · רכב ${st.n + 1} מתוך ${st.slots.length}` : `חנה בשורה ${rowName(q)}, בלי שריטה · ${st.n + 1} מתוך ${st.slots.length}`, { kind: hurt ? 'warn' : 'ok' });
+    st.sub = 'swap'; st.w = 0; st.n++; st.inside = false; const vid = st.vid, last = st.n >= st.slots.length;
+    fadeOut(E, () => { // הרכב נשאר במגרש כחלק מהשורה; ההסעה מחזירה אל הרמפה
+      const P = E.api('player'); P.exit(true); E.api('vehicles').despawn(vid); M.npcs = M.npcs.filter((x) => x !== vid); delete M.vehicles.import_car; YARD.live.fill(q);
+      if (last) P.teleport(q.a, q.z, q.h > 0 ? -Math.PI / 2 : Math.PI / 2); else { P.teleport(RAMP.x1 + 3.4, RAMP.z + 2.6, 0); cars.next(M, st, E); st.sub = 'walk'; }
+    });
+    E.stepChanged(M);
+  },
+  target(M, s, st, E) { const q = st.slots[st.n]; if (st.sub === 'swap' || !q) return null; if (!st.inside) { const v = E.vehicle(st.vid); return v ? { x: v.x, z: v.z, radius: 3, label: 'הרכב החדש' } : null; } const p = E.pos(); return p.x < 1384 && p.z < 3040 ? { x: 1390, z: LOT.z1 + 6.4, radius: 6, label: 'הכניסה הדרומית של מגרש היבוא' } : { x: q.x, z: q.z, radius: 2.4, label: `שורה ${rowName(q)}` }; },
+  objective(M, s, st) {
+    const q = st.slots[st.n], n = ` · ${Math.min(st.n + 1, st.slots.length)}/${st.slots.length}`; if (st.sub === 'swap' || !q) return st.n >= st.slots.length ? 'כל הרכבים בשורות' : 'ההסעה מחזירה אותך לאונייה'; if (!st.inside) return (st.sub === 'walk' ? 'עלה על הרכב החדש שליד הרמפה (E)' : 'חזור לרכב החדש (E)') + n;
+    return ({ stop: 'במקום — עצור', ok: 'במקום — רגע אחד', flip: 'הפוך: החזית צריכה לפנות אל המעבר, כמו החץ', turn: 'ישר את הרכב לכיוון החץ', side: 'קצת הצידה, לאמצע הסימון', back: 'קצת אחורה', fwd: 'עוד קצת קדימה' }[st.hint] || `הבא את הרכב אל שורה ${rowName(q)} וחנה על הסימון, בלי שריטה`) + n;
+  },
+  keys: (M, s, st) => (st.inside ? [['W S', 'גז / בלם ורוורס'], ['A D', 'היגוי'], ['C', 'מצלמה']] : [['E', 'עלייה לרכב', true], ['Shift', 'ריצה']]),
+  result: (M, s, st) => ({ dmg: st.bad * 12 }),
+  exit(M, s, st, E, ok) { if (st.unmark) st.unmark(); for (const q of st.slots) if (!q.on && YARD.live) YARD.live.release(q); if (!ok && st.vid && E.api('player').vehicle() === st.vid) leaveLater(E, st.vid); },
+  debug: (st) => ({ sub: st.sub, vid: st.vid, n: st.n, bad: st.bad, hint: st.hint, inside: st.inside, slots: st.slots.map((q) => ({ x: q.x, z: q.z, h: q.h, a: q.a, on: q.on })) }),
+};
+const dealer = {
+  start(M, s, st, E) {
+    const V = E.api('vehicles'), at = { x: GATE_N.x + 0.4, z: 2874, heading: 0 }; st.stop = { x: DEALER_STOP.x, z: DEALER_STOP.z, h: DEALER_STOP.h }; const D = PORT.shift.curb && PORT.shift.curb('dealer'); if (D) st.stop = D;
+    st.vid = V.spawn('carrier_empty', at, { driver: 'none', color: 0x1f5fa8 }); if (st.vid) { M.npcs.push(st.vid); M.vehicles.import_carrier = st.vid; st.K = YARD.live.carrier(st.vid, shiftCount(E)); }
+    st.T = 330; st.slack = 150; st.dist = 2600; st.sub = 'truck'; st.unmark = PORT.shift.marks('padTruck', () => { const p = E.pos(); return st.sub === 'go' && D2(p, st.stop) < 170 * 170 ? [{ ...st.stop, ok: !!st.fit }] : []; });
+  },
+  tick(M, s, st, E) {
+    const v = E.vehicle(st.vid); if (!v || !st.K) return { fail: 'vehicle' }; const inside = E.pos().vid === st.vid; if (inside !== st.inside) { st.inside = inside; if (inside && st.sub === 'truck') { st.sub = 'go'; closeCard(E); } E.stepChanged(M); }
+    const done = st.K.step(); if (st.sub === 'unload') { const n = st.K.left(); if (n !== st.left) { st.left = n; E.stepChanged(M); } return done ? 'done' : null; }
+    if (st.sub !== 'go') return null; const a = okAt(v, st.stop, 1.5, 4, 0.25), stop = Math.abs(v.speed || 0) < 0.2, hint = a.ok ? 'stop' : a.d < 14 ? (Math.abs(a.da) > 0.25 ? 'turn' : Math.abs(a.la) > 1.5 ? 'side' : a.al > 0 ? 'back' : 'fwd') : '';
+    if (hint !== st.hint) { st.hint = hint; st.fit = a.ok; E.stepChanged(M); } if (a.ok && stop) { st.sub = 'unload'; st.left = 4; st.K.unload(); E.notify('מורידים את הרכבים — לא לזוז', { kind: 'info' }); E.stepChanged(M); } return null;
+  },
+  target(M, s, st, E) { if (!st.inside && st.sub !== 'unload') { const v = E.vehicle(st.vid); return v ? { x: v.x, z: v.z, radius: 4, label: 'מוביל הרכבים' } : null; } return st.sub === 'go' ? { x: st.stop.x, z: st.stop.z, radius: 5, label: 'סוכנות הרכב' } : null; },
+  objective(M, s, st) { if (st.sub === 'unload') return `הרכבים יורדים אל הסוכנות · נשארו ${st.left}`; if (!st.inside) return st.sub === 'truck' ? 'עלה על מוביל הרכבים שבמגרש היבוא (E)' : 'חזור למוביל (E)'; return { stop: 'עצור כאן', turn: 'ישר את המוביל לאורך הכביש', side: 'קרוב יותר לשפת הכביש', back: 'קצת אחורה', fwd: 'עוד קצת קדימה' }[st.hint] || 'הבא את הרכבים אל סוכנות הרכב, לאט בפניות'; },
+  keys: (M, s, st) => (st.inside ? [['W S', 'גז / בלם ורוורס'], ['A D', 'היגוי'], ['C', 'מצלמה'], ['E', 'יציאה מהמוביל']] : [['E', 'עלייה למוביל', true], ['Shift', 'ריצה']]),
+  result(M, s, st, E) { const v = E.vehicle(st.vid); return { dmg: Math.round((v ? Number(v.damage) || 0 : 0) * 100) }; },
+  exit(M, s, st, E) { if (st.unmark) st.unmark(); if (st.K) st.K.end(); if (st.vid && E.api('player').vehicle() === st.vid) leaveLater(E, st.vid); },
+  debug: (st) => ({ sub: st.sub, vid: st.vid, inside: st.inside, stop: st.stop, left: st.left, hint: st.hint }),
+};
+const D2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
+const KIND = { haul, heavy: haul, count, fork, crane, cars, dealer };
 
 // ---------- השלב: יעקב בשער, בחירת המשמרת, והמשמרת ----------
 let last = null; // ?test — המצב לבדיקות (tests/port/shifts.mjs)
@@ -431,7 +500,7 @@ export const port = {
   ask(M, s, st, E) {
     st.asked = true; st.askT = 0;
     const r = portRank(E);
-    st.opts = PORT_KINDS.filter((k) => RANK[k] <= r && (k !== 'fork' || tools));
+    st.opts = PORT_KINDS.filter((k) => RANK[k] <= r && (k !== 'fork' || tools) && ((k !== 'cars' && k !== 'dealer') || YARD.live));
     const lock = PORT_KINDS.filter((k) => RANK[k] > r).map((k) => `${NAME[k]} — מדרגה ${RANK[k]}`);
     E.api('ui').choice('port:shift', 'יעקב: איזו משמרת היום?' + (lock.length ? ` (${lock.join(' · ')})` : ''), st.opts.map((k) => OPT[k]));
   },
@@ -495,5 +564,6 @@ if (typeof window !== 'undefined' && typeof location !== 'undefined' && /[?&]tes
   const f = window.__TC3D_SHIFT = () => (last && last.st ? { kind: last.st.kind, phase: last.st.phase, desk: last.st.desk, gone: !!last.st.gone, ...(last.st.kind ? KIND[last.st.kind].debug(last.st) : {}) } : null);
   f.force = null; // 'rtg' | 'sts' — איזה מנוף במשמרת המנוף
   f.sts = () => PORT.shift.bestSts(2);
+  window.__TC3D_IMPORT = () => YARD.live; // tests/port/import.mjs
   window.__TC3D_PORT = () => PORT.shift && PORT.shift.sim;
 }

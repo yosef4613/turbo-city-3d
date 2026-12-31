@@ -3,7 +3,7 @@
 // הסניפים האחרים של עסק שקנית (מאות דלתות): POOL שלטים רשומים מראש באותה רשת, ועוברים אל הסניפים שלך הקרובים לשחקן (עד SEE מ').
 // אין קריאת ציור נוספת, אין חומר חדש ואין בנייה באמצע משחק. economy מדליקה אותם ב-city.ownerSigns(ids).
 import * as THREE from 'three';
-import { turboMark } from '../../shared/turbo_mark.js';
+import { turboEmblem, turboWord } from '../../shared/turbo_mark.js';
 import { ASSETS, wallOut } from './assets.js';
 
 const CW = 512, CH = 256;        // תא אחד לשלט הבולט ואחד ללוח; הדפנות והעמוד — מהמסגרת הזהובה של התא
@@ -24,16 +24,15 @@ function big(g, t, x, y, px, maxW, c) {
 const frame = (g, bg) => { g.fillStyle = '#f5b700'; g.fillRect(0, 0, CW, CH); g.fillStyle = bg; g.fillRect(12, 12, CW - 24, CH - 24); };
 function paintBlade(g) {
   frame(g, '#14161a');
-  turboMark(g, CW - 104, 128, 66);
-  big(g, 'בבעלות', 178, 80, 66, 280, '#ffffff');
-  big(g, 'טורבו', 178, 168, 104, 290, '#ffc21a');
+  turboEmblem(g, CW - 112, 128, 92);
+  big(g, 'בבעלות', 168, 68, 60, 250, '#ffffff');
+  turboWord(g, 30, 112, 270, 122);
 }
 function paintPlaque(g) {
   frame(g, '#f7f1e2');
-  g.fillStyle = '#14161a'; g.beginPath(); g.arc(CW - 104, 128, 86, 0, 7); g.fill();
-  turboMark(g, CW - 104, 128, 56);
-  big(g, 'בבעלות', 178, 80, 64, 280, '#14161a');
-  big(g, 'טורבו', 178, 168, 100, 290, '#14161a');
+  turboEmblem(g, CW - 112, 128, 92);
+  big(g, 'בבעלות', 168, 68, 60, 250, '#14161a');
+  turboWord(g, 30, 112, 270, 122, '#14161a');
 }
 
 /** סדר הקודקודים של מרובע כך שהחזית פונה לכיוון n (החומר חד־צדדי, כמו שלטי העיר — אותה תוכנית שיידר) */

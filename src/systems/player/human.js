@@ -2,6 +2,7 @@
 // גוף: לופטים עם פרופורציות אמיתיות (כתפיים משופעות שהשרוול יוצא מהן, מותן, אגן, מכנס עם נפילה על הנעל), מיפוי לטקסטורת הקפלים
 // המשותפת (cloth_tex.js), בגדים כשכבות אמיתיות (ז'קט פתוח עם דש, אפודה, סרבל, מדים), צווארון מתקפל, ידיים עם חמש עצמות אצבע.
 // הראש — head.js. האביזרים — npc/acc.js. מרחב הדמות: Y למעלה, מבט אל ‎-Z, ימין = ‎+X, הקרקע ב-0.
+import { BOLT_PTS } from '../../shared/turbo_logo.js';
 import * as THREE from 'three';
 import { DIM, JOINT, PARENT, BONES, FACE_BONES, HAND_BONES, ALL_BONES, B } from './rig.js';
 import {
@@ -327,8 +328,10 @@ function* buildGeometry(L, F, q) {
   const shell = wearsJacket ? (top === 'sport_jacket' ? 0.011 : 0.0095) : vest ? 0.006 : sweater ? 0.0065 : 0;
   const frontZ = (x, y, off) => { const r = bodyAt(y), rx = r[1] + off, u = Math.min(0.999, Math.abs(x) / rx); return r[4] - (r[2] + off) * Math.pow(1 - Math.pow(u, r[5]), 1 / r[5]); };
   const backZ = (x, y, off) => { const r = bodyAt(y), rx = r[1] + off, u = Math.min(0.999, Math.abs(x) / rx); return r[4] + (r[3] + off) * Math.pow(1 - Math.pow(u, r[6]), 1 / r[6]); };
-  const torsoFront = (x, y) => frontZ(x, y, shell && y < 1.47 ? shell : 0);
-  const torsoBack = (x, y) => backZ(x, y, shell && y < 1.47 ? shell : 0);
+  // אפודה וסוודר: הכתף כמעט אופקית, ולכן שם הבד גם מורם (LIFT) ולא רק רחב יותר. מה שמונח עליו (רצועה, כיס, שפה) — באותו משטח
+  const LIFT = vest || sweater ? 0.008 : 0, armOff = (y) => (LIFT ? 0.005 * smooth(1.26, 1.38, y) : 0), low = (y) => y - LIFT * smooth(1.36, 1.45, y);
+  const torsoFront = (x, y) => frontZ(x, low(y), shell && y < 1.47 ? shell + armOff(y) : 0);
+  const torsoBack = (x, y) => backZ(x, low(y), shell && y < 1.47 ? shell + armOff(y) : 0);
 
   const torsoW = chainW([[B.neck, 9], [B.chest, DIM.neckY + 0.005, 0.02], [B.spine, DIM.chestY - 0.03], [B.hips, DIM.spineY - 0.04]], 0.06);
   const bodyW = (x, y) => {
@@ -416,6 +419,11 @@ function* buildGeometry(L, F, q) {
     for (let k = 0; k < pts.length; k++) i.push(0, 1 + k, 1 + ((k + 1) % pts.length));
     fixFacing(p, i, [0, 0, -1]); bld.add({ p, i, mat: MAT_GLOSS, rough, color: col, w: [[B.chest, 1]] });
   };
+  if (O.emblem && !q.far) { // הסמל של טורבו על חולצת הצוות (מול תג הזהב)
+    const x = 0.082, y = 1.3, disc = (r) => Array.from({ length: 12 }, (_, k) => [Math.cos(k * 0.5236) * r, Math.sin(k * 0.5236) * r]);
+    fan(disc(0.033), x, y, 0.0032, lin('#15161a'), 0.4); fan(disc(0.03), x, y, 0.0042, lin('#d6d9de'), 0.25); fan(disc(0.0245), x, y, 0.005, lin('#e07f0a'), 0.3);
+    fan(BOLT_PTS.map(([a, b]) => [-a * 0.031, b * 0.031]), x, y, 0.006, lin('#fff6c8'), 0.3);
+  }
   if (O.crewBadge > 0 && !q.far && top === 'shirt') {
     const bx = -0.082, by = 1.3, sh = (k) => [[-0.029, 0.031], [0, 0.038], [0.029, 0.031], [0.029, -0.004], [0.018, -0.026], [0, -0.038], [-0.018, -0.026], [-0.029, -0.004]].map(([x, y]) => [x * k, y * k]);
     fan(sh(1.12), bx, by, 0.0032, lin('#1c2f55'), 0.4); fan(sh(0.94), bx, by, 0.0046, lin('#f0b21c'), 0.22); fan(sh(0.72), bx, by, 0.0052, lin('#ffd257'), 0.2);
@@ -454,7 +462,7 @@ function* buildGeometry(L, F, q) {
     const NR = D ? 14 : 7;
     for (let j = 0; j <= NR; j++) ys.push(P.hem + (yTop - P.hem) * Math.pow(j / NR, 0.96));
     const seg = D ? q.torso : q.far ? 8 : 12;
-    const off = (y) => shell + (P.flare > 0 ? P.flare * Math.pow(smooth(1.04, P.hem, y), 1.2) : P.flare * smooth(1.05, 1.01, y)) + (top === 'sport_jacket' ? 0.012 * gauss(y - 1.075, 0.03) : 0);
+    const off = (y) => shell + armOff(y) + (P.flare > 0 ? P.flare * Math.pow(smooth(1.04, P.hem, y), 1.2) : P.flare * smooth(1.05, 1.01, y)) + (top === 'sport_jacket' ? 0.012 * gauss(y - 1.075, 0.03) : 0);
     const surf = (y, th, o2) => {
       const r = bodySh(y);
       const p = ringAt(r, th, off(y) + o2);
@@ -470,7 +478,9 @@ function* buildGeometry(L, F, q) {
         const yy = y; // קו הצוואר: מאחור גבוה
         const q2 = surf(yy, th, o2 + (k === 0 ? 0.0012 : k === seg ? -0.0006 : 0));
         if (P.arm && y > 1.29) { // פתח השרוול של האפודה: הכתפיים נעצרות לפני הזרוע
-          const lim = mix(0.19, 0.158, smooth(1.29, 1.4, y)) * wK(y); if (Math.abs(q2[0]) > lim) q2[0] = Math.sign(q2[0]) * lim;
+          // הבד נגמר על פני הגוף עצמו: מה שמעבר לקו מתקפל אל השפה, קדימה או אחורה — ולא נכנס מתחת לחולצה
+          const lim = mix(0.19, 0.15, smooth(1.29, 1.4, y)) * wK(y), r = bodySh(y); if (Math.abs(q2[0]) > lim) { q2[2] = (q2[2] < r[4] ? frontZ : backZ)(lim, y, off(y) + o2); q2[0] = Math.sign(q2[0]) * lim; }
+          q2[1] += LIFT * smooth(1.36, 1.45, y);
         }
         return q2;
       }, (j, k) => clothUv('jacket', k / seg, ys[j]), (x, y) => [0, y, 0.01]);
@@ -610,7 +620,7 @@ function* buildGeometry(L, F, q) {
       [0.187, 1.225, 0.01, 0, 0.048, 0.051, 1], [0.185, 1.178, 0.01, 0, 0.0465, 0.049, 1], [0.185, 1.138, 0.01, 0, 0.0445, 0.0465, 1], [0.185, 1.09, 0.01, 0, 0.0425, 0.0435, 1],
       [0.185, 1.03, 0.01, 0, 0.0395, 0.0405, 1], [0.185, 0.978, 0.01, 0, 0.038, 0.038, 1], [0.185, 0.957, 0.01, 0, 0.0365, 0.036, 1],
     ];
-    if (shell > 0) { A[0][1] -= vest ? 0.05 : 0.026; A[1][1] -= vest ? 0.03 : 0.011; if (vest) A[2][1] -= 0.006; } // מתחת לז'קט / אפודה: ראש השרוול לא מציץ ליד הצווארון
+    if (shell > 0) { A[0][1] -= vest ? 0.036 : 0.026; A[1][1] -= vest ? 0.017 : 0.011; } // מתחת לז'קט / אפודה: ראש השרוול לא מציץ ליד הצווארון
     const cuffTop = 0.957, cuffBot = 0.913;
     const rows = D ? A : (q.far ? [0, 3, 5, 9, 12] : [0, 2, 3, 4, 6, 8, 10, 12]).map((n) => A[n]);
     const use = rolled ? rows.filter((r) => r[1] > 1.06) : rows;

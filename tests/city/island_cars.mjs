@@ -70,6 +70,8 @@ await p.goto(server.url + '?test&keys&blur=0&nosave&nomenu&quality=low&rq=low&to
 await p.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
 const step = (n) => p.evaluate((n) => window.__TC3D.step(n), n);
 const key = async (k, n = 6) => { await p.keyboard.down(k); await step(n); await p.keyboard.up(k); await step(4); };
+// מחכים למצב עצמו (ברגל / נוהג), ולא למספר צעדים קבוע: הכניסה והיציאה תלויות גם בטעינות ברקע
+const until = async (m, tries = 60) => { for (let i = 0; i < tries; i++) { if ((await p.evaluate(() => window.__TC3D.api('player').mode())) === m) return true; await step(12); await p.waitForTimeout(25); } return false; };
 await step(4);
 const S = await p.evaluate(() => { const C = window.__TC3D.api('city'); return { L: C.parkedSlots().filter((s) => s.villa != null).map((s) => ({ id: s.id, lot: s.villa, k: s.k, on: s.on, type: s.type, x: s.x, z: s.z, h: s.h, hex: s.hex, col: 0 })), hotel: C.parkedSlots().filter((s) => { const i = C.nearestRoad(s.x, s.z, 30); return s.villa == null && i && Math.hypot(s.x - i.x, s.z - i.z) < 30 && window.__TC3D.api('world').poi('palm_hotel') && Math.hypot(s.x - window.__TC3D.api('world').poi('palm_hotel').x, s.z - window.__TC3D.api('world').poi('palm_hotel').z) < 45; }).map((s) => s.type) }; });
 ok('במשחק: כל הרכבים הוצבו ומצוירים', S.L.length === cars.length && S.L.every((s) => s.on), `${S.L.filter((s) => s.on).length} מתוך ${cars.length}`);
@@ -88,9 +90,9 @@ for (const s of mine) {
   const fx = Math.sin(s.h), fz = -Math.cos(s.h), W = CAR_SIZE[s.type][1] / 2;
   // ברגל, ליד דלת הנהג (שמאל), ואז E
   await p.evaluate(([x, z, h]) => { const T = window.__TC3D, P = T.api('player'); P.teleport(x, z, h); T.api('traffic').clearArea(x, z, 150); T.step(20); }, [s.x + fx * (CAR_SIZE[s.type][0] / 2 + 3), s.z + fz * (CAR_SIZE[s.type][0] / 2 + 3), s.h]);
-  if ((await p.evaluate(() => window.__TC3D.api('player').mode())) !== 'foot') { await key('KeyE'); await step(200); }
-  await p.evaluate(([x, z, h, X, Z]) => { const T = window.__TC3D, V = T.api('vehicles'); for (const g of V.list()) if (Math.hypot(g.x - X, g.z - Z) < 12) V.despawn(g.id); T.api('player').teleport(x, z, h); T.step(12); }, [s.x + fz * (W + 0.7), s.z - fx * (W + 0.7), s.h + Math.PI / 2, s.x, s.z]);
-  await key('KeyE'); await step(260);
+  if ((await p.evaluate(() => window.__TC3D.api('player').mode())) !== 'foot') { await key('KeyE'); await until('foot'); await step(20); }
+  await p.evaluate(([x, z, h, X, Z]) => { const T = window.__TC3D, V = T.api('vehicles'); const own = new Set(T.api('city').parkedSlots().map((q) => q.vid).filter(Boolean)); /* חונה שכבר הפך לרכב אמיתי כשהתקרבנו — לא מוחקים */ for (const g of V.list()) if (!own.has(g.id) && Math.hypot(g.x - X, g.z - Z) < 12) V.despawn(g.id); T.api('player').teleport(x, z, h); T.step(12); }, [s.x + fz * (W + 0.7), s.z - fx * (W + 0.7), s.h + Math.PI / 2, s.x, s.z]);
+  await until('foot'); await step(30); await key('KeyE'); await until('drive'); await step(20);
   const at = () => p.evaluate(() => { const T = window.__TC3D, P = T.api('player'), id = P.vehicle && P.vehicle(), g = id && T.api('vehicles').get(id); if (!g) return null; const r = T.api('city').nearestRoad(g.x, g.z, 60); return { type: g.type, x: g.x, z: g.z, h: g.heading, v: g.speed, dmg: g.damage, road: r && r.dist, rh: r && r.heading }; });
   let g = await at(), why = '';
   const a0 = g;

@@ -48,6 +48,7 @@ if (browser.length) {
       M.start('m01', { force: true, cut: true, from: 8 }); S(30);
       const a = M.active(), vid = a.needVid || V.nearest(P.position().x, P.position().z, 100, (v) => /pickup/.test(v.type));
       if (P.vehicle() && P.vehicle() !== vid) { P.exit(true); S(60); } P.enter(vid, true); S(400);
+      V.teleport(vid, { x: 1330, z: 2262, heading: 2.7 }); S(90); // מתקרבים קודם, כמו שחקן: החזית נבנית בדרך
       V.teleport(vid, { x: 1413.9, z: 2183.4, heading: 2.7 }); S(60);
       const out = { front: false, gap: null, trucks: 0, wait: 0 };
       for (let i = 0; i < 240; i++) {

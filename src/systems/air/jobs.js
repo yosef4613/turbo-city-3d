@@ -4,19 +4,25 @@
 import { AIR } from '../../shared/air_plan.js';
 import { offers, payOf, photoWhy, photoStars, standAt, along, SIGHT } from './jobs_model.js';
 import { crate, onScreen, photoCard } from './jobs_fx.js';
+import { SPECIAL } from './jobs_r9.js'; // r9-planes: כיבוי וחילוץ
 
 const APRON = { id: 'apron', name: 'הרחבה של טורבו אוויר', x: 2356, z: 3464, y: AIR.G, r: 30, apron: true, high: false }, SEE = 340, D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const HAND = { name: 'סבל', height: 1.77, age: 30, build: { width: 1.02, belly: 0.05, shoulders: 1.04 }, skin: '#c99673', hair: { style: 'short', color: '#2e241d' }, beard: { style: 'short', color: '#2e241d' }, outfit: { top: 'overalls', shirt: '#e4ddcc', main: '#12293a', trousers: '#12293a', trim: '#f5b700', shoes: '#2a1e16' }, accessories: ['kippah'], anim: { posture: 0, energy: 0.7, gesture: 'firm' } };
 const ils = (n) => '₪' + new Intl.NumberFormat('he-IL').format(Math.round(n));
 
-export function createJobs({ ctx, call, api, C, M, data, speak, toast, prompt, createBar, busy }) {
+export function createJobs({ ctx, work = null, call, api, C, M, data, speak, toast, prompt, createBar, busy }) {
   let J = null, bar = null, looks = null; const people = new Map(), gone = [];
   const N = () => { const n = api('npc'); return n && typeof n.follow === 'function' ? n : null; };
   const has = (kind) => Object.entries(M.licenses()).some(([l, on]) => on && (l === 'LIC-16' ? 'heli' : 'plane') === kind);
-  const zone = (id) => { if (id === 'apron') return APRON; const a = C.air(), p = a && a.pad(id); return p ? { ...p } : null; };
+  // r9-planes: give — המסוק של העבודה (אמבולנס, כיבוי, חילוץ) מחכה ברחבה, ואחרי שיורדים ממנו הוא חוזר לבסיס
+  const loans = []; let loanT = 0;
+  function lend(type) { const a = C.air(); if (!a) return null; for (const id of ['air_p1', 'air_p2', 'airport_heli']) { const p = a.pad(id), v = p && a.spawn(type, id, { driver: 'none' }); if (v) { loans.push({ vid: v, type, live: true }); if (work) work.hold(type, true); return v; } } return null; }
+  function loanStep(dt) { if ((loanT -= dt) > 0) return; loanT = 0.6; const p = call('player', 'position'), on = call('player', 'vehicle'); for (let i = loans.length - 1; i >= 0; i--) { const q = loans[i], v = C.get(q.vid); if (J && J.loan === q.vid) continue; if (v && (on === q.vid || (p && D(v, p) < 45))) continue; if (v) C.despawn(q.vid); loans.splice(i, 1); if (work && !loans.some((o) => o.type === q.type)) work.hold(q.type, false); } }
+  const ours = (s) => !J.job.give || s.type === J.job.give;
+  const zone = (id) => { if (id && typeof id === 'object') { const q = work && work.open(id.x, id.z, 9); return q ? { id: 'spot', name: id.name, x: q.x, y: q.y, z: q.z, r: 10, high: false } : null; } if (id === 'apron') return APRON; const a = C.air(), p = a && a.pad(id); return p ? { ...p } : null; };
   const st = () => { const v = call('player', 'vehicle'), a = v && C.air(); return a ? a.state(v) : null; };
   const inZone = (s, z) => s.ground && s.kmh < 4 && (z.apron ? s.x > AIR.apron.x0 - 4 && s.x < AIR.apron.x1 + 4 && s.z > AIR.apron.z0 - 2 && s.z < AIR.apron.z1 + 4 : D(s, z) < z.r + 1 && Math.abs(s.y - z.y) < 3.5);
-  const lookFor = (w) => { if (w === 'hand') return HAND; if (!looks) return null; let q = (M.jobsN() * 7 + J.job.id.length * 13) % 97; const r = () => (q = (q * 31 + 17) % 97) / 97; if (w === 'doctor') { return { ...looks('avrech', r), name: 'רופא', outfit: { top: 'suit', shirt: '#dfe9f2', main: '#f3f5f6', trousers: '#2a2c33', trim: '#4fa9d6', shoes: '#1a1410' }, accessories: ['kippah', 'badge'] }; } return looks(w, r); };
+  const lookFor = (w) => { if (w === 'hand') return HAND; if (!looks) return null; let q = (M.jobsN() * 7 + J.job.id.length * 13) % 97; const r = () => (q = (q * 31 + 17) % 97) / 97; if (w === 'patient') return { ...looks('father', r), name: 'מטייל', accessories: ['kippah'] }; if (w === 'doctor') { return { ...looks('avrech', r), name: 'רופא', outfit: { top: 'suit', shirt: '#dfe9f2', main: '#f3f5f6', trousers: '#2a2c33', trim: '#4fa9d6', shoes: '#1a1410' }, accessories: ['kippah', 'badge'] }; } return looks(w, r); };
   const line = (k) => data.lines.get('air.' + J.job.id + '.' + k), tell = (k) => { const l = line(k); if (l) speak(J.name, l); };
 
   // ---------- דמויות: המקום נקבע כאן, צעד אחר צעד ----------
@@ -52,7 +58,7 @@ export function createJobs({ ctx, call, api, C, M, data, speak, toast, prompt, c
   // ---------- השלבים ----------
   function mark(z, label, icon = 'flag') { if (!z) { call('ui', 'removeMarker', 'airjob'); return; } call('ui', 'setMarker', 'airjob', { x: z.x, z: z.z, y: z.y, label, kind: 'mission', icon, color: '#F5B700' }); }
   function phase(p, text, z, label) { J.ph = p; J.t = 0; J.text = text; mark(z, label); call('ui', 'showObjective', text); prompt(null); }
-  const goText = () => { const j = J.job, w = j.craft === 'heli' ? 'מסוק' : 'מטוס'; return st() && st().air === j.craft ? (J.A.apron ? `לעצור על הרחבה, ליד ${j.kind === 'cargo' ? 'המשלוח' : 'הנוסע'}` : `לנחות ב${J.A.name}`) : `לעלות על ${w} שלך או של המועדון`; };
+  const goText = () => { const j = J.job, w = j.craft === 'heli' ? 'מסוק' : 'מטוס'; if (j.give && !(st() && ours(st()))) return `לעלות על ${(call('vehicles', 'spec', j.give) || {}).name || w} שמחכה ברחבה של טורבו אוויר`; return st() && st().air === j.craft ? (J.A.apron ? `לעצור על הרחבה, ליד ${j.kind === 'cargo' ? 'המשלוח' : 'הנוסע'}` : `לנחות ב${J.A.name}`) : `לעלות על ${w} שלך או של המועדון`; };
   function start(id) {
     const j = data.jobs.list.find((q) => q.id === id); if (!j) return { ok: false, reason: 'אין עבודה כזאת' }; if (J) return { ok: false, reason: 'קודם מסיימים את העבודה שהתחלת' };
     const b = busy(); if (b) return { ok: false, reason: b }; if (!has(j.craft)) return { ok: false, reason: `צריך רישיון ${j.craft === 'heli' ? 'מסוק' : 'טייס קל'}` };
@@ -60,13 +66,19 @@ export function createJobs({ ctx, call, api, C, M, data, speak, toast, prompt, c
     for (const id2 of [...people.keys()]) drop(id2); gone.length = 0;
     J = { job: j, ph: '', t: 0, i: 0, A: j.from ? zone(j.from) : null, B: j.to ? zone(j.to) : null, soft: 0, dmg0: null, dmg: 0, vs: 0, left: null, stars: [], name: j.kind === 'cargo' ? 'הסבל' : j.kind === 'photo' ? 'קול טורבו' : 'הנוסע', vid: null, box: null, text: '' };
     if ((j.from && !J.A) || (j.to && !J.B)) { J = null; return { ok: false, reason: 'המנחת סגור עכשיו' }; }
-    if (!bar) bar = createBar(); if (j.kind === 'photo') photoPhase(); else phase('go', goText(), J.A, j.kind === 'cargo' ? 'המשלוח' : 'הנוסע');
+    if (j.give) { J.loan = lend(j.give); if (!J.loan) { J = null; return { ok: false, reason: 'הרחבה מלאה. לפנות מנחת ולנסות שוב' }; } if (j.name) J.name = j.name; }
+    if (SPECIAL[j.kind]) {
+      const c = C.get(J.loan); J.pos = { x: c.x, z: c.z }; if (!J.A) J.A = { ...APRON };
+      J.sp = SPECIAL[j.kind]({ J, call, work, n: M.jobsN(), phase, done, fail, tell, prompt, toast, flyTo: flyPhase, pressed: () => { const k = ctx.input.pressed('action'); if (k) ctx.input.consume('action'); return k; } });
+      const r = work ? J.sp.start() : 'לא זמין'; if (r !== true) { const v = J.loan; J = null; loanT = 0; const q = loans.find((o) => o.vid === v); if (q) { C.despawn(v); loans.splice(loans.indexOf(q), 1); if (work) work.hold(q.type, false); } return { ok: false, reason: r }; }
+    }
+    if (!bar) bar = createBar(); if (j.kind === 'photo') photoPhase(); else if (J.loan) phase('go', goText(), { x: C.get(J.loan).x, z: C.get(J.loan).z, y: 3 }, 'המסוק'); else phase('go', goText(), J.A, j.kind === 'cargo' ? 'המשלוח' : 'הנוסע');
     ctx.emit('air:job', { id, state: 'start' }); return { ok: true, title: j.title };
   }
   function photoPhase() { const t = J.job.at[J.i]; phase('photo', `לצלם מהאוויר: ${t[3]} (${J.i + 1} מתוך ${J.job.at.length})`, { x: t[0], z: t[1], y: t[2] + 12 }, t[3]); }
   function sightPhase() { const t = J.job.at[J.i]; phase('sights', `להראות לנוסע: ${t[3]}`, { x: t[0], z: t[1], y: t[2] + 12 }, t[3]); }
   function flyPhase() { J.left = J.job.limit || null; phase('fly', (J.B.apron ? 'לנחות ולעצור על ' : 'לנחות ב') + J.B.name, J.B, J.B.name); }
-  function clean() { if (J && J.box) J.box.removeFromParent(); if (bar) { bar.dispose(); bar = null; } mark(null); call('ui', 'hideObjective'); prompt(null); for (const id of people.keys()) if (!gone.some((g) => g.id === id)) gone.push({ id, t: people.get(id).ride ? 0 : 14 }); J = null; }
+  function clean() { if (J && J.sp) J.sp.clear(); if (J && J.box) J.box.removeFromParent(); if (bar) { bar.dispose(); bar = null; } mark(null); call('ui', 'hideObjective'); prompt(null); for (const id of people.keys()) if (!gone.some((g) => g.id === id)) gone.push({ id, t: people.get(id).ride ? 0 : 14 }); J = null; }
   function fail(why) { const j = J.job; clean(); toast(`${j.title}: ${why}`, 'info', 5200); ctx.emit('air:job', { id: j.id, state: 'fail', why }); }
   function done() {
     const j = J.job, r = payOf(j, data.jobs, { soft: J.soft, dmg: J.dmg, left: J.left, stars: J.stars.length ? J.stars.reduce((a, b) => a + b, 0) / J.stars.length : 0 }), sum = r.base + r.tip; clean();
@@ -74,15 +86,19 @@ export function createJobs({ ctx, call, api, C, M, data, speak, toast, prompt, c
     if (r.tip) toast(`${j.title}: כולל טיפ ${ils(r.tip)} על ${r.why.join(', ')}`, 'trophy', 6500); ctx.emit('air:job', { id: j.id, state: 'done', pay: sum, tip: r.tip });
   }
   function step(dt) {
-    stepPeople(dt); if (!J) return; const j = J.job, s = st(), p = call('player', 'position'); J.t += dt; if (!p) return;
+    stepPeople(dt); if (loans.length) loanStep(dt); if (!J) return; const j = J.job, s = st(), p = call('player', 'position'); J.t += dt; if (!p) return;
     if (call('missions', 'active')) { fail('הופסקה בגלל משימה'); return; }
     if (J.vid) { // הנוסע או המשלוח כבר בפנים: שומרים על הכלי הזה
       const q = C.air() && C.air().state(J.vid); if (!q || q.destroyed) { fail('הכלי נפגע'); return; }
       if (J.dmg0 == null) J.dmg0 = q.damage; J.dmg = Math.max(J.dmg, q.damage - J.dmg0); if (q.ground && J.air) { J.soft = Math.max(J.soft, -J.vs); J.air = false; } if (!q.ground) { J.air = true; J.vs = q.vs; }
       if (J.dmg > 0.5) { fail('הכלי נפגע חזק'); return; }
     }
-    const kind = s && s.air === j.craft; if (J.left != null) { const was = J.left; J.left -= dt; if (was > 0 && J.left <= 0) tell('late'); }
+    const kind = s && s.air === j.craft && ours(s);
+    if (J.loan && !kind) { const q = C.get(J.loan); if (!q || q.destroyed) { fail('המסוק נפגע'); return; } }
+    if (J.loan && !!kind !== !!J.inCraft) { J.inCraft = !!kind; if (J.ph === 'go' && !J.sp) mark(kind ? J.A : { ...C.get(J.loan), y: 3 }, kind ? (j.who === 'patient' ? 'הפצוע' : 'הנוסע') : 'המסוק'); }
+    if (J.left != null) { const was = J.left; J.left -= dt; if (was > 0 && J.left <= 0) tell('late'); }
     bar.set(j.title, j.at ? J.i : 0, j.at ? j.at.length : 0, J.left != null ? Math.max(0, J.left) : null);
+    if (J.sp) { if (J.ph === 'go') { if (kind && !s.ground) { J.vid = s.vid; J.air = true; J.sp.begin(); } else if (kind) { const w = 'להמריא · Shift'; if (J.text !== w) { J.text = w; call('ui', 'showObjective', w); } } J.sp.step(0, s || {}, false); return; } if (J.ph !== 'drop') J.sp.step(dt, s, kind); if (!J || J.ph !== 'fly') return; }
     if (J.ph === 'go' || J.ph === 'load') {
       let P = people.get('air.a'); if (!P && looks && D(p, J.A) < SEE) { P = person('air.a', lookFor(j.kind === 'cargo' ? 'hand' : j.who), J.A, spot(J.A)); if (j.kind === 'cargo') carry(P); }
       if (J.ph === 'go') {
@@ -118,11 +134,11 @@ export function createJobs({ ctx, call, api, C, M, data, speak, toast, prompt, c
   }
 
   return {
-    step, start, active: () => !!J, prompting: () => !!J && J.ph === 'photo', busy: () => !!J || people.size > 0,
+    step, start, loan: (vid) => loans.some((q) => q.vid === vid), active: () => !!J, prompting: () => !!J && (J.ph === 'photo' || !!J.sp), busy: () => !!J || people.size > 0 || loans.length > 0,
     list: () => offers(data.jobs, M.jobsN(), has).map((j) => ({ ...j, on: !!J && J.job.id === j.id, times: M.jobTimes(j.id) })),
     cancel() { if (!J) return false; const j = J.job; clean(); toast(`${j.title}: בוטלה`, 'info'); ctx.emit('air:job', { id: j.id, state: 'cancel' }); return true; },
     recovered(vid) { if (J && J.vid === vid) fail('הכלי חזר לתיקון'); },
-    reset() { if (J) clean(); for (const id of [...people.keys()]) drop(id); gone.length = 0; },
-    info: () => (J ? { id: J.job.id, ph: J.ph, i: J.i, left: J.left, vid: J.vid, text: J.text, soft: J.soft, dmg: J.dmg, shot: !!J.shotOk, at: J.job.at && J.job.at[J.i] ? { x: J.job.at[J.i][0], z: J.job.at[J.i][1] } : null, to: J.B, from: J.A, people: [...people.values()].map((P) => ({ id: P.id, x: +P.x.toFixed(1), z: +P.z.toFixed(1), ride: !!P.ride, seen: P.seen })) } : null),
+    reset() { if (J) clean(); for (const q of loans.splice(0)) { C.despawn(q.vid); if (work) work.hold(q.type, false); } for (const id of [...people.keys()]) drop(id); gone.length = 0; },
+    info: () => (J ? { id: J.job.id, ph: J.ph, i: J.i, left: J.left, vid: J.vid, text: J.text, soft: J.soft, dmg: J.dmg, shot: !!J.shotOk, sp: J.sp ? J.sp.info() : null, loan: J.loan || null, at: J.job.at && J.job.at[J.i] ? { x: J.job.at[J.i][0], z: J.job.at[J.i][1] } : null, to: J.B, from: J.A, people: [...people.values()].map((P) => ({ id: P.id, x: +P.x.toFixed(1), z: +P.z.toFixed(1), ride: !!P.ride, seen: P.seen })) } : null),
   };
 }

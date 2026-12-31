@@ -20,7 +20,7 @@ try {
     const L = (window.__L = new Set()), a = E.addEventListener, d = E.dispatchEvent; E.addEventListener = function (t, f) { if (t === 'dispose' && this.isBufferGeometry) L.add(this); return a.call(this, t, f); }; E.dispatchEvent = function (e) { if (e && e.type === 'dispose') L.delete(this); return d.call(this, e); };
     return T.api('city').rooms().places().map((p) => p.id);
   });
-  for (const id of ids.filter((i) => !only.length || only.includes(i))) {
+  for (const id of ids.filter((i) => !only.length || only.includes(i)).concat(only.filter((i) => /^up_/.test(i))) /* קומות שמעל הלובי: רק בשם, up_<בניין>_<מספר> */) {
     const r = await page.evaluate(async (id) => {
       const T = window.__TC3D, R = T.api('city').rooms(), z = (t) => new Promise((q) => setTimeout(q, t)), out = { ok: true, ref: [], s: [] };
       const inScene = () => { const S = new Set(); T.api('render').scene().traverse((o) => { if (o.geometry) S.add(o.geometry); }); return S; };

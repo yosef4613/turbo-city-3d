@@ -5,14 +5,15 @@
 // עסק עם כמה סניפים: במסך שלו שתי בחירות — הסניף הקרוב, או כל הרשת — ורשימת הסניפים במסך 'bizbranches' (לפי המרחק: קנייה, ניווט ומכירה).
 // ה-DOM נבנה רק באירוע (business:* / money:changed / clock:hour → refresh), לא בכל פריים.
 import './apps.css';
-import { loadLogos, logoEl } from './brands.js';
+import { setMoving, loadLogos, logoEl } from './brands.js';
 import { nearestRoad } from '../mapdata.js';
+import { SHOP_GROUPS, groupOf } from '../../city/shop_groups.js';
 
 const FEE = 0.1; // העמלה על איסוף מרחוק (econ.json: businesses.remoteFee)
 const NEAR_R = 45; // ליד העסק — בלי עמלה (econ.json: businesses.collectRadius)
 
 export default function create(K) {
-  const { U, tok, h, num, fmtMoney, iconEl, sec, empty, btn } = K;
+  const { U, tok, h, num, fmtMoney, iconEl, sec, empty, btn, pic } = K;
   let armed = null; // מפתח של קנייה יקרה או מכירה שמחכה לאישור (עד שיוצאים ממסך העסק)
   let keepScroll = 0; // המקום ברשימה כשחוזרים מפרטי עסק
 
@@ -22,6 +23,7 @@ export default function create(K) {
   const many = (b) => b.total > 1;
   const brandVars = (b) => { const c = b.colors || {}; return { '--bd': c.deep || tok['tc-bg'], '--ba': c.accent || tok['tc-gold'], '--bl': c.light || tok['tc-ink'] }; };
   const logo = (b, w, hh, cls) => logoEl(b.brand || b.id, w, hh, b.colors, b.name, cls, ':' + b.id);
+  setMoving(() => U.api('player', 'mode') !== 'foot' && Math.abs((U.api('player', 'position') || {}).speed || 0) > 0.6);
   const ensureLogos = () => loadLogos(() => { if (onView()) K.rerender(); });
   // "דירת גג — שדרת המערב 12": השם לחוד והכתובת לחוד
   const short = (b) => b.name.split(' — ')[0];
@@ -29,8 +31,9 @@ export default function create(K) {
   const mny = (n) => num(fmtMoney(n));
   // כפתור עם תווית מעורבת (טקסט + סכום ב-LTR)
   const abtn = (parts, on, cls, icon) => { const b = btn('', on, cls, icon); b.querySelector('span').replaceChildren(...parts); return b; };
-  const TABS = [['own', 'שלי'], ['biz', 'עסקים'], ['apt', 'דירות'], ['office', 'משרדים'], ['company', 'חברות']];
+  const TABS = [['own', 'שלי'], ['biz', 'עסקים'], ['apt', 'דירות'], ['office', 'משרדים'], ['company', 'חברות'], ['home', 'בתים']]; // בתים — לגור בהם (shared/homes.js): לא נספרים בנכסים
   let tab = null; // הלשונית הפתוחה (נשמרת עד סגירת הדף)
+  let kind = 'all'; // סוג העסקים שמוצג בלשונית "עסקים" (city/shop_groups.js)
   let lastView = null; // איזה מסך שלי צויר אחרון (לשחזור המקום ברשימה רק בחזרה מפרטי עסק)
 
   // ליד העסק? (אז האיסוף מלא, בלי עמלה)
@@ -92,7 +95,7 @@ export default function create(K) {
     return [h('div', { class: 'bz-offers' }, offer(near.bid, 'pin', 'הסניף הקרוב', placeOf(near).street + ' · ' + far(near.d), one),
       all.n > 1 ? offer('all', 'shop', b.have ? 'כל מה שנשאר — ' + all.n + ' סניפים' : 'כל הרשת — ' + all.n + ' סניפים', '10% הנחה על הכול ביחד', all) : null)];
   }
-  const share = (b) => h('div', { class: 'ph-card bz-share' }, h('div', { class: 'bz-box-h' }, h('b', {}, b.full ? 'בעל הרשת — כל ' + b.total + ' הסניפים שלך' : ['יש לך ', num(b.have), ' מתוך ', num(b.total), ' סניפים']), b.full ? h('small', { text: 'קופה אחת לכולם' }) : null),
+  const share = (b) => h('div', { class: 'ph-card bz-share' }, h('div', { class: 'bz-box-h' }, h('b', {}, b.full ? 'בעל הרשת — כל ' + b.total + ' הסניפים שלך' : ['יש לך ', num(b.have), ' מתוך ', num(b.total), ' סניפים']), b.extra ? h('small', { text: 'ועוד הכנסה של ' + b.extra + ' סניפים ותיקים' }) : b.full ? h('small', { text: 'קופה אחת לכולם' }) : null),
     h('div', { class: 'meter' }, h('i', { style: { width: Math.round((b.have / b.total) * 100) + '%' } })));
   let show = 'sale'; // הלשונית ברשימת הסניפים: 'sale' / 'own'
   function branchView(v) {
@@ -202,6 +205,23 @@ export default function create(K) {
         h('small', { class: 'bz-sum-hint', text: 'קנה נכס, והקופה שלו תתמלא כל שעה במשחק. קונים מכאן, או בכל סניף של העסק: סניף אחד, או את כל הרשת. אוספים בביקור, או מכאן בעמלה של 10%.' }));
   }
 
+  // ---------- בתים לגור בהם (r9-homes) ----------
+  const homes = () => U.api('economy', 'businesses', 'home') || [], city = () => U.api('city', 'homes') || null;
+  function homeCard(b) {
+    const X = city(), main = !!(X && X.main() === b.id), key = (b.owned ? 'sell:' : 'buy:') + b.id, on = armed === key;
+    const go = () => {
+      if (b.owned) { twice(key, 'לחץ שוב כדי למכור את ' + b.name + ' ב-' + fmtMoney(b.sell), () => { const n = X ? X.sell(b.id) : 0; if (n) U.toast('מכרת את ' + b.name + ' ב-' + fmtMoney(n), { kind: 'ok', icon: 'coin' }); K.refresh(); }); return; }
+      if (b.reason) { U.toast(b.reason + (b.reason === 'אין מספיק כסף' ? ' — חסרים ' + fmtMoney(b.price - money()) : ''), { kind: 'warn', icon: 'lock' }); return; }
+      twice(key, 'לחץ שוב כדי לקנות את ' + b.name + ' ב-' + fmtMoney(b.price) + '. יישארו לך ' + fmtMoney(money() - b.price), () => { const r = X ? X.buy(b.id) : {}; U.toast(r.ok ? 'מזל טוב! ' + b.name + ' שלך' : r.reason || 'אי אפשר לקנות עכשיו', { kind: r.ok ? 'ok' : 'warn', icon: 'home' }); K.refresh(); });
+    };
+    const acts = h('div', { class: 'bz-acts' }, abtn(on ? ['בטוח? שוב'] : b.owned ? ['מכור ב-', mny(b.sell)] : ['קנה ב-', mny(b.price)], go, (b.owned ? '' : 'primary') + (b.reason ? ' dis' : ''), b.owned ? 'coin' : b.reason ? 'lock' : 'home'), btn('נווט', () => navTo(b), '', 'nav'));
+    if (b.owned) acts.append(btn(main ? 'הבית הראשי' : 'לקבוע כראשי', () => { X.setMain(main ? null : b.id); U.toast(main ? 'הבית המקורי הוא שוב הראשי' : 'אחרי טעינה תקום ב' + b.name, { kind: 'ok', icon: 'home' }); K.refresh(); }, main ? 'primary' : '', 'home'));
+    return h('div', { class: 'ph-card bz-home' + (b.owned ? ' own' : ''), data: { home: b.id } },
+      h('div', { class: 'bz-row' }, pic('home8', { n: Math.min(8, 1 + homes().findIndex((q) => q.id === b.id)) }, 'bz-home-pic'), h('div', { class: 'bz-tx' }, h('b', { text: b.name }), h('small', { text: b.type + ' · ' + b.area })), b.owned ? h('span', { class: 'pill ok', text: main ? 'הבית הראשי' : 'שלך' }) : h('span', { class: 'pill' + (b.locked ? '' : ' gold') }, b.locked ? 'פרק ' + b.chapter : mny(b.price))),
+      h('small', { text: b.text }), h('small', { text: b.feats.join(' · ') }), acts, b.locked ? h('small', { text: b.reason }) : null);
+  }
+  function homesView() { return [h('div', { class: 'bz-meta bz-home-top' }, h('span', { text: 'בתים לגור בהם: ישנים, שומרים, מחנים. נכנסים לראות גם לפני הקנייה.' })), ...homes().sort((a, b) => (b.owned - a.owned) || (a.price - b.price)).map(homeCard)]; }
+
   // מה שקורה עכשיו באחד העסקים (economy/live.js): משלוח, תקלה או לקוח גדול — מטפלים במקום עצמו; בתקלה אפשר גם טכנאי
   function eventCard(id) {
     const e = U.api('economy', 'businessEvent');
@@ -246,10 +266,13 @@ export default function create(K) {
     const n = (g) => all.filter((b) => b.group === g).length;
     if (!tab) tab = own.length ? 'own' : 'biz';
     const out = [...eventCard(), summary(all), h('div', { class: 'bz-tabs' }, ...TABS.map(([id, name]) => {
-      const cnt = id === 'own' ? own.length : n(id);
+      const cnt = id === 'own' ? own.length : id === 'home' ? homes().length : n(id);
       return h('button', { class: 'bz-tab tc-interactive' + (tab === id ? ' on' : ''), data: { nav: '1', id: 'tab_' + id, tab: id }, on: { click: () => { tab = id; keepScroll = 0; K.rerender(); } } }, h('span', { text: name }), h('small', {}, num(cnt)));
     }))];
-    const show = tab === 'own' ? own : all.filter((b) => b.group === tab).sort((a, b) => (b.owned - a.owned) || (b.available - a.available) || (a.chapter - b.chapter) || (a.price - b.price));
+    if (tab === 'home') { keepScroll = 0; lastView = 'business'; return out.concat(homesView()); }
+    const inKind = (b) => tab !== 'biz' || kind === 'all' || (groupOf(b.brand) || {}).id === kind;
+    if (tab === 'biz') out.push(h('div', { class: 'bz-kinds' }, ...[{ id: 'all', name: 'הכול' }, ...SHOP_GROUPS.filter((g) => all.some((b) => b.group === 'biz' && g.brands.includes(b.brand)))].map((g) => h('button', { class: 'bz-kind tc-interactive' + (kind === g.id ? ' on' : ''), data: { nav: '1', id: 'kind_' + g.id, kind: g.id }, text: g.name, on: { click: () => { kind = g.id; keepScroll = 0; K.rerender(); } } }))));
+    const show = tab === 'own' ? own : all.filter((b) => b.group === tab && inKind(b)).sort((a, b) => (b.owned - a.owned) || (b.available - a.available) || (a.chapter - b.chapter) || (a.price - b.price));
     if (!show.length) out.push(empty('shop', 'עוד אין לך נכסים. הראשון עולה פחות מ-₪500, ומחזיר את עצמו תוך שעה אמיתית.'));
     let lock = 0;
     for (const b of show) {
@@ -316,7 +339,7 @@ export default function create(K) {
     onClose() { disarm(); keepScroll = 0; },
     onEvent(type) {
       if (!onView()) return;
-      if (type.startsWith('business:') || type === 'money:changed' || type === 'clock:hour') K.refresh();
+      if (type.startsWith('business:') || type.startsWith('homes:') || type === 'money:changed' || type === 'clock:hour') K.refresh();
     },
   };
 }

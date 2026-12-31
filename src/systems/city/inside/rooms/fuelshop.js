@@ -34,7 +34,7 @@ function forecourt(K) {
   pump(K, -3.4, -3.95, 1); pump(K, 3.4, -3.95, 2);
   geo.quad([-9, -0.105, -1.9], [9, -0.105, -1.9], [9, -0.105, -7.2], [-9, -0.105, -7.2], [0, 1, 0], '#8f8d86', k, 1, { e: 75 });
   for (const x of [-1.5, 1.5]) geo.box(x - 0.06, -0.115, -7, x + 0.06, -0.108, -1.2, '#efe9d6', k);
-  K.at(-3.2, -5.5, Math.PI / 2, () => car(K, { c: '#2f6fa8', out: 1, solid: 0 }), -0.12);
+  K.at(-3.2, -5.5, Math.PI / 2, () => car(K, { type: 'crossover', c: '#2f6fa8', out: 1, solid: 0 }), -0.12);
 }
 
 export default {

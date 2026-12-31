@@ -83,7 +83,7 @@ try {
   // ===== מסך F1 =====
   await page.keyboard.press('F1');
   const h1 = await ev(() => { const T = window.__TC3D; T.step(2); return { h: T.state().ui.help, mode: T.api('core').mode(), menu: T.state().ui.menu, grp: document.querySelectorAll('.tcui .helpscr.on .hs-grp').length, rows: document.querySelectorAll('.tcui .helpscr.on .hs-tbl tr').length, howto: document.querySelectorAll('.tcui .helpscr.on .hc').length }; });
-  ok('F1 פותח את מסך המקשים — 8 נושאים (עם הדיג והטיסה), "איך משחקים"', h1.h.screen && h1.grp === 8 && h1.rows >= 25 && h1.howto === 4, JSON.stringify({ grp: h1.grp, rows: h1.rows, howto: h1.howto }));
+  ok('F1 פותח את מסך המקשים — 9 נושאים (עם הדיג, הטיסה והמצנח), "איך משחקים"', h1.h.screen && h1.grp === 9 && h1.rows >= 25 && h1.howto === 4, JSON.stringify({ grp: h1.grp, rows: h1.rows, howto: h1.howto }));
   ok('המשחק עוצר כשהמסך פתוח (ובלי תפריט ההפסקה)', h1.mode === 'pause' && !h1.menu, JSON.stringify({ mode: h1.mode, menu: h1.menu }));
   await shot('help_f1_screen');
   await page.keyboard.press('Escape');

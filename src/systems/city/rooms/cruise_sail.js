@@ -3,7 +3,7 @@ import * as SHIP from './cruise_sail_plan.js';
 
 const P = Math.PI, CAP = 'רב החובל';
 export const T = { st: '', said: null, helm: false, turn: 0, wheel: 0, sc: null, bagSi: -1, sign: '' };
-const pa = (R, text, ms = 5200) => { R.sfx('ding', { volume: 0.35 }); R.call('ui', 'subtitle', CAP + ' ברמקול', text, ms); };
+const pa = (R, text, ms = 5200) => { if (R.hush) return; /* משימה מדברת עכשיו (m53) */ R.sfx('ding', { volume: 0.35 }); R.call('ui', 'subtitle', CAP + ' ברמקול', text, ms); };
 const mins = (s) => (s < 50 ? 'פחות מדקה' : s < 95 ? 'כדקה' : `כ-${Math.round(s / 60)} דקות`);
 
 // ---------- הכרטיס וההפלגה ----------

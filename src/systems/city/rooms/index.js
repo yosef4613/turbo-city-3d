@@ -9,7 +9,7 @@ import { createViews } from './kit_view.js';
 
 const BIZ = Object.values(import.meta.glob('./biz_props.js', { eager: true }))[0] || null; // הדירות והמשרדים למכירה — רק כשמערכת הנכסים קיימת
 const PLACES = import.meta.glob('./*.place.js', { eager: true });
-const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js', '!./shuls_crowd.js']);
+const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./highdeck.js', '!./upstairs.js', '!./roofs.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js', '!./express_*.js', '!./shuls_crowd.js']);
 
 export function withRooms(lm, { world, env, ctx }) {
   // הפתח השקוף של דלת, מבחוץ (המידות של entrance.js / entrance_civic.js): רוחב, גובה, מרחק מהקיר. null — אין מה לראות דרכה
@@ -36,6 +36,8 @@ export function withRooms(lm, { world, env, ctx }) {
 
   // מקום קל (lobby.place.js) ליד דלת של מבנה גדול — הדלת הגדולה קודמת
   { const big = places.filter((p) => !p.light).flatMap((p) => p.doors.map((d) => [d.wx ?? d.x, d.wz ?? d.z])); for (let i = places.length - 1; i >= 0; i--) { const p = places[i]; if (p.light && big.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 14)) places.splice(i, 1); } }
+  // הקומות שמעל הלובי (upstairs.js): מקום קל שנוצר רק כשהמעלית עולה אליו. לא ברשימת המקומות, ולא נסרק בכל צעד
+  let loft = null; const find = (id) => places.find((p) => p.id === id) || (loft && loft.id === id ? loft : (() => { const q = /^up_(\d+)_/.exec(id), base = q && places.find((p) => p.id === 'lobby_' + q[1]), p = base && base.up && base.up(id); if (!p) return null; p.ctx = ctx; p.file = './' + p.file + '.js'; mem[p.memId] = mem[p.memId] || {}; return (loft = p); })());
   const loadKit = () => import('./kit_run.js');
   // המבנה נבנה ברקע כשמתקרבים (25 מ'), בצעדים של ~4 מ"ש בין פריימים, ונשאר בזיכרון ליציאה וכניסה הבאה (המבנה האחרון בלבד)
   let made = null;
@@ -62,16 +64,16 @@ export function withRooms(lm, { world, env, ctx }) {
     })(); m.p.catch(() => { if (made === m) made = null; });
     return m;
   }
-  const preload = (pl) => { if (state === 'out') prepare(pl); };
+  const preload = (pl) => { if (state !== 'out') return; const id = lm.keeper ? lm.keeper.swap(pl.id) : pl.id; prepare(id === pl.id ? pl : places.find((p) => p.id === id) || pl); };
   // כוכבי משטרה נועלים כל מבנה, חוץ מתחנת המשטרה (wantedOk) ומהמבנה שהמשימה הפעילה שולחת אליו: בלי זה השחקן עומד מול דלת נעולה וההוראה אומרת "היכנס"
   // (הכלל המשותף: core/walkdoor.js · policeShut)
   const spots = (pl) => (pl.spots ||= pl.doors.map((d) => ({ x: d.ox ?? d.x, z: d.oz ?? d.z }))), hunted = (pl) => !pl.wantedOk && !!policeShut(ctx, spots(pl));
   // מתקרבים לאזור של מבנה עם פנים (120 מ') — האטלס המשותף נבנה בשקט, פעם אחת
   let warmed = false; const warmAtlas = () => { warmed = true; loadKit().then((r) => { let t = performance.now(); return r.warm(async () => { if (performance.now() - t > 4) { await breathe(); t = performance.now(); } }); }).catch(() => {}); };
   // המעבר: החשכה קצרה (0.15 שנ'); רק אם הבנייה נמשכת — שם המקום ופס התקדמות
-  function transition(pl, sub) {
+  function transition(pl, sub, now) { // now — חושך מיד (מעבר במעלית ממקום למקום: בלי הבזק של הרחוב)
     if (typeof document === 'undefined') return { progress() {}, close() {} };
-    const v = document.createElement('div'); v.dataset.roomsVeil = '1'; v.style.cssText = 'position:fixed;inset:0;z-index:53;background:#0a1016;opacity:0;transition:opacity .13s linear;pointer-events:none'; document.body.appendChild(v); void v.offsetWidth; v.style.opacity = '1';
+    const v = document.createElement('div'); v.dataset.roomsVeil = '1'; v.style.cssText = 'position:fixed;inset:0;z-index:53;background:#0a1016;opacity:0;transition:opacity .13s linear;pointer-events:none'; if (now) v.style.opacity = '1'; document.body.appendChild(v); void v.offsetWidth; v.style.opacity = '1';
     let ov = null, p = 0.06, done = false; const t = setTimeout(() => { if (!done) { ov = showOverlay(pl.name, sub, p, { row: pl.row || [], icon: pl.icon || '●', bg: pl.bg || 'radial-gradient(ellipse at 50% 40%,#23506b 0%,#10283a 55%,#07141e 100%)' }); } }, 420);
     return { progress(x) { p = x; if (ov) ov.progress(x); }, close() { if (done) return; done = true; clearTimeout(t); if (ov) ov.close(0); v.style.opacity = '0'; setTimeout(() => v.remove(), 180); } };
   }
@@ -89,23 +91,24 @@ export function withRooms(lm, { world, env, ctx }) {
   async function enter(id, o = {}) {
     if (state !== 'out' && strayed()) abandon();
     if (state !== 'out') return false;
-    const pl = places.find((p) => p.id === id); if (!pl) return false;
+    if (lm.keeper) { const k = lm.keeper.swap(id); if (k !== id) { id = k; o = { ...o, storey: undefined }; } } /* הקומה נקבעת לפי החדר: שם יש יותר קומות */ // בלילה של "שומר האור" המגדלור הוא rooms/keepernight.js
+    const pl = find(id); if (!pl) return false;
     if (!o.force && hunted(pl)) { toast('לא עכשיו — המשטרה מחפשת אותך', 'badge'); return false; }
     const door = pl.doors.find((d) => d.id === o.door) || pl.doors[0], to = o.room || o.at ? { room: o.room, at: o.at, yaw: o.yaw, storey: o.storey } : { ...(door.to || {}), fromDoor: door.id };
     if (!pl.wantedOk && (call('police', 'wanted') || 0) > 0) call('police', 'clear', 'hidden'); // נכנסו ליעד של המשימה באמצע מרדף: הניידות איבדו אותו
     const my = ++gen; state = 'entering'; const t0 = performance.now(); cur = { pl, door, keep: !!o.keep };
     if (call('player', 'mode') === 'drive') call('player', 'exit');
     if (!o.keep) call('player', 'teleport', door.ox ?? door.x, door.oz ?? door.z, door.heading || 0, door.land ? door.y : undefined); call('player', 'setControlEnabled', false);
-    const ov = veil = transition(pl, o.sub || pl.sub || 'נכנסים…');
+    const ov = veil = transition(pl, o.sub || pl.sub || 'נכנסים…', o.now);
     try {
-      await new Promise((r) => setTimeout(r, 150)); const sy = Number.isFinite(door.y) ? door.y : env.H(door.ox ?? door.x, door.oz ?? door.z); if (!pl.live) await SEE.street({ x: door.lx, y: sy, z: door.lz, nx: door.nx, nz: door.nz, photoAt: door.photoAt }); const shot = pl.views ? await VIEWS.shoot(pl).catch((e) => { ctx.warn('חדרים — הנוף: ' + (e && e.message)); return null; }) : null; call('render', 'setInterior', 8); // מאחורי ההחשכה מפסיקים לצייר את העיר: כל הזמן הולך לבנייה (kit_run.js: ROOMS_LAYER)
+      await new Promise((r) => setTimeout(r, 150)); const sy = Number.isFinite(door.y) ? door.y : env.H(door.ox ?? door.x, door.oz ?? door.z); if (!pl.live && !pl.noStreet && !pl.aloft) await SEE.street({ x: door.lx, y: sy, z: door.lz, nx: door.nx, nz: door.nz, photoAt: door.photoAt }); const shot = pl.views ? await VIEWS.shoot(pl).catch((e) => { ctx.warn('חדרים — הנוף: ' + (e && e.message)); return null; }) : null; call('render', 'setInterior', 8); // מאחורי ההחשכה מפסיקים לצייר את העיר: כל הזמן הולך לבנייה (kit_run.js: ROOMS_LAYER)
       await arrive(Promise.all([loadKit(), MODS[pl.file]()])); // קובץ שנתקע ברשת לא נועל את יוסף מאחורי ההחשכה
       if (opening) await opening; if (my !== gen) return false;
       const m = prepare(pl); m.fast = true; const [run, W] = await Promise.all([loadKit(), m.p]); if (my !== gen) return false; VIEWS.apply(W, shot);
       let late = false; const op = run.openBuilding({ ctx, world, W, pl, origin: { x: pl.x, y: pl.y, z: pl.z }, to, mem: mem[pl.memId], progress: (v) => ov.progress(v), onExit: (id) => { if (!late) left(id); } });
       const wait = op.then((t) => { if (my !== gen) { late = true; t.close(t.R.doorId); dropMade(pl); } }, () => {}); opening = wait; const t = await op; await wait; if (opening === wait) opening = null; if (late) return false; T = t;
       T.R.doorId = door.id; state = 'in'; for (const q of pl.doors) if (q.wd) q.wd.step(0, null); /* שלט "סגור" של הדלת לא נשאר על המסך */ mem[pl.memId].visits = (mem[pl.memId].visits || 0) + 1; enterMs = Math.round(performance.now() - t0);
-      SEE.panes(T.outs(door.id, sy), 8); T.step(1 / 60); T.frame(1 / 60); ov.close(); { const q = o.keep ? outAt() : { x: door.ox ?? door.x, z: door.oz ?? door.z }; if (q) { anchorP.x = q.x; anchorP.z = q.z; } } veil = null;
+      SEE.panes(pl.aloft ? null : T.outs(door.id, sy), 8); T.step(1 / 60); T.frame(1 / 60); ov.close(); { const q = o.keep ? outAt() : { x: door.ox ?? door.x, z: door.oz ?? door.z }; if (q) { anchorP.x = q.x; anchorP.z = q.z; } } veil = null;
       ctx.emit('rooms:enter', { building: pl.id, door: door.id, ms: enterMs });
       for (const h of hooks) if (h.building === pl.id || h.building === '*') { try { h.fn(T.R, { door: door.id }); } catch (e) { ctx.warn('חדרים — חיבור משימה: ' + (e && e.message)); } }
       if (pl.hello && mem[pl.memId].visits === 1) setTimeout(() => toast(pl.hello, 'info', 5200), 900);
@@ -115,6 +118,14 @@ export function withRooms(lm, { world, env, ctx }) {
       lastErr = (e && e.stack) || String(e); ctx.warn('חדרים: הכניסה נכשלה — ' + (e && e.message)); ov.close(0); T = null; state = 'out'; cur = null;
       call('render', 'setInterior', 0); call('player', 'setControlEnabled', true); toast(enterSay(e), 'info'); return false;
     }
+  }
+  /** במעלית: מהמקום הזה (או מהגג) ישר אל מקום אחר, מאחורי אותה החשכה. to — כמו ב-enter. id של גג ('roof_12') — יוצאים אל הגג האמיתי (highdeck.js) */
+  function ride(id, to = {}) {
+    if (state === 'entering') return false; const roof = /^roof_/.test(id), pl = roof ? cur && cur.pl : find(id); if (!pl) return false;
+    const D = lm.decks, d = pl.doors[0], V = roof ? transition(pl, 'אל הגג…', true) : null;
+    if (T) { quiet = true; try { T.close(T.R.doorId); } finally { quiet = false; } } else if (D && D.active()) D.close();
+    if (!roof) { call('player', 'teleport', d.ox ?? d.x, d.oz ?? d.z, d.heading || 0); return enter(id, { force: true, keep: true, now: true, sub: 'המעלית…', ...to }); }
+    const ok = D && D.open(id); setTimeout(() => V.close(), SYNC ? 0 : 420); /* העיר מתעדכנת לגובה */ return !!ok;
   }
   function dropMade(pl) { if (made && made.id === pl.id && made.W && !made.W.B.keep) { const w = made.W; made.dead = true; made = null; try { w.dispose(); } catch { /* */ } } }
   function left(doorId) {
@@ -144,7 +155,7 @@ export function withRooms(lm, { world, env, ctx }) {
     const P = A('player'), p = P && (P.positionInto ? P.positionInto(_p) : P.position && P.position()); if (!p) return; pose.x = p.x; pose.z = p.z; pose.y = Number.isFinite(p.y) ? p.y : undefined; pose.heading = p.heading || 0; pose.mode = call('player', 'mode'); pose.foot = pose.mode === 'foot'; sweepDoors(p);
     // הרשימה הקרובה בלבד (פעם ב-30 צעדים, או אחרי 8 מ'): יש כ-600 מבנים, ורובם לובי קל שצריך רק עד 40 מ' (הדלת עצמה מגיבה עד 25)
     if (--scanN <= 0 || Math.abs(p.x - scanX) + Math.abs(p.z - scanZ) > 8) { scanN = 30; scanX = p.x; scanZ = p.z; const was = close.splice(0); for (const pl of places) { const r = pl.light ? 40 : 180; if (Math.abs(pl.x - p.x) < r && Math.abs(pl.z - p.z) < r) close.push(pl); } for (const pl of was) if (!close.includes(pl)) for (const d of pl.doors) if (d.wd) d.wd.step(1, null); /* התרחקו או קפצו: הדלת נסגרת והכתובית יורדת */ }
-    for (const pl of close) { if (!warmed && !SYNC && !pl.light && Math.abs(pl.x - p.x) < 150 && Math.abs(pl.z - p.z) < 150) warmAtlas(); for (const d of pl.doors) if (d.wd) { d.wd.step(dt, pose); if (state !== 'out') return; if (pl.light && d.wd.amount > 0.05 && !SYNC) preload(pl); /* מקום קל נבנה רק כשהדלת נפתחת */ } }
+    for (const pl of close) { if (!warmed && !SYNC && !pl.light && Math.abs(pl.x - p.x) < 150 && Math.abs(pl.z - p.z) < 150) warmAtlas(); if (pl.mute && pl.mute()) continue; /* מי שמנהל את הדלת עכשיו הוא חידה (שומר האור) */ for (const d of pl.doors) if (d.wd) { d.wd.step(dt, pose); if (state !== 'out') return; if (pl.light && d.wd.amount > 0.05 && !SYNC) preload(pl); /* מקום קל נבנה רק כשהדלת נפתחת */ } }
     if (!SYNC && (nearT -= dt) <= 0) { // ברגל או ברכב עומד, 95 מ' מדלת: המבנה הקרוב נבנה ברקע (מבנה אחר מחליף רק כשהקודם רחוק)
       const sp = Math.hypot(p.x - lastX, p.z - lastZ) / 0.5; nearT = 0.5; lastX = p.x; lastZ = p.z; if (sp < 11 && !driving(ctx)) { let b = null, bd = 95, mine = 1e9; for (const pl of heavy) for (const d of pl.doors) { const q = pl.near && !pl.near(pose) ? 1e8 : Math.hypot(d.lx - p.x, d.lz - p.z); /* near(pose) — מקום שנבנה רק במצב מסוים (אונייה: ברגל, על הרציף, וכשהיא שם) */ if (made && made.id === pl.id) mine = Math.min(mine, q); if (q < bd) { bd = q; b = pl; } } if (b && (!made || (made.id !== b.id && mine > 130))) prepare(b); }
     }
@@ -153,7 +164,7 @@ export function withRooms(lm, { world, env, ctx }) {
   }
   const viewHooks = [], VIEWS = createViews(ctx, (f) => viewHooks.push(f));
   const ps = lm.step, pf = lm.frame; let lt = performance.now();
-  lm.step = function (dt) { if (ps) ps.call(lm, dt); try { if (state === 'entering' && strayed()) { ctx.warn('חדרים: יוסף כבר לא ליד הדלת של ' + cur.pl.id + ' — הכניסה בוטלה'); cancelEntry(); } if (state === 'out') { for (const t of ticks) t.tick(dt); stepOut(dt); } else if (state === 'in' && T) { const q = outAt(); if (q && Math.hypot(q.x - anchorP.x, q.z - anchorP.z) > 6) abandon(); else T.step(dt); } } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — צעד: ' + e.message); } } };
+  lm.step = function (dt) { if (ps) ps.call(lm, dt); try { if (state === 'entering' && strayed()) { ctx.warn('חדרים: יוסף כבר לא ליד הדלת של ' + cur.pl.id + ' — הכניסה בוטלה'); cancelEntry(); } if (state === 'out') { for (const t of ticks) t.tick(dt); stepOut(dt); } else if (state === 'in' && T) { const q = cur.pl.roam ? null : outAt(); /* roam — ספינת האוויר: יוסף זז איתה, והמערכת sky מוציאה אותו */ if (q && Math.hypot(q.x - anchorP.x, q.z - anchorP.z) > 6) abandon(); else T.step(dt); } } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — צעד: ' + e.message); } } };
   lm.frame = function (...a) { if (pf) pf.apply(lm, a); for (const f of viewHooks) f(); if (state === 'out') for (const t of ticks) if (t.paint) t.paint(); const n = performance.now(), dt = Math.min(0.1, Math.max(0.001, (n - lt) / 1000)); lt = n; if (state === 'in' && T) { try { T.frame(dt); } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — פריים: ' + e.message); } } } };
 
   // הפצוע שהגיע באמבולנס — נזכר, ושוכב במיון כשנכנסים (hospital.js · start)
@@ -169,10 +180,19 @@ export function withRooms(lm, { world, env, ctx }) {
     inside: () => state === 'in', state: () => state, building: () => (state === 'in' ? cur.pl.id : null), room: () => (T ? T.R.room() : null),
     /** has('archive') — יש מבנה כזה (סינכרוני, גם לפני שנכנסו) */
     has: (id) => places.some((p) => p.id === id),
-    places: () => places.map((p) => ({ id: p.id, name: p.name, light: !!p.light, x: p.x, z: p.z, secret: !!(p.secret || (p.locked && p.locked(ctx))), shut: shutWhy(p), at: p.at || null, doors: p.doors.map((d) => ({ id: d.id, x: d.ox, z: d.oz, heading: d.heading, sill: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, hidden: !!d.hidden })) })),
+    places: () => places.map((p) => ({ id: p.id, name: p.name, light: !!p.light, live: !!p.live, x: p.x, z: p.z, secret: !!(p.secret || (p.locked && p.locked(ctx))), shut: shutWhy(p), at: p.at || null, doors: p.doors.map((d) => ({ id: d.id, x: d.ox, z: d.oz, heading: d.heading, sill: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, hidden: !!d.hidden })) })),
     door: (id, door) => { const p = places.find((q) => q.id === id); if (!p) return null; const d = p.doors.find((q) => q.id === door) || p.doors[0]; return { id: d.id, x: d.ox, z: d.oz, heading: d.heading, wx: d.wx, wz: d.wz, nx: d.nx, nz: d.nz }; },
+    /** לרשימה "לאן נוסעים?": קומה אחת מכל סוג, וגג אחד — הקרובים לכיכר העיר. [{key, lobby, floor, name, x, z, out}] */
+    showcase() {
+      if (lm.show) return lm.show; const c = help.poi('city_square') || { x: 1961, z: 1721 }, L = places.filter((p) => p.floors).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z)), out = [], seen = new Set();
+      const put = (key, p, name, kind) => { seen.add(key); const d = p.doors[0]; out.push({ key, lobby: p.id, kind, name, x: d.lx, z: d.lz, out: [d.nx, d.nz] }); };
+      for (const p of L) { let used = false; for (const f of p.floors()) if (!used && !seen.has(f.kind)) { put(f.kind, p, `${f.type === 'flat' ? (f.note || f.name) + ', דירת ' + f.name : f.name} — קומה ${f.floor}`, f.type); used = true; } if (!used && !seen.has('roof') && p.type !== 'bank' && p.roof()) put('roof', p, 'גג פתוח מעל העיר', 'roof'); if (seen.size >= 12) break; }
+      return (lm.show = out);
+    },
     /** enter('hospital', {door, room, at: [x, z], yaw, storey}) */
-    enter, exit: (door) => (T ? T.close(door || (T.R.doorId)) : false),
+    /** יוצאים מיד, בלי להזיז את יוסף (קפיצה מספינת האוויר, sky/ship) */
+    drop: () => abandon(),
+    ride, /** הלובי של בניין (upstairs.js): הקומות שלו והגג */ lobby: (bid) => places.find((p) => p.id === 'lobby_' + bid) || null, up: (id) => find(id), enter, exit: (door) => (T ? T.close(door || (T.R.doorId)) : false),
     /** כל הדלתות הרשומות בעולם: [{x, z, building, door, name}] */
     doors: () => places.flatMap((p) => p.doors.map((d) => ({ x: d.wx, z: d.wz, building: p.id, door: d.id, name: p.name }))),
     /** יוסף בפנים, בקואורדינטות עולם: {id, room, x, y, z, heading} או null */
@@ -184,6 +204,11 @@ export function withRooms(lm, { world, env, ctx }) {
     hold(id, door, sec = 6) { const p = places.find((q) => q.id === id), d = p && p.doors.find((q) => q.id === door); if (d) { held.push({ d, t: sec }); held.sort((a, b) => a.t - b.t); } return !!d; },
     /** למשימות: onEnter('hospital' או '*', (R) => {…}) — רץ אחרי כל כניסה; מחזיר פונקציה שמבטלת. R — docs/v2/rooms_kit.md */
     onEnter(building, fn) { const h = { building, fn }; hooks.push(h); if (state === 'in' && (building === '*' || cur.pl.id === building)) fn(T.R, {}); return () => { const i = hooks.indexOf(h); if (i >= 0) hooks.splice(i, 1); }; },
+    /** צילום של מבנה סגור לתפריט (חדרי בריחה): picture('express', { cam: {x, y, z, fov}, look, storey?, prep?(W) }, canvas, alive) → Promise<bool>. המבנה נבנה ברקע, מצולם פעם אחת ומשתחרר בכניסה למבנה אחר */
+    async picture(id, v, cv, alive = () => true) {
+      const pl = places.find((p) => p.id === id); if (!pl || state !== 'out') return false; const m = prepare(pl); m.fast = true; const [run, W] = await Promise.all([loadKit(), m.p]); if (!alive() || m.dead || state !== 'out') return false;
+      const R = A('render'); return run.shootClosed({ ctx, W, pl, v, alive: () => alive() && made === m && state === 'out', grab: () => { const src = R.canvas(), a = cv.width / cv.height, w = Math.min(src.width, src.height * a), h = w / a, g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, (src.width - w) / 2, (src.height - h) / 2, w, h, 0, 0, cv.width, cv.height); return true; } });
+    },
     views: () => VIEWS, bizLevel: (n) => (BIZ ? BIZ.forceLevel(n) : null), bizProps: () => (BIZ ? BIZ.PROPS.map((p) => ({ ...p, bid: BIZ.BUILDINGS.find((b) => b.id === p.place).bid })) : []), R: () => (T ? T.R : null), mem: (id) => mem[id] || null,
     // לבדיקות
     doorOpen: (id, door) => { const p = places.find((q) => q.id === id), d = p && p.doors.find((q) => q.id === door); return d && d.wd ? d.wd.amount || 0 : 0; },

@@ -13,6 +13,7 @@ import { BRANDS } from '../../../quarry/brands/meta.js';
 import { PLACES } from '../../../quarry/brands/places.js';
 import { EXTRA } from './marks.js';
 import { SHOP_ASSETS } from '../economy/assets.js';
+import { PLAN } from './shops_plan.js';
 
 // אסור בעיר (כללי הפרויקט): קולנוע ותאטרון — לא מקבלים שלט, גם אם הכלכלה מבקשת
 export const BANNED = new Set(['cinema', 'theatre']);
@@ -161,6 +162,8 @@ export function buildShopMap(world) {
   }
   // 6. עסקים חדשים עם פנים (סבב 4): מחליפים סניפים של המותגים הנפוצים, אחרי כל החלוקה — שאר העיר נשארת בדיוק כמו שהייתה
   freshShops(map);
+  // 6ב. התוכנית הקבועה (r9-shops, tools/shop_plan.mjs): פחות סניפים לכל רשת, 89 מותגים נוספים, ולכל רחוב אופי. בניין שאינו בתוכנית נשאר כמו שהיה
+  for (const id in PLAN) if (brandInfo(id)) for (const bid of PLAN[id]) { const r = map.get(bid); if (r && /^(street|fresh|hotel)$/.test(r.why)) { r.brand = id; r.why = 'plan'; } }
   // 7. הנכסים שקונים (economy/assets.js): כל אחד בבניין שלו, עם המותג שלו — אחרי כל החלוקה
   ownableShops(map);
   // שם המקום הראשי (TCS12 / G7) — לבניין הראשון של כל מותג (העסק של הכלכלה קודם)

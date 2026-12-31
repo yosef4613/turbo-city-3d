@@ -33,9 +33,10 @@ try {
 
   // ---- 2) רחוב עם תנועה ----
   const pg = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-  await pg.goto(server.url + '/?test&seed=7&tod=10.5');
+  await pg.goto(server.url + '/?test&seed=7&tod=' + (process.env.TOD || 10.5) + (process.env.Q ? '&q=' + process.env.Q : ''));
   await pg.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 120000 });
   await pg.waitForTimeout(12000);
+  if (process.env.MIX) await pg.evaluate((m) => { window.__mix = m.split(','); }, process.env.MIX); // MIX=a,b,c · TOD=22 · Q=low
   const info = await pg.evaluate(async () => {
     const T = window.__TC3D, V = T.api('vehicles'), R = T.api('render');
     // מרכז העסקים (כמו שער הביצועים): יוסף ליד הכביש, והתנועה מתמלאת סביבו
@@ -50,7 +51,7 @@ try {
     if (me) {
       const o = V.object3d(me.id); o.updateMatrixWorld();
       const e = o.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1, f = [-e[8] / l, -e[10] / l], rt = [-f[1], f[0]];
-      const mix = ['taxi', 'motorbike', 'delivan', 'polo', 'courier', 'exec', 'crossover', 'scooter', 'citivan', 'evhatch'];
+      const mix = window.__mix || ['taxi', 'motorbike', 'delivan', 'polo', 'courier', 'exec', 'crossover', 'scooter', 'citivan', 'evhatch'];
       mix.forEach((t, i) => {
         const d = 14 + i * 7.5, side = i % 2 ? 1.7 : -1.7;
         const id = V.spawn(t, { x: me.x + f[0] * d + rt[0] * side, z: me.z + f[1] * d + rt[1] * side, heading: me.heading }, { driver: 'ai' });

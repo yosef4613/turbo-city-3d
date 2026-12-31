@@ -8,6 +8,7 @@
 // masks.sand / lawn / paved / asphalt — "סמנים" לערוץ ב-texA, כך ש-masks.at(masks.sand, x, z) עובד כמו קודם. road — מערך
 // כמו קודם (terrain_tiles וכלי הכבישים קוראים אותו ישירות). חיסכון: ~20 מ"ב.
 // הטקסטורות עצמן (DataTexture) נוצרות ב-ground_material.js מהמערכים האלה.
+import { WORK_PADS } from '../../shared/air_plan.js';
 import { inNorth, northOccupied, northDry, northReeds } from '../../shared/north.js'; // הצפון (r8-north): מעבר לקצה המפה — לפי ההגדרה, בלי רסטר
 import { SITE, LANE } from '../../shared/homesite.js';
 import { coastSigned, riverInfo, onIsland } from '../../shared/terrain.js';
@@ -145,6 +146,7 @@ export function* rasterSteps(world) {
       case 'airfield': {
         const xs = a.poly.map((p) => p[0]), zs = a.poly.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), m = 10;
         rasterPolygon(lawn, NA, [[x0 + m, z0], [x1 - m, z0], [x1 - m, z1 - m], [x0 + m, z1 - m]], 255);
+        for (const p of Object.values(WORK_PADS)) { const q = p.r + 1.5; rasterPolygon(paved, NA, [[p.x - q, p.z - q], [p.x + q, p.z - q], [p.x + q, p.z + q], [p.x - q, p.z + q]], 255); } // r9-planes: משטחי מסוקי העבודה
         rasterPolygon(lawn, NA, [[1650, z0 - 112], [2150, z0 - 112], [2150, z0 + 1], [1650, z0 + 1]], 255);
         break;
       }

@@ -205,9 +205,7 @@ const g_gate = {
 };
 // כלי הצי שמצוירים חונים במתחם (world3d) — מוסתרים כל עוד הצי האמיתי של המשימה שם
 export function hideParked(W, E) {
-  if (W.mem.parked) return; W.mem.parked = true; const L = []; let n = 0;
-  const find = () => { const i = quiet(() => E.api('growth').site()), g = quiet(() => E.api('render').scene().getObjectByName('growth')); L.length = 0; if (!i || !i.parkCompound || !g) return; for (const q of i.parkCompound) for (const k of g.children) for (const c of k.children) if (c.isMesh && Math.hypot(c.position.x - q.x, c.position.z - q.z) < 0.2) L.push(c); };
-  W.frame(() => { if (n++ % 40 === 0) find(); for (const c of L) c.visible = false; }); W.onDispose(() => { for (const c of L) c.visible = true; });
+  if (W.mem.parked) return; W.mem.parked = true; const hold = (on) => quiet(() => E.api('growth').holdFleet(on)); hold(true); W.onDispose(() => hold(false));
 }
 
 // ==================== g_parade: כל הצי יוצא, ובכל צומת אחד פונה לקריאה שלו ====================

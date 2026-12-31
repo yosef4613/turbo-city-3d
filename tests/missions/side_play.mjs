@@ -62,12 +62,13 @@ try {
     ok(T('הסיפור פתוח'), st0.open.includes(id), JSON.stringify(st0.open));
     const hook = await page.evaluate(async (id) => {
       const G = window.__TC3D, M = G.api('missions'), P = G.api('player');
-      const o = M.available().find((x) => x.id === id) || null, q = M._sideSpot(id);
-      if (!q) return { o };
+      // במפה מסומנים שני הסיפורים הקרובים לשחקן (sidestories/index.js · OPEN_MAX), אז שואלים אחרי שמתקרבים ולא מהבית
+      const find = () => M.available().find((x) => x.id === id) || null, far = !!find(), q = M._sideSpot(id);
+      if (!q) return { o: find() };
       P.teleport(q.x + Math.sin(q.h) * 11, q.z - Math.cos(q.h) * 11, q.h + Math.PI);
       const R = G.api('city').rooms && G.api('city').rooms();
       for (let i = 0; i < 40; i++) { G.step(6); await new Promise((r) => setTimeout(r, 15)); }
-      return { o, q, st: M._sides().hook };
+      return { o: find(), far, q, st: M._sides().hook };
     }, id);
     ok(T('מסומן במפה, ומישהו מחכה שם'), !!hook.o && (!s.start.hook || (hook.st && hook.st.id === id)), JSON.stringify(hook));
     if (s.start.hook && s.start.hook.shout) ok(T('קורא ליוסף'), hook.st && hook.st.shouted);
@@ -120,8 +121,9 @@ try {
         if (/עלה לאוטובוס/.test(a.objective)) { const q = a.target; if (P.vehicle()) { P.exit(true); G.step(60); } P.teleport(q.x - 4, q.z, 0); G.step(4); M.trigger('interact'); G.step(300); return { a }; }
         if (a.type === 'drive_to' && /^(קח את הרכב|עלה להגה)/.test(a.objective) && !P.vehicle()) { const v = V.nearest(a.target.x, a.target.z, 8); if (v) { P.teleport(v.x + 2, v.z, 0); G.step(2); P.enter(v.id || v, /^קח/.test(a.objective)); G.step(150); return { a }; } }
         if (/^ss_(bus|escort)$/.test(a.type)) G.step(90); // נסיעה של האוטובוס עצמו
-        if (a.target) { const p = P.position(); if (Math.hypot(p.x - a.target.x, p.z - a.target.z) > 1) P.teleport(a.target.x, a.target.z, p.heading); G.step(6); }
+        if (a.target && Math.abs(a.target.x) + Math.abs(a.target.z) > 20) { const p = P.position(); if (Math.hypot(p.x - a.target.x, p.z - a.target.z) > 1) P.teleport(a.target.x, a.target.z, p.heading); G.step(6); }
         if (a.type === 'ss_fly') { M.trigger('ss-go'); G.step(60); return { a }; }
+        if (a.type === 'sky_fly') { const K = G.api('sky'); await K.load(); if (!K.busy()) { P.teleport(1632, 220, 0); G.step(4); M.trigger('interact'); G.step(20); } if (!K.busy()) return { a }; for (let i = 0; i < 90 && K.state() && K.state().agl < 75; i++) { G.input.hold('handbrake'); G.engine.loop.step(60, false); } G.input.clear(); G.step(4); K.abort(); G.step(30); return { a }; } // עולים בכדור (r9-sky)
         if (/^ss_(room|hold|paint)$/.test(a.type)) M.trigger('ss-go'); // שלבים של act_side_b.js
         if (a.type === 'ss_page' && /^החזק F/.test(a.objective)) { G.input.hold('action'); G.step(260); G.input.clear(); return { a }; } // מחזיקים F עד הסוף, כמו שחקן (הצידנית ב"התרופה מהאוויר")
         if (listen && M._comms.busy()) { G.step(20); return { a, wait: true }; } // השורה התחילה עכשיו: F היה מדלג עליה

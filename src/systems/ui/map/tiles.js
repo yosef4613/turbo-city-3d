@@ -30,11 +30,13 @@ export function createTiles({ onTile, log = () => {} }) {
     W0.onmessage = (e) => got(e.data);
     W0.onerror = (e) => { log('המפה הצבעונית: ' + (e.message || 'ה-Worker נפל')); state = 'dead'; onTile(); };
     const w = world, P = w.props || {}, cut = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
+    // הדרך לכפר הנשר והאגם שלו (פרק 8): לא במשבצות. אחרי m37 mapdata.js מצייר אותם מעל
+    const { north8, ...water } = w.water || {}, roads = { ...w.roads, edges: ((w.roads && w.roads.edges) || []).filter((e) => !e.story) }; void north8;
     const slim = (b) => ({ id: b.id, poly: b.poly, h: b.h, style: b.style, poi: b.poi });
     parts = [
-      () => ({ t: 'part', data: { water: w.water, districts: w.districts, areas: w.areas, poi: w.poi, rail: w.rail, cablecar: w.cablecar, mapArt: w.mapArt, bigbridges: !!w.bigbridges, north: !!w.north, paths: { ships: (w.paths && w.paths.ships) || [] } } }),
+      () => ({ t: 'part', data: { water, districts: w.districts, areas: w.areas, poi: w.poi, rail: w.rail, cablecar: w.cablecar, mapArt: w.mapArt, bigbridges: !!w.bigbridges, north: !!w.north, paths: { ships: (w.paths && w.paths.ships) || [] } } }),
       () => ({ t: 'part', data: { props: { trees: P.trees || [], lamps: P.lamps || [] } } }),
-      () => ({ t: 'part', data: { roads: w.roads } }),
+      () => ({ t: 'part', data: { roads } }),
       ...cut(w.buildings || [], 1200).map((a) => () => ({ t: 'part', data: { buildings: a.map(slim) } })),
       ...cut(looks ? [...looks] : [], 1200).map((a) => () => ({ t: 'looks', data: a })),
       () => ({ t: 'go', region: reg, area }),

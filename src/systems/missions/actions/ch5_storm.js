@@ -643,7 +643,7 @@ function stageSacks(k) {
 
 // ---------- בית החולים: כניסת המיון, החלונות, והמסירה ----------
 // הקיר הצפוני: z=1275, מ-x=2585 עד 2695, 8 קומות. הדלת מול סוף רחוב המנגו (שם עוצר האמבולנס)
-const HOSP = { x: 2672, z: 1275, x0: 2586, x1: 2694, floors: 8, fl: 3.6375, stop: { x: 2672.5, z: 1251 } };
+const HOSP = { x: 2672, z: 1275, stop: { x: 2672.5, z: 1251 } };
 
 // החדרים האמיתיים (מכונה 62, docs/v2/rooms_kit.md — city.rooms()): כשהמבנה יתחבר, הדלת שלו מחליפה את הכניסה שכאן. אין — הכול כמו עכשיו
 function rooms(E) { try { const C = E.api('city'), R = C && typeof C.rooms === 'function' ? C.rooms() : null; return R && typeof R.door === 'function' ? R : null; } catch { return null; } }
@@ -699,13 +699,19 @@ function hospitalLights(k) {
   g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 64);
   for (let i = 0; i < n; i++) { const x = (i * 1024) / n, w = 1024 / n; const v = 150 + r() * 105; g.fillStyle = `rgb(${v},${v * 0.9},${v * 0.7})`; g.fillRect(x + 1.5, 3, w - 3, 58); if (r() < 0.35) { g.fillStyle = 'rgba(60,52,40,.55)'; g.fillRect(x + 1.5, 3, (w - 3) * (0.3 + r() * 0.4), 58); } }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const y0 = Math.max(...[[2585, 1275], [2695, 1275], [2695, 1345], [2585, 1345]].map((q) => k.E.api('world').heightAt(q[0], q[1]))) + 0.05, F = HOSP.floors, geo = new THREE.BufferGeometry(), pos = [], uv = [], col = new Float32Array(F * 12), idx = [];
-  for (let f = 0; f < F; f++) { const a = y0 + (f + 0.27) * HOSP.fl, b = y0 + (f + 0.91) * HOSP.fl, z = HOSP.z - 0.12, o = f * 4; pos.push(HOSP.x1, a, z, HOSP.x0, a, z, HOSP.x0, b, z, HOSP.x1, b, z); const s = f * 0.137; uv.push(s, 0, s + 1, 0, s + 1, 1, s, 1); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+  // הרצועות יושבות על החלונות של האגפים האמיתיים (city/hospital/building.js): [x מערבי, x מזרחי, כמה הקיר בולט, מאיזו קומה, עד איזו, מגדל?] — x מקומי מ-2585
+  const yT = k.E.api('world').heightAt(2627, 1275) + 0.05, F = 8, geo = new THREE.BufferGeometry(), pos = [], uv = [], idx = [], at = [];
+  const BANDS = [[9.4, 24, 0, 0, 8, 1], [24, 38, 1.8, 1, 8, 1], [24, 38, 0, 0, 1, 1], [38, 41.6, 0, 0, 8, 1], [57.4, 66, 0, 0, 3, 0], [67.2, 86.8, 1.1, 1, 3, 0], [88.2, 90, 0, 0, 3, 0], [90, 107, 0.7, 1, 3, 0], [90, 107, 0, 0, 1, 0], [107, 109.6, 0, 0, 3, 0]];
+  for (const [x0, x1, d, f0, f1, tw] of BANDS) for (let f = f0; f < f1; f++) {
+    const h = !f ? 4.4 : tw ? 3.8 : 4.4, base = tw ? yT + (f ? 4.4 + (f - 1) * 3.8 : 0) : 7.35 + f * 4.4, a = base + 0.27 * h, b = base + 0.86 * h, z = HOSP.z - d - 0.08, o = at.length * 4, u0 = x0 / 108 + f * 0.137, u1 = x1 / 108 + f * 0.137;
+    pos.push(2585 + x1, a, z, 2585 + x0, a, z, 2585 + x0, b, z, 2585 + x1, b, z); uv.push(u1, 0, u0, 0, u0, 1, u1, 1); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); at.push(f);
+  }
+  const col = new Float32Array(at.length * 12);
   tex.wrapS = THREE.RepeatWrapping;
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx);
   const m = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true }), o = new THREE.Mesh(geo, m);
   o.userData.own = [geo, m, tex]; k.add(o);
-  const set = (f, v) => { for (let i = 0; i < 4; i++) { const j = (f * 4 + i) * 3; col[j] = 0.006 + v * 1.7; col[j + 1] = 0.008 + v * 1.5; col[j + 2] = 0.012 + v * 1.12; } geo.attributes.color.needsUpdate = true; };
+  const set = (f, v) => { for (let q = 0; q < at.length; q++) if (at[q] === f) for (let i = 0; i < 4; i++) { const j = (q * 4 + i) * 3; col[j] = 0.006 + v * 1.7; col[j + 1] = 0.008 + v * 1.5; col[j + 2] = 0.012 + v * 1.12; } geo.attributes.color.needsUpdate = true; };
   for (let f = 0; f < F; f++) set(f, 0);
   return { set, F };
 }
@@ -942,8 +948,9 @@ function backIn(k, id, vid, instant) {
   const used = new Set([...BACK.values()].filter((q) => q.id !== id && k.N.get(q.id)).map((q) => q.slot));
   const o = { id, vid, slot: used.has(0) ? 1 : 0, phase: instant ? 'in' : 'walk', t: 0, x: n.x, z: n.z, y: n.y, h: n.heading };
   BACK.set(id, o);
-  const sp = V.spec(v0.type) || { len: 6, w: 2.1 }, L = sp.len / 2, seat = V.seat(vid, 'passenger'), fl = clamp(seat ? seat.y - 0.05 : 0.7, 0.35, 1) + 0.03;
-  const lx = o.slot ? -0.5 : 0.5, lz = L - 1.5, sitting = { vid, lx, ly: fl, lz, lh: o.slot ? Math.PI / 2 : -Math.PI / 2, state: 'sit', belt: false }, spd = id === 'm22_elder' ? 1.1 : id === 'm22_driver' ? 2.4 : 1.6;
+  const sp = V.spec(v0.type) || { len: 6, w: 2.1 }, L = sp.len / 2, T = V.trunkOf && V.trunkOf(vid), seat = V.seat(vid, 'passenger'), fl = T ? T.floor : clamp(seat ? seat.y - 0.05 : 0.7, 0.35, 1) + 0.03;
+  // שניהם על ספסל הצד (mesh_ambulance.js), זה ליד זה, והפנים לאמצע
+  const lx = -0.66, lz = L - (o.slot ? 1.95 : 1.2), sitting = { vid, lx, ly: fl, lz, lh: Math.PI / 2, state: 'sit', belt: false }, spd = id === 'm22_elder' ? 1.1 : id === 'm22_driver' ? 2.4 : 1.6;
   let way = null;
   k.N.follow(id, () => {
     const v = V.get(vid);
@@ -959,10 +966,10 @@ function backIn(k, id, vid, instant) {
       return { x: o.x, z: o.z, heading: o.h, state: 'walk', speed: spd };
     }
     // עולים / יורדים מאחור
-    const out = o.phase === 'out', e = smooth(o.t / 1.1), m = out ? 1 - e : e, c = rel2(at, lx * m, -L - 0.75 + (0.75 + 1.5) * m), gy = k.ground(c.x, c.z);
+    const out = o.phase === 'out', e = smooth(o.t / 1.1), m = out ? 1 - e : e, c = rel2(at, lx * m, -L - 0.75 + (0.75 + L - lz) * m), gy = k.ground(c.x, c.z);
     o.x = c.x; o.z = c.z; o.h = out ? wrap(v.heading + Math.PI) : v.heading;
     if (e >= 1) { if (out) { o.phase = 'stood'; return { x: c.x, z: c.z, heading: o.h, state: 'stand' }; } if (o.phase === 'step') { o.phase = 'in'; return sitting; } }
-    return { x: c.x, y: gy + smooth(m * 1.6) * 0.62, z: c.z, heading: o.h, state: 'walk', speed: 1 };
+    return { x: c.x, y: gy + smooth(m * 1.6) * fl, z: c.z, heading: o.h, state: 'walk', speed: 1 };
   });
 }
 function backOut(k, id) { const o = BACK.get(id); if (o && o.phase === 'in') { o.phase = 'out'; o.t = 0; } }
@@ -992,14 +999,17 @@ function boarding(k, ids) {
 }
 // הדלתות האחוריות של האמבולנס נפתחות: שתי כנפיים ותא מואר, צמודים לרכב. on(false) — נסגרות ונעלמות
 function rearDoors(k) {
-  let g = null, L = null, R = null, want = 0, q = 0, vid = null;
+  let g = null, L = null, R = null, want = 0, q = 0, vid = null, real = null;
+  const swing = (a) => { try { k.V.setDoor(real, 'trunk', a); } catch { /* */ } };
+  k.onDispose(() => { if (real && q > 0) swing(0); });
   k.onDispose(() => { if (g) { g.removeFromParent(); g.traverse((o) => { if (o.userData.own) for (const x of o.userData.own) x.dispose(); }); } });
-  k.onFrame((dt) => { if (!g) return; q = clamp(q + Math.sign(want - q) * dt * 1.9, 0, 1); const e = ease(q); g.visible = q > 0.01; L.rotation.y = -e * 1.95; R.rotation.y = e * 1.95; });
+  k.onFrame((dt) => { if (!g && !real) return; const q0 = q; q = want > q ? Math.min(1, q + dt * 1.9) : Math.max(0, q - dt * 1.9); const e = ease(q); if (real) { if (q !== q0) swing(e); return; } g.visible = q > 0.01; L.rotation.y = -e * 1.95; R.rotation.y = e * 1.95; });
   return (on) => {
     want = on ? 1 : 0;
     const v = amb(k), o = v && k.V.object3d(v.id);
     if (!on || !o || vid === v.id) return;
     vid = v.id;
+    if (k.V.trunkOf && k.V.trunkOf(v.id)) { real = v.id; return; } // הדלתות של הרכב עצמו (r8-trunk)
     const sp = k.V.spec(v.type) || { len: 6, w: 2.1, h: 2.6 }, z = sp.len / 2 + 0.03, w = sp.w * 0.4, y0 = 0.62, h = Math.min(1.75, (sp.h || 2.5) - y0 - 0.25);
     g = new THREE.Group();
     const wing = (sx) => { const S = shapes(); S.box(w, h, 0.05, 0xf4f4f1, -sx * w / 2, h / 2, 0); S.box(w * 0.7, h * 0.36, 0.06, 0x26323b, -sx * w / 2, h * 0.7, 0); S.box(w, 0.1, 0.06, 0xc8312b, -sx * w / 2, h * 0.36, 0); const n = new THREE.Group(); n.add(S.mesh()); n.position.set(sx * w, y0, z + 0.03); g.add(n); return n; };

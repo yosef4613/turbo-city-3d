@@ -339,6 +339,7 @@ const haul = {
 void LEN;
 
 export default {
+  also: [{ x: 1036, z: 2477, r: 10, name: 'חניון המשאיות', sub: 'להתחיל משמרת הובלה' }], // shared/depots.js
   id: 'logistics', name: 'לוגיסטיקה', after: 'm09', lic: 'LIC-03', giver: 'yaakov', data: 'jobs/logistics.json',
   depot: { x: 1174, z: 2485.5, r: 9, name: 'לוגיסטיקה', sub: 'להתחיל הובלה' },
   desc: 'הובלות גדולות: סבב אספקה לחנויות, מטען כבד עם רצועות ורוורס מדויק לרציף', icon: 'truck', color: '#2d72b8',

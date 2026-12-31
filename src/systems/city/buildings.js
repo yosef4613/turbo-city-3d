@@ -92,7 +92,7 @@ const STYLE = {
 // בנייני ציון מטופלים ב-landmarks.js
 export const LANDMARK_STYLES = new Set(['garage', 'showroom', 'radio', 'civic', 'hospital', 'firehouse', 'mall', 'marina', 'terminal',
   'control_tower', 'stadium', 'lighthouse', 'gas', 'containers',
-  'skytower', 'skylobby', 'souk', 'twin', 'dome', 'wheel', 'synagogue', 'dealer', 'shul', 'aquarium']); // מגדל הרקיע, ביתן המבקרים, מבני השוק סביב האגם, התאומים, כיפת המוזיאון והגלגל — skytower/
+  'skytower', 'skylobby', 'souk', 'twin', 'dome', 'wheel', 'synagogue', 'dealer', 'shul', 'aquarium', 'depot']); // מגדל הרקיע, ביתן המבקרים, מבני השוק סביב האגם, התאומים, כיפת המוזיאון והגלגל — skytower/
 
 export function ringArea(p) {
   let a = 0;
@@ -255,7 +255,7 @@ export function* buildBuildingsSteps(world, env) {
     try {
       const info = buildOne(b, env); out.push(info);
       // הכניסות של מגדלים, משרדים ובנייני דירות: יש להן פנים (rooms/lobby.place.js)
-      const E = info && LOBBY[b.style] && entrancePose(info); if (E) (env.doorways || (env.doorways = [])).push({ bid: b.id, style: b.style, kind: LOBBY[b.style], shop: !!(b.use === 'mixed' || b.use === 'commercial' || b.use === 'hotel'), x: E.px, z: E.pz, y: info.y0, nx: E.nx, nz: E.nz, w: E.w, h: E.dh, deep: info.A && info.A.pilotis ? 1.5 : 0 });
+      const E = info && LOBBY[b.style] && entrancePose(info); if (E) (env.doorways || (env.doorways = [])).push({ bid: b.id, style: b.style, kind: LOBBY[b.style], shop: !!(b.use === 'mixed' || b.use === 'commercial' || b.use === 'hotel'), x: E.px, z: E.pz, y: info.y0, nx: E.nx, nz: E.nz, w: E.w, h: E.dh, deep: info.A && info.A.pilotis ? 1.5 : 0, top: info.roof === 'flat' && info.A && !(info.A.slant && info.ringTop.length === 4) ? { r: info.ringTop, y: info.roofY, hut: !!info.A.roofRoom, gear: b.style === 'glass' || b.style === 'office' } : null /* גג שאפשר לעמוד עליו (rooms/roofs.js) */ });
     } catch (e) { /* בניין פגום — מדלגים */ }
     yield;
   }

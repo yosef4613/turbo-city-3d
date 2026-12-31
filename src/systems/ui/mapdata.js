@@ -5,6 +5,7 @@
 import { heightAt } from '../../shared/terrain.js';
 import { railKind } from '../../shared/rail.js';
 import { palmDist } from '../../shared/palm.js';
+import { MAP8 } from '../../shared/north8.js';
 import { CRUISE_QUAY as CQ } from '../port/routes.js';
 
 export const CELL = 250;
@@ -19,6 +20,7 @@ export const POI_STYLE = {
   garage_turbo: { icon: 'wrench', tone: 'gold', big: true },
   player_home: { icon: 'home', tone: 'green', big: true }, // בית השחקן — "הבית שלי" (r3-home8; נוסף מ-home אחרי שהמפה נבנית)
   neighbor_home: { icon: 'key', tone: 'sand' }, // בית השכן — הבית של יוסף (r3-home8: כבר לא "הבית שלי")
+  truck_depot: { icon: 'crane', tone: 'orange' }, bus_depot: { icon: 'car', tone: 'gold' }, bus_platforms: { icon: 'car', tone: 'blue' }, // r9-depots
   mega_motors: { icon: 'garage', tone: 'steel' },
   car_dealer: { icon: 'car', tone: 'orange', big: true }, // סוכנות הרכב (r7-dealer): כאן קונים רכבים
   turbo_branch: { icon: 'wrench', tone: 'gold' }, // הסניף של טורבו (growth, שלב 3)
@@ -41,7 +43,7 @@ export const POI_STYLE = {
   marina: { icon: 'anchor', tone: 'teal' },
   cruise_terminal: { icon: 'anchor', tone: 'blue' },
   boat_shop: { icon: 'anchor', tone: 'gold', short: 'סירות' }, // r5-boats
-  port_gate: { icon: 'crane', tone: 'steel' },
+  port_gate: { icon: 'crane', tone: 'steel' }, import_lot: { icon: 'car', tone: 'blue' }, // מגרש היבוא (r9-import)
   port_containers: { icon: 'crane', tone: 'steel' },
   airport_terminal: { icon: 'plane', tone: 'blue' },
   airport_runway: { icon: 'plane', tone: 'steel' },
@@ -125,6 +127,7 @@ export function buildMap(world) {
   polyPath(M.sea, w.sea);
   polyPath(M.river, w.river);
   polyPath(M.river, w.north); // אגם הצפון (r8-north)
+  if (w.north8) { M.w8 = new Path2D(); polyPath(M.w8, w.north8); }
   polyPath(M.island, w.island);
   if (Array.isArray(w.palm)) { M.palm = new Path2D(); for (const p of w.palm) ringPath(M.palm, p); } // אי הדקל (r4-island) — איחוד, nonzero
 
@@ -178,6 +181,7 @@ export function buildMap(world) {
     if (!e.pts || e.pts.length < 2) continue;
     const [x0, z0, x1, z1] = bboxOf(e.pts), Bn = M.bounds;
     if (x0 - 40 < Bn[0]) Bn[0] = x0 - 40; if (z0 - 40 < Bn[1]) Bn[1] = z0 - 40; if (x1 + 40 > Bn[2]) Bn[2] = x1 + 40; if (z1 + 40 > Bn[3]) Bn[3] = z1 + 40;
+    if (e.story) { if (e.name) linePath(M.story || (M.story = new Path2D()), e.pts); continue; } // הדרך לכפר הנשר: במפה רק אחרי m37 (r8-ch8)
     for (let i = cellOf(x0); i <= cellOf(x1); i++) for (let j = cellOf(z0); j <= cellOf(z1); j++) {
       const c = cell(i, j);
       const cls = e.cls || 'street';
@@ -289,10 +293,16 @@ export const COLOR_NIGHT = { land: '#1c2b3c', sea: '#0d2350', shallow: '#1a4a78'
   d_downtown: '#2a3350', d_oldtown: '#2e3148', d_marina: '#2b344c', d_port_airport: '#2a3140', d_sports: '#1f3340', d_hills: '#2d3340', d_suburbs: '#1f3340', d_island: '#263a44', island: '#263a44',
   a_park: '#1e4038', a_plaza: '#46455a', a_sand: '#494658', a_airfield: '#1f3a40', a_runway: '#33384c', a_taxiway: '#3a4056', a_apron: '#454b62', a_yard: '#3e4358', a_site: '#3e4358', a_infield: '#1e4038', a_parking: '#383e54', a_pier: '#4a4650', a_breakwater: '#444a5c' };
 const CHUNK = 10; // משבצות בין עצירה לעצירה (כבישים, בניינים)
+// הדרך לכפר הנשר מעל המשבצות הצבעוניות, רק אחרי m37 (r8-ch8)
+function storyOver(g, M, cam, pal, opts) {
+  if (!MAP8.open || !M.story || opts.roads === false) return; const dpr = opts.dpr || 1;
+  g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.translate(cam.cx, cam.cy); g.rotate(cam.rot || 0); g.scale(cam.s, cam.s); g.translate(-cam.x, -cam.z);
+  if (M.w8) { g.fillStyle = opts.tiles.night ? '#1c55a0' : '#2b97c4'; g.fill(M.w8); } g.lineCap = g.lineJoin = 'round'; g.strokeStyle = pal.r_dirt || pal.r_lane || pal.r_street; g.lineWidth = Math.max(2 / cam.s, 7); g.stroke(M.story); g.restore();
+}
 // r8-map: opts.tiles — המפה הצבעונית: הבסיס ממשבצות מוכנות (map/tiles.js). עד שהן מוכנות — הציור הווקטורי, בצבעי COLOR_PAL
 export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
   cam.miss = 0;
-  if (opts.tiles && opts.tiles.usable) { yield* opts.tiles.paintSteps(g, cam, opts.dpr || 1, opts); return; }
+  if (opts.tiles && opts.tiles.usable) { yield* opts.tiles.paintSteps(g, cam, opts.dpr || 1, opts); storyOver(g, M, cam, pal, opts); return; }
   if (opts.tiles) cam.miss = 1;
   const dpr = opts.dpr || 1;
   const s = cam.s;
@@ -383,6 +393,7 @@ export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
     yield;
   }
   if (s < 0.12 && M.north && opts.roads !== false) { g.strokeStyle = pal.r_lane || pal.r_street; g.lineWidth = 1.5 * px; g.stroke(M.north); } // הדרך לצפון — גם כשרואים את כל המפה (r8-north)
+  if (MAP8.open && M.story && opts.roads !== false) { if (M.w8) { g.fillStyle = pal.river; g.fill(M.w8); } g.strokeStyle = pal.r_dirt || pal.r_lane || pal.r_street; g.lineWidth = Math.max(1.5 * px, widthOf('dirt')); g.stroke(M.story); }
   // גשרים — קו בהיר באמצע
   g.strokeStyle = pal.bridge;
   g.lineWidth = Math.max(2 * px, 4);

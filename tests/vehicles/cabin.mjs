@@ -32,13 +32,13 @@ for (const t of TYPES) {
   const on = c.frame({ grp, detail: d, lightM: new THREE.MeshBasicMaterial() }, { steer: 0.1, speed: 24, vmax: 57, rpm: 3000, redline: 6600 });
   const w = grp.children.find((o) => o.name === 'cockpit-wheel');
   // משאית: הקבינה מוזזת (mesh_car.js)
-  const off = i.kind === 'truck' ? (i.d.hood + i.d.ws + i.d.roof + 0.1 - i.d.L) / 2 : 0;
+  const off = i.kind === 'truck' ? (i.d.hood + i.d.ws + i.d.roof + 0.1 - i.d.L) / 2 + (i.d.pad || 0) : 0;
   const C = new THREE.Vector3(r.wheel[0], r.wheel[1], r.wheel[2] + off);
   if (!on || !w || C.clone().applyMatrix4(w.matrix).distanceTo(C) > 0.004) B.center.push(t);
   c.off();
   if (d.geometry !== G.detail || grp.children.length !== 1) B.back.push(t);
   const s = lookOf(t).seat, big = i.kind !== 'car' || i.h > 2.2;
-  const e = cabinEye(i, { x: s[0], y: Math.min(s[1] + (big ? 1.2 : 1.05), i.h - 0.12), z: s[2] + 0.1 + ((i.base || t) === 'tow' ? 0.5 : (i.base || t) === 'boxamb' ? 0.95 : 0) }, G.detail); // tow, boxamb: cabSeatD ב-specs.js — 1.5 ו-1.95 מ' מהחרטום
+  const e = cabinEye(i, { x: s[0], y: Math.min(s[1] + (big ? 1.2 : 1.05), i.h - 0.12), z: s[2] + 0.1 + (i.d.seat ? i.d.seat - 1 : (i.base || t) === 'tow' ? 0.5 : (i.base || t) === 'boxamb' ? 0.95 : 0) }, G.detail); // tow, boxamb: cabSeatD ב-specs.js — 1.5 ו-1.95 מ' מהחרטום
   if (e.y > i.h - 0.1 || e.z - C.z < 0.36) B.eye.push(`${t} ${(e.z - C.z).toFixed(2)}`);
 }
 ok(`${n} דגמים: צבעים תקינים`, B.nan);

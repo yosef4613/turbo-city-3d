@@ -7,6 +7,8 @@
 // הגובה: השטח הטבעי של העולם, ועליו רכס, גבעות נמוכות, שקע האגם, ורצועה מיושרת לאורך כל דרך (northLift).
 // הצירים: X מזרחה, Z דרומה.
 
+import { WAY, VILLAGE as V8, WATER as W8, edge8, inWater8, ring8, BRIDGE as B8 } from './north8.js'; // כפר הנשר (פרק 8, r8-ch8)
+
 export const NORTH = { x0: 1000, x1: 3000, z0: -1000, z1: 0, id: 'rural', name: 'הצפון' };
 // התחום שבו השטח משתנה: רחב מהאזור עצמו, כדי שהרכס ימשיך אל האופק ולא ייחתך בקו ישר
 const BX0 = 900, BX1 = 3400, BZ0 = -1500, BZ1 = -2;
@@ -26,6 +28,10 @@ export function lakeEdge(x, z) {
   const a = Math.atan2(dz, dx), k = 1 + 0.085 * Math.sin(a * 3 + 0.7) + 0.05 * Math.sin(a * 5 + 2.1) + 0.03 * Math.sin(a * 8 + 4);
   return (r / k - 1) * (r > 0.02 ? Math.sqrt((dx * dx * L.rx * L.rx + dz * dz * L.rz * L.rz) / (r * r)) : L.rz) * k;
 }
+/** מים בצפון: האגם הגדול, או האגם הצר שלפני כפר הנשר */
+export const inNorthWater = (x, z) => inLake(x, z) || inWater8(x, z);
+export const northLevel = (x, z) => (Math.abs(x - W8.x) < 160 && Math.abs(z - W8.z) < 46 ? W8.y : L.y);
+export const northWaterEdge = (x, z) => Math.min(lakeEdge(x, z), edge8(x, z));
 export const inLake = (x, z) => x > L.x - 200 && x < L.x + 200 && z > L.z - 140 && z < L.z + 140 && lakeEdge(x, z) < 0;
 /** קו המים כמצולע (n נקודות), off — מטרים החוצה */
 export function lakeRing(n = 72, off = 0) {
@@ -53,6 +59,8 @@ const CTRL = {
   rallyB: [[2746, -520], [2742, -580], [2700, -622], [2640, -634], [2584, -618], [2532, -628], [2492, -668], [2436, -694], [2376, -682], [2338, -640], [2318, -590], [2278, -552], [2226, -548], [2178, -566], [2136, -556], [2112, -516]],
   rallyC: [[2112, -516], [2120, -468], [2142, -420], [2150, -352]],
   woods: [[2112, -516], [2060, -532], [2000, -528], [1940, -540], [1896, -532], [1852, -540]],
+  // הדרכים של פרק 8 (north8.js): לא במפה עד סוף m37. הדרך הראשית מתחלקת בפיצולים, כדי שכל פיצול יהיה צומת
+  n8a: WAY.nesher.slice(0, 4), n8b: WAY.nesher.slice(3, 10), n8c: WAY.nesher.slice(9, 13), n8d: WAY.nesher.slice(12), n8t: WAY.trucks, n8x: WAY.dead2, n8y: WAY.dead3, n8k: WAY.bank,
 };
 function spline(P, step) {
   const out = [], n = P.length;
@@ -73,6 +81,8 @@ const DEF = [
   ['west', 'lane', 'רחוב הכפר', 0.06, 40], ['climb', 'lane', 'מעלה המצפה', 0.115, 36],
   ['access', 'dirt', 'שביל הזינוק', 0.08, 24], ['rallyA', 'dirt', 'מסלול הראלי', 0.14, 13], ['rallyB', 'dirt', 'מסלול הראלי', 0.14, 13], ['rallyC', 'dirt', 'מסלול הראלי', 0.14, 13],
   ['woods', 'dirt', 'דרך היער', 0.1, 20],
+  ['n8a', 'dirt', 'דרך הנשר', 0.11, 16], ['n8b', 'dirt', 'דרך הנשר', 0.12, 16], ['n8c', 'dirt', 'דרך הנשר', 0.12, 16], ['n8d', 'dirt', 'דרך הנשר', 0.11, 16],
+  ['n8t', 'dirt', 'הדרך הישנה', 0.12, 12], ['n8x', 'dirt', '', 0.14, 10], ['n8y', 'dirt', '', 0.14, 10], ['n8k', 'dirt', 'הדרך הישנה', 0.1, 10],
 ];
 export const NROADS = DEF.map(([id, cls, name, grade, soft]) => ({ id, cls, name, grade, soft, hw: cls === 'dirt' ? 3 : 3.5, pts: spline(CTRL[id], STEP) }));
 export const nroad = (id) => NROADS.find((r) => r.id === id);
@@ -83,6 +93,7 @@ export const PADS = [
   { id: 'lookout', x: 2050, z: -757, r: 17, b: 26 },
   { id: 'parking', x: 1838, z: -452, r: 15, b: 16 },
   { id: 'start', x: 2150, z: -352, r: 20, b: 26 },
+  { id: 'nesher', x: V8.x, z: V8.z, r: V8.r, b: 34 }, { id: 'works8', x: 1274, z: -885, r: 27, b: 20, as: 'nesher' }, { id: 'bank8', x: B8.x, z: B8.z0 + 7, r: 9, b: 12 },
 ];
 export const pad = (id) => PADS.find((p) => p.id === id);
 
@@ -130,6 +141,11 @@ function shape(x, z, h) {
     h += (shore - h) * t;
     if (le < 0) h = L.y - L.bed * sm(0, -42, le) - 0.05 * Math.min(8, -le);
   }
+  // האגם הצר של כפר הנשר
+  if (Math.abs(x - W8.x) < 230 && Math.abs(z - W8.z) < 110) {
+    const e = edge8(x, z);
+    if (e < 60) { h += (W8.y + (e > 0 ? 0.07 * e + 0.0012 * e * e : 0) - h) * sm(60, 14, e); if (e < 0) h = W8.y - W8.bed * sm(0, -16, e) - 0.05 * Math.min(8, -e); }
+  }
   return h;
 }
 
@@ -152,6 +168,7 @@ function build() {
   endY.set(key(NORTH_HUB), NB(NORTH_HUB[0], NORTH_HUB[1]));
   // המצפה: כמה שהשיפוע של העלייה מאפשר
   { const c = plans.find((q) => q.r.id === 'climb').P, a = endY.get(key(c[0])), k = key(c[c.length - 1]); endY.set(k, Math.min(endY.get(k), a + 0.092 * (c.length - 1) * STEP)); }
+  endY.set(key([V8.x, V8.z]), W8.y + 1.35); endY.set(key(WAY.trucks[WAY.trucks.length - 1]), W8.y + 0.95); endY.set(key(WAY.bank[2]), W8.y + 0.95); // כפר הנשר: נמוך, ליד המים
   for (const q of plans) {
     const { r, P, y, n } = q, S = [0];
     for (let i = 1; i < n; i++) S.push(S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
@@ -190,6 +207,7 @@ function build() {
     let best = 1e9; p.y = 0;
     for (const r of NROADS) r.pts.forEach((q, i) => { const d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d < best) { best = d; p.y = r.y[i]; } });
   }
+  for (const p of PADS) if (p.as) p.y = pad(p.as).y;
   // מגרשי הבתים: ישרים, בגובה השטח במרכז
   for (const h of HOUSES) { const y = northHeight(h.x, h.z, NB(h.x, h.z)); h.y = y; }
   HOUSE_ON = true;
@@ -218,7 +236,7 @@ function probe(x, z) {
 /** הגובה בצפון. h — הגובה הטבעי בנקודה (של שאר העולם) */
 export function northHeight(x, z, h) {
   if (!G && !building) build();
-  h = shape(x, z, h);
+  h = shape(x, z, h); const h0 = h;
   // (רחבות לפני הדרכים: הדרך נשארת בגובה שלה)
   for (let i = 0; i < PADS.length; i++) {
     const p = PADS[i], dx = x - p.x, dz = z - p.z, m = p.r + p.b, d2 = dx * dx + dz * dz;
@@ -230,6 +248,8 @@ export function northHeight(x, z, h) {
   }
   probe(x, z);
   if (strip[1] > 0) h += (strip[0] - h) * strip[1] * sm(0, -26, z);
+  // האגם הצר של כפר הנשר: הרחבות והדרך לא מרימות את הקרקעית. קודם היבשה נכנסה 8 מ' לתוך קו המים, והסירה של m40 נראתה שטה על השלג
+  if (Math.abs(x - W8.x) < 140 && Math.abs(z - W8.z) < 40) { const e = edge8(x, z); if (e < 0) h = h0 + (h - h0) * sm(-3.2, -0.6, e); }
   return h;
 }
 /** הרצועה של הדרך מחוץ לתחום (z בין ‎-2 ל-80): מחוברת לשטח הקיים — בלי שינוי */
@@ -325,8 +345,9 @@ export function forestAt(x, z) {
 }
 /** שטח שלא שותלים בו: דרכים (עם שוליים), רחבות, בתים, מים, קו הראייה מהמצפה */
 function blocked(x, z) {
-  if (lakeEdge(x, z) < 7) return true;
-  for (const p of PADS) if ((x - p.x) ** 2 + (z - p.z) ** 2 < (p.r + (p.id === 'square' ? 9 : 5)) ** 2) return true;
+  if (lakeEdge(x, z) < 7 || edge8(x, z) < 5) return true;
+  if (Math.abs(x - B8.x) < 14 && z > B8.z1 - 12 && z < B8.z0 + 12) return true; // הגשר של כפר הנשר
+  for (const p of PADS) if ((x - p.x) ** 2 + (z - p.z) ** 2 < (p.r + (p.id === 'square' ? 9 : p.id === 'nesher' ? 11 : 5)) ** 2) return true;
   for (const h of HOUSES) if ((x - h.x) ** 2 + (z - h.z) ** 2 < 14.5 ** 2) return true;
   if (inYard(x, z, 2.2)) return true;
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (northKind(x + a * 3.4, z + b * 3.4)) return true;
@@ -367,10 +388,10 @@ export function addNorth(world) {
   const roads = {};
   let nid = 0; for (const e of E) nid = Math.max(nid, e.id + 1);
   for (const r of NROADS) {
-    const P = r.pts, a = node(P[0]), b = node(P[P.length - 1], r.id === 'west' || r.id === 'climb' ? 'end' : null);
+    const P = r.pts, a = node(P[0]), b = node(P[P.length - 1], r.id === 'west' || r.id === 'climb' || /^n8[txyk]$/.test(r.id) ? 'end' : null);
     const pts = P.filter((_, i) => i % 2 === 0 || i === P.length - 1).map((p) => [r1(p[0]), r1(p[1])]);
     pts[0] = [a.x, a.z]; pts[pts.length - 1] = [b.x, b.z];
-    const e = { id: nid++, a: a.id, b: b.id, cls: r.cls, pts, lanesF: 1, lanesB: 1, name: r.name, bridge: false, north: true, ...(r.cls === 'dirt' ? { tag: 'offroad' } : {}) };
+    const e = { id: nid++, a: a.id, b: b.id, cls: r.cls, pts, lanesF: 1, lanesB: 1, name: r.name, bridge: false, north: true, ...(r.cls === 'dirt' ? { tag: 'offroad' } : {}), ...(r.id.startsWith('n8') ? { story: true } : {}) };
     E.push(e); roads[r.id] = e.id;
   }
   // הרובע: אותו מזהה וסגנון של "השדות והחורש" (כל המערכות מכירות אותו), עם שם משלו
@@ -402,6 +423,7 @@ export function addNorth(world) {
     }
   }
   if (world.water && !world.water.north) world.water.north = lakeRing(72).map((p) => [r1(p[0]), r1(p[1])]);
+  if (world.water && !world.water.north8) world.water.north8 = ring8(64).map((p) => [r1(p[0]), r1(p[1])]);
   world.north = { roads, houses, shop: houses[0] };
   return world;
 }
@@ -409,7 +431,8 @@ export function addNorth(world) {
 const hard = (x, z) => { const k = northKind(x, z); return k > 0 && k < 5; };
 export const northOccupied = (x, z, padW = 1) => {
   if (hard(x, z) || hard(x + padW, z) || hard(x - padW, z) || hard(x, z + padW) || hard(x, z - padW)) return true;
-  if (inLake(x, z) || inYard(x, z, 0.5)) return true;
+  if (inNorthWater(x, z) || inYard(x, z, 0.5)) return true;
+  if ((x - V8.x) ** 2 + (z - V8.z) ** 2 < (V8.r + 4) ** 2 || (x - 1274) ** 2 + (z + 885) ** 2 < 29 * 29) return true; // כפר הנשר והתעלות של הטחנה
   if (z > LOOK.z - 4 && (x - LOOK.x) ** 2 + (z - LOOK.z) ** 2 < 44 * 44) return true; // המדרון שמתחת למצפה: בלי מדפי סלע שבולטים ממנו
   for (const h of HOUSES) { const dx = x - h.x, dz = z - h.z, c = Math.cos(h.a), s = Math.sin(h.a); if (Math.abs(dx * c + dz * s) < h.w / 2 + 1.6 + padW && Math.abs(dx * s - dz * c) < h.d / 2 + 3 + padW) return true; }
   return false;

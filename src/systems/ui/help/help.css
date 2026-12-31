@@ -136,3 +136,6 @@
 
 /* r5-careers: המדים של העבודות יושבים באותה פינה כמו כרטיס ההוראות — מוסתרים כל עוד הכרטיס / מסך F1 פתוח */
 body.tc-brief :is(.tc-bus, .tc-wh, .tc-crr, .tc-lic, .tc-dlv, .tc-taxi), body.tc-cover :is(.tc-bus, .tc-wh, .tc-crr, .tc-lic, .tc-dlv, .tc-taxi, .tc-tw, .tc-port) { opacity: 0 !important; }
+
+/* הכרטיס פתוח: הכתובית מימין לו ולא מתחתיו (בחלון קטן הוא כיסה את סוף השורה) */
+body.tc-brief .tcui:not([data-hud='cine']):not(.siding) .subs { left: 440px; right: 310px; width: auto; transform: none; }

@@ -126,6 +126,8 @@ export function createGeo(cap = 60000) {
   }
   return {
     quad, box, cyl, rod, ball, torus, rgb,
+    /** משולשים מוכנים: n קודקודים, fn(i, put) */
+    soup(n, fn) { grow(n); const q = nv; for (let i = 0; i < n; i++) fn(i, v); for (let i = 0; i < n; i += 3) tri(q + i, q + i + 1, q + i + 2); },
     /** מערכת מקומית: (x, y, z) וסיבוב r סביב y (r חיובי — כמו rotation.y של three) */
     push(x = 0, y = 0, z = 0, r = 0) {
       stack.push(T);

@@ -9,9 +9,10 @@ import fs from 'node:fs';
 const [mode, ...a] = process.argv.slice(2);
 const arg = (k, d) => (a.includes(k) ? a[a.indexOf(k) + 1] : d);
 // [x, z, heading]: ברגל, במקום שרואים ממנו את מה שבודקים. home — הדלת של הבית הנוכחי
-const SPOTS = { square: [1961, 1720.6, 6.224], market: [1335, 1832, 0.151], dealer: [1572.7, 2380.1, 2.686], farm: [1880.2, 93, 3.07], farmyard: [1882.9, 133.5, 3.07], funroad: [905, 1486, -1.57], funpark: [868, 1478, -0.6], palm: null, mall: [2260.1, 1142.8, 3.083], home: null, hills: null };
-const FARM = { pens: [1908.9, 263.3, 3.07], field: [1835, 207, 1.5], ride: [1835, 207, 1.5] }; // (r8-herd) בין המכלאות, בשדה, ורכיבה על סוס בשדה (בבנייה בלי סוס — אופניים). רק עם ‎--only
-const POI = { port: 'port_containers', gate: 'port_gate', bridge: 'river_bridge_suspension', islebridge: 'island_bridge', promenade: 'promenade', marina: 'marina', airport: 'airport_terminal', sky: 'city_square' }; // על הכביש הקרוב (רק עם ‎--only)
+const SPOTS = { apron: [1850, 3512, 0], square: [1961, 1720.6, 6.224], market: [1335, 1832, 0.151], dealer: [1572.7, 2380.1, 2.686], farm: [1880.2, 93, 3.07], farmyard: [1882.9, 133.5, 3.07], portroad: [1303, 2935, 1.57], portgate: [1406, 2804, 3.3], importlot: [1393, 2866, 2.9], funroad: [905, 1486, -1.57], funpark: [868, 1478, -0.6], palm: null, mall: [2260.1, 1142.8, 3.083], home: null, hills: null,
+  village: [1372, -932, 4.1], villagesnow: [1372, -932, 4.1], runway: [2640, 3478, 1.571], overvillage: [1372, -932, 4.1] }; // כפר הנשר (r8-ch8): ביום, בשלג, המסלול של m39, והכפר מהמטוס בשלג
+const FARM = { pens: [1908.9, 263.3, 3.07], field: [1835, 207, 1.5], ride: [1835, 207, 1.5], garage: [1413, 2174, 2.9], gbranch: [2680, 1385, -1.957], gyard: [1655, 2974, -2.467] }; // garage/gbranch/gyard: מוסך טורבו, הסניף ליד בית החולים והמתחם הגדול — עם ‎--stage 5 (r8-rooms) // (r8-herd) בין המכלאות, בשדה, ורכיבה על סוס בשדה (בבנייה בלי סוס — אופניים). רק עם ‎--only
+const POI = { port: 'port_containers', gate: 'port_gate', bridge: 'river_bridge_suspension', islebridge: 'island_bridge', promenade: 'promenade', marina: 'marina', hospital: 'hospital', airport: 'airport_terminal', sky: 'city_square' }; // על הכביש הקרוב (רק עם ‎--only)
 if (mode === 'run') {
   const { chromium } = await import('playwright'); const { serve } = await import('../../tools/serve.mjs');
   const [dist, label, q, out] = a, server = await serve(dist, 0), only = arg('--only', Object.keys(SPOTS).join(',')).split(',');
@@ -30,12 +31,15 @@ if (mode === 'run') {
   await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
   const rec = { label, q, load: (Date.now() - t0) / 1000, spots: {} };
   rec.initMs = await page.evaluate(() => { const l = window.__TC3D.loadTimes(); return l && { ...l.sys }; });
+  if (arg('--stage')) await page.evaluate(async (n) => { const T = window.__TC3D; for (let i = 0; i < 40; i++) { T.stepOnly(10); await new Promise((r) => setTimeout(r, 25)); } T.api('growth').setStage(n); T.stepOnly(30); }, +arg('--stage'));
   for (const id of only) rec.spots[id] = await page.evaluate(async ({ id, at, poi, DRAW }) => {
     const T = window.__TC3D, A = (s) => T.api(s), R = A('render'), ren = R.renderer(), gl = ren.getContext(), W = A('world'), P = A('player');
     if (id === 'home') { const d = A('home').info().door; at = [d.x, d.z, d.heading ?? 0]; }
     if (poi) { const p = W.poi(poi), n = A('city').nearestRoad(p.x, p.z, 400) || p; at = [n.x, n.z, n.heading || 0]; }
     if (id === 'palm') { const p = W.poi('palm_hotel') || W.data().poi.find((q) => /palm/.test(q.id)); at = [p.x, p.z, p.heading || 0]; }
     T.input.clear(); window.__ND = 1; P.teleport(at[0], at[1], at[2]);
+    if (/village/.test(id)) { for (const f of ['north_road', 'village_lit', 'north_open', 'north_stoves', 'north_bridge', 'north_gifts', 'north_bell']) A('missions').setFlag(f, true); if (id !== 'village') { R.setWeather('snow', 0); if (R.holdSnow) R.holdSnow(1, 0); } }
+    if (id === 'overvillage') R.setCameraOverride({ x: at[0] + 190, y: 120, z: at[1] + 110, lx: 1330, ly: 16, lz: -905, fov: 60 });
     if (id === 'sky') R.setCameraOverride({ x: at[0] - 320, y: 210, z: at[1] + 420, lx: at[0], ly: 30, lz: at[1], fov: 60 }); // כמו מהמטוס, מעל המרכז
     if (id === 'ride') { const V = A('vehicles'), v = V.spawn((V.types() || []).includes('horse') ? 'horse' : 'bicycle', { x: at[0], z: at[1], heading: at[2] }, { driver: 'none' }); T.stepOnly(2); P.enter(v, true); T.input.hold('up'); T.input.hold('boost'); }
     const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -55,7 +59,7 @@ if (mode === 'run') {
     Object.assign(o, { calls: c, tris: t, programs: ren.info.programs.length, geos: ren.info.memory.geometries, tex: ren.info.memory.textures });
     window.__ND = 0;
     if (DRAW) { const px = new Uint8Array(4), sync = () => { gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; const d = []; for (let i = 0; i < 4; i++) { T.render(); } sync(); for (let i = 0; i < 6; i++) { const q = performance.now(); T.render(); T.render(); sync(); d.push((performance.now() - q) / 2); } o.draw = d.sort((x, y) => x - y)[2]; }
-    if (id === 'sky') R.setCameraOverride(null);
+    if (id === 'sky' || id === 'overvillage') R.setCameraOverride(null);
     if (window.gc) { window.gc(); window.gc(); } o.heap = performance.memory.usedJSHeapSize / 1048576; let b = 0; for (const v of window.__B.values()) b += v; o.buf = b / 1048576;
     return o;
   }, { id, at: SPOTS[id] || FARM[id], poi: { ...POI, hills: 'hills_lookout' }[id], DRAW: a.includes('--draw') });

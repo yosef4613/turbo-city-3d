@@ -7,7 +7,7 @@
 // מה שרואים (המתדלק, הצינור) — fuel_view.js, נטען רק ליד תחנה. המד — ui/hud/speedo.js (economy.fuel()).
 export const PER_PCT = 4, CAN_PRICE = 120, CAN_PCT = 15, FLOOR = 6, LOW = 15;
 const PER_M = 0.0035, LIMP = 5.6, RATE = 14; // % למטר · מ"ש · % לשנייה בתדלוק
-const NONE = new Set(['bicycle', 'horse']), EV = /^ev|electric/;
+const NONE = new Set(['bicycle', 'horse']), EV = /^ev|electric|^tuk$/;
 const HEAVY = { truck: 1.7, bus: 1.7 };
 
 export function createFuel(ctx, H) {
@@ -42,7 +42,7 @@ export function createFuel(ctx, H) {
   function findSites() {
     const d = call('world', 'data'); if (!d || !Array.isArray(d.buildings)) return [];
     const out = [];
-    for (let n = 1; n <= 4; n++) {
+    for (let n = 1; n <= 5; n++) {
       const p = call('world', 'poi', 'gas_station_' + n), b = p && d.buildings.find((q) => q.poi === 'gas_station_' + n);
       if (b) out.push({ n, poly: b.poly, name: p.name, x: p.x, z: p.z });
     }

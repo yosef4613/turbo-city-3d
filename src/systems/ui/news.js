@@ -3,7 +3,7 @@
 //   שורה: { d: יום, t: 'HH:MM', k: סוג, h: כותרת, s: שורה אחת, x?: מפתח — שורה חדשה באותו מפתח מחליפה את הישנה (מזג אוויר, אותה אונייה) }
 //   news.due(can) — המבזק הגדול שמחכה, כשמותר להציג (ui/index.js שואל 10 פעמים בשנייה, ורק כשיש מבזק מחכה)
 const MAX = 30, WAIT = 150000; // מבזק שלא הייתה לו הזדמנות 2.5 דקות — נשאר ברשימה בלבד
-export const KINDS = { story: ['הסיפור', 'missions'], race: ['מירוצים', 'flag'], fish: ['דיג', 'fish'], biz: ['עסקים', 'shop'], port: ['הנמל', 'anchor'], weather: ['מזג האוויר', 'eye'], police: ['משטרה', 'badge'], fire: ['כבאות', 'fire'], home: ['הבית', 'home'] };
+export const KINDS = { sky: ['השמיים', 'plane'], story: ['הסיפור', 'missions'], race: ['מירוצים', 'flag'], fish: ['דיג', 'fish'], biz: ['עסקים', 'shop'], port: ['הנמל', 'anchor'], weather: ['מזג האוויר', 'eye'], police: ['משטרה', 'badge'], fire: ['כבאות', 'fire'], home: ['הבית', 'home'] };
 const nis = (n) => '₪' + new Intl.NumberFormat('he-IL').format(Math.round(n || 0));
 /** 83.4 → "1:23.4" */
 export const lap = (s) => { const n = Math.round(s * 10) / 10, m = Math.floor(n / 60); return `\u200e${m}:${(n - m * 60).toFixed(1).padStart(4, '0')}`; };
@@ -57,6 +57,11 @@ export function createNews({ api, on, clock, names, changed }) {
   on('season:changed', (e) => { const q = e && SEASON[e.id]; if (q) add('weather', q[0], q[1], { x: 'season', big: true }); });
   on('police:escaped', (e) => { if (!e || (e.prev || 0) >= 2) add('police', 'המרדף נגמר בלי מעצר', 'המשטרה איבדה את הרכב. הכבישים פתוחים'); });
   on('police:busted', (e) => { add('police', 'נהג נעצר אחרי מרדף', e && e.fine ? `הקנס: ${nis(e.fine)}` : ''); });
+  // השמיים (r9-sky): קפיצה ראשונה, גג, מדליות, ספינת האוויר, כדור משלו
+  on('sky:done', (e) => { if (!e) return; const n = ((api('sky', 'info') || {}).n || {}).jumps || 0; if (n === 1) add('sky', 'יוסף מצוות טורבו צנח בפעם הראשונה', 'נחשון, מדריך הצניחה: "נחיתה יפה, וחיוך גדול"', { big: true }); else if (e.kind === 'roof') add('sky', 'צנחן נחת על גג באמצע העיר', 'הדיירים הציעו לו כוס מים, והוא ירד במדרגות', { x: 'sky:roof' }); });
+  on('sky:challenge', (e) => { if (e && e.best && e.medal) add('sky', `${e.name}: מדליית ${['', 'ארד', 'כסף', 'זהב'][e.medal]} לצוות טורבו`, e.text, { big: e.medal === 3 }); });
+  on('sky:tour', (e) => { if (e && e.trips === 1) add('sky', '"רוח טורבו" השלימה סיבוב מעל העיר', 'הנוסעים עמדו על רצפת הזכוכית, ורובם גם הסתכלו למטה'); });
+  on('sky:bought', (e) => { if (e && e.what === 'balloon') add('sky', 'כדור פורח חדש בשמי העיר', 'הוא שייך לצוות טורבו, ומחכה בשדה ליד החווה'); });
   // שריפה (traffic/fire.js): שלוש ידיעות — פרצה, הכבאים בפעולה, כובתה ומה הייתה הסיבה
   on('scene:event', (e) => {
     if (!e || e.kind !== 'fire') return;
@@ -72,6 +77,6 @@ export function createNews({ api, on, clock, names, changed }) {
     get waiting() { return !!S.big; },
     due(can) { const b = S.big; if (!b) return null; if (performance.now() - b.t0 > WAIT) { S.big = null; return null; } if (!can()) return null; S.big = null; return b.row; },
     save: () => ({ rows: S.rows.slice(), best: { ...S.best }, unread: S.unread }),
-    load(q) { S.rows = Array.isArray(q && q.rows) ? q.rows.filter((r) => r && typeof r.h === 'string').slice(0, MAX) : []; S.best = { ...((q && q.best) || {}) }; S.unread = Math.min(S.rows.length, (q && q.unread) | 0); S.big = null; },
+    load(q) { S.rows = Array.isArray(q && q.rows) ? q.rows.filter((r) => r && typeof r.h === 'string' && KINDS[r.k]).slice(0, MAX) : []; S.best = { ...((q && q.best) || {}) }; S.unread = Math.min(S.rows.length, (q && q.unread) | 0); S.big = null; },
   };
 }

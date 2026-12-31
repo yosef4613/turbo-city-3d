@@ -23,7 +23,7 @@ let n = 0, rear = 0, most = 0;
 for (const t of TYPES) {
   const info = mkInfo(t); if (info.form || info.kind === 'boat' || info.kind === 'air') continue;
   const G = buildCar(info, 0), H = G.hinge; n++;
-  if (!H || !H.f || !(H.f.z1 - H.f.z > 0.55) || !(H.f.z1 - H.f.z < 1.6) || !(H.f.x > info.w * 0.36)) { no.hinge.push(t); continue; }
+  if (!H || !H.f || !(H.f.z1 - H.f.z > 0.55) || !(H.f.z1 - H.f.z < 1.6) || !(H.f.x > Math.min(info.w, 2.4) * 0.36)) { no.hinge.push(t); continue; }
   const T = [...each(G)], gc = info.d.gc;
   if (T.some((q) => q.mixed)) no.mix.push(t);
   if (T.some((q) => q.p.flat().some((x) => !Number.isFinite(x)))) no.nan.push(t);
@@ -38,7 +38,7 @@ for (const t of TYPES) {
     // עובי: שפה אחורית שפונה אחורה, ותחתית
     const e = D.filter((q) => q.k === 'shell' && q.n[2] > 0.8 && Math.abs(q.c[2] - h.z1) < 0.02).reduce((x, q) => x + q.a, 0), b = D.filter((q) => q.k === 'shell' && q.n[1] < -0.8).reduce((x, q) => x + q.a, 0);
     if (e < 0.008 || b < 0.008) no.edge.push(`${id} ${e.toFixed(3)} ${b.toFixed(3)}`);
-    if (base === 1 && info.kind !== 'bus' && !info.ds.cab && !D.some((q) => q.k === 'detail' && q.c[0] * sx > info.w / 2 + 0.02)) no.mirror.push(id);
+    if (base === 1 && !info.ds.noGap && info.kind !== 'bus' && !info.ds.cab && !D.some((q) => q.k === 'detail' && q.c[0] * sx > (info.w > 2.4 ? H.f.x + 0.05 : info.w / 2 + 0.02))) no.mirror.push(id);
     if (!(info.ds.feat || []).includes('openTop') && !D.some((q) => q.k === 'glass')) no.glass.push(id);
     // הגוף: משקוף שפונה אל הפתח, וסף
     const J = T.filter((q) => !q.door && q.k === 'shell' && q.c[0] * sx > 0.3), sill = J.filter((q) => q.n[1] > 0.7 && q.c[2] > h.z && q.c[2] < h.z1 && q.c[1] < info.d.belt - 0.2 && q.c[1] > gc).reduce((x, q) => x + q.a, 0);

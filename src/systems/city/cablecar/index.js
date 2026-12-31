@@ -39,6 +39,9 @@ export function withCablecar(lm, { world, env, ctx }) {
   const S = { mode: 'idle', simT: 41, ticket: null, rider: -1, from: null, to: null, tMode: 0, ff: false, yaw: 0, pitch: 0, tele: 0, rides: 0, spent: 0, toast: 0, ptxt: '', lastNear: null, waitCalc: -1e9, waitSec: 0, arrT: 0 };
   const _pos = {}, _eye = new THREE.Vector3(), _look = new THREE.Vector3();
   let render = null;
+  // משימה שנוסעת בקרון (m43): rate — מהירות הקו (0 — עומד) · quiet — בלי הנחיות ובלי דילוג · cam: false — המצלמה של המשימה ·
+  // eye [ימינה, למעלה, אחורה] — איפה העיניים בתוך הקרון · sway {x, z} — נדנוד נוסף, ברדיאנים. null — נסיעה רגילה
+  let D = null;
   const camOverride = (p) => { if (!render) render = api('render'); try { render && render.setCameraOverride(p); } catch (e) { /* */ } };
 
   const open = () => plan.isOpen(ctx.clock ? ctx.clock.tod : 12);
@@ -77,6 +80,7 @@ export function withCablecar(lm, { world, env, ctx }) {
   let back = null; // הכרטיס מהשמירה, עד core:loaded
 
   function abort(why) {
+    D = null;
     S.mode = 'idle'; S.ticket = null; S.rider = -1; S.ff = false;
     if (cabins) cabins.state.riderCabin = -1;
     call('player', 'setControlEnabled', true);
@@ -128,7 +132,7 @@ export function withCablecar(lm, { world, env, ctx }) {
     call('player', 'setControlEnabled', true);
     camOverride(null);
     if (cabins) cabins.state.riderCabin = -1;
-    S.mode = 'idle'; S.rider = -1; S.rides++;
+    S.mode = 'idle'; S.rider = -1; S.rides++; D = null;
     prompt(null);
     ctx.emit('cablecar:arrived', { at: S.to, rides: S.rides });
     toast(S.to === 'top' ? 'הגעת לתצפית בגבעות — כל העיר לרגליך' : 'הגעת לפארק העיר', 'pin', 3600);
@@ -136,7 +140,7 @@ export function withCablecar(lm, { world, env, ctx }) {
 
   // ---------------- בכל צעד ----------------
   function step(dt) {
-    const mult = S.mode === 'riding' && S.ff ? 9 : 1;
+    const mult = S.mode !== 'riding' ? 1 : D ? D.rate * (S.ff ? 9 : 1) : S.ff ? 9 : 1;
     S.simT += dt * mult;
     if (!cabins) return;
     // מיקומי הקרונות — מעודכנים גם כשלא מצוירים (חלון העלייה תלוי בהם) כשהשחקן בקרבת תחנה או בנסיעה
@@ -166,6 +170,7 @@ export function withCablecar(lm, { world, env, ctx }) {
     if (S.ticket && S.simT - S.ticket.t > 300) S.ticket = null; // הכרטיס תקף 5 דקות
     if (ns && ns.inZone && mode === 'drive' && open() && Math.abs(p.speed || 0) < 8) { prompt({ keys: [keyLabel('use')], text: 'לרדת מהרכב ולנסוע ברכבל', sub: `כרטיס ₪${FARE} · הרכב מחכה כאן` }); return; }
     if (!ns || !ns.inZone || mode !== 'foot') { if (S.ptxt) prompt(null); return; }
+    if (call('player', 'controlEnabled') === false) { if (S.ptxt) prompt(null); return; } // באמצע שיחה: F מדלג על שורה, ולא קונה כרטיס
     const k = ns.k;
     if (!open()) { prompt({ keys: [], text: 'הרכבל סגור', sub: 'פתוח 06:00–24:00' }); return; }
     if (S.ticket) {
@@ -206,7 +211,7 @@ export function withCablecar(lm, { world, env, ctx }) {
     // הדמות עוקבת (לא נראית) — המפה, ה-GPS והשכנים רואים את המיקום
     if ((S.tele -= dt) <= 0) { S.tele = 0.2; call('player', 'teleport', pose.x, pose.z, pose.heading); }
     // לדלג — מהר פי 9 עד שמתקרבים לתחנה
-    if (pose.a > 70 || pose.st !== S.to) {
+    if (D && D.quiet) { S.ff = false; if (S.ptxt) prompt(null); } else if (pose.a > 70 || pose.st !== S.to) {
       if (S.tMode > 3) prompt({ keys: [keyLabel('action')], text: S.ff ? 'לחזור למהירות רגילה' : 'לדלג אל התחנה', sub: 'A / D וחצים — להסתכל סביב' });
       if (S.tMode > 3 && inp.pressed('action')) S.ff = !S.ff;
     } else { S.ff = false; }
@@ -229,11 +234,13 @@ export function withCablecar(lm, { world, env, ctx }) {
   // ---------------- בכל פריים: קרונות ומצלמה ----------------
   const prevFrame = lm.frame, prevStep = lm.step;
   lm.step = function (dt) { if (prevStep) prevStep.call(lm, dt); try { step(dt); } catch (e) { warn('צעד — ' + (e && e.message)); if (S.mode !== 'idle') abort('error'); } };
+  const NOEYE = [0, 0, 0];
   const camPose = (pose, k) => {
     // עיניים בתוך הקרון (בגובה ישיבה/עמידה), מביטים בכיוון הנסיעה + הסטה של השחקן
     const sw = Math.sin(S.simT * 0.9 + S.rider * 1.7) * 0.016;
     const hx = pose.hx, hz = pose.hz;
-    _eye.set(pose.x + hx * 0.0, pose.y - 2.28 + Math.sin(S.simT * 1.3) * 0.015, pose.z + hz * 0.0);
+    const e = (D && D.eye) || NOEYE, sx = D ? e[0] + 2.28 * D.sway.z : 0, sz = D ? e[2] - 2.28 * D.sway.x : 0;
+    _eye.set(pose.x - hz * sx - hx * sz, pose.y - 2.28 + e[1] + Math.sin(S.simT * 1.3) * 0.015, pose.z + hx * sx - hz * sz);
     const yaw = Math.atan2(hx, -hz) + S.yaw;
     const pitch = -0.1 + clamp(pose.slope || 0, -0.5, 0.5) * 0.5 + S.pitch + sw;
     _look.set(_eye.x + Math.sin(yaw) * Math.cos(pitch) * 60, _eye.y + Math.sin(pitch) * 60, _eye.z - Math.cos(yaw) * Math.cos(pitch) * 60);
@@ -243,8 +250,9 @@ export function withCablecar(lm, { world, env, ctx }) {
   lm.frame = function (night, t, cam, ...rest) {
     if (prevFrame) prevFrame.call(lm, night, t, cam, ...rest);
     if (!cabins) return;
+    cabins.state.sway = D ? D.sway : null;
     cabins.update(S.simT, cam, S.mode !== 'idle');
-    if ((S.mode === 'riding' || S.mode === 'exiting' || S.mode === 'boarding') && S.rider >= 0) {
+    if (D && D.cam === false && S.mode === 'riding') { if (!D.off) { D.off = true; camOverride(null); } } else if ((S.mode === 'riding' || S.mode === 'exiting' || S.mode === 'boarding') && S.rider >= 0) {
       const pose = cabins.poses[S.rider];
       let c = camPose(pose);
       if (S.mode === 'boarding' && S.cam0) { // מעבר חלק מהמצלמה הרגילה אל תוך הקרון
@@ -270,6 +278,20 @@ export function withCablecar(lm, { world, env, ctx }) {
     look: (yaw, pitch) => { S.yaw = yaw || 0; S.pitch = pitch || 0; },
     exit: () => { if (S.mode === 'riding') { const pose = cabins.poses[S.rider]; startExit(pose); return true; } return false; },
     abort,
+    /** משימה: ראו D למעלה. מחזיר את העצם, ומשנים אותו ישר */
+    drive(o) { D = o ? { rate: 1, quiet: false, cam: true, eye: null, off: false, ...o, sway: { x: 0, z: 0, ...(o.sway || {}) } } : null; return D; },
+    /** להתחיל בתוך קרון, d מטרים מהתחנה k (המשימה מחשיכה את המסך) */
+    rideAt(k, d) {
+      if (!cabins || !stations[k]) return false; if (S.mode !== 'idle') abort('mission');
+      capi.passAt(k, d); startBoarding(k, 0); S.mode = 'riding'; call('player', 'setHidden', true); plan.cabinAt(0, S.simT, cabins.poses[0]); return true;
+    },
+    /** מזיז את שעון הקו כך שקרון (הראשון) נמצא עכשיו d מטרים מהתחנה k — לצילום, או לפני rideAt */
+    passAt(k, d) {
+      const at = (k === 'top' ? 0 : plan.L + plan.arc) + d; let lo = 0, hi = plan.ttot;
+      for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (plan.dOfTau(m) < at) lo = m; else hi = m; }
+      S.simT = lo + plan.ttot; return S.simT;
+    },
+    pose: () => (S.rider >= 0 && cabins ? cabins.poses[S.rider] : null),
     stations: () => ({ top: { x: plan.top.x, z: plan.top.z, floor: plan.top.floor, door: { ...plan.frontDoor(plan.top), heading: (plan.top.heading + Math.PI) % (Math.PI * 2) } }, bottom: { x: plan.bottom.x, z: plan.bottom.z, floor: plan.bottom.floor, door: { ...plan.frontDoor(plan.bottom), heading: (plan.bottom.heading + Math.PI) % (Math.PI * 2) } } }),
     /** שמירה באמצע נסיעה: איפה עומדים אחרי הטעינה — ליד הדלת של התחנה שממנה יצאו */
     saveSpot: () => { if (S.mode === 'idle') return null; const p = stations[S.from].W(10, 6.4); return { x: p[0], z: p[1], heading: plan[S.from].heading }; },

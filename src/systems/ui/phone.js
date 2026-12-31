@@ -26,6 +26,7 @@ export const APPS = [
   { id: 'business', name: 'נכסים', icon: 'shop', c: '#c24f86' },
   { id: 'stuff', name: 'הדברים שלי', icon: 'briefcase', c: '#c9862e' }, // apps/stuff.js: כל מה שקנית ויש לך
   { id: 'goals', name: 'הישגים', icon: 'medal', c: '#d6b12f', when: (U) => (U.api('goals', 'count') || {}).n > 0 }, // r8-goals (apps/goals.js): הישגים, מקצועות וכמה עשיתי
+  { id: 'escape', name: 'חדרי בריחה', icon: 'key', c: '#8a2f3f', when: (U) => !!U.escapeHall, go: (U) => U.escapeHall() }, // r9: מסך מלא (systems/escape/hall.js)
   { id: 'flights', name: 'טיסות', icon: 'plane', c: '#3f7fd8' },     // לוח הטיסות של השדה (apps/flights.js)
   { id: 'house', name: 'הבית', icon: 'home', c: '#3f9a6a' }, // r3-home8: בית השחקן — רמות, קנייה, הצצה (apps/house.js)
   { id: 'farm', name: 'החווה', icon: 'flower', c: '#5c9a3c', when: (U) => !!U.api('farm', 'info') }, // r7-farm: מההתחלה, כדי שאפשר יהיה למצוא את החווה (apps/farm.js)
@@ -36,6 +37,7 @@ export const APPS = [
   { id: 'save', name: 'שמירה', icon: 'save', c: '#4aa86a' },
   { id: 'settings', name: 'הגדרות', icon: 'gear', c: '#7d8c99' },
   { id: 'fish', name: 'יומן דגים', icon: 'fish', c: '#1b8fb8', when: (U) => !!U.api('fishing', 'journal') }, // הדיג הגדול (fishing/life/app.js)
+  { id: 'map9', name: 'המפה שלנו', icon: 'map', c: '#7fae52', when: (U) => { const m = U.api('missions', 'map9Info'); return !!(m && m.on); } }, // פרק 9 (apps/map9.js)
   // יומן רב־החובל (apps/journal.js) — רק אחרי שנפתח (m11)
   { id: 'journal', name: 'יומן', icon: 'book', c: '#b8874a', when: (U) => { const j = U.api('missions', 'journal'); return !!(j && j.on); } },
 ];
@@ -137,7 +139,7 @@ export function createPhone(U) {
     render();
   }
   function home() { if (P.call && P.call.live) return; P.stack = []; P.app = 'home'; P.viewArgs = { app: 'home' }; render(); }
-  function openApp(id, args = {}) { if (P.viewArgs) P.viewArgs.focus = id; show({ app: id, ...args }); }
+  function openApp(id, args = {}) { const own = APPS.find((a) => a.id === id && a.go); if (own) { close(); own.go(U); return; } if (P.viewArgs) P.viewArgs.focus = id; show({ app: id, ...args }); }
   const refresh = () => { if (!P.open || P.call) return; clearTimeout(P.refreshT); P.refreshT = setTimeout(() => { if (P.open && !P.call) render(); }, 60); };
 
   // ===== רכיבים =====
@@ -556,7 +558,7 @@ export function createPhone(U) {
     if (app && app !== 'home' && app !== 'call') { P.stack = [{ app: 'home' }]; P.app = app; P.viewArgs = { app }; render(); U.emit('ui:phone-app', { app }); }
     // פתיחה מחדש: תמיד מסך הבית, מצויר מחדש ועם מיקוד במקלדת (גם כשיש שיחה — המסך שמתחת לשיחה)
     // שיחה נכנסת שפותחת את הטלפון: כרטיס השיחה מכסה את כל המסך. מסך הבית מצויר רק אם הטלפון נשאר פתוח אחריה (settle)
-    else if (!was && app === 'call') { resetHome(); body.replaceChildren(); P.bare = true; }
+    else if (!was && app === 'call') { resetHome(); body.replaceChildren(); P.bare = true; shape('call'); /* אחרי המוסך הטלפון נשאר רחב, וכיסה את הכתובית */ }
     else if (!was || app === 'home' || !P.viewArgs) { resetHome(); render(); }
     return true;
   }

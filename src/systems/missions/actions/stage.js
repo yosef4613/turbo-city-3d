@@ -9,6 +9,13 @@
 import { HOOKS as ROAD } from './ch1_road.js';
 import { HOOKS as FISH } from './ch3_fish_links.js'; // הארגז והדגים לאי (m23) — גם כשהבמה מחזיקה את השלב
 let MOD = null, loading = null;
+// פרק 9 (st9_*.js): קובץ בנייה משלו, נטען רק למשימה שלו
+let MOD9 = null, loading9 = null;
+export const isCh9 = (id) => /^m(4[3-9]|5[0-6])(\.|$|_)/.test(String(id || ''));
+export function loadStages9() {
+  if (!loading9) loading9 = Promise.all([loadStages(), import('./ch9.js')]).then(([, m]) => { MOD9 = m; return m; }).catch((e) => { console.warn('הבמות של פרק 9:', e && e.message); loading9 = null; return null; });
+  return loading9;
+}
 export function loadStages() {
   if (!loading) loading = import('./ch56.js').then((m) => { MOD = m; return m; }).catch(() => { loading = null; return null; });
   return loading;
@@ -25,8 +32,9 @@ function guard(st, what, fn) {
   }
 }
 function open(M, s, st, E) {
-  if (!MOD || st.stg || st.stgOff) return;
-  const make = MOD.STAGES[s.stage];
+  const n9 = isCh9(s.stage);
+  if (!MOD || (n9 && !MOD9) || st.stg || st.stgOff) return;
+  const make = (n9 ? MOD9 : MOD).STAGES[s.stage];
   if (!make) { st.stgOff = true; return; }
   const k = MOD.createKit(M, s, st, E);
   st.stg = { k };
@@ -40,10 +48,10 @@ export function withStage(H) {
     ...H,
     enter(M, s, st, E) {
       if (H.enter) H.enter(M, s, st, E);
-      if (s.stage) { if (!MOD) loadStages(); open(M, s, st, E); }
+      if (s.stage) { if (!MOD) loadStages(); if (!MOD9 && isCh9(s.stage)) loadStages9(); open(M, s, st, E); }
     },
     tick(M, s, st, E, dt) {
-      if (s.stage && !st.stg && !st.stgOff) { open(M, s, st, E); if (!st.stg && s.type === 'scene' && (st.stgWait = (st.stgWait || 0) + (dt || 0)) < 12) return null; }
+      if (s.stage && !st.stg && !st.stgOff) { open(M, s, st, E); if (!st.stg && (s.type === 'scene' || s.type === 'show') && (st.stgWait = (st.stgWait || 0) + (dt || 0)) < 12) return null; }
       const g = st.stg;
       if (!g) return st.baseDone ? 'done' : H.tick(M, s, st, E, dt);
       const r = guard(st, s.stage, () => { g.k.tick(dt || 1 / 60); return g.tick ? g.tick(dt || 1 / 60) : undefined; });
@@ -75,8 +83,10 @@ export function withStage(H) {
     },
     objective(M, s, st, E) {
       const base = H.objective ? H.objective(M, s, st, E) : s.objective;
-      const r = st.stg && st.stg.objective ? guard(st, s.stage, () => st.stg.objective(base)) : undefined;
-      return r !== undefined ? r : base;
+      const r = st.stg && st.stg.objective ? guard(st, s.stage, () => st.stg.objective(base)) : undefined, o = r !== undefined ? r : base;
+      if (typeof o !== 'string' || !o.startsWith('סע ') || E.pos().vid) return o;
+      const t = st.stg && st.stg.target ? guard(st, s.stage, () => st.stg.target()) : null, p = E.pos(); // ירד מהרכב ליד היעד: "לך אל", לא "סע אל"
+      return t && Math.hypot(t.x - p.x, t.z - p.z) < 90 ? o.replace(/^סע (?=אל |ל|ה)/, 'לך ') : o;
     },
     help(M, s, st, E) { const r = st.stg && st.stg.help ? guard(st, s.stage, () => st.stg.help()) : ''; return r || (H.help ? H.help(M, s, st, E) : ''); },
     guideAt(M, s, st, E) { const r = st.stg && st.stg.guideAt ? guard(st, s.stage, () => st.stg.guideAt()) : null; return r != null ? r : H.guideAt ? H.guideAt(M, s, st, E) : null; },
@@ -108,6 +118,19 @@ export function withStage(H) {
 
 // שלב שכולו במה (type: 'scene')
 export const scene = { stageOnly: true, enter() {}, tick: () => 'done', target: () => null };
+// כמו scene, אבל השלב הפנימי נשמר: הבמה מחזירה save() → נתונים, ומקבלת אותם בכניסה הבאה ב-st.stgData (פרק 7, st7_*.js).
+// נקודת ביניים נשמרת בכל פעם ש-st.phase מתחלף (guard.watch)
+export const show = {
+  ...scene, stageOnly: false, // שמירה וטעינה משלו, למטה
+  events: (s) => s.events || [], // אירועים שהבמה מחכה להם (ui:choice)
+  save: (st) => { const g = st.stg; if (!g || !g.save) return null; try { return g.save() ?? st.stgData ?? null; } catch { return st.stgData ?? null; } }, // במה שעוד לא התחילה (אחרי טעינה) — הנתונים שקיבלה, שלא יאבדו בטעינה שנייה
+  restore(M, s, st, E, data) {
+    if (!data) return 'start'; st.stgData = data; const g = st.stg; if (g && g.load) g.load(data);
+    // במה שקוראת את הנתונים כשהיא נבנית (פרק 8, st8_*.js): בונים אותה מחדש, הפעם עם הנתונים
+    if (g && g.reopen) { guard(st, s.stage, () => { if (g.exit) g.exit(); }); try { g.k.dispose(); } catch { /* */ } st.stg = null; open(M, s, st, E); }
+    return true;
+  },
+};
 
 // תפאורה של פרקים 5–6 בין השלבים והמשימות (העיר מתכוננת לסערה, קישוטי הפסטיבל) — נקרא מ-engine.update פעם בצעד
 export function ambientTick(E, dt, info) {
