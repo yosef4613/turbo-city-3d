@@ -6,14 +6,22 @@ import { clamp, ss, normals } from './kit.js';
 
 const sm = (d, k) => { const h = Math.max(0, k - Math.abs(d)) / k; return (h * h * k) / 4; }; // כמה המיזוג מתרומם מעל שני המשטחים
 
-// מרחק מסומן (בקירוב) מחלק: שרשרת חתכים אליפטיים [z, y, חצי עובי במישור הצד, חצי רוחב, x]
-function dist(T, x, y, z) {
+// חלק: שרשרת חתכים אליפטיים [z, y, חצי עובי במישור הצד, חצי רוחב, x] → מקטעים מוכנים לחישוב, ותיבה שמחוץ לה אין מה לחשב
+function chain(T, lim) {
+  const n = T.length - 1, S = new Float64Array(n * 11), b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+  for (let i = 0; i < n; i++) { const p = T[i], q = T[i + 1], ax = p[4] || 0, ux = (q[4] || 0) - ax, uy = q[1] - p[1], uz = q[0] - p[0]; S.set([ax, p[1], p[0], ux, uy, uz, 1 / (ux * ux + uy * uy + uz * uz || 1e-9), p[2], q[2] - p[2], p[3], q[3] - p[3]], i * 11); }
+  for (const p of T) { const r = Math.max(p[2], p[3]) + lim, c = [p[4] || 0, p[1], p[0]]; for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], c[k] - r); b[k + 3] = Math.max(b[k + 3], c[k] + r); } }
+  return { S, n, b };
+}
+// מרחק מסומן (בקירוב) מחלק; רחוק מהתיבה — "הרבה"
+function dist({ S, n, b }, x, y, z) {
+  if (x < b[0] || y < b[1] || z < b[2] || x > b[3] || y > b[4] || z > b[5]) return 1e9;
   let best = 1e9;
-  for (let i = 0; i + 1 < T.length; i++) {
-    const a = T[i], b = T[i + 1], ax = a[4] || 0, bx = b[4] || 0, ux = bx - ax, uy = b[1] - a[1], uz = b[0] - a[0], L = ux * ux + uy * uy + uz * uz || 1e-9;
-    const t = clamp(((x - ax) * ux + (y - a[1]) * uy + (z - a[0]) * uz) / L), r = Math.max(0.002, a[2] + (b[2] - a[2]) * t), w = Math.max(0.002, a[3] + (b[3] - a[3]) * t);
-    const dx = x - ax - ux * t, dy = y - a[1] - uy * t, dz = z - a[0] - uz * t, p2 = dy * dy + dz * dz, q = Math.sqrt(p2 / (r * r) + (dx * dx) / (w * w));
-    const g = Math.sqrt(p2 / (r * r * r * r) + (dx * dx) / (w * w * w * w)), d = q < 1e-4 ? -Math.min(r, w) : (q * (q - 1)) / g; if (d < best) best = d;
+  for (let i = 0, o = 0; i < n; i++, o += 11) {
+    const ex = x - S[o], ey = y - S[o + 1], ez = z - S[o + 2]; let t = (ex * S[o + 3] + ey * S[o + 4] + ez * S[o + 5]) * S[o + 6]; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    let r = S[o + 7] + S[o + 8] * t, w = S[o + 9] + S[o + 10] * t; if (r < 0.002) r = 0.002; if (w < 0.002) w = 0.002;
+    const dx = ex - S[o + 3] * t, dy = ey - S[o + 4] * t, dz = ez - S[o + 5] * t, p2 = (dy * dy + dz * dz) / (r * r), x2 = (dx * dx) / (w * w), q = Math.sqrt(p2 + x2);
+    const d = q < 1e-4 ? -Math.min(r, w) : (q * (q - 1)) / Math.sqrt(p2 / (r * r) + x2 / (w * w)); if (d < best) best = d;
   }
   return best;
 }
@@ -34,10 +42,11 @@ export function sculpt(m, parts, o = {}) {
     const P = m[pose], N = normals(P, m.i), out = P.slice(), G = new Float32Array(nv * 4); // G — הנורמל של השכן ומשקלו
     for (let i = 0; i < nv; i++) if (lift[i]) for (let c = 0; c < 3; c++) out[i * 3 + c] += N[i * 3 + c] * lift[i];
     for (const p of parts) if (!p.solid) {
-      const others = parts.filter((q) => q !== p && !(p.skip || []).includes(q.name)).map((q) => q[pose === 'a' ? 'A' : 'B'] || q.A), k = p.k || k0;
-      const D = (x, y, z) => { let d = 1e9; x = Math.abs(x); for (const T of others) { const e = dist(T, x, y, z), f = Math.min(d, e) - sm(d - e, k * 0.6); d = f; } return d; };
+      const others = parts.filter((q) => q !== p && !(p.skip || []).includes(q.name)).map((q) => chain(q[pose === 'a' ? 'A' : 'B'] || q.A, (p.k || k0) + aoR)), k = p.k || k0;
+      const D = (x, y, z) => { let d = 1e9; x = Math.abs(x); for (const T of others) { const e = dist(T, x, y, z); if (e < 1e8) d = d > 1e8 ? e : Math.min(d, e) - sm(d - e, k * 0.6); } return d; };
       for (let i = p.s; i < p.e; i++) {
         const x = out[i * 3], y = out[i * 3 + 1], z = out[i * 3 + 2], d = D(x, y, z), nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2];
+        if (d > 1e8) continue;
         if (pose === 'a' && ao) { const q = D(x + nx * aoR, y + ny * aoR, z + nz * aoR); shade[i] *= 1 - ao * (1 - ss(-aoR * 0.2, aoR, q)) * ss(-k, 0, d); }
         if (Math.abs(d) >= k) continue;
         const e = k * 0.02, g = [D(x + e, y, z) - d, D(x, y + e, z) - d, D(x, y, z + e) - d], l = Math.hypot(...g) || 1, w = 0.5 - (0.5 * d) / k, h = sm(d, k);
