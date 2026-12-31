@@ -485,7 +485,7 @@ function mountStars(el, p) {
   <filter id="c4sBlur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter></defs>
   <rect width="400" height="330" fill="url(#c4sBg)"/><ellipse cx="120" cy="90" rx="150" ry="70" fill="url(#c4sNeb)" transform="rotate(-24 120 90)"/><ellipse cx="300" cy="250" rx="120" ry="60" fill="url(#c4sNeb)" transform="rotate(20 300 250)"/>
   <circle cx="200" cy="165" r="150" fill="none" stroke="#9db6ff" stroke-opacity=".12" stroke-width="1.5"/><circle cx="200" cy="165" r="100" fill="none" stroke="#9db6ff" stroke-opacity=".1" stroke-width="1.5"/>
-  <path d="M200 8V322M40 165H360" stroke="#9db6ff" stroke-opacity=".08" stroke-width="1.2"/>`;
+  `;
   for (let k = 0; k < 70; k++) {
     const x = rnd() * 400, y = rnd() * 330;
     if (STAR_PTS.some(([a, b]) => Math.hypot(a - x, b - y) < 22)) continue;
@@ -577,7 +577,7 @@ function cabinSvg(v) {
   if (R) s += `<path d="M118 56l2 5 5 .5-4 3.5 1.4 5-4.4-3-4.4 3 1.4-5-4-3.5 5-.5z" fill="#fff4d6"/><path d="M96 70l1.6 3.8 4 .4-3 2.6 1 3.8-3.6-2.2-3.4 2.2 1-3.8-3-2.6 4-.4z" fill="#fff4d6"/>`;
   else s += `<circle cx="118" cy="66" r="20" fill="#fff4d6" opacity=".12"/><path d="M122 52a15 15 0 1 0 6 26a11.5 11.5 0 1 1 -6 -26z" fill="#fff4d6"/>`;
   s += `<circle cx="62" cy="54" r="1.6" fill="#fff"/><circle cx="82" cy="46" r="1.2" fill="#fff"/><circle cx="140" cy="48" r="1.4" fill="#fff"/><circle cx="52" cy="76" r="1.1" fill="#fff"/>
-  <rect x="36" y="34" width="116" height="106" rx="5" fill="none" stroke="url(#${id}b)" stroke-width="5"/><path d="M94 34V140M36 82H152" stroke="url(#${id}b)" stroke-width="3"/>
+  <rect x="36" y="34" width="116" height="106" rx="5" fill="none" stroke="url(#${id}b)" stroke-width="5"/><path d="M94 34V140" stroke="url(#${id}b)" stroke-width="3"/>
   <path d="M22 24H46V150Q34 156 22 150Z" fill="#c9b27a"/><path d="M142 24H166V150Q154 156 142 150Z" fill="#c9b27a"/><path d="M28 24V148M36 24V152M148 24V152M156 24V148" stroke="#8a7440" stroke-opacity=".6" stroke-width="2"/>`;
   // lamp
   s += `<path d="M186 88Q196 64 220 76" stroke="url(#${id}b)" stroke-width="5" fill="none" stroke-linecap="round"/><rect x="180" y="82" width="10" height="16" rx="3" fill="url(#${id}b)"/>
