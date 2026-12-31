@@ -286,12 +286,16 @@ export default defineConfig({
             { name: 'places', test: /src[\\/](?:shared[\\/]ramps|systems[\\/]city[\\/]stunt_ramps)\.js$/, priority: 9 }, // הרמפות של הקפיצות: בלי תלות באף מערכת
             { name: 'shuls-out', test: /rooms[\\/]shuls_exterior\.js$/, priority: 9 }, // בתי הכנסת בשכונות והישיבה (r8-shuls), כמו dealer-out
             { name: 'places', test: /src[\\/](?:shared[\\/](?:shuls|escape_state)|systems[\\/]city[\\/]keeper[\\/]live)\.js$/, priority: 9 },
+            { name: 'escape-kit', test: /src[\\/]systems[\\/]city[\\/]keeper[\\/](?:ui|sound|outbuild)\.js$/, priority: 9 }, // המסך, הצלילים וכלי הבנייה — משותפים ל"שומר האור" ול"סוד המבצר"
+            { name: 'fort-secret', test: /src[\\/]systems[\\/]city[\\/]fortsecret[\\/](?!stub|flow|kit)/, priority: 8 }, // r9-escape-hard: נטען רק בכניסה
+            { name: 'fort-flow', test: /src[\\/]systems[\\/]city[\\/]fortsecret[\\/](?:flow|kit|data|layout)\.js$/, priority: 9 }, // המים הקבועים: רק למי שסיים
             { name: 'keeper', test: /src[\\/]systems[\\/]city[\\/]keeper[\\/](?!stub|live)/, priority: 8 }, // r9-keeper: "שומר האור" — נטען רק כשנכנסים אליו
             { name: 'season', test: /src[\\/]shared[\\/](season|season_city|forecast|grid)\.js$/, priority: 9 }, // r8-seasons: בלי תלויות; נקרא מ-render, world, city, ui ו-audio
             { name: 'safari-wild', test: /src[\/]systems[\/]animals[\/]wild[a-z0-9_]*\.js$/, priority: 7 }, // r8-safari: דגמי החיות שלו בקובץ משלהם — game הגיע ל-1.3 מ"ב. לא לצרף את safari/ עצמו: המשחק לא עולה (מעגל עם fx)
             { name: 'escape-base', test: /src[\\/]systems[\\/]city[\\/]keeper[\\/]plan\.js$/, priority: 9 },
             { name: 'escape-base', test: /src[\\/]systems[\\/](?:escape[\\/](?:rooms|[a-z]+\.def)|city[\\/]rooms[\\/]express\.place)\.js$/, priority: 9 }, // חדרי בריחה: הרישום והכניסה, קטנים ובלי תלויות
             { name: 'escape-hall', test: /src[\\/]systems[\\/]escape[\\/]hall\.(js|css)$/, priority: 9 }, // מסך הבחירה, בפתיחה הראשונה
+            { name: 'room-recipe', test: /src[\\/]systems[\\/]escape[\\/]choco[\\/]/, priority: 9 }, // r9-escape-easy: "המתכון האבוד", רק כשנכנסים
             { name: 'room-express', test: /src[\\/]systems[\\/]escape[\\/]express[\\/]/, priority: 9 }, // החידות — רק כשנכנסים לרכבת
             { name: 'places', test: /src[\\/]shared[\\/]homes\.js$/, priority: 9 }, // r9-homes: קטלוג הבתים, בלי תלויות (city, economy, ui)
             { name: 'homes', test: /src[\\/]systems[\\/]city[\\/](?:homes[\\/]index|rooms[\\/]homes\.(?:place|deck))\.js$/, priority: 9 }, // r9-homes: הדלתות, החצרות, השלטים והחניות — city ליד 1.3 מ"ב

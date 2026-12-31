@@ -34,6 +34,7 @@ const PIN = [
   ['garage_turbo', 'מוסך טורבו'],
   ['car_dealer', 'סוכנות הרכב'],
   ['import_lot', 'מגרש היבוא — רכבים חדשים ליד הנמל'],
+  ['import_vans', 'מגרש היבוא — מסחריות'], ['import_trucks', 'מגרש היבוא — משאיות'], ['import_buses', 'מגרש היבוא — אוטובוסים'],
   ['turbo_branch', 'טורבו — תחנת החילוץ'],
   ['player_home', 'הבית שלי'],
   ['neighbor_home', 'בית השכן'],

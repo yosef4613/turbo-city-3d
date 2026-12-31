@@ -209,7 +209,7 @@ export function withRooms(lm, { world, env, ctx }) {
       const pl = places.find((p) => p.id === id); if (!pl || state !== 'out') return false; const m = prepare(pl); m.fast = true; const [run, W] = await Promise.all([loadKit(), m.p]); if (!alive() || m.dead || state !== 'out') return false;
       const R = A('render'); return run.shootClosed({ ctx, W, pl, v, alive: () => alive() && made === m && state === 'out', grab: () => { const src = R.canvas(), a = cv.width / cv.height, w = Math.min(src.width, src.height * a), h = w / a, g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, (src.width - w) / 2, (src.height - h) / 2, w, h, 0, 0, cv.width, cv.height); return true; } });
     },
-    views: () => VIEWS, bizLevel: (n) => (BIZ ? BIZ.forceLevel(n) : null), bizProps: () => (BIZ ? BIZ.PROPS.map((p) => ({ ...p, bid: BIZ.BUILDINGS.find((b) => b.id === p.place).bid })) : []), R: () => (T ? T.R : null), mem: (id) => mem[id] || null,
+    views: () => VIEWS, bizLevel: (n) => (BIZ ? BIZ.forceLevel(n) : null), bizProps: () => (BIZ ? BIZ.PROPS.map((p) => ({ ...p, bid: BIZ.BUILDINGS.find((b) => b.id === p.place).bid })) : []), R: () => (T ? T.R : null), mem: (id, make) => mem[id] || (make ? (mem[id] = {}) : null),
     // לבדיקות
     doorOpen: (id, door) => { const p = places.find((q) => q.id === id), d = p && p.doors.find((q) => q.id === door); return d && d.wd ? d.wd.amount || 0 : 0; },
     pos: () => (T ? { x: T.R.st.x, z: T.R.st.z, y: T.R.st.y, yaw: T.R.st.yaw, storey: T.R.st.si, room: T.R.room(), seated: T.R.st.seated } : null), walkTo: (x, z, yaw, si, pitch) => { if (!T) return false; T.R.walker.place(x, z, yaw, si); if (Number.isFinite(pitch)) T.R.st.pitch = pitch; T.S.vsi = -1; return true; },

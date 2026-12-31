@@ -370,7 +370,7 @@ if (needBrowser) {
         out.m18 = (await window.__solveMission('m18', { noStart: true })).ok;
         return out;
       });
-      { const base = r.offers.filter((id) => !id.startsWith('ss_')); ok('הצעות הצד אחרי פרק 3 — עד 4 + סיפור, וסיפורי צד במכסה משלהם', base.length <= 5 && base.length >= 3 && r.offers.length - base.length <= 4, r.offers.join(',')); }
+      { const rooms = r.offers.filter((id) => id.startsWith('esc_')), offers = r.offers.filter((id) => !id.startsWith('esc_')), base = offers.filter((id) => !id.startsWith('ss_')); ok('הצעות הצד אחרי פרק 3 — עד 4 + סיפור, סיפורי צד וחדרי בריחה במכסות משלהם', base.length <= 5 && base.length >= 3 && offers.length - base.length <= 4 && rooms.length <= 4, r.offers.join(',')); }
       for (const k of ['delivery', 'taxi', 'tow', 'ambulance', 'photo', 'race']) ok(`עבודה: ${k} — הושלמה ושולם`, r[k].ok && r[k].pay > 0 && !r[k].forced.length, `${r[k].why || ''} ₪${r[k].pay}${r[k].forced.length ? ' כפייה ' + r[k].forced : ''}`);
       ok('race:finished נפלט (מקום 1)', r.raceEv.some((e) => e.place === 1), JSON.stringify(r.raceEv));
       ok('מירוץ 3 הקפות במסלול', r.track.ok && !r.track.forced.length, r.track.why + ' ' + r.track.forced);

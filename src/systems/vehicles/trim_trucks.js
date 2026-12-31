@@ -159,7 +159,7 @@ export function cabGaps(info) {
 }
 
 // מיכל דלק מאלומיניום בין הסרנים, עם רצועות ומדרגה
-function fuelTank(D, x, y, z0, z1, ry = 0.29, rx = 0.31) {
+export function fuelTank(D, x, y, z0, z1, ry = 0.29, rx = 0.31) {
   D.sweep([[x, y, z0], [x, y, z0 + 0.04], [x, y, z1 - 0.04], [x, y, z1]], [[rx - 0.04, ry - 0.04, 3.2], [rx, ry, 3.2], [rx, ry, 3.2], [rx - 0.04, ry - 0.04, 3.2]], TK.alu, { seg: 16, cap0: 'flat', cap1: 'flat' });
   const n = z1 - z0 > 1.2 ? 3 : 2;
   for (let k = 0; k < n; k++) { const q = lerp(z0 + 0.16, z1 - 0.16, k / (n - 1)); D.sweep([[x, y, q - 0.025], [x, y, q + 0.025]], [[rx + 0.008, ry + 0.008, 3.2], [rx + 0.008, ry + 0.008, 3.2]], TK.frameD, { seg: 16 }); }

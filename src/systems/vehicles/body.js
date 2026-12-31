@@ -321,8 +321,9 @@ export function makeShape(dm, ds, kind) {
     const x0 = hwS - ledge, y0 = yS + 0.004 * g;
     const xE = x0 - bh * tanA;
     pts[11] = [x0, y0];
+    const t1 = nu && nu.strip && bh > 1e-4 ? Math.min(1, nu.strip / bh) : 0; // strip — רצועת פח (מ') בין קו הקפל לשפת החלון, לכל האורך
     for (let k = 1; k <= 4; k++) {
-      const t = k / 4;
+      const t = t1 ? (k === 1 ? t1 : t1 + ((1 - t1) * (k - 1)) / 3) : k / 4;
       pts[11 + k] = [lerp(x0, xE, t) + 0.01 * Math.sin(Math.PI * t) * g, lerp(y0, yE, t)];
     }
     // הפינה: בזייה ריבועית מכיוון הרצועה אל המשטח העליון (אופקי)
@@ -356,7 +357,8 @@ export function makeShape(dm, ds, kind) {
       const hiF = hiF0;
       const [loR, hiR] = d > L - recTopR - 0.6 ? spanR(d) : [-1, 1e9];
       const lo = Math.max(loF, loR), hi = Math.min(hiF, hiR);
-      if (nu && nu.smooth && hi < pts[25][1]) { // r9-cars-a: קצה עגול — השורות שמעל הגובה הזה מתחלקות על קו המתאר, ולא מתכווצות כולן לנקודה אחת באמצע (קפל בצורת V)
+      if (nu && nu.smooth && hi < pts[25][1] && !(nu.sq && d > L / 2)) { // sq: 1 — זנב מרובע (דלת ארגז): בלי העיגול של smooth מאחור
+        // r9-cars-a: קצה עגול — השורות שמעל הגובה הזה מתחלקות על קו המתאר, ולא מתכווצות כולן לנקודה אחת באמצע (קפל בצורת V)
         let a = 10; while (a > 5 && pts[a][1] > hi - 0.004) a--;
         const [x0, y0] = pts[a], w = Math.max(x0, hw * 0.96);
         for (let k = a + 1; k < NS; k++) { const t = Math.min(1, (k - a) / 6), q = Math.min(1, k - a); pts[k] = [t < 1 ? lerp(x0, w, q) : 0, t < 1 ? y0 + (hi - y0) * (1 - (1 - t) * (1 - t)) : hi]; }
@@ -432,12 +434,12 @@ export function stations(S, lod, extra = []) {
   for (const k of ks) if (k > 0.02 && k < L - 0.02) { list.push(k); if (!lod && !(S.gap && k >= S.k2)) for (const d of [k - 0.035, k + 0.035]) if (!extra.some((e) => Math.abs(e - d) < 0.03)) list.push(d); }
   const au = lod === 2 ? [-1, 0, 1] : lod === 1 ? [-1, -0.6, 0, 0.6, 1] : [-1.012, -0.985, -0.9, -0.76, -0.56, -0.3, 0, 0.3, 0.56, 0.76, 0.9, 0.985, 1.012];
   for (const da of S.AX) for (const u of au) list.push(da + u * S.ra);
-  if (S.nu && S.nu.st) extra = [...extra, ...S.nu.st.filter((e, k) => !lod || S.nu.st2 || (lod < 2 && k < (S.nu.st1 != null ? S.nu.st1 : 99)))]; // תחנות לקו גג / חלונות חופשי
+  if (S.nu && S.nu.st) extra = [...extra, ...S.nu.st.filter((e, k) => !lod || S.nu.st2 || (S.nu.stAll && S.nu.stAll.includes(e)) || (lod < 2 && k < (S.nu.st1 != null ? S.nu.st1 : 99)))]; // תחנות לקו גג / חלונות חופשי; stAll — אילו מהן בכל הרמות
   for (const e of extra) if (!(lod && S.gap && (e >= S.bed0 || (lod === 2 && e < S.k0 + 0.1)))) list.push(e);
   if (S.gap && !lod) for (const e of [S.gap[0], S.gap[0] + 0.009, S.gap[1] - 0.009, S.gap[1]]) list.push(e);
   if (lod < 2) for (const e of S.corners || []) list.push(e);
   const out = [];
-  const minGap = lod === 2 ? (S.nu ? S.nu.gap2 || 0.13 : 0.06) : lod === 1 ? (S.nu && S.nu.gap1) || 0.045 : S.gap ? 0.028 : 0.014;
+  const minGap = lod === 2 ? (S.nu ? S.nu.gap2 || 0.13 : 0.06) : lod === 1 ? (S.nu && S.nu.gap1) || 0.045 : (S.nu && S.nu.gap0) || (S.gap ? 0.028 : 0.014); // gap0 — כמו gap1, לרמה הקרובה (looks_a_mpv.js)
   // תחנות הקשת קודמות לתחנות האחידות (L0): שפת הקשת עגולה ונקייה
   const inArch = (d) => !lod && S.AX.some((da) => Math.abs(Math.abs(d - da) - S.ra) < S.ra * 0.35 || Math.abs(d - da) < S.ra);
   const keep = new Set(lod ? [] : S.AX.flatMap((da) => au.map((u) => da + u * S.ra)));
@@ -454,7 +456,7 @@ export function stations(S, lod, extra = []) {
   if (!lod && S.nu) for (const o of S.nu.cab ? [0.004, 0.05] : S.gap ? [0.004, 0.032, 0.1] : [0.002, 0.012, 0.032, 0.07, 0.13]) { const e = S.recF(S.nose) + o; backs.add(e); list.push(e); } // שפת מכסה המנוע: עיגול נקי במבט מלמעלה
   // רמות רחוקות: החזית והאחור נבנים מהפגוש ומשפת המכסה (ולא מתחנות אקראיות) — הצללית נשארת של הדגם
   if (lod && !S.nu) for (const e of [S.recF(S.yBumpF + (S.nose - S.yBumpF) * 0.75), S.recF(S.nose) + 0.004, L - S.recR(S.yBumpR + (S.topR - S.yBumpR) * 0.75), L - S.recR(S.topR) - 0.004]) { backs.add(e); list.push(e); }
-  if (S.boxy && lod < 2 && !(lod && S.nu)) { const n = lod ? 3 : 7; for (let i = 1; i <= n; i++) { const e = L - S.recR(S.topR + ((S.Hr - S.topR) * i) / n); backs.add(e); list.push(e); } }
+  if (S.boxy && lod < 2 && !(lod && S.nu)) { const n = lod ? 3 : (S.nu && S.nu.backN) || 7; for (let i = 1; i <= n; i++) { const e = L - S.recR(S.topR + ((S.Hr - S.topR) * i) / n); backs.add(e); list.push(e); } }
   if (S.nu && S.nu.fewB) { const f = list.filter((d) => d < L - 0.1 || keep.has(d)); list.length = 0; list.push(...f, L - 0.09, L - 0.022, L); } // fewB — גב קבינה שטוח ומוסתר (looks_b.js): בלי תחנות צפופות
   list.sort((a, b) => a - b);
   for (const d of list) {
@@ -559,6 +561,22 @@ export function loft(S, st, lod, emit) {
     Z3[0] = (v[1] * u[2] - v[2] * u[1]) * side; Z3[1] = (v[2] * u[0] - v[0] * u[2]) * side; Z3[2] = (v[0] * u[1] - v[1] * u[0]) * side;
     const l = Math.hypot(Z3[0], Z3[1], Z3[2]) || 1; for (let k = 0; k < 4; k++) for (let i = 0; i < 3; i++) q[k * 6 + 3 + i] = Z3[i] / l;
   };
+  // nu.soft (מעלות, עם hard): פאות שכנות שהזווית ביניהן קטנה מ-soft מתמזגות למשטח חלק; רק קפל אמיתי נשאר חד
+  const soft = S.nu && S.nu.hard && S.nu.soft ? Math.cos((S.nu.soft * Math.PI) / 180) : 0;
+  const FN = soft ? new Float32Array((nSt - 1) * M * 3) : null;
+  if (FN) for (let s = 0; s < nSt - 1; s++) for (let j = 0; j < M - 1; j++) {
+    const a = s * M + j, b = a + 1, c = a + M, d = c + 1, ux = P[d * 2] - P[a * 2], uy = P[d * 2 + 1] - P[a * 2 + 1], uz = Zs[d] - Zs[a], vx = P[b * 2] - P[c * 2], vy = P[b * 2 + 1] - P[c * 2 + 1], vz = Zs[b] - Zs[c];
+    FN[a * 3] = vy * uz - vz * uy; FN[a * 3 + 1] = vz * ux - vx * uz; FN[a * 3 + 2] = vx * uy - vy * ux;
+  }
+  const softN = (s, j, side) => {
+    const o = (s * M + j) * 3, x = FN[o], y = FN[o + 1], w = FN[o + 2], l = Math.hypot(x, y, w); if (l < 1e-9) return;
+    for (let k = 0; k < 4; k++) {
+      const s1 = s + (k >> 1), j1 = j + (k & 1); let X = 0, Y = 0, W = 0;
+      const mix = (a, b, c) => { const m = Math.hypot(a, b, c); if (m > 1e-9 && (a * x + b * y + c * w) / (m * l) > soft) { X += a; Y += b; W += c; } };
+      for (let e = s1 - 1; e <= s1; e++) for (let f = j1 - 1; f <= j1; f++) { if (e < 0 || e > nSt - 2 || f < 0) continue; const q1 = (e * M + (f === M - 1 ? f - 1 : f)) * 3; mix(f === M - 1 ? -FN[q1] : FN[q1], FN[q1 + 1], FN[q1 + 2]); }
+      const m = Math.hypot(X, Y, W) || 1; q[k * 6 + 3] = (side * X) / m; q[k * 6 + 4] = Y / m; q[k * 6 + 5] = W / m;
+    }
+  };
   for (let s = 0; s < nSt - 1; s++) for (let j = 0; j < M - 1; j++) {
     const ax = P[(s * M + j) * 2], ay = P[(s * M + j) * 2 + 1], bx = P[(s * M + j + 1) * 2], by = P[(s * M + j + 1) * 2 + 1];
     const cx = P[((s + 1) * M + j) * 2], cy = P[((s + 1) * M + j) * 2 + 1], dx = P[((s + 1) * M + j + 1) * 2], dy = P[((s + 1) * M + j + 1) * 2 + 1];
@@ -569,7 +587,7 @@ export function loft(S, st, lod, emit) {
     const gN = NN[grpOf(j)];
     for (let side = 1; side >= -1; side -= 2) {
       const nA = crease.has(j) ? UPP : gN, nB = crease.has(j + 1) ? LOW : gN;
-      if (S.nu && S.nu.hard) { flat(s, j, side); emit(s, idx[j], idx[j + 1], side, q, st, secs); continue; }
+      if (S.nu && S.nu.hard) { flat(s, j, side); if (soft) softN(s, j, side); emit(s, idx[j], idx[j + 1], side, q, st, secs); continue; }
       put(0, s, j, nA, side); put(1, s, j + 1, nB, side); put(2, s + 1, j, nA, side); put(3, s + 1, j + 1, nB, side);
       emit(s, idx[j], idx[j + 1], side, q, st, secs);
     }

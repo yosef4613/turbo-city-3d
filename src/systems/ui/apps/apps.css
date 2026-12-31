@@ -264,3 +264,32 @@
 .tcui .bz-kinds { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 8px; }
 .tcui .bz-kind { padding: 4px 9px; border-radius: 999px; border: 1px solid var(--ui-line, rgba(255,255,255,.16)); background: var(--ui-hi); color: var(--tc-ink); font-size: max(12px, var(--tc-min)); cursor: pointer; }
 .tcui .bz-kind.on { background: var(--tc-blue); border-color: var(--tc-blue); color: #fff; }
+/* "הרכב שלי" (r9-mygarage): הרכבים שלי בתמונות גדולות, ובחירה אחת מביאה אותם */
+.tcui .mc-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin: 2px 2px 8px; font-size: var(--tc-fs-md); color: var(--tc-ink); grid-column: 1 / -1; }
+.tcui .mc-head .mc-t { color: var(--tc-mut); font-size: var(--tc-fs-sm); }
+.tcui .mc-grid { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); grid-column: 1 / -1; }
+.tcui .phone-wrap.tab .mc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.tcui .phone-wrap.tab .mc-grid.one { grid-template-columns: minmax(0, 520px); }
+.tcui .phone-wrap.big .mc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tcui .mc-card { position: relative; min-width: 0; }
+.tcui .mc-pick { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0 0 10px; border: 2px solid var(--ui-edge); border-radius: 16px; overflow: hidden; background: var(--ui-hi); color: inherit; font: inherit; text-align: start; cursor: pointer; transition: transform 0.14s, border-color 0.14s; }
+.tcui .mc-pick .gr-shot { display: block; width: 100%; height: auto; aspect-ratio: 352 / 212; border-radius: 0; }
+.tcui .mc-pick b { padding: 8px 14px 2px; font-size: calc(var(--tc-fs-md) * 1.12); line-height: 1.2; }
+.tcui .mc-go { padding: 0 14px; font-size: var(--tc-fs-sm); color: var(--tc-gold); font-weight: 600; }
+.tcui .mc-card.me .mc-go { color: var(--tc-mut); font-weight: 500; }
+.tcui .mc-card.key .mc-pick { border-color: rgba(245, 183, 0, 0.55); }
+.tcui .mc-pick:hover, .tcui .mc-pick.focus, .tcui .mc-pick:focus-visible { border-color: var(--tc-gold); transform: translateY(-2px); }
+.tcui .mc-key { position: absolute; top: 10px; inset-inline-start: 10px; }
+.tcui .mc-key .keycap { font-size: 17px; background: var(--tc-gold); color: #1b1503; border-color: transparent; }
+.tcui .mc-bad { position: absolute; top: 10px; inset-inline-start: 50px; padding: 3px 9px; border-radius: 8px; background: rgba(20, 24, 30, 0.82); color: var(--tc-warn, #f2a33a); font-size: var(--tc-fs-xs); font-weight: 600; }
+.tcui .mc-star { position: absolute; top: 8px; inset-inline-end: 8px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(16, 20, 26, 0.66); cursor: pointer; }
+.tcui .mc-star.on { background: var(--tc-gold); border-color: transparent; }
+.tcui .mc-star:hover, .tcui .mc-star.focus { outline: 2px solid var(--tc-gold); outline-offset: 2px; }
+/* חדרי הבריחה ברשימת הצוות (team.js) */
+.tcui .es-row { display: grid; gap: 5px; }
+.tcui .es-row .jb-ic { --jc: var(--ec); }
+.tcui .es-stars { display: inline-flex; gap: 1px; font-size: 19px; line-height: 1; }
+.tcui .es-stars i { font-style: normal; color: rgba(255, 255, 255, 0.24); }
+.tcui .es-stars i.on { color: var(--tc-gold); }
+.tcui .es-bar { height: 6px; margin: 0 14px 6px; }
+.tcui .es-bar > i { background: var(--ec); }

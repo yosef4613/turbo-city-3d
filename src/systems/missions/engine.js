@@ -24,6 +24,7 @@ import { createGoals } from './goals.js';
 import { createGuide } from './guide.js'; // איפה בדיוק הדבר הבא, ומה עונים למי ששואל (r8-clear)
 import { createGuard } from './guard.js';
 import { createSideStories, rewardOf } from './sidestories/index.js';
+import { createEscapeSides, HANDLERS as ESC_H } from './sidestories/escape.js'; // חדרי הבריחה כמשימות צד
 import { condOk, setCondSource } from './sidestories/cond.js';
 import { addCast } from './sidestories/load.js';
 import { isWater as terrainIsWater } from '../../shared/terrain.js';
@@ -744,6 +745,11 @@ export function createEngine(ctx, story, acts) {
     active: () => (M ? { id: M.id, index: M.index } : null), talking: () => comms.busy() || !!npcConv || director(),
     calm: () => (cutting || lapse || retry ? 'busy' : crewQuiet()), start: (id) => start(id, { force: !M }),
   });
+  // ---------- חדרי הבריחה כמשימות צד (sidestories/escape.js, השדה side ב-escape/*.def.js) ----------
+  Object.assign(HANDLERS, ESC_H);
+  const rooms9 = createEscapeSides(E, { ctx, isDone: (id) => done.has(id), active: () => !!M, calm: () => (cutting || lapse || retry ? 'busy' : crewQuiet()), told: (id) => announced.has('sms:' + id), tell: (id) => announced.add('sms:' + id),
+    finish(def, pay, quiet) { done.add(def.id); flags[def.id + '.day'] = ctx.clock.day; if (quiet) return; ctx.emit('mission:completed', { id: def.id, reward: { money: pay } }); comms.notify(`${def.title} — הושלמה${pay ? ' · ₪' + nfmt.format(pay) : ''}`, { kind: 'ok', urgent: true, ms: 3500 }); refreshAvailability(); if (!ctx.test) api('core').save('auto'); } });
+  for (const d of rooms9.defs) defs.set(d.id, normalizeDef(d));
   // השלב הבא שהתנאי שלו מתקיים (if — הסתעפות לפי מה שנבחר)
   // הסיפור לא נתקע על שלב אחד: אחרי הכישלון השני של זמן או נזק יש יותר זמן (25%) והמטען סובל יותר מכות (50%), ואחרי השלישי עוד פעם אחת — ולא יותר, כדי שיישאר מתח
   const stepFails = new Map(); // שלב → כמה פעמים נכשלו בו
@@ -882,11 +888,13 @@ export function createEngine(ctx, story, acts) {
         offers.push({ id: o.id, kind: o.kind, def, at: place(def.start.at, 'road') });
       }
       for (const o of tales) offers.push({ id: o.id, kind: 'side', def: o.def(), at: place(o.at, 'road'), resume: o.resume });
+      part('חדרי בריחה', () => offers.push(...rooms9.offers()));
     }
     // הודעה אחת לכל משימה חדשה — לא יותר
     for (const a of [...storyAvail, ...offers]) {
       if (prevIds.has(a.id)) continue;
       ctx.emit('mission:available', { id: a.id, poi: typeof a.def.start.at === 'string' ? a.def.start.at : null });
+      if (a.def.escape) continue; // ההזמנה שלו מגיעה בטלפון, כשעוברים ליד
       if (a.kind === 'story' && !announced.has(a.id)) {
         announced.add(a.id);
         crewSafe(() => crew.hush(15));
@@ -971,7 +979,7 @@ export function createEngine(ctx, story, acts) {
     for (const a of [...storyAvail, ...offers]) {
       if (!a.at) continue;
       const color = a.kind === 'story' ? chapterColor(a.def.chapter) : a.kind === 'race' ? '#f2a33a' : a.kind === 'photo' ? '#f4f4f0' : a.kind === 'side' ? '#c58af0' : '#3ccf8e';
-      want.set('m:' + a.id, { x: a.at.x, z: a.at.z, kind: a.kind === 'story' || a.kind === 'side' ? 'mission' : a.kind, label: a.def.title, color });
+      want.set('m:' + a.id, { x: a.at.x, z: a.at.z, kind: a.kind === 'story' || a.kind === 'side' ? 'mission' : a.kind, label: a.def.title, color: a.color || color, ...(a.icon ? { icon: a.icon } : null) });
     }
     for (const id of markerIds) if (!want.has(id)) api('ui').removeMarker(id);
     for (const [id, mk] of want) api('ui').setMarker(id, mk);
@@ -981,6 +989,7 @@ export function createEngine(ctx, story, acts) {
 
   // ---------- התחלה ----------
   function start(id, opts = {}) {
+    if (rooms9.isMine(id)) return !M && !cutting && rooms9.start(id);
     let def = opts.def || defOf(id);
     if (!def) {
       const o = offers.find((x) => x.id === id);
@@ -1881,6 +1890,7 @@ export function createEngine(ctx, story, acts) {
     part('משטרה', () => { if (policeSync) { policeSync = false; if (!policeOff && done.has('m03')) api('police').setEnabled(true); } });
     part('עבודות', () => side.tick(dt, p));
     part('סיפורי הצד', () => sides.tick(dt));
+    part('חדרי בריחה', () => rooms9.tick(dt));
     part('תפאורה', () => ambientTick(E, dt, ambInfo));
     crewSafe(() => crew.tick(dt, p));
     part('דמויות', npcTick);
@@ -2136,6 +2146,15 @@ export function createEngine(ctx, story, acts) {
     guide: () => (M && M.step && !M.introWait ? { stepId: M.step.id, objective: currentObjective(), answer: guide.answer(), point: guide.point(), where: guide.where(), near: guide.near() } : null),
     available: () => [...storyAvail, ...offers].map((a) => ({ id: a.id, poi: typeof a.def.start.at === 'string' && !a.resume ? a.def.start.at : null, x: a.at ? a.at.x : null, z: a.at ? a.at.z : null, title: a.def.title, kind: a.kind })),
     festival: festInfo, // ההופעה בכיכר (r8-pirchei): מה קורה בה עכשיו, או null
+    // r9-mygarage: למה אי אפשר להזמין עכשיו רכב משלך (economy/summon.js), או null. vid — הרכב עצמו, אם הוא כבר בחוץ
+    carRule(vid) {
+      if (!M) return null;
+      if (vid && Object.values(M.vehicles).includes(vid)) return 'הרכב הזה תפוס עכשיו במשימה';
+      if (npcConv || director() || (M.st && (M.st.cine || M.st.seq || M.st.stgLock))) return 'עוד רגע: קודם מסיימים כאן, ואז הזמן את הרכב';
+      const q = M.step && !M.introWait ? requirement(M.step, M.st) : null; if (!q) return null;
+      if (q.role || q.boat || q.vid) return 'בשלב הזה של המשימה נוסעים ב' + String((q.role && (ROLES[q.role] || {}).name) || q.name || 'רכב מסוים').replace(/^ה(?=.)/, '') + '. אחריו אפשר להזמין את שלך';
+      return null;
+    },
     active() {
       if (!M) return null;
       if (!M.step) {
@@ -2213,6 +2232,7 @@ export function createEngine(ctx, story, acts) {
     groupOpen, pickStory, // פרק 9: הציורים הפתוחים, ובחירה באחד
     setFlag,
     jobs: () => side.jobs(),
+    escapeRooms: () => rooms9.list(), // חדרי הבריחה הפתוחים: מצב, קושי, כוכבים ומקום (לרשימה בטלפון)
     // מה המשימה הבאה בסיפור: {id, title, state: 'ready'|'soon'|'money', call, x, z, place, text} | null
     storyNext() { const n = storyNext(); return n ? { ...n, text: storyNextText(n) } : null; },
     // יומן רב־החובל (journal_hint.js): המצב לטלפון, ורמז בקנייה לדף הבא
@@ -2278,6 +2298,7 @@ export function createEngine(ctx, story, acts) {
     for (const a of Array.isArray(s.announced) ? s.announced : []) announced.add(a);
     part('עבודות', () => side.load(s.side));
     part('סיפורי הצד', () => sides.reset());
+    part('חדרי בריחה', () => rooms9.reset());
     crewSafe(() => crew.load(s.crew));
     retry = null;
     lapse = null;
@@ -2319,7 +2340,7 @@ export function createEngine(ctx, story, acts) {
     if (!M) {
       { const w = festGuide(); if (w) out.starts.push({ ...w, kind: 'side', color: '#ffcf5a' }); } // ערב הופעה: אל הבמה
       for (const a of [...storyAvail, ...offers]) if (a.at && Math.abs(a.at.x - p.x) < 900 && Math.abs(a.at.z - p.z) < 900) {
-        out.starts.push({ x: a.at.x, z: a.at.z, title: a.def.title, kind: a.kind, color: a.kind === 'story' ? chapterColor(a.def.chapter) : a.kind === 'race' ? '#f2a33a' : a.kind === 'photo' ? '#f4f4f0' : a.kind === 'side' ? '#c58af0' : '#3ccf8e' });
+        out.starts.push({ x: a.at.x, z: a.at.z, title: a.def.title, kind: a.kind, color: a.kind === 'story' ? chapterColor(a.def.chapter) : a.kind === 'race' ? '#f2a33a' : a.kind === 'photo' ? '#f4f4f0' : a.color || (a.kind === 'side' ? '#c58af0' : '#3ccf8e') });
       }
     } else if (M.step && !M.introWait) {
       const tg = currentTarget();
@@ -2339,7 +2360,7 @@ export function createEngine(ctx, story, acts) {
   // לבדיקות של סיפורי הצד (tests/missions/side_play.mjs)
   if (ctx.test) Object.assign(publicApi, {
     _room: () => { const H = M && M.step && HANDLERS[M.step.type]; return H && H.botState && !M.introWait ? H.botState(M.step, M.st) : null; },
-    _sides: () => sides.state(), _sideSpot: (id) => sides.spot(id), _sideMark: (k) => sides.mark(k),
+    _sides: () => sides.state(), _rooms9: () => rooms9.state(), _sideSpot: (id) => sides.spot(id), _sideMark: (k) => sides.mark(k),
     // כל סוג שלב וכל סימן מקוד שמופיעים בנתונים רשומים בבנייה הזאת? (smoke) — חלוקת קבצים שגויה משאירה אותם בחוץ בלי שגיאה
     _stepGaps() {
       const miss = [], all = [...defs.values(), ...sides.defs.values()]; let n = 0;

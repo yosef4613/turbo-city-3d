@@ -114,7 +114,7 @@ function shock(B, p0, p1, r, a, lod, n = 7) {
 // לוחית אחורית על לוח שחור
 function plate(B, py, pz) {
   B.detail.cbox(0, py, pz - 0.008, 0.2, 0.15, 0.012, 0.004, M.black);
-  quad(B.lights, [0.09, py - 0.065, pz], [-0.09, py - 0.065, pz], [-0.09, py + 0.065, pz], [0.09, py + 0.065, pz], PLATE_R, true);
+  quad(B.lights, [-0.09, py - 0.065, pz], [0.09, py - 0.065, pz], [0.09, py + 0.065, pz], [-0.09, py + 0.065, pz], PLATE_R, true); // הפנים לאחור (קודם פנתה קדימה, ונשאר לוח שחור)
 }
 // ידית כידון: גומי, קצה, ידית בלם; ומראה על זרוע
 function grip(B, sx, x, y, z, lod, r = 0.0175) {
@@ -345,7 +345,7 @@ function motorcycle(X) {
   plate(B, py, pz);
   // --- פנסים ---
   const hl = [0, head[1] - 0.04, head[2] - 0.17];
-  if (tour) fairing(X, hl, head);
+  if (info.ds.fair === 'keel') keelFairing(X, hl, head); else if (tour) fairing(X, hl, head);
   else {
     D.sweep([[0, hl[1] + 0.015, hl[2] + 0.13], [0, hl[1] + 0.008, hl[2] + 0.08], [0, hl[1], hl[2] + 0.02], [0, hl[1], hl[2] - 0.008]], [0.045, 0.082, 0.101, 0.1], M.gloss, { seg: sg(6, 8, 14), cap0: true });
     disc(B.lights, [0, hl[1], hl[2] - 0.012], [0, 0, -1], 0.088, L_HEAD, lod ? 10 : 20);
@@ -400,6 +400,72 @@ function fairing(X, hl, head) {
   if (lod < 2) { const ed = []; for (let i = 0; i <= 3; i++) ed.push(g(0, i / 3)); for (let i = 1; i <= 7; i++) ed.push(g(i / 8, 1)); for (let i = 3; i >= 0; i--) ed.push(g(1, i / 3)); D.sweep(ed, ed.map(() => 0.0055), M.black, { seg: 4, ref: [0, 0.3, 1] }); }
   D.cbox(0, head[1] + 0.1, head[2] - 0.09, 0.26, 0.09, 0.05, 0.015, M.black, { rx: 0.6 });
 }
+// עקומה חלקה דרך נקודות (t בין 0 ל-1, הנקודות במרווחים שווים)
+const thru = (Q) => (t) => {
+  const n = Q.length - 1, k = Math.min(n - 1, Math.floor(t * n + 1e-6)), f = t * n - k, a = Q[Math.max(0, k - 1)], b = Q[k], c = Q[k + 1], d = Q[Math.min(n, k + 2)];
+  return b.map((v, i) => v + 0.5 * f * (c[i] - a[i] + f * (2 * a[i] - 5 * v + 4 * c[i] - d[i] + f * (3 * (v - c[i]) + d[i] - a[i]))));
+};
+// פיירינג מחודד של אופנוע המשטרה (ds.fair = 'keel'): רכס במרכז החרטום, פנס רחב משני חלקים אלכסוניים בשקע כהה, קפל לאורך הדופן,
+// ומגן רוח כהה שממשיך את קו הפיירינג. הנקודות יחסית לפנס (hl); כל לוח נגמר בדיוק על הקצה של שכנו, והקפל הוא הגבול ביניהם
+const KEEL = {
+  top: thru([[0.016, -0.04, -0.322], [0.105, 0.0, -0.262], [0.205, 0.06, -0.16]]), // שפת הפנס העליונה
+  bot: thru([[0.016, -0.118, -0.326], [0.112, -0.084, -0.258], [0.212, -0.018, -0.138]]), // שפת הפנס התחתונה
+  base: thru([[0, 0.13, -0.15], [0.085, 0.138, -0.128], [0.165, 0.152, -0.07], [0.235, 0.17, 0.03]]), // בסיס מגן הרוח
+  rim: thru([[0.205, 0.06, -0.16], [0.224, 0.122, -0.06], [0.235, 0.17, 0.03], [0.262, 0.15, 0.12], [0.268, 0.1, 0.22], [0.24, 0.05, 0.32]]), // שפת הפיירינג
+  fold: thru([[0.212, -0.018, -0.138], [0.264, 0.015, -0.05], [0.302, 0.02, 0.07], [0.314, 0, 0.2], [0.292, -0.03, 0.33], [0.25, -0.06, 0.46]]), // הקפל שלאורך הדופן
+  mid: thru([[0.216, -0.074, -0.089], [0.262, -0.075, 0.02], [0.292, -0.1, 0.13], [0.296, -0.135, 0.25], [0.276, -0.165, 0.39], [0.248, -0.19, 0.52]]),
+  low: thru([[0.22, -0.13, -0.04], [0.246, -0.21, 0.07], [0.254, -0.33, 0.17], [0.246, -0.435, 0.28], [0.236, -0.475, 0.4], [0.228, -0.42, 0.53]]),
+  chin: thru([[0, -0.175, -0.24], [0.115, -0.16, -0.17], [0.22, -0.13, -0.04]]),
+};
+function keelFairing(X, hl, head) {
+  const { B, flare, lod } = X, P = B.shell, D = B.detail, K = KEEL, L = B.lights, nx = lod ? 2 : 6, nz = lod ? 5 : 10;
+  const add = (p, x, y, z) => [p[0] + x, p[1] + y, p[2] + z];
+  for (const sx of SX) {
+    const at = (p) => [sx * p[0], hl[1] + p[1], hl[2] + p[2]], S = (T, f, nu, n, a, want, two) => sheet(T, (u, v) => at(f(u, v)), nu, n, a, [sx * want[0], want[1], want[2]], two);
+    // מכסה החרטום: מהפנס עד מגן הרוח, עם רכס במרכז
+    S(P, (u, v) => {
+      const a = u < 1e-6 ? [0, -0.036, -0.334] : K.top(u), b = K.base(u), e = K.rim(0.4 * v), s = mix3(K.top(1), K.base(1), v), q = mix3(a, b, v), h = Math.sin(Math.PI * v) * (1 - u) * 0.026;
+      return q.map((t, i) => t + u * (e[i] - s[i]) + (i === 1 ? h : 0));
+    }, nx, lod ? 2 : 4, paint, [0, 1, -0.6]);
+    // הדופן: מעל הקפל, מתחתיו, והלוח התחתון שיורד אל המנוע
+    S(P, (u, v) => mix3(K.rim(u), K.fold(u), v), nz, 1, paint, [1, 0.3, 0], M.black);
+    S(P, (u, v) => mix3(K.fold(u), K.mid(u), v), nz, 1, paint, [1, -0.2, 0], M.black);
+    S(P, (u, v) => mix3(K.mid(u), K.low(u), v), nz, 1, paint, [1, 0, 0], M.black);
+    // הסנטר והאף שבין שני חלקי הפנס
+    S(P, (u, v) => mix3(u < 1e-6 ? [0, -0.128, -0.338] : K.bot(u), K.chin(u), v), nx, 1, paintLo, [0.2, -0.6, -1], M.black);
+    S(P, (u, v) => (u < 0.5 ? mix3([0, -0.036, -0.334], [0, -0.128, -0.338], v) : mix3(K.top(0), K.bot(0), v)), 1, 1, paint, [0.3, 0, -1]);
+    // הפנס: שקע כהה, שני תאי עדשה אלכסוניים, פס יום למעלה ובקצה החיצוני, וכיסוי שקוף
+    const deep = lod === 2 ? 0 : 0.034, back = (u, v) => add(mix3(K.top(u), K.bot(u), 0.08 + 0.84 * v), -0.004, 0, deep);
+    S(D, back, lod ? 1 : 3, 1, M.gloss, [0.4, 0, -1]);
+    if (lod < 2) for (const [k, w] of [[0, -1], [1, 1]]) S(D, (u, v) => mix3(k ? K.bot(u) : K.top(u), back(u, k), v), nx, 1, M.black, [0, w, -0.2]);
+    if (!lod) S(D, (u, v) => mix3(mix3(K.top(1), K.bot(1), u), back(1, u), v), 1, 1, M.black, [-1, 0, -0.4]);
+    const cell = (u0, u1, v0, v1, dz) => (u, v) => add(back(lerp(u0, u1, u), lerp(v0, v1, v)), -dz * 0.4, 0, -dz), DRL = { ...L_HEAD, c: [1, 1, 1] };
+    for (const [a, b] of lod ? [[0.12, 0.88]] : [[0.12, 0.47], [0.54, 0.86]]) {
+      if (!lod) S(D, cell(a - 0.02, b + 0.02, 0.34, 0.95, 0.007), 1, 1, M.steel, [0.4, 0, -1]);
+      S(L, cell(a, b, 0.4, 0.89, 0.013), 1, 1, L_HEAD, [0.4, 0, -1]);
+    }
+    if (lod < 2) S(L, cell(0.04, 0.96, 0.06, 0.18, 0.018), lod ? 1 : 4, 1, DRL, [0.4, 0, -1]);
+    if (!lod) S(L, cell(0.915, 0.96, 0.18, 0.78, 0.018), 1, 1, DRL, [0.4, 0, -1]);
+    if (!lod) S(B.glass, (u, v) => mix3(K.top(u), K.bot(u), v), 3, 1, { t: 0 }, [0.4, 0, -1]);
+    flare(at([0.1, -0.03, -0.29]), [0, 0, -1], 0.5, LG.head);
+    // איתות על הקפל, פתח אוורור כהה, ופס כחול על הלוח התחתון
+    S(L, (u, v) => add(mix3(K.rim(0.03 + 0.17 * u), K.fold(0.03 + 0.17 * u), 0.62 + 0.26 * v), 0.006, 0, -0.004), lod ? 1 : 2, 1, amber(sx), [1, 0.3, -0.5]);
+    if (lod < 2) {
+      S(D, (u, v) => add(mix3(K.fold(0.4 + 0.4 * u), K.mid(0.4 + 0.4 * u), 0.26 + 0.5 * v * (1 - 0.6 * u)), 0.004, 0, 0), lod ? 2 : 4, 1, M.black, [1, -0.1, 0]);
+      S(P, (u, v) => add(mix3(K.mid(0.2 + 0.8 * u), K.low(0.2 + 0.8 * u), 0.14 + 0.34 * v), 0.004, 0, 0), lod ? 4 : 8, 1, BLUE, [1, 0, 0]);
+      // מדף לוח השעונים, שסוגר את הפיירינג מצד הרוכב
+      S(D, (u, v) => { const e = [0.262 * u, 0.115 + 0.035 * u, 0.12]; return v < 0.6 ? mix3(K.base(u), e, v * 2) : add(e, 0, -0.13, 0.05); }, lod ? 2 : 4, lod ? 1 : 2, M.black, [0, 1, 0.5]);
+    }
+    if (!lod) D.sweep([[0.2, -0.22, 0.47], [0.31, -0.28, 0.47], [0.32, -0.48, 0.49], [0.2, -0.58, 0.53]].map(at), [0.014, 0.014, 0.014, 0.014], M.chrome, { seg: 6, ref: [0, 0, 1] });
+  }
+  // מגן הרוח: כהה, עולה ישר משפת הפיירינג
+  const g = (u, v) => { const s = u * 2 - 1, b = K.base(Math.abs(s)), q = mix3(b, [0.185 * Math.abs(s), 0.5 - 0.05 * s * s, 0.075 + 0.09 * s * s], v); return [Math.sign(s) * q[0], hl[1] + q[1] - 0.006 * (1 - v), hl[2] + q[2] - 0.03 * Math.sin(Math.PI * v)]; };
+  sheet(B.glass, g, lod ? 4 : 8, lod ? 1 : 3, { t: 1 }, [0, 0.4, -1]);
+  if (!lod) sheet(B.glass, (u, v) => { const q = g(u, v * 0.62); return [q[0] * 0.985, q[1], q[2] + 0.005]; }, 8, 1, { t: 1 }, [0, 0.4, -1]); // חלק תחתון כהה יותר
+  if (lod < 2) { const ed = []; for (let i = 0; i <= 3; i++) ed.push(g(0, i / 3)); for (let i = 1; i <= 7; i++) ed.push(g(i / 8, 1)); for (let i = 3; i >= 0; i--) ed.push(g(1, i / 3)); D.sweep(ed, ed.map(() => 0.005), M.black, { seg: 4, ref: [0, 0.3, 1] }); }
+  D.cbox(0, head[1] + 0.1, head[2] - 0.09, 0.26, 0.09, 0.05, 0.015, M.black, { rx: 0.6 });
+  if (!lod) D.cbox(0, head[1] + 0.123, head[2] - 0.075, 0.2, 0.06, 0.008, 0.002, fx('#1c2a33', [0.2, 0.12]), { rx: 0.6 });
+}
 // ארגזי צד, אורות משטרה ותורן
 function panniers(X, sY) {
   const { B, flare, r, zF, zR, lod, police } = X, P = B.shell, D = B.detail;
@@ -419,8 +485,13 @@ function panniers(X, sY) {
   if (!police) return;
   for (const sx of SX) {
     const g = sx < 0 ? LG.sirA : LG.sirB, col = lin(sx < 0 ? '#a01010' : '#1030a8');
-    B.lights.cbox(sx * 0.255, r + 0.5, zF + 0.19, 0.055, 0.05, 0.035, 0.01, { c: col, mr: [0, 0.1], g });
-    flare([sx * 0.24, r + 0.48, zF + 0.15], [0, 0, -1], 0.55, g, null, true);
+    if (X.info.ds.fair === 'keel') { // על הסנטר, מתחת לפנס
+      B.lights.cbox(sx * 0.135, r + 0.462, zF - 0.052, 0.08, 0.034, 0.04, 0.008, { c: col, mr: [0, 0.1], g }, { ry: -sx * 0.6 });
+      flare([sx * 0.14, r + 0.46, zF - 0.09], [0, 0, -1], 0.5, g, null, true);
+    } else {
+      B.lights.cbox(sx * 0.255, r + 0.5, zF + 0.19, 0.055, 0.05, 0.035, 0.01, { c: col, mr: [0, 0.1], g });
+      flare([sx * 0.24, r + 0.48, zF + 0.15], [0, 0, -1], 0.55, g, null, true);
+    }
     B.lights.cbox(sx * 0.1, r + 0.85, zR - 0.12, 0.09, 0.06, 0.07, 0.015, { c: col, mr: [0, 0.1], g });
     flare([sx * 0.1, r + 0.88, zR - 0.12], [0, 1, 0], 0.6, g, null, true);
   }
@@ -451,6 +522,7 @@ function scooter(X) {
     const U = (t) => 0.5 + sx * t;
     if (lod < 2) sheet(D, (u, v) => on(U(0.045 + 0.29 * u), 0.62 + 0.21 * v + 0.05 * u, 0.004), lod ? 2 : 4, 1, M.gloss, [0, 0, -1]);
     sheet(B.lights, (u, v) => on(U(0.065 + 0.24 * u), 0.645 + 0.15 * v + 0.05 * u, 0.0085), lod ? 2 : 4, 1, L_HEAD, [0, 0, -1]);
+    if (!lod) { sheet(B.lights, (u, v) => on(U(0.06 + 0.29 * u), 0.838 + 0.022 * v + 0.05 * u, 0.009), 4, 1, { c: [1, 1, 1], mr: [0, 0.3], g: LG.head }, [0, 0, -1]); sheet(D, (u, v) => on(U(0.04 + 0.31 * u), 0.6 + 0.018 * v + 0.05 * u, 0.007), 4, 1, M.chrome, [0, 0, -1]); } // פס יום מעל הפנס, ושפת כרום מתחתיו
     flare([sx * 0.07, yc(0.74), zc(0.74) - 0.13], [0, 0, -1], 0.42, LG.head);
     sheet(B.lights, (u, v) => on(U(0.35 + 0.1 * u), 0.7 + 0.09 * v + 0.04 * u, 0.007), 2, 1, amber(sx), [0, 0, -1]);
   }
@@ -489,11 +561,13 @@ function scooter(X) {
     shock(D, [-0.12, r + 0.06, zR], [-0.12, r + 0.33, zR - 0.06], 0.027, M.spring, lod, 6);
   }
   D.sweep([[0.125, r, zR - 0.31], [0.13, r + 0.01, zR - 0.25], [0.132, r + 0.05, zR + 0.02], [0.13, r + 0.06, zR + 0.1]], [[0.03, 0.035], [0.05, 0.064, 2.6], [0.05, 0.062, 2.6], [0.036, 0.044, 2.4]], [M.engineD, M.can, M.can, M.engineD], { seg: lod ? 6 : 12, cap0: true, cap1: 'flat' });
-  if (!lod) { D.cyl(0.13, r + 0.06, zR + 0.105, 0.018, 0.018, 0.012, 'z', M.void, 8); D.cbox(0.183, r + 0.03, zR - 0.12, 0.007, 0.07, 0.2, 0.002, M.black, { rx: -0.15 }); }
+  if (!lod) { D.cyl(0.13, r + 0.06, zR + 0.108, 0.03, 0.03, 0.02, 'z', M.chrome, 12); D.cyl(0.13, r + 0.06, zR + 0.111, 0.022, 0.022, 0.02, 'z', M.void, 10); D.cbox(0.183, r + 0.03, zR - 0.12, 0.007, 0.07, 0.2, 0.002, M.black, { rx: -0.15 }); }
   fender(D, zR, r, r + 0.026, 1.3, 2.45, 0.135, M.black, { seg: lod ? 4 : 7, crown: 0.03, nx: lod ? 1 : 3 });
   // פנס אחורי, איתותים, לוחית
   const tz = zR + 0.28, ty = r + 0.485;
   B.lights.cbox(0, ty, tz, 0.13, 0.05, 0.05, 0.016, L_TAIL);
+  if (!lod) { D.cbox(0, ty, tz - 0.036, 0.29, 0.075, 0.045, 0.018, M.gloss); D.cbox(0, ty + 0.043, tz - 0.005, 0.16, 0.012, 0.05, 0.004, M.chrome); // בית כהה סביב הפנסים, ופס כרום
+    for (const sx of SX) { const k = [[sx * 0.176, r + 0.3, zR - 0.44], [sx * 0.182, r + 0.33, zR - 0.2], [sx * 0.158, r + 0.38, zR + 0.04], [sx * 0.105, r + 0.43, zR + 0.2]]; D.sweep(k, k.map(() => 0.0045), M.black, { seg: 4 }); } } // קו חיבור לאורך הגוף
   flare([0, ty, tz + 0.05], [0, 0, 1], 0.33, LG.tail);
   for (const sx of SX) B.lights.cbox(sx * 0.1, ty - 0.012, tz - 0.035, 0.055, 0.034, 0.06, 0.012, amber(sx));
   const pz = zR + 0.32, py = r + 0.2;
@@ -648,6 +722,7 @@ function atv(X) {
     D.cyl(0.175, r + 0.13, zm + 0.08, 0.1, 0.085, 0.04, 'x', M.alu, 16); D.cyl(-0.175, r + 0.13, zm + 0.05, 0.095, 0.11, 0.04, 'x', M.engineD, 16);
   }
   if (lod < 2) D.sweep([[0.14, r + 0.28, zm + 0.14], [0.2, r + 0.27, zm + 0.28], [0.22, r + 0.26, zm + 0.42], [0.22, r + 0.27, zm + 0.78], [0.22, r + 0.27, zm + 0.85]], [0.022, 0.024, 0.055, 0.058, 0.04], [M.pipe, M.pipe, M.can, M.can, M.engineD], { seg: lod ? 6 : 10, cap1: 'flat' });
+  if (!lod) { D.cyl(0.22, r + 0.27, zm + 0.86, 0.042, 0.042, 0.03, 'z', M.chrome, 12); D.cyl(0.22, r + 0.27, zm + 0.864, 0.03, 0.03, 0.03, 'z', M.void, 10); }
   // משטחי רגליים וכיסויי צד
   for (const sx of SX) {
     D.cbox(sx * 0.3, r + 0.115, zm - 0.03, 0.27, 0.03, 0.56, 0.01, M.black, { bot: M.void });
@@ -680,7 +755,9 @@ function atv(X) {
     B.lights.cbox(sx * 0.198, fy - 0.03, fz - 0.018, 0.12, 0.056, 0.02, 0.008, L_HEAD, { ry: sx * -0.32 });
     flare([sx * 0.2, fy - 0.03, fz - 0.05], [0, 0, -1], 0.5, LG.head);
     B.lights.cbox(sx * 0.29, fy - 0.035, fz + 0.06, 0.04, 0.04, 0.05, 0.01, amber(sx));
-    B.lights.cbox(sx * 0.2, fy + 0.012, bz, 0.11, 0.05, 0.03, 0.01, L_TAIL);
+    if (!lod) { D.cbox(sx * 0.222, fy + 0.012, bz - 0.02, 0.2, 0.078, 0.035, 0.012, M.gloss, {}); sheet(B.lights, (u, v) => [sx * (0.14 + 0.115 * u), fy + 0.004 + 0.01 * v - 0.004 * u, fz - 0.031 + 0.037 * u], 3, 1, { c: [1, 1, 1], mr: [0, 0.3], g: LG.head }, [0, 0, -1]); // בית כהה לפנס האחורי, פס יום בקדמי
+      const s = [[sx * 0.215, fy + 0.085, zF - 0.28], [sx * 0.25, fy + 0.135, zF - 0.1], [sx * 0.21, fy + 0.185, zF + 0.12], [sx * 0.13, fy + 0.215, zF + 0.3]]; D.sweep(s, s.map(() => 0.005), M.black, { seg: 4, ref: [0, 1, 0] }); } // קו מכסה
+    B.lights.cbox(sx * 0.2, fy + 0.012, bz + 0.004, 0.11, 0.05, 0.03, 0.01, L_TAIL);
     flare([sx * 0.2, fy + 0.012, bz + 0.03], [0, 0, 1], 0.33, LG.tail);
     B.lights.cbox(sx * 0.285, fy + 0.012, bz - 0.01, 0.045, 0.045, 0.03, 0.01, amber(sx));
   }

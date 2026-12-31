@@ -1,6 +1,7 @@
 // מגרש היבוא (r9-import) — הפריסה המשותפת, בלי three: הקרקע (terrain.js), העולם, הבנייה (city/importyard.js), מה שזז (port/imports.js),
 // העבודות (missions/jobs/port.js) והקנייה. השדה שבין חצר המכולות המזרחית למסילה. מטרים, heading 0 = צפון.
 export const LOT = { x0: 1390, x1: 1446, z0: 2856, z1: 3066, y: 2.67 };       // y — פני האספלט (קרקע 2.6 ועוד 7 ס"מ)
+import { applyHeavy } from './importheavy.js'; // המסחריות, המשאיות והאוטובוסים (r9-import-heavy)
 /** (r9-import3) ההרחבה מערבה, על הבטון הריק של חצר המכולות (הערימות נגמרות ב-x 1370). נגמרת לפני השער מהרציף ולפני רחבת מלגזת הרכבת */
 export const WEST = { x0: 1371.6, x1: LOT.x0, z0: LOT.z0, z1: 3022 };
 /** האזור השטוח בקרקע: מעט מחוץ לגדר, והמעבר אל השדה נגמר לפני המסילה (x 1465) */
@@ -12,6 +13,7 @@ export const BOOTH = { x: 1401.4, z: 2862.4 };
 export const DESK = { x: 1403.8, z: 2867.6 };                                 // הדלפק של המגרש: כאן קונים
 // (r9-import2) כמו מגרש יבוא אמיתי: גושים צפופים — ארבעה רכבים בטור, פגוש לפגוש, 35 ס"מ בין שורה לשורה — ומעברי נסיעה רק בין הגושים.
 // המעבר הראשי (x 1393), המעבר האמצעי (x 1420), ושלושה מעברי רוחב. בגושי המערב החזיתות אל המעבר הראשי. h — לאן החזית, וגם כיוון הכניסה
+
 const H_W = -Math.PI / 2, H_E = Math.PI / 2;
 export const AISLES = { main: 1393.2, mid: 1420.3 };
 const DEEP = 20.8, XA = 1396.6, XB = 1423.4, DEEP_C = 17.5, XC = 1389.8 - DEEP_C; // C — ההרחבה: ממערב למעבר הראשי, החזיתות אליו.                                 // עומק של גוש, והקצה המערבי של כל טור גושים
@@ -72,5 +74,6 @@ export function applyImport(world) {
   const pr = world.props || {}, out = (q) => !((q[0] > WEST.x0 - 2 && q[0] < L.x0 && q[1] > WEST.z0 - 2 && q[1] < WEST.z1 + 2) || (q[0] > L.x0 - 3 && q[0] < L.x1 + 3 && q[1] > L.z0 - 3 && q[1] < L.z1 + 3) || (q[0] > N2.x0 - 2.5 && q[0] < N2.x1 + 2.5 && q[1] > N2.z0 && q[1] < N2.z1));
   if (Array.isArray(pr.trees)) pr.trees = pr.trees.filter((q) => !(q[0] > 1374 && q[0] < 1388 && q[1] > 2804 && q[1] < 2824)); // שלא יסתיר את במת התצוגה
   for (const k of ['trees', 'lamps']) if (Array.isArray(pr[k])) pr[k] = pr[k].filter(out);
+  applyHeavy(world);
   return world;
 }

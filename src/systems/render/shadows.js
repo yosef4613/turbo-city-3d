@@ -187,7 +187,9 @@ const LIGHT_FAR = 6000, LIGHT_MARGIN = 400, SHADOW_BIAS = -0.0002;
 // קופסה הדוקה (tight): הגובה המוחלט המרבי של מטיל צל (מגדלי מרכז העסקים על הקרקע: ~240 מ'), ריפוד בעומק (המצלמה
 // זזה בין ציורי המפה; ב-low המפה מצוירת כל פריים שני), ורצפה למרווח
 export const TIGHT = { top: 260, below: 30, pad: 30, minMargin: 80 };
-const BIAS_M = -SHADOW_BIAS * (LIGHT_FAR - 1); // ההטיה במטרים (קבועה)
+const BIAS_M = -SHADOW_BIAS * (LIGHT_FAR - 1); // ההטיה במטרים: הגג (1.2 מ')
+// לפי גודל הטקסל של כל שכבה: עם 1.2 מ' קבועים, מה שנמוך ממטר מעל הכביש (פגוש, ארגז של טנדר) לא הטיל צל, או הטיל פסים
+const biasM = (tx) => Math.min(BIAS_M, Math.max(BIAS_MIN, tx * BIAS_TX)), BIAS_MIN = 0.06, BIAS_TX = 1.5;
 const _ls = new CSMFrustum({ webGL: true });
 const _orient = new THREE.Matrix4(), _orientInv = new THREE.Matrix4(), _toLight = new THREE.Matrix4();
 const _origin = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
@@ -536,6 +538,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     csm.update();
     if (dbg !== '0') stabilize(turned);
     if (tight && dbg !== 'nofar') tighten();
+    else for (const l of csm.lights) { const sc = l.shadow.camera; l.shadow.bias = -biasM((sc.right - sc.left) / q.size) / (sc.far - sc.near); }
     staggerCascades();
     if (dark) for (const l of csm.lights) { l.shadow.autoUpdate = false; l.shadow.needsUpdate = false; }
     // הבדיקה עצמה — בציור (onBeforeRender), כשהמופעים והמטריצות של הפריים כבר מעודכנים
@@ -619,7 +622,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
       const l = csm.lights[i], sc = l.shadow.camera;
       const far = Math.min(LIGHT_FAR, csm.lightMargin + (sc.right - sc.left) + TIGHT.pad);
       if (Math.abs(sc.far - far) > 0.5) { sc.far = far; sc.updateProjectionMatrix(); }
-      l.shadow.bias = -BIAS_M / (sc.far - sc.near);
+      l.shadow.bias = -biasM((sc.right - sc.left) / q.size) / (sc.far - sc.near);
     }
   }
 

@@ -136,7 +136,7 @@ export default function createPlayerFallback() {
             throttle: inp.down('up') ? 1 : 0,
             brake: inp.down('down') ? 1 : 0,
             steer: inp.axis('x'),
-            handbrake: inp.down('handbrake') ? 1 : 0,
+            foot: inp.down('handbrake') ? 1 : 0, // רווח — בלם
             boost: inp.down('boost') ? 1 : 0,
             keys: 1, // מקשים: S בעמידה = רוורס, מודל ההגה של המקלדת (vehicles/physics)
           });

@@ -240,20 +240,21 @@ function controlsFor(v, dt) {
   if (v.destroyed || v.waterKill) { thr = 0; }
   if (v.limp > 0) thr *= clamp((v.limp - Math.abs(v.speed)) * 0.6, 0, 0.6); // מיכל ריק: זוחלים (vehicles.setLimp)
   // רוורס: השחקן במקלדת (driver 'player' + controls.keys) — מחזיק בלם (S) עד כמעט עצירה, ואז רוורס מיד (בלי "השהיה"
-  // מבלבלת), וברוורס הדוושות מתחלפות; עם בלם יד (רווח) — אף פעם לא רוורס.
+  // מבלבלת), וברוורס הדוושות מתחלפות; עם בלם הרגל (foot, רווח) או בלם יד — אף פעם לא רוורס.
   // כל נהג אחר — גם תסריט שנוהג ברכב של השחקן (בדיקת המשטרה, משימות) — controls.reverse, ובלם הוא תמיד בלם.
   // (קודם זה נקבע לפי driver בלבד: תסריט שבלם כדי לעצור גלישה לאחור "נכנס לרוורס" ודחף את הרכב אחורה עוד ועוד)
   const player = v.driver === 'player' && !!c.keys;
   const fwdSpeed = v.speed;
   if (v.dir > 0) {
-    const wantRev = player ? brk > 0.2 && thr < 0.1 && !c.handbrake : !!c.reverse;
+    const wantRev = player ? brk > 0.2 && thr < 0.1 && !c.handbrake && !c.foot : !!c.reverse;
     if (wantRev && Math.abs(fwdSpeed) < (player ? 1.2 : 0.8)) { v.revHold += dt; if (v.revHold >= (player ? 0.1 : 0)) { v.dir = -1; v.gear = -1; } } else v.revHold = 0;
   } else {
-    const wantFwd = player ? thr > 0.1 : !c.reverse;
+    const wantFwd = player ? thr > 0.1 || c.foot : !c.reverse;
     if (wantFwd && fwdSpeed > -1.2) { v.dir = 1; v.gear = 1; v.revHold = 0; }
   }
   if (v.dir < 0 && player) { const t = thr; thr = brk; brk = t; }
   if (v.dir < 0 && !player && c.reverse) { thr = Math.max(thr, 0); }
+  if (c.foot) { thr = 0; brk = 1; }
   // היגוי: מוגבל לפי מהירות, עם החזרה חלקה ונגד־היגוי בהחלקה
   const spd = Math.abs(fwdSpeed);
   const steerIn = clamp(c.steer || 0, -1, 1);

@@ -8,6 +8,7 @@ import { signGeometry, signMaterial } from '../signs.js';
 import { Mesher, OUT, IN } from '../mesher.js';
 import { makePedMeshes, pedBody, putPed, PED_ATTRS as AT, F } from '../../peds/mesh.js';
 import { PED_CROWDS } from '../../../shared/ped_crowds.js';
+import { ESC } from '../../../shared/escape_state.js';
 import { ACTIONS } from '../../../core/input.js';
 import { FORT, fortFrame, fortW, fortL, PATH, legH, PALACE, KEEP, CISTERN, SHADE, fortHeading, groundAt, spotW } from '../../../shared/fortress.js';
 import { buildOutside, buildCistern, C } from './build.js';
@@ -38,7 +39,7 @@ function* drawSigns(world) {
   const pts = VIEWS.map(([n, a, b]) => { const p = typeof a === 'string' ? poi(a) : { x: a, z: b }; if (!p) return null; let r = Math.atan2(p.x - o.x, -(p.z - o.z)) - h0; r = Math.atan2(Math.sin(r), Math.cos(r)); return { n, r, d: Math.hypot(p.x - o.x, p.z - o.z) }; }).filter((p) => p && Math.abs(p.r) < span / 2 - 0.05).sort((p, q) => p.r - q.r);
   cells.push(box(0, 645, 1024, 180, (w, h) => {
     const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#5b93bd'); g.addColorStop(0.55, '#d9e3e0'); g.addColorStop(0.56, '#7f9a86'); g.addColorStop(1, '#5d7a63'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.strokeStyle = '#5a3b22'; x.lineWidth = 10; x.strokeRect(5, 5, w - 10, h - 10); x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    pts.forEach((p, i) => { const px = Math.max(74, Math.min(w - 74, w / 2 + (p.r / span) * w)), py = 34 + (i % 3) * 27; x.strokeStyle = '#1f2f3a'; x.lineWidth = 2; x.beginPath(); x.moveTo(px, py + 13); x.lineTo(px, 124); x.stroke(); x.fillStyle = '#12222e'; x.font = `800 23px ${FONT}`; x.fillText(p.n, px, py); x.fillStyle = '#f7f1df'; x.font = `600 17px ${FONT}`; x.fillText((p.d / 1000).toFixed(1) + ' ק"מ', px, 138 + (i % 2) * 20); });
+    pts.forEach((p, i) => { const px = Math.max(74, Math.min(w - 74, w / 2 + (p.r / span) * w)), py = 34 + (i % 3) * 27; x.strokeStyle = '#1f2f3a'; x.lineWidth = 2; x.beginPath(); x.moveTo(px, py + 13); x.lineTo(px, 124); x.stroke(); x.fillStyle = '#12222e'; x.font = `800 23px ${FONT}`; x.fillText(p.n, px, py); x.fillStyle = '#f7f1df'; x.font = `600 16px ${FONT}`; x.fillText((p.d / 1000).toFixed(1) + ' ק"מ', px, 134 + (i % 3) * 17); });
   }));
   // הדגל: טורקיז וחול, ובאמצע המבצר בזהב
   cells.push(box(0, 830, 300, 190, (w, h) => { x.fillStyle = '#0f6e73'; x.fillRect(0, 0, w, h); x.fillStyle = '#f0dcae'; x.fillRect(0, h * 0.72, w, h); x.fillStyle = '#e2ab3c'; const s = (a, b, c, d) => x.fillRect(a, b, c, d); s(95, 62, 110, 75); s(85, 48, 26, 89); s(189, 48, 26, 89); s(137, 40, 26, 97); for (const a of [85, 137, 189]) for (const k of [0, 10, 20]) s(a + k, (a === 137 ? 32 : 40), 6, 9); x.fillStyle = '#0f6e73'; x.beginPath(); x.arc(150, 118, 11, Math.PI, 0); x.lineTo(161, 137); x.lineTo(139, 137); x.fill(); }));
@@ -158,7 +159,7 @@ export async function createNear({ ctx, env, world, rock }) {
     if (npcs === 1) {
     call('npc', 'spawn', 'fort_guide', { x: guide[0], z: guide[1], y: Y, heading: fortHeading(-3.4, -3.2), state: 'stand', look: body({ name: 'מתן', outfit: { top: 'vest', shirt: '#efe6cf', main: '#4f6b52', trousers: '#5b5140', trim: '#c9a64a', shoes: '#4a3320' }, accessories: ['kippah', 'badge', 'watch'] }) });
     } else call('npc', 'spawn', 'fort_elkana', { x: elk[0], z: elk[1], y: Y, heading: fortHeading(1, -0.9), state: 'stand', look: body({ name: 'ד"ר אלקנה', age: 58, height: 1.74, build: { width: 1.03, belly: 0.3, shoulders: 1 }, hair: { style: 'receding', color: '#b9b6b0' }, beard: { style: 'full', color: '#c4c1bb' }, glasses: { style: 'round', color: '#5a4a2a' }, outfit: { top: 'shirt', shirt: '#d9c79c', main: '#d9c79c', trousers: '#6b5b43', trim: '#6b5b43', shoes: '#4a3320' }, anim: { posture: 0.2, energy: 0.6, gesture: 'lively' } }) });
-    if (npcs === 1) call('ui', 'addPlace', { id: 'fort_guide', name: 'המדריך של המבצר', sub: 'לשמוע הסבר קצר', x: guide[0], z: guide[1], r: 3.2, when: () => tour < 0 && Math.abs(pos.y - Y) < 1.5 && call('player', 'mode') === 'foot' && !call('missions', 'active'), open: () => { tour = 0; tourT = 0; return true; } });
+    if (npcs === 1) call('ui', 'addPlace', { id: 'fort_guide', name: 'המדריך של המבצר', sub: 'לשמוע הסבר קצר', x: guide[0], z: guide[1], r: 3.2, when: () => !ESC.on && tour < 0 && Math.abs(pos.y - Y) < 1.5 && call('player', 'mode') === 'foot' && !call('missions', 'active'), open: () => { tour = 0; tourT = 0; return true; } });
   }
   let tour = -1, tourT = 0; const pos = { x: 0, y: 0, z: 0 };
   const key4 = new THREE.Vector3();

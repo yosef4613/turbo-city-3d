@@ -170,7 +170,7 @@ export function createCarHall(U, ctx) {
     ].filter(Boolean));
     const T = v.owned && !S.o.take ? eco('takeInfo', v.id) || {} : {}, off = v.owned ? !!(T.reason && !T.garage) : lock || left < 0;
     E.buy.className = 'ch-buy tc-interactive' + (off ? ' off' : '') + (v.owned ? ' take' : '') + (sure.key === v.id ? ' sure' : '');
-    E.buy.replaceChildren(h('span', { class: 'keycap', text: 'F' }), v.owned ? (T.garage ? 'מחכה במוסך — לנווט לשם' : T.reason || 'להוציא אותו') : lock ? v.lockWord || 'עוד נעול' : left < 0 ? 'אין מספיק כסף' : sure.key === v.id ? `בטוח? לשלם ${fmtMoney(v.price)}` : S.o.buyWord || 'לקנות');
+    E.buy.replaceChildren(h('span', { class: 'keycap', text: 'F' }), v.owned ? (T.garage ? 'להזמין אותו אליי' : T.reason || 'להוציא אותו') : lock ? v.lockWord || 'עוד נעול' : left < 0 ? 'אין מספיק כסף' : sure.key === v.id ? `בטוח? לשלם ${fmtMoney(v.price)}` : S.o.buyWord || 'לקנות');
     if (S.o.more) E.more.replaceChildren(...S.o.more.filter((q) => !q.on || q.on(v)).map((q) => h('div', { class: 'ch-act tc-interactive', role: 'button', data: { act: q.key }, on: { click: () => extra(q) } }, h('span', { class: 'keycap', text: q.cap }), q.label)));
   }
   function setLook(i) { const v = S.cur; if (!v || !v.looks || v.looks.length < 2) return; looks.set(v.id, (i + v.looks.length) % v.looks.length); info(); if (photo) photo.turn(picOf(v, lookOf(v)), E.big); }
