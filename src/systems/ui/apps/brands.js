@@ -152,6 +152,7 @@ function rich(c, id, w, h, colors) {
   eye.observe(c);
 }
 
+function plateBox(g, w, h, col) { const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, col.deep || '#222'); gr.addColorStop(1, col.accent || col.deep || '#444'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
 function plate(c, w, h, colors, name) {
   const g = c.getContext('2d');
   g.setTransform(c._dpr, 0, 0, c._dpr, 0, 0);
@@ -169,10 +170,11 @@ function plate(c, w, h, colors, name) {
 // מי מצייר את הלוגו: הנתונים של הטלפון / הלוגו הווקטורי של שלטי העיר / הסימן של המשחק הקודם / סמל קטן. null — עוד לא נטען, או אין
 function painter(id) {
   if (DATA && DATA.LOGOS[id]) return (g, b, w, h) => drawFine(g, b, 0, 0, w, h);
-  if (GLYPH[id]) return drawGlyph;
+  if (GLYPH[id] && !(CITY && CITY.hasPart(id, 'logo'))) return drawGlyph; // הסמל הקטן — עד שהלוגו העשיר (art_<מזהה>.js) נטען
   if (CITY && !CITY.hasPart(id, 'logo') && CITY.hasMore(id)) return (g, b, w, h, c) => { g.fillStyle = c.deep || '#222'; g.fillRect(0, 0, w, h); const m = CITY.hasFull(id) ? 0 : 0.07; CITY.drawLogo(g, b, w * m, h * m, w * (1 - 2 * m), h * (1 - 2 * m)); }; // r9-shops
   if (CITY && CITY.hasPart(id, 'logo')) return (g, b, w, h, c) => { g.fillStyle = c.deep || '#222'; g.fillRect(0, 0, w, h); CITY.drawBrand(g, b, 'logo', 0, 0, w, h); };
   if (CITY && CITY.hasExtra(id)) return (g, b, w, h, c) => { const s = Math.min(w, h) * 0.86; g.fillStyle = c.deep || '#222'; g.fillRect(0, 0, w, h); CITY.drawExtraLogo(g, b, (w - s) / 2, (h - s) / 2, s); };
+  if (CITY && CITY.hasArtFile(id)) return (g, b, w, h, c) => plateBox(g, w, h, c); // רק לוגו עשיר (כדור פורח): לוחית בצבעי העסק עד שהוא נטען
   return null;
 }
 // 49 לוגואים וקטוריים בבת אחת = עצירה: מציירים עד 6 מ"ש בכל פריים, ועד אז רואים לוחית בצבעי המותג
