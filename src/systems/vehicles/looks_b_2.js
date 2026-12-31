@@ -422,7 +422,7 @@ function g3deck(h, o) {
   if (level) {
     P.box(0, fy, zc, W, 0.12, len, o.beam); P.box(0, fy + 0.065, zc, W * 0.9, 0.012, len - 0.1, g3f(o.deckC));
     P.box(0, dm.gc + 0.45, (z0 + z1) / 2, W * 0.5, 0.24, z1 - z0, g3f('#0d0f11'));
-    if (level === 1) for (const sx of SIDES) { P.box(sx * (W / 2 - info.tw / 2 - 0.03), r * 2 + 0.05, zr, info.tw + 0.06, 0.03, r * 1.5, g3f('#0d0f11')); P.box(sx * W * 0.27, fy, z1 + 0.16, W * 0.22, 0.05, 0.34, g3f('#7c8389')); }
+    if (level === 1) for (const sx of SIDES) { P.box(sx * (W / 2 - info.tw / 2 - 0.03), r * 2 + 0.05, zr, info.tw + 0.06, 0.03, r * 1.5, g3f('#0d0f11')); P.box(sx * W * 0.27, fy, z1 + 0.14, W * 0.22, 0.05, 0.3, g3f('#7c8389')); }
     return;
   }
   truckChassis(p, info, B, { guards: false, tanks: o.tanks });

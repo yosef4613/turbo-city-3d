@@ -10,7 +10,7 @@ const BRAND_ROWS = 8;
 export const PLATE_COLS = 4, PLATE_ROWS = 24 + BRAND_ROWS, PLATE_N = PLATE_COLS * 16 - 12;
 // 12 התאים האחרונים: כיתובים לרכבי השירות (r4-gfx) — [טקסט, רקע, צבע]
 export const DECALS = {
-  police: ['משטרה', '#1f4fa8', '#ffffff'], taxi: ['מונית', '#17181a', '#ffc81a'], ambulance: ['אמבולנס', '#d02a2a', '#ffffff'], fire: ['כבאות והצלה', '#f1f1ee', '#c0151b'],
+  police: ['משטרה', '#1f4fa8', '#ffffff'], taxi: ['מונית', '#17181a', '#ffc81a'], ambulance: ['אמבולנס', '#d02a2a', '#ffffff'], fire: ['כבאות והצלה', '#C41E1E', '#ffffff'],
   deliv: ['משלוחים', '#E06A1A', '#ffffff'], svc: ['שירות דרך', '#f5c400', '#16181b'], maint: ['תחזוקה', '#f4f6f8', '#c65a10'], sign: ['מונית', '#ffcf2a', '#141414'],
   fuel: ['דלק טורבו', '#0b2f63', '#ffffff'], flam: ['חומר דליק', '#d5201f', '#ffffff'], haul: ['הובלת רכב', '#15171b', '#ffc21a'], long: ['רכב ארוך', '#f2c21b', '#c0151b'], // משאיות כבדות (trim_trucks.js)
 };
