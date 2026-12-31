@@ -38,16 +38,18 @@ function smooth(P) {
 // בלי פרסומת על הדופן (city/brands/wraps.js): מה שנראה בחניה הוא מה שנוסע
 const plain = (V, vid) => { const o = vid && V.object3d ? V.object3d(vid) : null; if (o) o.userData.noWrap = true; return vid; };
 
+/** הרכבים שבעולם, לתוך מערך קבוע (בלי הקצאה לכל רכב בכל צעד) */
+const cars = (V, buf) => { if (V.listInto) return V.listInto(buf); const L = V.list() || []; buf.length = 0; buf.push(...L); return buf; };
 /** המחסומים: נפתחים כשרכב נע (או השחקן, גם ברגל) מתקרב לצד שלהם, ונסגרים כשהוא התרחק */
 function createGates(ctx, call) {
-  let mat = null; const L = GATE_ARMS.map((q) => { const B = buildBarriers(q.arms.map((a) => ({ ...a, y: call('world', 'heightAt', a.x, a.z) + 1.18 })), { len: q.len, mat }); mat = B.mat; B.group.name = 'depot-barriers'; B.group.visible = false; call('render', 'add', B.group); return { q, B, want: [false, false] }; }); let t = 0;
+  let mat = null; const L = GATE_ARMS.map((q) => { const B = buildBarriers(q.arms.map((a) => ({ ...a, y: call('world', 'heightAt', a.x, a.z) + 1.18 })), { len: q.len, mat }); mat = B.mat; B.group.name = 'depot-barriers'; B.group.visible = false; call('render', 'add', B.group); return { q, B, want: [false, false], move: true }; }), buf = []; let t = 0;
   // הזרוע פונה לנתיב שלה: פתוחה למי שנמצא בנתיב הזה עד 7 מ' ממנה, ומרחוק יותר (לפי המהירות) רק למי שנוסע אליה — לא למי שעובר ברחוב מול השער
   const hit = (a, x, z, sp, h) => { const s = Math.sin(a.yaw), c = Math.cos(a.yaw), dx = x - a.x, dz = z - a.z, v = dx * s + dz * c, w = dx * c - dz * s, u = Math.abs(w); if (v < -1.2 || v > 7.5) return false; if (u < 7) return true; if (h == null || u > 11 + Math.min(12, Math.abs(sp) * 0.9)) return false; const go = (Math.sin(h) * c + Math.cos(h) * s) * Math.sign(sp); return go * Math.sign(w) < -0.6; };
   return {
     mat, state: () => L.map((g) => ({ id: g.q.id, open: g.B.state() })),
     update(dt) {
-      if ((t -= dt) <= 0) { t = 0.15; const p = call('player', 'position'), inV = !!call('player', 'vehicle'); let list = null; for (const g of L) { const d = p ? Math.hypot(p.x - g.q.x, p.z - g.q.z) : 1e9; g.B.group.visible = d < 210; if (d > 230) { g.want.fill(false); continue; } list = list || call('vehicles', 'list') || []; g.q.arms.forEach((a, i) => { let on = !inV && hit(a, p.x, p.z, 0); for (let k = 0; k < list.length && !on; k++) { const v = list[k]; on = (Math.abs(v.speed) > 0.4 || v.driver === 'player') && hit(a, v.x, v.z, v.speed, v.heading); } g.want[i] = on; }); } }
-      for (const g of L) g.B.update(dt, 0, 0, g.want);
+      if ((t -= dt) <= 0) { t = 0.15; const p = call('player', 'position'), inV = !!call('player', 'vehicle'); let list = null; for (const g of L) { const d = p ? Math.hypot(p.x - g.q.x, p.z - g.q.z) : 1e9; g.B.group.visible = d < 210; if (d > 230) { g.want.fill(false); continue; } list = list || cars(ctx.api('vehicles'), buf); g.q.arms.forEach((a, i) => { let on = !inV && hit(a, p.x, p.z, 0); for (let k = 0; k < list.length && !on; k++) { const v = list[k]; on = (Math.abs(v.speed) > 0.4 || v.driver === 'player') && hit(a, v.x, v.z, v.speed, v.heading); } g.want[i] = on; }); } }
+      for (const g of L) { const w = g.want[0] || g.want[1]; if (g.move || w) g.move = g.B.update(dt, 0, 0, g.want) || w; } // סגור ואין מי שמגיע — לא נוגעים
     },
     dispose() { for (const g of L) { call('render', 'remove', g.B.group); for (const m of g.B.group.children) { m.geometry.dispose(); m.dispose(); } } if (mat) mat.dispose(); },
   };
@@ -55,7 +57,7 @@ function createGates(ctx, call) {
 
 export function createLive(ctx) {
   const V = () => ctx.api('vehicles'), C = () => ctx.api('city'), call = (id, fn, ...a) => { const A = ctx.api(id); return A && typeof A[fn] === 'function' ? A[fn](...a) : undefined; };
-  const rng = ctx.rng ? ctx.rng('depots') : { next: Math.random }, rnd = (a, b) => a + (b - a) * rng.next(), runs = [], empty = {}; let next = 6, folk = null, time = 0, last = null, off = false;
+  const rng = ctx.rng ? ctx.rng('depots') : { next: Math.random }, rnd = (a, b) => a + (b - a) * rng.next(), runs = [], empty = {}; const buf = []; let seenT = 0, next = 6, folk = null, time = 0, last = null, off = false;
   const slotsOf = (id) => { const S = SITES[id], L = C().parkedSlots ? C().parkedSlots() : []; return L.filter((s) => s.place === id && S.pick(s)); }, held = (s) => Object.values(empty).some((l) => l.includes(s)) || runs.some((r) => r.slot === s);
 
   function begin(id, slot, dir) {
@@ -113,9 +115,9 @@ export function createLive(ctx) {
     runs: () => runs.map((r) => ({ site: r.id, dir: r.dir, vid: r.vid, x: r.x, z: r.z, h: r.h, v: r.v, k: r.k, i: r.i, n: r.legs[r.k].p.length, stuck: r.stuck, sx: r.slot.x, sz: r.slot.z })), send, people: () => (folk ? folk.n : 0), clear,
     update(dt, site) {
       time += dt; gates.update(dt); wash.update(dt); if (site !== last) { if (last && !site && !runs.length) clear(); last = site; next = Math.min(next, 5); }
-      if (runs.length) { const list = V().list(), p = call('player', 'position'), foot = p && !call('player', 'vehicle') ? p : null; for (const r of runs.slice()) step(r, dt, list, foot); }
+      if (runs.length) { if (--seenT <= 0) { seenT = 5; cars(V(), buf); } /* מי בדרך: פעם ב-5 צעדים */ const list = buf, p = call('player', 'position'), foot = p && !call('player', 'vehicle') ? p : null; for (const r of runs.slice()) step(r, dt, list, foot); }
       if (!site || off) return; if (site === STATION.id && !folk) people();
-      if ((next -= dt) <= 0) { const p = call('player', 'position'), S = SITES[site], mine = runs.filter((r) => r.id === site), E = empty[site] || (empty[site] = []); next = rnd(...S.every); if (mine.length) { next = 6; return; }
+      if ((next -= dt) <= 0) { const p = call('player', 'position'), S = SITES[site], mine = runs.filter((r) => r.id === site), E = empty[site] || (empty[site] = []); next = rnd(...S.every); seenT = 0; if (mine.length) { next = 6; return; }
         const dir = E.length && (E.length > 1 || rng.next() < 0.6) ? 'in' : 'out', f = SITES[site].in({ x: 0, z: 0, h: 0, L: 6 })[0].p[0]; if (dir === 'in' && p && Math.hypot(p.x - f[0], p.z - f[1]) < 45) { next = 8; return; } send(site, dir, p); }
     },
     frame() { wash.frame(); if (!folk) return; const cam = call('render', 'camera'), near = last === STATION.id && cam && cam.layers.isEnabled(0); folk.group.visible = !!near; if (near) folk.frame(call('render', 'isNight') ? 1 : 0, time % 1000, cam.position); },
