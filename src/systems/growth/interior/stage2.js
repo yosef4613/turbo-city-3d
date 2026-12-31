@@ -183,7 +183,7 @@ export function* build(K, opt = {}) { // yield — נשימה בין חלק לח
   yield;
   // תא הצבע: רכב ממוסך בנייר, צבע מרסס בחליפה לבנה, עמודי אור, קיר מסננים, רשתות יניקה, פחיות, אקדח צבע וניילון
   { const x0 = AX0 + bw, x1 = x0 + bw, xm = (x0 + x1) / 2;
-    K.car(xm, 15.1, 0, '#e0a020', { type: 'sedan', lod: 2 }); Q.maskCar(K, xm, 15.1, 0, 'sedan'); K.person(xm + 1.45, 13.4, -0.6, '#f1f1ee', false);
+    K.car(xm, 15.1, 0, '#e0a020', { type: 'sedan' }); Q.maskCar(K, xm, 15.1, 0, 'sedan'); K.person(xm + 1.45, 13.4, -0.6, '#f1f1ee', false);
     for (const s of [-1, 1]) K.box(xm + s * 1.35, 0.004, 14.9, 0.7, 5.4, 0.012, '#6a7278', { mat: 'rib', noAO: true });
     Q.filterWall(K, xm, 0.25, AZ1, 4.5, 3.3, 0, 4, 3);
     for (const z of [12.9, 14.9, 16.9]) { Q.lightPillar(K, x0, z, -HP); Q.lightPillar(K, x1, z, HP); }

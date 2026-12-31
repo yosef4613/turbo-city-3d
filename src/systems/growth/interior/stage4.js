@@ -15,7 +15,7 @@ const BAYS = ['תיקון ושדרוגים', 'שירות', 'קבלת רכב גר
 const bx = (i) => -33.78 + 8.44 * i;                    // מרכז תא i (0..8)
 const CARTONS = ['#c49a5a', '#b98f55', '#2f6fb0', '#c9a24a', '#c49a5a', '#8d969c', '#b98f55', '#c8312b'];
 // מתקן ההרמה של הערכה — עם רכב ברמת הפירוט הנמוכה (הוא רשת נפרדת ורחוק מהכניסה)
-export function liftLow(K, x, z, yaw, color, H, period, type, lod = 2) { const cg = K.carGeo; K.carGeo = (c, o) => cg(c, { ...o, type, lod }); const g = K.lift(x, z, yaw, color, H, period); K.carGeo = cg; return g; }
+export function liftLow(K, x, z, yaw, color, H, period, type, lod = 1) { const cg = K.carGeo; K.carGeo = (c, o) => cg(c, { ...o, type, lod }); const g = K.lift(x, z, yaw, color, H, period); K.carGeo = cg; return g; }
 // אדם יושב על ספה/כיסא (הפנים של הרהיט ל-‎+lz): lx — הסטה לאורך הספה
 export function sitOn(K, x, z, yaw, lx = 0, o = {}, lz = 0.14) { const [px, pz] = at(x, z, yaw)(lx, lz); return man(K, px, pz, yaw + Math.PI, { pose: 'sit', col: false, ...o }); }
 // פאנל קיר תחתון (צבוע, עם פס) לאורך קטע; הקיר עצמו כבר קיים — בלי התנגשות נוספת. inward — הנורמל כמו ב-K.wall
@@ -105,10 +105,10 @@ export function* buildHall(K, hq = false) {
   { const x = bx(0); liftLow(K, x, CZ, 0, '#c8312b', 1.75, 26, 'sedan'); man(K, x + 0.7, CZ - 1.5, Math.PI, { overall: true, hat: 'cap', shirt: '#2d5f8a', pose: 'work', moving: true, aim: 1.9 }); man(K, x - 2.7, CZ + 2.2, 1.2, { overall: true, hat: 'cap', shirt: '#2d5f8a', pose: 'hold' }); toolTrolley(K, x + 2.7, CZ + 0.2, -Math.PI / 2); hoseReel(K, HX0 + 0.3, 3.4, 6); U.lathe(x + 2.6, 0, CZ + 2.4, [[0, 0], [0.29, 0], [0.29, 0.3], [0.27, 0.32], [0.29, 0.34], [0.29, 0.6], [0.27, 0.62], [0.29, 0.64], [0.29, 0.9], [0, 0.88]], '#2563a5', 'carpaint', 14); K.col.box(x + 2.6, CZ + 2.4, 0.3, 0.3); }
   yield;
   // ===== תא 2: שירות — רכב מעל הבור, מכונאי בבור =====
-  { const x = bx(1); K.car(x, CZ + 0.2, 0, '#f5b700', { hood: true, type: 'hatch', lod: 2 }); man(K, x, CZ - 2.4, Math.PI, { y: -1.45, overall: true, hat: 'cap', shirt: '#3f5a78', pose: 'work', moving: true, aim: 2.2, col: false }); toolTrolley(K, x + 2.5, CZ - 1.0, -Math.PI / 2); K.box(x - 2.2, 0.0, CZ + 1.4, 0.9, 0.55, 0.1, '#23272b', { mat: 'rubber' }); for (let k = 0; k < 4; k++) U.rbox(x - 2.5 + (k % 2) * 0.34, 0, CZ - 1.2 + (k >> 1) * 0.34, 0.24, 0.16, 0.32, ['#1d5fa8', '#c8312b', '#e0a020', '#2f8f4a'][k], 'carpaint', 0.03); }
+  { const x = bx(1); K.car(x, CZ + 0.2, 0, '#f5b700', { hood: true, type: 'hatch' }); man(K, x, CZ - 2.4, Math.PI, { y: -1.45, overall: true, hat: 'cap', shirt: '#3f5a78', pose: 'work', moving: true, aim: 2.2, col: false }); toolTrolley(K, x + 2.5, CZ - 1.0, -Math.PI / 2); K.box(x - 2.2, 0.0, CZ + 1.4, 0.9, 0.55, 0.1, '#23272b', { mat: 'rubber' }); for (let k = 0; k < 4; k++) U.rbox(x - 2.5 + (k % 2) * 0.34, 0, CZ - 1.2 + (k >> 1) * 0.34, 0.24, 0.16, 0.32, ['#1d5fa8', '#c8312b', '#e0a020', '#2f8f4a'][k], 'carpaint', 0.03); }
   yield;
   // ===== תא 3: קבלת רכב גרור — ג'יפ עם נזק קל, דולי, קונוסים, מכונאי עם לוח רישום =====
-  { const x = bx(2); K.car(x, CZ + 0.3, 0, '#2f7fd1', { kind: 'pickup', lod: 2 }); U.quad([x - 0.93, 0.55, CZ - 2.3], [x - 0.4, 0.6, CZ - 2.42], [x - 0.42, 0.95, CZ - 2.34], [x - 0.9, 0.9, CZ - 2.2], '#1a1416', 'rubber', true); U.box(x - 0.1, 0.0, CZ - 3.2, 1.7, 0.16, 0.2, '#2563a5', 'carpaint', 0.25);
+  { const x = bx(2); K.car(x, CZ + 0.3, 0, '#2f7fd1', { kind: 'pickup' }); U.quad([x - 0.93, 0.55, CZ - 2.3], [x - 0.4, 0.6, CZ - 2.42], [x - 0.42, 0.95, CZ - 2.34], [x - 0.9, 0.9, CZ - 2.2], '#1a1416', 'rubber', true); U.box(x - 0.1, 0.0, CZ - 3.2, 1.7, 0.16, 0.2, '#2563a5', 'carpaint', 0.25);
     U.box(x, 0.14, CZ + 4.0, 1.9, 0.12, 0.08, C.yel, 'carpaint'); U.box(x, 0.16, CZ + 4.6, 0.1, 1.2, 0.08, C.yel, 'carpaint'); for (const s of [-0.85, 0.85]) U.lathe(x + s, 0.16, CZ + 4.0, [[0, -0.06], [0.16, -0.06], [0.16, 0.06], [0, 0.06]], '#17191c', 'rubber', 12, 'x');
     for (let i = 0; i < 3; i++) { const cx = x - 2.7 + i * 0.5, cz = CZ + 3.2 + (i % 2) * 0.3; U.box(cx, 0, cz, 0.36, 0.36, 0.03, '#e2611a', 'rubber'); U.lathe(cx, 0.03, cz, [[0.13, 0], [0.095, 0.22, '#f4f4f1'], [0.075, 0.34], [0.03, 0.62], [0, 0.62]], '#e8651c', 'carpaint', 10); }
     man(K, x + 2.2, CZ + 0.5, 1.6, { overall: true, hat: 'cap', shirt: '#2d5f8a', pose: 'hold' });
@@ -139,18 +139,18 @@ export function* buildHall(K, hq = false) {
     man(K, x + 1.7, CZ + 0.1, 1.5, { overall: true, hat: 'cap', shirt: '#2d5f8a', pose: 'work', moving: true }); }
   yield;
   // ===== תא 6: ליטוש וניקיון — רכב לבן, מלטש, מנורות בדיקה =====
-  { const x = bx(5); K.car(x, CZ + 0.3, 0, '#f1f1ee', { type: 'luxury', lod: 2 });
+  { const x = bx(5); K.car(x, CZ + 0.3, 0, '#f1f1ee', { type: 'luxury' });
     for (const s of [-2.15, 2.15]) { U.box(x + s, 0.02, CZ + 0.3, 0.12, 4.6, 0.08, '#30353a', 'metal'); for (const z of [-2.0, 0, 2.0]) { U.box(x + s, 0.1, CZ + 0.3 + z, 0.05, 0.05, 2.3, '#8b939a', 'metal'); U.box(x + s - Math.sign(s) * 0.05, 0.5, CZ + 0.3 + z, 0.03, 0.08, 1.7, '#fffaf0', 'glow'); } U.box(x + s, 2.36, CZ + 0.3, 0.08, 4.3, 0.08, '#8b939a', 'metal'); }
     man(K, x - 1.45, CZ - 0.4, -Math.PI / 2, { overall: true, hat: 'cap', shirt: '#3f5a78', pose: 'work', moving: true, tool: 'gun' });
     for (const [a, c] of [[0, '#1f6fb0'], [0.55, '#d9a21e']]) U.lathe(x + 2.9, 0, CZ + 2.4 + a, [[0.17, 0], [0.21, 0.32], [0.225, 0.33], [0.2, 0.33], [0.18, 0.24, '#d6f0fb'], [0, 0.25]], c, 'carpaint', 12); K.col.box(x + 2.9, CZ + 2.7, 0.25, 0.55);
     { const u = unit(K, x - 3.0, CZ + 2.4, Math.PI / 2); for (const s of [-1, 1]) u.box(s * 0.6, 0, 0, 0.05, 0.05, 1.7, '#8b939a', 'metal'); for (const y of [0.7, 1.2, 1.66]) u.box(0, y, 0, 1.2, 0.04, 0.04, '#8b939a', 'metal'); for (let k = 0; k < 5; k++) u.tube([[-0.46 + k * 0.23, 1.68, 0.02], [-0.46 + k * 0.23, 1.16, 0.05]], [0.085, 0.1], k % 2 ? C.yel : C.white, 'fabric', 5, { flat: 0.25 }); for (let k = 0; k < 5; k++) u.lathe(-0.46 + k * 0.22, 0.74, 0, [[0.05, 0], [0.05, 0.17], [0.02, 0.2], [0.02, 0.24], [0, 0.24]], ['#c8312b', '#2f7fe0', '#38a05a', '#f1f1ee', '#e0a020'][k], 'carpaint', 7); K.col.box(x - 3.0, CZ + 2.4, 0.1, 0.62); } }
   yield;
   // ===== תא 7: צמיגים וחישוקים — רכב על כנים בלי גלגלים, מכונת פירוק צמיגים ומאזנת =====
-  { const x = bx(6); carOnStands(K, x, CZ + 0.3, 0, 'coupesuv', '#8fa0ad', { y: 0.38, lod: 2 }); tireStack(K, x - 2.6, CZ - 2.2, 4); tireStack(K, x - 2.6, CZ - 1.4, 3); tireMachine(K, x - 2.7, CZ + 3.4); balancer(K, x + 2.9, CZ + 3.6);
+  { const x = bx(6); carOnStands(K, x, CZ + 0.3, 0, 'coupesuv', '#8fa0ad', { y: 0.38 }); tireStack(K, x - 2.6, CZ - 2.2, 4); tireStack(K, x - 2.6, CZ - 1.4, 3); tireMachine(K, x - 2.7, CZ + 3.4); balancer(K, x + 2.9, CZ + 3.6);
     man(K, x - 1.55, CZ + 1.6, -Math.PI / 2, { overall: true, hat: 'cap', shirt: '#2d5f8a', pose: 'work', moving: true, tool: 'gun' }); }
   yield;
   // ===== תא 8: מבחן כוח — דינמומטר עם גלילים מסתובבים, מאוורר, מסך =====
-  { const x = bx(7); K.car(x, CZ + 0.3, 0, '#c8312b', { sport: true, y: 0.14, lod: 2 });
+  { const x = bx(7); K.car(x, CZ + 0.3, 0, '#c8312b', { sport: true, y: 0.14 });
     for (const s of [-1, 1]) { U.box(x + s * 1.45, 0, CZ + 0.5, 0.5, 6.0, 0.12, '#3a3f44', 'metal'); U.box(x + s * 1.72, 0, CZ + 0.5, 0.08, 6.0, 0.14, C.yel, 'carpaint'); } for (const z of [-2.2, 0.45, 3.1]) U.box(x, 0, CZ + z, 2.4, z === 0.45 ? 1.9 : 0.7, 0.12, '#4a5157', 'metal'); hazard(K, x, CZ - 2.75, 3.4, 0.2);
     for (const dz of [-1.15, 1.75]) for (const s of [-0.7, 0.7]) { const g = new THREE.Group(); g.add(solid((u) => { u.lathe(0, 0, 0, [[0, -0.42], [0.2, -0.42], [0.2, 0.42], [0, 0.42]], '#a8b0b6', 'chrome', 12, 'x'); for (let k = 0; k < 3; k++) { const a = k * 2.094; u.box(0, Math.cos(a) * 0.2 - 0.01, Math.sin(a) * 0.2, 0.8, 0.05, 0.02, C.red, 'carpaint'); } })); g.position.set(x + s, 0.0, CZ + dz); K.moving(g, (t) => { g.rotation.x = t * 12; }); }
     // מאוורר קירור גדול מול הרכב: מנהרה עגולה על רגליים, רשת, להבים מסתובבים
@@ -174,7 +174,7 @@ export function* buildHall(K, hq = false) {
     K.sign(x0 + 0.1, 1.6, z0 + 1.0, 0.8, 0.6, K.text('לחץ\nתקין', { bg: '#0a141d', fg: '#38e06a' }), FACE.right, [0.8, 0.9], 128);
     for (const z of [6, 12, 18]) K.light(xm, 5.4, z, { w: 3.4, d: 1.2, I: 0.85, r: 7 });
     // הרכב: שכבת פריימר אפורה, נייר הסוואה על החלונות והגלגלים, ופס כחול־טורבו ראשון
-    K.car(xm, 12.6, 0, '#8e9498', { type: 'sedan', lod: 2 }); for (const s of [-1, 1]) { U.quad([xm + s * 0.965, 0.52, 11.4], [xm + s * 0.965, 0.52, 13.6], [xm + s * 0.95, 0.78, 13.6], [xm + s * 0.95, 0.78, 11.4], C.turbo, 'carpaint', true); }
+    K.car(xm, 12.6, 0, '#8e9498', { type: 'sedan' }); for (const s of [-1, 1]) { U.quad([xm + s * 0.965, 0.52, 11.4], [xm + s * 0.965, 0.52, 13.6], [xm + s * 0.95, 0.78, 13.6], [xm + s * 0.95, 0.78, 11.4], C.turbo, 'carpaint', true); }
     man(K, xm - 1.9, 11.4, -Math.PI / 2, { overall: true, stripe: false, hat: 'mask', shirt: '#f1f1ee', pose: 'work', moving: true, tool: 'gun', beard: false });
     { const fog = mbox(0.34, 0.28, 0.34, '#dcebfa', { glow: true }); fog.position.set(xm - 1.15, 1.05, 11.4); K.moving(fog, (t) => { fog.visible = (t * 3) % 1 < 0.5; fog.scale.setScalar(0.4 + ((t * 3) % 1) * 0.9); fog.rotation.y = t * 5; }); }
     // חדר ערבוב בקצה האחורי: מדפים עם פחיות צבע, מערבל, משקל

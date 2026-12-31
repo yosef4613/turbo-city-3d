@@ -61,7 +61,7 @@ export function* build(K, opt = {}) { // yield — נשימה בין חלק לח
 
   yield;
   // ===== תא 1: גרר (פלטה) + מסילת מנוף שרשרת =====
-  K.car(bx[0], 11.6, 0, YEL, { kind: 'tow' });
+  K.car(bx[0], 11.6, 0, YEL, { type: 'turbo_tow' });
   { const f = Q.frame(K, bx[0] + 0.3, 6.1, 0.3); for (let i = 0; i < 14; i++) f.b(Math.sin(i * 0.55) * 0.14, 0.012, i * 0.11, i % 2 ? 0.1 : 0.04, 0.13, 0.035, '#79828a', 'metal'); f.path([[0, 0.05, -0.05], [0.02, 0.05, -0.2], [0.14, 0.05, -0.3], [0.12, 0.05, -0.45], [-0.06, 0.05, -0.45]], 0.06, '#c8312b', 'carpaint'); }
   Q.trolley(K, bx[0] + 1.95, 15.8, -HP + Math.PI); Q.floorJack(K, bx[0] - 1.6, 16.6, 0);
   { // מסילת מנוף: קורת I לאורך התא, עגלה, שרשרת וקרס מתנדנד (רשת אחת)
@@ -75,14 +75,14 @@ export function* build(K, opt = {}) { // yield — נשימה בין חלק לח
 
   yield;
   // ===== תא 2: אמבולנס, אלונקה על גלגלים ותיקי הצלה =====
-  K.car(bx[1], 11.0, 0, '#f1f1ee', { kind: 'van', siren: true, stripe: TURBO });
+  K.car(bx[1], 11.0, 0, YEL, { type: 'turbo_ambulance' });
   Q.stretcher(K, bx[1] + 0.2, 0.78, 16.0, HP, { legs: true, blanket: true });
   { const f = Q.frame(K, bx[1] + 1.7, 15.2, 0); Q.rescueBag(f, 0, 0); Q.rescueBag(f, 0.05, 0.7, '#c8312b'); f.l(-0.05, 0, 1.35, [[0.09, 0], [0.09, 0.55], [0.03, 0.62], [0.03, 0.68], [0.001, 0.68]], 9, '#2f8f5a', 'carpaint'); f.col(0.55, 1.6, 0, 0.5); }
   K.part('ambulance');
 
   yield;
   // ===== תא 3: רכב שירות דרכים =====
-  K.car(bx[2], 11.0, 0, YEL, { kind: 'van', stripe: NAVY });
+  K.car(bx[2], 11.0, 0, YEL, { type: 'turbo_van' });
   { const f = Q.frame(K, bx[2] - 1.6, 15.0, 0); Q.jerry(f, 0, 0); Q.jerry(f, 0.1, 0.35, '#2f8f5a'); f.col(0.5, 0.7, 0, 0.15); }
   { const f = Q.frame(K, bx[2] + 1.7, 14.6, 0); f.b(0, 0, 0, 0.5, 0.3, 0.38, '#1d1f22', 'carpaint', { ao: 1 }); f.b(0, 0.22, -0.156, 0.3, 0.012, 0.08, '#6fe08c', 'glow'); f.path([[-0.2, 0.38, 0], [-0.18, 0.48, 0], [0.18, 0.48, 0], [0.2, 0.38, 0]], 0.03, YEL, 'rubber'); for (const s of [-1, 1]) f.path([[s * 0.15, 0.38, 0.05], [s * 0.35, 0.3, -0.1], [s * 0.4, 0.03, -0.3], [s * 0.15, 0.03, -0.45]], 0.028, s > 0 ? '#c8312b' : '#111315', 'rubber'); f.col(0.5, 0.35); }
   { const f = Q.frame(K, bx[2] + 1.9, 16.4, 0); for (let k = 0; k < 3; k++) Q.tireLP(f, (k % 2) * 0.03, k * 0.225, 0, 0.34, 0.22, null, 1); f.col(0.7, 0.7); }

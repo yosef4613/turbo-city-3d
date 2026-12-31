@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { Geo, col } from '../../city/geo.js';
 import { K as KK } from '../../city/materials.js';
 import { SignBoard } from '../../city/signs.js';
+import { plateAtlas } from '../../vehicles/plates.js';
 import { liftGeo, mechanic } from '../../city/growth/props3d.js';
 import { SURF, createSurfMaterial, createSurfUniforms, createBake, applyBake, markBox, markKind, buildSortedSteps } from '../../../shared/interior_surf.js';
 import { addCar, carMeshGeo, carType, carInfo } from './cars.js';
@@ -65,6 +66,15 @@ function flatSigns(mesh) {
   mesh.geometry.setAttribute('color', new THREE.BufferAttribute(A, 3));
   mesh.material = new THREE.MeshBasicMaterial({ map: old.map, vertexColors: true, alphaTest: 0.5 }); mesh.material.fog = false;
   old.dispose();
+}
+// הלוחיות והכיתובים של כל הרכבים ברמה — רשת אחת מאטלס הלוחיות של הרכבים (משותף — לא משחררים אותו)
+let DECAL = null;
+function carDecals(d) {
+  if (!DECAL) { DECAL = new THREE.MeshBasicMaterial({ map: plateAtlas(), vertexColors: true, alphaTest: 0.5 }); DECAL.fog = false; }
+  const g = new THREE.BufferGeometry(), n = d.P.length / 3;
+  for (let i = 0; i < n * 3; i++) d.P[i] += d.N[i] * 0.006;
+  g.setAttribute('position', new THREE.Float32BufferAttribute(d.P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(d.UV, 2)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(0.8), 3));
+  const m = new THREE.Mesh(g, DECAL); m.name = 'garage-car-decals'; m.userData.shared = true; return m;
 }
 // אפיית האור של רמה: תחום לפי החדרים (או הגאומטריה), מנורות, קירות, צללי מגע ואור יום
 function* bakeLevel(L) { // בצעדים; מחזירה את זמן העבודה (מ"ש)
@@ -209,7 +219,7 @@ export function createKit({ layer, stage, place }) {
     // ---- חפצים מוכנים ----
     // רכב אמיתי של המשחק, ממוזג לרשת החדר. o: type (שם דגם) או kind/sport/old/siren, hood, y, lod
     car(x, z, yaw, color, o = {}) {
-      const type = carType(color, o), r = addCar(geo, type, color, { x, y: (o.y || 0) + lvY(), z, yaw, s: o.s || 1, lod: o.lod || 1, hood: o.hood }), I = r.info, side = Math.abs(Math.sin(yaw)) > 0.7;
+      const type = carType(color, o), r = addCar(geo, type, color, { x, y: (o.y || 0) + lvY(), z, yaw, s: o.s || 1, lod: o.lod || 1, hood: o.hood, decals: cur.decals || (cur.decals = { P: [], N: [], UV: [] }) }), I = r.info, side = Math.abs(Math.sin(yaw)) > 0.7;
       cur.boxes.push([x, z, I.w * 0.42, I.len * 0.46, yaw, 0.88 / (1 + (o.y || 0) * 1.5), 0.45]);
       if (o.solid !== false) K.col.box(x, z, (side ? I.len : I.w) / 2 + 0.05, (side ? I.w : I.len) / 2);
       parts.add('car');
@@ -379,6 +389,7 @@ export function createKit({ layer, stage, place }) {
         if (L.geo.count) { const m = new THREE.Mesh(yield* buildSortedSteps(L.geo), mat); m.renderOrder = 1; m.name = 'garage-surf-' + n; L.group.add(m); L.geo = { count: 0 }; }
         yield;
         const sg = L.board.items.length ? yield* L.board.finishSteps('garage-interior-signs' + (n ? '-' + n : ''), { cpu: true }) : null;
+        if (L.decals && L.decals.P.length) L.group.add(carDecals(L.decals));
         if (sg) { flatSigns(sg); L.group.add(sg); if (n === 0) sm = sg; }
         yield;
       }
@@ -398,7 +409,7 @@ export function createKit({ layer, stage, place }) {
     update(t, dt, tod) { for (const f of anims) f(t, dt, tod); },
     dispose() {
       for (const L of LV.values()) if (L.bake) { L.bake.dispose(); L.bake = null; }
-      group.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); if (o.isMesh && o.material && o.material !== M.glass && !POOL.some((q) => q && q.mat === o.material)) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+      group.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); if (o.isMesh && o.material && o.material !== M.glass && o.material !== DECAL && !POOL.some((q) => q && q.mat === o.material)) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
     },
   };
   return K;
