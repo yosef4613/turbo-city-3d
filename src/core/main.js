@@ -25,6 +25,7 @@ import { createLoading } from '../ui/loading.js';
 import { showVersion } from '../ui/version.js';
 import { createBlackbox } from './blackbox.js';
 import { startPrebuild } from './prebuild.js';
+import { openBootCache, setBootData, bootCacheOk, bootCacheHas } from './boot_cache.js';
 import { YOSEF } from '../systems/player/character.js';
 
 const params = new URLSearchParams(location.search);
@@ -97,8 +98,9 @@ const BOOT_FILES = [
 ];
 
 async function boot() {
+  openBootCache({ code: import.meta.url, on: !TEST || params.has('bootcache') }); // תוצאות מהפתיחה הקודמת; בבדיקות — רק עם ‎&bootcache
   // חישובים כבדים של העלייה — ב-Worker, במקביל לטעינה (גם במצב בדיקה: אותו קוד, אותה תוצאה)
-  startPrebuild({ 'city.roads.load': null, 'world.ground': null, 'city.kinds': null, 'npc.all': { look: YOSEF, lods: ['y'] }, 'vehicle.near': { type: 'van' }, 'airport.fleet': null, 'water.normal': { n: 256 }, 'npc.all#warm': { look: {}, lods: [0] }, 'water.mask': null });
+  startPrebuild({ ...(bootCacheHas() ? null : { 'city.roads.load': null }), 'world.ground': null, 'city.kinds': null, 'npc.all': { look: YOSEF, lods: ['y'] }, 'vehicle.near': { type: 'van' }, 'airport.fleet': null, 'water.normal': { n: 256 }, 'npc.all#warm': { look: {}, lods: [0] }, 'water.mask': null });
   // הסדר — לפי מי שמחכה ראשון. 'van' — הרכב שהשחקן מתחיל בו (player/index.js · init)
   let systems = null;
   const bus = createBus({ onListenerError: (owner, type, err) => systems && systems.reportError(owner, 'event:' + type, err) });
@@ -186,6 +188,7 @@ async function boot() {
   loading.set(0.02, 'טוען נתונים…');
   const tData = performance.now();
   await data.ready();
+  setBootData(data.version());
   // הקבצים שהעלייה הקודמת טענה (מתעדכן לבד בכל עלייה); בפעם הראשונה — הרשימה הקבועה (רק רמז: קובץ חסר — מדלגים, חדש — נטען כרגיל)
   data.prefetch(prof.files || BOOT_FILES);
   const fresh = !(SYNC && !REALIDLE) && (TEST || params.has('nosave') || !saves.has('auto')); // משחק חדש — מתחילים בשדה התעופה
@@ -263,6 +266,7 @@ async function boot() {
   const timings = { loadMs: performance.now(), prewarm: prewarm.render || null, dataMs, prewarmMs, settleMs, settleFrames: settle.frames };
   if (!TEST) storage.set('loadprof', { data: Math.round(dataMs), sys: systems.initTimes(), prewarm: Math.round(prewarmMs), settle: Math.round(settleMs), files: data.loads().map((l) => l.path) });
   engine.ready = true;
+  bootCacheOk(!Object.values(systems.statuses()).includes('fallback'));
 
   if (TEST) {
     input.setEnabled(params.has('keys'));

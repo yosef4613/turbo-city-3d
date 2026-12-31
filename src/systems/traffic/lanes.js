@@ -554,6 +554,19 @@ export function* buildNetSteps(world, opts = {}) {
   return net;
 }
 
+// הרשת לשמירה בין פתיחות (core/boot_cache.js): בלי ההפניות לעולם (קשת, הנקודות שלה, צומת), ו-relinkLanes מחזיר אותן
+export function bareNet(net, world) {
+  const { edges, nodes } = world.roads;
+  return { ...net, E: net.E.map((q, i) => ({ ...q, e: null, pts: q.pts === edges[i].pts ? null : q.pts })), J: net.J.map((j, i) => ({ ...j, n: j.n === nodes[i] ? null : j.n })) };
+}
+export function relinkLanes(net, world) {
+  const { edges, nodes } = world.roads;
+  if (!net || !net.E || net.E.length !== edges.length || net.J.length !== nodes.length) return null;
+  net.E.forEach((q, i) => { q.e = edges[i]; if (!q.pts) q.pts = edges[i].pts; });
+  net.J.forEach((j, i) => { if (!j.n) j.n = nodes[i]; });
+  return net;
+}
+
 // קונפליקטים: כל זוג מחברים (גם מצמתים שונים — צמתים צפופים שהקופסאות שלהם חופפות) שקווי האמצע שלהם מתקרבים מתחת ל-2.7 מ'.
 // לכל זוג — הטווח על השני (s) שבו רכב עוד חוסם. ובנוסף "אזורים": נתיב כביש שעובר בתוך קופסה של צומת אחר —
 // רכב בנתיב כזה נותן זכות קדימה למי שמחזיק את המחבר, ומי שמבקש את המחבר מחכה לרווח בנתיב.
