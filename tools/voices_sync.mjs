@@ -3,7 +3,7 @@
 //   node tools/voices_sync.mjs            — מראה מה חסר (לא כותב)
 //   node tools/voices_sync.mjs --write    — מוסיף לתור כ-todo
 //   אוסף גם שורות שכתובות בקוד (הרשימה JS למטה)
-//   --from=<תיקיית מאגר>                  — קורא את הנתונים מ-worktree אחר (ענף של מכונה אחרת)
+//   --from=<תיקיית מאגר>                  — קורא את הנתונים מ-worktree אחר (ענף של מכונה אחרת); שורה שכבר בתור לא משתנה
 // הקול והסגנון: אותם אלה שכבר הוקלטו לדמות (מהתור), ולדמות חדשה — מ-characters.json. דמות לא משנה קול.
 // שורה שהטקסט שלה השתנה אחרי שהוקלטה — לא נוגעים, מדווחים: ההקלטה אומרת משהו אחר, צריך מזהה חדש.
 import fs from 'node:fs';
@@ -42,7 +42,7 @@ function line(o, f, ch, msg) {
   if (!had) {
     seen.set(o.id, o.text);
     const q = byKey.get(o.id);
-    if (q) { if (norm(q.text) !== norm(o.text)) { if (q.status === 'todo') { q.text = o.text; add.push(q); } else !/[{}]/.test(o.text) && changed.push({ key: o.id, was: q.text, now: o.text }); } }
+    if (q) { if (norm(q.text) !== norm(o.text)) { if (q.status === 'todo') { if (SRC === ROOT) { q.text = o.text; add.push(q); } } else !/[{}]/.test(o.text) && changed.push({ key: o.id, was: q.text, now: o.text }); } }
     else if (!index[o.id]) {
       const v = voice.get(o.char);
       if (/[{}]/.test(o.text)) bad.push(`${f}: ${o.id} — טקסט עם משתנה, לא מקליטים`);
