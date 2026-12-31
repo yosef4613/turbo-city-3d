@@ -1,5 +1,6 @@
 // כלים משותפים לבמות של פרק 9 (docs/v2/r9-ch9_kit.md). מעל ch56_kit.js ו-st7_kit.js: מה שנוצר כאן נמחק ב-k.dispose().
-import { dist } from './ch56_kit.js';
+import { dist, clamp } from './ch56_kit.js';
+import { showMeter } from './ch34_kit.js';
 import { sketch } from '../../../shared/map9.js';
 export * from './st7_kit.js'; // tools, seen, glow, pool, shaft, smooth, lerp, NIGHT
 export { groundY, headingOf, clamp, ease, dist, wrap, fx, fz, rand, LOOKS } from './ch56_kit.js';
@@ -58,4 +59,18 @@ export function pic(k, id) {
   const draw = () => { g.fillStyle = '#f3e7c8'; g.fillRect(0, 0, 300, 300); sketch(g, id, 34, 30, 232, { color: !!col }); };
   draw(); (document.querySelector('.tcui') || document.body).prepend(c);
   const gone = () => c.remove(); k.onDispose(gone); return { color() { col = 1; draw(); }, gone };
+}
+/** קצר, ארוך, קצר — ב-F. o: { label, color, press(ארוך), release(), done() } → f(dt) בכל צעד; f.state(). אחרי שתי טעויות הקצב סלחן */
+const BEAT = [0, 1, 0];
+export function rhythm(k, T, o) {
+  let i = 0, down = false, t = 0, bad = 0, wait = 0.5, end = false; const meter = (q) => showMeter('beat', q);
+  const f = (dt) => {
+    if (end) return; const F = !!k.E.actionDown() && !k.busy(), want = BEAT[i]; wait -= dt;
+    if (F && !down && wait <= 0) { down = true; t = 0; if (o.press) o.press(!!want); }
+    if (down) { t += dt; if (!F) { down = false; wait = 0.25; if (o.release) o.release(); if ((t > 0.62) === !!want || bad >= 2) { i++; k.sound('ding'); } else { bad++; i = 0; wait = 0.9; k.sound('click'); } } }
+    if (i >= 3) { end = true; meter(null); T.hint([], null); T.topLine(null); o.done(); return; }
+    T.hint(['F'], BEAT[i] ? 'להחזיק — ארוך' : 'ללחוץ — קצר', 'קצר · ארוך · קצר'); T.topLine(BEAT[i] ? 'F, להחזיק — ארוך' : 'F — קצר');
+    meter({ label: BEAT.map((q, n) => (n < i ? '●' : n === i && down ? '◍' : '○') + (q ? ' ארוך' : ' קצר')).join('   '), k: down ? clamp(t / (want ? 1.1 : 0.62)) : i / 3, color: down && !want && t > 0.62 ? '#d9534a' : o.color || '#5fbf7a', hint: bad ? 'עוד פעם, מההתחלה' : o.label || '' });
+  };
+  f.state = () => ({ i, bad, end }); k.onDispose(() => { meter(null); T.topLine(null); }); return f;
 }

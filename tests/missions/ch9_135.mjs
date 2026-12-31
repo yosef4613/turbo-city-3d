@@ -48,6 +48,16 @@ const PLAY = {
     if ((d.mode === 'scene' || d.mode === 'mark' || d.mode === 'plaza') && x.n % 5 === 0) await h.shot(d.mode);
     return 20;
   },
+  async m56(s, x) {
+    const d = s.d; if (!d) return 20; const w = s.a.step + d.mode; if (x.m !== w) { x.m = w; x.n = 0; } x.n++;
+    if (x.n % 6 === 0) await h.shot(d.mode);
+    if (s.a.step === 'm56.s1') { if (d.mode === 'go') { await h.ev(() => window.__TC3D.api('city').rooms().enter('printhouse')); return 60; } if (d.mode === 'press' && d.room && d.run <= 0 && d.n < 3) { await h.ev(() => window.__TC3D.api('city').rooms().walkTo(-11.6, -13.5, 0, 0)); await h.step(10); await h.tap('action'); } return 20; }
+    if (d.mode === 'level') { const e = d.want - d.a; await key('left', e > 0.02); await key('right', e < -0.02); if (Math.abs(e) < 0.03) { await key('left', false); await key('right', false); await h.tap('action'); } return 6; }
+    if (d.mode === 'send' && d.beat) { await key('action', true); await h.step(d.beat.i === 1 ? 80 : 14); await key('action', false); return 40; }
+    if (/^F — /.test(s.a.obj || '')) { await h.tap('action'); return 40; }
+    if (d.mode === 'drive' && x.n > 3) { const t = s.a.target; if (t && !x.g) { x.g = 1; await h.ev((t) => window.__TC3D.api('player').teleport(t.x + 60, t.z + 40, 0), t); return 200; } if (t) await h.ev((t) => window.__TC3D.api('player').teleport(t.x + 1, t.z + 1, 0), t); }
+    return 20;
+  },
 };
 for (const id of ONLY) {
   const all = CH[8].missions, i = all.indexOf(id), x = {}; await finishAll(all.slice(0, i).filter((q) => q !== 'm56'));

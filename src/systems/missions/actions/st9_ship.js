@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mat, box, cyl } from '../jobs/fx.js';
 import { showMeter } from './ch34_kit.js';
-import { tools, seen, crew, pic, dist, clamp, headingOf, glow } from './st9_kit.js';
+import { tools, seen, crew, pic, dist, clamp, headingOf, glow, rhythm } from './st9_kit.js';
 import { inRoom } from './st9_room.js';
 import * as SHIP from '../../city/rooms/cruise_sail_plan.js';
 import { FL, LOOK } from '../../city/rooms/cruise_plan.js';
@@ -13,7 +13,6 @@ const QUAY = { x: 924, z: 2214 }, TIME = 300;
 const CUP = [8.42, 16.0], TRAIN = [-9.75, 9.45], NAP = [8.45, 46.25], HORN = [-5.2, -30.9];
 // שולחן 6 בחדר האוכל, ליד החלונות של הירכתיים (המידות מ-cruise_dining.js)
 const SOUP = { x: 0, z: 46.9, n: 4, r: 1.22 }, chair = (i) => { const a = (i / SOUP.n) * Math.PI * 2; return { x: SOUP.x + Math.sin(a) * SOUP.r, z: SOUP.z - Math.cos(a) * SOUP.r, yaw: a + Math.PI, sit: true, seatH: 0.46 }; };
-const PATTERN = [0, 1, 0]; // קצר, ארוך, קצר
 
 function napkin(g, S) { // מה שאליקים צייר: הגה
   g.fillStyle = '#fbf8ef'; g.fillRect(0, 0, S, S); g.strokeStyle = '#d9d2c0'; g.lineWidth = S * 0.006; for (const q of [0.33, 0.66]) { g.beginPath(); g.moveTo(S * q, 0); g.lineTo(S * q, S); g.moveTo(0, S * q); g.lineTo(S, S * q); g.stroke(); }
@@ -25,7 +24,7 @@ function napkin(g, S) { // מה שאליקים צייר: הגה
 
 function huntStage(k) {
   const { E, st } = k, T = tools(k), H = inRoom(k, 'cruise'); let mode = 'quay', booted = false, C = null, P = null, left = TIME, t = 0, auto = 0, wrong = false, own = [], big = null;
-  const horn = { i: 0, down: false, dt: 0, bad: 0, wait: 0, res: [] };
+  let beat = null;
   const IN = ['cup', 'train', 'food', 'horn', 'soup'], say = (key, o) => { const g = (k.s.talk || {})[key]; if (g) H.talk(g.lines, o); else if (o && o.then) o.then(); };
   const go = (m) => { mode = m; st.phase = m; t = 0; k.dirty(); };
   const people = () => { if (k.N && k.N.companion) { const c = k.N.companion(); if (c && c.mode === 'with') { k.N.companion({ with: false }); k.onDispose(() => k.N.companion({ with: true })); } } k.npc('shimon', { x: QUAY.x - 1.6, z: QUAY.z - 2.3, h: Math.PI - 0.3 }, { keep: true }); k.npc('m53_captain', { x: QUAY.x + 0.7, z: QUAY.z - 2.7, h: Math.PI + 0.2 }, { look: LOOK }); };
@@ -65,16 +64,12 @@ function huntStage(k) {
   function bridge() {
     mode = 'meet'; const R = H.R; H.follow('yoni', false); H.follow('shimon', false); H.move(-2.7, -27.9, -0.6); H.put('shimon', { x: -4.1, z: -28.3, yaw: -0.2, storey: 3 }); H.put('yoni', { x: -1.6, z: -28.4, yaw: -0.7, storey: 3 }); H.put('elyakim', { x: HORN[0] + 0.75, z: HORN[1] + 0.85, yaw: 2.5, storey: 3 }); H.put('captain', { x: -3.1, z: -30.1, yaw: 3.0, storey: 3 }); void R;
     const y = FL.bridge; showMeter('sail', null);
-    say('reveal', { who: { client: 'captain' }, shots: { 'm53.16': [[-2.2, y + 1.75, -26.8], [-4.4, y + 1.05, -30.6], 50] }, then: () => { P.color(); H.move(HORN[0] + 0.1, HORN[1] + 0.95, 0.1); H.put('elyakim', { x: HORN[0] + 1.05, z: HORN[1] + 0.8, yaw: -1.7, storey: 3 }); H.put('captain', { x: HORN[0] + 3.4, z: HORN[1] + 0.4, yaw: -1.4, storey: 3 }); H.put('shimon', { x: HORN[0] - 1.6, z: HORN[1] + 1.5, yaw: 1.0, storey: 3 }); H.put('yoni', { x: HORN[0] + 2.1, z: HORN[1] + 1.1, yaw: -1.4, storey: 3 }); go('pull'); } });
+    say('reveal', { who: { client: 'captain' }, shots: { 'm53.16': [[-2.2, y + 1.75, -26.8], [-4.4, y + 1.05, -30.6], 50] }, then: () => { P.color(); H.move(HORN[0] + 0.1, HORN[1] + 0.95, 0.1); H.put('elyakim', { x: HORN[0] + 1.05, z: HORN[1] + 0.8, yaw: -1.7, storey: 3 }); H.put('captain', { x: HORN[0] + 3.4, z: HORN[1] + 0.4, yaw: -1.4, storey: 3 }); H.put('shimon', { x: HORN[0] - 1.6, z: HORN[1] + 1.5, yaw: 1.0, storey: 3 }); H.put('yoni', { x: HORN[0] + 2.1, z: HORN[1] + 1.1, yaw: -1.4, storey: 3 }); beat = null; go('pull'); } });
   }
   function pull(dt) {
-    H.lock(true); const R = H.R, y = FL.bridge; H.cam([HORN[0] + 1.3, y + 1.85, HORN[1] + 4.1], [HORN[0] + 0.45, y + 1.15, HORN[1]], 48, 1e6);
-    const F = !!E.actionDown() && t > 0.6 && !k.busy(), want = PATTERN[horn.i]; horn.wait -= dt;
-    if (F && !horn.down && horn.wait <= 0) { horn.down = true; horn.dt = 0; R.sfx('shipHorn', { volume: 0.6, d: want ? 1.5 : 0.35 }); k.pose('pull'); }
-    if (horn.down) { horn.dt += dt; if (!F) { horn.down = false; k.pose(null); horn.wait = 0.25; const long = horn.dt > 0.62; if (long === !!want || horn.bad >= 2) { horn.res[horn.i++] = 1; k.sound('ding'); } else { horn.bad++; horn.i = 0; horn.res = []; horn.wait = 0.9; k.sound('click'); } } }
-    T.hint(['F'], horn.i < 3 ? (want ? 'להחזיק — צפירה ארוכה' : 'ללחוץ — צפירה קצרה') : 'יפה', 'קצר · ארוך · קצר');
-    showMeter('sail', { label: PATTERN.map((q, i) => (i < horn.i ? '●' : i === horn.i && horn.down ? '◍' : '○') + (q ? ' ארוך' : ' קצר')).join('   '), k: horn.down ? clamp(horn.dt / (want ? 1.1 : 0.62)) : horn.i / 3, color: horn.down && !want && horn.dt > 0.62 ? '#d9534a' : '#5fbf7a', hint: horn.bad ? 'עוד פעם, מההתחלה' : '' });
-    if (horn.i >= 3) { showMeter('sail', null); T.hint([], null); mode = 'sail'; k.after(1.6, () => T.blink(soup)); }
+    H.lock(true); const y = FL.bridge; H.cam([HORN[0] + 1.3, y + 1.85, HORN[1] + 4.1], [HORN[0] + 0.45, y + 1.15, HORN[1]], 48, 1e6);
+    if (!beat) beat = rhythm(k, T, { label: 'הצופר', color: '#5fbf7a', press: (long) => { H.R.sfx('shipHorn', { volume: 0.6, d: long ? 1.5 : 0.35 }); k.pose('pull'); }, release: () => k.pose(null), done: () => { mode = 'sail'; k.after(1.6, () => T.blink(soup)); } });
+    beat(dt);
   }
   // ---------- מרק, והים ----------
   function soup() {
@@ -118,7 +113,7 @@ function huntStage(k) {
     help: () => ({ cup: 'כוס עומדת על השולחן הנמוך שליד הספות.', train: 'חדר הילדים בלובי, מהצד השני של המעלית. הטיפות מגיעות עד שולחן הרכבת.', food: 'במדרגות או במעלית לטיילת. חדר האוכל בירכתיים, והמפית על השולחן האחורי ליד החלון.', horn: 'המעלית: "גשר הפיקוד".' }[mode] || null),
     save: () => { const m = mode === 'meet' || mode === 'pull' ? 'horn' : mode === 'sail' ? 'soup' : mode, n = IN.indexOf(m); return n >= 0 ? { n, left: Math.round(left) } : null; },
     exit() { st.req = undefined; showMeter('sail', null); T.hint([], null); if (big) { big.remove(); big = null; } const R = H.R; if (R) { H.lock(false); for (const o of own) { try { R.remove(o); } catch { /* */ } } const c = R.people.get('br_captain'); if (c) c.hold = false; R.hush = false; if (mode !== 'end') H.exit(); } own = []; },
-    debug: () => ({ mode, left: Math.round(left), room: H.room, si: H.si, i: horn.i, bad: horn.bad, ship: SHIP.state(), ppl: H.R ? ['yoni', 'shimon', 'elyakim'].filter((q) => H.get(q)).length : 0 }),
+    debug: () => ({ mode, left: Math.round(left), room: H.room, si: H.si, ...(beat ? beat.state() : { i: 0, bad: 0 }), ship: SHIP.state(), ppl: H.R ? ['yoni', 'shimon', 'elyakim'].filter((q) => H.get(q)).length : 0 }),
     H,
   };
   function said0() { k.after(0.5, () => { if (H.get('elyakim')) soup(); else said0(); }); return 0; }
