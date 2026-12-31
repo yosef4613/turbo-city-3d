@@ -35,7 +35,16 @@ function vineRibbon() {
   for (let i = 0; i < 11; i++) { const x = 274 + i * 25.4, up = i % 2 ? 1 : -1, a = up * -1.05, y = wave(x), l = 24, w = 9.5, dir = x < 401 ? -1 : 1, P = (u, v) => { const ca = cos(a), sa = sin(a); return [x + dir * (u * ca - v * sa), y + u * sa + v * ca]; }; L[i % 2].push([P(0, 0), P(0, 0), P(l * 0.35, -w), P(l * 0.72, -w * 0.7), P(l, 0), P(l, 0), P(l * 0.72, w * 0.7), P(l * 0.35, w)]); L[2].push([P(2, -0.7), P(l * 0.85, 0), P(l * 0.85, 0), P(2, 0.7)]); }
   return [['#0b5a30', [top.concat(bot)]], ['#dfe8a6', [stem.concat(back)]], ['#8fac33', L[0]], ['#b4c95a', L[1]], ['#eef3c8', L[2]]];
 }
+/** ראש מפתח עגול עם חור אחד, במקום תלתן (שלושת העלים נראו כמו צלב): x, y — המרכז, r — חיצוני, q — החור */
+const bow = (x, y, r, q, C) => [[C.dark, [circle(x, y, r * 1.07), circle(x, y, q * 0.9)]], [C.mid, [circle(x, y, r), circle(x, y, q)]], [C.lit, [circle(x - r * 0.03, y - r * 0.04, r * 0.9), circle(x + r * 0.05, y + r * 0.07, r * 0.8)]], [C.dark, [circle(x, y, q * 1.16), circle(x + r * 0.02, y + r * 0.03, q)]]];
+/** בסיס האמבולנסים: מאחורי הרכב לילה כחול במקום הכוכב, ומעליו מגן דוד ברור */
+function emsStar() {
+  const L = [[330, 28], [285, 50], [250, 84], [228, 124], [217, 165], [216, 205], [224, 246], [250, 248], [254, 203], [287, 201], [289, 172], [318, 166], [318, 142]], sky = sharp([[380, 23], ...L, ...L.slice().reverse().map(([x, y]) => [760 - x, y])]);
+  return [['#031a50', [sky]], ['#0a2f73', [blob(380, 82, 112, 50)]], ['#02123c', [sharp(tri(380, 89, 58, 1)), sharp(tri(380, 89, 30, 1))]], ['#02123c', [sharp(tri(380, 89, 58, -1)), sharp(tri(380, 89, 30, -1))]], ['#f8efdc', [sharp(tri(380, 85, 55, 1)), sharp(tri(380, 85, 35, 1))]], ['#f8efdc', [sharp(tri(380, 85, 55, -1)), sharp(tri(380, 85, 35, -1))]]];
+}
 const TCB = {
+  'manul/logo': () => [['#131f33', [blob(184, 102, 101, 89), blob(234, 30, 36, 20)]], ['#5a2608', [sharp([[250, 80], [288, 84], [288, 126], [250, 124]])]], ['#c98527', [sharp([[250, 85], [284, 88], [284, 100], [250, 98]])]], ...bow(188, 101, 76, 41, { dark: '#4a2208', mid: '#c98527', lit: '#f0c84e' })],
+  'hotel2/logo': () => [['#eec6a2', [blob(343, 211, 41, 38)]], ['#855034', [sharp([[368, 207], [386, 207], [386, 218], [368, 218]])]], ...bow(344, 211, 30, 15, { dark: '#5a2d1a', mid: '#855034', lit: '#a5694a' })],
   'vine/logo': () => [['#f6f1e8', [blob(382, 116, 172, 106)]], ['#f1ebe1', [blob(262, 176, 62, 50)]], ['#f6f1e8', [blob(382, 116, 168, 104)]], ...mortar(384, 124, 96, GREEN), ...vineRibbon()],
   'vine/poster': () => [['#d9d8cb', [blob(200, 156, 34, 30)]], ['#e6e4d9', [blob(286, 150, 34, 32)]], ['#e6e4d9', [blob(246, 100, 82, 84)]], ...mortar(246, 104, 68, GREEN)],
   'vine/rear': () => [['#ebe6e0', [blob(206, 104, 64, 68)]], ...mortar(206, 104, 56, GREEN)],
@@ -44,13 +53,13 @@ const TCB = {
   'hospital/logo': () => { const x = 384, y = 188; return [['#0a4742', [blob(x, y, 184, 184)]], ['#083f3b', [blob(216, 268, 52, 74)]], ['#083f3b', [blob(552, 268, 40, 60)]], ['#b08f5e', [circle(x, y, 180), circle(x, y, 160)]], ['#ecdcbb', [circle(x, y, 176), circle(x, y, 166)]], ['#0e5a52', [circle(x, y, 156)]],
     ['#8d7046', [sharp(tri(x, y + 5, 146, 1)), sharp(tri(x, y + 5, 102, 1))]], ['#8d7046', [sharp(tri(x, y + 5, 146, -1)), sharp(tri(x, y + 5, 102, -1))]], ['#ecdcbb', [sharp(tri(x, y, 144, 1)), sharp(tri(x, y, 106, 1))]], ['#ecdcbb', [sharp(tri(x, y, 144, -1)), sharp(tri(x, y, 106, -1))]],
     ['#0a4742', [heart(x, y + 3, 52)]], ['#f4e8cd', [heart(x, y, 46)]], ['#3f9c86', [heart(x, y - 1, 36)]], ['#8fd0b8', [heart(x - 10, y - 10, 15)]]]; },
-  'ems/logo': () => [['#1f98a0', [blob(376, 352, 21, 17)]], ['#f8efdc', [blob(383, 239, 24, 14)]], ['#138a94', [sharp(star6(383, 239, 13.5, 0.58))]]],
-  'police/logo': () => [['#0a1c78', [blob(376, 212, 47, 46)]], ['#8a5f1c', [sharp(star6(376, 215, 32, 0.58))]], ['#f0c65a', [sharp(star6(376, 212, 30, 0.58))]]],
+  'ems/logo': () => [...emsStar(), ['#1f98a0', [blob(376, 352, 21, 17)]], ['#f8efdc', [blob(383, 239, 24, 14)]], ['#138a94', [sharp(star6(383, 239, 13.5, 0.58))]]],
+  'police/logo': () => [['#080b26', [blob(380, 389, 52, 33)]], ['#7e4b1e', [sharp([[372, 408], [388, 408], [388, 432], [372, 432]])]], ...bow(380, 388, 27, 13, { dark: '#5a3512', mid: '#b97a2e', lit: '#efca76' }), ['#0a1c78', [blob(376, 212, 47, 46)]], ['#8a5f1c', [sharp(star6(376, 215, 32, 0.58))]], ['#f0c65a', [sharp(star6(376, 212, 30, 0.58))]]],
   'port/logo': () => [['#122f4a', [blob(243.5, 123.5, 9.5, 13), blob(263, 120, 8, 11), blob(248, 104.5, 3.6, 3.8), blob(259, 105, 4, 3.4)]]], // התורן של האונייה: בלי הזרועות הרוחביות
   'ferry/logo': () => [['#123f6b', [blob(380, 48, 34, 34)]], ['#8f4a26', [sharp(star6(380, 50, 25, 0.58))]], ['#f3cfa0', [sharp(star6(380, 48, 24, 0.58))]]],
 };
 const files = {};
-for (const f of fs.readdirSync(DIR).filter((q) => /^city_\d/.test(q))) { const m = (await import(path.join(DIR, f))).default; for (const k in m) if (TCB[k]) (files[f] = files[f] || { m }).hit = 1; }
+for (const f of fs.readdirSync(DIR).filter((q) => /^(city_\d|art_manul)/.test(q))) { const m = (await import(path.join(DIR, f))).default; for (const k in m) if (TCB[k]) (files[f] = files[f] || { m }).hit = 1; }
 for (const f in files) {
   const { m } = files[f], src = fs.readFileSync(path.join(DIR, f), 'utf8'), at = src.indexOf('export default '), head = src.slice(0, at), tail = src.slice(at + 15);
   for (const k in m) if (TCB[k]) { const q = m[k]; if (q.P) q.L.length -= q.P; const add = TCB[k]().map(([c, L]) => [c, enc(L)]); q.L.push(...add); q.P = add.length; console.log(f, k, '+' + add.reduce((n, a) => n + a[1].length, 0)); }
