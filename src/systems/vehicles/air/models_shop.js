@@ -6,6 +6,9 @@ import { Part, SIDE, bake, geom, ball } from './models_shop_kit.js';
 import { heliTour, heliExec } from './models_shop_heli.js';
 import { planeTwin, planeJet } from './models_shop_plane.js';
 import { cockpitKit, dialMaterial } from './cockpit_air.js';
+import { PLANES9 } from './models_r9_planes.js'; // r9-planes: מטוס ים וקנארד
+import { HELIS9 } from './models_r9_helis.js';   // r9-planes: אמבולנס, כיבוי, חילוץ, תובלה ומשטרה
+const R9 = { ...PLANES9, ...HELIS9 }, col9 = (k) => Object.fromEntries(Object.entries(R9).filter(([, m]) => m[k]).map(([id, m]) => [id, m[k]]));
 
 // eye — מעט מאחורי הראש (כמו ב-SEATS), שהמסכים של הלוח ייכנסו לתמונה
 // seat.y — הרצפה שמתחת לטייס (השורש של הדמות בישיבה), לא הכרית: הכרית חצי מטר מעליה
@@ -14,13 +17,15 @@ export const SEATS_SHOP = {
   heli_exec: { seat: { x: 0.52, y: 0.8, z: -2.78 }, eye: { x: 0.52, y: 2.02, z: -2.44 }, door: { x: 2.0, z: -2.8 } },
   plane_twin: { seat: { x: -0.27, y: 0.52, z: -0.72 }, eye: { x: -0.27, y: 1.74, z: -0.56 }, door: { x: -1.25, z: 1.15 } },
   plane_jet: { seat: { x: -0.35, y: 0.74, z: -3.0 }, eye: { x: -0.35, y: 1.96, z: -2.68 }, door: { x: -1.7, z: -2.5 } },
+  ...col9('seat'),
 };
 
-const MAKE = { heli_tour: heliTour, heli_exec: heliExec, plane_twin: planeTwin, plane_jet: planeJet };
+const MAKE = { heli_tour: heliTour, heli_exec: heliExec, plane_twin: planeTwin, plane_jet: planeJet, ...col9('make') };
 const HEX = {
   dark: '#1e2226', seal: '#0d0f11', line: '#454b51', metal: '#8f979d', chrome: '#c4cacf', rubber: '#141618', skid: '#3a4046', exh: '#54483f', boot: '#17191b',
   lining: '#6a6c6d', floor: '#2a2d30', panel: '#16181a', sky: '#3f8fd0', ground: '#8a5a2c', gauge: '#4fd08a', leather: '#7a5a3c', cream: '#cfc4ae', blade: '#26292c', tip: '#f0c22c', accent: '#ffffff', blur: '#14171a', blurTip: '#c9a63a',
 };
+for (const m of Object.values(R9)) Object.assign(HEX, m.hex || {}); // תגי צבע נוספים של דגם (שם ייחודי: 'r9…')
 const COL = {}; for (const k of Object.keys(HEX)) COL[k] = new THREE.Color(HEX[k]);
 const colorOf = (t) => COL[t] || COL.dark;
 // פנסים: כבוי / דולק
@@ -36,6 +41,7 @@ const DIALS = {
   heli_tour: { dials: dialsAt(1.21, -2.478, 0.2, two(-0.21, 0.21, 0.2)) }, heli_exec: { dials: dialsAt(1.44, -3.555, 0.2, three(0.5, 0.38, 0.22)) },
   plane_twin: { dials: dialsAt(1.35, -1.6, 0.15, two(-0.24, 0.2, 0.17), true), stick: { kind: 'yoke', p: [-0.27, 1.27, -1.62] } },
   plane_jet: { dials: dialsAt(1.55, -3.728, 0.2, three(0.38, 0.31, 0.19), true), stick: { kind: 'yoke', p: [-0.35, 1.44, -3.75], dx: 0.7 } },
+  ...col9('dials'),
 };
 const dashKits = {};
 const cache = {};
