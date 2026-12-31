@@ -76,6 +76,7 @@ export default function create(K) {
       cat.badge = 'רמה ' + lv.ext;
       cat.sub = E.name || '';
     }
+    for (const b of R('economy', 'businesses', 'home') || []) if (b.owned) { cat.on = true; cat.rows.push({ id: 'h_' + b.id, icon: 'home', title: b.name, sub: b.type + ' · ' + b.area, value: b.price, go: () => open('business', {}, 'st_h_' + b.id), side: { label: 'נווט', run: () => gps(b, b.name) } }); } // r9-homes
     if (!R('economy', 'unlocked', 'garage')) return;
     const stages = R('growth', 'stages'), stage = R('growth', 'stage');
     if (Array.isArray(stages) && stages.length && stage) {

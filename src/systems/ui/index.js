@@ -790,7 +790,7 @@ export default function create() {
     on('growth:poi', () => { try { syncGrowthPois(); } catch (e) { /* */ } });
     on('weather:changed', (e) => { st.weather = e.kind || 'clear'; });
     on('vehicle:nitro', (e) => { if (e.vid === safe('player', 'vehicle')) U.nitroOn = !!e.on; });
-    for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'business:bought']) on(t, () => phone.refresh());
+    for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'business:bought', 'homes:bought', 'homes:sold', 'homes:main']) on(t, () => phone.refresh());
     // הכנסה מעסק — הבזק עדין בארנק (מטבע מבריק + הסכום הצף עם שם העסק), בלי הודעה בתור (r7-hud)
     on('business:income', (e) => { const b = (safe('economy', 'businesses') || []).find((x) => x.id === e.id); hud.status.income(b ? b.name : '', e.amount || 0); hud.status.markAssets(); });
     for (const t of ['funpark:bought', 'business:bought', 'business:sold', 'business:upgraded', 'business:hired']) on(t, () => hud.status.markAssets());

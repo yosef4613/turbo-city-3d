@@ -288,6 +288,8 @@ export default defineConfig({
             { name: 'escape-base', test: /src[\\/]systems[\\/](?:escape[\\/](?:rooms|[a-z]+\.def)|city[\\/]rooms[\\/]express\.place)\.js$/, priority: 9 }, // חדרי בריחה: הרישום והכניסה, קטנים ובלי תלויות
             { name: 'escape-hall', test: /src[\\/]systems[\\/]escape[\\/]hall\.(js|css)$/, priority: 9 }, // מסך הבחירה, בפתיחה הראשונה
             { name: 'room-express', test: /src[\\/]systems[\\/]escape[\\/]express[\\/]/, priority: 9 }, // החידות — רק כשנכנסים לרכבת
+            { name: 'places', test: /src[\\/]shared[\\/]homes\.js$/, priority: 9 }, // r9-homes: קטלוג הבתים, בלי תלויות (city, economy, ui)
+            { name: 'homes', test: /src[\\/]systems[\\/]city[\\/](?:homes[\\/]index|rooms[\\/]homes\.(?:place|deck))\.js$/, priority: 9 }, // r9-homes: הדלתות, החצרות, השלטים והחניות — city ליד 1.3 מ"ב
             { name: 'dealer-out', test: /rooms[\\/]dealer_exterior\.js$/, priority: 9 }, // נטען עם העיר, בקובץ משלו
             { name: 'aquarium-out', test: /rooms[\\/]aquarium_exterior\.js$/, priority: 9 }, // r8-reef: כמו סוכנות הרכב
             { name: 'places', test: /src[\\/](?:shared[\\/](?:dealer|aquarium)|systems[\\/]city[\\/]rooms[\\/]dealer_shop)\.js$/, priority: 9 },

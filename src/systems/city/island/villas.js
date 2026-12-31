@@ -10,6 +10,7 @@ import { villaLooks, gateOf, ENTR } from './villaspec.js';
 import { VILLA_BOATS } from '../../../shared/villa_boats.js'; // r7-villas
 import { boatSpec } from './boatspec.js';
 import { DRIVE } from '../../../shared/villa_cars.js';
+import { OPEN_LOTS } from '../../../shared/homes.js';
 import { TERR, TERR_TIP, DOCK, LIP, lotFrame, frameXZ, dockLine } from './decks.js';
 
 const PI = Math.PI, SEA = 0.25 - PALM.Y; // פני המים במסגרת המגרש
@@ -441,7 +442,9 @@ function yard(p, v, L, hasDock, tip) {
   for (const [a, b] of [...gaps, [E, E]]) { if (a - u > 1.2) { if (wallFront) { p.box(u, Math.min(a, E), H0, H0 + 0.3, -0.1, 0.75, C.white, { f: 'rlet', lo: 0.85, em: 0.35 }); } else p.hedge(u, Math.min(a, E), H0, H0 + 0.6, 1.05); } u = Math.max(u, b); }
   for (const s of [-1, 1]) { const q = eu + s * (gw + 0.14), z = H0 + 0.25; p.box(q - 0.18, q + 0.18, z - 0.18, z + 0.18, -0.1, 1.35, wallFront ? L.acc : L.wall, { f: 'rle' }); p.prism(q, z, 0.3, 0, 1.35, 1.68, 4, C.lamp, { par: LAMP, lo: 1, sharp: true, }); }
   // שער הגינה: שתי כנפי עץ סגורות, קורה ומנעול
-  { const G = gateOf(L, tip), z = G.v, wd = L.modern ? L.acc : C.wood; p.box(G.u - G.w - 0.02, G.u - 0.015, z - 0.04, z + 0.04, 0.14, 1.12, wd, { f: 'rst', lo: 0.8 }); p.box(G.u + 0.015, G.u + G.w + 0.02, z - 0.04, z + 0.04, 0.14, 1.12, wd, { f: 'rst', lo: 0.8 }); p.panel('r', z - 0.04, G.u - G.w, G.u + G.w, 0.82, 0.92, mul(wd, 0.7), P0, 0, 0.012); p.panel('r', z - 0.04, G.u - 0.09, G.u + 0.09, 0.6, 0.78, C.sun, P0, 0, 0.03); }
+  // בית שקונים (shared/homes.js): השער פתוח, שתי הכנפיים צמודות לשביל
+  if (OPEN_LOTS.has(v.id)) { const G = gateOf(L, tip), z = G.v, wd = L.modern ? L.acc : C.wood; for (const s of [-1, 1]) { const u = G.u + s * (G.w - 0.02); p.box(u - 0.04, u + 0.04, z, z + G.w - 0.05, 0.14, 1.12, wd, { f: 'rslet', lo: 0.8 }); } }
+  else { const G = gateOf(L, tip), z = G.v, wd = L.modern ? L.acc : C.wood; p.box(G.u - G.w - 0.02, G.u - 0.015, z - 0.04, z + 0.04, 0.14, 1.12, wd, { f: 'rst', lo: 0.8 }); p.box(G.u + 0.015, G.u + G.w + 0.02, z - 0.04, z + 0.04, 0.14, 1.12, wd, { f: 'rst', lo: 0.8 }); p.panel('r', z - 0.04, G.u - G.w, G.u + G.w, 0.82, 0.92, mul(wd, 0.7), P0, 0, 0.012); p.panel('r', z - 0.04, G.u - 0.09, G.u + 0.09, 0.6, 0.78, C.sun, P0, 0, 0.03); }
   // צמחים: ברושים (סגנון קלאסי) או שיחים מעוגלים, ובוגנוויליה על הקיר
   const e2 = tip ? 7.6 : 5.9;
   if (!L.modern) { for (const q of tip ? [-7.4, 7.4, -5.6, 5.6] : [-e2, eu + 1.75]) p.prism(q, tip ? -4 : -3.75, 0.42, 0, 0, 3.6 + L.r(q | 0) * 0.8, 4, C.cyp, { lo: 0.75 }); } else p.bush(-e2 + 0.5, -4.1, 0.75, 1.3, C.hedgeL);

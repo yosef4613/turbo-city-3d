@@ -18,6 +18,7 @@ const ROOM_LOOK = [
   [/_shul$|^yeshiva$/, ['city'], 'shul', 'gold'], // r8-shuls
   [/^fuel_/, ['fuel'], 'fuel', 'gold'],
   [/^apt_/, ['homes'], 'home', 'green'],
+  [/^casa_/, ['homes'], 'home', 'orange'], // r9-homes
   [/^off_/, ['city'], 'briefcase', 'steel'],
   [/^hotel$|^palmhotel$/, ['hotels'], 'bed', 'sand'],
   [/^station/, ['transport'], 'train', 'blue'],
@@ -133,6 +134,7 @@ export function collect(U) {
 
   const rooms = A('city', 'rooms');
   if (rooms) {
+    const homes = new Map((A('economy', 'businesses', 'home') || []).map((b) => [b.id, b]));
     const props = (rooms.bizProps ? rooms.bizProps() : []) || [];
     for (const p of rooms.places()) {
       const d = p.doors.find((q) => !q.hidden);
@@ -140,7 +142,8 @@ export function collect(U) {
       const L = look(p.id) || [null, ['city'], 'door', 'steel'];
       push({ id: 'room_' + p.id, group: 'room_' + p.id, src: 'rooms', ref: p.id, name: p.name, cat: L[1], icon: L[2], tone: L[3],
         x: p.at ? p.at.x : d.sill[0], z: p.at ? p.at.z : d.sill[1], nx: p.at ? p.at.nx : d.out[0], nz: p.at ? p.at.nz : d.out[1], // at — מקום שהדלת שלו לא על הקרקע (אונייה)
-        mine: props.some((q) => q.place === p.id && A('economy', 'own', q.econ || q.id)) || own.some((b) => b.walkin === p.id), shut: p.shut || '' });
+        ...(homes.has(p.id) ? { note: homes.get(p.id).owned ? 'הבית שלך' : 'למכירה · ' + homes.get(p.id).type, tags: 'בית וילה למכירה לקנות לגור לישון' } : null),
+        mine: !!(homes.get(p.id) || {}).owned || props.some((q) => q.place === p.id && A('economy', 'own', q.econ || q.id)) || own.some((b) => b.walkin === p.id), shut: p.shut || '' });
     }
   }
 

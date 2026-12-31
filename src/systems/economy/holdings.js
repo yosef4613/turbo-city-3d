@@ -4,6 +4,7 @@
 // קופה, רמה ועובד — אחד לכל העסק, והמחיר והתוספת לפי מספר הסניפים. s.br — הבניינים שלך; 'mall' — הסניף שבקניון (בקשת הבעלים, 30.12).
 // הכול לפי שעות משחק (שעה = דקה אמיתית). כל קנייה — הנכס, שדרוג או עובד — מחזירה את עצמה ב-60, 75 או 90 דקות (econ.json · businesses.payback).
 import { ASSETS } from './assets.js';
+import { HOMES } from '../../shared/homes.js';
 import { priceOf, incomeOf, upgradeOf, candidatesOf, tillAfter, branchValue, branchPrice, chainIncome, chainPrice } from './model.js';
 
 // עסק שהוחלף בין גרסאות — מי שקנה אותו לפני v2.0.4 מקבל את החדש ולא מאבד את הכסף
@@ -159,10 +160,39 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
     return amount;
   }
 
+  // ---------- הבתים שגרים בהם (r9-homes): קבוצה לעצמה. לא נספרים ב-49 הנכסים, באבני הדרך ובהכנסה; המחיר ששולם נשמר, והמכירה מחזירה 75% ממנו ----------
+  const casa = {}; // id → כמה שולם
+  const homeWhy = (h, story) => (casa[h.id] != null ? 'הבית כבר שלך' : lockOf(h, story) || lockReason(null, 0, h.price));
+  const homes = {
+    list: () => HOMES.map((h) => {
+      const owned = casa[h.id] != null, lock = owned ? null : lockOf(h), reason = owned ? null : homeWhy(h);
+      return { id: h.id, group: 'home', name: h.name, type: h.kind, area: h.area, text: h.text, feats: h.feats, price: h.price, sell: Math.round((owned ? casa[h.id] : h.price) * C.sell), chapter: h.chapter, owned, available: !owned && !reason, reason, locked: !!lock, x: h.door.wx, z: h.door.wz, income: 0, till: 0 };
+    }),
+    own: (id) => casa[id] != null,
+    why: (id, story) => { const h = HOMES.find((q) => q.id === id); return h ? homeWhy(h, story) : 'הבית לא קיים'; },
+    buy(id, story) {
+      const h = HOMES.find((q) => q.id === id), reason = h ? homeWhy(h, story) : 'הבית לא קיים';
+      if (reason) return { ok: false, reason };
+      casa[id] = h.price; change(-h.price, 'home:buy:' + id, 'home');
+      ctx.emit('homes:bought', { id, name: h.name, price: h.price });
+      return { ok: true, reason: null };
+    },
+    sell(id) {
+      if (casa[id] == null) return 0;
+      const h = HOMES.find((q) => q.id === id), back = Math.round(casa[id] * C.sell);
+      delete casa[id]; change(back, 'home:sell:' + id, 'home');
+      ctx.emit('homes:sold', { id, name: h ? h.name : id, price: back });
+      return back;
+    },
+  };
+
   const api = {
+    /** הבתים: list, own, why, buy, sell — docs/v2/r9-homes.md */
+    homes: () => homes,
     // --- החוזה למכונות אחרות (docs/v2/r5-econ.md) ---
     /** כל 49 הנכסים (או קבוצה אחת: 'biz' / 'apt' / 'office' / 'company'), עם המצב שלהם */
     businesses(group) {
+      if (group === 'home') return homes.list(); // רק כשמבקשים: הרשימה הרגילה נשארת 49 הנכסים
       const out = [];
       for (const a of list) {
         if (group && a.group !== group) continue;
@@ -309,6 +339,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
     save: () => Object.fromEntries(Object.entries(biz).filter(([, s]) => s.owned || s.earned).map(([k, s]) => [k, { owned: s.owned, till: Math.floor(s.till), earned: Math.round(s.earned), ...(s.lv > 1 ? { lv: s.lv } : {}), ...(s.w ? { w: s.w } : {}), ...(s.owned && !(s.br.length === 1 && s.br[0] === home(by.get(k))) ? { br: s.br.slice() } : {}) }])),
     // שמירה ישנה (10 עסקים, בלי lv ו-w) — אותם מזהים, והשאר ריק. בלי br — הסניף הראשי הוא שלך
     reached: () => reached,
+    casa: { save: () => ({ ...casa }), load(s) { for (const k in casa) delete casa[k]; if (s && typeof s === 'object') for (const h of HOMES) if (Number.isFinite(s[h.id])) casa[h.id] = s[h.id]; ctx.emit('homes:loaded', {}); } },
     load(b, ms) {
       ownedAll = null;
       for (const a of list) {

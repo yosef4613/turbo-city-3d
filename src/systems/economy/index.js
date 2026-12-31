@@ -636,7 +636,7 @@ export default function create() {
     save() {
       return {
         v: 1, money, unlocked: [...unlockedSet], up: { ...up }, cars: [...ownedCars],
-        biz: hold.save(), ms: hold.reached(), live: live.save(),
+        biz: hold.save(), ms: hold.reached(), casa: hold.casa.save(), live: live.save(),
         jobs: Object.fromEntries(Object.entries(jobs).map(([k, s]) => [k, { xp: Math.round(s.xp), count: s.count, earned: Math.round(s.earned) }])),
         done: [...done], chapter, hist: hist.slice(-20), stats,
         style: style.save(), fuel: fuel.save(),
@@ -649,6 +649,7 @@ export default function create() {
       if (Array.isArray(s.unlocked)) { unlockedSet.clear(); for (const f of s.unlocked) unlockedSet.add(f); }
       if (s.up) for (const p of PARTS) up[p] = Math.max(0, Math.min(MAX_LEVEL, Math.round(s.up[p] || 0)));
       if (Array.isArray(s.cars)) { ownedCars.clear(); for (const id of s.cars) ownedCars.add(id); }
+      hold.casa.load(s.casa); // שמירה ישנה — בלי בתים
       if (s.biz) { hold.load(s.biz, s.ms); live.load(s.live); signsDirty = true; }
       if (s.jobs) for (const k of Object.keys(jobs)) jobs[k] = { xp: 0, count: 0, earned: 0 };
       if (s.jobs) for (const [k, x] of Object.entries(s.jobs)) jobs[k] = { xp: x.xp || 0, count: x.count || 0, earned: x.earned || 0 };
